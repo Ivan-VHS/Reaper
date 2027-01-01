@@ -1,0 +1,356 @@
+# Converted from Python: agent/offline_ai_host.py
+# Target language: Reaper (.rpr)
+
+# DAK Offline AI Host: local GGUF inference over a loopback-only API.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import http.server
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import threading
+# py-import: import time
+# py-import: import uuid
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make CATALOG_SCHEMA := "dak.offline-ai-catalog.v1"
+make MAX_CATALOG_BYTES := 1048576
+make MAX_MODEL_BYTES := (128 * (1024 ** 3))
+make MAX_REQUEST_BYTES := 1048576
+make MAX_MESSAGES := 128
+make MODEL_ID := re["compile"]("^[a-z0-9][a-z0-9._-]{0,63}$")
+make DIGEST := re["compile"]("^[0-9a-fA-F]{64}$")
+# class OfflineAIError(ValueError)
+# Invalid local model, request or runtime configuration.
+craft set_offline_environment() {
+    make values := {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "DIFFUSERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "WANDB_DISABLED": "true", "COMET_DISABLE_AUTO_LOGGING": "1", "DO_NOT_TRACK": "1", "DISABLE_TELEMETRY": "1", "NO_PROXY": "*", "no_proxy": "*", "HTTP_PROXY": "", "HTTPS_PROXY": "", "ALL_PROXY": "", "http_proxy": "", "https_proxy": "", "all_proxy": ""}
+    make _ := os["environ"]["update"](values)
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each block in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](block)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft load_model_spec(catalog_path, model_root, model_id) {
+    if (catalog_path["is_symlink"]() or (not catalog_path["is_file"]())) {
+        # py-stmt: raise OfflineAIError('model catalog must be a regular local file')
+    }
+    if (catalog_path["stat"]()["st_size"] > MAX_CATALOG_BYTES) {
+        # py-stmt: raise OfflineAIError('model catalog exceeds 1 MiB')
+    }
+    if (model_root["is_symlink"]() or (not model_root["is_dir"]())) {
+        # py-stmt: raise OfflineAIError('model root must be an existing regular directory')
+    }
+    make root := model_root["resolve"](true)
+    make catalog := json["loads"](catalog_path["read_text"]("utf-8"))
+    if ((not isinstance(catalog, dict)) or (catalog["get"]("schema") != CATALOG_SCHEMA)) {
+        # py-stmt: raise OfflineAIError('unsupported local model catalog schema')
+    }
+    make entries := catalog["get"]("models")
+    if ((not isinstance(entries, list)) or (not ((1 <= len(entries)) and (len(entries) <= 128)))) {
+        # py-stmt: raise OfflineAIError('catalog must contain 1..128 models')
+    }
+    vary selected := nothing
+    make seen := set()
+    make allowed := ["id", "path", "sha256", "context_size", "max_output_tokens", "license", "license_accepted"]
+    each entry in entries {
+        if ((not isinstance(entry, dict)) or (set(entry) != allowed)) {
+            # py-stmt: raise OfflineAIError('model catalog entry has an invalid field set')
+        }
+        make current_id := entry["id"]
+        if ((not isinstance(current_id, str)) or (not MODEL_ID["fullmatch"](current_id)) or (current_id in seen)) {
+            # py-stmt: raise OfflineAIError('model id is invalid or duplicated')
+        }
+        make _ := seen["add"](current_id)
+        if (current_id == model_id) {
+            change selected := entry
+        }
+    }
+    if (selected == nothing) {
+        # py-stmt: raise OfflineAIError('model id is not registered in the local catalog')
+    }
+    if ((selected["license_accepted"] != true) or (not isinstance(selected["license"], str)) or (not selected["license"]["strip"]())) {
+        # py-stmt: raise OfflineAIError('model licence must be reviewed and explicitly accepted')
+    }
+    if ((not isinstance(selected["sha256"], str)) or (not DIGEST["fullmatch"](selected["sha256"]))) {
+        # py-stmt: raise OfflineAIError('model SHA-256 is missing or invalid')
+    }
+    make context := selected["context_size"]
+    make output := selected["max_output_tokens"]
+    if (isinstance(context, bool) or (not isinstance(context, int)) or (not ((256 <= context) and (context <= 131072)))) {
+        # py-stmt: raise OfflineAIError('context_size must be in 256..131072')
+    }
+    if (isinstance(output, bool) or (not isinstance(output, int)) or (not ((1 <= output) and (output <= min(context, 8192))))) {
+        # py-stmt: raise OfflineAIError('max_output_tokens is outside the supported range')
+    }
+    make relative := selected["path"]
+    if ((not isinstance(relative, str)) or (not relative["strip"]())) {
+        # py-stmt: raise OfflineAIError('model path must be relative')
+    }
+    make parsed := PurePosixPath(relative["replace"]("\\", "/"))
+    if (parsed["is_absolute"]() or any("(part in {'', '.', '..'} for part in parsed.parts)")) {
+        # py-stmt: raise OfflineAIError('model path must remain beneath the model root')
+    }
+    vary candidate := root
+    each part in parsed["parts"] {
+        change candidate := (candidate / part)
+        if candidate["is_symlink"]() {
+            # py-stmt: raise OfflineAIError('model path must not traverse symlinks')
+        }
+    }
+    make path := candidate["resolve"](true)
+    # py-try
+    make _ := path["relative_to"](root)
+    # py-except ValueError
+    # py-stmt: raise OfflineAIError('model path escapes the configured model root') from exc
+    if ((not path["is_file"]()) or (path["suffix"]["lower"]() != ".gguf")) {
+        # py-stmt: raise OfflineAIError('model must be a regular local GGUF file')
+    }
+    make size := path["stat"]()["st_size"]
+    if (not ((0 < size) and (size <= MAX_MODEL_BYTES))) {
+        # py-stmt: raise OfflineAIError('model file size is outside the supported range')
+    }
+    make actual := sha256_file(path)
+    if (actual["lower"]() != selected["sha256"]["lower"]()) {
+        # py-stmt: raise OfflineAIError('model SHA-256 mismatch')
+    }
+    yield {"id": model_id, "path": path, "sha256": actual, "context_size": context, "max_output_tokens": output, "license": selected["license"]}
+}
+
+craft validate_request(payload, spec) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise OfflineAIError('request must be a JSON object')
+    }
+    make allowed := ["model", "messages", "max_tokens", "temperature", "top_p", "seed", "stream", "n", "response_format"]
+    if (set(payload) - allowed) {
+        # py-stmt: raise OfflineAIError('unknown or unsupported request fields')
+    }
+    if (payload["get"]("model", spec["id"]) != spec["id"]) {
+        # py-stmt: raise OfflineAIError('requested model does not match the loaded local model')
+    }
+    if ((payload["get"]("stream", false) != false) or (payload["get"]("n", 1) != 1)) {
+        # py-stmt: raise OfflineAIError('streaming and multiple completions are disabled')
+    }
+    make messages := payload["get"]("messages")
+    if ((not isinstance(messages, list)) or (not ((1 <= len(messages)) and (len(messages) <= MAX_MESSAGES)))) {
+        # py-stmt: raise OfflineAIError('messages must contain 1..128 entries')
+    }
+    make checked := []
+    vary total := 0
+    each message in messages {
+        if ((not isinstance(message, dict)) or (set(message) != ["role", "content"])) {
+            # py-stmt: raise OfflineAIError('message fields must be exactly role and content')
+        }
+        # py-assign: role, content = (message['role'], message['content'])
+        vary _tmp_assign := [message["role"], message["content"]]
+        make role := _tmp_assign[0]
+        make content := _tmp_assign[1]
+        if (not (role in ["system", "user", "assistant"])) {
+            # py-stmt: raise OfflineAIError('unsupported message role')
+        }
+        if ((not isinstance(content, str)) or (not content["strip"]())) {
+            # py-stmt: raise OfflineAIError('message content must be non-empty text')
+        }
+        make size := len(content["encode"]("utf-8"))
+        if (size > 262144) {
+            # py-stmt: raise OfflineAIError('one message exceeds 256 KiB')
+        }
+        change total := (total + size)
+        make _ := checked["append"]({"role": role, "content": content})
+    }
+    if (total > 786432) {
+        # py-stmt: raise OfflineAIError('combined prompt exceeds 768 KiB')
+    }
+    make tokens := payload["get"]("max_tokens", min(512, spec["max_output_tokens"]))
+    if (isinstance(tokens, bool) or (not isinstance(tokens, int)) or (not ((1 <= tokens) and (tokens <= spec["max_output_tokens"])))) {
+        # py-stmt: raise OfflineAIError('max_tokens exceeds the local model budget')
+    }
+    make temperature := payload["get"]("temperature", 0.7)
+    make top_p := payload["get"]("top_p", 0.95)
+    if (isinstance(temperature, bool) or (not isinstance(temperature, [int, float])) or (not ((0 <= temperature) and (temperature <= 2)))) {
+        # py-stmt: raise OfflineAIError('temperature must be in 0..2')
+    }
+    if (isinstance(top_p, bool) or (not isinstance(top_p, [int, float])) or (not ((0 < top_p) and (top_p <= 1)))) {
+        # py-stmt: raise OfflineAIError('top_p must be in (0, 1]')
+    }
+    make seed := payload["get"]("seed", (-1))
+    if (isinstance(seed, bool) or (not isinstance(seed, int)) or (not (((-(2 ** 31)) <= seed) and (seed < (2 ** 31))))) {
+        # py-stmt: raise OfflineAIError('seed must be a signed 32-bit integer')
+    }
+    make result := {"messages": checked, "max_tokens": tokens, "temperature": float(temperature), "top_p": float(top_p), "seed": seed}
+    make response_format := payload["get"]("response_format")
+    if (response_format != nothing) {
+        if (response_format != {"type": "json_object"}) {
+            # py-stmt: raise OfflineAIError('only JSON-object response format is supported')
+        }
+        # py-assign: result['response_format'] = response_format
+        vary _tmp_assign := response_format
+    }
+    yield result
+}
+
+# class OfflineAIHTTPServer(http.server.ThreadingHTTPServer)
+make daemon_threads := true
+make request_queue_size := 16
+craft OfflineAIHTTPServer____init__(self, spec, backend, port) {
+    # py-assign: self.spec = spec
+    vary _tmp_assign := spec
+    # py-assign: self.backend = backend
+    change _tmp_assign := backend
+    # py-assign: self.inference_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    make _ := super()["__init__"](["127.0.0.1", port], self["_handler"]())
+}
+
+craft OfflineAIHTTPServer__verify_request(self, request, client_address) {
+    # py-try
+    yield ipaddress["ip_address"](client_address[0])["is_loopback"]
+    # py-except ValueError
+    yield false
+}
+
+craft OfflineAIHTTPServer___handler(self) {
+    make server := self
+    # class Handler(http.server.BaseHTTPRequestHandler)
+    make server_version := "DAK-Offline-AI/1.0"
+    make sys_version := ""
+    craft Handler__log_message(self, _format) {
+        yield nothing
+    }
+
+    craft Handler__send_json(self, status, value) {
+        make data := json["dumps"](value, false, [",", ":"])["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["send_header"]("Content-Type", "application/json; charset=utf-8")
+        make _ := self["send_header"]("Content-Length", str(len(data)))
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](data)
+    }
+
+    craft Handler__do_GET(self) {
+        if (self["path"] == "/health") {
+            make _ := self["send_json"](200, {"status": "ready", "offline": true, "network_policy": "numeric_loopback_only", "model": server["spec"]["id"], "model_sha256": server["spec"]["sha256"], "backend": "llama.cpp"})
+        } else {
+            if (self["path"] == "/v1/models") {
+                make _ := self["send_json"](200, {"object": "list", "data": [{"id": server["spec"]["id"], "object": "model", "owned_by": "local"}]})
+            } else {
+                make _ := self["send_json"](404, {"error": {"message": "route not found"}})
+            }
+        }
+    }
+
+    craft Handler__do_POST(self) {
+        if (self["path"] != "/v1/chat/completions") {
+            make _ := self["send_json"](404, {"error": {"message": "route not found"}})
+            yield nothing
+        }
+        if self["headers"]["get"]("Authorization") {
+            make _ := self["send_json"](400, {"error": {"message": "API keys are not accepted by the local host"}})
+            yield nothing
+        }
+        make content_type := self["headers"]["get"]("Content-Type", "")["split"](";", 1)[0]["strip"]()["lower"]()
+        if (content_type != "application/json") {
+            make _ := self["send_json"](415, {"error": {"message": "Content-Type must be application/json"}})
+            yield nothing
+        }
+        # py-try
+        vary length := int(self["headers"]["get"]("Content-Length", "0"))
+        # py-except ValueError
+        change length := 0
+        if ((length <= 0) or (length > MAX_REQUEST_BYTES)) {
+            make _ := self["send_json"](413, {"error": {"message": "request body is empty or too large"}})
+            yield nothing
+        }
+        make raw := self["rfile"]["read"](length)
+        if (len(raw) != length) {
+            make _ := self["send_json"](400, {"error": {"message": "incomplete request body"}})
+            yield nothing
+        }
+        # py-try
+        make request := validate_request(json["loads"](raw["decode"]("utf-8")), server["spec"])
+        # py-with: server.inference_lock
+        make result := server["backend"]["create_chat_completion"](false)
+        make choices := pick(isinstance(result, dict), result["get"]("choices"), nothing)
+        if ((not isinstance(choices, list)) or (not choices)) {
+            # py-stmt: raise OfflineAIError('local model returned no completion')
+        }
+        make message := choices[0]["get"]("message")
+        if ((not isinstance(message, dict)) or (not isinstance(message["get"]("content"), str))) {
+            # py-stmt: raise OfflineAIError('local model returned an invalid completion')
+        }
+        if (len(message["content"]["encode"]("utf-8")) > MAX_REQUEST_BYTES) {
+            # py-stmt: raise OfflineAIError('local model response exceeds 1 MiB')
+        }
+        make _ := self["send_json"](200, {"id": str((result["get"]("id") or ("chatcmpl-" + uuid["uuid4"]()["hex"]))), "object": "chat.completion", "created": int((result["get"]("created") or time["time"]())), "model": server["spec"]["id"], "choices": [{"index": 0, "message": {"role": "assistant", "content": message["content"]}, "finish_reason": choices[0]["get"]("finish_reason", "stop")}], "usage": result["get"]("usage", {})})
+        # py-except (UnicodeError, json.JSONDecodeError, OfflineAIError)
+        make _ := self["send_json"](400, {"error": {"message": str(exc)}})
+        # py-except Exception
+        make _ := self["send_json"](500, {"error": {"message": "local inference failed"}})
+    }
+
+    yield Handler
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("DAK local GGUF inference host")
+    make _ := parser["add_argument"]("command", ["doctor", "serve"])
+    make _ := parser["add_argument"]("--catalog", Path, Path("agent/models/catalog.local.json"))
+    make _ := parser["add_argument"]("--model-root", Path, (Path["home"]() / ".local/share/dak/models"))
+    make _ := parser["add_argument"]("--model", "")
+    make _ := parser["add_argument"]("--port", int, 8765)
+    make _ := parser["add_argument"]("--threads", int, max(1, ((os["cpu_count"]() or 2) // 2)))
+    make _ := parser["add_argument"]("--gpu-layers", int, 0)
+    make args := parser["parse_args"]()
+    if ((not ((1 <= args["port"]) and (args["port"] <= 65535))) or (not ((1 <= args["threads"]) and (args["threads"] <= 256))) or (not ((0 <= args["gpu_layers"]) and (args["gpu_layers"] <= 256)))) {
+        make _ := parser["error"]("port, thread or accelerator layer count is outside its supported range")
+    }
+    make _ := set_offline_environment()
+    # py-try
+    if (args["command"] == "doctor") {
+        if args["model"] {
+            vary spec := load_model_spec(args["catalog"], args["model_root"], args["model"])
+            emit json["dumps"]({"offline": true, "model": args["model"], "sha256": spec["sha256"]}, 2)
+        } else {
+            emit json["dumps"]({"offline": true, "catalog_exists": args["catalog"]["is_file"](), "model_root_exists": args["model_root"]["is_dir"]()}, 2)
+        }
+        yield 0
+    }
+    if (not args["model"]) {
+        make _ := parser["error"]("--model is required for serve")
+    }
+    vary spec := load_model_spec(args["catalog"], args["model_root"], args["model"])
+    # py-try
+    # py-import: from llama_cpp import Llama
+    # py-except ImportError
+    # py-stmt: raise OfflineAIError('llama-cpp-python is not installed; install from an offline wheelhouse') from exc
+    make backend := Llama(str(spec["path"]), spec["context_size"], args["threads"], args["gpu_layers"], true, false)
+    if (sha256_file(spec["path"]) != spec["sha256"]) {
+        make _ := backend["close"]()
+        # py-stmt: raise OfflineAIError('model weights changed while the runtime was loading')
+    }
+    make server := OfflineAIHTTPServer(spec, backend, args["port"])
+    emit "DAK Offline AI ready at http://127.0.0.1:" ++ text(args["port"]) ++ " for " ++ text(args["model"])
+    emit "No outbound provider requests, model downloads or API keys are used."
+    emit "Apply an OS firewall rule or network namespace for machine-wide network denial."
+    # py-try
+    make _ := server["serve_forever"](0.25)
+    # py-finally
+    make _ := server["server_close"]()
+    make _ := backend["close"]()
+    yield 0
+    # py-except (OSError, OfflineAIError, json.JSONDecodeError)
+    make _ := parser["exit"](2, "offline-ai: " ++ text(exc) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

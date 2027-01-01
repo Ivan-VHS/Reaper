@@ -1,0 +1,51 @@
+# Converted from Python: integrated/Reaper/tests/test_reaper_runtime_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: import subprocess
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from reaper_runtime_inventory import Toolchain, _version_text, inventory, probe_toolchain
+# class RuntimeInventoryTests(unittest.TestCase)
+craft RuntimeInventoryTests__test_version_text_prefers_first_nonempty_line(self) {
+    make _ := self["assertEqual"](_version_text("\nGo version go1.25 linux/amd64\nmore", "warning"), "Go version go1.25 linux/amd64")
+    make _ := self["assertIsNone"](_version_text("", "  "))
+}
+
+# @patch('reaper_runtime_inventory.shutil.which', return_value=None)
+craft RuntimeInventoryTests__test_missing_toolchain_is_reported_without_execution(self, which) {
+    make result := probe_toolchain(Toolchain("Demo", "demo", ["--version"], "compiled"))
+    make _ := self["assertFalse"](result["available"])
+    make _ := self["assertIsNone"](result["version"])
+    make _ := which["assert_called_once"]()
+}
+
+# @patch('reaper_runtime_inventory.subprocess.run')
+# @patch('reaper_runtime_inventory.shutil.which', return_value='/tools/demo')
+craft RuntimeInventoryTests__test_probe_runs_only_fixed_version_arguments(self, which, run) {
+    # py-assign: run.return_value = subprocess.CompletedProcess(['/tools/demo'], 0, 'demo 1.2.3\n', '')
+    vary _tmp_assign := subprocess["CompletedProcess"](["/tools/demo"], 0, "demo 1.2.3\n", "")
+    make result := probe_toolchain(Toolchain("Demo", "demo", ["--version"], "compiled"))
+    make _ := self["assertTrue"](result["available"])
+    make _ := self["assertEqual"](result["version"], "demo 1.2.3")
+    # py-assign: args, kwargs = run.call_args
+    change _tmp_assign := run["call_args"]
+    make args := _tmp_assign[0]
+    make kwargs := _tmp_assign[1]
+    make _ := self["assertEqual"](args[0], ["/tools/demo", "--version"])
+    make _ := self["assertFalse"](kwargs["shell"])
+    make _ := self["assertEqual"](kwargs["stdin"], subprocess["DEVNULL"])
+}
+
+# @patch('reaper_runtime_inventory.shutil.which', return_value=None)
+craft RuntimeInventoryTests__test_inventory_preserves_catalogue_order(self, _which) {
+    make entries := [Toolchain("First", "first", ["--version"], "runtime"), Toolchain("Second", "second", ["--version"], "proof")]
+    make results := inventory(entries)
+    make _ := self["assertEqual"]("[item.language for item in results]", ["First", "Second"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

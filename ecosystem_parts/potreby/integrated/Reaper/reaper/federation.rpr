@@ -1,0 +1,163 @@
+# Converted from Python: integrated/Reaper/reaper/federation.py
+# Target language: Reaper (.rpr)
+
+# Bounded JSON contracts for read-only OPlague federation.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any
+# py-import: from . import metric_space
+# py-import: from .native import pytyliki_distance
+make OPLAGE_SNAPSHOT_SCHEMA := "oplage.device-snapshot.v1"
+make REAPER_COMPARISON_SCHEMA := "reaper.oplage-comparison.v1"
+make MAX_JSON_BYTES := ((16 * 1024) * 1024)
+make MAX_METRICS := 128
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON number is not permitted: {value}')
+}
+
+craft read_json(path) {
+    # Read bounded UTF-8 JSON; reject duplicate keys and NaN/Infinity.
+    make source := Path(path)
+    if source["is_symlink"]() {
+        # py-stmt: raise ValueError('JSON input cannot be a symbolic link')
+    }
+    if (not source["is_file"]()) {
+        # py-stmt: raise ValueError(f'JSON input is not a regular file: {source}')
+    }
+    make size := source["stat"]()["st_size"]
+    if (size > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON input exceeds {MAX_JSON_BYTES} bytes')
+    }
+    make raw := source["read_bytes"]()
+    if (len(raw) > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON input exceeds {MAX_JSON_BYTES} bytes')
+    }
+    # py-try
+    yield json["loads"](raw["decode"]("utf-8"), _unique_object, _reject_constant)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'invalid UTF-8 JSON: {error}') from error
+}
+
+craft write_json(path, value) {
+    # Atomically write finite JSON to an explicit file path.
+    make destination := Path(path)
+    make parent := destination["parent"]
+    if ((not parent["exists"]()) or (not parent["is_dir"]())) {
+        # py-stmt: raise ValueError(f'JSON output directory does not exist: {parent}')
+    }
+    if destination["is_dir"]() {
+        # py-stmt: raise ValueError(f'JSON output path is a directory: {destination}')
+    }
+    # py-try
+    make encoded := (json["dumps"](value, false, 2, false) + "\n")["encode"]("utf-8")
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ValueError(f'value cannot be represented as finite JSON: {error}') from error
+    if (len(encoded) > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON output exceeds {MAX_JSON_BYTES} bytes')
+    }
+    # py-assign: file_descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=str(parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", str(parent))
+    make file_descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(file_descriptor, 'wb')
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield str(destination)
+}
+
+craft oplage_metrics(snapshot) {
+    # Validate and return the normalized metric map from snapshot v1.
+    if (not isinstance(snapshot, Mapping)) {
+        # py-stmt: raise TypeError('OPlague snapshot must be a JSON object')
+    }
+    if (snapshot["get"]("schema") != OPLAGE_SNAPSHOT_SCHEMA) {
+        # py-stmt: raise ValueError(f'snapshot schema must be {OPLAGE_SNAPSHOT_SCHEMA}')
+    }
+    make metrics := snapshot["get"]("metrics")
+    if ((not isinstance(metrics, Mapping)) or (not ((1 <= len(metrics)) and (len(metrics) <= MAX_METRICS)))) {
+        # py-stmt: raise ValueError(f'snapshot.metrics must contain 1..{MAX_METRICS} entries')
+    }
+    make result := {}
+    each _item in metrics["items"]() {
+        if ((not isinstance(raw_name, str)) or (not raw_name["strip"]()) or (len(raw_name) > 128)) {
+            # py-stmt: raise ValueError('snapshot contains an invalid metric name')
+        }
+        if (isinstance(raw_value, bool) or (not isinstance(raw_value, [int, float]))) {
+            # py-stmt: raise TypeError(f'snapshot.metrics.{raw_name} must be a real number')
+        }
+        # py-try
+        make value := float(raw_value)
+        # py-except OverflowError
+        # py-stmt: raise ValueError(f'snapshot.metrics.{raw_name} is outside the numeric range') from error
+        if ((not math["isfinite"](value)) or (not ((0.0 <= value) and (value <= 1.0)))) {
+            # py-stmt: raise ValueError(f'snapshot.metrics.{raw_name} must be finite and within [0, 1]')
+        }
+        if (raw_name in result) {
+            # py-stmt: raise ValueError(f'snapshot contains a duplicate metric: {raw_name}')
+        }
+        # py-assign: result[raw_name] = value
+        vary _tmp_assign := value
+    }
+    yield dict(sorted(result["items"]()))
+}
+
+craft compare_oplage_snapshots(reference, candidate, native_library) {
+    # Compare OPlague snapshot metric maps without changing either input.
+    make left := oplage_metrics(reference)
+    make right := oplage_metrics(candidate)
+    if (left["keys"]() != right["keys"]()) {
+        make missing := sorted((left["keys"]() - right["keys"]()))
+        make extra := sorted((right["keys"]() - left["keys"]()))
+        # py-stmt: raise ValueError(f'profile dimensions differ; candidate missing={missing}, extra={extra}')
+    }
+    make dimensions := list(left)
+    make reference_values := "[left[name] for name in dimensions]"
+    make candidate_values := "[right[name] for name in dimensions]"
+    make python_distance := metric_space["euclidean_distance"](reference_values, candidate_values)
+    vary distance_backend := "reaper-python"
+    vary distance := python_distance
+    vary native_details := nothing
+    if (native_library != nothing) {
+        make native_path := str(native_library)
+        change distance := pytyliki_distance(reference_values, candidate_values, native_path)
+        change distance_backend := "pytyliki-c-abi-v1"
+        change native_details := {"library": str(Path(native_path)["expanduser"]()["resolve"]()), "abi_version": 1}
+    }
+    make components := "{name: {'reference': left[name], 'candidate': right[name], 'difference': right[name] - left[name]} for name in dimensions}"
+    make result := {"schema": REAPER_COMPARISON_SCHEMA, "mode": "read_only", "reference_snapshot_sha256": reference["get"]("snapshot_sha256"), "candidate_snapshot_sha256": candidate["get"]("snapshot_sha256"), "dimensions": dimensions, "dimension_count": len(dimensions), "euclidean_distance": distance, "python_euclidean_distance": python_distance, "distance_backend": distance_backend, "components": components}
+    if (native_details != nothing) {
+        # py-assign: result['native_backend'] = native_details
+        vary _tmp_assign := native_details
+    }
+    make canonical := json["dumps"](result, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-assign: result['report_sha256'] = hashlib.sha256(canonical).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical)["hexdigest"]()
+    yield result
+}

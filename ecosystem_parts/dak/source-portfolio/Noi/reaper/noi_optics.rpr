@@ -1,0 +1,44 @@
+# Noi optical character catalogue — Reaper source module.
+# These bounded recipes are image-look approximations, not physical ray tracing.
+
+export craft lens(id, era, focal_mm, character, stages, note) {
+    yield {
+        "id": id,
+        "era": era,
+        "focal_mm": focal_mm,
+        "character": character,
+        "stages": stages,
+        "note": note
+    }
+}
+
+export craft resolve_optics(profile_id) {
+    when profile_id == "off" { yield lens("off", "source", 0, "neutral", [], "Original source path.") }
+    when profile_id == "majestic-65mm" { yield lens("majestic-65mm", "large-format-modern", 65, "monumental-center-clarity", ["center_detail", "mild_vignette"], "Large-format look approximation.") }
+    when profile_id == "imax-70mm" { yield lens("imax-70mm", "large-format-modern", 70, "clean-wide-field", ["restrained_sharpen", "neutral_edges"], "Clean large-format presentation; not an IMAX certification.") }
+    when profile_id == "paramount-anamorphic" { yield lens("paramount-anamorphic", "modern-anamorphic", 50, "anamorphic-color-separation", ["chromashift", "mild_vignette"], "Anamorphic character approximation; no optical squeeze metadata is altered.") }
+    when profile_id == "hit-maker-vintage-glass" { yield lens("hit-maker-vintage-glass", "vintage-modern", 50, "warm-vintage", ["soft_diffusion", "edge_falloff"], "Warm vintage-glass approximation.") }
+    when profile_id == "emperor-portrait-prime" { yield lens("emperor-portrait-prime", "portrait-modern", 85, "portrait-softness", ["soft_diffusion", "edge_detail_guard"], "Portrait softness with restrained detail retention.") }
+    when profile_id == "makestic-swirl" { yield lens("makestic-swirl", "vintage-inspired", 58, "radial-swirl-hint", ["radial_distortion", "vignette"], "Stylized radial character; no depth-aware bokeh is generated.") }
+    when profile_id == "vintage-helios" { yield lens("vintage-helios", "1960s-1990s-inspired", 58, "biotar-swirl-hint", ["radial_distortion", "edge_falloff"], "Helios-family look approximation.") }
+    when profile_id == "clean-broadcast" { yield lens("clean-broadcast", "broadcast-modern", 50, "neutral", ["restrained_sharpen"], "Neutral monitoring profile.") }
+    when profile_id == "soft-cinema" { yield lens("soft-cinema", "cinema-modern", 50, "gentle_diffusion", ["soft_diffusion", "mid_frequency_guard"], "Low-strength diffusion profile.") }
+    when profile_id == "anamorphic-blue-streak" { yield lens("anamorphic-blue-streak", "anamorphic-inspired", 50, "horizontal_chroma_streak", ["chromashift", "mild_vignette"], "Subtle color fringe approximation; no physically simulated flare.") }
+    when profile_id == "vintage-16mm" { yield lens("vintage-16mm", "20th-century-film-inspired", 16, "soft_archive", ["soft_diffusion", "vignette"], "Pair with grain/LUT for a 16mm-inspired grade; no format conversion.") }
+    when profile_id == "neutral-prime" { yield lens("neutral-prime", "modern", 50, "neutral_prime", ["minimal_sharpen"], "Near-neutral rendering.") }
+    when profile_id == "soviet-helios-44-2" { yield lens("soviet-helios-44-2", "1960s-1980s", 58, "swirly-biotar-inspired", ["lenscorrection", "vignette", "chromashift"], "Approximation only; depth-aware bokeh is not synthesized.") }
+    when profile_id == "soviet-helios-40-2" { yield lens("soviet-helios-40-2", "1970s-1990s", 85, "portrait-swirl", ["soft_diffusion", "edge_detail_guard", "vignette"], "Approximation only; no recovered lens prescription.") }
+    when profile_id == "soviet-jupiter-9" { yield lens("soviet-jupiter-9", "1950s-1980s", 85, "sonnar-portrait", ["soft_highlight", "microcontrast", "edge_falloff"], "Sonnar-inspired character, not a physical simulation.") }
+    when profile_id == "soviet-jupiter-37a" { yield lens("soviet-jupiter-37a", "1970s-1990s", 135, "telephoto-crisp", ["center_detail", "mild_vignette"], "Telephoto-inspired grade.") }
+    when profile_id == "soviet-mir-1b" { yield lens("soviet-mir-1b", "1960s-1990s", 37, "wide-vintage", ["barrel_character", "warm_contrast", "corner_density"], "Mild wide-glass approximation.") }
+    when profile_id == "soviet-industar-61" { yield lens("soviet-industar-61", "1970s-1990s", 50, "tessar-microdetail", ["controlled_sharpen", "low_fringe"], "Clean center/detail approximation.") }
+    when profile_id == "soviet-industar-50-2" { yield lens("soviet-industar-50-2", "1960s-1990s", 50, "compact-tessar", ["fine_softness", "archive_grain_match"], "Small-aperture archive look.") }
+    when profile_id == "soviet-zenitar-m" { yield lens("soviet-zenitar-m", "1980s-1990s", 50, "punchy-prime", ["midtone_density", "edge_falloff"], "Late-century Russian prime-inspired grade.") }
+    when profile_id == "soviet-tair-11a" { yield lens("soviet-tair-11a", "1960s-1990s", 135, "soft-teleportrait", ["soft_highlight", "preserved_edges"], "Portrait/telephoto impression.") }
+    when profile_id == "soviet-vega-12b" { yield lens("soviet-vega-12b", "1970s-1990s", 90, "medium-format-calm", ["soft_edge_density", "smooth_tonality"], "Medium-format-inspired rendering.") }
+    when profile_id == "century-biotar-58" { yield lens("century-biotar-58", "1930s-1960s", 58, "swirl-portrait", ["radial_falloff", "warm_highlights"], "Historical optical style approximation.") }
+    when profile_id == "century-sonnar-50" { yield lens("century-sonnar-50", "1930s-1970s", 50, "central-clarity", ["gentle_halation", "microcontrast"], "Classic Sonnar-inspired style.") }
+    when profile_id == "century-petzval-85" { yield lens("century-petzval-85", "1840s-1900s", 85, "field-curvature", ["edge_swirl_hint", "corner_falloff"], "Petzval-inspired effect; no true depth map.") }
+    when profile_id == "century-soft-focus-portrait" { yield lens("century-soft-focus-portrait", "late-19th-to-early-20th-century-inspired", 85, "soft_portrait", ["diffusion", "facial_edge_guard"], "Period portrait softness with retained facial edges.") }
+    yield lens("off", "source", 0, "neutral", [], "Unknown optical profile; fail back to original source.")
+}

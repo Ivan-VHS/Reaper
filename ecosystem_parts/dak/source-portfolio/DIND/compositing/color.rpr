@@ -1,0 +1,12 @@
+# Color contract; numerical transforms are executed by a qualified color backend.
+export craft color_space_valid(space) {
+    yield space == "srgb" or space == "rec709" or space == "display-p3" or space == "acescg" or space == "linear-srgb"
+}
+
+export craft color_pipeline_valid(input_space, working_space, output_space) {
+    yield color_space_valid(input_space) and color_space_valid(working_space) and color_space_valid(output_space)
+}
+
+export craft color_pipeline_state() {
+    yield ["backend-required", "OCIO/ACES transform engine, LUT loading, bit-depth and alpha handling."]
+}

@@ -1,0 +1,129 @@
+# Converted from Python: integrated/Reaper/tests/test_research_math_contracts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.research_math_contracts import EXPECTED_FUNCTIONS, ResearchContractError, find_math_kernel, load_research_math_catalog, prepare_math_kernel_call, validate_catalog_document, validate_pytyliki_kernel_manifest
+# class MathematicalResearchContractTests(unittest.TestCase)
+craft MathematicalResearchContractTests__setUp(self) {
+    # py-assign: self.catalog = load_research_math_catalog()
+    vary _tmp_assign := load_research_math_catalog()
+}
+
+craft MathematicalResearchContractTests__test_packaged_catalog_matches_canonical_language_catalog(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make canonical := ((root / "language") / "mathematical_research.v1.json")
+    make packaged := ((root / "reaper") / "mathematical_research.v1.json")
+    make _ := self["assertEqual"](canonical["read_bytes"](), packaged["read_bytes"]())
+}
+
+craft MathematicalResearchContractTests__test_catalog_has_17_domains_and_51_unique_functions(self) {
+    make _ := self["assertEqual"](len(self["catalog"]["areas"]), 17)
+    make functions := "[function for area in self.catalog['areas'] for function in area['functions']]"
+    make _ := self["assertEqual"](len(functions), EXPECTED_FUNCTIONS)
+    make _ := self["assertEqual"](len("{item['id'] for item in functions}"), EXPECTED_FUNCTIONS)
+    make _ := self["assertEqual"](len("{item['api'] for item in functions}"), EXPECTED_FUNCTIONS)
+    make _ := self["assertTrue"](all("(len(area['functions']) == 3 for area in self.catalog['areas'])"))
+}
+
+craft MathematicalResearchContractTests__test_riemann_call_plan_is_typed_and_never_executes(self) {
+    make plan := prepare_math_kernel_call("riemann.dirichlet_partial", {"sigma": 2.0, "t": 0.0, "terms": 256}, self["catalog"])
+    make payload := plan["to_payload"]()
+    make _ := self["assertEqual"](payload["api"], "pl_math_riemann_dirichlet")
+    make _ := self["assertEqual"](payload["backend"], "pytyliki.c11")
+    make _ := self["assertEqual"](payload["claim_status"], "EXPERIMENTAL_EVIDENCE_ONLY")
+    make _ := self["assertFalse"](payload["execution_performed"])
+}
+
+craft MathematicalResearchContractTests__test_rejects_boolean_as_integer_and_rejects_non_finite_number(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("riemann.dirichlet_partial", {"sigma": 2.0, "t": 0.0, "terms": true}, self["catalog"])
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("riemann.eta_partial", {"sigma": 0.5, "t": math["inf"], "terms": 32}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_rejects_unknown_or_missing_arguments(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("riemann.eta_partial", {"sigma": 1.0, "terms": 32}, self["catalog"])
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := find_math_kernel("riemann.prove_all_zeros", self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_accepts_a_valid_finite_sat_instance(self) {
+    make plan := prepare_math_kernel_call("complexity.sat_find_bounded", {"variables": 2, "literals": [1, 2, (-1)], "literal_count": 3, "clause_offsets": [0, 2, 3], "clause_count": 2, "assignment_budget": 4}, self["catalog"])
+    make _ := self["assertEqual"](plan["evidence"], "bounded_exhaustive_search")
+}
+
+craft MathematicalResearchContractTests__test_rejects_inconsistent_sat_offsets(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("complexity.sat_find_bounded", {"variables": 2, "literals": [1, (-2)], "literal_count": 2, "clause_offsets": [0, 1], "clause_count": 1, "assignment_budget": 4}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_rejects_grid_shape_mismatch_before_native_dispatch(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("navier_stokes.grid_divergence", {"u": ([0.0] * 7), "v": ([0.0] * 8), "w": ([0.0] * 8), "nx": 2, "ny": 2, "nz": 2, "dx": 1.0, "dy": 1.0, "dz": 1.0}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_prime_field_contract_rejects_composite_modulus(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("bsd.curve_point_count_mod_prime", {"a": 0, "b": 1, "prime": 9}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_cfl_plan_accepts_scalar_inputs_without_grid_arrays(self) {
+    make plan := prepare_math_kernel_call("navier_stokes.cfl_dt", {"max_speed": 2.0, "dx": 0.5, "dy": 0.5, "dz": 0.5, "viscosity": 0.01, "safety": 0.5}, self["catalog"])
+    make _ := self["assertEqual"](plan["api"], "pl_math_navier_stokes_cfl_dt")
+}
+
+craft MathematicalResearchContractTests__test_graph_search_rejects_out_of_range_edges(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("hadwiger_nelson.coloring_search_bounded", {"vertex_count": 3, "edges": [[0, 3]], "color_count": 2, "node_budget": 100}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_matrix_scaling_requires_increasing_dimensions(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("matrix.scaling_exponent", {"n1": 10, "seconds1": 1.0, "n2": 10, "seconds2": 2.0}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_matrix_plan_requires_finite_values(self) {
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := prepare_math_kernel_call("matrix.multiply_f64", {"left": [1.0, 0.0, 0.0, 1.0], "right": [1.0, math["nan"], 0.0, 1.0], "dimension": 2}, self["catalog"])
+}
+
+craft MathematicalResearchContractTests__test_catalog_rejects_an_unsupported_claim_policy(self) {
+    make altered := {"problem_policy": {"open_problem_results": "PROVED"}}
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := validate_catalog_document(altered)
+}
+
+craft MathematicalResearchContractTests__test_reaper_language_facade_runs_without_native_execution(self) {
+    make example_path := ((Path(__file__)["resolve"]()["parents"][1] / "examples") / "mathematical_research.rpr")
+    make output := []
+    make runtime := Interpreter(output["append"])
+    make _ := runtime["run"](example_path["read_text"]("utf-8"), str(example_path))
+    make _ := self["assertIn"]("MATHEMATICAL_RESEARCH_PLAN:PASS", output)
+}
+
+craft MathematicalResearchContractTests__test_language_facade_exports_all_51_domain_functions(self) {
+    make module_path := ((Path(__file__)["resolve"]()["parents"][1] / "stdlib") / "research_math.rpr")
+    make source := module_path["read_text"]("utf-8")
+    make exported := "[line for line in source.splitlines() if line.startswith('export craft ') and (not line.startswith('export craft catalog')) and (not line.startswith('export craft kernel_plan'))]"
+    make _ := self["assertEqual"](len(exported), EXPECTED_FUNCTIONS)
+}
+
+craft MathematicalResearchContractTests__test_pytyliki_manifest_matches_the_canonical_registry(self) {
+    make fixture_path := ((Path(__file__)["resolve"]()["parent"] / "fixtures") / "pytyliki.mathematical-research-kernels.v1.json")
+    make manifest := json["loads"](fixture_path["read_text"]("utf-8"))
+    make _ := validate_pytyliki_kernel_manifest(manifest, self["catalog"])
+    # py-assign: manifest['functions'][0], manifest['functions'][1] = (manifest['functions'][1], manifest['functions'][0])
+    vary _tmp_assign := [manifest["functions"][1], manifest["functions"][0]]
+    # py-with: self.assertRaises(ResearchContractError)
+    make _ := validate_pytyliki_kernel_manifest(manifest, self["catalog"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

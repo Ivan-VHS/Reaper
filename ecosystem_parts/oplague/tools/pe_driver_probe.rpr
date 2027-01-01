@@ -1,0 +1,135 @@
+# Converted from Python: tools/pe_driver_probe.py
+# Target language: Reaper (.rpr)
+
+# Inspect PE driver candidates without loading, extracting or executing them.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import struct
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, BinaryIO
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make MACHINE_NAMES := {text(332): "x86", text(34404): "x86_64", text(448): "arm", text(452): "armv7", text(43620): "arm64", text(512): "ia64", text(42561): "arm64ec"}
+make SUBSYSTEM_NAMES := {text(1): "native", text(2): "windows_gui", text(3): "windows_console", text(7): "posix_console", text(9): "windows_ce_gui", text(10): "efi_application", text(11): "efi_boot_service_driver", text(12): "efi_runtime_driver", text(13): "efi_rom", text(14): "xbox", text(16): "windows_boot_application"}
+# class PEFormatError(ValueError)
+# pass
+craft _read_at(stream, offset, size) {
+    if ((offset < 0) or (size < 0) or (offset > MAX_FILE_BYTES) or (size > 4096)) {
+        # py-stmt: raise PEFormatError('invalid PE header offset or field size')
+    }
+    make _ := stream["seek"](offset)
+    make data := stream["read"](size)
+    if (len(data) != size) {
+        # py-stmt: raise PEFormatError('truncated PE header')
+    }
+    yield data
+}
+
+craft _sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    while stream["read"]((1024 * 1024)) {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft inspect_pe(path) {
+    make file_path := Path(path)
+    make size := file_path["stat"]()["st_size"]
+    if ((size <= 0) or (size > MAX_FILE_BYTES)) {
+        # py-stmt: raise PEFormatError(f'file size must be between 1 byte and {MAX_FILE_BYTES} bytes')
+    }
+    # py-with: file_path.open('rb')
+    if (_read_at(stream, 0, 2) != "b'MZ'") {
+        # py-stmt: raise PEFormatError('missing DOS MZ signature')
+    }
+    make pe_offset := struct["unpack"]("<I", _read_at(stream, 60, 4))[0]
+    if (_read_at(stream, pe_offset, 4) != "b'PE\\x00\\x00'") {
+        # py-stmt: raise PEFormatError('missing PE signature')
+    }
+    make coff := _read_at(stream, (pe_offset + 4), 20)
+    # py-assign: machine, sections, _timestamp, _symbols, _symbol_count, optional_size, characteristics = struct.unpack('<HHIIIHH', coff)
+    vary _tmp_assign := struct["unpack"]("<HHIIIHH", coff)
+    make machine := _tmp_assign[0]
+    make sections := _tmp_assign[1]
+    make _timestamp := _tmp_assign[2]
+    make _symbols := _tmp_assign[3]
+    make _symbol_count := _tmp_assign[4]
+    make optional_size := _tmp_assign[5]
+    make characteristics := _tmp_assign[6]
+    if (sections > 96) {
+        # py-stmt: raise PEFormatError('section count exceeds the PE specification limit')
+    }
+    if ((optional_size < 70) or (optional_size > 4096)) {
+        # py-stmt: raise PEFormatError('invalid optional-header size')
+    }
+    make optional := _read_at(stream, (pe_offset + 24), optional_size)
+    make magic := struct["unpack_from"]("<H", optional, 0)[0]
+    if (not (magic in [267, 523])) {
+        # py-stmt: raise PEFormatError('unsupported PE optional-header format')
+    }
+    make subsystem := struct["unpack_from"]("<H", optional, 68)[0]
+    make is_sys_extension := (file_path["suffix"]["lower"]() == ".sys")
+    make native_subsystem := (subsystem == 1)
+    yield {"path": str(file_path), "size_bytes": size, "sha256": _sha256(file_path), "machine": MACHINE_NAMES["get"](machine, "unknown_0x" ++ text(machine)), "machine_code": "0x" ++ text(machine), "subsystem": SUBSYSTEM_NAMES["get"](subsystem, "unknown_" ++ text(subsystem)), "subsystem_code": subsystem, "section_count": sections, "pe32_plus": (magic == 523), "is_dll": bool(bin_op("BitAnd", characteristics, 8192)), "driver_candidate": (is_sys_extension or native_subsystem), "classification_note": "candidate only; this report does not prove driver role, signature trust or compatibility", "signature_status": "not_checked"}
+}
+
+craft scan_directory(root) {
+    make base := Path(root)["resolve"](true)
+    if (not base["is_dir"]()) {
+        # py-stmt: raise NotADirectoryError(str(base))
+    }
+    make results := []
+    each _item in os["walk"](base, false) {
+        # py-assign: directories[:] = sorted((name for name in directories if not (Path(current) / name).is_symlink()))
+        vary _tmp_assign := sorted("(name for name in directories if not (Path(current) / name).is_symlink())")
+        each name in sorted(filenames) {
+            make candidate := (Path(current) / name)
+            if (candidate["is_symlink"]() or (not (candidate["suffix"]["lower"]() in [".sys", ".dll", ".exe"]))) {
+                continue
+            }
+            # py-try
+            make report := inspect_pe(candidate)
+            # py-assign: report['path'] = str(candidate.relative_to(base))
+            change _tmp_assign := str(candidate["relative_to"](base))
+            make _ := results["append"](report)
+            # py-except (OSError, PEFormatError)
+            make _ := results["append"]({"path": str(candidate["relative_to"](base)), "error": str(exc), "signature_status": "not_checked"})
+        }
+    }
+    yield results
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only PE and driver-candidate inventory")
+    make _ := parser["add_argument"]("path", "PE file or directory to inspect")
+    make _ := parser["add_argument"]("--json", "store_true", "emit JSON")
+    make args := parser["parse_args"](argv)
+    make target := Path(args["path"])
+    # py-try
+    make reports := pick(target["is_file"](), [inspect_pe(target)], scan_directory(target))
+    # py-except (OSError, PEFormatError)
+    emit "oplague-pe-probe: " ++ text(exc)
+    yield 2
+    if args["json"] {
+        emit json["dumps"](reports, false, 2)
+    } else {
+        each report in reports {
+            if ("error" in report) {
+                emit "ERROR " ++ text(report["path"]) ++ ": " ++ text(report["error"])
+            } else {
+                make kind := pick(report["driver_candidate"], "candidate", "image")
+                emit text(report["machine"]) ++ " " ++ text(report["subsystem"]) ++ " " ++ text(kind) ++ " " ++ text(report["path"])
+            }
+        }
+    }
+    yield pick(reports, 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

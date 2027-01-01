@@ -1,0 +1,60 @@
+# Virtual camera rig descriptors and deterministic camera-path sampling.
+export craft dind_camera_new(identifier, x, y, z, pan, tilt, roll, focal_mm, aperture, focus_distance) {
+    yield [identifier, x, y, z, pan, tilt, roll, focal_mm, aperture, focus_distance]
+}
+export craft dind_camera_valid(camera) {
+    when kind(camera) != "list" or size(camera) != 10 { yield false }
+    when kind(camera[0]) != "text" or size(camera[0]) == 0 { yield false }
+    each value in [camera[1], camera[2], camera[3], camera[4], camera[5], camera[6], camera[7], camera[8], camera[9]] {
+        when kind(value) != "number" { yield false }
+    }
+    when camera[7] < 4 or camera[7] > 1000 or camera[8] <= 0 or camera[9] <= 0 { yield false }
+    yield true
+}
+export craft dind_camera_key_new(frame, camera, easing) { yield [frame, camera, easing] }
+export craft dind_camera_key_valid(key) {
+    when kind(key) != "list" or size(key) != 3 { yield false }
+    when kind(key[0]) != "number" or key[0] < 0 or key[0] % 1 != 0 { yield false }
+    when not dind_camera_valid(key[1]) { yield false }
+    yield contains(["linear", "smooth", "hold"], key[2])
+}
+export craft dind_camera_path_valid(keys) {
+    when kind(keys) != "list" or size(keys) == 0 { yield false }
+    vary previous_frame := -1
+    each key in keys {
+        when not dind_camera_key_valid(key) or key[0] <= previous_frame { yield false }
+        change previous_frame := key[0]
+    }
+    yield true
+}
+export craft dind_camera_path_sample(keys, frame) {
+    when not dind_camera_path_valid(keys) or kind(frame) != "number" { yield nothing }
+    when frame <= keys[0][0] { yield keys[0][1] }
+    vary previous := keys[0]
+    each current in keys {
+        when frame >= previous[0] and frame <= current[0] and current[0] > previous[0] {
+            when previous[2] == "hold" { yield previous[1] }
+            vary t := (frame - previous[0]) / (current[0] - previous[0])
+            when previous[2] == "smooth" { change t := t * t * (3 - 2 * t) }
+            make a := previous[1]
+            make b := current[1]
+            yield [
+                a[0],
+                a[1] + (b[1] - a[1]) * t,
+                a[2] + (b[2] - a[2]) * t,
+                a[3] + (b[3] - a[3]) * t,
+                a[4] + (b[4] - a[4]) * t,
+                a[5] + (b[5] - a[5]) * t,
+                a[6] + (b[6] - a[6]) * t,
+                a[7] + (b[7] - a[7]) * t,
+                a[8] + (b[8] - a[8]) * t,
+                a[9] + (b[9] - a[9]) * t
+            ]
+        }
+        change previous := current
+    }
+    yield previous[1]
+}
+export craft dind_camera_motion_kind_valid(kind_name) {
+    yield contains(["static", "pan", "tilt", "dolly", "truck", "crane", "orbit", "handheld"], kind_name)
+}

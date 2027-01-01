@@ -1,0 +1,97 @@
+# Converted from Python: integrated/Reaper/tests/test_copyright.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from reaper.cli import main as reaper_cli_main
+# py-import: from reaper.copyright import main, render_text, scan_project
+# class CopyrightInventoryTests(unittest.TestCase)
+craft CopyrightInventoryTests__test_spdx_and_root_notice_inventory(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "LICENSE")["write_text"]("Project license notice", "utf-8")
+    make _ := (root / "NOTICE")["write_text"]("Attribution record", "utf-8")
+    make source := (root / "src")
+    make _ := source["mkdir"]()
+    make _ := (source / "declared.py")["write_text"]("# SPDX-License-Identifier: MIT\n# Copyright 2026 Example\nprint('ok')\n", "utf-8")
+    make _ := (source / "inherited.c")["write_text"]("int main(void) { return 0; }\n", "utf-8")
+    make _ := (root / ".venv")["mkdir"]()
+    make _ := ((root / ".venv") / "ignored.py")["write_text"]("no scan", "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertEqual"](report["source_files_scanned"], 2)
+    make _ := self["assertEqual"](report["license_files"], ["LICENSE"])
+    make _ := self["assertEqual"](report["notice_files"], ["NOTICE"])
+    make _ := self["assertEqual"](report["counts"]["spdx_declared"], 1)
+    make _ := self["assertEqual"](report["counts"]["missing_file_spdx"], 1)
+    make declared := next("(item for item in report['files'] if item['path'].endswith('declared.py'))")
+    make _ := self["assertEqual"](declared["spdx_expression"], "MIT")
+    make _ := self["assertTrue"](declared["copyright_notice"])
+}
+
+craft CopyrightInventoryTests__test_missing_spdx_is_reviewed_even_when_root_license_exists(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "LICENSE")["write_text"]("License text", "utf-8")
+    make _ := (root / "module.rs")["write_text"]("fn main() {}", "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertEqual"](report["counts"]["needs_license_review"], 0)
+    make _ := self["assertEqual"](report["counts"]["missing_file_spdx"], 1)
+    make _ := self["assertEqual"](report["files"][0]["classification"], "repository-license-present")
+}
+
+craft CopyrightInventoryTests__test_unlicensed_source_is_flagged_for_review(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "code.c")["write_text"]("/* no declaration */\n", "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertEqual"](report["counts"]["needs_license_review"], 1)
+    make _ := self["assertEqual"](report["files"][0]["classification"], "needs-license-review")
+}
+
+craft CopyrightInventoryTests__test_require_spdx_fails_for_missing_file_header(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "LICENSE")["write_text"]("License text", "utf-8")
+    make _ := (root / "code.py")["write_text"]("print('missing SPDX')\n", "utf-8")
+    # py-with: redirect_stdout(StringIO())
+    make _ := self["assertEqual"](main([str(root), "--require-spdx"]), 1)
+}
+
+craft CopyrightInventoryTests__test_json_cli_and_text_output(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "file.py")["write_text"]("# SPDX-License-Identifier: Apache-2.0\n", "utf-8")
+    # py-with: redirect_stdout(StringIO())
+    make _ := self["assertEqual"](main([str(root), "--json"]), 0)
+    make report := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](report["counts"]["spdx_declared"], 1)
+    make _ := self["assertIn"]("\n", render_text(report))
+}
+
+craft CopyrightInventoryTests__test_reaper_cli_dispatch(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "module.py")["write_text"]("# SPDX-License-Identifier: MIT\\n", "utf-8")
+    # py-with: redirect_stdout(StringIO())
+    make result := reaper_cli_main(["copyright-scan", str(root), "--json"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertEqual"](json["loads"](output["getvalue"]())["counts"]["spdx_declared"], 1)
+}
+
+craft CopyrightInventoryTests__test_size_limits_are_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := (root / "large.py")["write_text"](("x" * 100), "utf-8")
+    make report := scan_project(root, 10)
+    make _ := self["assertEqual"](report["source_files_scanned"], 0)
+    make _ := self["assertTrue"](any("('oversized' in warning for warning in report['warnings'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

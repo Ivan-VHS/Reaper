@@ -1,0 +1,93 @@
+# Converted from C#: source-portfolio/VentuSample/engines/Ventu.MusicEngine/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text.Json;
+# cs: using Ventu.MusicEngine.Contracts;
+# cs: using Ventu.MusicEngine.Engine;
+
+# cs: namespace Ventu.MusicEngine;
+
+# cs: internal static class Program
+# cs: {
+    # cs: private static readonly JsonSerializerOptions JsonOptions = new()
+    # cs: {
+        # cs: PropertyNameCaseInsensitive = true,
+        # cs: WriteIndented = true
+    }
+
+    craft Main(args) {
+    # cs: {
+        # cs: if (args.Length == 0 || args.Contains("--help", StringComparer.Ordinal))
+        # cs: {
+            # cs: PrintUsage();
+            yield 0
+        }
+
+        vary requestIndex := Array.IndexOf(args, "--request")
+        # cs: if (requestIndex < 0 || requestIndex + 1 >= args.Length)
+        # cs: {
+            # cs: Console.Error.WriteLine("VNT-E0001: expected --request <json-file>.");
+            yield 2
+        }
+
+        vary requestPath := Path.GetFullPath(args[requestIndex + 1])
+        # cs: if (!File.Exists(requestPath))
+        # cs: {
+            # cs: Console.Error.WriteLine($"VNT-E0002: request file does not exist: {requestPath}");
+            yield 2
+        }
+
+        # cs: try
+        # cs: {
+            # cs: using var input = File.OpenRead(requestPath);
+            vary request := JsonSerializer.Deserialize<GenerationRequest>(input, JsonOptions)
+            # cs: if (request is null)
+            # cs: {
+                # cs: Console.Error.WriteLine("VNT-E0003: request JSON is empty or invalid.");
+                yield 2
+            }
+
+            vary result := new MusicGenerationEngine().Generate(request)
+            emit JsonSerializer.Serialize(result, JsonOptions)
+            yield 0
+        }
+        # cs: catch (JsonException exception)
+        # cs: {
+            # cs: Console.Error.WriteLine($"VNT-E0004: invalid request JSON: {exception.Message}");
+            yield 2
+        }
+        # cs: catch (ArgumentException exception)
+        # cs: {
+            # cs: Console.Error.WriteLine($"VNT-E0005: invalid generation request: {exception.Message}");
+            yield 2
+        }
+        # cs: catch (OperationCanceledException)
+        # cs: {
+            # cs: Console.Error.WriteLine("VNT-E0006: generation was cancelled.");
+            yield 130
+        }
+        # cs: catch (Exception exception)
+        # cs: {
+            # cs: Console.Error.WriteLine($"VNT-E0099: generation failed: {exception.Message}");
+            yield 1
+        }
+    }
+
+    craft PrintUsage() {
+    # cs: {
+        # cs: Console.WriteLine("""
+            # cs: Ventu Music Engine — offline full-track composition and rendering
+
+            # cs: Usage:
+              # cs: Ventu.MusicEngine --request <request.json>
+
+            # cs: The request contains Prompt, Lyrics, Style, Mood, Key, TempoBpm,
+            # cs: DurationSeconds, SampleRate, Seed, GenerateVocals, ExportStems,
+            # cs: ExportMidi, ExportPcm24, OutputDirectory and MasterCeilingDbfs.
+
+            # cs: The current backend is deterministic procedural composition and DSP.
+            # cs: No pretrained neural model weights are bundled or implied.
+            # cs: """);
+    }
+}
+}}

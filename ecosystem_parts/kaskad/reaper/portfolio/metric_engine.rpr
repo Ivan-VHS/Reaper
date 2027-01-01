@@ -1,0 +1,40 @@
+# Kaskad declarative finite-metric validator.
+# Named portfolio contracts keep their stable exports and test vectors as thin facades.
+
+export craft resolve(metric_id, value, minimum, maximum) {
+    when kind(metric_id) != "text" or size(trim(metric_id)) == 0 { yield ["error", "INVALID_METRIC_ID"] }
+    when kind(value) != "number" { yield ["error", "REJECT_TYPE"] }
+    when kind(minimum) != "number" or kind(maximum) != "number" { yield ["error", "INVALID_RANGE"] }
+    yield ["resolved", metric_id, value, minimum, maximum]
+}
+
+export craft plan(resolved) {
+    when kind(resolved) != "list" or size(resolved) != 5 { yield ["error", "INVALID_DESCRIPTOR"] }
+    when resolved[0] != "resolved" { yield ["error", "UNRESOLVED_METRIC"] }
+    when resolved[3] > resolved[4] { yield ["error", "INVALID_RANGE"] }
+    yield ["plan", resolved[1], resolved[2], resolved[3], resolved[4]]
+}
+
+craft finite_integer_handler(value, minimum, maximum) {
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < minimum or value > maximum { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+export craft execute(execution_plan) {
+    when kind(execution_plan) != "list" or size(execution_plan) != 5 { yield ["error", "INVALID_PLAN"] }
+    when execution_plan[0] != "plan" { yield ["error", "UNPLANNED_METRIC"] }
+    yield finite_integer_handler(execution_plan[2], execution_plan[3], execution_plan[4])
+}
+
+export craft commit(result) { yield result }
+
+export craft evaluate(metric_id, value, minimum, maximum) {
+    make resolved := resolve(metric_id, value, minimum, maximum)
+    when resolved[0] != "resolved" { yield resolved[1] }
+    make planned := plan(resolved)
+    when planned[0] != "plan" { yield planned[1] }
+    yield commit(execute(planned))
+}
+
+emit "KASKAD_METRIC_ENGINE_READY"

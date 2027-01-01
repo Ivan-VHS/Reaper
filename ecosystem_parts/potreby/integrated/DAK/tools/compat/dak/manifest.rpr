@@ -1,0 +1,185 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/manifest.py
+# Target language: Reaper (.rpr)
+
+# Validation for DAK system-build manifests and local component artifacts.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import re
+# py-import: import stat
+# py-import: from typing import Any
+make SCHEMA := "dak.system-manifest.v1"
+make MAX_COMPONENTS := 64
+make MAX_COMPONENT_BYTES := (((8 * 1024) * 1024) * 1024)
+make MAX_TOTAL_BYTES := (((32 * 1024) * 1024) * 1024)
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make _ARCHITECTURES := ["x86_64", "aarch64", "riscv64", "i686"]
+make _REQUIRED := ["bootloader", "kernel", "initramfs", "rootfs"]
+make _TOP_FIELDS := ["schema", "name", "version", "architecture", "kernel_abi", "components"]
+make _COMPONENT_FIELDS := ["name", "path", "size_bytes", "sha256"]
+# class ManifestError(ValueError)
+# Raised when a system manifest or a referenced component is invalid.
+craft _relative_path(value) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 1024)) {
+        # py-stmt: raise ManifestError('component path must be non-empty relative text')
+    }
+    if (("\\" in value) or value["startswith"]("/") or (":" in value)) {
+        # py-stmt: raise ManifestError(f'unsafe component path: {value!r}')
+    }
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or any("(part in {'', '.', '..'} for part in path.parts)")) {
+        # py-stmt: raise ManifestError(f'unsafe component path: {value!r}')
+    }
+    if ((str(path) != value) or any("(ord(char) < 32 for char in value)")) {
+        # py-stmt: raise ManifestError(f'non-canonical component path: {value!r}')
+    }
+    yield value
+}
+
+craft _hash_file(path) {
+    # Hash a bounded regular file through an opened descriptor without following a final symlink.
+    make digest := hashlib["sha256"]()
+    vary size := 0
+    vary descriptor := nothing
+    # py-try
+    if path["is_symlink"]() {
+        # py-stmt: raise ManifestError(f'component {path.name} must not be a symbolic link')
+    }
+    vary flags := bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_BINARY", 0))
+    # py-aug: flags |= getattr(os, 'O_CLOEXEC', 0)
+    # py-aug: flags |= getattr(os, 'O_NONBLOCK', 0)
+    # py-aug: flags |= getattr(os, 'O_NOFOLLOW', 0)
+    change descriptor := os["open"](path, flags)
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise ManifestError(f'component {path.name} must be a regular file')
+    }
+    if ((metadata["st_size"] < 0) or (metadata["st_size"] > MAX_COMPONENT_BYTES)) {
+        # py-stmt: raise ManifestError(f'{path.name} exceeds the {MAX_COMPONENT_BYTES}-byte component limit')
+    }
+    while os["read"](descriptor, (1024 * 1024)) {
+        change size := (size + len(chunk))
+        if (size > MAX_COMPONENT_BYTES) {
+            # py-stmt: raise ManifestError(f'{path.name} exceeds the {MAX_COMPONENT_BYTES}-byte component limit')
+        }
+        make _ := digest["update"](chunk)
+    }
+    # py-except ManifestError
+    # py-stmt: raise
+    # py-except OSError
+    # py-stmt: raise ManifestError(f'cannot safely read component {path.name}: {error}') from error
+    # py-finally
+    if (descriptor != nothing) {
+        make _ := os["close"](descriptor)
+    }
+    yield [size, digest["hexdigest"]()]
+}
+
+craft validate_manifest(manifest, root) {
+    if ((not isinstance(manifest, dict)) or (set(manifest) != _TOP_FIELDS)) {
+        # py-stmt: raise ManifestError(f'manifest fields must be exactly {sorted(_TOP_FIELDS)}')
+    }
+    if (manifest["get"]("schema") != SCHEMA) {
+        # py-stmt: raise ManifestError(f'schema must be {SCHEMA}')
+    }
+    make name := manifest["get"]("name")
+    make version := manifest["get"]("version")
+    make kernel_abi := manifest["get"]("kernel_abi")
+    make architecture := manifest["get"]("architecture")
+    if ((not isinstance(name, str)) or (not name["strip"]()) or (len(name) > 80)) {
+        # py-stmt: raise ManifestError('system name must contain 1..80 characters')
+    }
+    if ((not isinstance(version, str)) or (not version["strip"]()) or (len(version) > 64)) {
+        # py-stmt: raise ManifestError('system version must contain 1..64 characters')
+    }
+    if ((not isinstance(kernel_abi, str)) or (not kernel_abi["strip"]()) or (len(kernel_abi) > 128)) {
+        # py-stmt: raise ManifestError('kernel_abi must be non-empty text of at most 128 characters')
+    }
+    if ((not isinstance(architecture, str)) or (not (architecture in _ARCHITECTURES))) {
+        # py-stmt: raise ManifestError(f'architecture must be one of {sorted(_ARCHITECTURES)}')
+    }
+    make components := manifest["get"]("components")
+    if ((not isinstance(components, list)) or (not ((1 <= len(components)) and (len(components) <= MAX_COMPONENTS)))) {
+        # py-stmt: raise ManifestError(f'components must be a list with 1..{MAX_COMPONENTS} entries')
+    }
+    if any("(not isinstance(item, dict) for item in components)") {
+        # py-stmt: raise ManifestError('each component must be an object')
+    }
+    make component_names := "[item.get('name') for item in components]"
+    if (not (_REQUIRED <= "{name for name in component_names if isinstance(name, str)}")) {
+        # py-stmt: raise ManifestError('components must include bootloader, kernel, initramfs and rootfs')
+    }
+    make supplied_root := Path(root)["expanduser"]()
+    if supplied_root["is_symlink"]() {
+        # py-stmt: raise ManifestError('component root must not be a symlink')
+    }
+    # py-try
+    make base := supplied_root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ManifestError(f'cannot open component root: {error}') from error
+    if (not base["is_dir"]()) {
+        # py-stmt: raise ManifestError('component root must be a directory')
+    }
+    make seen := set()
+    make normalized := []
+    vary total := 0
+    each component in components {
+        if ((not isinstance(component, dict)) or (set(component) != _COMPONENT_FIELDS)) {
+            # py-stmt: raise ManifestError('each component must contain name, path, size_bytes and sha256')
+        }
+        make component_name := component["get"]("name")
+        if ((not isinstance(component_name, str)) or (not re["fullmatch"]("[a-z][a-z0-9_-]{0,31}", component_name))) {
+            # py-stmt: raise ManifestError('component names must be lowercase identifiers')
+        }
+        if (component_name in seen) {
+            # py-stmt: raise ManifestError(f'duplicate component: {component_name}')
+        }
+        make _ := seen["add"](component_name)
+        make relative := _relative_path(component["get"]("path"))
+        make size := component["get"]("size_bytes")
+        make digest := component["get"]("sha256")
+        if (isinstance(size, bool) or (not isinstance(size, int)) or (not ((1 <= size) and (size <= MAX_COMPONENT_BYTES)))) {
+            # py-stmt: raise ManifestError(f'{component_name}: size_bytes must be between 1 and 8 GiB')
+        }
+        if ((not isinstance(digest, str)) or (not _SHA256["fullmatch"](digest))) {
+            # py-stmt: raise ManifestError(f'{component_name}: sha256 must be 64 lowercase hexadecimal characters')
+        }
+        make _ := normalized["append"]({"name": component_name, "path": relative, "size_bytes": size, "sha256": digest})
+        change total := (total + size)
+        if (total > MAX_TOTAL_BYTES) {
+            # py-stmt: raise ManifestError('system components exceed the 32 GiB aggregate limit')
+        }
+        if verify_files {
+            make candidate := base["joinpath"]()
+            # py-try
+            make resolved := candidate["resolve"](true)
+            # py-except OSError
+            # py-stmt: raise ManifestError(f'missing component: {relative}') from error
+            vary current := base
+            each part in PurePosixPath(relative)["parts"] {
+                vary current := (current / part)
+                if current["is_symlink"]() {
+                    # py-stmt: raise ManifestError(f'symbolic-link component paths are not allowed: {relative}')
+                }
+            }
+            if ((not resolved["is_relative_to"](base)) or (not resolved["is_file"]())) {
+                # py-stmt: raise ManifestError(f'component is not a regular file inside root: {relative}')
+            }
+            # py-assign: actual_size, actual_hash = _hash_file(resolved)
+            vary _tmp_assign := _hash_file(resolved)
+            make actual_size := _tmp_assign[0]
+            make actual_hash := _tmp_assign[1]
+            if (actual_size != size) {
+                # py-stmt: raise ManifestError(f'component size mismatch: {relative}')
+            }
+            if (actual_hash != digest) {
+                # py-stmt: raise ManifestError(f'component SHA-256 mismatch: {relative}')
+            }
+        }
+    }
+    if (not (_REQUIRED <= seen)) {
+        # py-stmt: raise ManifestError('required boot components are missing')
+    }
+    yield {"schema": "dak.manifest-validation.v1", "valid": true, "architecture": architecture, "kernel_abi": kernel_abi, "component_count": len(normalized), "total_bytes": total, "files_verified": pick(verify_files, len(normalized), 0), "components": normalized, "execution_performed": false, "disk_writes_performed": false}
+}

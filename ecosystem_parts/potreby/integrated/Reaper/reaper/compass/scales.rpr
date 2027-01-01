@@ -1,0 +1,92 @@
+# Converted from Python: integrated/Reaper/reaper/compass/scales.py
+# Target language: Reaper (.rpr)
+
+# Bearing scales, map rulers and orientation marks.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from .common import angular_difference, finite_number, normalize_degrees
+# class BezelRing
+make offset_degrees := 0.0
+craft BezelRing__rotate(self, delta_degrees) {
+    # py-assign: self.offset_degrees = normalize_degrees(self.offset_degrees + finite_number(delta_degrees, 'bezel rotation'))
+    vary _tmp_assign := normalize_degrees((self["offset_degrees"] + finite_number(delta_degrees, "bezel rotation")))
+    yield self["offset_degrees"]
+}
+
+craft BezelRing__read_relative(self, heading_degrees) {
+    yield normalize_degrees((normalize_degrees(heading_degrees) - self["offset_degrees"]))
+}
+
+# class KnurledRim
+make detent_degrees := 2.0
+craft KnurledRim__snap(self, bearing_degrees) {
+    make step := finite_number(self["detent_degrees"], "detent", 0.01, 90.0)
+    make bearing := normalize_degrees(bearing_degrees)
+    yield normalize_degrees((round((bearing / step)) * step))
+}
+
+# class CourseLine
+make course_degrees := 0.0
+craft CourseLine__error_from(self, current_bearing, target_course) {
+    make target := pick((target_course == nothing), self["course_degrees"], target_course)
+    yield angular_difference(current_bearing, target)
+}
+
+# class OrientingLines
+make map_meridian_degrees := 0.0
+craft OrientingLines__rotation_to_align(self, map_meridian_bearing) {
+    yield angular_difference(self["map_meridian_degrees"], map_meridian_bearing)
+}
+
+# class OrientingArrow
+make north_reference_degrees := 0.0
+craft OrientingArrow__alignment_error(self, needle_bearing) {
+    yield angular_difference(needle_bearing, self["north_reference_degrees"])
+}
+
+# class RhumbGrid
+make sectors := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+craft RhumbGrid__sector(self, bearing_degrees) {
+    make bearing := normalize_degrees(bearing_degrees)
+    make width := (360.0 / len(self["sectors"]))
+    make index := (int(((bearing + (width / 2.0)) // width)) % len(self["sectors"]))
+    yield self["sectors"][index]
+}
+
+# class LuminousMarks
+make minimum_ambient_lux := 2.0
+craft LuminousMarks__visible(self, ambient_lux, charged) {
+    make lux := finite_number(ambient_lux, "ambient light", 0.0, 200000.0)
+    make threshold := finite_number(self["minimum_ambient_lux"], "luminous threshold", 0.0, 200000.0)
+    yield (bool(charged) and (lux <= threshold))
+}
+
+# class DeclinationScale
+make declination_degrees := 0.0
+craft DeclinationScale__true_from_magnetic(self, magnetic_bearing) {
+    yield normalize_degrees((normalize_degrees(magnetic_bearing) + finite_number(self["declination_degrees"], "declination", (-180.0), 180.0)))
+}
+
+craft DeclinationScale__magnetic_from_true(self, true_bearing) {
+    yield normalize_degrees((normalize_degrees(true_bearing) - finite_number(self["declination_degrees"], "declination", (-180.0), 180.0)))
+}
+
+# class CoordinateRuler
+make scale_denominator := 25000
+craft CoordinateRuler__map_to_ground_meters(self, map_distance_mm) {
+    make distance := finite_number(map_distance_mm, "map distance", 0.0, 1000000.0)
+    make denominator := finite_number(self["scale_denominator"], "scale denominator", 1.0, 10000000.0)
+    yield ((distance * denominator) / 1000.0)
+}
+
+# class MapScale
+make denominator := 25000
+craft MapScale__map_to_ground_meters(self, map_distance_mm) {
+    yield CoordinateRuler(self["denominator"])["map_to_ground_meters"](map_distance_mm)
+}
+
+craft MapScale__ground_to_map_millimeters(self, ground_distance_m) {
+    make distance := finite_number(ground_distance_m, "ground distance", 0.0, 1000000000.0)
+    make denominator := finite_number(self["denominator"], "scale denominator", 1.0, 10000000.0)
+    yield ((distance * 1000.0) / denominator)
+}

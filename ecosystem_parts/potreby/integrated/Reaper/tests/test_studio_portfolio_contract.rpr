@@ -1,0 +1,19 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_portfolio_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class StudioPortfolioContractTests(unittest.TestCase)
+craft StudioPortfolioContractTests__test_reaper_native_portfolio_registry(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make program := (((repository / "applications") / "studio_experience") / "portfolio_checks.rpr")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](program["read_text"]("utf-8"), str(program))
+    make _ := self["assertEqual"](output, ["REAPER_STUDIO_PORTFOLIO_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

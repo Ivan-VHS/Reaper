@@ -1,0 +1,173 @@
+# Reaper Game GPU request and resource contracts v1.
+# Reaper validates device/frame/resource/command intent; the trusted host owns GPU calls.
+
+export make GAME_GPU_SCHEMA := "reaper.game-gpu/v1"
+export make GAME_GPU_MAX_DIMENSION := 16384
+export make GAME_GPU_MAX_RESOURCES := 65536
+export make GAME_GPU_MAX_COMMANDS := 16384
+export make GAME_GPU_MAX_COMMAND_BYTES := 1048576
+export make GAME_GPU_MAX_RESOURCE_BYTES := 536870912
+
+export craft game_gpu_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft game_gpu_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 2 { yield false }
+    yield game_gpu_integer_between(handle[0], 0, 1048575) and
+        game_gpu_integer_between(handle[1], 1, 4294967295)
+}
+
+export craft game_gpu_device_valid(device) {
+    when kind(device) != "list" or size(device) != 9 { yield false }
+    when device[0] != GAME_GPU_SCHEMA or
+         not game_gpu_handle_valid(device[1]) or
+         not contains(["ready", "degraded"], device[2]) or
+         kind(device[3]) != "text" or size(device[3]) == 0 or
+         not game_gpu_integer_between(device[4], 1, GAME_GPU_MAX_DIMENSION) or
+         not game_gpu_integer_between(device[5], 1, GAME_GPU_MAX_DIMENSION) or
+         not game_gpu_integer_between(device[6], 1, GAME_GPU_MAX_RESOURCE_BYTES) or
+         not game_gpu_integer_between(device[7], 1, 64) or
+         kind(device[8]) != "list" {
+        yield false
+    }
+    yield contains(device[8], "graphics") and contains(device[8], "present")
+}
+
+export craft game_gpu_resource_valid(resource, device) {
+    when not game_gpu_device_valid(device) or
+         kind(resource) != "list" or size(resource) != 10 {
+        yield false
+    }
+    when resource[0] != "reaper.gpu-resource/v1" or
+         not contains(["buffer", "image", "sampler", "pipeline", "shader"], resource[1]) or
+         not game_gpu_handle_valid([resource[2], resource[3]]) or
+         not game_gpu_integer_between(resource[4], 1, GAME_GPU_MAX_RESOURCE_BYTES) or
+         not game_gpu_integer_between(resource[5], 1, GAME_GPU_MAX_DIMENSION) or
+         not game_gpu_integer_between(resource[6], 1, GAME_GPU_MAX_DIMENSION) or
+         not contains(["rgba8", "bgra8", "rgba16f", "r8", "depth24"], resource[7]) or
+         kind(resource[8]) != "list" or
+         not contains(["created", "ready", "retiring"], resource[9]) {
+        yield false
+    }
+    yield true
+}
+
+export craft game_gpu_resource_find(resources, handle) {
+    when kind(resources) != "list" or not game_gpu_handle_valid(handle) {
+        yield nothing
+    }
+    each resource in resources {
+        when kind(resource) == "list" and size(resource) == 10 and
+             resource[2] == handle[0] and resource[3] == handle[1] {
+            yield resource
+        }
+    }
+    yield nothing
+}
+
+export craft game_gpu_resource_set_valid(resources, device) {
+    when kind(resources) != "list" or size(resources) > GAME_GPU_MAX_RESOURCES or
+         not game_gpu_device_valid(device) {
+        yield false
+    }
+    vary handles := []
+    each resource in resources {
+        when not game_gpu_resource_valid(resource, device) { yield false }
+        when resource[9] == "retiring" { yield false }
+        change handles := push(handles, resource[2] * 4294967296 + resource[3])
+    }
+    yield size(unique(handles)) == size(handles)
+}
+
+export craft game_gpu_frame_valid(frame, device) {
+    when kind(frame) != "list" or size(frame) != 13 or
+         not game_gpu_device_valid(device) {
+        yield false
+    }
+    when frame[0] != "reaper.gpu-frame/v1" or
+         frame[1] != device[1][0] or frame[2] != device[1][1] or
+         not game_gpu_integer_between(frame[3], 1, 4294967295) or
+         not game_gpu_handle_valid([frame[4], frame[5]]) or
+         not game_gpu_integer_between(frame[6], 1, device[4]) or
+         not game_gpu_integer_between(frame[7], 1, device[5]) or
+         not contains(["rgba8", "bgra8", "rgba16f"], frame[8]) or
+         not game_gpu_integer_between(frame[9], 1, GAME_GPU_MAX_COMMANDS) or
+         not game_gpu_integer_between(frame[10], 1, GAME_GPU_MAX_COMMAND_BYTES) or
+         not contains(["fifo", "mailbox", "immediate"], frame[11]) or
+         not game_gpu_integer_between(frame[12], 1, 60000) {
+        yield false
+    }
+    yield true
+}
+
+export craft game_gpu_command_valid(command, frame, resources) {
+    when kind(command) != "list" or size(command) != 10 or
+         kind(resources) != "list" {
+        yield false
+    }
+    when command[0] != "reaper.gpu-command/v1" or
+         not game_gpu_integer_between(command[1], 1, 4294967295) or
+         command[2] != frame[3] or
+         not contains(["begin_pass", "end_pass", "bind_pipeline", "bind_vertex", "bind_index", "draw", "draw_indexed", "barrier", "dispatch"], command[3]) or
+         not game_gpu_integer_between(command[6], 0, 1048576) or
+         not game_gpu_integer_between(command[7], 0, GAME_GPU_MAX_COMMAND_BYTES) or
+         not game_gpu_integer_between(command[8], 0, GAME_GPU_MAX_COMMAND_BYTES) or
+         not game_gpu_integer_between(command[9], 0, 255) {
+        yield false
+    }
+    when command[4] == 0 and command[5] == 0 {
+        yield contains(["begin_pass", "end_pass", "barrier"], command[3])
+    }
+    when not game_gpu_handle_valid([command[4], command[5]]) {
+        yield false
+    }
+    make resource := game_gpu_resource_find(resources, [command[4], command[5]])
+    when resource == nothing or resource[9] != "ready" {
+        yield false
+    }
+    when command[3] == "draw" or command[3] == "draw_indexed" {
+        yield command[6] > 0
+    }
+    yield true
+}
+
+export craft game_gpu_submission_valid(frame, commands, device, resources) {
+    when not game_gpu_frame_valid(frame, device) or
+         not game_gpu_resource_set_valid(resources, device) or
+         kind(commands) != "list" or
+         size(commands) != frame[9] or
+         size(commands) > GAME_GPU_MAX_COMMANDS {
+        yield false
+    }
+    vary previous_sequence := 0
+    vary total_bytes := 0
+    each command in commands {
+        when not game_gpu_command_valid(command, frame, resources) { yield false }
+        when command[1] <= previous_sequence { yield false }
+        change previous_sequence := command[1]
+        change total_bytes := total_bytes + command[8]
+        when total_bytes > frame[10] { yield false }
+    }
+    yield total_bytes <= frame[10]
+}
+
+export craft game_gpu_fence_transition_valid(current_state, next_state) {
+    when current_state == "created" { yield next_state == "submitted" or next_state == "failed" }
+    when current_state == "submitted" { yield next_state == "signalled" or next_state == "failed" }
+    when current_state == "signalled" { yield next_state == "retired" }
+    when current_state == "failed" { yield next_state == "retired" }
+    yield false
+}
+
+export craft game_gpu_host_result_valid(result, expected_operation, device_handle, sequence) {
+    when kind(result) != "list" or size(result) != 7 { yield false }
+    yield result[0] == "reaper.system-host-result/v1" and
+        result[1] == expected_operation and
+        result[2] == "ok" and
+        result[3] == device_handle[0] and
+        result[4] == device_handle[1] and
+        result[5] == sequence and
+        kind(result[6]) == "text"
+}

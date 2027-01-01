@@ -1,0 +1,455 @@
+# Converted from Python: integrated/DAK/tests/test_desktop_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from duckos.desktop import ABUpdateError, ABUpdateManager, AuditLog, BenchController, BenchError, LauncherError, LauncherRegistry, PackageTrustError, PackageTrustStore, SerialLogWriter, SignatureEvidence, load_system_catalog, validate_bench_profile
+# py-import: from duckos.desktop.catalog import system_app_ids
+# py-import: from duckos.cli import main
+# class LauncherTests(unittest.TestCase)
+craft LauncherTests__test_desktop_catalog_cli_returns_the_versioned_catalogue(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make status := main(["desktop", "catalog"])
+    make _ := self["assertEqual"](status, 0)
+    make report := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](report["schema"], "duckos.system-applications.v1")
+    make _ := self["assertEqual"](len(report["applications"]), 15)
+}
+
+craft LauncherTests__test_launcher_cli_manages_persistent_slot_assignments(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make state := str((Path(temporary) / "launcher.json"))
+    vary output := StringIO()
+    # py-with: redirect_stdout(output)
+    vary status := main(["desktop", "slots", "--state", state, "assign", "2", "pkg-center"])
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](json["loads"](output["getvalue"]())["shortcut"], "Super+2")
+    change output := StringIO()
+    # py-with: redirect_stdout(output)
+    change status := main(["desktop", "slots", "--state", state, "resolve", "2"])
+    make _ := self["assertEqual"](status, 0)
+    make report := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](report["app_id"], "pkg-center")
+    make _ := self["assertFalse"](report["launch_request"]["process_created"])
+}
+
+craft LauncherTests__test_catalog_has_fifteen_stable_unique_system_apps(self) {
+    make catalog := load_system_catalog()
+    make ids := system_app_ids()
+    make _ := self["assertEqual"](len(catalog["applications"]), 15)
+    make _ := self["assertEqual"](len(ids), 15)
+    make _ := self["assertEqual"](len(set(ids)), 15)
+    make _ := self["assertEqual"](ids[0], "sys-settings")
+    make _ := self["assertEqual"](ids[(-1)], "term-sysmon")
+}
+
+craft LauncherTests__test_numbered_slots_are_stable_and_launch_is_only_a_request(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "launcher.json")
+    make registry := LauncherRegistry(path, system_app_ids())
+    make assigned := registry["assign"](1, "sys-settings")
+    make _ := self["assertEqual"](assigned["shortcut"], "Super+1")
+    make _ := self["assertEqual"](registry["resolve"](1), "sys-settings")
+    make _ := self["assertIsNone"](registry["resolve"](2))
+    make _ := self["assertEqual"](registry["list_slots"]()[1]["slot"], 2)
+    # py-with: self.assertRaisesRegex(LauncherError, 'already assigned')
+    make _ := registry["assign"](1, "pkg-center")
+    # py-with: self.assertRaisesRegex(LauncherError, 'already assigned')
+    make _ := registry["assign"](2, "sys-settings")
+    make request := registry["prepare_launch_request"](1)
+    make _ := self["assertEqual"](request["app_id"], "sys-settings")
+    make _ := self["assertFalse"](request["process_created"])
+    make _ := self["assertFalse"](request["shell_command_created"])
+    make reopened := LauncherRegistry(path, system_app_ids())
+    make _ := self["assertEqual"](reopened["resolve"](1), "sys-settings")
+}
+
+craft LauncherTests__test_slot_replacement_and_unassignment_are_explicit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make registry := LauncherRegistry((Path(temporary) / "launcher.json"), system_app_ids())
+    make _ := registry["assign"](1, "sys-settings")
+    # py-with: self.assertRaises(LauncherError)
+    make _ := registry["assign"](1, "pkg-center")
+    make _ := registry["assign"](1, "pkg-center", true)
+    make _ := self["assertEqual"](registry["resolve"](1), "pkg-center")
+    make _ := self["assertTrue"](registry["unassign"](1))
+    make _ := self["assertIsNone"](registry["resolve"](1))
+}
+
+# class PackageTrustTests(unittest.TestCase)
+craft PackageTrustTests__test_unsigned_binary_requires_explicit_hash_bound_approval(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make package := (root / "tool.bin")
+    make _ := package["write_bytes"]("b'unsigned build'")
+    make trust := PackageTrustStore((root / "trust.json"))
+    make initial := trust["verify"](package)
+    make _ := self["assertEqual"](initial["status"], "unknown")
+    make _ := self["assertFalse"](initial["launch_allowed"])
+    # py-with: self.assertRaises(PackageTrustError)
+    make _ := trust["approve_unsigned"](package, false)
+    make approval := trust["approve_unsigned"](package, true)
+    make _ := self["assertEqual"](approval["approval_scope"], "exact-sha256")
+    make approved := trust["verify"](package)
+    make _ := self["assertEqual"](approved["status"], "local-approved")
+    make _ := self["assertTrue"](approved["launch_allowed"])
+    make _ := package["write_bytes"]("b'changed build'")
+    make changed := trust["verify"](package, approval["sha256"])
+    make _ := self["assertEqual"](changed["status"], "blocked")
+    make _ := self["assertEqual"](changed["reason"], "sha256-mismatch")
+    make _ := self["assertFalse"](changed["launch_allowed"])
+}
+
+craft PackageTrustTests__test_symbolic_link_package_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make original := (root / "original.bin")
+    make _ := original["write_bytes"]("b'payload'")
+    make link := (root / "link.bin")
+    make _ := link["symlink_to"](original)
+    # py-with: self.assertRaises(PackageTrustError)
+    make _ := PackageTrustStore((root / "trust.json"))["verify"](link)
+}
+
+# class FakeImageBackend
+craft FakeImageBackend____init__(self) {
+    # py-assign: self.written = None
+    vary _tmp_assign := nothing
+    # py-assign: self.next_boot = None
+    change _tmp_assign := nothing
+}
+
+craft FakeImageBackend__write_slot(self, slot, image_path, expected_sha256) {
+    # py-assign: self.written = (slot, image_path.read_bytes(), expected_sha256)
+    vary _tmp_assign := [slot, image_path["read_bytes"](), expected_sha256]
+}
+
+craft FakeImageBackend__verify_slot(self, slot, expected_sha256) {
+    yield ((self["written"] != nothing) and (self["written"][0] == slot) and (self["written"][2] == expected_sha256))
+}
+
+craft FakeImageBackend__set_next_boot(self, slot) {
+    # py-assign: self.next_boot = slot
+    vary _tmp_assign := slot
+}
+
+# class ABUpdateTests(unittest.TestCase)
+craft ABUpdateTests__make_image(self, root) {
+    make path := (root / "duckos.img")
+    make _ := path["write_bytes"]("b'verified test image'")
+    make digest := hashlib["sha256"](path["read_bytes"]())["hexdigest"]()
+    yield [path, digest]
+}
+
+craft ABUpdateTests__test_plan_requires_hash_and_verified_signature_and_preserves_active_slot(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    # py-assign: image, digest = self.make_image(root)
+    vary _tmp_assign := self["make_image"](root)
+    make image := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    make manager := ABUpdateManager((root / "slots.json"))
+    # py-with: self.assertRaises(ABUpdateError)
+    make _ := manager["plan_update"](image, "B", "1.1", digest, nothing)
+    make plan := manager["plan_update"](image, "B", "1.1", digest, SignatureEvidence(true, "release-key-01"))
+    make _ := self["assertEqual"](plan["target_slot"], "B")
+    make _ := self["assertFalse"](plan["write_performed"])
+    make _ := self["assertFalse"](plan["boot_target_changed"])
+    make _ := self["assertEqual"](manager["status"]()["active_slot"], "A")
+}
+
+craft ABUpdateTests__test_activation_requires_native_backend_and_confirmed_boot_updates_state(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    # py-assign: image, digest = self.make_image(root)
+    vary _tmp_assign := self["make_image"](root)
+    make image := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    vary manager := ABUpdateManager((root / "slots.json"))
+    make evidence := SignatureEvidence(true, "release-key-01")
+    # py-with: self.assertRaisesRegex(ABUpdateError, 'no native')
+    make _ := manager["activate"](image, "B", "1.1", digest, evidence)
+    make backend := FakeImageBackend()
+    change manager := ABUpdateManager((root / "slots.json"), backend)
+    make result := manager["activate"](image, "B", "1.1", digest, evidence)
+    make _ := self["assertTrue"](result["write_performed"])
+    make _ := self["assertEqual"](backend["next_boot"], "B")
+    make _ := self["assertEqual"](manager["status"]()["pending_slot"], "B")
+    make confirmed := manager["confirm_boot"]("B")
+    make _ := self["assertEqual"](confirmed["active_slot"], "B")
+    make _ := self["assertIsNone"](confirmed["pending_slot"])
+    make _ := self["assertEqual"](confirmed["slots"]["B"]["state"], "confirmed")
+}
+
+craft ABUpdateTests__test_boot_failure_selects_previous_confirmed_slot(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    # py-assign: image, digest = self.make_image(root)
+    vary _tmp_assign := self["make_image"](root)
+    make image := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    make backend := FakeImageBackend()
+    make manager := ABUpdateManager((root / "slots.json"), backend)
+    make _ := manager["activate"](image, "B", "1.1", digest, SignatureEvidence(true, "release-key-01"))
+    make failed := manager["record_boot_failure"]("B")
+    make _ := self["assertEqual"](backend["next_boot"], "A")
+    make _ := self["assertEqual"](failed["active_slot"], "A")
+    make _ := self["assertEqual"](failed["slots"]["B"]["state"], "failed")
+    make _ := self["assertIsNone"](failed["pending_slot"])
+}
+
+craft sample_profile() {
+    yield {"schema": "duckos.bench-profile.v1", "board_id": "duckos_fixture_rev_a", "fixture_slots": ["A", "B"], "serial_ports": ["/dev/ttyUSB0"], "max_telemetry_age_seconds": 5, "rails": [{"id": "main_12v", "min_voltage_v": 11.4, "max_voltage_v": 12.6, "max_current_a": 5.0, "max_temperature_c": 75.0, "cooldown_temperature_c": 45.0}], "buses": [{"id": "pcie_root_0", "kind": "pcie", "max_link_width": 16, "max_link_speed_gbps": 32.0, "must_be_present": true}], "accelerators": [{"id": "npu0", "kind": "npu", "max_temperature_c": 80.0, "max_utilization_percent": 100.0, "must_be_present": true}], "probes": [{"id": "probe_temp", "unit": "celsius", "min_value": 0.0, "max_value": 70.0, "max_age_seconds": 5.0, "must_be_present": true}], "tests": [{"id": "smoke", "max_duration_seconds": 30}]}
+}
+
+# class FakeBenchAdapter
+craft FakeBenchAdapter____init__(self) {
+    # py-assign: self.board_id = board_id
+    vary _tmp_assign := board_id
+    # py-assign: self.voltage = voltage
+    change _tmp_assign := voltage
+    # py-assign: self.temperature = temperature
+    change _tmp_assign := temperature
+    # py-assign: self.bus_status = bus_status
+    change _tmp_assign := bus_status
+    # py-assign: self.npu_temperature = npu_temperature
+    change _tmp_assign := npu_temperature
+    # py-assign: self.probe_value = probe_value
+    change _tmp_assign := probe_value
+    # py-assign: self.rail_enabled = True
+    change _tmp_assign := true
+    # py-assign: self.current = 1.0
+    change _tmp_assign := 1.0
+    # py-assign: self.power_commands = []
+    change _tmp_assign := []
+    # py-assign: self.connected = True
+    change _tmp_assign := true
+    # py-assign: self.emergency_calls = 0
+    change _tmp_assign := 0
+    # py-assign: self.started = None
+    change _tmp_assign := nothing
+    # py-assign: self.stopped = False
+    change _tmp_assign := false
+}
+
+craft FakeBenchAdapter__is_connected(self) {
+    yield self["connected"]
+}
+
+craft FakeBenchAdapter__discover(self) {
+    yield {"board_id": self["board_id"]}
+}
+
+craft FakeBenchAdapter__read_telemetry(self) {
+    yield {"captured_at": 1000.0, "rails": {"main_12v": {"voltage_v": self["voltage"], "current_a": self["current"], "temperature_c": self["temperature"], "enabled": self["rail_enabled"]}}, "buses": {"pcie_root_0": {"status": self["bus_status"], "link_width": 16, "link_speed_gbps": 32.0}}, "accelerators": {"npu0": {"present": true, "temperature_c": self["npu_temperature"], "utilization_percent": 40.0}}, "probes": {"probe_temp": {"value": self["probe_value"], "captured_at": 1000.0}}}
+}
+
+craft FakeBenchAdapter__set_rail_power(self, rail_id, enabled, voltage_v, current_limit_a) {
+    make _ := self["power_commands"]["append"]([rail_id, enabled, voltage_v, current_limit_a])
+    # py-assign: self.rail_enabled = enabled
+    vary _tmp_assign := enabled
+    # py-assign: self.voltage = voltage_v if enabled else 0.0
+    change _tmp_assign := pick(enabled, voltage_v, 0.0)
+    # py-assign: self.current = 1.0 if enabled else 0.0
+    change _tmp_assign := pick(enabled, 1.0, 0.0)
+}
+
+craft FakeBenchAdapter__start_test(self, test_id, fixture_slot, duration_seconds) {
+    # py-assign: self.started = (test_id, fixture_slot, duration_seconds)
+    vary _tmp_assign := [test_id, fixture_slot, duration_seconds]
+}
+
+craft FakeBenchAdapter__stop_test(self) {
+    # py-assign: self.stopped = True
+    vary _tmp_assign := true
+}
+
+craft FakeBenchAdapter__emergency_disable(self) {
+    # py-aug: self.emergency_calls += 1
+    # py-assign: self.rail_enabled = False
+    vary _tmp_assign := false
+    # py-assign: self.voltage = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.current = 0.0
+    change _tmp_assign := 0.0
+}
+
+# class BenchTests(unittest.TestCase)
+craft BenchTests__test_profile_validation_rejects_unsafe_voltage_limits_and_malformed_slots(self) {
+    vary profile := sample_profile()
+    make _ := self["assertEqual"](validate_bench_profile(profile)["board_id"], "duckos_fixture_rev_a")
+    # py-assign: profile['rails'][0]['max_voltage_v'] = profile['rails'][0]['min_voltage_v']
+    vary _tmp_assign := profile["rails"][0]["min_voltage_v"]
+    # py-with: self.assertRaises(BenchError)
+    make _ := validate_bench_profile(profile)
+    change profile := sample_profile()
+    # py-assign: profile['fixture_slots'] = [{}]
+    change _tmp_assign := [{}]
+    # py-with: self.assertRaises(BenchError)
+    make _ := validate_bench_profile(profile)
+}
+
+craft BenchTests__test_bench_state_machine_requires_fresh_safe_telemetry(self) {
+    make profile := sample_profile()
+    make adapter := FakeBenchAdapter()
+    make controller := BenchController(profile, adapter, "lambda: 1000.0")
+    make _ := self["assertEqual"](controller["connect"]()["state"], "safe-idle")
+    make _ := self["assertEqual"](controller["arm"]()["state"], "armed")
+    make running := controller["start_test"]("smoke", 10, "B")
+    make _ := self["assertEqual"](running["state"], "running")
+    make _ := self["assertEqual"](running["fixture_slot"], "B")
+    make _ := self["assertEqual"](adapter["started"], ["smoke", "B", 10])
+    make _ := self["assertEqual"](controller["stop_test"]()["state"], "cooling")
+    make _ := self["assertEqual"](controller["finish_cooling"]()["state"], "safe-idle")
+    make _ := self["assertTrue"](controller["status"]()["hardware_connected"])
+    make _ := self["assertFalse"](controller["status"]()["register_write_api_exposed"])
+    make _ := self["assertEqual"](controller["status"]()["power_controller_backend"], "adapter")
+}
+
+craft BenchTests__test_power_rail_commands_are_bounded_and_confirmed_by_telemetry(self) {
+    make adapter := FakeBenchAdapter()
+    make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+    make _ := controller["connect"]()
+    make enabled := controller["set_rail_power"]("main_12v", true, 12.0, 3.0)
+    make _ := self["assertTrue"](enabled["hardware_command_sent"])
+    make _ := self["assertTrue"](enabled["hardware_state_confirmed"])
+    make _ := self["assertEqual"](adapter["power_commands"][(-1)], ["main_12v", true, 12.0, 3.0])
+    make disabled := controller["set_rail_power"]("main_12v", false)
+    make _ := self["assertFalse"](disabled["enabled"])
+    make _ := self["assertEqual"](adapter["power_commands"][(-1)], ["main_12v", false, nothing, nothing])
+    make _ := self["assertFalse"](adapter["rail_enabled"])
+}
+
+craft BenchTests__test_power_rail_rejects_out_of_profile_setpoints_without_sending_command(self) {
+    make adapter := FakeBenchAdapter()
+    make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+    make _ := controller["connect"]()
+    # py-with: self.assertRaisesRegex(BenchError, 'must be between')
+    make _ := controller["set_rail_power"]("main_12v", true, 15.0, 3.0)
+    # py-with: self.assertRaisesRegex(BenchError, 'not allowed')
+    make _ := controller["set_rail_power"]("unlisted_rail", true, 12.0, 1.0)
+    make _ := self["assertEqual"](adapter["power_commands"], [])
+    make _ := self["assertEqual"](controller["status"]()["state"], "safe-idle")
+}
+
+craft BenchTests__test_power_rail_mismatch_after_enable_enters_fault_and_disables_outputs(self) {
+    make adapter := FakeBenchAdapter()
+    # py-assign: adapter.set_rail_power = lambda rail_id, enabled, voltage_v, current_limit_a: (setattr(adapter, 'rail_enabled', False), setattr(adapter, 'voltage', 0.0), setattr(adapter, 'current', 0.0))
+    vary _tmp_assign := "lambda rail_id, enabled, voltage_v, current_limit_a: (setattr(adapter, 'rail_enabled', False), setattr(adapter, 'voltage', 0.0), setattr(adapter, 'current', 0.0))"
+    make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+    make _ := controller["connect"]()
+    # py-with: self.assertRaisesRegex(BenchError, 'did not confirm')
+    make _ := controller["set_rail_power"]("main_12v", true, 12.0, 3.0)
+    make _ := self["assertEqual"](controller["status"]()["state"], "fault")
+    make _ := self["assertEqual"](adapter["emergency_calls"], 1)
+}
+
+craft BenchTests__test_cooling_waits_for_the_configured_temperature_without_marking_a_fault(self) {
+    make adapter := FakeBenchAdapter(50.0)
+    make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+    make _ := controller["connect"]()
+    make _ := controller["arm"]()
+    make _ := controller["start_test"]("smoke", 10, "A")
+    make _ := controller["stop_test"]()
+    # py-with: self.assertRaisesRegex(BenchError, 'cooling threshold')
+    make _ := controller["finish_cooling"]()
+    make _ := self["assertEqual"](controller["status"]()["state"], "cooling")
+    make _ := self["assertEqual"](adapter["emergency_calls"], 0)
+    # py-assign: adapter.temperature = 30.0
+    vary _tmp_assign := 30.0
+    make _ := self["assertEqual"](controller["finish_cooling"]()["state"], "safe-idle")
+}
+
+craft BenchTests__test_bus_npu_and_probe_interlocks_are_checked_before_arming(self) {
+    make cases := [[FakeBenchAdapter("degraded"), "bus status"], [FakeBenchAdapter(95.0), "accelerator temperature"], [FakeBenchAdapter(95.0), "probe reading"]]
+    each _item in cases {
+        # py-with: self.subTest(expected_message=expected_message)
+        make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+        make _ := controller["connect"]()
+        # py-with: self.assertRaisesRegex(BenchError, expected_message)
+        make _ := controller["arm"]()
+        make _ := self["assertEqual"](controller["status"]()["state"], "fault")
+        make _ := self["assertEqual"](adapter["emergency_calls"], 1)
+    }
+}
+
+craft BenchTests__test_out_of_range_telemetry_faults_and_calls_emergency_disable(self) {
+    make adapter := FakeBenchAdapter(13.2)
+    make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+    make _ := controller["connect"]()
+    # py-with: self.assertRaisesRegex(BenchError, 'voltage')
+    make _ := controller["arm"]()
+    make _ := self["assertEqual"](controller["status"]()["state"], "fault")
+    make _ := self["assertEqual"](adapter["emergency_calls"], 1)
+}
+
+craft BenchTests__test_board_identity_must_match_selected_profile(self) {
+    make adapter := FakeBenchAdapter("other_board")
+    make controller := BenchController(sample_profile(), adapter, "lambda: 1000.0")
+    # py-with: self.assertRaisesRegex(BenchError, 'does not match')
+    make _ := controller["connect"]()
+    make _ := self["assertEqual"](controller["status"]()["state"], "fault")
+    make _ := self["assertEqual"](adapter["emergency_calls"], 1)
+}
+
+craft BenchTests__test_absent_hardware_adapter_keeps_access_disabled(self) {
+    make controller := BenchController(sample_profile())
+    # py-with: self.assertRaisesRegex(BenchError, 'no native bench adapter')
+    make _ := controller["connect"]()
+    make _ := self["assertFalse"](controller["status"]()["hardware_connected"])
+    make _ := self["assertEqual"](controller["status"]()["power_controller_backend"], "unavailable")
+}
+
+# class AuditTests(unittest.TestCase)
+craft AuditTests__test_audit_cli_verifies_serial_journal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "audit.jsonl")
+    make _ := AuditLog(path)["append"]("bench.connected", {"board_id": "duckos_fixture_rev_a"})
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make status := main(["desktop", "audit-verify", str(path)])
+    make _ := self["assertEqual"](status, 0)
+    make report := json["loads"](output["getvalue"]())
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["entries"], 1)
+}
+
+craft AuditTests__test_audit_chain_and_serial_log_redact_secrets(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make log := AuditLog((Path(temporary) / "audit.jsonl"))
+    make _ := log["append"]("bench.test-started", {"test_id": "smoke"})
+    make writer := SerialLogWriter(log, ["/dev/ttyUSB0"])
+    make _ := writer["append"]("session-01", "/dev/ttyUSB0", "A", "boot ok password=hunter2 temperature=31")
+    # py-with: self.assertRaisesRegex(ValueError, 'not allowed')
+    make _ := writer["append"]("session-01", "/dev/ttyACM0", "A", "unexpected port")
+    make report := log["verify"]()
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["entries"], 2)
+    make text := Path(temporary, "audit.jsonl")["read_text"]("utf-8")
+    make _ := self["assertIn"]("password=[REDACTED]", text)
+    make _ := self["assertNotIn"]("hunter2", text)
+}
+
+craft AuditTests__test_audit_chain_detects_tampering(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "audit.jsonl")
+    make log := AuditLog(path)
+    make _ := log["append"]("bench.connected", {"board_id": "duckos_fixture_rev_a"})
+    make record := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: record['details']['board_id'] = 'tampered'
+    vary _tmp_assign := "tampered"
+    make _ := path["write_text"]((json["dumps"](record) + "\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'hash chain')
+    make _ := log["verify"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

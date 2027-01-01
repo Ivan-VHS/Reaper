@@ -1,0 +1,65 @@
+# DAK 130-feature Reaper kernel conformance suite.
+import "kernel/reaper-heritage/desktop_feature_catalog.rpr" as catalogue
+import "kernel/reaper-heritage/desktop_service_runtime.rpr" as runtime
+
+assert(catalogue["feature_count"]() == 130, "all 130 stable desktop/system features are present")
+assert(catalogue["feature_catalog_valid"](), "catalogue is ordered, unique, bounded and fully assigned")
+make entries := catalogue["feature_catalog"]()
+assert(size(entries) == 130, "catalogue has exactly 130 entries")
+
+vary index := 0
+loop while index < 130 {
+    make feature := catalogue["feature_lookup"](index + 1)
+    assert(size(feature) == 6, "every stable feature id resolves to one descriptor")
+    assert(feature[0] == index + 1, "feature ids are contiguous and stable")
+    assert(feature[2] == catalogue["service_for_feature"](index + 1), "feature is assigned to its owning kernel service")
+    change index := index + 1
+}
+
+assert(size(catalogue["feature_lookup"](0)) == 0, "zero is not a valid feature id")
+assert(size(catalogue["feature_lookup"](131)) == 0, "unknown feature ids are rejected")
+assert(catalogue["service_for_feature"](1) == "shell", "shell service owns the first range")
+assert(catalogue["service_for_feature"](35) == "window", "window service owns window manager features")
+assert(catalogue["service_for_feature"](55) == "filesystem", "filesystem service owns file workflows")
+assert(catalogue["service_for_feature"](75) == "settings", "settings service owns personalization and accounts")
+assert(catalogue["service_for_feature"](90) == "security", "security service owns security and recovery")
+assert(catalogue["service_for_feature"](110) == "administration", "administration service owns system tools")
+assert(catalogue["service_for_feature"](129) == "devices", "device service owns I/O and media")
+assert(catalogue["service_for_feature"](130) == "power", "power service owns shutdown and sleep")
+
+make principal := ["reaper.dak.principal.v1", 42, 7, ["shell.observe"], true, false]
+assert(runtime["principal_valid"](principal), "trusted process snapshot is valid")
+assert(runtime["principal_has"](principal, "shell.observe"), "granted capability is visible")
+assert(not runtime["principal_has"](principal, "shell.control"), "missing capability is not inferred")
+assert(runtime["feature_admission"](1, principal, true) == "admit-policy-only", "desktop observation can be admitted by an attached provider")
+assert(runtime["feature_admission"](2, principal, true) == "deny-capability", "launcher mutation requires shell control")
+assert(runtime["feature_admission"](1, principal, false) == "deny-provider-unavailable", "no provider means no effect")
+assert(runtime["feature_admission"](131, principal, true) == "deny-unknown-feature", "unknown feature is denied")
+assert(runtime["feature_admission"](1, ["bad"], true) == "deny-invalid-principal", "untrusted principal shape is denied")
+make locked_principal := ["reaper.dak.principal.v1", 42, 7, ["identity.manage"], false, false]
+assert(runtime["feature_admission"](20, locked_principal, true) == "admit-policy-only", "lock screen remains available outside an active user session")
+assert(runtime["feature_admission"](1, locked_principal, true) == "deny-inactive-session", "ordinary shell access requires an active session")
+
+make request := ["reaper.dak.desktop.request.v1", 2, 42, 7, 99, 32, 0]
+assert(runtime["request_valid"](request), "bounded service request is valid")
+assert(not runtime["request_valid"](["wrong", 2, 42, 7, 99, 32, 0]), "wrong request schema is rejected")
+assert(not runtime["request_valid"](["reaper.dak.desktop.request.v1", 131, 42, 7, 99, 32, 0]), "request cannot target an unknown feature")
+assert(not runtime["request_valid"](["reaper.dak.desktop.request.v1", 2, 42, 7, 99, 5000, 0]), "request payload is bounded")
+assert(not runtime["request_valid"](["reaper.dak.desktop.request.v1", 2, 42, 7, 99, 32, 1]), "reserved request flags must remain zero")
+
+make event := ["reaper.dak.desktop.event.v1", "window.focus", 7, 42, 99, 48]
+assert(runtime["event_valid"](event), "event envelope is valid")
+assert(not runtime["event_valid"](["reaper.dak.desktop.event.v1", "", 7, 42, 99, 48]), "empty event topic is rejected")
+assert(runtime["event_sequence_valid"](7, 8), "event stream accepts the next monotonic sequence")
+assert(not runtime["event_sequence_valid"](7, 9), "event stream rejects sequence gaps")
+assert(not runtime["event_sequence_valid"](8, 7), "event stream rejects stale sequences")
+
+assert(runtime["service_state_valid"]("ready"), "ready is a valid provider state")
+assert(not runtime["service_state_valid"]("pretend-running"), "unknown provider states are rejected")
+assert(runtime["service_transition_valid"]("offline", "registered"), "provider can register from offline")
+assert(runtime["service_transition_valid"]("registered", "ready"), "provider can become ready")
+assert(runtime["service_transition_valid"]("ready", "draining"), "ready provider can drain")
+assert(not runtime["service_transition_valid"]("offline", "ready"), "provider cannot skip registration")
+assert(not runtime["service_transition_valid"]("draining", "ready"), "draining provider cannot silently resume")
+assert(runtime["provider_status_decision"]("window", "ready") == "provider-dispatch-eligible", "registered ready provider may receive admitted calls")
+assert(runtime["provider_status_decision"]("power", "offline") == "provider-offline", "offline power provider fails closed")

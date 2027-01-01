@@ -1,0 +1,66 @@
+import "contract.rpr" as file_workbench
+
+make read_entry := [
+    file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+    "op-inspect-1", "inspect", "samples/kick.wav", "",
+    4096, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "fs.read", false, "idem-inspect-1"
+]
+make confirmed_rename := [
+    file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+    "op-rename-1", "rename", "samples/kick.wav", "samples/kick-final.wav",
+    4096, "", "fs.write", true, "idem-rename-1"
+]
+make unconfirmed_rename := [
+    file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+    "op-rename-2", "rename", "samples/kick.wav", "samples/kick-final.wav",
+    4096, "", "fs.write", false, "idem-rename-2"
+]
+make traversal := [
+    file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+    "op-traversal", "inspect", "../private/key", "",
+    1, "", "fs.read", false, "idem-traversal"
+]
+make valid_plan := [
+    file_workbench.FILE_WORKBENCH_SCHEMA,
+    "plan-001", "samples", 1796428800000, [read_entry]
+]
+make duplicate_plan := [
+    file_workbench.FILE_WORKBENCH_SCHEMA,
+    "plan-002", "samples", 1796428800000,
+    [read_entry, [
+        file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+        "op-inspect-2", "inspect", "samples/other.wav", "",
+        512, "", "fs.read", false, "idem-inspect-1"
+    ]]
+]
+make target_collision_plan := [
+    file_workbench.FILE_WORKBENCH_SCHEMA,
+    "plan-003", "samples", 1796428800000,
+    [confirmed_rename, [
+        file_workbench.FILE_WORKBENCH_ENTRY_SCHEMA,
+        "op-rename-2", "rename", "samples/snare.wav", "samples/kick-final.wav",
+        8192, "", "fs.write", true, "idem-rename-2"
+    ]]
+]
+
+assert(file_workbench.fw_entry_valid(read_entry), "read-only inspection entry accepted")
+assert(file_workbench.fw_entry_valid(confirmed_rename), "explicitly confirmed rename accepted")
+assert(not file_workbench.fw_entry_valid(unconfirmed_rename), "unconfirmed write rejected")
+assert(not file_workbench.fw_entry_valid(traversal), "path traversal rejected")
+assert(file_workbench.fw_plan_valid(valid_plan), "valid read-only plan accepted")
+assert(not file_workbench.fw_plan_valid(duplicate_plan), "duplicate idempotency key rejected")
+assert(not file_workbench.fw_plan_valid(target_collision_plan), "duplicate target and source cycle rejected")
+assert(file_workbench.fw_path_within_scope("samples/kick.wav", "samples"), "child path remains in scope")
+assert(not file_workbench.fw_path_within_scope("samples-old/kick.wav", "samples"), "prefix sibling is outside scope")
+assert(file_workbench.fw_admission("inspect", "fs.read", false, true) == "admit-read-only", "read-only admission uses read capability")
+assert(file_workbench.fw_admission("rename", "fs.write", false, true) == "deny-confirmation", "write requires explicit confirmation")
+assert(file_workbench.fw_admission("rename", "fs.write", true, false) == "deny-out-of-scope", "out-of-scope write denied")
+assert(file_workbench.fw_admission("delete", "fs.write", true, true) == "deny-unknown-action", "deletion is not part of v1")
+assert(file_workbench.fw_archive_bounds_valid(10, 4096), "bounded archive accepted")
+assert(not file_workbench.fw_archive_bounds_valid(100001, 4096), "archive entry limit enforced")
+assert(not file_workbench.fw_archive_bounds_valid(10, 107374182401), "archive expanded-size limit enforced")
+assert(file_workbench.fw_state_transition_allowed("running", "committed"), "running operation may commit")
+assert(not file_workbench.fw_state_transition_allowed("committed", "running"), "committed operation is terminal")
+
+emit "REAPER_FILE_WORKBENCH_CONTRACT:PASS"

@@ -1,0 +1,157 @@
+# Converted from Python: scripts/generate_looks.py
+# Target language: Reaper (.rpr)
+
+# Generate Noi's original 150-look .cube library and Noi GLSL shader assets.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from lookdev import LUT_CATEGORIES, LUT_ROOT, SHADER_NAMES, SHADER_ROOT, lut_path
+make SIZE := 17
+make STYLES := {"Majestic": [1.085, 1.07, 0.012, [0.006, 0.01, 0.018], [0.02, 0.01, (-0.006)], 0.1], "Emperor": [1.13, 1.04, 0.018, [0.004, 0.012, 0.028], [0.03, 0.015, (-0.006)], 0.16], "Hit Maker": [1.16, 1.16, 0.02, [0.0, 0.012, 0.026], [0.04, 0.018, (-0.01)], 0.08], "IMAX Global": [1.045, 1.045, 0.0, [0.002, 0.003, 0.006], [0.01, 0.01, 0.01], 0.07], "Paramount": [1.105, 1.08, 0.01, [(-0.002), 0.01, 0.018], [0.028, 0.014, (-0.006)], 0.13], "Neo Modern": [1.035, 1.025, (-0.004), [0.004, 0.006, 0.012], [0.004, 0.005, 0.008], 0.05], "Makestic": [1.08, 1.1, 0.028, [0.008, 0.004, 0.014], [0.035, 0.02, (-0.01)], 0.12], "Kodak Film": [1.06, 1.045, 0.026, [0.01, 0.002, (-0.006)], [0.028, 0.016, 0.004], 0.2], "Fuji Film": [1.045, 1.06, (-0.012), [(-0.004), 0.012, 0.014], [0.01, 0.018, 0.008], 0.12], "Teal & Orange": [1.14, 1.19, 0.006, [(-0.012), 0.01, 0.024], [0.045, 0.014, (-0.018)], 0.1], "Monochrome": [1.13, 0.0, 0.0, [0.002, 0.002, 0.002], [0.006, 0.006, 0.006], 0.14], "Vintage": [0.96, 0.9, 0.02, [0.012, 0.004, (-0.006)], [0.02, 0.012, 0.002], 0.23], "Portrait": [1.025, 1.015, 0.014, [0.004, 0.004, 0.002], [0.016, 0.01, 0.006], 0.18], "Night": [1.12, 1.1, (-0.02), [(-0.006), 0.0, 0.026], [0.012, 0.012, 0.028], 0.09], "Documentary": [1.025, 0.98, 0.004, [0.002, 0.006, 0.002], [0.008, 0.008, 0.004], 0.13]}
+make VARIANTS := [[0.72, 0.8, (-0.012), 0.7], [0.84, 0.9, (-0.006), 0.82], [0.93, 0.96, 0.0, 0.9], [1.0, 1.0, 0.0, 1.0], [1.06, 1.03, 0.004, 1.06], [1.11, 1.06, 0.006, 1.1], [1.15, 1.09, 0.008, 1.13], [0.98, 0.88, 0.012, 1.18], [1.08, 1.12, (-0.006), 0.96], [1.04, 1.04, 0.002, 1.04]]
+craft clamp(value) {
+    yield max(0.0, min(1.0, value))
+}
+
+craft grade(category, variant, r, g, b) {
+    # py-assign: contrast, saturation, temperature, shadow_tint, highlight_tint, shoulder = STYLES[category]
+    vary _tmp_assign := STYLES[category]
+    make contrast := _tmp_assign[0]
+    vary saturation := _tmp_assign[1]
+    vary temperature := _tmp_assign[2]
+    make shadow_tint := _tmp_assign[3]
+    make highlight_tint := _tmp_assign[4]
+    make shoulder := _tmp_assign[5]
+    # py-assign: v_contrast, v_sat, v_temp, tint_strength = VARIANTS[variant]
+    change _tmp_assign := VARIANTS[variant]
+    make v_contrast := _tmp_assign[0]
+    make v_sat := _tmp_assign[1]
+    make v_temp := _tmp_assign[2]
+    make tint_strength := _tmp_assign[3]
+    change contrast := (1.0 + ((contrast - 1.0) * v_contrast))
+    change saturation := (saturation * v_sat)
+    change temperature := (temperature + v_temp)
+    vary rgb := [r, g, b]
+    make pivot := 0.46
+    change rgb := "[(channel - pivot) * contrast + pivot for channel in rgb]"
+    make luma := (((0.2126 * rgb[0]) + (0.7152 * rgb[1])) + (0.0722 * rgb[2]))
+    change rgb := "[luma + (channel - luma) * saturation for channel in rgb]"
+    # py-aug: rgb[0] += temperature
+    # py-aug: rgb[2] -= temperature * 0.82
+    make shadow_weight := (clamp(((0.58 - luma) / 0.58)) ** 1.4)
+    make highlight_weight := (clamp(((luma - 0.38) / 0.62)) ** 1.2)
+    each i in range(3) {
+        # py-aug: rgb[i] += shadow_tint[i] * shadow_weight * tint_strength
+        # py-aug: rgb[i] += highlight_tint[i] * highlight_weight * tint_strength
+    }
+    each i in range(3) {
+        if (rgb[i] > 0.78) {
+            make excess := (rgb[i] - 0.78)
+            # py-assign: rgb[i] = 0.78 + excess / (1.0 + shoulder * excess * 5.0)
+            change _tmp_assign := (0.78 + (excess / (1.0 + ((shoulder * excess) * 5.0))))
+        }
+        if (rgb[i] < 0.08) {
+            # py-assign: rgb[i] = 0.08 - (0.08 - rgb[i]) * (1.0 - min(0.35, shoulder))
+            change _tmp_assign := (0.08 - ((0.08 - rgb[i]) * (1.0 - min(0.35, shoulder))))
+        }
+    }
+    if (category == "Monochrome") {
+        vary y := (((0.2126 * rgb[0]) + (0.7152 * rgb[1])) + (0.0722 * rgb[2]))
+        if (variant in [3, 4]) {
+            change rgb := [(y * 1.015), y, (y * 0.975)]
+        } else {
+            if (variant == 5) {
+                change rgb := [(y * 1.025), (y * 1.005), (y * 0.965)]
+            } else {
+                change rgb := [y, y, y]
+            }
+        }
+    } else {
+        if (category == "Vintage") {
+            vary y := (((0.2126 * rgb[0]) + (0.7152 * rgb[1])) + (0.0722 * rgb[2]))
+            # py-aug: rgb[0] += 0.018 * y
+            # py-aug: rgb[1] += 0.006 * y
+            # py-aug: rgb[2] -= 0.012 * y
+        } else {
+            if (category in ["Teal & Orange", "Hit Maker"]) {
+                vary y := (((0.2126 * rgb[0]) + (0.7152 * rgb[1])) + (0.0722 * rgb[2]))
+                make warm := clamp(((y - 0.36) / 0.58))
+                make cool := (1.0 - warm)
+                # py-aug: rgb[0] += 0.012 * warm
+                # py-aug: rgb[1] += 0.004 * warm
+                # py-aug: rgb[2] += 0.01 * cool
+            }
+        }
+    }
+    each i in range(3) {
+        # py-assign: rgb[i] = clamp(rgb[i])
+        change _tmp_assign := clamp(rgb[i])
+        # py-assign: rgb[i] = clamp(rgb[i] ** (1.0 / 1.025) if rgb[i] > 0 else 0.0)
+        change _tmp_assign := clamp(pick((rgb[i] > 0), (rgb[i] ** (1.0 / 1.025)), 0.0))
+    }
+    yield [rgb[0], rgb[1], rgb[2]]
+}
+
+craft write_cube(category, name, variant) {
+    make path := lut_path(category, name)
+    make _ := path["parent"]["mkdir"](true, true)
+    make lines := ["TITLE \"Noi " ++ text(category) ++ " - " ++ text(name) ++ "\"", "# Original Noi color transform. Category: " ++ text(category) ++ ". Variant: " ++ text((variant + 1)) ++ "/10.", "# Normalized Rec.709 display-referred look; calibrate your display separately.", "LUT_3D_SIZE " ++ text(SIZE), "DOMAIN_MIN 0.0 0.0 0.0", "DOMAIN_MAX 1.0 1.0 1.0"]
+    each blue in range(SIZE) {
+        make b := (blue / (SIZE - 1))
+        each green in range(SIZE) {
+            make g := (green / (SIZE - 1))
+            each red in range(SIZE) {
+                make r := (red / (SIZE - 1))
+                make out := grade(category, variant, r, g, b)
+                make _ := lines["append"](text(out[0]) ++ " " ++ text(out[1]) ++ " " ++ text(out[2]))
+            }
+        }
+    }
+    make _ := path["write_text"](("\n"["join"](lines) + "\n"), "utf-8", "\n")
+    yield path
+}
+
+make SHADERS := {"noi_adaptive_sharpen.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Adaptive Detail — restrained edge-aware sharpening\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 px = HOOKED_pt;\n    vec4 c = HOOKED_tex(p);\n    vec3 n = (HOOKED_tex(p + vec2(px.x, 0.0)).rgb + HOOKED_tex(p - vec2(px.x, 0.0)).rgb\n            + HOOKED_tex(p + vec2(0.0, px.y)).rgb + HOOKED_tex(p - vec2(0.0, px.y)).rgb) * 0.25;\n    float edge = clamp(length(c.rgb - n) * 3.0, 0.0, 1.0);\n    vec3 outc = c.rgb + (c.rgb - n) * (0.16 * edge);\n    return vec4(clamp(outc, 0.0, 1.0), c.a);\n}\n", "noi_microcontrast.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Microcontrast — subtle local contrast\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 px = HOOKED_pt;\n    vec4 c = HOOKED_tex(p);\n    vec3 avg = (HOOKED_tex(p + px).rgb + HOOKED_tex(p - px).rgb\n              + HOOKED_tex(p + vec2(px.x, -px.y)).rgb + HOOKED_tex(p - vec2(px.x, -px.y)).rgb) * 0.25;\n    return vec4(clamp(c.rgb + (c.rgb - avg) * 0.08, 0.0, 1.0), c.a);\n}\n", "noi_soft_halation.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Soft Halation — restrained highlight bloom approximation\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 px = HOOKED_pt * 2.0;\n    vec4 c = HOOKED_tex(p);\n    vec3 blur = (HOOKED_tex(p + vec2(px.x, 0.0)).rgb + HOOKED_tex(p - vec2(px.x, 0.0)).rgb\n               + HOOKED_tex(p + vec2(0.0, px.y)).rgb + HOOKED_tex(p - vec2(0.0, px.y)).rgb) * 0.25;\n    float hi = smoothstep(0.62, 0.98, dot(blur, vec3(0.2126, 0.7152, 0.0722)));\n    return vec4(clamp(c.rgb + blur * hi * 0.025, 0.0, 1.0), c.a);\n}\n", "noi_film_grain.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Fine Film Grain — very fine static texture\nvec4 hook() {\n    vec4 c = HOOKED_tex(HOOKED_pos);\n    vec2 q = floor(HOOKED_pos / HOOKED_pt);\n    float n = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n    return vec4(clamp(c.rgb + n * 0.012, 0.0, 1.0), c.a);\n}\n", "noi_vignette.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Cinema Vignette — subtle lens falloff\nvec4 hook() {\n    vec4 c = HOOKED_tex(HOOKED_pos);\n    vec2 d = HOOKED_pos - vec2(0.5);\n    float v = smoothstep(0.98, 0.22, dot(d, d) * 1.8);\n    return vec4(c.rgb * mix(0.92, 1.0, v), c.a);\n}\n", "noi_chroma_fringe.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Optical Chroma Fringe — minimal RGB edge split\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 d = (p - vec2(0.5)) * HOOKED_pt * 0.55;\n    vec4 center = HOOKED_tex(p);\n    float r = HOOKED_tex(p + d).r;\n    float b = HOOKED_tex(p - d).b;\n    return vec4(r, center.g, b, center.a);\n}\n", "noi_deband_dither.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Gradient Dither — low amplitude banding decorrelation\nvec4 hook() {\n    vec4 c = HOOKED_tex(HOOKED_pos);\n    vec2 q = floor(HOOKED_pos / HOOKED_pt);\n    float n = fract(sin(dot(q, vec2(39.3468, 11.135))) * 24634.6345) - 0.5;\n    return vec4(clamp(c.rgb + n / 1024.0, 0.0, 1.0), c.a);\n}\n", "noi_highlight_rolloff.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Highlight Rolloff — soft peak compression\nvec4 hook() {\n    vec4 c = HOOKED_tex(HOOKED_pos);\n    vec3 x = max(c.rgb, vec3(0.0));\n    vec3 excess = max(x - vec3(0.78), vec3(0.0));\n    x = min(x, vec3(0.78)) + excess / (vec3(1.0) + excess * 1.7);\n    return vec4(clamp(x, 0.0, 1.0), c.a);\n}\n", "noi_local_contrast.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Local Contrast — controlled midtone density\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 px = HOOKED_pt * 2.0;\n    vec4 c = HOOKED_tex(p);\n    vec3 avg = (HOOKED_tex(p + vec2(px.x,0.0)).rgb + HOOKED_tex(p - vec2(px.x,0.0)).rgb\n              + HOOKED_tex(p + vec2(0.0,px.y)).rgb + HOOKED_tex(p - vec2(0.0,px.y)).rgb) * 0.25;\n    vec3 y = vec3(dot(c.rgb, vec3(0.2126,0.7152,0.0722)));\n    vec3 detail = (c.rgb - avg) * 0.06;\n    return vec4(clamp(c.rgb + detail * smoothstep(0.04,0.35,y),0.0,1.0),c.a);\n}\n", "noi_line_art.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Line Art Edge Guard — dark contour preservation\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 px = HOOKED_pt;\n    vec4 c = HOOKED_tex(p);\n    float y = dot(c.rgb, vec3(0.2126,0.7152,0.0722));\n    float n = dot(HOOKED_tex(p + px).rgb, vec3(0.2126,0.7152,0.0722));\n    float edge = smoothstep(0.07,0.22,abs(y-n));\n    vec3 outc = mix(c.rgb, min(c.rgb,vec3(y)), edge * 0.08);\n    return vec4(outc,c.a);\n}\n", "noi_shadow_recovery.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Shadow Detail — restrained shadow lift\nvec4 hook() {\n    vec4 c = HOOKED_tex(HOOKED_pos);\n    float y = dot(c.rgb, vec3(0.2126,0.7152,0.0722));\n    float lift = (1.0 - smoothstep(0.02,0.34,y)) * 0.018;\n    return vec4(clamp(c.rgb + lift,0.0,1.0),c.a);\n}\n", "noi_soft_diffusion.glsl": "//!HOOK SCALED\n//!BIND HOOKED\n//!DESC Noi Soft Diffusion — restrained highlight diffusion\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n    vec2 px = HOOKED_pt * 1.4;\n    vec4 c = HOOKED_tex(p);\n    vec3 blur = (HOOKED_tex(p + vec2(px.x,0.0)).rgb + HOOKED_tex(p - vec2(px.x,0.0)).rgb\n               + HOOKED_tex(p + vec2(0.0,px.y)).rgb + HOOKED_tex(p - vec2(0.0,px.y)).rgb) * 0.25;\n    float y = dot(blur,vec3(0.2126,0.7152,0.0722));\n    float m = smoothstep(0.60,0.98,y) * 0.018;\n    return vec4(clamp(c.rgb + blur * m,0.0,1.0),c.a);\n}\n"}
+craft generate() {
+    make generated := []
+    each _item in LUT_CATEGORIES["items"]() {
+        each _item in enumerate(names) {
+            make _ := generated["append"]({"category": category, "name": name, "path": str(write_cube(category, name, index)["relative_to"](ROOT))})
+        }
+    }
+    make _ := SHADER_ROOT["mkdir"](true, true)
+    each _item in SHADERS["items"]() {
+        make _ := (SHADER_ROOT / filename)["write_text"](content, "utf-8", "\n")
+    }
+    make manifest := {"schema": "noi.lookdev-library.v1", "generated_by": "scripts/generate_looks.py", "cube_size": SIZE, "categories": len(LUT_CATEGORIES), "luts": len(generated), "shaders": len(SHADERS), "entries": generated}
+    make _ := (ROOT / "assets/lookdev_manifest.v1.json")["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    yield manifest
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--check", "store_true", "validate generated library without modifying it")
+    make args := parser["parse_args"]()
+    if args["check"] {
+        vary missing := "[str(lut_path(c, n).relative_to(ROOT)) for c, names in LUT_CATEGORIES.items() for n in names if not lut_path(c, n).is_file()]"
+        change missing := (missing + "[str((SHADER_ROOT / name).relative_to(ROOT)) for name in SHADERS if not (SHADER_ROOT / name).is_file()]")
+        if missing {
+            emit ("Missing look assets:\n" + "\n"["join"](missing))
+            yield 1
+        }
+        emit "Look library present: " ++ text(sum(map(len, LUT_CATEGORIES["values"]()))) ++ " LUTs, " ++ text(len(SHADERS)) ++ " shaders"
+        yield 0
+    }
+    make manifest := generate()
+    emit "Generated " ++ text(manifest["luts"]) ++ " LUTs across " ++ text(manifest["categories"]) ++ " categories and " ++ text(manifest["shaders"]) ++ " shaders."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

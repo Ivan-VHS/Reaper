@@ -1,0 +1,44 @@
+# DuckCut positive and negative Reaper contract tests.
+import "../core/project.rpr" as project
+import "../core/render.rpr" as render
+import "../shell/desktop_shell.rpr" as shell
+
+make clip := ["clip-1", "video", "/media/shot.mp4", 0, 2, 12, 0, 0.5, 0.5, "", [], true, true]
+make tracks := [["video-1", "video", "Видео 1", [clip]], ["audio-1", "audio", "Звук 1", []]]
+make profile := ["mp4", "h264", "aac", 20, "medium"]
+make valid_project := ["duckcut.project.v1", "Weekend film", 1920, 1080, 30, tracks, profile]
+
+when project["project_valid"](valid_project) { emit "PASS duckcut.valid_project" } otherwise { emit "FAIL duckcut.valid_project" }
+make odd_project := ["duckcut.project.v1", "Bad dimensions", 1919, 1080, 30, tracks, profile]
+when not project["project_valid"](odd_project) { emit "PASS duckcut.odd_dimensions_rejected" } otherwise { emit "FAIL duckcut.odd_dimensions_rejected" }
+make bad_clip := ["bad-clip", "video", "", 0, 2, 1, 0, 0, 0, "", [], true, true]
+make bad_project := ["duckcut.project.v1", "Bad clip", 1920, 1080, 30, [["video-1", "video", "Видео 1", [bad_clip]]], profile]
+when not project["project_valid"](bad_project) { emit "PASS duckcut.invalid_source_range_rejected" } otherwise { emit "FAIL duckcut.invalid_source_range_rejected" }
+
+make split := project["project_split_clip"](valid_project, "video-1", "clip-1", 4)
+when split[0] == "ok" and size(split[1][5][0][3]) == 2 {
+    make first := split[1][5][0][3][0]
+    make second := split[1][5][0][3][1]
+    when first[5] == 6 and second[4] == 6 and second[3] == 4 and second[0] == "clip-1-part-2" {
+        emit "PASS duckcut.split_preserves_source_and_timeline"
+    } otherwise { emit "FAIL duckcut.split_preserves_source_and_timeline" }
+} otherwise { emit "FAIL duckcut.split_preserves_source_and_timeline" }
+make outside_split := project["project_split_clip"](valid_project, "video-1", "clip-1", 0)
+when outside_split[0] == "err" { emit "PASS duckcut.split_boundary_rejected" } otherwise { emit "FAIL duckcut.split_boundary_rejected" }
+make moved := project["project_move_clip"](valid_project, "video-1", "clip-1", 5)
+when moved[0] == "ok" and moved[1][5][0][3][0][3] == 5 { emit "PASS duckcut.move_clip" } otherwise { emit "FAIL duckcut.move_clip" }
+make trimmed := project["project_trim_clip"](valid_project, "video-1", "clip-1", 3, 9)
+when trimmed[0] == "ok" and trimmed[1][5][0][3][0][4] == 3 and trimmed[1][5][0][3][0][5] == 9 { emit "PASS duckcut.trim_clip" } otherwise { emit "FAIL duckcut.trim_clip" }
+make removed := project["project_remove_clip"](valid_project, "video-1", "clip-1")
+when removed[0] == "ok" and size(removed[1][5][0][3]) == 0 { emit "PASS duckcut.remove_clip" } otherwise { emit "FAIL duckcut.remove_clip" }
+make bad_audio_profile := ["mp4", "h264", "opus", 20, "medium"]
+when not project["render_profile_valid"](bad_audio_profile) { emit "PASS duckcut.incompatible_export_codecs_rejected" } otherwise { emit "FAIL duckcut.incompatible_export_codecs_rejected" }
+make added_track := project["project_add_track"](valid_project, "audio-2", "audio", "Звук 2")
+when added_track[0] == "ok" and size(added_track[1][5]) == 3 and added_track[1][5][2][0] == "audio-2" { emit "PASS duckcut.add_track" } otherwise { emit "FAIL duckcut.add_track" }
+make invalid_track := project["project_add_track"](valid_project, "midi-1", "midi", "MIDI")
+when invalid_track[0] == "err" { emit "PASS duckcut.invalid_track_kind_rejected" } otherwise { emit "FAIL duckcut.invalid_track_kind_rejected" }
+make layout := shell["desktop_layout"](1440)
+when layout[0] == "ok" and layout[1][0] == "wide" { emit "PASS duckcut.desktop_workspace_policy" } otherwise { emit "FAIL duckcut.desktop_workspace_policy" }
+make request := [valid_project, "/tmp/result.mp4", true]
+when render["render_request_valid"](request) { emit "PASS duckcut.render_request_contract" } otherwise { emit "FAIL duckcut.render_request_contract" }
+emit "DUCKCUT_V1:PASS"

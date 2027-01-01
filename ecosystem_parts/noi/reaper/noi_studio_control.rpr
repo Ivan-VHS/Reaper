@@ -1,0 +1,14 @@
+# NOI STUDIO CONTROL — Pytyliki-owned host diagnostics and safe local policy
+
+export craft studio_control_function(host, adapter_states) {
+    yield {
+        "schema": "noi.studio-control-function.v1",
+        "owner": "Pytyliki",
+        "privacy": {"offline_first": true, "telemetry": false, "network_required": false},
+        "inventory": ["CPU", "RAM", "FFmpeg_hwaccels", "GPU_driver_presence", "NVMe_and_PCIe_if_reported"],
+        "metrics": ["GPU_utilization", "VRAM", "FPS", "frame_time", "thermal", "ECC"],
+        "metric_policy": "unknown_until_measured_by_a_verified_adapter",
+        "safety": ["bounded_process", "no_shell", "data_only_mods", "atomic_settings", "SHA256", "local_rollback"],
+        "adapter_states": adapter_states
+    }
+}

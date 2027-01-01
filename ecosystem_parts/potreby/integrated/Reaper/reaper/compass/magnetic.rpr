@@ -1,0 +1,132 @@
+# Converted from Python: integrated/Reaper/reaper/compass/magnetic.py
+# Target language: Reaper (.rpr)
+
+# Needle, card, pivot, liquid damping and arrestor mechanisms.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: import math
+# py-import: from .common import CompassError, bearing_from_components, circular_blend, finite_number, normalize_degrees
+# class MagneticNeedle
+make polarity := "north-seeking"
+craft MagneticNeedle__heading(self, east, north) {
+    yield bearing_from_components(east, north)
+}
+
+# class CompassCard
+make sectors := ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+craft CompassCard__direction_for(self, bearing_degrees) {
+    make bearing := normalize_degrees(bearing_degrees)
+    make index := (int(((bearing + 11.25) // 22.5)) % len(self["sectors"]))
+    yield self["sectors"][index]
+}
+
+# class PivotAxis
+make minimum_span_mm := 0.1
+craft PivotAxis__bearing_between(self, origin_east_mm, origin_north_mm, target_east_mm, target_north_mm) {
+    make east_delta := (finite_number(target_east_mm, "target east") - finite_number(origin_east_mm, "origin east"))
+    make north_delta := (finite_number(target_north_mm, "target north") - finite_number(origin_north_mm, "origin north"))
+    if (math["hypot"](east_delta, north_delta) < self["minimum_span_mm"]) {
+        # py-stmt: raise CompassError('pivot bearing requires two distinct points')
+    }
+    yield bearing_from_components(east_delta, north_delta)
+}
+
+# class JewelBearing
+make friction_coefficient := 0.02
+craft JewelBearing__transmitted_torque(self, input_torque) {
+    make torque := finite_number(input_torque, "input torque", 0.0, 1000000.0)
+    make friction := finite_number(self["friction_coefficient"], "friction coefficient", 0.0, 1.0)
+    yield (torque * (1.0 - friction))
+}
+
+# class LiquidCapsule
+make maximum_depth_m := 10.0
+make minimum_temperature_c := (-20.0)
+make maximum_temperature_c := 60.0
+craft LiquidCapsule__within_limits(self, depth_m, temperature_c) {
+    make depth := finite_number(depth_m, "capsule depth", 0.0, 11000.0)
+    make temperature := finite_number(temperature_c, "capsule temperature", (-100.0), 150.0)
+    yield ((depth <= self["maximum_depth_m"]) and ((self["minimum_temperature_c"] <= temperature) and (temperature <= self["maximum_temperature_c"])))
+}
+
+# class DampingFluid
+make time_constant_seconds := 0.45
+craft DampingFluid__blend_factor(self, elapsed_seconds) {
+    make elapsed := finite_number(elapsed_seconds, "elapsed time", 0.0, 3600.0)
+    make tau := finite_number(self["time_constant_seconds"], "time constant", 0.001, 600.0)
+    yield (1.0 - math["exp"](((-elapsed) / tau)))
+}
+
+craft DampingFluid__smooth(self, previous_degrees, current_degrees, elapsed_seconds) {
+    yield circular_blend(previous_degrees, current_degrees, self["blend_factor"](elapsed_seconds))
+}
+
+# class ExpansionMembrane
+make reference_temperature_c := 20.0
+make reference_volume_ml := 8.0
+make expansion_per_degree := 0.0008
+make minimum_volume_ml := 5.0
+make maximum_volume_ml := 12.0
+craft ExpansionMembrane__compensated_volume(self, temperature_c) {
+    make temperature := finite_number(temperature_c, "temperature", (-100.0), 150.0)
+    make coefficient := finite_number(self["expansion_per_degree"], "expansion coefficient", 0.0, 0.01)
+    make volume := (self["reference_volume_ml"] * (1.0 + (coefficient * (temperature - self["reference_temperature_c"]))))
+    if (not ((self["minimum_volume_ml"] <= volume) and (volume <= self["maximum_volume_ml"]))) {
+        # py-stmt: raise CompassError('capsule expansion exceeds membrane compensation range')
+    }
+    yield volume
+}
+
+# class Counterweight
+make mass_grams := 1.0
+make arm_millimeters := 3.0
+make balance_offset_degrees := 0.0
+craft Counterweight__balancing_moment_gram_mm(self) {
+    make mass := finite_number(self["mass_grams"], "counterweight mass", 0.0, 10000.0)
+    make arm := finite_number(self["arm_millimeters"], "counterweight arm", 0.0, 1000.0)
+    yield (mass * arm)
+}
+
+craft Counterweight__correct_inclination(self, inclination_degrees) {
+    make inclination := finite_number(inclination_degrees, "inclination", (-90.0), 90.0)
+    make offset := finite_number(self["balance_offset_degrees"], "balance offset", (-45.0), 45.0)
+    yield max((-90.0), min(90.0, (inclination - offset)))
+}
+
+# class NeedleArrestor
+make locked := false
+make held_bearing := nothing
+craft NeedleArrestor__lock(self, bearing_degrees) {
+    if (bearing_degrees != nothing) {
+        # py-assign: self.held_bearing = normalize_degrees(bearing_degrees)
+        vary _tmp_assign := normalize_degrees(bearing_degrees)
+    }
+    # py-assign: self.locked = True
+    vary _tmp_assign := true
+}
+
+craft NeedleArrestor__unlock(self) {
+    # py-assign: self.locked = False
+    vary _tmp_assign := false
+}
+
+craft NeedleArrestor__apply(self, bearing_degrees) {
+    make current := normalize_degrees(bearing_degrees)
+    if self["locked"] {
+        if (self["held_bearing"] == nothing) {
+            # py-stmt: raise CompassError('needle arrestor is locked before a heading was captured')
+        }
+        yield self["held_bearing"]
+    }
+    # py-assign: self.held_bearing = current
+    vary _tmp_assign := current
+    yield current
+}
+
+# class ReleaseButton
+craft ReleaseButton__press(self, arrestor) {
+    if (not isinstance(arrestor, NeedleArrestor)) {
+        # py-stmt: raise CompassError('release button requires a needle arrestor')
+    }
+    make _ := arrestor["unlock"]()
+}

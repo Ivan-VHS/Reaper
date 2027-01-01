@@ -1,0 +1,125 @@
+# DIND Frame Workstation — Reaper executable contract tests.
+import "../studio/frame_workstation.rpr" as workstation
+import "../native_gui/scene.rpr" as scene
+import "../native_gui/actions.rpr" as actions
+import "../native_gui/events.rpr" as native_events
+
+make initial := workstation.workstation_default_state()
+assert(workstation.workstation_state_valid(initial), "default workstation state must validate")
+assert(workstation.workstation_contract_valid(), "workstation catalogues and graph must validate")
+assert(len(workstation.workstation_track_catalog()) == 5, "five named timeline tracks must exist")
+assert(len(workstation.workstation_scope_catalog()) == 5, "five measurement scopes must exist")
+assert(workstation.workstation_track_state_valid(initial[27], 120), "default five-track event data must validate")
+assert(workstation.workstation_track_event_count(initial, "genga") == 6, "default Genga keyframes must be editable events")
+assert(workstation.workstation_track_event_count(initial, "markers") == 2, "start and end cue markers must be present")
+make cue_added := workstation.workstation_add_track_event(initial, "markers", 60, "ACT TWO")
+assert(cue_added[0] == "ok", "a cue marker must be insertable at an unused frame")
+assert(cue_added[1][27][4][1][1][0] == 60, "cue events must be inserted in frame order")
+assert(workstation.workstation_add_track_event(initial, "markers", 60, "DUPLICATE")[0] == "error", "duplicate events at a frame must be rejected")
+assert(workstation.workstation_add_track_event(initial, "markers", 120, "OUT OF RANGE")[0] == "error", "events beyond the timeline must be rejected")
+make cue_removed := workstation.workstation_remove_track_event(cue_added[1], "markers", 60)
+assert(cue_removed[0] == "ok" and workstation.workstation_track_event_count(cue_removed[1], "markers") == 2, "cue event removal must update the timeline")
+assert(workstation.workstation_remove_track_event(initial, "markers", 60)[0] == "error", "removing a missing event must fail")
+make keyframe_cursor := workstation.workstation_set_frame(initial, 12)
+make keyframe_added := workstation.workstation_add_keyframe(keyframe_cursor[1], "POSE: raised crown / camera hold")
+assert(keyframe_added[0] == "ok" and workstation.workstation_track_event_count(keyframe_added[1], "genga") == 7, "Genga keyframe must be added to the editable track")
+make keyframe_replaced := workstation.workstation_add_keyframe(keyframe_added[1], "POSE: revised camera hold")
+assert(keyframe_replaced[0] == "ok" and workstation.workstation_track_event_count(keyframe_replaced[1], "genga") == 7, "keyframe at the same frame must update rather than duplicate")
+make track_undo := workstation.workstation_undo(cue_added[1])
+assert(track_undo[0] == "ok" and workstation.workstation_track_event_count(track_undo[1], "markers") == 2, "track edits must participate in undo history")
+make track_redo := workstation.workstation_redo(track_undo[1])
+assert(track_redo[0] == "ok" and workstation.workstation_track_event_count(track_redo[1], "markers") == 3, "track edits must participate in redo history")
+assert(workstation.workstation_timecode(0, 24, 1) == "00:00:00:00", "first frame timecode")
+assert(workstation.workstation_timecode(24, 24, 1) == "00:00:01:00", "rational frame timecode")
+assert(len(workstation.workstation_crown_geometry()) == 7, "crown silhouette must retain seven control points")
+
+make prior := workstation.workstation_step_frame(initial, -1)
+assert(prior[0] == "ok" and prior[1][2] == 119, "previous frame must wrap at frame zero")
+make next := workstation.workstation_step_frame(prior[1], 1)
+assert(next[0] == "ok" and next[1][2] == 0, "next frame must wrap at last frame")
+assert(workstation.workstation_set_frame(initial, 120)[0] == "error", "frame outside project bounds must fail")
+
+make playing := workstation.workstation_toggle_playback(initial)
+assert(playing[3] == true, "playback must enter running state")
+make ticked := workstation.workstation_advance_clock(playing, 1000000000)
+assert(ticked[0] == "ok" and ticked[1][2] == 24, "one second at 24/1 fps must advance exactly 24 frames")
+assert(ticked[1][23] == 0, "whole-second clock must have no fractional remainder")
+assert(workstation.workstation_advance_clock(playing, 10000000001)[0] == "error", "unbounded clock delta must fail")
+
+make depth_change := workstation.workstation_set_parameter(initial, "depth", 9)
+assert(depth_change[0] == "ok" and depth_change[1][8] == 2.0, "depth must clamp to its declared maximum")
+make undone := workstation.workstation_undo(depth_change[1])
+assert(undone[0] == "ok" and undone[1][8] == 1.0, "undo must restore the previous editor state")
+make redone := workstation.workstation_redo(undone[1])
+assert(redone[0] == "ok" and redone[1][8] == 2.0, "redo must restore the undone editor state")
+assert(workstation.workstation_undo(initial)[0] == "error", "empty undo stack must fail cleanly")
+
+make toggled_layer := workstation.workstation_toggle_layer(initial, 0)
+assert(toggled_layer[0] == "ok" and toggled_layer[1][13][0] == false, "layer state must toggle in project state")
+make bad_layer := workstation.workstation_toggle_layer(initial, 5)
+assert(bad_layer[0] == "error", "unknown layer index must be rejected")
+make themed := workstation.workstation_select_theme(initial, "noir")
+assert(themed[0] == "ok" and themed[1][12] == "noir", "theme change must update project state")
+assert(workstation.workstation_select_theme(initial, "ultraviolet")[0] == "error", "unknown theme must fail")
+make bus := workstation.workstation_toggle_bus(initial, 2)
+assert(bus[0] == "ok" and bus[1][14][2] == true, "vocal bus state must toggle")
+assert(workstation.workstation_set_parameter(initial, "unknown", 0.5)[0] == "error", "unknown parameter must fail")
+make prompt := workstation.workstation_set_prompt(initial, "A clear pose-to-pose crown animation")
+assert(prompt[0] == "ok" and prompt[1][15] == "A clear pose-to-pose crown animation", "prompt anchor must update")
+assert(workstation.workstation_set_prompt(initial, " ")[0] == "error", "empty prompt must fail")
+
+make snapshot_frame := workstation.workstation_set_frame(initial, 18)
+make snapshot := workstation.workstation_commit_snapshot(snapshot_frame[1])
+assert(snapshot[0] == "ok" and len(snapshot[1][17]) == 1, "snapshot must create a versioned in-session record")
+assert(snapshot[2][1][21][4][1] == initial[27][4][1], "snapshot must capture the complete five-track event state")
+make moved := workstation.workstation_set_frame(snapshot[1], 39)
+make restored := workstation.workstation_restore_snapshot(moved[1], snapshot[2][0])
+assert(restored[0] == "ok" and restored[1][2] == 18, "snapshot restore must restore the saved frame state")
+assert(workstation.workstation_restore_snapshot(initial, "missing")[0] == "error", "unknown snapshot must fail")
+assert(workstation.workstation_snapshot_catalog(snapshot[1])[0][0] == snapshot[2][0], "snapshot catalogue must expose the committed record")
+
+make graph := workstation.workstation_graph_manifest()
+assert(graph["schema"] == "dind.workstation.graph-plan.v1", "DAG must create an auditable graph plan")
+assert(graph["execution_status"] == "host-required", "DAG plan must not claim native execution")
+assert(not workstation.workstation_graph_valid([["A", ["B"], "cap", "A", "image"], ["B", [], "cap", "B", "image"]]), "forward dependency must be rejected")
+
+make measurement := {
+    "schema": "dind.scope.measurement.v1",
+    "source": "qualified-host",
+    "scope_id": "luma",
+    "samples": [0.1, 0.4, 0.9],
+    "measured_at_ns": 1
+}
+assert(workstation.workstation_scope_measurement_valid(measurement), "qualified host scope samples must validate")
+assert(not workstation.workstation_scope_measurement_valid({"schema":"dind.scope.measurement.v1","source":"synthetic","scope_id":"luma","samples":[0.2],"measured_at_ns":1}), "synthetic scope data must not be presented as measurement")
+assert(workstation.workstation_scope_status({})[0] == "no-host-data", "scope must show missing host measurement honestly")
+
+make export := workstation.workstation_export_request(initial, "exr", "renders/shot.exr", true, false, true)
+assert(export[0] == "ok", "safe OpenEXR export request must be accepted")
+assert(export[2]["execution_status"] == "HOST_ACTION_REQUIRED", "export request must not claim a completed encode")
+assert(export[1][25][0]["status"] == "queued-plan-only", "export queue must retain plan-only status")
+assert(workstation.workstation_export_request(initial, "prores4444", "../outside.mov", true, true, false)[0] == "error", "path traversal must be rejected")
+assert(workstation.workstation_export_request(initial, "mp4", "renders/out.mp4", true, false, true)[0] == "error", "unsupported export format must fail")
+
+make hook_policy := workstation.workstation_hook_policy()
+assert(hook_policy["language"] == "Reaper" and hook_policy["foreign_runtime_state"] == "not-embedded", "foreign scripting runtimes must not be claimed as embedded")
+assert(workstation.workstation_hook_known("workstation.on_frame_change"), "registered Reaper hook must be known")
+assert(not workstation.workstation_hook_known("eval.anything"), "arbitrary hook execution must be rejected")
+
+make commands := workstation.workstation_command_find("snapshot")
+assert(len(commands) == 1 and commands[0][0] == "workstation.snapshot.commit", "command search must find snapshot operation")
+make frame_event := ["dind.native-ui.event.v1", "surface-01", 1, "activate", 41, "workstation.frame.next", "", 0, 0, ""]
+make frame_transition := native_events.native_event_apply_workstation(initial, frame_event)
+assert(frame_transition[0] == "transition" and frame_transition[1][0] == "ok" and frame_transition[1][1][2] == 1, "native frame event must dispatch into workstation state")
+make layer_event := ["dind.native-ui.event.v1", "surface-01", 2, "activate", 55, "workstation.layer.monolith", "", 0, 0, ""]
+make layer_transition := native_events.native_event_apply_workstation(initial, layer_event)
+assert(layer_transition[1][0] == "ok" and layer_transition[1][1][13][0] == false, "native layer event must dispatch into workstation state")
+make unsafe_event := ["dind.native-ui.event.v1", "surface-01", 3, "activate", 41, "host.exec", "", 0, 0, ""]
+make unsafe_transition := native_events.native_event_apply_workstation(initial, unsafe_event)
+assert(unsafe_transition[0] == "deny" and unsafe_transition[1][2] == 0, "unregistered native actions must not mutate editor state")
+assert(actions.native_action_known("workstation.export.exr"), "native export action must be registered")
+assert(actions.native_action_requires_confirmation("workstation.export.prores"), "media export requires explicit confirmation")
+assert(scene.scene_valid(scene.native_scene_nodes()), "expanded native scene must validate")
+assert(len(scene.native_scene_nodes()) == 72, "all frame workstation controls must exist in the native scene")
+
+emit "DIND FRAME WORKSTATION CONTRACT: PASS"

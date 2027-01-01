@@ -1,0 +1,40 @@
+# DAK Tier 13 aggregate policy.
+# This is a readiness classifier over independently verified subsystem
+# contracts and provider attestations. It does not initialize a kernel or
+# declare the operating system ready merely because policy files are present.
+
+export craft tier13_contracts_valid(telemetry_valid, morph_valid, capsule_valid, hive_valid) {
+    yield telemetry_valid and morph_valid and capsule_valid and hive_valid
+}
+
+export craft tier13_status(
+    telemetry_valid, morph_valid, capsule_valid, hive_valid,
+    provider_attested, target_verified
+) {
+    when not tier13_contracts_valid(telemetry_valid, morph_valid, capsule_valid, hive_valid) {
+        yield "contract-failed"
+    }
+    when not provider_attested {
+        yield "policy-contracts-ready-providers-pending"
+    }
+    when not target_verified {
+        yield "provider-attested-host-only"
+    }
+    yield "target-qualified"
+}
+
+export craft tier13_next_gate(telemetry_contract, typed_ir_backend, capsule_provider, federation_provider) {
+    when not telemetry_contract {
+        yield "implement-and-verify-telemetry-provider"
+    }
+    when not typed_ir_backend {
+        yield "qualify-typed-ir-and-native-code-tier-boundary"
+    }
+    when not capsule_provider {
+        yield "implement-durable-capsule-checkpoint-provider"
+    }
+    when not federation_provider {
+        yield "qualify-federation-transport-and-crdt-provider"
+    }
+    yield "run-target-specific-integration-qualification"
+}

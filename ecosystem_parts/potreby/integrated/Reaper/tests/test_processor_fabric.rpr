@@ -1,0 +1,179 @@
+# Converted from Python: integrated/Reaper/tests/test_processor_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.processor_fabric import ProcessorFabricTypedIRError, ProcessorInputBinding, ProcessorResourceBinding, ProcessorSemanticBinding, lower_processor_fabric, lower_and_persist_processor_fabric
+# py-import: from reaper.semantic_store import SemanticGraphStore, SemanticRevisionConflict
+craft valid_input() {
+    make source := "device sensor { read status }\n"["encode"]("utf-8")
+    make report := {"schema": "reaper.processor-fabric-import-report.v1", "source": {"sha256": __import__("hashlib")["sha256"](source)["hexdigest"](), "byte_length": len(source), "offset_unit": "utf8-byte"}, "host_evidence": {"generation": 7}, "fabric": {"generation": 7, "node_count": 4, "edge_count": 2, "nodes": [{"id": 1, "kind": "process-pool", "state": "declared", "parent_id": nothing, "generation": 7}, {"id": 2, "kind": "process", "state": "ready", "parent_id": 1, "generation": 7}, {"id": 3, "kind": "device", "state": "declared", "parent_id": nothing, "generation": 7, "semantic_ref": "sensor-device"}, {"id": 4, "kind": "process", "state": "ready", "parent_id": 1, "generation": 7}], "edges": [{"from_id": 2, "to_id": 3, "kind": "uses"}, {"from_id": 2, "to_id": 4, "kind": "depends-on"}]}, "constructs": [{"processId": 2, "semanticId": "pytyliki.device.v1", "kind": "device", "name": "sensor", "sourceSpan": {"start": 0, "length": (len(source) - 1)}, "bodySpan": {"start": source["index"]("b'{'"), "length": len("b'{ read status }'")}, "resourceRefs": [3], "dependencyRefs": [4]}], "resource_contract": {"schema": "pytyliki.hardware-resource-contract.v1", "version": 1, "generation": 7, "devices": [{"id": "sensor-device", "generation": 7}], "address_spaces": [], "memory_regions": [], "register_banks": [], "dma_buffers": []}, "semantic_admission": {"canonical_ir_emitted": false}, "execution_performed": false, "hardware_access_performed": false}
+    make semantic := {"pytyliki.device.v1": ProcessorSemanticBinding("pytyliki.device.v1", "sensor.read", ["Device<sensor>"], "u32", ["device.read"], [ProcessorInputBinding("resource", 3, 0)])}
+    make resources := {text(3): ProcessorResourceBinding(3, "sensor-device", "device", "Device<sensor>", [], "shared", 7)}
+    yield [source, report, semantic, resources]
+}
+
+# class ProcessorFabricTypedIRTests(unittest.TestCase)
+craft ProcessorFabricTypedIRTests__lower(self) {
+    # py-assign: base_source, base_report, base_semantic, base_resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make base_source := _tmp_assign[0]
+    make base_report := _tmp_assign[1]
+    make base_semantic := _tmp_assign[2]
+    make base_resources := _tmp_assign[3]
+    yield lower_processor_fabric((report or base_report), pick((source == nothing), base_source, source), pick((semantic == nothing), base_semantic, semantic), pick((resources == nothing), base_resources, resources), effects)
+}
+
+craft ProcessorFabricTypedIRTests__test_lowers_to_reaper_typed_semantic_graph_and_preserves_byte_spans(self) {
+    make result := self["lower"]()
+    make _ := self["assertEqual"](result["schema"], "reaper.processor-fabric-typed-ir.v1")
+    make _ := self["assertTrue"](result["verification"]["typed_semantic_graph_emitted"])
+    make _ := self["assertFalse"](result["verification"]["canonical_typed_ir_emitted"])
+    make _ := self["assertFalse"](result["verification"]["stack_vm_bytecode_emitted"])
+    make _ := self["assertEqual"](result["source"]["offset_unit"], "utf8-byte")
+    make _ := self["assertEqual"](result["constructs"][0]["source_span"]["start"], 0)
+    # py-assign: source, _, _, _ = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    change _ := _tmp_assign[3]
+    make _ := self["assertEqual"](result["constructs"][0]["body_span"]["start"], source["index"]("b'{'"))
+    make _ := self["assertEqual"](len(result["semantic_graph"]["nodes"]), 2)
+    make _ := self["assertEqual"](result["semantic_graph"]["edges"][0]["target_port"], 0)
+    make _ := self["assertEqual"](result["control_dependencies"], [{"process_id": 2, "requires_process_id": 4}])
+}
+
+craft ProcessorFabricTypedIRTests__test_rejects_ungranted_effects(self) {
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0041')
+    make _ := self["lower"]([])
+}
+
+craft ProcessorFabricTypedIRTests__test_rejects_source_digest_and_generation_mismatch(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0006')
+    make _ := self["lower"]((source + "b'# changed\\n'"))
+    # py-assign: report['fabric']['generation'] = 8
+    change _tmp_assign := 8
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0009')
+    make _ := self["lower"](report)
+}
+
+craft ProcessorFabricTypedIRTests__test_rejects_unresolved_semantic_binding(self) {
+    # py-assign: source, report, _semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0039')
+    make _ := self["lower"]({})
+}
+
+craft ProcessorFabricTypedIRTests__test_rejects_dma_device_ownership_and_unknown_coherency(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-assign: report['fabric']['nodes'][2]['kind'] = 'dma-buffer'
+    change _tmp_assign := "dma-buffer"
+    # py-assign: report['fabric']['nodes'][2]['semantic_ref'] = 'dma0'
+    change _tmp_assign := "dma0"
+    # py-assign: report['resource_contract']['dma_buffers'] = [{'id': 'dma0', 'generation': 7}]
+    change _tmp_assign := [{"id": "dma0", "generation": 7}]
+    # py-assign: resources[3] = ProcessorResourceBinding(ppf_node_id=3, semantic_ref='dma0', kind='dma-buffer', value_type='DmaBuffer', effects=('dma.read',), owner='shared', generation=7, dma_state='device_owned', coherency='unknown')
+    change _tmp_assign := ProcessorResourceBinding(3, "dma0", "dma-buffer", "DmaBuffer", ["dma.read"], "shared", 7, "device_owned", "unknown")
+    # py-assign: semantic['pytyliki.device.v1'] = ProcessorSemanticBinding(semantic_id='pytyliki.device.v1', operation='dma.consume', input_types=('DmaBuffer',), output_type='u32', effects=('dma.read',), inputs=(ProcessorInputBinding('resource', 3, 0),))
+    change _tmp_assign := ProcessorSemanticBinding("pytyliki.device.v1", "dma.consume", ["DmaBuffer"], "u32", ["dma.read"], [ProcessorInputBinding("resource", 3, 0)])
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0033')
+    make _ := self["lower"](report, semantic, resources, ["dma.read"])
+}
+
+craft ProcessorFabricTypedIRTests__test_rejects_missing_input_and_type_mismatch(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-assign: semantic['pytyliki.device.v1'] = ProcessorSemanticBinding(semantic_id='pytyliki.device.v1', operation='sensor.read', input_types=('u64',), output_type='u32', effects=('device.read',), inputs=(ProcessorInputBinding('resource', 3, 0),))
+    change _tmp_assign := ProcessorSemanticBinding("pytyliki.device.v1", "sensor.read", ["u64"], "u32", ["device.read"], [ProcessorInputBinding("resource", 3, 0)])
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0049')
+    make _ := self["lower"](semantic)
+}
+
+craft ProcessorFabricTypedIRTests__test_rejects_process_dependency_cycles(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    make _ := report["fabric"]["edges"]["append"]({"from_id": 4, "to_id": 2, "kind": "depends-on"})
+    # py-aug: report['fabric']['edge_count'] += 1
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0004')
+    make _ := self["lower"](report)
+}
+
+craft ProcessorFabricTypedIRTests__test_verified_processor_fabric_graph_can_be_explicitly_persisted(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-with: tempfile.TemporaryDirectory()
+    make store := SemanticGraphStore((Path(directory) / "processor-fabric.sqlite3"))
+    # py-assign: lowered, snapshot = lower_and_persist_processor_fabric(report, source, semantic_bindings=semantic, resource_bindings=resources, snapshot_store=store, source_id='pytyliki:project/sensor', expected_revision=0, granted_effects=('device.read',))
+    change _tmp_assign := lower_and_persist_processor_fabric(report, source, semantic, resources, store, "pytyliki:project/sensor", 0, ["device.read"])
+    make lowered := _tmp_assign[0]
+    make snapshot := _tmp_assign[1]
+    make _ := self["assertTrue"](lowered["verification"]["semantic_graph_verified"])
+    make _ := self["assertEqual"](snapshot["revision"], 1)
+    make _ := self["assertEqual"](snapshot["graph"]["to_dict"](), lowered["semantic_graph"])
+    make loaded := store["load"]("pytyliki:project/sensor")
+    make _ := self["assertIsNotNone"](loaded)
+    make _ := self["assertEqual"](loaded["snapshot_id"], snapshot["snapshot_id"])
+}
+
+craft ProcessorFabricTypedIRTests__test_processor_fabric_snapshot_conflict_does_not_replace_head(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-with: tempfile.TemporaryDirectory()
+    make store := SemanticGraphStore((Path(directory) / "processor-fabric.sqlite3"))
+    make first := lower_and_persist_processor_fabric(report, source, semantic, resources, store, "pytyliki:project/conflict", 0, ["device.read"])[1]
+    # py-with: self.assertRaises(SemanticRevisionConflict)
+    make _ := lower_and_persist_processor_fabric(report, source, semantic, resources, store, "pytyliki:project/conflict", 0, ["device.read"])
+    make _ := self["assertEqual"](store["load"]("pytyliki:project/conflict")["snapshot_id"], first["snapshot_id"])
+    make _ := self["assertEqual"](len(store["history"]("pytyliki:project/conflict")), 1)
+}
+
+craft ProcessorFabricTypedIRTests__test_failed_processor_fabric_validation_never_creates_snapshot(self) {
+    # py-assign: source, report, semantic, resources = valid_input()
+    vary _tmp_assign := valid_input()
+    make source := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make semantic := _tmp_assign[2]
+    make resources := _tmp_assign[3]
+    # py-with: tempfile.TemporaryDirectory()
+    make store := SemanticGraphStore((Path(directory) / "processor-fabric.sqlite3"))
+    # py-with: self.assertRaisesRegex(ProcessorFabricTypedIRError, 'RPR-PFT-0041')
+    make _ := lower_and_persist_processor_fabric(report, source, semantic, resources, store, "pytyliki:project/rejected", 0, [])
+    make _ := self["assertIsNone"](store["load"]("pytyliki:project/rejected"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

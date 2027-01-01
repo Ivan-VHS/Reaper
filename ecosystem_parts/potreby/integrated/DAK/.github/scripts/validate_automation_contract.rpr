@@ -1,0 +1,136 @@
+# Converted from Python: integrated/DAK/.github/scripts/validate_automation_contract.py
+# Target language: Reaper (.rpr)
+
+# Validate the repository-local OMEGA merge and dependency-update contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make GITHUB := (ROOT / ".github")
+craft fail(message) {
+    emit "[automation-contract] ERROR: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft read(path) {
+    # py-try
+    yield path["read_text"]("utf-8")
+    # py-except OSError
+    make _ := fail("cannot read " ++ text(path["relative_to"](ROOT)) ++ ": " ++ text(exc))
+}
+
+craft unquote(value) {
+    change value := value["strip"]()
+    if ((len(value) >= 2) and (value[0] == value[(-1)]) and (value[0] in "\"'")) {
+        yield value[slice_range(1, (-1))]
+    }
+    yield value
+}
+
+make policy_path := (GITHUB / "auto-merge-omega-policy.v1.json")
+make auto_merge_path := (GITHUB / "auto-merge-omega.sh")
+make auto_merge_workflow_path := ((GITHUB / "workflows") / "verified-auto-merge.yml")
+make dependabot_path := (GITHUB / "dependabot.yml")
+# py-try
+make policy := json["loads"](read(policy_path))
+# py-except json.JSONDecodeError
+make _ := fail("invalid auto-merge policy JSON: " ++ text(exc))
+if (policy["get"]("schema_version") != 1) {
+    make _ := fail("unsupported auto-merge policy schema")
+}
+if ((policy["get"]("base_branch") != "main") or (policy["get"]("merge_method") != "squash")) {
+    make _ := fail("policy must target main and use squash merges")
+}
+if (policy["get"]("require_current_head_approval") != true) {
+    make _ := fail("approval must be attached to the exact current PR head")
+}
+if (policy["get"]("require_resolved_review_threads") != true) {
+    make _ := fail("unresolved review threads must block auto-merge")
+}
+if (policy["get"]("allow_fork_prs") != false) {
+    make _ := fail("privileged auto-merge must exclude fork-origin PRs")
+}
+make require_human := (policy["get"]("require_human_approval") == true)
+make require_copilot := (policy["get"]("require_copilot_approval") == true)
+if (not (require_human or require_copilot)) {
+    make _ := fail("at least one independent review gate must be required")
+}
+make required_workflows := policy["get"]("required_workflows")
+if ((not isinstance(required_workflows, list)) or (not required_workflows)) {
+    make _ := fail("required_workflows must be a non-empty array")
+}
+if any("(not isinstance(name, str) or not name.strip() for name in required_workflows)") {
+    make _ := fail("required_workflows contains an empty or non-string entry")
+}
+if (len(required_workflows) != len(set(required_workflows))) {
+    make _ := fail("required_workflows contains duplicate workflow names")
+}
+make workflow_names := set()
+make workflow_dir := (GITHUB / "workflows")
+each workflow_path in sorted([workflow_dir["glob"]("*.yml"), workflow_dir["glob"]("*.yaml")]) {
+    make source := read(workflow_path)
+    make match_py := re["search"]("(?m)^name:\\s*(.*?)\\s*$", source)
+    if match_py {
+        make _ := workflow_names["add"](unquote(match_py["group"](1)))
+    }
+}
+make missing := sorted((set(required_workflows) - workflow_names))
+if missing {
+    make _ := fail(("required workflow name(s) do not exist: " + ", "["join"](missing)))
+}
+make merge_script := read(auto_merge_path)
+each _item in [["current_head", "current-head recheck"], ["final_head", "final-head recheck"], ["reviewThreads", "review-thread inspection"], ["check-runs", "commit check inspection"], ["/statuses?per_page=100", "commit status inspection"], ["--match-head-commit", "exact-head merge guard"], ["--auto --squash", "native squash auto-merge"]] {
+    if (not (token in merge_script)) {
+        make _ := fail("auto-merge script is missing " ++ text(description))
+    }
+}
+if (require_human and (not ("missing-current-head-human-approval" in merge_script))) {
+    make _ := fail("human approval policy is not enforced by the auto-merge script")
+}
+make copilot_path := (workflow_dir / "copilot-auto-review.yml")
+if copilot_path["is_file"]() {
+    make copilot := read(copilot_path)
+    each token in ["pull_request:", "copilot-code-review", "PR_HEAD_SHA", "current_head"] {
+        if (not (token in copilot)) {
+            make _ := fail("Copilot review workflow is missing " ++ text(token))
+        }
+    }
+} else {
+    if require_copilot {
+        make _ := fail("Copilot approval is required but copilot-auto-review.yml is missing")
+    }
+}
+if (require_copilot and (not ("missing-current-head-copilot-approval" in merge_script))) {
+    make _ := fail("Copilot approval policy is not enforced by the auto-merge script")
+}
+make auto_workflow := read(auto_merge_workflow_path)
+each _item in [["cron: \"*/5 * * * *\"", "five-minute safety scan"], ["pull_request_review:", "review-event reevaluation"], ["workflow_dispatch:", "manual recovery entry point"], ["bash .github/auto-merge-omega.sh", "guarded merge evaluator"], [".github/workflows/**", "validation on workflow changes"], [".github/dependabot.yml", "validation on Dependabot configuration changes"]] {
+    if (not (token in auto_workflow)) {
+        make _ := fail("verified auto-merge workflow is missing " ++ text(description))
+    }
+}
+if (not ("python3 .github/scripts/validate_automation_contract.py" in auto_workflow)) {
+    make _ := fail("verified auto-merge workflow does not execute this contract validator")
+}
+make branch_sync_path := (workflow_dir / "update-behind-pr-branches.yml")
+if branch_sync_path["is_file"]() {
+    make branch_sync := read(branch_sync_path)
+    each _item in [["pull_request_target:", "base-context branch update trigger"], ["cron: \"17 * * * *\"", "hourly branch synchronization"], ["workflow_dispatch:", "manual branch-sync recovery"], ["contents: write", "explicit contents permission"], ["pull-requests: write", "explicit pull-request permission"], ["head.repo.full_name == github.repository", "same-repository restriction"], ["\"$base_ref\" != \"main\"", "main-target restriction"], ["\"$draft\" != \"false\"", "draft-PR exclusion"], ["PR_HEAD_SHA", "event-head SHA snapshot"], ["expected_head_sha=$current_sha", "compare-and-swap head guard"], ["compare/main...", "ancestry comparison"], ["\"$state\" == \"dirty\"", "conflict exclusion"]] {
+        if (not (token in branch_sync)) {
+            make _ := fail("PR branch updater is missing " ++ text(description))
+        }
+    }
+    if ("actions/checkout@" in branch_sync) {
+        make _ := fail("PR branch updater must not check out or execute untrusted PR code")
+    }
+}
+make dependabot := read(dependabot_path)
+each _item in [["version: 2", "Dependabot schema v2"], ["package-ecosystem: \"github-actions\"", "GitHub Actions ecosystem"], ["directory: \"/\"", "root workflow directory"], ["interval: \"weekly\"", "weekly update cadence"], ["timezone: \"Europe/Kyiv\"", "explicit local timezone"], ["open-pull-requests-limit: 3", "bounded open update PR count"]] {
+    if (not (token in dependabot)) {
+        make _ := fail("Dependabot configuration is missing " ++ text(description))
+    }
+}
+make mode := pick(require_human, "human", "Copilot")
+emit "[automation-contract] PASS: " ++ text(len(required_workflows)) ++ " required workflow(s), " ++ text(mode) ++ " review gate, head-SHA/review/check/status guards, weekly GitHub Actions updates"

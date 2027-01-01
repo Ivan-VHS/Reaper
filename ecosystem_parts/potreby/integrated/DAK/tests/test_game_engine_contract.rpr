@@ -1,0 +1,86 @@
+# Converted from Python: integrated/DAK/tests/test_game_engine_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := ((ROOT / "schemas") / "dak.game-engine-command.v1.schema.json")
+make SAMPLE_PATH := (((ROOT / "contracts") / "game-engine") / "dak.game-engine-command.v1.json")
+# class DakGameEngineCommandContractTests(unittest.TestCase)
+# @classmethod
+craft DakGameEngineCommandContractTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    # py-assign: cls.sample = json.loads(SAMPLE_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SAMPLE_PATH["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](cls["schema"])
+    # py-assign: cls.validator = Draft202012Validator(cls.schema)
+    change _tmp_assign := Draft202012Validator(cls["schema"])
+}
+
+craft DakGameEngineCommandContractTests__test_sample_command_is_valid(self) {
+    make _ := self["validator"]["validate"](self["sample"])
+}
+
+craft DakGameEngineCommandContractTests__test_each_command_operation_has_a_valid_payload(self) {
+    make commands := [{"operation": "entity.create", "entity": nothing, "payload": {}}, {"operation": "entity.destroy", "entity": {"index": 0, "generation": 1}, "payload": {}}, {"operation": "transform.set", "entity": {"index": 0, "generation": 1}, "payload": {"x_q16": 0, "y_q16": 0, "rotation_turns_q16": 0, "scale_x_q16": 65536, "scale_y_q16": 65536}}, {"operation": "velocity.set", "entity": {"index": 0, "generation": 1}, "payload": {"x_units_per_second_q16": 0, "y_units_per_second_q16": 0}}, {"operation": "sprite.set", "entity": {"index": 0, "generation": 1}, "payload": {"asset_id": 1, "tint_argb": 4294967295, "layer": 0}}, {"operation": "audio.emit", "entity": {"index": 0, "generation": 1}, "payload": {"asset_id": 1, "volume_permille": 1000, "pan_permille": (-1000), "loop": false}}]
+    each _item in enumerate(commands, 1) {
+        # py-with: self.subTest(operation=item['operation'])
+        make candidate := {"schema": "dak.game-engine-command.v1", "version": 1, "world_generation": 1, "sequence": index, "tick_index": 0}
+        make _ := self["validator"]["validate"](candidate)
+    }
+}
+
+craft DakGameEngineCommandContractTests__test_rejects_stale_or_invalid_identity_fields(self) {
+    each _item in [["world_generation", 0], ["sequence", 0], ["tick_index", (-1)], ["version", 2]] {
+        # py-with: self.subTest(field=field)
+        make candidate := copy["deepcopy"](self["sample"])
+        # py-assign: candidate[field] = value
+        vary _tmp_assign := value
+        make _ := self["assertTrue"](list(self["validator"]["iter_errors"](candidate)))
+    }
+}
+
+craft DakGameEngineCommandContractTests__test_rejects_overflow_and_malformed_operation_payloads(self) {
+    make invalid_payloads := [["transform.set", {"x_q16": 2147483648, "y_q16": 0, "rotation_turns_q16": 0, "scale_x_q16": 1, "scale_y_q16": 1}], ["velocity.set", {"x_units_per_second_q16": 0.5, "y_units_per_second_q16": 0}], ["sprite.set", {"asset_id": 0, "tint_argb": 0, "layer": 0}], ["audio.emit", {"asset_id": 1, "volume_permille": 1001, "pan_permille": 0, "loop": false}]]
+    each _item in invalid_payloads {
+        # py-with: self.subTest(operation=operation)
+        make candidate := copy["deepcopy"](self["sample"])
+        # py-assign: candidate['operation'] = operation
+        vary _tmp_assign := operation
+        # py-assign: candidate['entity'] = {'index': 0, 'generation': 1}
+        change _tmp_assign := {"index": 0, "generation": 1}
+        # py-assign: candidate['payload'] = payload
+        change _tmp_assign := payload
+        make _ := self["assertTrue"](list(self["validator"]["iter_errors"](candidate)))
+    }
+}
+
+craft DakGameEngineCommandContractTests__test_rejects_unknown_fields_pointers_and_unbounded_payloads(self) {
+    vary candidate := copy["deepcopy"](self["sample"])
+    # py-assign: candidate['kernel_pointer'] = '0xDEADBEEF'
+    vary _tmp_assign := "0xDEADBEEF"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](candidate)))
+    change candidate := copy["deepcopy"](self["sample"])
+    # py-assign: candidate['payload']['host_path'] = '../../outside'
+    change _tmp_assign := "../../outside"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](candidate)))
+}
+
+craft DakGameEngineCommandContractTests__test_rejects_entity_handle_outside_capacity_or_without_generation(self) {
+    vary candidate := copy["deepcopy"](self["sample"])
+    # py-assign: candidate['entity']['index'] = 1048576
+    vary _tmp_assign := 1048576
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](candidate)))
+    change candidate := copy["deepcopy"](self["sample"])
+    # py-stmt: del candidate['entity']['generation']
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](candidate)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

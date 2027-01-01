@@ -1,0 +1,166 @@
+# Converted from JavaScript Module: integrated/DAK/projects/reaper/tests/noo_tah/conformance.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+# mjs: import { tmpdir } from "node:os";
+# mjs: import { join } from "node:path";
+# mjs: import { createHash, randomBytes } from "node:crypto";
+# mjs: import { createServer, get } from "node:http";
+# mjs: import { createServer as createTcpServer, connect } from "node:net";
+# mjs: import { lookup } from "node:dns/promises";
+# mjs: import { Readable, Transform, Writable } from "node:stream";
+# mjs: import { pipeline } from "node:stream/promises";
+# mjs: import { Worker } from "node:worker_threads";
+# mjs: import { spawnSync } from "node:child_process";
+
+# mjs: test("Node runtime exposes versioned V8, libuv and N-API metadata", () => {
+  # mjs: assert.match(process.version, /^v\d+\./);
+  # mjs: assert.ok(process.versions.v8);
+  # mjs: assert.ok(process.versions.uv);
+  # mjs: assert.ok(process.versions.napi);
+  # mjs: assert.ok(["win32", "linux", "darwin"].includes(process.platform));
+# mjs: });
+
+# mjs: test("ESM and CommonJS module systems both execute", () => {
+  # mjs: assert.equal(typeof import.meta.url, "string");
+  make result := spawnSync(process.execPath, [
+    # mjs: "-e",
+    # mjs: "const fs = require('node:fs'); if (!fs.readFileSync) process.exit(4); process.stdout.write('CJS_OK')",
+  # mjs: ], { encoding: "utf8" });
+  # mjs: assert.equal(result.status, 0, result.stderr);
+  # mjs: assert.equal(result.stdout, "CJS_OK");
+# mjs: });
+
+# mjs: test("filesystem promises read and write binary data without blocking the test", async () => {
+  make directory := await mkdtemp(join(tmpdir(), "noo-tah-"))
+  make file := join(directory, "payload.bin")
+  make payload := randomBytes(128 * 1024)
+  # mjs: try {
+    # mjs: await writeFile(file, payload);
+    # mjs: assert.deepEqual(await readFile(file), payload);
+  # mjs: } finally {
+    # mjs: await rm(directory, { recursive: true, force: true });
+  }
+# mjs: });
+
+# mjs: test("crypto hashes binary buffers deterministically", () => {
+  make digest := createHash("sha256").update("NOO TAH").digest("hex")
+  # mjs: assert.equal(digest, "57b42951ad980b7611ca5a1ca423ee76932a828c19a950d417e533c57a2bcc8f");
+  # mjs: assert.equal(createHash("sha256").update("NOO TAH").digest("hex"), digest);
+  # mjs: assert.equal(randomBytes(32).length, 32);
+# mjs: });
+
+# mjs: test("streams pipeline chunks with bounded writable buffering", async () => {
+  vary count := 0
+  vary output := ""
+  make source := Readable.from(Array.from({ length: 40 }, (_, i) => String(i) + ","))
+  make transform := new Transform({
+    # mjs: transform(chunk, _encoding, callback) {
+      # mjs: count += 1;
+      # mjs: callback(null, chunk.toString().toUpperCase());
+    # mjs: },
+  # mjs: });
+  make sink := new Writable({
+    # mjs: highWaterMark: 1,
+    # mjs: write(chunk, _encoding, callback) {
+      # mjs: output += chunk.toString();
+      # mjs: setTimeout(callback, 1);
+    # mjs: },
+  # mjs: });
+  # mjs: await pipeline(source, transform, sink);
+  # mjs: assert.equal(count, 40);
+  # mjs: assert.equal(output, Array.from({ length: 40 }, (_, i) => String(i) + ",").join(""));
+# mjs: });
+
+# mjs: test("HTTP server and client exchange data on loopback", async () => {
+  make server := createServer((request, response) => {
+    # mjs: response.writeHead(200, { "content-type": "text/plain" });
+    # mjs: response.end("NOO_TAH:" + request.url);
+  # mjs: });
+  # mjs: await new Promise((resolve, reject) => {
+    # mjs: server.once("error", reject);
+    # mjs: server.listen(0, "127.0.0.1", resolve);
+  # mjs: });
+  # mjs: try {
+    make address := server.address()
+    # mjs: assert.ok(address && typeof address === "object");
+    make body := await new Promise((resolve, reject) => {
+      make request := get("http://127.0.0.1:" + address.port + "/health", (response) => {
+        vary value := ""
+        # mjs: response.setEncoding("utf8");
+        # mjs: response.on("data", (chunk) => { value += chunk; });
+        # mjs: response.on("end", () => resolve(value));
+      # mjs: });
+      # mjs: request.once("error", reject);
+    # mjs: });
+    # mjs: assert.equal(body, "NOO_TAH:/health");
+  # mjs: } finally {
+    # mjs: await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+# mjs: });
+
+# mjs: test("TCP sockets transfer bytes and close cleanly", async () => {
+  make server := createTcpServer((socket) => socket.end("TCP_OK"))
+  # mjs: await new Promise((resolve, reject) => {
+    # mjs: server.once("error", reject);
+    # mjs: server.listen(0, "127.0.0.1", resolve);
+  # mjs: });
+  # mjs: try {
+    make address := server.address()
+    # mjs: assert.ok(address && typeof address === "object");
+    make received := await new Promise((resolve, reject) => {
+      make socket := connect(address.port, "127.0.0.1")
+      vary data := ""
+      # mjs: socket.setEncoding("utf8");
+      # mjs: socket.on("data", (chunk) => { data += chunk; });
+      # mjs: socket.once("end", () => resolve(data));
+      # mjs: socket.once("error", reject);
+    # mjs: });
+    # mjs: assert.equal(received, "TCP_OK");
+  # mjs: } finally {
+    # mjs: await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+# mjs: });
+
+# mjs: test("worker_threads execute CPU work in an isolated worker", async () => {
+  make worker := new Worker(
+    # mjs: "const { parentPort, workerData } = require('node:worker_threads'); parentPort.postMessage(workerData * workerData)",
+    # mjs: { eval: true, workerData: 12 },
+  # mjs: );
+  make result := await new Promise((resolve, reject) => {
+    # mjs: worker.once("message", resolve);
+    # mjs: worker.once("error", reject);
+    # mjs: worker.once("exit", (code) => {
+      # mjs: if (code !== 0) reject(new Error("worker exited with " + code));
+    # mjs: });
+  # mjs: });
+  # mjs: assert.equal(result, 144);
+# mjs: });
+
+# mjs: test("child_process executes a separate Node process and preserves exit status", () => {
+  make child := spawnSync(process.execPath, ["-e", "process.stdout.write('CHILD_OK'); process.exitCode = 7"], {
+    # mjs: encoding: "utf8",
+    # mjs: timeout: 5000,
+  # mjs: });
+  # mjs: assert.equal(child.status, 7);
+  # mjs: assert.equal(child.stdout, "CHILD_OK");
+# mjs: });
+
+# mjs: test("DNS resolver resolves localhost without external network access", async () => {
+  make result := await lookup("localhost")
+  # mjs: assert.ok(result.family === 4 || result.family === 6);
+  # mjs: assert.ok(result.address === "127.0.0.1" || result.address === "::1");
+# mjs: });
+
+# mjs: test("event loop drains nextTick and promise microtasks before immediate callbacks", () => {
+  make child := spawnSync(process.execPath, ["-e", [
+    # mjs: "const order = [];",
+    # mjs: "process.nextTick(() => order.push('nextTick'));",
+    # mjs: "Promise.resolve().then(() => order.push('promise'));",
+    # mjs: "setImmediate(() => { order.push('immediate'); process.stdout.write(order.join(',')); });",
+  # mjs: ].join("\n")], { encoding: "utf8", timeout: 5000 });
+  # mjs: assert.equal(child.status, 0, child.stderr);
+  # mjs: assert.equal(child.stdout, "nextTick,promise,immediate");
+# mjs: });

@@ -1,0 +1,47 @@
+# Converted from Python: zig/tests/python_abi_smoke.py
+# Target language: Reaper (.rpr)
+
+# py-import: import ctypes
+# py-import: import os
+# py-import: import sys
+# py-import: from pathlib import Path
+make root := Path(__file__)["resolve"]()["parents"][1]
+make libdir := ((root / "zig-out") / "lib")
+if (sys["platform"] == "win32") {
+    vary candidates := [(libdir / "ivhs_noi_zig.dll")]
+} else {
+    if (sys["platform"] == "darwin") {
+        vary candidates := [(libdir / "libivhs_noi_zig.dylib")]
+    } else {
+        vary candidates := [(libdir / "libivhs_noi_zig.so")]
+    }
+}
+make library_path := next("(path for path in candidates if path.exists())", nothing)
+if (library_path == nothing) {
+    # py-stmt: raise SystemExit(f'Zig shared library was not built under {libdir}')
+}
+make library := ctypes["CDLL"](str(library_path))
+# py-assign: library.ivhs_noi_zig_abi_version.argtypes = []
+vary _tmp_assign := []
+# py-assign: library.ivhs_noi_zig_abi_version.restype = ctypes.c_uint32
+change _tmp_assign := ctypes["c_uint32"]
+# py-assign: library.ivhs_noi_frame_bytes.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+change _tmp_assign := [ctypes["c_uint32"], ctypes["c_uint32"], ctypes["c_uint32"], ctypes["c_uint32"], ctypes["c_uint64"], ctypes["POINTER"](ctypes["c_uint64"])]
+# py-assign: library.ivhs_noi_frame_bytes.restype = ctypes.c_uint8
+change _tmp_assign := ctypes["c_uint8"]
+# py-stmt: assert library.ivhs_noi_zig_abi_version() == 1
+make result := ctypes["c_uint64"]()
+make status := library["ivhs_noi_frame_bytes"](1920, 1080, 2048, 4, ((16 * 1024) * 1024), ctypes["byref"](result))
+# py-stmt: assert status == 0 and result.value == 8847360
+# py-stmt: assert library.ivhs_noi_frame_bytes(1920, 1080, 1280, 4, 100000000, ctypes.byref(result)) == 2
+# py-stmt: assert library.ivhs_noi_frame_bytes(1920, 1080, 1920, 4, 1024, ctypes.byref(result)) == 3
+# py-import: import os
+# py-assign: os.environ['NOI_USE_ZIG_FRAME_LAYOUT'] = '1'
+change _tmp_assign := "1"
+make _ := sys["path"]["insert"](0, str(root["parent"]))
+# py-import: from ffmpeg_player import _validate_viewport_dimensions
+# py-stmt: assert _validate_viewport_dimensions(1920, 1080) == (1920, 1080)
+make bounded := _validate_viewport_dimensions(30000, 20000)
+# py-stmt: assert bounded[0] >= 320 and bounded[1] >= 180
+# py-stmt: assert bounded[0] * bounded[1] * 4 <= 256 * 1024 * 1024
+emit "Noi Zig ctypes + FFplay viewport host integration: OK"

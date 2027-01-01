@@ -1,0 +1,114 @@
+# Converted from Python: tests/test_potreby_host_release_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROJECT := ((ROOT / "projects") / "potreby")
+make HOST := (PROJECT / "unpacked-source-v0.5.0")
+craft load(path) {
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+# class PotrebyUnifiedReleaseContractTests(unittest.TestCase)
+# @classmethod
+craft PotrebyUnifiedReleaseContractTests__setUpClass(cls) {
+    # py-assign: cls.project = load(PROJECT / 'project.json')
+    vary _tmp_assign := load((PROJECT / "project.json"))
+    # py-assign: cls.native_project = load(HOST / 'project.json')
+    change _tmp_assign := load((HOST / "project.json"))
+    # py-assign: cls.roster = load(PROJECT / 'data/fighters.v1.json')
+    change _tmp_assign := load((PROJECT / "data/fighters.v1.json"))
+    # py-assign: cls.arsenal = load(PROJECT / 'data/arsenal.v1.json')
+    change _tmp_assign := load((PROJECT / "data/arsenal.v1.json"))
+    # py-assign: cls.game = load(PROJECT / 'potreby.game.v1.json')
+    change _tmp_assign := load((PROJECT / "potreby.game.v1.json"))
+    # py-assign: cls.native_source = (HOST / 'source/main.cpp').read_text(encoding='utf-8')
+    change _tmp_assign := (HOST / "source/main.cpp")["read_text"]("utf-8")
+    # py-assign: cls.native_cmake = (HOST / 'CMakeLists.txt').read_text(encoding='utf-8')
+    change _tmp_assign := (HOST / "CMakeLists.txt")["read_text"]("utf-8")
+    # py-assign: cls.root_cmake = (PROJECT / 'CMakeLists.txt').read_text(encoding='utf-8')
+    change _tmp_assign := (PROJECT / "CMakeLists.txt")["read_text"]("utf-8")
+    # py-assign: cls.qt_host = (PROJECT / 'host/qt/hyr_main.cpp').read_text(encoding='utf-8')
+    change _tmp_assign := (PROJECT / "host/qt/hyr_main.cpp")["read_text"]("utf-8")
+    # py-assign: cls.browser = (ROOT / 'apps/potreby/preview/playable-arena.html').read_text(encoding='utf-8')
+    change _tmp_assign := (ROOT / "apps/potreby/preview/playable-arena.html")["read_text"]("utf-8")
+    # py-assign: cls.mora = (ROOT / 'ecosystem/mora/app.js').read_text(encoding='utf-8')
+    change _tmp_assign := (ROOT / "ecosystem/mora/app.js")["read_text"]("utf-8")
+    # py-assign: cls.mora_catalog = load(ROOT / 'mora/apps.json')
+    change _tmp_assign := load((ROOT / "mora/apps.json"))
+    # py-assign: cls.manifest = load(PROJECT / 'os/app.manifest.v1.json')
+    change _tmp_assign := load((PROJECT / "os/app.manifest.v1.json"))
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_single_product_has_a_clear_fifteen_plus_fifteen_roster_boundary(self) {
+    make _ := self["assertEqual"](len(self["roster"]["fighters"]), 15)
+    make _ := self["assertEqual"]("[item['id'] for item in self.roster['fighters']]", self["project"]["playable_roster"])
+    make _ := self["assertEqual"](self["project"]["selectable_fighter_count"], 15)
+    make _ := self["assertEqual"](self["project"]["reserve_fighter_count"], 15)
+    make _ := self["assertEqual"](len(self["native_project"]["playable_roster"]), 15)
+    make _ := self["assertEqual"](len(self["native_project"]["reserve_archive"]), 15)
+    make _ := self["assertIn"]("std::array<Fighter,30> FIGHTERS", self["native_source"])
+    make _ := self["assertIn"]("PLAYABLE_FIGHTER_COUNT=15", self["native_source"])
+    make _ := self["assertIn"]("index=(index+delta+PLAYABLE_FIGHTER_COUNT)%PLAYABLE_FIGHTER_COUNT;", self["native_source"])
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_forty_techniques_are_inherited_by_the_full_primary_roster(self) {
+    make _ := self["assertEqual"](len(self["arsenal"]["techniques"]), 40)
+    each fighter in self["roster"]["fighters"] {
+        make techniques := fighter["technique_inheritance"]["techniques"]
+        make _ := self["assertEqual"](len(techniques), 40)
+        make _ := self["assertEqual"](len("{item['technique_id'] for item in techniques}"), 40)
+    }
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_browser_host_has_assets_and_is_reachable_from_mora(self) {
+    make atlas_dir := (PROJECT / "assets/fighters")
+    make atlases := sorted(atlas_dir["glob"]("*.svg"))
+    make _ := self["assertEqual"](len(atlases), 15)
+    make _ := self["assertIn"]("playable-arena.html", self["game"]["runtimes"]["browser"]["entrypoint"])
+    make _ := self["assertIn"]("embedded: true", self["mora"])
+    make _ := self["assertIn"]("embeddedPageMarkup(\"potreby-game\")", self["mora"])
+    make app := next("(item for item in self.mora_catalog['built_in_apps'] if item['id'] == 'potreby')")
+    make _ := self["assertEqual"](app["browser_entrypoint"], "apps/potreby/preview/playable-arena.html")
+    make _ := self["assertEqual"](app["execution_surface"], "embedded-game")
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_nine_browser_arenas_and_twenty_two_native_arenas_are_distinguished(self) {
+    make base := load((PROJECT / "data/arenas.v1.json"))
+    make _ := self["assertEqual"](len(base["arenas"]), 9)
+    make _ := self["assertEqual"](self["project"]["stage_count"], 22)
+    make _ := self["assertEqual"](self["native_project"]["stage_count"], 22)
+    make _ := self["assertIn"]("ARENAS.size()!=22", self["native_source"])
+    make _ := self["assertTrue"]((PROJECT / "data/final-ray-zone.v1.json")["is_file"]())
+    make _ := self["assertTrue"]((PROJECT / "data/arena-campaign.v1.json")["is_file"]())
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_release_versions_and_native_package_contract(self) {
+    make _ := self["assertIn"]("project(Potreby VERSION 0.7.0", self["native_cmake"])
+    make _ := self["assertIn"]("#define POTREBY_VERSION \"0.7.0\"", self["native_source"])
+    make _ := self["assertIn"]("install(TARGETS potreby", self["native_cmake"])
+    make _ := self["assertFalse"](self["native_project"]["content_policy"]["audio_modules"])
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_audio_modules_are_absent(self) {
+    make _ := self["assertNotIn"]("AudioContext", self["browser"])
+    make _ := self["assertNotIn"]("sound-button", self["browser"])
+    make _ := self["assertNotIn"]("QSoundEffect", self["qt_host"])
+    make _ := self["assertNotIn"]("Qt6::Multimedia", self["root_cmake"])
+    make _ := self["assertNotIn"]("AUDIO_PROFILE", self["root_cmake"])
+    make _ := self["assertNotIn"]("audio.events", json["dumps"](self["manifest"]))
+    make _ := self["assertFalse"]((PROJECT / "data/audio.v1.json")["exists"]())
+}
+
+craft PotrebyUnifiedReleaseContractTests__test_online_and_cross_host_claims_remain_honest(self) {
+    make _ := self["assertFalse"](self["game"]["content_policy"]["online_pvp"])
+    make _ := self["assertFalse"](self["game"]["runtimes"]["reaper_c17"]["authoritative_for_browser_or_native"])
+    make _ := self["assertEqual"](self["game"]["release_readiness"]["status"], "blocked")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

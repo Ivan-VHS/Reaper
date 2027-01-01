@@ -1,0 +1,72 @@
+# Reaper userland entry and standard-service policy.
+# ELF loading, page mapping, ring-3 entry and syscall entry remain native.
+
+import "dabi64.rpr" as dabi64
+import "vm.rpr" as vm
+import "syscall.rpr" as syscall
+
+export craft image_valid(image) {
+    # [abi_version, entry, code_virtual, code_physical, code_bytes,
+    #  stack_virtual, stack_physical, stack_bytes, code_permissions,
+    #  stack_permissions].
+    when size(image) != 10 { yield false }
+    when image[0] != 1 or image[1] <= 0 or image[4] <= 0 or image[7] <= 0 {
+        yield false
+    }
+    when image[8] != "rx" or image[9] != "rw" { yield false }
+    when not vm["mapping_range_valid"](image[2], image[3], image[4], image[8]) {
+        yield false
+    }
+    when not vm["mapping_range_valid"](image[5], image[6], image[7], image[9]) {
+        yield false
+    }
+    when image[2] < image[5] + image[7] and image[5] < image[2] + image[4] {
+        yield false
+    }
+    when image[3] < image[6] + image[7] and image[6] < image[3] + image[4] {
+        yield false
+    }
+    when image[1] < image[2] or image[1] >= image[2] + image[4] {
+        yield false
+    }
+    yield true
+}
+
+export craft write_request_valid(request, user_limit) {
+    # [syscall_number, argument_count, user_pointer, byte_count, sequence].
+    when size(request) != 5 { yield false }
+    when request[0] != 1 or request[1] != 3 or request[4] <= 0 {
+        yield false
+    }
+    when request[3] < 0 or request[3] > 65536 { yield false }
+    when request[3] == 0 { yield request[2] == 0 }
+    when request[2] <= 0 or request[2] >= user_limit { yield false }
+    yield request[3] <= user_limit - request[2]
+}
+
+export craft stdio_write_decision(request, user_limit, caller_state,
+                                  grants, descriptor) {
+    when not write_request_valid(request, user_limit) {
+        yield "deny-invalid-user-buffer"
+    }
+    when caller_state != "running" { yield "deny-caller-state" }
+    make frame := [request[0], request[1], 0, request[4]]
+    when not dabi64["valid_call_frame"](frame) {
+        yield "deny-dabi64-frame"
+    }
+    yield syscall["request_decision"](
+        descriptor, [1, request[2], request[3]], request[3],
+        caller_state, grants
+    )
+}
+
+export craft close_handle_decision(handle_state, caller_pid,
+                                   owner_pid, handle_generation) {
+    when caller_pid <= 0 or owner_pid <= 0 or handle_generation <= 0 {
+        yield "deny-invalid-handle-owner"
+    }
+    when caller_pid != owner_pid { yield "deny-cross-process-handle" }
+    when handle_state == "closed" { yield "already-closed" }
+    when handle_state != "open" { yield "deny-invalid-handle-state" }
+    yield "close-through-kernel-handle-table"
+}

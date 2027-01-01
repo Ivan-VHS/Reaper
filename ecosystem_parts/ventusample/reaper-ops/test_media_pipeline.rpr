@@ -1,0 +1,19 @@
+import "media_pipeline.rpr" as media
+
+make assets := [
+    {"asset_id": "kick-a", "sample_rate": 48000, "channels": 1, "bit_depth": 16, "sample_count": 24000, "content_digest": "sha-kick", "clipped_sample_count": 0},
+    {"asset_id": "kick-b", "sample_rate": 48000, "channels": 1, "bit_depth": 16, "sample_count": 24000, "content_digest": "sha-kick", "clipped_sample_count": 0},
+    {"asset_id": "snare-a", "sample_rate": 44100, "channels": 2, "bit_depth": 24, "sample_count": 44100, "content_digest": "sha-snare", "clipped_sample_count": 0}
+]
+make audit := media["inspect_asset_set"](assets)
+assert(size(audit["valid_assets"]) == 3, "valid audio metadata accepted")
+assert(size(audit["duplicate_content_candidates"]) == 1, "duplicate digest becomes candidate, not automatic deletion")
+
+make plan := media["build_offline_session_plan"]({"session_id": "session-01", "seed": 77}, assets)
+assert(plan["execution"] == "plan_only", "session plan never claims rendering")
+assert(plan["engine_owner"] == "VentuSample", "DSP ownership stays in VentuSample")
+assert(plan["stages"][4] == "pcm16_wav_export", "PCM16 export remains explicit")
+
+make invalid_asset := {"asset_id": "bad", "sample_rate": 12345, "channels": 8, "bit_depth": 12, "sample_count": 0, "content_digest": "", "clipped_sample_count": 0}
+make invalid := media["validate_audio_asset"](invalid_asset)
+assert(invalid[0] == "error", "invalid media metadata rejected")

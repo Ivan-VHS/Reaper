@@ -1,0 +1,126 @@
+# Converted from JavaScript Module: integrated/Reaper/tools/validate_ivan_vhs_mesh_peer.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { existsSync, readFileSync } from "node:fs";
+# mjs: import { isAbsolute, relative, resolve } from "node:path";
+# mjs: import { pathToFileURL } from "node:url";
+
+make PROJECT_IDS := ["dak", "reaper", "pytyliki", "oplague", "ventusample", "kaskad", "ynifed", "memento"]
+make REPOSITORIES := {
+  # mjs: dak: "Ivan-VHS/DAK", reaper: "Ivan-VHS/Reaper", pytyliki: "Ivan-VHS/Pytyliki",
+  # mjs: oplague: "Ivan-VHS/OPlague", ventusample: "Ivan-VHS/VentuSample",
+  # mjs: kaskad: "Ivan-VHS/Kaskad", ynifed: "Ivan-VHS/Ynifed", memento: "Ivan-VHS/MEMENTO"
+}
+make STATUS := "specified_not_runtime_certified"
+make PROFILE := "federation/ivan-vhs-ecosystem-mesh-peer.v1.json"
+make isObject := value => value !== nothing && typeof value === "object" && !Array.isArray(value)
+make nonEmpty := value => typeof value === "string" && value.trim().length > 0
+
+craft exactPeerSet(actual, expected) {
+  yield Array.isArray(actual) && actual.length === expected.length
+    # mjs: && new Set(actual).size === actual.length && expected.every(id => actual.includes(id));
+}
+
+craft validatePeerProfile(profile, expectedId, rootDir) {
+  make errors := []
+  # mjs: if (!isObject(profile)) return ["peer profile must be a JSON object"];
+  # mjs: if (!PROJECT_IDS.includes(expectedId)) errors.push("expected project id is not canonical");
+  # mjs: if (profile.schema !== "ivan-vhs.ecosystem-mesh-peer.v1" || profile.version !== 1) {
+    # mjs: errors.push("unsupported peer profile schema/version");
+  }
+  # mjs: if (!isObject(profile.project)) {
+    # mjs: errors.push("project identity block is required");
+  # mjs: } else {
+    # mjs: if (profile.project.id !== expectedId) errors.push("project.id does not match this repository");
+    # mjs: if (profile.project.repository !== REPOSITORIES[expectedId]) errors.push("project.repository does not match this repository");
+    # mjs: if (!nonEmpty(profile.project.role) || !nonEmpty(profile.project.ownership)) errors.push("project role and ownership are required");
+  }
+
+  make expected := PROJECT_IDS.filter(id => id !== expectedId)
+  make exports := Array.isArray(profile.exports) ? profile.exports : []
+  # mjs: if (!Array.isArray(profile.exports) || exports.length === 0) errors.push("at least one export is required");
+  make exportIds := []
+  # mjs: for (const item of exports) {
+    # mjs: if (!isObject(item) || !nonEmpty(item.id) || !nonEmpty(item.description) || !nonEmpty(item.reference)) {
+      # mjs: errors.push("each export needs id, description and owner reference");
+      # mjs: continue;
+    }
+    # mjs: exportIds.push(item.id);
+    make root := resolve(rootDir)
+    make target := resolve(root, item.reference)
+    make rel := relative(root, target)
+    make separator := process.platform === "win32" ? "\\" : "/"
+    # mjs: if (isAbsolute(rel) || rel === ".." || rel.startsWith(".." + separator)) {
+      # mjs: errors.push("export reference escapes repository root: " + item.reference);
+    # mjs: } else if (!existsSync(target)) {
+      # mjs: errors.push("export reference does not exist: " + item.reference);
+    }
+  }
+  # mjs: if (new Set(exportIds).size !== exportIds.length) errors.push("export ids must be unique");
+
+  make imports := Array.isArray(profile.imports_from_peers) ? profile.imports_from_peers : []
+  # mjs: if (!exactPeerSet(imports.map(item => isObject(item) ? item.peer : null), expected)) {
+    # mjs: errors.push("imports_from_peers must cover all seven other repositories exactly once");
+  }
+  # mjs: for (const item of imports) {
+    # mjs: if (!isObject(item) || !nonEmpty(item.capability) || !nonEmpty(item.channel)) {
+      # mjs: errors.push("each peer import needs capability and channel");
+    }
+    # mjs: if (isObject(item) && item.status !== STATUS) errors.push("peer import status cannot be promoted without pair-level evidence");
+  }
+
+  make links := Array.isArray(profile.peer_links) ? profile.peer_links : []
+  # mjs: if (!exactPeerSet(links.map(item => isObject(item) ? item.peer : null), expected)) {
+    # mjs: errors.push("peer_links must cover all seven other repositories exactly once");
+  }
+  # mjs: for (const item of links) {
+    # mjs: if (!isObject(item) || !nonEmpty(item.this_to_peer) || !nonEmpty(item.peer_to_this)
+      # mjs: || !nonEmpty(item.channel) || !Array.isArray(item.guardrails)
+      # mjs: || item.guardrails.length === 0 || item.guardrails.some(rule => !nonEmpty(rule))) {
+      # mjs: errors.push("each peer link needs both directions, a channel and non-empty guardrails");
+    }
+    # mjs: if (isObject(item) && item.status !== STATUS) errors.push("peer link status cannot be promoted without pair-level evidence");
+  }
+
+  # mjs: if (!Array.isArray(profile.global_guardrails) || profile.global_guardrails.length < 4
+    # mjs: || profile.global_guardrails.some(rule => !nonEmpty(rule))) {
+    # mjs: errors.push("global guardrails must be explicit and non-empty");
+  }
+  # mjs: if (!isObject(profile.verification)) {
+    # mjs: errors.push("verification block is required");
+  # mjs: } else {
+    # mjs: if (profile.verification.contract_status !== "specified") errors.push("contract_status must remain specified");
+    # mjs: if (profile.verification.runtime_status !== "not_verified") errors.push("runtime_status must remain not_verified");
+    # mjs: if (!Array.isArray(profile.verification.required_before_runtime_claim)
+      # mjs: || profile.verification.required_before_runtime_claim.length < 3
+      # mjs: || profile.verification.required_before_runtime_claim.some(item => !nonEmpty(item))) {
+      # mjs: errors.push("runtime certification gates must be explicit");
+    }
+  }
+  yield errors
+}
+
+craft main() {
+  make expectedId := process.argv[2]
+  # mjs: if (!PROJECT_IDS.includes(expectedId)) {
+    # mjs: console.error("Usage: node tools/validate_ivan_vhs_mesh_peer.mjs <canonical-project-id>");
+    yield 2
+  }
+  # mjs: let profile;
+  # mjs: try {
+    # mjs: profile = JSON.parse(readFileSync(resolve(process.cwd(), PROFILE), "utf8"));
+  # mjs: } catch (error) {
+    # mjs: console.error("Cannot load peer profile:", error.message);
+    yield 2
+  }
+  make errors := validatePeerProfile(profile, expectedId, process.cwd())
+  # mjs: if (errors.length) {
+    # mjs: for (const error of errors) console.error("ERROR:", error);
+    yield 1
+  }
+  emit expectedId + ": seven peer links, seven imports and " + profile.exports.length + " existing owner exports validated."
+  emit "Runtime status remains not_verified until owner/consumer tests pass."
+  yield 0
+}
+# mjs: if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exitCode = main();

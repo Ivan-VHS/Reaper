@@ -1,0 +1,85 @@
+# Converted from Python: tests/test_authenticode.py
+# Target language: Reaper (.rpr)
+
+# Tests for the read-only Authenticode inspection boundary.
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from types import SimpleNamespace
+# py-import: from tools.authenticode import AuthenticodeAuditError, inspect_authenticode_files
+# class AuthenticodeInspectionTests(unittest.TestCase)
+craft AuthenticodeInspectionTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.catalog = self.root / 'sample.cat'
+    change _tmp_assign := (self["root"] / "sample.cat")
+    # py-assign: self.driver = self.root / 'sample.sys'
+    change _tmp_assign := (self["root"] / "sample.sys")
+    make _ := self["catalog"]["write_bytes"]("b'catalog'")
+    make _ := self["driver"]["write_bytes"]("b'driver'")
+}
+
+craft AuthenticodeInspectionTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft AuthenticodeInspectionTests__test_uses_fixed_powershell_command_and_json_input(self) {
+    make observed := {}
+    craft runner(command) {
+        # py-assign: observed['command'] = command
+        vary _tmp_assign := command
+        # py-assign: observed['input'] = kwargs['input']
+        change _tmp_assign := kwargs["input"]
+        yield SimpleNamespace(0, "", json["dumps"]({"schema": "oplage.authenticode-audit.v1", "results": [{"path": str(self["catalog"]["resolve"]()), "status": "Valid", "status_message": "Signature verified", "signer_subject": "CN=Example", "signer_issuer": "CN=Example Root", "signer_thumbprint": "ABCD", "timestamp_subject": nothing}]}))
+    }
+
+    make report := inspect_authenticode_files([self["catalog"]], runner, "nt")
+    make _ := self["assertEqual"](report["summary"]["statuses"], {"Valid": 1})
+    make _ := self["assertFalse"](report["installation_attempted"])
+    make _ := self["assertFalse"](report["system_modified"])
+    make _ := self["assertIn"]("Get-AuthenticodeSignature", observed["command"][(-1)])
+    make _ := self["assertNotIn"](str(self["catalog"]), observed["command"][(-1)])
+    make _ := self["assertEqual"](json["loads"](observed["input"])["paths"], [str(self["catalog"]["resolve"]())])
+}
+
+craft AuthenticodeInspectionTests__test_rejects_non_windows_before_invoking_runner(self) {
+    make called := []
+    # py-with: self.assertRaises(AuthenticodeAuditError)
+    make _ := inspect_authenticode_files([self["catalog"]], "lambda *a, **k: called.append(True)", "posix")
+    make _ := self["assertEqual"](called, [])
+}
+
+craft AuthenticodeInspectionTests__test_preflights_every_file_before_calling_runner(self) {
+    make unknown := (self["root"] / "payload.bin")
+    make _ := unknown["write_bytes"]("b'x'")
+    make called := []
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported')
+    make _ := inspect_authenticode_files([self["catalog"], unknown], "lambda *a, **k: called.append(True)", "nt")
+    make _ := self["assertEqual"](called, [])
+}
+
+craft AuthenticodeInspectionTests__test_rejects_duplicate_and_empty_selection(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate')
+    make _ := inspect_authenticode_files([self["catalog"], self["catalog"]], "nt")
+    # py-with: self.assertRaises(ValueError)
+    make _ := inspect_authenticode_files([], "nt")
+}
+
+craft AuthenticodeInspectionTests__test_rejects_failed_powershell_execution(self) {
+    make runner := "lambda *a, **k: SimpleNamespace(returncode=1, stderr='access denied', stdout='')"
+    # py-with: self.assertRaisesRegex(AuthenticodeAuditError, 'access denied')
+    make _ := inspect_authenticode_files([self["driver"]], runner, "nt")
+}
+
+craft AuthenticodeInspectionTests__test_rejects_incomplete_provider_result(self) {
+    make runner := "lambda *a, **k: SimpleNamespace(returncode=0, stderr='', stdout='{\"schema\":\"oplage.authenticode-audit.v1\",\"results\":[]}')"
+    # py-with: self.assertRaisesRegex(AuthenticodeAuditError, 'incomplete')
+    make _ := inspect_authenticode_files([self["driver"]], runner, "nt")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

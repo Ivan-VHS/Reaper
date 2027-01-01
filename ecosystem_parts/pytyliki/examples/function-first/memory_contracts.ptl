@@ -1,0 +1,28 @@
+# Pytyliki Core v1.1 memory-contract sample.
+# This is parsed and type/effect checked; no source function is executed.
+module core.memory_contracts;
+target x86_64;
+
+fn copy_without_overlap(target: mut_bytes, source: bytes, count: usize) -> result_void effects(memory_read, memory_write) {
+    return memory.copy_nonoverlapping(target, source, count);
+}
+
+fn move_with_overlap(target: mut_bytes, source: bytes, count: usize) -> result_void effects(memory_read, memory_write) {
+    return memory.move_overlapping(target, source, count);
+}
+
+fn erase_secret(target: mut_bytes, count: usize) -> result_void effects(memory_write) {
+    return memory.zeroize(target, count);
+}
+
+fn checked_address_end(base: u64, length: u64) -> result_u64 effects(pure) {
+    return checked.add_u64(base, length);
+}
+
+fn bounded_slice(source: bytes, offset: usize, count: usize) -> result_bytes effects(memory_read) {
+    return memory.slice(source, offset, count);
+}
+
+fn initialize_bytes(target: mut_bytes, value: u8, count: usize) -> result_void effects(memory_write) {
+    return memory.fill(target, value, count);
+}

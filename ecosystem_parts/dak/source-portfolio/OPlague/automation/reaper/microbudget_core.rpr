@@ -1,0 +1,58 @@
+# OPlague Microbudget — pure allocation engine in Reaper.
+# Amounts are integer UAH estimates supplied by the caller; no live price source.
+
+export make OPL_BUDGET_SCHEMA := "oplague.microbudget.v1"
+export make OPL_BUDGET_LIMIT := 1000000
+
+export craft oplague_budget_base(scenario) {
+    when scenario == "weekly" { yield [280, 120, 0, 0, 50, 50] }
+    when scenario == "groceries" { yield [500, 0, 0, 0, 0, 0] }
+    when scenario == "transport" { yield [0, 500, 0, 0, 0, 0] }
+    when scenario == "coffee" { yield [0, 0, 0, 0, 460, 40] }
+    when scenario == "household" { yield [0, 0, 500, 0, 0, 0] }
+    when scenario == "learning" { yield [0, 0, 0, 500, 0, 0] }
+    when scenario == "reserve" { yield [0, 0, 0, 0, 0, 500] }
+    yield nothing
+}
+
+export craft oplague_budget_calculate(amount, scenario, overrides) {
+    when kind(amount) != "number" or amount % 1 != 0 or amount < 0 or amount > OPL_BUDGET_LIMIT {
+        yield ["ERR", "amount must be a whole UAH amount in 0..1000000"]
+    }
+    make base := oplague_budget_base(scenario)
+    when base == nothing {
+        yield ["ERR", "unknown budget scenario"]
+    }
+    when kind(overrides) != "list" or (size(overrides) != 0 and size(overrides) != 6) {
+        yield ["ERR", "overrides must be empty or contain six category amounts"]
+    }
+    vary allocations := base
+    when size(overrides) == 6 {
+        each value in overrides {
+            when kind(value) != "number" or value % 1 != 0 or value < 0 or value > OPL_BUDGET_LIMIT {
+                yield ["ERR", "each category amount must be a whole UAH amount in 0..1000000"]
+            }
+        }
+        change allocations := overrides
+    }
+    vary planned := 0
+    each value in allocations {
+        change planned := planned + value
+    }
+    make remaining := amount - planned
+    make over_budget := 0
+    when remaining < 0 {
+        change over_budget := 0 - remaining
+    }
+    yield [OPL_BUDGET_SCHEMA, amount, scenario, planned, remaining, over_budget, allocations]
+}
+
+make weekly := oplague_budget_calculate(500, "weekly", [])
+assert(weekly[0] == OPL_BUDGET_SCHEMA and weekly[3] == 500 and weekly[4] == 0,
+    "weekly scenario must balance 500 UAH")
+make excess := oplague_budget_calculate(500, "weekly", [600, 0, 0, 0, 0, 0])
+assert(excess[3] == 600 and excess[5] == 100, "over-budget amount must be explicit")
+assert(oplague_budget_calculate(500, "unknown", [])[0] == "ERR",
+    "unknown scenario must be rejected")
+
+emit "OPLAGUE_MICROBUDGET_CORE:PASS"

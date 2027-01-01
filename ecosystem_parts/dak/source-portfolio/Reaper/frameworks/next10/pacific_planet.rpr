@@ -1,0 +1,101 @@
+# Pacific Planet — topology validation and replica/quorum planning.
+# Node: [node_id, region, weight]. Link: [source_id, target_id].
+
+export craft validate_nodes(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 {
+        yield [false, ["nodes-must-be-nonempty-list"]]
+    }
+
+    vary ids := []
+    vary errors := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 3 {
+            change errors := push(errors, "invalid-node-record")
+        } otherwise {
+            when kind(node[0]) != "text" or size(node[0]) == 0 {
+                change errors := push(errors, "invalid-node-id")
+            } otherwise {
+                when contains(ids, node[0]) {
+                    change errors := push(errors, "duplicate-node:" ++ node[0])
+                }
+                change ids := push(ids, node[0])
+            }
+            when kind(node[1]) != "text" or size(node[1]) == 0 {
+                change errors := push(errors, "invalid-node-region")
+            }
+            when kind(node[2]) != "number" or node[2] <= 0 {
+                change errors := push(errors, "invalid-node-weight")
+            }
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft validate_links(nodes, links) {
+    make node_check := validate_nodes(nodes)
+    when not node_check[0] { yield [false, node_check[1]] }
+    when kind(links) != "list" { yield [false, ["links-must-be-list"]] }
+
+    vary edges := []
+    vary errors := []
+    vary node_ids := []
+    each node in nodes { change node_ids := push(node_ids, node[0]) }
+
+    each link in links {
+        when kind(link) != "list" or size(link) != 2 {
+            change errors := push(errors, "invalid-link-record")
+        } otherwise {
+            when not contains(node_ids, link[0]) or not contains(node_ids, link[1]) {
+                change errors := push(errors, "link-endpoint-not-found")
+            }
+            when link[0] == link[1] {
+                change errors := push(errors, "self-link-not-allowed")
+            }
+            when contains(edges, link) {
+                change errors := push(errors, "duplicate-link")
+            }
+            change edges := push(edges, link)
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft choose_replicas(nodes, replica_count) {
+    make node_check := validate_nodes(nodes)
+    when not node_check[0] { yield [false, [], node_check[1]] }
+    when kind(replica_count) != "number" or replica_count < 1 or replica_count > size(nodes) {
+        yield [false, [], ["replica-count-out-of-range"]]
+    }
+
+    vary selected := []
+    vary regions := []
+    each node in nodes {
+        when not contains(regions, node[1]) and size(selected) < replica_count {
+            change selected := push(selected, node)
+            change regions := push(regions, node[1])
+        }
+    }
+
+    when size(selected) != replica_count {
+        yield [false, [], ["not-enough-independent-regions"]]
+    }
+    yield [true, selected, []]
+}
+
+export craft quorum_valid(replica_count, quorum) {
+    yield kind(replica_count) == "number" and
+        kind(quorum) == "number" and
+        replica_count >= 1 and quorum >= 1 and
+        quorum <= replica_count and quorum * 2 > replica_count
+}
+
+export craft quorum_decision(replica_count, quorum, acknowledgements) {
+    when not quorum_valid(replica_count, quorum) {
+        yield [false, "invalid-quorum"]
+    }
+    when kind(acknowledgements) != "number" or acknowledgements < 0 or acknowledgements > replica_count {
+        yield [false, "invalid-acknowledgement-count"]
+    }
+    when acknowledgements >= quorum { yield [true, "quorum-reached"] }
+    yield [false, "quorum-pending"]
+}

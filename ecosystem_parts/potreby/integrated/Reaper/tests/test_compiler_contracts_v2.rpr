@@ -1,0 +1,44 @@
+# Converted from Python: integrated/Reaper/tests/test_compiler_contracts_v2.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT_SOURCE := ((ROOT / "selfhost") / "compiler_contracts_v2.rpr")["read_text"]("utf-8")
+# class CompilerContractsV2Tests(unittest.TestCase)
+craft CompilerContractsV2Tests__run_contracts(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](((CONTRACT_SOURCE + "\n") + source))
+    yield output
+}
+
+craft CompilerContractsV2Tests__test_type_model_accepts_nested_option_result_and_rejects_bad_array(self) {
+    make output := self["run_contracts"]("\nmake i64 := {kind: \"primitive\", name: \"i64\"}\nmake text := {kind: \"primitive\", name: \"text\"}\nmake option := {kind: \"option\", item: i64}\nmake result := {kind: \"result\", ok: option, error: text}\nmake good_array := {kind: \"array\", element: result, length: 8}\nmake bad_array := {kind: \"array\", element: result, length: -1}\nemit contract_type_valid(good_array, 0)\nemit contract_type_valid(bad_array, 0)\n")
+    make _ := self["assertEqual"](output, ["true", "false"])
+}
+
+craft CompilerContractsV2Tests__test_source_map_and_diagnostic_envelope(self) {
+    make output := self["run_contracts"]("\nmake source := {\n    source_id: \"module.rpr\",\n    encoding: \"utf-8\",\n    byte_length: 8,\n    sha256: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}\nmake source_map := {schema: \"reaper.source-map.v1\", coordinate_unit: \"utf8-byte\", sources: [source]}\nmake diagnostic := {\n    code: \"RPR-E0001\",\n    stage: \"lexer\",\n    severity: \"error\",\n    message: \"invalid token\",\n    source_id: \"module.rpr\",\n    primary_span: {start_byte: 1, end_byte: 2}\n}\nmake envelope := {schema: \"reaper.diagnostic.v2\", diagnostics: [diagnostic]}\nemit contract_source_map_valid(source_map)\nemit contract_diagnostic_valid(envelope)\n")
+    make _ := self["assertEqual"](output, ["true", "true"])
+}
+
+craft CompilerContractsV2Tests__test_typed_ast_checks_recursive_nodes_and_byte_spans(self) {
+    make output := self["run_contracts"]("\nmake unit := {kind: \"primitive\", name: \"unit\"}\nmake child := {\n    node_id: \"node.literal.1\",\n    kind: \"literal\",\n    span: {start_byte: 0, end_byte: 1},\n    inferred_type: unit,\n    binding_id: nothing,\n    effects: [],\n    value: 1,\n    children: []\n}\nmake root := {\n    node_id: \"node.module.1\",\n    kind: \"module\",\n    span: {start_byte: 0, end_byte: 3},\n    inferred_type: unit,\n    binding_id: nothing,\n    effects: [],\n    children: [child]\n}\nmake typed_ast := {\n    schema: \"reaper.typed-ast.v2\",\n    source_id: \"module.rpr\",\n    source_map_schema: \"reaper.source-map.v1\",\n    source_length_bytes: 3,\n    root: root\n}\nemit contract_typed_ast_valid(typed_ast)\n")
+    make _ := self["assertEqual"](output, ["true"])
+}
+
+craft CompilerContractsV2Tests__test_canonical_ir_checks_function_entry_and_terminators(self) {
+    make output := self["run_contracts"]("\nmake unit := {kind: \"primitive\", name: \"unit\"}\nmake source := {\n    source_id: \"module.rpr\",\n    sha256: \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n    byte_length: 3\n}\nmake terminator := {\n    kind: \"return\",\n    operands: [],\n    successors: [],\n    span: {source_id: \"module.rpr\", start_byte: 2, end_byte: 3}\n}\nmake block := {block_id: \"entry\", parameters: [], instructions: [], terminator: terminator}\nmake function := {\n    function_id: \"fn.main\",\n    name: \"main\",\n    parameters: [],\n    returns: unit,\n    effects: [],\n    entry_block: \"entry\",\n    blocks: [block]\n}\nmake module := {\n    schema: \"reaper.canonical-ir.v2\",\n    module_id: \"sample\",\n    source_manifest: [source],\n    functions: [function]\n}\nemit contract_canonical_ir_valid(module)\n")
+    make _ := self["assertEqual"](output, ["true"])
+}
+
+craft CompilerContractsV2Tests__test_bad_diagnostic_code_and_missing_entry_block_are_rejected(self) {
+    make output := self["run_contracts"]("\nmake diagnostic := {\n    code: \"E_BAD\",\n    stage: \"parser\",\n    severity: \"error\",\n    message: \"bad\",\n    source_id: \"module.rpr\",\n    primary_span: {start_byte: 0, end_byte: 0}\n}\nmake envelope := {schema: \"reaper.diagnostic.v2\", diagnostics: [diagnostic]}\nmake unit := {kind: \"primitive\", name: \"unit\"}\nmake terminator := {\n    kind: \"return\",\n    operands: [],\n    successors: [],\n    span: {source_id: \"module.rpr\", start_byte: 0, end_byte: 0}\n}\nmake block := {block_id: \"entry\", parameters: [], instructions: [], terminator: terminator}\nmake function := {\n    function_id: \"fn.main\",\n    name: \"main\",\n    parameters: [],\n    returns: unit,\n    effects: [],\n    entry_block: \"missing\",\n    blocks: [block]\n}\nmake source := {\n    source_id: \"module.rpr\",\n    sha256: \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n    byte_length: 0\n}\nmake module := {schema: \"reaper.canonical-ir.v2\", module_id: \"bad\", source_manifest: [source], functions: [function]}\nemit contract_diagnostic_valid(envelope)\nemit contract_canonical_ir_valid(module)\n")
+    make _ := self["assertEqual"](output, ["false", "false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

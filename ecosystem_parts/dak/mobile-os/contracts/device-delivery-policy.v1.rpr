@@ -1,0 +1,42 @@
+# DAK device delivery policy v1.
+# Reaper owns the portable admission rules; no device or disk effects occur here.
+
+craft target_delivery_decision(product, target, action, artifact_available, sha256_verified, user_confirmed) {
+    when action == "write-boot-media" or action == "unlock-bootloader" or action == "install-native-os" {
+        yield "deny-privileged-write"
+    }
+
+    when product == "dak" and target == "desktop-x86_64" and action == "download-image" {
+        when not artifact_available {
+            yield "deny-artifact-unavailable"
+        }
+        when not sha256_verified {
+            yield "deny-unverified-artifact"
+        }
+        when not user_confirmed {
+            yield "deny-user-confirmation"
+        }
+        yield "allow-download-only"
+    }
+
+    when product == "dak-anthem" and target == "browser-pwa" and action == "open-pwa" {
+        yield "allow-pwa"
+    }
+
+    when product == "dak-anthem" and
+        (target == "android-arm64" or target == "android-x86_64") and
+        action == "install-companion" {
+        when not artifact_available {
+            yield "deny-artifact-unavailable"
+        }
+        when not sha256_verified {
+            yield "deny-unverified-artifact"
+        }
+        when not user_confirmed {
+            yield "deny-user-confirmation"
+        }
+        yield "allow-android-companion"
+    }
+
+    yield "deny-unsupported-target"
+}

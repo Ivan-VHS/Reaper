@@ -1,0 +1,133 @@
+# Converted from Python: projects/potreby/tools/import_chiptune_voice_pack.py
+# Target language: Reaper (.rpr)
+
+# Import the Potreby Chiptune Voice Pack v2 into the DAK/Potreby source tree.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import io
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: import wave
+# py-import: import zipfile
+# py-import: from pathlib import Path, PurePosixPath
+make PROJECT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SLOT_MAP := [["C01", "ivan", "IRON", "low", 12], ["C02", "mora", "RAZOR", "low", 12], ["C03", "kurt", "BEAST", "low", 12], ["C04", "vita", "PIXEL", "low", 12], ["C05", "r01", "RUSH", "low", 12], ["C06", "blop", "BOLT", "low", 12], ["C07", "shadow", "BRAWL", "low", 12], ["C08", "skech", "ECHO", "low", 11], ["C09", "vera", "SPARK", "high", 10], ["C10", "leya", "VOLT", "high", 9], ["C11", "marta", "NOVA", "high", 9], ["C12", "nika", "FROST", "high", 9], ["C13", "boris", "KATANA", "high", 9], ["C14", "max", "GLITCH", "high", 9], ["C15", "shcherbaty", "PRISM", "high", 9]]
+craft game_ready_members(archive, slot) {
+    make selected := []
+    each name in archive["namelist"]() {
+        make path := PurePosixPath(name)
+        if ((path["suffix"]["lower"]() != ".wav") or (len(path["parts"]) < 2)) {
+            continue
+        }
+        if (path["parts"][(-2)] != slot) {
+            continue
+        }
+        if (("masters_24bit" in path["parts"]) or ("previews" in path["parts"])) {
+            continue
+        }
+        if (("game_ready_16bit" in path["parts"]) or (len(path["parts"]) == 3)) {
+            make _ := selected["append"](name)
+        }
+    }
+    yield sorted(selected)
+}
+
+craft validate_wav(data, member_name) {
+    # py-try
+    # py-with: wave.open(io.BytesIO(data), 'rb')
+    make actual := [handle["getnchannels"](), handle["getsampwidth"](), handle["getframerate"](), handle["getcomptype"](), handle["getnframes"]()]
+    # py-except (wave.Error, EOFError)
+    # py-stmt: raise ValueError(f'{member_name}: invalid WAV: {exc}') from exc
+    # py-assign: channels, sample_width, sample_rate, compression, frames = actual
+    vary _tmp_assign := actual
+    make channels := _tmp_assign[0]
+    make sample_width := _tmp_assign[1]
+    make sample_rate := _tmp_assign[2]
+    make compression := _tmp_assign[3]
+    make frames := _tmp_assign[4]
+    if ([channels, sample_width, sample_rate, compression] != [1, 2, 44100, "NONE"]) {
+        # py-stmt: raise ValueError(f'{member_name}: expected mono PCM-16/44.1 kHz, got {channels}ch/{sample_width * 8}-bit/{sample_rate}Hz/{compression}')
+    }
+    if (frames <= 0) {
+        # py-stmt: raise ValueError(f'{member_name}: empty WAV')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--pack", true, Path, "Game-ready or full v2 ZIP")
+    make _ := parser["add_argument"]("--project-root", Path, PROJECT_ROOT, "Potreby project root (default: detected from this script)")
+    make _ := parser["add_argument"]("--dry-run", "store_true", "Validate only; do not write files")
+    make args := parser["parse_args"]()
+    make pack_path := args["pack"]["expanduser"]()["resolve"]()
+    make project_root := args["project_root"]["expanduser"]()["resolve"]()
+    if (not pack_path["is_file"]()) {
+        make _ := parser["error"]("voice pack does not exist: " ++ text(pack_path))
+    }
+    if (not (project_root / "CMakeLists.txt")["is_file"]()) {
+        make _ := parser["error"]("not a Potreby project root: " ++ text(project_root))
+    }
+    make audio_root := (((project_root / "assets") / "audio") / "voices")
+    make report_path := ((project_root / "data") / "audio.v2.import-report.json")
+    make report := {"schema": "potreby.audio-import-report.v2", "source_pack": pack_path["name"], "root": "assets/audio/voices", "format": {"container": "WAV", "encoding": "PCM_16_LE", "sample_rate_hz": 44100, "channels": 1, "channel_layout": "mono_center"}, "fighters": [], "clip_count": 0}
+    vary imported := 0
+    # py-with: zipfile.ZipFile(pack_path, 'r')
+    make bad_member := archive["testzip"]()
+    if bad_member {
+        # py-stmt: raise ValueError(f'ZIP CRC failed for {bad_member}')
+    }
+    each _item in SLOT_MAP {
+        make members := game_ready_members(archive, slot)
+        if (len(members) != expected_count) {
+            # py-stmt: raise ValueError(f'{slot}: expected {expected_count} clips, found {len(members)}')
+        }
+        make output_names := []
+        each member in members {
+            make source_name := PurePosixPath(member)["name"]
+            make match_py := re["fullmatch"]("C\\d+_vocal_(\\d+)\\.wav", source_name, re["IGNORECASE"])
+            if (not match_py) {
+                # py-stmt: raise ValueError(f'unexpected clip filename: {member}')
+            }
+            make clip_number := int(match_py["group"](1))
+            if ((clip_number < 1) or (clip_number > 99)) {
+                # py-stmt: raise ValueError(f'invalid clip index in {member}')
+            }
+            make data := archive["read"](member)
+            make _ := validate_wav(data, member)
+            make output_name := text(fighter_id) ++ "_vocal_" ++ text(clip_number) ++ ".wav"
+            make _ := output_names["append"](output_name)
+            change imported := (imported + 1)
+            if (not args["dry_run"]) {
+                make target_dir := (audio_root / fighter_id)
+                make _ := target_dir["mkdir"](true, true)
+                make _ := (target_dir / output_name)["write_bytes"](data)
+            }
+        }
+        make _ := report["fighters"]["append"]({"slot": slot, "fighter_id": fighter_id, "voice_key": "potreby.audio." ++ text(fighter_id), "preset": preset, "register_profile": register, "clip_count": len(output_names), "clips": output_names})
+    }
+    if (imported != 159) {
+        # py-stmt: raise ValueError(f'expected 159 clips, imported {imported}')
+    }
+    # py-assign: report['clip_count'] = imported
+    vary _tmp_assign := imported
+    if (not args["dry_run"]) {
+        make _ := report_path["parent"]["mkdir"](true, true)
+        make _ := report_path["write_text"]((json["dumps"](report, false, 2) + "\n"), "utf-8")
+    }
+    make action := pick(args["dry_run"], "Validated", "Imported")
+    emit text(action) ++ " " ++ text(imported) ++ " Chiptune one-shots for " ++ text(len(SLOT_MAP)) ++ " fighters."
+    if (not args["dry_run"]) {
+        emit "Voice directory: " ++ text(audio_root)
+        emit "Import report: " ++ text(report_path)
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except (OSError, ValueError, zipfile.BadZipFile)
+    emit "voice-pack import failed: " ++ text(exc)
+    # py-stmt: raise SystemExit(2)
+}

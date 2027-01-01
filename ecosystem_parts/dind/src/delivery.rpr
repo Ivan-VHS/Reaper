@@ -1,0 +1,109 @@
+# DIND mastering and delivery contracts. No encoder is impersonated here.
+import "core.rpr" as core
+import "project.rpr" as project
+import "pipeline.rpr" as pipeline
+
+export craft dind_render_profile_valid(profile) {
+    when kind(profile) != "map" {
+        yield false
+    }
+    when not contains([
+        "prores_422", "prores_4444", "dnxhr_hq", "dnxhr_hqx",
+        "h264", "h265", "exr_sequence", "png_sequence", "tiff_sequence"
+    ], get(profile, "format", "")) {
+        yield false
+    }
+    when not core["dind_integer_valid"](get(profile, "width", 0), 320, 8192) or
+         not core["dind_integer_valid"](get(profile, "height", 0), 240, 4320) or
+         not contains([24, 25, 30, 48, 50, 60], get(profile, "fps", 0)) {
+        yield false
+    }
+    when not contains([8, 10, 12, 16, 32], get(profile, "bit_depth", 0)) {
+        yield false
+    }
+    when not project["dind_color_pipeline_valid"](get(profile, "color_pipeline", "")) {
+        yield false
+    }
+    when not contains([0, 44100, 48000, 88200, 96000, 176400, 192000],
+        get(profile, "audio_sample_rate", -1)) {
+        yield false
+    }
+    when kind(get(profile, "alpha", nothing)) != "boolean" {
+        yield false
+    }
+    when get(profile, "alpha", false) == true and
+         not contains(["prores_4444", "exr_sequence", "png_sequence", "tiff_sequence"],
+             get(profile, "format", "")) {
+        yield false
+    }
+    when get(profile, "format", "") == "h264" and get(profile, "bit_depth", 0) != 8 {
+        yield false
+    }
+    when get(profile, "format", "") == "exr_sequence" and
+         not contains([16, 32], get(profile, "bit_depth", 0)) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_render_profile_create(format, width, height, fps, bit_depth,
+    color_pipeline, audio_sample_rate, alpha) {
+    vary profile := map_new()
+    change profile := map_alter(profile, "schema", "dind.render-profile.v1")
+    change profile := map_alter(profile, "format", format)
+    change profile := map_alter(profile, "width", width)
+    change profile := map_alter(profile, "height", height)
+    change profile := map_alter(profile, "fps", fps)
+    change profile := map_alter(profile, "bit_depth", bit_depth)
+    change profile := map_alter(profile, "color_pipeline", color_pipeline)
+    change profile := map_alter(profile, "audio_sample_rate", audio_sample_rate)
+    change profile := map_alter(profile, "alpha", alpha)
+    when not dind_render_profile_valid(profile) {
+        yield core["dind_result"]("error", "DIND-DELIVERY-0001",
+            "Render profile contains an unsupported or contradictory setting.", [])
+    }
+    yield core["dind_result"]("ok", "DIND-DELIVERY-0000",
+        "Render profile validated; encoding has not started.", profile)
+}
+
+export craft dind_delivery_plan(profile) {
+    when not dind_render_profile_valid(profile) {
+        yield core["dind_result"]("error", "DIND-DELIVERY-0002",
+            "Cannot plan delivery from an invalid render profile.", [])
+    }
+    vary plan := map_new()
+    change plan := map_alter(plan, "schema", "dind.delivery-plan.v1")
+    change plan := map_alter(plan, "profile", profile)
+    change plan := map_alter(plan, "state", "awaiting_native_backend")
+    change plan := map_alter(plan, "renderer", "not_connected")
+    change plan := map_alter(plan, "encoder", "not_connected")
+    change plan := map_alter(plan, "encoded", false)
+    change plan := map_alter(plan, "required_capabilities", [
+        "frame_renderer", "color_transform", "codec_encoder", "audio_muxer"
+    ])
+    yield core["dind_result"]("ok", "DIND-DELIVERY-0000",
+        "Delivery requirements are explicit; no media file was rendered or encoded.", plan)
+}
+
+export craft dind_delivery_admission(project_record, pipeline_records, profile) {
+    make project_status := project["dind_project_validate"](project_record)
+    when project_status[0] != true {
+        yield core["dind_result"]("error", "DIND-DELIVERY-0003",
+            "Project manifest did not pass validation.", project_status[1])
+    }
+    when not pipeline["dind_pipeline_valid"](pipeline_records) {
+        yield core["dind_result"]("error", "DIND-DELIVERY-0004",
+            "Production pipeline is malformed.", [])
+    }
+    when not pipeline["dind_pipeline_handoff_ready"]("delivery", pipeline_records) {
+        yield core["dind_result"]("error", "DIND-DELIVERY-0005",
+            "All upstream production stages must be approved before delivery.", [])
+    }
+    when not dind_render_profile_valid(profile) {
+        yield core["dind_result"]("error", "DIND-DELIVERY-0006",
+            "Render profile did not pass validation.", [])
+    }
+    yield core["dind_result"]("ready_for_host_queue", "DIND-DELIVERY-0000",
+        "Project and pipeline gates passed. Native rendering and encoding are still required.",
+        ["render", "encode", "verify-output", "publish"])
+}

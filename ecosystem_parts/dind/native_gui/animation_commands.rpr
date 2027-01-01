@@ -1,0 +1,66 @@
+# Animation command dispatcher. Buttons provide IDs; this module supplies payloads.
+import "animation_panel.rpr" as panel
+
+export craft animation_command_request(action_id, request_id, project_id, frame_index, selection_id) {
+    make spec := panel.animation_action_spec(action_id)
+    when len(spec) != 10 {
+        yield ["error", "DIND-ANIM-0001", "Animation action is not registered.", []]
+    }
+    when kind(request_id) != "text" or size(trim(request_id)) == 0 or
+         kind(project_id) != "text" or size(trim(project_id)) == 0 {
+        yield ["error", "DIND-ANIM-0002", "Request and project identifiers are required.", []]
+    }
+    when kind(frame_index) != "number" or frame_index < 0 or frame_index % 1 != 0 {
+        yield ["error", "DIND-ANIM-0003", "Frame index must be a non-negative integer.", []]
+    }
+    when kind(selection_id) != "text" {
+        yield ["error", "DIND-ANIM-0004", "Selection identifier must be text.", []]
+    }
+    yield ["ok", json_encode({
+        "schema": "dind.animation-command.v1",
+        "request_id": request_id,
+        "project_id": project_id,
+        "action_id": action_id,
+        "capability": spec[9],
+        "frame_index": frame_index,
+        "selection_id": selection_id,
+        "repeat_delay_ms": spec[8],
+        "undoable": action_id == "drawing.clear_frame" or action_id == "timeline.duplicate_frame" or starts_with(action_id, "layer.") or action_id == "viewport.flip_horizontal",
+        "confirmation_required": panel.animation_action_confirmation_required(action_id)
+    })]
+}
+
+export craft animation_command_valid(raw_json) {
+    when kind(raw_json) != "text" or size(trim(raw_json)) == 0 { yield false }
+    make command := json_decode(raw_json)
+    when kind(command) != "map" { yield false }
+    when get(command, "schema", "") != "dind.animation-command.v1" { yield false }
+    make action_id := get(command, "action_id", "")
+    make spec := panel.animation_action_spec(action_id)
+    when len(spec) != 10 { yield false }
+    when get(command, "capability", "") != spec[9] { yield false }
+    when kind(get(command, "frame_index", -1)) != "number" or get(command, "frame_index", -1) < 0 { yield false }
+    when get(command, "repeat_delay_ms", -1) != spec[8] { yield false }
+    yield kind(get(command, "request_id", "")) == "text" and size(get(command, "request_id", "")) > 0 and
+          kind(get(command, "project_id", "")) == "text" and size(get(command, "project_id", "")) > 0 and
+          kind(get(command, "selection_id", "")) == "text"
+}
+
+export craft animation_host_reply_valid(reply_json, request_id, action_id) {
+    when kind(reply_json) != "text" or size(trim(reply_json)) == 0 { yield false }
+    make reply := json_decode(reply_json)
+    when kind(reply) != "map" { yield false }
+    when get(reply, "schema", "") != "dind.animation-result.v1" { yield false }
+    when get(reply, "request_id", "") != request_id or get(reply, "action_id", "") != action_id { yield false }
+    when not contains(["accepted", "completed", "queued", "rejected", "failed"], get(reply, "status", "")) { yield false }
+    when (get(reply, "status", "") == "queued") and size(get(reply, "job_id", "")) == 0 { yield false }
+    yield true
+}
+
+export craft animation_host_reply_status(reply_json, request_id, action_id) {
+    when not animation_host_reply_valid(reply_json, request_id, action_id) {
+        yield ["unconfirmed", "Host reply is missing, malformed or belongs to another action."]
+    }
+    make reply := json_decode(reply_json)
+    yield [get(reply, "status", ""), get(reply, "message", ""), get(reply, "job_id", "")]
+}

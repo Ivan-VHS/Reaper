@@ -1,0 +1,19 @@
+# Reaper entry point for the nine-repository application delivery fabric.
+# "planned" and "request-only" are deliberate states until adapter receipts,
+# builds and cross-repository conformance evidence are attached.
+
+import "domain.rpr" as delivery
+
+make matrix_valid := delivery["repository_matrix_valid"](delivery["REPOSITORY_MATRIX"])
+make native_state := delivery["native_path_state"](true, true, true, false, true, false, false, false, false)
+make release_state := delivery["delivery_release_gate"](true, true, true, false, false, false, false, false, false)
+
+emit "VHS REAPER ECOSYSTEM DELIVERY " ++ delivery["DELIVERY_VERSION"]
+emit "Repository matrix valid: " ++ text(matrix_valid)
+emit "Repository count: " ++ text(size(delivery["REPOSITORY_MATRIX"]))
+each repository in delivery["REPOSITORY_MATRIX"] {
+    emit repository[0] ++ " | " ++ repository[1] ++ " | " ++ repository[3]
+}
+emit "Native compiler state: " ++ native_state
+emit "Release gate: " ++ release_state
+emit "Cross-repository effects: typed contracts only; no implicit remote execution"

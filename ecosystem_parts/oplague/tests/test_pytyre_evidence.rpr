@@ -1,0 +1,66 @@
+# Converted from Python: tests/test_pytyre_evidence.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.pytyre_evidence import build_manifest, canonical_json
+craft base_manifest_args() {
+    yield {"repository": "Ivan-VHS/OPlague", "revision": "0123456789abcdef0123456789abcdef01234567", "source_path": "reports/device-snapshot.json", "source_sha256": ("a" * 64), "source_size": 2048, "observed_at_ns": 1700000000000000000}
+}
+
+# class PytyReEvidenceTests(unittest.TestCase)
+craft PytyReEvidenceTests__test_manifest_is_deterministic_and_orders_records_and_metrics(self) {
+    make records := [{"record_id": "device.gpu0", "kind": "device", "subject_id": "PCI\\VEN_1234&DEV_ABCD", "state": "observed", "metrics": [{"id": "memory.bytes", "state": "known", "value": 4096, "unit": "bytes"}, {"id": "temperature", "state": "unknown", "value": nothing, "unit": "celsius"}]}, {"record_id": "driver.pkg1", "kind": "driver", "subject_id": "sha256:bbbb", "state": "finite_check", "metrics": []}]
+    make first := build_manifest(records)
+    make second := build_manifest(list(reversed(records)))
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["records"][0]["record_id"], "device.gpu0")
+    make _ := self["assertEqual"](first["records"][0]["metrics"][0]["id"], "memory.bytes")
+    make _ := self["assertEqual"](first["records"][0]["metrics"][1]["state"], "unknown")
+    make _ := self["assertFalse"](first["universal_proof"])
+    make _ := self["assertFalse"](first["device_mutation"])
+    make _ := self["assertEqual"](canonical_json(first), canonical_json(second))
+}
+
+craft PytyReEvidenceTests__test_source_path_and_digest_are_strict(self) {
+    each path in ["../outside.json", "/absolute.json", "a\\b.json", "a//b.json"] {
+        # py-with: self.subTest(path=path), self.assertRaises(ValueError)
+        make _ := build_manifest([])
+    }
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_manifest([])
+}
+
+craft PytyReEvidenceTests__test_unknown_metric_cannot_smuggle_a_value(self) {
+    make record := {"record_id": "device.gpu0", "kind": "device", "subject_id": "GPU0", "state": "observed", "metrics": [{"id": "temperature", "state": "unknown", "value": 27, "unit": "celsius"}]}
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown metrics')
+    make _ := build_manifest([record])
+}
+
+craft PytyReEvidenceTests__test_non_finite_and_boolean_metrics_are_rejected(self) {
+    each value in [float("nan"), float("inf"), true] {
+        make record := {"record_id": "measurement.one", "kind": "measurement", "subject_id": "sensor-1", "state": "observed", "metrics": [{"id": "temperature", "state": "known", "value": value, "unit": "celsius"}]}
+        # py-with: self.subTest(value=value), self.assertRaises((TypeError, ValueError))
+        make _ := build_manifest([record])
+    }
+}
+
+craft PytyReEvidenceTests__test_manifest_limit_and_duplicate_ids_are_rejected(self) {
+    make record := {"record_id": "device.one", "kind": "device", "subject_id": "device-1", "state": "observed", "metrics": []}
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate')
+    make _ := build_manifest([record, record])
+    make too_many := "[{'record_id': f'device.{index}', 'kind': 'device', 'subject_id': f'dev-{index}', 'state': 'observed', 'metrics': []} for index in range(2)]"
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_manifest(too_many)
+}
+
+craft PytyReEvidenceTests__test_digest_detects_mutation_after_build(self) {
+    make manifest := build_manifest([])
+    make _ := manifest["records"]["append"]({"record_id": "tampered"})
+    # py-with: self.assertRaisesRegex(ValueError, 'digest')
+    make _ := canonical_json(manifest)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

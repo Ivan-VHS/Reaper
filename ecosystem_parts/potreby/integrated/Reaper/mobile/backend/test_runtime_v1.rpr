@@ -1,0 +1,52 @@
+# Converted from Python: integrated/Reaper/mobile/backend/test_runtime_v1.py
+# Target language: Reaper (.rpr)
+
+# py-import: import tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from runtime_v1 import *
+# class RuntimeV1Tests(unittest.TestCase)
+craft RuntimeV1Tests__test_length(self) {
+    make _ := self["assertEqual"](validate_content_length("4", 8), 4)
+    each x in ["-1", "x", nothing, "9"] {
+        # py-with: self.assertRaises(RequestError)
+        make _ := validate_content_length(x, 8)
+    }
+}
+
+craft RuntimeV1Tests__test_json_rejects_ambiguous_payloads(self) {
+    each x in ["b'{\"operation\":\"a\",\"operation\":\"b\"}'", "b'{\"operation\":\"a\",\"v\":NaN}'", "b'[]'", "b'\\\\xff'"] {
+        # py-with: self.assertRaises((RequestError, ValueError))
+        make _ := strict_json_loads(x)
+    }
+}
+
+craft RuntimeV1Tests__test_id_and_json_output(self) {
+    make _ := self["assertEqual"](make_request_id("abc-1"), "abc-1")
+    make _ := self["assertEqual"](len(make_request_id("bad id")), 24)
+    # py-with: self.assertRaises(ValueError)
+    make _ := json_encode({"x": float("nan")})
+}
+
+craft RuntimeV1Tests__test_confined_atomic_io(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(d)
+    make p := (root / "f")
+    make _ := atomic_write_bytes(p, "b'ok'", 8)
+    make _ := self["assertEqual"](bounded_read(p, 8), "b'ok'")
+    make _ := self["assertEqual"](resolve_workspace_path(root, "f"), p)
+    # py-with: self.assertRaises(ValueError)
+    make _ := resolve_workspace_path(root, "../escape", false)
+    # py-with: self.assertRaises(ValueError)
+    make _ := atomic_write_bytes(p, "b'oversized'", 2)
+}
+
+craft RuntimeV1Tests__test_bind_and_error(self) {
+    make _ := self["assertEqual"](validate_loopback("127.0.0.1"), "127.0.0.1")
+    # py-with: self.assertRaises(ValueError)
+    make _ := validate_loopback("0.0.0.0")
+    make _ := self["assertEqual"](error_payload(RequestError("denied")), [400, {"error": "denied"}])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

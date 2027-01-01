@@ -1,0 +1,98 @@
+# Converted from Python: integrated/Reaper/tests/test_scenario_flow.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter, ParseError, ReaperRuntimeError
+# py-import: from reaper.parser import parse
+# py-import: from reaper.typecheck import check_source
+# class ScenarioFlowTests(unittest.TestCase)
+make SOURCE := "\nscenario operanda(num; sum; bounds) {\n    reg it := num\n    reg regit := sum\n    each value in bounds {\n        when value == 0 {\n            continue\n        }\n        change regit := regit + value\n    }\n    yield regit + it\n}\nemit operanda(2; 10; 0...3)\n"
+craft ScenarioFlowTests__run_source(self, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](self["SOURCE"], engine)
+    yield output
+}
+
+craft ScenarioFlowTests__test_scenario_registers_ranges_and_continue_match_in_both_engines(self) {
+    make _ := self["assertEqual"](self["run_source"]("treewalk"), ["18"])
+    make _ := self["assertEqual"](self["run_source"]("vm"), ["18"])
+}
+
+craft ScenarioFlowTests__test_inclusive_ranges_support_ascending_and_descending_bounds(self) {
+    make source := "\neach item in 0...2 {\n    emit item\n}\neach item in 2..0 {\n    emit item\n}\n"
+    make expected := ["0", "1", "2", "2", "1", "0"]
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, expected)
+    }
+}
+
+craft ScenarioFlowTests__test_registers_are_numeric_at_runtime(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, "'reg' requires a finite numeric value")
+    make _ := Interpreter("lambda _line: None")["run"]("reg status := \"ready\"")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'only accepts finite numeric values')
+    make _ := Interpreter("lambda _line: None")["run"]("reg count := 1\nchange count := \"one\"")
+}
+
+craft ScenarioFlowTests__test_numeric_registers_accept_integer_and_float_assignments(self) {
+    make source := "reg ratio := 1; change ratio := 1.5; emit ratio"
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["1.5"])
+    }
+    make _ := self["assertTrue"](check_source(source)["ok"])
+}
+
+craft ScenarioFlowTests__test_register_and_range_types_are_checked(self) {
+    make valid := check_source("\nscenario total() {\n    reg result := 0\n    each value in 0...4 {\n        change result := result + value\n    }\n    yield result\n}\nemit total()\n")
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make invalid := check_source("reg label := \"not numeric\"")
+    make _ := self["assertFalse"](invalid["ok"])
+    make _ := self["assertEqual"](invalid["diagnostics"][0]["code"], "RPR-T0004")
+}
+
+craft ScenarioFlowTests__test_semicolon_separates_statements_and_list_items(self) {
+    make source := "\nscenario noop() { yield; }\nnoop(); reg total := 1; change total := total + 2; emit [total; 4; 5]\n"
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["[3, 4, 5]"])
+    }
+}
+
+craft ScenarioFlowTests__test_continue_targets_nearest_nested_loop_and_works_in_while(self) {
+    make source := "\nreg total := 0\neach outer in 1...2 {\n    each inner in 1...3 {\n        when inner == 2 {\n            continue\n        }\n        change total := total + outer * 10 + inner\n    }\n}\nreg index := 0\nloop while index < 4 {\n    change index := index + 1\n    when index == 2 {\n        continue\n    }\n    change total := total + index\n}\nemit total\n"
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["76"])
+    }
+}
+
+craft ScenarioFlowTests__test_inclusive_ranges_enforce_integer_bounds_and_collection_quota(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine, case='float-bound')
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'whole-number bounds')
+        make _ := Interpreter("lambda _line: None")["run"]("emit 0.5...2", engine)
+        # py-with: self.subTest(engine=engine, case='quota')
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'range item limit')
+        make _ := Interpreter("lambda _line: None", 2)["run"]("emit 0...2", engine)
+    }
+}
+
+craft ScenarioFlowTests__test_continue_outside_a_loop_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'only be used inside a loop')
+    make _ := parse("continue")
+}
+
+craft ScenarioFlowTests__test_nested_function_does_not_inherit_outer_loop_context(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'only be used inside a loop')
+    make _ := parse("\neach item in 0...1 {\n    craft invalid() {\n        continue\n    }\n}\n")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

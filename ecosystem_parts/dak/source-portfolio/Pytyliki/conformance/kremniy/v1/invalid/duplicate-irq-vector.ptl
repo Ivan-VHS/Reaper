@@ -1,0 +1,11 @@
+module invalid.irq
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+irq handler first vector 40 bounded no_block no_alloc;
+irq handler second vector 40 bounded no_block no_alloc;

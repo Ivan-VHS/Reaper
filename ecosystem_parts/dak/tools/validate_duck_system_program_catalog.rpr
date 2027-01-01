@@ -1,0 +1,118 @@
+# Converted from Python: tools/validate_duck_system_program_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's 563-entry Reaper system-program catalogue.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXPECTED_COUNT := 563
+make EXPECTED_SCHEMA := "duck.system-program-catalog.v1"
+make EXPECTED_CATEGORIES := ["boot", "process", "memory", "storage", "files", "network", "security", "identity", "devices", "packages", "services", "diagnostics", "desktop", "power", "media", "recovery", "virtualization", "developer", "locale", "maintenance", "platform"]
+make EXPECTED_EFFECTS := ["read", "write", "process", "device", "network", "power", "security", "package"]
+craft fail(message) {
+    # py-stmt: raise SystemExit(f'ERROR: {message}')
+}
+
+craft main() {
+    make paths := {"catalogue": (ROOT / "system-programs/system-program-catalog.v1.json"), "reaper": (ROOT / "system-programs/system-program-catalog.rpr"), "header": (ROOT / "native/reaper/include/dak/reaper/system_program_catalog.h"), "source": (ROOT / "native/reaper/src/system_program_catalog.c"), "tests": (ROOT / "native/reaper/tests/test_system_program_catalog.c"), "cmake": (ROOT / "CMakeLists.txt")}
+    # py-try
+    make data := json["loads"](paths["catalogue"]["read_text"]("utf-8"))
+    make content := "{key: path.read_text(encoding='utf-8') for key, path in paths.items() if key != 'catalogue'}"
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read required source: " ++ text(error))
+    if ((data["get"]("schema") != EXPECTED_SCHEMA) or (data["get"]("version") != 1)) {
+        make _ := fail("unexpected catalogue schema or version")
+    }
+    if ((data["get"]("operating_system") != "Duck") or (data["get"]("language") != "Reaper")) {
+        make _ := fail("OS/language identity must be Duck / Reaper")
+    }
+    if ((data["get"]("count") != EXPECTED_COUNT) or (data["get"]("maturity") != "specified")) {
+        make _ := fail("declared count or maturity is incorrect")
+    }
+    if (not ("No native program provider" in data["get"]("execution_boundary", ""))) {
+        make _ := fail("fail-closed execution boundary is missing")
+    }
+    make programs := data["get"]("programs")
+    if ((not isinstance(programs, list)) or (len(programs) != EXPECTED_COUNT)) {
+        make _ := fail("expected exactly " ++ text(EXPECTED_COUNT) ++ " programme records")
+    }
+    make expected_ids := "[f'DUCK-SYS-{index:03d}' for index in range(1, EXPECTED_COUNT + 1)]"
+    make ids := "[item.get('id') for item in programs]"
+    if (ids != expected_ids) {
+        make _ := fail("IDs must be contiguous DUCK-SYS-001 through DUCK-SYS-563")
+    }
+    make names := "[item.get('name') for item in programs]"
+    if (len(set(names)) != EXPECTED_COUNT) {
+        make _ := fail("program names are not unique")
+    }
+    each item in programs {
+        if ((not isinstance(item["get"]("name"), str)) or (not re["fullmatch"]("[a-z0-9]+(?:-[a-z0-9]+)*", item["name"]))) {
+            make _ := fail("invalid program name on " ++ text(item["get"]("id")))
+        }
+        if (not (item["get"]("category") in EXPECTED_CATEGORIES)) {
+            make _ := fail("unknown category on " ++ text(item["id"]))
+        }
+        if (not (item["get"]("effect") in EXPECTED_EFFECTS)) {
+            make _ := fail("unknown effect on " ++ text(item["id"]))
+        }
+        if (item["get"]("maturity") != "specified") {
+            make _ := fail("unexpected maturity promotion on " ++ text(item["id"]))
+        }
+        if (item["get"]("allowed_profiles") != ["hosted", "simulator"]) {
+            make _ := fail("unexpected runtime profile set on " ++ text(item["id"]))
+        }
+        each field in ["summary", "capability", "adapter"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field]["strip"]())) {
+                make _ := fail("missing " ++ text(field) ++ " on " ++ text(item["id"]))
+            }
+        }
+    }
+    make totals := Counter("(item['category'] for item in programs)")
+    make declared := "{item['id']: item['count'] for item in data.get('categories', [])}"
+    if ((set(declared) != EXPECTED_CATEGORIES) or any("(declared[key] != totals[key] for key in EXPECTED_CATEGORIES)")) {
+        make _ := fail("declared category counts do not match records")
+    }
+    if (sum(totals["values"]()) != EXPECTED_COUNT) {
+        make _ := fail("category counts do not sum to 563")
+    }
+    make reaper := content["reaper"]
+    if (not ("DUCK_SYSTEM_PROGRAM_COUNT := 563" in reaper)) {
+        make _ := fail("Reaper source is missing the fixed catalogue count")
+    }
+    if (reaper["count"]("[\"DUCK-SYS-") != EXPECTED_COUNT) {
+        make _ := fail("Reaper source does not contain all 563 records")
+    }
+    make wrappers := re["findall"]("^export craft duck_sys_\\d{3}\\(", reaper, re["MULTILINE"])
+    if (len(wrappers) != EXPECTED_COUNT) {
+        make _ := fail("Reaper source must export 563 named entry points")
+    }
+    if (not ("yield [\"DENY\", \"provider-not-integrated\"" in reaper)) {
+        make _ := fail("Reaper admission must fail closed")
+    }
+    if (not ("#define DAK_SYSTEM_PROGRAM_COUNT 563U" in content["header"])) {
+        make _ := fail("native ABI count is not 563")
+    }
+    if ((not ("dak_system_program_admit" in content["source"])) or (not ("DAK_SYSTEM_PROGRAM_NOT_INTEGRATED" in content["source"]))) {
+        make _ := fail("native admission implementation is missing")
+    }
+    if (not ("test_admission_fails_closed_until_integrated" in content["tests"])) {
+        make _ := fail("native fail-closed regression coverage is missing")
+    }
+    if ((not ("dak_system_program_catalog" in content["cmake"])) or (not ("dak-system-program-catalog" in content["cmake"]))) {
+        make _ := fail("CMake library/test target is not registered")
+    }
+    emit "Valid Duck system-program catalogue: " ++ text(EXPECTED_COUNT) ++ " unique Reaper entry points."
+    each category in sorted(totals) {
+        emit "  " ++ text(category) ++ ": " ++ text(totals[category])
+    }
+    emit "Maturity: specified; native dispatch remains disabled until providers are integrated."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

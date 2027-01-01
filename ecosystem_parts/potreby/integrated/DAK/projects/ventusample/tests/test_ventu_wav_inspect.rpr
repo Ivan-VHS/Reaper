@@ -1,0 +1,83 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tests/test_ventu_wav_inspect.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import wave
+# py-import: from ventu_wav_inspect import _decode_pcm, compare_reports, inspect_wav
+craft write_wav(path, samples, channels, width, rate) {
+    # py-with: wave.open(str(path), 'wb')
+    make _ := wav["setnchannels"](channels)
+    make _ := wav["setsampwidth"](width)
+    make _ := wav["setframerate"](rate)
+    make payload := bytearray()
+    each frame in samples {
+        each value in frame {
+            make _ := payload["extend"](int(value)["to_bytes"](width, "little", (width != 1)))
+        }
+    }
+    make _ := wav["writeframes"](bytes(payload))
+}
+
+# class VentuWavInspectTests(unittest.TestCase)
+craft VentuWavInspectTests__test_pcm16_decoding_handles_negative_full_scale(self) {
+    make values := _decode_pcm("b'\\x00\\x80\\xff\\x7f'", 2)
+    make _ := self["assertEqual"](values[0], (-1.0))
+    make _ := self["assertGreater"](values[1], 0.99)
+}
+
+craft VentuWavInspectTests__test_pcm24_sign_extension(self) {
+    make _ := self["assertEqual"](_decode_pcm("b'\\x00\\x00\\x80'", 3), [(-1.0)])
+}
+
+craft VentuWavInspectTests__test_stereo_meter_reports_correlation_mid_side_and_mono_peak(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "stereo.wav")
+    make _ := write_wav(path, [[8192, 8192], [(-8192), (-8192)], [4096, 4096], [0, 0]])
+    make before := path["read_bytes"]()
+    make report := inspect_wav(path)
+    make _ := self["assertEqual"](report["schema"], "ventusample.meter-report.v2")
+    make _ := self["assertEqual"](report["frames"], 4)
+    make _ := self["assertEqual"](report["stereo"]["correlation"], 1.0)
+    make _ := self["assertIsNone"](report["stereo"]["side_to_mid_db"])
+    make _ := self["assertEqual"](report["stereo"]["mono_fold_down_peak_dbfs"], report["channels_report"][0]["peak_dbfs"])
+    make _ := self["assertEqual"](path["read_bytes"](), before)
+    make _ := json["dumps"](report)
+}
+
+craft VentuWavInspectTests__test_antiphase_stereo_reports_negative_correlation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "phase.wav")
+    make _ := write_wav(path, [[8192, (-8192)], [(-8192), 8192], [4096, (-4096)], [0, 0]])
+    make report := inspect_wav(path)
+    make _ := self["assertEqual"](report["stereo"]["correlation"], (-1.0))
+    make _ := self["assertIsNone"](report["stereo"]["mono_fold_down_peak_dbfs"])
+}
+
+craft VentuWavInspectTests__test_compare_reports_channel_deltas_and_format_warnings(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make reference_path := (Path(directory) / "reference.wav")
+    make candidate_path := (Path(directory) / "candidate.wav")
+    make _ := write_wav(reference_path, [[4096, 4096], [(-4096), (-4096)]])
+    make _ := write_wav(candidate_path, [[8192, 8192], [(-8192), (-8192)]])
+    make comparison := compare_reports(inspect_wav(reference_path), inspect_wav(candidate_path))
+    make _ := self["assertTrue"](comparison["format_compatible"])
+    make _ := self["assertEqual"](comparison["channel_deltas"][0]["rms_delta_db"], 6.02)
+    make _ := self["assertEqual"](comparison["frame_delta"], 0)
+}
+
+craft VentuWavInspectTests__test_rejects_non_wav_content(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "bad.wav")
+    make _ := path["write_bytes"](("b'not a wav file'" * 10))
+    # py-with: self.assertRaises(wave.Error)
+    make _ := inspect_wav(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

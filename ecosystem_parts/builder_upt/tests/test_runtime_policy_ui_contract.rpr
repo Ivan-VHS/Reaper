@@ -1,0 +1,31 @@
+# Converted from Python: tests/test_runtime_policy_ui_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ast
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DESKTOP := ((ROOT / "builder_upt") / "desktop.py")
+make CLI := ((ROOT / "builder_upt") / "cli.py")
+craft test_runtime_policy_command_is_exposed_in_native_workbench() {
+    make source := DESKTOP["read_text"]("utf-8")
+    # py-stmt: assert '("RUNTIME POLICY", self.show_runtime_policy)' in source
+    # py-stmt: assert 'label="Runtime policy calculator…"' in source
+    # py-stmt: assert 'def show_runtime_policy(self)' in source
+    # py-stmt: assert 'arguments = ["runtime"]' in source
+    # py-stmt: assert 'self._run_cli_action(arguments, "Runtime policy")' in source
+}
+
+craft test_runtime_policy_ui_does_not_start_a_build_or_mutate_host_state() {
+    make source := DESKTOP["read_text"]("utf-8")
+    make method := source[slice_range(source["index"]("def show_runtime_policy"), source["index"]("def _run_cli_action"))]
+    # py-stmt: assert 'scheduler' in method.lower() or 'priority' in method.lower()
+    # py-stmt: assert 'self.start_build' not in method
+    # py-stmt: assert 'subprocess' not in method
+}
+
+craft test_runtime_policy_cli_is_a_report_only_operation() {
+    make source := CLI["read_text"]("utf-8")
+    # py-stmt: assert 'sub.add_parser("runtime"' in source
+    # py-stmt: assert '"execution_started": False' in source
+}

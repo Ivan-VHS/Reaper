@@ -1,0 +1,627 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/desktop/native_ui.py
+# Target language: Reaper (.rpr)
+
+# Tk-based native user-space maintenance window for DAK Desktop.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import queue
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from typing import Any, Callable
+# py-import: from .service import DesktopService, move_desktop_items_to_inbox
+# py-import: from .reaper import ReaperIntegrationError, ReaperWorkbench
+make COLORS := {"background": "#080808", "deepest": "#040404", "surface": "#111111", "raised": "#1A1A1A", "panel": "#262626", "text": "#FFFFFF", "body": "#E6E6DF", "soft_text": "#F5F3E6", "muted": "#B8B8B8", "quiet": "#888888", "disabled": "#5E5E5E", "accent": "#FFD400", "accent_hover": "#FFF066", "accent_strong": "#E6B800", "accent_shadow": "#B38600", "accent_subtle": "#5C4400", "accent_text": "#080808", "warning": "#FFC42E", "danger": "#FF473A", "success": "#8CE63C", "success_surface": "#2E5918", "info": "#5CE1E6", "link": "#3B82F6", "sapphire": "#16294A", "cool_surface": "#1F2633", "border": "#3A3A3A", "selection": "#5C4400"}
+make REAPER_APPLICATION_IDS := ["telemetry_guard", "log_sieve", "game_tuner", "table_cleaner", "api_gateway", "secret_patrol", "latency_probe", "dag_runner", "span_indexer", "ledger_reconcile", "driver_manifest", "most_build", "text_shield", "physics_bench", "bf_vm"]
+# class DesktopWindow
+craft DesktopWindow____init__(self, root) {
+    # py-assign: self.root = root
+    vary _tmp_assign := root
+    # py-assign: self.service = DesktopService()
+    change _tmp_assign := DesktopService()
+    # py-ann: self.report: dict[str, Any] = {}
+    # py-assign: self.reaper = ReaperWorkbench()
+    change _tmp_assign := ReaperWorkbench()
+    # py-ann: self.reaper_source: Path | None = None
+    # py-ann: self.jora_request: Path | None = None
+    # py-ann: self.jora_output: Path | None = None
+    # py-ann: self.jora_build_button: ttk.Button | None = None
+    # py-ann: self._reaper_queue: queue.Queue[tuple[str, dict[str, Any] | None, str | None]] = queue.Queue()
+    # py-assign: self._reaper_busy = False
+    change _tmp_assign := false
+    # py-ann: self._reaper_studio_process: subprocess.Popen[str] | None = None
+    make _ := root["title"]("DAK Desktop — обслуживание рабочего пространства")
+    make _ := root["geometry"]("1040x700")
+    make _ := root["minsize"](820, 560)
+    make _ := root["configure"](COLORS["background"])
+    make _ := self["_style"]()
+    make _ := self["_build"]()
+    make _ := self["root"]["after"](100, self["_poll_reaper_queue"])
+}
+
+craft DesktopWindow___style(self) {
+    make style := ttk["Style"](self["root"])
+    # py-try
+    make _ := style["theme_use"]("clam")
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"]("TFrame", COLORS["background"])
+    make _ := style["configure"]("TLabel", COLORS["background"], COLORS["text"], ["Segoe UI", 10])
+    make _ := style["configure"]("Muted.TLabel", COLORS["muted"])
+    make _ := style["configure"]("Title.TLabel", COLORS["accent"], ["Segoe UI Semibold", 20])
+    make _ := style["configure"]("TButton", [12, 8], COLORS["raised"], COLORS["text"], COLORS["border"])
+    make _ := style["map"]("TButton", [["active", COLORS["accent"]]], [["active", COLORS["accent_text"]]])
+    make _ := style["configure"]("Accent.TButton", [14, 9], COLORS["accent"], COLORS["accent_text"], ["Segoe UI Semibold", 10])
+    make _ := style["configure"]("TNotebook", COLORS["background"], 0)
+    make _ := style["configure"]("TNotebook.Tab", [16, 9], COLORS["raised"], COLORS["text"])
+    make _ := style["map"]("TNotebook.Tab", [["selected", COLORS["accent"]]], [["selected", COLORS["accent_text"]]])
+    make _ := style["configure"]("Treeview", COLORS["surface"], COLORS["surface"], COLORS["text"], 28)
+    make _ := style["configure"]("Treeview.Heading", COLORS["raised"], COLORS["accent"])
+    make _ := style["map"]("Treeview", [["selected", COLORS["selection"]]], [["selected", COLORS["text"]]])
+    make _ := style["configure"]("Success.TLabel", COLORS["success"])
+    make _ := style["configure"]("Warning.TLabel", COLORS["warning"])
+    make _ := style["configure"]("Danger.TLabel", COLORS["danger"])
+    make _ := style["configure"]("Info.TLabel", COLORS["info"])
+    make _ := style["configure"]("Link.TLabel", COLORS["link"])
+    make _ := style["configure"]("Disabled.TLabel", COLORS["disabled"])
+}
+
+craft DesktopWindow___build(self) {
+    make header := ttk["Frame"](self["root"], [22, 18, 22, 12])
+    make _ := header["pack"]("x")
+    make _ := ttk["Label"](header, "DAK DESKTOP", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](header, "Нативное обслуживание рабочего пространства · только пользовательские данные", "Muted.TLabel")["pack"]("w", [4, 0])
+    make tabs := ttk["Notebook"](self["root"])
+    make _ := tabs["pack"]("both", true, 20, [4, 20])
+    # py-assign: overview, clean, startup, processes, rules, reaper_tab = [ttk.Frame(tabs, padding=18) for _ in range(6)]
+    vary _tmp_assign := "[ttk.Frame(tabs, padding=18) for _ in range(6)]"
+    make overview := _tmp_assign[0]
+    make clean := _tmp_assign[1]
+    make startup := _tmp_assign[2]
+    make processes := _tmp_assign[3]
+    make rules := _tmp_assign[4]
+    make reaper_tab := _tmp_assign[5]
+    each _item in zip([overview, clean, startup, processes, rules, reaper_tab], ["Обзор", "Рабочий стол", "Автозагрузка", "Процессы", "Правила", "Reaper"]) {
+        make _ := tabs["add"](tab, title)
+    }
+    # py-assign: self.overview = tk.Text(overview, wrap='word', bg=COLORS['surface'], fg=COLORS['text'], insertbackground=COLORS['accent'], relief='flat', padx=18, pady=16, font=('Segoe UI', 11), state='disabled')
+    change _tmp_assign := tk["Text"](overview, "word", COLORS["surface"], COLORS["text"], COLORS["accent"], "flat", 18, 16, ["Segoe UI", 11], "disabled")
+    make _ := self["overview"]["pack"]("both", true)
+    make actions := ttk["Frame"](overview)
+    make _ := actions["pack"]("x", [12, 0])
+    make _ := ttk["Button"](actions, "Обновить диагностику", "Accent.TButton", self["refresh"])["pack"]("left")
+    make _ := ttk["Button"](actions, "Открыть папку рабочего стола", self["open_desktop"])["pack"]("left", 8)
+    make _ := ttk["Label"](clean, "Файлы рабочего стола", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](clean, "Выберите обычные файлы и перенесите их в ~/Inbox. Папки и ссылки не перемещаются.", "Muted.TLabel")["pack"]("w", [4, 12])
+    # py-assign: self.desktop_tree = ttk.Treeview(clean, columns=('kind', 'size', 'note'), show='tree headings', selectmode='extended')
+    change _tmp_assign := ttk["Treeview"](clean, ["kind", "size", "note"], "tree headings", "extended")
+    make _ := self["desktop_tree"]["heading"]("#0", "Имя")
+    each _item in [["kind", "Тип", 100], ["size", "Размер", 120], ["note", "Проверка", 280]] {
+        make _ := self["desktop_tree"]["heading"](key, label)
+        make _ := self["desktop_tree"]["column"](key, width, "w")
+    }
+    make _ := self["desktop_tree"]["column"]("#0", 330)
+    make _ := self["desktop_tree"]["pack"]("both", true)
+    make clean_actions := ttk["Frame"](clean)
+    make _ := clean_actions["pack"]("x", [12, 0])
+    make _ := ttk["Button"](clean_actions, "Перенести выбранное в Inbox", "Accent.TButton", self["move_selected"])["pack"]("left")
+    make _ := ttk["Button"](clean_actions, "Обновить", self["refresh"])["pack"]("left", 8)
+    make _ := ttk["Label"](startup, "Пользовательская автозагрузка", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](startup, "Записи не удаляются: файлы переносятся в резервную папку, значения HKCU Run сохраняются для восстановления.", "Muted.TLabel", 850)["pack"]("w", [4, 12])
+    # py-assign: self.startup_tree = ttk.Treeview(startup, columns=('state', 'source'), show='tree headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](startup, ["state", "source"], "tree headings", "browse")
+    make _ := self["startup_tree"]["heading"]("#0", "Элемент")
+    make _ := self["startup_tree"]["column"]("#0", 360)
+    make _ := self["startup_tree"]["heading"]("state", "Состояние")
+    make _ := self["startup_tree"]["column"]("state", 120)
+    make _ := self["startup_tree"]["heading"]("source", "Источник")
+    make _ := self["startup_tree"]["column"]("source", 240)
+    make _ := self["startup_tree"]["pack"]("both", true)
+    make startup_actions := ttk["Frame"](startup)
+    make _ := startup_actions["pack"]("x", [12, 0])
+    make _ := ttk["Button"](startup_actions, "Отключить выбранное", "Accent.TButton", "lambda: self.change_startup(False)")["pack"]("left")
+    make _ := ttk["Button"](startup_actions, "Восстановить выбранное", "lambda: self.change_startup(True)")["pack"]("left", 8)
+    make _ := ttk["Button"](startup_actions, "Обновить", self["refresh"])["pack"]("left")
+    make _ := ttk["Label"](processes, "Наблюдение за ресурсами", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](processes, "Локальный диагностический снимок. DAK не завершает процессы и не меняет их приоритеты.", "Muted.TLabel")["pack"]("w", [4, 12])
+    # py-assign: self.process_tree = ttk.Treeview(processes, columns=('pid', 'memory', 'cpu'), show='tree headings')
+    change _tmp_assign := ttk["Treeview"](processes, ["pid", "memory", "cpu"], "tree headings")
+    make _ := self["desktop_tree"]["tag_configure"]("safe", COLORS["success"])
+    make _ := self["desktop_tree"]["tag_configure"]("warning", COLORS["warning"])
+    make _ := self["desktop_tree"]["tag_configure"]("blocked", COLORS["disabled"])
+    make _ := self["startup_tree"]["tag_configure"]("enabled", COLORS["success"])
+    make _ := self["startup_tree"]["tag_configure"]("disabled", COLORS["muted"])
+    make _ := self["process_tree"]["tag_configure"]("process", COLORS["info"])
+    make _ := self["process_tree"]["heading"]("#0", "Процесс")
+    make _ := self["process_tree"]["column"]("#0", 360)
+    each _item in [["pid", "PID", 100], ["memory", "Память", 150], ["cpu", "CPU", 100]] {
+        make _ := self["process_tree"]["heading"](key, label)
+        make _ := self["process_tree"]["column"](key, width)
+    }
+    make _ := self["process_tree"]["pack"]("both", true)
+    make _ := ttk["Button"](processes, "Обновить процессы", "Accent.TButton", self["refresh"])["pack"]("w", [12, 0])
+    make _ := ttk["Label"](rules, "Правила DAK Desktop", "Title.TLabel")["pack"]("w")
+    make statements := ["Рабочий стол — временная зона: ориентир не более 10 элементов.", "Файлы переносятся в Inbox, а не удаляются.", "Автозагрузка ограничена текущим пользователем.", "Перед отключением запись сохраняется для обратного восстановления.", "Аудит не запускает неизвестные программы и не читает содержимое документов.", "Очистка кэша, изменение системных служб и управление ядром не выполняются этим модулем.", "Виртуальные рабочие столы и системное управление окнами потребуют native compositor DAK."]
+    each statement in statements {
+        make row := ttk["Frame"](rules)
+        make _ := row["pack"]("x", [0, 12])
+        make _ := ttk["Label"](row, "•", COLORS["accent"])["pack"]("left", [0, 10])
+        make _ := ttk["Label"](row, statement, 820, "left")["pack"]("left", "x", true)
+    }
+    make _ := self["_build_reaper_tab"](reaper_tab)
+    make _ := self["refresh"]()
+}
+
+craft DesktopWindow___build_reaper_tab(self, tab) {
+    make _ := ttk["Label"](tab, "REAPER WORKBENCH", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](tab, "Нативная интеграция системного языка Reaper. DAK использует закреплённый исходный checkout и запускает его CLI отдельным процессом.", "Muted.TLabel", 850, "left")["pack"]("w", [4, 12])
+    # py-assign: self.reaper_status = tk.StringVar(value='Проверка исходного checkout…')
+    vary _tmp_assign := tk["StringVar"]("Проверка исходного checkout…")
+    # py-assign: self.reaper_location = tk.StringVar(value='Репозиторий ещё не обнаружен')
+    change _tmp_assign := tk["StringVar"]("Репозиторий ещё не обнаружен")
+    # py-assign: self.reaper_selected = tk.StringVar(value='Исходный файл не выбран')
+    change _tmp_assign := tk["StringVar"]("Исходный файл не выбран")
+    # py-assign: self.reaper_app_id = tk.StringVar(value='telemetry_guard')
+    change _tmp_assign := tk["StringVar"]("telemetry_guard")
+    # py-ann: self.reaper_app_input: Path | None = None
+    # py-ann: self.reaper_app_output: Path | None = None
+    # py-assign: self.reaper_app_input_label = tk.StringVar(value='JSON-вход не выбран')
+    change _tmp_assign := tk["StringVar"]("JSON-вход не выбран")
+    # py-assign: self.reaper_app_output_label = tk.StringVar(value='JSON-выход: показать результат в окне')
+    change _tmp_assign := tk["StringVar"]("JSON-выход: показать результат в окне")
+    make status_panel := ttk["Frame"](tab, 12)
+    make _ := status_panel["pack"]("x", [0, 10])
+    make _ := ttk["Label"](status_panel, self["reaper_status"], "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](status_panel, self["reaper_location"], "Muted.TLabel", 850)["pack"]("w", [4, 0])
+    make _ := ttk["Label"](tab, self["reaper_selected"], "Muted.TLabel", 850)["pack"]("w", [0, 8])
+    make actions := ttk["Frame"](tab)
+    make _ := actions["pack"]("x", [0, 10])
+    make _ := ttk["Button"](actions, "Обновить статус", self["_refresh_reaper_status"])["pack"]("left")
+    make _ := ttk["Button"](actions, "Открыть Reaper Studio", "Accent.TButton", self["_open_reaper_studio"])["pack"]("left", 8)
+    make _ := ttk["Button"](actions, "Выбрать .rpr", self["_choose_reaper_source"])["pack"]("left", 8)
+    make _ := ttk["Button"](actions, "Проверить", self["_check_reaper_source"])["pack"]("left")
+    make _ := ttk["Button"](actions, "Проверить типы", self["_typecheck_reaper_source"])["pack"]("left", 8)
+    make jora_panel := ttk["LabelFrame"](tab, "JORA · ФАБРИКА ПРИЛОЖЕНИЙ", 12)
+    make _ := jora_panel["pack"]("x", [0, 10])
+    make _ := ttk["Label"](jora_panel, "Откройте JSON-запрос, экспортированный из Mora, задайте новый каталог проекта и соберите Reaper-каркас.", "Muted.TLabel", 850, "left")["pack"]("w", [0, 8])
+    make request_row := ttk["Frame"](jora_panel)
+    make _ := request_row["pack"]("x", [0, 6])
+    make _ := ttk["Label"](request_row, "Запрос Jora", 16)["pack"]("left")
+    # py-assign: self.jora_request_text = tk.StringVar(value='JSON-запрос не выбран')
+    change _tmp_assign := tk["StringVar"]("JSON-запрос не выбран")
+    make _ := ttk["Label"](request_row, self["jora_request_text"], "Muted.TLabel")["pack"]("left", "x", true)
+    make _ := ttk["Button"](request_row, "Выбрать JSON", self["_choose_jora_request"])["pack"]("right")
+    make output_row := ttk["Frame"](jora_panel)
+    make _ := output_row["pack"]("x", [0, 8])
+    make _ := ttk["Label"](output_row, "Новый проект", 16)["pack"]("left")
+    # py-assign: self.jora_output_text = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    make _ := ttk["Entry"](output_row, self["jora_output_text"])["pack"]("left", "x", true)
+    make _ := ttk["Button"](output_row, "Папка…", self["_choose_jora_output"])["pack"]("right", [8, 0])
+    # py-assign: self.jora_build_button = ttk.Button(jora_panel, text='Собрать приложение', style='Accent.TButton', command=self._build_jora_app)
+    change _tmp_assign := ttk["Button"](jora_panel, "Собрать приложение", "Accent.TButton", self["_build_jora_app"])
+    make _ := self["jora_build_button"]["pack"]("w")
+    make _ := ttk["Label"](jora_panel, "Результат — статически проверенный проектный каркас. Установка и запуск приложения не выполняются.", "Muted.TLabel", 850)["pack"]("w", [7, 0])
+    make _ := ttk["Label"](tab, "Результаты проверки · JSON / диагностика", "Muted.TLabel")["pack"]("w", [2, 5])
+    # py-assign: self.reaper_output = ScrolledText(tab, height=15, wrap='word', bg=COLORS['surface'], fg=COLORS['text'], insertbackground=COLORS['accent'], relief='flat', padx=12, pady=10, font=('Cascadia Code', 9), state='disabled')
+    change _tmp_assign := ScrolledText(tab, 15, "word", COLORS["surface"], COLORS["text"], COLORS["accent"], "flat", 12, 10, ["Cascadia Code", 9], "disabled")
+    make _ := self["reaper_output"]["pack"]("both", true)
+    make _ := self["_refresh_reaper_status"]()
+}
+
+craft DesktopWindow___append_reaper_output(self, value) {
+    make _ := self["reaper_output"]["configure"]("normal")
+    make _ := self["reaper_output"]["insert"]("end", (value["rstrip"]() + "\n"))
+    make _ := self["reaper_output"]["see"]("end")
+    make _ := self["reaper_output"]["configure"]("disabled")
+}
+
+craft DesktopWindow___refresh_reaper_status(self) {
+    make state := self["reaper"]["inspect"]()
+    if (not state["available"]) {
+        make _ := self["reaper_status"]["set"]("REAPER · checkout не найден")
+        make _ := self["reaper_location"]["set"](state["message"])
+        if (self["jora_build_button"] != nothing) {
+            make _ := self["jora_build_button"]["state"](["disabled"])
+        }
+        make _ := self["_append_reaper_output"](state["message"])
+        yield nothing
+    }
+    make capabilities := state["capabilities"]
+    make labels := {"reference_runtime": "reference runtime", "cli": "CLI", "native_studio": "native Studio", "static_typecheck": "static type analysis", "native_aot_subset": "experimental native AOT", "jora_app_factory": "Jora application factory"}
+    make available := ", "["join"]("(labels[item] for item in capabilities if item in labels)")
+    make _ := self["reaper_status"]["set"]("REAPER · доступен")
+    make _ := self["reaper_location"]["set"](text(state["repository"]) ++ " · " ++ text(available))
+    make suite_available := ("application_suite" in capabilities)
+    make _ := self["reaper_app_combo"]["configure"](pick(suite_available, "readonly", "disabled"))
+    make _ := self["reaper_app_input_button"]["configure"](pick(suite_available, "normal", "disabled"))
+    make _ := self["reaper_app_output_button"]["configure"](pick(suite_available, "normal", "disabled"))
+    make _ := self["reaper_app_run_button"]["configure"](pick(suite_available, "normal", "disabled"))
+    make _ := self["_append_reaper_output"]("Reaper integration ready")
+    make _ := self["_append_reaper_output"](json["dumps"](state, false, 2))
+    if (self["jora_build_button"] != nothing) {
+        if ("jora_app_factory" in state["capabilities"]) {
+            make _ := self["jora_build_button"]["state"](["!disabled"])
+        } else {
+            make _ := self["jora_build_button"]["state"](["disabled"])
+        }
+    }
+}
+
+craft DesktopWindow___choose_jora_request(self) {
+    make filename := filedialog["askopenfilename"](self["root"], "Выбрать запрос приложения Jora", [["Jora request", "*.json"], ["JSON", "*.json"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-assign: self.jora_request = Path(filename)
+    vary _tmp_assign := Path(filename)
+    make _ := self["jora_request_text"]["set"](str(self["jora_request"]))
+}
+
+craft DesktopWindow___choose_jora_output(self) {
+    make folder := filedialog["askdirectory"](self["root"], "Выбрать родительскую папку нового приложения", true)
+    if (not folder) {
+        yield nothing
+    }
+    # py-assign: self.jora_output = Path(folder) / 'Jora'
+    vary _tmp_assign := (Path(folder) / "Jora")
+    make _ := self["jora_output_text"]["set"](str(self["jora_output"]))
+}
+
+craft DesktopWindow___build_jora_app(self) {
+    if self["_reaper_busy"] {
+        make _ := messagebox["showinfo"]("Jora", "Предыдущая задача Reaper ещё выполняется.", self["root"])
+        yield nothing
+    }
+    vary request_value := self["jora_request_text"]["get"]()["strip"]()
+    vary output_value := self["jora_output_text"]["get"]()["strip"]()
+    if (not request_value) {
+        make _ := self["_choose_jora_request"]()
+        change request_value := self["jora_request_text"]["get"]()["strip"]()
+    }
+    if (not request_value) {
+        yield nothing
+    }
+    if (not output_value) {
+        make _ := self["_choose_jora_output"]()
+        change output_value := self["jora_output_text"]["get"]()["strip"]()
+    }
+    if (not output_value) {
+        yield nothing
+    }
+    make request_path := Path(request_value)
+    make output_path := Path(output_value)
+    # py-assign: self._reaper_busy = True
+    vary _tmp_assign := true
+    make _ := self["reaper_status"]["set"]("JORA · генерация приложения…")
+    craft worker() {
+        # py-try
+        make result := self["reaper"]["jora_build"](request_path, output_path)
+        make _ := self["_reaper_queue"]["put"](["Jora · сборка", result, nothing])
+        # py-except (OSError, ValueError, RuntimeError, ReaperIntegrationError)
+        make _ := self["_reaper_queue"]["put"](["Jora · сборка", nothing, str(error)])
+        # py-except Exception
+        make _ := self["_reaper_queue"]["put"](["Jora · сборка", nothing, text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](worker, "dak-jora-build", true)["start"]()
+}
+
+craft DesktopWindow___choose_reaper_source(self) {
+    make filename := filedialog["askopenfilename"](self["root"], "Выбрать исходный файл Reaper", [["Reaper source", "*.rpr *.most"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-assign: self.reaper_source = Path(filename)
+    vary _tmp_assign := Path(filename)
+    make _ := self["reaper_selected"]["set"](str(self["reaper_source"]))
+}
+
+craft DesktopWindow___choose_reaper_app_input(self) {
+    make filename := filedialog["askopenfilename"](self["root"], "Выбрать JSON-вход приложения", [["JSON", "*.json"], ["All files", "*.*"]])
+    if filename {
+        # py-assign: self.reaper_app_input = Path(filename)
+        vary _tmp_assign := Path(filename)
+        make _ := self["reaper_app_input_label"]["set"](str(self["reaper_app_input"]))
+    }
+}
+
+craft DesktopWindow___choose_reaper_app_output(self) {
+    make filename := filedialog["asksaveasfilename"](self["root"], "Сохранить JSON-результат", ".json", [["JSON", "*.json"]])
+    if filename {
+        # py-assign: self.reaper_app_output = Path(filename)
+        vary _tmp_assign := Path(filename)
+        make _ := self["reaper_app_output_label"]["set"](("JSON-выход: " + str(self["reaper_app_output"])))
+    }
+}
+
+craft DesktopWindow___run_reaper_application(self) {
+    if self["_reaper_busy"] {
+        make _ := messagebox["showinfo"]("Reaper", "Предыдущая операция ещё выполняется.", self["root"])
+        yield nothing
+    }
+    if (self["reaper_app_input"] == nothing) {
+        make _ := self["_choose_reaper_app_input"]()
+        if (self["reaper_app_input"] == nothing) {
+            yield nothing
+        }
+    }
+    make app_id := self["reaper_app_id"]["get"]()
+    make source := self["reaper_app_input"]
+    make destination := self["reaper_app_output"]
+    # py-assign: self._reaper_busy = True
+    vary _tmp_assign := true
+    make _ := self["reaper_status"]["set"]("REAPER · " ++ text(app_id) ++ "…")
+    craft worker() {
+        # py-try
+        make result := self["reaper"]["run_app"](app_id, source, destination)
+        make _ := self["_reaper_queue"]["put"](["Приложение " ++ text(app_id), result, nothing])
+        # py-except (OSError, ValueError, RuntimeError, ReaperIntegrationError)
+        make _ := self["_reaper_queue"]["put"](["Приложение " ++ text(app_id), nothing, str(error)])
+        # py-except Exception
+        make _ := self["_reaper_queue"]["put"](["Приложение " ++ text(app_id), nothing, text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](worker, "dak-reaper-application", true)["start"]()
+}
+
+craft DesktopWindow___start_reaper_task(self, label, operation) {
+    if self["_reaper_busy"] {
+        make _ := messagebox["showinfo"]("Reaper", "Предыдущая проверка ещё выполняется.", self["root"])
+        yield nothing
+    }
+    if (needs_source and (self["reaper_source"] == nothing)) {
+        make _ := self["_choose_reaper_source"]()
+        if (self["reaper_source"] == nothing) {
+            yield nothing
+        }
+    }
+    make source := self["reaper_source"]
+    # py-assign: self._reaper_busy = True
+    vary _tmp_assign := true
+    make _ := self["reaper_status"]["set"]("REAPER · " ++ text(label) ++ "…")
+    craft worker() {
+        # py-try
+        make result := operation(source)
+        make _ := self["_reaper_queue"]["put"]([label, result, nothing])
+        # py-except (OSError, ValueError, RuntimeError, ReaperIntegrationError)
+        make _ := self["_reaper_queue"]["put"]([label, nothing, str(error)])
+        # py-except Exception
+        make _ := self["_reaper_queue"]["put"]([label, nothing, text(type(error)["__name__"]) ++ ": " ++ text(error)])
+    }
+
+    make _ := threading["Thread"](worker, "dak-reaper-check", true)["start"]()
+}
+
+craft DesktopWindow___check_reaper_source(self) {
+    make _ := self["_start_reaper_task"]("Проверка", "lambda source: self.reaper.check(source)")
+}
+
+craft DesktopWindow___typecheck_reaper_source(self) {
+    make _ := self["_start_reaper_task"]("Анализ типов", "lambda source: self.reaper.typecheck(source)")
+}
+
+craft DesktopWindow___inspect_reaper_modules(self) {
+    make _ := self["_start_reaper_task"]("Граф модулей", "lambda source: self.reaper.module_graph(source)")
+}
+
+craft DesktopWindow___run_reaper_source(self) {
+    if (self["reaper_source"] == nothing) {
+        make _ := self["_choose_reaper_source"]()
+        if (self["reaper_source"] == nothing) {
+            yield nothing
+        }
+    }
+    make approved := messagebox["askyesno"]("Запуск программы Reaper", "Будет выполнен выбранный локальный исходный файл. Интерпретатор применяет лимиты шагов, коллекций, текста и управляемой памяти, но это не системная песочница DAK. Native FFI не включается. Продолжить?", self["root"])
+    if (not approved) {
+        yield nothing
+    }
+    make _ := self["_start_reaper_task"]("Запуск", "lambda source: self.reaper.run(source)")
+}
+
+craft DesktopWindow___build_reaper_native(self) {
+    if (self["reaper_source"] == nothing) {
+        make _ := self["_choose_reaper_source"]()
+        if (self["reaper_source"] == nothing) {
+            yield nothing
+        }
+    }
+    make default_name := pick((sys["platform"] == "win32"), "reaper-program.exe", "reaper-program")
+    make filename := filedialog["asksaveasfilename"](self["root"], "Сохранить native executable", default_name, pick((sys["platform"] == "win32"), ".exe", ""), [["Native executable", pick((sys["platform"] == "win32"), "*.exe", "*")]])
+    if (not filename) {
+        yield nothing
+    }
+    make destination := Path(filename)
+    if (destination["exists"]() and (not messagebox["askyesno"]("Перезапись файла", "Файл уже существует. Перезаписать " ++ text(destination["name"]) ++ "?", self["root"]))) {
+        yield nothing
+    }
+    make approved := messagebox["askyesno"]("Экспериментальная native AOT-сборка", "Reaper проверит поддерживаемое подмножество и запустит выбранный C17-компилятор для создания host executable. Полученный файл автоматически запускаться не будет. Продолжить?", self["root"])
+    if (not approved) {
+        yield nothing
+    }
+    make _ := self["_start_reaper_task"]("Native AOT", "lambda source: self.reaper.native_build(source, destination)")
+}
+
+craft DesktopWindow___inspect_reaper_toolchain(self) {
+    make _ := self["_start_reaper_task"]("Инвентаризация toolchain", "lambda _source: self.reaper.toolchain_inventory()", false)
+}
+
+craft DesktopWindow___poll_reaper_queue(self) {
+    # py-try
+    while true {
+        # py-assign: label, result, error = self._reaper_queue.get_nowait()
+        vary _tmp_assign := self["_reaper_queue"]["get_nowait"]()
+        make label := _tmp_assign[0]
+        make result := _tmp_assign[1]
+        make error := _tmp_assign[2]
+        # py-assign: self._reaper_busy = False
+        vary _tmp_assign := false
+        if error {
+            make _ := self["reaper_status"]["set"]("REAPER · " ++ text(label) ++ ": ошибка")
+            make _ := self["_append_reaper_output"](text(label) ++ " failed: " ++ text(error))
+            continue
+        }
+        # py-stmt: assert result is not None
+        make state := pick(result["ok"], "успешно", "ошибка (" ++ text(result["exit_code"]) ++ ")")
+        make _ := self["reaper_status"]["set"]("REAPER · " ++ text(label) ++ ": " ++ text(state))
+        make payload := result["get"]("result")
+        make rendered := pick((payload != nothing), json["dumps"](payload, false, 2), result["get"]("stdout", ""))
+        if rendered {
+            make _ := self["_append_reaper_output"](rendered)
+        }
+        if result["get"]("stderr") {
+            make _ := self["_append_reaper_output"](("STDERR:\n" + result["stderr"]))
+        }
+        if result["get"]("truncated") {
+            make _ := self["_append_reaper_output"]("OUTPUT TRUNCATED · each process stream is limited to 1,000,000 bytes")
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    # py-try
+    if self["root"]["winfo_exists"]() {
+        make _ := self["root"]["after"](100, self["_poll_reaper_queue"])
+    }
+    # py-except tk.TclError
+    yield nothing
+}
+
+craft DesktopWindow___open_reaper_studio(self) {
+    # py-try
+    make state := self["reaper"]["inspect"]()
+    if ((not state["available"]) or (not ("native_studio" in state["capabilities"]))) {
+        # py-stmt: raise ReaperIntegrationError('Reaper Studio is unavailable. Initialize the Reaper source checkout first.')
+    }
+    make process := self["reaper"]["open_studio"]()
+    # py-except (OSError, ValueError, RuntimeError, ReaperIntegrationError)
+    make _ := messagebox["showerror"]("Reaper Studio", str(error), self["root"])
+    yield nothing
+    # py-assign: self._reaper_studio_process = process
+    vary _tmp_assign := process
+    make _ := self["reaper_status"]["set"]("REAPER · Studio запущена")
+    make _ := self["_append_reaper_output"]("Reaper Studio started as a separate user-space process.")
+}
+
+# @staticmethod
+craft DesktopWindow___bytes(value) {
+    if (value == nothing) {
+        yield "нет данных"
+    }
+    vary amount := float(value)
+    each unit in ["Б", "КБ", "МБ", "ГБ", "ТБ"] {
+        if ((amount < 1024) or (unit == "ТБ")) {
+            yield text(amount) ++ " " ++ text(unit)
+        }
+        change amount := (amount / 1024)
+    }
+    yield "нет данных"
+}
+
+craft DesktopWindow__refresh(self) {
+    # py-assign: self.report = self.service.audit()
+    vary _tmp_assign := self["service"]["audit"]()
+    # py-assign: desktop, startup, resources = (self.report['desktop'], self.report['startup'], self.report['resources'])
+    change _tmp_assign := [self["report"]["desktop"], self["report"]["startup"], self["report"]["resources"]]
+    make desktop := _tmp_assign[0]
+    make startup := _tmp_assign[1]
+    make resources := _tmp_assign[2]
+    make lines := ["СВОДКА РАБОЧЕГО ПРОСТРАНСТВА", "", "Элементов на рабочем столе: " ++ text(desktop["count"]) ++ " (ориентир: до 10)", "Активных записей автозагрузки: " ++ text(startup["count"]), "Платформа: " ++ text(resources["platform"]) ++ " · " ++ text(resources["architecture"]), "Занято памяти: " ++ text(pick((resources["memory_used_percent"] != nothing), resources["memory_used_percent"], "нет данных")) ++ "%", "Доступно памяти: " ++ text(self["_bytes"](resources["memory_available_bytes"])), "Загрузка CPU: " ++ text(pick((resources["cpu_percent"] != nothing), resources["cpu_percent"], "нет данных")) ++ "%", "", "РЕКОМЕНДАЦИИ"]
+    make _ := lines["extend"]("('• ' + item['title'] + ' — ' + item['detail'] for item in self.report['recommendations'])")
+    if (not self["report"]["recommendations"]) {
+        make _ := lines["append"]("• Существенных замечаний по базовым проверкам нет.")
+    }
+    make _ := lines["extend"](["", "Диагностика только читает данные. Перемещение и изменение автозагрузки выполняются отдельно после подтверждения.", "Удалено файлов: 0 · Завершено процессов: 0 · Системные настройки не изменялись."])
+    make _ := self["overview"]["configure"]("normal")
+    make _ := self["overview"]["delete"]("1.0", "end")
+    make _ := self["overview"]["insert"]("1.0", "\n"["join"](lines))
+    make _ := self["overview"]["configure"]("disabled")
+    each tree in [self["desktop_tree"], self["startup_tree"], self["process_tree"]] {
+        each item in tree["get_children"]() {
+            make _ := tree["delete"](item)
+        }
+    }
+    each item in desktop["items"] {
+        make note := pick(item["looks_temporary"], "Проверьте имя", pick(item["safe_to_move"], "Можно перенести", "Не перемещается"))
+        vary tag := pick(item["looks_temporary"], "warning", pick(item["safe_to_move"], "safe", "blocked"))
+        make _ := self["desktop_tree"]["insert"]("", "end", item["name"], item["name"], [item["kind"], self["_bytes"](item["size_bytes"]), note], [tag])
+    }
+    each entry in startup["entries"] {
+        make label := pick(entry["enabled"], "Включено", "Отключено")
+        make source := pick((entry["source"] == "user_registry_run"), "Реестр HKCU Run", "Папка автозагрузки")
+        vary tag := pick(entry["enabled"], "enabled", "disabled")
+        make _ := self["startup_tree"]["insert"]("", "end", entry["id"], entry["name"], [label, source], [tag])
+    }
+    each process in resources["top_processes"] {
+        make cpu := pick((process["cpu_percent"] == nothing), "—", text(process["cpu_percent"]) ++ "%")
+        make _ := self["process_tree"]["insert"]("", "end", process["name"], [process["pid"], self["_bytes"](process["memory_bytes"]), cpu], ["process"])
+    }
+}
+
+craft DesktopWindow__move_selected(self) {
+    make names := list(self["desktop_tree"]["selection"]())
+    if (not names) {
+        make _ := messagebox["showinfo"]("DAK Desktop", "Сначала выберите файлы.", self["root"])
+        yield nothing
+    }
+    if (not messagebox["askyesno"]("Подтверждение", "Перенести " ++ text(len(names)) ++ " файлов в Inbox? Они не будут удалены или перезаписаны.", self["root"])) {
+        yield nothing
+    }
+    # py-try
+    make result := move_desktop_items_to_inbox(names)
+    # py-except (OSError, ValueError)
+    make _ := messagebox["showerror"]("DAK Desktop", str(error), self["root"])
+    yield nothing
+    make _ := messagebox["showinfo"]("DAK Desktop", "Перемещено: " ++ text(len(result["moved"])) ++ "\nОтклонено: " ++ text(len(result["rejected"])), self["root"])
+    make _ := self["refresh"]()
+}
+
+craft DesktopWindow__change_startup(self, enabled) {
+    make selected := self["startup_tree"]["selection"]()
+    if (not selected) {
+        make _ := messagebox["showinfo"]("Автозагрузка", "Выберите запись.", self["root"])
+        yield nothing
+    }
+    make verb := pick(enabled, "восстановить", "отключить")
+    if (not messagebox["askyesno"]("Автозагрузка", "Подтвердить действие: " ++ text(verb) ++ " запись текущего пользователя?", self["root"])) {
+        yield nothing
+    }
+    # py-try
+    make _ := self["service"]["startup"]["set_enabled"](selected[0], enabled)
+    # py-except (OSError, ValueError, RuntimeError, FileExistsError)
+    make _ := messagebox["showerror"]("Автозагрузка", str(error), self["root"])
+    yield nothing
+    make _ := self["refresh"]()
+    make _ := messagebox["showinfo"]("Автозагрузка", "Изменение выполнено. Запись можно восстановить в DAK Desktop.", self["root"])
+}
+
+craft DesktopWindow__open_desktop(self) {
+    make path := self["report"]["get"]("desktop", {})["get"]("path", "")
+    # py-try
+    if (sys["platform"] == "win32") {
+        make _ := os["startfile"](path)
+    } else {
+        if (sys["platform"] == "darwin") {
+            make _ := subprocess["Popen"](["open", path], false)
+        } else {
+            make _ := subprocess["Popen"](["xdg-open", path], false)
+        }
+    }
+    # py-except OSError
+    make _ := messagebox["showerror"]("DAK Desktop", str(error), self["root"])
+}
+
+craft run_native_desktop() {
+    # py-try
+    make root := tk["Tk"]()
+    # py-except tk.TclError
+    # py-stmt: raise RuntimeError(f'Не удалось открыть GUI: {error}. Проверьте Tk и наличие графического сеанса.') from error
+    make _ := DesktopWindow(root)
+    make _ := root["mainloop"]()
+    yield 0
+}

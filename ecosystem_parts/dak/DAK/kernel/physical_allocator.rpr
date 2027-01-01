@@ -1,0 +1,127 @@
+# Reaper policy for physical-frame ownership and bitmap allocator metadata.
+# Actual frame reservation, zeroing, bitmap mutation and page release are native.
+
+import "memory.rpr" as memory
+
+export craft allocator_descriptor_valid(descriptor) {
+    # [page_size, total_pages, free_pages, bitmap_words, bitmap_bytes, initialized].
+    when size(descriptor) != 6 { yield false }
+    when descriptor[0] != 4096 { yield false }
+    when descriptor[1] <= 0 or descriptor[2] < 0 or descriptor[2] > descriptor[1] {
+        yield false
+    }
+    make expected_words := (descriptor[1] + 63) // 64
+    when descriptor[3] != expected_words or descriptor[4] != expected_words * 8 {
+        yield false
+    }
+    yield descriptor[5] == true or descriptor[5] == false
+}
+
+export craft frame_address_valid(physical_address, physical_limit) {
+    when physical_address < 4096 or physical_limit <= 4096 {
+        yield false
+    }
+    when physical_address % 4096 != 0 or physical_address > physical_limit {
+        yield false
+    }
+    yield 4096 <= physical_limit - physical_address
+}
+
+export craft usable_region_contains(regions, physical_address, physical_limit) {
+    when not frame_address_valid(physical_address, physical_limit) {
+        yield false
+    }
+    each region in regions {
+        when size(region) == 4 and region[2] == 1 and
+            region[0] >= 0 and region[1] >= 4096 and
+            region[0] <= 9223372036854775807 - region[1] {
+            make region_end := region[0] + region[1]
+            when physical_address >= region[0] and
+                physical_address <= region_end - 4096 {
+                yield true
+            }
+        }
+    }
+    yield false
+}
+
+export craft usable_range_contains(regions, physical_address, page_count, physical_limit) {
+    when page_count <= 0 or page_count > 2251799813685247 {
+        yield false
+    }
+    when not frame_address_valid(physical_address, physical_limit) {
+        yield false
+    }
+    make requested_bytes := page_count * 4096
+    when requested_bytes > physical_limit - physical_address {
+        yield false
+    }
+    each region in regions {
+        when size(region) == 4 and region[2] == 1 and
+            region[0] >= 0 and region[1] >= 4096 and
+            region[0] <= 9223372036854775807 - region[1] {
+            make region_end := region[0] + region[1]
+            when physical_address >= region[0] and physical_address <= region_end {
+                when requested_bytes <= region_end - physical_address {
+                    yield true
+                }
+            }
+        }
+    }
+    yield false
+}
+
+export craft frame_allocation_decision(descriptor, requested_pages, candidate_page, regions, physical_limit) {
+    when not allocator_descriptor_valid(descriptor) or not descriptor[5] {
+        yield "deny-allocator-not-initialized"
+    }
+    when requested_pages <= 0 or requested_pages > descriptor[1] {
+        yield "deny-invalid-page-count"
+    }
+    when descriptor[2] < requested_pages {
+        yield "deny-out-of-physical-memory"
+    }
+    when not usable_range_contains(regions, candidate_page, requested_pages, physical_limit) {
+        yield "deny-frame-range-not-fully-usable"
+    }
+    yield "admit-frame-allocation-policy-only"
+}
+
+export craft frame_release_decision(physical_address, allocator_owns_frame, reserved, reference_count, pinned, release_authorized) {
+    when physical_address < 4096 or physical_address % 4096 != 0 {
+        yield "deny-invalid-frame-address"
+    }
+    when not allocator_owns_frame { yield "deny-frame-not-owned" }
+    when reserved { yield "deny-reserved-frame" }
+    when reference_count <= 0 { yield "deny-invalid-reference-count" }
+    when pinned { yield "deny-frame-pinned-by-device-or-kernel" }
+    when not release_authorized { yield "deny-release-authority" }
+    when reference_count > 1 { yield "decrement-reference-policy-only" }
+    yield "release-frame-policy-only"
+}
+
+export craft bitmap_update_decision(descriptor, word_index, bit_index, currently_allocated, operation) {
+    when not allocator_descriptor_valid(descriptor) or not descriptor[5] {
+        yield "deny-invalid-allocator"
+    }
+    when word_index < 0 or word_index >= descriptor[3] {
+        yield "deny-bitmap-word-out-of-range"
+    }
+    when bit_index < 0 or bit_index > 63 {
+        yield "deny-bitmap-bit-out-of-range"
+    }
+    when operation != "allocate" and operation != "release" {
+        yield "deny-invalid-bitmap-operation"
+    }
+    when operation == "allocate" and currently_allocated {
+        yield "deny-double-allocation"
+    }
+    when operation == "release" and not currently_allocated {
+        yield "deny-double-free"
+    }
+    yield "admit-bitmap-transition-policy-only"
+}
+
+export craft memory_range_contract(base, bytes, limit, alignment) {
+    yield memory["region_fits"](base, bytes, limit, alignment)
+}

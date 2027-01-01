@@ -1,0 +1,100 @@
+# Converted from Python: integrated/DAK/tests/test_potreby_preview.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from html.parser import HTMLParser
+# py-import: from pathlib import Path
+# py-import: import unittest
+make REPO_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PREVIEW_DIR := (((REPO_ROOT / "apps") / "potreby") / "preview")
+# class PreviewDocumentParser(HTMLParser)
+craft PreviewDocumentParser____init__(self) {
+    make _ := super()["__init__"](true)
+    # py-ann: self.local_assets: list[str] = []
+    # py-ann: self.mode_buttons: set[str] = set()
+    # py-assign: self.title_text = ''
+    vary _tmp_assign := ""
+    # py-assign: self._inside_title = False
+    change _tmp_assign := false
+    # py-ann: self.tags: set[str] = set()
+}
+
+craft PreviewDocumentParser__handle_starttag(self, tag, attrs) {
+    make values := dict(attrs)
+    make _ := self["tags"]["add"](tag)
+    if (tag == "title") {
+        # py-assign: self._inside_title = True
+        vary _tmp_assign := true
+    }
+    if ((tag in ["script", "img"]) and values["get"]("src")) {
+        make _ := self["local_assets"]["append"]((values["src"] or ""))
+    }
+    if ((tag == "link") and (values["get"]("rel") == "stylesheet") and values["get"]("href")) {
+        make _ := self["local_assets"]["append"]((values["href"] or ""))
+    }
+    if ((tag == "button") and values["get"]("data-mode")) {
+        make _ := self["mode_buttons"]["add"]((values["data-mode"] or ""))
+    }
+}
+
+craft PreviewDocumentParser__handle_endtag(self, tag) {
+    if (tag == "title") {
+        # py-assign: self._inside_title = False
+        vary _tmp_assign := false
+    }
+}
+
+craft PreviewDocumentParser__handle_data(self, data) {
+    if self["_inside_title"] {
+        # py-aug: self.title_text += data
+    }
+}
+
+# class PotrebyPreviewTests(unittest.TestCase)
+craft PotrebyPreviewTests__test_document_and_local_assets_are_present(self) {
+    make html_path := (PREVIEW_DIR / "index.html")
+    make _ := self["assertTrue"](html_path["is_file"](), "showcase index.html is missing")
+    make parser := PreviewDocumentParser()
+    make _ := parser["feed"](html_path["read_text"]("utf-8"))
+    make _ := self["assertIn"]("Potreby", parser["title_text"])
+    make _ := self["assertTrue"](["main", "header", "footer", "button"]["issubset"](parser["tags"]))
+    make _ := self["assertEqual"](parser["mode_buttons"], ["arcade", "versus", "dojo"])
+    each asset_ref in parser["local_assets"] {
+        make _ := self["assertFalse"](asset_ref["startswith"](["http://", "https://", "//"]), "showcase must not load remote assets: " ++ text(asset_ref))
+        make asset_path := (PREVIEW_DIR / asset_ref)["resolve"]()
+        make _ := self["assertTrue"](asset_path["is_relative_to"](REPO_ROOT["resolve"]()), "asset escapes repository: " ++ text(asset_ref))
+        make _ := self["assertTrue"](asset_path["is_file"](), "missing local asset: " ++ text(asset_ref))
+    }
+}
+
+craft PotrebyPreviewTests__test_current_nonhuman_roster_is_visible_by_callsign_only(self) {
+    make html := (PREVIEW_DIR / "index.html")["read_text"]("utf-8")
+    make upper := html["upper"]()
+    make _ := self["assertIn"]("AXIS-7", upper)
+    make _ := self["assertIn"]("LOOM-3", upper)
+    make _ := self["assertNotIn"]("IVAN", upper)
+    make _ := self["assertNotIn"]("MORA", upper)
+    make _ := self["assertIn"]("ENGINE NOT CONNECTED", upper)
+}
+
+craft PotrebyPreviewTests__test_preview_is_responsive_and_respects_reduced_motion(self) {
+    make css := (PREVIEW_DIR / "preview.css")["read_text"]("utf-8")
+    make _ := self["assertIn"]("@media (max-width: 900px)", css)
+    make _ := self["assertIn"]("@media (max-width: 620px)", css)
+    make _ := self["assertIn"]("@media (prefers-reduced-motion: reduce)", css)
+    make _ := self["assertNotIn"]("@import", css)
+    make _ := self["assertNotIn"]("https://", css)
+}
+
+craft PotrebyPreviewTests__test_showcase_controls_do_not_claim_to_run_combat(self) {
+    make script := (PREVIEW_DIR / "preview.js")["read_text"]("utf-8")
+    make readme := (PREVIEW_DIR / "README.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("does not launch or advance a match", script)
+    make _ := self["assertIn"]("combat state", script)
+    make _ := self["assertIn"]("not a playable match", readme["lower"]())
+    make _ := self["assertIn"]("combat core", readme["lower"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,8 @@
+# Converted from Python: source-portfolio/Reaper/reaper/imageforge/__init__.py
+# Target language: Reaper (.rpr)
+
+# Reaper's local AI image generation runtime.
+# py-import: from .engine import ImageForge, ImageForgeError, ImageRequest, ImageResult
+# py-import: from .models import ModelSpec, discover_models
+make __all__ := ["ImageForge", "ImageForgeError", "ImageRequest", "ImageResult", "ModelSpec", "discover_models"]
+make __version__ := "1.0.0"

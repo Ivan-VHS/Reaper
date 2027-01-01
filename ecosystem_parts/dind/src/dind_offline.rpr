@@ -1,0 +1,72 @@
+# DIND offline inference contract. Execution is provided by tools/dind_offline_inference.py.
+# Reaper remains the source of model intent, deterministic seed and job metadata.
+
+export craft offline_inference_policy() {
+    yield {
+        "schema": "dind.offline_policy.v1",
+        "network": "disabled",
+        "telemetry": false,
+        "cloud_providers": false,
+        "api_keys": false,
+        "captcha": false,
+        "model_weights": "local_only",
+        "model_catalog": "sha256_pinned",
+        "comfyui_transport": "loopback_only",
+        "external_dns": "blocked",
+        "automatic_model_downloads": false,
+        "execution": "local_host_runtime"
+    }
+}
+
+export craft offline_policy_valid(policy) {
+    when kind(policy) != "map" { yield false }
+    when policy["network"] != "disabled" or policy["telemetry"] != false { yield false }
+    when policy["cloud_providers"] != false or policy["api_keys"] != false or policy["captcha"] != false { yield false }
+    when policy["model_weights"] != "local_only" or policy["automatic_model_downloads"] != false { yield false }
+    yield true
+}
+
+export craft local_model_record_valid(model) {
+    when kind(model) != "map" { yield false }
+    when kind(model["id"]) != "text" or length(trim(model["id"])) == 0 { yield false }
+    when kind(model["path"]) != "text" or length(trim(model["path"])) == 0 { yield false }
+    when kind(model["sha256"]) != "text" or length(model["sha256"]) != 64 { yield false }
+    when kind(model["format"]) != "text" { yield false }
+    when model["format"] != "onnx" and model["format"] != "gguf" and model["format"] != "safetensors" and model["format"] != "mlx" { yield false }
+    when kind(model["quantization"]) != "text" { yield false }
+    when model["quantization"] != "unknown" and model["quantization"] != "fp32" and model["quantization"] != "fp16" and model["quantization"] != "bf16" and model["quantization"] != "fp8" and model["quantization"] != "int8" and model["quantization"] != "int4" and model["quantization"] != "nf4" and model["quantization"] != "q4_0" and model["quantization"] != "q4_1" and model["quantization"] != "q4_k" and model["quantization"] != "q5_0" and model["quantization"] != "q5_1" and model["quantization"] != "q5_k" and model["quantization"] != "q8_0" { yield false }
+    when kind(model["backend"]) != "text" { yield false }
+    when model["backend"] != "auto" and model["backend"] != "cpu" and model["backend"] != "cuda" and model["backend"] != "tensorrt" and model["backend"] != "directml" and model["backend"] != "rocm" and model["backend"] != "vulkan" and model["backend"] != "mlx" { yield false }
+    yield true
+}
+
+export craft local_inference_operation_valid(operation) {
+    yield operation == "onnx.infer" or operation == "gguf.generate" or operation == "mlx.generate" or operation == "comfyui.local_workflow" or operation == "safetensors.inspect"
+}
+
+export craft build_offline_inference_job(operation, model_id, input_assets, seed, options) {
+    when not offline_policy_valid(offline_inference_policy()) { yield ["error", "DIND-OFF-0001", "Offline policy failed validation."] }
+    when not local_inference_operation_valid(operation) { yield ["error", "DIND-OFF-0002", "Operation is not registered as a local inference operation."] }
+    when kind(model_id) != "text" or length(trim(model_id)) == 0 { yield ["error", "DIND-OFF-0003", "A local catalog model ID is required."] }
+    when kind(input_assets) != "list" { yield ["error", "DIND-OFF-0004", "Input assets must be a local asset list."] }
+    when kind(seed) != "number" or seed < 0 or seed % 1 != 0 { yield ["error", "DIND-OFF-0005", "Deterministic seed must be a non-negative integer."] }
+    when kind(options) != "map" { yield ["error", "DIND-OFF-0006", "Operation options must be a map."] }
+    each asset in input_assets {
+        when kind(asset) != "text" or length(trim(asset)) == 0 { yield ["error", "DIND-OFF-0007", "Every input asset must be a non-empty local project-relative path."] }
+        when contains(asset, "://") or contains(asset, ":\\") or starts_with(asset, "/") or starts_with(asset, "\\\\") or contains(asset, "..") { yield ["error", "DIND-OFF-0008", "Remote, absolute and traversal paths are forbidden."] }
+    }
+    yield ["ok", {
+        "schema": "dind.offline_inference_job.v1",
+        "operation": operation,
+        "model_id": model_id,
+        "input_assets": input_assets,
+        "seed": seed,
+        "options": options,
+        "policy": offline_inference_policy(),
+        "execution": "local_only",
+        "state": "prepared_not_executed",
+        "requires_network": false,
+        "requires_api_key": false,
+        "telemetry": false
+    }]
+}

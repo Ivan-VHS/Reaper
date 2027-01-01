@@ -1,0 +1,39 @@
+# Converted from Swift: integrated/DAK/native-boot-evidence/Tests/DAKBootEvidenceSwiftTests/BootEvidenceTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import DAKBootEvidenceSwift
+
+# swift: final class BootEvidenceTests: XCTestCase {
+    craft testRecognizesExactStage1Marker() {
+        # swift: XCTAssertEqual(
+            # swift: BootEvidence.inspect(serialLog: "firmware ready\r\nDAK_BOOT_OK stage=1\r\n"),
+            # swift: .stage1Marker
+        # swift: )
+    }
+
+    craft testDoesNotPromoteLaterStagesOrLookalikes() {
+        # swift: XCTAssertEqual(
+            # swift: BootEvidence.inspect(serialLog: "DAK_BOOT_OK stage=2"),
+            # swift: .malformedMarker(line: 1, text: "DAK_BOOT_OK stage=2")
+        # swift: )
+    }
+
+    craft testDuplicateMarkerIsReported() {
+        # swift: XCTAssertEqual(
+            # swift: BootEvidence.inspect(serialLog: "DAK_BOOT_OK stage=1\nDAK_BOOT_OK stage=1"),
+            # swift: .duplicateStage1Markers(count: 2)
+        # swift: )
+    }
+
+    craft testMissingMarkerIsNotSuccess() {
+        # swift: XCTAssertEqual(BootEvidence.inspect(serialLog: "Limine loaded\nDAK kernel started?"), .noMarker)
+    }
+
+    craft testMalformedMarkerUsesPhysicalLineNumberAfterBlankLines() {
+        # swift: XCTAssertEqual(
+            # swift: BootEvidence.inspect(serialLog: "\n\nDAK_BOOT_OK stage=2"),
+            # swift: .malformedMarker(line: 3, text: "DAK_BOOT_OK stage=2")
+        # swift: )
+    }
+}

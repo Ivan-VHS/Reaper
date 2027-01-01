@@ -1,0 +1,229 @@
+# Converted from Python: integrated/DAK/design-system/type-foundry/build_foundry.py
+# Target language: Reaper (.rpr)
+
+# Build the 133 IVHS humanist font cuts from an OFL-licensed Noto Sans master.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from fontTools.ttLib import TTFont
+# py-import: from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+# py-import: from fontTools.ttLib.tables.ttProgram import Program
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make DEFAULT_SOURCE := Path("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf")
+make ROOTS := ["Mora", "Kestrel", "Luma", "Vetra", "Kairo", "Serein", "Auric", "Nivra", "Solen", "Elara", "Bruma", "Orin", "Vireo", "Aven", "Cinder", "Noven", "Axiom", "Velin", "Rune"]
+make CUTS := [["Sans", "balanced humanist interface cut", "core"], ["Text", "compact reading cut with calm rhythm", "text"], ["UI", "small-size optimized interface cut", "ui"], ["Display", "wide expressive headline cut", "display"], ["Mono", "fixed-cell technical cut for code and data", "mono"], ["Compact", "dense-space control and navigation cut", "compact"], ["Wide", "open tracking and spacious display cut", "wide"]]
+craft catalog() {
+    make out := []
+    each _item in enumerate(ROOTS) {
+        make rw := (((ri % 7) - 3) * 0.008)
+        make rs := ((((ri * 5) % 9) - 4) * 0.006)
+        make rh := (1 + ((((ri * 3) % 7) - 3) * 0.006))
+        each _item in CUTS {
+            if (role == "core") {
+                # py-assign: width, shear, height, bow = (1 + rw, rs, rh, (ri % 5 - 2) * 0.002)
+                vary _tmp_assign := [(1 + rw), rs, rh, (((ri % 5) - 2) * 0.002)]
+                make width := _tmp_assign[0]
+                make shear := _tmp_assign[1]
+                make height := _tmp_assign[2]
+                make bow := _tmp_assign[3]
+            } else {
+                if (role == "text") {
+                    # py-assign: width, shear, height, bow = (0.955 + rw, rs * 0.5, 1.015 + (ri % 3 - 1) * 0.004, (ri % 7 - 3) * 0.002)
+                    vary _tmp_assign := [(0.955 + rw), (rs * 0.5), (1.015 + (((ri % 3) - 1) * 0.004)), (((ri % 7) - 3) * 0.002)]
+                    make width := _tmp_assign[0]
+                    make shear := _tmp_assign[1]
+                    make height := _tmp_assign[2]
+                    make bow := _tmp_assign[3]
+                } else {
+                    if (role == "ui") {
+                        # py-assign: width, shear, height, bow = (0.985 + rw, rs * 0.35, 1.035 + ri % 4 * 0.003, (ri % 4 - 1.5) * 0.0015)
+                        vary _tmp_assign := [(0.985 + rw), (rs * 0.35), (1.035 + ((ri % 4) * 0.003)), (((ri % 4) - 1.5) * 0.0015)]
+                        make width := _tmp_assign[0]
+                        make shear := _tmp_assign[1]
+                        make height := _tmp_assign[2]
+                        make bow := _tmp_assign[3]
+                    } else {
+                        if (role == "display") {
+                            # py-assign: width, shear, height, bow = (1.075 + rw, rs + 0.025, 1.02 + (ri % 3 - 1) * 0.008, (ri % 5 - 2) * 0.004)
+                            vary _tmp_assign := [(1.075 + rw), (rs + 0.025), (1.02 + (((ri % 3) - 1) * 0.008)), (((ri % 5) - 2) * 0.004)]
+                            make width := _tmp_assign[0]
+                            make shear := _tmp_assign[1]
+                            make height := _tmp_assign[2]
+                            make bow := _tmp_assign[3]
+                        } else {
+                            if (role == "mono") {
+                                # py-assign: width, shear, height, bow = (1 + rw * 0.25, 0, 1 + (ri % 3 - 1) * 0.004, 0)
+                                vary _tmp_assign := [(1 + (rw * 0.25)), 0, (1 + (((ri % 3) - 1) * 0.004)), 0]
+                                make width := _tmp_assign[0]
+                                make shear := _tmp_assign[1]
+                                make height := _tmp_assign[2]
+                                make bow := _tmp_assign[3]
+                            } else {
+                                if (role == "compact") {
+                                    # py-assign: width, shear, height, bow = (0.84 + rw * 0.5, rs * 0.25, 1 + (ri % 5 - 2) * 0.004, (ri % 3 - 1) * 0.001)
+                                    vary _tmp_assign := [(0.84 + (rw * 0.5)), (rs * 0.25), (1 + (((ri % 5) - 2) * 0.004)), (((ri % 3) - 1) * 0.001)]
+                                    make width := _tmp_assign[0]
+                                    make shear := _tmp_assign[1]
+                                    make height := _tmp_assign[2]
+                                    make bow := _tmp_assign[3]
+                                } else {
+                                    # py-assign: width, shear, height, bow = (1.15 + rw, rs + 0.012, 0.99 + (ri % 4 - 1.5) * 0.005, (ri % 7 - 3) * 0.003)
+                                    vary _tmp_assign := [(1.15 + rw), (rs + 0.012), (0.99 + (((ri % 4) - 1.5) * 0.005)), (((ri % 7) - 3) * 0.003)]
+                                    make width := _tmp_assign[0]
+                                    make shear := _tmp_assign[1]
+                                    make height := _tmp_assign[2]
+                                    make bow := _tmp_assign[3]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            make number := (len(out) + 1)
+            make stem := "ivhs-" ++ text(number) ++ "-" ++ text(root["lower"]()) ++ "-" ++ text(suffix["lower"]())
+            make _ := out["append"]({"id": "IVHS-" ++ text(number), "family": text(root) ++ " " ++ text(suffix), "file": (stem + ".woff2"), "ttf_file": (stem + ".ttf"), "description": description, "role": role, "width": round(width, 4), "shear": round(shear, 4), "height": round(height, 4), "bow": round(bow, 4), "license": "OFL-1.1 derivative of Noto Sans"})
+        }
+    }
+    yield out
+}
+
+craft set_name(font, name_id, value) {
+    make _ := font["name"]["setName"](value, name_id, 3, 1, 1033)
+    make _ := font["name"]["setName"](value, name_id, 1, 0, 0)
+}
+
+craft make_one(source, target, spec) {
+    vary font := TTFont(str(source), true, false)
+    if ("fvar" in font) {
+        # py-import: from fontTools.varLib.instancer import instantiateVariableFont
+        make defaults := "{axis.axisTag: axis.defaultValue for axis in font['fvar'].axes}"
+        change font := instantiateVariableFont(font, defaults, true, true)
+    }
+    if (not ("glyf" in font)) {
+        # py-stmt: raise RuntimeError('The source must be a TrueType glyf font.')
+    }
+    make glyf := font["glyf"]
+    make upm := font["head"]["unitsPerEm"]
+    # py-assign: width, shear, height, bow = (spec[key] for key in ('width', 'shear', 'height', 'bow'))
+    vary _tmp_assign := "(spec[key] for key in ('width', 'shear', 'height', 'bow'))"
+    make width := _tmp_assign[0]
+    make shear := _tmp_assign[1]
+    make height := _tmp_assign[2]
+    make bow := _tmp_assign[3]
+    make mono := (spec["role"] == "mono")
+    make cell := round((upm * 0.62))
+    make space_width := round((upm * 0.34))
+    each glyph_name in font["getGlyphOrder"]() {
+        make glyph := glyf[glyph_name]
+        # py-try
+        # py-assign: coords, end_points, flags = glyph.getCoordinates(glyf)
+        change _tmp_assign := glyph["getCoordinates"](glyf)
+        make coords := _tmp_assign[0]
+        make end_points := _tmp_assign[1]
+        make flags := _tmp_assign[2]
+        # py-except Exception
+        continue
+        if len(coords) {
+            make points := []
+            each _item in coords {
+                make nx := (((width * x) + (shear * y)) + (((bow * (((y / upm) - 0.48) ** 3)) * upm) * 5.0))
+                make ny := (height * y)
+                make _ := points["append"]([round(nx), round(ny)])
+            }
+            # py-assign: glyph.coordinates = GlyphCoordinates(points)
+            change _tmp_assign := GlyphCoordinates(points)
+            # py-assign: glyph.endPtsOfContours = list(end_points)
+            change _tmp_assign := list(end_points)
+            # py-assign: glyph.flags = flags
+            change _tmp_assign := flags
+            # py-assign: glyph.numberOfContours = len(end_points)
+            change _tmp_assign := len(end_points)
+            # py-assign: glyph.components = []
+            change _tmp_assign := []
+            # py-assign: glyph.program = Program()
+            change _tmp_assign := Program()
+            make _ := glyph["program"]["fromBytecode"]([])
+            make _ := glyph["recalcBounds"](glyf)
+            if mono {
+                make shift := round((((cell - (glyph["xMax"] - glyph["xMin"])) / 2) - glyph["xMin"]))
+                make _ := glyph["coordinates"]["translate"]([shift, 0])
+                make _ := glyph["recalcBounds"](glyf)
+            }
+        }
+        # py-assign: old_advance, old_lsb = font['hmtx'].metrics[glyph_name]
+        change _tmp_assign := font["hmtx"]["metrics"][glyph_name]
+        make old_advance := _tmp_assign[0]
+        make old_lsb := _tmp_assign[1]
+        if mono {
+            vary advance := pick((glyph_name == "space"), space_width, pick((old_advance == 0), 0, cell))
+            vary lsb := 0
+        } else {
+            vary advance := round((old_advance * width))
+            vary lsb := round((old_lsb * width))
+        }
+        # py-assign: font['hmtx'].metrics[glyph_name] = (advance, lsb)
+        change _tmp_assign := [advance, lsb]
+    }
+    make advances := "[metrics[0] for metrics in font['hmtx'].metrics.values()]"
+    # py-assign: font['hhea'].advanceWidthMax = max(advances)
+    change _tmp_assign := max(advances)
+    # py-assign: font['OS/2'].xAvgCharWidth = round(sum(advances) / max(1, len(advances)))
+    change _tmp_assign := round((sum(advances) / max(1, len(advances))))
+    # py-assign: font['OS/2'].usWidthClass = 5 if mono else 4 if width < 0.94 else 6 if width > 1.08 else 5
+    change _tmp_assign := pick(mono, 5, pick((width < 0.94), 4, pick((width > 1.08), 6, 5)))
+    # py-assign: font['OS/2'].usWeightClass = 400
+    change _tmp_assign := 400
+    # py-aug: font['OS/2'].fsSelection &= ~(1 << 0)
+    # py-aug: font['OS/2'].fsSelection |= 1 << 6
+    # py-aug: font['head'].macStyle &= ~2
+    # py-assign: font['post'].italicAngle = 0
+    change _tmp_assign := 0
+    make family := spec["family"]
+    make postscript := re["sub"]("[^A-Za-z0-9-]", "", family["replace"](" ", "-"))
+    each _item in [[1, family], [2, "Regular"], [3, "IVHS Foundry 133 " ++ text(spec["id"])], [4, text(family) ++ " Regular"], [6, text(postscript) ++ "-Regular"], [16, family], [17, "Regular"]] {
+        make _ := set_name(font, name_id, value)
+    }
+    if ("DSIG" in font) {
+        # py-stmt: del font['DSIG']
+    }
+    make _ := target["parent"]["mkdir"](true, true)
+    # py-assign: font.flavor = None
+    change _tmp_assign := nothing
+    make _ := font["save"](str(target["with_suffix"](".ttf")))
+    # py-assign: font.flavor = 'woff2'
+    change _tmp_assign := "woff2"
+    make _ := font["save"](str(target))
+    make _ := font["close"]()
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Build 133 IVHS humanist font cuts.")
+    make _ := parser["add_argument"]("--source", Path, DEFAULT_SOURCE)
+    make _ := parser["add_argument"]("--output", Path, (ROOT / "generated"))
+    make _ := parser["add_argument"]("--limit", int, 133)
+    make _ := parser["add_argument"]("--start", int, 0)
+    make args := parser["parse_args"]()
+    if (not args["source"]["exists"]()) {
+        make _ := parser["error"]("Noto Sans source not found: " ++ text(args["source"]) ++ "; install fonts-noto-core or pass --source.")
+    }
+    make items := catalog()
+    make manifest := {"foundry": "IVHS Foundry 133", "count": 133, "master": "Noto Sans Regular", "license": "OFL-1.1", "fonts": items}
+    make _ := (ROOT / "font-catalog.json")["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    each spec in items[slice_range(args["start"], args["limit"])] {
+        make _ := make_one(args["source"], (args["output"] / spec["file"]), spec)
+    }
+    make css := []
+    each spec in items {
+        make _ := css["append"]("@font-face {\n  font-family: \"" ++ text(spec["family"]) ++ "\";\n  src: url(\"./generated/" ++ text(spec["file"]) ++ "\") format(\"woff2\");\n  font-style: normal; font-weight: 400; font-display: swap;\n}")
+    }
+    make _ := (ROOT / "ivhs-foundry-fonts.css")["write_text"](("\n\n"["join"](css) + "\n"), "utf-8")
+    emit "Built " ++ text((min(args["limit"], len(items)) - args["start"])) ++ " of 133 font cuts."
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

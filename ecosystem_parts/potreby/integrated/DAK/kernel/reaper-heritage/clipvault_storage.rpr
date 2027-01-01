@@ -1,0 +1,223 @@
+# ClipVault durable-storage protocol.
+# This module describes write ordering and crash recovery; a block/filesystem
+# adapter must perform the actual writes, flushes, atomic slot switch and readback.
+
+export craft clipvault_storage_limits() {
+    yield [4096, 65536, 1048576, 128, 2, 3]
+}
+
+export craft clipvault_volume_valid(volume) {
+    when size(volume) != 7 { yield false }
+    when volume[0] != "reaper.clipvault.volume.v1" or volume[1] <= 0 { yield false }
+    when volume[2] != true and volume[2] != false { yield false }
+    when volume[3] != true and volume[3] != false { yield false }
+    when volume[4] <= 0 or volume[5] < 0 or volume[5] > volume[4] { yield false }
+    yield volume[6] == "healthy" or volume[6] == "degraded" or volume[6] == "offline"
+}
+
+export craft clipvault_volume_write_admission(volume, payload_bytes) {
+    when not clipvault_volume_valid(volume) { yield ["DENY", "invalid-volume-descriptor"] }
+    when not volume[2] or not volume[3] or volume[6] != "healthy" {
+        yield ["READ_ONLY", "volume-not-writable-and-healthy"]
+    }
+    when payload_bytes < 1 or payload_bytes > 16384 { yield ["DENY", "payload-size-limit"] }
+    when payload_bytes > volume[5] { yield ["BACKPRESSURE", "insufficient-free-space"] }
+    yield ["ADMIT_POLICY_ONLY", volume[1], payload_bytes]
+}
+
+export craft clipvault_transaction_valid(tx) {
+    when size(tx) != 11 { yield false }
+    when size(tx[0]) == 0 or tx[1] <= 0 or size(tx[2]) == 0 { yield false }
+    when tx[3] <= 0 or size(tx[4]) == 0 or size(tx[5]) == 0 { yield false }
+    when tx[6] < 1 or tx[6] > 16384 or size(tx[7]) == 0 { yield false }
+    when tx[8] != "created" and tx[8] != "payload-written" and
+         tx[8] != "payload-flushed" and tx[8] != "prepare-flushed" and
+         tx[8] != "commit-flushed" and tx[8] != "aborted" { yield false }
+    when tx[9] != true and tx[9] != false { yield false }
+    when tx[8] == "commit-flushed" and not tx[9] { yield false }
+    yield tx[10] > 0
+}
+
+export craft clipvault_transaction_make(txid, sequence, clip_id, revision, operation, payload_ref, payload_bytes, digest, volume_generation) {
+    when size(txid) == 0 or sequence <= 0 or size(clip_id) == 0 { yield ["DENY", "invalid-transaction-identity"] }
+    when revision <= 0 or size(operation) == 0 or size(payload_ref) == 0 { yield ["DENY", "invalid-transaction-payload"] }
+    when payload_bytes < 1 or payload_bytes > 16384 or size(digest) == 0 { yield ["DENY", "payload-limit-or-digest"] }
+    when volume_generation <= 0 { yield ["DENY", "volume-generation-invalid"] }
+    yield ["OK", [txid, sequence, clip_id, revision, operation, payload_ref,
+        payload_bytes, digest, "created", false, volume_generation]]
+}
+
+export craft clipvault_transaction_transition_allowed(current, next) {
+    yield (current == "created" and next == "payload-written") or
+        (current == "payload-written" and next == "payload-flushed") or
+        (current == "payload-flushed" and next == "prepare-flushed") or
+        (current == "prepare-flushed" and next == "commit-flushed") or
+        (current == "created" and next == "aborted") or
+        (current == "payload-written" and next == "aborted") or
+        (current == "payload-flushed" and next == "aborted") or
+        (current == "prepare-flushed" and next == "aborted")
+}
+
+export craft clipvault_transaction_advance(tx, next, adapter_receipt) {
+    when not clipvault_transaction_valid(tx) { yield ["DENY", "transaction-invariant"] }
+    when size(adapter_receipt) != 5 { yield ["DENY", "adapter-receipt-shape"] }
+    when not clipvault_transaction_transition_allowed(tx[8], next) {
+        yield ["DENY", "illegal-transaction-transition", tx[8], next]
+    }
+    when adapter_receipt[0] != next or adapter_receipt[1] != tx[0] {
+        yield ["DENY", "adapter-receipt-identity"]
+    }
+    when adapter_receipt[2] != tx[10] or adapter_receipt[3] != tx[7] {
+        yield ["DENY", "adapter-volume-or-digest-mismatch"]
+    }
+    when next != "aborted" and not adapter_receipt[4] {
+        yield ["RETRY", "required-write-or-flush-not-confirmed", tx]
+    }
+    when next == "commit-flushed" and tx[8] != "prepare-flushed" {
+        yield ["DENY", "commit-before-prepared-record-flush"]
+    }
+    vary durable := false
+    when next == "commit-flushed" { change durable := true }
+    yield ["OK", [
+        tx[0], tx[1], tx[2], tx[3], tx[4], tx[5],
+        tx[6], tx[7], next, durable, tx[10]
+    ]]
+}
+
+export craft clipvault_commit_receipt(tx) {
+    when not clipvault_transaction_valid(tx) or tx[8] != "commit-flushed" or not tx[9] {
+        yield ["DENY", "transaction-not-durably-committed"]
+    }
+    yield ["OK", [
+        tx[1], tx[0], tx[2], tx[3], tx[4], tx[7],
+        tx[8], tx[9], tx[10]
+    ]]
+}
+
+export craft clipvault_journal_event_valid(event) {
+    when size(event) != 6 { yield false }
+    when event[0] <= 0 or size(event[1]) == 0 { yield false }
+    when event[2] != "payload-written" and event[2] != "payload-flushed" and
+         event[2] != "prepare-flushed" and event[2] != "commit-flushed" and
+         event[2] != "aborted" and event[2] != "checkpoint-flushed" { yield false }
+    when size(event[3]) == 0 or event[4] <= 0 { yield false }
+    when event[5] != true and event[5] != false { yield false }
+    when (event[2] == "payload-flushed" or event[2] == "prepare-flushed" or
+          event[2] == "commit-flushed" or event[2] == "checkpoint-flushed") and not event[5] {
+        yield false
+    }
+    yield true
+}
+
+export craft clipvault_journal_valid(events) {
+    when size(events) > 4096 { yield false }
+    vary index := 0
+    vary previous_sequence := 0
+    loop while index < size(events) {
+        make event := events[index]
+        when not clipvault_journal_event_valid(event) { yield false }
+        when event[0] != previous_sequence + 1 { yield false }
+        change previous_sequence := event[0]
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft clipvault_transaction_replayable(events, txid, expected_digest, volume_generation) {
+    when not clipvault_journal_valid(events) or size(txid) == 0 { yield false }
+    vary payload_written := false
+    vary payload_flushed := false
+    vary prepare_flushed := false
+    vary commit_flushed := false
+    vary aborted := false
+    vary index := 0
+    loop while index < size(events) {
+        make event := events[index]
+        when event[1] == txid {
+            when event[3] != expected_digest or event[4] != volume_generation { yield false }
+            when aborted { yield false }
+            when event[2] == "aborted" {
+                when commit_flushed { yield false }
+                change aborted := true
+            } otherwise {
+            when event[2] == "payload-written" and not payload_written {
+                change payload_written := true
+            } otherwise {
+                when event[2] == "payload-flushed" and payload_written {
+                    change payload_flushed := true
+                } otherwise {
+                    when event[2] == "prepare-flushed" and payload_flushed {
+                        change prepare_flushed := true
+                    } otherwise {
+                        when event[2] == "commit-flushed" and prepare_flushed {
+                            change commit_flushed := true
+                        } otherwise {
+                            yield false
+                        }
+                    }
+                }
+            }
+            }
+        }
+        change index := index + 1
+    }
+    yield payload_written and payload_flushed and prepare_flushed and commit_flushed and not aborted
+}
+
+export craft clipvault_recovery_plan(events, txids, digests, volume_generation, checkpoint_valid, checkpoint_watermark) {
+    when not clipvault_journal_valid(events) { yield ["QUARANTINE", "journal-sequence-or-record-invalid"] }
+    when size(txids) != size(digests) or size(txids) > 512 { yield ["DENY", "recovery-input-shape"] }
+    when volume_generation <= 0 or checkpoint_watermark < 0 { yield ["DENY", "recovery-generation-invalid"] }
+    vary replay := []
+    vary ignored := []
+    vary index := 0
+    loop while index < size(txids) {
+        when clipvault_transaction_replayable(events, txids[index], digests[index], volume_generation) {
+            change replay := push(replay, txids[index])
+        } otherwise {
+            change ignored := push(ignored, txids[index])
+        }
+        change index := index + 1
+    }
+    when checkpoint_valid and checkpoint_watermark > size(events) {
+        yield ["QUARANTINE", "checkpoint-watermark-beyond-journal"]
+    }
+    when checkpoint_valid {
+        yield ["RESTORE_CHECKPOINT_AND_REPLAY_COMMITTED", replay, ignored, checkpoint_watermark]
+    }
+    yield ["REPLAY_COMMITTED_FROM_GENESIS", replay, ignored, 0]
+}
+
+export craft clipvault_checkpoint_valid(checkpoint) {
+    when size(checkpoint) != 7 { yield false }
+    when size(checkpoint[0]) == 0 or checkpoint[1] <= 0 or checkpoint[2] < 0 { yield false }
+    when size(checkpoint[3]) == 0 or size(checkpoint[4]) == 0 { yield false }
+    when checkpoint[5] != "prepared" and checkpoint[5] != "flushed" and checkpoint[5] != "active" { yield false }
+    yield checkpoint[6] >= 0
+}
+
+export craft clipvault_compaction_decision(checkpoint, pending_transactions, active_readers, active_writers, media_flush_ok, old_checkpoint_retained) {
+    when not clipvault_checkpoint_valid(checkpoint) { yield "DENY_INVALID_CHECKPOINT" }
+    when size(pending_transactions) > 0 or active_readers > 0 or active_writers > 0 {
+        yield "DEFER_UNTIL_QUIESCENT"
+    }
+    when not media_flush_ok { yield "RETRY_CHECKPOINT_FLUSH" }
+    when not old_checkpoint_retained { yield "DENY_NO_ROLLBACK_CHECKPOINT" }
+    when checkpoint[5] != "flushed" { yield "RETRY_CHECKPOINT_PHASE" }
+    yield "ATOMIC_SWITCH_AFTER_DURABLE_CHECKPOINT"
+}
+
+export craft clipvault_storage_pressure_action(free_bytes, total_bytes, journal_events, pending_transactions, health) {
+    when total_bytes <= 0 or free_bytes < 0 or free_bytes > total_bytes or journal_events < 0 {
+        yield "FAULT_INVALID_STORAGE_METRICS"
+    }
+    when health == "offline" { yield "FAIL_READ_ONLY_NO_WRITES" }
+    when health == "degraded" { yield "READ_ONLY_DEGRADED" }
+    when size(pending_transactions) >= 128 or journal_events >= 4096 {
+        yield "BACKPRESSURE_AND_REQUEST_SAFE_COMPACTION"
+    }
+    when free_bytes * 10 <= total_bytes {
+        yield "SHED_PREVIEWS_AND_REJECT_LARGE_WRITES"
+    }
+    yield "NORMAL"
+}

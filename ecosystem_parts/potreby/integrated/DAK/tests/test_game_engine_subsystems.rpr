@@ -1,0 +1,48 @@
+# Converted from Python: integrated/DAK/tests/test_game_engine_subsystems.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA := ((ROOT / "schemas") / "dak.game-engine-subsystems.v1.schema.json")
+make MANIFEST := (((ROOT / "contracts") / "game-engine") / "subsystems.v1.json")
+# class GameEngineSubsystemManifestTests(unittest.TestCase)
+craft GameEngineSubsystemManifestTests__setUp(self) {
+    # py-assign: self.schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](SCHEMA["read_text"]("utf-8"))
+    # py-assign: self.manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-assign: self.validator = Draft202012Validator(self.schema)
+    change _tmp_assign := Draft202012Validator(self["schema"])
+}
+
+craft GameEngineSubsystemManifestTests__test_canonical_manifest_matches_schema(self) {
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](self["manifest"])), [])
+    make _ := self["assertEqual"](self["manifest"]["maturity"], "partial_vertical_slices")
+}
+
+craft GameEngineSubsystemManifestTests__test_unverified_device_backend_cannot_be_promoted_by_metadata(self) {
+    make changed := json["loads"](json["dumps"](self["manifest"]))
+    # py-assign: changed['safety']['no_unverified_hardware_backend'] = False
+    vary _tmp_assign := false
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](changed)))
+}
+
+craft GameEngineSubsystemManifestTests__test_unknown_subsystem_fields_are_rejected(self) {
+    make changed := json["loads"](json["dumps"](self["manifest"]))
+    # py-assign: changed['subsystems']['gpu_driver'] = 'implemented'
+    vary _tmp_assign := "implemented"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](changed)))
+}
+
+craft GameEngineSubsystemManifestTests__test_physics_and_spatial_audio_limits_are_fixed_contract_values(self) {
+    make _ := self["assertEqual"](self["manifest"]["limits"]["physics2d_max_bodies"], 256)
+    make _ := self["assertEqual"](self["manifest"]["limits"]["spatial_audio_max_voices"], 128)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

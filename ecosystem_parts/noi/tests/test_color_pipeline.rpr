@@ -1,0 +1,15 @@
+# Converted from Python: tests/test_color_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.color_pipeline import COLOR_MODES, color_properties, get_color_mode
+craft test_666_is_a_product_codename_not_a_bit_depth_claim() {
+    make mode := get_color_mode("Noi 666 Extended Precision")
+    # py-stmt: assert 'not a bit-depth standard' in mode.description
+    # py-stmt: assert 'does not guarantee FP16' in mode.description
+    # py-stmt: assert color_properties('Noi 666 Extended Precision') == {}
+}
+
+craft test_native_color_mode_is_available() {
+    # py-stmt: assert 'Native / Automatic' in COLOR_MODES
+    # py-stmt: assert color_properties('Native / Automatic') == {}
+}

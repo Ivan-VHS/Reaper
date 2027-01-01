@@ -1,0 +1,377 @@
+# Potreby — eight-slot round controller v2.
+# Canonical Reaper source: arrays are the stable interchange rows for this module.
+# The host supplies dt and owns rendering, input sampling, audio and wall-clock pacing.
+# All round decisions are made from the logical 60 Hz tick counter.
+#
+# Slot action IDs:
+#   0 = Punch, 1 = Kick, 2 = Guard
+#
+# Fighter row:
+#   [id, hp, streak, best_streak, x, facing, hop_t, hop_y,
+#    radius, reach_punch, reach_kick, hit_applied]
+# Plan row:
+#   [slots[8], cursor(0..8), locked]
+# Round row:
+#   [tick, ticks_left, phase, outcome, min_touch_gap,
+#    p1_plan, p2_plan, p1, p2, log_hash]
+#
+# Phases: drafting, hop_move, contact, round_end.
+# Outcomes: ongoing, p1_win, p2_win, draw.
+
+export craft slot_action_valid(action) {
+    yield action == 0 or action == 1 or action == 2
+}
+
+export craft empty_plan() {
+    yield [[], 0, false]
+}
+
+export craft plan_shape_valid(plan) {
+    when (plan :: size()) != 3 { yield false }
+    when (plan[1] < 0 or plan[1] > 8) { yield false }
+    when (plan[0] :: size()) > 8 { yield false }
+    when plan[2] and (plan[0] :: size()) != 8 { yield false }
+    when not plan[2] and plan[1] != 0 { yield false }
+
+    vary index := 0
+    loop while index < (plan[0] :: size()) {
+        when not slot_action_valid(plan[0][index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft plan_valid(plan) {
+    yield plan_shape_valid(plan) and plan[2]
+}
+
+# Returns [accepted, plan]. The input is copied as a new locked plan only
+# after all eight actions have been validated.
+export craft fill_eight_slots(plan, picks) {
+    when (plan :: size()) != 3 { yield [false, plan] }
+    when (picks :: size()) != 8 { yield [false, plan] }
+
+    vary index := 0
+    loop while index < 8 {
+        when not slot_action_valid(picks[index]) { yield [false, plan] }
+        change index := index + 1
+    }
+
+    yield [true, [picks, 0, true]]
+}
+
+export craft make_plan(picks) {
+    yield fill_eight_slots(empty_plan(), picks)
+}
+
+export craft fighter_valid(fighter) {
+    when (fighter :: size()) != 12 { yield false }
+    when fighter[0] <= 0 or fighter[1] < 0 { yield false }
+    when fighter[2] < 0 or fighter[2] > 255 { yield false }
+    when fighter[3] < fighter[2] or fighter[3] > 255 { yield false }
+    when fighter[5] != 1 and fighter[5] != -1 { yield false }
+    when fighter[8] <= 0 { yield false }
+    when fighter[9] < 0 or fighter[10] < 0 { yield false }
+    yield true
+}
+
+export craft make_fighter(id, hp, x, facing, radius, reach_punch, reach_kick) {
+    yield [id, hp, 0, 0, x, facing, 0.0, 0.0,
+           radius, reach_punch, reach_kick, false]
+}
+
+export craft fighter_rewrite(
+    fighter, hp, streak, best_streak, x, facing, hop_t, hop_y, hit_applied
+) {
+    yield [fighter[0], hp, streak, best_streak, x, facing, hop_t, hop_y,
+           fighter[8], fighter[9], fighter[10], hit_applied]
+}
+
+export craft clamp_number(value, lower, upper) {
+    when value < lower { yield lower }
+    when value > upper { yield upper }
+    yield value
+}
+
+export craft max_number(left, right) {
+    when left >= right { yield left }
+    yield right
+}
+
+export craft reach_for_action(fighter, action) {
+    when action == 0 { yield fighter[9] }
+    when action == 1 { yield fighter[10] }
+    yield 0.0
+}
+
+# Stop at the selected action's reach instead of crossing through the opponent.
+# The hop phase is deterministic and derived only from the supplied simulation dt.
+export craft hop_and_move(fighter, target_x, dt, stop_distance) {
+    make delta_x := target_x - fighter[4]
+    vary direction := 0.0
+    vary facing := fighter[5]
+    when delta_x > 0.0 {
+        change direction := 1.0
+        change facing := 1
+    }
+    when delta_x < 0.0 {
+        change direction := -1.0
+        change facing := -1
+    }
+
+    make distance := abs(delta_x)
+    make remaining := max_number(distance - stop_distance, 0.0)
+    make safe_dt := max_number(dt, 0.0)
+    make travel_limit := 135.0 * safe_dt
+    vary travel := remaining * 0.5
+    when travel_limit < travel { change travel := travel_limit }
+    make next_x := fighter[4] + direction * travel
+    make next_hop_t := fighter[6] + safe_dt * 9.5
+    make hop_phase := next_hop_t % 2.0
+    vary next_hop_y := 0.0
+    when hop_phase <= 1.0 {
+        change next_hop_y := hop_phase * 18.0
+    }
+    otherwise {
+        change next_hop_y := (2.0 - hop_phase) * 18.0
+    }
+
+    yield fighter_rewrite(
+        fighter, fighter[1], fighter[2], fighter[3], next_x, facing,
+        next_hop_t, next_hop_y, fighter[11]
+    )
+}
+
+export craft fighters_touching(a, b, action_a, epsilon) {
+    make reach := reach_for_action(a, action_a)
+    make distance := abs(a[4] - b[4])
+    make contact_distance := a[8] + b[8] + reach + epsilon
+    make vertical_ok := abs(a[7] - b[7]) <= 22.0
+    yield distance <= contact_distance and vertical_ok
+}
+
+export craft base_damage(action) {
+    when action == 0 { yield 10 }
+    when action == 1 { yield 15 }
+    yield 0
+}
+
+# A streak bonus belongs to the next successful clean touch. With streak=2,
+# the third touch receives +2. Taking clean damage in the same exchange cancels it.
+export craft streak_bonus_for_next(streak, landed, received_damage) {
+    when not landed or received_damage >= 10 { yield 0 }
+    make next_streak := streak + 1
+    when next_streak > 0 and (next_streak % 3) == 0 { yield 2 }
+    yield 0
+}
+
+export craft next_streak_value(streak, landed, received_damage) {
+    when received_damage >= 10 { yield 0 }
+    when not landed { yield streak }
+    make next_streak := streak + 1
+    when next_streak > 255 { yield 255 }
+    yield next_streak
+}
+
+# Resolves one contact window. can_hit_a/can_hit_b are computed independently,
+# so a long-range kick cannot manufacture a counter-hit outside the opponent's reach.
+# A kick beats a punch when both attacks are in range; equal attacks trade.
+# Guard blocks the incoming attack and takes two chip damage.
+export craft resolve_touch_exchange(a, b, act_a, act_b, can_hit_a, can_hit_b) {
+    vary damage_to_a := 0
+    vary damage_to_b := 0
+    vary landed_a := false
+    vary landed_b := false
+
+    when can_hit_a and can_hit_b {
+        when act_a == 2 and act_b == 2 {
+            change damage_to_a := 0
+            change damage_to_b := 0
+        }
+        when act_a == 2 and act_b != 2 {
+            change damage_to_a := 2
+        }
+        when act_b == 2 and act_a != 2 {
+            change damage_to_b := 2
+        }
+        when act_a == 1 and act_b == 0 {
+            change damage_to_b := 15
+            change landed_a := true
+        }
+        when act_a == 0 and act_b == 1 {
+            change damage_to_a := 15
+            change landed_b := true
+        }
+        when act_a == 0 and act_b == 0 {
+            change damage_to_a := 10
+            change damage_to_b := 10
+            change landed_a := true
+            change landed_b := true
+        }
+        when act_a == 1 and act_b == 1 {
+            change damage_to_a := 15
+            change damage_to_b := 15
+            change landed_a := true
+            change landed_b := true
+        }
+    }
+
+    when can_hit_a and not can_hit_b {
+        when act_a != 2 {
+            when act_b == 2 {
+                change damage_to_b := 2
+            }
+            otherwise {
+                change damage_to_b := base_damage(act_a)
+                change landed_a := true
+            }
+        }
+    }
+
+    when can_hit_b and not can_hit_a {
+        when act_b != 2 {
+            when act_a == 2 {
+                change damage_to_a := 2
+            }
+            otherwise {
+                change damage_to_a := base_damage(act_b)
+                change landed_b := true
+            }
+        }
+    }
+
+    make bonus_a := streak_bonus_for_next(a[2], landed_a, damage_to_a)
+    make bonus_b := streak_bonus_for_next(b[2], landed_b, damage_to_b)
+    change damage_to_b := damage_to_b + bonus_a
+    change damage_to_a := damage_to_a + bonus_b
+
+    make next_hp_a := clamp_number(a[1] - damage_to_a, 0, 2147483647)
+    make next_hp_b := clamp_number(b[1] - damage_to_b, 0, 2147483647)
+    make next_streak_a := next_streak_value(a[2], landed_a, damage_to_a)
+    make next_streak_b := next_streak_value(b[2], landed_b, damage_to_b)
+    make best_streak_a := max_number(a[3], next_streak_a)
+    make best_streak_b := max_number(b[3], next_streak_b)
+
+    make next_a := fighter_rewrite(
+        a, next_hp_a, next_streak_a, best_streak_a,
+        a[4], a[5], a[6], a[7], true
+    )
+    make next_b := fighter_rewrite(
+        b, next_hp_b, next_streak_b, best_streak_b,
+        b[4], b[5], b[6], b[7], true
+    )
+    yield [next_a, next_b, damage_to_a, damage_to_b, landed_a, landed_b]
+}
+
+export craft resolve_outcome(p1_hp, p2_hp, slots_done, time_up) {
+    make terminal := p1_hp <= 0 or p2_hp <= 0 or slots_done or time_up
+    when not terminal { yield "ongoing" }
+    when p1_hp == p2_hp { yield "draw" }
+    when p1_hp > p2_hp { yield "p1_win" }
+    yield "p2_win"
+}
+
+export craft new_round(p1_plan, p2_plan, p1, p2, min_touch_gap) {
+    make plans_ready := plan_valid(p1_plan) and plan_valid(p2_plan)
+    make fighters_ready := fighter_valid(p1) and fighter_valid(p2)
+    make phase := "drafting"
+    when plans_ready and fighters_ready and min_touch_gap >= 0.0 {
+        when p1_plan[2] and p2_plan[2] { change phase := "hop_move" }
+    }
+    yield [0, 2700, phase, "ongoing", min_touch_gap,
+           p1_plan, p2_plan, p1, p2, 146959810]
+}
+
+export craft round_valid(state) {
+    when (state :: size()) != 10 { yield false }
+    when state[0] < 0 or state[1] < 0 or state[1] > 2700 { yield false }
+    when state[2] != "drafting" and state[2] != "hop_move" and
+         state[2] != "contact" and state[2] != "round_end" { yield false }
+    when state[3] != "ongoing" and state[3] != "p1_win" and
+         state[3] != "p2_win" and state[3] != "draw" { yield false }
+    when not plan_shape_valid(state[5]) or not plan_shape_valid(state[6]) { yield false }
+    when state[5][1] != state[6][1] { yield false }
+    when not fighter_valid(state[7]) or not fighter_valid(state[8]) { yield false }
+    when state[4] < 0.0 { yield false }
+    yield true
+}
+
+export craft reset_after_contact(fighter, pushback) {
+    make next_x := fighter[4] - fighter[5] * pushback
+    yield fighter_rewrite(
+        fighter, fighter[1], fighter[2], fighter[3], next_x,
+        fighter[5], fighter[6], fighter[7], false
+    )
+}
+
+# Deterministic rolling state fingerprint; intentionally not a cryptographic hash.
+export craft log_hash_step(previous, tick, hp_a, hp_b, streak_a, streak_b) {
+    make mixed := previous * 33 + tick + hp_a * 3 + hp_b * 5 + streak_a * 7 + streak_b * 11
+    yield mixed % 2147483647
+}
+
+export craft step_round(state, dt) {
+    when not round_valid(state) { yield state }
+    when state[2] == "round_end" { yield state }
+    when not state[5][2] or not state[6][2] { yield state }
+
+    make next_tick := state[0] + 1
+    make next_ticks_left := state[1]
+    when next_ticks_left > 0 {
+        change next_ticks_left := next_ticks_left - 1
+    }
+    make time_up := next_ticks_left == 0
+
+    make cursor_a := state[5][1]
+    make cursor_b := state[6][1]
+    when cursor_a >= 8 and cursor_b >= 8 {
+        make completed_outcome := resolve_outcome(state[7][1], state[8][1], true, time_up)
+        yield [next_tick, next_ticks_left, "round_end", completed_outcome,
+               state[4], state[5], state[6], state[7], state[8],
+               log_hash_step(state[9], next_tick, state[7][1], state[8][1],
+                             state[7][2], state[8][2])]
+    }
+
+    make action_a := state[5][0][cursor_a]
+    make action_b := state[6][0][cursor_b]
+    make reach_a := reach_for_action(state[7], action_a)
+    make reach_b := reach_for_action(state[8], action_b)
+    make shared_reach := max_number(reach_a, reach_b)
+    make stop_distance := state[7][8] + state[8][8] + shared_reach + state[4]
+
+    make p1_moved := hop_and_move(state[7], state[8][4], dt, stop_distance)
+    make p2_moved := hop_and_move(state[8], state[7][4], dt, stop_distance)
+    make touch_a := fighters_touching(p1_moved, p2_moved, action_a, state[4])
+    make touch_b := fighters_touching(p2_moved, p1_moved, action_b, state[4])
+
+    vary p1_result := p1_moved
+    vary p2_result := p2_moved
+    vary p1_plan := state[5]
+    vary p2_plan := state[6]
+    vary next_phase := "hop_move"
+
+    when (touch_a or touch_b) and not p1_moved[11] and not p2_moved[11] {
+        make exchange := resolve_touch_exchange(
+            p1_moved, p2_moved, action_a, action_b, touch_a, touch_b
+        )
+        change p1_result := exchange[0]
+        change p2_result := exchange[1]
+        change next_phase := "contact"
+        change p1_plan := [state[5][0], cursor_a + 1, state[5][2]]
+        change p2_plan := [state[6][0], cursor_b + 1, state[6][2]]
+        change p1_result := reset_after_contact(p1_result, 28.0)
+        change p2_result := reset_after_contact(p2_result, 28.0)
+    }
+
+    make slots_done := p1_plan[1] >= 8 and p2_plan[1] >= 8
+    make outcome := resolve_outcome(p1_result[1], p2_result[1], slots_done, time_up)
+    when outcome != "ongoing" { change next_phase := "round_end" }
+
+    make next_hash := log_hash_step(
+        state[9], next_tick, p1_result[1], p2_result[1],
+        p1_result[2], p2_result[2]
+    )
+
+    yield [next_tick, next_ticks_left, next_phase, outcome, state[4],
+           p1_plan, p2_plan, p1_result, p2_result, next_hash]
+}

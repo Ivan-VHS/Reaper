@@ -1,0 +1,10 @@
+# Converted from Swift: native-k3/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+vary package := Package(name: "KaskadNativeK3", products: [.library(name: "K3Swift", targets: ["K3Swift"])], targets: [
+ # swift: .target(name: "K3Core", path: "Sources/K3Core", publicHeadersPath: "include", cSettings: [.unsafeFlags(["-std=c11"])]),
+ # swift: .target(name: "K3Swift", dependencies: ["K3Core"], path: "Sources/K3Swift"),
+ # swift: .testTarget(name: "K3SwiftTests", dependencies: ["K3Swift"], path: "Tests/K3SwiftTests")
+# swift: ])

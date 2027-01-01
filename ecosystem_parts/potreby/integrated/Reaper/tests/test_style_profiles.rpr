@@ -1,0 +1,29 @@
+# Converted from Python: integrated/Reaper/tests/test_style_profiles.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.style_profiles import get_style_profile, list_style_profiles
+# class StyleProfileTests(unittest.TestCase)
+craft StyleProfileTests__test_profile_ids_are_unique_and_stable(self) {
+    make profiles := list_style_profiles()
+    make identifiers := "[profile.profile_id for profile in profiles]"
+    make _ := self["assertEqual"](len(identifiers), len(set(identifiers)))
+    make _ := self["assertEqual"](identifiers, ["neo-modern", "minimal", "compact", "expressive", "classic"])
+}
+
+craft StyleProfileTests__test_profiles_are_immutable(self) {
+    make profile := get_style_profile("neo-modern")
+    # py-with: self.assertRaises(AttributeError)
+    # py-assign: profile.indent_width = 2
+    vary _tmp_assign := 2
+}
+
+craft StyleProfileTests__test_unknown_profile_has_actionable_error(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'available profiles')
+    make _ := get_style_profile("futuristic")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

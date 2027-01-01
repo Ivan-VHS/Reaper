@@ -1,0 +1,127 @@
+# Converted from Python: source-portfolio/Kungen/tools/catalog_workspace.py
+# Target language: Reaper (.rpr)
+
+# Read-only unified workspace over Kungen's canonical learning catalogues.
+#
+# The source catalogues remain authoritative. This module links their stable IDs,
+# reports unresolved taxonomy/stance references for editorial review, and keeps
+# candidate material distinct from instructor-approved curriculum.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make WORKSPACE_SCHEMA := "kungen.catalog-workspace.v1"
+make _DATASETS := {"techniques": "data/technique-catalog.json", "taxonomy": "data/technique-taxonomy.json", "kata": "data/kata-catalog.json", "renkei_index": "data/renkei-index.json", "low_transition": "data/low-transition-renkei.json", "preparation": "data/kcs-preparation.json"}
+# class CatalogWorkspaceError(ValueError)
+# Invalid catalog structure or a broken canonical-source relationship.
+craft _read_json(root, relative_path) {
+    make path := (root / relative_path)
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise CatalogWorkspaceError(f'cannot read {relative_path}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise CatalogWorkspaceError(f'{relative_path} must contain a JSON object')
+    }
+    yield value
+}
+
+craft load_catalog_inputs(root) {
+    # Load source catalogues without rewriting or normalizing their records.
+    make base := Path(root)
+    yield "{name: _read_json(base, relative_path) for name, relative_path in _DATASETS.items()}"
+}
+
+craft _entries(document, key, label) {
+    make values := document["get"](key)
+    if ((not isinstance(values, list)) or (not values)) {
+        # py-stmt: raise CatalogWorkspaceError(f'{label}.{key} must be a non-empty list')
+    }
+    if (not all("(isinstance(item, dict) for item in values)")) {
+        # py-stmt: raise CatalogWorkspaceError(f'{label}.{key} must contain objects')
+    }
+    yield values
+}
+
+craft _require_unique_ids(values, label) {
+    make identifiers := "[item.get('id') for item in values]"
+    if any("(not isinstance(value, str) or not value for value in identifiers)") {
+        # py-stmt: raise CatalogWorkspaceError(f'{label} contains a missing or invalid ID')
+    }
+    if (len(set(identifiers)) != len(identifiers)) {
+        # py-stmt: raise CatalogWorkspaceError(f'{label} contains duplicate IDs')
+    }
+}
+
+craft build_catalog_workspace(root) {
+    # Build a deterministic link/index report over the canonical source files.
+    yield build_catalog_workspace_from_inputs(load_catalog_inputs(root))
+}
+
+craft build_catalog_workspace_from_inputs(source) {
+    # Validate in-memory catalogue inputs and build the same read-only projection.
+    make missing := (set(_DATASETS) - set(source))
+    if missing {
+        # py-stmt: raise CatalogWorkspaceError(f"missing catalogue inputs: {', '.join(sorted(missing))}")
+    }
+    make techniques_doc := source["techniques"]
+    make taxonomy_doc := source["taxonomy"]
+    make kata_doc := source["kata"]
+    make renkei_doc := source["renkei_index"]
+    make low_doc := source["low_transition"]
+    make preparation_doc := source["preparation"]
+    if (techniques_doc["get"]("system") != "Kungen") {
+        # py-stmt: raise CatalogWorkspaceError('technique catalogue has the wrong system identity')
+    }
+    if (taxonomy_doc["get"]("system") != "KUNGEN") {
+        # py-stmt: raise CatalogWorkspaceError('technique taxonomy has the wrong system identity')
+    }
+    make techniques := _entries(techniques_doc, "items", "techniques")
+    make domains := _entries(taxonomy_doc, "domains", "taxonomy")
+    make kata_forms := _entries(kata_doc, "forms", "kata")
+    make renkei_entries := _entries(renkei_doc, "entries", "renkei_index")
+    make low_items := _entries(low_doc, "items", "low_transition")
+    make low_links := _entries(low_doc, "links", "low_transition")
+    make preparation_items := _entries(preparation_doc, "items", "preparation")
+    each _item in [[techniques, "techniques"], [domains, "taxonomy domains"], [kata_forms, "kata forms"], [renkei_entries, "Renkei index"], [low_items, "low-transition compositions"], [low_links, "low-transition links"], [preparation_items, "preparation drills"]] {
+        make _ := _require_unique_ids(values, label)
+    }
+    make canonical_sequence_source := "docs/method/combination-catalog.md"
+    if (renkei_doc["get"]("generated_from") != canonical_sequence_source) {
+        # py-stmt: raise CatalogWorkspaceError('Renkei index must point to the canonical Markdown catalogue')
+    }
+    if any("(item.get('sequence_source') != canonical_sequence_source for item in renkei_entries)") {
+        # py-stmt: raise CatalogWorkspaceError('Renkei index entry points away from its canonical source')
+    }
+    make expected_counts := renkei_doc["get"]("counts", {})
+    make actual_renkei_counts := {"short_linear": sum("(1 for item in renkei_entries if item.get('family') == 'renkei_linear')"), "extended": sum("(1 for item in renkei_entries if item.get('family') == 'renkei_extended')"), "total": len(renkei_entries)}
+    if (expected_counts != actual_renkei_counts) {
+        # py-stmt: raise CatalogWorkspaceError('Renkei index counts do not match its entries')
+    }
+    if (actual_renkei_counts != {"short_linear": 50, "extended": 50, "total": 100}) {
+        # py-stmt: raise CatalogWorkspaceError('Renkei catalogue must retain the 50 + 50 stable index')
+    }
+    if ((len(low_items) != 24) or (len(low_links) != 48)) {
+        # py-stmt: raise CatalogWorkspaceError('low-transition catalogue must retain 24 compositions and 48 links')
+    }
+    if any("(item.get('status') != 'candidate' for item in (*low_items, *low_links))") {
+        # py-stmt: raise CatalogWorkspaceError('low-transition records must remain candidates pending instructor review')
+    }
+    make safety_rule := str(low_doc["get"]("rule", ""))["lower"]()
+    if ((not ("partner" in safety_rule)) or (not ("instructor" in safety_rule))) {
+        # py-stmt: raise CatalogWorkspaceError('low-transition source must retain its instructor/partner safety boundary')
+    }
+    make preparation_ids := "{item['id'] for item in preparation_items}"
+    if (not ["P-01", "P-02", "P-03", "P-04", "P-05"]["issubset"](preparation_ids)) {
+        # py-stmt: raise CatalogWorkspaceError('the five stable preparation drill IDs must remain present')
+    }
+    make domain_ids := "{item['id'] for item in domains if isinstance(item.get('id'), str)}"
+    make technique_prefixes := "{'-'.join(str(item['id']).split('-')[:2]) for item in techniques}"
+    make unmapped_code_prefixes := sorted((technique_prefixes - domain_ids))
+    make stance_terms := "{item.get('term') for item in techniques if item.get('category') == 'stance' and isinstance(item.get('term'), str)}"
+    make kata_stances := "{stance for form in kata_forms for stance in form.get('primary_stances', []) if isinstance(stance, str)}"
+    make unresolved_stance_terms := sorted((kata_stances - stance_terms))
+    yield {"schema": WORKSPACE_SCHEMA, "sources": dict(_DATASETS), "counts": {"techniques": len(techniques), "taxonomy_domains": len(domains), "kata_forms": len(kata_forms), "renkei_index": len(renkei_entries), "low_transition_compositions": len(low_items), "low_transition_links": len(low_links), "preparation_drills": len(preparation_items)}, "canonical_relationships": {"renkei_sequence_authority": canonical_sequence_source, "technique_catalogue_is_source": true, "taxonomy_is_classification": true, "kata_and_learning_material_are_linked_not_copied": true}, "learning_progression": {"ordered_curriculum_layers": "[item['id'] for item in taxonomy_doc.get('curriculum_layers', []) if isinstance(item, dict) and isinstance(item.get('id'), str)]", "technique_ids": "[item['id'] for item in techniques]", "kata_form_ids": "[item['id'] for item in kata_forms]", "renkei_linear_ids": "[item['id'] for item in renkei_entries if item.get('family') == 'renkei_linear']", "renkei_extended_ids": "[item['id'] for item in renkei_entries if item.get('family') == 'renkei_extended']", "preparation_drill_ids": "[item['id'] for item in preparation_items]", "low_transition_composition_ids": "[item['id'] for item in low_items]", "low_transition_link_ids": "[item['id'] for item in low_links]"}, "editorial_review": {"unmapped_technique_code_prefixes": unmapped_code_prefixes, "kata_stance_terms_not_in_technique_catalogue": unresolved_stance_terms, "low_transition_status": "candidate", "low_transition_practice_boundary": low_doc["get"]("rule")}, "guardrails": {"candidate_records_are_not_instructor_approved": true, "catalogue_validation_does_not_certify_historical_provenance": true, "sequence_index_does_not_replace_canonical_markdown": true}}
+}
+
+make __all__ := ["WORKSPACE_SCHEMA", "CatalogWorkspaceError", "load_catalog_inputs", "build_catalog_workspace", "build_catalog_workspace_from_inputs"]

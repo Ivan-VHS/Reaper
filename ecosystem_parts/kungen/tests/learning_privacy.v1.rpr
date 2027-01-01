@@ -1,0 +1,29 @@
+# Kungen Reaper-native learning privacy regression checks.
+import "../reaper/operations/learning_privacy.v1.rpr" as learning
+
+assert(learning["progress_analytics_permitted"](true, true, true, true, true, false, false, false, 14, 90), "local anonymous aggregate progress may pass after opt-in")
+assert(not learning["progress_analytics_permitted"](false, true, true, true, true, false, false, false, 14, 90), "no consent denies analytics")
+assert(not learning["progress_analytics_permitted"](true, true, true, true, true, true, false, false, 14, 90), "opt-out must win")
+assert(not learning["progress_analytics_permitted"](true, true, false, true, true, false, false, false, 14, 90), "remote tracking is not permitted by this profile")
+assert(not learning["progress_analytics_permitted"](true, true, true, true, true, false, true, false, 14, 90), "biometric data is excluded")
+assert(not learning["progress_analytics_permitted"](true, true, true, true, true, false, false, true, 14, 90), "partner identifiers are excluded")
+assert(not learning["progress_analytics_permitted"](true, true, true, true, true, false, false, false, 91, 90), "retention limit must be enforced")
+
+assert(learning["learning_export_permitted"](true, true, false, false, 256, 4096), "user-requested redacted export may pass")
+assert(not learning["learning_export_permitted"](false, true, false, false, 256, 4096), "export needs explicit user action")
+assert(not learning["learning_export_permitted"](true, false, false, false, 256, 4096), "unredacted export must fail")
+assert(not learning["learning_export_permitted"](true, true, true, false, 256, 4096), "private notes are excluded by default")
+assert(not learning["learning_export_permitted"](true, true, false, true, 256, 4096), "partner data must be excluded")
+
+assert(learning["content_release_permitted"](true, true, true, true, true, true), "reviewed handbook package may publish")
+assert(not learning["content_release_permitted"](true, true, false, true, true, true), "safety review is mandatory")
+assert(not learning["content_release_permitted"](true, true, true, true, false, true), "unverified package cannot release")
+
+assert(learning["retention_permitted"](7, 30, false), "in-retention record may remain")
+assert(not learning["retention_permitted"](31, 30, false), "expired record must not be retained")
+assert(not learning["retention_permitted"](7, 30, true), "deletion request must stop retention")
+assert(learning["deletion_required"](7, 30, true), "explicit deletion request must be honored")
+assert(learning["deletion_required"](31, 30, false), "expired learning record must be deleted")
+assert(not learning["deletion_required"](7, 30, false), "in-retention record does not require deletion")
+
+emit "KUNGEN_LEARNING_PRIVACY_V1:PASS"

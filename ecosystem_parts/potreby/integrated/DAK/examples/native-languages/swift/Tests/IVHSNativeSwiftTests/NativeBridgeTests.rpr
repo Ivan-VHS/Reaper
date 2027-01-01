@@ -1,0 +1,15 @@
+# Converted from Swift: integrated/DAK/examples/native-languages/swift/Tests/IVHSNativeSwiftTests/NativeBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import IVHSNativeSwift
+
+# swift: final class NativeBridgeTests: XCTestCase {
+    craft testCheckedAddition() {
+        # swift: XCTAssertEqual(NativeBridge.checkedAdd(19, 23), 42)
+    }
+
+    craft testOverflowIsRejected() {
+        # swift: XCTAssertNil(NativeBridge.checkedAdd(Int32.max, 1))
+    }
+}

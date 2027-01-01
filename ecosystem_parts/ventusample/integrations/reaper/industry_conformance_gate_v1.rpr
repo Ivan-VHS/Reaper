@@ -1,0 +1,30 @@
+# Reaper policy adapter for VentuSample Industry Conformance Gate 2026.
+# Reaper evaluates machine evidence and authorizes binary release states only.
+# Audio bytes remain owned by VentuSample; this contract never processes PCM.
+
+make CONFORMANCE_REPORT_SCHEMA := "ventusample.industry-conformance-report.v1"
+
+export craft ventu_release_admission(report) {
+    when kind(report) != "object" or report.schema != CONFORMANCE_REPORT_SCHEMA {
+        yield ["BLOCKED", "VIC-E001: unsupported conformance report schema"]
+    }
+    when report.status == "BLOCKED" or report.technical_status == "BLOCKED" {
+        yield ["BLOCKED", "VIC-E002: automatic technical conformance failed"]
+    }
+    when report.status != "PASS" or
+         report.technical_status != "PASS" or
+         report.commercial_release_eligible != true {
+        yield ["BLOCKED", "VIC-E003: release evidence is incomplete or non-passing"]
+    }
+    when report.summary.blocked > 0 or report.summary.warnings > 0 {
+        yield ["BLOCKED", "VIC-E004: unresolved machine findings remain"]
+    }
+    when report.rights_attestation.status != "attested" and
+         report.rights_attestation.status != "native_generated" {
+        yield ["BLOCKED", "VIC-E005: source provenance is missing or invalid"]
+    }
+    yield [
+        "PASS",
+        "VIC-I001: automated technical and provenance contracts passed"
+    ]
+}

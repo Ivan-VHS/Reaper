@@ -1,0 +1,63 @@
+import "brief.rpr" as brief
+import "director.rpr" as director
+import "../core/limits.rpr" as limits
+
+# Story plan v1: [schema, brief_id, scenes].
+# Scene: [scene_id, title, synopsis, start_frame, end_frame, shot_ids].
+
+export craft scene_spec_valid(scene) {
+    when kind(scene) != "list" or size(scene) != 6 { yield false }
+    when kind(scene[0]) != "text" or size(trim(scene[0])) == 0 { yield false }
+    when kind(scene[1]) != "text" or size(trim(scene[1])) == 0 { yield false }
+    when kind(scene[2]) != "text" or size(trim(scene[2])) == 0 { yield false }
+    when not limits.integer_in_range(scene[3], 0, 10000000) { yield false }
+    when not limits.integer_in_range(scene[4], 1, 10000001) or scene[4] <= scene[3] { yield false }
+    when kind(scene[5]) != "list" or len(scene[5]) == 0 { yield false }
+    each shot_id in scene[5] {
+        when kind(shot_id) != "text" or size(trim(shot_id)) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft shot_id_exists(shots, target_id) {
+    vary found := false
+    each shot in shots {
+        when shot[0] == target_id { change found := true }
+    }
+    yield found
+}
+
+export craft story_plan_valid(video_brief, story_plan, shots) {
+    when not brief.video_brief_valid(video_brief) or not director.shot_plan_valid(video_brief, shots) { yield false }
+    when kind(story_plan) != "list" or size(story_plan) != 3 { yield false }
+    when story_plan[0] != "dind.story-plan.v1" or story_plan[1] != video_brief[1] { yield false }
+    when kind(story_plan[2]) != "list" or len(story_plan[2]) == 0 or len(story_plan[2]) > 100 { yield false }
+    each scene in story_plan[2] {
+        when not scene_spec_valid(scene) { yield false }
+        when scene[4] > video_brief[6] { yield false }
+        each shot_id in scene[5] {
+            when not shot_id_exists(shots, shot_id) { yield false }
+            each shot in shots {
+                when shot[0] == shot_id and (shot[2] < scene[3] or shot[3] > scene[4]) { yield false }
+            }
+        }
+    }
+    each index in range(1, len(story_plan[2])) {
+        when story_plan[2][index - 1][4] > story_plan[2][index][3] { yield false }
+        when story_plan[2][index - 1][0] == story_plan[2][index][0] { yield false }
+    }
+    each shot in shots {
+        vary assignment_count := 0
+        each scene in story_plan[2] {
+            each shot_id in scene[5] {
+                when shot_id == shot[0] { change assignment_count := assignment_count + 1 }
+            }
+        }
+        when assignment_count != 1 { yield false }
+    }
+    yield true
+}
+
+export craft semantic_decomposition_state() {
+    yield ["backend-required", "A semantic planner must transform the user's free-form prompt into validated scenes, beats, shot specifications and continuity references."]
+}

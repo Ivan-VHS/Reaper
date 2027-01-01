@@ -1,0 +1,44 @@
+import "projects/potreby/policy/offline_profile.rpr" as offline
+
+make arcade := ["potreby.offline-session.v1", "arcade", 60, 2, 1, true, false, 0]
+make local_versus := ["potreby.offline-session.v1", "local-versus", 60, 2, 2, true, false, 0]
+make training := ["potreby.offline-session.v1", "training", 60, 2, 1, true, false, 0]
+make replay := ["potreby.offline-session.v1", "replay", 60, 2, 0, true, false, 0]
+
+assert(size(offline["POTREBY_OFFLINE_FIGHTER_IDS"]) == 15, "the stable selectable roster has fifteen fighters")
+assert(offline["potreby_offline_fighter_id_valid"]("ivan"), "Ivan is in the stable roster")
+assert(offline["potreby_offline_fighter_id_valid"]("shcherbaty"), "Shcherbaty is in the stable roster")
+assert(not offline["potreby_offline_fighter_id_valid"]("kairo"), "unapproved source profiles are not selectable")
+assert(not offline["potreby_offline_fighter_id_valid"]("unknown"), "unknown fighter IDs are rejected")
+
+assert(offline["potreby_offline_mode_valid"]("arcade"), "Arcade is offline")
+assert(offline["potreby_offline_mode_valid"]("local-versus"), "Local Versus is offline")
+assert(offline["potreby_offline_mode_valid"]("training"), "Training is offline")
+assert(offline["potreby_offline_mode_valid"]("replay"), "Replay Lab is offline")
+assert(not offline["potreby_offline_mode_valid"]("online-versus"), "online play is outside this profile")
+assert(not offline["potreby_offline_mode_valid"]("ranked"), "ranked play is outside this profile")
+
+assert(offline["potreby_offline_matchup_valid"]("ivan", "mora"), "distinct canonical fighters are admissible")
+assert(not offline["potreby_offline_matchup_valid"]("ivan", "ivan"), "duplicate fighter matchups are rejected")
+assert(not offline["potreby_offline_matchup_valid"]("ivan", "kairo"), "unapproved fighter IDs are rejected")
+
+assert(offline["potreby_offline_session_valid"](arcade), "one human versus CPU is admissible")
+assert(offline["potreby_offline_session_valid"](local_versus), "two local controllers are admissible")
+assert(offline["potreby_offline_session_valid"](training), "local training is admissible")
+assert(offline["potreby_offline_session_valid"](replay), "local replay inspection is admissible")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "arcade", 59, 2, 1, true, false, 0]), "non-60Hz sessions are rejected")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "arcade", 60, 3, 1, true, false, 0]), "more than two active fighters are rejected")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "arcade", 60, 2, 1, false, false, 0]), "non-offline sessions are rejected")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "arcade", 60, 2, 1, true, true, 0]), "network dependencies are rejected")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "arcade", 60, 2, 1, true, false, 1]), "remote peers are rejected")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "local-versus", 60, 2, 1, true, false, 0]), "Local Versus requires two local controllers")
+assert(not offline["potreby_offline_session_valid"](["potreby.offline-session.v1", "replay", 60, 2, 1, true, false, 0]), "Replay Lab does not accept live player controllers")
+
+assert(offline["potreby_offline_replay_envelope_valid"](0, 64), "an empty replay has the fixed header and trailer")
+assert(offline["potreby_offline_replay_envelope_valid"](1, 88), "one event uses the 24-byte event record")
+assert(offline["potreby_offline_replay_envelope_valid"](262144, 6291520), "the maximum replay envelope is bounded")
+assert(not offline["potreby_offline_replay_envelope_valid"](262145, 6291544), "oversized replay event counts are rejected")
+assert(not offline["potreby_offline_replay_envelope_valid"](1, 89), "replay byte counts must match the binary format")
+assert(not offline["potreby_offline_replay_envelope_valid"](-1, 64), "negative replay counts are rejected")
+
+emit "POTREBY_OFFLINE_RPR_PROFILE_V1:PASS"

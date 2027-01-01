@@ -1,0 +1,497 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_opl_language.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from pathlib import Path
+# py-import: from oplague.lang import compile_source
+# py-import: from oplague.lang.cli import main
+# py-import: from oplague.lang.ir import RequireInstruction
+# py-import: from oplague.lang.diagnostics import OplDiagnostic
+# py-import: from oplague.lang.lexer import MAX_TOKENS, tokenize
+# py-import: from oplague.lang.parser import parse
+# py-import: from oplague.lang.runtime import _canonical_architecture, run_file
+# py-import: from test_opl_pe_symbols import make_pe_with_symbols
+craft write_program(root, source) {
+    make path := (root / "audit.opl")
+    make _ := path["write_text"](source, "utf-8")
+    yield path
+}
+
+craft config_program(path, predicate) {
+    yield "oplague 1;\nworkspace \"test\" {\n    root \".\";\n    max_files 4;\n    max_file_bytes 1048576;\n}\ninspect config \"" ++ text(path) ++ "\" as settings;\nrequire " ++ text(predicate) ++ ";\nreport json;\n"
+}
+
+# class OplLexerTests(unittest.TestCase)
+craft OplLexerTests__test_tokenizes_keywords_strings_numbers_comments_and_end(self) {
+    make tokens := tokenize("oplague 1; # comment\ninspect dll \"a.dll\" as image;")
+    make kinds := "[token.kind for token in tokens]"
+    make _ := self["assertEqual"](kinds[slice_range(0, 5)], ["OPLAGUE", "INTEGER", "SEMICOLON", "INSPECT", "DLL"])
+    make _ := self["assertEqual"](kinds[(-1)], "EOF")
+    make _ := self["assertEqual"](next("(token.value for token in tokens if token.kind == 'STRING')"), "a.dll")
+}
+
+craft OplLexerTests__test_rejects_unterminated_string(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'unterminated string')
+    make _ := tokenize("oplague 1; inspect dll \"broken")
+}
+
+craft OplLexerTests__test_rejects_invalid_escape(self) {
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := tokenize("oplague 1; inspect dll \"\\q\" as image;")
+}
+
+craft OplLexerTests__test_rejects_oversized_source(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'source exceeds')
+    make _ := tokenize((" " * ((1024 * 1024) + 1)))
+}
+
+craft OplLexerTests__test_token_budget_includes_eof(self) {
+    make accepted := tokenize(("x " * (MAX_TOKENS - 1)))
+    make _ := self["assertEqual"](len(accepted), MAX_TOKENS)
+    make _ := self["assertEqual"](accepted[(-1)]["kind"], "EOF")
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'token count exceeds')
+    make _ := tokenize(("x " * MAX_TOKENS))
+}
+
+craft OplLexerTests__test_tokenizes_negative_integer_literals(self) {
+    make ir := compile_source("oplague 1; require -42 < 0;")
+    make _ := self["assertEqual"](ir["instructions"][0]["expression"]["left"]["value"], (-42))
+}
+
+craft OplLexerTests__test_rejects_integer_literals_outside_signed_64_bit_range(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'signed 64-bit range')
+    make _ := compile_source("oplague 1; require 9223372036854775808 > 0;")
+}
+
+# class OplParserTests(unittest.TestCase)
+craft OplParserTests__test_parses_complete_v1_program(self) {
+    make program := parse(config_program())
+    make _ := self["assertEqual"](program["version"], 1)
+    make _ := self["assertEqual"](program["workspace"]["max_files"], 4)
+    make _ := self["assertEqual"](len(program["statements"]), 3)
+}
+
+craft OplParserTests__test_parses_boolean_precedence(self) {
+    make program := parse("oplague 1; require true or false and not false;")
+    make _ := self["assertEqual"](len(program["statements"]), 1)
+}
+
+craft OplParserTests__test_rejects_unsupported_language_version(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'unsupported OPL version')
+    make _ := parse("oplague 2;")
+}
+
+craft OplParserTests__test_rejects_duplicate_workspace_keys(self) {
+    make source := "oplague 1; workspace \"x\" { root \".\"; root \"other\"; }"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'duplicate workspace key')
+    make _ := parse(source)
+}
+
+craft OplParserTests__test_not_binds_after_comparison_and_before_and(self) {
+    make expression := parse("oplague 1; inspect config \"x.json\" as settings; require not settings.format == \"json\" and true;")["statements"][1]["expression"]
+    make _ := self["assertEqual"](expression["operator"], "and")
+    make _ := self["assertEqual"](expression["left"]["operator"], "not")
+    make _ := self["assertEqual"](expression["left"]["operand"]["operator"], "==")
+}
+
+craft OplParserTests__test_rejects_unknown_declaration(self) {
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := parse("oplague 1; execute 'something';")
+}
+
+# class OplCompilerTests(unittest.TestCase)
+craft OplCompilerTests__test_lowers_source_to_versioned_typed_ir(self) {
+    make ir := compile_source(config_program())
+    make _ := self["assertEqual"](ir["version"], 1)
+    make _ := self["assertEqual"](ir["instructions"][0]["kind"], "config")
+    make _ := self["assertEqual"](ir["instructions"][1]["expression"]["value_type"], "bool")
+}
+
+craft OplCompilerTests__test_rejects_artifact_path_traversal_during_check(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'parent path components')
+    make _ := compile_source("oplague 1; inspect config \"../outside.json\" as settings;")
+}
+
+craft OplCompilerTests__test_rejects_absolute_workspace_root_during_check(self) {
+    make source := "oplague 1; workspace \"x\" { root \"/etc\"; }"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'relative POSIX path')
+    make _ := compile_source(source)
+}
+
+craft OplCompilerTests__test_rejects_unknown_alias(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'unknown artifact alias')
+    make _ := compile_source("oplague 1; require missing.format == \"json\";")
+}
+
+craft OplCompilerTests__test_rejects_unknown_field_for_artifact_kind(self) {
+    make source := "oplague 1; inspect config \"x.json\" as settings; require settings.is_dll == true;"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'unknown field')
+    make _ := compile_source(source)
+}
+
+craft OplCompilerTests__test_rejects_non_boolean_requirement(self) {
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'require expression must be boolean')
+    make _ := compile_source("oplague 1; require 42;")
+}
+
+craft OplCompilerTests__test_rejects_duplicate_alias(self) {
+    make source := "oplague 1; inspect config \"a.json\" as item; inspect config \"b.json\" as item;"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'duplicate artifact alias')
+    make _ := compile_source(source)
+}
+
+craft OplCompilerTests__test_dll_import_exports_are_typed_string_arrays(self) {
+    make source := "oplague 1; inspect dll \"native.dll\" as native; require \"kernel32.dll!CreateFileW\" in native.imports;"
+    make ir := compile_source(source)
+    make _ := self["assertEqual"](ir["instructions"][1]["expression"]["value_type"], "bool")
+}
+
+craft OplCompilerTests__test_compiles_closed_typed_config_accessors(self) {
+    make source := "oplague 1; inspect config \"x.json\" as settings; require settings.string(\"graphics.quality\") == \"high\"; require settings.integer(\"graphics.refresh_hz\") >= 120; require settings.boolean(\"features.hdr\") == true;"
+    make ir := compile_source(source)
+    make _ := self["assertEqual"]("[item.expression.value_type for item in ir.instructions if isinstance(item, RequireInstruction)]", ["bool", "bool", "bool"])
+}
+
+craft OplCompilerTests__test_rejects_ambiguous_typed_config_key_paths(self) {
+    make source := "oplague 1; inspect config \"x.json\" as settings; require settings.string(\"graphics..quality\") == \"high\";"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'without empty segments')
+    make _ := compile_source(source)
+}
+
+craft OplCompilerTests__test_rejects_typed_config_accessors_on_non_config_artifacts(self) {
+    make source := "oplague 1; inspect dll \"x.dll\" as image; require image.string(\"name\") == \"x\";"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'only on config artifacts')
+    make _ := compile_source(source)
+}
+
+craft OplCompilerTests__test_rejects_unknown_typed_config_accessor(self) {
+    make source := "oplague 1; inspect config \"x.json\" as settings; require settings.number(\"x\") > 0;"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'must be string, integer or boolean')
+    make _ := compile_source(source)
+}
+
+# class OplRuntimeTests(unittest.TestCase)
+craft OplRuntimeTests__test_runs_json_config_and_emits_workspace_relative_report(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"graphics\":{\"quality\":\"high\"},\"enabled\":true}", "utf-8")
+    make program := write_program(root, config_program())
+    make report := run_file(program)
+    make _ := self["assertEqual"](report["schema"], "oplague.opl-report.v1")
+    make _ := self["assertEqual"](report["result"], "passed")
+    make _ := self["assertEqual"](report["artifacts"][0]["path"], "settings.json")
+    make _ := self["assertEqual"](report["artifacts"][0]["format"], "json")
+    make _ := self["assertEqual"](report["summary"]["checks_passed"], 1)
+}
+
+craft OplRuntimeTests__test_reads_typed_json_config_values_without_exporting_values(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"graphics\":{\"quality\":\"high\",\"refresh_hz\":144},\"features\":{\"hdr\":true}}", "utf-8")
+    make source := "oplague 1; inspect config \"settings.json\" as settings; require settings.string(\"graphics.quality\") == \"high\"; require settings.integer(\"graphics.refresh_hz\") >= 120; require settings.boolean(\"features.hdr\") == true;"
+    make report := run_file(write_program(root, source))
+    make _ := self["assertEqual"](report["summary"]["checks_passed"], 3)
+    make _ := self["assertNotIn"]("_config_values", report["artifacts"][0])
+    make _ := self["assertNotIn"]("high", json["dumps"](report))
+}
+
+craft OplRuntimeTests__test_typed_config_accessor_rejects_wrong_runtime_type(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"graphics\":{\"refresh_hz\":\"144\"}}", "utf-8")
+    make source := "oplague 1; inspect config \"settings.json\" as settings; require settings.integer(\"graphics.refresh_hz\") > 120;"
+    make program := write_program(root, source)
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'is not a integer')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_typed_config_accessor_rejects_missing_key(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"graphics\":{}}", "utf-8")
+    make source := "oplague 1; inspect config \"settings.json\" as settings; require settings.string(\"graphics.quality\") == \"high\";"
+    make program := write_program(root, source)
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'is missing')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_typed_config_accessors_parse_ini_scalars_without_interpolation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.ini")["write_text"]("[graphics]\nquality=high\nrefresh_hz=144\n[features]\nhdr=true\n", "utf-8")
+    make source := "oplague 1; inspect config \"settings.ini\" as settings; require settings.string(\"graphics.quality\") == \"high\"; require settings.integer(\"graphics.refresh_hz\") == 144; require settings.boolean(\"features.hdr\") == true;"
+    make report := run_file(write_program(root, source))
+    make _ := self["assertEqual"](report["summary"]["checks_passed"], 3)
+}
+
+craft OplRuntimeTests__test_fails_when_requirement_is_false(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"enabled\":true}", "utf-8")
+    make program := write_program(root, config_program("settings.value_count > 20"))
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'requirement failed')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_rejects_non_regular_config_artifact(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["mkdir"]()
+    make program := write_program(root, config_program())
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'regular file')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_enforces_per_file_byte_limit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"a\":1}", "utf-8")
+    make source := "oplague 1; workspace \"bounded\" { root \".\"; max_files 4; max_file_bytes 2; } inspect config \"settings.json\" as settings;"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'exceeds max_file_bytes')
+    make _ := run_file(write_program(root, source))
+}
+
+craft OplRuntimeTests__test_enforces_aggregate_byte_limit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"a\":1}", "utf-8")
+    make program := write_program(root, config_program())
+    # py-with: patch('oplague.lang.runtime.MAX_TOTAL_INSPECTED_BYTES', 3)
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'aggregate inspection limit')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_rejects_invalid_utf8_config(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_bytes"]("b'\\xff\\xfe'")
+    make program := write_program(root, config_program())
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'valid UTF-8')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_rejects_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make outside := (root["parent"] / "outside.json")
+    make _ := outside["write_text"]("{}", "utf-8")
+    make program := write_program(root, config_program("../outside.json"))
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'parent path components')
+    make _ := run_file(program)
+    make _ := outside["unlink"]()
+}
+
+craft OplRuntimeTests__test_rejects_ambiguous_dotted_json_keys(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"graphics.quality\":\"low\",\"graphics\":{\"quality\":\"high\"}}", "utf-8")
+    make program := write_program(root, config_program())
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'cannot be empty or contain dot')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_typed_accessor_does_not_flatten_array_values_into_scalars(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"labels\":[\"alpha\",\"beta\"]}", "utf-8")
+    make source := "oplague 1; inspect config \"settings.json\" as settings; require settings.string(\"labels\") == \"alpha\";"
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'is missing')
+    make _ := run_file(write_program(root, source))
+}
+
+craft OplRuntimeTests__test_rejects_duplicate_json_keys(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"a\":1,\"a\":2}", "utf-8")
+    make program := write_program(root, config_program())
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'duplicate JSON key')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_rejects_nested_symlink(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make outside := (root["parent"] / "outside-opl.json")
+    make _ := outside["write_text"]("{}", "utf-8")
+    make _ := (root / "nested")["mkdir"]()
+    # py-try
+    make _ := ((root / "nested") / "link.json")["symlink_to"](outside)
+    # py-except (OSError, NotImplementedError)
+    make _ := outside["unlink"]()
+    make _ := self["skipTest"]("symbolic links are unavailable")
+    make program := write_program(root, config_program("nested/link.json"))
+    # py-try
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'symbolic links')
+    make _ := run_file(program)
+    # py-finally
+    make _ := outside["unlink"]()
+}
+
+craft OplRuntimeTests__test_inspects_inf_metadata_through_existing_adapter(self) {
+    make inf_text := "[Version]\nSignature=\"$Windows NT$\"\nClass=Display\nClassGuid={4D36E968-E325-11CE-BFC1-08002BE10318}\nDriverVer=01/01/2026,1.0.0.0\nCatalogFile=display.cat\n"
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "display.inf")["write_text"](inf_text, "utf-8")
+    make program := write_program(root, "oplague 1; inspect inf \"display.inf\" as install; require install.class == \"Display\";")
+    make report := run_file(program)
+    make _ := self["assertEqual"](report["artifacts"][0]["class"], "Display")
+    make _ := self["assertEqual"](report["artifacts"][0]["catalog_file"], "display.cat")
+}
+
+craft OplRuntimeTests__test_inspects_udrv_directory_and_verifies_manifest_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make package := (root / "display-package")
+    make payload_dir := (package / "payload")
+    make _ := payload_dir["mkdir"](true)
+    make payload := "b'synthetic-driver-evidence'"
+    make _ := (payload_dir / "driver.sys")["write_bytes"](payload)
+    make manifest := {"format": "udrv", "format_version": 1, "id": "display-driver", "version": "1.0.0", "payload": [{"path": "payload/driver.sys", "size": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()}]}
+    make _ := (package / "manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make program := write_program(root, "oplague 1; inspect udrv \"display-package\" as package; require package.files_verified > 0;")
+    make report := run_file(program)
+    make _ := self["assertEqual"](report["artifacts"][0]["files_verified"], 1)
+    make _ := self["assertEqual"](report["artifacts"][0]["package_id"], "display-driver")
+}
+
+craft OplRuntimeTests__test_inspects_dll_imports_and_exports_without_loading_image(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "helper.dll")["write_bytes"](make_pe_with_symbols())
+    make program := write_program(root, "oplague 1; inspect dll \"helper.dll\" as helper; require helper.is_dll == true; require \"kernel32.dll!CreateFileW\" in helper.imports; require \"OplEntry\" in helper.exports;")
+    make report := run_file(program)
+    make _ := self["assertEqual"](report["artifacts"][0]["import_libraries"], ["kernel32.dll"])
+    make _ := self["assertEqual"](report["artifacts"][0]["exports"], ["OplEntry"])
+    make _ := self["assertEqual"](report["trust_boundary"]["binary_loading"], "not_performed")
+}
+
+craft OplRuntimeTests__test_normalizes_windows_inf_architecture_decorations(self) {
+    make _ := self["assertEqual"](_canonical_architecture("NTamd64"), "amd64")
+    make _ := self["assertEqual"](_canonical_architecture("NTamd64.10.0"), "amd64")
+    make _ := self["assertEqual"](_canonical_architecture("NTarm64"), "arm64")
+    make _ := self["assertEqual"](_canonical_architecture("NTx86"), "x86")
+}
+
+craft OplRuntimeTests__test_architecture_policy_fails_closed_on_mismatch(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "helper.dll")["write_bytes"](make_pe_with_symbols())
+    make source := "oplague 1; policy \"arm-only\" { mode read_only; allowed_architectures [\"arm64\"]; } inspect dll \"helper.dll\" as helper;"
+    make program := write_program(root, source)
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'architecture policy does not match')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_signature_policy_fails_closed_when_authenticode_is_unavailable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "helper.dll")["write_bytes"](make_pe_with_symbols())
+    make source := "oplague 1; policy \"signed-only\" { mode read_only; require_signature true; } inspect dll \"helper.dll\" as helper;"
+    make program := write_program(root, source)
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := run_file(program)
+    make _ := self["assertIn"]("Authenticode", str(context["exception"]))
+}
+
+craft OplRuntimeTests__test_max_files_is_checked_before_opening_artifacts(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := "oplague 1; workspace \"bounded\" { root \".\"; max_files 1; max_file_bytes 1024; } inspect config \"missing-a.json\" as first; inspect config \"missing-b.json\" as second;"
+    make program := write_program(root, source)
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'exceeds max_files')
+    make _ := run_file(program)
+}
+
+craft OplRuntimeTests__test_ini_interpolation_is_disabled(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.ini")["write_text"]("[paths]\nroot=%SYSTEMROOT%\n", "utf-8")
+    make program := write_program(root, "oplague 1; inspect config \"settings.ini\" as settings; require \"paths.root\" in settings.keys;")
+    make report := run_file(program)
+    make _ := self["assertEqual"](report["artifacts"][0]["format"], "ini")
+}
+
+craft OplRuntimeTests__test_cli_check_does_not_open_artifacts(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make program := write_program(root, config_program("missing.json"))
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(["check", str(program)])
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertIn"]("OPL VALID", output["getvalue"]())
+}
+
+craft OplRuntimeTests__test_cli_refuses_to_overwrite_an_inspected_config(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make settings := (root / "settings.json")
+    make original := "{\"enabled\":true}"
+    make _ := settings["write_text"](original, "utf-8")
+    make program := write_program(root, config_program())
+    # py-with: contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())
+    make status := main(["run", str(program), "--output", str(settings)])
+    make _ := self["assertEqual"](status, 2)
+    make _ := self["assertEqual"](settings["read_text"]("utf-8"), original)
+}
+
+craft OplRuntimeTests__test_cli_refuses_to_overwrite_a_hardlink_to_inspected_config(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make settings := (root / "settings.json")
+    make alias := (root / "same-inode.json")
+    make original := "{\"enabled\":true}"
+    make _ := settings["write_text"](original, "utf-8")
+    # py-try
+    make _ := os["link"](settings, alias)
+    # py-except OSError
+    make _ := self["skipTest"]("hard links are unavailable")
+    make program := write_program(root, config_program())
+    # py-with: contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())
+    make status := main(["run", str(program), "--output", str(alias)])
+    make _ := self["assertEqual"](status, 2)
+    make _ := self["assertEqual"](settings["read_text"]("utf-8"), original)
+}
+
+craft OplRuntimeTests__test_cli_refuses_to_write_report_inside_udrv_package(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make package := (root / "display-package")
+    make payload_dir := (package / "payload")
+    make _ := payload_dir["mkdir"](true)
+    make payload := "b'synthetic-package'"
+    make _ := (payload_dir / "driver.sys")["write_bytes"](payload)
+    make manifest := {"format": "udrv", "format_version": 1, "id": "display-driver", "version": "1.0.0", "payload": [{"path": "payload/driver.sys", "size": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()}]}
+    make _ := (package / "manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make program := write_program(root, "oplague 1; inspect udrv \"display-package\" as package; require package.files_verified > 0;")
+    make output := (package / "report.json")
+    # py-with: contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())
+    make status := main(["run", str(program), "--output", str(output)])
+    make _ := self["assertEqual"](status, 2)
+    make _ := self["assertFalse"](output["exists"]())
+}
+
+craft OplRuntimeTests__test_cli_run_writes_only_explicit_report_path(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "settings.json")["write_text"]("{\"enabled\":true}", "utf-8")
+    make program := write_program(root, config_program())
+    make report_path := (root / "report.json")
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make status := main(["run", str(program), "--output", str(report_path)])
+    make report := json["loads"](report_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](report["result"], "passed")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

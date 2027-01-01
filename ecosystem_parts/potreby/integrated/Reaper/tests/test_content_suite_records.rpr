@@ -1,0 +1,55 @@
+# Converted from Python: integrated/Reaper/tests/test_content_suite_records.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONFORMANCE := (((ROOT / "domains") / "content_suite") / "backend_records_conformance.rpr")
+make SCHEMA := ((ROOT / "schemas") / "reaper.content-suite-records.v1.schema.json")
+make PASS_MARKER := "CONTENT_SUITE_RECORDS:PASS"
+# class ContentSuiteBackendRecordTests(unittest.TestCase)
+craft ContentSuiteBackendRecordTests__run_reaper(self) {
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments, str(CONFORMANCE)], ROOT, false, true, true, "utf-8", 30)
+}
+
+craft ContentSuiteBackendRecordTests__test_record_contract_parses_and_typechecks(self) {
+    make result := self["run_reaper"]("--check")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+}
+
+craft ContentSuiteBackendRecordTests__test_record_contract_passes_treewalk(self) {
+    make result := self["run_reaper"]()
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft ContentSuiteBackendRecordTests__test_record_contract_passes_bytecode_vm(self) {
+    make result := self["run_reaper"]("--engine", "vm")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft ContentSuiteBackendRecordTests__test_shared_record_schema_defines_all_six_record_kinds(self) {
+    make schema := json["loads"](SCHEMA["read_text"]("utf-8"))
+    make _ := self["assertEqual"](schema["properties"]["schema"]["const"], "reaper.content-suite-records/v1")
+    make _ := self["assertEqual"](schema["properties"]["version"]["const"], 1)
+    make definitions := schema["$defs"]
+    make _ := self["assertEqual"]((set(definitions) - ["record"]), ["project", "asset", "operation", "job", "plugin", "snapshot"])
+    make expected_lengths := {"project": 7, "asset": 10, "operation": 12, "job": 7, "plugin": 9, "snapshot": 7}
+    each _item in expected_lengths["items"]() {
+        # py-with: self.subTest(record=name)
+        make value := definitions[name]["properties"]["value"]
+        make _ := self["assertEqual"](value["minItems"], length)
+        make _ := self["assertEqual"](value["maxItems"], length)
+        make _ := self["assertEqual"](len(value["prefixItems"]), length)
+        make _ := self["assertIs"](value["items"], false)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

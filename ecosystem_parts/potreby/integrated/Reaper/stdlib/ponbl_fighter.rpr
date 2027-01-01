@@ -1,0 +1,184 @@
+# Ponbl fighter policy v1.
+# Two actions are admitted as one simultaneous pair before presentation.
+# Presentation order is deterministic and never decides combat priority.
+
+export make PONBL_FIGHTER_ACTION_SCHEMA := "ponbl.fighter-action.v1"
+export make PONBL_FIGHTER_CUE_SCHEMA := "ponbl.fighter-cue.v1"
+export make PONBL_FIGHTER_MAX_SAFE_INTEGER := 9007199254740991
+export make PONBL_FIGHTER_MAX_CUES := 256
+
+export craft ponbl_fighter_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft ponbl_fighter_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 2 {
+        yield false
+    }
+    # Ponbl is a two-fighter arena: slots are 0 and 1.
+    # Generation qualification prevents stale handles after a rematch/reset.
+    yield ponbl_fighter_integer_between(handle[0], 0, 1) and
+        ponbl_fighter_integer_between(handle[1], 1, 4294967295)
+}
+
+# Action record:
+# [schema, match_generation, round, tick, actor_handle,
+#  action_kind, impact_tick, action_id]
+export craft ponbl_fighter_action_valid(action, expected_generation, expected_round, expected_tick) {
+    when not ponbl_fighter_integer_between(expected_generation, 1, PONBL_FIGHTER_MAX_SAFE_INTEGER) or
+         not ponbl_fighter_integer_between(expected_round, 1, 1000000) or
+         not ponbl_fighter_integer_between(expected_tick, 0, PONBL_FIGHTER_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when kind(action) != "list" or size(action) != 8 {
+        yield false
+    }
+    when action[0] != PONBL_FIGHTER_ACTION_SCHEMA or
+         action[1] != expected_generation or
+         action[2] != expected_round or
+         action[3] != expected_tick {
+        yield false
+    }
+    when not ponbl_fighter_handle_valid(action[4]) or
+         kind(action[5]) != "text" or
+         not ponbl_fighter_integer_between(action[6], expected_tick, PONBL_FIGHTER_MAX_SAFE_INTEGER) or
+         not ponbl_fighter_integer_between(action[7], 1, PONBL_FIGHTER_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    yield contains([
+        "strike",
+        "guard",
+        "parry",
+        "evade",
+        "feint",
+        "interrupt",
+        "charge",
+        "recover"
+    ], action[5])
+}
+
+# A simultaneous decision is admitted only as a complete pair.
+# The host must keep the first submission hidden until the pair is complete.
+export craft ponbl_fighter_pair_valid(actions, expected_generation, expected_round, expected_tick) {
+    when kind(actions) != "list" or size(actions) != 2 {
+        yield false
+    }
+    each action in actions {
+        when not ponbl_fighter_action_valid(action, expected_generation, expected_round, expected_tick) {
+            yield false
+        }
+    }
+    when actions[0][4][0] == actions[1][4][0] {
+        yield false
+    }
+    when actions[0][7] == actions[1][7] {
+        yield false
+    }
+    yield true
+}
+
+# Stable presentation order: earlier impact cue first; fighter slot breaks ties.
+# This order is for rendering/replay serialization only. It MUST NOT determine
+# damage priority, hit resolution, initiative or the authoritative combat result.
+export craft ponbl_fighter_presentation_order(actions, expected_generation, expected_round, expected_tick) {
+    when not ponbl_fighter_pair_valid(actions, expected_generation, expected_round, expected_tick) {
+        yield []
+    }
+    when actions[0][6] < actions[1][6] {
+        yield [0, 1]
+    }
+    when actions[1][6] < actions[0][6] {
+        yield [1, 0]
+    }
+    when actions[0][4][0] < actions[1][4][0] {
+        yield [0, 1]
+    }
+    yield [1, 0]
+}
+
+# Cue record:
+# [schema, match_generation, round, tick, actor_handle, action_id,
+#  stage, channel, intensity_permille, cue_id]
+export craft ponbl_fighter_cue_valid(cue, expected_generation, expected_round, expected_tick) {
+    when not ponbl_fighter_integer_between(expected_generation, 1, PONBL_FIGHTER_MAX_SAFE_INTEGER) or
+         not ponbl_fighter_integer_between(expected_round, 1, 1000000) or
+         not ponbl_fighter_integer_between(expected_tick, 0, PONBL_FIGHTER_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when kind(cue) != "list" or size(cue) != 10 {
+        yield false
+    }
+    when cue[0] != PONBL_FIGHTER_CUE_SCHEMA or
+         cue[1] != expected_generation or
+         cue[2] != expected_round or
+         cue[3] != expected_tick {
+        yield false
+    }
+    when not ponbl_fighter_handle_valid(cue[4]) or
+         not ponbl_fighter_integer_between(cue[5], 1, PONBL_FIGHTER_MAX_SAFE_INTEGER) or
+         not ponbl_fighter_integer_between(cue[8], 0, 1000) or
+         not ponbl_fighter_integer_between(cue[9], 1, PONBL_FIGHTER_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when not contains([
+        "telegraph",
+        "collision",
+        "reaction",
+        "exhaustion",
+        "victory"
+    ], cue[6]) {
+        yield false
+    }
+    yield contains([
+        "pose",
+        "vfx",
+        "lighting",
+        "arena",
+        "ui"
+    ], cue[7])
+}
+
+# Cue IDs are monotonic within one tick batch so replay and render consumers
+# receive a stable event order. Empty batches are valid (no presentation event).
+export craft ponbl_fighter_cue_batch_valid(cues, expected_generation, expected_round, expected_tick) {
+    when kind(cues) != "list" or size(cues) > PONBL_FIGHTER_MAX_CUES {
+        yield false
+    }
+    vary previous_cue_id := 0
+    each cue in cues {
+        when not ponbl_fighter_cue_valid(cue, expected_generation, expected_round, expected_tick) {
+            yield false
+        }
+        when cue[9] <= previous_cue_id {
+            yield false
+        }
+        change previous_cue_id := cue[9]
+    }
+    yield true
+}
+
+# Presentation cues must reference one of the two admitted actions. This prevents
+# orphan effects from leaking into the frame or replay stream.
+export craft ponbl_fighter_cues_match_pair(cues, actions, expected_generation, expected_round, expected_tick) {
+    when not ponbl_fighter_pair_valid(actions, expected_generation, expected_round, expected_tick) or
+         not ponbl_fighter_cue_batch_valid(cues, expected_generation, expected_round, expected_tick) {
+        yield false
+    }
+    each cue in cues {
+        vary matched := false
+        each action in actions {
+            when cue[5] == action[7] and
+                 cue[4][0] == action[4][0] and
+                 cue[4][1] == action[4][1] {
+                change matched := true
+            }
+        }
+        when not matched {
+            yield false
+        }
+    }
+    yield true
+}

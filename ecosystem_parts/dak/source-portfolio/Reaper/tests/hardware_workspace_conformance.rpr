@@ -1,0 +1,170 @@
+# Executable Reaper-language conformance fixtures for Hardware Workspace v1.
+
+make hw_regions := [
+    ["FLASH", "flash", 134217728, 65536, 256, "little"],
+    ["SRAM", "sram", 536870912, 8192, 4, "little"],
+    ["PERIPHERAL", "mmio", 1073741824, 4096, 4, "little"],
+    ["DMA", "dma", 536879104, 2048, 32, "little"]
+]
+
+make hw_target := [
+    "reaper.hardware.target.v1",
+    "stm32f0-demo",
+    "thumbv6m-none-eabi",
+    "armv6-m",
+    ["thumb", "baseline"],
+    "AAPCS",
+    32,
+    "little",
+    ["arm-none-eabi-gcc", "13.2.1", "arm-none-eabi-ld", "2.41", "/opt/arm-none-eabi", "thumbv6m-none-eabi", ["-mcpu=cortex-m0", "-mthumb"]],
+    "linker/stm32f0.ld",
+    hw_regions
+]
+
+make hw_manifest := [
+    "reaper.hardware.manifest.v1",
+    "stm32f0-demo",
+    [
+        ["GPIOA", 1073742080, 256, "mmio", "little", "gpio.read", [
+            ["MODER", 0, 32, "little", 0, "read_write"],
+            ["IDR", 16, 32, "little", 0, "read_only"],
+            ["ODR", 20, 32, "little", 0, "read_write"]
+        ]]
+    ]
+]
+
+make hw_sections := [
+    [".text", "text", "FLASH", 134217728, 8192, 4],
+    [".rodata", "rodata", "FLASH", 134225920, 1024, 4],
+    [".data", "data", "SRAM", 536870912, 256, 4],
+    [".bss", "bss", "SRAM", 536871168, 512, 4],
+    [".stack", "stack", "SRAM", 536871936, 1024, 16],
+    [".heap", "heap", "SRAM", 536872960, 1024, 16],
+    [".irq_stack", "irq_stack", "SRAM", 536873984, 256, 16],
+    [".dma", "dma", "DMA", 536879104, 512, 32]
+]
+
+make hw_budgets := [2048, 2048, 1024, 512, 1024]
+make hw_usage := [1024, 512, 768, 256, 512]
+make hw_policy := [
+    "reaper.hardware.authorization.v1",
+    "demo-project",
+    "fake-adapter-01",
+    "unprivileged",
+    ["hardware.inspect", "mmio.read", "gpio.read"],
+    ["inspect", "simulate", "mmio.read"],
+    true
+]
+make hw_project := [
+    "reaper.hardware.project.v1",
+    hw_target,
+    hw_manifest,
+    hw_sections,
+    hw_budgets,
+    hw_usage,
+    hw_policy
+]
+
+assert(hw_target_profile_valid(hw_target), "valid target profile rejected")
+assert(hw_memory_map_valid(hw_regions), "valid memory map rejected")
+assert(hw_manifest_valid(hw_manifest, hw_target), "valid typed peripheral manifest rejected")
+assert(hw_layout_valid(hw_regions, hw_sections), "valid section placement rejected")
+assert(hw_resource_budgets_valid(hw_budgets, hw_usage), "valid resource budgets rejected")
+assert(hw_authorization_valid(hw_policy), "valid hardware authorization policy rejected")
+assert(hw_project_valid(hw_project), "valid hardware project rejected")
+
+make hw_ir := [
+    "reaper.hardware.inspection-ir.v1",
+    "firmware/main.rpr",
+    [
+        ["CONST", "u32", "pure", "copy", 1, ["firmware/main.rpr", 1, 1, 1, 5]],
+        ["JUMP_IF_FALSE", "bool", "pure", "copy", 3, ["firmware/main.rpr", 2, 1, 2, 12]],
+        ["LOAD", "u32", "mmio.read", "borrowed", "GPIOA.IDR", ["firmware/main.rpr", 3, 1, 3, 12]],
+        ["RETURN", "unit", "pure", "copy", "none", ["firmware/main.rpr", 4, 1, 4, 8]]
+    ]
+]
+make hw_ir_report := hw_ir_inspect(hw_ir)
+assert(hw_ir_report[0] == "OK", "typed IR inspection failed")
+assert(hw_ir_report[1][2] == 4, "IR instruction count mismatch")
+assert(contains(hw_ir_report[1][3], 0), "CFG entry block missing")
+assert(contains(hw_ir_report[1][3], 2), "CFG branch fall-through missing")
+assert(contains(hw_ir_report[1][3], 3), "CFG branch destination missing")
+
+make hw_hash := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make hw_assembly := ["assembly", "build/main.s", 1024, "thumbv6m-none-eabi", "asm", hw_hash, "generated"]
+make hw_object := ["object", "build/main.o", 4096, "thumbv6m-none-eabi", "elf", hw_hash, "inspected"]
+assert(hw_artifact_valid(hw_assembly, hw_target), "assembly artifact metadata rejected")
+assert(hw_artifact_valid(hw_object, hw_target), "object artifact metadata rejected")
+assert(not hw_artifact_valid(["object", "bad.o", 10, "x86_64-unknown-linux-gnu", "elf", hw_hash, "generated"], hw_target), "foreign-target object accepted")
+
+make hw_sim_plan := hw_simulator_plan(hw_target, "fake-bus", "stm32f0-fake", ["--deterministic", "--seed=7"])
+assert(hw_sim_plan[0] == "OK", "fake simulator plan rejected")
+assert(hw_sim_plan[1][3] == false and hw_sim_plan[1][4] == false, "simulator plan must not claim launch or execution")
+
+make hw_snapshot := [
+    "reaper.hardware.debug-snapshot.v1",
+    "stm32f0-demo",
+    "fake-bus",
+    "fake-adapter-01",
+    "stopped",
+    [["R0", 32, 5], ["PC", 32, 134218752]],
+    [[536870912, [1, 2, 3, 4, 5, 6, 7, 8]]],
+    [4, 9]
+]
+assert(hw_debug_snapshot_valid(hw_snapshot, hw_target), "valid debug snapshot rejected")
+make hw_reg := hw_debug_register(hw_snapshot, hw_target, "R0")
+assert(hw_reg[0] == "OK" and hw_reg[1][2] == 5, "captured register inspection failed")
+make hw_bytes := hw_debug_read_memory(hw_snapshot, hw_target, 536870914, 3)
+assert(hw_bytes[0] == "OK" and hw_bytes[1][0] == 3 and hw_bytes[1][2] == 5, "captured memory read failed")
+assert(hw_debug_read_memory(hw_snapshot, hw_target, 536870920, 1)[0] == "ERR", "out-of-capture memory read accepted")
+
+make hw_grant := hw_authorize(hw_policy, "fake-adapter-01", "inspect", "hardware.inspect")
+assert(hw_grant[0] == "OK", "declared read-only authorization denied")
+assert(hw_authorize(hw_policy, "foreign-adapter", "inspect", "hardware.inspect")[0] == "ERR", "adapter identity mismatch accepted")
+assert(hw_authorize(hw_policy, "fake-adapter-01", "flash", "hardware.inspect")[0] == "DENIED", "undeclared action accepted")
+make hw_log := hw_audit_append([], hw_grant[1])
+assert(hw_log[0] == "OK" and hw_audit_log_valid(hw_log[1]), "preflight audit event not recorded")
+
+make hw_overlapping_regions := [
+    ["A", "flash", 0, 1024, 4, "little"],
+    ["B", "sram", 512, 1024, 4, "little"]
+]
+assert(not hw_memory_map_valid(hw_overlapping_regions), "overlapping memory regions accepted")
+make hw_bad_target := [
+    "reaper.hardware.target.v1", "bad", "thumbv6m-none-eabi", "armv6-m",
+    ["thumb"], "AAPCS", 64, "little",
+    ["cc", "1", "ld", "1", "/sysroot", "thumbv6m-none-eabi", []],
+    "bad.ld", hw_regions
+]
+assert(not hw_target_profile_valid(hw_bad_target), "incompatible target pointer width accepted")
+make hw_bad_cap_manifest := [
+    "reaper.hardware.manifest.v1", "stm32f0-demo",
+    [["GPIOA", 1073742080, 256, "mmio", "little", "gpio.ungranted", [
+        ["MODER", 0, 32, "little", 0, "read_write"]
+    ]]]
+]
+make hw_bad_cap_project := [
+    "reaper.hardware.project.v1", hw_target, hw_bad_cap_manifest,
+    hw_sections, hw_budgets, hw_usage, hw_policy
+]
+assert(not hw_project_valid(hw_bad_cap_project), "project accepted a peripheral capability absent from the grant")
+
+make hw_bad_budget := [2048, 128, 1024, 512, 1024]
+assert(not hw_resource_budgets_valid(hw_bad_budget, hw_usage), "heap budget overrun accepted")
+make hw_bad_sections := hw_sections ++: [[".bad", "data", "SRAM", 536871200, 64, 4]]
+assert(not hw_layout_valid(hw_regions, hw_bad_sections), "overlapping section placement accepted")
+make hw_bad_manifest := [
+    "reaper.hardware.manifest.v1", "stm32f0-demo",
+    [["GPIOA", 1073742080, 256, "mmio", "little", "gpio.read", [
+        ["IDR", 17, 32, "little", 0, "read_only"]
+    ]]]
+]
+assert(not hw_manifest_valid(hw_bad_manifest, hw_target), "unaligned MMIO register accepted")
+make hw_bad_ir := [
+    "reaper.hardware.inspection-ir.v1", "bad.rpr",
+    [["JUMP", "unit", "pure", "copy", 99, ["bad.rpr", 1, 1, 1, 2]]]
+]
+assert(hw_ir_inspect(hw_bad_ir)[0] == "ERR", "invalid CFG jump target accepted")
+assert(not hw_debug_snapshot_valid(hw_snapshot, hw_bad_target), "debug snapshot accepted a mismatched target")
+
+emit "REAPER_HARDWARE_WORKSPACE_V1_OK"

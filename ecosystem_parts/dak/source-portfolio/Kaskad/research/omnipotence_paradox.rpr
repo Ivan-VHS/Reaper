@@ -1,0 +1,112 @@
+# Kaskad — Omnipotence Paradox rule model
+# This is a bounded consistency inspector, not a theorem prover.
+# It keeps the declared philosophical profile visible in every decision.
+
+export make KASKAD_OMNI_PARADOX_MODEL := "kaskad.omnipotence-paradox.v1"
+
+# Profile:
+# [power_scope, temporal_persistence, logic_profile, self_limitation]
+# power_scope: "logically-possible" | "unrestricted-descriptions"
+# temporal_persistence: "essential" | "contingent"
+# logic_profile: "classical" | "nonclassical"
+# self_limitation: boolean
+export craft kaskad_omni_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "text" or
+         kind(profile[1]) != "text" or
+         kind(profile[2]) != "text" or
+         kind(profile[3]) != "boolean" {
+        yield false
+    }
+    when not contains(["logically-possible", "unrestricted-descriptions"], profile[0]) {
+        yield false
+    }
+    when not contains(["essential", "contingent"], profile[1]) {
+        yield false
+    }
+    when not contains(["classical", "nonclassical"], profile[2]) {
+        yield false
+    }
+    yield true
+}
+
+# Inputs keep three different propositions apart:
+# task_is_logically_possible: the requested state of affairs is coherent
+# under the selected semantics;
+# can_create_candidate: the agent can create the candidate stone;
+# can_lift_candidate: after creation, the agent can lift that same stone.
+#
+# A "problematic stone" is not silently assumed to be logically possible.
+export craft kaskad_omni_paradox_decision(profile, task_is_logically_possible, can_create_candidate, can_lift_candidate) {
+    when not kaskad_omni_profile_valid(profile) { yield "deny-invalid-profile" }
+    when kind(task_is_logically_possible) != "boolean" or
+         kind(can_create_candidate) != "boolean" or
+         kind(can_lift_candidate) != "boolean" {
+        yield "deny-invalid-capability-state"
+    }
+
+    when profile[2] == "nonclassical" {
+        yield "requires-explicit-nonclassical-semantics"
+    }
+
+    when profile[0] == "unrestricted-descriptions" {
+        yield "unrestricted-task-domain-underdefined"
+    }
+
+    when not task_is_logically_possible {
+        yield "problematic-stone-excluded-as-impossible-task"
+    }
+
+    when profile[1] == "essential" {
+        when profile[3] == true {
+            yield "profile-conflict-essential-vs-self-limitation"
+        }
+        when not can_create_candidate {
+            yield "essential-capacity-failure-at-creation"
+        }
+        when not can_lift_candidate {
+            yield "contradicts-essential-omnipotence-premise"
+        }
+        yield "candidate-does-not-satisfy-unliftable-description"
+    }
+
+    when profile[1] == "contingent" {
+        when not can_create_candidate {
+            yield "creation-capacity-unavailable"
+        }
+        when not can_lift_candidate and profile[3] {
+            yield "contingent-omnipotence-ends-after-creation"
+        }
+        when not can_lift_candidate and not profile[3] {
+            yield "capacity-loss-not-explained-by-profile"
+        }
+        yield "candidate-does-not-satisfy-unliftable-description"
+    }
+
+    yield "insufficient-premises"
+}
+
+# A conditional future limitation is not automatically an actual/current one.
+export craft kaskad_omni_inference_gap(can_create_stone, cannot_lift_after_creation, currently_lacks_lifting_power) {
+    when kind(can_create_stone) != "boolean" or
+         kind(cannot_lift_after_creation) != "boolean" or
+         kind(currently_lacks_lifting_power) != "boolean" {
+        yield "deny-invalid-inference-input"
+    }
+    when can_create_stone and cannot_lift_after_creation and not currently_lacks_lifting_power {
+        yield "conditional-future-limitation-only"
+    }
+    when can_create_stone and cannot_lift_after_creation and currently_lacks_lifting_power {
+        yield "actual-limitation-asserted-separately"
+    }
+    yield "no-limitation-inference"
+}
+
+# A research-model result can never promote a claim to a theorem.
+export craft kaskad_omni_evidence_status() {
+    yield "application-model-not-theorem"
+}
+
+export craft kaskad_omni_claim_promotion_allowed() {
+    yield false
+}

@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/tests/test_graphics_minimums.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class GraphicsMinimumsTests(unittest.TestCase)
+craft GraphicsMinimumsTests__test_atoms_composition_and_host_boundary(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((repository / "frameworks") / "graphics_minimums.rpr")
+    make fixtures := ((repository / "tests") / "graphics_minimums_conformance.rpr")
+    make output := []
+    make program := ((module["read_text"]("utf-8") + "\n\n") + fixtures["read_text"]("utf-8"))
+    make _ := Interpreter(output["append"], 250000)["run"](program, str(fixtures))
+    make _ := self["assertEqual"](output, ["REAPER_GRAPHICS_MINIMUMS_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

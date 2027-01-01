@@ -1,0 +1,104 @@
+# Converted from Python: tools/validate_duck_syskit_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's 45-tool Pytyliki source catalogue without executing tools.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-try
+# py-import: import jsonschema
+# py-except ImportError
+# py-stmt: raise SystemExit('missing dependency: install jsonschema==4.23.0') from exc
+make EXPECTED_MODULES := {"system_observability": 15, "system_storage_runtime": 15, "system_events_security": 15}
+make FUNCTION_RE := re["compile"]("^fn\\s+([a-z][a-z0-9_]*)\\s*\\(", re["MULTILINE"])
+craft fail(message) {
+    # py-stmt: raise ValueError(message)
+}
+
+craft validate(root) {
+    make catalog_path := (root / "catalogs/duck-native-system-tools.v1.json")
+    make schema_path := (root / "schemas/duck-native-system-tools.v1.schema.json")
+    make catalog := json["loads"](catalog_path["read_text"]("utf-8"))
+    make schema := json["loads"](schema_path["read_text"]("utf-8"))
+    make _ := jsonschema["Draft202012Validator"]["check_schema"](schema)
+    make errors := sorted(jsonschema["Draft202012Validator"](schema)["iter_errors"](catalog), "lambda error: list(error.absolute_path)")
+    if errors {
+        make _ := fail(("schema validation failed: " + "; "["join"]("(error.message for error in errors)")))
+    }
+    make tools := catalog["tools"]
+    make ids := "[tool['id'] for tool in tools]"
+    if (len(ids) != len(set(ids))) {
+        make _ := fail("duplicate tool id")
+    }
+    make source_root := (root / "_pytyliki_source")
+    make revision := subprocess["run"](["git", "-C", str(source_root), "rev-parse", "HEAD"], true, true, true)["stdout"]["strip"]()
+    if (revision != catalog["source"]["commit"]) {
+        make _ := fail("checked-out Pytyliki revision does not match catalogue source.commit")
+    }
+    make expected_paths := "{f'examples/function-first/duck_syskit/{module}.ptl': count for module, count in EXPECTED_MODULES.items()}"
+    make declared := "{item['path']: item['function_count'] for item in catalog['source']['modules']}"
+    if (declared != expected_paths) {
+        make _ := fail("source module set or per-module function count changed")
+    }
+    make discovered := {}
+    make source_contents := {}
+    each _item in expected_paths["items"]() {
+        make source_path := ((root / "_pytyliki_source") / relative_path)
+        if (not source_path["is_file"]()) {
+            make _ := fail("missing upstream Pytyliki source file: " ++ text(relative_path))
+        }
+        make source := source_path["read_text"]("utf-8")
+        # py-assign: source_contents[relative_path] = source
+        vary _tmp_assign := source
+        make functions := set(FUNCTION_RE["findall"](source))
+        if (len(functions) != expected_count) {
+            make _ := fail(text(relative_path) ++ ": expected " ++ text(expected_count) ++ " functions, found " ++ text(len(functions)))
+        }
+        # py-assign: discovered[relative_path] = functions
+        change _tmp_assign := functions
+    }
+    each tool in tools {
+        make relative_path := tool["source_file"]
+        if (not (tool["source_function"] in discovered[relative_path])) {
+            make _ := fail(text(tool["id"]) ++ ": source function not found in " ++ text(relative_path))
+        }
+        make function_pattern := (("fn\\s+" + re["escape"](tool["source_function"])) + "\\s*\\([^)]*\\)\\s*->\\s*result_usize\\s*effects\\(([^)]*)\\)\\s*\\{(.*?)\\}")
+        make match_py := re["search"](function_pattern, source_contents[relative_path], re["DOTALL"])
+        if (match_py == nothing) {
+            make _ := fail(text(tool["id"]) ++ ": source function signature could not be inspected")
+        }
+        make effects := "{item.strip() for item in match.group(1).split(',')}"
+        make body := match_py["group"](2)
+        if (not (tool["declared_effect"] in effects)) {
+            make _ := fail(text(tool["id"]) ++ ": declared effect is missing from Pytyliki source")
+        }
+        if (not ("return " ++ text(tool["provider_intrinsic"]) ++ "(" in body)) {
+            make _ := fail(text(tool["id"]) ++ ": provider intrinsic differs from Pytyliki source")
+        }
+        if (not ("\"" ++ text(tool["id"]) ++ "\"" in body)) {
+            make _ := fail(text(tool["id"]) ++ ": provider tool id differs from Pytyliki source")
+        }
+        if (tool["destructive_effects"] or tool["capabilities_are_granted_by_source"]) {
+            make _ := fail(text(tool["id"]) ++ ": unsafe source authority declaration")
+        }
+    }
+    emit "duck-syskit-catalog:PASS tools=45 modules=3 functions_per_module=15"
+    yield catalog
+}
+
+craft main() {
+    make root := pick((len(sys["argv"]) > 1), Path(sys["argv"][1])["resolve"](), Path["cwd"]())
+    # py-try
+    make _ := validate(root)
+    # py-except (OSError, json.JSONDecodeError, ValueError, KeyError)
+    emit "duck-syskit-catalog:FAIL " ++ text(exc)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

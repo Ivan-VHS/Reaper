@@ -1,0 +1,152 @@
+# Converted from Python: integrated/Reaper/reaper/digital_estate.py
+# Target language: Reaper (.rpr)
+
+# Typed policy contracts for digital estates and derivative personas.
+#
+# This module evaluates permissions only. It does not access archives, launch
+# models, claim consciousness continuity, or perform external actions.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from typing import Iterable
+make PURPOSES := ["preservation", "memorial", "research", "persona_approximation", "estate_administration"]
+make MODALITIES := ["file_archive", "text", "image", "audio", "video", "structured_data", "derivative_agent"]
+make ACTIONS := ["archive.search", "archive.read_metadata", "archive.read_content", "response.draft", "network.egress", "external.action", "financial.action", "legal.action", "medical.action", "civic.action", "device.control", "persona.spawn"]
+# class EstatePolicyError(ValueError)
+# Invalid directive, manifest or policy evaluation request.
+craft _aware(value, field) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise EstatePolicyError(f'{field} must be an ISO-8601 timestamp')
+    }
+    # py-try
+    make parsed := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise EstatePolicyError(f'{field} must be an ISO-8601 timestamp') from error
+    if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+        # py-stmt: raise EstatePolicyError(f'{field} must include a timezone')
+    }
+    yield parsed["astimezone"](timezone["utc"])
+}
+
+# class DigitalDirective
+# py-ann: directive_id: str
+# py-ann: permitted_purposes: frozenset[str]
+make prohibited_purposes := frozenset()
+make allowed_modalities := frozenset(["file_archive"])
+make third_party_data_authorized := false
+make persona_approximation_authorized := false
+make expires_at_utc := nothing
+make revoked := false
+craft DigitalDirective____post_init__(self) {
+    if ((not isinstance(self["directive_id"], str)) or (not self["directive_id"]["strip"]())) {
+        # py-stmt: raise EstatePolicyError('directive_id is required')
+    }
+    if (not all("(isinstance(value, frozenset) for value in (self.permitted_purposes, self.prohibited_purposes, self.allowed_modalities))")) {
+        # py-stmt: raise EstatePolicyError('purpose and modality scopes must be immutable frozensets')
+    }
+    if ((self["permitted_purposes"] - PURPOSES) or (self["prohibited_purposes"] - PURPOSES)) {
+        # py-stmt: raise EstatePolicyError('directive contains an unsupported purpose')
+    }
+    if (self["allowed_modalities"] - MODALITIES) {
+        # py-stmt: raise EstatePolicyError('directive contains an unsupported modality')
+    }
+    if bin_op("BitAnd", self["permitted_purposes"], self["prohibited_purposes"]) {
+        # py-stmt: raise EstatePolicyError('a purpose cannot be both permitted and prohibited')
+    }
+    if (self["persona_approximation_authorized"] and ((not ("persona_approximation" in self["permitted_purposes"])) or (not ("derivative_agent" in self["allowed_modalities"])))) {
+        # py-stmt: raise EstatePolicyError('persona authorization needs matching purpose and modality')
+    }
+    if (self["expires_at_utc"] != nothing) {
+        make _ := _aware(self["expires_at_utc"], "expires_at_utc")
+    }
+}
+
+# class PersonaManifest
+# py-ann: persona_id: str
+# py-ann: estate_id: str
+# py-ann: model_source_ref: str
+# py-ann: capabilities: frozenset[str]
+make disclosure := "Derivative AI approximation; not the original person."
+make continuity_claim := "not_claimed"
+make root_access := false
+make host_filesystem_access := false
+make device_access := false
+make network_egress := "deny"
+make external_actions_require_human_approval := true
+make runtime_executed := false
+craft PersonaManifest____post_init__(self) {
+    if (not all("(isinstance(v, str) and v.strip() for v in (self.persona_id, self.estate_id, self.model_source_ref))")) {
+        # py-stmt: raise EstatePolicyError('persona identifiers and model source are required')
+    }
+    if (not isinstance(self["capabilities"], frozenset)) {
+        # py-stmt: raise EstatePolicyError('persona capabilities must be an immutable frozenset')
+    }
+    if (self["capabilities"] - ACTIONS) {
+        # py-stmt: raise EstatePolicyError('persona manifest contains unknown capabilities')
+    }
+    if ((self["continuity_claim"] != "not_claimed") or self["root_access"] or self["host_filesystem_access"] or self["device_access"] or (self["network_egress"] != "deny") or (not self["external_actions_require_human_approval"]) or self["runtime_executed"]) {
+        # py-stmt: raise EstatePolicyError('persona manifest violates the non-executing least-privilege profile')
+    }
+    make forbidden := (ACTIONS - ["archive.search", "archive.read_metadata", "archive.read_content", "response.draft"])
+    if bin_op("BitAnd", self["capabilities"], forbidden) {
+        # py-stmt: raise EstatePolicyError('persona manifest requests a prohibited capability')
+    }
+    if (not self["disclosure"]["strip"]()) {
+        # py-stmt: raise EstatePolicyError('persona disclosure must be explicit')
+    }
+}
+
+# class PolicyDecision
+# py-ann: allowed: bool
+# py-ann: reason: str
+# py-ann: purpose: str
+# py-ann: modality: str
+# py-ann: action: str
+# class EstatePolicy
+# Fail-closed evaluator for directive and persona capabilities.
+craft EstatePolicy__evaluate(self, directive) {
+    make _ := _aware(now_utc, "now_utc")
+    if (not isinstance(includes_third_party_data, bool)) {
+        # py-stmt: raise EstatePolicyError('includes_third_party_data must be boolean')
+    }
+    craft deny(reason) {
+        yield PolicyDecision(false, reason, purpose, modality, action)
+    }
+
+    if directive["revoked"] {
+        yield deny("directive_revoked")
+    }
+    if (directive["expires_at_utc"] and (_aware(now_utc, "now_utc") >= _aware(directive["expires_at_utc"], "expires_at_utc"))) {
+        yield deny("directive_expired")
+    }
+    if ((not (purpose in PURPOSES)) or (not (modality in MODALITIES)) or (not (action in ACTIONS))) {
+        yield deny("unknown_scope_or_action")
+    }
+    if ((not (purpose in directive["permitted_purposes"])) or (purpose in directive["prohibited_purposes"])) {
+        yield deny("purpose_not_authorized")
+    }
+    if (not (modality in directive["allowed_modalities"])) {
+        yield deny("modality_not_authorized")
+    }
+    if (includes_third_party_data and (not directive["third_party_data_authorized"])) {
+        yield deny("third_party_data_not_authorized")
+    }
+    if ((purpose == "persona_approximation") and (not directive["persona_approximation_authorized"])) {
+        yield deny("persona_approximation_not_authorized")
+    }
+    if ((purpose == "persona_approximation") and (persona == nothing)) {
+        yield deny("persona_manifest_required")
+    }
+    if (action in ["network.egress", "external.action", "financial.action", "legal.action", "medical.action", "civic.action", "device.control", "persona.spawn"]) {
+        yield deny("action_prohibited_by_baseline")
+    }
+    if (persona != nothing) {
+        if ((estate_id == nothing) or (persona["estate_id"] != estate_id)) {
+            yield deny("persona_estate_mismatch")
+        }
+        if (not (action in persona["capabilities"])) {
+            yield deny("persona_capability_not_granted")
+        }
+    }
+    yield PolicyDecision(true, "authorized_by_explicit_directive", purpose, modality, action)
+}

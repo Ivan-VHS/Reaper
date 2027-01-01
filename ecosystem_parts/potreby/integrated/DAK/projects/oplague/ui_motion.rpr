@@ -1,0 +1,267 @@
+# Converted from Python: integrated/DAK/projects/oplague/ui_motion.py
+# Target language: Reaper (.rpr)
+
+# Accessible spring-based motion policy for native desktop interfaces.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+make DURATIONS_MS := {"instant": 0, "micro": 100, "fast": 140, "standard": 180, "spatial": 220, "emphasis": 320}
+make EASING := "cubic-bezier(0.2, 0.8, 0.2, 1)"
+make INSTRUMENTAL_EASING := "cubic-bezier(0.05, 0.9, 0.2, 1)"
+make PADDLE_EASING := "cubic-bezier(0.22, 1.18, 0.36, 1)"
+make WATER_EASING := "cubic-bezier(0.37, 0, 0.63, 1)"
+make MAX_FRAME_DT_SECONDS := 0.032
+make SPRING_SUBSTEPS := 2
+# class MotionPreferences
+make reduce_motion := false
+make eco_visuals := false
+make expressive_motion := false
+craft ease_out(progress) {
+    # Canonical fast-start/precise-stop cubic ease-out.
+    make t := max(0.0, min(1.0, float(progress)))
+    yield (1.0 - ((1.0 - t) ** 3))
+}
+
+# class Spring1D
+# Bounded mass-spring-damper solver for UI-thread animation only.
+craft Spring1D____init__(self, initial, stiffness, damping, mass) {
+    # py-assign: self.value = float(initial)
+    vary _tmp_assign := float(initial)
+    # py-assign: self.target = float(initial)
+    change _tmp_assign := float(initial)
+    # py-assign: self.velocity = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.stiffness = max(1.0, float(stiffness))
+    change _tmp_assign := max(1.0, float(stiffness))
+    # py-assign: self.damping = max(0.0, float(damping))
+    change _tmp_assign := max(0.0, float(damping))
+    # py-assign: self.mass = max(0.1, float(mass))
+    change _tmp_assign := max(0.1, float(mass))
+}
+
+craft Spring1D__set_target(self, target) {
+    change target := float(target)
+    if (not math["isfinite"](target)) {
+        # py-stmt: raise ValueError('Spring target must be finite')
+    }
+    # py-assign: self.target = target
+    vary _tmp_assign := target
+}
+
+craft Spring1D__snap(self, value) {
+    change value := float(value)
+    if (not math["isfinite"](value)) {
+        # py-stmt: raise ValueError('Spring value must be finite')
+    }
+    # py-assign: self.value = self.target = value
+    vary _tmp_assign := value
+    # py-assign: self.velocity = 0.0
+    change _tmp_assign := 0.0
+}
+
+craft Spring1D__step(self, dt, stiffness, damping, mass) {
+    # Advance with semi-implicit Euler, capped dt and two substeps.
+    change dt := float(dt)
+    if ((not math["isfinite"](dt)) or (dt <= 0.0)) {
+        yield self["value"]
+    }
+    make k := max(1.0, float(pick((stiffness == nothing), self["stiffness"], stiffness)))
+    make c := max(0.0, float(pick((damping == nothing), self["damping"], damping)))
+    make m := max(0.1, float(pick((mass == nothing), self["mass"], mass)))
+    make h := (min(dt, MAX_FRAME_DT_SECONDS) / SPRING_SUBSTEPS)
+    each _ in range(SPRING_SUBSTEPS) {
+        make acceleration := ((((-k) * (self["value"] - self["target"])) - (c * self["velocity"])) / m)
+        # py-aug: self.velocity += acceleration * h
+        # py-aug: self.value += self.velocity * h
+    }
+    if ((abs((self["value"] - self["target"])) < 0.001) and (abs(self["velocity"]) < 0.001)) {
+        # py-assign: self.value = self.target
+        vary _tmp_assign := self["target"]
+        # py-assign: self.velocity = 0.0
+        vary _tmp_assign := 0.0
+    }
+    yield self["value"]
+}
+
+# @property
+craft Spring1D__settled(self) {
+    yield ((abs((self["value"] - self["target"])) < 0.001) and (abs(self["velocity"]) < 0.001))
+}
+
+craft reduced_motion_enabled() {
+    # Respect explicit process override and the native Windows preference.
+    make override := os["environ"]["get"]("UI_REDUCED_MOTION", "")["strip"]()["lower"]()
+    if (override in ["1", "true", "yes", "on"]) {
+        yield true
+    }
+    if (os["name"] == "nt") {
+        # py-try
+        # py-import: import ctypes
+        make enabled := ctypes["c_int"](1)
+        if ctypes["windll"]["user32"]["SystemParametersInfoW"](4162, 0, ctypes["byref"](enabled), 0) {
+            yield (not bool(enabled["value"]))
+        }
+        # py-except (AttributeError, OSError, TypeError)
+        # pass
+    }
+    yield false
+}
+
+craft _settings_path(app_key) {
+    make base := os["environ"]["get"]("APPDATA")
+    if base {
+        yield ((Path(base) / app_key) / "ui-motion.json")
+    }
+    make config_home := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    yield ((config_home / app_key) / "ui-motion.json")
+}
+
+craft load_preferences(app_key) {
+    # py-try
+    make payload := json["loads"](_settings_path(app_key)["read_text"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        yield MotionPreferences()
+    }
+    yield MotionPreferences(bool(payload["get"]("reduce_motion", false)), bool(payload["get"]("eco_visuals", false)), bool(payload["get"]("expressive_motion", false)))
+    # py-except (OSError, ValueError, TypeError)
+    yield MotionPreferences()
+}
+
+craft save_preferences(app_key, preferences) {
+    make path := _settings_path(app_key)
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"]((json["dumps"]({"version": 2}, 2) + "\n"), "utf-8")
+    # py-except OSError
+    yield nothing
+}
+
+craft duration_for(category, preferences) {
+    # Return a bounded duration; accessibility and eco preferences take priority.
+    make duration := DURATIONS_MS["get"](category)
+    if (duration == nothing) {
+        # py-stmt: raise ValueError(f'Unknown motion category: {category}')
+    }
+    make prefs := (preferences or MotionPreferences())
+    if (prefs["reduce_motion"] or reduced_motion_enabled()) {
+        yield min(duration, 80)
+    }
+    if prefs["eco_visuals"] {
+        yield min(duration, 80)
+    }
+    if prefs["expressive_motion"] {
+        yield min(380, int(round((duration * 1.35))))
+    }
+    yield duration
+}
+
+# class MotionController
+# Runs short, non-blocking Tk window feedback without touching worker timing.
+craft MotionController____init__(self, root) {
+    # py-assign: self.root = root
+    vary _tmp_assign := root
+    # py-assign: self.app_key = app_key
+    change _tmp_assign := app_key
+    # py-assign: self.duration_ms = max(0, int(duration_ms))
+    change _tmp_assign := max(0, int(duration_ms))
+    # py-assign: self.preferences = preferences or load_preferences(app_key)
+    change _tmp_assign := (preferences or load_preferences(app_key))
+    # py-ann: self._after_id: str | None = None
+    # py-ann: self._spring: Spring1D | None = None
+    # py-assign: self._ticks = 0
+    change _tmp_assign := 0
+    # py-assign: self._enabled = not reduced_motion_enabled()
+    change _tmp_assign := (not reduced_motion_enabled())
+}
+
+craft MotionController__update_preferences(self, preferences) {
+    # py-assign: self.preferences = preferences
+    vary _tmp_assign := preferences
+    make _ := save_preferences(self["app_key"], preferences)
+    # py-assign: self._enabled = not reduced_motion_enabled() and (not (preferences.reduce_motion or preferences.eco_visuals))
+    change _tmp_assign := ((not reduced_motion_enabled()) and (not (preferences["reduce_motion"] or preferences["eco_visuals"])))
+    if (not self["_enabled"]) {
+        make _ := self["cancel"]()
+    }
+}
+
+craft MotionController__fade_in(self) {
+    # Spring-fade a native top-level window; reduced/eco modes stay still.
+    if ((not self["_enabled"]) or self["preferences"]["reduce_motion"] or self["preferences"]["eco_visuals"] or (self["duration_ms"] == 0)) {
+        yield nothing
+    }
+    # py-try
+    make _ := self["root"]["attributes"]("-alpha", 0.94)
+    # py-except (tk.TclError, TypeError)
+    # py-assign: self._enabled = False
+    vary _tmp_assign := false
+    yield nothing
+    make preset := pick(self["preferences"]["expressive_motion"], [340.0, 20.0, 0.85], [240.0, 22.0, 1.0])
+    # py-assign: self._spring = Spring1D(0.94, *preset)
+    vary _tmp_assign := Spring1D(0.94)
+    make _ := self["_spring"]["set_target"](1.0)
+    # py-assign: self._ticks = 0
+    change _tmp_assign := 0
+    make _ := self["_tick_spring"]()
+}
+
+craft MotionController___tick_spring(self) {
+    if ((not self["_enabled"]) or (self["_spring"] == nothing)) {
+        yield nothing
+    }
+    make value := self["_spring"]["step"](0.016)
+    # py-try
+    make _ := self["root"]["attributes"]("-alpha", value)
+    # py-except (tk.TclError, TypeError)
+    # py-assign: self._enabled = False
+    vary _tmp_assign := false
+    # py-assign: self._spring = None
+    vary _tmp_assign := nothing
+    yield nothing
+    # py-aug: self._ticks += 1
+    make max_ticks := max(1, math["ceil"]((duration_for("spatial", self["preferences"]) / 16)))
+    if (self["_spring"]["settled"] or (self["_ticks"] >= max_ticks)) {
+        # py-try
+        make _ := self["root"]["attributes"]("-alpha", 1.0)
+        # py-except (tk.TclError, TypeError)
+        # pass
+        # py-assign: self._spring = None
+        vary _tmp_assign := nothing
+        # py-assign: self._after_id = None
+        vary _tmp_assign := nothing
+        yield nothing
+    }
+    # py-assign: self._after_id = self.root.after(16, self._tick_spring)
+    vary _tmp_assign := self["root"]["after"](16, self["_tick_spring"])
+}
+
+craft MotionController__cancel(self) {
+    if (self["_after_id"] != nothing) {
+        # py-try
+        make _ := self["root"]["after_cancel"](self["_after_id"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._after_id = None
+        vary _tmp_assign := nothing
+    }
+    # py-assign: self._spring = None
+    vary _tmp_assign := nothing
+    # py-try
+    make _ := self["root"]["attributes"]("-alpha", 1.0)
+    # py-except (tk.TclError, TypeError)
+    # pass
+}
+
+craft fade_in_window(window, preferences) {
+    # Attach a preference-aware spring transition to a Toplevel.
+    make controller := MotionController(window, app_key, preferences, duration_for("spatial", preferences))
+    # py-assign: window._motion_controller = controller
+    vary _tmp_assign := controller
+    make _ := window["bind"]("<Destroy>", "lambda event: controller.cancel() if event.widget is window else None", "+")
+    make _ := controller["fade_in"]()
+    yield controller
+}

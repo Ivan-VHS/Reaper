@@ -1,0 +1,82 @@
+# One import surface for the complete 66-foundation sequence.
+import "../../frameworks/foundation.rpr" as foundation_01_05
+import "../../frameworks/foundation_6_10.rpr" as foundation_06_10
+import "../../frameworks/foundation_11_15.rpr" as foundation_11_15
+import "../../frameworks/foundation_16_20.rpr" as foundation_16_20
+import "../../frameworks/foundation_21_25.rpr" as foundation_21_25
+import "../../frameworks/foundation_26_30.rpr" as foundation_26_30
+import "../../frameworks/foundation_31_35.rpr" as foundation_31_35
+import "../../frameworks/foundation_36_40.rpr" as foundation_36_40
+import "../../frameworks/foundation_41_45.rpr" as foundation_41_45
+import "../../frameworks/foundation_46_50.rpr" as foundation_46_50
+import "../../frameworks/foundation_51_55.rpr" as foundation_51_55
+import "../../frameworks/foundation_56_60.rpr" as foundation_56_60
+import "../../frameworks/foundation_61_65.rpr" as foundation_61_65
+import "../../frameworks/foundation_66.rpr" as foundation_66
+
+export foundation_01_05
+export foundation_06_10
+export foundation_11_15
+export foundation_16_20
+export foundation_21_25
+export foundation_26_30
+export foundation_31_35
+export foundation_36_40
+export foundation_41_45
+export foundation_46_50
+export foundation_51_55
+export foundation_56_60
+export foundation_61_65
+export foundation_66
+
+export make FOUNDATION_GROUPS := [
+    ["01-05", "frameworks/foundation.rpr"],
+    ["06-10", "frameworks/foundation_6_10.rpr"],
+    ["11-15", "frameworks/foundation_11_15.rpr"],
+    ["16-20", "frameworks/foundation_16_20.rpr"],
+    ["21-25", "frameworks/foundation_21_25.rpr"],
+    ["26-30", "frameworks/foundation_26_30.rpr"],
+    ["31-35", "frameworks/foundation_31_35.rpr"],
+    ["36-40", "frameworks/foundation_36_40.rpr"],
+    ["41-45", "frameworks/foundation_41_45.rpr"],
+    ["46-50", "frameworks/foundation_46_50.rpr"],
+    ["51-55", "frameworks/foundation_51_55.rpr"],
+    ["56-60", "frameworks/foundation_56_60.rpr"],
+    ["61-65", "frameworks/foundation_61_65.rpr"],
+    ["66", "frameworks/foundation_66.rpr"]
+]
+
+export craft foundation_group_count() {
+    yield size(FOUNDATION_GROUPS)
+}
+
+export craft foundation_group_names() {
+    vary names := []
+    each item in FOUNDATION_GROUPS {
+        change names := push(names, item[0])
+    }
+    yield names
+}
+
+export craft foundation_group_find(group_id) {
+    vary index := 0
+    each item in FOUNDATION_GROUPS {
+        when item[0] == group_id {
+            yield [true, index, item]
+        }
+        change index := index + 1
+    }
+    yield [false, -1, []]
+}
+
+export craft foundation_group_validate() {
+    yield foundation_66["foundation_validate_catalog_66"]()
+}
+
+export craft foundation_catalog() {
+    yield foundation_66["foundation_all_frameworks_66"]()
+}
+
+export craft foundation_catalog_count() {
+    yield size(foundation_catalog())
+}

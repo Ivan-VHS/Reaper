@@ -1,0 +1,115 @@
+# Converted from JavaScript: source-portfolio/Potreby/src/fighter-runtime.js
+# Target language: Reaper (.rpr)
+
+# js: import { AnimationPlayer } from "./animation-player.js";
+# js: import { ComboRecognizer } from "./combo-recognizer.js";
+# js: import { PotrebyStateError } from "./errors.js";
+
+make INPUT_TO_ANIMATION := Object.freeze({
+  # js: lp: "attack_hand_light",
+  # js: mp: "attack_hand_medium",
+  # js: hp: "attack_hand_heavy",
+  # js: lk: "attack_leg_light",
+  # js: mk: "attack_leg_medium",
+  # js: hk: "attack_leg_heavy",
+  # js: guard: "defense_high",
+  # js: jump: "jump_start",
+  # js: forward: "move_forward",
+  # js: back: "move_back",
+  # js: dash: "dash_forward",
+  # js: backdash: "backdash",
+  # js: low_guard: "defense_low",
+  # js: parry: "parry",
+  # js: special: "ultimate",
+  # js: ultimate: "ultimate"
+# js: });
+
+# js: export class FighterRuntime {
+  # js: constructor({ atlas, characterId, combos = [], onAnimationComplete = null }) {
+    # js: this.character = atlas.getCharacter(characterId);
+    # js: this.player = new AnimationPlayer({
+      # js: atlas,
+      # js: characterId,
+      # js: onComplete: onAnimationComplete
+    # js: });
+    # js: this.comboRecognizer = new ComboRecognizer(combos);
+    # js: this.characterId = characterId;
+    # js: this.state = "idle";
+    # js: this.facing = 1;
+    # js: this.hitStunMs = 0;
+    # js: this.player.play("idle");
+  }
+
+  # js: setFacing(direction) {
+    # js: if (direction !== -1 && direction !== 1) {
+      # js: throw new RangeError("direction must be -1 (left) or 1 (right).");
+    }
+    # js: this.facing = direction;
+  }
+
+  # js: handleInput(input, timestampMs) {
+    # js: if (this.hitStunMs > 0) {
+      yield { type: "blocked", reason: "hitstun", remainingMs: this.hitStunMs }
+    }
+
+    make combo := this.comboRecognizer.push(input, timestampMs)
+    # js: if (combo) {
+      # js: this.play(combo.animation ?? "combo_01", { force: true });
+      yield { type: "combo", combo }
+    }
+
+    make animationId := INPUT_TO_ANIMATION[input]
+    # js: if (!animationId) return { type: "buffered", input };
+    # js: this.play(animationId, { force: true });
+    yield { type: "action", animationId }
+  }
+
+  # js: play(animationId, options = {}) {
+    # js: if (this.hitStunMs > 0 && !options.force && !animationId.startsWith("hit_")) {
+      yield false
+    }
+    # js: this.player.play(animationId, { restart: options.restart ?? true });
+    # js: this.state = animationId;
+    yield true
+  }
+
+  # js: receiveHit(kind = "light", stunMs = 220) {
+    make reactions := {
+      # js: light: "hit_light",
+      # js: heavy: "hit_heavy",
+      # js: launch: "hit_launch",
+      # js: combo: "hit_combo"
+    }
+    make animationId := reactions[kind]
+    # js: if (!animationId) throw new PotrebyStateError(`Unsupported hit reaction '${kind}'.`, { kind });
+    # js: this.hitStunMs = Math.max(0, Number(stunMs) || 0);
+    # js: this.play(animationId, { force: true });
+  }
+
+  # js: update(deltaMs) {
+    # js: if (!Number.isFinite(deltaMs) || deltaMs < 0) throw new RangeError("deltaMs must be non-negative.");
+    # js: this.hitStunMs = Math.max(0, this.hitStunMs - deltaMs);
+    make completed := this.player.update(deltaMs)
+    # js: if (completed && this.hitStunMs === 0) {
+      # js: this.play("idle", { force: true });
+    }
+    yield completed
+  }
+
+  # js: draw(ctx, x, y, options = {}) {
+    yield this.player.draw(ctx, x, y, {
+      # js: ...options,
+      # js: flipX: this.facing < 0
+    # js: });
+  }
+
+  # js: getSnapshot() {
+    yield {
+      # js: characterId: this.characterId,
+      # js: state: this.state,
+      # js: facing: this.facing,
+      # js: hitStunMs: this.hitStunMs,
+      # js: animation: this.player.getSnapshot()
+    }
+  }
+}

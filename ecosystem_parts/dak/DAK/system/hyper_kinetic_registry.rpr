@@ -1,0 +1,55 @@
+# DAK Hyper-Kinetic subsystem registry.
+# Every authored implementation module in this registry is Reaper source.
+# "policy-contract" is intentionally distinct from native-tested or hardware-qualified.
+
+export craft system_registry() {
+    yield [
+        [1, "surface-manager", "Generation-safe kernel surfaces", "DAK/graphics/surface.rpr", "policy-contract", "Reaper"],
+        [2, "frame-pipeline", "Bounded compositor frame admission", "DAK/graphics/frame_pipeline.rpr", "policy-contract", "Reaper"],
+        [3, "dabi64-graphics-session-ipc", "Surface and session message ABI", "DAK/kernel/graphics_ipc.rpr", "policy-contract", "Reaper"],
+        [4, "input-focus", "Kernel-issued focus routing", "DAK/input/focus.rpr", "policy-contract", "Reaper"],
+        [5, "secure-session", "Secure Lock and SAS admission", "DAK/security/secure_session.rpr", "policy-contract", "Reaper"],
+        [6, "workspace-isolation", "Workspace resource and object boundaries", "DAK/ui/workspace_isolation.rpr", "policy-contract", "Reaper"],
+        [7, "application-catalogue", "Signed Reaper application admission", "DAK/services/application_catalog.rpr", "policy-contract", "Reaper"],
+        [8, "sam-telemetry", "Trusted SAM telemetry provenance", "DAK/services/sam_telemetry.rpr", "policy-contract", "Reaper"],
+        [9, "mora-supervisor", "Separate Mora process and finite recovery", "DAK/services/mora_supervisor.rpr", "policy-contract", "Reaper"]
+    ]
+}
+
+export craft descriptor_valid(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 6 { yield false }
+    when descriptor[0] < 1 or size(descriptor[1]) == 0 or size(descriptor[2]) == 0 { yield false }
+    when size(descriptor[3]) < 5 or descriptor[3][size(descriptor[3]) - 4] != "." or
+         descriptor[3][size(descriptor[3]) - 3] != "r" or
+         descriptor[3][size(descriptor[3]) - 2] != "p" or
+         descriptor[3][size(descriptor[3]) - 1] != "r" { yield false }
+    when descriptor[4] != "policy-contract" and descriptor[4] != "native-lowered" and
+         descriptor[4] != "integration-tested" and descriptor[4] != "hardware-qualified" { yield false }
+    yield descriptor[5] == "Reaper"
+}
+
+export craft registry_valid(entries) {
+    when kind(entries) != "list" or size(entries) != 9 { yield false }
+    vary index := 0
+    loop while index < size(entries) {
+        make current := entries[index]
+        when not descriptor_valid(current) or current[0] != index + 1 { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when entries[previous][1] == current[1] or entries[previous][3] == current[3] {
+                yield false
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft subsystem_by_key(entries, key) {
+    when not registry_valid(entries) { yield [] }
+    each descriptor in entries {
+        when descriptor[1] == key { yield descriptor }
+    }
+    yield []
+}

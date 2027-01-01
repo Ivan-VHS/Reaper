@@ -1,0 +1,168 @@
+# VHS Neural Language Advisor v1 conformance fixture.
+import "../stdlib/neural_systems.rpr" as neural
+import "../stdlib/language_profile_advisor.rpr" as advisor
+
+make profiles := neural["profile_catalog"]()
+make feature_values := [
+    1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0,
+    0.2, 0.1, 0.2, 0.1, 0.1, 0.1, 0.3,
+    1.0, 0.0, 0.0, 0.1, 0.2, 0.1, 0.1,
+    0.0, 0.0, 0.1, 0.2, 0.05
+]
+assert(advisor["validate_feature_vector"](feature_values) == "",
+       "26-element normalized OmniCore feature vector must pass")
+
+make zero_weights := [
+    [
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ]
+]
+make classifier := neural["network"](
+    [26, 3],
+    zero_weights,
+    [[0.9, 0.2, 0.1]],
+    ["linear"],
+    0.01,
+    100
+)
+assert(neural["validate_network"](classifier) == "",
+       "fixture classifier must satisfy the bounded dense MLP contract")
+make contract_result := neural["make_contract"](
+    profiles[0], classifier, "inference", 1, 100
+)
+assert(contract_result[0] == "OK", "local inference contract must be created")
+
+make training_contract := neural["make_contract"](
+    profiles[0], classifier, "offline_batch", 2, 100
+)
+assert(training_contract[0] == "OK", "bounded local training contract must be created")
+make training_set := [
+    [feature_values, [1.0, 0.0, 0.0]],
+    [feature_values, [1.0, 0.0, 0.0]]
+]
+make trained := advisor["train_profile_model"](
+    training_contract[1], classifier, training_set, ["rust", "python", "go"], 2
+)
+assert(trained[0] == "OK", "validated offline profile training must complete")
+assert(size(trained[2]) == 2, "training must return one deterministic loss per epoch")
+assert(trained[3] == "local_offline_training",
+       "training must remain local and offline")
+
+make suggestion := advisor["score_profiles"](
+    contract_result[1],
+    classifier,
+    feature_values,
+    ["rust", "python", "go"],
+    0.5,
+    0.2
+)
+assert(suggestion[0] == "SUGGEST" and suggestion[1] == "rust",
+       "a clear model margin must produce an advisory candidate")
+assert(suggestion[5] == "human_review_required",
+       "neural output must remain a human-review proposal")
+
+make corroborated := advisor["corroborate_profile"](
+    suggestion, "", "rust", "rust"
+)
+assert(corroborated[0] == "REVIEW",
+       "two independent agreeing signals may promote a suggestion to review")
+assert(corroborated[6] == "execution_not_authorized",
+       "corroboration must not grant execution")
+
+make disagreement := advisor["corroborate_profile"](
+    suggestion, "go", "rust", "rust"
+)
+assert(disagreement[0] == "ABSTAIN",
+       "a conflicting independent signal must veto model advice")
+
+make insufficient := advisor["corroborate_profile"](
+    suggestion, "", "", "rust"
+)
+assert(insufficient[0] == "ABSTAIN",
+       "one evidence channel is insufficient to corroborate a model")
+
+make ambiguous_model := neural["network"](
+    [26, 3],
+    zero_weights,
+    [[0.9, 0.85, 0.1]],
+    ["linear"],
+    0.01,
+    100
+)
+make ambiguous_contract := neural["make_contract"](
+    profiles[0], ambiguous_model, "inference", 1, 100
+)
+make ambiguous := advisor["score_profiles"](
+    ambiguous_contract[1],
+    ambiguous_model,
+    feature_values,
+    ["rust", "python", "go"],
+    0.5,
+    0.1
+)
+assert(ambiguous[0] == "ABSTAIN" and ambiguous[1] == "ambiguous_margin",
+       "a small top-two margin must produce abstention")
+
+make below_floor := advisor["score_profiles"](
+    contract_result[1],
+    classifier,
+    feature_values,
+    ["rust", "python", "go"],
+    0.95,
+    0.2
+)
+assert(below_floor[0] == "ABSTAIN" and below_floor[1] == "score_below_floor",
+       "a score below the calibrated floor must not become a suggestion")
+
+make bad_width := advisor["score_profiles"](
+    contract_result[1],
+    classifier,
+    [1.0, 0.0],
+    ["rust", "python", "go"],
+    0.5,
+    0.2
+)
+assert(bad_width[0] == "ERR",
+       "feature vectors with the wrong schema width must fail closed")
+
+make duplicate_candidates := advisor["score_profiles"](
+    contract_result[1],
+    classifier,
+    feature_values,
+    ["rust", "rust", "go"],
+    0.5,
+    0.2
+)
+assert(duplicate_candidates[0] == "ERR",
+       "duplicate candidate identities must be rejected")
+
+make bad_training_targets := advisor["train_profile_model"](
+    training_contract[1],
+    classifier,
+    [[feature_values, [1.0, 1.0, 0.0]]],
+    ["rust", "python", "go"],
+    1
+)
+assert(bad_training_targets[0] == "ERR",
+       "training labels must be one-hot and match the candidate order")
+
+make non_inference_contract := neural["make_contract"](
+    profiles[0], classifier, "offline_batch", 1, 100
+)
+make denied_mode := advisor["score_profiles"](
+    non_inference_contract[1],
+    classifier,
+    feature_values,
+    ["rust", "python", "go"],
+    0.5,
+    0.2
+)
+assert(denied_mode[0] == "ERR",
+       "profile advice must reject a training contract")
+
+emit "REAPER_LANGUAGE_PROFILE_ADVISOR:PASS"

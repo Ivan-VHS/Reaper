@@ -1,0 +1,24 @@
+import "../apps/desktop/shell_contract.rpr" as shell
+
+assert(shell["page_valid"]("devices"), "device inventory is available")
+assert(shell["page_valid"]("signatures"), "signature inspection is available")
+assert(not shell["page_valid"]("driver-control"), "mutation-oriented page is rejected")
+assert(shell["dispatch_decision"]("devices", "scan-metadata", "opl_inspection_workspace", true, false) == "dispatch-read-only-inspection", "metadata scan is read-only")
+assert(shell["dispatch_decision"]("packages", "import-bounded-package", "opl_inspection_workspace", true, false) == "deny-confirmation", "package import asks for confirmation")
+assert(shell["forbidden_device_action"]("install-driver"), "driver installation is forbidden")
+assert(shell["forbidden_device_action"]("flash-firmware"), "firmware flashing is forbidden")
+assert(not shell["action_valid"]("devices", "enable-driver"), "driver mutation is not a page action")
+assert(shell["evidence_kind_valid"]("signature-metadata"), "signature metadata is a supported evidence type")
+assert(not shell["evidence_kind_valid"]("driver-health-certification"), "unsupported evidence type is rejected")
+assert(shell["evidence_verdict"](true, true, true) == "candidate-with-valid-signature-metadata", "evidence preserves candidate wording")
+assert(shell["evidence_verdict"](true, true, false) == "insufficient-provenance", "missing provenance remains unknown")
+assert(shell["shell_component_valid"]("evidence-timeline"), "evidence timeline is a shell component")
+assert(not shell["shell_component_valid"]("driver-installer"), "driver installer is absent")
+emit "OPLAGUE_WORKBENCH_REAPER_SHELL:PASS"
+
+make manifest := shell["shell_manifest"]()
+assert(manifest["schema"] == "vhs.application-shell.v1", "OPlague shell manifest schema")
+assert(manifest["layout"] == "evidence-inspector", "OPlague layout is evidence-centric")
+assert(size(manifest["navigation"]) == 8, "OPlague navigation is complete")
+assert(manifest["interaction"]["driver_mutations"] == false, "OPlague renderer cannot expose driver mutation")
+assert(manifest["evidence"]["provenance_required"] == true, "OPlague requires evidence provenance")

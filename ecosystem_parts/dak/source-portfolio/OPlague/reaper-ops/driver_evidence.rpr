@@ -1,0 +1,102 @@
+# OPlague driver-package evidence audit.
+# Inspection and compatibility only. No Driver Store or device mutation is exposed.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft inspect_package(package, host) {
+    when package["package_id"] == "" {
+        yield ["error", "OPL-EVID-001 package_id is required"]
+    }
+    when package["sha256"] == "" {
+        yield ["error", "OPL-EVID-002 package digest is required"]
+    }
+
+    vary findings := []
+    when package["signature_status"] != "valid" {
+        change findings := push(findings, ["signature_not_valid", package["signature_status"]])
+    }
+    when not package["catalog_match"] {
+        change findings := push(findings, ["catalog_mismatch", package["package_id"]])
+    }
+    when not contains(package["hardware_ids"], host["hardware_id"]) {
+        change findings := push(findings, ["hardware_id_not_matched", host["hardware_id"]])
+    }
+    when not contains(package["supported_os"], host["os_build_family"]) {
+        change findings := push(findings, ["os_build_not_declared", host["os_build_family"]])
+    }
+
+    vary status := "review_required"
+    when size(findings) == 0 {
+        change status := "evidence_matches_declared_host"
+    }
+    yield {
+        "schema": "oplague.driver-evidence-report.v1",
+        "package_id": package["package_id"],
+        "status": status,
+        "findings": findings,
+        "package_digest": package["sha256"],
+        "signature_status": package["signature_status"],
+        "catalog_match": package["catalog_match"],
+        "host_match": size(findings) == 0,
+        "operation": "read_only"
+    }
+}
+
+export craft compare_driver_inventory(declared, observed) {
+    vary missing := []
+    vary unexpected := []
+    each entry in declared {
+        vary found := false
+        each current in observed {
+            when current[0] == entry[0] and current[1] == entry[1] {
+                change found := true
+            }
+        }
+        when not found {
+            change missing := push(missing, entry[0])
+        }
+    }
+    each current in observed {
+        vary found := false
+        each entry in declared {
+            when current[0] == entry[0] and current[1] == entry[1] {
+                change found := true
+            }
+        }
+        when not found {
+            change unexpected := push(unexpected, current[0])
+        }
+    }
+    yield {
+        "schema": "oplague.inventory-drift.v1",
+        "missing_declared_packages": missing,
+        "unexpected_packages": unexpected,
+        "automatic_remediation": false
+    }
+}
+
+export craft prepare_change_review(package_report, selected_device, user_confirmation) {
+    when package_report["schema"] != "oplague.driver-evidence-report.v1" {
+        yield ["error", "OPL-EVID-003 unsupported report schema"]
+    }
+    when package_report["status"] != "evidence_matches_declared_host" {
+        yield ["blocked", "package evidence must pass before review"]
+    }
+    when selected_device == "" {
+        yield ["blocked", "a specific device must be selected"]
+    }
+    yield {
+        "schema": "oplague.device-change-review.v1",
+        "package_id": package_report["package_id"],
+        "device_id": selected_device,
+        "user_confirmation_recorded": user_confirmation,
+        "execution": "not_executed",
+        "elevated_host_adapter_required": true,
+        "post_change_verification_required": true
+    }
+}

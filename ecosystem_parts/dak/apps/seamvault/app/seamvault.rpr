@@ -1,0 +1,28 @@
+# Seamvault v1.0.0 — reference conformance entry point.
+import "../core/pact_core.rpr" as core
+import "../core/vault_ledger.rpr" as ledger
+import "../shell/desktop_shell.rpr" as desktop
+import "../shell/mobile_shell.rpr" as mobile
+
+make seed := 20261205
+make ledger_result := ledger["ledger_make"](seed)
+make vault := ledger_result[1]
+make draft_result := core["forge_pact"]("sv-20261205-000001", "Ship Seamvault v1", 90, 10, seed, [])
+make draft := draft_result[1]
+make registered := ledger["ledger_register_pact"](vault, draft)
+make sealed := ledger["ledger_seal_pact"](registered[1], draft[1])
+make advanced := ledger["ledger_advance_tick"](sealed[1])
+make fulfilled := ledger["ledger_fulfill_pact"](advanced[1], draft[1], "reference conformance evidence")
+make report := ledger["ledger_report"](fulfilled[1])
+make desktop_result := desktop["desktop_layout"](1920)
+make mobile_result := mobile["mobile_layout"](390)
+
+when draft_result[0] != "ok" or registered[0] != "ok" or sealed[0] != "ok" or advanced[0] != "ok" or fulfilled[0] != "ok" or report[0] != "ok" {
+    emit "SEAMVAULT_V1:FAIL"
+} otherwise {
+    when report[1][5] != 90 or desktop_result[1][0] != "wide" or mobile_result[1][0] != "compact" {
+        emit "SEAMVAULT_V1:FAIL"
+    } otherwise {
+        emit "SEAMVAULT_V1:PASS"
+    }
+}

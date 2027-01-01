@@ -1,0 +1,416 @@
+# Converted from Python: tools/production_audit.py
+# Target language: Reaper (.rpr)
+
+# Read-only, deterministic production-readiness audit for Duck OS.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import configparser
+# py-import: import csv
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+make EXPECTED_ITEMS := 222
+make SHA256 := re["compile"]("^[0-9a-fA-F]{64}$")
+make SHA1 := re["compile"]("^[0-9a-fA-F]{40}$")
+make REQUIRED := ["README.md", "AGENTS.md", "SECURITY.md", "CMakeLists.txt", "CMakePresets.json", "Makefile", "pyproject.toml", "package.json", ".gitmodules", "federation/repositories.v1.json", "boot/limine-toolchain.lock", "boot/build-release-iso.sh", "boot/test-qemu.sh", "scripts/verify_release_artifacts.py", "tools/realization_gate.c", ".realization/features.v1.tsv", ".github/workflows/realization-audit.yml", ".github/workflows/workflow-static-analysis.yml", ".github/workflows/secret-scan.yml", "native/production_readiness/CMakeLists.txt", "native/production_readiness/include/dak/production_readiness.h", "native/production_readiness/src/readiness.c", "native/production_readiness/src/main.c", "native/production_readiness/tests/test_readiness.c", "native/production_readiness/data/catalog.tsv", "native/production_readiness/data/evidence.template.tsv"]
+# class Finding
+# py-ann: code: str
+# py-ann: severity: str
+# py-ann: title: str
+# py-ann: detail: str
+make path := ""
+make action := ""
+# class Auditor
+craft Auditor____init__(self, root, profile, evidence) {
+    # py-assign: self.root = root.resolve()
+    vary _tmp_assign := root["resolve"]()
+    # py-assign: self.profile = profile
+    change _tmp_assign := profile
+    # py-assign: self.evidence = evidence
+    change _tmp_assign := evidence
+    # py-ann: self.findings: list[Finding] = []
+    # py-ann: self.metrics: dict[str, int | bool | str] = {}
+    # py-ann: self.catalog: list[dict[str, str]] = []
+}
+
+craft Auditor__add(self, code, severity, title, detail, path, action) {
+    make _ := self["findings"]["append"](Finding(code, severity, title, detail, path, action))
+}
+
+craft Auditor__read(self, path) {
+    # py-try
+    yield (self["root"] / path)["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    yield ""
+}
+
+craft Auditor__run(self) {
+    make _ := self["required_files"]()
+    make _ := self["build_contracts"]()
+    make _ := self["boot_contracts"]()
+    make _ := self["federation_contracts"]()
+    make _ := self["readiness_contracts"]()
+    make _ := self["realization_contracts"]()
+    make _ := self["workflow_posture"]()
+    make _ := self["security_disclosure"]()
+    yield self["report"]()
+}
+
+craft Auditor__required_files(self) {
+    make missing := "[p for p in REQUIRED if not (self.root / p).is_file()]"
+    # py-assign: self.metrics['required_files'] = len(REQUIRED)
+    vary _tmp_assign := len(REQUIRED)
+    # py-assign: self.metrics['missing_required_files'] = len(missing)
+    change _tmp_assign := len(missing)
+    each path in missing {
+        make _ := self["add"]("REPO_FILE_MISSING", "error", "Required repository file is missing", "Required by the production-audit contract.", path, "Restore the file or update the audit contract in a reviewed change.")
+    }
+}
+
+craft Auditor__build_contracts(self) {
+    make cmake := self["read"]("CMakeLists.txt")
+    each token in ["CMAKE_C_STANDARD 11", "CMAKE_C_STANDARD_REQUIRED ON", "include(CTest)", "if(BUILD_TESTING)"] {
+        if (not (token in cmake)) {
+            make _ := self["add"]("BUILD_CMAKE_CONTRACT", "error", "Root CMake contract is incomplete", ("Missing required token: " + token), "CMakeLists.txt", "Preserve explicit C11 and CTest contracts.")
+        }
+    }
+    # py-assign: self.metrics['root_ctest_tests'] = len(re.findall('\\badd_test\\s*\\(', cmake))
+    vary _tmp_assign := len(re["findall"]("\\badd_test\\s*\\(", cmake))
+    if (not self["metrics"]["root_ctest_tests"]) {
+        make _ := self["add"]("BUILD_NO_CTEST", "error", "Root CMake has no registered tests", "No add_test() calls were found.", "CMakeLists.txt", "Register native contract tests under BUILD_TESTING.")
+    }
+    # py-try
+    make presets := json["loads"](self["read"]("CMakePresets.json"))
+    make groups := {"configure": "{x.get('name') for x in presets.get('configurePresets', [])}", "build": "{x.get('name') for x in presets.get('buildPresets', [])}", "test": "{x.get('name') for x in presets.get('testPresets', [])}"}
+    make expected := {"configure": ["dak-stage1"], "build": ["dak-stage1-host", "dak-stage1-iso"], "test": ["dak-stage1-tests"]}
+    make missing := sorted(set()["union"]())
+    if missing {
+        make _ := self["add"]("BUILD_PRESET_MISSING", "error", "Canonical CMake preset is missing", ", "["join"](missing), "CMakePresets.json", "Keep the Stage 1 configure, build and test presets executable.")
+    }
+    # py-except (json.JSONDecodeError, TypeError, AttributeError)
+    make _ := self["add"]("BUILD_PRESET_INVALID", "error", "CMakePresets.json is invalid", str(exc), "CMakePresets.json", "Repair the JSON and validate it in CI.")
+    make makefile := self["read"]("Makefile")
+    each target in ["test-native", "test-kernel", "test-python", "test-browser"] {
+        if (not re["search"]("(?m)^" ++ text(target) ++ "\\s*:", makefile)) {
+            make _ := self["add"]("BUILD_TARGET_MISSING", "error", "Unified Make target is missing", target, "Makefile", "Restore the documented test target.")
+        }
+    }
+    make match_py := re["search"]("(?m)^check\\s*:\\s*(.*)$", makefile)
+    if ((not match_py) or any("(x not in match.group(1) for x in ('test-native', 'test-kernel', 'test-python', 'test-browser'))")) {
+        make _ := self["add"]("BUILD_CHECK_INCOMPLETE", "warning", "make check omits a test layer", "The check target should cover native, kernel, Python and browser tests.", "Makefile", "Include all maintained test layers in make check.")
+    }
+}
+
+craft Auditor__boot_contracts(self) {
+    make values := {}
+    each line in self["read"]("boot/limine-toolchain.lock")["splitlines"]() {
+        if (("=" in line) and (not line["lstrip"]()["startswith"]("#"))) {
+            # py-assign: key, value = line.split('=', 1)
+            vary _tmp_assign := line["split"]("=", 1)
+            make key := _tmp_assign[0]
+            make value := _tmp_assign[1]
+            # py-assign: values[key.strip()] = value.strip()
+            vary _tmp_assign := value["strip"]()
+        }
+    }
+    each key in ["LIMINE_VERSION", "LIMINE_BINARY_URL", "LIMINE_BINARY_SHA256", "LIMINE_PROTOCOL_COMMIT", "LIMINE_PROTOCOL_HEADER_BLOB"] {
+        if (not values["get"](key)) {
+            make _ := self["add"]("BOOT_PIN_MISSING", "error", "Boot dependency pin is missing", key, "boot/limine-toolchain.lock", "Pin every boot input.")
+        }
+    }
+    make digest := values["get"]("LIMINE_BINARY_SHA256", "")
+    if (digest and (not SHA256["fullmatch"](digest))) {
+        make _ := self["add"]("BOOT_PIN_DIGEST_INVALID", "error", "Boot archive digest is malformed", "Expected 64 hexadecimal SHA-256 characters.", "boot/limine-toolchain.lock", "Review and pin the upstream archive checksum.")
+    }
+    # py-assign: version, url = (values.get('LIMINE_VERSION', ''), values.get('LIMINE_BINARY_URL', ''))
+    vary _tmp_assign := [values["get"]("LIMINE_VERSION", ""), values["get"]("LIMINE_BINARY_URL", "")]
+    make version := _tmp_assign[0]
+    make url := _tmp_assign[1]
+    if (version and url and (not (version in url))) {
+        make _ := self["add"]("BOOT_PIN_URL_MISMATCH", "error", "Boot version and URL disagree", "Pinned version is absent from the archive URL.", "boot/limine-toolchain.lock", "Update version, URL and checksum atomically.")
+    }
+    make release := self["read"]("boot/build-release-iso.sh")
+    each token in ["set -Eeuo pipefail", "git submodule update --init --recursive", "federate_repositories.py\" validate", "boot/build-iso.sh"] {
+        if (not (token in release)) {
+            make _ := self["add"]("BOOT_RELEASE_CONTRACT", "error", "Release ISO script lacks a safety step", token, "boot/build-release-iso.sh", "Preserve fail-fast, pinned-source release assembly.")
+        }
+    }
+    if ("git submodule update --remote" in release) {
+        make _ := self["add"]("BOOT_FLOATING_SUBMODULE", "error", "Release script advances floating submodules", "Release builds must use the superproject's recorded gitlinks.", "boot/build-release-iso.sh", "Remove remote-tracking submodule updates.")
+    }
+    make qemu := self["read"]("boot/test-qemu.sh")
+    each token in ["DAK_BOOT_OK stage=1", "capability-ledger-v1", "exceptions=0..31 idt=loaded"] {
+        if (not (token in qemu)) {
+            make _ := self["add"]("BOOT_QEMU_ASSERTION", "error", "QEMU smoke assertion is missing", token, "boot/test-qemu.sh", "Assert boot handoff, exception setup and ledger initialization.")
+        }
+    }
+}
+
+craft Auditor__federation_contracts(self) {
+    make cfg := configparser["ConfigParser"]()
+    # py-try
+    make _ := cfg["read_string"](self["read"](".gitmodules"))
+    make sections := cfg["sections"]()
+    make invalid := "[s for s in sections if not cfg.get(s, 'path', fallback='').strip() or not cfg.get(s, 'url', fallback='').startswith('https://')]"
+    # py-assign: self.metrics['submodule_count'] = len(sections)
+    vary _tmp_assign := len(sections)
+    if (not sections) {
+        make _ := self["add"]("FEDERATION_EMPTY", "error", "No submodules are declared", ".gitmodules contains no peer repositories.", ".gitmodules", "Declare peer repositories and pin their gitlinks.")
+    }
+    each section in invalid {
+        make _ := self["add"]("FEDERATION_SUBMODULE_INVALID", "error", "Submodule declaration is incomplete", section, ".gitmodules", "Require a path and HTTPS URL for every peer.")
+    }
+    # py-except (configparser.Error, ValueError)
+    make _ := self["add"]("FEDERATION_CONFIG_INVALID", "error", "Submodule configuration is invalid", str(exc), ".gitmodules", "Repair the INI-style submodule configuration.")
+    # py-try
+    make data := json["loads"](self["read"]("federation/repositories.v1.json"))
+    if (not isinstance(data, [dict, list])) {
+        # py-stmt: raise ValueError('expected object or array')
+    }
+    # py-except (json.JSONDecodeError, ValueError)
+    make _ := self["add"]("FEDERATION_REGISTRY_INVALID", "error", "Federation registry is invalid", str(exc), "federation/repositories.v1.json", "Repair the versioned registry.")
+}
+
+craft Auditor__readiness_contracts(self) {
+    make path := (self["root"] / "native/production_readiness/data/catalog.tsv")
+    # py-try
+    # py-with: path.open(encoding='utf-8', newline='')
+    make reader := csv["DictReader"](stream, "\t")
+    # py-assign: self.catalog = list(reader)
+    vary _tmp_assign := list(reader)
+    make header := (reader["fieldnames"] or [])
+    make ids := "[x.get('id', '').strip() for x in self.catalog]"
+    if (header != ["id", "section_id", "section_title", "scope", "description"]) {
+        make _ := self["add"]("READINESS_CATALOG_HEADER", "error", "Readiness catalog schema changed", str(header), "native/production_readiness/data/catalog.tsv", "Keep the versioned catalog header stable.")
+    }
+    if ((len(self["catalog"]) != EXPECTED_ITEMS) or (set(ids) != "{str(x) for x in range(1, 223)}") or (len(ids) != len(set(ids)))) {
+        make _ := self["add"]("READINESS_CATALOG_INVALID", "error", "Readiness catalog must contain IDs 1..222", "Found " ++ text(len(self["catalog"])) ++ " rows.", "native/production_readiness/data/catalog.tsv", "Review catalog edits together with the C contract and tests.")
+    }
+    make bad_scopes := "[x.get('id', '?') for x in self.catalog if x.get('scope', '').strip().casefold() not in {'os', 'app', 'both'}]"
+    if bad_scopes {
+        make _ := self["add"]("READINESS_SCOPE_INVALID", "error", "Readiness catalog has invalid scopes", ", "["join"](bad_scopes[slice_range(0, 15)]), "native/production_readiness/data/catalog.tsv", "Use only OS, APP or BOTH.")
+    }
+    # py-assign: self.metrics['readiness_catalog_items'] = len(self.catalog)
+    change _tmp_assign := len(self["catalog"])
+    # py-except (OSError, UnicodeError, csv.Error)
+    make _ := self["add"]("READINESS_CATALOG_UNREADABLE", "error", "Readiness catalog cannot be parsed", str(exc), "native/production_readiness/data/catalog.tsv", "Restore a valid UTF-8 TSV file.")
+    make header_text := self["read"]("native/production_readiness/include/dak/production_readiness.h")
+    if (not ("DAK_READINESS_EXPECTED_ITEMS " ++ text(EXPECTED_ITEMS) ++ "U" in header_text)) {
+        make _ := self["add"]("READINESS_C_HEADER_MISMATCH", "error", "C readiness header disagrees with catalog", "Expected DAK_READINESS_EXPECTED_ITEMS 222U.", "native/production_readiness/include/dak/production_readiness.h", "Update the C parser contract and tests with the catalog.")
+    }
+    if (not re["search"]("(?m)^add_subdirectory\\(\\s*native/production_readiness\\s*\\)", self["read"]("CMakeLists.txt"))) {
+        make _ := self["add"]("READINESS_TOOL_NOT_IN_ROOT_BUILD", "warning", "C readiness tool is outside the root build", "The standalone dak-readiness CLI and its C tests are not registered in root CMake; make check does not exercise them.", "native/production_readiness/CMakeLists.txt", "Register this subproject or call its own CMake/CTest suite from the unified check.")
+    }
+    make _ := self["check_evidence"]()
+}
+
+craft Auditor__check_evidence(self) {
+    vary path := (self["evidence"] or Path("native/production_readiness/data/evidence.tsv"))
+    change path := pick(path["is_absolute"](), path, (self["root"] / path))
+    make label := pick(path["is_relative_to"](self["root"]), str(path["relative_to"](self["root"])), str(path))
+    make severity := pick((self["profile"] == "release"), "error", "warning")
+    make required_pairs := set()
+    each item in self["catalog"] {
+        # py-assign: scope, item_id = (item.get('scope', '').casefold(), item.get('id', ''))
+        vary _tmp_assign := [item["get"]("scope", "")["casefold"](), item["get"]("id", "")]
+        make scope := _tmp_assign[0]
+        make item_id := _tmp_assign[1]
+        if (scope in ["os", "both"]) {
+            make _ := required_pairs["add"]([item_id, "os"])
+        }
+        if (scope in ["app", "both"]) {
+            make _ := required_pairs["add"]([item_id, "app"])
+        }
+    }
+    # py-assign: self.metrics['readiness_evidence_required_pairs'] = len(required_pairs)
+    vary _tmp_assign := len(required_pairs)
+    if (not path["is_file"]()) {
+        make _ := self["add"]("READINESS_EVIDENCE_MISSING", severity, "No populated evidence ledger was supplied", "The evidence template is not release evidence. Supply evidence.tsv with VERIFIED records for every catalog/profile pair.", label, "Collect CI, integration and target-hardware evidence before release.")
+        # py-assign: self.metrics['readiness_evidence_records'] = 0
+        change _tmp_assign := 0
+        # py-assign: self.metrics['readiness_evidence_verified_pairs'] = 0
+        change _tmp_assign := 0
+        # py-assign: self.metrics['readiness_evidence_complete'] = False
+        change _tmp_assign := false
+        yield nothing
+    }
+    # py-try
+    # py-with: path.open(encoding='utf-8', newline='')
+    make reader := csv["DictReader"](stream, "\t")
+    make rows := list(reader)
+    make header := (reader["fieldnames"] or [])
+    make expected_header := ["item_id", "profile", "status", "command", "artifact", "target", "revision"]
+    if (header != expected_header) {
+        make _ := self["add"]("READINESS_EVIDENCE_HEADER", "error", "Evidence ledger schema is invalid", str(header), label, "Use the seven-column evidence TSV schema.")
+    }
+    # py-assign: seen, verified, malformed = (set(), set(), 0)
+    change _tmp_assign := [set(), set(), 0]
+    make seen := _tmp_assign[0]
+    make verified := _tmp_assign[1]
+    vary malformed := _tmp_assign[2]
+    each row in rows {
+        make pair := [row["get"]("item_id", "")["strip"](), row["get"]("profile", "")["strip"]()["casefold"]()]
+        if ((not (pair in required_pairs)) or (pair in seen)) {
+            change malformed := (malformed + 1)
+            continue
+        }
+        make _ := seen["add"](pair)
+        if ((row["get"]("status", "")["strip"]()["casefold"]() == "verified") and all("(row.get(k, '').strip() not in ('', '-') for k in ('command', 'artifact', 'target', 'revision'))")) {
+            make _ := verified["add"](pair)
+        }
+    }
+    if malformed {
+        make _ := self["add"]("READINESS_EVIDENCE_ROWS_INVALID", "error", "Evidence contains duplicate or out-of-scope rows", text(malformed) ++ " malformed record(s).", label, "Use one valid record per applicable item/profile pair.")
+    }
+    make complete := (bool(required_pairs) and (required_pairs == verified) and (malformed == 0))
+    # py-assign: self.metrics['readiness_evidence_records'] = len(rows)
+    change _tmp_assign := len(rows)
+    # py-assign: self.metrics['readiness_evidence_required_pairs'] = len(required_pairs)
+    change _tmp_assign := len(required_pairs)
+    # py-assign: self.metrics['readiness_evidence_verified_pairs'] = len(verified)
+    change _tmp_assign := len(verified)
+    # py-assign: self.metrics['readiness_evidence_complete'] = complete
+    change _tmp_assign := complete
+    if (not complete) {
+        make _ := self["add"]("READINESS_EVIDENCE_INCOMPLETE", severity, "Production evidence ledger is incomplete", text(len(verified)) ++ "/" ++ text(len(required_pairs)) ++ " applicable item/profile pairs are VERIFIED with command, artifact, target and revision.", label, "Attach immutable CI, integration and target-hardware evidence for each applicable requirement.")
+    }
+    make _ := self["add"]("READINESS_EVIDENCE_LIMITATION", "info", "Evidence is not independent certification", "This check validates ledger coverage and fields only; it does not authenticate artifacts, rerun tests or certify hardware.", label, "Verify CI identities, artifact hashes/signatures and hardware logs during release review.")
+    # py-except (OSError, UnicodeError, csv.Error)
+    make _ := self["add"]("READINESS_EVIDENCE_UNREADABLE", "error", "Evidence ledger cannot be parsed", str(exc), label, "Restore a valid UTF-8 TSV ledger.")
+}
+
+craft Auditor__realization_contracts(self) {
+    make source := self["read"]("tools/realization_gate.c")
+    make workflow := self["read"](".github/workflows/realization-audit.yml")
+    each token in ["--self-test", "--audit", "--queue"] {
+        if (not (token in workflow)) {
+            make _ := self["add"]("REALIZATION_STEP_MISSING", "error", "Realization workflow step is missing", token, ".github/workflows/realization-audit.yml", "Keep regression, claim-audit and remediation-queue stages.")
+        }
+    }
+    if (not all("(token in source for token in ('IMPLEMENTED', 'VERIFIED', 'evidence reference is missing'))")) {
+        make _ := self["add"]("REALIZATION_EVIDENCE_GATE_WEAK", "error", "Realization gate lacks evidence-backed states", "Expected lifecycle and evidence-path checks were not found.", "tools/realization_gate.c", "Reject unverified implementation claims.")
+    }
+}
+
+craft Auditor__workflow_posture(self) {
+    make folder := (self["root"] / ".github/workflows")
+    make files := pick(folder["is_dir"](), sorted([folder["glob"]("*.yml"), folder["glob"]("*.yaml")]), [])
+    # py-assign: unpinned = implicit_permissions = 0
+    vary _tmp_assign := 0
+    vary unpinned := _tmp_assign
+    vary implicit_permissions := _tmp_assign
+    make privileged_checkout := []
+    each path in files {
+        # py-try
+        make source := path["read_text"]("utf-8")
+        # py-except (OSError, UnicodeError)
+        make _ := self["add"]("WORKFLOW_UNREADABLE", "error", "Workflow file is unreadable", "Unable to read as UTF-8.", str(path["relative_to"](self["root"])), "Restore valid UTF-8 and run actionlint.")
+        continue
+        if (not re["search"]("(?m)^permissions\\s*:", source)) {
+            change implicit_permissions := (implicit_permissions + 1)
+        }
+        each match_py in re["finditer"]("(?m)^\\s*uses:\\s*([^\\s#]+)", source) {
+            make ref := match_py["group"](1)["strip"]("\"'")
+            if (ref["startswith"](["./", "docker://"]) or (not ("@" in ref))) {
+                continue
+            }
+            if (not SHA1["fullmatch"](ref["rsplit"]("@", 1)[1])) {
+                change unpinned := (unpinned + 1)
+            }
+        }
+        if (re["search"]("(?m)^\\s{0,2}pull_request_target\\s*:", source) and re["search"]("(?m)^\\s*uses:\\s*actions/checkout@", source)) {
+            make _ := privileged_checkout["append"](str(path["relative_to"](self["root"])))
+        }
+    }
+    make _ := self["metrics"]["update"]({"workflow_count": len(files), "workflow_actions_not_sha_pinned": unpinned, "workflows_without_top_level_permissions": implicit_permissions, "pull_request_target_with_checkout": len(privileged_checkout)})
+    if (len(files) > 120) {
+        make _ := self["add"]("WORKFLOW_FLEET_LARGE", "warning", "Workflow fleet is unusually large", "Found " ++ text(len(files)) ++ " workflows; overlapping checks can increase queue pressure and required-check complexity.", ".github/workflows", "Consolidate duplicate gates into reusable workflows.")
+    }
+    if unpinned {
+        make _ := self["add"]("WORKFLOW_ACTIONS_UNPINNED", "warning", "Some Actions use mutable tags or branches", text(unpinned) ++ " external action references are not pinned to 40-character commit SHAs.", ".github/workflows", "Pin third-party Actions to reviewed immutable commit SHAs.")
+    }
+    if implicit_permissions {
+        make _ := self["add"]("WORKFLOW_PERMISSIONS_IMPLICIT", "warning", "Some workflows rely on implicit token permissions", text(implicit_permissions) ++ " workflows omit top-level permissions.", ".github/workflows", "Declare least-privilege permissions at workflow or job level.")
+    }
+    each path in privileged_checkout {
+        make _ := self["add"]("WORKFLOW_PR_TARGET_CHECKOUT_REVIEW", "warning", "Review checkout in pull_request_target workflow", "Confirm untrusted PR code is not executed with privileged token context.", path, "Keep privileged workflows metadata-only; run PR code in an unprivileged workflow.")
+    }
+    if (not ("actionlint" in self["read"](".github/workflows/workflow-static-analysis.yml"))) {
+        make _ := self["add"]("WORKFLOW_ACTIONLINT_MISSING", "error", "actionlint gate is missing", "Workflow static analysis does not call actionlint.", ".github/workflows/workflow-static-analysis.yml", "Lint workflow changes.")
+    }
+    if (not ("gitleaks" in self["read"](".github/workflows/secret-scan.yml")["casefold"]())) {
+        make _ := self["add"]("WORKFLOW_SECRET_SCAN_MISSING", "error", "Gitleaks secret scan is missing", "The expected history scan workflow was not found.", ".github/workflows/secret-scan.yml", "Scan complete history and working tree.")
+    }
+}
+
+craft Auditor__security_disclosure(self) {
+    make text := self["read"]("SECURITY.md")["casefold"]()
+    if ((not ("experimental" in text)) or (not ("not a production os" in text))) {
+        make _ := self["add"]("SECURITY_MATURITY_DISCLOSURE", "error", "Experimental maturity disclosure is missing", "SECURITY.md must state that Stage 1 is experimental and not a production OS.", "SECURITY.md", "Do not claim production readiness without verified release evidence.")
+    }
+}
+
+craft Auditor__report(self) {
+    make counts := "{x: sum((1 for f in self.findings if f.severity == x)) for x in ('error', 'warning', 'info')}"
+    make status := pick(counts["error"], "BLOCKED", pick(counts["warning"], "REVIEW", "PASS"))
+    yield {"schema": "duck.production-audit.report.v1", "profile": self["profile"], "status": status, "summary": {"errors": counts["error"], "warnings": counts["warning"], "info": counts["info"]}, "metrics": self["metrics"], "findings": "[asdict(x) for x in sorted(self.findings, key=lambda f: (f.severity, f.code, f.path))]", "limitations": ["Audit logic is read-only: no network access or arbitrary command execution; only an explicitly requested --output report path is written.", "A passing report is not an OS security certification or a substitute for booting supported target hardware.", "Evidence-ledger coverage does not independently authenticate artifacts or reproduce a claimed test run."]}
+}
+
+craft markdown(report) {
+    make s := report["summary"]
+    make lines := ["# Duck OS production audit — " ++ text(report["profile"]), "", "**Status: " ++ text(report["status"]) ++ "** · " ++ text(s["errors"]) ++ " error(s) · " ++ text(s["warnings"]) ++ " warning(s) · " ++ text(s["info"]) ++ " note(s)", "", "## Metrics", "", "| Metric | Value |", "|---|---:|"]
+    make _ := lines["extend"]("(f'| {k} | {v} |' for k, v in report['metrics'].items())")
+    make _ := lines["extend"](["", "## Findings", ""])
+    each f in report["findings"] {
+        make location := pick(f["path"], " (" ++ text(f["path"]) ++ ")", "")
+        make _ := lines["append"]("- **" ++ text(f["severity"]["upper"]()) ++ " · " ++ text(f["code"]) ++ "** — " ++ text(f["title"]) ++ text(location))
+        make _ := lines["append"]("  " ++ text(f["detail"]))
+        if f["action"] {
+            make _ := lines["append"]("  Action: " ++ text(f["action"]))
+        }
+    }
+    make _ := lines["extend"](["", "## Limitations", ""])
+    make _ := lines["extend"]("(f'- {x}' for x in report['limitations'])")
+    yield ("\n"["join"](lines) + "\n")
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--profile", ["development", "release"], "development")
+    make _ := parser["add_argument"]("--evidence", Path, "populated evidence.tsv; defaults to data/evidence.tsv")
+    make _ := parser["add_argument"]("--format", ["text", "markdown", "json"], "text")
+    make _ := parser["add_argument"]("--output", Path)
+    make _ := parser["add_argument"]("--strict", "store_true", "fail when warnings remain")
+    make args := parser["parse_args"]()
+    make report := Auditor(args["root"], args["profile"], args["evidence"])["run"]()
+    if (args["format"] == "json") {
+        vary output := (json["dumps"](report, false, 2, true) + "\n")
+    } else {
+        if (args["format"] == "markdown") {
+            vary output := markdown(report)
+        } else {
+            vary output := "Duck OS production audit [" ++ text(report["profile"]) ++ "]: " ++ text(report["status"]) ++ "\nErrors: " ++ text(report["summary"]["errors"]) ++ " | Warnings: " ++ text(report["summary"]["warnings"]) ++ " | Notes: " ++ text(report["summary"]["info"]) ++ "\n"
+            change output := (output + ""["join"]("(f\"[{f['severity'].upper()}] {f['code']}: {f['title']} — {f['detail']}\\n\" for f in report['findings'])"))
+        }
+    }
+    if args["output"] {
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](output, "utf-8")
+    } else {
+        make _ := sys["stdout"]["write"](output)
+    }
+    if report["summary"]["errors"] {
+        yield 1
+    }
+    if (args["strict"] and report["summary"]["warnings"]) {
+        yield 2
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

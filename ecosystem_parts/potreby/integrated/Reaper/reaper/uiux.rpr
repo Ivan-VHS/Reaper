@@ -1,0 +1,736 @@
+# Converted from Python: integrated/Reaper/reaper/uiux.py
+# Target language: Reaper (.rpr)
+
+# Manifest-driven Reaper UI/UX application foundry.
+#
+# Reaper owns the portable application contract. This host module validates it,
+# exports safe previews and mounts native Tk/ttk controls. Third-party frameworks
+# remain explicit catalogue references until independently qualified.
+# py-import: from __future__ import annotations
+# py-import: import html
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make MAX_MANIFEST_BYTES := ((2 * 1024) * 1024)
+make MAX_SCREENS := 64
+make MAX_COMPONENTS := 256
+make MAX_COMPONENT_DEPTH := 4
+make APPLICATION_SCHEMA := "reaper.uiux.application/v1"
+make CATALOG_SCHEMA := "reaper.uiux.tool-catalog/v1"
+make _ID := re["compile"]("^[a-z][a-z0-9_-]{0,63}$")
+make _ACTION := re["compile"]("^[a-z][a-z0-9_.:-]{0,95}$")
+make COMPONENT_TYPES := ["heading", "text", "button", "badge", "card", "metric", "metric_grid", "table", "tabs", "input", "textarea", "select", "checkbox", "progress", "divider", "empty_state"]
+make INTERACTIVE_TYPES := ["button", "input", "textarea", "select", "checkbox"]
+# class UiUxError(ValueError)
+# Invalid UI/UX manifest, catalogue or renderer request.
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise UiUxError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise UiUxError(f'non-finite JSON number is not permitted: {value}')
+}
+
+craft load_manifest(path) {
+    # Read a bounded UTF-8 JSON manifest without following symlinks.
+    make source := Path(path)["expanduser"]()
+    if source["is_symlink"]() {
+        # py-stmt: raise UiUxError('manifest must not be a symbolic link')
+    }
+    # py-try
+    make resolved := source["resolve"](true)
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise UiUxError('manifest path must be a regular file')
+    }
+    if (resolved["stat"]()["st_size"] > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise UiUxError(f'manifest exceeds {MAX_MANIFEST_BYTES} bytes')
+    }
+    make raw := resolved["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise UiUxError(f'cannot read manifest: {error}') from error
+    # py-try
+    make value := json["loads"](raw["decode"]("utf-8"), _unique_object, _reject_constant)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise UiUxError(f'invalid UTF-8 JSON manifest: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise UiUxError('manifest root must be a JSON object')
+    }
+    yield value
+}
+
+craft _catalog_path() {
+    yield Path(__file__)["with_name"]("uiux_catalog.v1.json")
+}
+
+craft load_catalog(path) {
+    # Load and verify all 233 tools grouped into their source categories.
+    make source := pick((path != nothing), Path(path), _catalog_path())
+    # py-try
+    make value := json["loads"](source["read_text"]("utf-8"), _unique_object)
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise UiUxError(f'cannot load UI/UX catalogue: {error}') from error
+    if ((not isinstance(value, dict)) or (value["get"]("schema") != CATALOG_SCHEMA)) {
+        # py-stmt: raise UiUxError('unsupported UI/UX catalogue schema')
+    }
+    make categories := value["get"]("categories")
+    if (not isinstance(categories, list)) {
+        # py-stmt: raise UiUxError('catalogue categories must be an array')
+    }
+    make entries := []
+    make seen_ids := set()
+    make seen_names := set()
+    make seen_categories := set()
+    each category in categories {
+        if (not isinstance(category, dict)) {
+            # py-stmt: raise UiUxError('catalogue category must be an object')
+        }
+        make category_id := category["get"]("id")
+        make category_name := category["get"]("name")
+        make tools := category["get"]("tools")
+        if ((not isinstance(category_id, str)) or (not category_id) or (category_id in seen_categories)) {
+            # py-stmt: raise UiUxError('catalogue category IDs must be unique non-empty text')
+        }
+        if ((not isinstance(category_name, str)) or (not category_name["strip"]()) or (not isinstance(tools, list))) {
+            # py-stmt: raise UiUxError(f'invalid catalogue category: {category_id}')
+        }
+        make _ := seen_categories["add"](category_id)
+        each item in tools {
+            if (not isinstance(item, dict)) {
+                # py-stmt: raise UiUxError(f'invalid tool entry in {category_id}')
+            }
+            make tool_id := item["get"]("id")
+            make name := item["get"]("name")
+            if ((not isinstance(tool_id, int)) or isinstance(tool_id, bool) or (tool_id < 1) or (tool_id in seen_ids)) {
+                # py-stmt: raise UiUxError('catalogue tool IDs must be unique positive integers')
+            }
+            if ((not isinstance(name, str)) or (not name["strip"]()) or (name["casefold"]() in seen_names)) {
+                # py-stmt: raise UiUxError(f'invalid or duplicate catalogue tool name: {name!r}')
+            }
+            if (not (item["get"]("integration_tier") in ["native-renderer", "catalog-only"])) {
+                # py-stmt: raise UiUxError(f'unsupported integration tier for {name}')
+            }
+            make hint := item["get"]("license_hint", "not-stated")
+            if (not (hint in ["OSS", "free-tier", "not-stated"])) {
+                # py-stmt: raise UiUxError(f'unsupported license hint for {name}')
+            }
+            make _ := seen_ids["add"](tool_id)
+            make _ := seen_names["add"](name["casefold"]())
+            make _ := entries["append"]({"category_id": category_id, "category": category_name})
+        }
+    }
+    if ((len(categories) != 11) or (len(entries) != 233)) {
+        # py-stmt: raise UiUxError(f'expected 11 categories and 233 entries, found {len(categories)} and {len(entries)}')
+    }
+    if (seen_ids != set(range(1, 234))) {
+        # py-stmt: raise UiUxError('catalogue IDs must cover the inclusive range 1..233')
+    }
+    yield entries
+}
+
+craft catalog_summary() {
+    make entries := load_catalog()
+    make categories := Counter("(entry['category'] for entry in entries)")
+    make tiers := Counter("(entry['integration_tier'] for entry in entries)")
+    yield {"schema": CATALOG_SCHEMA, "tool_count": len(entries), "category_count": len(categories), "integration_tiers": dict(sorted(tiers["items"]())), "categories": "[{'name': name, 'count': count} for name, count in categories.items()]", "licensing_note": "OSS/free-tier hints reproduce the supplied list; verify current terms before adoption."}
+}
+
+craft find_tool(reference) {
+    each entry in load_catalog() {
+        if ((reference == entry["id"]) or (isinstance(reference, str) and (reference["casefold"]() == entry["name"]["casefold"]()))) {
+            yield entry
+        }
+    }
+    yield nothing
+}
+
+craft responsive_grid_plan(item_count, available_width, minimum_item_width, gap) {
+    # Return a deterministic row-major responsive grid plan.
+    make values := [available_width, minimum_item_width, gap]
+    if ((not isinstance(item_count, int)) or isinstance(item_count, bool) or (not ((1 <= item_count) and (item_count <= 512)))) {
+        # py-stmt: raise UiUxError('item_count must be an integer in the range 1..512')
+    }
+    if any("(not isinstance(value, (int, float)) or isinstance(value, bool) or (not math.isfinite(value)) for value in values)") {
+        # py-stmt: raise UiUxError('grid dimensions must be finite numbers')
+    }
+    if ((not ((0 < available_width) and (available_width <= 1000000))) or (not ((1 <= minimum_item_width) and (minimum_item_width <= 4096))) or (not ((0 <= gap) and (gap <= 256)))) {
+        # py-stmt: raise UiUxError('grid dimensions are outside the supported bounds')
+    }
+    make columns := max(1, min(item_count, int(((available_width + gap) // (minimum_item_width + gap)))))
+    yield [columns, (((item_count + columns) - 1) // columns)]
+}
+
+craft effective_motion_duration(requested_ms) {
+    # Apply Reaper Studio's existing reduced-motion and eco policy.
+    if ((not isinstance(requested_ms, int)) or isinstance(requested_ms, bool) or (not ((0 <= requested_ms) and (requested_ms <= 60000)))) {
+        # py-stmt: raise UiUxError('motion duration must be an integer in the range 0..60000')
+    }
+    if ((not isinstance(reduce_motion, bool)) or (not isinstance(eco_visuals, bool))) {
+        # py-stmt: raise UiUxError('motion preferences must be boolean')
+    }
+    if reduce_motion {
+        yield 0
+    }
+    if eco_visuals {
+        yield min(requested_ms, 80)
+    }
+    if (requested_ms == 220) {
+        # py-import: from .ui_motion import MotionPreferences, duration_for
+        yield duration_for("spatial", MotionPreferences())
+    }
+    yield requested_ms
+}
+
+craft _is_text(value, maximum, allow_empty) {
+    yield (isinstance(value, str) and (len(value) <= maximum) and (allow_empty or bool(value["strip"]())))
+}
+
+craft validate_manifest(manifest) {
+    # Return stable machine-readable contract and accessibility violations.
+    make issues := []
+    craft issue(code, path, message) {
+        make _ := issues["append"]({"code": code, "path": path, "message": message})
+    }
+
+    if (not isinstance(manifest, dict)) {
+        yield [{"code": "RPR-UIUX-E-ROOT", "path": "$", "message": "manifest root must be an object"}]
+    }
+    make allowed := ["schema", "id", "name", "version", "description", "theme", "motion", "shell", "screens"]
+    each key in sorted((set(manifest) - allowed)) {
+        make _ := issue("RPR-UIUX-E-UNKNOWN-FIELD", "$." ++ text(key), "unknown application field")
+    }
+    if (manifest["get"]("schema") != APPLICATION_SCHEMA) {
+        make _ := issue("RPR-UIUX-E-SCHEMA", "$.schema", "schema must be " ++ text(APPLICATION_SCHEMA))
+    }
+    each field in ["id", "name", "version"] {
+        make value := manifest["get"](field)
+        vary valid := _is_text(value, 128)
+        if (field == "id") {
+            change valid := (valid and (_ID["fullmatch"](value) != nothing))
+        }
+        if (not valid) {
+            make _ := issue("RPR-UIUX-E-IDENTITY", "$." ++ text(field), text(field) ++ " must be non-empty valid text")
+        }
+    }
+    if (not _is_text(manifest["get"]("description", ""), 2000, true)) {
+        make _ := issue("RPR-UIUX-E-DESCRIPTION", "$.description", "description must be text up to 2000 characters")
+    }
+    # py-try
+    # py-import: from .ui_theme import PALETTES
+    vary valid_themes := set(PALETTES)
+    # py-except Exception
+    change valid_themes := ["light", "dark", "dawn", "sunset", "night", "mora"]
+    make theme := manifest["get"]("theme", "mora")
+    if ((not isinstance(theme, str)) or (not (theme in valid_themes))) {
+        make _ := issue("RPR-UIUX-E-THEME", "$.theme", "unsupported theme: " ++ text(theme))
+    }
+    make motion := manifest["get"]("motion", "normal")
+    if ((not isinstance(motion, str)) or (not (motion in ["normal", "expressive", "reduced", "eco"]))) {
+        make _ := issue("RPR-UIUX-E-MOTION", "$.motion", "motion must be normal, expressive, reduced or eco")
+    }
+    make shell := manifest["get"]("shell", {})
+    if (not isinstance(shell, dict)) {
+        make _ := issue("RPR-UIUX-E-SHELL", "$.shell", "shell must be an object")
+    } else {
+        each key in ["sidebar", "topbar"] {
+            if ((key in shell) and (not isinstance(shell[key], bool))) {
+                make _ := issue("RPR-UIUX-E-SHELL", "$.shell." ++ text(key), text(key) ++ " must be boolean")
+            }
+        }
+        each key in (set(shell) - ["sidebar", "topbar"]) {
+            make _ := issue("RPR-UIUX-E-UNKNOWN-FIELD", "$.shell." ++ text(key), "unknown shell field")
+        }
+    }
+    make screens := manifest["get"]("screens")
+    if ((not isinstance(screens, list)) or (not ((1 <= len(screens)) and (len(screens) <= MAX_SCREENS)))) {
+        make _ := issue("RPR-UIUX-E-SCREENS", "$.screens", "screens must contain 1.." ++ text(MAX_SCREENS) ++ " entries")
+        yield issues
+    }
+    make seen_ids := set()
+    make component_count := 0
+    make component_fields := ["id", "type", "label", "action", "variant", "tone", "value", "items", "columns", "rows", "options", "components", "message", "name"]
+    craft add_id(value, path, code) {
+        if ((not _is_text(value, 64)) or (_ID["fullmatch"](value) == nothing)) {
+            make _ := issue(code, path, "ID must be lowercase kebab/snake text")
+        } else {
+            if (value in seen_ids) {
+                make _ := issue("RPR-UIUX-E-DUPLICATE-ID", path, "duplicate ID: " ++ text(value))
+            } else {
+                make _ := seen_ids["add"](value)
+            }
+        }
+    }
+
+    craft walk_component(component, path, depth) {
+        # py-stmt: nonlocal component_count
+        change component_count := (component_count + 1)
+        if (component_count > MAX_COMPONENTS) {
+            make _ := issue("RPR-UIUX-E-COMPONENT-LIMIT", path, "application exceeds " ++ text(MAX_COMPONENTS) ++ " components")
+            yield nothing
+        }
+        if (depth > MAX_COMPONENT_DEPTH) {
+            make _ := issue("RPR-UIUX-E-DEPTH", path, "component nesting exceeds " ++ text(MAX_COMPONENT_DEPTH))
+            yield nothing
+        }
+        if (not isinstance(component, dict)) {
+            make _ := issue("RPR-UIUX-E-COMPONENT", path, "component must be an object")
+            yield nothing
+        }
+        make kind := component["get"]("type")
+        if ((not isinstance(kind, str)) or (not (kind in COMPONENT_TYPES))) {
+            make _ := issue("RPR-UIUX-E-COMPONENT-TYPE", text(path) ++ ".type", "unsupported component type: " ++ text(kind))
+            yield nothing
+        }
+        each key in (set(component) - component_fields) {
+            make _ := issue("RPR-UIUX-E-UNKNOWN-FIELD", text(path) ++ "." ++ text(key), "unknown component field")
+        }
+        make _ := add_id(component["get"]("id"), text(path) ++ ".id", "RPR-UIUX-E-COMPONENT-ID")
+        make label := component["get"]("label")
+        if (((kind in INTERACTIVE_TYPES) or (kind in ["heading", "text", "badge", "empty_state", "metric", "progress", "card"])) and (not _is_text(label, 512))) {
+            make _ := issue("RPR-UIUX-E-ACCESSIBLE-LABEL", text(path) ++ ".label", text(kind) ++ " requires a non-empty accessible label")
+        }
+        if (kind == "button") {
+            make action := component["get"]("action")
+            if ((action != nothing) and ((not _is_text(action, 96)) or (_ACTION["fullmatch"](action) == nothing))) {
+                make _ := issue("RPR-UIUX-E-ACTION", text(path) ++ ".action", "action must be a stable lowercase action key")
+            }
+            make variant := component["get"]("variant", "secondary")
+            if ((not isinstance(variant, str)) or (not (variant in ["primary", "secondary", "destructive", "quiet"]))) {
+                make _ := issue("RPR-UIUX-E-VARIANT", text(path) ++ ".variant", "unsupported button variant")
+            }
+        } else {
+            if (kind == "metric") {
+                vary value := component["get"]("value")
+                if (isinstance(value, bool) or (not isinstance(value, [str, int, float]))) {
+                    make _ := issue("RPR-UIUX-E-METRIC", text(path) ++ ".value", "metric requires a text or numeric value")
+                } else {
+                    if (isinstance(value, float) and (not math["isfinite"](value))) {
+                        make _ := issue("RPR-UIUX-E-METRIC", text(path) ++ ".value", "metric value must be finite")
+                    }
+                }
+            } else {
+                if (kind == "metric_grid") {
+                    vary items := component["get"]("items")
+                    if ((not isinstance(items, list)) or (not ((1 <= len(items)) and (len(items) <= 8)))) {
+                        make _ := issue("RPR-UIUX-E-METRIC-GRID", text(path) ++ ".items", "metric_grid requires 1..8 items")
+                    } else {
+                        each _item in enumerate(items) {
+                            vary valid_value := (isinstance(item, dict) and (not isinstance(item["get"]("value"), bool)) and isinstance(item["get"]("value"), [str, int, float]))
+                            if (valid_value and isinstance(item["value"], float)) {
+                                change valid_value := math["isfinite"](item["value"])
+                            }
+                            if ((not isinstance(item, dict)) or (not _is_text(item["get"]("label"))) or (not valid_value)) {
+                                make _ := issue("RPR-UIUX-E-METRIC-GRID", text(path) ++ ".items[" ++ text(index) ++ "]", "each metric needs a label and finite text or numeric value")
+                            }
+                        }
+                    }
+                } else {
+                    if (kind == "table") {
+                        make columns := component["get"]("columns")
+                        make rows := component["get"]("rows", [])
+                        if ((not isinstance(columns, list)) or (not ((1 <= len(columns)) and (len(columns) <= 12))) or any("(not _is_text(value, 128) for value in columns)")) {
+                            make _ := issue("RPR-UIUX-E-TABLE", text(path) ++ ".columns", "table requires 1..12 named columns")
+                        }
+                        if ((not isinstance(rows, list)) or (len(rows) > 500)) {
+                            make _ := issue("RPR-UIUX-E-TABLE", text(path) ++ ".rows", "table rows must be an array of at most 500 rows")
+                        } else {
+                            if isinstance(columns, list) {
+                                each _item in enumerate(rows) {
+                                    vary valid_row := (isinstance(row, list) and (len(row) == len(columns)))
+                                    if valid_row {
+                                        change valid_row := all("(isinstance(value, (str, int, float, bool)) and (not (isinstance(value, float) and (not math.isfinite(value)))) for value in row)")
+                                    }
+                                    if (not valid_row) {
+                                        make _ := issue("RPR-UIUX-E-TABLE-ROW", text(path) ++ ".rows[" ++ text(index) ++ "]", "row values must be finite and match the table columns")
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if (kind == "select") {
+                            make options := component["get"]("options")
+                            if ((not isinstance(options, list)) or (not ((1 <= len(options)) and (len(options) <= 64))) or any("(not _is_text(value, 160) for value in options)")) {
+                                make _ := issue("RPR-UIUX-E-OPTIONS", text(path) ++ ".options", "select requires 1..64 text options")
+                            }
+                        } else {
+                            if (kind == "progress") {
+                                vary value := component["get"]("value")
+                                if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](value)) or (not ((0 <= value) and (value <= 100)))) {
+                                    make _ := issue("RPR-UIUX-E-PROGRESS", text(path) ++ ".value", "progress value must be between 0 and 100")
+                                }
+                            } else {
+                                if ((kind == "empty_state") and (not _is_text(component["get"]("message", ""), 2000, true))) {
+                                    make _ := issue("RPR-UIUX-E-MESSAGE", text(path) ++ ".message", "empty-state message must be text")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (kind in ["card", "tabs"]) {
+            if (kind == "card") {
+                vary children := component["get"]("components", [])
+                make child_path := text(path) ++ ".components"
+                if (not isinstance(children, list)) {
+                    make _ := issue("RPR-UIUX-E-CHILDREN", child_path, "card components must be an array")
+                    vary children := []
+                }
+                vary groups := "[(child, f'{child_path}[{index}]') for index, child in enumerate(children)]"
+            } else {
+                vary items := component["get"]("items")
+                if ((not isinstance(items, list)) or (not ((1 <= len(items)) and (len(items) <= 8)))) {
+                    make _ := issue("RPR-UIUX-E-TABS", text(path) ++ ".items", "tabs requires 1..8 tab definitions")
+                    vary items := []
+                }
+                vary groups := []
+                each _item in enumerate(items) {
+                    make tab_path := text(path) ++ ".items[" ++ text(index) ++ "]"
+                    if ((not isinstance(tab, dict)) or (not _is_text(tab["get"]("id"), 64)) or (not _is_text(tab["get"]("label"), 128))) {
+                        make _ := issue("RPR-UIUX-E-TAB", tab_path, "tab requires an ID and accessible label")
+                        continue
+                    }
+                    make _ := add_id(tab["id"], text(tab_path) ++ ".id", "RPR-UIUX-E-TAB-ID")
+                    vary children := tab["get"]("components", [])
+                    if (not isinstance(children, list)) {
+                        make _ := issue("RPR-UIUX-E-CHILDREN", text(tab_path) ++ ".components", "tab components must be an array")
+                        continue
+                    }
+                    make _ := groups["extend"]("((child, f'{tab_path}.components[{child_index}]') for child_index, child in enumerate(children))")
+                }
+            }
+            each _item in groups {
+                make _ := walk_component(child, child_path, (depth + 1))
+            }
+        }
+    }
+
+    each _item in enumerate(screens) {
+        make path := "$.screens[" ++ text(index) ++ "]"
+        if (not isinstance(screen, dict)) {
+            make _ := issue("RPR-UIUX-E-SCREEN", path, "screen must be an object")
+            continue
+        }
+        each key in (set(screen) - ["id", "title", "components"]) {
+            make _ := issue("RPR-UIUX-E-UNKNOWN-FIELD", text(path) ++ "." ++ text(key), "unknown screen field")
+        }
+        make _ := add_id(screen["get"]("id"), text(path) ++ ".id", "RPR-UIUX-E-SCREEN-ID")
+        if (not _is_text(screen["get"]("title"), 160)) {
+            make _ := issue("RPR-UIUX-E-SCREEN-TITLE", text(path) ++ ".title", "screen requires a title")
+        }
+        make components := screen["get"]("components")
+        if ((not isinstance(components, list)) or (len(components) > MAX_COMPONENTS)) {
+            make _ := issue("RPR-UIUX-E-COMPONENTS", text(path) ++ ".components", "screen components must be a bounded array")
+            continue
+        }
+        each _item in enumerate(components) {
+            make _ := walk_component(component, text(path) ++ ".components[" ++ text(component_index) ++ "]", 1)
+        }
+    }
+    yield issues
+}
+
+craft _require_valid(manifest) {
+    make issues := validate_manifest(manifest)
+    if issues {
+        make first := issues[0]
+        # py-stmt: raise UiUxError(f"{first['code']} at {first['path']}: {first['message']}")
+    }
+}
+
+craft _render_html_component(component) {
+    make kind := component["type"]
+    make component_id := html["escape"](str(component["id"]), true)
+    make label := html["escape"](str(component["get"]("label", "")))
+    if (kind == "heading") {
+        yield "<h2 id=\"" ++ text(component_id) ++ "\">" ++ text(label) ++ "</h2>"
+    }
+    if (kind == "text") {
+        yield "<p id=\"" ++ text(component_id) ++ "\">" ++ text(label) ++ "</p>"
+    }
+    if (kind == "button") {
+        make action := component["get"]("action")
+        make action_attr := pick(action, " data-action=\"" ++ text(html["escape"](action, true)) ++ "\"", "")
+        make variant := html["escape"](component["get"]("variant", "secondary"), true)
+        yield "<button class=\"button " ++ text(variant) ++ "\" id=\"" ++ text(component_id) ++ "\"" ++ text(action_attr) ++ " disabled aria-disabled=\"true\">" ++ text(label) ++ "</button>"
+    }
+    if (kind == "badge") {
+        make tone := html["escape"](str(component["get"]("tone", "neutral")), true)
+        yield "<span class=\"badge " ++ text(tone) ++ "\" id=\"" ++ text(component_id) ++ "\">" ++ text(label) ++ "</span>"
+    }
+    if (kind == "metric") {
+        yield "<article class=\"metric\" id=\"" ++ text(component_id) ++ "\"><span>" ++ text(label) ++ "</span><strong>" ++ text(html["escape"](str(component["value"]))) ++ "</strong></article>"
+    }
+    if (kind == "metric_grid") {
+        make cards := ""["join"]("(f\"\"\"<article class=\"metric\"><span>{html.escape(str(item['label']))}</span><strong>{html.escape(str(item['value']))}</strong></article>\"\"\" for item in component['items'])")
+        yield "<section class=\"metric-grid\" id=\"" ++ text(component_id) ++ "\">" ++ text(cards) ++ "</section>"
+    }
+    if (kind == "table") {
+        make headings := ""["join"]("(f'<th scope=\"col\">{html.escape(str(value))}</th>' for value in component['columns'])")
+        make rows := ""["join"]("('<tr>' + ''.join((f'<td>{html.escape(str(value))}</td>' for value in row)) + '</tr>' for row in component.get('rows', []))")
+        yield "<div class=\"table-wrap\" id=\"" ++ text(component_id) ++ "\"><table><thead><tr>" ++ text(headings) ++ "</tr></thead><tbody>" ++ text(rows) ++ "</tbody></table></div>"
+    }
+    if (kind in INTERACTIVE_TYPES) {
+        make name := html["escape"](str(component["get"]("name", component_id)), true)
+        if (kind == "input") {
+            vary control := "<input id=\"" ++ text(component_id) ++ "\" name=\"" ++ text(name) ++ "\" aria-label=\"" ++ text(label) ++ "\">"
+        } else {
+            if (kind == "textarea") {
+                vary control := "<textarea id=\"" ++ text(component_id) ++ "\" name=\"" ++ text(name) ++ "\" aria-label=\"" ++ text(label) ++ "\"></textarea>"
+            } else {
+                if (kind == "select") {
+                    make options := ""["join"]("(f'<option>{html.escape(str(value))}</option>' for value in component['options'])")
+                    vary control := "<select id=\"" ++ text(component_id) ++ "\" name=\"" ++ text(name) ++ "\" aria-label=\"" ++ text(label) ++ "\">" ++ text(options) ++ "</select>"
+                } else {
+                    vary control := "<input type=\"checkbox\" id=\"" ++ text(component_id) ++ "\" name=\"" ++ text(name) ++ "\" aria-label=\"" ++ text(label) ++ "\">"
+                }
+            }
+        }
+        yield "<label class=\"field\" for=\"" ++ text(component_id) ++ "\"><span>" ++ text(label) ++ "</span>" ++ text(control) ++ "</label>"
+    }
+    if (kind == "progress") {
+        make value := float(component["value"])
+        yield "<div class=\"progress\" id=\"" ++ text(component_id) ++ "\" role=\"progressbar\" aria-label=\"" ++ text(label) ++ "\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"" ++ text(value) ++ "\"><span style=\"width:" ++ text(value) ++ "%\"></span></div>"
+    }
+    if (kind == "divider") {
+        yield "<hr id=\"" ++ text(component_id) ++ "\">"
+    }
+    if (kind == "empty_state") {
+        make message := html["escape"](str(component["get"]("message", "")))
+        yield "<section class=\"empty\" id=\"" ++ text(component_id) ++ "\"><h3>" ++ text(label) ++ "</h3><p>" ++ text(message) ++ "</p></section>"
+    }
+    if (kind == "card") {
+        vary children := ""["join"]("(_render_html_component(child) for child in component.get('components', []))")
+        yield "<article class=\"card\" id=\"" ++ text(component_id) ++ "\"><h3>" ++ text(label) ++ "</h3>" ++ text(children) ++ "</article>"
+    }
+    if (kind == "tabs") {
+        make panels := []
+        each _item in enumerate(component["items"]) {
+            vary children := ""["join"]("(_render_html_component(child) for child in item.get('components', []))")
+            make _ := panels["append"]("<section role=\"tabpanel\" aria-label=\"" ++ text(html["escape"](str(item["label"]), true)) ++ "\" aria-selected=\"" ++ text(str((index == 0))["lower"]()) ++ "\">" ++ text(children) ++ "</section>")
+        }
+        yield "<div class=\"tabs\" id=\"" ++ text(component_id) ++ "\">" ++ text(""["join"](panels)) ++ "</div>"
+    }
+    # py-stmt: raise UiUxError(f'HTML renderer has no component for {kind!r}')
+}
+
+craft render_html(manifest, theme) {
+    # Render a self-contained, script-free responsive HTML preview.
+    make _ := _require_valid(manifest)
+    # py-import: from .ui_theme import PALETTES
+    make theme_name := (theme or manifest["get"]("theme", "mora"))
+    if ((not isinstance(theme_name, str)) or (not (theme_name in PALETTES))) {
+        # py-stmt: raise UiUxError(f'unsupported preview theme: {theme_name!r}')
+    }
+    make palette := PALETTES[theme_name]
+    make nav := ""["join"]("(f\"\"\"<a href=\"#{html.escape(screen['id'], quote=True)}\">{html.escape(screen['title'])}</a>\"\"\" for screen in manifest['screens'])")
+    make screens := ""["join"]("(f'''<section class=\"screen\" id=\"{html.escape(screen['id'], quote=True)}\"><h1>{html.escape(screen['title'])}</h1>{''.join((_render_html_component(item) for item in screen['components']))}</section>''' for screen in manifest['screens'])")
+    make css := "\n:root{--page:" ++ text(palette["bg"]) ++ ";--surface:" ++ text(palette["surface"]) ++ ";--raised:" ++ text(palette["elevated"]) ++ ";--text:" ++ text(palette["fg"]) ++ ";--muted:" ++ text(palette["muted"]) ++ ";--accent:" ++ text(palette["blue"]) ++ ";--border:" ++ text(palette["border"]) ++ ";--danger:" ++ text(palette["red"]) ++ ";}\n*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:15px/1.5 Inter,Segoe UI,sans-serif}\n.shell{max-width:1440px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 22px;background:var(--surface);border:1px solid var(--border);border-radius:14px}\nheader strong{font-size:18px}nav{display:flex;gap:8px;flex-wrap:wrap}nav a{color:var(--text);padding:8px 12px;border:1px solid var(--border);border-radius:8px;text-decoration:none}\n.screen{margin-top:20px;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:14px}h1,h2,h3{line-height:1.2}.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric,.card,.empty{padding:16px;background:var(--raised);border:1px solid var(--border);border-radius:12px}.metric span{display:block;color:var(--muted)}.metric strong{display:block;font-size:26px;margin-top:6px}.badge{display:inline-block;padding:3px 9px;border:1px solid var(--border);border-radius:999px}.button{padding:10px 16px;border:1px solid var(--border);border-radius:8px;background:var(--raised);color:var(--text);font:inherit}.button.primary{background:var(--accent);color:#101010}.button.destructive{border-color:var(--danger)}.field{display:grid;gap:6px;margin:12px 0}input,textarea,select{font:inherit;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--page);color:var(--text)}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--border)}.progress{height:8px;background:var(--raised);border-radius:8px;overflow:hidden}.progress span{display:block;height:100%;background:var(--accent)}hr{border:0;border-top:1px solid var(--border);margin:18px 0}.tabs{display:grid;gap:12px}@media(max-width:720px){.shell{padding:10px}header{align-items:flex-start;flex-direction:column}.screen{padding:14px}}\n"
+    make title := html["escape"](str(manifest["name"]))
+    make description := html["escape"](str(manifest["get"]("description", "")))
+    yield "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" ++ text(title) ++ "</title><style>" ++ text(css) ++ "</style></head><body><main class=\"shell\"><header><div><strong>" ++ text(title) ++ "</strong><div>" ++ text(description) ++ "</div></div><nav aria-label=\"Application screens\">" ++ text(nav) ++ "</nav></header>" ++ text(screens) ++ "</main></body></html>\n"
+}
+
+# class TkMountedApp
+# Mounted Tk/ttk app with stable screen navigation.
+craft TkMountedApp____init__(self, frame, screens, variables) {
+    # py-assign: self.frame = frame
+    vary _tmp_assign := frame
+    # py-assign: self._screens = screens
+    change _tmp_assign := screens
+    # py-assign: self._variables = list(variables or [])
+    change _tmp_assign := list((variables or []))
+}
+
+craft TkMountedApp__show_screen(self, screen_id) {
+    if (not (screen_id in self["_screens"])) {
+        # py-stmt: raise UiUxError(f'unknown screen: {screen_id}')
+    }
+    each _item in self["_screens"]["items"]() {
+        if (key == screen_id) {
+            make _ := screen["pack"]("both", true)
+        } else {
+            make _ := screen["pack_forget"]()
+        }
+    }
+}
+
+craft _render_tk_component(parent, component, action_handler, variables) {
+    # py-import: import tkinter as tk
+    # py-import: from tkinter import ttk
+    make kind := component["type"]
+    make label := str(component["get"]("label", ""))
+    if (kind == "heading") {
+        vary widget := ttk["Label"](parent, label, ["Segoe UI", 16, "bold"])
+    } else {
+        if (kind == "text") {
+            vary widget := ttk["Label"](parent, label, 760)
+        } else {
+            if (kind == "button") {
+                make action := component["get"]("action")
+                make command := pick((action and callable(action_handler)), "lambda selected=action: action_handler(selected)", nothing)
+                vary widget := ttk["Button"](parent, label, command, pick(command, "normal", "disabled"))
+            } else {
+                if (kind == "badge") {
+                    vary widget := ttk["Label"](parent, label, [8, 3], "solid")
+                } else {
+                    if (kind == "metric") {
+                        vary widget := ttk["Label"](parent, text(label) ++ "\n" ++ text(component["value"]), 12, "solid")
+                    } else {
+                        if (kind == "metric_grid") {
+                            vary widget := ttk["Frame"](parent)
+                            # py-assign: columns, _ = responsive_grid_plan(len(component['items']), 720.0, 200.0, 12.0)
+                            vary _tmp_assign := responsive_grid_plan(len(component["items"]), 720.0, 200.0, 12.0)
+                            make columns := _tmp_assign[0]
+                            make _ := _tmp_assign[1]
+                            each _item in enumerate(component["items"]) {
+                                make card := ttk["Label"](widget, text(item["label"]) ++ "\n" ++ text(item["value"]), 12, "solid")
+                                make _ := card["grid"]((index // columns), (index % columns), "nsew", 6, 6)
+                            }
+                            each column in range(columns) {
+                                make _ := widget["columnconfigure"](column, 1)
+                            }
+                        } else {
+                            if (kind == "card") {
+                                vary widget := ttk["LabelFrame"](parent, label, 12)
+                                each child in component["get"]("components", []) {
+                                    make _ := _render_tk_component(widget, child, action_handler, variables)["pack"]("x", 4)
+                                }
+                            } else {
+                                if (kind == "table") {
+                                    make columns := "[f'c{index}' for index in range(len(component['columns']))]"
+                                    vary widget := ttk["Treeview"](parent, columns, "headings", min(12, max(3, len(component["get"]("rows", [])))))
+                                    each _item in enumerate(component["columns"]) {
+                                        make _ := widget["heading"](columns[index], heading)
+                                        make _ := widget["column"](columns[index], 140, true)
+                                    }
+                                    each row in component["get"]("rows", []) {
+                                        make _ := widget["insert"]("", "end", row)
+                                    }
+                                } else {
+                                    if (kind in ["input", "textarea", "select"]) {
+                                        vary widget := ttk["Frame"](parent)
+                                        make _ := ttk["Label"](widget, label)["pack"]("w")
+                                        if (kind == "input") {
+                                            vary control := ttk["Entry"](widget)
+                                        } else {
+                                            if (kind == "textarea") {
+                                                vary control := tk["Text"](widget, 4, "word")
+                                            } else {
+                                                vary control := ttk["Combobox"](widget, component["options"], "readonly")
+                                                if component["options"] {
+                                                    make _ := control["current"](0)
+                                                }
+                                            }
+                                        }
+                                        make _ := control["pack"]("x")
+                                    } else {
+                                        if (kind == "checkbox") {
+                                            make value := tk["BooleanVar"](parent, bool(component["get"]("value", false)))
+                                            make _ := variables["append"](value)
+                                            vary widget := ttk["Checkbutton"](parent, label, value)
+                                        } else {
+                                            if (kind == "progress") {
+                                                vary widget := ttk["Frame"](parent)
+                                                make _ := ttk["Label"](widget, label)["pack"]("w")
+                                                make _ := ttk["Progressbar"](widget, 100, component["value"], "determinate")["pack"]("x")
+                                            } else {
+                                                if (kind == "divider") {
+                                                    vary widget := ttk["Separator"](parent, "horizontal")
+                                                } else {
+                                                    if (kind == "empty_state") {
+                                                        vary widget := ttk["Label"](parent, text(label) ++ "\n" ++ text(component["get"]("message", "")), 20, "center")
+                                                    } else {
+                                                        if (kind == "tabs") {
+                                                            vary widget := ttk["Notebook"](parent)
+                                                            each item in component["items"] {
+                                                                make panel := ttk["Frame"](widget, 8)
+                                                                make _ := widget["add"](panel, item["label"])
+                                                                each child in item["get"]("components", []) {
+                                                                    make _ := _render_tk_component(panel, child, action_handler, variables)["pack"]("x", 4)
+                                                                }
+                                                            }
+                                                        } else {
+                                                            # py-stmt: raise UiUxError(f'Tk renderer has no widget for component type: {kind}')
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield widget
+}
+
+craft mount_tk(parent, manifest) {
+    # Mount a real Tk/ttk UI into an existing Tk parent.
+    make _ := _require_valid(manifest)
+    # py-import: from tkinter import ttk
+    # py-import: from .ui_theme import PALETTES
+    make theme_name := (theme or manifest["get"]("theme", "mora"))
+    if ((not isinstance(theme_name, str)) or (not (theme_name in PALETTES))) {
+        # py-stmt: raise UiUxError(f'unsupported native theme: {theme_name!r}')
+    }
+    make palette := PALETTES[theme_name]
+    make style := ttk["Style"](parent)
+    make _ := style["configure"]("ReaperUI.TFrame", palette["bg"])
+    make _ := style["configure"]("ReaperUI.TLabel", palette["bg"], palette["fg"])
+    make _ := style["configure"]("ReaperUI.Title.TLabel", palette["bg"], palette["fg"], ["Segoe UI", 18, "bold"])
+    make _ := style["configure"]("ReaperUI.TButton", [12, 8])
+    make frame := ttk["Frame"](parent, 16, "ReaperUI.TFrame")
+    make _ := frame["pack"]("both", true)
+    if manifest["get"]("shell", {})["get"]("topbar", true) {
+        make topbar := ttk["Frame"](frame, "ReaperUI.TFrame")
+        make _ := topbar["pack"]("x", [0, 14])
+        make _ := ttk["Label"](topbar, manifest["name"], "ReaperUI.Title.TLabel")["pack"]("w")
+        if manifest["get"]("description") {
+            make _ := ttk["Label"](topbar, manifest["description"], "ReaperUI.TLabel")["pack"]("w", [4, 0])
+        }
+    }
+    make body := ttk["Frame"](frame, "ReaperUI.TFrame")
+    make _ := body["pack"]("both", true)
+    vary sidebar := nothing
+    if manifest["get"]("shell", {})["get"]("sidebar", true) {
+        change sidebar := ttk["Frame"](body, [0, 0, 12, 0], "ReaperUI.TFrame")
+        make _ := sidebar["pack"]("left", "y")
+    }
+    make stage := ttk["Frame"](body, "ReaperUI.TFrame")
+    make _ := stage["pack"]("left", "both", true)
+    make screen_frames := {}
+    make variables := []
+    make app := TkMountedApp(frame, screen_frames, variables)
+    each _item in enumerate(manifest["screens"]) {
+        make screen_frame := ttk["Frame"](stage, 8, "ReaperUI.TFrame")
+        # py-assign: screen_frames[screen['id']] = screen_frame
+        vary _tmp_assign := screen_frame
+        make _ := ttk["Label"](screen_frame, screen["title"], "ReaperUI.Title.TLabel")["pack"]("w", [0, 12])
+        each component in screen["components"] {
+            make _ := _render_tk_component(screen_frame, component, action_handler, variables)["pack"]("x", 5)
+        }
+        if (sidebar != nothing) {
+            make _ := ttk["Button"](sidebar, screen["title"], "lambda selected=screen['id']: app.show_screen(selected)")["pack"]("x", 3)
+        }
+        if (index == 0) {
+            make _ := app["show_screen"](screen["id"])
+        }
+    }
+    yield app
+}

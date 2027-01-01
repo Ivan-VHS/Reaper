@@ -1,0 +1,365 @@
+# Potreby resource-manifest validation — Reaper policy layer.
+# The trusted host adapter parses JSON and inspects actual file payloads.
+# payload_evidence is a map keyed by asset-root-relative path. Each value may
+# contain: exists, sha256, format, width, height, channels, sample_rate_hz,
+# bits_per_sample and duration_seconds. No files are opened here.
+
+import "validate_project_data.rpr" as project_paths
+
+export craft potreby_asset_number_valid(value) {
+    yield kind(value) == "number" and is_finite(value)
+}
+
+export craft potreby_asset_whole_number(value) {
+    yield potreby_asset_number_valid(value) and value % 1 == 0
+}
+
+export craft potreby_asset_sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    make digits := "0123456789abcdef"
+    vary index := 0
+    loop while index < size(value) {
+        when not contains(digits, lower(value[index])) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft potreby_validate_moveset_manifest(data) {
+    when kind(data) != "map" or get(data, "schema") != "potreby.moveset.v1" {
+        yield [false, "POTREBY-ASSET-E001: moveset schema is invalid"]
+    }
+    when get(data, "version") != 1 {
+        yield [false, "POTREBY-ASSET-E002: moveset version is unsupported"]
+    }
+    make moves := get(data, "moves")
+    when kind(moves) != "list" or size(moves) == 0 {
+        yield [false, "POTREBY-ASSET-E003: moves must be a non-empty array"]
+    }
+
+    make required_fields := [
+        "id", "startup_frames", "active_frames", "recovery_frames",
+        "damage", "hitstun_frames", "blockstun_frames", "range_units",
+        "pushback_units", "hitstop_frames", "hitbox"
+    ]
+    vary seen_ids := []
+    each index in range(0, size(moves)) {
+        make move := moves[index]
+        when kind(move) != "map" {
+            yield [false, "POTREBY-ASSET-E004: move record must be an object"]
+        }
+        each field in required_fields {
+            when not has_key(move, field) {
+                yield [false, "POTREBY-ASSET-E005: move is missing " ++ field]
+            }
+        }
+
+        make move_id := get(move, "id")
+        when kind(move_id) != "text" or size(move_id) == 0 {
+            yield [false, "POTREBY-ASSET-E006: move ID must be non-empty text"]
+        }
+        when contains(seen_ids, move_id) {
+            yield [false, "POTREBY-ASSET-E007: duplicate move ID " ++ move_id]
+        }
+        change seen_ids := push(seen_ids, move_id)
+
+        each field in [
+            "startup_frames", "active_frames", "recovery_frames",
+            "hitstun_frames", "blockstun_frames"
+        ] {
+            make value := get(move, field)
+            when not potreby_asset_whole_number(value) or value <= 0 {
+                yield [false, "POTREBY-ASSET-E008: " ++ field ++ " must be a positive whole number"]
+            }
+        }
+        each field in ["damage", "hitstop_frames"] {
+            make value := get(move, field)
+            when not potreby_asset_whole_number(value) or value < 0 {
+                yield [false, "POTREBY-ASSET-E009: " ++ field ++ " must be a non-negative whole number"]
+            }
+        }
+        when not potreby_asset_number_valid(get(move, "range_units")) or
+             get(move, "range_units") <= 0 {
+            yield [false, "POTREBY-ASSET-E010: range_units must be positive"]
+        }
+        when not potreby_asset_number_valid(get(move, "pushback_units")) or
+             get(move, "pushback_units") < 0 {
+            yield [false, "POTREBY-ASSET-E011: pushback_units must be non-negative"]
+        }
+
+        make hitbox := get(move, "hitbox")
+        when kind(hitbox) != "map" {
+            yield [false, "POTREBY-ASSET-E012: hitbox must be an object"]
+        }
+        each field in [
+            "forward_offset_units", "vertical_offset_units", "width_units",
+            "height_units", "active_offset_frames"
+        ] {
+            when not has_key(hitbox, field) {
+                yield [false, "POTREBY-ASSET-E013: hitbox is missing " ++ field]
+            }
+            when not potreby_asset_number_valid(get(hitbox, field)) {
+                yield [false, "POTREBY-ASSET-E014: hitbox fields must be numeric"]
+            }
+        }
+        when get(hitbox, "forward_offset_units") < 0 or
+             get(hitbox, "width_units") <= 0 or
+             get(hitbox, "height_units") <= 0 {
+            yield [false, "POTREBY-ASSET-E015: hitbox geometry is invalid"]
+        }
+        when not potreby_asset_whole_number(get(hitbox, "active_offset_frames")) or
+             get(hitbox, "active_offset_frames") < 0 or
+             get(hitbox, "active_offset_frames") >= get(move, "active_frames") {
+            yield [false, "POTREBY-ASSET-E016: active hitbox offset is outside active frames"]
+        }
+    }
+    yield [true, "POTREBY-ASSET-PASS: moveset structure is valid"]
+}
+
+export craft potreby_validate_sprite_manifest(data, payload_evidence, strict_files) {
+    when kind(data) != "map" or
+         get(data, "schema") != "potreby.sprite-atlas-manifest.v1" {
+        yield [false, 0, 0, "POTREBY-ASSET-E020: sprite manifest schema is invalid"]
+    }
+    make atlases := get(data, "atlases")
+    when kind(atlases) != "list" or size(atlases) == 0 {
+        yield [false, 0, 0, "POTREBY-ASSET-E021: atlases must be non-empty"]
+    }
+    when kind(payload_evidence) != "map" or kind(strict_files) != "boolean" {
+        yield [false, 0, 0, "POTREBY-ASSET-E022: payload evidence or strict-files flag is invalid"]
+    }
+
+    vary fighter_ids := []
+    vary missing := 0
+    each atlas_index in range(0, size(atlases)) {
+        make atlas := atlases[atlas_index]
+        when kind(atlas) != "map" {
+            yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E023: atlas record must be an object"]
+        }
+        make grid := get(atlas, "grid")
+        make cell := get(atlas, "cell_size")
+        make dimensions := get(atlas, "atlas_dimensions")
+        make fighters := get(atlas, "fighters")
+        when kind(grid) != "list" or size(grid) != 2 or
+             kind(cell) != "list" or size(cell) != 2 or
+             kind(dimensions) != "list" or size(dimensions) != 2 {
+            yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E024: atlas grid/cell/dimensions must be two-item arrays"]
+        }
+        each axis in [0, 1] {
+            when not potreby_asset_whole_number(grid[axis]) or grid[axis] <= 0 or
+                 not potreby_asset_whole_number(cell[axis]) or cell[axis] <= 0 or
+                 not potreby_asset_whole_number(dimensions[axis]) {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E025: atlas dimensions must be positive whole numbers"]
+            }
+        }
+        when dimensions[0] != grid[0] * cell[0] or
+             dimensions[1] != grid[1] * cell[1] {
+            yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E026: atlas dimensions do not match grid times cell size"]
+        }
+        when kind(fighters) != "list" or size(fighters) != grid[0] * grid[1] {
+            yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E027: fighter count does not fill atlas grid"]
+        }
+
+        each fighter in fighters {
+            when kind(fighter) != "map" {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E028: sprite fighter record must be an object"]
+            }
+            make fighter_id := get(fighter, "id")
+            when not potreby_asset_whole_number(fighter_id) or fighter_id <= 0 {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E029: sprite fighter ID must be a positive whole number"]
+            }
+            when contains(fighter_ids, fighter_id) {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E030: duplicate sprite fighter ID"]
+            }
+            change fighter_ids := push(fighter_ids, fighter_id)
+
+            make rect := get(fighter, "atlas_rect")
+            make sprite := get(fighter, "sprite_rect")
+            when kind(rect) != "map" or kind(sprite) != "map" {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E031: atlas_rect and sprite_rect must be objects"]
+            }
+            each field in ["x", "y", "width", "height"] {
+                when not potreby_asset_whole_number(get(rect, field)) {
+                    yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E032: atlas rectangle fields must be whole numbers"]
+                }
+                when not potreby_asset_whole_number(get(sprite, field)) {
+                    yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E033: sprite rectangle fields must be whole numbers"]
+                }
+            }
+            when get(rect, "width") != cell[0] or get(rect, "height") != cell[1] {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E034: fighter atlas cell dimensions mismatch"]
+            }
+            when get(rect, "x") < 0 or get(rect, "y") < 0 or
+                 get(rect, "x") > dimensions[0] - cell[0] or
+                 get(rect, "y") > dimensions[1] - cell[1] {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E035: atlas cell is outside image bounds"]
+            }
+            when get(sprite, "x") < get(rect, "x") or
+                 get(sprite, "y") < get(rect, "y") or
+                 get(sprite, "width") <= 0 or get(sprite, "height") <= 0 or
+                 get(sprite, "x") + get(sprite, "width") > get(rect, "x") + get(rect, "width") or
+                 get(sprite, "y") + get(sprite, "height") > get(rect, "y") + get(rect, "height") {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E036: sprite rectangle escapes its atlas cell"]
+            }
+        }
+
+        make atlas_name := get(atlas, "atlas")
+        when kind(atlas_name) != "text" or
+             not project_paths["potreby_data_path_canonical"]("atlases/" ++ atlas_name) {
+            yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E037: atlas file path is unsafe"]
+        }
+        make evidence_path := "atlases/" ++ atlas_name
+        make evidence := get(payload_evidence, evidence_path)
+        when kind(evidence) != "map" or get(evidence, "exists") != true {
+            change missing := missing + 1
+            when strict_files {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E038: sprite atlas payload is missing"]
+            }
+        } otherwise {
+            make expected_hash := get(atlas, "atlas_sha256", "")
+            when expected_hash != "" {
+                when not potreby_asset_sha256_valid(expected_hash) or
+                     lower(get(evidence, "sha256", "")) != lower(expected_hash) {
+                    yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E039: sprite atlas SHA-256 mismatch"]
+                }
+            }
+            make evidence_format := get(evidence, "format", "")
+            when kind(evidence_format) != "text" or upper(evidence_format) != "PNG" {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E040: sprite atlas payload is not PNG"]
+            }
+            make evidence_hash := get(evidence, "sha256", "")
+            when kind(evidence_hash) != "text" {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E039: sprite atlas SHA-256 evidence is invalid"]
+            }
+            when get(evidence, "width") != dimensions[0] or
+                 get(evidence, "height") != dimensions[1] {
+                yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E041: sprite atlas payload dimensions mismatch"]
+            }
+        }
+    }
+    when size(unique(fighter_ids)) != size(fighter_ids) {
+        yield [false, size(atlases), size(fighter_ids), "POTREBY-ASSET-E042: sprite fighter IDs must be unique"]
+    }
+    yield [true, size(atlases), size(fighter_ids), "POTREBY-ASSET-PASS: sprite manifest structure is valid"]
+}
+
+export craft potreby_validate_audio_manifest(data, payload_evidence, strict_files) {
+    when kind(data) != "map" or
+         get(data, "schema") != "potreby.audio-source-library.v1" {
+        yield [false, 0, 0, "POTREBY-ASSET-E050: audio manifest schema is invalid"]
+    }
+    make records := get(data, "records")
+    when kind(records) != "list" {
+        yield [false, 0, 0, "POTREBY-ASSET-E051: audio records must be an array"]
+    }
+    when kind(payload_evidence) != "map" or kind(strict_files) != "boolean" {
+        yield [false, size(records), 0, "POTREBY-ASSET-E052: payload evidence or strict-files flag is invalid"]
+    }
+
+    vary wav_count := 0
+    vary missing := 0
+    each record in records {
+        when kind(record) != "map" {
+            yield [false, size(records), missing, "POTREBY-ASSET-E053: audio record must be an object"]
+        }
+        make format := upper(text(get(record, "format", "")))
+        when starts_with(format, "WAV") {
+            change wav_count := wav_count + 1
+        }
+    }
+    when get(data, "wav_count") != wav_count {
+        yield [false, size(records), missing, "POTREBY-ASSET-E054: wav_count does not match WAV records"]
+    }
+
+    each record in records {
+        make relative_path := get(record, "path")
+        when not project_paths["potreby_data_path_canonical"](relative_path) {
+            yield [false, size(records), missing, "POTREBY-ASSET-E055: audio path is unsafe"]
+        }
+        make digest := get(record, "sha256", "")
+        when not potreby_asset_sha256_valid(digest) {
+            yield [false, size(records), missing, "POTREBY-ASSET-E056: audio SHA-256 must contain 64 hexadecimal characters"]
+        }
+        make channels := get(record, "channels", 0)
+        make sample_rate := get(record, "sample_rate_hz", 0)
+        when not potreby_asset_whole_number(channels) or channels <= 0 or
+             not potreby_asset_whole_number(sample_rate) or sample_rate <= 0 {
+            yield [false, size(records), missing, "POTREBY-ASSET-E057: audio channel/sample-rate metadata is invalid"]
+        }
+
+        make format := upper(text(get(record, "format", "")))
+        make duration := get(record, "duration_seconds")
+        when not potreby_asset_number_valid(duration) or duration < 0 {
+            yield [false, size(records), missing, "POTREBY-ASSET-E057: duration_seconds must be finite and non-negative"]
+        }
+        when starts_with(format, "WAV") {
+            make bits := get(record, "bits_per_sample")
+            when not potreby_asset_whole_number(bits) or bits <= 0 {
+                yield [false, size(records), missing, "POTREBY-ASSET-E057: bits_per_sample must be a positive whole number"]
+            }
+        }
+        make evidence := get(payload_evidence, relative_path)
+        when kind(evidence) != "map" or get(evidence, "exists") != true {
+            change missing := missing + 1
+            when strict_files {
+                yield [false, size(records), missing, "POTREBY-ASSET-E058: audio payload is missing"]
+            }
+        } otherwise {
+            make evidence_hash := get(evidence, "sha256", "")
+            when kind(evidence_hash) != "text" or lower(evidence_hash) != lower(digest) {
+                yield [false, size(records), missing, "POTREBY-ASSET-E059: audio SHA-256 mismatch"]
+            }
+            when ends_with(lower(relative_path), ".wav") {
+                make evidence_duration := get(evidence, "duration_seconds")
+                when not potreby_asset_number_valid(evidence_duration) {
+                    yield [false, size(records), missing, "POTREBY-ASSET-E060: WAV duration evidence is invalid"]
+                }
+                when get(evidence, "channels") != channels or
+                     get(evidence, "sample_rate_hz") != sample_rate or
+                     get(evidence, "bits_per_sample") != get(record, "bits_per_sample") {
+                    yield [false, size(records), missing, "POTREBY-ASSET-E060: WAV channel, rate or bit-depth mismatch"]
+                }
+                vary duration_delta := evidence_duration - duration
+                when duration_delta < 0 {
+                    change duration_delta := 0 - duration_delta
+                }
+                when duration_delta > 0.02 {
+                    yield [false, size(records), missing, "POTREBY-ASSET-E061: WAV duration mismatch"]
+                }
+            }
+        }
+    }
+    yield [true, size(records), missing, "POTREBY-ASSET-PASS: audio manifest structure is valid"]
+}
+
+export craft potreby_validate_presentation_layers(data) {
+    when kind(data) != "map" or
+         get(data, "schema") != "potreby.presentation-layers.v1" or
+         get(data, "version") != 1 {
+        yield [false, "POTREBY-ASSET-E070: presentation layer schema/version is invalid"]
+    }
+    make optical := get(data, "optical_pass")
+    when kind(optical) != "map" or
+         get(optical, "enabled_by_default") != false {
+        yield [false, "POTREBY-ASSET-E071: optical pass must be disabled by default"]
+    }
+    make layers := get(data, "layers")
+    when kind(layers) != "list" {
+        yield [false, "POTREBY-ASSET-E072: layers must be an array"]
+    }
+    make expected_ids := ["helios_44m", "industar_50"]
+    vary layer_ids := []
+    each layer in layers {
+        when kind(layer) != "map" or kind(get(layer, "id")) != "text" {
+            yield [false, "POTREBY-ASSET-E073: each layer needs a text ID"]
+        }
+        change layer_ids := push(layer_ids, get(layer, "id"))
+    }
+    when size(layer_ids) != 2 or
+         size(unique(layer_ids)) != 2 or
+         not contains(layer_ids, expected_ids[0]) or
+         not contains(layer_ids, expected_ids[1]) {
+        yield [false, "POTREBY-ASSET-E074: expected exactly helios_44m and industar_50"]
+    }
+    yield [true, "POTREBY-ASSET-PASS: presentation layers are valid"]
+}

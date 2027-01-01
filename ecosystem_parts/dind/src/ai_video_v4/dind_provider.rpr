@@ -1,0 +1,209 @@
+# Provider-neutral AI inference contract and ComfyUI adapters.
+# No HTTP call is performed here: current Reaper reference runtime has no implicit network API.
+
+export craft comfyui_local_contract() {
+    yield {
+        "provider_id": "comfyui.local.server.v1",
+        "transport": "HTTP+WebSocket",
+        "default_loopback": "http://127.0.0.1:8188",
+        "submit": {"method": "POST", "path": "/prompt"},
+        "queue": {"method": "GET", "path": "/queue"},
+        "history": {"method": "GET", "path": "/history/{prompt_id}"},
+        "cancel": {"method": "POST", "path": "/interrupt", "scope": "current_execution"},
+        "queue_management": {"method": "POST", "path": "/queue", "scope": "host_must_target_the_requested_job_only"},
+        "events": {"method": "WEBSOCKET", "path": "/ws"},
+        "upload_image": {"method": "POST", "path": "/upload/image"},
+        "object_info": {"method": "GET", "path": "/object_info"},
+        "models": {"method": "GET", "path": "/models/{folder}"},
+        "workflow_templates": {"method": "GET", "path": "/workflow_templates"},
+        "result_view": {"method": "GET", "path": "/view", "scope": "image_results_only"},
+        "video_output_policy": "resolve_history_output_with_trusted_host_adapter",
+        "workflow_format": "comfyui_api_prompt_graph",
+        "credential_policy": "loopback_only_or_host_managed_auth"
+    }
+}
+
+export craft comfy_api_v2_contract() {
+    yield {
+        "provider_id": "comfy.api.v2",
+        "transport": "HTTP_OR_HTTPS",
+        "api_version": "v2",
+        "operations": ["upload_inputs", "submit_workflow", "poll_job", "retrieve_outputs", "cancel_job"],
+        "self_hosted_proxy": {"package": "comfy-api-proxy", "default_base_url": "http://127.0.0.1:8189"},
+        "base_url_source": "explicit_host_configuration",
+        "credential_source": "host_secret_store",
+        "workflow_format": "comfy_api_v2_workflow",
+        "retry_policy": "idempotency_key_required"
+    }
+}
+
+
+export craft generic_async_http_contract() {
+    yield {
+        "provider_id": "generic.async.http.v1",
+        "transport": "HTTPS_OR_EXPLICIT_LOOPBACK_HTTP",
+        "workflow_format": "dind.generic_provider_request.v1",
+        "operations": ["upload_inputs", "submit_job", "poll_job", "retrieve_outputs", "cancel_job"],
+        "endpoint_source": "explicit_host_provider_configuration",
+        "request_mapping_source": "versioned_provider_adapter",
+        "response_mapping_source": "versioned_provider_adapter",
+        "credential_source": "host_secret_store",
+        "credential_reference_in_project": true,
+        "tls_validation": "required_for_https",
+        "idempotency_key_required": true,
+        "provider_provenance_required": true,
+        "host_user_approval_required": true
+    }
+}
+
+export craft validate_workflow_template(template, provider_id) {
+    when len(template["workflow_id"]) < 1 {
+        yield ["ERR", "DIND-WORKFLOW-001: workflow_id is required"]
+    }
+    when provider_id == "comfyui.local.server.v1" and template["format"] != "comfyui_api_prompt_graph" {
+        yield ["ERR", "DIND-WORKFLOW-002: local ComfyUI requires comfyui_api_prompt_graph format"]
+    }
+    when provider_id == "comfy.api.v2" and template["format"] != "comfy_api_v2_workflow" {
+        yield ["ERR", "DIND-WORKFLOW-004: Comfy API v2 requires comfy_api_v2_workflow format"]
+    }
+    when provider_id == "generic.async.http.v1" and template["format"] != "dind.generic_provider_request.v1" {
+        yield ["ERR", "DIND-WORKFLOW-006: generic provider requires dind.generic_provider_request.v1 mapping format"]
+    }
+    when provider_id != "comfyui.local.server.v1" and provider_id != "comfy.api.v2" and provider_id != "generic.async.http.v1" {
+        yield ["ERR", "DIND-WORKFLOW-005: unsupported provider_id"]
+    }
+    when template["workflow_payload"] == nothing {
+        yield ["ERR", "DIND-WORKFLOW-003: workflow_payload field is required"]
+    }
+    when provider_id == "generic.async.http.v1" and (len(template["workflow_payload"]) == 0 or len(template["response_mapping_id"]) == 0 or len(template["request_mapping_id"]) == 0) {
+        yield ["ERR", "DIND-WORKFLOW-007: generic provider requires non-empty request/response mapping identifiers and payload"]
+    }
+    yield ["OK", {
+        "workflow_id": template["workflow_id"],
+        "format": template["format"],
+        "graph_payload_size": len(template["workflow_payload"]),
+        "graph_present": len(template["workflow_payload"]) > 0,
+        "host_graph_validation_required": true
+    }]
+}
+
+export craft provider_contract(provider_id) {
+    when provider_id == "comfyui.local.server.v1" {
+        yield ["OK", comfyui_local_contract()]
+    } otherwise {
+        when provider_id == "comfy.api.v2" {
+            yield ["OK", comfy_api_v2_contract()]
+        } otherwise {
+            when provider_id == "generic.async.http.v1" {
+                yield ["OK", generic_async_http_contract()]
+            } otherwise {
+                yield ["ERR", "DIND-PROVIDER-004: unsupported provider_id"]
+            }
+        }
+    }
+}
+
+export craft build_submission_envelope(provider, project, shot, prompt_bundle, chunk, workflow_template, continuity) {
+    vary workflow_binding_status := "REQUIRED_BEFORE_SUBMIT"
+    vary inference_mode := "text_to_video"
+    when len(prompt_bundle["reference_images"]) > 0 {
+        change inference_mode := "image_to_video"
+    }
+    when len(workflow_template["workflow_payload"]) > 0 {
+        change workflow_binding_status := "HOST_GRAPH_VALIDATION_REQUIRED"
+    }
+    yield {
+        "schema": "dind.ai_video_submission.v1",
+        "provider_id": provider["provider_id"],
+        "project_id": project["project_id"],
+        "shot_id": shot["id"],
+        "chunk_index": chunk["chunk_index"],
+        "idempotency_key": project["project_id"] ++ ":" ++ shot["id"] ++ ":" ++ str(chunk["chunk_index"]),
+        "workflow_template": workflow_template,
+        "workflow_binding_status": workflow_binding_status,
+        "inference_mode": inference_mode,
+        "prompt": prompt_bundle["positive"],
+        "negative_prompt": prompt_bundle["negative"],
+        "seed": chunk["seed"],
+        "fps": project["fps"],
+        "width": project["width"],
+        "height": project["height"],
+        "frame_range": [chunk["first_frame"], chunk["end_frame_exclusive"]],
+        "chunk_dependency": chunk["depends_on_chunk_index"],
+        "chunk_overlap_frames": chunk["overlap_frames"],
+        "dependency_policy": chunk["dependency_policy"],
+        "reference_images": prompt_bundle["reference_images"],
+        "continuity": continuity,
+        "model_id": shot["model_id"],
+        "sampler": shot["sampler"],
+        "steps": shot["steps"],
+        "guidance": shot["guidance"],
+        "denoise": shot["denoise"],
+        "output_kind": "video_clip",
+        "result_contract": "dind.ai_video_result.v1"
+    }
+}
+
+export craft build_host_action(envelope, contract) {
+    vary execution_status := "WAITING_FOR_HOST_GRAPH_VALIDATION_AND_APPROVAL"
+    when envelope["workflow_binding_status"] == "REQUIRED_BEFORE_SUBMIT" {
+        change execution_status := "BLOCKED_WORKFLOW_TEMPLATE_REQUIRED"
+    }
+    yield {
+        "action": "ai_video.submit_workflow",
+        "provider_id": envelope["provider_id"],
+        "provider_contract": contract,
+        "payload": envelope,
+        "requires_capability": "network.ai_inference.submit",
+        "requires_user_approval": true,
+        "requires_dependency_resolution": envelope["chunk_dependency"] >= 0,
+        "execution_status": execution_status
+    }
+}
+
+export craft build_upload_inputs_action(provider_id, project_id, shot_id, reference_images) {
+    vary execution_status := "NOT_REQUIRED"
+    when len(reference_images) > 0 {
+        change execution_status := "HOST_UPLOAD_REQUIRED_BEFORE_SUBMIT"
+    }
+    yield {
+        "action": "ai_video.upload_inputs",
+        "provider_id": provider_id,
+        "project_id": project_id,
+        "shot_id": shot_id,
+        "reference_images": reference_images,
+        "requires_capability": "network.ai_inference.upload",
+        "requires_user_approval": true,
+        "execution_status": execution_status
+    }
+}
+
+export craft build_poll_action(provider_id, job_id) {
+    yield {
+        "action": "ai_video.poll_job",
+        "provider_id": provider_id,
+        "job_id": job_id,
+        "requires_capability": "network.ai_inference.read",
+        "execution_status": "HOST_ACTION_REQUIRED"
+    }
+}
+
+export craft build_fetch_outputs_action(provider_id, job_id) {
+    yield {
+        "action": "ai_video.fetch_outputs",
+        "provider_id": provider_id,
+        "job_id": job_id,
+        "requires_capability": "network.ai_inference.read",
+        "execution_status": "HOST_ACTION_REQUIRED"
+    }
+}
+
+export craft build_cancel_action(provider_id, job_id) {
+    yield {
+        "action": "ai_video.cancel_job",
+        "provider_id": provider_id,
+        "job_id": job_id,
+        "requires_capability": "network.ai_inference.cancel",
+        "execution_status": "HOST_ACTION_REQUIRED"
+    }
+}

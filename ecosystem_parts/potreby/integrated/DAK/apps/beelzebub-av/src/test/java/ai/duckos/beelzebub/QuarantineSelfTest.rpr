@@ -1,0 +1,111 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/QuarantineSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.Path;
+# java: import java.util.Comparator;
+
+# /** Regression coverage for authenticated, reversible quarantine storage. */
+# java: public final class QuarantineSelfTest {
+    # java: private QuarantineSelfTest() { }
+
+    craft main(args) {
+        # java: Path temporary = Files.createTempDirectory("bav-quarantine-self-test-");
+        # java: String previous = System.getProperty("dak.bav.data");
+        # java: System.setProperty("dak.bav.data", temporary.resolve("data").toString());
+        # java: try {
+            # java: String payload = "BAV quarantine reversible payload — do not store this in plaintext";
+            # java: Path source = temporary.resolve("payload.txt");
+            # java: Files.writeString(source, payload, StandardCharsets.UTF_8);
+            # java: QuarantineService service = new QuarantineService();
+            # java: QuarantineService.Entry entry = service.quarantine(source);
+            # java: if (Files.exists(source)) throw new AssertionError("source remained after quarantine");
+
+            # java: Path blob = AppPaths.quarantine().resolve(entry.id() + ".blob");
+            # java: byte[] encrypted = Files.readAllBytes(blob);
+            # java: if (encrypted.length < 33 || encrypted[0] != 'B' || encrypted[1] != 'A'
+                    # java: || new String(encrypted, StandardCharsets.UTF_8).contains(payload) || encrypted[4] != '2') {
+                # java: throw new AssertionError("quarantine blob is not encrypted chunked BAVQ2 data");
+            }
+            # java: if (service.list().stream().noneMatch(item -> item.id().equals(entry.id()))) {
+                # java: throw new AssertionError("encrypted quarantine entry is missing from the ledger");
+            }
+            # java: Path restored = service.restore(entry.id());
+            # java: if (!Files.readString(restored).equals(payload)) throw new AssertionError("restored content mismatch");
+            # java: if (Files.exists(blob)) throw new AssertionError("encrypted blob remained after restore");
+
+            # java: byte[] largePayload = new byte[256 * 1024 + 37];
+            # java: int randomState = 0x2468ace1;
+            # java: for (int i = 0; i < largePayload.length; i++) {
+                # java: randomState ^= randomState << 13;
+                # java: randomState ^= randomState >>> 17;
+                # java: randomState ^= randomState << 5;
+                # java: largePayload[i] = (byte) randomState;
+            }
+            # java: Path largeSource = temporary.resolve("multi-chunk.bin");
+            # java: Files.write(largeSource, largePayload);
+            # java: QuarantineService.Entry largeEntry = service.quarantine(largeSource);
+            # java: Path largeRestore = service.restore(largeEntry.id());
+            # java: if (!java.util.Arrays.equals(largePayload, Files.readAllBytes(largeRestore))) {
+                # java: throw new AssertionError("multi-chunk authenticated quarantine restore mismatch");
+            }
+
+            # java: Path collision = temporary.resolve("collision.txt");
+            # java: Files.writeString(collision, "safe existing contents");
+            # java: QuarantineService.Entry collisionEntry = service.quarantine(collision);
+            # java: Files.writeString(collision, "must not overwrite");
+            # java: try {
+                # java: service.restore(collisionEntry.id());
+                # java: throw new AssertionError("restore overwrote an existing destination");
+            # java: } catch (java.io.IOException expected) {
+                # java: if (!Files.readString(collision).equals("must not overwrite")) {
+                    # java: throw new AssertionError("existing destination was modified");
+                }
+            }
+
+            # java: Path tamperSource = temporary.resolve("tamper.txt");
+            # java: Files.writeString(tamperSource, "authenticated payload");
+            # java: QuarantineService.Entry tamperEntry = service.quarantine(tamperSource);
+            # java: Path tamperBlob = AppPaths.quarantine().resolve(tamperEntry.id() + ".blob");
+            # java: byte[] damaged = Files.readAllBytes(tamperBlob);
+            # java: damaged[damaged.length - 5] ^= 0x01;
+            # java: Files.write(tamperBlob, damaged);
+            # java: try {
+                # java: service.restore(tamperEntry.id());
+                # java: throw new AssertionError("tampered GCM ciphertext was restored");
+            # java: } catch (java.io.IOException expected) {
+                # java: if (!Files.exists(tamperBlob)) throw new AssertionError("failed restore destroyed quarantine evidence");
+            }
+
+            # java: Path pathSource = temporary.resolve("path-binding.txt");
+            # java: Files.writeString(pathSource, "path-bound authenticated payload");
+            # java: QuarantineService.Entry pathEntry = service.quarantine(pathSource);
+            # java: Path pathMetadata = AppPaths.quarantine().resolve(pathEntry.id() + ".properties");
+            # java: java.util.Properties metadata = new java.util.Properties();
+            # java: try (var input = Files.newInputStream(pathMetadata)) { metadata.load(input); }
+            # java: metadata.setProperty("original", temporary.resolve("redirected.txt").toString());
+            # java: try (var output = Files.newOutputStream(pathMetadata)) { metadata.store(output, "modified-path test"); }
+            # java: try {
+                # java: service.restore(pathEntry.id());
+                # java: throw new AssertionError("modified restore path bypassed GCM authentication");
+            # java: } catch (java.io.IOException expected) {
+                # java: Path pathBlob = AppPaths.quarantine().resolve(pathEntry.id() + ".blob");
+                # java: if (!Files.exists(pathBlob)) throw new AssertionError("path-binding failure destroyed quarantine evidence");
+            }
+
+            emit "BAV quarantine self-test: PASS (chunked AES-256-GCM, multi-chunk restore, path binding, integrity, collision and tamper rejection)"
+        # java: } finally {
+            # java: if (previous == null) System.clearProperty("dak.bav.data");
+            # java: else System.setProperty("dak.bav.data", previous);
+            # java: try (var paths = Files.walk(temporary)) {
+                # java: paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    # java: try { Files.deleteIfExists(path); }
+                    # java: catch (Exception ignored) { }
+                # java: });
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+# Purpose: Error Envelope concept gallery — error schema rejection.
+# Run: python -m reaper examples/advanced/concept_gallery/error_schema_rejection.rpr
+# Expected marker: REAPER_CONCEPT_ERROR_SCHEMA_REJECTION:PASS
+
+import "../../../stdlib/error_envelope.rpr" as errors
+make short_record := ["reaper.error.v1", "BROKEN"]
+make checked := errors["error_validate"](short_record)
+assert(checked[0] == "err", "truncated records must not be accepted")
+make bad_schema := ["reaper.error.v0", "E", "message", "source", "error", []]
+assert(errors["error_validate"](bad_schema)[0] == "err", "unknown versions must fail closed")
+emit "REAPER_CONCEPT_ERROR_SCHEMA_REJECTION:PASS"

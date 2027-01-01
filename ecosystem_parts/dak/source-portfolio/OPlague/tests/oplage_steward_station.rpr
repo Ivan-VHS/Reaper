@@ -1,0 +1,48 @@
+# OPlague Steward Station policy conformance.
+import "../integrations/reaper/oplage_steward_station.rpr" as station
+
+assert(station["oplage_station_module_known"]("device_explorer"), "device explorer module exists")
+assert(station["oplage_station_module_known"]("privilege_broker_client"), "broker client is registered")
+assert(station["oplage_station_module_known"]("pull_request_steward"), "GitHub station module exists")
+assert(not station["oplage_station_module_known"]("arbitrary_shell"), "arbitrary shell is not a station module")
+
+assert(station["oplage_station_action_allowed"]("read.file", "review"), "review can read source")
+assert(not station["oplage_station_action_allowed"]("write.feature_file", "review"), "review mode cannot write")
+assert(station["oplage_station_action_allowed"]("write.feature_file", "implement"), "implement mode can write feature files")
+assert(station["oplage_station_action_allowed"]("create.pull_request", "implement"), "implement mode can open PR")
+assert(not station["oplage_station_action_allowed"]("merge.pull_request", "implement"), "agent cannot merge")
+assert(not station["oplage_station_action_allowed"]("write.workflow", "implement"), "agent cannot edit workflows")
+assert(not station["oplage_station_action_allowed"]("read.secret", "implement"), "agent cannot read secrets")
+
+assert(station["oplage_station_path_writable"]("tools/device_graph.py"), "normal product source is writable on a feature branch")
+assert(station["oplage_station_path_writable"]("tests/test_device_graph.py"), "tests are writable on a feature branch")
+assert(not station["oplage_station_path_writable"]("AGENTS.md"), "repository instruction file is protected")
+assert(not station["oplage_station_path_writable"](".github/workflows/ci.yml"), "workflows are protected")
+assert(not station["oplage_station_path_writable"]("security/policy.json"), "security rules are protected")
+assert(not station["oplage_station_path_writable"]("../outside.txt"), "path traversal is rejected")
+
+assert(station["oplage_device_operation_known"]("plan_install"), "driver install planning exists")
+assert(station["oplage_device_operation_requires_broker"]("plan_install"), "driver lifecycle requires native broker")
+assert(station["oplage_device_operation_requires_broker"]("rollback_transaction"), "rollback requires native broker")
+assert(not station["oplage_device_operation_requires_broker"]("inspect_package"), "package inspection does not need broker")
+
+assert(station["oplage_transaction_transition_allowed"]("proposed", "preflighted"), "proposed preflight transition is valid")
+assert(station["oplage_transaction_transition_allowed"]("awaiting_approval", "applying"), "approved transaction may apply")
+assert(station["oplage_transaction_transition_allowed"]("verifying", "rollback_required"), "failed verification requires rollback")
+assert(not station["oplage_transaction_transition_allowed"]("proposed", "committed"), "transaction cannot skip safety stages")
+assert(not station["oplage_transaction_transition_allowed"]("applying", "committed"), "transaction cannot commit before verification")
+
+make hash := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+assert(station["oplage_approval_matches"](hash, hash, "nonce-0123456789abcdef", "operator-1", 120), "approval is bound to exact hash and short expiry")
+assert(not station["oplage_approval_matches"](hash, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "nonce-0123456789abcdef", "operator-1", 120), "approval for another plan is rejected")
+assert(not station["oplage_approval_matches"](hash, hash, "short", "operator-1", 120), "short approval nonce is rejected")
+assert(not station["oplage_approval_matches"](hash, hash, "nonce-0123456789abcdef", "operator-1", 301), "approval lifetime over five minutes is rejected")
+
+assert(station["oplage_apply_admitted"]("plan_install", true, true, true, true, true, true, true), "fully verified and approved broker request is admitted")
+assert(not station["oplage_apply_admitted"]("plan_install", true, true, true, true, false, true, true), "missing recovery point blocks install")
+assert(not station["oplage_apply_admitted"]("plan_install", true, true, true, true, true, true, false), "missing exact approval blocks install")
+assert(not station["oplage_apply_admitted"]("inspect_package", true, true, true, true, true, true, true), "inspection is not an apply operation")
+assert(station["oplage_protected_action"]("merge.pull_request"), "merge is protected")
+assert(not station["oplage_protected_action"]("read.file"), "read is not a protected action")
+
+emit "OPLAGUE_STEWARD_STATION_POLICY:PASS"

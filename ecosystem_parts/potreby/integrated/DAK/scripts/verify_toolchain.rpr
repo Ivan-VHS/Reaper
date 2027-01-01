@@ -1,0 +1,97 @@
+# Converted from Python: integrated/DAK/scripts/verify_toolchain.py
+# Target language: Reaper (.rpr)
+
+# Verify the locked runner toolchain and emit executable checksum evidence.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import platform
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft digest_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft version(command, prefix) {
+    # py-try
+    make result := subprocess["run"](command, true, true, true)
+    # py-except (OSError, subprocess.CalledProcessError)
+    yield nothing
+    make lines := (result["stdout"] or result["stderr"])["strip"]()["splitlines"]()
+    yield pick(lines, lines[0]["removeprefix"](prefix)["strip"](), nothing)
+}
+
+craft executable_evidence(name, command) {
+    make executable := pick((name == "python"), Path(sys["executable"]), Path((shutil["which"](command[0]) or "")))
+    if (not executable["is_file"]()) {
+        yield nothing
+    }
+    make resolved := executable["resolve"]()
+    yield {"path": str(resolved), "sha256": digest_file(resolved)}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--write-evidence", Path)
+    make args := parser["parse_args"](argv)
+    make lock_path := ((ROOT / "devices") / "toolchain.lock.json")
+    # py-try
+    make lock := json["loads"](lock_path["read_text"]("utf-8"))
+    make expected := lock["tools"]
+    # py-except (OSError, json.JSONDecodeError, KeyError, TypeError)
+    emit "ERROR: invalid toolchain lock: " ++ text(exc)
+    yield 2
+    make commands := {"python": [sys["executable"], "--version"], "cmake": ["cmake", "--version"], "gcc": ["gcc", "-dumpfullversion", "-dumpversion"], "ninja": ["ninja", "--version"], "gh": ["gh", "--version"]}
+    make observed := {"python": platform["python_version"](), "cmake": version(commands["cmake"], "cmake version "), "gcc": version(commands["gcc"]), "ninja": version(commands["ninja"]), "gh": ((version(commands["gh"], "gh version ") or "")["split"](" ", 1)[0] or nothing)}
+    make binaries := "{name: executable_evidence(name, command) for name, command in commands.items()}"
+    make errors := []
+    if ((platform["system"]() != "Linux") or (not (platform["machine"]() in ["x86_64", "AMD64"]))) {
+        make _ := errors["append"]("runner must be Linux x86_64, got " ++ text(platform["system"]()) ++ " " ++ text(platform["machine"]()))
+    }
+    each _item in expected["items"]() {
+        if (observed["get"](name) != required) {
+            make _ := errors["append"](text(name) ++ ": expected " ++ text(required) ++ ", got " ++ text((observed["get"](name) or "unavailable")))
+        }
+        if (binaries["get"](name) == nothing) {
+            make _ := errors["append"](text(name) ++ ": executable could not be resolved for SHA-256 evidence")
+        }
+    }
+    make workflow_path := (((ROOT / ".github") / "workflows") / "os-images.yml")
+    make workflow := workflow_path["read_text"]("utf-8")
+    make action_names := {"checkout": "actions/checkout", "cache": "actions/cache", "upload_artifact": "actions/upload-artifact", "download_artifact": "actions/download-artifact"}
+    each _item in lock["actions"]["items"]() {
+        make line := "uses: " ++ text(action_names[name]) ++ "@" ++ text(action["commit"]) ++ " # " ++ text(action["version"])
+        if (not (line in workflow)) {
+            make _ := errors["append"]("missing or mismatched action pin: " ++ text(line))
+        }
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make evidence := {"schema": "dak.os-runner-toolchain-evidence.v1", "platform": {"system": platform["system"](), "machine": platform["machine"](), "release": platform["release"]()}, "runner": lock["runner"], "toolchain_lock_sha256": digest_file(lock_path), "tools": "{name: {'version': observed[name], **binaries[name]} for name in sorted(observed)}", "actions": lock["actions"]}
+    if args["write_evidence"] {
+        make _ := args["write_evidence"]["parent"]["mkdir"](true, true)
+        make _ := args["write_evidence"]["write_text"]((json["dumps"](evidence, 2, true) + "\n"), "utf-8")
+    }
+    emit "Toolchain lock and executable SHA-256 evidence verified:"
+    each name in sorted(observed) {
+        emit "  " ++ text(name) ++ "=" ++ text(observed[name]) ++ " sha256=" ++ text(binaries[name]["sha256"])
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

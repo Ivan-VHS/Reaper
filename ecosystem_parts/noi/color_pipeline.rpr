@@ -1,0 +1,20 @@
+# Converted from Python: color_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# class ColorMode
+# py-ann: name: str
+# py-ann: fbo_format: str
+# py-ann: target_colorspace_hint: str
+# py-ann: description: str
+make COLOR_MODES := {"Native / Automatic": ColorMode("Native / Automatic", "source", "system", "Preserves the decoded source format and lets FFmpeg, SDL and the operating system negotiate the display path."), "Noi 666 Extended Precision": ColorMode("Noi 666 Extended Precision", "fp-path-dependent", "system", "666 is a product codename, not a bit-depth standard. The FFmpeg filter graph preserves source precision where supported; final SDL/display precision is negotiated by the FFmpeg build, GPU, driver and OS. This mode does not guarantee FP16 output."), "HDR Display Hint": ColorMode("HDR Display Hint", "source", "hdr-if-supported", "Keeps source transfer and color metadata where the decoder and display path permit it. FFplay does not expose MPV's FBO or HDR negotiation controls; verify the actual display mode in the OS.")}
+craft get_color_mode(name) {
+    yield COLOR_MODES["get"](name, COLOR_MODES["Native / Automatic"])
+}
+
+craft color_properties(name) {
+    # FFplay has no MPV-style FBO IPC properties; return no fake settings.
+    make _ := get_color_mode(name)
+    yield {}
+}

@@ -1,0 +1,100 @@
+# Converted from Python: integrated/Reaper/tests/test_ivhs_sovereign.py
+# Target language: Reaper (.rpr)
+
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.ivhs_sovereign import SovereignError, create_bundle, load_manifest, remote_parts, require_mirror_confirmation, validate_mirror_target
+# class RemoteIdentityTests(unittest.TestCase)
+craft RemoteIdentityTests__test_https_remote(self) {
+    make _ := self["assertEqual"](remote_parts("https://github.com/Ivan-VHS/Reaper.git"), ["github.com", "Ivan-VHS/Reaper", "https"])
+}
+
+craft RemoteIdentityTests__test_ssh_scp_remote(self) {
+    make _ := self["assertEqual"](remote_parts("git@git.internal.example:Ivan-VHS/Reaper.git"), ["git.internal.example", "Ivan-VHS/Reaper", "scp"])
+}
+
+craft RemoteIdentityTests__test_ssh_url_remote(self) {
+    make _ := self["assertEqual"](remote_parts("ssh://git@git.internal.example:2222/Ivan-VHS/Reaper.git"), ["git.internal.example", "Ivan-VHS/Reaper", "ssh"])
+}
+
+craft RemoteIdentityTests__test_http_credentials_are_rejected(self) {
+    # py-with: self.assertRaises(SovereignError)
+    make _ := remote_parts("https://user:secret@git.internal.example/Ivan-VHS/Reaper.git")
+}
+
+craft RemoteIdentityTests__test_mirror_must_match_internal_host_and_repository(self) {
+    make _ := self["assertEqual"](validate_mirror_target("https://github.com/Ivan-VHS/Reaper.git", "ssh://git@git.internal.example/Ivan-VHS/Reaper.git", "Ivan-VHS/Reaper", "git.internal.example"), "git.internal.example")
+}
+
+craft RemoteIdentityTests__test_mirror_host_must_match_manifest(self) {
+    # py-with: self.assertRaisesRegex(SovereignError, 'IVHS_MIRROR_HOST')
+    make _ := validate_mirror_target("https://github.com/Ivan-VHS/Reaper.git", "ssh://git@git.external.example/Ivan-VHS/Reaper.git", "Ivan-VHS/Reaper", "git.internal.example")
+}
+
+craft RemoteIdentityTests__test_public_github_is_not_a_mirror_target(self) {
+    # py-with: self.assertRaises(SovereignError)
+    make _ := validate_mirror_target("https://github.com/Ivan-VHS/Reaper.git", "https://github.com/Ivan-VHS/Reaper.git", "Ivan-VHS/Reaper", "git.internal.example")
+}
+
+craft RemoteIdentityTests__test_plaintext_and_local_mirror_transports_are_rejected(self) {
+    each target in ["http://git.internal.example/Ivan-VHS/Reaper.git", "git://git.internal.example/Ivan-VHS/Reaper.git", "file:///srv/git/Ivan-VHS/Reaper.git"] {
+        # py-with: self.subTest(target=target)
+        # py-with: self.assertRaises(SovereignError)
+        make _ := validate_mirror_target("https://github.com/Ivan-VHS/Reaper.git", target, "Ivan-VHS/Reaper", "git.internal.example")
+    }
+}
+
+craft RemoteIdentityTests__test_owner_repository_mismatch_is_rejected(self) {
+    # py-with: self.assertRaises(SovereignError)
+    make _ := validate_mirror_target("https://github.com/Ivan-VHS/Reaper.git", "ssh://git@git.internal.example/other/Reaper.git", "Ivan-VHS/Reaper", "git.internal.example")
+}
+
+craft RemoteIdentityTests__test_mirror_write_requires_two_explicit_guards(self) {
+    # py-with: self.assertRaises(SovereignError)
+    make _ := require_mirror_confirmation(true, nothing, true, "Ivan-VHS/Reaper")
+    # py-with: self.assertRaises(SovereignError)
+    make _ := require_mirror_confirmation(true, "Ivan-VHS/Reaper", false, "Ivan-VHS/Reaper")
+    make _ := require_mirror_confirmation(true, "Ivan-VHS/Reaper", true, "Ivan-VHS/Reaper")
+    make _ := require_mirror_confirmation(false, nothing, false, "Ivan-VHS/Reaper")
+}
+
+# class BundleTests(unittest.TestCase)
+craft BundleTests__test_bundle_is_verified_and_checksummed_without_overwrite(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(directory) / "repo")
+    make _ := root["mkdir"]()
+    make _ := subprocess["run"](["git", "init", "-q", str(root)], true)
+    make _ := subprocess["run"](["git", "-C", str(root), "config", "user.name", "IVHS Test"], true)
+    make _ := subprocess["run"](["git", "-C", str(root), "config", "user.email", "test@example.invalid"], true)
+    make _ := (root / "README.md")["write_text"]("offline snapshot test\n", "utf-8")
+    make _ := subprocess["run"](["git", "-C", str(root), "add", "README.md"], true)
+    make _ := subprocess["run"](["git", "-C", str(root), "commit", "-qm", "test snapshot"], true)
+    make output := (Path(directory) / "snapshot.bundle")
+    # py-assign: result_path, digest = create_bundle(root, output)
+    vary _tmp_assign := create_bundle(root, output)
+    make result_path := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    make _ := self["assertEqual"](result_path, output)
+    make _ := self["assertEqual"](len(digest), 64)
+    make _ := self["assertTrue"](output["is_file"]())
+    make _ := self["assertIn"](digest, output["with_name"]("snapshot.bundle.sha256")["read_text"]("ascii"))
+    # py-with: self.assertRaises(SovereignError)
+    make _ := create_bundle(root, output)
+    make _ := (root / "uncommitted.txt")["write_text"]("not committed\\n", "utf-8")
+    # py-with: self.assertRaisesRegex(SovereignError, 'dirty working tree')
+    make _ := create_bundle(root, (Path(directory) / "dirty.bundle"))
+}
+
+# class ManifestTests(unittest.TestCase)
+craft ManifestTests__test_local_manifest_matches_local_repository(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make manifest := load_manifest(root)
+    make _ := self["assertEqual"](manifest["repository"], "Ivan-VHS/" ++ text(root["name"]))
+    make _ := self["assertEqual"](manifest["mirror_host_env"], "IVHS_MIRROR_HOST")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

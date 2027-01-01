@@ -1,0 +1,38 @@
+# Converted from Swift: integrated/DAK/native-boot-evidence/Sources/DAKBootEvidenceSwift/BootEvidence.swift
+# Target language: Reaper (.rpr)
+
+# swift: import DAKBootEvidenceCore
+
+# swift: public enum BootEvidenceStatus: Equatable, Sendable {
+    # swift: case noMarker
+    # swift: case stage1Marker
+    # swift: case duplicateStage1Markers(count: Int)
+    # swift: case malformedMarker(line: Int, text: String)
+}
+
+# swift: public enum BootEvidence {
+    # / Inspects captured serial text only. A marker records the Stage 1 handoff
+    # / point; it does not prove that a process kernel or desktop has started.
+    craft inspect(serialLog) {
+        vary accepted := 0
+        vary lines := serialLog.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+
+        # swift: for (offset, line) in lines.enumerated() {
+            vary text := String(line)
+            vary isStage1 := text.withCString { pointer in
+                # swift: dak_boot_evidence_is_stage1(pointer, text.utf8.count) == 1
+            }
+            # swift: if isStage1 {
+                # swift: accepted += 1
+                # swift: continue
+            }
+            # swift: if text.hasPrefix("DAK_BOOT_OK") {
+                yield .malformedMarker(line: offset + 1, text: text)
+            }
+        }
+
+        # swift: if accepted == 0 { return .noMarker }
+        # swift: if accepted == 1 { return .stage1Marker }
+        yield .duplicateStage1Markers(count: accepted)
+    }
+}

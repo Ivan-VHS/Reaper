@@ -1,0 +1,215 @@
+# Converted from Python: tools/validate_omega_null.py
+# Target language: Reaper (.rpr)
+
+# Validate the Pytyliki Omega-Null research profile contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE_PATH := ((ROOT / "omega-null") / "omega-null.v0.json")
+make EXPECTED_MARKERS := 20
+make EXPECTED_OPERATIONS := 12
+make EXPECTED_FRAMEWORKS := ["aegis-shield", "chrono-weave", "matter-forge", "mind-link"]
+make EXPECTED_MODES := ["inspect", "plan", "simulate", "verify", "target", "privileged", "physical_design"]
+craft validate_data(data) {
+    make errors := []
+    if (data["get"]("schema") != "pytyliki.omega-null.v0") {
+        make _ := errors["append"]("schema must be pytyliki.omega-null.v0")
+    }
+    make profile := data["get"]("profile", {})
+    make required_profile := {"id": "omega-null", "display_name": "Omega-Null", "parent": "pytyliki.iron-core", "maturity": "research_profile", "compiler_owner": "reaper", "domain_owner": "pytyliki"}
+    each _item in required_profile["items"]() {
+        if (profile["get"](key) != expected) {
+            make _ := errors["append"]("profile." ++ text(key) ++ " must be " ++ text(expected))
+        }
+    }
+    if (profile["get"]("grammar_status") == "implemented") {
+        make _ := errors["append"]("Omega-Null grammar cannot be marked implemented by the research profile alone")
+    }
+    make ownership := data["get"]("ownership", {})
+    each owner in ["reaper", "pytyliki", "dak_os", "board_and_lab_backends"] {
+        if ((not isinstance(ownership["get"](owner), str)) or (len(ownership[owner]) < 40)) {
+            make _ := errors["append"]("ownership." ++ text(owner) ++ " must declare a substantive boundary")
+        }
+    }
+    make layers := data["get"]("semantic_layers", [])
+    make layer_ids := "[item.get('id') for item in layers]"
+    if (layer_ids != ["O0", "O1", "O2", "O3", "O4"]) {
+        make _ := errors["append"]("semantic_layers must contain O0 through O4 in order")
+    }
+    make markers := data["get"]("marker_semantics", [])
+    make marker_names := "[item.get('marker') for item in markers]"
+    make normalized_names := "[item.get('normalized') for item in markers]"
+    if (len(markers) != EXPECTED_MARKERS) {
+        make _ := errors["append"]("marker_semantics must contain exactly " ++ text(EXPECTED_MARKERS) ++ " markers")
+    }
+    if (len(marker_names) != len(set(marker_names))) {
+        make _ := errors["append"]("marker spellings must be unique")
+    }
+    if (len(normalized_names) != len(set(normalized_names))) {
+        make _ := errors["append"]("normalized marker operation names must be unique")
+    }
+    each item in markers {
+        each field in ["marker", "normalized", "intent", "semantics", "forbidden_interpretation"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field]["strip"]())) {
+                make _ := errors["append"]("marker entry " ++ text(item["get"]("normalized", "<unknown>")) ++ " has empty " ++ text(field))
+            }
+        }
+        if (item["get"]("normalized") == "reality.mutate") {
+            make _ := errors["append"]("marker surface must not expose a reality mutation operation")
+        }
+    }
+    make operations := data["get"]("operation_catalog", [])
+    make operation_ids := "[item.get('id') for item in operations]"
+    if (len(operations) != EXPECTED_OPERATIONS) {
+        make _ := errors["append"]("operation_catalog must contain exactly " ++ text(EXPECTED_OPERATIONS) ++ " operations")
+    }
+    if (len(operation_ids) != len(set(operation_ids))) {
+        make _ := errors["append"]("operation IDs must be unique")
+    }
+    make operation_map := "{item.get('id'): item for item in operations}"
+    each item in operations {
+        make operation_id := item["get"]("id", "<unknown>")
+        if (not item["get"]("target")) {
+            make _ := errors["append"](text(operation_id) ++ ": target must be explicit")
+        }
+        if (not item["get"]("mode")) {
+            make _ := errors["append"](text(operation_id) ++ ": execution mode must be explicit")
+        }
+        if (not item["get"]("effect")) {
+            make _ := errors["append"](text(operation_id) ++ ": effect declaration must be explicit")
+        }
+        if (item["get"]("status") == "implemented") {
+            make _ := errors["append"](text(operation_id) ++ ": research catalogue cannot assert backend implementation")
+        }
+        if (("target" in item["get"]("mode", [])) and (item["get"]("required_capability") in [nothing, "", "none"])) {
+            make _ := errors["append"](text(operation_id) ++ ": target mode requires an explicit capability")
+        }
+        if (not isinstance(item["get"]("operator_approval_required"), bool)) {
+            make _ := errors["append"](text(operation_id) ++ ": operator_approval_required must be boolean")
+        }
+        make constraints := " "["join"](item["get"]("constraints", []))["lower"]()
+        if (not constraints) {
+            make _ := errors["append"](text(operation_id) ++ ": constraints are required")
+        }
+    }
+    make measurement := operation_map["get"]("quantum.measure", {})
+    make measurement_constraints := " "["join"](measurement["get"]("constraints", []))["lower"]()
+    if (not ("force a chosen outcome" in measurement_constraints)) {
+        make _ := errors["append"]("quantum.measure must explicitly prohibit forced measurement outcomes")
+    }
+    if (not ("measurement" in measurement["get"]("effect", []))) {
+        make _ := errors["append"]("quantum.measure must declare its measurement effect")
+    }
+    make field := operation_map["get"]("field.solve", {})
+    if (not ("spacetime" in " "["join"](field["get"]("constraints", []))["lower"]())) {
+        make _ := errors["append"]("field.solve must state that it does not alter physical spacetime")
+    }
+    make chrono := operation_map["get"]("chrono.replay", {})
+    make chrono_constraints := " "["join"](chrono["get"]("constraints", []))["lower"]()
+    if ((not ("reverse external physical events" in chrono_constraints)) or (not ("earlier real time" in chrono_constraints))) {
+        make _ := errors["append"]("chrono.replay must distinguish logical replay from physical time reversal")
+    }
+    make fabrication := operation_map["get"]("fabrication.plan", {})
+    make fabrication_constraints := " "["join"](fabrication["get"]("constraints", []))["lower"]()
+    if ((not ("feedstock" in fabrication_constraints)) or (not ("operator approval" in fabrication_constraints))) {
+        make _ := errors["append"]("fabrication.plan must require physical feedstock and operator approval")
+    }
+    make bci := operation_map["get"]("bci.capture", {})
+    make bci_constraints := " "["join"](bci["get"]("constraints", []))["lower"]()
+    if (not ("consent" in bci_constraints)) {
+        make _ := errors["append"]("bci.capture must require informed user consent")
+    }
+    make research_domains := data["get"]("research_domains", [])
+    if (len(research_domains) < 9) {
+        make _ := errors["append"]("research_domains must map at least nine exploratory domains")
+    }
+    make domain_ids := "[item.get('id') for item in research_domains]"
+    if (len(domain_ids) != len(set(domain_ids))) {
+        make _ := errors["append"]("research domain IDs must be unique")
+    }
+    make allowed_modules := ["pyty.quantum", "pyty.bci", "pyty.neuro", "pyty.material", "pyty.field", "pyty.time", "pyty.power", "pyty.experiment", "pyty.sim"]
+    each item in research_domains {
+        if (not (item["get"]("module") in allowed_modules)) {
+            make _ := errors["append"]("research domain " ++ text(item["get"]("id")) ++ " references an unknown Omega module")
+        }
+    }
+    make practices := data["get"]("engineering_practices", {})
+    make gates := practices["get"]("verification_gates", [])
+    make gate_ids := "[item.get('id') for item in gates]"
+    if (gate_ids != ["syntax_type_effect", "model_invariants", "physical_target_qualification"]) {
+        make _ := errors["append"]("engineering_practices must define the three ordered verification gates")
+    }
+    each key in ["resource_control", "state_backup", "forecast_policy"] {
+        if ((not isinstance(practices["get"](key), str)) or (len(practices[key]) < 30)) {
+            make _ := errors["append"]("engineering_practices." ++ text(key) ++ " must be explicit")
+        }
+    }
+    make frameworks := data["get"]("frameworks", [])
+    make framework_ids := "[item.get('id') for item in frameworks]"
+    if ((set(framework_ids) != EXPECTED_FRAMEWORKS) or (len(framework_ids) != len(EXPECTED_FRAMEWORKS))) {
+        make _ := errors["append"]("frameworks must contain exactly Aegis-Shield, Chrono-Weave, Matter-Forge and Mind-Link")
+    }
+    make claim_translation := data["get"]("claim_translation", [])
+    if (len(claim_translation) < 9) {
+        make _ := errors["append"]("claim_translation must cover at least nine physical/reality claims")
+    }
+    if any("(not item.get('translation') for item in claim_translation)") {
+        make _ := errors["append"]("every claim must have a concrete engineering translation")
+    }
+    make evidence := data["get"]("evidence_policy", {})
+    make evidence_modes := evidence["get"]("modes", [])
+    if ((len(evidence_modes) != len(set(evidence_modes))) or (len(evidence_modes) < 8)) {
+        make _ := errors["append"]("evidence_policy.modes must provide at least eight unique evidence modes")
+    }
+    make required_fields := evidence["get"]("required_fields", [])
+    each required in ["evidence_mode", "source_revision", "target_or_model_id", "uncertainty", "limitations"] {
+        if (not (required in required_fields)) {
+            make _ := errors["append"]("evidence_policy.required_fields must include " ++ text(required))
+        }
+    }
+    make access := data["get"]("access_model", {})
+    if (access["get"]("default_mode") != "inspect") {
+        make _ := errors["append"]("default mode must be inspect")
+    }
+    each key in ["deny_by_default", "no_implicit_hardware_access", "no_hidden_network", "no_automatic_firmware_or_driver_install", "no_reality_mutation_api"] {
+        if (access["get"](key) != true) {
+            make _ := errors["append"]("access_model." ++ text(key) ++ " must be true")
+        }
+    }
+    yield errors
+}
+
+craft validate_profile(path) {
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield [["cannot read " ++ text(path) ++ ": " ++ text(error)], nothing]
+    if (not isinstance(data, dict)) {
+        yield [["profile root must be a JSON object"], nothing]
+    }
+    yield [validate_data(data), data]
+}
+
+craft main() {
+    # py-assign: errors, data = validate_profile()
+    vary _tmp_assign := validate_profile()
+    make errors := _tmp_assign[0]
+    make data := _tmp_assign[1]
+    if errors {
+        emit "Omega-Null profile: FAIL"
+        each error in errors {
+            emit "- " ++ text(error)
+        }
+        yield 1
+    }
+    # py-stmt: assert data is not None
+    emit "Omega-Null profile: PASS | markers=" ++ text(len(data["marker_semantics"])) ++ " | operations=" ++ text(len(data["operation_catalog"])) ++ " | frameworks=" ++ text(len(data["frameworks"])) ++ " | claims=" ++ text(len(data["claim_translation"]))
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

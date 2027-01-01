@@ -1,0 +1,9 @@
+import "semantic.rpr" as sem
+make info := sem["semantic_runtime_info"]()
+make root := sem["semantic_dispatch"]("люцифер", [])
+make stream := sem["semantic_dispatch"]("левиафан", [9, 10])
+make budget := sem["semantic_dispatch"]("маммона", [40, 100])
+emit info
+emit root
+emit stream
+emit budget

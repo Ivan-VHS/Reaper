@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/DAK/component_fabric/__init__.py
+# Target language: Reaper (.rpr)
+
+# DAK's declarative component catalogue and dependency planner.
+# py-import: from .registry import DEFAULT_REGISTRY, ComponentFabric, ComponentFabricError, load_registry, validate_registry
+make __all__ := ["DEFAULT_REGISTRY", "ComponentFabric", "ComponentFabricError", "load_registry", "validate_registry"]

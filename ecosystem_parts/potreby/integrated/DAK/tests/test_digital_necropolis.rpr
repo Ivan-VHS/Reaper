@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/tests/test_digital_necropolis.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak.digital_necropolis import ArchiveError, AuthorizationError, DigitalDirective, DigitalNecropolisService, IntegrityError
+craft directive() {
+    make value := {"directive_id": "directive-v1", "permitted_purposes": ["preservation", "memorial", "persona_approximation"], "allowed_modalities": ["file_archive", "text", "derivative_agent"], "allow_persona_approximation": true, "third_party_data_authorized": false}
+    make _ := value["update"](changes)
+    yield DigitalDirective["from_mapping"](value)
+}
+
+# class DigitalNecropolisTests(unittest.TestCase)
+craft DigitalNecropolisTests__setUp(self) {
+    # py-assign: self.directory = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.directory.name)
+    change _tmp_assign := Path(self["directory"]["name"])
+    # py-assign: self.service = DigitalNecropolisService(self.root / 'archive')
+    change _tmp_assign := DigitalNecropolisService((self["root"] / "archive"))
+    make _ := self["service"]["create_estate"]("estate-001", directive())
+}
+
+craft DigitalNecropolisTests__tearDown(self) {
+    make _ := self["directory"]["cleanup"]()
+}
+
+craft DigitalNecropolisTests__source(self, name, payload) {
+    make path := (self["root"] / name)
+    make _ := path["write_bytes"](payload)
+    yield path
+}
+
+craft DigitalNecropolisTests__test_ingest_fixity_and_restore_are_verified(self) {
+    make record := self["service"]["ingest_file"]("estate-001", self["source"](), "source-master", "application/octet-stream", {"source_ref": "src:opaque"})
+    make report := self["service"]["verify_asset"](record["asset_id"])
+    make _ := self["assertTrue"](report["matches"])
+    make target := ((self["root"] / "restore") / "restored.bin")
+    make _ := self["service"]["restore_asset"](record["asset_id"], target)
+    make _ := self["assertEqual"](target["read_bytes"](), "b'heritage bytes'")
+    # py-with: self.assertRaises(ArchiveError)
+    make _ := self["service"]["restore_asset"](record["asset_id"], target)
+}
+
+craft DigitalNecropolisTests__test_corrupt_object_fails_fixity_and_restore(self) {
+    make record := self["service"]["ingest_file"]("estate-001", self["source"](), "master", "application/octet-stream")
+    make asset := self["service"]["get_asset"](record["asset_id"])
+    make object_path := (((self["service"]["root"] / "objects") / asset["sha256"][slice_range(0, 2)]) / asset["sha256"])
+    make _ := object_path["write_bytes"]("b'tampered'")
+    make _ := self["assertFalse"](self["service"]["verify_asset"](record["asset_id"])["matches"])
+    # py-with: self.assertRaises(IntegrityError)
+    make _ := self["service"]["restore_asset"](record["asset_id"], (self["root"] / "bad-restore.bin"))
+}
+
+craft DigitalNecropolisTests__test_directive_denies_undeclared_purpose_and_third_party_data(self) {
+    # py-with: self.assertRaises(AuthorizationError)
+    make _ := self["service"]["ingest_file"]("estate-001", self["source"](), "unauthorized", "application/octet-stream", "research")
+    # py-with: self.assertRaises(AuthorizationError)
+    make _ := self["service"]["ingest_file"]("estate-001", self["source"](), "third-party", "application/octet-stream", true)
+}
+
+craft DigitalNecropolisTests__test_unknown_directive_fields_are_rejected(self) {
+    make value := {"directive_id": "directive-v1", "permitted_purposes": ["preservation"], "implicit_consent": true}
+    # py-with: self.assertRaises(ArchiveError)
+    make _ := DigitalDirective["from_mapping"](value)
+}
+
+craft DigitalNecropolisTests__test_persona_is_disclosed_scoped_and_non_executable(self) {
+    make manifest := self["service"]["create_persona_manifest"]("estate-001", "persona-001", "model-v1", ["archive.read_metadata", "response.draft"])
+    make _ := self["assertEqual"](manifest["continuity_claim"], "not_claimed")
+    make _ := self["assertFalse"](manifest["root_access"])
+    make _ := self["assertFalse"](manifest["host_filesystem_access"])
+    make _ := self["assertEqual"](manifest["network_egress"], "deny")
+    make _ := self["assertFalse"](manifest["runtime_executed"])
+    make _ := self["assertTrue"](self["service"]["authorize_persona_action"]("persona-001", "response.draft"))
+    # py-with: self.assertRaises(AuthorizationError)
+    make _ := self["service"]["authorize_persona_action"]("persona-001", "network.egress")
+}
+
+craft DigitalNecropolisTests__test_revocation_disables_mutating_operations(self) {
+    make _ := self["service"]["revoke_estate"]("estate-001")
+    # py-with: self.assertRaises(AuthorizationError)
+    make _ := self["service"]["ingest_file"]("estate-001", self["source"](), "late-ingest", "application/octet-stream")
+}
+
+craft DigitalNecropolisTests__test_erasure_removes_unshared_object_and_records_tombstone(self) {
+    make record := self["service"]["ingest_file"]("estate-001", self["source"](), "delete-me", "application/octet-stream")
+    make asset := self["service"]["get_asset"](record["asset_id"])
+    make object_path := (((self["service"]["root"] / "objects") / asset["sha256"][slice_range(0, 2)]) / asset["sha256"])
+    make _ := self["assertTrue"](object_path["exists"]())
+    make _ := self["service"]["erase_asset"](record["asset_id"])
+    make _ := self["assertFalse"](object_path["exists"]())
+    make _ := self["assertEqual"](self["service"]["get_asset"](record["asset_id"])["status"], "erased")
+}
+
+craft DigitalNecropolisTests__test_audit_chain_detects_tampering(self) {
+    make _ := self["service"]["ingest_file"]("estate-001", self["source"](), "audit-master", "application/octet-stream")
+    make before := self["service"]["verify_audit_chain"]()
+    make _ := self["assertTrue"](before["valid"])
+    # py-with: self.service._connect()
+    make _ := db["execute"]("UPDATE audit_events SET payload_json=? WHERE sequence=1", [json["dumps"]({"forged": true})])
+    make _ := self["assertFalse"](self["service"]["verify_audit_chain"]()["valid"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

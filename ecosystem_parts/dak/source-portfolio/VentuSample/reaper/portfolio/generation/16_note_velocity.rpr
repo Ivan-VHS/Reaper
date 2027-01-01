@@ -1,0 +1,17 @@
+# VentuSample / generation / note_velocity
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 1..127. Host adapters must supply verified values.
+export craft validate_note_velocity(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 127 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_note_velocity(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_note_velocity(127) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_note_velocity(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_note_velocity(128) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_note_velocity("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_note_velocity(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_GENERATION_NOTE_VELOCITY:PASS"

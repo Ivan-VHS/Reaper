@@ -1,0 +1,106 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-ui-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make read := (path) => readFile(new URL(path, import.meta.url), "utf8")
+
+# mjs: test("MORA theme contract provides distinct Light and Dark semantic palettes", async () => {
+  make theme := JSON.parse(await read("../mora/theme.json"))
+  # mjs: assert.equal(theme.schema, "mora.theme.v1");
+  # mjs: assert.ok(theme.palettes.dark && theme.palettes.light);
+  # mjs: for (const mode of ["dark", "light"]) {
+    # mjs: for (const token of ["canvas","page","surface","elevated","text","secondary","muted","brand","brandHover","onBrand","border","selection","focus","success","warning","danger","info"]) {
+      # mjs: assert.match(theme.palettes[mode][token], /^#[0-9a-f]{6}$/i, mode + "." + token);
+    }
+  }
+  # mjs: assert.equal(theme.interaction.minimumTargetPx, 44);
+# mjs: });
+
+# mjs: test("MORA shell avoids unverified device telemetry and references an existing theme selector", async () => {
+  # mjs: const [html, app] = await Promise.all([
+    # mjs: read("../ecosystem/mora/index.html"),
+    # mjs: read("../ecosystem/mora/app.js")
+  # mjs: ]);
+  # mjs: assert.doesNotMatch(html, /86%|>\s*Wi-Fi\s*</i);
+  # mjs: assert.match(html, /Локальный сеанс/);
+  # mjs: assert.match(app, /data-theme-mode="dark"/);
+  # mjs: assert.match(app, /data-theme-mode="light"/);
+  # mjs: assert.doesNotMatch(app, /category-shell\.js|DUCK_ACCENT/);
+  # mjs: assert.match(app, /const root = document\.documentElement;/);
+# mjs: });
+
+# mjs: test("MORA stylesheet includes responsive, focus, touch and reduced-motion contracts", async () => {
+  make css := await read("../ecosystem/mora/styles.css")
+  # mjs: assert.match(css, /html, body\s*\{[^}]*font-size:\s*16px/s);
+  # mjs: assert.match(css, /\.window-close\s*\{[^}]*width:\s*44px/s);
+  # mjs: assert.match(css, /\.jora-factory/);
+  # mjs: assert.match(css, /\.jora-fieldset/);
+  # mjs: assert.match(css, /:focus-visible/);
+  # mjs: assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  # mjs: assert.match(css, /prefers-reduced-motion/);
+# mjs: });
+
+# mjs: test("service worker only precaches assets wired into the shell", async () => {
+  # mjs: const [sw, html] = await Promise.all([
+    # mjs: read("../ecosystem/mora/service-worker.js"),
+    # mjs: read("../ecosystem/mora/index.html")
+  # mjs: ]);
+  # mjs: assert.doesNotMatch(sw, /news-feed\.css|i18n\.js|categories\.v1\.json|glass-noise\.svg/);
+  # mjs: assert.doesNotMatch(html, /news-feed\.css/);
+  # mjs: assert.match(sw, /\.\/jora\.js/);
+# mjs: });
+
+
+# mjs: test("MORA window and Jora live-region behavior supports keyboard and screen-reader users", async () => {
+  # mjs: const [html, app] = await Promise.all([
+    # mjs: read("../ecosystem/mora/index.html"),
+    # mjs: read("../ecosystem/mora/app.js")
+  # mjs: ]);
+  # mjs: assert.doesNotMatch(html, /id="window-layer"[^>]*aria-live/);
+  # mjs: assert.match(app, /data-jora-preview role="status" aria-live="polite" aria-atomic="true"/);
+  # mjs: assert.match(app, /function restoreWindowFocus/);
+  # mjs: assert.match(app, /if \(event\.key !== "Escape"\) return;/);
+# mjs: });
+
+
+# mjs: test("standalone DAK mobile shell has safe-area, accessible targets and reduced-motion support", async () => {
+  # mjs: const [html, css] = await Promise.all([
+    # mjs: read("../mobile-dak/index.html"),
+    # mjs: read("../mobile-dak/styles.css")
+  # mjs: ]);
+  # mjs: assert.match(html, /viewport-fit=cover/);
+  # mjs: assert.match(html, /name="color-scheme"/);
+  # mjs: assert.match(css, /--mora-mobile-target:44px/);
+  # mjs: assert.match(css, /env\(safe-area-inset-bottom\)/);
+  # mjs: assert.match(css, /:focus-visible/);
+  # mjs: assert.match(css, /prefers-reduced-motion:reduce/);
+# mjs: });
+
+
+# mjs: test("Future Luminous material tokens are shared without replacing product identity", async () => {
+  # mjs: const [tokens, desktopCss, moraCss, mobileCss, moraSw, mobileSw] = await Promise.all([
+    # mjs: read("../design-system/future-luminous-shell-v1.css"),
+    # mjs: read("../desktop/technical-atlas.css"),
+    # mjs: read("../ecosystem/mora/styles.css"),
+    # mjs: read("../mobile-dak/styles.css"),
+    # mjs: read("../ecosystem/mora/service-worker.js"),
+    # mjs: read("../mobile-dak/sw.js")
+  # mjs: ]);
+  # mjs: assert.match(tokens, /--fl-shell-shadow/);
+  # mjs: assert.match(tokens, /--fl-panel-wash/);
+  # mjs: assert.match(tokens, /prefers-reduced-transparency/);
+  # mjs: assert.match(tokens, /prefers-reduced-motion/);
+  # mjs: assert.ok(desktopCss.includes("future-luminous-shell-v1.css"));
+  # mjs: assert.ok(moraCss.includes("future-luminous-shell-v1.css"));
+  # mjs: assert.ok(mobileCss.includes("future-luminous-shell-v1.css"));
+  # mjs: assert.match(desktopCss, /--atlas-canvas/);
+  # mjs: assert.match(moraCss, /--mora-brand:\s*#FFD700/);
+  # mjs: assert.match(mobileCss, /--gold:#d6b16c/);
+  # mjs: assert.match(moraSw, /mora-shell-v13-future-luminous/);
+  # mjs: assert.match(moraSw, /MATERIAL_STYLESHEET/);
+  # mjs: assert.match(mobileSw, /mobile-dak-shell-v2-future-luminous/);
+  # mjs: assert.match(mobileSw, /future-luminous-shell-v1\.css/);
+# mjs: });

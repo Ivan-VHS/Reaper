@@ -1,0 +1,56 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/safety.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from .errors import SafetyError
+make ENV_BLOCKLIST := ["LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PYTHONPATH", "PYTHONHOME", "NODE_OPTIONS", "RUBYOPT", "PERL5OPT"]
+make SHELL_NAMES := ["sh", "bash", "zsh", "cmd", "cmd.exe", "powershell", "pwsh", "fish"]
+craft validate_command(argv) {
+    if ((not argv) or (not all("(isinstance(part, str) and part for part in argv)"))) {
+        # py-stmt: raise SafetyError('Command must be a non-empty argument vector')
+    }
+    make executable := Path(argv[0])["name"]["lower"]()
+    if ((not allow_shell) and (executable in SHELL_NAMES)) {
+        # py-stmt: raise SafetyError('Shell invocation is disabled by default; use a direct toolchain command')
+    }
+    if ((len(argv) > 256) or (sum("(len(x) for x in argv)") > 32768)) {
+        # py-stmt: raise SafetyError('Command exceeds safe size limits')
+    }
+}
+
+craft clean_environment(base) {
+    make env := dict(pick((base == nothing), os["environ"], base))
+    each key in ENV_BLOCKLIST {
+        make _ := env["pop"](key, nothing)
+    }
+    # py-assign: env['PYTHONNOUSERSITE'] = '1'
+    vary _tmp_assign := "1"
+    yield env
+}
+
+craft safe_output_root(cache_root, project, explicit) {
+    make base := (explicit or (((cache_root / "Builder-UPT") / "builds") / project["name"]))["expanduser"]()["resolve"]()
+    make project_root := project["resolve"]()
+    if ((base == project_root) or (project_root in base["parents"])) {
+        # py-stmt: raise SafetyError('Build output must not be written inside the source tree')
+    }
+    if (base == Path(base["anchor"])) {
+        # py-stmt: raise SafetyError('Refusing to use a filesystem root as build output')
+    }
+    yield base
+}
+
+craft validate_relative_artifact(root, relative) {
+    make raw := Path(relative)
+    if (raw["is_absolute"]() or (".." in raw["parts"])) {
+        # py-stmt: raise SafetyError(f'Artifact path must stay inside output directory: {relative}')
+    }
+    make target := (root / raw)["resolve"]()
+    if ((not (root["resolve"]() in target["parents"])) and (target != root["resolve"]())) {
+        # py-stmt: raise SafetyError(f'Artifact escapes output directory: {relative}')
+    }
+    yield target
+}

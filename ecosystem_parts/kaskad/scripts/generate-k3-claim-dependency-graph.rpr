@@ -1,0 +1,197 @@
+# Converted from JavaScript Module: scripts/generate-k3-claim-dependency-graph.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { createHash } from 'node:crypto';
+# mjs: import { readFile, writeFile } from 'node:fs/promises';
+# mjs: import path from 'node:path';
+# mjs: import { fileURLToPath } from 'node:url';
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+make registryPath := path.join(root, 'docs', 'K3_CLAIM_REGISTRY.json')
+make graphPath := path.join(root, 'docs', 'K3_CLAIM_DEPENDENCY_GRAPH.v1.json')
+make writeMode := process.argv.includes('--write')
+make checkMode := process.argv.includes('--check') || !writeMode
+
+craft fail(message) {
+  # mjs: console.error('K3-DEPENDENCY-GRAPH ERROR: ' + message);
+  # mjs: process.exitCode = 1;
+}
+
+craft gitBlobSha(text) {
+  make body := Buffer.from(text, 'utf8')
+  make header := Buffer.from('blob ' + body.length + String.fromCharCode(0), 'utf8')
+  yield createHash('sha1').update(header).update(body).digest('hex')
+}
+
+craft main() {
+  # mjs: if (writeMode && process.argv.includes('--check')) {
+    # mjs: fail('use either --write or --check, not both');
+    yield nothing
+  }
+
+  # mjs: let registryText;
+  # mjs: let registry;
+  # mjs: try {
+    # mjs: registryText = await readFile(registryPath, 'utf8');
+    # mjs: registry = JSON.parse(registryText);
+  # mjs: } catch (error) {
+    # mjs: fail('cannot read or parse the canonical claim registry: ' + error.message);
+    yield nothing
+  }
+
+  make claims := registry.claims
+  # mjs: if (!Array.isArray(claims)) {
+    # mjs: fail('claim registry must contain a claims array');
+    yield nothing
+  }
+
+  make byId := new Map()
+  make orderIndex := new Map()
+  make duplicateIds := []
+  # mjs: for (let i = 0; i < claims.length; i += 1) {
+    make claim := claims[i]
+    # mjs: if (!claim || typeof claim.id !== 'string' || claim.id.length === 0) {
+      # mjs: fail('every claim must have a non-empty id');
+      # mjs: continue;
+    }
+    # mjs: if (byId.has(claim.id)) duplicateIds.push(claim.id);
+    # mjs: byId.set(claim.id, claim);
+    # mjs: orderIndex.set(claim.id, i);
+  }
+
+  # mjs: if (duplicateIds.length > 0) {
+    # mjs: fail('duplicate claim ids: ' + duplicateIds.join(', '));
+    yield nothing
+  }
+
+  make edges := []
+  make missingDependencies := []
+  make outgoing := new Map(claims.map(claim => [claim.id, []]))
+  make indegree := new Map(claims.map(claim => [claim.id, 0]))
+
+  # mjs: for (const claim of claims) {
+    make dependencies := claim.dependencies ?? []
+    # mjs: if (!Array.isArray(dependencies)) {
+      # mjs: fail(claim.id + ': dependencies must be an array');
+      # mjs: continue;
+    }
+    make seen := new Set()
+    # mjs: for (const dependency of dependencies) {
+      # mjs: if (seen.has(dependency)) fail(claim.id + ': duplicate dependency ' + dependency);
+      # mjs: seen.add(dependency);
+
+      # mjs: if (!byId.has(dependency)) {
+        # mjs: missingDependencies.push({ claim_id: claim.id, dependency_id: dependency });
+        # mjs: continue;
+      }
+      # mjs: edges.push({
+        # mjs: from: dependency,
+        # mjs: to: claim.id,
+        # mjs: relation: 'registry_dependency_reference'
+      # mjs: });
+      # mjs: outgoing.get(dependency).push(claim.id);
+      # mjs: indegree.set(claim.id, indegree.get(claim.id) + 1);
+    }
+  }
+
+  # mjs: if (process.exitCode || missingDependencies.length > 0) {
+    # mjs: fail('dependency references are invalid: ' + JSON.stringify(missingDependencies));
+    yield nothing
+  }
+
+  make ready := claims.map(claim => claim.id).filter(id => indegree.get(id) === 0)
+  make topologicalOrder := []
+  # mjs: while (ready.length > 0) {
+    make current := ready.shift()
+    # mjs: topologicalOrder.push(current);
+    # mjs: for (const dependent of outgoing.get(current)) {
+      # mjs: indegree.set(dependent, indegree.get(dependent) - 1);
+      # mjs: if (indegree.get(dependent) === 0) ready.push(dependent);
+    }
+  }
+
+  # mjs: if (topologicalOrder.length !== claims.length) {
+    make blocked := [...indegree].filter(([, degree]) => degree > 0).map(([id]) => id)
+    # mjs: fail('dependency graph contains a cycle or cycle-blocked nodes: ' + blocked.join(', '));
+    yield nothing
+  }
+
+  make statusCounts := {}
+  # mjs: for (const claim of claims) {
+    make status := claim.evidence_status ?? 'not_recorded'
+    # mjs: statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+  }
+
+  make fanout := [...outgoing].map(([id, dependents]) => ({
+    # mjs: claim_id: id,
+    # mjs: dependent_count: dependents.length,
+    # mjs: order: orderIndex.get(id)
+  # mjs: })).sort((a, b) => b.dependent_count - a.dependent_count || a.order - b.order)
+    # mjs: .slice(0, 10)
+    # mjs: .map(({ claim_id, dependent_count }) => ({ claim_id, dependent_count }));
+
+  make graph := {
+    # mjs: schema_version: '1.0.0',
+    # mjs: graph_id: 'KASKAD-K3-CLAIM-DEPENDENCY-GRAPH',
+    # mjs: theory: registry.theory,
+    # mjs: theory_version: registry.theory_version,
+    # mjs: source_registry_path: 'docs/K3_CLAIM_REGISTRY.json',
+    # mjs: source_registry_blob_sha: gitBlobSha(registryText),
+    # mjs: edge_convention: 'from is the dependency; to is the dependent claim',
+    # mjs: node_count: claims.length,
+    # mjs: edge_count: edges.length,
+    # mjs: nodes: claims.map(claim => ({
+      # mjs: id: claim.id,
+      # mjs: kind: claim.kind,
+      # mjs: evidence_status: claim.evidence_status,
+      # mjs: source: claim.source,
+      # mjs: proof_reference: claim.proof_reference
+    # mjs: })),
+    # mjs: edges,
+    # mjs: topological_order: topologicalOrder,
+    # mjs: validation: {
+      # mjs: unique_node_ids: true,
+      # mjs: every_edge_endpoint_exists: true,
+      # mjs: acyclic: true,
+      # mjs: topological_order_valid: topologicalOrder.length === claims.length,
+      # mjs: missing_dependencies: [],
+      # mjs: cycle_blocked_nodes: [],
+      # mjs: status_counts: statusCounts,
+      # mjs: highest_dependency_fanout: fanout
+    # mjs: },
+    # mjs: limitations: [
+      # mjs: 'The graph is derived only from dependency references explicitly recorded in the K3 claim registry.',
+      # mjs: 'The registry does not encode a semantic role for every dependency; each edge is therefore recorded as registry_dependency_reference.',
+      # mjs: 'A topological order certifies acyclicity of this finite recorded graph, not correctness of any mathematical proof.',
+      # mjs: 'Evidence statuses are copied without promotion or reinterpretation.'
+    # mjs: ]
+  }
+
+  make expected := JSON.stringify(graph, nothing, 2) + String.fromCharCode(10)
+
+  # mjs: if (writeMode) {
+    # mjs: await writeFile(graphPath, expected, 'utf8');
+    emit 'K3-DEPENDENCY-GRAPH WRITTEN'
+  # mjs: } else if (checkMode) {
+    # mjs: let actual;
+    # mjs: try {
+      # mjs: actual = await readFile(graphPath, 'utf8');
+    # mjs: } catch {
+      # mjs: fail('derived graph is missing; run with --write');
+      yield nothing
+    }
+    # mjs: if (actual !== expected) {
+      # mjs: fail('derived graph is stale; regenerate it with --write');
+      yield nothing
+    }
+    emit 'K3-DEPENDENCY-GRAPH OK'
+  }
+
+  emit 'Nodes: ' + graph.node_count
+  emit 'Edges: ' + graph.edge_count
+  emit 'Missing dependencies: 0'
+  emit 'Cycles: 0'
+  emit 'Topological order: ' + graph.topological_order.length + ' nodes'
+}
+
+# mjs: main().catch(error => fail(error && error.stack ? error.stack : String(error)));

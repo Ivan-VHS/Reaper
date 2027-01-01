@@ -1,0 +1,75 @@
+# Converted from Python: apps/beelzebub-av/tools/signature-intelligence/tests/test_pack_signatures.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import gzip
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]))
+# py-import: from pack_signatures import main, parse_line
+# class SignaturePackTests(unittest.TestCase)
+craft SignaturePackTests__test_parse_and_reject_invalid_records(self) {
+    make digest := ("A" * 64)
+    make _ := self["assertEqual"](parse_line(text(digest) ++ "|high|Test.Family", "unit"), [("a" * 64), "HIGH", "Test.Family", "unit"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_line("not-a-hash|HIGH|bad", "unit")
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_line(text(("b" * 64)) ++ "|UNKNOWN|bad", "unit")
+}
+
+craft SignaturePackTests__test_disk_backed_dedup_and_shard_output(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make feed := (root / "feed.txt")
+    make output := (root / "pack")
+    # py-assign: a, b = ('a' * 64, 'b' * 64)
+    vary _tmp_assign := [("a" * 64), ("b" * 64)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    make _ := feed["write_text"](text(a) ++ "|HIGH|Family.A\n" ++ text(a) ++ "|HIGH|Family.A\n" ++ text(b) ++ "|CRITICAL|Family.B\n", "utf-8")
+    make old_argv := sys["argv"]
+    # py-try
+    # py-assign: sys.argv = ['pack_signatures.py', '--input', str(feed), '--output', str(output), '--shards', '16']
+    change _tmp_assign := ["pack_signatures.py", "--input", str(feed), "--output", str(output), "--shards", "16"]
+    make _ := self["assertEqual"](main(), 0)
+    # py-finally
+    # py-assign: sys.argv = old_argv
+    change _tmp_assign := old_argv
+    make manifest := json["loads"]((output / "manifest.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["unique_indicators"], 2)
+    make _ := self["assertFalse"](manifest["generated_signatures"])
+    make _ := self["assertEqual"](manifest["trust_state"], "UNSIGNED_REQUIRES_BAV_ED25519_SIGNING")
+    make lines := []
+    each shard in manifest["shards"]["values"]() {
+        # py-with: gzip.open(output / shard['path'], 'rt', encoding='utf-8')
+        make _ := lines["extend"](stream["read"]()["splitlines"]())
+    }
+    make _ := self["assertEqual"](len(lines), 2)
+    make _ := self["assertEqual"](lines, sorted(lines))
+}
+
+craft SignaturePackTests__test_existing_output_is_not_overwritten(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make feed := (root / "feed.txt")
+    make output := (root / "pack")
+    make _ := feed["write_text"](text(("c" * 64)) ++ "|HIGH|Test\n", "utf-8")
+    make _ := output["mkdir"]()
+    make _ := (output / "manifest.json")["write_text"]("{}", "utf-8")
+    make old_argv := sys["argv"]
+    # py-try
+    # py-assign: sys.argv = ['pack_signatures.py', '--input', str(feed), '--output', str(output)]
+    vary _tmp_assign := ["pack_signatures.py", "--input", str(feed), "--output", str(output)]
+    # py-with: self.assertRaises(SystemExit)
+    make _ := main()
+    # py-finally
+    # py-assign: sys.argv = old_argv
+    change _tmp_assign := old_argv
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

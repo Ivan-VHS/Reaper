@@ -1,0 +1,15 @@
+# Converted from Python: integrated/Reaper/tests/test_uiux_rpr.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+craft test_reaper_native_uiux_contract_example_checks_and_runs() {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make example := (((root / "examples") / "uiux") / "repository_workbench.rpr")
+    make checked := subprocess["run"]([sys["executable"], "-m", "reaper", "--check", str(example)], root, true, true, false)
+    # py-stmt: assert checked.returncode == 0, checked.stdout + checked.stderr
+    make executed := subprocess["run"]([sys["executable"], "-m", "reaper", str(example)], root, true, true, false)
+    # py-stmt: assert executed.returncode == 0, executed.stdout + executed.stderr
+}

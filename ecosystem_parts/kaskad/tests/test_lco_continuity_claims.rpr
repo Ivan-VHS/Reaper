@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_lco_continuity_claims.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from scripts.validate_lco_claims import validate_lco_claim_registry
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class LcoContinuityClaimTests(unittest.TestCase)
+# @classmethod
+craft LcoContinuityClaimTests__setUpClass(cls) {
+    # py-assign: cls.registry = json.loads((ROOT / 'research' / 'continuity' / 'claims.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((((ROOT / "research") / "continuity") / "claims.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.canonical = (ROOT / 'docs' / 'LIFE_CONTINUITY_OBSERVATORY_V1.md').read_text(encoding='utf-8')
+    change _tmp_assign := ((ROOT / "docs") / "LIFE_CONTINUITY_OBSERVATORY_V1.md")["read_text"]("utf-8")
+}
+
+craft LcoContinuityClaimTests__test_canonical_hypothesis_register_is_consistent(self) {
+    make _ := self["assertEqual"](validate_lco_claim_registry(self["registry"], self["canonical"]), [])
+}
+
+craft LcoContinuityClaimTests__test_rejects_duplicate_hypothesis_ids(self) {
+    make broken := json["loads"](json["dumps"](self["registry"]))
+    # py-assign: broken['claims'][1]['id'] = broken['claims'][0]['id']
+    vary _tmp_assign := broken["claims"][0]["id"]
+    make errors := validate_lco_claim_registry(broken, self["canonical"])
+    make _ := self["assertTrue"](any("('duplicate claim id' in error for error in errors)"))
+}
+
+craft LcoContinuityClaimTests__test_rejects_hypothesis_promotion_without_review(self) {
+    make broken := json["loads"](json["dumps"](self["registry"]))
+    # py-assign: broken['claims'][0]['status'] = 'proven'
+    vary _tmp_assign := "proven"
+    make errors := validate_lco_claim_registry(broken, self["canonical"])
+    make _ := self["assertTrue"](any("('may only remain an open hypothesis' in error for error in errors)"))
+}
+
+craft LcoContinuityClaimTests__test_requires_falsifiers_and_limitations(self) {
+    make broken := json["loads"](json["dumps"](self["registry"]))
+    # py-assign: broken['claims'][0]['falsifiers'] = []
+    vary _tmp_assign := []
+    # py-assign: broken['claims'][0]['limitations'] = []
+    change _tmp_assign := []
+    make errors := validate_lco_claim_registry(broken, self["canonical"])
+    make _ := self["assertTrue"](any("('falsifiers' in error for error in errors)"))
+    make _ := self["assertTrue"](any("('limitations' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

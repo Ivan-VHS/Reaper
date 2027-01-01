@@ -1,0 +1,330 @@
+# Converted from Python: integrated/DAK/tools/src/dak_tools/filesystem.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import mmap
+# py-import: import os
+# py-import: import random
+# py-import: import stat
+# py-import: import tempfile
+# py-import: import time
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+craft _walk_files(root) {
+    each _item in os["walk"](root, true, false) {
+        make current_path := Path(current)
+        make symlink_directories := sorted("(name for name in directories if (current_path / name).is_symlink())")
+        # py-assign: directories[:] = sorted((name for name in directories if name not in symlink_directories))
+        vary _tmp_assign := sorted("(name for name in directories if name not in symlink_directories)")
+        each name in sorted(files) {
+            make _ := "(yield (current_path / name))"
+        }
+        each name in symlink_directories {
+            make _ := "(yield (current_path / name))"
+        }
+        each name in sorted(directories) {
+            make _ := "(yield (current_path / name))"
+        }
+    }
+}
+
+craft _file_hash(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _snapshot_tree(root) {
+    make result := {}
+    each path in _walk_files(root) {
+        make relative := path["relative_to"](root)["as_posix"]()
+        # py-try
+        make info := path["lstat"]()
+        # py-except OSError
+        continue
+        make entry := {"kind": pick(stat["S_ISLNK"](info["st_mode"]), "symlink", pick(stat["S_ISDIR"](info["st_mode"]), "directory", "file")), "mode": stat["S_IMODE"](info["st_mode"]), "size": info["st_size"], "mtime_ns": info["st_mtime_ns"]}
+        if (entry["kind"] == "symlink") {
+            # py-try
+            # py-assign: entry['target'] = os.readlink(path)
+            vary _tmp_assign := os["readlink"](path)
+            # py-except OSError
+            # py-assign: entry['target'] = None
+            change _tmp_assign := nothing
+        } else {
+            if (entry["kind"] == "file") {
+                # py-assign: entry['sha256'] = _file_hash(path)
+                vary _tmp_assign := _file_hash(path)
+            }
+        }
+        # py-assign: result[relative] = entry
+        vary _tmp_assign := entry
+    }
+    yield result
+}
+
+craft dir_tree_diff(left, right, as_json) {
+    make left_root := Path(left)["resolve"](true)
+    make right_root := Path(right)["resolve"](true)
+    if ((not left_root["is_dir"]()) or (not right_root["is_dir"]())) {
+        # py-stmt: raise ValueError('оба аргумента должны быть каталогами')
+    }
+    make before := _snapshot_tree(left_root)
+    make after := _snapshot_tree(right_root)
+    make changes := []
+    each name in sorted(bin_op("BitOr", before["keys"](), after["keys"]())) {
+        make old := before["get"](name)
+        make new := after["get"](name)
+        if (old == nothing) {
+            make _ := changes["append"]({"path": name, "status": "added", "after": new})
+        } else {
+            if (new == nothing) {
+                make _ := changes["append"]({"path": name, "status": "deleted", "before": old})
+            } else {
+                if (old != new) {
+                    make changed_fields := "[key for key in sorted(old.keys() | new.keys()) if old.get(key) != new.get(key)]"
+                    make _ := changes["append"]({"path": name, "status": "changed", "fields": changed_fields, "before": old, "after": new})
+                }
+            }
+        }
+    }
+    if as_json {
+        emit json["dumps"]({"schema": "duckos.dir-tree-diff.v1", "changes": changes}, false, 2)
+        yield nothing
+    }
+    if (not changes) {
+        emit "Каталоги совпадают по содержимому и выбранным метаданным."
+        yield nothing
+    }
+    each change_py in changes {
+        make marker := {"added": "+", "deleted": "-", "changed": "~"}[change_py["status"]]
+        make details := ", "["join"](change_py["get"]("fields", []))
+        emit (text(marker) ++ " " ++ text(change_py["path"]) + pick(details, " (" ++ text(details) ++ ")", ""))
+    }
+    emit "\nИзменений: " ++ text(len(changes))
+}
+
+craft disk_hotspots(directory, limit) {
+    make root := Path(directory)["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError('нужен существующий каталог')
+    }
+    if (limit < 1) {
+        # py-stmt: raise ValueError('limit должен быть не меньше 1')
+    }
+    make seen_inodes := set()
+    make directory_bytes := {text(root): 0}
+    make file_rows := []
+    vary logical_total := 0
+    vary allocated_total := 0
+    each _item in os["walk"](root, true, false) {
+        make current_path := Path(current)
+        # py-assign: directories[:] = sorted((name for name in directories if not (current_path / name).is_symlink()))
+        vary _tmp_assign := sorted("(name for name in directories if not (current_path / name).is_symlink())")
+        each name in directories {
+            make _ := directory_bytes["setdefault"]((current_path / name), 0)
+        }
+        each name in files {
+            make path := (current_path / name)
+            # py-try
+            make info := path["stat"](false)
+            # py-except OSError
+            continue
+            if (not stat["S_ISREG"](info["st_mode"])) {
+                continue
+            }
+            change logical_total := (logical_total + info["st_size"])
+            make identity := [info["st_dev"], info["st_ino"]]
+            if (identity in seen_inodes) {
+                continue
+            }
+            make _ := seen_inodes["add"](identity)
+            vary allocated := (getattr(info, "st_blocks", 0) * 512)
+            if (not allocated) {
+                change allocated := info["st_size"]
+            }
+            change allocated_total := (allocated_total + allocated)
+            make _ := file_rows["append"]([allocated, info["st_size"], path])
+            vary parent := path["parent"]
+            while true {
+                # py-assign: directory_bytes[parent] = directory_bytes.get(parent, 0) + allocated
+                change _tmp_assign := (directory_bytes["get"](parent, 0) + allocated)
+                if ((parent == root) or (parent["parent"] == parent)) {
+                    break
+                }
+                change parent := parent["parent"]
+            }
+        }
+    }
+    emit "Каталог: " ++ text(root)
+    emit "Логический объём с учётом hard links: " ++ text(logical_total) ++ " bytes"
+    emit "Занято на диске, hard links учтены один раз: " ++ text(allocated_total) ++ " bytes"
+    emit "\nСамые тяжёлые подкаталоги:"
+    make subdirectories := "[(size, path) for path, size in directory_bytes.items() if path != root]"
+    each _item in sorted(subdirectories, true)[slice_range(0, limit)] {
+        emit text(size) ++ "  " ++ text(path["relative_to"](root))
+    }
+    emit "\nСамые тяжёлые файлы:"
+    each _item in sorted(file_rows, true)[slice_range(0, limit)] {
+        make sparse_note := pick((allocated < logical), " sparse", "")
+        emit text(allocated) ++ " allocated  " ++ text(logical) ++ " logical  " ++ text(path["relative_to"](root)) ++ text(sparse_note)
+    }
+}
+
+craft mmap_bench(filename, size_mib) {
+    make path := Path(filename)["resolve"](true)
+    if (not path["is_file"]()) {
+        # py-stmt: raise ValueError('нужен обычный файл')
+    }
+    if (size_mib < 1) {
+        # py-stmt: raise ValueError('size-mib должен быть не меньше 1')
+    }
+    make file_size := path["stat"]()["st_size"]
+    make length := min(file_size, ((size_mib * 1024) * 1024))
+    if (length == 0) {
+        # py-stmt: raise ValueError('нельзя измерить пустой файл')
+    }
+    make page_size := getattr(os, "sysconf", "lambda _name: 4096")("SC_PAGE_SIZE")
+    make page_count := (((length + page_size) - 1) // page_size)
+    if (page_count > 250000) {
+        # py-stmt: raise ValueError('слишком много страниц для этой версии; ограничьте --size-mib до 1024')
+    }
+    # py-try
+    # py-import: import resource
+    # py-except ImportError
+    make resource := nothing
+    craft faults() {
+        if (resource == nothing) {
+            yield [0, 0]
+        }
+        make usage := resource["getrusage"](resource["RUSAGE_SELF"])
+        yield [usage["ru_minflt"], usage["ru_majflt"]]
+    }
+
+    make pages := list(range(0, length, page_size))
+    make random_pages := pages["copy"]()
+    make _ := random["Random"](20261122)["shuffle"](random_pages)
+    # py-with: path.open('rb')
+    # py-with: mmap.mmap(stream.fileno(), length, access=mmap.ACCESS_READ)
+    make before := faults()
+    vary start := time["perf_counter"]()
+    vary checksum := 0
+    each offset in pages {
+        # py-aug: checksum ^= mapped[offset]
+    }
+    make sequential_time := (time["perf_counter"]() - start)
+    make middle := faults()
+    change start := time["perf_counter"]()
+    each offset in random_pages {
+        # py-aug: checksum ^= mapped[offset]
+    }
+    make random_time := (time["perf_counter"]() - start)
+    make after := faults()
+    make sequential_faults := [(middle[0] - before[0]), (middle[1] - before[1])]
+    make random_faults := [(after[0] - middle[0]), (after[1] - middle[1])]
+    emit "Файл: " ++ text(path) ++ " (" ++ text(length) ++ " bytes; page size " ++ text(page_size) ++ ")"
+    emit "Последовательно: " ++ text((sequential_time * 1000)) ++ " ms | " ++ text(((length / max(sequential_time, 1e-09)) / (1024 * 1024))) ++ " MiB/s | minor/major faults " ++ text(sequential_faults[0]) ++ "/" ++ text(sequential_faults[1])
+    emit "Случайно:        " ++ text((random_time * 1000)) ++ " ms | " ++ text(((length / max(random_time, 1e-09)) / (1024 * 1024))) ++ " MiB/s | minor/major faults " ++ text(random_faults[0]) ++ "/" ++ text(random_faults[1])
+    emit "Контрольная сумма чтения: " ++ text(checksum)
+    emit "Примечание: второй проход может использовать page cache; это не cold-cache benchmark."
+}
+
+craft atomic_write(filename, content) {
+    make destination := Path(filename)["absolute"]()
+    make parent := destination["parent"]
+    if (not parent["is_dir"]()) {
+        # py-stmt: raise ValueError(f'каталог назначения не существует: {parent}')
+    }
+    if destination["is_symlink"]() {
+        # py-stmt: raise ValueError('atomic-write отказывается заменять symlink; укажите конечный файл')
+    }
+    # py-try
+    vary old_mode := stat["S_IMODE"](destination["stat"]()["st_mode"])
+    # py-except FileNotFoundError
+    change old_mode := 384
+    vary temporary_name := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='', prefix=f'.{destination.name}.', suffix='.tmp', dir=parent, delete=False)
+    change temporary_name := stream["name"]
+    make _ := stream["write"](content)
+    make _ := stream["flush"]()
+    make _ := pick(hasattr(os, "fchmod"), os["fchmod"](stream["fileno"](), old_mode), os["chmod"](temporary_name, old_mode))
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    change temporary_name := nothing
+    make directory_fd := os["open"](parent, os["O_RDONLY"])
+    # py-try
+    make _ := os["fsync"](directory_fd)
+    # py-finally
+    make _ := os["close"](directory_fd)
+    # py-finally
+    if temporary_name {
+        # py-try
+        make _ := os["unlink"](temporary_name)
+        # py-except FileNotFoundError
+        # pass
+    }
+    emit "Атомарно записано: " ++ text(destination)
+}
+
+craft symlink_loop_find(directory) {
+    make root := Path(directory)["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError('нужен существующий каталог')
+    }
+    vary findings := 0
+    each link in _walk_files(root) {
+        if (not link["is_symlink"]()) {
+            continue
+        }
+        # py-try
+        make _ := link["resolve"](true)
+        # py-except RuntimeError
+        emit "LOOP    " ++ text(link["relative_to"](root))
+        change findings := (findings + 1)
+        # py-except FileNotFoundError
+        emit "BROKEN  " ++ text(link["relative_to"](root)) ++ " -> " ++ text(os["readlink"](link))
+        change findings := (findings + 1)
+        # py-except OSError
+        emit "ERROR   " ++ text(link["relative_to"](root)) ++ ": " ++ text(error)
+        change findings := (findings + 1)
+    }
+    emit "Найдено проблемных ссылок: " ++ text(findings)
+}
+
+craft file_age_hist(directory) {
+    make root := Path(directory)["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError('нужен существующий каталог')
+    }
+    make now := time["time"]()
+    make buckets := [["до 1 дня", (1 * 86400)], ["1–7 дней", (7 * 86400)], ["7–30 дней", (30 * 86400)], ["30–90 дней", (90 * 86400)], ["90–365 дней", (365 * 86400)], ["старше года", float("inf")]]
+    make counts := Counter()
+    vary unreadable := 0
+    each path in _walk_files(root) {
+        # py-try
+        make modified := path["lstat"]()["st_mtime"]
+        # py-except OSError
+        change unreadable := (unreadable + 1)
+        continue
+        make age := max(0.0, (now - modified))
+        each _item in buckets {
+            if (age <= upper_bound) {
+                # py-aug: counts[label] += 1
+                break
+            }
+        }
+    }
+    emit "Файлы и каталоги в " ++ text(root)
+    each _item in buckets {
+        emit text(label) ++ " " ++ text(counts[label])
+    }
+    if unreadable {
+        emit "Недоступно: " ++ text(unreadable)
+    }
+}

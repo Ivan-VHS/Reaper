@@ -1,0 +1,148 @@
+# DIND — application-facing Reaper API.
+import "dind_contracts.rpr" as contracts
+import "dind_styles.rpr" as styles
+import "dind_prompts.rpr" as prompts
+import "dind_storyboard.rpr" as storyboard
+import "dind_animation.rpr" as animation
+import "dind_provider.rpr" as providers
+import "dind_generation.rpr" as generation
+import "dind_nle.rpr" as nle
+import "dind_quality.rpr" as quality
+import "dind_optics.rpr" as optics
+import "dind_manifest.rpr" as manifest
+import "dind_temporal.rpr" as temporal
+import "dind_anime_keying.rpr" as anime_keying
+import "dind_compositing.rpr" as compositing
+import "dind_anatomy.rpr" as anatomy
+import "dind_director.rpr" as director
+
+export craft studio_version() {
+    yield "DIND AI Video Engine 4.1.0"
+}
+
+export craft package_manifest() {
+    yield manifest["package_manifest"]()
+}
+
+export craft studio_capabilities() {
+    yield [
+        "text_to_video_job_planning",
+        "image_to_video_job_planning",
+        "provider_job_poll_fetch_cancel_action_planning",
+        "anime_film_cartoon_styles",
+        "anime_genga_clean_line_cel_shading_pass_plans",
+        "storyboard_to_shot_timeline",
+        "frame_by_frame_keyframe_planning",
+        "temporal_consistency_context",
+        "character_and_anatomy_guardrails",
+        "chunked_long_form_generation",
+        "VFX_AOV_compositing_plan",
+        "VFX_simulation_request_planning",
+        "NLE_timeline_and_master_delivery_plan",
+        "ComfyUI_local_provider_contract",
+        "Comfy_API_v2_provider_contract",
+        "generic_async_http_provider_contract",
+        "prompt_to_storyboard_host_action",
+        "provider_agnostic_storyboard_to_video"
+    ]
+}
+
+export craft supported_styles() {
+    yield styles["supported_style_ids"]()
+}
+
+export craft validate_project(project, shots) {
+    yield contracts["validate_project"](project, shots)
+}
+
+export craft preview_shot_prompt(project, shot) {
+    yield prompts["compile_shot_prompt"](project, shot)
+}
+
+export craft build_storyboard(project, shots) {
+    yield storyboard["build_timeline"](project, shots)
+}
+
+export craft build_animation_chunks(project, shot, max_frames_per_job) {
+    yield animation["build_chunk_plan"](project, shot, max_frames_per_job)
+}
+
+export craft provider_contract(provider_id) {
+    yield providers["provider_contract"](provider_id)
+}
+
+export craft validate_workflow_template(template, provider_id) {
+    yield providers["validate_workflow_template"](template, provider_id)
+}
+
+export craft build_provider_upload_action(provider_id, project_id, shot_id, reference_images) {
+    yield providers["build_upload_inputs_action"](provider_id, project_id, shot_id, reference_images)
+}
+
+export craft build_provider_poll_action(provider_id, job_id) {
+    yield providers["build_poll_action"](provider_id, job_id)
+}
+
+export craft build_provider_fetch_action(provider_id, job_id) {
+    yield providers["build_fetch_outputs_action"](provider_id, job_id)
+}
+
+export craft build_provider_cancel_action(provider_id, job_id) {
+    yield providers["build_cancel_action"](provider_id, job_id)
+}
+
+export craft prepare_video_generation(project, shots, provider_settings, workflow_template) {
+    yield generation["prepare_video_generation"](project, shots, provider_settings, workflow_template)
+}
+
+export craft build_prompt_to_storyboard_action(project, prompt_text, negative_prompt, target_duration_seconds, shot_count_hint, reference_assets) {
+    yield director["build_prompt_to_storyboard_action"](project, prompt_text, negative_prompt, target_duration_seconds, shot_count_hint, reference_assets)
+}
+
+export craft validate_storyboard_result(project, storyboard_result) {
+    yield director["validate_storyboard_result"](project, storyboard_result)
+}
+
+export craft prepare_video_from_storyboard_result(project, storyboard_result, provider_settings, workflow_template) {
+    yield director["prepare_video_from_storyboard_result"](project, storyboard_result, provider_settings, workflow_template)
+}
+
+export craft prepare_edit_plan(project, shots) {
+    yield nle["build_edit_plan"](project, shots)
+}
+
+export craft prepare_delivery_plan(project, codec_id) {
+    yield nle["build_delivery_plan"](project, codec_id)
+}
+
+export craft describe_lens(lens_id) {
+    yield optics["lens_profile"](lens_id)
+}
+
+export craft prepare_anime_keying_plan(shot) {
+    yield anime_keying["build_anime_keying_plan"](shot)
+}
+
+export craft prepare_composite_plan(shot) {
+    yield compositing["build_composite_plan"](shot)
+}
+
+export craft prepare_vfx_simulation_request(shot) {
+    yield compositing["build_vfx_simulation_request"](shot)
+}
+
+export craft build_anatomy_review_request(shot) {
+    yield anatomy["build_anatomy_review_request"](shot)
+}
+
+export craft validate_anatomy_output(report) {
+    yield anatomy["validate_anatomy_report"](report)
+}
+
+export craft validate_rendered_clip(expected, result) {
+    yield quality["validate_video_result"](expected, result)
+}
+
+export craft validate_temporal_output(expected, report) {
+    yield temporal["validate_temporal_report"](expected, report)
+}

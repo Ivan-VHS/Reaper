@@ -1,0 +1,255 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/report_envelope.py
+# Target language: Reaper (.rpr)
+
+# Wrap tool-specific JSON output in the shared Ivan-VHS report envelope v1.
+#
+# The wrapper is local and offline. It preserves the tool-specific result payload
+# and never writes to the input file or records the input path in the report.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from datetime import datetime, timedelta, timezone
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import stat
+# py-import: import platform
+# py-import: import sys
+# py-import: from typing import Any
+make MAX_RESULT_BYTES := ((16 * 1024) * 1024)
+make MAX_HASH_FILE_BYTES := ((1024 * 1024) * 1024)
+make MAX_JSON_INTEGER_DIGITS := 1024
+make MAX_JSON_NESTING_DEPTH := 128
+make PROJECT_LIMITATIONS := {"pytyliki": ["hardware inspection is read-only", "performance claims require measurements on the target host"], "reaper": ["the runtime is not an operating-system sandbox"], "ventusample": ["processing is offline", "the tool does not determine rights to source material"], "oplague": ["analysis is read-only", "no driver is installed or modified", "heuristic findings are not malware or compatibility verdicts"]}
+# class EnvelopeError(ValueError)
+# Raised when report metadata or its result is invalid.
+craft _non_empty_text(value, label) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise EnvelopeError(f'{label} must be a non-empty string')
+    }
+    yield value["strip"]()
+}
+
+craft _validate_hex(value, label, minimum, maximum) {
+    if ((value == nothing) or (value == "")) {
+        yield nothing
+    }
+    if ((not isinstance(value, str)) or (not ((minimum <= len(value)) and (len(value) <= maximum)))) {
+        # py-stmt: raise EnvelopeError(f'{label} must contain {minimum}–{maximum} hexadecimal characters')
+    }
+    if any("(char not in '0123456789abcdefABCDEF' for char in value)") {
+        # py-stmt: raise EnvelopeError(f'{label} must be hexadecimal')
+    }
+    yield value["lower"]()
+}
+
+craft sha256_file(path) {
+    # Hash a bounded regular file without following symlinks or blocking on pipes.
+    make candidate := Path(path)
+    vary descriptor := nothing
+    make digest := hashlib["sha256"]()
+    vary total_bytes := 0
+    # py-try
+    if candidate["is_symlink"]() {
+        # py-stmt: raise EnvelopeError('hash input must not be a symbolic link')
+    }
+    vary flags := bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_BINARY", 0))
+    # py-aug: flags |= getattr(os, 'O_NONBLOCK', 0)
+    # py-aug: flags |= getattr(os, 'O_NOFOLLOW', 0)
+    change descriptor := os["open"](candidate, flags)
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise EnvelopeError('hash input must be a regular file')
+    }
+    if (metadata["st_size"] > MAX_HASH_FILE_BYTES) {
+        # py-stmt: raise EnvelopeError(f'hash input exceeds the {MAX_HASH_FILE_BYTES}-byte limit')
+    }
+    # py-with: os.fdopen(descriptor, 'rb')
+    change descriptor := nothing
+    while stream["read"]((1024 * 1024)) {
+        change total_bytes := (total_bytes + len(chunk))
+        if (total_bytes > MAX_HASH_FILE_BYTES) {
+            # py-stmt: raise EnvelopeError(f'hash input exceeds the {MAX_HASH_FILE_BYTES}-byte limit')
+        }
+        make _ := digest["update"](chunk)
+    }
+    # py-except FileNotFoundError
+    # py-stmt: raise EnvelopeError('hash input does not exist') from error
+    # py-except OSError
+    # py-stmt: raise EnvelopeError(f'cannot safely read hash input: {error}') from error
+    # py-finally
+    if (descriptor != nothing) {
+        make _ := os["close"](descriptor)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft build_envelope() {
+    # Build a validated, JSON-compatible report envelope.
+    # py-try
+    make _ := json["dumps"](result, false, false)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise EnvelopeError('result must contain only finite JSON-compatible values') from error
+    make tool_name := _non_empty_text(tool, "tool name")["lower"]()
+    if any("(char not in 'abcdefghijklmnopqrstuvwxyz0123456789-_' for char in tool_name)") {
+        # py-stmt: raise EnvelopeError("tool name may contain only lowercase letters, digits, '-' and '_'")
+    }
+    make version_text := _non_empty_text(version, "tool version")
+    make commit_hash := _validate_hex(commit, "commit", 7, 64)
+    make input_hash := _validate_hex(input_sha256, "input SHA-256", 64, 64)
+    make kind := _non_empty_text(input_kind, "input kind")["lower"]()
+    if (created == nothing) {
+        make created := datetime["now"](timezone["utc"])["replace"](0)["isoformat"]()["replace"]("+00:00", "Z")
+    } else {
+        make _ := _non_empty_text(created, "created timestamp")
+        if (not created["endswith"]("Z")) {
+            # py-stmt: raise EnvelopeError("created timestamp must be an ISO-8601 UTC timestamp ending in 'Z'")
+        }
+        # py-try
+        make parsed_created := datetime["fromisoformat"]((created[slice_range(0, (-1))] + "+00:00"))
+        # py-except ValueError
+        # py-stmt: raise EnvelopeError("created timestamp must be a valid ISO-8601 UTC timestamp ending in 'Z'") from error
+        if ((parsed_created["tzinfo"] == nothing) or (parsed_created["utcoffset"]() != timedelta(0))) {
+            # py-stmt: raise EnvelopeError('created timestamp must use the UTC timezone')
+        }
+    }
+    make supplied_limitations := list((limitations or []))
+    make defaults := list(PROJECT_LIMITATIONS["get"](tool_name, []))
+    make combined := []
+    each item in (defaults + supplied_limitations) {
+        make entry := _non_empty_text(item, "limitation")
+        if (not (entry in combined)) {
+            make _ := combined["append"](entry)
+        }
+    }
+    yield {"envelope": "ivan-vhs.report.v1", "tool": {"name": tool_name, "version": version_text, "commit": commit_hash}, "created": created, "platform": {"os": (os_name or platform["system"]()["lower"]() or "unknown"), "arch": (architecture or platform["machine"]()["lower"]() or "unknown")}, "input": {"kind": kind, "sha256": input_hash}, "result": result, "limitations": combined}
+}
+
+craft _unique_json_object(pairs) {
+    # Reject duplicate keys so report consumers see one unambiguous value.
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise EnvelopeError(f'JSON result contains duplicate object key: {key!r}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_non_finite_json_constant(value) {
+    # Reject NaN and Infinity extensions that are outside strict JSON.
+    # py-stmt: raise EnvelopeError(f'JSON result contains non-finite numeric constant: {value}')
+}
+
+craft _parse_finite_json_float(value) {
+    # Reject exponent overflow such as 1e999, which otherwise becomes infinity.
+    make parsed := float(value)
+    if (not math["isfinite"](parsed)) {
+        # py-stmt: raise EnvelopeError('JSON result contains a non-finite floating-point value')
+    }
+    yield parsed
+}
+
+craft _parse_bounded_json_integer(value) {
+    # Avoid pathological integer tokens consuming excessive CPU and memory.
+    make digits := pick(value["startswith"]("-"), value[slice_range(1, nothing)], value)
+    if (len(digits) > MAX_JSON_INTEGER_DIGITS) {
+        # py-stmt: raise EnvelopeError(f'JSON integer exceeds the {MAX_JSON_INTEGER_DIGITS}-digit limit')
+    }
+    yield int(value)
+}
+
+craft _validate_json_nesting(raw) {
+    # Enforce a portable structural depth limit while ignoring string contents.
+    vary depth := 0
+    vary in_string := false
+    vary escaped := false
+    each character in raw {
+        if in_string {
+            if escaped {
+                change escaped := false
+            } else {
+                if (character == "\\") {
+                    change escaped := true
+                } else {
+                    if (character == "\"") {
+                        change in_string := false
+                    }
+                }
+            }
+            continue
+        }
+        if (character == "\"") {
+            change in_string := true
+        } else {
+            if (character in "[{") {
+                change depth := (depth + 1)
+                if (depth > MAX_JSON_NESTING_DEPTH) {
+                    # py-stmt: raise EnvelopeError(f'JSON nesting exceeds the {MAX_JSON_NESTING_DEPTH}-level limit')
+                }
+            } else {
+                if (character in "]}") {
+                    change depth := (depth - 1)
+                }
+            }
+        }
+    }
+}
+
+craft _read_result(stream) {
+    # Read UTF-8 text in bounded chunks, enforcing the limit on encoded bytes.
+    make chunks := []
+    vary total_bytes := 0
+    while true {
+        make remaining := (MAX_RESULT_BYTES - total_bytes)
+        make chunk := stream["read"](min((64 * 1024), (remaining + 1)))
+        if (not chunk) {
+            break
+        }
+        if (not isinstance(chunk, str)) {
+            # py-stmt: raise EnvelopeError('JSON result stream must provide decoded text')
+        }
+        change total_bytes := (total_bytes + len(chunk["encode"]("utf-8")))
+        if (total_bytes > MAX_RESULT_BYTES) {
+            # py-stmt: raise EnvelopeError(f'JSON result exceeds the {MAX_RESULT_BYTES}-byte limit')
+        }
+        make _ := chunks["append"](chunk)
+    }
+    make raw := ""["join"](chunks)
+    make _ := _validate_json_nesting(raw)
+    # py-try
+    yield json["loads"](raw, _unique_json_object, _reject_non_finite_json_constant, _parse_finite_json_float, _parse_bounded_json_integer)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise EnvelopeError(f'standard input is not valid JSON: {error}') from error
+    # py-except RecursionError
+    # py-stmt: raise EnvelopeError('JSON nesting exceeds the supported parser depth') from error
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Wrap a JSON result in the shared ivan-vhs.report.v1 envelope.")
+    make _ := parser["add_argument"]("--tool", true, "tool identifier: pytyliki, reaper, ventusample or oplague")
+    make _ := parser["add_argument"]("--version", os["environ"]["get"]("IVAN_VHS_TOOL_VERSION", "unknown"))
+    make _ := parser["add_argument"]("--commit", (os["environ"]["get"]("GITHUB_SHA") or os["environ"]["get"]("IVAN_VHS_COMMIT")))
+    make _ := parser["add_argument"]("--input-kind", "none", "kind of the source input; defaults to none")
+    make _ := parser["add_argument"]("--input-file", "optional file whose SHA-256 is recorded; the path is not included")
+    make _ := parser["add_argument"]("--limitation", "append", [], "additional limitation; may be repeated")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make result := _read_result(sys["stdin"])
+    make input_kind := pick(args["input_file"], "file", args["input_kind"])
+    make input_hash := pick(args["input_file"], sha256_file(args["input_file"]), nothing)
+    make report := build_envelope(args["tool"], args["version"], args["commit"], result, args["limitation"], input_kind, input_hash)
+    # py-except (EnvelopeError, OSError)
+    emit "report-envelope: " ++ text(error)
+    yield 2
+    make _ := json["dump"](report, sys["stdout"], false, 2, true)
+    make _ := sys["stdout"]["write"]("\n")
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

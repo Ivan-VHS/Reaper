@@ -1,0 +1,45 @@
+import "../stdlib/theory_ir_v1.rpr" as theory_ir
+
+make valid_node := {
+    "schema": "reaper.theory-ir-node.v1",
+    "version": 1,
+    "id": "claim:continuity-001",
+    "theory_id": "continuity",
+    "node_kind": "claim",
+    "signature": "forall x in R: f is continuous at x",
+    "source_span": {"file": "theory/continuity.rpr", "start": 10, "end": 54},
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "epistemic_status": "proposed",
+    "data": {"scope": "local"}
+}
+assert(theory_ir.theory_node_valid(valid_node), "valid typed Theory IR node rejected")
+
+make valid_snapshot := {
+    "schema": "reaper.theory-snapshot.v1",
+    "version": 1,
+    "theory_id": "continuity",
+    "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "nodes": [valid_node]
+}
+assert(theory_ir.theory_snapshot_valid(valid_snapshot), "valid Theory Snapshot rejected")
+
+make duplicate_snapshot := valid_snapshot
+change duplicate_snapshot.nodes := [valid_node, valid_node]
+assert(not theory_ir.theory_snapshot_valid(duplicate_snapshot), "duplicate stable node IDs must be rejected")
+
+make out_of_range_node := valid_node
+change out_of_range_node.source_span := {"file": "theory/continuity.rpr", "start": 55, "end": 54}
+assert(not theory_ir.theory_node_valid(out_of_range_node), "reversed source span must be rejected")
+
+make stale_node := valid_node
+change stale_node.version := 2
+assert(not theory_ir.theory_node_valid(stale_node), "unsupported IR version must be rejected")
+
+make missing_hash := valid_node
+change missing_hash.source_sha256 := "not-a-sha256"
+assert(not theory_ir.theory_node_valid(missing_hash), "malformed source hash must be rejected")
+
+assert(theory_ir.status_transition_valid("proposed", "finite_evidence"), "proposed claim can receive finite evidence")
+assert(not theory_ir.status_transition_valid("finite_evidence", "proof_record"), "finite evidence cannot promote itself to proof")
+assert(not theory_ir.status_transition_valid("reviewed", "proof_record"), "review cannot silently promote proof status")
+emit "REAPER_THEORY_IR_V1:PASS"

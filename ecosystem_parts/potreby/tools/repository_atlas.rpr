@@ -1,0 +1,138 @@
+# Converted from Python: tools/repository_atlas.py
+# Target language: Reaper (.rpr)
+
+# Generate a read-only, evidence-based map of the current repository.
+# py-import: import argparse
+# py-import: import datetime
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make GROUPS := {"Experience": ["apps", "applications", "app", "desktop", "desktop-native", "native_gui", "studio", "ui", "web", "web-surfaces", "site", "product-site", "mobile", "dashboard", "control-center", "mora", "portal", "workbench"], "Product domains": ["modules", "domains", "product-core", "projects", "project", "games", "animation", "compositing", "generation", "render", "pipeline", "timeline", "story", "media", "audio", "characters", "content", "research", "book", "catalogs", "training", "slices", "math", "models", "engines", "frameworks"], "Core & execution": ["src", "include", "core", "native", "kernel", "runtime", "backend", "language", "reaper", "crates", "foundation", "system", "boot", "services", "platform", "python", "csharp", "native-k3", "native-swift"], "Contracts & integrations": ["integrations", "integration", "federation", "ecosystem", "reaper_ecosystem", "adapters", "bindings", "contracts", "schemas", "interfaces", "connectors", "interop", "api", "apis"], "Verification & delivery": ["tests", "test", "conformance", "fixtures", "examples", "audit", "governance", "docs", "distribution", "packaging", "release", "scripts", "tools", "automation", "security", "quality", "spec", "formal", "assets", "artifacts", "evidence", "archive", "licenses"]}
+make BUILD := ["CMakeLists.txt", "CMakePresets.json", "Cargo.toml", "pyproject.toml", "package.json", "Makefile", "go.mod", "Directory.Build.props", "pom.xml", "build.gradle", "meson.build"]
+make ENTRY := bin_op("BitOr", BUILD, ["README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "main.rpr", "DIND.rpr", "dind_studio.rpr", "mkdocs.yml"])
+make SKIP := [".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", "target", "out", "coverage"]
+craft scan(root) {
+    change root := root["resolve"]()
+    make readme := pick((root / "README.md")["exists"](), (root / "README.md")["read_text"]("utf-8", "replace"), "")
+    make title := next("(re.sub('^#\\\\s+', '', x).strip() for x in readme.splitlines() if x.startswith('# '))", root["name"])
+    make lines := "[x.strip().lstrip('> ').strip() for x in readme.splitlines()[1:30]]"
+    make purpose := next("(re.sub('\\\\s+', ' ', x).strip()[:220] for x in lines if len(x.strip()) > 24 and (not x.strip().lower().startswith(('english', 'русский', 'українська', '简体中文'))))", "Repository structure and engineering surfaces.")
+    make dirs := sorted("(p for p in root.iterdir() if p.is_dir() and p.name not in SKIP and (not p.name.startswith('.')))", "lambda p: p.name.lower()")
+    make modules := "{name: [] for name in GROUPS}"
+    each p in dirs {
+        vary category := next("(name for name, values in GROUPS.items() if p.name.lower() in values)", "Product domains")
+        if (p["name"]["lower"]()["startswith"]("native-") or p["name"]["lower"]()["endswith"]("-native")) {
+            change category := "Core & execution"
+        }
+        if (("test" in p["name"]["lower"]()) or ("audit" in p["name"]["lower"]())) {
+            change category := "Verification & delivery"
+        }
+        make _ := modules[category]["append"](p["name"])
+    }
+    vary architecture := []
+    each folder in [".architecture", "contracts", "schemas"] {
+        make base := (root / folder)
+        if base["is_dir"]() {
+            change architecture := (architecture + "[p.relative_to(root).as_posix() for p in sorted(base.iterdir()) if p.is_file() and p.suffix.lower() in {'.json', '.yaml', '.yml', '.md'}]")
+            if (folder in ["contracts", "schemas"]) {
+                each sub in sorted(base["iterdir"]()) {
+                    if sub["is_dir"]() {
+                        change architecture := (architecture + "[p.relative_to(root).as_posix() for p in sorted(sub.iterdir()) if p.is_file() and p.suffix.lower() in {'.json', '.yaml', '.yml', '.md'}]")
+                    }
+                }
+            }
+        }
+    }
+    if (not architecture) {
+        change architecture := "[p for p in ('ARCHITECTURE.md', 'ECOSYSTEM_BOUNDARIES.md', 'CONTROL_CENTER.md') if (root / p).exists()]"
+    }
+    vary workflows := []
+    each folder in [(root / ".github/workflows"), (root / ".forgejo/workflows")] {
+        if folder["is_dir"]() {
+            change workflows := (workflows + "[p.relative_to(root).as_posix() for p in sorted(folder.iterdir()) if p.is_file()]")
+        }
+    }
+    make root_files := "[p.name for p in root.iterdir() if p.is_file()]"
+    make entry := "[p for p in root_files if p in ENTRY or (p.endswith(('.rpr', '.rprc')) and p.lower().startswith(('main', 'dind')))]"[slice_range(0, 24)]
+    make build := "[p for p in root_files if p in BUILD]"
+    make tests := "[p.name for p in dirs if p.name.lower() in {'tests', 'test', 'conformance', 'fixtures', 'spec', 'specs'} or 'test' in p.name.lower()]"
+    make commands := []
+    make fence := re["escape"]((chr(96) * 3))
+    each block in re["findall"]((((fence + "(?:sh|bash|shell|console)?\\s*\\n(.*?)") + fence) + "|~~~(?:sh|bash|shell|console)?\\s*\\n(.*?)~~~"), readme, bin_op("BitOr", re["S"], re["I"])) {
+        each raw in (block[0] or block[1])["splitlines"]() {
+            make cmd := raw["strip"]()["lstrip"]("$> ")
+            if cmd["startswith"](["cmake ", "ctest ", "make", "python ", "python3 ", "pytest", "cargo ", "npm ", "pnpm ", "dotnet ", "go ", "pip ", "uv "]) {
+                make _ := commands["append"](cmd)
+            }
+            if (len(commands) >= 8) {
+                break
+            }
+        }
+        if (len(commands) >= 8) {
+            break
+        }
+    }
+    yield {"repo": root["name"], "title": title, "purpose": purpose, "modules": modules, "count": len(dirs), "architecture": architecture[slice_range(0, 180)], "workflows": workflows, "entry": entry, "build": build, "tests": tests, "commands": commands}
+}
+
+craft markdown(d, stamp) {
+    make tick := chr(96)
+    make fence := (tick * 3)
+    vary out := ["# " ++ text(d["title"]) ++ " — Repository Atlas", "", "> " ++ text(d["purpose"]), "", "_Generated " ++ text(stamp) ++ " by " ++ text(tick) ++ "tools/repository_atlas.py" ++ text(tick) ++ "._", "", "## At a glance", "", "| Signal | Found |", "|---|---:|", "| Module roots | " ++ text(d["count"]) ++ " |", "| Architecture / contract files | " ++ text(len(d["architecture"])) ++ " |", "| CI workflows | " ++ text(len(d["workflows"])) ++ " |", "| Test roots | " ++ text(len(d["tests"])) ++ " |", "| Build manifests | " ++ text(len(d["build"])) ++ " |", "", "## System reading path", "", (fence + "mermaid"), "flowchart LR", "  A[\"Experience\"] --> B[\"Product domains\"] --> C[\"Core & execution\"] --> D[\"Contracts & integrations\"] --> E[\"Verification & delivery\"]", fence, "", "This is a navigation path, not an inferred dependency graph. Architecture registries remain authoritative.", "", "## Module shelves", ""]
+    each _item in d["modules"]["items"]() {
+        if values {
+            change out := (out + ["### " ++ text(name), "", ", "["join"]("(f'{tick}{v}/{tick}' for v in values)"), ""])
+        }
+    }
+    change out := (out + (["## Architecture & contracts", ""] + ("[f'- [{p}]({p})' for p in d['architecture']]" or ["- No architecture registry detected; use the project documentation."])))
+    change out := (out + ["", "## Delivery", "", (("Build manifests: " + (", "["join"]("(f'{tick}{x}{tick}' for x in d['build'])") or "none detected")) + "."), "", (("Test roots: " + (", "["join"]("(f'{tick}{x}/{tick}' for x in d['tests'])") or "none detected")) + "."), "", "Discovered " ++ text(len(d["workflows"])) ++ " workflow files."])
+    change out := (out + "[f'- [{p}]({p})' for p in d['workflows'][:24]]")
+    change out := (out + (["", "## Entry points", ""] + ("[f'- [{p}]({p})' for p in d['entry']]" or ["- Start with README.md."])))
+    if d["commands"] {
+        change out := (out + ((["", "## Commands copied from README", "", (fence + "sh")] + d["commands"]) + [fence]))
+    }
+    change out := (out + ["", "## Integrity rules", "", "- A directory is an inventory signal, not proof of runtime integration.", "- Existing architecture manifests and contracts remain the source of truth.", "- The generator only writes Atlas reports; it does not alter project modules.", ""])
+    yield "\n"["join"](out)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Generate a Markdown-only repository atlas.")
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--output-dir", Path)
+    make _ := parser["add_argument"]("--check", "store_true", "validate discovered architecture JSON")
+    make args := parser["parse_args"]()
+    make root := args["root"]["resolve"]()
+    if (not root["is_dir"]()) {
+        emit "Repository root not found"
+        yield 2
+    }
+    make data := scan(root)
+    if args["check"] {
+        make invalid := []
+        each rel in data["architecture"] {
+            if rel["endswith"](".json") {
+                # py-try
+                make _ := json["loads"]((root / rel)["read_text"]("utf-8"))
+                # py-except (OSError, json.JSONDecodeError)
+                make _ := invalid["append"](text(rel) ++ ": " ++ text(exc))
+            }
+        }
+        if invalid {
+            emit ("Atlas check failed:\n" + "\n"["join"](invalid))
+            yield 1
+        }
+        emit "Atlas check passed: " ++ text(data["count"]) ++ " module roots, " ++ text(len(data["architecture"])) ++ " architecture files, " ++ text(len(data["workflows"])) ++ " workflows."
+        yield 0
+    }
+    make stamp := datetime["datetime"]["now"](datetime["timezone"]["utc"])["strftime"]("%Y-%m-%d %H:%M UTC")
+    make out := (args["output_dir"] or root)["resolve"]()
+    make _ := out["mkdir"](true, true)
+    make _ := (out / "ATLAS.md")["write_text"](markdown(data, stamp), "utf-8")
+    emit "Generated Markdown map " ++ text((out / "ATLAS.md")) ++ " for " ++ text(data["repo"]) ++ "."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

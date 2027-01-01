@@ -1,0 +1,87 @@
+# Converted from Python: integrated/DAK/tools/check_reaper_boot_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+make EXPECTED := "0\n0\n-2\n-3\n-4\n-5\n-6\n-6\n-7\n"
+make MAX_OUTPUT_CHARS := 1000000
+# class ContractCheckError(RuntimeError)
+# pass
+craft run(command) {
+    # py-try
+    make result := subprocess["run"](command, cwd, true, true, "utf-8", "replace", timeout, false, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise ContractCheckError(f'command exceeded the {timeout}-second limit: {command[0]}') from error
+    # py-except OSError
+    # py-stmt: raise ContractCheckError(f'cannot start {command[0]}: {error}') from error
+    if ((len(result["stdout"]) > MAX_OUTPUT_CHARS) or (len(result["stderr"]) > MAX_OUTPUT_CHARS)) {
+        # py-stmt: raise ContractCheckError(f'command output exceeded {MAX_OUTPUT_CHARS} characters')
+    }
+    if (result["returncode"] != 0) {
+        make details := (result["stderr"] or result["stdout"])["strip"]()
+        # py-stmt: raise ContractCheckError(f'command failed with exit code {result.returncode}: {details[:4000]}')
+    }
+    yield result
+}
+
+craft verify(reaper_root, c_harness) {
+    make root := reaper_root["expanduser"]()["resolve"](true)
+    make harness := c_harness["expanduser"]()["resolve"](true)
+    if ((not root["is_dir"]()) or (not ((root / "reaper") / "__main__.py")["is_file"]())) {
+        # py-stmt: raise ContractCheckError('Reaper root is not a valid source checkout')
+    }
+    if (not harness["is_file"]()) {
+        # py-stmt: raise ContractCheckError('C conformance harness does not exist')
+    }
+    make relative_source := ((Path("targets") / "duckos") / "boot_contract_v1.rpr")
+    vary source := (root / relative_source)
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise ContractCheckError('pinned Reaper checkout does not contain the DuckOS boot target')
+    }
+    change source := source["resolve"](true)
+    if (not (root in source["parents"])) {
+        # py-stmt: raise ContractCheckError('DuckOS target source escapes the Reaper checkout')
+    }
+    make python := sys["executable"]
+    make _ := run([python, "-m", "reaper", "--check", "--syntax-only", str(source)], root, 30)
+    make reference := run([python, "-m", "reaper", str(source)], root, 30)
+    if (reference["stdout"] != EXPECTED) {
+        # py-stmt: raise ContractCheckError('Reaper reference runtime output differs from the expected fixture matrix')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='duckos-reaper-contract-')
+    make output := (Path(folder) / pick((os["name"] == "nt"), "boot-contract.exe", "boot-contract"))
+    make _ := run([python, "-m", "reaper", str(source), "--native", str(output)], root, 150)
+    make native := run([str(output)], root, 30)
+    make c_result := run([str(harness)], root, 30)
+    if (native["stdout"] != reference["stdout"]) {
+        # py-stmt: raise ContractCheckError('Reaper native AOT output differs from its reference runtime')
+    }
+    if (c_result["stdout"] != reference["stdout"]) {
+        # py-stmt: raise ContractCheckError('Reaper output differs from the DuckOS C boot contract')
+    }
+    yield {"schema": "duckos.reaper-boot-contract-check.v1", "valid": true, "target": str(relative_source)["replace"]("\\", "/"), "fixtures": len(EXPECTED["splitlines"]()), "reference_runtime": "pass", "native_aot": "pass", "duckos_c_contract": "pass", "status_stream": EXPECTED["splitlines"](), "execution_performed": false, "hardware_accessed": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Compare Reaper's DuckOS boot-info v1 model with the DuckOS C contract.")
+    make _ := parser["add_argument"]("--reaper-root", Path, true)
+    make _ := parser["add_argument"]("--c-harness", Path, true)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := verify(args["reaper_root"], args["c_harness"])
+    # py-except (ContractCheckError, OSError, ValueError)
+    emit "duckos-reaper-contract: " ++ text(error)
+    yield 2
+    # py-import: import json
+    emit json["dumps"](report, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

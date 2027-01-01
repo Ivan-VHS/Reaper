@@ -1,0 +1,203 @@
+# Converted from Python: integrated/Reaper/reaper/systems_ecosystems.py
+# Target language: Reaper (.rpr)
+
+# Unified registry and PATH-only discovery for Reaper's low-level ecosystems.
+#
+# This module deliberately separates catalogue presence from executable support:
+# finding a tool on PATH does not prove that a target backend, ABI or runtime works.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import shutil
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "systems-ecosystem-matrix/v1"
+make EXPECTED_COUNT := 40
+make CATEGORIES := ["isa", "system-language", "hdl", "vm-bytecode", "specialized"]
+make PROJECT_PROFILES := ["reaper", "pytyliki", "oplague"]
+craft load_matrix(path) {
+    make source := pick((path != nothing), Path(path), Path(__file__)["with_name"]("systems_ecosystems.json"))
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read systems ecosystem matrix: {error}') from error
+    make _ := validate_matrix(data)
+    yield data
+}
+
+craft validate_matrix(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA}')
+    }
+    make entries := data["get"]("entries")
+    make categories := data["get"]("categories")
+    make profiles := data["get"]("profiles")
+    if ((not isinstance(entries, list)) or (len(entries) != EXPECTED_COUNT)) {
+        # py-stmt: raise ValueError(f'catalogue must contain exactly {EXPECTED_COUNT} entries')
+    }
+    if (categories != list(CATEGORIES)) {
+        # py-stmt: raise ValueError('catalogue categories do not match the canonical category order')
+    }
+    if ((not isinstance(profiles, dict)) or (set(profiles) != set(PROJECT_PROFILES))) {
+        # py-stmt: raise ValueError('profiles must define reaper, pytyliki and oplague')
+    }
+    make ids := set()
+    make indices := set()
+    make names := set()
+    each item in entries {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError('ecosystem entries must be objects')
+        }
+        # py-assign: identifier, index, name = (item.get('id'), item.get('index'), item.get('name'))
+        vary _tmp_assign := [item["get"]("id"), item["get"]("index"), item["get"]("name")]
+        make identifier := _tmp_assign[0]
+        make index := _tmp_assign[1]
+        make name := _tmp_assign[2]
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate ecosystem id: {identifier!r}')
+        }
+        if ((type(index) != int) or (not ((1 <= index) and (index <= EXPECTED_COUNT))) or (index in indices)) {
+            # py-stmt: raise ValueError(f'invalid or duplicate ecosystem index: {index!r}')
+        }
+        if ((not isinstance(name, str)) or (not name) or (name["casefold"]() in names)) {
+            # py-stmt: raise ValueError(f'missing or duplicate ecosystem name: {name!r}')
+        }
+        if (not (item["get"]("category") in CATEGORIES)) {
+            # py-stmt: raise ValueError(f"{identifier}: unknown category {item.get('category')!r}")
+        }
+        each field in ["family", "model", "summary", "standard"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field]["strip"]())) {
+                # py-stmt: raise ValueError(f'{identifier}: missing {field}')
+            }
+        }
+        each field in ["commands", "tags"] {
+            make values := item["get"](field)
+            if (not isinstance(values, list)) {
+                # py-stmt: raise ValueError(f'{identifier}: {field} must be a list')
+            }
+            if ((field == "tags") and (not values)) {
+                # py-stmt: raise ValueError(f'{identifier}: tags cannot be empty')
+            }
+            if (not all("(isinstance(value, str) and value.strip() for value in values)")) {
+                # py-stmt: raise ValueError(f'{identifier}: invalid {field} value')
+            }
+            if (len(values) != len(set(values))) {
+                # py-stmt: raise ValueError(f'{identifier}: duplicate {field} value')
+            }
+        }
+        make _ := ids["add"](identifier)
+        make _ := indices["add"](index)
+        make _ := names["add"](name["casefold"]())
+    }
+    if (indices != set(range(1, (EXPECTED_COUNT + 1)))) {
+        # py-stmt: raise ValueError(f'ecosystem indices must cover 1..{EXPECTED_COUNT}')
+    }
+    each _item in profiles["items"]() {
+        if ((not isinstance(tags, list)) or (not tags) or (not all("(isinstance(tag, str) and tag.strip() for tag in tags)"))) {
+            # py-stmt: raise ValueError(f'invalid project profile {profile!r}')
+        }
+    }
+    yield len(entries)
+}
+
+craft find_toolchains(item, which) {
+    # Return candidate executable paths without executing any external program.
+    yield "{command: path for command in item['commands'] if (path := which(command))}"
+}
+
+craft describe_toolchains(item, which) {
+    make found := find_toolchains(item, which)
+    yield [pick(found, "available", pick(item["commands"], "not-found", "not-probed")), found]
+}
+
+craft _normalize(value) {
+    yield value["strip"]()["casefold"]()["replace"]("_", "-")["replace"](" ", "-")
+}
+
+craft select_ecosystems(data, profile, category, target, available_only, which) {
+    if ((profile != nothing) and (not (profile in data["profiles"]))) {
+        # py-stmt: raise ValueError(f'unknown project profile: {profile}')
+    }
+    if ((category != nothing) and (not (category in CATEGORIES))) {
+        # py-stmt: raise ValueError(f'unknown ecosystem category: {category}')
+    }
+    make preferred := pick(profile, set(data["profiles"]["get"](profile, [])), set())
+    make wanted := pick(target, _normalize(target), nothing)
+    make result := []
+    each source in data["entries"] {
+        if (category and (source["category"] != category)) {
+            continue
+        }
+        if (wanted and (not (wanted in [_normalize(source["id"]), _normalize(source["name"])]))) {
+            continue
+        }
+        make item := dict(source)
+        make tags := set(item["tags"])
+        make score := len(tags["intersection"](preferred))
+        if (profile and (score == 0)) {
+            continue
+        }
+        # py-assign: state, found = describe_toolchains(item, which)
+        vary _tmp_assign := describe_toolchains(item, which)
+        make state := _tmp_assign[0]
+        make found := _tmp_assign[1]
+        if (available_only and (state != "available")) {
+            continue
+        }
+        make _ := item["update"](score, state, found, "toolchain-discovery-only")
+        make _ := result["append"](item)
+    }
+    if profile {
+        make _ := result["sort"]("lambda item: (-item['profile_score'], item['index'])")
+    }
+    yield result
+}
+
+craft render_text(items) {
+    make lines := ["Systems ecosystem matrix: " ++ text(len(items)) ++ " result(s)", ("-" * 112)]
+    each item in items {
+        make found := (", "["join"]("(f'{name}={path}' for name, path in item['toolchains_found'].items())") or item["toolchain_state"])
+        make score := pick(item["profile_score"], " | profile score " ++ text(item["profile_score"]), "")
+        make _ := lines["append"](text(item["index"]) ++ ". " ++ text(item["name"]) ++ " [" ++ text(item["category"]) ++ "/" ++ text(item["family"]) ++ "] | " ++ text(item["model"]) ++ " | toolchain: " ++ text(found) ++ text(score) ++ "\n    " ++ text(item["summary"]) ++ "\n    standard: " ++ text(item["standard"]) ++ " | tags: " ++ text(", "["join"](item["tags"])))
+    }
+    make _ := lines["append"]("Boundary: registry and PATH discovery are implemented; foreign compilers, simulators, VMs and ISA code generators are not bundled or implied.")
+    make _ := lines["append"]("PATH-only probe: no compiler execution, installation, compilation, linking, dynamic loading, emulation or hardware modification.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv, matrix_path) {
+    make parser := argparse["ArgumentParser"]("Inspect Reaper's ISA, systems-language, HDL, VM and GPU ecosystem integrations.")
+    make _ := parser["add_argument"]("--verify", "store_true", "validate all 40 catalogue entries")
+    make _ := parser["add_argument"]("--profile", PROJECT_PROFILES, "rank ecosystems for a project profile")
+    make _ := parser["add_argument"]("--category", CATEGORIES, "filter by ecosystem category")
+    make _ := parser["add_argument"]("--target", "select one exact target by name or canonical id")
+    make _ := parser["add_argument"]("--available-only", "store_true", "show only PATH-visible toolchain candidates")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := load_matrix(matrix_path)
+    if args["verify"] {
+        make counts := "{category: sum((item['category'] == category for item in data['entries'])) for category in CATEGORIES}"
+        emit (("Systems ecosystem matrix: PASS (" ++ text(validate_matrix(data)) ++ " entries; " + ", "["join"]("(f'{name}={count}' for name, count in counts.items())")) + ")")
+        yield 0
+    }
+    make items := select_ecosystems(data, args["profile"], args["category"], args["target"], args["available_only"])
+    if (args["target"] and (not items)) {
+        emit "systems-ecosystem-matrix: unknown or unavailable target " ++ text(args["target"])
+        yield 1
+    }
+    if args["json"] {
+        emit json["dumps"]({"schema": SCHEMA, "profile": args["profile"], "category": args["category"], "results": items}, false, 2)
+    } else {
+        emit render_text(items)
+    }
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "systems-ecosystem-matrix: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

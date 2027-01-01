@@ -1,0 +1,217 @@
+# Duck OneCore — the single system-application and catalogue entrypoint for Duck.
+# The native runtime lifecycle remains owned by kernel/subsystems/system.c and
+# kernel/subsystems/registry.c. This Reaper surface composes OS policy only.
+
+import "../kernel/boot.rpr" as boot
+import "../kernel/memory.rpr" as memory
+import "../kernel/vm.rpr" as vm
+import "../kernel/ipc.rpr" as ipc
+import "../kernel/console.rpr" as console
+import "../kernel/arch/x86_64.rpr" as x86
+import "../storage/block.rpr" as block
+import "../drivers/firmware.rpr" as firmware
+import "../ui/font.rpr" as font
+import "../kernel/watchdog.rpr" as watchdog
+import "../kernel/processor.rpr" as processor
+import "../kernel/atomic.rpr" as atomic
+import "../kernel/synchronization.rpr" as synchronization
+import "../security/capabilities.rpr" as capabilities
+import "../kernel/syscall.rpr" as syscall
+import "../drivers/abi.rpr" as driver_abi
+import "../drivers/dma.rpr" as dma
+import "../drivers/mmio.rpr" as mmio
+import "../storage/path.rpr" as storage_path
+import "../storage/vfs.rpr" as vfs
+import "../storage/journal.rpr" as journal
+import "../network/stack.rpr" as network
+import "../network/dns.rpr" as dns
+import "../graphics/compositor.rpr" as graphics
+import "../services/supervisor.rpr" as supervisor
+import "./updater.rpr" as updater
+import "../kernel/telemetry.rpr" as telemetry
+import "../kernel/sam_accounting.rpr" as sam_accounting
+import "../kernel/sovereign_kernel.rpr" as sovereign_kernel
+
+export craft identity() {
+    yield ["dak.onecore", "Duck OneCore", 1, 55, "single-system-application"]
+}
+
+export craft catalogue_federation_contract() {
+    yield [
+        "dak.onecore.catalog-federation.v1",
+        "system/onecore/catalogs.v1.json",
+        1,
+        "one-root-entry-owner-preserving-non-additive-counts"
+    ]
+}
+
+
+# OneCore owns composition; the canonical manifest owns per-subsystem metadata.
+# Native registry/orchestrator own lifecycle state and ordered startup. This
+# source map deliberately avoids a duplicate Reaper subsystem registry.
+export craft ownership_contract() {
+    yield [
+        ["application-entrypoint", "DAK/system/onecore.rpr"],
+        ["subsystem-manifest", ".architecture/kernel-subsystems.v1.json"],
+        ["runtime-registry", "kernel/subsystems/registry.c"],
+        ["runtime-orchestrator", "kernel/subsystems/system.c"]
+    ]
+}
+
+export craft ownership_contract_valid(entries) {
+    when kind(entries) != "list" or size(entries) != 4 { yield false }
+    each entry in entries {
+        when kind(entry) != "list" or size(entry) != 2 { yield false }
+        when kind(entry[0]) != "text" or entry[0] == "" { yield false }
+        when kind(entry[1]) != "text" or not path_is_file(entry[1]) { yield false }
+    }
+    yield true
+}
+
+# Selection is review-only. Dependency resolution and execution remain native
+# responsibilities; this function never claims that a selection is runnable.
+export craft subsystem_selection_valid(selected_ids) {
+    when kind(selected_ids) != "list" or size(selected_ids) == 0 or size(selected_ids) > 55 { yield false }
+    each selected_id in selected_ids {
+        when kind(selected_id) != "number" or selected_id <= 0 or selected_id > 55 or selected_id % 1 != 0 { yield false }
+        vary occurrences := 0
+        each candidate in selected_ids {
+            when candidate == selected_id { change occurrences := occurrences + 1 }
+        }
+        when occurrences > 1 { yield false }
+    }
+    yield true
+}
+
+export craft integration_plan(selected_ids) {
+    when not subsystem_selection_valid(selected_ids) { yield ["invalid-request", [], false] }
+    yield ["review-required-plan-only", selected_ids, false]
+}
+
+# Stable IDs come from kernel/subsystems/registry.h, not from a duplicate list.
+export craft subsystem_ids() {
+    vary ids := []
+    each id in range(1, 56) {
+        change ids := push(ids, id)
+    }
+    yield ids
+}
+
+# The native system orchestrator owns the same three ordered cores.
+export craft core_partition() {
+    yield [
+        [1, "Platform Core", 1, 15],
+        [2, "Execution & Trust Core", 16, 30],
+        [3, "Device & I/O Fabric", 31, 55]
+    ]
+}
+
+# Numeric READY=1, all other runtime states=0 for the strict product gate.
+# Detailed DECLARED/STARTING/DEGRADED/FAILED state is retained by the C registry.
+export craft multiplicative_gate(ready_flags) {
+    when size(ready_flags) != 55 {
+        yield ["invalid", 0, 0, 55]
+    }
+    vary product := 1
+    vary ready_count := 0
+    vary unavailable_count := 0
+    each state in ready_flags {
+        when state != 0 and state != 1 {
+            yield ["invalid-state", 0, ready_count, unavailable_count]
+        }
+        when state == 1 {
+            change ready_count := ready_count + 1
+        } otherwise {
+            change product := product * 0
+            change unavailable_count := unavailable_count + 1
+        }
+    }
+    when product == 1 {
+        yield ["ready", product, ready_count, unavailable_count]
+    }
+    yield ["not-ready", product, ready_count, unavailable_count]
+}
+
+# Composition smoke test for the policy contracts exposed through one application.
+# This does not issue privileged instructions or perform hardware I/O.
+export craft policy_probe() {
+    make boot_ok := boot["sequence_valid"](boot["expected_phases"]())
+    make memory_ok := memory["region_fits"](4096, 4096, 8192, 4096)
+    make vm_ok := vm["mapping_valid"](65536, 8192, 4096, "rw")
+    make cpu_ok := processor["cpu_descriptor_valid"](
+        [0, "x86_64", "GenuineIntel", 0, "online", [], 1000, 0]
+    )
+    make atomic_ok := atomic["compare_exchange_orders_valid"]("acq_rel", "acquire")
+    make mutex_ok := synchronization["mutex_valid"]([0, 0, [], 8, false])
+    make capability_ok := capabilities["permits"](["fs.read"], "fs.read")
+    make syscall_ok := syscall["descriptor_valid"]([1, "read", 1, 3, "fs.read", 4096, true])
+    make driver_ok := driver_abi["load_policy"](
+        ["test-driver", 1, "pci", ["device.inspect"]], 1, ["pci"], ["device.inspect"]
+    ) == "descriptor-approved"
+    make dma_ok := dma["map_decision"](
+        [1, 8192, 4096, 4096, "to-device", 7, "allocated"], 7, true
+    ) == "map-through-iommu"
+    make mmio_ok := mmio["access_valid"](
+        [4096, 4096, 4, "rw", "little", "device.inspect", true],
+        0, 4, "read", ["device.inspect"]
+    ) == "call-trusted-mmio-adapter"
+    make path_ok := storage_path["components_valid"](["system", "config", "dak.json"])
+    make vfs_ok := vfs["components_valid"](["system", "config", "dak.json"])
+    make journal_ok := journal["journal_valid"]([])
+    make network_ok := network["endpoint_valid"](["tcp", 0, 443, "new"])
+    make dns_ok := dns["question_valid"]([7, ["example", "com"], "A", "IN", true, 1232])
+    make graphics_ok := graphics["framebuffer_valid"]([1280, 720, 5120, 32, 3686400])
+    make supervisor_ok := supervisor["decide"](1, 0, 3)[0] == "restart"
+    make update_ok := updater["version_valid"]([1, 0, 0])
+    make telemetry_ok := telemetry["trace_valid"]([], 16)
+    make sam_ok := sam_accounting["contracts_valid"]()
+    make kernel_ok := sovereign_kernel["kernel_contracts_valid"]()
+
+    make cow_ok := vm["cow_fault_decision"](true, true, true, true, 2, false) == "copy-shared-page-policy-only"
+    make notification_ok := ipc["notification_decision"](7, 8, 2, "blocked", 64, true) == "enqueue-notification-policy-only"
+    make ipi_ok := x86["ipi_route_decision"](3, 7, 64, 0, 0, 32) == "queue-ipi-policy-only"
+    make console_ok := console["sink_decision"]("serial", 3, "boot", 128, true, true) == "bounded-early-serial-policy-only"
+    make block_ok := block["request_valid"](["onecore-read", "read", 100, 4, 512, "normal", "queued"])
+    make firmware_ok := firmware["admission_decision"](["pci:0000:00:01.0", "sha256:abc", 65536, "x86_64", 2, true, true, true, true, true]) == "eligible-for-reviewed-trusted-backend-only"
+    make font_ok := font["glyph_admission"](["Duck Sans", 1024, 1200, 4096, 2048, 2048, 4, 67108864], [65, 0, 0, 32, 48]) == "admit-to-native-rasterizer"
+    make watchdog_ok := watchdog["heartbeat_decision"](100, 250, 100, false, false, true) == "request-watchdog-recovery"
+
+    yield [
+        ["boot-order", boot_ok],
+        ["memory-range", memory_ok],
+        ["virtual-memory", vm_ok],
+        ["cpu-admission", cpu_ok],
+        ["atomic-ordering", atomic_ok],
+        ["synchronization", mutex_ok],
+        ["capability-check", capability_ok],
+        ["syscall-descriptor", syscall_ok],
+        ["driver-admission", driver_ok],
+        ["dma-ownership", dma_ok],
+        ["mmio-access", mmio_ok],
+        ["path-safety", path_ok],
+        ["vfs-path", vfs_ok],
+        ["journal-integrity", journal_ok],
+        ["network-endpoint", network_ok],
+        ["dns-question", dns_ok],
+        ["framebuffer", graphics_ok],
+        ["service-supervision", supervisor_ok],
+        ["update-version", update_ok],
+        ["telemetry-bounds", telemetry_ok],
+        ["sam-bit-byte-accounting", sam_ok],
+        ["sovereign-kernel", kernel_ok],
+        ["copy-on-write-admission", cow_ok],
+        ["async-notification-admission", notification_ok],
+        ["x86-64-ipi-admission", ipi_ok],
+        ["bounded-early-console", console_ok],
+        ["block-request-admission", block_ok],
+        ["firmware-trust-admission", firmware_ok],
+        ["font-glyph-admission", font_ok],
+        ["watchdog-recovery-policy", watchdog_ok]
+    ]
+}
+
+# Canonical OneCore access to the Reaper-native sovereign kernel contract.
+# This validates policy composition only; it does not execute privileged work.
+export craft sovereign_kernel_contracts_valid() {
+    yield sovereign_kernel["contracts_valid"]()
+}

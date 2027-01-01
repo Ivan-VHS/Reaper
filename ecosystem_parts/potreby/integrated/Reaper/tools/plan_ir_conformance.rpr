@@ -1,0 +1,35 @@
+# Converted from JavaScript Module: integrated/Reaper/tools/plan_ir_conformance.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { canonicalPlan, canonicalPlanDigest, topologicalOrder, validatePlan } from "./plan_ir.mjs";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make index := JSON.parse(readFileSync(path.join(root, "spec/conformance/plan-ir/index.v1.json"), "utf8"))
+# mjs: if (index.schema !== "reaper.plan-ir-conformance/v1" || index.suite_version !== "1.0.0") {
+  # mjs: throw new Error("unsupported Plan IR conformance index");
+}
+
+vary passed := 0
+# mjs: for (const testCase of index.cases) {
+  make plan := JSON.parse(readFileSync(path.join(root, "spec/conformance/plan-ir", testCase.path), "utf8"))
+  make result := validatePlan(plan)
+  # mjs: if (testCase.expected === "valid") {
+    # mjs: if (!result.ok) throw new Error(testCase.id + ": unexpected diagnostics " + JSON.stringify(result.errors));
+    make bytesA := canonicalPlan(plan)
+    make bytesB := canonicalPlan(JSON.parse(bytesA))
+    # mjs: if (bytesA !== bytesB || canonicalPlanDigest(plan) !== canonicalPlanDigest(JSON.parse(bytesA))) {
+      # mjs: throw new Error(testCase.id + ": canonical representation is not deterministic");
+    }
+    # mjs: if (topologicalOrder(plan.nodes).length !== plan.nodes.length) {
+      # mjs: throw new Error(testCase.id + ": topological order is incomplete");
+    }
+  # mjs: } else if (!result.errors.some((error) => error.code === testCase.expected)) {
+    # mjs: throw new Error(testCase.id + ": expected " + testCase.expected + ", got " + JSON.stringify(result.errors));
+  }
+  # mjs: passed += 1;
+}
+
+# mjs: process.stdout.write("REAPER_PLAN_IR_CONFORMANCE:PASS cases=" + passed + "\n");

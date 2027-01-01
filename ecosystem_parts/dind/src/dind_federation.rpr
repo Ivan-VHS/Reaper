@@ -1,0 +1,93 @@
+# DIND federated production registry v1.
+# Reaper owns all DIND application logic. Repository subsystems retain ownership
+# of their native mechanisms and expose only versioned, permissioned adapters.
+
+export craft subsystem_registry() {
+    yield {
+        "schema": "dind.subsystem_registry.v1",
+        "revision": 1,
+        "application": {
+            "repository": "Ivan-VHS/DIND",
+            "logic_language": "Reaper",
+            "source_extension": ".rpr",
+            "control_plane": "Reaper",
+            "policy": "No second application language; host mechanisms remain explicit adapters."
+        },
+        "repositories": [
+            {
+                "repository": "Ivan-VHS/Reaper",
+                "role": "canonical language, compiler/runtime contracts and application orchestration",
+                "maturity": "implemented",
+                "use": ["DIND source logic", "typed production plans", "validation", "dispatch policy"],
+                "boundary": "Reaper source owns orchestration; runtime effects still require explicit host grants."
+            },
+            {
+                "repository": "Ivan-VHS/DAK",
+                "role": "Duck OS and host integration boundary",
+                "maturity": "partial",
+                "use": ["host identity", "read-only hardware inventory", "future process and artifact-store adapters"],
+                "boundary": "The current Reaper bridge validates read-only hardware snapshots; it is not a GPU renderer or a completed job executor."
+            },
+            {
+                "repository": "Ivan-VHS/Pytyliki",
+                "role": "bounded processor diagnostics, measurements and checked native mechanisms",
+                "maturity": "partial",
+                "use": ["resource profile evidence", "bounded benchmark evidence", "checked vector math where required"],
+                "boundary": "Measurements are host-specific; they do not create GPU inference capacity or guarantee render performance."
+            },
+            {
+                "repository": "Ivan-VHS/Potreby",
+                "role": "fighter sprite, atlas and combat-animation reference material",
+                "maturity": "contract-only",
+                "use": ["optional pose references", "sprite sheets", "combat timing references"],
+                "boundary": "The atlas and animation contracts are reference inputs; authored clip coverage is incomplete and is not a general video renderer."
+            },
+            {
+                "repository": "Ivan-VHS/Kungen",
+                "role": "human-authored movement and martial-arts study references",
+                "maturity": "reference-only",
+                "use": ["optional choreography vocabulary", "movement-study references"],
+                "boundary": "Reference material requires director and animation review; it is not a motion-capture or physics engine."
+            },
+            {
+                "repository": "Ivan-VHS/Kaskad",
+                "role": "exact arithmetic and traceable finite mathematical evidence",
+                "maturity": "contract-only",
+                "use": ["optional deterministic timing and metric calculations", "reproducible finite evidence"],
+                "boundary": "Finite computation is not a proof and no DIND runtime module is implied."
+            },
+            {
+                "repository": "Ivan-VHS/VentuSample",
+                "role": "offline audio generation, DSP, arrangement and PCM export",
+                "maturity": "contract-only",
+                "use": ["dialogue and Foley asset processing", "ambience and score stems", "offline mix and loudness analysis"],
+                "boundary": "The owner repository has offline audio paths; DIND still needs a pinned Reaper-facing adapter and host execution."
+            },
+            {
+                "repository": "Ivan-VHS/OPlague",
+                "role": "read-only device, package and source-attributed evidence inspection",
+                "maturity": "contract-only",
+                "use": ["read-only inspection of installed media tools and package evidence"],
+                "boundary": "Inspection only; it must not install, execute or mutate drivers, packages or devices."
+            },
+            {
+                "repository": "Ivan-VHS/SAM",
+                "role": "merge and release eligibility policy with auditable decisions",
+                "maturity": "partial",
+                "use": ["CI and PR admission for DIND source changes", "release decision evidence"],
+                "boundary": "SAM is not a per-frame scheduler, model provider or media-render executor."
+            }
+        ],
+        "routing_policy": {
+            "model_inference": "DIND Host Adapter plus an explicitly configured and approved model provider",
+            "gpu_and_render": "host-owned GPU/render adapter; never inferred from a repository name",
+            "animation_references": "Potreby and Kungen are optional reference sources, not automatic animation engines",
+            "audio": "VentuSample offline audio adapter after contract and ABI qualification",
+            "host_resources": "DAK host adapter with Pytyliki read-only measurement evidence",
+            "asset_inspection": "OPlague read-only inspection",
+            "release": "SAM policy evidence plus GitHub-enforced branch protections"
+        },
+        "no_implicit_capabilities": true,
+        "source_policy": "All DIND application behavior and cross-repository orchestration is authored in Reaper .rpr. Native repository implementations remain separately owned and are invoked only through pinned, typed, permissioned host adapters."
+    }
+}

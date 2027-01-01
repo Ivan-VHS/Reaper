@@ -1,0 +1,31 @@
+# Converted from C#: polyglot/csharp/VhsPolyglot.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Reflection;
+# cs: using System.Runtime.InteropServices;
+# cs: namespace Vhs.Polyglot;
+# cs: [StructLayout(LayoutKind.Sequential)]
+# cs: internal struct VhsPolyglotModuleV1 {
+  # cs: internal uint AbiVersion, StructSize;
+  # cs: internal nint ModuleIdUtf8, ModuleVersionUtf8;
+  # cs: internal ulong Capabilities;
+}
+# cs: internal static class VhsPolyglotNative {
+  # cs: private const string Library = "vhs_polyglot";
+  # cs: static VhsPolyglotNative() => NativeLibrary.SetDllImportResolver(typeof(VhsPolyglotNative).Assembly, Resolve);
+  # cs: [DllImport(Library, EntryPoint="vhs_polyglot_abi_version", ExactSpelling=true, CallingConvention=CallingConvention.Cdecl)]
+  # cs: internal static extern uint AbiVersion();
+  # cs: [DllImport(Library, EntryPoint="vhs_polyglot_validate_module_v1", ExactSpelling=true, CallingConvention=CallingConvention.Cdecl)]
+  # cs: internal static extern int Validate(ref VhsPolyglotModuleV1 module);
+  # cs: [DllImport(Library, EntryPoint="vhs_polyglot_status_name", ExactSpelling=true, CallingConvention=CallingConvention.Cdecl)]
+  # cs: internal static extern nint StatusName(int status);
+  craft Resolve(name, assembly, path) {
+    # cs: _ = assembly; _ = path;
+    # cs: if (name != Library) return nint.Zero;
+    # cs: string? dir = Environment.GetEnvironmentVariable("VHS_POLYGLOT_NATIVE_DIR");
+    # cs: if (string.IsNullOrWhiteSpace(dir)) return nint.Zero;
+    # cs: string file = OperatingSystem.IsWindows() ? "vhs_polyglot.dll" :
+      # cs: OperatingSystem.IsMacOS() ? "libvhs_polyglot.dylib" : "libvhs_polyglot.so";
+    yield NativeLibrary.Load(Path.Combine(dir, file))
+  }
+}

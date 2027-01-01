@@ -1,0 +1,51 @@
+# DIND prompt-to-video acceptance tests.
+# Run from the package root: python -m reaper tests/test_prompt_to_video.rpr
+
+import "../src/dind_main.rpr" as dind
+
+make request := dind["request_template"]()
+make validation := dind["validate_video_request"](request)
+assert(validation[0], "the default video request must pass validation")
+
+make compiled := dind["compile_prompt_to_video"](request)
+assert(compiled[0], "a valid prompt must compile into a generation plan")
+make plan := compiled[2]
+assert(plan["schema"] == "dind.generation_plan.v1", "plan schema must be versioned")
+assert(plan["plan_is_not_execution"], "a plan must not be misreported as generated media")
+assert(plan["requires_host_adapter"], "provider execution must require the host adapter")
+assert(plan["job_count"] == 5, "default request must create preflight, generation, consistency, render and QC jobs")
+assert(plan["jobs"][0]["operation"] == "host.validate_request", "preflight must be first")
+assert(plan["jobs"][1]["operation"] == "video.generate_from_prompt", "text prompt must route to text-to-video")
+assert(plan["jobs"][2]["operation"] == "video.temporal_consistency", "consistency check must follow generation")
+assert(plan["jobs"][3]["operation"] == "render.timeline_master", "master render must follow processing")
+assert(plan["jobs"][4]["operation"] == "render.validate_master", "master QC must be the final gate")
+assert(plan["jobs"][1]["depends_on_job_ids"][0] == plan["jobs"][0]["job_id"], "generation must wait for preflight")
+assert(plan["jobs"][4]["depends_on_job_ids"][0] == plan["master_job_id"], "QC must wait for master render")
+
+make manifest := dind["make_dispatch_manifest"](plan)
+assert(manifest["schema"] == "dind.host_dispatch.v1", "dispatch manifest must use the host schema")
+assert(manifest["dependency_policy"] == "do_not_run_before_dependencies_complete", "host must respect dependencies")
+
+make malformed := {"schema": "wrong.schema"}
+make malformed_result := dind["validate_video_request"](malformed)
+assert(not malformed_result[0], "unknown request schema must fail closed")
+assert(malformed_result[1] == "DIND-VIDEO-SCHEMA", "schema errors must have a stable diagnostic code")
+
+make expected_job := plan["jobs"][1]
+make good_evidence := {
+    "schema": "dind.host_response.v1",
+    "job_id": expected_job["job_id"],
+    "operation": expected_job["operation"],
+    "state": "completed",
+    "provider": "test-provider",
+    "model_revision": "test-model@1",
+    "input_digest": expected_job["idempotency_key"],
+    "output_assets": [{"asset_id": "asset_test_001", "uri": "project://generated/test.mp4", "media_type": "video/mp4"}],
+    "metrics": {},
+    "warnings": [],
+    "error": ""
+}
+make evidence_result := dind["verify_host_evidence"](good_evidence, expected_job)
+assert(evidence_result[0], "valid host evidence must pass the acceptance gate")
+
+emit "DIND_PROMPT_TO_VIDEO:PASS"

@@ -1,0 +1,362 @@
+# DIND execution contracts v1.
+# This module builds dispatch manifests and validates host receipts. It does
+# not perform network calls, model inference, GPU execution or filesystem writes.
+
+import "dind_federation.rpr" as federation
+
+export craft build_mp4_delivery_profile(project, audio) {
+    yield {
+        "container": "mp4",
+        "codec": "h264",
+        "profile": "high",
+        "pixel_format": "yuv420p",
+        "rate_control": "crf",
+        "crf": 18,
+        "preset": "slow",
+        "audio_codec": "aac",
+        "audio_bitrate_kbps": 320,
+        "audio_sample_rate": audio["sample_rate"],
+        "audio_channels": audio["channels"],
+        "fast_start": true,
+        "width": project["width"],
+        "height": project["height"],
+        "fps": project["fps"]
+    }
+}
+
+export craft validate_mp4_delivery_profile(delivery) {
+    when delivery["container"] != "mp4" {
+        yield ["ERR", "DIND-MP4-001: delivery container must be mp4"]
+    }
+    when delivery["codec"] != "h264" {
+        yield ["ERR", "DIND-MP4-002: broadly compatible MP4 profile requires H.264"]
+    }
+    when delivery["profile"] != "high" or delivery["rate_control"] != "crf" or delivery["preset"] != "slow" {
+        yield ["ERR", "DIND-MP4-009: MP4 profile must use H.264 High, CRF rate control and slow preset"]
+    }
+    when delivery["audio_codec"] != "aac" {
+        yield ["ERR", "DIND-MP4-003: MP4 audio codec must be AAC"]
+    }
+    when delivery["pixel_format"] != "yuv420p" {
+        yield ["ERR", "DIND-MP4-004: MP4 delivery pixel format must be yuv420p"]
+    }
+    when delivery["crf"] < 16 or delivery["crf"] > 23 {
+        yield ["ERR", "DIND-MP4-005: CRF must be in the quality range 16..23"]
+    }
+    when delivery["audio_bitrate_kbps"] < 192 or delivery["audio_bitrate_kbps"] > 320 {
+        yield ["ERR", "DIND-MP4-006: AAC bitrate must be in the range 192..320 kbps"]
+    }
+    when delivery["audio_sample_rate"] != 48000 or delivery["audio_channels"] != 2 {
+        yield ["ERR", "DIND-MP4-007: master audio must be 48 kHz stereo"]
+    }
+    when delivery["fast_start"] != true {
+        yield ["ERR", "DIND-MP4-008: MP4 fast-start metadata must be enabled"]
+    }
+    yield ["OK", {
+        "container": "mp4",
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "pixel_format": "yuv420p",
+        "crf": delivery["crf"]
+    }]
+}
+
+export craft collect_plan_jobs(plan) {
+    when plan["schema"] != "dind.director_production_plan.v1" {
+        yield ["ERR", "DIND-JOBS-001: unsupported production plan schema"]
+    }
+    vary jobs := []
+
+    each job in plan["character_bible"]["model_sheet_jobs"] {
+        change jobs := push(jobs, job)
+    }
+
+    each shot_plan in plan["shot_plans"] {
+        each job in shot_plan["keyframes"]["jobs"] {
+            change jobs := push(jobs, job)
+        }
+        each segment in shot_plan["motion_and_inbetweens"]["interpolation_segments"] {
+            change jobs := push(jobs, segment["job"])
+        }
+        each chunk in shot_plan["video_chunks"]["chunks"] {
+            change jobs := push(jobs, chunk["job"])
+        }
+        change jobs := push(jobs, shot_plan["consistency_gate"]["job"])
+        each job in shot_plan["vfx_lighting_color"]["vfx_jobs"] {
+            change jobs := push(jobs, job)
+        }
+        change jobs := push(jobs, shot_plan["vfx_lighting_color"]["lighting_job"])
+        change jobs := push(jobs, shot_plan["vfx_lighting_color"]["grade_job"])
+    }
+
+    each scene_plan in plan["scene_sound_plans"] {
+        each job in scene_plan["jobs"] {
+            change jobs := push(jobs, job)
+        }
+    }
+
+    change jobs := push(jobs, plan["master"]["sound_mix_job"])
+    change jobs := push(jobs, plan["master"]["picture_encode_job"])
+    change jobs := push(jobs, plan["master"]["mux_job"])
+
+    yield jobs
+}
+
+export craft build_execution_manifest(plan, host_adapter, approvals) {
+    when plan["execution_status"] != "PLAN_READY_NOT_SUBMITTED" {
+        yield ["ERR", "DIND-DISPATCH-001: only an unsubmitted DIND production plan can be dispatched"]
+    }
+    when host_adapter["schema"] != "dind.host_adapter_manifest.v1" {
+        yield ["ERR", "DIND-DISPATCH-002: host adapter manifest schema is required"]
+    }
+    when host_adapter["protocol_version"] != "dind.host.v1" {
+        yield ["ERR", "DIND-DISPATCH-003: unsupported DIND host protocol"]
+    }
+    when length(host_adapter["adapter_id"]) == 0 or length(host_adapter["capabilities"]) == 0 or length(host_adapter["provider_ids"]) == 0 {
+        yield ["ERR", "DIND-DISPATCH-004: adapter identity, capabilities and provider ids are required"]
+    }
+
+    make delivery := plan["master"]["picture_encode_job"]["payload"]["delivery_profile"]
+    make delivery_check := validate_mp4_delivery_profile(delivery)
+    when delivery_check[0] != "OK" {
+        yield delivery_check
+    }
+
+    make jobs := collect_plan_jobs(plan)
+    when length(jobs) == 0 {
+        yield ["ERR", "DIND-DISPATCH-005: production plan contains no executable work orders"]
+    }
+
+    vary routes := []
+    vary eligible := []
+    vary blocked := []
+
+    each job in jobs {
+        when job["schema"] != "dind.job.v1" or length(job["job_key"]) == 0 or length(job["job_type"]) == 0 or length(job["provider_id"]) == 0 {
+            yield ["ERR", "DIND-DISPATCH-006: malformed work order; schema, key, type and provider id are required"]
+        }
+
+        vary capability_supported := false
+        each capability in host_adapter["capabilities"] {
+            when capability == job["requires_capability"] {
+                change capability_supported := true
+            }
+        }
+
+        vary provider_configured := false
+        each provider_id in host_adapter["provider_ids"] {
+            when provider_id == job["provider_id"] {
+                change provider_configured := true
+            }
+        }
+
+        vary approval_found := false
+        when not job["requires_user_approval"] {
+            change approval_found := true
+        }
+        when job["requires_user_approval"] {
+            each approved_key in approvals["approved_job_keys"] {
+                when approved_key == job["job_key"] {
+                    change approval_found := true
+                }
+            }
+        }
+
+        vary blockers := []
+        when not capability_supported {
+            change blockers := push(blockers, "host_capability_missing")
+        }
+        when not provider_configured {
+            change blockers := push(blockers, "provider_not_configured")
+        }
+        when not approval_found {
+            change blockers := push(blockers, "user_approval_missing")
+        }
+
+        vary dispatch_status := "READY_FOR_HOST_SUBMISSION"
+        when length(blockers) > 0 {
+            change dispatch_status := "BLOCKED"
+        }
+
+        make route := {
+            "schema": "dind.dispatch_route.v1",
+            "job_key": job["job_key"],
+            "job_type": job["job_type"],
+            "requires_capability": job["requires_capability"],
+            "provider_id": job["provider_id"],
+            "requires_user_approval": job["requires_user_approval"],
+            "idempotency_key": "dind.v1:" ++ job["job_key"],
+            "adapter_id": host_adapter["adapter_id"],
+            "dispatch_status": dispatch_status,
+            "blockers": blockers,
+            "job": job
+        }
+        change routes := push(routes, route)
+        when dispatch_status == "READY_FOR_HOST_SUBMISSION" {
+            change eligible := push(eligible, route)
+        }
+        when dispatch_status == "BLOCKED" {
+            change blocked := push(blocked, route)
+        }
+    }
+
+    vary execution_status := "READY_FOR_HOST_SUBMISSION"
+    when length(blocked) > 0 {
+        change execution_status := "BLOCKED_BY_APPROVAL_OR_CAPABILITY"
+    }
+
+    yield {
+        "schema": "dind.execution_manifest.v1",
+        "protocol_version": "dind.host.v1",
+        "project_id": plan["project"]["project_id"],
+        "adapter_id": host_adapter["adapter_id"],
+        "adapter_version": host_adapter["adapter_version"],
+        "delivery_profile": delivery,
+        "subsystems": federation["subsystem_registry"](),
+        "routes": routes,
+        "eligible_routes": eligible,
+        "blocked_routes": blocked,
+        "job_count": length(jobs),
+        "eligible_count": length(eligible),
+        "blocked_count": length(blocked),
+        "execution_status": execution_status,
+        "submission_policy": "explicit_host_commit_required",
+        "network_calls_performed": 0,
+        "media_artifacts_created": 0,
+        "security_note": "The host must authenticate the approver, verify signed approvals against this exact manifest, validate provider/model revisions, enforce capabilities and resource quotas, and submit jobs with the supplied idempotency keys."
+    }
+}
+
+export craft validate_job_receipt(job, receipt) {
+    when receipt["schema"] != "dind.job_receipt.v1" {
+        yield ["ERR", "DIND-RECEIPT-001: unsupported job receipt schema"]
+    }
+    when receipt["job_key"] != job["job_key"] {
+        yield ["ERR", "DIND-RECEIPT-002: receipt job_key does not match the submitted work order"]
+    }
+    when receipt["state"] != "QUEUED" and receipt["state"] != "RUNNING" and receipt["state"] != "SUCCEEDED" and receipt["state"] != "FAILED" and receipt["state"] != "CANCELLED" and receipt["state"] != "REJECTED" {
+        yield ["ERR", "DIND-RECEIPT-003: unknown host job state"]
+    }
+    when receipt["capability"] != job["requires_capability"] {
+        yield ["ERR", "DIND-RECEIPT-004: receipt capability does not match the work order"]
+    }
+    when length(receipt["adapter_id"]) == 0 or length(receipt["adapter_version"]) == 0 or length(receipt["executor_id"]) == 0 or length(receipt["executor_version"]) == 0 or length(receipt["evidence_uri"]) == 0 {
+        yield ["ERR", "DIND-RECEIPT-005: receipt must identify the adapter, executor and evidence record"]
+    }
+    when receipt["state"] == "SUCCEEDED" {
+        when length(receipt["artifact"]["uri"]) == 0 or length(receipt["artifact"]["media_type"]) == 0 {
+            yield ["ERR", "DIND-RECEIPT-006: successful job must include an artifact URI and media type"]
+        }
+        when length(receipt["artifact"]["sha256"]) != 64 or receipt["artifact"]["size_bytes"] <= 0 {
+            yield ["ERR", "DIND-RECEIPT-007: successful job must include a SHA-256 digest and non-empty artifact"]
+        }
+    }
+    yield ["OK", {
+        "job_key": job["job_key"],
+        "state": receipt["state"],
+        "artifact_present": receipt["state"] == "SUCCEEDED",
+        "host_receipt": receipt
+    }]
+}
+
+export craft evaluate_release_gate(plan, receipts, master_evidence) {
+    make jobs := collect_plan_jobs(plan)
+    vary missing_receipts := []
+    vary invalid_receipts := []
+    vary unsuccessful_receipts := []
+    vary unexpected_receipts := []
+
+    each job in jobs {
+        vary matches := 0
+        vary matched_receipt := {}
+        each receipt in receipts {
+            when receipt["job_key"] == job["job_key"] {
+                change matches := matches + 1
+                change matched_receipt := receipt
+            }
+        }
+
+        when matches == 0 {
+            change missing_receipts := push(missing_receipts, job["job_key"])
+        }
+        when matches > 1 {
+            change invalid_receipts := push(invalid_receipts, job["job_key"] ++ ":duplicate_receipts")
+        }
+        when matches == 1 {
+            make receipt_check := validate_job_receipt(job, matched_receipt)
+            when receipt_check[0] != "OK" {
+                change invalid_receipts := push(invalid_receipts, job["job_key"] ++ ":invalid_receipt")
+            }
+            when receipt_check[0] == "OK" and matched_receipt["state"] != "SUCCEEDED" {
+                change unsuccessful_receipts := push(unsuccessful_receipts, job["job_key"] ++ ":" ++ matched_receipt["state"])
+            }
+        }
+    }
+
+    each receipt in receipts {
+        vary expected_receipt := false
+        each job in jobs {
+            when receipt["job_key"] == job["job_key"] { change expected_receipt := true }
+        }
+        when not expected_receipt {
+            change unexpected_receipts := push(unexpected_receipts, receipt["job_key"])
+        }
+    }
+
+    when length(missing_receipts) > 0 or length(invalid_receipts) > 0 or length(unsuccessful_receipts) > 0 or length(unexpected_receipts) > 0 {
+        yield {
+            "schema": "dind.release_gate.v1",
+            "status": "HOLD",
+            "missing_receipts": missing_receipts,
+            "invalid_receipts": invalid_receipts,
+            "unsuccessful_receipts": unsuccessful_receipts,
+            "unexpected_receipts": unexpected_receipts,
+            "auto_publish": false
+        }
+    }
+
+    when master_evidence["schema"] != "dind.master_evidence.v1" {
+        yield ["ERR", "DIND-RELEASE-001: master evidence schema is required"]
+    }
+    when master_evidence["project_id"] != plan["project"]["project_id"] {
+        yield ["ERR", "DIND-RELEASE-002: master evidence belongs to a different project"]
+    }
+    when master_evidence["artifact"]["media_type"] != "video/mp4" or length(master_evidence["artifact"]["uri"]) == 0 or length(master_evidence["artifact"]["sha256"]) != 64 or master_evidence["artifact"]["size_bytes"] <= 0 {
+        yield ["ERR", "DIND-RELEASE-003: final master must be a checksum-bearing video/mp4 artifact"]
+    }
+    when master_evidence["metadata"]["container"] != "mp4" or master_evidence["metadata"]["video_codec"] != "h264" or master_evidence["metadata"]["audio_codec"] != "aac" {
+        yield ["ERR", "DIND-RELEASE-004: final master must match the approved H.264/AAC MP4 profile"]
+    }
+    when master_evidence["metadata"]["fps"] != plan["project"]["fps"] or master_evidence["metadata"]["width"] != plan["project"]["width"] or master_evidence["metadata"]["height"] != plan["project"]["height"] or master_evidence["metadata"]["pixel_format"] != "yuv420p" or master_evidence["metadata"]["audio_sample_rate"] != 48000 or master_evidence["metadata"]["audio_channels"] != 2 {
+        yield ["ERR", "DIND-RELEASE-005: final master dimensions or frame rate do not match the project"]
+    }
+    when master_evidence["qc"]["status"] != "PASS" or master_evidence["qc"]["decode_integrity"] != "PASS" or master_evidence["qc"]["audio_sync"] != "PASS" or master_evidence["qc"]["continuity_signoff"] != "PASS" or master_evidence["qc"]["watermark_scan"] != "PASS" or master_evidence["qc"]["loudness"] != "PASS" or master_evidence["qc"]["true_peak"] != "PASS" or master_evidence["qc"]["identity_temporal_qc"] != "PASS" {
+        yield ["ERR", "DIND-RELEASE-006: master QC, decode integrity, audio sync and continuity signoff must all pass"]
+    }
+    vary expected_frame_count := 0
+    each panel in plan["storyboard"]["panels"] {
+        change expected_frame_count := expected_frame_count + panel["duration_frames"]
+    }
+    when master_evidence["metadata"]["frame_count"] != expected_frame_count {
+        yield ["ERR", "DIND-RELEASE-008: encoded frame count does not match the storyboard timeline"]
+    }
+    when master_evidence["qc"]["black_frames"] != 0 or master_evidence["qc"]["missing_frames"] != 0 or length(master_evidence["qc"]["report_uri"]) == 0 {
+        yield ["ERR", "DIND-RELEASE-007: final QC evidence is incomplete or contains black/missing frames"]
+    }
+
+    when length(master_evidence["provenance"]["adapter_id"]) == 0 or length(master_evidence["provenance"]["encoder_id"]) == 0 or length(master_evidence["provenance"]["encoder_version"]) == 0 {
+        yield ["ERR", "DIND-RELEASE-009: final master requires adapter and encoder provenance"]
+    }
+
+    yield {
+        "schema": "dind.release_gate.v1",
+        "status": "MASTER_VERIFIED",
+        "project_id": plan["project"]["project_id"],
+        "artifact": master_evidence["artifact"],
+        "metadata": master_evidence["metadata"],
+        "qc": master_evidence["qc"],
+        "completed_job_count": length(jobs),
+        "auto_publish": false,
+        "verification_note": "Reaper validates receipt and evidence structure. The trusted host must independently hash the actual media bytes, inspect the encoded streams, and retain the QC report and provenance."
+    }
+}

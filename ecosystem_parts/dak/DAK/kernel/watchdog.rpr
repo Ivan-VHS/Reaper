@@ -1,0 +1,27 @@
+# Watchdog and deadlock-response policy.
+# Trusted native monitoring supplies heartbeat and lock-cycle observations.
+# This module does not pet a hardware watchdog or terminate a CPU.
+
+export craft heartbeat_decision(last_heartbeat, now, timeout, hardware_fault, lock_cycle_detected, recovery_available) {
+    when last_heartbeat < 0 or now < 0 or timeout <= 0 or now < last_heartbeat { yield "invalid-timebase" }
+    when lock_cycle_detected and recovery_available { yield "request-bounded-deadlock-recovery" }
+    when lock_cycle_detected { yield "safe-stop-required" }
+    when hardware_fault and recovery_available { yield "request-hardware-fault-recovery" }
+    when hardware_fault { yield "safe-stop-required" }
+    when now - last_heartbeat >= timeout and recovery_available { yield "request-watchdog-recovery" }
+    when now - last_heartbeat >= timeout { yield "safe-stop-required" }
+    yield "heartbeat-current-policy-only"
+}
+
+export craft recovery_budget_valid(attempts, maximum_attempts, recovery_deadline, now) {
+    when attempts < 0 or maximum_attempts <= 0 or attempts > maximum_attempts { yield false }
+    when recovery_deadline < 0 or now < 0 or now > recovery_deadline { yield false }
+    yield true
+}
+
+export craft recovery_action(attempts, maximum_attempts, recovery_deadline, now, known_good_available) {
+    when not recovery_budget_valid(attempts, maximum_attempts, recovery_deadline, now) { yield "stop-recovery-and-preserve-evidence" }
+    when not known_good_available { yield "safe-stop-preserve-evidence" }
+    when attempts >= maximum_attempts { yield "restore-last-known-good" }
+    yield "retry-bounded-recovery-step"
+}

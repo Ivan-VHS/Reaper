@@ -1,0 +1,126 @@
+# Converted from Python: tools/validate_rcc_language_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's checked-in RCC language ownership matrix.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make EXPECTED_COUNTS := {"system_layers": 18, "graphics_gui": 25}
+craft validate_matrix(matrix) {
+    make errors := []
+    if (matrix["get"]("schema_version") != "duck.rcc.language-matrix.v1") {
+        make _ := errors["append"]("unexpected or missing schema_version")
+    }
+    vary toolchains := matrix["get"]("toolchains")
+    if (not isinstance(toolchains, dict)) {
+        make _ := errors["append"]("toolchains must be an object")
+        change toolchains := {}
+    }
+    make referenced_languages := set()
+    each _item in EXPECTED_COUNTS["items"]() {
+        make entries := matrix["get"](section)
+        if (not isinstance(entries, list)) {
+            make _ := errors["append"](text(section) ++ " must be an array")
+            continue
+        }
+        if (len(entries) != expected_count) {
+            make _ := errors["append"](text(section) ++ " must contain " ++ text(expected_count) ++ " records; found " ++ text(len(entries)))
+        }
+        make seen_ids := set()
+        each _item in enumerate(entries) {
+            make prefix := text(section) ++ "[" ++ text(index) ++ "]"
+            if (not isinstance(record, dict)) {
+                make _ := errors["append"](text(prefix) ++ " must be an object")
+                continue
+            }
+            each required in ["id", "name", "primary", "additional", "activation"] {
+                if (not (required in record)) {
+                    make _ := errors["append"](text(prefix) ++ " is missing " ++ text(required))
+                }
+            }
+            make item_id := record["get"]("id")
+            if ((not isinstance(item_id, str)) or (not item_id)) {
+                make _ := errors["append"](text(prefix) ++ ".id must be non-empty text")
+            } else {
+                if (item_id in seen_ids) {
+                    make _ := errors["append"](text(prefix) ++ ".id is duplicated: " ++ text(item_id))
+                } else {
+                    make _ := seen_ids["add"](item_id)
+                }
+            }
+            if ((not isinstance(record["get"]("name"), str)) or (not record["name"]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ ".name must be non-empty text")
+            }
+            vary primary := record["get"]("primary")
+            vary additional := record["get"]("additional")
+            if ((not isinstance(primary, list)) or (not primary)) {
+                make _ := errors["append"](text(prefix) ++ ".primary must be a non-empty array")
+                change primary := []
+            }
+            if (not isinstance(additional, list)) {
+                make _ := errors["append"](text(prefix) ++ ".additional must be an array")
+                change additional := []
+            }
+            make languages := (primary + additional)
+            if any("(not isinstance(language, str) or not language.strip() for language in languages)") {
+                make _ := errors["append"](text(prefix) ++ " contains an empty or non-string language")
+            }
+            if (len(languages) != len(set(languages))) {
+                make _ := errors["append"](text(prefix) ++ " repeats a language between primary/additional lists")
+            }
+            make _ := referenced_languages["update"]("(language for language in languages if isinstance(language, str))")
+            if ((not isinstance(record["get"]("activation"), str)) or (not record["activation"]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ ".activation must be non-empty text")
+            }
+        }
+    }
+    each language in sorted(referenced_languages) {
+        make commands := toolchains["get"](language)
+        if ((not isinstance(commands, list)) or (not commands)) {
+            make _ := errors["append"]("no toolchain discovery rule for language: " ++ text(language))
+        } else {
+            if any("(not isinstance(command, str) or not command.strip() for command in commands)") {
+                make _ := errors["append"]("toolchain discovery rule contains an empty command: " ++ text(language))
+            }
+        }
+    }
+    make policies := matrix["get"]("activation_policy")
+    if ((not isinstance(policies, dict)) or (not (["user-space", "service", "signed-driver-package", "kernel-release"] <= set(policies)))) {
+        make _ := errors["append"]("activation_policy must define user-space, service, signed-driver-package and kernel-release")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--matrix", Path, (((Path(__file__)["resolve"]()["parents"][1] / "mora") / "rcc") / "language_matrix.v1.json"))
+    make args := parser["parse_args"]()
+    # py-try
+    make matrix := json["loads"](args["matrix"]["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "RCC matrix validation failed: " ++ text(error)
+    yield 2
+    if (not isinstance(matrix, dict)) {
+        emit "RCC matrix validation failed: root must be an object"
+        yield 2
+    }
+    make errors := validate_matrix(matrix)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make system_count := len(matrix["system_layers"])
+    make gui_count := len(matrix["graphics_gui"])
+    make languages := "{language for section in EXPECTED_COUNTS for record in matrix[section] for language in record['primary'] + record['additional']}"
+    emit "RCC language matrix valid: " ++ text(system_count) ++ " system layers, " ++ text(gui_count) ++ " graphics/GUI subsystems, " ++ text(len(languages)) ++ " languages."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

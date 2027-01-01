@@ -1,0 +1,787 @@
+# Converted from Java: integrated/Reaper/reaper/java/src/main/java/org/ivanvhs/bav/Bav.java
+# Target language: Reaper (.rpr)
+
+# java: package org.ivanvhs.bav;
+
+# java: import com.sun.source.tree.BinaryTree;
+# java: import com.sun.source.tree.CompilationUnitTree;
+# java: import com.sun.source.tree.ExpressionTree;
+# java: import com.sun.source.tree.ImportTree;
+# java: import com.sun.source.tree.LiteralTree;
+# java: import com.sun.source.tree.MemberSelectTree;
+# java: import com.sun.source.tree.MethodInvocationTree;
+# java: import com.sun.source.tree.MethodTree;
+# java: import com.sun.source.tree.NewClassTree;
+# java: import com.sun.source.tree.ReturnTree;
+# java: import com.sun.source.tree.Tree;
+# java: import com.sun.source.tree.VariableTree;
+# java: import com.sun.source.util.JavacTask;
+# java: import com.sun.source.util.SourcePositions;
+# java: import com.sun.source.util.TreePathScanner;
+# java: import com.sun.source.util.Trees;
+
+# java: import java.io.ByteArrayOutputStream;
+# java: import java.io.IOException;
+# java: import java.net.URI;
+# java: import java.nio.ByteBuffer;
+# java: import java.nio.charset.CharacterCodingException;
+# java: import java.nio.charset.CodingErrorAction;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.FileVisitResult;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.LinkOption;
+# java: import java.nio.file.Path;
+# java: import java.nio.file.SimpleFileVisitor;
+# java: import java.nio.file.StandardOpenOption;
+# java: import java.nio.file.attribute.BasicFileAttributes;
+# java: import java.text.Normalizer;
+# java: import java.util.ArrayList;
+# java: import java.util.Arrays;
+# java: import java.util.Comparator;
+# java: import java.util.HashMap;
+# java: import java.util.HashSet;
+# java: import java.util.LinkedHashMap;
+# java: import java.util.List;
+# java: import java.util.Locale;
+# java: import java.util.Map;
+# java: import java.util.Set;
+# java: import java.util.regex.Matcher;
+# java: import java.util.regex.Pattern;
+
+# java: import javax.tools.Diagnostic;
+# java: import javax.tools.DiagnosticCollector;
+# java: import javax.tools.JavaCompiler;
+# java: import javax.tools.JavaFileObject;
+# java: import javax.tools.SimpleJavaFileObject;
+# java: import javax.tools.StandardJavaFileManager;
+# java: import javax.tools.ToolProvider;
+
+# /**
+ # * BAV Java Guard: deterministic, read-only source and repository inspection.
+ # *
+ # * Java files are parsed with the public JDK compiler tree API. The parser
+ # * does not resolve project classes, run annotation processors, compile
+ # * inspected sources, load project classes, or execute project code.
+ # */
+# java: public final class Bav {
+    # java: private static final String VERSION = "1.1.0";
+    # java: private static final int MAX_FILES = 5_000;
+    # java: private static final int MAX_DIRECTORIES = 5_000;
+    # java: private static final int MAX_FINDINGS = 10_000;
+    # java: private static final long MAX_FILE_BYTES = 2L * 1024L * 1024L;
+    # java: private static final long MAX_TOTAL_BYTES = 50L * 1024L * 1024L;
+
+    # java: private static final Set<String> EXCLUDED_DIRECTORIES = Set.of(
+            # java: ".git", ".venv", "venv", "__pycache__", "build", "dist",
+            # java: "node_modules", ".pytest_cache", ".mypy_cache", "coverage",
+            # java: ".idea", ".gradle", "target", ".next", ".cache"
+    # java: );
+    # java: private static final Set<String> TEXT_SUFFIXES = Set.of(
+            # java: ".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx",
+            # java: ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".jsp",
+            # java: ".jspx", ".tag", ".tagx", ".kt", ".kts", ".groovy", ".gradle",
+            # java: ".rs", ".go", ".cs", ".swift", ".sh", ".ps1", ".bat", ".cmd",
+            # java: ".yml", ".yaml", ".json", ".jsonc", ".toml", ".ini", ".cfg",
+            # java: ".conf", ".xml", ".xsd", ".xsl", ".wsdl", ".html", ".css",
+            # java: ".scss", ".md", ".mdx", ".rst", ".txt", ".properties", ".cmake",
+            # java: ".sql", ".graphql", ".proto", ".lua", ".make"
+    # java: );
+    # java: private static final Set<String> TEXT_NAMES = Set.of(
+            # java: ".env", ".env.example", ".gitignore", ".gitattributes",
+            # java: ".editorconfig", "Dockerfile", "Makefile", "CMakeLists.txt",
+            # java: "requirements.txt", "CODEOWNERS", "LICENSE", "SECURITY.md",
+            # java: "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
+            # java: "settings.gradle.kts", "gradle.properties", "mvnw", "gradlew"
+    # java: );
+    # java: private static final Pattern CREDENTIAL_PREFIX = Pattern.compile(
+            # java: "(?i)(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|"
+                    # java: + "xox[baprs]-[A-Za-z0-9-]{16,}|"
+                    # java: + "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
+    # java: );
+    # java: private static final Pattern SECRET_ASSIGNMENT = Pattern.compile(
+            # java: "(?i)\\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|secret)"
+                    # java: + "\\s*[:=]\\s*[\\\"'][^\\\"']{12,}[\\\"']"
+    # java: );
+    # java: private static final Pattern CONFLICT_MARKER = Pattern.compile(
+            # java: "^\\s*(?:<{7}|>{7})(?:\\s|$)|^\\s*={7}\\s*$"
+    # java: );
+    # java: private static final Set<Integer> HIDDEN_CODEPOINTS = Set.of(
+            # java: 0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F,
+            # java: 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+            # java: 0x2066, 0x2067, 0x2068, 0x2069
+    # java: );
+
+    # java: private static final Map<String, Rule> RULES = Map.ofEntries(
+            # java: Map.entry("BAV-J-001", new Rule("BAV-J-001", "critical", "block",
+                    # java: "Remove the credential, revoke or rotate it, and move secrets to a dedicated secret store.")),
+            # java: Map.entry("BAV-J-002", new Rule("BAV-J-002", "high", "review",
+                    # java: "Replace shell-like process construction with a narrowly scoped API and fixed argument vectors.")),
+            # java: Map.entry("BAV-J-003", new Rule("BAV-J-003", "high", "review",
+                    # java: "Avoid native Java object deserialization for untrusted data; use a bounded, schema-driven format.")),
+            # java: Map.entry("BAV-J-004", new Rule("BAV-J-004", "high", "review",
+                    # java: "Disable external entities and external DTD/schema access, enable secure processing, and fail closed.")),
+            # java: Map.entry("BAV-J-005", new Rule("BAV-J-005", "high", "review",
+                    # java: "Use normal certificate-chain and hostname verification; never accept every peer.")),
+            # java: Map.entry("BAV-J-006", new Rule("BAV-J-006", "high", "review",
+                    # java: "Use modern, explicitly configured cryptographic algorithms and authenticated modes.")),
+            # java: Map.entry("BAV-J-007", new Rule("BAV-J-007", "high", "review",
+                    # java: "Use PreparedStatement parameters; do not concatenate untrusted values into SQL.")),
+            # java: Map.entry("BAV-J-008", new Rule("BAV-J-008", "high", "review",
+                    # java: "Resolve source-integrity findings and inspect files that exceeded the scanner's bounded limits.")),
+            # java: Map.entry("BAV-J-009", new Rule("BAV-J-009", "high", "review",
+                    # java: "Constrain reflection and dynamic class loading to an explicit allowlist and trusted code origin.")),
+            # java: Map.entry("BAV-J-010", new Rule("BAV-J-010", "high", "review",
+                    # java: "Avoid evaluating untrusted scripts; use a restricted, purpose-built expression language.")),
+            # java: Map.entry("BAV-J-011", new Rule("BAV-J-011", "high", "review",
+                    # java: "Validate and encode directory-service names and filters; restrict remote naming providers.")),
+            # java: Map.entry("BAV-J-012", new Rule("BAV-J-012", "high", "review",
+                    # java: "Review native library loading, pin trusted libraries, and verify their provenance before loading.")),
+            # java: Map.entry("BAV-J-013", new Rule("BAV-J-013", "high", "review",
+                    # java: "Use TLS 1.2 or newer and modern cipher suites; reject obsolete protocol versions.")),
+            # java: Map.entry("BAV-J-014", new Rule("BAV-J-014", "high", "review",
+                    # java: "Avoid polymorphic or XML/YAML object deserialization unless subtype validation is explicitly enforced."))
+    # java: );
+
+    # java: private Bav() {}
+
+    # java: public record Finding(
+            # java: String ruleId,
+            # java: String severity,
+            # java: String enforcement,
+            # java: String path,
+            # java: Integer line,
+            # java: String message,
+            # java: String remediation
+    # java: ) {
+        # java: Map<String, Object> toMap() {
+            # java: Map<String, Object> value = new LinkedHashMap<>();
+            # java: value.put("rule_id", ruleId);
+            # java: value.put("severity", severity);
+            # java: value.put("enforcement", enforcement);
+            # java: value.put("path", path);
+            # java: value.put("line", line);
+            # java: value.put("message", message);
+            # java: value.put("remediation", remediation);
+            yield value
+        }
+    }
+
+    craft Rule(id, severity, enforcement, remediation) {
+
+    # java: public static Map<String, Object> scan(Path requestedRoot) throws IOException {
+        # java: Path root = requestedRoot.toRealPath();
+        # java: if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("scan root is not a directory");
+        }
+
+        # java: List<Path> paths = new ArrayList<>();
+        # java: List<Finding> findings = new ArrayList<>();
+        # java: Map<String, String> normalizedPaths = new HashMap<>();
+        # java: long[] totalBytes = {0L};
+        # java: int[] directoryCount = {0};
+
+        # java: Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            # java: @Override
+            craft preVisitDirectory(dir, attrs) {
+                # java: if (!dir.equals(root) && ++directoryCount[0] > MAX_DIRECTORIES) {
+                    # java: throw new IOException("workspace exceeds the BAV Java directory-count limit");
+                }
+                # java: if (!dir.equals(root) && EXCLUDED_DIRECTORIES.contains(dir.getFileName().toString())) {
+                    yield FileVisitResult.SKIP_SUBTREE
+                }
+                yield FileVisitResult.CONTINUE
+            }
+
+            # java: @Override
+            craft visitFile(file, attrs) {
+                # java: if (paths.size() >= MAX_FILES) {
+                    # java: throw new IOException("workspace exceeds the BAV Java file-count limit");
+                }
+                # java: long size = Math.max(0L, attrs.size());
+                # java: if (size > MAX_TOTAL_BYTES - totalBytes[0]) {
+                    # java: throw new IOException("workspace exceeds the BAV Java total-byte limit");
+                }
+                # java: totalBytes[0] += size;
+                # java: paths.add(file);
+                yield FileVisitResult.CONTINUE
+            }
+        # java: });
+
+        # java: paths.sort(Comparator.comparing(path -> root.relativize(path).toString().replace('\\', '/')));
+        # java: long scannedBytes = 0L;
+        # java: int textFiles = 0;
+
+        # java: for (Path file : paths) {
+            # java: String relative = root.relativize(file).toString().replace('\\', '/');
+            # java: if (Files.isSymbolicLink(file)) {
+                # java: add(findings, "BAV-J-008", relative, null,
+                        # java: "symbolic link is not followed; inspect its target and trust boundary explicitly");
+                # java: continue;
+            }
+            # java: if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                # java: continue;
+            }
+
+            # java: String canonical = Normalizer.normalize(relative, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+            # java: String previous = normalizedPaths.putIfAbsent(canonical, relative);
+            # java: if (previous != null && !previous.equals(relative)) {
+                # java: add(findings, "BAV-J-008", relative, null,
+                        # java: "path collides with " + previous + " after case-insensitive Unicode normalization");
+            }
+            # java: if (containsReservedWindowsName(relative)) {
+                # java: add(findings, "BAV-J-008", relative, null, "reserved Windows device name in path");
+            }
+
+            # java: if (!isTextFile(file)) {
+                # java: continue;
+            }
+            # java: long size = Files.size(file);
+            # java: if (size > MAX_FILE_BYTES) {
+                # java: add(findings, "BAV-J-008", relative, null,
+                        # java: "text file exceeds the per-file inspection limit; content was not inspected");
+                # java: continue;
+            }
+            # java: long remaining = MAX_TOTAL_BYTES - scannedBytes;
+            # java: if (remaining <= 0) {
+                # java: throw new IOException("BAV Java text inspection reached the total-byte limit");
+            }
+
+            # java: byte[] raw;
+            # java: try {
+                # java: raw = readBounded(file, Math.min(MAX_FILE_BYTES, remaining));
+            # java: } catch (IOException exception) {
+                # java: add(findings, "BAV-J-008", relative, null,
+                        # java: "file could not be read within the scanner's bounded, no-follow inspection path");
+                # java: continue;
+            }
+            # java: scannedBytes += raw.length;
+
+            # java: String source;
+            # java: try {
+                # java: source = StandardCharsets.UTF_8.newDecoder()
+                        # java: .onMalformedInput(CodingErrorAction.REPORT)
+                        # java: .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        # java: .decode(ByteBuffer.wrap(raw)).toString();
+            # java: } catch (CharacterCodingException exception) {
+                # java: add(findings, "BAV-J-008", relative, null, "text source is not valid UTF-8");
+                # java: continue;
+            }
+
+            # java: textFiles++;
+            # java: inspectText(source, relative, findings);
+            # java: if (relative.toLowerCase(Locale.ROOT).endsWith(".java")) {
+                # java: inspectJava(source, relative, findings);
+            }
+        }
+
+        # java: findings.sort(Comparator.comparing(Finding::path)
+                # java: .thenComparing(finding -> finding.line() == null ? 0 : finding.line())
+                # java: .thenComparing(Finding::ruleId)
+                # java: .thenComparing(Finding::message));
+
+        # java: int risk = 0;
+        # java: boolean blocked = false;
+        # java: for (Finding finding : findings) {
+            # java: risk += switch (finding.severity()) {
+                # java: case "critical" -> 25;
+                # java: case "high" -> 12;
+                # java: case "medium" -> 5;
+                # java: default -> 1;
+            # java: };
+            # java: blocked |= finding.enforcement().equals("block");
+        }
+        # java: risk = Math.min(100, risk);
+        # java: String verdict = blocked ? "blocked" : (findings.isEmpty() ? "clear" : "review");
+
+        # java: Map<String, Object> report = new LinkedHashMap<>();
+        # java: report.put("schema", "bav.java.scan.v1");
+        # java: report.put("scanner", Map.of("name", "BAV Java Guard", "version", VERSION));
+        # java: report.put("verdict", verdict);
+        # java: report.put("risk_score", risk);
+        # java: report.put("findings_count", findings.size());
+        # java: report.put("findings", findings.stream().map(Finding::toMap).toList());
+        # java: report.put("policy", Map.of("rule_prefix", "BAV-J-", "rules_total", RULES.size(),
+                # java: "read_only", true, "project_code_execution", false,
+                # java: "java_analysis", "JDK compiler AST parse; no project classpath or annotation processing"));
+        # java: report.put("scan", Map.of("tracked_paths", paths.size(), "text_files_scanned", textFiles,
+                # java: "bytes_scanned", scannedBytes, "total_workspace_bytes", totalBytes[0]));
+        yield report
+    }
+
+    craft readBounded(file, limit) {
+        # java: try (var input = Files.newInputStream(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+             vary output := new ByteArrayOutputStream((int) Math.min(limit, 8192L))) {
+            # java: byte[] buffer = new byte[8192];
+            # java: long total = 0L;
+            # java: int read;
+            # java: while ((read = input.read(buffer)) != -1) {
+                # java: if (read > limit - total) {
+                    # java: throw new IOException("file grew beyond the inspection limit");
+                }
+                # java: output.write(buffer, 0, read);
+                # java: total += read;
+            }
+            yield output.toByteArray()
+        }
+    }
+
+    craft inspectText(source, path, findings) {
+        # java: if (source.indexOf('\0') >= 0) {
+            # java: add(findings, "BAV-J-008", path, null, "NUL byte detected in text source");
+            yield nothing
+        }
+
+        # java: int crlf = 0;
+        # java: int loneLf = 0;
+        # java: int loneCr = 0;
+        # java: for (int i = 0; i < source.length(); i++) {
+            # java: char current = source.charAt(i);
+            # java: if (current == '\r') {
+                # java: if (i + 1 < source.length() && source.charAt(i + 1) == '\n') {
+                    # java: crlf++;
+                    # java: i++;
+                # java: } else {
+                    # java: loneCr++;
+                }
+            # java: } else if (current == '\n') {
+                # java: loneLf++;
+            }
+        }
+        # java: if ((crlf > 0 && loneLf > 0) || (crlf > 0 && loneCr > 0) || (loneLf > 0 && loneCr > 0)) {
+            # java: add(findings, "BAV-J-008", path, null, "mixed CRLF/LF/CR line endings");
+        }
+
+        # java: String[] lines = source.split("\\R", -1);
+        # java: for (int index = 0; index < lines.length; index++) {
+            # java: String line = lines[index];
+            # java: int lineNumber = index + 1;
+            # java: if (CONFLICT_MARKER.matcher(line).find()) {
+                # java: add(findings, "BAV-J-008", path, lineNumber, "unresolved merge-conflict marker");
+            }
+            # java: Matcher credential = CREDENTIAL_PREFIX.matcher(line);
+            # java: Matcher assignment = SECRET_ASSIGNMENT.matcher(line);
+            # java: if (credential.find() || assignment.find()) {
+                # java: add(findings, "BAV-J-001", path, lineNumber,
+                        # java: "credential-like value or private-key marker detected; value redacted");
+            }
+        }
+
+        # java: int line = 1;
+        # java: for (int offset = 0; offset < source.length();) {
+            # java: int point = source.codePointAt(offset);
+            # java: if (HIDDEN_CODEPOINTS.contains(point) || (point == 0xFEFF && offset > 0)) {
+                # java: add(findings, "BAV-J-008", path, line,
+                        # java: String.format(Locale.ROOT, "hidden direction/zero-width character U+%04X", point));
+                # java: break;
+            }
+            # java: if (point == '\n') line++;
+            # java: offset += Character.charCount(point);
+        }
+    }
+
+    craft inspectJava(source, path, findings) {
+        # java: JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        # java: if (compiler == null) {
+            # java: add(findings, "BAV-J-008", path, null,
+                    # java: "JDK compiler API is unavailable; Java AST analysis could not run");
+            yield nothing
+        }
+
+        # java: DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        # java: try (StandardJavaFileManager fileManager =
+                     # java: compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
+            # java: JavaFileObject input = new StringJavaFileObject(source);
+            # java: List<String> options = List.of("--release", "17", "-proc:none", "-Xlint:none");
+            # java: JavacTask task = (JavacTask) compiler.getTask(
+                    # java: null, fileManager, diagnostics, options, null, List.of(input));
+
+            # java: for (CompilationUnitTree unit : task.parse()) {
+                # java: Trees trees = Trees.instance(task);
+                # java: JavaAstScanner scanner = new JavaAstScanner(path, unit, trees.getSourcePositions(),
+                        # java: source, findings);
+                # java: scanner.scan(unit, null);
+                # java: scanner.finish();
+            }
+
+            # java: boolean syntaxErrors = diagnostics.getDiagnostics().stream()
+                    # java: .anyMatch(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR);
+            # java: if (syntaxErrors) {
+                # java: add(findings, "BAV-J-008", path, null,
+                        # java: "Java parser reported syntax errors; AST security analysis may be incomplete");
+            }
+        # java: } catch (RuntimeException | IOException exception) {
+            # java: add(findings, "BAV-J-008", path, null,
+                    # java: "Java AST parsing failed safely; inspect source syntax and JDK compatibility");
+        }
+    }
+
+    # java: private static final class StringJavaFileObject extends SimpleJavaFileObject {
+        # java: private final String source;
+
+        # java: StringJavaFileObject(String source) {
+            # java: super(URI.create("string:///BavInput.java"), JavaFileObject.Kind.SOURCE);
+            # java: this.source = source;
+        }
+
+        # java: @Override
+        craft getCharContent(ignoreEncodingErrors) {
+            yield source
+        }
+    }
+
+    # java: private static final class JavaAstScanner extends TreePathScanner<Void, Void> {
+        # java: private final String path;
+        # java: private final CompilationUnitTree unit;
+        # java: private final SourcePositions positions;
+        # java: private final String source;
+        # java: private final List<Finding> findings;
+        # java: private final Set<String> emitted = new HashSet<>();
+        # java: private final Set<String> objectInputVariables = new HashSet<>();
+        # java: private boolean hasObjectInputStream;
+        # java: private boolean hasNamingApi;
+        # java: private boolean hasScriptApi;
+        # java: private boolean hasXmlFactory;
+        # java: private boolean secureXmlProcessing;
+        # java: private boolean externalDtdRestricted;
+        # java: private boolean externalSchemaRestricted;
+        # java: private boolean archivePathResolved;
+        # java: private boolean archiveContainmentChecked;
+
+        # java: JavaAstScanner(String path, CompilationUnitTree unit, SourcePositions positions,
+                       # java: String source, List<Finding> findings) {
+            # java: this.path = path;
+            # java: this.unit = unit;
+            # java: this.positions = positions;
+            # java: this.source = source;
+            # java: this.findings = findings;
+            # java: for (ImportTree item : unit.getImports()) {
+                # java: String imported = item.getQualifiedIdentifier().toString();
+                # java: hasObjectInputStream |= imported.endsWith("ObjectInputStream") || imported.endsWith(".*");
+                # java: hasNamingApi |= imported.startsWith("javax.naming.") || imported.startsWith("jakarta.naming.");
+                # java: hasScriptApi |= imported.startsWith("javax.script.") || imported.startsWith("jdk.nashorn.");
+            }
+        }
+
+        # java: @Override
+        craft visitVariable(node, unused) {
+            # java: String type = node.getType() == null ? "" : node.getType().toString();
+            # java: if (type.endsWith("ObjectInputStream")) {
+                # java: objectInputVariables.add(node.getName().toString());
+                # java: hasObjectInputStream = true;
+            }
+            yield super.visitVariable(node, unused)
+        }
+
+        # java: @Override
+        craft visitNewClass(node, unused) {
+            # java: String type = node.getIdentifier().toString();
+            # java: if (type.endsWith("ObjectInputStream")) {
+                # java: hasObjectInputStream = true;
+            }
+            # java: if (type.endsWith("ProcessBuilder")) {
+                # java: emit("BAV-J-002", node, "ProcessBuilder construction requires an explicit command and environment review");
+            }
+            # java: if (type.endsWith("XMLDecoder")) {
+                # java: emit("BAV-J-014", node, "XMLDecoder creates Java objects from XML input");
+            }
+            yield super.visitNewClass(node, unused)
+        }
+
+        # java: @Override
+        craft visitMethodInvocation(node, unused) {
+            # java: ExpressionTree receiverTree = null;
+            # java: String method = node.getMethodSelect().toString();
+            # java: String receiver = "";
+            # java: if (node.getMethodSelect() instanceof MemberSelectTree select) {
+                # java: method = select.getIdentifier().toString();
+                # java: receiverTree = select.getExpression();
+                # java: receiver = receiverTree.toString();
+            }
+
+            # java: if (method.equals("exec") && receiver.contains("Runtime")) {
+                # java: emit("BAV-J-002", node, "Runtime process execution API requires a security review");
+            }
+            # java: if (method.equals("readObject") && hasObjectInputStream
+                    # java: && (objectInputVariables.contains(receiver) || receiver.contains("ObjectInputStream"))) {
+                # java: emit("BAV-J-003", node, "ObjectInputStream.readObject can instantiate attacker-controlled object graphs");
+            }
+
+            # java: if ((method.equals("prepareStatement") || method.equals("executeQuery")
+                    # java: || method.equals("executeUpdate") || method.equals("execute"))
+                    # java: && node.getArguments().stream().anyMatch(JavaAstScanner::containsAddition)) {
+                # java: emit("BAV-J-007", node, "SQL execution argument contains string concatenation");
+            }
+
+            # java: if ((method.equals("forName") && receiver.endsWith("Class"))
+                    # java: || (method.equals("loadClass") && receiver.contains("ClassLoader"))
+                    # java: || ((method.equals("setAccessible") || method.equals("invoke"))
+                    # java: && (receiver.contains("Method") || receiver.contains("Field")))) {
+                # java: emit("BAV-J-009", node, "reflection or dynamic class loading requires an explicit trust-boundary review");
+            }
+
+            # java: if (method.equals("eval") && (hasScriptApi || receiver.contains("ScriptEngine"))) {
+                # java: emit("BAV-J-010", node, "script engine evaluation requires an explicit untrusted-input review");
+            }
+
+            # java: if (method.equals("lookup") && (hasNamingApi || receiver.contains("Context"))) {
+                # java: emit("BAV-J-011", node, "JNDI or naming lookup requires validation of names and provider trust");
+            }
+
+            # java: if ((method.equals("loadLibrary") || method.equals("load"))
+                    # java: && (receiver.equals("System") || receiver.endsWith(".System"))) {
+                # java: emit("BAV-J-012", node, "native library loading crosses the Java/native trust boundary");
+            }
+
+            # java: if (method.equals("getInstance")) {
+                # java: String algorithm = firstStringArgument(node);
+                # java: String normalized = algorithm.toUpperCase(Locale.ROOT).replace(" ", "");
+                # java: if ((receiver.endsWith("MessageDigest")
+                        # java: && Set.of("MD2", "MD5", "SHA", "SHA1", "SHA-1").contains(normalized))
+                        # java: || (receiver.endsWith("Cipher") && isWeakCipher(normalized))) {
+                    # java: emit("BAV-J-006", node, "weak digest, cipher, or unauthenticated crypto mode selected: " + normalized);
+                }
+                # java: if (receiver.endsWith("SSLContext")
+                        # java: && Set.of("SSL", "SSLV3", "TLSV1", "TLSV1.0", "TLSV1.1").contains(normalized)) {
+                    # java: emit("BAV-J-013", node, "obsolete TLS/SSL protocol selected: " + normalized);
+                }
+            }
+
+            # java: if (method.equals("setEnabledProtocols")
+                    # java: && node.getArguments().stream().anyMatch(JavaAstScanner::containsObsoleteTlsLiteral)) {
+                # java: emit("BAV-J-013", node, "obsolete TLS/SSL protocol enabled explicitly");
+            }
+
+            # java: if (method.equals("newInstance") && isXmlFactory(receiver)) {
+                # java: hasXmlFactory = true;
+            }
+            # java: if (method.equals("setFeature") || method.equals("setAttribute") || method.equals("setProperty")) {
+                # java: String arguments = node.getArguments().toString().toLowerCase(Locale.ROOT);
+                # java: if (arguments.contains("feature_secure_processing")) secureXmlProcessing = true;
+                # java: if (arguments.contains("access_external_dtd") || arguments.contains("support_dtd")
+                        # java: || arguments.contains("is_supporting_external_entities")) externalDtdRestricted = true;
+                # java: if (arguments.contains("access_external_schema")) externalSchemaRestricted = true;
+            }
+
+            # java: if (method.equals("resolve") && node.getArguments().stream()
+                    # java: .anyMatch(argument -> argument.toString().contains("getName"))) {
+                # java: archivePathResolved = true;
+            }
+            # java: if (method.equals("startsWith")) {
+                # java: archiveContainmentChecked = true;
+            }
+
+            # java: if (method.equals("fromXML") && receiver.contains("XStream")) {
+                # java: emit("BAV-J-014", node, "XStream XML object deserialization requires a strict type allowlist");
+            }
+            # java: if (method.equals("load") && receiver.endsWith("Yaml")) {
+                # java: emit("BAV-J-014", node, "YAML object construction requires safe schema-only loading");
+            }
+            # java: if (method.equals("activateDefaultTyping") || method.equals("enableDefaultTyping")) {
+                # java: emit("BAV-J-014", node, "Jackson default polymorphic typing can enable unsafe object construction");
+            }
+
+            yield super.visitMethodInvocation(node, unused)
+        }
+
+        # java: @Override
+        craft visitMethod(node, unused) {
+            # java: String name = node.getName().toString();
+            # java: if (name.equals("verify") && source.contains("HostnameVerifier") && returnsTrue(node)) {
+                # java: emit("BAV-J-005", node, "HostnameVerifier implementation accepts every certificate hostname");
+            }
+            # java: if (name.equals("checkServerTrusted") && source.contains("X509TrustManager")
+                    # java: && node.getBody() != null && node.getBody().getStatements().isEmpty()) {
+                # java: emit("BAV-J-005", node, "X509TrustManager.checkServerTrusted is empty");
+            }
+            yield super.visitMethod(node, unused)
+        }
+
+        # java: void finish() {
+            # java: if (hasXmlFactory && !(secureXmlProcessing && externalDtdRestricted && externalSchemaRestricted)) {
+                # java: emit("BAV-J-004", unit, "XML parser factory lacks visible secure-processing and external-access restrictions");
+            }
+            # java: if (archivePathResolved && !archiveContainmentChecked) {
+                # java: emit("BAV-J-008", unit, "archive entry path resolution lacks a visible extraction-root containment check");
+            }
+        }
+
+        craft emit(ruleId, node, message) {
+            # java: if (!emitted.add(ruleId)) return;
+            # java: long start = positions.getStartPosition(unit, node);
+            # java: Integer line = null;
+            # java: if (start >= 0 && unit.getLineMap() != null) {
+                # java: line = Math.toIntExact(unit.getLineMap().getLineNumber(start));
+            }
+            # java: add(findings, ruleId, path, line, message);
+        }
+
+        craft containsAddition(tree) {
+            # java: final boolean[] found = {false};
+            # java: tree.accept(new com.sun.source.util.TreeScanner<Void, Void>() {
+                # java: @Override
+                craft visitBinary(node, unused) {
+                    # java: if (node.getKind() == Tree.Kind.PLUS) found[0] = true;
+                    yield super.visitBinary(node, unused)
+                }
+            # java: }, null);
+            yield found[0]
+        }
+
+        craft firstStringArgument(node) {
+            # java: if (node.getArguments().isEmpty()) return "";
+            # java: ExpressionTree first = node.getArguments().get(0);
+            yield first instanceof LiteralTree literal && literal.getValue() instanceof String value ? value : ""
+        }
+
+        craft isWeakCipher(algorithm) {
+            yield algorithm.equals("DES") || algorithm.startsWith("DES/")
+                    # java: || algorithm.equals("3DES") || algorithm.startsWith("DESEDE/")
+                    # java: || algorithm.equals("RC4") || algorithm.equals("ARCFOUR")
+                    # java: || algorithm.startsWith("AES/ECB");
+        }
+
+        craft containsObsoleteTlsLiteral(tree) {
+            # java: final boolean[] found = {false};
+            # java: tree.accept(new com.sun.source.util.TreeScanner<Void, Void>() {
+                # java: @Override
+                craft visitLiteral(node, unused) {
+                    # java: if (node.getValue() instanceof String value) {
+                        # java: String normalized = value.toUpperCase(Locale.ROOT);
+                        # java: if (normalized.equals("SSLV3") || normalized.equals("TLSV1")
+                                # java: || normalized.equals("TLSV1.0") || normalized.equals("TLSV1.1")) {
+                            # java: found[0] = true;
+                        }
+                    }
+                    yield super.visitLiteral(node, unused)
+                }
+            # java: }, null);
+            yield found[0]
+        }
+
+        craft isXmlFactory(receiver) {
+            yield receiver.endsWith("DocumentBuilderFactory")
+                    # java: || receiver.endsWith("SAXParserFactory")
+                    # java: || receiver.endsWith("XMLInputFactory")
+                    # java: || receiver.endsWith("TransformerFactory");
+        }
+
+        craft returnsTrue(method) {
+            # java: if (method.getBody() == null) return false;
+            # java: final boolean[] found = {false};
+            # java: method.getBody().accept(new com.sun.source.util.TreeScanner<Void, Void>() {
+                # java: @Override
+                craft visitReturn(node, unused) {
+                    # java: if (node.getExpression() instanceof LiteralTree literal
+                            # java: && Boolean.TRUE.equals(literal.getValue())) {
+                        # java: found[0] = true;
+                    }
+                    yield super.visitReturn(node, unused)
+                }
+            # java: }, null);
+            yield found[0]
+        }
+    }
+
+    # java: private static void add(List<Finding> findings, String ruleId, String path,
+                            # java: Integer line, String message) {
+        # java: if (findings.size() >= MAX_FINDINGS) {
+            # java: throw new IllegalStateException("BAV finding-count limit exceeded; refusing a truncated report");
+        }
+        # java: Rule rule = RULES.get(ruleId);
+        # java: if (rule == null) {
+            # java: throw new IllegalStateException("unknown BAV Java rule: " + ruleId);
+        }
+        # java: findings.add(new Finding(rule.id(), rule.severity(), rule.enforcement(),
+                # java: path, line, message, rule.remediation()));
+    }
+
+    craft isTextFile(path) {
+        # java: String name = path.getFileName().toString();
+        # java: String lower = name.toLowerCase(Locale.ROOT);
+        # java: int dot = lower.lastIndexOf('.');
+        yield TEXT_NAMES.contains(name) || (dot >= 0 && TEXT_SUFFIXES.contains(lower.substring(dot)))
+    }
+
+    craft containsReservedWindowsName(path) {
+        # java: Set<String> reserved = new HashSet<>(Arrays.asList("CON", "PRN", "AUX", "NUL"));
+        # java: for (int i = 1; i <= 9; i++) {
+            # java: reserved.add("COM" + i);
+            # java: reserved.add("LPT" + i);
+        }
+        # java: for (String component : path.split("/")) {
+            # java: String base = component.split("\\.", 2)[0].toUpperCase(Locale.ROOT);
+            # java: if (reserved.contains(base)) return true;
+        }
+        yield false
+    }
+
+    craft jsonEscape(value) {
+        # java: StringBuilder out = new StringBuilder(value.length() + 16);
+        # java: for (int i = 0; i < value.length(); i++) {
+            # java: char c = value.charAt(i);
+            # java: switch (c) {
+                # java: case '"' -> out.append("\\\"");
+                # java: case '\\' -> out.append("\\\\");
+                # java: case '\b' -> out.append("\\b");
+                # java: case '\f' -> out.append("\\f");
+                # java: case '\n' -> out.append("\\n");
+                # java: case '\r' -> out.append("\\r");
+                # java: case '\t' -> out.append("\\t");
+                # java: default -> {
+                    # java: if (c < 0x20) out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                    # java: else out.append(c);
+                }
+            }
+        }
+        yield out.toString()
+    }
+
+    # java: static String toJson(Object value) {
+        # java: if (value == null) return "null";
+        # java: if (value instanceof String text) return "\"" + jsonEscape(text) + "\"";
+        # java: if (value instanceof Number || value instanceof Boolean) return value.toString();
+        # java: if (value instanceof Map<?, ?> map) {
+            # java: List<String> fields = new ArrayList<>();
+            # java: for (Map.Entry<?, ?> entry : map.entrySet()) {
+                # java: fields.add(toJson(String.valueOf(entry.getKey())) + ":" + toJson(entry.getValue()));
+            }
+            yield "{" + String.join(",", fields) + "}"
+        }
+        # java: if (value instanceof Iterable<?> iterable) {
+            # java: List<String> items = new ArrayList<>();
+            # java: for (Object item : iterable) items.add(toJson(item));
+            yield "[" + String.join(",", items) + "]"
+        }
+        yield toJson(value.toString())
+    }
+
+    craft run(args) {
+        # java: if (args.length == 0 || !args[0].equals("scan")) {
+            # java: throw new IllegalArgumentException("usage: Bav scan --root PATH");
+        }
+        # java: Path root = Path.of(".").toAbsolutePath();
+        # java: for (int i = 1; i < args.length; i++) {
+            # java: if ("--root".equals(args[i]) && i + 1 < args.length) {
+                # java: root = Path.of(args[++i]);
+            # java: } else if ("--json".equals(args[i])) {
+                # JSON is the only machine interface; retained for explicit callers.
+            # java: } else {
+                # java: throw new IllegalArgumentException("unknown or incomplete BAV argument: " + args[i]);
+            }
+        }
+        # java: Map<String, Object> report = scan(root);
+        emit toJson(report)
+        yield "blocked".equals(report.get("verdict")) ? 2 : 0
+    }
+
+    craft main(args) {
+        # java: try {
+            # java: int status = run(args);
+            # java: if (status != 0) System.exit(status);
+        # java: } catch (Exception exception) {
+            # java: System.err.println("BAV Java Guard failed: " + exception.getMessage());
+            # java: System.exit(2);
+        }
+    }
+}
+}

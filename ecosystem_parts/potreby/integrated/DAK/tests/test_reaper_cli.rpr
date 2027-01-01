@@ -1,0 +1,199 @@
+# Converted from Python: integrated/DAK/tests/test_reaper_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from dakos.cli import main
+# class ReaperCliTests(unittest.TestCase)
+craft ReaperCliTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    make package := (self["root"] / "reaper")
+    make _ := package["mkdir"]()
+    make apps := (package / "apps")
+    make _ := apps["mkdir"]()
+    make _ := (apps / "__init__.py")["write_text"]("", "utf-8")
+    make _ := (apps / "manifest.json")["write_text"]("{\"schema\":\"reaper.application-suite.v1\",\"applications\":[]}", "utf-8")
+    make _ := (package / "apps_cli.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    make _ := (self["root"] / "pyproject.toml")["write_text"]("[project]\nname='reaper'\n", "utf-8")
+    make _ := (package / "__main__.py")["write_text"]("from .cli import main\n", "utf-8")
+    make _ := (package / "cli.py")["write_text"]("if arguments and arguments[0] == \"typecheck\":\n    pass\nif arguments and arguments[0] == \"apps\":\n    pass\n", "utf-8")
+    make _ := (package / "desktop.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    make _ := (package / "typecheck.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    make target := ((self["root"] / "targets") / "duckos")
+    make _ := target["mkdir"](true)
+    make _ := (target / "boot_contract_v1.rpr")["write_text"]("emit 0\n", "utf-8")
+    # py-assign: self.source = self.root / 'app.rpr'
+    change _tmp_assign := (self["root"] / "app.rpr")
+    make _ := self["source"]["write_text"]("emit 1\n", "utf-8")
+}
+
+craft ReaperCliTests__invoke(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(list(arguments))
+    yield [result, output["getvalue"]()]
+}
+
+craft ReaperCliTests__test_reaper_status_is_machine_readable(self) {
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'status')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "status")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make payload := json["loads"](output)
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](payload["available"])
+    make _ := self["assertIn"]("native_studio", payload["capabilities"])
+    make _ := self["assertIn"]("static_typecheck", payload["capabilities"])
+}
+
+craft ReaperCliTests__test_reaper_check_returns_the_child_exit_status(self) {
+    make payload := {"ok": false, "diagnostics": [{"code": "RPR-T0004"}]}
+    make completed := subprocess["CompletedProcess"]([], 1, json["dumps"](payload), "")
+    # py-with: patch('dakos.desktop.reaper.subprocess.run', return_value=completed)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'check', str(self.source))
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "check", str(self["source"]))
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 1)
+    make _ := self["assertEqual"](json["loads"](output)["result"], payload)
+}
+
+craft ReaperCliTests__test_reaper_build_dispatches_a_bounded_native_build(self) {
+    make completed := subprocess["CompletedProcess"]([], 0, "", "")
+    # py-with: tempfile.TemporaryDirectory()
+    make output_path := str((Path(folder) / "app"))
+    # py-with: patch('duckos.desktop.reaper.subprocess.run', return_value=completed)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'build', str(self.source), '--output', output_path, '--optimization', '1')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "build", str(self["source"]), "--output", output_path, "--optimization", "1")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make payload := json["loads"](output)
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](payload["ok"])
+    make command := run["call_args"]["args"][0]
+    make _ := self["assertIn"]("--native", command)
+    make _ := self["assertIn"]("--optimization", command)
+    make _ := self["assertEqual"](command[(command["index"]("--optimization") + 1)], "1")
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft ReaperCliTests__test_reaper_target_check_runs_the_fixed_reference_and_native_fixture(self) {
+    make expected := "0\\n0\\n-2\\n-3\\n-4\\n-5\\n-6\\n-6\\n-7\\n"
+    craft fake_run(command) {
+        if (command[0] == sys["executable"]) {
+            if ("--native" in command) {
+                make _ := Path(command[(command["index"]("--native") + 1)])["write_text"]("test executable", "utf-8")
+                yield subprocess["CompletedProcess"](command, 0, "", "")
+            }
+            if ("--check" in command) {
+                yield subprocess["CompletedProcess"](command, 0, "", "")
+            }
+            yield subprocess["CompletedProcess"](command, 0, expected, "")
+        }
+        yield subprocess["CompletedProcess"](command, 0, expected, "")
+    }
+
+    # py-import: import sys
+    # py-with: patch('duckos.desktop.reaper.subprocess.run', side_effect=fake_run)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'target-check')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "target-check")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make payload := json["loads"](output)
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](payload["valid"])
+    make _ := self["assertEqual"](payload["fixtures"], 9)
+    make _ := self["assertTrue"](payload["native_program_executed"])
+    make _ := self["assertFalse"](payload["hardware_accessed"])
+}
+
+craft ReaperCliTests__test_reaper_studio_command_starts_the_native_app(self) {
+    make process := type("Process", [], {"pid": 4812})()
+    # py-with: patch('dakos.desktop.reaper.subprocess.Popen', return_value=process)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'studio')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "studio")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make payload := json["loads"](output)
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](payload["started"])
+    make _ := self["assertEqual"](payload["pid"], 4812)
+    make _ := self["assertFalse"](payload["shell"])
+}
+
+craft ReaperCliTests__test_reaper_run_forwards_limits_and_returns_program_status(self) {
+    make completed := subprocess["CompletedProcess"]([], 4, "{\"ok\": false, \"exit_code\": 4}", "")
+    make process := FakePipeProcess(completed["returncode"], (completed["stdout"] or ""), (completed["stderr"] or ""))
+    # py-with: patch('duckos.desktop.reaper.subprocess.Popen', return_value=process)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'run', str(self.source), '--steps', '700', '--heap-bytes', '4096')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "run", str(self["source"]), "--steps", "700", "--heap-bytes", "4096")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 4)
+    make _ := self["assertEqual"](json["loads"](output)["exit_code"], 4)
+    make command := run["call_args"]["args"][0]
+    make _ := self["assertEqual"](command[(command["index"]("--steps") + 1)], "700")
+    make _ := self["assertEqual"](command[(command["index"]("--heap-bytes") + 1)], "4096")
+}
+
+craft ReaperCliTests__test_reaper_native_build_is_an_explicit_output_operation(self) {
+    make _ := ((self["root"] / "reaper") / "native_compiler.py")["write_text"]("COMPILER = True\\n", "utf-8")
+    make destination := (self["root"] / "compiled-program")
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"]({"ok": true, "mode": "native", "executable": str(destination)}), "")
+    make process := FakePipeProcess(completed["returncode"], (completed["stdout"] or ""), (completed["stderr"] or ""))
+    # py-with: patch('duckos.desktop.reaper.subprocess.Popen', return_value=process)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'native', str(self.source), '--output', str(destination))
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "native", str(self["source"]), "--output", str(destination))
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](json["loads"](output)["result"]["mode"], "native")
+    make _ := self["assertIn"]("--native", run["call_args"]["args"][0])
+    make _ := self["assertIn"](str(destination), run["call_args"]["args"][0])
+}
+
+craft ReaperCliTests__test_reaper_toolchain_inventory_uses_the_upstream_read_only_module(self) {
+    make _ := ((self["root"] / "reaper") / "toolchain_inventory.py")["write_text"]("def main():\\n    pass\\n", "utf-8")
+    make completed := subprocess["CompletedProcess"]([], 0, "{\"schema\":\"reaper.toolchain-inventory.v1\",\"tools\":[]}", "")
+    make process := FakePipeProcess(completed["returncode"], (completed["stdout"] or ""), (completed["stderr"] or ""))
+    # py-with: patch('duckos.desktop.reaper.subprocess.Popen', return_value=process)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'toolchain')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "toolchain")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](json["loads"](output)["result"]["schema"], "reaper.toolchain-inventory.v1")
+    make _ := self["assertEqual"](run["call_args"]["args"][0][2], "reaper.toolchain_inventory")
+}
+
+craft ReaperCliTests__test_reaper_lsp_protocol_uses_inherited_stdio(self) {
+    make _ := ((self["root"] / "reaper") / "lsp.py")["write_text"]("def serve():\\n    pass\\n", "utf-8")
+    make completed := subprocess["CompletedProcess"]([], 0)
+    make process := FakePipeProcess(completed["returncode"], (completed["stdout"] or ""), (completed["stderr"] or ""))
+    # py-with: patch('duckos.desktop.reaper.subprocess.Popen', return_value=process)
+    # py-assign: code, output = self.invoke('reaper', '--root', str(self.root), 'lsp')
+    vary _tmp_assign := self["invoke"]("reaper", "--root", str(self["root"]), "lsp")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](output, "")
+    make _ := self["assertEqual"](run["call_args"]["args"][0], [sys["executable"], "-m", "reaper", "lsp"])
+    make _ := self["assertNotIn"]("capture_output", run["call_args"]["kwargs"])
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

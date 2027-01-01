@@ -1,0 +1,150 @@
+# Converted from Python: integrated/DAK/projects/oplague/budget_planner.py
+# Target language: Reaper (.rpr)
+
+# Offline 500 UAH budget planner for the OPlague desktop workbench.
+#
+# The monetary figures are editable estimates supplied in the accompanying article.
+# No external prices, accounts or network services are queried.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping
+make DEFAULT_AMOUNT := 500
+make MAX_AMOUNT := 1000000
+make CATEGORIES := ["food", "transport", "household", "digital", "leisure", "reserve"]
+make LABELS := {"food": "Продукты и питание", "transport": "Транспорт", "household": "Быт и здоровье", "digital": "Связь и обучение", "leisure": "Досуг и кофе", "reserve": "Резерв"}
+make SCENARIOS := {"weekly": {"food": 280, "transport": 120, "household": 0, "digital": 0, "leisure": 50, "reserve": 50}, "groceries": {"food": 500, "transport": 0, "household": 0, "digital": 0, "leisure": 0, "reserve": 0}, "transport": {"food": 0, "transport": 500, "household": 0, "digital": 0, "leisure": 0, "reserve": 0}, "coffee": {"food": 0, "transport": 0, "household": 0, "digital": 0, "leisure": 460, "reserve": 40}, "household": {"food": 0, "transport": 0, "household": 500, "digital": 0, "leisure": 0, "reserve": 0}, "learning": {"food": 0, "transport": 0, "household": 0, "digital": 500, "leisure": 0, "reserve": 0}, "reserve": {"food": 0, "transport": 0, "household": 0, "digital": 0, "leisure": 0, "reserve": 500}}
+make SCENARIO_LABELS := {"weekly": "Недельный баланс", "groceries": "Продуктовый минимум", "transport": "Транспортный запас", "coffee": "Кофе и перезагрузка", "household": "Бытовой рефилл", "learning": "Инвестиция в себя", "reserve": "Неприкосновенный резерв"}
+make PRICE_REFERENCE := [["Эспрессо", "за чашку", 46, 46], ["Гречка", "за кг", 75, 88], ["Рис", "за кг", 52, 61], ["Макароны", "за кг", 40, 43], ["Мука", "за кг", 23, 24], ["Хлеб", "за кг", 50, 68], ["Капучино или латте", "за чашку, расчётный ориентир", 64, 74], ["Батон", "за 500 г", 33, 35], ["Молоко", "за литр", 50, 54], ["Яйца", "за 10 шт.", 40, 61], ["Картофель", "за кг", 16, 24], ["Яблоки", "за кг", 35, 57], ["Курица", "за кг", 110, 116], ["Куриное филе", "за кг", 208, 220]]
+make TRANSPORT_ESTIMATES := {"Киев": {"метро/коммунальный транспорт": 30}, "Днепр": {"автобус": 23, "трамвай/троллейбус": 25, "метро": 10}, "Львов": {"электронный билет": "23–30"}}
+make PRICE_BASIS := "Все цены — ориентиры из предоставленного материала; они не являются проверенными текущими тарифами или предложениями."
+# class BudgetError(ValueError)
+# Invalid budget amount, scenario or category allocation.
+craft calculate_budget(amount, scenario, overrides) {
+    if (isinstance(amount, bool) or (not isinstance(amount, int)) or (not ((0 <= amount) and (amount <= MAX_AMOUNT)))) {
+        # py-stmt: raise BudgetError(f'Лимит должен быть целым числом от 0 до {MAX_AMOUNT} грн')
+    }
+    if (not (scenario in SCENARIOS)) {
+        # py-stmt: raise BudgetError(f'Неизвестный сценарий: {scenario}')
+    }
+    make allocations := dict(SCENARIOS[scenario])
+    if overrides {
+        each _item in overrides["items"]() {
+            if (not (category in CATEGORIES)) {
+                # py-stmt: raise BudgetError(f'Неизвестная категория: {category}')
+            }
+            if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= MAX_AMOUNT)))) {
+                # py-stmt: raise BudgetError(f'Некорректная сумма для категории {category}')
+            }
+            # py-assign: allocations[category] = value
+            vary _tmp_assign := value
+        }
+    }
+    make planned := sum(allocations["values"]())
+    make remaining := (amount - planned)
+    yield {"schema": "oplague.microbudget.v1", "currency": "UAH", "budget_uah": amount, "scenario": scenario, "scenario_label": SCENARIO_LABELS[scenario], "allocations": "[{'id': key, 'label': LABELS[key], 'amount_uah': allocations[key]} for key in CATEGORIES]", "planned_uah": planned, "remaining_uah": remaining, "over_budget_uah": max(0, (-remaining)), "within_budget": (remaining >= 0), "reference_prices": "[{'item': name, 'unit': unit, 'min_uah': low, 'max_uah': high} for name, unit, low, high in PRICE_REFERENCE]", "transport_estimates": TRANSPORT_ESTIMATES, "price_basis": PRICE_BASIS}
+}
+
+craft open_budget_planner(parent) {
+    # Open an editable Tk planner; imports Tk only when the desktop action is used.
+    # py-import: import tkinter as tk
+    # py-import: from tkinter import filedialog, messagebox, ttk
+    make window := tk["Toplevel"](parent)
+    make _ := window["title"]("OPlague — планировщик бюджета 500 грн")
+    make _ := window["geometry"]("760x690")
+    make _ := window["minsize"](620, 560)
+    make _ := window["transient"](parent)
+    make root := ttk["Frame"](window, 18)
+    make _ := root["pack"]("both", true)
+    make _ := ttk["Label"](root, "МИКРОБЮДЖЕТ · 500 UAH", ["Segoe UI", 16, "bold"])["pack"]("w")
+    make _ := ttk["Label"](root, "Выберите сценарий или измените суммы вручную. Все расчёты локальные; справочные цены редактируемы и не являются live-котировками.", 700)["pack"]("w", [6, 14])
+    make controls := ttk["Frame"](root)
+    make _ := controls["pack"]("x")
+    make amount_var := tk["StringVar"](str(DEFAULT_AMOUNT))
+    make scenario_var := tk["StringVar"]("weekly")
+    make _ := ttk["Label"](controls, "Лимит, грн")["grid"](0, 0, "w", [0, 8])
+    make amount_box := ttk["Spinbox"](controls, 0, MAX_AMOUNT, 50, amount_var, 12)
+    make _ := amount_box["grid"](0, 1, "w", [0, 20])
+    make _ := ttk["Label"](controls, "Сценарий")["grid"](0, 2, "w", [0, 8])
+    make scenario_box := ttk["Combobox"](controls, "readonly", scenario_var, 28, tuple(SCENARIO_LABELS["values"]()))
+    make _ := scenario_box["grid"](0, 3, "ew")
+    make _ := controls["columnconfigure"](3, 1)
+    make key_by_label := "{label: key for key, label in SCENARIO_LABELS.items()}"
+    make allocations := "{key: tk.StringVar(value=str(value)) for key, value in SCENARIOS['weekly'].items()}"
+    make rows := ttk["LabelFrame"](root, "Распределение по категориям", 12)
+    make _ := rows["pack"]("x", 14)
+    each _item in enumerate(CATEGORIES) {
+        make _ := ttk["Label"](rows, LABELS[key])["grid"](row_index, 0, "w", 4)
+        make spin := ttk["Spinbox"](rows, 0, MAX_AMOUNT, 10, allocations[key], 14)
+        make _ := spin["grid"](row_index, 1, "e", [12, 0], 4)
+        make _ := ttk["Label"](rows, "грн")["grid"](row_index, 2, "w", [6, 0])
+    }
+    make _ := rows["columnconfigure"](0, 1)
+    make summary := ttk["LabelFrame"](root, "Расчёт", 12)
+    make _ := summary["pack"]("x")
+    make total_var := tk["StringVar"]()
+    make status_var := tk["StringVar"]()
+    make _ := ttk["Label"](summary, total_var, ["Segoe UI", 11, "bold"])["pack"]("w")
+    make _ := ttk["Label"](summary, status_var, 690)["pack"]("w", [5, 0])
+    make reference := ttk["LabelFrame"](root, "Справочные ориентиры из статьи", 10)
+    make _ := reference["pack"]("both", true, 14)
+    make reference_text := tk["Text"](reference, 8, "word", "flat")
+    make _ := reference_text["pack"]("both", true)
+    make price_lines := "[f'{name}: {low}–{high} грн {unit}' for name, unit, low, high in PRICE_REFERENCE]"
+    make _ := price_lines["extend"](["", "Транспорт (из статьи): Киев — 30 грн; Днепр — автобус 23, трамвай/троллейбус 25, метро 10; Львов — 23–30 грн.", PRICE_BASIS])
+    make _ := reference_text["insert"]("1.0", "\n"["join"](price_lines))
+    make _ := reference_text["configure"]("disabled")
+    craft refresh() {
+        # py-try
+        make amount := int(amount_var["get"]())
+        make values := "{key: int(allocations[key].get()) for key in CATEGORIES}"
+        make result := calculate_budget(amount, key_by_label["get"](scenario_var["get"](), "weekly"), values)
+        # py-except (ValueError, BudgetError)
+        make _ := total_var["set"]("Введите целые неотрицательные суммы в допустимом диапазоне.")
+        make _ := status_var["set"]("Расчёт ожидает корректных значений.")
+        yield nothing
+        make _ := total_var["set"]("Запланировано: " ++ text(result["planned_uah"]) ++ " грн из " ++ text(result["budget_uah"]) ++ " грн")
+        if result["within_budget"] {
+            make _ := status_var["set"]("Остаток: " ++ text(result["remaining_uah"]) ++ " грн · использовано " ++ text(pick(amount, round(((result["planned_uah"] / amount) * 100), 1), 0)) ++ "%")
+        } else {
+            make _ := status_var["set"]("Превышение лимита: " ++ text(result["over_budget_uah"]) ++ " грн")
+        }
+    }
+
+    craft apply_scenario(_event) {
+        make key := key_by_label["get"](scenario_var["get"](), "weekly")
+        each _item in SCENARIOS[key]["items"]() {
+            make _ := allocations[category]["set"](str(value))
+        }
+        make _ := refresh()
+    }
+
+    make _ := scenario_box["current"](0)
+    make _ := scenario_box["bind"]("<<ComboboxSelected>>", apply_scenario)
+    make _ := amount_var["trace_add"]("write", refresh)
+    each value in allocations["values"]() {
+        make _ := value["trace_add"]("write", refresh)
+    }
+    make actions := ttk["Frame"](root)
+    make _ := actions["pack"]("x")
+    make _ := ttk["Button"](actions, "Недельный баланс", "lambda: (scenario_var.set(SCENARIO_LABELS['weekly']), apply_scenario())")["pack"]("left")
+    craft export_plan() {
+        # py-try
+        make amount := int(amount_var["get"]())
+        make values := "{key: int(allocations[key].get()) for key in CATEGORIES}"
+        make result := calculate_budget(amount, "weekly", values)
+        # py-except (ValueError, BudgetError)
+        make _ := messagebox["showerror"]("Некорректный бюджет", str(error), window)
+        yield nothing
+        make path := filedialog["asksaveasfilename"](window, "Сохранить план бюджета", ".json", [["JSON", "*.json"]])
+        if path {
+            make _ := Path(path)["write_text"]((json["dumps"](result, false, 2) + "\n"), "utf-8")
+            make _ := messagebox["showinfo"]("План сохранён", "Файл записан:\n" ++ text(path), window)
+        }
+    }
+
+    make _ := ttk["Button"](actions, "Экспорт JSON…", export_plan)["pack"]("right")
+    make _ := ttk["Button"](actions, "Закрыть", window["destroy"])["pack"]("right", 8)
+    make _ := refresh()
+    make _ := window["grab_set"]()
+}

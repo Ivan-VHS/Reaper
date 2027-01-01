@@ -1,0 +1,101 @@
+# DIND Visual Intelligence v1 — executable acceptance fixture.
+import "../src/dind_studio.rpr" as dind
+
+make project := {
+    "project_id": "visual_film_001",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "color_space": "ACEScg"
+}
+make shot := {
+    "shot_id": "shot_010",
+    "seed": 1500,
+    "prompt": "The courier stops beneath a rain-soaked street lamp and looks toward the distant signal.",
+    "negative_prompt": "flicker, identity drift"
+}
+make keyframe := {
+    "frame": 24,
+    "pose": "three-quarter turn, weight settled, shoulders relaxed",
+    "expression": "quiet alertness",
+    "frame_intent": "the instant the signal is recognized"
+}
+make character_lock := {
+    "character_id": "courier",
+    "revision": 4,
+    "lock_id": "courier@4",
+    "name": "Courier",
+    "canonical_design": "lean courier with a long charcoal coat and muted crimson scarf",
+    "face": "oval face, narrow eyes, small scar above left brow",
+    "body": "lean athletic proportions, natural shoulder width",
+    "silhouette": "high collar and long coat, satchel at left hip",
+    "costume": "charcoal coat, ivory shirt, crimson scarf",
+    "palette": "charcoal, ivory, muted crimson",
+    "invariants": ["scar stays above left brow", "scarf knot stays on right"],
+    "seed": 31
+}
+make profile := {
+    "style": "premium cinematic anime key art with clean linework and controlled cel shading",
+    "composition": "medium-wide frame, courier on left third, signal in deep background",
+    "camera": "35mm lens, eye-level camera, slow lateral tracking perspective",
+    "lighting": "cool moonlight, restrained warm street bounce, thin rim light",
+    "palette": "cool blue-gray shadows and restrained amber highlights",
+    "materials": "wet wool, brushed brass, rain-dark stone and layered fabric",
+    "mood": "noir suspense and controlled determination",
+    "render_intent": "clean production keyframe, detailed but not noisy",
+    "negative_prompt": "extra fingers, duplicate limbs, costume redesign",
+    "steps": 36,
+    "guidance_scale": 6.5,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "control_image": "",
+    "controlnet_scale": 1.0,
+    "num_images": 1
+}
+
+assert(dind["visual_intelligence_contract"]()["schema"] == "dind.visual_intelligence.contract.v1", "visual contract must be stable")
+make composed := dind["compose_visual_prompt"](shot, character_lock, profile)
+assert(composed[0] == "OK", "director brief must compile")
+assert(len(composed[1]) > 200, "prompt must carry character and camera direction")
+
+make job := dind["build_visual_keyframe_job"](
+    "visual_film_001", project, shot, keyframe, character_lock, profile, "animagine-xl", "approval_keyframe_010"
+)
+assert(job[0] == "PLAN_READY", "visual keyframe must compile to a host work order")
+assert(job[1]["job"]["execution_status"] == "HOST_ACTION_REQUIRED", "planning must not claim inference has run")
+assert(job[1]["job"]["request"]["body"]["seed"] == 1524, "seed must be deterministic per keyframe")
+assert(job[1]["asset_status"] == "GENERATED_CANDIDATE_REVIEW_REQUIRED", "generated frame must remain a candidate")
+
+make bad_report := {
+    "identity_similarity": 0.76,
+    "palette_similarity": 0.82,
+    "composition_similarity": 0.73,
+    "prompt_alignment": 0.79,
+    "anatomy_errors": 1,
+    "artifact_count": 2
+}
+make quality := dind["evaluate_visual_quality"](bad_report)
+assert(quality[0] == "REPAIR_REQUIRED", "failed visual dimensions must be detected")
+make repairs := dind["build_visual_repair_plan"]("visual_film_001", "shot_010", bad_report, "approval_repair_010")
+assert(repairs[0] == "REPAIR_PLAN_READY", "repair work orders must be approval-bound")
+assert(length(repairs[1]["repairs"]) == 6, "each failed quality dimension must be represented")
+assert(repairs[1]["max_iterations"] == 2, "repair attempts must be bounded")
+
+make good_report := {
+    "identity_similarity": 0.97,
+    "palette_similarity": 0.96,
+    "composition_similarity": 0.94,
+    "prompt_alignment": 0.95,
+    "anatomy_errors": 0,
+    "artifact_count": 0
+}
+assert(dind["evaluate_visual_quality"](good_report)[0] == "PASS_FOR_HUMAN_REVIEW", "clean art still needs a human signoff")
+
+make feedback := dind["build_visual_feedback_event"](
+    "visual_film_001", "shot_010_frame_24", "animagine-xl", 1524,
+    composed[1], "approved", 0.95, ["identity_locked", "palette_consistent"]
+)
+assert(feedback[0] == "FEEDBACK_EVENT_READY", "review feedback must be structured")
+assert(feedback[1]["automatic_training"] == false, "feedback cannot silently retrain model weights")
+
+emit "DIND_VISUAL_INTELLIGENCE_V1_OK"

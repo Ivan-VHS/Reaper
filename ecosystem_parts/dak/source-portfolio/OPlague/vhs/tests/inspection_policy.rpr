@@ -1,0 +1,29 @@
+# OPlague read-only inspection policy tests.
+import "../inspection_policy.rpr" as policy
+
+make path_ok := policy["opl_relative_path_admit"]("drivers/net.inf")
+assert(path_ok[0] == "OK", "safe relative path must be admitted")
+make parent_path := policy["opl_relative_path_admit"]("../system32/driver.inf")
+assert(parent_path[0] == "ERR" and parent_path[1] == "OPL-VHS-0003", "parent traversal must be rejected")
+make absolute_path := policy["opl_relative_path_admit"]("/etc/passwd")
+assert(absolute_path[0] == "ERR" and absolute_path[1] == "OPL-VHS-0002", "absolute path must be rejected")
+
+make limits := policy["opl_workspace_limits_validate"](4, 1048576)
+assert(limits[0] == "OK" and limits[3] == 2147483648, "documented OPL v1 limits must be preserved")
+make invalid_limits := policy["opl_workspace_limits_validate"](129, 1048576)
+assert(invalid_limits[0] == "ERR" and invalid_limits[1] == "OPL-VHS-0004", "workspace file limit must be bounded")
+
+make inspect := policy["opl_inspection_request_validate"]("inspect", "DRIVER", 4096, 4, 1048576, 0, 0)
+assert(inspect[0] == "INSPECT_PLAN_V1" and inspect[6] == "read_only_not_executed", "valid request must produce a read-only plan")
+make install := policy["opl_operation_admit"]("install")
+assert(install[0] == "DENY", "driver installation must never be admitted")
+make load := policy["opl_operation_admit"]("load")
+assert(load[0] == "DENY", "driver loading must never be admitted")
+make oversized := policy["opl_inspection_request_validate"]("inspect", "PE", 1048577, 4, 1048576, 0, 0)
+assert(oversized[0] == "ERR" and oversized[1] == "OPL-VHS-0009", "oversized artifact must fail")
+make too_many := policy["opl_inspection_request_validate"]("inspect", "DLL", 1, 1, 1024, 1, 1)
+assert(too_many[0] == "ERR" and too_many[1] == "OPL-VHS-0010", "file budget must fail closed")
+make unknown := policy["opl_operation_admit"]("self_update")
+assert(unknown[0] == "DENY" and unknown[1] == "OPL-VHS-0013", "unknown action must fail closed")
+
+emit "OPL_READ_ONLY_INSPECTION_POLICY_OK"

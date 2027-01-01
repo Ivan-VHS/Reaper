@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/__main__.py
+# Target language: Reaper (.rpr)
+
+# py-import: from duckid.cli import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

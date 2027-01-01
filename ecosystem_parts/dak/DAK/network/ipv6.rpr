@@ -1,0 +1,236 @@
+# DAK IPv6 packet and extension-header policy v1.
+# This is a bounded Reaper validator. It is not an IPv6 NIC datapath, fragment
+# reassembler, Neighbor Discovery service or routing implementation.
+export make IPV6_SCHEMA := "dak.ipv6.v1"
+export make IPV6_MAX_PAYLOAD := 65535
+export make IPV6_MAX_EXTENSIONS := 8
+export make IPV6_MAX_EXTENSION_BYTES := 2048
+
+export craft integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+export craft byte_array_valid(bytes, minimum, maximum) {
+    when kind(bytes) != "list" or size(bytes) < minimum or size(bytes) > maximum {
+        yield false
+    }
+    each octet in bytes {
+        when kind(octet) != "number" or octet % 1 != 0 or
+             octet < 0 or octet > 255 { yield false }
+    }
+    yield true
+}
+
+export craft address_valid(address) {
+    yield byte_array_valid(address, 16, 16)
+}
+
+export craft address_prefix_match(address, network, prefix_length) {
+    when not address_valid(address) or not address_valid(network) or
+         kind(prefix_length) != "number" or prefix_length % 1 != 0 or
+         prefix_length < 0 or prefix_length > 128 { yield false }
+    make full_bytes := prefix_length // 8
+    make remaining_bits := prefix_length % 8
+    each index in range(0, full_bytes) {
+        when address[index] != network[index] { yield false }
+    }
+    when remaining_bits > 0 {
+        make divisor := 2 ** (8 - remaining_bits)
+        when address[full_bytes] // divisor != network[full_bytes] // divisor {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft address_is_unspecified(address) {
+    when not address_valid(address) { yield false }
+    each octet in address {
+        when octet != 0 { yield false }
+    }
+    yield true
+}
+
+export craft address_is_multicast(address) {
+    yield address_valid(address) and address[0] == 255
+}
+
+export craft next_header_supported(next_header) {
+    yield next_header == 0 or next_header == 6 or next_header == 17 or
+        next_header == 43 or next_header == 44 or next_header == 50 or
+        next_header == 51 or next_header == 58 or next_header == 59 or
+        next_header == 60
+}
+
+# IPv6 fixed header: 40 bytes, followed by exactly the declared payload.
+export craft header_valid(packet) {
+    when not byte_array_valid(packet, 40, 65575) { yield false }
+    when packet[0] // 16 != 6 { yield false }
+    make payload_bytes := packet[4] * 256 + packet[5]
+    when payload_bytes != size(packet) - 40 { yield false }
+    when packet[7] == 0 or not next_header_supported(packet[6]) {
+        yield false
+    }
+    make source := []
+    make destination := []
+    each index in range(0, 16) {
+        change source := push(source, packet[8 + index])
+        change destination := push(destination, packet[24 + index])
+    }
+    when not address_valid(source) or not address_valid(destination) {
+        yield false
+    }
+    yield true
+}
+
+# Extension descriptor:
+# [header_type, next_header, header_bytes, routing_type, fragment_offset,
+#  more_fragments, fragment_id].
+export craft extension_valid(extension) {
+    when kind(extension) != "list" or size(extension) != 7 { yield false }
+    when kind(extension[0]) != "number" or
+         kind(extension[1]) != "number" or not next_header_supported(extension[1]) {
+        yield false
+    }
+    when kind(extension[2]) != "number" or extension[2] % 1 != 0 {
+        yield false
+    }
+    when extension[0] != 0 and extension[0] != 43 and
+         extension[0] != 44 and extension[0] != 51 and
+         extension[0] != 60 { yield false }
+    when extension[0] == 44 {
+        when extension[2] != 8 or extension[3] != -1 or
+             kind(extension[4]) != "number" or extension[4] < 0 or
+             extension[4] > 8191 or kind(extension[5]) != "boolean" or
+             kind(extension[6]) != "number" or extension[6] < 0 or
+             extension[6] > 4294967295 { yield false }
+        yield true
+    }
+    when extension[0] == 43 {
+        when extension[2] < 8 or extension[2] % 8 != 0 or
+             kind(extension[3]) != "number" or extension[3] < 1 or
+             extension[3] > 255 { yield false }
+        yield extension[4] == -1 and extension[5] == false and extension[6] == -1
+    }
+    when extension[0] == 51 {
+        when extension[2] < 12 or extension[2] % 4 != 0 { yield false }
+        yield extension[3] == -1 and extension[4] == -1 and
+            extension[5] == false and extension[6] == -1
+    }
+    when extension[0] == 0 or extension[0] == 60 {
+        when extension[2] < 8 or extension[2] % 8 != 0 { yield false }
+        yield extension[3] == -1 and extension[4] == -1 and
+            extension[5] == false and extension[6] == -1
+    }
+    yield false
+}
+
+export craft extension_chain_valid(extensions, payload_bytes, final_protocol) {
+    when kind(extensions) != "list" or size(extensions) > IPV6_MAX_EXTENSIONS {
+        yield false
+    }
+    when not integer_in_range(payload_bytes, 0, IPV6_MAX_PAYLOAD) or
+         not next_header_supported(final_protocol) { yield false }
+    vary total_bytes := 0
+    vary fragment_count := 0
+    vary routing_count := 0
+    vary index := 0
+    each extension in extensions {
+        when not extension_valid(extension) { yield false }
+        when extension[0] == 0 and index != 0 { yield false }
+        when extension[0] == 43 {
+            change routing_count := routing_count + 1
+            when routing_count > 1 { yield false }
+        }
+        when extension[0] == 44 {
+            change fragment_count := fragment_count + 1
+            when fragment_count > 1 { yield false }
+        }
+        change total_bytes := total_bytes + extension[2]
+        when total_bytes > IPV6_MAX_EXTENSION_BYTES or total_bytes > payload_bytes {
+            yield false
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft header_chain_valid(packet, extensions, final_protocol) {
+    when not header_valid(packet) or
+         not extension_chain_valid(extensions,
+             packet[4] * 256 + packet[5], final_protocol) { yield false }
+    when size(extensions) == 0 {
+        yield packet[6] == final_protocol
+    }
+    when packet[6] != extensions[0][0] { yield false }
+    each index in range(0, size(extensions)) {
+        when index + 1 < size(extensions) {
+            when extensions[index][1] != extensions[index + 1][0] {
+                yield false
+            }
+        } otherwise {
+            when extensions[index][1] != final_protocol { yield false }
+        }
+    }
+    yield true
+}
+
+export craft fragment_decision(extension) {
+    when not extension_valid(extension) or extension[0] != 44 {
+        yield "deny-invalid-fragment-header"
+    }
+    when extension[4] == 0 and not extension[5] {
+        yield "atomic-fragment-may-enter-transport"
+    }
+    when extension[4] != 0 {
+        yield "reassemble-before-transport"
+    }
+    yield "queue-bounded-fragment-reassembly"
+}
+
+export craft transport_admission(packet, extensions, final_protocol) {
+    when not header_valid(packet) { yield "deny-invalid-ipv6-header" }
+    when not header_chain_valid(packet, extensions, final_protocol) {
+        yield "deny-invalid-extension-chain"
+    }
+    when final_protocol == 6 { yield "tcp-v6-candidate-requires-checksum-and-state-validation" }
+    when final_protocol == 17 { yield "udp-v6-candidate-requires-mandatory-checksum-validation" }
+    when final_protocol == 58 { yield "icmpv6-control-plane-policy-required" }
+    when final_protocol == 50 { yield "esp-is-opaque-to-transport-parser" }
+    when final_protocol == 59 { yield "no-next-header" }
+    yield "extension-or-transport-not-qualified"
+}
+
+export craft fold_checksum(sum) {
+    when kind(sum) != "number" or sum < 0 { yield -1 }
+    loop while sum > 65535 {
+        change sum := (sum % 65536) + (sum // 65536)
+    }
+    yield sum
+}
+
+export craft tcp_checksum_valid(source, destination, segment) {
+    when not address_valid(source) or not address_valid(destination) or
+         not byte_array_valid(segment, 20, IPV6_MAX_PAYLOAD) { yield false }
+    make length := size(segment)
+    vary sum := 0
+    each index in range(0, 8) {
+        make source_word := source[index * 2] * 256 + source[index * 2 + 1]
+        make destination_word := destination[index * 2] * 256 + destination[index * 2 + 1]
+        change sum := fold_checksum(sum + source_word)
+        change sum := fold_checksum(sum + destination_word)
+    }
+    # IPv6 pseudo-header: 32-bit upper-layer length, three zero bytes, next-header TCP.
+    change sum := fold_checksum(sum + (length // 65536))
+    change sum := fold_checksum(sum + (length % 65536))
+    change sum := fold_checksum(sum + 6)
+    each index in range(0, length // 2) {
+        make word := segment[index * 2] * 256 + segment[index * 2 + 1]
+        change sum := fold_checksum(sum + word)
+    }
+    when length % 2 == 1 {
+        change sum := fold_checksum(sum + segment[length - 1] * 256)
+    }
+    yield sum == 65535
+}

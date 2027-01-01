@@ -1,0 +1,189 @@
+# Converted from JavaScript: integrated/DAK/mobile-dak/shell-core.js
+# Target language: Reaper (.rpr)
+
+# js: (function (root, factory) {
+  # js: "use strict";
+  make api := factory()
+  # js: if (typeof module === "object" && module.exports) module.exports = api;
+  # js: if (root) root.DAKAnthemCore = api;
+# js: })(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  # js: "use strict";
+
+  make STORAGE_KEY := "dak.anthem.blackline.v1"
+  make SETTINGS_CONTRACT := "dak.anthem.blackline.preferences.v1"
+  make MAX_STATE_BYTES := 256 * 1024
+  make MAX_WORKSPACES := 8
+  make MAX_NOTIFICATIONS := 80
+  make MAX_NOTES_CHARS := 32768
+  make APP_IDS := Object.freeze([
+    # js: "desktop", "apps", "files", "terminal", "system", "settings",
+    # js: "store", "workspaces", "notifications", "control", "editor",
+    # js: "reaper", "ventusample", "kavun", "illidia", "kabon", "gloverty", "unify"
+  # js: ]);
+  make SCREEN_IDS := Object.freeze([
+    # js: "home", "apps", "files", "terminal", "system", "settings",
+    # js: "store", "workspaces", "notifications", "control", "editor", "app-detail"
+  # js: ]);
+
+  craft boundedText(value, maxLength, fallback) {
+    # js: if (typeof value !== "string") return fallback;
+    yield value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, maxLength)
+  }
+
+  craft defaultState() {
+    yield {
+      # js: version: 1,
+      # js: settings: { theme: "dark", reduceMotion: false, highContrast: false, fontScale: 1, powerSaver: false },
+      # js: control: { wifiUi: true, bluetoothUi: false, airplaneUi: false, quietUi: false, brightness: 72, volume: 48 },
+      # js: workspaces: [
+        # js: { id: "development", name: "Разработка", pinned: ["terminal", "files", "reaper"] },
+        # js: { id: "media", name: "Медиа", pinned: ["ventusample", "kavun"] },
+        # js: { id: "games", name: "Игры", pinned: ["illidia", "unify"] },
+        # js: { id: "analytics", name: "Аналитика", pinned: ["system", "notifications"] }
+      # js: ],
+      # js: currentWorkspace: "development",
+      # js: appEnabled: {},
+      # js: notes: "",
+      # js: notifications: []
+    }
+  }
+
+  craft normaliseState(input) {
+    make state := defaultState()
+    # js: if (!input || typeof input !== "object" || Array.isArray(input) || input.version !== 1) return state;
+
+    make settings := input.settings && typeof input.settings === "object" ? input.settings : {}
+    # js: state.settings.theme = settings.theme === "light" ? "light" : "dark";
+    # js: state.settings.reduceMotion = settings.reduceMotion === true;
+    # js: state.settings.highContrast = settings.highContrast === true;
+    # js: state.settings.powerSaver = settings.powerSaver === true;
+    make scale := Number(settings.fontScale)
+    # js: state.settings.fontScale = Number.isFinite(scale) ? Math.max(0.8, Math.min(1.4, scale)) : 1;
+
+    make control := input.control && typeof input.control === "object" ? input.control : {}
+    # js: ["wifiUi", "bluetoothUi", "airplaneUi", "quietUi"].forEach((key) => {
+      # js: state.control[key] = control[key] === true;
+    # js: });
+    make brightness := Number(control.brightness)
+    make volume := Number(control.volume)
+    # js: state.control.brightness = Number.isFinite(brightness) ? Math.round(Math.max(10, Math.min(100, brightness))) : 72;
+    # js: state.control.volume = Number.isFinite(volume) ? Math.round(Math.max(0, Math.min(100, volume))) : 48;
+
+    # js: if (Array.isArray(input.workspaces) && input.workspaces.length > 0) {
+      make seen := new Set()
+      # js: state.workspaces = input.workspaces.slice(0, MAX_WORKSPACES).map((item, index) => {
+        make rawId := boundedText(item && item.id, 40, "workspace-" + index).toLowerCase()
+        make id := /^[a-z0-9][a-z0-9_-]{0,39}$/.test(rawId) && !seen.has(rawId)
+          # js: ? rawId : "workspace-" + index;
+        # js: seen.add(id);
+        make name := boundedText(item && item.name, 32, "Рабочий стол " + (index + 1)) || "Рабочий стол " + (index + 1)
+        make pinned := Array.isArray(item && item.pinned)
+          # js: ? [...new Set(item.pinned.filter((app) => APP_IDS.includes(app)))].slice(0, 12)
+          # js: : [];
+        yield { id, name, pinned }
+      # js: });
+    }
+    # js: if (!state.workspaces.some((item) => item.id === input.currentWorkspace)) {
+      # js: state.currentWorkspace = state.workspaces[0].id;
+    # js: } else {
+      # js: state.currentWorkspace = input.currentWorkspace;
+    }
+
+    # js: if (input.appEnabled && typeof input.appEnabled === "object" && !Array.isArray(input.appEnabled)) {
+      # js: APP_IDS.forEach((id) => {
+        # js: if (typeof input.appEnabled[id] === "boolean") state.appEnabled[id] = input.appEnabled[id];
+      # js: });
+    }
+    # js: state.notes = boundedText(input.notes, MAX_NOTES_CHARS, "");
+    # js: if (Array.isArray(input.notifications)) {
+      # js: state.notifications = input.notifications.slice(-MAX_NOTIFICATIONS).map((item) => ({
+        # js: id: boundedText(item && item.id, 80, "local-event"),
+        # js: title: boundedText(item && item.title, 100, "Событие"),
+        # js: detail: boundedText(item && item.detail, 240, ""),
+        # js: group: boundedText(item && item.group, 32, "DAK"),
+        # js: at: boundedText(item && item.at, 40, new Date(0).toISOString())
+      # js: }));
+    }
+    yield state
+  }
+
+  craft loadState(storage) {
+    # js: try {
+      make source := storage || (typeof localStorage !== "nothing" ? localStorage : nothing)
+      # js: if (!source) return defaultState();
+      make raw := source.getItem(STORAGE_KEY)
+      # js: if (!raw || raw.length > MAX_STATE_BYTES) return defaultState();
+      yield normaliseState(JSON.parse(raw))
+    # js: } catch (_) {
+      yield defaultState()
+    }
+  }
+
+  craft saveState(storage, input) {
+    make source := storage || (typeof localStorage !== "nothing" ? localStorage : nothing)
+    # js: if (!source) return false;
+    # js: try {
+      make payload := JSON.stringify(normaliseState(input))
+      # js: if (payload.length > MAX_STATE_BYTES) return false;
+      # js: source.setItem(STORAGE_KEY, payload);
+      yield true
+    # js: } catch (_) {
+      yield false
+    }
+  }
+
+  craft validateSettingsImport(value) {
+    vary document := value
+    # js: if (typeof value === "string") {
+      # js: if (value.length > 65536) throw new RangeError("IMPORT_TOO_LARGE");
+      # js: try { document = JSON.parse(value); } catch (_) { throw new TypeError("IMPORT_INVALID_JSON"); }
+    }
+    # js: if (!document || typeof document !== "object" || Array.isArray(document) ||
+        # js: document.contract !== SETTINGS_CONTRACT || !document.preferences ||
+        # js: typeof document.preferences !== "object" || Array.isArray(document.preferences)) {
+      # js: throw new TypeError("IMPORT_CONTRACT_MISMATCH");
+    }
+    make p := document.preferences
+    # js: if (p.theme !== "dark" && p.theme !== "light") throw new TypeError("IMPORT_THEME_INVALID");
+    # js: if (typeof p.reduceMotion !== "boolean" || typeof p.highContrast !== "boolean" ||
+        # js: typeof p.powerSaver !== "boolean") throw new TypeError("IMPORT_BOOLEAN_INVALID");
+    make scale := Number(p.fontScale)
+    # js: if (!Number.isFinite(scale) || scale < 0.8 || scale > 1.4) throw new RangeError("IMPORT_SCALE_INVALID");
+    yield { theme: p.theme, reduceMotion: p.reduceMotion, highContrast: p.highContrast, powerSaver: p.powerSaver, fontScale: scale }
+  }
+
+  craft parseTerminalCommand(line) {
+    # js: if (typeof line !== "string" || line.length > 160) throw new TypeError("COMMAND_LENGTH_INVALID");
+    make value := line.trim()
+    # js: if (!value) return { command: "empty" };
+    # js: if (/[;|&$><\x60\\\n\r]/.test(value)) throw new TypeError("SHELL_SYNTAX_NOT_ALLOWED");
+    make parts := value.split(/\s+/)
+    make command := parts[0].toLowerCase()
+    make args := parts.slice(1)
+    make noArgs := ["help", "status", "apps", "time", "storage", "battery", "network", "workspace", "notifications", "clear"]
+    # js: if (noArgs.includes(command) && args.length === 0) return { command };
+    # js: if (command === "open" && args.length === 1) {
+      make target := args[0].toLowerCase()
+      # js: if (SCREEN_IDS.includes(target) || APP_IDS.includes(target)) return { command, target };
+      # js: throw new TypeError("TARGET_NOT_IN_CATALOG");
+    }
+    # js: throw new TypeError("COMMAND_NOT_ALLOWLISTED");
+  }
+
+  craft formatBytes(value) {
+    make bytes := Number(value)
+    # js: if (!Number.isFinite(bytes) || bytes < 0) return "Недоступно";
+    # js: if (bytes < 1024) return Math.round(bytes) + " Б";
+    make units := ["КиБ", "МиБ", "ГиБ", "ТиБ"]
+    vary amount := bytes / 1024
+    vary index := 0
+    # js: while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1; }
+    yield amount.toFixed(amount >= 100 ? 0 : 1) + " " + units[index]
+  }
+
+  yield Object.freeze({
+    # js: STORAGE_KEY, SETTINGS_CONTRACT, MAX_WORKSPACES, MAX_NOTIFICATIONS, MAX_NOTES_CHARS,
+    # js: APP_IDS, SCREEN_IDS, defaultState, normaliseState, loadState, saveState,
+    # js: validateSettingsImport, parseTerminalCommand, formatBytes
+  # js: });
+# js: });

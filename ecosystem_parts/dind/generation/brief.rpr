@@ -1,0 +1,58 @@
+import "../core/limits.rpr" as limits
+import "../timeline/timebase.rpr" as timebase
+
+# Video brief v1:
+# [schema, id, prompt, negative, content_profile, input_mode, duration_frames,
+#  fps_num, fps_den, width, height, aspect_ratio, quality, audio_mode, seed, references].
+
+export craft content_profile_valid(profile) {
+    yield profile == "anime" or profile == "narrative-film" or profile == "documentary" or profile == "commercial" or profile == "music-video" or profile == "game-trailer" or profile == "social-video" or profile == "tutorial" or profile == "motion-design" or profile == "animation" or profile == "experimental"
+}
+
+export craft input_mode_valid(mode) {
+    yield mode == "text-to-video" or mode == "image-to-video" or mode == "video-to-video" or mode == "reference-guided" or mode == "script-to-video" or mode == "frame-animation" or mode == "keyframe-animation"
+}
+
+export craft aspect_ratio_valid(ratio) {
+    yield ratio == "16:9" or ratio == "9:16" or ratio == "1:1" or ratio == "4:3" or ratio == "3:2" or ratio == "21:9" or ratio == "2.39:1" or ratio == "custom"
+}
+
+export craft quality_valid(quality) {
+    yield quality == "draft" or quality == "standard" or quality == "high" or quality == "cinema" or quality == "master"
+}
+
+export craft audio_mode_valid(mode) {
+    yield mode == "none" or mode == "voiceover" or mode == "music" or mode == "full"
+}
+
+export craft video_brief_valid(brief) {
+    when kind(brief) != "list" or size(brief) != 16 { yield false }
+    when brief[0] != "dind.video-brief.v1" { yield false }
+    when kind(brief[1]) != "text" or size(trim(brief[1])) == 0 { yield false }
+    when kind(brief[2]) != "text" or size(trim(brief[2])) == 0 or size(brief[2]) > limits.max_generation_prompt() { yield false }
+    when kind(brief[3]) != "text" or size(brief[3]) > limits.max_generation_prompt() { yield false }
+    when not content_profile_valid(brief[4]) or not input_mode_valid(brief[5]) { yield false }
+    when not limits.integer_in_range(brief[6], 1, 86400) { yield false }
+    when not timebase.timebase_valid(brief[7], brief[8]) { yield false }
+    when not limits.integer_in_range(brief[9], 16, limits.max_project_width()) { yield false }
+    when not limits.integer_in_range(brief[10], 16, limits.max_project_height()) { yield false }
+    when kind(brief[11]) != "text" or not aspect_ratio_valid(brief[11]) { yield false }
+    when kind(brief[12]) != "text" or not quality_valid(brief[12]) { yield false }
+    when kind(brief[13]) != "text" or not audio_mode_valid(brief[13]) { yield false }
+    when not limits.integer_in_range(brief[14], 0, 4294967295) { yield false }
+    when kind(brief[15]) != "list" { yield false }
+    each reference_id in brief[15] {
+        when kind(reference_id) != "text" or size(trim(reference_id)) == 0 { yield false }
+    }
+    when brief[5] != "text-to-video" and len(brief[15]) == 0 { yield false }
+    yield true
+}
+
+export craft video_brief_state() {
+    yield ["contract-ready", "Prompt and delivery brief validation is implemented; model execution requires a qualified provider host."]
+}
+
+export craft duration_seconds(brief) {
+    when not video_brief_valid(brief) { yield -1 }
+    yield (brief[6] * brief[8]) / brief[7]
+}

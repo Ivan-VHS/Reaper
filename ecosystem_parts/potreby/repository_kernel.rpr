@@ -1,0 +1,134 @@
+# Potreby — Repository Kernel
+# Canonical Reaper (.rpr) contract for project identity, invariants and evidence.
+# This source is intentionally declarative; it does not replace the repository runtime.
+# The matrix is a normative incidence tensor, not a benchmark or runtime measurement.
+
+export craft repository_identity() {
+    yield {
+        "schema": "ivhs.repository.identity.v1",
+        "repository": "Ivan-VHS/Potreby",
+        "product": "Potreby",
+        "title": "Native C++20 Fighting Game",
+        "mission": "Preserve a deterministic round-based fighting game with a fixed eight-cell tactical plan and native presentation hosts.",
+        "primary_runtime": "C++20 game engine with platform-specific Win32/GDI+ and Linux/X11 hosts; this Reaper module is a game-rule and evidence contract only.",
+        "domain": "fighter roster, eight-slot planning, Hand/Foot/Guard actions, deterministic round simulation and asset manifests",
+        "contract_language": "Reaper",
+        "source_extension": ".rpr",
+        "source_status": "declarative-contract",
+        "runtime_integration": "not-asserted"
+    }
+}
+
+export craft kernel_axioms() {
+    yield [
+        ["A1", "Each player commits exactly eight ordered action cells before a round resolves."],
+        ["A2", "Every cell is exactly one of Hand, Foot or Guard; no real-time movement model replaces this rule."],
+        ["A3", "The locked plans resolve through the deterministic round simulation; presentation timing does not alter game rules."],
+        ["A4", "Roster and animation completeness claims are bounded by validated data and asset manifests."]
+    ]
+}
+
+export craft repository_tensor() {
+    yield {
+        "schema": "ivhs.repository.evidence-tensor.v1",
+        "name": "invariant_evidence_incidence",
+        "rank": 2,
+        "shape": [4, 4],
+        "element_type": "binary",
+        "layout": "row-major",
+        "axes": {
+            "rows": ["plans_have_exactly_eight_slots", "actions_are_hand_foot_or_guard", "round_resolution_is_deterministic", "asset_completeness_is_evidence_based"],
+            "columns": ["game_rule_contract", "simulation_test", "replay_or_state_digest", "asset_manifest"]
+        },
+        "value_domain": [0, 1],
+        "value_semantics": "1 means the evidence dimension is mandatory for the row invariant; 0 means it is not mandatory for that row. These are contract flags, not quality scores.",
+        "values": [
+            [1, 1, 0, 0],
+            [1, 1, 0, 0],
+            [1, 1, 1, 0],
+            [1, 0, 1, 1]
+        ]
+    }
+}
+
+export craft tensor_shape_is_valid() {
+    make tensor := repository_tensor()
+    make values := tensor["values"]
+    yield tensor["rank"] == 2
+        and size(values) == tensor["shape"][0]
+        and size(values[0]) == tensor["shape"][1]
+        and size(values[1]) == tensor["shape"][1]
+        and size(values[2]) == tensor["shape"][1]
+        and size(values[3]) == tensor["shape"][1]
+}
+
+export craft tensor_required_evidence_count() {
+    make tensor := repository_tensor()
+    make values := tensor["values"]
+    vary count := 0
+    each row in values {
+        change count := count + (row :: sum())
+    }
+    yield count
+}
+
+export craft repository_patriotism() {
+    yield {
+        "name": "repository_patriotism",
+        "definition": "Disciplined stewardship of this repository's mission, source ownership, invariants, provenance and users.",
+        "duties": [
+        "Protect the canonical eight-slot Hand / Foot / Guard planning mechanic.",
+        "Keep gameplay state deterministic and independent of wall-clock presentation.",
+        "Preserve versioned roster, arena, sprite and release-manifest identities.",
+        "Report missing animation coverage honestly and use the documented fallbacks."
+        ],
+        "anti_dogma": "Criticism, counterexamples and honest defect reports are acts of stewardship. Loyalty never requires defending a defect or hiding uncertainty.",
+        "reject": [
+        "Real-time WASD or manual combat replacing the round planner",
+        "An unbounded roster or action vocabulary",
+        "Claims of complete animation without asset validation"
+        ]
+    }
+}
+
+export craft academic_method() {
+    yield {
+        "standard": "explicit-assumptions-and-reproducible-evidence",
+        "protocol": [
+            ["definition", "Define terms, scope, units and boundaries before making a claim."],
+            ["assumptions", "List assumptions and identify which conclusions depend on them."],
+            ["model", "State the model, representation, algorithm and applicable domain."],
+            ["verification", "Separate syntax checks, tests, finite verification, proof and empirical observation."],
+            ["falsification", "Record counterexamples, failure conditions and observations that would disconfirm the claim."],
+            ["reproducibility", "Record input identity, version, method, environment and expected result."],
+            ["limitations", "State unsupported cases, unresolved uncertainty and maturity explicitly."]
+        ],
+        "epistemic_rule": "A test is not a proof; a benchmark is not a universal theorem; a specification is not runtime evidence."
+    }
+}
+
+export craft validate_repository_kernel() {
+    make tensor_ok := tensor_shape_is_valid()
+    make relation_count := tensor_required_evidence_count()
+    make axioms := kernel_axioms()
+    make patriotism := repository_patriotism()
+    make duties := patriotism["duties"]
+    yield tensor_ok and relation_count > 0 and size(axioms) == 4 and size(duties) >= 3
+}
+
+export craft repository_kernel() {
+    yield {
+        "schema": "ivhs.repository.kernel.v1",
+        "identity": repository_identity(),
+        "axioms": kernel_axioms(),
+        "tensor": repository_tensor(),
+        "patriotism": repository_patriotism(),
+        "academic_method": academic_method(),
+        "static_validation": {
+            "shape_valid": tensor_shape_is_valid(),
+            "required_evidence_relations": tensor_required_evidence_count(),
+            "kernel_valid": validate_repository_kernel()
+        },
+        "execution_boundary": "source-contract-only; repository runtime integration requires its own adapter and tests"
+    }
+}

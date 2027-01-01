@@ -1,0 +1,103 @@
+# Converted from Python: integrated/Reaper/reaper/apps/bf_vm.py
+# Target language: Reaper (.rpr)
+
+# Execute the eight Brainfuck instructions in a bounded 8-bit tape VM.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_integer, require_text
+make _COMMANDS := set("><+-.,[]")
+craft _jumps(program) {
+    make stack := []
+    make result := {}
+    each _item in enumerate(program) {
+        if (command == "[") {
+            make _ := stack["append"](index)
+        } else {
+            if (command == "]") {
+                if (not stack) {
+                    # py-stmt: raise ApplicationInputError(f'unmatched closing bracket at instruction {index}')
+                }
+                make opening := stack["pop"]()
+                # py-assign: result[opening] = index
+                vary _tmp_assign := index
+                # py-assign: result[index] = opening
+                vary _tmp_assign := opening
+            }
+        }
+    }
+    if stack {
+        # py-stmt: raise ApplicationInputError(f'unmatched opening bracket at instruction {stack[-1]}')
+    }
+    yield result
+}
+
+craft run(payload) {
+    make source := require_text(payload["get"]("code"), "code", true)
+    make program := ""["join"]("(character for character in source if character in _COMMANDS)")
+    make input_text := payload["get"]("input", "")
+    if (not isinstance(input_text, str)) {
+        # py-stmt: raise ApplicationInputError('input must be text')
+    }
+    make tape_size := require_integer(payload["get"]("tape_size", 256), "tape_size", 1, 65536)
+    make max_steps := require_integer(payload["get"]("max_steps", 1000000), "max_steps", 1, 10000000)
+    make jumps := _jumps(program)
+    make tape := ([0] * tape_size)
+    vary pointer := 0
+    vary pc := 0
+    vary steps := 0
+    vary input_index := 0
+    make output := []
+    while (pc < len(program)) {
+        change steps := (steps + 1)
+        if (steps > max_steps) {
+            # py-stmt: raise ApplicationInputError(f'step_limit_exceeded: {max_steps}')
+        }
+        make command := program[pc]
+        if (command == ">") {
+            change pointer := (pointer + 1)
+            if (pointer >= tape_size) {
+                # py-stmt: raise ApplicationInputError('tape_pointer_overflow')
+            }
+        } else {
+            if (command == "<") {
+                change pointer := (pointer - 1)
+                if (pointer < 0) {
+                    # py-stmt: raise ApplicationInputError('tape_pointer_underflow')
+                }
+            } else {
+                if (command == "+") {
+                    # py-assign: tape[pointer] = tape[pointer] + 1 & 255
+                    vary _tmp_assign := bin_op("BitAnd", (tape[pointer] + 1), 255)
+                } else {
+                    if (command == "-") {
+                        # py-assign: tape[pointer] = tape[pointer] - 1 & 255
+                        vary _tmp_assign := bin_op("BitAnd", (tape[pointer] - 1), 255)
+                    } else {
+                        if (command == ".") {
+                            if (len(output) >= 1000000) {
+                                # py-stmt: raise ApplicationInputError('output_limit_exceeded')
+                            }
+                            make _ := output["append"](chr(tape[pointer]))
+                        } else {
+                            if (command == ",") {
+                                # py-assign: tape[pointer] = ord(input_text[input_index]) & 255 if input_index < len(input_text) else 0
+                                vary _tmp_assign := pick((input_index < len(input_text)), bin_op("BitAnd", ord(input_text[input_index]), 255), 0)
+                                change input_index := (input_index + 1)
+                            } else {
+                                if ((command == "[") and (tape[pointer] == 0)) {
+                                    change pc := jumps[pc]
+                                } else {
+                                    if ((command == "]") and (tape[pointer] != 0)) {
+                                        change pc := jumps[pc]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        change pc := (pc + 1)
+    }
+    yield {"output": ""["join"](output), "instructions": len(program), "steps": steps, "final_pointer": pointer, "tape_prefix": tape[slice_range(0, min(16, tape_size))]}
+}

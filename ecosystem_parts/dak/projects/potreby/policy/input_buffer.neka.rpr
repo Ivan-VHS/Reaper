@@ -1,0 +1,12 @@
+# Reaper multi-level extension synthesis v1 artifact; edit the source modules, not this file.
+# Composite extension: .neka = .ne + .ka
+# Source modules are imported in isolated namespaces; edit the source modules, not this file.
+import "input_buffer_count_gate.ne.rpr" as __ext_6208d2c644
+import "input_buffer_admit.ne.rpr" as __ext_d8dd867701
+
+export craft input_buffer_neka(input) {
+    vary __ne_current := input
+    change __ne_current := __ext_6208d2c644["input_buffer_count_gate"](__ne_current)
+    change __ne_current := __ext_d8dd867701["input_buffer_admit"](__ne_current)
+    yield __ne_current
+}

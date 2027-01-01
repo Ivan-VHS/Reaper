@@ -1,0 +1,177 @@
+# POTREBY — expanded 15-fighter combat content tables.
+# Reaper implemented-v1 syntax only. Positional fighter IDs are stable and match data/fighters.v1.json.
+
+export craft fighter_definitions() {
+    yield [
+        [1, "Иван", "ivan", 1000, 100, 8, 92, 100, 42, "Yellow Line"],
+        [2, "Мора", "mora", 960, 110, 9, 86, 98, 46, "Violet Shift"],
+        [3, "Курт", "kurt", 940, 96, 8, 88, 92, 48, "Glass Break"],
+        [4, "Вита", "vita", 980, 108, 8, 89, 95, 45, "Blue Sentinel"],
+        [5, "Р-01", "r01", 1080, 120, 4, 98, 110, 56, "Iron Pulse"],
+        [6, "Блоп", "blop", 1030, 112, 5, 95, 102, 50, "Gold Rush"],
+        [7, "Тень", "shadow", 930, 90, 10, 90, 86, 52, "Void Step"],
+        [8, "Скеч", "skech", 1010, 105, 5, 88, 108, 49, "Ink Trap"],
+        [9, "Вера", "vera", 970, 105, 8, 91, 105, 45, "Clean Answer"],
+        [10, "Лея", "leya", 945, 108, 10, 82, 88, 50, "Sidewind"],
+        [11, "Марта", "marta", 950, 100, 8, 93, 92, 44, "Red Circuit"],
+        [12, "Ника", "nika", 980, 105, 9, 90, 94, 46, "Silent Edge"],
+        [13, "Борис", "boris", 1080, 120, 5, 100, 108, 54, "Last Sip"],
+        [14, "Макс", "max", 930, 95, 10, 94, 88, 47, "Pink Mirage"],
+        [15, "Щербатый", "shcherbaty", 980, 104, 8, 88, 94, 48, "Плод упущения"],
+        [16, "Кайро", "kairo", 980, 104, 8, 88, 96, 46, "FLOW BREAK"],
+        [17, "Сури", "suri", 970, 108, 8, 83, 109, 47, "OPEN HORIZON"],
+        [18, "Рифф", "riff", 940, 96, 10, 91, 86, 48, "OFFBEAT OVERDRIVE"],
+        [19, "Бракка", "brakka", 1060, 118, 5, 100, 92, 55, "EMBER LOCK"],
+        [20, "Мастер Ро", "masterro", 1000, 112, 6, 86, 112, 49, "STILL WATER"],
+        [21, "Веспер", "vesper", 935, 102, 9, 87, 88, 50, "DARK TIDE"],
+        [22, "Райот", "riot", 950, 100, 9, 92, 89, 48, "STATIC RIOT"],
+        [23, "Квилл", "quill", 990, 110, 6, 84, 108, 50, "INK VECTOR"],
+        [24, "Рэндзи", "renji", 990, 108, 7, 94, 99, 50, "FIVE CUTS"],
+        [25, "Титан", "titan", 1100, 120, 4, 99, 115, 56, "LOAD BEARING"],
+        [26, "Зури", "zuri", 950, 104, 10, 86, 87, 48, "CROSSWIND"],
+        [27, "Восс", "voss", 970, 106, 7, 90, 102, 48, "COLD READ"],
+        [28, "Пип", "pip", 920, 92, 10, 86, 84, 46, "BUTTON BREAK"],
+        [29, "Сефу", "sefu", 1020, 116, 6, 85, 106, 52, "CALM BREATH"],
+        [30, "Рейз", "raze", 990, 104, 8, 96, 93, 51, "LOCK CRACK"]
+    ]
+}
+
+export craft fighter_definition(fighter_id) {
+    each fighter in fighter_definitions() {
+        when fighter[0] == fighter_id {
+            yield fighter
+        }
+    }
+    yield []
+}
+
+export craft fighter_special(archetype) {
+    each fighter in fighter_definitions() {
+        when fighter[2] == archetype {
+            yield fighter[9]
+        }
+    }
+    yield "Signature Strike"
+}
+
+# Stats: [health, stamina, movement_speed, power, guard, special_meter_cost]
+export craft fighter_stats(archetype) {
+    each fighter in fighter_definitions() {
+        when fighter[2] == archetype {
+            yield [fighter[3], fighter[4], fighter[5], fighter[6], fighter[7], fighter[8]]
+        }
+    }
+    yield []
+}
+
+# Move row: [button, name, startup, active, recovery, damage,
+#            hitstun, blockstun, range, stamina_cost, meter_cost,
+#            knockback, guard_break]
+export craft move_definition(archetype, button) {
+    make stats := fighter_stats(archetype)
+    assert((stats :: size()) == 6, "unknown fighter archetype")
+    make power := stats[3]
+
+    when button == 1 {
+        yield [1, "Джеб", 5, 2, 11, 36 + (power * 18) // 100, 12, 7, 76, 6, 0, 12, false]
+    }
+
+    when button == 2 {
+        yield [2, "Тяжёлый удар", 11, 3, 19, 62 + (power * 28) // 100, 20, 11, 106, 15, 0, 26, false]
+    }
+
+    when button == 3 {
+        when archetype == "ivan" {
+            yield [3, fighter_special(archetype), 9, 5, 25, 104, 30, 12, 174, 16, stats[5], 34, false]
+        }
+        when archetype == "mora" {
+            yield [3, fighter_special(archetype), 7, 5, 24, 88, 27, 10, 186, 13, stats[5], 42, false]
+        }
+        when archetype == "shcherbaty" {
+            # Lost Fruit: guard-break; successful contact steals up to eight meter.
+            yield [3, fighter_special(archetype), 10, 4, 27, 138, 28, 0, 170, 18, stats[5], 34, true]
+        }
+        when archetype == "kairo" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 123, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "suri" {
+            yield [3, fighter_special(archetype), 9, 4, 24, 125, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "riff" {
+            yield [3, fighter_special(archetype), 7, 4, 26, 130, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "brakka" {
+            yield [3, fighter_special(archetype), 12, 4, 26, 140, 26, 10, 166, 18, stats[5], 30, false]
+        }
+        when archetype == "masterro" {
+            yield [3, fighter_special(archetype), 9, 4, 24, 126, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "vesper" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 128, 26, 10, 190, 18, stats[5], 30, false]
+        }
+        when archetype == "riot" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 130, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "quill" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 121, 26, 10, 190, 18, stats[5], 30, false]
+        }
+        when archetype == "renji" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 134, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "titan" {
+            yield [3, fighter_special(archetype), 12, 4, 26, 140, 26, 10, 166, 18, stats[5], 30, false]
+        }
+        when archetype == "zuri" {
+            yield [3, fighter_special(archetype), 7, 4, 26, 123, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "voss" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 127, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "pip" {
+            yield [3, fighter_special(archetype), 7, 4, 26, 121, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "sefu" {
+            yield [3, fighter_special(archetype), 9, 4, 24, 125, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        when archetype == "raze" {
+            yield [3, fighter_special(archetype), 9, 4, 26, 135, 26, 10, 154, 18, stats[5], 30, false]
+        }
+        yield [3, fighter_special(archetype), 10, 4, 27, 90 + (power * 12) // 100, 26, 11, 154, 18, stats[5], 30, false]
+    }
+
+    yield [0, "Нет приёма", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false]
+}
+
+export craft stage_definitions() {
+    yield [
+        [1, "Двор Завода", "industrial", 1000, "sparks", "Potreby_Noir_Yellow"],
+        [2, "Ночной Мост", "city", 1000, "wind", "Mora_Violet"],
+        [3, "Зал Аркад", "arcade", 1000, "neon", "Pixel_Cyan"],
+        [4, "Портовый Кран", "harbor", 1000, "crane", "Industrial_Amber"],
+        [5, "Подземный Ринг", "underground", 1000, "steam", "Mono_Ink"],
+        [6, "Крыша Башни", "rooftop", 1000, "wind", "Yellow_Storm"],
+        [7, "Неоновый Док", "harbor", 1000, "rain", "Royal_Cobalt"],
+        [8, "Крыша 16-Бит", "arcade", 1000, "pixel_pulse", "Violet_Pixel"],
+        [9, "Метро Депо", "metro", 1000, "train_light", "Potreby_Noir_Yellow"]
+    ]
+}
+
+export craft arcade_levels() {
+    yield [
+        [1, 1, 2, 1, 100, "Двор Завода: первый вызов"],
+        [2, 2, 2, 1, 150, "Ночной Мост: проверка реакции"],
+        [3, 3, 2, 2, 200, "Зал Аркад: точность серии"],
+        [4, 4, 2, 2, 250, "Портовый Кран: контроль дистанции"],
+        [5, 5, 2, 2, 300, "Подземный Ринг: тяжёлый раунд"],
+        [6, 6, 2, 2, 350, "Крыша Башни: не отступай"],
+        [7, 7, 2, 3, 400, "Неоновый Док: ближний бой"],
+        [8, 8, 2, 3, 500, "Крыша 16-Бит: реванш"],
+        [9, 9, 2, 3, 1000, "Метро Депо: финальный бой"]
+    ]
+}
+
+export craft combo_scale(combo_count) {
+    vary reduction := combo_count * 6
+    when reduction > 42 { change reduction := 42 }
+    yield 100 - reduction
+}

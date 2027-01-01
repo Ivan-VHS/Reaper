@@ -1,0 +1,135 @@
+# Converted from Python: integrated/DAK/tests/test_windows_device_operations.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from agent import duckos_hardware_agent as hardware
+# class WindowsDeviceOperationTests(unittest.TestCase)
+craft WindowsDeviceOperationTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.journal = Path(self.temp.name) / 'operations.jsonl'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "operations.jsonl")
+    # py-assign: self.instance = 'PCI\\VEN_1234&DEV_5678\\DEVICE_01'
+    change _tmp_assign := "PCI\\VEN_1234&DEV_5678\\DEVICE_01"
+    # py-assign: self.current = {'instance_id': self.instance, 'status': 'OK', 'device_class': 'MEDIA', 'friendly_name': 'Test Audio Device', 'problem_code': 0, 'present': True}
+    change _tmp_assign := {"instance_id": self["instance"], "status": "OK", "device_class": "MEDIA", "friendly_name": "Test Audio Device", "problem_code": 0, "present": true}
+}
+
+craft WindowsDeviceOperationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft WindowsDeviceOperationTests___run(self, states) {
+    make observed := list(states)
+    make calls := []
+    craft query(instance_id) {
+        make _ := self["assertEqual"](instance_id, self["instance"])
+        yield pick(observed, observed["pop"](0), nothing)
+    }
+
+    craft runner(argv) {
+        make _ := calls["append"]([argv, kwargs])
+        yield type("Completed", [], {"returncode": return_code, "stdout": "PnPUtil completed", "stderr": ""})()
+    }
+
+    make confirmation := text(operation["upper"]()) ++ " " ++ text(self["instance"])
+    make result := hardware["set_windows_device_state"](operation, self["instance"], confirmation, true, "lambda: admin", query, runner, self["journal"])
+    yield [result, calls]
+}
+
+craft WindowsDeviceOperationTests__test_restart_requires_exact_instance_and_verifies_afterward(self) {
+    # py-assign: result, calls = self._run([self.current, self.current])
+    vary _tmp_assign := self["_run"]([self["current"], self["current"]])
+    make result := _tmp_assign[0]
+    make calls := _tmp_assign[1]
+    make _ := self["assertEqual"](result["status"], "completed")
+    make _ := self["assertEqual"](calls[0][0][slice_range((-2), nothing)], ["/restart-device", self["instance"]])
+    make _ := self["assertFalse"](calls[0][1]["shell"])
+    make _ := self["assertTrue"](self["journal"]["is_file"]())
+}
+
+craft WindowsDeviceOperationTests__test_enable_disable_and_remove_use_exact_device_actions(self) {
+    each _item in [["enable", self["current"]], ["disable", {"status": "Error", "problem_code": 22}], ["remove", nothing]] {
+        # py-with: self.subTest(operation=operation)
+        # py-assign: result, calls = self._run([self.current, after], operation=operation)
+        vary _tmp_assign := self["_run"]([self["current"], after], operation)
+        make result := _tmp_assign[0]
+        make calls := _tmp_assign[1]
+        make _ := self["assertEqual"](result["status"], "completed")
+        make expected := {"enable": "/enable-device", "disable": "/disable-device", "remove": "/remove-device"}[operation]
+        make _ := self["assertEqual"](calls[0][0][slice_range((-2), nothing)], [expected, self["instance"]])
+    }
+}
+
+craft WindowsDeviceOperationTests__test_wrong_phrase_and_non_admin_never_run_pnputil(self) {
+    make calls := []
+    craft query(_instance) {
+        yield self["current"]
+    }
+
+    craft runner(argv) {
+        make _ := calls["append"](argv)
+        yield type("Completed", [], {"returncode": 0, "stdout": "", "stderr": ""})()
+    }
+
+    # py-with: self.assertRaisesRegex(ValueError, 'exact confirmation')
+    make _ := hardware["set_windows_device_state"]("disable", self["instance"], "yes", true, "lambda: True", query, runner, self["journal"])
+    # py-with: self.assertRaisesRegex(PermissionError, 'administrator')
+    make _ := hardware["set_windows_device_state"]("disable", self["instance"], "DISABLE " ++ text(self["instance"]), true, "lambda: False", query, runner, self["journal"])
+    make _ := self["assertEqual"](calls, [])
+}
+
+craft WindowsDeviceOperationTests__test_changed_or_missing_target_is_rejected_before_mutation(self) {
+    make calls := []
+    craft runner(argv) {
+        make _ := calls["append"](argv)
+        yield type("Completed", [], {"returncode": 0, "stdout": "", "stderr": ""})()
+    }
+
+    # py-with: self.assertRaisesRegex(RuntimeError, 'exact PnP instance')
+    make _ := hardware["set_windows_device_state"]("restart", self["instance"], "RESTART " ++ text(self["instance"]), true, "lambda: True", "lambda _instance: {'instance_id': 'PCI\\\\OTHER', 'status': 'OK', 'present': True}", runner, self["journal"])
+    make _ := self["assertEqual"](calls, [])
+}
+
+craft WindowsDeviceOperationTests__test_failed_device_state_verification_attempts_inverse_action(self) {
+    make observed := [self["current"], self["current"], self["current"]]
+    make calls := []
+    craft query(_instance) {
+        yield observed["pop"](0)
+    }
+
+    craft runner(argv) {
+        make _ := calls["append"](argv)
+        yield type("Completed", [], {"returncode": 0, "stdout": "ok", "stderr": ""})()
+    }
+
+    make result := hardware["set_windows_device_state"]("disable", self["instance"], "DISABLE " ++ text(self["instance"]), true, "lambda: True", query, runner, self["journal"])
+    make _ := self["assertEqual"](result["status"], "rolled_back")
+    make _ := self["assertEqual"](calls[0][(-2)], "/disable-device")
+    make _ := self["assertEqual"](calls[1][(-2)], "/enable-device")
+}
+
+craft WindowsDeviceOperationTests__test_system_device_class_is_denied_before_any_platform_write(self) {
+    make calls := []
+    make device := {"device_class": "DiskDrive", "friendly_name": "System Disk"}
+    craft runner(argv) {
+        make _ := calls["append"](argv)
+        yield type("Completed", [], {"returncode": 0, "stdout": "", "stderr": ""})()
+    }
+
+    # py-with: self.assertRaisesRegex(PermissionError, 'peripheral allow-list')
+    make _ := hardware["set_windows_device_state"]("disable", self["instance"], "DISABLE " ++ text(self["instance"]), true, "lambda: True", "lambda _instance: device", runner, self["journal"])
+    make _ := self["assertEqual"](calls, [])
+}
+
+craft WindowsDeviceOperationTests__test_pnputil_failure_is_not_reported_as_success(self) {
+    # py-with: self.assertRaisesRegex(RuntimeError, 'PnPUtil failed')
+    make _ := self["_run"]([self["current"]], 5)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

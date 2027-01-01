@@ -1,0 +1,135 @@
+# Converted from Python: tools/gaming_policy_adapter.py
+# Target language: Reaper (.rpr)
+
+# Expose OPlague's real gaming evidence as DuckOS capability records.
+#
+# The adapter only describes providers backed by existing local measurements.
+# It never changes a power plan, driver, registry key, service or device.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import platform
+# py-import: import re
+# py-import: from typing import Any
+make SCHEMA := "oplague.duckos-gaming-evidence.v1"
+make SAFE_SHA256 := re["compile"]("^[0-9a-fA-F]{64}$")
+make PROVIDER_IDS := ["process_catalog", "window_manager", "graphics_context", "display_info", "power_source", "session_coordinator", "scheduler", "cpu_telemetry", "cpu_topology", "interrupt_telemetry", "power_telemetry", "timer_provider", "frame_time", "memory_pressure", "swap_metrics", "compression", "page_cache", "storage_prefetch", "vram_metrics", "compositor", "gpu_queue", "vrr", "hdr", "gpu_telemetry", "graphics_recovery", "storage_io", "network_metrics", "input_devices", "usb_power", "background_sync", "event_log", "pcie_metrics", "power_plan", "thermal_control", "fan_control", "reliability_events", "compatibility_profiles", "hardware_profile", "consent_manager", "session_snapshot"]
+# class GamingEvidenceError(ValueError)
+# Raised when supplied evidence is malformed or does not match its provider.
+craft _provider(available, name, reason, version) {
+    yield {"available": bool(available), "provider": name, "version": version, "reason": pick(available, nothing, (reason or "evidence not supplied"))}
+}
+
+craft _valid_record(value, field) {
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise GamingEvidenceError(f'{field} must be an object')
+    }
+    yield value
+}
+
+craft build_duckos_capability_evidence() {
+    # Build a complete provider map; unknown host capabilities stay unavailable.
+    make providers := "{name: _provider(False, 'OPlague', 'OPlague has no verified provider for this capability') for name in PROVIDER_IDS}"
+    if (devices != nothing) {
+        if ((not isinstance(devices, list)) or any("(not isinstance(item, dict) for item in devices)")) {
+            # py-stmt: raise GamingEvidenceError('devices must be a list of device objects')
+        }
+        # py-assign: providers['hardware_profile'] = _provider(True, 'OPlague PnP inventory', version='read-only')
+        vary _tmp_assign := _provider(true, "OPlague PnP inventory", "read-only")
+    }
+    if (gpu_telemetry != nothing) {
+        vary record := _valid_record(gpu_telemetry, "gpu_telemetry")
+        if ((record["get"]("provider") != "nvidia-smi") or (not isinstance(record["get"]("available"), bool))) {
+            # py-stmt: raise GamingEvidenceError('gpu_telemetry must contain a boolean availability from nvidia-smi')
+        }
+        make gpu_rows := record["get"]("gpus")
+        if ((not isinstance(gpu_rows, list)) or any("(not isinstance(item, dict) for item in gpu_rows)")) {
+            # py-stmt: raise GamingEvidenceError('gpu_telemetry.gpus must be a list of sensor records')
+        }
+        make available := (record["available"] and bool(gpu_rows))
+        # py-assign: providers['gpu_telemetry'] = _provider(available, 'nvidia-smi', record.get('reason') or 'NVIDIA sensor rows are unavailable', version='read-only')
+        vary _tmp_assign := _provider(available, "nvidia-smi", (record["get"]("reason") or "NVIDIA sensor rows are unavailable"), "read-only")
+        if available {
+            # py-assign: providers['vram_metrics'] = _provider(True, 'nvidia-smi', version='read-only')
+            vary _tmp_assign := _provider(true, "nvidia-smi", "read-only")
+        }
+    }
+    if (reliability_events != nothing) {
+        vary record := _valid_record(reliability_events, "reliability_events")
+        if (not isinstance(record["get"]("available"), bool)) {
+            # py-stmt: raise GamingEvidenceError('reliability_events.available must be boolean')
+        }
+        # py-assign: providers['reliability_events'] = _provider(record['available'], str(record.get('provider') or 'Windows System event log'), record.get('reason'), version='read-only')
+        vary _tmp_assign := _provider(record["available"], str((record["get"]("provider") or "Windows System event log")), record["get"]("reason"), "read-only")
+    }
+    if (frame_time != nothing) {
+        vary record := _valid_record(frame_time, "frame_time")
+        make count := record["get"]("sample_count")
+        if (isinstance(count, bool) or (not isinstance(count, int)) or (count <= 0)) {
+            # py-stmt: raise GamingEvidenceError('frame_time.sample_count must be a positive integer')
+        }
+        make value := record["get"]("p99_frametime_ms")
+        if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](float(value))) or (value <= 0)) {
+            # py-stmt: raise GamingEvidenceError('frame_time.p99_frametime_ms must be a finite positive measurement')
+        }
+        # py-assign: providers['frame_time'] = _provider(True, 'PresentMon-compatible CSV', version='measured')
+        vary _tmp_assign := _provider(true, "PresentMon-compatible CSV", "measured")
+    }
+    if (active_power_plan != nothing) {
+        vary record := _valid_record(active_power_plan, "active_power_plan")
+        make guid := record["get"]("guid")
+        if ((not isinstance(guid, str)) or (not re["fullmatch"]("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", guid))) {
+            # py-stmt: raise GamingEvidenceError('active_power_plan.guid must be a power-scheme GUID')
+        }
+        # py-assign: providers['power_plan'] = _provider(platform.system() == 'Windows', 'Windows powercfg', 'temporary power-plan sessions are supported only on Windows', version='read-only snapshot')
+        vary _tmp_assign := _provider((platform["system"]() == "Windows"), "Windows powercfg", "temporary power-plan sessions are supported only on Windows", "read-only snapshot")
+    }
+    if (snapshot != nothing) {
+        vary record := _valid_record(snapshot, "snapshot")
+        if ((not isinstance(record["get"]("snapshot_id"), str)) or (not record["snapshot_id"])) {
+            # py-stmt: raise GamingEvidenceError('snapshot.snapshot_id is required')
+        }
+        make fingerprint := record["get"]("hardware_fingerprint")
+        if ((not isinstance(fingerprint, str)) or (not SAFE_SHA256["fullmatch"](fingerprint))) {
+            # py-stmt: raise GamingEvidenceError('snapshot.hardware_fingerprint must be a SHA-256 hex digest')
+        }
+        # py-assign: providers['session_snapshot'] = _provider(True, 'OPlague atomic snapshot', version='v1')
+        vary _tmp_assign := _provider(true, "OPlague atomic snapshot", "v1")
+    }
+    if (compatibility_profile != nothing) {
+        vary record := _valid_record(compatibility_profile, "compatibility_profile")
+        if (record["get"]("validation") != "operator_confirmed") {
+            # py-stmt: raise GamingEvidenceError('compatibility profile must be operator-confirmed')
+        }
+        make hardware_fingerprint := (record["get"]("hardware_fingerprint") or record["get"]("hardware_hash"))
+        if ((not isinstance(record["get"]("game_id"), str)) or (not isinstance(hardware_fingerprint, str))) {
+            # py-stmt: raise GamingEvidenceError('compatibility profile requires game_id and hardware_fingerprint')
+        }
+        if (not SAFE_SHA256["fullmatch"](hardware_fingerprint)) {
+            # py-stmt: raise GamingEvidenceError('compatibility profile hardware_fingerprint must be SHA-256')
+        }
+        # py-assign: providers['compatibility_profiles'] = _provider(True, 'OPlague validated local profile cache', version='operator-confirmed')
+        vary _tmp_assign := _provider(true, "OPlague validated local profile cache", "operator-confirmed")
+    }
+    yield {"schema": SCHEMA, "providers": providers, "provided_capabilities": sorted("(name for name, evidence in providers.items() if evidence['available'])"), "control_adapters": {"windows_power_plan_session": {"available": (platform["system"]() == "Windows"), "requires_explicit_user_consent": true, "captures_baseline_before_change": true, "restores_only_when_current_plan_is_unchanged": true, "changes_driver_or_registry_state": false}}, "system_mutations_performed": false, "driver_state_changed": false, "power_plan_changed": false, "execution_performed": false}
+}
+
+craft to_duckos_capabilities(evidence) {
+    # Return only the capability map accepted by DuckOS assess_capabilities().
+    if ((not isinstance(evidence, dict)) or (evidence["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise GamingEvidenceError(f'expected {SCHEMA} evidence')
+    }
+    make providers := evidence["get"]("providers")
+    if ((not isinstance(providers, dict)) or (set(providers) != set(PROVIDER_IDS))) {
+        # py-stmt: raise GamingEvidenceError('provider inventory is incomplete or contains unknown fields')
+    }
+    make result := {}
+    each _item in providers["items"]() {
+        make record := _valid_record(value, "providers." ++ text(name))
+        if (not isinstance(record["get"]("available"), bool)) {
+            # py-stmt: raise GamingEvidenceError(f'providers.{name}.available must be boolean')
+        }
+        # py-assign: result[name] = {'available': record['available'], 'provider': str(record.get('provider') or 'OPlague')[:128], 'version': record.get('version'), 'reason': record.get('reason')}
+        vary _tmp_assign := {"available": record["available"], "provider": str((record["get"]("provider") or "OPlague"))[slice_range(0, 128)], "version": record["get"]("version"), "reason": record["get"]("reason")}
+    }
+    yield result
+}

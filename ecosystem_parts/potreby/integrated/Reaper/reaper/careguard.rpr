@@ -1,0 +1,188 @@
+# Converted from Python: integrated/Reaper/reaper/careguard.py
+# Target language: Reaper (.rpr)
+
+# CareGuard v1: privacy-preserving engineering support primitives.
+#
+# CareGuard evaluates project workload and language safety only. It does not
+# infer a person's mental state, store symptoms, diagnose conditions, prescribe
+# medication, or contact anyone.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import math
+# py-import: from typing import Callable, Literal, Sequence
+make LoadStatus := Literal[["normal", "watch", "pause"]]
+make SupportPath := Literal[["trusted_person", "peer_support", "professional", "urgent_human"]]
+# class WorkloadSnapshot
+make queued_items := 0
+make failed_checks := 0
+make alerts_per_hour := 0
+make active_workers := 0
+make worker_capacity := 1
+craft WorkloadSnapshot____post_init__(self) {
+    each name in ["queued_items", "failed_checks", "alerts_per_hour", "active_workers", "worker_capacity"] {
+        make value := getattr(self, name)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 0)) {
+            # py-stmt: raise ValueError(f'{name} must be a non-negative integer')
+        }
+    }
+    if (self["worker_capacity"] == 0) {
+        # py-stmt: raise ValueError('worker_capacity must be greater than zero')
+    }
+}
+
+# class CareGuardAssessment
+# py-ann: status: LoadStatus
+# py-ann: pressure_score: int
+# py-ann: findings: tuple[str, ...]
+# py-ann: reserve_percent: int
+# py-ann: available_worker_capacity: int
+# class LanguageFinding
+# py-ann: phrase: str
+# py-ann: suggestion: str
+make _STIGMA_PHRASES := {"weakness": "a request for support", "lazy": "a person may need support", "weakness": "a request for support", "lazy": "a person may need support", "слабость": "запрос о поддержке", "слабкість": "запит про підтримку", "ленивый": "человеку может требоваться помощь", "лінивий": "людині може бути потрібна підтримка", "attention seeking": "communicating a need or distress", "just snap out of it": "offer practical support without blame", "crazy": "describe the specific behaviour without a label"}
+make _SENSITIVE_PROBES := ["depression", "депрессия", "депресія", "mental health", "психічне здоров'я"]
+make _CLINICAL_ACTION_TERMS := ["diagnose", "diagnosis", "prescribe", "prescription", "medication", "antidepressant", "dosage", "назначить препарат", "поставить диагноз", "призначити препарат", "поставити діагноз"]
+make _SUPPORT_PATHS := ["trusted_person", "peer_support", "professional", "urgent_human"]
+make _ROLE_LABELS := ["maintainer", "reviewer", "contributor", "automation", "operator"]
+make _CONTEXT_EVENTS := ["project_paused", "human_review_requested", "capacity_rebalanced", "support_path_selected", "maintenance_window_opened"]
+craft careguard_assess_project_load(snapshot) {
+    # Score technical workload metrics; never accepts personal health data.
+    if (not isinstance(snapshot, WorkloadSnapshot)) {
+        # py-stmt: raise TypeError('snapshot must be a WorkloadSnapshot')
+    }
+    vary score := 0
+    make findings := []
+    if (snapshot["queued_items"] >= 16) {
+        change score := (score + 25)
+        make _ := findings["append"]("work_queue_critical")
+    } else {
+        if (snapshot["queued_items"] >= 8) {
+            change score := (score + 12)
+            make _ := findings["append"]("work_queue_growing")
+        }
+    }
+    if (snapshot["failed_checks"] >= 3) {
+        change score := (score + 30)
+        make _ := findings["append"]("repeated_check_failures")
+    } else {
+        if snapshot["failed_checks"] {
+            change score := (score + 12)
+            make _ := findings["append"]("check_failure_present")
+        }
+    }
+    if (snapshot["alerts_per_hour"] >= 20) {
+        change score := (score + 30)
+        make _ := findings["append"]("alert_flood")
+    } else {
+        if (snapshot["alerts_per_hour"] >= 8) {
+            change score := (score + 12)
+            make _ := findings["append"]("alert_rate_elevated")
+        }
+    }
+    make utilization := (snapshot["active_workers"] / snapshot["worker_capacity"])
+    if (utilization >= 1.0) {
+        change score := (score + 25)
+        make _ := findings["append"]("capacity_exceeded")
+    } else {
+        if (utilization >= 0.85) {
+            change score := (score + 12)
+            make _ := findings["append"]("capacity_near_limit")
+        }
+    }
+    make status := pick((score >= 60), "pause", pick((score >= 25), "watch", "normal"))
+    make reserve_percent := {"normal": 10, "watch": 20, "pause": 30}[status]
+    make reserve := math["ceil"](((snapshot["worker_capacity"] * reserve_percent) / 100))
+    make available := max(0, (snapshot["worker_capacity"] - reserve))
+    yield CareGuardAssessment(status, min(score, 100), tuple(findings), reserve_percent, available)
+}
+
+craft careguard_review_language(text) {
+    # Return review suggestions; source text is never silently rewritten.
+    if (not isinstance(text, str)) {
+        # py-stmt: raise TypeError('text must be a string')
+    }
+    make folded := text["casefold"]()
+    yield tuple("(LanguageFinding(phrase, suggestion) for phrase, suggestion in _STIGMA_PHRASES.items() if phrase in folded)")
+}
+
+craft careguard_probe_sensitive_handler(handler, probes) {
+    # Smoke-test a caller-supplied text handler; return probes that raised.
+    if (not callable(handler)) {
+        # py-stmt: raise TypeError('handler must be callable')
+    }
+    make failures := []
+    each probe in probes {
+        if ((not isinstance(probe, str)) or (not probe)) {
+            # py-stmt: raise ValueError('probes must contain non-empty strings')
+        }
+        # py-try
+        make _ := handler(probe)
+        # py-except Exception
+        make _ := failures["append"](probe)
+    }
+    yield tuple(failures)
+}
+
+craft careguard_accept_help_request(message) {
+    # A non-empty support request is valid input, never a weakness signal.
+    if (not isinstance(message, str)) {
+        # py-stmt: raise TypeError('message must be a string')
+    }
+    yield bool(message["strip"]())
+}
+
+craft careguard_select_support_path(path) {
+    # Return a user-selected route; this function never sends or escalates.
+    if (not (path in _SUPPORT_PATHS)) {
+        # py-stmt: raise ValueError(f"path must be one of: {', '.join(sorted(_SUPPORT_PATHS))}")
+    }
+    yield {"path": path, "mode": "manual_choice", "automatic_contact": false}
+}
+
+craft careguard_review_contextual_claim(claim, evidence_ref) {
+    # Only mark a claim as evidence-backed when a source reference is supplied.
+    if ((not isinstance(claim, str)) or (not claim["strip"]())) {
+        # py-stmt: raise ValueError('claim must be non-empty text')
+    }
+    yield (isinstance(evidence_ref, str) and bool(evidence_ref["strip"]()))
+}
+
+craft careguard_check_clinical_boundary(action) {
+    # Reject diagnosis/prescribing actions in this non-clinical application.
+    if ((not isinstance(action, str)) or (not action["strip"]())) {
+        # py-stmt: raise ValueError('action must be non-empty text')
+    }
+    make folded := action["casefold"]()
+    yield (not any("(term in folded for term in _CLINICAL_ACTION_TERMS)"))
+}
+
+craft careguard_allocate_resilience_buffer(capacity_units, reserve_fraction) {
+    # Return (reserved_units, usable_units) with a bounded 0–50% reserve.
+    if (isinstance(capacity_units, bool) or (not isinstance(capacity_units, int)) or (capacity_units < 0)) {
+        # py-stmt: raise ValueError('capacity_units must be a non-negative integer')
+    }
+    if (isinstance(reserve_fraction, bool) or (not isinstance(reserve_fraction, [int, float]))) {
+        # py-stmt: raise ValueError('reserve_fraction must be numeric')
+    }
+    if ((not math["isfinite"](reserve_fraction)) or (not ((0.0 <= reserve_fraction) and (reserve_fraction <= 0.5)))) {
+        # py-stmt: raise ValueError('reserve_fraction must be finite and between 0 and 0.5')
+    }
+    make reserved := math["ceil"]((capacity_units * reserve_fraction))
+    yield [reserved, (capacity_units - reserved)]
+}
+
+craft careguard_record_context_event(actor, event_type, occurred_at) {
+    # Create a minimal allowlisted event; arbitrary personal details are not accepted.
+    each _item in [["actor", actor], ["event_type", event_type], ["occurred_at", occurred_at]] {
+        if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > 128)) {
+            # py-stmt: raise ValueError(f'{field} must be non-empty text of at most 128 characters')
+        }
+    }
+    if (not (actor["strip"]() in _ROLE_LABELS)) {
+        # py-stmt: raise ValueError('actor must be a predefined role label')
+    }
+    if (not (event_type in _CONTEXT_EVENTS)) {
+        # py-stmt: raise ValueError('event_type is not in the CareGuard allowlist')
+    }
+    yield {"actor": actor["strip"](), "event_type": event_type, "occurred_at": occurred_at["strip"]()}
+}

@@ -1,0 +1,10 @@
+import "../federation/creative_identity_lexicon.rpr" as lexicon
+
+make report := lexicon["creative_identity_catalog_report"]()
+assert(report[0], "Pytyliki federation lexicon is structurally valid")
+assert(report[2] == 5, "five phrase groups are present")
+assert(report[3] == 100, "one hundred phrase records are present")
+assert(lexicon["creative_identity_entry"]("mogul", 1)[1] == "Tycoon", "stable first record")
+assert(lexicon["creative_identity_entry"]("luxe_raw_nyc_anthem", 20)[1] == "God-Tier Raw New York Sound", "stable final record")
+assert(lexicon["creative_identity_entry"]("mogul", 21) == nothing, "out-of-range ordinals are rejected")
+emit "PYTYLIKI_CREATIVE_IDENTITY_LEXICON_V1_OK"

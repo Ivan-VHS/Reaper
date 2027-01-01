@@ -1,0 +1,23 @@
+# DAK delivery route conformance tests. No device I/O is performed.
+import "../specs/mobile/delivery_gate.rpr" as delivery
+
+make desktop_missing := ["desktop", "x86_64", false, false, false, false, false, false, false]
+make desktop_untrusted := ["desktop", "x86_64", true, true, false, false, false, false, false]
+make desktop_ready := ["desktop", "x86_64", true, true, true, false, false, false, false]
+make android_unqualified := ["android", "aarch64", true, true, true, false, false, false, true]
+make android_ready := ["android", "aarch64", true, true, true, true, true, true, false]
+make ios_pwa := ["ios", "aarch64", true, true, true, true, true, true, true]
+make unknown := ["other", "other", false, false, false, false, false, false, false]
+make invalid := ["android", "aarch64", true, "yes", true, false, false, false, true]
+
+assert(delivery["select_route"](desktop_missing) == "dak-desktop-artifact-unavailable", "desktop does not silently select an unrelated mobile payload")
+assert(delivery["select_route"](desktop_untrusted) == "dak-desktop-download-only", "digest alone is not publisher signature verification")
+assert(delivery["select_route"](desktop_ready) == "dak-desktop-download-human-review", "verified desktop image still requires human review")
+assert(delivery["select_route"](android_unqualified) == "anthem-pwa-only", "unqualified phone may receive only the PWA shell")
+assert(delivery["select_route"](android_ready) == "anthem-android-download-human-review", "native Android path requires all profile, recovery and authority gates")
+assert(delivery["select_route"](ios_pwa) == "anthem-ios-pwa-only", "iOS receives PWA only and never a native ROM route")
+assert(delivery["select_route"](unknown) == "unsupported-device-profile", "unknown devices fail closed")
+assert(delivery["select_route"](invalid) == "reject-invalid-request", "malformed request fails closed")
+assert(not delivery["native_write_allowed"]("anthem-android-download-human-review"), "route policy never grants physical write authority")
+
+emit "DAK_DELIVERY_GATE_OK"

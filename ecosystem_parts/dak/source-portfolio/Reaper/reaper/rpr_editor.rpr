@@ -1,0 +1,508 @@
+# Converted from Python: source-portfolio/Reaper/reaper/rpr_editor.py
+# Target language: Reaper (.rpr)
+
+# Dedicated multi-document editor for Reaper (.rpr) source files.
+#
+# The editor is hosted by Reaper Studio and uses the canonical Reaper lexer,
+# parser, formatter and type checker. It never executes a document implicitly.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, simpledialog, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from typing import Any
+# py-import: from .errors import ReaperError
+# py-import: from .formatter import format_document
+# py-import: from .ide_support import highlight_spans
+# py-import: from .parser import parse
+# py-import: from .typecheck import TypeChecker
+make MAX_DOCUMENT_BYTES := ((2 * 1024) * 1024)
+# class _Document
+# py-ann: frame: ttk.Frame
+# py-ann: editor: ScrolledText
+# py-ann: path: Path | None
+make dirty := false
+make highlight_job := nothing
+craft normalize_source_text(source) {
+    # Normalize line endings while preserving the document's final-newline state.
+    yield source["replace"]("\r\n", "\n")["replace"]("\r", "\n")
+}
+
+craft validate_rpr_source(source, filename) {
+    # Run the canonical parser and type checker; return compiler diagnostics.
+    if (len(source["encode"]("utf-8")) > MAX_DOCUMENT_BYTES) {
+        # py-stmt: raise ValueError(f'RPR document exceeds {MAX_DOCUMENT_BYTES} UTF-8 bytes')
+    }
+    make tree := parse(source, filename)
+    make checked := TypeChecker(filename)["check"](tree)
+    yield tuple(checked["diagnostics"])
+}
+
+# class RprFileEditorWindow(tk.Toplevel)
+# Multi-document .rpr editor embedded in the Reaper Studio desktop.
+craft RprFileEditorWindow____init__(self, master, initial_path) {
+    make _ := super()["__init__"](master)
+    # py-assign: self.host = master
+    vary _tmp_assign := master
+    make _ := self["title"]("RPR File Editor · Reaper Studio")
+    make _ := self["geometry"]("1260x820")
+    make _ := self["minsize"](880, 580)
+    make _ := self["transient"](master)
+    # py-ann: self._documents: dict[str, _Document] = {}
+    # py-assign: self._untitled_count = 0
+    change _tmp_assign := 0
+    # py-assign: self._palette = getattr(master, '_studio_palette', {})
+    change _tmp_assign := getattr(master, "_studio_palette", {})
+    # py-assign: self._surface = self._palette.get('surface', '#171A1D')
+    change _tmp_assign := self["_palette"]["get"]("surface", "#171A1D")
+    # py-assign: self._foreground = self._palette.get('fg', '#F3F4F6')
+    change _tmp_assign := self["_palette"]["get"]("fg", "#F3F4F6")
+    # py-assign: self._muted = self._palette.get('muted', '#8A929A')
+    change _tmp_assign := self["_palette"]["get"]("muted", "#8A929A")
+    # py-assign: self._accent = self._palette.get('brand', '#FFD600')
+    change _tmp_assign := self["_palette"]["get"]("brand", "#FFD600")
+    make _ := self["_build_ui"]()
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["close_window"])
+    make _ := self["bind"]("<Control-o>", "lambda _event: self.open_files()")
+    make _ := self["bind"]("<Control-s>", "lambda _event: self.save_current()")
+    make _ := self["bind"]("<Control-Shift-S>", "lambda _event: self.save_current_as()")
+    make _ := self["bind"]("<Control-n>", "lambda _event: self.new_document()")
+    make _ := self["bind"]("<Control-f>", "lambda _event: self.find_in_document()")
+    make _ := self["bind"]("<F5>", "lambda _event: self.check_current()")
+    make _ := self["bind"]("<Control-Shift-F>", "lambda _event: self.format_current()")
+    if (initial_path != nothing) {
+        make _ := self["open_path"](Path(initial_path))
+    } else {
+        make _ := self["new_document"]()
+    }
+    make _ := self["focus_force"]()
+}
+
+craft RprFileEditorWindow___build_ui(self) {
+    make outer := ttk["Frame"](self, 8)
+    make _ := outer["pack"]("both", true)
+    make toolbar := ttk["Frame"](outer, [10, 8])
+    make _ := toolbar["pack"]("x", [0, 7])
+    each _item in [["New", self["new_document"], false], ["Open .rpr", self["open_files"], false], ["Save", self["save_current"], true], ["Save as", self["save_current_as"], false], ["Check  F5", self["check_current"], false], ["Format", self["format_current"], false], ["Find", self["find_in_document"], false], ["Close tab", self["close_current"], false]] {
+        make _ := ttk["Button"](toolbar, label, action, pick(primary, "Studio.Primary.TButton", "Studio.Toolbar.TButton"))["pack"]("left", [0, 5])
+    }
+    # py-assign: self.notebook = ttk.Notebook(outer)
+    vary _tmp_assign := ttk["Notebook"](outer)
+    make _ := self["notebook"]["pack"]("both", true)
+    make _ := self["notebook"]["bind"]("<<NotebookTabChanged>>", self["_update_status"])
+    make diagnostics_shell := ttk["Frame"](outer, [0, 8, 0, 0])
+    make _ := diagnostics_shell["pack"]("x")
+    make header := ttk["Frame"](diagnostics_shell)
+    make _ := header["pack"]("x")
+    make _ := ttk["Label"](header, "DIAGNOSTICS", "Studio.PaneTitle.TLabel")["pack"]("left")
+    # py-assign: self.diagnostic_count = tk.StringVar(value='No check yet')
+    change _tmp_assign := tk["StringVar"]("No check yet")
+    make _ := ttk["Label"](header, self["diagnostic_count"], "Studio.Meta.TLabel")["pack"]("right")
+    # py-assign: self.diagnostics = ttk.Treeview(diagnostics_shell, columns=('line', 'severity', 'code', 'message'), show='headings', height=5)
+    change _tmp_assign := ttk["Treeview"](diagnostics_shell, ["line", "severity", "code", "message"], "headings", 5)
+    each _item in [["line", "LINE", 68], ["severity", "LEVEL", 90], ["code", "CODE", 126], ["message", "MESSAGE", 760]] {
+        make _ := self["diagnostics"]["heading"](column, label)
+        make _ := self["diagnostics"]["column"](column, width, (column == "message"))
+    }
+    make _ := self["diagnostics"]["pack"]("x", [5, 0])
+    make _ := self["diagnostics"]["bind"]("<Double-1>", self["_jump_to_diagnostic"])
+    # py-assign: self.status = tk.StringVar(value='Ready · Reaper source editor · UTF-8')
+    change _tmp_assign := tk["StringVar"]("Ready · Reaper source editor · UTF-8")
+    make _ := ttk["Label"](outer, self["status"], "Studio.Status.TLabel", "w")["pack"]("x", [5, 0])
+}
+
+craft RprFileEditorWindow___current_key(self) {
+    make selected := self["notebook"]["select"]()
+    yield pick((selected in self["_documents"]), selected, nothing)
+}
+
+craft RprFileEditorWindow___current(self) {
+    make key := self["_current_key"]()
+    yield pick(key, self["_documents"]["get"](key), nothing)
+}
+
+craft RprFileEditorWindow___tab_title(self, document) {
+    make name := pick(document["path"], document["path"]["name"], "Untitled.rpr")
+    yield (name + pick(document["dirty"], " •", ""))
+}
+
+craft RprFileEditorWindow___refresh_tab(self, document) {
+    make key := str(document["frame"])
+    if (key in self["_documents"]) {
+        make _ := self["notebook"]["tab"](key, self["_tab_title"](document))
+    }
+    if (self["_current"]() == document) {
+        make _ := self["_update_status"]()
+    }
+}
+
+craft RprFileEditorWindow__new_document(self) {
+    # py-aug: self._untitled_count += 1
+    yield self["_create_document"](nothing, "# Reaper source\n\n")
+}
+
+craft RprFileEditorWindow___create_document(self, path, source) {
+    make frame := ttk["Frame"](self["notebook"])
+    make editor := ScrolledText(frame, "none", true, (-1), ["Cascadia Code", 12], 12, 10, 2, 0, 1, self["_palette"]["get"]("border", "#343A40"), self["_surface"], self["_foreground"], self["_accent"], self["_palette"]["get"]("selection", "#3A424A"), self["_palette"]["get"]("selection_fg", "#FFFFFF"))
+    make _ := editor["pack"]("both", true)
+    make _ := editor["tag_configure"]("keyword", self["_accent"], ["Cascadia Code", 12, "bold"])
+    make _ := editor["tag_configure"]("string", "#9BCB8B")
+    make _ := editor["tag_configure"]("comment", self["_muted"])
+    make _ := editor["tag_configure"]("number", "#E5A96B")
+    make _ := editor["tag_configure"]("operator", "#6FB5E8")
+    make _ := editor["tag_configure"]("type", "#B7A0E8")
+    make _ := editor["tag_configure"]("function", "#6FC7BD")
+    make _ := editor["tag_configure"]("invalid", "#FF6B6B", true)
+    make _ := editor["tag_configure"]("search-hit", "#5A4A12", "#FFF5C2")
+    make document := _Document(frame, editor, path)
+    make key := str(frame)
+    # py-assign: self._documents[key] = document
+    vary _tmp_assign := document
+    make _ := self["notebook"]["add"](frame, self["_tab_title"](document))
+    make _ := self["notebook"]["select"](frame)
+    make _ := editor["insert"]("1.0", normalize_source_text(source))
+    make _ := editor["edit_modified"](false)
+    make _ := editor["bind"]("<<Modified>>", "lambda _event, item=document: self._on_modified(item)")
+    make _ := editor["bind"]("<KeyRelease>", "lambda _event, item=document: self._schedule_highlight(item)")
+    make _ := editor["bind"]("<ButtonRelease-1>", "lambda _event: self._update_status()")
+    make _ := editor["focus_set"]()
+    make _ := self["_schedule_highlight"](document)
+    make _ := self["_update_status"]()
+    yield key
+}
+
+craft RprFileEditorWindow___on_modified(self, document) {
+    # py-try
+    if document["editor"]["edit_modified"]() {
+        # py-assign: document.dirty = True
+        vary _tmp_assign := true
+        make _ := document["editor"]["edit_modified"](false)
+        make _ := self["_refresh_tab"](document)
+    }
+    # py-except tk.TclError
+    yield nothing
+}
+
+craft RprFileEditorWindow___schedule_highlight(self, document) {
+    if document["highlight_job"] {
+        # py-try
+        make _ := self["after_cancel"](document["highlight_job"])
+        # py-except tk.TclError
+        # pass
+    }
+    # py-assign: document.highlight_job = self.after(180, lambda: self._apply_highlight(document))
+    vary _tmp_assign := self["after"](180, "lambda: self._apply_highlight(document)")
+}
+
+craft RprFileEditorWindow___apply_highlight(self, document) {
+    # py-assign: document.highlight_job = None
+    vary _tmp_assign := nothing
+    make editor := document["editor"]
+    # py-try
+    make source := editor["get"]("1.0", "end-1c")
+    # py-except tk.TclError
+    yield nothing
+    if (len(source) > MAX_DOCUMENT_BYTES) {
+        make _ := self["status"]["set"]("Highlight paused · document exceeds 2 MiB")
+        yield nothing
+    }
+    make tags := ["keyword", "string", "comment", "number", "operator", "type", "function", "invalid"]
+    each tag in tags {
+        make _ := editor["tag_remove"](tag, "1.0", "end")
+    }
+    make filename := pick(document["path"], str(document["path"]), "Untitled.rpr")
+    # py-try
+    make spans := highlight_spans(source, filename, "reaper")
+    each span in spans {
+        make role := (getattr(span, "role", nothing) or getattr(span, "kind", ""))
+        make tag := pick((role in tags), role, getattr(span, "kind", ""))
+        if (not (tag in tags)) {
+            continue
+        }
+        make _ := editor["tag_add"](tag, "1.0+" ++ text(int(span["start"])) ++ "c", "1.0+" ++ text(int(span["end"])) ++ "c")
+    }
+    make _ := editor["tag_raise"]("sel")
+    # py-except (tk.TclError, ValueError, TypeError)
+    yield nothing
+}
+
+craft RprFileEditorWindow___read_path(self, path) {
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError('Symbolic-link source files are not opened by this editor.')
+    }
+    if (path["stat"]()["st_size"] > MAX_DOCUMENT_BYTES) {
+        # py-stmt: raise ValueError(f'File exceeds the {MAX_DOCUMENT_BYTES}-byte editor limit.')
+    }
+    yield normalize_source_text(path["read_text"]("utf-8-sig"))
+}
+
+craft RprFileEditorWindow__open_files(self) {
+    make filenames := filedialog["askopenfilenames"](self, "Open Reaper source files", [["Reaper source files", "*.rpr"], ["All files", "*.*"]])
+    each filename in filenames {
+        make _ := self["open_path"](Path(filename))
+    }
+}
+
+craft RprFileEditorWindow__open_path(self, path) {
+    # py-try
+    make candidate := path["expanduser"]()
+    if candidate["is_symlink"]() {
+        # py-stmt: raise ValueError('Symbolic-link source files are not opened by this editor.')
+    }
+    make resolved := candidate["resolve"](true)
+    each _item in self["_documents"]["items"]() {
+        if ((document["path"] != nothing) and (document["path"]["resolve"]() == resolved)) {
+            make _ := self["notebook"]["select"](key)
+            yield nothing
+        }
+    }
+    make source := self["_read_path"](resolved)
+    # py-except (OSError, UnicodeError, ValueError)
+    make _ := messagebox["showerror"]("Cannot open RPR file", str(error), self)
+    yield nothing
+    make _ := self["_create_document"](resolved, source)
+}
+
+craft RprFileEditorWindow__save_current(self) {
+    make document := self["_current"]()
+    if (document == nothing) {
+        yield false
+    }
+    if (document["path"] == nothing) {
+        yield self["save_current_as"]()
+    }
+    yield self["_write_document"](document, document["path"])
+}
+
+craft RprFileEditorWindow__save_current_as(self) {
+    make document := self["_current"]()
+    if (document == nothing) {
+        yield false
+    }
+    make filename := filedialog["asksaveasfilename"](self, "Save Reaper source", ".rpr", [["Reaper source files", "*.rpr"], ["All files", "*.*"]])
+    if (not filename) {
+        yield false
+    }
+    vary path := Path(filename)["expanduser"]()
+    if (path["suffix"]["lower"]() != ".rpr") {
+        change path := path["with_suffix"](".rpr")
+    }
+    yield self["_write_document"](document, path)
+}
+
+craft RprFileEditorWindow___write_document(self, document, path) {
+    vary temporary := nothing
+    # py-try
+    change path := path["expanduser"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError('Refusing to replace a symbolic-link source file.')
+    }
+    make source := normalize_source_text(document["editor"]["get"]("1.0", "end-1c"))
+    if (len(source["encode"]("utf-8")) > MAX_DOCUMENT_BYTES) {
+        # py-stmt: raise ValueError(f'Document exceeds the {MAX_DOCUMENT_BYTES}-byte save limit.')
+    }
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=str(path.parent), prefix=f'.{path.name}.', suffix='.tmp', delete=False)
+    change temporary := stream["name"]
+    make _ := stream["write"](source)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-except (OSError, UnicodeError, ValueError)
+    if temporary {
+        # py-try
+        make _ := os["unlink"](temporary)
+        # py-except OSError
+        # pass
+    }
+    make _ := messagebox["showerror"]("Cannot save RPR file", str(error), self)
+    yield false
+    # py-assign: document.path = path.resolve()
+    vary _tmp_assign := path["resolve"]()
+    # py-assign: document.dirty = False
+    change _tmp_assign := false
+    make _ := document["editor"]["edit_modified"](false)
+    make _ := self["_refresh_tab"](document)
+    make _ := self["status"]["set"]("Saved · " ++ text(document["path"]))
+    yield true
+}
+
+craft RprFileEditorWindow__check_current(self) {
+    make document := self["_current"]()
+    if (document == nothing) {
+        yield nothing
+    }
+    make source := document["editor"]["get"]("1.0", "end-1c")
+    make filename := pick(document["path"], str(document["path"]), "Untitled.rpr")
+    make _ := self["diagnostics"]["delete"]()
+    # py-try
+    make diagnostics := validate_rpr_source(source, filename)
+    # py-except ReaperError
+    make _ := self["diagnostics"]["insert"]("", "end", [getattr(error, "line", 1), "ERROR", "RPR-PARSE", str(error)])
+    make _ := self["diagnostic_count"]["set"]("1 error")
+    make _ := self["status"]["set"]("Syntax check failed · " ++ text(filename))
+    yield nothing
+    # py-except (ValueError, TypeError)
+    make _ := self["diagnostics"]["insert"]("", "end", ["-", "ERROR", "RPR-LIMIT", str(error)])
+    make _ := self["diagnostic_count"]["set"]("1 error")
+    make _ := self["status"]["set"]("Validation stopped")
+    yield nothing
+    vary errors := 0
+    each item in diagnostics {
+        make severity := str(getattr(item, "severity", "error"))["upper"]()
+        if (severity == "ERROR") {
+            change errors := (errors + 1)
+        }
+        make _ := self["diagnostics"]["insert"]("", "end", [getattr(item, "line", 1), severity, getattr(item, "code", "RPR-UNKNOWN"), getattr(item, "message", "")])
+    }
+    make _ := self["diagnostic_count"]["set"](pick(diagnostics, text(errors) ++ " errors · " ++ text(len(diagnostics)) ++ " diagnostics", "Clean · 0 diagnostics"))
+    make _ := self["status"]["set"](pick((errors == 0), "Check passed · " ++ text(filename), "Type check found " ++ text(errors) ++ " errors · " ++ text(filename)))
+}
+
+craft RprFileEditorWindow__format_current(self) {
+    make document := self["_current"]()
+    if (document == nothing) {
+        yield nothing
+    }
+    make source := document["editor"]["get"]("1.0", "end-1c")
+    # py-try
+    make formatted := format_document(source, "neo-modern")
+    # py-except (ValueError, TypeError)
+    make _ := messagebox["showwarning"]("Format not applied", str(error), self)
+    yield nothing
+    if (formatted == source) {
+        make _ := self["status"]["set"]("Format · no changes")
+        yield nothing
+    }
+    make _ := document["editor"]["delete"]("1.0", "end")
+    make _ := document["editor"]["insert"]("1.0", formatted)
+    make _ := document["editor"]["edit_modified"](false)
+    # py-assign: document.dirty = True
+    vary _tmp_assign := true
+    make _ := self["_refresh_tab"](document)
+    make _ := self["_schedule_highlight"](document)
+    make _ := self["status"]["set"]("Formatted · review changes, then save")
+}
+
+craft RprFileEditorWindow__find_in_document(self) {
+    make document := self["_current"]()
+    if (document == nothing) {
+        yield nothing
+    }
+    make query := simpledialog["askstring"]("Find", "Text to find:", self)
+    if (not query) {
+        yield nothing
+    }
+    make editor := document["editor"]
+    make _ := editor["tag_remove"]("search-hit", "1.0", "end")
+    vary cursor := "1.0"
+    vary count := 0
+    while true {
+        make found := editor["search"](query, cursor, "end", true)
+        if (not found) {
+            break
+        }
+        make end := text(found) ++ "+" ++ text(len(query)) ++ "c"
+        make _ := editor["tag_add"]("search-hit", found, end)
+        change cursor := end
+        change count := (count + 1)
+    }
+    if count {
+        make _ := editor["see"](editor["tag_ranges"]("search-hit")[0])
+        make _ := self["status"]["set"]("Find · " ++ text(count) ++ " matches")
+    } else {
+        make _ := self["status"]["set"]("Find · no matches")
+    }
+}
+
+craft RprFileEditorWindow__close_current(self) {
+    make key := self["_current_key"]()
+    make document := pick(key, self["_documents"]["get"](key), nothing)
+    if ((document == nothing) or (not self["_confirm_document_close"](document))) {
+        yield nothing
+    }
+    if document["highlight_job"] {
+        # py-try
+        make _ := self["after_cancel"](document["highlight_job"])
+        # py-except tk.TclError
+        # pass
+    }
+    make _ := self["notebook"]["forget"](document["frame"])
+    make _ := self["_documents"]["pop"](str(document["frame"]), nothing)
+    if (not self["_documents"]) {
+        make _ := self["new_document"]()
+    }
+    make _ := self["_update_status"]()
+}
+
+craft RprFileEditorWindow___confirm_document_close(self, document) {
+    if (not document["dirty"]) {
+        yield true
+    }
+    make name := pick(document["path"], document["path"]["name"], "Untitled.rpr")
+    make choice := messagebox["askyesnocancel"]("Unsaved RPR changes", "Save changes to " ++ text(name) ++ " before closing?", self)
+    if (choice == nothing) {
+        yield false
+    }
+    if choice {
+        make _ := self["notebook"]["select"](str(document["frame"]))
+        yield self["save_current"]()
+    }
+    yield true
+}
+
+craft RprFileEditorWindow__close_window(self) {
+    each document in list(self["_documents"]["values"]()) {
+        if (not self["_confirm_document_close"](document)) {
+            yield nothing
+        }
+    }
+    make _ := self["_documents"]["clear"]()
+    # py-try
+    if (getattr(self["host"], "_rpr_file_editor_window", nothing) == self) {
+        # py-assign: self.host._rpr_file_editor_window = None
+        vary _tmp_assign := nothing
+    }
+    # py-except (AttributeError, tk.TclError)
+    # pass
+    make _ := self["destroy"]()
+}
+
+craft RprFileEditorWindow___jump_to_diagnostic(self, _event) {
+    make selection := self["diagnostics"]["selection"]()
+    make document := self["_current"]()
+    if ((not selection) or (document == nothing)) {
+        yield nothing
+    }
+    make values := self["diagnostics"]["item"](selection[0], "values")
+    # py-try
+    make line := max(1, int(values[0]))
+    # py-except (TypeError, ValueError, IndexError)
+    yield nothing
+    make _ := document["editor"]["mark_set"]("insert", text(line) ++ ".0")
+    make _ := document["editor"]["see"](text(line) ++ ".0")
+    make _ := document["editor"]["focus_set"]()
+    make _ := self["_update_status"]()
+}
+
+craft RprFileEditorWindow___update_status(self, _event) {
+    make document := self["_current"]()
+    if (document == nothing) {
+        yield nothing
+    }
+    # py-try
+    # py-assign: line, column = document.editor.index('insert').split('.')
+    vary _tmp_assign := document["editor"]["index"]("insert")["split"](".")
+    make line := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    make line_count := int(document["editor"]["index"]("end-1c")["split"](".")[0])
+    # py-except (tk.TclError, ValueError)
+    yield nothing
+    make name := pick(document["path"], document["path"]["name"], "Untitled.rpr")
+    make dirty := pick(document["dirty"], " · MODIFIED", "")
+    make _ := self["status"]["set"](text(name) ++ text(dirty) ++ "  ·  Ln " ++ text(line) ++ ", Col " ++ text((int(column) + 1)) ++ "  ·  " ++ text(line_count) ++ " lines  ·  UTF-8")
+}

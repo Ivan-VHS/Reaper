@@ -1,0 +1,48 @@
+# Converted from Python: integrated/Reaper/tests/test_clife.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("clife_under_test", ((ROOT / "tools") / "clife.py"))
+if ((SPEC == nothing) or (SPEC["loader"] == nothing)) {
+    # py-stmt: raise RuntimeError('cannot load tools/clife.py')
+}
+make CLIFE := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](CLIFE)
+# class ClifeSavepointTests(unittest.TestCase)
+craft ClifeSavepointTests__test_snapshot_verify_and_restore(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temp)
+    make source := (base / "source")
+    make _ := source["mkdir"]()
+    make _ := (source / "example.txt")["write_text"]("CLife integrity", "utf-8")
+    make archive := (base / "snapshot.clife")
+    make result := CLIFE["snapshot"](source, archive)
+    make _ := self["assertEqual"](result["schema"], "clife.snapshot.v1")
+    make _ := self["assertTrue"](CLIFE["verify"](archive)["verified"])
+    make target := (base / "recovered")
+    make _ := CLIFE["restore"](archive, target)
+    make _ := self["assertEqual"]((target / "example.txt")["read_text"]("utf-8"), "CLife integrity")
+}
+
+craft ClifeSavepointTests__test_restore_refuses_existing_destination(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temp)
+    make source := (base / "source")
+    make _ := source["mkdir"]()
+    make _ := (source / "x")["write_text"]("x", "utf-8")
+    make archive := (base / "snapshot.clife")
+    make _ := CLIFE["snapshot"](source, archive)
+    make target := (base / "existing")
+    make _ := target["mkdir"]()
+    # py-with: self.assertRaises(CLIFE.ClifeError)
+    make _ := CLIFE["restore"](archive, target)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

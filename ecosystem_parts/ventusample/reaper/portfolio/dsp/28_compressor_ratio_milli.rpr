@@ -1,0 +1,17 @@
+# VentuSample / dsp / compressor_ratio_milli
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 1000..20000. Host adapters must supply verified values.
+export craft validate_compressor_ratio_milli(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1000 or value > 20000 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_compressor_ratio_milli(1000) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_compressor_ratio_milli(20000) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_compressor_ratio_milli(999) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_compressor_ratio_milli(20001) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_compressor_ratio_milli("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_compressor_ratio_milli(1000.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_DSP_COMPRESSOR_RATIO_MILLI:PASS"

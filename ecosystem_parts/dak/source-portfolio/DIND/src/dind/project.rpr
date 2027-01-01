@@ -1,0 +1,178 @@
+# DIND Project and Timeline v1.
+import "core.rpr" as core
+import "timebase.rpr" as timebase
+
+export craft dind_asset_valid(asset) {
+    when not core["dind_has_fields"](asset, ["id", "media_type", "uri", "duration_frames"]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](asset.id) {
+        yield false
+    }
+    when not core["dind_nonempty_text"](asset.uri, 4096) {
+        yield false
+    }
+    when not core["dind_integer_between"](asset.duration_frames, 0, 1000000000) {
+        yield false
+    }
+    when not contains(["video", "audio", "image", "sequence", "model", "font", "subtitle"], asset.media_type) {
+        yield false
+    }
+    when asset.media_type != "image" and asset.media_type != "font" and asset.duration_frames == 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_find_asset(assets, asset_id) {
+    each asset in assets {
+        when asset.id == asset_id {
+            yield asset
+        }
+    }
+    yield nothing
+}
+
+export craft dind_clip_valid(clip, duration_frames, assets) {
+    when not core["dind_has_fields"](clip, ["id", "asset_id", "start_frame", "source_in", "source_out"]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](clip.id) or
+         not core["dind_identifier_valid"](clip.asset_id) {
+        yield false
+    }
+    when not core["dind_integer_between"](clip.start_frame, 0, duration_frames - 1) {
+        yield false
+    }
+    when not core["dind_integer_between"](clip.source_in, 0, 1000000000) or
+         not core["dind_integer_between"](clip.source_out, 1, 1000000000) {
+        yield false
+    }
+    when clip.source_out <= clip.source_in {
+        yield false
+    }
+    make asset := dind_find_asset(assets, clip.asset_id)
+    when asset == nothing {
+        yield false
+    }
+    when asset.duration_frames > 0 and clip.source_out > asset.duration_frames {
+        yield false
+    }
+    when clip.start_frame + clip.source_out - clip.source_in > duration_frames {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_track_valid(track, duration_frames, assets) {
+    when not core["dind_has_fields"](track, ["id", "kind", "name", "clips"]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](track.id) or
+         not core["dind_nonempty_text"](track.name, 160) {
+        yield false
+    }
+    when not contains(["video", "audio", "animation", "graphics", "subtitles", "guide", "vfx", "camera"], track.kind) {
+        yield false
+    }
+    when kind(track.clips) != "list" or size(track.clips) > 512 {
+        yield false
+    }
+    when not core["dind_unique_ids"](track.clips, "id") {
+        yield false
+    }
+    each clip in track.clips {
+        when not dind_clip_valid(clip, duration_frames, assets) {
+            yield false
+        }
+    }
+    vary left_index := 0
+    each left in track.clips {
+        vary right_index := 0
+        each right in track.clips {
+            when right_index > left_index {
+                make left_end := left.start_frame + left.source_out - left.source_in
+                make right_end := right.start_frame + right.source_out - right.source_in
+                when left.start_frame < right_end and right.start_frame < left_end {
+                    yield false
+                }
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield true
+}
+
+export craft dind_project_valid(project) {
+    when not core["dind_has_fields"](project, [
+        "schema", "version", "id", "name", "fps_num", "fps_den",
+        "width", "height", "duration_frames", "color_space", "assets", "tracks"
+    ]) {
+        yield false
+    }
+    when project.schema != "dind.project.v1" or project.version != 1 {
+        yield false
+    }
+    when not core["dind_identifier_valid"](project.id) or
+         not core["dind_nonempty_text"](project.name, 160) {
+        yield false
+    }
+    when not timebase["dind_frame_rate_valid"](project.fps_num, project.fps_den) {
+        yield false
+    }
+    when not core["dind_integer_between"](project.width, 16, 8192) or
+         not core["dind_integer_between"](project.height, 16, 8192) {
+        yield false
+    }
+    when not core["dind_integer_between"](project.duration_frames, 1, 1000000000) {
+        yield false
+    }
+    when not contains(["rec709", "acescct", "acescg", "hdr10"], project.color_space) {
+        yield false
+    }
+    when kind(project.assets) != "list" or size(project.assets) > 2048 {
+        yield false
+    }
+    when kind(project.tracks) != "list" or size(project.tracks) > 128 {
+        yield false
+    }
+    when not core["dind_unique_ids"](project.assets, "id") or
+         not core["dind_unique_ids"](project.tracks, "id") {
+        yield false
+    }
+    each asset in project.assets {
+        when not dind_asset_valid(asset) {
+            yield false
+        }
+    }
+    each track in project.tracks {
+        when not dind_track_valid(track, project.duration_frames, project.assets) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dind_project_summary(project) {
+    when not dind_project_valid(project) {
+        yield {valid: false, code: "DIND_PROJECT_INVALID"}
+    }
+    vary clip_count := 0
+    each track in project.tracks {
+        change clip_count := clip_count + size(track.clips)
+    }
+    yield {
+        valid: true,
+        project_id: project.id,
+        name: project.name,
+        tracks: size(project.tracks),
+        assets: size(project.assets),
+        clips: clip_count,
+        duration_frames: project.duration_frames,
+        fps_num: project.fps_num,
+        fps_den: project.fps_den,
+        resolution: [project.width, project.height],
+        color_space: project.color_space
+    }
+}

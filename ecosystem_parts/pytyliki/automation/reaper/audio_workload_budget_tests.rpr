@@ -1,0 +1,39 @@
+import "audio_workload_budget_v1.rpr" as budget
+
+make request := [
+    "pytyliki.audio-workload-request.v1",
+    32, 16, 1, 48000, 2, 512, 8,
+    8589934592, 536870912, 1048576
+]
+make plan := [
+    "pytyliki.audio-workload-plan.v1",
+    15, 1, 48000, 2, 512, 8,
+    4096, 1081344, 16220160, 536870912, 120,
+    false, false, true
+]
+make unsupported_channels := [
+    "pytyliki.audio-workload-request.v1",
+    32, 16, 1, 48000, 9, 512, 8,
+    8589934592, 536870912, 1048576
+]
+make callback_plan := [
+    "pytyliki.audio-workload-plan.v1",
+    15, 1, 48000, 2, 512, 8,
+    4096, 1081344, 16220160, 536870912, 120,
+    true, true, false
+]
+make over_budget_plan := [
+    "pytyliki.audio-workload-plan.v1",
+    15, 1, 48000, 2, 512, 8,
+    4096, 1081344, 700000000, 536870912, 120,
+    false, false, true
+]
+
+assert(budget.audio_workload_request_valid(request), "valid audio workload request")
+assert(budget.audio_workload_plan_valid(plan), "valid C11 plan report")
+assert(budget.audio_workload_admission(request, plan) == "ADMIT_BOUNDED_OFFLINE_WORKERS", "matching bounded plan admitted")
+assert(not budget.audio_workload_request_valid(unsupported_channels), "unsupported channel count rejected")
+assert(not budget.audio_workload_plan_valid(callback_plan), "worker plan cannot perform callback/render operations")
+assert(not budget.audio_workload_plan_valid(over_budget_plan), "plan exceeding the memory budget rejected")
+
+emit "PYTYLIKI_AUDIO_WORKLOAD_BUDGET_V1:PASS"

@@ -1,0 +1,30 @@
+# BUA concurrency domain: structured cancellation and bounded queue scheduling.
+import "../../reaper/frameworks/16-runtime/cancellation.rpr" as cancellation
+import "../../reaper/frameworks/17-execution-environment/scheduler_weight.rpr" as scheduler
+import "../../reaper/frameworks/10-backbone/message_envelope.rpr" as envelope
+import "../../reaper/frameworks/10-backbone/queue_admission.rpr" as queue
+import "../../reaper/frameworks/10-backbone/retry_schedule.rpr" as retry
+import "../../reaper/frameworks/16-runtime/quota.rpr" as quota
+
+export cancellation
+export scheduler
+export envelope
+export queue
+export retry
+export quota
+
+export craft concurrency_cancel_transition_valid(current_state, next_state) {
+    yield cancellation["valid_runtime_cancellation_transition"](current_state, next_state)
+}
+
+export craft concurrency_schedule_weights_valid(tasks) {
+    yield scheduler["valid_execution_scheduler_weights"](tasks)
+}
+
+export craft concurrency_queue_admit(current_depth, incoming, capacity) {
+    yield queue["backbone_queue_admission"](current_depth, incoming, capacity)
+}
+
+export craft concurrency_retry_delays(base_delay, factor, attempts, cap) {
+    yield retry["backbone_retry_delays"](base_delay, factor, attempts, cap)
+}

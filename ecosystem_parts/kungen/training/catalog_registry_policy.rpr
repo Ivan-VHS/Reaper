@@ -1,0 +1,161 @@
+# Kungen catalogue registry validation — Reaper semantic layer.
+# Draft 2020-12 JSON Schema, JSON reads, Markdown parsing and filesystem asset
+# checks are performed by a trusted host adapter and supplied as evidence.
+
+export make KUNGEN_REGISTRY_TECHNIQUE_SCHEMA := 1
+export make KUNGEN_REGISTRY_RENKEI_PREFIXES := ["F-", "X-"]
+export make KUNGEN_REGISTRY_FAMILY_COUNT := 50
+export make KUNGEN_REGISTRY_DIAGRAM_IDS := ["F-01", "F-06", "F-21", "F-36"]
+export make KUNGEN_REGISTRY_REQUIRED_ASSETS := [
+    "docs/assets/techniques/01-punch-mechanics.svg",
+    "docs/assets/techniques/02-lead-leg-kick.svg",
+    "docs/assets/techniques/03-footwork-and-lines.svg",
+    "docs/assets/techniques/04-renkei-sequence-atlas.svg",
+    "docs/assets/techniques/05-renkei-catalogue-map.svg",
+    "docs/assets/techniques/06-renkei-f-hand-sequences.svg",
+    "docs/assets/techniques/07-renkei-f-defense-sequences.svg",
+    "docs/assets/techniques/08-renkei-f-keri-sequences.svg",
+    "docs/assets/techniques/09-renkei-f-rhythm-sequences.svg",
+    "docs/assets/techniques/10-renkei-f-exit-sequences.svg",
+    "docs/assets/techniques/11-renkei-x-axis-sequences.svg",
+    "docs/assets/techniques/12-renkei-x-movement-sequences.svg",
+    "docs/assets/techniques/13-renkei-x-motaseta-sequences.svg",
+    "docs/assets/techniques/14-renkei-x-recovery-sequences.svg",
+    "docs/assets/techniques/15-renkei-x-tempo-sequences.svg"
+]
+
+export craft kungen_registry_expected_id(prefix, number) {
+    make suffix := text(number)
+    when number < 10 {
+        change suffix := "0" ++ suffix
+    }
+    yield prefix ++ suffix
+}
+
+export craft kungen_registry_expected_ids() {
+    vary expected := []
+    each prefix in KUNGEN_REGISTRY_RENKEI_PREFIXES {
+        vary index := 1
+        loop while index <= KUNGEN_REGISTRY_FAMILY_COUNT {
+            change expected := push(
+                expected,
+                kungen_registry_expected_id(prefix, index)
+            )
+            change index := index + 1
+        }
+    }
+    yield expected
+}
+
+export craft kungen_registry_unique_text_ids(items, field) {
+    when kind(items) != "list" { yield false }
+    vary ids := []
+    each item in items {
+        when kind(item) != "map" { yield false }
+        make value := get(item, field)
+        when kind(value) != "text" or trim(value) == "" {
+            yield false
+        }
+        change ids := push(ids, value)
+    }
+    yield size(unique(ids)) == size(ids)
+}
+
+export craft kungen_registry_same_set(actual, expected) {
+    when kind(actual) != "list" or kind(expected) != "list" or
+         size(actual) != size(expected) {
+        yield false
+    }
+    each value in expected {
+        when not contains(actual, value) { yield false }
+    }
+    yield true
+}
+
+export craft kungen_validate_catalogue_registry(
+    techniques,
+    renkei,
+    taxonomy,
+    source_heading_ids,
+    available_assets,
+    schema_results
+) {
+    when kind(techniques) != "map" or kind(renkei) != "map" or
+         kind(taxonomy) != "map" {
+        yield [false, "KUNGEN-REGISTRY-E001: all parsed catalogues must be objects"]
+    }
+    when kind(schema_results) != "map" or
+         get(schema_results, "techniques_draft202012") != true or
+         get(schema_results, "renkei_draft202012") != true {
+        yield [false, "KUNGEN-REGISTRY-E002: Draft 2020-12 schema validation is required"]
+    }
+    when kind(source_heading_ids) != "list" or
+         kind(available_assets) != "list" {
+        yield [false, "KUNGEN-REGISTRY-E003: Markdown heading and asset evidence must be lists"]
+    }
+
+    make technique_items := get(techniques, "items")
+    when kind(technique_items) != "list" {
+        yield [false, "KUNGEN-REGISTRY-E004: technique items must be an array"]
+    }
+    when not kungen_registry_unique_text_ids(technique_items, "id") {
+        yield [false, "KUNGEN-REGISTRY-E005: technique IDs must be unique non-empty strings"]
+    }
+
+    make renkei_entries := get(renkei, "entries")
+    make expected_ids := kungen_registry_expected_ids()
+    when kind(renkei_entries) != "list" or
+         size(renkei_entries) != size(expected_ids) {
+        yield [false, "KUNGEN-REGISTRY-E006: Renkei catalogue must contain exactly 100 forms"]
+    }
+    when not kungen_registry_unique_text_ids(renkei_entries, "id") {
+        yield [false, "KUNGEN-REGISTRY-E007: Renkei IDs must be unique non-empty strings"]
+    }
+
+    vary renkei_ids := []
+    vary diagram_ids := []
+    each entry in renkei_entries {
+        make entry_id := get(entry, "id")
+        change renkei_ids := push(renkei_ids, entry_id)
+        when get(entry, "diagram_status") == "representative_diagram_in_visual_atlas" {
+            change diagram_ids := push(diagram_ids, entry_id)
+        }
+    }
+    when not kungen_registry_same_set(renkei_ids, expected_ids) {
+        yield [false, "KUNGEN-REGISTRY-E008: expected the complete F-01..F-50 and X-01..X-50 ID set"]
+    }
+    when not kungen_registry_same_set(diagram_ids, KUNGEN_REGISTRY_DIAGRAM_IDS) {
+        yield [false, "KUNGEN-REGISTRY-E009: representative diagram IDs do not match the four canonical entries"]
+    }
+
+    each entry_id in expected_ids {
+        when not contains(source_heading_ids, entry_id) {
+            yield [false, "KUNGEN-REGISTRY-E010: source Markdown heading is missing for " ++ entry_id]
+        }
+    }
+
+    make domains := get(taxonomy, "domains")
+    when kind(domains) != "list" or
+         not kungen_registry_unique_text_ids(domains, "id") {
+        yield [false, "KUNGEN-REGISTRY-E011: taxonomy domain IDs must be unique non-empty strings"]
+    }
+
+    each asset in KUNGEN_REGISTRY_REQUIRED_ASSETS {
+        when not contains(available_assets, asset) {
+            yield [false, "KUNGEN-REGISTRY-E012: visual atlas asset is missing: " ++ asset]
+        }
+    }
+
+    yield [true, {
+        "schema": "kungen.catalogue-registry-validation.v1",
+        "technique_count": size(technique_items),
+        "renkei_count": size(renkei_entries),
+        "family_counts": {"F": 50, "X": 50},
+        "diagram_ids": KUNGEN_REGISTRY_DIAGRAM_IDS,
+        "taxonomy_domain_count": size(domains),
+        "visual_assets_verified": size(KUNGEN_REGISTRY_REQUIRED_ASSETS),
+        "schema_validation_supplied_by_host": true,
+        "markdown_parse_supplied_by_host": true,
+        "filesystem_access_performed": false
+    }]
+}

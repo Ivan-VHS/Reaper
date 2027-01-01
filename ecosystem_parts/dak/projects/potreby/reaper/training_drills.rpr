@@ -1,0 +1,138 @@
+# Potreby offline training-drill evaluator.
+# Input events reuse the current Potreby combat-input tuple:
+# [schema, world_generation, sequence, frame_index, fighter_id, buttons].
+# This is a Reaper-side deterministic evaluator, not a second combat runtime.
+
+export make POTREBY_TRAINING_SCHEMA := "potreby.training-drill/v1"
+export make POTREBY_TRAINING_INPUT_SCHEMA := "potreby.combat-input.v1"
+export make POTREBY_TRAINING_BUTTON_MASK := 63
+export make POTREBY_TRAINING_MAX_SAFE_INTEGER := 9007199254740991
+export make POTREBY_TRAINING_MAX_EVENTS := 4096
+export make POTREBY_TRAINING_FIGHTER_IDS := [
+    "ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech",
+    "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"
+]
+export make POTREBY_TRAINING_SINGLE_BUTTONS := [1, 2, 4, 8, 16, 32]
+
+export craft potreby_training_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft potreby_training_fighter_id_valid(fighter_id) {
+    when kind(fighter_id) != "text" { yield false }
+    yield contains(POTREBY_TRAINING_FIGHTER_IDS, fighter_id)
+}
+
+export craft potreby_training_button_valid(button_mask) {
+    yield contains(POTREBY_TRAINING_SINGLE_BUTTONS, button_mask)
+}
+
+export craft potreby_training_profile_valid(tick_rate_hz, player_count,
+                                             offline_only, network_required) {
+    when kind(offline_only) != "boolean" or
+         kind(network_required) != "boolean" {
+        yield false
+    }
+    yield tick_rate_hz == 60 and player_count == 2 and
+        offline_only and not network_required
+}
+
+# Drill: [schema, drill_id, target_button_mask, required_press_count, max_duration_frames].
+export craft potreby_training_drill_valid(drill) {
+    when kind(drill) != "list" or size(drill) != 5 or
+         drill[0] != POTREBY_TRAINING_SCHEMA or
+         kind(drill[1]) != "text" or size(drill[1]) == 0 or
+         not potreby_training_button_valid(drill[2]) {
+        yield false
+    }
+    yield potreby_training_integer_between(drill[3], 1, 50) and
+        potreby_training_integer_between(drill[4], 1, 36000)
+}
+
+export craft potreby_training_input_valid(command, world_generation, fighter_id) {
+    when kind(command) != "list" or size(command) != 6 or
+         command[0] != POTREBY_TRAINING_INPUT_SCHEMA or
+         not potreby_training_integer_between(world_generation, 1, POTREBY_TRAINING_MAX_SAFE_INTEGER) or
+         command[1] != world_generation or
+         not potreby_training_fighter_id_valid(fighter_id) or
+         command[4] != fighter_id {
+        yield false
+    }
+    yield potreby_training_integer_between(command[1], 1, POTREBY_TRAINING_MAX_SAFE_INTEGER) and
+        potreby_training_integer_between(command[2], 1, POTREBY_TRAINING_MAX_SAFE_INTEGER) and
+        potreby_training_integer_between(command[3], 0, POTREBY_TRAINING_MAX_SAFE_INTEGER) and
+        potreby_training_integer_between(command[5], 0, POTREBY_TRAINING_BUTTON_MASK)
+}
+
+export craft potreby_training_input_stream_valid(commands, world_generation,
+                                                  fighter_id, previous_sequence,
+                                                  previous_frame) {
+    when kind(commands) != "list" or
+         size(commands) > POTREBY_TRAINING_MAX_EVENTS or
+         not potreby_training_integer_between(previous_sequence, 0, POTREBY_TRAINING_MAX_SAFE_INTEGER) or
+         not potreby_training_integer_between(previous_frame, 0, POTREBY_TRAINING_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    vary last_sequence := previous_sequence
+    vary last_frame := previous_frame
+    each command in commands {
+        when not potreby_training_input_valid(command, world_generation, fighter_id) or
+             command[2] <= last_sequence or command[3] < last_frame {
+            yield false
+        }
+        change last_sequence := command[2]
+        change last_frame := command[3]
+    }
+    yield true
+}
+
+export craft potreby_training_button_down(buttons, target_button) {
+    when not potreby_training_integer_between(buttons, 0, POTREBY_TRAINING_BUTTON_MASK) or
+         not potreby_training_button_valid(target_button) {
+        yield false
+    }
+    # The target is a single power-of-two button bit; modulo avoids implicit bitwise coercion.
+    yield buttons % (target_button * 2) >= target_button
+}
+
+# Result: [completed, successful_press_count, elapsed_frames].
+# A press counts only on a released-to-pressed transition.
+export craft potreby_training_evaluate(drill, commands, world_generation,
+                                        fighter_id, previous_sequence,
+                                        previous_frame) {
+    when not potreby_training_drill_valid(drill) or
+         not potreby_training_input_stream_valid(
+             commands, world_generation, fighter_id, previous_sequence, previous_frame
+         ) {
+        yield [false, 0, -1]
+    }
+    when size(commands) == 0 {
+        yield [false, 0, 0]
+    }
+
+    vary first_frame := -1
+    vary last_frame := previous_frame
+    vary progress := 0
+    vary was_pressed := false
+
+    each command in commands {
+        when first_frame < 0 {
+            change first_frame := command[3]
+        }
+        change last_frame := command[3]
+        when last_frame - first_frame > drill[4] {
+            yield [false, progress, last_frame - first_frame]
+        }
+        when potreby_training_button_down(command[5], drill[2]) and not was_pressed {
+            change progress := progress + 1
+            when progress >= drill[3] {
+                yield [true, progress, last_frame - first_frame]
+            }
+        }
+        change was_pressed := potreby_training_button_down(command[5], drill[2])
+    }
+    yield [false, progress, last_frame - first_frame]
+}

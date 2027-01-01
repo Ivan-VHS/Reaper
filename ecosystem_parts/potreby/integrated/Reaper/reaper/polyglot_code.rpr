@@ -1,0 +1,580 @@
+# Converted from Python: integrated/Reaper/reaper/polyglot_code.py
+# Target language: Reaper (.rpr)
+
+# Programming-language immersion and engineering fluency toolkit.
+#
+# This module is deliberately separate from :mod:`reaper.polyglot`, which
+# supports natural-language learning. It stores programming-language profiles,
+# concept mastery, cross-language mental models, katas, idioms, error journals
+# and practice sessions locally. It never downloads toolchains or executes
+# learner code.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import sqlite3
+# py-import: import sys
+# py-import: from datetime import datetime, timedelta, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA_VERSION := 1
+make LEVELS := ["novice", "working", "proficient", "advanced"]
+make TOPIC_STATUSES := ["unseen", "in_progress", "understood", "idiomatic"]
+make SESSION_MODES := ["study", "reading", "coding", "testing", "refactoring", "debugging", "project", "review"]
+make FAMILIES := ["manual-memory", "ownership", "garbage-collected", "managed-runtime", "dynamic", "functional", "multi-paradigm"]
+make STAGES := [{"id": 0, "name": "Environment and toolchain", "duration": "1–2 days", "goal": "Make the feedback loop fast, repeatable and observable.", "tasks": ["Install the official compiler/runtime and a version manager where appropriate.", "Identify the package manager, build command, formatter, linter and test runner.", "Configure editor support, language server, debugger and a clean scratch project.", "Record exact tool versions and a reproducible minimal build/test command."]}, {"id": 1, "name": "Language skeleton", "duration": "1–2 weeks", "goal": "Write small programs without repeatedly translating syntax from another language.", "tasks": ["Practise values, bindings, primitive types, conversions and mutability.", "Implement conditions, loops, functions, methods, closures and scope rules.", "Use the language's core collections, strings, tuples, records and enums.", "Split code into modules; understand imports, visibility and package boundaries.", "Read compiler/interpreter diagnostics and fix deliberately introduced mistakes."]}, {"id": 2, "name": "Semantics and execution model", "duration": "2–3 weeks", "goal": "Understand what the runtime and type system actually guarantee and cost.", "tasks": ["Map static/dynamic typing, inference, generics, interfaces/traits and sum types.", "Trace stack, heap, copying, references, ownership, lifetimes or garbage collection.", "Compare exceptions, result values, error codes, panics and recovery boundaries.", "Build a small concurrency example; identify races, blocking and cancellation rules.", "Write down the execution model in your own words and test its edge cases."]}, {"id": 3, "name": "Standard library and mini-projects", "duration": "2–3 weeks", "goal": "Solve useful problems with the language's own primitives before adding frameworks.", "tasks": ["Build a CLI that validates arguments and reads/writes files.", "Build a JSON/CSV/config transformer with explicit validation and useful errors.", "Build a small network or data-processing component where the standard library allows it.", "Write tests for empty input, malformed data, boundaries and failure paths.", "Add third-party dependencies only when they solve a concrete gap."]}, {"id": 4, "name": "Idioms, testing and code reading", "duration": "2–3+ months", "goal": "Make solutions natural, maintainable and recognisable to experienced users of the language.", "tasks": ["Read official examples and small, maintained libraries written by language experts.", "Learn the standard test style, fixtures, integration tests and benchmark conventions.", "Capture idioms with a concrete example and the non-idiomatic alternative.", "Refactor early exercises using native abstractions and error-handling conventions.", "Keep a journal of compiler diagnostics, runtime surprises and their root causes."]}, {"id": 5, "name": "Architecture and production fluency", "duration": "3–6+ months", "goal": "Make deliberate design choices based on constraints, workload and ecosystem.", "tasks": ["Profile representative workloads before optimising; identify allocation and I/O costs.", "Evaluate abstraction cost, binary/runtime footprint and deployment constraints.", "Design module/API boundaries and compatibility policies for real consumers.", "Review security, resource limits, observability and operational failure modes.", "Deliver and maintain a non-trivial project with documentation and reproducible tests."]}]
+make CONCEPTS := [{"key": "toolchain", "title": "Toolchain and feedback loop", "stage": 0, "question": "Can you build, format, lint, test and debug a minimal project from the CLI?"}, {"key": "syntax", "title": "Core syntax and values", "stage": 1, "question": "Can you express common control flow and data transformations without a syntax lookup?"}, {"key": "functions-scope", "title": "Functions, scope and closures", "stage": 1, "question": "Do you understand parameter passing, captures, visibility and lifetime of locals?"}, {"key": "types", "title": "Type system", "stage": 2, "question": "Can you explain inference, generics, interfaces/traits, nullability and sum types?"}, {"key": "execution", "title": "Execution and runtime model", "stage": 2, "question": "Can you trace evaluation, stack frames, runtime services and observable side effects?"}, {"key": "memory", "title": "Memory and value semantics", "stage": 2, "question": "Can you explain allocation, copying, references, ownership/lifetimes or garbage collection?"}, {"key": "errors", "title": "Errors and failure boundaries", "stage": 2, "question": "Can you propagate, classify and handle failures without hiding useful diagnostics?"}, {"key": "concurrency", "title": "Concurrency and asynchronous execution", "stage": 2, "question": "Can you identify scheduling, shared-state, cancellation, race and deadlock risks?"}, {"key": "modules", "title": "Modules, packages and visibility", "stage": 1, "question": "Can you define stable module boundaries and understand the import/dependency graph?"}, {"key": "stdlib", "title": "Standard library", "stage": 3, "question": "Can you solve common collection, text, file, time and data tasks with standard APIs?"}, {"key": "io-data", "title": "Files, I/O and data formats", "stage": 3, "question": "Can you validate external data and handle partial reads, encoding and I/O failures?"}, {"key": "testing-debugging", "title": "Testing and debugging", "stage": 4, "question": "Can you reproduce a bug, isolate it, test the regression and inspect runtime state?"}, {"key": "idioms", "title": "Idiomatic code and live-code reading", "stage": 4, "question": "Can you recognise and apply the conventions used by experienced language users?"}, {"key": "ecosystem", "title": "Ecosystem and dependency discipline", "stage": 5, "question": "Can you choose maintained dependencies and understand build, release and compatibility?"}, {"key": "architecture", "title": "Architecture and performance", "stage": 5, "question": "Can you design module boundaries and profile before making performance claims?"}, {"key": "interop", "title": "Interoperability and FFI", "stage": 5, "question": "Can you reason about ABI, ownership transfer, data layout and boundary errors where relevant?"}]
+make KATAS := [{"id": "core-01", "stage": 1, "title": "Validated configuration loader", "task": "Read a small configuration file, apply defaults and reject malformed values with field-specific errors.", "checks": "Valid input, missing fields, wrong types, unknown keys and empty files are covered by tests."}, {"id": "core-02", "stage": 1, "title": "Collection transformation", "task": "Transform a collection using the language's native iteration, filtering and aggregation idioms.", "checks": "Empty input, duplicates, ordering and boundary values are tested."}, {"id": "sem-01", "stage": 2, "title": "Value, reference and copy probe", "task": "Write a small experiment that distinguishes copying, aliasing, mutation and ownership in this language.", "checks": "The observed output is explained; no assumptions are carried over from another language."}, {"id": "sem-02", "stage": 2, "title": "Error-boundary design", "task": "Build a three-layer operation with validation, domain errors and a top-level reporting boundary.", "checks": "Failures preserve context, expected errors are typed/classified and no silent catch remains."}, {"id": "sem-03", "stage": 2, "title": "Concurrency safety exercise", "task": "Process independent work concurrently using the idiomatic primitive available in the language.", "checks": "Cancellation, bounded work, shared-state safety and deterministic shutdown are considered."}, {"id": "stdlib-01", "stage": 3, "title": "Practical CLI utility", "task": "Create a CLI with argument validation, help, file input/output and meaningful exit codes.", "checks": "Bad arguments, unreadable files, overwrite policy and a successful run are tested."}, {"id": "stdlib-02", "stage": 3, "title": "Data format transformer", "task": "Convert JSON or CSV records into a normalised representation with validation.", "checks": "Encoding, malformed rows, missing values and large inputs are addressed."}, {"id": "stdlib-03", "stage": 3, "title": "Small network or stream client", "task": "Consume a stream or service using standard-library facilities where practical.", "checks": "Timeouts, partial input, protocol errors and resource cleanup are handled."}, {"id": "quality-01", "stage": 4, "title": "Test-first bug fix", "task": "Reproduce a real defect, add a failing regression test, fix it and retain the test.", "checks": "The test fails before the fix and passes after; adjacent edge cases are covered."}, {"id": "quality-02", "stage": 4, "title": "Idiom refactor", "task": "Refactor an early exercise using the language's standard conventions and abstractions.", "checks": "Behaviour is preserved and the reason for each substantive change is documented."}, {"id": "quality-03", "stage": 4, "title": "Read and explain a library", "task": "Trace one small public library from API entry point through implementation and tests.", "checks": "Record module boundaries, error model, naming idioms and one deliberate trade-off."}, {"id": "production-01", "stage": 5, "title": "Profile-guided improvement", "task": "Benchmark a representative workload, identify one bottleneck and compare a targeted change.", "checks": "Before/after measurements are reproducible and correctness tests remain green."}]
+make TOOLCHAINS := {"C / C++": ["cc", "gcc", "clang", "cmake", "ninja"], "Rust": ["rustc", "cargo"], "Go": ["go"], "Python": ["python", "python3", "pytest", "mypy", "ruff"], "Java": ["java", "javac", "mvn", "gradle"], "JavaScript / TypeScript": ["node", "npm", "pnpm", "yarn", "tsc"], "C# / .NET": ["dotnet"], "Zig": ["zig"], "Haskell": ["ghc", "cabal", "stack"], "OCaml": ["ocaml", "opam", "dune"], "Ruby": ["ruby", "bundle"], "PHP": ["php", "composer"], "Lua": ["lua", "luajit"]}
+craft utc_now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")
+}
+
+craft default_database_path() {
+    make configured := os["environ"]["get"]("REAPER_POLYGLOT_CODE_HOME")
+    make base := pick(configured, Path(configured)["expanduser"](), (Path["home"]() / ".reaper"))
+    yield (base / "polyglot-code.sqlite3")
+}
+
+craft infer_family(language) {
+    make name := language["casefold"]()["replace"](" ", "")["replace"]("-", "")
+    if (name in ["rust"]) {
+        yield "ownership"
+    }
+    if (name in ["c", "c++", "cpp", "zig", "assembly", "asm"]) {
+        yield "manual-memory"
+    }
+    if (name in ["go", "golang"]) {
+        yield "garbage-collected"
+    }
+    if (name in ["java", "c#", "csharp", "kotlin", "swift", "dart", "scala"]) {
+        yield "managed-runtime"
+    }
+    if (name in ["python", "javascript", "typescript", "ruby", "php", "lua", "perl"]) {
+        yield "dynamic"
+    }
+    if (name in ["haskell", "ocaml", "f#", "elm", "clojure", "erlang", "elixir"]) {
+        yield "functional"
+    }
+    yield "multi-paradigm"
+}
+
+# class PolyglotCodeError(Exception)
+# User-facing error raised by the programming-language learning subsystem.
+# class PolyglotCodeStore
+# Independent SQLite store for programming-language fluency data.
+craft PolyglotCodeStore____init__(self, database) {
+    # py-assign: self.path = Path(database).expanduser() if database else default_database_path()
+    vary _tmp_assign := pick(database, Path(database)["expanduser"](), default_database_path())
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    # py-assign: self.connection = sqlite3.connect(str(self.path))
+    change _tmp_assign := sqlite3["connect"](str(self["path"]))
+    # py-assign: self.connection.row_factory = sqlite3.Row
+    change _tmp_assign := sqlite3["Row"]
+    make _ := self["connection"]["execute"]("PRAGMA foreign_keys = ON")
+    make _ := self["connection"]["execute"]("PRAGMA journal_mode = WAL")
+    make _ := self["_initialize"]()
+}
+
+craft PolyglotCodeStore__close(self) {
+    make _ := self["connection"]["close"]()
+}
+
+craft PolyglotCodeStore____enter__(self) {
+    yield self
+}
+
+craft PolyglotCodeStore____exit__(self) {
+    make _ := self["close"]()
+}
+
+craft PolyglotCodeStore___initialize(self) {
+    make _ := self["connection"]["executescript"]("\n            CREATE TABLE IF NOT EXISTS metadata (\n                key TEXT PRIMARY KEY, value TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS profiles (\n                id INTEGER PRIMARY KEY,\n                target_language TEXT NOT NULL COLLATE NOCASE UNIQUE,\n                known_languages_json TEXT NOT NULL DEFAULT '[]',\n                current_level TEXT NOT NULL,\n                family TEXT NOT NULL,\n                goal TEXT NOT NULL DEFAULT '',\n                daily_minutes INTEGER NOT NULL DEFAULT 60,\n                created_at TEXT NOT NULL,\n                updated_at TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS concept_progress (\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                concept_key TEXT NOT NULL,\n                status TEXT NOT NULL CHECK(status IN ('unseen','in_progress','understood','idiomatic')),\n                notes TEXT NOT NULL DEFAULT '',\n                evidence TEXT NOT NULL DEFAULT '',\n                updated_at TEXT NOT NULL,\n                PRIMARY KEY(profile_id, concept_key)\n            );\n            CREATE TABLE IF NOT EXISTS comparisons (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                concept_key TEXT NOT NULL,\n                known_language TEXT NOT NULL,\n                known_model TEXT NOT NULL,\n                target_model TEXT NOT NULL,\n                tradeoff TEXT NOT NULL DEFAULT '',\n                created_at TEXT NOT NULL,\n                UNIQUE(profile_id, concept_key, known_language)\n            );\n            CREATE TABLE IF NOT EXISTS idioms (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                name TEXT NOT NULL,\n                pattern TEXT NOT NULL,\n                anti_pattern TEXT NOT NULL DEFAULT '',\n                notes TEXT NOT NULL DEFAULT '',\n                source TEXT NOT NULL DEFAULT '',\n                created_at TEXT NOT NULL,\n                updated_at TEXT NOT NULL,\n                UNIQUE(profile_id, name)\n            );\n            CREATE TABLE IF NOT EXISTS kata_progress (\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                kata_id TEXT NOT NULL,\n                status TEXT NOT NULL CHECK(status IN ('in_progress','completed')),\n                score INTEGER CHECK(score BETWEEN 0 AND 5),\n                solution_path TEXT NOT NULL DEFAULT '',\n                notes TEXT NOT NULL DEFAULT '',\n                updated_at TEXT NOT NULL,\n                PRIMARY KEY(profile_id, kata_id)\n            );\n            CREATE TABLE IF NOT EXISTS error_journal (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                title TEXT NOT NULL,\n                symptom TEXT NOT NULL,\n                cause TEXT NOT NULL,\n                fix TEXT NOT NULL,\n                lesson TEXT NOT NULL,\n                language_version TEXT NOT NULL DEFAULT '',\n                created_at TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS sessions (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                mode TEXT NOT NULL,\n                minutes INTEGER NOT NULL,\n                notes TEXT NOT NULL DEFAULT '',\n                score INTEGER CHECK(score BETWEEN 0 AND 5),\n                created_at TEXT NOT NULL\n            );\n            CREATE INDEX IF NOT EXISTS idx_code_sessions\n                ON sessions(profile_id, created_at);\n            CREATE INDEX IF NOT EXISTS idx_code_errors\n                ON error_journal(profile_id, created_at);\n        ")
+    make row := self["connection"]["execute"]("SELECT value FROM metadata WHERE key='schema_version'")["fetchone"]()
+    if (row == nothing) {
+        make _ := self["connection"]["execute"]("INSERT INTO metadata(key,value) VALUES('schema_version',?)", [str(SCHEMA_VERSION)])
+    } else {
+        if (int(row["value"]) > SCHEMA_VERSION) {
+            # py-stmt: raise PolyglotCodeError(f"database schema {row['value']} is newer than supported {SCHEMA_VERSION}")
+        }
+    }
+    make _ := self["connection"]["commit"]()
+}
+
+craft PolyglotCodeStore__create_profile(self, target_language, known_languages, level, family, goal, daily_minutes) {
+    make target := target_language["strip"]()
+    change level := level["casefold"]()
+    if (not target) {
+        # py-stmt: raise PolyglotCodeError('target language cannot be empty')
+    }
+    if (not (level in LEVELS)) {
+        # py-stmt: raise PolyglotCodeError(f"level must be one of: {', '.join(LEVELS)}")
+    }
+    if (not ((5 <= daily_minutes) and (daily_minutes <= 240))) {
+        # py-stmt: raise PolyglotCodeError('daily minutes must be between 5 and 240')
+    }
+    if (family == "auto") {
+        change family := infer_family(target)
+    }
+    if (not (family in FAMILIES)) {
+        # py-stmt: raise PolyglotCodeError(f"family must be one of: {', '.join(FAMILIES)}")
+    }
+    make known := "[item.strip() for item in known_languages or [] if item.strip()]"
+    make now := utc_now()
+    make _ := self["connection"]["execute"]("\n            INSERT INTO profiles(\n                target_language, known_languages_json, current_level, family,\n                goal, daily_minutes, created_at, updated_at\n            ) VALUES(?,?,?,?,?,?,?,?)\n            ON CONFLICT(target_language) DO UPDATE SET\n                known_languages_json=excluded.known_languages_json,\n                current_level=excluded.current_level, family=excluded.family,\n                goal=excluded.goal, daily_minutes=excluded.daily_minutes,\n                updated_at=excluded.updated_at\n        ", [target, json["dumps"](known, false), level, family, goal["strip"](), daily_minutes, now, now])
+    make _ := self["connection"]["commit"]()
+    yield self["get_profile"](target)
+}
+
+craft PolyglotCodeStore__list_profiles(self) {
+    make rows := self["connection"]["execute"]("SELECT * FROM profiles ORDER BY target_language COLLATE NOCASE")["fetchall"]()
+    yield "[self._profile_dict(row) for row in rows]"
+}
+
+# @staticmethod
+craft PolyglotCodeStore___profile_dict(row) {
+    make result := dict(row)
+    # py-assign: result['known_languages'] = json.loads(result.pop('known_languages_json'))
+    vary _tmp_assign := json["loads"](result["pop"]("known_languages_json"))
+    yield result
+}
+
+craft PolyglotCodeStore__get_profile(self, target_language) {
+    if target_language {
+        make row := self["connection"]["execute"]("SELECT * FROM profiles WHERE target_language=? COLLATE NOCASE", [target_language["strip"]()])["fetchone"]()
+        if (row == nothing) {
+            # py-stmt: raise PolyglotCodeError(f'profile not found: {target_language}')
+        }
+        yield self["_profile_dict"](row)
+    }
+    make rows := self["connection"]["execute"]("SELECT * FROM profiles ORDER BY target_language COLLATE NOCASE")["fetchall"]()
+    if (not rows) {
+        # py-stmt: raise PolyglotCodeError('no programming-language profiles; create one with reaper polyglot-code init Rust --known C,C++')
+    }
+    if (len(rows) > 1) {
+        # py-stmt: raise PolyglotCodeError('several profiles exist; select one with --target LANGUAGE')
+    }
+    yield self["_profile_dict"](rows[0])
+}
+
+craft PolyglotCodeStore__list_concepts(self, profile) {
+    make rows := self["connection"]["execute"]("SELECT * FROM concept_progress WHERE profile_id=?", [profile["id"]])["fetchall"]()
+    make progress := "{row['concept_key']: dict(row) for row in rows}"
+    make result := []
+    each concept in CONCEPTS {
+        make item := dict(concept)
+        make state := progress["get"](concept["key"])
+        make _ := item["update"]({"status": pick(state, state["status"], "unseen"), "notes": pick(state, state["notes"], ""), "evidence": pick(state, state["evidence"], "")})
+        make _ := result["append"](item)
+    }
+    yield result
+}
+
+craft PolyglotCodeStore__update_concept(self, profile, key, status, notes, evidence) {
+    if (not (key in "{item['key'] for item in CONCEPTS}")) {
+        make choices := ", "["join"]("(item['key'] for item in CONCEPTS)")
+        # py-stmt: raise PolyglotCodeError(f"unknown concept '{key}'; valid keys: {choices}")
+    }
+    if (not (status in TOPIC_STATUSES)) {
+        # py-stmt: raise PolyglotCodeError(f"status must be one of: {', '.join(TOPIC_STATUSES)}")
+    }
+    make _ := self["connection"]["execute"]("\n            INSERT INTO concept_progress(profile_id,concept_key,status,notes,evidence,updated_at)\n            VALUES(?,?,?,?,?,?)\n            ON CONFLICT(profile_id,concept_key) DO UPDATE SET\n                status=excluded.status, notes=excluded.notes,\n                evidence=excluded.evidence, updated_at=excluded.updated_at\n        ", [profile["id"], key, status, notes["strip"](), evidence["strip"](), utc_now()])
+    make _ := self["connection"]["commit"]()
+}
+
+craft PolyglotCodeStore__save_comparison(self, profile, concept_key, known_language, known_model, target_model, tradeoff) {
+    if (not (concept_key in "{item['key'] for item in CONCEPTS}")) {
+        # py-stmt: raise PolyglotCodeError(f'unknown concept: {concept_key}')
+    }
+    if ((not known_language["strip"]()) or (not known_model["strip"]()) or (not target_model["strip"]())) {
+        # py-stmt: raise PolyglotCodeError('known language, known model and target model are required')
+    }
+    make _ := self["connection"]["execute"]("\n            INSERT INTO comparisons(\n                profile_id,concept_key,known_language,known_model,target_model,tradeoff,created_at\n            ) VALUES(?,?,?,?,?,?,?)\n            ON CONFLICT(profile_id,concept_key,known_language) DO UPDATE SET\n                known_model=excluded.known_model, target_model=excluded.target_model,\n                tradeoff=excluded.tradeoff, created_at=excluded.created_at\n        ", [profile["id"], concept_key, known_language["strip"](), known_model["strip"](), target_model["strip"](), tradeoff["strip"](), utc_now()])
+    make _ := self["connection"]["commit"]()
+}
+
+craft PolyglotCodeStore__list_comparisons(self, profile) {
+    make rows := self["connection"]["execute"]("SELECT * FROM comparisons WHERE profile_id=? ORDER BY concept_key,known_language", [profile["id"]])["fetchall"]()
+    yield "[dict(row) for row in rows]"
+}
+
+craft PolyglotCodeStore__add_idiom(self, profile, name, pattern, anti_pattern, notes, source) {
+    if ((not name["strip"]()) or (not pattern["strip"]())) {
+        # py-stmt: raise PolyglotCodeError('idiom name and pattern cannot be empty')
+    }
+    make now := utc_now()
+    make _ := self["connection"]["execute"]("\n            INSERT INTO idioms(profile_id,name,pattern,anti_pattern,notes,source,created_at,updated_at)\n            VALUES(?,?,?,?,?,?,?,?)\n            ON CONFLICT(profile_id,name) DO UPDATE SET\n                pattern=excluded.pattern, anti_pattern=excluded.anti_pattern,\n                notes=excluded.notes, source=excluded.source, updated_at=excluded.updated_at\n        ", [profile["id"], name["strip"](), pattern["strip"](), anti_pattern["strip"](), notes["strip"](), source["strip"](), now, now])
+    make _ := self["connection"]["commit"]()
+    make row := self["connection"]["execute"]("SELECT id FROM idioms WHERE profile_id=? AND name=?", [profile["id"], name["strip"]()])["fetchone"]()
+    yield int(row["id"])
+}
+
+craft PolyglotCodeStore__list_idioms(self, profile) {
+    make rows := self["connection"]["execute"]("SELECT * FROM idioms WHERE profile_id=? ORDER BY name COLLATE NOCASE", [profile["id"]])["fetchall"]()
+    yield "[dict(row) for row in rows]"
+}
+
+craft PolyglotCodeStore__add_error(self, profile, title, symptom, cause, fix, lesson, language_version) {
+    if (not all("(value.strip() for value in (title, symptom, cause, fix, lesson))")) {
+        # py-stmt: raise PolyglotCodeError('title, symptom, cause, fix and lesson are required')
+    }
+    make cursor := self["connection"]["execute"]("\n            INSERT INTO error_journal(\n                profile_id,title,symptom,cause,fix,lesson,language_version,created_at\n            ) VALUES(?,?,?,?,?,?,?,?)\n        ", [profile["id"], title["strip"](), symptom["strip"](), cause["strip"](), fix["strip"](), lesson["strip"](), language_version["strip"](), utc_now()])
+    make _ := self["connection"]["commit"]()
+    yield int(cursor["lastrowid"])
+}
+
+craft PolyglotCodeStore__list_errors(self, profile, limit) {
+    if (limit < 1) {
+        # py-stmt: raise PolyglotCodeError('error limit must be positive')
+    }
+    make rows := self["connection"]["execute"]("SELECT * FROM error_journal WHERE profile_id=? ORDER BY id DESC LIMIT ?", [profile["id"], limit])["fetchall"]()
+    yield "[dict(row) for row in rows]"
+}
+
+craft PolyglotCodeStore__list_katas(self, profile, stage) {
+    make progress_rows := self["connection"]["execute"]("SELECT * FROM kata_progress WHERE profile_id=?", [profile["id"]])["fetchall"]()
+    make progress := "{row['kata_id']: dict(row) for row in progress_rows}"
+    make items := []
+    each kata in KATAS {
+        if ((stage != nothing) and (kata["stage"] != stage)) {
+            continue
+        }
+        make state := progress["get"](kata["id"], {})
+        make _ := items["append"]({"status": state["get"]("status", "not_started"), "score": state["get"]("score"), "solution_path": state["get"]("solution_path", ""), "notes": state["get"]("notes", "")})
+    }
+    yield items
+}
+
+craft PolyglotCodeStore__complete_kata(self, profile, kata_id, score, notes, solution_path) {
+    if (not (kata_id in "{item['id'] for item in KATAS}")) {
+        # py-stmt: raise PolyglotCodeError(f"unknown kata '{kata_id}'")
+    }
+    if ((score != nothing) and (not ((0 <= score) and (score <= 5)))) {
+        # py-stmt: raise PolyglotCodeError('kata score must be from 0 to 5')
+    }
+    make _ := self["connection"]["execute"]("\n            INSERT INTO kata_progress(profile_id,kata_id,status,score,solution_path,notes,updated_at)\n            VALUES(?,?,'completed',?,?,?,?)\n            ON CONFLICT(profile_id,kata_id) DO UPDATE SET\n                status='completed', score=excluded.score, solution_path=excluded.solution_path,\n                notes=excluded.notes, updated_at=excluded.updated_at\n        ", [profile["id"], kata_id, score, solution_path["strip"](), notes["strip"](), utc_now()])
+    make _ := self["connection"]["commit"]()
+}
+
+craft PolyglotCodeStore__log_session(self, profile, minutes, mode, notes, score) {
+    if ((minutes < 1) or (minutes > 480)) {
+        # py-stmt: raise PolyglotCodeError('session minutes must be between 1 and 480')
+    }
+    if (not (mode in SESSION_MODES)) {
+        # py-stmt: raise PolyglotCodeError(f"mode must be one of: {', '.join(SESSION_MODES)}")
+    }
+    if ((score != nothing) and (not ((0 <= score) and (score <= 5)))) {
+        # py-stmt: raise PolyglotCodeError('session score must be from 0 to 5')
+    }
+    make cursor := self["connection"]["execute"]("\n            INSERT INTO sessions(profile_id,mode,minutes,notes,score,created_at)\n            VALUES(?,?,?,?,?,?)\n        ", [profile["id"], mode, minutes, notes["strip"](), score, utc_now()])
+    make _ := self["connection"]["commit"]()
+    yield int(cursor["lastrowid"])
+}
+
+craft PolyglotCodeStore__daily_plan(self, profile, minutes) {
+    make budget := pick((minutes == nothing), profile["daily_minutes"], minutes)
+    if (not ((5 <= budget) and (budget <= 240))) {
+        # py-stmt: raise PolyglotCodeError('plan minutes must be between 5 and 240')
+    }
+    make mastered := sum("(item['status'] in ('understood', 'idiomatic') for item in self.list_concepts(profile))")
+    make ratio := (mastered / len(CONCEPTS))
+    if ((profile["current_level"] in ["novice", "working"]) or (ratio < 0.35)) {
+        vary tasks := [["model", "Разобрать одну концепцию и построить модель исполнения", 0.3], ["coding", "Решить небольшую задачу без копирования чужого решения", 0.4], ["testing", "Проверить граничные случаи и добавить тесты", 0.15], ["review", "Записать выводы, ошибки и следующий шаг", 0.15]]
+    } else {
+        vary tasks := [["reading", "Прочитать живой код или реализацию стандартной библиотеки", 0.25], ["project", "Продвинуть мини-проект или рабочую задачу", 0.4], ["refactoring", "Сделать идиоматичный рефакторинг и проверить поведение", 0.2], ["review", "Обновить ментальные модели и журнал ошибок", 0.15]]
+    }
+    if (profile["family"] in ["ownership", "manual-memory"]) {
+        # py-assign: tasks[0] = (tasks[0][0], 'Исследовать владение, время жизни, копирование и стоимость аллокаций', tasks[0][2] + 0.05)
+        vary _tmp_assign := [tasks[0][0], "Исследовать владение, время жизни, копирование и стоимость аллокаций", (tasks[0][2] + 0.05)]
+        vary last := tasks[(-1)]
+        # py-assign: tasks[-1] = (last[0], last[1], last[2] - 0.05)
+        vary _tmp_assign := [last[0], last[1], (last[2] - 0.05)]
+    }
+    if (profile["family"] in ["dynamic", "garbage-collected", "managed-runtime"]) {
+        # py-assign: tasks[2] = (tasks[2][0], 'Проверить контракты данных, мутабельность и стоимость аллокаций', tasks[2][2] + 0.05)
+        vary _tmp_assign := [tasks[2][0], "Проверить контракты данных, мутабельность и стоимость аллокаций", (tasks[2][2] + 0.05)]
+        vary last := tasks[(-1)]
+        # py-assign: tasks[-1] = (last[0], last[1], last[2] - 0.05)
+        vary _tmp_assign := [last[0], last[1], (last[2] - 0.05)]
+    }
+    make allocations := "[int(budget * weight) for _, _, weight in tasks]"
+    # py-aug: allocations[-1] += budget - sum(allocations)
+    yield "[{'mode': mode, 'task': task, 'minutes': allocation} for (mode, task, _), allocation in zip(tasks, allocations)]"
+}
+
+craft PolyglotCodeStore__report(self, profile) {
+    make concepts := self["list_concepts"](profile)
+    make mastered := sum("(item['status'] in ('understood', 'idiomatic') for item in concepts)")
+    make kata_rows := self["list_katas"](profile)
+    make completed := sum("(item['status'] == 'completed' for item in kata_rows)")
+    make today := (datetime["now"](timezone["utc"]) - timedelta(7))
+    make recent := self["connection"]["execute"]("\n            SELECT COUNT(*) AS sessions, COALESCE(SUM(minutes),0) AS minutes\n            FROM sessions WHERE profile_id=? AND created_at>=?\n        ", [profile["id"], today["isoformat"]("seconds")])["fetchone"]()
+    make error_count := self["connection"]["execute"]("SELECT COUNT(*) FROM error_journal WHERE profile_id=?", [profile["id"]])["fetchone"]()[0]
+    make idiom_count := self["connection"]["execute"]("SELECT COUNT(*) FROM idioms WHERE profile_id=?", [profile["id"]])["fetchone"]()[0]
+    make comparison_count := self["connection"]["execute"]("SELECT COUNT(*) FROM comparisons WHERE profile_id=?", [profile["id"]])["fetchone"]()[0]
+    yield {"target_language": profile["target_language"], "known_languages": profile["known_languages"], "level": profile["current_level"], "family": profile["family"], "concepts_mastered": mastered, "concepts_total": len(concepts), "concept_coverage": (mastered / len(concepts)), "katas_completed": completed, "katas_total": len(kata_rows), "idioms": idiom_count, "comparisons": comparison_count, "error_notes": error_count, "last_7_days_sessions": int(recent["sessions"]), "last_7_days_minutes": int(recent["minutes"]), "next_concepts": "[item['key'] for item in concepts if item['status'] not in ('understood', 'idiomatic')]"[slice_range(0, 5)]}
+}
+
+craft PolyglotCodeStore__export_profile(self, profile) {
+    make sessions := self["connection"]["execute"]("SELECT * FROM sessions WHERE profile_id=? ORDER BY id", [profile["id"]])["fetchall"]()
+    make errors := self["connection"]["execute"]("SELECT * FROM error_journal WHERE profile_id=? ORDER BY id", [profile["id"]])["fetchall"]()
+    yield {"schema_version": SCHEMA_VERSION, "exported_at": utc_now(), "profile": profile, "concepts": self["list_concepts"](profile), "comparisons": self["list_comparisons"](profile), "idioms": self["list_idioms"](profile), "katas": self["list_katas"](profile), "errors": "[dict(row) for row in errors]", "sessions": "[dict(row) for row in sessions]"}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper polyglot-code", "Local-first engineering fluency for programming languages.")
+    make _ := parser["add_argument"]("--db", "SQLite database (default: ~/.reaper/polyglot-code.sqlite3)")
+    make _ := parser["add_argument"]("--target", "target language when multiple profiles exist")
+    make commands := parser["add_subparsers"]("command", true)
+    make init := commands["add_parser"]("init", "create or update a programming-language profile")
+    make _ := init["add_argument"]("language")
+    make _ := init["add_argument"]("--known", "", "comma-separated languages you already know")
+    make _ := init["add_argument"]("--level", LEVELS, "novice")
+    make _ := init["add_argument"]("--family", (["auto"] + FAMILIES), "auto")
+    make _ := init["add_argument"]("--goal", "")
+    make _ := init["add_argument"]("--minutes", int, 60)
+    make _ := commands["add_parser"]("profile", "list configured language profiles")
+    make roadmap := commands["add_parser"]("roadmap", "show the universal six-stage roadmap")
+    make _ := roadmap["add_argument"]("--stage", int, range(0, 6))
+    make concept := commands["add_parser"]("concept", "track semantic concepts and mastery")
+    make concept_commands := concept["add_subparsers"]("concept_command", true)
+    make concept_list := concept_commands["add_parser"]("list", "list concept checklist")
+    make _ := concept_list["add_argument"]("--status", TOPIC_STATUSES)
+    make concept_update := concept_commands["add_parser"]("update", "update mastery with evidence")
+    make _ := concept_update["add_argument"]("key", tuple("(item['key'] for item in CONCEPTS)"))
+    make _ := concept_update["add_argument"]("--status", true, TOPIC_STATUSES)
+    make _ := concept_update["add_argument"]("--notes", "")
+    make _ := concept_update["add_argument"]("--evidence", "")
+    make compare := commands["add_parser"]("compare", "record a cross-language mental-model comparison")
+    make _ := compare["add_argument"]("concept", tuple("(item['key'] for item in CONCEPTS)"))
+    make _ := compare["add_argument"]("--known-language", true)
+    make _ := compare["add_argument"]("--known-model", true, "how this problem is handled in the known language")
+    make _ := compare["add_argument"]("--target-model", true, "how the target language handles the same problem")
+    make _ := compare["add_argument"]("--tradeoff", "", "performance, safety, clarity or complexity trade-off")
+    make katas := commands["add_parser"]("kata", "track practical, language-neutral exercises")
+    make kata_commands := katas["add_subparsers"]("kata_command", true)
+    make kata_list := kata_commands["add_parser"]("list", "list katas")
+    make _ := kata_list["add_argument"]("--stage", int, range(0, 6))
+    make kata_complete := kata_commands["add_parser"]("complete", "record a completed kata")
+    make _ := kata_complete["add_argument"]("id")
+    make _ := kata_complete["add_argument"]("--score", int, range(0, 6))
+    make _ := kata_complete["add_argument"]("--solution", "")
+    make _ := kata_complete["add_argument"]("--notes", "")
+    make idiom := commands["add_parser"]("idiom", "store language-native patterns")
+    make idiom_commands := idiom["add_subparsers"]("idiom_command", true)
+    make idiom_add := idiom_commands["add_parser"]("add", "add or replace an idiom note")
+    make _ := idiom_add["add_argument"]("name")
+    make _ := idiom_add["add_argument"]("--pattern", true)
+    make _ := idiom_add["add_argument"]("--anti-pattern", "")
+    make _ := idiom_add["add_argument"]("--notes", "")
+    make _ := idiom_add["add_argument"]("--source", "")
+    make _ := idiom_commands["add_parser"]("list", "list recorded idioms")
+    make error := commands["add_parser"]("error", "maintain a diagnostic and root-cause journal")
+    make error_commands := error["add_subparsers"]("error_command", true)
+    make error_add := error_commands["add_parser"]("add", "record an error and its lesson")
+    make _ := error_add["add_argument"]("title")
+    make _ := error_add["add_argument"]("--symptom", true)
+    make _ := error_add["add_argument"]("--cause", true)
+    make _ := error_add["add_argument"]("--fix", true)
+    make _ := error_add["add_argument"]("--lesson", true)
+    make _ := error_add["add_argument"]("--version", "")
+    make error_list := error_commands["add_parser"]("list", "list recent errors")
+    make _ := error_list["add_argument"]("--limit", int, 20)
+    make _ := commands["add_parser"]("toolchain", "inspect known tool executables on PATH; never runs or installs them")
+    make plan := commands["add_parser"]("plan", "build an adaptive daily engineering-practice plan")
+    make _ := plan["add_argument"]("--minutes", int)
+    make session := commands["add_parser"]("session", "record a completed practice session")
+    make _ := session["add_argument"]("--minutes", int, true)
+    make _ := session["add_argument"]("--mode", SESSION_MODES, true)
+    make _ := session["add_argument"]("--notes", "")
+    make _ := session["add_argument"]("--score", int, range(0, 6))
+    make _ := commands["add_parser"]("diagnose", "show the main knowledge gaps to work on next")
+    make _ := commands["add_parser"]("report", "show progress and recent practice")
+    make export := commands["add_parser"]("export", "export a profile as portable JSON")
+    make _ := export["add_argument"]("--output", Path)
+    yield parser
+}
+
+craft _print_roadmap(stage_filter) {
+    each stage in STAGES {
+        if ((stage_filter != nothing) and (stage["id"] != stage_filter)) {
+            continue
+        }
+        emit "\nЭтап " ++ text(stage["id"]) ++ ": " ++ text(stage["name"]) ++ " · " ++ text(stage["duration"])
+        emit "  Цель: " ++ text(stage["goal"])
+        each task in stage["tasks"] {
+            emit "  • " ++ text(task)
+        }
+    }
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    if (args["command"] == "roadmap") {
+        make _ := _print_roadmap(args["stage"])
+        yield 0
+    }
+    # py-try
+    # py-with: PolyglotCodeStore(args.db)
+    if (args["command"] == "init") {
+        vary known := "[item.strip() for item in args.known.split(',') if item.strip()]"
+        vary profile := store["create_profile"](args["language"], known, args["level"], args["family"], args["goal"], args["minutes"])
+        emit "Профиль готов: " ++ text(profile["target_language"]) ++ " · " ++ text(profile["current_level"]) ++ " · " ++ text(profile["family"]) ++ " · " ++ text(profile["daily_minutes"]) ++ " мин/день"
+        if known {
+            emit ("Уже известные языки: " + ", "["join"](known))
+        }
+        yield 0
+    }
+    if (args["command"] == "profile") {
+        make profiles := store["list_profiles"]()
+        if (not profiles) {
+            emit "Профилей пока нет. Начните: reaper polyglot-code init Rust --known C,C++"
+        }
+        each item in profiles {
+            vary known := (", "["join"](item["known_languages"]) or "не указаны")
+            emit text(item["target_language"]) ++ " | " ++ text(item["current_level"]) ++ " | " ++ text(item["family"]) ++ " | знаю: " ++ text(known) ++ " | " ++ text(item["daily_minutes"]) ++ " мин/день"
+        }
+        yield 0
+    }
+    if (args["command"] == "roadmap") {
+        make _ := _print_roadmap(args["stage"])
+        yield 0
+    }
+    vary profile := store["get_profile"](args["target"])
+    if (args["command"] == "concept") {
+        vary concepts := store["list_concepts"](profile)
+        if (args["concept_command"] == "update") {
+            make _ := store["update_concept"](profile, args["key"], args["status"], args["notes"], args["evidence"])
+            emit "Концепция обновлена: " ++ text(args["key"]) ++ " → " ++ text(args["status"])
+        } else {
+            make rows := "[item for item in concepts if args.status is None or item['status'] == args.status]"
+            each item in rows {
+                emit "[" ++ text(item["status"]) ++ "] " ++ text(item["key"]) ++ " " ++ text(item["title"])
+                emit "              " ++ text(item["question"])
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "compare") {
+        make _ := store["save_comparison"](profile, args["concept"], args["known_language"], args["known_model"], args["target_model"], args["tradeoff"])
+        emit "Сравнение сохранено: " ++ text(args["known_language"]) ++ " → " ++ text(profile["target_language"]) ++ " / " ++ text(args["concept"])
+        emit "Модель: что решает концепция → аналог → компромисс."
+        yield 0
+    }
+    if (args["command"] == "kata") {
+        if (args["kata_command"] == "complete") {
+            make _ := store["complete_kata"](profile, args["id"], args["score"], args["notes"], args["solution"])
+            emit "Ката отмечена выполненной: " ++ text(args["id"])
+        } else {
+            each item in store["list_katas"](profile, args["stage"]) {
+                emit "[" ++ text(item["status"]) ++ "] " ++ text(item["id"]) ++ " " ++ text(item["title"]) ++ " (этап " ++ text(item["stage"]) ++ ")"
+                emit "              " ++ text(item["task"])
+                emit "              Проверка: " ++ text(item["checks"])
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "idiom") {
+        if (args["idiom_command"] == "add") {
+            vary item_id := store["add_idiom"](profile, args["name"], args["pattern"], args["anti_pattern"], args["notes"], args["source"])
+            emit "Идиома сохранена: #" ++ text(item_id) ++ " · " ++ text(args["name"])
+        } else {
+            make items := store["list_idioms"](profile)
+            if (not items) {
+                emit "Идиом пока нет. Добавьте пример через: reaper polyglot-code idiom add --help"
+            }
+            each item in items {
+                emit "#" ++ text(item["id"]) ++ " " ++ text(item["name"]) ++ ": " ++ text(item["pattern"])
+                if item["anti_pattern"] {
+                    emit "  Вместо: " ++ text(item["anti_pattern"])
+                }
+                if item["notes"] {
+                    emit "  Почему: " ++ text(item["notes"])
+                }
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "error") {
+        if (args["error_command"] == "add") {
+            vary item_id := store["add_error"](profile, args["title"], args["symptom"], args["cause"], args["fix"], args["lesson"], args["version"])
+            emit "Ошибка записана: #" ++ text(item_id) ++ " · причина и урок сохранены"
+        } else {
+            each item in store["list_errors"](profile, args["limit"]) {
+                emit "#" ++ text(item["id"]) ++ " " ++ text(item["title"]) ++ " [" ++ text((item["language_version"] or "версия не указана")) ++ "]"
+                emit "  Симптом: " ++ text(item["symptom"])
+                emit "  Причина: " ++ text(item["cause"])
+                emit "  Исправление: " ++ text(item["fix"])
+                emit "  Вывод: " ++ text(item["lesson"])
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "toolchain") {
+        each _item in TOOLCHAINS["items"]() {
+            make found := "[name for name in executables if shutil.which(name)]"
+            make state := pick(found, ", "["join"](found), "не найдено в PATH")
+            emit text(label) ++ " " ++ text(state)
+        }
+        emit "Проверка только PATH: исполняемые файлы не запускались, установки не выполнялись."
+        yield 0
+    }
+    if (args["command"] == "plan") {
+        make tasks := store["daily_plan"](profile, args["minutes"])
+        make total := sum("(item['minutes'] for item in tasks)")
+        emit "План: " ++ text(profile["target_language"]) ++ " · " ++ text(total) ++ " минут · семейство " ++ text(profile["family"])
+        each item in tasks {
+            emit "  " ++ text(item["minutes"]) ++ " мин · " ++ text(item["mode"]) ++ " " ++ text(item["task"])
+        }
+        yield 0
+    }
+    if (args["command"] == "session") {
+        make session_id := store["log_session"](profile, args["minutes"], args["mode"], args["notes"], args["score"])
+        emit "Сессия сохранена: #" ++ text(session_id) ++ " · " ++ text(args["minutes"]) ++ " мин · " ++ text(args["mode"])
+        yield 0
+    }
+    if (args["command"] == "diagnose") {
+        vary concepts := store["list_concepts"](profile)
+        make gaps := "[item for item in concepts if item['status'] not in ('understood', 'idiomatic')]"
+        emit "Самодиагностика: закрыто " ++ text((len(concepts) - len(gaps))) ++ " из " ++ text(len(concepts)) ++ " концепций."
+        each item in gaps[slice_range(0, 8)] {
+            emit "  [" ++ text(item["status"]) ++ "] Этап " ++ text(item["stage"]) ++ " · " ++ text(item["title"]) ++ ": " ++ text(item["question"])
+        }
+        if (not gaps) {
+            emit "Базовая карта закрыта. Переходите к архитектуре, профилированию и реальному проекту."
+        }
+        yield 0
+    }
+    if (args["command"] == "report") {
+        make data := store["report"](profile)
+        emit "Язык: " ++ text(data["target_language"]) ++ " · " ++ text(data["level"]) ++ " · " ++ text(data["family"])
+        emit "Концепции: " ++ text(data["concepts_mastered"]) ++ "/" ++ text(data["concepts_total"]) ++ " (" ++ text(data["concept_coverage"]) ++ ")"
+        emit "Практические ката: " ++ text(data["katas_completed"]) ++ "/" ++ text(data["katas_total"])
+        emit "Идиомы: " ++ text(data["idioms"]) ++ " · сопоставления моделей: " ++ text(data["comparisons"]) ++ " · записей ошибок: " ++ text(data["error_notes"])
+        emit "За 7 дней: " ++ text(data["last_7_days_sessions"]) ++ " сессий · " ++ text(data["last_7_days_minutes"]) ++ " минут"
+        if data["next_concepts"] {
+            emit ("Следующие концепции: " + ", "["join"](data["next_concepts"]))
+        }
+        yield 0
+    }
+    if (args["command"] == "export") {
+        make payload := json["dumps"](store["export_profile"](profile), false, 2)
+        if args["output"] {
+            make _ := args["output"]["parent"]["mkdir"](true, true)
+            make _ := args["output"]["write_text"]((payload + "\n"), "utf-8")
+            emit "Экспортировано: " ++ text(args["output"])
+        } else {
+            emit payload
+        }
+        yield 0
+    }
+    # py-except (PolyglotCodeError, OSError, sqlite3.Error)
+    emit "reaper polyglot-code: " ++ text(error)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

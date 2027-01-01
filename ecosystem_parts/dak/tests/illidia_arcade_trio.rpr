@@ -1,0 +1,55 @@
+# Reaper tree-walk / VM conformance for the Illidia Arcade 2027 trio.
+# Run from the DAK repository root after installing the Reaper reference runtime.
+
+import "../applications/illidia/games/illidia_arcade.rpr" as illidia
+import "../applications/illidia/games/orbital_rage.rpr" as orbital
+import "../applications/illidia/games/neon_overdrive.rpr" as neon
+import "../applications/illidia/games/cirkus_zero.rpr" as circus
+
+assert(illidia["illidia_catalog_valid"](), "Illidia must publish exactly three unique one-button games")
+assert(size(illidia["illidia_game_catalog"]()) == 3, "Illidia arcade catalogue must contain three games")
+
+make orbital_a := orbital["orbital_new_game"]()
+make orbital_b := orbital["orbital_tick"](orbital_a, true)
+make orbital_c := orbital["orbital_tick"](orbital_b, true)
+assert(orbital["orbital_state_valid"](orbital_a), "Orbital initial state must validate")
+assert(orbital_b[1] == 1 and orbital_b[2] > orbital_a[2], "A button edge must fire and score once")
+assert(orbital_c[2] == orbital_b[2], "A held button must not generate repeated press edges")
+assert(orbital["orbital_state_valid"](orbital_c), "Orbital tick must preserve state invariants")
+make orbital_view := orbital["orbital_scene"](orbital_c)
+assert(orbital_view[0] == "OK", "Orbital scene must produce a valid semantic graphics packet")
+make boss_ready := [orbital["ORBITAL_SCHEMA"], 1, 0, 3, 0, 0, 4, 1, 0, false, 0, 1]
+make boss_spawned := orbital["orbital_tick"](boss_ready, true)
+assert(boss_spawned[6] == 5 and boss_spawned[10] > 0, "Every fifth orbital wave must spawn a boss core")
+make shielded_meteor := [orbital["ORBITAL_SCHEMA"], 119, 0, 3, 0, 0, 1, 5, 1, false, 0, 119]
+make shielded_result := orbital["orbital_tick"](shielded_meteor, false)
+assert(shielded_result[3] == 3 and shielded_result[8] == 0, "A charged shield must absorb a meteor sweep")
+
+make neon_a := neon["neon_new_game"]()
+make neon_b := neon["neon_tick"](neon_a, true)
+make neon_c := neon["neon_tick"](neon_b, true)
+assert(neon_b[3] == 2, "A button edge must move the racer one lane")
+assert(neon_b[11] > 0, "A lane shift must open a bounded drift window")
+assert(neon_c[3] == neon_b[3], "A held button must not retrigger lane changes")
+assert(neon["neon_state_valid"](neon_c), "Neon tick must preserve state invariants")
+make nitro_ready := [neon["NEON_SCHEMA"], 299, 0, 1, 8, 0, 3, false, 0, 100, 0, 0]
+make nitro_active := neon["neon_tick"](nitro_ready, false)
+assert(nitro_active[9] == 0 and nitro_active[10] == 90 and nitro_active[8] == 13, "A full nitro meter must trigger a bounded speed burst")
+make neon_view := neon["neon_scene"](neon_c)
+assert(neon_view[0] == "OK", "Neon scene must produce a valid semantic graphics packet")
+
+make circus_a := circus["cirkus_new_game"]()
+make circus_b := circus["cirkus_tick"](circus_a, true)
+make circus_c := circus["cirkus_tick"](circus_b, true)
+assert(circus_b[5] == -1, "A button edge must invert gravity")
+assert(circus_c[5] == circus_b[5], "A held button must not toggle gravity repeatedly")
+assert(circus["cirkus_state_valid"](circus_c), "Circus tick must preserve state invariants")
+make circus_view := circus["cirkus_scene"](circus_c)
+assert(circus_view[0] == "OK", "Circus scene must produce a valid semantic graphics packet")
+
+make bad_orbital := orbital["orbital_tick"](orbital_a, "yes")
+make bad_neon := neon["neon_tick"](neon_a, 1)
+make bad_circus := circus["cirkus_tick"](circus_a, "tap")
+assert(bad_orbital == [] and bad_neon == [] and bad_circus == [], "Invalid host input must fail closed")
+
+emit "ILLIDIA_ARCADE_2027:PASS"

@@ -1,0 +1,454 @@
+# Converted from Python: integrated/Reaper/reaper/hope_you_rise.py
+# Target language: Reaper (.rpr)
+
+# HopeYouRise: deterministic 2D reference renderer for Reaper.
+#
+# Reaper owns graphics math, frame validation and a portable software backend.
+# Native windows, GPU submission and device resource loading remain host work.
+# py-import: from __future__ import annotations
+# py-import: from array import array
+# py-import: from dataclasses import dataclass
+# py-import: from hashlib import sha256
+# py-import: from typing import Mapping, Sequence
+make Q16_SHIFT := 16
+make Q16_ONE := bin_op("LShift", 1, Q16_SHIFT)
+make Q16_MIN := (-bin_op("LShift", 1, 31))
+make Q16_MAX := (bin_op("LShift", 1, 31) - 1)
+make U32_MAX := (bin_op("LShift", 1, 32) - 1)
+make U64_MAX := (bin_op("LShift", 1, 64) - 1)
+make MAX_DIMENSION := 16384
+make MAX_SURFACE_PIXELS := 16777216
+make MAX_TEXTURE_PIXELS := 16777216
+make MAX_RENDER_COMMANDS := 65536
+make _CORDIC_ATAN_TURNS_Q30 := [134217728, 79233351, 41864727, 21251189, 10666833, 5338626, 2670123, 1335163, 667590, 333796, 166898, 83449, 41724, 20862, 10431, 5216, 2608, 1304, 652, 326, 163, 81, 41, 20, 10, 5, 3, 1]
+make _CORDIC_GAIN_Q30 := 652032874
+# class HopeYouRiseError(ValueError)
+# Invalid graphics input or unsupported rendering operation.
+craft _integer(value, name, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise HopeYouRiseError(f'{name} must be an integer')
+    }
+    if ((value < minimum) or (value > maximum)) {
+        # py-stmt: raise HopeYouRiseError(f'{name} is outside [{minimum}, {maximum}]')
+    }
+    yield value
+}
+
+craft _q16_mul(left, right) {
+    yield _integer(bin_op("RShift", (left * right), Q16_SHIFT), "Q16.16 result", Q16_MIN, Q16_MAX)
+}
+
+craft sin_cos_turns_q16(turns_q16) {
+    # Return (sin, cos) in Q16.16 for a Q16.16 turn angle.
+    change turns_q16 := _integer(turns_q16, "rotation_turns_q16", Q16_MIN, Q16_MAX)
+    # py-assign: full, half, quarter = (1 << 30, 1 << 29, 1 << 28)
+    vary _tmp_assign := [bin_op("LShift", 1, 30), bin_op("LShift", 1, 29), bin_op("LShift", 1, 28)]
+    make full := _tmp_assign[0]
+    make half := _tmp_assign[1]
+    make quarter := _tmp_assign[2]
+    vary angle := (bin_op("LShift", turns_q16, 14) % full)
+    vary negate := false
+    if ((quarter < angle) and (angle < (3 * quarter))) {
+        change angle := (angle - half)
+        change negate := true
+    } else {
+        if (angle >= (3 * quarter)) {
+            change angle := (angle - full)
+        }
+    }
+    # py-assign: x, y, z = (_CORDIC_GAIN_Q30, 0, angle)
+    change _tmp_assign := [_CORDIC_GAIN_Q30, 0, angle]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    make z := _tmp_assign[2]
+    each _item in enumerate(_CORDIC_ATAN_TURNS_Q30) {
+        # py-assign: old_x, old_y = (x, y)
+        change _tmp_assign := [x, y]
+        make old_x := _tmp_assign[0]
+        make old_y := _tmp_assign[1]
+        if (z >= 0) {
+            # py-assign: x, y, z = (old_x - (old_y >> shift), old_y + (old_x >> shift), z - step)
+            change _tmp_assign := [(old_x - bin_op("RShift", old_y, shift)), (old_y + bin_op("RShift", old_x, shift)), (z - step)]
+            change x := _tmp_assign[0]
+            change y := _tmp_assign[1]
+            change z := _tmp_assign[2]
+        } else {
+            # py-assign: x, y, z = (old_x + (old_y >> shift), old_y - (old_x >> shift), z + step)
+            change _tmp_assign := [(old_x + bin_op("RShift", old_y, shift)), (old_y - bin_op("RShift", old_x, shift)), (z + step)]
+            change x := _tmp_assign[0]
+            change y := _tmp_assign[1]
+            change z := _tmp_assign[2]
+        }
+    }
+    if negate {
+        # py-assign: x, y = (-x, -y)
+        change _tmp_assign := [(-x), (-y)]
+        change x := _tmp_assign[0]
+        change y := _tmp_assign[1]
+    }
+    yield [_integer(bin_op("RShift", (y + bin_op("LShift", 1, 13)), 14), "sine", Q16_MIN, Q16_MAX), _integer(bin_op("RShift", (x + bin_op("LShift", 1, 13)), 14), "cosine", Q16_MIN, Q16_MAX)]
+}
+
+# class Vec2Q16
+# py-ann: x: int
+# py-ann: y: int
+craft Vec2Q16____post_init__(self) {
+    make _ := _integer(self["x"], "x", Q16_MIN, Q16_MAX)
+    make _ := _integer(self["y"], "y", Q16_MIN, Q16_MAX)
+}
+
+craft Vec2Q16__add(self, other) {
+    yield Vec2Q16(_integer((self["x"] + other["x"]), "vector x", Q16_MIN, Q16_MAX), _integer((self["y"] + other["y"]), "vector y", Q16_MIN, Q16_MAX))
+}
+
+# class Affine2DQ16
+# 2D affine matrix [a c tx; b d ty; 0 0 1], all values Q16.16.
+make a := Q16_ONE
+make b := 0
+make c := 0
+make d := Q16_ONE
+make tx := 0
+make ty := 0
+craft Affine2DQ16____post_init__(self) {
+    each name in ["a", "b", "c", "d", "tx", "ty"] {
+        make _ := _integer(getattr(self, name), name, Q16_MIN, Q16_MAX)
+    }
+}
+
+# @classmethod
+craft Affine2DQ16__from_transform(cls, position, scale_x_q16, scale_y_q16, rotation_turns_q16) {
+    change scale_x_q16 := _integer(scale_x_q16, "scale_x_q16", Q16_MIN, Q16_MAX)
+    change scale_y_q16 := _integer(scale_y_q16, "scale_y_q16", Q16_MIN, Q16_MAX)
+    # py-assign: sine, cosine = sin_cos_turns_q16(rotation_turns_q16)
+    vary _tmp_assign := sin_cos_turns_q16(rotation_turns_q16)
+    make sine := _tmp_assign[0]
+    make cosine := _tmp_assign[1]
+    yield cls(_q16_mul(cosine, scale_x_q16), _q16_mul(sine, scale_x_q16), _integer((-_q16_mul(sine, scale_y_q16)), "matrix c", Q16_MIN, Q16_MAX), _q16_mul(cosine, scale_y_q16), position["x"], position["y"])
+}
+
+craft Affine2DQ16__transform_point(self, point) {
+    make x := (bin_op("RShift", ((self["a"] * point["x"]) + (self["c"] * point["y"])), Q16_SHIFT) + self["tx"])
+    make y := (bin_op("RShift", ((self["b"] * point["x"]) + (self["d"] * point["y"])), Q16_SHIFT) + self["ty"])
+    yield Vec2Q16(_integer(x, "transformed x", Q16_MIN, Q16_MAX), _integer(y, "transformed y", Q16_MIN, Q16_MAX))
+}
+
+craft Affine2DQ16__inverse(self) {
+    make determinant := ((self["a"] * self["d"]) - (self["b"] * self["c"]))
+    if (determinant == 0) {
+        # py-stmt: raise HopeYouRiseError('transform matrix is singular')
+    }
+    make scale := bin_op("LShift", 1, 32)
+    make ia := _integer(((self["d"] * scale) // determinant), "inverse a", Q16_MIN, Q16_MAX)
+    make ib := _integer((((-self["b"]) * scale) // determinant), "inverse b", Q16_MIN, Q16_MAX)
+    make ic := _integer((((-self["c"]) * scale) // determinant), "inverse c", Q16_MIN, Q16_MAX)
+    make id_ := _integer(((self["a"] * scale) // determinant), "inverse d", Q16_MIN, Q16_MAX)
+    make itx := (-bin_op("RShift", ((ia * self["tx"]) + (ic * self["ty"])), Q16_SHIFT))
+    make ity := (-bin_op("RShift", ((ib * self["tx"]) + (id_ * self["ty"])), Q16_SHIFT))
+    yield Affine2DQ16(ia, ib, ic, id_, _integer(itx, "inverse tx", Q16_MIN, Q16_MAX), _integer(ity, "inverse ty", Q16_MIN, Q16_MAX))
+}
+
+craft Affine2DQ16__compose(self, local) {
+    # Return self composed with local (local coordinates transform first).
+    make values := [(_q16_mul(self["a"], local["a"]) + _q16_mul(self["c"], local["b"])), (_q16_mul(self["b"], local["a"]) + _q16_mul(self["d"], local["b"])), (_q16_mul(self["a"], local["c"]) + _q16_mul(self["c"], local["d"])), (_q16_mul(self["b"], local["c"]) + _q16_mul(self["d"], local["d"])), ((_q16_mul(self["a"], local["tx"]) + _q16_mul(self["c"], local["ty"])) + self["tx"]), ((_q16_mul(self["b"], local["tx"]) + _q16_mul(self["d"], local["ty"])) + self["ty"])]
+    yield Affine2DQ16()
+}
+
+# class Texture
+# py-ann: width: int
+# py-ann: height: int
+# py-ann: pixels: tuple[int, ...]
+craft Texture____post_init__(self) {
+    make width := _integer(self["width"], "texture width", 1, MAX_DIMENSION)
+    make height := _integer(self["height"], "texture height", 1, MAX_DIMENSION)
+    if ((width * height) > MAX_TEXTURE_PIXELS) {
+        # py-stmt: raise HopeYouRiseError('texture pixel budget exceeded')
+    }
+    make pixels := tuple(self["pixels"])
+    if (len(pixels) != (width * height)) {
+        # py-stmt: raise HopeYouRiseError('texture pixel count does not match its dimensions')
+    }
+    each pixel in pixels {
+        make _ := _integer(pixel, "texture ARGB pixel", 0, U32_MAX)
+    }
+    make _ := object["__setattr__"](self, "pixels", pixels)
+}
+
+# class SpriteInstance
+# py-ann: world_generation: int
+# py-ann: entity_index: int
+# py-ann: entity_generation: int
+# py-ann: asset_id: int
+# py-ann: position: Vec2Q16
+make scale_x_q16 := Q16_ONE
+make scale_y_q16 := Q16_ONE
+make rotation_turns_q16 := 0
+make tint_argb := U32_MAX
+make layer := 0
+craft SpriteInstance____post_init__(self) {
+    make _ := _integer(self["world_generation"], "world_generation", 1, U64_MAX)
+    make _ := _integer(self["entity_index"], "entity_index", 0, U32_MAX)
+    make _ := _integer(self["entity_generation"], "entity_generation", 1, U32_MAX)
+    make _ := _integer(self["asset_id"], "asset_id", 1, U64_MAX)
+    make _ := _integer(self["scale_x_q16"], "scale_x_q16", Q16_MIN, Q16_MAX)
+    make _ := _integer(self["scale_y_q16"], "scale_y_q16", Q16_MIN, Q16_MAX)
+    make _ := _integer(self["rotation_turns_q16"], "rotation_turns_q16", Q16_MIN, Q16_MAX)
+    make _ := _integer(self["tint_argb"], "tint_argb", 0, U32_MAX)
+    make _ := _integer(self["layer"], "layer", (-bin_op("LShift", 1, 31)), (bin_op("LShift", 1, 31) - 1))
+    if (not isinstance(self["position"], Vec2Q16)) {
+        # py-stmt: raise HopeYouRiseError('position must be Vec2Q16')
+    }
+}
+
+# @classmethod
+craft SpriteInstance__from_dak_render_item(cls, item) {
+    # Normalize a DakGameRenderItem-shaped mapping from DAK's C ABI.
+    # py-try
+    # py-assign: entity, transform, sprite = (item['entity'], item['transform'], item['sprite'])
+    vary _tmp_assign := [item["entity"], item["transform"], item["sprite"]]
+    make entity := _tmp_assign[0]
+    make transform := _tmp_assign[1]
+    make sprite := _tmp_assign[2]
+    if (not all("(isinstance(part, Mapping) for part in (entity, transform, sprite))")) {
+        # py-stmt: raise TypeError('nested records must be mappings')
+    }
+    yield cls(entity["world_generation"], entity["index"], entity["generation"], sprite["asset_id"], Vec2Q16(transform["x_q16"], transform["y_q16"]), transform["scale_x_q16"], transform["scale_y_q16"], transform["rotation_turns_q16"], sprite["tint_argb"], sprite["layer"])
+    # py-except (KeyError, TypeError)
+    # py-stmt: raise HopeYouRiseError(f'invalid DAK render item: {exc}') from exc
+}
+
+# class Surface
+# Bounded ARGB8888 framebuffer; exported host frames use RGBA byte order.
+make __slots__ := ["width", "height", "_pixels"]
+craft Surface____init__(self, width, height, clear_argb) {
+    change width := _integer(width, "surface width", 1, MAX_DIMENSION)
+    change height := _integer(height, "surface height", 1, MAX_DIMENSION)
+    if ((width * height) > MAX_SURFACE_PIXELS) {
+        # py-stmt: raise HopeYouRiseError('surface pixel budget exceeded')
+    }
+    # py-assign: self.width, self.height = (width, height)
+    vary _tmp_assign := [width, height]
+    # py-assign: self._pixels = array('I', [0]) * (width * height)
+    change _tmp_assign := (array("I", [0]) * (width * height))
+    make _ := self["clear"](clear_argb)
+}
+
+craft Surface__clear(self, argb) {
+    change argb := _integer(argb, "clear_argb", 0, U32_MAX)
+    # py-assign: self._pixels[:] = array('I', [argb]) * len(self._pixels)
+    vary _tmp_assign := (array("I", [argb]) * len(self["_pixels"]))
+}
+
+craft Surface__pixel(self, x, y) {
+    change x := _integer(x, "pixel x", 0, (self["width"] - 1))
+    change y := _integer(y, "pixel y", 0, (self["height"] - 1))
+    yield self["_pixels"][((y * self["width"]) + x)]
+}
+
+craft Surface___blend_pixel(self, x, y, source) {
+    if ((x < 0) or (y < 0) or (x >= self["width"]) or (y >= self["height"])) {
+        yield nothing
+    }
+    make sa := bin_op("BitAnd", bin_op("RShift", source, 24), 255)
+    if (sa == 0) {
+        yield nothing
+    }
+    make index := ((y * self["width"]) + x)
+    if (sa == 255) {
+        # py-assign: self._pixels[index] = source
+        vary _tmp_assign := source
+        yield nothing
+    }
+    make destination := self["_pixels"][index]
+    # py-assign: da, inverse = (destination >> 24 & 255, 255 - sa)
+    vary _tmp_assign := [bin_op("BitAnd", bin_op("RShift", destination, 24), 255), (255 - sa)]
+    make da := _tmp_assign[0]
+    make inverse := _tmp_assign[1]
+    make out_a := (sa + (((da * inverse) + 127) // 255))
+    if (out_a == 0) {
+        # py-assign: self._pixels[index] = 0
+        change _tmp_assign := 0
+        yield nothing
+    }
+    make channels := []
+    each shift in [16, 8, 0] {
+        # py-assign: sc, dc = (source >> shift & 255, destination >> shift & 255)
+        change _tmp_assign := [bin_op("BitAnd", bin_op("RShift", source, shift), 255), bin_op("BitAnd", bin_op("RShift", destination, shift), 255)]
+        make sc := _tmp_assign[0]
+        make dc := _tmp_assign[1]
+        make numerator := (((sc * sa) * 255) + ((dc * da) * inverse))
+        make denominator := (out_a * 255)
+        make _ := channels["append"](((numerator + (denominator // 2)) // denominator))
+    }
+    # py-assign: self._pixels[index] = out_a << 24 | channels[0] << 16 | channels[1] << 8 | channels[2]
+    change _tmp_assign := bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("LShift", out_a, 24), bin_op("LShift", channels[0], 16)), bin_op("LShift", channels[1], 8)), channels[2])
+}
+
+craft Surface__fill_rect(self, x, y, width, height, argb) {
+    change x := _integer(x, "rect x", (-bin_op("LShift", 1, 31)), (bin_op("LShift", 1, 31) - 1))
+    change y := _integer(y, "rect y", (-bin_op("LShift", 1, 31)), (bin_op("LShift", 1, 31) - 1))
+    change width := _integer(width, "rect width", 0, (MAX_DIMENSION * 2))
+    change height := _integer(height, "rect height", 0, (MAX_DIMENSION * 2))
+    change argb := _integer(argb, "rect argb", 0, U32_MAX)
+    # py-assign: left, top = (max(0, x), max(0, y))
+    vary _tmp_assign := [max(0, x), max(0, y)]
+    make left := _tmp_assign[0]
+    make top := _tmp_assign[1]
+    # py-assign: right, bottom = (min(self.width, x + width), min(self.height, y + height))
+    change _tmp_assign := [min(self["width"], (x + width)), min(self["height"], (y + height))]
+    make right := _tmp_assign[0]
+    make bottom := _tmp_assign[1]
+    if ((left >= right) or (top >= bottom)) {
+        yield nothing
+    }
+    each row in range(top, bottom) {
+        # py-assign: start, end = (row * self.width + left, row * self.width + right)
+        change _tmp_assign := [((row * self["width"]) + left), ((row * self["width"]) + right)]
+        make start := _tmp_assign[0]
+        make end := _tmp_assign[1]
+        if (bin_op("RShift", argb, 24) == 255) {
+            # py-assign: self._pixels[start:end] = array('I', [argb]) * (end - start)
+            change _tmp_assign := (array("I", [argb]) * (end - start))
+        } else {
+            each column in range(left, right) {
+                make _ := self["_blend_pixel"](column, row, argb)
+            }
+        }
+    }
+}
+
+craft Surface__draw_line(self, x0, y0, x1, y1, argb) {
+    each _item in [["line x0", x0], ["line y0", y0], ["line x1", x1], ["line y1", y1]] {
+        make _ := _integer(value, name, (-bin_op("LShift", 1, 31)), (bin_op("LShift", 1, 31) - 1))
+    }
+    change argb := _integer(argb, "line argb", 0, U32_MAX)
+    # py-assign: dx, sx = (abs(x1 - x0), 1 if x0 < x1 else -1)
+    vary _tmp_assign := [abs((x1 - x0)), pick((x0 < x1), 1, (-1))]
+    make dx := _tmp_assign[0]
+    make sx := _tmp_assign[1]
+    if (max(dx, abs((y1 - y0))) > (MAX_DIMENSION * 4)) {
+        # py-stmt: raise HopeYouRiseError('line work budget exceeded')
+    }
+    # py-assign: dy, sy = (-abs(y1 - y0), 1 if y0 < y1 else -1)
+    change _tmp_assign := [(-abs((y1 - y0))), pick((y0 < y1), 1, (-1))]
+    make dy := _tmp_assign[0]
+    make sy := _tmp_assign[1]
+    vary error := (dx + dy)
+    while true {
+        make _ := self["_blend_pixel"](x0, y0, argb)
+        if ((x0 == x1) and (y0 == y1)) {
+            break
+        }
+        make twice := (2 * error)
+        if (twice >= dy) {
+            change error := (error + dy)
+            change x0 := (x0 + sx)
+        }
+        if (twice <= dx) {
+            change error := (error + dx)
+            change y0 := (y0 + sy)
+        }
+    }
+}
+
+craft Surface__blit(self, texture, transform, tint_argb) {
+    if ((not isinstance(texture, Texture)) or (not isinstance(transform, Affine2DQ16))) {
+        # py-stmt: raise HopeYouRiseError('blit requires a Texture and Affine2DQ16')
+    }
+    change tint_argb := _integer(tint_argb, "tint_argb", 0, U32_MAX)
+    make inverse := transform["inverse"]()
+    make corners := [transform["transform_point"](Vec2Q16(0, 0)), transform["transform_point"](Vec2Q16((texture["width"] * Q16_ONE), 0)), transform["transform_point"](Vec2Q16(0, (texture["height"] * Q16_ONE))), transform["transform_point"](Vec2Q16((texture["width"] * Q16_ONE), (texture["height"] * Q16_ONE)))]
+    make min_x := max(0, (min("(p.x for p in corners)") // Q16_ONE))
+    make min_y := max(0, (min("(p.y for p in corners)") // Q16_ONE))
+    make max_x := min(self["width"], (((max("(p.x for p in corners)") + Q16_ONE) - 1) // Q16_ONE))
+    make max_y := min(self["height"], (((max("(p.y for p in corners)") + Q16_ONE) - 1) // Q16_ONE))
+    if ((min_x >= max_x) or (min_y >= max_y)) {
+        yield nothing
+    }
+    # py-assign: ta, tr, tg, tb = (tint_argb >> shift & 255 for shift in (24, 16, 8, 0))
+    vary _tmp_assign := "(tint_argb >> shift & 255 for shift in (24, 16, 8, 0))"
+    make ta := _tmp_assign[0]
+    make tr := _tmp_assign[1]
+    make tg := _tmp_assign[2]
+    make tb := _tmp_assign[3]
+    each y in range(min_y, max_y) {
+        make sample_y := (bin_op("LShift", y, Q16_SHIFT) + bin_op("RShift", Q16_ONE, 1))
+        each x in range(min_x, max_x) {
+            make sample_x := (bin_op("LShift", x, Q16_SHIFT) + bin_op("RShift", Q16_ONE, 1))
+            make local := inverse["transform_point"](Vec2Q16(sample_x, sample_y))
+            # py-assign: source_x, source_y = (local.x >> Q16_SHIFT, local.y >> Q16_SHIFT)
+            change _tmp_assign := [bin_op("RShift", local["x"], Q16_SHIFT), bin_op("RShift", local["y"], Q16_SHIFT)]
+            make source_x := _tmp_assign[0]
+            make source_y := _tmp_assign[1]
+            if ((source_x < 0) or (source_y < 0) or (source_x >= texture["width"]) or (source_y >= texture["height"])) {
+                continue
+            }
+            make source := texture["pixels"][((source_y * texture["width"]) + source_x)]
+            make sa := (((bin_op("BitAnd", bin_op("RShift", source, 24), 255) * ta) + 127) // 255)
+            if (sa == 0) {
+                continue
+            }
+            make sr := (((bin_op("BitAnd", bin_op("RShift", source, 16), 255) * tr) + 127) // 255)
+            make sg := (((bin_op("BitAnd", bin_op("RShift", source, 8), 255) * tg) + 127) // 255)
+            make sb := (((bin_op("BitAnd", source, 255) * tb) + 127) // 255)
+            make _ := self["_blend_pixel"](x, y, bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("LShift", sa, 24), bin_op("LShift", sr, 16)), bin_op("LShift", sg, 8)), sb))
+        }
+    }
+}
+
+craft Surface__to_rgba_bytes(self) {
+    make output := bytearray((len(self["_pixels"]) * 4))
+    vary offset := 0
+    each argb in self["_pixels"] {
+        # py-assign: output[offset:offset + 4] = bytes((argb >> 16 & 255, argb >> 8 & 255, argb & 255, argb >> 24 & 255))
+        vary _tmp_assign := bytes([bin_op("BitAnd", bin_op("RShift", argb, 16), 255), bin_op("BitAnd", bin_op("RShift", argb, 8), 255), bin_op("BitAnd", argb, 255), bin_op("BitAnd", bin_op("RShift", argb, 24), 255)])
+        change offset := (offset + 4)
+    }
+    yield bytes(output)
+}
+
+craft Surface__digest(self) {
+    yield sha256(self["to_rgba_bytes"]())["hexdigest"]()
+}
+
+# class HopeYouRiseRenderer
+# Reference renderer consuming normalized DAK render snapshots.
+craft HopeYouRiseRenderer__render(self, instances, textures, width, height, clear_argb) {
+    if (len(instances) > MAX_RENDER_COMMANDS) {
+        # py-stmt: raise HopeYouRiseError('render command budget exceeded')
+    }
+    make normalized := tuple(instances)
+    vary world_generation := nothing
+    make seen_entities := set()
+    each instance in normalized {
+        if (not isinstance(instance, SpriteInstance)) {
+            # py-stmt: raise HopeYouRiseError('instances must contain SpriteInstance records')
+        }
+        if (world_generation == nothing) {
+            change world_generation := instance["world_generation"]
+        } else {
+            if (instance["world_generation"] != world_generation) {
+                # py-stmt: raise HopeYouRiseError('render snapshot mixes world generations')
+            }
+        }
+        make identity := [instance["entity_index"], instance["entity_generation"]]
+        if (identity in seen_entities) {
+            # py-stmt: raise HopeYouRiseError('render snapshot contains a duplicate entity')
+        }
+        make _ := seen_entities["add"](identity)
+        if (not (instance["asset_id"] in textures)) {
+            # py-stmt: raise HopeYouRiseError(f'missing texture asset {instance.asset_id}')
+        }
+    }
+    make surface := Surface(width, height, clear_argb)
+    make ordered := sorted(normalized, "lambda item: (item.layer, item.entity_index, item.entity_generation)")
+    each instance in ordered {
+        make transform := Affine2DQ16["from_transform"](instance["position"], instance["scale_x_q16"], instance["scale_y_q16"], instance["rotation_turns_q16"])
+        make _ := surface["blit"](textures[instance["asset_id"]], transform, instance["tint_argb"])
+    }
+    yield surface
+}
+
+craft HopeYouRiseRenderer__render_dak_snapshot(self, items, textures, width, height, clear_argb) {
+    make instances := tuple("(SpriteInstance.from_dak_render_item(item) for item in items)")
+    yield self["render"](instances, textures, width, height, clear_argb)
+}

@@ -1,0 +1,11 @@
+import "live_humanizer_133.rpr" as humanizer
+
+make valid := [15, 20, 10, 5, -0.5]
+make invalid_first := [-1, 20, 10, 5, -0.5]
+make invalid_last := [15, 20, 10, 5, -1.5]
+make invalid_type := [15, 20, "10", 5, -0.5]
+assert(humanizer["parameters_valid"](valid), "source tuple should pass")
+assert(not humanizer["parameters_valid"](invalid_first), "P1 lower bound should be enforced")
+assert(not humanizer["parameters_valid"](invalid_last), "P5 signed bound should be enforced")
+assert(not humanizer["parameters_valid"](invalid_type), "parameter types must be numeric")
+emit "VentuSample Live Humanizer 133 / Reaper contract tests: PASS"

@@ -1,0 +1,187 @@
+# Converted from Java: integrated/DAK/bav/java/duckos/bav/context/ContextClassifier.java
+# Target language: Reaper (.rpr)
+
+# java: package duckos.bav.context;
+
+# java: import java.io.BufferedReader;
+# java: import java.io.IOException;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.Path;
+# java: import java.text.Normalizer;
+# java: import java.util.ArrayList;
+# java: import java.util.Collections;
+# java: import java.util.EnumMap;
+# java: import java.util.LinkedHashMap;
+# java: import java.util.List;
+# java: import java.util.Locale;
+# java: import java.util.Map;
+# java: import java.util.Objects;
+
+# /** Bounded, local-only classifier for descriptive security context. */
+# java: public final class ContextClassifier {
+    # java: private static final long MAX_CATALOG_BYTES = 32 * 1024;
+    # java: private static final int MAX_CATALOG_LINES = 128;
+    # java: private static final int MAX_TEXT_CHARS = 1_048_576;
+    # java: private static final int MAX_TERM_CHARS = 160;
+
+    # java: public enum Category {
+        # java: WMD_CBRN("wmd_cbrn"),
+        # java: CHINESE_MILITARY_PLATFORMS("chinese_military_platforms"),
+        # java: AIR_DEFENSE_SYSTEMS("air_defense_systems");
+
+        # java: private final String id;
+
+        # java: Category(String id) {
+            # java: this.id = id;
+        }
+
+        craft id() {
+            yield id
+        }
+
+        # java: static Category fromId(String id) throws IOException {
+            # java: for (Category category : values()) {
+                # java: if (category.id.equals(id)) {
+                    yield category
+                }
+            }
+            # java: throw new IOException("unknown defense-context category: " + id);
+        }
+    }
+
+    craft ContextReport(Map_Category, matches, charactersScanned) {
+        # java: public ContextReport {
+            # java: Objects.requireNonNull(matches, "matches");
+            # java: EnumMap<Category, List<String>> copy = new EnumMap<>(Category.class);
+            # java: for (Map.Entry<Category, List<String>> entry : matches.entrySet()) {
+                # java: copy.put(entry.getKey(), List.copyOf(entry.getValue()));
+            }
+            # java: matches = Collections.unmodifiableMap(copy);
+        }
+
+        craft hasSensitiveContext() {
+            yield !matches.isEmpty()
+        }
+
+        craft matchCount() {
+            yield matches.values().stream().mapToInt(List::size).sum()
+        }
+    }
+
+    # java: private final Map<Category, List<String>> terms;
+
+    # java: private ContextClassifier(Map<Category, List<String>> terms) {
+        # java: EnumMap<Category, List<String>> copy = new EnumMap<>(Category.class);
+        # java: terms.forEach((category, values) -> copy.put(category, List.copyOf(values)));
+        # java: this.terms = Collections.unmodifiableMap(copy);
+    }
+
+    craft load(catalogPath) {
+        # java: Objects.requireNonNull(catalogPath, "catalogPath");
+        # java: long size = Files.size(catalogPath);
+        # java: if (size > MAX_CATALOG_BYTES) {
+            # java: throw new IOException("defense-context catalog exceeds size limit");
+        }
+
+        # java: EnumMap<Category, List<String>> loaded = new EnumMap<>(Category.class);
+        # java: for (Category category : Category.values()) {
+            # java: loaded.put(category, new ArrayList<>());
+        }
+
+        # java: int lineCount = 0;
+        # java: int termCount = 0;
+        # java: try (BufferedReader reader = Files.newBufferedReader(catalogPath, StandardCharsets.UTF_8)) {
+            # java: String line;
+            # java: while ((line = reader.readLine()) != null) {
+                # java: lineCount++;
+                # java: if (lineCount > MAX_CATALOG_LINES) {
+                    # java: throw new IOException("defense-context catalog exceeds line limit");
+                }
+                # java: if (line.isBlank() || line.startsWith("#")) {
+                    # java: continue;
+                }
+
+                # java: String[] fields = line.split("\\t", -1);
+                # java: if (fields.length != 2) {
+                    # java: throw new IOException("invalid catalog row at line " + lineCount);
+                }
+
+                # java: Category category = Category.fromId(fields[0]);
+                # java: String term = normalize(fields[1]);
+                # java: if (term.isEmpty() || term.length() > MAX_TERM_CHARS || !isPlainTerm(term)) {
+                    # java: throw new IOException("invalid catalog term at line " + lineCount);
+                }
+
+                # java: List<String> categoryTerms = loaded.get(category);
+                # java: if (categoryTerms.contains(term)) {
+                    # java: throw new IOException("duplicate catalog term at line " + lineCount);
+                }
+                # java: categoryTerms.add(term);
+                # java: termCount++;
+            }
+        }
+
+        # java: if (termCount == 0 || loaded.values().stream().anyMatch(List::isEmpty)) {
+            # java: throw new IOException("catalog must define terms for all categories");
+        }
+        yield new ContextClassifier(loaded)
+    }
+
+    craft classify(content) {
+        # java: Objects.requireNonNull(content, "content");
+        # java: if (content.length() > MAX_TEXT_CHARS) {
+            # java: throw new IllegalArgumentException("content exceeds the 1 MiB character limit");
+        }
+
+        # java: String normalized = normalize(content);
+        # java: Map<Category, List<String>> found = new LinkedHashMap<>();
+        # java: for (Category category : Category.values()) {
+            # java: List<String> categoryMatches = new ArrayList<>();
+            # java: for (String term : terms.get(category)) {
+                # java: if (containsWholePhrase(normalized, term)) {
+                    # java: categoryMatches.add(term);
+                }
+            }
+            # java: if (!categoryMatches.isEmpty()) {
+                # java: found.put(category, categoryMatches);
+            }
+        }
+        yield new ContextReport(found, content.length())
+    }
+
+    craft normalize(value) {
+        # java: String canonical = Normalizer.normalize(value, Normalizer.Form.NFKC)
+                # java: .toLowerCase(Locale.ROOT);
+        yield canonical.replaceAll("[\\p{Z}\\s]+", " ").trim()
+    }
+
+    craft isPlainTerm(value) {
+        yield value.codePoints().allMatch(codePoint ->
+                # java: Character.isLetterOrDigit(codePoint)
+                        # java: || codePoint == ' '
+                        # java: || codePoint == '-'
+                        # java: || codePoint == 0x2011);
+    }
+
+    craft containsWholePhrase(content, term) {
+        # java: int from = 0;
+        # java: while (from <= content.length() - term.length()) {
+            # java: int index = content.indexOf(term, from);
+            # java: if (index < 0) {
+                yield false
+            }
+
+            # java: int end = index + term.length();
+            # java: boolean leftBoundary = index == 0
+                    # java: || !Character.isLetterOrDigit(content.codePointBefore(index));
+            # java: boolean rightBoundary = end == content.length()
+                    # java: || !Character.isLetterOrDigit(content.codePointAt(end));
+            # java: if (leftBoundary && rightBoundary) {
+                yield true
+            }
+            # java: from = index + 1;
+        }
+        yield false
+    }
+}

@@ -1,0 +1,33 @@
+import "source_audio_evidence_v1.rpr" as source
+
+make absent_origin := [
+    ["not_present", nothing], ["not_present", nothing],
+    ["not_present", nothing], ["not_present", nothing],
+    ["not_present", nothing]
+]
+make measured_source := [
+    "ventu.source-audio-evidence.v1", 1, 48000, 2, 72000,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pcm24",
+    absent_origin,
+    [
+        [0, 12000, "stereo", 49.8, 0.01, true, 0.18],
+        [12000, 12000, "stereo", 50.2, -0.01, true, 0.18],
+        [24000, 12000, "stereo", 49.9, 0.02, true, 0.18],
+        [36000, 12000, "stereo", 50.1, 0.00, true, 0.18],
+        [48000, 12000, "mono-dominant", 0.0, 1.0, true, 0.18],
+        [60000, 12000, "mono-dominant", 0.0, 1.0, true, 0.18]
+    ]
+]
+
+assert(source["source_audio_evidence_valid"](measured_source),
+       "Ventu adapter must accept a complete measured source evidence record")
+assert(source["first_stereo_to_mono_transition"](measured_source)[1] == 48000,
+       "Ventu adapter must retain the exact measured transition frame")
+make plan := source["build_source_repair_plan"](measured_source)
+assert(source["source_repair_plan_valid"](plan), "adapter plan must pass canonical Reaper validation")
+assert(plan[7][0][1] == "not_present" and plan[7][1][1] == "not_present" and
+       plan[7][2][1] == "not_present" and plan[7][3][1] == "not_present" and
+       plan[7][4][1] == "not_present",
+       "missing generator metadata must remain missing across the repository boundary")
+
+emit "VENTUSAMPLE_SOURCE_AUDIO_EVIDENCE_ADAPTER_V1:PASS"

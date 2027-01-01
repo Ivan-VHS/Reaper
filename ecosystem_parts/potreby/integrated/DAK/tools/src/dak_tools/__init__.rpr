@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/tools/src/dak_tools/__init__.py
+# Target language: Reaper (.rpr)
+
+# DAK user-space system tools.
+make __version__ := "0.1.0"

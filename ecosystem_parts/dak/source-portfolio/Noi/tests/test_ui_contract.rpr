@@ -1,0 +1,58 @@
+# Converted from Python: source-portfolio/Noi/tests/test_ui_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from noi.materials import engine_volume_to_slider, slider_to_engine_volume, snap_seek_position
+# py-import: from noi.ui_contract import apca_lc_estimate, build_ui_contract_receipt, contrast_report, load_ui_contract, load_ui_tokens, wcag_contrast
+craft test_ui_contract_release_checks_pass() {
+    make receipt := build_ui_contract_receipt()
+    # py-stmt: assert receipt['status'] != 'FAIL', receipt['failures']
+    # py-stmt: assert receipt['passed'] == receipt['total']
+}
+
+craft test_three_layer_and_state_priority_contract() {
+    make contract := load_ui_contract()
+    # py-stmt: assert contract['invariants']['render_layers'] == ['Layer_Base', 'Layer_Overlay', 'Layer_Control']
+    # py-stmt: assert contract['invariants']['state_priority'] == ['error', 'buffering', 'paused', 'playing']
+}
+
+craft test_color_contrast_has_wcag_and_apca_estimates() {
+    make tokens := load_ui_tokens()
+    make report := contrast_report(tokens)
+    # py-stmt: assert report['body_wcag'] >= 4.5
+    # py-stmt: assert abs(report['body_apca_lc_estimate']) >= 75
+    # py-stmt: assert abs(report['secondary_apca_lc_estimate']) >= 85
+    # py-stmt: assert abs(report['critical_apca_lc_estimate']) >= 90
+    # py-stmt: assert wcag_contrast('#FFFFFF', '#000000') == 21.0
+    # py-stmt: assert abs(apca_lc_estimate('#FFFFFF', '#000000')) > 90
+}
+
+craft test_perceptual_volume_is_monotonic_and_round_trips() {
+    make values := "[slider_to_engine_volume(point) for point in range(101)]"
+    # py-stmt: assert values == sorted(values)
+    each point in [0, 5, 25, 50, 75, 100] {
+        # py-stmt: assert abs(engine_volume_to_slider(slider_to_engine_volume(point)) - point) < 0.01
+    }
+}
+
+craft test_seek_snaps_to_frame_and_review_mark() {
+    # py-stmt: assert snap_seek_position(4.49, 20.0, fps=25.0) == 4.48
+    # py-stmt: assert snap_seek_position(4.6, 20.0, fps=25.0, markers=[4.5]) == 4.5
+}
+
+craft test_color_covenant_contains_all_fifty_rules() {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make payload := json["loads"](((root / "design") / "color-covenant-2026.v1.json")["read_text"]("utf-8"))
+    # py-stmt: assert sum((len(section['rules']) for section in payload['sections'])) == 50
+}
+
+craft test_compact_media_label_keeps_extension_and_fits_limit() {
+    # py-import: from noi.app import NoiApp
+    make result := NoiApp["_ellipsize_middle"]("a_very_long_cinematic_feature_film_master_7680x4320_HDR10_plus.mkv", 32)
+    # py-stmt: assert len(result) <= 32
+    # py-stmt: assert result.startswith('a_very_long_')
+    # py-stmt: assert result.endswith('.mkv')
+    # py-stmt: assert '…' in result
+}

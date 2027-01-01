@@ -1,0 +1,87 @@
+# Converted from Python: agent/tests/test_offline_model_manager.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from offline_model_manager import OfflineAIError, hardware_report, scan_models, verify_catalog, write_catalog
+# class OfflineModelManagerTests(unittest.TestCase)
+craft OfflineModelManagerTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.models = self.root / 'models'
+    change _tmp_assign := (self["root"] / "models")
+    make _ := self["models"]["mkdir"]()
+}
+
+craft OfflineModelManagerTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft OfflineModelManagerTests__test_scan_creates_hash_pinned_review_only_catalog(self) {
+    make weights := (self["models"] / "tiny-model.gguf")
+    make _ := weights["write_bytes"]("b'local test weights'")
+    make catalog := scan_models(self["models"], 512, 128)
+    make _ := self["assertEqual"](catalog["inventory"]["files_found"], 1)
+    make entry := catalog["models"][0]
+    make _ := self["assertEqual"](entry["path"], "tiny-model.gguf")
+    make _ := self["assertEqual"](entry["sha256"], hashlib["sha256"](weights["read_bytes"]())["hexdigest"]())
+    make _ := self["assertFalse"](entry["license_accepted"])
+    make _ := self["assertFalse"](catalog["inventory"]["model_loading_performed"])
+    make _ := self["assertFalse"](catalog["inventory"]["network_access_performed"])
+}
+
+craft OfflineModelManagerTests__test_scan_ignores_symlinked_weights_and_non_gguf_files(self) {
+    make _ := (self["models"] / "readme.txt")["write_text"]("not a model", "utf-8")
+    make real := (self["models"] / "valid.gguf")
+    make _ := real["write_bytes"]("b'valid'")
+    # py-try
+    make _ := (self["models"] / "linked.gguf")["symlink_to"](real)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are not available on this platform")
+    make _ := self["assertEqual"](scan_models(self["models"])["inventory"]["files_found"], 1)
+}
+
+craft OfflineModelManagerTests__test_write_catalog_emits_only_schema_fields_and_rejects_symlink(self) {
+    make document := scan_models(self["models"])
+    make output := (self["root"] / "catalog.json")
+    make _ := write_catalog(output, document)
+    make saved := json["loads"](output["read_text"]("utf-8"))
+    make _ := self["assertEqual"](saved["schema"], document["schema"])
+    make _ := self["assertNotIn"]("inventory", saved)
+    make link := (self["root"] / "catalog-link.json")
+    # py-try
+    make _ := link["symlink_to"](output)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are not available on this platform")
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'symlink')
+    make _ := write_catalog(link, document)
+}
+
+craft OfflineModelManagerTests__test_verify_rejects_unaccepted_license_without_loading_weights(self) {
+    make _ := (self["models"] / "tiny.gguf")["write_bytes"]("b'local test weights'")
+    make document := scan_models(self["models"], 512, 128)
+    make catalog := (self["root"] / "catalog.json")
+    make _ := write_catalog(catalog, document)
+    make result := verify_catalog(catalog, self["models"])
+    make _ := self["assertEqual"](result["verified_count"], 0)
+    make _ := self["assertEqual"](result["rejected_count"], 1)
+    make _ := self["assertIn"]("accepted", result["rejected"][0]["reason"]["lower"]())
+    make _ := self["assertFalse"](result["model_loading_performed"])
+}
+
+craft OfflineModelManagerTests__test_hardware_report_is_local(self) {
+    make report := hardware_report()
+    make _ := self["assertGreaterEqual"](report["cpu_count"], 1)
+    make _ := self["assertIn"]("nvidia_gpus", report)
+    make _ := self["assertFalse"](report["network_access_performed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

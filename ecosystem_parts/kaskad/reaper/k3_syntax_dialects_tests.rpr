@@ -1,0 +1,49 @@
+# K3-PAD / K3-RAW import dialect fixtures.
+import "k3_syntax_dialects.rpr" as syntax
+import "k3_radix_arithmetic.rpr" as arithmetic
+
+assert(syntax["k3_parse_pad"]("001k002") == 1002,
+    "PAD retains leading zeroes within nonzero groups")
+assert(arithmetic["k3_format"](
+    syntax["k3_parse_pad"]("001k002")
+) == "1k2", "PAD import normalizes into canonical K3")
+assert(syntax["k3_parse_pad"]("0007") == 7,
+    "single padded group is accepted")
+assert(syntax["k3_parse_pad"]("-001k002") == -1002,
+    "PAD accepts a leading sign")
+assert(is_err(try_call(syntax["k3_parse_pad"], "000k001")),
+    "zero most-significant group is rejected")
+assert(is_err(try_call(syntax["k3_parse_pad"], "12k000")),
+    "zero least-significant group requires terminal separator")
+assert(is_err(try_call(syntax["k3_parse_pad"], "1kk2")),
+    "repeated PAD separators are rejected")
+assert(is_err(try_call(syntax["k3_parse_pad"], "-0")),
+    "negative PAD zero is rejected")
+
+assert(syntax["k3_parse_raw"]("5k0") == [5, 0],
+    "RAW retains explicit trailing zero group")
+assert(syntax["k3_parse_raw"]("5k0k7") == [5, 0, 7],
+    "RAW preserves high-to-low explicit group order")
+assert(syntax["k3_parse_raw"]("0") == [0],
+    "single RAW zero is valid")
+assert(is_err(try_call(syntax["k3_parse_raw"], "5k")),
+    "RAW forbids terminal implicit-zero marker")
+assert(is_err(try_call(syntax["k3_parse_raw"], "-5")),
+    "RAW operands are unsigned")
+assert(is_err(try_call(syntax["k3_parse_raw"], "05")),
+    "RAW groups use canonical decimal spelling")
+assert(is_err(try_call(syntax["k3_parse_raw"], "0k1")),
+    "multi-group RAW most-significant group must be nonzero")
+
+assert(syntax["k3_to_groups"](0) == [0],
+    "zero has one canonical coefficient group")
+assert(syntax["k3_to_groups"](-1002003) == [3, 2, 1],
+    "groups are returned least-significant first")
+assert(syntax["k3_evaluate_coefficients"]([1, -1]) == -999,
+    "signed coefficient evaluation is exact")
+assert(syntax["k3_normalize"]([0, -1, 1]) == "999k",
+    "mixed signed coefficients normalize through exact arithmetic")
+assert(syntax["k3_normalize"]([1000, 0, 0]) == "1k",
+    "normalization folds carries and terminal zero groups")
+
+emit "KASKAD_REAPER_K3_DIALECTS_V1:PASS"

@@ -1,0 +1,25 @@
+# Purpose: declarations, UTF-8 output, functions, ranges, loops and branching.
+# Run: python -m reaper examples/01-basics/control_flow.rpr
+# Expected marker: REAPER_BASIC_CONTROL_FLOW:PASS
+
+make greeting := "Привет, Reaper"
+vary total := 0
+
+craft square(value) {
+    yield value * value
+}
+
+each value in range(1, 6) {
+    change total := total + value
+}
+
+when total == 15 {
+    emit greeting
+    emit "sum(1..5) = " ++ text(total)
+} otherwise {
+    emit "unexpected sum = " ++ text(total)
+}
+
+assert(square(9) == 81, "square(9) must be 81")
+assert(total == 15, "range iteration must cover 1 through 5")
+emit "REAPER_BASIC_CONTROL_FLOW:PASS"

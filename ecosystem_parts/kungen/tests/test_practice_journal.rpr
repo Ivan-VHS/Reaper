@@ -1,0 +1,122 @@
+# Converted from Python: tests/test_practice_journal.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.practice_journal import MAX_STORE_BYTES, append_session, load_sessions, summarize_sessions
+# class PracticeJournalTests(unittest.TestCase)
+craft PracticeJournalTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.store = Path(self.temp.name) / 'practice.jsonl'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "practice.jsonl")
+}
+
+craft PracticeJournalTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PracticeJournalTests__test_sessions_append_and_round_trip_without_rewriting_history(self) {
+    make first := append_session(self["store"], 25, "kihon", "stance and straight punches", "2026-12-18")
+    make second := append_session(self["store"], 40, "kata", "supervised", "coach reviewed timing", "2026-12-19")
+    make loaded := load_sessions(self["store"])
+    make _ := self["assertEqual"]("[item['id'] for item in loaded]", [first["id"], second["id"]])
+    make _ := self["assertEqual"](len(self["store"]["read_text"]("utf-8")["splitlines"]()), 2)
+    make _ := self["assertEqual"](oct(bin_op("BitAnd", self["store"]["stat"]()["st_mode"], 511)), "0o600")
+}
+
+craft PracticeJournalTests__test_summary_counts_minutes_by_focus(self) {
+    make sessions := [append_session(self["store"], 20, "kihon"), append_session(self["store"], 30, "kata"), append_session(self["store"], 10, "kihon")]
+    make report := summarize_sessions(sessions)
+    make _ := self["assertEqual"](report["session_count"], 3)
+    make _ := self["assertEqual"](report["total_minutes"], 60)
+    make _ := self["assertEqual"](report["minutes_by_focus"], {"kata": 30, "kihon": 30})
+    make _ := self["assertIn"]("not a rank", report["interpretation"])
+}
+
+craft PracticeJournalTests__test_invalid_duration_focus_and_date_are_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := append_session(self["store"], 0, "kata")
+    # py-with: self.assertRaises(ValueError)
+    make _ := append_session(self["store"], 10, "invented")
+    # py-with: self.assertRaises(ValueError)
+    make _ := append_session(self["store"], 10, "kata", "not-a-date")
+}
+
+craft PracticeJournalTests__test_history_rejects_missing_date_and_timezone_free_timestamp(self) {
+    make valid := append_session(self["store"], 20, "kihon", "2026-12-20")
+    make records := [valid["copy"](), valid["copy"]()]
+    # py-assign: records[0]['date'] = ''
+    vary _tmp_assign := ""
+    # py-assign: records[1]['recorded_at'] = '2026-12-20T10:30:00'
+    change _tmp_assign := "2026-12-20T10:30:00"
+    each record in records {
+        make _ := self["store"]["write_text"]((json["dumps"](record) + "\n"), "utf-8")
+        # py-with: self.assertRaises(ValueError)
+        make _ := load_sessions(self["store"])
+    }
+}
+
+craft PracticeJournalTests__test_history_rejects_duplicate_identifiers_and_unknown_fields(self) {
+    make valid := append_session(self["store"], 15, "kata")
+    make duplicate := [valid, valid["copy"]()]
+    make _ := self["store"]["write_text"](("\n"["join"]("(json.dumps(item) for item in duplicate)") + "\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate record id')
+    make _ := load_sessions(self["store"])
+    make extra_field := valid["copy"]()
+    # py-assign: extra_field['rating'] = 10
+    vary _tmp_assign := 10
+    make _ := self["store"]["write_text"]((json["dumps"](extra_field) + "\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'fields do not match')
+    make _ := load_sessions(self["store"])
+}
+
+craft PracticeJournalTests__test_symlink_store_is_rejected(self) {
+    make target := (Path(self["temp"]["name"]) / "real.jsonl")
+    make _ := target["write_text"]("", "utf-8")
+    make link := (Path(self["temp"]["name"]) / "link.jsonl")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic link')
+    make _ := append_session(link, 10, "kata")
+}
+
+craft PracticeJournalTests__test_symlink_store_is_rejected_for_reads(self) {
+    make target := (Path(self["temp"]["name"]) / "real-read.jsonl")
+    make _ := target["write_text"]("", "utf-8")
+    make link := (Path(self["temp"]["name"]) / "read-link.jsonl")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic link')
+    make _ := load_sessions(link)
+}
+
+craft PracticeJournalTests__test_oversized_store_is_rejected_before_json_parsing(self) {
+    # py-with: self.store.open('wb')
+    make _ := stream["truncate"]((MAX_STORE_BYTES + 1))
+    # py-with: self.assertRaisesRegex(ValueError, '16 MiB')
+    make _ := load_sessions(self["store"])
+}
+
+craft PracticeJournalTests__test_invalid_utf8_is_reported_as_a_store_error(self) {
+    make _ := self["store"]["write_bytes"]("b'\\\\xff\\\\xfe\\\\xfa'")
+    # py-with: self.assertRaisesRegex(ValueError, 'valid UTF-8')
+    make _ := load_sessions(self["store"])
+}
+
+craft PracticeJournalTests__test_corrupt_history_fails_closed(self) {
+    make _ := self["store"]["write_text"]("{\"broken\":\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'invalid JSON')
+    make _ := load_sessions(self["store"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

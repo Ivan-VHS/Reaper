@@ -1,0 +1,52 @@
+# Converted from Kotlin: mobile/android/app/src/androidTest/java/org/ivanvhs/ventusample/mobile/MobileRenderFlowTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.ventusample.mobile
+
+# kt: import android.content.Context
+# kt: import android.content.Intent
+# kt: import androidx.test.ext.junit.runners.AndroidJUnit4
+# kt: import androidx.test.platform.app.InstrumentationRegistry
+# kt: import androidx.test.uiautomator.By
+# kt: import androidx.test.uiautomator.UiDevice
+# kt: import androidx.test.uiautomator.Until
+# kt: import org.junit.Assert.assertTrue
+# kt: import org.junit.Test
+# kt: import org.junit.runner.RunWith
+# kt: import java.io.File
+
+# kt: @RunWith(AndroidJUnit4::class)
+# kt: class MobileRenderFlowTest {
+    # kt: @Test
+    craft renderNativeSampleProducesWav() {
+        make instrumentation := InstrumentationRegistry.getInstrumentation()
+        make context := instrumentation.targetContext
+        make device := UiDevice.getInstance(instrumentation)
+
+        # kt: context.startActivity(
+            # kt: Intent(context, MainActivity::class.java).addFlags(
+                # kt: Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            # kt: )
+        # kt: )
+
+        # kt: assertTrue(
+            # kt: "Ventu mobile home did not appear",
+            # kt: device.wait(Until.hasObject(By.text("RENDER SAMPLE")), 20_000)
+        # kt: )
+        # kt: device.findObject(By.text("RENDER SAMPLE")).click()
+        # kt: assertTrue(
+            # kt: "Native offline render did not finish",
+            # kt: device.wait(Until.hasObject(By.text("RENDER COMPLETE · PCM WAV READY")), 120_000)
+        # kt: )
+        # kt: assertTrue(
+            # kt: "Render receipt did not appear",
+            # kt: device.wait(Until.hasObject(By.text("RENDER RECEIPT")), 5_000)
+        # kt: )
+
+        make renderDir := File(context.filesDir, "renders")
+        # kt: assertTrue(
+            # kt: "Native backend did not produce a WAV",
+            # kt: renderDir.listFiles()?.any { it.extension == "wav" && it.length() > 44L } == true
+        # kt: )
+    }
+}

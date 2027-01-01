@@ -1,0 +1,22 @@
+# DAK: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Boot-chain and kernel invariants, memory-map validation and address-range overflow.",
+        "Syscall, process, scheduler, VFS and driver ABI compatibility.",
+        "Freestanding versus hosted target separation and dependency boundaries.",
+        "Recovery behavior, panic containment, resource limits and deterministic tests.",
+        "User-space service permissions and least-privilege interfaces."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "target_triple",
+        "boot_fixture",
+        "kernel_test",
+        "abi_version",
+        "test_result",
+        "hardware_evidence_status"
+    ]
+}

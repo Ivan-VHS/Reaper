@@ -1,0 +1,321 @@
+# Converted from Python: integrated/Reaper/reaper/project_cli.py
+# Target language: Reaper (.rpr)
+
+# Non-executing validation for multi-file Reaper projects.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+# py-import: from .modules import ModuleLoader
+# py-import: from .syntax_profiles import supported_source_extensions
+make MANIFEST_SCHEMA := "reaper.project/v1"
+make REPORT_SCHEMA := "reaper.project-check-report/v1"
+make MAX_MANIFEST_BYTES := (256 * 1024)
+make _ALLOWED_EFFECTS := ["console", "filesystem", "network", "clock", "native", "process", "device", "unsafe", "allocate", "synchronize"]
+make _DEFAULT_LIMITS := {"max_entrypoints": 32, "max_modules": 256, "max_source_bytes": 2000000, "max_total_source_bytes": 16000000, "max_import_depth": 64}
+make _LIMIT_BOUNDS := {"max_entrypoints": [1, 64], "max_modules": [1, 512], "max_source_bytes": [1, 2000000], "max_total_source_bytes": [1, 64000000], "max_import_depth": [1, 64]}
+# class ProjectCheckError(ValueError)
+# A project manifest or project boundary is invalid.
+craft _inside(path, root) {
+    # py-try
+    make _ := path["relative_to"](root)
+    # py-except ValueError
+    yield false
+    yield true
+}
+
+# class _ProjectModuleLoader(ModuleLoader)
+# A bounded loader that confines imports and charges bytes before reads.
+craft _ProjectModuleLoader____init__(self, allowed_roots) {
+    make _ := super()["__init__"](nothing, max_depth, max_source_bytes)
+    # py-assign: self.allowed_roots = allowed_roots
+    vary _tmp_assign := allowed_roots
+    # py-assign: self.max_modules = max_modules
+    change _tmp_assign := max_modules
+    # py-assign: self.max_total_source_bytes = max_total_source_bytes
+    change _tmp_assign := max_total_source_bytes
+    # py-assign: self.budget_state = budget_state
+    change _tmp_assign := budget_state
+}
+
+craft _ProjectModuleLoader___register_source(self, path) {
+    make canonical := path["resolve"]()
+    make key := str(canonical)
+    make seen := self["budget_state"]["paths"]
+    if (key in seen) {
+        yield nothing
+    }
+    if (len(seen) >= self["max_modules"]) {
+        # py-stmt: raise ProjectCheckError(f'project import graph exceeds the {self.max_modules}-module limit')
+    }
+    # py-try
+    make size_bytes := canonical["stat"]()["st_size"]
+    # py-except OSError
+    # py-stmt: raise ProjectCheckError(f'cannot inspect imported module {canonical}: {error}') from error
+    if (size_bytes > self["max_source_bytes"]) {
+        # py-stmt: raise ProjectCheckError(f'module {canonical} is {size_bytes} bytes; per-module limit is {self.max_source_bytes}')
+    }
+    make total := (self["budget_state"]["total_source_bytes"] + size_bytes)
+    if (total > self["max_total_source_bytes"]) {
+        # py-stmt: raise ProjectCheckError(f'project source closure exceeds the {self.max_total_source_bytes}-byte limit')
+    }
+    make _ := seen["add"](key)
+    # py-assign: self.budget_state['total_source_bytes'] = total
+    vary _tmp_assign := total
+}
+
+craft _ProjectModuleLoader__scan(self, entry, syntax) {
+    make root := Path(entry)["resolve"]()
+    if (not any("(_inside(root, allowed) for allowed in self.allowed_roots)")) {
+        # py-stmt: raise ProjectCheckError(f'entrypoint escapes the project and packaged standard library: {root}')
+    }
+    make _ := self["_register_source"](root)
+    yield super()["scan"](entry, syntax)
+}
+
+craft _ProjectModuleLoader__resolve(self, specifier, importer) {
+    make target := super()["resolve"](specifier, importer)["resolve"]()
+    if (not any("(_inside(target, root) for root in self.allowed_roots)")) {
+        # py-stmt: raise ProjectCheckError(f'import escapes the project and packaged Reaper standard library: {specifier!r} from {importer}')
+    }
+    make _ := self["_register_source"](target)
+    yield target
+}
+
+craft _read_manifest(manifest_path) {
+    # py-try
+    make resolved_manifest := manifest_path["expanduser"]()["resolve"](true)
+    make raw := resolved_manifest["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise ProjectCheckError(f'cannot read project manifest: {error}') from error
+    if (not resolved_manifest["is_file"]()) {
+        # py-stmt: raise ProjectCheckError('project manifest path must name a file')
+    }
+    if (len(raw) > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise ProjectCheckError(f'project manifest exceeds the {MAX_MANIFEST_BYTES}-byte limit')
+    }
+    # py-try
+    make document := json["loads"](raw["decode"]("utf-8"))
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ProjectCheckError(f'project manifest is not valid UTF-8 JSON: {error}') from error
+    if (not isinstance(document, dict)) {
+        # py-stmt: raise ProjectCheckError('project manifest root must be a JSON object')
+    }
+    make allowed_keys := ["schema", "name", "entrypoints", "policy", "limits"]
+    make unknown := sorted((set(document) - allowed_keys))
+    if unknown {
+        # py-stmt: raise ProjectCheckError(f"unknown project manifest field(s): {', '.join(unknown)}")
+    }
+    if (document["get"]("schema") != MANIFEST_SCHEMA) {
+        # py-stmt: raise ProjectCheckError(f'schema must be {MANIFEST_SCHEMA!r}')
+    }
+    make name := document["get"]("name", resolved_manifest["parent"]["name"])
+    if ((not isinstance(name, str)) or (not name["strip"]()) or (len(name) > 128)) {
+        # py-stmt: raise ProjectCheckError('project name must be non-empty text of at most 128 characters')
+    }
+    make entrypoints := document["get"]("entrypoints")
+    if ((not isinstance(entrypoints, list)) or (not entrypoints)) {
+        # py-stmt: raise ProjectCheckError('entrypoints must be a non-empty array')
+    }
+    if (len(entrypoints) > _DEFAULT_LIMITS["max_entrypoints"]) {
+        # py-stmt: raise ProjectCheckError(f"entrypoints exceeds the default limit of {_DEFAULT_LIMITS['max_entrypoints']}")
+    }
+    make policy := document["get"]("policy", {})
+    if ((not isinstance(policy, dict)) or (set(policy) - ["deny_effects"])) {
+        # py-stmt: raise ProjectCheckError('policy may contain only the deny_effects field')
+    }
+    make denied := policy["get"]("deny_effects", [])
+    if ((not isinstance(denied, list)) or any("(not isinstance(item, str) for item in denied)")) {
+        # py-stmt: raise ProjectCheckError('policy.deny_effects must be an array of effect names')
+    }
+    if (len(set(denied)) != len(denied)) {
+        # py-stmt: raise ProjectCheckError('policy.deny_effects must not contain duplicates')
+    }
+    make unknown_effects := sorted((set(denied) - _ALLOWED_EFFECTS))
+    if unknown_effects {
+        # py-stmt: raise ProjectCheckError(f"unknown denied effect(s): {', '.join(unknown_effects)}")
+    }
+    make limits := document["get"]("limits", {})
+    if (not isinstance(limits, dict)) {
+        # py-stmt: raise ProjectCheckError('limits must be a JSON object')
+    }
+    make unknown_limits := sorted((set(limits) - set(_DEFAULT_LIMITS)))
+    if unknown_limits {
+        # py-stmt: raise ProjectCheckError(f"unknown project limit(s): {', '.join(unknown_limits)}")
+    }
+    make resolved_limits := dict(_DEFAULT_LIMITS)
+    each _item in limits["items"]() {
+        if (type(value) != int) {
+            # py-stmt: raise ProjectCheckError(f'limits.{key} must be an integer')
+        }
+        # py-assign: minimum, maximum = _LIMIT_BOUNDS[key]
+        vary _tmp_assign := _LIMIT_BOUNDS[key]
+        make minimum := _tmp_assign[0]
+        make maximum := _tmp_assign[1]
+        if (not ((minimum <= value) and (value <= maximum))) {
+            # py-stmt: raise ProjectCheckError(f'limits.{key} must be between {minimum} and {maximum}')
+        }
+        # py-assign: resolved_limits[key] = value
+        change _tmp_assign := value
+    }
+    if (len(entrypoints) > resolved_limits["max_entrypoints"]) {
+        # py-stmt: raise ProjectCheckError('entrypoints exceeds limits.max_entrypoints')
+    }
+    make root := resolved_manifest["parent"]["resolve"](true)
+    make normalized := []
+    make seen := set()
+    make allowed_extensions := set(supported_source_extensions())
+    each entry in entrypoints {
+        if ((not isinstance(entry, str)) or (not entry) or ("\\" in entry) or (" " in entry)) {
+            # py-stmt: raise ProjectCheckError('each entrypoint must be a clean project-relative path')
+        }
+        make relative := PurePosixPath(entry)
+        if (relative["is_absolute"]() or any("(part in {'', '.', '..'} for part in relative.parts)")) {
+            # py-stmt: raise ProjectCheckError(f'entrypoint must stay inside the project root: {entry!r}')
+        }
+        if (relative["as_posix"]() != entry) {
+            # py-stmt: raise ProjectCheckError(f'entrypoint path is not normalized: {entry!r}')
+        }
+        if (not (Path(entry)["suffix"]["casefold"]() in allowed_extensions)) {
+            make supported := ", "["join"](sorted(allowed_extensions))
+            # py-stmt: raise ProjectCheckError(f'unsupported source extension for {entry!r}; expected one of: {supported}')
+        }
+        make candidate := (root / Path())["resolve"]()
+        if (not _inside(candidate, root)) {
+            # py-stmt: raise ProjectCheckError(f'entrypoint escapes the project root: {entry!r}')
+        }
+        # py-try
+        if (not candidate["is_file"]()) {
+            # py-stmt: raise ProjectCheckError(f'entrypoint is not a file: {entry!r}')
+        }
+        # py-except OSError
+        # py-stmt: raise ProjectCheckError(f'cannot inspect entrypoint {entry!r}: {error}') from error
+        make canonical := str(candidate)
+        if (canonical in seen) {
+            # py-stmt: raise ProjectCheckError(f'duplicate project entrypoint: {entry!r}')
+        }
+        make _ := seen["add"](canonical)
+        make _ := normalized["append"](canonical)
+    }
+    # py-assign: document['_resolved_name'] = name
+    vary _tmp_assign := name
+    # py-assign: document['_resolved_entrypoints'] = normalized
+    change _tmp_assign := normalized
+    # py-assign: document['_resolved_limits'] = resolved_limits
+    change _tmp_assign := resolved_limits
+    # py-assign: document['_resolved_denied_effects'] = sorted(denied)
+    change _tmp_assign := sorted(denied)
+    yield [root, document]
+}
+
+craft check_project(manifest_path) {
+    # Statically parse and type-check every entrypoint and its import closure.
+    #
+    #     No Reaper program is executed. Imports are confined to the project root
+    #     and the installed Reaper standard library.
+    #
+    # py-assign: root, document = _read_manifest(Path(manifest_path))
+    vary _tmp_assign := _read_manifest(Path(manifest_path))
+    make root := _tmp_assign[0]
+    make document := _tmp_assign[1]
+    make limits := document["_resolved_limits"]
+    make denied_effects := set(document["_resolved_denied_effects"])
+    make package_stdlib := (Path(__file__)["resolve"]()["parent"] / "stdlib")["resolve"]()
+    make allowed_roots := [root, package_stdlib]
+    make entry_reports := []
+    make all_modules := {}
+    make errors := []
+    make project_budget := {"paths": set(), "total_source_bytes": 0}
+    each entrypoint in document["_resolved_entrypoints"] {
+        make loader := _ProjectModuleLoader(allowed_roots, limits["max_import_depth"], limits["max_source_bytes"], limits["max_modules"], limits["max_total_source_bytes"], project_budget)
+        # py-try
+        make contract := loader["scan_contracts"](entrypoint)
+        # py-except Exception
+        make message := text(Path(entrypoint)["relative_to"](root)) ++ ": " ++ text(type(error)["__name__"]) ++ ": " ++ text(error)
+        make _ := entry_reports["append"]({"entrypoint": Path(entrypoint)["relative_to"](root)["as_posix"](), "ok": false, "error": message, "effect_closure": [], "module_count": 0, "graph_sha256": nothing})
+        make _ := errors["append"](message)
+        continue
+        make module_records := contract["modules"]
+        make entry_errors := []
+        vary effect_closure := sorted(set(contract["effect_closure"]))
+        make forbidden := sorted(denied_effects["intersection"](effect_closure))
+        if forbidden {
+            make _ := entry_errors["append"]("forbidden effect(s) in import closure: " ++ text(", "["join"](forbidden)))
+        }
+        each _item in module_records["items"]() {
+            make path := Path(filename)["resolve"]()
+            if (not any("(_inside(path, allowed) for allowed in allowed_roots)")) {
+                make _ := entry_errors["append"]("module escaped allowed roots: " ++ text(filename))
+                continue
+            }
+            # py-try
+            make size_bytes := path["stat"]()["st_size"]
+            # py-except OSError
+            make _ := entry_errors["append"]("cannot stat module " ++ text(filename) ++ ": " ++ text(error))
+            continue
+            # py-assign: all_modules[str(path)] = {'source_sha256': module['source_sha256'], 'size_bytes': size_bytes, 'local_effects': module['local_effects'], 'imports': module['imports'], 'ok': module['ok']}
+            change _tmp_assign := {"source_sha256": module["source_sha256"], "size_bytes": size_bytes, "local_effects": module["local_effects"], "imports": module["imports"], "ok": module["ok"]}
+            each diagnostic in module["diagnostics"] {
+                if (diagnostic["get"]("severity") == "error") {
+                    make _ := entry_errors["append"](text(Path(filename)["name"]) ++ ":" ++ text(diagnostic["get"]("line", 1)) ++ ":" ++ text(diagnostic["get"]("column", 1)) ++ ": " ++ text(diagnostic["get"]("message", "type error")))
+                }
+            }
+            if ((not module["ok"]) and (not module["diagnostics"])) {
+                make _ := entry_errors["append"]("static analysis failed for " ++ text(filename))
+            }
+        }
+        make relative_entrypoint := Path(entrypoint)["relative_to"](root)["as_posix"]()
+        make entry_ok := (not entry_errors)
+        make _ := entry_reports["append"]({"entrypoint": relative_entrypoint, "ok": entry_ok, "error": nothing, "effect_closure": effect_closure, "module_count": len(module_records), "graph_sha256": contract["graph_sha256"], "errors": entry_errors})
+        make _ := errors["extend"]("(f'{relative_entrypoint}: {item}' for item in entry_errors)")
+    }
+    make module_count := len(project_budget["paths"])
+    make total_source_bytes := project_budget["total_source_bytes"]
+    if (module_count > limits["max_modules"]) {
+        make _ := errors["append"]("project import closure contains " ++ text(module_count) ++ " modules; limit is " ++ text(limits["max_modules"]))
+    }
+    if (total_source_bytes > limits["max_total_source_bytes"]) {
+        make _ := errors["append"]("project source closure contains " ++ text(total_source_bytes) ++ " bytes; limit is " ++ text(limits["max_total_source_bytes"]))
+    }
+    vary effect_closure := sorted("{effect for report in entry_reports for effect in report['effect_closure']}")
+    make graph_payload := {"schema": REPORT_SCHEMA, "entrypoints": entry_reports, "modules": "{Path(filename).relative_to(root).as_posix() if _inside(Path(filename), root) else 'reaper-stdlib/' + Path(filename).relative_to(package_stdlib).as_posix(): record for filename, record in sorted(all_modules.items())}"}
+    make graph_sha256 := hashlib["sha256"](json["dumps"](graph_payload, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()
+    yield {"schema": REPORT_SCHEMA, "project": document["_resolved_name"], "manifest": str(Path(manifest_path)["expanduser"]()["resolve"]()), "ok": (not errors), "entrypoints": entry_reports, "module_count": module_count, "total_source_bytes": total_source_bytes, "effect_closure": effect_closure, "denied_effects": sorted(denied_effects), "graph_sha256": graph_sha256, "errors": errors}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper project", "Inspect and validate a Reaper multi-file project without executing it.")
+    make commands := parser["add_subparsers"]("command", true)
+    make check := commands["add_parser"]("check", "parse, type-check and inspect the import closure of a project manifest")
+    make _ := check["add_argument"]("manifest", Path, "path to reaper.project.json")
+    make _ := check["add_argument"]("--json", "store_true", "emit a machine-readable report")
+    make args := parser["parse_args"](argv)
+    # py-try
+    vary report := check_project(args["manifest"])
+    # py-except ProjectCheckError
+    change report := {"schema": REPORT_SCHEMA, "project": args["manifest"]["parent"]["name"], "ok": false, "errors": [str(error)]}
+    # py-except (OSError, UnicodeError, ValueError)
+    change report := {"schema": REPORT_SCHEMA, "project": args["manifest"]["parent"]["name"], "ok": false, "errors": [text(type(error)["__name__"]) ++ ": " ++ text(error)]}
+    if args["json"] {
+        emit json["dumps"](report, false, true)
+    } else {
+        make state := pick(report["ok"], "PASS", "FAIL")
+        emit text(report["get"]("project", args["manifest"]["parent"]["name"])) ++ ": " ++ text(report["get"]("module_count", 0)) ++ " module(s), " ++ text(report["get"]("total_source_bytes", 0)) ++ " source byte(s)"
+        if report["get"]("effect_closure") {
+            emit ("Effect closure: " + ", "["join"](report["effect_closure"]))
+        } else {
+            emit "Effect closure: none"
+        }
+        each error in report["get"]("errors", []) {
+            emit ("ERROR: " + error)
+        }
+        emit "REAPER_PROJECT_CHECK_V1:" ++ text(state)
+    }
+    yield pick(report["ok"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

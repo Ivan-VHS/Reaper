@@ -1,0 +1,46 @@
+# Non-linear edit, color-management and master-delivery planning.
+import "dind_storyboard.rpr" as storyboard
+
+export craft build_edit_plan(project, shots) {
+    make timeline := storyboard["build_timeline"](project, shots)
+    when timeline[0] != "OK" { yield timeline }
+    yield {
+        "schema": "dind.nle_timeline.v1",
+        "fps": project["fps"],
+        "resolution": [project["width"], project["height"]],
+        "video_tracks": ["V1_GENERATED", "V2_COMPOSITE", "V3_TITLES", "V4_ADJUSTMENT"],
+        "clip_placements": timeline[1],
+        "color_space": project["color_space"],
+        "hdr": project["hdr"],
+        "transition_policy": "explicit_per_edit",
+        "edit_status": "PLAN_ONLY"
+    }
+}
+
+export craft build_delivery_plan(project, codec_id) {
+    when codec_id != "h264" and codec_id != "h265" and codec_id != "prores_422_hq" and codec_id != "prores_4444_xq" and codec_id != "dnxhr_hqx" and codec_id != "exr_sequence" and codec_id != "dpx_sequence" {
+        yield ["ERR", "DIND-NLE-001: unsupported delivery codec"]
+    }
+    vary container := "mp4"
+    when codec_id == "prores_422_hq" or codec_id == "prores_4444_xq" or codec_id == "dnxhr_hqx" {
+        change container := "mov"
+    }
+    when codec_id == "exr_sequence" or codec_id == "dpx_sequence" {
+        change container := "image_sequence"
+    }
+    vary transfer := "BT.709"
+    when project["hdr"] == true {
+        change transfer := "PQ"
+    }
+    yield {
+        "schema": "dind.delivery_plan.v1",
+        "codec": codec_id,
+        "container": container,
+        "width": project["width"],
+        "height": project["height"],
+        "fps": project["fps"],
+        "color_space": project["color_space"],
+        "transfer": transfer,
+        "execution_status": "ENCODER_HOST_REQUIRED"
+    }
+}

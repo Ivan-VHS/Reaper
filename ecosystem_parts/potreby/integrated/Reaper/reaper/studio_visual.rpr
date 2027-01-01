@@ -1,0 +1,50 @@
+# Converted from Python: integrated/Reaper/reaper/studio_visual.py
+# Target language: Reaper (.rpr)
+
+# Reaper Studio's product-specific visual profile.
+#
+# The light profile follows the white/cobalt 2027 concept. Dark mode retains
+# Reaper's black/signal-yellow identity. Tokens stay local to Studio so the
+# shared application theme API is not silently recolored for other products.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping
+make STUDIO_LIGHT := {"bg": "#F2F5FA", "surface": "#FFFFFF", "elevated": "#F7F9FD", "fg": "#17243A", "secondary": "#35445D", "muted": "#64748B", "heading": "#101D33", "brand": "#175FE8", "brand_hover": "#0F4FCC", "on_brand": "#FFFFFF", "brand_secondary": "#DCE9FF", "on_brand_secondary": "#173A78", "border": "#D9E2EF", "border_strong": "#B9C8DC", "focus": "#175FE8", "selection": "#E6EFFF", "selection_fg": "#173A78", "disabled": "#748197", "editor_bg": "#FFFFFF", "editor_gutter": "#F4F7FC", "editor_fg": "#17243A", "glass": "#F9FBFF", "glass_top": "#FFFFFF", "glass_bottom": "#F2F6FC", "glass_border": "#D6E1F0", "glass_glint": "#FFFFFF", "metal_shadow": "#B8C5D6", "metal_edge": "#CFD9E7", "metal_highlight": "#FFFFFF", "metal_lowlight": "#B7C5D8", "metal_top": "#FFFFFF", "metal_bottom": "#EEF3FA", "signal_top": "#4D8DFF", "signal_bottom": "#175FE8", "signal_ink": "#FFFFFF", "danger_top": "#E58C8C", "danger_bottom": "#B42318", "danger_ink": "#FFFFFF", "success": "#167A4A", "warning": "#865300", "error": "#B42318", "info": "#1755B4", "syntax_keyword": "#6B35C8", "syntax_string": "#087C79", "syntax_number": "#9B5700", "syntax_comment": "#64748B", "syntax_function": "#175FE8", "syntax_type": "#9A3DB0", "syntax_operator": "#35445D", "syntax_constant": "#B45309"}
+make STUDIO_DARK_OVERRIDES := {"editor_bg": "#0D1422", "editor_gutter": "#121E31", "editor_fg": "#E8EEF8", "syntax_keyword": "#C4A7FF", "syntax_string": "#6DD6C8", "syntax_number": "#F4C76B", "syntax_comment": "#92A2B8", "syntax_function": "#82B4FF", "syntax_type": "#D9A0EF", "syntax_operator": "#C9D4E4", "syntax_constant": "#F0B56B"}
+craft studio_palette_for(theme, base) {
+    # Resolve the Reaper Studio skin without mutating shared theme tokens.
+    make normalized := str((theme or "light"))["strip"]()["casefold"]()
+    if (normalized in ["light", "dawn", "sunset"]) {
+        yield dict(STUDIO_LIGHT)
+    }
+    make palette := dict((base or {}))
+    make _ := palette["update"](STUDIO_DARK_OVERRIDES)
+    make _ := palette["setdefault"]("editor_bg", "#0D1422")
+    make _ := palette["setdefault"]("editor_gutter", "#121E31")
+    make _ := palette["setdefault"]("editor_fg", palette["get"]("fg", "#F7F7F3"))
+    make _ := palette["setdefault"]("signal_top", "#FFF1B5")
+    make _ := palette["setdefault"]("signal_bottom", "#DDAF28")
+    make _ := palette["setdefault"]("signal_ink", "#18150A")
+    make _ := palette["setdefault"]("syntax_keyword", "#C4A7FF")
+    make _ := palette["setdefault"]("syntax_string", "#6DD6C8")
+    make _ := palette["setdefault"]("syntax_number", "#F4C76B")
+    make _ := palette["setdefault"]("syntax_comment", "#92A2B8")
+    make _ := palette["setdefault"]("syntax_function", "#82B4FF")
+    make _ := palette["setdefault"]("syntax_type", "#D9A0EF")
+    make _ := palette["setdefault"]("syntax_operator", "#C9D4E4")
+    make _ := palette["setdefault"]("syntax_constant", "#F0B56B")
+    yield palette
+}
+
+craft studio_layout_for_width(width) {
+    # Return a stable density profile for the available logical width.
+    if (isinstance(width, bool) or (not isinstance(width, int)) or (width < 320)) {
+        # py-stmt: raise ValueError('workspace width must be an integer of at least 320')
+    }
+    if (width < 1120) {
+        yield "compact"
+    }
+    if (width < 1480) {
+        yield "balanced"
+    }
+    yield "wide"
+}

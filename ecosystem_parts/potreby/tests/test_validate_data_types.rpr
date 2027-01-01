@@ -1,0 +1,68 @@
+# Converted from Python: tests/test_validate_data_types.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zlib
+# py-import: from pathlib import Path
+# py-import: from tools.validate_data import ValidationError, is_integer, png_dimensions, resolve_source_path
+# class RepositoryPathTests(unittest.TestCase)
+craft RepositoryPathTests__test_rejects_non_canonical_or_cross_platform_paths(self) {
+    each path in ["../outside.json", "C:/Windows/system.ini", "folder\\asset.png", "./data/fighters.v1.json", "data//fighters.v1.json", "/etc/passwd"] {
+        # py-with: self.subTest(path=path)
+        # py-with: self.assertRaises(ValidationError)
+        make _ := resolve_source_path(path, "test asset")
+    }
+}
+
+# class PngMetadataTests(unittest.TestCase)
+# @staticmethod
+craft PngMetadataTests___png_header(width, height) {
+    make body := (("b'IHDR'" + struct["pack"](">II", width, height)) + bytes([8, 6, 0, 0, 0]))
+    vary crc := bin_op("BitAnd", zlib["crc32"](body), 4294967295)
+    if corrupt_crc {
+        # py-aug: crc ^= 1
+    }
+    yield ((("b'\\x89PNG\\r\\n\\x1a\\n'" + struct["pack"](">I", 13)) + body) + struct["pack"](">I", crc))
+}
+
+craft PngMetadataTests__test_reads_png_dimensions_and_checks_crc(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make image := (Path(directory) / "atlas.png")
+    make _ := image["write_bytes"](self["_png_header"](512, 256))
+    make _ := self["assertEqual"](png_dimensions(image, "atlas"), [512, 256])
+    make _ := image["write_bytes"](self["_png_header"](512, 256, true))
+    # py-with: self.assertRaisesRegex(ValidationError, 'checksum')
+    make _ := png_dimensions(image, "atlas")
+}
+
+craft PngMetadataTests__test_rejects_truncated_and_zero_sized_png(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make image := (Path(directory) / "atlas.png")
+    make _ := image["write_bytes"]("b'not a png'")
+    # py-with: self.assertRaises(ValidationError)
+    make _ := png_dimensions(image, "atlas")
+    make _ := image["write_bytes"](self["_png_header"](0, 64))
+    # py-with: self.assertRaisesRegex(ValidationError, 'zero dimensions')
+    make _ := png_dimensions(image, "atlas")
+}
+
+# class ExactJsonIntegerTests(unittest.TestCase)
+craft ExactJsonIntegerTests__test_accepts_integer_values(self) {
+    make _ := self["assertTrue"](is_integer(0))
+    make _ := self["assertTrue"](is_integer(60))
+    make _ := self["assertTrue"](is_integer((-1)))
+}
+
+craft ExactJsonIntegerTests__test_rejects_boolean_float_and_string_values(self) {
+    make _ := self["assertFalse"](is_integer(true))
+    make _ := self["assertFalse"](is_integer(false))
+    make _ := self["assertFalse"](is_integer(60.0))
+    make _ := self["assertFalse"](is_integer("60"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

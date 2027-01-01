@@ -1,0 +1,104 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_driver_evidence.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.driver_evidence import LEDGER_SCHEMA, DriverEvidenceError, build_driver_evidence_ledger
+craft observation() {
+    make result := {"instance_id": instance_id, "attribute": attribute, "value": value, "source_sha256": source_sha256, "captured_at_utc": captured, "locator": locator, "source_kind": source_kind}
+    if (period_start != nothing) {
+        # py-assign: result['period_start_utc'] = period_start
+        vary _tmp_assign := period_start
+        # py-assign: result['period_end_utc'] = period_end
+        vary _tmp_assign := period_end
+    }
+    yield result
+}
+
+# class DriverEvidenceLedgerTests(unittest.TestCase)
+craft DriverEvidenceLedgerTests__test_subject_identifier_is_pseudonymized_and_repeatable_with_same_key(self) {
+    make raw := observation()
+    make first := build_driver_evidence_ledger([raw], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make again := build_driver_evidence_ledger([raw], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make other := build_driver_evidence_ledger([raw], ("b'x'" * 32), "2026-11-20T12:00:00Z")
+    make serialized := json["dumps"](first, false)
+    make _ := self["assertEqual"](first, again)
+    make _ := self["assertNotEqual"](first["evidence"][0]["subject_ref"], other["evidence"][0]["subject_ref"])
+    make _ := self["assertNotIn"]("SERIAL-A", serialized)
+    make _ := self["assertNotIn"]("PCI\\VEN_1234", serialized)
+    make _ := self["assertEqual"](first["schema"], LEDGER_SCHEMA)
+    make _ := self["assertFalse"](first["identity_protection"]["raw_identifiers_exported"])
+}
+
+craft DriverEvidenceLedgerTests__test_identifier_attributes_are_pseudonymized_too(self) {
+    make raw := observation("hardware_id", "PCI\\VEN_1234&DEV_5678", "INF.Models")
+    make ledger := build_driver_evidence_ledger([raw], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make serialized := json["dumps"](ledger)
+    make _ := self["assertNotIn"]("VEN_1234", serialized)
+    make _ := self["assertTrue"](ledger["evidence"][0]["value"]["pseudonym"]["startswith"]("hmac-sha256:"))
+}
+
+craft DriverEvidenceLedgerTests__test_conflicting_values_are_retained_without_automatic_resolution(self) {
+    make rows := [observation("Vendor A", ("a" * 64), "INF.Provider"), observation("Vendor B", ("b" * 64), "manifest#/provider", "udrv_manifest")]
+    make ledger := build_driver_evidence_ledger(rows, ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make group := ledger["groups"][0]
+    make _ := self["assertEqual"](group["state"], "conflicted")
+    make _ := self["assertEqual"](set(group["distinct_values"]), ["Vendor A", "Vendor B"])
+    make _ := self["assertEqual"](ledger["summary"]["conflicted_groups"], 1)
+    make _ := self["assertIn"]("no source is selected", ledger["conflicts"][0]["resolution"])
+}
+
+craft DriverEvidenceLedgerTests__test_distinct_source_artifacts_with_same_value_are_not_claimed_as_verified(self) {
+    make rows := [observation(("a" * 64), "INF.Provider"), observation(("b" * 64), "manifest#/provider", "udrv_manifest")]
+    make ledger := build_driver_evidence_ledger(rows, ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make _ := self["assertEqual"](ledger["groups"][0]["state"], "multi_source_consistent")
+    make _ := self["assertTrue"](ledger["semantics"]["multi_source_consistent_is_not_independent_verification"])
+}
+
+craft DriverEvidenceLedgerTests__test_different_time_windows_are_not_merged(self) {
+    make rows := [observation("1.0", ("a" * 64), "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"), observation("2.0", ("b" * 64), "2026-11-02T00:00:00Z", "2026-11-03T00:00:00Z")]
+    make ledger := build_driver_evidence_ledger(rows, ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make _ := self["assertEqual"](ledger["summary"]["groups"], 2)
+    make _ := self["assertEqual"](ledger["summary"]["conflicted_groups"], 0)
+}
+
+craft DriverEvidenceLedgerTests__test_identity_key_and_input_bounds_are_required(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'at least 32 bytes')
+    make _ := build_driver_evidence_ledger([observation()], "b'short'", "2026-11-20T12:00:00Z")
+    # py-with: self.assertRaisesRegex(ValueError, 'observations must contain')
+    make _ := build_driver_evidence_ledger([], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+}
+
+craft DriverEvidenceLedgerTests__test_bad_timestamp_digest_source_kind_and_locator_fail_closed(self) {
+    make base := observation()
+    # py-with: self.assertRaisesRegex(ValueError, 'timezone')
+    make _ := build_driver_evidence_ledger([{"captured_at_utc": "2026-11-20T10:00:00"}], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    # py-with: self.assertRaisesRegex(ValueError, 'SHA-256')
+    make _ := build_driver_evidence_ledger([{"source_sha256": "bad"}], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported source_kind')
+    make _ := build_driver_evidence_ledger([{"source_kind": "shell"}], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    # py-with: self.assertRaisesRegex(ValueError, 'safe relative')
+    make _ := build_driver_evidence_ledger([{"locator": "../../users/name"}], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+}
+
+craft DriverEvidenceLedgerTests__test_non_scalar_and_non_finite_values_are_rejected(self) {
+    make base := observation()
+    # py-with: self.assertRaisesRegex(TypeError, 'scalar')
+    make _ := build_driver_evidence_ledger([{"value": {"unexpected": "object"}}], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    # py-with: self.assertRaisesRegex(ValueError, 'finite')
+    make _ := build_driver_evidence_ledger([{"value": float("nan")}], ("b'k'" * 32), "2026-11-20T12:00:00Z")
+}
+
+craft DriverEvidenceLedgerTests__test_generated_digest_is_deterministic_and_versioned(self) {
+    make rows := [observation()]
+    make first := build_driver_evidence_ledger(rows, ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make second := build_driver_evidence_ledger(rows, ("b'k'" * 32), "2026-11-20T12:00:00Z")
+    make _ := self["assertEqual"](first["ledger_sha256"], second["ledger_sha256"])
+    make _ := self["assertEqual"](len(first["ledger_sha256"]), 64)
+    make _ := self["assertEqual"](first["mode"], "read_only")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

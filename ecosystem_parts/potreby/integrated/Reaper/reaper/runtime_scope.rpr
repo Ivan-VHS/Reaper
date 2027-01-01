@@ -1,0 +1,59 @@
+# Converted from Python: integrated/Reaper/reaper/runtime_scope.py
+# Target language: Reaper (.rpr)
+
+# Shared lexical scope and builtin value types for the tree-walk and bytecode engines.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: from .errors import ReaperRuntimeError
+# class Binding
+# py-ann: value: Any
+# py-ann: mutable: bool
+# class Environment
+craft Environment____init__(self, parent) {
+    # py-assign: self.parent = parent
+    vary _tmp_assign := parent
+    # py-ann: self.values: dict[str, Binding] = {}
+    # py-ann: self.exports: set[str] = set()
+}
+
+craft Environment__define(self, name, value, mutable) {
+    if (name in self["values"]) {
+        # py-stmt: raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
+    }
+    # py-assign: self.values[name] = Binding(value, mutable)
+    vary _tmp_assign := Binding(value, mutable)
+}
+
+craft Environment__get(self, name) {
+    if (name in self["values"]) {
+        yield self["values"][name]["value"]
+    }
+    if (self["parent"] != nothing) {
+        yield self["parent"]["get"](name)
+    }
+    # py-stmt: raise ReaperRuntimeError(f"unknown name '{name}'")
+}
+
+craft Environment__change(self, name, value) {
+    if (name in self["values"]) {
+        make binding := self["values"][name]
+        if (not binding["mutable"]) {
+            # py-stmt: raise ReaperRuntimeError(f"'{name}' was declared with 'make' and cannot be changed; use 'vary'")
+        }
+        # py-assign: binding.value = value
+        vary _tmp_assign := value
+        yield nothing
+    }
+    if (self["parent"] != nothing) {
+        make _ := self["parent"]["change"](name, value)
+        yield nothing
+    }
+    # py-stmt: raise ReaperRuntimeError(f"unknown name '{name}'")
+}
+
+# class Builtin
+# py-ann: name: str
+# py-ann: callback: Callable[..., Any]
+# py-ann: minimum: int
+# py-ann: maximum: int | None

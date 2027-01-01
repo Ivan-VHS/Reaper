@@ -1,0 +1,113 @@
+# Converted from Python: integrated/Reaper/tests/test_hope_you_rise.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.hope_you_rise import Affine2DQ16, HopeYouRiseError, HopeYouRiseRenderer, Q16_ONE, SpriteInstance, Surface, Texture, Vec2Q16, sin_cos_turns_q16
+# class HopeYouRiseMathTests(unittest.TestCase)
+craft HopeYouRiseMathTests__test_cordic_rotation_cardinal_angles(self) {
+    # py-assign: sine, cosine = sin_cos_turns_q16(0)
+    vary _tmp_assign := sin_cos_turns_q16(0)
+    make sine := _tmp_assign[0]
+    make cosine := _tmp_assign[1]
+    make _ := self["assertGreaterEqual"](cosine, (Q16_ONE - 3))
+    make _ := self["assertLessEqual"](cosine, (Q16_ONE + 3))
+    make _ := self["assertLessEqual"](abs(sine), 3)
+    # py-assign: sine, cosine = sin_cos_turns_q16(Q16_ONE // 4)
+    change _tmp_assign := sin_cos_turns_q16((Q16_ONE // 4))
+    change sine := _tmp_assign[0]
+    change cosine := _tmp_assign[1]
+    make _ := self["assertGreaterEqual"](sine, (Q16_ONE - 3))
+    make _ := self["assertLessEqual"](abs(cosine), 3)
+    # py-assign: sine, cosine = sin_cos_turns_q16(Q16_ONE // 2)
+    change _tmp_assign := sin_cos_turns_q16((Q16_ONE // 2))
+    change sine := _tmp_assign[0]
+    change cosine := _tmp_assign[1]
+    make _ := self["assertLessEqual"](abs(sine), 3)
+    make _ := self["assertLessEqual"](cosine, ((-Q16_ONE) + 3))
+}
+
+craft HopeYouRiseMathTests__test_affine_composition_and_inverse(self) {
+    make parent := Affine2DQ16["from_transform"](Vec2Q16((3 * Q16_ONE), (2 * Q16_ONE)))
+    make local := Affine2DQ16["from_transform"](Vec2Q16(Q16_ONE, (-Q16_ONE)), (2 * Q16_ONE), (2 * Q16_ONE))
+    make combined := parent["compose"](local)
+    make point := Vec2Q16(Q16_ONE, Q16_ONE)
+    make restored := combined["inverse"]()["transform_point"](combined["transform_point"](point))
+    make _ := self["assertLessEqual"](abs((restored["x"] - point["x"])), 2)
+    make _ := self["assertLessEqual"](abs((restored["y"] - point["y"])), 2)
+}
+
+craft HopeYouRiseMathTests__test_singular_transform_is_rejected(self) {
+    # py-with: self.assertRaises(HopeYouRiseError)
+    make _ := Affine2DQ16(0, 0, 0, 0)["inverse"]()
+}
+
+# class HopeYouRiseSurfaceTests(unittest.TestCase)
+craft HopeYouRiseSurfaceTests__test_fill_rect_clips_and_blends_alpha(self) {
+    make surface := Surface(3, 2, 4278190080)
+    make _ := surface["fill_rect"]((-1), 0, 2, 2, 4294901760)
+    make _ := self["assertEqual"](surface["pixel"](0, 0), 4294901760)
+    make _ := self["assertEqual"](surface["pixel"](1, 0), 4278190080)
+    make _ := surface["fill_rect"](1, 0, 1, 1, 2147483903)
+    make pixel := surface["pixel"](1, 0)
+    make _ := self["assertEqual"](bin_op("BitAnd", bin_op("RShift", pixel, 24), 255), 255)
+    make _ := self["assertEqual"](bin_op("BitAnd", bin_op("RShift", pixel, 16), 255), 0)
+    make _ := self["assertGreater"](bin_op("BitAnd", pixel, 255), 0)
+}
+
+craft HopeYouRiseSurfaceTests__test_line_draws_endpoints_and_enforces_work_budget(self) {
+    make surface := Surface(4, 4, 0)
+    make _ := surface["draw_line"](0, 0, 3, 3, 4294967295)
+    make _ := self["assertEqual"](surface["pixel"](0, 0), 4294967295)
+    make _ := self["assertEqual"](surface["pixel"](3, 3), 4294967295)
+    # py-with: self.assertRaises(HopeYouRiseError)
+    make _ := surface["draw_line"]((-bin_op("LShift", 1, 31)), 0, (bin_op("LShift", 1, 31) - 1), 0, 4294967295)
+}
+
+craft HopeYouRiseSurfaceTests__test_sprite_scaling_tint_and_stable_layer_order(self) {
+    make textures := {text(10): Texture(1, 1, [4294901760]), text(11): Texture(1, 1, [4278190335])}
+    make red := SpriteInstance(7, 1, 1, 10, Vec2Q16(Q16_ONE, Q16_ONE), (2 * Q16_ONE), (2 * Q16_ONE), 0)
+    make blue := SpriteInstance(7, 2, 1, 11, Vec2Q16(Q16_ONE, Q16_ONE), (2 * Q16_ONE), (2 * Q16_ONE), 1)
+    make surface := HopeYouRiseRenderer()["render"]([blue, red], textures, 4, 4)
+    make _ := self["assertEqual"](surface["pixel"](1, 1), 4278190335)
+    make _ := self["assertEqual"](surface["pixel"](2, 2), 4278190335)
+    make _ := self["assertEqual"](surface["pixel"](0, 0), 4278190080)
+    make _ := self["assertEqual"](len(surface["digest"]()), 64)
+}
+
+craft HopeYouRiseSurfaceTests__test_rotated_sprite_uses_fixed_point_math(self) {
+    make texture := Texture(1, 2, [4294901760, 4278255360])
+    make sprite := SpriteInstance(2, 0, 1, 4, Vec2Q16((2 * Q16_ONE), Q16_ONE), (Q16_ONE // 4))
+    make surface := HopeYouRiseRenderer()["render"]([sprite], {text(4): texture}, 4, 4)
+    make colors := "{surface.pixel(x, y) for y in range(4) for x in range(4)}"
+    make _ := self["assertIn"](4294901760, colors)
+    make _ := self["assertIn"](4278255360, colors)
+}
+
+craft HopeYouRiseSurfaceTests__test_dak_snapshot_adapter(self) {
+    make item := {"entity": {"world_generation": 9, "index": 3, "generation": 2}, "transform": {"x_q16": Q16_ONE, "y_q16": 0, "rotation_turns_q16": 0, "scale_x_q16": Q16_ONE, "scale_y_q16": Q16_ONE}, "sprite": {"asset_id": 55, "tint_argb": 4294967295, "layer": 4}}
+    make surface := HopeYouRiseRenderer()["render_dak_snapshot"]([item], {text(55): Texture(1, 1, [4289449455])}, 2, 1)
+    make _ := self["assertEqual"](surface["pixel"](1, 0), 4289449455)
+}
+
+craft HopeYouRiseSurfaceTests__test_invalid_snapshots_and_missing_assets_fail_closed(self) {
+    make base := SpriteInstance(1, 0, 1, 3, Vec2Q16(0, 0))
+    make other_world := SpriteInstance(2, 1, 1, 3, Vec2Q16(0, 0))
+    make renderer := HopeYouRiseRenderer()
+    make textures := {text(3): Texture(1, 1, [4294967295])}
+    # py-with: self.assertRaises(HopeYouRiseError)
+    make _ := renderer["render"]([base, other_world], textures, 1, 1)
+    # py-with: self.assertRaises(HopeYouRiseError)
+    make _ := renderer["render"]([base, base], textures, 1, 1)
+    # py-with: self.assertRaises(HopeYouRiseError)
+    make _ := renderer["render"]([base], {}, 1, 1)
+}
+
+craft HopeYouRiseSurfaceTests__test_surface_budget_is_enforced(self) {
+    # py-with: self.assertRaises(HopeYouRiseError)
+    make _ := Surface(16384, 16384)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

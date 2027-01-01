@@ -1,0 +1,55 @@
+# Converted from Python: integrated/Reaper/tests/test_source_buffer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.source import LineIndex, SourceBuffer, SourceSpan, SourceMap
+# class SourceBufferTests(unittest.TestCase)
+craft SourceBufferTests__test_utf8_byte_offsets_project_to_utf16_lsp_positions(self) {
+    make text := "make title := \"😀\"\nemit title"
+    make buffer := SourceBuffer["from_text"](text, "memory:unicode.rpr")
+    make offset := len("make title := \"😀\""["encode"]("utf-8"))
+    make _ := self["assertEqual"](buffer["line_index"]["lsp_position"](offset), [0, 18])
+    make _ := self["assertEqual"](buffer["line_index"]["lsp_position"]((offset + 1)), [1, 0])
+}
+
+craft SourceBufferTests__test_source_span_exposes_canonical_byte_offset_aliases(self) {
+    make span := SourceSpan(0, 1, 1, 1, 1, 2, 0, 4, "memory:utf8")
+    make _ := self["assertEqual"](span["start_offset"], 0)
+    make _ := self["assertEqual"](span["end_offset"], 4)
+}
+
+craft SourceBufferTests__test_source_map_snapshot_replacement_is_explicit(self) {
+    make first := SourceBuffer["from_text"]("emit 1", "memory:main.rpr")
+    make second := SourceBuffer["from_text"]("emit 2", "memory:main.rpr")
+    make source_map := SourceMap["from_buffers"]([first])
+    # py-with: self.assertRaisesRegex(ValueError, 'different text')
+    make _ := source_map["add"](second)
+    make _ := source_map["replace"](second)
+    make _ := self["assertEqual"](len(source_map), 1)
+    make _ := self["assertEqual"](source_map["get"]("memory:main.rpr")["text"], "emit 2")
+}
+
+craft SourceBufferTests__test_source_mode_is_preserved_in_new_spans(self) {
+    make buffer := SourceBuffer["from_text"]("emit 1", "memory:flow.rpr", "flow")
+    make span := buffer["span"](0, 4)
+    make _ := self["assertEqual"](span["syntax_mode"], "flow")
+    make _ := self["assertEqual"](buffer["filename"], "memory:flow.rpr")
+}
+
+craft SourceBufferTests__test_unpaired_surrogates_do_not_break_byte_or_lsp_mapping(self) {
+    make index := LineIndex((chr(55296) + "x"))
+    make _ := self["assertEqual"](index["byte_length"], 4)
+    make _ := self["assertEqual"](index["byte_position"](3), [1, 2])
+    make _ := self["assertEqual"](index["lsp_position"](3), [0, 1])
+}
+
+craft SourceBufferTests__test_line_index_rejects_offsets_outside_utf8_buffer(self) {
+    make index := LineIndex("😀")
+    # py-with: self.assertRaises(ValueError)
+    make _ := index["lsp_position"](5)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

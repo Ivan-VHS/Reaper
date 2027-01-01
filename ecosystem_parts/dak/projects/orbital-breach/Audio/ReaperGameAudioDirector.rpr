@@ -1,0 +1,152 @@
+# Converted from C#: projects/orbital-breach/Audio/ReaperGameAudioDirector.cs
+# Target language: Reaper (.rpr)
+
+# cs: using OrbitalBreach.Core;
+
+# cs: namespace OrbitalBreach.Audio;
+
+# cs: internal enum GameAudioBus : byte
+# cs: {
+    # cs: Music = 0,
+    # cs: Ambience = 1,
+    # cs: Combat = 2,
+    # cs: Ui = 3
+}
+
+# cs: internal readonly record struct ReaperGameAudioCueV1(
+    # cs: string Schema,
+    # cs: ulong Sequence,
+    # cs: ulong TickIndex,
+    # cs: uint AssetId,
+    # cs: uint EntityIndex,
+    # cs: uint EntityGeneration,
+    # cs: ushort VolumePermille,
+    # cs: short PanPermille,
+    # cs: byte Priority,
+    # cs: GameAudioBus Bus,
+    # cs: bool Loop);
+
+# / <summary>
+# / Orbital Breach host adapter for the Reaper game-audio cue contract.
+# / The simulation only emits semantic flags; this class resolves and plays them
+# / after the fixed-step update, outside deterministic state mutation.
+# / </summary>
+# cs: internal sealed class ReaperGameAudioDirector
+# cs: {
+    # cs: private const string CueSchema = "reaper.game-audio-cue/v1";
+    # cs: private const uint NoEntity = uint.MaxValue;
+
+    # cs: private ulong _sequence;
+
+    craft Play(output, simulation, events) {
+    # cs: {
+        # cs: if (events == AudioCue.None || output is null || simulation is null)
+            yield nothing
+
+        # cs: if (!TryBuildHighestPriority(events, simulation, out ReaperGameAudioCueV1 cue,
+                # cs: out float frequency, out float duration, out float gain))
+            yield nothing
+
+        # The cue tuple is the same normalized event envelope consumed by the
+        # native DAK backend. SynthPulse is this project's lightweight Raylib host.
+        # cs: if (Validate(cue))
+            # cs: output.Trigger(frequency, duration, gain);
+    }
+
+    # cs: private bool TryBuildHighestPriority(
+        # cs: AudioCue events,
+        # cs: Simulation simulation,
+        # cs: out ReaperGameAudioCueV1 cue,
+        # cs: out float frequency,
+        # cs: out float duration,
+        # cs: out float gain)
+    # cs: {
+        # cs: cue = default;
+        # cs: frequency = 0f;
+        # cs: duration = 0f;
+        # cs: gain = 0f;
+
+        # cs: uint assetId;
+        # cs: byte priority;
+        # cs: GameAudioBus bus;
+        # cs: ushort volume;
+        # cs: (frequency, duration, gain) = (0f, 0f, 0f);
+
+        # Priority mirrors Reaper's game_audio_event_profile: KO > damage >
+        # block > UI > attack > ambience. The current synth has one active voice,
+        # so the highest-priority cue wins if several flags share a simulation tick.
+        # cs: if ((events & AudioCue.Overload) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3009U, 240, GameAudioBus.Combat, 1000);
+            # cs: (frequency, duration, gain) = (72f, 0.32f, 0.23f);
+        }
+        # cs: else if ((events & AudioCue.Hit) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3008U, 180, GameAudioBus.Combat, 1000);
+            # cs: (frequency, duration, gain) = (92f, 0.20f, 0.22f);
+        }
+        # cs: else if ((events & AudioCue.Parry) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3007U, 130, GameAudioBus.Combat, 900);
+            # cs: (frequency, duration, gain) = (940f, 0.11f, 0.18f);
+        }
+        # cs: else if ((events & AudioCue.Extract) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3006U, 120, GameAudioBus.Ui, 850);
+            # cs: (frequency, duration, gain) = (1160f, 0.24f, 0.17f);
+        }
+        # cs: else if ((events & AudioCue.Shield) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3005U, 120, GameAudioBus.Ui, 850);
+            # cs: (frequency, duration, gain) = (570f, 0.16f, 0.13f);
+        }
+        # cs: else if ((events & AudioCue.Pulse) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3004U, 70, GameAudioBus.Combat, 820);
+            # cs: (frequency, duration, gain) = (330f, 0.075f, 0.13f);
+        }
+        # cs: else if ((events & AudioCue.Tether) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3003U, 70, GameAudioBus.Combat, 820);
+            # cs: (frequency, duration, gain) = (185f + MathF.Abs(simulation.Ship.AngularVelocity) * 30f, 0.13f, 0.14f);
+        }
+        # cs: else if ((events & AudioCue.GravityDrag) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3002U, 20, GameAudioBus.Ambience, 850);
+            # cs: (frequency, duration, gain) = (58f, 0.42f, 0.20f);
+        }
+        # cs: else if ((events & AudioCue.Beat) != 0)
+        # cs: {
+            # cs: (assetId, priority, bus, volume) = (3001U, 20, GameAudioBus.Ambience, 850);
+            # cs: (frequency, duration, gain) = (110f + simulation.CurrentSlot * 9f, 0.055f, 0.08f);
+        }
+        # cs: else
+        # cs: {
+            yield false
+        }
+
+        # cs: if (_sequence == ulong.MaxValue)
+            yield false
+
+        # cs: _sequence++;
+        # cs: long pan = Math.Clamp((long)(simulation.Ship.Position.X / 620f * 1000f), -1000L, 1000L);
+        # cs: cue = new ReaperGameAudioCueV1(
+            # cs: CueSchema, _sequence, (ulong)Math.Max(0, simulation.StepCount),
+            # cs: assetId, NoEntity, 0U, volume, (short)pan, priority, bus, false);
+        yield true
+    }
+
+    craft Validate(cue) {
+    # cs: {
+        # cs: if (cue.Schema != CueSchema || cue.Sequence == 0 ||
+            # cs: cue.TickIndex > 9_007_199_254_740_991UL || cue.AssetId == 0 ||
+            # cs: cue.VolumePermille > 1000 || cue.PanPermille < -1000 || cue.PanPermille > 1000 ||
+            # cs: (byte)cue.Bus > (byte)GameAudioBus.Ui)
+            yield false
+
+        yield cue.EntityIndex == NoEntity
+            # cs: ? cue.EntityGeneration == 0
+            # cs: : cue.EntityGeneration != 0;
+    }
+}
+}}

@@ -1,0 +1,775 @@
+# Converted from Python: integrated/Reaper/reaper/kora/runtime.py
+# Target language: Reaper (.rpr)
+
+# Kora standard library: 66 utility functions, standard-library-only.
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import heapq
+# py-import: import builtins as _builtins
+# py-import: import json as _json
+# py-import: import math
+# py-import: import os
+# py-import: import random
+# py-import: import re
+# py-import: import sys as _sys
+# py-import: import tempfile
+# py-import: import textwrap
+# py-import: import threading
+# py-import: import time as _time
+# py-import: import unicodedata
+# py-import: from collections import defaultdict
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from types import SimpleNamespace
+# py-import: from typing import Mapping
+# class KoraError(ValueError)
+# Raised when a Kora operation receives invalid input.
+# class Ok
+# py-ann: value: object
+# class Err
+# py-ann: error: Exception
+craft clamp(x, min, max) {
+    if (min > max) {
+        # py-stmt: raise KoraError('min must not exceed max')
+    }
+    yield _builtins["max"](min, _builtins["min"](max, x))
+}
+
+craft lerp(a, b, t) {
+    yield (a + ((b - a) * t))
+}
+
+craft map_range(x, in_min, in_max, out_min, out_max) {
+    if (in_min == in_max) {
+        # py-stmt: raise KoraError('input range must not have zero width')
+    }
+    yield (out_min + (((x - in_min) * (out_max - out_min)) / (in_max - in_min)))
+}
+
+craft round_to(x, decimals) {
+    yield round(x, decimals)
+}
+
+craft approx_eq(a, b, eps) {
+    if (eps < 0) {
+        # py-stmt: raise KoraError('eps must be non-negative')
+    }
+    yield math["isclose"](a, b, 0, eps)
+}
+
+craft sign(x) {
+    yield ((x > 0) - (x < 0))
+}
+
+craft gcd(a, b) {
+    if ((not isinstance(a, int)) or (not isinstance(b, int))) {
+        # py-stmt: raise KoraError('integer arguments required')
+    }
+    yield math["gcd"](a, b)
+}
+
+craft lcm(a, b) {
+    if ((not isinstance(a, int)) or (not isinstance(b, int))) {
+        # py-stmt: raise KoraError('integer arguments required')
+    }
+    yield math["lcm"](a, b)
+}
+
+craft is_prime(n) {
+    if ((not isinstance(n, int)) or isinstance(n, bool)) {
+        # py-stmt: raise KoraError('integer required')
+    }
+    if (n < 2) {
+        yield false
+    }
+    if ((n % 2) == 0) {
+        yield (n == 2)
+    }
+    vary divisor := 3
+    while ((divisor * divisor) <= n) {
+        if ((n % divisor) == 0) {
+            yield false
+        }
+        change divisor := (divisor + 2)
+    }
+    yield true
+}
+
+craft rand_int(lo, hi) {
+    if (lo > hi) {
+        # py-stmt: raise KoraError('min must not exceed max')
+    }
+    yield random["randint"](lo, hi)
+}
+
+craft rand_normal(mean, std) {
+    if (std < 0) {
+        # py-stmt: raise KoraError('std must be non-negative')
+    }
+    yield random["gauss"](mean, std)
+}
+
+craft slugify(text) {
+    make normalized := unicodedata["normalize"]("NFKD", _builtins["str"](text))
+    make ascii_text := normalized["encode"]("ascii", "ignore")["decode"]()
+    yield re["sub"]("[^a-z0-9]+", "-", ascii_text["lower"]())["strip"]("-")
+}
+
+craft pad_both(text, length, fill) {
+    change text := _builtins["str"](text)
+    change fill := _builtins["str"](fill)
+    if (not fill) {
+        # py-stmt: raise KoraError('fill must not be empty')
+    }
+    make missing := _builtins["max"](0, (length - len(text)))
+    make left := (missing // 2)
+    make right := (missing - left)
+    make left_fill := (fill * (((left + len(fill)) - 1) // len(fill)))[slice_range(0, left)]
+    make right_fill := (fill * (((right + len(fill)) - 1) // len(fill)))[slice_range(0, right)]
+    yield ((left_fill + text) + right_fill)
+}
+
+craft truncate(text, max_len, suffix) {
+    change text := _builtins["str"](text)
+    if (max_len < 0) {
+        # py-stmt: raise KoraError('max_len must be non-negative')
+    }
+    if (len(text) <= max_len) {
+        yield text
+    }
+    if (len(suffix) >= max_len) {
+        yield suffix[slice_range(0, max_len)]
+    }
+    yield (text[slice_range(0, (max_len - len(suffix)))] + suffix)
+}
+
+craft between(text, left, right) {
+    change text := _builtins["str"](text)
+    vary start := text["find"](left)
+    if (start < 0) {
+        yield ""
+    }
+    change start := (start + len(left))
+    make end := text["find"](right, start)
+    yield pick((end < 0), "", text[slice_range(start, end)])
+}
+
+craft count_sub(text, sub) {
+    if (not sub) {
+        # py-stmt: raise KoraError('sub must not be empty')
+    }
+    yield _builtins["str"](text)["count"](_builtins["str"](sub))
+}
+
+craft words(text) {
+    make pattern := "[^\\W_]+(?:['’][^\\W_]+)?"
+    yield re["findall"](pattern, _builtins["str"](text), re["UNICODE"])
+}
+
+craft to_camel(text) {
+    make parts := re["findall"]("[A-Za-z0-9]+", _builtins["str"](text))
+    if (not parts) {
+        yield ""
+    }
+    yield (parts[0]["lower"]() + ""["join"]("(part[:1].upper() + part[1:] for part in parts[1:])"))
+}
+
+craft to_snake(text) {
+    change text := _builtins["str"](text)
+    change text := re["sub"]("([a-z0-9])([A-Z])", "\\1_\\2", text)
+    change text := re["sub"]("([A-Z])([A-Z][a-z])", "\\1_\\2", text)
+    yield re["sub"]("[^A-Za-z0-9]+", "_", text)["strip"]("_")["lower"]()
+}
+
+craft levenshtein(a, b) {
+    change a := _builtins["str"](a)
+    change b := _builtins["str"](b)
+    if (len(a) < len(b)) {
+        # py-assign: a, b = (b, a)
+        vary _tmp_assign := [b, a]
+        change a := _tmp_assign[0]
+        change b := _tmp_assign[1]
+    }
+    vary previous_row := list(range((len(b) + 1)))
+    each _item in enumerate(a, 1) {
+        make current_row := [row_index]
+        each _item in enumerate(b, 1) {
+            make insert_cost := (current_row[(-1)] + 1)
+            make delete_cost := (previous_row[column_index] + 1)
+            make replace_cost := (previous_row[(column_index - 1)] + (char_a != char_b))
+            make _ := current_row["append"](min(insert_cost, delete_cost, replace_cost))
+        }
+        change previous_row := current_row
+    }
+    yield previous_row[(-1)]
+}
+
+craft template(tpl, vars_map) {
+    make pattern := "\\{\\{\\s*([^{}]+?)\\s*\\}\\}"
+    craft replace(match_py) {
+        make key := match_py["group"](1)["strip"]()
+        yield _builtins["str"](vars_map["get"](key, match_py["group"](0)))
+    }
+
+    yield re["sub"](pattern, replace, _builtins["str"](tpl))
+}
+
+craft wrap(text, width) {
+    if (width < 1) {
+        # py-stmt: raise KoraError('width must be positive')
+    }
+    make lines := textwrap["wrap"](_builtins["str"](text), width, false)
+    yield "\n"["join"](lines)
+}
+
+craft chunk(list, size) {
+    if (size < 1) {
+        # py-stmt: raise KoraError('size must be positive')
+    }
+    yield "[list[i:i + size] for i in range(0, len(list), size)]"
+}
+
+craft window(list, size) {
+    if (size < 1) {
+        # py-stmt: raise KoraError('size must be positive')
+    }
+    make last_start := _builtins["max"](0, ((len(list) - size) + 1))
+    yield "[list[i:i + size] for i in range(last_start)]"
+}
+
+craft compact(list) {
+    yield "[item for item in list if item is not None and item != '']"
+}
+
+craft dedup_by(list, key_fn) {
+    make seen := _builtins["set"]()
+    make result := []
+    each item in list {
+        make key := key_fn(item)
+        if (not (key in seen)) {
+            make _ := seen["add"](key)
+            make _ := result["append"](item)
+        }
+    }
+    yield result
+}
+
+craft group_by(list, key_fn) {
+    make groups := defaultdict(_builtins["list"])
+    each item in list {
+        make _ := groups[key_fn(item)]["append"](item)
+    }
+    yield dict(groups)
+}
+
+craft partition(list, pred_fn) {
+    make matching := []
+    make remaining := []
+    each item in list {
+        make target := pick(pred_fn(item), matching, remaining)
+        make _ := target["append"](item)
+    }
+    yield [matching, remaining]
+}
+
+craft zip_with(a, b, fn) {
+    yield "[fn(left, right) for left, right in zip(a, b)]"
+}
+
+craft flatten_depth(list, depth) {
+    if (depth < 0) {
+        # py-stmt: raise KoraError('depth must be non-negative')
+    }
+    vary result := _builtins["list"](list)
+    each _ in range(depth) {
+        change result := "[item for value in result for item in (value if isinstance(value, (_builtins.list, tuple)) else [value])]"
+    }
+    yield result
+}
+
+craft sample(list, k) {
+    if ((k < 0) or (k > len(list))) {
+        # py-stmt: raise KoraError('k outside list bounds')
+    }
+    yield random["sample"](_builtins["list"](list), k)
+}
+
+craft rotate(list, shift) {
+    make items := _builtins["list"](list)
+    if (not items) {
+        yield items
+    }
+    make offset := (shift % len(items))
+    if (not offset) {
+        yield items
+    }
+    yield (items[slice_range((-offset), nothing)] + items[slice_range(0, (-offset))])
+}
+
+craft binary_search(sorted_list, target) {
+    vary low := 0
+    vary high := len(sorted_list)
+    while (low < high) {
+        make middle := ((low + high) // 2)
+        if (sorted_list[middle] < target) {
+            change low := (middle + 1)
+        } else {
+            change high := middle
+        }
+    }
+    if ((low < len(sorted_list)) and (sorted_list[low] == target)) {
+        yield low
+    }
+    yield (-1)
+}
+
+craft get_path(obj, path, default_val) {
+    vary current := obj
+    each key in _builtins["str"](path)["split"](".") {
+        if (isinstance(current, Mapping) and (key in current)) {
+            change current := current[key]
+        } else {
+            if (isinstance(current, [list, tuple]) and key["isdigit"]() and (int(key) < len(current))) {
+                change current := current[int(key)]
+            } else {
+                yield default_val
+            }
+        }
+    }
+    yield current
+}
+
+craft set_path(obj, path, value) {
+    make result := dict(obj)
+    vary current := result
+    make parts := _builtins["str"](path)["split"](".")
+    each key in parts[slice_range(0, (-1))] {
+        vary child := current["get"](key, {})
+        change child := pick(isinstance(child, dict), dict(child), {})
+        # py-assign: current[key] = child
+        vary _tmp_assign := child
+        change current := child
+    }
+    # py-assign: current[parts[-1]] = value
+    vary _tmp_assign := value
+    yield result
+}
+
+craft pick(obj, keys) {
+    yield "{key: obj[key] for key in keys if key in obj}"
+}
+
+craft omit(obj, keys) {
+    make omitted := _builtins["set"](keys)
+    yield "{key: value for key, value in obj.items() if key not in omitted}"
+}
+
+craft deep_merge(base, override) {
+    make result := dict(base)
+    each _item in override["items"]() {
+        make current := result["get"](key)
+        if (isinstance(current, dict) and isinstance(value, dict)) {
+            # py-assign: result[key] = deep_merge(current, value)
+            vary _tmp_assign := deep_merge(current, value)
+        } else {
+            # py-assign: result[key] = value
+            vary _tmp_assign := value
+        }
+    }
+    yield result
+}
+
+craft invert(obj) {
+    make result := {}
+    each _item in obj["items"]() {
+        if (value in result) {
+            # py-stmt: raise KoraError(f'duplicate value: {value!r}')
+        }
+        # py-assign: result[value] = key
+        vary _tmp_assign := key
+    }
+    yield result
+}
+
+craft filter_entries(obj, pred_fn) {
+    yield "{key: value for key, value in obj.items() if pred_fn(key, value)}"
+}
+
+craft set_union(a, b) {
+    yield bin_op("BitOr", _builtins["set"](a), _builtins["set"](b))
+}
+
+craft set_intersect(a, b) {
+    yield bin_op("BitAnd", _builtins["set"](a), _builtins["set"](b))
+}
+
+craft set_diff(a, b) {
+    yield (_builtins["set"](a) - _builtins["set"](b))
+}
+
+craft heap_push_pop(heap_ref, item, cmp_fn) {
+    if (cmp_fn == nothing) {
+        yield heapq["heappushpop"](heap_ref, item)
+    }
+    make _ := heap_ref["append"](item)
+    vary index := (len(heap_ref) - 1)
+    while index {
+        make parent := ((index - 1) // 2)
+        if (cmp_fn(heap_ref[index], heap_ref[parent]) >= 0) {
+            break
+        }
+        # py-assign: heap_ref[index], heap_ref[parent] = (heap_ref[parent], heap_ref[index])
+        vary _tmp_assign := [heap_ref[parent], heap_ref[index]]
+        change index := parent
+    }
+    make root := heap_ref[0]
+    make last_item := heap_ref["pop"]()
+    if heap_ref {
+        # py-assign: heap_ref[0] = last_item
+        vary _tmp_assign := last_item
+        change index := 0
+        while true {
+            make left := ((2 * index) + 1)
+            make right := (left + 1)
+            vary smallest := index
+            if ((left < len(heap_ref)) and (cmp_fn(heap_ref[left], heap_ref[smallest]) < 0)) {
+                vary smallest := left
+            }
+            if ((right < len(heap_ref)) and (cmp_fn(heap_ref[right], heap_ref[smallest]) < 0)) {
+                vary smallest := right
+            }
+            if (smallest == index) {
+                break
+            }
+            # py-assign: heap_ref[index], heap_ref[smallest] = (heap_ref[smallest], heap_ref[index])
+            vary _tmp_assign := [heap_ref[smallest], heap_ref[index]]
+            change index := smallest
+        }
+    }
+    yield root
+}
+
+craft pipe(value, fns) {
+    each function in fns {
+        change value := function(value)
+    }
+    yield value
+}
+
+craft compose(fns) {
+    make functions := list(fns)
+    craft apply(value) {
+        each function in reversed(functions) {
+            change value := function(value)
+        }
+        yield value
+    }
+
+    yield apply
+}
+
+craft memoize(fn, ttl_ms) {
+    make cache := {}
+    make lock := threading["RLock"]()
+    craft call() {
+        make key := [a, tuple(sorted(kw["items"]()))]
+        make now := (_time["monotonic"]() * 1000)
+        # py-with: lock
+        make cached := cache["get"](key)
+        if ((cached != nothing) and ((ttl_ms == nothing) or ((now - cached[0]) < ttl_ms))) {
+            yield cached[1]
+        }
+        make value := fn()
+        # py-with: lock
+        # py-assign: cache[key] = (now, value)
+        vary _tmp_assign := [now, value]
+        yield value
+    }
+
+    # py-assign: call.cache_clear = cache.clear
+    vary _tmp_assign := cache["clear"]
+    yield call
+}
+
+craft once(fn) {
+    make lock := threading["Lock"]()
+    make state := {}
+    craft call() {
+        # py-with: lock
+        if (not ("value" in state)) {
+            # py-assign: state['value'] = fn(*a, **kw)
+            vary _tmp_assign := fn()
+        }
+        yield state["value"]
+    }
+
+    yield call
+}
+
+craft debounce(fn, wait_ms) {
+    make lock := threading["Lock"]()
+    make state := {"timer": nothing}
+    craft call() {
+        craft run() {
+            make _ := fn()
+        }
+
+        # py-with: lock
+        if state["timer"] {
+            make _ := state["timer"]["cancel"]()
+        }
+        make timer := threading["Timer"]((max(0, wait_ms) / 1000), run)
+        # py-assign: timer.daemon = True
+        vary _tmp_assign := true
+        # py-assign: state['timer'] = timer
+        change _tmp_assign := timer
+        make _ := timer["start"]()
+    }
+
+    craft cancel() {
+        make timer := state["timer"]
+        if (timer != nothing) {
+            make _ := timer["cancel"]()
+        }
+    }
+
+    # py-assign: call.cancel = cancel
+    vary _tmp_assign := cancel
+    yield call
+}
+
+craft throttle(fn, interval_ms) {
+    make lock := threading["Lock"]()
+    make state := {"last": (-float("inf"))}
+    craft call() {
+        make now := (_time["monotonic"]() * 1000)
+        # py-with: lock
+        if ((now - state["last"]) < interval_ms) {
+            yield nothing
+        }
+        # py-assign: state['last'] = now
+        vary _tmp_assign := now
+        yield fn()
+    }
+
+    yield call
+}
+
+craft try_run(fn) {
+    # py-try
+    yield Ok(fn())
+    # py-except Exception
+    yield Err(error)
+}
+
+craft retry(fn, attempts, backoff_ms) {
+    if (attempts < 1) {
+        # py-stmt: raise KoraError('attempts must be >= 1')
+    }
+    each attempt in range(attempts) {
+        # py-try
+        yield fn()
+        # py-except Exception
+        if (attempt == (attempts - 1)) {
+            # py-stmt: raise
+        }
+        make delay := ((max(0, backoff_ms) * (2 ** attempt)) / 1000)
+        make _ := _time["sleep"](delay)
+    }
+}
+
+craft ensure(cond, message) {
+    if (not cond) {
+        # py-stmt: raise KoraError(_builtins.str(message))
+    }
+    yield cond
+}
+
+# async function
+craft all_settled(tasks) {
+    # async function
+    craft settle(task) {
+        # py-try
+        yield {"status": "fulfilled", "value": task}
+        # py-except Exception
+        yield {"status": "rejected", "reason": error}
+    }
+
+    yield asyncio["gather"]()
+}
+
+# async function
+craft race_timeout(task, timeout_ms) {
+    make timeout := (max(0, timeout_ms) / 1000)
+    yield asyncio["wait_for"](task, timeout)
+}
+
+craft read_text(path, encoding) {
+    yield Path(path)["read_text"](encoding)
+}
+
+craft write_atomic(path, content) {
+    make target := Path(path)
+    make _ := target["parent"]["mkdir"](true, true)
+    # py-assign: file_descriptor, temporary_path = tempfile.mkstemp(prefix='.' + target.name + '.', dir=target.parent)
+    vary _tmp_assign := tempfile["mkstemp"]((("." + target["name"]) + "."), target["parent"])
+    make file_descriptor := _tmp_assign[0]
+    make temporary_path := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(file_descriptor, 'w', encoding='utf-8', newline='')
+    make _ := stream["write"](_builtins["str"](content))
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_path, target)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary_path)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield _builtins["str"](target)
+}
+
+# class DirectoryWatcher
+craft DirectoryWatcher____init__(self, path, on_event, interval) {
+    # py-assign: self.path = Path(path)
+    vary _tmp_assign := Path(path)
+    # py-assign: self.callback = on_event
+    change _tmp_assign := on_event
+    # py-assign: self.interval = interval
+    change _tmp_assign := interval
+    # py-assign: self.stopped = threading.Event()
+    change _tmp_assign := threading["Event"]()
+    if (not self["path"]["is_dir"]()) {
+        # py-stmt: raise KoraError(f'directory not found: {path}')
+    }
+    # py-assign: self.snapshot = self.scan()
+    change _tmp_assign := self["scan"]()
+    # py-assign: self.thread = threading.Thread(target=self.run, daemon=True)
+    change _tmp_assign := threading["Thread"](self["run"], true)
+    make _ := self["thread"]["start"]()
+}
+
+craft DirectoryWatcher__scan(self) {
+    yield "{path.name: (path.stat().st_mtime_ns, path.stat().st_size) for path in self.path.iterdir()}"
+}
+
+craft DirectoryWatcher__run(self) {
+    while (not self["stopped"]["wait"](self["interval"])) {
+        # py-try
+        make current_snapshot := self["scan"]()
+        each name in (current_snapshot["keys"]() - self["snapshot"]["keys"]()) {
+            make _ := self["callback"]({"event": "created", "path": _builtins["str"]((self["path"] / name))})
+        }
+        each name in (self["snapshot"]["keys"]() - current_snapshot["keys"]()) {
+            make _ := self["callback"]({"event": "deleted", "path": _builtins["str"]((self["path"] / name))})
+        }
+        each name in bin_op("BitAnd", current_snapshot["keys"](), self["snapshot"]["keys"]()) {
+            if (current_snapshot[name] != self["snapshot"][name]) {
+                make _ := self["callback"]({"event": "modified", "path": _builtins["str"]((self["path"] / name))})
+            }
+        }
+        # py-assign: self.snapshot = current_snapshot
+        vary _tmp_assign := current_snapshot
+        # py-except Exception
+        make _ := self["callback"]({"event": "error", "error": error})
+    }
+}
+
+craft DirectoryWatcher__close(self) {
+    make _ := self["stopped"]["set"]()
+    make _ := self["thread"]["join"](_builtins["max"](1, (self["interval"] * 4)))
+}
+
+craft watch_dir(path, on_event) {
+    yield DirectoryWatcher(path, on_event)
+}
+
+craft env_get(name, default_val) {
+    yield os["environ"]["get"](name, default_val)
+}
+
+craft args() {
+    yield list(_sys["argv"][slice_range(1, nothing)])
+}
+
+craft type_of(value) {
+    if (value == nothing) {
+        yield "null"
+    }
+    if isinstance(value, bool) {
+        yield "boolean"
+    }
+    if isinstance(value, int) {
+        yield "integer"
+    }
+    if isinstance(value, float) {
+        yield "number"
+    }
+    if isinstance(value, _builtins["str"]) {
+        yield "string"
+    }
+    if isinstance(value, _builtins["list"]) {
+        yield "array"
+    }
+    if isinstance(value, dict) {
+        yield "object"
+    }
+    if callable(value) {
+        yield "function"
+    }
+    yield type(value)["__name__"]
+}
+
+craft parse_safe(raw_str) {
+    # py-try
+    yield Ok(_json["loads"](raw_str))
+    # py-except (ValueError, TypeError)
+    yield Err(error)
+}
+
+craft stringify_pretty(value, indent) {
+    yield _json["dumps"](value, false, indent, false)
+}
+
+craft now_ms() {
+    yield int((_time["time"]() * 1000))
+}
+
+craft format_iso(ms, tz) {
+    # py-import: from zoneinfo import ZoneInfo
+    make target_timezone := pick((tz in ["UTC", "Z"]), timezone["utc"], ZoneInfo(tz))
+    yield datetime["fromtimestamp"]((ms / 1000), target_timezone)["isoformat"]()
+}
+
+# async function
+craft sleep(ms) {
+    make _ := asyncio["sleep"]((max(0, ms) / 1000))
+}
+
+make num := SimpleNamespace(clamp, lerp, map_range, round_to, approx_eq, sign, gcd, lcm, is_prime, rand_int, rand_normal)
+make str := SimpleNamespace(slugify, pad_both, truncate, between, count_sub, words, to_camel, to_snake, levenshtein, template, wrap)
+make arr := SimpleNamespace(chunk, window, compact, dedup_by, group_by, partition, zip_with, flatten_depth, sample, rotate, binary_search)
+make map := SimpleNamespace(get_path, set_path, pick, omit, deep_merge, invert, filter_entries)
+make set := SimpleNamespace(set_union, set_intersect, set_diff)
+make heap := SimpleNamespace(heap_push_pop)
+make fn := SimpleNamespace(pipe, compose, memoize, once, debounce, throttle)
+make err := SimpleNamespace(try_run, retry, ensure)
+make async_ := SimpleNamespace(all_settled, race_timeout)
+make io := SimpleNamespace(read_text, write_atomic, watch_dir)
+make json := SimpleNamespace(parse_safe, stringify_pretty)
+make time := SimpleNamespace(now_ms, format_iso, sleep)
+make sys := SimpleNamespace(env_get, args)
+make meta := SimpleNamespace(type_of)
+make API := {"num": num, "str": str, "arr": arr, "map": map, "set": set, "heap": heap, "fn": fn, "err": err, "async": async_, "io": io, "json": json, "time": time, "sys": sys, "meta": meta}
+craft call(module, function) {
+    # py-try
+    make namespace := API[module]
+    make operation := getattr(namespace, function)
+    # py-except (KeyError, AttributeError)
+    # py-stmt: raise KoraError(f'unknown Kora function: {module}.{function}') from error
+    yield operation()
+}
+
+make FUNCTION_COUNT := 66

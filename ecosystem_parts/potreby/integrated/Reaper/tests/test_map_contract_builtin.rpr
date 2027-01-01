@@ -1,0 +1,51 @@
+# Converted from Python: integrated/Reaper/tests/test_map_contract_builtin.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.compiler import compile_source
+# py-import: from reaper.language_service import BUILTINS
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.typecheck import TypeChecker
+# class UnifiedMapContractTests(unittest.TestCase)
+craft UnifiedMapContractTests__test_dispatcher_composes_structural_operations_in_treewalk_and_vm(self) {
+    make source := "make report := map_contract(\"inspect\", {\"id\": 1, \"name\": \"Ada\"}, \"map\")\nmake probe := map_contract(\"probe\", {\"id\": 1}, [\"id\", \"missing\"])\nmake adapted := map_contract(\"adapt\", {\"id\": 1}, {\"name\": \"Ada\"})\nmake present := map_contract(\"has\", {\"id\": nothing}, \"id\")\nmake supported := map_contract(\"supports\", \"map\", \"structural\")\nmake capabilities := map_contract(\"capabilities\", \"map\")"
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make interpreter := Interpreter("lambda _line: None")
+        make _ := interpreter["run"](source, engine)
+        make _ := self["assertEqual"](interpreter["globals"]["get"]("report")["size"], 2)
+        make _ := self["assertEqual"](interpreter["globals"]["get"]("probe"), {"ok": false, "kind": "map", "missing": ["missing"]})
+        make _ := self["assertEqual"](interpreter["globals"]["get"]("adapted"), {"id": 1, "name": "Ada"})
+        make _ := self["assertTrue"](interpreter["globals"]["get"]("present"))
+        make _ := self["assertTrue"](interpreter["globals"]["get"]("supported"))
+        make _ := self["assertIn"]("structural", interpreter["globals"]["get"]("capabilities"))
+    }
+}
+
+craft UnifiedMapContractTests__test_require_and_inspect_fail_closed_on_invalid_contracts(self) {
+    make interpreter := Interpreter("lambda _line: None")
+    # py-with: self.assertRaisesRegex(Exception, 'missing required')
+    make _ := interpreter["run"]("map_contract(\"require\", {\"id\": 1}, [\"id\", \"name\"])")
+    # py-with: self.assertRaisesRegex(Exception, 'unknown map_contract action')
+    make _ := interpreter["run"]("map_contract(\"execute\", {}, [])")
+}
+
+craft UnifiedMapContractTests__test_typechecker_compiler_and_completion_know_the_unified_builtin(self) {
+    make source := "make shape := map_contract(\"inspect\", {\"id\": 1}, \"map\")"
+    make checked := TypeChecker()["check"](parse(source))
+    make _ := self["assertTrue"](checked["ok"], checked["as_dict"]())
+    make unit := compile_source(source, true)
+    make _ := self["assertEqual"](unit["diagnostics"], [])
+    make _ := self["assertIn"]("map_contract", BUILTINS)
+}
+
+craft UnifiedMapContractTests__test_argument_count_is_checked(self) {
+    make result := TypeChecker()["check"](parse("make value := map_contract(\"inspect\")"))
+    make _ := self["assertFalse"](result["ok"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

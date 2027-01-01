@@ -1,0 +1,214 @@
+# Seamvault Vault Ledger v1 — ordered causal DAG and deterministic result journal.
+# Ledger: [schema, seed, tick, pacts, results, history].
+# Dependencies can reference only earlier sealed pacts; this rejects cycles by construction.
+import "./pact_core.rpr" as core
+make LEDGER_SCHEMA := "seamvault.ledger.v1"
+make EVENT_SCHEMA := "seamvault.event.v1"
+make MAX_PACTS := 10000
+make MAX_RESULTS := 10000
+make MAX_HISTORY := 50000
+
+craft ledger_integer(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield value == value // 1
+}
+
+craft ledger_valid(ledger) {
+    when kind(ledger) != "list" or size(ledger) != 6 { yield false }
+    when ledger[0] != LEDGER_SCHEMA { yield false }
+    when not ledger_integer(ledger[1], 0, 9007199254740991) { yield false }
+    when not ledger_integer(ledger[2], 0, 9007199254740991) { yield false }
+    when kind(ledger[3]) != "list" or size(ledger[3]) > MAX_PACTS { yield false }
+    when kind(ledger[4]) != "list" or size(ledger[4]) > MAX_RESULTS { yield false }
+    when kind(ledger[5]) != "list" or size(ledger[5]) > MAX_HISTORY { yield false }
+
+    vary seen_ids := []
+    vary seen_pacts := []
+    each pact in ledger[3] {
+        when not core["pact_valid"](pact) { yield false }
+        when pact[6] != ledger[1] { yield false }
+        when contains(seen_ids, pact[1]) { yield false }
+        each dependency in pact[7] {
+            vary found := false
+            each prior in seen_pacts {
+                when prior[1] == dependency and prior[5] == true {
+                    change found := true
+                }
+            }
+            when not found { yield false }
+        }
+        change seen_ids := push(seen_ids, pact[1])
+        change seen_pacts := push(seen_pacts, pact)
+    }
+
+    vary seen_results := []
+    each result in ledger[4] {
+        when kind(result) != "list" or size(result) != 6 { yield false }
+        when result[0] != core["RESULT_SCHEMA"] or result[5] != "fulfilled" { yield false }
+        when kind(result[1]) != "text" or size(result[1]) < 1 or size(result[1]) > 128 { yield false }
+        when not ledger_integer(result[2], 0, ledger[2]) { yield false }
+        when not ledger_integer(result[3], 1, 100) { yield false }
+        when kind(result[4]) != "text" or size(result[4]) < 1 or size(result[4]) > 4096 { yield false }
+        when contains(seen_results, result[1]) { yield false }
+        vary matching_pact := false
+        each pact in ledger[3] {
+            when pact[1] == result[1] and pact[5] == true and pact[3] == result[3] {
+                change matching_pact := true
+            }
+        }
+        when not matching_pact { yield false }
+        change seen_results := push(seen_results, result[1])
+    }
+
+    vary expected_sequence := 1
+    each event in ledger[5] {
+        when kind(event) != "list" or size(event) != 5 { yield false }
+        when event[0] != EVENT_SCHEMA { yield false }
+        when not ledger_integer(event[1], 1, MAX_HISTORY) or event[1] != expected_sequence { yield false }
+        when not ledger_integer(event[2], 0, ledger[2]) { yield false }
+        when kind(event[3]) != "text" or size(event[3]) < 1 or size(event[3]) > 64 { yield false }
+        when kind(event[4]) != "text" or size(event[4]) > 128 { yield false }
+        change expected_sequence := expected_sequence + 1
+    }
+    yield true
+}
+
+craft append_event(ledger, event_kind, pact_id) {
+    make event := [EVENT_SCHEMA, size(ledger[5]) + 1, ledger[2], event_kind, pact_id]
+    yield [ledger[0], ledger[1], ledger[2], ledger[3], ledger[4], push(ledger[5], event)]
+}
+
+export craft ledger_make(seed) {
+    when not ledger_integer(seed, 0, 9007199254740991) {
+        yield ["err", "SV-Ledger-0000", "seed must be a non-negative safe integer"]
+    }
+    yield ["ok", [LEDGER_SCHEMA, seed, 0, [], [], []]]
+}
+
+export craft ledger_register_pact(ledger, pact) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0001", "invalid ledger"] }
+    when not core["pact_valid"](pact) { yield ["err", "SV-Ledger-0002", "invalid pact"] }
+    when size(ledger[3]) >= MAX_PACTS { yield ["err", "SV-Ledger-0003", "pact limit reached"] }
+    when size(ledger[5]) >= MAX_HISTORY { yield ["err", "SV-Ledger-0004", "event history limit reached"] }
+    when pact[6] != ledger[1] { yield ["err", "SV-Ledger-0005", "pact seed differs from ledger seed"] }
+    each prior in ledger[3] {
+        when prior[1] == pact[1] { yield ["err", "SV-Ledger-0006", "duplicate pact id"] }
+    }
+    each dependency in pact[7] {
+        vary found := false
+        each prior in ledger[3] {
+            when prior[1] == dependency and prior[5] == true { change found := true }
+        }
+        when not found {
+            yield ["err", "SV-Ledger-0007", "dependency must reference an earlier sealed pact"]
+        }
+    }
+    make next := [ledger[0], ledger[1], ledger[2], push(ledger[3], pact), ledger[4], ledger[5]]
+    yield ["ok", append_event(next, "pact-forged", pact[1])]
+}
+
+export craft ledger_seal_pact(ledger, pact_id) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0008", "invalid ledger"] }
+    when size(ledger[5]) >= MAX_HISTORY { yield ["err", "SV-Ledger-0009", "event history limit reached"] }
+    vary found := false
+    vary next_pacts := []
+    each pact in ledger[3] {
+        when pact[1] == pact_id {
+            make sealed := core["seal_pact"](pact)
+            when sealed[0] != "ok" { yield sealed }
+            change next_pacts := push(next_pacts, sealed[1])
+            change found := true
+        } otherwise {
+            change next_pacts := push(next_pacts, pact)
+        }
+    }
+    when not found { yield ["err", "SV-Ledger-0010", "pact does not exist"] }
+    make next := [ledger[0], ledger[1], ledger[2], next_pacts, ledger[4], ledger[5]]
+    yield ["ok", append_event(next, "pact-sealed", pact_id)]
+}
+
+export craft ledger_advance_tick(ledger) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0011", "invalid ledger"] }
+    when size(ledger[5]) >= MAX_HISTORY { yield ["err", "SV-Ledger-0012", "event history limit reached"] }
+    when ledger[2] >= 9007199254740991 {
+        yield ["err", "SV-Ledger-0013", "ledger tick counter is exhausted"]
+    }
+    make next := [ledger[0], ledger[1], ledger[2] + 1, ledger[3], ledger[4], ledger[5]]
+    yield ["ok", append_event(next, "tick-advanced", "")]
+}
+
+export craft ledger_bind_result(ledger, pact_result) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0014", "invalid ledger"] }
+    when size(ledger[4]) >= MAX_RESULTS { yield ["err", "SV-Ledger-0015", "result limit reached"] }
+    when size(ledger[5]) >= MAX_HISTORY { yield ["err", "SV-Ledger-0016", "event history limit reached"] }
+    when kind(pact_result) != "list" or size(pact_result) != 6 {
+        yield ["err", "SV-Ledger-0017", "invalid PactResult"]
+    }
+    when pact_result[0] != core["RESULT_SCHEMA"] or pact_result[5] != "fulfilled" {
+        yield ["err", "SV-Ledger-0018", "only fulfilled PactResult records are admitted"]
+    }
+    each result in ledger[4] {
+        when result[1] == pact_result[1] { yield ["err", "SV-Ledger-0019", "pact result is already recorded"] }
+    }
+    vary matching_pact := false
+    each pact in ledger[3] {
+        when pact[1] == pact_result[1] and pact[5] == true and pact[3] == pact_result[3] {
+            change matching_pact := true
+        }
+    }
+    when not matching_pact { yield ["err", "SV-Ledger-0020", "result must match a sealed ledger pact"] }
+    when not ledger_integer(pact_result[2], 0, ledger[2]) { yield ["err", "SV-Ledger-0021", "result tick is ahead of the ledger or invalid"] }
+    when kind(pact_result[4]) != "text" or size(pact_result[4]) < 1 or size(pact_result[4]) > 4096 {
+        yield ["err", "SV-Ledger-0022", "result evidence is invalid"]
+    }
+    make next := [
+        ledger[0], ledger[1], ledger[2], ledger[3],
+        push(ledger[4], pact_result), ledger[5]
+    ]
+    yield ["ok", append_event(next, "pact-fulfilled", pact_result[1])]
+}
+
+export craft ledger_fulfill_pact(ledger, pact_id, evidence) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0023", "invalid ledger"] }
+    vary found := false
+    vary verdict := ["err", "SV-Ledger-0024", "pact does not exist"]
+    each pact in ledger[3] {
+        when pact[1] == pact_id {
+            change found := true
+            change verdict := core["fulfill_pact"](pact, ledger[2], evidence)
+        }
+    }
+    when not found { yield verdict }
+    when verdict[0] != "ok" { yield verdict }
+    yield ledger_bind_result(ledger, verdict[1])
+}
+
+export craft ledger_score(ledger) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0025", "invalid ledger"] }
+    vary score := 0
+    each result in ledger[4] {
+        change score := score + result[3]
+        when score > 9007199254740991 {
+            yield ["err", "SV-Ledger-0026", "score exceeds safe integer range"]
+        }
+    }
+    yield ["ok", score]
+}
+
+export craft ledger_report(ledger) {
+    when not ledger_valid(ledger) { yield ["err", "SV-Ledger-0027", "invalid ledger"] }
+    make score := ledger_score(ledger)
+    when score[0] != "ok" { yield score }
+    yield ["ok", [
+        "seamvault.report.v1", ledger[1], ledger[2],
+        size(ledger[3]), size(ledger[4]), score[1]
+    ]]
+}
+
+export craft ledger_graph_valid(ledger) {
+    yield ledger_valid(ledger)
+}
+
+export LEDGER_SCHEMA
+export EVENT_SCHEMA

@@ -1,0 +1,328 @@
+# DAK game-session resource policy.
+# Session: [session_id, profile_id, owner_pid, foreground_pid, process_ids,
+#           generation, state, snapshot_valid].
+# Task: [task_id, pid, priority, deadline_us, state, work_class].
+#
+# This is a Reaper reference policy. Process ancestry, work-class authority,
+# scheduling, timer delivery, rendering and device control require trusted
+# native providers. A policy result is not a context switch or hardware action.
+
+export craft session_descriptor_valid(session) {
+    when kind(session) != "list" or size(session) != 8 {
+        yield false
+    }
+    when kind(session[0]) != "text" or kind(session[1]) != "text" or kind(session[2]) != "number" or kind(session[3]) != "number" or kind(session[4]) != "list" or kind(session[5]) != "number" or kind(session[6]) != "text" or kind(session[7]) != "boolean" {
+        yield false
+    }
+    when session[5] < 0 or session[5] > 9223372036854775807 {
+        yield false
+    }
+    when session[6] != "idle" and session[6] != "starting" and session[6] != "active" and session[6] != "background" and session[6] != "restoring" and session[6] != "failed" {
+        yield false
+    }
+
+    when session[6] == "idle" {
+        yield session[0] == "" and session[1] == "" and session[2] == 0 and session[3] == 0 and size(session[4]) == 0 and session[7] == false
+    }
+
+    when size(session[0]) == 0 or size(session[0]) > 128 or size(session[1]) == 0 or size(session[1]) > 128 {
+        yield false
+    }
+    when session[2] <= 0 or session[3] <= 0 or session[5] == 0 or size(session[4]) == 0 or size(session[4]) > 128 {
+        yield false
+    }
+    when (session[6] == "active" or session[6] == "background" or session[6] == "restoring") and session[7] != true {
+        yield false
+    }
+
+    vary owner_found := false
+    vary foreground_found := false
+    vary process_index := 0
+    loop while process_index < size(session[4]) {
+        when kind(session[4][process_index]) != "number" or session[4][process_index] <= 0 {
+            yield false
+        }
+        when session[4][process_index] == session[2] {
+            change owner_found := true
+        }
+        when session[4][process_index] == session[3] {
+            change foreground_found := true
+        }
+        vary previous_index := 0
+        loop while previous_index < process_index {
+            when session[4][previous_index] == session[4][process_index] {
+                yield false
+            }
+            change previous_index := previous_index + 1
+        }
+        change process_index := process_index + 1
+    }
+    yield owner_found and foreground_found
+}
+
+export craft process_belongs_to_session(session, process_id) {
+    when not session_descriptor_valid(session) or kind(process_id) != "number" or process_id <= 0 {
+        yield false
+    }
+    when session[6] == "idle" or session[6] == "failed" {
+        yield false
+    }
+    each member_id in session[4] {
+        when member_id == process_id {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft task_descriptor_valid(task) {
+    when kind(task) != "list" or size(task) != 6 {
+        yield false
+    }
+    when kind(task[0]) != "text" or kind(task[1]) != "number" or kind(task[2]) != "number" or kind(task[3]) != "number" or kind(task[4]) != "text" or kind(task[5]) != "text" {
+        yield false
+    }
+    when size(task[0]) == 0 or size(task[0]) > 128 or task[1] <= 0 {
+        yield false
+    }
+    when task[2] < 0 or task[2] > 255 or task[3] < 0 or task[3] > 9223372036854775807 {
+        yield false
+    }
+    when task[4] != "ready" and task[4] != "running" and task[4] != "waiting" and task[4] != "terminated" and task[4] != "failed" {
+        yield false
+    }
+    when task[5] != "kernel-critical" and task[5] != "input-render" and task[5] != "game" and task[5] != "interactive" and task[5] != "background" and task[5] != "maintenance" {
+        yield false
+    }
+    yield true
+}
+
+export craft task_list_valid(tasks) {
+    when kind(tasks) != "list" or size(tasks) > 256 {
+        yield false
+    }
+    vary index := 0
+    loop while index < size(tasks) {
+        when not task_descriptor_valid(tasks[index]) {
+            yield false
+        }
+        vary previous := 0
+        loop while previous < index {
+            when tasks[previous][0] == tasks[index][0] {
+                yield false
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft admission_decision(session, task) {
+    when not session_descriptor_valid(session) or not task_descriptor_valid(task) {
+        yield "deny-invalid-descriptor"
+    }
+    when task[5] == "kernel-critical" {
+        yield "admit-kernel-critical"
+    }
+    when task[5] == "input-render" {
+        yield "admit-input-render"
+    }
+    when task[5] == "game" {
+        when session[6] != "active" and session[6] != "background" {
+            yield "defer-game-session-inactive"
+        }
+        when not process_belongs_to_session(session, task[1]) {
+            yield "deny-unowned-game-task"
+        }
+        when session[6] == "active" {
+            yield "admit-foreground-game-task"
+        }
+        yield "admit-background-game-task"
+    }
+    when task[5] == "interactive" {
+        yield "admit-interactive-task"
+    }
+    when task[5] == "background" {
+        when session[6] == "active" or session[6] == "background" {
+            yield "defer-background-task"
+        }
+        yield "admit-background-task"
+    }
+    when task[5] == "maintenance" {
+        when session[6] == "active" or session[6] == "background" {
+            yield "defer-maintenance-task"
+        }
+        yield "admit-maintenance-task"
+    }
+    yield "deny-unknown-work-class"
+}
+
+export craft ready_task_rank(session, task) {
+    when not session_descriptor_valid(session) or not task_descriptor_valid(task) {
+        yield -1
+    }
+    when task[5] == "kernel-critical" {
+        yield 0
+    }
+    when task[5] == "input-render" {
+        yield 1
+    }
+    when task[5] == "game" {
+        when session[6] == "active" and process_belongs_to_session(session, task[1]) {
+            yield 2
+        }
+        when session[6] == "background" and process_belongs_to_session(session, task[1]) {
+            yield 3
+        }
+        yield -1
+    }
+    when task[5] == "interactive" {
+        when session[6] == "active" {
+            yield 3
+        }
+        yield 2
+    }
+    when task[5] == "background" {
+        when session[6] == "active" or session[6] == "background" {
+            yield 4
+        }
+        yield 3
+    }
+    when task[5] == "maintenance" {
+        when session[6] == "active" or session[6] == "background" {
+            yield 5
+        }
+        yield 4
+    }
+    yield -1
+}
+
+export craft pick_ready_task(session, tasks) {
+    when not session_descriptor_valid(session) {
+        yield ["ERR", "invalid-session"]
+    }
+    when not task_list_valid(tasks) {
+        yield ["ERR", "invalid-task-list"]
+    }
+
+    vary found := false
+    vary selected_id := ""
+    vary selected_rank := 2147483647
+    vary selected_priority := -1
+    vary selected_deadline := 9223372036854775807
+    vary index := 0
+    loop while index < size(tasks) {
+        make task := tasks[index]
+        when task[4] == "ready" {
+            make admission := admission_decision(session, task)
+            when admission == "admit-kernel-critical" or admission == "admit-input-render" or admission == "admit-foreground-game-task" or admission == "admit-background-game-task" or admission == "admit-interactive-task" or admission == "admit-background-task" or admission == "admit-maintenance-task" {
+                make rank := ready_task_rank(session, task)
+                make deadline := task[3]
+                when deadline == 0 {
+                    change deadline := 9223372036854775807
+                }
+                when not found or rank < selected_rank or (rank == selected_rank and task[2] > selected_priority) or (rank == selected_rank and task[2] == selected_priority and deadline < selected_deadline) {
+                    change found := true
+                    change selected_id := task[0]
+                    change selected_rank := rank
+                    change selected_priority := task[2]
+                    change selected_deadline := deadline
+                }
+            }
+        }
+        change index := index + 1
+    }
+    when not found {
+        yield ["IDLE", "", -1, -1]
+    }
+    yield ["OK", selected_id, selected_rank, selected_priority]
+}
+
+export craft frame_budget_us(refresh_rate_hz) {
+    when kind(refresh_rate_hz) != "number" or refresh_rate_hz < 30 or refresh_rate_hz > 1000 {
+        yield ["ERR", "invalid-refresh-rate"]
+    }
+    make budget := quotient(1000000, refresh_rate_hz)
+    when budget <= 0 {
+        yield ["ERR", "invalid-frame-budget"]
+    }
+    yield ["OK", budget]
+}
+
+export craft frame_time_decision(frame_time_us, refresh_rate_hz) {
+    when kind(frame_time_us) != "number" or frame_time_us < 0 or frame_time_us > 1000000 {
+        yield "invalid-frame-time"
+    }
+    make budget := frame_budget_us(refresh_rate_hz)
+    when budget[0] != "OK" {
+        yield "invalid-refresh-rate"
+    }
+    when frame_time_us <= budget[1] {
+        yield "within-budget"
+    }
+    yield "over-budget"
+}
+
+export craft notification_decision(session, priority, sender_is_system) {
+    when not session_descriptor_valid(session) or kind(priority) != "number" or kind(sender_is_system) != "boolean" {
+        yield "deny-invalid-notification-context"
+    }
+    when priority < 0 or priority > 3 {
+        yield "deny-invalid-notification-priority"
+    }
+    when priority == 3 and sender_is_system != true {
+        yield "deny-system-priority-spoof"
+    }
+    when session[6] == "active" and priority < 3 {
+        yield "defer-until-game-session-ends"
+    }
+    when priority == 3 {
+        yield "deliver-system-critical"
+    }
+    yield "deliver"
+}
+
+export craft profile_change_decision(session, request_valid, user_consented) {
+    when not session_descriptor_valid(session) or kind(request_valid) != "boolean" or kind(user_consented) != "boolean" {
+        yield "deny-invalid-change-context"
+    }
+    when session[6] != "active" and session[6] != "background" {
+        yield "deny-no-active-game-session"
+    }
+    when request_valid != true {
+        yield "deny-invalid-profile-change"
+    }
+    when session[7] != true {
+        yield "deny-missing-prechange-snapshot"
+    }
+    when user_consented != true {
+        yield "deny-user-consent"
+    }
+    yield "authorize-reversible-change-policy-only"
+}
+
+export craft transition_valid(current_state, next_state) {
+    when kind(current_state) != "text" or kind(next_state) != "text" {
+        yield false
+    }
+    when current_state == "idle" and next_state == "starting" {
+        yield true
+    }
+    when current_state == "starting" and (next_state == "active" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "active" and (next_state == "background" or next_state == "restoring") {
+        yield true
+    }
+    when current_state == "background" and (next_state == "active" or next_state == "restoring") {
+        yield true
+    }
+    when current_state == "restoring" and (next_state == "idle" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "failed" and (next_state == "idle" or next_state == "starting") {
+        yield true
+    }
+    yield false
+}

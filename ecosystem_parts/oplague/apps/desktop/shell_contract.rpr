@@ -1,0 +1,81 @@
+# OPlague Workbench shell contract.
+# This surface is an evidence viewer. Device and driver operations stay read-only.
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "devices" or page == "packages" or page == "hardware_ids" or page == "signatures" or page == "evidence" or page == "reports" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "overview" or page == "devices" { yield "opl.device.read" }
+    when page == "packages" { yield "opl.package.inspect" }
+    when page == "hardware_ids" { yield "opl.hardware_id.compare" }
+    when page == "signatures" { yield "opl.signature.inspect" }
+    when page == "evidence" { yield "opl.evidence.read" }
+    when page == "reports" { yield "opl.report.export" }
+    yield "opl.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" { yield action == "browse" or action == "search-local" }
+    when page == "devices" { yield action == "scan-metadata" or action == "inspect-device" or action == "filter-inventory" }
+    when page == "packages" { yield action == "import-bounded-package" or action == "inspect-package" or action == "compare-packages" }
+    when page == "hardware_ids" { yield action == "compare-identifiers" or action == "inspect-candidate" }
+    when page == "signatures" { yield action == "inspect-signature" or action == "compare-signers" }
+    when page == "evidence" { yield action == "inspect-case" or action == "verify-local-chain" }
+    when page == "reports" { yield action == "preview-report" or action == "export-local-report" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft dispatch_decision(page, action, scope, capability_granted, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "opl_inspection_workspace" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "import-bounded-package" or action == "export-local-report") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-read-only-inspection"
+}
+
+export craft forbidden_device_action(action) {
+    when kind(action) != "text" { yield true }
+    yield action == "install-driver" or action == "remove-driver" or action == "enable-driver" or action == "disable-driver" or action == "load-driver" or action == "unload-driver" or action == "flash-firmware" or action == "execute-package-payload"
+}
+
+export craft evidence_kind_valid(kind_name) {
+    when kind(kind_name) != "text" { yield false }
+    yield kind_name == "device-metadata" or kind_name == "package-metadata" or kind_name == "hardware-id-candidate" or kind_name == "signature-metadata" or kind_name == "local-chain-check"
+}
+
+export craft evidence_verdict(candidate_match, signature_valid, provenance_present) {
+    when kind(candidate_match) != "boolean" or kind(signature_valid) != "boolean" or kind(provenance_present) != "boolean" { yield "unknown" }
+    when provenance_present != true { yield "insufficient-provenance" }
+    when candidate_match and signature_valid { yield "candidate-with-valid-signature-metadata" }
+    when candidate_match { yield "candidate-match-only" }
+    yield "no-supported-match"
+}
+
+export craft shell_component_valid(component) {
+    when kind(component) != "text" { yield false }
+    yield component == "inventory-table" or component == "package-tree" or component == "signature-inspector" or component == "evidence-timeline" or component == "report-preview" or component == "filter-rail" or component == "search-field" or component == "status-strip" or component == "notification-center"
+}
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "OPlague Inspection Workbench",
+        "layout": "evidence-inspector",
+        "navigation": ["overview", "devices", "packages", "hardware_ids", "signatures", "evidence", "reports", "settings"],
+        "chrome": ["title-bar", "navigation-rail", "filter-rail", "search-field", "notification-center", "status-strip"],
+        "panels": [
+            {"id": "inventory", "dock": "center", "role": "read-only-device-inventory"},
+            {"id": "package-inspector", "dock": "right", "role": "bounded-package-metadata"},
+            {"id": "signature-chain", "dock": "bottom", "role": "signature-evidence"},
+            {"id": "candidate-matches", "dock": "left", "role": "hardware-id-candidates"}
+        ],
+        "interaction": {"minimum_target_px": 44, "driver_mutations": false, "firmware_writes": false, "payload_execution": false},
+        "evidence": {"provenance_required": true, "candidate_is_not_installation_advice": true}
+    }
+}

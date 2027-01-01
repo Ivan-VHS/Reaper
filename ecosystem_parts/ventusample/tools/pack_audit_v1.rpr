@@ -1,0 +1,4 @@
+# Reaper entrypoint for strict VentuSample pack v1 comparison.
+import "../automation/reaper/pack_audit_v1.rpr" as audit
+
+audit.ventusample_audit_v1_cli(program_args())

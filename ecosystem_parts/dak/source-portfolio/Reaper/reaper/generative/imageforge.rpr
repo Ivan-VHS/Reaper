@@ -1,0 +1,187 @@
+# Reaper ImageForge — Reaper-native application contract.
+# Inference is performed by the local Python runtime; this file owns
+# application-facing validation and auditable generation work orders.
+
+export craft imageforge_contract() {
+    yield {
+        "schema": "reaper.imageforge.provider.v1",
+        "provider_id": "reaper.imageforge.local.v1",
+        "runtime": "reaper.imageforge",
+        "default_endpoint": "http://127.0.0.1:8765",
+        "network_policy": "loopback_only",
+        "model_endpoint": "/v1/models",
+        "submit_endpoint": "/v1/generations",
+        "job_endpoint_template": "/v1/generations/{id}",
+        "supported_tasks": ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"],
+        "model_weights": "installed_local_assets",
+        "remote_code_execution": false,
+        "remote_model_downloads": false
+    }
+}
+
+export craft validate_image_request(request) {
+    when len(request["model"]) == 0 or len(request["prompt"]) == 0 {
+        yield ["ERR", "RIF-IMG-001: model id and positive prompt are required"]
+    }
+    when request["task"] != "text2img" and request["task"] != "img2img" and request["task"] != "inpaint" and request["task"] != "outpaint" and request["task"] != "upscale" and request["task"] != "controlnet" {
+        yield ["ERR", "RIF-IMG-002: unsupported image task"]
+    }
+    when request["width"] < 64 or request["width"] > 4096 or request["height"] < 64 or request["height"] > 4096 {
+        yield ["ERR", "RIF-IMG-003: width and height must be within 64..4096"]
+    }
+    when request["width"] % 8 != 0 or request["height"] % 8 != 0 {
+        yield ["ERR", "RIF-IMG-004: width and height must be divisible by 8"]
+    }
+    when request["width"] * request["height"] > 16000000 {
+        yield ["ERR", "RIF-IMG-005: image exceeds the 16-megapixel request limit"]
+    }
+    when request["steps"] < 1 or request["steps"] > 150 {
+        yield ["ERR", "RIF-IMG-006: steps must be within 1..150"]
+    }
+    when request["guidance_scale"] < 0 or request["guidance_scale"] > 30 {
+        yield ["ERR", "RIF-IMG-007: guidance scale must be within 0..30"]
+    }
+    when request["seed"] < -1 {
+        yield ["ERR", "RIF-IMG-008: seed must be -1 or non-negative"]
+    }
+    when request["num_images"] < 1 or request["num_images"] > 8 {
+        yield ["ERR", "RIF-IMG-009: batch size must be within 1..8"]
+    }
+    when request["strength"] <= 0 or request["strength"] > 1 {
+        yield ["ERR", "RIF-IMG-010: strength must be greater than 0 and at most 1"]
+    }
+    when request["controlnet_scale"] < 0 or request["controlnet_scale"] > 2 {
+        yield ["ERR", "RIF-IMG-011: ControlNet scale must be within 0..2"]
+    }
+    when request["scheduler"] != "default" and request["scheduler"] != "dpmpp" and request["scheduler"] != "euler" and request["scheduler"] != "ddim" and request["scheduler"] != "unipc" {
+        yield ["ERR", "RIF-IMG-012: unsupported scheduler"]
+    }
+    when (request["task"] == "img2img" or request["task"] == "inpaint" or request["task"] == "outpaint" or request["task"] == "upscale") and len(request["image"]) == 0 {
+        yield ["ERR", "RIF-IMG-013: selected task requires a source image"]
+    }
+    when request["task"] == "inpaint" and len(request["mask"]) == 0 {
+        yield ["ERR", "RIF-IMG-014: inpainting requires a mask"]
+    }
+    when request["task"] == "controlnet" and len(request["control_image"]) == 0 {
+        yield ["ERR", "RIF-IMG-015: ControlNet requires a conditioning image"]
+    }
+    yield ["OK", {
+        "model": request["model"],
+        "task": request["task"],
+        "resolution": [request["width"], request["height"]],
+        "steps": request["steps"],
+        "seed": request["seed"],
+        "batch": request["num_images"]
+    }]
+}
+
+export craft build_image_generation_action(project_id, asset_id, asset_role, request, approval_ref) {
+    make checked := validate_image_request(request)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    when len(project_id) == 0 or len(asset_id) == 0 or len(asset_role) == 0 {
+        yield ["ERR", "RIF-IMG-016: project, asset and asset role are required"]
+    }
+    when len(approval_ref) == 0 {
+        yield ["ERR", "RIF-IMG-017: explicit plan-bound approval reference is required"]
+    }
+    make idempotency_key := project_id ++ ":" ++ asset_id ++ ":" ++ asset_role ++ ":" ++ str(request["seed"])
+    yield ["PLAN_READY", {
+        "schema": "reaper.imageforge.job.v1",
+        "project_id": project_id,
+        "asset_id": asset_id,
+        "asset_role": asset_role,
+        "provider_id": "reaper.imageforge.local.v1",
+        "idempotency_key": idempotency_key,
+        "action": {
+            "method": "POST",
+            "path": "/v1/generations",
+            "headers": {"Idempotency-Key": idempotency_key},
+            "body": request,
+            "requires_capability": "image.generate.local",
+            "requires_user_approval": true,
+            "approval_ref": approval_ref,
+            "execution_status": "HOST_ACTION_REQUIRED"
+        },
+        "poll": {
+            "method": "GET",
+            "path_template": "/v1/generations/{id}",
+            "terminal_states": ["completed", "failed"]
+        },
+        "provenance": {
+            "record_prompt": true,
+            "record_negative_prompt": true,
+            "record_model": true,
+            "record_seed": true,
+            "record_task": true,
+            "record_resolution": true
+        },
+        "publish_policy": "candidate_requires_review",
+        "source_of_truth": ".rpr"
+    }]
+}
+
+export craft normalize_imageforge_job_response(job) {
+    when job["status"] == "queued" or job["status"] == "running" {
+        yield ["PENDING", "RIF-IMG-JOB-001: provider generation is not complete"]
+    }
+    when job["status"] == "failed" {
+        yield ["ERR", "RIF-IMG-JOB-002: " ++ str(job["error"])]
+    }
+    when job["status"] != "completed" {
+        yield ["ERR", "RIF-IMG-JOB-003: provider returned an unknown job state"]
+    }
+    when job["result"] == nothing {
+        yield ["ERR", "RIF-IMG-JOB-004: completed job has no result payload"]
+    }
+    make result := job["result"]
+    yield ["OK", {
+        "status": job["status"],
+        "generation_id": result["generation_id"],
+        "image_path": result["image_path"],
+        "image_paths": result["image_paths"],
+        "metadata_path": result["metadata_path"],
+        "model": result["model"],
+        "task": result["task"],
+        "seed": result["seed"],
+        "width": result["width"],
+        "height": result["height"],
+        "elapsed_seconds": result["elapsed_seconds"]
+    }]
+}
+
+export craft validate_image_result(request, job_response) {
+    make normalized := normalize_imageforge_job_response(job_response)
+    when normalized[0] != "OK" {
+        yield normalized
+    }
+    make result := normalized[1]
+    when len(result["image_path"]) == 0 or len(result["metadata_path"]) == 0 {
+        yield ["REJECT", "RIF-IMG-QC-002: output path and metadata sidecar are required"]
+    }
+    when result["model"] != request["model"] or result["task"] != request["task"] {
+        yield ["REJECT", "RIF-IMG-QC-003: model/task provenance mismatch"]
+    }
+    when request["seed"] >= 0 and result["seed"] != request["seed"] {
+        yield ["REJECT", "RIF-IMG-QC-004: deterministic seed mismatch"]
+    }
+    when result["width"] < 64 or result["height"] < 64 {
+        yield ["REJECT", "RIF-IMG-QC-005: output dimensions are invalid"]
+    }
+    yield ["REVIEW", {
+        "schema": "reaper.imageforge.asset_candidate.v1",
+        "generation_id": result["generation_id"],
+        "image_path": result["image_path"],
+        "image_paths": result["image_paths"],
+        "metadata_path": result["metadata_path"],
+        "model": result["model"],
+        "task": result["task"],
+        "seed": result["seed"],
+        "width": result["width"],
+        "height": result["height"],
+        "elapsed_seconds": result["elapsed_seconds"],
+        "approval_status": "REVIEW_REQUIRED",
+        "automatic_publish": false
+    }]
+}

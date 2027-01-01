@@ -1,0 +1,61 @@
+# Potreby public Reaper API integration tests.
+
+import "../source/potreby.rpr" as game
+
+assert(game["simulation_rate_hz"]() == 60,
+       "public simulation rate must resolve through the imported integer clock")
+assert((game["roster"]() :: size()) == 14,
+       "legacy Reaper roster remains explicitly fourteen-fighter compatibility data")
+assert((game["arenas"]() :: size()) == 9,
+       "public arena API retains nine stages")
+assert((game["scene_layers"]("helios") :: size()) > 0,
+       "public scene API must resolve its declared scene module")
+assert(game["performance_telemetry_interval_ms"]() == 730,
+       "performance telemetry keeps its independent 730 ms pulse")
+
+make config := game["stage_omega_config"]()
+assert(game["stage_omega_config_valid"](config),
+       "Stage Omega configuration must be available through the public facade")
+assert(game["stage_omega_state_vault_valid"](
+    game["stage_omega_make_state_vault"](
+        [1, 0, 60, 0, -1, 15, 0, 300, 0, true, false,
+         [
+           [1, 0, 0, 0, 1000, 1000, 360, 0, 1, -1, 6, 4, 18, 0, 1000,
+            false, false, false, false, false, false, 0, 0, 0, 0, 330, 390, 0, 160, 300, 420, 0, 180],
+           [2, 2, 0, 0, 960, 960, 920, 0, -1, -1, 6, 4, 18, 0, 980,
+            false, false, false, false, false, false, 0, 0, 0, 0, 890, 950, 0, 160, 860, 980, 0, 180]
+         ], 0
+        ],
+        config
+    )
+), "State Vault functions are exported from the public API")
+assert(game["stage_omega_plan_valid"]([0, 1, 2, 0, 1, 2, 0, 1]),
+       "public plan validator exposes Hand/Foot/Guard")
+
+make public_signals := game["stage_omega_make_signal_vault"](2)
+make public_event := [1, 0, 0, 0, -1, -1, 0]
+assert(game["stage_omega_signal_vault_valid"](public_signals) and
+       game["stage_omega_event_valid"](public_event),
+       "public API exports typed Signal Vault validation")
+make public_append := game["stage_omega_signal_append"](public_signals, public_event)
+make public_sealed := game["stage_omega_signal_seal"](public_append[1])
+make public_dispatch := game["stage_omega_signal_next"](public_sealed)
+assert(public_dispatch[0] and public_dispatch[1][0] == 1,
+       "public API exports ordered signal dispatch")
+make public_finished := game["stage_omega_signal_finish_dispatch"](public_dispatch[2])
+assert(not public_finished[3],
+       "public API completes a sealed dispatch exactly once")
+
+make public_clock := game["stage_omega_make_execution_clock"]()
+make public_advance := game["stage_omega_advance_host_clock"](public_clock, 16667, config)
+assert(public_advance[0] == "ok" and public_advance[2] == 1,
+       "public API advances the integer 60 Hz clock")
+
+make legacy_header := game["replay_header"](7331, 1, 1, 2)
+assert(legacy_header[1] == 60,
+       "legacy replay API must resolve through the imported replay module")
+assert(game["replay_checkpoint_decision"](120, 120, "state-a", "state-a") ==
+       "replay-state-match",
+       "legacy replay diagnostics remain available")
+
+emit "POTREBY_PUBLIC_REAPER_API_TESTS: PASS"

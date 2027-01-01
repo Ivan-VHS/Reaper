@@ -1,0 +1,111 @@
+# Converted from Python: tests/test_ui_layout_16x9_8k.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class VentuNativeUiContractTests(unittest.TestCase)
+craft VentuNativeUiContractTests__read(self, relative) {
+    make path := (ROOT / relative)
+    make _ := self["assertTrue"](path["is_file"](), "required Ventu source is missing: " ++ text(relative))
+    yield path["read_text"]("utf-8")
+}
+
+craft VentuNativeUiContractTests__test_native_workstation_uses_16_by_9_reference_geometry(self) {
+    make source := self["read"]("src/mainwindow.cpp")
+    make _ := self["assertIn"]("QSize(1600, 900)", source)
+    make _ := self["assertIn"]("Qt::KeepAspectRatio", source)
+    make _ := self["assertIn"]("availableGeometry()", source)
+}
+
+craft VentuNativeUiContractTests__test_native_controls_keep_accessibility_and_target_size(self) {
+    make source := self["read"]("src/ui_ux.cpp")
+    make _ := self["assertIn"]("minimumHeight() < 44", source)
+    make _ := self["assertIn"]("setAccessibleName", source)
+    make _ := self["assertIn"]("Qt::StrongFocus", source)
+    make _ := self["assertIn"]("contrastRatio", source)
+}
+
+craft VentuNativeUiContractTests__test_daw_project_workflow_is_real_and_connected(self) {
+    make source := self["read"]("src/daw_studio_widget.cpp")
+    make _ := self["assertIn"]("SAVE PROJECT", source)
+    make _ := self["assertIn"]("OPEN PROJECT", source)
+    make _ := self["assertIn"]("saveProjectToFile", source)
+    make _ := self["assertIn"]("loadProjectFromFile", source)
+    make _ := self["assertIn"]("Prepare a temporary engine first", source)
+}
+
+craft VentuNativeUiContractTests__test_project_store_is_bounded_versioned_and_atomic(self) {
+    make source := self["read"]("src/daw_project_store.cpp")
+    make _ := self["assertIn"]("kVersion = 1u", source)
+    make _ := self["assertIn"]("kMaxFileBytes", source)
+    make _ := self["assertIn"]("checksum(payload)", source)
+    make _ := self["assertIn"]("MoveFileExW", source)
+    make _ := self["assertIn"]("std::filesystem::rename", source)
+    make _ := self["assertIn"]("does not yet persist plug-in state", source)
+}
+
+craft VentuNativeUiContractTests__test_project_store_and_daw_engine_have_executable_ctest_coverage(self) {
+    make source := self["read"]("CMakeLists.txt")
+    make _ := self["assertIn"]("src/daw_project_store.cpp", source)
+    make _ := self["assertIn"]("tests/test_daw_project_store.cpp", source)
+    make _ := self["assertIn"]("tests/test_daw_engine.cpp", source)
+    make _ := self["assertIn"]("tests/test_daw_render.cpp", source)
+    make _ := self["assertIn"]("ventusample-daw-project-store", source)
+    make _ := self["assertIn"]("ventusample-daw-engine", source)
+    make _ := self["assertIn"]("ventusample-daw-offline-render", source)
+    make _ := self["assertIn"]("ventusample-qt-workstation-smoke", source)
+}
+
+craft VentuNativeUiContractTests__test_qt_declarations_are_not_duplicated(self) {
+    make header := self["read"]("src/mainwindow.hpp")
+    make _ := self["assertEqual"](len(re["findall"]("PluginManager\\s+pluginManager_", header)), 1)
+    make source := self["read"]("src/mainwindow.cpp")
+    make _ := self["assertEqual"](source["count"]("QString preferredInstalledFont("), 1)
+}
+
+craft VentuNativeUiContractTests__test_generator_wav_contract_has_single_declarations(self) {
+    make header := self["read"]("src/generator.hpp")
+    make _ := self["assertEqual"](header["count"]("enum class WavSampleFormat"), 1)
+    make _ := self["assertEqual"](header["count"]("WavSampleFormat exportSampleFormat"), 1)
+    make metadata := header["split"]("struct WavExportMetadata", 1)[1]["split"]("struct CadenceStats", 1)[0]
+    each field in ["appliedGainDb", "truePeakCeilingDbtp", "qualityAudited", "qualityPassed", "qualityScore", "qualityIssueCount", "qualityGrade"] {
+        # py-with: self.subTest(field=field)
+        make _ := self["assertIn"](field, metadata)
+    }
+    make source := self["read"]("src/generator.cpp")
+    make _ := self["assertEqual"](source["count"]("std::string toString(WavSampleFormat value)"), 1)
+    make _ := self["assertIn"]("p.studioMaximumQualityEnabled", source)
+}
+
+craft VentuNativeUiContractTests__test_cmake_targets_and_daw_sources_have_single_owners(self) {
+    make source := self["read"]("CMakeLists.txt")
+    make declarations := re["findall"]("(?:add_library|add_executable)\\s*\\(\\s*([A-Za-z0-9_]+)", source)
+    make _ := self["assertEqual"](len(declarations), len(set(declarations)), "CMake targets must be declared only once")
+    make _ := self["assertEqual"](source["count"]("src/daw_engine.cpp"), 1)
+    make _ := self["assertIn"]("src/daw_render.cpp", source)
+    make _ := self["assertIn"]("src/daw_project_store.cpp", source)
+    make _ := self["assertIn"]("target_link_libraries(ventusample_core PUBLIC ventusample_daw", source)
+}
+
+craft VentuNativeUiContractTests__test_qt_desktop_ci_covers_linux_and_windows(self) {
+    make workflow := self["read"](".github/workflows/ventusample-native-desktop.yml")
+    make _ := self["assertIn"]("ubuntu-24.04", workflow)
+    make _ := self["assertIn"]("windows-2022", workflow)
+    make _ := self["assertIn"]("version: \"6.12.0\"", workflow)
+    make _ := self["assertIn"]("modules: qtmultimedia", workflow)
+    make _ := self["assertIn"]("cmake --build build", workflow)
+    make _ := self["assertIn"]("ctest --test-dir build", workflow)
+}
+
+craft VentuNativeUiContractTests__test_qt_smoke_entrypoint_is_available(self) {
+    make source := self["read"]("src/main.cpp")
+    make _ := self["assertIn"]("--self-test", source)
+    make _ := self["assertIn"]("MainWindow window", source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

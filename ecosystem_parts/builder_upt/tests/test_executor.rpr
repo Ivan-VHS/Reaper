@@ -1,0 +1,161 @@
+# Converted from Python: tests/test_executor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import pytest
+# py-import: from builder_upt.errors import BuildError, SafetyError
+# py-import: from builder_upt.models import BuildPlan, BuildStep
+# py-import: from builder_upt.executor import run_plan
+# py-import: from builder_upt.safety import validate_relative_artifact
+craft test_execution_requires_explicit_confirmation(tmp_path) {
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("version", [], "python", ["python", "--version"])])
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    # py-with: pytest.raises(SafetyError)
+    make _ := run_plan(plan, source, (tmp_path / "cache"), false)
+}
+
+craft test_execution_writes_receipt_to_external_cache(tmp_path) {
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("version", [], "python", ["python", "--version"])])
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make receipt := run_plan(plan, source, output, true)
+    # py-stmt: assert receipt['status'] == 'succeeded'
+    # py-stmt: assert (output / 'builder-upt-receipt.json').is_file()
+}
+
+craft test_expected_artifact_is_verified_by_sha256(tmp_path) {
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("make", [], "python", ["python", "-c", "from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(b'abc')", str(((tmp_path / "cache") / "sample.bin"))], ["sample.bin"])])
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make receipt := run_plan(plan, source, output, true)
+    # py-stmt: assert receipt['artifacts'][0]['status'] == 'verified'
+    # py-stmt: assert receipt['artifacts'][0]['digest'] == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+}
+
+craft test_missing_expected_artifact_fails(tmp_path) {
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("noop", [], "python", ["python", "-c", "print('done')"], ["missing.bin"])])
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    # py-with: pytest.raises(Exception, match='Expected artifact is missing')
+    make _ := run_plan(plan, source, (tmp_path / "cache"), true)
+}
+
+craft test_failed_build_writes_failure_receipt(tmp_path) {
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("fail", [], "python", ["python", "-c", "raise SystemExit(9)"])])
+    # py-with: pytest.raises(Exception, match='exit code 9')
+    make _ := run_plan(plan, source, output, true)
+    # py-import: import json
+    make receipt := json["loads"]((output / "builder-upt-receipt.json")["read_text"]("utf-8"))
+    # py-stmt: assert receipt['status'] == 'failed'
+    # py-stmt: assert receipt['steps'][0]['exit_code'] == 9
+}
+
+craft test_output_and_project_tokens_are_expanded(tmp_path) {
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make code := "from pathlib import Path; import sys; Path(sys.argv[1]).write_text(sys.argv[2])"
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("write", [], "python", ["python", "-c", code, "{output}/value.txt", "{project}"], ["value.txt"])])
+    make receipt := run_plan(plan, source, output, true)
+    # py-stmt: assert (output / 'value.txt').read_text(encoding='utf-8') == str(source.resolve())
+    # py-stmt: assert receipt['artifacts'][0]['status'] == 'verified'
+}
+
+craft test_default_cache_paths_do_not_collide_for_same_named_projects(tmp_path) {
+    # py-import: from builder_upt.executor import project_cache_path
+    make first := ((tmp_path / "one") / "same")
+    make second := ((tmp_path / "two") / "same")
+    make _ := first["mkdir"](true)
+    make _ := second["mkdir"](true)
+    # py-stmt: assert project_cache_path(first) != project_cache_path(second)
+}
+
+craft test_timeout_writes_receipt_and_stops_command(tmp_path) {
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("sleep", [], "python", ["python", "-c", "import time; time.sleep(5)"], 1)])
+    # py-with: pytest.raises(Exception, match='timed out')
+    make _ := run_plan(plan, source, output, true)
+    # py-import: import json
+    make receipt := json["loads"]((output / "builder-upt-receipt.json")["read_text"]("utf-8"))
+    # py-stmt: assert receipt['status'] == 'failed'
+    # py-stmt: assert receipt['steps'][0]['status'] == 'timeout'
+}
+
+craft test_streaming_build_logs_command_output(tmp_path) {
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make logged := []
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("say", [], "python", ["python", "-c", "print('live-output')"])])
+    make _ := run_plan(plan, source, output, true, logged["append"])
+    # py-stmt: assert 'live-output' in logged
+}
+
+craft test_concurrent_builds_cannot_share_the_same_output_cache(tmp_path, monkeypatch) {
+    # py-import: import threading
+    # py-import: import builder_upt.executor as executor
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("slow", [], "python", ["python", "--version"])])
+    make entered := threading["Event"]()
+    make release := threading["Event"]()
+    make first_errors := []
+    craft blocking_command() {
+        make _ := entered["set"]()
+        if (not release["wait"](5)) {
+            # py-stmt: raise AssertionError('test did not release the first build')
+        }
+        yield {"exit_code": 0, "duration_seconds": 0.01, "output_tail": "finished", "timed_out": false, "cancelled": false}
+    }
+
+    make _ := monkeypatch["setattr"](executor, "_run_streaming", blocking_command)
+    craft first_build() {
+        # py-try
+        make _ := executor["run_plan"](plan, source, output, true)
+        # py-except Exception
+        make _ := first_errors["append"](exc)
+    }
+
+    make worker := threading["Thread"](first_build, true)
+    make _ := worker["start"]()
+    # py-stmt: assert entered.wait(timeout=3)
+    # py-try
+    # py-with: pytest.raises(SafetyError, match='already locked')
+    make _ := executor["run_plan"](plan, source, output, true)
+    # py-finally
+    make _ := release["set"]()
+    make _ := worker["join"](5)
+    # py-stmt: assert not worker.is_alive()
+    # py-stmt: assert first_errors == []
+    # py-stmt: assert (output / 'builder-upt-receipt.json').is_file()
+}
+
+craft test_cancel_event_stops_command_and_writes_cancelled_receipt(tmp_path) {
+    # py-import: import json
+    # py-import: import threading
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make cancel_event := threading["Event"]()
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", [BuildStep("long-running", [], "python", ["python", "-c", "import time; print('ready', flush=True); time.sleep(30)"])])
+    craft cancel_after_start(line) {
+        if (line == "ready") {
+            make _ := cancel_event["set"]()
+        }
+    }
+
+    # py-with: pytest.raises(BuildError, match='cancelled')
+    make _ := run_plan(plan, source, output, true, cancel_after_start, cancel_event)
+    make receipt := json["loads"]((output / "builder-upt-receipt.json")["read_text"]("utf-8"))
+    # py-stmt: assert receipt['status'] == 'cancelled'
+    # py-stmt: assert receipt['steps'][0]['status'] == 'cancelled'
+}

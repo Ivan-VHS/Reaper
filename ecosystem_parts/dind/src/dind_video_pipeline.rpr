@@ -1,0 +1,138 @@
+# DIND Prompt-to-Video Pipeline.
+# Compiles a creative request into a dependency-ordered, provider-neutral job plan.
+
+import "dind_video_registry.rpr" as registry
+import "dind_video_jobs.rpr" as jobs
+import "dind_host_contract.rpr" as host
+
+export craft compile_prompt_to_video(request) {
+    make validation := registry["validate_request"](request)
+    when not validation[0] {
+        yield [false, validation[1], validation[2]]
+    }
+
+    vary planned_jobs := []
+    vary generation_job_ids := []
+    make preflight_job := jobs["make_preflight_job"](request)
+    change planned_jobs := push(planned_jobs, preflight_job)
+
+    when length(request["shot_plan"]) == 0 {
+        make video_job := jobs["make_prompt_video_job"](request, preflight_job["job_id"])
+        change planned_jobs := push(planned_jobs, video_job)
+        change generation_job_ids := push(generation_job_ids, video_job["job_id"])
+    }
+    otherwise {
+        vary shot_index := 0
+        each shot in request["shot_plan"] {
+            make video_job := jobs["make_shot_video_job"](request, shot, shot_index, preflight_job["job_id"])
+            change planned_jobs := push(planned_jobs, video_job)
+            change generation_job_ids := push(generation_job_ids, video_job["job_id"])
+            change shot_index := shot_index + 1
+        }
+    }
+
+    vary current_video_job_id := generation_job_ids[0]
+    when length(generation_job_ids) > 1 {
+        make assembly_job := jobs["make_assemble_job"](request, generation_job_ids)
+        change planned_jobs := push(planned_jobs, assembly_job)
+        change current_video_job_id := assembly_job["job_id"]
+    }
+
+    when request["consistency_check"] {
+        make consistency_job := jobs["make_consistency_job"](request, current_video_job_id)
+        change planned_jobs := push(planned_jobs, consistency_job)
+        when request["repair_flicker"] {
+            make repair_job := jobs["make_repair_job"](request, current_video_job_id, consistency_job["job_id"])
+            change planned_jobs := push(planned_jobs, repair_job)
+            change current_video_job_id := repair_job["job_id"]
+        }
+    }
+
+    when request["upscale"] {
+        make upscale_job := jobs["make_upscale_job"](request, current_video_job_id)
+        change planned_jobs := push(planned_jobs, upscale_job)
+        change current_video_job_id := upscale_job["job_id"]
+    }
+
+    make vfx_job := jobs["make_vfx_job"](request, current_video_job_id)
+    change planned_jobs := push(planned_jobs, vfx_job)
+    change current_video_job_id := vfx_job["job_id"]
+
+    make color_job := jobs["make_color_job"](request, current_video_job_id)
+    change planned_jobs := push(planned_jobs, color_job)
+    change current_video_job_id := color_job["job_id"]
+
+    vary audio_job_ids := []
+    vary caption_job_ids := []
+    when request["captions"] {
+        make caption_job := jobs["make_captions_job"](request, current_video_job_id)
+        change planned_jobs := push(planned_jobs, caption_job)
+        change caption_job_ids := push(caption_job_ids, caption_job["job_id"])
+    }
+    when request["audio_mode"] != "none" {
+        make audio_job := jobs["make_audio_job"](request, current_video_job_id)
+        change planned_jobs := push(planned_jobs, audio_job)
+        make audio_mix_job := jobs["make_audio_mix_job"](request, [audio_job["job_id"]])
+        change planned_jobs := push(planned_jobs, audio_mix_job)
+        change audio_job_ids := push(audio_job_ids, audio_mix_job["job_id"])
+    }
+
+    make master_job := jobs["make_master_job"](request, current_video_job_id, audio_job_ids, caption_job_ids)
+    change planned_jobs := push(planned_jobs, master_job)
+    make qc_job := jobs["make_qc_job"](request, master_job["job_id"])
+    change planned_jobs := push(planned_jobs, qc_job)
+
+    yield [true, "OK", {
+        "schema": "dind.generation_plan.v1",
+        "plan_id": request["project_id"] ++ "::" ++ request["request_id"],
+        "project_id": request["project_id"],
+        "request_id": request["request_id"],
+        "source_prompt": request["prompt"],
+        "mode": request["mode"],
+        "style_id": request["style_id"],
+        "state": "queued",
+        "jobs": planned_jobs,
+        "job_count": length(planned_jobs),
+        "generation_job_ids": generation_job_ids,
+        "master_job_id": master_job["job_id"],
+        "qc_job_id": qc_job["job_id"],
+        "requires_host_adapter": true,
+        "plan_is_not_execution": true,
+        "host_contract": host["host_contract"](),
+        "required_host_capabilities": host["required_host_capabilities"](),
+        "provider_policy": {
+            "provider_hint": request["provider_id"],
+            "model_hint": request["model_id"],
+            "credentials_in_source": false,
+            "runtime_discovery": true
+        }
+    }]
+}
+
+export craft make_dispatch_manifest(plan) {
+    assert(plan["schema"] == "dind.generation_plan.v1", "unsupported DIND generation plan")
+    yield {
+        "schema": "dind.host_dispatch.v1",
+        "plan_id": plan["plan_id"],
+        "project_id": plan["project_id"],
+        "jobs": plan["jobs"],
+        "required_host_capabilities": plan["required_host_capabilities"],
+        "provider_policy": plan["provider_policy"],
+        "dependency_policy": "do_not_run_before_dependencies_complete",
+        "completion_policy": "host_evidence_required"
+    }
+}
+
+export craft verify_host_evidence(response, expected_job) {
+    yield host["validate_host_evidence"](response, expected_job)
+}
+
+export craft execution_boundary() {
+    yield {
+        "reaper_role": "request_validation_prompt_compilation_job_graph_and_acceptance_rules",
+        "host_role": "provider_api_gpu_media_io_compositing_and_encoding_side_effects",
+        "reference_runtime_can_call_video_models": false,
+        "model_credentials_in_source": false,
+        "generated_media_claim_requires_host_evidence": true
+    }
+}

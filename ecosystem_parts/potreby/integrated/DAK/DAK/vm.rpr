@@ -1,0 +1,1170 @@
+# Converted from Python: integrated/DAK/DAK/vm.py
+# Target language: Reaper (.rpr)
+
+# Host-side QEMU and Android Emulator management for DAK.
+#
+# This module manages external emulator processes. It does not claim that the
+# experimental DAK kernel contains a hypervisor, process manager or driver stack.
+# All subprocess calls use argv arrays with shell execution disabled.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import datetime as dt
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import secrets
+# py-import: import shutil
+# py-import: import signal
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "dak.vm-profile.v1"
+make _NAME_RE := re["compile"]("^[a-z][a-z0-9-]{0,47}$")
+make _AVD_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9_. ()-]{0,63}$")
+make _SERIAL_RE := re["compile"]("^emulator-[1-9][0-9]{0,5}$")
+make _GUEST_OSES := ["linux", "windows", "bsd", "android", "other"]
+make _ARCHITECTURES := ["x86_64", "aarch64"]
+make _MIN_MEMORY_MB := 1024
+make _MIN_ANDROID_MEMORY_MB := 2048
+make _MAX_MEMORY_MB := 65536
+make _MIN_CPUS := 1
+make _MAX_CPUS := 32
+make _MIN_DISK_BYTES := (8 * (1024 ** 3))
+make _MAX_DISK_BYTES := (4 * (1024 ** 4))
+make _MAX_PROFILE_BYTES := (64 * 1024)
+# class VMManagerError(ValueError)
+# A validation, discovery or host-operation error safe to show to a user.
+craft _utc_now() {
+    yield dt["datetime"]["now"](dt["timezone"]["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft vm_store_root() {
+    make override := os["environ"]["get"]("DAK_VM_HOME")
+    if override {
+        yield Path(override)["expanduser"]()
+    }
+    if (os["name"] == "nt") {
+        vary base := os["environ"]["get"]("LOCALAPPDATA")
+        if base {
+            yield ((Path(base) / "DAK") / "VirtualMachines")
+        }
+        yield ((((Path["home"]() / "AppData") / "Local") / "DAK") / "VirtualMachines")
+    }
+    make state_home := os["environ"]["get"]("XDG_STATE_HOME")
+    vary base := pick(state_home, Path(state_home)["expanduser"](), ((Path["home"]() / ".local") / "state"))
+    yield ((base / "dak") / "virtual-machines")
+}
+
+craft _ensure_store(root) {
+    make store := (root or vm_store_root())["expanduser"]()
+    if store["is_symlink"]() {
+        # py-stmt: raise VMManagerError('VM store must not be a symbolic link.')
+    }
+    # py-try
+    make _ := store["mkdir"](true, true, 448)
+    # py-except OSError
+    # py-stmt: raise VMManagerError(f'Cannot create VM store {store}: {error}') from error
+    if (not store["is_dir"]()) {
+        # py-stmt: raise VMManagerError('VM store path is not a directory.')
+    }
+    yield store["resolve"]()
+}
+
+craft _safe_name(name) {
+    if ((not isinstance(name, str)) or (not _NAME_RE["fullmatch"](name))) {
+        # py-stmt: raise VMManagerError('VM name must match ^[a-z][a-z0-9-]{0,47}$.')
+    }
+    yield name
+}
+
+craft _safe_avd_name(name) {
+    if ((not isinstance(name, str)) or (not _AVD_RE["fullmatch"](name))) {
+        # py-stmt: raise VMManagerError('Invalid Android AVD name.')
+    }
+    yield name
+}
+
+craft _vm_directory(name) {
+    make safe_name := _safe_name(name)
+    make store := _ensure_store(root)
+    make directory := (store / safe_name)
+    if directory["is_symlink"]() {
+        # py-stmt: raise VMManagerError('VM directory must not be a symbolic link.')
+    }
+    if ((not directory["exists"]()) and create) {
+        make _ := directory["mkdir"](448)
+    }
+    if (not directory["is_dir"]()) {
+        # py-stmt: raise VMManagerError(f'VM does not exist: {safe_name}')
+    }
+    make resolved := directory["resolve"]()
+    # py-try
+    make _ := resolved["relative_to"](store)
+    # py-except ValueError
+    # py-stmt: raise VMManagerError('VM directory resolves outside the managed store.') from error
+    yield resolved
+}
+
+craft _atomic_json(path, payload) {
+    if path["is_symlink"]() {
+        # py-stmt: raise VMManagerError(f'Refusing to replace symbolic link: {path.name}')
+    }
+    make data := (json["dumps"](payload, false, true, 2, false) + "\n")["encode"]("utf-8")
+    vary descriptor := (-1)
+    vary temporary := nothing
+    # py-try
+    # py-assign: descriptor, temporary = tempfile.mkstemp(prefix='.dak-state-', dir=str(path.parent))
+    vary _tmp_assign := tempfile["mkstemp"](".dak-state-", str(path["parent"]))
+    change descriptor := _tmp_assign[0]
+    change temporary := _tmp_assign[1]
+    if (os["name"] != "nt") {
+        make _ := os["fchmod"](descriptor, 384)
+    }
+    # py-with: os.fdopen(descriptor, 'wb')
+    change descriptor := (-1)
+    make _ := output["write"](data)
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-except (OSError, TypeError, ValueError)
+    # py-stmt: raise VMManagerError(f'Cannot save VM state: {error}') from error
+    # py-finally
+    if (descriptor >= 0) {
+        make _ := os["close"](descriptor)
+    }
+    if temporary {
+        # py-try
+        make _ := os["unlink"](temporary)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _read_json(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise VMManagerError(f'Expected a regular state file: {path.name}')
+    }
+    # py-try
+    if (path["stat"]()["st_size"] > maximum) {
+        # py-stmt: raise VMManagerError(f'State file exceeds {maximum} bytes.')
+    }
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise VMManagerError(f'Cannot read state file {path.name}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise VMManagerError('State file must contain a JSON object.')
+    }
+    yield value
+}
+
+craft _validate_profile(profile, directory) {
+    if (profile["get"]("schema") != SCHEMA) {
+        # py-stmt: raise VMManagerError('Unsupported VM profile schema.')
+    }
+    make name := _safe_name(profile["get"]("name"))
+    if (directory["name"] != name) {
+        # py-stmt: raise VMManagerError('VM profile name does not match its managed directory.')
+    }
+    make guest_os := profile["get"]("guest_os")
+    make architecture := profile["get"]("architecture")
+    if ((not isinstance(guest_os, str)) or (not (guest_os in _GUEST_OSES))) {
+        # py-stmt: raise VMManagerError('Unsupported guest OS profile.')
+    }
+    if ((not isinstance(architecture, str)) or (not (architecture in _ARCHITECTURES))) {
+        # py-stmt: raise VMManagerError('Unsupported guest architecture.')
+    }
+    make memory := profile["get"]("memory_mb")
+    make cpus := profile["get"]("cpus")
+    make disk_bytes := profile["get"]("disk_size_bytes")
+    if ((type(memory) != int) or (memory < pick((guest_os == "android"), _MIN_ANDROID_MEMORY_MB, _MIN_MEMORY_MB)) or (memory > _MAX_MEMORY_MB)) {
+        # py-stmt: raise VMManagerError('VM memory is outside the supported range.')
+    }
+    if ((type(cpus) != int) or (not ((_MIN_CPUS <= cpus) and (cpus <= _MAX_CPUS)))) {
+        # py-stmt: raise VMManagerError('VM CPU count is outside the supported range.')
+    }
+    if ((type(disk_bytes) != int) or (not ((_MIN_DISK_BYTES <= disk_bytes) and (disk_bytes <= _MAX_DISK_BYTES)))) {
+        # py-stmt: raise VMManagerError('VM disk size is outside the supported range.')
+    }
+    if (profile["get"]("disk_format") != "qcow2") {
+        # py-stmt: raise VMManagerError('Only qcow2 system disks are supported by this VM manager.')
+    }
+    if (type(profile["get"]("network_enabled")) != bool) {
+        # py-stmt: raise VMManagerError('network_enabled must be a boolean.')
+    }
+    if (type(profile["get"]("installed")) != bool) {
+        # py-stmt: raise VMManagerError('installed must be a boolean.')
+    }
+    make disk_value := profile["get"]("disk_path")
+    if ((not isinstance(disk_value, str)) or (not disk_value["strip"]())) {
+        # py-stmt: raise VMManagerError('Managed VM disk path must be a non-empty string.')
+    }
+    make disk := Path(disk_value)["expanduser"]()
+    if (disk["is_symlink"]() or (not disk["is_file"]())) {
+        # py-stmt: raise VMManagerError('Managed VM disk is missing or is not a regular file.')
+    }
+    make resolved_disk := disk["resolve"]()
+    make expected_disk := (directory / "disk.qcow2")["resolve"]()
+    if (resolved_disk != expected_disk) {
+        # py-stmt: raise VMManagerError('VM disk path must resolve to the managed disk.qcow2 file.')
+    }
+    make created_at := profile["get"]("created_at")
+    if (not isinstance(created_at, str)) {
+        # py-stmt: raise VMManagerError('VM creation timestamp is missing.')
+    }
+    # py-try
+    make created := dt["datetime"]["fromisoformat"](created_at["replace"]("Z", "+00:00"))
+    if ((created["tzinfo"] == nothing) or (created["utcoffset"]() == nothing)) {
+        # py-stmt: raise ValueError('timestamp has no timezone')
+    }
+    # py-except ValueError
+    # py-stmt: raise VMManagerError('VM creation timestamp must be an ISO-8601 date-time with a timezone.') from error
+    yield profile
+}
+
+craft load_profile(name) {
+    make directory := _vm_directory(name, root)
+    make profile := _read_json((directory / "vm.json"))
+    yield [directory, _validate_profile(profile, directory)]
+}
+
+craft _find_program(names) {
+    each name in names {
+        make found := shutil["which"](name)
+        if found {
+            make candidate := Path(found)
+            if candidate["is_file"]() {
+                yield str(candidate["resolve"]())
+            }
+        }
+    }
+    yield nothing
+}
+
+craft _qemu_system(architecture) {
+    yield pick((architecture == "x86_64"), _find_program(["qemu-system-x86_64", "qemu-system-x86_64.exe"]), _find_program(["qemu-system-aarch64", "qemu-system-aarch64.exe"]))
+}
+
+craft _supported_accelerators(binary) {
+    # py-try
+    make result := subprocess["run"]([binary, "-accel", "help"], subprocess["DEVNULL"], true, true, 5, false, false)
+    # py-except (OSError, subprocess.SubprocessError)
+    yield ["tcg"]
+    make output := (((result["stdout"] or "") + "\n") + (result["stderr"] or ""))
+    make found := "{value for value in ('tcg', 'kvm', 'hvf', 'whpx') if re.search(f'\\\\b{value}\\\\b', output, re.IGNORECASE)}"
+    yield (found or ["tcg"])
+}
+
+craft _host_architecture() {
+    make value := platform["machine"]()["casefold"]()
+    if (value in ["amd64", "x86_64", "x64"]) {
+        yield "x86_64"
+    }
+    if (value in ["arm64", "aarch64"]) {
+        yield "aarch64"
+    }
+    yield value
+}
+
+craft _select_acceleration(requested, architecture, binary) {
+    make allowed := ["auto", "kvm", "hvf", "whpx", "tcg"]
+    if (not (requested in allowed)) {
+        # py-stmt: raise VMManagerError('Unknown QEMU accelerator.')
+    }
+    make supported := _supported_accelerators(binary)
+    make host_arch := _host_architecture()
+    make same_arch := (host_arch == architecture)
+    if (requested != "auto") {
+        if (not (requested in supported)) {
+            # py-stmt: raise VMManagerError(f'QEMU does not report support for the requested accelerator: {requested}.')
+        }
+        if ((requested != "tcg") and (not same_arch)) {
+            # py-stmt: raise VMManagerError('Hardware acceleration requires the guest architecture to match the host.')
+        }
+        if ((requested == "kvm") and (not ((platform["system"]() == "Linux") and os["access"]("/dev/kvm", bin_op("BitOr", os["R_OK"], os["W_OK"]))))) {
+            # py-stmt: raise VMManagerError('KVM requires accessible /dev/kvm on the Linux host.')
+        }
+        if ((requested == "hvf") and (platform["system"]() != "Darwin")) {
+            # py-stmt: raise VMManagerError('HVF is available only on macOS hosts.')
+        }
+        if ((requested == "whpx") and (platform["system"]() != "Windows")) {
+            # py-stmt: raise VMManagerError('WHPX is available only on Windows hosts.')
+        }
+        yield requested
+    }
+    if same_arch {
+        make system := platform["system"]()
+        make preferred := {"Linux": "kvm", "Darwin": "hvf", "Windows": "whpx"}["get"](system)
+        if (preferred and (preferred in supported)) {
+            if ((preferred != "kvm") or os["access"]("/dev/kvm", bin_op("BitOr", os["R_OK"], os["W_OK"]))) {
+                yield preferred
+            }
+        }
+    }
+    if ("tcg" in supported) {
+        yield "tcg"
+    }
+    # py-stmt: raise VMManagerError('No usable QEMU accelerator was detected.')
+}
+
+craft _regular_file(value, label) {
+    make path := Path(value)["expanduser"]()
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise VMManagerError(f'{label} must be an existing regular file, not a symbolic link.')
+    }
+    yield path["resolve"](true)
+}
+
+craft _qemu_value(path) {
+    yield str(path)["replace"](",", ",,")
+}
+
+craft build_qemu_plan(name) {
+    # py-assign: directory, profile = load_profile(name, root=root)
+    vary _tmp_assign := load_profile(name, root)
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make binary := _qemu_system(profile["architecture"])
+    if (not binary) {
+        make tool := pick((profile["architecture"] == "x86_64"), "qemu-system-x86_64", "qemu-system-aarch64")
+        # py-stmt: raise VMManagerError(f'{tool} was not found on PATH. Install QEMU for the host OS first.')
+    }
+    if (not (display in ["default", "none"])) {
+        # py-stmt: raise VMManagerError('Display must be default or none.')
+    }
+    if (bool(uefi_code) != bool(uefi_vars)) {
+        # py-stmt: raise VMManagerError('UEFI requires both a firmware code image and a writable variables template.')
+    }
+    make selected_accel := _select_acceleration(acceleration, profile["architecture"], binary)
+    make guest_arch := profile["architecture"]
+    make machine := pick((guest_arch == "x86_64"), "q35", "virt")
+    make block_device := "virtio-blk-pci"
+    make network_device := "virtio-net-pci"
+    make disk := Path(profile["disk_path"])
+    vary snapshot_overlay := nothing
+    vary active_disk := disk
+    if (not persistent) {
+        change snapshot_overlay := ((directory / "snapshots") / "run-" ++ text(secrets["token_hex"](8)) ++ ".qcow2")
+        change active_disk := snapshot_overlay
+    }
+    make argv := [binary, "-name", "DAK-VM-" ++ text(profile["name"]), "-machine", machine, "-accel", selected_accel, "-cpu", pick((selected_accel != "tcg"), "host", "max"), "-smp", "cpus=" ++ text(profile["cpus"]), "-m", text(profile["memory_mb"]) ++ "M", "-blockdev", json["dumps"]({"driver": "qcow2", "node-name": "dak-system", "file": {"driver": "file", "filename": str(active_disk)}}, false, [",", ":"]), "-device", text(block_device) ++ ",drive=dak-system", "-nic", pick(pick((network == nothing), profile["network_enabled"], network), "user,model=" ++ text(network_device), "none"), "-display", display, "-boot", pick(iso, "order=d,menu=on", "order=c")]
+    if iso {
+        vary media := _regular_file(iso, "Installation ISO")
+        make _ := argv["extend"](["-cdrom", str(media)])
+    } else {
+        vary media := nothing
+        if (not profile["installed"]) {
+            # py-stmt: raise VMManagerError('This VM has no installed guest OS yet. Start it once with --iso, install the OS, then run mark-installed.')
+        }
+    }
+    vary vars_destination := nothing
+    if (uefi_code and uefi_vars) {
+        vary code := _regular_file(uefi_code, "UEFI firmware code")
+        vary vars_template := _regular_file(uefi_vars, "UEFI variables template")
+        change vars_destination := (directory / "firmware-vars.fd")
+        if vars_destination["is_symlink"]() {
+            # py-stmt: raise VMManagerError('UEFI variables destination must not be a symbolic link.')
+        }
+        make _ := argv["extend"](["-drive", "if=pflash,format=raw,readonly=on,file=" ++ text(_qemu_value(code)), "-drive", "if=pflash,format=raw,file=" ++ text(_qemu_value(vars_destination))])
+    } else {
+        vary code := nothing
+        vary vars_template := nothing
+    }
+    if (display == "default") {
+        make _ := argv["extend"](["-device", "qemu-xhci", "-device", "usb-tablet"])
+    }
+    yield {"schema": "dak.vm-launch-plan.v1", "name": profile["name"], "guest_os": profile["guest_os"], "architecture": guest_arch, "binary": binary, "machine": machine, "acceleration": selected_accel, "memory_mb": profile["memory_mb"], "cpus": profile["cpus"], "disk_path": str(disk), "active_disk_path": str(active_disk), "snapshot_overlay_path": pick(snapshot_overlay, str(snapshot_overlay), nothing), "installation_iso": pick(media, str(media), nothing), "warnings": pick((not persistent), ["Disk writes use a temporary qcow2 overlay and are discarded when the VM stops."], []), "network_enabled": pick((network == nothing), profile["network_enabled"], network), "network_mode": pick(pick((network == nothing), profile["network_enabled"], network), "QEMU user-mode NAT only", "disabled"), "snapshot_mode": (not persistent), "uefi_code": pick(code, str(code), nothing), "uefi_variables_template": pick(vars_template, str(vars_template), nothing), "uefi_variables_destination": pick(vars_destination, str(vars_destination), nothing), "argv": argv, "shell": false, "execution_started": false}
+}
+
+craft create_vm(name) {
+    make safe_name := _safe_name(name)
+    if (not (guest_os in _GUEST_OSES)) {
+        # py-stmt: raise VMManagerError('guest_os must be linux, windows, bsd, android or other.')
+    }
+    if (not (architecture in _ARCHITECTURES)) {
+        # py-stmt: raise VMManagerError('architecture must be x86_64 or aarch64.')
+    }
+    if ((type(memory_mb) != int) or (memory_mb < pick((guest_os == "android"), _MIN_ANDROID_MEMORY_MB, _MIN_MEMORY_MB)) or (memory_mb > _MAX_MEMORY_MB)) {
+        # py-stmt: raise VMManagerError('Memory must be within the supported guest OS range.')
+    }
+    if ((type(cpus) != int) or (not ((_MIN_CPUS <= cpus) and (cpus <= _MAX_CPUS)))) {
+        # py-stmt: raise VMManagerError('CPU count must be between 1 and 32.')
+    }
+    if ((type(disk_gb) != int) or (not ((8 <= disk_gb) and (disk_gb <= 4096)))) {
+        # py-stmt: raise VMManagerError('Disk size must be between 8 and 4096 GiB.')
+    }
+    if (type(network_enabled) != bool) {
+        # py-stmt: raise VMManagerError('Network setting must be a boolean.')
+    }
+    make qemu_img := _find_program(["qemu-img", "qemu-img.exe"])
+    if (not qemu_img) {
+        # py-stmt: raise VMManagerError('qemu-img was not found on PATH. Install QEMU before creating a VM.')
+    }
+    make store := _ensure_store(root)
+    make directory := (store / safe_name)
+    if (directory["exists"]() or directory["is_symlink"]()) {
+        # py-stmt: raise VMManagerError(f'VM already exists: {safe_name}')
+    }
+    make _ := directory["mkdir"](448)
+    make disk := (directory / "disk.qcow2")
+    make command := [qemu_img, "create", "-f", "qcow2", str(disk), text(disk_gb) ++ "G"]
+    # py-try
+    make result := subprocess["run"](command, subprocess["DEVNULL"], true, true, 180, false, false)
+    if ((result["returncode"] != 0) or (not disk["is_file"]()) or disk["is_symlink"]()) {
+        make detail := (result["stderr"] or result["stdout"] or "qemu-img did not create a disk")["strip"]()
+        # py-stmt: raise VMManagerError(f'qcow2 disk creation failed: {detail[:1200]}')
+    }
+    make profile := {"schema": SCHEMA, "name": safe_name, "guest_os": guest_os, "architecture": architecture, "memory_mb": memory_mb, "cpus": cpus, "disk_path": str(disk["resolve"]()), "disk_format": "qcow2", "disk_size_bytes": (disk_gb * (1024 ** 3)), "network_enabled": network_enabled, "installed": false, "created_at": _utc_now()}
+    make _ := _validate_profile(profile, directory["resolve"]())
+    make _ := _atomic_json((directory / "vm.json"), profile)
+    # py-except Exception
+    # py-try
+    make _ := shutil["rmtree"](directory)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield {"created": true, "profile": profile, "disk_created": true, "disk_written_bytes": disk["stat"]()["st_size"]}
+}
+
+craft list_vms() {
+    make store := _ensure_store(root)
+    make machines := []
+    each directory in sorted(store["iterdir"](), "lambda item: item.name.casefold()") {
+        if (directory["is_symlink"]() or (not directory["is_dir"]()) or (not _NAME_RE["fullmatch"](directory["name"]))) {
+            continue
+        }
+        # py-try
+        # py-assign: _, profile = load_profile(directory.name, root=store)
+        vary _tmp_assign := load_profile(directory["name"], store)
+        make _ := _tmp_assign[0]
+        make profile := _tmp_assign[1]
+        make _ := machines["append"]({"name": profile["name"], "guest_os": profile["guest_os"], "architecture": profile["architecture"], "memory_mb": profile["memory_mb"], "cpus": profile["cpus"], "disk_size_bytes": profile["disk_size_bytes"], "installed": profile["installed"], "running": _vm_is_running(directory, profile)})
+        # py-except VMManagerError
+        make _ := machines["append"]({"name": directory["name"], "state": "invalid", "error": str(error)})
+        if (len(machines) >= 500) {
+            break
+        }
+    }
+    yield {"schema": "dak.vm-list.v1", "store": str(store), "machines": machines}
+}
+
+craft _process_info(pid) {
+    if (pid <= 0) {
+        yield nothing
+    }
+    make system := platform["system"]()
+    if (system == "Linux") {
+        make proc := (Path("/proc") / str(pid))
+        if (not proc["exists"]()) {
+            yield nothing
+        }
+        # py-try
+        make executable := str((proc / "exe")["resolve"](true))
+        make arguments := "[part.decode('utf-8', 'replace') for part in (proc / 'cmdline').read_bytes().split(b'\\x00') if part]"
+        yield {"executable": executable, "arguments": arguments, "command_line": " "["join"](arguments)}
+        # py-except (OSError, RuntimeError)
+        yield {"unknown": true}
+    }
+    if (system == "Windows") {
+        make powershell := _find_program(["powershell.exe", "pwsh.exe"])
+        if (not powershell) {
+            yield {"unknown": true}
+        }
+        make script := (("$p = Get-CimInstance Win32_Process -Filter 'ProcessId = " + str(pid)) + "'; if ($null -eq $p) { exit 3 }; $p | Select-Object -Property ExecutablePath,CommandLine | ConvertTo-Json -Compress")
+        # py-try
+        vary result := subprocess["run"]([powershell, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], subprocess["DEVNULL"], true, true, 8, false, false)
+        if (result["returncode"] == 3) {
+            yield nothing
+        }
+        if ((result["returncode"] != 0) or (not result["stdout"]["strip"]())) {
+            yield {"unknown": true}
+        }
+        make data := json["loads"](result["stdout"])
+        if (not isinstance(data, dict)) {
+            yield {"unknown": true}
+        }
+        yield {"executable": data["get"]("ExecutablePath", ""), "arguments": nothing, "command_line": data["get"]("CommandLine", "")}
+        # py-except (OSError, subprocess.SubprocessError, json.JSONDecodeError)
+        yield {"unknown": true}
+    }
+    make ps := _find_program(["ps"])
+    if (not ps) {
+        yield {"unknown": true}
+    }
+    # py-try
+    vary result := subprocess["run"]([ps, "-ww", "-p", str(pid), "-o", "command="], subprocess["DEVNULL"], true, true, 5, false, false)
+    make command_line := result["stdout"]["strip"]()
+    if (result["returncode"] != 0) {
+        # py-try
+        make _ := os["kill"](pid, 0)
+        # py-except ProcessLookupError
+        yield nothing
+        # py-except OSError
+        yield {"unknown": true}
+        yield {"unknown": true}
+    }
+    if (not command_line) {
+        yield {"unknown": true}
+    }
+    yield {"executable": "", "arguments": nothing, "command_line": command_line}
+    # py-except (OSError, subprocess.SubprocessError)
+    yield {"unknown": true}
+}
+
+craft _run_matches(info, run, profile) {
+    if (not info) {
+        yield false
+    }
+    make expected_exe := os["path"]["normcase"](str(Path(run["get"]("executable", ""))["resolve"]()))
+    make actual_exe := pick(info["get"]("executable"), os["path"]["normcase"](str(Path(info["get"]("executable", ""))["resolve"]())), "")
+    if (actual_exe and (actual_exe != expected_exe)) {
+        yield false
+    }
+    make command_line := info["get"]("command_line", "")
+    make arguments := info["get"]("arguments")
+    if isinstance(arguments, list) {
+        if (not ("-name" in arguments)) {
+            yield false
+        }
+        make position := arguments["index"]("-name")
+        if (((position + 1) >= len(arguments)) or (arguments[(position + 1)] != "DAK-VM-" ++ text(profile["name"]))) {
+            yield false
+        }
+        yield any("(profile['disk_path'] in argument for argument in arguments)")
+    }
+    vary normalized := command_line["casefold"]()["replace"]("/", "\\")
+    vary expected_disk := profile["disk_path"]["casefold"]()["replace"]("/", "\\")
+    while ("\\\\" in normalized) {
+        change normalized := normalized["replace"]("\\\\", "\\")
+    }
+    while ("\\\\" in expected_disk) {
+        change expected_disk := expected_disk["replace"]("\\\\", "\\")
+    }
+    yield ((expected_exe["casefold"]() in normalized) and ("DAK-VM-" ++ text(profile["name"])["casefold"]() in normalized) and (expected_disk in normalized))
+}
+
+craft _load_run_state(directory) {
+    make path := (directory / "run.json")
+    if ((not path["exists"]()) and (not path["is_symlink"]())) {
+        yield nothing
+    }
+    if path["is_symlink"]() {
+        # py-stmt: raise VMManagerError('VM run state must not be a symbolic link.')
+    }
+    yield _read_json(path)
+}
+
+craft _vm_is_running(directory, profile) {
+    make run := _load_run_state(directory)
+    if ((not run) or (type(run["get"]("pid")) != int)) {
+        yield false
+    }
+    make info := _process_info(run["pid"])
+    if (info == nothing) {
+        yield false
+    }
+    if info["get"]("unknown") {
+        yield true
+    }
+    yield _run_matches(info, run, profile)
+}
+
+craft _prepare_uefi_variables(plan, directory) {
+    make template_value := plan["get"]("uefi_variables_template")
+    make destination_value := plan["get"]("uefi_variables_destination")
+    if ((not template_value) or (not destination_value)) {
+        yield nothing
+    }
+    make template := _regular_file(template_value, "UEFI variables template")
+    make destination := Path(destination_value)
+    if destination["is_symlink"]() {
+        # py-stmt: raise VMManagerError('UEFI variables destination must not be a symbolic link.')
+    }
+    if destination["exists"]() {
+        if (not destination["is_file"]()) {
+            # py-stmt: raise VMManagerError('UEFI variables destination is not a regular file.')
+        }
+        yield nothing
+    }
+    make temporary := (directory / ".firmware-vars.tmp")
+    # py-try
+    make _ := shutil["copyfile"](template, temporary)
+    if (os["name"] != "nt") {
+        make _ := os["chmod"](temporary, 384)
+    }
+    make _ := os["replace"](temporary, destination)
+    # py-except OSError
+    # py-try
+    make _ := temporary["unlink"](true)
+    # py-except OSError
+    # pass
+    # py-stmt: raise VMManagerError(f'Cannot prepare private UEFI variables file: {error}') from error
+}
+
+craft _prepare_snapshot_overlay(plan, directory) {
+    make overlay_value := plan["get"]("snapshot_overlay_path")
+    if (not overlay_value) {
+        yield nothing
+    }
+    make overlay := Path(overlay_value)
+    # py-try
+    if overlay["parent"]["is_symlink"]() {
+        # py-stmt: raise VMManagerError('Snapshot overlay directory must not be a symbolic link.')
+    }
+    make _ := overlay["parent"]["mkdir"](448, true, true)
+    if (overlay["parent"]["resolve"]() != (directory / "snapshots")["resolve"]()) {
+        # py-stmt: raise VMManagerError('Snapshot overlay must use the managed snapshots directory.')
+    }
+    # py-except (OSError, ValueError)
+    # py-stmt: raise VMManagerError('Snapshot overlay must stay inside the VM directory.') from error
+    if (overlay["exists"]() or overlay["is_symlink"]()) {
+        # py-stmt: raise VMManagerError('Snapshot overlay path already exists; refusing to overwrite it.')
+    }
+    make qemu_img := _find_program(["qemu-img", "qemu-img.exe"])
+    if (not qemu_img) {
+        # py-stmt: raise VMManagerError('qemu-img is required to create the temporary snapshot overlay.')
+    }
+    make command := [qemu_img, "create", "-f", "qcow2", "-b", plan["disk_path"], "-F", "qcow2", str(overlay)]
+    # py-try
+    make result := subprocess["run"](command, subprocess["DEVNULL"], true, true, 180, false, false)
+    # py-except (OSError, subprocess.SubprocessError)
+    if (overlay["is_file"]() and (not overlay["is_symlink"]())) {
+        make _ := overlay["unlink"](true)
+    }
+    # py-stmt: raise VMManagerError(f'Cannot create QEMU snapshot overlay: {error}') from error
+    if ((result["returncode"] != 0) or overlay["is_symlink"]() or (not overlay["is_file"]())) {
+        make detail := (result["stderr"] or result["stdout"] or "qemu-img did not create the overlay")["strip"]()
+        if (overlay["is_file"]() and (not overlay["is_symlink"]())) {
+            make _ := overlay["unlink"](true)
+        }
+        # py-stmt: raise VMManagerError(f'Snapshot overlay creation failed: {detail[:1200]}')
+    }
+}
+
+craft _cleanup_run_artifacts(directory, run) {
+    make value := run["get"]("snapshot_overlay_path")
+    if (not value) {
+        yield nothing
+    }
+    if ((not isinstance(value, str)) or (not value)) {
+        # py-stmt: raise VMManagerError('Snapshot overlay state path must be a non-empty string.')
+    }
+    make overlay := Path(value)
+    if overlay["is_symlink"]() {
+        # py-stmt: raise VMManagerError('Refusing to remove a symbolic-link snapshot overlay.')
+    }
+    # py-try
+    make resolved := overlay["resolve"](false)
+    make expected_parent := (directory / "snapshots")["resolve"]()
+    if ((resolved["parent"] != expected_parent) or (not re["fullmatch"]("run-[0-9a-f]{16}\\.qcow2", resolved["name"]))) {
+        # py-stmt: raise ValueError('unexpected overlay location or filename')
+    }
+    # py-except (OSError, ValueError)
+    # py-stmt: raise VMManagerError('Snapshot overlay cleanup path is not a managed snapshot file.') from error
+    if resolved["exists"]() {
+        if (not resolved["is_file"]()) {
+            # py-stmt: raise VMManagerError('Snapshot overlay cleanup target is not a regular file.')
+        }
+        make _ := resolved["unlink"]()
+    }
+}
+
+craft start_vm(name) {
+    # py-assign: directory, profile = load_profile(name, root=options.get('root'))
+    vary _tmp_assign := load_profile(name, options["get"]("root"))
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make run_path := (directory / "run.json")
+    make prior := _load_run_state(directory)
+    if (prior and (type(prior["get"]("pid")) == int) and _vm_is_running(directory, profile)) {
+        # py-stmt: raise VMManagerError(f"VM is already running with PID {prior['pid']}.")
+    }
+    if (prior and (not run_path["is_symlink"]())) {
+        make _ := _cleanup_run_artifacts(directory, prior)
+        make _ := run_path["unlink"](true)
+    }
+    make network := options["get"]("network")
+    make plan := build_qemu_plan(name, options["get"]("iso"), network, bool(options["get"]("persistent", false)), options["get"]("acceleration", "auto"), options["get"]("uefi_code"), options["get"]("uefi_vars"), options["get"]("display", "default"), options["get"]("root"))
+    make _ := _prepare_snapshot_overlay(plan, directory)
+    # py-try
+    make _ := _prepare_uefi_variables(plan, directory)
+    make log_dir := (directory / "logs")
+    if log_dir["is_symlink"]() {
+        # py-stmt: raise VMManagerError('VM log directory must not be a symbolic link.')
+    }
+    make _ := log_dir["mkdir"](true, 448)
+    make log_path := (log_dir / "qemu.log")
+    if log_path["is_symlink"]() {
+        # py-stmt: raise VMManagerError('VM log file must not be a symbolic link.')
+    }
+    # py-with: log_path.open('ab')
+    make kwargs := {"stdin": subprocess["DEVNULL"], "stdout": log, "stderr": subprocess["STDOUT"], "close_fds": true, "shell": false}
+    if (os["name"] == "nt") {
+        # py-assign: kwargs['creationflags'] = getattr(subprocess, 'DETACHED_PROCESS', 8) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 512)
+        change _tmp_assign := bin_op("BitOr", getattr(subprocess, "DETACHED_PROCESS", 8), getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 512))
+    } else {
+        # py-assign: kwargs['start_new_session'] = True
+        change _tmp_assign := true
+    }
+    make process := subprocess["Popen"](plan["argv"])
+    # py-except (OSError, subprocess.SubprocessError, VMManagerError)
+    make _ := _cleanup_run_artifacts(directory, plan)
+    if isinstance(error, VMManagerError) {
+        # py-stmt: raise
+    }
+    # py-stmt: raise VMManagerError(f'QEMU failed to start: {error}') from error
+    make _ := time["sleep"](0.25)
+    if (process["poll"]() != nothing) {
+        make _ := _cleanup_run_artifacts(directory, plan)
+        # py-try
+        vary detail := log_path["read_text"]("utf-8", "replace")[slice_range((-2000), nothing)]
+        # py-except OSError
+        change detail := ""
+        # py-stmt: raise VMManagerError(f'QEMU exited during startup with code {process.returncode}. {detail}')
+    }
+    make run := {"schema": "dak.vm-run.v1", "name": profile["name"], "pid": process["pid"], "executable": plan["binary"], "disk_path": profile["disk_path"], "snapshot_overlay_path": plan["get"]("snapshot_overlay_path"), "started_at": _utc_now(), "log_path": str(log_path), "acceleration": plan["acceleration"]}
+    # py-try
+    make _ := _atomic_json(run_path, run)
+    # py-except Exception
+    # py-try
+    if (os["name"] == "nt") {
+        make taskkill := _find_program(["taskkill.exe"])
+        if taskkill {
+            make _ := subprocess["run"]([taskkill, "/PID", str(process["pid"]), "/T"], 10, false, false)
+        }
+    } else {
+        make _ := os["kill"](process["pid"], signal["SIGTERM"])
+    }
+    # py-except OSError
+    # pass
+    make _ := _cleanup_run_artifacts(directory, run)
+    # py-stmt: raise
+    yield {"started": true, "pid": process["pid"], "name": profile["name"], "plan": plan, "log_path": str(log_path)}
+}
+
+craft mark_installed(name) {
+    # py-assign: directory, profile = load_profile(name, root=root)
+    vary _tmp_assign := load_profile(name, root)
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    if _vm_is_running(directory, profile) {
+        # py-stmt: raise VMManagerError('Stop the VM before marking its guest installation complete.')
+    }
+    # py-assign: profile['installed'] = True
+    change _tmp_assign := true
+    make _ := _atomic_json((directory / "vm.json"), profile)
+    yield {"name": profile["name"], "installed": true}
+}
+
+craft stop_vm(name) {
+    # py-assign: directory, profile = load_profile(name, root=root)
+    vary _tmp_assign := load_profile(name, root)
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make run_path := (directory / "run.json")
+    make run := _load_run_state(directory)
+    if (not run) {
+        yield {"stopped": false, "state": "not-running", "name": profile["name"]}
+    }
+    make pid := run["get"]("pid")
+    if ((type(pid) != int) or (pid <= 0)) {
+        # py-stmt: raise VMManagerError('VM process state is malformed; refusing to signal a process.')
+    }
+    make info := _process_info(pid)
+    if (info == nothing) {
+        make _ := _cleanup_run_artifacts(directory, run)
+        make _ := run_path["unlink"](true)
+        yield {"stopped": false, "state": "stale-process-record-removed", "name": profile["name"]}
+    }
+    if info["get"]("unknown") {
+        # py-stmt: raise VMManagerError('Cannot verify process identity on this host; refusing to signal or remove snapshot files.')
+    }
+    if (not _run_matches(info, run, profile)) {
+        # py-stmt: raise VMManagerError('PID no longer identifies this exact DAK VM process; refusing to terminate it.')
+    }
+    if (os["name"] == "nt") {
+        make taskkill := _find_program(["taskkill.exe"])
+        if (not taskkill) {
+            # py-stmt: raise VMManagerError('taskkill.exe is unavailable; close the VM window manually.')
+        }
+        make result := subprocess["run"]([taskkill, "/PID", str(pid), "/T"], subprocess["DEVNULL"], true, true, 10, false, false)
+        if (result["returncode"] != 0) {
+            # py-stmt: raise VMManagerError(f'Windows could not stop the VM process: {(result.stderr or result.stdout).strip()[:800]}')
+        }
+    } else {
+        # py-try
+        make _ := os["kill"](pid, signal["SIGTERM"])
+        # py-except ProcessLookupError
+        # pass
+        # py-except OSError
+        # py-stmt: raise VMManagerError(f'Cannot signal VM process: {error}') from error
+    }
+    make deadline := (time["monotonic"]() + 8.0)
+    while (time["monotonic"]() < deadline) {
+        make current := _process_info(pid)
+        if (current == nothing) {
+            make _ := _cleanup_run_artifacts(directory, run)
+            make _ := run_path["unlink"](true)
+            yield {"stopped": true, "name": profile["name"], "pid": pid}
+        }
+        if current["get"]("unknown") {
+            make _ := time["sleep"](0.2)
+            continue
+        }
+        if (not _run_matches(current, run, profile)) {
+            make _ := _cleanup_run_artifacts(directory, run)
+            make _ := run_path["unlink"](true)
+            yield {"stopped": true, "name": profile["name"], "pid": pid}
+        }
+        make _ := time["sleep"](0.2)
+    }
+    # py-stmt: raise VMManagerError('Stop was requested, but QEMU is still present. Close the guest window or stop it from the host process manager.')
+}
+
+craft _android_cli_path() {
+    if (platform["system"]() == "Windows") {
+        yield nothing
+    }
+    yield _find_program(["android"])
+}
+
+craft _android_cli_arguments() {
+    make android := _android_cli_path()
+    if (not android) {
+        # py-stmt: raise VMManagerError('Android CLI is not available on this host.')
+    }
+    make arguments := [android]
+    make sdk := (os["environ"]["get"]("ANDROID_SDK_ROOT") or os["environ"]["get"]("ANDROID_HOME"))
+    if sdk {
+        make _ := arguments["append"]("--sdk=" ++ text(Path(sdk)["expanduser"]()))
+    }
+    make _ := arguments["append"]("--no-metrics")
+    yield arguments
+}
+
+craft _android_emulator_path() {
+    make candidates := []
+    each key in ["ANDROID_SDK_ROOT", "ANDROID_HOME"] {
+        make value := os["environ"]["get"](key)
+        if value {
+            make sdk := Path(value)["expanduser"]()
+            make _ := candidates["append"](((sdk / "emulator") / pick((os["name"] == "nt"), "emulator.exe", "emulator")))
+        }
+    }
+    make found := _find_program(["emulator.exe", "emulator"])
+    if found {
+        yield found
+    }
+    each candidate in candidates {
+        if (candidate["is_file"]() and (not candidate["is_symlink"]())) {
+            yield str(candidate["resolve"]())
+        }
+    }
+    yield nothing
+}
+
+craft _android_adb_path() {
+    make found := _find_program(["adb.exe", "adb"])
+    if found {
+        yield found
+    }
+    each key in ["ANDROID_SDK_ROOT", "ANDROID_HOME"] {
+        make value := os["environ"]["get"](key)
+        if value {
+            make candidate := ((Path(value)["expanduser"]() / "platform-tools") / pick((os["name"] == "nt"), "adb.exe", "adb"))
+            if (candidate["is_file"]() and (not candidate["is_symlink"]())) {
+                yield str(candidate["resolve"]())
+            }
+        }
+    }
+    yield nothing
+}
+
+craft _parse_android_cli_avds(output) {
+    make avds := []
+    each line in output["splitlines"]() {
+        make clean := re["sub"]("\\x1b\\[[0-9;]*m", "", line)["strip"]()
+        if ((not clean) or clean["casefold"]()["startswith"]("avd id")) {
+            continue
+        }
+        make fields := clean["split"]()
+        if (len(fields) < 4) {
+            continue
+        }
+        make has_api := any("(re.fullmatch('android-[A-Za-z0-9._-]+', field, re.IGNORECASE) for field in fields)")
+        make has_status := any("(field.casefold() in {'online', 'offline', 'running', 'stopped'} for field in fields)")
+        make candidate := fields[0]
+        if (has_api and has_status and _AVD_RE["fullmatch"](candidate) and (not (candidate in avds))) {
+            make _ := avds["append"](candidate)
+        }
+        if (len(avds) >= 200) {
+            break
+        }
+    }
+    yield avds
+}
+
+craft android_list_avds() {
+    make android := _android_cli_path()
+    if android {
+        make command := (_android_cli_arguments() + ["emulator", "list", "--long"])
+        # py-try
+        vary result := subprocess["run"](command, subprocess["DEVNULL"], true, true, 30, false, false)
+        # py-except (OSError, subprocess.SubprocessError)
+        change result := nothing
+        vary cli_error := str(error)
+        if ((result != nothing) and (result["returncode"] == 0)) {
+            vary avds := _parse_android_cli_avds(result["stdout"])
+            if avds {
+                yield {"schema": "dak.android-avd-list.v1", "backend": "android-cli", "android_cli": android, "avds": avds}
+            }
+        } else {
+            if (not _android_emulator_path()) {
+                # py-stmt: raise VMManagerError(f'Android CLI could not list AVDs: {cli_error}')
+            }
+        }
+    }
+    make emulator := _android_emulator_path()
+    if (not emulator) {
+        # py-stmt: raise VMManagerError('No Android AVD manager was found. Install Android CLI on Linux/macOS, or Android Studio SDK Emulator and set ANDROID_SDK_ROOT.')
+    }
+    # py-try
+    vary result := subprocess["run"]([emulator, "-list-avds"], subprocess["DEVNULL"], true, true, 20, false, false)
+    # py-except (OSError, subprocess.SubprocessError)
+    # py-stmt: raise VMManagerError(f'Cannot query Android AVDs: {error}') from error
+    if (result["returncode"] != 0) {
+        # py-stmt: raise VMManagerError(f'Android Emulator could not list AVDs: {(result.stderr or result.stdout).strip()[:1000]}')
+    }
+    vary avds := []
+    each line in result["stdout"]["splitlines"]() {
+        make value := line["strip"]()
+        if (value and _AVD_RE["fullmatch"](value) and (not (value in avds))) {
+            make _ := avds["append"](value)
+        }
+        if (len(avds) >= 200) {
+            break
+        }
+    }
+    yield {"schema": "dak.android-avd-list.v1", "backend": "sdk-emulator", "emulator": emulator, "avds": avds}
+}
+
+craft android_start(avd) {
+    make selected := _safe_avd_name(avd)
+    make listing := android_list_avds()
+    if (not (selected in listing["avds"])) {
+        # py-stmt: raise VMManagerError(f'Android AVD was not found: {selected}')
+    }
+    make store := _ensure_store()
+    make log_dir := (store / "android")
+    if log_dir["is_symlink"]() {
+        # py-stmt: raise VMManagerError('Android emulator log directory must not be a symbolic link.')
+    }
+    make _ := log_dir["mkdir"](true, 448)
+    make log_path := (log_dir / text(selected) ++ ".log")
+    if log_path["is_symlink"]() {
+        # py-stmt: raise VMManagerError('Android emulator log file must not be a symbolic link.')
+    }
+    make android := _android_cli_path()
+    if android {
+        vary argv := (_android_cli_arguments() + ["emulator", "start"])
+        if cold {
+            make _ := argv["append"]("--cold")
+        }
+        if headless {
+            make _ := argv["append"]("--headless")
+        }
+        make _ := argv["append"](selected)
+        # py-try
+        # py-with: log_path.open('a', encoding='utf-8')
+        vary kwargs := {"stdin": subprocess["DEVNULL"], "stdout": log, "stderr": subprocess["STDOUT"], "close_fds": true, "shell": false}
+        if (os["name"] == "nt") {
+            # py-assign: kwargs['creationflags'] = getattr(subprocess, 'DETACHED_PROCESS', 8) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 512)
+            vary _tmp_assign := bin_op("BitOr", getattr(subprocess, "DETACHED_PROCESS", 8), getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 512))
+        } else {
+            # py-assign: kwargs['start_new_session'] = True
+            vary _tmp_assign := true
+        }
+        vary process := subprocess["Popen"](argv)
+        # py-except OSError
+        # py-stmt: raise VMManagerError(f'Android CLI failed to launch AVD {selected}: {error}') from error
+        make _ := time["sleep"](0.25)
+        make return_code := process["poll"]()
+        if ((return_code != nothing) and (return_code != 0)) {
+            # py-try
+            vary detail := log_path["read_text"]("utf-8", "replace")[slice_range((-1600), nothing)]
+            # py-except OSError
+            change detail := ""
+            # py-stmt: raise VMManagerError(f'Android CLI could not start {selected}: {detail}')
+        }
+        yield {"started": true, "avd": selected, "backend": "android-cli", "pid": process["pid"], "headless": headless, "cold_boot": cold, "log_path": str(log_path), "boot_state": "Android CLI start command is running detached and will wait until the AVD is ready.", "networking": "uses the Android Emulator's AVD network configuration"}
+    }
+    make emulator := _android_emulator_path()
+    if (not emulator) {
+        # py-stmt: raise VMManagerError('Android Emulator was not found. Install Android Studio SDK Emulator and set ANDROID_SDK_ROOT.')
+    }
+    vary argv := [emulator, "-avd", selected, "-no-boot-anim"]
+    if cold {
+        make _ := argv["append"]("-no-snapshot")
+    }
+    if headless {
+        make _ := argv["append"]("-no-window")
+    }
+    # py-try
+    # py-with: log_path.open('ab')
+    vary kwargs := {"stdin": subprocess["DEVNULL"], "stdout": log, "stderr": subprocess["STDOUT"], "close_fds": true, "shell": false}
+    if (os["name"] == "nt") {
+        # py-assign: kwargs['creationflags'] = getattr(subprocess, 'DETACHED_PROCESS', 8) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 512)
+        vary _tmp_assign := bin_op("BitOr", getattr(subprocess, "DETACHED_PROCESS", 8), getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 512))
+    } else {
+        # py-assign: kwargs['start_new_session'] = True
+        vary _tmp_assign := true
+    }
+    vary process := subprocess["Popen"](argv)
+    # py-except OSError
+    # py-stmt: raise VMManagerError(f'Android Emulator failed to start: {error}') from error
+    make _ := time["sleep"](0.25)
+    if (process["poll"]() != nothing) {
+        # py-stmt: raise VMManagerError(f'Android Emulator exited during startup with code {process.returncode}. See {log_path}.')
+    }
+    yield {"started": true, "avd": selected, "backend": "sdk-emulator", "pid": process["pid"], "argv": argv, "headless": headless, "cold_boot": cold, "log_path": str(log_path), "boot_state": "Emulator process started; Android is still booting.", "networking": "uses the Android Emulator's AVD network configuration"}
+}
+
+craft android_stop(serial) {
+    if ((not isinstance(serial, str)) or (not _SERIAL_RE["fullmatch"](serial))) {
+        # py-stmt: raise VMManagerError('Android Emulator serial must look like emulator-5554.')
+    }
+    make android := _android_cli_path()
+    if android {
+        make command := (_android_cli_arguments() + ["emulator", "stop", serial])
+        # py-try
+        vary result := subprocess["run"](command, subprocess["DEVNULL"], true, true, 90, false, false)
+        # py-except (OSError, subprocess.SubprocessError)
+        # py-stmt: raise VMManagerError(f'Android CLI could not stop {serial}: {error}') from error
+        if (result["returncode"] != 0) {
+            # py-stmt: raise VMManagerError(f'Android CLI could not stop {serial}: {(result.stderr or result.stdout).strip()[:800]}')
+        }
+        yield {"stopped": true, "serial": serial, "backend": "android-cli"}
+    }
+    make adb := _android_adb_path()
+    if (not adb) {
+        # py-stmt: raise VMManagerError('adb was not found. Install Android SDK Platform Tools.')
+    }
+    # py-try
+    vary result := subprocess["run"]([adb, "-s", serial, "emu", "kill"], subprocess["DEVNULL"], true, true, 10, false, false)
+    # py-except (OSError, subprocess.SubprocessError)
+    # py-stmt: raise VMManagerError(f'Cannot stop Android Emulator {serial}: {error}') from error
+    if (result["returncode"] != 0) {
+        # py-stmt: raise VMManagerError(f'adb could not stop {serial}: {(result.stderr or result.stdout).strip()[:800]}')
+    }
+    yield {"stopped": true, "serial": serial, "backend": "adb"}
+}
+
+craft doctor() {
+    make report := {"schema": "dak.vm-doctor.v1", "host_os": platform["system"](), "host_architecture": _host_architecture(), "vm_store": str(vm_store_root()), "qemu_img": _find_program(["qemu-img", "qemu-img.exe"]), "qemu_system": {"x86_64": _qemu_system("x86_64"), "aarch64": _qemu_system("aarch64")}, "android_cli": _android_cli_path(), "android_emulator": _android_emulator_path(), "android_adb": _android_adb_path(), "hardware_acceleration_hint": {"Linux": "KVM requires accessible /dev/kvm and matching guest/host architecture.", "Windows": "WHPX must be enabled in Windows Features and supported by this QEMU build.", "Darwin": "HVF requires a supported macOS host and QEMU build."}["get"](platform["system"](), "QEMU TCG software emulation is the portable fallback."), "network_default": "disabled for QEMU virtual machines", "guest_images_downloaded": false, "host_packages_installed": false}
+    yield report
+}
+
+craft _emit(value) {
+    emit json["dumps"](value, false, 2, true)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("dak-vm", "Manage DAK host-side QEMU VMs and Android Emulator AVDs.")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("doctor", "inspect installed QEMU, Android SDK tools and host acceleration hints")
+    make _ := commands["add_parser"]("list", "list managed QEMU guest machines")
+    make create := commands["add_parser"]("create", "create a qcow2-backed virtual machine profile")
+    make _ := create["add_argument"]("name")
+    make _ := create["add_argument"]("--guest-os", sorted(_GUEST_OSES), "linux")
+    make _ := create["add_argument"]("--architecture", sorted(_ARCHITECTURES), "x86_64")
+    make _ := create["add_argument"]("--memory-mb", int, 4096)
+    make _ := create["add_argument"]("--cpus", int, 4)
+    make _ := create["add_argument"]("--disk-gb", int, 64)
+    make _ := create["add_argument"]("--network-enabled", "store_true", "make user-mode NAT the VM's saved network default")
+    craft add_launch_options(command) {
+        make _ := command["add_argument"]("name")
+        make _ := command["add_argument"]("--iso", "local installation ISO; never downloaded by DAK")
+        make network := command["add_mutually_exclusive_group"]()
+        make _ := network["add_argument"]("--network", "store_true", "enable QEMU user-mode NAT for this run")
+        make _ := network["add_argument"]("--no-network", "store_true", "disable guest networking for this run")
+        make _ := command["add_argument"]("--persistent", "store_true", "write guest changes to the qcow2 disk instead of a temporary snapshot")
+        make _ := command["add_argument"]("--acceleration", ["auto", "kvm", "hvf", "whpx", "tcg"], "auto")
+        make _ := command["add_argument"]("--uefi-code", "local OVMF/AAVMF firmware code image")
+        make _ := command["add_argument"]("--uefi-vars", "local writable firmware variables template; copied into the VM directory")
+        make _ := command["add_argument"]("--display", ["default", "none"], "default")
+    }
+
+    make plan := commands["add_parser"]("plan", "show the exact full-system QEMU argv without launching a guest")
+    make _ := add_launch_options(plan)
+    make start := commands["add_parser"]("start", "start a QEMU full-system guest in a detached host process")
+    make _ := add_launch_options(start)
+    make installed := commands["add_parser"]("mark-installed", "mark the guest OS as installed after completing its installer")
+    make _ := installed["add_argument"]("name")
+    make stop := commands["add_parser"]("stop", "stop a managed QEMU guest after verifying its process identity")
+    make _ := stop["add_argument"]("name")
+    make avds := commands["add_parser"]("android-list", "list Android Emulator virtual devices already installed on this host")
+    make android := commands["add_parser"]("android-start", "launch an existing Android Emulator AVD")
+    make _ := android["add_argument"]("--avd", true)
+    make _ := android["add_argument"]("--headless", "store_true")
+    make _ := android["add_argument"]("--cold", "store_true", "request a cold boot instead of loading the saved quick-boot snapshot")
+    make android_stop_parser := commands["add_parser"]("android-stop", "stop an Android Emulator through adb")
+    make _ := android_stop_parser["add_argument"]("--serial", true)
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "doctor") {
+        vary result := doctor()
+    } else {
+        if (args["command"] == "list") {
+            vary result := list_vms()
+        } else {
+            if (args["command"] == "create") {
+                vary result := create_vm(args["name"], args["guest_os"], args["architecture"], args["memory_mb"], args["cpus"], args["disk_gb"], args["network_enabled"])
+            } else {
+                if (args["command"] in ["plan", "start"]) {
+                    make network := pick(args["network"], true, pick(args["no_network"], false, nothing))
+                    make options := {"iso": args["iso"], "network": network, "persistent": args["persistent"], "acceleration": args["acceleration"], "uefi_code": args["uefi_code"], "uefi_vars": args["uefi_vars"], "display": args["display"]}
+                    vary result := pick((args["command"] == "plan"), build_qemu_plan(args["name"]), start_vm(args["name"]))
+                } else {
+                    if (args["command"] == "mark-installed") {
+                        vary result := mark_installed(args["name"])
+                    } else {
+                        if (args["command"] == "stop") {
+                            vary result := stop_vm(args["name"])
+                        } else {
+                            if (args["command"] == "android-list") {
+                                vary result := android_list_avds()
+                            } else {
+                                if (args["command"] == "android-start") {
+                                    vary result := android_start(args["avd"], args["headless"], args["cold"])
+                                } else {
+                                    if (args["command"] == "android-stop") {
+                                        vary result := android_stop(args["serial"])
+                                    } else {
+                                        # py-stmt: raise VMManagerError('Unsupported command.')
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make _ := _emit(result)
+    yield 0
+    # py-except (VMManagerError, OSError, subprocess.SubprocessError, ValueError)
+    emit "dak-vm: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

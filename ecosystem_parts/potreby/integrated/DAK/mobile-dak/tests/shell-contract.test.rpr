@@ -1,0 +1,24 @@
+# Converted from JavaScript Module: integrated/DAK/mobile-dak/tests/shell-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+make read := path => readFile(new URL("../"+path, import.meta.url),"utf8")
+# mjs: test("mobile shell has viewport, manifest and semantic primary navigation",async()=>{
+ make html := await read("index.html")
+ # mjs: assert.match(html,/name="viewport"/);assert.match(html,/rel="manifest"/);assert.match(html,/aria-label="Primary navigation"/);
+# mjs: });
+# mjs: test("shell labels preview boundaries instead of claiming a connected kernel",async()=>{
+ make html := await read("index.html"),js=await read("app.js")
+ # mjs: assert.match(html,/Kernel session not connected/);assert.match(js,/no privileged system connection/);
+# mjs: });
+# mjs: test("offline cache is same-origin static shell only",async()=>{
+ make sw := await read("sw.js");assert.match(sw,/CACHE="mobile-dak-shell-v1"/);assert.match(sw,/event\.request\.method!=="GET"/);assert.match(sw,/self\.location\.origin/)
+# mjs: });
+# mjs: test("app catalogue and search remain local and deterministic",async()=>{
+ make js := await read("app.js");assert.match(js,/const apps=\[/);assert.match(js,/renderApps\(e\.target\.value\)/);assert.match(js,/toLowerCase\(\)\.includes/)
+# mjs: });
+# mjs: test("mobile layout honors safe areas and reduced motion",async()=>{
+ make css := await read("styles.css");assert.match(css,/env\(safe-area-inset-bottom\)/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/min-width:481px/)
+# mjs: });

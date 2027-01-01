@@ -1,0 +1,22 @@
+# VentuSample Sonic Language v1 parser tests.
+import "../sonic_language.rpr" as sonic
+
+make catalog := sonic["sonic_language_catalog"]()
+assert(size(catalog) == 20, "Sonic v1 must expose exactly twenty descriptors")
+make checked := sonic["sonic_language_catalog_validate"]()
+assert(checked[0] == "OK" and checked[1] == 20, "catalog must validate")
+
+make parsed := sonic["sonic_language_parse_record"]("sl-001|Tongue Tongue Linguistic System|identity")
+assert(parsed[0] == "SONIC_DESCRIPTOR_V1", "exact descriptor must parse")
+assert(parsed[1] == "sl-001" and parsed[3] == "identity", "parsed descriptor fields must remain exact")
+
+make wrong_label := sonic["sonic_language_parse_record"]("sl-001|Tongue Tongue System|identity")
+assert(wrong_label[0] == "ERR" and wrong_label[1] == "VENTU-SONIC-0004", "unknown label synonym must not be guessed")
+make wrong_role := sonic["sonic_language_parse_record"]("sl-001|Tongue Tongue Linguistic System|medium")
+assert(wrong_role[0] == "ERR" and wrong_role[1] == "VENTU-SONIC-0005", "role mismatch must fail")
+make malformed := sonic["sonic_language_parse_record"]("sl-001|identity")
+assert(malformed[0] == "ERR" and malformed[1] == "VENTU-SONIC-0003", "malformed descriptor must fail")
+make duplicate := sonic["sonic_language_validate_set"]([["sl-001", "Tongue Tongue Linguistic System", "identity"], ["sl-001", "Tongue Tongue Linguistic System", "identity"]])
+assert(duplicate[0] == "ERR" and duplicate[1] == "VENTU-SONIC-0009", "duplicate identifier must fail")
+
+emit "VENTUSAMPLE_SONIC_LANGUAGE_OK"

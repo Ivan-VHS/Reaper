@@ -1,0 +1,78 @@
+# Converted from Python: integrated/DAK/tests/test_evidence_gateway.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak.ecosystem.evidence_gateway import EvidenceGateway, EvidenceGatewayError, SCHEMA
+# class EvidenceGatewayTests(unittest.TestCase)
+craft EvidenceGatewayTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.gateway = EvidenceGateway(Path(self.temp.name) / 'evidence')
+    change _tmp_assign := EvidenceGateway((Path(self["temp"]["name"]) / "evidence"))
+    # py-assign: self.envelope = {'schema': SCHEMA, 'event_id': 'kaskad-event-001', 'producer_id': 'kaskad', 'repository': 'Ivan-VHS/Kaskad', 'contract_id': 'kaskad.research-ledger.v1', 'commit_sha': 'a' * 40, 'artifact': {'path': 'research/ledger.json', 'sha256': 'b' * 64}, 'evidence_kind': 'research-evidence', 'created_at_utc': '2026-12-05T12:00:00Z', 'payload': {'schema': 'kaskad.research-ledger.v1', 'hypothesis_count': 2, 'evidence_count': 4}}
+    change _tmp_assign := {"schema": SCHEMA, "event_id": "kaskad-event-001", "producer_id": "kaskad", "repository": "Ivan-VHS/Kaskad", "contract_id": "kaskad.research-ledger.v1", "commit_sha": ("a" * 40), "artifact": {"path": "research/ledger.json", "sha256": ("b" * 64)}, "evidence_kind": "research-evidence", "created_at_utc": "2026-12-05T12:00:00Z", "payload": {"schema": "kaskad.research-ledger.v1", "hypothesis_count": 2, "evidence_count": 4}}
+}
+
+craft EvidenceGatewayTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft EvidenceGatewayTests__test_submit_is_idempotent_and_remains_unverified(self) {
+    make first := self["gateway"]["submit"](self["envelope"])
+    make second := self["gateway"]["submit"](self["envelope"])
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["trust_level"], "producer_asserted_unverified")
+    make _ := self["assertEqual"](first["signature_status"], "not_verified")
+    make _ := self["assertFalse"](first["authorizes_actions"])
+    make _ := self["assertEqual"](first["event_sha256"], self["gateway"]["get"]("kaskad-event-001")["event_sha256"])
+}
+
+craft EvidenceGatewayTests__test_event_id_conflict_and_unregistered_producer_are_rejected(self) {
+    make _ := self["gateway"]["submit"](self["envelope"])
+    make conflict := dict(self["envelope"])
+    # py-assign: conflict['payload'] = {'changed': True}
+    vary _tmp_assign := {"changed": true}
+    # py-with: self.assertRaisesRegex(EvidenceGatewayError, 'different evidence')
+    make _ := self["gateway"]["submit"](conflict)
+    make bad := dict(self["envelope"], "unknown")
+    # py-with: self.assertRaises(EvidenceGatewayError)
+    make _ := self["gateway"]["submit"](bad)
+}
+
+craft EvidenceGatewayTests__test_rejects_path_traversal_unknown_contract_and_credential_fields(self) {
+    vary bad := dict(self["envelope"], {"path": "../escape", "sha256": ("b" * 64)})
+    # py-with: self.assertRaises(EvidenceGatewayError)
+    make _ := self["gateway"]["submit"](bad)
+    change bad := dict(self["envelope"], "unknown.contract")
+    # py-with: self.assertRaises(EvidenceGatewayError)
+    make _ := self["gateway"]["submit"](bad)
+    change bad := dict(self["envelope"], {"api_key": "must-not-be-stored"})
+    # py-with: self.assertRaises(EvidenceGatewayError)
+    make _ := self["gateway"]["submit"](bad)
+}
+
+craft EvidenceGatewayTests__test_rejects_personal_identifiers_and_biometric_payloads(self) {
+    each _item in [["email", "person@example.test"], ["phone_number", "+1-555-0100"], ["patient_id", "subject-123"], ["genome_sequence", "ACGT"], ["date_of_birth", "1990-01-01"]] {
+        # py-with: self.subTest(field=field)
+        make bad := dict(self["envelope"], {text(field): value})
+        # py-with: self.assertRaises(EvidenceGatewayError)
+        make _ := self["gateway"]["submit"](bad)
+    }
+}
+
+craft EvidenceGatewayTests__test_query_and_hash_chain(self) {
+    make _ := self["gateway"]["submit"](self["envelope"])
+    make listed := self["gateway"]["list"]("kaskad", 10)
+    make _ := self["assertEqual"](len(listed), 1)
+    make _ := self["assertTrue"](self["gateway"]["verify_audit_chain"]()["valid"])
+    # py-with: self.gateway._connect()
+    make _ := db["execute"]("UPDATE evidence_audit SET envelope_sha256=? WHERE sequence=1", [("0" * 64)])
+    make _ := self["assertFalse"](self["gateway"]["verify_audit_chain"]()["valid"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

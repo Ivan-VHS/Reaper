@@ -1,0 +1,14 @@
+# Converted from Swift: source-portfolio/Pytyliki/native/embedded/Tests/RepoBridgeTests/RepoBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import PytylikiEmbeddedBridge
+
+# swift: final class RepoBridgeTests: XCTestCase {
+    craft testBoundedRangeAndSearch() {
+        # swift: XCTAssertTrue(PytylikiEmbeddedBridge.isValidRange(capacity: 64, offset: 8, length: 16))
+        # swift: XCTAssertFalse(PytylikiEmbeddedBridge.isValidRange(capacity: 64, offset: 63, length: 2))
+        # swift: XCTAssertEqual(PytylikiEmbeddedBridge.firstIndex(of: 23, in: [4, 8, 15, 16, 23]), 4)
+        # swift: XCTAssertNil(PytylikiEmbeddedBridge.firstIndex(of: 7, in: [4, 8, 15]))
+    }
+}

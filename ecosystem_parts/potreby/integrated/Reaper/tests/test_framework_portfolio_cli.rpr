@@ -1,0 +1,83 @@
+# Converted from Python: integrated/Reaper/tests/test_framework_portfolio_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from reaper.cli import main
+# class FrameworkPortfolioCliTests(unittest.TestCase)
+craft FrameworkPortfolioCliTests__run_cli(self) {
+    make stdout := io["StringIO"]()
+    make stderr := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr)
+    make code := main(list(arguments))
+    yield [code, stdout["getvalue"](), stderr["getvalue"]()]
+}
+
+craft FrameworkPortfolioCliTests__test_framework_list_reports_the_unified_catalogue(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--frameworks')
+    vary _tmp_assign := self["run_cli"]("--frameworks")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0, stderr)
+    make result := json["loads"](stdout)
+    make _ := self["assertEqual"](result["module_count"], 60)
+    make _ := self["assertEqual"](result["integration_surface_count"], 19)
+    make _ := self["assertEqual"](result["external_framework_count"], 20)
+    make _ := self["assertEqual"](result["total_discoverable_entries"], 99)
+}
+
+craft FrameworkPortfolioCliTests__test_framework_info_finds_a_new_module(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--framework-info', 'Vorke')
+    vary _tmp_assign := self["run_cli"]("--framework-info", "Vorke")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0, stderr)
+    make result := json["loads"](stdout)
+    make _ := self["assertEqual"](result["id"], "framework.vorke")
+    make _ := self["assertEqual"](result["record_type"], "framework")
+}
+
+craft FrameworkPortfolioCliTests__test_framework_info_finds_external_rforge_archetype(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--framework-info', 'Plague')
+    vary _tmp_assign := self["run_cli"]("--framework-info", "Plague")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0, stderr)
+    make result := json["loads"](stdout)
+    make _ := self["assertEqual"](result["record_type"], "adjacent_framework")
+    make _ := self["assertEqual"](result["collection_id"], "rforge")
+    make _ := self["assertEqual"](result["status"], "source_present_runtime_validation_pending")
+}
+
+craft FrameworkPortfolioCliTests__test_framework_search_includes_integration_surfaces(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--framework-search', 'federation')
+    vary _tmp_assign := self["run_cli"]("--framework-search", "federation")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0, stderr)
+    make result := json["loads"](stdout)
+    make _ := self["assertGreater"](result["count"], 0)
+    make _ := self["assertTrue"](any("(item['record_type'] == 'integration_surface' for item in result['results'])"))
+}
+
+craft FrameworkPortfolioCliTests__test_framework_info_reports_unknown_entries(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--framework-info', 'not-a-framework')
+    vary _tmp_assign := self["run_cli"]("--framework-info", "not-a-framework")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 1)
+    make _ := self["assertEqual"](stdout, "")
+    make _ := self["assertIn"]("framework not found", stderr)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

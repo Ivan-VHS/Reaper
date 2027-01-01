@@ -1,0 +1,134 @@
+# Converted from Python: integrated/Reaper/tests/test_semantic_obligations.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.semantic_obligations import FunctionEffects, MemoryRegion, OwnershipEvent, Resource, ResourceBudget, SemanticObligationContract, SemanticObligationError, TargetABI, analyze_semantic_obligations
+# class SemanticObligationsTests(unittest.TestCase)
+craft SemanticObligationsTests__contract(self) {
+    make values := {"target": TargetABI("x86_64-unknown-linux-gnu", 8, 8, "dabi64"), "granted_effects": ["file.read", "device.read"], "functions": [FunctionEffects(1, ["file.read"], ["file.read", "device.read"], [2]), FunctionEffects(2, ["device.read"], ["device.read", "file.read"], [1])], "regions": [MemoryRegion(0), MemoryRegion(1, 0)], "resources": [Resource(10, 0, "owned", true)], "ownership_events": [OwnershipEvent(10, "borrow_shared", 100, 1), OwnershipEvent(10, "read"), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "move")], "budget": ResourceBudget(100, 4096, 1000, 0, 90, 1024, 500, 0)}
+    make _ := values["update"](changes)
+    yield SemanticObligationContract()
+}
+
+craft SemanticObligationsTests__test_recursive_call_graph_reaches_deterministic_effect_fixed_point(self) {
+    make result := analyze_semantic_obligations(self["contract"]())
+    make _ := self["assertEqual"](result["inferred_effects"], [[1, ["device.read", "file.read"]], [2, ["device.read", "file.read"]]])
+    make _ := self["assertEqual"](result["required_effects"], ["device.read", "file.read"])
+}
+
+craft SemanticObligationsTests__test_transitive_effect_must_be_declared_by_each_caller(self) {
+    make contract := self["contract"]([FunctionEffects(1, [], [], [2]), FunctionEffects(2, ["device.read"], ["device.read"], [])])
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0005')
+    make _ := analyze_semantic_obligations(contract)
+}
+
+craft SemanticObligationsTests__test_effect_without_capability_grant_is_denied(self) {
+    make contract := self["contract"](["file.read"], [FunctionEffects(1, ["device.read"], ["device.read"], [])])
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0006')
+    make _ := analyze_semantic_obligations(contract)
+}
+
+craft SemanticObligationsTests__test_unknown_effect_and_unknown_callee_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0003')
+    make _ := analyze_semantic_obligations(self["contract"](["filesystem.admin"]))
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0004')
+    make _ := analyze_semantic_obligations(self["contract"]([FunctionEffects(1, [], [], [77])]))
+}
+
+craft SemanticObligationsTests__test_contract_collections_are_bounded_before_analysis(self) {
+    make function := FunctionEffects(1)
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'function count exceeds')
+    make _ := analyze_semantic_obligations(self["contract"](([function] * 4097)))
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'ownership event count exceeds')
+    make _ := analyze_semantic_obligations(self["contract"](([OwnershipEvent(10, "read")] * 4097)))
+}
+
+craft SemanticObligationsTests__test_budget_exact_boundary_passes_and_overrun_fails(self) {
+    make budget := ResourceBudget(10, 100, 50, 2, 10, 100, 50, 2)
+    make _ := analyze_semantic_obligations(self["contract"](budget))
+    make overrun := ResourceBudget(10, 100, 50, 2, 11, 100, 50, 2)
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0007')
+    make _ := analyze_semantic_obligations(self["contract"](overrun))
+}
+
+craft SemanticObligationsTests__test_dabi64_target_requires_its_declared_x86_64_pointer_layout(self) {
+    make bad_target := TargetABI("aarch64-unknown-linux-gnu", 8, 8, "dabi64")
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0002')
+    make _ := analyze_semantic_obligations(self["contract"](bad_target))
+    make malformed_size := TargetABI("x86_64-unknown-linux-gnu", 8.0, 8, "dabi64")
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0001')
+    make _ := analyze_semantic_obligations(self["contract"](malformed_size))
+}
+
+craft SemanticObligationsTests__test_shared_borrows_allow_reads_but_block_writes(self) {
+    make events := [OwnershipEvent(10, "borrow_shared", 100, 1), OwnershipEvent(10, "read"), OwnershipEvent(10, "write"), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "drop")]
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'write conflicts')
+    make _ := analyze_semantic_obligations(self["contract"](events))
+}
+
+craft SemanticObligationsTests__test_mutable_borrow_is_exclusive(self) {
+    make events := [OwnershipEvent(10, "borrow_mut", 100, 1), OwnershipEvent(10, "borrow_shared", 101, 1), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "drop")]
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'conflicts with an active mutable')
+    make _ := analyze_semantic_obligations(self["contract"](events))
+}
+
+craft SemanticObligationsTests__test_borrowed_access_obeys_shared_and_mutable_permissions(self) {
+    make valid := [OwnershipEvent(10, "borrow_shared", 100, 1), OwnershipEvent(10, "borrow_read", 100), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "borrow_mut", 101, 1), OwnershipEvent(10, "borrow_read", 101), OwnershipEvent(10, "borrow_write", 101), OwnershipEvent(10, "end_borrow", 101), OwnershipEvent(10, "drop")]
+    make _ := analyze_semantic_obligations(self["contract"](valid))
+    make invalid := [OwnershipEvent(10, "borrow_shared", 100, 1), OwnershipEvent(10, "borrow_write", 100), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "drop")]
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'requires an exclusive mutable')
+    make _ := analyze_semantic_obligations(self["contract"](invalid))
+}
+
+craft SemanticObligationsTests__test_malformed_target_and_ownership_operations_have_stable_errors(self) {
+    make malformed_size := TargetABI("x86_64-unknown-linux-gnu", 8.0, 8, "dabi64")
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0001')
+    make _ := analyze_semantic_obligations(self["contract"](malformed_size))
+    make malformed_operation := OwnershipEvent(10, ["read"])
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'RPR-SEM-0009')
+    make _ := analyze_semantic_obligations(self["contract"]([malformed_operation]))
+}
+
+craft SemanticObligationsTests__test_use_after_move_and_unbalanced_borrow_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'used after moved')
+    make _ := analyze_semantic_obligations(self["contract"]([OwnershipEvent(10, "move"), OwnershipEvent(10, "read")]))
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'is not ended')
+    make _ := analyze_semantic_obligations(self["contract"]([OwnershipEvent(10, "borrow_shared", 100, 1)]))
+}
+
+craft SemanticObligationsTests__test_borrowed_resources_cannot_be_moved_or_dropped(self) {
+    make contract := self["contract"]([Resource(10, 0, "borrowed", false)], [OwnershipEvent(10, "move")])
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'borrowed resource cannot be moved')
+    make _ := analyze_semantic_obligations(contract)
+}
+
+craft SemanticObligationsTests__test_shared_borrowed_resource_cannot_write_or_create_mutable_reborrow(self) {
+    each event in [OwnershipEvent(10, "write"), OwnershipEvent(10, "borrow_mut", 100, 1)] {
+        make contract := self["contract"]([Resource(10, 0, "borrowed", false, false)], [event])
+        # py-with: self.assertRaisesRegex(SemanticObligationError, 'shared borrowed resource')
+        make _ := analyze_semantic_obligations(contract)
+    }
+    make mutable_borrowed := self["contract"]([Resource(10, 0, "borrowed", false, true)], [OwnershipEvent(10, "borrow_mut", 101, 1), OwnershipEvent(10, "borrow_write", 101), OwnershipEvent(10, "end_borrow", 101)])
+    make _ := analyze_semantic_obligations(mutable_borrowed)
+}
+
+craft SemanticObligationsTests__test_borrow_scope_must_be_nested_and_owned_resources_must_be_consumed(self) {
+    make wrong_scope := self["contract"]([OwnershipEvent(10, "borrow_shared", 100, 2), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "drop")])
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'nested inside')
+    make _ := analyze_semantic_obligations(wrong_scope)
+    make unconsumed := self["contract"]([OwnershipEvent(10, "read")])
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'must be moved or dropped')
+    make _ := analyze_semantic_obligations(unconsumed)
+}
+
+craft SemanticObligationsTests__test_region_cycles_and_duplicate_borrow_ids_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'cycle')
+    make _ := analyze_semantic_obligations(self["contract"]([MemoryRegion(0, 1), MemoryRegion(1, 0)]))
+    # py-with: self.assertRaisesRegex(SemanticObligationError, 'never be reused')
+    make _ := analyze_semantic_obligations(self["contract"]([OwnershipEvent(10, "borrow_shared", 100, 1), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "borrow_shared", 100, 1), OwnershipEvent(10, "end_borrow", 100), OwnershipEvent(10, "drop")]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

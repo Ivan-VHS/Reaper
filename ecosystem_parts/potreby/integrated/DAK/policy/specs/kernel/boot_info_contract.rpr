@@ -1,0 +1,158 @@
+# Executable Reaper contract tests for the DAK boot-info v1 decoded record.
+import "boot_info.rpr" as boot_info
+
+make valid_regions := [
+    [4096, 651264, 1, 0],
+    [1048576, 7340032, 2, 0],
+    [3758096384, 65536, 5, 0]
+]
+make valid_info := [
+    88, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+
+assert(boot_info["validation_status"](valid_info, valid_regions) == "ok",
+       "valid v1 handoff is accepted")
+assert(boot_info["range_end"](18446744073709551600, 32) == -1,
+       "unsigned 64-bit range overflow is rejected")
+assert(boot_info["range_end"](4096, 0) == -1,
+       "zero-length ranges are rejected")
+
+make extended_info := [
+    104, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](extended_info, valid_regions) == "ok",
+       "v1 accepts an appended compatible record extension")
+
+make short_info := [
+    87, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](short_info, valid_regions) == "unsupported-version",
+       "short v1 record is rejected")
+
+make future_version := [
+    88, 2, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](future_version, valid_regions) == "unsupported-version",
+       "unknown ABI version is rejected")
+
+make reserved_nonzero := [
+    88, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 1
+]
+assert(boot_info["validation_status"](reserved_nonzero, valid_regions) == "invalid-reserved-fields",
+       "reserved v1 fields must be zero")
+
+make wrong_count := [
+    88, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    2, 0
+]
+assert(boot_info["validation_status"](wrong_count, valid_regions) == "invalid-memory-map",
+       "declared memory-map count must match the supplied entries")
+
+make kernel_overflow := [
+    88, 1, 0,
+    18446744073709551600, 32,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](kernel_overflow, valid_regions) == "invalid-kernel-range",
+       "overflowing kernel range is rejected")
+
+make half_initramfs := [
+    88, 1, 0,
+    1048576, 1048576,
+    0, 4096,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](half_initramfs, valid_regions) == "invalid-initramfs-range",
+       "half-specified initramfs is rejected")
+
+make overlapping_images := [
+    88, 1, 0,
+    1048576, 1048576,
+    1572864, 1048576,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](overlapping_images, valid_regions) == "overlapping-images",
+       "kernel and initramfs cannot overlap")
+
+make unsorted_regions := [
+    [1048576, 7340032, 2, 0],
+    [4096, 651264, 1, 0],
+    [3758096384, 65536, 5, 0]
+]
+assert(boot_info["validation_status"](valid_info, unsorted_regions) == "invalid-memory-map",
+       "unsorted memory-map entries are rejected")
+
+make kernel_not_reserved_regions := [
+    [4096, 651264, 1, 0],
+    [1048576, 7340032, 1, 0],
+    [3758096384, 65536, 5, 0]
+]
+assert(boot_info["validation_status"](valid_info, kernel_not_reserved_regions) == "kernel-not-reserved",
+       "kernel image must be covered by reserved memory")
+
+make unreserved_initramfs := [
+    88, 1, 0,
+    1048576, 1048576,
+    8454144, 4096,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(boot_info["validation_status"](unreserved_initramfs, valid_regions) == "initramfs-not-reserved",
+       "initramfs image must be covered by reserved memory")
+
+make invalid_framebuffer_pitch := [
+    88, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    3758096384, 16000, 80, 100, 100, 16,
+    3, 0
+]
+assert(boot_info["validation_status"](invalid_framebuffer_pitch, valid_regions) == "invalid-framebuffer",
+       "framebuffer pitch must cover every pixel row")
+
+make framebuffer_outside_mmio := [
+    88, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    3758227456, 16000, 80, 100, 160, 16,
+    3, 0
+]
+assert(boot_info["validation_status"](framebuffer_outside_mmio, valid_regions) == "framebuffer-not-mmio",
+       "framebuffer range must be covered by MMIO memory")
+
+make overflowing_region := [
+    [4096, 651264, 1, 0],
+    [1048576, 7340032, 2, 0],
+    [18446744073709551600, 32, 5, 0]
+]
+assert(not boot_info["memory_map_valid"](overflowing_region),
+       "overflowing memory-map range is rejected")
+
+emit "DAK_REAPER_BOOT_INFO_V1_CONTRACT:PASS"

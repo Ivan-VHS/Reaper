@@ -1,0 +1,85 @@
+import "animation_panel.rpr" as animation
+
+# Native GUI command registry. Every clickable node must resolve here.
+export craft native_action_catalog() {
+    yield [
+        ["native.window.close", "window", "Close the DIND native window"],
+        ["project.new", "project", "Create a new DIND project"],
+        ["project.open", "project", "Open a saved project"],
+        ["project.save", "project", "Save the current project"],
+        ["edit.undo", "edit", "Undo the last operation"],
+        ["edit.redo", "edit", "Redo the last operation"],
+        ["render.enqueue", "render", "Open render queue and validate output"],
+        ["workspace.edit", "workspace", "Switch to Edit workspace"],
+        ["workspace.animate", "workspace", "Switch to Animate workspace"],
+        ["workspace.generate", "workspace", "Switch to Generate workspace"],
+        ["workspace.composite", "workspace", "Switch to Composite workspace"],
+        ["workspace.deliver", "workspace", "Switch to Deliver workspace"],
+        ["media.search", "media", "Search imported media"],
+        ["media.select", "media", "Select a project media item"],
+        ["timeline.play", "timeline", "Toggle timeline playback"],
+        ["timeline.zoom_fit", "timeline", "Fit timeline range"],
+        ["timeline.split", "timeline", "Split selected clip at playhead"],
+        ["timeline.switch_lanes", "timeline", "Switch video, animation, audio and effects lanes"],
+        ["animation.add_keyframe", "animation", "Create a keyframe"],
+        ["generation.focus_prompt", "generation", "Focus shot prompt editor"],
+        ["generation.submit", "generation", "Submit a qualified generation request"],
+        ["inspector.transform", "inspector", "Show transform inspector"],
+        ["inspector.switch_section", "inspector", "Switch inspector property section"],
+        ["workstation.keyframe.add", "workstation", "Add or update a Genga keyframe at the playhead"],
+        ["workstation.frame.previous", "workstation", "Move to previous frame"],
+        ["workstation.frame.next", "workstation", "Move to next frame"],
+        ["workstation.timeline.scrub", "workstation", "Scrub to an integer frame"],
+        ["workstation.split.toggle", "workstation", "Toggle A/B difference view"],
+        ["workstation.onion.toggle", "workstation", "Toggle onion skin reference"],
+        ["workstation.wire.toggle", "workstation", "Toggle 3D wireframe cage"],
+        ["workstation.snapshot.commit", "workstation", "Commit a versioned workstation snapshot"],
+        ["workstation.snapshot.restore", "workstation", "Restore a named workstation snapshot"],
+        ["workstation.rollback.8", "workstation", "Rollback the playhead by eight frames"],
+        ["workstation.command.open", "workstation", "Open the command palette"],
+        ["workstation.layer.monolith", "workstation", "Toggle sovereign monolith layer"],
+        ["workstation.layer.genga", "workstation", "Toggle Genga keyframe layer"],
+        ["workstation.layer.doga", "workstation", "Toggle AI inbetween layer"],
+        ["workstation.layer.glint", "workstation", "Toggle specular glint layer"],
+        ["workstation.layer.vhs", "workstation", "Toggle VHS scanline layer"],
+        ["workstation.prompt.edit", "workstation", "Edit the prompt anchor"],
+        ["workstation.theme.select", "workstation", "Select a workstation theme"],
+        ["workstation.parameter.change", "workstation", "Change a bounded workstation parameter"],
+        ["workstation.bus.kick", "workstation", "Toggle kick stem bus"],
+        ["workstation.bus.brass", "workstation", "Toggle brass stem bus"],
+        ["workstation.bus.vox", "workstation", "Toggle vocal stem bus"],
+        ["workstation.export.exr", "codec-encode", "Create an OpenEXR export request"],
+        ["workstation.export.prores", "codec-encode", "Create a ProRes 4444 export request"],
+        ["workstation.undo", "workstation", "Undo the most recent workstation edit"],
+        ["workstation.redo", "workstation", "Redo the most recent workstation edit"]
+    ]
+}
+
+export craft native_action_known(action_id) {
+    when animation.animation_action_known(action_id) or
+         animation.animation_menu_action_known(action_id) { yield true }
+    each action in native_action_catalog() {
+        when action[0] == action_id { yield true }
+    }
+    yield false
+}
+
+export craft native_action_requires_confirmation(action_id) {
+    yield action_id == "project.open" or action_id == "project.save" or
+          action_id == "render.enqueue" or action_id == "generation.submit" or
+          animation.animation_action_confirmation_required(action_id)
+}
+
+export craft native_action_is_host_effect(action_id) {
+    yield action_id == "native.window.close" or action_id == "project.open" or
+          action_id == "project.save" or action_id == "render.enqueue" or
+          action_id == "generation.submit" or animation.animation_action_known(action_id)
+}
+
+export craft native_action_catalog_valid() {
+    each action in native_action_catalog() {
+        when kind(action) != "list" or size(action) != 3 { yield false }
+        when not native_action_known(action[0]) { yield false }
+    }
+    yield animation.animation_panel_valid()
+}

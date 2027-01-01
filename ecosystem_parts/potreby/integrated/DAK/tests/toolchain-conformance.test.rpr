@@ -1,0 +1,41 @@
+# Converted from JavaScript Module: integrated/DAK/tests/toolchain-conformance.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { validateToolchainManifest } from "../tools/validate_toolchain_conformance.mjs";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make manifest := JSON.parse(readFileSync(path.join(root, "federation/toolchain-conformance.v1.json"), "utf8"))
+
+# mjs: test("candidate upstream references are complete and immutable", () => {
+  make result := validateToolchainManifest(manifest)
+  # mjs: assert.equal(result.ok, true, result.errors.join("\n"));
+# mjs: });
+
+# mjs: test("SYSV64 cannot be silently treated as DABI64", () => {
+  make altered := structuredClone(manifest)
+  # mjs: altered.abi_boundary.direct_object_load_allowed = true;
+  # mjs: assert.ok(validateToolchainManifest(altered).errors.some((message) => message.includes("ABI boundary")));
+# mjs: });
+
+# mjs: test("Reaper plans and target profiles never grant device capabilities", () => {
+  make altered := structuredClone(manifest)
+  # mjs: altered.authority.plan_ir_grants_capabilities = true;
+  # mjs: assert.ok(validateToolchainManifest(altered).errors.some((message) => message.includes("capability authority")));
+# mjs: });
+
+# mjs: test("Repository OS keeps engineering and package repositories distinct", () => {
+  make altered := structuredClone(manifest)
+  # mjs: altered.repository_os.engineering_repository_is_package_repository = true;
+  # mjs: assert.ok(validateToolchainManifest(altered).errors.some((message) => message.includes("Repository OS lifecycle")));
+# mjs: });
+
+# mjs: test("upstream contracts remain candidates until their mainline revisions are pinned", () => {
+  make altered := structuredClone(manifest)
+  # mjs: altered.candidate_upstream[0].status = "adopted";
+  # mjs: assert.ok(validateToolchainManifest(altered).errors.some((message) => message.includes("incorrectly marked adopted")));
+# mjs: });

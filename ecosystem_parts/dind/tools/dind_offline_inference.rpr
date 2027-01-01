@@ -1,0 +1,826 @@
+# Converted from Python: tools/dind_offline_inference.py
+# Target language: Reaper (.rpr)
+
+# Strictly offline DIND frame inference through the installed Reaper ImageForge runtime.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import contextlib
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import socket
+# py-import: import sys
+# py-import: import struct
+# py-import: import zlib
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any, Callable
+# class OfflineInferenceError(RuntimeError)
+# A local input, model, inference or output integrity error.
+make SUPPORTED_TASKS := ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"]
+make FORBIDDEN_FIELDS := ["api_key", "apikey", "authorization", "bearer_token", "access_token", "captcha_token", "base_url", "remote_url", "endpoint", "cloud_provider", "telemetry_url"]
+# class LocalModel
+# py-ann: model_id: str
+# py-ann: path: Path
+# py-ann: tasks: tuple[str, ...]
+craft LocalModel__supports(self, task) {
+    yield (task in self["tasks"])
+}
+
+craft set_offline_environment() {
+    # Disable Hub/model telemetry and all automatic online fallbacks.
+    each _item in {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "DIFFUSERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "WANDB_DISABLED": "true", "COMET_DISABLE_AUTO_LOGGING": "1", "NO_ALBUMENTATIONS_UPDATE": "1", "DISABLE_TELEMETRY": "1"}["items"]() {
+        # py-assign: os.environ[key] = value
+        vary _tmp_assign := value
+    }
+}
+
+# @contextlib.contextmanager
+craft block_network() {
+    # Reject TCP and DNS while inference runs; local filesystem/Unix sockets remain available.
+    make original_connect := socket["socket"]["connect"]
+    make original_connect_ex := socket["socket"]["connect_ex"]
+    make original_sendto := socket["socket"]["sendto"]
+    make original_getaddrinfo := socket["getaddrinfo"]
+    craft deny_connect(sock, address) {
+        if (sock["family"] in [socket["AF_INET"], socket["AF_INET6"]]) {
+            # py-stmt: raise OfflineInferenceError('Offline policy blocked a TCP network connection.')
+        }
+        yield original_connect(sock, address)
+    }
+
+    craft deny_connect_ex(sock, address) {
+        if (sock["family"] in [socket["AF_INET"], socket["AF_INET6"]]) {
+            # py-stmt: raise OfflineInferenceError('Offline policy blocked a TCP network connection.')
+        }
+        yield original_connect_ex(sock, address)
+    }
+
+    craft deny_sendto(sock, data, address) {
+        if (sock["family"] in [socket["AF_INET"], socket["AF_INET6"]]) {
+            # py-stmt: raise OfflineInferenceError('Offline policy blocked a UDP network send.')
+        }
+        yield original_sendto(sock, data, address)
+    }
+
+    craft deny_dns() {
+        # py-stmt: raise OfflineInferenceError('Offline policy blocked DNS resolution.')
+    }
+
+    # py-assign: socket.socket.connect = deny_connect
+    vary _tmp_assign := deny_connect
+    # py-assign: socket.socket.connect_ex = deny_connect_ex
+    change _tmp_assign := deny_connect_ex
+    # py-assign: socket.socket.sendto = deny_sendto
+    change _tmp_assign := deny_sendto
+    # py-assign: socket.getaddrinfo = deny_dns
+    change _tmp_assign := deny_dns
+    # py-try
+    make _ := "(yield)"
+    # py-finally
+    # py-assign: socket.socket.connect = original_connect
+    change _tmp_assign := original_connect
+    # py-assign: socket.socket.connect_ex = original_connect_ex
+    change _tmp_assign := original_connect_ex
+    # py-assign: socket.socket.sendto = original_sendto
+    change _tmp_assign := original_sendto
+    # py-assign: socket.getaddrinfo = original_getaddrinfo
+    change _tmp_assign := original_getaddrinfo
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise OfflineInferenceError(f'Could not read JSON {path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise OfflineInferenceError(f'Expected a JSON object in {path}.')
+    }
+    yield value
+}
+
+craft _plain_directory(value, label) {
+    make raw := Path(value)["expanduser"]()
+    if raw["is_symlink"]() {
+        # py-stmt: raise OfflineInferenceError(f'{label} must not be a symlink: {raw}')
+    }
+    make resolved := raw["resolve"]()
+    if ((not resolved["exists"]()) or (not resolved["is_dir"]())) {
+        # py-stmt: raise OfflineInferenceError(f'{label} directory does not exist: {resolved}')
+    }
+    yield resolved
+}
+
+craft safe_child(root, value) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise OfflineInferenceError(f'{label} must be a non-empty relative path.')
+    }
+    make relative := PurePosixPath(value["replace"]("\\", "/"))
+    if (relative["is_absolute"]() or any("(part in {'', '.', '..'} for part in relative.parts)")) {
+        # py-stmt: raise OfflineInferenceError(f'{label} must stay beneath its configured root: {value}')
+    }
+    make candidate := root["joinpath"]()
+    vary current := root
+    each part in relative["parts"] {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            # py-stmt: raise OfflineInferenceError(f'{label} must not traverse symlinks: {value}')
+        }
+    }
+    make resolved := candidate["resolve"]()
+    # py-try
+    make _ := resolved["relative_to"](root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise OfflineInferenceError(f'{label} escapes its configured root: {value}') from exc
+    if (must_exist and (not resolved["is_file"]())) {
+        # py-stmt: raise OfflineInferenceError(f'{label} file does not exist: {resolved}')
+    }
+    yield resolved
+}
+
+craft discover_local_models(models_dir) {
+    make models := []
+    make seen := set()
+    each folder in sorted(models_dir["iterdir"](), "lambda item: item.name.casefold()") {
+        if (folder["is_symlink"]() or (not folder["is_dir"]())) {
+            continue
+        }
+        make manifest_path := (folder / "imageforge.json")
+        make index_path := (folder / "model_index.json")
+        if ((not manifest_path["is_file"]()) and (not index_path["is_file"]())) {
+            continue
+        }
+        if manifest_path["is_file"]() {
+            make data := _read_json(manifest_path)
+            make model_id := str(data["get"]("id", folder["name"]))["strip"]()
+            make tasks_raw := data["get"]("tasks", ["text2img"])
+        } else {
+            # py-assign: model_id, tasks_raw = (folder.name, ['text2img'])
+            vary _tmp_assign := [folder["name"], ["text2img"]]
+            make model_id := _tmp_assign[0]
+            make tasks_raw := _tmp_assign[1]
+        }
+        if ((not model_id) or (model_id in seen)) {
+            # py-stmt: raise OfflineInferenceError(f'Duplicate or empty local model ID: {model_id!r}')
+        }
+        if (not isinstance(tasks_raw, list)) {
+            # py-stmt: raise OfflineInferenceError(f'Model {model_id} tasks must be an array.')
+        }
+        make tasks := tuple(dict["fromkeys"]("(str(item) for item in tasks_raw)"))
+        make pipeline := data["get"]("pipeline")
+        make pipelines := data["get"]("pipelines", {})
+        if ((pipeline != nothing) and (not re["fullmatch"]("[A-Za-z][A-Za-z0-9]*Pipeline", str(pipeline)))) {
+            # py-stmt: raise OfflineInferenceError(f'Model {model_id} has an invalid Diffusers pipeline name.')
+        }
+        if (not isinstance(pipelines, dict)) {
+            # py-stmt: raise OfflineInferenceError(f'Model {model_id} pipelines must be a task-to-class object.')
+        }
+        each _item in pipelines["items"]() {
+            if ((not (task_name in SUPPORTED_TASKS)) or (not re["fullmatch"]("[A-Za-z][A-Za-z0-9]*Pipeline", str(pipeline_name)))) {
+                # py-stmt: raise OfflineInferenceError(f'Model {model_id} has an invalid task pipeline mapping.')
+            }
+        }
+        make variant := data["get"]("variant")
+        if ((variant != nothing) and (not re["fullmatch"]("[A-Za-z0-9_-]{1,32}", str(variant)))) {
+            # py-stmt: raise OfflineInferenceError(f'Model {model_id} has an invalid weight variant.')
+        }
+        make unsupported := (set(tasks) - SUPPORTED_TASKS)
+        if unsupported {
+            # py-stmt: raise OfflineInferenceError(f'Model {model_id} declares unsupported tasks: {sorted(unsupported)}')
+        }
+        make _ := seen["add"](model_id)
+        make _ := models["append"](LocalModel(model_id, folder["resolve"](), tasks))
+    }
+    yield models
+}
+
+craft _model_inventory(model) {
+    make root := model["path"]["resolve"]()
+    if (root["is_symlink"]() or (not (root / "model_index.json")["is_file"]())) {
+        # py-stmt: raise OfflineInferenceError(f'Model {model.model_id} is not a complete Diffusers directory (model_index.json is required).')
+    }
+    make weights := sorted(root["rglob"]("*.safetensors"))
+    if (not weights) {
+        # py-stmt: raise OfflineInferenceError(f'Model {model.model_id} contains no local Safetensors weights.')
+    }
+    each path in weights {
+        if path["is_symlink"]() {
+            # py-stmt: raise OfflineInferenceError(f'Model weights must not be symlinks: {path}')
+        }
+        # py-try
+        make _ := path["resolve"]()["relative_to"](root)
+        # py-except ValueError
+        # py-stmt: raise OfflineInferenceError(f'Model weight escapes its model directory: {path}') from exc
+    }
+    make inventory := [(root / "model_index.json")]
+    make manifest := (root / "imageforge.json")
+    if manifest["is_file"]() {
+        make _ := inventory["append"](manifest)
+    }
+    make _ := inventory["extend"](weights)
+    each path in inventory {
+        if path["is_symlink"]() {
+            # py-stmt: raise OfflineInferenceError(f'Model metadata and weights must not be symlinks: {path}')
+        }
+        # py-try
+        make _ := path["resolve"]()["relative_to"](root)
+        # py-except ValueError
+        # py-stmt: raise OfflineInferenceError(f'Model file escapes its model directory: {path}') from exc
+    }
+    yield sorted(set(inventory))
+}
+
+craft create_model_lock(models_dir, selected_ids) {
+    vary models := discover_local_models(models_dir)
+    if selected_ids {
+        change models := "[item for item in models if item.model_id in selected_ids]"
+    }
+    if (not models) {
+        # py-stmt: raise OfflineInferenceError('No eligible local ImageForge models were found to lock.')
+    }
+    make records := []
+    each model in models {
+        make inventory := _model_inventory(model)
+        make _ := records["append"]({"model_id": model["model_id"], "directory": model["path"]["name"], "files": "[{'path': path.relative_to(model.path).as_posix(), 'bytes': path.stat().st_size, 'sha256': sha256_file(path)} for path in inventory]", "weight_count": sum("(path.suffix.lower() == '.safetensors' for path in inventory)")})
+    }
+    yield {"schema": "dind.local_model_lock.v1", "model_store": str(models_dir["resolve"]()), "models": records}
+}
+
+craft write_model_lock(models_dir, output) {
+    make lock := create_model_lock(models_dir)
+    change output := output["expanduser"]()["resolve"]()
+    # py-try
+    make _ := output["relative_to"](models_dir["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise OfflineInferenceError('Model lock output must remain inside the local model store.') from exc
+    make _ := output["parent"]["mkdir"](true, true)
+    if (output["exists"]() or output["is_symlink"]()) {
+        # py-stmt: raise OfflineInferenceError(f'Refusing to overwrite an existing model lock: {output}')
+    }
+    make temporary := output["with_name"]((output["name"] + ".tmp"))
+    # py-try
+    # py-with: temporary.open('x', encoding='utf-8')
+    make _ := stream["write"]((json["dumps"](lock, false, 2) + "\n"))
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, output)
+    # py-finally
+    make _ := temporary["unlink"](true)
+    yield lock
+}
+
+craft verify_model_lock(models_dir, model_id, lock_path) {
+    make lock := _read_json(lock_path)
+    if (lock["get"]("schema") != "dind.local_model_lock.v1") {
+        # py-stmt: raise OfflineInferenceError('Unsupported local model lock schema.')
+    }
+    if (Path(str(lock["get"]("model_store", "")))["resolve"]() != models_dir["resolve"]()) {
+        # py-stmt: raise OfflineInferenceError('Model lock belongs to a different model store.')
+    }
+    make records := "[item for item in lock.get('models', []) if isinstance(item, dict) and item.get('model_id') == model_id]"
+    if (len(records) != 1) {
+        # py-stmt: raise OfflineInferenceError(f'Model {model_id!r} is not uniquely present in the SHA-256 lock.')
+    }
+    make models := "[item for item in discover_local_models(models_dir) if item.model_id == model_id]"
+    if (len(models) != 1) {
+        # py-stmt: raise OfflineInferenceError(f'Local model {model_id!r} is not uniquely installed.')
+    }
+    make model := models[0]
+    make record := records[0]
+    if (record["get"]("directory") != model["path"]["name"]) {
+        # py-stmt: raise OfflineInferenceError('Model directory no longer matches the SHA-256 lock.')
+    }
+    make locked := record["get"]("files")
+    if ((not isinstance(locked, list)) or (not locked)) {
+        # py-stmt: raise OfflineInferenceError('Model lock has no file entries.')
+    }
+    make locked_paths := set()
+    each item in locked {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise OfflineInferenceError('Malformed model lock file record.')
+        }
+        make relative := item["get"]("path")
+        make path := safe_child(model["path"], relative, true, "locked model file")
+        if (relative in locked_paths) {
+            # py-stmt: raise OfflineInferenceError(f'Duplicate path in model lock: {relative}')
+        }
+        make _ := locked_paths["add"](relative)
+        if ((type(item["get"]("bytes")) != int) or (path["stat"]()["st_size"] != item["bytes"])) {
+            # py-stmt: raise OfflineInferenceError(f'Model file size changed since lock creation: {relative}')
+        }
+        if (not re["fullmatch"]("[0-9a-f]{64}", str(item["get"]("sha256", "")))) {
+            # py-stmt: raise OfflineInferenceError(f'Invalid SHA-256 for model file: {relative}')
+        }
+        if (sha256_file(path) != item["sha256"]) {
+            # py-stmt: raise OfflineInferenceError(f'Model file checksum mismatch: {relative}')
+        }
+    }
+    make current := "{path.relative_to(model.path).as_posix() for path in _model_inventory(model)}"
+    if (current != locked_paths) {
+        # py-stmt: raise OfflineInferenceError('Local model file inventory changed since SHA-256 lock creation.')
+    }
+    yield model
+}
+
+craft _reject_remote_or_secret_fields(value, location) {
+    if isinstance(value, dict) {
+        each _item in value["items"]() {
+            make normalized := str(key)["lower"]()["replace"]("-", "_")
+            if (normalized in FORBIDDEN_FIELDS) {
+                # py-stmt: raise OfflineInferenceError(f'Forbidden remote/secret field: {location}.{key}')
+            }
+            make _ := _reject_remote_or_secret_fields(item, text(location) ++ "." ++ text(key))
+        }
+    } else {
+        if isinstance(value, list) {
+            each _item in enumerate(value) {
+                make _ := _reject_remote_or_secret_fields(item, text(location) ++ "[" ++ text(index) ++ "]")
+            }
+        }
+    }
+}
+
+craft validate_manifest(manifest) {
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != "dind.offline_inference_request.v1")) {
+        # py-stmt: raise OfflineInferenceError('Expected schema dind.offline_inference_request.v1.')
+    }
+    make _ := _reject_remote_or_secret_fields(manifest)
+    make expected_policy := {"network_access": false, "outbound_tcp": false, "dns": false, "telemetry": false, "cloud_providers": false, "api_keys": false, "captcha": false, "remote_model_downloads": false, "remote_code": false}
+    make policy := manifest["get"]("policy")
+    if ((not isinstance(policy, dict)) or any("(policy.get(key) is not False for key in expected_policy)")) {
+        # py-stmt: raise OfflineInferenceError('Manifest does not carry the complete strict-offline policy.')
+    }
+    make project_id := manifest["get"]("project_id")
+    if ((not isinstance(project_id, str)) or (not re["fullmatch"]("[A-Za-z0-9._-]{1,80}", project_id))) {
+        # py-stmt: raise OfflineInferenceError('project_id must contain 1..80 letters, digits, dot, underscore or hyphen.')
+    }
+    make project_root := _plain_directory(str(manifest["get"]("project_root", "")), "project_root")
+    make model := manifest["get"]("model")
+    make profile := manifest["get"]("profile")
+    make frames := manifest["get"]("frames")
+    if ((not isinstance(model, dict)) or (not isinstance(profile, dict)) or (not isinstance(frames, list)) or (not frames)) {
+        # py-stmt: raise OfflineInferenceError('Manifest requires model, profile and at least one frame.')
+    }
+    if ((model["get"]("backend") != "reaper.imageforge.diffusers.safetensors") or (model["get"]("format") != "diffusers-safetensors")) {
+        # py-stmt: raise OfflineInferenceError('Only the local Reaper ImageForge Diffusers/Safetensors backend is enabled.')
+    }
+    make model_id := model["get"]("model_id")
+    if ((not isinstance(model_id, str)) or (not model_id["strip"]())) {
+        # py-stmt: raise OfflineInferenceError('A local model_id is required.')
+    }
+    make model_store := _plain_directory(str(model["get"]("model_store", "")), "model_store")
+    make output_dir := safe_child(project_root, str(profile["get"]("output_dir", "")), "output_dir")
+    if output_dir["exists"]() {
+        # py-stmt: raise OfflineInferenceError(f'Output directory already exists; refusing to overwrite: {output_dir}')
+    }
+    if (not (profile["get"]("device") in ["auto", "cuda", "mps", "cpu"])) {
+        # py-stmt: raise OfflineInferenceError('Device must be auto, cuda, mps or cpu.')
+    }
+    if (type(profile["get"]("low_vram")) != bool) {
+        # py-stmt: raise OfflineInferenceError('low_vram must be boolean.')
+    }
+    each _item in [["width", 64, 4096], ["height", 64, 4096], ["steps", 1, 150]] {
+        vary value := profile["get"](field)
+        if ((type(value) != int) or (not ((minimum <= value) and (value <= maximum)))) {
+            # py-stmt: raise OfflineInferenceError(f'profile.{field} must be an integer in {minimum}..{maximum}.')
+        }
+    }
+    if ((profile["width"] % 8) or (profile["height"] % 8)) {
+        # py-stmt: raise OfflineInferenceError('Frame width and height must be multiples of eight.')
+    }
+    make guidance := profile["get"]("guidance_scale")
+    if (isinstance(guidance, bool) or (not isinstance(guidance, [int, float])) or (not ((0 <= guidance) and (guidance <= 30)))) {
+        # py-stmt: raise OfflineInferenceError('guidance_scale must be numeric in 0..30.')
+    }
+    if (not (profile["get"]("scheduler", "dpmpp") in ["default", "dpmpp", "euler", "ddim", "unipc"])) {
+        # py-stmt: raise OfflineInferenceError('Unsupported ImageForge scheduler.')
+    }
+    make strength := profile["get"]("strength", 0.65)
+    if (isinstance(strength, bool) or (not isinstance(strength, [int, float])) or (not ((0 < strength) and (strength <= 1)))) {
+        # py-stmt: raise OfflineInferenceError('profile.strength must be numeric in (0, 1].')
+    }
+    # py-assign: base_seed, stride = (profile.get('base_seed'), profile.get('seed_stride'))
+    vary _tmp_assign := [profile["get"]("base_seed"), profile["get"]("seed_stride")]
+    make base_seed := _tmp_assign[0]
+    make stride := _tmp_assign[1]
+    if ((type(base_seed) != int) or (not ((0 <= base_seed) and (base_seed <= ((2 ** 64) - 1))))) {
+        # py-stmt: raise OfflineInferenceError('base_seed must be an unsigned 64-bit integer.')
+    }
+    if ((type(stride) != int) or (stride < 1)) {
+        # py-stmt: raise OfflineInferenceError('seed_stride must be a positive integer.')
+    }
+    if ((not isinstance(manifest["get"]("approval_ref"), str)) or (not manifest["approval_ref"]["strip"]())) {
+        # py-stmt: raise OfflineInferenceError('An explicit approval_ref is required.')
+    }
+    vary previous_index := (-1)
+    make seen_ids := set()
+    each _item in enumerate(frames) {
+        if (not isinstance(frame, dict)) {
+            # py-stmt: raise OfflineInferenceError('Every frame must be an object.')
+        }
+        # py-assign: index, frame_id = (frame.get('frame_index'), frame.get('frame_id'))
+        change _tmp_assign := [frame["get"]("frame_index"), frame["get"]("frame_id")]
+        make index := _tmp_assign[0]
+        make frame_id := _tmp_assign[1]
+        if ((type(index) != int) or (index < 0) or (index <= previous_index)) {
+            # py-stmt: raise OfflineInferenceError('Frame indices must be unique, increasing non-negative integers.')
+        }
+        if ((not isinstance(frame_id, str)) or (not re["fullmatch"]("[A-Za-z0-9._-]{1,80}", frame_id)) or (frame_id in seen_ids)) {
+            # py-stmt: raise OfflineInferenceError('frame_id must be unique and contain only letters, digits, dot, underscore or hyphen.')
+        }
+        if ((not isinstance(frame["get"]("prompt"), str)) or (not frame["prompt"]["strip"]())) {
+            # py-stmt: raise OfflineInferenceError(f'Frame {frame_id} requires a prompt.')
+        }
+        make task := frame["get"]("task")
+        if (not (task in SUPPORTED_TASKS)) {
+            # py-stmt: raise OfflineInferenceError(f'Frame {frame_id} uses an unsupported ImageForge task.')
+        }
+        make expected_seed := (base_seed + (index * stride))
+        if ((type(frame["get"]("seed")) != int) or (frame["seed"] != expected_seed) or (expected_seed > ((2 ** 64) - 1))) {
+            # py-stmt: raise OfflineInferenceError(f'Frame {frame_id} seed does not match the deterministic seed schedule.')
+        }
+        make source := frame["get"]("source_image")
+        if (task == "text2img") {
+            if (not (source in [nothing, ""])) {
+                # py-stmt: raise OfflineInferenceError('text2img frames must not specify source_image.')
+            }
+        } else {
+            if (task in ["img2img", "inpaint", "outpaint", "upscale"]) {
+                if ((not isinstance(source, str)) or (not source["strip"]())) {
+                    # py-stmt: raise OfflineInferenceError(f'{task} frame requires source_image.')
+                }
+                if ((source == "@previous") and (position == 0)) {
+                    # py-stmt: raise OfflineInferenceError('@previous cannot be used by the first frame.')
+                }
+                if (source != "@previous") {
+                    make _ := safe_child(project_root, source, true, text(frame_id) ++ ".source_image")
+                }
+            } else {
+                if (task == "controlnet") {
+                    if ((not isinstance(frame["get"]("control_image"), str)) or (not frame["control_image"]["strip"]())) {
+                        # py-stmt: raise OfflineInferenceError('ControlNet frame requires control_image.')
+                    }
+                    make _ := safe_child(project_root, frame["control_image"], true, text(frame_id) ++ ".control_image")
+                }
+            }
+        }
+        if (task == "inpaint") {
+            make _ := safe_child(project_root, str(frame["get"]("mask", "")), true, text(frame_id) ++ ".mask")
+        }
+        if (task == "controlnet") {
+            make _ := safe_child(project_root, frame["control_image"], true, text(frame_id) ++ ".control_image")
+        }
+        if frame["get"]("lora") {
+            make _ := safe_child(project_root, str(frame["lora"]), true, text(frame_id) ++ ".lora")
+        }
+        each _item in [["width", 64, 4096], ["height", 64, 4096], ["steps", 1, 150]] {
+            vary value := frame["get"](field)
+            if ((value != nothing) and ((type(value) != int) or (not ((minimum <= value) and (value <= maximum))))) {
+                # py-stmt: raise OfflineInferenceError(f'{frame_id}.{field} is outside its supported range.')
+            }
+        }
+        if (not (frame["get"]("scheduler", profile["get"]("scheduler", "dpmpp")) in ["default", "dpmpp", "euler", "ddim", "unipc"])) {
+            # py-stmt: raise OfflineInferenceError(f'{frame_id} uses an unsupported scheduler.')
+        }
+        make frame_guidance := frame["get"]("guidance_scale", profile["guidance_scale"])
+        if (isinstance(frame_guidance, bool) or (not isinstance(frame_guidance, [int, float])) or (not ((0 <= frame_guidance) and (frame_guidance <= 30)))) {
+            # py-stmt: raise OfflineInferenceError(f'{frame_id}.guidance_scale must be numeric in 0..30.')
+        }
+        make frame_strength := frame["get"]("strength", profile["get"]("strength", 0.65))
+        if (isinstance(frame_strength, bool) or (not isinstance(frame_strength, [int, float])) or (not ((0 < frame_strength) and (frame_strength <= 1)))) {
+            # py-stmt: raise OfflineInferenceError(f'{frame_id}.strength must be numeric in (0, 1].')
+        }
+        if ((frame["get"]("width", profile["width"]) % 8) or (frame["get"]("height", profile["height"]) % 8)) {
+            # py-stmt: raise OfflineInferenceError(f'{frame_id} dimensions must be multiples of eight.')
+        }
+        change previous_index := index
+        make _ := seen_ids["add"](frame_id)
+    }
+    make lock_path_value := model["get"]("lock_file", ".dind-model-lock.json")
+    make lock_path := safe_child(model_store, str(lock_path_value), true, "model lock file")
+    yield [project_root, model_store, output_dir, {"model": model, "profile": profile, "frames": frames, "lock_path": lock_path}]
+}
+
+craft dry_run(manifest) {
+    # py-assign: _project_root, model_store, output_dir, normalized = validate_manifest(manifest)
+    vary _tmp_assign := validate_manifest(manifest)
+    make _project_root := _tmp_assign[0]
+    make model_store := _tmp_assign[1]
+    make output_dir := _tmp_assign[2]
+    make normalized := _tmp_assign[3]
+    make model := verify_model_lock(model_store, normalized["model"]["model_id"], normalized["lock_path"])
+    make unsupported := sorted("{item['task'] for item in normalized['frames'] if not model.supports(item['task'])}")
+    if unsupported {
+        # py-stmt: raise OfflineInferenceError(f"Model {model.model_id} does not declare support for: {', '.join(unsupported)}")
+    }
+    yield {"status": "DRY_RUN_PASSED", "project_id": manifest["project_id"], "model_id": model["model_id"], "model_path": str(model["path"]), "frame_count": len(normalized["frames"]), "frame_range": [normalized["frames"][0]["frame_index"], normalized["frames"][(-1)]["frame_index"]], "tasks": sorted("{item['task'] for item in normalized['frames']}"), "output_dir": str(output_dir), "network": "blocked", "telemetry": "disabled", "model_lock": str(normalized["lock_path"]), "execution": "not_started"}
+}
+
+craft configure_deterministic_torch() {
+    # py-try
+    # py-import: import torch
+    # py-except ImportError
+    # py-stmt: raise OfflineInferenceError('PyTorch is missing; install the Reaper runtime with its [imageforge] extra.') from exc
+    # py-try
+    make _ := torch["use_deterministic_algorithms"](true)
+    make backend := getattr(torch["backends"], "cudnn", nothing)
+    if (backend != nothing) {
+        # py-assign: backend.deterministic = True
+        vary _tmp_assign := true
+        # py-assign: backend.benchmark = False
+        vary _tmp_assign := false
+    }
+    # py-except Exception
+    # py-stmt: raise OfflineInferenceError(f'Could not enable deterministic PyTorch execution: {exc}') from exc
+}
+
+craft validate_png(path, expected_width, expected_height) {
+    # Validate PNG chunk CRCs, dimensions and the complete IDAT zlib stream using stdlib only.
+    make signature := "b'\\\\x89PNG\\\\r\\\\n\\\\x1a\\\\n'"
+    make channels_by_type := {text(0): 1, text(2): 3, text(3): 1, text(4): 2, text(6): 4}
+    # py-with: path.open('rb')
+    if (stream["read"](8) != signature) {
+        # py-stmt: raise OfflineInferenceError('PNG signature is invalid.')
+    }
+    vary got_ihdr := false
+    vary got_idat := false
+    vary idat_closed := false
+    vary got_iend := false
+    vary expected_bytes := nothing
+    vary decoded_bytes := 0
+    make decompressor := zlib["decompressobj"]()
+    while (not got_iend) {
+        make header := stream["read"](8)
+        if (len(header) != 8) {
+            # py-stmt: raise OfflineInferenceError('PNG ended before IEND.')
+        }
+        # py-assign: chunk_length, chunk_type = struct.unpack('>I4s', header)
+        vary _tmp_assign := struct["unpack"](">I4s", header)
+        make chunk_length := _tmp_assign[0]
+        make chunk_type := _tmp_assign[1]
+        if (chunk_length > 1073741824) {
+            # py-stmt: raise OfflineInferenceError('PNG chunk exceeds the 1 GiB safety limit.')
+        }
+        vary crc := zlib["crc32"](chunk_type)
+        if (chunk_type == "b'IHDR'") {
+            if (got_ihdr or got_idat or (chunk_length != 13)) {
+                # py-stmt: raise OfflineInferenceError('PNG IHDR ordering or length is invalid.')
+            }
+            make data := stream["read"](13)
+            if (len(data) != 13) {
+                # py-stmt: raise OfflineInferenceError('PNG IHDR is truncated.')
+            }
+            vary crc := zlib["crc32"](data, crc)
+            # py-assign: width, height, bit_depth, color_type, compression, filter_method, interlace = struct.unpack('>IIBBBBB', data)
+            vary _tmp_assign := struct["unpack"](">IIBBBBB", data)
+            make width := _tmp_assign[0]
+            make height := _tmp_assign[1]
+            make bit_depth := _tmp_assign[2]
+            make color_type := _tmp_assign[3]
+            make compression := _tmp_assign[4]
+            make filter_method := _tmp_assign[5]
+            make interlace := _tmp_assign[6]
+            if ((width != expected_width) or (height != expected_height)) {
+                # py-stmt: raise OfflineInferenceError('PNG IHDR dimensions do not match the requested frame.')
+            }
+            if ((width < 1) or (height < 1) or (not (color_type in channels_by_type))) {
+                # py-stmt: raise OfflineInferenceError('PNG pixel format is unsupported.')
+            }
+            if ((not (bit_depth in [8, 16])) or (compression != 0) or (filter_method != 0) or (interlace != 0)) {
+                # py-stmt: raise OfflineInferenceError('PNG bit depth, compression, filter or interlace mode is unsupported.')
+            }
+            make row_bytes := ((((width * channels_by_type[color_type]) * bit_depth) + 7) // 8)
+            change expected_bytes := (height * (row_bytes + 1))
+            change got_ihdr := true
+        } else {
+            if (chunk_type == "b'IDAT'") {
+                if ((not got_ihdr) or idat_closed or (expected_bytes == nothing)) {
+                    # py-stmt: raise OfflineInferenceError('PNG IDAT ordering is invalid.')
+                }
+                change got_idat := true
+                vary remaining := chunk_length
+                while remaining {
+                    vary piece := stream["read"](min(65536, remaining))
+                    if (not piece) {
+                        # py-stmt: raise OfflineInferenceError('PNG IDAT is truncated.')
+                    }
+                    change remaining := (remaining - len(piece))
+                    vary crc := zlib["crc32"](piece, crc)
+                    # py-try
+                    make decoded := decompressor["decompress"](piece, ((expected_bytes + 1) - decoded_bytes))
+                    # py-except zlib.error
+                    # py-stmt: raise OfflineInferenceError(f'PNG IDAT zlib stream is invalid: {exc}') from exc
+                    change decoded_bytes := (decoded_bytes + len(decoded))
+                    if ((decoded_bytes > expected_bytes) or decompressor["unconsumed_tail"]) {
+                        # py-stmt: raise OfflineInferenceError('PNG expands beyond its declared dimensions.')
+                    }
+                }
+            } else {
+                if (chunk_type == "b'IEND'") {
+                    if ((chunk_length != 0) or (not got_idat)) {
+                        # py-stmt: raise OfflineInferenceError('PNG IEND is invalid or appears before IDAT.')
+                    }
+                    change got_iend := true
+                } else {
+                    if got_idat {
+                        change idat_closed := true
+                    }
+                }
+                vary remaining := chunk_length
+                while remaining {
+                    vary piece := stream["read"](min(65536, remaining))
+                    if (not piece) {
+                        # py-stmt: raise OfflineInferenceError('PNG chunk is truncated.')
+                    }
+                    change remaining := (remaining - len(piece))
+                    vary crc := zlib["crc32"](piece, crc)
+                }
+            }
+        }
+        make crc_bytes := stream["read"](4)
+        if ((len(crc_bytes) != 4) or (struct["unpack"](">I", crc_bytes)[0] != bin_op("BitAnd", crc, 4294967295))) {
+            # py-stmt: raise OfflineInferenceError('PNG chunk CRC mismatch.')
+        }
+        if (chunk_type == "b'IEND'") {
+            break
+        }
+    }
+    if stream["read"](1) {
+        # py-stmt: raise OfflineInferenceError('Unexpected trailing bytes after PNG IEND.')
+    }
+    # py-try
+    make tail := decompressor["flush"]()
+    # py-except zlib.error
+    # py-stmt: raise OfflineInferenceError(f'PNG IDAT zlib stream could not finish: {exc}') from exc
+    change decoded_bytes := (decoded_bytes + len(tail))
+    if ((not got_ihdr) or (not got_idat) or (expected_bytes == nothing)) {
+        # py-stmt: raise OfflineInferenceError('PNG is missing IHDR or IDAT.')
+    }
+    if ((not decompressor["eof"]) or (decoded_bytes != expected_bytes)) {
+        # py-stmt: raise OfflineInferenceError('PNG IDAT stream is incomplete or has an invalid decoded size.')
+    }
+}
+
+craft execute(manifest, run_id, engine_factory) {
+    # py-assign: project_root, model_store, output_dir, normalized = validate_manifest(manifest)
+    vary _tmp_assign := validate_manifest(manifest)
+    make project_root := _tmp_assign[0]
+    make model_store := _tmp_assign[1]
+    make output_dir := _tmp_assign[2]
+    make normalized := _tmp_assign[3]
+    make model := verify_model_lock(model_store, normalized["model"]["model_id"], normalized["lock_path"])
+    make frames := normalized["frames"]
+    make unsupported := sorted("{item['task'] for item in frames if not model.supports(item['task'])}")
+    if unsupported {
+        # py-stmt: raise OfflineInferenceError(f"Model {model.model_id} does not declare support for: {', '.join(unsupported)}")
+    }
+    if (not re["fullmatch"]("[A-Za-z0-9._-]{1,80}", run_id)) {
+        # py-stmt: raise OfflineInferenceError('run_id has an invalid format.')
+    }
+    make run_root := (output_dir / run_id)
+    if run_root["exists"]() {
+        # py-stmt: raise OfflineInferenceError(f'Run folder already exists; refusing to overwrite: {run_root}')
+    }
+    make _ := run_root["parent"]["mkdir"](true, true)
+    make _ := run_root["mkdir"]()
+    make _ := set_offline_environment()
+    # py-with: block_network()
+    if (engine_factory == nothing) {
+        make _ := configure_deterministic_torch()
+        # py-try
+        # py-import: from reaper.imageforge import ImageForge, ImageRequest
+        # py-except ImportError
+        # py-stmt: raise OfflineInferenceError("Reaper ImageForge is not installed. Install the matching runtime with pip install -e '.[imageforge]'.") from exc
+        vary engine := ImageForge(model_store, (run_root / ".engine"), normalized["profile"]["device"], normalized["profile"]["low_vram"])
+        vary make_request := ImageRequest["from_payload"]
+    } else {
+        vary engine := engine_factory(model_store, (run_root / ".engine"), normalized["profile"]["device"], normalized["profile"]["low_vram"])
+        vary make_request := "lambda payload: payload"
+    }
+    make profile := normalized["profile"]
+    make frame_root := (run_root / "frames")
+    make _ := frame_root["mkdir"]()
+    make frame_records := []
+    vary previous_output := nothing
+    each frame in frames {
+        make task := frame["task"]
+        make source := frame["get"]("source_image")
+        if (source == "@previous") {
+            if (previous_output == nothing) {
+                # py-stmt: raise OfflineInferenceError('@previous is invalid for the first frame.')
+            }
+            vary source_path := previous_output
+        } else {
+            if source {
+                vary source_path := safe_child(project_root, source, true, "source_image")
+            } else {
+                vary source_path := nothing
+            }
+        }
+        make payload := {"model": model["model_id"], "task": task, "prompt": frame["prompt"], "negative_prompt": frame["get"]("negative_prompt", ""), "width": int(frame["get"]("width", profile["width"])), "height": int(frame["get"]("height", profile["height"])), "steps": int(frame["get"]("steps", profile["steps"])), "guidance_scale": float(frame["get"]("guidance_scale", profile["guidance_scale"])), "seed": frame["seed"], "scheduler": frame["get"]("scheduler", profile["get"]("scheduler", "dpmpp")), "strength": float(frame["get"]("strength", profile["get"]("strength", 0.65))), "num_images": 1}
+        if (source_path != nothing) {
+            # py-assign: payload['image'] = str(source_path)
+            change _tmp_assign := str(source_path)
+        }
+        if frame["get"]("mask") {
+            # py-assign: payload['mask'] = str(safe_child(project_root, frame['mask'], must_exist=True, label='mask'))
+            change _tmp_assign := str(safe_child(project_root, frame["mask"], true, "mask"))
+        }
+        if frame["get"]("control_image") {
+            # py-assign: payload['control_image'] = str(safe_child(project_root, frame['control_image'], must_exist=True, label='control_image'))
+            change _tmp_assign := str(safe_child(project_root, frame["control_image"], true, "control_image"))
+        }
+        if frame["get"]("lora") {
+            # py-assign: payload['lora'] = str(safe_child(project_root, frame['lora'], must_exist=True, label='lora'))
+            change _tmp_assign := str(safe_child(project_root, frame["lora"], true, "lora"))
+        }
+        # py-try
+        make request := make_request(payload)
+        make result := engine["generate"](request)
+        # py-except Exception
+        # py-stmt: raise OfflineInferenceError(f"Local inference failed on frame {frame['frame_index']}: {exc}") from exc
+        make generated := Path(result["image_path"])["resolve"]()
+        if (not generated["is_file"]()) {
+            # py-stmt: raise OfflineInferenceError(f"ImageForge did not produce output for frame {frame['frame_index']}.")
+        }
+        if (int(result["seed"]) != frame["seed"]) {
+            # py-stmt: raise OfflineInferenceError(f"Seed metadata mismatch on frame {frame['frame_index']}.")
+        }
+        if ((int(result["width"]) != payload["width"]) or (int(result["height"]) != payload["height"])) {
+            # py-stmt: raise OfflineInferenceError(f"Image dimensions mismatch on frame {frame['frame_index']}.")
+        }
+        make _ := validate_png(generated, payload["width"], payload["height"])
+        make destination := (frame_root / "frame_" ++ text(frame["frame_index"]) ++ "_" ++ text(frame["frame_id"]) ++ ".png")
+        make temporary := destination["with_suffix"](".png.tmp")
+        make _ := shutil["copyfile"](generated, temporary)
+        make _ := os["replace"](temporary, destination)
+        make _ := frame_records["append"]({"frame_index": frame["frame_index"], "frame_id": frame["frame_id"], "seed": frame["seed"], "task": task, "model_id": model["model_id"], "path": destination["relative_to"](run_root)["as_posix"](), "bytes": destination["stat"]()["st_size"], "sha256": sha256_file(destination), "width": payload["width"], "height": payload["height"], "imageforge_metadata": str(Path(result["metadata_path"])["resolve"]())})
+        change previous_output := destination
+    }
+    make summary := {"schema": "dind.offline_run_manifest.v1", "status": "LOCAL_INFERENCE_COMPLETED_REVIEW_REQUIRED", "project_id": manifest["project_id"], "model_id": model["model_id"], "model_lock_sha256": sha256_file(normalized["lock_path"]), "seed_policy": "base_seed + frame_index * seed_stride", "network_access": false, "outbound_tcp": false, "dns": false, "telemetry": false, "frames": frame_records, "frame_count": len(frame_records), "limitations": ["ImageForge generates still frames; it is not an optical-flow or video-diffusion model.", "Temporal identity, anatomy and motion quality still require image-sequence review.", "A video container must be assembled by a separately configured local encoder."]}
+    make temporary_manifest := (run_root / "run_manifest.json.tmp")
+    make final_manifest := (run_root / "run_manifest.json")
+    make _ := temporary_manifest["write_text"]((json["dumps"](summary, false, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary_manifest, final_manifest)
+    yield summary
+}
+
+craft read_manifest(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise OfflineInferenceError(f'Could not read manifest {path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise OfflineInferenceError('Manifest root must be a JSON object.')
+    }
+    yield value
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make commands := parser["add_subparsers"]("command", true)
+    make lock_command := commands["add_parser"]("lock-models", "hash installed local Safetensors model files")
+    make _ := lock_command["add_argument"]("--models-dir", true)
+    make _ := lock_command["add_argument"]("--output", nothing)
+    make run_command := commands["add_parser"]("run", "execute a Reaper-authored offline frame manifest")
+    make _ := run_command["add_argument"]("--manifest", true)
+    make choice := run_command["add_mutually_exclusive_group"](true)
+    make _ := choice["add_argument"]("--dry-run", "store_true")
+    make _ := choice["add_argument"]("--approve", "store_true")
+    make _ := run_command["add_argument"]("--run-id", nothing)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "lock-models") {
+        make models_dir := _plain_directory(args["models_dir"], "models_dir")
+        make output := pick(args["output"], Path(args["output"])["expanduser"]()["resolve"](), (models_dir / ".dind-model-lock.json"))
+        make result := write_model_lock(models_dir, output)
+        emit json["dumps"]({"status": "MODEL_LOCK_CREATED", "model_count": len(result["models"]), "path": str(output)}, false, 2)
+        yield 0
+    }
+    make manifest := read_manifest(Path(args["manifest"])["expanduser"]()["resolve"]())
+    if args["dry_run"] {
+        emit json["dumps"](dry_run(manifest), false, 2)
+        yield 0
+    }
+    make run_id := (args["run_id"] or (str(manifest["project_id"]) + "-offline"))
+    emit json["dumps"](execute(manifest, run_id), false, 2)
+    yield 0
+    # py-except (OfflineInferenceError, OSError, ValueError, TypeError)
+    emit "DIND OFFLINE INFERENCE ERROR: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

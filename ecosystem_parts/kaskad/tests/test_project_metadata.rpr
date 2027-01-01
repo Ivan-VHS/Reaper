@@ -1,0 +1,15 @@
+# Converted from Python: tests/test_project_metadata.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tomllib
+# py-import: from pathlib import Path
+craft test_project_metadata_is_valid_toml_with_one_test_extra() {
+    make project_file := (Path(__file__)["resolve"]()["parents"][1] / "pyproject.toml")
+    make payload := tomllib["loads"](project_file["read_text"]("utf-8"))
+    make project := payload["project"]
+    # py-stmt: assert project['name'] == 'kaskad-k3'
+    # py-stmt: assert project['authors'] == [{'name': 'Ivan-VHS'}]
+    # py-stmt: assert project['keywords'] == ['K3', 'positional-system', 'radix-1000', 'number-theory']
+    # py-stmt: assert project['optional-dependencies']['test'] == ['pytest>=8.0']
+}

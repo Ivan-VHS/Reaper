@@ -1,0 +1,47 @@
+# DIND Creative Direction — shared visual grammar for every shot.
+# [schema, project_id, genre, visual_language, cinematography, lens_policy,
+#  lighting_policy, color_policy, motion_language, pacing_policy, aspect_ratio,
+#  continuity_policy].
+
+export craft aspect_ratio_supported(ratio) {
+    yield ratio == "16:9" or ratio == "21:9" or ratio == "2.39:1" or ratio == "4:3" or ratio == "1:1" or ratio == "9:16" or ratio == "custom"
+}
+
+export craft creative_direction_valid(direction) {
+    when kind(direction) != "list" or size(direction) != 12 { yield false }
+    when direction[0] != "dind.creative-direction.v1" { yield false }
+    when kind(direction[1]) != "text" or size(trim(direction[1])) == 0 { yield false }
+    each index in range(2, 10) {
+        when kind(direction[index]) != "text" or size(trim(direction[index])) == 0 { yield false }
+    }
+    when kind(direction[10]) != "text" or not aspect_ratio_supported(direction[10]) { yield false }
+    when direction[11] != "strict" and direction[11] != "guided" and direction[11] != "experimental" { yield false }
+    yield true
+}
+
+export craft direction_matches_project(direction, project_id) {
+    when not creative_direction_valid(direction) { yield false }
+    yield direction[1] == project_id
+}
+
+export craft direction_packet(direction) {
+    when not creative_direction_valid(direction) { yield [] }
+    yield {
+        "schema": "dind.creative-direction-packet.v1",
+        "project_id": direction[1],
+        "genre": direction[2],
+        "visual_language": direction[3],
+        "cinematography": direction[4],
+        "lens_policy": direction[5],
+        "lighting_policy": direction[6],
+        "color_policy": direction[7],
+        "motion_language": direction[8],
+        "pacing_policy": direction[9],
+        "aspect_ratio": direction[10],
+        "continuity_policy": direction[11]
+    }
+}
+
+export craft direction_state() {
+    yield ["contract", "The creative direction is a persistent project-level constraint; rendered pixels require a qualified generation and rendering host."]
+}

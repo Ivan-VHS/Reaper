@@ -1,0 +1,24 @@
+# DABI64 v1 contract conformance fixture.
+# The reusable policy API lives in dabi64_api.rpr; importing that module has no test side effects.
+
+import "dabi64_api.rpr" as dabi64
+
+make request := [40, 1, 7, 0, 12, 99, 0, 1]
+make response := [32, 1, 0, 0, 4, 99, 0]
+
+assert(dabi64["dabi64_request_valid"](request) == ["OK", 52], "valid DABI64 request rejected")
+assert(dabi64["dabi64_response_valid"](response) == ["OK", 36], "valid DABI64 response rejected")
+assert(dabi64["dabi64_pair_valid"](request, response) == ["OK", [52, 36]], "valid request/response pair rejected")
+assert(dabi64["dabi64_pair_valid"](request, [32, 1, 0, 0, 0, 100, 0])[0] == "ERR", "mismatched request id accepted")
+assert(dabi64["dabi64_request_valid"]([39, 1, 7, 0, 0, 1, 0, 1])[0] == "ERR", "bad request header size accepted")
+assert(dabi64["dabi64_request_valid"]([40, 2, 7, 0, 0, 1, 0, 1])[0] == "ERR", "unknown ABI version accepted")
+assert(dabi64["dabi64_request_valid"]([40, 1, 7, 1, 0, 1, 0, 1])[0] == "ERR", "reserved request flags accepted")
+assert(dabi64["dabi64_request_valid"]([40, 1, 7, 0, 65537, 1, 0, 1])[0] == "ERR", "oversized request accepted")
+assert(dabi64["dabi64_request_valid"]([40, 1, 7, 0, 0, 1, 0, 0])[0] == "ERR", "zero request sequence accepted")
+assert(dabi64["dabi64_response_valid"]([32, 1, 9, 0, 0, 1, 0])[0] == "ERR", "unknown response status accepted")
+assert(dabi64["dabi64_authorize_request"](request, [1, 2])[0] == "ERR", "ungranted operation authorized")
+assert(dabi64["dabi64_authorize_request"](request, [7])[0] == "OK", "granted operation denied")
+assert(dabi64["dabi64_frame_length"](40, 12, 52) == ["OK", 52], "valid request frame length rejected")
+assert(dabi64["dabi64_frame_length"](32, 12, 40)[0] == "ERR", "truncated response frame accepted")
+
+emit "SELFHOST_DABI64_OK"

@@ -1,0 +1,43 @@
+# Converted from JavaScript Module: tests/porog-app.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+make root := new URL("../", import.meta.url)
+make read := (path) => readFile(new URL(path, root), "utf8")
+# mjs: test("Porog is a self-contained first-party learning app", async () => {
+ make html := await read("mobile-dak/apps/porog/index.html")
+ # mjs: assert.match(html, /<title>Порог/);
+ # mjs: assert.match(html, /var modules=\[/);
+ # mjs: assert.match(html, /id:"portfolio"/);
+ # mjs: assert.match(html, /data-view/);
+ # mjs: assert.doesNotMatch(html, /<script[^>]+src=["']https?:/i);
+ # mjs: assert.doesNotMatch(html, /<link[^>]+href=["']https?:/i);
+# mjs: });
+# mjs: test("Porog curriculum has twelve unique learning modules", async () => {
+ make html := await read("mobile-dak/apps/porog/index.html")
+ make match := html.match(/var modules=\[([\s\S]*?)\];\s*var stages=/)
+ # mjs: assert.ok(match);
+ make ids := [...match[1].matchAll(/\bid:"([^"]+)"/g)].map(x=>x[1])
+ # mjs: assert.equal(ids.length, 12);
+ # mjs: assert.equal(new Set(ids).size, 12);
+# mjs: });
+# mjs: test("Porog art gate explicitly rejects stick figures", async () => {
+ make html := await read("mobile-dak/apps/porog/index.html")
+ # mjs: assert.match(html, /Палочные фигуры — не финальная иллюстрация/);
+ # mjs: assert.match(html, /убедительная анатомия/);
+ # mjs: assert.match(html, /полноценные массы тела/);
+# mjs: });
+# mjs: test("Porog progress is local-only and resettable", async () => {
+ make html := await read("mobile-dak/apps/porog/index.html")
+ # mjs: assert.match(html, /dak\.porog\.progress\.v1/);
+ # mjs: assert.match(html, /localStorage/);
+ # mjs: assert.match(html, /Сбросить мой прогресс/);
+# mjs: });
+# mjs: test("MORA and ANTHEM route to the self-contained app", async () => {
+ # mjs: const [desktop,mobile,catalog] = await Promise.all([read("desktop/system-apps.js"),read("mobile-dak/app.js"),read("mobile-dak/catalog/mobile-app-catalog.v1.json")]);
+ # mjs: assert.match(desktop, /renderPorogSchool/);
+ # mjs: assert.match(mobile, /apps\/porog\/index\.html/);
+ # mjs: assert.equal(JSON.parse(catalog).builtInApps.some(a=>a.id==="porog-school"), true);
+# mjs: });

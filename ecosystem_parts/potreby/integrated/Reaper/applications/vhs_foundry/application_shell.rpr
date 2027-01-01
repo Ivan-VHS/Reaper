@@ -1,0 +1,68 @@
+# VHS Foundry language intake and adapter management shell.
+# Importing source only inspects metadata; no application code is executed on ingest.
+import "../shells/core.rpr" as core
+import "domain.rpr" as foundry
+
+export craft app_id() {
+    yield "vhs.foundry"
+}
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "languages" or page == "adapters" or page == "toolchains" or page == "registry" or page == "provenance" or page == "conformance" or page == "capabilities" or page == "budgets" or page == "workspace" or page == "execution" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "execution" { yield "foundry.execution.plan" }
+    when page == "adapters" { yield "foundry.adapter.inspect" }
+    when page == "settings" { yield "foundry.preferences.write" }
+    yield "foundry.registry.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" or page == "languages" or page == "adapters" or page == "toolchains" or page == "registry" or page == "provenance" or page == "conformance" or page == "capabilities" or page == "budgets" or page == "workspace" {
+        yield action == "list" or action == "inspect" or action == "search-local" or action == "validate-metadata" or action == "preview-import" or action == "export-report"
+    }
+    when page == "execution" {
+        yield action == "preview-execution" or action == "validate-admission" or action == "request-execution" or action == "cancel-local"
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed, adapter_verified, runtime_compatible, consented, budget_valid) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when capability_granted != true { yield "deny-capability" }
+    when action == "preview-import" or action == "preview-execution" { yield "allow-preview-only" }
+    when action == "validate-metadata" { yield "allow-metadata-validation-only" }
+    when action == "validate-admission" {
+        yield foundry["execution_admission"](adapter_verified, runtime_compatible, consented, capability_granted, budget_valid)
+    }
+    when action == "request-execution" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield foundry["execution_admission"](adapter_verified, runtime_compatible, consented, capability_granted, budget_valid)
+    }
+    when action == "export-report" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "allow-confirmed-report-export"
+    }
+    when action == "cancel-local" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-scoped-host-cancellation"
+    }
+    yield "allow-read-only"
+}
+
+export craft imported_code_execution_on_ingest() {
+    yield false
+}
+
+export craft unsandboxed_execution_allowed() {
+    yield false
+}
+
+export craft fallback_after_sandbox_failure() {
+    yield "deny-execution"
+}

@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/reaper/apps/span_indexer.py
+# Target language: Reaper (.rpr)
+
+# Index Reaper function declarations using the canonical lexer source spans.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: from ..lexer import tokenize
+# py-import: from .application_input import require_text
+craft run(payload) {
+    make source := require_text(payload["get"]("source"), "source", true)
+    make source_id := require_text(payload["get"]("source_id", "<memory>"), "source_id")
+    make tokens := tokenize(source, source_id)
+    make symbols := []
+    each _item in enumerate(tokens[slice_range(0, (-1))]) {
+        make following := tokens[(index + 1)]
+        if ((token["kind"] == "CRAFT") and (following["kind"] == "IDENT")) {
+            make _ := symbols["append"]({"name": str(following["value"]), "kind": "function", "span": {"source": source_id, "line": following["line"], "column": following["column"]}})
+        }
+    }
+    yield {"symbols": symbols, "symbol_count": len(symbols), "source_id": source_id}
+}

@@ -1,0 +1,45 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/internal/store/store_test.go
+# Target language: Reaper (.rpr)
+
+# go: package store
+
+# go: import (
+    # go: "crypto/sha256"
+    # go: "encoding/hex"
+    # go: "os"
+    # go: "path/filepath"
+    # go: "strings"
+    # go: "testing"
+    # go: "time"
+
+    # go: "github.com/ivan-vhs/duckos-beelzebub-av-bridge/internal/eventintel"
+# go: )
+
+craft TestAppendPersistsSanitizedNDJSON(t) {
+    # go: root:=filepath.Join(t.TempDir(),"events")
+    # go: s,err:=New(root,"");if err!=nil {t.Fatal(err)}
+    # go: record:=eventintel.Record{Schema:"duckos.beelzebub-av-event.v1",ReceivedAt:time.Now().UTC().Format(time.RFC3339Nano),Protocol:"SSH",Severity:"LOW",SourceIP:"203.0.113.7",Classifications:[]string{"credential-attempt"}}
+    # go: if err:=s.Append(record);err!=nil {t.Fatal(err)}
+    # go: entries,err:=os.ReadDir(root);if err!=nil {t.Fatal(err)}
+    # go: if len(entries)!=1 {t.Fatalf("expected one event file, got %d",len(entries))}
+    # go: info,err:=entries[0].Info();if err!=nil {t.Fatal(err)}
+    # go: if info.Mode().Perm()!=0o600 {t.Fatalf("event file mode=%o",info.Mode().Perm())}
+    # go: data,err:=os.ReadFile(filepath.Join(root,entries[0].Name()));if err!=nil {t.Fatal(err)}
+    # go: if !strings.Contains(string(data),`"source_ip":"203.0.113.7"`) {t.Fatalf("missing sanitized IP: %s",data)}
+    # go: if !strings.HasSuffix(string(data),"\n") {t.Fatal("NDJSON record must end with newline")}
+}
+craft TestLoadSignaturesAndLookup(t) {
+    # go: payload:="indicator payload";sum:=sha256.Sum256([]byte(payload));hash:=hex.EncodeToString(sum[:])
+    # go: feed:=filepath.Join(t.TempDir(),"signatures.local")
+    # go: if err:=os.WriteFile(feed,[]byte(hash+"|CRITICAL|test-family\n"),0o600);err!=nil {t.Fatal(err)}
+    # go: s,err:=New(filepath.Join(t.TempDir(),"events"),feed);if err!=nil {t.Fatal(err)}
+    # go: indicator,ok:=s.LookupIndicator(hash)
+    # go: if !ok||indicator.Severity!="CRITICAL"||indicator.Label!="test-family" {t.Fatalf("unexpected indicator: %+v %v",indicator,ok)}
+}
+craft TestRejectSymlinkedEventDirectory(t) {
+    # go: base:=t.TempDir();target:=filepath.Join(base,"target")
+    # go: if err:=os.Mkdir(target,0o700);err!=nil {t.Fatal(err)}
+    # go: link:=filepath.Join(base,"link")
+    # go: if err:=os.Symlink(target,link);err!=nil {t.Skipf("symlink unavailable: %v",err)}
+    # go: if _,err:=New(link,"");err==nil {t.Fatal("expected symlink rejection")}
+}

@@ -1,0 +1,5 @@
+# Converted from Python: integrated/Reaper/ivhs_installer/__init__.py
+# Target language: Reaper (.rpr)
+
+# IVHS-Installer: safe, cross-platform installer for the Ivan-VHS application suite.
+make __version__ := "0.1.0"

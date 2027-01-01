@@ -1,0 +1,93 @@
+# Converted from Python: tests/test_repository_sync.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak import repository_sync as sync
+# class RepositorySyncTests(unittest.TestCase)
+craft RepositorySyncTests__make_git_repo(self, root) {
+    make work := (root / "work")
+    make _ := work["mkdir"]()
+    make _ := subprocess["run"](["git", "init", "-b", "main", str(work)], true, true)
+    make _ := subprocess["run"](["git", "-C", str(work), "config", "user.name", "DAK Test"], true)
+    make _ := subprocess["run"](["git", "-C", str(work), "config", "user.email", "dak-test@example.invalid"], true)
+    each index in range(3) {
+        make _ := (work / "state.txt")["write_text"]("revision " ++ text(index) ++ "\n", "utf-8")
+        make _ := subprocess["run"](["git", "-C", str(work), "add", "state.txt"], true)
+        make _ := subprocess["run"](["git", "-C", str(work), "commit", "-m", "revision " ++ text(index)], true, true)
+    }
+    make _ := subprocess["run"](["git", "-C", str(work), "branch", "feature/live-sync"], true)
+    yield (work / ".git")
+}
+
+craft RepositorySyncTests__test_revision_record_indexes_tip_and_reachable_history(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make git_dir := self["make_git_repo"](Path(temporary))
+    make record := sync["build_revision_record"](git_dir, "refs/heads/feature/live-sync", "feature/live-sync", "branch")
+    make _ := self["assertEqual"](record["kind"], "branch")
+    make _ := self["assertEqual"](record["name"], "feature/live-sync")
+    make _ := self["assertEqual"](record["commit_count_reachable"], 3)
+    make _ := self["assertEqual"](len(record["history"]), 3)
+    make _ := self["assertTrue"](sync["_SHA_RE"]["fullmatch"](record["sha"]))
+    make _ := self["assertEqual"](record["execution_status"], "indexed_not_executed")
+}
+
+craft RepositorySyncTests__test_pull_request_validation_keeps_only_open_head_metadata(self) {
+    make payload := {"number": 42, "state": "open", "title": "Add a feature", "html_url": "https://github.com/Ivan-VHS/DAK/pull/42", "draft": true, "updated_at": "2026-12-26T10:00:00Z", "head": {"sha": ("a" * 40), "ref": "feature/example", "repo": {"full_name": "Ivan-VHS/DAK"}}, "base": {"ref": "main"}}
+    make result := sync["validate_pull_request"](payload)
+    make _ := self["assertEqual"](result["number"], 42)
+    make _ := self["assertTrue"](result["draft"])
+    make _ := self["assertEqual"](result["head_sha"], ("a" * 40))
+    make _ := self["assertEqual"](result["head_repository"], "Ivan-VHS/DAK")
+}
+
+craft RepositorySyncTests__test_closed_pull_request_is_rejected(self) {
+    # py-with: self.assertRaises(sync.SyncError)
+    make _ := sync["validate_pull_request"]({"number": 7, "state": "closed", "head": {}, "base": {}})
+}
+
+craft RepositorySyncTests__test_invalid_commit_sha_is_rejected(self) {
+    # py-with: self.assertRaises(sync.SyncError)
+    make _ := sync["validate_pull_request"]({"number": 7, "state": "open", "head": {"sha": "not-a-sha", "ref": "feature/x"}, "base": {"ref": "main"}})
+}
+
+craft RepositorySyncTests__test_catalog_reports_branches_and_prs_without_claiming_activation(self) {
+    make branches := [{"name": "main", "sha": ("1" * 40), "history": [], "kind": "branch"}, {"name": "feature/x", "sha": ("2" * 40), "history": [], "kind": "branch"}]
+    make prs := [{"number": 11, "sha": ("3" * 40), "history": [], "kind": "pull_request"}]
+    make catalog := sync["assemble_catalog"](branches, prs, 9)
+    make _ := self["assertEqual"](catalog["counts"]["branches"], 2)
+    make _ := self["assertEqual"](catalog["counts"]["open_pull_requests"], 1)
+    make _ := self["assertEqual"](catalog["counts"]["unique_reachable_commits"], 9)
+    make _ := self["assertEqual"](catalog["stable_candidate"]["sha"], ("1" * 40))
+    make _ := self["assertFalse"](catalog["safety"]["repository_code_executed"])
+    make _ := self["assertEqual"](catalog["activation"]["status"], "not_connected")
+}
+
+craft RepositorySyncTests__test_catalog_write_is_atomic_and_parseable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make directory := Path(temporary)
+    make catalog := {"schema": sync["SCHEMA"], "schema_version": 1, "synced_at": "2026-12-26T00:00:00+00:00", "note": "DAK — live sync"}
+    make path := sync["write_catalog"](directory, catalog)
+    make _ := self["assertEqual"](json["loads"](path["read_text"]("utf-8")), catalog)
+    make _ := self["assertFalse"](list(directory["glob"](".catalog-*.tmp")))
+}
+
+craft RepositorySyncTests__test_concurrent_sync_lock_fails_closed_and_releases_after_exit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make directory := Path(temporary)
+    # py-with: sync.sync_lock(directory)
+    # py-with: self.assertRaises(sync.SyncError)
+    # py-with: sync.sync_lock(directory)
+    # pass
+    # py-with: sync.sync_lock(directory)
+    # pass
+    make _ := self["assertTrue"]((directory / "sync.lock")["exists"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

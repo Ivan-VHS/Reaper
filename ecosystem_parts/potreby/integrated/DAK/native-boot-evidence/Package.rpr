@@ -1,0 +1,10 @@
+# Converted from Swift: integrated/DAK/native-boot-evidence/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+vary package := Package(name: "DAKBootEvidence", products: [.library(name: "DAKBootEvidenceSwift", targets: ["DAKBootEvidenceSwift"])], targets: [
+ # swift: .target(name: "DAKBootEvidenceCore", path: "Sources/DAKBootEvidenceCore", publicHeadersPath: "include", cSettings: [.unsafeFlags(["-std=c11"])]),
+ # swift: .target(name: "DAKBootEvidenceSwift", dependencies: ["DAKBootEvidenceCore"], path: "Sources/DAKBootEvidenceSwift"),
+ # swift: .testTarget(name: "DAKBootEvidenceSwiftTests", dependencies: ["DAKBootEvidenceSwift"], path: "Tests/DAKBootEvidenceSwiftTests")
+# swift: ])

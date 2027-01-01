@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/__init__.py
+# Target language: Reaper (.rpr)
+
+# RVoid model runtime package.
+#
+# Importing the package does not load the optional tensor backend. Model classes
+# are resolved lazily so the base Reaper language remains dependency-free.
+# py-import: from __future__ import annotations
+# py-import: from .tokenizer import ByteBPETokenizer
+make _MODEL_EXPORTS := {"TransformerConfig": ["reaper.rvoid.model", "TransformerConfig"], "TransformerLM": ["reaper.rvoid.model", "TransformerLM"], "generate": ["reaper.rvoid.generation", "generate"], "load_checkpoint": ["reaper.rvoid.checkpoint", "load_checkpoint"], "save_checkpoint": ["reaper.rvoid.checkpoint", "save_checkpoint"]}
+craft __getattr__(name) {
+    make target := _MODEL_EXPORTS["get"](name)
+    if (target == nothing) {
+        # py-stmt: raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+    }
+    # py-import: from importlib import import_module
+    make module := import_module(target[0])
+    yield getattr(module, target[1])
+}
+
+make __all__ := ["ByteBPETokenizer", "TransformerConfig", "TransformerLM", "generate", "load_checkpoint", "save_checkpoint"]

@@ -1,0 +1,107 @@
+# Converted from Python: integrated/Reaper/tests/test_language_v2.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter, ParseError, ReaperRuntimeError
+# class ModernSyntaxTests(unittest.TestCase)
+craft ModernSyntaxTests__capture(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft ModernSyntaxTests__test_modern_declarations_functions_and_if_else(self) {
+    make source := "\n        let factor = 3\n        fn scale(value) {\n            return value * factor\n        }\n        mut total = 0\n        for number in [1, 2, 3] {\n            if number == 2 {\n                continue\n            } else {\n                total = total + scale(number)\n            }\n        }\n        emit total\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["12"])
+    }
+}
+
+craft ModernSyntaxTests__test_break_continue_and_while_in_both_engines(self) {
+    make source := "\n        mut total = 0\n        for number in range(1, 5) {\n            if number == 2 {\n                continue\n            }\n            total = total + number\n            if total >= 4 {\n                break\n            }\n        }\n        mut cursor = 0\n        mut steps = 0\n        while cursor < 10 {\n            cursor = cursor + 1\n            if cursor == 4 {\n                continue\n            }\n            if cursor == 7 {\n                break\n            }\n            steps = steps + 1\n        }\n        emit [total, cursor, steps]\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["[4, 7, 5]"])
+    }
+}
+
+craft ModernSyntaxTests__test_nested_loops_break_only_the_nearest_loop(self) {
+    make source := "\n        mut total = 0\n        for outer in [1, 2, 3] {\n            for inner in [1, 2, 3] {\n                if inner == 2 {\n                    break\n                }\n                total = total + outer * inner\n            }\n        }\n        emit total\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["6"])
+    }
+}
+
+craft ModernSyntaxTests__test_map_literals_member_access_membership_and_coalescing(self) {
+    make source := "\n        let settings = {\n            \"name\": \"Reaper\",\n            \"runtime\": {\"major\": 0, \"stable\": true},\n        }\n        emit settings.name\n        emit settings.runtime.major\n        emit \"runtime\" in settings\n        emit \"missing\" in settings\n        emit nothing ?? \"fallback\"\n        emit \"kept\" ?? \"not-used\"\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["Reaper", "0", "true", "false", "fallback", "kept"])
+    }
+}
+
+craft ModernSyntaxTests__test_map_iteration_visits_keys_in_insertion_order(self) {
+    make source := "\n        let values = {\"alpha\": 1, \"beta\": 2, \"gamma\": 3}\n        mut result = []\n        for key in values {\n            result = push(result, key)\n        }\n        emit result\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["[alpha, beta, gamma]"])
+    }
+}
+
+craft ModernSyntaxTests__test_null_coalescing_is_lazy(self) {
+    make source := "\n        fn explode() {\n            return 1 / 0\n        }\n        emit 42 ?? explode()\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["42"])
+    }
+}
+
+craft ModernSyntaxTests__test_new_russian_aliases_execute_in_both_engines(self) {
+    make source := "\n        связать base = 10\n        процедура scale(value) {\n            возврат value * base\n        }\n        изменяемый total = 0\n        для_каждого item в [1, 2, 3, 4] {\n            условие item == 2 {\n                продолжить\n            }\n            total = total + scale(item)\n            условие total >= 40 {\n                прервать\n            }\n        }\n        вывести total\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["40"])
+    }
+}
+
+craft ModernSyntaxTests__test_modern_declaration_is_immutable_or_mutable_as_declared(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'cannot be changed')
+    make _ := self["capture"]("let fixed = 1\nfixed = 2")
+    make _ := self["assertEqual"](self["capture"]("mut value = 1\nvalue = 2\nemit value"), ["2"])
+}
+
+craft ModernSyntaxTests__test_break_cannot_escape_a_function_boundary(self) {
+    make source := "\n        fn invalid() {\n            break\n        }\n        invalid()\n        "
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'break cannot cross a function boundary')
+    make _ := self["capture"](source)
+}
+
+craft ModernSyntaxTests__test_break_and_continue_outside_loops_are_language_errors_in_both_engines(self) {
+    each keyword in ["break", "continue"] {
+        each engine in ["treewalk", "vm"] {
+            # py-with: self.subTest(keyword=keyword, engine=engine)
+            # py-with: self.assertRaisesRegex(ReaperRuntimeError, f'{keyword} can only be used inside a loop')
+            make _ := self["capture"](keyword, engine)
+        }
+    }
+}
+
+craft ModernSyntaxTests__test_hash_comments_do_not_hide_floor_division(self) {
+    make source := "emit 7 // 2 # comment after the expression\nemit 9 // 4"
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, engine), ["3", "2"])
+    }
+}
+
+craft ModernSyntaxTests__test_parse_errors_keep_source_locations_for_new_syntax(self) {
+    # py-with: self.assertRaisesRegex(ParseError, '<memory>:1:')
+    make _ := self["capture"]("fn broken( { return 1 }")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

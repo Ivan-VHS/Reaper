@@ -1,0 +1,152 @@
+# Converted from Python: integrated/Reaper/mobile/backend/runtime_v1.py
+# Target language: Reaper (.rpr)
+
+# Versioned hardened transport helpers for the Ivan-VHS local mobile backend.
+# py-import: from __future__ import annotations
+# py-import: import json, os, re, secrets, tempfile
+# py-import: from pathlib import Path
+# class RequestError(ValueError)
+craft RequestError____init__(self, code, status) {
+    make _ := super()["__init__"](code)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.status = status
+    change _tmp_assign := status
+}
+
+craft validate_content_length(value, limit) {
+    if ((value == nothing) or (not value["isascii"]()) or (not value["isdecimal"]())) {
+        # py-stmt: raise RequestError('content_length_invalid')
+    }
+    make n := int(value)
+    if (n < 2) {
+        # py-stmt: raise RequestError('body_too_small')
+    }
+    if (n > limit) {
+        # py-stmt: raise RequestError('body_too_large', 413)
+    }
+    yield n
+}
+
+craft strict_json_loads(raw) {
+    craft pairs(items) {
+        make d := {}
+        each _item in items {
+            if (k in d) {
+                # py-stmt: raise RequestError('duplicate_json_key')
+            }
+            # py-assign: d[k] = v
+            vary _tmp_assign := v
+        }
+        yield d
+    }
+
+    # py-try
+    make obj := json["loads"](raw["decode"]("utf-8"), pairs, "lambda _: (_ for _ in ()).throw(RequestError('non_finite_json'))")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise RequestError('json_not_utf8') from e
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RequestError('json_malformed') from e
+    if ((not isinstance(obj, dict)) or (not isinstance(obj["get"]("operation"), str))) {
+        # py-stmt: raise RequestError('operation_required')
+    }
+    yield obj
+}
+
+craft read_json_request(handler, limit) {
+    if handler["headers"]["get"]("Transfer-Encoding") {
+        # py-stmt: raise RequestError('transfer_encoding_unsupported')
+    }
+    if (handler["headers"]["get"]("Content-Type", "")["split"](";", 1)[0]["strip"]()["lower"]() != "application/json") {
+        # py-stmt: raise RequestError('json_content_type_required', 415)
+    }
+    make n := validate_content_length(handler["headers"]["get"]("Content-Length"), limit)
+    make raw := handler["rfile"]["read"](n)
+    if (len(raw) != n) {
+        # py-stmt: raise RequestError('body_truncated')
+    }
+    yield strict_json_loads(raw)
+}
+
+craft make_request_id(value) {
+    yield pick((value and (len(value) <= 64) and re["fullmatch"]("[A-Za-z0-9._-]+", value)), value, secrets["token_hex"](12))
+}
+
+craft json_encode(data) {
+    yield json["dumps"](data, false, [",", ":"], false)["encode"]("utf-8")
+}
+
+craft send_json(handler, status, data) {
+    make raw := json_encode(data)
+    make rid := make_request_id(handler["headers"]["get"]("X-Request-ID"))
+    make _ := handler["send_response"](status)
+    make _ := handler["send_header"]("Content-Type", "application/json; charset=utf-8")
+    make _ := handler["send_header"]("Content-Length", str(len(raw)))
+    make _ := handler["send_header"]("Cache-Control", "no-store")
+    make _ := handler["send_header"]("X-Content-Type-Options", "nosniff")
+    make _ := handler["send_header"]("X-Request-ID", rid)
+    make _ := handler["end_headers"]()
+    make _ := handler["wfile"]["write"](raw)
+}
+
+craft error_payload(exc) {
+    if isinstance(exc, RequestError) {
+        yield [exc["status"], {"error": exc["code"]}]
+    }
+    if isinstance(exc, [ValueError, TypeError, KeyError]) {
+        yield [400, {"error": "invalid_request", "detail": str(exc)[slice_range(0, 180)]}]
+    }
+    yield [500, {"error": "backend_failure"}]
+}
+
+craft resolve_workspace_path(root, relative, must_exist) {
+    if ((not isinstance(relative, str)) or (not relative) or ("\\0" in relative)) {
+        # py-stmt: raise ValueError('relative_path_invalid')
+    }
+    make base := Path(root)["resolve"](true)
+    make p := (base / relative)["resolve"](must_exist)
+    if (not p["is_relative_to"](base)) {
+        # py-stmt: raise ValueError('path_outside_workspace')
+    }
+    yield p
+}
+
+craft bounded_read(path, limit) {
+    # py-with: open(path, 'rb')
+    make data := f["read"]((limit + 1))
+    if (len(data) > limit) {
+        # py-stmt: raise ValueError('file_read_limit_exceeded')
+    }
+    yield data
+}
+
+craft atomic_write_bytes(path, data, max_bytes) {
+    if (len(data) > max_bytes) {
+        # py-stmt: raise ValueError('file_write_limit_exceeded')
+    }
+    change path := Path(path)
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-assign: fd, tmp = tempfile.mkstemp(prefix='.ivh-tmp-', dir=path.parent)
+    vary _tmp_assign := tempfile["mkstemp"](".ivh-tmp-", path["parent"])
+    make fd := _tmp_assign[0]
+    make tmp := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(fd, 'wb')
+    make _ := f["write"](data)
+    make _ := f["flush"]()
+    make _ := os["fsync"](f["fileno"]())
+    make _ := os["replace"](tmp, path)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](tmp)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+craft validate_loopback(host) {
+    if (not (host in ["127.0.0.1", "localhost", "::1"])) {
+        # py-stmt: raise ValueError('non_loopback_bind_denied')
+    }
+    yield host
+}

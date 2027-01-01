@@ -1,0 +1,333 @@
+# Converted from C#: engines/Ventu.MusicEngine/Composition/SongComposer.cs
+# Target language: Reaper (.rpr)
+
+# cs: using Ventu.MusicEngine.Contracts;
+# cs: using Ventu.MusicEngine.Core;
+
+# cs: namespace Ventu.MusicEngine.Composition;
+
+# cs: public static class SongComposer
+# cs: {
+    # cs: private static readonly int[] MinorDegrees = [0, 5, 2, 6, 0, 3, 5, 6];
+    # cs: private static readonly int[] MajorDegrees = [0, 4, 5, 3, 0, 2, 4, 5];
+
+    craft Compose(request, conditioning) {
+    # cs: {
+        vary random := new SeededRandom(request.Seed)
+        # cs: var (root, isMinor, keyName) = ParseKey(request.Key);
+        vary bars := Math.Clamp((int)Math.Round(request.DurationSeconds * request.TempoBpm / 240.0), 4, 96)
+        vary sections := CreateSections(bars)
+        vary scale := BuildScale(root, isMinor)
+        vary plan := new SongPlan
+        # cs: {
+            # cs: TempoBpm = request.TempoBpm,
+            # cs: Bars = bars,
+            # cs: SampleRate = request.SampleRate,
+            # cs: RootMidiNote = root,
+            # cs: KeyName = keyName,
+            # cs: Style = conditioning.Style,
+            # cs: Mood = conditioning.Mood,
+            # cs: Seed = request.Seed,
+            # cs: SectionMap = new MusicalSectionMap(
+                # cs: sections.Where(s => s.Name == "Intro").Sum(s => s.BarCount),
+                # cs: sections.Where(s => s.Name.StartsWith("Verse", StringComparison.Ordinal)).Sum(s => s.BarCount),
+                # cs: sections.Where(s => s.Name.Contains("Chorus", StringComparison.Ordinal)).Sum(s => s.BarCount),
+                # cs: sections.Where(s => s.Name == "Bridge").Sum(s => s.BarCount),
+                # cs: sections.Where(s => s.Name == "Outro").Sum(s => s.BarCount)),
+            # cs: Sections = sections
+        }
+
+        vary progression := isMinor ? MinorDegrees : MajorDegrees
+        vary style := conditioning.Style.ToLowerInvariant()
+        vary isBoomBap := style.Contains("boom bap", StringComparison.Ordinal) ||
+                        # cs: style.Contains("hip hop", StringComparison.Ordinal);
+        vary isDrill := style.Contains("drill", StringComparison.Ordinal)
+        vary isAmbient := style.Contains("ambient", StringComparison.Ordinal)
+        vary isHouse := style.Contains("house", StringComparison.Ordinal) ||
+                      # cs: style.Contains("afro", StringComparison.Ordinal);
+
+        # cs: for (var bar = 0; bar < bars; bar++)
+        # cs: {
+            vary section := sections.Last(s => bar >= s.StartBar && bar < s.StartBar + s.BarCount)
+            vary chordIndex := (bar / 2) % progression.Length
+            vary degreeIndex := progression[chordIndex]
+            vary chordRoot := scale[degreeIndex]
+            vary chordThird := scale[(degreeIndex + 2) % scale.Length] +
+                             # cs: ((degreeIndex + 2) >= scale.Length ? 12 : 0);
+            vary chordFifth := scale[(degreeIndex + 4) % scale.Length] +
+                             # cs: ((degreeIndex + 4) >= scale.Length ? 12 : 0);
+            vary chordSeventh := scale[(degreeIndex + 6) % scale.Length] +
+                               # cs: ((degreeIndex + 6) >= scale.Length ? 12 : 0);
+            vary startBeat := bar * 4.0
+            vary sectionEnergy := section.Energy * conditioning.Energy
+
+            # cs: plan.ChordNotes.Add(new MusicNoteEvent(startBeat, 3.90,
+                # cs: chordRoot + 24, (int)(65 + sectionEnergy * 22), "harmony"));
+            # cs: plan.ChordNotes.Add(new MusicNoteEvent(startBeat, 3.90,
+                # cs: chordThird + 24, (int)(58 + sectionEnergy * 19), "harmony"));
+            # cs: plan.ChordNotes.Add(new MusicNoteEvent(startBeat, 3.90,
+                # cs: chordFifth + 24, (int)(54 + sectionEnergy * 20), "harmony"));
+            # cs: if (conditioning.HarmonicColor > 0.62)
+                # cs: plan.ChordNotes.Add(new MusicNoteEvent(startBeat, 3.90,
+                    # cs: chordSeventh + 24, (int)(36 + sectionEnergy * 24), "harmony"));
+
+            vary bassRoot := chordRoot - 12
+            # cs: plan.BassNotes.Add(new MusicNoteEvent(startBeat,
+                # cs: isAmbient ? 3.4 : 1.65, bassRoot, (int)(88 + sectionEnergy * 12), "bass"));
+            # cs: if (conditioning.Density > 0.45 && random.Chance(0.74))
+            # cs: {
+                vary passing := random.Chance(0.35) ? chordFifth : chordThird
+                vary bassBeat := isHouse ? startBeat + 2.0 : startBeat + 2.5
+                # cs: plan.BassNotes.Add(new MusicNoteEvent(bassBeat, 0.8,
+                    # cs: passing - 12, (int)(70 + sectionEnergy * 14), "bass"));
+            }
+
+            # cs: AddDrums(plan, bar, section, conditioning, random,
+                # cs: isBoomBap, isDrill, isHouse, isAmbient);
+            # cs: AddLead(plan, bar, section, conditioning, random, scale, root, isAmbient);
+        }
+
+        # cs: if (request.GenerateVocals && !string.IsNullOrWhiteSpace(request.Lyrics))
+            # cs: AddVocals(plan, request.Lyrics, sections, scale, root, random, conditioning);
+
+        yield plan
+    }
+
+    # cs: private static void AddDrums(
+        # cs: SongPlan plan, int bar, SongSection section, MusicalConditioning conditioning,
+        # cs: SeededRandom random, bool boomBap, bool drill, bool house, bool ambient)
+    # cs: {
+        vary start := bar * 4.0
+        vary energy := section.Energy * conditioning.Energy
+        # cs: if (section.Name == "Intro" && bar < 2)
+        # cs: {
+            # cs: if (random.Chance(0.42)) plan.DrumHits.Add(new DrumHit(start + 3.0, "hat", 45));
+            yield nothing
+        }
+
+        vary kickBeats := boomBap
+            # cs: ? new[] { 0.0, 2.5 }
+            # cs: : drill
+                # cs: ? new[] { 0.0, 1.75, 2.5, 3.5 }
+                # cs: : house
+                    # cs: ? new[] { 0.0, 1.0, 2.0, 3.0 }
+                    # cs: : new[] { 0.0, 1.5, 2.75 };
+        # cs: foreach (var beat in kickBeats)
+        # cs: {
+            # cs: if (random.Chance(0.72 + energy * 0.22))
+                # cs: plan.DrumHits.Add(new DrumHit(start + beat, "kick",
+                    # cs: (int)(82 + energy * 16)));
+        }
+
+        # cs: if (!house && !ambient)
+        # cs: {
+            vary snareBeats := boomBap ? new[] { 1.0, 3.0 } : new[] { 2.0 }
+            # cs: foreach (var beat in snareBeats)
+                # cs: plan.DrumHits.Add(new DrumHit(start + beat + (boomBap ? 0.0 : 0.015),
+                    # cs: "snare", (int)(78 + energy * 17)));
+            # cs: if (drill && random.Chance(0.48))
+                # cs: plan.DrumHits.Add(new DrumHit(start + 3.5, "snare", 52));
+        }
+        # cs: else if (house)
+        # cs: {
+            # cs: for (var beat = 0; beat < 4; beat++)
+                # cs: plan.DrumHits.Add(new DrumHit(start + beat, "clap", 65));
+        }
+
+        vary hatStep := boomBap ? 0.5 : 0.25
+        # cs: for (double beat = 0; beat < 4.0; beat += hatStep)
+        # cs: {
+            vary probability := beat % 1.0 == 0.0 ? 0.98 : conditioning.Density
+            # cs: if (random.Chance(probability))
+            # cs: {
+                vary velocity := beat % 1.0 == 0.0 ? 62 : random.NextInt(26) + 28
+                vary swungBeat := beat
+                # cs: if (Math.Abs((beat % 1.0) - 0.5) < 0.001)
+                    # cs: swungBeat += (conditioning.Swing - 0.5) * 0.25;
+                # cs: plan.DrumHits.Add(new DrumHit(start + swungBeat, "hat", velocity));
+            }
+        }
+
+        # cs: if (!ambient && random.Chance(0.32 + energy * 0.40))
+            # cs: plan.DrumHits.Add(new DrumHit(start + 3.75, "openhat", 49));
+        # cs: if (section.Name.Contains("Chorus", StringComparison.Ordinal) && bar % 4 == 3)
+            # cs: plan.DrumHits.Add(new DrumHit(start + 3.5, "crash", 76));
+    }
+
+    # cs: private static void AddLead(
+        # cs: SongPlan plan, int bar, SongSection section, MusicalConditioning conditioning,
+        # cs: SeededRandom random, int[] scale, int root, bool ambient)
+    # cs: {
+        # cs: if (section.Name == "Intro" && bar % 2 == 0) return;
+        vary density := ambient ? 0.12 : conditioning.Density
+        vary isBoomBap := conditioning.Style.Contains("boom bap", StringComparison.OrdinalIgnoreCase) ||
+                        # cs: conditioning.Style.Contains("hip hop", StringComparison.OrdinalIgnoreCase);
+        vary step := isBoomBap ? 0.5 : 0.25
+        vary start := bar * 4.0
+        # cs: for (double beat = step; beat < 4.0; beat += step)
+        # cs: {
+            # cs: if (!random.Chance(density * (section.Energy > 0.75 ? 0.84 : 0.58)))
+                # cs: continue;
+            vary octave := random.Chance(0.16) ? 79 : 72
+            vary scaleNote := scale[random.NextInt(scale.Length)]
+            vary note := octave + scaleNote - root
+            vary duration := random.Chance(0.25) ? 0.25 : 0.45
+            vary performedBeat := beat
+            # cs: if (Math.Abs((beat % 1.0) - 0.5) < 0.001)
+                # cs: performedBeat += (conditioning.Swing - 0.5) * 0.25;
+            # cs: plan.LeadNotes.Add(new MusicNoteEvent(start + performedBeat, duration, note,
+                # cs: random.NextInt(24) + 54, "lead"));
+        }
+    }
+
+    # cs: private static void AddVocals(
+        # cs: SongPlan plan, string lyrics, IReadOnlyList<SongSection> sections,
+        # cs: int[] scale, int root, SeededRandom random, MusicalConditioning conditioning)
+    # cs: {
+        vary syllables := LyricsToSyllables(lyrics)
+        # cs: if (syllables.Count == 0) return;
+
+        vary targetSections := sections.Where(section =>
+            # cs: section.Name.StartsWith("Verse", StringComparison.Ordinal) ||
+            # cs: section.Name.Contains("Chorus", StringComparison.Ordinal)).ToArray();
+        # cs: if (targetSections.Length == 0) targetSections = sections.ToArray();
+
+        vary cursor := 0
+        # cs: foreach (var section in targetSections)
+        # cs: {
+            vary availableBeats := section.BarCount * 4.0
+            vary syllableCount := Math.Min(syllables.Count - cursor,
+                # cs: Math.Max(1, (int)(availableBeats * (section.Name.Contains("Chorus", StringComparison.Ordinal) ? 0.55 : 0.42))));
+            # cs: if (syllableCount <= 0) break;
+            vary beatSpacing := availableBeats / syllableCount
+            # cs: for (var index = 0; index < syllableCount; index++)
+            # cs: {
+                vary syllable := syllables[cursor++]
+                vary beat := section.StartBar * 4.0 + index * beatSpacing
+                vary scaleNote := scale[random.NextInt(scale.Length)]
+                vary pitch := 60 + scaleNote - root + (section.Name.Contains("Chorus", StringComparison.Ordinal) ? 12 : 0)
+                vary length := Math.Clamp(beatSpacing * 0.78, 0.18, 1.25)
+                vary velocity := (int)(58 + conditioning.VocalIntensity * 28 + random.NextInt(12))
+                # cs: plan.VocalSyllables.Add(new LyricSyllable(
+                    # cs: beat, length, pitch, Math.Clamp(velocity, 1, 127), syllable.Text, syllable.Vowel));
+            }
+            # cs: if (cursor >= syllables.Count) break;
+        }
+
+        # A small, deterministic pickup echoes the final lyric phrase in the final chorus.
+        vary finalChorus := sections.LastOrDefault(section =>
+            # cs: section.Name.Contains("Final Chorus", StringComparison.Ordinal));
+        # cs: if (finalChorus is not null && plan.VocalSyllables.Count > 2)
+        # cs: {
+            vary phrase := plan.VocalSyllables.TakeLast(Math.Min(4, plan.VocalSyllables.Count)).ToArray()
+            # cs: for (var i = 0; i < phrase.Length; i++)
+            # cs: {
+                vary source := phrase[i]
+                vary beat := finalChorus.StartBar * 4.0 + finalChorus.BarCount * 4.0 - phrase.Length * 0.5 + i * 0.5
+                # cs: plan.VocalSyllables.Add(source with { StartBeat = beat, DurationBeats = 0.42,
+                    # cs: MidiNote = source.MidiNote + (i % 2 == 0 ? 0 : 2), Velocity = Math.Min(127, source.Velocity + 5) });
+            }
+        }
+    }
+
+    # cs: private static List<(string Text, char Vowel)> LyricsToSyllables(string lyrics)
+    # cs: {
+        vary result := new List<(string Text, char Vowel)>()
+        vary words := System.Text.RegularExpressions.Regex.Matches(lyrics.ToLowerInvariant(), @"[\p{L}\p{N}']+")
+        # cs: const string vowels = "aeiouyаеёиоуыэюя";
+        # cs: foreach (System.Text.RegularExpressions.Match wordMatch in words)
+        # cs: {
+            vary word := wordMatch.Value
+            vary chunks := new List<string>()
+            vary current := ""
+            # cs: for (var i = 0; i < word.Length; i++)
+            # cs: {
+                # cs: current += word[i];
+                vary isVowel := vowels.Contains(word[i])
+                vary nextIsVowel := i + 1 < word.Length && vowels.Contains(word[i + 1])
+                # cs: if (isVowel && !nextIsVowel && current.Length > 1)
+                # cs: {
+                    # cs: chunks.Add(current);
+                    # cs: current = "";
+                }
+                # cs: else if (current.Length >= 5)
+                # cs: {
+                    # cs: chunks.Add(current);
+                    # cs: current = "";
+                }
+            }
+            # cs: if (current.Length > 0) chunks.Add(current);
+            # cs: if (chunks.Count == 0) chunks.Add(word);
+            # cs: foreach (var chunk in chunks)
+            # cs: {
+                vary vowel := chunk.LastOrDefault(character => vowels.Contains(character))
+                # cs: result.Add((chunk, vowel == default ? 'a' : vowel));
+            }
+        }
+        yield result
+    }
+
+    craft CreateSections(bars) {
+    # cs: {
+        vary names := new[] { "Intro", "Verse 1", "Pre-Chorus", "Chorus",
+            # cs: "Verse 2", "Bridge", "Final Chorus", "Outro" }.Take(Math.Min(8, bars)).ToArray();
+        vary weights := new[] { 0.08, 0.19, 0.10, 0.18, 0.17, 0.10, 0.13, 0.05 }
+            # cs: .Take(names.Length).ToArray();
+        vary remaining := bars - names.Length
+        vary allocations := weights.Select(weight => 1 + (int)Math.Floor(weight * remaining)).ToArray()
+        vary assigned := allocations.Sum()
+        vary fractions := weights.Select((weight, index) =>
+            # cs: (Index: index, Fraction: weight * remaining - Math.Floor(weight * remaining)))
+            # cs: .OrderByDescending(item => item.Fraction).ToArray();
+        # cs: for (var index = 0; index < bars - assigned; index++)
+            # cs: allocations[fractions[index % fractions.Length].Index]++;
+
+        vary sections := new List<SongSection>()
+        vary cursor := 0
+        # cs: for (var index = 0; index < names.Length; index++)
+        # cs: {
+            vary energy := names[index] switch
+            # cs: {
+                # cs: "Intro" => 0.38,
+                # cs: "Bridge" => 0.56,
+                # cs: "Outro" => 0.28,
+                # cs: _ when names[index].Contains("Chorus", StringComparison.Ordinal) => 1.0,
+                # cs: "Pre-Chorus" => 0.78,
+                # cs: _ => 0.72
+            }
+            # cs: sections.Add(new SongSection(names[index], cursor, allocations[index], energy));
+            # cs: cursor += allocations[index];
+        }
+        yield sections
+    }
+
+    craft BuildScale(root, minor) {
+    # cs: {
+        # cs: int[] intervals = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+        yield intervals.Select(interval => interval + root).ToArray()
+    }
+
+    # cs: private static (int Root, bool Minor, string Name) ParseKey(string key)
+    # cs: {
+        vary normalized := key.Trim().ToLowerInvariant()
+        vary names := new Dictionary<string, int>(StringComparer.Ordinal)
+        # cs: {
+            # cs: ["c"] = 0, ["c#"] = 1, ["db"] = 1, ["d"] = 2, ["d#"] = 3,
+            # cs: ["eb"] = 3, ["e"] = 4, ["f"] = 5, ["f#"] = 6, ["gb"] = 6,
+            # cs: ["g"] = 7, ["g#"] = 8, ["ab"] = 8, ["a"] = 9, ["a#"] = 10,
+            # cs: ["bb"] = 10, ["b"] = 11
+        }
+        vary first := normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "d"
+        vary pitchName := first.Length >= 2 && (first[1] == '#' || first[1] == 'b')
+            # cs: ? first[..2] : first[..1];
+        # cs: if (!names.TryGetValue(pitchName, out var semitone))
+            # cs: throw new ArgumentException($"Unsupported musical key '{key}'.");
+        vary isMinor := normalized.Contains("minor", StringComparison.Ordinal) ||
+                      # cs: normalized.EndsWith("m", StringComparison.Ordinal) ||
+                      # cs: !normalized.Contains("major", StringComparison.Ordinal) &&
+                      # cs: !normalized.Contains("maj", StringComparison.Ordinal);
+        vary midiRoot := 50 + semitone; // D4 is the default melodic register.
+        yield (midiRoot, isMinor, $"{pitchName.ToUpperInvariant()} {(isMinor ? "minor" : "major")}")
+    }
+}
+}}}

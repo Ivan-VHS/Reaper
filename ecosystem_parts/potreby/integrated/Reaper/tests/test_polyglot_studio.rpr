@@ -1,0 +1,226 @@
+# Converted from Python: integrated/Reaper/tests/test_polyglot_studio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.polyglot_studio import FLEET, LANGUAGES, StudioError, detect_language, find_project_root, git_command, resolve_workspace_path, search_workspace, task_plan, toolchain_inventory
+# class LanguageDetectionTests(unittest.TestCase)
+craft LanguageDetectionTests__test_detects_polyglot_source_extensions(self) {
+    make samples := {"main.rpr": "Reaper", "main.ka": "Reaper", "main.c": "C", "main.cpp": "C++", "main.cs": "C#", "main.ts": "TypeScript", "main.rs": "Rust", "main.go": "Go", "main.swift": "Swift", "main.erl": "Erlang", "query.sql": "SQL", "script.ps1": "PowerShell"}
+    each _item in samples["items"]() {
+        # py-with: self.subTest(filename=filename)
+        make _ := self["assertEqual"](detect_language(filename), expected)
+    }
+}
+
+craft LanguageDetectionTests__test_detects_special_project_files(self) {
+    make _ := self["assertEqual"](detect_language("Dockerfile"), "Dockerfile")
+    make _ := self["assertEqual"](detect_language("CMakeLists.txt"), "CMake")
+    make _ := self["assertEqual"](detect_language("Makefile"), "C/C++ Build")
+    make _ := self["assertEqual"](detect_language("unknown.xyz"), "Plain Text")
+}
+
+craft LanguageDetectionTests__test_fleet_and_language_registry_are_stable_and_unique(self) {
+    make names := "[repo.name for repo in FLEET]"
+    make languages := "[adapter.name for adapter in LANGUAGES]"
+    make _ := self["assertEqual"](len(names), 10)
+    make _ := self["assertEqual"](len(names), len(set(names)))
+    make _ := self["assertGreaterEqual"](len(languages), 25)
+    make _ := self["assertEqual"](len(languages), len(set(languages)))
+    make _ := self["assertTrue"](all("(repo.url.startswith('https://github.com/Ivan-VHS/') for repo in FLEET)"))
+}
+
+# class WorkspaceBoundaryTests(unittest.TestCase)
+craft WorkspaceBoundaryTests__test_resolves_workspace_relative_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "src")["mkdir"]()
+    make target := resolve_workspace_path(root, "src/main.py")
+    make _ := self["assertEqual"](target, ((root / "src") / "main.py")["resolve"]())
+}
+
+craft WorkspaceBoundaryTests__test_rejects_parent_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "workspace")
+    make _ := root["mkdir"]()
+    make outside := (Path(temp) / "secret.txt")
+    make _ := outside["write_text"]("private", "utf-8")
+    # py-with: self.assertRaises(StudioError)
+    make _ := resolve_workspace_path(root, "../secret.txt")
+}
+
+craft WorkspaceBoundaryTests__test_rejects_symlink_escape_when_supported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "workspace")
+    make _ := root["mkdir"]()
+    make outside := (Path(temp) / "outside")
+    make _ := outside["mkdir"]()
+    # py-try
+    make _ := (root / "external")["symlink_to"](outside, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation is unavailable on this host")
+    # py-with: self.assertRaises(StudioError)
+    make _ := resolve_workspace_path(root, "external/data.txt")
+}
+
+# class ProjectRootTests(unittest.TestCase)
+craft ProjectRootTests__test_finds_nearest_nested_project_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := Path(temp)
+    make project := (workspace / "SAM")
+    make source := ((project / "src") / "main.rs")
+    make _ := source["parent"]["mkdir"](true)
+    make _ := source["write_text"]("fn main() {}\\n", "utf-8")
+    make _ := (project / "Cargo.toml")["write_text"]("[package]\\nname='sam'\\n", "utf-8")
+    make _ := self["assertEqual"](find_project_root(workspace, source), project["resolve"]())
+}
+
+craft ProjectRootTests__test_falls_back_to_workspace_when_no_project_marker_exists(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := Path(temp)
+    make source := ((workspace / "notes") / "readme.md")
+    make _ := source["parent"]["mkdir"]()
+    make _ := source["write_text"]("notes\\n", "utf-8")
+    make _ := self["assertEqual"](find_project_root(workspace, source), workspace["resolve"]())
+}
+
+# class TaskPlanningTests(unittest.TestCase)
+craft TaskPlanningTests__test_reaper_check_uses_the_existing_reference_runtime(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "sample.rpr")
+    make _ := source["write_text"]("emit 1\n", "utf-8")
+    make plan := task_plan(root, "check", source)
+    make _ := self["assertEqual"](len(plan), 1)
+    make _ := self["assertEqual"](plan[0][slice_range(1, 4)], ["-m", "reaper", "--check"])
+    make _ := self["assertEqual"](plan[0][(-1)], str(source["resolve"]()))
+}
+
+craft TaskPlanningTests__test_python_compile_plan_is_shell_free(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "pyproject.toml")["write_text"]("[project]\nname='sample'\n", "utf-8")
+    make plan := task_plan(root, "build")
+    make _ := self["assertEqual"](len(plan), 1)
+    make _ := self["assertEqual"](plan[0][slice_range(1, 3)], ["-m", "compileall"])
+    make _ := self["assertTrue"](all("(isinstance(part, str) for part in plan[0])"))
+}
+
+craft TaskPlanningTests__test_cmake_test_plan_builds_before_testing(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "CMakeLists.txt")["write_text"]("project(sample)\n", "utf-8")
+    make fake_tools := {"cmake": "/tools/cmake", "ctest": "/tools/ctest"}
+    make plan := task_plan(root, "test", "lambda name: fake_tools.get(name)")
+    make _ := self["assertEqual"](len(plan), 3)
+    make _ := self["assertEqual"](plan[0][0], "/tools/cmake")
+    make _ := self["assertEqual"](plan[1][1], "--build")
+    make _ := self["assertEqual"](plan[2][0], "/tools/ctest")
+}
+
+craft TaskPlanningTests__test_sql_is_not_executed_without_a_database_contract(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "migration.sql")
+    make _ := source["write_text"]("DROP TABLE data;\n", "utf-8")
+    make _ := self["assertEqual"](task_plan(root, "run", source), [])
+}
+
+craft TaskPlanningTests__test_custom_project_command_expands_paths_without_a_shell(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := ((root / "src") / "main.rs")
+    make _ := source["parent"]["mkdir"]()
+    make _ := source["write_text"]("fn main() {}\n", "utf-8")
+    make manifest := {"schema": "vhs.polyglot-workspace.v1", "commands": {"build": ["cargo", "build", "--manifest-path", "{workspace}/Cargo.toml"], "run": ["runner", "{file}"]}}
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make _ := self["assertEqual"](task_plan(root, "run", source), [["runner", str(source["resolve"]())]])
+    make _ := self["assertEqual"](task_plan(root, "build")[0][(-1)], str((root["resolve"]() / "Cargo.toml")))
+}
+
+craft TaskPlanningTests__test_custom_project_command_rejects_wrong_schema_and_invalid_argv(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "other", "commands": {"build": ["make"]}}), "utf-8")
+    # py-with: self.assertRaises(StudioError)
+    make _ := task_plan(root, "build")
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "vhs.polyglot-workspace.v1", "commands": {"build": [""]}}), "utf-8")
+    # py-with: self.assertRaises(StudioError)
+    make _ := task_plan(root, "build")
+}
+
+craft TaskPlanningTests__test_unknown_task_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(StudioError)
+    make _ := task_plan(temp, "deploy")
+}
+
+# class WorkspaceSearchTests(unittest.TestCase)
+craft WorkspaceSearchTests__test_search_finds_text_and_skips_generated_folders(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "src")["mkdir"]()
+    make _ := (root / "build")["mkdir"]()
+    make _ := ((root / "src") / "main.py")["write_text"]("def shared_contract():\n    return True\n", "utf-8")
+    make _ := ((root / "build") / "generated.py")["write_text"]("shared_contract()\n", "utf-8")
+    make results := search_workspace(root, "shared_contract")
+    make _ := self["assertEqual"](len(results), 1)
+    make _ := self["assertEqual"](results[0][0], "src/main.py")
+}
+
+craft WorkspaceSearchTests__test_empty_search_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(StudioError)
+    make _ := search_workspace(temp, "   ")
+}
+
+# class GitCommandTests(unittest.TestCase)
+craft GitCommandTests__test_stage_command_targets_one_file_only(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".git")["mkdir"]()
+    make source := (root / "main.py")
+    make _ := source["write_text"]("print('ok')\n", "utf-8")
+    # py-with: patch('reaper.polyglot_studio.shutil.which', return_value='/tools/git')
+    make command := git_command(root, "stage-file", source)
+    make _ := self["assertEqual"](command, ["/tools/git", "add", "--", "main.py"])
+    make _ := self["assertNotIn"]("-A", command)
+    make _ := self["assertNotIn"]("--all", command)
+}
+
+craft GitCommandTests__test_commit_requires_a_message_and_only_commits_staged_content(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".git")["mkdir"]()
+    # py-with: patch('reaper.polyglot_studio.shutil.which', return_value='/tools/git')
+    # py-with: self.assertRaises(StudioError)
+    make _ := git_command(root, "commit")
+    make command := git_command(root, "commit", "add IDE panel")
+    make _ := self["assertEqual"](command, ["/tools/git", "commit", "-m", "add IDE panel"])
+}
+
+craft GitCommandTests__test_unsupported_git_action_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".git")["mkdir"]()
+    # py-with: patch('reaper.polyglot_studio.shutil.which', return_value='/tools/git')
+    # py-with: self.assertRaises(StudioError)
+    make _ := git_command(root, "force-push")
+}
+
+# class ToolchainInventoryTests(unittest.TestCase)
+craft ToolchainInventoryTests__test_inventory_is_path_only_and_has_a_stable_schema(self) {
+    make inventory := toolchain_inventory("")
+    make _ := self["assertEqual"](inventory["schema"], "vhs.polyglot.toolchain-inventory.v1")
+    make _ := self["assertIn"]("PATH lookup only", inventory["probe"])
+    make _ := self["assertTrue"](inventory["tools"])
+    make _ := self["assertTrue"](all("('available' in item and 'path' in item for item in inventory['tools'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

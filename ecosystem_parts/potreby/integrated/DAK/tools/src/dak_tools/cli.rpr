@@ -1,0 +1,143 @@
+# Converted from Python: integrated/DAK/tools/src/dak_tools/cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import sys
+# py-import: from . import __version__
+# py-import: from . import filesystem, system
+craft _parser() {
+    make parser := argparse["ArgumentParser"]("dak-tools", "DAK — компактные пользовательские системные инструменты.")
+    make _ := parser["add_argument"]("--version", "version", "%(prog)s " ++ text(__version__))
+    make commands := parser["add_subparsers"]("command", true)
+    make pulse := commands["add_parser"]("sysmon-pulse", "CPU, RAM, swap и скорость прерываний")
+    make _ := pulse["add_argument"]("--interval", float, 1.0)
+    make _ := pulse["add_argument"]("--once", "store_true")
+    make descriptors := commands["add_parser"]("fd-watch", "отслеживать файловые дескрипторы PID")
+    make _ := descriptors["add_argument"]("pid", int)
+    make _ := descriptors["add_argument"]("--kind", ["all", "file", "socket", "pipe"], "all")
+    make _ := descriptors["add_argument"]("--interval", float, 1.0)
+    make watcher := commands["add_parser"]("inotify-exec", "выполнять команду при событиях каталога")
+    make _ := watcher["add_argument"]("directory")
+    make _ := watcher["add_argument"]("--pattern", "*")
+    make _ := watcher["add_argument"]("exec_command", argparse["REMAINDER"])
+    make environment := commands["add_parser"]("proc-env-dump", "показать cmdline и environment с маскированием")
+    make _ := environment["add_argument"]("pid", int)
+    make _ := commands["add_parser"]("mount-audit", "проверить noexec, nosuid и nodev")
+    make scores := commands["add_parser"]("oom-score-map", "показать oom_score активных процессов")
+    make _ := scores["add_argument"]("--limit", int, 30)
+    make _ := commands["add_parser"]("irq-balance-check", "сводка прерываний по CPU")
+    make jitter := commands["add_parser"]("clock-jitter", "измерить отклонение системного таймера")
+    make _ := jitter["add_argument"]("--samples", int, 1000)
+    make _ := jitter["add_argument"]("--period-ms", float, 1.0)
+    make _ := commands["add_parser"]("entropy-gauge", "показать entropy_avail Linux")
+    make snapshot := commands["add_parser"]("sysinfo-snapshot", "создать компактный JSON-снимок хоста")
+    make _ := snapshot["add_argument"]("--output", "путь для JSON-файла; без параметра выводится stdout")
+    make _ := commands["add_parser"]("page-size-probe", "показать размер страницы и hugepages")
+    make mapping := commands["add_parser"]("mmap-bench", "сравнить последовательный и случайный доступ через mmap")
+    make _ := mapping["add_argument"]("file")
+    make _ := mapping["add_argument"]("--size-mib", int, 64)
+    make comparison := commands["add_parser"]("dir-tree-diff", "сравнить два дерева по SHA-256 и метаданным")
+    make _ := comparison["add_argument"]("left")
+    make _ := comparison["add_argument"]("right")
+    make _ := comparison["add_argument"]("--json", "store_true", "as_json")
+    make hotspots := commands["add_parser"]("disk-hotspots", "найти самые объёмные каталоги и файлы")
+    make _ := hotspots["add_argument"]("directory")
+    make _ := hotspots["add_argument"]("--limit", int, 20)
+    make atomic := commands["add_parser"]("atomic-write", "атомарно записать текст в файл")
+    make _ := atomic["add_argument"]("file")
+    make _ := atomic["add_argument"]("text")
+    make links := commands["add_parser"]("symlink-loop-find", "найти битые ссылки и циклы symlink")
+    make _ := links["add_argument"]("directory")
+    make ages := commands["add_parser"]("file-age-hist", "гистограмма возраста файлов по mtime")
+    make _ := ages["add_argument"]("directory")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := _parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "sysmon-pulse") {
+        make _ := system["sysmon_pulse"](args["interval"], args["once"])
+    } else {
+        if (args["command"] == "fd-watch") {
+            make _ := system["fd_watch"](args["pid"], args["kind"], args["interval"])
+        } else {
+            if (args["command"] == "inotify-exec") {
+                make command := list(args["exec_command"])
+                if (command and (command[0] == "--")) {
+                    make _ := command["pop"](0)
+                }
+                make _ := system["inotify_exec"](args["directory"], command, args["pattern"])
+            } else {
+                if (args["command"] == "proc-env-dump") {
+                    make _ := system["proc_env_dump"](args["pid"])
+                } else {
+                    if (args["command"] == "mount-audit") {
+                        make _ := system["mount_audit"]()
+                    } else {
+                        if (args["command"] == "oom-score-map") {
+                            make _ := system["oom_score_map"](args["limit"])
+                        } else {
+                            if (args["command"] == "irq-balance-check") {
+                                make _ := system["irq_balance_check"]()
+                            } else {
+                                if (args["command"] == "clock-jitter") {
+                                    make _ := system["clock_jitter"](args["samples"], args["period_ms"])
+                                } else {
+                                    if (args["command"] == "entropy-gauge") {
+                                        make _ := system["entropy_gauge"]()
+                                    } else {
+                                        if (args["command"] == "sysinfo-snapshot") {
+                                            make _ := system["sysinfo_snapshot"](args["output"])
+                                        } else {
+                                            if (args["command"] == "page-size-probe") {
+                                                make _ := system["page_size_probe"]()
+                                            } else {
+                                                if (args["command"] == "mmap-bench") {
+                                                    make _ := filesystem["mmap_bench"](args["file"], args["size_mib"])
+                                                } else {
+                                                    if (args["command"] == "dir-tree-diff") {
+                                                        make _ := filesystem["dir_tree_diff"](args["left"], args["right"], args["as_json"])
+                                                    } else {
+                                                        if (args["command"] == "disk-hotspots") {
+                                                            make _ := filesystem["disk_hotspots"](args["directory"], args["limit"])
+                                                        } else {
+                                                            if (args["command"] == "atomic-write") {
+                                                                make _ := filesystem["atomic_write"](args["file"], args["text"])
+                                                            } else {
+                                                                if (args["command"] == "symlink-loop-find") {
+                                                                    make _ := filesystem["symlink_loop_find"](args["directory"])
+                                                                } else {
+                                                                    if (args["command"] == "file-age-hist") {
+                                                                        make _ := filesystem["file_age_hist"](args["directory"])
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except KeyboardInterrupt
+    emit "\nОстановлено пользователем."
+    yield 130
+    # py-except (OSError, RuntimeError, ValueError)
+    emit "dak-tools: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,296 @@
+# Converted from Python: tests/test_dind_hybrid_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: import urllib.error
+# py-import: from tools.dind_hybrid_pipeline import ComfyClient, PipelineError, _video_filter, build_audio_sources, image_outputs, safe_child, validate_manifest, write_json
+craft sample_manifest() {
+    yield {"schema": "dind.hybrid_anime_request.v1", "project": {"project_id": "test-project", "title": "Test Hybrid Anime", "fps": 24, "width": 1280, "height": 720, "seed": 1, "visual_bible": "hand-drawn anime"}, "characters": [{"id": "hero", "identity_prompt": "fixed face, hair and costume", "invariants": ["red scarf"]}], "shots": [{"id": "shot-01", "render_mode": "handdrawn_keyframes", "duration_frames": 48, "character_ids": ["hero"], "keyframes": [{"id": "first", "prompt": "neutral pose"}, {"id": "last", "prompt": "jump pose"}]}], "audio": {"tracks": [{"path": "audio/master.wav"}]}, "production_plan": {"schema": "dind.hybrid_production_plan.v1", "source_language": "Reaper", "execution_status": "PLAN_READY_HOST_APPROVAL_REQUIRED", "approval": {"required": true, "state": "PENDING"}, "stage_order": ["identity_bible", "image_first_keyframes", "hybrid_motion", "temporal_stabilization", "compositing", "sound", "master_delivery_and_qc"], "identity_stage": {"jobs": [{"character_id": "hero", "provider_prompt": "canonical turnaround sheet", "provider_negative_prompt": "identity drift", "provider_seed": 1}]}, "shot_cards": [{"shot_id": "shot-01", "motion_route": {"mode": "handdrawn_keyframes", "provider_operation": "animation", "frame_count": 48, "positive_prompt": "animate approved first and last poses", "negative_prompt": "identity drift"}, "keyframe_jobs": [{"keyframe_id": "first", "provider_prompt": "first frame", "provider_negative_prompt": "drift", "provider_seed": 1}, {"keyframe_id": "last", "provider_prompt": "last frame", "provider_negative_prompt": "drift", "provider_seed": 48}]}], "audio_plan": {"owner": "VentuSample", "tracks": [{"path": "audio/master.wav"}]}}}
+}
+
+# class ComfyClientBoundaryTests(unittest.TestCase)
+craft ComfyClientBoundaryTests__test_client_rejects_invalid_timeout_and_poll_budgets(self) {
+    make base := {"comfyui": {"base_url": "http://127.0.0.1:8188"}}
+    each timeout in [true, false, 0, (-1), 601, 1.5] {
+        # py-with: self.subTest(timeout=timeout)
+        # py-with: self.assertRaises(PipelineError)
+        make _ := ComfyClient(base, Path("."), timeout)
+    }
+    each interval in [true, 0, (-1), 30.1, float("nan"), float("inf"), "2"] {
+        # py-with: self.subTest(interval=interval)
+        vary config := {"comfyui": {"base_url": "http://127.0.0.1:8188", "poll_interval_seconds": interval}}
+        # py-with: self.assertRaises(PipelineError)
+        make _ := ComfyClient(config, Path("."), 10)
+    }
+    each duration in [true, 0, (-1), 86401, 1.5, "60"] {
+        # py-with: self.subTest(duration=duration)
+        vary config := {"comfyui": {"base_url": "http://127.0.0.1:8188", "job_timeout_seconds": duration}}
+        # py-with: self.assertRaises(PipelineError)
+        make _ := ComfyClient(config, Path("."), 10)
+    }
+}
+
+craft ComfyClientBoundaryTests__test_remote_http_and_embedded_credentials_are_rejected(self) {
+    each url in ["http://example.com:8188", "https://user:password@example.com:8188"] {
+        # py-with: self.subTest(url=url)
+        vary config := {"comfyui": {"base_url": url, "allow_remote_http": true}}
+        # py-with: self.assertRaises(PipelineError)
+        make _ := ComfyClient(config, Path("."), 10)
+    }
+    vary config := {"comfyui": {"base_url": "https://example.com:8188", "allow_remote_http": true}}
+    make _ := self["assertTrue"](ComfyClient(config, Path("."), 10)["base_url"]["startswith"]("https://"))
+}
+
+craft ComfyClientBoundaryTests__test_safe_get_retries_transient_errors_but_post_does_not(self) {
+    make client := ComfyClient({"comfyui": {"base_url": "http://127.0.0.1:8188"}}, Path("."), 10)
+    # class Response
+    make headers := {}
+    craft Response____enter__(self) {
+        yield self
+    }
+
+    craft Response____exit__(self) {
+        yield false
+    }
+
+    craft Response__read(self, limit) {
+        yield "b'ok'"
+    }
+
+    # py-with: patch('tools.dind_hybrid_pipeline.urllib.request.urlopen', side_effect=[urllib.error.URLError('temporary'), Response()]), patch('tools.dind_hybrid_pipeline.time.sleep')
+    make _ := self["assertEqual"](client["_request"]("/system_stats", true), "b'ok'")
+    make _ := self["assertEqual"](opened["call_count"], 2)
+    # py-with: patch('tools.dind_hybrid_pipeline.urllib.request.urlopen', side_effect=urllib.error.URLError('temporary'))
+    # py-with: self.assertRaises(PipelineError)
+    make _ := client["_request"]("/prompt", "b'{}'", true)
+    make _ := self["assertEqual"](opened["call_count"], 1)
+}
+
+craft ComfyClientBoundaryTests__test_provider_response_is_bounded(self) {
+    make client := ComfyClient({"comfyui": {"base_url": "http://127.0.0.1:8188"}}, Path("."), 10)
+    # class Response
+    make headers := {}
+    craft Response____init__(self, payload) {
+        # py-assign: self.payload = payload
+        vary _tmp_assign := payload
+    }
+
+    craft Response____enter__(self) {
+        yield self
+    }
+
+    craft Response____exit__(self) {
+        yield false
+    }
+
+    craft Response__read(self, limit) {
+        # py-assign: self.limit = limit
+        vary _tmp_assign := limit
+        yield self["payload"][slice_range(0, limit)]
+    }
+
+    # py-with: patch('tools.dind_hybrid_pipeline.MAX_PROVIDER_RESPONSE_BYTES', 4)
+    # py-with: patch('tools.dind_hybrid_pipeline.urllib.request.urlopen', return_value=Response(b'12345'))
+    # py-with: self.assertRaisesRegex(PipelineError, 'response exceeds')
+    make _ := client["_request"]("/history")
+    # py-with: patch('tools.dind_hybrid_pipeline.urllib.request.urlopen', return_value=Response(b'1234'))
+    make _ := self["assertEqual"](client["_request"]("/history"), "b'1234'")
+}
+
+craft ComfyClientBoundaryTests__test_completed_provider_job_without_outputs_fails_immediately(self) {
+    make client := ComfyClient({"comfyui": {"base_url": "http://127.0.0.1:8188"}}, Path("."), 10)
+    # py-assign: client.job_timeout = 60
+    vary _tmp_assign := 60
+    make response := json["dumps"]({"job-1": {"status": {"completed": true, "status_str": "success"}, "outputs": {}}})["encode"]()
+    # py-with: patch.object(client, '_request', return_value=response), patch('tools.dind_hybrid_pipeline.time.sleep')
+    # py-with: self.assertRaisesRegex(PipelineError, 'completed without output')
+    make _ := client["_poll"]("job-1")
+    make _ := request["assert_called_once"]()
+    make _ := sleep["assert_not_called"]()
+}
+
+craft ComfyClientBoundaryTests__test_upload_rejects_symlinks_and_size_growth(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make target := (root / "image.png")
+    make _ := target["write_bytes"]("b'pixels'")
+    make client := ComfyClient({"comfyui": {"base_url": "http://127.0.0.1:8188"}}, root, 10)
+    make link := (root / "link.png")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(PipelineError, 'regular non-symlink')
+    make _ := client["upload_image"](link)
+}
+
+craft ComfyClientBoundaryTests__test_provider_request_path_must_be_origin_relative(self) {
+    make client := ComfyClient({"comfyui": {"base_url": "http://127.0.0.1:8188"}}, Path("."), 10)
+    each path in ["", "//evil.example/path", "https://evil.example/path", "relative"] {
+        # py-with: self.subTest(path=path)
+        # py-with: self.assertRaises(PipelineError)
+        make _ := client["_request"](path)
+    }
+}
+
+# class HybridPipelineTests(unittest.TestCase)
+craft HybridPipelineTests__test_write_json_preserves_previous_receipt_when_publish_fails(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "receipt.json")
+    make _ := path["write_text"]("{\"status\":\"previous\"}\n", "utf-8")
+    # py-with: patch('tools.dind_hybrid_pipeline.os.replace', side_effect=OSError('simulated interruption'))
+    # py-with: self.assertRaisesRegex(PipelineError, 'atomically write')
+    make _ := write_json(path, {"status": "new"})
+    make _ := self["assertEqual"](json["loads"](path["read_text"]("utf-8")), {"status": "previous"})
+    make _ := self["assertEqual"](list(Path(directory)["iterdir"]()), [path])
+}
+
+craft HybridPipelineTests__test_write_json_publishes_complete_document(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := ((Path(directory) / "nested") / "receipt.json")
+    make _ := write_json(path, {"job": "job-1", "status": "verified"})
+    make _ := self["assertEqual"](json["loads"](path["read_text"]("utf-8")), {"job": "job-1", "status": "verified"})
+    make _ := self["assertEqual"](list(path["parent"]["iterdir"]()), [path])
+}
+
+craft HybridPipelineTests__test_valid_manifest_accepts_hybrid_animation_route(self) {
+    make _ := validate_manifest(sample_manifest())
+}
+
+craft HybridPipelineTests__test_manifest_rejects_non_reaper_production_source(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['production_plan']['source_language'] = 'Python'
+    vary _tmp_assign := "Python"
+    # py-with: self.assertRaisesRegex(PipelineError, 'Reaper-authored')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_mismatched_shot_route(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['production_plan']['shot_cards'][0]['motion_route']['provider_operation'] = 'video_i2v'
+    vary _tmp_assign := "video_i2v"
+    # py-with: self.assertRaisesRegex(PipelineError, 'motion mode and provider operation disagree')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_unknown_character_reference(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['character_ids'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    # py-with: self.assertRaisesRegex(PipelineError, 'unknown character')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_missing_first_or_last_keyframe(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['keyframes'][0]['id'] = 'opening'
+    vary _tmp_assign := "opening"
+    # py-with: self.assertRaisesRegex(PipelineError, 'first and last')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_boolean_and_coerced_numeric_values(self) {
+    each _item in [["fps", true], ["width", "1280"], ["height", 720.0]] {
+        # py-with: self.subTest(field=field)
+        vary manifest := sample_manifest()
+        # py-assign: manifest['project'][field] = value
+        vary _tmp_assign := value
+        # py-with: self.assertRaisesRegex(PipelineError, 'must be an integer')
+        make _ := validate_manifest(manifest)
+    }
+    vary manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['duration_frames'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(PipelineError, 'duration_frames must be an integer')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_malformed_nested_records(self) {
+    vary manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['keyframes'][1] = 'not-a-keyframe'
+    vary _tmp_assign := "not-a-keyframe"
+    # py-with: self.assertRaisesRegex(PipelineError, 'every keyframe must be an object')
+    make _ := validate_manifest(manifest)
+    change manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['character_ids'] = [['hero']]
+    change _tmp_assign := [["hero"]]
+    # py-with: self.assertRaisesRegex(PipelineError, 'array of string IDs')
+    make _ := validate_manifest(manifest)
+    change manifest := sample_manifest()
+    # py-assign: manifest['characters'][0]['invariants'] = 'red scarf'
+    change _tmp_assign := "red scarf"
+    # py-with: self.assertRaisesRegex(PipelineError, 'invariants must be an array')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_invalid_motion_mode(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['render_mode'] = 'text_to_video_only'
+    vary _tmp_assign := "text_to_video_only"
+    # py-with: self.assertRaisesRegex(PipelineError, 'render_mode')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_safe_child_rejects_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-with: self.assertRaises(PipelineError)
+    make _ := safe_child(root, "../outside.wav")
+}
+
+craft HybridPipelineTests__test_audio_paths_are_resolved_inside_project_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make audio := ((root / "audio") / "master.wav")
+    make _ := audio["parent"]["mkdir"]()
+    make _ := audio["write_bytes"]("b'wav'")
+    make sources := build_audio_sources(sample_manifest(), {}, root)
+    make _ := self["assertEqual"](sources[0][0], audio["resolve"]())
+    make _ := self["assertEqual"](sources[0][slice_range(1, nothing)], [1.0, 0])
+}
+
+craft HybridPipelineTests__test_audio_path_must_exist(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(PipelineError, 'does not exist')
+    make _ := build_audio_sources(sample_manifest(), {}, Path(directory))
+}
+
+craft HybridPipelineTests__test_comfy_binding_writes_only_declared_node_input(self) {
+    make client := ComfyClient["__new__"](ComfyClient)
+    make graph := {"6": {"inputs": {"text": "old", "clip": ["1", 0]}}}
+    make operation := {"file": "test.json", "bindings": {"positive_prompt": {"node": "6", "input": "text", "source": "prompt"}}}
+    make bound := client["_bind"](graph, operation, {"prompt": "new prompt"})
+    make _ := self["assertEqual"](bound["6"]["inputs"]["text"], "new prompt")
+    make _ := self["assertEqual"](graph["6"]["inputs"]["text"], "old")
+    make _ := self["assertEqual"](bound["6"]["inputs"]["clip"], ["1", 0])
+}
+
+craft HybridPipelineTests__test_comfy_binding_fails_closed_for_missing_context(self) {
+    make client := ComfyClient["__new__"](ComfyClient)
+    make graph := {"6": {"inputs": {"text": "old"}}}
+    make operation := {"file": "test.json", "bindings": {"prompt": {"node": "6", "input": "text", "source": "prompt"}}}
+    # py-with: self.assertRaisesRegex(PipelineError, 'missing context')
+    make _ := client["_bind"](graph, operation, {})
+}
+
+craft HybridPipelineTests__test_video_filter_includes_temporal_and_glue_layers(self) {
+    make chain := _video_filter({"finishing": {"deflicker": true, "minterpolate": false, "eq": {"contrast": 1.04, "saturation": 1.08, "brightness": (-0.01)}, "vignette": true, "grain": true}}, nothing, 24, 1280, 720)
+    make _ := self["assertIn"]("deflicker", chain)
+    make _ := self["assertIn"]("fps=24", chain)
+    make _ := self["assertIn"]("vignette", chain)
+    make _ := self["assertIn"]("noise=alls=2", chain)
+}
+
+craft HybridPipelineTests__test_image_outputs_filter_only_still_images(self) {
+    make values := [Path("a.png"), Path("b.mp4"), Path("c.webp")]
+    make _ := self["assertEqual"](image_outputs(values), [Path("a.png"), Path("c.webp")])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

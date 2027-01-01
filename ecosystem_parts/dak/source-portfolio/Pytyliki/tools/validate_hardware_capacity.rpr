@@ -1,0 +1,70 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/validate_hardware_capacity.py
+# Target language: Reaper (.rpr)
+
+# Keep x86_64 hardware facts and bounded KREMNIY implementation limits aligned.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise SystemExit('hardware capacity audit: FAIL: ' + message)
+    }
+}
+
+craft read_json(relative) {
+    yield json["loads"]((ROOT / relative)["read_text"]("utf-8"))
+}
+
+craft macro_value(source, name) {
+    make match_py := re["search"]((("^#define\\s+" + re["escape"](name)) + "\\s+(?:UINT32_C\\(([0-9]+)\\)|([0-9]+)u)\\s*$"), source, re["MULTILINE"])
+    make _ := require((match_py != nothing), "missing numeric macro " ++ text(name))
+    make value := (match_py["group"](1) or match_py["group"](2))
+    yield int(value)
+}
+
+craft main() {
+    make audit := read_json("spec/hardware-capacity-audit.v1.json")
+    make contract := read_json("contracts/pytyliki-layout.v1.json")
+    make target := read_json("spec/targets/x86_64-sysv64-freestanding-noalloc.v1.json")
+    make abi_schema := read_json("spec/abi-layout.v1.schema.json")
+    make frontend_h := (ROOT / "src/kremniy_frontend.h")["read_text"]("utf-8")
+    make frontend_c := (ROOT / "src/kremniy_frontend.c")["read_text"]("utf-8")
+    make layout_h := (ROOT / "src/layout_contract.h")["read_text"]("utf-8")
+    make test_c := (ROOT / "tests/test_kremniy_frontend.c")["read_text"]("utf-8")
+    make _ := require((audit["get"]("schema") == "pytyliki.hardware-capacity-audit/v1"), "unsupported audit schema")
+    make _ := require(((target["get"]("pointer_bits") == 64) and (target["get"]("data_model") == "LP64")), "target pointer model drift")
+    make limits := audit["kremniy_frontend_workspace"]
+    make contract_limits := contract["frontend"]["limits"]
+    make source_cap := macro_value(frontend_h, "KREMNIY_MAX_SOURCE_BYTES")
+    each _item in [["KREMNIY_MAX_TYPES", "declared_types"], ["KREMNIY_MAX_FIELDS", "fields_per_aggregate"], ["KREMNIY_MAX_REGIONS", "memory_regions"], ["KREMNIY_MAX_IRQS", "irq_declarations"], ["KREMNIY_MAX_BARRIERS", "barrier_declarations"]] {
+        make observed := macro_value(frontend_c, macro)
+        make _ := require((observed == limits[field]), text(macro) ++ "=" ++ text(observed) ++ " but audit says " ++ text(limits[field]))
+    }
+    make _ := require((source_cap == limits["source_bytes"]), "source byte budget drift")
+    make _ := require(((macro_value(frontend_c, "KREMNIY_NAME_CAP") - 1) == limits["identifier_bytes"]), "identifier byte capacity drift")
+    each field in ["source_bytes", "declared_types", "fields_per_aggregate", "memory_regions", "irq_declarations", "barrier_declarations"] {
+        make _ := require((contract_limits[field] == limits[field]), "contract limit drift: " ++ text(field))
+    }
+    make _ := require((contract_limits["identifier_bytes"] == limits["identifier_bytes"]), "contract limit drift: identifier_bytes")
+    make descriptor_cap := macro_value(layout_h, "PL_LAYOUT_MAX_FIELDS")
+    make _ := require((descriptor_cap == audit["generic_descriptor_abi"]["max_fields_per_aggregate"]), "descriptor ABI field capacity drift")
+    make _ := require((abi_schema["properties"]["fields"]["maxItems"] == descriptor_cap), "JSON schema field capacity differs from C ABI")
+    make vectors := next("(item for item in audit['hardware_and_abi_facts'] if item['id'] == 'usable-interrupt-vectors')")
+    make _ := require((vectors["count"] == ((vectors["maximum"] - vectors["minimum"]) + 1)), "interrupt vector count arithmetic mismatch")
+    make _ := require((limits["irq_declarations"] == vectors["count"]), "frontend IRQ capacity must cover every usable vector")
+    make _ := require((limits["memory_regions"] == 256), "memory-region capacity must remain at the reviewed 256-entry boundary")
+    make _ := require(("KREMNIY_MAX_PARSER_WORKSPACE_BYTES (128u * 1024u)" in frontend_c), "compile-time parser workspace budget is missing")
+    make _ := require(("test_expanded_hardware_table_capacities" in test_c), "exact boundary conformance test is missing")
+    each phrase in ["report.region_count == 256u", "report.irq_count == 224u", "KREMNIY_LIMIT_EXCEEDED"] {
+        make _ := require((phrase in test_c), "boundary test is missing: " ++ text(phrase))
+    }
+    emit "PYTYLIKI_HARDWARE_CAPACITY_AUDIT:PASS regions=256 irq_vectors=224 descriptor_fields=256"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

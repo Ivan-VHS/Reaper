@@ -1,0 +1,36 @@
+# Converted from Lua: polyglot/tests/test_duck_platform.lua
+# Target language: Reaper (.rpr)
+
+vary source := arg[1]
+# lua: if source == nil then error("pass the Duck Lua adapter source directory") end
+# lua: package.path = source .. "/?.lua;" .. package.path
+vary duck := require("duck_platform")
+
+# lua: local ok, reason = duck.validate_module({
+    # lua: abi_version = 2,
+    # lua: module_id = "duck.mora.shell",
+    # lua: module_version = "2.0.0",
+    # lua: required_capabilities = "0000000000000001",
+    # lua: optional_capabilities = "0000000000000006"
+# lua: })
+# lua: assert(ok, reason)
+
+# lua: local overlap_ok, overlap_reason = duck.validate_module({
+    # lua: abi_version = 2,
+    # lua: module_id = "duck.storage.vfs",
+    # lua: module_version = "1.0.0",
+    # lua: required_capabilities = "0000000000000003",
+    # lua: optional_capabilities = "0000000000000002"
+# lua: })
+# lua: assert(not overlap_ok and overlap_reason == "capability-overlap")
+
+# lua: local mask_ok, mask_reason = duck.validate_module({
+    # lua: abi_version = 2,
+    # lua: module_id = "duck.storage.vfs",
+    # lua: module_version = "1.0.0",
+    # lua: required_capabilities = 1,
+    # lua: optional_capabilities = "0000000000000000"
+# lua: })
+# lua: assert(not mask_ok and mask_reason == "invalid-capability-mask")
+
+emit "Duck Lua adapter validation passed."

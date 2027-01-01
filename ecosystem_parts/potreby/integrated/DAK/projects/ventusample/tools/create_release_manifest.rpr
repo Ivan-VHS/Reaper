@@ -1,0 +1,85 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/create_release_manifest.py
+# Target language: Reaper (.rpr)
+
+# Create a deterministic SHA-256 inventory for a VentuSample release package.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+make VERSION_RE := re["compile"]("^v[0-9]+\\.[0-9]+\\.[0-9]+(?:[+-][0-9A-Za-z.-]+)?$")
+make COMMIT_RE := re["compile"]("^[0-9a-f]{40}$", re["IGNORECASE"])
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft create_manifest(package_dir, version, commit, platform, compiler, qt_version, output_name) {
+    make root := package_dir["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError('package_dir must be a directory')
+    }
+    if (not VERSION_RE["fullmatch"](version)) {
+        # py-stmt: raise ValueError('version must be a v-prefixed semantic version')
+    }
+    if (not COMMIT_RE["fullmatch"](commit)) {
+        # py-stmt: raise ValueError('commit must be a full 40-character Git SHA')
+    }
+    make output := (root / output_name)
+    make files := []
+    each path in sorted(root["rglob"]("*"), "lambda item: item.as_posix()") {
+        if path["is_symlink"]() {
+            # py-stmt: raise ValueError(f'symbolic links are not allowed in release packages: {path}')
+        }
+        if (not path["is_file"]()) {
+            continue
+        }
+        make resolved := path["resolve"](true)
+        # py-try
+        make relative := resolved["relative_to"](root)["as_posix"]()
+        # py-except ValueError
+        # py-stmt: raise ValueError(f'package file escapes package root: {path}') from exc
+        if (relative == output_name) {
+            continue
+        }
+        if (relative["startswith"]("/") or (".." in Path(relative)["parts"])) {
+            # py-stmt: raise ValueError(f'non-canonical package path: {relative}')
+        }
+        make _ := files["append"]({"path": relative, "size": path["stat"]()["st_size"], "sha256": sha256_file(path)})
+    }
+    if (not files) {
+        # py-stmt: raise ValueError('release package contains no files')
+    }
+    make manifest := {"schema": "ventusample.release.v1", "project": "VentuSample", "version": version, "source": {"repository": "Ivan-VHS/VentuSample", "ref": "refs/tags/" ++ text(version), "commit": commit["lower"]()}, "build": {"platform": platform, "compiler": compiler, "qt_version": qt_version, "configuration": "Release"}, "files": files}
+    make encoded := (json["dumps"](manifest, false, 2, true) + "\n")
+    make temporary := output["with_name"]((output["name"] + ".tmp"))
+    make _ := temporary["write_text"](encoded, "utf-8", "\n")
+    make _ := temporary["replace"](output)
+    yield manifest
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--package-dir", Path, true)
+    make _ := parser["add_argument"]("--version", true)
+    make _ := parser["add_argument"]("--commit", true)
+    make _ := parser["add_argument"]("--platform", "windows-x64")
+    make _ := parser["add_argument"]("--compiler", "MSVC 2022")
+    make _ := parser["add_argument"]("--qt-version", "6.8.3")
+    make args := parser["parse_args"]()
+    # py-try
+    make manifest := create_manifest(args["package_dir"], args["version"], args["commit"], args["platform"], args["compiler"], args["qt_version"])
+    # py-except (OSError, ValueError)
+    make _ := parser["error"](str(exc))
+    emit "Created " ++ text((args["package_dir"] / "release-manifest.json")) ++ " with " ++ text(len(manifest["files"])) ++ " file record(s)."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

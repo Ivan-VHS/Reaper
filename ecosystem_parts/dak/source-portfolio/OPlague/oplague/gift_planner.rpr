@@ -1,0 +1,249 @@
+# Converted from Python: source-portfolio/OPlague/oplague/gift_planner.py
+# Target language: Reaper (.rpr)
+
+# Read-only discrete budget, candy inventory and greeting-plan reports.
+#
+# No purchase, device write, driver operation or network request is performed.
+# All monetary values are integer units chosen by the caller (whole UAH or kopiykas).
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from fractions import Fraction
+# py-import: from typing import Sequence
+make MAX_BUDGET := 10000000
+make MAX_ITEMS := 256
+make MAX_EDGES := 65536
+# class Candy
+# py-ann: name: str
+# py-ann: category: str
+# py-ann: unit_price: int
+# py-ann: stock: int
+make preference := 1
+make weight_grams := 0
+craft Candy__validate(self) {
+    if ((not isinstance(self["name"], str)) or (not self["name"]["strip"]())) {
+        # py-stmt: raise ValueError('candy name must be non-empty text')
+    }
+    if ((not isinstance(self["category"], str)) or (not self["category"]["strip"]())) {
+        # py-stmt: raise ValueError('candy category must be non-empty text')
+    }
+    each _item in [["unit_price", self["unit_price"], 1], ["stock", self["stock"], 0], ["preference", self["preference"], 1], ["weight_grams", self["weight_grams"], 0]] {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < minimum)) {
+            # py-stmt: raise ValueError(f'{key} must be an integer >= {minimum}')
+        }
+    }
+}
+
+# class CandyLine
+# py-ann: catalog_index: int
+# py-ann: name: str
+# py-ann: category: str
+# py-ann: unit_price: int
+# py-ann: quantity: int
+# py-ann: line_total: int
+# py-ann: weight_grams: int
+# class GreetingEdge
+# py-ann: sender_index: int
+# py-ann: recipient_index: int
+# py-ann: template_index: int
+# class GiftPlan
+# py-ann: budget: int
+# py-ann: allocations: tuple[int, ...]
+# py-ann: baskets: tuple[tuple[CandyLine, ...], ...]
+# py-ann: spent: int
+# py-ann: remaining: int
+# py-ann: greeting_edges: tuple[GreetingEdge, ...]
+craft GiftPlan__verify(self) {
+    if (len(self["allocations"]) != len(self["baskets"])) {
+        yield false
+    }
+    if (sum(self["allocations"]) != self["budget"]) {
+        yield false
+    }
+    if ((self["spent"] + self["remaining"]) != self["budget"]) {
+        yield false
+    }
+    if (not ((0 <= self["spent"]) and (self["spent"] <= self["budget"]))) {
+        yield false
+    }
+    vary basket_spent := 0
+    each _item in zip(self["baskets"], self["allocations"]) {
+        make basket_total := sum("(line.line_total for line in basket)")
+        if (basket_total > share) {
+            yield false
+        }
+        change basket_spent := (basket_spent + basket_total)
+    }
+    yield (basket_spent == self["spent"])
+}
+
+craft _budget(value) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= MAX_BUDGET)))) {
+        # py-stmt: raise ValueError(f'budget must be an integer from 0 to {MAX_BUDGET}')
+    }
+}
+
+craft _count(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= MAX_ITEMS)))) {
+        # py-stmt: raise ValueError(f'{label} must be an integer from 1 to {MAX_ITEMS}')
+    }
+}
+
+craft allocate_equal(total, count) {
+    # Allocate whole units equally; earlier indexes receive remainder units.
+    make _ := _budget(total)
+    make _ := _count(count, "count")
+    # py-assign: quotient, remainder = divmod(total, count)
+    vary _tmp_assign := divmod(total, count)
+    make quotient := _tmp_assign[0]
+    make remainder := _tmp_assign[1]
+    yield tuple("(quotient + (index < remainder) for index in range(count))")
+}
+
+craft allocate_weighted(total, weights) {
+    # Largest-remainder allocation with deterministic input-order tie breaking.
+    make _ := _budget(total)
+    if ((not isinstance(weights, [list, tuple])) or (not ((1 <= len(weights)) and (len(weights) <= MAX_ITEMS)))) {
+        # py-stmt: raise ValueError(f'weights must contain 1 to {MAX_ITEMS} entries')
+    }
+    if any("(isinstance(item, bool) or not isinstance(item, int) or item < 0 for item in weights)") {
+        # py-stmt: raise ValueError('weights must be non-negative integers')
+    }
+    make weight_sum := sum(weights)
+    if (weight_sum == 0) {
+        # py-stmt: raise ValueError('at least one weight must be positive')
+    }
+    make bases := []
+    make remainders := []
+    each weight in weights {
+        # py-assign: quotient, remainder = divmod(total * weight, weight_sum)
+        vary _tmp_assign := divmod((total * weight), weight_sum)
+        make quotient := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        make _ := bases["append"](quotient)
+        make _ := remainders["append"](remainder)
+    }
+    make units_left := (total - sum(bases))
+    make order := sorted(range(len(weights)), "lambda index: (-remainders[index], index)")
+    each index in order[slice_range(0, units_left)] {
+        # py-aug: bases[index] += 1
+    }
+    yield tuple(bases)
+}
+
+craft percent_of(total, percent) {
+    make _ := _budget(total)
+    if (isinstance(percent, bool) or (not isinstance(percent, int)) or (not ((0 <= percent) and (percent <= 100)))) {
+        # py-stmt: raise ValueError('percent must be an integer from 0 to 100')
+    }
+    yield ((total * percent) // 100)
+}
+
+craft combination_count(n, k) {
+    if any("(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in (n, k))") {
+        # py-stmt: raise ValueError('n and k must be non-negative integers')
+    }
+    if ((n > 1000000) or (k > n)) {
+        # py-stmt: raise ValueError('require 0 <= k <= n <= 1000000')
+    }
+    make result := math["comb"](n, k)
+    if (result["bit_length"]() > 4096) {
+        # py-stmt: raise ValueError('combination count exceeds the 4096-bit result limit')
+    }
+    yield result
+}
+
+craft build_candy_basket(budget, catalog) {
+    # Return a stock-limited, explainable preference/price greedy basket.
+    make _ := _budget(budget)
+    if ((not isinstance(catalog, [list, tuple])) or (not ((1 <= len(catalog)) and (len(catalog) <= MAX_ITEMS)))) {
+        # py-stmt: raise ValueError(f'catalog must contain 1 to {MAX_ITEMS} candy types')
+    }
+    each item in catalog {
+        if (not isinstance(item, Candy)) {
+            # py-stmt: raise TypeError('catalog entries must be Candy objects')
+        }
+        make _ := item["validate"]()
+    }
+    make order := sorted(enumerate(catalog), "lambda pair: (-Fraction(pair[1].preference, pair[1].unit_price), pair[0])")
+    vary remaining := budget
+    make lines := []
+    each _item in order {
+        make quantity := min(candy["stock"], (remaining // candy["unit_price"]))
+        if (quantity == 0) {
+            continue
+        }
+        make line_total := (quantity * candy["unit_price"])
+        make _ := lines["append"](CandyLine(index, candy["name"], candy["category"], candy["unit_price"], quantity, line_total, (quantity * candy["weight_grams"])))
+        change remaining := (remaining - line_total)
+    }
+    yield [tuple(lines), (budget - remaining)]
+}
+
+craft build_greeting_graph(sender_count, recipient_count, template_count) {
+    make _ := _count(sender_count, "sender_count")
+    make _ := _count(recipient_count, "recipient_count")
+    make _ := _count(template_count, "template_count")
+    if ((sender_count * recipient_count) > MAX_EDGES) {
+        # py-stmt: raise ValueError(f'greeting graph exceeds {MAX_EDGES} edges')
+    }
+    yield tuple("(GreetingEdge(sender, recipient, (sender + recipient) % template_count) for sender in range(sender_count) for recipient in range(recipient_count))")
+}
+
+craft plan_gift(budget, recipients, catalog, templates) {
+    make _ := _budget(budget)
+    make _ := _count(recipients, "recipients")
+    make _ := _count(senders, "senders")
+    if ((not isinstance(templates, [list, tuple])) or (not ((1 <= len(templates)) and (len(templates) <= MAX_ITEMS)))) {
+        # py-stmt: raise ValueError(f'templates must contain 1 to {MAX_ITEMS} entries')
+    }
+    if any("(not isinstance(text, str) or not text.strip() for text in templates)") {
+        # py-stmt: raise ValueError('greeting templates must be non-empty strings')
+    }
+    make allocations := pick((weights == nothing), allocate_equal(budget, recipients), allocate_weighted(budget, weights))
+    if (len(allocations) != recipients) {
+        # py-stmt: raise ValueError('weights must contain exactly one entry per recipient')
+    }
+    make available := list(catalog)
+    make baskets := []
+    vary spent := 0
+    each share in allocations {
+        # py-assign: basket, basket_spent = build_candy_basket(share, available)
+        vary _tmp_assign := build_candy_basket(share, available)
+        make basket := _tmp_assign[0]
+        make basket_spent := _tmp_assign[1]
+        make _ := baskets["append"](basket)
+        change spent := (spent + basket_spent)
+        each line in basket {
+            make current := available[line["catalog_index"]]
+            # py-assign: available[line.catalog_index] = Candy(current.name, current.category, current.unit_price, current.stock - line.quantity, current.preference, current.weight_grams)
+            change _tmp_assign := Candy(current["name"], current["category"], current["unit_price"], (current["stock"] - line["quantity"]), current["preference"], current["weight_grams"])
+        }
+    }
+    make plan := GiftPlan(budget, tuple(allocations), tuple(baskets), spent, (budget - spent), build_greeting_graph(senders, recipients, len(templates)))
+    if (not plan["verify"]()) {
+        # py-stmt: raise AssertionError('gift plan failed its budget-conservation invariant')
+    }
+    yield plan
+}
+
+craft _catalog() {
+    yield [Candy("Шоколадное пралине", "шоколад", 18, 30, 5, 14), Candy("Ореховый трюфель", "трюфель", 24, 20, 5, 16), Candy("Вафельный брусок", "вафля", 12, 25, 3, 18), Candy("Фруктовая карамель", "карамель", 8, 40, 2, 10), Candy("Ягодный мармелад", "желе", 10, 30, 4, 12)]
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Create a read-only integer gift allocation and greeting report.")
+    make _ := parser["add_argument"]("--budget", int, 500, "integer currency units")
+    make _ := parser["add_argument"]("--recipients", int, 5)
+    make _ := parser["add_argument"]("--senders", int, 1)
+    make args := parser["parse_args"](argv)
+    make report := plan_gift(args["budget"], args["recipients"], _catalog(), ["Счастья и радости!", "Здоровья и сил!", "Пусть сбываются мечты!"], args["senders"])
+    emit json["dumps"](asdict(report), false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

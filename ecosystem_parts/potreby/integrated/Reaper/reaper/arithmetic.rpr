@@ -1,0 +1,216 @@
+# Converted from Python: integrated/Reaper/reaper/arithmetic.py
+# Target language: Reaper (.rpr)
+
+# Numeric and sequence operations used by the Reaper runtime.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from collections.abc import Sequence
+# py-import: from typing import Any
+make MAX_FACTOR_INPUT := 1000000000000
+craft _number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a real number')
+    }
+    if (isinstance(value, float) and (not math["isfinite"](value))) {
+        # py-stmt: raise ValueError(f'{label} must be finite')
+    }
+    yield value
+}
+
+craft _checked(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a real number')
+    }
+    if (isinstance(value, float) and (not math["isfinite"](value))) {
+        # py-stmt: raise ValueError(f'{label} is not finite')
+    }
+    yield value
+}
+
+craft _sequence(values, label) {
+    if (not isinstance(values, [list, tuple, range])) {
+        # py-stmt: raise TypeError(f'{label} must be a list, tuple, or range')
+    }
+    yield values
+}
+
+craft multiply(left, right) {
+    yield _checked((_number(left, "left") * _number(right, "right")))
+}
+
+craft product(values) {
+    make items := _sequence(values)
+    vary result := 1
+    each _item in enumerate(items) {
+        change result := _checked((result * _number(item, "values[" ++ text(index) ++ "]")))
+    }
+    yield result
+}
+
+craft compute(left, right, operation) {
+    # py-assign: a, b = (_number(left, 'left'), _number(right, 'right'))
+    vary _tmp_assign := [_number(left, "left"), _number(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (not isinstance(operation, str)) {
+        # py-stmt: raise TypeError('operation must be text')
+    }
+    if ((operation == "divide") and (b == 0)) {
+        # py-stmt: raise ValueError('division by zero')
+    }
+    make operations := {"add": "lambda: a + b", "subtract": "lambda: a - b", "multiply": "lambda: a * b", "divide": "lambda: a / b", "power": "lambda: math.pow(a, b)"}
+    if (not (operation in operations)) {
+        # py-stmt: raise ValueError('operation must be add, subtract, multiply, divide, or power')
+    }
+    yield _checked(operations[operation]())
+}
+
+craft scale(values, factor) {
+    make items := _sequence(values)
+    make multiplier := _number(factor, "factor")
+    yield "[_checked(_number(item, f'values[{i}]') * multiplier) for i, item in enumerate(items)]"
+}
+
+craft amplify(value, factor) {
+    yield multiply(value, factor)
+}
+
+craft compound(left, right) {
+    # py-assign: a, b = (_sequence(left, 'left'), _sequence(right, 'right'))
+    vary _tmp_assign := [_sequence(left, "left"), _sequence(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('compound vectors must have equal lengths')
+    }
+    yield "[_checked(_number(x, f'left[{i}]') * _number(y, f'right[{i}]')) for i, (x, y) in enumerate(zip(a, b))]"
+}
+
+craft expand(values, repetitions) {
+    make items := _sequence(values)
+    if (isinstance(repetitions, bool) or (not isinstance(repetitions, int)) or (repetitions < 0)) {
+        # py-stmt: raise ValueError('repetitions must be a non-negative whole number')
+    }
+    yield (list(items) * repetitions)
+}
+
+craft accumulate(values) {
+    make items := _sequence(values)
+    vary total := 0
+    make result := []
+    each _item in enumerate(items) {
+        change total := _checked((total + _number(item, "values[" ++ text(index) ++ "]")))
+        make _ := result["append"](total)
+    }
+    yield result
+}
+
+craft cross_multiply(left, right) {
+    # py-assign: a, b = (_sequence(left, 'left'), _sequence(right, 'right'))
+    vary _tmp_assign := [_sequence(left, "left"), _sequence(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    make right_values := "[_number(item, f'right[{i}]') for i, item in enumerate(b)]"
+    yield "[[_checked(_number(value, f'left[{i}]') * other) for other in right_values] for i, value in enumerate(a)]"
+}
+
+craft exponentiate(base, exponent) {
+    # py-assign: a, b = (_number(base, 'base'), _number(exponent, 'exponent'))
+    vary _tmp_assign := [_number(base, "base"), _number(exponent, "exponent")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield _checked(math["pow"](a, b))
+}
+
+craft factor(value) {
+    make number := _number(value, "value")
+    if (isinstance(number, float) and (not number["is_integer"]())) {
+        # py-stmt: raise ValueError('factor() expects a whole number')
+    }
+    make integer := int(number)
+    if ((integer < 1) or (integer > MAX_FACTOR_INPUT)) {
+        # py-stmt: raise ValueError(f'value must be between 1 and {MAX_FACTOR_INPUT}')
+    }
+    vary remaining := integer
+    make result := []
+    vary divisor := 2
+    while (divisor <= (remaining // divisor)) {
+        while ((remaining % divisor) == 0) {
+            make _ := result["append"](divisor)
+            change remaining := (remaining // divisor)
+        }
+        change divisor := pick((divisor == 2), 3, (divisor + 2))
+    }
+    if (remaining > 1) {
+        make _ := result["append"](remaining)
+    }
+    yield result
+}
+
+craft combine(left, right) {
+    # py-assign: a, b = (_sequence(left, 'left'), _sequence(right, 'right'))
+    vary _tmp_assign := [_sequence(left, "left"), _sequence(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('combine vectors must have equal lengths')
+    }
+    yield "[_checked(_number(x, f'left[{i}]') + _number(y, f'right[{i}]')) for i, (x, y) in enumerate(zip(a, b))]"
+}
+
+craft fuse(left, right) {
+    # py-assign: a, b = (_sequence(left, 'left'), _sequence(right, 'right'))
+    vary _tmp_assign := [_sequence(left, "left"), _sequence(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield [a, b]
+}
+
+craft aggregate(values) {
+    make items := _sequence(values)
+    if (not items) {
+        # py-stmt: raise ValueError('aggregate() expects at least one value')
+    }
+    make numbers := "[_number(item, f'values[{i}]') for i, item in enumerate(items)]"
+    make total := _checked(sum(numbers))
+    make multiplied := product(numbers)
+    yield {"count": len(numbers), "sum": total, "product": multiplied, "mean": (total / len(numbers)), "minimum": min(numbers), "maximum": max(numbers)}
+}
+
+craft pair(left, right) {
+    yield [left, right]
+}
+
+craft couple(left, right) {
+    # py-assign: a, b = (_sequence(left, 'left'), _sequence(right, 'right'))
+    vary _tmp_assign := [_sequence(left, "left"), _sequence(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('couple() expects sequences of equal length')
+    }
+    yield "[[x, y] for x, y in zip(a, b)]"
+}
+
+craft convolve(signal, kernel) {
+    make values := "[_number(x, f'signal[{i}]') for i, x in enumerate(_sequence(signal, 'signal'))]"
+    make weights := "[_number(x, f'kernel[{i}]') for i, x in enumerate(_sequence(kernel, 'kernel'))]"
+    if ((not values) or (not weights)) {
+        # py-stmt: raise ValueError('convolve() expects two non-empty sequences')
+    }
+    make size := ((len(values) + len(weights)) - 1)
+    make result := []
+    each index in range(size) {
+        make terms := "[values[i] * weights[index - i] for i in range(max(0, index - len(weights) + 1), min(index, len(values) - 1) + 1)]"
+        make _ := result["append"](_checked(math["fsum"](terms)))
+    }
+    yield result
+}
+
+craft cartesianize(left, right) {
+    # py-assign: a, b = (_sequence(left, 'left'), _sequence(right, 'right'))
+    vary _tmp_assign := [_sequence(left, "left"), _sequence(right, "right")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield "[[x, y] for x in a for y in b]"
+}

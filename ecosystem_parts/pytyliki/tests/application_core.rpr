@@ -1,0 +1,17 @@
+# Pytyliki Workbench application-core checks.
+import "../integrations/reaper/application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "pytyliki.workbench",
+       "Pytyliki Workbench identity is stable")
+assert(app["startup_decision"]("processor-lab", true, true) == "allow-workbench-session",
+       "valid read-only host state admits the Workbench")
+assert(app["startup_decision"]("", true, true) == "deny-invalid-workspace",
+       "empty workspace identifiers are rejected")
+assert(app["startup_decision"]("processor-lab", false, true) == "blocked-host-profile",
+       "unverified host profiles fail closed")
+assert(app["shutdown_decision"](0, true) == "allow-clean-shutdown",
+       "shutdown requires idle jobs and flushed receipts")
+assert(app["shutdown_decision"](2, true) == "wait-for-cancellable-jobs",
+       "active measurements must settle before shutdown")
+
+emit "PYTYLIKI_APPLICATION_CORE: PASS"

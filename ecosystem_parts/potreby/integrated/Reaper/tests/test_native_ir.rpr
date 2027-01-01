@@ -1,0 +1,119 @@
+# Converted from Python: integrated/Reaper/tests/test_native_ir.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.native_ir import NATIVE_IR_VERSION, NativeIRModule, NativeIRValue, NativeType, Ownership, NativeIRVerificationError, RUNTIME_CALLS, allocate_registers, optimize_native_ir, ownership_drop_plan, serialize_native_ir, verify_native_ir
+# class NativeTypedIRTests(unittest.TestCase)
+craft NativeTypedIRTests__test_fixed_width_type_extension_uses_native_ir_v2(self) {
+    make _ := self["assertEqual"](NATIVE_IR_VERSION, 2)
+    make module := NativeIRModule([NativeIRValue(0, "CONST", NativeType["U8"], "7")], "native-ir-v2.rpr")
+    make _ := self["assertEqual"](serialize_native_ir(module)["version"], 2)
+    make legacy_module := NativeIRModule([NativeIRValue(0, "CONST", NativeType["U8"], "7")], "native-ir-v1.rpr", 1)
+    # py-with: self.assertRaisesRegex(NativeIRVerificationError, 'unsupported native IR version')
+    make _ := verify_native_ir(legacy_module)
+}
+
+craft NativeTypedIRTests__test_runtime_call_table_has_unique_stable_ids_and_c_symbols(self) {
+    make _ := self["assertEqual"](len(RUNTIME_CALLS), len(set(RUNTIME_CALLS)))
+    make _ := self["assertEqual"](RUNTIME_CALLS["i64.add"]["c_symbol"], "rpr_add")
+    make _ := self["assertEqual"](RUNTIME_CALLS["array.release"]["argument_ownership"], [Ownership["OWNED"]])
+    each _item in [["string.contains", "rpr_string_contains"], ["string.starts_with", "rpr_string_starts_with"], ["string.ends_with", "rpr_string_ends_with"]] {
+        make descriptor := RUNTIME_CALLS[call_id]
+        make _ := self["assertEqual"](descriptor["c_symbol"], symbol)
+        make _ := self["assertEqual"](descriptor["argument_ownership"], [Ownership["BORROWED"], Ownership["BORROWED"]])
+        make _ := self["assertEqual"](descriptor["result"], NativeType["BOOL"])
+    }
+    make _ := self["assertEqual"](RUNTIME_CALLS["string.from_i64"]["result"], NativeType["STRING"])
+    make _ := self["assertEqual"](RUNTIME_CALLS["string.from_i64"]["result_ownership"], Ownership["BORROWED"])
+}
+
+craft NativeTypedIRTests__test_text_conversion_result_can_flow_into_string_concat(self) {
+    make module := NativeIRModule([NativeIRValue(0, "CONST", NativeType["I64"], "42"), NativeIRValue(1, "CALL", NativeType["STRING"], [0], "text", "string.from_i64", Ownership["BORROWED"]), NativeIRValue(2, "CONST", NativeType["STRING"], "prefix", Ownership["BORROWED"]), NativeIRValue(3, "BINARY", NativeType["STRING"], [2, 1], "++", "string.concat", Ownership["OWNED"])], "text-concat.rpr")
+    make _ := verify_native_ir(module)
+}
+
+craft NativeTypedIRTests__test_owned_text_can_be_borrowed_by_pure_string_predicates(self) {
+    make values := [NativeIRValue(0, "CONST", NativeType["STRING"], "Reaper", Ownership["BORROWED"]), NativeIRValue(1, "CONST", NativeType["STRING"], " Language", Ownership["BORROWED"]), NativeIRValue(2, "BINARY", NativeType["STRING"], [0, 1], "string.concat", Ownership["OWNED"]), NativeIRValue(3, "CONST", NativeType["STRING"], "Reaper", Ownership["BORROWED"]), NativeIRValue(4, "CALL", NativeType["BOOL"], [2, 3], "starts_with", "string.starts_with", Ownership["SCALAR"])]
+    make _ := verify_native_ir(NativeIRModule(values, "owned-string-search.rpr"))
+}
+
+craft NativeTypedIRTests__test_verifier_accepts_fixed_width_scalar_values(self) {
+    each native_type in [NativeType["I8"], NativeType["U8"], NativeType["I16"], NativeType["U16"], NativeType["I32"], NativeType["U32"], NativeType["U64"]] {
+        # py-with: self.subTest(native_type=native_type)
+        make _ := verify_native_ir(NativeIRModule([NativeIRValue(0, "CONST", native_type, "1"), NativeIRValue(1, "CONST", native_type, "2"), NativeIRValue(2, "BINARY", native_type, [0, 1])], "fixed-width.rpr"))
+    }
+}
+
+craft NativeTypedIRTests__test_verifier_checks_ssa_order_and_runtime_signatures(self) {
+    make values := [NativeIRValue(0, "CONST", NativeType["I64"], "20"), NativeIRValue(1, "CONST", NativeType["I64"], "22"), NativeIRValue(2, "BINARY", NativeType["I64"], [0, 1], "i64.add")]
+    make _ := verify_native_ir(NativeIRModule(values, "typed.rpr"))
+    make bad := [values[0], values[1], NativeIRValue(2, "BINARY", NativeType["BOOL"], [0, 1], "i64.add")]
+    # py-with: self.assertRaisesRegex(NativeIRVerificationError, 'result type')
+    make _ := verify_native_ir(NativeIRModule(bad, "typed.rpr"))
+}
+
+craft NativeTypedIRTests__test_verifier_rejects_forward_references_and_bad_collection_ownership(self) {
+    # py-with: self.assertRaisesRegex(NativeIRVerificationError, 'earlier SSA')
+    make _ := verify_native_ir(NativeIRModule([NativeIRValue(0, "UNARY", NativeType["I64"], [1]), NativeIRValue(1, "CONST", NativeType["I64"], "1")]))
+    # py-with: self.assertRaisesRegex(NativeIRVerificationError, 'must be owned')
+    make _ := verify_native_ir(NativeIRModule([NativeIRValue(0, "ARRAY_LITERAL", NativeType["ARRAY"], Ownership["BORROWED"])]))
+}
+
+craft NativeTypedIRTests__test_optimizer_folds_checked_integer_constants(self) {
+    make values := [NativeIRValue(0, "CONST", NativeType["I64"], "19"), NativeIRValue(1, "CONST", NativeType["I64"], "23"), NativeIRValue(2, "BINARY", NativeType["I64"], [0, 1], "i64.add")]
+    make optimized := optimize_native_ir(NativeIRModule(values, "fold.rpr"))
+    make _ := self["assertEqual"](optimized["values"][2]["operation"], "CONST")
+    make _ := self["assertEqual"](optimized["values"][2]["symbol"], "42")
+}
+
+craft NativeTypedIRTests__test_ownership_plan_releases_owned_aggregate_values(self) {
+    make values := [NativeIRValue(0, "ARRAY_LITERAL", NativeType["ARRAY"], Ownership["OWNED"]), NativeIRValue(1, "CONST", NativeType["I64"], "0"), NativeIRValue(2, "INDEX", NativeType["I64"], [0, 1])]
+    make plan := ownership_drop_plan(NativeIRModule(values, "drop.rpr"))
+    make _ := self["assertEqual"](len(plan), 1)
+    make _ := self["assertEqual"](plan[0]["runtime_call"], "array.release")
+}
+
+craft NativeTypedIRTests__test_inliner_expands_a_pure_integer_function_then_folds_it(self) {
+    # py-import: from reaper.native_ir import NativeIRFunction, inline_native_calls, prepare_native_ir
+    make function := NativeIRFunction("sum", [["left", NativeType["I64"]], ["right", NativeType["I64"]]], [NativeIRValue(0, "PARAM", NativeType["I64"], "left"), NativeIRValue(1, "PARAM", NativeType["I64"], "right"), NativeIRValue(2, "BINARY", NativeType["I64"], [0, 1], "i64.add")], 2, NativeType["I64"])
+    make module := NativeIRModule([NativeIRValue(0, "CONST", NativeType["I64"], "19"), NativeIRValue(1, "CONST", NativeType["I64"], "23"), NativeIRValue(2, "CALL", NativeType["I64"], [0, 1], "sum")], "inline.rpr")
+    # py-assign: expanded, names = inline_native_calls(module, (function,))
+    vary _tmp_assign := inline_native_calls(module, [function])
+    make expanded := _tmp_assign[0]
+    make names := _tmp_assign[1]
+    make _ := self["assertEqual"](names, ["sum"])
+    make _ := self["assertFalse"](any("(value.operation == 'CALL' for value in expanded.values)"))
+    make plan := prepare_native_ir(module, [function])
+    make _ := self["assertEqual"](plan["module"]["values"][(-2)]["operation"], "CONST")
+    make _ := self["assertEqual"](plan["module"]["values"][(-2)]["symbol"], "42")
+}
+
+craft NativeTypedIRTests__test_inliner_leaves_effectful_functions_alone(self) {
+    # py-import: from reaper.native_ir import NativeIRFunction, inline_native_calls
+    make function := NativeIRFunction("length", [["text", NativeType["STRING"]]], [NativeIRValue(0, "PARAM", NativeType["STRING"], "text", Ownership["BORROWED"]), NativeIRValue(1, "CALL", NativeType["I64"], [0], "len", "string.length")], 1, NativeType["I64"], false)
+    make module := NativeIRModule([NativeIRValue(0, "CONST", NativeType["STRING"], "hello", Ownership["BORROWED"]), NativeIRValue(1, "CALL", NativeType["I64"], [0], "length")], "no-inline.rpr")
+    # py-assign: result, names = inline_native_calls(module, (function,))
+    vary _tmp_assign := inline_native_calls(module, [function])
+    make result := _tmp_assign[0]
+    make names := _tmp_assign[1]
+    make _ := self["assertEqual"](names, [])
+    make _ := self["assertEqual"](result["values"][(-1)]["operation"], "CALL")
+}
+
+craft NativeTypedIRTests__test_consuming_runtime_call_does_not_schedule_a_second_drop(self) {
+    make values := [NativeIRValue(0, "ARRAY_LITERAL", NativeType["ARRAY"], Ownership["OWNED"]), NativeIRValue(1, "CONST", NativeType["I64"], "0"), NativeIRValue(2, "INDEX", NativeType["I64"], [0, 1], "array.get")]
+    make _ := self["assertEqual"](ownership_drop_plan(NativeIRModule(values, "consume.rpr")), [])
+}
+
+craft NativeTypedIRTests__test_linear_scan_allocator_assigns_and_spills(self) {
+    make values := [NativeIRValue(0, "CONST", NativeType["I64"], "1"), NativeIRValue(1, "CONST", NativeType["I64"], "2"), NativeIRValue(2, "BINARY", NativeType["I64"], [0, 1], "i64.add"), NativeIRValue(3, "CONST", NativeType["I64"], "3")]
+    make allocation := allocate_registers(NativeIRModule(values, "registers.rpr"), 1)
+    make _ := self["assertEqual"](allocation["register_count"], 1)
+    make _ := self["assertTrue"](allocation["registers"])
+    make _ := self["assertIn"](1, allocation["spills"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

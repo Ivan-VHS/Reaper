@@ -1,0 +1,104 @@
+# ПОТРЕБЫ — public Reaper game API.
+# The timed v2 controller remains available alongside the strict contact/recovery mode.
+
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+import "potreby_ai.rpr" as ai
+import "potreby_arcade.rpr" as arcade
+import "potreby_time.rpr" as time
+import "potreby_replay.rpr" as replay
+import "potreby_scene.rpr" as scene
+import "potreby_round_8slots_v2.rpr" as round8_timed
+import "potreby_round_8slots.rpr" as round8_contact
+
+export craft roster() {
+    yield data["fighter_definitions"]()
+}
+
+export craft arenas() {
+    yield data["stage_definitions"]()
+}
+
+export craft campaign() {
+    yield data["arcade_levels"]()
+}
+
+export craft new_local_match(player_id, opponent_id, stage_id) {
+    yield engine["make_world"](player_id, opponent_id, stage_id)
+}
+
+export craft new_cpu_match(player_id, cpu_id, stage_id) {
+    yield engine["make_world"](player_id, cpu_id, stage_id)
+}
+
+export craft tick_local(world, player1_input, player2_input) {
+    yield engine["step_world"](world, player1_input, player2_input)
+}
+
+export craft tick_cpu(world, human_input, difficulty) {
+    yield ai["step_vs_cpu"](world, human_input, difficulty)
+}
+
+export craft launch_arcade(player_id, level_number) {
+    yield arcade["launch_arcade_level"](player_id, level_number)
+}
+
+# Arcade session row: [world, level_record, difficulty, reward, dialogue].
+export craft tick_arcade(session, human_input) {
+    make world := ai["step_vs_cpu"](session[0], human_input, session[2])
+    yield [world, session[1], session[2], session[3], session[4]]
+}
+
+export craft arcade_completion(session) {
+    yield arcade["arcade_result"](session)
+}
+
+export craft start_next_round(world) {
+    yield engine["next_round"](world)
+}
+
+# Backward-compatible timed v2 API.
+export craft make_eight_slot_plan(picks) {
+    yield round8_timed["make_plan"](picks)
+}
+
+export craft new_eight_slot_round(p1_plan, p2_plan, p1, p2, min_touch_gap) {
+    yield round8_timed["new_round"](p1_plan, p2_plan, p1, p2, min_touch_gap)
+}
+
+export craft tick_eight_slot_round(state, dt) {
+    yield round8_timed["step_round"](state, dt)
+}
+
+# Strict eight-slot hop/contact/recovery API matching the contact-first ruleset.
+export craft new_eight_slot_contact_round(p1_body, p2_body, touch_epsilon) {
+    yield round8_contact["make_round_state"](p1_body, p2_body, touch_epsilon)
+}
+
+export craft begin_eight_slot_contact_round(state, p1_picks, p2_picks) {
+    yield round8_contact["start_round"](state, p1_picks, p2_picks)
+}
+
+export craft tick_eight_slot_contact_round(state, dt) {
+    yield round8_contact["step_round"](state, dt)
+}
+
+export craft simulation_rate_hz() {
+    yield time["tick_rate_hz"]()
+}
+
+export craft replay_header(seed, stage_id, player1_id, player2_id) {
+    yield replay["make_replay_header"](seed, stage_id, player1_id, player2_id)
+}
+
+export craft replay_frame(tick, player1_input, player2_input, world) {
+    yield replay["make_replay_frame"](tick, player1_input, player2_input, world)
+}
+
+export craft replay_step(world, replay_record) {
+    yield replay["apply_replay_frame"](world, replay_record)
+}
+
+export craft scene_layers(profile_id) {
+    yield scene["scene_layers"](profile_id)
+}

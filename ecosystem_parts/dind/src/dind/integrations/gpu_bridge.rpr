@@ -1,0 +1,34 @@
+# DAK owns device/queue/present lifecycles. This file admits only advertised host capabilities.
+# OPlague telemetry is read-only evidence, never a source of device authority.
+export make DIND_GPU_SCHEMA := "dind.gpu-device/v1"
+export make DIND_OPLAGE_SCHEMA := "oplage.gpu-telemetry.v1"
+
+export craft gpu_device_valid(device) {
+    when kind(device) != "list" or size(device) != 8 { yield false }
+    when device[0] != DIND_GPU_SCHEMA or not identifier_valid(device[1], 96) { yield false }
+    when not contains(["vulkan", "opengl", "d3d12", "metal", "cpu"], device[2]) or not contains(["ready", "degraded", "unavailable"], device[3]) { yield false }
+    when not integer_between(device[4], 320, 16384) or not integer_between(device[5], 200, 16384) or not integer_between(device[6], 1, 1073741824) { yield false }
+    yield kind(device[7]) == "list"
+}
+
+export craft gpu_device_admission(device, mode) {
+    when not gpu_device_valid(device) or device[3] != "ready" { yield false }
+    when mode == "gpu" {
+        yield device[2] != "cpu" and contains(device[7], "graphics") and contains(device[7], "compute") and contains(device[7], "present")
+    }
+    when mode == "cpu" {
+        yield device[2] == "cpu" and contains(device[7], "software_render")
+    }
+    yield false
+}
+
+export craft oplague_snapshot_valid(snapshot, trusted_digest_verified) {
+    when kind(snapshot) != "list" or size(snapshot) != 10 or trusted_digest_verified != true { yield false }
+    when snapshot[0] != DIND_OPLAGE_SCHEMA or kind(snapshot[1]) != "text" or size(snapshot[1]) == 0 { yield false }
+    when kind(snapshot[2]) != "text" or not contains(["nvidia-smi", "amd-smi"], snapshot[3]) or snapshot[4] != "read_only" { yield false }
+    when kind(snapshot[5]) != "boolean" or kind(snapshot[6]) != "text" or snapshot[7] != false or snapshot[8] != true { yield false }
+    when kind(snapshot[9]) != "list" or size(snapshot[9]) > 16 { yield false }
+    when snapshot[5] == true and (snapshot[6] != "" or size(snapshot[9]) == 0) { yield false }
+    when snapshot[5] == false and (snapshot[6] == "" or size(snapshot[9]) != 0) { yield false }
+    yield true
+}

@@ -1,0 +1,19 @@
+# ZDMO positive conformance fixture (reference runtime + VM).
+make zero := 24 +- 24
+make adjusted := 17 -- 5
+make award := adjusted =+ {
+    rank: "gold",
+    reason: "paired debit is checked"
+}
+make hidden := award =$= {
+    bytes: 16,
+    ttl: 128,
+    tag: "conformance-shadow"
+}
+
+emit zero
+emit adjusted
+emit hidden.value.value
+emit hidden.medal.rank
+emit hidden.receipt.bytes
+emit hidden.live

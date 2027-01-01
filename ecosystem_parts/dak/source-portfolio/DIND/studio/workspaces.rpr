@@ -1,0 +1,31 @@
+# Workspace modes expose only the panels relevant to the current creative task.
+export craft workspace_catalog() {
+    yield [
+        ["edit", "Edit", ["media-bin", "viewer", "timeline", "inspector", "task-console"]],
+        ["animate", "Animate", ["viewer", "exposure-sheet", "drawing-tools", "keyframe-editor", "timeline"]],
+        ["generate", "Generate", ["prompt-editor", "reference-board", "character-bible", "world-bible", "creative-direction", "storyboard", "storyboard-supervisor", "shot-director", "generation-dock", "model-router", "temporal-quality", "repair-review", "audio-workbench", "finishing-profile", "shot-viewer", "task-console"]],
+        ["composite", "Composite", ["viewer", "node-graph", "layer-stack", "mask-editor", "color-panel"]],
+        ["deliver", "Deliver", ["render-settings", "render-queue", "qc-report", "delivery-manifest"]]
+    ]
+}
+
+export craft workspace_valid(workspace) {
+    when kind(workspace) != "list" or size(workspace) != 3 { yield false }
+    when kind(workspace[0]) != "text" or kind(workspace[1]) != "text" or kind(workspace[2]) != "list" { yield false }
+    when workspace[0] == "" or len(workspace[2]) == 0 { yield false }
+    yield true
+}
+
+export craft workspace_exists(workspace_id) {
+    each workspace in workspace_catalog() {
+        when workspace[0] == workspace_id { yield true }
+    }
+    yield false
+}
+
+export craft workspace_panels(workspace_id) {
+    each workspace in workspace_catalog() {
+        when workspace[0] == workspace_id { yield workspace[2] }
+    }
+    yield []
+}

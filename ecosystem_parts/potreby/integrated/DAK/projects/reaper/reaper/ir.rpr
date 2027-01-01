@@ -1,0 +1,356 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/ir.py
+# Target language: Reaper (.rpr)
+
+# Canonical stack IR lowering for the Reaper AST.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+# py-import: from .parser import Node
+# class IRInstruction
+# py-ann: op: str
+# py-ann: argument: Any
+# py-ann: token: Any
+# class IRFunction
+# py-ann: name: str
+# py-ann: parameters: tuple[str, ...]
+# py-ann: code: tuple[IRInstruction, ...]
+# class CanonicalIR
+# py-ann: code: tuple[IRInstruction, ...]
+make source_name := "<memory>"
+# class IRVerificationError(ValueError)
+# pass
+# class _Lowerer
+craft _Lowerer____init__(self) {
+    # py-ann: self.code: list[IRInstruction] = []
+}
+
+craft _Lowerer__emit(self, op, argument, token) {
+    make _ := self["code"]["append"](IRInstruction(op, argument, token))
+    yield (len(self["code"]) - 1)
+}
+
+craft _Lowerer__patch(self, index, argument) {
+    make old := self["code"][index]
+    # py-assign: self.code[index] = IRInstruction(old.op, argument, old.token)
+    vary _tmp_assign := IRInstruction(old["op"], argument, old["token"])
+}
+
+craft _Lowerer__statements(self, nodes) {
+    each node in (nodes or []) {
+        make _ := self["statement"](node)
+    }
+}
+
+craft _Lowerer__scoped_block(self, block) {
+    make _ := self["emit"]("ENTER_SCOPE", nothing, block["token"])
+    make _ := self["statements"](block["children"])
+    make _ := self["emit"]("EXIT_SCOPE", nothing, block["token"])
+}
+
+craft _Lowerer__statement(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "declare") {
+        make _ := self["expression"](children[0])
+        make _ := self["emit"]("DEFINE", node["value"], node["token"])
+    } else {
+        if (node["kind"] == "change") {
+            make _ := self["expression"](children[0])
+            make _ := self["emit"]("ASSIGN", node["value"], node["token"])
+        } else {
+            if (node["kind"] == "emit") {
+                make _ := self["expression"](children[0])
+                make _ := self["emit"]("EMIT", nothing, node["token"])
+            } else {
+                if (node["kind"] == "yield") {
+                    if children {
+                        make _ := self["expression"](children[0])
+                    } else {
+                        make _ := self["emit"]("CONST", nothing, node["token"])
+                    }
+                    make _ := self["emit"]("RETURN", nothing, node["token"])
+                } else {
+                    if (node["kind"] == "function") {
+                        # py-assign: name, parameters = node.value
+                        vary _tmp_assign := node["value"]
+                        vary name := _tmp_assign[0]
+                        make parameters := _tmp_assign[1]
+                        make nested := _Lowerer()
+                        make _ := nested["statements"](children[0]["children"])
+                        make _ := nested["emit"]("CONST", nothing, node["token"])
+                        make _ := nested["emit"]("RETURN", nothing, node["token"])
+                        make function := IRFunction(name, tuple(parameters), tuple(nested["code"]))
+                        make _ := self["emit"]("MAKE_FUNCTION", function, node["token"])
+                        make _ := self["emit"]("DEFINE", [name, false], node["token"])
+                    } else {
+                        if (node["kind"] == "when") {
+                            make _ := self["expression"](children[0])
+                            make no_jump := self["emit"]("JUMP_IF_FALSE", nothing, node["token"])
+                            make _ := self["scoped_block"](children[1])
+                            if (len(children) == 3) {
+                                make end_jump := self["emit"]("JUMP", nothing, node["token"])
+                                make _ := self["patch"](no_jump, len(self["code"]))
+                                make _ := self["scoped_block"](children[2])
+                                make _ := self["patch"](end_jump, len(self["code"]))
+                            } else {
+                                make _ := self["patch"](no_jump, len(self["code"]))
+                            }
+                        } else {
+                            if (node["kind"] == "each") {
+                                make _ := self["expression"](children[0])
+                                make _ := self["emit"]("ITER_INIT", node["value"], node["token"])
+                                vary loop_start := len(self["code"])
+                                make next_index := self["emit"]("ITER_NEXT", [node["value"], nothing], node["token"])
+                                make _ := self["statements"](children[1]["children"])
+                                make _ := self["emit"]("EXIT_SCOPE", nothing, node["token"])
+                                make _ := self["emit"]("JUMP", loop_start, node["token"])
+                                make _ := self["patch"](next_index, [node["value"], len(self["code"])])
+                                make _ := self["emit"]("ITER_END", nothing, node["token"])
+                            } else {
+                                if (node["kind"] == "while") {
+                                    vary loop_start := len(self["code"])
+                                    make _ := self["expression"](children[0])
+                                    make exit_jump := self["emit"]("JUMP_IF_FALSE", nothing, node["token"])
+                                    make _ := self["scoped_block"](children[1])
+                                    make _ := self["emit"]("JUMP", loop_start, node["token"])
+                                    make _ := self["patch"](exit_jump, len(self["code"]))
+                                } else {
+                                    if (node["kind"] == "expression") {
+                                        make _ := self["expression"](children[0])
+                                        make _ := self["emit"]("POP", nothing, node["token"])
+                                    } else {
+                                        if (node["kind"] == "block") {
+                                            make _ := self["scoped_block"](node)
+                                        } else {
+                                            if (node["kind"] == "import") {
+                                                make _ := self["emit"]("IMPORT", node["value"], node["token"])
+                                            } else {
+                                                if (node["kind"] == "export") {
+                                                    if children {
+                                                        make child := children[0]
+                                                        make _ := self["statement"](child)
+                                                        if (child["kind"] == "declare") {
+                                                            vary name := child["value"][0]
+                                                        } else {
+                                                            if (child["kind"] == "function") {
+                                                                vary name := child["value"][0]
+                                                            } else {
+                                                                # py-stmt: raise IRVerificationError('only declarations and functions can be exported inline')
+                                                            }
+                                                        }
+                                                    } else {
+                                                        vary name := node["value"]
+                                                    }
+                                                    make _ := self["emit"]("EXPORT", name, node["token"])
+                                                } else {
+                                                    # py-stmt: raise IRVerificationError(f'cannot lower statement kind: {node.kind}')
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft _Lowerer__expression(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        make _ := self["emit"]("CONST", node["value"], node["token"])
+    } else {
+        if (node["kind"] == "name") {
+            make _ := self["emit"]("LOAD", node["value"], node["token"])
+        } else {
+            if (node["kind"] == "list") {
+                each item in children {
+                    make _ := self["expression"](item)
+                }
+                make _ := self["emit"]("BUILD_LIST", len(children), node["token"])
+            } else {
+                if (node["kind"] == "index") {
+                    make _ := self["expression"](children[0])
+                    make _ := self["expression"](children[1])
+                    make _ := self["emit"]("INDEX", nothing, node["token"])
+                } else {
+                    if (node["kind"] == "unary") {
+                        make _ := self["expression"](children[0])
+                        make _ := self["emit"]("UNARY", node["value"], node["token"])
+                    } else {
+                        if (node["kind"] == "call") {
+                            make _ := self["expression"](children[0])
+                            each argument in children[slice_range(1, nothing)] {
+                                make _ := self["expression"](argument)
+                            }
+                            make _ := self["emit"]("CALL", (len(children) - 1), node["token"])
+                        } else {
+                            if (node["kind"] == "binary") {
+                                make operator := node["value"]
+                                if (operator == "AND") {
+                                    make _ := self["expression"](children[0])
+                                    vary index := self["emit"]("AND_JUMP", nothing, node["token"])
+                                    make _ := self["expression"](children[1])
+                                    make _ := self["patch"](index, len(self["code"]))
+                                } else {
+                                    if (operator == "OR") {
+                                        make _ := self["expression"](children[0])
+                                        vary index := self["emit"]("OR_JUMP", nothing, node["token"])
+                                        make _ := self["expression"](children[1])
+                                        make _ := self["patch"](index, len(self["code"]))
+                                    } else {
+                                        if (operator == "::") {
+                                            make _ := self["expression"](children[0])
+                                            make right := children[1]
+                                            if (right["kind"] == "call") {
+                                                make _ := self["expression"](right["children"][0])
+                                                each argument in right["children"][slice_range(1, nothing)] {
+                                                    make _ := self["expression"](argument)
+                                                }
+                                                make _ := self["emit"]("PIPE_CALL", (len(right["children"]) - 1), node["token"])
+                                            } else {
+                                                make _ := self["expression"](right)
+                                                make _ := self["emit"]("PIPE_CALL", 0, node["token"])
+                                            }
+                                        } else {
+                                            make _ := self["expression"](children[0])
+                                            make _ := self["expression"](children[1])
+                                            make _ := self["emit"]("BINARY", operator, node["token"])
+                                        }
+                                    }
+                                }
+                            } else {
+                                # py-stmt: raise IRVerificationError(f'cannot lower expression kind: {node.kind}')
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+make _ALLOWED := ["CONST", "LOAD", "DEFINE", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION", "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT", "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY", "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "EXPORT"]
+craft lower(tree, source_name) {
+    make compiler := _Lowerer()
+    make _ := compiler["statements"](tree["children"])
+    make module := CanonicalIR(tuple(compiler["code"]), source_name)
+    make _ := verify(module)
+    yield module
+}
+
+craft verify(module) {
+    # Validate IR structure and operands before a VM can consume the module.
+    if (not isinstance(module, CanonicalIR)) {
+        # py-stmt: raise IRVerificationError('expected a CanonicalIR module')
+    }
+    if (not isinstance(module["code"], tuple)) {
+        # py-stmt: raise IRVerificationError('module code must be an immutable instruction tuple')
+    }
+    if ((not isinstance(module["source_name"], str)) or (not module["source_name"])) {
+        # py-stmt: raise IRVerificationError('module source_name must be non-empty text')
+    }
+    make binary_operators := ["==", "!=", "<", "<=", ">", ">=", "++", "+", "-", "*", "/", "//", "%", "**"]
+    craft require_name(value, label) {
+        if ((not isinstance(value, str)) or (not value)) {
+            # py-stmt: raise IRVerificationError(f'{label}: expected a non-empty name')
+        }
+    }
+
+    craft check(code, label) {
+        if (not isinstance(code, tuple)) {
+            # py-stmt: raise IRVerificationError(f'{label}: instruction code must be a tuple')
+        }
+        each _item in enumerate(code) {
+            make where := text(label) ++ ": instruction " ++ text(index)
+            if (not isinstance(instruction, IRInstruction)) {
+                # py-stmt: raise IRVerificationError(f'{where}: expected an IRInstruction')
+            }
+            if ((not isinstance(instruction["op"], str)) or (not (instruction["op"] in _ALLOWED))) {
+                # py-stmt: raise IRVerificationError(f'{where}: unknown IR operation: {instruction.op!r}')
+            }
+            make op := instruction["op"]
+            make argument := instruction["argument"]
+            if (op in ["JUMP", "JUMP_IF_FALSE", "AND_JUMP", "OR_JUMP"]) {
+                if ((type(argument) != int) or (argument < 0) or (argument > len(code))) {
+                    # py-stmt: raise IRVerificationError(f'{where}: invalid jump target')
+                }
+            } else {
+                if (op in ["CALL", "PIPE_CALL", "BUILD_LIST"]) {
+                    if ((type(argument) != int) or (argument < 0)) {
+                        # py-stmt: raise IRVerificationError(f'{where}: argument count must be a non-negative integer')
+                    }
+                } else {
+                    if (op == "DEFINE") {
+                        if ((not isinstance(argument, tuple)) or (len(argument) != 2)) {
+                            # py-stmt: raise IRVerificationError(f'{where}: DEFINE requires (name, mutable)')
+                        }
+                        make _ := require_name(argument[0], where)
+                        if (type(argument[1]) != bool) {
+                            # py-stmt: raise IRVerificationError(f'{where}: DEFINE mutable flag must be boolean')
+                        }
+                    } else {
+                        if (op in ["LOAD", "ASSIGN", "EXPORT", "ITER_INIT"]) {
+                            make _ := require_name(argument, where)
+                        } else {
+                            if (op == "ITER_NEXT") {
+                                if ((not isinstance(argument, tuple)) or (len(argument) != 2)) {
+                                    # py-stmt: raise IRVerificationError(f'{where}: ITER_NEXT requires (name, target)')
+                                }
+                                make _ := require_name(argument[0], where)
+                                make target := argument[1]
+                                if ((type(target) != int) or (target < 0) or (target > len(code))) {
+                                    # py-stmt: raise IRVerificationError(f'{where}: invalid iterator exit target')
+                                }
+                            } else {
+                                if (op == "MAKE_FUNCTION") {
+                                    make function := argument
+                                    if (not isinstance(function, IRFunction)) {
+                                        # py-stmt: raise IRVerificationError(f'{where}: MAKE_FUNCTION requires an IRFunction')
+                                    }
+                                    make _ := require_name(function["name"], where)
+                                    if (not isinstance(function["parameters"], tuple)) {
+                                        # py-stmt: raise IRVerificationError(f'{where}: function parameters must be a tuple')
+                                    }
+                                    each parameter in function["parameters"] {
+                                        make _ := require_name(parameter, where)
+                                    }
+                                    if (len(set(function["parameters"])) != len(function["parameters"])) {
+                                        # py-stmt: raise IRVerificationError(f'{where}: function parameter names must be unique')
+                                    }
+                                    make _ := check(function["code"], function["name"])
+                                } else {
+                                    if (op == "IMPORT") {
+                                        if ((not isinstance(argument, tuple)) or (len(argument) != 2)) {
+                                            # py-stmt: raise IRVerificationError(f'{where}: IMPORT requires (specifier, alias)')
+                                        }
+                                        make _ := require_name(argument[0], where)
+                                        if (argument[1] != nothing) {
+                                            make _ := require_name(argument[1], where)
+                                        }
+                                    } else {
+                                        if (op == "UNARY") {
+                                            if ((not isinstance(argument, str)) or (not (argument in ["NOT", "-"]))) {
+                                                # py-stmt: raise IRVerificationError(f'{where}: unsupported unary operator {argument!r}')
+                                            }
+                                        } else {
+                                            if (op == "BINARY") {
+                                                if ((not isinstance(argument, str)) or (not (argument in binary_operators))) {
+                                                    # py-stmt: raise IRVerificationError(f'{where}: unsupported binary operator {argument!r}')
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    make _ := check(module["code"], module["source_name"])
+}

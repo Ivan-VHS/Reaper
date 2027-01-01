@@ -1,0 +1,64 @@
+# Pytyliki Core v1 — Duck system tools: system_storage_runtime.
+# Source is parsed and type/effect checked; no provider execution or code generation is implied.
+module duck.syskit.system_storage_runtime;
+target x86_64;
+
+fn strace_lite(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(process_inspect, memory_read, memory_write) {
+    return system.process_inspect(cap, "strace-lite", request, output);
+}
+
+fn ringbuf_logger(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(local_measure, memory_read, memory_write) {
+    return system.measure(cap, "ringbuf-logger", request, output);
+}
+
+fn udev_hook_sim(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_simulate, memory_read, memory_write) {
+    return system.simulate(cap, "udev-hook-sim", request, output);
+}
+
+fn mount_audit(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(mount_inspect, memory_read, memory_write) {
+    return system.mount_inspect(cap, "mount-audit", request, output);
+}
+
+fn cpu_affinity_pin(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_plan, memory_read, memory_write) {
+    return system.plan(cap, "cpu-affinity-pin", request, output);
+}
+
+fn pagecache_dropper(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_plan, memory_read, memory_write) {
+    return system.plan(cap, "pagecache-dropper", request, output);
+}
+
+fn socket_fd_peek(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(network_inspect, memory_read, memory_write) {
+    return system.network_inspect(cap, "socket-fd-peek", request, output);
+}
+
+fn core_dump_triage(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(binary_inspect, memory_read, memory_write) {
+    return system.binary_inspect(cap, "core-dump-triage", request, output);
+}
+
+fn cron_dryrun(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(scheduler_inspect, memory_read, memory_write) {
+    return system.scheduler_inspect(cap, "cron-dryrun", request, output);
+}
+
+fn service_watch(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(process_inspect, memory_read, memory_write) {
+    return system.process_inspect(cap, "service-watch", request, output);
+}
+
+fn bin_patcher(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_plan, memory_read, memory_write) {
+    return system.plan(cap, "bin-patcher", request, output);
+}
+
+fn hex_diff(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_read, memory_read, memory_write) {
+    return system.filesystem_inspect(cap, "hex-diff", request, output);
+}
+
+fn file_magic_db(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(binary_inspect, memory_read, memory_write) {
+    return system.binary_inspect(cap, "file-magic-db", request, output);
+}
+
+fn swap_pressure(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(memory_inspect, memory_read, memory_write) {
+    return system.memory_inspect(cap, "swap-pressure", request, output);
+}
+
+fn io_uring_echo(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(kernel_inspect, memory_read, memory_write) {
+    return system.kernel_inspect(cap, "io_uring-echo", request, output);
+}

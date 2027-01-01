@@ -1,0 +1,186 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/unify.py
+# Target language: Reaper (.rpr)
+
+# Unify: the shared configuration, event and command layer for DuckOS.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import shutil
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .cockos import PipeWireAudioBus
+# py-import: from .common import ServiceError, atomic_write_json, read_json
+# py-import: from .events import EventBus
+# py-import: from .gloverty import PALETTES, palette
+# py-import: from .illidia import SnapshotStore
+# py-import: from .kabon import InputRouter
+# py-import: from .kavun import compute_layout
+# py-import: from .po import CommandRegistry
+# py-import: from .news import NewsService
+make PROFILES := {"balanced": {"theme": "dark", "layout": "main-stack", "audio_policy": "manual"}, "creator": {"theme": "dark", "layout": "main-stack", "audio_policy": "manual"}, "focus": {"theme": "high-contrast", "layout": "columns", "audio_policy": "notifications-muted-by-policy"}, "low-power": {"theme": "dark", "layout": "grid", "audio_policy": "manual"}}
+make _DEFAULT_SETTINGS := {"profile": "balanced", "theme": "dark", "layout": "main-stack", "workspace": 1, "windows": [], "key_bindings": nothing, "audio_routing": {"mode": "manual"}}
+# class DuckOSHub
+# Coordinates service APIs without pretending to be a kernel supervisor.
+craft DuckOSHub____init__(self, state_directory) {
+    make default_directory := (((Path["home"]() / ".local") / "state") / "duckos")
+    # py-assign: self.state_directory = (state_directory or default_directory).expanduser()
+    vary _tmp_assign := (state_directory or default_directory)["expanduser"]()
+    make _ := self["state_directory"]["mkdir"](true, true)
+    # py-assign: self.events = EventBus()
+    change _tmp_assign := EventBus()
+    # py-assign: self.audio = PipeWireAudioBus()
+    change _tmp_assign := PipeWireAudioBus()
+    # py-assign: self.news = NewsService(self.state_directory)
+    change _tmp_assign := NewsService(self["state_directory"])
+    # py-assign: self.snapshots = SnapshotStore(self.state_directory / 'snapshots')
+    change _tmp_assign := SnapshotStore((self["state_directory"] / "snapshots"))
+    # py-assign: self.input = InputRouter()
+    change _tmp_assign := InputRouter()
+    # py-assign: self.commands = CommandRegistry()
+    change _tmp_assign := CommandRegistry()
+    # py-assign: self.settings = self._load_settings()
+    change _tmp_assign := self["_load_settings"]()
+    make _ := self["_register_commands"]()
+}
+
+craft DuckOSHub___load_settings(self) {
+    make settings := read_json((self["state_directory"] / "settings.json"), {})
+    if (not isinstance(settings, dict)) {
+        # py-stmt: raise ServiceError('DuckOS settings must be a JSON object')
+    }
+    make merged := dict(_DEFAULT_SETTINGS)
+    make _ := merged["update"]("{key: value for key, value in settings.items() if key in _DEFAULT_SETTINGS}")
+    if (not (merged["theme"] in PALETTES)) {
+        # py-assign: merged['theme'] = 'dark'
+        vary _tmp_assign := "dark"
+    }
+    if (not (merged["profile"] in PROFILES)) {
+        # py-assign: merged['profile'] = 'balanced'
+        vary _tmp_assign := "balanced"
+    }
+    if (not (merged["layout"] in ["main-stack", "columns", "grid", "floating"])) {
+        # py-assign: merged['layout'] = 'main-stack'
+        vary _tmp_assign := "main-stack"
+    }
+    if (isinstance(merged["workspace"], bool) or (not isinstance(merged["workspace"], int))) {
+        # py-assign: merged['workspace'] = 1
+        vary _tmp_assign := 1
+    }
+    if ((merged["workspace"] < 1) or (merged["workspace"] > 32)) {
+        # py-assign: merged['workspace'] = 1
+        vary _tmp_assign := 1
+    }
+    if (not isinstance(merged["windows"], list)) {
+        # py-assign: merged['windows'] = []
+        vary _tmp_assign := []
+    }
+    if (not isinstance(merged["audio_routing"], dict)) {
+        # py-assign: merged['audio_routing'] = {'mode': 'manual'}
+        vary _tmp_assign := {"mode": "manual"}
+    }
+    make saved_bindings := merged["get"]("key_bindings")
+    if isinstance(saved_bindings, dict) {
+        # py-try
+        # py-assign: self.input = InputRouter(saved_bindings)
+        vary _tmp_assign := InputRouter(saved_bindings)
+        # py-except ServiceError
+        # py-assign: self.input = InputRouter()
+        change _tmp_assign := InputRouter()
+    }
+    # py-assign: merged['key_bindings'] = self.input.export()
+    vary _tmp_assign := self["input"]["export"]()
+    yield merged
+}
+
+craft DuckOSHub___save_settings(self) {
+    make _ := atomic_write_json((self["state_directory"] / "settings.json"), self["settings"])
+}
+
+craft DuckOSHub___register_commands(self) {
+    make _ := self["commands"]["register"]("system.status", "Состояние DuckOS", "Проверить доступность пользовательских системных служб", "lambda _args: self.status()")
+    make _ := self["commands"]["register"]("audio.ports", "Аудиопорты", "Показать входы и выходы графа PipeWire", "lambda args: self.audio.list(args.get('direction', 'outputs'))")
+    make _ := self["commands"]["register"]("news.status", "Состояние новостной ленты", "Показать кэш, источники и время последнего обновления", "lambda _args: self.news.status()")
+    make _ := self["commands"]["register"]("news.refresh", "Обновить новостную ленту", "Получить материалы из доверенных публичных RSS/Atom-источников", "lambda _args: self.refresh_news()")
+    make _ := self["commands"]["register"]("snapshot.create", "Сохранить сессию", "Создать контрольную точку настроек и окон", "lambda args: self.create_snapshot(args.get('label', 'Po checkpoint'))")
+    make _ := self["commands"]["register"]("snapshot.restore", "Восстановить сессию", "Вернуть настройки из проверенной контрольной точки", "lambda args: self.restore_snapshot(args['id'])", true)
+    make _ := self["commands"]["register"]("theme.set", "Сменить тему", "Применить семантическую палитру Gloverty", "lambda args: self.set_theme(args['theme'])")
+    make _ := self["commands"]["register"]("profile.set", "Переключить профиль", "Согласованно изменить профиль рабочего пространства", "lambda args: self.switch_profile(args['profile'])")
+    make _ := self["commands"]["register"]("layout.compute", "Рассчитать раскладку", "Получить геометрию окон Kavun для заданного экрана", "lambda args: compute_layout(args['width'], args['height'], args['windows'], mode=args.get('mode', self.settings['layout']), ratio=args.get('ratio', 0.62))")
+}
+
+craft DuckOSHub__status(self) {
+    make audio_installed := (shutil["which"](self["audio"]["executable"]) != nothing)
+    yield {"platform": os["name"], "state_directory": str(self["state_directory"]), "active_profile": self["settings"]["profile"], "services": {"Cockos": {"status": pick(audio_installed, "dependency-present", "dependency-missing"), "backend": "PipeWire pw-link", "capability": "port discovery and link management"}, "Kavun": {"status": "user-space-ready", "capability": "deterministic window geometry plans", "compositor_binding": "pending"}, "Ka-bon": {"status": "user-space-ready", "capability": "contextual shortcut routing", "evdev_binding": "pending"}, "Gloverty": {"status": "user-space-ready", "capability": "semantic palettes and contrast audit"}, "Po": {"status": "user-space-ready", "capability": "registered commands with confirmation gates"}, "Illidia": {"status": "user-space-ready", "capability": "checksummed session snapshots"}, "Unify": {"status": "user-space-ready", "capability": "settings, event bus and service command registry"}, "Newsroom": {"backend": "trusted HTTPS RSS/Atom feeds", "api": "loopback JSON API; start with duckos news serve"}}, "wayland_session": bool(os["environ"]["get"]("WAYLAND_DISPLAY")), "pipewire_cli": audio_installed}
+}
+
+craft DuckOSHub__refresh_news(self) {
+    make result := self["news"]["refresh"]()
+    make _ := self["events"]["publish"]("news.updated", "newsroom", result)
+    yield result
+}
+
+craft DuckOSHub__set_theme(self, theme) {
+    make colors := palette(theme)
+    make previous := self["settings"]["theme"]
+    # py-assign: self.settings['theme'] = theme
+    vary _tmp_assign := theme
+    make _ := self["_save_settings"]()
+    make _ := self["events"]["publish"]("theme.changed", "gloverty", {"previous": previous, "theme": theme})
+    yield {"theme": theme, "colors": colors}
+}
+
+craft DuckOSHub__switch_profile(self, profile) {
+    if (not (profile in PROFILES)) {
+        # py-stmt: raise ServiceError(f'unknown profile: {profile}')
+    }
+    make previous := self["settings"]["profile"]
+    make selected := PROFILES[profile]
+    make _ := self["settings"]["update"]({"profile": profile, "theme": selected["theme"], "layout": selected["layout"], "audio_routing": {"mode": selected["audio_policy"]}})
+    make _ := self["_save_settings"]()
+    make _ := self["events"]["publish"]("profile.changed", "unify", {"previous": previous, "profile": profile, "settings": {"theme": self["settings"]["theme"], "layout": self["settings"]["layout"], "audio_routing": self["settings"]["audio_routing"]}})
+    yield {"profile": profile, "theme": self["settings"]["theme"], "layout": self["settings"]["layout"], "audio_routing": self["settings"]["audio_routing"]}
+}
+
+craft DuckOSHub__create_snapshot(self, label) {
+    make state := "{key: self.settings[key] for key in ('theme', 'profile', 'workspace', 'layout', 'windows', 'key_bindings', 'audio_routing')}"
+    make record := self["snapshots"]["save"](state, label)
+    make _ := self["events"]["publish"]("snapshot.created", "illidia", record)
+    yield record
+}
+
+craft DuckOSHub__restore_snapshot(self, identifier) {
+    make restored := self["snapshots"]["restore"](identifier)
+    make previous_profile := self["settings"]["profile"]
+    make saved_bindings := restored["get"]("key_bindings")
+    if isinstance(saved_bindings, dict) {
+        # py-assign: self.input = InputRouter(saved_bindings)
+        vary _tmp_assign := InputRouter(saved_bindings)
+    }
+    make _ := self["settings"]["update"](restored)
+    # py-assign: self.settings['key_bindings'] = self.input.export()
+    vary _tmp_assign := self["input"]["export"]()
+    make _ := self["_save_settings"]()
+    make _ := self["events"]["publish"]("session.restored", "illidia", {"snapshot_id": identifier, "previous_profile": previous_profile, "profile": self["settings"]["profile"]})
+    yield dict(self["settings"])
+}
+
+craft DuckOSHub__bind_shortcut(self, context, chord, action) {
+    make _ := self["input"]["bind"](context, chord, action)
+    # py-assign: self.settings['key_bindings'] = self.input.export()
+    vary _tmp_assign := self["input"]["export"]()
+    make _ := self["_save_settings"]()
+    make _ := self["events"]["publish"]("input.binding.changed", "kabon", {"context": context, "chord": chord, "action": action})
+}
+
+craft DuckOSHub__dispatch_shortcut(self, chord, context) {
+    make action := self["input"]["dispatch"](chord, context)
+    if (action != nothing) {
+        make _ := self["events"]["publish"]("input.action", "kabon", {"chord": chord, "context": context, "action": action})
+    }
+    yield action
+}
+
+craft DuckOSHub__run_command(self, identifier, arguments) {
+    make result := self["commands"]["execute"](identifier, arguments, confirmed)
+    make _ := self["events"]["publish"]("command.executed", "po", {"command": identifier, "confirmation_required": (isinstance(result, dict) and (result["get"]("status") == "confirmation-required"))})
+    yield result
+}

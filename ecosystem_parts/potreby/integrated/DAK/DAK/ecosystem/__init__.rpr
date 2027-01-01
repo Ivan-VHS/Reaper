@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/DAK/ecosystem/__init__.py
+# Target language: Reaper (.rpr)
+
+# Cross-repository evidence intake and provenance services.
+# py-import: from .evidence_gateway import EvidenceGateway, EvidenceGatewayError
+make __all__ := ["EvidenceGateway", "EvidenceGatewayError"]

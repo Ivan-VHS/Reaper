@@ -1,0 +1,14 @@
+# Converted from Python: builder_upt/doctor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import platform
+# py-import: from pathlib import Path
+# py-import: from .detect import inventory
+# py-import: from .executor import default_cache_root
+# py-import: from .packaging import EXCLUDED_DIRS
+craft diagnostics() {
+    make tools := inventory()
+    yield {"schema": "builder-upt.diagnostics.v1", "host": {"system": platform["system"](), "release": platform["release"](), "machine": platform["machine"](), "python": platform["python_version"]()}, "cache_root": str(default_cache_root()), "available_toolchains": "[t.__dict__ for t in tools if t.available]", "missing_toolchains": "[t.name for t in tools if not t.available]", "excluded_package_directories": sorted(EXCLUDED_DIRS)}
+}

@@ -1,0 +1,23 @@
+# DIND Studio application-core checks.
+import "../src/dind/application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "dind.studio",
+       "DIND Studio identity is stable")
+assert(app["startup_decision"](true, true, "home") == "allow-studio-session",
+       "native DIND host and project store admit a valid workspace")
+assert(app["startup_decision"](true, false, "home") == "blocked-native-window-host",
+       "missing native window host blocks the desktop session")
+assert(app["action_decision"]("timeline", "plan", false, false, false, false) ==
+       "allow-preview-only",
+       "timeline planning remains a non-dispatch preview")
+assert(app["delivery_admission"](true, true, false, true) ==
+       "deny-explicit-dispatch-approval",
+       "render dispatch requires explicit approval")
+assert(app["delivery_admission"](true, false, true, true) ==
+       "blocked-render-provider",
+       "missing renderer cannot produce a false delivery result")
+
+assert(app["project_validation_decision"]({"id": "demo"}) == "deny-invalid-project",
+       "incomplete project records fail the canonical project contract")
+
+emit "DIND_APPLICATION_CORE: PASS"

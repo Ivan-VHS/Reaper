@@ -1,0 +1,135 @@
+# POTREBY — deterministic opponent controller.
+# Difficulty 1 is readable; 2 mixes defense and pressure; 3 spends meter aggressively.
+
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+import "potreby_native_policy.rpr" as native_policy
+
+export craft choose_cpu_input(cpu, human, difficulty) {
+    make distance := engine["distance_between"](cpu, human)
+    make stats := data["fighter_stats"](cpu[2])
+    make special := data["move_definition"](cpu[2], 3)
+
+    when cpu[8] == "attack" or cpu[8] == "hitstun" or cpu[8] == "blockstun" or cpu[8] == "ko" {
+        yield [0, false, 0]
+    }
+
+    when human[8] == "attack" and distance <= 128 {
+        yield [0, true, 0]
+    }
+
+    when difficulty >= 2 and cpu[7] >= special[10] and distance <= special[8] {
+        yield [0, false, 3]
+    }
+
+    when distance > 150 {
+        when cpu[3] < human[3] { yield [1, false, 0] }
+        yield [-1, false, 0]
+    }
+
+    when distance <= 78 and difficulty >= 2 {
+        when difficulty == 3 { yield [0, false, 2] }
+        yield [0, false, 1]
+    }
+
+    when distance <= 112 {
+        yield [0, false, 1]
+    }
+
+    yield [0, true, 0]
+}
+
+export craft step_vs_cpu(world, human_input, difficulty) {
+    make cpu_input := choose_cpu_input(world[1], world[0], difficulty)
+    yield engine["step_world"](world, human_input, cpu_input)
+}
+
+# Optional adaptive layer. The host persists the returned profile between ticks.
+# Profile: [attack_pressure, guard_pressure, retreat_pressure, sample_weight, last_distance].
+# Exponential decay keeps the memory bounded and match-local.
+export craft make_adaptation_profile() {
+    yield [0.0, 0.0, 0.0, 0.0, 0]
+}
+
+export craft observe_human_behavior(cpu, human, profile) {
+    when (profile :: size()) != 5 {
+        yield make_adaptation_profile()
+    }
+
+    make current_distance := engine["distance_between"](cpu, human)
+    vary attack_pressure := profile[0] * 0.92
+    vary guard_pressure := profile[1] * 0.92
+    vary retreat_pressure := profile[2] * 0.92
+    vary sample_weight := profile[3] * 0.92
+
+    when human[8] == "attack" {
+        change attack_pressure := attack_pressure + 1.0
+    }
+    when human[13] {
+        change guard_pressure := guard_pressure + 1.0
+    }
+    when profile[4] > 0 and current_distance > profile[4] + 3 {
+        change retreat_pressure := retreat_pressure + 1.0
+    }
+
+    change sample_weight := engine["clamp_number"](sample_weight + 1.0, 0.0, 20.0)
+    change attack_pressure := engine["clamp_number"](attack_pressure, 0.0, 20.0)
+    change guard_pressure := engine["clamp_number"](guard_pressure, 0.0, 20.0)
+    change retreat_pressure := engine["clamp_number"](retreat_pressure, 0.0, 20.0)
+
+    yield [attack_pressure, guard_pressure, retreat_pressure, sample_weight, current_distance]
+}
+
+export craft choose_cpu_input_adaptive(cpu, human, difficulty, profile) {
+    make safe_difficulty := engine["clamp_number"](difficulty, 1, 3)
+    make baseline := choose_cpu_input(cpu, human, safe_difficulty)
+
+    when (profile :: size()) != 5 or profile[3] < 4.0 {
+        yield baseline
+    }
+    when cpu[8] == "attack" or cpu[8] == "hitstun" or cpu[8] == "blockstun" or cpu[8] == "ko" {
+        yield baseline
+    }
+
+    make distance := engine["distance_between"](cpu, human)
+    make attack_ratio := profile[0] / profile[3]
+    make guard_ratio := profile[1] / profile[3]
+    make retreat_ratio := profile[2] / profile[3]
+    make heavy := data["move_definition"](cpu[2], 2)
+
+    # Counter repeated close-range aggression before the next hit starts.
+    when attack_ratio >= 0.32 and distance <= 145 {
+        yield [0, true, 0]
+    }
+
+    # Apply stronger legal chip pressure against a consistently defensive player.
+    when guard_ratio >= 0.32 and distance <= 112 and cpu[6] >= heavy[9] {
+        yield [0, false, 2]
+    }
+
+    # Close distance earlier when the opponent repeatedly retreats.
+    when retreat_ratio >= 0.28 and distance > 95 {
+        when cpu[3] < human[3] { yield [1, false, 0] }
+        yield [-1, false, 0]
+    }
+
+    yield baseline
+}
+
+# Returns [next_world, next_profile]. The caller owns match-local profile state.
+export craft step_vs_cpu_adaptive(world, human_input, difficulty, profile) {
+    make observed_profile := observe_human_behavior(world[1], world[0], profile)
+    make cpu_input := choose_cpu_input_adaptive(world[1], world[0], difficulty, observed_profile)
+    make next_world := engine["step_world"](world, human_input, cpu_input)
+    yield [next_world, observed_profile]
+}
+
+
+
+# Bridge for a native C++/ONNX candidate plan. The round resolver remains
+# authoritative; malformed or unavailable native output keeps the fallback.
+export craft choose_cpu_round_plan(native_ready, native_plan, fallback_plan) {
+    yield native_policy["select_native_round_plan"](
+        native_ready, native_plan, fallback_plan
+    )
+}

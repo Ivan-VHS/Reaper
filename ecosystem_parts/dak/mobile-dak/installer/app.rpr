@@ -1,0 +1,216 @@
+# Converted from JavaScript: mobile-dak/installer/app.js
+# Target language: Reaper (.rpr)
+
+# js: "use strict";
+
+# js: (() => {
+  make _ := (selector, root = document) => root.querySelector(selector)
+  make pages := [...document.querySelectorAll("[data-page-view]")]
+  make navLinks := [...document.querySelectorAll("[data-page]")]
+  make toastNode := $("#toast")
+  make deviceForm := $("#device-form")
+  make targetCount := $("#target-count")
+  make hostLabel := $("#host-label")
+  make deviceStatus := $("#device-status")
+  make installerStatus := $("#installer-status")
+
+  # A browser preview must never write to disks, partitions or phone boot slots.
+  make canWrite := false
+  vary profileManifest := { contract: "dak-anthem.device-ports.v1", version: 1, supportedDevices: [] }
+  vary toastTimer := 0
+  vary selectedOs := "dak"
+
+  craft toast(message) {
+    # js: toastNode.textContent = message;
+    # js: toastNode.classList.add("show");
+    # js: window.clearTimeout(toastTimer);
+    # js: toastTimer = window.setTimeout(() => toastNode.classList.remove("show"), 3400);
+  }
+
+  craft go(page) {
+    # js: if (!pages.some(item => item.dataset.pageView === page)) return;
+    # js: pages.forEach(item => item.classList.toggle("active", item.dataset.pageView === page));
+    make navPage := page === "device" || page === "recovery" ? "systems" : page
+    # js: navLinks.forEach(item => item.classList.toggle("active", item.dataset.page === navPage));
+    # js: window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  # js: navLinks.forEach(button => button.addEventListener("click", () => go(button.dataset.page)));
+  # js: document.querySelectorAll("[data-go]").forEach(button => {
+    # js: button.addEventListener("click", () => go(button.dataset.go));
+  # js: });
+
+  craft hostReady() {
+    make host := window.DAKAnthemInstallerHost
+    make detected := !!host && typeof host.getStatus === "function"
+    # js: hostLabel.textContent = detected ? "HOST DETECTED · UNVERIFIED" : "NATIVE HOST OFFLINE";
+    # js: if (installerStatus) installerStatus.textContent = detected ? "HOST DETECTED" : "NOT AVAILABLE";
+    yield detected
+  }
+
+  craft getProfile() {
+    yield {
+      # js: manufacturer: $("#manufacturer").value.trim(),
+      # js: model: $("#model").value.trim(),
+      # js: codename: $("#codename").value.trim().toLowerCase(),
+      # js: soc: $("#soc").value.trim().toLowerCase(),
+      # js: firmware: $("#firmware").value.trim(),
+      # js: bootloader: $("#bootloader").value
+    }
+  }
+
+  craft findSupportedProfile(profile) {
+    yield profileManifest.supportedDevices.find(item =>
+      # js: String(item.manufacturer || "").toLowerCase() === profile.manufacturer.toLowerCase() &&
+      # js: String(item.model || "").toLowerCase() === profile.model.toLowerCase() &&
+      # js: String(item.codename || "").toLowerCase() === profile.codename &&
+      # js: String(item.soc || "").toLowerCase() === profile.soc &&
+      # js: String(item.vendorFirmwareBaseline || "").toLowerCase() === profile.firmware.toLowerCase()
+    # js: ) || null;
+  }
+
+  craft updateInstallGate() {
+    make selected := $(".system-choice.selected")
+    # js: selectedOs = selected ? selected.dataset.os : selectedOs;
+    make names := { dak: "DAK", anthem: "DAK ANTHEM", android: "ANDROID", recovery: "RECOVERY" }
+    make notes := {
+      # js: dak: "DAK desktop setup выбран для проверки. Установочный носитель и подписанный образ пока не подключены.",
+      # js: anthem: "DAK ANTHEM выбран для проверки. Нужны точный порт устройства, подписанный образ и проверенный путь восстановления.",
+      # js: android: "Выбрано сохранение текущей системы Android. Загрузчик и настройки устройства не изменялись.",
+      # js: recovery: "Выбран просмотр восстановления. Пакет должен соответствовать точной модели и версии заводской прошивки."
+    }
+    # js: $("#selected-os-name").textContent = names[selectedOs] || names.dak;
+    # js: $("#selected-os-note").textContent = notes[selectedOs] || notes.dak;
+    # js: $("#final-gate-detail").textContent =
+      # js: "Нативный установщик и проверенный профиль устройства не подключены. Установка, разметка разделов и изменение загрузочных слотов отключены.";
+    # js: $("#install-button").disabled = !canWrite;
+    # js: $("#install-button").title = "Установка отключена до появления проверенного нативного установщика и подписанного образа.";
+    # js: $("#bootmanager-status").textContent = "BOOT MANAGER OFFLINE";
+    # js: hostReady();
+  }
+
+  craft selectOs(os) {
+    make choice := document.querySelector('.system-choice[data-os="' + os + '"]')
+    # js: if (!choice) return;
+    # js: document.querySelectorAll(".system-choice").forEach(item => {
+      make active := item === choice
+      # js: item.classList.toggle("selected", active);
+      # js: item.setAttribute("aria-pressed", String(active));
+    # js: });
+    # js: updateInstallGate();
+  }
+
+  # js: document.querySelectorAll("[data-launch-os]").forEach(button => {
+    # js: button.addEventListener("click", () => {
+      make os := button.dataset.launchOs
+      # js: selectOs(os);
+      # js: if (os === "anthem") go("device");
+      # js: else go("systems");
+    # js: });
+  # js: });
+
+  # js: document.querySelectorAll(".system-choice").forEach(button => {
+    # js: button.addEventListener("click", () => selectOs(button.dataset.os));
+  # js: });
+
+  craft refreshProfile() {
+    make profile := getProfile()
+    make complete := Boolean(
+      # js: profile.manufacturer && profile.model && profile.codename && profile.soc && profile.firmware
+    # js: );
+    make supported := complete ? findSupportedProfile(profile) : nothing
+    make chip := $("#compatibility-chip")
+
+    # js: if (!complete) {
+      # js: chip.textContent = "НЕ ПОЛНО";
+      # js: chip.classList.add("blocked");
+      # js: $("#compatibility-title").textContent = "Профиль не заполнен";
+      # js: $("#compatibility-detail").textContent = "Укажите производителя, точную модель, codename, SoC и заводскую прошивку.";
+    # js: } else if (!supported) {
+      # js: chip.textContent = "НЕТ СОВПАДЕНИЯ";
+      # js: chip.classList.add("blocked");
+      # js: $("#compatibility-title").textContent = "Порт не подтверждён";
+      # js: $("#compatibility-detail").textContent = "Точное устройство отсутствует в проверенном каталоге DAK ANTHEM.";
+    # js: } else {
+      # js: chip.textContent = "ПОРТ НАЙДЕН";
+      # js: chip.classList.remove("blocked");
+      # js: $("#compatibility-title").textContent = "Профиль найден";
+      # js: $("#compatibility-detail").textContent = "Совпадение найдено. Подпись образа, нативный мост и восстановление требуют отдельной проверки.";
+    }
+
+    # js: targetCount.textContent = profileManifest.supportedDevices.length + " VERIFIED DEVICES";
+    # js: deviceStatus.textContent = complete ? "PROFILE ENTERED" : "NOT CONNECTED";
+  }
+
+  # js: if (deviceForm) {
+    # js: deviceForm.addEventListener("submit", event => {
+      # js: event.preventDefault();
+      # js: refreshProfile();
+      make profile := getProfile()
+      make complete := Boolean(
+        # js: profile.manufacturer && profile.model && profile.codename && profile.soc && profile.firmware
+      # js: );
+      # js: if (!complete) {
+        # js: toast("Заполните точную модель, codename, SoC и заводскую прошивку.");
+        yield nothing
+      }
+      make supported := findSupportedProfile(profile)
+      # js: toast(supported
+        # js: ? "Порт найден. Продолжите проверку подписи и восстановления."
+        # js: : "Для этой модели нет проверенного порта. Установка остаётся отключённой.");
+    # js: });
+
+    # js: ["manufacturer", "model", "codename", "soc", "firmware"].forEach(id => {
+      # js: $("#" + id).addEventListener("input", refreshProfile);
+    # js: });
+    # js: $("#bootloader").addEventListener("change", refreshProfile);
+  }
+
+  make bridge := window.DAKAnthemInstallerHost
+  # js: if (bridge && typeof bridge.getStatus === "function") {
+    # js: Promise.resolve().then(() => bridge.getStatus()).then(status => {
+      make ready := status &&
+        # js: status.contract === "dak-anthem.installer-host.v1" &&
+        # js: Array.isArray(status.capabilities) &&
+        # js: status.capabilities.includes("device.read");
+      # js: hostLabel.textContent = ready ? "HOST CONNECTED · READ ONLY" : "HOST CONTRACT INVALID";
+      # js: installerStatus.textContent = ready ? "READ ONLY" : "UNVERIFIED";
+    # js: }).catch(() => {
+      # js: hostLabel.textContent = "HOST ERROR";
+      # js: installerStatus.textContent = "UNAVAILABLE";
+    # js: });
+  # js: } else {
+    # js: hostReady();
+  }
+
+  # js: ["backup-check", "recovery-check", "power-check", "consent-check"].forEach(id => {
+    make checkbox := $("#" + id)
+    # js: if (checkbox) checkbox.addEventListener("change", updateInstallGate);
+  # js: });
+
+  craft loadPortManifest() {
+    # js: try {
+      make response := await fetch("./supported-devices.v1.json", { cache: "no-store" })
+      # js: if (!response.ok) throw new Error("HTTP " + response.status);
+      make data := await response.json()
+      # js: if (data.contract !== "dak-anthem.device-ports.v1" || !Array.isArray(data.supportedDevices)) {
+        # js: throw new Error("Unsupported device-port contract");
+      }
+      # js: profileManifest = data;
+    # js: } catch (_) {
+      # js: profileManifest = { contract: "dak-anthem.device-ports.v1", version: 1, supportedDevices: [] };
+      # js: toast("Каталог устройств недоступен. Совместимость не подтверждена.");
+    }
+
+    # js: targetCount.textContent = profileManifest.supportedDevices.length + " VERIFIED DEVICES";
+    # js: if (deviceForm) refreshProfile();
+  }
+
+  # js: targetCount.textContent = profileManifest.supportedDevices.length + " VERIFIED DEVICES";
+  # js: updateInstallGate();
+  # js: loadPortManifest();
+
+  # js: document.querySelectorAll("a[target='_blank']").forEach(link => {
+    # js: link.rel = "noopener noreferrer";
+  # js: });
+# js: })();

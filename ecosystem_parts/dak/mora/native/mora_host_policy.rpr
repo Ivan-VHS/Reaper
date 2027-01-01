@@ -1,0 +1,51 @@
+# Native Mora host policy entry point.
+# Reaper owns routing and authorization decisions; Qt performs only the approved host action.
+# Arguments are supplied through program_args() by the bounded native bridge.
+
+import "../shell_contract.rpr" as session
+import "../experience_shell.rpr" as experience
+
+make host_arguments := program_args()
+make operation := host_arguments[0]
+
+when operation == "page" {
+    make page := host_arguments[1]
+    make allowed := experience["page_valid"](page)
+    when allowed == true {
+        emit json_encode({"allowed": true, "decision": "allow-page"})
+    }
+    when allowed != true {
+        emit json_encode({"allowed": false, "decision": "deny-unknown-page"})
+    }
+}
+
+when operation == "session-action" {
+    make page := host_arguments[1]
+    make action := host_arguments[2]
+    make confirmed := host_arguments[3] == "true"
+    make decision := session["command_decision"](page, action, "mora_desktop_session", true, confirmed)
+    emit json_encode({"allowed": decision == "dispatch-approved-session-service", "decision": decision})
+}
+
+when operation == "app-panel" {
+    make app_id := host_arguments[1]
+    make decision := experience["app_open_decision"](app_id, false, true)
+    emit json_encode({"allowed": decision == "open-mora-panel", "decision": decision})
+}
+
+when operation == "workbench-panel" {
+    make workbench_id := host_arguments[1]
+    make decision := experience["workbench_action_decision"](workbench_id, "overview", "inspect", false, false, true)
+    emit json_encode({"allowed": decision == "allow-read-only", "decision": decision})
+}
+
+when operation == "workbench-launch" {
+    make workbench_id := host_arguments[1]
+    make confirmed := host_arguments[2] == "true"
+    make decision := experience["workbench_open_decision"](workbench_id, false, confirmed, true)
+    emit json_encode({"allowed": decision == "request-native-host-launch", "decision": decision})
+}
+
+when operation != "page" and operation != "session-action" and operation != "app-panel" and operation != "workbench-panel" and operation != "workbench-launch" {
+    emit json_encode({"allowed": false, "decision": "deny-unknown-operation"})
+}

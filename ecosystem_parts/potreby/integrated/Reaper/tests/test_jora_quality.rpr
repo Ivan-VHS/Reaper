@@ -1,0 +1,197 @@
+# Converted from Python: integrated/Reaper/tests/test_jora_quality.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.jora import APPLICATION_NAME_POLICY, REQUEST_SCHEMA, build_application, main as jora_main
+# py-import: from reaper.jora_quality import REQUIREMENTS_SCHEMA, audit_project, repair_project
+# class JoraQualityTests(unittest.TestCase)
+craft JoraQualityTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    # py-assign: self.project = self.root / 'QualityApp'
+    change _tmp_assign := (self["root"] / "QualityApp")
+    make request := {"schema": REQUEST_SCHEMA, "application_name_policy": APPLICATION_NAME_POLICY, "name": "QualityApp", "components": ["text.editor"], "locales": ["en", "ru"], "preferred_locale": "en"}
+    make result := build_application(request, self["project"])
+    make _ := self["assertTrue"](result["ok"])
+}
+
+craft JoraQualityTests__write_requirements(self, payload) {
+    make path := (self["project"] / "jora.requirements.json")
+    make _ := path["write_text"](json["dumps"](payload, false, 2), "utf-8")
+    yield path
+}
+
+craft JoraQualityTests__test_complete_scaffold_is_structurally_complete_but_not_functionally_ready(self) {
+    make report := audit_project(self["project"])
+    make _ := self["assertEqual"](report["structural_status"], "complete")
+    make _ := self["assertEqual"](report["static_check"]["status"], "passed")
+    make _ := self["assertEqual"](report["functional_status"], "blocked")
+    make _ := self["assertEqual"](report["release_status"], "blocked")
+    make _ := self["assertFalse"](report["generated_source_executed"])
+    make _ := self["assertEqual"](report["component_maturity"][0]["maturity"], "specification_only")
+}
+
+craft JoraQualityTests__test_dry_run_lists_missing_artifacts_without_writing(self) {
+    make missing := ((self["project"] / "locales") / "ru.json")
+    make _ := missing["unlink"]()
+    make result := repair_project(self["project"])
+    make _ := self["assertEqual"](result["mode"], "dry_run")
+    make _ := self["assertEqual"](result["status"], "planned")
+    make _ := self["assertIn"]("locales/ru.json", result["planned"])
+    make _ := self["assertFalse"](missing["exists"]())
+    make _ := self["assertEqual"](result["audit"]["structural_status"], "incomplete")
+}
+
+craft JoraQualityTests__test_apply_restores_only_missing_deterministic_artifacts(self) {
+    make missing := ((self["project"] / "graphs") / "variant-01.mmd")
+    make original_text := ((self["project"] / "src") / "main.rpr")["read_text"]("utf-8")
+    make _ := missing["unlink"]()
+    make result := repair_project(self["project"], true)
+    make _ := self["assertEqual"](result["status"], "repaired")
+    make _ := self["assertEqual"](result["created"], ["graphs/variant-01.mmd"])
+    make _ := self["assertTrue"](missing["is_file"]())
+    make _ := self["assertTrue"](missing["read_text"]("utf-8")["startswith"]("flowchart LR"))
+    make _ := self["assertEqual"](((self["project"] / "src") / "main.rpr")["read_text"]("utf-8"), original_text)
+    make _ := self["assertEqual"](result["audit"]["structural_status"], "complete")
+    make _ := self["assertFalse"](result["generated_source_executed"])
+}
+
+craft JoraQualityTests__test_repair_never_overwrites_user_modified_source(self) {
+    make source := ((self["project"] / "src") / "main.rpr")
+    make custom_source := "emit \"User-owned application entry point\"\n"
+    make _ := source["write_text"](custom_source, "utf-8")
+    make _ := (self["project"] / "README.md")["unlink"]()
+    make result := repair_project(self["project"], true)
+    make _ := self["assertEqual"](result["status"], "partial")
+    make _ := self["assertEqual"](result["created"], ["README.md"])
+    make _ := self["assertIn"]("src/main.rpr", result["conflicts"])
+    make _ := self["assertEqual"](source["read_text"]("utf-8"), custom_source)
+}
+
+craft JoraQualityTests__test_audit_detects_modified_generated_artifact_without_overwriting_it(self) {
+    make source := ((self["project"] / "src") / "main.rpr")
+    make custom_source := "emit \"User-owned application entry point\"\n"
+    make _ := source["write_text"](custom_source, "utf-8")
+    make report := audit_project(self["project"])
+    make _ := self["assertEqual"](report["structural_status"], "inconsistent")
+    make _ := self["assertIn"]("src/main.rpr", report["artifacts"]["modified"])
+    make _ := self["assertNotIn"]("src/main.rpr", report["artifacts"]["auto_repairable"])
+    make result := repair_project(self["project"], true)
+    make _ := self["assertEqual"](result["status"], "partial")
+    make _ := self["assertIn"]("src/main.rpr", result["conflicts"])
+    make _ := self["assertEqual"](source["read_text"]("utf-8"), custom_source)
+}
+
+craft JoraQualityTests__test_symlink_in_project_blocks_repair(self) {
+    make external := (self["root"] / "outside.json")
+    make _ := external["write_text"]("{\"do_not_touch\":true}", "utf-8")
+    make target := ((self["project"] / "locales") / "ru.json")
+    make _ := target["unlink"]()
+    # py-try
+    make _ := target["symlink_to"](external)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable")
+    make result := audit_project(self["project"])
+    make _ := self["assertEqual"](result["structural_status"], "unsafe")
+    make _ := self["assertTrue"](any("('symbolic link' in item for item in result['unsafe_entries'])"))
+    make repair := repair_project(self["project"], true)
+    make _ := self["assertEqual"](repair["status"], "blocked")
+    make _ := self["assertEqual"](external["read_text"]("utf-8"), "{\"do_not_touch\":true}")
+}
+
+craft JoraQualityTests__test_requirements_distinguish_artifacts_static_checks_and_unverified_tests(self) {
+    make tests := (self["project"] / "tests")
+    make _ := tests["mkdir"]()
+    make evidence := (tests / "test_editor.py")
+    make _ := evidence["write_text"]("# test source evidence only\n", "utf-8")
+    make _ := self["write_requirements"]({"schema": REQUIREMENTS_SCHEMA, "version": 1, "requirements": [{"id": "REQ-STRUCTURE", "title": "Generated project metadata exists", "kind": "quality", "priority": "must", "component_ids": ["text.editor"], "acceptance_criteria": [{"id": "AC-README", "description": "The project README is present.", "verification": "artifact", "evidence_paths": ["README.md"]}]}, {"id": "REQ-SYNTAX", "title": "Generated Reaper source is statically valid", "kind": "quality", "priority": "must", "acceptance_criteria": [{"id": "AC-RPR", "description": "Every Reaper source parses and passes type diagnostics.", "verification": "reaper_static"}]}, {"id": "REQ-TESTS", "title": "Regression tests are included", "kind": "reliability", "priority": "must", "acceptance_criteria": [{"id": "AC-TEST-FILE", "description": "A test source file is present.", "verification": "unit_test", "evidence_paths": ["tests/test_editor.py"]}]}]})
+    make report := audit_project(self["project"])
+    make requirements := report["requirements"]
+    make _ := self["assertEqual"](requirements["summary"]["total"], 3)
+    make _ := self["assertEqual"](requirements["summary"]["verified"], 2)
+    make _ := self["assertEqual"](requirements["summary"]["unverified"], 1)
+    make criteria := "{criterion['id']: criterion['status'] for requirement in requirements['requirements'] for criterion in requirement['acceptance_criteria']}"
+    make _ := self["assertEqual"](criteria["AC-README"], "verified")
+    make _ := self["assertEqual"](criteria["AC-RPR"], "verified")
+    make _ := self["assertEqual"](criteria["AC-TEST-FILE"], "evidence_present_unverified")
+    make _ := self["assertEqual"](requirements["requirements"][0]["component_ids"], ["text.editor"])
+    make _ := self["assertEqual"](report["release_status"], "blocked")
+}
+
+craft JoraQualityTests__test_requirements_path_traversal_is_reported_without_invalidating_structure(self) {
+    make _ := self["write_requirements"]({"schema": REQUIREMENTS_SCHEMA, "version": 1, "requirements": [{"id": "REQ-ESCAPE", "title": "Invalid evidence path", "kind": "security", "priority": "must", "acceptance_criteria": [{"id": "AC-ESCAPE", "description": "Must not escape package root.", "verification": "artifact", "evidence_paths": ["../outside.txt"]}]}]})
+    make report := audit_project(self["project"])
+    make _ := self["assertEqual"](report["structural_status"], "complete")
+    make _ := self["assertEqual"](report["requirements"]["status"], "invalid")
+    make _ := self["assertTrue"](any("(gap['kind'] == 'invalid_requirements' for gap in report['gaps'])"))
+}
+
+craft JoraQualityTests__test_requirements_cannot_link_unknown_components(self) {
+    make _ := self["write_requirements"]({"schema": REQUIREMENTS_SCHEMA, "version": 1, "requirements": [{"id": "REQ-UNKNOWN", "title": "Unknown component must not be accepted", "kind": "functional", "priority": "must", "component_ids": ["unknown.component"], "acceptance_criteria": [{"id": "AC-UNKNOWN", "description": "Unknown links are rejected.", "verification": "artifact", "evidence_paths": ["README.md"]}]}]})
+    make report := audit_project(self["project"])
+    make _ := self["assertEqual"](report["structural_status"], "complete")
+    make _ := self["assertEqual"](report["requirements"]["status"], "invalid")
+    make _ := self["assertTrue"](any("(gap['kind'] == 'invalid_requirements' for gap in report['gaps'])"))
+}
+
+craft JoraQualityTests__test_missing_canonical_manifest_is_not_synthesized(self) {
+    make _ := (self["project"] / "jora.app.json")["unlink"]()
+    make result := repair_project(self["project"], true)
+    make _ := self["assertEqual"](result["status"], "blocked")
+    make _ := self["assertFalse"]((self["project"] / "jora.app.json")["exists"]())
+    make _ := self["assertIn"]("canonical jora.app.json manifest is missing", result["blocked"])
+}
+
+craft JoraQualityTests__test_manifest_cannot_claim_catalogue_component_is_implemented(self) {
+    make manifest_path := (self["project"] / "jora.app.json")
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-assign: manifest['components'][0]['maturity'] = 'implemented'
+    vary _tmp_assign := "implemented"
+    # py-assign: manifest['installable'] = True
+    change _tmp_assign := true
+    # py-assign: manifest['executable_capabilities'] = ['text.editor']
+    change _tmp_assign := ["text.editor"]
+    make _ := manifest_path["write_text"](json["dumps"](manifest), "utf-8")
+    make report := audit_project(self["project"])
+    make _ := self["assertEqual"](report["structural_status"], "invalid")
+    make _ := self["assertEqual"](report["functional_status"], "blocked")
+    make _ := self["assertTrue"](any("('canonical Jora catalogue' in error for error in report['errors'])"))
+}
+
+craft JoraQualityTests__test_malformed_manifest_is_reported_as_invalid(self) {
+    make _ := (self["project"] / "jora.app.json")["write_text"]("{\"schema\":\"wrong\"}", "utf-8")
+    make report := audit_project(self["project"])
+    make _ := self["assertEqual"](report["structural_status"], "invalid")
+    make _ := self["assertEqual"](report["functional_status"], "blocked")
+    make _ := self["assertTrue"](report["errors"])
+}
+
+craft JoraQualityTests__test_cli_routes_audit_and_returns_machine_readable_json(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make exit_code := jora_main(["audit", "--project", str(self["project"])])
+    make _ := self["assertEqual"](exit_code, 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](payload["schema"], "reaper.jora.quality-report.v1")
+    make _ := self["assertEqual"](payload["structural_status"], "complete")
+}
+
+craft JoraQualityTests__test_repair_with_no_missing_artifacts_is_idempotent(self) {
+    make first := repair_project(self["project"], true)
+    make second := repair_project(self["project"], true)
+    make _ := self["assertEqual"](first["status"], "no_changes")
+    make _ := self["assertEqual"](second["status"], "no_changes")
+    make _ := self["assertEqual"](second["created"], [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

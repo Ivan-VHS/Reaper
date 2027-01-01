@@ -1,0 +1,1100 @@
+# Converted from Python: kungen_app.py
+# Target language: Reaper (.rpr)
+
+# Kungen native offline reader.
+#
+# The Markdown corpus and mkdocs.yml remain the canonical source. This module
+# provides a native Tk/ttk reader; it does not render a website or start a server.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import re
+# py-import: import sys
+# py-import: import tkinter as tk
+# py-import: from datetime import date, datetime
+# py-import: from uuid import uuid4
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from typing import Any
+# py-try
+# py-import: import yaml
+# py-except ImportError
+# py-stmt: raise RuntimeError('Kungen Reader requires PyYAML from requirements.txt.') from exc
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make DOCS_ROOT := (ROOT / "docs")["resolve"]()
+vary STATE_ROOT := ((Path["home"]() / ".config") / "kungen")
+vary STATE_PATH := (STATE_ROOT / "reader-state.v1.json")
+make MAX_STATE_BYTES := (64 * 1024)
+make MAX_BOOKMARKS := 200
+make MAX_RECENT := 30
+change STATE_ROOT := _state_root()
+change STATE_PATH := (STATE_ROOT / "reader-state.v1.json")
+make TECHNIQUE_CATALOG_PATH := ((ROOT / "data") / "technique-catalog.json")
+make JOURNAL_LIMIT := 500
+make CATEGORY_LABELS := {"stance": "Стойки", "hand-technique": "Удары руками", "striking-technique": "Ударные действия", "defense": "Защита", "kick": "Удары ногами", "movement": "Перемещения", "distance": "Дистанция", "grappling-principle": "Принципы борьбы", "falling": "Падения", "throw-category": "Бросковые категории", "movement-transition": "Переходы движения", "guard-frame-study": "Этюды защитной рамки", "knee-chamber": "Положение колена", "pivot-transition": "Поворотные переходы", "low-position-recovery": "Возврат из низкого положения", "level-rhythm": "Ритм уровней", "footwork-transition": "Переходы работы ног", "level-transition": "Переходы уровня", "coordination-study": "Координационные этюды", "recovery-control": "Контроль восстановления", "rhythm-study": "Ритмические этюды"}
+make PRACTICE_LABELS := {"instructor_review": "Очная проверка преподавателем", "solo_non_contact_after_instruction": "Самостоятельно только бесконтактно и после обучения", "instructor_only": "Только под руководством преподавателя", "solo_safe_low_amplitude": "Самостоятельно, безопасная малая амплитуда", "theory_and_instructor": "Теория и занятия с преподавателем"}
+craft load_reader_palette() {
+    # Load the native reader palette from Kungen's canonical brand tokens.
+    make token_path := ((ROOT / "data") / "brand-tokens.json")
+    # py-try
+    make payload := json["loads"](token_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise RuntimeError(f'Kungen brand tokens could not be loaded: {token_path}') from exc
+    make source := pick(isinstance(payload, dict), payload["get"]("palette"), nothing)
+    if (not isinstance(source, dict)) {
+        # py-stmt: raise RuntimeError('Kungen brand tokens must contain a palette object.')
+    }
+    make token_map := {"canvas": "CLR-CORE-03", "panel": "CLR-CORE-03", "panel_alt": "CLR-NEUTRAL-02", "line": "CLR-CORE-02", "text": "CLR-CORE-04", "muted": "CLR-NEUTRAL-01", "accent": "CLR-CORE-01", "accent_ink": "CLR-CORE-03", "hover": "CLR-CORE-02", "selected": "CLR-NEUTRAL-02"}
+    make colors := {}
+    each _item in token_map["items"]() {
+        make token := source["get"](token_id)
+        make value := pick(isinstance(token, dict), token["get"]("hex"), nothing)
+        if ((not isinstance(value, str)) or (re["fullmatch"]("#[0-9A-Fa-f]{6}", value) == nothing)) {
+            # py-stmt: raise RuntimeError(f'Kungen brand token {token_id} has no valid six-digit hex color.')
+        }
+        # py-assign: colors[role] = value.upper()
+        vary _tmp_assign := value["upper"]()
+    }
+    yield colors
+}
+
+make READER_PALETTE := load_reader_palette()
+make BG := READER_PALETTE["canvas"]
+make PANEL := READER_PALETTE["panel"]
+make PANEL_ALT := READER_PALETTE["panel_alt"]
+make LINE := READER_PALETTE["line"]
+make TEXT := READER_PALETTE["text"]
+make MUTED := READER_PALETTE["muted"]
+make ACCENT := READER_PALETTE["accent"]
+make ACCENT_INK := READER_PALETTE["accent_ink"]
+make HOVER := READER_PALETTE["hover"]
+make SELECTED := READER_PALETTE["selected"]
+craft _inside_docs(relative_path) {
+    # Resolve a handbook-relative Markdown path without leaving the corpus.
+    if ((not isinstance(relative_path, str)) or (not relative_path)) {
+        yield nothing
+    }
+    # py-try
+    make relative := Path(relative_path)
+    if relative["is_absolute"]() {
+        yield nothing
+    }
+    make candidate := (DOCS_ROOT / relative)["resolve"]()
+    make _ := candidate["relative_to"](DOCS_ROOT)
+    # py-except (OSError, RuntimeError, ValueError)
+    yield nothing
+    yield pick((candidate["is_file"]() and (candidate["suffix"]["lower"]() == ".md")), candidate, nothing)
+}
+
+craft _clean_state_paths(value, limit) {
+    # Keep only unique, existing handbook pages from persisted reader state.
+    if (not isinstance(value, list)) {
+        yield []
+    }
+    make cleaned := []
+    make seen := set()
+    each item in value {
+        if (not isinstance(item, str)) {
+            continue
+        }
+        make path := _inside_docs(item)
+        if (path == nothing) {
+            continue
+        }
+        make relative := path["relative_to"](DOCS_ROOT)["as_posix"]()
+        if (relative in seen) {
+            continue
+        }
+        make _ := seen["add"](relative)
+        make _ := cleaned["append"](relative)
+        if (len(cleaned) >= limit) {
+            break
+        }
+    }
+    yield cleaned
+}
+
+craft normalize_reader_state(payload) {
+    # Validate the version-1 reader state and discard stale or unsafe paths.
+    if (not isinstance(payload, dict)) {
+        change payload := {}
+    }
+    yield {"bookmarks": _clean_state_paths(payload["get"]("bookmarks"), 200), "recent": _clean_state_paths(payload["get"]("recent"), 30)}
+}
+
+# class _MkDocsReaderLoader(yaml.SafeLoader)
+# Safe YAML loader that understands MkDocs' data-only !ENV tag.
+craft _load_mkdocs_environment(loader, node) {
+    if isinstance(node, yaml["SequenceNode"]) {
+        yield loader["construct_sequence"](node)
+    }
+    if isinstance(node, yaml["ScalarNode"]) {
+        yield loader["construct_scalar"](node)
+    }
+    yield nothing
+}
+
+make _ := _MkDocsReaderLoader["add_constructor"]("!ENV", _load_mkdocs_environment)
+craft load_navigation() {
+    # Read the canonical MkDocs navigation and discard unsafe/out-of-corpus paths.
+    make config_path := (ROOT / "mkdocs.yml")
+    make payload := yaml["load"](config_path["read_text"]("utf-8"), _MkDocsReaderLoader)
+    make nav := pick(isinstance(payload, dict), payload["get"]("nav", []), [])
+    make result := []
+    craft visit(parent, node) {
+        if isinstance(node, str) {
+            vary page := _inside_docs(node)
+            if (page != nothing) {
+                vary relative := page["relative_to"](DOCS_ROOT)["as_posix"]()
+                make _ := parent["append"]({"title": page["stem"]["replace"]("-", " ")["replace"]("_", " ")["title"](), "path": relative, "children": []})
+            }
+            yield nothing
+        }
+        if isinstance(node, list) {
+            each child in node {
+                make _ := visit(parent, child)
+            }
+            yield nothing
+        }
+        if isinstance(node, dict) {
+            each _item in node["items"]() {
+                if isinstance(child, str) {
+                    vary page := _inside_docs(child)
+                    if (page != nothing) {
+                        vary relative := page["relative_to"](DOCS_ROOT)["as_posix"]()
+                        make _ := parent["append"]({"title": str(title), "path": relative, "children": []})
+                    }
+                } else {
+                    make group := {"title": str(title), "path": nothing, "children": []}
+                    make _ := parent["append"](group)
+                    make _ := visit(group["children"], child)
+                }
+            }
+        }
+    }
+
+    make _ := visit(result, nav)
+    yield result
+}
+
+craft all_markdown_pages() {
+    yield sorted("(path for path in DOCS_ROOT.rglob('*.md') if _inside_docs(path.relative_to(DOCS_ROOT).as_posix()))")
+}
+
+craft _safe_state_paths(values, limit) {
+    if (not isinstance(values, list)) {
+        yield []
+    }
+    make result := []
+    make seen := set()
+    each value in values {
+        if ((not isinstance(value, str)) or (value in seen)) {
+            continue
+        }
+        make page := _inside_docs(value)
+        if (page == nothing) {
+            continue
+        }
+        make relative := page["relative_to"](DOCS_ROOT)["as_posix"]()
+        if (not (relative in seen)) {
+            make _ := seen["add"](relative)
+            make _ := result["append"](relative)
+        }
+        if (len(result) >= limit) {
+            break
+        }
+    }
+    yield result
+}
+
+craft load_state() {
+    make defaults := {"version": 1, "bookmarks": [], "recent": [], "journal": []}
+    # py-try
+    if (STATE_PATH["is_symlink"]() or (STATE_PATH["stat"]()["st_size"] > MAX_STATE_BYTES)) {
+        yield {"bookmarks": [], "recent": []}
+    }
+    make payload := json["loads"](STATE_PATH["read_text"]("utf-8"))
+    if isinstance(payload, dict) {
+        yield {"bookmarks": _safe_state_paths(payload["get"]("bookmarks"), MAX_BOOKMARKS), "recent": _safe_state_paths(payload["get"]("recent"), MAX_RECENT)}
+    }
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield normalize_reader_state(nothing)
+    yield normalize_reader_state(payload)
+}
+
+craft save_state(state) {
+    # Persist a sanitized snapshot so invalid paths never become durable state.
+    make _ := STATE_ROOT["mkdir"](true, true)
+    make temporary := STATE_PATH["with_suffix"](".tmp")
+    make safe_state := normalize_reader_state(state)
+    make _ := temporary["write_text"]((json["dumps"](safe_state, false, 2) + "\n"), "utf-8")
+    make _ := temporary["replace"](STATE_PATH)
+}
+
+# class KungenReader(tk.Tk)
+craft KungenReader____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Kungen Learning Studio · Offline Karate Handbook")
+    make _ := self["geometry"]("1480x920")
+    make _ := self["minsize"](1040, 680)
+    make _ := self["configure"](BG)
+    # py-assign: self.navigation = load_navigation()
+    vary _tmp_assign := load_navigation()
+    # py-assign: self.pages = all_markdown_pages()
+    change _tmp_assign := all_markdown_pages()
+    # py-assign: self.technique_catalog = load_technique_catalog()
+    change _tmp_assign := load_technique_catalog()
+    # py-assign: self.techniques_by_id = {item['id']: item for item in self.technique_catalog}
+    change _tmp_assign := "{item['id']: item for item in self.technique_catalog}"
+    # py-ann: self.page_by_id: dict[str, str] = {}
+    # py-assign: self.state = load_state()
+    change _tmp_assign := load_state()
+    # py-ann: self.current_path: str | None = None
+    # py-assign: self.font_size = 11
+    change _tmp_assign := 11
+    # py-assign: self.workspace_tabs = ttk.Notebook(self)
+    change _tmp_assign := ttk["Notebook"](self)
+    make _ := self["workspace_tabs"]["pack"]("both", true, 12, 12)
+    # py-assign: self.overview_tab = ttk.Frame(self.workspace_tabs)
+    change _tmp_assign := ttk["Frame"](self["workspace_tabs"])
+    # py-assign: self.handbook_tab = ttk.Frame(self.workspace_tabs)
+    change _tmp_assign := ttk["Frame"](self["workspace_tabs"])
+    # py-assign: self.technique_tab = ttk.Frame(self.workspace_tabs)
+    change _tmp_assign := ttk["Frame"](self["workspace_tabs"])
+    # py-assign: self.journal_tab = ttk.Frame(self.workspace_tabs)
+    change _tmp_assign := ttk["Frame"](self["workspace_tabs"])
+    make _ := self["workspace_tabs"]["add"](self["overview_tab"], "Обзор")
+    make _ := self["workspace_tabs"]["add"](self["handbook_tab"], "Учебник")
+    make _ := self["workspace_tabs"]["add"](self["technique_tab"], "Каталог техник")
+    make _ := self["workspace_tabs"]["add"](self["journal_tab"], "Журнал практики")
+    make _ := self["_build_style"]()
+    make _ := self["_build_layout"]()
+    make _ := self["_build_overview"]()
+    make _ := self["_build_technique_library"]()
+    make _ := self["_build_journal"]()
+    make _ := self["_populate_navigation"]()
+    make _ := self["_refresh_bookmarks"]()
+    make _ := self["_refresh_recent"]()
+    make _ := self["_refresh_journal"]()
+    make _ := self["_show_welcome"]()
+    make _ := self["workspace_tabs"]["select"](self["overview_tab"])
+}
+
+craft KungenReader___build_style(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"](".", BG, TEXT, ["Segoe UI", 10])
+    make _ := style["configure"]("TFrame", BG)
+    make _ := style["configure"]("Panel.TFrame", PANEL)
+    make _ := style["configure"]("TLabel", BG, TEXT)
+    make _ := style["configure"]("Muted.TLabel", BG, MUTED)
+    make _ := style["configure"]("TButton", PANEL_ALT, TEXT, [10, 7], 0)
+    make _ := style["map"]("TButton", [["active", HOVER]])
+    make _ := style["configure"]("Accent.TButton", ACCENT, ACCENT_INK, [12, 8], 0)
+    make _ := style["configure"]("Treeview", PANEL, PANEL, TEXT, 27, 0)
+    make _ := style["configure"]("Treeview.Heading", PANEL_ALT, ACCENT, "flat")
+    make _ := style["map"]("Treeview", [["selected", SELECTED]], [["selected", TEXT]])
+    make _ := style["configure"]("TNotebook", BG, 0)
+    make _ := style["configure"]("TNotebook.Tab", PANEL_ALT, MUTED, [10, 7])
+    make _ := style["map"]("TNotebook.Tab", [["selected", PANEL]], [["selected", ACCENT]])
+}
+
+craft KungenReader___build_layout(self) {
+    make shell := ttk["Frame"](self["handbook_tab"], 16)
+    make _ := shell["pack"]("both", true)
+    make header := ttk["Frame"](shell)
+    make _ := header["pack"]("x", [0, 12])
+    make _ := ttk["Label"](header, "KUNGEN", ["Segoe UI Semibold", 22])["pack"]("left")
+    make _ := ttk["Label"](header, "LEARNING STUDIO / HANDBOOK · TECHNIQUE LIBRARY · STUDY JOURNAL", ACCENT, ["Consolas", 9, "bold"])["pack"]("left", [16, 0], [8, 0])
+    # py-assign: self.status = tk.StringVar(value=f'{len(self.pages)} Markdown pages · source corpus')
+    vary _tmp_assign := tk["StringVar"](text(len(self["pages"])) ++ " Markdown pages · source corpus")
+    make _ := ttk["Label"](header, self["status"], "Muted.TLabel")["pack"]("right")
+    make toolbar := ttk["Frame"](shell)
+    make _ := toolbar["pack"]("x", [0, 10])
+    make _ := ttk["Label"](toolbar, "SEARCH")["pack"]("left", [0, 8])
+    # py-assign: self.query = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    make entry := ttk["Entry"](toolbar, self["query"])
+    # py-assign: self.search_entry = entry
+    change _tmp_assign := entry
+    make _ := entry["pack"]("left", "x", true, [0, 8])
+    make _ := entry["bind"]("<Return>", "lambda _event: self.search_pages()")
+    make _ := ttk["Button"](toolbar, "Find", "Accent.TButton", self["search_pages"])["pack"]("left", [0, 8])
+    make _ := ttk["Button"](toolbar, "All sections", self["_populate_navigation"])["pack"]("left", [0, 8])
+    make _ := ttk["Button"](toolbar, "Bookmark", self["toggle_bookmark"])["pack"]("left", [0, 8])
+    make _ := ttk["Button"](toolbar, "−", 3, "lambda: self._change_font(-1)")["pack"]("left", [8, 3])
+    make _ := ttk["Button"](toolbar, "+", 3, "lambda: self._change_font(1)")["pack"]("left")
+    make panes := ttk["Panedwindow"](shell, "horizontal")
+    make _ := panes["pack"]("both", true)
+    make left := ttk["Frame"](panes, "Panel.TFrame", 8)
+    make right := ttk["Frame"](panes, "Panel.TFrame", 12)
+    make _ := panes["add"](left, 2)
+    make _ := panes["add"](right, 5)
+    # py-assign: self.nav_tabs = ttk.Notebook(left)
+    change _tmp_assign := ttk["Notebook"](left)
+    make _ := self["nav_tabs"]["pack"]("both", true)
+    make sections_tab := ttk["Frame"](self["nav_tabs"])
+    make search_tab := ttk["Frame"](self["nav_tabs"])
+    make bookmark_tab := ttk["Frame"](self["nav_tabs"])
+    make recent_tab := ttk["Frame"](self["nav_tabs"])
+    make _ := self["nav_tabs"]["add"](sections_tab, "Sections")
+    make _ := self["nav_tabs"]["add"](search_tab, "Search")
+    make _ := self["nav_tabs"]["add"](bookmark_tab, "Bookmarks")
+    make _ := self["nav_tabs"]["add"](recent_tab, "Recent")
+    # py-assign: self.section_tree = self._tree(sections_tab)
+    change _tmp_assign := self["_tree"](sections_tab)
+    make _ := self["section_tree"]["bind"]("<<TreeviewSelect>>", self["_on_tree_select"])
+    # py-assign: self.search_tree = self._tree(search_tab)
+    change _tmp_assign := self["_tree"](search_tab)
+    make _ := self["search_tree"]["bind"]("<<TreeviewSelect>>", self["_on_search_select"])
+    # py-assign: self.bookmark_tree = self._tree(bookmark_tab)
+    change _tmp_assign := self["_tree"](bookmark_tab)
+    make _ := self["bookmark_tree"]["bind"]("<<TreeviewSelect>>", self["_on_bookmark_select"])
+    # py-assign: self.recent_tree = self._tree(recent_tab)
+    change _tmp_assign := self["_tree"](recent_tab)
+    make _ := self["recent_tree"]["bind"]("<<TreeviewSelect>>", self["_on_recent_select"])
+    make title_row := ttk["Frame"](right, "Panel.TFrame")
+    make _ := title_row["pack"]("x", [0, 8])
+    # py-assign: self.page_title = tk.StringVar(value='Kungen Learning Studio')
+    change _tmp_assign := tk["StringVar"]("Kungen Learning Studio")
+    make _ := ttk["Label"](title_row, self["page_title"], ["Segoe UI Semibold", 18], ACCENT, "Panel.TLabel")["pack"]("left")
+    # py-assign: self.page_path = tk.StringVar(value='Choose a section from the handbook.')
+    change _tmp_assign := tk["StringVar"]("Choose a section from the handbook.")
+    make _ := ttk["Label"](right, self["page_path"], "Muted.TLabel")["pack"]("w", [0, 10])
+    make reading_frame := ttk["Frame"](right, "Panel.TFrame")
+    make _ := reading_frame["pack"]("both", true)
+    # py-assign: self.reader = tk.Text(reading_frame, wrap='word', undo=False, relief='flat', borderwidth=0, bg=PANEL, fg=TEXT, insertbackground=ACCENT, padx=20, pady=18, font=('Segoe UI', self.font_size), spacing1=3, spacing3=5)
+    change _tmp_assign := tk["Text"](reading_frame, "word", false, "flat", 0, PANEL, TEXT, ACCENT, 20, 18, ["Segoe UI", self["font_size"]], 3, 5)
+    make scroll := ttk["Scrollbar"](reading_frame, "vertical", self["reader"]["yview"])
+    make _ := self["reader"]["configure"](scroll["set"])
+    make _ := self["reader"]["pack"]("left", "both", true)
+    make _ := scroll["pack"]("right", "y")
+    make _ := self["_configure_text_tags"]()
+    make _ := self["reader"]["configure"]("disabled")
+    make footer := ttk["Frame"](shell)
+    make _ := footer["pack"]("x", [8, 0])
+    make _ := ttk["Label"](footer, "Source: docs/ · canonical Markdown · read-only projection", "Muted.TLabel")["pack"]("left")
+    make _ := ttk["Button"](footer, "Open source file…", self["open_source_file"])["pack"]("right")
+    make _ := self["bind"]("<Control-f>", "lambda _event: self._focus_search()")
+    make _ := self["bind"]("<Control-b>", "lambda _event: self.toggle_bookmark()")
+    make _ := self["bind"]("<Control-plus>", "lambda _event: self._change_font(1)")
+    make _ := self["bind"]("<Control-minus>", "lambda _event: self._change_font(-1)")
+}
+
+# @staticmethod
+craft KungenReader___tree(parent) {
+    make tree := ttk["Treeview"](parent, ["path"], "tree", "browse")
+    make _ := tree["pack"]("both", true)
+    yield tree
+}
+
+craft KungenReader___configure_text_tags(self) {
+    make _ := self["reader"]["tag_configure"]("h1", ["Segoe UI Semibold", (self["font_size"] + 11)], ACCENT, 12, 14)
+    make _ := self["reader"]["tag_configure"]("h2", ["Segoe UI Semibold", (self["font_size"] + 6)], ACCENT, 12, 8)
+    make _ := self["reader"]["tag_configure"]("h3", ["Segoe UI Semibold", (self["font_size"] + 3)], TEXT, 10, 6)
+    make _ := self["reader"]["tag_configure"]("body", ["Segoe UI", self["font_size"]], TEXT)
+    make _ := self["reader"]["tag_configure"]("muted", ["Segoe UI", (self["font_size"] - 1)], MUTED)
+    make _ := self["reader"]["tag_configure"]("bold", ["Segoe UI", self["font_size"], "bold"])
+    make _ := self["reader"]["tag_configure"]("italic", ["Segoe UI", self["font_size"], "italic"])
+    make _ := self["reader"]["tag_configure"]("code", ["Cascadia Mono", max(8, (self["font_size"] - 1))], ACCENT)
+    make _ := self["reader"]["tag_configure"]("pre", ["Cascadia Mono", max(8, (self["font_size"] - 1))], TEXT, PANEL_ALT, 16, 16, 12, 5, 5)
+    make _ := self["reader"]["tag_configure"]("quote", MUTED, 18, 18)
+    make _ := self["reader"]["tag_configure"]("bullet", 16, 32)
+    make _ := self["reader"]["tag_configure"]("link", ACCENT, true)
+}
+
+craft KungenReader___populate_navigation(self) {
+    make _ := self["_clear_tree"](self["section_tree"])
+    make _ := self["page_by_id"]["clear"]()
+    craft add(parent_id, nodes) {
+        each node in nodes {
+            make path := node["get"]("path")
+            make item_id := self["section_tree"]["insert"](parent_id, "end", node["title"], [(path or "")])
+            if path {
+                # py-assign: self.page_by_id[item_id] = path
+                vary _tmp_assign := path
+            }
+            make _ := add(item_id, node["get"]("children", []))
+        }
+    }
+
+    make _ := add("", self["navigation"])
+    make _ := self["nav_tabs"]["select"](0)
+}
+
+# @staticmethod
+craft KungenReader___clear_tree(tree) {
+    each item in tree["get_children"]() {
+        make _ := tree["delete"](item)
+    }
+}
+
+craft KungenReader___on_tree_select(self, _event) {
+    make selection := self["section_tree"]["selection"]()
+    if selection {
+        make path := self["page_by_id"]["get"](selection[0])
+        if path {
+            make _ := self["open_page"](path)
+        }
+    }
+}
+
+craft KungenReader___on_search_select(self, _event) {
+    make selection := self["search_tree"]["selection"]()
+    if selection {
+        make values := self["search_tree"]["item"](selection[0], "values")
+        if values {
+            make _ := self["open_page"](values[0])
+        }
+    }
+}
+
+craft KungenReader___on_bookmark_select(self, _event) {
+    make selection := self["bookmark_tree"]["selection"]()
+    if selection {
+        make values := self["bookmark_tree"]["item"](selection[0], "values")
+        if values {
+            make _ := self["open_page"](values[0])
+        }
+    }
+}
+
+craft KungenReader___on_recent_select(self, _event) {
+    make selection := self["recent_tree"]["selection"]()
+    if selection {
+        make values := self["recent_tree"]["item"](selection[0], "values")
+        if values {
+            make _ := self["open_page"](values[0])
+        }
+    }
+}
+
+craft KungenReader__open_page(self, relative_path) {
+    make path := _inside_docs(relative_path)
+    if (path == nothing) {
+        make _ := self["status"]["set"]("Unavailable page: " ++ text(relative_path))
+        yield nothing
+    }
+    if (not (path in self["pages"])) {
+        make _ := self["status"]["set"]("Unavailable page: " ++ text(relative_path))
+        yield nothing
+    }
+    make page_index := self["pages"]["index"](path)
+    if (not _zig_validate_catalog_span(page_index, 1, len(self["pages"]))) {
+        make _ := self["status"]["set"]("Invalid catalog range: " ++ text(relative_path))
+        yield nothing
+    }
+    # py-try
+    make markdown := path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    make _ := messagebox["showerror"]("Kungen Learning Studio", "Cannot read this page: " ++ text(exc), self)
+    yield nothing
+    # py-assign: self.current_path = path.relative_to(DOCS_ROOT).as_posix()
+    vary _tmp_assign := path["relative_to"](DOCS_ROOT)["as_posix"]()
+    if hasattr(self, "workspace_tabs") {
+        make _ := self["workspace_tabs"]["select"](self["handbook_tab"])
+    }
+    make _ := self["page_title"]["set"](self["_title_from_markdown"](markdown, path["stem"]))
+    make _ := self["page_path"]["set"](self["current_path"])
+    make _ := self["_render_markdown"](markdown)
+    make recent := "[item for item in self.state.get('recent', []) if item != self.current_path]"
+    # py-assign: self.state['recent'] = [self.current_path, *recent][:30]
+    change _tmp_assign := [self["current_path"], recent][slice_range(0, 30)]
+    make _ := self["_refresh_recent"]()
+    # py-try
+    make _ := save_state(self["state"])
+    # py-except OSError
+    make _ := self["status"]["set"]("Reading · " ++ text(self["current_path"]) ++ " · recent history not saved")
+}
+
+# @staticmethod
+craft KungenReader___title_from_markdown(markdown, fallback) {
+    each line in markdown["splitlines"]() {
+        if line["startswith"]("# ") {
+            yield line[slice_range(2, nothing)]["strip"]()
+        }
+    }
+    yield fallback["replace"]("-", " ")["replace"]("_", " ")["title"]()
+}
+
+craft KungenReader___render_inline(self, line, tag) {
+    make pattern := re["compile"]("(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`|\\[[^]]+\\]\\([^)]+\\))")
+    vary cursor := 0
+    each match_py in pattern["finditer"](line) {
+        if (match_py["start"]() > cursor) {
+            make _ := self["reader"]["insert"]("end", line[slice_range(cursor, match_py["start"]())], tag)
+        }
+        make token := match_py["group"](0)
+        if token["startswith"]("**") {
+            make _ := self["reader"]["insert"]("end", token[slice_range(2, (-2))], "bold")
+        } else {
+            if token["startswith"]("*") {
+                make _ := self["reader"]["insert"]("end", token[slice_range(1, (-1))], "italic")
+            } else {
+                if token["startswith"]("`") {
+                    make _ := self["reader"]["insert"]("end", token[slice_range(1, (-1))], "code")
+                } else {
+                    make label := re["match"]("\\[([^]]+)\\]", token)["group"](1)
+                    make _ := self["reader"]["insert"]("end", label, "link")
+                }
+            }
+        }
+        change cursor := match_py["end"]()
+    }
+    if (cursor < len(line)) {
+        make _ := self["reader"]["insert"]("end", line[slice_range(cursor, nothing)], tag)
+    }
+}
+
+craft KungenReader___render_markdown(self, markdown) {
+    make _ := self["reader"]["configure"]("normal")
+    make _ := self["reader"]["delete"]("1.0", "end")
+    vary in_code := false
+    each raw in markdown["splitlines"]() {
+        make line := raw["rstrip"]()
+        make stripped := line["strip"]()
+        if stripped["startswith"]("```") {
+            change in_code := (not in_code)
+            continue
+        }
+        if in_code {
+            make _ := self["reader"]["insert"]("end", (line + "\n"), "pre")
+        } else {
+            if (not stripped) {
+                make _ := self["reader"]["insert"]("end", "\n", "body")
+            } else {
+                if stripped["startswith"]("# ") {
+                    make _ := self["_render_inline"](stripped[slice_range(2, nothing)], "h1")
+                    make _ := self["reader"]["insert"]("end", "\n\n", "h1")
+                } else {
+                    if stripped["startswith"]("## ") {
+                        make _ := self["_render_inline"](stripped[slice_range(3, nothing)], "h2")
+                        make _ := self["reader"]["insert"]("end", "\n\n", "h2")
+                    } else {
+                        if stripped["startswith"]("### ") {
+                            make _ := self["_render_inline"](stripped[slice_range(4, nothing)], "h3")
+                            make _ := self["reader"]["insert"]("end", "\n", "h3")
+                        } else {
+                            if stripped["startswith"](">") {
+                                make _ := self["_render_inline"](stripped["lstrip"]("> "), "quote")
+                                make _ := self["reader"]["insert"]("end", "\n", "quote")
+                            } else {
+                                if re["match"]("^[-*+]\\s+", stripped) {
+                                    make _ := self["reader"]["insert"]("end", "• ", "bullet")
+                                    make _ := self["_render_inline"](re["sub"]("^[-*+]\\s+", "", stripped), "body")
+                                    make _ := self["reader"]["insert"]("end", "\n", "bullet")
+                                } else {
+                                    if re["match"]("^\\d+\\.\\s+", stripped) {
+                                        make _ := self["_render_inline"](stripped, "body")
+                                        make _ := self["reader"]["insert"]("end", "\n", "body")
+                                    } else {
+                                        if stripped["startswith"]("|") {
+                                            make _ := self["reader"]["insert"]("end", (stripped + "\n"), "code")
+                                        } else {
+                                            make _ := self["_render_inline"](line, "body")
+                                            make _ := self["reader"]["insert"]("end", "\n", "body")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if in_code {
+        make _ := self["reader"]["insert"]("end", "\n", "muted")
+    }
+    make _ := self["reader"]["configure"]("disabled")
+    make _ := self["reader"]["yview_moveto"](0)
+}
+
+craft KungenReader__search_pages(self) {
+    make query := self["query"]["get"]()["strip"]()["casefold"]()
+    make _ := self["_clear_tree"](self["search_tree"])
+    if (not query) {
+        make _ := self["status"]["set"]("Enter a term to search the Markdown corpus.")
+        yield nothing
+    }
+    vary found := 0
+    each path in self["pages"] {
+        # py-try
+        make content := path["read_text"]("utf-8")
+        # py-except (OSError, UnicodeError)
+        continue
+        make title := self["_title_from_markdown"](content, path["stem"])
+        if ((query in title["casefold"]()) or (query in content["casefold"]())) {
+            vary snippet := next("(line.strip() for line in content.splitlines() if query in line.casefold())", "")
+            vary snippet := re["sub"]("^#+\\s*", "", snippet)[slice_range(0, 120)]
+            make relative := path["relative_to"](DOCS_ROOT)["as_posix"]()
+            make _ := self["search_tree"]["insert"]("", "end", text(title) ++ " — " ++ text(snippet), [relative])
+            change found := (found + 1)
+        }
+    }
+    make _ := self["nav_tabs"]["select"](1)
+    make _ := self["status"]["set"](text(found) ++ " matching pages · offline search")
+}
+
+craft KungenReader__toggle_bookmark(self) {
+    if (not self["current_path"]) {
+        make _ := self["status"]["set"]("Open a page before bookmarking it.")
+        yield nothing
+    }
+    make bookmarks := list(self["state"]["get"]("bookmarks", []))
+    if (self["current_path"] in bookmarks) {
+        make _ := bookmarks["remove"](self["current_path"])
+        make _ := self["status"]["set"]("Bookmark removed.")
+    } else {
+        make _ := bookmarks["insert"](0, self["current_path"])
+        make _ := self["status"]["set"]("Bookmark saved.")
+    }
+    # py-assign: self.state['bookmarks'] = bookmarks[:200]
+    vary _tmp_assign := bookmarks[slice_range(0, 200)]
+    # py-try
+    make _ := save_state(self["state"])
+    # py-except OSError
+    make _ := messagebox["showerror"]("Kungen Learning Studio", "Bookmark could not be saved: " ++ text(exc), self)
+    make _ := self["_refresh_bookmarks"]()
+    make _ := self["_refresh_overview_stats"]()
+}
+
+craft KungenReader___refresh_bookmarks(self) {
+    make _ := self["_clear_tree"](self["bookmark_tree"])
+    each relative in self["state"]["get"]("bookmarks", []) {
+        make path := _inside_docs(relative)
+        if (path != nothing) {
+            make _ := self["bookmark_tree"]["insert"]("", "end", self["_title_from_markdown"](path["read_text"]("utf-8"), path["stem"]), [relative])
+        }
+    }
+}
+
+craft KungenReader___refresh_recent(self) {
+    make _ := self["_clear_tree"](self["recent_tree"])
+    each relative in self["state"]["get"]("recent", []) {
+        make path := _inside_docs(relative)
+        if (path != nothing) {
+            make _ := self["recent_tree"]["insert"]("", "end", self["_title_from_markdown"](path["read_text"]("utf-8"), path["stem"]), [relative])
+        }
+    }
+}
+
+craft KungenReader___change_font(self, delta) {
+    # py-assign: self.font_size = max(9, min(20, self.font_size + delta))
+    vary _tmp_assign := max(9, min(20, (self["font_size"] + delta)))
+    make _ := self["reader"]["configure"](["Segoe UI", self["font_size"]])
+    make _ := self["_configure_text_tags"]()
+    if self["current_path"] {
+        make _ := self["open_page"](self["current_path"])
+    }
+}
+
+craft KungenReader__open_source_file(self) {
+    if (not self["current_path"]) {
+        yield nothing
+    }
+    make path := _inside_docs(self["current_path"])
+    if (path == nothing) {
+        yield nothing
+    }
+    make selected := filedialog["askopenfilename"]("Choose a related Markdown source", str(path["parent"]), [["Markdown", "*.md"], ["All files", "*.*"]], self)
+    if selected {
+        # py-try
+        make candidate := Path(selected)["resolve"]()["relative_to"](DOCS_ROOT)["as_posix"]()
+        # py-except ValueError
+        make _ := messagebox["showerror"]("Kungen Reader", "The selected source must stay inside docs/.", self)
+        yield nothing
+        make _ := self["open_page"](candidate)
+    }
+}
+
+craft KungenReader___build_overview(self) {
+    make page := ttk["Frame"](self["overview_tab"], 28)
+    make _ := page["pack"]("both", true)
+    make _ := page["columnconfigure"](0, 1)
+    make _ := page["columnconfigure"](1, 1)
+    make _ := ttk["Label"](page, "KUNGEN", ["Segoe UI Semibold", 30], ACCENT)["grid"](0, 0, "w")
+    make _ := ttk["Label"](page, "LEARNING STUDIO  /  KARATE HANDBOOK & PRACTICE", ["Consolas", 10, "bold"], MUTED)["grid"](1, 0, "w", [2, 20])
+    make _ := ttk["Label"](page, "Единое офлайн-пространство для чтения канонического учебника, изучения каталога техник и ведения личного журнала занятий.", 900, ["Segoe UI", 12])["grid"](2, 0, 2, "w", [0, 22])
+    # py-ann: self.overview_stat_vars: dict[str, tk.StringVar] = {}
+    make stats := [["pages", "СТРАНИЦЫ УЧЕБНИКА", len(self["pages"])], ["techniques", "ЗАПИСИ КАТАЛОГА", len(self["technique_catalog"])], ["bookmarks", "ЗАКЛАДКИ", len(self["state"]["get"]("bookmarks", []))], ["journal", "ЗАПИСИ ПРАКТИКИ", len(self["state"]["get"]("journal", []))]]
+    each _item in enumerate(stats) {
+        make card := ttk["Frame"](page, "Panel.TFrame", 18)
+        make _ := card["grid"](3, (index % 2), "ew", pick(((index % 2) == 0), [0, 10], [10, 0]), [0, 12])
+        make _ := ttk["Label"](card, caption, MUTED, ["Consolas", 9, "bold"])["pack"]("w")
+        make variable := tk["StringVar"](str(value))
+        # py-assign: self.overview_stat_vars[key] = variable
+        vary _tmp_assign := variable
+        make _ := ttk["Label"](card, variable, ACCENT, ["Segoe UI Semibold", 24])["pack"]("w", [5, 0])
+    }
+    make _ := ttk["Separator"](page)["grid"](5, 0, 2, "ew", 12)
+    make _ := ttk["Label"](page, "БЫСТРЫЙ ПЕРЕХОД", ACCENT, ["Consolas", 9, "bold"])["grid"](6, 0, "w", [4, 10])
+    make actions := ttk["Frame"](page)
+    make _ := actions["grid"](7, 0, 2, "ew")
+    each column in range(2) {
+        make _ := actions["columnconfigure"](column, 1)
+    }
+    make _ := ttk["Button"](actions, "Открыть доктрину KUNGEN", "lambda: self.open_page('method/okinawan-new-school-shotokan.md')")["grid"](0, 0, "ew", [0, 8], 4)
+    make _ := ttk["Button"](actions, "Открыть учебную карту", "lambda: self.open_page('curriculum/learning-map.md')")["grid"](0, 1, "ew", [8, 0], 4)
+    make _ := ttk["Button"](actions, "Перейти к каталогу техник", "lambda: self.workspace_tabs.select(self.technique_tab)")["grid"](1, 0, "ew", [0, 8], 4)
+    make _ := ttk["Button"](actions, "Открыть журнал практики", "lambda: self.workspace_tabs.select(self.journal_tab)")["grid"](1, 1, "ew", [8, 0], 4)
+    make safety := ttk["Frame"](page, "Panel.TFrame", 16)
+    make _ := safety["grid"](8, 0, 2, "ew", [18, 0])
+    make _ := ttk["Label"](safety, "БЕЗОПАСНОСТЬ И СТАТУС МАТЕРИАЛОВ", ACCENT, ["Consolas", 9, "bold"])["pack"]("w")
+    make _ := ttk["Label"](safety, "Каталог техник — авторский рабочий перечень кандидатов, а не утверждённая программа. Условия каждой записи обязательны к прочтению. Партнёрская, бросковая и контактная практика требует согласия, допуска и непосредственного надзора квалифицированного преподавателя. Цифровой журнал не подтверждает ранг или сертификацию.", 920, "left")["pack"]("w", [7, 0])
+    make _ := ttk["Label"](page, "Локальные закладки, история и журнал хранятся на этом устройстве.", MUTED)["grid"](9, 0, 2, "w", [18, 0])
+}
+
+craft KungenReader___refresh_overview_stats(self) {
+    make variables := getattr(self, "overview_stat_vars", {})
+    make values := {"pages": len(self["pages"]), "techniques": len(self["technique_catalog"]), "bookmarks": len(self["state"]["get"]("bookmarks", [])), "journal": len(self["state"]["get"]("journal", []))}
+    each _item in values["items"]() {
+        if (key in variables) {
+            make _ := variables[key]["set"](str(value))
+        }
+    }
+}
+
+craft KungenReader___build_technique_library(self) {
+    make page := ttk["Frame"](self["technique_tab"], 18)
+    make _ := page["pack"]("both", true)
+    make _ := page["columnconfigure"](0, 3)
+    make _ := page["columnconfigure"](1, 4)
+    make _ := page["rowconfigure"](4, 1)
+    make _ := ttk["Label"](page, "TECHNIQUE REGISTRY", ACCENT, ["Consolas", 10, "bold"])["grid"](0, 0, 2, "w")
+    make _ := ttk["Label"](page, "Канонический машинный каталог Kungen. Все текущие записи сохраняют исходные статусы и ограничения практики.", MUTED, 900)["grid"](1, 0, 2, "w", [5, 12])
+    make filters := ttk["Frame"](page)
+    make _ := filters["grid"](2, 0, 2, "ew", [0, 10])
+    make _ := filters["columnconfigure"](0, 2)
+    make _ := filters["columnconfigure"](1, 1)
+    make _ := filters["columnconfigure"](2, 1)
+    # py-assign: self.technique_query = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    # py-assign: self.technique_category = tk.StringVar(value='Все категории')
+    change _tmp_assign := tk["StringVar"]("Все категории")
+    # py-assign: self.technique_practice = tk.StringVar(value='Любые условия')
+    change _tmp_assign := tk["StringVar"]("Любые условия")
+    make search := ttk["Entry"](filters, self["technique_query"])
+    make _ := search["grid"](0, 0, "ew", [0, 8])
+    make _ := search["bind"]("<Return>", "lambda _event: self._refresh_techniques()")
+    make category_values := (["Все категории"] + sorted("{CATEGORY_LABELS.get(item['category'], item['category']) for item in self.technique_catalog}"))
+    make practice_values := (["Любые условия"] + sorted("{PRACTICE_LABELS.get(item['practice'], item['practice']) for item in self.technique_catalog}"))
+    make _ := ttk["Combobox"](filters, self["technique_category"], category_values, "readonly")["grid"](0, 1, "ew", [0, 8])
+    make _ := ttk["Combobox"](filters, self["technique_practice"], practice_values, "readonly")["grid"](0, 2, "ew")
+    # py-assign: self.technique_count = tk.StringVar(value=f'{len(self.technique_catalog)} записей')
+    change _tmp_assign := tk["StringVar"](text(len(self["technique_catalog"])) ++ " записей")
+    make _ := ttk["Label"](page, self["technique_count"], MUTED)["grid"](3, 0, 2, "w", [0, 6])
+    make split := ttk["Panedwindow"](page, "horizontal")
+    make _ := split["grid"](4, 0, 2, "nsew")
+    make registry := ttk["Frame"](split, "Panel.TFrame", 8)
+    make detail := ttk["Frame"](split, "Panel.TFrame", 14)
+    make _ := split["add"](registry, 3)
+    make _ := split["add"](detail, 4)
+    # py-assign: self.technique_table = ttk.Treeview(registry, columns=('category', 'practice', 'status'), show='tree headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](registry, ["category", "practice", "status"], "tree headings", "browse")
+    make _ := self["technique_table"]["heading"]("#0", "ТЕХНИКА / ID")
+    make _ := self["technique_table"]["heading"]("category", "КАТЕГОРИЯ")
+    make _ := self["technique_table"]["heading"]("practice", "УСЛОВИЕ")
+    make _ := self["technique_table"]["heading"]("status", "СТАТУС")
+    make _ := self["technique_table"]["column"]("#0", 245, 170)
+    make _ := self["technique_table"]["column"]("category", 140, 110)
+    make _ := self["technique_table"]["column"]("practice", 180, 130)
+    make _ := self["technique_table"]["column"]("status", 92, "center", false)
+    make _ := self["technique_table"]["pack"]("both", true)
+    make _ := self["technique_table"]["bind"]("<<TreeviewSelect>>", self["_show_technique_selection"])
+    make _ := ttk["Label"](detail, "TECHNIQUE PASSPORT", ACCENT, ["Consolas", 9, "bold"])["pack"]("w")
+    # py-assign: self.technique_title = tk.StringVar(value='Выберите запись каталога')
+    change _tmp_assign := tk["StringVar"]("Выберите запись каталога")
+    make _ := ttk["Label"](detail, self["technique_title"], ["Segoe UI Semibold", 17], 520)["pack"]("w", [8, 10])
+    # py-assign: self.technique_detail = tk.Text(detail, wrap='word', height=18, relief='flat', borderwidth=0, background=PANEL, foreground=TEXT, padx=14, pady=12, font=('Segoe UI', 10))
+    change _tmp_assign := tk["Text"](detail, "word", 18, "flat", 0, PANEL, TEXT, 14, 12, ["Segoe UI", 10])
+    make detail_scroll := ttk["Scrollbar"](detail, "vertical", self["technique_detail"]["yview"])
+    make _ := self["technique_detail"]["configure"](detail_scroll["set"])
+    make _ := self["technique_detail"]["pack"]("left", "both", true)
+    make _ := detail_scroll["pack"]("right", "y")
+    make _ := self["technique_detail"]["configure"]("disabled")
+    make _ := ttk["Button"](detail, "Открыть раздел учебника", "lambda: self.open_page('method/technique-library.md')")["pack"]("w", [10, 0])
+    make _ := self["_refresh_techniques"]()
+}
+
+craft KungenReader___refresh_techniques(self) {
+    if (not hasattr(self, "technique_table")) {
+        yield nothing
+    }
+    make query := self["technique_query"]["get"]()["strip"]()["casefold"]()
+    make category := self["technique_category"]["get"]()
+    make practice := self["technique_practice"]["get"]()
+    each row in self["technique_table"]["get_children"]() {
+        make _ := self["technique_table"]["delete"](row)
+    }
+    vary count := 0
+    each item in self["technique_catalog"] {
+        make category_label := CATEGORY_LABELS["get"](item["category"], item["category"])
+        make practice_label := PRACTICE_LABELS["get"](item["practice"], item["practice"])
+        if ((category != "Все категории") and (category != category_label)) {
+            continue
+        }
+        if ((practice != "Любые условия") and (practice != practice_label)) {
+            continue
+        }
+        make searchable := " "["join"]("(str(item.get(key) or '') for key in ('id', 'category', 'name_ru', 'term', 'practice', 'status', 'language_status', 'note'))")["casefold"]()
+        if (query and (not (query in searchable))) {
+            continue
+        }
+        vary display_name := item["name_ru"]
+        make term := item["get"]("term")
+        if term {
+            change display_name := text(display_name) ++ " · " ++ text(term)
+        }
+        make _ := self["technique_table"]["insert"]("", "end", item["id"], text(display_name) ++ "\n" ++ text(item["id"]), [category_label, practice_label, item["status"]])
+        change count := (count + 1)
+    }
+    make _ := self["technique_count"]["set"](text(count) ++ " из " ++ text(len(self["technique_catalog"])) ++ " записей · статус каталога сохраняется без изменений")
+}
+
+craft KungenReader___show_technique_selection(self, _event) {
+    make selection := self["technique_table"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make item := self["techniques_by_id"]["get"](selection[0])
+    if (item == nothing) {
+        yield nothing
+    }
+    make _ := self["technique_title"]["set"](item["name_ru"])
+    make term := (item["get"]("term") or "Не задано; не выводить японское название.")
+    make language := item["get"]("language_status", "Не указано")
+    make category := CATEGORY_LABELS["get"](item["category"], item["category"])
+    make practice := PRACTICE_LABELS["get"](item["practice"], item["practice"])
+    make detail := "\n"["join"](["ID: " ++ text(item["id"]), "ТЕРМИН: " ++ text(term), "КАТЕГОРИЯ: " ++ text(category) ++ " (" ++ text(item["category"]) ++ ")", "СТАТУС: " ++ text(item["status"]), "ЯЗЫКОВАЯ ПРОВЕРКА: " ++ text(language), "", "УСЛОВИЯ ПРАКТИКИ", practice, "", "ПРИМЕЧАНИЕ", item["note"], "", "Важно: кандидат каталога не становится утверждённой техникой автоматически. Сохраняйте указанный допуск и преподавательскую проверку."])
+    make _ := self["technique_detail"]["configure"]("normal")
+    make _ := self["technique_detail"]["delete"]("1.0", "end")
+    make _ := self["technique_detail"]["insert"]("1.0", detail)
+    make _ := self["technique_detail"]["configure"]("disabled")
+}
+
+craft KungenReader___build_journal(self) {
+    make page := ttk["Frame"](self["journal_tab"], 18)
+    make _ := page["pack"]("both", true)
+    make _ := page["columnconfigure"](0, 2)
+    make _ := page["columnconfigure"](1, 4)
+    make _ := page["rowconfigure"](1, 1)
+    make _ := ttk["Label"](page, "PERSONAL STUDY JOURNAL", ACCENT, ["Consolas", 10, "bold"])["grid"](0, 0, 2, "w")
+    make _ := ttk["Label"](page, "Локальные заметки о прочитанных материалах и учебных занятиях. Записи не являются оценкой квалификации, аттестацией или медицинской рекомендацией.", MUTED, 900)["grid"](0, 0, 2, "w", [22, 12])
+    make form := ttk["Frame"](page, "Panel.TFrame", 14)
+    make _ := form["grid"](1, 0, "nsew", [0, 10])
+    make _ := ttk["Label"](form, "НОВАЯ ЗАПИСЬ", ACCENT, ["Consolas", 9, "bold"])["pack"]("w")
+    # py-assign: self.journal_date = tk.StringVar(value=date.today().isoformat())
+    vary _tmp_assign := tk["StringVar"](date["today"]()["isoformat"]())
+    # py-assign: self.journal_topic = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.journal_minutes = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.journal_technique = tk.StringVar(value='— Без привязки —')
+    change _tmp_assign := tk["StringVar"]("— Без привязки —")
+    each _item in [["Дата (ГГГГ-ММ-ДД)", self["journal_date"]], ["Тема / изученный материал", self["journal_topic"]], ["Длительность в минутах (необязательно)", self["journal_minutes"]]] {
+        make _ := ttk["Label"](form, caption, MUTED)["pack"]("w", [10, 3])
+        make _ := ttk["Entry"](form, variable)["pack"]("x")
+    }
+    make _ := ttk["Label"](form, "Связанная техника (необязательно)", MUTED)["pack"]("w", [10, 3])
+    make technique_options := (["— Без привязки —"] + "[f\"{item['id']} · {item['name_ru']}\" for item in self.technique_catalog]")
+    make _ := ttk["Combobox"](form, self["journal_technique"], technique_options, "readonly")["pack"]("x")
+    make _ := ttk["Label"](form, "Заметки / наблюдения", MUTED)["pack"]("w", [10, 3])
+    # py-assign: self.journal_note = tk.Text(form, height=8, wrap='word', relief='flat', background=PANEL, foreground=TEXT, padx=9, pady=8)
+    change _tmp_assign := tk["Text"](form, 8, "word", "flat", PANEL, TEXT, 9, 8)
+    make _ := self["journal_note"]["pack"]("both", true)
+    make _ := ttk["Button"](form, "Сохранить запись", "Accent.TButton", self["_add_journal_entry"])["pack"]("x", [12, 0])
+    make records := ttk["Frame"](page, "Panel.TFrame", 12)
+    make _ := records["grid"](1, 1, "nsew", [10, 0])
+    make _ := records["columnconfigure"](0, 1)
+    make _ := records["rowconfigure"](1, 1)
+    # py-assign: self.journal_summary = tk.StringVar(value='0 записей')
+    change _tmp_assign := tk["StringVar"]("0 записей")
+    make _ := ttk["Label"](records, "ИСТОРИЯ ЗАНЯТИЙ", ACCENT, ["Consolas", 9, "bold"])["grid"](0, 0, "w")
+    make _ := ttk["Label"](records, self["journal_summary"], MUTED)["grid"](0, 1, "e")
+    # py-assign: self.journal_table = ttk.Treeview(records, columns=('date', 'topic', 'minutes', 'technique'), show='headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](records, ["date", "topic", "minutes", "technique"], "headings", "browse")
+    each _item in [["date", "ДАТА"], ["topic", "ТЕМА"], ["minutes", "МИН"], ["technique", "ТЕХНИКА"]] {
+        make _ := self["journal_table"]["heading"](key, caption)
+    }
+    make _ := self["journal_table"]["column"]("date", 105, false)
+    make _ := self["journal_table"]["column"]("topic", 250)
+    make _ := self["journal_table"]["column"]("minutes", 55, "center", false)
+    make _ := self["journal_table"]["column"]("technique", 135)
+    make _ := self["journal_table"]["grid"](1, 0, 2, "nsew", [8, 8])
+    make _ := self["journal_table"]["bind"]("<<TreeviewSelect>>", self["_show_journal_selection"])
+    # py-assign: self.journal_detail = tk.Text(records, height=6, wrap='word', relief='flat', borderwidth=0, background=PANEL, foreground=TEXT, padx=10, pady=8)
+    change _tmp_assign := tk["Text"](records, 6, "word", "flat", 0, PANEL, TEXT, 10, 8)
+    make _ := self["journal_detail"]["grid"](2, 0, 2, "ew")
+    make _ := self["journal_detail"]["configure"]("disabled")
+    make actions := ttk["Frame"](records)
+    make _ := actions["grid"](3, 0, 2, "ew", [8, 0])
+    make _ := ttk["Button"](actions, "Удалить выбранную", self["_delete_journal_entry"])["pack"]("left")
+    make _ := ttk["Button"](actions, "Экспорт CSV…", self["_export_journal"])["pack"]("right")
+}
+
+craft KungenReader___add_journal_entry(self) {
+    make entry_date := self["journal_date"]["get"]()["strip"]()
+    make topic := self["journal_topic"]["get"]()["strip"]()
+    make duration_text := self["journal_minutes"]["get"]()["strip"]()
+    if (not topic) {
+        make _ := messagebox["showerror"]("Журнал практики", "Укажите тему занятия или изученный материал.", self)
+        yield nothing
+    }
+    # py-try
+    make _ := datetime["strptime"](entry_date, "%Y-%m-%d")
+    # py-except ValueError
+    make _ := messagebox["showerror"]("Журнал практики", "Дата должна иметь формат ГГГГ-ММ-ДД.", self)
+    yield nothing
+    vary minutes := nothing
+    if duration_text {
+        # py-try
+        change minutes := int(duration_text)
+        # py-except ValueError
+        make _ := messagebox["showerror"]("Журнал практики", "Длительность должна быть целым числом минут.", self)
+        yield nothing
+        if ((minutes < 1) or (minutes > 1440)) {
+            make _ := messagebox["showerror"]("Журнал практики", "Длительность должна быть от 1 до 1440 минут.", self)
+            yield nothing
+        }
+    }
+    vary technique_id := self["journal_technique"]["get"]()["split"](" · ", 1)[0]
+    if (not (technique_id in self["techniques_by_id"])) {
+        change technique_id := ""
+    }
+    make entry := {"id": str(uuid4()), "date": entry_date, "topic": topic, "minutes": minutes, "technique_id": technique_id, "note": self["journal_note"]["get"]("1.0", "end")["strip"](), "created_at": datetime["now"]()["isoformat"]("seconds")}
+    # py-assign: self.state['journal'] = [entry, *self.state.get('journal', [])][:JOURNAL_LIMIT]
+    vary _tmp_assign := [entry, self["state"]["get"]("journal", [])][slice_range(0, JOURNAL_LIMIT)]
+    # py-try
+    make _ := save_state(self["state"])
+    # py-except OSError
+    make _ := messagebox["showerror"]("Журнал практики", "Запись осталась только в текущем сеансе: " ++ text(exc), self)
+    make _ := self["journal_topic"]["set"]("")
+    make _ := self["journal_minutes"]["set"]("")
+    make _ := self["journal_technique"]["set"]("— Без привязки —")
+    make _ := self["journal_note"]["delete"]("1.0", "end")
+    make _ := self["_refresh_journal"]()
+    make _ := self["_refresh_overview_stats"]()
+    if (hasattr(self, "journal_table") and self["journal_table"]["exists"](entry["id"])) {
+        make _ := self["journal_table"]["selection_set"](entry["id"])
+        make _ := self["journal_table"]["focus"](entry["id"])
+        make _ := self["_show_journal_selection"]()
+    }
+}
+
+craft KungenReader___refresh_journal(self) {
+    if (not hasattr(self, "journal_table")) {
+        yield nothing
+    }
+    each row in self["journal_table"]["get_children"]() {
+        make _ := self["journal_table"]["delete"](row)
+    }
+    # py-ann: self.journal_by_id: dict[str, dict[str, Any]] = {}
+    make records := self["state"]["get"]("journal", [])
+    each entry in records {
+        # py-assign: self.journal_by_id[entry['id']] = entry
+        vary _tmp_assign := entry
+        make technique := self["techniques_by_id"]["get"](entry["technique_id"], {})
+        make _ := self["journal_table"]["insert"]("", "end", entry["id"], [entry["date"], entry["topic"], pick((entry["minutes"] != nothing), entry["minutes"], "—"), (technique["get"]("term") or technique["get"]("name_ru") or "—")])
+    }
+    make _ := self["journal_summary"]["set"](text(len(records)) ++ " из " ++ text(JOURNAL_LIMIT) ++ " записей")
+    make _ := self["_set_journal_detail"]("Выберите запись, чтобы увидеть заметки.")
+}
+
+craft KungenReader___show_journal_selection(self, _event) {
+    make selection := self["journal_table"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make entry := getattr(self, "journal_by_id", {})["get"](selection[0])
+    if (entry == nothing) {
+        yield nothing
+    }
+    make technique := self["techniques_by_id"]["get"](entry["technique_id"], {})
+    make text := "\n"["join"](["Дата: " ++ text(entry["date"]), "Тема: " ++ text(entry["topic"]), "Длительность: " ++ text(pick((entry["minutes"] != nothing), entry["minutes"], "не указана")), "Техника: " ++ text(technique["get"]("name_ru", "не привязана")) ++ " (" ++ text((entry["technique_id"] or "—")) ++ ")", "", (entry["note"] or "Заметки отсутствуют.")])
+    make _ := self["_set_journal_detail"](text)
+}
+
+craft KungenReader___set_journal_detail(self, value) {
+    make _ := self["journal_detail"]["configure"]("normal")
+    make _ := self["journal_detail"]["delete"]("1.0", "end")
+    make _ := self["journal_detail"]["insert"]("1.0", value)
+    make _ := self["journal_detail"]["configure"]("disabled")
+}
+
+craft KungenReader___delete_journal_entry(self) {
+    make selection := self["journal_table"]["selection"]()
+    if (not selection) {
+        make _ := self["status"]["set"]("Выберите запись журнала.")
+        yield nothing
+    }
+    if (not messagebox["askyesno"]("Журнал практики", "Удалить выбранную локальную запись?", self)) {
+        yield nothing
+    }
+    make selected_id := selection[0]
+    # py-assign: self.state['journal'] = [entry for entry in self.state.get('journal', []) if entry.get('id') != selected_id]
+    vary _tmp_assign := "[entry for entry in self.state.get('journal', []) if entry.get('id') != selected_id]"
+    # py-try
+    make _ := save_state(self["state"])
+    # py-except OSError
+    make _ := messagebox["showerror"]("Журнал практики", "Изменение не удалось сохранить: " ++ text(exc), self)
+    make _ := self["_refresh_journal"]()
+    make _ := self["_refresh_overview_stats"]()
+}
+
+craft KungenReader___export_journal(self) {
+    if (not self["state"]["get"]("journal")) {
+        make _ := self["status"]["set"]("Журнал пуст — экспортировать нечего.")
+        yield nothing
+    }
+    make selected := filedialog["asksaveasfilename"]("Экспорт журнала Kungen", ".csv", [["CSV", "*.csv"]], "kungen-study-journal.csv", self)
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    # py-with: Path(selected).open('w', encoding='utf-8-sig', newline='')
+    make writer := csv["writer"](stream)
+    make _ := writer["writerow"](["date", "topic", "minutes", "technique_id", "note"])
+    each entry in self["state"]["journal"] {
+        make _ := writer["writerow"]([entry["date"], entry["topic"], (entry["minutes"] or ""), entry["technique_id"], entry["note"]])
+    }
+    # py-except OSError
+    make _ := messagebox["showerror"]("Экспорт журнала", str(exc), self)
+    yield nothing
+    make _ := self["status"]["set"]("Экспортировано записей: " ++ text(len(self["state"]["journal"])))
+}
+
+craft KungenReader___show_welcome(self) {
+    make welcome := "# Kungen Digital Handbook\n\nThe native, offline-first reader for the canonical Kungen Markdown corpus.\n\nChoose a section, search the whole handbook, or open a bookmark.\n\nSource pages are read-only projections: this reader never edits curriculum, technique definitions, source attribution, or safety guidance."
+    make _ := self["page_title"]["set"]("Kungen Digital Handbook")
+    make _ := self["page_path"]["set"](text(len(self["pages"])) ++ " pages · " ++ text(len(self["navigation"])) ++ " top-level sections")
+    make _ := self["_render_markdown"](welcome)
+}
+
+craft KungenReader___focus_search(self) {
+    make _ := self["query"]["set"]("")
+    make _ := self["search_entry"]["focus_set"]()
+    make _ := self["search_entry"]["selection_range"](0, "end")
+}
+
+craft KungenReader__on_close(self) {
+    # py-try
+    make _ := save_state(self["state"])
+    # py-except OSError
+    make _ := messagebox["showerror"]("Kungen Learning Studio", "Local study data could not be saved: " ++ text(exc), self)
+    yield nothing
+    make _ := self["destroy"]()
+}
+
+craft main() {
+    make app := KungenReader()
+    make _ := app["protocol"]("WM_DELETE_WINDOW", app["on_close"])
+    make _ := app["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

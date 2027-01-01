@@ -1,0 +1,20 @@
+# Converted from Python: integrated/Reaper/tests/test_veg.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class VegEcologicalCoreTests(unittest.TestCase)
+craft VegEcologicalCoreTests__test_source_level_conformance(self) {
+    make path := ((ROOT / "tests") / "veg_core.rpr")
+    make output := []
+    make source := path["read_text"]("utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(path))
+    make _ := self["assertEqual"](output, ["VEG_V1:PASS"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

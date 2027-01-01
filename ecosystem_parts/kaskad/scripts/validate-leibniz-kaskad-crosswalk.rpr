@@ -1,0 +1,118 @@
+# Converted from JavaScript Module: scripts/validate-leibniz-kaskad-crosswalk.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { execFileSync } from "node:child_process";
+
+make root := process.cwd()
+make manifestPath := path.join(root, "docs/LEIBNIZ_KASKAD_CROSSWALK.v1.json")
+make manifest := JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+
+craft assert(ok, message) {
+  # mjs: if (!ok) throw new Error(message);
+}
+
+craft samePaths(actual, expected, label) {
+  make a := [...actual].sort()
+  make e := [...expected].sort()
+  # mjs: assert(a.length === e.length, label + " length mismatch: " + a.length + " vs " + e.length);
+  # mjs: for (let i = 0; i < a.length; i++) {
+    # mjs: assert(a[i] === e[i], label + " mismatch: " + a[i] + " vs " + e[i]);
+  }
+}
+
+make validStatuses := new Set([
+  # mjs: "DIRECT", "CONDITIONAL", "METHOD", "ANALOGY", "NO_DIRECT_BRIDGE"
+# mjs: ]);
+make familyIds := new Set()
+make bridgeIds := new Set()
+make documentPaths := new Set()
+make supportPaths := new Set()
+make generated := new Set(manifest.generated_outputs)
+
+# mjs: assert(manifest.program_id === "KASKAD-LEIBNIZ-MATHEMATICAL-SYNTHESIS-1", "Unexpected program ID");
+# mjs: assert(manifest.kaskad_snapshot.repository === "Ivan-VHS/Kaskad", "Unexpected Kaskad repository");
+# mjs: assert(manifest.bridges.length === 20, "Expected 20 typed bridges");
+# mjs: assert(manifest.leibniz_research_families.length === 12, "Expected 12 Leibniz research families");
+
+# mjs: for (const family of manifest.leibniz_research_families) {
+  # mjs: assert(/^LBN-\d{2}$/.test(family.id), "Invalid Leibniz family ID: " + family.id);
+  # mjs: assert(!familyIds.has(family.id), "Duplicate Leibniz family: " + family.id);
+  # mjs: familyIds.add(family.id);
+  # mjs: assert(family.references.length > 0, "No references for " + family.id);
+  # mjs: for (const url of family.references) {
+    # mjs: assert(/^https?:\/\//.test(url), "Invalid URL in " + family.id + ": " + url);
+  }
+}
+
+# mjs: for (const bridge of manifest.bridges) {
+  # mjs: assert(/^LK-\d{2}$/.test(bridge.id), "Invalid bridge ID: " + bridge.id);
+  # mjs: assert(!bridgeIds.has(bridge.id), "Duplicate bridge ID: " + bridge.id);
+  # mjs: bridgeIds.add(bridge.id);
+  # mjs: assert(validStatuses.has(bridge.status), "Invalid bridge status: " + bridge.id);
+  # mjs: assert(bridge.leibniz.length > 0 && bridge.leibniz.every(id => familyIds.has(id)),
+    # mjs: "Unknown Leibniz family in " + bridge.id);
+  # mjs: assert(bridge.kaskad.length > 0 && bridge.obligations.length > 0, "Unanchored bridge: " + bridge.id);
+  # mjs: assert(new Set(bridge.kaskad).size === bridge.kaskad.length, "Duplicate Kaskad source in " + bridge.id);
+  # mjs: for (const source of bridge.kaskad) {
+    # mjs: assert(source.startsWith("docs/"), "Bridge source outside docs/: " + bridge.id + " -> " + source);
+  }
+}
+
+# mjs: for (const item of manifest.kaskad_document_inventory) {
+  # mjs: assert(item.path.startsWith("docs/"), "Documentation path outside docs/: " + item.path);
+  # mjs: assert(!documentPaths.has(item.path), "Duplicate documentation path: " + item.path);
+  # mjs: documentPaths.add(item.path);
+  # mjs: assert(item.bridge_ids.length > 0 && item.bridge_ids.every(id => bridgeIds.has(id)),
+    # mjs: "Unknown bridge in documentation inventory: " + item.path);
+}
+
+# mjs: for (const item of manifest.support_artifact_inventory) {
+  # mjs: assert(!supportPaths.has(item.path), "Duplicate support artifact path: " + item.path);
+  # mjs: supportPaths.add(item.path);
+  # mjs: assert(item.bridge_ids.every(id => bridgeIds.has(id)),
+    # mjs: "Unknown bridge in support inventory: " + item.path);
+}
+
+make trackedPaths := execFileSync("git", ["ls-files", "-z"], {
+  # mjs: cwd: root,
+  # mjs: encoding: "utf8"
+# mjs: }).split("\0").filter(Boolean).sort();
+
+# mjs: for (const item of [...documentPaths, ...supportPaths]) {
+  # mjs: assert(trackedPaths.includes(item), "Missing inventoried path from git index: " + item);
+}
+# mjs: for (const output of generated) {
+  # mjs: assert(trackedPaths.includes(output), "Missing generated output from git index: " + output);
+}
+
+make currentDocs := trackedPaths.filter(p =>
+  # mjs: p.startsWith("docs/") && /\.(md|json|ya?ml)$/.test(p) && !generated.has(p)
+# mjs: );
+make currentSupport := trackedPaths.filter(p =>
+  # mjs: !p.startsWith("docs/") && !generated.has(p)
+# mjs: );
+# mjs: samePaths(currentDocs, documentPaths, "Complete docs/ inventory");
+# mjs: samePaths(currentSupport, supportPaths, "Complete non-doc support inventory");
+
+# mjs: assert(manifest.kaskad_snapshot.documentation_files === documentPaths.size,
+  # mjs: "Documentation count differs from snapshot");
+# mjs: assert(manifest.kaskad_snapshot.non_document_files === supportPaths.size,
+  # mjs: "Support artifact count differs from snapshot");
+
+# mjs: for (const result of manifest.formal_results) {
+  # mjs: assert(result.sources.length > 0, "No proof sources for " + result.id);
+  # mjs: for (const source of result.sources) {
+    # mjs: assert(trackedPaths.includes(source), "Missing proof source for " + result.id + ": " + source);
+  }
+}
+# mjs: for (const output of manifest.generated_outputs) {
+  # mjs: assert(trackedPaths.includes(output), "Missing generated output: " + output);
+}
+
+# mjs: console.log("OK: " + documentPaths.size + " Kaskad documentation files, " +
+  # mjs: supportPaths.size + " support artifacts, " + bridgeIds.size +
+  # mjs: " typed bridges, " + familyIds.size + " Leibniz research families and " +
+  # mjs: manifest.formal_results.length + " formal-result records.");
+emit "All tracked snapshot files are accounted for. This validates inventory integrity, not mathematical truth."

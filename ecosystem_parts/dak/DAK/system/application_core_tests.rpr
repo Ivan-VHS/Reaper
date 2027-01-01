@@ -1,0 +1,17 @@
+# DAK Mora and user-space application-core checks.
+import "application_core.rpr" as app
+
+assert(app["application_identity"]()["desktop_session"] == "Mora",
+       "Mora remains the single desktop session")
+assert(app["application_lifecycle_transition_valid"]("ready", "starting"),
+       "verified applications can start")
+assert(not app["application_lifecycle_transition_valid"]("registered", "running"),
+       "application launch cannot skip verification and readiness")
+assert(app["launch_handoff_decision"]("deny-invalid-manifest", true) ==
+       "deny-invalid-manifest",
+       "the native broker never overrides a denied policy decision")
+assert(app["launch_handoff_decision"]("ready-for-launch-broker", false) ==
+       "blocked-process-broker-unavailable",
+       "missing native broker blocks launch")
+
+emit "DAK_APPLICATION_CORE: PASS"

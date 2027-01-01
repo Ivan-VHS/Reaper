@@ -1,0 +1,179 @@
+# Converted from Python: integrated/DAK/tests/test_ivhs_portfolio_installer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from tools.ivhs_portfolio_installer import INSTALL_MARKER, InstallerError, install_archive, list_installed
+# class PortfolioInstallerTests(unittest.TestCase)
+craft PortfolioInstallerTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.base = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.root = self.base / 'user-apps'
+    change _tmp_assign := (self["base"] / "user-apps")
+}
+
+craft PortfolioInstallerTests__make_zip(self, name, entries) {
+    make archive := (self["base"] / name)
+    # py-with: zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED)
+    each _item in (entries or {"bin/tool": "b'hello'"})["items"]() {
+        make _ := bundle["writestr"](member, data)
+    }
+    yield archive
+}
+
+# @staticmethod
+craft PortfolioInstallerTests__digest(path) {
+    yield hashlib["sha256"](path["read_bytes"]())["hexdigest"]()
+}
+
+craft PortfolioInstallerTests__test_installs_verified_zip_and_activates_version(self) {
+    make archive := self["make_zip"]()
+    make result := install_archive(archive, "reaper", "1.2.3", self["digest"](archive), self["root"])
+    make installed := (((self["root"] / "reaper") / "versions") / "1.2.3")
+    make _ := self["assertEqual"](result["status"], "installed")
+    make _ := self["assertEqual"](((installed / "bin") / "tool")["read_bytes"](), "b'hello'")
+    make _ := self["assertTrue"]((installed / INSTALL_MARKER)["is_file"]())
+    make pointer := json["loads"](((self["root"] / "reaper") / "current.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](pointer["active_version"], "1.2.3")
+}
+
+craft PortfolioInstallerTests__test_reinstall_of_identical_version_is_idempotent(self) {
+    make archive := self["make_zip"]()
+    make digest := self["digest"](archive)
+    make _ := install_archive(archive, "reaper", "1.2.3", digest, self["root"])
+    make result := install_archive(archive, "reaper", "1.2.3", digest, self["root"])
+    make _ := self["assertEqual"](result["status"], "already-installed")
+}
+
+craft PortfolioInstallerTests__test_rejects_wrong_sha256_before_writing(self) {
+    make archive := self["make_zip"]()
+    # py-with: self.assertRaisesRegex(InstallerError, 'does not match')
+    make _ := install_archive(archive, "reaper", "1.2.3", ("0" * 64), self["root"])
+    make _ := self["assertFalse"]((self["root"] / "reaper")["exists"]())
+}
+
+craft PortfolioInstallerTests__test_rejects_parent_traversal_without_writing_outside_root(self) {
+    make archive := self["make_zip"]({"../outside.txt": "b'nope'"})
+    # py-with: self.assertRaisesRegex(InstallerError, 'unsafe archive path')
+    make _ := install_archive(archive, "reaper", "1.2.3", self["digest"](archive), self["root"])
+    make _ := self["assertFalse"]((self["base"] / "outside.txt")["exists"]())
+}
+
+craft PortfolioInstallerTests__test_rejects_case_insensitive_duplicate_paths(self) {
+    make archive := self["make_zip"]({"bin/Tool": "b'one'", "bin/tool": "b'two'"})
+    # py-with: self.assertRaisesRegex(InstallerError, 'duplicate path')
+    make _ := install_archive(archive, "reaper", "1.2.3", self["digest"](archive), self["root"])
+}
+
+craft PortfolioInstallerTests__test_rejects_symlink_entries_in_zip(self) {
+    make archive := (self["base"] / "symlink.zip")
+    make info := zipfile["ZipInfo"]("bin/escape")
+    # py-assign: info.create_system = 3
+    vary _tmp_assign := 3
+    # py-assign: info.external_attr = (41471 & 65535) << 16
+    change _tmp_assign := bin_op("LShift", bin_op("BitAnd", 41471, 65535), 16)
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := bundle["writestr"](info, "../../outside")
+    # py-with: self.assertRaisesRegex(InstallerError, 'links and special')
+    make _ := install_archive(archive, "reaper", "1.2.3", self["digest"](archive), self["root"])
+}
+
+craft PortfolioInstallerTests__test_installs_tar_gz_with_leading_dot_slash(self) {
+    make archive := (self["base"] / "bundle.tar.gz")
+    # py-with: tarfile.open(archive, 'w:gz')
+    make info := tarfile["TarInfo"]("./bin/tool")
+    make data := "b'tar payload'"
+    # py-assign: info.size = len(data)
+    vary _tmp_assign := len(data)
+    # py-assign: info.mode = 493
+    change _tmp_assign := 493
+    make _ := bundle["addfile"](info, io["BytesIO"](data))
+    make result := install_archive(archive, "sam", "nightly-abc123", self["digest"](archive), self["root"])
+    make installed := (((self["root"] / "sam") / "versions") / "nightly-abc123")
+    make _ := self["assertEqual"](result["status"], "installed")
+    make _ := self["assertEqual"](((installed / "bin") / "tool")["read_bytes"](), "b'tar payload'")
+}
+
+craft PortfolioInstallerTests__test_rejects_tar_symlink_entries(self) {
+    make archive := (self["base"] / "symlink.tar.gz")
+    # py-with: tarfile.open(archive, 'w:gz')
+    make info := tarfile["TarInfo"]("bin/escape")
+    # py-assign: info.type = tarfile.SYMTYPE
+    vary _tmp_assign := tarfile["SYMTYPE"]
+    # py-assign: info.linkname = '../../outside'
+    change _tmp_assign := "../../outside"
+    make _ := bundle["addfile"](info)
+    # py-with: self.assertRaisesRegex(InstallerError, 'links and special')
+    make _ := install_archive(archive, "sam", "1.0.0", self["digest"](archive), self["root"])
+}
+
+craft PortfolioInstallerTests__test_new_version_does_not_remove_previous_version(self) {
+    make first := self["make_zip"]("one.zip", {"bin/tool": "b'one'"})
+    make second := self["make_zip"]("two.zip", {"bin/tool": "b'two'"})
+    make _ := install_archive(first, "reaper", "1.0.0", self["digest"](first), self["root"])
+    make _ := install_archive(second, "reaper", "2.0.0", self["digest"](second), self["root"])
+    make _ := self["assertEqual"]((((((self["root"] / "reaper") / "versions") / "1.0.0") / "bin") / "tool")["read_bytes"](), "b'one'")
+    make pointer := json["loads"](((self["root"] / "reaper") / "current.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](pointer["active_version"], "2.0.0")
+}
+
+craft PortfolioInstallerTests__test_existing_version_with_different_archive_is_never_overwritten(self) {
+    make first := self["make_zip"]("one.zip", {"bin/tool": "b'one'"})
+    make second := self["make_zip"]("two.zip", {"bin/tool": "b'two'"})
+    make _ := install_archive(first, "reaper", "1.0.0", self["digest"](first), self["root"])
+    # py-with: self.assertRaisesRegex(InstallerError, 'different package contents')
+    make _ := install_archive(second, "reaper", "1.0.0", self["digest"](second), self["root"])
+    make _ := self["assertEqual"]((((((self["root"] / "reaper") / "versions") / "1.0.0") / "bin") / "tool")["read_bytes"](), "b'one'")
+}
+
+craft PortfolioInstallerTests__test_lists_only_verified_install_records(self) {
+    make archive := self["make_zip"]()
+    make _ := install_archive(archive, "reaper", "1.2.3", self["digest"](archive), self["root"])
+    make installed := list_installed(self["root"])
+    make _ := self["assertEqual"]("[(item['project'], item['version']) for item in installed]", [["reaper", "1.2.3"]])
+}
+
+craft PortfolioInstallerTests__test_rejects_symlinked_install_root(self) {
+    make archive := self["make_zip"]()
+    make target := (self["base"] / "real-user-apps")
+    make _ := target["mkdir"]()
+    make linked := (self["base"] / "linked-user-apps")
+    # py-try
+    make _ := linked["symlink_to"](target, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("directory symlinks are unavailable on this runner")
+    # py-with: self.assertRaisesRegex(InstallerError, 'symbolic link')
+    make _ := install_archive(archive, "reaper", "1.2.3", self["digest"](archive), linked)
+    make _ := self["assertEqual"](list(target["iterdir"]()), [])
+}
+
+craft PortfolioInstallerTests__test_rejects_symlinked_install_metadata(self) {
+    make archive := self["make_zip"]()
+    make digest := self["digest"](archive)
+    make _ := install_archive(archive, "reaper", "1.2.3", digest, self["root"])
+    make target := (((self["root"] / "reaper") / "versions") / "1.2.3")
+    make marker := (target / INSTALL_MARKER)
+    make external := (self["base"] / "external-install-record.json")
+    make _ := external["write_text"](marker["read_text"]("utf-8"), "utf-8")
+    make _ := marker["unlink"]()
+    # py-try
+    make _ := marker["symlink_to"](external)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("file symlinks are unavailable on this runner")
+    # py-with: self.assertRaisesRegex(InstallerError, 'symbolic link')
+    make _ := install_archive(archive, "reaper", "1.2.3", digest, self["root"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

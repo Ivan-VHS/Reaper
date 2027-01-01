@@ -1,0 +1,93 @@
+# Converted from Python: tests/test_portfolio_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft read_json(relative) {
+    yield json["loads"]((ROOT / relative)["read_text"]("utf-8"))
+}
+
+# class PortfolioCatalogTests(unittest.TestCase)
+# @classmethod
+craft PortfolioCatalogTests__setUpClass(cls) {
+    # py-assign: cls.sources = read_json('federation/repositories.v5.json')
+    vary _tmp_assign := read_json("federation/repositories.v5.json")
+    # py-assign: cls.catalog = read_json('federation/portfolio-app-catalog.v1.json')
+    change _tmp_assign := read_json("federation/portfolio-app-catalog.v1.json")
+    # py-assign: cls.mora_apps = read_json('mora/apps.json')
+    change _tmp_assign := read_json("mora/apps.json")
+    # py-assign: cls.mora_workbenches = read_json('federation/mora-workbenches.v1.json')
+    change _tmp_assign := read_json("federation/mora-workbenches.v1.json")
+    # py-assign: cls.external_workbenches = read_json('federation/mora-external-workbenches.v1.json')
+    change _tmp_assign := read_json("federation/mora-external-workbenches.v1.json")
+    # py-assign: cls.integration_map = read_json('federation/portfolio-integration-map.v1.json')
+    change _tmp_assign := read_json("federation/portfolio-integration-map.v1.json")
+    # py-assign: cls.noi_bridge = read_json('federation/bridges/dind-noi-review-bridge.v1.json')
+    change _tmp_assign := read_json("federation/bridges/dind-noi-review-bridge.v1.json")
+}
+
+craft PortfolioCatalogTests__test_mora_catalog_matches_all_eleven_pinned_sources(self) {
+    make source_by_id := "{item['id']: item for item in self.sources['repositories']}"
+    make catalog_by_id := "{item['id']: item for item in self.catalog['workbenches']}"
+    make _ := self["assertEqual"](set(catalog_by_id), set(source_by_id))
+    make _ := self["assertEqual"](len(catalog_by_id), 11)
+    each _item in source_by_id["items"]() {
+        make item := catalog_by_id[project_id]
+        make _ := self["assertEqual"](item["source_path"], source["path"])
+        make _ := self["assertEqual"](item["source_revision"], source["pinned_commit"])
+        make _ := self["assertEqual"](item["license"], source["license"])
+        make _ := self["assertFalse"](item["native_process_launch"])
+        make _ := self["assertFalse"](item["auto_execute"])
+    }
+}
+
+craft PortfolioCatalogTests__test_families_cover_only_known_projects(self) {
+    make known := "{item['id'] for item in self.catalog['workbenches']}"
+    make covered := set()
+    each family in self["catalog"]["families"] {
+        make _ := self["assertTrue"](set(family["members"])["issubset"](known), family["id"])
+        make _ := covered["update"](family["members"])
+    }
+    make _ := self["assertEqual"](covered, known)
+}
+
+craft PortfolioCatalogTests__test_mora_references_the_single_portfolio_catalog(self) {
+    make _ := self["assertEqual"](self["mora_apps"]["portfolio_catalog"]["source"], "federation/portfolio-app-catalog.v1.json")
+    make _ := self["assertEqual"](self["mora_apps"]["portfolio_catalog"]["source_registry"], "federation/repositories.v5.json")
+}
+
+craft PortfolioCatalogTests__test_mora_workbench_registry_exposes_all_eleven_projects(self) {
+    make source_ids := "{item['id'] for item in self.sources['repositories']}"
+    make projects := "{item['project'] for item in self.mora_workbenches['workbenches']}"
+    make _ := self["assertEqual"](projects, source_ids)
+}
+
+craft PortfolioCatalogTests__test_external_registry_does_not_retain_stale_repositories(self) {
+    make ids := "{item['id'] for item in self.external_workbenches['workbenches']}"
+    make _ := self["assertIn"]("noi", ids)
+    make _ := self["assertIn"]("builder-upt", ids)
+    make _ := self["assertNotIn"]("ynifed", ids)
+    make _ := self["assertNotIn"]("memento", ids)
+    make _ := self["assertTrue"](all("(item['auto_execute'] is False for item in self.external_workbenches['workbenches'])"))
+}
+
+craft PortfolioCatalogTests__test_dind_noi_bridge_is_explicitly_non_executing(self) {
+    make _ := self["assertEqual"](self["noi_bridge"]["schema"], "dind.noi-review-bridge.v1")
+    make _ := self["assertEqual"](self["noi_bridge"]["provider"], "Ivan-VHS/Noi")
+    make _ := self["assertFalse"](self["noi_bridge"]["runtime_connected"])
+    make _ := self["assertEqual"](self["noi_bridge"]["temporal_quality_contract"]["provider_execution"], "external-host-only")
+}
+
+craft PortfolioCatalogTests__test_portfolio_integration_map_includes_dak_and_all_external_repositories(self) {
+    make repositories := "{item['repository'] for item in self.integration_map['repositories']}"
+    make _ := self["assertEqual"](len(repositories), 12)
+    make _ := self["assertIn"]("Ivan-VHS/DAK", repositories)
+    make _ := self["assertEqual"](len(self["integration_map"]["consolidation_families"]), 5)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

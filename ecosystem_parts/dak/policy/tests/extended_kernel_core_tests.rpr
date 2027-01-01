@@ -1,0 +1,104 @@
+# DAK extended kernel policy conformance v1.
+# Reference/VM policy tests only. No device, physical-memory, filesystem or privilege side effect is invoked.
+
+import "policy/specs/kernel/extended_core.rpr" as core
+import "policy/specs/kernel/elf64_exec.rpr" as elf
+import "policy/specs/kernel/user_exec.rpr" as user_exec
+
+# VFS: current namespace/mount policy remains the source of truth.
+make valid_mount := [1, "fat32", "ram0", true, 1]
+assert(core["vfs_path_admission"](["home", "user", "init"]) == true, "ordinary VFS path components pass")
+assert(core["vfs_path_admission"](["home", "..", "etc"]) == false, "parent traversal is rejected")
+assert(core["vfs_mount_admission"](valid_mount, "read", ["fs.read"]) == "allow-policy-only", "authorized VFS read is policy-admitted")
+assert(core["vfs_mount_admission"](valid_mount, "write", ["fs.write"]) == "allow-policy-only", "authorized writable mount accepts write policy")
+make readonly_mount := [2, "ext4", "disk0", false, 1]
+assert(core["vfs_mount_admission"](readonly_mount, "write", ["fs.write"]) == "deny-read-only", "read-only mount denies writes")
+assert(core["vfs_mount_admission"](valid_mount, "read", []) == "deny-capability", "VFS access fails closed without capability")
+
+# ELF64: bounded x86_64 little-endian static ET_EXEC only.
+make elf_ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+make elf_header := [elf_ident, 2, 62, 1, 4194304, 64, 56, 2, 12288, 64]
+make elf_segments := [
+    [1, 5, 4096, 4194304, 512, 4096, 4096],
+    [1, 6, 8192, 4198400, 256, 4096, 4096]
+]
+make user_base := 65536
+make user_limit := 1073741824
+assert(elf["elf64_image_valid"](elf_header, elf_segments, 16777216, user_base, user_limit), "valid static ELF64 image passes descriptor validation")
+make elf_admission := core["elf64_exec_admission"](elf_header, elf_segments, 16777216, user_base, user_limit)
+assert(elf_admission == ["admit-policy-only", "static-elf64-et-exec", 4194304, 2], "ELF admission carries the validated entry address")
+make bad_ident := [0, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+make bad_magic_header := [bad_ident, 2, 62, 1, 4194304, 64, 56, 2, 12288, 64]
+assert(not elf["elf64_image_valid"](bad_magic_header, elf_segments, 16777216, user_base, user_limit), "bad ELF magic is rejected")
+make dynamic_header := [elf_ident, 3, 62, 1, 4194304, 64, 56, 2, 12288, 64]
+assert(not elf["elf64_image_valid"](dynamic_header, elf_segments, 16777216, user_base, user_limit), "ET_DYN is rejected until relocation support exists")
+make wx_segments := [
+    [1, 7, 4096, 4194304, 512, 4096, 4096],
+    [1, 6, 8192, 4198400, 256, 4096, 4096]
+]
+assert(not elf["elf64_program_headers_valid"](elf_header, wx_segments, user_base, user_limit), "writable executable segment is rejected")
+make overlapping_segments := [
+    [1, 5, 4096, 4194304, 512, 4096, 1],
+    [1, 6, 8192, 4195000, 256, 4096, 1]
+]
+assert(not elf["elf64_program_headers_valid"](elf_header, overlapping_segments, user_base, user_limit), "page-overlapping load segments are rejected")
+make interp_segments := [
+    [1, 5, 4096, 4194304, 512, 4096, 4096],
+    [3, 4, 8192, 0, 32, 32, 1]
+]
+assert(not elf["elf64_program_headers_valid"](elf_header, interp_segments, user_base, user_limit), "PT_INTERP dynamic loader is rejected")
+make entry_outside_segments := [elf_ident, 2, 62, 1, 4202496, 64, 56, 2, 12288, 64]
+assert(not elf["elf64_image_valid"](entry_outside_segments, elf_segments, 16777216, user_base, user_limit), "entry outside executable segment is rejected")
+make oversized_header := [elf_ident, 2, 62, 1, 4194304, 64, 56, 2, 12288, 64]
+assert(not elf["elf64_header_valid"](oversized_header, 8192, user_base, user_limit), "file size over policy limit is rejected")
+make misaligned_user_base := 65537
+assert(not elf["elf64_header_valid"](elf_header, 16777216, misaligned_user_base, user_limit), "ELF address-space base must be page aligned")
+
+# Userspace descriptor: no ring transition is performed by these checks.
+make exec_context := [7, 1, 3, 1, 4194304, 805306368, 16384, user_base, user_limit, 64, 2, "rw", "created", ["process.exec", "fs.read"]]
+assert(user_exec["process_exec_descriptor_valid"](exec_context, 4096, 4096, 1048576, 4096, 64), "bounded user process descriptor is valid")
+assert(core["userspace_exec_admission"](exec_context, elf_admission, 4096, 4096, 1048576, 4096, 64) == ["admit-policy-only", 7, 1, 4194304], "userspace launch is bound to the admitted ELF entry")
+assert(core["userspace_exec_admission"](exec_context, ["deny", "image-not-admitted"], 4096, 4096, 1048576, 4096, 64) == ["deny", "image-not-admitted"], "process creation cannot bypass image admission")
+make no_exec_capability := [7, 1, 3, 1, 4194304, 805306368, 16384, user_base, user_limit, 64, 2, "rw", "created", ["fs.read"]]
+assert(not user_exec["process_exec_descriptor_valid"](no_exec_capability, 4096, 4096, 1048576, 4096, 64), "process.exec capability is required")
+make executable_stack_context := [7, 1, 3, 1, 4194304, 805306368, 16384, user_base, user_limit, 64, 2, "rx", "created", ["process.exec"]]
+assert(not user_exec["process_exec_descriptor_valid"](executable_stack_context, 4096, 4096, 1048576, 4096, 64), "executable user stack is rejected")
+make mismatched_entry_context := [7, 1, 3, 1, 4198400, 805306368, 16384, user_base, user_limit, 64, 2, "rw", "created", ["process.exec"]]
+assert(core["userspace_exec_admission"](mismatched_entry_context, elf_admission, 4096, 4096, 1048576, 4096, 64) == ["deny", "entry-point-does-not-match-admitted-image"], "process entry must match the admitted image entry")
+make basic_exec_context := [7, 1, 3, 1, 4194304, 805306368, 16384, user_base, user_limit, 64, 2, "rw", "created", ["process.exec"]]
+assert(user_exec["process_exec_descriptor_valid"](basic_exec_context, 4096, 4096, 1048576, 4096, 64), "bounded stack metadata is admitted")
+assert(core["syscall_buffer_admission"](65536, 128, "in", user_base, user_limit, 4096, 16), "aligned bounded syscall input buffer is valid")
+assert(not core["syscall_buffer_admission"](65536, 5000, "out", user_base, user_limit, 4096, 16), "oversized syscall buffer is rejected")
+assert(not core["syscall_buffer_admission"](65537, 128, "inout", user_base, user_limit, 4096, 16), "misaligned syscall buffer is rejected")
+assert(not core["syscall_buffer_admission"](1073741800, 128, "in", user_base, user_limit, 4096, 8), "syscall buffer crossing user limit is rejected")
+assert(not user_exec["user_range_valid"](65536, 128, 65537, user_limit), "unaligned user address-space base is rejected")
+
+# Network: these checks reuse the existing IPv4/TCP/UDP/DNS policy modules.
+make endpoint := ["tcp", 1234, 80, "established"]
+assert(core["network_endpoint_admission"](endpoint) == ["admit-policy-only", "tcp", 80], "valid network endpoint is admitted as policy only")
+assert(core["network_endpoint_admission"](["icmp", 1, 2, "established"])[0] == "deny", "unsupported socket protocol is rejected")
+make ipv4_packet := [69, 0, 0, 20, 0, 0, 0, 0, 64, 6, 0, 0, 192, 0, 2, 1, 198, 51, 100, 2]
+assert(core["ipv4_packet_admission"](ipv4_packet, false) == ["admit-policy-only", 20], "bounded IPv4 packet is admitted without claiming NIC IO")
+assert(core["ipv4_packet_admission"]([69, 0, 0, 20], false)[0] == "deny", "truncated IPv4 packet is rejected")
+make tcp_segment := [1234, 80, 100, 0, 20, 4096, 0]
+assert(core["tcp_segment_admission"](tcp_segment, "established", 100, 200, 150) == "accept-and-advance", "valid in-window TCP segment passes transport policy")
+make udp_datagram := [4, 210, 0, 53, 0, 8, 0, 0]
+assert(core["udp_datagram_admission"](udp_datagram, true, 512) == ["admit-policy-only", 8], "bound UDP datagram passes delivery policy")
+assert(core["udp_datagram_admission"](udp_datagram, false, 512)[0] == "deny", "UDP without a bound socket is rejected")
+make dns_question := [1, ["example", "com"], "A", "IN", true, 1232]
+assert(core["dns_question_admission"](dns_question) == ["admit-policy-only", 1], "valid DNS question passes input policy")
+
+# Framebuffer: validate descriptor geometry, not a physical mapping or GPU device.
+make framebuffer := [800, 600, 3200, 32, 1920000]
+assert(core["framebuffer_admission"](framebuffer) == ["admit-policy-only", 800, 600], "valid framebuffer descriptor passes policy")
+assert(core["framebuffer_admission"]([800, 600, 100, 32, 1000])[0] == "deny", "undersized framebuffer pitch is rejected")
+
+# Public maturity report prevents policy validation from being confused with implementation.
+make maturity := core["maturity_boundary"]()
+assert(maturity[0] == ["vfs", "path-and-mount-policy-only"], "VFS boundary is explicit")
+assert(maturity[1] == ["elf64", "static-et-exec-admission-only"], "ELF boundary is explicit")
+assert(maturity[2] == ["userspace", "descriptor-admission-only-no-ring3"], "Ring 3 implementation is not claimed")
+assert(maturity[3] == ["network", "packet-and-endpoint-policy-only-no-nic"], "NIC implementation is not claimed")
+assert(maturity[4] == ["graphics", "framebuffer-descriptor-policy-only-no-gpu"], "GPU implementation is not claimed")
+
+emit "DAK_EXTENDED_KERNEL_POLICY_V1:PASS"

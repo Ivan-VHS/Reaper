@@ -1,0 +1,64 @@
+# Converted from Python: tests/test_application_entrypoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from builder_upt.application import main
+# class ApplicationEntrypointTests(unittest.TestCase)
+craft ApplicationEntrypointTests__test_no_arguments_launches_desktop_workbench(self) {
+    # py-with: patch('builder_upt.application._run_desktop', return_value=0)
+    make _ := self["assertEqual"](main([]), 0)
+    make _ := launch["assert_called_once_with"]()
+}
+
+craft ApplicationEntrypointTests__test_explicit_gui_alias_launches_desktop_workbench(self) {
+    # py-with: patch('builder_upt.application._run_desktop', return_value=0)
+    make _ := self["assertEqual"](main(["gui"]), 0)
+    make _ := launch["assert_called_once_with"]()
+}
+
+craft ApplicationEntrypointTests__test_cli_commands_are_forwarded_without_rewriting(self) {
+    # py-with: patch('builder_upt.cli.main', return_value=7)
+    make _ := self["assertEqual"](main(["doctor"]), 7)
+    make _ := cli["assert_called_once_with"](["doctor"])
+}
+
+craft ApplicationEntrypointTests__test_gui_rejects_unexpected_arguments(self) {
+    make _ := self["assertEqual"](main(["gui", "--unsafe"]), 2)
+}
+
+craft ApplicationEntrypointTests__test_gui_module_is_only_a_compatibility_alias(self) {
+    # py-import: from builder_upt.desktop import BuilderWorkbench as canonical
+    # py-import: from builder_upt.gui import BuilderWorkbench as compatibility
+    make _ := self["assertIs"](compatibility, canonical)
+}
+
+craft ApplicationEntrypointTests__test_legacy_gui_console_entrypoint_routes_to_application(self) {
+    # py-import: from desktop import builder_upt as legacy
+    # py-with: patch('desktop.builder_upt.application_main', return_value=0)
+    make _ := self["assertEqual"](legacy["main"](), 0)
+    make _ := launch["assert_called_once_with"](["gui"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}
+craft test_gui_module_is_only_a_compatibility_alias() {
+    # py-import: from builder_upt.desktop import BuilderWorkbench as canonical
+    # py-import: from builder_upt.gui import BuilderWorkbench as compatibility
+    # py-stmt: assert compatibility is canonical
+}
+
+craft test_legacy_gui_entrypoint_routes_to_application(monkeypatch) {
+    # py-import: from desktop import builder_upt as legacy
+    make calls := []
+    craft fake_application_main(arguments) {
+        make _ := calls["append"](arguments)
+        yield 0
+    }
+
+    make _ := monkeypatch["setattr"](legacy, "application_main", fake_application_main)
+    # py-stmt: assert legacy.main() == 0
+    # py-stmt: assert calls == [['gui']]
+}

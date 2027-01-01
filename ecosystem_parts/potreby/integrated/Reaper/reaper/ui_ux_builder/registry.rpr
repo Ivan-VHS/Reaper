@@ -1,0 +1,96 @@
+# Reaper UI/UX Builder — canonical 50-module registry.
+export make UIUX_MODULE_SCHEMA := "reaper.uiux.module-registry.v1"
+export make UIUX_MODULE_VERSION := 1
+# [module_name, capability_group, maturity, responsibility]
+export craft uiux_module_catalog() {
+    yield [
+        ["ReaperCore", "core", "implemented", "document schema, node identity, bounded mutation and revision checks"],
+        ["ReaperLayout", "core", "partial", "responsive breakpoints, absolute canvas geometry and overflow planning"],
+        ["ReaperCompiler", "core", "partial", "validated declarative document to executable Reaper source"],
+        ["ReaperAST", "core", "implemented", "canonical node records shared by canvas, inspector and exporter"],
+        ["ReaperRouter", "core", "policy_implemented", "screen identifiers and transition guards"],
+        ["ReaperStore", "core", "policy_implemented", "immutable snapshots, revisions and rollback decisions"],
+        ["ReaperBridge", "core", "partial", "validated UI event and action descriptors"],
+        ["ReaperPlugin", "core", "policy_implemented", "extension manifests with explicit least-privilege admission"],
+        ["ReaperCanvas", "canvas", "host_adapter_partial", "interactive 2D canvas, selection, drag and zoom"],
+        ["ReaperInspector", "canvas", "host_adapter_partial", "typed property editing and validation feedback"],
+        ["ReaperWireframe", "canvas", "partial", "component geometry without final theme treatment"],
+        ["ReaperFlow", "canvas", "policy_implemented", "bounded screen-flow graph validation"],
+        ["ReaperPrototype", "canvas", "planned", "interactive timed prototype playback"],
+        ["ReaperViewport", "canvas", "partial", "logical viewport profiles and responsive emulation"],
+        ["ReaperA11yLint", "canvas", "partial", "accessible names and minimum touch-target checks"],
+        ["ReaperUXMetrics", "canvas", "planned", "measured click maps and task funnels"],
+        ["ReaperTokens", "design", "policy_implemented", "validated design-token dictionaries"],
+        ["ReaperTheme", "design", "host_adapter_partial", "light, dark and Mora semantic token sets"],
+        ["ReaperMotion", "design", "policy_implemented", "reduced-motion and eco-motion budgets"],
+        ["ReaperTypography", "design", "partial", "text scale and line-length constraints"],
+        ["ReaperIconPack", "design", "planned", "vector asset catalogue and optimization"],
+        ["ReaperShaderUI", "design", "host_adapter_required", "GPU shader and compositor effects"],
+        ["ReaperResponsive", "design", "partial", "820/1280 breakpoint and explicit overflow policy"],
+        ["ReaperBrandSync", "design", "planned", "external design-library synchronization"],
+        ["ReaperPrimitives", "components", "host_adapter_partial", "canvas-rendered text, button, input, card and layout primitives"],
+        ["ReaperForms", "components", "partial", "field metadata and required-value validation"],
+        ["ReaperDataGrid", "components", "planned", "virtualized sortable data grid"],
+        ["ReaperCharts", "components", "planned", "chart and telemetry visualizations"],
+        ["ReaperOverlays", "components", "host_adapter_partial", "desktop-host dialogs and contextual surfaces"],
+        ["ReaperNavKit", "components", "partial", "tree navigation and command palette integration"],
+        ["ReaperMedia", "components", "planned", "media preview and image asset handling"],
+        ["ReaperTreeList", "components", "partial", "stable component hierarchy and selection"],
+        ["ReaperRichText", "components", "planned", "structured rich-text editing"],
+        ["ReaperQuery", "data", "planned", "query cache and retry policy"],
+        ["ReaperSchema", "data", "partial", "versioned project and component schemas"],
+        ["ReaperBinding", "data", "partial", "validated source-path and binding-mode descriptors"],
+        ["ReaperMock", "data", "planned", "deterministic data fixtures"],
+        ["ReaperRealtime", "data", "planned", "stream subscriptions and live state updates"],
+        ["ReaperOffline", "data", "policy_implemented", "local project documents and explicit save/load behavior"],
+        ["ReaperSearch", "data", "partial", "local component and module search"],
+        ["ReaperDiff", "delivery", "partial", "revision-bound document comparison"],
+        ["ReaperCollab", "delivery", "planned", "multi-user editing and presence transport"],
+        ["ReaperStorybook", "delivery", "planned", "isolated component state gallery"],
+        ["ReaperUITest", "delivery", "partial", "Reaper-native conformance and desktop adapter tests"],
+        ["ReaperPerf", "delivery", "partial", "bounded component count and layout-plan diagnostics"],
+        ["ReaperI18n", "delivery", "partial", "UTF-8 labels and RTL readiness metadata"],
+        ["ReaperSecurityUI", "delivery", "policy_implemented", "default-deny plugin grants and sensitive-field masking"],
+        ["ReaperBundle", "delivery", "partial", "generated .rpr source and portable project JSON"],
+        ["ReaperCLI", "delivery", "partial", "existing Reaper CLI integration and validation entry points"],
+        ["ReaperStudio", "delivery", "host_adapter_partial", "integrated canvas, component palette, hierarchy, inspector and source preview"]
+    ]
+}
+export craft uiux_module_registry_valid() {
+    make modules := uiux_module_catalog()
+    when UIUX_MODULE_VERSION != 1 or size(modules) != 50 { yield false }
+    vary names := []
+    vary core_count := 0
+    vary canvas_count := 0
+    vary design_count := 0
+    vary component_count := 0
+    vary data_count := 0
+    vary delivery_count := 0
+    each item in modules {
+        when kind(item) != "list" or size(item) != 4 { yield false }
+        when kind(item[0]) != "text" or kind(item[1]) != "text" or kind(item[2]) != "text" or kind(item[3]) != "text" { yield false }
+        when size(trim(item[0])) == 0 or size(trim(item[3])) == 0 { yield false }
+        when contains(names, item[0]) { yield false }
+        change names := push(names, item[0])
+        when item[1] == "core" { change core_count := core_count + 1 }
+        when item[1] == "canvas" { change canvas_count := canvas_count + 1 }
+        when item[1] == "design" { change design_count := design_count + 1 }
+        when item[1] == "components" { change component_count := component_count + 1 }
+        when item[1] == "data" { change data_count := data_count + 1 }
+        when item[1] == "delivery" { change delivery_count := delivery_count + 1 }
+        when not contains(["implemented", "partial", "policy_implemented", "host_adapter_partial", "host_adapter_required", "planned"], item[2]) { yield false }
+    }
+    yield size(names) == 50 and core_count == 8 and canvas_count == 8 and design_count == 8 and component_count == 9 and data_count == 7 and delivery_count == 10
+}
+export craft uiux_module_report() {
+    make modules := uiux_module_catalog()
+    vary implemented := 0
+    vary partial := 0
+    vary planned := 0
+    each item in modules {
+        when item[2] == "implemented" or item[2] == "policy_implemented" { change implemented := implemented + 1 }
+        when item[2] == "partial" or item[2] == "host_adapter_partial" { change partial := partial + 1 }
+        when item[2] == "planned" or item[2] == "host_adapter_required" { change planned := planned + 1 }
+    }
+    yield [UIUX_MODULE_SCHEMA, UIUX_MODULE_VERSION, size(modules), implemented, partial, planned, uiux_module_registry_valid()]
+}

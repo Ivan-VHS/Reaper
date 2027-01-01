@@ -1,0 +1,46 @@
+# DIND Prompt Blueprint v1 — structured, reproducible anime/video prompts.
+import "core.rpr" as core
+
+export craft dind_prompt_blueprint_valid(blueprint) {
+    when not core["dind_has_fields"](blueprint, [
+        "schema", "version", "subject_silhouette", "keyframe_phase",
+        "camera_framing", "lighting_material", "medium_palette", "negative"
+    ]) {
+        yield false
+    }
+    when blueprint.schema != "dind.prompt-blueprint.v1" or blueprint.version != 1 {
+        yield false
+    }
+    each field_name in [
+        "subject_silhouette", "keyframe_phase", "camera_framing",
+        "lighting_material", "medium_palette"
+    ] {
+        when not core["dind_nonempty_text"](get(blueprint, field_name, nothing), 4096) {
+            yield false
+        }
+    }
+    when not core["dind_nonempty_text"](blueprint.negative, 8192) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_prompt_compile(blueprint) {
+    when not dind_prompt_blueprint_valid(blueprint) {
+        yield {valid: false, code: "DIND_PROMPT_BLUEPRINT_INVALID"}
+    }
+    make positive := (
+        "[subject & silhouette]: " ++ blueprint.subject_silhouette ++ "\n" ++
+        "[keyframe & phase]: " ++ blueprint.keyframe_phase ++ "\n" ++
+        "[camera & framing]: " ++ blueprint.camera_framing ++ "\n" ++
+        "[lighting & material]: " ++ blueprint.lighting_material ++ "\n" ++
+        "[medium & palette]: " ++ blueprint.medium_palette
+    )
+    yield {
+        valid: true,
+        code: "DIND_PROMPT_COMPILED",
+        format: "dind.prompt.v1",
+        positive: positive,
+        negative: blueprint.negative
+    }
+}

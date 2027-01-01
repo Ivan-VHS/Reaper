@@ -1,0 +1,622 @@
+# Converted from Python: integrated/Reaper/reaper/reaper2.py
+# Target language: Reaper (.rpr)
+
+# Reaper2 catalog and per-user package manager.
+#
+# Bundled Reaper components are activated in the user's installation registry.
+# External ecosystem projects are installed as commit-pinned Git source trees.
+# No package is executed as part of installation.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import uuid
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping, Sequence
+# py-import: from .apps import list_apps
+make CATALOG_FILE := Path(__file__)["with_name"]("reaper2_catalog.v1.json")
+make STATE_SCHEMA := "reaper2.install-state.v1"
+make PACKAGE_ID := re["compile"]("^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
+make REPOSITORY_ID := re["compile"]("^Ivan-VHS/[A-Za-z0-9_.-]+$")
+make COMMIT_ID := re["compile"]("^[0-9a-f]{40}$")
+make MAX_STATE_BYTES := (1024 * 1024)
+make GIT_TIMEOUT_SECONDS := 300
+# class Reaper2Error(ValueError)
+# A catalog, package or installation operation failed.
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise Reaper2Error(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _read_json(path, maximum_bytes) {
+    if path["is_symlink"]() {
+        # py-stmt: raise Reaper2Error(f'refusing symbolic-link metadata file: {path}')
+    }
+    if (not path["is_file"]()) {
+        # py-stmt: raise Reaper2Error(f'metadata file is not a regular file: {path}')
+    }
+    if (path["stat"]()["st_size"] > maximum_bytes) {
+        # py-stmt: raise Reaper2Error(f'metadata file exceeds {maximum_bytes} bytes: {path}')
+    }
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"), _unique_object, "lambda item: (_ for _ in ()).throw(Reaper2Error(f'non-finite JSON value is not permitted: {item}'))")
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise Reaper2Error(f'cannot read JSON metadata {path}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise Reaper2Error(f'JSON metadata root must be an object: {path}')
+    }
+    yield value
+}
+
+craft resolve_install_order(packages, requested) {
+    # Resolve dependencies into a stable dependency-first installation order.
+    make ordered := []
+    make visiting := set()
+    make visited := set()
+    craft visit(package_id) {
+        if (not (package_id in packages)) {
+            # py-stmt: raise Reaper2Error(f'unknown package or dependency: {package_id}')
+        }
+        if (package_id in visiting) {
+            # py-stmt: raise Reaper2Error(f'dependency cycle includes: {package_id}')
+        }
+        if (package_id in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](package_id)
+        make dependencies := packages[package_id]["get"]("dependencies", [])
+        if ((not isinstance(dependencies, list)) or any("(not isinstance(dependency, str) for dependency in dependencies)")) {
+            # py-stmt: raise Reaper2Error(f'dependencies for {package_id} must be a list of package identifiers')
+        }
+        each dependency in sorted(dependencies) {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](package_id)
+        make _ := visited["add"](package_id)
+        make _ := ordered["append"](package_id)
+    }
+
+    each package_id in requested {
+        if (not isinstance(package_id, str)) {
+            # py-stmt: raise Reaper2Error('package identifiers must be strings')
+        }
+        make _ := visit(package_id)
+    }
+    yield ordered
+}
+
+craft default_data_root() {
+    # Return the platform's per-user Reaper2 data directory.
+    if (os["name"] == "nt") {
+        vary base := os["environ"]["get"]("LOCALAPPDATA")
+        yield pick(base, (Path(base) / "Reaper2"), (((Path["home"]() / "AppData") / "Local") / "Reaper2"))
+    }
+    if (sys["platform"] == "darwin") {
+        yield (((Path["home"]() / "Library") / "Application Support") / "Reaper2")
+    }
+    vary base := os["environ"]["get"]("XDG_DATA_HOME")
+    yield pick(base, (Path(base) / "Reaper2"), (((Path["home"]() / ".local") / "share") / "Reaper2"))
+}
+
+# class Reaper2Installer
+# Safe per-user installer for bundled tools and pinned source checkouts.
+craft Reaper2Installer____init__(self, root) {
+    # py-assign: self.root = Path(root).expanduser() if root is not None else default_data_root()
+    vary _tmp_assign := pick((root != nothing), Path(root)["expanduser"](), default_data_root())
+    if self["root"]["is_symlink"]() {
+        # py-stmt: raise Reaper2Error('Reaper2 data root must not be a symbolic link')
+    }
+    make _ := self["root"]["mkdir"](true, true)
+    # py-assign: self.root = self.root.resolve()
+    change _tmp_assign := self["root"]["resolve"]()
+    # py-assign: self.sources_dir = self.root / 'sources'
+    change _tmp_assign := (self["root"] / "sources")
+    # py-assign: self.staging_dir = self.root / '.staging'
+    change _tmp_assign := (self["root"] / ".staging")
+    each directory in [self["sources_dir"], self["staging_dir"]] {
+        if directory["is_symlink"]() {
+            # py-stmt: raise Reaper2Error(f'managed directory must not be a symbolic link: {directory}')
+        }
+        make _ := directory["mkdir"](true, true)
+    }
+    # py-assign: self.state_file = self.root / 'installed.v1.json'
+    change _tmp_assign := (self["root"] / "installed.v1.json")
+    if self["state_file"]["is_symlink"]() {
+        # py-stmt: raise Reaper2Error('installation state must not be a symbolic link')
+    }
+    # py-assign: self._packages = self._load_catalog()
+    change _tmp_assign := self["_load_catalog"]()
+    # py-assign: self._catalog = self._packages
+    change _tmp_assign := self["_packages"]
+}
+
+# @staticmethod
+craft Reaper2Installer___load_catalog() {
+    # py-try
+    make source_catalog := _read_json(CATALOG_FILE)
+    # py-except Reaper2Error
+    # py-stmt: raise
+    if (source_catalog["get"]("schema") != "reaper2.source-catalog.v1") {
+        # py-stmt: raise Reaper2Error('unsupported Reaper2 source catalog schema')
+    }
+    make sources := source_catalog["get"]("sources")
+    if (not isinstance(sources, list)) {
+        # py-stmt: raise Reaper2Error('Reaper2 source catalog must contain a sources list')
+    }
+    make packages := {"reaper-studio": {"id": "reaper-studio", "title": "Reaper Studio", "category": "Development", "description": "The Reaper language workbench: editor, checks, execution and debugging.", "kind": "bundled", "version": "0.2.0", "entry_point": "reaper.desktop:main", "dependencies": []}}
+    each app in list_apps()["applications"] {
+        make app_id := str(app["id"])
+        vary package_id := ("tool-" + app_id["replace"]("_", "-"))
+        # py-assign: packages[package_id] = {'id': package_id, 'title': str(app['title']), 'category': 'Reaper tools', 'description': str(app['description']), 'kind': 'bundled', 'version': '0.2.0', 'app_id': app_id, 'scope': str(app.get('scope', '')), 'dependencies': []}
+        vary _tmp_assign := {"id": package_id, "title": str(app["title"]), "category": "Reaper tools", "description": str(app["description"]), "kind": "bundled", "version": "0.2.0", "app_id": app_id, "scope": str(app["get"]("scope", "")), "dependencies": []}
+    }
+    each source in sources {
+        if (not isinstance(source, dict)) {
+            # py-stmt: raise Reaper2Error('source catalog entries must be objects')
+        }
+        vary package_id := source["get"]("id")
+        make repository := source["get"]("repository")
+        make commit := source["get"]("commit")
+        if ((not isinstance(package_id, str)) or (not PACKAGE_ID["fullmatch"](package_id)) or (not isinstance(repository, str)) or (not REPOSITORY_ID["fullmatch"](repository)) or (not isinstance(commit, str)) or (not COMMIT_ID["fullmatch"](commit))) {
+            # py-stmt: raise Reaper2Error('source catalog contains an invalid package identity or pinned commit')
+        }
+        if (package_id in packages) {
+            # py-stmt: raise Reaper2Error(f'duplicate Reaper2 package identifier: {package_id}')
+        }
+        make required_text := ["title", "category", "description", "version", "maturity"]
+        if any("(not isinstance(source.get(key), str) or not source[key].strip() for key in required_text)") {
+            # py-stmt: raise Reaper2Error(f'source package metadata is incomplete: {package_id}')
+        }
+        # py-assign: packages[package_id] = {**source, 'kind': 'source', 'dependencies': []}
+        vary _tmp_assign := {"kind": "source", "dependencies": []}
+    }
+    yield packages
+}
+
+craft Reaper2Installer__catalog(self) {
+    # Return the catalog with current installation status.
+    make installed := self["_load_state"]()["installed"]
+    make result := []
+    each package_id in sorted(self["_packages"]) {
+        make item := dict(self["_packages"][package_id])
+        # py-assign: item['installed'] = package_id in installed
+        vary _tmp_assign := (package_id in installed)
+        # py-assign: item['installed_record'] = installed.get(package_id)
+        change _tmp_assign := installed["get"](package_id)
+        make _ := result["append"](item)
+    }
+    yield result
+}
+
+craft Reaper2Installer__installed(self) {
+    # Return validated installed-package records.
+    yield dict(self["_load_state"]()["installed"])
+}
+
+craft Reaper2Installer__install_many(self, package_ids) {
+    if isinstance(package_ids, [str, bytes]) {
+        # py-stmt: raise Reaper2Error('install_many expects a sequence of package identifiers')
+    }
+    make order := resolve_install_order(self["_packages"], package_ids)
+    make results := []
+    each package_id in order {
+        make package := self["_packages"][package_id]
+        make state := self["_load_state"]()
+        make previous := state["installed"]["get"](package_id)
+        if (package["kind"] == "bundled") {
+            vary record := self["_bundled_record"](package)
+            if (previous and (previous["get"]("kind") == "bundled") and (previous["get"]("version") == package["version"]) and (previous["get"]("app_id") == package["get"]("app_id"))) {
+                make _ := results["append"]({"id": package_id, "status": "already-installed"})
+                continue
+            }
+            # py-assign: state['installed'][package_id] = record
+            vary _tmp_assign := record
+            make _ := self["_save_state"](state)
+            make _ := results["append"]({"id": package_id, "status": "activated"})
+            continue
+        }
+        make commit := package["commit"]
+        if (previous and (previous["get"]("commit") == commit) and self["_source_matches"](package, previous)) {
+            make _ := results["append"]({"id": package_id, "status": "already-installed"})
+            continue
+        }
+        # py-assign: target, backup = self._stage_source(package, previous)
+        vary _tmp_assign := self["_stage_source"](package, previous)
+        make target := _tmp_assign[0]
+        make backup := _tmp_assign[1]
+        vary record := self["_source_record"](package, target)
+        # py-assign: state['installed'][package_id] = record
+        change _tmp_assign := record
+        # py-try
+        make _ := self["_save_state"](state)
+        # py-except Exception
+        make _ := self["_remove_tree"](target)
+        if ((backup != nothing) and backup["exists"]()) {
+            make _ := os["replace"](backup, target)
+        }
+        # py-stmt: raise
+        if (backup != nothing) {
+            make _ := self["_remove_tree"](backup)
+        }
+        make _ := results["append"]({"id": package_id, "status": pick(previous, "updated", "source-installed"), "commit": commit, "path": str(target)})
+    }
+    yield results
+}
+
+craft Reaper2Installer__update(self, package_ids) {
+    make current := self["_load_state"]()["installed"]
+    make selected := pick((package_ids != nothing), list(package_ids), "[package_id for package_id, record in current.items() if record.get('kind') == 'source']")
+    yield self["install_many"](selected)
+}
+
+craft Reaper2Installer__uninstall(self, package_id) {
+    if ((not isinstance(package_id, str)) or (not (package_id in self["_packages"]))) {
+        # py-stmt: raise Reaper2Error(f'unknown Reaper2 package: {package_id}')
+    }
+    make state := self["_load_state"]()
+    make record := state["installed"]["get"](package_id)
+    if (record == nothing) {
+        yield {"id": package_id, "status": "not-installed"}
+    }
+    make dependents := sorted("(other_id for other_id, other_record in state['installed'].items() if package_id in self._packages.get(other_id, {}).get('dependencies', []))")
+    if dependents {
+        # py-stmt: raise Reaper2Error(f"cannot remove {package_id}; installed packages depend on it: {', '.join(dependents)}")
+    }
+    if (record["get"]("kind") == "source") {
+        make target := (self["sources_dir"] / package_id)
+        make _ := self["_validate_managed_source_path"](target, true)
+        make backup := (self["staging_dir"] / "remove-" ++ text(package_id) ++ "-" ++ text(uuid["uuid4"]()["hex"]))
+        if target["exists"]() {
+            make _ := os["replace"](target, backup)
+        }
+        # py-stmt: del state['installed'][package_id]
+        # py-try
+        make _ := self["_save_state"](state)
+        # py-except Exception
+        if backup["exists"]() {
+            make _ := os["replace"](backup, target)
+        }
+        # py-stmt: raise
+        if backup["exists"]() {
+            make _ := self["_remove_tree"](backup)
+        }
+    } else {
+        # py-stmt: del state['installed'][package_id]
+        make _ := self["_save_state"](state)
+    }
+    yield {"id": package_id, "status": "removed"}
+}
+
+craft Reaper2Installer__verify(self) {
+    make state := self["_load_state"]()
+    make results := []
+    each _item in sorted(state["installed"]["items"]()) {
+        make package := self["_packages"]["get"](package_id)
+        if (package == nothing) {
+            make _ := results["append"]({"id": package_id, "status": "unknown-package"})
+            continue
+        }
+        if (record["get"]("kind") == "bundled") {
+            make _ := results["append"]({"id": package_id, "status": pick((package["kind"] == "bundled"), "available", "catalog-kind-changed")})
+            continue
+        }
+        make target := (self["sources_dir"] / package_id)
+        # py-try
+        make _ := self["_validate_managed_source_path"](target)
+        if (not target["is_dir"]()) {
+            # py-stmt: raise Reaper2Error('source directory is missing')
+        }
+        make origin := self["_run_git"](["remote", "get-url", "origin"], target)["strip"]()
+        make head := self["_run_git"](["rev-parse", "HEAD"], target)["strip"]()["lower"]()
+        make expected_origin := "https://github.com/" ++ text(package["repository"]) ++ ".git"
+        if (origin != expected_origin) {
+            # py-stmt: raise Reaper2Error('Git origin differs from the catalog repository')
+        }
+        if ((head != record["get"]("commit")) or (head != package["commit"])) {
+            # py-stmt: raise Reaper2Error('installed source revision differs from the pinned catalog commit')
+        }
+        if self["_source_changes"](target) {
+            # py-stmt: raise Reaper2Error('source checkout contains local changes')
+        }
+        # py-except Reaper2Error
+        make _ := results["append"]({"id": package_id, "status": "invalid: " ++ text(error)})
+    }
+    yield results
+}
+
+craft Reaper2Installer___bundled_record(self, package) {
+    make record := {"kind": "bundled", "version": package["version"], "installed_at": self["_now"]()}
+    if package["get"]("app_id") {
+        # py-assign: record['app_id'] = package['app_id']
+        vary _tmp_assign := package["app_id"]
+    }
+    yield record
+}
+
+craft Reaper2Installer___source_record(self, package, target) {
+    yield {"kind": "source", "version": package["version"], "commit": package["commit"], "repository": package["repository"], "path": str(target["relative_to"](self["root"])), "installed_at": self["_now"]()}
+}
+
+# @staticmethod
+craft Reaper2Installer___now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")
+}
+
+craft Reaper2Installer___load_state(self) {
+    if (not self["state_file"]["exists"]()) {
+        yield {"schema": STATE_SCHEMA, "version": 1, "installed": {}}
+    }
+    make state := _read_json(self["state_file"])
+    if ((state["get"]("schema") != STATE_SCHEMA) or (state["get"]("version") != 1)) {
+        # py-stmt: raise Reaper2Error('unsupported Reaper2 installation state')
+    }
+    make installed := state["get"]("installed")
+    if (not isinstance(installed, dict)) {
+        # py-stmt: raise Reaper2Error("installation state field 'installed' must be an object")
+    }
+    each _item in installed["items"]() {
+        if ((not isinstance(package_id, str)) or (not PACKAGE_ID["fullmatch"](package_id)) or (not isinstance(record, dict))) {
+            # py-stmt: raise Reaper2Error('installation state contains an invalid package record')
+        }
+        make kind := record["get"]("kind")
+        if (not (kind in ["bundled", "source"])) {
+            # py-stmt: raise Reaper2Error(f'invalid installation kind for {package_id}')
+        }
+        make package := self["_packages"]["get"](package_id)
+        if ((package != nothing) and (kind != package["kind"])) {
+            # py-stmt: raise Reaper2Error(f'installation kind does not match the catalog for {package_id}')
+        }
+        if (kind == "source") {
+            make commit := record["get"]("commit")
+            make path := record["get"]("path")
+            make repository := record["get"]("repository")
+            if ((not isinstance(commit, str)) or (not COMMIT_ID["fullmatch"](commit)) or (path != "sources/" ++ text(package_id)) or (not isinstance(repository, str)) or (not REPOSITORY_ID["fullmatch"](repository))) {
+                # py-stmt: raise Reaper2Error(f'source installation record is invalid for {package_id}')
+            }
+            if ((package != nothing) and (repository != package["repository"])) {
+                # py-stmt: raise Reaper2Error(f'source repository does not match the catalog for {package_id}')
+            }
+        }
+    }
+    yield {"schema": STATE_SCHEMA, "version": 1, "installed": dict(installed)}
+}
+
+craft Reaper2Installer___save_state(self, state) {
+    make payload := {"schema": STATE_SCHEMA, "version": 1, "installed": state["installed"]}
+    make encoded := (json["dumps"](payload, false, 2, false) + "\n")["encode"]("utf-8")
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix='.installed-', suffix='.tmp', dir=str(self.root))
+    vary _tmp_assign := tempfile["mkstemp"](".installed-", ".tmp", str(self["root"]))
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    if hasattr(os, "fchmod") {
+        make _ := os["fchmod"](descriptor, 384)
+    }
+    # py-with: os.fdopen(descriptor, 'wb')
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, self["state_file"])
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+craft Reaper2Installer___source_changes(self, target) {
+    # Return whether tracked or untracked checkout files differ from HEAD.
+    yield bool(self["_run_git"](["status", "--porcelain", "--untracked-files=all"], target)["strip"]())
+}
+
+craft Reaper2Installer___source_matches(self, package, record) {
+    make target := (self["sources_dir"] / str(package["id"]))
+    # py-try
+    make _ := self["_validate_managed_source_path"](target)
+    if (not target["is_dir"]()) {
+        yield false
+    }
+    make origin := self["_run_git"](["remote", "get-url", "origin"], target)["strip"]()
+    make head := self["_run_git"](["rev-parse", "HEAD"], target)["strip"]()["lower"]()
+    yield ((origin == "https://github.com/" ++ text(package["repository"]) ++ ".git") and (head == package["commit"]) and (head == record["get"]("commit")) and (not self["_source_changes"](target)))
+    # py-except Reaper2Error
+    yield false
+}
+
+craft Reaper2Installer___stage_source(self, package, previous) {
+    make git := shutil["which"]("git")
+    if (not git) {
+        # py-stmt: raise Reaper2Error('Git is required to install source packages; install Git and retry')
+    }
+    make package_id := str(package["id"])
+    make target := (self["sources_dir"] / package_id)
+    make _ := self["_validate_managed_source_path"](target, true)
+    if (target["exists"]() and (previous == nothing)) {
+        # py-stmt: raise Reaper2Error(f'unmanaged source directory already exists for {package_id}; inspect it before installing')
+    }
+    if (target["exists"]() and (previous != nothing)) {
+        if (previous["get"]("kind") != "source") {
+            # py-stmt: raise Reaper2Error(f'existing source directory has no source installation record: {package_id}')
+        }
+        if self["_source_changes"](target) {
+            # py-stmt: raise Reaper2Error(f'source checkout {package_id} has local changes; save or remove them before updating')
+        }
+    }
+    make staging := Path(tempfile["mkdtemp"](text(package_id) ++ "-", str(self["staging_dir"])))
+    vary backup := nothing
+    make environment := os["environ"]["copy"]()
+    make _ := environment["update"]({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os["devnull"], "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"})
+    make remote := "https://github.com/" ++ text(package["repository"]) ++ ".git"
+    # py-try
+    make _ := self["_run_git"](["init", "--quiet"], staging, git, environment)
+    make _ := self["_run_git"](["remote", "add", "origin", remote], staging, git, environment)
+    make _ := self["_run_git"](["fetch", "--depth", "1", "--no-tags", "origin", str(package["commit"])], staging, git, environment)
+    make _ := self["_run_git"](["checkout", "--quiet", "--detach", "FETCH_HEAD"], staging, git, environment)
+    make head := self["_run_git"](["rev-parse", "HEAD"], staging, git, environment)["strip"]()["lower"]()
+    make origin := self["_run_git"](["remote", "get-url", "origin"], staging, git, environment)["strip"]()
+    if ((head != package["commit"]) or (origin != remote)) {
+        # py-stmt: raise Reaper2Error('Git checkout does not match the pinned repository and commit')
+    }
+    if target["exists"]() {
+        change backup := (self["staging_dir"] / "backup-" ++ text(package_id) ++ "-" ++ text(uuid["uuid4"]()["hex"]))
+        make _ := os["replace"](target, backup)
+    }
+    # py-try
+    make _ := os["replace"](staging, target)
+    # py-except BaseException
+    if ((backup != nothing) and backup["exists"]()) {
+        make _ := os["replace"](backup, target)
+    }
+    # py-stmt: raise
+    yield [target, backup]
+    # py-except BaseException
+    if staging["exists"]() {
+        make _ := self["_remove_tree"](staging)
+    }
+    # py-stmt: raise
+}
+
+craft Reaper2Installer___run_git(self, arguments, cwd) {
+    make executable := (git or shutil["which"]("git"))
+    if (not executable) {
+        # py-stmt: raise Reaper2Error('Git executable is unavailable')
+    }
+    make environment := pick((env != nothing), dict(env), os["environ"]["copy"]())
+    make _ := environment["setdefault"]("GIT_TERMINAL_PROMPT", "0")
+    make command := [executable, "-C", str(cwd), arguments]
+    # py-try
+    make result := subprocess["run"](command, str(cwd), environment, subprocess["PIPE"], subprocess["PIPE"], true, "utf-8", "replace", GIT_TIMEOUT_SECONDS, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise Reaper2Error(f'Git operation failed: {error}') from error
+    if (result["returncode"] != 0) {
+        make detail := (result["stderr"] or result["stdout"] or "no diagnostic output")["strip"]()
+        # py-stmt: raise Reaper2Error(f'Git command failed ({result.returncode}): {detail[:800]}')
+    }
+    yield result["stdout"]
+}
+
+craft Reaper2Installer___validate_managed_source_path(self, target) {
+    if target["is_symlink"]() {
+        # py-stmt: raise Reaper2Error(f'managed source path must not be a symbolic link: {target}')
+    }
+    if ((not target["exists"]()) and allow_missing) {
+        yield nothing
+    }
+    if ((not target["exists"]()) or (not target["is_dir"]())) {
+        if allow_missing {
+            yield nothing
+        }
+        # py-stmt: raise Reaper2Error(f'managed source directory is missing: {target}')
+    }
+    # py-try
+    make resolved := target["resolve"](true)
+    make parent := self["sources_dir"]["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise Reaper2Error(f'cannot resolve managed source path: {error}') from error
+    if (resolved["parent"] != parent) {
+        # py-stmt: raise Reaper2Error('managed source path escapes the Reaper2 source directory')
+    }
+}
+
+# @staticmethod
+craft Reaper2Installer___remove_tree(path) {
+    if path["is_symlink"]() {
+        # py-stmt: raise Reaper2Error(f'refusing to recursively remove a symbolic link: {path}')
+    }
+    if path["exists"]() {
+        make _ := shutil["rmtree"](path)
+    }
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper2", "Reaper2 ecosystem catalog, installer and launcher")
+    make _ := parser["add_argument"]("--root", "override the per-user installation directory")
+    make commands := parser["add_subparsers"]("command")
+    make _ := commands["add_parser"]("gui", "open the Reaper2 desktop launcher")
+    make listing := commands["add_parser"]("list", "list available ecosystem packages")
+    make _ := listing["add_argument"]("--installed-only", "store_true")
+    make _ := listing["add_argument"]("--json", "store_true")
+    make install := commands["add_parser"]("install", "install or activate selected packages")
+    make _ := install["add_argument"]("package_ids", "+")
+    make remove := commands["add_parser"]("remove", "remove one installed package")
+    make _ := remove["add_argument"]("package_id")
+    make update := commands["add_parser"]("update", "update installed source packages to catalog pins")
+    make _ := update["add_argument"]("package_ids", "*")
+    make _ := commands["add_parser"]("verify", "verify installed source revisions and package state")
+    yield parser
+}
+
+craft main(argv) {
+    vary arguments := list(pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    if (not arguments) {
+        change arguments := ["gui"]
+    }
+    make parser := build_parser()
+    make args := parser["parse_args"](arguments)
+    if (args["command"] in [nothing, "gui"]) {
+        # py-import: from .reaper2_ui import main as launch_gui
+        yield launch_gui(args["root"])
+    }
+    # py-try
+    make installer := Reaper2Installer(args["root"])
+    if (args["command"] == "list") {
+        vary entries := installer["catalog"]()
+        if args["installed_only"] {
+            vary entries := "[item for item in entries if item['installed']]"
+        }
+        vary output := entries
+        if args["json"] {
+            emit json["dumps"](output, false, 2)
+        } else {
+            each item in entries {
+                make status := pick(item["installed"], "installed", "available")
+                emit text(item["id"]) ++ " " ++ text(status) ++ " " ++ text(item["title"]) ++ " [" ++ text(item["kind"]) ++ "]"
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "install") {
+        vary output := installer["install_many"](args["package_ids"])
+    } else {
+        if (args["command"] == "remove") {
+            vary output := installer["uninstall"](args["package_id"])
+        } else {
+            if (args["command"] == "update") {
+                vary output := installer["update"]((args["package_ids"] or nothing))
+            } else {
+                if (args["command"] == "verify") {
+                    vary output := installer["verify"]()
+                    make invalid := "[item for item in output if item['status'] not in {'verified', 'available'}]"
+                    emit json["dumps"](output, false, 2)
+                    yield pick(invalid, 1, 0)
+                } else {
+                    make _ := parser["error"]("unsupported Reaper2 command")
+                    yield 2
+                }
+            }
+        }
+    }
+    emit json["dumps"](output, false, 2)
+    yield 0
+    # py-except (Reaper2Error, OSError, ValueError)
+    emit "Reaper2: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

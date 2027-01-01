@@ -1,0 +1,50 @@
+# DAK OS Reaper component and authority conformance v1.
+# Reference-runtime and VM tests only. No hardware or privileged operation is invoked.
+
+import "policy/specs/os/component_catalog.rpr" as catalog
+import "policy/specs/os/system_architecture.rpr" as architecture
+import "policy/specs/os/session_gate.rpr" as session
+
+assert(catalog["dak_os_component_count"]() == 2477, "all 2477 supplied inventory entries are retained")
+assert(catalog["dak_os_component_catalog_valid"](), "component IDs are unique and every routing hint is known")
+assert(architecture["dak_os_architecture_valid"](), "the fourteen subsystem ownership rows are valid")
+
+make first_component := catalog["dak_os_component_find"]("DAKOS-C0001")
+assert(first_component == ["DAKOS-C0001", "desktop-ui", "Рабочий стол"], "first source inventory entry has a stable ID")
+make last_component := catalog["dak_os_component_find"]("DAKOS-C2477")
+assert(last_component == ["DAKOS-C2477", "system-management", "«Справка»"], "last source inventory entry has a stable ID")
+assert(catalog["dak_os_component_find"]("DAKOS-C9999") == nothing, "unknown component IDs do not resolve")
+
+make desktop_route := architecture["dak_os_component_route"]("DAKOS-C0001")
+assert(desktop_route[0] == "routing-hint-only", "catalogue routing is not an implementation claim")
+assert(desktop_route[2] == "desktop-ui", "desktop inventory routes to the desktop subsystem")
+assert(architecture["dak_os_domain_is_delivered"]("desktop-ui") == false, "host desktop is not marked as a delivered kernel session")
+assert(architecture["dak_os_component_route"]("DAKOS-C9999") == ["deny", "unknown-component"], "unknown component is rejected")
+
+make missing_grant := architecture["dak_os_effect_admission"]("filesystem-storage", "fs.write", ["fs.read"], "ready", 3, 3, true)
+assert(missing_grant == ["deny", "capability-missing"], "write without the matching capability is denied")
+make stale_object := architecture["dak_os_effect_admission"]("filesystem-storage", "fs.read", ["fs.read"], "ready", 3, 4, true)
+assert(stale_object == ["deny", "stale-object-generation"], "stale object generation is rejected")
+make missing_provider := architecture["dak_os_effect_admission"]("filesystem-storage", "fs.read", ["fs.read"], "missing", 3, 3, true)
+assert(missing_provider == ["deny", "native-provider-unavailable"], "missing native provider is fail-closed")
+make no_reservation := architecture["dak_os_effect_admission"]("filesystem-storage", "fs.write", ["fs.write"], "ready", 3, 3, false)
+assert(no_reservation == ["deny", "resource-not-reserved"], "mutation without resource reservation is denied")
+make policy_only := architecture["dak_os_effect_admission"]("filesystem-storage", "fs.read", ["fs.read"], "ready", 3, 3, true)
+assert(policy_only == ["policy-only", "preconditions-match-no-effect-executed"], "even admitted policy does not execute an OS effect")
+
+make blocked_session := session["dak_os_session_readiness"]([["process", "ready"], ["vfs", "ready"]])
+assert(blocked_session[0] == "blocked", "desktop session remains blocked when required native providers are absent")
+make complete_provider_claims := [
+    ["process", "ready"],
+    ["dabi64", "ready"],
+    ["vfs", "ready"],
+    ["ipc", "ready"],
+    ["service-supervisor", "ready"],
+    ["authentication", "ready"],
+    ["input", "ready"],
+    ["compositor", "ready"]
+]
+make session_result := session["dak_os_session_readiness"](complete_provider_claims)
+assert(session_result == ["policy-ready-only", "native-session-launch-not-performed"], "caller-supplied ready states still do not launch a session")
+
+emit "DAK_OS_REAPER_COMPONENTS_V1:PASS"

@@ -1,0 +1,77 @@
+# Converted from Python: integrated/Reaper/reaper/apps/api_gateway.py
+# Target language: Reaper (.rpr)
+
+# Route request envelopes to registered Reaper app handlers with idempotency.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_array, require_object, require_text
+craft _fingerprint(method, path, body) {
+    make canonical := json["dumps"]({"method": method, "path": path, "body": body}, false, true, [",", ":"], false)
+    yield hashlib["sha256"](canonical["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft run(payload) {
+    make request := require_object(payload["get"]("request"), "request")
+    make request_id := require_text(request["get"]("request_id"), "request.request_id")
+    make method := require_text(request["get"]("method"), "request.method")["upper"]()
+    make path := require_text(request["get"]("path"), "request.path")
+    if (not path["startswith"]("/")) {
+        # py-stmt: raise ApplicationInputError("request.path must start with '/'")
+    }
+    make fingerprint := _fingerprint(method, path, request["get"]("body"))
+    make cache := require_object(payload["get"]("cache", {}), "cache")
+    make routes_raw := payload["get"]("routes", [])
+    if (not isinstance(routes_raw, list)) {
+        # py-stmt: raise ApplicationInputError("'routes' must be an array")
+    }
+    make execute := payload["get"]("execute", false)
+    if (not isinstance(execute, bool)) {
+        # py-stmt: raise ApplicationInputError('execute must be a boolean')
+    }
+    make cached := cache["get"](request_id)
+    if (cached != nothing) {
+        make entry := require_object(cached, "cache[" ++ text(request_id) ++ "]")
+        if (entry["get"]("fingerprint") != fingerprint) {
+            # py-stmt: raise ApplicationInputError('idempotency_key_reused_with_different_request')
+        }
+        if (not ("response" in entry)) {
+            # py-stmt: raise ApplicationInputError('cached idempotency entry has no response')
+        }
+        yield {"decision": "replay", "request_id": request_id, "response": entry["response"], "fingerprint": fingerprint, "cache_hit": true, "dispatch_performed": false}
+    }
+    vary route_id := nothing
+    vary handler_id := nothing
+    each _item in enumerate(routes_raw) {
+        make route := require_object(candidate, "routes[" ++ text(index) ++ "]")
+        make route_method := require_text(route["get"]("method"), "routes[" ++ text(index) ++ "].method")["upper"]()
+        make route_path := require_text(route["get"]("path"), "routes[" ++ text(index) ++ "].path")
+        if ((route_method == method) and (route_path == path)) {
+            change route_id := route["get"]("id", "route-" ++ text((index + 1)))
+            change handler_id := require_text(route["get"]("handler"), "routes[" ++ text(index) ++ "].handler")
+            break
+        }
+    }
+    vary dispatch_performed := false
+    if (route_id == nothing) {
+        vary response := {"status": 404, "body": {"error": "route_not_found"}}
+        vary decision := "not_found"
+    } else {
+        if (not execute) {
+            vary response := {"status": 202, "body": {"request_id": request_id, "handler": handler_id, "payload": request["get"]("body")}}
+            vary decision := "dispatch_plan"
+        } else {
+            if (handler_id in ["api_gateway", "dag_runner"]) {
+                # py-stmt: raise ApplicationInputError(f'recursive gateway or DAG dispatch is not supported: {handler_id}')
+            }
+            make body := require_object(request["get"]("body", {}), "request.body")
+            # py-import: from . import run_app
+            make dispatched := run_app(handler_id, body)
+            vary response := {"status": 200, "body": dispatched}
+            vary decision := "dispatched"
+            change dispatch_performed := true
+        }
+    }
+    yield {"decision": decision, "request_id": request_id, "route_id": route_id, "response": response, "fingerprint": fingerprint, "cache_hit": false, "dispatch_performed": dispatch_performed, "next_cache_entry": {"fingerprint": fingerprint, "response": response}}
+}

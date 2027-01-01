@@ -1,0 +1,138 @@
+# Tier 13 / morph_code.
+# This module decides whether a code segment may be profiled, promoted or
+# demoted. It does not implement JIT compilation, executable memory, signing,
+# instruction selection, code patching or native artifact reclamation.
+#
+# Segment record:
+# [segment_id, ir_digest, ir_bytes, usage_count, tier, generation, last_tick, native_digest]
+
+export craft segment_valid(segment) {
+    when kind(segment) != "list" or size(segment) != 8 {
+        yield false
+    }
+    when kind(segment[0]) != "text" or segment[0] == "" or size(segment[0]) > 128 {
+        yield false
+    }
+    when kind(segment[1]) != "text" or segment[1] == "" or size(segment[1]) > 96 {
+        yield false
+    }
+    when kind(segment[2]) != "number" or segment[2] <= 0 or segment[2] > 4194304 {
+        yield false
+    }
+    when kind(segment[3]) != "number" or segment[3] < 0 {
+        yield false
+    }
+    when segment[4] != "interpreted" and segment[4] != "native-candidate" and
+         segment[4] != "native-verified" and segment[4] != "quarantined" {
+        yield false
+    }
+    when kind(segment[5]) != "number" or segment[5] <= 0 {
+        yield false
+    }
+    when kind(segment[6]) != "number" or segment[6] < 0 {
+        yield false
+    }
+    when kind(segment[7]) != "text" or size(segment[7]) > 96 {
+        yield false
+    }
+    when segment[4] == "native-verified" and segment[7] == "" {
+        yield false
+    }
+    yield true
+}
+
+export craft observe_execution(segment, tick, usage_limit) {
+    when not segment_valid(segment) or tick < segment[6] or usage_limit <= 0 {
+        yield ["invalid", segment]
+    }
+    when segment[3] >= usage_limit {
+        yield ["saturated", segment]
+    }
+    make updated := [
+        segment[0], segment[1], segment[2], segment[3] + 1,
+        segment[4], segment[5], tick, segment[7]
+    ]
+    yield ["observed", updated]
+}
+
+export craft promotion_decision(segment, hot_threshold, backend_available, target_compatible) {
+    when not segment_valid(segment) or hot_threshold <= 0 {
+        yield "invalid-policy-or-segment"
+    }
+    when segment[4] == "quarantined" {
+        yield "deny-quarantined-segment"
+    }
+    when segment[4] == "native-verified" {
+        yield "retain-verified-native-tier"
+    }
+    when segment[4] == "native-candidate" {
+        yield "await-native-artifact-verification"
+    }
+    when not backend_available {
+        yield "retain-interpreted-no-native-backend"
+    }
+    when not target_compatible {
+        yield "deny-target-incompatible"
+    }
+    when segment[3] >= hot_threshold {
+        yield "request-native-candidate"
+    }
+    yield "retain-interpreted"
+}
+
+export craft native_artifact_admission(
+    segment, artifact_digest, signature_verified,
+    target_compatible, abi_compatible, backend_available, quiescent
+) {
+    when not segment_valid(segment) or segment[4] != "native-candidate" {
+        yield "deny-invalid-candidate"
+    }
+    when artifact_digest == "" or size(artifact_digest) > 96 {
+        yield "deny-invalid-artifact-digest"
+    }
+    when not backend_available {
+        yield "deny-backend-unavailable"
+    }
+    when not target_compatible or not abi_compatible {
+        yield "deny-target-or-abi-mismatch"
+    }
+    when not signature_verified {
+        yield "deny-unverified-artifact"
+    }
+    when not quiescent {
+        yield "defer-until-execution-fence"
+    }
+    yield "admit-verified-artifact-policy-only"
+}
+
+export craft demotion_decision(segment, cold_threshold, quiescent, execution_fence_acknowledged) {
+    when not segment_valid(segment) or cold_threshold < 0 {
+        yield "invalid-policy-or-segment"
+    }
+    when segment[4] != "native-verified" {
+        yield "no-verified-native-artifact"
+    }
+    when segment[3] > cold_threshold {
+        yield "retain-native-tier"
+    }
+    when not quiescent or not execution_fence_acknowledged {
+        yield "defer-until-execution-fence"
+    }
+    yield "request-demotion-after-execution-fence"
+}
+
+export craft integrity_decision(segment, artifact_verified) {
+    when not segment_valid(segment) {
+        yield "deny-invalid-segment"
+    }
+    when segment[4] == "quarantined" {
+        yield "remain-quarantined"
+    }
+    when segment[4] == "native-verified" and not artifact_verified {
+        yield "quarantine-native-artifact"
+    }
+    when not artifact_verified and segment[4] == "native-candidate" {
+        yield "reject-native-candidate"
+    }
+    yield "retain-current-tier"
+}

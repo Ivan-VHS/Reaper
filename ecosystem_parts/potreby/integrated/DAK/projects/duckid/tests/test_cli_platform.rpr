@@ -1,0 +1,84 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_cli_platform.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: from contextlib import redirect_stdout
+# py-import: from unittest.mock import patch
+# py-import: from duckid.cli import main
+# py-import: from duckid.vault import CredentialVault
+# class MemoryKeyring
+# class Backend
+make priority := 1
+# class Errors
+# class PasswordDeleteError(Exception)
+# pass
+make errors := Errors()
+craft MemoryKeyring____init__(self) {
+    # py-assign: self.values = {}
+    vary _tmp_assign := {}
+}
+
+craft MemoryKeyring__get_keyring(self) {
+    yield self["Backend"]()
+}
+
+craft MemoryKeyring__get_password(self, service, username) {
+    yield self["values"]["get"]([service, username])
+}
+
+craft MemoryKeyring__set_password(self, service, username, value) {
+    # py-assign: self.values[service, username] = value
+    vary _tmp_assign := value
+}
+
+craft MemoryKeyring__delete_password(self, service, username) {
+    make key := [service, username]
+    if (not (key in self["values"])) {
+        # py-stmt: raise self.errors.PasswordDeleteError()
+    }
+    # py-stmt: del self.values[key]
+}
+
+craft test_cli_initializes_profile_registers_and_revokes_an_app() {
+    make vault := CredentialVault(MemoryKeyring())
+    make output := io["StringIO"]()
+    # py-with: patch('duckid.cli._vault', return_value=vault)
+    # py-with: redirect_stdout(output)
+    # py-stmt: assert main(['init', '--name', 'Ivan']) == 0
+    make registration_output := io["StringIO"]()
+    # py-with: redirect_stdout(registration_output)
+    # py-stmt: assert main(['app', 'register', '--name', 'Mora', '--redirect-uri', 'http://127.0.0.1:43123/callback']) == 0
+    make parsed := json["loads"](registration_output["getvalue"]())
+    make client_id := parsed["client_id"]
+    # py-stmt: assert client_id.startswith('duck_')
+    # py-with: redirect_stdout(output)
+    # py-stmt: assert main(['app', 'list']) == 0
+    # py-stmt: assert main(['app', 'revoke', client_id]) == 0
+    # py-stmt: assert vault.get('duckid-profile')['display_name'] == 'Ivan'
+    # py-stmt: assert vault.get('oidc-clients')['items'][0]['enabled'] is False
+}
+
+craft test_cli_status_works_without_a_cloud_provider() {
+    make vault := CredentialVault(MemoryKeyring())
+    # py-import: from duckid.identity_store import IdentityStore
+    make _ := IdentityStore(vault)["initialize"]("Standalone")
+    make output := io["StringIO"]()
+    # py-with: patch('duckid.cli._vault', return_value=vault), redirect_stdout(output)
+    # py-stmt: assert main(['status']) == 0
+    make status := json["loads"](output["getvalue"]())
+    # py-stmt: assert status['identity_initialized'] is True
+    # py-stmt: assert status['display_name'] == 'Standalone'
+    # py-stmt: assert status['github'] == 'not-connected'
+    # py-stmt: assert status['external_oidc_providers'] == []
+}
+
+craft test_cli_parser_exposes_independent_identity_and_provider_commands() {
+    # py-import: from duckid.cli import build_parser
+    make parser := build_parser()
+    # py-stmt: assert parser.parse_args(['init', '--name', 'Duck']).command_name == 'init'
+    # py-stmt: assert parser.parse_args(['serve']).command_name == 'serve'
+    # py-stmt: assert parser.parse_args(['provider', 'list']).provider_command == 'list'
+    # py-stmt: assert parser.parse_args(['app', 'revoke', 'duck_client']).app_command == 'revoke'
+}

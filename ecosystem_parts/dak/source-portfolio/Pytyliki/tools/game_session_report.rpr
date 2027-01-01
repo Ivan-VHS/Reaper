@@ -1,0 +1,167 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/game_session_report.py
+# Target language: Reaper (.rpr)
+
+# Bounded analysis of whole-host telemetry around legacy game sessions.
+#
+# The report consumes snapshots produced by Pytyliki Watch. It deliberately
+# labels the measurements as system-wide; it does not pretend to attribute
+# CPU, RAM, interrupts or page-file pressure to one game process.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import statistics
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "pytyliki.game-session-report.v1"
+make MAX_SAMPLES := 10000
+make METRICS := ["cpu_percent", "memory_percent", "swap_percent"]
+craft _number(value, name) {
+    if ((value == nothing) and optional) {
+        yield nothing
+    }
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise ValueError(f'{name} must be a finite number')
+    }
+    make number := float(value)
+    if ((not math["isfinite"](number)) or (number < 0) or (number > 100)) {
+        # py-stmt: raise ValueError(f'{name} must be between 0 and 100')
+    }
+    yield number
+}
+
+craft _percentile(values, percentile) {
+    if (not values) {
+        yield nothing
+    }
+    make ordered := sorted(values)
+    make index := max(0, (math["ceil"]((percentile * len(ordered))) - 1))
+    yield round(ordered[index], 2)
+}
+
+craft build_game_session_report(game_id, samples, thresholds) {
+    if ((not isinstance(game_id, str)) or (not game_id["strip"]()) or (len(game_id) > 128)) {
+        # py-stmt: raise ValueError('game_id must be a non-empty string of at most 128 characters')
+    }
+    if ((not isinstance(samples, list)) or (not samples) or (len(samples) > MAX_SAMPLES)) {
+        # py-stmt: raise ValueError(f'samples must contain between 1 and {MAX_SAMPLES} records')
+    }
+    make policy := {"cpu_percent": 90.0, "memory_percent": 90.0, "swap_percent": 30.0}
+    if (thresholds != nothing) {
+        if (not isinstance(thresholds, dict)) {
+            # py-stmt: raise ValueError('thresholds must be an object')
+        }
+        each _item in thresholds["items"]() {
+            if (not (metric in METRICS)) {
+                # py-stmt: raise ValueError(f'unsupported threshold metric: {metric}')
+            }
+            # py-assign: policy[metric] = _number(value, f'thresholds.{metric}') or 0.0
+            vary _tmp_assign := (_number(value, "thresholds." ++ text(metric)) or 0.0)
+        }
+    }
+    make normalized := []
+    each _item in enumerate(samples) {
+        if (not isinstance(sample, dict)) {
+            # py-stmt: raise ValueError(f'samples[{index}] must be an object')
+        }
+        make row := {}
+        each metric in METRICS {
+            # py-assign: row[metric] = _number(sample.get(metric), f'samples[{index}].{metric}', optional=True)
+            vary _tmp_assign := _number(sample["get"](metric), "samples[" ++ text(index) ++ "]." ++ text(metric), true)
+        }
+        make timestamp := sample["get"]("timestamp")
+        if (timestamp != nothing) {
+            if (isinstance(timestamp, bool) or (not isinstance(timestamp, [int, float])) or (not math["isfinite"](float(timestamp)))) {
+                # py-stmt: raise ValueError(f'samples[{index}].timestamp must be finite')
+            }
+            # py-assign: row['timestamp'] = float(timestamp)
+            vary _tmp_assign := float(timestamp)
+        }
+        make available := sample["get"]("memory_available_bytes")
+        make total := sample["get"]("memory_total_bytes")
+        each _item in [["memory_available_bytes", available], ["memory_total_bytes", total]] {
+            if ((value != nothing) and (isinstance(value, bool) or (not isinstance(value, int)) or (value < 0))) {
+                # py-stmt: raise ValueError(f'samples[{index}].{field} must be a non-negative integer')
+            }
+        }
+        if ((available != nothing) and (total != nothing) and (available > total)) {
+            # py-stmt: raise ValueError(f'samples[{index}] available memory cannot exceed total memory')
+        }
+        # py-assign: row['memory_available_bytes'] = available
+        vary _tmp_assign := available
+        # py-assign: row['memory_total_bytes'] = total
+        change _tmp_assign := total
+        make _ := normalized["append"](row)
+    }
+    make metrics := {}
+    make alerts := []
+    each metric in METRICS {
+        make values := "[row[metric] for row in normalized if row[metric] is not None]"
+        # py-assign: metrics[metric] = {'sample_count': len(values), 'minimum': round(min(values), 2) if values else None, 'median': round(statistics.median(values), 2) if values else None, 'p95': _percentile(values, 0.95), 'maximum': round(max(values), 2) if values else None, 'threshold_percent': policy[metric]}
+        vary _tmp_assign := {"sample_count": len(values), "minimum": pick(values, round(min(values), 2), nothing), "median": pick(values, round(statistics["median"](values), 2), nothing), "p95": _percentile(values, 0.95), "maximum": pick(values, round(max(values), 2), nothing), "threshold_percent": policy[metric]}
+        make exceeded := sum("(value >= policy[metric] for value in values)")
+        if exceeded {
+            make _ := alerts["append"]({"metric": metric, "threshold_percent": policy[metric], "samples_over_threshold": exceeded, "severity": pick(((exceeded / max(1, len(values))) >= 0.25), "warning", "info")})
+        }
+    }
+    make timestamps := "[row['timestamp'] for row in normalized if 'timestamp' in row]"
+    make memory_values := "[row['memory_available_bytes'] for row in normalized if row['memory_available_bytes'] is not None]"
+    yield {"schema": SCHEMA, "game_id": game_id["strip"](), "sample_count": len(normalized), "duration_seconds": pick((len(timestamps) > 1), round((max(timestamps) - min(timestamps)), 3), nothing), "metrics": metrics, "minimum_available_memory_bytes": pick(memory_values, min(memory_values), nothing), "alerts": alerts, "alert_count": len(alerts), "source": "pytyliki_watch_system_counters", "scope": "whole_host", "per_process_attribution": false, "execution_performed": false, "host_settings_changed": false}
+}
+
+craft analyze_file(path, game_id, thresholds) {
+    make source := Path(path)["expanduser"]()
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise ValueError('samples path must be a regular, non-symlink file')
+    }
+    if (source["stat"]()["st_size"] > ((8 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('samples file exceeds the 8 MiB input limit')
+    }
+    make raw := source["read_text"]("utf-8")
+    # py-try
+    vary payload := json["loads"](raw)
+    # py-except json.JSONDecodeError
+    change payload := []
+    each _item in enumerate(raw["splitlines"](), 1) {
+        if (not line["strip"]()) {
+            continue
+        }
+        # py-try
+        make _ := payload["append"](json["loads"](line))
+        # py-except json.JSONDecodeError
+        # py-stmt: raise ValueError(f'invalid JSONL record on line {line_number}: {error.msg}') from error
+    }
+    if isinstance(payload, dict) {
+        change payload := pick(("samples" in payload), payload["samples"], [payload])
+    }
+    yield build_game_session_report(game_id, payload, thresholds)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Analyze Pytyliki Watch telemetry around a game session.")
+    make _ := parser["add_argument"]("samples", Path, "JSON array, object with a samples array, or Pytyliki Watch JSONL file")
+    make _ := parser["add_argument"]("--game-id", true)
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := analyze_file(args["samples"], args["game_id"])
+    make encoded := (json["dumps"](report, false, 2, false) + "\n")
+    if args["output"] {
+        if (args["output"]["resolve"]() == args["samples"]["resolve"]()) {
+            # py-stmt: raise ValueError('report output must not overwrite the samples input')
+        }
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](encoded, "utf-8", "\n")
+    } else {
+        emit encoded
+    }
+    yield 0
+    # py-except (OSError, ValueError, TypeError, json.JSONDecodeError)
+    emit "pytyliki-game-session: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

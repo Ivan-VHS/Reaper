@@ -1,0 +1,22 @@
+import "../core/limits.rpr" as limits
+
+# Queue entry: [request_id, priority, submitted_frame, status].
+export craft queue_entry_valid(entry) {
+    when kind(entry) != "list" or size(entry) != 4 { yield false }
+    when kind(entry[0]) != "text" or kind(entry[1]) != "number" or kind(entry[2]) != "number" or kind(entry[3]) != "text" { yield false }
+    when entry[1] < 0 or entry[1] > 100 or entry[2] < 0 { yield false }
+    when entry[3] != "queued" and entry[3] != "running" and entry[3] != "complete" and entry[3] != "failed" and entry[3] != "cancelled" { yield false }
+    yield true
+}
+
+export craft queue_valid(entries) {
+    when kind(entries) != "list" or len(entries) > limits.max_render_queue() { yield false }
+    each entry in entries {
+        when not queue_entry_valid(entry) { yield false }
+    }
+    yield true
+}
+
+export craft queue_dispatch_state() {
+    yield ["provider-required", "The Reaper module validates queue state; a worker host performs inference."]
+}

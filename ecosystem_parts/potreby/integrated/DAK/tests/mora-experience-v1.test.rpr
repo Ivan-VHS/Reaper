@@ -1,0 +1,90 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-experience-v1.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import vm from "node:vm";
+
+make read := path => readFileSync(new URL(path, import.meta.url), "utf8")
+make contractSource := read("../desktop/experience-contract.js")
+make shellSource := read("../desktop/shell-ux.js")
+make appSource := read("../desktop/app.js")
+make html := read("../desktop/index.html")
+make css := read("../desktop/shell-ux.css")
+
+craft loadContract() {
+  make context := {}
+  # mjs: context.window = context;
+  # mjs: context.globalThis = context;
+  # mjs: vm.runInNewContext(contractSource, context, { filename: "desktop/experience-contract.js" });
+  yield context.DAKExperienceContract
+}
+
+# mjs: test("experience preference script and shell entry points parse", () => {
+  # mjs: assert.doesNotThrow(() => new vm.Script(shellSource, { filename: "desktop/shell-ux.js" }));
+  # mjs: assert.doesNotThrow(() => new vm.Script(appSource, { filename: "desktop/app.js" }));
+# mjs: });
+
+# mjs: test("scheduled theme follows local day and night boundaries", () => {
+  make contract := loadContract()
+  make schedule := { theme: "auto", dayStart: "07:00", nightStart: "19:00" }
+  # mjs: assert.equal(contract.themeFor(schedule, new Date(2026, 0, 1, 12, 0)), "light");
+  # mjs: assert.equal(contract.themeFor(schedule, new Date(2026, 0, 1, 20, 0)), "dark");
+  # mjs: assert.equal(contract.themeFor({ theme: "light" }, new Date(2026, 0, 1, 23, 0)), "light");
+# mjs: });
+
+# mjs: test("scheduled theme supports a daytime window that crosses midnight", () => {
+  make contract := loadContract()
+  make schedule := { theme: "auto", dayStart: "20:00", nightStart: "06:00" }
+  # mjs: assert.equal(contract.themeFor(schedule, new Date(2026, 0, 1, 22, 0)), "light");
+  # mjs: assert.equal(contract.themeFor(schedule, new Date(2026, 0, 1, 12, 0)), "dark");
+# mjs: });
+
+# mjs: test("preference normalization rejects invalid values and bounds persisted state", () => {
+  make contract := loadContract()
+  make state := contract.normalizePreferences({
+    # mjs: version: 1,
+    # mjs: theme: "neon",
+    # mjs: dayStart: "29:90",
+    # mjs: zoom: 99,
+    # mjs: layout: "infinite",
+    # mjs: density: "giant",
+    # mjs: pinned: ["Reaper", "Reaper", "", 7, "x".repeat(81), "Pytyliki"]
+  # mjs: });
+  # mjs: assert.equal(state.version, 2);
+  # mjs: assert.equal(state.theme, "dark");
+  # mjs: assert.equal(state.dayStart, "07:00");
+  # mjs: assert.equal(state.zoom, 1.4);
+  # mjs: assert.equal(state.layout, "bento");
+  # mjs: assert.equal(state.density, "comfortable");
+  # mjs: assert.deepEqual(Array.from(state.pinned), ["Reaper", "Pytyliki"]);
+# mjs: });
+
+# mjs: test("workspace profiles select usable layout and density combinations", () => {
+  make contract := loadContract()
+  # mjs: assert.deepEqual(
+    # mjs: JSON.parse(JSON.stringify(contract.profilePreset("code"))),
+    # mjs: { layout: "table", density: "compact", theme: "dark", reducedMotion: true }
+  # mjs: );
+  # mjs: assert.equal(contract.profilePreset("presentation").highContrast, true);
+  # mjs: assert.deepEqual(
+    # mjs: JSON.parse(JSON.stringify(contract.profilePreset("unknown"))),
+    # mjs: { layout: "bento", density: "comfortable" }
+  # mjs: );
+# mjs: });
+
+# mjs: test("Mora shell loads contract before the UX adapter and persists preference features", () => {
+  make appAt := html.indexOf('src="app.js"')
+  make contractAt := html.indexOf('src="experience-contract.js"')
+  make uxAt := html.indexOf('src="shell-ux.js"')
+  # mjs: assert.ok(appAt >= 0 && appAt < contractAt && contractAt < uxAt);
+  # mjs: for (const value of ['data-layout', 'data-density', 'data-focus-mode', 'data-high-contrast']) {
+    # mjs: assert.ok(shellSource.includes(value), "missing state attribute " + value);
+  }
+  # mjs: for (const layout of ['bento', 'feed', 'kanban', 'table']) {
+    # mjs: assert.ok(css.includes('data-layout="' + layout + '"'), "missing layout style " + layout);
+  }
+  # mjs: assert.match(shellSource, /dak\.mora\.preferences\.v2/);
+  # mjs: assert.match(shellSource, /Ctrl K/);
+# mjs: });

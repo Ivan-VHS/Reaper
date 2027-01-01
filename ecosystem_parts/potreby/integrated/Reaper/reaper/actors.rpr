@@ -1,0 +1,161 @@
+# Converted from Python: integrated/Reaper/reaper/actors.py
+# Target language: Reaper (.rpr)
+
+# Deterministic mailbox actors with integrity-checked, JSON-safe snapshots.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from collections.abc import Callable
+# py-import: from typing import Any
+# class ActorError(RuntimeError)
+# Base class for actor lifecycle and message errors.
+# class ActorHibernatedError(ActorError)
+# Raised when messages are sent to or state is read from a hibernated actor.
+craft _canonical_json(value) {
+    # py-try
+    make text := json["dumps"](value, false, false, true, [",", ":"])
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ValueError(f'actor state and messages must be JSON-compatible: {error}') from error
+    yield text["encode"]("utf-8")
+}
+
+craft _clone_json(value) {
+    yield json["loads"](_canonical_json(value)["decode"]("utf-8"))
+}
+
+# class SovereignUnit
+# Single-threaded actor with a bounded FIFO mailbox and durable state snapshot.
+#
+#     Handlers should be deterministic and avoid external side effects: state changes
+#     are committed only after the handler returns a JSON-compatible next state.
+#
+make SNAPSHOT_VERSION := 1
+craft SovereignUnit____init__(self, unit_id, state, handler) {
+    if ((not isinstance(unit_id, str)) or (not unit_id["strip"]())) {
+        # py-stmt: raise ValueError('unit_id must be a non-empty string')
+    }
+    if (not callable(handler)) {
+        # py-stmt: raise TypeError('handler must be callable')
+    }
+    if (isinstance(max_mailbox, bool) or (not isinstance(max_mailbox, int)) or (max_mailbox < 1)) {
+        # py-stmt: raise ValueError('max_mailbox must be a positive integer')
+    }
+    # py-assign: self.unit_id = unit_id
+    vary _tmp_assign := unit_id
+    # py-assign: self.handler = handler
+    change _tmp_assign := handler
+    # py-assign: self.max_mailbox = max_mailbox
+    change _tmp_assign := max_mailbox
+    # py-assign: self._state = _clone_json(state)
+    change _tmp_assign := _clone_json(state)
+    # py-ann: self._mailbox: list[Any] = []
+    # py-assign: self._hibernated = False
+    change _tmp_assign := false
+}
+
+# @property
+craft SovereignUnit__state(self) {
+    make _ := self["_ensure_awake"]()
+    yield _clone_json(self["_state"])
+}
+
+# @property
+craft SovereignUnit__mailbox_size(self) {
+    yield len(self["_mailbox"])
+}
+
+# @property
+craft SovereignUnit__hibernated(self) {
+    yield self["_hibernated"]
+}
+
+craft SovereignUnit__send(self, message) {
+    make _ := self["_ensure_awake"]()
+    if (len(self["_mailbox"]) >= self["max_mailbox"]) {
+        # py-stmt: raise ActorError(f'mailbox limit ({self.max_mailbox}) exceeded')
+    }
+    make _ := self["_mailbox"]["append"](_clone_json(message))
+}
+
+craft SovereignUnit__drain(self) {
+    make _ := self["_ensure_awake"]()
+    if ((max_messages != nothing) and (isinstance(max_messages, bool) or (not isinstance(max_messages, int)) or (max_messages < 1))) {
+        # py-stmt: raise ValueError('max_messages must be a positive integer')
+    }
+    vary processed := 0
+    while (self["_mailbox"] and ((max_messages == nothing) or (processed < max_messages))) {
+        make message := self["_mailbox"][0]
+        make working_state := _clone_json(self["_state"])
+        make working_message := _clone_json(message)
+        make next_state := self["handler"](working_state, working_message)
+        make committed_state := _clone_json(next_state)
+        # py-assign: self._state = committed_state
+        vary _tmp_assign := committed_state
+        # py-stmt: del self._mailbox[0]
+        change processed := (processed + 1)
+    }
+    yield processed
+}
+
+craft SovereignUnit__hibernate(self) {
+    make _ := self["_ensure_awake"]()
+    make payload := {"version": self["SNAPSHOT_VERSION"], "unit_id": self["unit_id"], "state": self["_state"], "mailbox": self["_mailbox"]}
+    make digest := hashlib["sha256"](_canonical_json(payload))["hexdigest"]()
+    make snapshot := _canonical_json({"payload": payload, "sha256": digest})
+    # py-assign: self._state = None
+    vary _tmp_assign := nothing
+    # py-assign: self._mailbox = []
+    change _tmp_assign := []
+    # py-assign: self._hibernated = True
+    change _tmp_assign := true
+    yield snapshot
+}
+
+craft SovereignUnit__wake(self, snapshot) {
+    if (not self["_hibernated"]) {
+        # py-stmt: raise ActorError('actor must be hibernated before wake')
+    }
+    if (not isinstance(snapshot, bytes)) {
+        # py-stmt: raise TypeError('snapshot must be bytes')
+    }
+    # py-try
+    make envelope := json["loads"](snapshot["decode"]("utf-8"))
+    if (not isinstance(envelope, dict)) {
+        # py-stmt: raise TypeError('snapshot envelope must be an object')
+    }
+    make payload := envelope["payload"]
+    make supplied_digest := envelope["sha256"]
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise TypeError('snapshot payload must be an object')
+    }
+    # py-except (UnicodeError, json.JSONDecodeError, KeyError, TypeError)
+    # py-stmt: raise ActorError('snapshot is malformed') from error
+    make expected_digest := hashlib["sha256"](_canonical_json(payload))["hexdigest"]()
+    if ((not isinstance(supplied_digest, str)) or (supplied_digest != expected_digest)) {
+        # py-stmt: raise ActorError('snapshot integrity check failed')
+    }
+    if (payload["get"]("version") != self["SNAPSHOT_VERSION"]) {
+        # py-stmt: raise ActorError('unsupported snapshot version')
+    }
+    if (payload["get"]("unit_id") != self["unit_id"]) {
+        # py-stmt: raise ActorError('snapshot belongs to a different actor')
+    }
+    make mailbox := payload["get"]("mailbox")
+    if ((not isinstance(mailbox, list)) or (len(mailbox) > self["max_mailbox"])) {
+        # py-stmt: raise ActorError('snapshot mailbox is invalid or exceeds configured limit')
+    }
+    make restored_state := _clone_json(payload["get"]("state"))
+    make restored_mailbox := _clone_json(mailbox)
+    # py-assign: self._state = restored_state
+    vary _tmp_assign := restored_state
+    # py-assign: self._mailbox = restored_mailbox
+    change _tmp_assign := restored_mailbox
+    # py-assign: self._hibernated = False
+    change _tmp_assign := false
+}
+
+craft SovereignUnit___ensure_awake(self) {
+    if self["_hibernated"] {
+        # py-stmt: raise ActorHibernatedError(f"actor '{self.unit_id}' is hibernated")
+    }
+}

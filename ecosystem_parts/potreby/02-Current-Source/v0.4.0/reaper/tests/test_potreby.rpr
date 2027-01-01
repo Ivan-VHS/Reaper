@@ -1,0 +1,86 @@
+# POTREBY acceptance tests — execute with the Reaper v1 reference runtime.
+
+import "../source/potreby_data.rpr" as data
+import "../source/potreby_engine.rpr" as engine
+import "../source/potreby_ai.rpr" as ai
+import "../source/potreby_arcade.rpr" as arcade
+
+make roster := data["fighter_definitions"]()
+make stages := data["stage_definitions"]()
+make levels := data["arcade_levels"]()
+assert((roster :: size()) == 14, "Potreby roster must contain fourteen named fighters")
+assert(roster[0][0] == 1 and roster[0][1] == "Иван", "fighter one must be Ivan")
+assert(roster[1][0] == 2 and roster[1][1] == "Мора", "fighter two must be Mora")
+assert(roster[0][2] == "ivan" and roster[1][2] == "mora", "fighter IDs and archetypes must remain stable")
+assert((stages :: size()) == 9, "stage catalog must contain nine arenas")
+assert((levels :: size()) == 9, "arcade route must contain nine levels")
+
+make world := engine["make_world"](1, 2, 1)
+assert(world[0][5] == 1000, "Ivan HP must come from his fighter definition")
+assert(world[1][5] == 960, "Mora HP must come from her fighter definition")
+assert(world[3] == 5940, "round clock must start at 99 seconds at 60 Hz")
+
+# Movement is deterministic and clamped to the arena bounds.
+make moved := engine["step_world"](world, [1, false, 0], [0, false, 0])
+assert(moved[0][3] > world[0][3], "right input must move the first fighter right")
+
+# Light attack: set a legal close-range spacing, start once, then advance through startup.
+make close := engine["place_world"](world, 400, 460)
+vary attack := engine["step_world"](close, [0, false, 1], [0, false, 0])
+vary attack_tick := 0
+loop while attack_tick < 5 {
+    change attack := engine["step_world"](attack, [0, false, 0], [0, false, 0])
+    change attack_tick := attack_tick + 1
+}
+assert(attack[1][5] < close[1][5], "jab must damage a close unguarded opponent")
+assert(attack[6] > 0, "successful hit must produce hitstop")
+
+# Guard should convert a clean hit into blockstun and reduce chip damage.
+make guarded := engine["place_world"](world, 400, 460)
+vary block_start := engine["step_world"](guarded, [0, false, 1], [0, true, 0])
+vary block_tick := 0
+loop while block_tick < 5 {
+    change block_start := engine["step_world"](block_start, [0, false, 0], [0, true, 0])
+    change block_tick := block_tick + 1
+}
+assert(block_start[1][5] < guarded[1][5], "block should take chip damage")
+assert(block_start[1][8] == "blockstun", "guarded hit must enter blockstun")
+assert(block_start[0][5] < guarded[0][5], "Mora's guard must reflect chip damage to the attacker")
+
+# CPU must return a valid three-field input packet.
+make cpu_packet := ai["choose_cpu_input"](world[1], world[0], 2)
+assert((cpu_packet :: size()) == 3, "CPU input packet must contain axis, guard, button")
+assert(cpu_packet[0] >= -1 and cpu_packet[0] <= 1, "CPU direction must be normalized")
+assert(cpu_packet[2] >= 0 and cpu_packet[2] <= 3, "CPU button must be in the supported range")
+
+# Arcade launch must select the first route node and the correct stage/opponent.
+make first_level := arcade["launch_arcade_level"](1, 1)
+assert(first_level[1][0] == 1, "first arcade node must be level one")
+assert(first_level[1][1] == 1, "first arcade node must use stage one")
+assert(first_level[0][1][0] == 2, "Ivan's first arcade rival must be Mora")
+make mora_campaign := arcade["launch_arcade_level"](2, 1)
+assert(mora_campaign[0][0][0] == 2, "Mora campaign must keep Mora as player one")
+assert(mora_campaign[0][1][0] == 3, "Mora's first arcade rival must be the next roster entry")
+
+# Each fighter has a separately authored special move.
+make ivan_special := data["move_definition"]("ivan", 3)
+make mora_special := data["move_definition"]("mora", 3)
+assert(ivan_special[1] == "Жёлтая линия", "Ivan special must be Yellow Line")
+assert(mora_special[1] == "Фиолетовый сдвиг", "Mora special must be Violet Shift")
+assert(ivan_special[8] != mora_special[8], "fighter specials must have distinct spacing")
+assert(mora_special[10] == 46, "Mora special must use her meter budget")
+assert(ivan_special[10] == 42, "Ivan special must use his meter budget")
+
+# Every expanded roster entry must resolve into a fighter and have a named special.
+make fighter_id := 1
+loop while fighter_id <= 14 {
+    make definition := data["fighter_definition"](fighter_id)
+    assert((definition :: size()) == 10, "every roster ID must resolve")
+    make stats := data["fighter_stats"](definition[2])
+    assert((stats :: size()) == 6 and stats[0] > 0, "every fighter must have valid combat stats")
+    make special := data["move_definition"](definition[2], 3)
+    assert(special[0] == 3 and special[1] != "Signature Strike", "every fighter must have an authored signature")
+    change fighter_id := fighter_id + 1
+}
+
+emit "POTREBY_14_FIGHTER_REAPER_TESTS: PASS"

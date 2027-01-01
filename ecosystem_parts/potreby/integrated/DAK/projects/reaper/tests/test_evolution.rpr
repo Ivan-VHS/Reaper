@@ -1,0 +1,63 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_evolution.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.evolution import EvolutionEngine
+# class EvolutionEngineTests(unittest.TestCase)
+craft EvolutionEngineTests__make_project(self, source) {
+    make directory := Path(tempfile["mkdtemp"]())
+    make package := (directory / "reaper")
+    make _ := package["mkdir"]()
+    make _ := (package / "__init__.py")["write_text"]("", "utf-8")
+    make _ := (package / "sample.py")["write_text"](source, "utf-8")
+    make _ := (directory / "tests")["mkdir"]()
+    make _ := ((directory / "tests") / "__init__.py")["write_text"]("", "utf-8")
+    if include_test {
+        make _ := ((directory / "tests") / "test_smoke.py")["write_text"]("import unittest\n\nclass SmokeTests(unittest.TestCase):\n    def test_smoke(self):\n        self.assertEqual(1 + 1, 2)\n", "utf-8")
+    }
+    yield directory
+}
+
+craft EvolutionEngineTests__test_syntax_check_and_report_are_machine_readable(self) {
+    make root := self["make_project"]()
+    make report := EvolutionEngine(root)["run"]()
+    make _ := self["assertTrue"](report["passed"])
+    make _ := self["assertIn"]("\"passed\": true", report["to_json"]())
+    make _ := self["assertEqual"](report["iterations"], 1)
+}
+
+craft EvolutionEngineTests__test_empty_test_suite_fails_closed(self) {
+    make root := self["make_project"](false)
+    make report := EvolutionEngine(root)["run"]()
+    make _ := self["assertFalse"](report["passed"])
+    make _ := self["assertIn"]("zero tests", report["checks"][1]["summary"])
+}
+
+craft EvolutionEngineTests__test_syntax_error_fails_closed_without_running_tests(self) {
+    make root := self["make_project"]("def broken(:\n")
+    make report := EvolutionEngine(root)["run"]()
+    make _ := self["assertFalse"](report["passed"])
+    make _ := self["assertEqual"](len(report["checks"]), 1)
+    make _ := self["assertIn"]("python-syntax", report["checks"][0]["name"])
+}
+
+craft EvolutionEngineTests__test_iteration_budget_is_bounded(self) {
+    make root := self["make_project"]()
+    # py-with: self.assertRaises(ValueError)
+    make _ := EvolutionEngine(root)["run"](0)
+    # py-with: self.assertRaises(ValueError)
+    make _ := EvolutionEngine(root)["run"](21)
+}
+
+craft EvolutionEngineTests__test_missing_module_test_is_reported_as_proposal(self) {
+    make root := self["make_project"]()
+    make report := EvolutionEngine(root)["run"]()
+    make _ := self["assertTrue"](any("('sample.py' in item for item in report.proposals)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,63 @@
+# Minimal DIND anime-short setup using only Reaper application logic.
+import "../../src/ai_video_v4/dind_main.rpr" as dind
+
+make project := {
+    "project_id": "anime-short-001",
+    "title": "Rain Over Kanda",
+    "kind": "anime",
+    "style_id": "anime",
+    "global_look": "late-night Tokyo, wet rooftops, cool blue shadows and restrained amber highlights",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "duration_seconds": 4,
+    "color_space": "ACEScg",
+    "hdr": false,
+    "seed": 271828
+}
+
+make shot := {
+    "id": "rooftop-001",
+    "prompt": "A young courier pauses on a rain-soaked rooftop and looks toward the distant train line",
+    "duration_seconds": 4,
+    "style_id": "anime",
+    "seed": 271828,
+    "camera_id": "dolly_in",
+    "lighting": "blue night ambience, warm station lights in the distance",
+    "composition": "wide establishing shot that slowly resolves into a medium shot",
+    "motion": "wind moves hair and jacket, subtle breathing, rain falls consistently",
+    "lens_profile": "helios_44_2",
+    "negative_prompt": "no outfit changes, no additional people in foreground",
+    "character_lock": "courier-v1: short dark hair, mustard rain jacket, canvas shoulder bag",
+    "reference_images": ["character_sheet://courier-v1", "location_sheet://kanda-rooftop-v1"],
+    "guidance": 6.0,
+    "keyframes": [[0, "wide_hold"], [48, "head_turn"], [95, "medium_hold"]],
+    "inbetween_mode": "model_temporal_with_optical_flow_review",
+    "timing_curve": "smoothstep",
+    "exposure_mode": "on_twos",
+    "model_id": "select-in-host-workflow",
+    "sampler": "provider_default",
+    "steps": 28,
+    "denoise": 0.72,
+    "simulate_cloth": true,
+    "simulate_hair": true,
+    "simulate_particles": true,
+    "simulate_fluid": false,
+    "simulate_destruction": false
+}
+
+make provider := {
+    "provider_id": "comfyui.local.server.v1",
+    "capabilities": ["text_to_video", "image_to_video", "reference_images", "temporal_consistency"],
+    "max_frames_per_job": 48
+}
+
+make workflow := {
+    "workflow_id": "your-exported-comfyui-api-workflow",
+    "format": "comfyui_api_prompt_graph",
+    "workflow_payload": {}
+}
+
+make plan := dind["prepare_video_generation"](project, [shot], provider, workflow)
+emit "DIND status: " ++ plan[0]
+emit plan[1]

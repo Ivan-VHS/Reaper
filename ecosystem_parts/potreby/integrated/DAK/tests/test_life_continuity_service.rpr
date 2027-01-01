@@ -1,0 +1,111 @@
+# Converted from Python: integrated/DAK/tests/test_life_continuity_service.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak.life_continuity import LifeContinuityService, LifeContinuityError
+# class LifeContinuityServiceTests(unittest.TestCase)
+craft LifeContinuityServiceTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.service = LifeContinuityService(Path(self.temp.name) / 'lco')
+    change _tmp_assign := LifeContinuityService((Path(self["temp"]["name"]) / "lco"))
+}
+
+craft LifeContinuityServiceTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft LifeContinuityServiceTests__observation(self) {
+    make record := {"schema_version": "lco-observation.v1", "observation_id": "obs-001", "observed_at": "2026-12-05T09:00:00Z", "domain": "water", "source": {"source_id": "sensor-1", "source_type": "sensor", "method": "calibrated probe"}, "metric": {"name": "conductivity", "unit": "uS/cm", "subject_class": "water_sample"}, "measurement": {"value": 210.5, "kind": "measured"}, "quality": {"status": "valid", "flags": []}, "provenance": {"recorded_by": "operator-1", "input_record_ids": [], "model_version": "lco-v1"}, "location": {"region": "Dnipropetrovsk region"}}
+    make _ := record["update"](changes)
+    yield record
+}
+
+craft LifeContinuityServiceTests__sasv(self) {
+    make assays := [{"assay_id": "ph", "analyte": "pH", "value": 7.0, "unit": "pH", "observed_at": "2026-12-05T09:00:00Z", "method": "validated electrode method", "aliquot_id": "aliquot-1", "calibration": {"calibration_id": "cal-1", "status": "valid"}, "quality": "valid"}, {"assay_id": "conductivity", "analyte": "conductivity", "value": 210, "unit": "uS/cm", "observed_at": "2026-12-05T09:00:00Z", "method": "conductivity method", "aliquot_id": "aliquot-1", "calibration": {"calibration_id": "cal-2", "status": "valid"}, "quality": "valid"}]
+    make args := {"sample_id": "sample-001", "sample_origin": "environmental_water", "collected_at": "2026-12-05T08:00:00Z", "received_at": "2026-12-05T08:05:00Z", "assays": assays, "required_assay_ids": ["ph", "conductivity"], "criteria": {"ph": {"unit": "pH", "minimum": 6.5, "maximum": 8.5}, "conductivity": {"unit": "uS/cm", "minimum": 0, "maximum": 500}}, "recorded_by": "lab-1"}
+    make _ := args["update"](changes)
+    yield args
+}
+
+craft LifeContinuityServiceTests__test_observation_persists_hash_and_dashboard_summary(self) {
+    make saved := self["service"]["record_observation"](self["observation"]())
+    make _ := self["assertEqual"](len(saved["content_sha256"]), 64)
+    make loaded := self["service"]["get_observation"]("obs-001")
+    make _ := self["assertEqual"](loaded["observation"]["measurement"]["value"], 210.5)
+    make _ := self["assertEqual"](self["service"]["dashboard_summary"]()["observations_by_domain"][0]["domain"], "water")
+}
+
+craft LifeContinuityServiceTests__test_observation_rejects_precise_location_and_nonfinite_values(self) {
+    vary record := self["observation"]()
+    # py-assign: record['location'] = {'latitude': 48.4, 'longitude': 35.0}
+    vary _tmp_assign := {"latitude": 48.4, "longitude": 35.0}
+    # py-with: self.assertRaisesRegex(LifeContinuityError, 'coordinates')
+    make _ := self["service"]["record_observation"](record)
+    change record := self["observation"]("obs-002")
+    # py-assign: record['measurement']['value'] = float('nan')
+    change _tmp_assign := float("nan")
+    # py-with: self.assertRaises(LifeContinuityError)
+    make _ := self["service"]["record_observation"](record)
+}
+
+craft LifeContinuityServiceTests__test_duplicate_and_unknown_observation_fields_fail_closed(self) {
+    make _ := self["service"]["record_observation"](self["observation"]())
+    # py-with: self.assertRaises(LifeContinuityError)
+    make _ := self["service"]["record_observation"](self["observation"]())
+    make record := self["observation"]("obs-002")
+    # py-assign: record['patient_id'] = 'private'
+    vary _tmp_assign := "private"
+    # py-with: self.assertRaises(LifeContinuityError)
+    make _ := self["service"]["record_observation"](record)
+}
+
+craft LifeContinuityServiceTests__test_sasv_fails_when_value_outside_explicit_protocol_criteria(self) {
+    make args := self["sasv"]()
+    # py-assign: args['assays'][0]['value'] = 9.5
+    vary _tmp_assign := 9.5
+    make result := self["service"]["assess_sasv"]()
+    make _ := self["assertEqual"](result["verdict"]["status"], "FAIL")
+    make _ := self["assertIn"]("value_outside_protocol_range:ph", result["verdict"]["reason_codes"])
+}
+
+craft LifeContinuityServiceTests__test_sasv_indeterminate_for_missing_calibration_or_skew(self) {
+    make args := self["sasv"]()
+    # py-assign: args['assays'][0]['calibration']['status'] = 'unknown'
+    vary _tmp_assign := "unknown"
+    # py-assign: args['max_observed_skew_ms'] = 100
+    change _tmp_assign := 100
+    make result := self["service"]["assess_sasv"](5)
+    make _ := self["assertEqual"](result["verdict"]["status"], "INDETERMINATE")
+    make _ := self["assertIn"]("calibration_unverified:ph", result["verdict"]["reason_codes"])
+    make _ := self["assertIn"]("clock_skew_exceeds_tolerance", result["verdict"]["reason_codes"])
+}
+
+craft LifeContinuityServiceTests__test_sasv_is_indeterminate_without_shared_aliquot_identity(self) {
+    make args := self["sasv"]()
+    # py-assign: args['assays'][1]['aliquot_id'] = 'aliquot-2'
+    vary _tmp_assign := "aliquot-2"
+    make result := self["service"]["assess_sasv"]()
+    make _ := self["assertEqual"](result["verdict"]["status"], "INDETERMINATE")
+    make _ := self["assertIn"]("assays_not_from_same_aliquot", result["verdict"]["reason_codes"])
+}
+
+craft LifeContinuityServiceTests__test_sasv_refuses_human_subject_sample_origin(self) {
+    # py-with: self.assertRaises(LifeContinuityError)
+    make _ := self["service"]["assess_sasv"]()
+}
+
+craft LifeContinuityServiceTests__test_event_chain_detects_tampering(self) {
+    make _ := self["service"]["record_observation"](self["observation"]())
+    make _ := self["assertTrue"](self["service"]["verify_audit_chain"]()["valid"])
+    # py-with: self.service._connect()
+    make _ := db["execute"]("UPDATE audit_events SET payload_json='{}' WHERE sequence=1")
+    make _ := self["assertFalse"](self["service"]["verify_audit_chain"]()["valid"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

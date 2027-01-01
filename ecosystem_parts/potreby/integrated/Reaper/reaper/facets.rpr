@@ -1,0 +1,246 @@
+# Converted from Python: integrated/Reaper/reaper/facets.py
+# Target language: Reaper (.rpr)
+
+# One entry point for Reaper's many language facets.
+#
+# Native Reaper surfaces are spelling/selection profiles over one parser and
+# semantic core. Foreign paradigms are deliberately labelled isolated adapters;
+# polyglot files compose those adapters through explicit, ordered blocks.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from .errors import ReaperError
+# py-import: from .multisyntax import MultiSyntaxError, list_syntaxes, run_polyglot, run_source as run_frontend, validate_polyglot, validate_source as validate_frontend
+# py-import: from .parser import parse
+# py-import: from .syntax_profiles import SyntaxProfileError, available_syntax_profiles, resolve_syntax_profile
+# class FacetError(ValueError)
+# An unknown or invalid Reaper facet selection.
+# class FacetSpec
+# py-ann: facet_id: str
+# py-ann: kind: str
+# py-ann: paradigm: str
+# py-ann: description: str
+# py-ann: extensions: tuple[str, ...]
+# py-ann: status: str
+# py-ann: semantic_contract: str
+make profile_id := nothing
+make frontend_id := nothing
+make version := nothing
+make locale := nothing
+craft FacetSpec__to_dict(self) {
+    yield asdict(self)
+}
+
+make _NATIVE_PARADIGMS := {"reaper": "structured / flow-first", "reaper-flow": "flow-oriented / compositional", "classic": "imperative / familiar aliases", "most-ru": "Russian-localized / structured", "most-uk": "Ukrainian-localized / structured", "ka": "Ukrainian-first / structured"}
+make _NATIVE_DESCRIPTIONS := {"reaper": "Canonical Reaper source surface. The reference language and semantic authority.", "reaper-flow": "Flow-first source selection over the canonical Reaper grammar and runtime.", "classic": "Familiar let/var/set/fn/return/print spellings mapped to canonical Reaper constructs.", "most-ru": "Russian MOST keyword aliases mapped exactly to canonical Reaper tokens.", "most-uk": "Ukrainian MOST keyword aliases mapped exactly to canonical Reaper tokens.", "ka": "Ukrainian-first Reaper source profile with exact aliases and canonical semantics."}
+make _ALIASES := {"native": "reaper", "canonical": "reaper", "standard": "reaper", "core": "reaper", "flow": "reaper-flow", "flow-first": "reaper-flow", "imperative": "classic", "traditional": "classic", "russian": "most-ru", "most-russian": "most-ru", "ukrainian-most": "most-uk", "ukrainian": "ka", "ua": "ka", "code-uk": "ka", "dataflow": "pipeline", "stack": "forth", "stack-machine": "forth", "befunge": "befunge93"}
+make _POLYGLOT := FacetSpec("polyglot", "composition", "multi-frontend / explicit composition", "A source-ordered sequence of explicitly tagged, isolated frontend blocks.", [".polyglot"], "implemented", "ordered-isolated-adapters")
+craft _build_registry() {
+    make registry := {}
+    make extensions := {}
+    each profile in available_syntax_profiles() {
+        make profile_id := profile["profile_id"]
+        vary spec := FacetSpec(profile_id, "native-surface", _NATIVE_PARADIGMS["get"](profile_id, "canonical Reaper surface"), _NATIVE_DESCRIPTIONS["get"](profile_id, profile["description"]), tuple(profile["extensions"]), pick(profile["experimental"], "experimental", "implemented"), "reaper-canonical-core", profile_id, profile["version"], profile["locale"])
+        # py-assign: registry[spec.facet_id] = spec
+        vary _tmp_assign := spec
+        each extension in spec["extensions"] {
+            vary previous := extensions["get"](extension)
+            if (previous and (previous != spec["facet_id"])) {
+                # py-stmt: raise RuntimeError(f'facet extension collision: {extension}')
+            }
+            # py-assign: extensions[extension] = spec.facet_id
+            change _tmp_assign := spec["facet_id"]
+        }
+    }
+    each frontend in list_syntaxes() {
+        make frontend_id := str(frontend["name"])
+        if (frontend_id == "reaper") {
+            continue
+        }
+        vary spec := FacetSpec(frontend_id, "foreign-frontend", str(frontend["paradigm"]), str(frontend["description"]), tuple(frontend["extensions"]), str(frontend["status"]), "isolated-frontend-adapter", frontend_id)
+        # py-assign: registry[spec.facet_id] = spec
+        vary _tmp_assign := spec
+        each extension in spec["extensions"] {
+            vary previous := extensions["get"](extension)
+            if (previous and (previous != spec["facet_id"])) {
+                # py-stmt: raise RuntimeError(f'facet extension collision: {extension}')
+            }
+            # py-assign: extensions[extension] = spec.facet_id
+            change _tmp_assign := spec["facet_id"]
+        }
+    }
+    # py-assign: registry[_POLYGLOT.facet_id] = _POLYGLOT
+    vary _tmp_assign := _POLYGLOT
+    each extension in _POLYGLOT["extensions"] {
+        # py-assign: extensions[extension] = _POLYGLOT.facet_id
+        change _tmp_assign := _POLYGLOT["facet_id"]
+    }
+    yield [registry, extensions]
+}
+
+# py-assign: _FACETS, _EXTENSIONS = _build_registry()
+vary _tmp_assign := _build_registry()
+make _FACETS := _tmp_assign[0]
+make _EXTENSIONS := _tmp_assign[1]
+craft list_facets() {
+    # Return the stable, serializable facet catalogue.
+    if ((kind != nothing) and (not (kind in ["native-surface", "foreign-frontend", "composition"]))) {
+        # py-stmt: raise FacetError('kind must be native-surface, foreign-frontend, or composition')
+    }
+    yield "[_FACETS[name].to_dict() for name in sorted(_FACETS) if kind is None or _FACETS[name].kind == kind]"
+}
+
+craft resolve_facet(facet) {
+    # Resolve an explicit facet, otherwise use a registered extension.
+    #
+    #     There is no source-content guessing. Unknown extensions retain the
+    #     historical canonical Reaper default.
+    #
+    if isinstance(facet, FacetSpec) {
+        yield facet
+    }
+    if (facet != nothing) {
+        vary normalized := str(facet)["strip"]()["casefold"]()["replace"]("_", "-")
+        vary normalized := _ALIASES["get"](normalized, normalized)
+        # py-try
+        yield _FACETS[normalized]
+        # py-except KeyError
+        make available := ", "["join"](sorted(_FACETS))
+        # py-stmt: raise FacetError(f'unknown facet {facet!r}; available facets: {available}') from error
+    }
+    if (filename != nothing) {
+        make suffix := Path(str(filename)["split"]("?", 1)[0])["suffix"]["casefold"]()
+        make facet_id := _EXTENSIONS["get"](suffix)
+        if (facet_id != nothing) {
+            yield _FACETS[facet_id]
+        }
+        make native := resolve_syntax_profile(str(filename))
+        yield _FACETS[native["profile_id"]]
+    }
+    yield _FACETS["reaper"]
+}
+
+craft _effective_native_filename(filename, spec) {
+    # Make the selected native profile visible to the existing runtime router.
+    make original := str(filename)
+    make path := Path(original)
+    make suffix := path["suffix"]["casefold"]()
+    if ((suffix in spec["extensions"]) and suffix) {
+        yield original
+    }
+    if ((not explicitly_selected) and suffix) {
+        yield original
+    }
+    make extension := spec["extensions"][0]
+    if suffix {
+        yield str(path["with_suffix"](extension))
+    }
+    yield (original + extension)
+}
+
+craft check_facet(source, facet) {
+    # Check one facet without executing source code.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    make spec := resolve_facet(facet, filename)
+    make name := str(filename)
+    if (spec["kind"] == "native-surface") {
+        # py-stmt: assert spec.profile_id is not None
+        make _ := parse(source, name, spec["profile_id"])
+        yield {"schema": "reaper.facet-check.v1", "facet": spec["facet_id"], "kind": spec["kind"], "semantic_contract": spec["semantic_contract"], "filename": name, "source_sha256": hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"](), "valid": true, "execution_performed": false}
+    }
+    if (spec["kind"] == "composition") {
+        vary report := validate_polyglot(source, name)
+        yield {"facet": spec["facet_id"], "kind": spec["kind"], "semantic_contract": spec["semantic_contract"]}
+    }
+    # py-stmt: assert spec.frontend_id is not None
+    vary report := validate_frontend(spec["frontend_id"], source, name)
+    yield {"facet": spec["facet_id"], "kind": spec["kind"], "semantic_contract": spec["semantic_contract"]}
+}
+
+craft execute_facet(source, facet) {
+    # Execute one selected facet under its existing bounded frontend.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    if (isinstance(max_steps, bool) or (not isinstance(max_steps, int)) or (max_steps < 1)) {
+        # py-stmt: raise FacetError('max_steps must be a positive integer')
+    }
+    make spec := resolve_facet(facet, filename)
+    make name := str(filename)
+    if (spec["kind"] == "composition") {
+        vary result := run_polyglot(source, name, input_text, max_steps, output)
+    } else {
+        if (spec["kind"] == "native-surface") {
+            make native_name := _effective_native_filename(filename, spec, (facet != nothing))
+            vary result := run_frontend("reaper", source, native_name, input_text, max_steps, output)
+        } else {
+            # py-stmt: assert spec.frontend_id is not None
+            vary result := run_frontend(spec["frontend_id"], source, name, input_text, max_steps, output)
+        }
+    }
+    yield {"facet": spec["facet_id"], "facet_kind": spec["kind"], "semantic_contract": spec["semantic_contract"]}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-facets", "Select, inspect, validate and run Reaper language facets.")
+    make _ := parser["add_argument"]("source", "?", Path)
+    make _ := parser["add_argument"]("--facet", "explicit facet id or exact alias")
+    make _ := parser["add_argument"]("--list", "store_true", "list registered language facets")
+    make _ := parser["add_argument"]("--kind", ["native-surface", "foreign-frontend", "composition"])
+    make _ := parser["add_argument"]("--check", "store_true", "validate without executing source")
+    make _ := parser["add_argument"]("--json", "store_true", "emit a structured JSON report")
+    make _ := parser["add_argument"]("--steps", int, 1000000, "execution step budget")
+    make _ := parser["add_argument"]("--input", "", "bounded text input for supported adapters")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if args["list"] {
+        if (args["source"] or args["facet"] or args["check"]) {
+            make _ := parser["error"]("--list cannot be combined with a source, --facet or --check")
+        }
+        vary result := {"schema": "reaper.facet-registry.v1", "facets": list_facets(args["kind"])}
+    } else {
+        if (args["source"] == nothing) {
+            make _ := parser["error"]("source is required unless --list is used")
+        }
+        make source := args["source"]["read_text"]("utf-8")
+        vary result := pick(args["check"], check_facet(source, args["facet"], args["source"]), execute_facet(source, args["facet"], args["source"], args["input"], args["steps"]))
+    }
+    if args["json"] {
+        emit json["dumps"](result, false, 2, str)
+    } else {
+        if args["list"] {
+            each item in result["facets"] {
+                emit text(item["facet_id"]) ++ " " ++ text(item["kind"]) ++ " " ++ text(item["paradigm"]) ++ " " ++ text(item["status"])
+            }
+        } else {
+            if args["check"] {
+                emit "Reaper facet check: " ++ text(result["get"]("facet", result["get"]("syntax"))) ++ " valid; no execution"
+            } else {
+                each line in result["get"]("output", []) {
+                    emit line
+                }
+                emit "Reaper facet: " ++ text(result["facet"]) ++ " (" ++ text(result["get"]("steps", 0)) ++ " steps)"
+            }
+        }
+    }
+    yield 0
+    # py-except (OSError, UnicodeError, ReaperError, FacetError, SyntaxProfileError, MultiSyntaxError, ValueError)
+    emit "reaper-facets: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

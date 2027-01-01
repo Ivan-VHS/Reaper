@@ -1,0 +1,31 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_formatter.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.formatter import format_document
+# class FormatterTests(unittest.TestCase)
+craft FormatterTests__test_normalizes_indentation_and_trailing_whitespace(self) {
+    make source := "craft greet(name) {\n emit name   \n}\n"
+    make _ := self["assertEqual"](format_document(source), "craft greet(name) {\n    emit name\n}\n")
+}
+
+craft FormatterTests__test_ignores_braces_inside_strings(self) {
+    make source := "craft show() {\n emit \"{\"\n}\n"
+    make _ := self["assertEqual"](format_document(source), "craft show() {\n    emit \"{\"\n}\n")
+}
+
+craft FormatterTests__test_preserves_blank_lines_and_adds_final_newline(self) {
+    make _ := self["assertEqual"](format_document("craft run() {\n\n emit 1\n}"), "craft run() {\n\n    emit 1\n}\n")
+}
+
+craft FormatterTests__test_rejects_invalid_width_and_oversized_documents(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := format_document("emit 1", 0)
+    # py-with: self.assertRaises(ValueError)
+    make _ := format_document(("x" * (((2 * 1024) * 1024) + 1)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

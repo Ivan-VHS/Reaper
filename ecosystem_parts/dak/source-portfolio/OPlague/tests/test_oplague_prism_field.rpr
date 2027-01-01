@@ -1,0 +1,83 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_oplague_prism_field.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make APPROVED := ["#0A2463", "#FB3640", "#605F5E", "#247BA0", "#E2E2E2"]
+make KUNGEN_V3_BRAND_COLORS := ["#252622", "#F2EEE5", "#AD432F", "#686B65"]
+# class OPlaguePrismFieldTests(unittest.TestCase)
+craft OPlaguePrismFieldTests__test_machine_readable_graphic_grammar_is_o_plague_scoped(self) {
+    make data := json["loads"](((ROOT / "design-system") / "oplague-imperial-blue.v1.json")["read_text"]("utf-8"))
+    make grammar := data["graphic_language"]
+    make _ := self["assertEqual"](len(grammar["editorial_fields"]), 7)
+    make _ := self["assertEqual"](len(grammar["evidence_route"]), 7)
+    make _ := self["assertIn"]("not a live progress", grammar["progress_semantics"])
+    make _ := self["assertIn"]("not transferred", grammar["adaptation"])
+}
+
+craft OPlaguePrismFieldTests__test_route_and_preview_assets_use_only_o_plague_palette(self) {
+    make paths := [(((ROOT / "assets") / "ui") / "oplague-prism-route.svg"), (((ROOT / "assets") / "ui") / "oplague-ecosystem-motifs.svg"), (((ROOT / "docs") / "uiux") / "oplague-prism-field-preview.svg"), (((ROOT / "docs") / "uiux") / "oplague-ecosystem-workbench-preview.svg")]
+    each path in paths {
+        make source := path["read_text"]("utf-8")
+        make colors := "{value.upper() for value in re.findall('#[0-9A-Fa-f]{6}', source)}"
+        make _ := self["assertTrue"](colors, str(path))
+        make _ := self["assertLessEqual"](colors, APPROVED, text(path) ++ ": " ++ text(sorted((colors - APPROVED))))
+        make _ := self["assertTrue"](colors["issubset"](APPROVED))
+        make _ := self["assertFalse"](bin_op("BitAnd", colors, KUNGEN_V3_BRAND_COLORS))
+    }
+}
+
+craft OPlaguePrismFieldTests__test_native_workbench_has_seven_static_evidence_stages(self) {
+    make source := ((((ROOT / "apps") / "desktop") / "ui") / "app.slint")["read_text"]("utf-8")
+    make _ := self["assertEqual"](source["count"]("EvidenceStage {"), 7)
+    make _ := self["assertIn"]("STATIC WORKFLOW MAP · NOT LIVE PROGRESS", source)
+    make _ := self["assertIn"]("EVIDENCE BEFORE ACTION", source)
+    make _ := self["assertIn"]("@image-url(\"../../../assets/ui/oplague-ecosystem-motifs.svg\")", source)
+}
+
+craft OPlaguePrismFieldTests__test_native_workbench_preserves_rust_host_api(self) {
+    make slint := ((((ROOT / "apps") / "desktop") / "ui") / "app.slint")["read_text"]("utf-8")
+    make rust := ((((ROOT / "apps") / "desktop") / "src") / "main.rs")["read_text"]("utf-8")
+    make required := ["device-count", "pci-count", "usb-count", "scan-summary", "device-list", "warnings-text", "status-text", "scan-requested", "export-requested", "overview-requested", "topology-requested", "udb-requested", "packages-requested", "latency-requested", "snapshots-requested", "warnings-requested"]
+    each name in required {
+        make _ := self["assertIn"](name, slint, name)
+    }
+    make _ := self["assertIn"]("set_device_count", rust)
+    make _ := self["assertIn"]("set_warnings_text", rust)
+    make _ := self["assertIn"]("on_export_requested", rust)
+    make _ := self["assertIn"]("on_warnings_requested", rust)
+}
+
+craft OPlaguePrismFieldTests__test_portfolio_synthesis_covers_all_accessible_repositories(self) {
+    make data := json["loads"](((ROOT / "design-system") / "oplague-imperial-blue.v1.json")["read_text"]("utf-8"))
+    make grammar := data["graphic_language"]
+    make repositories := "{entry['repo'] for entry in grammar['source_repositories']}"
+    make _ := self["assertEqual"](repositories, ["DAK", "Kaskad", "Kungen", "MEMENTO", "OPlague", "Pytyliki", "Reaper", "SAM", "VentuSample", "Ynifed"])
+    make motifs := set(grammar["motifs"])
+    each motif in ["orbital-survey-rings", "typed-evidence-lattice", "gate-checkpoints", "revision-capsules", "provenance-mesh", "point-route"] {
+        make _ := self["assertIn"](motif, motifs)
+    }
+}
+
+craft OPlaguePrismFieldTests__test_native_inspection_boundary_is_not_mislabelled_as_global_read_only(self) {
+    make source := ((((ROOT / "apps") / "desktop") / "ui") / "app.slint")["read_text"]("utf-8")
+    make _ := self["assertIn"]("INSPECTION ONLY", source)
+    make _ := self["assertIn"]("no qualified change broker is connected", source)
+    make _ := self["assertIn"]("Privileged driver/device changes require a separately qualified broker.", source)
+}
+
+craft OPlaguePrismFieldTests__test_primary_action_has_accessible_foreground_background_pair(self) {
+    make source := ((((ROOT / "apps") / "desktop") / "ui") / "app.slint")["read_text"]("utf-8")
+    make start := source["index"]("component PrimaryAction")
+    make end := source["index"]("component EvidenceMetric", start)
+    make component := source[slice_range(start, end)]
+    make _ := self["assertIn"]("background: #0A2463;", component)
+    make _ := self["assertIn"]("color: #E2E2E2;", component)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,25 @@
+# OPlague archive path safety regression suite.
+import "archive_path_policy.rpr" as archive
+
+assert(archive["oplague_archive_path_valid"]("driver.inf"), "simple archive entry must pass")
+assert(archive["oplague_archive_path_valid"]("drivers/network/device.inf"), "nested relative entry must pass")
+assert(archive["oplague_archive_path_valid"]("drivers/network/"), "directory entry with one trailing separator must pass")
+assert(archive["oplague_archive_path_valid"]("drivers\\network\\device.inf"), "safe Windows separators must normalize")
+
+assert(not archive["oplague_archive_path_valid"](""), "empty path must fail")
+assert(not archive["oplague_archive_path_valid"]("/absolute/device.inf"), "absolute POSIX path must fail")
+assert(not archive["oplague_archive_path_valid"]("\\absolute\\device.inf"), "absolute Windows path must fail")
+assert(not archive["oplague_archive_path_valid"]("C:\\Windows\\driver.inf"), "drive-qualified path must fail")
+assert(not archive["oplague_archive_path_valid"]("../outside.inf"), "parent traversal must fail")
+assert(not archive["oplague_archive_path_valid"]("drivers/../outside.inf"), "nested parent traversal must fail")
+assert(not archive["oplague_archive_path_valid"]("drivers/./device.inf"), "dot path segment must fail")
+assert(not archive["oplague_archive_path_valid"]("drivers//device.inf"), "empty interior path segment must fail")
+assert(not archive["oplague_archive_path_valid"]("drivers//"), "duplicate trailing separator must fail")
+assert(not archive["oplague_archive_path_valid"]("x" ++ repeat_text("a", 4096)), "oversized path must fail")
+
+assert(archive["oplague_archive_operation_allowed"]("inspect"), "metadata inspection must be allowed")
+assert(archive["oplague_archive_operation_allowed"]("hash"), "content hashing must be allowed")
+assert(not archive["oplague_archive_operation_allowed"]("extract"), "package extraction must remain outside this boundary")
+assert(not archive["oplague_archive_operation_allowed"]("execute"), "payload execution must be rejected")
+
+emit "OPLAGUE_ARCHIVE_PATH_POLICY_V1:PASS"

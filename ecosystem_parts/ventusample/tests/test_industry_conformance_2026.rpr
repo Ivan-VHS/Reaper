@@ -1,0 +1,200 @@
+# Converted from Python: tests/test_industry_conformance_2026.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import struct
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from jsonschema import Draft202012Validator
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from industry_conformance_2026 import audit_pack, inspect_wav
+make PROFILE := ((ROOT / "profiles") / "industry-2026.sample-pack.v1.json")
+make PACK_SCHEMA := ((ROOT / "schemas") / "ventusample.pack.v3.schema.json")
+craft write_pcm24_stereo(path, frames) {
+    make values := bytearray()
+    each index in range(frames) {
+        make value := int(((0.2 * 8388607) * math["sin"](((((2.0 * math["pi"]) * 440.0) * index) / 48000))))
+        make encoded := bin_op("BitAnd", value, 16777215)["to_bytes"](3, "little")
+        make _ := values["extend"](encoded)
+        make _ := values["extend"](encoded)
+    }
+    make block_align := 6
+    make fmt := struct["pack"]("<HHIIHH", 1, 2, 48000, (48000 * block_align), block_align, 24)
+    make data := bytes(values)
+    vary body := ((("b'WAVE'" + "b'fmt '") + struct["pack"]("<I", len(fmt))) + fmt)
+    change body := (body + (("b'data'" + struct["pack"]("<I", len(data))) + data))
+    make _ := path["write_bytes"]((("b'RIFF'" + struct["pack"]("<I", len(body))) + body))
+}
+
+craft pack_manifest(filename) {
+    yield {"schema": "ventusample.pack.v3", "generator": "VentuSample-test", "audio_format": "wav_pcm24_stereo", "parameters": {"style": "East Coast", "target": "Full Loop", "bpm": 120, "key": "C", "scale": "Natural Minor", "bars": 1, "variations": 1, "swing_percent": 58, "density_percent": 64, "grit_percent": 22, "saturation_percent": 24, "stereo_percent": 72, "high_pass_hz": 32, "low_pass_hz": 18000, "snare_offset_ms": 15, "bus_compression_ratio": 4.0, "triplet_rolls": true, "micro_humanize": true, "vinyl_dust": false, "seed": 2500, "sample_rate": 48000, "sampler": "MPC 3000XL", "timbre": "Keys", "source_mix_percent": 65, "source_pitch_semitones": 0, "source_chop_steps": 4, "musical_key": "C Natural Minor", "mode_family": "minor", "export_sample_format": "pcm24", "tpdf_dither": true, "mastering_enabled": true, "mastering_oversampling": 4, "studio_maximum_quality_enabled": true}, "source_sample": "", "files": [{"file": filename, "peak": 0.2, "rms": 0.14142136, "crest_db": 3.0, "variation": 1, "musical_key": "C Natural Minor", "scale": "Natural Minor", "mode_family": "minor", "seed_streams": {"algorithm": "vhs-domain-mix32-mt19937-v1", "pattern": 1, "pitch": 2, "envelope": 3, "noise": 4, "modulation": 5, "jitter": 6}, "sample_rate": 48000, "sample_format": "pcm24", "bit_depth": 24, "true_peak_dbtp": (-13.98), "dither": "tpdf", "signal_quality": {"stage": "post-dsp-pre-quantization", "valid": true, "passed": true, "converged": true, "rounds_executed": 3, "technical_score": 100, "grade": "Excellent", "sample_peak_dbfs": (-13.98), "true_peak_dbtp": (-13.98), "rms_dbfs": (-16.99), "crest_db": 3.0, "dc_offset": 0.0, "clipping_ratio": 0.0, "attack_to_body_ratio": 0.5, "stereo_correlation": 1.0, "stereo_correlation_valid": true, "mono_fold_down_rms_ratio": 1.0, "mono_fold_down_available": true, "integrated_lufs": (-17.0), "spectrum": {"valid": true, "centroid_hz": 440.0, "flatness": 0.0, "band_energy_ratio": [0.0, 0.0, 1.0, 0.0, 0.0]}, "issues": []}, "automatic_remediation": {"status": "converged", "passes": 0, "actions": []}}]}
+}
+
+craft rights_attestation(filename, source_sample) {
+    make result := {"schema": "ventusample.rights-attestation.v1", "attestation": {"attested_by": "VentuSample test", "date": "2026-12-30"}, "assets": [{"file": filename, "status": "original", "source_ref": "procedural-test-fixture", "redistribution_allowed": true, "derivatives_allowed": true}]}
+    if source_sample {
+        # py-assign: result['sources'] = [{'file': source_sample, 'status': 'licensed', 'license_id': 'TEST-LICENSE-1', 'redistribution_allowed': True, 'derivatives_allowed': True}]
+        vary _tmp_assign := [{"file": source_sample, "status": "licensed", "license_id": "TEST-LICENSE-1", "redistribution_allowed": true, "derivatives_allowed": true}]
+    }
+    yield result
+}
+
+# class IndustryConformanceTests(unittest.TestCase)
+craft IndustryConformanceTests__test_v3_json_schema_enforces_machine_quality_and_binary_release(self) {
+    make schema := json["loads"](PACK_SCHEMA["read_text"]("utf-8"))
+    make validator := Draft202012Validator(schema)
+    vary pack := pack_manifest("loop.wav")
+    make _ := self["assertEqual"](list(validator["iter_errors"](pack)), [])
+    # py-assign: pack['files'][0]['signal_quality']['passed'] = False
+    vary _tmp_assign := false
+    make _ := self["assertTrue"](list(validator["iter_errors"](pack)))
+    change pack := pack_manifest("loop.wav")
+    # py-assign: pack['production_quality_profile'] = {'id': 'ventu.maximum-studio-quality.v1', 'enabled': True, 'target_integrated_lufs': -11.0, 'maximum_loudness_gain_db': 9.0, 'true_peak_ceiling_dbtp': -1.0, 'true_peak_oversampling': 8, 'sample_format': 'pcm24', 'tpdf_dither': True, 'quality_audit': 'automatic-remediation-and-remeasurement', 'release_gate': 'pass-or-blocked', 'human_review': True, 'deterministic': True}
+    change _tmp_assign := {"id": "ventu.maximum-studio-quality.v1", "enabled": true, "target_integrated_lufs": (-11.0), "maximum_loudness_gain_db": 9.0, "true_peak_ceiling_dbtp": (-1.0), "true_peak_oversampling": 8, "sample_format": "pcm24", "tpdf_dither": true, "quality_audit": "automatic-remediation-and-remeasurement", "release_gate": "pass-or-blocked", "human_review": true, "deterministic": true}
+    make _ := self["assertTrue"](list(validator["iter_errors"](pack)), "the v3 schema must reject a profile that re-enables human review")
+}
+
+craft IndustryConformanceTests__test_v3_manifest_rejects_unconverged_or_manually_reviewed_quality(self) {
+    vary pack := pack_manifest("loop.wav")
+    make metrics := __import__("ventusample_pack_audit")["ventusample_metrics"]
+    make _ := self["assertTrue"](metrics(pack))
+    # py-assign: pack['files'][0]['signal_quality']['passed'] = False
+    vary _tmp_assign := false
+    # py-with: self.assertRaises(ValueError)
+    make _ := metrics(pack)
+    change pack := pack_manifest("loop.wav")
+    # py-assign: pack['files'][0]['automatic_remediation']['status'] = 'review'
+    change _tmp_assign := "review"
+    # py-with: self.assertRaises(ValueError)
+    make _ := metrics(pack)
+}
+
+craft IndustryConformanceTests__test_streaming_inspection_reports_format_hash_and_signal_metrics(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "loop.wav")
+    make _ := write_pcm24_stereo(path)
+    make report := inspect_wav(path)
+    make _ := self["assertEqual"](report["sample_rate_hz"], 48000)
+    make _ := self["assertEqual"](report["sample_width_bits"], 24)
+    make _ := self["assertEqual"](report["channels"], 2)
+    make _ := self["assertEqual"](report["frames"], 96000)
+    make _ := self["assertEqual"](len(report["sha256"]), 64)
+    make _ := self["assertEqual"](report["sha256"], hashlib["sha256"](path["read_bytes"]())["hexdigest"]())
+    make _ := self["assertGreater"](report["sample_peak_linear"], 0.19)
+    make _ := self["assertEqual"](report["true_peak_measurement"], "not_measured_by_this_gate")
+}
+
+craft IndustryConformanceTests__test_manifest_and_media_mismatch_blocks_pack(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make manifest := pack_manifest("loop.wav")
+    # py-assign: manifest['files'][0]['sample_rate'] = 44100
+    vary _tmp_assign := 44100
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE)
+    make _ := self["assertEqual"](report["status"], "BLOCKED")
+    make _ := self["assertFalse"](report["commercial_release_eligible"])
+}
+
+craft IndustryConformanceTests__test_native_generated_pack_passes_without_manual_rights_review(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make manifest := pack_manifest("loop.wav")
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE)
+    make _ := self["assertEqual"](report["technical_status"], "PASS")
+    make _ := self["assertEqual"](report["status"], "PASS")
+    make _ := self["assertTrue"](report["commercial_release_eligible"])
+    make _ := self["assertEqual"](report["rights_attestation"]["status"], "native_generated")
+    make _ := self["assertEqual"](report["reaper_policy_projection"], ["PASS", "PASS", true, 0, 0, "native_generated"])
+}
+
+craft IndustryConformanceTests__test_imported_source_without_machine_rights_data_is_blocked(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make manifest := pack_manifest("loop.wav")
+    # py-assign: manifest['source_sample'] = 'imported-source.wav'
+    vary _tmp_assign := "imported-source.wav"
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE)
+    make _ := self["assertEqual"](report["status"], "BLOCKED")
+    make _ := self["assertFalse"](report["commercial_release_eligible"])
+    make _ := self["assertIn"]("RIGHTS-SOURCE-PROVENANCE-MISSING", "{item['code'] for item in report['issues']}")
+}
+
+craft IndustryConformanceTests__test_imported_source_with_complete_machine_rights_data_passes(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make manifest := pack_manifest("loop.wav")
+    # py-assign: manifest['source_sample'] = 'imported-source.wav'
+    vary _tmp_assign := "imported-source.wav"
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make rights := (root / "rights.json")
+    make _ := rights["write_text"](json["dumps"](rights_attestation("loop.wav", "imported-source.wav")), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE, rights)
+    make _ := self["assertEqual"](report["status"], "PASS")
+    make _ := self["assertTrue"](report["commercial_release_eligible"])
+}
+
+craft IndustryConformanceTests__test_complete_pack_with_attestation_passes(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make manifest := pack_manifest("loop.wav")
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make rights := (root / "rights.json")
+    make _ := rights["write_text"](json["dumps"](rights_attestation("loop.wav")), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE, rights)
+    make _ := self["assertEqual"](report["status"], "PASS")
+    make _ := self["assertTrue"](report["commercial_release_eligible"])
+    make _ := self["assertEqual"](report["reaper_policy_projection"], ["PASS", "PASS", true, 0, 0, "attested"])
+}
+
+craft IndustryConformanceTests__test_native_generator_v2_manifest_is_accepted(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make manifest := pack_manifest("loop.wav")
+    # py-assign: manifest['schema'] = 'ventusample.pack.v2'
+    vary _tmp_assign := "ventusample.pack.v2"
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make rights := (root / "rights.json")
+    make _ := rights["write_text"](json["dumps"](rights_attestation("loop.wav")), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE, rights)
+    make _ := self["assertEqual"](report["technical_status"], "PASS")
+    make _ := self["assertEqual"](report["status"], "PASS")
+    make _ := self["assertEqual"](report["manifest"]["audit"], "native_generator_v2_contract_passed")
+}
+
+craft IndustryConformanceTests__test_unlisted_wav_blocks_pack(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_pcm24_stereo((root / "loop.wav"))
+    make _ := write_pcm24_stereo((root / "leftover.wav"))
+    make _ := (root / "ventusample_manifest.json")["write_text"](json["dumps"](pack_manifest("loop.wav")), "utf-8")
+    make report := audit_pack(root, Path("ventusample_manifest.json"), PROFILE)
+    make _ := self["assertEqual"](report["status"], "BLOCKED")
+    make _ := self["assertIn"]("PACK-FILE-SET-MISMATCH", "{item['code'] for item in report['issues']}")
+}
+
+craft IndustryConformanceTests__test_corrupt_wav_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "broken.wav")
+    make _ := path["write_bytes"]("b'not a wave file'")
+    # py-with: self.assertRaises(ValueError)
+    make _ := inspect_wav(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

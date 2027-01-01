@@ -1,0 +1,244 @@
+# Converted from Python: potreby-release-quality-calibration/tests/test_release_contracts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TOOLS := (ROOT / "tools")
+make _ := sys["path"]["insert"](0, str(TOOLS))
+# py-import: import apply_overlay
+# py-import: import release_preflight
+# py-import: import validate_ecosystem
+# class EcosystemCalibrationTests(unittest.TestCase)
+craft EcosystemCalibrationTests__test_checked_in_registry_covers_all_peer_repositories(self) {
+    make manifest := validate_ecosystem["load_json"](validate_ecosystem["DEFAULT_MANIFEST"])
+    make _ := validate_ecosystem["validate_manifest"](manifest)
+    make _ := self["assertEqual"]("{item['name'] for item in manifest['repositories']}", validate_ecosystem["EXPECTED"])
+}
+
+craft EcosystemCalibrationTests__test_sam_and_kungen_use_sha256_object_ids(self) {
+    make manifest := validate_ecosystem["load_json"](validate_ecosystem["DEFAULT_MANIFEST"])
+    make by_name := "{item['name']: item for item in manifest['repositories']}"
+    each name in ["SAM", "Kungen"] {
+        make _ := self["assertEqual"](by_name[name]["object_format"], "sha256")
+        make _ := self["assertEqual"](len(by_name[name]["revision"]), 64)
+    }
+    each _item in by_name["items"]() {
+        if (not (name in ["SAM", "Kungen"])) {
+            make _ := self["assertEqual"](item["object_format"], "sha1")
+            make _ := self["assertEqual"](len(item["revision"]), 40)
+        }
+    }
+}
+
+craft EcosystemCalibrationTests__test_local_product_and_dak_boundaries_are_calibrated(self) {
+    make manifest := validate_ecosystem["load_json"](validate_ecosystem["DEFAULT_MANIFEST"])
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make project := {"schema": "potreby.project.v1", "version": "0.4.0", "canonical_runtime": {"language": "Reaper", "simulation_rate_hz": 60}, "content_policy": {"allow_audio_production_modules": false, "runtime_audio_claimed": false, "online_pvp_claimed": false}}
+    make dak := {"execution": {"requires_user_consent": true, "privileged_access": false, "native_process_launch": "not-implemented"}, "maturity": {"native_session_service": "not-implemented", "renderer": "not-implemented", "online_services": "not-implemented"}}
+    make project_path := (root / "02-Current-Source/v0.4.0/project.json")
+    make dak_path := (root / "03-DAK-Integration/manifest.v1.json")
+    make _ := project_path["parent"]["mkdir"](true)
+    make _ := dak_path["parent"]["mkdir"](true)
+    make _ := project_path["write_text"](json["dumps"](project), "utf-8")
+    make _ := dak_path["write_text"](json["dumps"](dak), "utf-8")
+    make _ := validate_ecosystem["validate_local_contracts"](root, manifest)
+    # py-assign: project['content_policy']['runtime_audio_claimed'] = True
+    vary _tmp_assign := true
+    make _ := project_path["write_text"](json["dumps"](project), "utf-8")
+    # py-with: self.assertRaises(validate_ecosystem.CalibrationError)
+    make _ := validate_ecosystem["validate_local_contracts"](root, manifest)
+}
+
+craft EcosystemCalibrationTests__test_repository_paths_reject_traversal(self) {
+    each unsafe in ["../outside", "/absolute/path", "folder\\file"] {
+        # py-with: self.subTest(path=unsafe)
+        # py-with: self.assertRaises(validate_ecosystem.CalibrationError)
+        make _ := validate_ecosystem["safe_relative_path"](unsafe)
+    }
+}
+
+craft EcosystemCalibrationTests__test_pinned_source_verification_checks_mixed_git_object_formats(self) {
+    # py-import: import shutil
+    # py-import: import subprocess
+    if (shutil["which"]("git") == nothing) {
+        make _ := self["skipTest"]("git is required for the source checkout verification test")
+    }
+    make source := validate_ecosystem["load_json"](validate_ecosystem["DEFAULT_MANIFEST"])
+    make manifest := json["loads"](json["dumps"](source))
+    # py-with: tempfile.TemporaryDirectory()
+    make sources := Path(temporary)
+    each item in manifest["repositories"] {
+        make checkout := (sources / item["name"])
+        make _ := checkout["mkdir"]()
+        make _ := subprocess["run"](["git", "init", "--quiet", "--object-format=" ++ text(item["object_format"]), str(checkout)], true)
+        make _ := subprocess["run"](["git", "-C", str(checkout), "config", "user.name", "Potreby Test"], true)
+        make _ := subprocess["run"](["git", "-C", str(checkout), "config", "user.email", "potreby-test@example.invalid"], true)
+        each relative in item["required_paths"] {
+            make target := (checkout / relative["rstrip"]("/"))
+            if relative["endswith"]("/") {
+                make _ := target["mkdir"](true, true)
+                make _ := (target / "contract.txt")["write_text"]("fixture\n", "utf-8")
+            } else {
+                make _ := target["parent"]["mkdir"](true, true)
+                make _ := target["write_text"]("fixture\n", "utf-8")
+            }
+        }
+        make _ := subprocess["run"](["git", "-C", str(checkout), "add", "."], true)
+        make _ := subprocess["run"](["git", "-C", str(checkout), "commit", "--quiet", "-m", "fixture"], true)
+        # py-assign: item['revision'] = subprocess.run(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()
+        vary _tmp_assign := subprocess["run"](["git", "-C", str(checkout), "rev-parse", "HEAD"], true, true, true)["stdout"]["strip"]()
+    }
+    make verified := validate_ecosystem["verify_sources"](sources, manifest)
+    make _ := self["assertEqual"](len(verified), 8)
+    make _ := self["assertEqual"]("{item['object_format'] for item in verified}", ["sha1", "sha256"])
+    make _ := self["assertTrue"](all("(item['module_path_count'] > 0 for item in verified)"))
+    make _ := self["assertTrue"](all("(item['module_path_sha256'] for item in verified)"))
+    make _ := self["assertTrue"](all("(item['capability_domains'] for item in verified)"))
+    make _ := self["assertTrue"](all("(item['integration_rules'] for item in verified)"))
+}
+
+# class OverlayApplyTests(unittest.TestCase)
+craft OverlayApplyTests__test_overlay_dry_run_and_backup_preserving_apply(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make required := ["CMakeLists.txt", "02-Current-Source/v0.4.0/CMakeLists.txt", "02-Current-Source/v0.4.0/project.json", "03-DAK-Integration/manifest.v1.json", "tools/install_transaction.py"]
+    each relative in required {
+        make path := (root / relative)
+        make _ := path["parent"]["mkdir"](true, true)
+        make _ := path["write_text"]("base checkout fixture\n", "utf-8")
+    }
+    make existing := (root / ".github/workflows/ci.yml")
+    make _ := existing["parent"]["mkdir"](true, true)
+    make _ := existing["write_text"]("original CI\n", "utf-8")
+    make planned := apply_overlay["apply"](root, true)
+    make _ := self["assertIn"](".github/workflows/ci.yml", planned)
+    make _ := self["assertEqual"](existing["read_text"]("utf-8"), "original CI\n")
+    make changed := apply_overlay["apply"](root)
+    make _ := self["assertEqual"](set(changed), set(planned))
+    make _ := self["assertNotEqual"](existing["read_text"]("utf-8"), "original CI\n")
+    make backups := list((root / ".potreby-calibration-backup")["rglob"]("ci.yml"))
+    make _ := self["assertEqual"](len(backups), 1)
+    make _ := self["assertEqual"](backups[0]["read_text"]("utf-8"), "original CI\n")
+    make _ := self["assertTrue"]((root / "Manifests/ecosystem-calibration.v1.json")["is_file"]())
+}
+
+# class ReleasePreflightTests(unittest.TestCase)
+craft ReleasePreflightTests__test_version_is_read_from_explicit_project_and_cmake_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make project := (root / "project.json")
+    make root_cmake := (root / "root-CMakeLists.txt")
+    make nested_cmake := (root / "nested-CMakeLists.txt")
+    make _ := project["write_text"](json["dumps"]({"version": "0.4.0"}), "utf-8")
+    make declaration := "cmake_minimum_required(VERSION 3.20)\nproject(Potreby VERSION 0.4.0 LANGUAGES CXX)\n"
+    make _ := root_cmake["write_text"](declaration, "utf-8")
+    make _ := nested_cmake["write_text"](declaration, "utf-8")
+    # py-assign: old_project, old_cmake = (release_preflight.PROJECT_FILE, release_preflight.CMAKE_FILES)
+    vary _tmp_assign := [release_preflight["PROJECT_FILE"], release_preflight["CMAKE_FILES"]]
+    make old_project := _tmp_assign[0]
+    make old_cmake := _tmp_assign[1]
+    # py-try
+    # py-assign: release_preflight.PROJECT_FILE = project
+    change _tmp_assign := project
+    # py-assign: release_preflight.CMAKE_FILES = (root_cmake, nested_cmake)
+    change _tmp_assign := [root_cmake, nested_cmake]
+    make _ := self["assertEqual"](release_preflight["get_version"](), "0.4.0")
+    make _ := nested_cmake["write_text"](declaration["replace"]("0.4.0", "0.3.0"), "utf-8")
+    # py-with: self.assertRaises(release_preflight.PreflightError)
+    make _ := release_preflight["get_version"]()
+    # py-finally
+    # py-assign: release_preflight.PROJECT_FILE = old_project
+    change _tmp_assign := old_project
+    # py-assign: release_preflight.CMAKE_FILES = old_cmake
+    change _tmp_assign := old_cmake
+}
+
+craft ReleasePreflightTests__test_archive_paths_reject_traversal(self) {
+    make _ := release_preflight["safe_member"]("./bin/potreby")
+    each unsafe in ["../outside", "/etc/passwd", "C:/Windows/system.ini", "..\\escape"] {
+        # py-with: self.subTest(path=unsafe)
+        # py-with: self.assertRaises(release_preflight.PreflightError)
+        make _ := release_preflight["safe_member"](unsafe)
+    }
+}
+
+craft ReleasePreflightTests__test_validate_stage_requires_tested_binary_identity(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make stage := (root / "stage")
+    make binary := (root / "build-potreby")
+    make staged_binary := (stage / "bin/potreby")
+    make docs := (stage / "share/doc/potreby")
+    make _ := docs["mkdir"](true)
+    make _ := staged_binary["parent"]["mkdir"](true, true)
+    make _ := binary["write_bytes"]("b'tested executable'")
+    make _ := staged_binary["write_bytes"]("b'tested executable'")
+    make _ := (docs / "README.md")["write_text"]("Potreby", "utf-8")
+    make _ := (docs / "LICENSE")["write_text"]("Apache-2.0", "utf-8")
+    make _ := release_preflight["validate_stage"](stage, binary)
+    make _ := staged_binary["write_bytes"]("b'different binary'")
+    # py-with: self.assertRaises(release_preflight.PreflightError)
+    make _ := release_preflight["validate_stage"](stage, binary)
+}
+
+craft ReleasePreflightTests__test_archive_accepts_only_verified_binary_and_docs(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make binary := (root / "potreby")
+    make _ := binary["write_bytes"]("b'tested executable'")
+    make _ := os["chmod"](binary, 493)
+    make package := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    # py-with: tarfile.open(package, 'w:gz')
+    each _item in [["Potreby/bin/potreby", 493, "b'tested executable'"], ["Potreby/share/doc/potreby/README.md", 420, "b'Potreby'"], ["Potreby/share/doc/potreby/LICENSE", 420, "b'Apache-2.0'"]] {
+        make info := tarfile["TarInfo"](relative)
+        # py-assign: info.mode = mode
+        vary _tmp_assign := mode
+        # py-assign: info.size = len(payload)
+        change _tmp_assign := len(payload)
+        # py-import: import io
+        make _ := archive["addfile"](info, io["BytesIO"](payload))
+    }
+    make result := release_preflight["inspect_archive"](package, binary)
+    make _ := self["assertEqual"](result["unapproved_media_count"], 0)
+    make _ := self["assertEqual"](result["binary_sha256"], release_preflight["sha256"](binary))
+}
+
+craft ReleasePreflightTests__test_release_set_attaches_peer_inventory_and_checksums(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make binary := (root / "potreby")
+    make package := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make report_path := (root / "calibration.json")
+    make output := (root / "dist")
+    make _ := binary["write_bytes"]("b'tested binary'")
+    make _ := package["write_bytes"]("b'synthetic package bytes'")
+    make names := sorted(validate_ecosystem["EXPECTED"])
+    make module_paths := ["src/contract.py"]
+    make module_digest := hashlib["sha256"]("\n"["join"](module_paths)["encode"]("utf-8"))["hexdigest"]()
+    make report := {"schema": "potreby.ecosystem-calibration-report.v1", "target": {"repository": "Ivan-VHS/Potreby"}, "repositories": "[{'repository': name, 'revision': 'a' * (64 if name in {'SAM', 'Kungen'} else 40), 'object_format': 'sha256' if name in {'SAM', 'Kungen'} else 'sha1', 'status': 'verified', 'capability_domains': ['fixture-domain'], 'module_surfaces': ['src/'], 'integration_rules': ['verify fixture module boundary'], 'module_path_count': len(module_paths), 'module_path_sha256': module_digest, 'module_paths': module_paths} for name in names]", "source_checkout_verification": "complete", "status": "pass"}
+    make _ := report_path["write_text"](json["dumps"](report), "utf-8")
+    make _ := release_preflight["write_release_set"](binary, package, output, "0.4.0", "refs/tags/v0.4.0", ("c" * 64), {"member_count": 3, "unapproved_media_count": 0}, report_path)
+    make manifest := json["loads"]((output / "RELEASE-MANIFEST.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["ecosystem_calibration"]["repository_count"], 8)
+    make sums := (output / "SHA256SUMS")["read_text"]("utf-8")
+    make _ := self["assertIn"]("ECOSYSTEM-CALIBRATION.json", sums)
+    make _ := self["assertTrue"]((output / "ECOSYSTEM-CALIBRATION.json")["is_file"]())
+}
+
+craft ReleasePreflightTests__test_self_test_entrypoints(self) {
+    make _ := validate_ecosystem["self_test"]()
+    make _ := release_preflight["self_test"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,33 @@
+# DAK Capability Ledger v1 policy parity tests.
+# The C ledger remains authoritative for state mutation and quota escrow.
+
+import "policy/specs/security/capability_ledger.rpr" as ledger
+
+make parent := ["event_stream", 42, 9, ["read", "write", "delegate"], 0, 4096, 4096, 32, 1000]
+make child := ["event_stream", 42, 9, ["write"], 256, 1024, 256, 8, 900]
+make escalated := ["event_stream", 42, 9, ["write", "execute"], 256, 1024, 256, 8, 900]
+make widened := ["event_stream", 42, 9, ["write"], 256, 8192, 256, 8, 900]
+make other_object := ["event_stream", 43, 9, ["write"], 256, 1024, 256, 8, 900]
+make expired := ["event_stream", 42, 9, ["write"], 256, 1024, 256, 8, 10]
+
+assert(ledger["grant_valid"](parent, 1), "root grant descriptor validates")
+assert(ledger["grant_valid"](child, 1), "attenuated child grant validates")
+assert(not ledger["grant_valid"](expired, 10), "expired grant is rejected")
+assert(ledger["rights_subset"](parent[3], child[3]), "child rights are a subset")
+assert(not ledger["rights_subset"](parent[3], escalated[3]), "unknown parent right cannot be added")
+assert(ledger["delegation_decision"](parent, child, 4096, 32, 10) == "admit-delegation", "valid delegation is admitted")
+assert(ledger["delegation_decision"](parent, escalated, 4096, 32, 10) == "deny-rights-escalation", "rights escalation is denied")
+assert(ledger["delegation_decision"](parent, widened, 4096, 32, 10) == "deny-scope-escalation", "widened range is denied")
+assert(ledger["delegation_decision"](parent, other_object, 4096, 32, 10) == "deny-resource-mismatch", "delegation cannot switch object identity")
+assert(ledger["delegation_decision"](parent, child, 256, 8, 10) == "deny-quota", "delegation preserves an operation for its own admission")
+
+assert(ledger["reservation_decision"](child, true, ["write"], "event_stream", 42, 9, 256, 64, 1, 1, 20, 256, 8) == "admit-reservation", "matching owner, object, rights, range and sequence are admitted")
+assert(ledger["reservation_decision"](child, false, ["write"], "event_stream", 42, 9, 256, 64, 1, 1, 20, 256, 8) == "deny-owner", "foreign owner is denied")
+assert(ledger["reservation_decision"](child, true, ["write"], "event_stream", 42, 10, 256, 64, 1, 1, 20, 256, 8) == "deny-resource-mismatch", "stale object generation is denied")
+assert(ledger["reservation_decision"](child, true, ["execute"], "event_stream", 42, 9, 256, 64, 1, 1, 20, 256, 8) == "deny-rights", "missing rights are denied")
+assert(ledger["reservation_decision"](child, true, ["write"], "event_stream", 42, 9, 1020, 8, 1, 1, 20, 256, 8) == "deny-range", "range overrun is denied")
+assert(ledger["reservation_decision"](child, true, ["write"], "event_stream", 42, 9, 256, 64, 2, 1, 20, 256, 8) == "deny-sequence", "replay or skipped sequence is denied")
+assert(ledger["reservation_decision"](child, true, ["write"], "event_stream", 42, 9, 256, 300, 1, 1, 20, 256, 8) == "deny-quota", "byte budget is enforced")
+assert(ledger["reservation_decision"](child, true, ["write"], "event_stream", 42, 9, 256, 64, 1, 1, 900, 256, 8) == "deny-expired", "expiry is checked at admission")
+
+emit "DAK_REAPER_CAPABILITY_LEDGER:PASS"

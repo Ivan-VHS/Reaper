@@ -1,0 +1,293 @@
+# Converted from JavaScript Module: desktop/system-fabric.mjs
+# Target language: Reaper (.rpr)
+
+make PORTFOLIO_SCHEMA := "dak.source-portfolio.v4"
+make CAPABILITY_SCHEMA := "ivan-vhs.system-capabilities.v1"
+make APPS_SCHEMA := "dak.mora.system-apps.v1"
+make ALLOWED_STATUSES := new Set(["implemented", "partial", "planned", "not_applicable", "not_assessed"])
+make ID_PATTERN := /^[a-z][a-z0-9-]{0,63}$/
+make SHA_LENGTH := { sha1: 40, sha256: 64 }
+
+make STATUS_LABELS := {
+  # mjs: implemented: "Подтверждено",
+  # mjs: partial: "Частично",
+  # mjs: planned: "В плане",
+  # mjs: not_applicable: "Не применяется",
+  # mjs: not_assessed: "Не оценено"
+}
+make DOMAIN_LABELS := {
+  # mjs: "processor-systems": "Процессорные системы",
+  # mjs: "language-and-toolchain": "Язык и toolchain",
+  # mjs: "device-and-driver-evidence": "Устройства и драйверы",
+  # mjs: "audio-and-dsp": "Audio / DSP",
+  # mjs: "mathematical-research": "Математические исследования",
+  # mjs: "safe-github-automation": "Автоматизация поставки",
+  # mjs: "fighting-game": "Игровой продукт",
+  # mjs: "ai-film-and-animation-production": "AI film / animation"
+}
+make CONTROL_LABELS := {
+  # mjs: "security-trust": "Безопасность и доверие",
+  # mjs: "network-interoperability": "Сеть и совместимость",
+  # mjs: "deployment-servicing": "Развёртывание и обслуживание",
+  # mjs: "user-experience-storage": "Интерфейс и хранение",
+  # mjs: "compatibility-lifecycle": "Совместимость и жизненный цикл"
+}
+
+make isRecord := (value) => value !== nothing && typeof value === "object" && !Array.isArray(value)
+make nonEmpty := (value) => typeof value === "string" && value.trim().length > 0
+make safePath := (value) => nonEmpty(value)
+  # mjs: && !value.startsWith("/")
+  # mjs: && !value.includes("\\")
+  # mjs: && value.split("/").every((part) => part && part !== "." && part !== "..");
+make uniqueIds := (rows, label) => {
+  make ids := new Set()
+  # mjs: for (const row of rows) {
+    # mjs: if (!isRecord(row) || !ID_PATTERN.test(row.id || "") || ids.has(row.id)) {
+      # mjs: throw new TypeError(label + ": пустой, неверный или повторяющийся ID.");
+    }
+    # mjs: ids.add(row.id);
+  }
+}
+
+craft validateSystemFabricSources(sources) {
+  # mjs: if (!isRecord(sources)) throw new TypeError("System Fabric: источники должны быть объектом.");
+  # mjs: const { portfolio, capabilities, apps } = sources;
+
+  # mjs: if (!isRecord(portfolio) || portfolio.schema !== PORTFOLIO_SCHEMA || portfolio.version !== 4
+      # mjs: || !Array.isArray(portfolio.repositories) || portfolio.repositories.length < 1
+      # mjs: || portfolio.repositories.length > 64) {
+    # mjs: throw new TypeError("System Fabric: неверный реестр федеративных репозиториев.");
+  }
+
+  # mjs: uniqueIds(portfolio.repositories, "Реестр репозиториев");
+  # mjs: for (const repo of portfolio.repositories) {
+    # mjs: if (!/^Ivan-VHS\/[A-Za-z0-9._-]+$/.test(repo.repository || "")
+        # mjs: || repo.url !== "https://github.com/" + repo.repository + ".git"
+        # mjs: || !nonEmpty(repo.default_branch)
+        # mjs: || !SHA_LENGTH[repo.object_format]
+        # mjs: || typeof repo.pinned_commit !== "string"
+        # mjs: || repo.pinned_commit.length !== SHA_LENGTH[repo.object_format]
+        # mjs: || !/^[0-9a-f]+$/i.test(repo.pinned_commit)
+        # mjs: || !safePath(repo.path)
+        # mjs: || !repo.path.startsWith("source-portfolio/")
+        # mjs: || !nonEmpty(repo.license)
+        # mjs: || !nonEmpty(repo.domain)
+        # mjs: || !nonEmpty(repo.responsibility)
+        # mjs: || !nonEmpty(repo.runtime_boundary)
+        # mjs: || !nonEmpty(repo.build_system)
+        # mjs: || repo.auto_build !== false
+        # mjs: || repo.auto_execute !== false
+        # mjs: || !isRecord(repo.inventory)) {
+      # mjs: throw new TypeError("System Fabric: некорректный или небезопасный источник " + repo.id + ".");
+    }
+    # mjs: for (const field of ["tree_entries", "tracked_files", "tracked_bytes", "hidden_files"]) {
+      # mjs: if (!Number.isSafeInteger(repo.inventory[field]) || repo.inventory[field] < 0) {
+        # mjs: throw new TypeError("System Fabric: неверный inventory." + field + " у " + repo.id + ".");
+      }
+    }
+    # mjs: if (repo.inventory.tracked_files > repo.inventory.tree_entries
+        # mjs: || repo.inventory.hidden_files > repo.inventory.tracked_files) {
+      # mjs: throw new TypeError("System Fabric: противоречивый inventory у " + repo.id + ".");
+    }
+  }
+
+  # mjs: if (!isRecord(capabilities) || capabilities.schema !== CAPABILITY_SCHEMA || capabilities.version !== 1
+      # mjs: || !isRecord(capabilities.adoption_rules)
+      # mjs: || !Array.isArray(capabilities.adoption_rules.allowed_statuses)
+      # mjs: || !Array.isArray(capabilities.source_groups) || !Array.isArray(capabilities.controls)
+      # mjs: || capabilities.controls.length < 1 || capabilities.controls.length > 128) {
+    # mjs: throw new TypeError("System Fabric: неверный реестр готовности системы.");
+  }
+  make declaredStatuses := new Set(capabilities.adoption_rules.allowed_statuses)
+  # mjs: if ([...ALLOWED_STATUSES].some((status) => !declaredStatuses.has(status))) {
+    # mjs: throw new TypeError("System Fabric: реестр готовности не объявляет полный набор статусов.");
+  }
+  # mjs: uniqueIds(capabilities.source_groups, "Группы готовности");
+  # mjs: uniqueIds(capabilities.controls, "Контрольные области");
+  make groupIds := new Set(capabilities.source_groups.map((group) => group.id))
+  # mjs: for (const control of capabilities.controls) {
+    # mjs: if (!groupIds.has(control.source_group)
+        # mjs: || !ALLOWED_STATUSES.has(control.status)
+        # mjs: || !nonEmpty(control.assessment)
+        # mjs: || !Array.isArray(control.evidence)
+        # mjs: || !Array.isArray(control.verification)
+        # mjs: || !Array.isArray(control.limitations)
+        # mjs: || ![...control.evidence, ...control.verification, ...control.limitations].every(nonEmpty)
+        # mjs: || ![...control.evidence, ...control.verification].every(safePath)) {
+      # mjs: throw new TypeError("System Fabric: некорректная область готовности " + control.id + ".");
+    }
+  }
+
+  # mjs: if (!isRecord(apps) || apps.schema !== APPS_SCHEMA || apps.version !== 1
+      # mjs: || apps.runtime !== "browser-desktop-panel"
+      # mjs: || apps.native_process_launch !== "not-implemented"
+      # mjs: || !Array.isArray(apps.apps) || apps.apps.length < 1 || apps.apps.length > 128) {
+    # mjs: throw new TypeError("System Fabric: неверный каталог приложений Mora.");
+  }
+  # mjs: uniqueIds(apps.apps, "Каталог Mora");
+  # mjs: for (const app of apps.apps) {
+    make panelPath := typeof app.panel === "string" ? app.panel.split("#", 1)[0] : ""
+    # mjs: if (!nonEmpty(app.name) || !nonEmpty(app.category) || !nonEmpty(app.description)
+        # mjs: || !nonEmpty(app.maturity) || !safePath(panelPath)
+        # mjs: || (app.canonical_id !== undefined && !ID_PATTERN.test(app.canonical_id))) {
+      # mjs: throw new TypeError("System Fabric: некорректная запись приложения " + app.id + ".");
+    }
+  }
+
+  make trackedFiles := portfolio.repositories.reduce((total, repo) => total + repo.inventory.tracked_files, 0)
+  make trackedBytes := portfolio.repositories.reduce((total, repo) => total + repo.inventory.tracked_bytes, 0)
+  yield Object.freeze({
+    # mjs: portfolio,
+    # mjs: capabilities,
+    # mjs: apps,
+    # mjs: summary: Object.freeze({
+      # mjs: repositories: portfolio.repositories.length,
+      # mjs: trackedFiles,
+      # mjs: trackedBytes,
+      # mjs: controls: capabilities.controls.length,
+      # mjs: applications: apps.apps.length
+    # mjs: })
+  # mjs: });
+}
+
+craft loadSystemFabric(fetchImpl) {
+  # mjs: if (typeof fetchImpl !== "function") throw new TypeError("System Fabric: fetch недоступен.");
+  make sources := [
+    # mjs: ["portfolio", new URL("../federation/repositories.v4.json", import.meta.url)],
+    # mjs: ["capabilities", new URL("../.architecture/system-capabilities.v1.json", import.meta.url)],
+    # mjs: ["apps", new URL("./system-apps.json", import.meta.url)]
+  # mjs: ];
+  make entries := await Promise.all(sources.map(async ([key, url]) => {
+    make response := await fetchImpl(url, {
+      # mjs: method: "GET",
+      # mjs: cache: "no-store",
+      # mjs: credentials: "same-origin",
+      # mjs: headers: { Accept: "application/json" }
+    # mjs: });
+    # mjs: if (!response?.ok) throw new Error(key + ": HTTP " + (response?.status ?? "недоступен") + ".");
+    yield [key, await response.json()]
+  # mjs: }));
+  yield validateSystemFabricSources(Object.fromEntries(entries))
+}
+
+make esc := (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  # mjs: "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+# mjs: }[char]));
+
+craft sourceCard(repo) {
+  make website := repo.url.slice(0, -4)
+  make inventory := repo.inventory
+  make domain := DOMAIN_LABELS[repo.domain] || repo.domain
+  yield `<article class="sf-card sf-source-card" data-fabric-card>
+    # mjs: <div class="sf-card-head"><span class="sf-tag">PINNED SOURCE</span><span class="sf-license">${esc(repo.license)}</span></div>
+    # mjs: <h4>${esc(repo.repository.split("/")[1])}</h4>
+    # mjs: <p class="sf-domain">${esc(domain)}</p>
+    # mjs: <p class="sf-description">${esc(repo.responsibility)}</p>
+    # mjs: <div class="sf-facts"><span>${inventory.tracked_files.toLocaleString("ru-RU")} files</span><span>${esc(repo.build_system)}</span></div>
+    # mjs: <p class="sf-boundary">${esc(repo.runtime_boundary)}</p>
+    # mjs: <div class="sf-card-foot"><code>${esc(repo.pinned_commit.slice(0, 12))}</code><a href="${esc(website)}/commit/${esc(repo.pinned_commit)}" target="_blank" rel="noopener noreferrer">Исходный commit ↗</a></div>
+  # mjs: </article>`;
+}
+
+craft evidenceLinks(paths) {
+  # mjs: if (!paths.length) return '<span class="sf-no-evidence">Нет зарегистрированных ссылок</span>';
+  yield paths.slice(0, 4).map((path) =>
+    # mjs: `<a href="https://github.com/Ivan-VHS/DAK/blob/main/${esc(path)}" target="_blank" rel="noopener noreferrer">${esc(path)}</a>`
+  # mjs: ).join("");
+}
+
+craft controlCard(control) {
+  make status := STATUS_LABELS[control.status] || control.status
+  make title := CONTROL_LABELS[control.id] || control.id
+  make group := control.source_group.replace(/-/g, " ")
+  make limitation := control.limitations[0] || "Ограничения не перечислены."
+  yield `<article class="sf-card sf-control-card" data-fabric-card>
+    # mjs: <div class="sf-card-head"><span class="sf-tag">${esc(group)}</span><span class="sf-status ${esc(control.status)}">${esc(status)}</span></div>
+    # mjs: <h4>${esc(title)}</h4>
+    # mjs: <p class="sf-description">${esc(control.assessment)}</p>
+    # mjs: <p class="sf-boundary">${esc(limitation)}</p>
+    # mjs: <details class="sf-evidence"><summary>Evidence и проверки · ${control.evidence.length + control.verification.length}</summary>
+      # mjs: <div><strong>Evidence</strong>${evidenceLinks(control.evidence)}</div>
+      # mjs: <div><strong>Verification</strong>${evidenceLinks(control.verification)}</div>
+    # mjs: </details>
+  # mjs: </article>`;
+}
+
+craft appCard(app) {
+  yield `<article class="sf-card sf-app-card" data-fabric-card>
+    # mjs: <div class="sf-card-head"><span class="sf-tag">${esc(app.category)}</span><span class="sf-maturity">${esc(app.maturity)}</span></div>
+    # mjs: <h4>${esc(app.name)}</h4>
+    # mjs: <p class="sf-description">${esc(app.description)}</p>
+    # mjs: <div class="sf-card-foot"><code>${esc(app.id)}</code><span>${esc(app.panel)}</span></div>
+  # mjs: </article>`;
+}
+
+craft loadingState() {
+  yield `<section class="sf-panel"><div class="sf-loading"><span class="sf-pulse"></span><strong>Собираем System Fabric</strong><p>Читаем три авторитетных реестра DAK. Сборка и запуск импортированного кода не выполняются.</p></div></section>`
+}
+
+craft renderSystemFabric(data, state) {
+  # mjs: if (!data && state.loading) return loadingState();
+  # mjs: if (!data) {
+    yield `<section class="sf-panel"><div class="sf-empty"><span class="sf-kicker">SYSTEM FABRIC / CATALOGUE</span><h3>Единая карта пока не загружена</h3><p>${esc(state.error || "Проверьте доступность каталогов DAK.")}</p><button class="mt-button secondary" data-action="refresh-fabric">↻ Повторить</button></div></section>`
+  }
+
+  # mjs: const { summary, portfolio, capabilities, apps } = data;
+  make loadedAt := state.loadedAt ? new Date(state.loadedAt).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "Загружено"
+  make repositories := portfolio.repositories.map(sourceCard).join("")
+  make controls := capabilities.controls.map(controlCard).join("")
+  make appCards := apps.apps.map(appCard).join("")
+  make trackedFiles := summary.trackedFiles.toLocaleString("ru-RU")
+  make trackedMb := (summary.trackedBytes / (1024 * 1024)).toFixed(1)
+
+  yield `<section class="sf-panel" aria-label="DAK System Fabric">
+    # mjs: <header class="sf-hero">
+      # mjs: <div class="sf-hero-copy">
+        # mjs: <span class="sf-kicker">MORA / DAK / SYSTEM FABRIC</span>
+        # mjs: <h2>Разрозненные части.<br><em>Одна система.</em></h2>
+        # mjs: <p>Единая обозримая карта источников, приложений и доказанной готовности. У каждого модуля есть владелец, граница исполнения и проверяемая точка входа.</p>
+        # mjs: <div class="sf-source-stamp"><span class="sf-pulse"></span>Реестры загружены · ${esc(loadedAt)}</div>
+      # mjs: </div>
+      # mjs: <div class="sf-emblem"><span>ONE SYSTEM</span><strong>DAK</strong><small>COMPOSED · TRACEABLE · BOUNDED</small></div>
+    # mjs: </header>
+
+    # mjs: <div class="sf-metrics">
+      # mjs: <article><span>Федеративные проекты</span><strong>${summary.repositories}</strong><small>закреплённые исходники</small></article>
+      # mjs: <article><span>Tracked files</span><strong>${trackedFiles}</strong><small>${trackedMb} MiB в инвентаре</small></article>
+      # mjs: <article><span>Области готовности</span><strong>${summary.controls}</strong><small>со статусом и evidence</small></article>
+      # mjs: <article><span>Приложения Mora</span><strong>${summary.applications}</strong><small>зарегистрированные панели</small></article>
+    # mjs: </div>
+
+    # mjs: <div class="sf-root">
+      # mjs: <span class="sf-kicker">COMPOSITION ROOT</span>
+      # mjs: <div><strong>DAK</strong><span>Единая точка композиции</span></div>
+      # mjs: <p>Владеет ядром, ABI, политиками, системными службами, адаптерами и сессией Mora. Специализированные продукты сохраняют свои исходники, лицензии и границы.</p>
+    # mjs: </div>
+    # mjs: <div class="sf-connect"><span>VERSIONED CONTRACTS · EXPLICIT OWNERSHIP · NO IMPLICIT EXECUTION</span></div>
+
+    # mjs: <div class="sf-toolbar">
+      # mjs: <div><span class="sf-kicker">SYSTEM MAP</span><h3>Слои одной системы</h3></div>
+      # mjs: <div class="sf-toolbar-actions"><label class="sf-search-label"><span>Поиск</span><input type="search" data-fabric-search placeholder="Модуль, приложение, capability…" autocomplete="off"></label><button class="mt-button secondary" data-action="refresh-fabric">↻ Обновить реестры</button></div>
+    # mjs: </div>
+
+    # mjs: <section class="sf-layer">
+      # mjs: <div class="sf-layer-title"><h3>01 / Source portfolio</h3><span>${summary.repositories} проектов</span></div>
+      # mjs: <p class="sf-layer-note">Закреплённые исходные деревья. Наличие кода в портфеле не означает, что он собран, установлен или включён в ядро.</p>
+      # mjs: <div class="sf-grid sf-repository-grid">${repositories}</div>
+    # mjs: </section>
+
+    # mjs: <section class="sf-layer">
+      # mjs: <div class="sf-layer-title"><h3>02 / Mora experience</h3><span>${summary.applications} приложений</span></div>
+      # mjs: <p class="sf-layer-note">Каталог панелей текущей браузерной оболочки. Нативный запуск процессов отдельно отмечен как ещё не реализованный.</p>
+      # mjs: <div class="sf-grid sf-app-grid">${appCards}</div>
+    # mjs: </section>
+
+    # mjs: <section class="sf-layer">
+      # mjs: <div class="sf-layer-title"><h3>03 / Readiness ledger</h3><span>${summary.controls} областей</span></div>
+      # mjs: <p class="sf-layer-note">Статусы берутся из архитектурного реестра, а не выводятся из факта наличия файлов.</p>
+      # mjs: <div class="sf-grid sf-control-grid">${controls}</div>
+    # mjs: </section>
+
+    # mjs: <footer class="sf-footnote"><strong>Чёткая граница:</strong> System Fabric — read-only проекция трёх авторитетных каталогов. Она не собирает проекты, не запускает приложения, не меняет firmware, драйверы, диски или системные настройки. Реальная телеметрия и операции остаются в MoonTreach Host с его отдельными capability-проверками.</footer>
+  # mjs: </section>`;
+}

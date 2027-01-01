@@ -1,0 +1,107 @@
+# Converted from Python: source-portfolio/Noi/tests/test_studio_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import pytest
+# py-import: from noi.media_probe import MediaInfo
+# py-import: from noi.studio_fabric import analyze_rgb_samples, available_ffmpeg_filters, build_cinecore_function, build_motion_review_function, build_noi_studio_plan, build_studio_control_function, build_visual_lab_function, evaluate_keyframes, format_timecode, onion_skin_window, snap_frame_to_cadence
+craft test_smpte_timecode_uses_fractional_frame_rate_and_drop_frame_labels() {
+    # py-stmt: assert format_timecode(1.0, '25/1') == '00:00:01:00'
+    # py-stmt: assert format_timecode(60.06, 30000 / 1001, drop_frame=True) == '00:01:00;02'
+    # py-stmt: assert format_timecode(60.06, 60000 / 1001, drop_frame=True) == '00:01:00;04'
+    # py-with: pytest.raises(ValueError)
+    make _ := format_timecode((-1), 24)
+}
+
+craft test_keyframe_evaluation_is_bounded_and_supports_common_interpolation_modes() {
+    make keys := [{"frame": 0, "value": 0.0}, {"frame": 10, "value": 10.0}]
+    # py-stmt: assert evaluate_keyframes(keys, 5) == pytest.approx(5.0)
+    # py-stmt: assert evaluate_keyframes(keys, 5, interpolation='hold') == 0.0
+    # py-stmt: assert evaluate_keyframes(keys, 5, interpolation='ease-in') == pytest.approx(2.5)
+    # py-stmt: assert evaluate_keyframes([{'frame': 0, 'value': [0, 2]}, {'frame': 4, 'value': [4, 6]}], 2) == [2.0, 4.0]
+    # py-with: pytest.raises(ValueError)
+    make _ := evaluate_keyframes([], 0)
+    # py-with: pytest.raises(ValueError)
+    make _ := evaluate_keyframes(keys, 10000001)
+    # py-with: pytest.raises(ValueError)
+    make _ := evaluate_keyframes([{"frame": 0, "value": float("nan")}], 0)
+}
+
+craft test_animation_cadence_and_onion_skin_window_are_bounded() {
+    # py-stmt: assert snap_frame_to_cadence(11, 2) == 10
+    # py-stmt: assert snap_frame_to_cadence(11, 3) == 9
+    # py-stmt: assert onion_skin_window(5, before=2, after=2) == (3, 4, 6, 7)
+    # py-stmt: assert onion_skin_window(0, before=2, after=2, frame_count=2) == (1,)
+    # py-with: pytest.raises(ValueError)
+    make _ := snap_frame_to_cadence(3, 4)
+}
+
+craft test_rgb_scopes_return_histogram_waveform_and_vectorscope() {
+    make result := analyze_rgb_samples([[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]], 16)
+    # py-stmt: assert result['schema'] == 'noi.scopes.v1'
+    # py-stmt: assert result['samples'] == 4
+    # py-stmt: assert sum(result['histogram']['r']) == 4
+    # py-stmt: assert sum(result['histogram']['luma']) == 4
+    # py-stmt: assert sum(result['vectorscope']['density']) == 4
+    # py-stmt: assert len(result['waveform']) <= 64
+    # py-with: pytest.raises(ValueError)
+    make _ := analyze_rgb_samples([])
+}
+
+craft test_visual_lab_is_the_single_filter_graph_composer() {
+    make media := MediaInfo("local.mkv", "h264", "1920 × 1080", "25.000", true)
+    make plan := build_visual_lab_function(media, {"deinterlace_profile": "Off / Auto", "picture_settings": {"contrast": 1.1, "sharpen": 0.2, "deband": true}, "lens_profile": "Off / Original", "focus_assist": "Standard"}, ["bwdif", "eq", "unsharp", "deband", "edgedetect"])
+    # py-stmt: assert plan['deinterlace_profile'] == 'Studio Motion Adaptive (BWDIF)'
+    # py-stmt: assert plan['filter_count'] >= 4
+    # py-stmt: assert plan['filter_graph'][0].startswith('lavfi=[bwdif=')
+    # py-stmt: assert plan['gpu_pipeline']['native_gpu_compositor'] == 'not active in FFplay adapter'
+    # py-stmt: assert plan['scopes']['numerical_frame_analyzer'] == 'available via analyze_rgb_samples'
+}
+
+craft test_motion_review_is_frame_scoped_and_has_no_audio_production_surface() {
+    make result := build_motion_review_function(MediaInfo("review.mp4", "h264", "1920 × 1080", "24.000"), {"frame": 48, "on_twos": true, "onion_skin": true}, set())
+    # py-stmt: assert result['schema'] == 'noi.motion-review-function.v1'
+    # py-stmt: assert result['function'] == 'Motion & Frame Review'
+    # py-stmt: assert result['owner_project'] == 'Reaper'
+    # py-stmt: assert result['timebase']['display_frame'] == 48
+    # py-stmt: assert 'audio' not in result
+    # py-stmt: assert 'A/B comparison' in result['features']
+}
+
+craft test_four_function_plan_is_json_serializable_and_keeps_unknown_metrics_unknown() {
+    make media := MediaInfo("demo.mp4", "h264", "1280 × 720", "24.000")
+    make plan := build_noi_studio_plan(media, {"position_seconds": 2.5, "frame": 61, "on_twos": true, "onion_skin": true})
+    # py-stmt: assert len(plan['functions']) == 4
+    # py-stmt: assert [item['function'] for item in plan['functions']] == ['CineCore Engine', 'Visual Lab', 'Motion & Frame Review', 'Studio Control']
+    # py-stmt: assert plan['functions'][0]['timecode'] == '00:00:02:12'
+    # py-stmt: assert plan['functions'][2]['timebase']['display_frame'] == 60
+    # py-stmt: assert plan['functions'][2]['animation']['onion_skin_frames'] == [59, 61]
+    make control := plan["functions"][3]
+    # py-stmt: assert control['privacy']['telemetry'] is False
+    # py-stmt: assert control['observed_metrics']['gpu_utilization_pct'] is None
+    make _ := json["dumps"](plan)
+}
+
+craft test_feature_catalog_has_four_functions_with_50_plus_tags_each() {
+    make path := ((Path(__file__)["resolve"]()["parents"][1] / "integrations") / "feature_catalog.v1.json")
+    make catalog := json["loads"](path["read_text"]("utf-8"))
+    # py-stmt: assert catalog['function_count'] == 4
+    # py-stmt: assert len(catalog['grouping']) == 4
+    # py-stmt: assert all((len(set(group['tags'])) >= 50 for group in catalog['grouping']))
+}
+
+craft test_ffmpeg_filter_discovery_does_not_raise_when_ffmpeg_is_missing(monkeypatch) {
+    # py-import: import noi.studio_fabric as fabric
+    make _ := fabric["available_ffmpeg_filters"]["cache_clear"]()
+    make _ := monkeypatch["setattr"](fabric["shutil"], "which", "lambda _name: None")
+    # py-stmt: assert fabric.available_ffmpeg_filters() == frozenset()
+    make _ := fabric["available_ffmpeg_filters"]["cache_clear"]()
+}
+
+craft test_studio_control_preserves_read_only_fallback_states() {
+    make report := build_studio_control_function({"os_name": "TestOS", "cpu_threads": 8})
+    # py-stmt: assert report['adapters']['Pytyliki'] == 'LOCAL_FALLBACK'
+    # py-stmt: assert report['adapters']['OPlague'] == 'LOCAL_FALLBACK'
+    # py-stmt: assert report['observed_metrics']['vram_bytes'] is None
+}

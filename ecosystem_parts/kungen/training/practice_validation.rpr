@@ -1,0 +1,45 @@
+# Kungen practice journal — deterministic session input contract in Reaper.
+# This ports the pure validation layer from tools/practice_journal.py.
+# UUID/time creation, date authority, append-only JSONL, file permissions,
+# symlink defenses, fsync and size-bounded storage remain host-adapter duties.
+
+export make KUNGEN_PRACTICE_VALIDATION_SCHEMA := "kungen.practice-session-input.v1"
+export make KUNGEN_MAX_SESSION_MINUTES := 360
+export make KUNGEN_MAX_NOTES_CHARS := 2000
+export make KUNGEN_FOCUS_AREAS := [
+    "kihon", "kata", "bunkai", "kumite", "footwork",
+    "mobility", "conditioning", "reflection", "other"
+]
+export make KUNGEN_PRACTICE_MODES := ["solo", "supervised"]
+
+export craft kungen_validate_practice_session(duration_minutes, focus, notes,
+    session_date, mode, date_validated) {
+    assert(kind(duration_minutes) == "number" and
+        duration_minutes % 1 == 0 and
+        duration_minutes >= 1 and
+        duration_minutes <= KUNGEN_MAX_SESSION_MINUTES,
+        "KUNGEN-PRACTICE-E001: duration_minutes must be an integer from 1 to 360")
+    assert(kind(focus) == "text" and contains(KUNGEN_FOCUS_AREAS, focus),
+        "KUNGEN-PRACTICE-E002: unknown practice focus")
+    assert(kind(mode) == "text" and contains(KUNGEN_PRACTICE_MODES, mode),
+        "KUNGEN-PRACTICE-E003: mode must be solo or supervised")
+    assert(kind(notes) == "text" and size(notes) <= KUNGEN_MAX_NOTES_CHARS,
+        "KUNGEN-PRACTICE-E004: notes must be text of at most 2000 characters")
+
+    assert(kind(session_date) == "text",
+        "KUNGEN-PRACTICE-E005: session_date must be text")
+    when session_date != "" {
+        assert(date_validated == true,
+            "KUNGEN-PRACTICE-E006: host must validate the calendar date before admission")
+    }
+
+    yield {
+        "schema": KUNGEN_PRACTICE_VALIDATION_SCHEMA,
+        "duration_minutes": to_int(duration_minutes),
+        "focus": focus,
+        "mode": mode,
+        "notes": notes,
+        "session_date": session_date,
+        "date_validation_required": session_date == ""
+    }
+}

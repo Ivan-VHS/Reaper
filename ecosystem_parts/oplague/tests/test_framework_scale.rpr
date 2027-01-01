@@ -1,0 +1,48 @@
+# Converted from Python: tests/test_framework_scale.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from oplague.framework_scale import FrameworkContract, FrameworkHealth, FrameworkScaleError, from_plugin_specs, resolve_pipeline, validate_catalog
+# py-import: from oplague.plugins import PLUGIN_SPECS
+# class FrameworkScaleTests(unittest.TestCase)
+craft FrameworkScaleTests__test_existing_plugin_catalog_adapts_without_executing_plugins(self) {
+    make contracts := from_plugin_specs(PLUGIN_SPECS)
+    make catalog := validate_catalog(contracts)
+    make _ := self["assertEqual"](len(catalog), len(PLUGIN_SPECS))
+    make _ := self["assertIn"]("kali", catalog)
+    make _ := self["assertTrue"](catalog["kali"]["provides"])
+}
+
+craft FrameworkScaleTests__test_dependency_composition_is_dependency_first(self) {
+    make contracts := [FrameworkContract("runtime-core", "1.0.0", "runtime", ["runtime.context.v1"]), FrameworkContract("device-inspector", "1.2.0", "inspection", ["device.snapshot.v1"], ["runtime.context.v1"], ["runtime-core"]), FrameworkContract("report-builder", "1.0.0", "reporting", ["device.snapshot.v1"], ["device-inspector"])]
+    make _ := self["assertEqual"](resolve_pipeline(contracts, ["report-builder"]), ["runtime-core", "device-inspector", "report-builder"])
+}
+
+craft FrameworkScaleTests__test_missing_dependency_and_cycle_are_rejected(self) {
+    # py-with: self.assertRaises(FrameworkScaleError)
+    make _ := validate_catalog([FrameworkContract("child", "1.0.0", "test", ["missing"])])
+    make cyclic := [FrameworkContract("alpha", "1.0.0", "test", ["beta"]), FrameworkContract("beta", "1.0.0", "test", ["alpha"])]
+    # py-with: self.assertRaisesRegex(FrameworkScaleError, 'cycle')
+    make _ := validate_catalog(cyclic)
+}
+
+craft FrameworkScaleTests__test_required_capability_is_enforced(self) {
+    make contracts := [FrameworkContract("consumer", "1.0.0", "test", ["sensor.read.v1"])]
+    # py-with: self.assertRaisesRegex(FrameworkScaleError, 'unavailable')
+    make _ := resolve_pipeline(contracts, ["consumer"])
+}
+
+craft FrameworkScaleTests__test_health_evidence_is_fail_closed(self) {
+    make health := FrameworkHealth()
+    make _ := self["assertFalse"](health["ready"])
+    make _ := health["record"](true, 12.5)
+    make _ := self["assertTrue"](health["ready"])
+    make _ := health["record"](false, 35.0, "driver_unavailable")
+    make _ := self["assertFalse"](health["ready"])
+    make _ := self["assertEqual"](health["failures"], 1)
+    make _ := self["assertEqual"](health["last_diagnostic"], "driver_unavailable")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

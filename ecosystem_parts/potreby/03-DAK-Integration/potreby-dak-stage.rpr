@@ -1,0 +1,84 @@
+# Potreby combat policy v1.
+# Reaper owns action admission and CPU intent. DAK's C17 combat module
+# revalidates all inputs and resolves deterministic frame data.
+import "engine_commands.rpr" as game_engine
+
+export make POTREBY_POLICY_SCHEMA := "dak.potreby-combat-policy.v1"
+export make POTREBY_ACTION_NEUTRAL := 0
+export make POTREBY_ACTION_LIGHT := 1
+export make POTREBY_ACTION_HEAVY := 2
+export make POTREBY_ACTION_SPECIAL := 3
+export make POTREBY_ACTION_GUARD := 4
+export make POTREBY_MAX_DIFFICULTY := 2
+export make POTREBY_MAX_SAFE_VALUE := 9007199254740991
+
+export craft potreby_action_valid(action) {
+    yield game_engine["game_engine_integer_between"](action,
+        POTREBY_ACTION_NEUTRAL, POTREBY_ACTION_GUARD)
+}
+
+export craft potreby_archetype_valid(archetype) {
+    yield game_engine["game_engine_integer_between"](archetype, 0, 7)
+}
+
+export craft potreby_input_valid(input) {
+    when kind(input) != "list" or size(input) != 2 { yield false }
+    when not potreby_action_valid(input[0]) { yield false }
+    yield input[1] == nothing
+}
+
+# Returns one admitted action. Movement remains a separate DAK input channel.
+# Difficulty affects decision policy only; it never changes damage or hitboxes.
+export craft potreby_cpu_action(
+    archetype, difficulty, health, stamina, opponent_health,
+    distance_q16, opponent_last_action
+) {
+    when not potreby_archetype_valid(archetype) { yield POTREBY_ACTION_NEUTRAL }
+    when not game_engine["game_engine_integer_between"](difficulty, 0, POTREBY_MAX_DIFFICULTY) {
+        yield POTREBY_ACTION_NEUTRAL
+    }
+    when not game_engine["game_engine_integer_between"](health, 0, 2000) {
+        yield POTREBY_ACTION_NEUTRAL
+    }
+    when not game_engine["game_engine_integer_between"](stamina, 0, 200) {
+        yield POTREBY_ACTION_NEUTRAL
+    }
+    when not game_engine["game_engine_integer_between"](opponent_health, 0, 2000) {
+        yield POTREBY_ACTION_NEUTRAL
+    }
+    when not game_engine["game_engine_integer_between"](distance_q16, 0, POTREBY_MAX_SAFE_VALUE) {
+        yield POTREBY_ACTION_NEUTRAL
+    }
+    when not potreby_action_valid(opponent_last_action) {
+        yield POTREBY_ACTION_NEUTRAL
+    }
+
+    when stamina < 16 { yield POTREBY_ACTION_GUARD }
+    when difficulty >= 1 and opponent_last_action == POTREBY_ACTION_SPECIAL {
+        yield POTREBY_ACTION_GUARD
+    }
+    when health < 260 and stamina >= 30 and difficulty == POTREBY_MAX_DIFFICULTY {
+        yield POTREBY_ACTION_SPECIAL
+    }
+    when archetype == 1 and distance_q16 > 131072 and stamina >= 28 {
+        yield POTREBY_ACTION_SPECIAL
+    }
+    when distance_q16 > 180224 { yield POTREBY_ACTION_NEUTRAL }
+    when difficulty == 0 { yield POTREBY_ACTION_LIGHT }
+    when difficulty == 1 and opponent_health < 300 and stamina >= 28 {
+        yield POTREBY_ACTION_SPECIAL
+    }
+    when archetype == 5 or archetype == 7 { yield POTREBY_ACTION_HEAVY }
+    when distance_q16 < 65536 and stamina >= 15 and difficulty >= 1 {
+        yield POTREBY_ACTION_HEAVY
+    }
+    yield POTREBY_ACTION_LIGHT
+}
+
+# Validate the same monotonic DAK command stream before the host submits it.
+export craft potreby_command_stream_valid(
+    commands, world_generation, previous_sequence, previous_tick
+) {
+    yield game_engine["game_engine_command_stream_valid"](
+        commands, world_generation, previous_sequence, previous_tick)
+}

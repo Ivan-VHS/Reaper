@@ -1,0 +1,37 @@
+# Converted from Python: tests/test_frameworks.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from kaskad_k3.frameworks import Binding, Frame, FrameworkCompositionError, Port, Work, compose_framework
+# class FrameworkCompositionTests(unittest.TestCase)
+craft FrameworkCompositionTests__setUp(self) {
+    # py-assign: self.frames = (Frame('source-frame', (Port('result', 'numeric.vector', 'output'),)), Frame('consumer-frame', (Port('input', 'numeric.vector', 'input'), Port('report', 'text.report', 'output'))))
+    vary _tmp_assign := [Frame("source-frame", [Port("result", "numeric.vector", "output")]), Frame("consumer-frame", [Port("input", "numeric.vector", "input"), Port("report", "text.report", "output")])]
+    # py-assign: self.work = (Work('source', 'source-frame', estimated_ms=10, memory_bytes=1024), Work('consumer', 'consumer-frame', dependencies=('source',), estimated_ms=20, memory_bytes=2048))
+    change _tmp_assign := [Work("source", "source-frame", 10, 1024), Work("consumer", "consumer-frame", ["source"], 20, 2048)]
+}
+
+craft FrameworkCompositionTests__test_composes_typed_graph_with_bounded_resources(self) {
+    make plan := compose_framework(self["frames"], self["work"], [Binding("source", "result", "consumer", "input")], 40, 4096)
+    make _ := self["assertEqual"](plan["ordered_work"], ["source", "consumer"])
+    make _ := self["assertEqual"](plan["total_estimated_ms"], 30)
+    make _ := self["assertEqual"](plan["total_memory_bytes"], 3072)
+}
+
+craft FrameworkCompositionTests__test_rejects_incompatible_ports(self) {
+    make frames := [Frame("a", [Port("out", "text", "output")]), Frame("b", [Port("in", "number", "input")])]
+    # py-with: self.assertRaisesRegex(FrameworkCompositionError, 'incompatible')
+    make _ := compose_framework(frames, [Work("a", "a"), Work("b", "b")], [Binding("a", "out", "b", "in")])
+}
+
+craft FrameworkCompositionTests__test_rejects_cycles_and_over_budget_plans(self) {
+    make cycle := [Work("a", "source-frame", ["b"]), Work("b", "consumer-frame", ["a"])]
+    # py-with: self.assertRaisesRegex(FrameworkCompositionError, 'cycle')
+    make _ := compose_framework(self["frames"], cycle)
+    # py-with: self.assertRaisesRegex(FrameworkCompositionError, 'time')
+    make _ := compose_framework(self["frames"], self["work"], 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

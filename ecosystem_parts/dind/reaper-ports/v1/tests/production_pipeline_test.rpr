@@ -1,0 +1,18 @@
+import "../production_pipeline.rpr" as media
+
+assert(media["frame_rate_supported"](24), "24 fps should be supported")
+assert(not media["frame_rate_supported"](23), "unsupported frame rate must fail")
+assert(media["frame_size_valid"](1920, 1080, 8294400), "valid frame size rejected")
+assert(not media["frame_size_valid"](7680, 4320, 8294400), "pixel budget must be enforced")
+assert(media["chunk_count"](241, 120) == 3, "frame chunk count mismatch")
+assert(media["chunk_count"](0, 120) == 0, "empty timeline must not create chunks")
+assert(media["timeline_order_valid"](100, 100), "adjacent clips may share a boundary")
+assert(not media["timeline_order_valid"](101, 100), "overlap must fail")
+assert(not media["timeline_order_valid"](-1, 0), "negative timeline index must fail")
+assert(media["job_transition_allowed"]("queued", "approved"), "queued approval rejected")
+assert(not media["job_transition_allowed"]("queued", "rendered"), "job cannot skip execution")
+assert(media["render_dispatch_allowed"](true, true, true, true), "render plan rejected")
+assert(not media["render_dispatch_allowed"](true, true, false, true), "render dispatch needs approval")
+assert(media["delivery_ready"](true, true, true, true, true), "delivery evidence rejected")
+assert(not media["master_claim_allowed"](true, false), "master requires host receipt")
+emit "PRODUCTION_PIPELINE_V1:PASS"

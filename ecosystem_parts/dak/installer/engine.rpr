@@ -1,0 +1,183 @@
+# Converted from Python: installer/engine.py
+# Target language: Reaper (.rpr)
+
+# Privileged Linux installation backend for DAK Setup.
+#
+# The backend is deliberately strict: it accepts only a signed, installable
+# Linux root-filesystem archive; it re-identifies the target immediately before
+# writing; it requires an external recovery directory and an exact destructive
+# confirmation; and it journals every irreversible phase.
+#
+# This is a user-space installer backend, not a disk driver and not a substitute
+# for the still-incomplete native DAK kernel/runtime. The installed payload must
+# provide a bootable Linux kernel + initramfs + GRUB userspace until DAK's native
+# kernel can mount a root filesystem and launch its service manager.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import fcntl
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import pwd
+# py-import: import re
+# py-import: import shutil
+# py-import: import stat
+# py-import: import subprocess
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import time
+# py-import: from typing import Callable, Iterable, Sequence
+# py-import: from .core import Disk, GIB, MIB, InstallationPlan, Partition, PlanError, build_partition_layout, validate_language, validate_timezone
+make EFI_TYPE_GUID := "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+make LINUX_TYPE_GUID := "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+make BIOS_BOOT_TYPE_GUID := "21686148-6449-6E6F-744E-656564454649"
+make GPT_RESERVE_BYTES := (16 * MIB)
+make ROOTFS_SCHEMA := "dak.install-rootfs/v1"
+make MAX_MANIFEST_BYTES := (1024 * 1024)
+make MAX_ARCHIVE_MEMBERS := 2000000
+make MAX_PATH_BYTES := 4096
+make TRUSTED_KEY_DEFAULT := Path("/usr/share/dak/keys/installer-release.pem")
+make INSTALL_LOCK := Path("/run/lock/dak-installer.lock")
+make ProgressCallback := Callable[[[str, str], nothing]]
+make CommandRunner := Callable[[nothing, subprocess["CompletedProcess"][str]]]
+# class InstallerError(RuntimeError)
+# A safe-to-display installer failure.
+# class DiskIdentity
+# py-ann: path: str
+# py-ann: size_bytes: int
+# py-ann: serial: str
+# py-ann: wwn: str
+# py-ann: major_minor: str
+# py-ann: logical_sector_bytes: int
+# py-ann: model: str
+# py-ann: transport: str
+# py-ann: removable: bool
+# py-ann: read_only: bool
+craft DiskIdentity__confirmation_phrase(self) {
+    make serial := (self["serial"] or "NO-SERIAL")
+    yield "ERASE " ++ text(self["path"]) ++ " " ++ text(serial) ++ " " ++ text(self["size_bytes"])
+}
+
+# class ImageManifest
+# py-ann: manifest_path: Path
+# py-ann: payload_path: Path
+# py-ann: payload_sha256: str
+# py-ann: payload_unpacked_bytes: int
+# py-ann: architecture: str
+# py-ann: firmware: tuple[str, ...]
+# py-ann: product_version: str
+# py-ann: signature_path: Path
+# py-ann: trusted_key_path: Path
+# class InstallPlan
+# py-ann: disk: DiskIdentity
+# py-ann: allocation_bytes: int
+# py-ann: firmware: str
+# py-ann: language: str
+# py-ann: timezone: str
+# py-ann: keyboard: str
+# py-ann: partitions: tuple[Partition, ...]
+make schema := "dak.install-plan/v1"
+craft InstallPlan__to_json(self) {
+    make data := {"schema": self["schema"], "disk": asdict(self["disk"]), "allocation_bytes": self["allocation_bytes"], "firmware": self["firmware"], "language": self["language"], "timezone": self["timezone"], "keyboard": self["keyboard"], "partitions": "[asdict(partition) for partition in self.partitions]"}
+    yield (json["dumps"](data, false, 2) + "\n")
+}
+
+# @classmethod
+craft InstallPlan__from_json(cls, payload) {
+    # py-try
+    make raw := json["loads"](payload)
+    if ((not isinstance(raw, dict)) or (raw["get"]("schema") != "dak.install-plan/v1")) {
+        # py-stmt: raise ValueError('wrong plan schema')
+    }
+    make disk := DiskIdentity()
+    make parts := tuple("(Partition(**part) for part in raw['partitions'])")
+    make result := cls(disk, int(raw["allocation_bytes"]), str(raw["firmware"]), str(raw["language"]), str(raw["timezone"]), str(raw["keyboard"]), parts)
+    # py-except (KeyError, TypeError, ValueError, json.JSONDecodeError)
+    # py-stmt: raise InstallerError(f'Invalid installation plan: {error}') from error
+    make _ := validate_install_plan(result)
+    yield result
+}
+
+craft _run(args) {
+    # py-try
+    make result := runner(list(args), input_text, true, subprocess["PIPE"], subprocess["PIPE"], false, timeout, {"LC_ALL": "C"})
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise InstallerError(f'Cannot run {args[0]}: {error}') from error
+    if (check and (result["returncode"] != 0)) {
+        make detail := (result["stderr"] or result["stdout"] or "no diagnostic")["strip"]()
+        # py-stmt: raise InstallerError(f'{args[0]} failed ({result.returncode}): {detail[-2000:]}')
+    }
+    yield result
+}
+
+craft _require_tools(names) {
+    make missing := "[name for name in names if shutil.which(name) is None]"
+    if missing {
+        # py-stmt: raise InstallerError('Missing live-environment tools: ' + ', '.join(missing))
+    }
+}
+
+craft _str(value) {
+    yield pick(isinstance(value, str), value["strip"](), "")
+}
+
+craft _collect_mountpoints(node) {
+    make values := set()
+    make raw := node["get"]("mountpoints")
+    if isinstance(raw, list) {
+        make _ := values["update"]("(value for value in raw if isinstance(value, str) and value)")
+    } else {
+        if (isinstance(raw, str) and raw) {
+            make _ := values["add"](raw)
+        }
+    }
+    make point := node["get"]("mountpoint")
+    if (isinstance(point, str) and point) {
+        make _ := values["add"](point)
+    }
+    make children := node["get"]("children")
+    if isinstance(children, list) {
+        each child in children {
+            if isinstance(child, dict) {
+                make _ := values["update"](_collect_mountpoints(child))
+            }
+        }
+    }
+    yield tuple(sorted(values))
+}
+
+craft _disk_from_lsblk(node) {
+    make size := node["get"]("size")
+    make sector := node["get"]("log-sec", node["get"]("log_sec", 512))
+    if (isinstance(size, bool) or (not isinstance(size, int)) or (size <= 0)) {
+        # py-stmt: raise PlanError('lsblk returned an invalid disk capacity')
+    }
+    if (isinstance(sector, bool) or (not isinstance(sector, int)) or (not (sector in [512, 4096]))) {
+        # py-stmt: raise PlanError('Disk logical sector size must be 512 or 4096 bytes')
+    }
+    make path := (_str(node["get"]("path")) or _str(node["get"]("name")))
+    if (not path["startswith"]("/")) {
+        # py-stmt: raise PlanError('lsblk returned a non-absolute disk path')
+    }
+    yield Disk(path, size, (_str(node["get"]("model")) or "Unknown device"), _str(node["get"]("tran"))["lower"](), bool(node["get"]("rm", false)), bool(node["get"]("ro", false)), _collect_mountpoints(node), _str(node["get"]("serial")), _str(node["get"]("wwn")), _str(node["get"]("maj:min")), sector)
+}
+
+craft discover_disks() {
+    # Return real whole-disk devices; no synthetic or UI-derived devices.
+    make result := _run(["lsblk", "--json", "--bytes", "--paths", "--output", "NAME,PATH,TYPE,SIZE,MODEL,SERIAL,WWN,TRAN,RM,RO,MAJ:MIN,LOG-SEC,MOUNTPOINTS,PKNAME,FSTYPE,PTTYPE"], runner)
+    # py-try
+    make payload := json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    # py-stmt: raise InstallerError('lsblk returned malformed JSON') from error
+    make nodes := pick(isinstance(payload, dict), payload["get"]("blockdevices"), nothing)
+    if (not isinstance(nodes, list)) {
+        # py-stmt: raise InstallerError('lsblk response has no blockdevices list')
+    }
+    make disks := []
+    each node in nodes {
+        if ((not isinstance(node, dict)) or (node["get"]("type") != "disk")) {
+            continue
+        }
+    }
+}

@@ -1,0 +1,132 @@
+# Converted from Python: integrated/Reaper/.github/scripts/check_ivan_vhs_brand.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import sys
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make MARKERS := [("Open" + "AI"), ("Chat" + "GPT")]
+make OWNER_HANDLE := ("Ivan" + "-VHS")
+make MARKER_PATTERNS := tuple("(re.compile(re.escape(value), re.IGNORECASE) for value in MARKERS)")
+make HANDLE_PATTERN := re["compile"](re["escape"](OWNER_HANDLE), re["IGNORECASE"])
+make TECHNICAL_REFERENCE := re["compile"]("compatib|chat[ -]completions|wire[ -]format|protocol|endpoint|interoperab|provider[ -]api|api[ -](?:shape|contract|schema)|\\bsdk\\b|dependenc|package import|\\bimport\\b|\\brequire\\b", re["IGNORECASE"])
+make OWNER_REFERENCE := re["compile"](((((((("\\b" + re["escape"](OWNER_HANDLE)) + "/[A-Za-z0-9._-]+|(?:github\\.com|api\\.github\\.com/repos)/") + re["escape"](OWNER_HANDLE)) + "/|git@github\\.com:") + re["escape"](OWNER_HANDLE)) + "/|\\bclone\\b[^\\n]*") + re["escape"](OWNER_HANDLE)), re["IGNORECASE"])
+make LEGAL_NOTICE := re["compile"]("copyright|all rights reserved|SPDX-License-Identifier|licensed under|license agreement|redistribution and use|third.party notices", re["IGNORECASE"])
+make VISIBLE_BRAND_CONTEXT := re["compile"]("powered by|built with|logo|wordmark|sponsor|endorse|brand identity|brand lockup|assistant identity", re["IGNORECASE"])
+make SKIP_DIRS := [".git", ".hg", ".svn", ".venv", "venv", ".tox", "__pycache__", "node_modules", "vendor", "third_party", "third-party", "upstream", "external", "submodules", "build", "dist", "target", "coverage", ".next", ".nuxt", ".cache"]
+make SKIP_LEGAL_NAMES := ["license", "license.txt", "license.md", "notice", "notice.txt", "notice.md", "copyright", "copyright.txt", "copying"]
+make SELF_EXEMPT := [".github/scripts/check_ivan_vhs_brand.py", ".github/workflows/brand-integrity.yml"]
+make MAX_TEXT_FILE_BYTES := ((16 * 1024) * 1024)
+craft is_excluded(path) {
+    make relative := path["relative_to"](ROOT)["as_posix"]()
+    if (relative in SELF_EXEMPT) {
+        yield true
+    }
+    if any("(part.casefold() in SKIP_DIRS for part in path.relative_to(ROOT).parts)") {
+        yield true
+    }
+    make name := path["name"]["casefold"]()
+    if ((name in SKIP_LEGAL_NAMES) or name["startswith"](["license.", "notice.", "copyright."])) {
+        yield true
+    }
+    yield false
+}
+
+craft scan_file(path, violations, technical, legal, skipped_large) {
+    make relative := path["relative_to"](ROOT)["as_posix"]()
+    # py-try
+    make size := path["stat"]()["st_size"]
+    if (size > MAX_TEXT_FILE_BYTES) {
+        make _ := skipped_large["append"]({"path": relative, "size_bytes": size})
+        yield nothing
+    }
+    make raw := path["read_bytes"]()
+    if ("b'\\x00'" in raw) {
+        yield nothing
+    }
+    make content := raw["decode"]("utf-8")
+    # py-except (OSError, UnicodeDecodeError)
+    yield nothing
+    each _item in zip(MARKERS, MARKER_PATTERNS) {
+        if pattern["search"](relative) {
+            make _ := violations["append"]({"path": relative, "line": 0, "marker": marker, "text": "first-party file path"})
+        }
+    }
+    each _item in enumerate(content["splitlines"](), 1) {
+        if (LEGAL_NOTICE["search"](line) and (any("(pattern.search(line) for pattern in MARKER_PATTERNS)") or HANDLE_PATTERN["search"](line))) {
+            make _ := legal["append"]({"path": relative, "line": number, "text": line["strip"]()[slice_range(0, 240)]})
+            continue
+        }
+        each _item in zip(MARKERS, MARKER_PATTERNS) {
+            if (not pattern["search"](line)) {
+                continue
+            }
+            make is_protocol := ((marker["casefold"]() == MARKERS[0]["casefold"]()) and bool(TECHNICAL_REFERENCE["search"](line)))
+            make has_visible_identity := bool(VISIBLE_BRAND_CONTEXT["search"](line))
+            make is_identifier := ((marker["casefold"]() == MARKERS[0]["casefold"]()) and bool(re["search"]((re["escape"](marker) + "(?:[A-Z_])"), line)))
+            make record := {"path": relative, "line": number, "marker": marker, "text": line["strip"]()[slice_range(0, 240)]}
+            if (is_protocol and (not has_visible_identity) and (not is_identifier)) {
+                make _ := technical["append"](record)
+            } else {
+                make _ := violations["append"](record)
+            }
+        }
+        if (HANDLE_PATTERN["search"](line) and (not OWNER_REFERENCE["search"](line))) {
+            make _ := violations["append"]({"path": relative, "line": number, "marker": OWNER_HANDLE, "text": line["strip"]()[slice_range(0, 240)]})
+        }
+    }
+}
+
+craft main() {
+    make violations := []
+    make technical := []
+    make legal := []
+    make skipped_large := []
+    each _item in os["walk"](ROOT) {
+        # py-assign: directories[:] = [name for name in directories if name.casefold() not in SKIP_DIRS and (not (Path(current) / name).is_symlink())]
+        vary _tmp_assign := "[name for name in directories if name.casefold() not in SKIP_DIRS and (not (Path(current) / name).is_symlink())]"
+        each filename in filenames {
+            make path := (Path(current) / filename)
+            if (path["is_symlink"]() or is_excluded(path)) {
+                continue
+            }
+            make _ := scan_file(path, violations, technical, legal, skipped_large)
+        }
+    }
+    make report := {"standard": "Ivan-VHS Brand Integrity v1", "root": str(ROOT), "violations": violations, "retained_technical_references": technical, "protected_legal_notices": legal, "skipped_large_text_candidates": skipped_large, "violation_count": len(violations), "technical_reference_count": len(technical), "legal_notice_count": len(legal), "skipped_large_count": len(skipped_large)}
+    make rendered := json["dumps"](report, false, 2)
+    emit rendered
+    make summary_path := os["environ"]["get"]("GITHUB_STEP_SUMMARY")
+    if summary_path {
+        # py-with: open(summary_path, 'a', encoding='utf-8')
+        make _ := summary["write"]("## Ivan-VHS brand audit\n\n")
+        make _ := summary["write"]("- Branding violations: **" ++ text(len(violations)) ++ "**\n")
+        make _ := summary["write"]("- Retained technical interoperability references: **" ++ text(len(technical)) ++ "**\n")
+        make _ := summary["write"]("- Preserved legal/upstream notices: **" ++ text(len(legal)) ++ "**\n")
+        if violations {
+            make _ := summary["write"]("\n### Violations\n")
+            each item in violations {
+                make _ := summary["write"]("- `" ++ text(item["path"]) ++ ":" ++ text(item["line"]) ++ "` — " ++ text(item["marker"]) ++ "\n")
+            }
+        }
+        if technical {
+            make _ := summary["write"]("\n### Technical references retained\n")
+            each item in technical {
+                make _ := summary["write"]("- `" ++ text(item["path"]) ++ ":" ++ text(item["line"]) ++ "` — " ++ text(item["marker"]) ++ "\n")
+            }
+        }
+    }
+    if violations {
+        emit "::error::" ++ text(len(violations)) ++ " non-canonical brand traces found."
+        yield 1
+    }
+    emit "Ivan-VHS brand integrity passed."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

@@ -1,0 +1,109 @@
+# Converted from Python: integrated/DAK/scripts/verify_release_artifacts.py
+# Target language: Reaper (.rpr)
+
+# Refuse publication unless every target artifact is production-flashable and verified.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+make SHA256_RE := re["compile"]("^[a-f0-9]{64}$")
+craft digest(path) {
+    make value := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := value["update"](chunk)
+    }
+    yield value["hexdigest"]()
+}
+
+craft safe_artifact(root, raw) {
+    make relative := PurePosixPath(raw)
+    if ((not raw) or relative["is_absolute"]() or (".." in relative["parts"])) {
+        # py-stmt: raise ValueError(f'unsafe relative artifact path: {raw!r}')
+    }
+    make unresolved := (root / Path())
+    if unresolved["is_symlink"]() {
+        # py-stmt: raise ValueError(f'symlink artifact is not allowed: {raw}')
+    }
+    make resolved := unresolved["resolve"]()
+    make _ := resolved["relative_to"](root["resolve"]())
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise ValueError(f'artifact is missing or not a regular file: {raw}')
+    }
+    yield resolved
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("artifact_root", Path)
+    make args := parser["parse_args"](argv)
+    make root := args["artifact_root"]["resolve"]()
+    make provenance_files := sorted(root["rglob"]("BUILD_PROVENANCE.json"))
+    if (not provenance_files) {
+        emit "ERROR: no build provenance files found; refusing release"
+        yield 1
+    }
+    each provenance_path in provenance_files {
+        # py-try
+        make provenance := json["loads"](provenance_path["read_text"]("utf-8"))
+        make target := provenance["target"]
+        if ((target["get"]("flashable") != true) or (target["get"]("support_status") != "supported") or (not (target["get"]("signing_policy") in ["oem_managed", "external_hsm"]))) {
+            # py-stmt: raise ValueError(f"target {target.get('id', '?')} is not production flashable")
+        }
+        make checksum_path := (provenance_path["parent"] / "SHA256SUMS")
+        if ((not checksum_path["is_file"]()) or checksum_path["is_symlink"]()) {
+            # py-stmt: raise ValueError(f'missing SHA256SUMS beside {provenance_path}')
+        }
+        make checksums := {}
+        each line in checksum_path["read_text"]("utf-8")["splitlines"]() {
+            if (not line["strip"]()) {
+                continue
+            }
+            make parts := line["split"]("  ", 1)
+            if ((len(parts) != 2) or (SHA256_RE["fullmatch"](parts[0]) == nothing)) {
+                # py-stmt: raise ValueError(f'malformed SHA256SUMS line: {line!r}')
+            }
+            # py-assign: expected, relative = parts
+            vary _tmp_assign := parts
+            make expected := _tmp_assign[0]
+            make relative := _tmp_assign[1]
+            if (relative in checksums) {
+                # py-stmt: raise ValueError(f'duplicate checksum path: {relative}')
+            }
+            vary artifact := safe_artifact(provenance_path["parent"], relative)
+            if (digest(artifact) != expected) {
+                # py-stmt: raise ValueError(f'checksum mismatch: {relative}')
+            }
+            # py-assign: checksums[relative] = expected
+            change _tmp_assign := expected
+        }
+        each item in provenance["get"]("artifacts", []) {
+            make relative := item["path"]
+            vary artifact := safe_artifact(provenance_path["parent"], relative)
+            if (artifact["stat"]()["st_size"] != item["size_bytes"]) {
+                # py-stmt: raise ValueError(f'provenance size mismatch: {relative}')
+            }
+            if (digest(artifact) != item["sha256"]) {
+                # py-stmt: raise ValueError(f'provenance SHA-256 mismatch: {relative}')
+            }
+            if (checksums["get"](PurePosixPath(relative)["as_posix"]()) != item["sha256"]) {
+                # py-stmt: raise ValueError(f'artifact absent or changed in SHA256SUMS: {relative}')
+            }
+        }
+        if (checksums["get"]("BUILD_PROVENANCE.json") != digest(provenance_path)) {
+            # py-stmt: raise ValueError('BUILD_PROVENANCE.json is absent or changed in SHA256SUMS')
+        }
+        # py-except (OSError, UnicodeError, KeyError, TypeError, ValueError, json.JSONDecodeError)
+        emit "ERROR: release artifact verification failed: " ++ text(exc)
+        yield 1
+    }
+    emit "Verified " ++ text(len(provenance_files)) ++ " production-flashable target artifact set(s)."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

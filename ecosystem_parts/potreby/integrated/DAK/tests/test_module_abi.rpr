@@ -1,0 +1,55 @@
+# Converted from Python: integrated/DAK/tests/test_module_abi.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from dakos.module_abi import ModuleABIError, SCHEMA, resolve_load_order, validate_module
+# class ModuleABITests(unittest.TestCase)
+craft ModuleABITests__test_validates_target_abi_and_capabilities(self) {
+    make manifest := {"schema": SCHEMA, "name": "nvme", "version": "0.1.0", "architecture": "x86_64", "kernel_abi": "dakos-kernel-abi-1", "entry_symbol": "dakos_nvme_init", "dependencies": ["pci"], "capabilities": ["bus.pci", "storage.block"]}
+    make report := validate_module(manifest, "x86_64", "dakos-kernel-abi-1")
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertFalse"](report["module_loaded"])
+    # py-with: self.assertRaises(ModuleABIError)
+    make _ := validate_module(manifest, "aarch64", "dakos-kernel-abi-1")
+}
+
+craft ModuleABITests__test_resolves_dependencies_and_detects_cycles(self) {
+    make modules := [{"name": "nvme", "dependencies": ["pci"]}, {"name": "pci", "dependencies": []}, {"name": "fs", "dependencies": ["block"]}, {"name": "block", "dependencies": []}]
+    make order := resolve_load_order(modules)
+    make _ := self["assertLess"](order["index"]("pci"), order["index"]("nvme"))
+    make _ := self["assertLess"](order["index"]("block"), order["index"]("fs"))
+    # py-with: self.assertRaises(ModuleABIError)
+    make _ := resolve_load_order([{"name": "a", "dependencies": ["b"]}, {"name": "b", "dependencies": ["a"]}])
+}
+
+craft ModuleABITests__test_missing_dependency_is_not_ignored(self) {
+    # py-with: self.assertRaises(ModuleABIError)
+    make _ := resolve_load_order([{"name": "usb", "dependencies": ["bus"]}])
+}
+
+craft ModuleABITests__test_long_dependency_chain_uses_iterative_ordering(self) {
+    make modules := "[{'name': f'm{index:04d}', 'dependencies': [f'm{index - 1:04d}'] if index else []} for index in range(1024)]"
+    make result := resolve_load_order(modules)
+    make _ := self["assertEqual"](len(result), 1024)
+    make _ := self["assertEqual"](result[0], "m0000")
+    make _ := self["assertEqual"](result[(-1)], "m1023")
+}
+
+craft ModuleABITests__test_duplicate_capabilities_are_rejected(self) {
+    make manifest := {"schema": SCHEMA, "name": "usb", "version": "1.0.0", "architecture": "x86_64", "kernel_abi": "abi-1", "entry_symbol": "usb_init", "dependencies": [], "capabilities": ["bus.usb", "bus.usb"]}
+    # py-with: self.assertRaisesRegex(ModuleABIError, 'capabilities must be unique')
+    make _ := validate_module(manifest, "x86_64", "abi-1")
+}
+
+craft ModuleABITests__test_unhashable_dependency_values_are_rejected_cleanly(self) {
+    make manifest := {"schema": SCHEMA, "name": "usb", "version": "0.1", "architecture": "x86_64", "kernel_abi": "abi-1", "entry_symbol": "usb_init", "dependencies": [{}], "capabilities": []}
+    # py-with: self.assertRaises(ModuleABIError)
+    make _ := validate_module(manifest, "x86_64", "abi-1")
+    # py-with: self.assertRaises(ModuleABIError)
+    make _ := resolve_load_order([{"name": "usb", "dependencies": [[]]}])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

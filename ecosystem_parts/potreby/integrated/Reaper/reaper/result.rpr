@@ -1,0 +1,289 @@
+# Converted from Python: integrated/Reaper/reaper/result.py
+# Target language: Reaper (.rpr)
+
+# Typed results and explicit request context for Reaper programs.
+#
+# The helpers are synchronous and deterministic. They do not create threads,
+# perform I/O, read a clock, or hide exceptions from unexpected host failures.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+make _IDENTIFIER := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+make _ERROR_CODE := re["compile"]("^[A-Z][A-Z0-9_.-]{1,63}$")
+make _MAX_CONTEXT_BYTES := (16 * 1024)
+make _MAX_ERROR_DETAILS_BYTES := (16 * 1024)
+make _RESERVED_CONTEXT_FIELDS := ["request_id", "trace_id", "parent_id"]
+# class ResultContractError(ValueError)
+# An invalid Result, error envelope, or request context was supplied.
+craft _canonical_json(value, limit, label) {
+    # py-try
+    make rendered := json["dumps"](value, false, true, [",", ":"], false)
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise ResultContractError(f'{label} must be finite JSON-compatible data: {error}') from error
+    if (len(rendered["encode"]("utf-8")) > limit) {
+        # py-stmt: raise ResultContractError(f'{label} exceeds the {limit}-byte limit')
+    }
+    yield rendered
+}
+
+craft _identifier(value, label) {
+    if ((not isinstance(value, str)) or (not _IDENTIFIER["fullmatch"](value))) {
+        # py-stmt: raise ResultContractError(f"{label} must be 1..128 characters using letters, digits, '.', '_', ':' or '-'")
+    }
+    yield value
+}
+
+# class RequestContext
+# Explicit correlation metadata passed as a normal program value.
+# py-ann: request_id: str
+# py-ann: trace_id: str
+# py-ann: parent_id: str | None
+make _metadata_json := "{}"
+craft RequestContext____post_init__(self) {
+    make _ := _identifier(self["request_id"], "request_id")
+    make _ := _identifier(self["trace_id"], "trace_id")
+    if (self["parent_id"] != nothing) {
+        make _ := _identifier(self["parent_id"], "parent_id")
+    }
+    # py-try
+    make metadata := json["loads"](self["_metadata_json"])
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise ResultContractError('context metadata must be valid JSON') from error
+    if ((not isinstance(metadata, dict)) or any("(not isinstance(key, str) for key in metadata)")) {
+        # py-stmt: raise ResultContractError('context metadata must be a map with text keys')
+    }
+    if _RESERVED_CONTEXT_FIELDS["intersection"](metadata) {
+        # py-stmt: raise ResultContractError('context metadata cannot shadow request/trace identifiers')
+    }
+    make _ := object["__setattr__"](self, "_metadata_json", _canonical_json(metadata, _MAX_CONTEXT_BYTES, "context metadata"))
+}
+
+# @property
+craft RequestContext__metadata(self) {
+    yield json["loads"](self["_metadata_json"])
+}
+
+craft RequestContext__as_dict(self) {
+    yield {"request_id": self["request_id"], "trace_id": self["trace_id"], "parent_id": self["parent_id"], "metadata": self["metadata"]}
+}
+
+# class ErrorValue
+# py-ann: code: str
+# py-ann: message: str
+make _details_json := "{}"
+craft ErrorValue____post_init__(self) {
+    if ((not isinstance(self["code"], str)) or (not _ERROR_CODE["fullmatch"](self["code"]))) {
+        # py-stmt: raise ResultContractError('error code must be an uppercase stable identifier')
+    }
+    if ((not isinstance(self["message"], str)) or (not self["message"]["strip"]()) or (len(self["message"]) > 2048)) {
+        # py-stmt: raise ResultContractError('error message must contain 1..2048 characters')
+    }
+    # py-try
+    make details := json["loads"](self["_details_json"])
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise ResultContractError('error details must be valid JSON') from error
+    if ((not isinstance(details, dict)) or any("(not isinstance(key, str) for key in details)")) {
+        # py-stmt: raise ResultContractError('error details must be a map with text keys')
+    }
+    make _ := object["__setattr__"](self, "_details_json", _canonical_json(details, _MAX_ERROR_DETAILS_BYTES, "error details"))
+}
+
+# @property
+craft ErrorValue__details(self) {
+    yield json["loads"](self["_details_json"])
+}
+
+craft ErrorValue__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "details": self["details"]}
+}
+
+# class ResultValue
+# A success or failure value; failure never masquerades as a success payload.
+# py-ann: succeeded: bool
+make value := nothing
+make error := nothing
+make context := nothing
+craft ResultValue____post_init__(self) {
+    if (type(self["succeeded"]) != bool) {
+        # py-stmt: raise ResultContractError('Result state must be a boolean')
+    }
+    if (self["succeeded"] and (self["error"] != nothing)) {
+        # py-stmt: raise ResultContractError('a successful Result cannot contain an error')
+    }
+    if ((not self["succeeded"]) and (not isinstance(self["error"], ErrorValue))) {
+        # py-stmt: raise ResultContractError('a failed Result must contain an ErrorValue')
+    }
+    if ((not self["succeeded"]) and (self["value"] != nothing)) {
+        # py-stmt: raise ResultContractError('a failed Result cannot contain a success payload')
+    }
+    if ((self["context"] != nothing) and (not isinstance(self["context"], RequestContext))) {
+        # py-stmt: raise ResultContractError('Result context must be a RequestContext or nothing')
+    }
+}
+
+craft request_context(request_id, trace_id, parent_id, metadata) {
+    # Create bounded explicit correlation context without generating hidden IDs.
+    make request := _identifier(request_id, "request_id")
+    make trace := _identifier(pick((trace_id != nothing), trace_id, request), "trace_id")
+    make parent := pick((parent_id == nothing), nothing, _identifier(parent_id, "parent_id"))
+    make details := pick((metadata == nothing), {}, metadata)
+    if ((not isinstance(details, dict)) or any("(not isinstance(key, str) for key in details)")) {
+        # py-stmt: raise ResultContractError('context metadata must be a map with text keys')
+    }
+    if _RESERVED_CONTEXT_FIELDS["intersection"](details) {
+        # py-stmt: raise ResultContractError('context metadata cannot shadow request/trace identifiers')
+    }
+    make encoded := _canonical_json(details, _MAX_CONTEXT_BYTES, "context metadata")
+    yield RequestContext(request, trace, parent, encoded)
+}
+
+craft context_with(context, key, value) {
+    if (not isinstance(context, RequestContext)) {
+        # py-stmt: raise TypeError('context_with expects a RequestContext')
+    }
+    if ((not isinstance(key, str)) or (not key) or (len(key) > 128)) {
+        # py-stmt: raise ResultContractError('context metadata key must contain 1..128 characters')
+    }
+    if (key in _RESERVED_CONTEXT_FIELDS) {
+        # py-stmt: raise ResultContractError('context metadata cannot shadow request/trace identifiers')
+    }
+    make metadata := context["metadata"]
+    # py-assign: metadata[key] = copy.deepcopy(value)
+    vary _tmp_assign := copy["deepcopy"](value)
+    make encoded := _canonical_json(metadata, _MAX_CONTEXT_BYTES, "context metadata")
+    yield RequestContext(context["request_id"], context["trace_id"], context["parent_id"], encoded)
+}
+
+craft context_get(context, key) {
+    if (not isinstance(key, str)) {
+        # py-stmt: raise TypeError('context_get key must be text')
+    }
+    if (context == nothing) {
+        yield nothing
+    }
+    if (not isinstance(context, RequestContext)) {
+        # py-stmt: raise TypeError('context_get expects a RequestContext or nothing')
+    }
+    if (key == "request_id") {
+        yield context["request_id"]
+    }
+    if (key == "trace_id") {
+        yield context["trace_id"]
+    }
+    if (key == "parent_id") {
+        yield context["parent_id"]
+    }
+    yield copy["deepcopy"](context["metadata"]["get"](key))
+}
+
+craft _context(value) {
+    if (value == nothing) {
+        yield nothing
+    }
+    if (not isinstance(value, RequestContext)) {
+        # py-stmt: raise TypeError('result context must be a RequestContext or nothing')
+    }
+    yield value
+}
+
+craft ok(value, context) {
+    yield ResultValue(true, value, _context(context))
+}
+
+craft err(code, message, details, context) {
+    if ((not isinstance(code, str)) or (not _ERROR_CODE["fullmatch"](code))) {
+        # py-stmt: raise ResultContractError('error code must be an uppercase stable identifier')
+    }
+    if ((not isinstance(message, str)) or (not message["strip"]()) or (len(message) > 2048)) {
+        # py-stmt: raise ResultContractError('error message must contain 1..2048 characters')
+    }
+    make payload := pick((details == nothing), {}, details)
+    if ((not isinstance(payload, dict)) or any("(not isinstance(key, str) for key in payload)")) {
+        # py-stmt: raise ResultContractError('error details must be a map with text keys')
+    }
+    make encoded := _canonical_json(payload, _MAX_ERROR_DETAILS_BYTES, "error details")
+    yield ResultValue(false, ErrorValue(code, message["strip"](), encoded), _context(context))
+}
+
+craft _result(value) {
+    if (not isinstance(value, ResultValue)) {
+        # py-stmt: raise TypeError('expected a Result value created by ok() or err()')
+    }
+    yield value
+}
+
+craft is_ok(value) {
+    yield _result(value)["succeeded"]
+}
+
+craft is_err(value) {
+    yield (not _result(value)["succeeded"])
+}
+
+craft result_value(value) {
+    make result := _result(value)
+    if (not result["succeeded"]) {
+        # py-stmt: assert result.error is not None
+        # py-stmt: raise ValueError(f'{result.error.code}: {result.error.message}')
+    }
+    yield result["value"]
+}
+
+craft result_error(value) {
+    make result := _result(value)
+    yield pick(result["succeeded"], nothing, result["error"]["as_dict"]())
+}
+
+craft result_context(value) {
+    yield _result(value)["context"]
+}
+
+craft _carry_context(result, context) {
+    if ((result["context"] != nothing) or (context == nothing)) {
+        yield result
+    }
+    yield ResultValue(result["succeeded"], result["value"], result["error"], context)
+}
+
+craft result_map(value, transform, invoke) {
+    make result := _result(value)
+    if (not result["succeeded"]) {
+        yield result
+    }
+    yield ok(invoke(transform, [result["value"]]), result["context"])
+}
+
+craft result_and_then(value, transform, invoke) {
+    make result := _result(value)
+    if (not result["succeeded"]) {
+        yield result
+    }
+    yield _carry_context(_result(invoke(transform, [result["value"]])), result["context"])
+}
+
+craft result_recover(value, recover, invoke) {
+    make result := _result(value)
+    if result["succeeded"] {
+        yield result
+    }
+    # py-stmt: assert result.error is not None
+    yield _carry_context(_result(invoke(recover, [result["error"]["as_dict"]()])), result["context"])
+}
+
+craft context_to_map(context) {
+    if (context == nothing) {
+        yield {}
+    }
+    if (not isinstance(context, RequestContext)) {
+        # py-stmt: raise TypeError('context_to_map expects a RequestContext or nothing')
+    }
+    yield context["as_dict"]()
+}
+
+craft result_or(value, fallback) {
+    make result := _result(value)
+    yield pick(result["succeeded"], result["value"], fallback)
+}

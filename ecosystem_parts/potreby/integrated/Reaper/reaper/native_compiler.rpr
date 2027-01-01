@@ -1,0 +1,1638 @@
+# Converted from Python: integrated/Reaper/reaper/native_compiler.py
+# Target language: Reaper (.rpr)
+
+# A deliberately small, checked AOT backend for Reaper's scalar language core.
+#
+# The reference interpreter remains authoritative for dynamic features.  This
+# backend compiles a documented, statically checked subset to portable C17 and
+# uses an installed C compiler for the final host executable.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import shutil
+# py-import: import stat
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass, field
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .fixed_width import fixed_integer_fits, is_fixed_integer_type
+# py-import: from .parser import Node, parse
+# py-import: from .syntax_profiles import supported_source_extensions
+# class NativeCompileError(ValueError)
+# A source-located diagnostic from the native subset compiler.
+# class NativeToolchainError(RuntimeError)
+# The requested host C compiler could not produce the native program.
+make _I64 := "i64"
+make _BOOL := "bool"
+make _STRING := "string"
+make _FIXED_TYPES := ["i8", "u8", "i16", "u16", "i32", "u32", "u64"]
+make _C_TYPES := {"i64": "int64_t", "i8": "int8_t", "u8": "uint8_t", "i16": "int16_t", "u16": "uint16_t", "i32": "int32_t", "u32": "uint32_t", "u64": "uint64_t"}
+make _C_MIN := {"i8": "INT8_MIN", "i16": "INT16_MIN", "i32": "INT32_MIN"}
+make _C_MAX := {"i8": "INT8_MAX", "i16": "INT16_MAX", "i32": "INT32_MAX", "u8": "UINT8_MAX", "u16": "UINT16_MAX", "u32": "UINT32_MAX", "u64": "UINT64_MAX"}
+craft _integer_literal_value(node) {
+    # Return a signed integer value for an integer literal expression.
+    if ((node["kind"] == "literal") and (type(node["value"]) == int)) {
+        yield node["value"]
+    }
+    if ((node["kind"] == "unary") and (node["value"] in ["-", "MINUS"])) {
+        make children := (node["children"] or [])
+        if (len(children) == 1) {
+            make value := _integer_literal_value(children[0])
+            yield pick((value != nothing), (-value), nothing)
+        }
+    }
+    yield nothing
+}
+
+craft _fixed_integer_c_literal(value, type_name) {
+    # Render an in-range integer literal without relying on C overflow.
+    if (not fixed_integer_fits(value, type_name)) {
+        # py-stmt: raise ValueError(f'integer literal is outside the {type_name} range')
+    }
+    make c_type := _C_TYPES[type_name]
+    if ((type_name == "i64") and (value == (-bin_op("LShift", 1, 63)))) {
+        yield "INT64_MIN"
+    }
+    if type_name["startswith"]("u") {
+        yield "((" ++ text(c_type) ++ ")UINT64_C(" ++ text(value) ++ "))"
+    }
+    if (value < 0) {
+        yield "((" ++ text(c_type) ++ ")(-INT64_C(" ++ text((-value)) ++ ")))"
+    }
+    yield "((" ++ text(c_type) ++ ")INT64_C(" ++ text(value) ++ "))"
+}
+
+# class Symbol
+# py-ann: source_name: str
+# py-ann: c_name: str
+# py-ann: type_name: str
+# py-ann: mutable: bool
+# class Scope
+make parent := nothing
+make symbols := field(dict)
+craft Scope__find(self, name) {
+    vary scope := self
+    while (scope != nothing) {
+        make found := scope["symbols"]["get"](name)
+        if (found != nothing) {
+            yield found
+        }
+        change scope := scope["parent"]
+    }
+    yield nothing
+}
+
+craft Scope__define(self, symbol) {
+    if (symbol["source_name"] in self["symbols"]) {
+        yield false
+    }
+    # py-assign: self.symbols[symbol.source_name] = symbol
+    vary _tmp_assign := symbol
+    yield true
+}
+
+# class FunctionInfo
+# py-ann: source_name: str
+# py-ann: c_name: str
+# py-ann: parameters: tuple[str, ...]
+# py-ann: node: Node
+# class NativeCompiler
+# Compile the Reaper scalar subset into deterministic C17 source.
+craft NativeCompiler____init__(self, filename) {
+    # py-assign: self.filename = filename
+    vary _tmp_assign := filename
+    # py-assign: self.global_scope = Scope()
+    change _tmp_assign := Scope()
+    # py-ann: self.function_table: dict[str, FunctionInfo] = {}
+    # py-ann: self.function_declarations: list[str] = []
+    # py-ann: self.function_definitions: list[str] = []
+    # py-ann: self.global_declarations: list[str] = []
+    # py-ann: self.main_body: list[str] = []
+    # py-assign: self._symbol_counter = 0
+    change _tmp_assign := 0
+    # py-assign: self._function_counter = 0
+    change _tmp_assign := 0
+    # py-assign: self._indent = 1
+    change _tmp_assign := 1
+    # py-assign: self._inside_function = False
+    change _tmp_assign := false
+    # py-ann: self._current_function: str | None = None
+    # py-ann: self._available_functions: set[str] = set()
+    # py-ann: self._native_ir_values: list[Any] = []
+    # py-ann: self._native_value_ids: dict[int, int] = {}
+    # py-ann: self._owned_scopes: list[list[tuple[str, str]]] = []
+    # py-ann: self._global_owned: list[tuple[str, str]] = []
+    # py-ann: self._expression_preludes: list[list[str]] = []
+}
+
+craft NativeCompiler___fail(self, node, message) {
+    make token := getattr(node, "token", nothing)
+    make line := getattr(token, "line", 1)
+    make column := getattr(token, "column", 1)
+    # py-stmt: raise NativeCompileError(f'{self.filename}:{line}:{column}: native compile error: {message}')
+}
+
+craft NativeCompiler___name(self, prefix) {
+    # py-aug: self._symbol_counter += 1
+    yield "rpr_" ++ text(prefix) ++ "_" ++ text(self["_symbol_counter"])
+}
+
+# @staticmethod
+craft NativeCompiler___children(node) {
+    yield (node["children"] or [])
+}
+
+# @staticmethod
+craft NativeCompiler___known_expression_type(node, scope) {
+    if (node["kind"] == "name") {
+        make symbol := scope["find"](str(node["value"]))
+        yield pick((symbol != nothing), symbol["type_name"], nothing)
+    }
+    if (node["kind"] == "literal") {
+        if isinstance(node["value"], bool) {
+            yield _BOOL
+        }
+        if isinstance(node["value"], int) {
+            yield _I64
+        }
+        if isinstance(node["value"], str) {
+            yield _STRING
+        }
+    }
+    if ((node["kind"] == "unary") and (len((node["children"] or [])) == 1)) {
+        make child_type := NativeCompiler["_known_expression_type"]((node["children"] or [])[0], scope)
+        if (node["value"] in ["-", "MINUS"]) {
+            yield pick(((child_type == _I64) or (child_type in ["i8", "i16", "i32"])), child_type, nothing)
+        }
+        if (node["value"] in ["NOT", "not", "!"]) {
+            yield _BOOL
+        }
+    }
+    yield nothing
+}
+
+# @staticmethod
+craft NativeCompiler___quote_c_string(value) {
+    make encoded := value["encode"]("utf-8")
+    yield (("\"" + ""["join"]("(f'\\\\{byte:03o}' for byte in encoded)")) + "\"")
+}
+
+craft NativeCompiler__compile(self, program) {
+    if (program["kind"] != "program") {
+        make _ := self["_fail"](program, "expected a parsed program")
+    }
+    # py-assign: self._owned_scopes = [[]]
+    vary _tmp_assign := [[]]
+    each statement in self["_children"](program) {
+        make _ := self["_compile_top_level"](statement)
+    }
+    make prototypes := "\n"["join"](self["function_declarations"])
+    make functions := "\n\n"["join"](self["function_definitions"])
+    make globals_text := "\n"["join"](self["global_declarations"])
+    make main_text := "\n"["join"](self["main_body"])
+    make global_cleanup := "\n"["join"]("(f'    rpr_{kind}_release({name});' for name, kind in reversed(self._global_owned))")
+    # py-import: from .native_ir import NativeIRModule, verify_native_ir
+    # py-import: from .native_runtime import render_native_runtime
+    make _ := verify_native_ir(NativeIRModule(tuple(self["_native_ir_values"]), self["filename"]))
+    make native_runtime_text := render_native_runtime()
+    yield "/* Generated by Reaper AOT. Do not edit this file by hand. */\n#include <inttypes.h>\n#include <limits.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include \"reaper/compiler_runtime.h\"\n\nstatic uint64_t rpr_steps = 0;\nstatic unsigned rpr_call_depth = 0;\nstatic int rpr_failed = 0;\n\nstatic inline int64_t rpr_fail(const char *message) {\n    if (!rpr_failed) fprintf(stderr, \"reaper native runtime: %s\\n\", message);\n    rpr_failed = 1;\n    return 0;\n}\n\nstatic inline int rpr_tick(void) {\n    if (++rpr_steps > UINT64_C(1000000)) {\n        (void)rpr_fail(\"execution step limit exceeded\");\n        return 0;\n    }\n    return !rpr_failed;\n}\n\nstatic inline int rpr_truthy(int64_t value) { return value != 0; }\n\nstatic inline int64_t rpr_add(int64_t a, int64_t b) {\n    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b))\n        return rpr_fail(\"signed integer overflow in addition\");\n    return a + b;\n}\n\nstatic inline int64_t rpr_sub(int64_t a, int64_t b) {\n    if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b))\n        return rpr_fail(\"signed integer overflow in subtraction\");\n    return a - b;\n}\n\nstatic inline int64_t rpr_mul(int64_t a, int64_t b) {\n    if (a == 0 || b == 0) return 0;\n    if ((a == -1 && b == INT64_MIN) || (b == -1 && a == INT64_MIN))\n        return rpr_fail(\"signed integer overflow in multiplication\");\n    if (a > 0) {\n        if ((b > 0 && a > INT64_MAX / b) || (b < 0 && b < INT64_MIN / a))\n            return rpr_fail(\"signed integer overflow in multiplication\");\n    } else {\n        if ((b > 0 && a < INT64_MIN / b) || (b < 0 && a < INT64_MAX / b))\n            return rpr_fail(\"signed integer overflow in multiplication\");\n    }\n    return a * b;\n}\n\nstatic inline int64_t rpr_zero_balance(int64_t left, int64_t right) {\n    if (left != right) return rpr_fail(\"'+-' requires equal balances\");\n    return 0;\n}\n\nstatic inline int64_t rpr_double_dash(int64_t left, int64_t right) {\n    int64_t paired = rpr_mul(right, INT64_C(2));\n    if (rpr_failed) return 0;\n    return rpr_sub(left, paired);\n}\n\nstatic inline int64_t rpr_floor_div(int64_t a, int64_t b) {\n    if (b == 0) return rpr_fail(\"division by zero\");\n    if (a == INT64_MIN && b == -1) return rpr_fail(\"signed integer overflow in division\");\n    int64_t quotient = a / b;\n    int64_t remainder = a % b;\n    if (remainder != 0 && ((remainder < 0) != (b < 0))) --quotient;\n    return quotient;\n}\n\nstatic inline int64_t rpr_mod(int64_t a, int64_t b) {\n    if (b == 0) return rpr_fail(\"remainder by zero\");\n    if (a == INT64_MIN && b == -1) return 0;\n    int64_t remainder = a % b;\n    if (remainder != 0 && ((remainder < 0) != (b < 0))) remainder += b;\n    return remainder;\n}\n\nstatic inline int64_t rpr_pow(int64_t base, int64_t exponent) {\n    if (exponent < 0) return rpr_fail(\"negative exponent is not supported for i64\");\n    int64_t result = 1;\n    while (exponent != 0 && !rpr_failed) {\n        if ((exponent & 1) != 0) result = rpr_mul(result, base);\n        exponent >>= 1;\n        if (exponent != 0) base = rpr_mul(base, base);\n    }\n    return result;\n}\n\nstatic inline uint64_t rpr_uadd(uint64_t a, uint64_t b, uint64_t maximum) {\n    if (a > maximum || b > maximum || a > maximum - b)\n        return (uint64_t)rpr_fail(\"unsigned integer overflow in addition\");\n    return a + b;\n}\n\nstatic inline uint64_t rpr_usub(uint64_t a, uint64_t b) {\n    if (a < b) return (uint64_t)rpr_fail(\"unsigned integer underflow in subtraction\");\n    return a - b;\n}\n\nstatic inline uint64_t rpr_umul(uint64_t a, uint64_t b, uint64_t maximum) {\n    if (a > maximum || b > maximum || (b != 0 && a > maximum / b))\n        return (uint64_t)rpr_fail(\"unsigned integer overflow in multiplication\");\n    return a * b;\n}\n\nstatic inline uint64_t rpr_udiv(uint64_t a, uint64_t b) {\n    if (b == 0) return (uint64_t)rpr_fail(\"unsigned division by zero\");\n    return a / b;\n}\n\nstatic inline uint64_t rpr_umod(uint64_t a, uint64_t b) {\n    if (b == 0) return (uint64_t)rpr_fail(\"unsigned remainder by zero\");\n    return a % b;\n}\n\nstatic inline uint64_t rpr_upow(uint64_t base, uint64_t exponent, uint64_t maximum) {\n    uint64_t result = UINT64_C(1);\n    while (exponent != 0 && !rpr_failed) {\n        if ((exponent & UINT64_C(1)) != 0) result = rpr_umul(result, base, maximum);\n        exponent >>= 1;\n        if (exponent != 0) base = rpr_umul(base, base, maximum);\n    }\n    return result;\n}\n\nstatic inline int64_t rpr_sadd(int64_t a, int64_t b, int64_t minimum, int64_t maximum) {\n    if ((b > 0 && a > maximum - b) || (b < 0 && a < minimum - b))\n        return rpr_fail(\"signed fixed-width overflow in addition\");\n    return a + b;\n}\n\nstatic inline int64_t rpr_ssub(int64_t a, int64_t b, int64_t minimum, int64_t maximum) {\n    if ((b < 0 && a > maximum + b) || (b > 0 && a < minimum + b))\n        return rpr_fail(\"signed fixed-width overflow in subtraction\");\n    return a - b;\n}\n\nstatic inline int64_t rpr_smul(int64_t a, int64_t b, int64_t minimum, int64_t maximum) {\n    if (a == 0 || b == 0) return 0;\n    if (a > 0) {\n        if ((b > 0 && a > maximum / b) || (b < 0 && b < minimum / a))\n            return rpr_fail(\"signed fixed-width overflow in multiplication\");\n    } else {\n        if ((b > 0 && a < minimum / b) || (b < 0 && a < maximum / b))\n            return rpr_fail(\"signed fixed-width overflow in multiplication\");\n    }\n    return a * b;\n}\n\nstatic inline int64_t rpr_sdiv(int64_t a, int64_t b, int64_t minimum, int64_t maximum) {\n    int64_t result = rpr_floor_div(a, b);\n    if (!rpr_failed && (result < minimum || result > maximum))\n        return rpr_fail(\"signed fixed-width overflow in division\");\n    return result;\n}\n\nstatic inline int64_t rpr_smod(int64_t a, int64_t b, int64_t minimum, int64_t maximum) {\n    int64_t result = rpr_mod(a, b);\n    if (!rpr_failed && (result < minimum || result > maximum))\n        return rpr_fail(\"signed fixed-width overflow in remainder\");\n    return result;\n}\n\nstatic inline int64_t rpr_spow(int64_t base, int64_t exponent, int64_t minimum, int64_t maximum) {\n    if (exponent < 0) return rpr_fail(\"negative exponent is not supported for fixed-width integers\");\n    int64_t result = 1;\n    while (exponent != 0 && !rpr_failed) {\n        if ((exponent & 1) != 0) result = rpr_smul(result, base, minimum, maximum);\n        exponent >>= 1;\n        if (exponent != 0) base = rpr_smul(base, base, minimum, maximum);\n    }\n    return result;\n}\n\n" ++ text(globals_text) ++ "\n\n" ++ text(prototypes) ++ "\n\n" ++ text(functions) ++ "\n\nint main(void) {\n    (void)rpr_call_depth;\n" ++ text(main_text) ++ "\nrpr_cleanup:\n" ++ text(global_cleanup) ++ "\n    rpr_string_cleanup();\n    return rpr_failed ? EXIT_FAILURE : EXIT_SUCCESS;\n}\n"
+}
+
+craft NativeCompiler___compile_top_level(self, node) {
+    make kind := node["kind"]
+    if (kind == "function") {
+        make _ := self["_compile_function"](node)
+        yield nothing
+    }
+    if (kind == "declare") {
+        make _ := self["_compile_declaration"](node, self["global_scope"], self["main_body"], true)
+        yield nothing
+    }
+    if (kind == "change") {
+        make _ := self["_compile_change"](node, self["global_scope"], self["main_body"])
+        yield nothing
+    }
+    if (kind in ["emit", "when", "while", "expression"]) {
+        make _ := self["_compile_statement"](node, self["global_scope"], self["main_body"])
+        yield nothing
+    }
+    if (kind == "maza") {
+        make _ := self["_fail"](node, "MAZA live foundation attachment requires the reference runtime or VM; native AOT module loading is not supported yet")
+    }
+    if (kind == "yield") {
+        make _ := self["_fail"](node, "'yield' is only valid inside a craft function")
+    }
+    make _ := self["_fail"](node, "'" ++ text(kind) ++ "' is outside the native scalar subset")
+}
+
+craft NativeCompiler___compile_function(self, node) {
+    vary body := pick(self["_children"](node), self["_children"](node)[0], nothing)
+    if ((body == nothing) or (not self["_returns_on_all_paths"](body))) {
+        make _ := self["_fail"](node, "native craft functions must yield on every control-flow path")
+    }
+    if self["_inside_function"] {
+        make _ := self["_fail"](node, "nested craft declarations are not supported by the native backend")
+    }
+    if ((not isinstance(node["value"], tuple)) or (len(node["value"]) != 2)) {
+        make _ := self["_fail"](node, "malformed craft declaration")
+    }
+    # py-assign: source_name, raw_parameters = node.value
+    vary _tmp_assign := node["value"]
+    make source_name := _tmp_assign[0]
+    make raw_parameters := _tmp_assign[1]
+    if ((not isinstance(source_name, str)) or (not isinstance(raw_parameters, list))) {
+        make _ := self["_fail"](node, "malformed craft signature")
+    }
+    if ((source_name in self["function_table"]) or (self["global_scope"]["find"](source_name) != nothing)) {
+        make _ := self["_fail"](node, "'" ++ text(source_name) ++ "' is already declared")
+    }
+    if (len(raw_parameters) != len(set(raw_parameters))) {
+        make _ := self["_fail"](node, "function '" ++ text(source_name) ++ "' has duplicate parameter names")
+    }
+    if (len(self["_children"](node)) != 1) {
+        make _ := self["_fail"](node, "craft requires exactly one body block")
+    }
+    make c_name := "rpr_fn_" ++ text(self["_function_counter"])
+    # py-aug: self._function_counter += 1
+    make info := FunctionInfo(source_name, c_name, tuple(raw_parameters), node)
+    # py-assign: self.function_table[source_name] = info
+    change _tmp_assign := info
+    make _ := self["_available_functions"]["add"](source_name)
+    make parameter_names := []
+    make function_scope := Scope(self["global_scope"])
+    each parameter in raw_parameters {
+        make c_parameter := self["_name"]("arg")
+        make _ := parameter_names["append"](c_parameter)
+        if (not function_scope["define"](Symbol(parameter, c_parameter, _I64, false))) {
+            make _ := self["_fail"](node, "duplicate parameter '" ++ text(parameter) ++ "'")
+        }
+    }
+    make signature := (", "["join"]("(f'int64_t {name}' for name in parameter_names)") or "void")
+    make call_arguments := ", "["join"](parameter_names)
+    make prototype := "static inline int64_t " ++ text(c_name) ++ "(" ++ text(signature) ++ ");"
+    make implementation_name := (c_name + "_impl")
+    make implementation_prototype := "static inline int64_t " ++ text(implementation_name) ++ "(" ++ text(signature) ++ ");"
+    make _ := self["function_declarations"]["extend"]([prototype, implementation_prototype])
+    make previous_inside := self["_inside_function"]
+    make previous_function := self["_current_function"]
+    make previous_indent := self["_indent"]
+    make previous_owned_scopes := self["_owned_scopes"]
+    # py-assign: self._owned_scopes = [[]]
+    change _tmp_assign := [[]]
+    # py-assign: self._inside_function = True
+    change _tmp_assign := true
+    # py-assign: self._current_function = source_name
+    change _tmp_assign := source_name
+    # py-assign: self._indent = 1
+    change _tmp_assign := 1
+    make body_lines := []
+    change body := self["_children"](node)[0]
+    make _ := self["_compile_block"](body, function_scope, body_lines, false)
+    make body_text := "\n"["join"](body_lines)
+    make wrapper_arguments := call_arguments
+    make wrapper := "static inline int64_t " ++ text(c_name) ++ "(" ++ text(signature) ++ ") {\n    if (rpr_call_depth >= 256U) return rpr_fail(\"call-depth limit exceeded\");\n    ++rpr_call_depth;\n    int64_t result = " ++ text(implementation_name) ++ "(" ++ text(wrapper_arguments) ++ ");\n    --rpr_call_depth;\n    return result;\n}"
+    make implementation := "static inline int64_t " ++ text(implementation_name) ++ "(" ++ text(signature) ++ ") {\n" ++ text(body_text) ++ "\n    return 0;\n}"
+    make _ := self["function_definitions"]["append"](((wrapper + "\n\n") + implementation))
+    # py-assign: self._inside_function = previous_inside
+    change _tmp_assign := previous_inside
+    # py-assign: self._current_function = previous_function
+    change _tmp_assign := previous_function
+    # py-assign: self._indent = previous_indent
+    change _tmp_assign := previous_indent
+    # py-assign: self._owned_scopes = previous_owned_scopes
+    change _tmp_assign := previous_owned_scopes
+}
+
+# @classmethod
+craft NativeCompiler___returns_on_all_paths(cls, block) {
+    if (block["kind"] != "block") {
+        yield false
+    }
+    each statement in cls["_children"](block) {
+        if (statement["kind"] == "yield") {
+            yield true
+        }
+        if (statement["kind"] == "when") {
+            make branches := cls["_children"](statement)
+            if ((len(branches) == 3) and cls["_returns_on_all_paths"](branches[1]) and cls["_returns_on_all_paths"](branches[2])) {
+                yield true
+            }
+        }
+        if ((statement["kind"] == "block") and cls["_returns_on_all_paths"](statement)) {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft NativeCompiler___compile_statement(self, node, scope, output) {
+    vary kind := node["kind"]
+    if (kind == "maza") {
+        make _ := self["_fail"](node, "MAZA live foundation attachment requires the reference runtime or VM; native AOT module loading is not supported yet")
+    }
+    if (kind == "block") {
+        make _ := self["_compile_block"](node, scope, output)
+        yield nothing
+    }
+    if (kind == "declare") {
+        make _ := self["_compile_declaration"](node, scope, output, false)
+        yield nothing
+    }
+    if (kind == "change") {
+        make _ := self["_compile_change"](node, scope, output)
+        yield nothing
+    }
+    if (kind == "emit") {
+        if self["_inside_function"] {
+            make _ := self["_fail"](node, "native craft functions cannot emit output; keep functions side-effect free")
+        }
+        vary children := self["_children"](node)
+        if (len(children) != 1) {
+            make _ := self["_fail"](node, "emit requires one expression")
+        }
+        # py-assign: expression, type_name, prelude = self._capture_expression(children[0], scope)
+        vary _tmp_assign := self["_capture_expression"](children[0], scope)
+        make expression := _tmp_assign[0]
+        make type_name := _tmp_assign[1]
+        make prelude := _tmp_assign[2]
+        make _ := self["_emit_tick_guard"](output)
+        make _ := output["extend"](prelude)
+        vary temporary := self["_name"]("emit")
+        if (type_name == _STRING) {
+            make _ := output["append"](self["_line"]("const char *" ++ text(temporary) ++ " = " ++ text(expression) ++ ";"))
+            make _ := self["_emit_failure_guard"](output)
+            make _ := output["append"](self["_line"]("(void)printf(\"%s\\n\", " ++ text(temporary) ++ ");"))
+        } else {
+            if (type_name == "array<i64>") {
+                make _ := output["append"](self["_line"]("RprArray *" ++ text(temporary) ++ " = " ++ text(expression) ++ ";"))
+                make _ := self["_emit_failure_guard"](output)
+                make _ := output["append"](self["_line"]("rpr_array_print_owned(" ++ text(temporary) ++ ");"))
+            } else {
+                if (type_name == "map<string,i64>") {
+                    make _ := output["append"](self["_line"]("RprMap *" ++ text(temporary) ++ " = " ++ text(expression) ++ ";"))
+                    make _ := self["_emit_failure_guard"](output)
+                    make _ := output["append"](self["_line"]("rpr_map_print_owned(" ++ text(temporary) ++ ");"))
+                } else {
+                    if (type_name == _BOOL) {
+                        make _ := output["append"](self["_line"]("int64_t " ++ text(temporary) ++ " = (int64_t)(" ++ text(expression) ++ ");"))
+                        make _ := self["_emit_failure_guard"](output)
+                        make _ := output["append"](self["_line"]("(void)printf(\"%s\\n\", rpr_truthy(" ++ text(temporary) ++ ") ? \"true\" : \"false\");"))
+                    } else {
+                        if (type_name == "u64") {
+                            make _ := output["append"](self["_line"]("uint64_t " ++ text(temporary) ++ " = (uint64_t)(" ++ text(expression) ++ ");"))
+                            make _ := output["append"](self["_line"]("if (rpr_failed) return EXIT_FAILURE;"))
+                            make _ := output["append"](self["_line"]("(void)printf(\"%\" PRIu64 \"\\n\", " ++ text(temporary) ++ ");"))
+                        } else {
+                            if (type_name in ["u8", "u16", "u32"]) {
+                                make _ := output["append"](self["_line"]("uint32_t " ++ text(temporary) ++ " = (uint32_t)(" ++ text(expression) ++ ");"))
+                                make _ := output["append"](self["_line"]("if (rpr_failed) return EXIT_FAILURE;"))
+                                make _ := output["append"](self["_line"]("(void)printf(\"%\" PRIu32 \"\\n\", " ++ text(temporary) ++ ");"))
+                            } else {
+                                if (type_name in ["i8", "i16", "i32"]) {
+                                    make _ := output["append"](self["_line"]("int32_t " ++ text(temporary) ++ " = (int32_t)(" ++ text(expression) ++ ");"))
+                                    make _ := output["append"](self["_line"]("if (rpr_failed) return EXIT_FAILURE;"))
+                                    make _ := output["append"](self["_line"]("(void)printf(\"%\" PRId32 \"\\n\", " ++ text(temporary) ++ ");"))
+                                } else {
+                                    make _ := output["append"](self["_line"]("int64_t " ++ text(temporary) ++ " = (int64_t)(" ++ text(expression) ++ ");"))
+                                    make _ := self["_emit_failure_guard"](output)
+                                    make _ := output["append"](self["_line"]("(void)printf(\"%\" PRId64 \"\\n\", " ++ text(temporary) ++ ");"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        yield nothing
+    }
+    if (kind == "yield") {
+        if (not self["_inside_function"]) {
+            make _ := self["_fail"](node, "'yield' is only valid inside a craft function")
+        }
+        vary children := self["_children"](node)
+        if (len(children) != 1) {
+            make _ := self["_fail"](node, "native craft functions must yield one integer expression")
+        }
+        # py-assign: expression, type_name, prelude = self._capture_expression(children[0], scope)
+        vary _tmp_assign := self["_capture_expression"](children[0], scope)
+        make expression := _tmp_assign[0]
+        make type_name := _tmp_assign[1]
+        make prelude := _tmp_assign[2]
+        if (type_name != _I64) {
+            make _ := self["_fail"](node, "native craft functions must yield an integer")
+        }
+        make _ := output["extend"](prelude)
+        vary temporary := self["_name"]("return")
+        make _ := output["append"](self["_line"]("int64_t " ++ text(temporary) ++ " = (int64_t)(" ++ text(expression) ++ ");"))
+        make _ := self["_emit_failure_guard"](output)
+        make _ := self["_emit_active_drops"](output)
+        make _ := output["append"](self["_line"]("return " ++ text(temporary) ++ ";"))
+        yield nothing
+    }
+    if (kind == "when") {
+        vary children := self["_children"](node)
+        if (not (len(children) in [2, 3])) {
+            make _ := self["_fail"](node, "when requires a condition and one or two blocks")
+        }
+        # py-assign: condition, condition_type, prelude = self._capture_expression(children[0], scope)
+        vary _tmp_assign := self["_capture_expression"](children[0], scope)
+        make condition := _tmp_assign[0]
+        make condition_type := _tmp_assign[1]
+        make prelude := _tmp_assign[2]
+        make _ := self["_require_condition"](children[0], condition_type)
+        make tick := pick(self["_inside_function"], "if (!rpr_tick()) return 0;", "if (!rpr_tick()) return EXIT_FAILURE;")
+        make _ := output["append"](self["_line"](tick))
+        make _ := output["extend"](prelude)
+        vary condition_temp := self["_name"]("condition")
+        vary condition_c_type := _C_TYPES["get"](condition_type, self["_c_type"](condition_type))
+        make _ := output["append"](self["_line"](text(condition_c_type) ++ " " ++ text(condition_temp) ++ " = (" ++ text(condition) ++ ");"))
+        make _ := self["_emit_failure_guard"](output)
+        make _ := output["append"](self["_line"]("if ((" ++ text(condition_temp) ++ ") != 0) {"))
+        # py-aug: self._indent += 1
+        make _ := self["_compile_block"](children[1], scope, output)
+        # py-aug: self._indent -= 1
+        if (len(children) == 3) {
+            make _ := output["append"](self["_line"]("} else {"))
+            # py-aug: self._indent += 1
+            make _ := self["_compile_block"](children[2], scope, output)
+            # py-aug: self._indent -= 1
+        }
+        make _ := output["append"](self["_line"]("}"))
+        yield nothing
+    }
+    if (kind == "while") {
+        vary children := self["_children"](node)
+        if (len(children) != 2) {
+            make _ := self["_fail"](node, "loop while requires a condition and body")
+        }
+        make previous_indent := self["_indent"]
+        # py-aug: self._indent += 1
+        # py-try
+        # py-assign: condition, condition_type, prelude = self._capture_expression(children[0], scope)
+        vary _tmp_assign := self["_capture_expression"](children[0], scope)
+        make condition := _tmp_assign[0]
+        make condition_type := _tmp_assign[1]
+        make prelude := _tmp_assign[2]
+        # py-finally
+        # py-assign: self._indent = previous_indent
+        change _tmp_assign := previous_indent
+        make _ := self["_require_condition"](children[0], condition_type)
+        make _ := output["append"](self["_line"]("for (;;) {"))
+        # py-aug: self._indent += 1
+        make _ := output["append"](self["_line"]("if (rpr_failed) break;"))
+        make _ := output["extend"](prelude)
+        vary condition_temp := self["_name"]("loop_condition")
+        vary condition_c_type := _C_TYPES["get"](condition_type, self["_c_type"](condition_type))
+        make _ := output["append"](self["_line"](text(condition_c_type) ++ " " ++ text(condition_temp) ++ " = (" ++ text(condition) ++ ");"))
+        make _ := output["append"](self["_line"]("if (rpr_failed || ((" ++ text(condition_temp) ++ ") == 0)) break;"))
+        make _ := output["append"](self["_line"]("if (!rpr_tick()) break;"))
+        make _ := self["_compile_block"](children[1], scope, output)
+        # py-aug: self._indent -= 1
+        make _ := output["append"](self["_line"]("}"))
+        yield nothing
+    }
+    if (kind == "expression") {
+        vary children := self["_children"](node)
+        if (len(children) != 1) {
+            make _ := self["_fail"](node, "expression statement requires one expression")
+        }
+        # py-assign: expression, expression_type, prelude = self._capture_expression(children[0], scope)
+        vary _tmp_assign := self["_capture_expression"](children[0], scope)
+        make expression := _tmp_assign[0]
+        make expression_type := _tmp_assign[1]
+        make prelude := _tmp_assign[2]
+        make _ := self["_emit_tick_guard"](output)
+        make _ := output["extend"](prelude)
+        if (expression_type in ["array<i64>", "map<string,i64>"]) {
+            change kind := pick((expression_type == "array<i64>"), "array", "map")
+            vary temporary := self["_name"]("discard")
+            make _ := output["append"](self["_line"](text(self["_c_type"](expression_type)) ++ " " ++ text(temporary) ++ " = " ++ text(expression) ++ ";"))
+            make _ := self["_emit_failure_guard"](output)
+            make _ := output["append"](self["_line"]("rpr_" ++ text(kind) ++ "_release(" ++ text(temporary) ++ ");"))
+        } else {
+            make _ := output["append"](self["_line"]("(void)(" ++ text(expression) ++ ");"))
+            make _ := self["_emit_failure_guard"](output)
+        }
+        yield nothing
+    }
+    if (kind == "function") {
+        make _ := self["_fail"](node, "nested craft declarations are not supported by the native backend")
+    }
+    make _ := self["_fail"](node, "statement '" ++ text(kind) ++ "' is outside the native scalar subset")
+}
+
+craft NativeCompiler___compile_block(self, node, parent, output, create_scope) {
+    if (node["kind"] != "block") {
+        make _ := self["_fail"](node, "expected a block")
+    }
+    make scope := pick(create_scope, Scope(parent), parent)
+    if create_scope {
+        make _ := self["_owned_scopes"]["append"]([])
+    }
+    each statement in self["_children"](node) {
+        make _ := self["_compile_statement"](statement, scope, output)
+    }
+    if create_scope {
+        make _ := self["_emit_drops"](self["_owned_scopes"][(-1)], output)
+        make _ := self["_owned_scopes"]["pop"]()
+    }
+}
+
+craft NativeCompiler___emit_drops(self, owned, output) {
+    each _item in reversed(owned) {
+        make _ := output["append"](self["_line"]("rpr_" ++ text(kind) ++ "_release(" ++ text(name) ++ ");"))
+    }
+}
+
+craft NativeCompiler___emit_active_drops(self, output) {
+    each scope in reversed(self["_owned_scopes"]) {
+        make _ := self["_emit_drops"](scope, output)
+    }
+}
+
+craft NativeCompiler___emit_failure_guard(self, output) {
+    if self["_inside_function"] {
+        make _ := output["append"](self["_line"]("if (rpr_failed) {"))
+        # py-aug: self._indent += 1
+        make _ := self["_emit_active_drops"](output)
+        make _ := output["append"](self["_line"]("return 0;"))
+        # py-aug: self._indent -= 1
+        make _ := output["append"](self["_line"]("}"))
+    } else {
+        make _ := output["append"](self["_line"]("if (rpr_failed) {"))
+        # py-aug: self._indent += 1
+        make _ := self["_emit_active_drops"](output)
+        make _ := output["append"](self["_line"]("goto rpr_cleanup;"))
+        # py-aug: self._indent -= 1
+        make _ := output["append"](self["_line"]("}"))
+    }
+}
+
+craft NativeCompiler___emit_tick_guard(self, output) {
+    if self["_inside_function"] {
+        make _ := output["append"](self["_line"]("if (!rpr_tick() || rpr_failed) {"))
+        # py-aug: self._indent += 1
+        make _ := self["_emit_active_drops"](output)
+        make _ := output["append"](self["_line"]("return 0;"))
+        # py-aug: self._indent -= 1
+        make _ := output["append"](self["_line"]("}"))
+    } else {
+        make _ := output["append"](self["_line"]("if (!rpr_tick() || rpr_failed) {"))
+        # py-aug: self._indent += 1
+        make _ := self["_emit_active_drops"](output)
+        make _ := output["append"](self["_line"]("goto rpr_cleanup;"))
+        # py-aug: self._indent -= 1
+        make _ := output["append"](self["_line"]("}"))
+    }
+}
+
+craft NativeCompiler___c_type(self, type_name) {
+    yield _C_TYPES["get"](type_name, {text(_BOOL): "int64_t", text(_STRING): "const char *", "array<i64>": "RprArray *", "map<string,i64>": "RprMap *"}["get"](type_name, "void *"))
+}
+
+craft NativeCompiler___compile_declaration(self, node, scope, output) {
+    make _ := self["_append_source_map"](output, node)
+    if ((not isinstance(node["value"], tuple)) or (not (len(node["value"]) in [2, 3])) or (len(self["_children"](node)) != 1)) {
+        make _ := self["_fail"](node, "malformed make/vary declaration")
+    }
+    # py-assign: source_name, mutable = node.value[:2]
+    vary _tmp_assign := node["value"][slice_range(0, 2)]
+    make source_name := _tmp_assign[0]
+    make mutable := _tmp_assign[1]
+    make metadata := (node["metadata"] or {})
+    vary declared_type := metadata["get"]("declared_type")
+    if ((declared_type == nothing) and (len(node["value"]) == 3)) {
+        change declared_type := node["value"][2]
+    }
+    if ((not isinstance(source_name, str)) or (not isinstance(mutable, bool))) {
+        make _ := self["_fail"](node, "malformed declaration name or mutability")
+    }
+    if ((declared_type != nothing) and (not is_fixed_integer_type(declared_type))) {
+        make _ := self["_fail"](node, "unsupported fixed-width integer type '" ++ text(declared_type) ++ "'")
+    }
+    if (global_scope and (source_name in self["function_table"])) {
+        make _ := self["_fail"](node, "'" ++ text(source_name) ++ "' is already declared as a function")
+    }
+    make initializer := self["_children"](node)[0]
+    make prelude := []
+    make literal_value := _integer_literal_value(initializer)
+    if ((declared_type != nothing) and (literal_value != nothing)) {
+        if (not fixed_integer_fits(literal_value, declared_type)) {
+            make _ := self["_fail"](initializer, "integer literal is outside the " ++ text(declared_type) ++ " range")
+        }
+        make expression := _fixed_integer_c_literal(literal_value, declared_type)
+        make type_name := declared_type
+    } else {
+        # py-assign: expression, type_name, prelude = self._capture_expression(initializer, scope)
+        change _tmp_assign := self["_capture_expression"](initializer, scope)
+        make expression := _tmp_assign[0]
+        make type_name := _tmp_assign[1]
+        change prelude := _tmp_assign[2]
+        if ((declared_type != nothing) and (type_name != declared_type)) {
+            make _ := self["_fail"](node, "cannot initialize " ++ text(declared_type) ++ " with " ++ text(type_name) ++ "; use a value of the same fixed-width type")
+        }
+    }
+    if ((declared_type == nothing) and (not (type_name in [_I64, _BOOL, _STRING, _FIXED_TYPES]))) {
+        make _ := self["_fail"](node, "native variables must be scalar integers, bool, or string")
+    }
+    vary c_type := _C_TYPES["get"](type_name, pick((type_name == _BOOL), "int64_t", "const char *"))
+    make c_name := self["_name"](pick(global_scope, "global", "local"))
+    make symbol := Symbol(source_name, c_name, type_name, mutable)
+    if (not scope["define"](symbol)) {
+        make _ := self["_fail"](node, "'" ++ text(source_name) ++ "' is already declared in this scope")
+    }
+    change c_type := self["_c_type"](type_name)
+    make _ := output["extend"](prelude)
+    if global_scope {
+        make _ := self["global_declarations"]["append"]("static " ++ text(c_type) ++ " " ++ text(c_name) ++ ";")
+        make _ := output["append"](self["_line"](text(c_name) ++ " = " ++ text(expression) ++ ";"))
+        if (type_name in ["array<i64>", "map<string,i64>"]) {
+            make kind := pick((type_name == "array<i64>"), "array", "map")
+            make _ := self["_global_owned"]["append"]([c_name, kind])
+        }
+    } else {
+        make qualifier := pick((not mutable), "const ", "")
+        make _ := output["append"](self["_line"](text(qualifier) ++ text(c_type) ++ " " ++ text(c_name) ++ " = " ++ text(expression) ++ ";"))
+    }
+}
+
+craft NativeCompiler___compile_change(self, node, scope, output) {
+    if ((not isinstance(node["value"], str)) or (len(self["_children"](node)) != 1)) {
+        make _ := self["_fail"](node, "malformed change statement")
+    }
+    make symbol := scope["find"](node["value"])
+    if (symbol == nothing) {
+        make _ := self["_fail"](node, "unknown name '" ++ text(node["value"]) ++ "'")
+    }
+    if (not symbol["mutable"]) {
+        make _ := self["_fail"](node, "'" ++ text(node["value"]) ++ "' was declared with 'make' and cannot be changed; use 'vary'")
+    }
+    if (self["_inside_function"] and any("(symbol is global_symbol for global_symbol in self.global_scope.symbols.values())")) {
+        make _ := self["_fail"](node, "native craft functions cannot mutate global bindings")
+    }
+    make _ := self["_append_source_map"](output, node)
+    make value_node := self["_children"](node)[0]
+    make prelude := []
+    make literal_value := _integer_literal_value(value_node)
+    if (is_fixed_integer_type(symbol["type_name"]) and (literal_value != nothing)) {
+        if (not fixed_integer_fits(literal_value, symbol["type_name"])) {
+            make _ := self["_fail"](value_node, "integer literal is outside the " ++ text(symbol["type_name"]) ++ " range")
+        }
+        make expression := _fixed_integer_c_literal(literal_value, symbol["type_name"])
+        make type_name := symbol["type_name"]
+    } else {
+        # py-assign: expression, type_name, prelude = self._capture_expression(value_node, scope)
+        vary _tmp_assign := self["_capture_expression"](value_node, scope)
+        make expression := _tmp_assign[0]
+        make type_name := _tmp_assign[1]
+        change prelude := _tmp_assign[2]
+    }
+    if (type_name != symbol["type_name"]) {
+        make _ := self["_fail"](node, "cannot assign " ++ text(type_name) ++ " to " ++ text(symbol["type_name"]) ++ " variable '" ++ text(node["value"]) ++ "'")
+    }
+    make _ := self["_emit_tick_guard"](output)
+    make _ := output["extend"](prelude)
+    if (type_name in ["array<i64>", "map<string,i64>"]) {
+        make kind := pick((type_name == "array<i64>"), "array", "map")
+        vary temporary := self["_name"]("replacement")
+        make _ := output["append"](self["_line"](text(self["_c_type"](type_name)) ++ " " ++ text(temporary) ++ " = " ++ text(expression) ++ ";"))
+        make _ := self["_emit_failure_guard"](output)
+        make _ := output["append"](self["_line"]("rpr_" ++ text(kind) ++ "_release(" ++ text(symbol["c_name"]) ++ ");"))
+        make _ := output["append"](self["_line"](text(symbol["c_name"]) ++ " = " ++ text(temporary) ++ ";"))
+    } else {
+        vary temporary := self["_name"]("replacement")
+        make _ := output["append"](self["_line"](text(self["_c_type"](type_name)) ++ " " ++ text(temporary) ++ " = " ++ text(expression) ++ ";"))
+        make _ := self["_emit_failure_guard"](output)
+        make _ := output["append"](self["_line"](text(symbol["c_name"]) ++ " = " ++ text(temporary) ++ ";"))
+    }
+}
+
+craft NativeCompiler___capture_expression(self, node, scope) {
+    # Compile an expression and capture statements needed before its value is read.
+    make prelude := []
+    make _ := self["_expression_preludes"]["append"](prelude)
+    # py-try
+    # py-assign: expression, type_name = self._compile_expression(node, scope)
+    vary _tmp_assign := self["_compile_expression"](node, scope)
+    make expression := _tmp_assign[0]
+    make type_name := _tmp_assign[1]
+    # py-finally
+    make _ := self["_expression_preludes"]["pop"]()
+    yield [expression, type_name, prelude]
+}
+
+craft NativeCompiler___record_fixed_width_literal(self, node, type_name, value) {
+    # Add a contextual integer literal to Native IR with its resolved width.
+    # py-import: from .native_ir import NativeIRValue, NativeType, Ownership
+    make type_map := {"i64": NativeType["I64"], "i8": NativeType["I8"], "u8": NativeType["U8"], "i16": NativeType["I16"], "u16": NativeType["U16"], "i32": NativeType["I32"], "u32": NativeType["U32"], "u64": NativeType["U64"]}
+    make result_type := type_map["get"](type_name)
+    if ((result_type == nothing) or (not fixed_integer_fits(value, type_name))) {
+        make _ := self["_fail"](node, "integer literal is outside the " ++ text(type_name) ++ " range")
+    }
+    make token := node["token"]
+    make value_id := len(self["_native_ir_values"])
+    make _ := self["_native_ir_values"]["append"](NativeIRValue(value_id, "CONST", result_type, str(value), Ownership["SCALAR"], token["line"], token["column"]))
+    # py-assign: self._native_value_ids[id(node)] = value_id
+    vary _tmp_assign := value_id
+    yield _fixed_integer_c_literal(value, type_name)
+}
+
+craft NativeCompiler___compile_expression(self, node, scope) {
+    # py-assign: expression, type_name = self._compile_expression_inner(node, scope)
+    vary _tmp_assign := self["_compile_expression_inner"](node, scope)
+    make expression := _tmp_assign[0]
+    make type_name := _tmp_assign[1]
+    # py-import: from .native_ir import NativeIRValue, NativeType, Ownership, runtime_call
+    make type_map := {text(_I64): NativeType["I64"], text(_BOOL): NativeType["BOOL"], text(_STRING): NativeType["STRING"], "i8": NativeType["I8"], "u8": NativeType["U8"], "i16": NativeType["I16"], "u16": NativeType["U16"], "i32": NativeType["I32"], "u32": NativeType["U32"], "u64": NativeType["U64"], "array<i64>": NativeType["ARRAY"], "map<string,i64>": NativeType["MAP"]}
+    make result_type := type_map["get"](type_name)
+    if (result_type == nothing) {
+        make _ := self["_fail"](node, "native IR has no type descriptor for " ++ text(type_name))
+    }
+    make children := self["_children"](node)
+    vary operands := []
+    vary symbol := nothing
+    vary operation := {"literal": "CONST", "name": "LOAD", "unary": "UNARY", "binary": "BINARY", "call": "CALL", "list": "ARRAY_LITERAL", "map": "MAP_LITERAL", "index": "INDEX"}["get"](node["kind"])
+    if (operation == nothing) {
+        make _ := self["_fail"](node, "native IR cannot represent expression kind " ++ text(node["kind"]))
+    }
+    make is_minimum_i64 := ((node["kind"] == "unary") and (len(children) == 1) and (children[0]["kind"] == "literal") and (children[0]["value"] == bin_op("LShift", 1, 63)))
+    if is_minimum_i64 {
+        change operation := "CONST"
+        change symbol := str((-bin_op("LShift", 1, 63)))
+    } else {
+        if (node["kind"] in ["unary", "binary", "index", "list", "map"]) {
+            change operands := tuple("(self._native_value_ids[id(child)] for child in children)")
+        } else {
+            if (node["kind"] == "call") {
+                change operands := tuple("(self._native_value_ids[id(child)] for child in children[1:])")
+                change symbol := pick((children and (children[0]["kind"] == "name")), str(children[0]["value"]), nothing)
+            }
+        }
+    }
+    vary runtime_call_id := nothing
+    if (node["kind"] == "binary") {
+        make candidate := {"+": "i64.add", "-": "i64.sub", "+-": "i64.zero_balance", "--": "i64.double_dash", "*": "i64.mul", "//": "i64.floor_div", "%": "i64.mod", "**": "i64.pow", "++": "string.concat"}["get"](str(node["value"]))
+        if (candidate != nothing) {
+            make descriptor := runtime_call(candidate)
+            make operand_types := tuple("(self._native_ir_values[operand].result_type for operand in operands)")
+            if ((operand_types == descriptor["arguments"]) and (result_type == descriptor["result"])) {
+                change runtime_call_id := candidate
+            }
+        }
+    } else {
+        if ((node["kind"] == "index") and operands) {
+            make collection_type := self["_native_ir_values"][operands[0]]["result_type"]["value"]
+            change runtime_call_id := {"array<i64>": "array.get", "map<string,i64>": "map.get"}["get"](collection_type)
+        } else {
+            if ((node["kind"] == "call") and (symbol == "text") and operands) {
+                vary argument_type := self["_native_ir_values"][operands[0]]["result_type"]
+                if (argument_type == NativeType["I64"]) {
+                    change runtime_call_id := "string.from_i64"
+                }
+            } else {
+                if ((node["kind"] == "call") and (symbol in ["contains", "starts_with", "ends_with"]) and operands) {
+                    make argument_types := tuple("(self._native_ir_values[operand].result_type for operand in operands)")
+                    if (argument_types == [NativeType["STRING"], NativeType["STRING"]]) {
+                        change runtime_call_id := {"contains": "string.contains", "starts_with": "string.starts_with", "ends_with": "string.ends_with"}[symbol]
+                    }
+                } else {
+                    if ((node["kind"] == "call") and (symbol == "len") and operands) {
+                        vary argument_type := self["_native_ir_values"][operands[0]]["result_type"]["value"]
+                        change runtime_call_id := {"string": "string.length", "array<i64>": "array.length", "map<string,i64>": "map.length"}["get"](argument_type)
+                    } else {
+                        if ((node["kind"] == "call") and (symbol == "push")) {
+                            change runtime_call_id := "array.push"
+                        } else {
+                            if ((node["kind"] == "call") and (symbol == "put")) {
+                                change runtime_call_id := "map.put"
+                            } else {
+                                if ((node["kind"] == "call") and (symbol == "has")) {
+                                    change runtime_call_id := "map.has"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    vary ownership := Ownership["SCALAR"]
+    if (result_type == NativeType["STRING"]) {
+        change ownership := Ownership["BORROWED"]
+    } else {
+        if (result_type in [NativeType["ARRAY"], NativeType["MAP"]]) {
+            change ownership := Ownership["OWNED"]
+        }
+    }
+    if (runtime_call_id != nothing) {
+        change ownership := runtime_call(runtime_call_id)["result_ownership"]
+    }
+    make token := node["token"]
+    make value_id := len(self["_native_ir_values"])
+    make _ := self["_native_ir_values"]["append"](NativeIRValue(value_id, operation, result_type, operands, pick((symbol != nothing), symbol, pick(((node["kind"] == "literal") or is_minimum_i64), str(node["value"]), nothing)), runtime_call_id, ownership, token["line"], token["column"]))
+    # py-assign: self._native_value_ids[id(node)] = value_id
+    change _tmp_assign := value_id
+    yield [expression, type_name]
+}
+
+craft NativeCompiler___compile_expression_inner(self, node, scope) {
+    make kind := node["kind"]
+    if (kind == "literal") {
+        make value := node["value"]
+        if isinstance(value, bool) {
+            yield [pick(value, "INT64_C(1)", "INT64_C(0)"), _BOOL]
+        }
+        if isinstance(value, int) {
+            if ((value < (-bin_op("LShift", 1, 63))) or (value > (bin_op("LShift", 1, 63) - 1))) {
+                make _ := self["_fail"](node, "integer literal is outside signed i64 range")
+            }
+            if (value == (-bin_op("LShift", 1, 63))) {
+                yield ["INT64_MIN", _I64]
+            }
+            if (value < 0) {
+                yield ["(-INT64_C(" ++ text((-value)) ++ "))", _I64]
+            }
+            yield ["INT64_C(" ++ text(value) ++ ")", _I64]
+        }
+        if isinstance(value, str) {
+            yield [self["_quote_c_string"](value), _STRING]
+        }
+        make _ := self["_fail"](node, "native backend does not support decimal or nothing literals")
+    }
+    if (kind == "name") {
+        if (not isinstance(node["value"], str)) {
+            make _ := self["_fail"](node, "malformed identifier")
+        }
+        make symbol := scope["find"](node["value"])
+        if (symbol == nothing) {
+            make _ := self["_fail"](node, "unknown name '" ++ text(node["value"]) ++ "'")
+        }
+        if (symbol["type_name"] == "array<i64>") {
+            yield ["rpr_array_retain(" ++ text(symbol["c_name"]) ++ ")", symbol["type_name"]]
+        }
+        if (symbol["type_name"] == "map<string,i64>") {
+            yield ["rpr_map_retain(" ++ text(symbol["c_name"]) ++ ")", symbol["type_name"]]
+        }
+        yield [symbol["c_name"], symbol["type_name"]]
+    }
+    if (kind == "list") {
+        vary rendered := []
+        each item in self["_children"](node) {
+            # py-assign: expression, item_type = self._compile_expression(item, scope)
+            vary _tmp_assign := self["_compile_expression"](item, scope)
+            make expression := _tmp_assign[0]
+            make item_type := _tmp_assign[1]
+            if (item_type != _I64) {
+                make _ := self["_fail"](item, "native arrays in this release contain i64 values")
+            }
+            make _ := rendered["append"]("(int64_t)(" ++ text(expression) ++ ")")
+        }
+        if (not rendered) {
+            yield ["rpr_array_from((const int64_t *)NULL, 0U)", "array<i64>"]
+        }
+        yield ["rpr_array_from((const int64_t[]){" ++ text(", "["join"](rendered)) ++ "}, " ++ text(len(rendered)) ++ "U)", "array<i64>"]
+    }
+    if (kind == "map") {
+        vary children := self["_children"](node)
+        if (len(children) % 2) {
+            make _ := self["_fail"](node, "malformed dictionary literal")
+        }
+        make entries := []
+        each offset in range(0, len(children), 2) {
+            # py-assign: key_expression, key_type = self._compile_expression(children[offset], scope)
+            vary _tmp_assign := self["_compile_expression"](children[offset], scope)
+            make key_expression := _tmp_assign[0]
+            make key_type := _tmp_assign[1]
+            # py-assign: value_expression, value_type = self._compile_expression(children[offset + 1], scope)
+            change _tmp_assign := self["_compile_expression"](children[(offset + 1)], scope)
+            make value_expression := _tmp_assign[0]
+            make value_type := _tmp_assign[1]
+            if (key_type != _STRING) {
+                make _ := self["_fail"](children[offset], "native dictionary keys must be strings")
+            }
+            if (value_type != _I64) {
+                make _ := self["_fail"](children[(offset + 1)], "native dictionary values must be integers")
+            }
+            make _ := entries["append"]("{" ++ text(key_expression) ++ ", (int64_t)(" ++ text(value_expression) ++ ")}")
+        }
+        if (not entries) {
+            yield ["rpr_map_from((const RprMapInit *)NULL, 0U)", "map<string,i64>"]
+        }
+        yield ["rpr_map_from((const RprMapInit[]){" ++ text(", "["join"](entries)) ++ "}, " ++ text(len(entries)) ++ "U)", "map<string,i64>"]
+    }
+    if (kind == "index") {
+        vary children := self["_children"](node)
+        if (len(children) != 2) {
+            make _ := self["_fail"](node, "malformed index expression")
+        }
+        # py-assign: collection, collection_type = self._compile_expression(children[0], scope)
+        vary _tmp_assign := self["_compile_expression"](children[0], scope)
+        make collection := _tmp_assign[0]
+        make collection_type := _tmp_assign[1]
+        # py-assign: key, key_type = self._compile_expression(children[1], scope)
+        vary _tmp_assign := self["_compile_expression"](children[1], scope)
+        make key := _tmp_assign[0]
+        make key_type := _tmp_assign[1]
+        if ((collection_type == "array<i64>") and (key_type == _I64)) {
+            yield ["rpr_array_get_owned(" ++ text(collection) ++ ", (int64_t)(" ++ text(key) ++ "))", _I64]
+        }
+        if ((collection_type == "map<string,i64>") and (key_type == _STRING)) {
+            yield ["rpr_map_get_owned(" ++ text(collection) ++ ", " ++ text(key) ++ ")", _I64]
+        }
+        make _ := self["_fail"](node, "native indexing supports array<i64>[i64] and map<string,i64>[string]")
+    }
+    if (kind == "unary") {
+        vary children := self["_children"](node)
+        if (len(children) != 1) {
+            make _ := self["_fail"](node, "malformed unary expression")
+        }
+        vary operator := str(node["value"])
+        make operand := children[0]
+        if ((operator in ["-", "MINUS"]) and (operand["kind"] == "literal") and (operand["value"] == bin_op("LShift", 1, 63))) {
+            yield ["INT64_MIN", _I64]
+        }
+        # py-assign: expression, operand_type = self._compile_expression(operand, scope)
+        vary _tmp_assign := self["_compile_expression"](operand, scope)
+        make expression := _tmp_assign[0]
+        make operand_type := _tmp_assign[1]
+        if (operator in ["-", "MINUS"]) {
+            if (operand_type in ["i8", "i16", "i32"]) {
+                vary minimum := _C_MIN[operand_type]
+                vary maximum := _C_MAX[operand_type]
+                yield ["(" ++ text(_C_TYPES[operand_type]) ++ ")rpr_ssub(INT64_C(0), (int64_t)(" ++ text(expression) ++ "), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")", operand_type]
+            }
+            if (operand_type != _I64) {
+                make _ := self["_fail"](node, "unary '-' requires a signed integer")
+            }
+            yield ["rpr_sub(INT64_C(0), (int64_t)(" ++ text(expression) ++ "))", _I64]
+        }
+        if (operator in ["NOT", "not", "!"]) {
+            if ((not (type_name in [_I64, _BOOL])) and (not is_fixed_integer_type(type_name))) {
+                make _ := self["_fail"](node, "'not' requires an integer or boolean")
+            }
+            yield ["(!((" ++ text(expression) ++ ") != 0))", _BOOL]
+        }
+        make _ := self["_fail"](node, "unary operator '" ++ text(operator) ++ "' is not supported")
+    }
+    if (kind == "binary") {
+        vary children := self["_children"](node)
+        if (len(children) != 2) {
+            make _ := self["_fail"](node, "malformed binary expression")
+        }
+        vary operator := str(node["value"])
+        # py-assign: left_node, right_node = children
+        vary _tmp_assign := children
+        make left_node := _tmp_assign[0]
+        make right_node := _tmp_assign[1]
+        if (operator in ["=+", "=$="]) {
+            make _ := self["_fail"](node, "operator '" ++ text(operator) ++ "' requires the managed wrapper runtime; native AOT does not yet support medal/Obscura object ownership")
+        }
+        if (operator in ["AND", "OR"]) {
+            # py-assign: left, left_type, left_prelude = self._capture_expression(left_node, scope)
+            vary _tmp_assign := self["_capture_expression"](left_node, scope)
+            vary left := _tmp_assign[0]
+            vary left_type := _tmp_assign[1]
+            make left_prelude := _tmp_assign[2]
+            if ((not (left_type in [_I64, _BOOL])) and (not is_fixed_integer_type(left_type))) {
+                make _ := self["_fail"](node, "'" ++ text(operator["lower"]()) ++ "' requires integer or boolean operands")
+            }
+            make previous_indent := self["_indent"]
+            # py-aug: self._indent += 1
+            # py-try
+            # py-assign: right, right_type, right_prelude = self._capture_expression(right_node, scope)
+            vary _tmp_assign := self["_capture_expression"](right_node, scope)
+            vary right := _tmp_assign[0]
+            vary right_type := _tmp_assign[1]
+            make right_prelude := _tmp_assign[2]
+            # py-finally
+            # py-assign: self._indent = previous_indent
+            change _tmp_assign := previous_indent
+            if ((not (right_type in [_I64, _BOOL])) and (not is_fixed_integer_type(right_type))) {
+                make _ := self["_fail"](node, "'" ++ text(operator["lower"]()) ++ "' requires integer or boolean operands")
+            }
+            vary left_literal := _integer_literal_value(left_node)
+            vary right_literal := _integer_literal_value(right_node)
+            if (is_fixed_integer_type(right_type) and (left_literal != nothing)) {
+                if (not fixed_integer_fits(left_literal, right_type)) {
+                    make _ := self["_fail"](left_node, "integer literal is outside the " ++ text(right_type) ++ " range")
+                }
+                vary left := self["_record_fixed_width_literal"](left_node, right_type, left_literal)
+                vary left_type := right_type
+            } else {
+                if (is_fixed_integer_type(left_type) and (right_literal != nothing)) {
+                    if (not fixed_integer_fits(right_literal, left_type)) {
+                        make _ := self["_fail"](right_node, "integer literal is outside the " ++ text(left_type) ++ " range")
+                    }
+                    vary right := self["_record_fixed_width_literal"](right_node, left_type, right_literal)
+                    vary right_type := left_type
+                }
+            }
+            if (right_type != left_type) {
+                make _ := self["_fail"](node, "native '" ++ text(operator["lower"]()) ++ "' requires matching operand types, got " ++ text(left_type) ++ " and " ++ text(right_type))
+            }
+            if (not self["_expression_preludes"]) {
+                make _ := self["_fail"](node, "internal error: logical expression has no statement context")
+            }
+            make prelude := self["_expression_preludes"][(-1)]
+            make _ := prelude["extend"](left_prelude)
+            make c_type := _C_TYPES["get"](left_type, self["_c_type"](left_type))
+            make left_temp := self["_name"]("logic_left")
+            make result_temp := self["_name"]("logic_result")
+            make _ := prelude["append"](self["_line"](text(c_type) ++ " " ++ text(left_temp) ++ " = (" ++ text(left) ++ ");"))
+            make _ := prelude["append"](self["_line"](text(c_type) ++ " " ++ text(result_temp) ++ ";"))
+            make _ := prelude["append"](self["_line"]("if ((" ++ text(left_temp) ++ ") != 0) {"))
+            # py-aug: self._indent += 1
+            if (operator == "AND") {
+                make _ := prelude["extend"](right_prelude)
+                make _ := prelude["append"](self["_line"](text(result_temp) ++ " = (" ++ text(right) ++ ");"))
+            } else {
+                make _ := prelude["append"](self["_line"](text(result_temp) ++ " = " ++ text(left_temp) ++ ";"))
+            }
+            # py-aug: self._indent -= 1
+            make _ := prelude["append"](self["_line"]("} else {"))
+            # py-aug: self._indent += 1
+            if (operator == "AND") {
+                make _ := prelude["append"](self["_line"](text(result_temp) ++ " = " ++ text(left_temp) ++ ";"))
+            } else {
+                make _ := prelude["extend"](right_prelude)
+                make _ := prelude["append"](self["_line"](text(result_temp) ++ " = (" ++ text(right) ++ ");"))
+            }
+            # py-aug: self._indent -= 1
+            make _ := prelude["append"](self["_line"]("}"))
+            yield [result_temp, left_type]
+        }
+        vary left_literal := _integer_literal_value(left_node)
+        vary right_literal := _integer_literal_value(right_node)
+        make left_known := self["_known_expression_type"](left_node, scope)
+        make right_known := self["_known_expression_type"](right_node, scope)
+        if (is_fixed_integer_type(right_known) and (left_literal != nothing)) {
+            if (not fixed_integer_fits(left_literal, right_known)) {
+                make _ := self["_fail"](left_node, "integer literal is outside the " ++ text(right_known) ++ " range")
+            }
+            vary left := self["_record_fixed_width_literal"](left_node, right_known, left_literal)
+            vary left_type := right_known
+        } else {
+            # py-assign: left, left_type = self._compile_expression(left_node, scope)
+            vary _tmp_assign := self["_compile_expression"](left_node, scope)
+            vary left := _tmp_assign[0]
+            vary left_type := _tmp_assign[1]
+        }
+        if (is_fixed_integer_type(left_type) and (right_literal != nothing)) {
+            if (not fixed_integer_fits(right_literal, left_type)) {
+                make _ := self["_fail"](right_node, "integer literal is outside the " ++ text(left_type) ++ " range")
+            }
+            vary right := self["_record_fixed_width_literal"](right_node, left_type, right_literal)
+            vary right_type := left_type
+        } else {
+            # py-assign: right, right_type = self._compile_expression(right_node, scope)
+            vary _tmp_assign := self["_compile_expression"](right_node, scope)
+            vary right := _tmp_assign[0]
+            vary right_type := _tmp_assign[1]
+        }
+        if ((operator in ["==", "!="]) and ((left_type == right_type) and (right_type == _STRING))) {
+            make comparison := pick((operator == "=="), "== 0", "!= 0")
+            yield ["(strcmp(" ++ text(left) ++ ", " ++ text(right) ++ ") " ++ text(comparison) ++ ")", _BOOL]
+        }
+        if ((operator in ["==", "!="]) and (left_type == right_type) and ((left_type in [_I64, _BOOL]) or is_fixed_integer_type(left_type))) {
+            yield ["((" ++ text(left) ++ ") " ++ text(operator) ++ " (" ++ text(right) ++ "))", _BOOL]
+        }
+        if (operator in ["<", "<=", ">", ">="]) {
+            if ((left_type != right_type) or (not ((left_type == _I64) or is_fixed_integer_type(left_type)))) {
+                make _ := self["_fail"](node, "operator '" ++ text(operator) ++ "' requires matching integer operands")
+            }
+            yield ["((" ++ text(left) ++ ") " ++ text(operator) ++ " (" ++ text(right) ++ "))", _BOOL]
+        }
+        if ((operator == "++") and ((left_type == right_type) and (right_type == _STRING))) {
+            yield ["rpr_string_concat(" ++ text(left) ++ ", " ++ text(right) ++ ")", _STRING]
+        }
+        if (operator in ["+-", "--"]) {
+            if ((left_type != _I64) or (right_type != _I64)) {
+                make _ := self["_fail"](node, "operator '" ++ text(operator) ++ "' currently requires matching i64 operands in native AOT")
+            }
+            vary helper := pick((operator == "+-"), "rpr_zero_balance", "rpr_double_dash")
+            yield [text(helper) ++ "((int64_t)(" ++ text(left) ++ "), (int64_t)(" ++ text(right) ++ "))", _I64]
+        }
+        if (operator in ["+", "-", "*", "//", "%", "**"]) {
+            if ((left_type == right_type) and (left_type in ["u8", "u16", "u32", "u64"])) {
+                vary maximum := _C_MAX[left_type]
+                vary helper := {"+": "rpr_uadd((uint64_t)({left}), (uint64_t)({right}), " ++ text(maximum) ++ ")", "-": "rpr_usub((uint64_t)({left}), (uint64_t)({right}))", "*": "rpr_umul((uint64_t)({left}), (uint64_t)({right}), " ++ text(maximum) ++ ")", "//": "rpr_udiv((uint64_t)({left}), (uint64_t)({right}))", "%": "rpr_umod((uint64_t)({left}), (uint64_t)({right}))", "**": "rpr_upow((uint64_t)({left}), (uint64_t)({right}), " ++ text(maximum) ++ ")"}[operator]["format"](left, right)
+                yield ["(" ++ text(_C_TYPES[left_type]) ++ ")(" ++ text(helper) ++ ")", left_type]
+            }
+            if ((left_type == right_type) and (left_type in ["i8", "i16", "i32"])) {
+                vary minimum := _C_MIN[left_type]
+                vary maximum := _C_MAX[left_type]
+                vary helper := {"+": "rpr_sadd((int64_t)({left}), (int64_t)({right}), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")", "-": "rpr_ssub((int64_t)({left}), (int64_t)({right}), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")", "*": "rpr_smul((int64_t)({left}), (int64_t)({right}), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")", "//": "rpr_sdiv((int64_t)({left}), (int64_t)({right}), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")", "%": "rpr_smod((int64_t)({left}), (int64_t)({right}), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")", "**": "rpr_spow((int64_t)({left}), (int64_t)({right}), " ++ text(minimum) ++ ", " ++ text(maximum) ++ ")"}[operator]["format"](left, right)
+                yield ["(" ++ text(_C_TYPES[left_type]) ++ ")(" ++ text(helper) ++ ")", left_type]
+            }
+            if ((left_type != _I64) or (right_type != _I64)) {
+                make _ := self["_fail"](node, "operator '" ++ text(operator) ++ "' requires matching integer operands")
+            }
+            vary helper := {"+": "rpr_add", "-": "rpr_sub", "*": "rpr_mul", "//": "rpr_floor_div", "%": "rpr_mod", "**": "rpr_pow"}[operator]
+            yield [text(helper) ++ "((int64_t)(" ++ text(left) ++ "), (int64_t)(" ++ text(right) ++ "))", _I64]
+        }
+        make _ := self["_fail"](node, "binary operator '" ++ text(operator) ++ "' is outside the native scalar subset")
+    }
+    if (kind == "call") {
+        vary children := self["_children"](node)
+        if ((not children) or (children[0]["kind"] != "name")) {
+            make _ := self["_fail"](node, "native calls require a named function")
+        }
+        make function_name := children[0]["value"]
+        if (scope["find"](function_name) != nothing) {
+            make _ := self["_fail"](node, "'" ++ text(function_name) ++ "' is a variable, not a function")
+        }
+        make arguments := children[slice_range(1, nothing)]
+        if (function_name == "text") {
+            if (len(arguments) != 1) {
+                make _ := self["_fail"](node, "text() expects one argument")
+            }
+            # py-assign: value, value_type = self._compile_expression(arguments[0], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[0], scope)
+            make value := _tmp_assign[0]
+            make value_type := _tmp_assign[1]
+            if (value_type == _STRING) {
+                yield [value, _STRING]
+            }
+            if (value_type == _BOOL) {
+                yield ["((" ++ text(value) ++ ") ? \"true\" : \"false\")", _STRING]
+            }
+            if (value_type == _I64) {
+                yield ["rpr_string_from_i64((int64_t)(" ++ text(value) ++ "))", _STRING]
+            }
+            make _ := self["_fail"](node, "native text() supports string, bool, and i64 values")
+        }
+        if (function_name in ["contains", "starts_with", "ends_with"]) {
+            if (len(arguments) != 2) {
+                make _ := self["_fail"](node, text(function_name) ++ "() expects two text arguments")
+            }
+            # py-assign: value, value_type = self._compile_expression(arguments[0], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[0], scope)
+            make value := _tmp_assign[0]
+            make value_type := _tmp_assign[1]
+            # py-assign: probe, probe_type = self._compile_expression(arguments[1], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[1], scope)
+            make probe := _tmp_assign[0]
+            make probe_type := _tmp_assign[1]
+            if ((value_type != _STRING) or (probe_type != _STRING)) {
+                make _ := self["_fail"](node, text(function_name) ++ "() in native AOT currently accepts text and text; collection membership remains a separate runtime operation")
+            }
+            vary helper := {"contains": "rpr_string_contains", "starts_with": "rpr_string_starts_with", "ends_with": "rpr_string_ends_with"}[function_name]
+            yield [text(helper) ++ "(" ++ text(value) ++ ", " ++ text(probe) ++ ")", _BOOL]
+        }
+        if (function_name == "len") {
+            if (len(arguments) != 1) {
+                make _ := self["_fail"](node, "len() expects one argument")
+            }
+            # py-assign: value, value_type = self._compile_expression(arguments[0], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[0], scope)
+            make value := _tmp_assign[0]
+            make value_type := _tmp_assign[1]
+            if (value_type == _STRING) {
+                yield ["rpr_string_length(" ++ text(value) ++ ")", _I64]
+            }
+            if (value_type == "array<i64>") {
+                yield ["rpr_array_length_owned(" ++ text(value) ++ ")", _I64]
+            }
+            if (value_type == "map<string,i64>") {
+                yield ["rpr_map_length_owned(" ++ text(value) ++ ")", _I64]
+            }
+            make _ := self["_fail"](node, "len() expects string, array, or dictionary")
+        }
+        if (function_name == "push") {
+            if (len(arguments) != 2) {
+                make _ := self["_fail"](node, "push() expects an array and an integer")
+            }
+            # py-assign: array, array_type = self._compile_expression(arguments[0], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[0], scope)
+            make array := _tmp_assign[0]
+            make array_type := _tmp_assign[1]
+            # py-assign: value, value_type = self._compile_expression(arguments[1], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[1], scope)
+            make value := _tmp_assign[0]
+            make value_type := _tmp_assign[1]
+            if ((array_type != "array<i64>") or (value_type != _I64)) {
+                make _ := self["_fail"](node, "push() expects array<i64> and i64")
+            }
+            yield ["rpr_array_push_owned(" ++ text(array) ++ ", (int64_t)(" ++ text(value) ++ "))", "array<i64>"]
+        }
+        if (function_name == "put") {
+            if (len(arguments) != 3) {
+                make _ := self["_fail"](node, "put() expects a dictionary, string key, and integer value")
+            }
+            # py-assign: mapping, map_type = self._compile_expression(arguments[0], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[0], scope)
+            make mapping := _tmp_assign[0]
+            make map_type := _tmp_assign[1]
+            # py-assign: key, key_type = self._compile_expression(arguments[1], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[1], scope)
+            make key := _tmp_assign[0]
+            make key_type := _tmp_assign[1]
+            # py-assign: value, value_type = self._compile_expression(arguments[2], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[2], scope)
+            make value := _tmp_assign[0]
+            make value_type := _tmp_assign[1]
+            if ((map_type != "map<string,i64>") or (key_type != _STRING) or (value_type != _I64)) {
+                make _ := self["_fail"](node, "put() expects map<string,i64>, string, and i64")
+            }
+            yield ["rpr_map_put_owned(" ++ text(mapping) ++ ", " ++ text(key) ++ ", (int64_t)(" ++ text(value) ++ "))", "map<string,i64>"]
+        }
+        if (function_name == "has") {
+            if (len(arguments) != 2) {
+                make _ := self["_fail"](node, "has() expects a dictionary and a string key")
+            }
+            # py-assign: mapping, map_type = self._compile_expression(arguments[0], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[0], scope)
+            make mapping := _tmp_assign[0]
+            make map_type := _tmp_assign[1]
+            # py-assign: key, key_type = self._compile_expression(arguments[1], scope)
+            vary _tmp_assign := self["_compile_expression"](arguments[1], scope)
+            make key := _tmp_assign[0]
+            make key_type := _tmp_assign[1]
+            if ((map_type != "map<string,i64>") or (key_type != _STRING)) {
+                make _ := self["_fail"](node, "has() expects map<string,i64> and string")
+            }
+            yield ["rpr_map_has_owned(" ++ text(mapping) ++ ", " ++ text(key) ++ ")", _BOOL]
+        }
+        make info := self["function_table"]["get"](function_name)
+        if ((not (function_name in self["_available_functions"])) or (info == nothing)) {
+            make _ := self["_fail"](node, "function '" ++ text(function_name) ++ "' is not declared at this point")
+        }
+        if (len(arguments) != len(info["parameters"])) {
+            make _ := self["_fail"](node, text(function_name) ++ "() expects " ++ text(len(info["parameters"])) ++ " arguments, got " ++ text(len(arguments)))
+        }
+        vary rendered := []
+        each argument in arguments {
+            # py-assign: expression, argument_type = self._compile_expression(argument, scope)
+            vary _tmp_assign := self["_compile_expression"](argument, scope)
+            make expression := _tmp_assign[0]
+            make argument_type := _tmp_assign[1]
+            if (argument_type != _I64) {
+                make _ := self["_fail"](argument, "arguments to '" ++ text(function_name) ++ "' must be integers")
+            }
+            make _ := rendered["append"](expression)
+        }
+        yield [text(info["c_name"]) ++ "(" ++ text(", "["join"](rendered)) ++ ")", _I64]
+    }
+    make _ := self["_fail"](node, "expression '" ++ text(kind) ++ "' is outside the native scalar subset")
+}
+
+craft NativeCompiler___require_condition(self, node, type_name) {
+    if ((not (type_name in [_I64, _BOOL])) and (not is_fixed_integer_type(type_name))) {
+        make _ := self["_fail"](node, "condition must be an integer or boolean")
+    }
+}
+
+craft NativeCompiler___require_type(self, node, actual, expected, message) {
+    if (actual != expected) {
+        make _ := self["_fail"](node, message)
+    }
+}
+
+craft NativeCompiler___append_source_map(self, output, node) {
+    make token := getattr(node, "token", nothing)
+    make line := getattr(token, "line", 1)
+    make filename := self["filename"]["replace"]("\\", "\\\\")["replace"]("\"", "\\\"")
+    make _ := output["append"](self["_line"]("#line " ++ text(line) ++ " \"" ++ text(filename) ++ "\""))
+}
+
+craft NativeCompiler___line(self, text) {
+    yield (("    " * self["_indent"]) + text)
+}
+
+craft compile_ast(program, filename) {
+    # Compile an already parsed AST to deterministic, portable C17 source.
+    yield NativeCompiler(filename)["compile"](program)
+}
+
+craft compile_source(source, filename, syntax) {
+    # Parse the selected surface syntax and compile the supported subset to C17.
+    yield compile_ast(parse(source, filename, syntax), filename)
+}
+
+craft find_c_compiler(explicit) {
+    # Find a GCC/Clang-compatible host C compiler without invoking a shell.
+    make requested := (explicit or os["environ"]["get"]("CC"))
+    make candidates := pick(requested, [requested], ["cc", "clang", "gcc"])
+    each candidate in candidates {
+        if (candidate and shutil["which"](candidate)) {
+            yield candidate
+        }
+    }
+    # py-stmt: raise NativeToolchainError('no GCC/Clang-compatible C compiler found; install clang or GCC, or use --emit-c')
+}
+
+craft find_windows_c_compiler(explicit) {
+    # Find a MinGW-w64 compiler capable of producing Windows x64 PE images.
+    make requested := (explicit or os["environ"]["get"]("REAPER_WINDOWS_CC"))
+    make candidates := pick(requested, [requested], ["x86_64-w64-mingw32-gcc", "x86_64-w64-mingw32-clang"])
+    each candidate in candidates {
+        if (candidate and shutil["which"](candidate)) {
+            yield candidate
+        }
+    }
+    # py-stmt: raise NativeToolchainError('Windows x64 builds need MinGW-w64; install x86_64-w64-mingw32-gcc or set REAPER_WINDOWS_CC / pass --cc. A .exe suffix alone does not create a Windows executable.')
+}
+
+craft _verify_windows_pe32_plus(executable) {
+    # Reject files that are not AMD64 Windows PE32+ executable images.
+    # py-try
+    if executable["is_symlink"]() {
+        # py-stmt: raise NativeToolchainError('Windows executable output must not be a symbolic link')
+    }
+    make size := executable["stat"]()["st_size"]
+    if (size < 64) {
+        # py-stmt: raise NativeToolchainError('Windows target compiler did not create a valid PE image (missing DOS header)')
+    }
+    # py-with: executable.open('rb')
+    make dos_header := stream["read"](64)
+    if ((len(dos_header) != 64) or (dos_header[slice_range(0, 2)] != "b'MZ'")) {
+        # py-stmt: raise NativeToolchainError('Windows target compiler output is not a PE image (missing MZ signature)')
+    }
+    make pe_offset := int["from_bytes"](dos_header[slice_range(60, 64)], "little")
+    if ((pe_offset < 64) or (pe_offset > (size - 24))) {
+        # py-stmt: raise NativeToolchainError('Windows target compiler output has an invalid PE header offset')
+    }
+    make _ := stream["seek"](pe_offset)
+    make coff_header := stream["read"](24)
+    if ((len(coff_header) != 24) or (coff_header[slice_range(0, 4)] != "b'PE\\x00\\x00'")) {
+        # py-stmt: raise NativeToolchainError('Windows target compiler output is missing the PE signature')
+    }
+    make machine := int["from_bytes"](coff_header[slice_range(4, 6)], "little")
+    make section_count := int["from_bytes"](coff_header[slice_range(6, 8)], "little")
+    make optional_size := int["from_bytes"](coff_header[slice_range(20, 22)], "little")
+    make characteristics := int["from_bytes"](coff_header[slice_range(22, 24)], "little")
+    if (machine != 34404) {
+        # py-stmt: raise NativeToolchainError(f'Windows target produced machine 0x{machine:04X}; expected AMD64 (0x8664)')
+    }
+    if ((section_count < 1) or (optional_size < 112) or (not bin_op("BitAnd", characteristics, 2))) {
+        # py-stmt: raise NativeToolchainError('Windows target output is not a complete executable image')
+    }
+    make optional_offset := (pe_offset + 24)
+    make section_table_end := ((optional_offset + optional_size) + (section_count * 40))
+    if (section_table_end > size) {
+        # py-stmt: raise NativeToolchainError('Windows target compiler output has truncated PE sections')
+    }
+    make _ := stream["seek"](optional_offset)
+    make optional_magic := stream["read"](2)
+    if (optional_magic != "b'\\x0b\\x02'") {
+        # py-stmt: raise NativeToolchainError('Windows target produced PE32 or an unknown optional header; expected PE32+')
+    }
+    # py-except OSError
+    # py-stmt: raise NativeToolchainError(f'cannot inspect Windows executable {executable}: {error}') from error
+}
+
+make _NATIVE_CACHE_SCHEMA := "reaper.native-build-cache.v1"
+make _MAX_CACHE_FILE_BYTES := ((512 * 1024) * 1024)
+craft _stable_file_hash(path) {
+    # py-try
+    make before := path["stat"](false)
+    if (path["is_symlink"]() or (not stat["S_ISREG"](before["st_mode"]))) {
+        # py-stmt: raise NativeToolchainError(f'{path.name} must be a regular, non-symlink file')
+    }
+    if ((before["st_size"] <= 0) or (before["st_size"] > _MAX_CACHE_FILE_BYTES)) {
+        # py-stmt: raise NativeToolchainError(f'{path.name} exceeds the native build cache file limit')
+    }
+    make digest := hashlib["sha256"]()
+    vary total := 0
+    # py-with: path.open('rb')
+    while stream["read"]((1024 * 1024)) {
+        change total := (total + len(chunk))
+        if (total > _MAX_CACHE_FILE_BYTES) {
+            # py-stmt: raise NativeToolchainError(f'{path.name} exceeds the native build cache file limit')
+        }
+        make _ := digest["update"](chunk)
+    }
+    make after := path["stat"](false)
+    make before_state := [before["st_dev"], before["st_ino"], before["st_size"], before["st_mtime_ns"], before["st_ctime_ns"]]
+    make after_state := [after["st_dev"], after["st_ino"], after["st_size"], after["st_mtime_ns"], after["st_ctime_ns"]]
+    if ((before_state != after_state) or (total != before["st_size"])) {
+        # py-stmt: raise NativeToolchainError(f'{path.name} changed while it was being hashed')
+    }
+    yield digest["hexdigest"]()
+    # py-except OSError
+    # py-stmt: raise NativeToolchainError(f'cannot hash native build input {path}: {error}') from error
+}
+
+craft _cache_manifest(entry, executable_name, cache_key, expected_identity) {
+    if (entry["is_symlink"]() or (not entry["is_dir"]())) {
+        yield nothing
+    }
+    make manifest_path := (entry / "manifest.json")
+    make executable := (entry / executable_name)
+    if (manifest_path["is_symlink"]() or executable["is_symlink"]()) {
+        yield nothing
+    }
+    # py-try
+    if (manifest_path["stat"]()["st_size"] > (1024 * 1024)) {
+        yield nothing
+    }
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != _NATIVE_CACHE_SCHEMA) or (manifest["get"]("cache_key") != cache_key) or any("(manifest.get(key) != value for key, value in expected_identity.items())") or (not isinstance(manifest["get"]("executable_sha256"), str)) or (not executable["is_file"]())) {
+        yield nothing
+    }
+    if (_stable_file_hash(executable) != manifest["executable_sha256"]) {
+        yield nothing
+    }
+    yield manifest
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, NativeToolchainError)
+    yield nothing
+}
+
+craft _remove_invalid_cache_entry(entry) {
+    if (entry["is_symlink"]() or (not entry["is_dir"]())) {
+        yield false
+    }
+    make quarantine := Path(tempfile["mkdtemp"](".reaper-cache-invalid-", entry["parent"]))
+    make _ := quarantine["rmdir"]()
+    # py-try
+    make _ := entry["replace"](quarantine)
+    # py-except OSError
+    yield false
+    make _ := shutil["rmtree"](quarantine, true)
+    yield true
+}
+
+craft _publish_cache_entry(cache_root, cache_entry, executable, executable_name, manifest, expected_identity) {
+    if (cache_entry["exists"]() or cache_entry["is_symlink"]()) {
+        if (_cache_manifest(cache_entry, executable_name, str(manifest["cache_key"]), expected_identity) != nothing) {
+            yield nothing
+        }
+        if (not _remove_invalid_cache_entry(cache_entry)) {
+            yield nothing
+        }
+    }
+    # py-try
+    # py-with: tempfile.TemporaryDirectory(prefix='.reaper-cache-', dir=cache_root)
+    make temporary_root := Path(temporary)
+    make cached_executable := (temporary_root / executable_name)
+    make _ := shutil["copy2"](executable, cached_executable)
+    make _ := (temporary_root / "manifest.json")["write_text"]((json["dumps"](manifest, false, true, 2) + "\n"), "utf-8", "\n")
+    # py-try
+    make _ := temporary_root["replace"](cache_entry)
+    # py-except OSError
+    # pass
+    # py-except OSError
+    yield nothing
+}
+
+craft _restore_cached_executable(cached, destination, expected_sha256) {
+    # py-with: tempfile.TemporaryDirectory(prefix='.reaper-aot-cache-', dir=destination.parent)
+    make staged := (Path(temporary) / destination["name"])
+    make _ := shutil["copy2"](cached, staged)
+    if (_stable_file_hash(staged) != expected_sha256) {
+        # py-stmt: raise NativeToolchainError('cached executable changed while it was being restored')
+    }
+    make _ := staged["replace"](destination)
+}
+
+craft _normalize_link_directories(values, label) {
+    make resolved := []
+    each raw in values {
+        make path := Path(raw)["expanduser"]()
+        if path["is_symlink"]() {
+            # py-stmt: raise ValueError(f'{label} must not be a symbolic link: {path}')
+        }
+        # py-try
+        make target := path["resolve"](true)
+        # py-except OSError
+        # py-stmt: raise ValueError(f'{label} does not exist: {path}') from error
+        if (not target["is_dir"]()) {
+            # py-stmt: raise ValueError(f'{label} must be a directory: {path}')
+        }
+        make _ := resolved["append"](target)
+    }
+    yield tuple(resolved)
+}
+
+craft _normalize_link_libraries(values) {
+    make libraries := []
+    each name in values {
+        if ((not isinstance(name, str)) or (not name) or name["startswith"]("-") or (name in [".", ".."]) or (not all("(char.isascii() and (char.isalnum() or char in '_.+-') for char in name)"))) {
+            # py-stmt: raise ValueError(f'invalid link library name: {name!r}')
+        }
+        make _ := libraries["append"](name)
+    }
+    yield tuple(libraries)
+}
+
+craft build_executable(source, output) {
+    # Build a host executable or a verified Windows x64 PE32+ executable.
+    #
+    #     Reaper emits its checked C17 subset and invokes a GCC/Clang-compatible
+    #     toolchain as an argument vector (never through a shell). Windows cross
+    #     builds use MinGW-w64; a .exe filename by itself never selects that target.
+    #     Cache entries are target-specific, content-addressed and integrity-checked.
+    #
+    if (not (optimization in ["0", "1", "2", "3", "s"])) {
+        # py-stmt: raise ValueError('optimization must be one of 0, 1, 2, 3, or s')
+    }
+    if ((not isinstance(timeout, [int, float])) or (timeout <= 0)) {
+        # py-stmt: raise ValueError('timeout must be a positive number of seconds')
+    }
+    make normalized_includes := _normalize_link_directories(include_dirs, "include directory")
+    make normalized_library_dirs := _normalize_link_directories(library_dirs, "library directory")
+    make normalized_libraries := _normalize_link_libraries(link_libraries)
+    make has_external_dependencies := bool((normalized_includes or normalized_library_dirs or normalized_libraries))
+    vary cc := find_c_compiler(compiler)
+    vary compiler_location := shutil["which"](cc)
+    if (not compiler_location) {
+        # py-stmt: raise NativeToolchainError('resolved C compiler disappeared from PATH')
+    }
+    vary compiler_path := Path(compiler_location)["resolve"]()
+    make destination := Path(output)["expanduser"]()["resolve"]()
+    if ((filename != "<memory>") and (destination == Path(filename)["expanduser"]()["resolve"]())) {
+        # py-stmt: raise ValueError('native output must not overwrite its Reaper source file')
+    }
+    if (destination["suffix"]["casefold"]() in bin_op("BitOr", [".c", ".h"], supported_source_extensions())) {
+        # py-stmt: raise ValueError('native output must be an executable path, not a Reaper source or C header/source path')
+    }
+    if ((target == "windows-x64") and (destination["suffix"]["casefold"]() != ".exe")) {
+        # py-stmt: raise ValueError('the windows-x64 target requires an output path ending in .exe')
+    }
+    change cc := pick((target == "windows-x64"), find_windows_c_compiler(compiler), find_c_compiler(compiler))
+    change compiler_location := shutil["which"](cc)
+    if (not compiler_location) {
+        # py-stmt: raise NativeToolchainError('resolved C compiler disappeared from PATH')
+    }
+    change compiler_path := Path(compiler_location)["resolve"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    make generated := compile_source(source, filename, syntax)
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make compiler_runtime_source := ((repository_root / "src") / "compiler_runtime.c")
+    make compiler_include_dir := (repository_root / "include")
+    make compiler_runtime_header := ((compiler_include_dir / "reaper") / "compiler_runtime.h")
+    if ((not compiler_runtime_source["is_file"]()) or (not compiler_runtime_header["is_file"]())) {
+        # py-stmt: raise NativeToolchainError('the Reaper C17 compiler runtime sources are required for native builds')
+    }
+    make compiler_runtime_hashes := "[{'path': path.relative_to(repository_root).as_posix(), 'sha256': _stable_file_hash(path)} for path in (compiler_runtime_header, compiler_runtime_source)]"
+    make executable_name := pick(((target == "windows-x64") or (os["name"] == "nt")), "program.exe", "program")
+    make compiler_basename := Path(cc)["name"]["casefold"]()
+    make compiler_target_flags := pick(((target == "windows-x64") and ("clang" in compiler_basename) and (not ("mingw" in compiler_basename))), ["--target=x86_64-w64-windows-gnu"], [])
+    make link_flags := pick((target == "windows-x64"), ["-static", "-static-libgcc"], [])
+    vary cache_root := nothing
+    vary cache_entry := nothing
+    if ((cache_dir != nothing) and (not has_external_dependencies)) {
+        make raw_cache_root := Path(cache_dir)["expanduser"]()
+        if raw_cache_root["is_symlink"]() {
+            # py-stmt: raise ValueError('native build cache directory must not be a symbolic link')
+        }
+        make _ := raw_cache_root["mkdir"](true, true)
+        change cache_root := raw_cache_root["resolve"]()
+        if (not cache_root["is_dir"]()) {
+            # py-stmt: raise ValueError('native build cache path must be a directory')
+        }
+        make generated_sha256 := hashlib["sha256"](generated["encode"]("utf-8"))["hexdigest"]()
+        make source_sha256 := hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"]()
+        make compiler_sha256 := _stable_file_hash(compiler_path)
+        make command_flags := [compiler_target_flags, "-std=c17", "-O" ++ text(optimization), "-Wall", "-Wextra", "-Wpedantic", "-I" ++ text(compiler_include_dir), link_flags]
+        make environment := "{key: os.environ.get(key) for key in ('PATH', 'CPATH', 'C_INCLUDE_PATH', 'LIBRARY_PATH', 'SDKROOT', 'COMPILER_PATH', 'GCC_EXEC_PREFIX')}"
+        make identity := {"schema": _NATIVE_CACHE_SCHEMA, "source_sha256": source_sha256, "generated_c_sha256": generated_sha256, "compiler_path": str(compiler_path), "compiler_sha256": compiler_sha256, "target": target, "flags": command_flags, "support_inputs": compiler_runtime_hashes, "environment": environment, "system": platform["system"](), "machine": platform["machine"]()}
+        make cache_key := hashlib["sha256"](json["dumps"](identity, true, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+        change cache_entry := (cache_root / cache_key)
+        make executable_suffix := pick(((target == "windows-x64") or (os["name"] == "nt")), ".exe", "")
+        make cached_executable := (cache_entry / "program" ++ text(executable_suffix))
+        make cached_manifest := _cache_manifest(cache_entry, "program" ++ text(executable_suffix), cache_key, identity)
+        if (cached_manifest != nothing) {
+            # py-try
+            make _ := _restore_cached_executable(cached_executable, destination, str(cached_manifest["executable_sha256"]))
+            # py-except (OSError, NativeToolchainError)
+            # pass
+        }
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='.reaper-aot-', dir=destination.parent)
+    make temporary_root := Path(temporary)
+    make c_file := (temporary_root / "program.c")
+    make temporary_executable := (temporary_root / executable_name)
+    make _ := c_file["write_text"](generated, "utf-8", "\n")
+    make command := [cc, "-std=c17", "-O" ++ text(optimization), "-Wall", "-Wextra", "-Wpedantic", "-I" ++ text(compiler_include_dir), "(f'-I{directory}' for directory in normalized_includes)", str(c_file), str(compiler_runtime_source), "(f'-L{directory}' for directory in normalized_library_dirs)", "(f'-l{library}' for library in normalized_libraries)", "-o", str(temporary_executable)]
+    # py-try
+    make result := subprocess["run"](command, true, true, false, timeout)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise NativeToolchainError(f'C compiler exceeded the {timeout:g}-second build limit') from error
+    if (result["returncode"] != 0) {
+        make details := (result["stderr"]["strip"]() or result["stdout"]["strip"]() or "compiler returned a non-zero status")
+        # py-stmt: raise NativeToolchainError(f'C compiler failed:\n{details}')
+    }
+    if (not temporary_executable["is_file"]()) {
+        # py-stmt: raise NativeToolchainError('C compiler reported success but did not create an executable')
+    }
+    if (target == "windows-x64") {
+        make _ := _verify_windows_pe32_plus(temporary_executable)
+    }
+    if ((cache_root != nothing) and (_stable_file_hash(compiler_path) != compiler_sha256)) {
+        # py-stmt: raise NativeToolchainError('C compiler changed while the native build was running')
+    }
+    if ((cache_root != nothing) and (cache_entry != nothing)) {
+        # py-try
+        make executable_sha256 := _stable_file_hash(temporary_executable)
+        make manifest := {"cache_key": cache_entry["name"], "executable_sha256": executable_sha256}
+        make _ := _publish_cache_entry(cache_root, cache_entry, temporary_executable, executable_name, manifest, identity)
+        # py-except NativeToolchainError
+        # pass
+    }
+    make _ := temporary_executable["replace"](destination)
+    yield destination
+}

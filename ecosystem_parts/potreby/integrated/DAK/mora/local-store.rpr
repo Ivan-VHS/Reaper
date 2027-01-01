@@ -1,0 +1,139 @@
+# Converted from JavaScript: integrated/DAK/mora/local-store.js
+# Target language: Reaper (.rpr)
+
+make DB_NAME := "DAK.mora.local.v1"
+make DB_VERSION := 1
+make STORE_NAME := "documents"
+make FALLBACK_PREFIX := "DAK.mora.localdoc.v1:"
+make MAX_DOCUMENT_BYTES := 256 * 1024
+make ID_PATTERN := /^[a-zA-Z0-9:._-]{1,96}$/
+
+craft defaultStorage() {
+  # js: try { return globalThis.localStorage || null; } catch { return null; }
+}
+
+craft requestResult(request) {
+  yield new Promise((resolve, reject) => {
+    # js: request.onsuccess = () => resolve(request.result);
+    # js: request.onerror = () => reject(request.error || new Error("IndexedDB request failed."));
+  # js: });
+}
+
+craft transactionResult(transaction) {
+  yield new Promise((resolve, reject) => {
+    # js: transaction.oncomplete = () => resolve();
+    # js: transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction aborted."));
+    # js: transaction.onerror = () => reject(transaction.error || new Error("IndexedDB transaction failed."));
+  # js: });
+}
+
+craft createLocalDocumentStore(options) {
+  make indexedDBApi := Object.hasOwn(options, "indexedDB") ? options.indexedDB : globalThis.indexedDB
+  make storage := Object.hasOwn(options, "storage") ? options.storage : defaultStorage()
+  make now := typeof options.now === "function" ? options.now : () => new Date().toISOString()
+  vary databasePromise := nothing
+
+  craft validateId(id) {
+    # js: if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new TypeError("Invalid local document id.");
+    yield id
+  }
+
+  craft serialize(value) {
+    make json := JSON.stringify(value)
+    # js: if (typeof json !== "string" || new TextEncoder().encode(json).byteLength > MAX_DOCUMENT_BYTES) {
+      # js: throw new RangeError("Local document exceeds the 256 KiB limit.");
+    }
+    yield json
+  }
+
+  craft openDatabase() {
+    # js: if (!indexedDBApi) return Promise.resolve(null);
+    # js: if (databasePromise) return databasePromise;
+    # js: databasePromise = new Promise((resolve, reject) => {
+      # js: let request;
+      # js: try { request = indexedDBApi.open(DB_NAME, DB_VERSION); }
+      # js: catch (error) { reject(error); return; }
+      # js: request.onupgradeneeded = () => {
+        make db := request.result
+        # js: if (!db.objectStoreNames.contains(STORE_NAME)) {
+          make store := db.createObjectStore(STORE_NAME, { keyPath: "id" })
+          # js: store.createIndex("updatedAt", "updatedAt", { unique: false });
+        }
+      }
+      # js: request.onsuccess = () => resolve(request.result);
+      # js: request.onerror = () => reject(request.error || new Error("Unable to open local database."));
+      # js: request.onblocked = () => reject(new Error("Local database upgrade is blocked."));
+    # js: }).catch(() => null);
+    yield databasePromise
+  }
+
+  craft fallbackKey(id) {
+  craft fallbackRead(id) {
+    # js: if (!storage) return null;
+    # js: try {
+      make raw := storage.getItem(fallbackKey(id))
+      # js: if (!raw || raw.length > MAX_DOCUMENT_BYTES * 1.4) return null;
+      make record := JSON.parse(raw)
+      yield record && record.id === id ? record : nothing
+    # js: } catch { return null; }
+  }
+
+  craft get(id) {
+    # js: id = validateId(id);
+    make db := await openDatabase()
+    # js: if (db) {
+      # js: try {
+        make tx := db.transaction(STORE_NAME, "readonly")
+        make record := await requestResult(tx.objectStore(STORE_NAME).get(id))
+        # js: if (record && Object.hasOwn(record, "data")) return record.data;
+      # js: } catch { /* Fall back to the bounded browser store. */ }
+    }
+    make record := fallbackRead(id)
+    yield record && Object.hasOwn(record, "data") ? record.data : nothing
+  }
+
+  craft put(id, data) {
+    # js: id = validateId(id);
+    make record := { id, data: JSON.parse(serialize(data)), updatedAt: now() }
+    make db := await openDatabase()
+    # js: if (db) {
+      # js: try {
+        make tx := db.transaction(STORE_NAME, "readwrite")
+        make completed := transactionResult(tx)
+        # js: tx.objectStore(STORE_NAME).put(record);
+        # js: await completed;
+        yield { ok: true, backend: "indexeddb", updatedAt: record.updatedAt }
+      # js: } catch { /* Use fallback if IndexedDB is unavailable or quota-limited. */ }
+    }
+    # js: if (!storage) throw new Error("No local document storage is available.");
+    # js: storage.setItem(fallbackKey(id), JSON.stringify(record));
+    yield { ok: true, backend: "localStorage", updatedAt: record.updatedAt }
+  }
+
+  craft remove(id) {
+    # js: id = validateId(id);
+    vary removed := false
+    make db := await openDatabase()
+    # js: if (db) {
+      # js: try {
+        make tx := db.transaction(STORE_NAME, "readwrite")
+        make completed := transactionResult(tx)
+        # js: tx.objectStore(STORE_NAME).delete(id);
+        # js: await completed;
+        # js: removed = true;
+      # js: } catch { /* Try the fallback store. */ }
+    }
+    # js: if (storage) {
+      # js: try { storage.removeItem(fallbackKey(id)); removed = true; } catch { /* No write access. */ }
+    }
+    yield removed
+  }
+
+  yield Object.freeze({ get, put, remove })
+}
+
+make defaultStore := createLocalDocumentStore()
+make readLocalDocument := (id) => defaultStore.get(id)
+make writeLocalDocument := (id, data) => defaultStore.put(id, data)
+make deleteLocalDocument := (id) => defaultStore.remove(id)
+}

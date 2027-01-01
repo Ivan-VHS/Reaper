@@ -1,0 +1,45 @@
+# DIND render observability and delivery evidence policy v1.
+# Evaluates supplied job summaries only; does not trigger a renderer or upload artifacts.
+
+export craft frame_loss_basis_points(missing_frames, planned_frames) {
+    when planned_frames <= 0 or missing_frames < 0 or missing_frames > planned_frames {
+        yield -1
+    }
+    yield (missing_frames * 10000 + planned_frames // 2) // planned_frames
+}
+
+export craft render_state_transition_allowed(previous_state, next_state) {
+    yield (previous_state == "planned" and next_state == "submitted") or
+        (previous_state == "submitted" and next_state == "running") or
+        (previous_state == "running" and next_state == "completed") or
+        (previous_state == "running" and next_state == "failed") or
+        (previous_state == "failed" and next_state == "retry_pending") or
+        (previous_state == "retry_pending" and next_state == "submitted")
+}
+
+export craft render_delivery_verified(plan_valid, job_submitted, render_completed, output_inspected, manifest_valid, checksum_matches, licenses_verified) {
+    yield plan_valid == true and job_submitted == true and
+        render_completed == true and output_inspected == true and
+        manifest_valid == true and checksum_matches == true and
+        licenses_verified == true
+}
+
+export craft render_health_gate(missing_frames, planned_frames, maximum_loss_bp, queue_depth, queue_capacity, delivery_verified) {
+    when queue_capacity <= 0 or queue_depth < 0 {
+        yield false
+    }
+    make loss_bp := frame_loss_basis_points(missing_frames, planned_frames)
+    make queue_bp := (queue_depth * 10000) // queue_capacity
+    yield maximum_loss_bp >= 0 and maximum_loss_bp <= 10000 and
+        loss_bp >= 0 and loss_bp <= maximum_loss_bp and
+        queue_bp <= 10000 and delivery_verified == true
+}
+
+export craft diagnostic_export_permitted(user_requested, sanitized, raw_prompt_included, provider_secret_included, private_asset_path_included, report_bytes, maximum_bytes) {
+    yield user_requested == true and sanitized == true and
+        raw_prompt_included == false and provider_secret_included == false and
+        private_asset_path_included == false and report_bytes > 0 and
+        maximum_bytes > 0 and report_bytes <= maximum_bytes
+}
+
+emit "DIND_RENDER_OBSERVABILITY_V1:READY"

@@ -1,0 +1,5 @@
+# Converted from Python: source-portfolio/Pytyliki/fixtures/multisyntax/v1/python/basic.py
+# Target language: Reaper (.rpr)
+
+make values := [2, 3, 5]
+emit sum(values)

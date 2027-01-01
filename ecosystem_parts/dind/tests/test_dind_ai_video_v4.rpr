@@ -1,0 +1,226 @@
+# DIND AI Video Engine — Reaper acceptance tests.
+# Run from the project root with the current Reaper reference runtime:
+#   python -m reaper tests/test_dind_ai_video.rpr
+
+import "../src/ai_video_v4/dind_main.rpr" as dind
+import "../src/ai_video_v4/dind_animation.rpr" as animation
+import "../src/ai_video_v4/dind_temporal.rpr" as temporal
+import "../src/ai_video_v4/dind_nle.rpr" as nle
+import "../src/ai_video_v4/dind_quality.rpr" as quality
+import "../src/ai_video_v4/dind_studio.rpr" as studio_compat
+import "../src/ai_video_v4/dind_video_nle.rpr" as legacy_nle
+import "../src/ai_video_v4/dind_vfx_cgi.rpr" as legacy_vfx
+import "../src/ai_video_v4/dind_anime_keying.rpr" as anime_keying
+import "../src/ai_video_v4/optics_profiles.rpr" as legacy_optics
+
+make project := {
+    "project_id": "demo-film-001",
+    "title": "DIND Acceptance Short",
+    "kind": "anime",
+    "style_id": "anime",
+    "global_look": "night city, amber key light, wet asphalt, restrained film grain",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "duration_seconds": 4,
+    "color_space": "ACEScg",
+    "hdr": false,
+    "seed": 194726
+}
+
+make shot_a := {
+    "id": "shot-001",
+    "prompt": "A lone swordswoman stands on a rain-soaked rooftop as wind moves her coat",
+    "duration_seconds": 2,
+    "style_id": "anime",
+    "seed": 194726,
+    "camera_id": "dolly_in",
+    "lighting": "cool moonlight with warm amber rim light",
+    "composition": "medium-wide, low angle, clean silhouette",
+    "motion": "subtle breathing, coat and hair move in the wind",
+    "lens_profile": "helios_44_2",
+    "negative_prompt": "no extra characters",
+    "character_lock": "swordswoman-v1: silver hair, black coat, red scarf",
+    "reference_images": ["character_sheet://swordswoman-v1"],
+    "guidance": 6.5,
+    "keyframes": [[0, "neutral_pose"], [24, "head_turn"], [47, "ready_pose"]],
+    "inbetween_mode": "model_temporal_with_optical_flow_review",
+    "timing_curve": "smoothstep",
+    "exposure_mode": "on_twos",
+    "model_id": "video-model-selected-in-host",
+    "sampler": "provider_default",
+    "steps": 28,
+    "denoise": 0.75,
+    "simulate_cloth": true,
+    "simulate_hair": true,
+    "simulate_particles": true,
+    "simulate_fluid": false,
+    "simulate_destruction": false
+}
+
+make shot_b := {
+    "id": "shot-002",
+    "prompt": "The swordswoman turns toward the distant skyline and raises her blade",
+    "duration_seconds": 2,
+    "style_id": "anime",
+    "seed": 194727,
+    "camera_id": "tracking",
+    "lighting": "same cool moonlight and amber rim light as the previous shot",
+    "composition": "medium shot, subject on right third, skyline in depth",
+    "motion": "controlled body turn, blade rises, coat continues from prior motion",
+    "lens_profile": "helios_44_2",
+    "negative_prompt": "no costume changes, no face changes",
+    "character_lock": "swordswoman-v1: silver hair, black coat, red scarf",
+    "reference_images": ["character_sheet://swordswoman-v1"],
+    "guidance": 6.5,
+    "keyframes": [[0, "turn_start"], [24, "blade_half_raise"], [47, "blade_ready"]],
+    "inbetween_mode": "model_temporal_with_optical_flow_review",
+    "timing_curve": "smoothstep",
+    "exposure_mode": "on_twos",
+    "model_id": "video-model-selected-in-host",
+    "sampler": "provider_default",
+    "steps": 28,
+    "denoise": 0.72,
+    "simulate_cloth": true,
+    "simulate_hair": true,
+    "simulate_particles": true,
+    "simulate_fluid": false,
+    "simulate_destruction": false
+}
+
+make shots := [shot_a, shot_b]
+make provider_settings := {
+    "provider_id": "comfyui.local.server.v1",
+    "capabilities": ["text_to_video", "image_to_video", "reference_images", "temporal_consistency"],
+    "max_frames_per_job": 24
+}
+make workflow_template := {
+    "workflow_id": "dind-video-template-v1",
+    "format": "comfyui_api_prompt_graph",
+    "workflow_payload": {}
+}
+
+# Backward-compatible entrypoints from the previous DIND package layout.
+assert(studio_compat["studio_version"]() == dind["studio_version"](), "legacy DIND studio entrypoint must forward to canonical API")
+assert(legacy_nle["build_delivery_plan"](project, "prores_4444_xq")["container"] == "mov", "legacy NLE module name must remain available")
+assert(legacy_vfx["build_composite_plan"](shot_a)["graph_schema"] == "dind.composite_graph.v1", "legacy VFX module name must remain available")
+assert(legacy_optics["lens_profile"]("helios_44_2")["focal_mm"] == 58, "legacy optics module name must remain available")
+assert(anime_keying["build_anime_keying_plan"](shot_a)["execution_status"] == "RENDER_PROVIDER_REQUIRED", "anime passes must remain explicit render plans")
+
+
+# Prompt-only entrypoint: a permissioned director creates the storyboard before shot inference.
+make prompt_action := dind["build_prompt_to_storyboard_action"](project, "A swordswoman crosses a neon city and reaches a rooftop duel", "unwanted text, identity drift", 4, 2, shot_a["reference_images"])
+assert(prompt_action["schema"] == "dind.ai_storyboard_request.v1", "prompt-only requests must use a versioned storyboard contract")
+assert(prompt_action["action"] == "ai_video.plan_storyboard", "free-form prompt must request a director/storyboard host action")
+assert(prompt_action["inference_submitted"] == false, "storyboard planning must not claim provider inference ran")
+
+make storyboard_result := {
+    "schema": "dind.ai_storyboard_result.v1",
+    "source_prompt": "A swordswoman crosses a neon city and reaches a rooftop duel",
+    "source_digest": "sha256:0123456789abcdef",
+    "planner_model_id": "director-model",
+    "planner_model_revision": "2026-12",
+    "shots": shots
+}
+make prompt_video_plan := dind["prepare_video_from_storyboard_result"](project, storyboard_result, provider_settings, workflow_template)
+assert(prompt_video_plan[0] == "PLAN_READY", "validated director output must continue into shot generation planning")
+assert(prompt_video_plan[1]["schema"] == "dind.prompt_video_plan.v1", "prompt pipeline must return the integrated plan schema")
+assert(prompt_video_plan[1]["execution_status"] == "NOT_SUBMITTED_HOST_ADAPTER_REQUIRED", "prompt plan must preserve the host execution boundary")
+
+# Generic HTTP providers use explicit versioned mappings and host-vault credentials.
+make generic_contract := dind["provider_contract"]("generic.async.http.v1")
+make generic_template := {
+    "workflow_id": "generic-video-workflow-v1",
+    "format": "dind.generic_provider_request.v1",
+    "request_mapping_id": "provider.request.v1",
+    "response_mapping_id": "provider.response.v1",
+    "workflow_payload": {"operation": "text_to_video", "payload_schema": "provider.video_request.v1"}
+}
+make generic_template_check := dind["validate_workflow_template"](generic_template, "generic.async.http.v1")
+assert(generic_contract[0] == "OK", "generic async HTTP provider contract must be discoverable")
+assert(generic_contract[1]["credential_source"] == "host_secret_store", "generic provider credentials must remain in host vault")
+assert(generic_template_check[0] == "OK", "generic provider requires explicit request and response mappings")
+
+make generic_provider_settings := {
+    "provider_id": "generic.async.http.v1",
+    "capabilities": ["text_to_video", "image_to_video", "reference_images", "temporal_consistency"],
+    "max_frames_per_job": 24
+}
+make generic_generation_plan := dind["prepare_video_generation"](project, shots, generic_provider_settings, generic_template)
+assert(generic_generation_plan[0] == "PLAN_READY", "generic async provider must enter the generation planner")
+assert(generic_generation_plan[1]["shots"][0]["generation"]["host_actions"][0]["execution_status"] == "WAITING_FOR_HOST_GRAPH_VALIDATION_AND_APPROVAL", "generic provider submission must remain behind host graph validation and approval")
+
+
+# Project, shot, style and timeline contracts.
+make project_check := dind["validate_project"](project, shots)
+assert(project_check[0] == "OK", "valid project must pass contract checks")
+assert(contains(dind["supported_styles"](), "anime"), "anime profile must be available")
+assert(contains(dind["supported_styles"](), "film"), "feature-film profile must be available")
+assert(contains(dind["supported_styles"](), "cartoon"), "cartoon profile must be available")
+assert(contains(dind["supported_styles"](), "motion_graphics"), "motion graphics profile must be available")
+assert(contains(dind["supported_styles"](), "documentary"), "documentary profile must be available")
+make timeline := dind["build_storyboard"](project, shots)
+assert(timeline[0] == "OK", "storyboard must build")
+assert(timeline[1][0]["start_frame"] == 0, "first clip must start at frame zero")
+assert(timeline[1][1]["start_frame"] == 48, "second clip must follow first clip at frame 48")
+assert(timeline[1][1]["end_frame_exclusive"] == 96, "timeline must use exclusive end frames")
+
+# Prompt compiler preserves identity and negative constraints.
+make prompt := dind["preview_shot_prompt"](project, shot_a)
+assert(contains(prompt["positive"], "character identity"), "positive prompt must include identity consistency")
+assert(contains(prompt["negative"], "temporal flicker"), "negative prompt must include flicker suppression")
+
+# Frame schedule and chunk boundaries.
+make chunks := dind["build_animation_chunks"](project, shot_a, 24)
+assert(chunks[0] == "OK", "chunk planner must succeed")
+assert(len(chunks[1]) == 2, "48 frames must split into two 24-frame chunks")
+assert(chunks[1][0]["first_frame"] == 0, "first chunk starts at zero")
+assert(chunks[1][1]["first_frame"] == 24, "second chunk starts at frame 24")
+make easing := animation["interpolate_scalar"](0, 100, 12, 0, 24, "smoothstep")
+assert(easing[0] == "OK", "scalar interpolation must succeed")
+assert(easing[1] == 50, "smoothstep midpoint must equal 50")
+
+# Provider contract and action planning must never claim that a job was submitted.
+make local_contract := dind["provider_contract"]("comfyui.local.server.v1")
+make v2_contract := dind["provider_contract"]("comfy.api.v2")
+make v2_template := {"workflow_id": "dind-v2-demo", "format": "comfy_api_v2_workflow", "workflow_payload": {}}
+make v2_template_check := dind["validate_workflow_template"](v2_template, "comfy.api.v2")
+assert(v2_contract[0] == "OK", "Comfy API v2 contract must be discoverable")
+assert(v2_template_check[0] == "OK", "Comfy API v2 workflow template must pass structural validation")
+assert(local_contract[0] == "OK", "local ComfyUI contract must be discoverable")
+assert(local_contract[1]["submit"]["path"] == "/prompt", "local provider must use documented submit route")
+make generation_plan := dind["prepare_video_generation"](project, shots, provider_settings, workflow_template)
+assert(generation_plan[0] == "PLAN_READY", "generation plan must be produced")
+assert(generation_plan[1]["execution_status"] == "NOT_SUBMITTED_HOST_ADAPTER_REQUIRED", "planning must not claim inference ran")
+assert(generation_plan[1]["workflow_validation"]["graph_present"] == false, "empty example workflow must be blocked until a real API graph is bound")
+assert(len(generation_plan[1]["shots"]) == 2, "both shots must be represented")
+assert(len(generation_plan[1]["shots"][0]["generation"]["host_actions"]) == 2, "first shot must produce two provider actions")
+assert(generation_plan[1]["shots"][0]["generation"]["reference_upload_action"]["execution_status"] == "HOST_UPLOAD_REQUIRED_BEFORE_SUBMIT", "reference images must be staged by the host before generation")
+assert(generation_plan[1]["shots"][0]["generation"]["host_actions"][0]["execution_status"] == "BLOCKED_WORKFLOW_TEMPLATE_REQUIRED", "unbound workflow must not be submitted")
+assert(generation_plan[1]["shots"][0]["generation"]["host_actions"][1]["requires_dependency_resolution"] == true, "dependent chunk must wait for previous output")
+make upload_action := dind["build_provider_upload_action"]("comfyui.local.server.v1", "demo-film-001", "shot-001", shot_a["reference_images"])
+make poll_action := dind["build_provider_poll_action"]("comfyui.local.server.v1", "prompt-123")
+make fetch_action := dind["build_provider_fetch_action"]("comfyui.local.server.v1", "prompt-123")
+make cancel_action := dind["build_provider_cancel_action"]("comfyui.local.server.v1", "prompt-123")
+assert(upload_action["action"] == "ai_video.upload_inputs", "reference upload action must be exposed")
+assert(poll_action["action"] == "ai_video.poll_job", "poll action must be exposed")
+assert(fetch_action["action"] == "ai_video.fetch_outputs", "output retrieval action must be exposed")
+assert(cancel_action["action"] == "ai_video.cancel_job", "cancel action must be exposed")
+
+# Editing and delivery remain explicit plans until an encoder host is connected.
+make edit_plan := dind["prepare_edit_plan"](project, shots)
+assert(edit_plan["edit_status"] == "PLAN_ONLY", "NLE module must not claim it rendered media")
+make delivery := dind["prepare_delivery_plan"](project, "prores_4444_xq")
+assert(delivery["container"] == "mov", "ProRes master must target MOV container")
+
+# Temporal and media-output acceptance gates.
+make expected_temporal := {"minimum_identity_consistency": 0.95, "maximum_flicker_score": 0.08, "frame_count": 48}
+make temporal_report := {"identity_consistency": 0.98, "flicker_score": 0.03, "missing_frames": 0, "frame_count": 48}
+assert(temporal["validate_temporal_report"](expected_temporal, temporal_report)[0] == "PASS", "good temporal report must pass")
+make anatomy_report := {"reviewed_frames": 48, "critical_artifacts": 0, "identity_drift": false, "joint_violations": 0}
+assert(dind["validate_anatomy_output"](anatomy_report)[0] == "PASS", "clean anatomy report must pass")
+make expected_media := {"expected_frame_count": 48, "expected_fps": 24, "expected_width": 1920, "expected_height": 1080}
+make result_media := {"provider_status": "completed", "frame_count": 48, "fps": 24, "width": 1920, "height": 1080, "artifact_uri": "file://render/shot-001.mp4", "decode_ok": true, "missing_frames": 0, "black_frames": 0}
+assert(quality["validate_video_result"](expected_media, result_media)[0] == "PASS", "valid render manifest must pass")
+
+emit "DIND_AI_VIDEO_TESTS:PASS"

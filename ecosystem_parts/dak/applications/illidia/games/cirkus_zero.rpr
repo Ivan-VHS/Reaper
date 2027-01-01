@@ -1,0 +1,122 @@
+# CIRKUS ZERO — one-button circus gravity platformer.
+# The acrobat runs automatically. Tap to invert gravity; bounded vertical
+# physics, rope crossings, ceiling/floor rebounds and hazard gates are fixed-tick.
+
+import "arcade_common.rpr" as arcade
+
+export make CIRKUS_SCHEMA := "illidia.cirkus-zero.state.v1"
+export make CIRKUS_TICK_HZ := 60
+export make CIRKUS_FLOOR := 700
+export make CIRKUS_CEILING := 140
+export make CIRKUS_GRAVITY := 3
+export make CIRKUS_MAX_LIVES := 3
+
+# State: [schema, tick, score, y, vy, gravity(+1/-1), streak, lives, button_was_down, course]
+export craft cirkus_new_game() {
+    yield [CIRKUS_SCHEMA, 0, 0, 620, 0, 1, 0, CIRKUS_MAX_LIVES, false, 1]
+}
+
+export craft cirkus_state_valid(state) {
+    when kind(state) != "list" or size(state) != 10 or state[0] != CIRKUS_SCHEMA { yield false }
+    when not arcade["arcade_integer_between"](state[1], 0, 9007199254740991) or
+         not arcade["arcade_integer_between"](state[2], 0, 9007199254740991) or
+         not arcade["arcade_integer_between"](state[3], CIRKUS_CEILING, CIRKUS_FLOOR) or
+         not arcade["arcade_integer_between"](state[4], -128, 128) or
+         not contains([-1, 1], state[5]) or
+         not arcade["arcade_integer_between"](state[6], 0, 1000000) or
+         not arcade["arcade_integer_between"](state[7], 0, CIRKUS_MAX_LIVES) or
+         kind(state[8]) != "boolean" or
+         not arcade["arcade_integer_between"](state[9], 1, 1000000) {
+        yield false
+    }
+    yield true
+}
+
+export craft cirkus_hazard_side(course) {
+    when course % 2 == 0 { yield "ceiling" }
+    yield "floor"
+}
+
+export craft cirkus_tick(state, button_down) {
+    when not cirkus_state_valid(state) or kind(button_down) != "boolean" { yield [] }
+
+    make next_tick := state[1] + 1
+    make edge := arcade["arcade_button_edge"](button_down, state[8])
+    vary score := state[2] + 1
+    vary y := state[3]
+    vary vy := state[4]
+    vary gravity := state[5]
+    vary streak := state[6]
+    vary lives := state[7]
+    vary course := state[9]
+
+    when edge and lives > 0 {
+        change gravity := -gravity
+        change vy := gravity * 24
+    }
+
+    change vy := arcade["arcade_clamp"](vy + gravity * CIRKUS_GRAVITY, -128, 128)
+    change y := y + vy
+
+    when y >= CIRKUS_FLOOR {
+        change y := CIRKUS_FLOOR
+        change vy := -arcade["arcade_abs"](vy * 3 // 4)
+        change streak := streak + 1
+        change score := score + 20 + streak * 4
+    }
+    when y <= CIRKUS_CEILING {
+        change y := CIRKUS_CEILING
+        change vy := arcade["arcade_abs"](vy * 3 // 4)
+        change streak := streak + 1
+        change score := score + 20 + streak * 4
+    }
+
+    # Every 150 ticks a spotlight gate alternates between ceiling and floor.
+    when next_tick % 150 == 0 and lives > 0 {
+        change course := course + 1
+        make hazard := cirkus_hazard_side(course)
+        when (hazard == "ceiling" and y < 280) or (hazard == "floor" and y > 560) {
+            change lives := lives - 1
+            change streak := 0
+            change y := 420
+            change vy := 0
+        } otherwise {
+            change score := score + 150 + streak * 10
+        }
+    }
+
+    yield [CIRKUS_SCHEMA, next_tick, score, y, vy, gravity, streak, lives, button_down, course]
+}
+
+export craft cirkus_status(state) {
+    when not cirkus_state_valid(state) { yield "INVALID" }
+    when state[7] == 0 { yield "CURTAIN FALLS" }
+    when state[5] == -1 { yield "CEILING WALK" }
+    yield "FLOOR WALK"
+}
+
+export craft cirkus_scene(state) {
+    when not cirkus_state_valid(state) { yield ["ERR", "CIRKUS-ZERO invalid state"] }
+
+    make bg := arcade["arcade_round_rect"]("cirkus.bg", "Circus night", 0, 0, 1600, 900, "page", "border", 1, 24)
+    make stage := arcade["arcade_round_rect"]("cirkus.stage", "Grand circus stage", 170, 150, 1260, 640, "surface", "brand", 2, 36)
+    make canopy := arcade["arcade_round_rect"]("cirkus.canopy", "Glass canopy", 220, 190, 1160, 115, "glass", "brand", 1, 28)
+    make rope := arcade["arcade_line"]("cirkus.rope", "High wire", 300, 610, 1300, 610, "text", 3)
+    make rope_glow := arcade["arcade_line"]("cirkus.rope.glow", "High wire glow", 300, 616, 1300, 616, "brand", 1)
+    make hoop_a := arcade["arcade_circle"]("cirkus.hoop.a", "Circus aerial hoop", 330, 330, 180, "transparent", "brand", 3)
+    make hoop_b := arcade["arcade_circle"]("cirkus.hoop.b", "Circus aerial hoop", 1090, 360, 150, "transparent", "text", 2)
+    make hoop_c := arcade["arcade_circle"]("cirkus.hoop.c", "Circus aerial hoop", 690, 350, 100, "glass", "brand", 2)
+    make acrobat_glow := arcade["arcade_circle"]("cirkus.acrobat.glow", "Acrobat light halo", 745, state[3] - 28, 76, "glass", "brand", 2)
+    make acrobat := arcade["arcade_circle"]("cirkus.acrobat", "Acrobat", 765, state[3] - 8, 36, "brand", "text", 2)
+    make spotlight_l := arcade["arcade_line"]("cirkus.spot.left", "Spotlight beam", 410, 305, 650, 560, "muted", 2)
+    make spotlight_r := arcade["arcade_line"]("cirkus.spot.right", "Spotlight beam", 1190, 305, 970, 560, "muted", 2)
+    make spike_a := arcade["arcade_round_rect"]("cirkus.hazard.a", "Rotating hazard", 470, 660, 86, 28, "elevated", "brand", 2, 8)
+    make spike_b := arcade["arcade_round_rect"]("cirkus.hazard.b", "Rotating hazard", 1010, 260, 86, 28, "elevated", "text", 2, 8)
+    make title := arcade["arcade_text"]("cirkus.title", "Game title", 88, 62, 420, 36, "CIRKUS ZERO", "text")
+    make subtitle := arcade["arcade_text"]("cirkus.subtitle", "Game subtitle", 90, 103, 500, 24, "GRAVITY IS THE ONLY ACT // ONE TAP", "secondary")
+    make score := arcade["arcade_text"]("cirkus.score", "Score", 1120, 62, 360, 34, "SCORE  " ++ text(state[2]), "text")
+    make telemetry := arcade["arcade_text"]("cirkus.telemetry", "Gravity and lives", 1120, 104, 360, 24, "GRAVITY " ++ text(state[5]) ++ "   //   LIVES " ++ text(state[7]), "brand")
+    make button := arcade["arcade_button"]("cirkus.flip", "FLIP GRAVITY — TAP", 610, 820, 380, 58, state[7] > 0, "brand")
+
+    yield arcade["arcade_base_scene"]("cirkus.scene", "CIRKUS ZERO — 2027 arcade scene", [bg[1], stage[1], canopy[1], rope[1], rope_glow[1], hoop_a[1], hoop_b[1], hoop_c[1], acrobat_glow[1], acrobat[1], spotlight_l[1], spotlight_r[1], spike_a[1], spike_b[1], title[1], subtitle[1], score[1], telemetry[1], button[1]])
+}

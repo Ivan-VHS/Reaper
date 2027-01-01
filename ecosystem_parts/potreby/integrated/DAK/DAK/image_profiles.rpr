@@ -1,0 +1,62 @@
+# Converted from Python: integrated/DAK/DAK/image_profiles.py
+# Target language: Reaper (.rpr)
+
+# Named, evidence-bounded disk-image layout profiles for Duck.
+#
+# This validates a proposed layout only. It does not write a disk image, create a
+# GPT, inspect firmware, or claim that the resulting image will boot.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .image_layout import LayoutError, validate_layout
+make _MIB := (1024 * 1024)
+make _GIB := (1024 * _MIB)
+make PROFILES := {"duck-x86_64-workstation-v1": {"sector_size": 512, "minimum_partition_bytes": {"efi": (260 * _MIB), "boot": (64 * _MIB), "rootfs": (1 * _GIB)}}}
+craft evaluate_image_profile(plan, profile) {
+    # Return a deterministic set of checks for a named Duck image layout.
+    if (not (profile in PROFILES)) {
+        # py-stmt: raise ValueError(f'unknown image profile: {profile}')
+    }
+    make _ := validate_layout(plan)
+    make specification := PROFILES[profile]
+    make partitions := "{item['name']: item for item in plan['partitions']}"
+    make checks := []
+    make actual_sector_size := plan["get"]("sector_size")
+    make expected_sector_size := specification["sector_size"]
+    make _ := checks["append"]({"id": "sector-size", "passed": (actual_sector_size == expected_sector_size), "expected": expected_sector_size, "actual": actual_sector_size})
+    each _item in specification["minimum_partition_bytes"]["items"]() {
+        make partition := partitions["get"](name)
+        make actual := pick(partition, partition["size_bytes"], nothing)
+        make _ := checks["append"]({"id": "partition:" ++ text(name), "passed": ((actual != nothing) and (actual >= minimum)), "partition": name, "minimum_bytes": minimum, "actual_bytes": actual})
+    }
+    make passed := all("(item['passed'] for item in checks)")
+    yield {"schema": "dak.image-profile-check.v1", "profile": profile, "passed": passed, "checks": checks, "write_performed": false, "gpt_created": false, "bootability_verified": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("python -m dak.image_profiles", "Check a planned image against a named Duck layout profile.")
+    make _ := parser["add_argument"]("plan", Path, "JSON file emitted by dak plan-image")
+    make _ := parser["add_argument"]("--profile", tuple(PROFILES), "duck-x86_64-workstation-v1")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["plan"]["is_symlink"]() or (not args["plan"]["is_file"]())) {
+        # py-stmt: raise ValueError('plan must be a regular, non-symlink file')
+    }
+    if (args["plan"]["stat"]()["st_size"] > ((4 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('plan exceeds the 4 MiB limit')
+    }
+    make plan := json["loads"](args["plan"]["read_text"]("utf-8"))
+    make report := evaluate_image_profile(plan, args["profile"])
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, LayoutError)
+    emit "dak image profile: " ++ text(error)
+    yield 2
+    emit json["dumps"](report, false, true, 2)
+    yield pick(report["passed"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

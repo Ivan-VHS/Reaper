@@ -1,0 +1,84 @@
+# Converted from Python: integrated/DAK/tools/validate_app_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate the DAK application catalog and its versioned transfer contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft read_json(path) {
+    # py-with: (ROOT / path).open(encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft main() {
+    make catalog := read_json("catalogs/preinstalled-applications.v1.json")
+    make catalog_schema := read_json("schemas/preinstalled-applications.v1.schema.json")
+    make transfer_schema := read_json("schemas/unify.transfer.v1.schema.json")
+    make _ := Draft202012Validator["check_schema"](catalog_schema)
+    make _ := Draft202012Validator["check_schema"](transfer_schema)
+    make _ := Draft202012Validator(catalog_schema, FormatChecker())["validate"](catalog)
+    make expected := ["cockos", "kavun", "ka-bon", "gloverty", "po", "illidia", "unify", "sestem", "setupup", "orriganize", "abriganza", "olaab", "concrete-thump", "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe", "jora", "beelzebub-av"]
+    make actual := "{app['id'] for app in catalog['applications']}"
+    if ((actual != expected) or (len(actual) != 22)) {
+        # py-stmt: raise SystemExit(f'Unexpected app catalog IDs: {sorted(actual)}')
+    }
+    make native_shell := catalog["native_shell"]
+    if (native_shell["maturity_status"] != "implemented") {
+        # py-stmt: raise SystemExit('Mora native user-space shell must be marked implemented')
+    }
+    if (native_shell["runtime"] != "tkinter") {
+        # py-stmt: raise SystemExit('Mora host shell must match its implemented Tk runtime')
+    }
+    if (native_shell["get"]("path") != "tools/compat/duckos/desktop/native_ui.py") {
+        # py-stmt: raise SystemExit('Mora native shell path must point to the maintained host adapter')
+    }
+    make native_shell_path := (ROOT / native_shell["path"])
+    if (not native_shell_path["is_file"]()) {
+        # py-stmt: raise SystemExit('Mora native shell source file is missing')
+    }
+    make native_shell_source := native_shell_path["read_text"]("utf-8")
+    if ((not ("import tkinter" in native_shell_source)) or (not ("class DesktopWindow" in native_shell_source))) {
+        # py-stmt: raise SystemExit('Mora host shell must expose its Tk desktop window')
+    }
+    if (not ("not the DAK compositor" in native_shell["scope"])) {
+        # py-stmt: raise SystemExit('Mora host shell scope must not claim compositor ownership')
+    }
+    each app in catalog["applications"] {
+        make expected_maturity := pick((app["id"] in ["jora", "beelzebub-av"]), "partial", "specified")
+        if (app["maturity_status"] != expected_maturity) {
+            # py-stmt: raise SystemExit(f"{app['id']}: native app maturity must remain specified")
+        }
+        if (app["get"]("prototype_status") != "partial") {
+            # py-stmt: raise SystemExit(f"{app['id']}: the browser prototype must remain explicitly marked partial")
+        }
+    }
+    if (len(catalog["workflows"]) != 9) {
+        # py-stmt: raise SystemExit('Expected four core and five extended app workflows')
+    }
+    each workflow in catalog["workflows"] {
+        if ((not (workflow["source"] in actual)) or (not (workflow["target"] in actual))) {
+            # py-stmt: raise SystemExit(f"Unknown application in workflow {workflow['id']}")
+        }
+        if (not workflow["user_consent_required"]) {
+            # py-stmt: raise SystemExit(f"Workflow {workflow['id']} must require consent")
+        }
+    }
+    make transfer := next("(item for item in catalog['interfaces'] if item['id'] == 'unify.transfer.v1')", nothing)
+    if (not transfer) {
+        # py-stmt: raise SystemExit('unify.transfer.v1 is missing from the app catalog')
+    }
+    if (transfer["max_package_bytes"] != ((20 * 1024) * 1024)) {
+        # py-stmt: raise SystemExit('Unexpected Unify package size limit')
+    }
+    if (transfer["max_clip_bytes"] != ((12 * 1024) * 1024)) {
+        # py-stmt: raise SystemExit('Unexpected Unify clip size limit')
+    }
+    emit "Validated " ++ text(len(actual)) ++ " applications, " ++ text(len(catalog["workflows"])) ++ " workflows and " ++ text(len(catalog["interfaces"])) ++ " interfaces."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

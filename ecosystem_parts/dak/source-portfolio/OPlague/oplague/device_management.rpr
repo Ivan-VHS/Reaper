@@ -1,0 +1,776 @@
+# Converted from Python: source-portfolio/OPlague/oplague/device_management.py
+# Target language: Reaper (.rpr)
+
+# Capability-gated Windows device and driver management for OPlague.
+#
+# Inspection remains non-mutating. This module is the separate, explicit write
+# path: exact targets, expiring plans, typed confirmation, signed INF packages,
+# backups, documented PnPUtil commands, post-state checks and an audit journal.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import secrets
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import uuid
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timedelta, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Mapping
+# py-import: from oplague.inspection import inspect_package
+# py-import: from tools.authenticode import inspect_authenticode_files
+# py-import: from tools.inf_catalog import parse_inf_document
+# py-import: from tools.pnp_inventory import query_windows_pnp_devices
+make PLAN_SCHEMA := "oplage.device-driver-management-plan.v1"
+make RESULT_SCHEMA := "oplage.device-driver-transaction.v1"
+make PLAN_TTL_SECONDS := 600
+make MAX_PACKAGE_FILES := 10000
+make MAX_PACKAGE_BYTES := (((2 * 1024) * 1024) * 1024)
+make MAX_COMMAND_OUTPUT := (128 * 1024)
+make _OEM_INF := re["compile"]("^oem[0-9]+\\.inf$", re["IGNORECASE"])
+make _DEVICE_ACTIONS := {"device.enable": "/enable-device", "device.disable": "/disable-device", "device.restart": "/restart-device"}
+make _CRITICAL_CLASSES := ["computer", "system", "processor", "diskdrive", "scsiadapter", "hdc"]
+make _HIGH_IMPACT_CLASSES := ["display", "net", "network", "keyboard", "mouse"]
+# class DeviceManagementError(RuntimeError)
+# A management request failed a platform, policy, trust or verification gate.
+# class ManagementPlan
+# py-ann: schema: str
+# py-ann: transaction_id: str
+# py-ann: operation: str
+# py-ann: target_instance_id: str
+# py-ann: package_reference: str
+# py-ann: package_sha256: str
+# py-ann: before: dict[str, Any]
+# py-ann: affected_devices: tuple[dict[str, Any], ...]
+# py-ann: warnings: tuple[str, ...]
+# py-ann: created_utc: str
+# py-ann: expires_utc: str
+# py-ann: confirmation: str
+craft ManagementPlan__to_dict(self) {
+    make value := asdict(self)
+    # py-assign: value['affected_devices'] = list(self.affected_devices)
+    vary _tmp_assign := list(self["affected_devices"])
+    # py-assign: value['warnings'] = list(self.warnings)
+    change _tmp_assign := list(self["warnings"])
+    yield value
+}
+
+craft _utc_now() {
+    yield datetime["now"](timezone["utc"])
+}
+
+craft _utc_text(value) {
+    yield value["astimezone"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _default_state_dir() {
+    make root := (os["environ"]["get"]("LOCALAPPDATA") or os["environ"]["get"]("APPDATA") or str(((Path["home"]() / ".local") / "share")))
+    yield ((Path(root) / "OPlague") / "transactions")
+}
+
+craft _is_admin() {
+    if (os["name"] != "nt") {
+        yield false
+    }
+    # py-try
+    yield bool(ctypes["windll"]["shell32"]["IsUserAnAdmin"]())
+    # py-except (AttributeError, OSError)
+    yield false
+}
+
+craft _device_fingerprint(device) {
+    make selected := "{key: device.get(key) for key in ('instance_id', 'class', 'status', 'problem_code', 'present', 'driver_version', 'driver_provider', 'hardware_ids')}"
+    make canonical := json["dumps"](selected, false, true, [",", ":"], false)["encode"]("utf-8")
+    yield hashlib["sha256"](canonical)["hexdigest"]()
+}
+
+craft _hash_file(path) {
+    make digest := hashlib["sha256"]()
+    vary total := 0
+    # py-with: path.open('rb')
+    while source["read"]((1024 * 1024)) {
+        change total := (total + len(chunk))
+        if (total > MAX_PACKAGE_BYTES) {
+            # py-stmt: raise DeviceManagementError('The selected package exceeds the 2 GiB limit')
+        }
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _hash_package_tree(root) {
+    make digest := hashlib["sha256"]()
+    vary file_count := 0
+    vary total_bytes := 0
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise DeviceManagementError('Driver package root must be a regular directory')
+    }
+    each path in sorted(root["rglob"]("*"), "lambda item: item.as_posix().casefold()") {
+        if path["is_symlink"]() {
+            # py-stmt: raise DeviceManagementError(f'Symbolic links are not allowed in driver packages: {path.name}')
+        }
+        if path["is_dir"]() {
+            continue
+        }
+        if (not path["is_file"]()) {
+            # py-stmt: raise DeviceManagementError(f'Non-regular package entry is not allowed: {path.name}')
+        }
+        change file_count := (file_count + 1)
+        if (file_count > MAX_PACKAGE_FILES) {
+            # py-stmt: raise DeviceManagementError('Driver package contains too many files')
+        }
+        make relative := path["relative_to"](root)["as_posix"]()["encode"]("utf-8")
+        make _ := digest["update"](len(relative)["to_bytes"](4, "big"))
+        make _ := digest["update"](relative)
+        make file_digest := hashlib["sha256"]()
+        # py-with: path.open('rb')
+        while source["read"]((1024 * 1024)) {
+            change total_bytes := (total_bytes + len(chunk))
+            if (total_bytes > MAX_PACKAGE_BYTES) {
+                # py-stmt: raise DeviceManagementError('Driver package exceeds the 2 GiB limit')
+            }
+            make _ := file_digest["update"](chunk)
+        }
+        make _ := digest["update"](file_digest["digest"]())
+    }
+    if (file_count == 0) {
+        # py-stmt: raise DeviceManagementError('Driver package directory is empty')
+    }
+    yield [digest["hexdigest"](), file_count, total_bytes]
+}
+
+craft _normalise_driver_state(payload) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise DeviceManagementError('Windows driver inventory has an invalid response shape')
+    }
+    vary drivers := payload["get"]("drivers", [])
+    vary bindings := payload["get"]("bindings", [])
+    if isinstance(drivers, dict) {
+        change drivers := [drivers]
+    }
+    if isinstance(bindings, dict) {
+        change bindings := [bindings]
+    }
+    if ((not isinstance(drivers, list)) or (not isinstance(bindings, list))) {
+        # py-stmt: raise DeviceManagementError('Windows driver inventory is incomplete')
+    }
+    yield {"drivers": "[dict(item) for item in drivers if isinstance(item, dict)]", "bindings": "[dict(item) for item in bindings if isinstance(item, dict)]"}
+}
+
+make _DRIVER_STATE_QUERY := "\n$ErrorActionPreference = 'Stop'\n$drivers = @(Get-WindowsDriver -Online | ForEach-Object {\n    [pscustomobject]@{\n        published_name = [string]$_.Driver\n        original_file_name = [string]$_.OriginalFileName\n        provider = [string]$_.ProviderName\n        class = [string]$_.ClassName\n        version = [string]$_.Version\n        date = [string]$_.Date\n        boot_critical = [bool]$_.BootCritical\n    }\n})\n$bindings = @(Get-CimInstance -ClassName Win32_PnPSignedDriver | ForEach-Object {\n    [pscustomobject]@{\n        device_id = [string]$_.DeviceID\n        inf_name = [string]$_.InfName\n        version = [string]$_.DriverVersion\n        provider = [string]$_.Manufacturer\n        is_signed = [bool]$_.IsSigned\n        signer = [string]$_.Signer\n    }\n})\n[pscustomobject]@{ drivers = @($drivers); bindings = @($bindings) } |\n    ConvertTo-Json -Depth 5 -Compress\n"
+craft query_windows_driver_state() {
+    # Read the live Driver Store and active PnP bindings through fixed commands.
+    if (platform_name != "nt") {
+        # py-stmt: raise DeviceManagementError('Driver management is currently Windows-only')
+    }
+    make completed := runner(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _DRIVER_STATE_QUERY], true, true, "utf-8", "replace", timeout_seconds, false, false)
+    if completed["returncode"] {
+        make detail := (completed["stderr"] or "")["strip"]()[slice_range(0, MAX_COMMAND_OUTPUT)]
+        # py-stmt: raise DeviceManagementError(detail or 'Windows driver inventory query failed')
+    }
+    # py-try
+    make payload := json["loads"]((completed["stdout"] or "")["lstrip"]("﻿"))
+    # py-except json.JSONDecodeError
+    # py-stmt: raise DeviceManagementError('Windows driver inventory returned invalid JSON') from error
+    yield _normalise_driver_state(payload)
+}
+
+craft _load_native_guard() {
+    make candidates := []
+    make override := os["environ"]["get"]("OPLAGUE_DRIVER_GUARD_LIBRARY")
+    if override {
+        make _ := candidates["append"](Path(override)["expanduser"]())
+    }
+    make bundle_root := getattr(sys, "_MEIPASS", nothing)
+    if bundle_root {
+        make _ := candidates["append"]((Path(bundle_root) / "oplague_driver_guard.dll"))
+    }
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make _ := candidates["extend"]([(((repository_root / "native") / "build") / "oplague_driver_guard.dll"), ((repository_root / "native") / "oplague_driver_guard.dll")])
+    make library_path := next("(path for path in candidates if path.is_file())", nothing)
+    if (library_path == nothing) {
+        # py-stmt: raise DeviceManagementError('Native mutation guard is not built. Build native/oplague_driver_guard.c with the Windows C compiler before enabling device or driver changes.')
+    }
+    # py-try
+    make library := ctypes["CDLL"](str(library_path))
+    make validate := library["oplague_validate_mutation_request"]
+    # py-assign: validate.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
+    vary _tmp_assign := [ctypes["c_char_p"], ctypes["c_char_p"], ctypes["c_char_p"]]
+    # py-assign: validate.restype = ctypes.c_int
+    change _tmp_assign := ctypes["c_int"]
+    # py-except (OSError, AttributeError)
+    # py-stmt: raise DeviceManagementError(f'Cannot load the native mutation guard: {error}') from error
+    craft guard(operation, target, package_reference) {
+        # py-try
+        make code := validate(operation["encode"]("utf-8"), target["encode"]("utf-8"), package_reference["encode"]("utf-8"))
+        # py-except (UnicodeEncodeError, OSError)
+        # py-stmt: raise DeviceManagementError('Mutation request cannot be encoded for native validation') from error
+        if (code != 0) {
+            # py-stmt: raise DeviceManagementError(f'Native request guard rejected the operation (code {code})')
+        }
+    }
+
+    yield guard
+}
+
+# class DeviceManagementService
+# Prepare and apply explicit, expiring Windows device/driver transactions.
+craft DeviceManagementService____init__(self) {
+    # py-assign: self.device_provider = device_provider
+    vary _tmp_assign := device_provider
+    # py-assign: self.driver_provider = driver_provider
+    change _tmp_assign := driver_provider
+    # py-assign: self.signature_checker = signature_checker
+    change _tmp_assign := signature_checker
+    # py-assign: self.runner = runner
+    change _tmp_assign := runner
+    # py-assign: self.admin_check = admin_check
+    change _tmp_assign := admin_check
+    # py-assign: self.platform_name = platform_name
+    change _tmp_assign := platform_name
+    # py-assign: self.guard = guard
+    change _tmp_assign := guard
+    # py-assign: self.clock = clock
+    change _tmp_assign := clock
+    # py-assign: self.state_dir = Path(state_dir) if state_dir is not None else _default_state_dir()
+    change _tmp_assign := pick((state_dir != nothing), Path(state_dir), _default_state_dir())
+    make system_root := os["environ"]["get"]("SystemRoot", "C:\\Windows")
+    # py-assign: self.pnputil_path = str(pnputil_path or Path(system_root) / 'System32' / 'pnputil.exe')
+    change _tmp_assign := str((pnputil_path or ((Path(system_root) / "System32") / "pnputil.exe")))
+    # py-ann: self._consumed_plans: set[str] = set()
+    # py-ann: self._transactions: dict[str, dict[str, Any]] = {}
+    make _ := self["_load_audit_history"]()
+}
+
+craft DeviceManagementService___require_windows(self) {
+    if (self["platform_name"] != "nt") {
+        # py-stmt: raise DeviceManagementError('Device and driver changes are currently supported on Windows only')
+    }
+}
+
+craft DeviceManagementService___require_admin(self) {
+    make _ := self["_require_windows"]()
+    if (not self["admin_check"]()) {
+        # py-stmt: raise DeviceManagementError('This operation requires an elevated Windows session. Close OPlague and launch it explicitly with Run as administrator.')
+    }
+}
+
+craft DeviceManagementService___device(self, instance_id) {
+    if ((not isinstance(instance_id, str)) or (not instance_id["strip"]()) or (len(instance_id) > 2048)) {
+        # py-stmt: raise DeviceManagementError('Select one exact Plug-and-Play instance ID')
+    }
+    make matches := "[row for row in self.device_provider() if str(row.get('instance_id') or row.get('pnp_id') or '').casefold() == instance_id.casefold()]"
+    if (len(matches) != 1) {
+        # py-stmt: raise DeviceManagementError('The exact device instance is missing or ambiguous; refresh the inventory')
+    }
+    yield dict(matches[0])
+}
+
+craft DeviceManagementService___driver_state(self) {
+    yield _normalise_driver_state(self["driver_provider"]())
+}
+
+craft DeviceManagementService___new_plan(self, operation) {
+    make now := self["clock"]()
+    make transaction_id := uuid["uuid4"]()["hex"]
+    make confirmation := "APPLY " ++ text(secrets["token_hex"](3)["upper"]())
+    yield ManagementPlan(PLAN_SCHEMA, transaction_id, operation, target, package_reference, package_sha256, dict((before or {})), affected_devices, warnings, _utc_text(now), _utc_text((now + timedelta(PLAN_TTL_SECONDS))), confirmation)
+}
+
+craft DeviceManagementService__prepare_device_action(self, operation, instance_id) {
+    make _ := self["_require_windows"]()
+    if (not (operation in _DEVICE_ACTIONS)) {
+        # py-stmt: raise DeviceManagementError('Unsupported device operation')
+    }
+    make device := self["_device"](instance_id)
+    make device_class := str((device["get"]("class") or ""))["casefold"]()
+    if ((operation in ["device.disable", "device.restart"]) and (device_class in _CRITICAL_CLASSES)) {
+        # py-stmt: raise DeviceManagementError(f"Refusing {operation} for critical system device class {device.get('class')!r}")
+    }
+    make warnings := []
+    if (device_class in _HIGH_IMPACT_CLASSES) {
+        make _ := warnings["append"]("High-impact device class: the operation may interrupt display, network or input access.")
+    }
+    if (not device["get"]("present", true)) {
+        make _ := warnings["append"]("The selected device is currently not present; verification may require reconnection.")
+    }
+    yield self["_new_plan"](operation, instance_id, {"device": device, "device_fingerprint": _device_fingerprint(device)}, [{"instance_id": instance_id, "name": device["get"]("name"), "class": device["get"]("class")}], tuple(warnings))
+}
+
+craft DeviceManagementService___inspect_driver_package(self, inf_path) {
+    make path := Path(inf_path)["expanduser"]()
+    if (path["is_symlink"]() or (path["suffix"]["casefold"]() != ".inf") or (not path["is_file"]())) {
+        # py-stmt: raise DeviceManagementError('Select a regular, non-symlink .inf driver file')
+    }
+    make resolved := path["resolve"](true)
+    make report := inspect_package(resolved)
+    make metadata := report["get"]("inf_metadata", {})
+    vary catalog_name := ""
+    if isinstance(metadata, dict) {
+        change catalog_name := str((metadata["get"]("catalogfile") or metadata["get"]("catalogfile.nt") or ""))["strip"]()["strip"]("\"")
+    }
+    if ((not catalog_name) or (Path(catalog_name)["name"] != catalog_name) or ("/" in catalog_name) or ("\\" in catalog_name) or (catalog_name in [".", ".."]) or any("(ord(character) < 32 for character in catalog_name)")) {
+        # py-stmt: raise DeviceManagementError('INF does not declare a simple, package-local CatalogFile')
+    }
+    make catalog_path := (resolved["parent"] / catalog_name)
+    if (catalog_path["is_symlink"]() or (not catalog_path["is_file"]())) {
+        # py-stmt: raise DeviceManagementError('The INF catalog file is missing or is not a regular file')
+    }
+    make signature := self["signature_checker"]([catalog_path])
+    make rows := pick(isinstance(signature, dict), signature["get"]("results", []), [])
+    if ((len(rows) != 1) or (rows[0]["get"]("status") != "Valid")) {
+        make status := pick(rows, rows[0]["get"]("status", "Unknown"), "Unknown")
+        # py-stmt: raise DeviceManagementError(f'Driver catalog signature is not valid (Windows trust status: {status})')
+    }
+    make evidence := parse_inf_document(resolved["read_text"]("utf-8-sig", "replace"))
+    make device_ids := evidence["get"]("device_ids", [])
+    if ((not isinstance(device_ids, list)) or (not device_ids)) {
+        # py-stmt: raise DeviceManagementError('INF contains no directly parseable model Hardware/Compatible IDs')
+    }
+    # py-assign: package_digest, file_count, total_bytes = _hash_package_tree(resolved.parent)
+    vary _tmp_assign := _hash_package_tree(resolved["parent"])
+    make package_digest := _tmp_assign[0]
+    make file_count := _tmp_assign[1]
+    make total_bytes := _tmp_assign[2]
+    yield {"path": str(resolved), "root": str(resolved["parent"]), "sha256": package_digest, "file_count": file_count, "total_bytes": total_bytes, "catalog_path": str(catalog_path), "catalog_sha256": _hash_file(catalog_path), "inf_sha256": str((report["get"]("sha256") or "")), "device_ids": "[str(item) for item in device_ids]", "metadata": pick(isinstance(metadata, dict), dict(metadata), {})}
+}
+
+craft DeviceManagementService__prepare_driver_stage(self, inf_path) {
+    make _ := self["_require_windows"]()
+    make package := self["_inspect_driver_package"](inf_path)
+    yield self["_new_plan"]("driver.stage", package["path"], package["sha256"], {"package": package, "driver_names_before": "[row.get('published_name') for row in self._driver_state()['drivers']]"}, ["This stages the signed package in Driver Store but does not bind it to a device.", "No package payload is executed by OPlague."])
+}
+
+craft DeviceManagementService__prepare_driver_install(self, inf_path) {
+    make _ := self["_require_windows"]()
+    make package := self["_inspect_driver_package"](inf_path)
+    make wanted_ids := "{value.casefold() for value in package['device_ids']}"
+    make candidates := []
+    each device in self["device_provider"]() {
+        make device_ids := (device["get"]("hardware_ids", []) + device["get"]("compatible_ids", []))
+        if any("(str(value).casefold() in wanted_ids for value in device_ids)") {
+            make _ := candidates["append"](dict(device))
+        }
+    }
+    if (len(candidates) != 1) {
+        # py-stmt: raise DeviceManagementError(f'Install/update requires exactly one evidence-matched device. Found {len(candidates)} candidates; stage the package or narrow the INF first.')
+    }
+    make device := candidates[0]
+    if (str((device["get"]("class") or ""))["casefold"]() in _CRITICAL_CLASSES) {
+        # py-stmt: raise DeviceManagementError('Driver update is blocked for a critical system device class')
+    }
+    make state := self["_driver_state"]()
+    make device_id := str((device["get"]("instance_id") or device["get"]("pnp_id") or ""))
+    make bindings := "[row for row in state['bindings'] if str(row.get('device_id') or '').casefold() == device_id.casefold()]"
+    if ((len(bindings) != 1) or (not _OEM_INF["fullmatch"](str((bindings[0]["get"]("inf_name") or ""))))) {
+        # py-stmt: raise DeviceManagementError('A verified previous OEM driver package is required before an update can be planned')
+    }
+    make old_inf := str(bindings[0]["inf_name"])
+    make old_package := next("(row for row in state['drivers'] if str(row.get('published_name') or '').casefold() == old_inf.casefold())", nothing)
+    if ((not old_package) or old_package["get"]("boot_critical")) {
+        # py-stmt: raise DeviceManagementError('The current driver is missing from Driver Store or is boot-critical')
+    }
+    yield self["_new_plan"]("driver.install", device_id, package["path"], package["sha256"], {"device": device, "device_fingerprint": _device_fingerprint(device), "binding": bindings[0], "old_inf": old_inf, "old_package": old_package, "package": package}, [{"instance_id": device_id, "name": device["get"]("name"), "class": device["get"]("class"), "current_inf": old_inf}], ["Windows PnPUtil may update any device for which Windows ranks this package as a better match.", "The current driver package will be exported before installation.", "Automatic rollback is attempted only if the new package is used by this exact target alone."])
+}
+
+craft DeviceManagementService__prepare_driver_removal(self, published_name) {
+    make _ := self["_require_windows"]()
+    if ((not isinstance(published_name, str)) or (not _OEM_INF["fullmatch"](published_name))) {
+        # py-stmt: raise DeviceManagementError('Select one exact Driver Store name such as oem42.inf')
+    }
+    make state := self["_driver_state"]()
+    make package := next("(row for row in state['drivers'] if str(row.get('published_name') or '').casefold() == published_name.casefold())", nothing)
+    if (package == nothing) {
+        # py-stmt: raise DeviceManagementError('The selected third-party driver package is not present')
+    }
+    if package["get"]("boot_critical") {
+        # py-stmt: raise DeviceManagementError('Boot-critical driver packages cannot be removed by OPlague')
+    }
+    make users := "[row for row in state['bindings'] if str(row.get('inf_name') or '').casefold() == published_name.casefold()]"
+    if users {
+        # py-stmt: raise DeviceManagementError(f'Driver package is still bound to {len(users)} device(s); OPlague will not force-uninstall or delete an in-use package.')
+    }
+    yield self["_new_plan"]("driver.remove", published_name, {"package": package, "users": []}, ["OPlague exports and verifies a local backup before removing this unused package.", "PnPUtil is called without /uninstall or /force."])
+}
+
+craft DeviceManagementService___guard_request(self, plan) {
+    make guard := (self["guard"] or _load_native_guard())
+    make package := pick((plan["operation"] in ["driver.stage", "driver.install"]), plan["package_reference"], plan["package_reference"])
+    make _ := guard(plan["operation"], plan["target_instance_id"], package)
+}
+
+craft DeviceManagementService___run_pnputil(self, arguments) {
+    make _ := self["_require_windows"]()
+    make completed := self["runner"]([self["pnputil_path"], arguments], true, true, "utf-8", "replace", 300, false, false)
+    make stdout := (completed["stdout"] or "")[slice_range(0, MAX_COMMAND_OUTPUT)]
+    make stderr := (completed["stderr"] or "")[slice_range(0, MAX_COMMAND_OUTPUT)]
+    if completed["returncode"] {
+        make detail := (stderr["strip"]() or stdout["strip"]() or "PnPUtil exited with code " ++ text(completed["returncode"]))
+        # py-stmt: raise DeviceManagementError(detail)
+    }
+    yield {"exit_code": completed["returncode"], "stdout": stdout, "stderr": stderr}
+}
+
+craft DeviceManagementService___ensure_package_unchanged(self, plan) {
+    make package := plan["before"]["get"]("package")
+    if (not isinstance(package, dict)) {
+        # py-stmt: raise DeviceManagementError('The plan has no verified package manifest')
+    }
+    # py-assign: digest, file_count, total_bytes = _hash_package_tree(Path(plan.package_reference).parent)
+    vary _tmp_assign := _hash_package_tree(Path(plan["package_reference"])["parent"])
+    make digest := _tmp_assign[0]
+    make file_count := _tmp_assign[1]
+    make total_bytes := _tmp_assign[2]
+    if ((digest != plan["package_sha256"]) or (digest != package["get"]("sha256")) or (file_count != package["get"]("file_count")) or (total_bytes != package["get"]("total_bytes"))) {
+        # py-stmt: raise DeviceManagementError('Driver package changed after the plan was prepared')
+    }
+}
+
+craft DeviceManagementService___backup_driver(self, published_name, transaction_id) {
+    if (not _OEM_INF["fullmatch"](published_name)) {
+        # py-stmt: raise DeviceManagementError('Backup target is not a published third-party INF name')
+    }
+    make destination := ((self["state_dir"] / transaction_id) / "driver-backup")
+    if (destination["exists"]() and destination["is_symlink"]()) {
+        # py-stmt: raise DeviceManagementError('Transaction backup path must not be a symbolic link')
+    }
+    make _ := destination["mkdir"](true, true)
+    make _ := self["_run_pnputil"](["/export-driver", published_name, str(destination)])
+    make inf_files := list(destination["rglob"]("*.inf"))
+    if ((not inf_files) or any("(path.is_symlink() for path in inf_files)")) {
+        # py-stmt: raise DeviceManagementError('Driver export completed without a verifiable INF backup')
+    }
+    # py-assign: _digest, file_count, total_bytes = _hash_package_tree(destination)
+    vary _tmp_assign := _hash_package_tree(destination)
+    make _digest := _tmp_assign[0]
+    make file_count := _tmp_assign[1]
+    make total_bytes := _tmp_assign[2]
+    if ((file_count < 1) or (total_bytes < 1)) {
+        # py-stmt: raise DeviceManagementError('Driver export is empty and cannot be used for recovery')
+    }
+    yield destination
+}
+
+craft DeviceManagementService___load_audit_history(self) {
+    make journal := (self["state_dir"] / "transactions.jsonl")
+    if (self["state_dir"]["is_symlink"]() or journal["is_symlink"]() or (not journal["is_file"]())) {
+        yield nothing
+    }
+    if (journal["stat"]()["st_size"] > ((16 * 1024) * 1024)) {
+        yield nothing
+    }
+    # py-try
+    make lines := journal["read_text"]("utf-8")["splitlines"]()
+    # py-except (OSError, UnicodeError)
+    yield nothing
+    each line in lines[slice_range((-4000), nothing)] {
+        # py-try
+        make record := json["loads"](line)
+        # py-except json.JSONDecodeError
+        continue
+        if (not isinstance(record, dict)) {
+            continue
+        }
+        make transaction_id := record["get"]("transaction_id")
+        if ((record["get"]("schema") == RESULT_SCHEMA) and isinstance(transaction_id, str) and re["fullmatch"]("[0-9a-f]{32}", transaction_id)) {
+            # py-assign: self._transactions[transaction_id] = record
+            vary _tmp_assign := record
+        }
+    }
+}
+
+craft DeviceManagementService__recent_transactions(self, limit) {
+    if (isinstance(limit, bool) or (not isinstance(limit, int)) or (not ((1 <= limit) and (limit <= 500)))) {
+        # py-stmt: raise ValueError('limit must be an integer in 1..500')
+    }
+    yield list(self["_transactions"]["values"]())[slice_range((-limit), nothing)]
+}
+
+craft DeviceManagementService___driver_store_package_matches(self, driver_state, published_name, package) {
+    make rows := "[row for row in driver_state['drivers'] if str(row.get('published_name') or '').casefold() == published_name.casefold()]"
+    if (len(rows) != 1) {
+        yield false
+    }
+    make inf_path := Path(str((rows[0]["get"]("original_file_name") or "")))
+    if (inf_path["is_symlink"]() or (not inf_path["is_file"]())) {
+        yield false
+    }
+    if (_hash_file(inf_path) != package["get"]("inf_sha256")) {
+        yield false
+    }
+    make metadata := package["get"]("metadata")
+    if (not isinstance(metadata, dict)) {
+        yield false
+    }
+    make catalog_name := str((metadata["get"]("catalogfile") or metadata["get"]("catalogfile.nt") or ""))["strip"]()["strip"]("\"")
+    if ((not catalog_name) or (Path(catalog_name)["name"] != catalog_name) or ("/" in catalog_name) or ("\\" in catalog_name)) {
+        yield false
+    }
+    make catalog_path := (inf_path["parent"] / catalog_name)
+    if (catalog_path["is_symlink"]() or (not catalog_path["is_file"]())) {
+        yield false
+    }
+    yield (_hash_file(catalog_path) == package["get"]("catalog_sha256"))
+}
+
+craft DeviceManagementService___verified_backup_inf(self, backup_root) {
+    make inf_files := "[path for path in backup_root.rglob('*.inf') if path.is_file() and (not path.is_symlink())]"
+    if (len(inf_files) != 1) {
+        # py-stmt: raise DeviceManagementError('The exported driver must contain exactly one regular INF to support verified recovery')
+    }
+    make backup_package := self["_inspect_driver_package"](inf_files[0])
+    yield [inf_files[0], backup_package]
+}
+
+craft DeviceManagementService___append_audit(self, record) {
+    make _ := self["state_dir"]["mkdir"](true, true)
+    if self["state_dir"]["is_symlink"]() {
+        # py-stmt: raise DeviceManagementError('Transaction state directory must not be a symbolic link')
+    }
+    if (not self["state_dir"]["is_absolute"]()) {
+        # py-stmt: raise DeviceManagementError('Transaction state directory must be absolute')
+    }
+    make journal := (self["state_dir"] / "transactions.jsonl")
+    if journal["is_symlink"]() {
+        # py-stmt: raise DeviceManagementError('Transaction journal must not be a symbolic link')
+    }
+    make encoded := (json["dumps"](record, false, true, [",", ":"], false) + "\n")
+    # py-with: journal.open('a', encoding='utf-8', newline='\n')
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+}
+
+craft DeviceManagementService__apply_plan(self, plan, confirmation) {
+    if ((not isinstance(plan, ManagementPlan)) or (plan["schema"] != PLAN_SCHEMA)) {
+        # py-stmt: raise DeviceManagementError('Unsupported or malformed management plan')
+    }
+    if (plan["transaction_id"] in self["_consumed_plans"]) {
+        # py-stmt: raise DeviceManagementError('This plan has already been consumed')
+    }
+    make now := self["clock"]()
+    make expires := datetime["fromisoformat"](plan["expires_utc"]["replace"]("Z", "+00:00"))
+    if (now > expires) {
+        # py-stmt: raise DeviceManagementError('The plan expired; refresh evidence and prepare a new plan')
+    }
+    if ((not isinstance(confirmation, str)) or (not secrets["compare_digest"](confirmation["strip"](), plan["confirmation"]))) {
+        # py-stmt: raise DeviceManagementError('Typed confirmation did not match; no system change was made')
+    }
+    make _ := self["_require_admin"]()
+    make _ := self["_guard_request"](plan)
+    make pending := {"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": "applying", "target_instance_id": plan["target_instance_id"], "package_reference": plan["package_reference"], "package_sha256": plan["package_sha256"], "created_utc": plan["created_utc"], "started_utc": _utc_text(now)}
+    make _ := self["_append_audit"](pending)
+    make _ := self["_consumed_plans"]["add"](plan["transaction_id"])
+    # py-try
+    if (plan["operation"] in _DEVICE_ACTIONS) {
+        vary record := self["_apply_device_plan"](plan)
+    } else {
+        if (plan["operation"] == "driver.stage") {
+            vary record := self["_apply_driver_stage_plan"](plan)
+        } else {
+            if (plan["operation"] == "driver.install") {
+                vary record := self["_apply_driver_install_plan"](plan)
+            } else {
+                if (plan["operation"] == "driver.remove") {
+                    vary record := self["_apply_driver_removal_plan"](plan)
+                } else {
+                    # py-stmt: raise DeviceManagementError('Unsupported management operation')
+                }
+            }
+        }
+    }
+    # py-except Exception
+    make failed := {"status": "failed_or_interrupted", "error": str(error)[slice_range(0, 2048)], "recovery_note": "Re-query device and Driver Store state before retrying; OS-side effects may be unknown.", "completed_utc": _utc_text(self["clock"]())}
+    # py-assign: self._transactions[plan.transaction_id] = failed
+    vary _tmp_assign := failed
+    make _ := self["_append_audit"](failed)
+    # py-stmt: raise
+    # py-assign: self._transactions[plan.transaction_id] = record
+    vary _tmp_assign := record
+    make _ := self["_append_audit"](record)
+    yield record
+}
+
+craft DeviceManagementService___apply_device_plan(self, plan) {
+    make before := self["_device"](plan["target_instance_id"])
+    if (_device_fingerprint(before) != plan["before"]["get"]("device_fingerprint")) {
+        # py-stmt: raise DeviceManagementError('Device state changed after planning; prepare a fresh transaction')
+    }
+    make operation := _DEVICE_ACTIONS[plan["operation"]]
+    make command := self["_run_pnputil"]([operation, plan["target_instance_id"]])
+    make after := self["_device"](plan["target_instance_id"])
+    make problem := after["get"]("problem_code")
+    make disabled := ((problem == 22) or (str((after["get"]("status") or ""))["casefold"]() == "disabled"))
+    if (plan["operation"] == "device.disable") {
+        vary verified := disabled
+    } else {
+        if (plan["operation"] == "device.enable") {
+            vary verified := ((not disabled) and (problem in [nothing, 0]))
+        } else {
+            vary verified := (bool(after["get"]("present", true)) and (problem in [nothing, 0]))
+        }
+    }
+    make inverse := {"device.enable": "device.disable", "device.disable": "device.enable"}["get"](plan["operation"])
+    make record := {"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": pick(verified, "completed", "verification_required"), "target_instance_id": plan["target_instance_id"], "before": before, "after": after, "command": [operation, plan["target_instance_id"]], "command_result": command, "verified": verified, "rollback_operation": inverse, "recovery_note": pick(inverse, "A state inverse is available for enable/disable. Restart has no inverse operation.", "Restart is not reversible; inspect the device state manually if it remains unhealthy."), "created_utc": plan["created_utc"], "completed_utc": _utc_text(self["clock"]())}
+    yield record
+}
+
+craft DeviceManagementService___apply_driver_stage_plan(self, plan) {
+    make _ := self["_ensure_package_unchanged"](plan)
+    make before := self["_driver_state"]()
+    make command := self["_run_pnputil"](["/add-driver", plan["package_reference"]])
+    make after := self["_driver_state"]()
+    make existing := "{str(row.get('published_name') or '').casefold() for row in before['drivers']}"
+    make added := "[str(row.get('published_name') or '') for row in after['drivers'] if str(row.get('published_name') or '').casefold() not in existing]"
+    make package := plan["before"]["get"]("package", {})
+    make matching := "[str(row.get('published_name') or '') for row in after['drivers'] if self._driver_store_package_matches(after, str(row.get('published_name') or ''), package)]"
+    make verified := (len(matching) == 1)
+    yield {"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": pick(verified, "staged", "verification_required"), "package_path": plan["package_reference"], "package_sha256": plan["package_sha256"], "published_names_added": added, "published_names_matching_package": matching, "command": ["/add-driver", plan["package_reference"]], "command_result": command, "verified": verified, "rollback_note": "A newly staged package may be deleted only after confirming it is unused by every device.", "created_utc": plan["created_utc"], "completed_utc": _utc_text(self["clock"]())}
+}
+
+craft DeviceManagementService___apply_driver_install_plan(self, plan) {
+    make _ := self["_ensure_package_unchanged"](plan)
+    make device := self["_device"](plan["target_instance_id"])
+    if (_device_fingerprint(device) != plan["before"]["get"]("device_fingerprint")) {
+        # py-stmt: raise DeviceManagementError('Target device changed after planning; prepare a fresh transaction')
+    }
+    make before_state := self["_driver_state"]()
+    make old_inf := str((plan["before"]["get"]("old_inf") or ""))
+    make binding := next("(row for row in before_state['bindings'] if str(row.get('device_id') or '').casefold() == plan.target_instance_id.casefold())", nothing)
+    if ((not binding) or (str((binding["get"]("inf_name") or ""))["casefold"]() != old_inf["casefold"]())) {
+        # py-stmt: raise DeviceManagementError('Current driver binding changed after planning')
+    }
+    make backup := self["_backup_driver"](old_inf, plan["transaction_id"])
+    # py-assign: backup_sha256, backup_file_count, backup_total_bytes = _hash_package_tree(backup)
+    vary _tmp_assign := _hash_package_tree(backup)
+    make backup_sha256 := _tmp_assign[0]
+    make backup_file_count := _tmp_assign[1]
+    make backup_total_bytes := _tmp_assign[2]
+    # py-assign: backup_inf, backup_package = self._verified_backup_inf(backup)
+    change _tmp_assign := self["_verified_backup_inf"](backup)
+    make backup_inf := _tmp_assign[0]
+    make backup_package := _tmp_assign[1]
+    make _ := self["_append_audit"]({"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": "backup_created", "target_instance_id": plan["target_instance_id"], "old_inf": old_inf, "backup_directory": str(backup), "backup_inf_path": str(backup_inf), "backup_sha256": backup_sha256, "backup_file_count": backup_file_count, "backup_total_bytes": backup_total_bytes, "backup_inf_sha256": backup_package["inf_sha256"], "backup_catalog_sha256": backup_package["catalog_sha256"], "created_utc": plan["created_utc"]})
+    make _ := self["_ensure_package_unchanged"](plan)
+    make command := self["_run_pnputil"](["/add-driver", plan["package_reference"], "/install"])
+    make after_state := self["_driver_state"]()
+    make after_binding := next("(row for row in after_state['bindings'] if str(row.get('device_id') or '').casefold() == plan.target_instance_id.casefold())", nothing)
+    make new_inf := pick(after_binding, str((after_binding["get"]("inf_name") or "")), "")
+    make changed := bool((new_inf and (new_inf["casefold"]() != old_inf["casefold"]())))
+    make store_package_verified := (changed and self["_driver_store_package_matches"](after_state, new_inf, plan["before"]["package"]))
+    make after_device := self["_device"](plan["target_instance_id"])
+    make healthy := (after_device["get"]("problem_code") in [nothing, 0])
+    make status := pick((store_package_verified and healthy), "installed", pick(changed, "verification_required", "staged_not_selected_by_windows_rank"))
+    make record := {"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": status, "target_instance_id": plan["target_instance_id"], "old_inf": old_inf, "new_inf": new_inf, "before_binding": binding, "after_binding": after_binding, "after_device": after_device, "backup_directory": str(backup), "backup_inf_path": str(backup_inf), "backup_sha256": backup_sha256, "backup_inf_sha256": backup_package["inf_sha256"], "backup_catalog_sha256": backup_package["catalog_sha256"], "backup_file_count": backup_file_count, "backup_total_bytes": backup_total_bytes, "package_path": plan["package_reference"], "package_sha256": plan["package_sha256"], "command": ["/add-driver", plan["package_reference"], "/install"], "command_result": command, "driver_store_package_verified": store_package_verified, "verified": (store_package_verified and healthy), "rollback_available": store_package_verified, "rollback_note": "Rollback is allowed only while this new package is bound to this one target device.", "created_utc": plan["created_utc"], "completed_utc": _utc_text(self["clock"]())}
+    yield record
+}
+
+craft DeviceManagementService___apply_driver_removal_plan(self, plan) {
+    make published_name := plan["package_reference"]
+    if (not _OEM_INF["fullmatch"](published_name)) {
+        # py-stmt: raise DeviceManagementError('Invalid published driver name')
+    }
+    make state := self["_driver_state"]()
+    make current := next("(row for row in state['drivers'] if str(row.get('published_name') or '').casefold() == published_name.casefold())", nothing)
+    make users := "[row for row in state['bindings'] if str(row.get('inf_name') or '').casefold() == published_name.casefold()]"
+    if ((not current) or current["get"]("boot_critical") or users) {
+        # py-stmt: raise DeviceManagementError('Package is missing, boot-critical or now in use; removal cancelled')
+    }
+    make backup := self["_backup_driver"](published_name, plan["transaction_id"])
+    # py-assign: backup_sha256, backup_file_count, backup_total_bytes = _hash_package_tree(backup)
+    vary _tmp_assign := _hash_package_tree(backup)
+    make backup_sha256 := _tmp_assign[0]
+    make backup_file_count := _tmp_assign[1]
+    make backup_total_bytes := _tmp_assign[2]
+    # py-assign: backup_inf, backup_package = self._verified_backup_inf(backup)
+    change _tmp_assign := self["_verified_backup_inf"](backup)
+    make backup_inf := _tmp_assign[0]
+    make backup_package := _tmp_assign[1]
+    make _ := self["_append_audit"]({"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": "backup_created", "package_reference": published_name, "backup_directory": str(backup), "backup_inf_path": str(backup_inf), "backup_sha256": backup_sha256, "backup_file_count": backup_file_count, "backup_total_bytes": backup_total_bytes, "backup_inf_sha256": backup_package["inf_sha256"], "backup_catalog_sha256": backup_package["catalog_sha256"], "created_utc": plan["created_utc"]})
+    make command := self["_run_pnputil"](["/delete-driver", published_name])
+    make after := self["_driver_state"]()
+    make remains := any("(str(row.get('published_name') or '').casefold() == published_name.casefold() for row in after['drivers'])")
+    make record := {"schema": RESULT_SCHEMA, "transaction_id": plan["transaction_id"], "operation": plan["operation"], "status": pick((not remains), "removed", "verification_required"), "package": current, "backup_directory": str(backup), "backup_inf_path": str(backup_inf), "backup_sha256": backup_sha256, "backup_inf_sha256": backup_package["inf_sha256"], "backup_catalog_sha256": backup_package["catalog_sha256"], "backup_file_count": backup_file_count, "backup_total_bytes": backup_total_bytes, "command": ["/delete-driver", published_name], "command_result": command, "verified": (not remains), "rollback_note": "The exported INF can be re-staged with PnPUtil /add-driver.", "created_utc": plan["created_utc"], "completed_utc": _utc_text(self["clock"]())}
+    yield record
+}
+
+craft DeviceManagementService__prepare_device_rollback(self, transaction_id) {
+    make record := self["_transactions"]["get"](transaction_id)
+    if ((not record) or (not (record["get"]("operation") in ["device.enable", "device.disable"]))) {
+        # py-stmt: raise DeviceManagementError('No reversible device-state transaction is available')
+    }
+    make inverse := record["get"]("rollback_operation")
+    if (not (inverse in _DEVICE_ACTIONS)) {
+        # py-stmt: raise DeviceManagementError('This device operation has no automatic inverse')
+    }
+    yield self["prepare_device_action"](inverse, str(record["target_instance_id"]))
+}
+
+craft DeviceManagementService__rollback_driver_install(self, transaction_id, confirmation) {
+    make record := self["_transactions"]["get"](transaction_id)
+    if ((not record) or (record["get"]("operation") != "driver.install") or (not record["get"]("rollback_available"))) {
+        # py-stmt: raise DeviceManagementError('No verified, rollback-capable driver update is available in this session')
+    }
+    make expected := "ROLLBACK " ++ text(transaction_id[slice_range(0, 6)]["upper"]())
+    if ((not isinstance(confirmation, str)) or (not secrets["compare_digest"](confirmation["strip"](), expected))) {
+        # py-stmt: raise DeviceManagementError(f'Type {expected!r} to confirm this rollback')
+    }
+    make _ := self["_require_admin"]()
+    make target := str((record["get"]("target_instance_id") or ""))
+    make old_inf := str((record["get"]("old_inf") or ""))
+    make new_inf := str((record["get"]("new_inf") or ""))
+    if ((not _OEM_INF["fullmatch"](old_inf)) or (not _OEM_INF["fullmatch"](new_inf))) {
+        # py-stmt: raise DeviceManagementError('Rollback package identifiers are invalid')
+    }
+    make state := self["_driver_state"]()
+    make users := "[row for row in state['bindings'] if str(row.get('inf_name') or '').casefold() == new_inf.casefold()]"
+    if ((len(users) != 1) or (str((users[0]["get"]("device_id") or ""))["casefold"]() != target["casefold"]())) {
+        # py-stmt: raise DeviceManagementError('The updated package is shared by other devices; automatic rollback would affect them. Manual recovery is required.')
+    }
+    make expected_backup := ((self["state_dir"] / transaction_id) / "driver-backup")
+    make backup_root := Path(str((record["get"]("backup_directory") or "")))
+    if ((not backup_root["is_dir"]()) or backup_root["is_symlink"]() or (backup_root["resolve"](true) != expected_backup["resolve"](false))) {
+        # py-stmt: raise DeviceManagementError('Verified previous-driver backup is unavailable or outside this transaction')
+    }
+    # py-assign: backup_sha256, backup_file_count, backup_total_bytes = _hash_package_tree(backup_root)
+    vary _tmp_assign := _hash_package_tree(backup_root)
+    make backup_sha256 := _tmp_assign[0]
+    make backup_file_count := _tmp_assign[1]
+    make backup_total_bytes := _tmp_assign[2]
+    if ((backup_sha256 != record["get"]("backup_sha256")) or (backup_file_count != record["get"]("backup_file_count")) or (backup_total_bytes != record["get"]("backup_total_bytes"))) {
+        # py-stmt: raise DeviceManagementError('Previous-driver backup bytes changed after the transaction')
+    }
+    make backup_inf := Path(str((record["get"]("backup_inf_path") or "")))
+    if (backup_inf["is_symlink"]() or (not backup_inf["is_file"]()) or (not backup_inf["resolve"](true)["is_relative_to"](backup_root["resolve"](true)))) {
+        # py-stmt: raise DeviceManagementError('Previous-driver INF path is outside the verified backup')
+    }
+    make backup_package := self["_inspect_driver_package"](backup_inf)
+    if ((backup_package["get"]("inf_sha256") != record["get"]("backup_inf_sha256")) or (backup_package["get"]("catalog_sha256") != record["get"]("backup_catalog_sha256"))) {
+        # py-stmt: raise DeviceManagementError('Previous-driver INF/catalog bytes changed after export')
+    }
+    make guard := (self["guard"] or _load_native_guard())
+    make _ := guard("driver.remove", "", new_inf)
+    make _ := guard("driver.stage", "", str(backup_inf))
+    make pending := {"schema": RESULT_SCHEMA, "transaction_id": uuid["uuid4"]()["hex"], "operation": "driver.rollback", "status": "applying", "target_instance_id": target, "old_inf": old_inf, "new_inf": new_inf, "backup_sha256": backup_sha256, "created_utc": _utc_text(self["clock"]())}
+    make _ := self["_append_audit"](pending)
+    # py-try
+    make _ := self["_run_pnputil"](["/delete-driver", new_inf, "/uninstall"])
+    make _ := self["_run_pnputil"](["/add-driver", str(backup_inf), "/install"])
+    make restored := self["_driver_state"]()
+    # py-except Exception
+    make failed := {"status": "rollback_failed_or_interrupted", "error": str(error)[slice_range(0, 2048)], "recovery_note": "Re-query the device binding and Driver Store before retrying. The current driver state may be between removal and restoration.", "completed_utc": _utc_text(self["clock"]())}
+    make _ := self["_append_audit"](failed)
+    # py-assign: self._transactions[pending['transaction_id']] = failed
+    change _tmp_assign := failed
+    # py-stmt: raise
+    make binding := next("(row for row in restored['bindings'] if str(row.get('device_id') or '').casefold() == target.casefold())", nothing)
+    make verified := bool((binding and (str((binding["get"]("inf_name") or ""))["casefold"]() == old_inf["casefold"]())))
+    make result := {"schema": RESULT_SCHEMA, "operation": "driver.rollback", "status": pick(verified, "rolled_back", "manual_recovery_required"), "target_instance_id": target, "old_inf": old_inf, "removed_new_inf": new_inf, "restored_binding": binding, "verified": verified, "created_utc": _utc_text(self["clock"]()), "completed_utc": _utc_text(self["clock"]())}
+    make _ := self["_append_audit"](result)
+    yield result
+}
+
+make __all__ := ["PLAN_SCHEMA", "RESULT_SCHEMA", "ManagementPlan", "DeviceManagementError", "DeviceManagementService", "query_windows_driver_state"]

@@ -1,0 +1,33 @@
+# Converted from Python: integrated/Reaper/tests/test_ui_materials.py
+# Target language: Reaper (.rpr)
+
+# py-import: from reaper.ui_materials import BUTTON_HEIGHT, PANEL_INSET, gradient_colors, mix_color
+craft test_gradient_has_inclusive_endpoints_and_stable_interpolation() {
+    # py-stmt: assert gradient_colors('#000000', '#FFFFFF', 3) == ('#000000', '#808080', '#FFFFFF')
+    # py-stmt: assert gradient_colors('#FF0000', '#0000FF', 2) == ('#FF0000', '#0000FF')
+}
+
+craft test_gradient_rejects_invalid_step_counts() {
+    each value in [true, 0, 1, 257, 2.5, "4"] {
+        # py-try
+        make _ := gradient_colors("#000000", "#FFFFFF", value)
+        # py-except ValueError
+        # pass
+    }
+}
+
+craft test_color_blending_is_bounded_and_validated() {
+    # py-stmt: assert mix_color('#000000', '#FFFFFF', 0.25) == '#404040'
+    # py-stmt: assert mix_color('#112233', '#112233', 0.7) == '#112233'
+    each _item in [["black", "#FFFFFF", 0.5], ["#000000", "white", 0.5], ["#000000", "#FFFFFF", (-0.1)], ["#000000", "#FFFFFF", 1.1], ["#000000", "#FFFFFF", true]] {
+        # py-try
+        make _ := mix_color(first, second, amount)
+        # py-except ValueError
+        # pass
+    }
+}
+
+craft test_hardware_control_geometry_meets_minimum_target_policy() {
+    # py-stmt: assert BUTTON_HEIGHT >= 44
+    # py-stmt: assert PANEL_INSET >= 7
+}

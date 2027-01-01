@@ -1,0 +1,39 @@
+# Audio playback policy. The platform host owns the real-time device callback.
+
+export craft resolve_audio_plan(media, preferences, host) {
+    when media["has_audio"] != true {
+        yield ["NOT_APPLICABLE", {"schema": "noi.audio-plan.v2", "reason": "source has no audio stream"}]
+    }
+
+    vary output_state := "unverified"
+    when host["audio_output_ready"] == true {
+        change output_state := "ready"
+    }
+    when host["audio_output_ready"] == false {
+        change output_state := "unavailable"
+    }
+
+    vary clock_master := "audio"
+    when preferences["sync_master"] == "video" {
+        change clock_master := "video"
+    }
+
+    yield ["READY", {
+        "schema": "noi.audio-plan.v2",
+        "output_state": output_state,
+        "clock_master": clock_master,
+        "sample_rate": media["sample_rate"],
+        "channels": media["channels"],
+        "block_frames": 256,
+        "maximum_block_frames": 2048,
+        "callback_policy": [
+            "no_heap_allocation",
+            "no_blocking_wait",
+            "no_ui_or_render_lock",
+            "bounded_pcm_submission",
+            "underrun_is_reported_not_hidden"
+        ],
+        "drift_correction": "bounded_resampling_or_timestamp_reconciliation",
+        "audio_drop_policy": "preserve_audio_and_report_video_backpressure"
+    }]
+}

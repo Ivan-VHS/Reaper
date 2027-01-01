@@ -1,0 +1,246 @@
+# Converted from JavaScript Module: scripts/sync-vyunenko-docs.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+
+make token := process.env.IVAN_VHS_SYNC_TOKEN
+# mjs: if (!token) throw new Error('IVAN_VHS_SYNC_TOKEN is required for cross-repository contents:write and pull_requests:write access.');
+
+make apiRoot := 'https://api.github.com'
+make sourceRepo := process.env.KASKAD_REPOSITORY || 'Ivan-VHS/Kaskad'
+make manifestPath := 'docs/VYUNENKO_ECOSYSTEM_SYNC.v1.json'
+make markerStart := '<!-- vyunenko-k3-reference:start -->'
+make markerEnd := '<!-- vyunenko-k3-reference:end -->'
+make theoryUrl := 'https://github.com/' + sourceRepo + '/blob/main/docs/VYUNENKO_THEORY.md'
+make proofUrl := 'https://github.com/' + sourceRepo + '/blob/main/docs/K3_CRT_IDEMPOTENTS_AND_INFINITE_CASCADES.md'
+make k3NtUrl := 'https://github.com/' + sourceRepo + '/blob/main/docs/K3_NEGATIVE_TENDENCIES_AND_DEFECT_CASCADE.md'
+make styleUrl := 'https://github.com/Ivan-VHS/Kaskad/blob/main/docs/JADE_ATLAS_STYLE.md'
+
+craft request(method, path, payload) {
+  make response := await fetch(apiRoot + path, {
+    # mjs: method,
+    # mjs: headers: {
+      # mjs: Authorization: 'Bearer ' + token,
+      # mjs: Accept: 'application/vnd.github+json',
+      # mjs: 'X-GitHub-Api-Version': '2022-11-28',
+      # mjs: 'Content-Type': 'application/json',
+      # mjs: 'User-Agent': 'Ivan-VHS-Vyunenko-Documentation-Sync'
+    # mjs: },
+    # mjs: body: payload === undefined ? undefined : JSON.stringify(payload)
+  # mjs: });
+  make raw := await response.text()
+  vary data := nothing
+  # mjs: if (raw) {
+    # mjs: try { data = JSON.parse(raw); }
+    # mjs: catch { data = raw; }
+  }
+  # mjs: if (!response.ok) {
+    make error := new Error(method + ' ' + path + ' returned ' + response.status + ': ' + raw.slice(0, 1200))
+    # mjs: error.status = response.status;
+    # mjs: throw error;
+  }
+  yield data
+}
+
+craft getOptional(path) {
+  # mjs: try { return await request('GET', path); }
+  # mjs: catch (error) {
+    # mjs: if (error.status === 404) return null;
+    # mjs: throw error;
+  }
+}
+
+craft apiRepo(repo, endpoint) {
+  yield '/repos/' + repo + endpoint
+}
+
+craft encodePath(path) {
+  yield path.split('/').map(encodeURIComponent).join('/')
+}
+
+craft readTextFile(repo, path, ref) {
+  make url := apiRepo(repo, '/contents/' + encodePath(path)) + '?ref=' + encodeURIComponent(ref)
+  make result := await getOptional(url)
+  # mjs: if (!result) return null;
+  # mjs: if (result.type !== 'file' || result.encoding !== 'base64' || typeof result.content !== 'string') {
+    # mjs: throw new Error('Unsupported contents response for ' + repo + ':' + path);
+  }
+  yield {
+    # mjs: sha: result.sha,
+    # mjs: content: Buffer.from(result.content.replace(/\n/g, ''), 'base64').toString('utf8')
+  }
+}
+
+craft writeTextFile(repo, path, branchName, current, content, message) {
+  make payload := {
+    # mjs: message,
+    # mjs: content: Buffer.from(content, 'utf8').toString('base64'),
+    # mjs: branch: branchName
+  }
+  # mjs: if (current && current.sha) payload.sha = current.sha;
+  # mjs: await request('PUT', apiRepo(repo, '/contents/' + encodePath(path)), payload);
+}
+
+craft localizedSection(path, version) {
+  make releaseLink := '[' + version + '](' + theoryUrl + ')'
+  make proofLink := '[CRT and infinite-cascade proof](' + proofUrl + ')'
+  make k3NtLink := '[K3-NT defect-cascade model](' + k3NtUrl + ')'
+  make localLink := '[local research note](docs/VYUNENKO_K3_RESEARCH_REFERENCE.md)'
+  make lead := 'The ' + releaseLink + ' retains the compatible radix-1000 completion, CRT idempotents and unique infinite positional expansions, and adds K3-NT: a mathematical research model for invariant violations, normalized defect load, dependency clusters, directed propagation and twenty threshold-based levels. Zero remains an integer equal only to zero; a zero group may occur in a nonzero cascade. '
+  make tail := 'This is a documentation-only mathematical reference; K3-NT uses metaphorical labels, not medical or epidemiological claims. It does not add a runtime/build dependency or change local implementation, APIs, schemas, data formats, hardware behavior or licensing. See ' + proofLink + ', ' + k3NtLink + ' and the ' + localLink + '.'
+  make lang := path === 'README.uk.md' ? 'uk' : path === 'README.ru.md' ? 'ru' : path === 'README.zh-CN.md' ? 'zh' : 'en'
+  # mjs: if (lang === 'uk') return '## Пов’язане математичне дослідження\n\n' + releaseLink + ' зберігає сумісне поповнення з основою 1000, CRT-ідемпотенти та нескінченні позиційні записи, а також додає K3-NT — модель порушень інваріантів, навантаження дефектів, кластерів залежностей, спрямованого поширення та двадцяти порогових рівнів. Нуль є цілим числом і дорівнює лише нулю; нульова група може входити до ненульового каскаду. Це документаційне математичне посилання, а не медична чи епідеміологічна модель; воно не змінює реалізацію або runtime/build-залежності. Див. ' + proofLink + ', ' + k3NtLink + ' та ' + localLink + '.';
+  # mjs: if (lang === 'ru') return '## Связанное математическое исследование\n\n' + releaseLink + ' сохраняет совместимое пополнение с основанием 1000, CRT-идемпотенты и бесконечные позиционные записи, а также добавляет K3-NT — модель нарушений инвариантов, нагрузки дефектов, кластеров зависимостей, направленного распространения и двадцати пороговых уровней. Ноль является целым числом и равен только нулю; нулевая группа может входить в ненулевой каскад. Это документационная математическая модель, а не медицинская или эпидемиологическая модель; она не меняет реализацию или runtime/build-зависимости. См. ' + proofLink + ', ' + k3NtLink + ' и ' + localLink + '.';
+  # mjs: if (lang === 'zh') return '## 相关数学研究\n\n' + releaseLink + ' 保留基数 1000 的兼容完备化、CRT 幂等元和无限位置展开，并增加 K3-NT：用于描述不变量违反、缺陷负荷、依赖簇、有向传播及二十个阈值等级的数学研究模型。零是整数且只等于零；零系数组可以出现在非零级联中。这是文档层面的数学模型，不是医学或流行病学模型；不会增加运行时/构建依赖，也不会改变本仓库实现。参见' + proofLink + '、' + k3NtLink + '和' + localLink + '。';
+  yield '## Related mathematical research\n\n' + lead + tail
+}
+
+craft replaceSection(content, path, version, repo) {
+  make block := markerStart + '\n' + localizedSection(path, version) + '\n' + markerEnd
+  make start := content.indexOf(markerStart)
+  # mjs: if (start >= 0) {
+    make end := content.indexOf(markerEnd, start)
+    # mjs: if (end < 0) throw new Error('Unclosed K3 sync marker in ' + repo + ':' + path);
+    yield content.slice(0, start) + block + content.slice(end + markerEnd.length)
+  }
+  make headings := [
+    # mjs: '## Related mathematical research',
+    # mjs: '## Пов’язане математичне дослідження',
+    # mjs: '## Пов\'язане математичне дослідження',
+    # mjs: '## Связанное математическое исследование',
+    # mjs: '## 相关数学研究'
+  # mjs: ];
+  vary oldStart := -1
+  # mjs: for (const heading of headings) {
+    make found := content.indexOf(heading)
+    # mjs: if (found >= 0 && (oldStart < 0 || found < oldStart)) oldStart = found;
+  }
+  # mjs: if (oldStart >= 0) {
+    make nextHeading := content.indexOf('\n## ', oldStart + 4)
+    make end := nextHeading >= 0 ? nextHeading : content.length
+    yield content.slice(0, oldStart) + block + content.slice(end)
+  }
+  yield content.trimEnd() + '\n\n' + block + '\n'
+}
+
+craft researchNote(repo, version) {
+  yield '# Vyunenko Theory K3 ' + version + ' — external mathematical reference\n\n' +
+    # mjs: '> This note is documentation-only. It does not declare a product integration or implementation.\n\n' +
+    # mjs: 'The [canonical theory](' + theoryUrl + '), its [CRT / infinite-cascade proof](' + proofUrl + ') and the [K3-NT defect-cascade model](' + k3NtUrl + ') cover radix-1000 arithmetic, invariant violations, normalized defect load, dependency clusters, directed propagation and twenty threshold-based levels. Zero is an integer equal only to zero, and an isolated zero group may belong to a nonzero cascade. K3-NT is a mathematical research model, not an epidemiological claim.\n\n' +
+    # mjs: '## Relationship to ' + repo + '\n\n' +
+    # mjs: 'This is an external mathematical reference only. It does not import Kaskad source code, add a runtime/build dependency, change a local API/ABI/schema, alter product behavior or transfer licensing rights. Any future implementation-level adoption requires a separate versioned contract, tests and an explicit compatibility decision in the owning repository.\n\n' +
+    # mjs: 'See the [Psychoporter 666 documentation profile](' + styleUrl + '). Existing author credits, license terms, notices and third-party attribution remain authoritative.\n';
+}
+
+craft indexSection(version) {
+  yield '## Related mathematical research\n\n- [Vyunenko Theory K3 ' + version + ' — external research reference](VYUNENKO_K3_RESEARCH_REFERENCE.md) — CRT completion, infinite base-1000 expansions and K3-NT defect-cascade research; documentation-only, no runtime dependency.'
+}
+
+craft main() {
+  make manifestFile := await readTextFile(sourceRepo, 'docs/VYUNENKO_ECOSYSTEM_SYNC.v1.json', 'main')
+  # mjs: if (!manifestFile) throw new Error('Missing synchronization registry: ' + manifestPath);
+  make manifest := JSON.parse(manifestFile.content)
+  make version := manifest.theory.version
+  make branchName := 'automation/vyunenko-k3-sync-' + version.replace(/[^0-9A-Za-z-]/g, '-')
+  make results := []
+
+  craft ensurePullRequest(repo, base, branchExists) {
+    make owner := repo.split('/')[0]
+    make query := '/pulls?state=all&head=' + encodeURIComponent(owner + ':' + branchName) + '&base=' + encodeURIComponent(base)
+    make related := await request('GET', apiRepo(repo, query))
+    make open := related.find(item => item.state === 'open')
+    # mjs: if (open) return open;
+
+    make closedUnmerged := related.find(item => item.state === 'closed' && !item.merged_at)
+    # mjs: if (closedUnmerged) {
+      yield await request('PATCH', apiRepo(repo, '/pulls/' + closedUnmerged.number), { state: 'open' })
+    }
+
+    # mjs: if (branchExists) {
+      make comparePath := '/compare/' + encodeURIComponent(base) + '...' + encodeURIComponent(branchName)
+      make comparison := await getOptional(apiRepo(repo, comparePath))
+      # mjs: if (!comparison || ((comparison.ahead_by || 0) <= 0 && !(comparison.files || []).length)) return null;
+    # mjs: } else {
+      yield nothing
+    }
+
+    yield await request('POST', apiRepo(repo, '/pulls'), {
+      # mjs: title: '[Docs] Sync Vyunenko Theory K3 ' + version,
+      # mjs: head: branchName,
+      # mjs: base,
+      # mjs: draft: true,
+      # mjs: body: '## Automated documentation synchronization\n\nKaskad merged the canonical Vyunenko Theory K3 ' + version + ' release. This PR synchronizes localized README references, the documentation index and a local research note.\n\nThis is documentation-only: it does not import source code, add runtime dependencies, modify local APIs/schemas or transfer license rights. Existing copyright, license, NOTICE and attribution material is preserved.\n\nPlease run repository checks and review before merge. The workflow never writes directly to the target default branch.'
+    # mjs: });
+  }
+
+  # mjs: for (const entry of manifest.ecosystem_dependents || []) {
+    make repo := entry.repository
+    make repoMeta := await request('GET', apiRepo(repo, ''))
+    make base := repoMeta.default_branch
+    make baseRef := await request('GET', apiRepo(repo, '/git/ref/heads/' + base))
+    vary branchRef := await getOptional(apiRepo(repo, '/git/ref/heads/' + branchName))
+    make targetRef := branchRef ? branchName : base
+    make pending := []
+
+    # mjs: for (const path of entry.readmes || ['README.md']) {
+      make current := await readTextFile(repo, path, targetRef)
+      # mjs: if (!current) {
+        # mjs: if (path === 'README.md') throw new Error('Missing root README in ' + repo);
+        # mjs: continue;
+      }
+      make desired := replaceSection(current.content, path, version, repo)
+      # mjs: if (desired !== current.content) pending.push({ path, desired, message: 'docs: reference Vyunenko Theory K3 ' + version });
+    }
+
+    make notePath := entry.research_reference || 'docs/VYUNENKO_K3_RESEARCH_REFERENCE.md'
+    make noteCurrent := await readTextFile(repo, notePath, targetRef)
+    make noteContent := researchNote(repo, version)
+    # mjs: if (!noteCurrent || noteCurrent.content !== noteContent) {
+      # mjs: pending.push({ path: notePath, desired: noteContent, message: 'docs: add Vyunenko Theory K3 ' + version + ' research reference' });
+    }
+
+    make indexPath := entry.index || 'docs/README.md'
+    make indexCurrent := await readTextFile(repo, indexPath, targetRef)
+    # mjs: if (indexCurrent) {
+      make section := indexSection(version)
+      make hasReference := indexCurrent.content.includes('VYUNENKO_K3_RESEARCH_REFERENCE.md')
+      make desired := hasReference
+        # mjs: ? indexCurrent.content.replace(/## Related mathematical research[\s\S]*?(?=\n## |$)/, section)
+        # mjs: : indexCurrent.content.trimEnd() + '\n\n' + section + '\n';
+      # mjs: if (desired !== indexCurrent.content) {
+        # mjs: pending.push({ path: indexPath, desired, message: 'docs: index Vyunenko Theory K3 ' + version + ' reference' });
+      }
+    }
+
+    # mjs: if (pending.length > 0 && !branchRef) {
+      # mjs: try {
+        # mjs: await request('POST', apiRepo(repo, '/git/refs'), { ref: 'refs/heads/' + branchName, sha: baseRef.object.sha });
+      # mjs: } catch (error) {
+        # mjs: if (error.status !== 422) throw error;
+      }
+      # mjs: branchRef = await request('GET', apiRepo(repo, '/git/ref/heads/' + branchName));
+    }
+
+    # mjs: if (branchRef && pending.length > 0) {
+      # mjs: for (const item of pending) {
+        make latest := await readTextFile(repo, item.path, branchName)
+        # mjs: if (latest && latest.content === item.desired) continue;
+        # mjs: await writeTextFile(repo, item.path, branchName, latest, item.desired, item.message);
+      }
+    }
+
+    make pr := branchRef ? await ensurePullRequest(repo, base, true) : nothing
+    # mjs: if (pr) {
+      # mjs: results.push({ repository: repo, status: 'pull_request_open', branch: branchName, pull_request: pr.html_url || null, updated_files: pending.map(item => item.path) });
+    # mjs: } else {
+      # mjs: results.push({ repository: repo, status: 'already_current', branch: branchName });
+    }
+  }
+
+  # mjs: process.stdout.write(JSON.stringify({ version, results }, null, 2) + '\n');
+}
+
+# mjs: main().catch(error => {
+  # mjs: process.stderr.write(String(error && error.stack ? error.stack : error) + '\n');
+  # mjs: process.exitCode = 1;
+# mjs: });

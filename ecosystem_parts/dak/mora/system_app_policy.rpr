@@ -1,0 +1,101 @@
+# DAK System — one application, 22 read-only sections.
+# Reaper owns section identity, core routing and action admission.
+# This contract never performs boot, disk, driver, network or security mutations.
+
+export make DAK_SYSTEM_APP_SCHEMA := "dak.system-application.v1"
+export make DAK_SYSTEM_APP_ID := "dak-system"
+export make DAK_SYSTEM_APP_SECTION_LIMIT := 22
+export make DAK_SYSTEM_APP_SECTIONS := [
+    ["firmware-boot", "DAK-SYS-001", "DAK_SYSTEM_CORE_PLATFORM", "system.boot.inspect", "partial-native"],
+    ["early-bootstrap", "DAK-SYS-002", "DAK_SYSTEM_CORE_PLATFORM", "system.boot.inspect", "partial-native"],
+    ["kernel-scheduler-smp", "DAK-SYS-003", "DAK_SYSTEM_CORE_PLATFORM", "system.scheduler.inspect", "partial-source"],
+    ["memory-manager", "DAK-SYS-004", "DAK_SYSTEM_CORE_PLATFORM", "system.memory.inspect", "partial-native"],
+    ["hal-bus", "DAK-SYS-005", "DAK_SYSTEM_CORE_DEVICE_IO", "system.hardware.inspect", "partial-source"],
+    ["driver-foundation", "DAK-SYS-006", "DAK_SYSTEM_CORE_DEVICE_IO", "system.drivers.inspect", "partial-source"],
+    ["vfs-filesystems", "DAK-SYS-007", "DAK_SYSTEM_CORE_DEVICE_IO", "system.storage.inspect", "partial-native"],
+    ["init-supervisor", "DAK-SYS-008", "DAK_SYSTEM_CORE_DEVICE_IO", "system.services.inspect", "contract-only"],
+    ["security-isolation", "DAK-SYS-009", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "system.security.inspect", "partial-native"],
+    ["syscall-dabi64", "DAK-SYS-010", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "system.abi.inspect", "partial-source"],
+    ["network-stack", "DAK-SYS-011", "DAK_SYSTEM_CORE_DEVICE_IO", "system.network.inspect", "partial-native"],
+    ["graphics-media", "DAK-SYS-012", "DAK_SYSTEM_CORE_DEVICE_IO", "system.graphics.inspect", "partial-source"],
+    ["package-manager", "DAK-SYS-013", "DAK_SYSTEM_CORE_DEVICE_IO", "system.packages.inspect", "policy-only"],
+    ["live-rescue", "DAK-SYS-014", "DAK_SYSTEM_CORE_DEVICE_IO", "system.recovery.inspect", "partial-source"],
+    ["disk-partitioner", "DAK-SYS-015", "DAK_SYSTEM_CORE_DEVICE_IO", "system.storage.plan", "contract-only"],
+    ["installer-deployer", "DAK-SYS-016", "DAK_SYSTEM_CORE_DEVICE_IO", "system.install.inspect", "partial-native"],
+    ["hardware-detector", "DAK-SYS-017", "DAK_SYSTEM_CORE_DEVICE_IO", "system.hardware.inspect", "partial-source"],
+    ["first-run-oobe", "DAK-SYS-018", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "system.session.inspect", "shell-only"],
+    ["qa-compatibility", "DAK-SYS-019", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "system.qa.inspect", "test-infrastructure"],
+    ["stress-recovery", "DAK-SYS-020", "DAK_SYSTEM_CORE_DEVICE_IO", "system.recovery.inspect", "policy-only"],
+    ["secure-boot", "DAK-SYS-021", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "system.secureboot.inspect", "planned"],
+    ["build-pipeline", "DAK-SYS-022", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "system.build.inspect", "partial-native"]
+]
+
+export craft system_app_section_count() {
+    yield size(DAK_SYSTEM_APP_SECTIONS)
+}
+
+export craft system_app_catalog_valid() {
+    when size(DAK_SYSTEM_APP_SECTIONS) != DAK_SYSTEM_APP_SECTION_LIMIT {
+        yield false
+    }
+    vary index := 0
+    each record in DAK_SYSTEM_APP_SECTIONS {
+        when kind(record) != "list" or size(record) != 5 { yield false }
+        when kind(record[0]) != "text" or size(record[0]) == 0 { yield false }
+        when kind(record[1]) != "text" or size(record[1]) == 0 { yield false }
+        when kind(record[2]) != "text" or size(record[2]) == 0 { yield false }
+        when kind(record[3]) != "text" or size(record[3]) == 0 { yield false }
+        when record[4] != "partial-native" and record[4] != "partial-source" and record[4] != "contract-only" and record[4] != "policy-only" and record[4] != "shell-only" and record[4] != "test-infrastructure" and record[4] != "planned" { yield false }
+        vary inner := index + 1
+        loop while inner < size(DAK_SYSTEM_APP_SECTIONS) {
+            when DAK_SYSTEM_APP_SECTIONS[inner][0] == record[0] or DAK_SYSTEM_APP_SECTIONS[inner][1] == record[1] {
+                yield false
+            }
+            change inner := inner + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft system_app_section_find(section_id) {
+    when kind(section_id) != "text" or size(section_id) == 0 {
+        yield ["DENY", "invalid-section-id"]
+    }
+    each record in DAK_SYSTEM_APP_SECTIONS {
+        when record[0] == section_id { yield ["OK", record] }
+    }
+    yield ["DENY", "unknown-section"]
+}
+
+export craft system_app_section_core(section_id) {
+    make found := system_app_section_find(section_id)
+    when found[0] != "OK" { yield "" }
+    yield found[1][2]
+}
+
+export craft system_app_action_decision(section_id, action) {
+    when not system_app_catalog_valid() {
+        yield "deny-invalid-system-app-catalog"
+    }
+    make found := system_app_section_find(section_id)
+    when found[0] != "OK" { yield "deny-unknown-section" }
+    when action == "inspect" or action == "view-evidence" {
+        yield "allow-read-only"
+    }
+    when action == "boot" or action == "partition" or action == "format" or action == "install" or action == "write" or action == "flash" or action == "load-driver" or action == "change-capability" or action == "sign-image" or action == "execute-build" {
+        yield "deny-privileged-adapter-required"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft system_app_manifest_contract() {
+    yield [
+        DAK_SYSTEM_APP_SCHEMA,
+        DAK_SYSTEM_APP_ID,
+        DAK_SYSTEM_APP_SECTION_LIMIT,
+        "one-application/one-window/22-sections",
+        "three-kernel-core-owners",
+        "deny-by-default/read-only"
+    ]
+}

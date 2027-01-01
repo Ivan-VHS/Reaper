@@ -1,0 +1,53 @@
+# Converted from Python: tests/test_research_ledger.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from kaskad_k3.research_ledger import ResearchLedger, ResearchLedgerError, SCHEMA
+# class ResearchLedgerTests(unittest.TestCase)
+craft ResearchLedgerTests__setUp(self) {
+    # py-assign: self.ledger = ResearchLedger()
+    vary _tmp_assign := ResearchLedger()
+    make _ := self["ledger"]["add_hypothesis"]("ice-phase-a", "Proposed phase marker correlates with a measured series.", "protocol:sample-screen", "2026-12-01T10:00:00Z")
+}
+
+craft ResearchLedgerTests__test_evidence_does_not_auto_promote(self) {
+    make _ := self["ledger"]["add_evidence"]("evidence-a", "ice-phase-a", "supports", "source-a", ("a" * 64), "method-a", "2026-12-01T11:00:00Z")
+    make _ := self["ledger"]["add_evidence"]("evidence-b", "ice-phase-a", "contradicts", "source-b", ("b" * 64), "method-a", "2026-12-01T12:00:00Z", "estimated", 0.03)
+    make _ := self["assertEqual"](self["ledger"]["snapshot"]()["hypotheses"][0]["status"], "proposed")
+    make _ := self["assertEqual"](len(self["ledger"]["evidence_for"]("ice-phase-a")), 2)
+}
+
+craft ResearchLedgerTests__test_pass_is_only_sample_quality(self) {
+    make row := self["ledger"]["add_sample_assessment"]("sample-1", "sasv-v1", "PASS", "2026-12-01T12:00:00Z", {"ph": 7.1, "conductivity": 210}, ("c" * 64))
+    make _ := self["assertEqual"](row["scope"], "research_sample_quality_only")
+    make _ := self["assertTrue"](self["ledger"]["snapshot"]()["semantics"]["sample_pass_is_not_clinical_authorization"])
+}
+
+craft ResearchLedgerTests__test_manual_review_is_revisioned(self) {
+    make row := self["ledger"]["review_hypothesis"]("ice-phase-a", "contested", "counter-evidence", "2026-12-02T10:00:00Z")
+    make _ := self["assertEqual"]([row["status"], row["revision"]], ["contested", 2])
+}
+
+craft ResearchLedgerTests__test_rejects_bad_digest_naive_time_and_nonfinite_values(self) {
+    # py-with: self.assertRaises(ResearchLedgerError)
+    make _ := self["ledger"]["add_evidence"]("bad-evidence", "ice-phase-a", "supports", "src-a", "bad", "m-a", "2026-12-01T11:00:00")
+    # py-with: self.assertRaises(ResearchLedgerError)
+    make _ := self["ledger"]["add_sample_assessment"]("sample-a", "sasv-v1", "PASS", "2026-12-01T11:00:00Z", {"temp": float("nan")}, ("d" * 64))
+}
+
+craft ResearchLedgerTests__test_event_chain_detects_tampering(self) {
+    make _ := self["assertTrue"](self["ledger"]["verify_chain"]())
+    # py-assign: self.ledger.events[0]['payload']['status'] = 'reviewed'
+    vary _tmp_assign := "reviewed"
+    make _ := self["assertFalse"](self["ledger"]["verify_chain"]())
+}
+
+craft ResearchLedgerTests__test_snapshot_is_repeatable(self) {
+    make _ := self["assertEqual"](self["ledger"]["snapshot"](), self["ledger"]["snapshot"]())
+    make _ := self["assertEqual"](self["ledger"]["snapshot"]()["schema"], SCHEMA)
+    make _ := self["assertEqual"](len(self["ledger"]["snapshot"]()["snapshot_sha256"]), 64)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

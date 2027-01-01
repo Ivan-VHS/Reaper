@@ -1,0 +1,84 @@
+# Provider manifest v1:
+# [schema, provider_id, version, transport, auth_scheme, credential_ref, state, capabilities].
+# credential_ref is a keychain/vault handle only; raw secrets never belong in project data.
+
+export craft provider_transport_valid(transport) {
+    yield transport == "local" or transport == "https"
+}
+
+export craft provider_auth_valid(auth_scheme) {
+    yield auth_scheme == "none" or auth_scheme == "host-managed" or auth_scheme == "api-key" or auth_scheme == "oauth" or auth_scheme == "bearer"
+}
+
+export craft provider_manifest_valid(provider) {
+    when kind(provider) != "list" or size(provider) != 8 { yield false }
+    when provider[0] != "dind.provider.v1" { yield false }
+    when kind(provider[1]) != "text" or size(trim(provider[1])) == 0 { yield false }
+    when kind(provider[2]) != "text" or size(trim(provider[2])) == 0 { yield false }
+    when kind(provider[3]) != "text" or not provider_transport_valid(provider[3]) { yield false }
+    when kind(provider[4]) != "text" or not provider_auth_valid(provider[4]) { yield false }
+    when kind(provider[5]) != "text" { yield false }
+    when provider[4] != "none" and provider[4] != "host-managed" and size(trim(provider[5])) == 0 { yield false }
+    when provider[6] != "unconfigured" and provider[6] != "qualified" and provider[6] != "disabled" { yield false }
+    when kind(provider[7]) != "list" { yield false }
+    each capability in provider[7] {
+        when kind(capability) != "text" or size(trim(capability)) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft provider_is_qualified(providers, provider_id) {
+    when kind(providers) != "list" or kind(provider_id) != "text" { yield false }
+    vary qualified := false
+    each provider in providers {
+        when not provider_manifest_valid(provider) { yield false }
+        when provider[1] == provider_id and provider[6] == "qualified" { change qualified := true }
+    }
+    yield qualified
+}
+
+
+export craft provider_capability_alias(requested) {
+    when requested == "text-to-video" or requested == "script-to-video" { yield "video.text_to_video" }
+    when requested == "image-to-video" or requested == "reference-guided" { yield "video.image_to_video" }
+    when requested == "video-to-video" { yield "video.video_to_video" }
+    when requested == "frame-animation" { yield "animation.frame_generation" }
+    when requested == "keyframe-animation" { yield "animation.keyframe_generation" }
+    when requested == "audio-generation" { yield "audio.generation" }
+    yield requested
+}
+
+export craft provider_supports(providers, provider_id, capability_name) {
+    when kind(providers) != "list" or kind(provider_id) != "text" or kind(capability_name) != "text" { yield false }
+    vary supported := false
+    make equivalent := provider_capability_alias(capability_name)
+    each provider in providers {
+        when not provider_manifest_valid(provider) { yield false }
+        when provider[1] == provider_id and provider[6] == "qualified" {
+            each capability in provider[7] {
+                when capability == capability_name or capability == equivalent { change supported := true }
+            }
+        }
+    }
+    yield supported
+}
+
+
+export craft provider_any_supports(providers, capability_name) {
+    when kind(providers) != "list" or kind(capability_name) != "text" { yield false }
+    make equivalent := provider_capability_alias(capability_name)
+    vary supported := false
+    each provider in providers {
+        when not provider_manifest_valid(provider) { yield false }
+        when provider[6] == "qualified" {
+            each capability in provider[7] {
+                when capability == capability_name or capability == equivalent { change supported := true }
+            }
+        }
+    }
+    yield supported
+}
+
+export craft provider_dispatch_gate() {
+    yield ["backend-required", "A credential-safe local or HTTPS host adapter must implement dispatch, polling, cancellation, retries and output transfer."]
+}

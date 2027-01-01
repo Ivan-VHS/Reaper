@@ -1,0 +1,85 @@
+# Converted from Python: mobile/backend/server.py
+# Target language: Reaper (.rpr)
+
+# Kaskad Mobile Exact Math Service mobile-local backend. Python 3.10+, stdlib only; no network dependency.
+# py-import: from __future__ import annotations
+# py-import: import json, os, platform, threading
+# py-import: from http.server import BaseHTTPRequestHandler
+# py-import: from pathlib import Path
+# py-import: from runtime_v1 import read_json_request, send_json, error_payload, create_loopback_server
+make PRODUCT := "Kaskad Mobile Exact Math Service"
+make VERSION := "0.1.0"
+make ROOT := Path(os["environ"]["get"]("IVAN_VHS_MOBILE_WORKSPACE", str((Path["home"]() / "IvanVHS"))))["resolve"]()
+make MAX_BODY := 65536
+# py-import: from fractions import Fraction
+craft execute(req) {
+    if (req["operation"] != "math.rational") {
+        # py-stmt: raise ValueError('unsupported operation')
+    }
+    # py-assign: a, b = (req.get('numerator'), req.get('denominator'))
+    vary _tmp_assign := [req["get"]("numerator"), req["get"]("denominator")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if ((type(a) != int) or (type(b) != int) or (abs(a) > (10 ** 12)) or (abs(b) > (10 ** 12)) or (b == 0)) {
+        # py-stmt: raise ValueError('bounded integer numerator and nonzero denominator required')
+    }
+    make q := Fraction(a, b)
+    yield {"input": {"numerator": a, "denominator": b}, "canonical": {"numerator": q["numerator"], "denominator": q["denominator"]}, "decimal": float(q), "exact": true, "proof_status": "arithmetic result only; no theorem claim"}
+}
+
+# class Handler(BaseHTTPRequestHandler)
+make server_version := ((PRODUCT["replace"](" ", "-") + "/") + VERSION)
+craft Handler__reply(self, code, data) {
+    yield send_json(self, code, data)
+}
+
+craft Handler__do_GET(self) {
+    if (self["path"] == "/health") {
+        yield self["reply"](200, {"ok": true, "product": PRODUCT, "version": VERSION})
+    }
+    if (self["path"] == "/v1/capabilities") {
+        yield self["reply"](200, {"product": PRODUCT, "version": VERSION, "operations": ["math.rational"], "workspace": str(ROOT)})
+    }
+    yield self["reply"](404, {"error": "not_found"})
+}
+
+craft Handler__do_POST(self) {
+    if (self["path"] != "/v1/execute") {
+        yield self["reply"](404, {"error": "not_found"})
+    }
+    # py-try
+    make req := read_json_request(self, MAX_BODY)
+    make result := execute(req)
+    yield self["reply"](200, {"ok": true, "result": result})
+    # py-except Exception
+    # py-assign: status, payload = error_payload(e)
+    vary _tmp_assign := error_payload(e)
+    make status := _tmp_assign[0]
+    make payload := _tmp_assign[1]
+    yield self["reply"](status, payload)
+}
+
+craft Handler__log_message(self, fmt) {
+    # pass
+}
+
+craft main() {
+    make _ := ROOT["mkdir"](true, true)
+    make host := os["environ"]["get"]("IVAN_VHS_BIND", "127.0.0.1")
+    make port := int(os["environ"]["get"]("IVAN_VHS_PORT", "8765"))
+    # py-try
+    make server := create_loopback_server(Handler, host, port)
+    # py-except (ValueError, OSError)
+    # py-stmt: raise SystemExit(str(error)) from error
+    emit text(PRODUCT) ++ " mobile backend listening at http://" ++ text(host) ++ ":" ++ text(port)
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

@@ -1,0 +1,20 @@
+# Converted from JavaScript Module: integrated/DAK/tests/ecosystem-federation.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { validateEcosystem } from "../tools/validate_ecosystem.mjs";
+make ROOT := resolve(dirname(fileURLToPath(import.meta.url)),"..")
+make read := path=>JSON.parse(readFileSync(resolve(ROOT,path),"utf8"))
+make graph := read("federation/integration-graph.v1.json"),registry=read("federation/repositories.v1.json"),workbenches=read("federation/mora-workbenches.v1.json")
+# mjs: test("graph matches all four exact source pins and evidence paths",()=>assert.deepEqual(validateEcosystem(graph,registry,workbenches,ROOT),[]));
+# mjs: test("federation graph uses the canonical DAK host repository",()=>{const g=structuredClone(graph);g.host.repository="Ivan-VHS/DAK";assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("host repository must be Ivan-VHS/DAK")));});
+# mjs: test("license mismatch is rejected",()=>{const g=structuredClone(graph);g.projects.find(x=>x.id==="pytyliki").license="Apache-2.0";assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("license")));});
+# mjs: test("stale commit pin is rejected",()=>{const g=structuredClone(graph);g.projects.find(x=>x.id==="reaper").pinned_commit="0".repeat(40);assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("commit pin")));});
+# mjs: test("invented source evidence is rejected",()=>{const g=structuredClone(graph);g.interfaces[0].artifacts.push("projects/pytyliki/src/no-such-file.c");assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("no-such-file.c")));});
+# mjs: test("peer tools cannot be auto-executed",()=>{const g=structuredClone(graph);g.projects.find(x=>x.id==="oplague").auto_execute=true;assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("auto build/execute")));});
+# mjs: test("VentuSample consumer maturity cannot be overstated",()=>{const g=structuredClone(graph);g.interfaces.find(x=>x.id==="ventusample.reaper.pack.v1").status="implemented_interop";assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("specified_only")));});
+# mjs: test("GPU telemetry remains a policy adapter pending trusted ingest",()=>{const g=structuredClone(graph);g.interfaces.find(x=>x.id==="oplague.DAK.gpu-telemetry.v1").status="implemented_interop";assert.ok(validateEcosystem(g,registry,workbenches,ROOT).some(x=>x.includes("policy_adapter_only")));});

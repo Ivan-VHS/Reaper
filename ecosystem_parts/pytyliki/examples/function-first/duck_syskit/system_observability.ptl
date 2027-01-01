@@ -1,0 +1,64 @@
+# Pytyliki Core v1 — Duck system tools: system_observability.
+# Source is parsed and type/effect checked; no provider execution or code generation is implied.
+module duck.syskit.system_observability;
+target x86_64;
+
+fn sysmon_pulse(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(kernel_inspect, memory_read, memory_write) {
+    return system.kernel_inspect(cap, "sysmon-pulse", request, output);
+}
+
+fn fd_watch(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(process_inspect, memory_read, memory_write) {
+    return system.process_inspect(cap, "fd-watch", request, output);
+}
+
+fn mmap_bench(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(local_measure, memory_read, memory_write) {
+    return system.measure(cap, "mmap-bench", request, output);
+}
+
+fn dir_tree_diff(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_read, memory_read, memory_write) {
+    return system.filesystem_inspect(cap, "dir-tree-diff", request, output);
+}
+
+fn inotify_exec(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_watch, memory_read, memory_write) {
+    return system.filesystem_watch(cap, "inotify-exec", request, output);
+}
+
+fn proc_env_dump(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(process_inspect, memory_read, memory_write) {
+    return system.process_inspect(cap, "proc-env-dump", request, output);
+}
+
+fn disk_hotspots(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_read, memory_read, memory_write) {
+    return system.filesystem_inspect(cap, "disk-hotspots", request, output);
+}
+
+fn cgroup_runner(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(kernel_inspect, memory_read, memory_write) {
+    return system.kernel_inspect(cap, "cgroup-runner", request, output);
+}
+
+fn netns_sandbox(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(network_inspect, memory_read, memory_write) {
+    return system.network_inspect(cap, "netns-sandbox", request, output);
+}
+
+fn lockfile_guard(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_read, memory_read, memory_write) {
+    return system.filesystem_inspect(cap, "lockfile-guard", request, output);
+}
+
+fn signal_tracer(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(process_inspect, memory_read, memory_write) {
+    return system.process_inspect(cap, "signal-tracer", request, output);
+}
+
+fn fs_dedup_scan(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_read, memory_read, memory_write) {
+    return system.filesystem_inspect(cap, "fs-dedup-scan", request, output);
+}
+
+fn tmp_reaper(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_plan, memory_read, memory_write) {
+    return system.plan(cap, "tmp-reaper", request, output);
+}
+
+fn elf_section_map(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(binary_inspect, memory_read, memory_write) {
+    return system.binary_inspect(cap, "elf-section-map", request, output);
+}
+
+fn pe_header_peek(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(binary_inspect, memory_read, memory_write) {
+    return system.binary_inspect(cap, "pe-header-peek", request, output);
+}

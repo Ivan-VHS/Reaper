@@ -1,0 +1,17 @@
+# VentuSample / chopping / source_channels
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 1..2. Host adapters must supply verified values.
+export craft validate_source_channels(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 2 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_source_channels(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_source_channels(2) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_source_channels(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_source_channels(3) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_source_channels("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_source_channels(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_CHOPPING_SOURCE_CHANNELS:PASS"

@@ -1,0 +1,120 @@
+# Converted from Python: tests/test_install_potreby.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import io
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.install_potreby import InstallError, expected_digest, safe_extract, select_release
+# class PotrebyInstallerTests(unittest.TestCase)
+craft PotrebyInstallerTests__make_archive(self, folder, entries) {
+    make archive_path := (folder / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make payloads := (entries or {"bin/potreby": ["b'native-binary-placeholder'", 493], "share/doc/potreby/README.md": ["b'Potreby release'", 420], "share/doc/potreby/LICENSE": ["b'License text'", 420]})
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    each _item in payloads["items"]() {
+        make info := tarfile["TarInfo"](name)
+        # py-assign: info.size = len(payload)
+        vary _tmp_assign := len(payload)
+        # py-assign: info.mode = mode
+        change _tmp_assign := mode
+        make _ := archive["addfile"](info, io["BytesIO"](payload))
+    }
+    yield archive_path
+}
+
+craft PotrebyInstallerTests__test_safe_extract_keeps_the_expected_runtime_layout(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := self["make_archive"](root)
+    make destination := (root / "stage")
+    make _ := destination["mkdir"]()
+    make _ := safe_extract(archive, destination)
+    make executable := (destination / "bin/potreby")
+    make _ := self["assertEqual"](executable["read_bytes"](), "b'native-binary-placeholder'")
+    make _ := self["assertTrue"](bin_op("BitAnd", executable["stat"]()["st_mode"], 73))
+    make _ := self["assertTrue"]((destination / "share/doc/potreby/LICENSE")["is_file"]())
+}
+
+craft PotrebyInstallerTests__test_safe_extract_rejects_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := self["make_archive"](root, {"../../outside": ["b'no'", 420], "bin/potreby": ["b'binary'", 493], "share/doc/potreby/README.md": ["b'readme'", 420], "share/doc/potreby/LICENSE": ["b'license'", 420]})
+    make destination := (root / "stage")
+    make _ := destination["mkdir"]()
+    # py-with: self.assertRaisesRegex(InstallError, 'Unsafe archive path')
+    make _ := safe_extract(archive, destination)
+    make _ := self["assertFalse"]((root["parent"] / "outside")["exists"]())
+}
+
+craft PotrebyInstallerTests__test_safe_extract_rejects_symbolic_links(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive_path := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make link := tarfile["TarInfo"]("bin/potreby")
+    # py-assign: link.type = tarfile.SYMTYPE
+    vary _tmp_assign := tarfile["SYMTYPE"]
+    # py-assign: link.linkname = '/etc/passwd'
+    change _tmp_assign := "/etc/passwd"
+    make _ := archive["addfile"](link)
+    make destination := (root / "stage")
+    make _ := destination["mkdir"]()
+    # py-with: self.assertRaisesRegex(InstallError, 'Unsupported archive entry')
+    make _ := safe_extract(archive_path, destination)
+}
+
+craft PotrebyInstallerTests__test_safe_extract_requires_the_exact_runtime_payload(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := self["make_archive"](root, {"bin/potreby": ["b'binary'", 493], "share/doc/potreby/README.md": ["b'readme'", 420]})
+    make destination := (root / "stage")
+    make _ := destination["mkdir"]()
+    # py-with: self.assertRaisesRegex(InstallError, 'missing')
+    make _ := safe_extract(archive, destination)
+}
+
+craft PotrebyInstallerTests__test_safe_extract_rejects_extra_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := self["make_archive"](root, {"bin/potreby": ["b'binary'", 493], "share/doc/potreby/README.md": ["b'readme'", 420], "share/doc/potreby/LICENSE": ["b'license'", 420], "tmp/extra": ["b'extra'", 420]})
+    make destination := (root / "stage")
+    make _ := destination["mkdir"]()
+    # py-with: self.assertRaisesRegex(InstallError, 'Unexpected file')
+    make _ := safe_extract(archive, destination)
+}
+
+craft PotrebyInstallerTests__test_expected_digest_reads_the_named_asset(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make checksum := (Path(tmp) / "SHA256SUMS")
+    make digest := hashlib["sha256"]("b'package'")["hexdigest"]()
+    make _ := checksum["write_text"](text(digest) ++ "  Potreby-0.4.0-Linux-x86_64.tar.gz\n", "utf-8")
+    make _ := self["assertEqual"](expected_digest(checksum, "Potreby-0.4.0-Linux-x86_64.tar.gz"), digest)
+}
+
+craft PotrebyInstallerTests__test_release_selection_skips_preview_by_default(self) {
+    make releases := [{"tag_name": "preview-0.4.0", "published_at": "2026-12-24", "prerelease": true, "draft": false, "assets": [{"name": "Potreby-0.4.0-Linux-x86_64.tar.gz"}, {"name": "SHA256SUMS"}]}, {"tag_name": "v0.4.0", "published_at": "2026-12-20", "prerelease": false, "draft": false, "assets": [{"name": "Potreby-0.4.0-Linux-x86_64.tar.gz"}, {"name": "SHA256SUMS"}]}]
+    # py-assign: release, archive, _ = select_release(releases, None, False)
+    vary _tmp_assign := select_release(releases, nothing, false)
+    make release := _tmp_assign[0]
+    make archive := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](release["tag_name"], "v0.4.0")
+    make _ := self["assertEqual"](archive["name"], "Potreby-0.4.0-Linux-x86_64.tar.gz")
+}
+
+craft PotrebyInstallerTests__test_exact_release_tag_can_select_a_preview(self) {
+    make releases := [{"tag_name": "preview-0.4.0", "published_at": "2026-12-24", "prerelease": true, "draft": false, "assets": [{"name": "Potreby-0.4.0-Linux-x86_64.tar.gz"}, {"name": "SHA256SUMS"}]}]
+    # py-assign: release, _, _ = select_release(releases, 'preview-0.4.0', False)
+    vary _tmp_assign := select_release(releases, "preview-0.4.0", false)
+    make release := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertEqual"](release["tag_name"], "preview-0.4.0")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

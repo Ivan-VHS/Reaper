@@ -1,0 +1,138 @@
+# NOO LAN policy conformance v1.
+# Reference/VM policy tests only; no firewall, socket, route or radio changes occur.
+
+import "policy/specs/network/noo_lan.rpr" as noo_lan
+
+assert(noo_lan["mode_valid"]("noo_lan"), "NOO LAN profile name is valid")
+assert(noo_lan["mode_valid"]("noo_lan_mesh"), "NOO LAN Mesh profile name is valid")
+assert(noo_lan["mode_valid"]("air_gap"), "Air Gap profile name is valid")
+assert(not noo_lan["mode_valid"]("offline-ish"), "unknown profile is rejected")
+
+assert(
+    noo_lan["route_decision"](
+        "noo_lan", "loopback", true, false, false, false, false, false, false
+    ) == "allow-loopback-policy-only",
+    "local loopback service is policy-admitted"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan", "loopback", false, false, false, false, false, false, false
+    ) == "deny-capability",
+    "loopback still requires a capability"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan", "wan", true, false, false, false, false, false, false
+    ) == "deny-wan-egress",
+    "WAN egress is denied"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan", "lan", true, false, false, true, true, true, false
+    ) == "deny-lan-disabled",
+    "plain NOO LAN does not silently allow the local network"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan", "unknown", true, false, false, false, false, false, false
+    ) == "deny-unknown-destination",
+    "unknown destination scope fails closed"
+)
+
+assert(
+    noo_lan["route_decision"](
+        "noo_lan_mesh", "lan", true, true, false, true, true, true, false
+    ) == "allow-paired-lan-policy-only",
+    "paired authenticated LAN peer is admitted after consent"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan_mesh", "lan", true, true, false, false, true, true, false
+    ) == "deny-unpaired-peer",
+    "unknown LAN peer is rejected"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan_mesh", "lan", true, true, false, true, false, true, false
+    ) == "deny-unauthenticated-peer",
+    "paired peer without a verified live session is rejected"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan_mesh", "lan", true, true, false, true, true, false, false
+    ) == "deny-user-consent",
+    "LAN access without current user consent is rejected"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan_mesh", "multicast", true, true, true, false, false, true, true
+    ) == "allow-discovery-policy-only",
+    "multicast discovery is available only after explicit approval"
+)
+assert(
+    noo_lan["route_decision"](
+        "noo_lan_mesh", "multicast", true, true, false, false, false, true, true
+    ) == "deny-discovery-disabled",
+    "multicast discovery is off by default"
+)
+assert(
+    noo_lan["route_decision"](
+        "air_gap", "lan", true, false, false, true, true, true, false
+    ) == "deny-air-gap",
+    "Air Gap rejects LAN even when a peer was previously paired"
+)
+assert(
+    noo_lan["route_decision"](
+        "air_gap", "loopback", true, false, false, false, false, false, false
+    ) == "allow-loopback-policy-only",
+    "Air Gap preserves local loopback services"
+)
+assert(
+    noo_lan["route_decision"](
+        "connected", "wan", true, false, false, false, false, false, false
+    ) == "defer-connected-provider-policy",
+    "connected mode defers to the normal network policy rather than granting access"
+)
+
+assert(
+    noo_lan["dns_resolver_decision"](
+        "noo_lan", "wan", true, false, false, true
+    ) == "deny-external-dns",
+    "external DNS is rejected"
+)
+assert(
+    noo_lan["dns_resolver_decision"](
+        "noo_lan_mesh", "lan", false, true, true, true
+    ) == "allow-paired-resolver-policy-only",
+    "paired local resolver is admitted in Mesh mode"
+)
+assert(
+    noo_lan["dns_resolver_decision"](
+        "noo_lan_mesh", "lan", false, false, true, true
+    ) == "deny-untrusted-resolver",
+    "unpaired local DNS resolver is rejected"
+)
+
+assert(
+    noo_lan["cloud_effect_decision"]("noo_lan", true, true) == "queue-local-policy-only",
+    "requested cloud work is stored in the encrypted local outbox"
+)
+assert(
+    noo_lan["cloud_effect_decision"]("noo_lan", true, false) == "deny-outbox-unavailable",
+    "cloud work is not accepted when durable encrypted queue is unavailable"
+)
+assert(
+    noo_lan["cloud_effect_decision"]("noo_lan", false, true) == "deny-unrequested-cloud-sync",
+    "the OS does not queue cloud work without explicit user intent"
+)
+
+assert(
+    noo_lan["peer_pairing_decision"]("noo_lan_mesh", true, true, true, true, true) ==
+    "admit-pairing-policy-only",
+    "pairing requires consent, a verified identity, a fresh challenge and a pinned key"
+)
+assert(
+    noo_lan["peer_pairing_decision"]("noo_lan_mesh", true, true, true, false, true) ==
+    "deny-replayed-or-stale-challenge",
+    "replayed pairing challenges are rejected"
+)

@@ -1,0 +1,34 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_pytyliki_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Status: 0 success, 1 null output, 2 division by zero, 3 signed overflow.
+# zig: export fn ivhs_pytyliki_checked_divide_i64(
+    # zig: numerator: i64,
+    # zig: denominator: i64,
+    # zig: out: ?*i64,
+# zig: ) callconv(.c) u8 {
+    make destination := out orelse return 1
+    # zig: if (denominator == 0) return 2;
+    # zig: if (numerator == std.math.minInt(i64) and denominator == -1) return 3;
+    # zig: destination.* = @divTrunc(numerator, denominator);
+    yield 0
+}
+
+# zig: test "checked division preserves signed truncation" {
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_pytyliki_checked_divide_i64(-17, 5, &result));
+    # zig: try std.testing.expectEqual(@as(i64, -3), result);
+}
+
+# zig: test "checked division rejects zero and signed overflow" {
+    vary result := 99
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_pytyliki_checked_divide_i64(1, 0, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_pytyliki_checked_divide_i64(std.math.minInt(i64), -1, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_pytyliki_checked_divide_i64(1, 1, null));
+}

@@ -1,0 +1,121 @@
+# Converted from Python: integrated/DAK/projects/vertical-wardrobe/ai/tests/test_server.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import io
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from PIL import Image
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]["parent"]))
+# py-import: from ai.server import ALLOWED_CATEGORIES, FashnLocalEngine, MoiPolicyError, MoiRequestError, allowed_origin, decode_image_asset, validate_request_consent, validate_try_on_options
+# class MoiRequestContractTests(unittest.TestCase)
+craft MoiRequestContractTests__test_exact_local_origins_are_allowed(self) {
+    make origins := ["http://127.0.0.1:4173", "http://localhost:4173"]
+    make _ := self["assertTrue"](allowed_origin(origins[0], origins))
+    make _ := self["assertTrue"](allowed_origin(origins[1], origins))
+}
+
+craft MoiRequestContractTests__test_remote_and_unconfigured_origins_are_rejected(self) {
+    make origins := ["http://127.0.0.1:4173"]
+    make _ := self["assertFalse"](allowed_origin("https://127.0.0.1:4173", origins))
+    make _ := self["assertFalse"](allowed_origin("http://127.0.0.1:9999", origins))
+    make _ := self["assertFalse"](allowed_origin("https://example.com", origins))
+    make _ := self["assertFalse"](allowed_origin("null", origins))
+}
+
+craft MoiRequestContractTests__test_all_three_supported_categories_are_valid(self) {
+    each category in ALLOWED_CATEGORIES {
+        # py-with: self.subTest(category=category)
+        # py-assign: selected, garment_type, steps, seed, garment_source = validate_try_on_options({'category': category})
+        vary _tmp_assign := validate_try_on_options({"category": category})
+        make selected := _tmp_assign[0]
+        make garment_type := _tmp_assign[1]
+        make steps := _tmp_assign[2]
+        make seed := _tmp_assign[3]
+        make garment_source := _tmp_assign[4]
+        make _ := self["assertEqual"](selected, category)
+        make _ := self["assertEqual"](garment_type, "flat-lay")
+        make _ := self["assertEqual"](steps, 20)
+        make _ := self["assertEqual"](seed, 42)
+        make _ := self["assertEqual"](garment_source, "photograph")
+    }
+}
+
+craft MoiRequestContractTests__test_untrusted_options_are_rejected(self) {
+    each payload in [{"category": "other"}, {"category": "tops", "garment_photo_type": "unknown"}, {"category": "tops", "num_timesteps": 19}, {"category": "tops", "num_timesteps": true}, {"category": "tops", "seed": (-1)}, {"category": "tops", "seed": true}, {"category": "tops", "garment_source": "remote_url"}] {
+        # py-with: self.subTest(payload=payload), self.assertRaises(MoiRequestError)
+        make _ := validate_try_on_options(payload)
+    }
+}
+
+craft MoiRequestContractTests__test_catalog_svg_reference_is_an_explicit_supported_source(self) {
+    make values := validate_try_on_options({"category": "tops", "garment_source": "catalog_svg_reference"})
+    make _ := self["assertEqual"](values[4], "catalog_svg_reference")
+}
+
+craft MoiRequestContractTests__test_every_consent_gate_is_required(self) {
+    make good := {"local_consent": true, "adult_subject": true, "photo_rights_confirmed": true}
+    make _ := validate_request_consent(good)
+    each missing in good {
+        make invalid := dict(good)
+        # py-assign: invalid[missing] = False
+        vary _tmp_assign := false
+        # py-with: self.subTest(missing=missing), self.assertRaises(MoiRequestError)
+        make _ := validate_request_consent(invalid)
+    }
+}
+
+# @staticmethod
+craft MoiRequestContractTests__png_base64(width, height) {
+    make buffer := io["BytesIO"]()
+    make _ := Image["new"]("RGB", [width, height], [24, 24, 24])["save"](buffer, "PNG")
+    yield base64["b64encode"](buffer["getvalue"]())["decode"]("ascii")
+}
+
+craft MoiRequestContractTests__test_valid_person_photo_is_decoded_and_bounded(self) {
+    make asset := decode_image_asset(self["png_base64"](), "image/png", true)
+    make _ := self["assertEqual"](asset["image"]["size"], [480, 600])
+    make _ := self["assertEqual"](asset["mime_type"], "image/png")
+}
+
+craft MoiRequestContractTests__test_mime_signature_mismatch_is_rejected(self) {
+    # py-with: self.assertRaises(MoiRequestError)
+    make _ := decode_image_asset(self["png_base64"](), "image/jpeg", true)
+}
+
+craft MoiRequestContractTests__test_oversized_pixel_area_is_rejected(self) {
+    # py-with: self.assertRaises(MoiRequestError)
+    make _ := decode_image_asset(self["png_base64"](6000, 6000), "image/png", true)
+}
+
+craft MoiRequestContractTests__test_model_status_distinguishes_installed_from_loaded(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make engine := FashnLocalEngine(Path(directory), true, true)
+    make status := engine["status"]()
+    make _ := self["assertFalse"](status["ready"])
+    make _ := self["assertFalse"](status["can_infer"])
+    make _ := self["assertIn"](status["runtime_state"], ["runtime_missing", "weights_missing"])
+}
+
+craft MoiRequestContractTests__test_parser_license_gate_is_closed_by_default(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make engine := FashnLocalEngine(Path(directory), false, true)
+    make status := engine["status"]()
+    make _ := self["assertFalse"](status["ready"])
+    make _ := self["assertFalse"](status["can_infer"])
+    make _ := self["assertEqual"](status["runtime_state"], "license_blocked")
+    # py-with: self.assertRaises(MoiPolicyError)
+    make _ := engine["_require_policy"]()
+}
+
+craft MoiRequestContractTests__test_url_is_not_accepted_as_a_local_image_payload(self) {
+    # py-with: self.assertRaises(MoiRequestError)
+    make _ := decode_image_asset("https://example.com/person.jpg", "image/jpeg", true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

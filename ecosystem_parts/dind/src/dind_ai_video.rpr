@@ -1,0 +1,637 @@
+# DIND AI Video Engine v1.
+# Reaper-native source module for shot planning, temporal windows, conditioning,
+# deterministic frame scheduling, quality gates and provider job envelopes.
+# Model inference and GPU command submission are explicit host capabilities.
+
+import "../../Reaper/stdlib/ai_primitives.rpr" as ai
+import "../../Reaper/stdlib/gpu_render_compute.rpr" as gpu
+
+export make DIND_AI_VIDEO_SCHEMA := "dind.ai-video.v1"
+export make DIND_AI_VIDEO_REQUEST_SCHEMA := "dind.ai-video.request.v1"
+export make DIND_AI_VIDEO_PROVIDER_SCHEMA := "dind.ai-video.provider.v1"
+export make DIND_AI_VIDEO_MAX_FRAMES := 216000
+export make DIND_AI_VIDEO_MAX_WINDOW := 96
+export make DIND_AI_VIDEO_MAX_DIMENSION := 32768
+export make DIND_AI_VIDEO_MAX_STEPS := 200
+export make DIND_AI_VIDEO_SEED_MODULUS := 2147483647
+
+export craft is_integer_between(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and
+        value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft is_number_between(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and
+        value >= minimum and value <= maximum
+}
+
+export craft is_nonempty_text(value) {
+    yield kind(value) == "text" and value != ""
+}
+
+export craft supported_fps(value) {
+    yield contains([12, 24, 25, 30, 48, 50, 60, 120], value)
+}
+
+export craft validate_profile(profile) {
+    when kind(profile) != "map" {
+        yield "DIND-AIV-PROFILE-0001: profile must be a map"
+    }
+    when not is_integer_between(profile.width, 8, DIND_AI_VIDEO_MAX_DIMENSION) or
+         profile.width % 8 != 0 {
+        yield "DIND-AIV-PROFILE-0002: width must be a multiple of 8 inside the render limit"
+    }
+    when not is_integer_between(profile.height, 8, DIND_AI_VIDEO_MAX_DIMENSION) or
+         profile.height % 8 != 0 {
+        yield "DIND-AIV-PROFILE-0003: height must be a multiple of 8 inside the render limit"
+    }
+    when not supported_fps(profile.fps) {
+        yield "DIND-AIV-PROFILE-0004: unsupported frame rate"
+    }
+    when not contains([8, 10, 12, 16], profile.bit_depth) {
+        yield "DIND-AIV-PROFILE-0005: unsupported bit depth"
+    }
+    when not contains(["ACEScg", "ACEScct", "Rec.709", "Rec.2020", "sRGB"], profile.color_space) {
+        yield "DIND-AIV-PROFILE-0006: unsupported working color space"
+    }
+    when kind(profile.hdr) != "boolean" {
+        yield "DIND-AIV-PROFILE-0007: HDR flag must be boolean"
+    }
+    when profile.hdr and profile.bit_depth < 10 {
+        yield "DIND-AIV-PROFILE-0008: HDR requires at least 10-bit processing"
+    }
+    yield ""
+}
+
+export craft validate_provider(provider) {
+    when kind(provider) != "map" {
+        yield "DIND-AIV-PROVIDER-0001: provider descriptor must be a map"
+    }
+    when provider.schema != DIND_AI_VIDEO_PROVIDER_SCHEMA {
+        yield "DIND-AIV-PROVIDER-0002: provider schema mismatch"
+    }
+    when not is_nonempty_text(provider.provider_id) or
+         not is_nonempty_text(provider.model_id) or
+         not is_nonempty_text(provider.model_hash) {
+        yield "DIND-AIV-PROVIDER-0003: provider, model and checkpoint identities are required"
+    }
+    when not contains(["video_diffusion", "video_transformer", "flow_matching", "autoregressive_video", "hybrid_video"], provider.model_family) {
+        yield "DIND-AIV-PROVIDER-0004: unsupported video model family"
+    }
+    when not contains(["fp32", "fp16", "bf16", "fp8", "int8", "int4"], provider.precision) {
+        yield "DIND-AIV-PROVIDER-0005: unsupported inference precision"
+    }
+    when not is_nonempty_text(provider.endpoint_ref) or
+         not is_nonempty_text(provider.credential_ref) {
+        yield "DIND-AIV-PROVIDER-0006: secure endpoint and secret references are required"
+    }
+    when kind(provider.capabilities) != "list" or
+         not gpu["capability_set_valid"](provider.capabilities) {
+        yield "DIND-AIV-PROVIDER-0007: GPU capability set is invalid"
+    }
+    when kind(provider.controls) != "list" or
+         kind(provider.precisions) != "list" {
+        yield "DIND-AIV-PROVIDER-0008: control and precision catalogues must be lists"
+    }
+    when not contains(provider.precisions, provider.precision) {
+        yield "DIND-AIV-PROVIDER-0009: selected precision is not advertised by provider"
+    }
+    when not is_integer_between(provider.max_frames_per_window, 1, DIND_AI_VIDEO_MAX_WINDOW) {
+        yield "DIND-AIV-PROVIDER-0010: provider frame-window limit is invalid"
+    }
+    when not is_integer_between(provider.max_width, 8, DIND_AI_VIDEO_MAX_DIMENSION) or
+         not is_integer_between(provider.max_height, 8, DIND_AI_VIDEO_MAX_DIMENSION) {
+        yield "DIND-AIV-PROVIDER-0011: provider dimension limits are invalid"
+    }
+    when not is_nonempty_text(provider.license_ref) or
+         not is_nonempty_text(provider.deployment_ref) {
+        yield "DIND-AIV-PROVIDER-0012: model licence and deployment provenance are required"
+    }
+    yield ""
+}
+
+export craft validate_identity(identity) {
+    when kind(identity) != "map" {
+        yield "DIND-AIV-IDENTITY-0001: identity policy must be a map"
+    }
+    when not contains(["fictional", "self_owned", "licensed_performer", "real_person"], identity.mode) {
+        yield "DIND-AIV-IDENTITY-0002: identity mode is not recognized"
+    }
+    when kind(identity.consent) != "boolean" {
+        yield "DIND-AIV-IDENTITY-0003: consent state must be explicit"
+    }
+    when identity.mode != "fictional" and not identity.consent {
+        yield "DIND-AIV-IDENTITY-0004: real-person likeness generation requires documented consent"
+    }
+    when identity.mode != "fictional" and not is_nonempty_text(identity.rights_ref) {
+        yield "DIND-AIV-IDENTITY-0005: performer or likeness rights reference is required"
+    }
+    when identity.mode != "fictional" and not is_nonempty_text(identity.anchor_ref) {
+        yield "DIND-AIV-IDENTITY-0006: approved identity anchor is required"
+    }
+    when identity.mode == "fictional" and not is_nonempty_text(identity.character_id) {
+        yield "DIND-AIV-IDENTITY-0007: fictional character identity is required"
+    }
+    yield ""
+}
+
+export craft validate_temporal(temporal, provider) {
+    when kind(temporal) != "map" {
+        yield "DIND-AIV-TEMPORAL-0001: temporal policy must be a map"
+    }
+    when not is_integer_between(temporal.window_frames, 2, DIND_AI_VIDEO_MAX_WINDOW) or
+         temporal.window_frames > provider.max_frames_per_window {
+        yield "DIND-AIV-TEMPORAL-0002: temporal window exceeds provider limits"
+    }
+    when not is_integer_between(temporal.overlap_frames, 1, temporal.window_frames - 1) {
+        yield "DIND-AIV-TEMPORAL-0003: overlap must be smaller than the temporal window"
+    }
+    when not is_integer_between(temporal.anchor_stride, 1, temporal.window_frames) {
+        yield "DIND-AIV-TEMPORAL-0004: anchor stride is outside the window"
+    }
+    when not is_number_between(temporal.identity_weight, 0, 1) or
+         not is_number_between(temporal.motion_weight, 0, 1) {
+        yield "DIND-AIV-TEMPORAL-0005: identity and motion weights must be in [0, 1]"
+    }
+    when kind(temporal.use_optical_flow) != "boolean" or
+         kind(temporal.use_anchor_frames) != "boolean" or
+         kind(temporal.reuse_context) != "boolean" {
+        yield "DIND-AIV-TEMPORAL-0006: temporal switches must be explicit booleans"
+    }
+    yield ""
+}
+
+export craft validate_output(output, profile) {
+    when kind(output) != "map" {
+        yield "DIND-AIV-OUTPUT-0001: output descriptor must be a map"
+    }
+    when not contains(["mp4", "mov", "webm", "exr_sequence", "png_sequence"], output.container) {
+        yield "DIND-AIV-OUTPUT-0002: unsupported output container"
+    }
+    when output.container == "mp4" and not contains(["h264", "h265", "av1"], output.codec) {
+        yield "DIND-AIV-OUTPUT-0003: codec is not valid for MP4"
+    }
+    when output.container == "mov" and not contains(["prores_422", "prores_4444", "dnxhr"], output.codec) {
+        yield "DIND-AIV-OUTPUT-0004: codec is not valid for MOV"
+    }
+    when output.container == "webm" and not contains(["vp9", "av1"], output.codec) {
+        yield "DIND-AIV-OUTPUT-0005: codec is not valid for WebM"
+    }
+    when output.container == "exr_sequence" and output.codec != "openexr" {
+        yield "DIND-AIV-OUTPUT-0006: EXR sequence requires OpenEXR"
+    }
+    when output.container == "png_sequence" and output.codec != "png" {
+        yield "DIND-AIV-OUTPUT-0007: PNG sequence requires PNG codec"
+    }
+    when kind(output.watermark_mode) != "text" or
+         not contains(["visible", "invisible", "both"], output.watermark_mode) {
+        yield "DIND-AIV-OUTPUT-0008: provenance watermark mode must be visible, invisible or both"
+    }
+    when output.color_space != profile.color_space or
+         output.bit_depth != profile.bit_depth {
+        yield "DIND-AIV-OUTPUT-0009: output and working profile must agree"
+    }
+    yield ""
+}
+
+export craft validate_request(request, provider) {
+    make provider_error := validate_provider(provider)
+    when provider_error != "" { yield provider_error }
+    when kind(request) != "map" {
+        yield "DIND-AIV-REQUEST-0001: generation request must be a map"
+    }
+    when request.schema != DIND_AI_VIDEO_REQUEST_SCHEMA {
+        yield "DIND-AIV-REQUEST-0002: request schema mismatch"
+    }
+    when not is_nonempty_text(request.project_id) or
+         not is_nonempty_text(request.sequence_id) or
+         not is_nonempty_text(request.shot_id) {
+        yield "DIND-AIV-REQUEST-0003: project, sequence and shot IDs are required"
+    }
+    when not is_nonempty_text(request.positive_prompt) {
+        yield "DIND-AIV-REQUEST-0004: positive prompt is required"
+    }
+    when kind(request.negative_prompt) != "text" {
+        yield "DIND-AIV-REQUEST-0005: negative prompt must be text"
+    }
+    when not contains(["text_to_video", "image_to_video", "video_to_video", "keyframe_to_video", "storyboard_to_video"], request.mode) {
+        yield "DIND-AIV-REQUEST-0006: unsupported generation mode"
+    }
+    when request.model_id != provider.model_id or
+         request.model_family != provider.model_family {
+        yield "DIND-AIV-REQUEST-0007: requested model does not match the selected provider"
+    }
+    make profile_error := validate_profile(request.profile)
+    when profile_error != "" { yield profile_error }
+    when request.profile.width > provider.max_width or
+         request.profile.height > provider.max_height {
+        yield "DIND-AIV-REQUEST-0008: render dimensions exceed provider limits"
+    }
+    when not is_integer_between(request.frame_count, 1, DIND_AI_VIDEO_MAX_FRAMES) {
+        yield "DIND-AIV-REQUEST-0009: frame count is outside the project limit"
+    }
+    when not is_integer_between(request.seed, 0, DIND_AI_VIDEO_SEED_MODULUS - 1) {
+        yield "DIND-AIV-REQUEST-0010: seed is outside the deterministic range"
+    }
+    when not is_integer_between(request.steps, 1, DIND_AI_VIDEO_MAX_STEPS) or
+         not is_number_between(request.guidance, 0, 30) {
+        yield "DIND-AIV-REQUEST-0011: sampler steps or guidance is invalid"
+    }
+    when not contains(["euler", "heun", "ddim", "dpmpp", "unipc", "flow_match_euler"], request.sampler) {
+        yield "DIND-AIV-REQUEST-0012: sampler is not supported by the DIND contract"
+    }
+    when not contains(provider.capabilities, "neural_inference") or
+         not contains(provider.capabilities, "tensor_operations") {
+        yield "DIND-AIV-REQUEST-0013: provider has not declared inference and tensor capabilities"
+    }
+    when not contains(provider.precisions, request.precision) or
+         request.precision != provider.precision {
+        yield "DIND-AIV-REQUEST-0014: request precision is not available from provider"
+    }
+    make identity_error := validate_identity(request.identity)
+    when identity_error != "" { yield identity_error }
+    make temporal_error := validate_temporal(request.temporal, provider)
+    when temporal_error != "" { yield temporal_error }
+    make output_error := validate_output(request.output, request.profile)
+    when output_error != "" { yield output_error }
+    when kind(request.controls) != "list" or kind(request.lora_refs) != "list" or
+         kind(request.reference_assets) != "list" {
+        yield "DIND-AIV-REQUEST-0015: controls, LoRA refs and reference assets must be lists"
+    }
+    each control in request.controls {
+        when not contains(["image", "pose", "depth", "canny", "optical_flow", "segmentation", "camera", "mask", "reference_clip"], control) {
+            yield "DIND-AIV-REQUEST-0016: unknown conditioning control"
+        }
+        when not contains(provider.controls, control) {
+            yield "DIND-AIV-REQUEST-0017: provider does not advertise a requested control"
+        }
+    }
+    when not is_nonempty_text(request.checkpoint_ref) or
+         not is_nonempty_text(request.dataset_provenance_ref) or
+         not is_nonempty_text(request.license_ref) {
+        yield "DIND-AIV-REQUEST-0018: checkpoint, dataset provenance and licence references are required"
+    }
+    when request.output.watermark_mode == "" {
+        yield "DIND-AIV-REQUEST-0019: watermark policy cannot be empty"
+    }
+    yield ""
+}
+
+export craft ceil_div(numerator, denominator) {
+    when denominator <= 0 { yield 0 }
+    when numerator <= 0 { yield 0 }
+    yield (numerator + denominator - 1) // denominator
+}
+
+export craft temporal_window_count(frame_count, window_frames, overlap_frames) {
+    when not is_integer_between(frame_count, 1, DIND_AI_VIDEO_MAX_FRAMES) or
+         not is_integer_between(window_frames, 2, DIND_AI_VIDEO_MAX_WINDOW) or
+         not is_integer_between(overlap_frames, 1, window_frames - 1) {
+        yield 0
+    }
+    when frame_count <= window_frames { yield 1 }
+    make stride := window_frames - overlap_frames
+    yield 1 + ceil_div(frame_count - window_frames, stride)
+}
+
+export craft build_temporal_windows(frame_count, window_frames, overlap_frames) {
+    make count := temporal_window_count(frame_count, window_frames, overlap_frames)
+    when count == 0 {
+        yield ["ERR", "DIND-AIV-TEMPORAL-0007: invalid temporal window request"]
+    }
+    vary windows := []
+    vary index := 0
+    make stride := window_frames - overlap_frames
+    loop while index < count {
+        make start_frame := index * stride
+        make proposed_end := start_frame + window_frames
+        vary end_frame := proposed_end
+        when end_frame > frame_count { change end_frame := frame_count }
+        vary previous_anchor := 0
+        when start_frame > 0 { change previous_anchor := start_frame - 1 }
+        vary next_anchor := frame_count - 1
+        when end_frame < frame_count { change next_anchor := end_frame }
+        change windows := push(windows, {
+            window_index: index,
+            start_frame: start_frame,
+            end_frame_exclusive: end_frame,
+            previous_anchor_frame: previous_anchor,
+            next_anchor_frame: next_anchor,
+            overlap_frames: overlap_frames,
+            stride_frames: stride
+        })
+        change index := index + 1
+    }
+    yield ["OK", windows]
+}
+
+export craft frame_seed(base_seed, frame_index) {
+    when not is_integer_between(base_seed, 0, DIND_AI_VIDEO_SEED_MODULUS - 1) or
+         not is_integer_between(frame_index, 0, DIND_AI_VIDEO_MAX_FRAMES - 1) {
+        yield 0
+    }
+    make mixed := ((frame_index * 7919) + base_seed) % DIND_AI_VIDEO_SEED_MODULUS
+    yield mixed
+}
+
+export craft plan_window_frames(request, window) {
+    when kind(request) != "map" or kind(window) != "map" {
+        yield ["ERR", "DIND-AIV-TEMPORAL-0008: request and window must be maps"]
+    }
+    when window.start_frame < 0 or window.end_frame_exclusive <= window.start_frame or
+         window.end_frame_exclusive > request.frame_count {
+        yield ["ERR", "DIND-AIV-TEMPORAL-0009: window boundaries are invalid"]
+    }
+    vary frames := []
+    vary frame_index := window.start_frame
+    loop while frame_index < window.end_frame_exclusive {
+        make stride := request.temporal.anchor_stride
+        make anchor := frame_index == 0 or
+            frame_index == request.frame_count - 1 or
+            frame_index % stride == 0
+        change frames := push(frames, {
+            frame_index: frame_index,
+            seed: frame_seed(request.seed, frame_index),
+            anchor: anchor,
+            window_index: window.window_index,
+            pts_numerator: frame_index,
+            pts_denominator: request.profile.fps,
+            identity_ref: request.identity.anchor_ref,
+            character_id: request.identity.character_id
+        })
+        change frame_index := frame_index + 1
+    }
+    yield ["OK", frames]
+}
+
+export craft lerp_scalar(start_value, end_value, amount) {
+    when not is_number_between(amount, 0, 1) {
+        yield ["ERR", "DIND-AIV-CURVE-0001: interpolation amount must be in [0, 1]"]
+    }
+    yield ["OK", start_value + (end_value - start_value) * amount]
+}
+
+export craft curve_amount(amount, curve) {
+    when not is_number_between(amount, 0, 1) {
+        yield ["ERR", "DIND-AIV-CURVE-0002: curve amount must be in [0, 1]"]
+    }
+    when curve == "linear" { yield ["OK", amount] }
+    when curve == "ease_in" { yield ["OK", amount * amount] }
+    when curve == "ease_out" { yield ["OK", 1 - (1 - amount) * (1 - amount)] }
+    when curve == "smoothstep" { yield ["OK", amount * amount * (3 - 2 * amount)] }
+    when curve == "ease_in_out" {
+        when amount < 0.5 { yield ["OK", 2 * amount * amount] }
+        yield ["OK", 1 - ((-2 * amount + 2) ** 2) / 2]
+    }
+    yield ["ERR", "DIND-AIV-CURVE-0003: unknown interpolation curve"]
+}
+
+export craft interpolate_keyframe(left, right, frame_index, curve) {
+    when kind(left) != "map" or kind(right) != "map" {
+        yield ["ERR", "DIND-AIV-CURVE-0004: keyframes must be maps"]
+    }
+    when right.frame <= left.frame or frame_index < left.frame or frame_index > right.frame {
+        yield ["ERR", "DIND-AIV-CURVE-0005: keyframe segment or sample position is invalid"]
+    }
+    make linear_amount := (frame_index - left.frame) / (right.frame - left.frame)
+    make eased := curve_amount(linear_amount, curve)
+    when eased[0] != "OK" { yield eased }
+    yield lerp_scalar(left.value, right.value, eased[1])
+}
+
+export craft temporal_attention(query, keys, values) {
+    when kind(query) != "list" or kind(keys) != "list" or kind(values) != "list" {
+        yield ["ERR", "DIND-AIV-ATTN-0001: query, keys and values must be vectors/lists"]
+    }
+    when size(keys) != size(values) or size(keys) < 1 {
+        yield ["ERR", "DIND-AIV-ATTN-0002: attention key and value counts differ"]
+    }
+    yield ai["scaled_dot_product_attention"](query, keys, values)
+}
+
+export craft prompt_embedding_similarity(left_embedding, right_embedding) {
+    yield ai["cosine_similarity"](left_embedding, right_embedding)
+}
+
+export craft validate_render_tensor(tensor_descriptor) {
+    when not gpu["valid_tensor_descriptor"](tensor_descriptor) {
+        yield "DIND-AIV-GPU-0001: tensor descriptor is invalid or unsupported"
+    }
+    yield ""
+}
+
+export craft validate_render_target(target_descriptor) {
+    when not gpu["valid_render_target"](target_descriptor) {
+        yield "DIND-AIV-GPU-0002: render target descriptor is invalid"
+    }
+    yield ""
+}
+
+export craft build_generation_job(request, provider) {
+    make validation_error := validate_request(request, provider)
+    when validation_error != "" { yield ["ERR", validation_error] }
+    make window_result := build_temporal_windows(
+        request.frame_count,
+        request.temporal.window_frames,
+        request.temporal.overlap_frames
+    )
+    when window_result[0] != "OK" { yield window_result }
+    make job_id := "dind-ai-video:" ++ request.project_id ++ ":" ++
+        request.sequence_id ++ ":" ++ request.shot_id ++ ":" ++ text(request.seed)
+    yield ["OK", {
+        schema: DIND_AI_VIDEO_SCHEMA,
+        job_id: job_id,
+        project_id: request.project_id,
+        sequence_id: request.sequence_id,
+        shot_id: request.shot_id,
+        mode: request.mode,
+        state: "awaiting_provider_host",
+        dispatch_mode: "explicit_host_adapter",
+        provider_id: provider.provider_id,
+        model_id: provider.model_id,
+        model_family: provider.model_family,
+        model_hash: provider.model_hash,
+        precision: request.precision,
+        sampler: request.sampler,
+        steps: request.steps,
+        guidance: request.guidance,
+        seed: request.seed,
+        total_frames: request.frame_count,
+        fps: request.profile.fps,
+        width: request.profile.width,
+        height: request.profile.height,
+        color_space: request.profile.color_space,
+        bit_depth: request.profile.bit_depth,
+        temporal_windows: window_result[1],
+        prompt: request.positive_prompt,
+        negative_prompt: request.negative_prompt,
+        conditioning_controls: request.controls,
+        lora_refs: request.lora_refs,
+        reference_assets: request.reference_assets,
+        checkpoint_ref: request.checkpoint_ref,
+        dataset_provenance_ref: request.dataset_provenance_ref,
+        license_ref: request.license_ref,
+        endpoint_ref: provider.endpoint_ref,
+        credential_ref: provider.credential_ref,
+        secret_material_included: false,
+        identity_policy: request.identity,
+        output: request.output,
+        host_capabilities_required: ["network.provider_inference", "gpu.tensor_compute", "media.frame_store"],
+        note: "Job envelope prepared. No model inference has been submitted by this Reaper module."
+    }]
+}
+
+export craft build_film_plan(project_id, provider, shot_requests) {
+    when not is_nonempty_text(project_id) or kind(shot_requests) != "list" or size(shot_requests) < 1 {
+        yield ["ERR", "DIND-AIV-FILM-0001: film plan requires a project ID and at least one shot"]
+    }
+    vary jobs := []
+    vary index := 0
+    loop while index < size(shot_requests) {
+        when shot_requests[index].project_id != project_id {
+            yield ["ERR", "DIND-AIV-FILM-0002: shot project ID differs from film project"]
+        }
+        make job := build_generation_job(shot_requests[index], provider)
+        when job[0] != "OK" { yield job }
+        vary previous := 0
+        loop while previous < index {
+            when shot_requests[previous].shot_id == shot_requests[index].shot_id {
+                yield ["ERR", "DIND-AIV-FILM-0003: duplicate shot ID in film plan"]
+            }
+            change previous := previous + 1
+        }
+        change jobs := push(jobs, job[1])
+        change index := index + 1
+    }
+    yield ["OK", {
+        schema: "dind.ai-film-plan.v1",
+        project_id: project_id,
+        shot_count: size(jobs),
+        state: "planned_not_rendered",
+        jobs: jobs,
+        note: "Every shot is planned independently; shared continuity is enforced by anchors and review gates."
+    }]
+}
+
+export craft validate_quality_metrics(metrics, limits) {
+    when kind(metrics) != "map" or kind(limits) != "map" {
+        yield "DIND-AIV-QUALITY-0001: metrics and limits must be maps"
+    }
+    when not is_number_between(metrics.temporal_flicker, 0, 1) or
+         not is_number_between(metrics.identity_drift, 0, 1) or
+         not is_number_between(metrics.motion_residual, 0, 1) or
+         not is_number_between(metrics.lpips, 0, 1) or
+         not is_number_between(metrics.ssim, 0, 1) or
+         not is_number_between(metrics.clip_alignment, 0, 1) {
+        yield "DIND-AIV-QUALITY-0002: quality metrics must be normalized to [0, 1]"
+    }
+    when not is_number_between(limits.max_temporal_flicker, 0, 1) or
+         not is_number_between(limits.max_identity_drift, 0, 1) or
+         not is_number_between(limits.max_motion_residual, 0, 1) or
+         not is_number_between(limits.max_lpips, 0, 1) or
+         not is_number_between(limits.min_ssim, 0, 1) or
+         not is_number_between(limits.min_clip_alignment, 0, 1) {
+        yield "DIND-AIV-QUALITY-0003: quality limits must be normalized to [0, 1]"
+    }
+    when metrics.temporal_flicker > limits.max_temporal_flicker {
+        yield "DIND-AIV-QUALITY-0004: temporal flicker limit exceeded"
+    }
+    when metrics.identity_drift > limits.max_identity_drift {
+        yield "DIND-AIV-QUALITY-0005: character identity drift limit exceeded"
+    }
+    when metrics.motion_residual > limits.max_motion_residual {
+        yield "DIND-AIV-QUALITY-0006: motion-warp residual limit exceeded"
+    }
+    when metrics.lpips > limits.max_lpips {
+        yield "DIND-AIV-QUALITY-0007: perceptual distance limit exceeded"
+    }
+    when metrics.ssim < limits.min_ssim {
+        yield "DIND-AIV-QUALITY-0008: structural similarity is below the project limit"
+    }
+    when metrics.clip_alignment < limits.min_clip_alignment {
+        yield "DIND-AIV-QUALITY-0009: prompt/frame alignment is below the project limit"
+    }
+    yield ""
+}
+
+export craft validate_frame_result(result, request) {
+    when kind(result) != "map" {
+        yield "DIND-AIV-FRAME-0001: frame result must be a map"
+    }
+    when result.state != "complete" or
+         not is_integer_between(result.frame_index, 0, request.frame_count - 1) {
+        yield "DIND-AIV-FRAME-0002: frame result is incomplete or outside the shot"
+    }
+    when result.seed != frame_seed(request.seed, result.frame_index) {
+        yield "DIND-AIV-FRAME-0003: frame seed does not match deterministic schedule"
+    }
+    when not is_nonempty_text(result.asset_ref) or
+         not is_nonempty_text(result.sha256) or
+         not is_nonempty_text(result.model_hash) {
+        yield "DIND-AIV-FRAME-0004: asset, checksum and model provenance are required"
+    }
+    when result.model_hash != request.model_hash {
+        yield "DIND-AIV-FRAME-0005: result model hash differs from the requested checkpoint"
+    }
+    yield ""
+}
+
+export craft build_delivery_manifest(job, frame_results, quality_limits) {
+    when kind(job) != "map" or kind(frame_results) != "list" {
+        yield ["ERR", "DIND-AIV-MANIFEST-0001: job and frame results are required"]
+    }
+    when size(frame_results) != job.total_frames {
+        yield ["ERR", "DIND-AIV-MANIFEST-0002: frame result count does not match the planned shot"]
+    }
+    vary seen := []
+    vary index := 0
+    loop while index < size(frame_results) {
+        make frame_error := validate_frame_result(frame_results[index], {
+            frame_count: job.total_frames,
+            seed: job.seed,
+            model_hash: job.model_hash
+        })
+        when frame_error != "" { yield ["ERR", frame_error] }
+        when contains(seen, frame_results[index].frame_index) {
+            yield ["ERR", "DIND-AIV-MANIFEST-0003: duplicate frame index"]
+        }
+        change seen := push(seen, frame_results[index].frame_index)
+        change index := index + 1
+    }
+    yield ["OK", {
+        schema: "dind.ai-video-delivery-manifest.v1",
+        job_id: job.job_id,
+        project_id: job.project_id,
+        sequence_id: job.sequence_id,
+        shot_id: job.shot_id,
+        model_id: job.model_id,
+        model_hash: job.model_hash,
+        seed: job.seed,
+        frame_count: job.total_frames,
+        fps: job.fps,
+        width: job.width,
+        height: job.height,
+        color_space: job.color_space,
+        bit_depth: job.bit_depth,
+        frames: frame_results,
+        quality_limits: quality_limits,
+        state: "frames_verified_manifest_pending_host_encode",
+        provenance: {
+            checkpoint_ref: job.checkpoint_ref,
+            dataset_provenance_ref: job.dataset_provenance_ref,
+            license_ref: job.license_ref,
+            watermark_mode: job.output.watermark_mode
+        },
+        audio_sync: "frame_rate_locked",
+        host_encode_required: true
+    }]
+}
+
+export craft validate_temporal_embedding_window(query, keys, values) {
+    make result := temporal_attention(query, keys, values)
+    when result[0] != "OK" { yield result }
+    when kind(result[1]) != "list" or size(result[1]) != size(query) {
+        yield ["ERR", "DIND-AIV-ATTN-0003: temporal attention output width is invalid"]
+    }
+    yield result
+}

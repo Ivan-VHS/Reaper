@@ -1,0 +1,13 @@
+oplague 1;
+workspace "beelzebul source audit" {
+    root ".";
+    max_files 8;
+    max_file_bytes 2097152;
+}
+policy "source read only" {
+    mode read_only;
+}
+inspect source "fixture.java" as candidate;
+require candidate.language == "java" "Java source classification must be stable";
+require candidate.dynamic_execution == true "dynamic execution marker must be detected";
+report json;

@@ -1,0 +1,33 @@
+# VentuSample offline studio shell regressions.
+import "experience_shell.rpr" as shell
+
+assert(shell["page_valid"]("source-samples") and shell["page_valid"]("presets"), "source and preset pages")
+assert(shell["page_valid"]("crate") and shell["page_valid"]("chop") and shell["page_valid"]("pocket"), "CRATE source workflow")
+assert(shell["page_valid"]("drum") and shell["page_valid"]("loop") and shell["page_valid"]("arrangement"), "CRATE rhythm and arrangement workflow")
+assert(shell["page_valid"]("texture") and shell["page_valid"]("beat-routing") and shell["page_valid"]("mix") and shell["page_valid"]("print"), "CRATE production stages")
+assert(shell["page_valid"]("midi-export") and shell["page_valid"]("audio-suite") and shell["page_valid"]("plugins") and shell["page_valid"]("timebase"), "native workstation panels")
+assert(not shell["page_valid"]("live-input"), "live hardware audio page rejected")
+assert(shell["command_decision"]("queue", "preview-render", true, false) == "allow-preview-only", "render preview is non-mutating")
+
+assert(shell["command_decision"]("projects", "create-draft", true, false) == "allow-preview-only", "draft creation is non-persistent preview")
+assert(shell["command_decision"]("arrangement", "edit-local", true, false) == "deny-confirmation-required", "local edits require confirmation")
+assert(shell["command_decision"]("queue", "cancel-local", true, false) == "deny-confirmation-required", "render cancellation requires confirmation")
+assert(shell["command_decision"]("audio-suite", "export-analysis", true, false) == "deny-confirmation-required", "analysis export requires confirmation")
+assert(shell["command_decision"]("audio-suite", "export-analysis", true, true) == "allow-confirmed-metadata-export", "confirmed analysis export")
+
+assert(shell["command_decision"]("queue", "render-offline", true, false) == "deny-confirmation-required", "offline render requires confirmation")
+assert(shell["command_decision"]("queue", "render-offline", true, true) == "request-confirmed-offline-operation", "approved offline render routes to host")
+assert(shell["command_decision"]("queue", "export-pack", true, false) == "deny-confirmation-required", "pack export requires confirmation")
+assert(shell["command_decision"]("queue", "export-pack", true, true) == "request-confirmed-offline-operation", "confirmed pack export")
+assert(shell["command_decision"]("source-samples", "preview-import", true, false) == "allow-preview-only", "source import preview")
+assert(shell["command_decision"]("source-samples", "import-local", true, false) == "deny-confirmation-required", "source import requires confirmation")
+assert(shell["command_decision"]("midi-export", "export-midi", true, true) == "request-confirmed-offline-operation", "MIDI export is host-bounded")
+assert(shell["command_decision"]("audio-suite", "process-offline", true, false) == "deny-confirmation-required", "offline processing requires explicit request")
+assert(shell["command_decision"]("presets", "preview-preset", true, false) == "allow-preview-only", "preset preview")
+assert(shell["realtime_audio_allowed"]() == false, "no real-time DAW claim")
+assert(shell["hardware_capture_allowed"]() == false, "no hardware recording claim")
+assert(shell["cloud_render_allowed"]() == false, "render remains local")
+assert(shell["default_render_mode"]() == "offline-deterministic", "offline mode is default")
+assert(shell["crate_workflow_sections"]() == ["crate", "chop", "pocket", "drum", "loop", "arrangement", "texture", "beat-routing", "mix", "print"], "canonical CRATE section ordering")
+
+emit "VENTUSAMPLE_STUDIO_SHELL:PASS"

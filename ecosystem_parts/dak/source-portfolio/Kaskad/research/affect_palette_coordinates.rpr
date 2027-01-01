@@ -1,0 +1,25 @@
+# Kaskad visual research adapter.
+# These coordinates describe subjective palette preference, not mathematical evidence.
+
+export craft affect_palette_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 or size(profile[0]) > 64 { yield false }
+    when kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "number" { yield false }
+    when profile[1] < 0 or profile[1] > 100 or profile[2] < 0 or profile[2] > 100 or profile[3] < 0 or profile[3] > 100 or profile[4] < 0 or profile[4] > 100 { yield false }
+    yield true
+}
+
+# [profile_id, warmth, energy, contrast, chroma]
+export craft palette_coordinates(profile, selected_explicitly) {
+    assert(affect_palette_profile_valid(profile), "invalid subjective palette profile")
+    assert(selected_explicitly == true, "palette preference must be explicit")
+    yield [profile[1], profile[2], profile[3], profile[4]]
+}
+
+export craft palette_evidence_classification() {
+    yield "aesthetic-heuristic-only"
+}
+
+export craft claim_status_preserved(source_status, displayed_status) {
+    yield source_status == displayed_status
+}

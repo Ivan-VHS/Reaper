@@ -1,0 +1,15 @@
+# Converted from Python: integrated/Reaper/tests/test_desktop_ergonomics.py
+# Target language: Reaper (.rpr)
+
+# py-import: from reaper.desktop import bounded_editor_font_size
+craft test_editor_font_size_stays_inside_accessible_limits() {
+    # py-stmt: assert bounded_editor_font_size(14, 1) == 15
+    # py-stmt: assert bounded_editor_font_size(14, -1) == 13
+    # py-stmt: assert bounded_editor_font_size(22, 1) == 22
+    # py-stmt: assert bounded_editor_font_size(10, -1) == 10
+}
+
+craft test_editor_font_size_handles_large_steps_without_overflow() {
+    # py-stmt: assert bounded_editor_font_size(14, 50) == 22
+    # py-stmt: assert bounded_editor_font_size(14, -50) == 10
+}

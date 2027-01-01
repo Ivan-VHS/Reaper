@@ -1,0 +1,212 @@
+# Converted from Python: source-portfolio/Noi/scripts/verify_gui.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: import tempfile
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "src")))
+# py-import: from noi.app import NoiApp
+# py-import: from noi.materials import MaterialButton, MaterialSurface, SignalScope
+# py-import: from noi.ecosystem import integration_report
+craft main() {
+    # py-try
+    make root := tk["Tk"]()
+    # py-except tk.TclError
+    if (sys["platform"]["startswith"]("linux") and (not os["environ"]["get"]("NOI_GUI_UNDER_XVFB"))) {
+        make xvfb_run := shutil["which"]("xvfb-run")
+        if xvfb_run {
+            make env := os["environ"]["copy"]()
+            # py-assign: env['NOI_GUI_UNDER_XVFB'] = '1'
+            vary _tmp_assign := "1"
+            make _ := env["pop"]("DISPLAY", nothing)
+            yield subprocess["run"]([xvfb_run, "-a", "-s", "-screen 0 1600x900x24", sys["executable"], str(Path(__file__)["resolve"]())], env, false)["returncode"]
+        }
+    }
+    # py-stmt: raise
+    make app := NoiApp(root)
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    make window_ratio := (root["winfo_width"]() / max(1, root["winfo_height"]()))
+    make video_ratio := (app["video_frame"]["winfo_width"]() / max(1, app["video_frame"]["winfo_height"]()))
+    make deck_count := len(app["_build_command_deck"]())
+    make primary_tabs := len(app["inspector_pages"])
+    make secondary_tabs := len(app["more_tabs"]["tabs"]())
+    make header_navigation := len(app["_header_nav_buttons"])
+    make rail_actions := len(app["_rail_buttons"])
+    make placeholder_art := (app["_hero_master_image"] != nothing)
+    make material_surfaces := len(app["_material_surfaces"])
+    make material_buttons := all("(isinstance(button, MaterialButton) for button in app._header_nav_buttons.values())")
+    make material_scope := isinstance(app["_scope_preview"], SignalScope)
+    vary frame_counter_toggle := false
+    # py-with: tempfile.TemporaryDirectory(prefix='noi-gui-check-')
+    make original_settings_path := app["settings"]["path"]
+    # py-assign: app.settings.path = Path(temp_dir) / 'settings.json'
+    vary _tmp_assign := (Path(temp_dir) / "settings.json")
+    # py-assign: app.frame_counter_enabled = False
+    change _tmp_assign := false
+    make _ := app["settings"]["set"]("frame_counter_enabled", false)
+    make _ := app["toggle_frame_counter"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    make enabled_ok := (app["frame_counter_enabled"] and app["frame_counter_label"]["winfo_ismapped"]())
+    make _ := app["toggle_frame_counter"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    make disabled_ok := ((not app["frame_counter_enabled"]) and (not app["frame_counter_label"]["winfo_ismapped"]()))
+    change frame_counter_toggle := bool((enabled_ok and disabled_ok))
+    # py-assign: app.settings.path = original_settings_path
+    change _tmp_assign := original_settings_path
+    make report := integration_report()
+    make repositories := "{item['repository'] for item in report['integrations']}"
+    make failures := []
+    if (abs((window_ratio - (16 / 9))) > 0.02) {
+        make _ := failures["append"]("window aspect ratio is " ++ text(window_ratio) ++ ", expected 16:9")
+    }
+    if (abs((video_ratio - (16 / 9))) > 0.02) {
+        make _ := failures["append"]("video aspect ratio is " ++ text(video_ratio) ++ ", expected 16:9")
+    }
+    if (primary_tabs != 5) {
+        make _ := failures["append"]("expected 5 stacked inspector pages, found " ++ text(primary_tabs))
+    }
+    if (secondary_tabs != 5) {
+        make _ := failures["append"]("expected 5 Tools subpages, found " ++ text(secondary_tabs))
+    }
+    if (header_navigation != 6) {
+        make _ := failures["append"]("expected 6 compact top navigation workspaces, found " ++ text(header_navigation))
+    }
+    if (rail_actions != 7) {
+        make _ := failures["append"]("expected 7 contextual rail actions, found " ++ text(rail_actions))
+    }
+    if (not placeholder_art) {
+        make _ := failures["append"]("cinematic placeholder artwork was not loaded from packaged assets")
+    }
+    if (material_surfaces != 5) {
+        make _ := failures["append"]("expected 5 material panel surfaces, found " ++ text(material_surfaces))
+    }
+    if (not material_buttons) {
+        make _ := failures["append"]("workspace navigation is not using the custom animated material controls")
+    }
+    if (not material_scope) {
+        make _ := failures["append"]("scope design preview was not created")
+    }
+    if (not frame_counter_toggle) {
+        make _ := failures["append"]("optional source frame counter did not toggle on/off cleanly")
+    }
+    # py-try
+    make base_video_width := app["video_column"]["winfo_width"]()
+    make base_video_height := app["video_column"]["winfo_height"]()
+    make _ := app["toggle_inspector"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    make inspector_ratio := (app["video_frame"]["winfo_width"]() / max(1, app["video_frame"]["winfo_height"]()))
+    make video_right := (app["video_column"]["winfo_rootx"]() + app["video_column"]["winfo_width"]())
+    make transport_top := app["transport"]["winfo_rooty"]()
+    make inspector_left := app["inspector"]["winfo_rootx"]()
+    make inspector_bottom := (app["inspector"]["winfo_rooty"]() + app["inspector"]["winfo_height"]())
+    if ((abs((app["video_column"]["winfo_width"]() - base_video_width)) > 1) or (abs((app["video_column"]["winfo_height"]() - base_video_height)) > 1)) {
+        make _ := failures["append"]("inspector changed the full-bleed video viewport geometry")
+    }
+    if (abs((inspector_ratio - (16 / 9))) > 0.02) {
+        make _ := failures["append"]("full-bleed video aspect is " ++ text(inspector_ratio) ++ ", expected 16:9")
+    }
+    if (inspector_bottom > (transport_top - 2)) {
+        make _ := failures["append"]("inspector drawer overlaps the transport control zone")
+    }
+    if (inspector_left >= video_right) {
+        make _ := failures["append"]("inspector drawer is not floating over the video stage")
+    }
+    make _ := app["toggle_queue_drawer"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    if (app["inspector_visible"] or (not app["queue_visible"])) {
+        make _ := failures["append"]("queue and inspector drawers must be mutually exclusive")
+    }
+    if (abs((app["video_column"]["winfo_width"]() - base_video_width)) > 1) {
+        make _ := failures["append"]("queue drawer changed the full-bleed video viewport geometry")
+    }
+    make _ := app["toggle_queue_drawer"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    if (abs((app["video_column"]["winfo_width"]() - base_video_width)) > 1) {
+        make _ := failures["append"]("closing drawers changed the full cinema viewport geometry")
+    }
+    # py-except Exception
+    make _ := failures["append"]("drawer reflow interaction failed: " ++ text(exc))
+    # py-try
+    make _ := app["settings"]["set"]("inspector_pinned", false)
+    make _ := root["geometry"]("1120x630")
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    make _ := app["_apply_responsive_layout"]()
+    if (app["_responsive_mode"] != "compact") {
+        make _ := failures["append"]("expected compact chrome at 1120 dp, got " ++ text(app["_responsive_mode"]))
+    }
+    if (not app["compact_workspace_button"]["winfo_ismapped"]()) {
+        make _ := failures["append"]("compact workspace menu is not visible below breakpoint")
+    }
+    if any("(button.winfo_ismapped() for button in app._header_nav_buttons.values())") {
+        make _ := failures["append"]("expanded workspace tabs remain visible in compact mode")
+    }
+    make compact_video_geometry := [app["video_frame"]["winfo_width"](), app["video_frame"]["winfo_height"]()]
+    make _ := app["toggle_inspector_pin"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    if (app["_responsive_mode"] != "expanded") {
+        make _ := failures["append"]("pinning the inspector did not preserve expanded navigation")
+    }
+    if (not all("(button.winfo_ismapped() for button in app._header_nav_buttons.values())")) {
+        make _ := failures["append"]("expanded workspace navigation did not return while inspector pinned")
+    }
+    if app["compact_workspace_button"]["winfo_ismapped"]() {
+        make _ := failures["append"]("compact workspace menu remained visible while pinned")
+    }
+    if ([app["video_frame"]["winfo_width"](), app["video_frame"]["winfo_height"]()] != compact_video_geometry) {
+        make _ := failures["append"]("pinning inspector changed video stage geometry")
+    }
+    make _ := app["toggle_inspector_pin"]()
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    if (app["_responsive_mode"] != "compact") {
+        make _ := failures["append"]("unpinning the inspector did not restore compact navigation")
+    }
+    make _ := root["geometry"]("1440x810")
+    make _ := root["update_idletasks"]()
+    make _ := root["update"]()
+    make _ := app["_apply_responsive_layout"]()
+    if (app["_responsive_mode"] != "expanded") {
+        make _ := failures["append"]("expanded navigation did not restore after widening the window")
+    }
+    # py-except Exception
+    make _ := failures["append"]("responsive navigation interaction failed: " ++ text(exc))
+    if (deck_count < 92) {
+        make _ := failures["append"]("command deck has only " ++ text(deck_count) ++ " entries")
+    }
+    if app["queue_visible"] {
+        make _ := failures["append"]("queue drawer should start hidden")
+    }
+    if (("Kungen" in repositories) or ("Potreby" in repositories)) {
+        make _ := failures["append"]("removed products remain in the runtime integration inventory")
+    }
+    if (len(repositories) != 9) {
+        make _ := failures["append"]("expected 9 project records, found " ++ text(len(repositories)))
+    }
+    make _ := app["close"]()
+    if failures {
+        each failure in failures {
+            emit "FAIL: " ++ text(failure)
+        }
+        yield 1
+    }
+    emit {"ok": true, "window_ratio": round(window_ratio, 5), "video_ratio": round(video_ratio, 5), "primary_pages": primary_tabs, "tools_subpages": secondary_tabs, "header_navigation": header_navigation, "tool_rail_actions": rail_actions, "placeholder_art": placeholder_art, "material_surfaces": material_surfaces, "material_navigation": material_buttons, "scope_preview": material_scope, "frame_counter_toggle": frame_counter_toggle, "command_actions": deck_count, "repositories": len(repositories), "queue_drawer_default": "hidden", "drawer_behavior": "floating-over-full-bleed-video", "responsive_mode": "compact-below-1180dp; inspector-pin-protects-expanded-mode"}
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

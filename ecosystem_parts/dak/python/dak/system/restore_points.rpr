@@ -1,0 +1,64 @@
+# DAK System Restore Points v1.
+# Reaper validates policy and state only. A trusted native provider must create,
+# flush, reopen and verify the snapshot before it can return a durable descriptor.
+
+export craft capability_granted(grants, capability) {
+    when kind(grants) != "list" or size(grants) > 64 { yield false }
+    vary found := false
+    each grant in grants {
+        when kind(grant) == "text" and grant == capability { change found := true }
+    }
+    yield found
+}
+
+# Descriptor:
+# [schema, restore_id, scope, capsule_id, source_generation, target_generation,
+#  capsule_manifest_sha256, snapshot_sha256, integrity_state, durability_state].
+# "verified" and "durable" are trusted-provider attestations. This contract
+# checks their shape and linkage; it does not compute hashes or flush media.
+export craft descriptor_valid(point) {
+    when kind(point) != "list" or size(point) != 10 { yield false }
+    when kind(point[0]) != "text" or kind(point[1]) != "text" or kind(point[2]) != "text" or kind(point[3]) != "text" { yield false }
+    when kind(point[4]) != "number" or kind(point[5]) != "number" or kind(point[6]) != "text" or kind(point[7]) != "text" { yield false }
+    when kind(point[8]) != "text" or kind(point[9]) != "text" { yield false }
+    when point[0] != "dak.restore-point.v1" or point[1] == "" or point[2] != "system" or point[3] == "" { yield false }
+    when point[4] % 1 != 0 or point[5] % 1 != 0 or point[4] < 0 or point[5] <= point[4] { yield false }
+    when size(point[6]) != 64 or size(point[7]) != 64 { yield false }
+    when point[8] != "verified" or point[9] != "durable" { yield false }
+    yield true
+}
+
+# Authorization/preflight only, not a snapshot write. The native provider must
+# return descriptor_valid(point) only after durable read-back verification.
+export craft creation_policy(capsule_id, source_generation, target_generation,
+    manifest_digest, migration_state, consent, storage_state,
+    required_bytes, available_bytes, grants) {
+    when kind(capsule_id) != "text" or capsule_id == "" or kind(manifest_digest) != "text" or size(manifest_digest) != 64 {
+        yield "reject-capsule-reference"
+    }
+    when kind(source_generation) != "number" or kind(target_generation) != "number" or source_generation % 1 != 0 or target_generation % 1 != 0 or source_generation < 0 or target_generation <= source_generation {
+        yield "reject-generation"
+    }
+    when migration_state != "capsule-verified" { yield "reject-capsule-not-verified" }
+    when kind(consent) != "boolean" or not consent { yield "reject-consent" }
+    when storage_state != "ready" { yield "reject-storage-unavailable" }
+    when kind(required_bytes) != "number" or kind(available_bytes) != "number" or required_bytes % 1 != 0 or available_bytes % 1 != 0 or required_bytes <= 0 or available_bytes < 0 or required_bytes > 1099511627776 {
+        yield "reject-storage-size"
+    }
+    when required_bytes > available_bytes { yield "reject-insufficient-space" }
+    when not capability_granted(grants, "system.recovery.create") { yield "deny-capability" }
+    yield "create-system-restore-point-plan-only"
+}
+
+# Migration restore points are bound to one exact target generation. Restoring
+# them after an unrelated later generation requires a separately reviewed policy.
+export craft restore_policy(point, current_generation, consent, storage_state, grants) {
+    when not descriptor_valid(point) { yield "reject-restore-point" }
+    when kind(current_generation) != "number" or current_generation % 1 != 0 or current_generation != point[5] {
+        yield "reject-generation-mismatch"
+    }
+    when kind(consent) != "boolean" or not consent { yield "reject-consent" }
+    when storage_state != "ready" { yield "reject-storage-unavailable" }
+    when not capability_granted(grants, "system.recovery.restore") { yield "deny-capability" }
+    yield "restore-source-generation-plan-only"
+}

@@ -1,0 +1,196 @@
+# Converted from C#: integrated/DAK/projects/entropy-relay/Rendering/ConsoleRenderer.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+# cs: using System.Text;
+# cs: using EntropyRelay.Core;
+
+# cs: namespace EntropyRelay.Rendering;
+
+# cs: public sealed class ConsoleRenderer
+# cs: {
+    # cs: private const int MapWidth = 37;
+    # cs: private const int MapHeight = 11;
+    # cs: private const int RenderHeight = 25;
+    # cs: private readonly StringBuilder _frame = new(4096);
+    # cs: private int _lineCount;
+
+    craft Render(engine, input, hasKeyRelease) {
+    # cs: {
+        # cs: _frame.Clear();
+        # cs: _lineCount = 0;
+        # cs: AddLine("ENTROPY RELAY  /  STAGE OMEGA", ConsoleColor.Cyan);
+        # cs: AddLine($"CYCLE {engine.State.Cycle:000}    SEED {engine.State.WorldSeed:X16}    PHASE {PhaseIndex(engine.State.Phase)}/5");
+        # cs: AddLine($"ENERGY {Meter(engine.State.Energy / 100f, 22)} {engine.State.Energy,5:0}%    INTEGRITY {Meter(engine.State.Integrity, 16)} {engine.State.Integrity * 100f,4:0}%");
+        # cs: AddLine(new string('-', 63), ConsoleColor.DarkGray);
+
+        # cs: switch (engine.State.Phase)
+        # cs: {
+            # cs: case GamePhase.PulseTravel: RenderPulse(engine); break;
+            # cs: case GamePhase.OrbitNavigation: RenderOrbit(engine, input); break;
+            # cs: case GamePhase.GardenTend: RenderGarden(engine); break;
+            # cs: case GamePhase.SignalTransmit: RenderSignal(engine, input); break;
+            # cs: case GamePhase.MemoryScan: RenderMemory(engine); break;
+        }
+
+        # cs: AddLine(new string('-', 63), ConsoleColor.DarkGray);
+        # cs: AddLine(engine.State.Message, ConsoleColor.Yellow);
+        # cs: AddLine(hasKeyRelease
+            # cs: ? (input.IsPressed ? $"SPACE HELD  {input.HoldDurationSeconds:0.00}s  | release to send impulse" : "SPACE: press / hold / release     ESC: exit")
+            # cs: : "SPACE: impulse tap     ESC: exit  | this terminal sends taps, not key-up events");
+        # cs: AddLine($"MEMORY LOG {engine.Meta.UnlockedFragments.Count}/5    CYCLES SAVED {engine.Meta.CompletedCycles}    BEST CLARITY {engine.Meta.BestSignalClarity * 100f:0}%");
+        # cs: while (_lineCount < RenderHeight) AddLine(string.Empty);
+
+        # cs: try
+        # cs: {
+            # cs: Console.SetCursorPosition(0, 0);
+            # cs: Console.Write(_frame.ToString());
+        }
+        # cs: catch (IOException)
+        # cs: {
+            emit _frame.ToString()
+        }
+    }
+
+    craft RenderPulse(engine) {
+    # cs: {
+        vary pulse := engine.Pulse
+        # cs: AddLine("I. PULSE / synchronize with the fog", ConsoleColor.Cyan);
+        # cs: AddLine("Press SPACE when the moving crest crosses the center.");
+        # cs: AddLine("The trough is a safe brake; a miss creates dissonance.");
+        vary wave := new StringBuilder("[")
+        # cs: for (var i = 0; i < 51; i++)
+        # cs: {
+            vary value := Math.Sin(pulse.PhaseAngle + (i - 25) * 0.21)
+            # cs: wave.Append(value > 0.72 ? '^' : value < -0.72 ? '_' : '-');
+        }
+        # cs: wave.Append(']');
+        # cs: AddLine(wave.ToString(), ConsoleColor.Green);
+        # cs: AddLine($"SYNC {Meter(pulse.LastAccuracy, 24)} {pulse.LastAccuracy * 100f:0}%    PERFECT PULSES {pulse.PerfectPulses}");
+        # cs: AddLine($"ENERGY TO ORBIT {Meter(pulse.Energy / 72f, 24)} {pulse.Energy:0}/72");
+        # cs: AddLine("Hint: the next crest is one quarter-turn ahead of the wave trough.");
+    }
+
+    craft RenderOrbit(engine, input) {
+    # cs: {
+        vary orbit := engine.Orbit
+        # cs: AddLine("II. ORBIT / bend the trajectory", ConsoleColor.Cyan);
+        # cs: AddLine("Hold SPACE to raise a gravity anchor; release to slingshot.");
+        # cs: AddLine($"GATEWAY RANGE {orbit.DistanceToGateway:0.0}    ROUTE {Meter(orbit.RouteProgress, 20)} {orbit.RouteProgress * 100f:0}%");
+
+        vary grid := new char[MapHeight, MapWidth]
+        # cs: for (var y = 0; y < MapHeight; y++)
+        # cs: for (var x = 0; x < MapWidth; x++) grid[y, x] = ' ';
+
+        # cs: foreach (var point in orbit.PredictTrajectory(32, 0.12f))
+        # cs: {
+            # cs: var (x, y) = MapPoint(point);
+            # cs: if (Inside(x, y)) grid[y, x] = '.';
+        }
+        # cs: foreach (var planet in orbit.Planets)
+        # cs: {
+            # cs: var (x, y) = MapPoint(planet);
+            # cs: if (Inside(x, y)) grid[y, x] = 'o';
+        }
+        # cs: var (gatewayX, gatewayY) = MapPoint(orbit.Gateway);
+        # cs: if (Inside(gatewayX, gatewayY)) grid[gatewayY, gatewayX] = 'G';
+        # cs: var (shipX, shipY) = MapPoint(orbit.Position);
+        # cs: if (Inside(shipX, shipY)) grid[shipY, shipX] = 'S';
+
+        # cs: for (var y = 0; y < MapHeight; y++)
+        # cs: {
+            vary row := new char[MapWidth]
+            # cs: for (var x = 0; x < MapWidth; x++) row[x] = grid[y, x];
+            # cs: AddLine(new string(row), ConsoleColor.DarkCyan);
+        }
+        # cs: AddLine($"VELOCITY {orbit.Velocity.Length():0.00}    ANCHOR {(input.IsPressed ? "ACTIVE" : "IDLE")}    HAZARD {orbit.HazardDamage * 100f:0}%");
+    }
+
+    craft RenderGarden(engine) {
+    # cs: {
+        vary garden := engine.Garden
+        # cs: AddLine("III. ENTROPY GARDEN / cultivate the key pattern", ConsoleColor.Cyan);
+        # cs: AddLine("Each impulse toggles GROWTH <-> DECAY. Watch the cross emerge.");
+        # cs: AddLine($"MODE {garden.ModeName}    TICKS {garden.Ticks}    BALANCE {garden.ModeBalance * 100f:0}%    DENSITY {garden.Density * 100f:0}%");
+        # cs: foreach (var row in garden.RenderRows()) AddLine("  " + row, ConsoleColor.Green);
+        # cs: AddLine($"PATTERN MATCH {Meter(garden.PatternScore, 24)} {garden.PatternScore * 100f:0}%    TARGET: CROSS");
+        # cs: AddLine("# bloom   + sprout   : soil   . dead   x target cell awaiting growth");
+    }
+
+    craft RenderSignal(engine, input) {
+    # cs: {
+        vary signal := engine.Signal
+        # cs: AddLine("IV. SIGNAL / transmit the living pattern", ConsoleColor.Cyan);
+        # cs: AddLine("Hold SPACE to boost amplitude. Release to clear accumulated noise.");
+        # cs: AddLine($"CORRELATION {Meter(signal.Correlation, 24)} {signal.Correlation * 100f:0}%");
+        # cs: AddLine($"AMPLITUDE   {Meter(signal.Amplitude, 24)} {signal.Amplitude * 100f:0}%");
+        # cs: AddLine($"NOISE FLOOR {Meter(signal.Noise, 24)} {signal.Noise * 100f:0}%");
+        # cs: AddLine($"CLEAN WINDOW {signal.GoodSeconds:0.0}/3.2 sec   BOOST {(input.IsPressed ? "ON" : "OFF")}");
+        vary scope := new StringBuilder()
+        # cs: for (var i = 0; i < 49; i++)
+        # cs: {
+            vary sent := Math.Sin(i * 0.31)
+            vary received := sent * signal.Amplitude + Math.Sin(i * 1.71) * signal.Noise * 0.6
+            # cs: scope.Append(Math.Abs(received - sent * 0.48) > 0.55 ? '!' : received > 0.35 ? '/' : received < -0.35 ? '\\' : '.');
+        }
+        # cs: AddLine("[" + scope + "]", signal.Correlation >= 0.70f ? ConsoleColor.Green : ConsoleColor.Red);
+    }
+
+    craft RenderMemory(engine) {
+    # cs: {
+        vary memory := engine.Memory
+        # cs: AddLine("V. MEMORY / scan before the archive decays", ConsoleColor.Cyan);
+        # cs: AddLine("Each tap reveals nearby fragments and damages nearby memory cells.");
+        # cs: AddLine($"FRAGMENTS {memory.FragmentsFound}/5    SCANS {memory.Scans}/30    INTEGRITY {memory.Integrity * 100f:0}%");
+        # cs: foreach (var row in memory.RenderRows()) AddLine("  " + row, ConsoleColor.Magenta);
+        # cs: foreach (var fragment in memory.FoundFragments) AddLine("  + " + fragment, ConsoleColor.Yellow);
+        # cs: AddLine("? unknown   * readable   ~ corrupted");
+    }
+
+    craft AddLine(value, color) {
+    # cs: {
+        # cs: if (color is { } selected)
+        # cs: {
+            # cs: _frame.Append("\u001b[").Append(ColorCode(selected)).Append('m');
+            # cs: _frame.Append(value);
+            # cs: _frame.Append("\u001b[0m");
+        }
+        # cs: else
+        # cs: {
+            # cs: _frame.Append(value);
+        }
+        # cs: _frame.AppendLine("\u001b[K");
+        # cs: _lineCount++;
+    }
+
+    craft Meter(value, width) {
+    # cs: {
+        vary filled := Math.Clamp((int)Math.Round(Math.Clamp(value, 0f, 1f) * width), 0, width)
+        yield "[" + new string('#', filled) + new string('.', width - filled) + "]"
+    }
+
+    craft PhaseIndex(phase) {
+
+    # cs: private static (int X, int Y) MapPoint(Vector2 point)
+    # cs: {
+        vary x := (int)Math.Round((point.X + 13f) / 26f * (MapWidth - 1))
+        vary y := (int)Math.Round((point.Y + 9f) / 18f * (MapHeight - 1))
+        yield (x, y)
+    }
+
+    craft Inside(x, y) {
+
+    craft ColorCode(color) {
+    # cs: {
+        # cs: ConsoleColor.Red => 31,
+        # cs: ConsoleColor.Green => 32,
+        # cs: ConsoleColor.Yellow => 33,
+        # cs: ConsoleColor.Blue => 34,
+        # cs: ConsoleColor.Magenta => 35,
+        # cs: ConsoleColor.Cyan => 36,
+        # cs: ConsoleColor.DarkGray => 90,
+        # cs: ConsoleColor.DarkCyan => 36,
+        # cs: _ => 37
+    }
+}
+}}}}}}}}}}}

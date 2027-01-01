@@ -1,0 +1,22 @@
+import "../integrations/reaper/os_application_layer.rpr" as os_app
+
+make process := [1, 0, 100, 1048576, 80, "running", ["fs.read"]]
+make ready := [["idle", 0, 10, "ready"], ["kernel", 10, 20, "ready"]]
+assert(os_app["process_admission"](process, true) == "admit-reaper-application-policy-only", "valid process request reaches DAK policy")
+assert(os_app["process_admission"](process, false) == "deny-missing-capability", "application cannot bypass capability admission")
+assert(os_app["process_admission"]([1, 0], true) == "deny-dak-process-policy", "malformed process is denied by DAK owner")
+assert(os_app["memory_mapping_admission"](4096, 8192, 8192, "rw", true) == "admit-reaper-memory-request-only", "aligned virtual and physical mapping policy admitted")
+assert(os_app["memory_mapping_admission"](4097, 8192, 8192, "rwx", true) == "deny-dak-memory-policy", "invalid mapping denied")
+assert(os_app["memory_mapping_admission"](4096, 4097, 8192, "rw", true) == "deny-dak-memory-policy", "unaligned physical mapping denied")
+assert(os_app["task_selection"](ready) == "kernel", "task selection is delegated to DAK scheduler policy")
+assert(os_app["atomic_order_admission"]("acq_rel", "acquire") == "admit-dak-atomic-contract-only", "valid atomic order admitted")
+assert(os_app["atomic_order_admission"]("relaxed", "seq_cst") == "deny-invalid-atomic-order", "invalid atomic order rejected")
+make process_envelope := os_app["process_request_envelope"](101, 7)
+assert(size(process_envelope) == 12 and process_envelope[0] == "DAK_REAPER_APP_REQUEST_V1", "process request uses the versioned native envelope")
+assert(process_envelope[1] == 1 and process_envelope[2] == 1 and process_envelope[3] == 101 and process_envelope[4] == 7, "process request fields preserve the C11 ABI order")
+assert(process_envelope[9] == 0 and process_envelope[10] == 0 and process_envelope[11] == 0, "process request clears native permissions, flags and reserved fields")
+make map_envelope := os_app["memory_map_request_envelope"](102, 8, 16384, 32768, 8192, 4096, 3)
+assert(size(map_envelope) == 12 and map_envelope[2] == 2 and map_envelope[5] == 16384 and map_envelope[6] == 32768 and map_envelope[9] == 3, "memory-map request preserves virtual/physical addresses, page size and permissions")
+assert(map_envelope[10] == 0 and map_envelope[11] == 0, "memory-map request clears native flags and reserved fields")
+assert(os_app["process_request_envelope"](0, 7)[0] == "DENY_INVALID_REQUEST", "invalid request identity is denied before native admission")
+emit "DAK_REAPER_OS_APPLICATION_LAYER:PASS"

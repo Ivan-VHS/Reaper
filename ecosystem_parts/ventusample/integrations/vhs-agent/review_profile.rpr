@@ -1,0 +1,23 @@
+# VentuSample: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Deterministic seed handling, render repeatability and sample-rate correctness.",
+        "DSP numerical stability, clipping, headroom, latency and channel-layout preservation.",
+        "Stem alignment, export metadata, batch cancellation and recovery.",
+        "Sample provenance, source licensing and generated-asset attribution.",
+        "Memory, CPU and disk budgets for long renders and large batches."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "render_seed",
+        "sample_rate",
+        "channel_layout",
+        "dsp_fixture",
+        "license_provenance",
+        "render_hash",
+        "test_result"
+    ]
+}

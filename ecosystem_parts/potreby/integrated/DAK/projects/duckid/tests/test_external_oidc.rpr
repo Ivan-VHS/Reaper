@@ -1,0 +1,106 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_external_oidc.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import time
+# py-import: import pytest
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.oidc_external import ExternalOIDCProvider, _verify_id_token
+# py-import: from duckid.provider_catalog import ProviderCatalog, _https_or_loopback
+# py-import: from duckid.vault import CredentialVault
+# class MemoryKeyring
+# class Backend
+make priority := 1
+# class Errors
+# class PasswordDeleteError(Exception)
+# pass
+make errors := Errors()
+craft MemoryKeyring____init__(self) {
+    # py-assign: self.values = {}
+    vary _tmp_assign := {}
+}
+
+craft MemoryKeyring__get_keyring(self) {
+    yield self["Backend"]()
+}
+
+craft MemoryKeyring__get_password(self, service, username) {
+    yield self["values"]["get"]([service, username])
+}
+
+craft MemoryKeyring__set_password(self, service, username, value) {
+    # py-assign: self.values[service, username] = value
+    vary _tmp_assign := value
+}
+
+craft MemoryKeyring__delete_password(self, service, username) {
+    if (not ([service, username] in self["values"])) {
+        # py-stmt: raise self.errors.PasswordDeleteError()
+    }
+    # py-stmt: del self.values[service, username]
+}
+
+craft test_external_provider_rotates_access_token_on_refresh(monkeypatch) {
+    make vault := CredentialVault(MemoryKeyring())
+    make catalog := ProviderCatalog(vault)
+    make record := {"name": "example-idp", "issuer": "https://idp.example.test", "client_id": "client", "client_secret": nothing, "redirect_uri": "http://127.0.0.1:8769/callback", "scopes": ["openid", "profile"], "metadata": {"token_endpoint": "https://idp.example.test/token"}, "enabled": true}
+    # py-import: from duckid.provider_catalog import provider_record_key, provider_token_key
+    make _ := vault["put"](provider_record_key("example-idp"), record)
+    make _ := catalog["add_to_index"]("example-idp")
+    make _ := vault["put"](provider_token_key("example-idp"), {"access_token": "expired", "refresh_token": "refresh-old", "expires_at": (time["time"]() - 10), "profile": {"name": "Duck User"}, "subject": "subject-1"})
+    make calls := []
+    craft post(url, form) {
+        make _ := calls["append"]([url, form])
+        yield {"access_token": "fresh", "refresh_token": "refresh-new", "expires_in": 3600, "token_type": "Bearer"}
+    }
+
+    make _ := monkeypatch["setattr"]("duckid.oidc_external._post_form", post)
+    make provider := ExternalOIDCProvider("example-idp", catalog)
+    # py-stmt: assert provider.access_token() == 'fresh'
+    # py-stmt: assert calls[0][1]['grant_type'] == 'refresh_token'
+    # py-stmt: assert vault.get(provider_token_key('example-idp'))['refresh_token'] == 'refresh-new'
+}
+
+craft test_provider_identifier_maps_to_bounded_stable_keyring_names() {
+    # py-import: from duckid.provider_catalog import provider_record_key, provider_token_key
+    make long_name := ("provider-" + ("x" * 24))
+    # py-stmt: assert len(provider_record_key(long_name)) <= 32
+    # py-stmt: assert len(provider_token_key(long_name)) <= 32
+    # py-stmt: assert provider_record_key(long_name) == provider_record_key(long_name)
+    # py-stmt: assert provider_record_key(long_name) != provider_record_key(long_name + 'x')
+}
+
+# @pytest.mark.parametrize('url', ['http://example.com', 'https://user:pass@login.example.test', 'https://login.example.test#fragment', 'https://', 'http://localhost:8768'])
+craft test_external_oidc_endpoints_reject_untrusted_url_forms(url) {
+    # py-stmt: assert not _https_or_loopback(url)
+}
+
+craft test_external_oidc_allows_https_and_numeric_loopback() {
+    # py-stmt: assert _https_or_loopback('https://login.example.test/tenant/v2.0')
+    # py-stmt: assert _https_or_loopback('http://127.0.0.1:9000/issuer')
+}
+
+craft test_verify_external_id_token_requires_valid_subject_and_azp(monkeypatch) {
+    # class DummyJWT
+    # @staticmethod
+    craft DummyJWT__get_unverified_header(_token) {
+        yield {"alg": "RS256", "kid": "key-1"}
+    }
+
+    # class PyJWK
+    # @staticmethod
+    craft PyJWK__from_dict(_jwk, algorithm) {
+        yield type("Key", [], {"key": object()})()
+    }
+
+    # @staticmethod
+    craft DummyJWT__decode() {
+        yield {"iss": "https://login.example.test", "aud": ["client", "another-client"], "sub": "user-1", "azp": "different-client", "nonce": "nonce-1"}
+    }
+
+    make _ := monkeypatch["setitem"](__import__("sys")["modules"], "jwt", DummyJWT)
+    make _ := monkeypatch["setattr"]("duckid.oidc_external._http_json", "lambda _url: {'keys': [{'kid': 'key-1', 'kty': 'RSA', 'alg': 'RS256'}]}")
+    make record := {"metadata": {"id_token_signing_alg_values_supported": ["RS256"], "jwks_uri": "https://login.example.test/keys"}, "issuer": "https://login.example.test", "client_id": "client"}
+    # py-with: pytest.raises(DuckIDError, match='authorized party')
+    make _ := _verify_id_token(record, "signed-token", "nonce-1")
+}

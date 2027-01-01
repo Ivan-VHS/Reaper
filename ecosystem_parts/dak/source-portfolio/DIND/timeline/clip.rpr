@@ -1,0 +1,27 @@
+# Clip: [clip_id, track_id, asset_id, source_in, source_out, timeline_start, enabled].
+export craft clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 7 { yield false }
+    when kind(clip[0]) != "text" or size(trim(clip[0])) == 0 { yield false }
+    when kind(clip[1]) != "text" or size(trim(clip[1])) == 0 { yield false }
+    when kind(clip[2]) != "text" or size(trim(clip[2])) == 0 { yield false }
+    when kind(clip[3]) != "number" or kind(clip[4]) != "number" or kind(clip[5]) != "number" { yield false }
+    when clip[3] < 0 or clip[4] <= clip[3] or clip[5] < 0 { yield false }
+    when clip[3] % 1 != 0 or clip[4] % 1 != 0 or clip[5] % 1 != 0 { yield false }
+    when kind(clip[6]) != "boolean" { yield false }
+    yield true
+}
+
+export craft clip_duration(clip) {
+    when not clip_valid(clip) { yield -1 }
+    yield clip[4] - clip[3]
+}
+
+export craft clip_end_frame(clip) {
+    when not clip_valid(clip) { yield -1 }
+    yield clip[5] + clip_duration(clip)
+}
+
+export craft clips_overlap(left, right) {
+    when not clip_valid(left) or not clip_valid(right) { yield false }
+    yield left[5] < clip_end_frame(right) and right[5] < clip_end_frame(left)
+}

@@ -1,0 +1,178 @@
+# Converted from Python: tools/oplague_cli.py
+# Target language: Reaper (.rpr)
+
+# OPlague JSON registry, snapshot diff, INF evidence, and dry-run CLI.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from tools.device_registry import RegistryError, append_snapshot, create_snapshot, load_registry, new_registry, save_registry, snapshot_diff
+# py-import: from tools.dry_run import DryRunError, build_dry_run_plan, check_plan_freshness
+# py-import: from tools.inf_catalog import parse_inf_document
+# py-import: from tools.driver_compatibility import rank_inf_candidates
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _read_json(path) {
+    # py-try
+    yield json["loads"](Path(path)["read_text"]("utf-8"), _unique_object)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read {path}: {error}') from error
+}
+
+craft _emit(value) {
+    emit json["dumps"](value, false, 2, true, false)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("oplague", "OPlague read-only device and driver evidence workbench")
+    make commands := parser["add_subparsers"]("command", true)
+    make registry_parser := commands["add_parser"]("registry", "create or validate a versioned JSON registry")
+    make _ := registry_parser["add_argument"]("action", ["init", "validate"])
+    make _ := registry_parser["add_argument"]("path")
+    make snapshot_parser := commands["add_parser"]("snapshot", "create or compare device snapshots")
+    make _ := snapshot_parser["add_argument"]("action", ["create", "diff"])
+    make _ := snapshot_parser["add_argument"]("first", "registry path for create; before snapshot for diff")
+    make _ := snapshot_parser["add_argument"]("second", "?", "input JSON for create; after snapshot for diff")
+    make _ := snapshot_parser["add_argument"]("--label", "")
+    make dry_parser := commands["add_parser"]("dry-run", "build or validate a non-applying operation plan")
+    make _ := dry_parser["add_argument"]("action", ["plan", "freshness"])
+    make _ := dry_parser["add_argument"]("input", "plan input JSON or serialized plan JSON")
+    make _ := dry_parser["add_argument"]("--current-digest")
+    make _ := dry_parser["add_argument"]("--current-device")
+    make _ := dry_parser["add_argument"]("--current-revision")
+    make _ := dry_parser["add_argument"]("--inf", "selected INF file; bind its SHA-256 as read-only review evidence")
+    make compatibility_parser := commands["add_parser"]("compatibility", "rank package INF ID evidence for one device")
+    make _ := compatibility_parser["add_argument"]("device", "device JSON file")
+    make _ := compatibility_parser["add_argument"]("packages", "package candidate JSON file")
+    make inf_parser := commands["add_parser"]("inf", "extract direct device-ID evidence from an INF")
+    make _ := inf_parser["add_argument"]("action", ["inspect"])
+    make _ := inf_parser["add_argument"]("path")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "registry") {
+        if (args["action"] == "init") {
+            if (Path(args["path"])["exists"]() or Path(args["path"])["is_symlink"]()) {
+                # py-stmt: raise ValueError('registry init refuses to overwrite an existing path')
+            }
+            vary registry := new_registry()
+            make _ := save_registry(args["path"], registry)
+        } else {
+            vary registry := load_registry(args["path"])
+        }
+        make _ := _emit({"status": "valid", "schema": registry["schema"], "schema_version": registry["schema_version"], "revision": registry["revision"], "devices": len(registry["devices"]), "packages": len(registry["packages"]), "snapshots": len(registry["snapshots"])})
+    } else {
+        if (args["command"] == "snapshot") {
+            if (args["action"] == "diff") {
+                if (not args["second"]) {
+                    # py-stmt: raise ValueError('snapshot diff requires before and after JSON files')
+                }
+                make _ := _emit(snapshot_diff(_read_json(args["first"]), _read_json(args["second"])))
+            } else {
+                if (not args["second"]) {
+                    # py-stmt: raise ValueError('snapshot create requires registry and snapshot-input JSON files')
+                }
+                vary registry := load_registry(args["first"])
+                vary payload := _read_json(args["second"])
+                if (not isinstance(payload, dict)) {
+                    # py-stmt: raise ValueError('snapshot input must be a JSON object')
+                }
+                make snapshot := create_snapshot(payload["get"]("devices", []), payload["get"]("packages", []), payload["get"]("metrics", {}), (args["label"] or payload["get"]("label", "")), payload["get"]("captured_at"))
+                make updated := append_snapshot(registry, snapshot)
+                make _ := save_registry(args["first"], updated)
+                make _ := _emit({"status": "saved", "revision": updated["revision"], "snapshot": snapshot})
+            }
+        } else {
+            if (args["command"] == "dry-run") {
+                vary payload := _read_json(args["input"])
+                if (not isinstance(payload, dict)) {
+                    # py-stmt: raise ValueError('dry-run input must be a JSON object')
+                }
+                if (args["action"] == "plan") {
+                    if args["inf"] {
+                        make inf_file := Path(args["inf"])
+                        if (inf_file["is_symlink"]() or (not inf_file["is_file"]())) {
+                            # py-stmt: raise ValueError('--inf must be an existing regular file, not a symbolic link')
+                        }
+                        make inf_bytes := inf_file["read_bytes"]()
+                        if inf_bytes["startswith"](["b'\\\\xff\\\\xfe'", "b'\\\\xfe\\\\xff'"]) {
+                            vary inf_text := inf_bytes["decode"]("utf-16")
+                        } else {
+                            # py-try
+                            vary inf_text := inf_bytes["decode"]("utf-8-sig")
+                            # py-except UnicodeDecodeError
+                            change inf_text := inf_bytes["decode"]("cp1252", "replace")
+                        }
+                        make inf_evidence := parse_inf_document(inf_text)
+                        make match_evidence := payload["get"]("match")
+                        if (not isinstance(match_evidence, dict)) {
+                            # py-stmt: raise ValueError('plan input must contain match evidence when --inf is supplied')
+                        }
+                        make expected_inf_id := match_evidence["get"]("matched_inf_id")
+                        make declared_inf_ids := inf_evidence["get"]("device_ids", [])
+                        if ((not isinstance(expected_inf_id, str)) or (not (expected_inf_id["casefold"]() in "{value.casefold() for value in declared_inf_ids if isinstance(value, str)}"))) {
+                            # py-stmt: raise ValueError('--inf does not declare the matched INF Hardware ID')
+                        }
+                        # py-assign: payload['inf_sha256'] = hashlib.sha256(inf_bytes).hexdigest()
+                        vary _tmp_assign := hashlib["sha256"](inf_bytes)["hexdigest"]()
+                    }
+                    make plan := build_dry_run_plan()
+                    make _ := _emit(plan)
+                    yield pick((plan["status"] == "blocked"), 2, 0)
+                }
+                if ((not args["current_digest"]) or (not args["current_device"])) {
+                    # py-stmt: raise ValueError('dry-run freshness requires --current-digest and --current-device')
+                }
+                vary revision := args["current_revision"]
+                if ((revision != nothing) and revision["isdecimal"]()) {
+                    vary revision := int(revision)
+                }
+                make result := check_plan_freshness(payload, args["current_digest"], args["current_device"], revision)
+                make _ := _emit(result)
+                yield pick(result["fresh"], 0, 3)
+            } else {
+                if (args["command"] == "compatibility") {
+                    make device := _read_json(args["device"])
+                    make packages := _read_json(args["packages"])
+                    if ((not isinstance(device, dict)) or (not isinstance(packages, list))) {
+                        # py-stmt: raise ValueError('compatibility input must be a device object and package array')
+                    }
+                    make _ := _emit({"schema": "oplage.compatibility-ranking.v1", "results": rank_inf_candidates(device, packages)})
+                } else {
+                    if (args["command"] == "inf") {
+                        make raw := Path(args["path"])["read_bytes"]()
+                        if raw["startswith"](["b'\\xff\\xfe'", "b'\\xfe\\xff'"]) {
+                            vary content := raw["decode"]("utf-16")
+                        } else {
+                            # py-try
+                            vary content := raw["decode"]("utf-8-sig")
+                            # py-except UnicodeDecodeError
+                            change content := raw["decode"]("cp1252", "replace")
+                        }
+                        make _ := _emit(parse_inf_document(content))
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except (OSError, ValueError, TypeError, RegistryError, DryRunError)
+    emit "oplague: error: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

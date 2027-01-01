@@ -1,0 +1,78 @@
+# Converted from Python: integrated/DAK/mobile/backend/server.py
+# Target language: Reaper (.rpr)
+
+# DAK ANTHEM Mobile Runtime mobile-local backend. Python 3.10+, stdlib only; no network dependency.
+# py-import: from __future__ import annotations
+# py-import: import json, os, platform, secrets, threading
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from runtime_v1 import read_json_request, send_json, error_payload, validate_loopback
+make PRODUCT := "DAK ANTHEM Mobile Runtime"
+make VERSION := "0.1.0"
+make ROOT := Path(os["environ"]["get"]("IVAN_VHS_MOBILE_WORKSPACE", str((Path["home"]() / "IvanVHS"))))["resolve"]()
+make MAX_BODY := 65536
+craft execute(req) {
+    if (req["operation"] != "runtime.status") {
+        # py-stmt: raise ValueError('unsupported operation')
+    }
+    yield {"platform": platform["platform"](), "python": platform["python_version"](), "workspace_ready": ROOT["is_dir"](), "mode": "local-user-runtime", "permissions": "not granted by backend; native host must mediate"}
+}
+
+# class Handler(BaseHTTPRequestHandler)
+make server_version := ((PRODUCT["replace"](" ", "-") + "/") + VERSION)
+craft Handler__reply(self, code, data) {
+    yield send_json(self, code, data)
+}
+
+craft Handler__do_GET(self) {
+    if (self["path"] == "/health") {
+        yield self["reply"](200, {"ok": true, "product": PRODUCT, "version": VERSION})
+    }
+    if (self["path"] == "/v1/capabilities") {
+        yield self["reply"](200, {"product": PRODUCT, "version": VERSION, "operations": ["runtime.status"], "workspace": str(ROOT)})
+    }
+    yield self["reply"](404, {"error": "not_found"})
+}
+
+craft Handler__do_POST(self) {
+    if (self["path"] != "/v1/execute") {
+        yield self["reply"](404, {"error": "not_found"})
+    }
+    # py-try
+    make req := read_json_request(self, MAX_BODY)
+    make result := execute(req)
+    yield self["reply"](200, {"ok": true, "request_id": secrets["token_hex"](8), "result": result})
+    # py-except Exception
+    # py-assign: status, payload = error_payload(e)
+    vary _tmp_assign := error_payload(e)
+    make status := _tmp_assign[0]
+    make payload := _tmp_assign[1]
+    yield self["reply"](status, payload)
+}
+
+craft Handler__log_message(self, fmt) {
+    # pass
+}
+
+craft main() {
+    make _ := ROOT["mkdir"](true, true)
+    make host := os["environ"]["get"]("IVAN_VHS_BIND", "127.0.0.1")
+    make port := int(os["environ"]["get"]("IVAN_VHS_PORT", "8765"))
+    if (not (host in ["127.0.0.1", "localhost", "::1"])) {
+        # py-stmt: raise SystemExit('Refusing non-loopback bind; configure a reviewed authenticated gateway.')
+    }
+    make server := ThreadingHTTPServer([host, port], Handler)
+    # py-assign: server.daemon_threads = True
+    vary _tmp_assign := true
+    emit text(PRODUCT) ++ " mobile backend listening at http://" ++ text(host) ++ ":" ++ text(port)
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

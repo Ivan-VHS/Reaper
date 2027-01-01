@@ -1,0 +1,38 @@
+# Converted from Python: integrated/Reaper/reaper/apps/__init__.py
+# Target language: Reaper (.rpr)
+
+# Reaper first-party application suite: bounded JSON-in/JSON-out services.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from . import api_gateway, application_forge, workspace_apply, workspace_verify, bf_vm, content_foundry, dag_runner, driver_manifest, game_tuner, latency_probe, ledger_reconcile, log_sieve, most_build, physics_bench, secret_patrol, span_indexer, table_cleaner, telemetry_guard, text_shield
+# py-import: from .application_input import ApplicationInputError, require_object
+make _MANIFEST_PATH := Path(__file__)["with_name"]("manifest.json")
+make _MANIFEST := json["loads"](_MANIFEST_PATH["read_text"]("utf-8"))
+make _HANDLERS := {"telemetry_guard": telemetry_guard["run"], "log_sieve": log_sieve["run"], "game_tuner": game_tuner["run"], "table_cleaner": table_cleaner["run"], "api_gateway": api_gateway["run"], "application_forge": application_forge["run"], "workspace_apply": workspace_apply["run"], "workspace_verify": workspace_verify["run"], "secret_patrol": secret_patrol["run"], "latency_probe": latency_probe["run"], "dag_runner": dag_runner["run"], "span_indexer": span_indexer["run"], "ledger_reconcile": ledger_reconcile["run"], "driver_manifest": driver_manifest["run"], "most_build": most_build["run"], "text_shield": text_shield["run"], "physics_bench": physics_bench["run"], "bf_vm": bf_vm["run"], "content_foundry": content_foundry["run"]}
+make _CATALOG := "{item['id']: item for item in _MANIFEST['applications']}"
+if (set(_CATALOG) != set(_HANDLERS)) {
+    # py-stmt: raise RuntimeError('application manifest and executable handler registry differ')
+}
+craft list_apps() {
+    yield {"schema": "reaper.application-suite.v1", "version": _MANIFEST["version"], "count": len(_CATALOG), "applications": "[_CATALOG[key] for key in sorted(_CATALOG)]"}
+}
+
+craft describe_app(app_id) {
+    if ((not isinstance(app_id, str)) or (not (app_id in _CATALOG))) {
+        # py-stmt: raise ApplicationInputError(f'unknown Reaper application: {app_id}')
+    }
+    yield {"schema": "reaper.application-info.v1"}
+}
+
+craft run_app(app_id, payload) {
+    if ((not isinstance(app_id, str)) or (not (app_id in _HANDLERS))) {
+        # py-stmt: raise ApplicationInputError(f'unknown Reaper application: {app_id}')
+    }
+    make data := require_object(payload)
+    make result := _HANDLERS[app_id](data)
+    yield {"schema": "reaper.application-result.v1", "app_id": app_id, "ok": true, "result": result}
+}
+
+make __all__ := ["ApplicationInputError", "describe_app", "list_apps", "run_app"]

@@ -1,0 +1,10 @@
+# KUNGEN VHS Agent/GitHub policy conformance.
+import "../integrations/vhs-agent_github_fabric.rpr" as fabric
+assert(fabric["vagf_module_known"]("citation_checker"), "citation review exists")
+assert(fabric["vagf_module_known"]("content_safety_guard"), "safety review exists")
+assert(not fabric["vagf_module_known"]("combat_coach"), "combat coaching is not registered")
+assert(fabric["vagf_action_allowed"]("read.repository"), "repository reads are allowed")
+assert(fabric["vagf_action_allowed"]("write.issue_comment"), "advisory comments are allowed")
+assert(not fabric["vagf_action_allowed"]("merge.pull_request"), "model merge is denied")
+assert(not fabric["vagf_trigger_allowed"]("push"), "push is not an assistant trigger")
+emit "VHS_AGENT_GITHUB_FABRIC_KUNGEN:PASS"

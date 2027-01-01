@@ -1,0 +1,23 @@
+# DAK ANTHEM Reaper policy contract tests
+import "policy/specs/mobile/anthem_runtime_contracts.rpr" as anthem
+
+assert(anthem["anthem_bounds_valid"](0, 4096), "zero-size offset is in range")
+assert(not anthem["anthem_bounds_valid"](4097, 4096), "capacity overflow is rejected")
+assert(anthem["anthem_align_admit"](1024, 512, 4096) == "admit-exact", "already aligned value remains unchanged")
+assert(anthem["anthem_align_admit"](1500, 512, 2048) == "deny-capacity", "alignment cannot cross capacity")
+assert(anthem["anthem_pmm_reservation_decision"](100, 40, 60, 20) == "admit-reservation", "valid page reservation admitted")
+assert(anthem["anthem_pmm_reservation_decision"](100, 40, 59, 1) == "deny-corrupt-accounting", "PMM accounting mismatch rejected")
+assert(anthem["anthem_pmm_reservation_decision"](100, 40, 60, 61) == "deny-no-memory", "over-reservation rejected")
+assert(anthem["anthem_frame_decision"](120, 3000, 8333) == "admit-frame-work", "work inside frame budget admitted")
+assert(anthem["anthem_frame_decision"](120, 9000, 8333) == "defer-or-drop", "over-budget frame work deferred")
+assert(anthem["anthem_frame_decision"](75, 1, 8333) == "deny-refresh-mode", "unsupported refresh rate fails closed")
+assert(anthem["anthem_ingress_decision"](1500, 65536, true, false, 8, 8) == "admit-ingress", "valid authorized frame admitted")
+assert(anthem["anthem_ingress_decision"](70000, 65536, true, false, 8, 8) == "deny-length", "oversized frame rejected")
+assert(anthem["anthem_ingress_decision"](64, 65536, false, false, 8, 8) == "deny-capability", "missing capability rejected")
+assert(anthem["anthem_ingress_decision"](64, 65536, true, false, 9, 8) == "deny-sequence", "replayed or skipped sequence rejected")
+assert(anthem["anthem_cow_commit_decision"](true, true, true, true, true) == "publish-new-extent", "verified durable CoW metadata may publish")
+assert(anthem["anthem_cow_commit_decision"](true, true, false, true, true) == "retain-old-extent", "unverified new data retains old extent")
+assert(not anthem["anthem_capability_decision"](0, 1), "capability check denies by default")
+assert(anthem["anthem_capability_decision"](9, 8), "granted capability bit is recognized")
+
+emit "DAK_ANTHEM_RUNTIME_CONTRACTS:PASS"

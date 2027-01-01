@@ -1,0 +1,183 @@
+# DAK capability ledger v1 — Reaper reference policy.
+# Native bounded state and synchronization live in kernel/core/capability_ledger.c.
+# This module defines the same admission and attenuation rules for policy tests.
+
+# Grant:
+# [resource_type, object_id, object_generation, rights[],
+#  range_begin, range_end, byte_quota, operation_quota, expires_at].
+export craft grant_valid(grant, now) {
+    when size(grant) != 9 {
+        yield false
+    }
+    when not is_integer_in(grant[0], 1, 16) or
+         not is_integer_in(grant[1], 1, 9223372036854775807) or
+         not is_integer_in(grant[2], 1, 9223372036854775807) or
+         not rights_valid(grant[3]) {
+        yield false
+    }
+    when not is_integer_in(grant[4], 0, 9223372036854775807) or
+         not is_integer_in(grant[5], 1, 9223372036854775807) or
+         grant[5] <= grant[4] or
+         not is_integer_in(grant[6], 0, 9223372036854775807) or
+         not is_integer_in(grant[7], 1, 9223372036854775807) or
+         not is_integer_in(grant[8], 1, 9223372036854775807) {
+        yield false
+    }
+    when not is_integer_in(now, 0, 9223372036854775807) {
+        yield false
+    }
+    when grant[8] <= now {
+        yield false
+    }
+    yield true
+}
+
+export craft rights_subset(requested, available) {
+    when size(requested) == 0 {
+        yield false
+    }
+    each required in requested {
+        vary found := false
+        each granted in available {
+            when required == granted {
+                change found := true
+            }
+        }
+        when not found {
+            yield false
+        }
+    }
+    yield true
+}
+
+# A child cannot change object identity, widen rights/range/time, or mint quota.
+# Delegation consumes one parent operation in addition to escrowed child operations.
+export craft grant_attenuates(parent, child, now) {
+    when not grant_valid(parent, now) or not grant_valid(child, now) {
+        yield false
+    }
+    when child[0] != parent[0] or
+         child[1] != parent[1] or
+         child[2] != parent[2] {
+        yield false
+    }
+    when not rights_subset(child[3], parent[3]) {
+        yield false
+    }
+    when child[4] < parent[4] or child[5] > parent[5] {
+        yield false
+    }
+    when child[6] > parent[6] or child[7] >= parent[7] {
+        yield false
+    }
+    when child[8] > parent[8] {
+        yield false
+    }
+    yield true
+}
+
+# State:
+# [owner_id, owner_generation, grant, bytes_remaining,
+#  operations_remaining, next_sequence, state].
+# Request:
+# [caller_id, caller_generation, resource_type, object_id,
+#  object_generation, required_rights[], range_begin, range_bytes,
+#  sequence, now].
+export craft admission_decision(state, request) {
+    when kind(state) != "list" or kind(request) != "list" or
+         size(state) != 7 or size(request) != 10 {
+        yield "deny-invalid-shape"
+    }
+    when not is_integer_in(state[0], 1, 9223372036854775807) or
+         not is_integer_in(state[1], 1, 9223372036854775807) or
+         not is_integer_in(state[3], 0, 9223372036854775807) or
+         not is_integer_in(state[4], 0, 9223372036854775807) or
+         not is_integer_in(state[5], 0, 9223372036854775807) or
+         not is_nonempty_text(state[6]) {
+        yield "deny-invalid-state"
+    }
+    when state[6] != "active" {
+        yield "deny-inactive-capability"
+    }
+    when not is_integer_in(request[0], 1, 9223372036854775807) or
+         not is_integer_in(request[1], 1, 9223372036854775807) or
+         not is_integer_in(request[2], 1, 16) or
+         not is_integer_in(request[3], 1, 9223372036854775807) or
+         not is_integer_in(request[4], 1, 9223372036854775807) or
+         not rights_valid(request[5]) or
+         not is_integer_in(request[6], 0, 9223372036854775807) or
+         not is_integer_in(request[7], 0, 9223372036854775807) or
+         not is_integer_in(request[8], 0, 9223372036854775807) or
+         not is_integer_in(request[9], 0, 9223372036854775807) {
+        yield "deny-invalid-request"
+    }
+    when state[0] != request[0] or state[1] != request[1] {
+        yield "deny-wrong-principal-generation"
+    }
+    make grant := state[2]
+    make now := request[9]
+    when not grant_valid(grant, now) {
+        yield "deny-invalid-or-expired-grant"
+    }
+    when grant[0] != request[2] or
+         grant[1] != request[3] or
+         grant[2] != request[4] {
+        yield "deny-resource-generation-mismatch"
+    }
+    when not rights_subset(request[5], grant[3]) {
+        yield "deny-rights"
+    }
+    when request[6] < grant[4] or
+         request[6] >= grant[5] or
+         request[7] < 0 or
+         request[7] > grant[5] - request[6] {
+        yield "deny-range"
+    }
+    when request[8] != state[5] {
+        yield "deny-replay-or-sequence-gap"
+    }
+    when state[3] > grant[6] or state[4] > grant[7] {
+        yield "deny-invalid-accounting-state"
+    }
+    when state[4] <= 0 or request[7] > state[3] {
+        yield "deny-quota"
+    }
+    yield "reserve-before-effect"
+}
+
+# A reservation is the only permitted route from authorization to an effect.
+# Commit consumes actual bytes and refunds the difference; abort refunds all.
+export craft reservation_terminal(reserved_bytes, actual_bytes, terminal) {
+    when reserved_bytes < 0 or actual_bytes < 0 or actual_bytes > reserved_bytes {
+        yield ["deny-invalid-accounting", 0, 0]
+    }
+    when terminal == "commit" {
+        yield ["committed", reserved_bytes - actual_bytes, 0]
+    }
+    when terminal == "abort" {
+        yield ["aborted", reserved_bytes, 1]
+    }
+    yield ["deny-invalid-terminal", 0, 0]
+}
+
+export craft epoch_transition(current_epoch, proposed_epoch) {
+    when current_epoch <= 0 or proposed_epoch <= current_epoch {
+        yield "deny-stale-epoch"
+    }
+    yield "invalidate-all-prior-handles-and-tickets"
+}
+
+export craft quota_refund(parent_live, child_unused_bytes, child_unused_operations) {
+    when child_unused_bytes < 0 or child_unused_operations < 0 {
+        yield ["deny-invalid-refund", 0, 0]
+    }
+    when not parent_live {
+        yield ["discard-expired-lineage", 0, 0]
+    }
+    yield ["return-escrow", child_unused_bytes, child_unused_operations]
+}
+
+export craft predictive_authority_allowed() {
+    # Prediction is never an authority source; only the ledger plus policy checks decide.
+    yield false
+}

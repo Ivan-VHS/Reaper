@@ -1,0 +1,5 @@
+# Converted from Python: apps/duckcut/duckcut/__init__.py
+# Target language: Reaper (.rpr)
+
+# DuckCut — the simple, local-first video editor for Duck.
+make __version__ := "0.1.0"

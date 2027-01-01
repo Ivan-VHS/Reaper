@@ -1,0 +1,192 @@
+# Converted from Python: apply_overlay.py
+# Target language: Reaper (.rpr)
+
+# Safely install the Potreby release-quality overlay into a matching checkout.
+#
+# The installer is intentionally fail-closed: it verifies repository identity,
+# base revision, and hashes of every replaced file before changing anything.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from datetime import datetime, timezone
+make BASE_COMMIT := "ba95ff70437e05be2639970550b89cc53a30b841a770283575ece01f85e95ba4"
+make EXPECTED_ORIGIN_PARTS := ["ivan-vhs/potreby", "ivan-vhs:potreby"]
+make REPLACED_BASE_BLOBS := {"CMakeLists.txt": "660108ad809eb8a940bfe9fe7a7d02fff225f86e5b060a0906c9525a04461c4f", ".github/workflows/ci.yml": "ecee3cdc336f94cc7545462ccd69ac15edc57e866d4a13c5599f06f607370e68", ".github/workflows/release.yml": "9523abf8f4acc133eb304e35dccf59f6fc879360c690bd6cc7a1d38a6612734a", "docs/RELEASE_CHECKLIST.md": "d9355f4823a76fb02efb45ffe21a36936a96eddc6bde639e15f8507d5fc2ade3"}
+make OVERLAY_FILES := ["CMakeLists.txt", ".github/workflows/ci.yml", ".github/workflows/release.yml", "docs/RELEASE_CHECKLIST.md", "docs/ECOSYSTEM_CALIBRATION.md", "ecosystem-calibration.v1.json", "tools/verify_release.py", "tools/test_verify_release.py", "tools/validate_ecosystem_calibration.py", "tools/test_ecosystem_calibration.py"]
+# class ApplyError(RuntimeError)
+# Raised when the target checkout is not a safe match for this overlay.
+craft git(repo) {
+    make result := subprocess["run"](["git", args], repo, false, true, subprocess["PIPE"], subprocess["PIPE"])
+    if result["returncode"] {
+        # py-stmt: raise ApplyError(result.stderr.strip() or f"git {' '.join(args)} failed")
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft file_blob_sha(path, repo) {
+    yield git(repo, "hash-object", str(path))
+}
+
+craft validate_repository(repo) {
+    make root := Path(git(repo, "rev-parse", "--show-toplevel"))["resolve"]()
+    if (root != repo["resolve"]()) {
+        # py-stmt: raise ApplyError(f'--repo must point to the repository root: {root}')
+    }
+    make origin := git(repo, "remote", "get-url", "origin")["lower"]()
+    if (not any("(token in origin for token in EXPECTED_ORIGIN_PARTS)")) {
+        # py-stmt: raise ApplyError(f'unexpected Git origin for Potreby: {origin}')
+    }
+    make head := git(repo, "rev-parse", "HEAD")
+    if (head != BASE_COMMIT) {
+        # py-stmt: raise ApplyError(f'checkout is not at the inspected base commit. Expected {BASE_COMMIT}, found {head}. Rebase/merge the overlay manually instead of overwriting a newer or different project state.')
+    }
+    make branch := git(repo, "branch", "--show-current")
+    make expected_branch := "codex/release-quality-calibration-20261225"
+    if (branch != expected_branch) {
+        # py-stmt: raise ApplyError(f'expected working branch {expected_branch!r}, found {branch!r}')
+    }
+    each _item in REPLACED_BASE_BLOBS["items"]() {
+        make path := (repo / relative)
+        if ((not path["is_file"]()) or path["is_symlink"]()) {
+            # py-stmt: raise ApplyError(f'required replacement target is missing or unsafe: {relative}')
+        }
+        make actual_sha := file_blob_sha(path, repo)
+        if (actual_sha != expected_sha) {
+            # py-stmt: raise ApplyError(f'base file changed since inspection: {relative}; expected blob {expected_sha}, found {actual_sha}')
+        }
+    }
+    each relative in ["02-Current-Source/v0.4.0/CMakeLists.txt", "tools/validate_data.py", "Manifests/sprite-atlas-manifest.v1.json"] {
+        if (not (repo / relative)["is_file"]()) {
+            # py-stmt: raise ApplyError(f'Potreby project anchor is missing: {relative}')
+        }
+    }
+    yield [head, branch]
+}
+
+craft collect_changes(overlay, repo) {
+    make changes := []
+    each relative in OVERLAY_FILES {
+        make source := (overlay / relative)
+        if ((not source["is_file"]()) or source["is_symlink"]()) {
+            # py-stmt: raise ApplyError(f'overlay file is missing or unsafe: {relative}')
+        }
+        make target := (repo / relative)
+        if (target["exists"]() and (target["is_symlink"]() or (not target["is_file"]()))) {
+            # py-stmt: raise ApplyError(f'target path exists but is not a regular file: {relative}')
+        }
+        if target["is_file"]() {
+            make source_bytes := source["read_bytes"]()
+            make target_bytes := target["read_bytes"]()
+            if (source_bytes == target_bytes) {
+                continue
+            }
+            if (not (relative in REPLACED_BASE_BLOBS)) {
+                # py-stmt: raise ApplyError(f'new overlay path already exists with different content: {relative}')
+            }
+        }
+        make _ := changes["append"]([relative, source, pick(target["exists"](), target, nothing)])
+    }
+    yield changes
+}
+
+craft apply_changes(repo, changes, backup_root) {
+    make _ := backup_root["mkdir"](true, false)
+    make staged := []
+    # py-try
+    each _item in enumerate(changes) {
+        vary destination := (repo / relative)
+        make _ := destination["parent"]["mkdir"](true, true)
+        make temp_path := destination["with_name"]((destination["name"] + ".overlay-" ++ text(os["getpid"]()) ++ "-" ++ text(index) ++ ".tmp"))
+        make _ := temp_path["write_bytes"](source["read_bytes"]())
+        make _ := staged["append"]([temp_path, destination])
+        if (target != nothing) {
+            vary backup := (backup_root / relative)
+            make _ := backup["parent"]["mkdir"](true, true)
+            make _ := shutil["copy2"](target, backup)
+        }
+    }
+    each _item in staged {
+        make _ := os["replace"](temp_path, destination)
+    }
+    # py-except Exception
+    each _item in staged {
+        # py-try
+        make _ := temp_path["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+    each _item in changes {
+        vary backup := (backup_root / relative)
+        vary destination := (repo / relative)
+        if ((target != nothing) and backup["is_file"]()) {
+            make _ := shutil["copy2"](backup, destination)
+        } else {
+            if ((target == nothing) and destination["exists"]()) {
+                make _ := destination["unlink"]()
+            }
+        }
+    }
+    # py-stmt: raise
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--repo", Path, true, "Root of the Potreby Git checkout")
+    make _ := parser["add_argument"]("--apply", "store_true", "Write files; without this flag only show the plan")
+    make _ := parser["add_argument"]("--stage", "store_true", "Run git add for overlay paths after applying")
+    make _ := parser["add_argument"]("--backup-dir", Path, "Backup location (defaults inside .git)")
+    make args := parser["parse_args"](argv)
+    make overlay := Path(__file__)["resolve"]()["parent"]
+    make repo := args["repo"]["resolve"]()
+    # py-try
+    # py-assign: head, branch = validate_repository(repo)
+    vary _tmp_assign := validate_repository(repo)
+    make head := _tmp_assign[0]
+    make branch := _tmp_assign[1]
+    make changes := collect_changes(overlay, repo)
+    emit "Target: Ivan-VHS/Potreby at " ++ text(head) ++ " (" ++ text(branch) ++ ")"
+    if (not changes) {
+        emit "Overlay is already installed; no changes are needed."
+        yield 0
+    }
+    emit "Files to install: " ++ text(len(changes))
+    each _item in changes {
+        emit "  " ++ text(pick(old_target, "replace", "add")) ++ " " ++ text(relative)
+    }
+    if (not args["apply"]) {
+        emit "Dry run only. Re-run with --apply to install these files."
+        yield 0
+    }
+    if args["backup_dir"] {
+        vary backup_root := args["backup_dir"]["resolve"]()
+    } else {
+        vary git_dir := Path(git(repo, "rev-parse", "--git-dir"))
+        if (not git_dir["is_absolute"]()) {
+            vary git_dir := (repo / git_dir)["resolve"]()
+        }
+        make stamp := datetime["now"](timezone["utc"])["strftime"]("%Y%m%dT%H%M%SZ")
+        vary backup_root := ((git_dir / "potreby-quality-calibration-backups") / stamp)
+    }
+    make _ := apply_changes(repo, changes, backup_root)
+    emit "Installed. Original files backed up at: " ++ text(backup_root)
+    if args["stage"] {
+        make _ := git(repo, "add", "--")
+        emit "Overlay paths staged for review; no commit or push was made."
+    } else {
+        emit "No files were staged. Review the diff before committing."
+    }
+    yield 0
+    # py-except (ApplyError, OSError, subprocess.SubprocessError)
+    emit "overlay installation failed: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,41 @@
+# POTREBY — 9-stage arcade campaign.
+
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+
+export craft arcade_level(level_number) {
+    make levels := data["arcade_levels"]()
+    when level_number < 1 or level_number > (levels :: size()) {
+        yield []
+    }
+    yield levels[level_number - 1]
+}
+
+# Session row: [world, level_record, difficulty, reward, dialogue]
+export craft launch_arcade_level(player_id, level_number) {
+    make level := arcade_level(level_number)
+    assert((level :: size()) == 6, "arcade level number outside 1..9")
+    make opponent_id := ((player_id + level_number - 1) % 15) + 1
+    make world := engine["make_world"](player_id, opponent_id, level[1])
+    yield [world, level, level[3], level[4], level[5]]
+}
+
+export craft arcade_result(session) {
+    make world := session[0]
+    make level := session[1]
+    make player_won := world[5] == "match_over" and world[8] == world[0][0]
+    vary completed_level := 0
+    when player_won { change completed_level := level[0] }
+    yield [player_won, completed_level, session[3], level[5], world[5]]
+}
+
+export craft next_arcade_level(session, player_id) {
+    make result := arcade_result(session)
+    when not result[0] {
+        yield []
+    }
+    when result[1] >= 9 {
+        yield ["campaign_complete", 9, result[2]]
+    }
+    yield launch_arcade_level(player_id, result[1] + 1)
+}

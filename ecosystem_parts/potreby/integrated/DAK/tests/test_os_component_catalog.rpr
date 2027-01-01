@@ -1,0 +1,65 @@
+# Converted from Python: integrated/DAK/tests/test_os_component_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := (((ROOT / "policy") / "tests") / "os_component_catalog_v1.rpr")
+make MODULE := ((((ROOT / "policy") / "specs") / "system") / "os_component_catalog_v1.rpr")
+make EXPECTED := "dak-os-component-catalog=OK\n"
+craft find_reaper_root() {
+    make configured := os["environ"]["get"]("REAPER_SOURCE_DIR")
+    make candidates := []
+    if configured {
+        make _ := candidates["append"](Path(configured)["expanduser"]()["resolve"]())
+    }
+    make _ := candidates["extend"]("(ROOT / relative for relative in ('projects/reaper', 'ecosystem/Reaper', 'federation/Reaper'))")
+    each candidate in candidates {
+        if ((candidate / "reaper") / "__main__.py")["is_file"]() {
+            yield candidate["resolve"]()
+        }
+    }
+    yield nothing
+}
+
+# class OsComponentCatalogTests(unittest.TestCase)
+# @classmethod
+craft OsComponentCatalogTests__setUpClass(cls) {
+    # py-assign: cls.reaper_root = find_reaper_root()
+    vary _tmp_assign := find_reaper_root()
+    if (cls["reaper_root"] == nothing) {
+        # py-stmt: raise unittest.SkipTest('Pinned Reaper source is unavailable; initialize the Reaper submodule or set REAPER_SOURCE_DIR.')
+    }
+}
+
+craft OsComponentCatalogTests__run_reaper(self) {
+    make environment := os["environ"]["copy"]()
+    # py-assign: environment['PYTHONPATH'] = str(self.reaper_root)
+    vary _tmp_assign := str(self["reaper_root"])
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments], self["reaper_root"], environment, true, true, "utf-8", 90, false)
+}
+
+craft OsComponentCatalogTests__test_module_and_fixture_parse(self) {
+    each source in [MODULE, FIXTURE] {
+        # py-with: self.subTest(source=source.relative_to(ROOT))
+        make result := self["run_reaper"]("--check", "--syntax-only", str(source))
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    }
+}
+
+craft OsComponentCatalogTests__test_reference_runtime_and_vm_agree(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make result := self["run_reaper"]("--engine", engine, str(FIXTURE))
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+        make _ := self["assertEqual"](result["stdout"], EXPECTED)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

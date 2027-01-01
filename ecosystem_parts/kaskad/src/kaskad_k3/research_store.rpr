@@ -1,0 +1,109 @@
+# Converted from Python: src/kaskad_k3/research_store.py
+# Target language: Reaper (.rpr)
+
+# Durable, integrity-checked persistence for the Kaskad research ledger.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .research_ledger import ResearchLedger, SCHEMA
+# class ResearchStoreError(ValueError)
+# A stored research ledger is malformed or fails its integrity checks.
+craft load_ledger(path) {
+    # Load and replay a ledger snapshot; never trust persisted event hashes blindly.
+    make source := Path(path)
+    if (not source["exists"]()) {
+        yield ResearchLedger()
+    }
+    # py-try
+    make payload := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ResearchStoreError(f'Cannot read research ledger: {exc}') from exc
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ResearchStoreError('Unsupported research ledger schema.')
+    }
+    make events := payload["get"]("events")
+    if ((not isinstance(events, list)) or (len(events) > 100000)) {
+        # py-stmt: raise ResearchStoreError('Research ledger events must be a list of at most 100000 entries.')
+    }
+    make ledger := ResearchLedger()
+    each _item in enumerate(events, 1) {
+        if ((not isinstance(event, dict)) or (event["get"]("sequence") != index)) {
+            # py-stmt: raise ResearchStoreError(f'Invalid event sequence at record {index}.')
+        }
+        make kind := event["get"]("event_type")
+        make data := event["get"]("payload")
+        if (not isinstance(data, dict)) {
+            # py-stmt: raise ResearchStoreError(f'Invalid payload at event {index}.')
+        }
+        # py-try
+        if (kind == "hypothesis.created") {
+            make hypothesis_data := dict(data)
+            make _ := hypothesis_data["pop"]("revision", nothing)
+            make _ := ledger["add_hypothesis"]()
+        } else {
+            if (kind == "evidence.attached") {
+                make _ := ledger["add_evidence"]()
+            } else {
+                if (kind == "hypothesis.reviewed") {
+                    make _ := ledger["review_hypothesis"](data["hypothesis_id"], data["to"], data["reason"], data["reviewed_at_utc"])
+                } else {
+                    if (kind == "sample.assessed") {
+                        make sample_data := dict(data)
+                        make _ := sample_data["pop"]("scope", nothing)
+                        make _ := ledger["add_sample_assessment"]()
+                    } else {
+                        # py-stmt: raise ResearchStoreError(f'Unknown research ledger event type: {kind!r}.')
+                    }
+                }
+            }
+        }
+        # py-except (KeyError, TypeError, ValueError)
+        if isinstance(exc, ResearchStoreError) {
+            # py-stmt: raise
+        }
+        # py-stmt: raise ResearchStoreError(f'Invalid event {index}: {exc}') from exc
+    }
+    make rebuilt := ledger["snapshot"]()
+    if (not ledger["verify_chain"]()) {
+        # py-stmt: raise ResearchStoreError('Replayed research ledger failed chain verification.')
+    }
+    if (rebuilt != payload) {
+        # py-stmt: raise ResearchStoreError('Stored research ledger does not match its replayed event chain or snapshot digest.')
+    }
+    yield ledger
+}
+
+craft save_ledger(ledger, path) {
+    # Atomically persist a verified ledger snapshot and return its receipt.
+    if ((not isinstance(ledger, ResearchLedger)) or (not ledger["verify_chain"]())) {
+        # py-stmt: raise ResearchStoreError('Only a verified ResearchLedger can be saved.')
+    }
+    make destination := Path(path)
+    make _ := destination["parent"]["mkdir"](true, true)
+    make snapshot := ledger["snapshot"]()
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', prefix='.kaskad-ledger-', suffix='.tmp', dir=destination.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := json["dump"](snapshot, stream, false, 2, true, false)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, destination)
+    change temporary := nothing
+    # py-except (OSError, TypeError, ValueError)
+    # py-stmt: raise ResearchStoreError(f'Cannot save research ledger: {exc}') from exc
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+    yield {"schema": "kaskad.research-ledger-receipt.v1", "path": str(destination), "event_count": len(snapshot["events"]), "head_sha256": snapshot["head_sha256"], "snapshot_sha256": snapshot["snapshot_sha256"], "chain_verified": true}
+}
+
+make __all__ := ["ResearchStoreError", "load_ledger", "save_ledger"]

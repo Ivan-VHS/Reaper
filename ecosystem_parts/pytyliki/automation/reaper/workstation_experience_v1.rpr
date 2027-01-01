@@ -1,0 +1,27 @@
+# Pytyliki Workstation Experience v1 — Reaper-owned, read-only interaction policy.
+export craft command_catalog() { yield ["inventory.refresh", "processor.compare", "trace.open", "benchmark.preview", "benchmark.run", "profile.save", "report.export"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "inventory.refresh" or command == "processor.compare" or command == "trace.open" or command == "benchmark.preview" or command == "benchmark.run" or command == "profile.save" or command == "report.export"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "user_session" { yield "deny-scope" }
+    when (command == "inventory.refresh" or command == "processor.compare" or command == "trace.open") and capability != "hardware.inventory.read" { yield "deny-capability" }
+    when (command == "benchmark.preview" or command == "benchmark.run") and capability != "benchmark.run.bounded" { yield "deny-capability" }
+    when command == "benchmark.run" and confirmed != true { yield "deny-user-approval" }
+    when command == "profile.save" and capability != "workstation.preferences.write" { yield "deny-capability" }
+    when command == "report.export" and capability != "report.local.export" { yield "deny-capability" }
+    when command == "report.export" and confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-bounded-workstation-service"
+}
+export craft search_query_valid(query) { when kind(query) != "text" { yield false } yield size(trim(query)) >= 2 and size(query) <= 160 }
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "read-secret" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

@@ -1,0 +1,99 @@
+# Reaper policy for VentuSample's bounded local generation-intelligence search.
+# This is an admission contract, not a model runtime or an audio DSP implementation.
+
+make GENERATION_SCHEMA := "ventusample.generation-intelligence.v1"
+make MAX_CANDIDATES := 8
+
+export craft generation_intelligence_admission(request) {
+    when kind(request) != "list" or size(request) != 8 {
+        yield "REJECT_SCHEMA"
+    }
+    when kind(request[0]) != "text" or
+         kind(request[1]) != "number" or
+         kind(request[2]) != "number" or
+         kind(request[3]) != "number" or
+         kind(request[4]) != "number" or
+         kind(request[5]) != "boolean" or
+         kind(request[6]) != "boolean" or
+         kind(request[7]) != "boolean" {
+        yield "REJECT_SCHEMA"
+    }
+    when request[0] != GENERATION_SCHEMA {
+        yield "REJECT_VERSION"
+    }
+    when request[1] % 1 != 0 or request[1] < 1 or request[1] > MAX_CANDIDATES {
+        yield "REJECT_CANDIDATE_BUDGET"
+    }
+    when request[2] % 1 != 0 or request[2] < 0 or request[2] > 2147483640 {
+        yield "REJECT_VARIATION_RANGE"
+    }
+    when request[3] % 1 != 0 or
+         (request[3] != 44100 and request[3] != 48000 and request[3] != 96000) {
+        yield "REJECT_SAMPLE_RATE"
+    }
+    when request[4] % 1 != 0 or request[4] < 1 or request[4] > 16 {
+        yield "REJECT_ARRANGEMENT_SIZE"
+    }
+    when request[5] != true {
+        yield "REJECT_NON_LOCAL_EXECUTION"
+    }
+    when request[6] != true {
+        yield "REJECT_NON_WORKER_EXECUTION"
+    }
+    when request[7] != false {
+        yield "REJECT_EXTERNAL_AUDIO_TRANSFER"
+    }
+    yield "ADMIT_LOCAL_AUTOMATED_GENERATION"
+}
+
+make valid_request := [
+    GENERATION_SCHEMA, 4, 0, 48000, 4,
+    true, true, false
+]
+make malformed_request := [
+    GENERATION_SCHEMA, 4, 0, 48000, 4,
+    true, true
+]
+make excessive_candidates := [
+    GENERATION_SCHEMA, 9, 0, 48000, 4,
+    true, true, false
+]
+make remote_request := [
+    GENERATION_SCHEMA, 4, 0, 48000, 4,
+    false, true, false
+]
+make realtime_request := [
+    GENERATION_SCHEMA, 4, 0, 48000, 4,
+    true, false, false
+]
+make upload_request := [
+    GENERATION_SCHEMA, 4, 0, 48000, 4,
+    true, true, true
+]
+make unsupported_sample_rate := [
+    GENERATION_SCHEMA, 4, 0, 192000, 4,
+    true, true, false
+]
+make excessive_bars := [
+    GENERATION_SCHEMA, 4, 0, 48000, 17,
+    true, true, false
+]
+
+assert(generation_intelligence_admission(valid_request) == "ADMIT_LOCAL_AUTOMATED_GENERATION",
+       "bounded local generation search is admitted automatically")
+assert(generation_intelligence_admission(malformed_request) == "REJECT_SCHEMA",
+       "malformed request must be rejected")
+assert(generation_intelligence_admission(excessive_candidates) == "REJECT_CANDIDATE_BUDGET",
+       "candidate budget must be bounded")
+assert(generation_intelligence_admission(remote_request) == "REJECT_NON_LOCAL_EXECUTION",
+       "remote execution must remain denied")
+assert(generation_intelligence_admission(realtime_request) == "REJECT_NON_WORKER_EXECUTION",
+       "generation search must not run in the audio callback")
+assert(generation_intelligence_admission(upload_request) == "REJECT_EXTERNAL_AUDIO_TRANSFER",
+       "audio transfer must remain denied")
+assert(generation_intelligence_admission(unsupported_sample_rate) == "REJECT_SAMPLE_RATE",
+       "sample rates must match the native generator contract")
+assert(generation_intelligence_admission(excessive_bars) == "REJECT_ARRANGEMENT_SIZE",
+       "bar count must match the native generator limit")
+
+emit "VENTUSAMPLE_GENERATION_INTELLIGENCE_POLICY:PASS"

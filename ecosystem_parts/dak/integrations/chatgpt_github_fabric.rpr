@@ -1,0 +1,30 @@
+# ChatGPT x GitHub Fabric v1 - DAK / Duck OS policy contract.
+# No implicit boot, kernel, driver, firmware, device, MMIO or DMA effects.
+export make CGHF_SCHEMA := "vhs.chatgpt-github-profile.v1"
+export make CGHF_REPOSITORY := "Ivan-VHS/DAK"
+export make CGHF_DOMAIN := "Duck_OS_kernel_boot_services_and_native_system_contracts"
+export make CGHF_MODULES := ["repo_sentinel", "pr_reviewer", "issue_triage", "ci_failure_diagnoser", "boot_contract_auditor", "kernel_boundary_reviewer", "abi_compatibility_guard", "memory_safety_auditor", "driver_manifest_inspector", "security_boundary_auditor", "package_integrity_guard", "release_readiness", "architecture_drift", "portfolio_digest", "interactive_repository_assistant"]
+export make CGHF_TRIGGERS := ["pull_request", "issues", "issue_comment", "workflow_run", "workflow_dispatch", "schedule"]
+export make CGHF_ALLOWED_ACTIONS := ["read.repository", "read.pull_requests", "read.issues", "read.workflow_runs", "read.pull_request_files", "write.issue_comment", "write.step_summary"]
+export make CGHF_DENIED_ACTIONS := ["write.repository_content", "push.branch", "merge.pull_request", "enable.auto_merge", "bypass.branch_protection", "change.repository_settings", "change.actions_secrets", "deploy.release", "delete.branch", "write.device", "write.firmware", "load.driver", "write.mmio", "write.dma", "change.host_services", "write.remote_memory"]
+export make CGHF_HUMAN_GATED_ACTIONS := ["write.repository_content", "push.branch", "merge.pull_request", "enable.auto_merge", "change.repository_settings", "change.actions_secrets", "deploy.release", "write.device", "write.firmware", "load.driver", "write.mmio", "write.dma", "change.host_services"]
+
+export craft cghf_module_known(module_id) {
+    when kind(module_id) != "text" { yield false }
+    yield contains(CGHF_MODULES, module_id)
+}
+export craft cghf_trigger_allowed(trigger) {
+    when kind(trigger) != "text" { yield false }
+    yield contains(CGHF_TRIGGERS, trigger)
+}
+export craft cghf_action_allowed(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(CGHF_ALLOWED_ACTIONS, action) and not contains(CGHF_DENIED_ACTIONS, action)
+}
+export craft cghf_action_requires_human(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(CGHF_HUMAN_GATED_ACTIONS, action)
+}
+export craft cghf_profile_record() {
+    yield [CGHF_SCHEMA, CGHF_REPOSITORY, CGHF_DOMAIN, CGHF_MODULES, CGHF_TRIGGERS, CGHF_ALLOWED_ACTIONS, CGHF_DENIED_ACTIONS, CGHF_HUMAN_GATED_ACTIONS]
+}

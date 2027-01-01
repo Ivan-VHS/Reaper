@@ -1,0 +1,33 @@
+# Pytyliki SaaS adapter: tenant-scoped, bounded local compute.
+# Hardware probes and numerical execution remain in the native core.
+export craft pytyliki_saas_context_valid(context) {
+    when kind(context) != "list" or size(context) != 6 { yield false }
+    when kind(context[0]) != "text" or kind(context[1]) != "text" or kind(context[3]) != "text" { yield false }
+    when size(trim(context[0])) == 0 or size(trim(context[1])) == 0 or size(trim(context[3])) == 0 { yield false }
+    when kind(context[2]) != "number" or context[2] % 1 != 0 or context[2] < 1 { yield false }
+    when context[4] != "local_workstation" or context[5] != "active" { yield false }
+    yield true
+}
+
+export craft pytyliki_saas_operation_allowed(operation) {
+    when kind(operation) != "text" { yield false }
+    yield operation == "inventory.read" or operation == "memory.inspect" or operation == "benchmark.run" or operation == "compute.bounded"
+}
+
+export craft pytyliki_saas_compute_decision(context, workload) {
+    when not pytyliki_saas_context_valid(context) { yield "deny-invalid-tenant-context" }
+    when kind(workload) != "list" or size(workload) != 6 { yield "deny-invalid-workload" }
+    when not pytyliki_saas_operation_allowed(workload[0]) { yield "deny-unsupported-operation" }
+    when kind(workload[1]) != "number" or kind(workload[2]) != "number" or kind(workload[3]) != "number" or kind(workload[4]) != "number" or kind(workload[5]) != "boolean" { yield "deny-invalid-workload" }
+    when workload[1] % 1 != 0 or workload[2] % 1 != 0 or workload[3] % 1 != 0 or workload[4] % 1 != 0 { yield "deny-invalid-workload" }
+    when workload[1] < 1 or workload[2] < 1 or workload[2] > 10000000 or workload[1] > workload[2] { yield "deny-step-budget" }
+    when workload[3] < 1 or workload[4] < 1 or workload[4] > 1073741824 or workload[3] > workload[4] { yield "deny-memory-budget" }
+    when (workload[0] == "benchmark.run" or workload[0] == "compute.bounded") and workload[5] != true { yield "deny-user-approval" }
+    yield "dispatch-bounded-local-native-operation"
+}
+
+export craft pytyliki_saas_transport_decision(effect) {
+    when kind(effect) != "text" { yield "deny-invalid-effect" }
+    when effect == "network.connect" or effect == "network.listen" or effect == "remote.compute" or effect == "driver.install" or effect == "firmware.write" { yield "deny-outside-workstation-boundary" }
+    yield "no-remote-effect-requested"
+}

@@ -1,0 +1,48 @@
+# Converted from Python: tests/test_oplag_ventu_audio_profile.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplag.compiler import build_manifest, manifest_json
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE := ((ROOT / "examples") / "ventu-audio-quality-worker.oplag")
+# class VentuAudioQualityProfileTests(unittest.TestCase)
+craft VentuAudioQualityProfileTests__setUp(self) {
+    # py-assign: self.source = PROFILE.read_text(encoding='utf-8')
+    vary _tmp_assign := PROFILE["read_text"]("utf-8")
+}
+
+craft VentuAudioQualityProfileTests__test_profile_compiles_as_static_v2_capacity_plan(self) {
+    make manifest := build_manifest(self["source"])
+    make _ := self["assertEqual"](manifest["schema"], "oplag.manifest.v2")
+    make _ := self["assertEqual"](manifest["project"]["id"], "ventu.audio_quality_worker")
+    make _ := self["assertEqual"](manifest["execution"]["mode"], "static_cloud_plan_only")
+    make _ := self["assertEqual"](manifest["cloud"]["providers"][0]["provider"], "generic")
+    make _ := self["assertEqual"](len(manifest["cloud"]["resources"]), 6)
+}
+
+craft VentuAudioQualityProfileTests__test_plan_cannot_provision_or_execute_anything(self) {
+    make manifest := build_manifest(self["source"])
+    make policy := manifest["policy"]
+    each key in ["allow_network", "allow_cloud_provisioning", "allow_remote_execution", "allow_public_network", "allow_secret_export", "allow_driver_install", "allow_dll_load"] {
+        make _ := self["assertFalse"](policy[key], key)
+    }
+    make _ := self["assertTrue"](policy["static_inspection_only"])
+    make execution := manifest["execution"]
+    each key in ["driver_install_attempted", "native_library_loaded", "payload_executed", "network_accessed", "cloud_api_calls", "cloud_resources_provisioned", "remote_workload_executed", "secrets_resolved"] {
+        make _ := self["assertFalse"](execution[key], key)
+    }
+}
+
+craft VentuAudioQualityProfileTests__test_manifest_is_deterministic_and_locality_is_private(self) {
+    make first := manifest_json(self["source"])
+    make second := manifest_json(self["source"])
+    make _ := self["assertEqual"](first["encode"]("utf-8"), second["encode"]("utf-8"))
+    make ingress := next("(resource for resource in build_manifest(self.source)['cloud']['resources'] if resource['id'] == 'private_ingress')")
+    make _ := self["assertEqual"](ingress["exposure"], "private")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

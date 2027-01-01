@@ -1,0 +1,72 @@
+# VentuSample offline neural audio accelerator policy v1.
+# No device calls, runtime loading, or audio callback work occurs in Reaper policy.
+
+make ACCELERATOR_SCHEMA := "ventusample.audio-accelerator.v1"
+make MAX_DEVICE_MEMORY_MIB := 1048576
+
+craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+          value >= minimum and value <= maximum
+}
+
+export craft audio_accelerator_valid(device) {
+    when kind(device) != "list" or size(device) != 8 { yield false }
+    when device[0] != ACCELERATOR_SCHEMA { yield false }
+    when not contains(["nvidia", "amd", "cpu"], device[1]) { yield false }
+    when not contains(["cuda", "hip", "cpu"], device[2]) { yield false }
+    when (device[1] == "nvidia" and device[2] != "cuda") or
+         (device[1] == "amd" and device[2] != "hip") or
+         (device[1] == "cpu" and device[2] != "cpu") { yield false }
+    when not contains(["ready", "unavailable"], device[3]) { yield false }
+    when not valid_integer(device[4], 0, MAX_DEVICE_MEMORY_MIB) { yield false }
+    when kind(device[5]) != "list" or kind(device[6]) != "list" { yield false }
+    when device[7] != "offline_worker" { yield false }
+    when device[1] != "cpu" and device[4] == 0 and device[3] == "ready" { yield false }
+    when device[1] == "cpu" and device[4] != 0 { yield false }
+    each precision in device[5] {
+        when not contains(["f32", "f16", "bf16", "int8"], precision) { yield false }
+    }
+    each workload in device[6] {
+        when not contains(["inference", "offline_batch", "embedding", "stem-analysis"], workload) { yield false }
+    }
+    yield true
+}
+
+export craft audio_accelerator_admission(task, device, worker_policy) {
+    when kind(task) != "list" or size(task) != 11 or
+         task[0] != "ventusample.neural-audio-task.v1" or
+         task[7] != "offline_worker" or task[9] != false or task[10] != false {
+        yield ["REJECT", "VENTU-NN-0301", "invalid offline neural task"]
+    }
+    when not audio_accelerator_valid(device) {
+        yield ["REJECT", "VENTU-NN-0302", "invalid accelerator descriptor"]
+    }
+    when kind(worker_policy) != "list" or size(worker_policy) != 2 or
+         worker_policy[0] != true or
+         not valid_integer(worker_policy[1], 1, MAX_DEVICE_MEMORY_MIB) {
+        yield ["REJECT", "VENTU-NN-0303", "offline worker unavailable"]
+    }
+    when device[3] != "ready" {
+        yield ["DEFER", "VENTU-NN-0304", "accelerator unavailable"]
+    }
+    when not contains(device[6], "inference") and
+         not contains(device[6], "offline_batch") {
+        yield ["DEFER", "VENTU-NN-0305", "accelerator does not advertise offline inference"]
+    }
+    when task[8] > worker_policy[1] {
+        yield ["DEFER", "VENTU-NN-0306", "host model memory budget exceeded"]
+    }
+    when device[1] != "cpu" and task[8] > device[4] {
+        yield ["DEFER", "VENTU-NN-0307", "accelerator memory budget exceeded"]
+    }
+    yield [
+        "ALLOW_OFFLINE",
+        device[1],
+        device[2],
+        task[2],
+        "worker_thread",
+        "no_audio_callback",
+        "no_external_upload"
+    ]
+}
+

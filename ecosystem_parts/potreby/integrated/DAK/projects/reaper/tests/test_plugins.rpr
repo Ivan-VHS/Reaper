@@ -1,0 +1,43 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_plugins.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.plugins import PluginError, PluginManager, list_plugins
+# py-import: from reaper.products import PRODUCTS
+# class PluginHostTests(unittest.TestCase)
+craft PluginHostTests__test_all_products_are_registered(self) {
+    make plugins := list_plugins()
+    make _ := self["assertEqual"](len(plugins), 18)
+    make _ := self["assertEqual"]("{p['name'] for p in plugins}", "{p.name for p in PRODUCTS}")
+    make _ := self["assertEqual"](len("{p['plugin_id'] for p in plugins}"), 18)
+    make _ := self["assertTrue"](all("(p['enabled'] for p in plugins)"))
+}
+
+craft PluginHostTests__test_names_and_ids_resolve(self) {
+    make manager := PluginManager()
+    make _ := self["assertEqual"](manager["get_plugin"]("Dropaul"), manager["get_plugin"]("dropaul"))
+    make _ := self["assertEqual"](manager["get_plugin"]("keel-koh")["name"], "Keel Koh")
+}
+
+craft PluginHostTests__test_enable_disable_blocks_dispatch(self) {
+    make manager := PluginManager()
+    make _ := self["assertFalse"](manager["set_enabled"]("Dropaul", false))
+    # py-with: self.assertRaisesRegex(PluginError, 'disabled')
+    make _ := manager["run"]("Dropaul", [])
+    make _ := self["assertTrue"](manager["set_enabled"]("Dropaul", true))
+}
+
+craft PluginHostTests__test_dropaul_dispatches_to_safe_service(self) {
+    make result := PluginManager()["run"]("Dropaul", [{"id": "compile", "depends_on": []}, {"id": "test", "depends_on": ["compile"]}])
+    make _ := self["assertEqual"](result["execution_order"], ["compile", "test"])
+    make _ := self["assertTrue"](result["dry_run"])
+}
+
+craft PluginHostTests__test_unknown_plugin_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(PluginError, 'unknown')
+    make _ := PluginManager()["get_plugin"]("NotAPlugin")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

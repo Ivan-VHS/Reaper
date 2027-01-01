@@ -1,0 +1,304 @@
+# Converted from Python: tools/dak_pulse.py
+# Target language: Reaper (.rpr)
+
+# Read-only, local host snapshot utility for the DAK development environment.
+#
+# Run with python -m tools.dak_pulse. JSONL watch mode is also supported.
+# The collector intentionally avoids process details, network state, sensors,
+# and application content.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ctypes
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import platform
+# py-import: import shutil
+# py-import: import sys
+# py-import: import time
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "dak.pulse.snapshot.v1"
+make MIN_WATCH_SECONDS := 1.0
+make MAX_WATCH_SECONDS := 60.0
+craft parse_meminfo(contents) {
+    # Parse aggregate memory fields exported by Linux procfs.
+    make values := {}
+    each line in contents["splitlines"]() {
+        # py-assign: name, separator, remainder = line.partition(':')
+        vary _tmp_assign := line["partition"](":")
+        make name := _tmp_assign[0]
+        make separator := _tmp_assign[1]
+        make remainder := _tmp_assign[2]
+        if (not separator) {
+            continue
+        }
+        make fields := remainder["split"]()
+        if (name in ["MemTotal", "MemAvailable"]) {
+            if ((len(fields) != 2) or (fields[1] != "kB") or (not fields[0]["isdigit"]())) {
+                # py-stmt: raise ValueError(f'invalid {name} field in /proc/meminfo')
+            }
+            if (name in values) {
+                # py-stmt: raise ValueError(f'duplicate {name} field in /proc/meminfo')
+            }
+            # py-assign: values[name] = (int(fields[0]), fields[1])
+            change _tmp_assign := [int(fields[0]), fields[1]]
+        }
+    }
+    if ((not ("MemTotal" in values)) or (not ("MemAvailable" in values))) {
+        # py-stmt: raise ValueError('/proc/meminfo must contain MemTotal and MemAvailable')
+    }
+    make total := (values["MemTotal"][0] * 1024)
+    make available := (values["MemAvailable"][0] * 1024)
+    if ((total <= 0) or (available > total)) {
+        # py-stmt: raise ValueError('/proc/meminfo contains impossible memory totals')
+    }
+    yield {"total_bytes": total, "available_bytes": available}
+}
+
+craft parse_loadavg(contents) {
+    # Return the 1, 5 and 15 minute load averages.
+    make fields := contents["split"]()
+    if (len(fields) < 3) {
+        # py-stmt: raise ValueError('load average must contain three values')
+    }
+    make values := []
+    each field in fields[slice_range(0, 3)] {
+        # py-try
+        make value := float(field)
+        # py-except ValueError
+        # py-stmt: raise ValueError('load average contains a non-numeric value') from error
+        if ((not math["isfinite"](value)) or (value < 0)) {
+            # py-stmt: raise ValueError('load average values must be finite and non-negative')
+        }
+        make _ := values["append"](value)
+    }
+    yield [values[0], values[1], values[2]]
+}
+
+craft parse_uptime(contents) {
+    # Return elapsed monotonic seconds from Linux procfs uptime text.
+    make fields := contents["split"]()
+    if (not fields) {
+        # py-stmt: raise ValueError('uptime input is empty')
+    }
+    # py-try
+    make seconds := float(fields[0])
+    # py-except ValueError
+    # py-stmt: raise ValueError('uptime contains a non-numeric value') from error
+    if ((not math["isfinite"](seconds)) or (seconds < 0)) {
+        # py-stmt: raise ValueError('uptime must be finite and non-negative')
+    }
+    yield seconds
+}
+
+craft _memory_record(total_bytes, available_bytes) {
+    if ((total_bytes <= 0) or (available_bytes < 0) or (available_bytes > total_bytes)) {
+        # py-stmt: raise ValueError('memory provider returned impossible totals')
+    }
+    make used_bytes := (total_bytes - available_bytes)
+    yield {"total_bytes": total_bytes, "available_bytes": available_bytes, "used_bytes": used_bytes, "used_permille": (((used_bytes * 1000) + (total_bytes // 2)) // total_bytes)}
+}
+
+craft _read_windows_memory() {
+    # Read aggregate physical memory through the documented Win32 API.
+    # py-import: from ctypes import wintypes
+    # class MemoryStatusEx(ctypes.Structure)
+    make _fields_ := [["dwLength", wintypes["DWORD"]], ["dwMemoryLoad", wintypes["DWORD"]], ["ullTotalPhys", ctypes["c_ulonglong"]], ["ullAvailPhys", ctypes["c_ulonglong"]], ["ullTotalPageFile", ctypes["c_ulonglong"]], ["ullAvailPageFile", ctypes["c_ulonglong"]], ["ullTotalVirtual", ctypes["c_ulonglong"]], ["ullAvailVirtual", ctypes["c_ulonglong"]], ["ullAvailExtendedVirtual", ctypes["c_ulonglong"]]]
+    make kernel32 := ctypes["WinDLL"]("kernel32", true)
+    make get_status := kernel32["GlobalMemoryStatusEx"]
+    # py-assign: get_status.argtypes = [ctypes.POINTER(MemoryStatusEx)]
+    vary _tmp_assign := [ctypes["POINTER"](MemoryStatusEx)]
+    # py-assign: get_status.restype = wintypes.BOOL
+    change _tmp_assign := wintypes["BOOL"]
+    make status := MemoryStatusEx()
+    # py-assign: status.dwLength = ctypes.sizeof(status)
+    change _tmp_assign := ctypes["sizeof"](status)
+    if (not get_status(ctypes["byref"](status))) {
+        # py-stmt: raise OSError(ctypes.get_last_error(), 'GlobalMemoryStatusEx failed')
+    }
+    yield [int(status["ullTotalPhys"]), int(status["ullAvailPhys"])]
+}
+
+craft _read_memory(proc_root, system_name) {
+    # py-try
+    if (system_name == "Linux") {
+        make parsed := parse_meminfo((proc_root / "meminfo")["read_text"]("ascii"))
+        yield _memory_record(parsed["total_bytes"], parsed["available_bytes"])
+    }
+    if (system_name == "Windows") {
+        yield _memory_record()
+    }
+    # py-except (OSError, UnicodeError, ValueError, AttributeError)
+    yield nothing
+    yield nothing
+}
+
+craft _read_uptime(proc_root, system_name) {
+    # py-try
+    if (system_name == "Linux") {
+        yield parse_uptime((proc_root / "uptime")["read_text"]("ascii"))
+    }
+    if (system_name == "Windows") {
+        make kernel32 := ctypes["WinDLL"]("kernel32", true)
+        make get_ticks := kernel32["GetTickCount64"]
+        # py-assign: get_ticks.argtypes = []
+        vary _tmp_assign := []
+        # py-assign: get_ticks.restype = ctypes.c_ulonglong
+        vary _tmp_assign := ctypes["c_ulonglong"]
+        yield (float(get_ticks()) / 1000.0)
+    }
+    # py-except (OSError, UnicodeError, ValueError, AttributeError)
+    yield nothing
+    yield nothing
+}
+
+craft _read_load_average(proc_root, system_name) {
+    # py-try
+    if (system_name == "Linux") {
+        vary values := parse_loadavg((proc_root / "loadavg")["read_text"]("ascii"))
+    } else {
+        make get_loadavg := getattr(os, "getloadavg", nothing)
+        if (get_loadavg == nothing) {
+            yield nothing
+        }
+        vary values := tuple("(float(item) for item in get_loadavg())")
+        if ((len(values) != 3) or any("(not math.isfinite(item) or item < 0 for item in values)")) {
+            yield nothing
+        }
+    }
+    yield "[round(item, 2) for item in values]"
+    # py-except (OSError, UnicodeError, ValueError, AttributeError)
+    yield nothing
+}
+
+craft _read_filesystem(path) {
+    # py-try
+    make usage := shutil["disk_usage"](path)
+    # py-except OSError
+    yield nothing
+    # py-assign: total, available = (int(usage.total), int(usage.free))
+    vary _tmp_assign := [int(usage["total"]), int(usage["free"])]
+    make total := _tmp_assign[0]
+    make available := _tmp_assign[1]
+    if ((total <= 0) or (available < 0) or (available > total)) {
+        yield nothing
+    }
+    make used := (total - available)
+    yield {"total_bytes": total, "available_bytes": available, "used_bytes": used, "used_permille": (((used * 1000) + (total // 2)) // total)}
+}
+
+craft collect_snapshot() {
+    # Collect one bounded, read-only snapshot without identifying processes.
+    make system_name := platform["system"]()
+    if (disk_path == nothing) {
+        make disk_path := Path(os["path"]["abspath"](os["sep"]))
+    }
+    make cpu_count := os["cpu_count"]()
+    yield {"schema": SCHEMA, "captured_at": datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z"), "host": {"system": system_name, "release": platform["release"](), "machine": platform["machine"]()}, "cpu": {"logical_count": pick(((cpu_count != nothing) and (cpu_count > 0)), int(cpu_count), nothing), "load_average": _read_load_average(proc_root, system_name)}, "memory": _read_memory(proc_root, system_name), "uptime_seconds": _read_uptime(proc_root, system_name), "filesystem": _read_filesystem(disk_path), "collection": {"mode": "read_only", "scope": "aggregate_host_metrics", "network_access": false, "process_details": false, "sensor_access": false}}
+}
+
+craft _format_bytes(value) {
+    if (value == nothing) {
+        yield "unavailable"
+    }
+    vary amount := float(value)
+    each unit in ["B", "KiB", "MiB", "GiB", "TiB"] {
+        if ((amount < 1024.0) or (unit == "TiB")) {
+            yield text(amount) ++ " " ++ text(unit)
+        }
+        change amount := (amount / 1024.0)
+    }
+    yield "unavailable"
+}
+
+craft _format_uptime(seconds) {
+    if (seconds == nothing) {
+        yield "unavailable"
+    }
+    # py-assign: days, remainder = divmod(int(seconds), 86400)
+    vary _tmp_assign := divmod(int(seconds), 86400)
+    make days := _tmp_assign[0]
+    make remainder := _tmp_assign[1]
+    # py-assign: hours, remainder = divmod(remainder, 3600)
+    change _tmp_assign := divmod(remainder, 3600)
+    make hours := _tmp_assign[0]
+    change remainder := _tmp_assign[1]
+    # py-assign: minutes, _ = divmod(remainder, 60)
+    change _tmp_assign := divmod(remainder, 60)
+    make minutes := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    yield text(days) ++ "d " ++ text(hours) ++ "h " ++ text(minutes) ++ "m"
+}
+
+craft render_text(snapshot) {
+    # Render a compact terminal view from a collected snapshot.
+    # py-assign: host, cpu = (snapshot['host'], snapshot['cpu'])
+    vary _tmp_assign := [snapshot["host"], snapshot["cpu"]]
+    make host := _tmp_assign[0]
+    make cpu := _tmp_assign[1]
+    # py-assign: memory, filesystem = (snapshot['memory'], snapshot['filesystem'])
+    change _tmp_assign := [snapshot["memory"], snapshot["filesystem"]]
+    make memory := _tmp_assign[0]
+    make filesystem := _tmp_assign[1]
+    make load := cpu["load_average"]
+    make load_text := pick((load == nothing), "unavailable", " / "["join"]("(f'{item:.2f}' for item in load)"))
+    make cpu_text := pick((cpu["logical_count"] == nothing), "unavailable", str(cpu["logical_count"]))
+    if (memory == nothing) {
+        vary memory_text := "unavailable"
+    } else {
+        vary memory_text := text(_format_bytes(memory["used_bytes"])) ++ " used / " ++ text(_format_bytes(memory["total_bytes"])) ++ " total (" ++ text((memory["used_permille"] / 10)) ++ "%)"
+    }
+    if (filesystem == nothing) {
+        vary disk_text := "unavailable"
+    } else {
+        vary disk_text := text(_format_bytes(filesystem["available_bytes"])) ++ " available / " ++ text(_format_bytes(filesystem["total_bytes"])) ++ " total (" ++ text((filesystem["used_permille"] / 10)) ++ "% used)"
+    }
+    yield "\n"["join"](["DAK PULSE  |  HOST SNAPSHOT", "Captured  " ++ text(snapshot["captured_at"]), "Host      " ++ text(host["system"]) ++ " " ++ text(host["release"]) ++ " · " ++ text(host["machine"]), "CPU       " ++ text(cpu_text) ++ " logical · load avg 1/5/15m: " ++ text(load_text), "Memory    " ++ text(memory_text), "Uptime    " ++ text(_format_uptime(snapshot["uptime_seconds"])), "Root disk " ++ text(disk_text), "", "READ-ONLY · LOCAL-ONLY · no process, network, sensor or app-content collection"])
+}
+
+craft _watch_interval(value) {
+    # py-try
+    make seconds := float(value)
+    # py-except ValueError
+    # py-stmt: raise argparse.ArgumentTypeError('watch interval must be a number of seconds') from error
+    if ((not math["isfinite"](seconds)) or (not ((MIN_WATCH_SECONDS <= seconds) and (seconds <= MAX_WATCH_SECONDS)))) {
+        # py-stmt: raise argparse.ArgumentTypeError('watch interval must be between 1 and 60 seconds')
+    }
+    yield seconds
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("dak-pulse", "Read-only local snapshot of aggregate host resources")
+    make _ := parser["add_argument"]("--json", "store_true", "write one JSON object per sample")
+    make _ := parser["add_argument"]("--watch", _watch_interval, "SECONDS", "repeat at a bounded interval from 1 to 60 seconds")
+    make _ := parser["add_argument"]("--root", Path, Path(os["path"]["abspath"](os["sep"])), "filesystem path used for the disk-capacity snapshot (default: system root)")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    while true {
+        make snapshot := collect_snapshot(args["root"])
+        if args["json"] {
+            emit json["dumps"](snapshot, false, true)
+        } else {
+            if ((args["watch"] != nothing) and sys["stdout"]["isatty"]()) {
+                emit "[2J[H"
+            }
+            emit render_text(snapshot)
+        }
+        if (args["watch"] == nothing) {
+            yield 0
+        }
+        make _ := time["sleep"](args["watch"])
+    }
+    # py-except KeyboardInterrupt
+    yield 130
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

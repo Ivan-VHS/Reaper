@@ -1,0 +1,155 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_beelzebul.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.beelzebul import PolicyError, load_policy, scan_repository
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY := ((ROOT / "security") / "beelzebul.v1.json")
+# class BeelzebulTests(unittest.TestCase)
+craft BeelzebulTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft BeelzebulTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft BeelzebulTests__write(self, name, data) {
+    make path := (self["root"] / name)
+    make _ := path["parent"]["mkdir"](true, true)
+    if isinstance(data, bytes) {
+        make _ := path["write_bytes"](data)
+    } else {
+        make _ := path["write_text"](data, "utf-8", "")
+    }
+}
+
+craft BeelzebulTests__report(self) {
+    yield scan_repository(self["root"], POLICY)
+}
+
+craft BeelzebulTests__test_policy_contains_exactly_66_rules_in_five_groups(self) {
+    make policy := load_policy(POLICY)
+    make _ := self["assertEqual"](policy["rule_count"], 66)
+    make _ := self["assertEqual"](len(policy["rules"]), 66)
+    make _ := self["assertEqual"]("[level['rules'] for level in policy['levels']]", [15, 15, 15, 15, 6])
+}
+
+craft BeelzebulTests__test_credential_prefix_is_blocked_and_redacted(self) {
+    make secret := (("AK" + "IA") + ("A" * 16))
+    make _ := self["write"]("src/config.py", "ACCESS = \"" ++ text(secret) ++ "\"\n")
+    make report := self["report"]()
+    make _ := self["assertEqual"](report["verdict"], "blocked")
+    make finding := next("(item for item in report['findings'] if item['rule_id'] == 'A-02')")
+    make _ := self["assertNotIn"](secret, json["dumps"](finding))
+}
+
+craft BeelzebulTests__test_hidden_unicode_is_blocked(self) {
+    make _ := self["write"]("src/example.py", "name = 'safe'‮ # hidden override\n")
+    make report := self["report"]()
+    make _ := self["assertIn"]("A-06", "{item['rule_id'] for item in report['findings']}")
+    make _ := self["assertEqual"](report["verdict"], "blocked")
+}
+
+craft BeelzebulTests__test_mixed_line_endings_are_detected(self) {
+    make _ := self["write"]("README.md", "b'one\\r\\ntwo\\n'")
+    make _ := self["assertIn"]("A-09", "{item['rule_id'] for item in self.report()['findings']}")
+}
+
+craft BeelzebulTests__test_invalid_utf8_is_detected(self) {
+    make _ := self["write"]("src/bad.py", "b\"name = '\\xff'\\n\"")
+    make _ := self["assertIn"]("A-04", "{item['rule_id'] for item in self.report()['findings']}")
+}
+
+craft BeelzebulTests__test_invalid_utf8_in_tsv_policy_is_detected(self) {
+    make _ := self["write"]("security/context.tsv", "b'category\\tterm\\n\\xff'")
+    make _ := self["assertIn"]("A-04", "{item['rule_id'] for item in self.report()['findings']}")
+}
+
+craft BeelzebulTests__test_merge_markers_are_blocked(self) {
+    make marker_a := (("<" * 7) + " HEAD")
+    make marker_b := ("=" * 7)
+    make marker_c := ((">" * 7) + " branch")
+    make _ := self["write"]("docs/conflict.md", (((((("before\n" + marker_a) + "\nleft\n") + marker_b) + "\nright\n") + marker_c) + "\n"))
+    make _ := self["assertIn"]("A-10", "{item['rule_id'] for item in self.report()['findings']}")
+}
+
+# @unittest.skipUnless(os.path.normcase('A') != os.path.normcase('a'), 'case-collision paths cannot coexist on a case-insensitive filesystem')
+craft BeelzebulTests__test_path_case_collision_is_blocked(self) {
+    make _ := self["write"]("Config/Readme.txt", "a\n")
+    make _ := self["write"]("config/readme.txt", "b\n")
+    make _ := self["assertIn"]("A-13", "{item['rule_id'] for item in self.report()['findings']}")
+}
+
+craft BeelzebulTests__test_dynamic_execution_is_review_not_automatic_block(self) {
+    make _ := self["write"]("src/module.py", "def run(value):\n    return eval(value)\n")
+    make report := self["report"]()
+    make finding := next("(item for item in report['findings'] if item['rule_id'] == 'M-02')")
+    make _ := self["assertEqual"](finding["enforcement"], "review")
+    make _ := self["assertEqual"](report["verdict"], "review")
+}
+
+craft BeelzebulTests__test_shell_true_is_reported(self) {
+    make _ := self["write"]("src/module.py", "import subprocess\nsubprocess.run('echo hi', shell=True)\n")
+    make _ := self["assertIn"]("M-10", "{item['rule_id'] for item in self.report()['findings']}")
+}
+
+craft BeelzebulTests__test_critical_baseline_cannot_be_suppressed(self) {
+    make policy := load_policy(POLICY)
+    # py-assign: policy['exceptions'] = [{'rule_id': 'A-02', 'path': 'src/config.py', 'reason': 'test exception that must be rejected', 'owner': 'security', 'expires_at': '2099-01-01T00:00:00Z'}]
+    vary _tmp_assign := [{"rule_id": "A-02", "path": "src/config.py", "reason": "test exception that must be rejected", "owner": "security", "expires_at": "2099-01-01T00:00:00Z"}]
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "policy.json")
+    make _ := path["write_text"](json["dumps"](policy), "utf-8")
+    # py-with: self.assertRaises(PolicyError)
+    make _ := load_policy(path)
+}
+
+craft BeelzebulTests__test_scanner_does_not_modify_repository_files(self) {
+    make _ := self["write"]("src/plain.py", "def add(a: int, b: int) -> int:\n    return a + b\n")
+    make before := (self["root"] / "src/plain.py")["read_bytes"]()
+    make _ := self["report"]()
+    make _ := self["assertEqual"]((self["root"] / "src/plain.py")["read_bytes"](), before)
+}
+
+craft BeelzebulTests__test_metadata_only_pull_request_target_is_review_not_code_execution(self) {
+    make _ := self["write"](".github/workflows/update.yml", "name: updater\non:\n  pull_request_target:\npermissions:\n  contents: write\njobs:\n  update:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - run: gh api repos/example/repo/pulls\n")
+    make report := self["report"]()
+    make rule_ids := "{item['rule_id'] for item in report['findings']}"
+    make _ := self["assertIn"]("Y-07", rule_ids)
+    make _ := self["assertNotIn"]("Y-04", rule_ids)
+}
+
+craft BeelzebulTests__test_pull_request_target_checkout_of_head_is_flagged(self) {
+    make _ := self["write"](".github/workflows/unsafe.yml", "name: unsafe\non:\n  pull_request_target:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n")
+    make report := self["report"]()
+    make finding := next("(item for item in report['findings'] if item['rule_id'] == 'Y-04')")
+    make _ := self["assertEqual"](finding["enforcement"], "block")
+    make _ := self["assertEqual"](report["verdict"], "blocked")
+}
+
+craft BeelzebulTests__test_context_managed_path_open_is_not_flagged(self) {
+    make _ := self["write"]("src/managed.py", "from pathlib import Path\ndef read_file(path):\n    with Path(path).open(\"r\", encoding=\"utf-8\") as stream:\n        return stream.read()\n")
+    make report := self["report"]()
+    make _ := self["assertNotIn"]("M-15", "{item['rule_id'] for item in report['findings']}")
+}
+
+craft BeelzebulTests__test_risk_score_is_bounded(self) {
+    make value := (("AK" + "IA") + ("A" * 16))
+    make _ := self["write"]("src/credential.py", "TOKEN = \"" ++ text(value) ++ "\"\n")
+    make report := self["report"]()
+    make _ := self["assertGreaterEqual"](report["risk_score"], 0)
+    make _ := self["assertLessEqual"](report["risk_score"], 100)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

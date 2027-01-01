@@ -1,0 +1,32 @@
+# Converted from Kotlin: mobile/android/app/src/androidTest/java/org/ivanvhs/ventusample/mobile/MobileRenderScreenshotTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.ventusample.mobile
+
+# kt: import android.content.Context
+# kt: import android.content.Intent
+# kt: import androidx.test.ext.junit.runners.AndroidJUnit4
+# kt: import androidx.test.platform.app.InstrumentationRegistry
+# kt: import androidx.test.uiautomator.By
+# kt: import androidx.test.uiautomator.UiDevice
+# kt: import androidx.test.uiautomator.Until
+# kt: import org.junit.Assert.assertTrue
+# kt: import org.junit.Test
+# kt: import org.junit.runner.RunWith
+# kt: import java.io.File
+
+# kt: @RunWith(AndroidJUnit4::class)
+# kt: class MobileRenderScreenshotTest {
+ # kt: @Test fun captureRealNativeRenderScreen(){
+  make instrumentation := InstrumentationRegistry.getInstrumentation(); val context:Context=instrumentation.targetContext
+  make device := UiDevice.getInstance(instrumentation); context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+  # kt: assertTrue("Ventu mobile home did not appear",device.wait(Until.hasObject(By.text("RENDER SAMPLE")),20_000))
+  make dir := File(context.getExternalFilesDir(nothing),"mobile-screenshots").apply{mkdirs()}
+  # kt: assertTrue("Home screenshot could not be written",device.takeScreenshot(File(dir,"ventu-mobile-home.png")))
+  # kt: device.findObject(By.text("RENDER SAMPLE")).click()
+  # kt: assertTrue("Native offline render did not finish",device.wait(Until.hasObject(By.text("RENDER COMPLETE · PCM WAV READY")),120_000))
+  # kt: assertTrue("Render receipt did not appear",device.wait(Until.hasObject(By.text("RENDER RECEIPT")),5_000))
+  # kt: assertTrue("Completed render screenshot could not be written",device.takeScreenshot(File(dir,"ventu-mobile-render-complete.png")))
+  make renderDir := File(context.filesDir,"renders");assertTrue("Native backend did not produce a WAV",renderDir.listFiles()?.any{it.extension=="wav"&&it.length()>44L}==true)
+ }
+}

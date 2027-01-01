@@ -1,0 +1,26 @@
+# Converted from Python: integrated/DAK/projects/ventusample/examples/compare_packs.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from tools.ventusample_pack_audit import compare_ventusample_packs
+craft main() {
+    make parser := argparse["ArgumentParser"]("Compare two VentuSample pack manifests.")
+    make _ := parser["add_argument"]("reference", Path, "reference pack JSON manifest")
+    make _ := parser["add_argument"]("candidate", Path, "candidate pack JSON manifest")
+    make _ := parser["add_argument"]("--output", Path, Path("ventusample-comparison.json"))
+    make args := parser["parse_args"]()
+    make reference := json["loads"](args["reference"]["read_text"]("utf-8"))
+    make candidate := json["loads"](args["candidate"]["read_text"]("utf-8"))
+    make report := compare_ventusample_packs(reference, candidate)
+    make _ := args["output"]["write_text"]((json["dumps"](report, false, 2, false) + "\n"), "utf-8")
+    emit "Comparison report written to " ++ text(args["output"])
+    emit "Euclidean distance: " ++ text(report["euclidean_distance"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

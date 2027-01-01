@@ -1,0 +1,55 @@
+# Converted from Python: integrated/DAK/ecosystem/mora/tools/validate_mora_gaming.py
+# Target language: Reaper (.rpr)
+
+# Validate Mora's OPlague gaming capability contract using only the stdlib.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := (((ROOT / "mora") / "contracts") / "oplague-gaming.v1.schema.json")
+make MORA_NATIVE := (((ROOT / "duckos") / "mora") / "qt_ui.py")
+make APP_CATALOG := ((ROOT / "mora") / "apps.json")
+make INTEGRATION_DOC := ((ROOT / "docs") / "GAMING_PERFORMANCE_INTEGRATION.md")
+make CAPABILITIES := ["hardware.read", "snapshot.create", "session.start", "session.restore", "benchmark.compare", "profile.read", "profile.write.validated"]
+make SCOPES := ["hardware.read", "snapshot.create", "power-plan.temporary", "benchmark.read", "profile.read", "profile.write.validated"]
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise SystemExit(message)
+    }
+}
+
+craft main() {
+    make schema := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    make _ := require((schema["get"]("$id") == "mora.oplague.gaming.v1"), "Unexpected gaming IPC schema ID")
+    make _ := require((schema["get"]("type") == "object"), "Top-level schema must describe an object")
+    make _ := require((len(schema["get"]("oneOf", [])) == 2), "Schema must support request and response envelopes")
+    make definitions := schema["get"]("$defs", {})
+    make request := definitions["get"]("request", {})
+    make response := definitions["get"]("response", {})
+    make _ := require((request["get"]("additionalProperties") == false), "Requests must reject unknown fields")
+    make _ := require((response["get"]("additionalProperties") == false), "Responses must reject unknown fields")
+    make request_props := request["get"]("properties", {})
+    make payload_props := request_props["get"]("payload", {})["get"]("properties", {})
+    make consent_props := request_props["get"]("consent", {})["get"]("properties", {})
+    make _ := require((set(request_props["get"]("capability", {})["get"]("enum", [])) == CAPABILITIES), "Capability list differs from the approved contract")
+    make _ := require((set(consent_props["get"]("scope", {})["get"]("enum", [])) == SCOPES), "Consent scopes differ from the approved contract")
+    make _ := require((consent_props["get"]("granted", {})["get"]("const") == true), "User consent must be explicit")
+    make _ := require((request_props["get"]("payload", {})["get"]("additionalProperties") == false), "Payload must reject unknown fields")
+    make _ := require((["request_id", "nonce", "issued_at", "expires_at", "capability", "consent", "payload"] <= set(request["get"]("required", []))), "Request envelope is missing required replay, expiry or consent fields")
+    make _ := require((not bin_op("BitAnd", ["command", "shell", "executable_path", "registry_path", "driver_url", "raw_path"], set(payload_props))), "The IPC payload must not expose arbitrary execution or filesystem fields")
+    make source := MORA_JS["read_text"]("utf-8")
+    make _ := require(("\"mora-boost\": {" in source), "Mora Boost is missing from the app definitions")
+    make _ := require(("Игровая производительность под контролем" in source), "Mora Boost does not explain its workspace")
+    make index := MORA_INDEX["read_text"]("utf-8")
+    make _ := require((("data-app=\"mora-boost\"" in index) or (("id=\"blade-strip\"" in index) and ("card.dataset.app = appId" in source) and ("\"mora-boost\"" in source))), "Mora Boost is missing from the current desktop launcher")
+    make catalog := json["loads"](APP_CATALOG["read_text"]("utf-8"))
+    make _ := require(any("(item.get('id') == 'mora-boost' and item.get('runtime') == 'pyside6' for item in catalog.get('built_in_apps', []))"), "Mora Boost is missing from the native app catalogue")
+    make _ := require(("https://github.com/Ivan-VHS/OPlague" in source), "Mora Boost must link to the OPlague project")
+    make _ := require(INTEGRATION_DOC["is_file"](), "Gaming integration documentation is missing")
+    emit "Mora gaming IPC contract and workspace entry point validated."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,4 @@
+# @neuro function=input_gate stage=1 input=Number output=Number
+export craft input_gate(value) {
+    yield value * 2
+}

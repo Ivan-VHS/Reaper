@@ -1,0 +1,12 @@
+import "../tool_contracts.rpr" as tools
+
+assert(tools["tool_input_valid"](3, 8, 1024, 4096), "valid bounded input rejected")
+assert(not tools["tool_input_valid"](9, 8, 1024, 4096), "too many arguments accepted")
+assert(tools["tool_effect_allowed"]("inspect", false, false), "read-only inspect should be allowed")
+assert(not tools["tool_effect_allowed"]("delete", true, false), "delete requires confirmation")
+assert(tools["tool_effect_allowed"]("delete", true, true), "confirmed scoped delete plan rejected")
+assert(tools["diagnostic_result_valid"](0, true, true), "verified diagnostic rejected")
+assert(not tools["diagnostic_result_valid"](0, false, true), "unbounded diagnostic accepted")
+assert(tools["path_scope_valid"](true, true, true), "valid path scope rejected")
+assert(not tools["path_scope_valid"](true, false, true), "path traversal must be rejected")
+emit "TOOL_CONTRACTS_V1:PASS"

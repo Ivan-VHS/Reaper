@@ -1,0 +1,105 @@
+# Pytyliki host profile planning through Reaper.
+# Host probing remains owned by the native Pytyliki core; this module consumes
+# captured evidence and never probes hardware or launches benchmarks.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft validate_host_profile(profile) {
+    when profile["host_id"] == "" {
+        yield ["error", "PYR-HOST-001 host_id is required"]
+    }
+    when profile["architecture"] != "x86_64" and profile["architecture"] != "aarch64" {
+        yield ["error", "PYR-HOST-002 unsupported architecture label"]
+    }
+    when profile["pointer_bits"] != 32 and profile["pointer_bits"] != 64 {
+        yield ["error", "PYR-HOST-003 pointer_bits must be 32 or 64"]
+    }
+    when profile["available_memory_mb"] <= 0 {
+        yield ["error", "PYR-HOST-004 available memory must be positive"]
+    }
+    when size(profile["toolchains"]) == 0 {
+        yield ["error", "PYR-HOST-005 at least one declared toolchain is required"]
+    }
+    yield ["ok", "hardware-profile.v1 accepted as supplied evidence"]
+}
+
+export craft evaluate_build_targets(profile, targets) {
+    make validation := validate_host_profile(profile)
+    when validation[0] != "ok" { yield validation }
+
+    vary rows := []
+    each target in targets {
+        make toolchain_ready := contains(profile["toolchains"], target[4])
+        make memory_ready := profile["available_memory_mb"] >= target[5]
+        vary state := "unavailable"
+        when toolchain_ready and memory_ready and target[6] == "verified" {
+            change state := "verified"
+        } otherwise {
+            when toolchain_ready and memory_ready and target[6] == "partial" {
+                change state := "partial"
+            } otherwise {
+                when not toolchain_ready {
+                    change state := "missing_toolchain"
+                } otherwise {
+                    when not memory_ready {
+                        change state := "insufficient_memory"
+                    }
+                }
+            }
+        }
+        change rows := push(rows, [target[0], target[1], target[2], target[3], state])
+    }
+    yield {
+        "schema": "pytyliki.target-matrix.v1",
+        "host_id": profile["host_id"],
+        "rows": rows,
+        "unknown_target_is_not_verified": true
+    }
+}
+
+export craft plan_bounded_workloads(profile, workloads) {
+    make validation := validate_host_profile(profile)
+    when validation[0] != "ok" { yield validation }
+
+    vary admitted := []
+    vary rejected := []
+    each workload in workloads {
+        vary feature_ready := true
+        each required_feature in workload[1] {
+            when not contains(profile["isa_features"], required_feature) {
+                change feature_ready := false
+            }
+        }
+        when workload[3] and feature_ready and workload[2] <= profile["available_memory_mb"] {
+            change admitted := push(admitted, workload[0])
+        } otherwise {
+            change rejected := push(rejected, [workload[0], "not_bounded_or_host_requirements_unmet"])
+        }
+    }
+    yield {
+        "schema": "pytyliki.workload-plan.v1",
+        "host_id": profile["host_id"],
+        "admitted_workloads": admitted,
+        "rejected_workloads": rejected,
+        "execution": "plan_only",
+        "benchmark_started": false
+    }
+}
+
+export craft compare_measurement_evidence(left, right) {
+    when left["workload_id"] != right["workload_id"] {
+        yield ["incomparable", "workload identifiers differ"]
+    }
+    when left["input_digest"] != right["input_digest"] {
+        yield ["incomparable", "input digests differ"]
+    }
+    when left["checksum"] != right["checksum"] {
+        yield ["regression_or_nondeterminism", "result checksum differs"]
+    }
+    yield ["same_output", "matching workload, input digest and output checksum"]
+}

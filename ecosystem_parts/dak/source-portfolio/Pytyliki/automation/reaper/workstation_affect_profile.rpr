@@ -1,0 +1,24 @@
+# Pytyliki workstation presentation adapter.
+# It changes only how existing evidence is described, never the evidence itself.
+
+export craft diagnostic_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 or size(profile[0]) > 64 { yield false }
+    when kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "number" { yield false }
+    when profile[1] < 0 or profile[1] > 100 or profile[2] < 0 or profile[2] > 100 or profile[3] < 0 or profile[3] > 100 or profile[4] < 0 or profile[4] > 100 { yield false }
+    yield true
+}
+
+# [profile_id, verbosity, detail, emphasis, uncertainty_visibility]
+export craft presentation_decision(profile, selected_explicitly, evidence_state, scope) {
+    when not diagnostic_profile_valid(profile) { yield "deny-invalid-profile" }
+    when selected_explicitly != true { yield "deny-implicit-profile-selection" }
+    when scope != "user_session" { yield "deny-scope" }
+    when evidence_state != "complete" and evidence_state != "partial" and evidence_state != "unknown" and evidence_state != "candidate" { yield "deny-unknown-evidence-state" }
+    when evidence_state != "complete" and profile[4] != 100 { yield "deny-hidden-uncertainty" }
+    yield "allow-read-only-presentation"
+}
+
+export craft evidence_value_preserved(source_value, displayed_value) {
+    yield source_value == displayed_value
+}

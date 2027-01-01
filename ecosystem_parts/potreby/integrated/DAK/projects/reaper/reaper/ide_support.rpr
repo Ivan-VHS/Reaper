@@ -1,0 +1,142 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/ide_support.py
+# Target language: Reaper (.rpr)
+
+# Pure, testable editor services used by Reaper Studio.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: from collections.abc import Iterable, Mapping
+# py-import: from typing import Any, Iterator
+make SOURCE_EXTENSIONS := frozenset([".rpr", ".most", ".js", ".mjs", ".cjs"])
+make IGNORED_DIRECTORIES := frozenset(["__pycache__", "node_modules", "build", "dist", ".venv"])
+make KEYWORDS := frozenset(["make", "vary", "change", "craft", "yield", "emit", "when", "otherwise", "each", "in", "loop", "while", "true", "false", "nothing", "and", "or", "not", "module", "import", "as", "pub", "export", "fn", "struct", "enum", "trait", "impl", "type", "const", "let", "mut", "return", "if", "else", "match", "region", "raw", "arena", "signal", "async", "await", "test", "comptime", "requires", "ensures", "unsafe", "extern", "drop", "where", "for", "break", "continue", "defer", "пусть", "переменная", "изменить", "функция", "вернуть", "вывести", "если", "иначе", "для", "в", "цикл", "пока", "истина", "ложь", "ничего", "и", "или", "не", "импорт", "экспорт", "как", "модуль", "публичный", "процедура", "структура", "перечисление", "типаж", "реализация", "тип", "константа", "связать", "изменяемый", "возврат", "условие", "альтернатива", "выбор", "область", "сырой", "арена", "сигнал", "асинхронно", "ожидать", "тест", "вычислить_при_сборке", "требует", "гарантирует", "небезопасно", "внешний", "где", "уничтожить", "для_каждого", "прервать", "продолжить", "отложить"])
+make _TOKEN_PATTERN := re["compile"]("(?P<comment>//[^\\n]*|/\\*[\\s\\S]*?\\*/)|(?P<string>\"(?:\\\\.|[^\"\\\\])*\")|(?P<number>\\b(?:0x[0-9A-Fa-f]+|[0-9]+(?:\\.[0-9]+)?)\\b)|(?P<identifier>[^\\W\\d]\\w*)", re["UNICODE"])
+make DIAGNOSTIC_SEVERITIES := frozenset(["error", "warning", "information", "hint"])
+# class IdeDiagnostic
+# Stable IDE diagnostic record with one-based source coordinates.
+# py-ann: file: str
+# py-ann: start_line: int
+# py-ann: start_column: int
+# py-ann: end_line: int
+# py-ann: end_column: int
+# py-ann: severity: str
+# py-ann: code: str
+# py-ann: message: str
+craft IdeDiagnostic__as_dict(self) {
+    yield {"file": self["file"], "range": {"start": {"line": self["start_line"], "column": self["start_column"]}, "end": {"line": self["end_line"], "column": self["end_column"]}}, "severity": self["severity"], "code": self["code"], "message": self["message"]}
+}
+
+craft normalize_diagnostics(source_file, diagnostics) {
+    # Normalize compiler-owned diagnostics without inventing semantic ranges.
+    #
+    #     The current typechecker exposes a point location rather than a source span,
+    #     so the end position equals the start position until the compiler provides a
+    #     real range. Coordinates remain one-based, matching native diagnostics and
+    #     the Tk editor contract.
+    #
+    make file_name := str(source_file)
+    make normalized := []
+    craft field(item, name, default) {
+        if isinstance(item, Mapping) {
+            yield item["get"](name, default)
+        }
+        yield getattr(item, name, default)
+    }
+
+    craft positive_position(value, fallback) {
+        if isinstance(value, bool) {
+            yield fallback
+        }
+        # py-try
+        make position := int(value)
+        # py-except (TypeError, ValueError, OverflowError)
+        yield fallback
+        yield max(1, position)
+    }
+
+    each item in diagnostics {
+        make line := positive_position(field(item, "line", 1), 1)
+        make column := positive_position(field(item, "column", 1), 1)
+        make end_line := positive_position(field(item, "end_line", line), line)
+        make end_column := positive_position(field(item, "end_column", column), column)
+        if ([end_line, end_column] < [line, column]) {
+            # py-assign: end_line, end_column = (line, column)
+            vary _tmp_assign := [line, column]
+            change end_line := _tmp_assign[0]
+            change end_column := _tmp_assign[1]
+        }
+        vary severity := str(field(item, "severity", "error"))["lower"]()
+        if (not (severity in DIAGNOSTIC_SEVERITIES)) {
+            change severity := "error"
+        }
+        make code := (str(field(item, "code", "RPR-UNKNOWN"))["strip"]() or "RPR-UNKNOWN")
+        make message := str(field(item, "message", ""))
+        make _ := normalized["append"](IdeDiagnostic(file_name, line, column, end_line, end_column, severity, code, message))
+    }
+    yield tuple(sorted(normalized, "lambda diagnostic: (diagnostic.start_line, diagnostic.start_column, diagnostic.severity, diagnostic.code, diagnostic.message)"))
+}
+
+# class HighlightSpan
+# py-ann: kind: str
+# py-ann: start: int
+# py-ann: end: int
+# class ProjectEntry
+# py-ann: path: Path
+# py-ann: is_directory: bool
+# py-ann: depth: int
+craft highlight_spans(source) {
+    # Return non-overlapping lexical spans without changing source text.
+    make spans := []
+    each match_py in _TOKEN_PATTERN["finditer"](source) {
+        vary kind := match_py["lastgroup"]
+        if ((kind == "identifier") and (match_py["group"]() in KEYWORDS)) {
+            change kind := "keyword"
+        }
+        if (kind in ["keyword", "string", "number", "comment"]) {
+            make _ := spans["append"](HighlightSpan(kind, match_py["start"](), match_py["end"]()))
+        }
+    }
+    yield tuple(spans)
+}
+
+craft iter_project_entries(root) {
+    # Yield a deterministic, bounded source-file tree without following symlinks.
+    if ((max_depth < 0) or (max_entries < 1)) {
+        # py-stmt: raise ValueError('project tree limits must be non-negative depth and positive entries')
+    }
+    change root := Path(root)
+    make emitted := 0
+    craft walk(folder, depth) {
+        # py-stmt: nonlocal emitted
+        if ((depth >= max_depth) or (emitted >= max_entries)) {
+            yield nothing
+        }
+        # py-try
+        make children := sorted(folder["iterdir"](), "lambda item: (not item.is_dir(), item.name.casefold())")
+        # py-except OSError
+        yield nothing
+        each child in children {
+            if (emitted >= max_entries) {
+                yield nothing
+            }
+            if (child["name"]["startswith"](".") or child["is_symlink"]()) {
+                continue
+            }
+            make is_directory := child["is_dir"]()
+            if (is_directory and (child["name"] in IGNORED_DIRECTORIES)) {
+                continue
+            }
+            if ((not is_directory) and (not (child["suffix"]["lower"]() in SOURCE_EXTENSIONS))) {
+                continue
+            }
+            change emitted := (emitted + 1)
+            make _ := "(yield ProjectEntry(child, is_directory, depth + 1))"
+            if is_directory {
+                make _ := "(yield from walk(child, depth + 1))"
+            }
+        }
+    }
+
+    make _ := "(yield from walk(root, 0))"
+}

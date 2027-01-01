@@ -1,0 +1,23 @@
+# Converted from Kotlin: source-portfolio/VentuSample/mobile/android/app/src/main/java/org/ivanvhs/ventusample/mobile/NativeRenderer.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.ventusample.mobile
+
+# kt: import org.json.JSONObject
+# kt: import java.io.File
+
+# kt: class NativeRenderer {
+    # kt: external fun renderNative(style: String, bpm: Int, seed: Int, bars: Int, output: String): String
+    # kt: companion object { init { System.loadLibrary("ventu_mobile_native") } }
+
+    # kt: data class RenderResult(val file: File, val frames: Long, val sampleRate: Int, val peak: Double, val rms: Double, val seed: Int, val bpm: Int, val bars: Int)
+
+    craft render(style, bpm, seed, bars, destination) {
+        # kt: MobileRenderBounds.validate(bpm, seed, bars)
+        make response := JSONObject(renderNative(style, bpm, seed, bars, destination.absolutePath))
+        # kt: check(response.optBoolean("ok", false)) { response.optString("error", "Native render failed") }
+        make file := File(response.getString("path"))
+        # kt: check(file.isFile && file.length() > 44L) { "Native renderer did not produce a valid WAV file" }
+        yield RenderResult(file, response.getLong("frames"), response.getInt("sample_rate"), response.getDouble("peak"), response.getDouble("rms"), response.getInt("seed"), response.getInt("bpm"), response.getInt("bars"))
+    }
+}

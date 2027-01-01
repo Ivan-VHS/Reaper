@@ -1,0 +1,365 @@
+# Reaper-native canonical IR verifier.
+# Module: [schema, name, entry_block_id, blocks].
+# Block: [id, instructions].
+# Instruction: [opcode, destination, operands, result_type, [start, end]].
+# Every basic block must end in exactly one control-flow terminator.
+
+craft ir_opcode_known(opcode) {
+    yield opcode == "const" or opcode == "copy" or opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" or opcode == "compare" or opcode == "call" or opcode == "load" or opcode == "store" or opcode == "jump" or opcode == "branch" or opcode == "return" or opcode == "emit" or opcode == "drop" or opcode == "alloc" or opcode == "free" or opcode == "arg" or opcode == "array" or opcode == "array_len" or opcode == "array_get"
+}
+
+craft ir_is_terminator(opcode) {
+    yield opcode == "jump" or opcode == "branch" or opcode == "return"
+}
+
+craft ir_instruction_valid(instruction, source_length) {
+    when size(instruction) != 5 { yield false }
+    when not ir_opcode_known(instruction[0]) { yield false }
+    when size(instruction[3]) == 0 { yield false }
+    when size(instruction[4]) != 2 { yield false }
+    when instruction[4][0] < 0 or instruction[4][1] < instruction[4][0] or instruction[4][1] > source_length {
+        yield false
+    }
+
+    when ir_is_terminator(instruction[0]) {
+        when instruction[1] != nothing { yield false }
+    } otherwise {
+        when instruction[1] == nothing { yield false }
+        when size(instruction[1]) == 0 { yield false }
+    }
+
+    when instruction[0] == "const" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "copy" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "arg" and (size(instruction[2]) != 1 or instruction[2][0] < 0) { yield false }
+    when instruction[0] == "array" and size(instruction[2]) > 4096 { yield false }
+    when instruction[0] == "array_len" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "array_get" and size(instruction[2]) != 2 { yield false }
+    when instruction[0] == "call" {
+        when size(instruction[2]) != 2 or size(instruction[2][0]) == 0 { yield false }
+    }
+    when (instruction[0] == "add" or instruction[0] == "sub" or instruction[0] == "mul" or instruction[0] == "div" or instruction[0] == "mod") and size(instruction[2]) != 2 { yield false }
+    when instruction[0] == "compare" {
+        when size(instruction[2]) != 3 { yield false }
+        when instruction[2][2] != "==" and instruction[2][2] != "!=" and instruction[2][2] != "<" and instruction[2][2] != "<=" and instruction[2][2] != ">" and instruction[2][2] != ">=" { yield false }
+    }
+    when instruction[0] == "alloc" and size(instruction[2]) != 0 { yield false }
+    when instruction[0] == "load" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "store" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "jump" and size(instruction[2]) != 1 { yield false }
+    when instruction[0] == "branch" and size(instruction[2]) != 3 { yield false }
+    when instruction[0] == "return" and size(instruction[2]) > 1 { yield false }
+    when instruction[0] == "emit" and size(instruction[2]) != 1 { yield false }
+    yield true
+}
+
+craft ir_block_validate(block, source_length) {
+    when size(block) != 2 { yield ["ERR", "IR block record must have two fields"] }
+    when block[0] < 0 { yield ["ERR", "IR block id must be non-negative", block[0]] }
+    when size(block[1]) == 0 { yield ["ERR", "IR block cannot be empty", block[0]] }
+
+    vary index := 0
+    vary terminators := 0
+    loop while index < size(block[1]) {
+        make instruction := block[1][index]
+        when not ir_instruction_valid(instruction, source_length) {
+            yield ["ERR", "invalid IR instruction", block[0], index]
+        }
+        when ir_is_terminator(instruction[0]) {
+            change terminators := terminators + 1
+            when index != size(block[1]) - 1 {
+                yield ["ERR", "IR terminator must be the final instruction", block[0], index]
+            }
+        }
+        change index := index + 1
+    }
+    when terminators != 1 {
+        yield ["ERR", "IR block must have exactly one terminator", block[0], terminators]
+    }
+    yield ["OK", block[0]]
+}
+
+craft ir_find_block(blocks, requested_id) {
+    vary index := 0
+    loop while index < size(blocks) {
+        when blocks[index][0] == requested_id { yield ["OK", index] }
+        change index := index + 1
+    }
+    yield ["ERR", "IR block id not found", requested_id]
+}
+
+craft ir_list_contains(values, requested) {
+    vary index := 0
+    loop while index < size(values) {
+        when values[index] == requested { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+craft ir_successors(block) {
+    when size(block) != 2 or size(block[1]) == 0 {
+        yield ["ERR", "cannot read successors from malformed block"]
+    }
+    make final_instruction := block[1][size(block[1]) - 1]
+    when final_instruction[0] == "return" { yield ["OK", []] }
+    when final_instruction[0] == "jump" { yield ["OK", [final_instruction[2][0]]] }
+    when final_instruction[0] == "branch" { yield ["OK", [final_instruction[2][1], final_instruction[2][2]]] }
+    yield ["ERR", "block has no supported terminator", block[0]]
+}
+
+craft ir_storage_and_value_validate(module) {
+    # Slot allocations are module-scoped storage; SSA temporaries are block-local.
+    # This keeps control-flow merges explicit without inventing implicit phi values.
+    vary slots := []
+    vary block_index := 0
+    loop while block_index < size(module[3]) {
+        vary instruction_index := 0
+        make instructions := module[3][block_index][1]
+        loop while instruction_index < size(instructions) {
+            make instruction := instructions[instruction_index]
+            when instruction[0] == "alloc" {
+                when ir_list_contains(slots, instruction[1]) {
+                    yield ["ERR", "duplicate IR storage slot", instruction[1], module[3][block_index][0]]
+                }
+                change slots := push(slots, instruction[1])
+            }
+            change instruction_index := instruction_index + 1
+        }
+        change block_index := block_index + 1
+    }
+
+    change block_index := 0
+    loop while block_index < size(module[3]) {
+        vary definitions := []
+        vary instruction_index := 0
+        make block := module[3][block_index]
+        loop while instruction_index < size(block[1]) {
+            make instruction := block[1][instruction_index]
+            make opcode := instruction[0]
+            when opcode == "const" {
+                change definitions := push(definitions, instruction[1])
+            } otherwise {
+                when opcode == "alloc" {
+                    # Slots are not SSA values.
+                } otherwise {
+                    when opcode == "load" {
+                        when not ir_list_contains(slots, instruction[2][0]) {
+                            yield ["ERR", "IR load references an unallocated storage slot", instruction[2][0], block[0], instruction_index]
+                        }
+                        change definitions := push(definitions, instruction[1])
+                    } otherwise {
+                        when opcode == "store" {
+                            when not ir_list_contains(slots, instruction[1]) {
+                                yield ["ERR", "IR store references an unallocated storage slot", instruction[1], block[0], instruction_index]
+                            }
+                            when not ir_list_contains(definitions, instruction[2][0]) {
+                                yield ["ERR", "IR store value is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                            }
+                        } otherwise {
+                            when opcode == "copy" or opcode == "drop" {
+                                when not ir_list_contains(definitions, instruction[2][0]) {
+                                    yield ["ERR", "IR unary value operand is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                }
+                                when opcode == "copy" { change definitions := push(definitions, instruction[1]) }
+                            } otherwise {
+                                when opcode == "add" or opcode == "sub" or opcode == "mul" or opcode == "div" or opcode == "mod" or opcode == "compare" {
+                                    when not ir_list_contains(definitions, instruction[2][0]) or not ir_list_contains(definitions, instruction[2][1]) {
+                                        yield ["ERR", "IR binary value operands must be defined earlier in their block", block[0], instruction_index]
+                                    }
+                                    change definitions := push(definitions, instruction[1])
+                                } otherwise {
+                                    when opcode == "arg" or opcode == "array" or opcode == "array_len" or opcode == "array_get" or opcode == "call" {
+                                        vary operand_group := []
+                                        when opcode == "arg" {
+                                            change definitions := push(definitions, instruction[1])
+                                        } otherwise {
+                                            when opcode == "array" {
+                                                change operand_group := instruction[2]
+                                            } otherwise {
+                                                when opcode == "array_len" {
+                                                    change operand_group := [instruction[2][0]]
+                                                } otherwise {
+                                                    when opcode == "array_get" {
+                                                        change operand_group := instruction[2]
+                                                    } otherwise {
+                                                        change operand_group := instruction[2][1]
+                                                    }
+                                                }
+                                            }
+                                            each operand in operand_group {
+                                                when not ir_list_contains(definitions, operand) {
+                                                    yield ["ERR", "IR extended operation references an undefined value", operand, block[0], instruction_index]
+                                                }
+                                            }
+                                            change definitions := push(definitions, instruction[1])
+                                        }
+                                    } otherwise {
+                                        when opcode == "emit" {
+                                        when not ir_list_contains(definitions, instruction[2][0]) {
+                                            yield ["ERR", "IR emit value is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                        }
+                                    } otherwise {
+                                        when opcode == "branch" {
+                                            when not ir_list_contains(definitions, instruction[2][0]) {
+                                                yield ["ERR", "IR branch condition is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                            }
+                                        } otherwise {
+                                            when opcode == "return" and size(instruction[2]) == 1 {
+                                                when not ir_list_contains(definitions, instruction[2][0]) {
+                                                    yield ["ERR", "IR return value is not defined earlier in its block", instruction[2][0], block[0], instruction_index]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            change instruction_index := instruction_index + 1
+        }
+        change block_index := block_index + 1
+    }
+    yield ["OK", [size(slots), size(module[3])]]
+}
+
+craft ir_module_validate(module, source_length) {
+    when size(module) != 4 and size(module) != 5 { yield ["ERR", "IR module record must have four or five fields"] }
+    when module[0] != "reaper.ir.v1" { yield ["ERR", "unsupported IR schema", module[0]] }
+    when size(module[1]) == 0 { yield ["ERR", "IR module name is empty"] }
+    when size(module[3]) == 0 { yield ["ERR", "IR module has no basic blocks"] }
+
+    make entry := ir_find_block(module[3], module[2])
+    when entry[0] != "OK" { yield ["ERR", "IR entry block is missing", module[2]] }
+
+    vary index := 0
+    loop while index < size(module[3]) {
+        make block := module[3][index]
+        make valid := ir_block_validate(block, source_length)
+        when valid[0] != "OK" { yield valid }
+
+        vary previous := 0
+        loop while previous < index {
+            when module[3][previous][0] == block[0] {
+                yield ["ERR", "duplicate IR block id", block[0]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+
+    change index := 0
+    loop while index < size(module[3]) {
+        make next := ir_successors(module[3][index])
+        when next[0] != "OK" { yield next }
+        vary edge := 0
+        loop while edge < size(next[1]) {
+            make target := ir_find_block(module[3], next[1][edge])
+            when target[0] != "OK" {
+                yield ["ERR", "control-flow target does not exist", module[3][index][0], next[1][edge]]
+            }
+            change edge := edge + 1
+        }
+        change index := index + 1
+    }
+    when size(module) == 5 {
+        vary function_index := 0
+        loop while function_index < size(module[4]) {
+            make function_record := module[4][function_index]
+            when size(function_record) != 4 or size(function_record[0]) == 0 or function_record[3] != "i64" {
+                yield ["ERR", "invalid IR function record", function_index]
+            }
+            when size(function_record[1]) > 64 {
+                yield ["ERR", "IR function parameter limit exceeded", function_record[0]]
+            }
+            make function_entry := ir_find_block(module[3], function_record[2])
+            when function_entry[0] != "OK" {
+                yield ["ERR", "IR function entry block is missing", function_record[0], function_record[2]]
+            }
+            vary previous_function := 0
+            loop while previous_function < function_index {
+                when module[4][previous_function][0] == function_record[0] or module[4][previous_function][2] == function_record[2] {
+                    yield ["ERR", "duplicate IR function name or entry", function_record[0]]
+                }
+                change previous_function := previous_function + 1
+            }
+            change function_index := function_index + 1
+        }
+        each block in module[3] {
+            each instruction in block[1] {
+                when instruction[0] == "call" {
+                    vary function_found := false
+                    each function_record in module[4] {
+                        when function_record[0] == instruction[2][0] {
+                            change function_found := true
+                            when size(instruction[2][1]) != size(function_record[1]) {
+                                yield ["ERR", "IR call argument count does not match function signature", function_record[0]]
+                            }
+                        }
+                    }
+                    when not function_found {
+                        yield ["ERR", "IR call references an unknown function", instruction[2][0]]
+                    }
+                }
+            }
+        }
+    } otherwise {
+        each block in module[3] {
+            each instruction in block[1] {
+                when instruction[0] == "call" {
+                    yield ["ERR", "IR call requires an explicit function table"]
+                }
+            }
+        }
+    }
+    make value_valid := ir_storage_and_value_validate(module)
+    when value_valid[0] != "OK" { yield value_valid }
+    yield ["OK", [module[1], size(module[3]), value_valid[1][0]]]
+}
+
+craft ir_reachable_blocks(module) {
+    when size(module) != 4 and size(module) != 5 { yield ["ERR", "malformed IR module"] }
+    make entry := ir_find_block(module[3], module[2])
+    when entry[0] != "OK" { yield entry }
+
+    vary queue := [module[2]]
+    vary visited := []
+    vary cursor := 0
+    loop while cursor < size(queue) {
+        make current_id := queue[cursor]
+        when not ir_list_contains(visited, current_id) {
+            change visited := push(visited, current_id)
+            make block_index := ir_find_block(module[3], current_id)
+            when block_index[0] != "OK" { yield block_index }
+            make next := ir_successors(module[3][block_index[1]])
+            when next[0] != "OK" { yield next }
+            vary edge := 0
+            loop while edge < size(next[1]) {
+                when not ir_list_contains(visited, next[1][edge]) and not ir_list_contains(queue, next[1][edge]) {
+                    change queue := push(queue, next[1][edge])
+                }
+                change edge := edge + 1
+            }
+        }
+        change cursor := cursor + 1
+    }
+    yield ["OK", visited]
+}
+
+craft ir_unreachable_count(module) {
+    make reachable := ir_reachable_blocks(module)
+    when reachable[0] != "OK" { yield reachable }
+    yield ["OK", size(module[3]) - size(reachable[1])]
+}
+
+export ir_opcode_known
+export ir_is_terminator
+export ir_instruction_valid
+export ir_block_validate
+export ir_find_block
+export ir_list_contains
+export ir_successors
+export ir_module_validate
+export ir_reachable_blocks
+export ir_unreachable_count

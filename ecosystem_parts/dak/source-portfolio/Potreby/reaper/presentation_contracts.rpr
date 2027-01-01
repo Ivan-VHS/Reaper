@@ -1,0 +1,273 @@
+# Potreby presentation contracts — Reaper value and validation layer.
+# These maps/lists correspond to C# readonly records and enums.
+# Renderer, audio, haptics, input and host submission remain external adapters.
+
+export make POTREBY_MAX_NATIVE_HITSTOP_FRAMES := 30
+export make POTREBY_PRESENTATION_MAX_U64 := 18446744073709551615
+export make POTREBY_PRESENTATION_MIN_I32 := -2147483648
+export make POTREBY_PRESENTATION_MAX_I32 := 2147483647
+export make POTREBY_PRESENTATION_IMPACT_KINDS := [
+    "LightHit", "HeavyHit", "SpecialHit", "Block", "CounterHit",
+    "Trade", "Throw", "GuardCrush", "WallBounce", "FloorBreak",
+    "Knockout", "Environmental", "AirToAir", "GrappleClash",
+    "ArmoredHit", "JuggleImpact"
+]
+export make POTREBY_PRESENTATION_HIT_ZONES := [
+    "Head", "UpperBody", "Abdomen", "Arm", "Leg",
+    "Guard", "Weapon", "Ground", "Environment"
+]
+export make POTREBY_PRESENTATION_MATERIALS := [
+    "Flesh", "Fabric", "Armor", "Metal", "Wood",
+    "Stone", "Energy", "Guard", "Ground"
+]
+export make POTREBY_PRESENTATION_ANIMATION_FLAGS := [
+    "ContactIk", "FootPlant", "SoftBodyDeform", "Recoil", "BlockStun",
+    "Pushback", "WeightTransfer", "ActiveRagdollBlend", "PrecisionGrapple",
+    "AirCollision", "ClothWind", "Anticipation", "EyeTracking", "Flinch",
+    "FingerCurl", "AsymmetricFall", "CounterHitExtension", "SurfaceDrag",
+    "MuscleFlex", "VeinPulse", "GuardReaction", "JuggleWeightDecay",
+    "ArmorImpact"
+]
+export make POTREBY_PRESENTATION_VFX_KINDS := [
+    "HitSparks", "ShockwaveRing", "ImpactFrame", "EnvironmentDebris",
+    "SweatSpray", "BloodSplatter", "GroundScuff", "EmissiveFlash",
+    "HeatHaze", "MotionRibbon", "DustVortex", "BlockEnergy",
+    "ArmorFragments", "ChromaticAberration", "CriticalVignette",
+    "LensSplatter", "RimLightFlash", "HotMetalGlow", "FrozenParticles",
+    "PersistentDecal", "ArenaDamage", "PerObjectMotionBlur",
+    "VolumetricDust", "RefractionParticles", "AmbientOcclusionPulse",
+    "FluidImpact"
+]
+export make POTREBY_PRESENTATION_CAMERA_KINDS := [
+    "Shake", "DirectionalPush", "ImpactZoom", "DutchTilt", "RackFocus",
+    "KnockoutSlowMotion", "ShutterChange", "CinematicCutaway",
+    "GroundLevelAngle", "HandheldShake", "OrbitSweep", "MacroImpact",
+    "InertiaPan", "DepthOfFieldJitter", "LimbTracking"
+]
+export make POTREBY_PRESENTATION_AUDIO_LAYERS := [
+    "BodyBass", "BoneCrack", "SkinTransient", "AirWhoosh",
+    "PunchTransient", "CrowdDuck", "SubBassDrop", "MaterialImpact",
+    "FighterGrunt", "GroundFriction", "SpatialEcho", "SonicPop",
+    "Tinnitus", "WeaponMaterial", "FluidImpact", "SlowMotionPitch"
+]
+
+export craft potreby_presentation_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and is_finite(value) and
+        value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft potreby_default_visual_profile() {
+    yield {
+        "SourceTextureMaxEdge": 8192,
+        "PreservePixelGrid": true,
+        "UseNearestSamplingForPixelArt": true,
+        "AllowHdrWhenHostSupportsIt": true,
+        "RequestRayTracing": false,
+        "RequestPathTracing": false,
+        "RequestNanite": false,
+        "EnableBloodAndSweat": true,
+        "EnableCameraLensSplatter": false,
+        "EnableHaptics": true
+    }
+}
+
+export craft potreby_validate_visual_profile(profile) {
+    when kind(profile) != "map" {
+        yield [false, "POTREBY-PRESENT-E001: visual profile must be an object"]
+    }
+    make expected := [
+        "SourceTextureMaxEdge", "PreservePixelGrid",
+        "UseNearestSamplingForPixelArt", "AllowHdrWhenHostSupportsIt",
+        "RequestRayTracing", "RequestPathTracing", "RequestNanite",
+        "EnableBloodAndSweat", "EnableCameraLensSplatter", "EnableHaptics"
+    ]
+    when size(keys(profile)) != size(expected) {
+        yield [false, "POTREBY-PRESENT-E002: visual profile field count is invalid"]
+    }
+    each field in expected {
+        when not has_key(profile, field) {
+            yield [false, "POTREBY-PRESENT-E003: missing visual profile field " ++ field]
+        }
+    }
+    make edge := get(profile, "SourceTextureMaxEdge")
+    when not potreby_presentation_integer(edge, 64, 8192) {
+        yield [false, "POTREBY-PRESENT-E004: source texture edge must be 64..8192"]
+    }
+    each field in [
+        "PreservePixelGrid", "UseNearestSamplingForPixelArt",
+        "AllowHdrWhenHostSupportsIt", "RequestRayTracing",
+        "RequestPathTracing", "RequestNanite",
+        "EnableBloodAndSweat", "EnableCameraLensSplatter", "EnableHaptics"
+    ] {
+        when kind(get(profile, field)) != "boolean" {
+            yield [false, "POTREBY-PRESENT-E005: " ++ field ++ " must be boolean"]
+        }
+    }
+    when get(profile, "PreservePixelGrid") != true or
+         get(profile, "UseNearestSamplingForPixelArt") != true {
+        yield [false, "POTREBY-PRESENT-E006: pixel-art grid and nearest sampling are mandatory"]
+    }
+    when get(profile, "RequestRayTracing") or
+         get(profile, "RequestPathTracing") or
+         get(profile, "RequestNanite") {
+        yield [false, "POTREBY-PRESENT-E007: unsupported advanced renderer capability requested"]
+    }
+    yield [true, profile]
+}
+
+export craft potreby_validate_confirmed_impact(impact) {
+    when kind(impact) != "map" {
+        yield [false, "POTREBY-PRESENT-E010: confirmed impact must be an object"]
+    }
+    make required := [
+        "MatchId", "MatchSeed", "EventSequence", "SimulationTick",
+        "AttackerSlot", "DefenderSlot", "Kind", "Zone", "Material",
+        "ContactXpx", "ContactYpx", "ContactNormalXQ15",
+        "ContactNormalYQ15", "RelativeSpeedQ8", "ImpulseQ8",
+        "ComboIndex", "NativeHitStopFrames", "DefenderHasController"
+    ]
+    each field in required {
+        when not has_key(impact, field) {
+            yield [false, "POTREBY-PRESENT-E011: impact is missing " ++ field]
+        }
+    }
+    when not potreby_presentation_integer(get(impact, "MatchId"), 1, POTREBY_PRESENTATION_MAX_U64) or
+         not potreby_presentation_integer(get(impact, "MatchSeed"), 0, POTREBY_PRESENTATION_MAX_U64) or
+         not potreby_presentation_integer(get(impact, "EventSequence"), 1, POTREBY_PRESENTATION_MAX_U64) or
+         not potreby_presentation_integer(get(impact, "SimulationTick"), 0, POTREBY_PRESENTATION_MAX_U64) {
+        yield [false, "POTREBY-PRESENT-E012: match/event/tick identifiers exceed ABI bounds"]
+    }
+    make attacker := get(impact, "AttackerSlot")
+    make defender := get(impact, "DefenderSlot")
+    when not potreby_presentation_integer(attacker, 0, 1) or
+         not potreby_presentation_integer(defender, 0, 1) or attacker == defender {
+        yield [false, "POTREBY-PRESENT-E013: attacker and defender must be distinct fighter slots 0 or 1"]
+    }
+    when not contains(POTREBY_PRESENTATION_IMPACT_KINDS, get(impact, "Kind")) or
+         not contains(POTREBY_PRESENTATION_HIT_ZONES, get(impact, "Zone")) or
+         not contains(POTREBY_PRESENTATION_MATERIALS, get(impact, "Material")) {
+        yield [false, "POTREBY-PRESENT-E014: impact enum value is unknown"]
+    }
+    when not potreby_presentation_integer(get(impact, "ContactXpx"), POTREBY_PRESENTATION_MIN_I32, POTREBY_PRESENTATION_MAX_I32) or
+         not potreby_presentation_integer(get(impact, "ContactYpx"), POTREBY_PRESENTATION_MIN_I32, POTREBY_PRESENTATION_MAX_I32) {
+        yield [false, "POTREBY-PRESENT-E015: contact coordinates are outside int32"]
+    }
+    when not potreby_presentation_integer(get(impact, "ContactNormalXQ15"), -32768, 32767) or
+         not potreby_presentation_integer(get(impact, "ContactNormalYQ15"), -32768, 32767) {
+        yield [false, "POTREBY-PRESENT-E016: contact normal is outside int16"]
+    }
+    when get(impact, "ContactNormalXQ15") == 0 and
+         get(impact, "ContactNormalYQ15") == 0 {
+        yield [false, "POTREBY-PRESENT-E017: contact normal cannot be zero"]
+    }
+    when not potreby_presentation_integer(get(impact, "RelativeSpeedQ8"), 0, 65535) or
+         not potreby_presentation_integer(get(impact, "ImpulseQ8"), 0, 65535) or
+         not potreby_presentation_integer(get(impact, "ComboIndex"), 0, 255) {
+        yield [false, "POTREBY-PRESENT-E018: speed, impulse or combo is outside unsigned ABI bounds"]
+    }
+    when not potreby_presentation_integer(
+        get(impact, "NativeHitStopFrames"), 0,
+        POTREBY_MAX_NATIVE_HITSTOP_FRAMES
+    ) {
+        yield [false, "POTREBY-PRESENT-E019: native hit-stop exceeds C17 ABI limit"]
+    }
+    when kind(get(impact, "DefenderHasController")) != "boolean" {
+        yield [false, "POTREBY-PRESENT-E020: DefenderHasController must be boolean"]
+    }
+    yield [true, impact]
+}
+
+export craft potreby_validate_vfx_cue(cue) {
+    when kind(cue) != "map" { yield false }
+    yield contains(POTREBY_PRESENTATION_VFX_KINDS, get(cue, "Kind")) and
+        potreby_presentation_integer(get(cue, "IntensityPermille"), 0, 1000) and
+        potreby_presentation_integer(get(cue, "DurationFrames"), 0, 65535) and
+        potreby_presentation_integer(get(cue, "Xpx"), POTREBY_PRESENTATION_MIN_I32, POTREBY_PRESENTATION_MAX_I32) and
+        potreby_presentation_integer(get(cue, "Ypx"), POTREBY_PRESENTATION_MIN_I32, POTREBY_PRESENTATION_MAX_I32) and
+        potreby_presentation_integer(get(cue, "Seed"), 0, POTREBY_PRESENTATION_MAX_U64)
+}
+
+export craft potreby_validate_camera_cue(cue) {
+    when kind(cue) != "map" { yield false }
+    yield contains(POTREBY_PRESENTATION_CAMERA_KINDS, get(cue, "Kind")) and
+        potreby_presentation_integer(get(cue, "IntensityPermille"), 0, 1000) and
+        potreby_presentation_integer(get(cue, "DurationFrames"), 0, 65535) and
+        potreby_presentation_integer(get(cue, "ParameterQ8"), POTREBY_PRESENTATION_MIN_I32, POTREBY_PRESENTATION_MAX_I32)
+}
+
+export craft potreby_validate_audio_cue(cue) {
+    when kind(cue) != "map" { yield false }
+    yield contains(POTREBY_PRESENTATION_AUDIO_LAYERS, get(cue, "Layer")) and
+        potreby_presentation_integer(get(cue, "GainPermille"), 0, 1000) and
+        potreby_presentation_integer(get(cue, "DurationFrames"), 0, 65535) and
+        potreby_presentation_integer(get(cue, "PitchCents"), -32768, 32767) and
+        potreby_presentation_integer(get(cue, "MaterialVariant"), 0, 255)
+}
+
+export craft potreby_validate_haptic_cue(cue) {
+    when kind(cue) != "map" { yield false }
+    yield potreby_presentation_integer(get(cue, "LeftIntensityPermille"), 0, 1000) and
+        potreby_presentation_integer(get(cue, "RightIntensityPermille"), 0, 1000) and
+        potreby_presentation_integer(get(cue, "DurationMilliseconds"), 0, 65535) and
+        potreby_presentation_integer(get(cue, "TriggerResistancePermille"), 0, 1000)
+}
+
+export craft potreby_validate_fighter_visual_state(state) {
+    when kind(state) != "map" { yield false }
+    each field in ["Bruise", "Cuts", "ClothDamage", "ArmorDamage", "Sweat"] {
+        when not potreby_presentation_integer(get(state, field), 0, 100) {
+            yield false
+        }
+    }
+    yield contains(POTREBY_PRESENTATION_HIT_ZONES, get(state, "LastHitZone")) and
+        potreby_presentation_integer(get(state, "LastImpactTick"), 0, POTREBY_PRESENTATION_MAX_U64)
+}
+
+export craft potreby_validate_presentation_cue(cue) {
+    when kind(cue) != "map" { yield false }
+    when not potreby_presentation_integer(get(cue, "EventSequence"), 1, POTREBY_PRESENTATION_MAX_U64) or
+         not potreby_presentation_integer(get(cue, "SimulationTick"), 0, POTREBY_PRESENTATION_MAX_U64) {
+        yield false
+    }
+    when not potreby_presentation_integer(get(cue, "AttackerSlot"), 0, 1) or
+         not potreby_presentation_integer(get(cue, "DefenderSlot"), 0, 1) or
+         get(cue, "AttackerSlot") == get(cue, "DefenderSlot") {
+        yield false
+    }
+    when not potreby_presentation_integer(get(cue, "ImpactFrames"), 1, 255) or
+         not potreby_presentation_integer(
+            get(cue, "NativeHitStopFrames"), 0,
+            POTREBY_MAX_NATIVE_HITSTOP_FRAMES
+         ) or kind(get(cue, "FreezePresentationDuringNativeHitStop")) != "boolean" {
+        yield false
+    }
+    make animation := get(cue, "Animation")
+    make vfx := get(cue, "Vfx")
+    make camera := get(cue, "Camera")
+    make audio := get(cue, "Audio")
+    when kind(animation) != "list" or kind(vfx) != "list" or
+         kind(camera) != "list" or kind(audio) != "list" {
+        yield false
+    }
+    when size(unique(animation)) != size(animation) { yield false }
+    each flag in animation {
+        when not contains(POTREBY_PRESENTATION_ANIMATION_FLAGS, flag) {
+            yield false
+        }
+    }
+    each item in vfx {
+        when not potreby_validate_vfx_cue(item) { yield false }
+    }
+    each item in camera {
+        when not potreby_validate_camera_cue(item) { yield false }
+    }
+    each item in audio {
+        when not potreby_validate_audio_cue(item) { yield false }
+    }
+    make haptics := get(cue, "Haptics", nothing)
+    when kind(haptics) != "nothing" and
+         not potreby_validate_haptic_cue(haptics) {
+        yield false
+    }
+    yield potreby_validate_fighter_visual_state(get(cue, "DefenderVisualState"))
+}

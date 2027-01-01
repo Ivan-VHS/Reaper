@@ -1,0 +1,12 @@
+export craft interpolate_number(left, right, amount, mode) {
+    when kind(left) != "number" or kind(right) != "number" { yield ["error", "DIND-AN-0001", "Numeric values required.", []] }
+    when amount < 0 or amount > 1 { yield ["error", "DIND-AN-0002", "Interpolation amount must be 0..1.", []] }
+    when mode == "hold" { yield ["ok", left] }
+    when mode == "linear" { yield ["ok", left + (right - left) * amount] }
+    when mode == "bezier" or mode == "cubic" { yield ["backend-required", "Native curve evaluator is not included in the Reaper policy layer."] }
+    yield ["error", "DIND-AN-0003", "Unknown interpolation mode.", []]
+}
+
+export craft interpolation_modes() {
+    yield ["hold", "linear", "bezier", "cubic"]
+}

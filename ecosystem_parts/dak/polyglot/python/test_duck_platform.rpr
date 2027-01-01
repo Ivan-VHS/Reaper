@@ -1,0 +1,53 @@
+# Converted from Python: polyglot/python/test_duck_platform.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from duck_platform import NativePlatform
+# class DuckPlatformNativeTests(unittest.TestCase)
+# @classmethod
+craft DuckPlatformNativeTests__setUpClass(cls) {
+    # py-try
+    # py-assign: cls.native = NativePlatform()
+    vary _tmp_assign := NativePlatform()
+    # py-except RuntimeError
+    # py-stmt: raise unittest.SkipTest(str(error)) from error
+}
+
+craft DuckPlatformNativeTests__test_module_validation(self) {
+    make _ := self["assertEqual"](self["native"]["validate_module"]("duck.mora.shell", "1.0.0"), 0)
+    make _ := self["assertEqual"](self["native"]["validate_module"]("../escape", "1.0.0"), 4)
+}
+
+craft DuckPlatformNativeTests__test_capability_attenuation(self) {
+    # py-assign: status, enabled = self.native.authorize_module('duck.graphics.renderer', '2.1.0', required=1, optional=6, granted=3)
+    vary _tmp_assign := self["native"]["authorize_module"]("duck.graphics.renderer", "2.1.0", 1, 6, 3)
+    make status := _tmp_assign[0]
+    make enabled := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](enabled, 2)
+}
+
+craft DuckPlatformNativeTests__test_missing_required_capability_is_denied(self) {
+    # py-assign: status, enabled = self.native.authorize_module('duck.storage.vfs', '1.0.0', required=8, optional=16, granted=1)
+    vary _tmp_assign := self["native"]["authorize_module"]("duck.storage.vfs", "1.0.0", 8, 16, 1)
+    make status := _tmp_assign[0]
+    make enabled := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 7)
+    make _ := self["assertEqual"](enabled, 0)
+}
+
+craft DuckPlatformNativeTests__test_capability_masks_must_fit_uint64(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["native"]["validate_module"]("duck.storage.vfs", "1.0.0", (-1))
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["native"]["validate_module"]("duck.storage.vfs", "1.0.0", bin_op("LShift", 1, 64))
+}
+
+craft DuckPlatformNativeTests__test_boolean_is_not_a_capability_mask(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := self["native"]["validate_module"]("duck.storage.vfs", "1.0.0", true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

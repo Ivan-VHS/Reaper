@@ -1,0 +1,184 @@
+# Converted from JavaScript Module: tools/check_i18n.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := resolve(fileURLToPath(new URL("..", import.meta.url)))
+make manifestSchema := "pytyliki.i18n-manifest/v1"
+make catalogSchema := "pytyliki.i18n-catalog-set/v1"
+make schemaId := "https://github.com/Ivan-VHS/Pytyliki/blob/main/i18n/catalog-set.v1.schema.json"
+make statuses := new Set(["source", "complete", "partial", "machine-draft", "needs-review"])
+make fail := (message) => {
+  # mjs: console.error("i18n: " + message);
+  # mjs: process.exitCode = 1;
+}
+make readJson := async (path) => JSON.parse(await readFile(resolve(root, path), "utf8"))
+make isRecord := (value) => value !== nothing && typeof value === "object" && !Array.isArray(value)
+
+make canonical := (tag) => {
+  # mjs: if (typeof tag !== "string" || !tag.trim()) throw new Error("locale tag must be a non-empty string");
+  make values := Intl.getCanonicalLocales(tag)
+  # mjs: if (values.length !== 1) throw new Error("locale tag must resolve to exactly one canonical tag");
+  yield values[0]
+}
+
+make placeholders := (message) => [...message.matchAll(/\{([A-Za-z0-9_.-]+)\}/g)]
+  # mjs: .map((match) => match[1])
+  # mjs: .sort();
+
+# mjs: try {
+  make manifest := await readJson("i18n/manifest.v1.json")
+  make set := await readJson("i18n/catalogs.v1.json")
+  make schema := await readJson("i18n/catalog-set.v1.schema.json")
+
+  # mjs: if (!isRecord(manifest) || !isRecord(set) || !isRecord(schema)) {
+    # mjs: fail("manifest, catalog set and schema must be JSON objects");
+  }
+  # mjs: if (manifest.schema !== manifestSchema) fail("unsupported manifest schema");
+  # mjs: if (set.schema !== catalogSchema) fail("unsupported catalog-set schema");
+  # mjs: if (schema.$id !== schemaId) fail("catalog schema $id does not identify the Pytyliki schema");
+  # mjs: if (schema.properties?.schema?.const !== set.schema) fail("JSON schema and catalog-set schema constants differ");
+  # mjs: if (manifest.project !== "Pytyliki") fail("manifest project must be Pytyliki");
+  # mjs: if (manifest.catalogSet !== "catalogs.v1.json") fail("manifest catalogSet must identify catalogs.v1.json");
+  # mjs: if (manifest.sourceLocale !== set.sourceLocale) fail("source locale differs between manifest and catalog set");
+  # mjs: if (!manifest.languageTags || manifest.languageTags.acceptAnyWellFormedTag !== true) {
+    # mjs: fail("manifest must accept any well-formed BCP 47 tag");
+  }
+  # mjs: if (!isRecord(manifest.catalogs) || !isRecord(set.locales)) {
+    # mjs: fail("manifest catalogs and catalog-set locales must be objects");
+  }
+  # mjs: if (!Array.isArray(manifest.fallback) ||
+      # mjs: manifest.fallback.length < 4 ||
+      # mjs: manifest.fallback[0] !== "exact-tag" ||
+      # mjs: manifest.fallback[1] !== "script-parent" ||
+      # mjs: manifest.fallback[2] !== "language-parent" ||
+      # mjs: manifest.fallback.at(-1) !== manifest.sourceLocale) {
+    # mjs: fail("fallback order must be exact tag, script parent, language parent, then source locale");
+  }
+
+  vary canonicalSource := nothing
+  # mjs: try {
+    # mjs: canonicalSource = canonical(manifest.sourceLocale);
+    # mjs: if (canonicalSource !== manifest.sourceLocale) {
+      # mjs: fail("source locale is not canonical: use " + canonicalSource);
+    }
+  # mjs: } catch (error) {
+    # mjs: fail("invalid source locale: " + error.message);
+  }
+
+  make source := set.locales?.[manifest.sourceLocale]
+  # mjs: if (!isRecord(source) || !isRecord(source.messages)) {
+    # mjs: fail("source catalog has no messages object");
+  }
+  make sourceMessages := isRecord(source?.messages) ? source.messages : {}
+  make sourceKeys := Object.keys(sourceMessages).sort()
+  # mjs: if (sourceKeys.length === 0) fail("source catalog is empty");
+
+  make manifestTags := Object.keys(manifest.catalogs ?? {})
+  make catalogTags := Object.keys(set.locales ?? {})
+  make canonicalTags := new Set()
+
+  # mjs: for (const [tag, entry] of Object.entries(manifest.catalogs ?? {})) {
+    # mjs: let canonicalTag;
+    # mjs: try {
+      # mjs: canonicalTag = canonical(tag);
+    # mjs: } catch (error) {
+      # mjs: fail("invalid BCP 47 tag in manifest: " + tag + " (" + error.message + ")");
+      # mjs: continue;
+    }
+    # mjs: if (canonicalTag !== tag) fail("locale tag is not canonical: " + tag + "; use " + canonicalTag);
+    # mjs: if (canonicalTags.has(canonicalTag)) fail("duplicate canonical locale tag: " + canonicalTag);
+    # mjs: canonicalTags.add(canonicalTag);
+
+    # mjs: if (!isRecord(entry)) {
+      # mjs: fail("manifest entry for " + tag + " is invalid");
+      # mjs: continue;
+    }
+    # mjs: if (typeof entry.file !== "string" || entry.file !== tag) {
+      # mjs: fail("manifest catalog key/file mismatch for " + tag);
+    }
+    # mjs: if (!statuses.has(entry.status)) fail("unsupported manifest translation status for " + tag);
+
+    make bundle := set.locales?.[tag]
+    # mjs: if (!isRecord(bundle)) {
+      # mjs: fail("catalog is missing for " + tag);
+      # mjs: continue;
+    }
+    # mjs: if (typeof bundle.name !== "string" || !bundle.name.trim()) {
+      # mjs: fail("catalog name is empty or invalid for " + tag);
+    }
+    # mjs: if (!["ltr", "rtl"].includes(bundle.direction)) {
+      # mjs: fail("catalog direction must be ltr or rtl for " + tag);
+    }
+    # mjs: if (!statuses.has(bundle.status)) fail("unsupported catalog translation status for " + tag);
+    # mjs: if (bundle.status !== entry.status) fail("manifest/catalog status mismatch for " + tag);
+    # mjs: if (!isRecord(bundle.messages)) {
+      # mjs: fail("messages object is missing for " + tag);
+      # mjs: continue;
+    }
+
+    make keys := Object.keys(bundle.messages).sort()
+    # mjs: for (const key of keys) {
+      make value := bundle.messages[key]
+      # mjs: if (!key.trim() || typeof value !== "string" || !value.trim()) {
+        # mjs: fail("empty key or non-string/empty message: " + tag + ":" + key);
+        # mjs: continue;
+      }
+      # mjs: if (value.includes("\uFFFD")) fail("replacement character in " + tag + ":" + key);
+      # mjs: if (!Object.hasOwn(sourceMessages, key)) fail("unknown message id: " + tag + ":" + key);
+      # mjs: if (Object.hasOwn(sourceMessages, key) &&
+          # mjs: placeholders(sourceMessages[key]).join("|") !== placeholders(value).join("|")) {
+        # mjs: fail("placeholder set differs from source: " + tag + ":" + key);
+      }
+    }
+
+    make extra := keys.filter((key) => !Object.hasOwn(sourceMessages, key))
+    # mjs: if (extra.length) fail(tag + " contains unknown message ids: " + extra.join(", "));
+    # mjs: if (entry.status === "complete") {
+      make missing := sourceKeys.filter((key) => !Object.hasOwn(bundle.messages, key))
+      # mjs: if (missing.length) fail(tag + " is marked complete but messages are missing: " + missing.join(", "));
+    }
+    # mjs: if (tag === manifest.sourceLocale && (entry.status !== "source" || bundle.status !== "source")) {
+      # mjs: fail("source locale must have status=source in both manifest and catalog set");
+    }
+  }
+
+  # mjs: for (const tag of catalogTags) {
+    # mjs: let canonicalTag;
+    # mjs: try {
+      # mjs: canonicalTag = canonical(tag);
+    # mjs: } catch (error) {
+      # mjs: fail("invalid BCP 47 tag in catalog set: " + tag + " (" + error.message + ")");
+      # mjs: continue;
+    }
+    # mjs: if (canonicalTag !== tag) fail("catalog locale tag is not canonical: " + tag + "; use " + canonicalTag);
+    # mjs: if (!Object.hasOwn(manifest.catalogs ?? {}, tag)) fail("catalog " + tag + " is not registered in manifest");
+  }
+  # mjs: for (const tag of manifestTags) {
+    # mjs: if (!Object.hasOwn(set.locales ?? {}, tag)) fail("manifest locale has no catalog: " + tag);
+  }
+
+  # mjs: if (typeof Intl.Segmenter !== "function") {
+    # mjs: fail("runtime lacks Intl.Segmenter; grapheme-aware text editing cannot be verified");
+  }
+  # mjs: for (const tag of manifestTags) {
+    # mjs: try {
+      # mjs: new Intl.NumberFormat(tag).format(12345.67);
+      # mjs: new Intl.DateTimeFormat(tag).format(new Date("2026-01-02T03:04:05Z"));
+      # mjs: new Intl.PluralRules(tag).select(2);
+    # mjs: } catch (error) {
+      # mjs: fail("Intl locale services failed for " + tag + ": " + error.message);
+    }
+  }
+
+  # mjs: if (process.exitCode) process.exit(process.exitCode);
+  # mjs: console.log(
+    # mjs: "i18n: " + manifest.project + " passed; " + manifestTags.length +
+    # mjs: " catalogs, " + sourceKeys.length + " stable message ids; open BCP 47 tag policy enabled."
+  # mjs: );
+# mjs: } catch (error) {
+  # mjs: fail(error.stack ?? String(error));
+}

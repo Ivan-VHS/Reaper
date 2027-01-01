@@ -1,0 +1,10 @@
+# Purpose: Failure Flow concept gallery — failure permanent surface.
+# Run: python -m reaper examples/advanced/concept_gallery/failure_permanent_surface.rpr
+# Expected marker: REAPER_CONCEPT_FAILURE_PERMANENT_SURFACE:PASS
+
+import "../../../stdlib/failure_flow.rpr" as failure
+make denied := failure["failure_make"]("INVALID_INPUT", "payload is malformed", "decoder", false, 1)
+assert(denied[0] == "ok", "permanent failure must be representable")
+make decision := failure["failure_policy"](denied[1], 5)
+assert(decision[0] == "ok" and decision[1] == "surface", "permanent failures must not retry")
+emit "REAPER_CONCEPT_FAILURE_PERMANENT_SURFACE:PASS"

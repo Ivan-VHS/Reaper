@@ -1,0 +1,27 @@
+# Converted from Python: integrated/DAK/tests/test_framework_scale3.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from dak.frameworks import DesktopFrameworkError, plan_desktop_frameworks
+# class MoraFrameworkPlanTests(unittest.TestCase)
+craft MoraFrameworkPlanTests__test_primary_shell_and_optional_extensions_are_resolved(self) {
+    make plan := plan_desktop_frameworks(["plots", "terminal-render", "gpu-tools"])
+    make _ := self["assertIn"]("native-ui", plan["ordered_frameworks"])
+    make _ := self["assertIn"]("terminal-ui", plan["ordered_frameworks"])
+    make _ := self["assertIn"]("gpu-tools", plan["isolated_processes"])
+    make _ := self["assertIn"]("pyqtgraph", plan["packages"])
+}
+
+craft MoraFrameworkPlanTests__test_web_shell_is_rejected_and_not_auto_installed(self) {
+    # py-with: self.assertRaisesRegex(DesktopFrameworkError, 'forbidden')
+    make _ := plan_desktop_frameworks(["webview-shell"])
+}
+
+craft MoraFrameworkPlanTests__test_package_budget_is_enforced(self) {
+    # py-with: self.assertRaisesRegex(DesktopFrameworkError, 'package budget')
+    make _ := plan_desktop_frameworks(["plots", "terminal-render", "command-input", "windows-native", "native-ffi", "macos-native", "gpu-tools"], 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

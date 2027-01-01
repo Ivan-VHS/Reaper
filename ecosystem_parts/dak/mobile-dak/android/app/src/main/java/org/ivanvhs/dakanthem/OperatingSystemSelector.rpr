@@ -1,0 +1,230 @@
+# Converted from Kotlin: mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/OperatingSystemSelector.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import android.content.Context
+# kt: import android.os.Build
+# kt: import androidx.compose.foundation.BorderStroke
+# kt: import androidx.compose.foundation.layout.Arrangement
+# kt: import androidx.compose.foundation.layout.Column
+# kt: import androidx.compose.foundation.layout.Row
+# kt: import androidx.compose.foundation.layout.Spacer
+# kt: import androidx.compose.foundation.layout.fillMaxWidth
+# kt: import androidx.compose.foundation.layout.height
+# kt: import androidx.compose.foundation.layout.padding
+# kt: import androidx.compose.material3.Card
+# kt: import androidx.compose.material3.CardDefaults
+# kt: import androidx.compose.material3.RadioButton
+# kt: import androidx.compose.material3.Text
+# kt: import androidx.compose.runtime.Composable
+# kt: import androidx.compose.runtime.getValue
+# kt: import androidx.compose.runtime.mutableStateOf
+# kt: import androidx.compose.runtime.remember
+# kt: import androidx.compose.runtime.setValue
+# kt: import androidx.compose.ui.Alignment
+# kt: import androidx.compose.ui.Modifier
+# kt: import androidx.compose.ui.graphics.Color
+# kt: import androidx.compose.ui.platform.LocalContext
+# kt: import androidx.compose.ui.text.font.FontWeight
+# kt: import androidx.compose.ui.unit.dp
+# kt: import androidx.compose.ui.unit.sp
+# kt: import org.json.JSONObject
+
+# kt: private data class OsChoice(
+    # kt: val id: String,
+    # kt: val name: String,
+    # kt: val status: String,
+    # kt: val availability: String,
+    # kt: val description: String
+# kt: )
+
+# kt: private data class OsChoiceCatalog(
+    # kt: val bootHandoffAvailable: Boolean,
+    # kt: val bootHandoffReason: String,
+    # kt: val entries: List<OsChoice>
+# kt: )
+
+# kt: private val OsPanel = Color(0xFF191A1B)
+# kt: private val OsPanelRaised = Color(0xFF242527)
+# kt: private val OsText = Color(0xFFF0ECE4)
+# kt: private val OsMuted = Color(0xFF999791)
+# kt: private val OsSignal = Color(0xFFE12C28)
+# kt: private val OsAmber = Color(0xFFD2A34C)
+# kt: private val OsOlive = Color(0xFFA0A672)
+
+# kt: @Composable
+craft OperatingSystemSelector() {
+    make context := LocalContext.current
+    make preferences := remember {
+        # kt: context.getSharedPreferences("dak-anthem-os-choice", Context.MODE_PRIVATE)
+    }
+    make catalog := remember { loadOsChoiceCatalog(context) }
+    # kt: var selectedId by remember {
+        # kt: mutableStateOf(preferences.getString("preferred_os", "android") ?: "android")
+    }
+
+    # kt: Column(
+        # kt: modifier = Modifier.fillMaxWidth(),
+        # kt: verticalArrangement = Arrangement.spacedBy(10.dp)
+    # kt: ) {
+        # kt: Text(
+            # kt: "OS TARGET PREFERENCE",
+            # kt: color = OsAmber,
+            # kt: fontSize = 11.sp,
+            # kt: fontWeight = FontWeight.Bold
+        # kt: )
+        # kt: Text(
+            # kt: "${Build.MANUFACTURER} ${Build.MODEL} · ${Build.DEVICE}",
+            # kt: color = OsMuted,
+            # kt: fontSize = 10.sp
+        # kt: )
+        # kt: Text(
+            # kt: "Choose the system you want to mark as your preferred target. This setting is stored locally on this phone.",
+            # kt: color = OsText,
+            # kt: fontSize = 13.sp,
+            # kt: lineHeight = 18.sp
+        # kt: )
+
+        # kt: if (catalog.entries.isEmpty()) {
+            # kt: Text(
+                # kt: "OS CHOICES UNAVAILABLE · ${catalog.bootHandoffReason}",
+                # kt: color = OsSignal,
+                # kt: fontSize = 11.sp
+            # kt: )
+        # kt: } else {
+            # kt: catalog.entries.forEach { entry ->
+                make selected := selectedId == entry.id
+                # kt: Card(
+                    # kt: onClick = {
+                        # kt: selectedId = entry.id
+                        # kt: preferences.edit().putString("preferred_os", entry.id).apply()
+                    # kt: },
+                    # kt: modifier = Modifier.fillMaxWidth(),
+                    # kt: colors = CardDefaults.cardColors(
+                        # kt: containerColor = if (selected) OsPanelRaised else OsPanel
+                    # kt: ),
+                    # kt: border = BorderStroke(
+                        # kt: width = if (selected) 1.5.dp else 1.dp,
+                        # kt: color = if (selected) OsSignal else Color(0xFF414245)
+                    # kt: )
+                # kt: ) {
+                    # kt: Row(
+                        # kt: modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        # kt: verticalAlignment = Alignment.CenterVertically
+                    # kt: ) {
+                        # kt: Column(modifier = Modifier.weight(1f)) {
+                            # kt: Text(
+                                # kt: entry.name,
+                                # kt: color = OsText,
+                                # kt: fontSize = 15.sp,
+                                # kt: fontWeight = FontWeight.Black
+                            # kt: )
+                            # kt: Text(
+                                # kt: entry.status,
+                                # kt: color = if (entry.availability == "running") OsOlive else OsAmber,
+                                # kt: fontSize = 9.sp,
+                                # kt: fontWeight = FontWeight.Bold
+                            # kt: )
+                            # kt: Spacer(Modifier.height(5.dp))
+                            # kt: Text(
+                                # kt: entry.description,
+                                # kt: color = OsMuted,
+                                # kt: fontSize = 11.sp,
+                                # kt: lineHeight = 16.sp
+                            # kt: )
+                        }
+                        # kt: RadioButton(
+                            # kt: selected = selected,
+                            # kt: onClick = {
+                                # kt: selectedId = entry.id
+                                # kt: preferences.edit().putString("preferred_os", entry.id).apply()
+                            }
+                        # kt: )
+                    }
+                }
+            }
+        }
+
+        # kt: Text(
+            # kt: "SAVED LOCAL PREFERENCE · ${catalog.entries.firstOrNull { it.id == selectedId }?.name ?: "ANDROID"}",
+            # kt: color = OsOlive,
+            # kt: fontSize = 10.sp,
+            # kt: fontWeight = FontWeight.Bold
+        # kt: )
+        # kt: Card(
+            # kt: modifier = Modifier.fillMaxWidth(),
+            # kt: colors = CardDefaults.cardColors(containerColor = OsPanel)
+        # kt: ) {
+            # kt: Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                # kt: Text(
+                    # kt: if (catalog.bootHandoffAvailable) "BOOT CONTROL CONNECTED" else "BOOT HANDOFF NOT CONNECTED",
+                    # kt: color = OsSignal,
+                    # kt: fontSize = 10.sp,
+                    # kt: fontWeight = FontWeight.Bold
+                # kt: )
+                # kt: Text(
+                    # kt: catalog.bootHandoffReason.ifBlank {
+                        # kt: "A privileged, model-specific boot-control provider is required before a real OS switch can occur."
+                    # kt: },
+                    # kt: color = OsMuted,
+                    # kt: fontSize = 11.sp,
+                    # kt: lineHeight = 16.sp
+                # kt: )
+                # kt: Text(
+                    # kt: "This selector does not reboot the phone, change boot slots, unlock the bootloader or flash firmware.",
+                    # kt: color = OsText,
+                    # kt: fontSize = 11.sp,
+                    # kt: lineHeight = 16.sp
+                # kt: )
+            }
+        }
+    }
+}
+
+craft loadOsChoiceCatalog(context) {
+    yield runCatching {
+        make raw := context.assets.open("os-choices.v1.json")
+            # kt: .bufferedReader()
+            # kt: .use { it.readText() }
+        make root := JSONObject(raw)
+        # kt: check(root.optString("contract") == "dak-anthem.os-choices.v1" && root.optInt("version") == 1) {
+            # kt: "Unsupported DAK ANTHEM OS choice contract"
+        }
+        make handoff := root.optJSONObject("boot_handoff") ?: JSONObject()
+        make entries := root.optJSONArray("entries")
+        make choices := buildList {
+            # kt: if (entries != null) {
+                # kt: for (index in 0 until entries.length()) {
+                    make item := entries.optJSONObject(index) ?: continue
+                    make id := item.optString("id")
+                    make name := item.optString("name")
+                    # kt: if (id.isBlank() || name.isBlank()) continue
+                    # kt: add(
+                        # kt: OsChoice(
+                            # kt: id = id,
+                            # kt: name = name,
+                            # kt: status = item.optString("status", "NOT AVAILABLE"),
+                            # kt: availability = item.optString("availability", "unknown"),
+                            # kt: description = item.optString("description")
+                        # kt: )
+                    # kt: )
+                }
+            }
+        }
+        # kt: OsChoiceCatalog(
+            # kt: bootHandoffAvailable = handoff.optBoolean("available", false),
+            # kt: bootHandoffReason = handoff.optString(
+                # kt: "reason",
+                # kt: "No qualified boot-control provider is registered."
+            # kt: ),
+            # kt: entries = choices
+        # kt: )
+    # kt: }.getOrElse { failure ->
+        # kt: OsChoiceCatalog(
+            # kt: bootHandoffAvailable = false,
+            # kt: bootHandoffReason = "Could not load OS choices: ${failure.message ?: "unknown catalogue error"}",
+            # kt: entries = emptyList()
+        # kt: )
+    }
+}

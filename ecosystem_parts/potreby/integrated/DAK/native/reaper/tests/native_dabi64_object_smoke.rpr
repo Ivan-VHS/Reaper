@@ -1,0 +1,43 @@
+# Converted from Python: integrated/DAK/native/reaper/tests/native_dabi64_object_smoke.py
+# Target language: Reaper (.rpr)
+
+# Verify complete DABI64 Reaper source can become a DAK-marked ELF object.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: from pathlib import Path
+craft run(command) {
+    make result := subprocess["run"](command, true, true, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(f"command failed ({result.returncode}): {' '.join(command)}\n{result.stdout}{result.stderr}")
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--compiler", Path, true)
+    make _ := parser["add_argument"]("--cc", true)
+    make _ := parser["add_argument"]("--source", Path, true)
+    make _ := parser["add_argument"]("--assembler-script", Path, true)
+    make args := parser["parse_args"]()
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-dabi64-object-')
+    make work := Path(directory)
+    make assembly := (work / "program.s")
+    make object_file := (work / "program.o")
+    make _ := run([str(args["compiler"]), "--emit-asm", "--target", "dak-dabi64-v1", str(args["source"]), "-o", str(assembly)])
+    make _ := run(["python3", str(args["assembler_script"]), "--cc", args["cc"], "--assembly", str(assembly), "--object", str(object_file)])
+    make data := object_file["read_bytes"]()
+    if ((data[slice_range(0, 4)] != "b'\\x7fELF'") or (data[4] != 2) or (data[5] != 1)) {
+        # py-stmt: raise RuntimeError('expected an ELF64 little-endian object')
+    }
+    if (data[7] != 213) {
+        # py-stmt: raise RuntimeError(f'wrong DAK EI_OSABI marker: 0x{data[7]:02x}')
+    }
+    emit "DAK object smoke: complete DABI64 program assembled to ELF64 ET_REL"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

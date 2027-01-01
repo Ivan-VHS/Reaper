@@ -1,0 +1,12 @@
+import "domain_contract_v1.rpr" as inspection
+
+make digest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make record := ["oplague.device-evidence.v1", "fixture", 4660, 22136, 1000, digest, true]
+assert(inspection["evidence_digest_valid"](digest), "valid SHA-256 hex must pass shape validation")
+assert(inspection["device_evidence_valid"](record), "read-only evidence must be accepted")
+assert(not inspection["device_evidence_valid"](["oplague.device-evidence.v1", "fixture", 4660, 22136, 1000, digest, false]), "writable evidence must be denied")
+assert(inspection["evidence_record_fresh"](record, 1100, 100), "evidence at the freshness boundary must be accepted")
+assert(not inspection["evidence_record_fresh"](record, 1101, 100), "stale evidence must be rejected")
+assert(not inspection["evidence_record_fresh"](["oplague.device-evidence.v1", "fixture", 4660, 22136, 1200, digest, true], 1100, 100), "future evidence must be rejected")
+assert(inspection["inspection_disposition"]([record])[0] == "REVIEW", "evidence disposition must remain review-only")
+emit "OPLAGUE_REAPER_ECOSYSTEM_CONTRACT_V1:PASS"

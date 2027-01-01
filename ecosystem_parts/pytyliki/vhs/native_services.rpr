@@ -1,0 +1,81 @@
+# Pytyliki native memory and host capability gate v1.
+# Reaper-authored control layer for the existing Pytyliki C ABI.
+# Validation returns a plan; it does not allocate memory or touch hardware.
+
+make pytyliki_native_services := [
+    ["aligned_alloc", "pl_aligned_alloc", "memory.allocate", "bounded"],
+    ["arena_alloc", "pl_arena_alloc", "memory.arena", "bounded"],
+    ["pool_alloc", "pl_pool_alloc", "memory.pool", "bounded"],
+    ["view_read", "pl_view_read_f64", "memory.view.read", "read_only"],
+    ["view_write", "pl_view_write_f64", "memory.view.write", "capability_gated"],
+    ["arena_reset_secure", "pl_arena_reset_secure", "memory.secure_reset", "capability_gated"],
+    ["pool_free_secure", "pl_pool_free_secure", "memory.secure_free", "capability_gated"]
+]
+
+export craft pytyliki_native_catalog() {
+    yield pytyliki_native_services
+}
+
+export craft pytyliki_power_of_two(value) {
+    when value < 1 or value % 1 != 0 {
+        yield false
+    }
+    vary remaining := value
+    loop while remaining > 1 {
+        when remaining % 2 != 0 {
+            yield false
+        }
+        change remaining := remaining // 2
+    }
+    yield remaining == 1
+}
+
+export craft pytyliki_native_service_resolve(operation) {
+    each service in pytyliki_native_services {
+        when service[0] == operation {
+            yield ["OK", service]
+        }
+    }
+    yield ["ERR", "PYT-VHS-0001", "native operation is not registered", operation]
+}
+
+export craft pytyliki_memory_request_validate(operation, size_bytes, alignment, maximum_bytes, read_only, secure_grant) {
+    make service := pytyliki_native_service_resolve(operation)
+    when service[0] != "OK" {
+        yield service
+    }
+    when size_bytes < 0 or size_bytes % 1 != 0 or maximum_bytes < 1 or maximum_bytes % 1 != 0 {
+        yield ["ERR", "PYT-VHS-0002", "byte counts must be non-negative whole numbers and the limit must be positive"]
+    }
+    when size_bytes == 0 {
+        yield ["ERR", "PYT-VHS-0003", "zero-length allocation or view request is not admitted"]
+    }
+    when size_bytes > maximum_bytes {
+        yield ["ERR", "PYT-VHS-0004", "request exceeds the caller-provided memory budget", size_bytes, maximum_bytes]
+    }
+    when operation == "aligned_alloc" or operation == "arena_alloc" or operation == "pool_alloc" {
+        when not pytyliki_power_of_two(alignment) {
+            yield ["ERR", "PYT-VHS-0005", "alignment must be a positive power of two", alignment]
+        }
+    }
+    when operation == "view_write" and read_only == true {
+        yield ["ERR", "PYT-VHS-0006", "write rejected for a read-only view"]
+    }
+    when (operation == "arena_reset_secure" or operation == "pool_free_secure") and secure_grant != true {
+        yield ["ERR", "PYT-VHS-0007", "secure memory operation requires an explicit capability grant"]
+    }
+    yield ["PLAN", service[1][1], service[1][2], size_bytes, alignment, "not_executed"]
+}
+
+export craft pytyliki_host_effect_admit(effect, granted) {
+    when effect != "process.spawn" and effect != "process.cancel" and effect != "workspace.read" and effect != "workspace.write" and effect != "network" and effect != "clock" and effect != "device" and effect != "unsafe" {
+        yield ["ERR", "PYT-VHS-0010", "unknown host effect", effect]
+    }
+    when granted != true {
+        yield ["ERR", "PYT-VHS-0011", "host effect denied without an explicit capability grant", effect]
+    }
+    when effect == "network" or effect == "device" or effect == "unsafe" {
+        yield ["ERR", "PYT-VHS-0012", "effect class requires a separately qualified adapter", effect]
+    }
+    yield ["ADMITTED_NOT_EXECUTED", effect]
+}

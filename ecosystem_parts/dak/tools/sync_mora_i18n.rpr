@@ -1,0 +1,45 @@
+# Converted from JavaScript Module: tools/sync_mora_i18n.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFile, writeFile, mkdir } from "node:fs/promises";
+# mjs: import { resolve, dirname } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := resolve(fileURLToPath(new URL("..", import.meta.url)))
+make write := process.argv.includes("--write")
+make files := [
+  # mjs: "locale-runtime.v1.js",
+  # mjs: "language-pack-runtime.v1.js",
+  # mjs: "languages.v1.json",
+  # mjs: "catalogs.v1.json",
+  # mjs: "mora.v1.json"
+# mjs: ];
+
+vary failed := false
+# mjs: for (const name of files) {
+  make canonicalPath := resolve(root, "i18n", name)
+  make mirrorPath := resolve(root, "mora", "i18n", name)
+  make canonical := await readFile(canonicalPath)
+  # mjs: if (write) {
+    # mjs: await mkdir(dirname(mirrorPath), { recursive: true });
+    # mjs: await writeFile(mirrorPath, canonical);
+    emit "i18n mirror updated: mora/i18n/" + name
+    # mjs: continue;
+  }
+
+  # mjs: let mirror;
+  # mjs: try {
+    # mjs: mirror = await readFile(mirrorPath);
+  # mjs: } catch {
+    # mjs: console.error("i18n mirror is missing: mora/i18n/" + name);
+    # mjs: failed = true;
+    # mjs: continue;
+  }
+  # mjs: if (!canonical.equals(mirror)) {
+    # mjs: console.error("i18n mirror is stale: mora/i18n/" + name);
+    # mjs: failed = true;
+  }
+}
+# mjs: if (failed) process.exitCode = 1;
+# mjs: else console.log("i18n mirror verified: " + files.length + " browser assets are byte-identical.");

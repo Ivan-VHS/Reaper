@@ -1,0 +1,28 @@
+# Converted from Python: oplague_app.py
+# Target language: Reaper (.rpr)
+
+# Compatibility entry point for the correctly named OPlague application.
+# py-import: import sys
+# py-import: from oplague import inspect_package, parse_inf_text
+# py-import: from oplage_app import list_pnp_devices, main
+craft package_smoke_test() {
+    # Check that the frozen workbench imports its canonical inspection surface.
+    # py-import: from oplage_app import bounded_text_size
+    if (bounded_text_size(12, 10) != 18) {
+        emit "OPLAGUE_DESKTOP_PACKAGE_SMOKE: bounded UI utility failed"
+        yield 1
+    }
+    if ((not callable(inspect_package)) or (not callable(parse_inf_text)) or (not callable(list_pnp_devices))) {
+        emit "OPLAGUE_DESKTOP_PACKAGE_SMOKE: required inspection entry points are missing"
+        yield 1
+    }
+    emit "OPLAGUE_DESKTOP_PACKAGE_SMOKE:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    if ("--smoke-test" in sys["argv"]) {
+        # py-stmt: raise SystemExit(package_smoke_test())
+    }
+    # py-stmt: raise SystemExit(main())
+}

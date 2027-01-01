@@ -1,0 +1,15 @@
+# Converted from Swift: source-portfolio/Pytyliki/native/embedded/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 5.9
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "PytylikiEmbeddedBridge",
+    # swift: products: [.library(name: "PytylikiEmbeddedBridge", targets: ["PytylikiEmbeddedBridge"])],
+    # swift: targets: [
+        # swift: .target(name: "RepoBridgeC", path: "Sources/RepoBridgeC", publicHeadersPath: "include"),
+        # swift: .target(name: "PytylikiEmbeddedBridge", dependencies: ["RepoBridgeC"], path: "Sources/RepoBridgeSwift"),
+        # swift: .testTarget(name: "RepoBridgeTests", dependencies: ["PytylikiEmbeddedBridge"], path: "Tests/RepoBridgeTests")
+    # swift: ]
+# swift: )

@@ -1,0 +1,255 @@
+# Converted from Python: src/kaskad_k3/agency.py
+# Target language: Reaper (.rpr)
+
+# Research agency primitives for Kaskad's exact, source-attributed workflows.
+#
+# The module manages review state, not mathematical truth. A passing software test
+# or a finite experiment never upgrades a conjecture into a theorem.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Iterable, Mapping
+make SCHEMA := "kaskad.research-agency.v1"
+# class ResearchAgencyError(ValueError)
+# pass
+craft _dump(value) {
+    # py-try
+    yield json["dumps"](value, true, false, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise ResearchAgencyError('research workspace accepts finite JSON data only') from exc
+}
+
+# class Revision
+# py-ann: number: int
+# py-ann: author: str
+# py-ann: reason: str
+# py-ann: at_ms: int
+# py-ann: state: dict[str, Any]
+# class ResearchOperation
+# py-ann: object_id: str
+# py-ann: value: Any
+# py-ann: actor: str
+# py-ann: clock: int
+# class ResearchWorkspace
+# Local-first, revisioned research workspace with explicit review provenance.
+craft ResearchWorkspace____init__(self, initial) {
+    # py-assign: self._state = copy.deepcopy(dict(initial or {}))
+    vary _tmp_assign := copy["deepcopy"](dict((initial or {})))
+    make _ := _dump(self["_state"])
+    # py-assign: self._revisions = [Revision(0, 'system', 'initial', 0, copy.deepcopy(self._state))]
+    change _tmp_assign := [Revision(0, "system", "initial", 0, copy["deepcopy"](self["_state"]))]
+    # py-ann: self._preview: dict[str, tuple[int, dict[str, Any]]] = {}
+    # py-ann: self._shared: dict[str, ResearchOperation] = {}
+    # py-ann: self._privacy: list[dict[str, Any]] = []
+    # py-ann: self._context: dict[str, dict[str, Any]] = {}
+    # py-ann: self._attention: dict[str, int] = {}
+}
+
+# @property
+craft ResearchWorkspace__revision(self) {
+    yield self["_revisions"][(-1)]["number"]
+}
+
+# @property
+craft ResearchWorkspace__state(self) {
+    yield copy["deepcopy"](self["_state"])
+}
+
+craft ResearchWorkspace__commit(self, changes) {
+    make _ := self["_expect"](expected_revision)
+    if ((not author) or (not reason) or (at_ms < 0)) {
+        # py-stmt: raise ResearchAgencyError('author, reason and non-negative time are required')
+    }
+    make candidate := copy["deepcopy"](self["_state"])
+    make _ := candidate["update"](copy["deepcopy"](dict(changes)))
+    make _ := _dump(candidate)
+    yield self["_append"](candidate, author, reason, at_ms)
+}
+
+craft ResearchWorkspace__preview(self, changes) {
+    make _ := self["_expect"](expected_revision)
+    make candidate := copy["deepcopy"](self["_state"])
+    make _ := candidate["update"](copy["deepcopy"](dict(changes)))
+    make _ := _dump(candidate)
+    make token := hashlib["sha256"](_dump([self["revision"], candidate, len(self["_preview"])]))["hexdigest"]()
+    # py-assign: self._preview[token] = (self.revision, candidate)
+    vary _tmp_assign := [self["revision"], candidate]
+    yield token
+}
+
+craft ResearchWorkspace__apply_preview(self, token) {
+    make item := self["_preview"]["pop"](token, nothing)
+    if (item == nothing) {
+        # py-stmt: raise ResearchAgencyError('preview is unknown or already consumed')
+    }
+    # py-assign: base, candidate = item
+    vary _tmp_assign := item
+    make base := _tmp_assign[0]
+    make candidate := _tmp_assign[1]
+    make _ := self["_expect"](base)
+    yield self["_append"](candidate, author, "apply research what-if", at_ms)
+}
+
+craft ResearchWorkspace__undo_to(self, revision) {
+    make target := next("(item.state for item in self._revisions if item.number == revision)", nothing)
+    if (target == nothing) {
+        # py-stmt: raise ResearchAgencyError('revision is not in local history')
+    }
+    yield self["_append"](copy["deepcopy"](target), author, "restore revision " ++ text(revision), at_ms)
+}
+
+craft ResearchWorkspace__timeline(self) {
+    yield "[{'revision': row.number, 'author': row.author, 'reason': row.reason, 'at_ms': row.at_ms} for row in self._revisions]"
+}
+
+craft ResearchWorkspace__export_open(self) {
+    make body := {"schema": SCHEMA, "revision": self["revision"], "state": self["_state"], "history": "[{'revision': r.number, 'author': r.author, 'reason': r.reason, 'at_ms': r.at_ms, 'state': r.state} for r in self._revisions]", "shared": "{k: {'object_id': v.object_id, 'value': v.value, 'actor': v.actor, 'clock': v.clock} for k, v in sorted(self._shared.items())}"}
+    yield json["dumps"]({"body": body, "sha256": hashlib["sha256"](_dump(body))["hexdigest"]()}, false, true, [",", ":"])
+}
+
+# @classmethod
+craft ResearchWorkspace__import_open(cls, source) {
+    # py-try
+    make envelope := json["loads"](source)
+    make body := envelope["body"]
+    # py-except (ValueError, TypeError, KeyError)
+    # py-stmt: raise ResearchAgencyError('invalid open research export') from exc
+    if ((body["get"]("schema") != SCHEMA) or (hashlib["sha256"](_dump(body))["hexdigest"]() != envelope["get"]("sha256"))) {
+        # py-stmt: raise ResearchAgencyError('schema or integrity check failed')
+    }
+    make workspace := cls(body["state"])
+    make history := body["history"]
+    if ((not history) or (history[(-1)]["state"] != body["state"]) or (history[(-1)]["revision"] != body["revision"])) {
+        # py-stmt: raise ResearchAgencyError('history does not describe exported state')
+    }
+    # py-assign: workspace._revisions = [Revision(int(row['revision']), str(row['author']), str(row['reason']), int(row['at_ms']), copy.deepcopy(row['state'])) for row in history]
+    vary _tmp_assign := "[Revision(int(row['revision']), str(row['author']), str(row['reason']), int(row['at_ms']), copy.deepcopy(row['state'])) for row in history]"
+    if any("(a.number >= b.number for a, b in zip(workspace._revisions, workspace._revisions[1:]))") {
+        # py-stmt: raise ResearchAgencyError('history revisions must increase')
+    }
+    # py-assign: workspace._state = copy.deepcopy(body['state'])
+    change _tmp_assign := copy["deepcopy"](body["state"])
+    # py-assign: workspace._shared = {k: ResearchOperation(v['object_id'], v['value'], v['actor'], int(v['clock'])) for k, v in body.get('shared', {}).items()}
+    change _tmp_assign := "{k: ResearchOperation(v['object_id'], v['value'], v['actor'], int(v['clock'])) for k, v in body.get('shared', {}).items()}"
+    yield workspace
+}
+
+craft ResearchWorkspace__merge_operations(self, operations) {
+    each operation in operations {
+        if ((not operation["object_id"]) or (not operation["actor"]) or (operation["clock"] < 0)) {
+            # py-stmt: raise ResearchAgencyError('shared research operations require an author and logical clock')
+        }
+        make _ := _dump(operation["value"])
+        make old := self["_shared"]["get"](operation["object_id"])
+        if ((old == nothing) or ([operation["clock"], operation["actor"]] > [old["clock"], old["actor"]])) {
+            # py-assign: self._shared[operation.object_id] = operation
+            vary _tmp_assign := operation
+        }
+    }
+    yield "{key: copy.deepcopy(value.value) for key, value in sorted(self._shared.items())}"
+}
+
+# @staticmethod
+craft ResearchWorkspace__explain_claim(status, evidence) {
+    make rows := []
+    each row in evidence {
+        make source := row["get"]("source_id")
+        make contribution := row["get"]("contribution")
+        if ((not isinstance(source, str)) or (not source) or (not isinstance(contribution, [int, float]))) {
+            # py-stmt: raise ResearchAgencyError('each explanation needs a source_id and numeric contribution')
+        }
+        make _ := rows["append"]({"source_id": source, "contribution": float(contribution), "role": row["get"]("role", "supporting")})
+    }
+    make _ := rows["sort"]("lambda item: (-abs(item['contribution']), item['source_id'])")
+    yield {"status": status, "evidence": rows, "strongest_source": pick(rows, rows[0]["source_id"], nothing), "warning": pick((status != "proved"), "finite computation is not a proof", nothing)}
+}
+
+craft ResearchWorkspace__privacy_receipt(self) {
+    if ((not all([subject, data_class, purpose, destination])) or (at_ms < 0)) {
+        # py-stmt: raise ResearchAgencyError('privacy receipt is incomplete')
+    }
+    make _ := self["_privacy"]["append"]({"subject": subject, "data_class": data_class, "purpose": purpose, "destination": destination, "at_ms": at_ms})
+}
+
+craft ResearchWorkspace__privacy_report(self, subject) {
+    yield "[dict(item) for item in self._privacy if item['subject'] == subject]"
+}
+
+craft ResearchWorkspace__forget_subject(self, subject) {
+    make before := len(self["_privacy"])
+    # py-assign: self._privacy = [item for item in self._privacy if item['subject'] != subject]
+    vary _tmp_assign := "[item for item in self._privacy if item['subject'] != subject]"
+    # py-assign: self._context = {key: item for key, item in self._context.items() if item['subject'] != subject}
+    change _tmp_assign := "{key: item for key, item in self._context.items() if item['subject'] != subject}"
+    yield (before - len(self["_privacy"]))
+}
+
+craft ResearchWorkspace__remember_context(self, key, value) {
+    if ((not key) or (not subject) or (not scope) or (expires_ms < 0)) {
+        # py-stmt: raise ResearchAgencyError('context requires identity, scope and expiry')
+    }
+    make _ := _dump(value)
+    # py-assign: self._context[key] = {'value': copy.deepcopy(value), 'subject': subject, 'scope': scope, 'expires_ms': expires_ms}
+    vary _tmp_assign := {"value": copy["deepcopy"](value), "subject": subject, "scope": scope, "expires_ms": expires_ms}
+}
+
+craft ResearchWorkspace__recall_context(self, key) {
+    make item := self["_context"]["get"](key)
+    if ((item == nothing) or (item["scope"] != scope) or (now_ms > item["expires_ms"])) {
+        yield nothing
+    }
+    yield copy["deepcopy"](item["value"])
+}
+
+craft ResearchWorkspace__admit_review_notice(self, notice_id, day_key, daily_budget) {
+    if ((not notice_id) or (not day_key) or (daily_budget < 0)) {
+        # py-stmt: raise ResearchAgencyError('notice, day and non-negative budget are required')
+    }
+    if urgent {
+        yield "deliver"
+    }
+    make used := self["_attention"]["get"](day_key, 0)
+    if (used >= daily_budget) {
+        yield "defer"
+    }
+    # py-assign: self._attention[day_key] = used + 1
+    vary _tmp_assign := (used + 1)
+    yield "deliver"
+}
+
+# @staticmethod
+craft ResearchWorkspace__validate_extension(manifest, granted) {
+    make actions := manifest["get"]("actions")
+    make caps := set(manifest["get"]("capabilities", []))
+    if (manifest["get"]("schema") != "kaskad.research-extension.v1") {
+        # py-stmt: raise ResearchAgencyError('unknown research extension schema')
+    }
+    if ((not isinstance(actions, list)) or (len(actions) > 24) or (not caps["issubset"](granted))) {
+        # py-stmt: raise ResearchAgencyError('extension exceeds its step or capability budget')
+    }
+    make allowed := ["read_claim", "compare_evidence", "append_citation", "run_finite_check"]
+    if any("(name not in allowed for name in actions)") {
+        # py-stmt: raise ResearchAgencyError('extension requested an unsupported research operation')
+    }
+    yield tuple(actions)
+}
+
+craft ResearchWorkspace___expect(self, expected) {
+    if ((expected != nothing) and (expected != self["revision"])) {
+        # py-stmt: raise ResearchAgencyError('stale research revision')
+    }
+}
+
+craft ResearchWorkspace___append(self, state, author, reason, at_ms) {
+    if ((not author) or (at_ms < 0)) {
+        # py-stmt: raise ResearchAgencyError('author and non-negative time are required')
+    }
+    make _ := _dump(state)
+    make number := (self["revision"] + 1)
+    # py-assign: self._state = copy.deepcopy(state)
+    vary _tmp_assign := copy["deepcopy"](state)
+    make _ := self["_revisions"]["append"](Revision(number, author, reason, at_ms, copy["deepcopy"](state)))
+    yield number
+}

@@ -1,0 +1,62 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_snapshot_delta.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.federation import build_device_snapshot
+# py-import: from tools.snapshot_delta import build_snapshot_delta
+# class SnapshotDeltaTests(unittest.TestCase)
+craft SnapshotDeltaTests___snapshot(self, captured, problem) {
+    make devices := [{"instance_id": "PCI\\\\VEN_1234&DEV_5678\\\\SERIAL-A", "friendly_name": "Local demo device", "class": "System", "status": pick(problem, "Error", "OK"), "problem": pick(problem, 1, nothing)}]
+    yield build_device_snapshot(devices, captured, "b'snapshot-delta-test-key-32-bytes!!'")
+}
+
+craft SnapshotDeltaTests__test_changed_metrics_are_reported_without_a_health_verdict(self) {
+    make before := self["_snapshot"]("2026-11-21T00:00:00Z")
+    make after := self["_snapshot"]("2026-11-21T00:00:10Z", true)
+    make report := build_snapshot_delta(before, after)
+    make _ := self["assertEqual"](report["schema"], "oplage.snapshot-delta.v1")
+    make _ := self["assertEqual"](report["mode"], "read_only")
+    make _ := self["assertLess"](report["metrics"]["device_ok_ratio"]["delta"], 0.0)
+    make _ := self["assertIn"]("device_ok_ratio", report["changed_metrics"])
+    make _ := self["assertIn"]("do not establish", report["semantics"])
+}
+
+craft SnapshotDeltaTests__test_report_does_not_export_device_identifiers(self) {
+    make before := self["_snapshot"]("2026-11-21T00:00:00Z")
+    make after := self["_snapshot"]("2026-11-21T00:00:10Z")
+    make rendered := json["dumps"](build_snapshot_delta(before, after))
+    make _ := self["assertNotIn"]("SERIAL-A", rendered)
+    make _ := self["assertNotIn"]("VEN_1234", rendered)
+    make _ := self["assertNotIn"]("friendly_name", rendered)
+}
+
+craft SnapshotDeltaTests__test_capture_order_and_integrity_are_required(self) {
+    make before := self["_snapshot"]("2026-11-21T00:00:10Z")
+    make earlier := self["_snapshot"]("2026-11-21T00:00:00Z")
+    # py-with: self.assertRaisesRegex(ValueError, 'captured later')
+    make _ := build_snapshot_delta(before, earlier)
+    make tampered := self["_snapshot"]("2026-11-21T00:00:20Z")
+    # py-assign: tampered['metrics']['device_ok_ratio'] = 0.25
+    vary _tmp_assign := 0.25
+    # py-with: self.assertRaisesRegex(ValueError, 'fingerprint')
+    make _ := build_snapshot_delta(before, tampered)
+}
+
+craft SnapshotDeltaTests__test_metric_dimensions_must_match(self) {
+    make before := self["_snapshot"]("2026-11-21T00:00:00Z")
+    make after := self["_snapshot"]("2026-11-21T00:00:10Z")
+    # py-assign: after['metrics']['unexpected'] = 0.5
+    vary _tmp_assign := 0.5
+    # py-import: import hashlib
+    make canonical := "{key: value for key, value in after.items() if key != 'snapshot_sha256'}"
+    # py-assign: after['snapshot_sha256'] = hashlib.sha256(json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    change _tmp_assign := hashlib["sha256"](json["dumps"](canonical, false, true, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'metric dimensions must match')
+    make _ := build_snapshot_delta(before, after)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

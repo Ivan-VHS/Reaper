@@ -1,0 +1,340 @@
+# POTREBY — deterministic 2D fighting engine.
+# Simulation contract: 60 logical ticks/sec; host owns rendering, physical input and audio.
+# Input packet: [horizontal_axis(-1/0/1), guard_held(bool), button_edge(0/1/2/3)].
+# Button 1 = light, 2 = heavy, 3 = archetype special. Movement is on the direction axis.
+
+import "potreby_data.rpr" as data
+import "potreby_determinism.rpr" as deterministic
+
+export craft clamp_number(value, lower, upper) {
+    when value < lower { yield lower }
+    when value > upper { yield upper }
+    yield value
+}
+
+export craft make_fighter(fighter_id, start_x) {
+    make definition := data["fighter_definition"](fighter_id)
+    assert((definition :: size()) == 10, "unknown fighter id")
+    yield [
+        definition[0], definition[1], definition[2], start_x, 1,
+        definition[3], definition[4], 0, "idle", 0, 0, false,
+        0, false, 0, 0
+    ]
+}
+
+# Runtime fighter row:
+# [id,name,archetype,x,facing,hp,stamina,meter,state,state_frame,
+#  attack_button,hit_landed,combo_count,guarding,round_wins,score]
+export craft fighter_replace(fighter, x, facing, hp, stamina, meter, state, state_frame,
+                             attack_button, hit_landed, combo_count, guarding,
+                             round_wins, score) {
+    yield [
+        fighter[0], fighter[1], fighter[2], x, facing, hp, stamina, meter,
+        state, state_frame, attack_button, hit_landed, combo_count, guarding,
+        round_wins, score
+    ]
+}
+
+export craft set_facing(fighter, facing) {
+    yield fighter_replace(fighter, fighter[3], facing, fighter[5], fighter[6], fighter[7],
+                          fighter[8], fighter[9], fighter[10], fighter[11], fighter[12],
+                          fighter[13], fighter[14], fighter[15])
+}
+
+export craft set_position(fighter, x) {
+    yield fighter_replace(fighter, x, fighter[4], fighter[5], fighter[6], fighter[7],
+                          fighter[8], fighter[9], fighter[10], fighter[11], fighter[12],
+                          fighter[13], fighter[14], fighter[15])
+}
+
+export craft make_world(player_id, opponent_id, stage_id) {
+    make left := make_fighter(player_id, 310)
+    make right := make_fighter(opponent_id, 690)
+    make p1 := set_facing(left, 1)
+    make p2 := set_facing(right, -1)
+    make seed := deterministic["seed_for_match"](player_id, opponent_id, stage_id, 0)
+    yield [p1, p2, 0, 5940, 1, "fight", 0, stage_id, 0, 0, 0, seed]
+}
+
+# World row: [player1,player2,tick,timer_frames,round,phase,hitstop_frames,stage_id,
+#             round_winner_id,player1_rounds,player2_rounds,prng_state]
+export craft place_world(world, left_x, right_x) {
+    make p1 := set_position(world[0], left_x)
+    make p2 := set_position(world[1], right_x)
+    yield [p1, p2, world[2], world[3], world[4], world[5], world[6], world[7],
+           world[8], world[9], world[10], world[11]]
+}
+
+export craft distance_between(left, right) {
+    yield abs(left[3] - right[3])
+}
+
+export craft face_pair(left, right) {
+    when left[3] <= right[3] {
+        yield [set_facing(left, 1), set_facing(right, -1)]
+    }
+    yield [set_facing(left, -1), set_facing(right, 1)]
+}
+
+export craft begin_attack(fighter, button) {
+    make move := data["move_definition"](fighter[2], button)
+    when button < 1 or button > 3 {
+        yield fighter
+    }
+    when fighter[6] < move[9] or fighter[7] < move[10] {
+        yield fighter
+    }
+    yield fighter_replace(
+        fighter, fighter[3], fighter[4], fighter[5], fighter[6] - move[9],
+        fighter[7] - move[10], "attack", 0, button, false,
+        fighter[12], false, fighter[14], fighter[15]
+    )
+}
+
+export craft step_fighter(fighter, input, arena_width) {
+    make stats := data["fighter_stats"](fighter[2])
+    make stamina := clamp_number(fighter[6] + 1, 0, stats[1])
+    make axis := clamp_number(input[0], -1, 1)
+    make guard := input[1]
+    make button := input[2]
+    vary combo := fighter[12]
+
+    when fighter[8] == "ko" {
+        yield fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,
+                              fighter[7], "ko", fighter[9], 0, false, combo,
+                              false, fighter[14], fighter[15])
+    }
+
+    when fighter[8] == "hitstun" or fighter[8] == "blockstun" {
+        make remaining := fighter[9] - 1
+        when remaining <= 0 {
+            yield fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,
+                                  fighter[7], "idle", 0, 0, false, combo,
+                                  false, fighter[14], fighter[15])
+        }
+        yield fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,
+                              fighter[7], fighter[8], remaining, 0, false, combo,
+                              false, fighter[14], fighter[15])
+    }
+
+    when fighter[8] == "attack" {
+        make move := data["move_definition"](fighter[2], fighter[10])
+        make next_frame := fighter[9] + 1
+        make total_frames := move[2] + move[3] + move[4]
+        # Direction remains live during the attack animation: fighters may chase,
+        # angle out, or make a short retreat while respecting arena bounds.
+        make attack_x := clamp_number(fighter[3] + axis * stats[2], 60, arena_width - 60)
+        when next_frame >= total_frames {
+            when button > 0 and not guard {
+                make recovered := fighter_replace(fighter, attack_x, fighter[4], fighter[5], stamina,
+                                                  fighter[7], "idle", 0, 0, false, combo,
+                                                  false, fighter[14], fighter[15])
+                yield begin_attack(recovered, button)
+            }
+            yield fighter_replace(fighter, attack_x, fighter[4], fighter[5], stamina,
+                                  fighter[7], "idle", 0, 0, false, combo,
+                                  false, fighter[14], fighter[15])
+        }
+        yield fighter_replace(fighter, attack_x, fighter[4], fighter[5], stamina,
+                              fighter[7], "attack", next_frame, fighter[10],
+                              fighter[11], combo, false, fighter[14], fighter[15])
+    }
+
+    when button > 0 and not guard {
+        make rested := fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,
+                                       fighter[7], fighter[8], fighter[9], 0, false,
+                                       combo, false, fighter[14], fighter[15])
+        yield begin_attack(rested, button)
+    }
+
+    when guard {
+        make guard_x := clamp_number(fighter[3] + axis * stats[2], 60, arena_width - 60)
+        yield fighter_replace(fighter, guard_x, fighter[4], fighter[5], stamina,
+                              fighter[7], "block", 0, 0, false, combo,
+                              true, fighter[14], fighter[15])
+    }
+
+    when axis != 0 {
+        make next_x := clamp_number(fighter[3] + axis * stats[2], 60, arena_width - 60)
+        when combo > 0 {
+            change combo := clamp_number(combo - 1, 0, 8)
+        }
+        yield fighter_replace(fighter, next_x, fighter[4], fighter[5], stamina,
+                              fighter[7], "walk", 0, 0, false, combo,
+                              false, fighter[14], fighter[15])
+    }
+
+    when combo > 0 {
+        change combo := clamp_number(combo - 1, 0, 8)
+    }
+    yield fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,
+                          fighter[7], "idle", 0, 0, false, combo,
+                          false, fighter[14], fighter[15])
+}
+
+# Resolves one active hitbox against the opponent's hurtbox.
+# Return row: [attacker_after, defender_after, connected(0/1), hitstop_frames].
+export craft resolve_contact(attacker, defender, arena_width) {
+    when attacker[8] != "attack" or attacker[11] {
+        yield [attacker, defender, 0, 0]
+    }
+
+    # Mora's Violet Shift has a bounded startup phase: she phases through
+    # incoming contact while the special is being armed, then becomes hittable.
+    when defender[2] == "mora" and defender[8] == "attack" and defender[10] == 3 and defender[9] <= 8 {
+        yield [attacker, defender, 0, 0]
+    }
+
+    make move := data["move_definition"](attacker[2], attacker[10])
+    make active_start := move[2]
+    make active_end := move[2] + move[3]
+    make correct_side := (attacker[4] == 1 and defender[3] >= attacker[3]) or (attacker[4] == -1 and defender[3] <= attacker[3])
+    make close_enough := distance_between(attacker, defender) <= move[8]
+
+    when attacker[9] < active_start or attacker[9] >= active_end or not correct_side or not close_enough {
+        yield [attacker, defender, 0, 0]
+    }
+
+    make scale := data["combo_scale"](attacker[12])
+    make raw_damage := (move[5] * scale) // 100
+    make is_guarding := defender[13] and defender[4] == (0 - attacker[4]) and not move[12]
+    vary damage := raw_damage
+    vary next_state := "hitstun"
+    vary stun_frames := move[6]
+    vary stamina_loss := 12
+    vary reflected_damage := 0
+
+    when is_guarding {
+        change damage := (raw_damage * 18) // 100
+        when damage < 1 { change damage := 1 }
+        change next_state := "blockstun"
+        change stun_frames := move[7]
+        change stamina_loss := 7
+        when defender[2] == "mora" {
+            change reflected_damage := 14
+        }
+        when defender[2] == "shcherbaty" and distance_between(attacker, defender) <= 270 {
+            change reflected_damage := 12
+        }
+    }
+
+    make next_hp := clamp_number(defender[5] - damage, 0, 2000)
+    make next_attacker_hp := clamp_number(attacker[5] - reflected_damage, 0, 2000)
+    when next_hp <= 0 {
+        change next_state := "ko"
+        change stun_frames := 0
+    }
+
+    vary knockback := 0
+    when not is_guarding {
+        change knockback := attacker[4] * move[11]
+    }
+    make next_x := clamp_number(defender[3] + knockback, 60, arena_width - 60)
+    make next_stamina := clamp_number(defender[6] - stamina_loss, 0, 200)
+    vary stolen_meter := 0
+    when attacker[2] == "shcherbaty" and attacker[10] == 3 {
+        change stolen_meter := clamp_number(defender[7], 0, 8)
+    }
+    make defender_meter := clamp_number(defender[7] + 4 - stolen_meter, 0, 100)
+    make attacker_meter := clamp_number(attacker[7] + 8 + stolen_meter, 0, 100)
+    make next_attacker_combo := clamp_number(attacker[12] + 1, 0, 8)
+
+    make changed_attacker := fighter_replace(
+        attacker, attacker[3], attacker[4], next_attacker_hp, attacker[6], attacker_meter,
+        attacker[8], attacker[9], attacker[10], true, next_attacker_combo,
+        false, attacker[14], attacker[15]
+    )
+    make changed_defender := fighter_replace(
+        defender, next_x, defender[4], next_hp, next_stamina, defender_meter,
+        next_state, stun_frames, 0, false, 0, false, defender[14], defender[15]
+    )
+    vary pause := 4
+    when is_guarding { change pause := 3 }
+    yield [changed_attacker, changed_defender, 1, pause]
+}
+
+export craft finish_round(world, p1, p2, timer_left) {
+    vary winner := 0
+    when p1[5] <= 0 and p2[5] > 0 { change winner := p2[0] }
+    when p2[5] <= 0 and p1[5] > 0 { change winner := p1[0] }
+    when timer_left <= 0 and winner == 0 {
+        when p1[5] >= p2[5] { change winner := p1[0] }
+        otherwise { change winner := p2[0] }
+    }
+    when winner == 0 {
+        yield [p1, p2, timer_left, "fight", 0, world[9], world[10]]
+    }
+
+    vary p1_wins := world[9]
+    vary p2_wins := world[10]
+    when winner == p1[0] { change p1_wins := p1_wins + 1 }
+    when winner == p2[0] { change p2_wins := p2_wins + 1 }
+    vary phase := "round_over"
+    when p1_wins >= 2 or p2_wins >= 2 {
+        change phase := "match_over"
+    }
+    yield [p1, p2, timer_left, phase, winner, p1_wins, p2_wins]
+}
+
+export craft step_world(world, input_p1, input_p2) {
+    when world[5] != "fight" { yield world }
+
+    make rng := deterministic["rng_next"](world[11])
+    when size(rng) != 2 { yield world }
+    make next_seed := rng[0]
+
+    # Hitstop decrements on simulation ticks only. Fighters and round timer remain frozen.
+    when world[6] > 0 {
+        yield [
+            world[0], world[1], world[2] + 1, world[3], world[4], world[5],
+            world[6] - 1, world[7], world[8], world[9], world[10], next_seed
+        ]
+    }
+
+    make p1_step := step_fighter(world[0], input_p1, 1000)
+    make p2_step := step_fighter(world[1], input_p2, 1000)
+    make faced := face_pair(p1_step, p2_step)
+    vary p1 := faced[0]
+    vary p2 := faced[1]
+
+    make contact1 := resolve_contact(p1, p2, 1000)
+    change p1 := contact1[0]
+    change p2 := contact1[1]
+    vary pause := contact1[3]
+
+    make contact2 := resolve_contact(p2, p1, 1000)
+    change p2 := contact2[0]
+    change p1 := contact2[1]
+    when contact2[3] > pause { change pause := contact2[3] }
+
+    make timer_left := world[3] - 1
+    make round_result := finish_round(world, p1, p2, timer_left)
+    when round_result[3] != "fight" {
+        # KO and match transitions remain authoritative despite presentation hitstop.
+        yield [
+            round_result[0], round_result[1], world[2] + 1, round_result[2],
+            world[4], round_result[3], pause, world[7], round_result[4],
+            round_result[5], round_result[6], next_seed
+        ]
+    }
+
+    yield [
+        p1, p2, world[2] + 1, timer_left, world[4], "fight", pause,
+        world[7], 0, world[9], world[10], next_seed
+    ]
+}
+
+export craft next_round(world) {
+    assert(world[5] == "round_over", "next_round requires a finished non-final round")
+    make fresh := make_world(world[0][0], world[1][0], world[7])
+    make next_round_index := world[4] + 1
+    make next_seed := deterministic["seed_for_match"](
+        world[0][0], world[1][0], world[7], next_round_index
+    )
+    yield [fresh[0], fresh[1], world[2], fresh[3], next_round_index, "fight", 0,
+           world[7], 0, world[9], world[10], next_seed]
+}
+
+export craft reset_match(player_id, opponent_id, stage_id) {
+    yield make_world(player_id, opponent_id, stage_id)
+}

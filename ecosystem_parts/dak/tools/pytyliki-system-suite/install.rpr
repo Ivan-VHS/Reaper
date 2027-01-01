@@ -1,0 +1,57 @@
+# Converted from Python: tools/pytyliki-system-suite/install.py
+# Target language: Reaper (.rpr)
+
+# Build, test and stage the Pytyliki Duck System Suite into a selected rootfs prefix.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: import subprocess
+# py-import: from pathlib import Path
+craft run(command, cwd) {
+    emit text("+") ++ " " ++ text(" "["join"](command))
+    make _ := subprocess["run"](command, cwd, true, false)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--source", Path, true, "Pytyliki repository checkout")
+    make _ := parser["add_argument"]("--build-dir", Path, Path("build/pytyliki-duck-system-suite"))
+    make _ := parser["add_argument"]("--prefix", Path, Path("build/duck-rootfs/usr"))
+    make _ := parser["add_argument"]("--cmake", "cmake")
+    make _ := parser["add_argument"]("--jobs", int, max(1, min(4, (os["cpu_count"]() or 1))))
+    make args := parser["parse_args"]()
+    make source := args["source"]["resolve"](true)
+    if (not (source / "CMakeLists.txt")["is_file"]()) {
+        make _ := parser["error"]("--source must be the Pytyliki repository root")
+    }
+    if (not ((source / "duck-system-suite") / "catalog.v1.json")["is_file"]()) {
+        make _ := parser["error"]("Pytyliki checkout has no Duck System Suite catalogue")
+    }
+    if ((args["jobs"] < 1) or (args["jobs"] > 64)) {
+        make _ := parser["error"]("--jobs must be between 1 and 64")
+    }
+    make build := args["build_dir"]["resolve"]()
+    make prefix := args["prefix"]["resolve"]()
+    make _ := build["mkdir"](true, true)
+    make _ := prefix["mkdir"](true, true)
+    make _ := run([args["cmake"], "-S", str(source), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=ON", "-DCMAKE_INSTALL_PREFIX=" ++ text(prefix)], source)
+    make _ := run([args["cmake"], "--build", str(build), "--target", "pytyliki-duck-system", "pytyliki-duck-system-catalog-tests", "--config", "Release", "--parallel", str(args["jobs"])], source)
+    make _ := run(["ctest", "--test-dir", str(build), "-C", "Release", "-R", "duck-system-suite", "--output-on-failure"], source)
+    make _ := run([args["cmake"], "--install", str(build), "--config", "Release"], source)
+    make name := pick((os["name"] == "nt"), "pytyliki-duck-system.exe", "pytyliki-duck-system")
+    make binary := ((prefix / "bin") / name)
+    if (not binary["is_file"]()) {
+        # py-stmt: raise SystemExit(f'install completed without expected executable: {binary}')
+    }
+    make shared := (((prefix / "share") / "duck") / "system-suite")
+    make _ := shared["mkdir"](true, true)
+    make _ := (shared / "catalog.v1.json")["write_bytes"](((source / "duck-system-suite") / "catalog.v1.json")["read_bytes"]())
+    make _ := (shared / "README.md")["write_bytes"](((source / "duck-system-suite") / "README.md")["read_bytes"]())
+    emit "Staged binary: " ++ text(binary)
+    emit "Staged catalogue: " ++ text((shared / "catalog.v1.json"))
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

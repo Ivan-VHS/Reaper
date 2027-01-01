@@ -1,0 +1,99 @@
+# Klipot policy scoring contract.
+# Reaper owns deterministic policy classification; host actions stay in native providers.
+
+craft clamp_score(score) {
+    when score < 0 {
+        yield 0
+    } otherwise {
+        when score > 100 {
+            yield 100
+        } otherwise {
+            yield score
+        }
+    }
+}
+
+craft calculate_risk(signature_hits, suspicious_behaviors, network_anomalies, trusted_signer) {
+    vary score := signature_hits * 45
+    change score := score + suspicious_behaviors * 18
+    change score := score + network_anomalies * 22
+    when trusted_signer {
+        change score := score - 20
+    } otherwise {
+        change score := score + 10
+    }
+    yield clamp_score(score)
+}
+
+craft classify_risk(score) {
+    when score >= 80 {
+        yield "critical"
+    } otherwise {
+        when score >= 55 {
+            yield "high"
+        } otherwise {
+            when score >= 25 {
+                yield "medium"
+            } otherwise {
+                yield "low"
+            }
+        }
+    }
+}
+
+craft should_open_incident(score) {
+    yield score >= 55
+}
+
+craft should_recommend_host_isolation(score, known_bad_hash) {
+    yield score >= 70 or known_bad_hash
+}
+
+craft should_recommend_quarantine(score, signature_hit) {
+    yield signature_hit and score >= 55
+}
+
+craft should_block_flow(policy_denied, domain_ioc, network_risk) {
+    yield policy_denied or domain_ioc or network_risk >= 85
+}
+
+craft response_class(score, signature_hit, domain_ioc) {
+    when domain_ioc {
+        yield "block-flow-and-alert"
+    } otherwise {
+        when signature_hit and score >= 55 {
+            yield "quarantine-review"
+        } otherwise {
+            when score >= 70 {
+                yield "isolate-host-review"
+            } otherwise {
+                when score >= 55 {
+                    yield "open-incident"
+                } otherwise {
+                    when score >= 25 {
+                        yield "audit"
+                    } otherwise {
+                        yield "allow-and-monitor"
+                    }
+                }
+            }
+        }
+    }
+}
+
+# Executable boundary assertions.
+assert(clamp_score(-1) == 0, "negative score must clamp to zero")
+assert(clamp_score(101) == 100, "score must clamp to one hundred")
+assert(calculate_risk(1, 1, 1, false) == 95, "untrusted sample score mismatch")
+assert(calculate_risk(1, 1, 1, true) == 65, "trusted sample score mismatch")
+assert(classify_risk(95) == "critical", "critical threshold mismatch")
+assert(classify_risk(65) == "high", "high threshold mismatch")
+assert(classify_risk(40) == "medium", "medium threshold mismatch")
+assert(classify_risk(10) == "low", "low threshold mismatch")
+assert(should_open_incident(55), "incident threshold must be inclusive")
+assert(should_recommend_host_isolation(70, false), "host isolation threshold mismatch")
+assert(should_recommend_quarantine(55, true), "quarantine recommendation mismatch")
+assert(should_block_flow(false, true, 0), "domain IOC must request flow review/block")
+assert(response_class(30, false, false) == "audit", "audit response mapping mismatch")
+assert(response_class(20, false, false) == "allow-and-monitor", "monitor response mapping mismatch")
+emit "KLIPOT_REAPER_POLICY_V1:PASS"

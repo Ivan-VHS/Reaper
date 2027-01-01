@@ -1,0 +1,64 @@
+# Converted from Python: integrated/Reaper/tests/test_format_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.format_cli import main
+# py-import: from reaper.formatter import MAX_SOURCE_CHARS
+# class FormatCliTests(unittest.TestCase)
+craft FormatCliTests__test_check_mode_reports_changes_without_writing(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.rpr")
+    make original := "craft greet(name) {\n emit name   \n}\n"
+    make _ := path["write_text"](original, "utf-8")
+    # py-with: patch('builtins.print')
+    make _ := self["assertEqual"](main(["--check", str(path)]), 1)
+    make _ := self["assertEqual"](path["read_text"]("utf-8"), original)
+    make _ := output["assert_called_once"]()
+}
+
+craft FormatCliTests__test_diff_mode_is_read_only(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.rpr")
+    make original := "craft greet(name) {\n emit name   \n}\n"
+    make _ := path["write_text"](original, "utf-8")
+    # py-with: patch('sys.stdout')
+    make _ := self["assertEqual"](main(["--diff", str(path)]), 1)
+    make _ := self["assertEqual"](path["read_text"]("utf-8"), original)
+    make _ := self["assertTrue"](output["writelines"]["called"])
+}
+
+craft FormatCliTests__test_write_mode_atomically_formats_and_is_idempotent(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.rpr")
+    make _ := path["write_text"]("craft greet(name) {\n emit name   \n}", "utf-8")
+    make _ := self["assertEqual"](main([str(path)]), 0)
+    make formatted := "craft greet(name) {\n    emit name\n}\n"
+    make _ := self["assertEqual"](path["read_text"]("utf-8"), formatted)
+    make _ := self["assertEqual"](main(["--check", str(path)]), 0)
+    make _ := self["assertEqual"]("[item.name for item in path.parent.iterdir()]", ["sample.rpr"])
+}
+
+craft FormatCliTests__test_rejects_oversized_files_before_replacing_them(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "oversized.rpr")
+    make original := ("b'x'" * ((MAX_SOURCE_CHARS * 4) + 1))
+    make _ := path["write_bytes"](original)
+    make _ := self["assertEqual"](main([str(path)]), 2)
+    make _ := self["assertEqual"](path["stat"]()["st_size"], len(original))
+}
+
+craft FormatCliTests__test_rejects_non_rpr_files_without_modifying_them(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "source.js")
+    make _ := path["write_text"]("const value = 1;\n", "utf-8")
+    make _ := self["assertEqual"](main([str(path)]), 2)
+    make _ := self["assertEqual"](path["read_text"]("utf-8"), "const value = 1;\n")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

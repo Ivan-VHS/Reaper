@@ -1,0 +1,99 @@
+# VentuSample audio-asset workbench contract v1.
+# Reaper owns preview/export policy; native DSP and pack serialization remain
+# in their existing VentuSample implementation boundaries.
+
+export make VENTU_ASSET_SCHEMA := "ventusample.asset-evidence.v1"
+export make VENTU_ASSET_FORMATS := ["s24le", "f32le"]
+export make VENTU_ASSET_SAMPLE_RATES := [48000, 96000]
+export make VENTU_ASSET_CHANNEL_COUNTS := [1, 2]
+export make VENTU_ASSET_MAX_BYTES := 17179869184
+
+export craft ventu_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft ventu_relative_path_valid(path) {
+    when not ventu_text_valid(path, 2048) { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") or
+         contains(path, ":") or contains(path, "\\") or
+         contains(path, "//") or contains(path, "..") {
+        yield false
+    }
+    each segment in split(path, "/") {
+        when segment == "" or segment == "." or segment == ".." {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft ventu_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in lower(digest) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Record: [schema, asset_id, pack_id, relative_path, file_bytes, sha256,
+#          source_revision, sample_rate, channels, frames, sample_format, io_context]
+export craft ventu_asset_record_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 12 { yield false }
+    when asset[0] != VENTU_ASSET_SCHEMA or
+         not ventu_text_valid(asset[1], 128) or
+         not ventu_text_valid(asset[2], 128) or
+         not ventu_relative_path_valid(asset[3]) or
+         kind(asset[4]) != "number" or asset[4] % 1 != 0 or
+         asset[4] < 1 or asset[4] > VENTU_ASSET_MAX_BYTES or
+         not ventu_digest_valid(asset[5]) or
+         not ventu_text_valid(asset[6], 128) or
+         not contains(VENTU_ASSET_SAMPLE_RATES, asset[7]) or
+         not contains(VENTU_ASSET_CHANNEL_COUNTS, asset[8]) or
+         kind(asset[9]) != "number" or asset[9] % 1 != 0 or asset[9] < 1 or
+         not contains(VENTU_ASSET_FORMATS, asset[10]) or
+         asset[11] != "offline_file" {
+        yield false
+    }
+    yield true
+}
+
+export craft ventu_same_content(left, right) {
+    when not ventu_asset_record_valid(left) or not ventu_asset_record_valid(right) {
+        yield false
+    }
+    yield left[4] == right[4] and left[5] == right[5]
+}
+
+# Export plan: [schema, plan_id, output_root, assets, user_confirmed, overwrite]
+export craft ventu_export_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 6 { yield false }
+    when plan[0] != "ventusample.export-plan.v1" or
+         not ventu_text_valid(plan[1], 128) or
+         not ventu_relative_path_valid(plan[2]) or
+         kind(plan[3]) != "list" or size(plan[3]) == 0 or
+         size(plan[3]) > 10000 or plan[4] != true or plan[5] != false {
+        yield false
+    }
+    each asset in plan[3] {
+        when not ventu_asset_record_valid(asset) { yield false }
+    }
+    yield true
+}
+
+export craft ventu_export_admission(plan, destination_scope, execution_context) {
+    when not ventu_export_plan_valid(plan) { yield "deny-invalid-or-unconfirmed-plan" }
+    when destination_scope != plan[2] { yield "deny-destination-scope" }
+    when execution_context != "offline_worker" { yield "deny-not-offline-worker" }
+    yield "admit-confirmed-no-overwrite-export"
+}
+
+export craft ventu_io_admission(operation, execution_context) {
+    when execution_context == "audio_callback" {
+        yield "deny-blocking-file-io-in-audio-callback"
+    }
+    when execution_context == "offline_worker" and
+         (operation == "inspect" or operation == "hash" or operation == "compare" or operation == "export") {
+        yield "admit-offline-file-operation"
+    }
+    yield "deny-unknown-operation-or-context"
+}

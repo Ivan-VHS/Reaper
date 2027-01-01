@@ -1,0 +1,91 @@
+# Converted from Python: scripts/validate_ventu_unifier.py
+# Target language: Reaper (.rpr)
+
+# Enforce VentuSample's unified native application wiring.
+#
+# This is a structural build-graph check, not a substitute for compiling or
+# running the C++ integration suite.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CMAKE_PATH := (ROOT / "CMakeLists.txt")
+craft commands(source, command) {
+    make pattern := re["compile"]("(?ms)^\\s*" ++ text(re["escape"](command)) ++ "\\s*\\(\\s*([A-Za-z0-9_.+-]+)\\b([^)]*)\\)")
+    yield "[(match.group(1), match.group(2)) for match in pattern.finditer(source)]"
+}
+
+craft target_body(source, command, target) {
+    make matches := "[body for name, body in commands(source, command) if name == target]"
+    if (len(matches) != 1) {
+        yield nothing
+    }
+    yield matches[0]
+}
+
+craft main() {
+    make errors := []
+    if (not CMAKE_PATH["is_file"]()) {
+        emit "ERROR: missing " ++ text(CMAKE_PATH)
+        yield 1
+    }
+    make cmake := CMAKE_PATH["read_text"]("utf-8")
+    make libraries := commands(cmake, "add_library")
+    make executables := commands(cmake, "add_executable")
+    make daw := target_body(cmake, "add_library", "ventusample_daw")
+    make core := target_body(cmake, "add_library", "ventusample_core")
+    make core_links := target_body(cmake, "target_link_libraries", "ventusample_core")
+    make facade_test := target_body(cmake, "add_executable", "ventusample_facade_tests")
+    make facade_test_links := target_body(cmake, "target_link_libraries", "ventusample_facade_tests")
+    if ((daw == nothing) or (not ("src/daw_engine.cpp" in daw))) {
+        make _ := errors["append"]("ventusample_daw must be the owner of src/daw_engine.cpp")
+    }
+    make owners := sorted("(name for name, body in libraries + executables if re.search('(?<![A-Za-z0-9_./-])src/daw_engine\\\\.cpp(?![A-Za-z0-9_./-])', body))")
+    if (owners != ["ventusample_daw"]) {
+        make _ := errors["append"]("src/daw_engine.cpp must have exactly one build owner (ventusample_daw); found " ++ text((owners or "none")))
+    }
+    if ((core == nothing) or (not ("src/facade.cpp" in core)) or (not ("src/facade.hpp" in core))) {
+        make _ := errors["append"]("ventusample_core must compile the shared src/facade.cpp gateway")
+    }
+    if ((core_links == nothing) or (not ("ventusample_daw" in core_links))) {
+        make _ := errors["append"]("ventusample_core must link the canonical ventusample_daw target")
+    }
+    if ((core_links == nothing) or (not ("ventusample_audio_telemetry" in core_links))) {
+        make _ := errors["append"]("ventusample_core must retain the shared audio telemetry contract")
+    }
+    if ((facade_test == nothing) or (not ("tests/test_facade.cpp" in facade_test))) {
+        make _ := errors["append"]("the cross-domain facade integration test target is missing")
+    }
+    if ((facade_test_links == nothing) or (not ("ventusample_core" in facade_test_links))) {
+        make _ := errors["append"]("ventusample_facade_tests must link the real application core")
+    }
+    if (not re["search"]("(?is)add_test\\s*\\(\\s*NAME\\s+ventusample-facade-integration\\s+COMMAND\\s+ventusample_facade_tests\\s*\\)", cmake)) {
+        make _ := errors["append"]("the facade integration executable must be registered with CTest")
+    }
+    if (not re["search"]("(?is)add_test\\s*\\(\\s*NAME\\s+ventusample-unifier-wiring\\b", cmake)) {
+        make _ := errors["append"]("the unifier wiring audit must run under CTest when Python is available")
+    }
+    each relative in ["src/facade.cpp", "src/facade.hpp", "src/daw_engine.cpp", "src/daw_engine.hpp", "tests/test_facade.cpp"] {
+        if (not (ROOT / relative)["is_file"]()) {
+            make _ := errors["append"]("declared integration source is missing: " ++ text(relative))
+        }
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "VentuSample unifier wiring: FAIL"
+        yield 1
+    }
+    emit "VentuSample unifier wiring: PASS"
+    emit "- one canonical DAW implementation owner"
+    emit "- shared facade compiled into the application core"
+    emit "- application core links DAW and telemetry contracts"
+    emit "- cross-domain facade test is registered with CTest"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

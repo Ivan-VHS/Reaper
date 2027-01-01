@@ -1,0 +1,23 @@
+# Kungen supervised-practice admission policy, Reaper v1.
+# This contract plans safe learning sessions; it does not prescribe techniques.
+
+export make KUNGEN_REAPER_SAFETY_SCHEMA := "kungen.supervised-practice-admission.v1"
+
+# Session: [supervision_required, supervisor_present, partner_consent,
+#           contact_level, home_session].
+export craft practice_session_valid(session) {
+    when kind(session) != "list" or size(session) != 5 { yield false }
+    when kind(session[0]) != "boolean" or kind(session[1]) != "boolean" or
+         kind(session[2]) != "boolean" or kind(session[4]) != "boolean" { yield false }
+    when not contains(["none", "light", "controlled", "contact"], session[3]) { yield false }
+    yield true
+}
+
+export craft practice_session_admission(session) {
+    when not practice_session_valid(session) { yield ["DENY", "invalid-session-record"] }
+    when session[0] and not session[1] { yield ["DENY", "supervision-required"] }
+    when session[3] != "none" and not session[2] { yield ["DENY", "partner-consent-required"] }
+    when session[3] != "none" and not session[1] { yield ["DENY", "partner-contact-requires-supervision"] }
+    when session[4] and session[3] != "none" { yield ["DENY", "home-contact-practice-not-permitted"] }
+    yield ["ACCEPT-PLAN", "learning-plan-only-no-technique-instructions"]
+}

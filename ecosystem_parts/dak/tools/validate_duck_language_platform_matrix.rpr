@@ -1,0 +1,138 @@
+# Converted from Python: tools/validate_duck_language_platform_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate the Duck subsystem language matrix; do not infer support from labels.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, sys
+# py-import: from pathlib import Path
+make LANGUAGES := ["Reaper", "Assembly", "C", "Rust", "C++", "Pytyliki", "Python", "TypeScript", "QML", "C#", "Lua", "GLSL", "Odin", "Dart", "Zig"]
+make ALIASES := {"C11": "C", "C17": "C", "C++17": "C++", "C++20": "C++"}
+make ZONES := ["boot", "kernel", "driver", "userspace", "desktop", "host-tooling"]
+make PROMOTIONS := {"architecture_mapping_only": set(), "source_present": ["source"], "build_verified": ["source", "build"], "adapter_conformant": ["source", "build", "tests"], "target_tested": ["source", "build", "tests"], "release_verified": ["source", "build", "tests"]}
+craft confined_file(root, value) {
+    make p := Path(value)
+    if ((not value) or p["is_absolute"]() or (".." in p["parts"])) {
+        # py-stmt: raise ValueError(f'unsafe evidence path: {value!r}')
+    }
+    make base := root["resolve"]()
+    make candidate := (base / p)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](base)
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'path escapes repository: {value!r}') from exc
+    if (not candidate["is_file"]()) {
+        # py-stmt: raise ValueError(f'evidence file does not exist: {value}')
+    }
+    yield candidate
+}
+
+craft validate(root) {
+    make errors := []
+    make path := (root / "catalogs/duck-language-platform.v1.json")
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield ["cannot read catalog: " ++ text(exc)]
+    if (data["get"]("schema") != "duck.language-platform-matrix.v1") {
+        make _ := errors["append"]("unexpected schema")
+    }
+    if ([data["get"]("operating_system"), data["get"]("desktop")] != ["Duck", "Mora"]) {
+        make _ := errors["append"]("product identity must remain Duck / Mora")
+    }
+    if (data["get"]("canonical_policy_language") != "Reaper") {
+        make _ := errors["append"]("Reaper must remain canonical policy language")
+    }
+    if (data["get"]("native_mechanism_owner") != "Pytyliki") {
+        make _ := errors["append"]("Pytyliki must remain native mechanism owner")
+    }
+    if (data["get"]("matrix_maturity") != "architecture_mapping_only") {
+        make _ := errors["append"]("catalog maturity cannot be promoted by mapping alone")
+    }
+    make names := "{x.get('name') for x in data.get('languages', []) if isinstance(x, dict)}"
+    if (names != LANGUAGES) {
+        make _ := errors["append"]("language inventory mismatch")
+    }
+    make rows := data["get"]("subsystems", [])
+    if (len(rows) != 44) {
+        make _ := errors["append"]("expected 44 mappings, got " ++ text(len(rows)))
+    }
+    make seen := set()
+    each _item in enumerate(rows) {
+        make pfx := "subsystems[" ++ text(i) ++ "]"
+        if (not isinstance(row, dict)) {
+            make _ := errors["append"](text(pfx) ++ " must be an object")
+            continue
+        }
+        make rid := row["get"]("id")
+        if ((not isinstance(rid, str)) or (not rid) or (rid in seen)) {
+            make _ := errors["append"](text(pfx) ++ " has missing/duplicate id")
+        }
+        make _ := seen["add"](rid)
+        if (not (row["get"]("execution_zone") in ZONES)) {
+            make _ := errors["append"](text(pfx) ++ " has unknown zone")
+        }
+        make values := [row["get"]("primary_language"), row["get"]("secondary_languages", [])]
+        if any("(ALIASES.get(x, x) not in LANGUAGES for x in values)") {
+            make _ := errors["append"](text(pfx) ++ " references unknown language")
+        }
+        make maturity := row["get"]("maturity")
+        make required := PROMOTIONS["get"](maturity)
+        if (required == nothing) {
+            make _ := errors["append"](text(pfx) ++ " has unknown maturity")
+            continue
+        }
+        make ev := row["get"]("evidence", {})
+        each kind in ["source", "build", "tests"] {
+            if (not isinstance(ev["get"](kind, []), list)) {
+                make _ := errors["append"](text(pfx) ++ " evidence " ++ text(kind) ++ " must be a list")
+            }
+        }
+        each kind in required {
+            make paths := ev["get"](kind, [])
+            if ((not isinstance(paths, list)) or (not paths)) {
+                make _ := errors["append"](text(pfx) ++ " promoted without " ++ text(kind) ++ " evidence")
+                continue
+            }
+            each item in paths {
+                # py-try
+                make _ := confined_file(root, item)
+                # py-except ValueError
+                make _ := errors["append"](text(pfx) ++ ": " ++ text(exc))
+            }
+        }
+    }
+    make policy := data["get"]("support_policy", {})
+    if (policy["get"]("default_mode") != "inspect_only") {
+        make _ := errors["append"]("default admission must be inspect_only")
+    }
+    if (policy["get"]("firmware_dynamic_execution") != false) {
+        make _ := errors["append"]("firmware dynamic execution must stay disabled")
+    }
+    if (policy["get"]("catalogue_entry_is_support_evidence") != false) {
+        make _ := errors["append"]("catalog entry is not support evidence")
+    }
+    if (policy["get"]("hardware_claim_requires_target_specific_boot_and_device_tests") != true) {
+        make _ := errors["append"]("hardware claim evidence gate missing")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--check", "store_true")
+    make args := parser["parse_args"]()
+    make errors := validate(args["root"]["resolve"]())
+    if errors {
+        each item in errors {
+            emit ("ERROR: " + item)
+        }
+        yield 1
+    }
+    emit "DUCK LANGUAGE PLATFORM MATRIX PASS (44 mappings; 15 languages; no support claims promoted)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,54 @@
+import "workstation_shell.rpr" as shell
+
+assert(shell["screen_valid"]("processors"), "processor inventory screen")
+assert(shell["screen_valid"]("qcs"), "QCS screen")
+assert(not shell["screen_valid"]("overclock"), "no hardware tuning screen")
+assert(shell["action_decision"]("benchmarks", "run-bounded", true, "user_session") == "dispatch-read-only-workstation-service", "benchmark routes through bounded host")
+assert(shell["action_decision"]("processors", "inspect", true, "kernel") == "deny-scope", "hardware inspection cannot claim kernel scope")
+assert(shell["hardware_mutation_decision"]("firmware.write") == "deny-read-only-boundary", "firmware writes are denied")
+assert(shell["hardware_mutation_decision"]("driver.install") == "deny-read-only-boundary", "driver installation is denied")
+make benchmark := [4, 30000, 5, 67108864, true]
+assert(shell["benchmark_profile_valid"](benchmark), "bounded benchmark profile")
+assert(shell["benchmark_admission"](benchmark, "normal", true) == "dispatch-bounded-native-benchmark", "approved benchmark routes to native core")
+assert(shell["benchmark_admission"](benchmark, "critical", true) == "deny-thermal-state", "critical thermal state denies benchmark")
+assert(shell["benchmark_admission"](benchmark, "normal", false) == "deny-user-approval", "benchmark requires user approval")
+assert(shell["processor_sample_valid"](["cpu0", 8, 4200, 32, 45, true]), "processor sample is bounded")
+assert(not shell["processor_sample_valid"](["cpu0", 513, 4200, 32, 45, true]), "processor thread count has a ceiling")
+assert(shell["source_review_decision"](false, false, true) == "admit-static-analysis-only", "static review admitted")
+assert(shell["source_review_decision"](true, false, true) == "deny-source-execution", "reviewed source is never executed")
+assert(shell["source_review_decision"](false, true, true) == "deny-source-mutation", "reviewed source is never mutated")
+assert(shell["telemetry_sample_valid"]([1000, 25, 40, 55, 800]), "telemetry sample")
+assert(not shell["telemetry_sample_valid"]([1000, 120, 40, 55, 800]), "telemetry percentage ceiling")
+assert(shell["evidence_snapshot_valid"](["trace-1", 1, 1024, 100, true]), "versioned evidence snapshot")
+assert(not shell["evidence_snapshot_valid"](["trace-2", 1, 1024, 100, false]), "snapshot must preserve integrity state")
+assert(shell["dsp_execution_decision"]("offline_worker", true, true) == "dispatch-native-local-buffer-engine", "DSP goes to owned local native buffer")
+assert(shell["dsp_execution_decision"]("audio_callback", true, true) == "deny-nonlocal-dsp-context", "UI shell cannot execute DSP in callback")
+assert(shell["report_disposition"](true, true, true) == "admit-evidence-report", "source-traceable report admitted")
+assert(shell["report_disposition"](false, true, true) == "deny-missing-provenance", "report requires provenance")
+
+# Agentic shell remains bounded, local and read-only.
+assert(shell["workstation_intent_decision"]("processors", "inspect", "hardware.inventory.read", true, true, false) == "dispatch-read-only-workstation-service", "read-only intent dispatches without mutation")
+assert(shell["workstation_intent_decision"]("benchmarks", "run-bounded", "benchmark.run.bounded", true, true, false) == "deny-user-approval", "benchmark intent requires approval")
+assert(shell["workstation_intent_decision"]("benchmarks", "run-bounded", "benchmark.run.bounded", true, true, true) == "dispatch-read-only-workstation-service", "approved bounded benchmark dispatches")
+assert(shell["workstation_intent_decision"]("processors", "inspect", "driver.install", true, true, true) == "deny-capability", "agent cannot obtain hardware mutation capability")
+make workstation_snapshot := ["pytyliki.workstation.snapshot.v1", "owner-1", 4, 1024, 1000, false, false]
+assert(shell["workstation_semantic_snapshot_valid"](workstation_snapshot), "bounded telemetry snapshot is valid")
+assert(shell["workstation_snapshot_restore_decision"](workstation_snapshot, "owner-1", true, true, true) == "restore-read-only-evidence-view", "snapshot restores evidence view only")
+assert(shell["workstation_snapshot_restore_decision"](workstation_snapshot, "owner-2", true, true, true) == "deny-owner-mismatch", "cross-owner restore denied")
+assert(shell["workstation_privacy_flow"]("telemetry", "remote-network", true, true, true) == "deny-external-transfer", "telemetry is not remotely exported by the shell")
+assert(shell["workstation_privacy_flow"]("telemetry", "local-report", true, true, true) == "allow-declared-local-evidence-flow", "approved local report flow is allowed")
+
+emit "PYTYLIKI_REAPER_WORKSTATION_SHELL:PASS"
+
+
+# SaaS Common v1 policy adapters for local processor evidence only.
+assert(shell["saas_evidence_metadata_valid"]({trace_id:"trace-1", revision:"v1"}, ["trace_id", "revision"]), "trace metadata validates")
+assert(not shell["saas_evidence_metadata_valid"]({trace_id:""}, ["trace_id"]), "empty trace metadata is rejected")
+assert(shell["saas_evidence_label"]("<processor>&snapshot") == "&lt;processor&gt;&amp;snapshot", "evidence label is safe for display")
+make evidence_page := shell["saas_evidence_page"]([{id:"a"}, {id:"b", archived:true}, {id:"c"}], 1, 1)
+assert(evidence_page.total == 2 and evidence_page.items[0].id == "a", "evidence listing uses shared bounded pagination")
+make public_snapshot := shell["saas_public_evidence"]({trace_id:"trace-1", cpu:"cpu0", secret:"hidden"}, ["trace_id", "cpu"])
+assert(has_key(public_snapshot, "trace_id") and not has_key(public_snapshot, "secret"), "evidence projection is allowlist-only")
+assert(shell["saas_benchmark_budget"](3, 5), "bounded local benchmark budget is accepted")
+assert(not shell["saas_benchmark_budget"](6, 5), "local benchmark budget rejects overrun")
+emit "PYTYLIKI_SAAS_COMMON_V1:PASS"

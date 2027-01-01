@@ -1,0 +1,1062 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/settings-center.js
+# Target language: Reaper (.rpr)
+
+make SETTINGS_STORAGE_KEY := "dak.settings-center.v1"
+make SETTINGS_SCHEMA := "dak.settings-center.v1"
+make SETTINGS_PROFILE_SCHEMA := "dak.settings-center.profile.v1"
+make SETTINGS_MAX_BYTES := 256 * 1024
+
+make SETTINGS_DOMAINS := Object.freeze([
+  # js: {
+    # js: id: "system",
+    # js: title: "Система и производительность",
+    # js: description: "Архитектура, процессы, память, службы и диагностика.",
+    # js: icon: "◈",
+    # js: settings: [
+      # js: { id: "system.mode", title: "Режим работы", description: "Назначение текущего профиля устройства.", type: "select", options: ["Десктоп / workstation", "Сервер / службы", "Киоск / выделенный узел", "Энергосберегающий терминал"], default: "Десктоп / workstation", scope: "system", impact: "Меняет желаемый набор системных служб только при наличии native policy service.", keywords: "режим устройство сервер киоск" },
+      # js: { id: "system.sessionRestore", title: "Восстановление сессии", description: "Выбор поведения после следующего входа.", type: "select", options: ["Восстанавливать окна", "Чистый старт"], default: "Восстанавливать окна", scope: "user", impact: "Влияет на приватность и время входа." },
+      # js: { id: "system.crashAction", title: "Действие при критической ошибке", description: "Желаемая реакция на panic или зависание драйвера.", type: "select", options: ["Сохранить журнал и остановиться", "Сохранить дамп и перезапустить", "Мягкий перезапуск подсистемы"], default: "Сохранить журнал и остановиться", scope: "system", impact: "Требует kernel crash handler и проверенного recovery path." },
+      # js: { id: "system.foregroundWeight", title: "Приоритет интерактивных задач", description: "Доля планирования, которую профиль предпочитает переднему плану.", type: "range", min: 0, max: 100, step: 5, unit: "%", default: 70, scope: "system", impact: "Может ухудшать пропускную способность фоновых задач.", keywords: "scheduler планировщик потоки cpu" },
+      # js: { id: "system.realtime", title: "Низкая задержка для мультимедиа", description: "Предпочитать стабильную задержку активным аудио-, видео- и игровым задачам.", type: "toggle", default: false, scope: "system", impact: "Не задаёт realtime-priority без native scheduler и capability broker.", keywords: "audio realtime latency джиттер" },
+      # js: { id: "system.swapMode", title: "Управление виртуальной памятью", description: "Желаемый режим swap / zram.", type: "select", options: ["Автоматически", "Фиксированный размер", "Сжатие памяти", "Отключено"], default: "Автоматически", scope: "system", impact: "Отключение swap может привести к завершению процессов при нехватке RAM." },
+      # js: { id: "system.swapMax", title: "Максимальный размер swap", description: "Целевой верхний предел для будущего системного провайдера.", type: "range", min: 0, max: 128, step: 1, unit: "GiB", default: 16, scope: "system", impact: "Фактическое выделение места на диске не выполняется.", keywords: "swap zram подкачка" },
+      # js: { id: "system.backgroundLimit", title: "Фоновая активность приложений", description: "Желаемый лимит фоновой активности.", type: "range", min: 0, max: 100, step: 5, unit: "%", default: 80, scope: "system", impact: "Агрессивное ограничение может задерживать синхронизацию и уведомления." },
+      # js: { id: "system.logLevel", title: "Уровень системных журналов", description: "Уровень подробности для системного журнала.", type: "select", options: ["Ошибки", "Предупреждения", "Информация", "Отладка"], default: "Информация", scope: "system", impact: "Отладочные журналы занимают больше места и могут содержать чувствительные сведения." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "power",
+    # js: title: "Питание и терморежим",
+    # js: description: "Профили энергии, батарея, сон, зарядка и охлаждение.",
+    # js: icon: "ϟ",
+    # js: settings: [
+      # js: { id: "power.profile", title: "Профиль питания", description: "Режим оболочки и желаемый системный профиль.", type: "select", options: ["saver", "balanced", "performance"], labels: ["Экономия энергии", "Сбалансированный", "Максимальная производительность"], default: "balanced", scope: "system", impact: "В Mora меняет только профиль оболочки; частоты CPU/GPU не регулируются.", applyKey: "powerProfile", maturity: "shell" },
+      # js: { id: "power.saverThreshold", title: "Порог энергосбережения", description: "Желаемый уровень автоматического перехода в экономичный режим.", type: "range", min: 5, max: 50, step: 5, unit: "%", default: 20, scope: "system", impact: "Без батарейного сервиса автоматическое переключение не выполняется." },
+      # js: { id: "power.chargeLimit", title: "Ограничение заряда батареи", description: "Целевой предел заряда для продления ресурса аккумулятора.", type: "range", min: 50, max: 100, step: 5, unit: "%", default: 80, scope: "system", impact: "Не изменяет контроллер зарядки или прошивку." },
+      # js: { id: "power.screenBattery", title: "Выключать экран от батареи", description: "Тайм-аут бездействия экрана при работе от батареи.", type: "range", min: 1, max: 60, step: 1, unit: "мин", default: 5, scope: "system", impact: "Требует native display power service." },
+      # js: { id: "power.screenAC", title: "Выключать экран от сети", description: "Тайм-аут экрана при подключённом питании.", type: "range", min: 1, max: 120, step: 1, unit: "мин", default: 15, scope: "system", impact: "Требует native display power service." },
+      # js: { id: "power.sleepBattery", title: "Переход в сон от батареи", description: "Желаемый тайм-аут сна от батареи.", type: "range", min: 1, max: 180, step: 1, unit: "мин", default: 20, scope: "system", impact: "Требует power manager и проверенного восстановления." },
+      # js: { id: "power.thermal", title: "Профиль охлаждения", description: "Предпочтение по шуму и производительности.", type: "select", options: ["Тихий", "Сбалансированный", "Производительность"], default: "Сбалансированный", scope: "system", impact: "Не управляет вентиляторами, PL1/PL2 или TDP." },
+      # js: { id: "power.wakeOnLan", title: "Пробуждение по сети", description: "Разрешать пробуждение устройства сетевым событием.", type: "toggle", default: false, scope: "system", impact: "Нужны поддержка NIC, firmware и привилегированный сервис." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "display",
+    # js: title: "Дисплеи и графика",
+    # js: description: "Мониторы, разрешение, частота, масштаб, цвет и композитор.",
+    # js: icon: "▣",
+    # js: settings: [
+      # js: { id: "display.primary", title: "Основной дисплей", description: "Выбранный дисплей для будущего display provider.", type: "select", options: ["Автоматически", "Дисплей 1", "Дисплей 2"], default: "Автоматически", scope: "system", impact: "Топология мониторов ещё не подключена к браузерной Mora." },
+      # js: { id: "display.resolution", title: "Разрешение", description: "Желаемое разрешение активного дисплея.", type: "select", options: ["Автоматически", "1280 × 720", "1920 × 1080", "2560 × 1440", "3840 × 2160"], default: "Автоматически", scope: "system", impact: "Не меняет display mode. Применение требует безопасного preview и auto-rollback." },
+      # js: { id: "display.refreshRate", title: "Частота обновления", description: "Целевая частота обновления дисплея.", type: "select", options: ["Автоматически", "60 Hz", "75 Hz", "120 Hz", "144 Hz", "165 Hz", "240 Hz"], default: "Автоматически", scope: "system", impact: "VRR и режимы дисплея требуют native compositor/display service." },
+      # js: { id: "display.scale", title: "Масштаб интерфейса", description: "Целевой масштаб пользовательского интерфейса.", type: "range", min: 75, max: 200, step: 5, unit: "%", default: 100, scope: "user", impact: "Глобальное DPI-масштабирование не включено в браузерной оболочке.", keywords: "DPI масштаб разрешение текста" },
+      # js: { id: "display.orientation", title: "Ориентация", description: "Целевая ориентация экрана.", type: "select", options: ["Альбомная", "Книжная", "Альбомная перевёрнутая", "Книжная перевёрнутая"], default: "Альбомная", scope: "system", impact: "Требует display provider." },
+      # js: { id: "display.hdr", title: "HDR", description: "Предпочитать HDR на совместимом дисплее.", type: "toggle", default: false, scope: "system", impact: "HDR не включается без проверки возможностей дисплея и безопасного отката." },
+      # js: { id: "display.vrr", title: "Переменная частота обновления", description: "Предпочитать VRR / Adaptive-Sync.", type: "toggle", default: false, scope: "system", impact: "Требует GPU и compositor integration.", keywords: "freesync gsync adaptive sync" },
+      # js: { id: "display.nightLight", title: "Ночной свет", description: "Предпочитать более тёплую цветовую температуру вечером.", type: "toggle", default: false, scope: "user", impact: "Реальная смена ICC / gamma требует цветового сервиса." },
+      # js: { id: "display.nightTemp", title: "Цветовая температура ночного света", description: "Целевая температура цветовой коррекции.", type: "range", min: 2500, max: 6500, step: 100, unit: "K", default: 4200, scope: "user", impact: "Применяется только после подключения color management." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "sound",
+    # js: title: "Звук, мультимедиа и камеры",
+    # js: description: "Входы/выходы, форматы, маршрутизация и захват.",
+    # js: icon: "♫",
+    # js: settings: [
+      # js: { id: "sound.output", title: "Устройство вывода", description: "Предпочитаемое устройство воспроизведения.", type: "select", options: ["По умолчанию", "Динамики", "Наушники", "HDMI / DisplayPort"], default: "По умолчанию", scope: "system", impact: "Выбор устройства не меняет системный аудиомаршрут без native audio service." },
+      # js: { id: "sound.input", title: "Устройство ввода", description: "Предпочитаемый микрофон.", type: "select", options: ["По умолчанию", "Встроенный микрофон", "USB-микрофон"], default: "По умолчанию", scope: "system", impact: "Маршрутизация микрофона не подключена." },
+      # js: { id: "sound.sampleRate", title: "Частота дискретизации", description: "Целевой системный аудиоформат.", type: "select", options: ["44100 Hz", "48000 Hz", "96000 Hz", "192000 Hz"], default: "48000 Hz", scope: "system", impact: "Настройка audio server / exclusive mode отсутствует." },
+      # js: { id: "sound.bitDepth", title: "Разрядность", description: "Целевая разрядность аудиопотока.", type: "select", options: ["16-bit", "24-bit", "32-bit"], default: "24-bit", scope: "system", impact: "Профиль не гарантирует bit-perfect вывод." },
+      # js: { id: "sound.masterVolume", title: "Основная громкость", description: "Желаемый уровень громкости.", type: "range", min: 0, max: 100, step: 1, unit: "%", default: 72, scope: "user", impact: "Не меняет громкость host audio device." },
+      # js: { id: "sound.inputGain", title: "Усиление микрофона", description: "Желаемый уровень усиления входа.", type: "range", min: 0, max: 100, step: 1, unit: "%", default: 50, scope: "user", impact: "AGC/AEC и физический gain не управляются." },
+      # js: { id: "sound.spatial", title: "Пространственный звук", description: "Предпочитать доступный пространственный аудиорежим.", type: "toggle", default: false, scope: "user", impact: "Требуются совместимый backend и лицензированный codec where applicable." },
+      # js: { id: "sound.cameraMode", title: "Режим камеры", description: "Предпочитаемое разрешение видеозахвата.", type: "select", options: ["Автоматически", "1280 × 720 · 30 fps", "1920 × 1080 · 30 fps", "1920 × 1080 · 60 fps"], default: "Автоматически", scope: "user", impact: "Перечень камер и их настройки пока не читаются." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "input",
+    # js: title: "Ввод и периферия",
+    # js: description: "Клавиатура, раскладки, указатель, сенсорный ввод и шины.",
+    # js: icon: "⌨",
+    # js: settings: [
+      # js: { id: "input.keyboardLayout", title: "Основная раскладка", description: "Предпочитаемая раскладка ввода.", type: "select", options: ["Українська", "Русская", "English (US)", "Автоматически"], default: "Українська", scope: "user", impact: "Не меняет системный input method." },
+      # js: { id: "input.switchShortcut", title: "Переключение раскладки", description: "Предпочитаемое сочетание клавиш.", type: "select", options: ["Alt + Shift", "Ctrl + Shift", "Win + Space"], default: "Win + Space", scope: "user", impact: "Глобальные горячие клавиши не перехватываются оболочкой." },
+      # js: { id: "input.repeatDelay", title: "Задержка повтора клавиш", description: "Интервал до начала автоповтора.", type: "range", min: 150, max: 1000, step: 50, unit: "мс", default: 500, scope: "user", impact: "Требует системного input provider." },
+      # js: { id: "input.repeatRate", title: "Скорость повтора клавиш", description: "Количество повторов в секунду.", type: "range", min: 2, max: 40, step: 1, unit: "симв./с", default: 25, scope: "user", impact: "Требует системного input provider." },
+      # js: { id: "input.pointerSpeed", title: "Скорость указателя", description: "Предпочитаемая скорость мыши.", type: "range", min: 1, max: 20, step: 1, unit: "ур.", default: 10, scope: "user", impact: "Браузерная оболочка не меняет скорость host pointer." },
+      # js: { id: "input.naturalScroll", title: "Естественная прокрутка", description: "Предпочитать обратное направление прокрутки.", type: "toggle", default: false, scope: "user", impact: "Значение хранится в профиле; глобальный input driver не подключён." },
+      # js: { id: "input.touchpadGestures", title: "Жесты тачпада", description: "Предпочитать много-пальцевые жесты.", type: "toggle", default: true, scope: "user", impact: "Системный обработчик жестов не подключён." },
+      # js: { id: "input.bluetoothVisibility", title: "Видимость Bluetooth", description: "Предпочитаемое состояние обнаружения устройства.", type: "select", options: ["Скрыто", "Видимо 2 минуты", "Всегда видимо"], default: "Скрыто", scope: "system", impact: "Не включает радио и не выполняет pairing." },
+      # js: { id: "input.removableAction", title: "Действие при подключении носителя", description: "Что предложить при появлении внешнего накопителя.", type: "select", options: ["Спрашивать", "Открывать файловый менеджер", "Ничего не делать"], default: "Спрашивать", scope: "user", impact: "Автозапуск внешних программ запрещён." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "network",
+    # js: title: "Сеть и удалённый доступ",
+    # js: description: "Wi-Fi, Ethernet, DNS, proxy, VPN, firewall и SSH.",
+    # js: icon: "⌁",
+    # js: settings: [
+      # js: { id: "network.wifiAuto", title: "Автоподключение Wi-Fi", description: "Предпочитать автоматическое подключение к сохранённой сети.", type: "toggle", default: true, scope: "user", impact: "Радиосеть и список сохранённых сетей не доступны оболочке." },
+      # js: { id: "network.wifiBand", title: "Предпочитаемый диапазон Wi-Fi", description: "Предпочтение при выборе точки доступа.", type: "select", options: ["Автоматически", "2.4 GHz", "5 GHz", "6 GHz"], default: "Автоматически", scope: "system", impact: "Радиоадаптер не перенастраивается." },
+      # js: { id: "network.ipv4Mode", title: "IPv4", description: "Желаемый способ получения IPv4.", type: "select", options: ["DHCP", "Статический"], default: "DHCP", scope: "system", impact: "IP configuration не изменяется." },
+      # js: { id: "network.dnsMode", title: "DNS", description: "Выбрать автоматический или указанный resolver.", type: "select", options: ["Автоматически", "Пользовательский"], default: "Автоматически", scope: "system", impact: "Resolver host OS остаётся неизменным." },
+      # js: { id: "network.dnsPrimary", title: "Основной DNS", description: "IP-адрес основного DNS resolver.", type: "text", maxLength: 64, default: "", scope: "system", impact: "Значение валидируется как текст профиля; сетевой стек не перенастраивается.", keywords: "DNS resolver 1.1.1.1" },
+      # js: { id: "network.dnsSecondary", title: "Резервный DNS", description: "IP-адрес резервного DNS resolver.", type: "text", maxLength: 64, default: "", scope: "system", impact: "Значение валидируется как текст профиля; сетевой стек не перенастраивается." },
+      # js: { id: "network.doh", title: "Шифрованный DNS (DoH)", description: "HTTPS URL DNS-over-HTTPS resolver.", type: "text", maxLength: 512, default: "", scope: "system", impact: "Для применения понадобится доверенный network service.", keywords: "DoH https DNS" },
+      # js: { id: "network.proxy", title: "Прокси-сервер", description: "URL HTTP(S) или SOCKS proxy.", type: "text", maxLength: 512, default: "", scope: "user", impact: "Браузер не перенаправляет системный трафик." },
+      # js: { id: "network.vpnAutoconnect", title: "Автоподключение VPN", description: "Желаемая политика VPN для недоверенных сетей.", type: "toggle", default: false, scope: "system", impact: "VPN tunnels and kill switch are not provisioned." },
+      # js: { id: "network.firewall", title: "Сетевой брандмауэр", description: "Желаемое состояние системного firewall.", type: "toggle", default: true, scope: "system", impact: "Не меняет host firewall; проверяйте состояние средствами host OS." },
+      # js: { id: "network.ssh", title: "SSH-сервер", description: "Желаемое состояние удалённого доступа SSH.", type: "toggle", default: false, scope: "system", impact: "Не открывает порт и не запускает демон." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "storage",
+    # js: title: "Хранилище и резервные копии",
+    # js: description: "Диски, файловые системы, очистка, шифрование и snapshots.",
+    # js: icon: "▤",
+    # js: settings: [
+      # js: { id: "storage.cleanup", title: "Автоматическая очистка", description: "Периодичность удаления безопасных временных данных.", type: "select", options: ["Выключено", "Раз в неделю", "Раз в месяц"], default: "Выключено", scope: "user", impact: "Автоматическая очистка файлов не подключена." },
+      # js: { id: "storage.trashLimit", title: "Лимит корзины", description: "Предпочитаемый максимальный размер корзины.", type: "range", min: 1, max: 100, step: 1, unit: "GiB", default: 10, scope: "user", impact: "Не удаляет и не перемещает файлы." },
+      # js: { id: "storage.indexing", title: "Индексация файлов", description: "Желаемое поведение поиска содержимого.", type: "select", options: ["По запросу", "Индексировать выбранные папки", "Отключено"], default: "По запросу", scope: "user", impact: "Фоновый индексатор не подключён." },
+      # js: { id: "storage.compression", title: "Сжатие файлов", description: "Предпочитать сжатие поддерживаемых каталогов.", type: "toggle", default: false, scope: "system", impact: "Не изменяет атрибуты файловой системы." },
+      # js: { id: "storage.encryption", title: "Шифрование томов", description: "Желаемое состояние шифрования нового тома.", type: "select", options: ["Не менять", "Требовать шифрование", "Не требовать"], default: "Не менять", scope: "system", impact: "Ключи, TPM и шифрование диска не создаются и не меняются." },
+      # js: { id: "storage.backupSchedule", title: "Резервное копирование", description: "Желаемая частота резервного копирования.", type: "select", options: ["Вручную", "Ежедневно", "Еженедельно"], default: "Вручную", scope: "user", impact: "Backup scheduler and destination are not connected." },
+      # js: { id: "storage.snapshotRetention", title: "Хранение снимков", description: "Желаемое число версий для будущего snapshot service.", type: "range", min: 1, max: 100, step: 1, unit: "шт.", default: 10, scope: "user", impact: "Не создаёт файловые или блочные snapshots." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "accounts",
+    # js: title: "Учётные записи и профили",
+    # js: description: "Пользователи, вход, блокировка и рабочие пространства.",
+    # js: icon: "◎",
+    # js: settings: [
+      # js: { id: "accounts.role", title: "Роль текущей учётной записи", description: "Ожидаемая роль для будущего account manager.", type: "select", options: ["Стандартный пользователь", "Администратор", "Гость", "Киоск"], default: "Стандартный пользователь", scope: "system", impact: "Не меняет реальные права host OS." },
+      # js: { id: "accounts.autoLogin", title: "Автоматический вход", description: "Предпочитать вход без ручного подтверждения.", type: "toggle", default: false, scope: "system", impact: "Нужны account service, защищённое хранилище и явное подтверждение риска." },
+      # js: { id: "accounts.lockTimeout", title: "Автоматическая блокировка", description: "Тайм-аут бездействия до блокировки сессии.", type: "range", min: 1, max: 120, step: 1, unit: "мин", default: 15, scope: "user", impact: "Экран блокировки и аутентификация DAK ещё не подключены." },
+      # js: { id: "accounts.lockOnSleep", title: "Запрашивать вход после сна", description: "Требовать повторную аутентификацию после пробуждения.", type: "toggle", default: true, scope: "user", impact: "Требует native session manager." },
+      # js: { id: "accounts.workspace", title: "Рабочее пространство по умолчанию", description: "Профиль, который Mora будет открывать первым.", type: "select", options: ["Работа", "Разработка", "Аудио", "Игры", "Дорога", "Презентация"], default: "Работа", scope: "profile", impact: "Изменяет только предпочтение профиля Mora." },
+      # js: { id: "accounts.sync", title: "Синхронизация категорий настроек", description: "Предпочтение для будущей синхронизации между устройствами.", type: "select", options: ["Не синхронизировать", "Тема и языки", "Все пользовательские настройки"], default: "Не синхронизировать", scope: "user", impact: "Облачная синхронизация и учётная запись не подключены." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "security",
+    # js: title: "Безопасность и идентификация",
+    # js: description: "Аутентификация, защита процессов, целостность и сертификаты.",
+    # js: icon: "◇",
+    # js: settings: [
+      # js: { id: "security.auth", title: "Способ входа", description: "Предпочитаемый механизм аутентификации.", type: "select", options: ["Пароль", "PIN", "Аппаратный ключ", "Биометрия"], default: "Пароль", scope: "system", impact: "Не создаёт credentials и не активирует биометрию." },
+      # js: { id: "security.lockoutAttempts", title: "Попытки входа до блокировки", description: "Желаемый порог неудачных попыток.", type: "range", min: 3, max: 20, step: 1, unit: "попыток", default: 5, scope: "system", impact: "Не блокирует реальные аккаунты." },
+      # js: { id: "security.realtimeProtection", title: "Защита в реальном времени", description: "Предпочитаемое состояние защитного сканирования.", type: "toggle", default: true, scope: "system", impact: "Существующий Beelzebub AV не становится kernel EDR автоматически." },
+      # js: { id: "security.scanSchedule", title: "Периодичность проверки", description: "Желаемый график локальной проверки файлов.", type: "select", options: ["Вручную", "Ежедневно", "Еженедельно"], default: "Еженедельно", scope: "user", impact: "Фоновый планировщик сканирования не включён." },
+      # js: { id: "security.appControl", title: "Контроль запуска приложений", description: "Предпочитать запуск только проверенных программ.", type: "select", options: ["Спрашивать", "Только доверенные", "Не ограничивать"], default: "Спрашивать", scope: "system", impact: "Не является enforced application control." },
+      # js: { id: "security.memoryIntegrity", title: "Целостность памяти ядра", description: "Желаемое состояние защиты kernel memory.", type: "toggle", default: true, scope: "system", impact: "Не включает HVCI, DEP или NX в host OS." },
+      # js: { id: "security.firewallAudit", title: "Журналирование сетевых блокировок", description: "Предпочитать аудит отброшенных сетевых пакетов.", type: "toggle", default: true, scope: "system", impact: "Не меняет firewall audit policy." },
+      # js: { id: "security.certificates", title: "Хранилище сертификатов", description: "Политика доверия новых системных сертификатов.", type: "select", options: ["Только системное доверие", "Системное + пользовательское"], default: "Только системное доверие", scope: "user", impact: "Запись сертификатов и ключей не выполняется." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "privacy",
+    # js: title: "Приватность и разрешения",
+    # js: description: "Доступ приложений к устройствам, данным и фоновой активности.",
+    # js: icon: "◉",
+    # js: settings: [
+      # js: { id: "privacy.camera", title: "Доступ к камере", description: "Разрешение камеры внутри профиля Mora.", type: "toggle", default: false, scope: "user", impact: "Не заменяет системный индикатор и разрешение ОС.", applyKey: "permission:camera", maturity: "shell" },
+      # js: { id: "privacy.microphone", title: "Доступ к микрофону", description: "Разрешение микрофона внутри профиля Mora.", type: "toggle", default: false, scope: "user", impact: "Не отключает микрофон аппаратно.", applyKey: "permission:microphone", maturity: "shell" },
+      # js: { id: "privacy.location", title: "Доступ к геолокации", description: "Разрешение геолокации для будущих приложений Mora.", type: "toggle", default: false, scope: "user", impact: "Не включает GPS и не запрашивает точное местоположение." , applyKey: "permission:location", maturity: "shell" },
+      # js: { id: "privacy.files", title: "Доступ к файлам", description: "Разрешение файлового доступа внутри профиля.", type: "toggle", default: false, scope: "user", impact: "Не выдаёт приложению права на весь диск.", applyKey: "permission:files", maturity: "shell" },
+      # js: { id: "privacy.network", title: "Сетевой доступ приложений", description: "Предпочтение сетевого доступа внутри профиля.", type: "toggle", default: false, scope: "user", impact: "Браузерная оболочка не может создать сетевой firewall rule.", applyKey: "permission:network", maturity: "shell" },
+      # js: { id: "privacy.clipboard", title: "Доступ к буферу обмена", description: "Разрешение функций буфера обмена внутри профиля.", type: "toggle", default: false, scope: "user", impact: "Не меняет системные clipboard permissions.", applyKey: "permission:clipboard", maturity: "shell" },
+      # js: { id: "privacy.telemetry", title: "Диагностические данные", description: "Предпочитаемый уровень диагностики DAK.", type: "select", options: ["Минимальный", "Расширенный", "Отключено"], default: "Минимальный", scope: "user", impact: "Не является глобальным управлением телеметрией host OS." },
+      # js: { id: "privacy.advertisingId", title: "Рекламный идентификатор", description: "Разрешать рекламную персонализацию в будущих сервисах.", type: "toggle", default: false, scope: "user", impact: "Mora не использует рекламный идентификатор." },
+      # js: { id: "privacy.background", title: "Фоновая активность приложений", description: "Разрешение длительной фоновой работы приложений в профиле.", type: "toggle", default: false, scope: "user", impact: "Не является системным process capability enforcement." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "personalization",
+    # js: title: "Персонализация и уведомления",
+    # js: description: "Внешний вид, окна, панели, звук событий и фокусировка.",
+    # js: icon: "✦",
+    # js: settings: [
+      # js: { id: "personalization.theme", title: "Палитра DAK", description: "Единая палитра оболочки: чёрный, белый и жёлтый.", type: "select", options: ["DAK · чёрный / белый / жёлтый"], default: "DAK · чёрный / белый / жёлтый", scope: "policy", impact: "Палитра зафиксирована дизайн-контрактом и не редактируется.", readOnly: true },
+      # js: { id: "personalization.locale", title: "Язык интерфейса Mora", description: "Русский или упрощённый китайский интерфейс.", type: "select", options: ["ru-RU", "zh-CN"], labels: ["Русский", "简体中文"], default: "ru-RU", scope: "user", impact: "Меняет локализацию оболочки Mora.", applyKey: "locale", maturity: "shell" },
+      # js: { id: "personalization.density", title: "Плотность интерфейса", description: "Комфортное или компактное расположение элементов.", type: "select", options: ["comfortable", "compact"], labels: ["Комфортная", "Компактная"], default: "comfortable", scope: "user", impact: "Влияет на плотность оболочки.", applyKey: "density", maturity: "shell" },
+      # js: { id: "personalization.focusMode", title: "Режим фокуса", description: "Приглушить второстепенные элементы рабочего стола.", type: "toggle", default: false, scope: "user", impact: "Применяется к текущей оболочке Mora.", applyKey: "focusMode", maturity: "shell" },
+      # js: { id: "personalization.reducedMotion", title: "Уменьшение движения", description: "Уменьшить декоративную анимацию оболочки.", type: "toggle", default: false, scope: "user", impact: "Применяется в Mora; системные анимации host OS не меняются.", applyKey: "reducedMotion", maturity: "shell" },
+      # js: { id: "personalization.reducedTransparency", title: "Уменьшение прозрачности", description: "Предпочитать плотные поверхности без фонового размытия.", type: "toggle", default: false, scope: "user", impact: "Применяется к материалам оболочки Mora.", applyKey: "reducedTransparency", maturity: "shell" },
+      # js: { id: "personalization.notifications", title: "Уведомления", description: "Желаемое поведение системных уведомлений.", type: "select", options: ["Все уведомления", "Только важные", "Выключено"], default: "Все уведомления", scope: "user", impact: "Notification daemon host OS не управляется." },
+      # js: { id: "personalization.quietSchedule", title: "Режим «Не беспокоить»", description: "Планировать тишину в указанный период.", type: "select", options: ["Выключено", "22:00–08:00", "23:00–07:00", "По расписанию профиля"], default: "Выключено", scope: "user", impact: "Фоновый планировщик уведомлений не подключён." },
+      # js: { id: "personalization.windowMotion", title: "Анимации окон", description: "Предпочитаемая скорость переходов.", type: "select", options: ["Без анимации", "Быстро", "Стандартно"], default: "Стандартно", scope: "user", impact: "Управляет только будущей настройкой Mora; системный compositor не меняется." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "accessibility",
+    # js: title: "Специальные возможности",
+    # js: description: "Зрение, слух, моторика, речь и когнитивная поддержка.",
+    # js: icon: "◌",
+    # js: settings: [
+      # js: { id: "accessibility.textScale", title: "Размер текста", description: "Предпочитаемый масштаб текстовых элементов.", type: "range", min: 80, max: 200, step: 5, unit: "%", default: 100, scope: "user", impact: "Глобальный text scaling потребует полного accessibility theme pass." },
+      # js: { id: "accessibility.highContrast", title: "Высокая контрастность", description: "Предпочитать усиленное разделение контента и фона.", type: "toggle", default: false, scope: "user", impact: "Нужны проверка контрастности и согласованная тема." },
+      # js: { id: "accessibility.colorFilter", title: "Цветовой фильтр", description: "Предпочитаемый фильтр восприятия цвета.", type: "select", options: ["Выключено", "Оттенки серого", "Инверсия", "Красно-зелёный", "Сине-жёлтый"], default: "Выключено", scope: "user", impact: "Не применяется к системному compositor output." },
+      # js: { id: "accessibility.screenReader", title: "Экранный диктор", description: "Предпочитаемый режим чтения интерфейса.", type: "toggle", default: false, scope: "user", impact: "Полноценный screen reader bridge ещё не реализован." },
+      # js: { id: "accessibility.captions", title: "Субтитры в реальном времени", description: "Предпочитать live captions для медиа.", type: "toggle", default: false, scope: "user", impact: "Speech recognition и системный audio capture не подключены." },
+      # js: { id: "accessibility.monoAudio", title: "Моно-звук", description: "Сводить левый и правый каналы в один.", type: "toggle", default: false, scope: "user", impact: "Нужен системный аудиомикшер." },
+      # js: { id: "accessibility.stickyKeys", title: "Залипание клавиш", description: "Разрешать последовательное нажатие модификаторов.", type: "toggle", default: false, scope: "user", impact: "Требуется глобальный input service." },
+      # js: { id: "accessibility.reduceFlashing", title: "Уменьшить мигание и резкие эффекты", description: "Предпочитать спокойные переходы и отсутствие вспышек.", type: "toggle", default: true, scope: "user", impact: "Не фильтрует внешнее видео или системный output." }
+    # js: ]
+  # js: },
+  # js: {
+    # js: id: "applications",
+    # js: title: "Приложения, обновления и язык",
+    # js: description: "Установленные приложения, ассоциации, автозапуск, языки и восстановление.",
+    # js: icon: "▦",
+    # js: settings: [
+      # js: { id: "applications.updateChannel", title: "Канал обновлений DAK", description: "Предпочитаемый канал получения обновлений.", type: "select", options: ["Стабильный", "Предварительный", "Корпоративный"], default: "Стабильный", scope: "system", impact: "Updater не загружает и не устанавливает пакеты." },
+      # js: { id: "applications.autoUpdate", title: "Автоматическая установка обновлений", description: "Предпочтение автоматического обновления ОС.", type: "toggle", default: false, scope: "system", impact: "Нужны подписанный updater, слот восстановления и система approvals." },
+      # js: { id: "applications.activeHours", title: "Активные часы", description: "Не перезагружать во время выбранного диапазона.", type: "text", maxLength: 32, default: "09:00–21:00", scope: "user", impact: "Системное расписание обновлений не меняется." },
+      # js: { id: "applications.defaultBrowser", title: "Браузер по умолчанию", description: "Предпочитаемое приложение для HTTP(S).", type: "select", options: ["Po", "Другой браузер host OS"], default: "Po", scope: "user", impact: "File/protocol associations host OS не переназначаются." },
+      # js: { id: "applications.startupDelay", title: "Задержка автозапуска", description: "Желаемая задержка после входа.", type: "range", min: 0, max: 120, step: 5, unit: "с", default: 10, scope: "user", impact: "Mora не меняет системные startup tasks." },
+      # js: { id: "applications.interfaceLanguage", title: "Языки интерфейса", description: "Предпочитаемые языки пользовательской среды.", type: "select", options: ["Русский", "Українська", "English", "简体中文"], default: "Українська", scope: "user", impact: "Mora поддерживает ru-RU и zh-CN для текущего shell; другие языки требуют локализации." },
+      # js: { id: "applications.dateFormat", title: "Формат даты", description: "Желаемый формат отображения дат.", type: "select", options: ["DD.MM.YYYY", "YYYY-MM-DD", "MM/DD/YYYY"], default: "DD.MM.YYYY", scope: "user", impact: "Настройка относится к профилю, а не к системным часам." },
+      # js: { id: "applications.timeFormat", title: "Формат времени", description: "12- или 24-часовое отображение.", type: "select", options: ["24 часа", "12 часов"], default: "24 часа", scope: "user", impact: "Не меняет системное время и NTP." },
+      # js: { id: "applications.timezone", title: "Часовой пояс", description: "IANA timezone для будущих системных сервисов.", type: "text", maxLength: 64, default: "Europe/Kyiv", scope: "system", impact: "Host timezone и системные часы не изменяются." },
+      # js: { id: "applications.recovery", title: "Точки восстановления", description: "Желаемая политика хранения точек восстановления ОС.", type: "select", options: ["Перед обновлением", "Еженедельно", "Вручную"], default: "Перед обновлением", scope: "system", impact: "Не создаёт snapshot системного раздела." }
+    # js: ]
+  }
+# js: ]);
+
+make PROFILE_PRESETS := Object.freeze([
+  # js: { id: "home", title: "Дом" },
+  # js: { id: "work", title: "Работа" },
+  # js: { id: "development", title: "Разработка" },
+  # js: { id: "audio", title: "Аудио" },
+  # js: { id: "games", title: "Игры" },
+  # js: { id: "travel", title: "Дорога" },
+  # js: { id: "presentation", title: "Презентация" }
+# js: ]);
+make SCOPE_LABELS := Object.freeze({
+  # js: policy: "Политика",
+  # js: system: "Система / оборудование",
+  # js: user: "Пользователь / сессия",
+  # js: profile: "Приложение / профиль"
+# js: });
+make SCOPE_PRIORITY := Object.freeze({ policy: 0, system: 1, user: 2, profile: 3 })
+make MAX_PROFILES := 12
+make MAX_SNAPSHOTS := 20
+make MAX_EVENTS := 100
+make instances := new WeakMap()
+make SETTINGS := SETTINGS_DOMAINS.flatMap((domain) => domain.settings.map((item) => ({
+  # js: ...item,
+  # js: domainId: domain.id,
+  # js: domainTitle: domain.title,
+  # js: maturity: item.maturity || (item.scope === "policy" ? "policy" : "profile")
+# js: })));
+make SETTINGS_BY_ID := new Map(SETTINGS.map((item) => [item.id, item]))
+
+craft clone(value) {
+  yield JSON.parse(JSON.stringify(value))
+}
+
+craft storageTarget(storage) {
+  # js: if (storage) return storage;
+  # js: try { return globalThis.localStorage || null; } catch { return null; }
+}
+
+craft isPlainObject(value) {
+  # js: if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  make proto := Object.getPrototypeOf(value)
+  yield proto === Object.prototype || proto === nothing
+}
+
+craft validIpAddress(value) {
+  make parts := value.split(".")
+  # js: if (parts.length === 4 && parts.every((part) => /^\d{1,3}$/u.test(part))) {
+    yield parts.every((part) => Number(part) >= 0 && Number(part) <= 255 &&
+      # js: (part === "0" || !part.startsWith("0")));
+  }
+  # js: if (!value.includes(":") || !/^[0-9a-f:]+$/iu.test(value) ||
+      # js: (value.match(/::/gu) || []).length > 1) return false;
+  make compressed := value.includes("::")
+  make groups := value.split(":").filter(Boolean)
+  yield compressed ? groups.length < 8 && groups.every((group) => group.length <= 4)
+    # js: : groups.length === 8 && groups.every((group) => group.length <= 4);
+}
+
+craft migratePortableValue(id, value) {
+  # js: if (id === "power.profile") {
+    yield ({
+      # js: "Экономия энергии": "saver",
+      # js: "Сбалансированный": "balanced",
+      # js: "Максимальная производительность": "performance"
+    # js: })[value] || value;
+  }
+  # js: if (id === "personalization.locale") {
+    yield ({ "Русский": "ru-RU", "简体中文": "zh-CN" })[value] || value
+  }
+  # js: if (id === "personalization.density") {
+    yield ({ "Комфортная": "comfortable", "Компактная": "compact" })[value] || value
+  }
+  yield value
+}
+
+craft validSettingValue(setting, value) {
+  # js: if (setting.readOnly) return value === setting.default;
+  # js: if (setting.type === "toggle") return typeof value === "boolean";
+  # js: if (setting.type === "range") {
+    yield Number.isInteger(value) && value >= setting.min && value <= setting.max &&
+      # js: (value - setting.min) % setting.step === 0;
+  }
+  # js: if (setting.type === "select") return setting.options.includes(value);
+  # js: if (setting.type === "text") {
+    # js: if (typeof value !== "string" || value.length > (setting.maxLength || 512) ||
+        # js: /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.test(value)) return false;
+    # js: if (setting.id === "network.dnsPrimary" || setting.id === "network.dnsSecondary") {
+      yield value === "" || validIpAddress(value)
+    }
+    # js: if (setting.id === "network.doh") {
+      # js: if (!value) return true;
+      # js: try { return new URL(value).protocol === "https:"; } catch { return false; }
+    }
+    # js: if (setting.id === "network.proxy") {
+      # js: if (!value) return true;
+      # js: try { return ["http:", "https:", "socks5:"].includes(new URL(value).protocol); } catch { return false; }
+    }
+    # js: if (setting.id === "applications.activeHours") {
+      yield /^(?:[01]\d|2[0-3]):[0-5]\d[–-](?:[01]\d|2[0-3]):[0-5]\d$/u.test(value)
+    }
+    # js: if (setting.id === "applications.timezone") {
+      # js: try { new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0); return true; }
+      # js: catch { return false; }
+    }
+    yield true
+  }
+  yield false
+}
+
+craft defaultValues() {
+  yield Object.fromEntries(SETTINGS.map((setting) => [setting.id, clone(setting.default)]))
+}
+
+craft createDefaultSettingsDocument() {
+  make defaults := defaultValues()
+  make profiles := {}
+  # js: for (const profile of PROFILE_PRESETS) profiles[profile.id] = clone(defaults);
+
+  # js: Object.assign(profiles.development, {
+    # js: "power.profile": "performance",
+    # js: "system.foregroundWeight": 85,
+    # js: "system.logLevel": "Отладка",
+    # js: "applications.startupDelay": 5
+  # js: });
+  # js: Object.assign(profiles.audio, {
+    # js: "power.profile": "performance",
+    # js: "system.realtime": true,
+    # js: "system.foregroundWeight": 90,
+    # js: "system.backgroundLimit": 30,
+    # js: "sound.sampleRate": "96000 Hz",
+    # js: "sound.bitDepth": "24-bit"
+  # js: });
+  # js: Object.assign(profiles.games, {
+    # js: "power.profile": "performance",
+    # js: "power.thermal": "Производительность",
+    # js: "system.foregroundWeight": 90,
+    # js: "system.backgroundLimit": 35,
+    # js: "personalization.windowMotion": "Быстро"
+  # js: });
+  # js: Object.assign(profiles.travel, {
+    # js: "power.profile": "saver",
+    # js: "power.saverThreshold": 30,
+    # js: "power.chargeLimit": 80,
+    # js: "power.screenBattery": 3,
+    # js: "power.sleepBattery": 10,
+    # js: "network.vpnAutoconnect": true
+  # js: });
+  # js: Object.assign(profiles.presentation, {
+    # js: "personalization.focusMode": true,
+    # js: "personalization.reducedMotion": true,
+    # js: "personalization.notifications": "Только важные",
+    # js: "personalization.quietSchedule": "По расписанию профиля",
+    # js: "accounts.workspace": "Презентация"
+  # js: });
+  yield {
+    # js: schema: SETTINGS_SCHEMA,
+    # js: version: 1,
+    # js: activeProfile: "work",
+    # js: profiles,
+    # js: snapshots: [],
+    # js: events: []
+  }
+}
+
+craft validateSettingsDocument(value) {
+  # js: if (!isPlainObject(value) || value.schema !== SETTINGS_SCHEMA || value.version !== 1 ||
+      # js: typeof value.activeProfile !== "string" || !isPlainObject(value.profiles) ||
+      # js: !Object.hasOwn(value.profiles, value.activeProfile) ||
+      # js: Object.keys(value.profiles).length < 1 || Object.keys(value.profiles).length > MAX_PROFILES ||
+      # js: !Array.isArray(value.snapshots) || value.snapshots.length > MAX_SNAPSHOTS ||
+      # js: !Array.isArray(value.events) || value.events.length > MAX_EVENTS) return false;
+
+  # js: for (const [profileId, values] of Object.entries(value.profiles)) {
+    # js: if (!/^[a-z0-9][a-z0-9_-]{0,31}$/u.test(profileId) || !isPlainObject(values)) return false;
+    make keys := Object.keys(values)
+    # js: if (keys.length !== SETTINGS.length || keys.some((key) => !SETTINGS_BY_ID.has(key))) return false;
+    # js: for (const setting of SETTINGS) {
+      # js: if (!validSettingValue(setting, values[setting.id])) return false;
+    }
+  }
+
+  # js: for (const snapshot of value.snapshots) {
+    # js: if (!isPlainObject(snapshot) || typeof snapshot.id !== "string" ||
+        # js: typeof snapshot.profileId !== "string" || typeof snapshot.createdAt !== "string" ||
+        # js: !isPlainObject(snapshot.values)) return false;
+    # js: if (Object.keys(snapshot.values).some((key) => !SETTINGS_BY_ID.has(key))) return false;
+    # js: for (const [key, item] of Object.entries(snapshot.values)) {
+      # js: if (!validSettingValue(SETTINGS_BY_ID.get(key), item)) return false;
+    }
+  }
+  # js: for (const event of value.events) {
+    # js: if (!isPlainObject(event) || typeof event.action !== "string" ||
+        # js: typeof event.profileId !== "string" || typeof event.createdAt !== "string") return false;
+  }
+  yield true
+}
+
+craft normalizeSettingsDocument(value) {
+  make defaults := createDefaultSettingsDocument()
+  # js: if (!isPlainObject(value) || value.schema !== SETTINGS_SCHEMA || value.version !== 1 ||
+      # js: !isPlainObject(value.profiles)) return defaults;
+
+  make profiles := {}
+  # js: for (const [profileId, values] of Object.entries(value.profiles).slice(0, MAX_PROFILES)) {
+    # js: if (!/^[a-z0-9][a-z0-9_-]{0,31}$/u.test(profileId) || !isPlainObject(values)) continue;
+    make normalized := defaultValues()
+    # js: for (const setting of SETTINGS) {
+      # js: if (Object.hasOwn(values, setting.id) && validSettingValue(setting, values[setting.id])) {
+        # js: normalized[setting.id] = clone(values[setting.id]);
+      }
+    }
+    # js: profiles[profileId] = normalized;
+  }
+  # js: if (!Object.keys(profiles).length) return defaults;
+  make activeProfile := Object.hasOwn(profiles, value.activeProfile) ? value.activeProfile : Object.keys(profiles)[0]
+  make document := {
+    # js: schema: SETTINGS_SCHEMA,
+    # js: version: 1,
+    # js: activeProfile,
+    # js: profiles,
+    # js: snapshots: Array.isArray(value.snapshots) ? value.snapshots.slice(-MAX_SNAPSHOTS).filter((item) =>
+      # js: isPlainObject(item) && typeof item.id === "string" && isPlainObject(item.values)
+    # js: ).map((item) => ({
+      # js: id: item.id.slice(0, 64),
+      # js: profileId: String(item.profileId || activeProfile).slice(0, 32),
+      # js: createdAt: String(item.createdAt || "").slice(0, 40),
+      # js: values: Object.fromEntries(Object.entries(item.values).filter(([key, itemValue]) =>
+        # js: SETTINGS_BY_ID.has(key) && validSettingValue(SETTINGS_BY_ID.get(key), itemValue)
+      # js: ).map(([key, itemValue]) => [key, clone(itemValue)]))
+    # js: })) : [],
+    # js: events: Array.isArray(value.events) ? value.events.slice(-MAX_EVENTS).filter((item) =>
+      # js: isPlainObject(item) && typeof item.action === "string"
+    # js: ).map((item) => ({
+      # js: action: item.action.slice(0, 48),
+      # js: profileId: String(item.profileId || activeProfile).slice(0, 32),
+      # js: createdAt: String(item.createdAt || "").slice(0, 40)
+    # js: })) : []
+  }
+  yield document
+}
+
+craft searchSettings(query, domainId) {
+  make needle := String(query || "").trim().toLocaleLowerCase("ru-RU")
+  yield SETTINGS.filter((setting) => (!domainId || setting.domainId === domainId) &&
+    # js: (!needle || [
+      # js: setting.id, setting.title, setting.description, setting.domainTitle,
+      # js: setting.scope, SCOPE_LABELS[setting.scope], setting.unit || "",
+      # js: setting.impact || "", setting.keywords || ""
+    # js: ].join(" ").toLocaleLowerCase("ru-RU").includes(needle)));
+}
+
+craft resolveSettingsScopes(candidates) {
+  # js: if (!Array.isArray(candidates) || candidates.length > 4) return null;
+  make seen := new Set()
+  # js: for (const candidate of candidates) {
+    # js: if (!isPlainObject(candidate) || !Object.hasOwn(SCOPE_PRIORITY, candidate.scope) || seen.has(candidate.scope)) return null;
+    # js: seen.add(candidate.scope);
+    # js: if (candidate.present === true && candidate.valid !== true) return null;
+  }
+  make available := candidates.filter((candidate) => candidate.present === true)
+  # js: available.sort((left, right) => SCOPE_PRIORITY[left.scope] - SCOPE_PRIORITY[right.scope]);
+  yield available.length ? available[0] : nothing
+}
+
+craft createSettingsCenterStore(storage) {
+  make target := storageTarget(storage)
+
+  craft load() {
+    # js: if (!target) return createDefaultSettingsDocument();
+    # js: try {
+      make raw := target.getItem(SETTINGS_STORAGE_KEY)
+      # js: if (!raw || raw.length > SETTINGS_MAX_BYTES) return createDefaultSettingsDocument();
+      make parsed := JSON.parse(raw)
+      yield validateSettingsDocument(parsed) ? clone(parsed) : normalizeSettingsDocument(parsed)
+    # js: } catch {
+      yield createDefaultSettingsDocument()
+    }
+  }
+
+  craft save(value) {
+    # js: if (!target) return false;
+    # js: if (!validateSettingsDocument(value)) return false;
+    make raw := JSON.stringify(value)
+    # js: if (new TextEncoder().encode(raw).byteLength > SETTINGS_MAX_BYTES) return false;
+    # js: try {
+      # js: target.setItem(SETTINGS_STORAGE_KEY, raw);
+      yield true
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft importDocument(text) {
+    # js: if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > SETTINGS_MAX_BYTES) {
+      # js: throw new RangeError("Файл настроек превышает предел 256 KiB.");
+    }
+    # js: let parsed;
+    # js: try { parsed = JSON.parse(text); } catch { throw new TypeError("Файл не является корректным JSON."); }
+
+    # js: let nextDocument;
+    # js: if (validateSettingsDocument(parsed)) {
+      # js: nextDocument = clone(parsed);
+    # js: } else if (isPlainObject(parsed) && parsed.schema === SETTINGS_PROFILE_SCHEMA &&
+        # js: parsed.version === 1 && typeof parsed.profile === "string" &&
+        # js: /^[a-z0-9][a-z0-9_-]{0,31}$/u.test(parsed.profile) && isPlainObject(parsed.values)) {
+      # js: nextDocument = load();
+      # js: if (!Object.hasOwn(nextDocument.profiles, parsed.profile)) {
+        # js: if (Object.keys(nextDocument.profiles).length >= MAX_PROFILES) {
+          # js: throw new RangeError("Достигнут лимит профилей настроек.");
+        }
+        # js: nextDocument.profiles[parsed.profile] = defaultValues();
+      }
+      make target := nextDocument.profiles[parsed.profile]
+      # js: for (const [id, rawValue] of Object.entries(parsed.values)) {
+        make setting := SETTINGS_BY_ID.get(id)
+        # js: if (!setting) continue;
+        make value := migratePortableValue(id, rawValue)
+        # js: if (!validSettingValue(setting, value)) {
+          # js: throw new TypeError("Значение " + id + " не прошло проверку.");
+        }
+        # js: target[id] = clone(value);
+      }
+      # js: nextDocument.activeProfile = parsed.profile;
+    # js: } else {
+      # js: throw new TypeError("Версия, профиль или значения настроек не прошли проверку.");
+    }
+
+    # js: if (!validateSettingsDocument(nextDocument)) throw new TypeError("Импортированный профиль не прошёл проверку.");
+    # js: if (!save(nextDocument)) throw new Error("Не удалось сохранить импортированный профиль.");
+    yield clone(nextDocument)
+  }
+
+  yield Object.freeze({ load, save, importDocument })
+}
+
+craft escapeHtml(value) {
+  yield String(value).replace(/[&<>"']/gu, (character) => ({
+    # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  # js: })[character]);
+}
+
+craft settingValueMarkup(setting, value, draft) {
+  make id := escapeHtml(setting.id)
+  make label := escapeHtml(setting.title)
+  make disabled := setting.readOnly ? " disabled" : ""
+  # js: if (setting.type === "toggle") {
+    yield '<label class="settings-toggle"><span>' + label + '</span><input type="checkbox" data-setting-id="' + id + '"' +
+      # js: (value ? " checked" : "") + disabled + '><i aria-hidden="true"></i></label>';
+  }
+  # js: if (setting.type === "select") {
+    yield '<label class="settings-field"><span>' + label + '</span><select data-setting-id="' + id + '"' + disabled + '>' +
+      # js: setting.options.map((option, index) => {
+        make selected := option === value ? " selected" : ""
+        make title := setting.labels ? setting.labels[index] : option
+        yield '<option value="' + escapeHtml(option) + '"' + selected + '>' + escapeHtml(title) + '</option>'
+      # js: }).join("") + '</select></label>';
+  }
+  # js: if (setting.type === "range") {
+    yield '<label class="settings-field"><span class="settings-range-head"><span>' + label +
+      # js: '</span><output data-value-for="' + id + '">' + escapeHtml(value) + " " + escapeHtml(setting.unit || "") +
+      # js: '</output></span><input type="range" data-setting-id="' + id + '" min="' + setting.min +
+      # js: '" max="' + setting.max + '" step="' + setting.step + '" value="' + value + '"' + disabled + '></label>';
+  }
+  yield '<label class="settings-field"><span>' + label + '</span><input type="text" data-setting-id="' +
+    # js: id + '" maxlength="' + (setting.maxLength || 512) + '" value="' + escapeHtml(value) + '"' + disabled + '></label>';
+}
+
+craft statusLabel(setting) {
+  # js: if (setting.readOnly) return "Задано политикой";
+  # js: if (setting.maturity === "shell") return "Работает в Mora";
+  # js: if (setting.scope === "system") return "Нужен native service";
+  yield "Сохраняется в профиле"
+}
+
+craft settingCard(setting, value) {
+  make source := setting.readOnly ? "Источник: системная политика" :
+    # js: JSON.stringify(value) === JSON.stringify(setting.default) ? "Источник: значение по умолчанию" : "Источник: профиль пользователя";
+  yield '<article class="settings-item" data-settings-item="' + escapeHtml(setting.id) + '">' +
+    # js: '<div class="settings-item-head"><div><h3>' + escapeHtml(setting.title) + '</h3><p>' +
+    # js: escapeHtml(setting.description) + '</p></div><span class="settings-status" data-status="' +
+    # js: escapeHtml(setting.maturity) + '">' + escapeHtml(statusLabel(setting)) + '</span></div>' +
+    # js: '<div class="settings-control">' + settingValueMarkup(setting, value) + '</div>' +
+    # js: '<div class="settings-meta"><span>' + escapeHtml(SCOPE_LABELS[setting.scope]) +
+    # js: '</span><span>' + escapeHtml(source) + '</span><span>' + escapeHtml(setting.impact || "Локальное значение профиля.") + '</span></div></article>';
+}
+
+craft settingsWarnings(values) {
+  make warnings := []
+  # js: if (values["power.profile"] === "performance" && values["power.thermal"] === "Тихий") {
+    # js: warnings.push("Профиль максимальной производительности конфликтует с тихим охлаждением. Реальное управление вентиляторами пока не подключено.");
+  }
+  # js: if (values["display.hdr"] === true && values["accessibility.highContrast"] === true) {
+    # js: warnings.push("HDR и высококонтрастная схема могут конфликтовать по гамме и цветопередаче; проверьте результат после подключения display service.");
+  }
+  # js: if (values["network.dnsMode"] === "Пользовательский" &&
+      # js: !values["network.dnsPrimary"] && !values["network.dnsSecondary"]) {
+    # js: warnings.push("Выбран пользовательский DNS, но адреса resolver не заполнены.");
+  }
+  # js: if (values["network.doh"] && values["network.dnsMode"] !== "Пользовательский") {
+    # js: warnings.push("DoH URL указан, но выбран автоматический DNS. В текущем профиле этот адрес не будет считаться активным resolver.");
+  }
+  # js: if (values["system.swapMode"] === "Отключено" && values["system.swapMax"] > 0) {
+    # js: warnings.push("Swap отключён, но задан его ненулевой размер. Значение размера будет проигнорировано до согласования режима.");
+  }
+  yield warnings
+}
+
+craft renderSettingsMarkup(state) {
+  make selected := SETTINGS_DOMAINS.find((domain) => domain.id === state.domainId) || SETTINGS_DOMAINS[0]
+  make profile := state.document.profiles[state.document.activeProfile]
+  make activePreset := PROFILE_PRESETS.find((profileItem) => profileItem.id === state.document.activeProfile)
+  make profileOptions := Object.entries(state.document.profiles).map(([id]) => {
+    make preset := PROFILE_PRESETS.find((item) => item.id === id)
+    make title := preset ? preset.title : id
+    yield '<option value="' + escapeHtml(id) + '"' + (id === state.document.activeProfile ? " selected" : "") +
+      # js: '>' + escapeHtml(title) + '</option>';
+  # js: }).join("");
+  make dirty := JSON.stringify(profile) !== JSON.stringify(state.savedValues)
+  make query := state.query.trim()
+  make filtered := searchSettings(query, query ? nothing : selected.id)
+  make results := filtered.map((setting) => settingCard(setting, state.draft[setting.id])).join("")
+  make warnings := settingsWarnings(state.draft)
+  make warningMarkup := warnings.length
+    # js: ? '<div class="settings-dependencies" role="status"><strong>Зависимости и конфликты</strong>' +
+      # js: warnings.map((warning) => '<p>' + escapeHtml(warning) + '</p>').join("") + '</div>'
+    # js: : "";
+  make nav := SETTINGS_DOMAINS.map((domain) => {
+    make count := domain.settings.filter((setting) => !query || searchSettings(query).some((match) => match.id === setting.id)).length
+    yield '<button type="button" class="settings-nav-item' + (domain.id === state.domainId && !query ? " active" : "") +
+      # js: '" data-settings-domain="' + domain.id + '" aria-pressed="' + String(domain.id === state.domainId && !query) +
+      # js: '"><span class="settings-nav-icon">' + escapeHtml(domain.icon) + '</span><span>' +
+      # js: escapeHtml(domain.title) + '</span><small>' + count + '</small></button>';
+  # js: }).join("");
+  make title := query ? "Результаты поиска" : selected.title
+  make description := query ? "Найдено параметров: " + filtered.length : selected.description
+  yield '<section class="settings-center" aria-label="Центр настроек DAK">' +
+    # js: '<div class="settings-center-head"><div><p class="window-kicker">DAK SETTINGS · 13 ДОМЕНОВ</p>' +
+    # js: '<h2 class="window-heading">Настройки системы</h2><p class="settings-intro">Единая конфигурация оболочки, пользовательских профилей и системных намерений.</p></div>' +
+    # js: '<div class="settings-profile"><label for="settings-profile-select">Активный профиль</label><select id="settings-profile-select" data-settings-profile>' +
+    # js: profileOptions + '</select><span>' + (activePreset ? "Профиль DAK" : "Пользовательский профиль") + '</span></div></div>' +
+    # js: '<label class="settings-search"><span aria-hidden="true">⌕</span><input type="search" data-settings-search placeholder="Поиск: DNS, DPI, сон, микрофон, шрифты…" value="' +
+    # js: escapeHtml(state.query) + '" aria-label="Поиск параметров настроек"></label>' +
+    # js: '<div class="settings-scope-legend"><span><i data-scope="policy"></i>Политика</span><span><i data-scope="system"></i>Система</span>' +
+    # js: '<span><i data-scope="user"></i>Пользователь</span><span><i data-scope="profile"></i>Профиль</span></div>' +
+    # js: '<div class="settings-layout"><nav class="settings-navigation" aria-label="Разделы настроек">' + nav + '</nav>' +
+    # js: '<div class="settings-content"><div class="settings-content-head"><div><h3>' + escapeHtml(title) +
+    # js: '</h3><p>' + escapeHtml(description) + '</p></div><span class="settings-count">' + filtered.length + ' / ' +
+    # js: SETTINGS.length + '</span></div>' + warningMarkup + '<div class="settings-items">' + (results ||
+    # js: '<div class="settings-empty">По этому запросу ничего не найдено.</div>') + '</div>' +
+    # js: '<div class="settings-footer"><p data-settings-feedback aria-live="polite">' +
+    # js: (dirty ? "Есть несохранённые изменения." : "Все изменения сохранены в текущем профиле.") + '</p>' +
+    # js: '<div class="settings-actions"><button type="button" class="subtle-button" data-settings-action="cancel"' +
+    # js: (dirty ? "" : " disabled") + '>Отменить</button><button type="button" class="subtle-button" data-settings-action="reset">Сбросить раздел</button>' +
+    # js: '<button type="button" class="action-button" data-settings-action="apply"' + (dirty ? "" : " disabled") +
+    # js: '>Применить</button></div></div>' +
+    # js: '<div class="settings-utility"><button type="button" class="subtle-button" data-settings-action="reset-all">Заводские значения</button>' +
+    # js: '<button type="button" class="subtle-button" data-settings-action="export">Экспорт JSON</button>' +
+    # js: '<button type="button" class="subtle-button" data-settings-action="import">Импорт JSON</button>' +
+    # js: '<button type="button" class="subtle-button" data-settings-action="history">История (' + state.document.snapshots.length + ')</button>' +
+    # js: '<input type="file" data-settings-import accept="application/json,.json" hidden></div>' +
+    # js: '<div class="settings-history" data-settings-history hidden></div>' +
+    # js: '<p class="settings-boundary">Профиль сохраняет намерения и пользовательские параметры. Значения уровня системы/оборудования не изменяют ядро, драйверы, прошивку, host OS, сетевые интерфейсы или питание без отдельного native provider и разрешения.</p>' +
+    # js: '</div></div></section>';
+}
+
+craft initializeSettingsCenter(appWindow, options) {
+  # js: if (!appWindow || !appWindow.querySelector) return null;
+  make owner := appWindow.querySelector(".window-body")
+  # js: if (!owner) return null;
+  make store := createSettingsCenterStore(options.storage)
+  make document := store.load()
+  make active := document.profiles[document.activeProfile]
+  make applied := typeof options.getApplied === "function" ? options.getApplied() : {}
+  # js: for (const setting of SETTINGS) {
+    # js: if (setting.applyKey && Object.hasOwn(applied, setting.applyKey) &&
+        # js: validSettingValue(setting, applied[setting.applyKey])) {
+      # js: active[setting.id] = clone(applied[setting.applyKey]);
+    }
+  }
+  # js: store.save(document);
+
+  make state := {
+    # js: document,
+    # js: domainId: "system",
+    # js: query: "",
+    # js: draft: clone(active),
+    # js: savedValues: clone(active)
+  }
+
+  craft refresh() {
+    make oldScroll := owner.querySelector(".settings-items")?.scrollTop || 0
+    # js: owner.innerHTML = renderSettingsMarkup(state);
+    make items := owner.querySelector(".settings-items")
+    # js: if (items) items.scrollTop = oldScroll;
+  }
+
+  craft feedback(message, error) {
+    make element := owner.querySelector("[data-settings-feedback]")
+    # js: if (element) {
+      # js: element.textContent = message;
+      # js: element.dataset.state = error ? "error" : "success";
+    }
+  }
+
+  craft updateDirtyActions() {
+    make dirty := JSON.stringify(state.draft) !== JSON.stringify(state.savedValues)
+    make applyButton := owner.querySelector('[data-settings-action="apply"]')
+    make cancelButton := owner.querySelector('[data-settings-action="cancel"]')
+    # js: if (applyButton) applyButton.disabled = !dirty;
+    # js: if (cancelButton) cancelButton.disabled = !dirty;
+  }
+
+  craft record(action) {
+    # js: state.document.events.push({
+      # js: action,
+      # js: profileId: state.document.activeProfile,
+      # js: createdAt: new Date().toISOString()
+    # js: });
+    # js: state.document.events = state.document.events.slice(-MAX_EVENTS);
+  }
+
+  craft currentProfile() {
+    yield state.document.profiles[state.document.activeProfile]
+  }
+
+  craft validateDraft() {
+    make errors := []
+    # js: for (const setting of SETTINGS) {
+      make value := state.draft[setting.id]
+      # js: if (!validSettingValue(setting, value)) errors.push(setting.title);
+      # js: if (setting.readOnly && value !== setting.default) errors.push(setting.title + " (политика)");
+    }
+    yield errors
+  }
+
+  craft applyDraft() {
+    make errors := validateDraft()
+    # js: if (errors.length) {
+      # js: feedback("Проверьте параметры: " + errors.slice(0, 4).join(", "), true);
+      yield false
+    }
+    make changed := {}
+    # js: for (const setting of SETTINGS) {
+      # js: if (JSON.stringify(state.draft[setting.id]) !== JSON.stringify(state.savedValues[setting.id])) {
+        # js: changed[setting.id] = clone(state.draft[setting.id]);
+      }
+    }
+    # js: if (!Object.keys(changed).length) return true;
+
+    make before := clone(currentProfile())
+    make snapshot := {
+      # js: id: "settings-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+      # js: profileId: state.document.activeProfile,
+      # js: createdAt: new Date().toISOString(),
+      # js: values: before
+    }
+    # js: state.document.snapshots.push(snapshot);
+    # js: state.document.snapshots = state.document.snapshots.slice(-MAX_SNAPSHOTS);
+    # js: Object.assign(currentProfile(), clone(state.draft));
+    # js: record("profile.apply");
+    # js: if (!store.save(state.document)) {
+      # js: state.document.profiles[state.document.activeProfile] = before;
+      # js: state.document.snapshots = state.document.snapshots.filter((item) => item.id !== snapshot.id);
+      # js: state.document.events = state.document.events.slice(0, -1);
+      # js: feedback("Не удалось сохранить настройки: хранилище недоступно или заполнено.", true);
+      yield false
+    }
+
+    make shellChanges := {}
+    # js: for (const setting of SETTINGS) {
+      # js: if (!Object.hasOwn(changed, setting.id) || !setting.applyKey) continue;
+      # js: shellChanges[setting.applyKey] = clone(changed[setting.id]);
+    }
+    # js: try {
+      # js: if (typeof options.onApply === "function" && Object.keys(shellChanges).length) {
+        # js: await options.onApply(shellChanges, changed);
+      }
+    # js: } catch (error) {
+      # js: state.document.profiles[state.document.activeProfile] = before;
+      # js: state.document.snapshots = state.document.snapshots.filter((item) => item.id !== snapshot.id);
+      # js: record("profile.apply-failed");
+      # js: store.save(state.document);
+      # js: state.draft = clone(before);
+      # js: state.savedValues = clone(before);
+      # js: refresh();
+      # js: feedback(error && error.message ? error.message : "Применение настроек оболочки не удалось.", true);
+      yield false
+    }
+
+    # js: state.savedValues = clone(state.draft);
+    # js: refresh();
+    # js: feedback("Изменения сохранены. Системные параметры без провайдера остались значениями профиля.");
+    yield true
+  }
+
+  craft setDraftValue(id, rawValue) {
+    make setting := SETTINGS_BY_ID.get(id)
+    # js: if (!setting || setting.readOnly) return false;
+    vary value := rawValue
+    # js: if (setting.type === "toggle") value = rawValue === true;
+    # js: if (setting.type === "range") value = Number(rawValue);
+    # js: if (!validSettingValue(setting, value)) return false;
+    # js: state.draft[id] = value;
+    yield true
+  }
+
+  craft exportDocument() {
+    make data := JSON.stringify(state.document, nothing, 2)
+    make blob := new Blob([data], { type: "application/json" })
+    make url := URL.createObjectURL(blob)
+    make link := globalThis.document.createElement("a")
+    # js: link.href = url;
+    # js: link.download = "dak-settings-" + state.document.activeProfile + ".json";
+    # js: link.click();
+    # js: URL.revokeObjectURL(url);
+    # js: feedback("Экспортирован профиль " + state.document.activeProfile + ".");
+  }
+
+  craft importFile(file) {
+    # js: if (!file) return;
+    # js: if (file.size > SETTINGS_MAX_BYTES) {
+      # js: feedback("Файл превышает лимит 256 KiB.", true);
+      yield nothing
+    }
+    # js: try {
+      make imported := store.importDocument(await file.text())
+      # js: state.document = imported;
+      # js: state.draft = clone(currentProfile());
+      # js: state.savedValues = clone(currentProfile());
+      # js: record("profile.import");
+      # js: store.save(state.document);
+      make shellValues := {}
+      # js: for (const setting of SETTINGS) {
+        # js: if (setting.applyKey) shellValues[setting.applyKey] = clone(currentProfile()[setting.id]);
+      }
+      # js: if (typeof options.onApply === "function" && Object.keys(shellValues).length) {
+        # js: await options.onApply(shellValues, currentProfile());
+      }
+      # js: refresh();
+      # js: feedback("Профиль импортирован, проверен и применён к поддерживаемым параметрам Mora. Остальные значения сохранены как профиль.");
+    # js: } catch (error) {
+      # js: feedback(error && error.message ? error.message : "Импорт отклонён.", true);
+    }
+  }
+
+  craft showHistory() {
+    make panel := owner.querySelector("[data-settings-history]")
+    # js: if (!panel) return;
+    make snapshots := state.document.snapshots.slice().reverse()
+    make events := state.document.events.slice().reverse()
+    # js: panel.hidden = !panel.hidden;
+    # js: if (panel.hidden) return;
+    # js: panel.innerHTML = '<h4>Снимки настроек</h4>' +
+      # js: (snapshots.length ? snapshots.map((item) =>
+        # js: '<div class="settings-history-row"><span>' + escapeHtml(new Date(item.createdAt).toLocaleString()) +
+        # js: ' · ' + escapeHtml(item.profileId) + '</span><button type="button" class="subtle-button" data-settings-rollback="' +
+        # js: escapeHtml(item.id) + '">Восстановить</button></div>'
+      # js: ).join("") : '<p>Снимков пока нет.</p>') +
+      # js: '<h4>Последние события</h4>' +
+      # js: (events.length ? events.slice(0, 12).map((item) =>
+        # js: '<p class="settings-event">' + escapeHtml(item.action) + ' · ' +
+        # js: escapeHtml(new Date(item.createdAt).toLocaleString()) + '</p>'
+      # js: ).join("") : '<p>Событий пока нет.</p>');
+  }
+
+  craft rollback(id) {
+    make snapshot := state.document.snapshots.find((item) => item.id === id)
+    # js: if (!snapshot || snapshot.profileId !== state.document.activeProfile) {
+      # js: feedback("Снимок относится к другому профилю или отсутствует.", true);
+      yield nothing
+    }
+    # js: state.draft = clone(snapshot.values);
+    # js: refresh();
+    # js: feedback("Предпросмотр восстановления готов. Проверьте параметры и нажмите «Применить»; до этого профиль не изменён.");
+  }
+
+  craft switchProfile(profileId) {
+    # js: if (!Object.hasOwn(state.document.profiles, profileId)) return;
+    # js: if (JSON.stringify(state.draft) !== JSON.stringify(state.savedValues) &&
+        # js: typeof globalThis.confirm === "function" &&
+        # js: !globalThis.confirm("Отменить несохранённые изменения и переключить профиль?")) {
+      # js: refresh();
+      yield nothing
+    }
+    make previousProfile := state.document.activeProfile
+    # js: state.document.activeProfile = profileId;
+    make nextValues := clone(currentProfile())
+    # js: record("profile.switch");
+    # js: if (!store.save(state.document)) {
+      # js: state.document.activeProfile = previousProfile;
+      # js: state.document.events = state.document.events.slice(0, -1);
+      # js: feedback("Не удалось переключить профиль: хранилище недоступно.", true);
+      # js: refresh();
+      yield nothing
+    }
+    make shellValues := {}
+    # js: for (const setting of SETTINGS) {
+      # js: if (setting.applyKey) shellValues[setting.applyKey] = clone(nextValues[setting.id]);
+    }
+    # js: try {
+      # js: if (typeof options.onApply === "function" && Object.keys(shellValues).length) {
+        # js: await options.onApply(shellValues, nextValues);
+      }
+    # js: } catch (error) {
+      # js: state.document.activeProfile = previousProfile;
+      # js: record("profile.switch-failed");
+      # js: store.save(state.document);
+      # js: state.draft = clone(currentProfile());
+      # js: state.savedValues = clone(currentProfile());
+      # js: refresh();
+      # js: feedback(error && error.message ? error.message : "Не удалось активировать настройки выбранного профиля.", true);
+      yield nothing
+    }
+    # js: state.draft = clone(nextValues);
+    # js: state.savedValues = clone(nextValues);
+    # js: refresh();
+    # js: feedback("Профиль переключён. Поддерживаемые предпочтения Mora применены; аппаратные параметры ожидают native provider.");
+  }
+
+  # js: owner.addEventListener("input", (event) => {
+    make search := event.target.closest("[data-settings-search]")
+    # js: if (search) {
+      # js: state.query = search.value.slice(0, 120);
+      # js: refresh();
+      make next := owner.querySelector("[data-settings-search]")
+      # js: if (next) { next.focus(); next.setSelectionRange(state.query.length, state.query.length); }
+      yield nothing
+    }
+    make field := event.target.closest("[data-setting-id]")
+    # js: if (field && field.type !== "checkbox" && field.tagName !== "SELECT") {
+      make setting := SETTINGS_BY_ID.get(field.dataset.settingId)
+      # js: if (!setting || setting.readOnly) return;
+      # js: if (field.type === "range") {
+        # js: if (!setDraftValue(field.dataset.settingId, field.value)) return;
+        make output := owner.querySelector('[data-value-for="' + field.dataset.settingId + '"]')
+        # js: if (output) output.textContent = field.value + " " + (setting.unit || "");
+      # js: } else if (field.type === "text") {
+        # Keep intermediate text editable; full DNS/URL/time validation runs on Apply.
+        # js: state.draft[field.dataset.settingId] = field.value;
+      }
+      # js: updateDirtyActions();
+      # js: feedback("Есть несохранённые изменения.");
+    }
+  # js: });
+
+  # js: owner.addEventListener("change", (event) => {
+    make field := event.target.closest("[data-setting-id]")
+    # js: if (field) {
+      make value := field.type === "checkbox" ? field.checked : field.value
+      # js: if (field.type === "text") {
+        make setting := SETTINGS_BY_ID.get(field.dataset.settingId)
+        # js: if (!setting || setting.readOnly || !validSettingValue(setting, value)) {
+          # js: feedback("Проверьте формат значения перед применением.", true);
+          # js: updateDirtyActions();
+          yield nothing
+        }
+        # js: state.draft[field.dataset.settingId] = value;
+      # js: } else if (!setDraftValue(field.dataset.settingId, value)) {
+        # js: feedback("Недопустимое значение параметра.", true);
+        # js: refresh();
+        yield nothing
+      }
+      # js: refresh();
+      # js: feedback("Есть несохранённые изменения.");
+      yield nothing
+    }
+    make profileSelect := event.target.closest("[data-settings-profile]")
+    # js: if (profileSelect) void switchProfile(profileSelect.value);
+    make importInput := event.target.closest("[data-settings-import]")
+    # js: if (importInput && importInput.files && importInput.files[0]) {
+      # js: importFile(importInput.files[0]);
+      # js: importInput.value = "";
+    }
+  # js: });
+
+  # js: owner.addEventListener("click", async (event) => {
+    make domainButton := event.target.closest("[data-settings-domain]")
+    # js: if (domainButton) {
+      # js: state.domainId = domainButton.dataset.settingsDomain;
+      # js: state.query = "";
+      # js: refresh();
+      yield nothing
+    }
+    make action := event.target.closest("[data-settings-action]")
+    # js: if (action) {
+      # js: switch (action.dataset.settingsAction) {
+        # js: case "apply": await applyDraft(); return;
+        # js: case "cancel":
+          # js: state.draft = clone(state.savedValues);
+          # js: refresh();
+          # js: feedback("Несохранённые изменения отменены.");
+          yield nothing
+        # js: case "reset": {
+          make domain := SETTINGS_DOMAINS.find((item) => item.id === state.domainId)
+          # js: if (!domain || !globalThis.confirm("Вернуть значения раздела по умолчанию?")) return;
+          # js: for (const setting of domain.settings) state.draft[setting.id] = clone(setting.default);
+          # js: refresh();
+          # js: feedback("Раздел сброшен в черновике. Нажмите «Применить» для сохранения.");
+          yield nothing
+        }
+        # js: case "reset-all":
+          # js: if (!globalThis.confirm("Вернуть все параметры активного профиля к значениям по умолчанию?")) return;
+          # js: state.draft = defaultValues();
+          # js: refresh();
+          # js: feedback("Все параметры сброшены в черновике. Нажмите «Применить».");
+          yield nothing
+        # js: case "export": exportDocument(); return;
+        # js: case "import": owner.querySelector("[data-settings-import]")?.click(); return;
+        # js: case "history": showHistory(); return;
+      }
+    }
+    make rollbackButton := event.target.closest("[data-settings-rollback]")
+    # js: if (rollbackButton) rollback(rollbackButton.dataset.settingsRollback);
+  # js: });
+
+  # js: refresh();
+  # js: instances.set(appWindow, Object.freeze({
+    # js: apply: applyDraft,
+    # js: cancel: () => { state.draft = clone(state.savedValues); refresh(); },
+    # js: getState: () => clone(state),
+    # js: setDraftValue
+  # js: }));
+  yield instances.get(appWindow)
+}
+
+craft getSettingsCatalog() {
+  yield SETTINGS.map((setting) => clone(setting))
+}
+
+craft settingsCatalogSummary() {
+  yield {
+    # js: domains: SETTINGS_DOMAINS.length,
+    # js: settings: SETTINGS.length,
+    # js: scopes: clone(SCOPE_LABELS),
+    # js: profilePresets: clone(PROFILE_PRESETS)
+  }
+}

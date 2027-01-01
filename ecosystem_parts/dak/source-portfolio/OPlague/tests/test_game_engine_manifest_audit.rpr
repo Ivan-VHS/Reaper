@@ -1,0 +1,43 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_game_engine_manifest_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.lang import compile_source
+# py-import: from oplague.lang.diagnostics import OplDiagnostic
+# py-import: from oplague.lang.runtime import run_file
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make AUDIT := (ROOT / "game-engine-audit.opl")
+make MANIFEST := (((ROOT / "contracts") / "game-engine") / "subsystems.v1.json")
+# class GameEngineManifestAuditTests(unittest.TestCase)
+craft GameEngineManifestAuditTests__test_audit_compiles_and_passes_against_versioned_manifest(self) {
+    make source := AUDIT["read_text"]("utf-8")
+    make program := compile_source(source)
+    make _ := self["assertEqual"](program["version"], 1)
+    make report := run_file(AUDIT)
+    make _ := self["assertEqual"](report["schema"], "oplague.opl-report.v1")
+    make _ := self["assertEqual"](report["result"], "passed")
+    make _ := self["assertEqual"](report["summary"]["checks_passed"], 21)
+    make _ := self["assertEqual"](report["artifacts"][0]["path"], "contracts/game-engine/subsystems.v1.json")
+}
+
+craft GameEngineManifestAuditTests__test_safety_regression_fails_closed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := shutil["copy2"](AUDIT, (root / AUDIT["name"]))
+    make _ := ((root / "contracts") / "game-engine")["mkdir"](true)
+    make manifest := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-assign: manifest['safety']['no_device_mutation'] = False
+    vary _tmp_assign := false
+    make _ := (((root / "contracts") / "game-engine") / MANIFEST["name"])["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := run_file((root / AUDIT["name"]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,46 @@
+# Kaskad research workflow support core.
+# This is a bounded corpus/review tool, not a new application or backend service.
+# Mathematical claims and proof records remain the authoritative research source.
+import "research_integrity.rpr" as integrity
+
+export craft workflow_identity() {
+    yield {
+        "schema": "kaskad.research-workflow-core.v1",
+        "scope": "offline research corpus review and evidence indexing",
+        "policy_language": "Reaper",
+        "native_computation_owner": "Pytyliki",
+        "proof_status_mutation": false,
+        "new_application_created": false
+    }
+}
+
+export craft workspace_review_decision(workspace_id, record_store_ready, offline_mode) {
+    when kind(workspace_id) != "text" or workspace_id == "" {
+        yield "deny-invalid-workspace"
+    }
+    when kind(record_store_ready) != "boolean" or kind(offline_mode) != "boolean" {
+        yield "deny-invalid-workspace-state"
+    }
+    when not record_store_ready { yield "blocked-canonical-record-store" }
+    when not offline_mode { yield "deny-network-dependent-workflow" }
+    yield "allow-offline-corpus-review"
+}
+
+export craft research_integrity_report(nodes, claims, evidence_registry) {
+    make graph := integrity["validate_research_graph"](nodes)
+    make evidence := integrity["audit_claim_evidence"](claims, evidence_registry)
+    yield {
+        "schema": "kaskad.workflow-integrity.v1",
+        "graph": graph,
+        "evidence": evidence,
+        "ready_for_read_only_review": graph["valid_references"] and not evidence["review_required"]
+    }
+}
+
+export craft computation_record_decision(record) {
+    yield integrity["validate_computation_record"](record)
+}
+
+export craft computation_can_promote_claim() {
+    yield false
+}

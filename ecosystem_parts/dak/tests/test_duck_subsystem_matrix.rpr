@@ -1,0 +1,98 @@
+# Converted from Python: tests/test_duck_subsystem_matrix.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_duck_subsystem_matrix import validate_payload
+# py-import: from generate_duck_subsystem_catalog import generate, load_and_validate
+# class DuckSubsystemMatrixTests(unittest.TestCase)
+# @classmethod
+craft DuckSubsystemMatrixTests__setUpClass(cls) {
+    # py-assign: cls.catalog_path = ROOT / 'catalogs/duck-subsystem-matrix.v1.json'
+    vary _tmp_assign := (ROOT / "catalogs/duck-subsystem-matrix.v1.json")
+    # py-assign: cls.catalog = json.loads(cls.catalog_path.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](cls["catalog_path"]["read_text"]("utf-8"))
+}
+
+craft DuckSubsystemMatrixTests__test_canonical_matrix_and_existing_evidence_files(self) {
+    make _ := self["assertEqual"](validate_payload(self["catalog"], ROOT), [])
+    make _ := self["assertEqual"](len(self["catalog"]["subsystems"]), 44)
+    make _ := self["assertEqual"](len(self["catalog"]["verified_primitives"]), 10)
+}
+
+craft DuckSubsystemMatrixTests__test_language_ownership_rows_are_unique(self) {
+    make ids := "[item['id'] for item in self.catalog['subsystems']]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertEqual"](self["catalog"]["subsystems"][0]["primary_languages"], ["Assembly"])
+    make _ := self["assertEqual"](self["catalog"]["subsystems"][0]["additional_languages"], ["C"])
+}
+
+craft DuckSubsystemMatrixTests__test_unknown_dependency_is_rejected(self) {
+    make data := json["loads"](json["dumps"](self["catalog"]))
+    # py-assign: data['subsystems'][0]['depends_on'] = ['missing_subsystem']
+    vary _tmp_assign := ["missing_subsystem"]
+    make errors := validate_payload(data)
+    make _ := self["assertTrue"](any("('unknown dependency' in item for item in errors)"))
+}
+
+craft DuckSubsystemMatrixTests__test_dependency_cycle_is_rejected(self) {
+    make data := json["loads"](json["dumps"](self["catalog"]))
+    # py-assign: data['subsystems'][0]['depends_on'] = ['cpu_context_switch']
+    vary _tmp_assign := ["cpu_context_switch"]
+    make errors := validate_payload(data)
+    make _ := self["assertTrue"](any("('cycle' in item for item in errors)"))
+}
+
+craft DuckSubsystemMatrixTests__test_no_subsystem_is_integrated_without_qemu_evidence(self) {
+    make data := json["loads"](json["dumps"](self["catalog"]))
+    # py-assign: data['subsystems'][0]['maturity'] = 'integrated'
+    vary _tmp_assign := "integrated"
+    # py-assign: data['subsystems'][0]['evidence'] = 'host_tests'
+    change _tmp_assign := "host_tests"
+    make errors := validate_payload(data)
+    make _ := self["assertTrue"](any("('integrated maturity requires QEMU evidence' in item for item in errors)"))
+}
+
+craft DuckSubsystemMatrixTests__test_host_tests_are_not_hardware_evidence(self) {
+    make policy := self["catalog"]["advertisement_policy"]
+    make _ := self["assertIs"](policy["host_tests_are_not_hardware_evidence"], true)
+    make data := json["loads"](json["dumps"](self["catalog"]))
+    # py-assign: data['advertisement_policy']['minimum_hardware_evidence'] = 'host_tests'
+    vary _tmp_assign := "host_tests"
+    make errors := validate_payload(data)
+    make _ := self["assertTrue"](any("('hardware advertisement must require hardware evidence' in item for item in errors)"))
+}
+
+craft DuckSubsystemMatrixTests__test_generator_is_deterministic_and_emits_every_subsystem(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make input_path := (Path(directory) / "catalog.json")
+    make _ := input_path["write_text"](json["dumps"](self["catalog"]), "utf-8")
+    make data := load_and_validate(input_path)
+    make first := generate(data)
+    make second := generate(data)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["count"]("    { \""), 44)
+    make _ := self["assertIn"]("duck_subsystem_catalog_registry", first)
+    make _ := self["assertIn"]("UINT64_C(0x", first)
+}
+
+craft DuckSubsystemMatrixTests__test_generator_rejects_dependency_cycle(self) {
+    make data := json["loads"](json["dumps"](self["catalog"]))
+    # py-assign: data['subsystems'][0]['depends_on'] = ['cpu_context_switch']
+    vary _tmp_assign := ["cpu_context_switch"]
+    # py-with: tempfile.TemporaryDirectory()
+    make input_path := (Path(directory) / "catalog.json")
+    make _ := input_path["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaises(ValueError)
+    make _ := load_and_validate(input_path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

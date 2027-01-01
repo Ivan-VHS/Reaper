@@ -1,0 +1,14 @@
+import "domain_contract_v1.rpr" as processor
+
+make profile := ["pytyliki.cpu-evidence.v1", "x86_64", 8, 16, 17179869184, ["sse2", "avx2"], true]
+make duplicate_features := ["pytyliki.cpu-evidence.v1", "x86_64", 8, 16, 17179869184, ["sse2", "sse2"], true]
+make measurements := [
+    ["cpu", 12.5, "ms", "host-fixture-1", 10, 1000],
+    ["memory", 4096, "MiB/s", "host-fixture-1", 10, 1001]
+]
+assert(processor["processor_profile_valid"](profile), "read-only CPU profile must be accepted")
+assert(processor["measurement_batch_valid"](measurements), "bounded measurements must be accepted")
+assert(not processor["processor_profile_valid"](["pytyliki.cpu-evidence.v1", "x86_64", 8, 16, 17179869184, [], false]), "writable profile must be denied")
+assert(not processor["processor_profile_valid"](duplicate_features), "duplicate processor features must be denied")
+assert(processor["processor_evidence_admission"](profile, measurements)[0] == "ACCEPT-EVIDENCE", "valid evidence must be admitted")
+emit "PYTYLIKI_REAPER_ECOSYSTEM_CONTRACT_V1:PASS"

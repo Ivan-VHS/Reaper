@@ -1,0 +1,90 @@
+# Converted from Python: integrated/Reaper/tests/test_mutual_saturation_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := ((ROOT / "federation") / "mutual-saturation.v1.json")
+make ADOPTION := (((ROOT / "language-fabric") / "v2") / "ecosystem-adoption.v1.json")
+make FEDERATION := ((ROOT / "federation") / "language-federation.v1.json")
+# class MutualSaturationManifestTests(unittest.TestCase)
+# @classmethod
+craft MutualSaturationManifestTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-assign: cls.adoption = json.loads(ADOPTION.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](ADOPTION["read_text"]("utf-8"))
+    # py-assign: cls.federation = json.loads(FEDERATION.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](FEDERATION["read_text"]("utf-8"))
+}
+
+craft MutualSaturationManifestTests__test_policy_is_explicit_and_fail_closed(self) {
+    make _ := self["assertEqual"](self["manifest"]["schema"], "vhs.mutual-saturation.v1")
+    make _ := self["assertEqual"](self["manifest"]["version"], "1.0.0")
+    make policy := self["manifest"]["policy"]
+    make _ := self["assertEqual"](policy["discovery"], "explicit_contract_descriptors")
+    make _ := self["assertEqual"](policy["source_scanning"], "disabled")
+    make _ := self["assertEqual"](policy["regex_symbol_lifting"], "disabled")
+    make _ := self["assertEqual"](policy["unverified_import_mode"], "inspect_only")
+    make _ := self["assertEqual"](policy["executable_maturity"], "verified_only")
+    make _ := self["assertEqual"](policy["runtime_dynamic_loading"], "disabled")
+    make _ := self["assertEqual"](policy["runtime_registry_mutation"], "disabled_after_seal")
+    make _ := self["assertEqual"](policy["default_network"], "denied")
+    make _ := self["assertEqual"](policy["default_hardware_access"], "denied")
+}
+
+craft MutualSaturationManifestTests__test_all_adopted_repositories_are_mirrored_without_status_inflation(self) {
+    make expected := "{item['repository'].split('/', 1)[1].lower(): item for item in self.adoption['repositories']}"
+    make actual := "{item['id']: item for item in self.manifest['repositories']}"
+    make _ := self["assertEqual"](set(actual), bin_op("BitOr", set(expected), ["kungen"]))
+    each _item in expected["items"]() {
+        make current := actual[repo_id]
+        make _ := self["assertEqual"](current["repository"], source["repository"])
+        make _ := self["assertEqual"](current["role"], source["role"])
+        make _ := self["assertEqual"](current["source_languages"], source["source_languages"])
+        make _ := self["assertEqual"](current["surfaces"], source["surfaces"])
+        make _ := self["assertEqual"](current["current_status"], source["current_status"])
+        make _ := self["assertEqual"](current["next_gate"], source["next_gate"])
+    }
+    make kungen := actual["kungen"]
+    make _ := self["assertEqual"](kungen["repository"], "Ivan-VHS/Kungen")
+    make _ := self["assertEqual"](kungen["current_status"], "out_of_scope")
+    make _ := self["assertEqual"](kungen["source_languages"], [])
+}
+
+craft MutualSaturationManifestTests__test_federation_edges_match_canonical_source(self) {
+    make expected := "{item['id']: item for item in self.federation['interfaces']}"
+    make actual := "{item['id']: item for item in self.manifest['contracts']}"
+    make _ := self["assertEqual"](set(actual), set(expected))
+    each _item in expected["items"]() {
+        make current := actual[contract_id]
+        each field in ["from", "to", "contract", "transport", "status", "boundary"] {
+            make _ := self["assertEqual"](current[field], source[field], contract_id)
+        }
+    }
+}
+
+craft MutualSaturationManifestTests__test_non_executable_transports_are_not_promoted_by_catalogue_presence(self) {
+    make policy := self["manifest"]["policy"]
+    make _ := self["assertEqual"](policy["native_transport_supported_by_runtime"], ["c-abi"])
+    make _ := self["assertEqual"](policy["other_transports"], "metadata_only_until_a_matching_verified_adapter_exists")
+    make contracts := "{item['id']: item for item in self.manifest['contracts']}"
+    make _ := self["assertEqual"](contracts["ventu-reaper-audio-chain"]["status"], "specified_only")
+    make _ := self["assertEqual"](contracts["pytyliki-ventu-primitives"]["status"], "planned")
+    make _ := self["assertEqual"](contracts["ventu-pytyliki-dsp-ownership"]["status"], "not_applicable")
+}
+
+craft MutualSaturationManifestTests__test_repository_domains_keep_single_owner_boundaries(self) {
+    make repositories := "{item['id']: item for item in self.manifest['repositories']}"
+    make _ := self["assertIn"]("audio", repositories["ventusample"]["role"])
+    make _ := self["assertIn"]("read-only", repositories["oplague"]["role"])
+    make _ := self["assertIn"]("mathematical", repositories["kaskad"]["role"])
+    make _ := self["assertIn"]("OS runtime", repositories["dak"]["role"])
+    make _ := self["assertIn"]("documentation", repositories["kungen"]["surfaces"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

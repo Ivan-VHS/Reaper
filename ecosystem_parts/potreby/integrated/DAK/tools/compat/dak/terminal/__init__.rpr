@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/terminal/__init__.py
+# Target language: Reaper (.rpr)
+
+# Extended DAK terminal with an allowlisted command registry.
+# py-import: from .service import CommandRegistry, CommandSpec, TerminalInputError, TerminalService, run_interactive
+make __all__ := ["CommandRegistry", "CommandSpec", "TerminalInputError", "TerminalService", "run_interactive"]

@@ -1,0 +1,87 @@
+# Converted from JavaScript: mora/i18n.js
+# Target language: Reaper (.rpr)
+
+# js: import {
+  # js: normalizeLocaleTag,
+  # js: resolveLocaleMessages
+# js: } from "../i18n/locale-runtime.v1.js";
+
+make SUPPORTED_LOCALES := ["en", "ru", "uk", "zh-Hans", "ar"]
+make LEGACY_TEXT := {
+  # js: "Рабочий стол": {
+    # js: en: "Desktop",
+    # js: ru: "Рабочий стол",
+    # js: uk: "Робочий стіл",
+    # js: "zh-Hans": "桌面",
+    # js: ar: "سطح المكتب"
+  # js: },
+  # js: "Desktop": {
+    # js: en: "Desktop",
+    # js: ru: "Рабочий стол",
+    # js: uk: "Робочий стіл",
+    # js: "zh-Hans": "桌面",
+    # js: ar: "سطح المكتب"
+  # js: },
+  # js: "Настройки": {
+    # js: en: "Settings",
+    # js: ru: "Настройки",
+    # js: uk: "Налаштування",
+    # js: "zh-Hans": "设置",
+    # js: ar: "الإعدادات"
+  # js: },
+  # js: "Settings": {
+    # js: en: "Settings",
+    # js: ru: "Настройки",
+    # js: uk: "Налаштування",
+    # js: "zh-Hans": "设置",
+    # js: ar: "الإعدادات"
+  }
+}
+
+craft detectLocale(savedLocale, browserLocale) {
+  make saved := normalizeLocaleTag(savedLocale, SUPPORTED_LOCALES)
+  # js: if (saved) return saved;
+
+  make browser := normalizeLocaleTag(browserLocale, SUPPORTED_LOCALES)
+  # js: if (browser) return browser;
+
+  yield "ru"
+}
+
+craft translateText(text, locale) {
+  # js: if (typeof text !== "string") return text;
+  make normalized := normalizeLocaleTag(locale, SUPPORTED_LOCALES) || "ru"
+  make entry := LEGACY_TEXT[text]
+  yield entry?.[normalized] ?? text
+}
+
+craft formatItemCount(count, locale) {
+  make safeCount := Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0
+  make normalized := normalizeLocaleTag(locale, SUPPORTED_LOCALES) || "en"
+
+  # js: if (normalized === "ru" || normalized === "uk") {
+    make mod10 := safeCount % 10
+    make mod100 := safeCount % 100
+    make one := normalized === "ru" ? "элемент" : "елемент"
+    make few := normalized === "ru" ? "элемента" : "елементи"
+    make many := normalized === "ru" ? "элементов" : "елементів"
+    make suffix := mod10 === 1 && mod100 !== 11
+      # js: ? one
+      # js: : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        # js: ? few
+        # js: : many;
+    yield safeCount + " " + suffix
+  }
+
+  make category := new Intl.PluralRules(normalized).select(safeCount)
+  # js: if (normalized === "zh-Hans") return safeCount + " 个项目";
+  # js: if (normalized === "ar") {
+    yield new Intl.NumberFormat(normalized).format(safeCount) + " " +
+      # js: (category === "one" ? "عنصر" : category === "two" ? "عنصران" : "عناصر");
+  }
+  yield safeCount + (category === "one" ? " item" : " items")
+}
+
+craft resolveSurfaceMessages(catalogs, locale, sourceLocale) {
+  yield resolveLocaleMessages(catalogs, locale, sourceLocale)
+}

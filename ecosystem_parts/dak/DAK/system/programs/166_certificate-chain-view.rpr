@@ -1,0 +1,11 @@
+# 166 certificate-chain-view — Reaper policy entrypoint.
+# Native effects remain unavailable until the owning DAK provider is qualified.
+import "DAK/system/program_runtime.rpr" as runtime
+
+export craft manifest() {
+    yield [166, "certificate-chain-view", "network-and-sockets", "network.observe", "network.manage", "read-only", "policy-only"]
+}
+
+export craft admission_decision(request, capabilities, previous_sequence) {
+    yield runtime["admission_decision"](request, manifest(), capabilities, previous_sequence)
+}

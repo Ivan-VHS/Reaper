@@ -1,0 +1,238 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/multisyntax_conformance.py
+# Target language: Reaper (.rpr)
+
+# Cross-repository syntax conformance runner for Reaper.
+#
+# Runs only the syntax validator in an explicitly selected Reaper checkout.
+# Fixture source is never executed. All child processes use an argv vector,
+# a bounded timeout and shell=False.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "pytyliki.reaper-syntax-conformance.v1"
+make REPORT_SCHEMA := "pytyliki.reaper-syntax-conformance-report.v1"
+make SUPPORTED_SYNTAXES := ["reaper", "python", "pipeline", "lisp", "forth", "brainfuck", "befunge93"]
+make MAX_MANIFEST_BYTES := (1024 * 1024)
+make MAX_SOURCE_BYTES := (1024 * 1024)
+make MAX_CASES := 100
+make DEFAULT_TIMEOUT_SECONDS := 20
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_MANIFEST := ((((ROOT / "fixtures") / "multisyntax") / "v1") / "manifest.json")
+make ID_PATTERN := re["compile"]("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# class ConformanceError(ValueError)
+# Invalid manifest, fixture or Reaper checkout.
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ConformanceError(f'duplicate JSON property: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _safe_file(base, relative_text, label, max_bytes) {
+    if ((not isinstance(relative_text, str)) or (not relative_text["strip"]())) {
+        # py-stmt: raise ConformanceError(f'{label} must be a non-empty relative path')
+    }
+    make relative := Path(relative_text)
+    if (relative["is_absolute"]() or (".." in relative["parts"])) {
+        # py-stmt: raise ConformanceError(f"{label} must not be absolute or contain '..'")
+    }
+    vary candidate := base
+    each part in relative["parts"] {
+        change candidate := (candidate / part)
+        if candidate["is_symlink"]() {
+            # py-stmt: raise ConformanceError(f'{label} must not traverse symbolic links')
+        }
+    }
+    # py-try
+    make resolved := candidate["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ConformanceError(f'{label} does not exist: {error}') from error
+    # py-try
+    make _ := resolved["relative_to"](base["resolve"](true))
+    # py-except ValueError
+    # py-stmt: raise ConformanceError(f'{label} escapes its fixture directory') from error
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise ConformanceError(f'{label} must point to a regular file')
+    }
+    if (resolved["stat"]()["st_size"] > max_bytes) {
+        # py-stmt: raise ConformanceError(f'{label} exceeds the {max_bytes}-byte limit')
+    }
+    yield resolved
+}
+
+craft load_manifest(path) {
+    make manifest_path := Path(path)["expanduser"]()
+    if (manifest_path["is_symlink"]() or (not manifest_path["is_file"]())) {
+        # py-stmt: raise ConformanceError('manifest must be a regular, non-symlink file')
+    }
+    # py-try
+    if (manifest_path["stat"]()["st_size"] > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise ConformanceError('manifest exceeds the 1 MiB input limit')
+    }
+    make payload := json["loads"](manifest_path["read_text"]("utf-8"), _unique_object, "lambda value: (_ for _ in ()).throw(ConformanceError(f'non-finite JSON value: {value}'))")
+    # py-except OSError
+    # py-stmt: raise ConformanceError(f'cannot read manifest: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ConformanceError(f'manifest is not valid JSON: {error}') from error
+    if ((not isinstance(payload, dict)) or (set(payload) != ["schema", "cases"])) {
+        # py-stmt: raise ConformanceError('manifest root must contain only schema and cases')
+    }
+    if (payload["schema"] != SCHEMA) {
+        # py-stmt: raise ConformanceError(f'manifest schema must be {SCHEMA}')
+    }
+    make cases := payload["cases"]
+    if ((not isinstance(cases, list)) or (not cases) or (len(cases) > MAX_CASES)) {
+        # py-stmt: raise ConformanceError(f'cases must contain 1..{MAX_CASES} entries')
+    }
+    make base := manifest_path["parent"]["resolve"](true)
+    make seen := set()
+    make validated := []
+    each _item in enumerate(cases) {
+        make label := "cases[" ++ text(index) ++ "]"
+        make required := ["id", "syntax", "source", "expected_valid"]
+        make optional := ["polyglot", "expected_error"]
+        if ((not isinstance(case_py, dict)) or (set(case_py) - bin_op("BitOr", required, optional)) or (not required["issubset"](case_py))) {
+            # py-stmt: raise ConformanceError(f'{label} must contain id, syntax, source, expected_valid and optional polyglot/expected_error')
+        }
+        make identifier := case_py["id"]
+        if ((not isinstance(identifier, str)) or (not ID_PATTERN["fullmatch"](identifier))) {
+            # py-stmt: raise ConformanceError(f'{label}.id must be a canonical lowercase identifier')
+        }
+        if (identifier in seen) {
+            # py-stmt: raise ConformanceError(f'duplicate conformance case id: {identifier}')
+        }
+        make _ := seen["add"](identifier)
+        make syntax := case_py["syntax"]
+        if ((not isinstance(syntax, str)) or (not (syntax in SUPPORTED_SYNTAXES))) {
+            # py-stmt: raise ConformanceError(f'{label}.syntax is not supported')
+        }
+        if (type(case_py["expected_valid"]) != bool) {
+            # py-stmt: raise ConformanceError(f'{label}.expected_valid must be a boolean')
+        }
+        make expected_error := case_py["get"]("expected_error")
+        if (case_py["expected_valid"] and (expected_error != nothing)) {
+            # py-stmt: raise ConformanceError(f'{label}.expected_error is only valid for intentionally invalid fixtures')
+        }
+        if ((not case_py["expected_valid"]) and ((not isinstance(expected_error, str)) or (not expected_error["strip"]()) or (len(expected_error) > 128))) {
+            # py-stmt: raise ConformanceError(f'{label}.expected_error must identify the expected diagnostic for invalid fixtures')
+        }
+        make polyglot := case_py["get"]("polyglot", false)
+        if (type(polyglot) != bool) {
+            # py-stmt: raise ConformanceError(f'{label}.polyglot must be a boolean')
+        }
+        make source := _safe_file(base, case_py["source"], text(label) ++ ".source", MAX_SOURCE_BYTES)
+        make _ := validated["append"]({"id": identifier, "syntax": syntax, "source": source, "expected_valid": case_py["expected_valid"], "expected_error": expected_error, "polyglot": polyglot})
+    }
+    yield [base, validated]
+}
+
+craft _reaper_root(path) {
+    make candidate := Path(path)["expanduser"]()
+    if candidate["is_symlink"]() {
+        # py-stmt: raise ConformanceError('Reaper root must not be a symbolic link')
+    }
+    # py-try
+    make root := candidate["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ConformanceError(f'cannot open Reaper checkout: {error}') from error
+    make required := [(root / "pyproject.toml"), ((root / "reaper") / "__main__.py"), ((root / "reaper") / "cli.py"), ((root / "reaper") / "multisyntax.py")]
+    if any("(not item.is_file() or item.is_symlink() for item in required)") {
+        # py-stmt: raise ConformanceError('Reaper root must contain pyproject.toml and the runnable reaper package entry points')
+    }
+    yield root
+}
+
+craft run_conformance(reaper_root, manifest_path) {
+    if (isinstance(timeout_seconds, bool) or (not isinstance(timeout_seconds, int)) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 120)))) {
+        # py-stmt: raise ConformanceError('timeout_seconds must be between 1 and 120')
+    }
+    make root := _reaper_root(reaper_root)
+    # py-assign: _base, cases = load_manifest(manifest_path)
+    vary _tmp_assign := load_manifest(manifest_path)
+    make _base := _tmp_assign[0]
+    make cases := _tmp_assign[1]
+    make executable := (python_executable or sys["executable"])
+    make results := []
+    each case_py in cases {
+        make command := [executable, "-m", "reaper", "syntax", "--check", "--json", "--syntax", case_py["syntax"]]
+        if case_py["polyglot"] {
+            make _ := command["append"]("--polyglot")
+        }
+        make _ := command["append"](str(case_py["source"]))
+        # py-try
+        make completed := runner(command, root, true, true, "utf-8", "replace", timeout_seconds, false, false)
+        vary payload := nothing
+        if (completed["stdout"] and completed["stdout"]["strip"]()) {
+            # py-try
+            change payload := json["loads"](completed["stdout"])
+            # py-except json.JSONDecodeError
+            change payload := nothing
+        }
+        vary report_matches := false
+        if (isinstance(payload, dict) and (payload["get"]("valid") == true)) {
+            if case_py["polyglot"] {
+                make blocks := payload["get"]("blocks")
+                change report_matches := pick(isinstance(blocks, list), ((payload["get"]("schema") == "reaper.polyglot-validation.v1") and (payload["get"]("block_count") == len(blocks))), false)
+                if report_matches {
+                    change report_matches := all("(isinstance(block, dict) and block.get('valid') is True for block in blocks)")
+                }
+            } else {
+                change report_matches := ((payload["get"]("schema") == "reaper.syntax-validation.v1") and (payload["get"]("syntax") == case_py["syntax"]))
+            }
+        }
+        make actual_valid := ((completed["returncode"] == 0) and report_matches)
+        if case_py["expected_valid"] {
+            vary matched := actual_valid
+        } else {
+            vary matched := ((completed["returncode"] != 0) and isinstance(case_py["expected_error"], str) and (case_py["expected_error"]["casefold"]() in (completed["stderr"] or "")["casefold"]()))
+        }
+        make _ := results["append"]({"id": case_py["id"], "syntax": case_py["syntax"], "expected_valid": case_py["expected_valid"], "expected_error": case_py["expected_error"], "actual_valid": actual_valid, "matched": matched, "exit_code": completed["returncode"], "stderr": (completed["stderr"] or "")[slice_range(0, 4096)], "validation_only": true})
+        # py-except subprocess.TimeoutExpired
+        make _ := results["append"]({"id": case_py["id"], "syntax": case_py["syntax"], "expected_valid": case_py["expected_valid"], "expected_error": case_py["expected_error"], "actual_valid": false, "matched": false, "exit_code": nothing, "stderr": "syntax validation exceeded " ++ text(timeout_seconds) ++ " seconds", "validation_only": true})
+        # py-except OSError
+        make _ := results["append"]({"id": case_py["id"], "syntax": case_py["syntax"], "expected_valid": case_py["expected_valid"], "actual_valid": false, "matched": false, "exit_code": nothing, "stderr": "cannot start Reaper validator: " ++ text(error), "validation_only": true})
+    }
+    make passed := sum("(item['matched'] for item in results)")
+    yield {"schema": REPORT_SCHEMA, "status": pick((passed == len(results)), "passed", "failed"), "reaper_root": str(root), "case_count": len(results), "passed": passed, "failed": (len(results) - passed), "cases": results, "source_execution_performed": false, "shell_used": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--reaper-root", Path, true, "explicit local Reaper checkout")
+    make _ := parser["add_argument"]("--manifest", Path, DEFAULT_MANIFEST)
+    make _ := parser["add_argument"]("--timeout", int, DEFAULT_TIMEOUT_SECONDS)
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := run_conformance(args["reaper_root"], args["manifest"], args["timeout"])
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        each case_py in report["cases"] {
+            make state := pick(case_py["matched"], "PASS", "FAIL")
+            emit text(state) ++ "  " ++ text(case_py["id"]) ++ "  " ++ text(case_py["syntax"])
+            if ((not case_py["matched"]) and case_py["stderr"]) {
+                emit "      " ++ text(case_py["stderr"])
+            }
+        }
+        emit "Reaper syntax conformance: " ++ text(report["passed"]) ++ "/" ++ text(report["case_count"]) ++ " passed"
+    }
+    yield pick((report["status"] == "passed"), 0, 1)
+    # py-except (ConformanceError, OSError, ValueError)
+    emit "pytyliki-syntax-conformance: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

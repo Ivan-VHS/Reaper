@@ -1,0 +1,183 @@
+# Converted from Python: integrated/Reaper/tests/test_duck_profile.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, ReaperRuntimeError
+# py-import: from reaper.typecheck import check_source
+# class DuckProfileRuntimeTests(unittest.TestCase)
+craft DuckProfileRuntimeTests__interpreter(self) {
+    yield Interpreter("lambda _line: None")
+}
+
+craft DuckProfileRuntimeTests__test_inspection_reports_only_safe_shape_metadata(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["globals"]["define"]("settings", {"host": "private.example", "port": 443, "enabled": true})
+    make _ := runtime["run"]("make report := duck_inspect(settings)\nmake structural := duck_supports(settings, \"structural\")")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("report"), {"kind": "map", "capabilities": ["indexable", "iterable", "keyed", "sized", "structural"], "size": 3, "fields": ["enabled", "host", "port"]})
+    make _ := self["assertTrue"](runtime["globals"]["get"]("structural"))
+    make _ := self["assertNotIn"]("private.example", str(runtime["globals"]["get"]("report")))
+}
+
+craft DuckProfileRuntimeTests__test_capabilities_are_kind_based_and_stable(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["run"]("make sequence := duck_capabilities([1, 2])\nmake callable := duck_supports(range(3), \"callable\")\nmake range_kind := kind(range(3))")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("sequence"), ["indexable", "iterable", "sized"])
+    make _ := self["assertFalse"](runtime["globals"]["get"]("callable"))
+    make _ := self["assertEqual"](runtime["globals"]["get"]("range_kind"), "range")
+}
+
+craft DuckProfileRuntimeTests__test_result_and_context_are_inspectable_capability_kinds(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["run"]("make outcome := ok(42)\nmake context := request_context(\"req-duck\")\nmake result_kind := kind(outcome)\nmake context_kind := kind(context)\nmake result_support := duck_supports(outcome, \"matchable\")\nmake context_support := duck_supports(context, \"correlation\")")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("result_kind"), "result")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("context_kind"), "context")
+    make _ := self["assertTrue"](runtime["globals"]["get"]("result_support"))
+    make _ := self["assertTrue"](runtime["globals"]["get"]("context_support"))
+}
+
+craft DuckProfileRuntimeTests__test_map_membership_counts_present_nothing_as_present(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["globals"]["define"]("settings", {"optional": nothing})
+    make _ := runtime["run"]("make present := duck_has(settings, \"optional\")\nmake absent := duck_has(settings, \"missing\")")
+    make _ := self["assertTrue"](runtime["globals"]["get"]("present"))
+    make _ := self["assertFalse"](runtime["globals"]["get"]("absent"))
+}
+
+craft DuckProfileRuntimeTests__test_probe_is_a_quiet_canary_and_preserves_requested_order(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["globals"]["define"]("settings", {"host": "localhost"})
+    make _ := runtime["run"]("make report := duck_probe(settings, [\"port\", \"host\", \"tls\"])")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("report"), {"ok": false, "kind": "map", "missing": ["port", "tls"]})
+}
+
+craft DuckProfileRuntimeTests__test_probe_returns_a_negative_result_for_non_maps(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["run"]("make report := duck_probe(42, [\"host\"])")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("report"), {"ok": false, "kind": "number", "missing": ["host"]})
+}
+
+craft DuckProfileRuntimeTests__test_require_returns_the_original_map_unchanged(self) {
+    make runtime := self["interpreter"]()
+    make settings := {"host": "localhost", "port": 8080}
+    make _ := runtime["globals"]["define"]("settings", settings)
+    make _ := runtime["run"]("make validated := settings :: duck_require([\"host\", \"port\"])")
+    make _ := self["assertIs"](runtime["globals"]["get"]("validated"), settings)
+}
+
+craft DuckProfileRuntimeTests__test_require_rejects_missing_fields(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["globals"]["define"]("settings", {"host": "localhost"})
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'duck contract is missing required field')
+    make _ := runtime["run"]("duck_require(settings, [\"host\", \"port\"])")
+}
+
+craft DuckProfileRuntimeTests__test_adapt_adds_only_missing_defaults_without_mutating_source(self) {
+    make runtime := self["interpreter"]()
+    make source := {"host": "custom.example", "port": 9000}
+    make defaults := {"host": "default.example", "tls": false}
+    make _ := runtime["globals"]["define"]("source", source)
+    make _ := runtime["globals"]["define"]("defaults", defaults)
+    make _ := runtime["run"]("make configured := duck_adapt(source, defaults)")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("configured"), {"host": "custom.example", "port": 9000, "tls": false})
+    make _ := self["assertEqual"](source, {"host": "custom.example", "port": 9000})
+    make _ := self["assertEqual"](defaults, {"host": "default.example", "tls": false})
+}
+
+craft DuckProfileRuntimeTests__test_adapt_enforces_the_collection_budget(self) {
+    make runtime := self["interpreter"](2)
+    make _ := runtime["globals"]["define"]("source", {"one": 1, "two": 2})
+    make _ := runtime["globals"]["define"]("defaults", {"three": 3})
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'duck map item limit')
+    make _ := runtime["run"]("duck_adapt(source, defaults)")
+}
+
+craft DuckProfileRuntimeTests__test_duplicate_required_fields_are_checked_once_in_input_order(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["globals"]["define"]("settings", {"host": "localhost"})
+    make _ := runtime["run"]("make report := duck_probe(settings, [\"port\", \"host\", \"port\"])")
+    make _ := self["assertEqual"](runtime["globals"]["get"]("report"), {"ok": false, "kind": "map", "missing": ["port"]})
+}
+
+craft DuckProfileRuntimeTests__test_probe_enforces_the_field_budget(self) {
+    make runtime := self["interpreter"](2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'field limit')
+    make _ := runtime["run"]("duck_probe(42, [\"one\", \"two\", \"three\"])")
+}
+
+craft DuckProfileRuntimeTests__test_adapt_does_not_replace_explicit_nothing_with_a_default(self) {
+    make runtime := self["interpreter"]()
+    make source := {"timeout": nothing}
+    make _ := runtime["globals"]["define"]("source", source)
+    make _ := runtime["globals"]["define"]("defaults", {"timeout": 30})
+    make _ := runtime["run"]("make configured := duck_adapt(source, defaults)")
+    make _ := self["assertIsNone"](runtime["globals"]["get"]("configured")["timeout"])
+    make _ := self["assertIsNone"](source["timeout"])
+}
+
+craft DuckProfileRuntimeTests__test_adapt_rejects_non_text_map_keys(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["globals"]["define"]("source", {text(1): "not a field name"})
+    make _ := runtime["globals"]["define"]("defaults", {"enabled": true})
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'keys must be text')
+    make _ := runtime["run"]("duck_adapt(source, defaults)")
+}
+
+craft DuckProfileRuntimeTests__test_unknown_capabilities_fail_closed(self) {
+    make runtime := self["interpreter"]()
+    make _ := runtime["run"]("make supported := duck_supports([1], \"future_magic\")")
+    make _ := self["assertFalse"](runtime["globals"]["get"]("supported"))
+}
+
+craft DuckProfileRuntimeTests__test_duck_profile_has_treewalk_and_vm_parity(self) {
+    make results := []
+    each engine in ["treewalk", "vm"] {
+        make runtime := self["interpreter"]()
+        make _ := runtime["globals"]["define"]("source", {"enabled": true})
+        make _ := runtime["globals"]["define"]("defaults", {"retries": 3})
+        make _ := runtime["run"]("make result := source :: duck_adapt(defaults)\nmake report := duck_probe(result, [\"enabled\", \"retries\"])", engine)
+        make _ := results["append"]([runtime["globals"]["get"]("result"), runtime["globals"]["get"]("report")])
+    }
+    make _ := self["assertEqual"](results[0], results[1])
+    make _ := self["assertEqual"](results[0][1], {"ok": true, "kind": "map", "missing": []})
+}
+
+craft DuckProfileRuntimeTests__test_checked_in_example_typechecks_and_runs(self) {
+    make example := ((Path(__file__)["resolve"]()["parents"][1] / "examples") / "duck_profile.rpr")
+    make source := example["read_text"]("utf-8")
+    make checked := check_source(source, str(example))
+    make _ := self["assertTrue"](checked["ok"], checked["as_dict"]())
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(example))
+    make _ := self["assertTrue"](any("('resource contract: ready' in line for line in output)"))
+    make _ := self["assertTrue"](any("('structural' in line for line in output)"))
+}
+
+# class DuckProfileTypeCheckerTests(unittest.TestCase)
+craft DuckProfileTypeCheckerTests__test_duck_builtins_have_known_types_and_arity(self) {
+    make result := check_source("make resources := resource_stats()\nmake checked := resources :: duck_require([\"open_files\", \"limit\"])\nmake report := duck_inspect(checked)\nmake status := duck_supports(checked, \"keyed\")\nmake probe := duck_probe(checked, \"open_files\")\nmake adapted := duck_adapt(checked, heap_stats())\nmake fields := duck_capabilities(adapted)\nmake runtime := runtime_stats()")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft DuckProfileTypeCheckerTests__test_duck_contract_rejects_statically_known_non_map(self) {
+    make result := check_source("duck_require([1, 2], \"host\")")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0008")
+}
+
+craft DuckProfileTypeCheckerTests__test_duck_field_name_must_be_text(self) {
+    make result := check_source("duck_has(resource_stats(), 7)")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0005")
+}
+
+craft DuckProfileTypeCheckerTests__test_duck_adapt_requires_two_maps(self) {
+    make result := check_source("duck_adapt(resource_stats(), [1, 2])")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0008")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

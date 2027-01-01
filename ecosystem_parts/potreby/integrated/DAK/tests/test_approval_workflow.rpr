@@ -1,0 +1,34 @@
+# Converted from Python: integrated/DAK/tests/test_approval_workflow.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make REPOSITORY_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REAPER_PACKAGE := ((REPOSITORY_ROOT / "projects") / "reaper")
+if (not (str(REAPER_PACKAGE) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(REAPER_PACKAGE))
+}
+# class ApprovalWorkflowReaperTests(unittest.TestCase)
+# @unittest.skipUnless((REAPER_PACKAGE / 'reaper' / 'runtime.py').is_file(), 'the pinned Reaper submodule is not initialized in this job')
+craft ApprovalWorkflowReaperTests__test_reference_engine_and_vm_conformance(self) {
+    if (not (str(REAPER_PACKAGE) in sys["path"])) {
+        make _ := sys["path"]["insert"](0, str(REAPER_PACKAGE))
+    }
+    # py-import: from reaper.runtime import Interpreter
+    make source_path := (((REPOSITORY_ROOT / "tests") / "reaper") / "approval_workflow_tests.rpr")
+    make source := source_path["read_text"]("utf-8")
+    make entry_name := str((REPOSITORY_ROOT / "approval_workflow_conformance.rpr"))
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make output := []
+        make runtime := Interpreter(output["append"], 250000, 20000, 64000)
+        make _ := runtime["run"](source, entry_name, engine)
+        make _ := self["assertIn"]("DAK Approval Workflow Reaper contracts passed.", output)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

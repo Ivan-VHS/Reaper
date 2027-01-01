@@ -1,0 +1,102 @@
+# VHS Language Capability Fabric v1.
+# Canonical status registry for the six Ivan-VHS repositories.
+# This module reports capability ownership and maturity; it never invents
+# executable support for a reserved token or an external framework.
+
+make vhs_capability_records := [
+    ["compiler_frontend", "Reaper", "implemented", "language", "lexer,tokenizer,parser,syntax,grammar,token,ast,expression,operator,literal,identifier"],
+    ["compiler_runtime", "Reaper", "partial", "language", "compiler,interpreter,runtime,bytecode,opcode,instruction,register,stack,function,method,argument,parameter,return,call,recursion,closure,lambda,exception,error"],
+    ["native_backend", "Reaper", "partial", "compiler", "transpiler,assembler,linker,loader,object_file,codegen,virtual_register,abi"],
+    ["type_declarations", "Reaper", "partial", "types", "type,struct,union,enum,class,object,interface,trait,generic,reference,pointer"],
+    ["modules_packages", "Reaper", "partial", "modules", "module,package,library,dependency,import,export,namespace,name,constant,variable"],
+    ["ownership_memory", "Pytyliki", "partial", "memory", "memory,allocator,arena,pool,buffer,slice,heap,garbage_collector,region,ownership,lifetime"],
+    ["concurrency", "Pytyliki", "host_foundation", "runtime", "async,await,promise,future,callback,thread,goroutine,channel,queue,event,signal,mutex,semaphore,atomic,monitor,barrier,latch,scheduler"],
+    ["diagnostics_quality", "Reaper", "partial", "tooling", "debugger,log,tracing,trace,profiler,benchmark,test,unit_test,integration_test,regression,fuzzing,static_analysis,verification,validation"],
+    ["text_and_serialization", "Reaper", "partial", "stdlib", "string,character,unicode,ascii,regex,search,replace,split,join,trim,escape,encoding,decoding,serialization,deserialization,json,yaml,toml,csv,xml,markdown,locale,time,date,timezone"],
+    ["security_primitives", "Pytyliki", "partial", "host", "hash,cryptography,cipher,key,salt,signature,certificate,token,session,cookie,header,request,response,status"],
+    ["network_transports", "Pytyliki", "adapter_required", "network", "socket,http,get,post,put,delete,patch,options,head,trace,connect,websocket,grpc,rest,soap"],
+    ["data_services", "Pytyliki", "adapter_required", "storage", "sql,nosql,database,table,column,index,primary_key,foreign_key,unique_key,transaction,commit,rollback,isolation,deadlock"],
+    ["container_platforms", "External", "external_reference", "deployment", "container,docker,kubernetes,pod,service,ingress,deployment,statefulset,daemonset,cron,configmap,secret,volume,storage,network_policy,rbac,cluster,node,worker,etcd,apiserver,kubelet,proxy,registry,manifest,artifact,cache,pipeline,ci,cd"],
+    ["os_services", "DAK", "partial", "system", "kernel,system,driver,device,port,address,bus,interrupt,timer,clock,process,service,boot,filesystem,storage,syscall"],
+    ["read_only_inspection", "OPlague", "implemented", "inspection", "inspect,package_inspection,driver_inspection,binary_inspection,pe,elf,metadata,signature_check"],
+    ["offline_audio_dsp", "VentuSample", "implemented", "audio", "audio,dsp,sample,render,preset,genre,tempo,bpm,offline_render"],
+    ["exact_mathematics", "Kaskad", "implemented", "mathematics", "exact_arithmetic,symbolic,radix,k3,coefficient,rational,proof_evidence"],
+    ["graphics_and_games", "External", "external_reference", "graphics", "graphics,shader,vertex,fragment,geometry,compute,tessellation,ray_tracing,rendering,shadow,light,material,texture,mesh,animation,skeleton,particle,physics,collider,rigidbody,fluid,terrain,voxel,grid,graph,tree,matrix,tensor,vector,quaternion,camera,viewport,screen,projection,lod,mipmap,filtering,sampling"],
+    ["external_frameworks", "External", "external_reference", "frameworks", "html,css,js,ts,jsx,tsx,vue,svelte,react,angular,ember,backbone,jquery,lodash,underscore,moment,date_fns,dayjs,axios,fetch,xhr,socket_io,express,koa,hapi,fastify,nest,django,flask,fastapi,rails,sinatra,hanami,laravel,symfony,cakephp,yii,spring,mvc,mvvm,mvp,viper,clean,hexagonal,onion,layered,modular,monolith,microservice,serverless,lambda,unity,unreal,godot,npm,yarn,pnpm,cargo,pip,poetry,conda,maven,gradle,ant,ivy,sbt,erlang,elixir,haskell,ocaml,reason,rescript,fsharp,csharp,vb,net,framework,mono,xamarin,maui"]
+]
+
+export craft vhs_capability_catalog() {
+    yield vhs_capability_records
+}
+
+export craft vhs_capability_resolve(term) {
+    when size(term) == 0 {
+        yield ["ERR", "VHS-E0001", "capability name is empty"]
+    }
+    vary matches := []
+    each record in vhs_capability_records {
+        make aliases := split(record[4], ",")
+        when record[0] == term or contains(aliases, term) {
+            change matches := push(matches, record)
+        }
+    }
+    when size(matches) == 0 {
+        yield ["ERR", "VHS-E0002", "capability is not registered", term]
+    }
+    when size(matches) > 1 {
+        yield ["ERR", "VHS-E0003", "capability alias is ambiguous; use a canonical capability id", matches]
+    }
+    yield ["OK", matches[0]]
+}
+
+export craft vhs_capability_admit(term, mode) {
+    make resolved := vhs_capability_resolve(term)
+    when resolved[0] != "OK" {
+        yield resolved
+    }
+    make record := resolved[1]
+    when record[2] == "implemented" {
+        yield ["OK", record]
+    }
+    when record[2] == "partial" {
+        when mode == "allow_partial" {
+            yield ["PARTIAL", record]
+        }
+        yield ["ERR", "VHS-E0004", "partial capability requires explicit allow_partial mode", record[0]]
+    }
+    when record[2] == "host_foundation" {
+        when mode == "host_adapter" {
+            yield ["HOST_FOUNDATION", record]
+        }
+        yield ["ERR", "VHS-E0005", "host foundation is not a language-level implementation", record[0]]
+    }
+    when record[2] == "adapter_required" {
+        when mode == "inspect" {
+            yield ["INSPECT_ONLY", record]
+        }
+        yield ["ERR", "VHS-E0006", "a verified capability adapter is required", record[0]]
+    }
+    when record[2] == "external_reference" {
+        when mode == "inspect" {
+            yield ["REFERENCE_ONLY", record]
+        }
+        yield ["ERR", "VHS-E0007", "external reference is not an embedded runtime", record[0]]
+    }
+    yield ["ERR", "VHS-E0008", "capability is planned or has an unsupported maturity state", record[0]]
+}
+
+export craft vhs_capability_counts() {
+    vary implemented := 0
+    vary partial := 0
+    vary host_foundation := 0
+    vary adapter_required := 0
+    vary external_reference := 0
+    each record in vhs_capability_records {
+        when record[2] == "implemented" { change implemented := implemented + 1 }
+        when record[2] == "partial" { change partial := partial + 1 }
+        when record[2] == "host_foundation" { change host_foundation := host_foundation + 1 }
+        when record[2] == "adapter_required" { change adapter_required := adapter_required + 1 }
+        when record[2] == "external_reference" { change external_reference := external_reference + 1 }
+    }
+    yield ["VHS_CAPABILITY_COUNTS_V1", implemented, partial, host_foundation, adapter_required, external_reference, size(vhs_capability_records)]
+}

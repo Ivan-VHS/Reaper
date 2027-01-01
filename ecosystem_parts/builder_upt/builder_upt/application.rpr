@@ -1,0 +1,41 @@
+# Converted from Python: builder_upt/application.py
+# Target language: Reaper (.rpr)
+
+# Single application entry point for Builder-UPT's desktop and CLI workspaces.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from collections.abc import Sequence
+craft _run_desktop() {
+    # py-try
+    # py-import: from .desktop import main as desktop_main
+    # py-except ImportError
+    emit "Builder-UPT desktop workbench is unavailable: " ++ text(exc)
+    yield 2
+    yield int(desktop_main())
+}
+
+craft main(argv) {
+    # Launch the desktop workbench by default, or route a CLI command.
+    #
+    #     The desktop and command-line surfaces share the same builder_upt domain
+    #     modules. Build execution remains explicit and requires the CLI's --yes
+    #     acknowledgement or the desktop confirmation dialog.
+    #
+    make args := list(pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    if (not args) {
+        yield _run_desktop()
+    }
+    if (args[0] in ["gui", "desktop"]) {
+        if (len(args) != 1) {
+            emit "The desktop command does not accept extra arguments."
+            yield 2
+        }
+        yield _run_desktop()
+    }
+    # py-import: from .cli import main as cli_main
+    yield int(cli_main(args))
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

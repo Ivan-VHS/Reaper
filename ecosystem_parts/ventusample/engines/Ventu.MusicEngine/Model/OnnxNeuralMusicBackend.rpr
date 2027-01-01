@@ -1,0 +1,230 @@
+# Converted from C#: engines/Ventu.MusicEngine/Model/OnnxNeuralMusicBackend.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Security.Cryptography;
+# cs: using System.Text.Json;
+# cs: using Microsoft.ML.OnnxRuntime;
+# cs: using Microsoft.ML.OnnxRuntime.Tensors;
+
+# cs: namespace Ventu.MusicEngine.Model;
+
+# cs: public sealed record MusicTensorInput(float[] Values, int[] Dimensions);
+
+# / <summary>
+# / Model-specific tokenizer/conditioning adapter. The runtime does not invent a
+# / generic tokenizer for arbitrary music models; the adapter must match the
+# / exact tokenizer and input tensor contract used when the model was trained.
+# / </summary>
+# cs: public interface IMusicPromptTensorizer
+# cs: {
+    # cs: ValueTask<MusicTensorInput> EncodeAsync(
+        # cs: string prompt,
+        # cs: int sampleRate,
+        # cs: int durationSeconds,
+        # cs: int seed,
+        # cs: CancellationToken cancellationToken);
+}
+
+# / <summary>
+# / ONNX Runtime CPU backend for models whose graph maps one prompt-conditioning
+# / tensor to a mono/stereo waveform tensor. Weights and manifest are validated
+# / before the native inference session is created.
+# / </summary>
+# cs: public sealed class OnnxNeuralMusicBackend : INeuralMusicBackend, IDisposable
+# cs: {
+    # cs: private readonly NeuralModelManifest _manifest;
+    # cs: private readonly InferenceSession _session;
+    # cs: private readonly IMusicPromptTensorizer _tensorizer;
+    # cs: private readonly SemaphoreSlim _inferenceGate;
+    # cs: private bool _disposed;
+
+    # cs: private OnnxNeuralMusicBackend(
+        # cs: NeuralModelManifest manifest,
+        # cs: InferenceSession session,
+        # cs: IMusicPromptTensorizer tensorizer,
+        # cs: int maximumConcurrentRuns)
+    # cs: {
+        # cs: _manifest = manifest;
+        # cs: _session = session;
+        # cs: _tensorizer = tensorizer;
+        # cs: _inferenceGate = new SemaphoreSlim(maximumConcurrentRuns, maximumConcurrentRuns);
+    }
+
+    # cs: public string ModelId => _manifest.ModelId;
+    # cs: public string ModelVersion => _manifest.Version;
+    # cs: public string ManifestSHA256 { get; private init; } = "";
+    # cs: public string WeightsSHA256 => _manifest.WeightsSha256;
+    # cs: public string RuntimeName => "onnxruntime-cpu";
+    # cs: public bool IsReady => !_disposed;
+    # cs: public int OutputSampleRate => _manifest.OutputSampleRate;
+    # cs: public int OutputChannels => _manifest.OutputChannels;
+
+    # cs: public static async Task<OnnxNeuralMusicBackend> LoadAsync(
+        # cs: string manifestPath,
+        # cs: string trustedManifestSha256,
+        # cs: IMusicPromptTensorizer tensorizer,
+        # cs: int maximumConcurrentRuns = 1,
+        # cs: int intraOpThreads = 0,
+        # cs: CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(tensorizer);
+        # cs: if (maximumConcurrentRuns is < 1 or > 4)
+            # cs: throw new ArgumentOutOfRangeException(nameof(maximumConcurrentRuns));
+        # cs: if (intraOpThreads is < 0 or > 32)
+            # cs: throw new ArgumentOutOfRangeException(nameof(intraOpThreads));
+        # cs: if (string.IsNullOrWhiteSpace(trustedManifestSha256) ||
+            # cs: trustedManifestSha256.Length != 64 ||
+            # cs: !trustedManifestSha256.All(Uri.IsHexDigit))
+            # cs: throw new ArgumentException("An out-of-band trusted manifest SHA-256 pin is required.",
+                # cs: nameof(trustedManifestSha256));
+
+        vary fullManifestPath := Path.GetFullPath(manifestPath)
+        vary attributes := File.GetAttributes(fullManifestPath)
+        # cs: if ((attributes & FileAttributes.ReparsePoint) != 0)
+            # cs: throw new InvalidDataException("Model manifest must not be a symlink or reparse point.");
+
+        vary rawManifest := await File.ReadAllBytesAsync(fullManifestPath, cancellationToken)
+        # cs: if (rawManifest.Length is 0 or > 1024 * 1024)
+            # cs: throw new InvalidDataException("Model manifest must be between 1 byte and 1 MiB.");
+
+        vary actualManifestHash := Convert.ToHexString(SHA256.HashData(rawManifest)).ToLowerInvariant()
+        # cs: if (!CryptographicOperations.FixedTimeEquals(
+                # cs: Convert.FromHexString(actualManifestHash),
+                # cs: Convert.FromHexString(trustedManifestSha256)))
+            # cs: throw new InvalidDataException("Model manifest does not match the trusted out-of-band SHA-256 pin.");
+
+        vary validation := await NeuralModelContract.ValidateAsync(fullManifestPath, cancellationToken)
+        # cs: if (!validation.Valid)
+            # cs: throw new InvalidDataException("Model validation failed: " + string.Join("; ", validation.Errors));
+
+        vary manifest := JsonSerializer.Deserialize<NeuralModelManifest>(
+            # cs: rawManifest,
+            # cs: new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            # cs: ?? throw new InvalidDataException("Model manifest is empty.");
+
+        # cs: if (!string.Equals(manifest.Task, "text-to-music", StringComparison.Ordinal) ||
+            # cs: !string.Equals(manifest.Runtime, "onnxruntime-cpu", StringComparison.OrdinalIgnoreCase))
+            # cs: throw new InvalidDataException("This backend accepts only text-to-music ONNX Runtime CPU models.");
+
+        vary weightsPath := Path.GetFullPath(Path.Combine(
+            # cs: Path.GetDirectoryName(fullManifestPath)!, manifest.WeightsFile));
+        vary options := new SessionOptions
+        # cs: {
+            # cs: ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
+            # cs: GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
+            # cs: IntraOpNumThreads = intraOpThreads == 0 ? Math.Max(1, Environment.ProcessorCount / 2) : intraOpThreads
+        }
+
+        # cs: InferenceSession? session = null;
+        # cs: try
+        # cs: {
+            # cs: session = new InferenceSession(weightsPath, options);
+            # cs: if (!session.InputMetadata.ContainsKey(manifest.InputName))
+                # cs: throw new InvalidDataException($"ONNX input tensor '{manifest.InputName}' was not found.");
+            # cs: if (!session.OutputMetadata.ContainsKey(manifest.OutputName))
+                # cs: throw new InvalidDataException($"ONNX output tensor '{manifest.OutputName}' was not found.");
+
+            yield new OnnxNeuralMusicBackend(manifest, session, tensorizer, maximumConcurrentRuns)
+            # cs: {
+                # cs: ManifestSHA256 = actualManifestHash
+            }
+        }
+        # cs: catch
+        # cs: {
+            # cs: session?.Dispose();
+            # cs: throw;
+        }
+        # cs: finally
+        # cs: {
+            # cs: options.Dispose();
+        }
+    }
+
+    # cs: public async ValueTask<float[]> GenerateAudioAsync(
+        # cs: string prompt,
+        # cs: int sampleRate,
+        # cs: int durationSeconds,
+        # cs: int seed,
+        # cs: CancellationToken cancellationToken)
+    # cs: {
+        # cs: ObjectDisposedException.ThrowIf(_disposed, this);
+        # cs: if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > 4000)
+            # cs: throw new ArgumentException("Prompt must contain 1..4000 characters.", nameof(prompt));
+        # cs: if (sampleRate != _manifest.OutputSampleRate)
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleRate),
+                # cs: "Requested sample rate does not match the verified model output contract.");
+        # cs: if (durationSeconds is < 1 || durationSeconds > _manifest.MaximumDurationSeconds)
+            # cs: throw new ArgumentOutOfRangeException(nameof(durationSeconds),
+                # cs: "Requested duration exceeds the verified model limit.");
+
+        # cs: await _inferenceGate.WaitAsync(cancellationToken);
+        # cs: try
+        # cs: {
+            # cs: cancellationToken.ThrowIfCancellationRequested();
+            vary encoded := await _tensorizer.EncodeAsync(
+                # cs: prompt, sampleRate, durationSeconds, seed, cancellationToken);
+            # cs: ValidateInputTensor(encoded);
+
+            vary tensor := new DenseTensor<float>(encoded.Values, encoded.Dimensions)
+            vary input := NamedOnnxValue.CreateFromTensor(_manifest.InputName, tensor)
+            # cs: using var outputs = _session.Run(new[] { input });
+            # cs: cancellationToken.ThrowIfCancellationRequested();
+
+            vary output := outputs.FirstOrDefault(value =>
+                # cs: string.Equals(value.Name, _manifest.OutputName, StringComparison.Ordinal))
+                # cs: ?? throw new InvalidDataException("ONNX inference did not return the declared output tensor.");
+
+            vary samples := output.AsTensor<float>().ToArray()
+            vary expectedSamples := checked(sampleRate * durationSeconds * _manifest.OutputChannels)
+            # cs: if (samples.Length != expectedSamples)
+                # cs: throw new InvalidDataException(
+                    # cs: $"ONNX output length mismatch: got {samples.Length}, expected {expectedSamples} samples.");
+
+            # cs: for (var index = 0; index < samples.Length; index++)
+            # cs: {
+                # cs: if (!float.IsFinite(samples[index]))
+                    # cs: throw new InvalidDataException($"ONNX output contains a non-finite sample at index {index}.");
+            }
+
+            yield samples
+        }
+        # cs: finally
+        # cs: {
+            # cs: _inferenceGate.Release();
+        }
+    }
+
+    craft ValidateInputTensor(input) {
+    # cs: {
+        # cs: if (input.Values is null || input.Dimensions is null ||
+            # cs: input.Dimensions.Length is < 1 or > 8 ||
+            # cs: input.Values.Length is < 1 or > 16_777_216)
+            # cs: throw new InvalidDataException("Prompt tensor is empty or exceeds the input limits.");
+
+        # cs: long elementCount = 1;
+        # cs: foreach (var dimension in input.Dimensions)
+        # cs: {
+            # cs: if (dimension is < 1 or > 16_777_216)
+                # cs: throw new InvalidDataException("Prompt tensor contains an invalid dimension.");
+            # cs: elementCount = checked(elementCount * dimension);
+        }
+        # cs: if (elementCount != input.Values.Length)
+            # cs: throw new InvalidDataException("Prompt tensor dimensions do not match its data length.");
+
+        # cs: foreach (var value in input.Values)
+        # cs: {
+            # cs: if (!float.IsFinite(value))
+                # cs: throw new InvalidDataException("Prompt tensor contains a non-finite value.");
+        }
+    }
+
+    craft Dispose() {
+    # cs: {
+        # cs: if (_disposed)
+            yield nothing
+        # cs: _disposed = true;
+        # cs: _session.Dispose();
+        # cs: _inferenceGate.Dispose();
+    }
+}
+}}

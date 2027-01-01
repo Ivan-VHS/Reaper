@@ -1,0 +1,108 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_toolchain_conformance.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make manifestPath := path.join(root, "federation/toolchain-conformance.v1.json")
+make schemaPath := path.join(root, "schemas/toolchain-conformance.v1.schema.json")
+make manifest := JSON.parse(readFileSync(manifestPath, "utf8"))
+make schema := JSON.parse(readFileSync(schemaPath, "utf8"))
+make errors := []
+
+craft add(message) {
+  # mjs: errors.push(message);
+}
+
+craft isRecord(value) {
+  yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft exactKeys(value, keys) {
+  yield isRecord(value) && Object.keys(value).every((key) => keys.includes(key)) &&
+    # mjs: keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+
+craft validateToolchainManifest(value, schemaValue) {
+  make issues := []
+  make issue := (message) => issues.push(message)
+  # mjs: if (!exactKeys(value, ["schema", "version", "adoption_status", "candidate_upstream", "baseline_target", "abi_boundary", "authority", "repository_os"])) {
+    # mjs: issue("manifest has missing or unknown top-level fields");
+    yield { ok: false, errors: issues }
+  }
+  # mjs: if (value.schema !== "duckos.toolchain-conformance.v1" || value.version !== "1.0.0" ||
+      # mjs: value.adoption_status !== "candidate-upstream-pull-requests") {
+    # mjs: issue("manifest must remain a v1.0.0 candidate until upstream merges are complete");
+  }
+  # mjs: if (!Array.isArray(value.candidate_upstream)) {
+    # mjs: issue("candidate_upstream must be an array");
+  # mjs: } else {
+    make ids := new Set()
+    # mjs: for (const item of value.candidate_upstream) {
+      # mjs: if (!exactKeys(item, ["contract_id", "repository", "branch", "commit", "pull_request", "contract_path", "schema_id", "status"])) {
+        # mjs: issue("upstream entry has missing or unknown fields");
+        # mjs: continue;
+      }
+      # mjs: if (ids.has(item.contract_id)) issue("duplicate upstream contract id: " + item.contract_id);
+      # mjs: ids.add(item.contract_id);
+      # mjs: if (!["Ivan-VHS/Reaper", "Ivan-VHS/Pytyliki"].includes(item.repository) ||
+          # mjs: !/^[0-9a-f]{40}$/.test(item.commit) || !Number.isSafeInteger(item.pull_request) ||
+          # mjs: item.pull_request < 1 || typeof item.branch !== "string" || item.branch.length === 0 ||
+          # mjs: typeof item.contract_path !== "string" || item.contract_path.length === 0 ||
+          # mjs: typeof item.schema_id !== "string" || item.schema_id.length === 0 ||
+          # mjs: item.status !== "candidate") {
+        # mjs: issue("upstream entry is malformed or incorrectly marked adopted: " + item.contract_id);
+      }
+    }
+    # mjs: for (const required of ["reaper.plan-ir.v1", "pytyliki.abi-layout.v1", "pytyliki.target-profile.v1"]) {
+      # mjs: if (!ids.has(required)) issue("missing required upstream contract: " + required);
+    }
+  }
+  # mjs: if (!exactKeys(value.baseline_target, ["profile_id", "architecture", "data_model", "endianness", "calling_convention", "object_format", "execution_model", "allocator", "red_zone_bytes"]) ||
+      # mjs: value.baseline_target.profile_id !== "x86_64-sysv64-freestanding-noalloc" ||
+      # mjs: value.baseline_target.architecture !== "x86_64" || value.baseline_target.data_model !== "LP64" ||
+      # mjs: value.baseline_target.endianness !== "little" || value.baseline_target.calling_convention !== "sysv64" ||
+      # mjs: value.baseline_target.object_format !== "ELF64" || value.baseline_target.execution_model !== "freestanding" ||
+      # mjs: value.baseline_target.allocator !== "none" || value.baseline_target.red_zone_bytes !== 0) {
+    # mjs: issue("baseline target profile has drifted from x86_64 LP64 SYSV64 freestanding no_alloc");
+  }
+  # mjs: if (!exactKeys(value.abi_boundary, ["object_abi", "kernel_abi", "direct_object_load_allowed", "abi_recompile_or_adapter_required"]) ||
+      # mjs: value.abi_boundary.object_abi !== "SYSV64" || value.abi_boundary.kernel_abi !== "DABI64" ||
+      # mjs: value.abi_boundary.direct_object_load_allowed !== false ||
+      # mjs: value.abi_boundary.abi_recompile_or_adapter_required !== true) {
+    # mjs: issue("SYSV64 and DABI64 must remain a non-transparent ABI boundary");
+  }
+  # mjs: if (!exactKeys(value.authority, ["plan_ir_grants_capabilities", "target_profile_grants_capabilities", "capability_broker", "device_execution_requires_dak_adapter"]) ||
+      # mjs: value.authority.plan_ir_grants_capabilities !== false ||
+      # mjs: value.authority.target_profile_grants_capabilities !== false ||
+      # mjs: value.authority.capability_broker !== "duckos/security/capability_broker.rpr" ||
+      # mjs: value.authority.device_execution_requires_dak_adapter !== true) {
+    # mjs: issue("capability authority must remain in DAK and trusted adapters");
+  }
+  make repositoryOs := value.repository_os
+  # mjs: if (!exactKeys(repositoryOs, ["engineering_repository_is_package_repository", "lifecycle", "artifact_evidence", "promotion_rule"]) ||
+      # mjs: repositoryOs.engineering_repository_is_package_repository !== false ||
+      # mjs: !Array.isArray(repositoryOs.lifecycle) ||
+      # mjs: repositoryOs.lifecycle.slice(0, 5).join("/") !== "source/build/package/artifact/publish" ||
+      # mjs: !Array.isArray(repositoryOs.artifact_evidence) ||
+      # mjs: !["source_commit", "plan_ir_schema", "abi_layout_schema", "target_profile", "output_sha256", "provenance"].every((item) => repositoryOs.artifact_evidence.includes(item)) ||
+      # mjs: typeof repositoryOs.promotion_rule !== "string" || repositoryOs.promotion_rule.length === 0) {
+    # mjs: issue("Repository OS lifecycle or artifact evidence is incomplete");
+  }
+  # mjs: if (!isRecord(schemaValue) || schemaValue.properties?.schema?.const !== "duckos.toolchain-conformance.v1" ||
+      # mjs: schemaValue.additionalProperties !== false) {
+    # mjs: issue("toolchain conformance JSON Schema is missing or not strict");
+  }
+  yield { ok: issues.length === 0, errors: issues }
+}
+
+make result := validateToolchainManifest(manifest)
+# mjs: if (!result.ok) {
+  # mjs: for (const message of result.errors) add(message);
+  # mjs: process.stderr.write(errors.join("\n") + "\n");
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  # mjs: process.stdout.write("DAK_TOOLCHAIN_CONFORMANCE_V1:PASS status=candidate\n");
+}

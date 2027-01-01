@@ -1,0 +1,35 @@
+# Converted from PowerShell: source-portfolio/Builder-UPT/packaging/build_windows_exe.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+    # ps1: [string]$Version = "",
+    # ps1: [switch]$SkipTests,
+    # ps1: [switch]$SkipInstaller
+# ps1: )
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $Root = Split-Path -Parent $PSScriptRoot
+# ps1: Set-Location $Root
+# ps1: if ([string]::IsNullOrWhiteSpace($Version)) { $Version = (Get-Content VERSION -Raw).Trim() }
+
+# ps1: if (-not $SkipTests) {
+    # ps1: python -m pytest
+    # ps1: if ($LASTEXITCODE -ne 0) { throw "Tests failed; refusing to build release executables." }
+}
+
+# ps1: python -c "import PyInstaller" 2>$null
+# ps1: if ($LASTEXITCODE -ne 0) {
+    # ps1: throw "PyInstaller is required. Install it in this environment with: python -m pip install '.[freeze]'"
+}
+
+# ps1: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Builder-UPT --paths . desktop/builder_upt.py
+# ps1: if ($LASTEXITCODE -ne 0) { throw "GUI executable build failed." }
+# ps1: python -m PyInstaller --noconfirm --clean --onefile --console --name builder-upt --paths . packaging/cli_entry.py
+# ps1: if ($LASTEXITCODE -ne 0) { throw "CLI executable build failed." }
+
+# ps1: if (-not $SkipInstaller) {
+    # ps1: $Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    # ps1: if (-not $Iscc) { throw "Inno Setup 6/7 was not found. Install Inno Setup or pass -SkipInstaller." }
+    # ps1: iscc "/DAppVersion=$Version" packaging/Builder-UPT.iss
+    # ps1: if ($LASTEXITCODE -ne 0) { throw "Setup.exe build failed." }
+}
+emit "Windows release outputs are in $Root\dist"

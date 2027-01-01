@@ -1,0 +1,86 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-workspace.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { VirtualWorkspace, MAX_WORKSPACE_FILE_BYTES, WORKSPACE_STORAGE_KEY } from "../mora/workspace.js";
+
+craft makeStorage() {
+  make values := new Map()
+  yield {
+    # mjs: getItem(key) { return values.has(key) ? values.get(key) : null; },
+    # mjs: setItem(key, value) { values.set(key, String(value)); },
+    # mjs: removeItem(key) { values.delete(key); }
+  }
+}
+
+# mjs: test("workspace starts with a navigable home tree and sample files", () => {
+  make workspace := new VirtualWorkspace(makeStorage())
+  # mjs: assert.deepEqual(workspace.path("documents"), ["Home", "Documents"]);
+  # mjs: assert.equal(workspace.get("workspace-rpr").name, "workspace.rpr");
+  # mjs: assert.equal(workspace.list("home").filter((item) => item.type === "folder").length, 6);
+# mjs: });
+
+# mjs: test("folder and text file creation, rename and removal are persisted", () => {
+  make storage := makeStorage()
+  make workspace := new VirtualWorkspace(storage)
+  make folder := workspace.createFolder("Notes", "documents")
+  make file := workspace.createFile("draft.txt", "Hello DuckOS", folder.id)
+  # mjs: assert.equal(workspace.get(file.id).content, "Hello DuckOS");
+  # mjs: workspace.rename(file.id, "final.txt");
+  # mjs: assert.equal(workspace.get(file.id).name, "final.txt");
+  # mjs: assert.equal(workspace.remove(folder.id), 2);
+
+  make restored := new VirtualWorkspace(storage)
+  # mjs: assert.equal(restored.get(folder.id), null);
+# mjs: });
+
+# mjs: test("sample system files are protected against edits", () => {
+  make workspace := new VirtualWorkspace(makeStorage())
+  # mjs: assert.throws(() => workspace.rename("theme-json", "custom.json"), /read-only/);
+  # mjs: assert.throws(() => workspace.remove("theme-json"), /protected/);
+# mjs: });
+
+# mjs: test("search and sorting operate on current entries", () => {
+  make workspace := new VirtualWorkspace(makeStorage())
+  # mjs: workspace.createFile("zeta.txt", "z", "documents");
+  # mjs: workspace.createFile("alpha.txt", "a", "documents");
+  make names := workspace.list("documents", { sort: "name" }).map((item) => item.name)
+  # mjs: assert.deepEqual(names, ["alpha.txt", "system-report.duck", "workspace.rpr", "zeta.txt"]);
+  # mjs: assert.equal(workspace.search("workspace").length, 1);
+# mjs: });
+
+# mjs: test("file size limit is enforced in UTF-8 bytes", () => {
+  make workspace := new VirtualWorkspace(makeStorage())
+  # mjs: assert.throws(
+    # mjs: () => workspace.createFile("too-large.txt", "x".repeat(MAX_WORKSPACE_FILE_BYTES + 1)),
+    # mjs: /2 MiB/
+  # mjs: );
+  # mjs: assert.equal(workspace.createFile("small.txt", "ok").size, 2);
+# mjs: });
+
+# mjs: test("invalid names cannot escape the virtual folder tree", () => {
+  make workspace := new VirtualWorkspace(makeStorage())
+  # mjs: for (const name of ["../secrets", "folder/name", "C:\\\\boot.ini", "a:b"]) {
+    # mjs: assert.throws(() => workspace.createFolder(name), /name of up to 120 characters/);
+  }
+# mjs: });
+
+# mjs: test("a malformed or cyclic stored tree is discarded", () => {
+  make storage := makeStorage()
+  # mjs: storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify([
+    # mjs: { id: "home", name: "Home", type: "folder", parentId: null },
+    # mjs: { id: "a", name: "A", type: "folder", parentId: "b" },
+    # mjs: { id: "b", name: "B", type: "folder", parentId: "a" }
+  # mjs: ]));
+  make workspace := new VirtualWorkspace(storage)
+  # mjs: assert.equal(workspace.get("a"), null);
+  # mjs: assert.deepEqual(workspace.path("documents"), ["Home", "Documents"]);
+# mjs: });
+
+# mjs: test("memory-only mode is explicit when storage is unavailable", () => {
+  make workspace := new VirtualWorkspace(nothing)
+  make file := workspace.createFile("session.txt", "temporary")
+  # mjs: assert.equal(workspace.persistenceAvailable, false);
+  # mjs: assert.equal(workspace.get(file.id).content, "temporary");
+# mjs: });

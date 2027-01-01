@@ -1,0 +1,38 @@
+# Duck / Pytyliki host provider v1: admission policy only; no host execution.
+import "system/programs/reaper/system_programs_563.rpr" as system_programs
+import "system/programs/reaper/pytyliki_host_provider_v1.rpr" as provider
+
+assert(system_programs["system_program_count"]() == 563, "the canonical Duck catalogue contains 563 entries")
+assert(system_programs["system_program_catalog_valid"](), "the canonical 563-entry catalogue remains valid")
+assert(provider["duck_pytyliki_host_provider_count"]() == 14, "the native bootstrap binds exactly 14 catalogue entries")
+assert(provider["duck_pytyliki_host_provider_catalog_valid"](), "every provider mapping must match the source-of-truth catalogue")
+
+make first := provider["duck_pytyliki_host_provider_find"]("DKSYS-0025")
+make last := provider["duck_pytyliki_host_provider_find"]("DKSYS-0533")
+assert(first[0] == "OK" and first[1][1] == "process-registry-inspect", "first provider mapping stays stable")
+assert(last[0] == "OK" and last[1][1] == "locale-monotonic-clock-inspect", "last provider mapping stays stable")
+assert(provider["duck_pytyliki_host_provider_find"]("DKSYS-0564")[0] == "ERR", "unknown DKSYS ID has no provider mapping")
+assert(provider["duck_pytyliki_host_provider_find"]("DKSYS-0028")[0] == "ERR", "write/privileged entries are not bound")
+
+make admitted := provider["duck_pytyliki_host_provider_request_admit"]("DKSYS-0025", ["system.process.read"], 1, 1, 0, "linux-host-readonly-v1")
+assert(admitted[0] == "host-bootstrap-only", "authorized read-only entry produces a typed host request")
+assert(admitted[1][0] == "duck.system-program-request.v1", "typed request envelope schema is stable")
+assert(admitted[1][2] == "DKSYS-0025", "typed request envelope retains the canonical DKSYS ID")
+assert(admitted[2][7] == "bootstrap-host-probe", "binding exposes its bootstrap-only maturity")
+
+make missing_grant := provider["duck_pytyliki_host_provider_request_admit"]("DKSYS-0025", [], 2, 2, 0, "linux-host-readonly-v1")
+assert(missing_grant[0] == "DENY" and missing_grant[1] == "required-capability-missing", "missing capability is denied by the source policy")
+make wrong_target := provider["duck_pytyliki_host_provider_request_admit"]("DKSYS-0025", ["system.process.read"], 3, 3, 0, "windows-host")
+assert(wrong_target == ["DENY", "target-profile-mismatch"], "an unqualified target cannot use the Linux provider")
+make arguments := provider["duck_pytyliki_host_provider_request_admit"]("DKSYS-0025", ["system.process.read"], 4, 4, 1, "linux-host-readonly-v1")
+assert(arguments == ["DENY", "bootstrap-arguments-not-supported"], "v1 native handlers accept no user arguments")
+make bad_sequence := provider["duck_pytyliki_host_provider_request_admit"]("DKSYS-0025", ["system.process.read"], 5, 0, 0, "linux-host-readonly-v1")
+assert(bad_sequence[0] == "DENY", "invalid sequence is rejected by catalogue admission")
+
+# Enumerate all 14 source mappings and assert that each remains read-only.
+each binding in provider["DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS"] {
+    assert(binding[4] == "read", "provider bindings must remain read-only")
+    assert(binding[8] == "linux-host-readonly-v1", "provider target must stay explicit")
+}
+
+emit "DAK_PYTYLIKI_HOST_PROVIDER_V1:PASS"

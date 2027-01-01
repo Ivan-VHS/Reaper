@@ -1,0 +1,548 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/embedded.py
+# Target language: Reaper (.rpr)
+
+# Small, explicit Embedded C project tooling for Reaper Studio and the CLI.
+#
+# The build path invokes a user-installed cross compiler with an argv vector (never
+# through a shell). It does not flash devices or silently access hardware.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import shutil
+# py-import: import struct
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class EmbeddedError(RuntimeError)
+# An invalid embedded project, profile, or build operation.
+# class Region
+# py-ann: name: str
+# py-ann: base: int
+# py-ann: size: int
+# class McuProfile
+# py-ann: id: str
+# py-ann: architecture: str
+# py-ann: compiler: str
+# py-ann: flags: tuple[str, ...]
+# py-ann: clock_hz: int
+# py-ann: flash: Region
+# py-ann: sram: Region
+# py-ann: stack_bytes: int
+craft McuProfile__to_dict(self) {
+    yield {"version": 1, "id": self["id"], "architecture": self["architecture"], "compiler": self["compiler"], "compiler_flags": list(self["flags"]), "clock_hz": self["clock_hz"], "flash": asdict(self["flash"]), "sram": asdict(self["sram"]), "stack_bytes": self["stack_bytes"], "sources": ["src/main.c"], "linker_script": "linker.ld"}
+}
+
+make PROFILES := {"cortex-m4-reference": McuProfile("cortex-m4-reference", "arm-cortex-m", "arm-none-eabi-gcc", ["-mcpu=cortex-m4", "-mthumb"], 84000000, Region("FLASH", 134217728, (512 * 1024)), Region("SRAM", 536870912, (128 * 1024)), 2048), "riscv32imc-reference": McuProfile("riscv32imc-reference", "riscv32", "riscv64-unknown-elf-gcc", ["-march=rv32imc", "-mabi=ilp32"], 50000000, Region("FLASH", 536870912, (256 * 1024)), Region("SRAM", 2147483648, (64 * 1024)), 2048), "avr-atmega328p": McuProfile("avr-atmega328p", "avr", "avr-gcc", ["-mmcu=atmega328p"], 16000000, Region("FLASH", 0, (32 * 1024)), Region("SRAM", 8388864, (2 * 1024)), 256)}
+make MAIN_TEMPLATE := "#include <stdint.h>\n\n/* A hardware-neutral bring-up loop.\n * Replace this counter with SVD-derived, device-specific GPIO operations.\n * This example deliberately does not guess a vendor's MMIO addresses.\n */\nstatic volatile uint32_t heartbeat;\n\nint main(void)\n{\n    for (;;) {\n        heartbeat++;\n    }\n}\n"
+craft _positive_int(value, field, allow_zero) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise EmbeddedError(f'{field} must be an integer')
+    }
+    if (value < pick(allow_zero, 0, 1)) {
+        # py-stmt: raise EmbeddedError(f"{field} must be {('non-negative' if allow_zero else 'positive')}")
+    }
+    yield value
+}
+
+craft profile_from_dict(raw) {
+    if (not isinstance(raw, dict)) {
+        # py-stmt: raise EmbeddedError('embedded profile must be a JSON object')
+    }
+    if (raw["get"]("version", 1) != 1) {
+        # py-stmt: raise EmbeddedError('unsupported embedded profile version')
+    }
+    craft region(key) {
+        make item := raw["get"](key)
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise EmbeddedError(f'profile is missing the {key} memory region')
+        }
+        make base := _positive_int(item["get"]("base"), text(key) ++ ".base", true)
+        make size := _positive_int(item["get"]("size"), text(key) ++ ".size")
+        if ((base + size) > 4294967296) {
+            # py-stmt: raise EmbeddedError(f'{key} region exceeds the 32-bit address space')
+        }
+        make name := str(item["get"]("name", key["upper"]()))
+        if (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*", name)) {
+            # py-stmt: raise EmbeddedError(f'{key}.name must be a linker-safe identifier')
+        }
+        yield Region(name, base, size)
+    }
+
+    # py-assign: flash, sram = (region('flash'), region('sram'))
+    vary _tmp_assign := [region("flash"), region("sram")]
+    make flash := _tmp_assign[0]
+    make sram := _tmp_assign[1]
+    if ((flash["base"] < (sram["base"] + sram["size"])) and (sram["base"] < (flash["base"] + flash["size"]))) {
+        # py-stmt: raise EmbeddedError('FLASH and SRAM regions overlap')
+    }
+    make flags := raw["get"]("compiler_flags", [])
+    if ((not isinstance(flags, list)) or (not all("(isinstance(x, str) and x for x in flags)"))) {
+        # py-stmt: raise EmbeddedError('compiler_flags must be a list of non-empty strings')
+    }
+    make profile := McuProfile(str(raw["get"]("id", raw["get"]("name", "custom"))), str(raw["get"]("architecture", "custom")), str(raw["get"]("compiler", "")), tuple(flags), _positive_int(raw["get"]("clock_hz", 1), "clock_hz"), flash, sram, _positive_int(raw["get"]("stack_bytes", 0), "stack_bytes", true))
+    if ((not profile["id"]) or (not profile["compiler"]) or (profile["stack_bytes"] > sram["size"])) {
+        # py-stmt: raise EmbeddedError('profile requires id/compiler and stack_bytes <= SRAM size')
+    }
+    yield profile
+}
+
+craft list_profiles() {
+    yield "[PROFILES[key].to_dict() for key in sorted(PROFILES)]"
+}
+
+craft get_profile(profile_id) {
+    # py-try
+    yield PROFILES[profile_id]
+    # py-except KeyError
+    # py-stmt: raise EmbeddedError(f'unknown MCU profile: {profile_id}') from error
+}
+
+craft linker_script(profile) {
+    yield "/* Generated reference linker script; verify addresses against the MCU datasheet. */\nENTRY(main)\nMEMORY\n{\n  " ++ text(profile["flash"]["name"]) ++ " (rx)  : ORIGIN = 0x" ++ text(profile["flash"]["base"]) ++ ", LENGTH = " ++ text(profile["flash"]["size"]) ++ "\n  " ++ text(profile["sram"]["name"]) ++ " (rwx) : ORIGIN = 0x" ++ text(profile["sram"]["base"]) ++ ", LENGTH = " ++ text(profile["sram"]["size"]) ++ "\n}\n_estack = ORIGIN(" ++ text(profile["sram"]["name"]) ++ ") + LENGTH(" ++ text(profile["sram"]["name"]) ++ ") - " ++ text(profile["stack_bytes"]) ++ ";\nSECTIONS\n{\n  .text : { KEEP(*(.isr_vector)) *(.text*) *(.rodata*) } > " ++ text(profile["flash"]["name"]) ++ "\n  .data : { _sdata = .; *(.data*) _edata = .; } > " ++ text(profile["sram"]["name"]) ++ " AT> " ++ text(profile["flash"]["name"]) ++ "\n  .bss (NOLOAD) : { _sbss = .; *(.bss*) *(COMMON) _ebss = .; } > " ++ text(profile["sram"]["name"]) ++ "\n  .noinit (NOLOAD) : { *(.noinit*) } > " ++ text(profile["sram"]["name"]) ++ "\n  /DISCARD/ : { *(.comment*) *(.note*) }\n}\n"
+}
+
+craft init_project(directory, profile_id, force) {
+    make root := Path(directory)["expanduser"]()["resolve"]()
+    make profile := get_profile(profile_id)
+    make _ := root["mkdir"](true, true)
+    make files := {text((root / "embedded.json")): (json["dumps"](profile["to_dict"](), 2) + "\n"), text((root / "linker.ld")): linker_script(profile), text(((root / "src") / "main.c")): MAIN_TEMPLATE}
+    make conflicts := "[str(path) for path in files if path.exists()]"
+    if (conflicts and (not force)) {
+        # py-stmt: raise EmbeddedError('refusing to overwrite existing files: ' + ', '.join(conflicts))
+    }
+    each _item in files["items"]() {
+        make _ := path["parent"]["mkdir"](true, true)
+        make _ := path["write_text"](body, "utf-8", "\n")
+    }
+    yield root
+}
+
+craft load_project(directory) {
+    make root := Path(directory)["expanduser"]()["resolve"]()
+    make config_path := (root / "embedded.json")
+    # py-try
+    make raw := json["loads"](config_path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise EmbeddedError(f'cannot read {config_path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise EmbeddedError(f'invalid JSON in {config_path}: {error}') from error
+    make profile := profile_from_dict(raw)
+    yield [root, raw, profile]
+}
+
+craft _inside_project(root, relative) {
+    make candidate := (root / relative)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](root)
+    # py-except ValueError
+    # py-stmt: raise EmbeddedError(f'project path escapes its root: {relative}') from error
+    yield candidate
+}
+
+craft parse_diagnostics(output) {
+    make pattern := re["compile"]("^(?P<file>.*?):(?P<line>\\d+)(?::(?P<column>\\d+))?:\\s*(?P<severity>fatal error|error|warning|note):\\s*(?P<message>.*)$")
+    make results := []
+    each line in output["splitlines"]() {
+        make match_py := pattern["match"](line["strip"]())
+        if match_py {
+            make item := match_py["groupdict"]()
+            # py-assign: item['line'] = int(item['line'])
+            vary _tmp_assign := int(item["line"])
+            # py-assign: item['column'] = int(item['column']) if item['column'] else None
+            vary _tmp_assign := pick(item["column"], int(item["column"]), nothing)
+            make _ := results["append"](item)
+        }
+    }
+    yield results
+}
+
+craft parse_size_output(output) {
+    make sections := {}
+    each line in output["splitlines"]() {
+        make match_py := re["match"]("^\\s*(\\.[A-Za-z0-9_.$-]+)\\s+(\\d+)(?:\\s+0x[0-9a-fA-F]+)?\\s*$", line)
+        if match_py {
+            # py-assign: sections[match.group(1)] = int(match.group(2))
+            vary _tmp_assign := int(match_py["group"](2))
+        }
+    }
+    yield sections
+}
+
+craft parse_map_file(path) {
+    make sections := {}
+    make pattern := re["compile"]("^\\s*(\\.[A-Za-z0-9_.$-]+)\\s+0x[0-9a-fA-F]+\\s+0x([0-9a-fA-F]+)")
+    # py-try
+    make lines := Path(path)["read_text"]("utf-8", "replace")["splitlines"]()
+    # py-except OSError
+    yield sections
+    each line in lines {
+        make match_py := pattern["match"](line)
+        if match_py {
+            # py-assign: name, size_hex = match.groups()
+            vary _tmp_assign := match_py["groups"]()
+            make name := _tmp_assign[0]
+            make size_hex := _tmp_assign[1]
+            # py-assign: sections[name] = max(sections.get(name, 0), int(size_hex, 16))
+            vary _tmp_assign := max(sections["get"](name, 0), int(size_hex, 16))
+        }
+    }
+    yield sections
+}
+
+craft memory_budget(profile, sections) {
+    craft total(names) {
+        yield sum("(max(0, int(sections.get(name, 0))) for name in names)")
+    }
+
+    make text := total([".text", ".isr_vector"])
+    make rodata := total([".rodata"])
+    make data := total([".data"])
+    make bss := total([".bss", ".noinit"])
+    make flash_used := ((text + rodata) + data)
+    make sram_used := ((data + bss) + profile["stack_bytes"])
+    yield {"flash_used": flash_used, "flash_total": profile["flash"]["size"], "flash_percent": round(((flash_used * 100.0) / profile["flash"]["size"]), 3), "flash_ok": (flash_used <= profile["flash"]["size"]), "sram_static_used": (data + bss), "stack_reserved": profile["stack_bytes"], "sram_used_with_stack": sram_used, "sram_total": profile["sram"]["size"], "sram_percent": round(((sram_used * 100.0) / profile["sram"]["size"]), 2), "sram_ok": (sram_used <= profile["sram"]["size"]), "sections": dict(sorted(sections["items"]()))}
+}
+
+craft _tool_path(name) {
+    make candidate := Path(name)["expanduser"]()
+    if (candidate["is_absolute"]() or (candidate["parent"] != Path("."))) {
+        yield pick(candidate["is_file"](), str(candidate["resolve"]()), nothing)
+    }
+    yield shutil["which"](name)
+}
+
+craft _run(command, cwd, timeout) {
+    # py-try
+    yield subprocess["run"](command, str(cwd), true, true, "utf-8", "replace", timeout, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise EmbeddedError(f'toolchain timed out after {timeout:g}s: {command[0]}') from error
+    # py-except OSError
+    # py-stmt: raise EmbeddedError(f'could not start toolchain {command[0]}: {error}') from error
+}
+
+craft build_project(directory, timeout) {
+    if ((timeout <= 0) or (timeout > 900)) {
+        # py-stmt: raise EmbeddedError('build timeout must be in the range (0, 900] seconds')
+    }
+    # py-assign: root, raw, profile = load_project(directory)
+    vary _tmp_assign := load_project(directory)
+    make root := _tmp_assign[0]
+    make raw := _tmp_assign[1]
+    make profile := _tmp_assign[2]
+    make compiler := _tool_path(profile["compiler"])
+    if (not compiler) {
+        # py-stmt: raise EmbeddedError(f'cross compiler not found: {profile.compiler}. Install the matching GNU toolchain and add it to PATH; discovery itself never installs or runs tools.')
+    }
+    make extra_flags := raw["get"]("extra_flags", [])
+    if ((not isinstance(extra_flags, list)) or (not all("(isinstance(x, str) and x for x in extra_flags)"))) {
+        # py-stmt: raise EmbeddedError('extra_flags must be a list of non-empty strings')
+    }
+    make sources_raw := raw["get"]("sources", ["src/main.c"])
+    if ((not isinstance(sources_raw, list)) or (not sources_raw)) {
+        # py-stmt: raise EmbeddedError('sources must be a non-empty list')
+    }
+    make sources := []
+    each entry in sources_raw {
+        if ((not isinstance(entry, str)) or (not entry["endswith"]([".c", ".S", ".s"]))) {
+            # py-stmt: raise EmbeddedError(f'unsupported source entry: {entry!r}')
+        }
+        make path := _inside_project(root, entry)
+        if (not path["is_file"]()) {
+            # py-stmt: raise EmbeddedError(f'source file does not exist: {entry}')
+        }
+        make _ := sources["append"](str(path))
+    }
+    make linker := _inside_project(root, str(raw["get"]("linker_script", "linker.ld")))
+    if (not linker["is_file"]()) {
+        # py-stmt: raise EmbeddedError(f'linker script does not exist: {linker}')
+    }
+    make build_dir := (root / "build")
+    make _ := build_dir["mkdir"](true)
+    # py-assign: elf, map_path = (build_dir / 'firmware.elf', build_dir / 'firmware.map')
+    change _tmp_assign := [(build_dir / "firmware.elf"), (build_dir / "firmware.map")]
+    make elf := _tmp_assign[0]
+    make map_path := _tmp_assign[1]
+    make command := [compiler, profile["flags"], extra_flags, "-std=c11", "-ffreestanding", "-fno-builtin", "-fdata-sections", "-ffunction-sections", "-nostdlib", "-Wl,-Map=" ++ text(map_path), "-Wl,--gc-sections", "-T" ++ text(linker), sources, "-o", str(elf)]
+    make result := _run(command, root, timeout)
+    make combined := ((result["stdout"] or "") + (result["stderr"] or ""))
+    make diagnostics := parse_diagnostics(combined)
+    if (result["returncode"] != 0) {
+        make detail := "\n"["join"]("(f\"{d['file']}:{d['line']}: {d['severity']}: {d['message']}\" for d in diagnostics)")
+        # py-stmt: raise EmbeddedError(f"build failed with exit code {result.returncode}\n{detail or combined.strip() or 'compiler returned no diagnostics'}")
+    }
+    if (not elf["is_file"]()) {
+        # py-stmt: raise EmbeddedError('compiler reported success but firmware.elf was not created')
+    }
+    vary sections := {}
+    make compiler_name := Path(profile["compiler"])["name"]
+    make size_tool_name := re["sub"]("gcc(?:\\.exe)?$", "size", compiler_name, re["IGNORECASE"])
+    make size_tool := pick((size_tool_name != compiler_name), _tool_path(size_tool_name), nothing)
+    if size_tool {
+        make size_result := _run([size_tool, "-A", str(elf)], root, min(timeout, 20.0))
+        change sections := pick((size_result["returncode"] == 0), parse_size_output(size_result["stdout"]), {})
+    }
+    if (not sections) {
+        change sections := parse_map_file(map_path)
+    }
+    make budget := memory_budget(profile, sections)
+    make artifacts := {"elf": str(elf), "map": str(map_path)}
+    make objcopy_name := re["sub"]("gcc(?:\\.exe)?$", "objcopy", compiler_name, re["IGNORECASE"])
+    make objcopy := pick((objcopy_name != compiler_name), _tool_path(objcopy_name), nothing)
+    if objcopy {
+        each _item in [["bin", "binary"], ["hex", "ihex"]] {
+            make output := (build_dir / "firmware." ++ text(suffix))
+            make copy_result := _run([objcopy, "-O", fmt, str(elf), str(output)], root, min(timeout, 20.0))
+            if ((copy_result["returncode"] == 0) and output["is_file"]()) {
+                # py-assign: artifacts[suffix] = str(output)
+                change _tmp_assign := str(output)
+            } else {
+                if copy_result["stderr"] {
+                    make _ := diagnostics["extend"](parse_diagnostics(copy_result["stderr"]))
+                }
+            }
+        }
+    }
+    yield {"ok": true, "compiler": compiler, "command": command, "diagnostics": diagnostics, "artifacts": artifacts, "budget": budget, "over_budget": (not (budget["flash_ok"] and budget["sram_ok"]))}
+}
+
+# class SimRegister
+# py-ann: name: str
+# py-ann: address: int
+make value := 0
+make writable_mask := 4294967295
+make access := "read-write"
+# class RegisterBank
+# Deterministic simulated MMIO register bank; never maps host addresses.
+craft RegisterBank____init__(self) {
+    # py-ann: self._registers: dict[str, SimRegister] = {}
+}
+
+craft RegisterBank__add(self, register) {
+    if ((not register["name"]) or (register["name"] in self["_registers"])) {
+        # py-stmt: raise EmbeddedError(f'duplicate or empty register name: {register.name!r}')
+    }
+    if (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_.]*", register["name"])) {
+        # py-stmt: raise EmbeddedError('register name contains unsupported characters')
+    }
+    if (not ((0 <= register["address"]) and (register["address"] <= 4294967295))) {
+        # py-stmt: raise EmbeddedError('register address must fit in 32 bits')
+    }
+    if ((not ((0 <= register["value"]) and (register["value"] <= 4294967295))) or (not ((0 <= register["writable_mask"]) and (register["writable_mask"] <= 4294967295)))) {
+        # py-stmt: raise EmbeddedError('register value and writable mask must fit in uint32')
+    }
+    if (not (register["access"] in ["read-only", "write-only", "read-write"])) {
+        # py-stmt: raise EmbeddedError(f'unsupported register access mode: {register.access}')
+    }
+    if ((register["access"] == "read-only") and register["writable_mask"]) {
+        # py-stmt: raise EmbeddedError('read-only register cannot have writable bits')
+    }
+    # py-assign: self._registers[register.name] = register
+    vary _tmp_assign := register
+}
+
+craft RegisterBank__read(self, name) {
+    # py-try
+    make register := self["_registers"][name]
+    # py-except KeyError
+    # py-stmt: raise EmbeddedError(f'unknown simulated register: {name}') from error
+    if (register["access"] == "write-only") {
+        # py-stmt: raise EmbeddedError(f'register is write-only: {name}')
+    }
+    yield register["value"]
+}
+
+craft RegisterBank__write(self, name, value) {
+    # py-try
+    make register := self["_registers"][name]
+    # py-except KeyError
+    # py-stmt: raise EmbeddedError(f'unknown simulated register: {name}') from error
+    if (register["access"] == "read-only") {
+        # py-stmt: raise EmbeddedError(f'register is read-only: {name}')
+    }
+    if ((not isinstance(value, int)) or (value < 0) or (value > 4294967295)) {
+        # py-stmt: raise EmbeddedError('register value must fit in uint32')
+    }
+    if bin_op("BitAnd", value, bit_not(register["writable_mask"])) {
+        # py-stmt: raise EmbeddedError(f'write touches reserved/read-only bits: {name}')
+    }
+    # py-assign: register.value = register.value & ~register.writable_mask | value
+    vary _tmp_assign := bin_op("BitOr", bin_op("BitAnd", register["value"], bit_not(register["writable_mask"])), value)
+    yield register["value"]
+}
+
+craft RegisterBank__snapshot(self) {
+    yield "{name: {'address': item.address, 'value': item.value, 'writable_mask': item.writable_mask, 'access': item.access} for name, item in sorted(self._registers.items())}"
+}
+
+craft load_svd(path) {
+    # Import the common CMSIS-SVD peripheral/register subset using stdlib XML.
+    make bank := RegisterBank()
+    # py-try
+    make root := ET["parse"](path)["getroot"]()
+    # py-except (OSError, ET.ParseError)
+    # py-stmt: raise EmbeddedError(f'cannot parse SVD file: {error}') from error
+    each peripheral in root["findall"](".//peripheral") {
+        make base_node := peripheral["find"]("baseAddress")
+        if ((base_node == nothing) or (not base_node["text"])) {
+            continue
+        }
+        make base := int(base_node["text"]["strip"](), 0)
+        each node in peripheral["findall"]("./registers/register") {
+            # py-assign: name_node, offset_node = (node.find('name'), node.find('addressOffset'))
+            vary _tmp_assign := [node["find"]("name"), node["find"]("addressOffset")]
+            make name_node := _tmp_assign[0]
+            make offset_node := _tmp_assign[1]
+            if ((name_node == nothing) or (offset_node == nothing) or (not name_node["text"]) or (not offset_node["text"])) {
+                continue
+            }
+            make name := text(peripheral["findtext"]("name", "PERIPH")) ++ "." ++ text(name_node["text"]["strip"]())
+            make reset := int((node["findtext"]("resetValue") or "0")["strip"](), 0)
+            make access := (node["findtext"]("access") or "read-write")["strip"]()
+            if (not (access in ["read-only", "write-only", "read-write"])) {
+                continue
+            }
+            make mask := pick((access == "read-only"), 0, 4294967295)
+            make _ := bank["add"](SimRegister(name, (base + int(offset_node["text"]["strip"](), 0)), reset, mask, access))
+        }
+    }
+    yield bank
+}
+
+craft crc8(data) {
+    vary crc := 0
+    each value in data {
+        # py-aug: crc ^= value
+        each _ in range(8) {
+            change crc := pick(bin_op("BitAnd", crc, 128), bin_op("BitAnd", bin_op("BitXor", bin_op("LShift", crc, 1), 7), 255), bin_op("BitAnd", bin_op("LShift", crc, 1), 255))
+        }
+    }
+    yield crc
+}
+
+craft encode_telemetry_frame(command, payload) {
+    if ((not ((0 <= command) and (command <= 255))) or (len(payload) > 4096)) {
+        # py-stmt: raise EmbeddedError('telemetry command must be uint8 and payload <= 4096 bytes')
+    }
+    make body := ((bytes([command]) + struct["pack"]("<H", len(payload))) + payload)
+    yield (("b'\\xa5'" + body) + bytes([crc8(body)]))
+}
+
+# class TelemetryDecoder
+# Incremental A5/command/length/payload/CRC8 telemetry decoder.
+craft TelemetryDecoder____init__(self, max_payload) {
+    if (not ((0 <= max_payload) and (max_payload <= 4096))) {
+        # py-stmt: raise EmbeddedError('max_payload must be 0..4096')
+    }
+    # py-assign: self.max_payload = max_payload
+    vary _tmp_assign := max_payload
+    # py-assign: self._buffer = bytearray()
+    change _tmp_assign := bytearray()
+}
+
+craft TelemetryDecoder__feed(self, chunk) {
+    make _ := self["_buffer"]["extend"](chunk)
+    make frames := []
+    while true {
+        # py-try
+        make start := self["_buffer"]["index"](165)
+        # py-except ValueError
+        make _ := self["_buffer"]["clear"]()
+        break
+        if start {
+            # py-stmt: del self._buffer[:start]
+        }
+        if (len(self["_buffer"]) < 5) {
+            break
+        }
+        make command := self["_buffer"][1]
+        make length := bin_op("BitOr", self["_buffer"][2], bin_op("LShift", self["_buffer"][3], 8))
+        if (length > self["max_payload"]) {
+            # py-stmt: del self._buffer[0]
+            continue
+        }
+        make frame_size := ((((1 + 1) + 2) + length) + 1)
+        if (len(self["_buffer"]) < frame_size) {
+            break
+        }
+        make body := bytes(self["_buffer"][slice_range(1, (4 + length))])
+        make expected := self["_buffer"][(4 + length)]
+        if (crc8(body) == expected) {
+            make _ := frames["append"]([command, bytes(self["_buffer"][slice_range(4, (4 + length))])])
+            # py-stmt: del self._buffer[:frame_size]
+        } else {
+            # py-stmt: del self._buffer[0]
+        }
+    }
+    yield frames
+}
+
+craft inspect_project(directory) {
+    # py-assign: root, raw, profile = load_project(directory)
+    vary _tmp_assign := load_project(directory)
+    make root := _tmp_assign[0]
+    make raw := _tmp_assign[1]
+    make profile := _tmp_assign[2]
+    yield {"project": str(root), "profile": profile["to_dict"](), "toolchain": (_tool_path(profile["compiler"]) != nothing), "sources": list(raw["get"]("sources", ["src/main.c"])), "linker_script": str(_inside_project(root, str(raw["get"]("linker_script", "linker.ld")))), "build_directory": str((root / "build"))}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper embedded", "Embedded C project workbench")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("profiles", "list built-in reference MCU profiles")
+    make profile_parser := commands["add_parser"]("profile", "show one profile as JSON")
+    make _ := profile_parser["add_argument"]("profile_id", sorted(PROFILES))
+    make init_parser := commands["add_parser"]("init", "create a starter Embedded C project")
+    make _ := init_parser["add_argument"]("directory")
+    make _ := init_parser["add_argument"]("--profile", "cortex-m4-reference", sorted(PROFILES))
+    make _ := init_parser["add_argument"]("--force", "store_true", "replace the three generated starter files")
+    each name in ["inspect", "build"] {
+        make item := commands["add_parser"](name, text(name) ++ " an Embedded C project")
+        make _ := item["add_argument"]("directory")
+    }
+    make _ := commands["choices"]["build"]["add_argument"]("--timeout", float, 90.0)
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "profiles") {
+        emit json["dumps"](list_profiles(), 2)
+    } else {
+        if (args["command"] == "profile") {
+            emit json["dumps"](get_profile(args["profile_id"])["to_dict"](), 2)
+        } else {
+            if (args["command"] == "init") {
+                make root := init_project(args["directory"], args["profile"], args["force"])
+                emit "Embedded C project created: " ++ text(root)
+                emit "Review embedded.json and linker.ld against the exact MCU datasheet before flashing."
+            } else {
+                if (args["command"] == "inspect") {
+                    emit json["dumps"](inspect_project(args["directory"]), 2)
+                } else {
+                    if (args["command"] == "build") {
+                        make result := build_project(args["directory"], args["timeout"])
+                        emit json["dumps"](result, 2)
+                        if result["over_budget"] {
+                            emit "WARNING: linked image exceeds the configured FLASH/SRAM budget."
+                            yield 3
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except (EmbeddedError, OSError, ValueError)
+    emit "reaper embedded: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,59 @@
+# Hardware Inventory and Driver Verification policy (HIDV).
+# CPU descriptors are normalized by a trusted platform/Pytyliki provider.
+# No CPUID instruction, memory test or privileged device probe runs here.
+
+import "../kernel/processor.rpr" as processor
+import "../security/capability_broker.rpr" as broker
+import "../gpu/oplage_bridge.rpr" as oplage
+
+export craft cpu_inventory_valid(cpus) {
+    yield processor["topology_valid"](cpus)
+}
+
+export craft efficiency_map(cpus) {
+    when not cpu_inventory_valid(cpus) { yield ["invalid", []] }
+    vary rows := []
+    each cpu in cpus {
+        make available_capacity := cpu[6] - cpu[7]
+        make avx2 := processor["feature_set_contains"](cpu[5], ["avx2"])
+        make avx512 := processor["feature_set_contains"](cpu[5], ["avx512f"])
+        change rows := push(rows, [cpu[0], cpu[3], cpu[4], cpu[6], cpu[7], available_capacity, avx2, avx512])
+    }
+    yield ["normalized-inventory-only", rows]
+}
+
+
+# OPlague GPU inventory is accepted only after its read-only normalized snapshot
+# has passed schema and digest verification in the trusted ingest path.
+export craft gpu_snapshot_valid(snapshot) {
+    yield oplage["gpu_snapshot_valid"](snapshot)
+}
+
+export craft gpu_telemetry_samples(snapshot, first_sequence, monotonic_timestamp) {
+    yield oplage["gpu_snapshot_samples"](snapshot, first_sequence, monotonic_timestamp)
+}
+
+# Memory plan: [bytes, pattern_count, passes, deadline_ms].
+# A reserved region must be excluded from the allocator before a native test starts.
+export craft memory_test_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 4 { yield false }
+    when kind(plan[0]) != "number" or plan[0] < 4096 or plan[0] > 268435456 or plan[0] % 4096 != 0 { yield false }
+    when kind(plan[1]) != "number" or plan[1] < 1 or plan[1] > 8 or plan[1] % 1 != 0 { yield false }
+    when kind(plan[2]) != "number" or plan[2] < 1 or plan[2] > 4 or plan[2] % 1 != 0 { yield false }
+    when kind(plan[3]) != "number" or plan[3] < 1 or plan[3] > 120000 or plan[3] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft memory_test_decision(plan, region_reserved, user_confirmed,
+                                  before_rootfs, grants, principal) {
+    when not memory_test_plan_valid(plan) { yield "deny-invalid-test-plan" }
+    when kind(region_reserved) != "boolean" or kind(user_confirmed) != "boolean" or
+         kind(before_rootfs) != "boolean" { yield "deny-invalid-test-state" }
+    when not region_reserved { yield "deny-memory-region-not-reserved" }
+    when not before_rootfs { yield "deny-rootfs-already-mounted" }
+    when not user_confirmed { yield "deny-explicit-confirmation-required" }
+    when not broker["authorize"](grants, principal, "system.memory", "run_diagnostic") {
+        yield "deny-memory-diagnostic-capability"
+    }
+    yield "native-pre-rootfs-test-backend-required"
+}

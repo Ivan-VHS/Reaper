@@ -1,0 +1,73 @@
+# DIND Studio — shared .rpr contracts.
+# Application source of truth: Reaper. No foreign-language application modules.
+
+export make DIND_VERSION := "0.4.0"
+export make DIND_RESPONSE_SCHEMA := "dind.response.v1"
+export make DIND_PROJECT_SCHEMA := "dind.project.v1"
+
+export craft dind_result(status, code, message, data) {
+    vary output := map_new()
+    change output := map_alter(output, "schema", DIND_RESPONSE_SCHEMA)
+    change output := map_alter(output, "status", status)
+    change output := map_alter(output, "code", code)
+    change output := map_alter(output, "message", message)
+    change output := map_alter(output, "data", data)
+    yield output
+}
+
+export craft dind_text_valid(value, min_length, max_length) {
+    when kind(value) != "text" {
+        yield false
+    }
+    when len(value) < min_length or len(value) > max_length {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_number_valid(value, minimum, maximum) {
+    when kind(value) != "number" or not is_finite(value) {
+        yield false
+    }
+    when value < minimum or value > maximum {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_integer_valid(value, minimum, maximum) {
+    when not dind_number_valid(value, minimum, maximum) {
+        yield false
+    }
+    yield value % 1 == 0
+}
+
+export craft dind_unique_text_list(values, maximum_items, maximum_text) {
+    when kind(values) != "list" or len(values) > maximum_items {
+        yield false
+    }
+    vary seen := []
+    each value in values {
+        when not dind_text_valid(value, 1, maximum_text) {
+            yield false
+        }
+        when contains(seen, value) {
+            yield false
+        }
+        change seen := push(seen, value)
+    }
+    yield true
+}
+
+export craft dind_map_with(pairs) {
+    when kind(pairs) != "list" {
+        yield map_new()
+    }
+    vary output := map_new()
+    each pair in pairs {
+        when kind(pair) == "list" and len(pair) == 2 {
+            change output := map_alter(output, pair[0], pair[1])
+        }
+    }
+    yield output
+}

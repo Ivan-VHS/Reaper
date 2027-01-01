@@ -1,0 +1,237 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/validate_iron_core.py
+# Target language: Reaper (.rpr)
+
+# Validate the Pytyliki IRON CORE v1 contract without third-party dependencies.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT := ((ROOT / "iron") / "iron-core.v1.json")
+make ALLOWED_STATUS := ["implemented", "partial", "planned", "open_pr", "research"]
+make ALLOWED_OWNER := ["pytyliki", "reaper", "dak-os", "board-backend", "joint"]
+make EXPECTED_MODES := ["inspect", "plan", "simulate", "verify", "target", "privileged", "physical_design"]
+make EXPECTED_RULE_IDS := "[f'IRON-{index:03d}' for index in range(1, 101)]"
+make EXPECTED_MATURITY_IDS := "[f'IRON-{index}' for index in range(10)]"
+craft validate_data(data, root) {
+    make errors := []
+    if (data["get"]("schema") != "pytyliki.iron-core.v1") {
+        make _ := errors["append"]("schema must be pytyliki.iron-core.v1")
+    }
+    make project := data["get"]("project", {})
+    if (project["get"]("id") != "pytyliki") {
+        make _ := errors["append"]("project.id must be pytyliki")
+    }
+    if (project["get"]("repository") != "Ivan-VHS/Pytyliki") {
+        make _ := errors["append"]("project.repository must be Ivan-VHS/Pytyliki")
+    }
+    make baseline := data["get"]("baseline", {})
+    if (baseline["get"]("rule_count") != 100) {
+        make _ := errors["append"]("baseline.rule_count must be 100")
+    }
+    if (baseline["get"]("default_status") != "planned") {
+        make _ := errors["append"]("baseline.default_status must be planned")
+    }
+    make access := data["get"]("access_model", {})
+    if (access["get"]("default_mode") != "inspect") {
+        make _ := errors["append"]("access_model.default_mode must be inspect")
+    }
+    if (access["get"]("deny_by_default") != true) {
+        make _ := errors["append"]("access_model.deny_by_default must be true")
+    }
+    each key in ["physical_writes_default_allowed", "hidden_network_allowed", "automatic_driver_or_firmware_install"] {
+        if (access["get"](key) != false) {
+            make _ := errors["append"]("access_model." ++ text(key) ++ " must be false")
+        }
+    }
+    make modes := access["get"]("modes", [])
+    make mode_ids := "[item.get('id') for item in modes]"
+    if ((set(mode_ids) != EXPECTED_MODES) or (len(mode_ids) != len(EXPECTED_MODES))) {
+        make _ := errors["append"]("access_model.modes must contain each of the seven unique access modes")
+    }
+    make modules := data["get"]("modules", [])
+    make module_ids := "[item.get('id') for item in modules]"
+    if ((not modules) or (len(module_ids) != len(set(module_ids)))) {
+        make _ := errors["append"]("modules must be non-empty and have unique IDs")
+    }
+    make module_id_set := set(module_ids)
+    each module in modules {
+        if (not (module["get"]("status") in ALLOWED_STATUS)) {
+            make _ := errors["append"](text(module["get"]("id")) ++ ": invalid module status")
+        }
+        if (not (module["get"]("owner") in ALLOWED_OWNER)) {
+            make _ := errors["append"](text(module["get"]("id")) ++ ": invalid module owner")
+        }
+    }
+    make maturity := data["get"]("maturity_levels", [])
+    make maturity_ids := "[item.get('id') for item in maturity]"
+    if (maturity_ids != EXPECTED_MATURITY_IDS) {
+        make _ := errors["append"]("maturity_levels must contain the ordered IRON-0 through IRON-9 gates")
+    }
+    make open_work := data["get"]("open_work", [])
+    make pr_ids := "[item.get('pr') for item in open_work]"
+    if (len(pr_ids) != len(set(pr_ids))) {
+        make _ := errors["append"]("open_work contains duplicate PR numbers")
+    }
+    make pr_by_id := "{item.get('pr'): item for item in open_work}"
+    make rules := data["get"]("rules", [])
+    make rule_ids := "[item.get('id') for item in rules]"
+    if (rule_ids != EXPECTED_RULE_IDS) {
+        make _ := errors["append"]("rules must contain exactly IRON-001 through IRON-100 in order")
+    }
+    each rule in rules {
+        make rule_id := rule["get"]("id", "<missing-id>")
+        if (not (rule["get"]("status") in ALLOWED_STATUS)) {
+            make _ := errors["append"](text(rule_id) ++ ": invalid status")
+        }
+        if (not (rule["get"]("owner") in ALLOWED_OWNER)) {
+            make _ := errors["append"](text(rule_id) ++ ": invalid owner")
+        }
+        if (not (rule["get"]("module") in module_id_set)) {
+            make _ := errors["append"](text(rule_id) ++ ": references unknown module " ++ text(rule["get"]("module")))
+        }
+        if ((not isinstance(rule["get"]("requirement"), str)) or (len(rule["requirement"]["strip"]()) < 20)) {
+            make _ := errors["append"](text(rule_id) ++ ": requirement is missing or too short")
+        }
+        if ((not isinstance(rule["get"]("acceptance"), str)) or (len(rule["acceptance"]["strip"]()) < 20)) {
+            make _ := errors["append"](text(rule_id) ++ ": acceptance criterion is missing or too short")
+        }
+        make evidence := rule["get"]("evidence", [])
+        if ((rule["get"]("status") in ["implemented", "partial"]) and (not evidence)) {
+            make _ := errors["append"](text(rule_id) ++ ": implemented/partial status requires evidence paths")
+        }
+        each evidence_path in evidence {
+            make candidate := (root / evidence_path)
+            if (not candidate["is_file"]()) {
+                make _ := errors["append"](text(rule_id) ++ ": evidence path does not exist: " ++ text(evidence_path))
+            }
+        }
+        make tracking_prs := rule["get"]("tracking_prs", [])
+        if ((rule["get"]("status") == "open_pr") and (not tracking_prs)) {
+            make _ := errors["append"](text(rule_id) ++ ": open_pr status requires tracking_prs")
+        }
+        each pr_id in tracking_prs {
+            if (not (pr_id in pr_by_id)) {
+                make _ := errors["append"](text(rule_id) ++ ": references unknown tracking PR #" ++ text(pr_id))
+            }
+        }
+    }
+    each module in modules {
+        make module_id := module["get"]("id", "<missing-module>")
+        each evidence_path in module["get"]("evidence", []) {
+            if (not (root / evidence_path)["is_file"]()) {
+                make _ := errors["append"](text(module_id) ++ ": evidence path does not exist: " ++ text(evidence_path))
+            }
+        }
+        each pr_id in module["get"]("tracking_prs", []) {
+            if (not (pr_id in pr_by_id)) {
+                make _ := errors["append"](text(module_id) ++ ": references unknown tracking PR #" ++ text(pr_id))
+            }
+        }
+    }
+    each pr in open_work {
+        make pr_id := pr["get"]("pr")
+        make expected_url := "https://github.com/Ivan-VHS/Pytyliki/pull/" ++ text(pr_id)
+        if (pr["get"]("url") != expected_url) {
+            make _ := errors["append"]("PR #" ++ text(pr_id) ++ ": URL does not match repository and PR number")
+        }
+        if (not (pr["get"]("state") in ["open", "open-draft", "merged-to-open-branch"])) {
+            make _ := errors["append"]("PR #" ++ text(pr_id) ++ ": state must preserve open/draft/stacked-merge distinction")
+        }
+        each dependency in pr["get"]("depends_on", []) {
+            if (not (dependency in pr_by_id)) {
+                make _ := errors["append"]("PR #" ++ text(pr_id) ++ ": references unknown dependency PR #" ++ text(dependency))
+            }
+        }
+    }
+    make related := data["get"]("related_contracts", {})
+    make low_level := related["get"]("low_level_contract", {})
+    if (low_level["get"]("schema") != "pytyliki.low-level-rules.v1") {
+        make _ := errors["append"]("related_contracts must reference pytyliki.low-level-rules.v1")
+    }
+    if ((low_level["get"]("status") != "merged_in_main") or (low_level["get"]("rule_count") != 100)) {
+        make _ := errors["append"]("low-level contract must be recorded as the 100-rule mainline contract")
+    }
+    vary low_level_ids := set()
+    make contract_path := low_level["get"]("path")
+    if ((not isinstance(contract_path, str)) or (not (root / contract_path)["is_file"]())) {
+        make _ := errors["append"]("low-level contract source path is missing")
+    } else {
+        # py-try
+        make low_level_data := json["loads"]((root / contract_path)["read_text"]("utf-8"))
+        change low_level_ids := "{item.get('id') for item in low_level_data.get('rules', [])}"
+        if ((low_level_data["get"]("schema") != "pytyliki.low-level-rules.v1") or (len(low_level_ids) != 100)) {
+            make _ := errors["append"]("low-level source contract must contain 100 unique PLL rules")
+        }
+        # py-except (OSError, json.JSONDecodeError)
+        make _ := errors["append"]("low-level source contract is not valid JSON")
+    }
+    make schema_path := low_level["get"]("schema_path")
+    if ((not isinstance(schema_path, str)) or (not (root / schema_path)["is_file"]())) {
+        make _ := errors["append"]("low-level contract schema path is missing")
+    }
+    each evidence_path in low_level["get"]("implementation", []) {
+        if (not (root / evidence_path)["is_file"]()) {
+            make _ := errors["append"]("low-level implementation evidence path does not exist: " ++ text(evidence_path))
+        }
+    }
+    make iron_ids := set(rule_ids)
+    each mapping in related["get"]("coverage_crosswalk", []) {
+        make iron_rule := mapping["get"]("iron_rule")
+        if (not (iron_rule in iron_ids)) {
+            make _ := errors["append"]("coverage crosswalk references unknown IRON rule " ++ text(iron_rule))
+        }
+        each pll_rule in mapping["get"]("low_level_rules", []) {
+            if (not (pll_rule in low_level_ids)) {
+                make _ := errors["append"]("coverage crosswalk references unknown PLL rule " ++ text(pll_rule))
+            }
+        }
+    }
+    make evidence_modes := data["get"]("evidence_modes", [])
+    make required_evidence_modes := ["live_os_observation", "bounded_host_measurement", "static_analysis", "reference_fixture", "deterministic_simulation", "hardware_in_loop", "physical_signoff"]
+    if (set(evidence_modes) != required_evidence_modes) {
+        make _ := errors["append"]("evidence_modes must contain the seven defined evidence modes")
+    }
+    make safety := data["get"]("safety_invariants", [])
+    if ((len(safety) < 10) or (len(safety) != len(set(safety)))) {
+        make _ := errors["append"]("safety_invariants must contain at least ten unique rules")
+    }
+    yield errors
+}
+
+craft validate_contract(root) {
+    make contract_path := ((root / "iron") / "iron-core.v1.json")
+    # py-try
+    make data := json["loads"](contract_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield [["cannot read " ++ text(contract_path) ++ ": " ++ text(error)], nothing]
+    if (not isinstance(data, dict)) {
+        yield [["contract root must be a JSON object"], nothing]
+    }
+    yield [validate_data(data, root), data]
+}
+
+craft main() {
+    # py-assign: errors, data = validate_contract()
+    vary _tmp_assign := validate_contract()
+    make errors := _tmp_assign[0]
+    make data := _tmp_assign[1]
+    if errors {
+        emit "IRON CORE contract: FAIL"
+        each error in errors {
+            emit "- " ++ text(error)
+        }
+        yield 1
+    }
+    # py-stmt: assert data is not None
+    make counts := Counter("(rule['status'] for rule in data['rules'])")
+    make count_text := ", "["join"]("(f'{name}={counts.get(name, 0)}' for name in sorted(ALLOWED_STATUS))")
+    emit "IRON CORE contract: PASS | rules=" ++ text(len(data["rules"])) ++ " | modules=" ++ text(len(data["modules"])) ++ " | " ++ text(count_text)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

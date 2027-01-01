@@ -1,0 +1,22 @@
+# Converted from Python: integrated/DAK/duckos/mora/controls.py
+# Target language: Reaper (.rpr)
+
+# Reusable accessible controls for the Mora PySide6 desktop.
+# py-import: from __future__ import annotations
+# py-import: from PySide6.QtCore import Qt, Signal
+# py-import: from PySide6.QtWidgets import QSlider
+# class MoraSlider(QSlider)
+# A named, keyboard-accessible slider with stable range clamping.
+make value_committed := Signal(int)
+craft MoraSlider____init__(self, orientation, minimum, maximum, value, parent) {
+    make _ := super()["__init__"](orientation, parent)
+    if (minimum > maximum) {
+        # py-stmt: raise ValueError('slider minimum cannot exceed its maximum')
+    }
+    make _ := self["setRange"](minimum, maximum)
+    make _ := self["setValue"](max(minimum, min(maximum, int(value))))
+    make _ := self["setFocusPolicy"](Qt["FocusPolicy"]["StrongFocus"])
+    make _ := self["setAccessibleName"]("Mora slider")
+    make _ := self["setAccessibleDescription"]("Use arrow keys, Home and End to adjust the value.")
+    make _ := self["sliderReleased"]["connect"]("lambda: self.value_committed.emit(self.value())")
+}

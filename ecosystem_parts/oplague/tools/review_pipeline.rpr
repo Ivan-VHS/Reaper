@@ -1,0 +1,41 @@
+# Converted from Python: tools/review_pipeline.py
+# Target language: Reaper (.rpr)
+
+# Compose OPlague's read-only device evidence into one review operation.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+# py-import: from .device_graph import build_dry_run_plan
+# py-import: from .metric_analysis import compare_profile_matrix
+make MAX_REVIEW_RECORDS := 20000
+craft build_device_review(devices, drivers) {
+    # Build one complete, read-only review from device, driver and metric evidence.
+    #
+    #     This orchestrates existing exact-ID graph construction, dry-run planning,
+    #     candidate coverage and optional pairwise profile analysis. It never installs,
+    #     downloads, stages, disables or otherwise changes devices or drivers.
+    #
+    if ((not isinstance(devices, [list, tuple])) or (len(devices) > MAX_REVIEW_RECORDS)) {
+        # py-stmt: raise ValueError(f'devices must be a sequence of at most {MAX_REVIEW_RECORDS} records')
+    }
+    if ((not isinstance(drivers, [list, tuple])) or (len(drivers) > 5000)) {
+        # py-stmt: raise ValueError('drivers must be a sequence of at most 5000 records')
+    }
+    make plan := build_dry_run_plan(devices, drivers, host_architecture)
+    vary metric_review := nothing
+    make has_reference := (reference_profiles != nothing)
+    make has_candidate := (candidate_profiles != nothing)
+    if (has_reference != has_candidate) {
+        # py-stmt: raise ValueError('reference_profiles and candidate_profiles must be supplied together')
+    }
+    if has_reference {
+        if ((not isinstance(reference_profiles, [list, tuple])) or (not isinstance(candidate_profiles, [list, tuple]))) {
+            # py-stmt: raise TypeError('metric profile collections must be sequences')
+        }
+        if ((not reference_profiles) or (not candidate_profiles)) {
+            # py-stmt: raise ValueError('metric profile collections must be non-empty when supplied')
+        }
+        change metric_review := compare_profile_matrix(reference_profiles, candidate_profiles, metric_weights)
+    }
+    yield {"schema": "oplague.device-review.v1", "dry_run": plan, "candidate_coverage": plan["candidate_coverage"], "metric_review": metric_review, "read_only": true, "privileged_action_performed": false, "decision": "manual_review_required", "semantics": "This report composes discovery evidence only. Exact identifier matches and metric comparisons do not establish driver compatibility, signature validity, vendor provenance, safety, or authorization to install."}
+}

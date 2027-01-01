@@ -1,0 +1,70 @@
+# Converted from Python: source-portfolio/Kaskad/tests/test_workbench_studio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "src")))
+make _ := sys["path"]["insert"](0, str((ROOT / "desktop")))
+# py-import: from workbench_studio import evaluate_k3_operation
+# py-import: from kaskad_k3 import K3SyntaxError, parse_k3
+# class K3WorkbenchOperationTests(unittest.TestCase)
+craft K3WorkbenchOperationTests__test_addition_carry_is_rendered_as_canonical_k3(self) {
+    make result := evaluate_k3_operation("999", "1", "add")
+    make _ := self["assertEqual"](result["result_text"], "1k")
+    make _ := self["assertEqual"](result["result_value"], 1000)
+    make _ := self["assertEqual"](result["groups"], [0, 1])
+    make _ := self["assertEqual"](result["depth"], 2)
+    make _ := self["assertEqual"](result["valuation"], 1)
+}
+
+craft K3WorkbenchOperationTests__test_subtraction_borrow_and_negative_result(self) {
+    make result := evaluate_k3_operation("1", "2", "subtract")
+    make _ := self["assertEqual"](result["result_text"], "-1")
+    make _ := self["assertEqual"](result["result_value"], (-1))
+    make _ := self["assertEqual"](result["groups"], [1])
+    make _ := self["assertEqual"](result["valuation"], 0)
+}
+
+craft K3WorkbenchOperationTests__test_multiplication_preserves_zero_middle_group(self) {
+    make result := evaluate_k3_operation("1k", "1k", "multiply")
+    make _ := self["assertEqual"](result["result_text"], "1k0k")
+    make _ := self["assertEqual"](result["groups"], [0, 0, 1])
+    make _ := self["assertEqual"](result["depth"], 3)
+}
+
+craft K3WorkbenchOperationTests__test_compare_uses_exact_integer_order_and_profiles_difference(self) {
+    make result := evaluate_k3_operation("999", "1k", "compare")
+    make _ := self["assertEqual"](result["comparison"], (-1))
+    make _ := self["assertEqual"](result["result_text"], "999 < 1k")
+    make _ := self["assertEqual"](result["result_value"], (-1))
+    make _ := self["assertEqual"](result["groups"], [1])
+}
+
+craft K3WorkbenchOperationTests__test_negative_zero_valuation_is_defined_by_core(self) {
+    make result := evaluate_k3_operation("5", "5", "subtract")
+    make _ := self["assertEqual"](result["result_value"], 0)
+    make _ := self["assertEqual"](result["groups"], [0])
+    make _ := self["assertEqual"](result["depth"], 1)
+}
+
+craft K3WorkbenchOperationTests__test_parser_rejects_noncanonical_operands(self) {
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := evaluate_k3_operation("01k2", "1", "add")
+}
+
+craft K3WorkbenchOperationTests__test_unknown_operation_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_k3_operation("1", "1", "divide")
+}
+
+craft K3WorkbenchOperationTests__test_input_length_limit_is_reported(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_k3_operation(("1" * 121), "1", "add")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

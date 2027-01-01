@@ -1,0 +1,450 @@
+# Converted from Python: integrated/Reaper/reaper/neural_teacher.py
+# Target language: Reaper (.rpr)
+
+# Local curriculum planner and training supervisor for Reaper's neural stack.
+#
+# The teacher only trains on explicit local datasets. It never downloads models,
+# collects files, opens network connections, or silently grants itself new data.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import random
+# py-import: from collections import Counter
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Sequence
+# py-import: from .neural import JJUUy, SoniSpros, Tensor, Trainer, create_model, model_catalog, save_checkpoint
+make DEFAULT_SEQUENCE_LENGTH := 1
+# class TeachingPlan
+# py-ann: model_name: str
+# py-ann: learning_mode: str
+# py-ann: task: str
+# py-ann: loss: str
+# py-ann: optimizer: str
+# py-ann: epochs: int
+# py-ann: batch_size: int
+# py-ann: learning_rate: float
+# py-ann: patience: int
+# py-ann: validation_rows: int
+# py-ann: seed: int
+# py-ann: notes: tuple[str, ...]
+craft TeachingPlan__to_dict(self) {
+    yield {"model_name": self["model_name"], "learning_mode": self["learning_mode"], "task": self["task"], "loss": self["loss"], "optimizer": self["optimizer"], "epochs": self["epochs"], "batch_size": self["batch_size"], "learning_rate": self["learning_rate"], "patience": self["patience"], "validation_rows": self["validation_rows"], "seed": self["seed"], "notes": list(self["notes"])}
+}
+
+# class TeachingResult
+# py-ann: model_name: str
+# py-ann: model_id: str
+# py-ann: status: str
+# py-ann: plan: dict[str, Any]
+# py-ann: diagnostics: dict[str, Any]
+# py-ann: metric_name: str
+# py-ann: metric_before: float
+# py-ann: metric_after: float
+# py-ann: best_metric: float
+# py-ann: epochs_completed: int
+# py-ann: checkpoint_path: str | None
+# py-ann: dataset_fingerprint: str
+# py-ann: history: list[dict[str, float]]
+# py-ann: warnings: list[str]
+craft TeachingResult__to_dict(self) {
+    yield {"model_name": self["model_name"], "model_id": self["model_id"], "status": self["status"], "plan": self["plan"], "diagnostics": self["diagnostics"], "metric_name": self["metric_name"], "metric_before": self["metric_before"], "metric_after": self["metric_after"], "best_metric": self["best_metric"], "epochs_completed": self["epochs_completed"], "checkpoint_path": self["checkpoint_path"], "dataset_fingerprint": self["dataset_fingerprint"], "history": self["history"], "warnings": self["warnings"]}
+}
+
+# class AutoTeacher
+# Automatic, bounded training supervisor for all Reaper neural models.
+craft AutoTeacher____init__(self) {
+    if ((max_epochs < 1) or (max_epochs > 5000) or (batch_size < 1) or (batch_size > 4096) or (patience < 0)) {
+        # py-stmt: raise ValueError('training budgets must be positive and patience non-negative')
+    }
+    if (not ((0.05 <= validation_fraction) and (validation_fraction <= 0.5))) {
+        # py-stmt: raise ValueError('validation_fraction must be between 0.05 and 0.5')
+    }
+    if ((max_samples < 2) or (max_features < 1) or (max_training_steps < 1) or (max_tensor_values < 1)) {
+        # py-stmt: raise ValueError('dataset and training limits must be positive')
+    }
+    # py-assign: self.seed = int(seed)
+    vary _tmp_assign := int(seed)
+    # py-assign: self.max_epochs = int(max_epochs)
+    change _tmp_assign := int(max_epochs)
+    # py-assign: self.batch_size = int(batch_size)
+    change _tmp_assign := int(batch_size)
+    # py-assign: self.patience = int(patience)
+    change _tmp_assign := int(patience)
+    # py-assign: self.validation_fraction = float(validation_fraction)
+    change _tmp_assign := float(validation_fraction)
+    # py-assign: self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir is not None else None
+    change _tmp_assign := pick((checkpoint_dir != nothing), Path(checkpoint_dir), nothing)
+    # py-assign: self.max_samples = int(max_samples)
+    change _tmp_assign := int(max_samples)
+    # py-assign: self.max_features = int(max_features)
+    change _tmp_assign := int(max_features)
+    # py-assign: self.max_training_steps = int(max_training_steps)
+    change _tmp_assign := int(max_training_steps)
+    # py-assign: self.max_tensor_values = int(max_tensor_values)
+    change _tmp_assign := int(max_tensor_values)
+}
+
+craft AutoTeacher__diagnose(self, inputs, targets) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    if ((x["shape"][0] > self["max_samples"]) or (x["shape"][1] > self["max_features"])) {
+        # py-stmt: raise ValueError('dataset exceeds configured AutoTeacher safety limits')
+    }
+    vary total_values := (x["shape"][0] * x["shape"][1])
+    make columns := list(zip())
+    make ranges := "[max(col) - min(col) for col in columns]"
+    make nonzero := "[value for value in ranges if value > 0.0]"
+    make scale_ratio := pick(nonzero, (max(nonzero) / min(nonzero)), 1.0)
+    make report := {"samples": x["shape"][0], "features": x["shape"][1], "constant_features": sum("(value == 0.0 for value in ranges)"), "feature_ranges": ranges, "feature_scale_ratio": scale_ratio, "target_columns": nothing}
+    if (targets != nothing) {
+        make y := pick(isinstance(targets, Tensor), targets, Tensor(targets))
+        if (y["shape"][0] != x["shape"][0]) {
+            # py-stmt: raise ValueError('input and target row counts must match')
+        }
+        if (y["shape"][1] > self["max_features"]) {
+            # py-stmt: raise ValueError('target width exceeds configured AutoTeacher safety limits')
+        }
+        change total_values := (total_values + (y["shape"][0] * y["shape"][1]))
+        # py-assign: report['target_columns'] = y.shape[1]
+        vary _tmp_assign := y["shape"][1]
+        # py-assign: report['target_ranges'] = [max(col) - min(col) for col in zip(*y.data)]
+        vary _tmp_assign := "[max(col) - min(col) for col in zip(*y.data)]"
+    }
+    if (total_values > self["max_tensor_values"]) {
+        # py-stmt: raise ValueError('dataset exceeds configured AutoTeacher tensor-value budget')
+    }
+    yield report
+}
+
+# @staticmethod
+craft AutoTeacher___fingerprint(inputs, targets) {
+    make payload := {"inputs": inputs["to_list"](), "targets": pick((targets != nothing), targets["to_list"](), nothing)}
+    make encoded := json["dumps"](payload, [",", ":"], false)["encode"]("utf-8")
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+craft AutoTeacher___split(self, inputs, targets) {
+    make count := inputs["shape"][0]
+    if (count < 6) {
+        yield [inputs, targets, nothing, nothing, 0]
+    }
+    make rng := random["Random"](self["seed"])
+    if (stratify and (targets != nothing)) {
+        make grouped := {}
+        each _item in enumerate(targets["data"]) {
+            make _ := grouped["setdefault"](int(row[0]), [])["append"](index)
+        }
+        vary training_indices := []
+        vary validation_indices := []
+        each indices in grouped["values"]() {
+            make _ := rng["shuffle"](indices)
+            make reserve := pick((len(indices) > 1), min((len(indices) - 1), max(1, round((len(indices) * self["validation_fraction"])))), 0)
+            make _ := validation_indices["extend"](indices[slice_range(0, reserve)])
+            make _ := training_indices["extend"](indices[slice_range(reserve, nothing)])
+        }
+        if ((not validation_indices) or (len(training_indices) < 2)) {
+            vary order := list(range(count))
+            make _ := rng["shuffle"](order)
+            vary validation_count := max(1, min((count - 2), round((count * self["validation_fraction"]))))
+            # py-assign: validation_indices, training_indices = (order[:validation_count], order[validation_count:])
+            vary _tmp_assign := [order[slice_range(0, validation_count)], order[slice_range(validation_count, nothing)]]
+            vary validation_indices := _tmp_assign[0]
+            vary training_indices := _tmp_assign[1]
+        }
+        make _ := rng["shuffle"](training_indices)
+        make _ := rng["shuffle"](validation_indices)
+    } else {
+        vary order := list(range(count))
+        make _ := rng["shuffle"](order)
+        vary validation_count := max(1, min((count - 2), round((count * self["validation_fraction"]))))
+        vary validation_indices := order[slice_range(0, validation_count)]
+        vary training_indices := order[slice_range(validation_count, nothing)]
+    }
+    make train_x := inputs["rows"](training_indices)
+    make validation_x := inputs["rows"](validation_indices)
+    make train_y := pick((targets != nothing), targets["rows"](training_indices), nothing)
+    make validation_y := pick((targets != nothing), targets["rows"](validation_indices), nothing)
+    yield [train_x, train_y, validation_x, validation_y, len(validation_indices)]
+}
+
+# @staticmethod
+craft AutoTeacher___classification_labels(targets) {
+    if (targets["shape"][1] != 1) {
+        # py-stmt: raise ValueError('cross-entropy requires one class-index column')
+    }
+    make labels := []
+    each row in targets["data"] {
+        make value := row[0]
+        if ((not value["is_integer"]()) or (value < 0)) {
+            # py-stmt: raise ValueError('classification targets must be non-negative integer class IDs')
+        }
+        make _ := labels["append"](int(value))
+    }
+    if (len(set(labels)) < 2) {
+        # py-stmt: raise ValueError('classification training requires at least two classes')
+    }
+    yield labels
+}
+
+# @staticmethod
+craft AutoTeacher___som_error(model, inputs) {
+    vary total := 0.0
+    each sample in inputs["data"] {
+        make winner := model["winner"](sample)
+        change total := (total + sum("((value - prototype) ** 2 for value, prototype in zip(sample, model.weights[winner]))"))
+    }
+    yield (total / max(1, inputs["shape"][0]))
+}
+
+craft AutoTeacher___make_plan(self, model, name, task, samples, validation_rows, options) {
+    make notes := []
+    make effective_batch := min(self["batch_size"], max(1, samples))
+    if isinstance(model, SoniSpros) {
+        vary work_per_epoch := max(1, (samples * model["units"]))
+    } else {
+        vary work_per_epoch := max(1, math["ceil"]((samples / effective_batch)))
+        change work_per_epoch := (work_per_epoch * max(1, len(getattr(model, "members", []))))
+    }
+    make planned_epochs := min(self["max_epochs"], max(1, (self["max_training_steps"] // work_per_epoch)))
+    if (planned_epochs < self["max_epochs"]) {
+        make _ := notes["append"]("Epoch count reduced to stay within the configured training-step budget.")
+    }
+    if isinstance(model, SoniSpros) {
+        yield TeachingPlan(name, "unsupervised", "clustering", "quantization_error", "competitive", planned_epochs, effective_batch, 0.35, 0, validation_rows, self["seed"], tuple((notes + ["Soni Spros uses competitive learning; labels are not consumed."])))
+    }
+    if isinstance(model, JJUUy) {
+        yield TeachingPlan(name, "self-supervised", "reconstruction", "mse", "adam", planned_epochs, effective_batch, 0.015, pick(validation_rows, self["patience"], 0), validation_rows, self["seed"], tuple((notes + ["JJUUy reconstructs its input; no external labels are required."])))
+    }
+    make selected_task := pick((task == "classification"), "classification", "regression")
+    make loss := pick((selected_task == "classification"), "cross_entropy", "mse")
+    vary learning_rate := pick((loss == "cross_entropy"), 0.01, 0.02)
+    if (samples < 16) {
+        change learning_rate := (learning_rate * 0.75)
+        make _ := notes["append"]("Small dataset: reduced the initial learning rate.")
+    }
+    if (validation_rows == 0) {
+        make _ := notes["append"]("No held-out validation rows; early stopping is disabled.")
+    }
+    yield TeachingPlan(name, "supervised", selected_task, loss, "adam", planned_epochs, effective_batch, learning_rate, pick(validation_rows, self["patience"], 0), validation_rows, self["seed"], tuple(notes))
+}
+
+craft AutoTeacher__teach(self, model_name, inputs, targets) {
+    if (not (task in ["regression", "classification"])) {
+        # py-stmt: raise ValueError("task must be explicitly 'regression' or 'classification'")
+    }
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    make y := pick(isinstance(targets, Tensor), targets, pick((targets != nothing), Tensor(targets), nothing))
+    make diagnostics := self["diagnose"](x, y)
+    make fingerprint := self["_fingerprint"](x, y)
+    make options := dict((model_options or {}))
+    make sequence_length := int(options["get"]("sequence_length", DEFAULT_SEQUENCE_LENGTH))
+    if ((sequence_length < 1) or (x["shape"][1] % sequence_length)) {
+        # py-stmt: raise ValueError('feature width must be divisible by the recurrent sequence_length')
+    }
+    make is_recurrent := (model_name["casefold"]()["replace"](" ", "-") in ["chinch-sopio-m", "chinch-sopio_m"])
+    make model_input_size := pick(is_recurrent, (x["shape"][1] // sequence_length), x["shape"][1])
+    if is_recurrent {
+        make _ := options["setdefault"]("sequence_length", sequence_length)
+    }
+    each option_name in ["hidden_size", "latent_size", "units"] {
+        if ((option_name in options) and ((not isinstance(options[option_name], int)) or (options[option_name] < 1) or (options[option_name] > 256))) {
+            # py-stmt: raise ValueError(f'{option_name} must be an integer between 1 and 256')
+        }
+    }
+    if (("members" in options) and ((not isinstance(options["members"], int)) or (options["members"] < 2) or (options["members"] > 8))) {
+        # py-stmt: raise ValueError('members must be an integer between 2 and 8')
+    }
+    make _ := options["setdefault"]("seed", self["seed"])
+    vary output_size := 1
+    if (y != nothing) {
+        if (task == "classification") {
+            make labels := self["_classification_labels"](y)
+            change output_size := (max(labels) + 1)
+            # py-assign: diagnostics['class_counts'] = {str(label): count for label, count in sorted(Counter(labels).items())}
+            vary _tmp_assign := "{str(label): count for label, count in sorted(Counter(labels).items())}"
+        } else {
+            change output_size := y["shape"][1]
+        }
+    }
+    make model := create_model(model_name, model_input_size, output_size)
+    make warnings := []
+    if diagnostics["constant_features"] {
+        make _ := warnings["append"](text(diagnostics["constant_features"]) ++ " constant input feature(s) carry no training signal.")
+    }
+    if (diagnostics["feature_scale_ratio"] > 10000) {
+        make _ := warnings["append"]("Feature scales differ substantially; normalize features consistently before training.")
+    }
+    if isinstance(model, SoniSpros) {
+        if (y != nothing) {
+            make _ := warnings["append"]("Targets were supplied but intentionally ignored by unsupervised Soni Spros.")
+        }
+        # py-assign: train_x, _, validation_x, _, validation_rows = self._split(x, None)
+        vary _tmp_assign := self["_split"](x, nothing)
+        make train_x := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        vary validation_x := _tmp_assign[2]
+        change _ := _tmp_assign[3]
+        vary validation_rows := _tmp_assign[4]
+        if (validation_data != nothing) {
+            vary validation_x := Tensor(validation_data[0])
+            make _ := self["diagnose"](validation_x)
+            if (validation_x["shape"][1] != x["shape"][1]) {
+                # py-stmt: raise ValueError('validation feature width must match training feature width')
+            }
+            vary validation_rows := validation_x["shape"][0]
+        }
+        vary plan := self["_make_plan"](model, model_name, task, train_x["shape"][0], validation_rows, options)
+        vary before := self["_som_error"](model, pick((validation_x != nothing), validation_x, train_x))
+        make history := model["fit"](train_x, plan["epochs"], plan["learning_rate"], plan["seed"])
+        make evaluation := pick((validation_x != nothing), validation_x, train_x)
+        vary after := self["_som_error"](model, evaluation)
+        vary best_metric := after
+        vary metric_name := "quantization_error"
+        vary epochs_completed := len(history)
+        vary history_tail := history[slice_range((-10), nothing)]
+    } else {
+        if isinstance(model, JJUUy) {
+            if (y != nothing) {
+                make _ := warnings["append"]("Targets were supplied but JJUUy uses input reconstruction targets instead.")
+            }
+            vary effective_targets := nothing
+        } else {
+            if (y == nothing) {
+                # py-stmt: raise ValueError(f'{model.name} requires targets; use JJUUy or Soni Spros for label-free training')
+            }
+            vary effective_targets := y
+        }
+        # py-assign: train_x, train_y, validation_x, validation_y, validation_rows = self._split(x, effective_targets, stratify=task == 'classification' and (not isinstance(model, JJUUy)))
+        vary _tmp_assign := self["_split"](x, effective_targets, ((task == "classification") and (not isinstance(model, JJUUy))))
+        make train_x := _tmp_assign[0]
+        make train_y := _tmp_assign[1]
+        vary validation_x := _tmp_assign[2]
+        vary validation_y := _tmp_assign[3]
+        vary validation_rows := _tmp_assign[4]
+        if (validation_data != nothing) {
+            vary validation_x := Tensor(validation_data[0])
+            vary validation_y := pick((validation_data[1] != nothing), Tensor(validation_data[1]), pick(isinstance(model, JJUUy), validation_x, nothing))
+            make _ := self["diagnose"](validation_x, validation_y)
+            vary validation_rows := validation_x["shape"][0]
+        }
+        if isinstance(model, JJUUy) {
+            make train_y := nothing
+            vary validation_y := pick((validation_x != nothing), validation_x, nothing)
+        }
+        if ((validation_x != nothing) and (not isinstance(model, JJUUy)) and (validation_y == nothing)) {
+            # py-stmt: raise ValueError('supervised validation data must include targets')
+        }
+        if ((validation_x != nothing) and (validation_x["shape"][1] != x["shape"][1])) {
+            # py-stmt: raise ValueError('validation feature width must match training feature width')
+        }
+        if ((validation_x != nothing) and (not isinstance(model, JJUUy)) and (validation_y["shape"][0] != validation_x["shape"][0])) {
+            # py-stmt: raise ValueError('validation input and target row counts must match')
+        }
+        vary plan := self["_make_plan"](model, model_name, task, train_x["shape"][0], validation_rows, options)
+        make selected_loss := pick(isinstance(model, JJUUy), "mse", plan["loss"])
+        make evaluation_before_x := pick((validation_x != nothing), validation_x, train_x)
+        make evaluation_before_y := pick(isinstance(model, JJUUy), evaluation_before_x, pick((validation_x != nothing), validation_y, train_y))
+        vary before := Trainer["_measure"](model, evaluation_before_x, evaluation_before_y, selected_loss)
+        make validation_pair := pick(((validation_x != nothing) and (validation_y != nothing)), [validation_x, validation_y], nothing)
+        make trained := Trainer(plan["seed"])["fit"](model, train_x, train_y, plan["epochs"], plan["batch_size"], plan["learning_rate"], plan["optimizer"], selected_loss, plan["patience"], validation_pair)
+        make evaluation_x := pick((validation_x != nothing), validation_x, train_x)
+        make evaluation_y := pick(isinstance(model, JJUUy), evaluation_x, pick((validation_x != nothing), validation_y, train_y))
+        vary after := Trainer["_measure"](model, evaluation_x, evaluation_y, selected_loss)
+        vary best_metric := trained["best_loss"]
+        vary metric_name := pick((validation_x != nothing), "validation_loss", "training_loss")
+        vary epochs_completed := trained["epochs_completed"]
+        vary history_tail := trained["history"][slice_range((-10), nothing)]
+    }
+    vary checkpoint_path := nothing
+    if (self["checkpoint_dir"] != nothing) {
+        make _ := self["checkpoint_dir"]["mkdir"](true, true)
+        make destination := (self["checkpoint_dir"] / text(model["model_id"]) ++ ".checkpoint.json")
+        make _ := save_checkpoint(model, destination, {"teacher": "Reaper AutoTeacher v1", "model_name": model["name"], "dataset_fingerprint": fingerprint, "plan": plan["to_dict"](), "metric_name": metric_name, "metric_after": after})
+        change checkpoint_path := str(destination)
+    }
+    yield TeachingResult(model["name"], model["model_id"], "completed", plan["to_dict"](), diagnostics, metric_name, before, after, best_metric, epochs_completed, checkpoint_path, fingerprint, history_tail, warnings)
+}
+
+craft AutoTeacher__teach_stack(self, inputs, targets) {
+    # Train all eight models against the same explicit local dataset.
+    make options_by_model := (model_options or {})
+    make results := {}
+    each item in model_catalog() {
+        make name := item["name"]
+        make result := self["teach"](name, inputs, targets, task, options_by_model["get"](name, options_by_model["get"](item["id"], {})))
+        # py-assign: results[name] = result.to_dict()
+        vary _tmp_assign := result["to_dict"]()
+    }
+    yield {"status": "completed", "teacher": "Reaper AutoTeacher v1", "models_trained": len(results), "dataset_samples": pick(isinstance(inputs, Tensor), len(inputs["data"]), len(inputs)), "results": results}
+}
+
+craft run_self_test() {
+    # Exercise the automatic teacher against all eight local model families.
+    make inputs := "[[float(index), float(index % 3)] for index in range(8)]"
+    make targets := "[[2.0 * row[0] - 0.5 * row[1]] for row in inputs]"
+    make report := AutoTeacher(2, 4, 1)["teach_stack"](inputs, targets, "regression")
+    if (report["models_trained"] != 8) {
+        # py-stmt: raise RuntimeError('AutoTeacher self-test did not cover all eight models')
+    }
+    make failed := "[name for name, result in report['results'].items() if result['status'] != 'completed' or not math.isfinite(result['metric_after'])]"
+    if failed {
+        # py-stmt: raise RuntimeError('AutoTeacher self-test failed for: ' + ', '.join(failed))
+    }
+    yield {"status": "passed", "teacher": "Reaper AutoTeacher v1", "models_trained": report["models_trained"], "model_metrics": "{name: result['metric_after'] for name, result in report['results'].items()}"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-neural-teacher", "Train Reaper's local neural stack on an explicit JSON dataset.")
+    make _ := parser["add_argument"]("command", ["train", "self-test"], "?", "train")
+    make _ := parser["add_argument"]("--data", nothing, "local JSON file with inputs and optional targets")
+    make _ := parser["add_argument"]("--model", "all", "model name or all (default: all)")
+    make _ := parser["add_argument"]("--task", ["regression", "classification"], "regression")
+    make _ := parser["add_argument"]("--epochs", int, 120)
+    make _ := parser["add_argument"]("--batch-size", int, 16)
+    make _ := parser["add_argument"]("--patience", int, 12)
+    make _ := parser["add_argument"]("--seed", int, 73)
+    make _ := parser["add_argument"]("--checkpoint-dir", nothing)
+    make args := parser["parse_args"](argv)
+    if (args["command"] == "self-test") {
+        # py-try
+        emit json["dumps"](run_self_test(), false, 2, false)
+        yield 0
+        # py-except Exception
+        make _ := parser["exit"](1, "reaper-neural-teacher self-test failed: " ++ text(error) ++ "\n")
+    }
+    # py-try
+    if (args["data"] == nothing) {
+        # py-stmt: raise ValueError('--data is required for the train command')
+    }
+    make data_path := Path(args["data"])
+    if (data_path["stat"]()["st_size"] > ((16 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('dataset JSON exceeds the 16 MiB CLI input limit')
+    }
+    make payload := json["loads"](data_path["read_text"]("utf-8"))
+    if ((not isinstance(payload, dict)) or (not ("inputs" in payload))) {
+        # py-stmt: raise ValueError("dataset JSON must be an object with an 'inputs' array")
+    }
+    make teacher := AutoTeacher(args["seed"], args["epochs"], args["batch_size"], args["patience"], args["checkpoint_dir"])
+    make validation := payload["get"]("validation")
+    if (args["model"]["casefold"]() == "all") {
+        if (validation != nothing) {
+            # py-stmt: raise ValueError('CLI stack mode currently uses deterministic automatic validation splits')
+        }
+        vary report := teacher["teach_stack"](payload["inputs"], payload["get"]("targets"), args["task"])
+    } else {
+        make options := payload["get"]("model_options", {})["get"](args["model"], {})
+        make result := teacher["teach"](args["model"], payload["inputs"], payload["get"]("targets"), args["task"], pick((validation != nothing), [validation["inputs"], validation["get"]("targets")], nothing), options)
+        vary report := result["to_dict"]()
+    }
+    emit json["dumps"](report, false, 2, false)
+    yield 0
+    # py-except (OSError, ValueError, TypeError, KeyError)
+    make _ := parser["exit"](2, "reaper-neural-teacher: " ++ text(error) ++ "\n")
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

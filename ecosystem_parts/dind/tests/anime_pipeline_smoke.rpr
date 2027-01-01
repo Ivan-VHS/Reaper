@@ -1,0 +1,134 @@
+# Reaper smoke test for the DIND short-anime-to-MP4 production compiler.
+# The sample registries are test fixtures, not live providers or runtime credentials.
+
+import "../examples/anime_short_production.rpr" as sample
+import "../generation/anime_pipeline.rpr" as anime
+import "../integrations/production_mesh.rpr" as mesh
+import "../integrations/registry.rpr" as integration_registry
+
+export craft run_anime_pipeline_smoke() {
+    make inputs := sample.sample_anime_inputs()
+    make models := sample.sample_model_registry()
+    make providers := sample.sample_provider_registry()
+
+    assert(anime.anime_short_profile_valid(inputs["video_brief"], inputs["finishing_profile"], "mp4"), "original anime brief and MP4 finishing profile must validate")
+    assert(anime.anime_package_valid(
+        inputs["video_brief"],
+        inputs["story_plan"],
+        inputs["shots"],
+        inputs["character_bibles"],
+        inputs["world_bibles"],
+        inputs["creative_direction"],
+        inputs["storyboard_panels"],
+        inputs["finishing_profile"],
+        inputs["audio_plan"],
+        "mp4"
+    ), "complete character/world/storyboard/audio package must validate")
+
+    make compiled := sample.compile_sample_anime_short(models, providers, "test-anime-1080p", "")
+    assert(compiled[0] == "ok", "anime fixture must compile into a host dispatch manifest")
+
+    make manifest := compiled[1]
+    assert(manifest["schema"] == "dind.host_dispatch.v1", "anime compiler must preserve host dispatch schema")
+    assert(manifest["delivery_contract"] == "dind.anime-short-mp4.v1", "anime delivery contract must be explicit")
+    assert(manifest["delivery_container"] == "mp4", "master delivery must be MP4")
+    assert(manifest["delivery_path"] == "deliveries/last-light-courier-v1.mp4", "sample delivery path must be stable")
+    assert(manifest["source_language"] == "Reaper", "all application logic must be attributed to Reaper")
+    assert(manifest["source_extension"] == ".rpr", "production source must be Reaper-only")
+    assert(manifest["application_logic_policy"] == "Reaper_only", "parallel application-language implementations are forbidden")
+    assert(manifest["plan_is_not_execution"], "compiled plan must not be mistaken for executed work")
+    assert(not manifest["generated_media_exists"], "compiler must not claim that an MP4 already exists")
+    assert(manifest["delivery_acceptance"] == "awaiting_host_execution_and_evidence", "delivery remains blocked until host evidence arrives")
+    assert(not manifest["production_mesh"]["runtime_connected"], "peer adapters must stay disconnected until evidence is returned")
+    assert(len(manifest["required_peer_repositories"]) == 9, "all nine production peer repositories must be listed")
+    assert(len(manifest["jobs"]) == manifest["job_count"], "manifest job count must match the actual graph")
+    assert(manifest["jobs"][0]["operation"] == "host.validate_request", "host preflight must run first")
+    assert(manifest["jobs"][1]["operation"] == "ecosystem.validate_production_mesh", "peer-contract verification must follow preflight")
+    assert(manifest["jobs"][2]["operation"] == "production.prepare_feature", "feature preparation must precede inference")
+
+    vary found_video := false
+    vary found_audio := false
+    vary found_mix := false
+    vary found_vfx := false
+    vary found_color := false
+    vary found_master := false
+    vary found_qc := false
+    vary found_kaskad := false
+    vary found_sam := false
+    vary found_kungen := false
+
+    each job in manifest["jobs"] {
+        assert(job["source_language"] == "Reaper", "each job must declare Reaper source ownership")
+        assert(job["source_extension"] == ".rpr", "each job must declare the canonical source extension")
+
+        when job["operation"] == "video.generate_from_prompt" {
+            change found_video := true
+        }
+        when job["operation"] == "audio.generate_for_video" {
+            change found_audio := true
+            assert(job["provider_hint"] == "VentuSample", "audio generation must route to VentuSample")
+            assert(job["inputs"]["owner_repository"] == "Ivan-VHS/VentuSample", "VentuSample must retain audio engine ownership")
+            assert(job["inputs"]["audio_exchange_contract"] == "integrations/ventusample/audio-exchange.v1.json", "audio exchange must be versioned")
+        }
+        when job["operation"] == "audio.mix_and_master" {
+            change found_mix := true
+            assert(job["provider_hint"] == "VentuSample", "audio mix/master must route to VentuSample")
+        }
+        when job["operation"] == "compositing.render_graph" {
+            change found_vfx := true
+            assert(job["inputs"]["execution_owner"] == "Ivan-VHS/DAK", "Duck host owns the qualified GPU VFX adapter")
+        }
+        when job["operation"] == "color.transform_sequence" {
+            change found_color := true
+        }
+        when job["operation"] == "render.timeline_master" {
+            change found_master := true
+            assert(job["inputs"]["require_mp4_container_probe"], "master must be probed as an MP4 container")
+            assert(job["inputs"]["require_independent_playback_check"], "master must pass independent playback validation")
+        }
+        when job["operation"] == "render.validate_master" {
+            change found_qc := true
+        }
+        when job["operation"] == "quality.capture_kaskad_evidence" {
+            change found_kaskad := true
+        }
+        when job["operation"] == "release.evaluate_sam_policy" {
+            change found_sam := true
+            assert(job["inputs"]["merge_actuation"] == "forbidden", "SAM is policy evidence only in this pipeline")
+            assert(not job["inputs"]["branch_protection_bypass"], "release checks must not bypass branch protection")
+        }
+        when job["operation"] == "docs.publish_kungen_production_record" {
+            change found_kungen := true
+        }
+    }
+
+    assert(found_video, "video inference must be present in the plan")
+    assert(found_audio and found_mix, "VentuSample audio generation and mixing must be planned")
+    assert(found_vfx and found_color, "VFX and color finishing jobs must be planned")
+    assert(found_master and found_qc, "MP4 master and master QC must be planned")
+    assert(found_kaskad and found_sam and found_kungen, "Kaskad, SAM and Kungen follow-up jobs must be planned")
+    assert(not contains(manifest["required_host_capabilities"], "docs.kungen.production_record"), "Kungen is documentation-only and must not block MP4 delivery")
+    assert(contains(manifest["optional_post_release_capabilities"], "docs.kungen.production_record"), "Kungen production records must remain an optional post-release projection")
+
+    make optional_motion_job := mesh.motion_import_job(
+        "last-light-courier-v1",
+        "motion-contract-test",
+        "test-only://Potreby/production-motion-library.v1.json",
+        "mesh-preflight-test"
+    )
+    assert(optional_motion_job["operation"] == "animation.import_potreby_motion_library", "Potreby motion import must be available as a conditional production stage")
+    assert(optional_motion_job["source_language"] == "Reaper", "Potreby import orchestration must remain Reaper source")
+    assert(optional_motion_job["inputs"]["expected_upstream_schema"] == "potreby.fighter-motion-library.v1", "Potreby import must validate its actual fighter motion schema")
+    assert(optional_motion_job["inputs"]["require_character_rig_compatibility"], "Potreby skeletal clips must be rejected for unrelated rigs")
+    assert(optional_motion_job["inputs"]["native_tick_rate_hz"] == 60, "Potreby native pose timing must be preserved")
+    assert(optional_motion_job["inputs"]["native_render_rate_fps"] == 12, "Potreby native render cadence must be preserved")
+
+    make repositories := mesh.production_mesh_repositories()
+    assert(len(repositories) == 9, "the peer mesh must contain nine repositories")
+    assert(integration_registry.integration_catalog_valid(), "the repository-level integration registry must validate")
+    assert(len(integration_registry.integration_catalog()) == 10, "the registry must include nine peer repositories plus the model host")
+
+    yield true
+}
+
+run_anime_pipeline_smoke()

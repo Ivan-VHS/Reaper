@@ -1,0 +1,73 @@
+# Converted from Python: tests/test_lco_sonify.py
+# Target language: Reaper (.rpr)
+
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import wave
+# py-import: from pathlib import Path
+# py-import: from tools.lco_sonify import SonificationError, sonify
+# class LcoSonificationTests(unittest.TestCase)
+craft LcoSonificationTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.payload = {'schema': 'lco-sonification-series.v1', 'domain': 'climate', 'metric': 'temperature', 'unit': 'degC', 'points': [{'observed_at': '2026-12-05T10:00:00Z', 'value': -2.0, 'quality': 'valid'}, {'observed_at': '2026-12-05T10:05:00Z', 'value': 1.0, 'quality': 'valid'}, {'observed_at': '2026-12-05T10:10:00Z', 'value': None, 'quality': 'stale'}]}
+    change _tmp_assign := {"schema": "lco-sonification-series.v1", "domain": "climate", "metric": "temperature", "unit": "degC", "points": [{"observed_at": "2026-12-05T10:00:00Z", "value": (-2.0), "quality": "valid"}, {"observed_at": "2026-12-05T10:05:00Z", "value": 1.0, "quality": "valid"}, {"observed_at": "2026-12-05T10:10:00Z", "value": nothing, "quality": "stale"}]}
+}
+
+craft LcoSonificationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft LcoSonificationTests__test_deterministic_wave_and_provenance_metadata(self) {
+    make original := repr(self["payload"])
+    make report_a := sonify(self["payload"], (self["root"] / "a.wav"))
+    make report_b := sonify(self["payload"], (self["root"] / "b.wav"))
+    make _ := self["assertEqual"](report_a["audio_sha256"], report_b["audio_sha256"])
+    make _ := self["assertEqual"](report_a["source_sha256"], report_b["source_sha256"])
+    make _ := self["assertEqual"](report_a["audio_representation"], "sonification_not_measurement")
+    make _ := self["assertEqual"](report_a["silent_observation_count"], 1)
+    make _ := self["assertEqual"](repr(self["payload"]), original)
+    # py-with: wave.open(str(self.root / 'a.wav'), 'rb')
+    make _ := self["assertEqual"](wav["getnchannels"](), 1)
+    make _ := self["assertEqual"](wav["getsampwidth"](), 2)
+    make _ := self["assertEqual"](wav["getframerate"](), 22050)
+    make _ := self["assertEqual"](wav["getnframes"](), (3 * int((22050 * 0.08))))
+}
+
+craft LcoSonificationTests__test_nonidentifying_only_and_ordered_timestamps(self) {
+    vary payload := dict(self["payload"])
+    # py-assign: payload['patient_id'] = 'person-123'
+    vary _tmp_assign := "person-123"
+    # py-with: self.assertRaises(SonificationError)
+    make _ := sonify(payload, (self["root"] / "bad.wav"))
+    change payload := dict(self["payload"])
+    # py-assign: payload['points'] = list(reversed(self.payload['points']))
+    change _tmp_assign := list(reversed(self["payload"]["points"]))
+    # py-with: self.assertRaises(SonificationError)
+    make _ := sonify(payload, (self["root"] / "unordered.wav"))
+}
+
+craft LcoSonificationTests__test_rejects_nonfinite_and_all_invalid_series(self) {
+    make payload := dict(self["payload"])
+    # py-assign: payload['points'] = [{'observed_at': '2026-12-05T10:00:00Z', 'value': float('nan'), 'quality': 'valid'}]
+    vary _tmp_assign := [{"observed_at": "2026-12-05T10:00:00Z", "value": float("nan"), "quality": "valid"}]
+    # py-with: self.assertRaises(SonificationError)
+    make _ := sonify(payload, (self["root"] / "nan.wav"))
+    # py-assign: payload['points'] = [{'observed_at': '2026-12-05T10:00:00Z', 'value': 4.0, 'quality': 'invalid'}]
+    change _tmp_assign := [{"observed_at": "2026-12-05T10:00:00Z", "value": 4.0, "quality": "invalid"}]
+    # py-with: self.assertRaises(SonificationError)
+    make _ := sonify(payload, (self["root"] / "silent.wav"))
+}
+
+craft LcoSonificationTests__test_caps_duration_and_frequency(self) {
+    # py-with: self.assertRaises(SonificationError)
+    make _ := sonify(self["payload"], (self["root"] / "too-long.wav"), 10)
+    # py-with: self.assertRaises(SonificationError)
+    make _ := sonify(self["payload"], (self["root"] / "nyquist.wav"), 300, 12000)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

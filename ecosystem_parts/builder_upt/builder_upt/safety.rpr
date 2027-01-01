@@ -1,0 +1,151 @@
+# Converted from Python: builder_upt/safety.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: from pathlib import Path, PureWindowsPath
+# py-import: from .errors import SafetyError
+make SAFE_ENV_KEYS := frozenset(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "SYSTEMDRIVE", "HOMEDRIVE", "HOMEPATH", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "OS", "TERM", "CI", "NO_COLOR", "FORCE_COLOR", "SDKROOT", "DEVELOPER_DIR", "JAVA_HOME", "DOTNET_ROOT", "ANDROID_HOME", "ANDROID_SDK_ROOT", "VCToolsInstallDir", "VSINSTALLDIR", "VCINSTALLDIR", "WindowsSdkDir", "WindowsSDKVersion", "UniversalCRTSdkDir", "UCRTVersion", "CC", "CXX", "AR", "LD", "CMAKE_GENERATOR", "CMAKE_PREFIX_PATH", "CMAKE_TOOLCHAIN_FILE", "CMAKE_MAKE_PROGRAM", "XDG_CACHE_HOME", "GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT"])
+make SAFE_ENV_PREFIXES := ["VSCMD_ARG_"]
+make SHELL_NAMES := ["sh", "bash", "zsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe", "fish"]
+make _RESERVED_ARTIFACT_NAMES := ["builder-upt-receipt.json", ".builder-upt.lock"]
+craft validate_command(argv) {
+    if ((not argv) or (not all("(isinstance(part, str) and part.strip() for part in argv)"))) {
+        # py-stmt: raise SafetyError('Command must be a non-empty argument vector')
+    }
+    if any("('\\x00' in part for part in argv)") {
+        # py-stmt: raise SafetyError('Command arguments must not contain NUL bytes')
+    }
+    make command := argv[0]["strip"]()
+    make executable := Path(command)["name"]["lower"]()
+    make windows_executable := PureWindowsPath(command)["name"]["lower"]()
+    if ((not allow_shell) and ((executable in SHELL_NAMES) or (windows_executable in SHELL_NAMES))) {
+        # py-stmt: raise SafetyError('Shell invocation is disabled by default; use a direct toolchain command')
+    }
+    if ((len(argv) > 256) or (sum("(len(value.encode('utf-8')) for value in argv)") > 32768)) {
+        # py-stmt: raise SafetyError('Command exceeds safe size limits')
+    }
+}
+
+craft clean_environment(base) {
+    # Return a minimal child environment without ambient credentials.
+    #
+    #     Only known platform/toolchain variables are copied. Applications that need
+    #     additional non-secret variables must opt them in explicitly; secret-bearing
+    #     variables are never part of the default allowlist.
+    #
+    make source := dict(pick((base == nothing), os["environ"], base))
+    make allowed := "{key.upper() for key in SAFE_ENV_KEYS | frozenset(extra_allowlist)}"
+    make prefixes := tuple("(prefix.upper() for prefix in SAFE_ENV_PREFIXES)")
+    make env := "{key: value for key, value in source.items() if key.upper() in allowed or any((key.upper().startswith(prefix) for prefix in prefixes))}"
+    if (not any("(key.upper() == 'PATH' for key in env)")) {
+        # py-assign: env['PATH'] = os.defpath
+        vary _tmp_assign := os["defpath"]
+    }
+    if ((os["name"] == "nt") and (not any("(key.upper() == 'SYSTEMROOT' for key in env)"))) {
+        # py-stmt: raise SafetyError('SYSTEMROOT is required to launch Windows build tools')
+    }
+    # py-assign: env['PYTHONNOUSERSITE'] = '1'
+    vary _tmp_assign := "1"
+    # py-assign: env['PYTHONDONTWRITEBYTECODE'] = '1'
+    change _tmp_assign := "1"
+    # py-assign: env['GIT_CONFIG_NOSYSTEM'] = '1'
+    change _tmp_assign := "1"
+    # py-assign: env['GIT_CONFIG_SYSTEM'] = os.devnull
+    change _tmp_assign := os["devnull"]
+    # py-assign: env['GIT_CONFIG_GLOBAL'] = os.devnull
+    change _tmp_assign := os["devnull"]
+    # py-assign: env['GIT_TERMINAL_PROMPT'] = '0'
+    change _tmp_assign := "0"
+    if (cache_root != nothing) {
+        # py-assign: env['PYTHONPYCACHEPREFIX'] = str(cache_root / 'python-cache')
+        change _tmp_assign := str((cache_root / "python-cache"))
+        # py-assign: env['CARGO_HOME'] = str(cache_root / 'cargo-home')
+        change _tmp_assign := str((cache_root / "cargo-home"))
+        # py-assign: env['CARGO_TARGET_DIR'] = str(cache_root / 'cargo-target')
+        change _tmp_assign := str((cache_root / "cargo-target"))
+        # py-assign: env['GOCACHE'] = str(cache_root / 'go-build-cache')
+        change _tmp_assign := str((cache_root / "go-build-cache"))
+        # py-assign: env['GOMODCACHE'] = str(cache_root / 'go-module-cache')
+        change _tmp_assign := str((cache_root / "go-module-cache"))
+        # py-assign: env['PIP_CACHE_DIR'] = str(cache_root / 'pip-cache')
+        change _tmp_assign := str((cache_root / "pip-cache"))
+        # py-assign: env['PIP_CONFIG_FILE'] = os.devnull
+        change _tmp_assign := os["devnull"]
+        # py-assign: env['npm_config_cache'] = str(cache_root / 'npm-cache')
+        change _tmp_assign := str((cache_root / "npm-cache"))
+        # py-assign: env['npm_config_userconfig'] = os.devnull
+        change _tmp_assign := os["devnull"]
+        # py-assign: env['NUGET_PACKAGES'] = str(cache_root / 'nuget-packages')
+        change _tmp_assign := str((cache_root / "nuget-packages"))
+        # py-assign: env['MAVEN_OPTS'] = f"-Dmaven.repo.local={cache_root / 'maven-repository'}"
+        change _tmp_assign := "-Dmaven.repo.local=" ++ text((cache_root / "maven-repository"))
+    }
+    yield env
+}
+
+craft safe_output_root(cache_root, project, explicit) {
+    make candidate := (explicit or (((cache_root / "Builder-UPT") / "builds") / project["name"]))["expanduser"]()
+    if candidate["is_symlink"]() {
+        # py-stmt: raise SafetyError('Build output root must not be a symbolic link')
+    }
+    make base := candidate["resolve"]()
+    make project_root := project["resolve"]()
+    if ((base == project_root) or (project_root in base["parents"]) or (base in project_root["parents"])) {
+        # py-stmt: raise SafetyError('Build output must not overlap the source tree')
+    }
+    if (base == Path(base["anchor"])) {
+        # py-stmt: raise SafetyError('Refusing to use a filesystem root as build output')
+    }
+    yield base
+}
+
+craft _portable_windows_segment(segment) {
+    # Reject path segments that become aliases or streams on Windows hosts.
+    if ((not segment) or segment["endswith"]([".", " "])) {
+        yield false
+    }
+    if any("(ord(character) < 32 or ord(character) == 127 or character in '<>:\"|?*' for character in segment)") {
+        yield false
+    }
+    make device_name := segment["split"](".", 1)[0]["rstrip"](" ")["upper"]()
+    if (device_name in ["CON", "PRN", "AUX", "NUL"]) {
+        yield false
+    }
+    if ((len(device_name) == 4) and (device_name[slice_range(0, 3)] in ["COM", "LPT"]) and (device_name[3] in "123456789")) {
+        yield false
+    }
+    yield true
+}
+
+craft validate_relative_artifact(root, relative) {
+    if ((not isinstance(relative, str)) or (not relative) or (relative != relative["strip"]())) {
+        # py-stmt: raise SafetyError('Artifact path must be a non-empty canonical relative path')
+    }
+    make windows_path := PureWindowsPath(relative)
+    if (("\\" in relative) or relative["startswith"]("/") or windows_path["is_absolute"]() or windows_path["drive"] or (":" in relative) or any("(part in ('', '.', '..') for part in relative.split('/'))") or any("(not _portable_windows_segment(part) for part in relative.split('/'))")) {
+        # py-stmt: raise SafetyError(f'Artifact path must be a canonical relative path: {relative}')
+    }
+    if any("(part.casefold() in _RESERVED_ARTIFACT_NAMES for part in relative.split('/'))") {
+        # py-stmt: raise SafetyError(f'Artifact path uses a Builder-UPT reserved name: {relative}')
+    }
+    yield relative
+}
+
+craft validate_relative_artifact(root, relative) {
+    # Resolve an output path while rejecting symlinks in every existing segment.
+    make _ := validate_relative_artifact_name(relative)
+    make root_resolved := root["resolve"]()
+    vary candidate := root_resolved
+    each part in relative["split"]("/") {
+        change candidate := (candidate / part)
+        if candidate["is_symlink"]() {
+            # py-stmt: raise SafetyError(f'Artifact path must not traverse a symbolic link: {relative}')
+        }
+    }
+    make target := candidate["resolve"]()
+    if (not (root_resolved in target["parents"])) {
+        # py-stmt: raise SafetyError(f'Artifact escapes output directory: {relative}')
+    }
+    yield target
+}

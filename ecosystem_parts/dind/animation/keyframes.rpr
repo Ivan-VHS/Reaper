@@ -1,0 +1,88 @@
+# Numeric keyframe tracks use the canonical DIND record:
+# [frame, property_id, numeric_value, interpolation_to_next].
+import "../timeline/keyframe.rpr" as keyframe_contract
+import "../core/limits.rpr" as limits
+import "timing.rpr" as timing
+
+export craft keyframe_track_valid(keyframes, property_id) {
+    when kind(keyframes) != "list" or len(keyframes) == 0 or len(keyframes) > limits.max_keyframes_per_property() { yield false }
+    when kind(property_id) != "text" or size(trim(property_id)) == 0 { yield false }
+    vary previous_frame := -1
+    each keyframe in keyframes {
+        when not keyframe_contract.keyframe_valid(keyframe) { yield false }
+        when keyframe[1] != property_id or kind(keyframe[2]) != "number" { yield false }
+        when keyframe[0] <= previous_frame { yield false }
+        change previous_frame := keyframe[0]
+    }
+    yield true
+}
+
+export craft evaluate_keyframe_track(keyframes, frame) {
+    when kind(frame) != "number" or frame < 0 or frame % 1 != 0 {
+        yield ["error", "DIND-KF-0001", "Sample frame must be a non-negative integer."]
+    }
+    when kind(keyframes) != "list" or len(keyframes) == 0 {
+        yield ["error", "DIND-KF-0002", "At least one keyframe is required."]
+    }
+    when not keyframe_contract.keyframe_valid(keyframes[0]) { yield ["error", "DIND-KF-0003", "First keyframe is malformed."] }
+    make property_id := keyframes[0][1]
+    when not keyframe_track_valid(keyframes, property_id) {
+        yield ["error", "DIND-KF-0003", "Keyframe track is invalid, unsorted or mixes properties."]
+    }
+    when frame <= keyframes[0][0] { yield ["ok", keyframes[0][2]] }
+    make last_index := len(keyframes) - 1
+    when frame >= keyframes[last_index][0] { yield ["ok", keyframes[last_index][2]] }
+
+    each index in range(0, last_index) {
+        make left := keyframes[index]
+        make right := keyframes[index + 1]
+        when frame >= left[0] and frame <= right[0] {
+            make amount := (frame - left[0]) / (right[0] - left[0])
+            yield timing.interpolate_number(left[2], right[2], amount, left[3])
+        }
+    }
+    yield ["error", "DIND-KF-0004", "No keyframe segment covers the requested frame."]
+}
+
+export craft build_inbetween_samples(keyframes) {
+    when kind(keyframes) != "list" or len(keyframes) < 2 {
+        yield ["error", "DIND-KF-0005", "At least two keyframes are required for in-between sampling."]
+    }
+    when not keyframe_contract.keyframe_valid(keyframes[0]) { yield ["error", "DIND-KF-0006", "First keyframe is malformed."] }
+    make property_id := keyframes[0][1]
+    when not keyframe_track_valid(keyframes, property_id) {
+        yield ["error", "DIND-KF-0006", "Keyframe track is invalid."]
+    }
+    vary samples := []
+    vary sample_count := 0
+    each index in range(0, len(keyframes) - 1) {
+        make left := keyframes[index]
+        make right := keyframes[index + 1]
+        each frame in range(left[0] + 1, right[0]) {
+            make value := evaluate_keyframe_track(keyframes, frame)
+            when value[0] != "ok" { yield value }
+            change samples := push(samples, [frame, value[1]])
+            change sample_count := sample_count + 1
+            when sample_count > limits.max_keyframes_per_property() {
+                yield ["error", "DIND-KF-0007", "In-between sample limit exceeded."]
+            }
+        }
+    }
+    yield ["ok", samples]
+}
+
+export craft sample_keyframe_range(keyframes, start_frame, end_frame) {
+    when kind(start_frame) != "number" or kind(end_frame) != "number" { yield ["error", "DIND-KF-0008", "Frame bounds must be numeric."] }
+    when start_frame < 0 or end_frame < start_frame or start_frame % 1 != 0 or end_frame % 1 != 0 { yield ["error", "DIND-KF-0009", "Frame range must be ordered non-negative integers."] }
+    when end_frame - start_frame > limits.max_keyframes_per_property() { yield ["error", "DIND-KF-0010", "Requested sample range exceeds the configured limit."] }
+    when kind(keyframes) != "list" or len(keyframes) == 0 or not keyframe_contract.keyframe_valid(keyframes[0]) { yield ["error", "DIND-KF-0011", "Keyframe track is invalid."] }
+    make property_id := keyframes[0][1]
+    when not keyframe_track_valid(keyframes, property_id) { yield ["error", "DIND-KF-0011", "Keyframe track is invalid."] }
+    vary samples := []
+    each frame in range(start_frame, end_frame + 1) {
+        make value := evaluate_keyframe_track(keyframes, frame)
+        when value[0] != "ok" { yield value }
+        change samples := push(samples, [frame, value[1]])
+    }
+    yield ["ok", samples]
+}

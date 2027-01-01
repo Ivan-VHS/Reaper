@@ -1,0 +1,393 @@
+# Converted from Java: apps/beelzebub-av/src/main/java/ai/dak/beelzebub/AdvancedProbes.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.io.ByteArrayOutputStream;
+# java: import java.io.IOException;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.security.MessageDigest;
+# java: import java.security.NoSuchAlgorithmException;
+# java: import java.util.Locale;
+# java: import java.util.Set;
+# java: import java.util.zip.ZipEntry;
+# java: import java.util.zip.ZipException;
+# java: import java.util.zip.ZipInputStream;
+
+# java: final class AdvancedProbes {
+    # java: private static final byte[] EICAR =
+            # java: "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+                    # java: .getBytes(StandardCharsets.US_ASCII);
+    # java: private static final int MAX_ARCHIVE_ENTRIES = 4096;
+    # java: private static final long MAX_ARCHIVE_TOTAL_BYTES = 64L * 1024L * 1024L;
+    # java: private static final long MAX_ARCHIVE_ENTRY_BYTES = 8L * 1024L * 1024L;
+    # java: private static final int MAX_SAMPLE_BYTES = 2 * 1024 * 1024;
+    # java: private static final int ENTROPY_SAMPLE_BYTES = 256 * 1024;
+    # java: private static final double PACKED_ENTROPY_THRESHOLD = 7.55;
+    # java: private static final Set<String> SCRIPT_EXTENSIONS = Set.of(
+            # java: "ps1", "psm1", "vbs", "vbe", "js", "jse", "hta", "bat",
+            # java: "cmd", "sh", "py", "wsf", "wsh"
+    # java: );
+    # java: private static final String[] SCRIPT_TOKENS = {
+            # java: "downloadstring", "frombase64string", "invoke-expression", "iex(",
+            # java: "certutil -urlcache", "bitsadmin /transfer", "-windowstyle hidden",
+            # java: "powershell -enc", "encodedcommand", "/dev/tcp/", "curl | sh", "wget | sh"
+    # java: };
+
+    # java: record Detection(String ruleId, String name, String severity, String reason) {}
+
+    # java: private AdvancedProbes() {}
+
+    # java: static boolean isZipHeader(byte[] prefix, int length) {
+        yield length >= 4 && prefix[0] == 'P' && prefix[1] == 'K' &&
+                # java: ((prefix[2] == 3 && prefix[3] == 4) ||
+                 # java: (prefix[2] == 5 && prefix[3] == 6) ||
+                 # java: (prefix[2] == 7 && prefix[3] == 8));
+    }
+
+    # java: static Detection inspectScript(String filename, byte[] sample) {
+        # java: String extension = extension(filename);
+        # java: if (!SCRIPT_EXTENSIONS.contains(extension)) {
+            yield nothing
+        }
+        # java: String text = new String(sample, StandardCharsets.ISO_8859_1)
+                # java: .toLowerCase(Locale.ROOT);
+        # java: int matches = 0;
+        # java: String last = "";
+        # java: for (String token : SCRIPT_TOKENS) {
+            # java: if (text.contains(token)) {
+                # java: ++matches;
+                # java: last = token;
+            }
+        }
+        # java: if (matches < 2) {
+            yield nothing
+        }
+        yield new Detection(
+                # java: "BAV-E-101",
+                # java: "Suspicious script pattern",
+                # java: "SUSPICIOUS",
+                # java: "Several risky script markers were found; matched marker: " + last
+        # java: );
+    }
+
+    # java: static Detection inspectPe(byte[] sample, long fileSize) {
+        # java: if (sample.length < 2 || sample[0] != 'M' || sample[1] != 'Z') {
+            yield nothing
+        }
+        # java: if (sample.length < 64) {
+            yield malformedPe("DOS header is truncated")
+        }
+
+        # java: long peOffsetLong = readU32(sample, 0x3c);
+        # java: if (peOffsetLong < 64L || peOffsetLong > sample.length - 24L) {
+            yield malformedPe("PE header offset is outside the inspected header window")
+        }
+        # java: int peOffset = (int) peOffsetLong;
+        # java: if (sample[peOffset] != 'P' || sample[peOffset + 1] != 'E' ||
+                # java: sample[peOffset + 2] != 0 || sample[peOffset + 3] != 0) {
+            yield malformedPe("PE signature is missing")
+        }
+
+        # java: int sectionCount = readU16(sample, peOffset + 6);
+        # java: int optionalSize = readU16(sample, peOffset + 20);
+        # java: int optionalOffset = peOffset + 24;
+        # java: if (sectionCount < 1 || sectionCount > 96) {
+            yield malformedPe("section count is outside the supported range")
+        }
+        # java: if (optionalSize < 2 || (long) optionalOffset + optionalSize > sample.length) {
+            yield malformedPe("optional header is truncated")
+        }
+        # java: int optionalMagic = readU16(sample, optionalOffset);
+        # java: if (optionalMagic != 0x10b && optionalMagic != 0x20b) {
+            yield malformedPe("optional header has an unsupported PE32/PE32+ magic")
+        }
+
+        # java: long sectionTableLong = (long) optionalOffset + optionalSize;
+        # java: long sectionTableEnd = sectionTableLong + (long) sectionCount * 40L;
+        # java: if (sectionTableLong > Integer.MAX_VALUE || sectionTableEnd > sample.length) {
+            yield malformedPe("section table is truncated")
+        }
+        # java: int sectionTable = (int) sectionTableLong;
+        # java: for (int index = 0; index < sectionCount; ++index) {
+            # java: int base = sectionTable + index * 40;
+            # java: String name = sectionName(sample, base);
+            # java: long virtualSize = readU32(sample, base + 8);
+            # java: long rawSize = readU32(sample, base + 16);
+            # java: long characteristics = readU32(sample, base + 36);
+            # java: boolean executable = (characteristics & 0x20000000L) != 0L;
+            # java: boolean writable = (characteristics & 0x80000000L) != 0L;
+
+            # java: if (executable && writable) {
+                yield new Detection(
+                        # java: "BAV-E-201", "Writable executable PE section", "SUSPICIOUS",
+                        # java: "PE section '" + name + "' is simultaneously writable and executable"
+                # java: );
+            }
+            # java: if (executable && rawSize == 0L && virtualSize > 1024L * 1024L) {
+                yield new Detection(
+                        # java: "BAV-E-202", "Virtual-only executable PE section", "SUSPICIOUS",
+                        # java: "PE section '" + name + "' is executable, has no raw bytes, and reserves over 1 MiB"
+                # java: );
+            }
+            # java: if (isKnownPackerSection(name)) {
+                yield new Detection(
+                        # java: "BAV-E-203", "Known packer section marker", "SUSPICIOUS",
+                        # java: "PE section name '" + name + "' is commonly associated with executable packers"
+                # java: );
+            }
+        }
+
+        # java: if (fileSize > 65536L && shannonEntropy(sample) >= PACKED_ENTROPY_THRESHOLD) {
+            yield new Detection(
+                    # java: "BAV-E-204", "High-entropy PE sample", "SUSPICIOUS",
+                    # java: String.format(Locale.ROOT, "PE sample entropy is %.2f bits per byte", shannonEntropy(sample))
+            # java: );
+        }
+        yield nothing
+    }
+
+    # java: static Detection scanArchive(ZipInputStream archive, SignatureCatalog signatures)
+            # java: throws IOException {
+        # java: long totalUnpacked = 0L;
+        # java: int entries = 0;
+        # java: Detection nestedArchive = null;
+        # java: try {
+            # java: ZipEntry entry;
+            # java: while ((entry = archive.getNextEntry()) != null) {
+                # java: ++entries;
+                # java: if (entries > MAX_ARCHIVE_ENTRIES) {
+                    yield archiveLimit("archive entry count exceeded " + MAX_ARCHIVE_ENTRIES)
+                }
+                # java: if (entry.isDirectory()) {
+                    # java: continue;
+                }
+
+                # java: String entryName = entry.getName() == null ? "" : entry.getName();
+                # java: if (!isSafeEntryName(entryName)) {
+                    yield new Detection(
+                            # java: "BAV-E-301", "Unsafe archive entry path", "SUSPICIOUS",
+                            # java: "ZIP entry path is absolute or contains a parent-directory component: " +
+                                    emit ableEntryName(entryName
+                    # java: );
+                }
+                # java: if (entry.getSize() > MAX_ARCHIVE_ENTRY_BYTES) {
+                    yield archiveLimit("ZIP entry declares more than the 8 MiB per-entry scan limit")
+                }
+
+                # java: MessageDigest digest = newSha256();
+                # java: byte[] buffer = new byte[65536];
+                # java: byte[] tail = new byte[EICAR.length - 1];
+                # java: int tailLength = 0;
+                # java: long entryBytes = 0L;
+                # java: ByteArrayOutputStream sample = new ByteArrayOutputStream(65536);
+                # java: boolean eicar = false;
+
+                # java: int read;
+                # java: while ((read = archive.read(buffer)) != -1) {
+                    # java: if (read == 0) {
+                        # java: continue;
+                    }
+                    # java: entryBytes += read;
+                    # java: totalUnpacked += read;
+                    # java: if (entryBytes > MAX_ARCHIVE_ENTRY_BYTES ||
+                            # java: totalUnpacked > MAX_ARCHIVE_TOTAL_BYTES) {
+                        yield archiveLimit("ZIP expanded data exceeded the bounded scan budget")
+                    }
+                    # java: digest.update(buffer, 0, read);
+                    # java: if (!eicar) {
+                        # java: byte[] combined = new byte[tailLength + read];
+                        # java: System.arraycopy(tail, 0, combined, 0, tailLength);
+                        # java: System.arraycopy(buffer, 0, combined, tailLength, read);
+                        # java: eicar = contains(combined, EICAR);
+                        # java: tailLength = Math.min(tail.length, combined.length);
+                        # java: System.arraycopy(combined, combined.length - tailLength, tail, 0, tailLength);
+                    }
+                    # java: if (sample.size() < MAX_SAMPLE_BYTES) {
+                        # java: sample.write(buffer, 0, Math.min(read, MAX_SAMPLE_BYTES - sample.size()));
+                    }
+                }
+
+                # java: String memberHash = hex(digest.digest());
+                # java: if (eicar) {
+                    yield new Detection(
+                            # java: "BAV-E-001", "EICAR test file", "HIGH",
+                            # java: "Standard EICAR test content was found in ZIP member '" +
+                                    emit ableEntryName(entryName) + "' (member SHA-256 " + memberHash + ")"
+                    # java: );
+                }
+                # java: SignatureCatalog.Indicator known = signatures.find(memberHash);
+                # java: if (known != null) {
+                    yield new Detection(
+                            # java: "BAV-E-010", known.label(), known.severity(),
+                            # java: "Local SHA-256 indicator matched ZIP member '" +
+                                    emit ableEntryName(entryName) + "'"
+                    # java: );
+                }
+
+                # java: byte[] sampled = sample.toByteArray();
+                # java: Detection script = inspectScript(entryName, sampled);
+                # java: if (script != null) {
+                    yield new Detection(
+                            # java: script.ruleId(), script.name(), script.severity(),
+                            # java: script.reason() + " in ZIP member '" + printableEntryName(entryName) + "'"
+                    # java: );
+                }
+                # java: Detection pe = inspectPe(sampled, entryBytes);
+                # java: if (pe != null) {
+                    yield new Detection(
+                            # java: pe.ruleId(), pe.name(), pe.severity(),
+                            # java: pe.reason() + " in ZIP member '" + printableEntryName(entryName) + "'"
+                    # java: );
+                }
+                # java: if (nestedArchive == null && isZipHeader(sampled, sampled.length) &&
+                        # java: extension(entryName).equals("zip")) {
+                    # java: nestedArchive = new Detection(
+                            # java: "BAV-E-304", "Nested archive not inspected", "SUSPICIOUS",
+                            # java: "Nested ZIP member '" + printableEntryName(entryName) +
+                                    # java: "' was not expanded; inspect it separately"
+                    # java: );
+                }
+                # java: archive.closeEntry();
+            }
+        # java: } catch (ZipException malformed) {
+            yield new Detection(
+                    # java: "BAV-E-303", "Malformed ZIP archive", "SUSPICIOUS",
+                    # java: "ZIP structure or entry checksum could not be validated"
+            # java: );
+        }
+        yield nestedArchive
+    }
+
+    # java: static byte[] readSample(InputStream input, MessageDigest digest, long maxBytes)
+            # java: throws IOException {
+        # java: ByteArrayOutputStream sample = new ByteArrayOutputStream(65536);
+        # java: byte[] buffer = new byte[65536];
+        # java: long readTotal = 0L;
+        # java: int count;
+        # java: while ((count = input.read(buffer)) != -1) {
+            # java: if (count == 0) {
+                # java: continue;
+            }
+            # java: digest.update(buffer, 0, count);
+            # java: readTotal += count;
+            # java: if (sample.size() < maxBytes) {
+                # java: sample.write(buffer, 0, (int) Math.min((long) count, maxBytes - sample.size()));
+            }
+        }
+        yield sample.toByteArray()
+    }
+
+    # java: static void drain(InputStream input) throws IOException {
+        # java: byte[] buffer = new byte[65536];
+        # java: while (input.read(buffer) != -1) {
+            # Consume the compressed file tail so the raw-file digest covers all bytes.
+        }
+    }
+
+    craft malformedPe(detail) {
+        yield new Detection("BAV-E-200", "Malformed PE image", "SUSPICIOUS", detail)
+    }
+
+    craft archiveLimit(detail) {
+        yield new Detection("BAV-E-302", "Archive scan limit reached", "SUSPICIOUS", detail)
+    }
+
+    craft isSafeEntryName(name) {
+        # java: if (name.isEmpty() || name.indexOf('\0') >= 0) {
+            yield false
+        }
+        # java: String normalized = name.replace('\\', '/');
+        # java: if (normalized.startsWith("/") || normalized.startsWith("//") ||
+                # java: (normalized.length() >= 2 && normalized.charAt(1) == ':')) {
+            yield false
+        }
+        # java: for (String component : normalized.split("/", -1)) {
+            # java: if (component.equals("..")) {
+                yield false
+            }
+        }
+        yield true
+    }
+
+    craft printableEntryName(name) {
+        # java: String safe = name.replace('\0', '?').replace('\r', '?').replace('\n', '?');
+        yield safe.length() <= 180 ? safe : safe.substring(0, 180) + "…"
+    }
+
+    craft isKnownPackerSection(name) {
+        # java: String lower = name.toLowerCase(Locale.ROOT);
+        yield lower.equals("upx0") || lower.equals("upx1") ||
+                # java: lower.startsWith(".aspack") || lower.startsWith(".themida");
+    }
+
+    craft sectionName(data, offset) {
+        # java: int length = 0;
+        # java: while (length < 8 && data[offset + length] != 0) {
+            # java: ++length;
+        }
+        yield new String(data, offset, length, StandardCharsets.US_ASCII)
+    }
+
+    craft extension(filename) {
+        # java: int slash = Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\'));
+        # java: int dot = filename.lastIndexOf('.');
+        yield dot <= slash ? "" : filename.substring(dot + 1).toLowerCase(Locale.ROOT)
+    }
+
+    craft readU16(data, offset) {
+        yield (data[offset] & 0xff) | ((data[offset + 1] & 0xff) << 8)
+    }
+
+    craft readU32(data, offset) {
+        yield ((long) data[offset] & 0xffL) |
+                # java: (((long) data[offset + 1] & 0xffL) << 8) |
+                # java: (((long) data[offset + 2] & 0xffL) << 16) |
+                # java: (((long) data[offset + 3] & 0xffL) << 24);
+    }
+
+    craft shannonEntropy(sample) {
+        # java: int counted = Math.min(sample.length, ENTROPY_SAMPLE_BYTES);
+        # java: if (counted == 0) {
+            yield 0.0
+        }
+        # java: long[] frequencies = new long[256];
+        # java: for (int index = 0; index < counted; ++index) {
+            # java: ++frequencies[sample[index] & 0xff];
+        }
+        # java: double entropy = 0.0;
+        # java: for (long frequency : frequencies) {
+            # java: if (frequency == 0L) {
+                # java: continue;
+            }
+            # java: double probability = (double) frequency / (double) counted;
+            # java: entropy -= probability * (Math.log(probability) / Math.log(2.0));
+        }
+        yield entropy
+    }
+
+    craft contains(data, pattern) {
+        # java: outer:
+        # java: for (int start = 0; start <= data.length - pattern.length; ++start) {
+            # java: for (int index = 0; index < pattern.length; ++index) {
+                # java: if (data[start + index] != pattern[index]) {
+                    # java: continue outer;
+                }
+            }
+            yield true
+        }
+        yield false
+    }
+
+    craft newSha256() {
+        # java: try {
+            yield MessageDigest.getInstance("SHA-256")
+        # java: } catch (NoSuchAlgorithmException impossible) {
+            # java: throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+    }
+
+    craft hex(bytes) {
+        yield java.util.HexFormat.of().formatHex(bytes)
+    }
+}

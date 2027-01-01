@@ -1,0 +1,17 @@
+# DAK: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/DAK"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Duck is the operating-system product; this repository owns OS, kernel, boot, filesystem, process and desktop integration.",
+        "Reaper owns new application policy, service contracts and orchestration.",
+        "Pytyliki owns bounded native mechanisms; OPlague remains read-only inspection.",
+        "Preserve boot protocol, ELF layout, driver ABI, syscall contracts and on-disk formats."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}

@@ -1,0 +1,37 @@
+# Converted from Windows Batch: source-portfolio/Noi/Build-Noi-Windows.cmd
+# Target language: Reaper (.rpr)
+
+# cmd: @echo off
+# cmd: setlocal
+# cmd: cd /d "%~dp0"
+emit ================================================================
+emit NOI 1.5.2 - SIGNAL CINEMA / WINDOWS x64 BUILD + INSTALLER
+emit ================================================================
+# cmd: where py >nul 2>nul
+# cmd: if errorlevel 1 (
+  emit Python 3.10+ with Tcl/Tk is required. Install Python from python.org.
+  # cmd: goto :failed
+# cmd: )
+# cmd: if "%NOI_FFMPEG_DIR%"=="" (
+  emit .
+  emit Enter the FFmpeg bin folder containing ffplay.exe, ffmpeg.exe, ffprobe.exe and DLLs.
+  # cmd: set /p NOI_FFMPEG_DIR="FFmpeg bin path: "
+# cmd: )
+# cmd: if "%NOI_FFMPEG_DIR%"=="" (
+  emit FFmpeg folder was not supplied.
+  # cmd: goto :failed
+# cmd: )
+# cmd: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0packaging\windows\build_windows.ps1"
+# cmd: if errorlevel 1 goto :failed
+# cmd: if not exist "%~dp0dist\Noi\Noi.exe" (
+  emit Build script completed without dist\Noi\Noi.exe.
+  # cmd: goto :failed
+# cmd: )
+emit .
+emit App folder: dist\Noi\Noi.exe
+# cmd: if exist "%~dp0dist\installer\Noi-Setup-1.5.2-x64.exe" echo Installer: dist\installer\Noi-Setup-1.5.2-x64.exe
+# cmd: exit /b 0
+# cmd: :failed
+emit .
+emit Build failed. Read packaging\windows\BUILD_WINDOWS_RU.md.
+# cmd: exit /b 1

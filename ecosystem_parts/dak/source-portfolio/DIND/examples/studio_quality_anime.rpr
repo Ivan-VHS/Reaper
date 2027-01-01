@@ -1,0 +1,123 @@
+# DIND feature-quality anime request.
+# This example builds a complete production manifest; it does not fake rendered media.
+
+import "../generation/feature_pipeline.rpr" as feature
+
+make video_brief := [
+    "dind.video-brief.v1",
+    "anime-pilot-001",
+    "A veteran courier crosses a rain-lit megacity to deliver a sealed memory core before dawn.",
+    "Identity drift, costume changes, anatomy errors, flicker, unmotivated cuts, unreadable signage, duplicate limbs, random props.",
+    "anime",
+    "text-to-video",
+    240,
+    24,
+    1,
+    1920,
+    1080,
+    "16:9",
+    "cinema",
+    "full",
+    4107,
+    ["asset_character_model_sheet", "asset_city_environment"]
+]
+
+make shot := [
+    "shot-001",
+    "The courier steps onto the rooftop and looks across the flooded neon skyline.",
+    0,
+    240,
+    "Keep the courier's canonical face, short silver hair, charcoal rain coat and amber scarf. The city geometry and rooftop antenna layout must match the environment bible.",
+    "No face redesign, no costume drift, no extra fingers, no broken silhouette, no light flicker.",
+    "anime-cinematic-feature",
+    "courier-continuity-v1",
+    "Slow 35mm dolly-in from a wide rooftop master to a restrained medium close-up; stable horizon.",
+    "Wind moves the scarf and coat hem; rain travels consistently across the lens; one deliberate head turn.",
+    4107,
+    ["asset_character_model_sheet", "asset_city_environment"]
+]
+make shots := [shot]
+
+make scene := ["scene-001", "Before Dawn", "The courier reaches the rooftop and sees the signal across the city.", 0, 240, ["shot-001"]]
+make story_plan_value := ["dind.story-plan.v1", video_brief[1], [scene]]
+
+make character := [
+    "dind.character-bible.v1", "courier", 1, "The Courier",
+    "A reserved rooftop courier who protects a sealed memory core.",
+    "Lean silhouette, long coat, narrow shoulders, unmistakable scarf profile.",
+    "Angular face, calm focused eyes, subtle under-eye marks.",
+    "Short silver hair with a fixed side part.",
+    "Charcoal rain coat, amber scarf, dark utility trousers, weathered boots.",
+    "Matte waterproof fabric, brushed metal fasteners, woven scarf.",
+    "courier-amber-charcoal",
+    ["asset_character_model_sheet"], ["asset_courier_turnaround"], ["asset_courier_expressions"],
+    "voice-courier-neutral", "original"
+]
+make character_bibles := [character]
+
+make world := [
+    "dind.world-bible.v1", "neon-megacity", 1, "Flooded Neon Megacity",
+    "Dense coastal megacity built on tiered islands and elevated rail lines.",
+    "Brutalist towers, narrow service bridges, rooftop antenna farms, layered kanji-like fictional signage.",
+    "Wet concrete, oxidized steel, glass, painted rooftop markings.",
+    "Blue-hour ambient fill, cyan practicals, sparse amber signal lights.",
+    "Cold diagonal rain, persistent rooftop wind, low distant sea mist.",
+    "neon-blue-amber",
+    ["asset_city_environment"], ["asset_rooftop_antenna_props"],
+    "Deep atmospheric perspective, wet reflections, believable city scale, restrained haze."
+]
+make world_bibles := [world]
+
+make direction := [
+    "dind.creative-direction.v1", video_brief[1], "prestige cinematic anime",
+    "Feature-film 2D anime with hand-authored silhouettes, controlled line weight, rich painted backgrounds and restrained effects animation.",
+    "Shot-first dramatic composition, motivated camera movement, clear subject staging, deliberate negative space.",
+    "35mm spherical base, 50mm portrait inserts, no arbitrary lens changes.",
+    "Blue-hour key, practical neon sources, believable wet-surface bounce, controlled volumetric atmosphere.",
+    "Deep blacks, cyan-blue city values, amber story accents, highlight roll-off, consistent scene palette.",
+    "Readable primary action, secondary cloth and rain motion, coherent acceleration and settle.",
+    "Measured suspense, held establishing frames, deliberate close-up punctuation.",
+    "16:9", "strict"
+]
+
+make panel := [
+    "shot-001", "panel-001", 0,
+    "Wide master with courier on left third and city depth across the frame.",
+    "Courier enters from lower left and stops beside the rooftop signal mast.",
+    "Eyeline travels from mast to the distant amber signal.",
+    "Slow dolly-in, level horizon, no handheld shake.",
+    "Blue-hour fill with cyan practicals and one amber rim accent.",
+    "Courier pauses, notices the signal and turns toward it.",
+    "asset_city_environment"
+]
+make storyboard_panels := [panel]
+
+make model := [
+    "model-cinema-video", "provider-cinema",
+    ["text-to-video"], 1000, 3840, 2160, true, true, "qualified"
+]
+make models := [model]
+make provider := [
+    "dind.provider.v1", "provider-cinema", "1.0.0", "https", "host-managed",
+    "keychain://dind/providers/provider-cinema", "qualified",
+    ["video.text_to_video", "video.storyboard_planning", "video.character_reference", "audio.generation"]
+]
+make providers := [provider]
+make audio_plan := ["full", true, true, true, true, "en", "stereo"]
+make finishing_profile := [
+    "dind.finishing-profile.v1", "cinema-master", "mov", "prores_422_hq",
+    1920, 1080, 24, 1, "rec709", "acescg", "rec709", 10,
+    48000, "stereo", -23.0, -1.0, "srt"
+]
+
+make manifest := feature.compile_feature_film(
+    video_brief, story_plan_value, shots, models, providers, audio_plan, "",
+    character_bibles, world_bibles, direction, storyboard_panels, finishing_profile,
+    "anime-pilot-request-001", "deliveries/anime-pilot-master.mov", "mov"
+)
+assert(manifest[0] == "ok", "feature-quality anime package must validate")
+assert(manifest[1]["schema"] == "dind.host_dispatch.v1", "feature package must produce the existing DIND host contract")
+assert(manifest[1]["plan_is_not_execution"], "dispatch manifest must not claim inference has run")
+emit "DIND feature production manifest: " ++ manifest[1]["plan_id"]
+emit "Queued production stages: " ++ text(manifest[1]["job_count"])
+emit "Host adapter required: true"

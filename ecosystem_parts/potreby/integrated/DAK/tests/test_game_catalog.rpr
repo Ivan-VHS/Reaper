@@ -1,0 +1,80 @@
+# Converted from Python: integrated/DAK/tests/test_game_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOGUE_PATH := ((ROOT / "catalogs") / "games.v1.json")
+make SCHEMA_PATH := ((ROOT / "schemas") / "dak.game-catalog.v1.schema.json")
+# class GameCatalogueTests(unittest.TestCase)
+# @classmethod
+craft GameCatalogueTests__setUpClass(cls) {
+    # py-assign: cls.catalogue = json.loads(CATALOGUE_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](CATALOGUE_PATH["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](cls["schema"])
+    # py-assign: cls.validator = Draft202012Validator(cls.schema, format_checker=FormatChecker())
+    change _tmp_assign := Draft202012Validator(cls["schema"], FormatChecker())
+}
+
+craft GameCatalogueTests__test_catalogue_matches_its_versioned_schema(self) {
+    make _ := self["validator"]["validate"](self["catalogue"])
+}
+
+craft GameCatalogueTests__test_all_known_games_are_registered_once(self) {
+    make games := self["catalogue"]["games"]
+    make ids := "[game['id'] for game in games]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertEqual"](set(ids), ["potreby", "pendulum-latch-dx", "phase-shift-dx", "pulse-vault-dx", "ponble", "orbital-breach"])
+}
+
+craft GameCatalogueTests__test_no_unverified_game_is_advertised_as_playable(self) {
+    each game in self["catalogue"]["games"] {
+        make _ := self["assertFalse"](game["launchable"], game["id"])
+        make _ := self["assertIn"](game["status"], ["in_review", "external_pending", "planned"])
+    }
+}
+
+craft GameCatalogueTests__test_potreby_metadata_matches_merged_v0_6_release_scope(self) {
+    make game := next("(item for item in self.catalogue['games'] if item['id'] == 'potreby')")
+    make _ := self["assertIn"]("15 бойцов", game["summary"])
+    make _ := self["assertIn"]("9 арен", game["summary"])
+    make _ := self["assertIn"]("8 яче", game["summary"])
+    make _ := self["assertIn"]("/projects/potreby", game["source_url"])
+    make _ := self["assertFalse"](game["launchable"])
+}
+
+craft GameCatalogueTests__test_arcade_dx_pack_is_registered_but_not_claimed_native(self) {
+    each game_id in ["pendulum-latch-dx", "phase-shift-dx", "pulse-vault-dx"] {
+        make game := next("(item for item in self.catalogue['games'] if item['id'] == game_id)")
+        make _ := self["assertEqual"](game["status"], "in_review")
+        make _ := self["assertIn"]("ARCADE1B_DX_INTEGRATION.md", game["source_url"])
+        make _ := self["assertIn"]("внешним", game["summary"])
+        make _ := self["assertFalse"](game["launchable"])
+    }
+}
+
+craft GameCatalogueTests__test_ponble_keeps_its_external_host_boundary(self) {
+    make game := next("(item for item in self.catalogue['games'] if item['id'] == 'ponble')")
+    make _ := self["assertEqual"](game["status"], "external_pending")
+    make _ := self["assertIn"]("/projects/ponble", game["source_url"])
+    make _ := self["assertIn"]("не запускает", game["summary"])
+    make _ := self["assertFalse"](game["launchable"])
+}
+
+craft GameCatalogueTests__test_orbital_breach_is_not_misreported_as_a_missing_concept(self) {
+    make game := next("(item for item in self.catalogue['games'] if item['id'] == 'orbital-breach')")
+    make _ := self["assertEqual"](game["status"], "in_review")
+    make _ := self["assertIn"]("/projects/orbital-breach", game["source_url"])
+    make _ := self["assertIsNone"](game["tracking_url"])
+    make _ := self["assertIn"]("headless core tests", game["summary"])
+    make _ := self["assertFalse"](game["launchable"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

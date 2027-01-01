@@ -1,0 +1,158 @@
+# Tier 13 / omniscient_core.
+# Reaper-owned bounded telemetry policy; no claim of omniscience, sensor access,
+# per-byte observation or deterministic failure prediction.
+#
+# Node record:
+# [node_id, node_type, health_permille, entropy_permille, monotonic_tick, revision]
+# Metrics use integer permille values in [0, 1000] to keep the contract portable.
+
+export craft node_valid(node) {
+    when kind(node) != "list" or size(node) != 6 {
+        yield false
+    }
+    when kind(node[0]) != "text" or node[0] == "" or size(node[0]) > 128 {
+        yield false
+    }
+    when kind(node[1]) != "text" or node[1] == "" or size(node[1]) > 64 {
+        yield false
+    }
+    when kind(node[2]) != "number" or node[2] < 0 or node[2] > 1000 {
+        yield false
+    }
+    when kind(node[3]) != "number" or node[3] < 0 or node[3] > 1000 {
+        yield false
+    }
+    when kind(node[4]) != "number" or node[4] < 0 {
+        yield false
+    }
+    yield kind(node[5]) == "number" and node[5] > 0
+}
+
+export craft graph_valid(nodes, capacity) {
+    when kind(nodes) != "list" or capacity <= 0 or capacity > 4096 {
+        yield false
+    }
+    when size(nodes) > capacity {
+        yield false
+    }
+    vary seen := []
+    each node in nodes {
+        when not node_valid(node) {
+            yield false
+        }
+        each node_id in seen {
+            when node_id == node[0] {
+                yield false
+            }
+        }
+        change seen := push(seen, node[0])
+    }
+    yield true
+}
+
+export craft node_position(nodes, node_id) {
+    when kind(nodes) != "list" or kind(node_id) != "text" or node_id == "" {
+        yield -1
+    }
+    vary index := 0
+    loop while index < size(nodes) {
+        when nodes[index][0] == node_id {
+            yield index
+        }
+        change index := index + 1
+    }
+    yield -1
+}
+
+export craft replace_node(nodes, position, replacement) {
+    when kind(nodes) != "list" or position < 0 or position >= size(nodes) or not node_valid(replacement) {
+        yield ["invalid", nodes]
+    }
+    vary result := []
+    vary index := 0
+    loop while index < size(nodes) {
+        when index == position {
+            change result := push(result, replacement)
+        }
+        otherwise {
+            change result := push(result, nodes[index])
+        }
+        change index := index + 1
+    }
+    yield ["replaced", result]
+}
+
+export craft graph_upsert(nodes, node, capacity) {
+    when not graph_valid(nodes, capacity) or not node_valid(node) {
+        yield ["invalid", nodes]
+    }
+    make position := node_position(nodes, node[0])
+    when position >= 0 {
+        when node[4] <= nodes[position][4] or node[5] <= nodes[position][5] {
+            yield ["stale", nodes]
+        }
+        make replaced := replace_node(nodes, position, node)
+        yield ["updated", replaced[1]]
+    }
+    when size(nodes) >= capacity {
+        yield ["backpressure", nodes]
+    }
+    yield ["inserted", push(nodes, node)]
+}
+
+export craft node_signal(node) {
+    when not node_valid(node) {
+        yield "invalid"
+    }
+    when node[2] <= 100 or node[3] >= 950 {
+        yield "critical-advisory"
+    }
+    when node[2] <= 600 or node[3] >= 800 {
+        yield "warning-advisory"
+    }
+    yield "nominal"
+}
+
+export craft trend_signal(previous, current) {
+    when not node_valid(previous) or not node_valid(current) {
+        yield "invalid"
+    }
+    when previous[0] != current[0] or current[4] <= previous[4] or current[5] <= previous[5] {
+        yield "invalid-or-stale-history"
+    }
+    when current[2] <= 100 or current[3] >= 950 {
+        yield "critical-advisory"
+    }
+    when current[2] < previous[2] and current[3] > previous[3] {
+        yield "degrading"
+    }
+    when current[2] < previous[2] or current[3] > previous[3] {
+        yield "risk-increasing"
+    }
+    when current[2] > previous[2] and current[3] < previous[3] {
+        yield "improving"
+    }
+    yield "stable"
+}
+
+export craft graph_summary(nodes, capacity) {
+    when not graph_valid(nodes, capacity) {
+        yield ["invalid", 0, 0, 0]
+    }
+    vary critical := 0
+    vary warning := 0
+    vary nominal := 0
+    each node in nodes {
+        make signal := node_signal(node)
+        when signal == "critical-advisory" {
+            change critical := critical + 1
+        }
+        when signal == "warning-advisory" {
+            change warning := warning + 1
+        }
+        when signal == "nominal" {
+            change nominal := nominal + 1
+        }
+    }
+    yield ["ok", critical, warning, nominal]
+}

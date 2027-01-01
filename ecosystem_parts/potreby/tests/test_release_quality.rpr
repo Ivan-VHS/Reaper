@@ -1,0 +1,132 @@
+# Converted from Python: tests/test_release_quality.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools import release_quality
+craft make_project(root) {
+    make active := ((root / "02-Current-Source") / "v0.4.0")
+    make _ := (active / "source")["mkdir"](true)
+    make cmake := "cmake_minimum_required(VERSION 3.20)\nproject(Potreby VERSION 0.4.0 LANGUAGES CXX)\n"
+    make _ := (root / "CMakeLists.txt")["write_text"](cmake, "utf-8")
+    make _ := (active / "CMakeLists.txt")["write_text"]("cmake_minimum_required(VERSION 3.20)\\n", "utf-8")
+    make _ := (active / "project.json")["write_text"]("{\"schema\":\"potreby.project.v1\",\"id\":\"potreby\",\"version\":\"0.4.0\"}\n", "utf-8")
+    make _ := ((active / "source") / "main.cpp")["write_text"]("int main() { return 0; }\n", "utf-8")
+    yield root
+}
+
+craft make_fake_game(path) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"]("#!/usr/bin/env python3\nimport sys\nif '--version' in sys.argv: print('Potreby 0.4.0')\nelif '--help' in sys.argv: print('Potreby test binary')\nelif '--self-test' in sys.argv: print('SELF_TEST:PASS')\nsys.exit(0)\n", "utf-8")
+    make _ := path["chmod"](493)
+}
+
+craft make_release_bundle(root) {
+    make _ := root["mkdir"](true, true)
+    make binary := (root / "potreby-linux-x86_64")
+    make _ := make_fake_game(binary)
+    make archive_path := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    # py-with: tempfile.TemporaryDirectory(prefix='potreby-test-package-')
+    make package_root := Path(temp)
+    make game := ((package_root / "bin") / "potreby")
+    make _ := make_fake_game(game)
+    make readme := ((((package_root / "share") / "doc") / "potreby") / "README.md")
+    make license_file := ((((package_root / "share") / "doc") / "potreby") / "LICENSE")
+    make _ := readme["parent"]["mkdir"](true, true)
+    make _ := readme["write_text"]("Potreby test package\n", "utf-8")
+    make _ := license_file["write_text"]("Apache-2.0\n", "utf-8")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make _ := archive["add"](game, "bin/potreby")
+    make _ := archive["add"](readme, "share/doc/potreby/README.md")
+    make _ := archive["add"](license_file, "share/doc/potreby/LICENSE")
+    make args := argparse["Namespace"](root, "v0.4.0", "0.4.0", ("a" * 40), ("b" * 40), 0, "cmake version 3.31.0", "c++ test compiler")
+    make _ := release_quality["write_manifest"](args)
+    yield archive_path
+}
+
+# class ReleaseQualityTests(unittest.TestCase)
+craft ReleaseQualityTests__test_source_versions_are_calibrated(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := self["assertEqual"](release_quality["read_project_version"](make_project(Path(tmp))), "0.4.0")
+}
+
+craft ReleaseQualityTests__test_root_runtime_and_project_version_drift_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := make_project(Path(tmp))
+    make _ := (root / "CMakeLists.txt")["write_text"]("project(Potreby VERSION 0.5.0 LANGUAGES CXX)\n", "utf-8")
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'version drift')
+    make _ := release_quality["read_project_version"](root)
+}
+
+craft ReleaseQualityTests__test_unified_root_version_is_canonical_without_nested_project_declaration(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := make_project(Path(tmp))
+    make active := ((root / "02-Current-Source") / "v0.4.0")
+    make _ := (root / "CMakeLists.txt")["write_text"]("cmake_minimum_required(VERSION 3.20)\\nproject(Potreby VERSION 0.5.0 LANGUAGES CXX)\\n", "utf-8")
+    make _ := (active / "CMakeLists.txt")["write_text"]("cmake_minimum_required(VERSION 3.20)\\ninclude(GNUInstallDirs)\\n", "utf-8")
+    make _ := (active / "project.json")["write_text"]("{\"schema\":\"potreby.project.v1\",\"id\":\"potreby\",\"version\":\"0.5.0\"}\\n", "utf-8")
+    make _ := self["assertEqual"](release_quality["read_project_version"](root), "0.5.0")
+}
+
+craft ReleaseQualityTests__test_tag_must_match_source_version(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := make_project(Path(tmp))
+    make _ := self["assertEqual"](release_quality["preflight"](root, "v0.4.0"), "0.4.0")
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'must match source version')
+    make _ := release_quality["preflight"](root, "v0.4.1")
+}
+
+craft ReleaseQualityTests__test_archive_path_traversal_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'path traversal')
+    make _ := release_quality["validate_archive_member"](tarfile["TarInfo"]("../outside"))
+}
+
+craft ReleaseQualityTests__test_absolute_archive_path_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'absolute archive path')
+    make _ := release_quality["validate_archive_member"](tarfile["TarInfo"]("/etc/passwd"))
+}
+
+craft ReleaseQualityTests__test_windows_drive_archive_path_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'drive-qualified')
+    make _ := release_quality["validate_archive_member"](tarfile["TarInfo"]("C:/Windows/system.ini"))
+}
+
+craft ReleaseQualityTests__test_archive_links_are_rejected(self) {
+    make entry := tarfile["TarInfo"]("bin/potreby")
+    # py-assign: entry.type = tarfile.SYMTYPE
+    vary _tmp_assign := tarfile["SYMTYPE"]
+    # py-assign: entry.linkname = '/bin/sh'
+    change _tmp_assign := "/bin/sh"
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'link or special')
+    make _ := release_quality["validate_archive_member"](entry)
+}
+
+craft ReleaseQualityTests__test_release_bundle_is_built_and_verified_end_to_end(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := make_release_bundle(root)
+    make _ := release_quality["verify_release"](root, "v0.4.0", "0.4.0")
+    make _ := self["assertTrue"](archive["is_file"]())
+    make _ := self["assertTrue"]((root / "RELEASE-MANIFEST.json")["is_file"]())
+    make _ := self["assertTrue"]((root / "SHA256SUMS")["is_file"]())
+}
+
+craft ReleaseQualityTests__test_release_bundle_detects_tampering(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := make_release_bundle(root)
+    make binary := (root / "potreby-linux-x86_64")
+    make original := binary["read_bytes"]()
+    make _ := binary["write_bytes"]((bytes([bin_op("BitXor", original[0], 1)]) + original[slice_range(1, nothing)]))
+    # py-with: self.assertRaisesRegex(release_quality.QualityError, 'asset digest mismatch')
+    make _ := release_quality["verify_release"](root, "v0.4.0", "0.4.0")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

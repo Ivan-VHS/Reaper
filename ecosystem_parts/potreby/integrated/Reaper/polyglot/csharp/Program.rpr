@@ -1,0 +1,56 @@
+# Converted from C#: integrated/Reaper/polyglot/csharp/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+# cs: using Vhs.Polyglot;
+
+# cs: internal static class Program
+# cs: {
+    craft Main() {
+    # cs: {
+        # cs: if (VhsPolyglotNative.AbiVersion() != 1u)
+        # cs: {
+            # cs: Console.Error.WriteLine("Unexpected native ABI version.");
+            yield 1
+        }
+
+        # cs: nint moduleId = Marshal.StringToCoTaskMemUTF8("vhs.polyglot.csharp-smoke");
+        # cs: nint moduleVersion = Marshal.StringToCoTaskMemUTF8("1.0.0");
+        # cs: try
+        # cs: {
+            vary module := new VhsPolyglotModuleV1
+            # cs: {
+                # cs: AbiVersion = 1u,
+                # cs: StructSize = (uint)Marshal.SizeOf<VhsPolyglotModuleV1>(),
+                # cs: ModuleIdUtf8 = moduleId,
+                # cs: ModuleVersionUtf8 = moduleVersion,
+                # cs: Capabilities = 0UL
+            }
+
+            # cs: int status = VhsPolyglotNative.ValidateModule(ref module);
+            # cs: if (status != 0)
+            # cs: {
+                # cs: string? name = Marshal.PtrToStringUTF8(VhsPolyglotNative.StatusName(status));
+                # cs: Console.Error.WriteLine($"Valid descriptor rejected: {name ?? status.ToString()}");
+                yield 2
+            }
+
+            # cs: module.AbiVersion = 99u;
+            # cs: status = VhsPolyglotNative.ValidateModule(ref module);
+            # cs: if (status != 2)
+            # cs: {
+                # cs: Console.Error.WriteLine("ABI mismatch was not rejected.");
+                yield 3
+            }
+
+            emit "C# P/Invoke ABI smoke test passed."
+            yield 0
+        }
+        # cs: finally
+        # cs: {
+            # cs: Marshal.FreeCoTaskMem(moduleId);
+            # cs: Marshal.FreeCoTaskMem(moduleVersion);
+        }
+    }
+}
+}

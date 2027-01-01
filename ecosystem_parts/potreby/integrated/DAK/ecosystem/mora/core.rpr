@@ -1,0 +1,316 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/core.js
+# Target language: Reaper (.rpr)
+
+make PREFERENCES_KEY := "dakos.mora.preferences.v1"
+make RECOVERY_KEY := "dakos.mora.recovery.v1"
+
+make APP_IDS := Object.freeze([
+  # js: "cockos", "kavun", "kabon", "gloverty", "po", "illidia", "unify",
+  # js: "sestem", "setupup", "orriganize", "abriganza", "olaab", "concrete-thump",
+  # js: "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe",
+  # js: "mora-ai", "security", "updates", "runtime", "workspace", "provenance", "continuity", "mora-boost", "red-sparrow", "potreby"
+# js: ]);
+
+make CAPABILITIES := ["microphone", "camera", "location", "files", "network", "clipboard"]
+make POWER_PROFILES := ["saver", "balanced", "performance"]
+
+craft createDefaultPreferences() {
+  yield {
+    # js: version: 1,
+    # js: appearance: {
+      # js: reducedMotion: false,
+      # js: reducedTransparency: false,
+      # js: density: "comfortable",
+      # js: theme: "dark"
+    # js: },
+    # js: focusMode: false,
+    # js: powerProfile: "balanced",
+    # js: permissions: Object.fromEntries(CAPABILITIES.map((name) => [name, false]))
+  }
+}
+
+craft normalizePreferences(value) {
+  make defaults := createDefaultPreferences()
+  make source := value && typeof value === "object" ? value : {}
+  make appearance := source.appearance && typeof source.appearance === "object"
+    # js: ? source.appearance
+    # js: : {};
+  make permissions := source.permissions && typeof source.permissions === "object"
+    # js: ? source.permissions
+    # js: : {};
+
+  yield {
+    # js: version: 1,
+    # js: appearance: {
+      # js: reducedMotion: appearance.reducedMotion === true,
+      # js: reducedTransparency: appearance.reducedTransparency === true,
+      # js: density: appearance.density === "compact" ? "compact" : defaults.appearance.density,
+      # js: theme: appearance.theme === "light" ? "light" : "dark"
+    # js: },
+    # js: focusMode: source.focusMode === true,
+    # js: powerProfile: POWER_PROFILES.includes(source.powerProfile)
+      # js: ? source.powerProfile
+      # js: : defaults.powerProfile,
+    # js: permissions: Object.fromEntries(
+      # js: CAPABILITIES.map((name) => [name, permissions[name] === true])
+    # js: )
+  }
+}
+
+craft getStorage(storage) {
+  # js: if (storage) return storage;
+  # js: try {
+    yield globalThis.localStorage
+  # js: } catch {
+    yield nothing
+  }
+}
+
+craft loadPreferences(storage) {
+  make target := getStorage(storage)
+  # js: if (!target) return createDefaultPreferences();
+
+  # js: try {
+    make saved := target.getItem(PREFERENCES_KEY)
+    # js: if (saved) return normalizePreferences(JSON.parse(saved));
+
+    make legacySaved := target.getItem(LEGACY_PREFERENCES_KEY)
+    # js: if (!legacySaved) return createDefaultPreferences();
+
+    make migrated := normalizePreferences(JSON.parse(legacySaved))
+    # js: target.setItem(PREFERENCES_KEY, JSON.stringify(migrated));
+    yield migrated
+  # js: } catch {
+    yield createDefaultPreferences()
+  }
+}
+
+craft savePreferences(value, storage) {
+  make target := getStorage(storage)
+  # js: if (!target) return false;
+
+  # js: try {
+    # js: target.setItem(PREFERENCES_KEY, JSON.stringify(normalizePreferences(value)));
+    yield true
+  # js: } catch {
+    yield false
+  }
+}
+
+make APP_ALIASES := [
+  # js: { id: "cockos", pattern: /cockos/i },
+  # js: { id: "kavun", pattern: /kavun/i },
+  # js: { id: "kabon", pattern: /ka.?bon|кабон/i },
+  # js: { id: "gloverty", pattern: /gloverty/i },
+  # js: { id: "po", pattern: /(?:^|\s)po(?:$|\s)/i },
+  # js: { id: "illidia", pattern: /illidia/i },
+  # js: { id: "unify", pattern: /unify/i },
+  # js: { id: "gazette", pattern: /gazette|газет|новост/i },
+  # js: { id: "mora-ai", pattern: /mora\s*ai|помощник|агент/i },
+  # js: { id: "security", pattern: /sentinel|безопасност/i },
+  # js: { id: "updates", pattern: /restore|обновлен|восстановлен/i },
+  # js: { id: "runtime", pattern: /bridge|совместим|runtime|\.exe/i },
+  # js: { id: "settings", pattern: /settings|настройк|параметр(ы|ов)?\s+систем/i },
+  # js: { id: "workspace", pattern: /control|рабочая среда|быстрые параметры/i },
+  # js: { id: "provenance", pattern: /proof|подлин|происхожд|провер.*файл/i },
+  # js: { id: "mora-boost", pattern: /mora\s*boost|игров(ая|ую)\s+лаборатор|game\s*boost/i },
+  # js: { id: "red-sparrow", pattern: /red\s*sparrow|красн.*вороб|赤雀|chi\s*que/i }
+# js: ];
+
+craft buildIntentPlan(rawInput) {
+  make input := String(rawInput ?? "").trim()
+  # js: if (!input) {
+    yield { ok: false, message: "Напишите, что нужно сделать." }
+  }
+  # js: if (input.length > 320) {
+    yield { ok: false, message: "Запрос слишком длинный. Ограничьте его 320 символами." }
+  }
+
+  make text := input.toLocaleLowerCase("ru-RU")
+  make actions := []
+
+  # js: if (/(включи|активируй|запусти).{0,24}(фокус|не беспокоить)|режим фокуса/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "focusMode",
+      # js: value: true,
+      # js: label: "Включить режим фокуса"
+    # js: });
+  # js: } else if (/(выключи|отключи).{0,24}(фокус|не беспокоить)/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "focusMode",
+      # js: value: false,
+      # js: label: "Выключить режим фокуса"
+    # js: });
+  }
+
+  # js: if (/(эконом|энергосбереж|меньше энергии|бережн.*питани)/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "powerProfile",
+      # js: value: "saver",
+      # js: label: "Выбрать профиль экономии энергии"
+    # js: });
+  # js: } else if (/(сбалансирован.*режим|обычн.*профиль)/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "powerProfile",
+      # js: value: "balanced",
+      # js: label: "Выбрать сбалансированный профиль"
+    # js: });
+  # js: } else if (/(максимальн.*производительност|профиль производительност)/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "powerProfile",
+      # js: value: "performance",
+      # js: label: "Выбрать профиль производительности"
+    # js: });
+  }
+
+  # js: if (/(уменьш|сниз|отключ|без).{0,24}анимац/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "reducedMotion",
+      # js: value: true,
+      # js: label: "Снизить движение интерфейса"
+    # js: });
+  # js: } else if (/(обычн|включ).{0,24}анимац/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "reducedMotion",
+      # js: value: false,
+      # js: label: "Вернуть обычную анимацию"
+    # js: });
+  }
+
+  # js: if (/(уменьш|сниз|отключ|без).{0,24}(прозрачност|стекл|размыт)/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "reduceTransparency",
+      # js: value: true,
+      # js: label: "Отключить прозрачность и размытие"
+    # js: });
+  # js: } else if (/(обычн|включ|верни).{0,24}(прозрачност|стекл|размыт)/u.test(text)) {
+    # js: actions.push({
+      # js: type: "set",
+      # js: setting: "reduceTransparency",
+      # js: value: false,
+      # js: label: "Вернуть стеклянные поверхности"
+    # js: });
+  }
+
+  make openMatch := text.match(/(?:открой|запусти|перейди в)\s+(.+)/u)
+  # js: if (openMatch) {
+    make destination := APP_ALIASES.find((entry) => entry.pattern.test(openMatch[1]))
+    # js: if (destination) {
+      # js: actions.push({
+        # js: type: "open-app",
+        # js: appId: destination.id,
+        # js: label: "Открыть " + destination.id
+      # js: });
+    }
+  }
+
+  # js: if (actions.length === 0) {
+    yield {
+      # js: ok: false,
+      # js: message: "Для этого запроса нет безопасного локального сценария. Команды оболочки, запуск процессов и изменение системных файлов агент не выполняет."
+    }
+  }
+
+  yield {
+    # js: ok: true,
+    # js: summary: "План содержит " + actions.length + " действие(й). Ничего не изменится до вашего подтверждения.",
+    # js: actions
+  }
+}
+
+craft inspectExecutable(file) {
+  # js: if (!file || typeof file.slice !== "function") {
+    # js: throw new TypeError("Ожидался локальный файл.");
+  }
+  # js: if (file.size < 4) {
+    yield { valid: false, format: "Неизвестный", architecture: "Не определена", detail: "Файл слишком мал для проверки заголовка." }
+  }
+
+  make bytes := new Uint8Array(await file.slice(0, Math.min(file.size, 1024 * 1024)).arrayBuffer())
+
+  # js: if (bytes[0] === 0x4d && bytes[1] === 0x5a) {
+    # js: if (bytes.length < 64) {
+      yield { valid: false, format: "DOS/PE", architecture: "Не определена", detail: "Заголовок MZ найден, но DOS-заголовок неполный." }
+    }
+
+    make view := new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    make peOffset := view.getUint32(0x3c, true)
+    # js: if (peOffset + 6 > bytes.length ||
+        # js: bytes[peOffset] !== 0x50 || bytes[peOffset + 1] !== 0x45 ||
+        # js: bytes[peOffset + 2] !== 0 || bytes[peOffset + 3] !== 0) {
+      yield { valid: false, format: "DOS/PE", architecture: "Не определена", detail: "MZ найден, но корректная сигнатура PE не обнаружена в проверенной области." }
+    }
+
+    make machine := view.getUint16(peOffset + 4, true)
+    make architectures := {
+      # js: 0x014c: "x86 · 32-bit",
+      # js: 0x8664: "x86-64 · 64-bit",
+      # js: 0xaa64: "ARM64",
+      # js: 0x01c4: "ARM · 32-bit"
+    }
+
+    yield {
+      # js: valid: true,
+      # js: format: "Windows PE",
+      # js: architecture: architectures[machine] || "Неизвестная архитектура (0x" + machine.toString(16) + ")",
+      # js: detail: "Заголовок PE распознан. Это только проверка формата и архитектуры; запуск не выполнялся."
+    }
+  }
+
+  # js: if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) {
+    yield {
+      # js: valid: true,
+      # js: format: "ELF",
+      # js: architecture: bytes[4] === 2 ? "64-bit ELF" : bytes[4] === 1 ? "32-bit ELF" : "Неизвестный класс ELF",
+      # js: detail: "Заголовок ELF распознан. Это только проверка формата; запуск не выполнялся."
+    }
+  }
+
+  yield {
+    # js: valid: false,
+    # js: format: "Неизвестный",
+    # js: architecture: "Не определена",
+    # js: detail: "Сигнатура PE или ELF не найдена."
+  }
+}
+
+craft hashFile(file) {
+  # js: if (!file || typeof file.arrayBuffer !== "function") {
+    # js: throw new TypeError("Ожидался локальный файл.");
+  }
+  # js: if (file.size > 100 * 1024 * 1024) {
+    # js: throw new RangeError("Для локальной проверки поддерживаются файлы до 100 МБ.");
+  }
+  make cryptoApi := globalThis.crypto
+  # js: if (!cryptoApi || !cryptoApi.subtle) {
+    # js: throw new Error("Web Crypto недоступен в этом контексте. Откройте оболочку в защищённом контексте браузера.");
+  }
+
+  make digest := await cryptoApi.subtle.digest("SHA-256", await file.arrayBuffer())
+  yield Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+craft createRecoverySnapshot(preferences, createdAt) {
+  yield {
+    # js: schemaVersion: 1,
+    # js: createdAt,
+    # js: preferences: normalizePreferences(preferences)
+  }
+}
+
+craft validateRecoverySnapshot(value) {
+  # js: if (!value || typeof value !== "object" || value.schemaVersion !== 1 ||
+      # js: typeof value.createdAt !== "string" || !value.preferences ||
+      # js: typeof value.preferences !== "object") {
+    yield nothing
+  }
+  yield createRecoverySnapshot(value.preferences, value.createdAt)
+}

@@ -1,0 +1,96 @@
+# Converted from JavaScript Module: integrated/DAK/scripts/mora-demo-server.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { createReadStream } from "node:fs";
+# mjs: import { stat } from "node:fs/promises";
+# mjs: import { createServer } from "node:http";
+# mjs: import { fileURLToPath, pathToFileURL } from "node:url";
+# mjs: import path from "node:path";
+
+make repositoryRoot := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make files := new Map([
+  # mjs: ["/mora/demo.html", { file: "mora/demo.html", type: "text/html; charset=utf-8" }],
+  # mjs: ["/mora/demo.css", { file: "mora/demo.css", type: "text/css; charset=utf-8" }],
+  # mjs: ["/mora/demo.js", { file: "mora/demo.js", type: "text/javascript; charset=utf-8" }]
+# mjs: ]);
+
+craft createMoraDemoServer(root) {
+  make resolvedRoot := path.resolve(root)
+
+  yield createServer(async (request, response) => {
+    make method := request.method || "GET"
+    # mjs: if (method !== "GET" && method !== "HEAD") {
+      # mjs: response.writeHead(405, { Allow: "GET, HEAD", "Content-Type": "text/plain; charset=utf-8" });
+      # mjs: response.end("Method not allowed\n");
+      yield nothing
+    }
+
+    # mjs: let pathname;
+    # mjs: try {
+      # mjs: pathname = decodeURIComponent(new URL(request.url || "/", "http://127.0.0.1").pathname);
+    # mjs: } catch {
+      # mjs: response.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      # mjs: response.end("Bad request\n");
+      yield nothing
+    }
+
+    # mjs: if (pathname === "/") {
+      # mjs: response.writeHead(302, { Location: "/mora/demo.html", "Cache-Control": "no-store" });
+      # mjs: response.end();
+      yield nothing
+    }
+
+    make entry := files.get(pathname)
+    # mjs: if (!entry) {
+      # mjs: response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      # mjs: response.end("Not found\n");
+      yield nothing
+    }
+
+    make filePath := path.resolve(resolvedRoot, entry.file)
+    # mjs: if (!filePath.startsWith(resolvedRoot + path.sep)) {
+      # mjs: response.writeHead(404);
+      # mjs: response.end();
+      yield nothing
+    }
+
+    # mjs: try {
+      make metadata := await stat(filePath)
+      # mjs: response.writeHead(200, {
+        # mjs: "Content-Type": entry.type,
+        # mjs: "Content-Length": metadata.size,
+        # mjs: "Cache-Control": "no-store",
+        # mjs: "X-Content-Type-Options": "nosniff",
+        # mjs: "Referrer-Policy": "no-referrer",
+        # mjs: "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      # mjs: });
+      # mjs: if (method === "HEAD") {
+        # mjs: response.end();
+        yield nothing
+      }
+      # mjs: createReadStream(filePath).pipe(response);
+    # mjs: } catch {
+      # mjs: response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      # mjs: response.end("Unable to read demo asset\n");
+    }
+  # mjs: });
+}
+
+make invokedPath := process.argv[1] ? path.resolve(process.argv[1]) : ""
+# mjs: if (invokedPath && pathToFileURL(invokedPath).href === import.meta.url) {
+  make port := Number.parseInt(process.env.DUCKOS_DEMO_PORT || "8766", 10)
+  # mjs: if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    # mjs: console.error("DUCKOS_DEMO_PORT must be an integer from 0 to 65535.");
+    # mjs: process.exitCode = 2;
+  # mjs: } else {
+    make server := createMoraDemoServer()
+    # mjs: server.listen(port, "127.0.0.1", () => {
+      make address := server.address()
+      emit "Mora desktop demo: http://127.0.0.1:" + address.port + "/"
+      emit "Local-only server. Press Ctrl+C to stop."
+    # mjs: });
+    make shutdown := () => server.close(() => process.exit(0))
+    # mjs: process.once("SIGINT", shutdown);
+    # mjs: process.once("SIGTERM", shutdown);
+  }
+}

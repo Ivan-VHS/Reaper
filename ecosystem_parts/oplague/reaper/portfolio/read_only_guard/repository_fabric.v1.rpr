@@ -1,0 +1,135 @@
+# OPlague Read-only Evidence Fabric v1
+# Reaper-side inventory adapter. Size and signatures are intentionally unmeasured.
+# Native/domain execution remains owned by OPlague.
+import "stdlib/repository_fabric.rpr" as fabric
+
+export craft oplague_repository_fabric_profile() {
+    make components := [
+    {
+        "id": "37-read-capability-count",
+        "path": "reaper/portfolio/read_only_guard/37_read_capability_count.rpr",
+        "domain": "device-evidence",
+        "owner": "OPlague",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["windows-x64"],
+        "description": "Declared read-capability counter.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "38-mutation-attempt-count",
+        "path": "reaper/portfolio/read_only_guard/38_mutation_attempt_count.rpr",
+        "domain": "device-evidence",
+        "owner": "OPlague",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["windows-x64"],
+        "description": "Mutation-attempt counter; this record is evidence, not an actuator.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "39-firmware-write-requests",
+        "path": "reaper/portfolio/read_only_guard/39_firmware_write_requests.rpr",
+        "domain": "device-evidence",
+        "owner": "OPlague",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["windows-x64"],
+        "description": "Firmware-write request counter; no firmware operation is performed.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "40-driver-install-requests",
+        "path": "reaper/portfolio/read_only_guard/40_driver_install_requests.rpr",
+        "domain": "device-evidence",
+        "owner": "OPlague",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["windows-x64"],
+        "description": "Driver-install request counter; no driver is installed.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "41-payload-execution-requests",
+        "path": "reaper/portfolio/read_only_guard/41_payload_execution_requests.rpr",
+        "domain": "device-evidence",
+        "owner": "OPlague",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["windows-x64"],
+        "description": "Payload-execution request counter; payload execution remains denied by this profile.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "42-network-upload-requests",
+        "path": "reaper/portfolio/read_only_guard/42_network_upload_requests.rpr",
+        "domain": "device-evidence",
+        "owner": "OPlague",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["windows-x64"],
+        "description": "Network-upload request counter; no upload occurs.",
+        "docs_ref": "README.md"
+    }
+    ]
+    make summary := fabric["registry_summary"](components)
+    when summary[0] != "ok" { yield summary }
+    make nodes := fabric["node_profile"](components)
+    when nodes[0] != "ok" { yield nodes }
+    make bundles := fabric["bundle_plan"](components)
+    when bundles[0] != "ok" { yield bundles }
+    yield ["ok", {
+        "schema": "reaper.domain-fabric-profile.v1",
+        "repository": "OPlague",
+        "domain": "device-evidence",
+        "scope": "Read-only device/package evidence and policy inventory; privileged host operations remain separately confirmed.",
+        "registry": summary[1],
+        "node_profile": nodes[1],
+        "bundle_plan": bundles[1],
+        "source_measurements": "host_adapter_required",
+        "native_implementation_moved": false,
+        "source_mutation_performed": false
+    }]
+}

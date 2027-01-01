@@ -1,0 +1,14 @@
+# Camera: [camera_id, focal_length_mm, sensor_width_mm, near_clip, far_clip].
+export craft camera_valid(camera) {
+    when kind(camera) != "list" or size(camera) != 5 { yield false }
+    when kind(camera[0]) != "text" or size(trim(camera[0])) == 0 { yield false }
+    when kind(camera[1]) != "number" or camera[1] <= 0 { yield false }
+    when kind(camera[2]) != "number" or camera[2] <= 0 { yield false }
+    when kind(camera[3]) != "number" or kind(camera[4]) != "number" { yield false }
+    when camera[3] <= 0 or camera[4] <= camera[3] { yield false }
+    yield true
+}
+
+export craft camera_projection_capability() {
+    yield ["backend-required", "3D scene evaluation and camera projection renderer."]
+}

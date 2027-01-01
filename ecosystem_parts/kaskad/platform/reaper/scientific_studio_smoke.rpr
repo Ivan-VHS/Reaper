@@ -1,0 +1,144 @@
+# Kaskad Studio Reaper runtime smoke and conformance examples.
+import "typed_array_engine.rpr"
+import "matrix_engine.rpr"
+import "numerical_runtime.rpr"
+import "plot_engine.rpr"
+import "sparse_csr_engine.rpr"
+import "statistics_engine.rpr"
+import "adaptive_ode_engine.rpr"
+import "optimization_engine.rpr"
+
+craft kaskad_demo_square(value) {
+    yield value * value
+}
+
+craft kaskad_demo_cubic_minus_two(value) {
+    yield value * value * value - 2
+}
+
+craft kaskad_demo_multivar(point) {
+    yield point[3][0] * point[3][0] + point[3][1] * point[3][1]
+}
+
+craft kaskad_demo_exponential_rate(time, state) {
+    yield state
+}
+
+craft kaskad_demo_shifted_square(value) {
+    yield (value - 2) * (value - 2)
+}
+
+make vector_a := kaskad_array_make("f64", [3], [1, 2, 3])
+make vector_b := kaskad_array_make("f64", [3], [4, 5, 6])
+assert(kaskad_array_dot(vector_a, vector_b) == 32, "KAS-TEST-ARR-001: dot product")
+assert(kaskad_array_sum(vector_a) == 6, "KAS-TEST-ARR-002: array sum")
+assert(kaskad_array_at(kaskad_array_slice(vector_a, 1, 3, 1), 0) == 2, "KAS-TEST-ARR-003: array slice")
+make tensor := kaskad_array_make("i64", [2, 2, 2], [1, 2, 3, 4, 5, 6, 7, 8])
+assert(kaskad_array_get_nd(tensor, [1, 0, 1]) == 6, "KAS-TEST-ARR-004: multidimensional indexing")
+make changed_tensor := kaskad_array_set_nd(tensor, [0, 1, 0], 42)
+assert(kaskad_array_get_nd(changed_tensor, [0, 1, 0]) == 42, "KAS-TEST-ARR-005: multidimensional update")
+
+make matrix_a := kaskad_matrix_from_rows([[1, 2], [3, 4]], 2, 2, "f64")
+make matrix_b := kaskad_matrix_from_rows([[5, 6], [7, 8]], 2, 2, "f64")
+make product := kaskad_matrix_multiply(matrix_a, matrix_b)
+assert(kaskad_matrix_get(product, 0, 0) == 19, "KAS-TEST-MAT-001: matrix multiplication")
+assert(kaskad_matrix_get(product, 1, 1) == 50, "KAS-TEST-MAT-002: matrix multiplication")
+assert(kaskad_matrix_trace(matrix_a) == 5, "KAS-TEST-MAT-003: trace")
+make vector_for_matrix := kaskad_array_make("f64", [2], [1, 2])
+make matrix_vector_result := kaskad_matrix_vector_multiply(matrix_a, vector_for_matrix)
+assert(matrix_vector_result[3] == [5, 11], "KAS-TEST-MAT-003B: matrix-vector product")
+make identity := kaskad_matrix_identity(2, "f64")
+assert(identity[3] == [1, 0, 0, 1], "KAS-TEST-MAT-003C: identity matrix")
+assert(kaskad_numeric_close(kaskad_matrix_determinant(matrix_a, 1e-12), -2, 1e-12, 1e-12), "KAS-TEST-MAT-004: determinant")
+make pivot_matrix := kaskad_matrix_from_rows([[0, 1], [1, 0]], 2, 2, "f64")
+assert(kaskad_numeric_close(kaskad_matrix_determinant(pivot_matrix, 1e-12), -1, 1e-12, 1e-12), "KAS-TEST-MAT-004B: pivoted determinant")
+make solve_a := kaskad_matrix_from_rows([[3, 2], [1, 2]], 2, 2, "f64")
+make solve_b := [5, 5]
+make solved := kaskad_matrix_solve(solve_a, solve_b, 1e-12)
+assert(kaskad_numeric_close(solved[3][0], 0, 1e-9, 1e-9), "KAS-TEST-MAT-005: matrix solve x")
+assert(kaskad_numeric_close(solved[3][1], 2.5, 1e-9, 1e-9), "KAS-TEST-MAT-006: matrix solve y")
+make inverse := kaskad_matrix_inverse(solve_a, 1e-12)
+assert(kaskad_numeric_close(inverse[3][0], 0.5, 1e-9, 1e-9), "KAS-TEST-MAT-003D: inverse")
+
+make area_trapezoid := kaskad_numeric_integrate_trapezoid(kaskad_demo_square, 0, 1, 1000)
+make area_simpson := kaskad_numeric_integrate_simpson(kaskad_demo_square, 0, 1, 100)
+assert(kaskad_numeric_close(area_trapezoid, 1 / 3, 1e-5, 1e-5), "KAS-TEST-NUM-001: trapezoid integral")
+assert(kaskad_numeric_close(area_simpson, 1 / 3, 1e-10, 1e-10), "KAS-TEST-NUM-002: Simpson integral")
+make root := kaskad_numeric_bisect(kaskad_demo_cubic_minus_two, 1, 2, 1e-9, 100)
+assert(root[2] == true, "KAS-TEST-NUM-003: bisection convergence")
+assert(kaskad_numeric_close(root[0] * root[0] * root[0], 2, 1e-7, 1e-7), "KAS-TEST-NUM-004: bisection root")
+make newton := kaskad_numeric_newton(kaskad_demo_cubic_minus_two, 1.2, 1e-9, 100, 1e-4)
+assert(newton[2] == true, "KAS-TEST-NUM-005: Newton convergence")
+assert(kaskad_numeric_close(newton[0] * newton[0] * newton[0], 2, 1e-7, 1e-7), "KAS-TEST-NUM-006: Newton root")
+make derivative := kaskad_numeric_derivative(kaskad_demo_square, 3, 1e-5)
+assert(kaskad_numeric_close(derivative, 6, 1e-8, 1e-8), "KAS-TEST-NUM-007: central derivative")
+make gradient_input := kaskad_array_make("f64", [2], [2, 3])
+make gradient := kaskad_numeric_gradient(kaskad_demo_multivar, gradient_input, 1e-5)
+assert(kaskad_numeric_close(gradient[3][0], 4, 1e-7, 1e-7), "KAS-TEST-NUM-008: gradient x")
+assert(kaskad_numeric_close(gradient[3][1], 6, 1e-7, 1e-7), "KAS-TEST-NUM-009: gradient y")
+make trajectory := kaskad_numeric_rk4(kaskad_demo_exponential_rate, 0, 1, 0.1, 10)
+assert(kaskad_numeric_close(trajectory[10][1], 2.71828, 1e-5, 1e-5), "KAS-TEST-NUM-010: RK4 scalar trajectory")
+
+make xs := kaskad_array_make("f64", [4], [0, 1, 2, 3])
+make ys := kaskad_array_make("f64", [4], [0, 1, 4, 9])
+make plot := kaskad_plot_line("Square curve", "x", "y", xs, ys)
+make bounds := kaskad_plot_bounds(plot)
+assert(bounds == [0, 3, 0, 9], "KAS-TEST-PLOT-001: automatic bounds")
+assert(kaskad_plot_scene_validate(plot), "KAS-TEST-PLOT-002: plot descriptor")
+
+# Sparse CSR conformance.
+make sparse_a := kaskad_sparse_csr_make(3, 4, "f64", [0, 2, 4, 7], [0, 3, 0, 1, 1, 2, 3], [10, 2, 3, 9, 7, 8, 7])
+assert(kaskad_sparse_csr_validate(sparse_a), "KAS-TEST-SP-001: CSR descriptor")
+assert(kaskad_sparse_csr_nnz(sparse_a) == 7, "KAS-TEST-SP-002: nnz")
+assert(kaskad_numeric_close(kaskad_sparse_csr_density(sparse_a), 7 / 12, 1e-12, 1e-12), "KAS-TEST-SP-003: density")
+assert(kaskad_sparse_csr_get(sparse_a, 2, 3) == 7, "KAS-TEST-SP-004: stored lookup")
+assert(kaskad_sparse_csr_get(sparse_a, 0, 1) == 0, "KAS-TEST-SP-005: implicit zero")
+make sparse_vector := kaskad_array_make("f64", [4], [1, 2, 3, 4])
+make sparse_product := kaskad_sparse_csr_matvec(sparse_a, sparse_vector)
+assert(sparse_product[3] == [18, 21, 57], "KAS-TEST-SP-006: CSR matrix-vector")
+make sparse_sum := kaskad_sparse_csr_add(sparse_a, sparse_a)
+assert(sparse_sum[5] == [20, 4, 6, 18, 14, 16, 14], "KAS-TEST-SP-007: CSR merge addition")
+make sparse_zero := kaskad_sparse_csr_scale(sparse_a, 0)
+assert(kaskad_sparse_csr_nnz(sparse_zero) == 0, "KAS-TEST-SP-008: zero scaling canonicalizes")
+make dense_again := kaskad_sparse_csr_to_dense(sparse_a)
+assert(dense_again[3] == [10, 0, 0, 2, 3, 9, 0, 0, 0, 7, 8, 7], "KAS-TEST-SP-009: CSR dense roundtrip")
+make sparse_from_dense := kaskad_sparse_csr_from_dense(dense_again, 3, 4, "f64", 0)
+assert(sparse_from_dense[3] == sparse_a[3] and sparse_from_dense[4] == sparse_a[4] and sparse_from_dense[5] == sparse_a[5], "KAS-TEST-SP-010: dense to CSR roundtrip")
+
+# Adaptive Dormand-Prince and bounded optimization conformance.
+make adaptive := kaskad_numeric_rk45(kaskad_demo_exponential_rate, 0, 1, 1, 1, 1e-9, 1e-9, 10000, 1e-12)
+assert(adaptive[3] == true, "KAS-TEST-ODE-001: adaptive solver reaches final time")
+assert(adaptive[2] > 0, "KAS-TEST-ODE-002: adaptive solver rejects an over-large step")
+make adaptive_points := adaptive[0]
+make adaptive_last := adaptive_points[size(adaptive_points) - 1]
+assert(kaskad_numeric_close(adaptive_last[1], 2.718281828, 1e-8, 1e-8), "KAS-TEST-ODE-003: adaptive exponential solution")
+
+make minimum := kaskad_opt_golden_section(kaskad_demo_shifted_square, 0, 5, 1e-7, 200)
+assert(minimum[2] == true, "KAS-TEST-OPT-001: golden-section convergence")
+assert(kaskad_numeric_close(minimum[0], 2, 1e-6, 1e-6), "KAS-TEST-OPT-002: minimizer")
+assert(kaskad_numeric_close(minimum[1], 0, 1e-10, 1e-10), "KAS-TEST-OPT-003: minimum value")
+
+# Statistics and least-squares conformance.
+make sample_x := kaskad_array_make("f64", [4], [1, 2, 3, 4])
+make sample_y := kaskad_array_make("f64", [4], [3, 5, 7, 9])
+assert(kaskad_numeric_close(kaskad_stats_mean(sample_x), 2.5, 1e-12, 1e-12), "KAS-TEST-STAT-001: mean")
+assert(kaskad_numeric_close(kaskad_stats_population_variance(sample_x), 1.25, 1e-12, 1e-12), "KAS-TEST-STAT-002: population variance")
+assert(kaskad_numeric_close(kaskad_stats_sample_variance(sample_x), 5 / 3, 1e-12, 1e-12), "KAS-TEST-STAT-003: sample variance")
+assert(kaskad_numeric_close(kaskad_stats_covariance(sample_x, sample_y, true), 10 / 3, 1e-12, 1e-12), "KAS-TEST-STAT-004: sample covariance")
+make fit := kaskad_stats_linear_regression(sample_x, sample_y)
+assert(kaskad_numeric_close(fit[0], 2, 1e-12, 1e-12), "KAS-TEST-STAT-005: regression slope")
+assert(kaskad_numeric_close(fit[1], 1, 1e-12, 1e-12), "KAS-TEST-STAT-006: regression intercept")
+assert(kaskad_numeric_close(fit[2], 1, 1e-12, 1e-12), "KAS-TEST-STAT-007: regression R squared")
+assert(kaskad_numeric_close(fit[3], 0, 1e-12, 1e-12), "KAS-TEST-STAT-008: regression residual sum")
+make stats_summary := kaskad_stats_summary(sample_x)
+assert(stats_summary[0] == 4 and stats_summary[4] == 1 and stats_summary[5] == 4, "KAS-TEST-STAT-009: descriptive summary")
+
+emit "Kaskad Studio Reaper engine smoke: PASS"
+emit "array-dot = " ++ text(kaskad_array_dot(vector_a, vector_b))
+emit "matrix-det = " ++ text(kaskad_matrix_determinant(matrix_a, 1e-12))
+emit "simpson-integral-x2 = " ++ text(area_simpson)
+emit "csr-nnz = " ++ text(kaskad_sparse_csr_nnz(sparse_a))
+emit "adaptive-ode-accepted = " ++ text(adaptive[1])
+emit "bounded-minimum = " ++ text(minimum[0])
+emit "regression-slope = " ++ text(fit[0])
+emit "plot-bounds = " ++ text(bounds)

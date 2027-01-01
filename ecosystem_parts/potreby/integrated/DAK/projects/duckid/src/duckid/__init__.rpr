@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/__init__.py
+# Target language: Reaper (.rpr)
+
+# DuckID shared identity and credential broker.
+make __version__ := "0.3.0"
+# py-import: from duckid.errors import DuckIDError, VaultUnavailable
+make __all__ := ["DuckIDError", "VaultUnavailable", "__version__"]

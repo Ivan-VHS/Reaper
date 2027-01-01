@@ -1,0 +1,26 @@
+# Converted from Python: integrated/Reaper/tests/test_ponble_combat_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+make SOURCE_PATH := Path(__file__)["with_name"]("ponble_combat_policy.rpr")
+make SOURCE := SOURCE_PATH["read_text"]("utf-8")
+# class PonbleCombatPolicyTests(unittest.TestCase)
+craft PonbleCombatPolicyTests___run(self, engine) {
+    make output := []
+    make result := Interpreter(output["append"])["run"](SOURCE, str(SOURCE_PATH), engine)
+    make _ := self["assertIsNone"](result)
+    yield output
+}
+
+craft PonbleCombatPolicyTests__test_treewalk_and_vm_match_ponble_combat_policy(self) {
+    make expected := ["PONBLE_COMBAT_POLICY_V1:PASS"]
+    make _ := self["assertEqual"](self["_run"]("treewalk"), expected)
+    make _ := self["assertEqual"](self["_run"]("vm"), expected)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

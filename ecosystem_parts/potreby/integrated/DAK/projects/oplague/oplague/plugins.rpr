@@ -1,0 +1,528 @@
+# Converted from Python: integrated/DAK/projects/oplague/oplague/plugins.py
+# Target language: Reaper (.rpr)
+
+# Read-only built-in plugin adapters for the OPlague workbench.
+#
+# The adapters use only the Python standard library. They never load extensions,
+# execute inspected project code, access the network, install drivers, or modify
+# the inspected workspace.
+# py-import: from __future__ import annotations
+# py-import: import ast
+# py-import: import hashlib
+# py-import: import os
+# py-import: import re
+# py-import: from collections import deque
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Iterable
+# class PluginSpec
+# py-ann: plugin_id: str
+# py-ann: name: str
+# py-ann: domain: str
+# py-ann: operation: str
+# py-ann: capabilities: tuple[str, ...]
+make version := "1.0.0"
+make PLUGIN_SPECS := [PluginSpec("operandu", "Operandu", "Data & logic", "inspect_value", ["value.validation", "schema.inspection"]), PluginSpec("dropaul", "Dropaul", "Actions & workflows", "plan_workflow", ["workflow.validation", "dependency.ordering", "dry_run"]), PluginSpec("zdoro", "Zdoro", "Integrity & diagnostics", "inspect_workspace", ["workspace.inspection", "baseline.check"]), PluginSpec("pyemont", "Pyemont", "Development", "inspect_project", ["source.inventory", "module.discovery"]), PluginSpec("dilly", "Dilly", "Interface & experience", "lint_design_tokens", ["token.validation", "duplicate.detection"]), PluginSpec("baplap", "Baplap", "Data infrastructure", "index_files", ["file.catalog", "sha256.fingerprint"]), PluginSpec("sretuo", "Sretuo", "Quality engineering", "plan_tests", ["test.discovery", "verification.plan"]), PluginSpec("kali", "Kali", "Security", "scan_security", ["secret.pattern.scan", "static.findings"]), PluginSpec("zalam", "Zalam", "Connectivity", "inspect_contracts", ["contract.validation", "version.check"]), PluginSpec("liur", "Liur", "Runtime resources", "measure_resources", ["source.size.metrics", "resource.budget"]), PluginSpec("keel-koh", "Keel Koh", "Knowledge", "index_knowledge", ["documentation.index", "heading.extraction", "local.link.inventory"]), PluginSpec("vorof", "Vorof", "Reverse engineering", "inspect_structure", ["ast.inventory", "symbol.discovery", "dependency.outline"]), PluginSpec("vprof", "Vprof", "Profiling & metrics", "profile_source", ["ast.metrics", "complexity.estimate"]), PluginSpec("profe", "Profe", "Engineering standards", "check_standards", ["repository.conventions", "baseline.check"]), PluginSpec("prossee", "Prossee", "Project planning", "plan_project", ["task.graph", "critical.path.estimate"]), PluginSpec("vprossee", "Vprossee", "Verification & validation", "verify_evidence", ["evidence.matrix", "acceptance.check"]), PluginSpec("professiya", "Professiya", "Learning", "learning_paths", ["learning.paths", "topic.map"]), PluginSpec("profevo", "Profevo", "Evolution", "plan_evolution", ["version.compare", "migration.plan"])]
+make _BY_ID := "{spec.plugin_id: spec for spec in PLUGIN_SPECS}"
+make _BY_NAME := "{spec.name.casefold(): spec for spec in PLUGIN_SPECS}"
+make _MAX_FILES := 5000
+make _MAX_FILE_BYTES := ((2 * 1024) * 1024)
+make _MAX_TOTAL_BYTES := ((50 * 1024) * 1024)
+make _IGNORED := [".git", ".venv", "venv", "__pycache__", "build", "dist", ".pytest_cache"]
+make _SECRET_PATTERNS := [["private-key", re["compile"]("-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")], ["token-assignment", re["compile"]("(?i)\\b(?:api[_-]?key|access[_-]?token|client[_-]?secret)\\s*[:=]\\s*['\\\"][^'\\\"]{12,}")]]
+# class PluginError(ValueError)
+# Invalid plugin name, disabled state, or bounded inspection input.
+craft _root(path) {
+    make root := Path((path or "."))["expanduser"]()["resolve"]()
+    if (not root["is_dir"]()) {
+        # py-stmt: raise PluginError(f'workspace directory does not exist: {root}')
+    }
+    yield root
+}
+
+craft _files(root, suffixes) {
+    make result := []
+    each _item in os["walk"](root, false) {
+        # py-assign: dirs[:] = sorted((d for d in dirs if d not in _IGNORED and (not (Path(current) / d).is_symlink())))
+        vary _tmp_assign := sorted("(d for d in dirs if d not in _IGNORED and (not (Path(current) / d).is_symlink()))")
+        each name in sorted(names) {
+            make file := (Path(current) / name)
+            if (file["is_symlink"]() or (not file["is_file"]())) {
+                continue
+            }
+            if ((suffixes != nothing) and (not (file["suffix"]["lower"]() in suffixes))) {
+                continue
+            }
+            make _ := result["append"](file)
+            if (len(result) > _MAX_FILES) {
+                # py-stmt: raise PluginError(f'workspace exceeds {_MAX_FILES} indexed files')
+            }
+        }
+    }
+    yield sorted(result)
+}
+
+craft _read_text(path) {
+    # py-try
+    if (path["stat"]()["st_size"] > _MAX_FILE_BYTES) {
+        # py-stmt: raise PluginError(f'file exceeds {_MAX_FILE_BYTES} byte inspection limit: {path.name}')
+    }
+    yield path["read_text"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise PluginError(f'file is not valid UTF-8: {path.name}') from exc
+}
+
+craft inspect_value(value) {
+    make count := 0
+    craft visit(item, depth) {
+        # py-stmt: nonlocal count
+        change count := (count + 1)
+        if ((count > max_items) or (depth > max_depth)) {
+            # py-stmt: raise PluginError('value exceeds the configured inspection bounds')
+        }
+        if ((item == nothing) or isinstance(item, [str, bool, int, float])) {
+            if (isinstance(item, str) and (len(item) > 250000)) {
+                # py-stmt: raise PluginError('string exceeds 250000 characters')
+            }
+            if (isinstance(item, float) and ((item != item) or (abs(item) == float("inf")))) {
+                # py-stmt: raise PluginError('non-finite numbers are not supported')
+            }
+            yield {"type": type(item)["__name__"], "value": item}
+        }
+        if isinstance(item, list) {
+            yield {"type": "list", "length": len(item), "items": "[visit(x, depth + 1) for x in item]"}
+        }
+        if isinstance(item, tuple) {
+            yield {"type": "tuple", "length": len(item), "items": "[visit(x, depth + 1) for x in item]"}
+        }
+        if isinstance(item, dict) {
+            if (not all("(isinstance(k, str) for k in item)")) {
+                # py-stmt: raise PluginError('mapping keys must be strings')
+            }
+            yield {"type": "mapping", "length": len(item), "items": "{k: visit(v, depth + 1) for k, v in item.items()}"}
+        }
+        # py-stmt: raise PluginError(f'unsupported value type: {type(item).__name__}')
+    }
+
+    yield visit(value, 0)
+}
+
+craft _topological_order(steps) {
+    if ((not isinstance(steps, list)) or (len(steps) > 5000)) {
+        # py-stmt: raise PluginError('steps must be a list containing at most 5000 entries')
+    }
+    make by_id := {}
+    each step in steps {
+        if (not isinstance(step, dict)) {
+            # py-stmt: raise PluginError('each step must be an object')
+        }
+        make key := step["get"]("id")
+        make deps := step["get"]("depends_on", [])
+        if ((not isinstance(key, str)) or (not re["fullmatch"]("[A-Za-z0-9_.-]{1,100}", key))) {
+            # py-stmt: raise PluginError(f'invalid step id: {key!r}')
+        }
+        if (key in by_id) {
+            # py-stmt: raise PluginError(f'duplicate step id: {key}')
+        }
+        if ((not isinstance(deps, list)) or (not all("(isinstance(dep, str) for dep in deps)"))) {
+            # py-stmt: raise PluginError(f'depends_on for {key} must be a string list')
+        }
+        vary duration := step["get"]("duration", 1)
+        if (isinstance(duration, bool) or (not isinstance(duration, int)) or (not ((0 <= duration) and (duration <= 1000000)))) {
+            # py-stmt: raise PluginError(f'invalid duration for {key}')
+        }
+        # py-assign: by_id[key] = step
+        vary _tmp_assign := step
+    }
+    make incoming := "{key: set(item.get('depends_on', [])) for key, item in by_id.items()}"
+    each _item in incoming["items"]() {
+        make missing := (deps - by_id["keys"]())
+        if missing {
+            # py-stmt: raise PluginError(f"{key} depends on unknown step(s): {', '.join(sorted(missing))}")
+        }
+        if (key in deps) {
+            # py-stmt: raise PluginError(f'{key} cannot depend on itself')
+        }
+    }
+    make ready := deque(sorted("(k for k, deps in incoming.items() if not deps)"))
+    make order := []
+    make finish := {}
+    while ready {
+        make current := ready["popleft"]()
+        make _ := order["append"](current)
+        vary duration := int(by_id[current]["get"]("duration", 1))
+        make start := max("(finish[d] for d in by_id[current].get('depends_on', []))", 0)
+        # py-assign: finish[current] = start + duration
+        vary _tmp_assign := (start + duration)
+        each candidate in sorted(incoming) {
+            if (current in incoming[candidate]) {
+                make _ := incoming[candidate]["remove"](current)
+                if ((not incoming[candidate]) and (not (candidate in order)) and (not (candidate in ready))) {
+                    make _ := ready["append"](candidate)
+                }
+            }
+        }
+    }
+    if (len(order) != len(by_id)) {
+        # py-stmt: raise PluginError('workflow contains a dependency cycle')
+    }
+    yield [order, finish]
+}
+
+craft plan_workflow(steps) {
+    # py-assign: order, _ = _topological_order(steps)
+    vary _tmp_assign := _topological_order(steps)
+    make order := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    yield {"valid": true, "dry_run": true, "step_count": len(order), "execution_order": order}
+}
+
+craft inspect_workspace(path) {
+    make root := _root(path)
+    make required := ["README.md", "LICENSE", "tests", "docs"]
+    make missing := "[item for item in required if not (root / item).exists()]"
+    make files := _files(root, [".py"])
+    yield {"root": str(root), "python_files": len(files), "test_directory": (root / "tests")["is_dir"](), "docs_directory": (root / "docs")["is_dir"](), "missing_baseline": missing, "healthy_baseline": (not missing)}
+}
+
+craft inspect_project(path) {
+    make root := _root(path)
+    make files := _files(root)
+    make by_ext := {}
+    each file in files {
+        make ext := (file["suffix"]["lower"]() or "[no extension]")
+        # py-assign: by_ext[ext] = by_ext.get(ext, 0) + 1
+        vary _tmp_assign := (by_ext["get"](ext, 0) + 1)
+    }
+    yield {"root": str(root), "file_count": len(files), "by_extension": dict(sorted(by_ext["items"]())), "top_level": sorted("(item.name for item in root.iterdir())")}
+}
+
+craft lint_design_tokens(tokens) {
+    if ((not isinstance(tokens, dict)) or (not all("(isinstance(k, str) and isinstance(v, str) for k, v in tokens.items())"))) {
+        # py-stmt: raise PluginError('tokens must be a string-to-string mapping')
+    }
+    make values := {}
+    each _item in tokens["items"]() {
+        make _ := values["setdefault"](value["casefold"](), [])["append"](key)
+    }
+    yield {"token_count": len(tokens), "empty_tokens": sorted("(k for k, v in tokens.items() if not v.strip())"), "duplicate_values": "[names for names in values.values() if len(names) > 1]"}
+}
+
+craft index_files(path) {
+    make root := _root(path)
+    make rows := []
+    vary total := 0
+    each file in _files(root, suffixes) {
+        # py-with: file.open('rb')
+        make payload := stream["read"]((_MAX_FILE_BYTES + 1))
+        make size := len(payload)
+        if (size > _MAX_FILE_BYTES) {
+            # py-stmt: raise PluginError(f'file exceeds {_MAX_FILE_BYTES} byte limit: {file.name}')
+        }
+        change total := (total + size)
+        if (total > _MAX_TOTAL_BYTES) {
+            # py-stmt: raise PluginError(f'index exceeds {_MAX_TOTAL_BYTES} total bytes')
+        }
+        make _ := rows["append"]({"path": file["relative_to"](root)["as_posix"](), "size_bytes": size, "sha256": hashlib["sha256"](payload)["hexdigest"]()})
+    }
+    yield {"root": str(root), "count": len(rows), "total_bytes": total, "entries": rows}
+}
+
+craft plan_tests(path) {
+    make root := _root(path)
+    make test_root := (root / "tests")
+    make files := pick(test_root["is_dir"](), _files(test_root, [".py"]), [])
+    make names := "[file.relative_to(root).as_posix() for file in files if file.name.startswith('test_')]"
+    yield {"discovered": len(names), "tests": names, "recommendation": "Add regression coverage for every changed public behavior."}
+}
+
+craft scan_security(path) {
+    make root := _root(path)
+    make findings := []
+    vary scanned := 0
+    each file in _files(root, [".py", ".toml", ".yml", ".yaml", ".json", ".env"]) {
+        # py-try
+        make source := _read_text(file)
+        # py-except (OSError, PluginError)
+        continue
+        change scanned := (scanned + 1)
+        each _item in _SECRET_PATTERNS {
+            each match_py in pattern["finditer"](source) {
+                make _ := findings["append"]({"rule": rule, "path": file["relative_to"](root)["as_posix"](), "line": (source["count"]("\n", 0, match_py["start"]()) + 1)})
+            }
+        }
+    }
+    yield {"scanned_files": scanned, "finding_count": len(findings), "findings": findings, "scope": "bounded static pattern scan; not a complete security audit"}
+}
+
+craft inspect_contracts(contracts) {
+    if ((not isinstance(contracts, list)) or (len(contracts) > 5000)) {
+        # py-stmt: raise PluginError('contracts must be a list of at most 5000 entries')
+    }
+    make seen := set()
+    make issues := []
+    each _item in enumerate(contracts) {
+        if (not isinstance(item, dict)) {
+            make _ := issues["append"]({"index": index, "issue": "entry is not an object"})
+            continue
+        }
+        # py-assign: name, version = (item.get('name'), item.get('version'))
+        vary _tmp_assign := [item["get"]("name"), item["get"]("version")]
+        make name := _tmp_assign[0]
+        make version := _tmp_assign[1]
+        if ((not isinstance(name, str)) or (not name["strip"]())) {
+            make _ := issues["append"]({"index": index, "issue": "missing contract name"})
+        } else {
+            if (name in seen) {
+                make _ := issues["append"]({"index": index, "issue": "duplicate contract name: " ++ text(name)})
+            } else {
+                make _ := seen["add"](name)
+            }
+        }
+        if ((not isinstance(version, str)) or (not re["fullmatch"]("\\d+\\.\\d+(?:\\.\\d+)?", version))) {
+            make _ := issues["append"]({"index": index, "issue": "version must use numeric semantic components"})
+        }
+    }
+    yield {"contract_count": len(contracts), "valid": (not issues), "issues": issues}
+}
+
+craft measure_resources(path) {
+    make root := _root(path)
+    make files := _files(root)
+    vary total := 0
+    make largest := []
+    each file in files {
+        make size := file["stat"]()["st_size"]
+        change total := (total + size)
+        make _ := largest["append"]([size, file["relative_to"](root)["as_posix"]()])
+    }
+    make _ := largest["sort"](true)
+    yield {"file_count": len(files), "total_bytes": total, "largest_files": "[{'path': name, 'size_bytes': size} for size, name in largest[:10]]", "scope": "on-disk source tree sizes; no process or hardware telemetry"}
+}
+
+craft index_knowledge(path) {
+    make root := _root(path)
+    make docs := (root / "docs")
+    make files := pick(docs["is_dir"](), _files(docs, [".md", ".mdx"]), [])
+    make rows := []
+    each file in files {
+        make text := _read_text(file)
+        make headings := "[line.lstrip('# ').strip() for line in text.splitlines() if re.match('^#{1,6}\\\\s+', line)]"
+        make links := re["findall"]("\\[[^\\]]+\\]\\(([^)]+)\\)", text)
+        make local := "[link.split('#', 1)[0] for link in links if link and (not re.match('^[a-z][a-z0-9+.-]*:', link, re.I)) and (not link.startswith('#'))]"
+        make _ := rows["append"]({"path": file["relative_to"](root)["as_posix"](), "headings": headings[slice_range(0, 100)], "local_links": local[slice_range(0, 200)]})
+    }
+    yield {"documents": len(rows), "index": rows}
+}
+
+craft inspect_structure(path) {
+    make root := _root(path)
+    make modules := []
+    each file in _files(root, [".py"]) {
+        make source := _read_text(file)
+        # py-try
+        make tree := ast["parse"](source, str(file))
+        # py-except SyntaxError
+        make _ := modules["append"]({"path": file["relative_to"](root)["as_posix"](), "syntax_error": exc["msg"], "line": exc["lineno"]})
+        continue
+        make imports := []
+        make symbols := []
+        each node in ast["walk"](tree) {
+            if isinstance(node, ast["Import"]) {
+                make _ := imports["extend"]("(alias.name for alias in node.names)")
+            } else {
+                if (isinstance(node, ast["ImportFrom"]) and node["module"]) {
+                    make _ := imports["append"](node["module"])
+                } else {
+                    if isinstance(node, [ast["FunctionDef"], ast["AsyncFunctionDef"], ast["ClassDef"]]) {
+                        make _ := symbols["append"]({"kind": pick(isinstance(node, ast["ClassDef"]), "class", "function"), "name": node["name"], "line": node["lineno"]})
+                    }
+                }
+            }
+        }
+        make _ := modules["append"]({"path": file["relative_to"](root)["as_posix"](), "imports": sorted(set(imports)), "symbols": symbols[slice_range(0, 500)]})
+    }
+    yield {"module_count": len(modules), "modules": modules, "execution": "source parsed as syntax only; no project code executed"}
+}
+
+craft profile_source(path) {
+    make structure := inspect_structure(path)
+    # py-assign: functions = classes = branches = syntax_errors = 0
+    vary _tmp_assign := 0
+    vary functions := _tmp_assign
+    vary classes := _tmp_assign
+    vary branches := _tmp_assign
+    vary syntax_errors := _tmp_assign
+    each module in structure["modules"] {
+        change syntax_errors := (syntax_errors + int(("syntax_error" in module)))
+        each symbol in module["get"]("symbols", []) {
+            change functions := (functions + (symbol["kind"] == "function"))
+            change classes := (classes + (symbol["kind"] == "class"))
+        }
+    }
+    make root := _root(path)
+    each file in _files(root, [".py"]) {
+        # py-try
+        make tree := ast["parse"](_read_text(file), str(file))
+        # py-except SyntaxError
+        continue
+        change branches := (branches + sum("(isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.Match)) for node in ast.walk(tree))"))
+    }
+    yield {"modules": structure["module_count"], "functions": functions, "classes": classes, "branch_nodes": branches, "syntax_error_modules": syntax_errors, "scope": "AST estimates; not runtime profiling"}
+}
+
+craft check_standards(path) {
+    make root := _root(path)
+    make required := ["README.md", "LICENSE", "pyproject.toml", "tests", "docs"]
+    make missing := "[item for item in required if not (root / item).exists()]"
+    make readme := (root / "README.md")
+    make has_heading := (readme["is_file"]() and any("(line.startswith('# ') for line in _read_text(readme).splitlines())"))
+    yield {"valid": ((not missing) and has_heading), "missing": missing, "readme_has_title": has_heading, "checks": (list(required) + ["README title"])}
+}
+
+craft plan_project(steps) {
+    # py-assign: order, finish = _topological_order(steps)
+    vary _tmp_assign := _topological_order(steps)
+    make order := _tmp_assign[0]
+    make finish := _tmp_assign[1]
+    yield {"valid": true, "dry_run": true, "ordered_steps": order, "estimated_critical_path_units": max(finish["values"](), 0), "finish_by_step": finish, "no_tasks_executed": true}
+}
+
+craft verify_evidence(evidence, path) {
+    if ((not isinstance(evidence, list)) or (len(evidence) > 5000)) {
+        # py-stmt: raise PluginError('evidence must be a list of at most 5000 entries')
+    }
+    make root := _root(path)
+    make rows := []
+    each _item in enumerate(evidence) {
+        make issues := []
+        if (not isinstance(item, dict)) {
+            make _ := rows["append"]({"index": index, "valid": false, "issues": ["entry is not an object"]})
+            continue
+        }
+        each key in ["id", "claim", "source"] {
+            if ((not isinstance(item["get"](key), str)) or (not item[key]["strip"]())) {
+                make _ := issues["append"]("missing " ++ text(key))
+            }
+        }
+        make source := item["get"]("source")
+        if (isinstance(source, str) and source) {
+            make candidate := (root / source)["resolve"]()
+            # py-try
+            make _ := candidate["relative_to"](root)
+            # py-except ValueError
+            make _ := issues["append"]("source escapes workspace root")
+        }
+        make _ := rows["append"]({"index": index, "id": item["get"]("id"), "valid": (not issues), "issues": issues, "verified": bool(item["get"]("verified", false))})
+    }
+    yield {"valid": all("(row['valid'] for row in rows)"), "evidence_count": len(rows), "rows": rows, "note": "source existence is checked; claim truth is not independently certified"}
+}
+
+craft learning_paths(path) {
+    make root := _root(path)
+    make index := index_knowledge(root)
+    make paths := []
+    each doc in index["index"] {
+        make topics := doc["headings"]
+        if topics {
+            make _ := paths["append"]({"document": doc["path"], "steps": topics[slice_range(0, 20)]})
+        }
+    }
+    yield {"learning_paths": len(paths), "paths": paths, "basis": "repository documentation headings; no external content is fetched"}
+}
+
+craft plan_evolution(current_version, target_version) {
+    make pattern := re["compile"]("^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$")
+    make current := pick(isinstance(current_version, str), pattern["fullmatch"](current_version), nothing)
+    make target := pick(isinstance(target_version, str), pattern["fullmatch"](target_version), nothing)
+    if ((not current) or (not target)) {
+        # py-stmt: raise PluginError('versions must use MAJOR.MINOR.PATCH semantic form')
+    }
+    make old := tuple(map(int, current["groups"]()))
+    make new := tuple(map(int, target["groups"]()))
+    if (new <= old) {
+        # py-stmt: raise PluginError('target version must be greater than current version')
+    }
+    if (new[0] > old[0]) {
+        vary level := "major"
+        vary actions := ["review breaking API changes", "prepare migration notes", "add compatibility tests", "stage deprecations"]
+    } else {
+        if (new[1] > old[1]) {
+            vary level := "minor"
+            vary actions := ["review additive API changes", "preserve existing defaults", "add feature tests", "update documentation"]
+        } else {
+            vary level := "patch"
+            vary actions := ["review fixes", "add regression tests", "update changelog"]
+        }
+    }
+    yield {"current": current_version, "target": target_version, "change_level": level, "dry_run": true, "actions": actions, "files_modified": false}
+}
+
+make _HANDLERS := {"inspect_value": inspect_value, "plan_workflow": plan_workflow, "inspect_workspace": inspect_workspace, "inspect_project": inspect_project, "lint_design_tokens": lint_design_tokens, "index_files": index_files, "plan_tests": plan_tests, "scan_security": scan_security, "inspect_contracts": inspect_contracts, "measure_resources": measure_resources, "index_knowledge": index_knowledge, "inspect_structure": inspect_structure, "profile_source": profile_source, "check_standards": check_standards, "plan_project": plan_project, "verify_evidence": verify_evidence, "learning_paths": learning_paths, "plan_evolution": plan_evolution}
+# class PluginManager
+# Dispatch the 18 reviewed OPlague adapters; arbitrary extensions stay disabled.
+craft PluginManager____init__(self, enabled) {
+    # py-assign: self._enabled = set(_BY_ID) if enabled is None else set()
+    vary _tmp_assign := pick((enabled == nothing), set(_BY_ID), set())
+    if (enabled != nothing) {
+        each name in enabled {
+            make _ := self["_enabled"]["add"](self["_resolve"](name)["plugin_id"])
+        }
+    }
+}
+
+craft PluginManager___resolve(self, name) {
+    if (not isinstance(name, str)) {
+        # py-stmt: raise PluginError('plugin identifier must be text')
+    }
+    make key := name["strip"]()["casefold"]()
+    make spec := (_BY_ID["get"](key) or _BY_NAME["get"](key))
+    if (spec == nothing) {
+        # py-stmt: raise PluginError(f'unknown OPlague plugin: {name!r}')
+    }
+    yield spec
+}
+
+craft PluginManager__list_plugins(self) {
+    make rows := []
+    each spec in PLUGIN_SPECS {
+        make row := asdict(spec)
+        make _ := row["update"]((spec["plugin_id"] in self["_enabled"]), "oplague-python", "read-only-adapter")
+        make _ := rows["append"](row)
+    }
+    yield rows
+}
+
+craft PluginManager__get_plugin(self, name) {
+    yield self["_resolve"](name)
+}
+
+craft PluginManager__set_enabled(self, name, enabled) {
+    make spec := self["_resolve"](name)
+    if (not isinstance(enabled, bool)) {
+        # py-stmt: raise PluginError('enabled state must be boolean')
+    }
+    if enabled {
+        make _ := self["_enabled"]["add"](spec["plugin_id"])
+    } else {
+        make _ := self["_enabled"]["discard"](spec["plugin_id"])
+    }
+    yield enabled
+}
+
+craft PluginManager__run(self, name) {
+    make spec := self["_resolve"](name)
+    if (not (spec["plugin_id"] in self["_enabled"])) {
+        # py-stmt: raise PluginError(f'plugin {spec.name} is disabled')
+    }
+    # py-try
+    yield _HANDLERS[spec["operation"]]()
+    # py-except PluginError
+    # py-stmt: raise
+    # py-except (TypeError, ValueError, OSError)
+    # py-stmt: raise PluginError(f'{spec.name} rejected the request: {exc}') from exc
+}
+
+craft list_plugins() {
+    yield PluginManager()["list_plugins"]()
+}

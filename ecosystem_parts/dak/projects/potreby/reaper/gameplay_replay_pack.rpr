@@ -1,0 +1,19 @@
+# Potreby local replay policy wrapper; no network transport is defined.
+import "../policy/combat_policy.rpr" as combat
+import "gameplay_rpr_pack.rpr" as gameplay
+export make POTREBY_GAMEPLAY_REPLAY_SCHEMA := "potreby.local-replay-policy/v1"
+export craft potreby_gameplay_replay_profile_valid(rate, players, offline, network_required) {
+    yield gameplay["potreby_gameplay_pack_profile_valid"](rate, players, offline, network_required)
+}
+export craft potreby_gameplay_replay_stream_valid(events, previous_sequence) {
+    when kind(events) != "list" or size(events) > 1000000 or
+         kind(previous_sequence) != "number" or previous_sequence % 1 != 0 or previous_sequence < 0 {
+        yield false
+    }
+    vary sequence := previous_sequence
+    each event in events {
+        when not combat["potreby_replay_event_valid"](event) or event[3] <= sequence { yield false }
+        change sequence := event[3]
+    }
+    yield true
+}

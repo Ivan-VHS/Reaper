@@ -1,0 +1,163 @@
+# Converted from Python: integrated/DAK/tests/test_terminal.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dakos.cli import main
+# py-import: from dakos.terminal import CommandSpec, TerminalInputError, TerminalService
+# py-import: from dakos.terminal.service import _tokenize
+# class ExtendedTerminalTests(unittest.TestCase)
+craft ExtendedTerminalTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.state = Path(temporary.name) / 'terminal-state'
+    vary _tmp_assign := (Path(temporary["name"]) / "terminal-state")
+    # py-assign: self.terminal = TerminalService(state_dir=self.state)
+    change _tmp_assign := TerminalService(self["state"])
+}
+
+craft ExtendedTerminalTests__test_status_reports_a_restricted_command_runtime(self) {
+    make result := self["terminal"]["execute"]("status", false)["result"]
+    make _ := self["assertEqual"](result["schema"], "dakos.terminal-status.v1")
+    make _ := self["assertEqual"](result["runtime_state"], "ready")
+    make _ := self["assertFalse"](result["execution_policy"]["host_shell"])
+    make _ := self["assertFalse"](result["execution_policy"]["arbitrary_process_launch"])
+}
+
+craft ExtendedTerminalTests__test_command_tokenizer_preserves_quoted_windows_paths(self) {
+    make path := "C:\\Program Files\\Dak Tools\\inspect.exe"
+    make _ := self["assertEqual"](_tokenize((("bridge inspect \"" + path) + "\"")), ["bridge", "inspect", path])
+}
+
+craft ExtendedTerminalTests__test_unregistered_shell_syntax_is_not_executed(self) {
+    make marker := (self["state"]["parent"] / "should-not-exist.txt")
+    make command := (((("help; python -c 'from pathlib import Path; Path(" + repr(str(marker))) + ").write_text(") + repr("bad")) + ")'")
+    # py-with: self.assertRaises(TerminalInputError)
+    make _ := self["terminal"]["execute"](command)
+    make _ := self["assertFalse"](marker["exists"]())
+}
+
+craft ExtendedTerminalTests__test_alias_expands_to_a_registered_command_and_persists(self) {
+    make _ := self["terminal"]["execute"]("alias v version", false)
+    make result := self["terminal"]["execute"]("v", false)
+    make _ := self["assertEqual"](result["command"], ["version"])
+    make _ := self["assertEqual"](result["result"]["project"], "Dak")
+    make reloaded := TerminalService(self["state"])
+    make _ := self["assertEqual"](reloaded["execute"]("v", false)["command"], ["version"])
+}
+
+craft ExtendedTerminalTests__test_alias_cannot_shadow_a_builtin_command(self) {
+    # py-with: self.assertRaises(TerminalInputError)
+    make _ := self["terminal"]["execute"]("alias status version", false)
+}
+
+craft ExtendedTerminalTests__test_history_redacts_secret_options(self) {
+    # py-with: self.assertRaises(TerminalInputError)
+    make _ := self["terminal"]["execute"]("help --token top-secret-value")
+    make entries := self["terminal"]["execute"]("history show", false)["result"]["entries"]
+    make _ := self["assertEqual"](len(entries), 1)
+    make _ := self["assertIn"]("[redacted]", entries[0]["command"])
+    make _ := self["assertNotIn"]("top-secret-value", json["dumps"](entries))
+}
+
+craft ExtendedTerminalTests__test_history_clear_leaves_no_clear_command_record(self) {
+    make _ := self["terminal"]["execute"]("version")
+    make _ := self["terminal"]["execute"]("history clear")
+    make _ := self["assertEqual"](self["terminal"]["_read_history"](), [])
+}
+
+craft ExtendedTerminalTests__test_config_changes_are_validated_and_persisted(self) {
+    make _ := self["terminal"]["execute"]("config set prompt \"dak dev\"", false)
+    make _ := self["terminal"]["execute"]("config set history_limit 25", false)
+    make reloaded := TerminalService(self["state"])
+    make _ := self["assertEqual"](reloaded["prompt"], "dak dev")
+    make _ := self["assertEqual"](reloaded["config"]["history_limit"], 25)
+    # py-with: self.assertRaises(TerminalInputError)
+    make _ := reloaded["execute"]((("config set prompt \"" + chr(27)) + "[31m\""), false)
+}
+
+craft ExtendedTerminalTests__test_command_completion_follows_the_registered_command_tree(self) {
+    make _ := self["assertEqual"](self["terminal"]["completion_candidates"]("", "br"), ["bridge"])
+    make _ := self["assertEqual"](self["terminal"]["completion_candidates"]("bridge ", "pl"), ["plan"])
+    make _ := self["assertEqual"](self["terminal"]["completion_candidates"]("history ", ""), ["clear", "show"])
+}
+
+craft ExtendedTerminalTests__test_extensions_require_explicit_registration(self) {
+    make command := CommandSpec(["sample", "check"], "Test-only extension command.", "sample check", "lambda arguments: {'arguments': arguments, 'available': True}")
+    make extended := TerminalService((self["state"] / "extended"), [command])
+    make result := extended["execute"]("sample check hello", false)
+    make _ := self["assertEqual"](result["result"], {"arguments": ["hello"], "available": true})
+}
+
+# @unittest.skipUnless(hasattr(os, 'mkfifo'), 'named pipes are POSIX-only')
+craft ExtendedTerminalTests__test_state_reader_rejects_fifo_without_blocking(self) {
+    make _ := self["state"]["mkdir"](true)
+    make fifo := (self["state"] / "history.json")
+    make _ := os["mkfifo"](fifo)
+    # py-with: self.assertRaisesRegex(TerminalInputError, 'regular file')
+    make _ := self["terminal"]["_read_json"](fifo, 1024, [])
+}
+
+craft ExtendedTerminalTests__test_state_reader_rejects_symlinked_parent_directory(self) {
+    make target := (self["state"]["parent"] / "external-state")
+    make _ := target["mkdir"]()
+    make linked_state := (self["state"]["parent"] / "linked-state")
+    make _ := linked_state["symlink_to"](target, true)
+    make service := TerminalService["__new__"](TerminalService)
+    # py-assign: service.state_dir = linked_state
+    vary _tmp_assign := linked_state
+    # py-with: self.assertRaisesRegex(TerminalInputError, 'directory must not be a symlink')
+    make _ := service["_read_json"]((linked_state / "config.json"), 1024, {})
+}
+
+# @unittest.skipUnless(hasattr(os, 'mkfifo'), 'named pipes are POSIX-only')
+craft ExtendedTerminalTests__test_module_order_rejects_fifo_without_blocking(self) {
+    make source := (self["state"]["parent"] / "module-order.json")
+    make _ := os["mkfifo"](source)
+    # py-with: self.assertRaisesRegex(TerminalInputError, 'regular file')
+    make _ := self["terminal"]["execute"](("module order " + str(source)), false)
+}
+
+craft ExtendedTerminalTests__test_module_order_rejects_symlinked_input(self) {
+    make target := (self["state"]["parent"] / "modules.json")
+    make _ := target["write_text"]("[]", "utf-8")
+    make linked := (self["state"]["parent"] / "modules-link.json")
+    make _ := linked["symlink_to"](target)
+    # py-with: self.assertRaisesRegex(TerminalInputError, 'symlinks')
+    make _ := self["terminal"]["execute"](("module order " + str(linked)), false)
+}
+
+craft ExtendedTerminalTests__test_module_order_rejects_oversized_file(self) {
+    # py-import: from dakos.terminal import service as terminal_module
+    make source := (self["state"]["parent"] / "large-modules.json")
+    make _ := source["write_text"]("[]", "utf-8")
+    make previous := terminal_module["MAX_INPUT_JSON_BYTES"]
+    # py-assign: terminal_module.MAX_INPUT_JSON_BYTES = 1
+    vary _tmp_assign := 1
+    # py-try
+    # py-with: self.assertRaisesRegex(TerminalInputError, 'size limit')
+    make _ := self["terminal"]["execute"](("module order " + str(source)), false)
+    # py-finally
+    # py-assign: terminal_module.MAX_INPUT_JSON_BYTES = previous
+    change _tmp_assign := previous
+}
+
+craft ExtendedTerminalTests__test_terminal_command_is_wired_to_the_existing_cli(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(["terminal", "run", "version"])
+    make _ := self["assertEqual"](status, 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](payload["schema"], "dakos.terminal-result.v1")
+    make _ := self["assertEqual"](payload["result"]["project"], "Dak")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

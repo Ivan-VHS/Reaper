@@ -1,0 +1,30 @@
+# Ordered compositing-layer model. Validates descriptors, not pixels.
+export craft dind_composite_layer_new(identifier, source_kind, blend_mode, opacity, enabled, order, premultiplied) {
+    yield [identifier, source_kind, blend_mode, opacity, enabled, order, premultiplied]
+}
+export craft dind_composite_layer_valid(layer) {
+    when kind(layer) != "list" or size(layer) != 7 { yield false }
+    when kind(layer[0]) != "text" or size(layer[0]) == 0 { yield false }
+    when not contains(["video", "image", "vector", "text", "3d", "particle", "matte"], layer[1]) { yield false }
+    when not contains(["normal", "multiply", "screen", "add", "overlay", "difference"], layer[2]) { yield false }
+    when kind(layer[3]) != "number" or layer[3] < 0 or layer[3] > 1 { yield false }
+    when kind(layer[4]) != "boolean" or kind(layer[5]) != "number" or layer[5] < 0 or layer[5] % 1 != 0 { yield false }
+    yield kind(layer[6]) == "boolean"
+}
+export craft dind_composite_stack_valid(layers) {
+    when kind(layers) != "list" { yield false }
+    vary identifiers := []
+    vary orders := []
+    each layer in layers {
+        when not dind_composite_layer_valid(layer) { yield false }
+        change identifiers := push(identifiers, layer[0])
+        change orders := push(orders, layer[5])
+    }
+    yield size(unique(identifiers)) == size(identifiers) and size(unique(orders)) == size(orders)
+}
+export craft dind_composite_enabled_count(layers) {
+    when not dind_composite_stack_valid(layers) { yield 0 }
+    vary count := 0
+    each layer in layers { when layer[4] { change count := count + 1 } }
+    yield count
+}

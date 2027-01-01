@@ -1,0 +1,165 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/identity_store.py
+# Target language: Reaper (.rpr)
+
+# Local identity and native application registry for DuckID.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import re
+# py-import: import secrets
+# py-import: import threading
+# py-import: import uuid
+# py-import: from datetime import datetime, timezone
+# py-import: from typing import Any
+# py-import: from urllib.parse import urlsplit
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.vault import CredentialVault
+make _CLIENT_ID := re["compile"]("^duck_[A-Za-z0-9_-]{24,80}$")
+make _APP_NAME := re["compile"]("^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$")
+make _CLIENT_SCOPES := ["openid", "profile", "offline_access"]
+make _STORE_LOCK := threading["RLock"]()
+craft utc_timestamp() {
+    yield int(datetime["now"](timezone["utc"])["timestamp"]())
+}
+
+craft validate_loopback_redirect(uri) {
+    # Allow only exact HTTP loopback callbacks for installed native apps.
+    if ((not isinstance(uri, str)) or (len(uri) > 512)) {
+        # py-stmt: raise DuckIDError('Redirect URI must be a short loopback HTTP URL.')
+    }
+    make parsed := urlsplit(uri)
+    if ((parsed["scheme"] != "http") or (parsed["hostname"] != "127.0.0.1")) {
+        # py-stmt: raise DuckIDError('Native application redirects must use numeric loopback address 127.0.0.1.')
+    }
+    if (parsed["username"] or parsed["password"] or parsed["query"] or parsed["fragment"]) {
+        # py-stmt: raise DuckIDError('Redirect URI cannot contain credentials, query strings or fragments.')
+    }
+    # py-try
+    make port := parsed["port"]
+    # py-except ValueError
+    # py-stmt: raise DuckIDError('Redirect URI has an invalid port.') from exc
+    if ((port == nothing) or (not ((1024 <= port) and (port <= 65535)))) {
+        # py-stmt: raise DuckIDError('Redirect URI must specify a non-privileged port (1024-65535).')
+    }
+    if ((not parsed["path"]["startswith"]("/")) or (".." in parsed["path"]["split"]("/"))) {
+        # py-stmt: raise DuckIDError('Redirect URI path is invalid.')
+    }
+    yield uri
+}
+
+# class IdentityStore
+# Persistent identity metadata and client grants backed only by OS keyring.
+craft IdentityStore____init__(self, vault) {
+    # py-assign: self.vault = vault or CredentialVault()
+    vary _tmp_assign := (vault or CredentialVault())
+}
+
+craft IdentityStore__initialize(self, display_name) {
+    make _ := self["vault"]["check_available"]()
+    make name := pick(isinstance(display_name, str), display_name["strip"](), "")
+    if (not _APP_NAME["fullmatch"](name)) {
+        # py-stmt: raise DuckIDError('Display name must be 1-64 letters, numbers, spaces, dots, dashes or underscores.')
+    }
+    # py-with: _STORE_LOCK
+    make current := self["vault"]["get"]("duckid-profile")
+    if (current != nothing) {
+        # py-stmt: raise DuckIDError("A DuckID local identity already exists. Use 'duckid identity rename' to change its name.")
+    }
+    make profile := {"sub": str(uuid["uuid4"]()), "display_name": name, "preferred_username": (re["sub"]("[^a-z0-9]+", "-", name["casefold"]())["strip"]("-") or "duck-user"), "created_at": utc_timestamp(), "schema_version": 1}
+    make _ := self["vault"]["put"]("duckid-profile", profile)
+    yield profile
+}
+
+craft IdentityStore__rename(self, display_name) {
+    make name := pick(isinstance(display_name, str), display_name["strip"](), "")
+    if (not _APP_NAME["fullmatch"](name)) {
+        # py-stmt: raise DuckIDError('Display name must be 1-64 letters, numbers, spaces, dots, dashes or underscores.')
+    }
+    # py-with: _STORE_LOCK
+    make profile := self["profile"]()
+    # py-assign: profile['display_name'] = name
+    vary _tmp_assign := name
+    # py-assign: profile['preferred_username'] = re.sub('[^a-z0-9]+', '-', name.casefold()).strip('-') or 'duck-user'
+    change _tmp_assign := (re["sub"]("[^a-z0-9]+", "-", name["casefold"]())["strip"]("-") or "duck-user")
+    make _ := self["vault"]["put"]("duckid-profile", profile)
+    yield profile
+}
+
+craft IdentityStore__profile(self) {
+    make profile := self["vault"]["get"]("duckid-profile")
+    if ((not profile) or (not isinstance(profile["get"]("sub"), str))) {
+        # py-stmt: raise DuckIDError("No local DuckID identity exists. Run 'duckid init --name <name>' first.")
+    }
+    yield profile
+}
+
+craft IdentityStore__list_clients(self) {
+    make clients := (self["vault"]["get"]("oidc-clients") or {"items": []})
+    yield "[item for item in clients.get('items', []) if isinstance(item, dict)]"
+}
+
+craft IdentityStore__register_client(self, name, redirect_uri, scopes) {
+    make _ := self["profile"]()
+    make clean_name := pick(isinstance(name, str), name["strip"](), "")
+    if (not _APP_NAME["fullmatch"](clean_name)) {
+        # py-stmt: raise DuckIDError('Application name must be 1-64 safe characters.')
+    }
+    make callback := validate_loopback_redirect(redirect_uri)
+    make selected := sorted(set((scopes or ["openid", "profile"])))
+    if ((not selected) or (not ("openid" in selected)) or (not set(selected)["issubset"](_CLIENT_SCOPES))) {
+        # py-stmt: raise DuckIDError("Allowed local OIDC scopes are 'openid', 'profile' and 'offline_access'; openid is required.")
+    }
+    # py-with: _STORE_LOCK
+    make record := {"client_id": ("duck_" + secrets["token_urlsafe"](24)), "client_name": clean_name, "redirect_uri": callback, "scope": selected, "created_at": utc_timestamp(), "enabled": true}
+    make current := (self["vault"]["get"]("oidc-clients") or {"items": []})
+    make items := "[item for item in current.get('items', []) if isinstance(item, dict)]"
+    make _ := items["append"](record)
+    make _ := self["vault"]["put"]("oidc-clients", {"schema_version": 1, "items": items})
+    yield record
+}
+
+craft IdentityStore__get_client(self, client_id) {
+    if ((not isinstance(client_id, str)) or (not _CLIENT_ID["fullmatch"](client_id))) {
+        yield nothing
+    }
+    yield next("(item for item in self.list_clients() if item.get('client_id') == client_id and item.get('enabled') is True)", nothing)
+}
+
+craft IdentityStore__revoke_client(self, client_id) {
+    # py-with: _STORE_LOCK
+    make current := (self["vault"]["get"]("oidc-clients") or {"items": []})
+    make items := "[item for item in current.get('items', []) if isinstance(item, dict)]"
+    vary changed := false
+    each item in items {
+        if ((item["get"]("client_id") == client_id) and (item["get"]("enabled") == true)) {
+            # py-assign: item['enabled'] = False
+            vary _tmp_assign := false
+            # py-assign: item['revoked_at'] = utc_timestamp()
+            vary _tmp_assign := utc_timestamp()
+            change changed := true
+        }
+    }
+    if changed {
+        make _ := self["vault"]["put"]("oidc-clients", {"schema_version": 1, "items": items})
+        make session_key := ("oidcs-" + hashlib["sha256"](client_id["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 24)])
+        make _ := self["vault"]["delete"](session_key)
+        make refresh := self["get_refresh_tokens"]()
+        make refresh_items := refresh["get"]("items", {})
+        # py-assign: refresh['items'] = {key: value for key, value in refresh_items.items() if value.get('client_id') != client_id}
+        vary _tmp_assign := "{key: value for key, value in refresh_items.items() if value.get('client_id') != client_id}"
+        make _ := self["save_refresh_tokens"](refresh)
+    }
+    yield changed
+}
+
+craft IdentityStore__get_refresh_tokens(self) {
+    yield (self["vault"]["get"]("oidc-refresh") or {"items": {}})
+}
+
+craft IdentityStore__save_refresh_tokens(self, value) {
+    make _ := self["vault"]["put"]("oidc-refresh", value)
+}
+
+craft IdentityStore__status(self) {
+    make profile := self["vault"]["get"]("duckid-profile")
+    yield {"identity_initialized": bool((profile and profile["get"]("sub"))), "display_name": pick(profile, profile["get"]("display_name"), nothing), "subject": pick(profile, profile["get"]("sub"), nothing), "registered_apps": sum("(1 for item in self.list_clients() if item.get('enabled') is True)")}
+}

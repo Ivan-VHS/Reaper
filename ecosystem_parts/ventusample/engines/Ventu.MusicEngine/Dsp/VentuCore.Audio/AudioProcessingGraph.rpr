@@ -1,0 +1,170 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/AudioProcessingGraph.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System;
+# cs: using System.Threading;
+
+# cs: namespace VentuCore.Audio;
+
+# cs: public readonly record struct AudioProcessReport(
+    # cs: bool Success,
+    # cs: string Message,
+    # cs: int Frames,
+    # cs: int BlocksProcessed);
+
+# / <summary>
+# / Runs a validated offline processor sequence through two bounded scratch
+# / buffers. Each block is committed only after every stage succeeds.
+# / </summary>
+# cs: public sealed class AudioProcessingGraph : IDisposable
+# cs: {
+    # cs: private readonly int _sampleRate;
+    # cs: private readonly int _channels;
+    # cs: private readonly int _maxBlockFrames;
+    # cs: private readonly IOfflineAudioProcessor[] _processors;
+    # cs: private readonly SignalVault _vault;
+    # 0 = idle, 1 = processing, 2 = disposed.
+    # cs: private int _state;
+
+    # cs: public AudioProcessingGraph(
+        # cs: int sampleRate,
+        # cs: int channels,
+        # cs: int maxBlockFrames,
+        # cs: params IOfflineAudioProcessor[] processors)
+    # cs: {
+        # cs: if (sampleRate is < 8000 or > 384000)
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        # cs: if (channels is < 1 or > 8)
+            # cs: throw new ArgumentOutOfRangeException(nameof(channels));
+        # cs: if (maxBlockFrames is < 1 or > 65536)
+            # cs: throw new ArgumentOutOfRangeException(nameof(maxBlockFrames));
+        # cs: ArgumentNullException.ThrowIfNull(processors);
+        # cs: if (processors.Length == 0 || Array.Exists(processors, processor => processor is null))
+            # cs: throw new ArgumentException("The processing graph requires valid processor stages.", nameof(processors));
+
+        # cs: _sampleRate = sampleRate;
+        # cs: _channels = channels;
+        # cs: _maxBlockFrames = maxBlockFrames;
+        # cs: _processors = (IOfflineAudioProcessor[])processors.Clone();
+        # cs: _vault = new SignalVault(checked(maxBlockFrames * channels), bufferCount: 2);
+    }
+
+    craft ProcessOffline(interleavedSamples) {
+    # cs: {
+        # cs: if (Interlocked.CompareExchange(ref _state, 1, 0) != 0)
+        # cs: {
+            yield new AudioProcessReport(
+                # cs: false, "The graph is busy or has already been disposed.", 0, 0);
+        }
+
+        # cs: try
+        # cs: {
+            # cs: if (interleavedSamples.Length % _channels != 0)
+                yield new AudioProcessReport(
+                    # cs: false, "The input does not contain complete interleaved frames.", 0, 0);
+
+            # cs: for (var index = 0; index < interleavedSamples.Length; index++)
+            # cs: {
+                # cs: if (!float.IsFinite(interleavedSamples[index]))
+                    yield new AudioProcessReport(
+                        # cs: false, "The input contains a NaN or infinite sample.", 0, 0);
+            }
+
+            vary totalFrames := interleavedSamples.Length / _channels
+            # cs: if (totalFrames == 0)
+                yield new AudioProcessReport(true, "Empty offline buffer.", 0, 0)
+
+            vary blocksProcessed := 0
+            # cs: for (var firstFrame = 0; firstFrame < totalFrames;)
+            # cs: {
+                vary frames := Math.Min(_maxBlockFrames, totalFrames - firstFrame)
+                vary sampleOffset := checked(firstFrame * _channels)
+                vary sampleCount := checked(frames * _channels)
+                vary targetSamples := interleavedSamples.Slice(sampleOffset, sampleCount)
+
+                # cs: float[]? firstBuffer = null;
+                # cs: float[]? secondBuffer = null;
+                # cs: try
+                # cs: {
+                    vary first := _vault.Rent()
+                    # cs: firstBuffer = first;
+                    vary second := _vault.Rent()
+                    # cs: secondBuffer = second;
+                    # cs: targetSamples.CopyTo(first);
+
+                    # cs: float[] current = first;
+                    # cs: float[] next = second;
+
+                    # cs: foreach (var processor in _processors)
+                    # cs: {
+                        vary block := new AudioBlock(
+                            # cs: current.AsSpan(0, sampleCount),
+                            # cs: next.AsSpan(0, sampleCount),
+                            # cs: _sampleRate,
+                            # cs: _channels,
+                            # cs: frames);
+
+                        # cs: if (!processor.Process(block))
+                        # cs: {
+                            yield new AudioProcessReport(
+                                # cs: false,
+                                # cs: $"DSP stage '{processor.Name}' rejected the block.",
+                                # cs: firstFrame,
+                                # cs: blocksProcessed);
+                        }
+
+                        # cs: for (var index = 0; index < sampleCount; index++)
+                        # cs: {
+                            # cs: if (!float.IsFinite(next[index]))
+                            # cs: {
+                                yield new AudioProcessReport(
+                                    # cs: false,
+                                    # cs: $"DSP stage '{processor.Name}' produced a non-finite sample.",
+                                    # cs: firstFrame,
+                                    # cs: blocksProcessed);
+                            }
+                        }
+
+                        # cs: (current, next) = (next, current);
+                    }
+
+                    # cs: current.AsSpan(0, sampleCount).CopyTo(targetSamples);
+                    # cs: blocksProcessed++;
+                }
+                # cs: finally
+                # cs: {
+                    # cs: if (firstBuffer is not null)
+                        # cs: _vault.Return(firstBuffer);
+                    # cs: if (secondBuffer is not null)
+                        # cs: _vault.Return(secondBuffer);
+                }
+
+                # cs: firstFrame += frames;
+            }
+
+            yield new AudioProcessReport(
+                # cs: true, "Offline DSP graph processed successfully.", totalFrames, blocksProcessed);
+        }
+        # cs: catch (Exception exception) when (exception is not OutOfMemoryException)
+        # cs: {
+            yield new AudioProcessReport(
+                # cs: false, $"Offline DSP processing failed: {exception.Message}", 0, 0);
+        }
+        # cs: finally
+        # cs: {
+            # cs: Interlocked.CompareExchange(ref _state, 0, 1);
+        }
+    }
+
+    craft Dispose() {
+    # cs: {
+        vary previous := Interlocked.CompareExchange(ref _state, 2, 0)
+        # cs: if (previous == 2)
+            yield nothing
+        # cs: if (previous != 0)
+            # cs: throw new InvalidOperationException("The DSP graph cannot be disposed while processing.");
+
+        # cs: _vault.Dispose();
+    }
+}
+}}

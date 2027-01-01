@@ -1,0 +1,163 @@
+# Reaper-native lexical index for the five approved creative-positioning groups.
+# In Kaskad this is a lexical/semiotic data aid, not a theorem or proof artifact.
+
+export craft creative_identity_catalog() {
+    yield [
+        ["mogul", "Mogul", "business_leadership", [
+            ["mogul-01", "Tycoon"],
+            ["mogul-02", "Magnate"],
+            ["mogul-03", "Business Baron"],
+            ["mogul-04", "Industrialist"],
+            ["mogul-05", "Business Titan"],
+            ["mogul-06", "Mogul King"],
+            ["mogul-07", "Corporate Magnate"],
+            ["mogul-08", "Empire Builder"],
+            ["mogul-09", "Power Broker"],
+            ["mogul-10", "Entrepreneur"],
+            ["mogul-11", "Financier"],
+            ["mogul-12", "Capitalist"],
+            ["mogul-13", "Media Tycoon"],
+            ["mogul-14", "Wealthy Investor"],
+            ["mogul-15", "Business Leader"],
+            ["mogul-16", "Industry Baron"],
+            ["mogul-17", "Corporate Titan"],
+            ["mogul-18", "Real Estate Magnate"],
+            ["mogul-19", "Market Leader"],
+            ["mogul-20", "Business Powerhouse"]
+        ]],
+        ["luxury_mogul", "Luxury Mogul", "luxury_business_positioning", [
+            ["luxury_mogul-01", "Luxury Tycoon"],
+            ["luxury_mogul-02", "Luxury Magnate"],
+            ["luxury_mogul-03", "Opulent Mogul"],
+            ["luxury_mogul-04", "Elite Mogul"],
+            ["luxury_mogul-05", "Platinum Mogul"],
+            ["luxury_mogul-06", "Billionaire Mogul"],
+            ["luxury_mogul-07", "Prestige Tycoon"],
+            ["luxury_mogul-08", "Wealthy Magnate"],
+            ["luxury_mogul-09", "High-End Mogul"],
+            ["luxury_mogul-10", "Luxury Kingpin"],
+            ["luxury_mogul-11", "Millionaire Tycoon"],
+            ["luxury_mogul-12", "Royal Mogul"],
+            ["luxury_mogul-13", "Opulence Baron"],
+            ["luxury_mogul-14", "Elite Business Titan"],
+            ["luxury_mogul-15", "Luxury Empire Builder"],
+            ["luxury_mogul-16", "Platinum Tycoon"],
+            ["luxury_mogul-17", "Affluent Business Baron"],
+            ["luxury_mogul-18", "Prestige Mogul"],
+            ["luxury_mogul-19", "Ultra-Wealthy Tycoon"],
+            ["luxury_mogul-20", "Supreme Luxury Magnate"]
+        ]],
+        ["luxury_mogul_identity", "Luxury Mogul Identity", "brand_identity_and_persona", [
+            ["luxury_mogul_identity-01", "Luxury Mogul Persona"],
+            ["luxury_mogul_identity-02", "Elite Tycoon Identity"],
+            ["luxury_mogul_identity-03", "Opulent Business Identity"],
+            ["luxury_mogul_identity-04", "Platinum Mogul Persona"],
+            ["luxury_mogul_identity-05", "Luxury Magnate Image"],
+            ["luxury_mogul_identity-06", "Billionaire Mogul Identity"],
+            ["luxury_mogul_identity-07", "Prestige Tycoon Persona"],
+            ["luxury_mogul_identity-08", "Royal Mogul Presence"],
+            ["luxury_mogul_identity-09", "Elite Empire Identity"],
+            ["luxury_mogul_identity-10", "Affluent Mogul Aesthetic"],
+            ["luxury_mogul_identity-11", "Luxury Kingpin Persona"],
+            ["luxury_mogul_identity-12", "Supreme Tycoon Identity"],
+            ["luxury_mogul_identity-13", "Millionaire Boss Persona"],
+            ["luxury_mogul_identity-14", "Opulent Magnate Presence"],
+            ["luxury_mogul_identity-15", "Platinum Executive Identity"],
+            ["luxury_mogul_identity-16", "High-End Mogul Image"],
+            ["luxury_mogul_identity-17", "Luxury Dynasty Persona"],
+            ["luxury_mogul_identity-18", "Prestigious Mogul Identity"],
+            ["luxury_mogul_identity-19", "Ultra-Elite Tycoon Presence"],
+            ["luxury_mogul_identity-20", "Iconic Luxury Boss Identity"]
+        ]],
+        ["god_level_modern_dipset_anthem", "God-level Modern Dipset Anthem", "music_direction_and_era_aesthetic", [
+            ["god_level_modern_dipset_anthem-01", "God-Tier Modern Dipset Anthem"],
+            ["god_level_modern_dipset_anthem-02", "Legendary Neo-Dipset Masterpiece"],
+            ["god_level_modern_dipset_anthem-03", "Supreme Diplomat-Era Revival"],
+            ["god_level_modern_dipset_anthem-04", "Ultimate Modern Dipset Banger"],
+            ["god_level_modern_dipset_anthem-05", "Elite East Coast Hip-Hop Anthem"],
+            ["god_level_modern_dipset_anthem-06", "Iconic Diplomat Dynasty Sound"],
+            ["god_level_modern_dipset_anthem-07", "Platinum Neo-Dipset Classic"],
+            ["god_level_modern_dipset_anthem-08", "Unrivaled Harlem Hip-Hop Anthem"],
+            ["god_level_modern_dipset_anthem-09", "Divine Modern Dipset Energy"],
+            ["god_level_modern_dipset_anthem-10", "Royal Diplomat Street Anthem"],
+            ["god_level_modern_dipset_anthem-11", "Next-Level Dipset Masterpiece"],
+            ["god_level_modern_dipset_anthem-12", "Mythic East Coast Rap Anthem"],
+            ["god_level_modern_dipset_anthem-13", "Monumental Neo-Dipset Revival"],
+            ["god_level_modern_dipset_anthem-14", "Apex-Level Diplomat Sound"],
+            ["god_level_modern_dipset_anthem-15", "Transcendent Modern Dipset Vibe"],
+            ["god_level_modern_dipset_anthem-16", "Godlike Harlem Rap Anthem"],
+            ["god_level_modern_dipset_anthem-17", "Supreme Street Royalty Sound"],
+            ["god_level_modern_dipset_anthem-18", "Legendary Dipset Renaissance"],
+            ["god_level_modern_dipset_anthem-19", "Unstoppable Diplomat Hip-Hop Banger"],
+            ["god_level_modern_dipset_anthem-20", "Ultimate Neo-Dipset Dynasty Anthem"]
+        ]],
+        ["luxe_raw_nyc_anthem", "Luxe Raw NYC Anthem", "regional_music_aesthetic", [
+            ["luxe_raw_nyc_anthem-01", "Luxe Raw New York Anthem"],
+            ["luxe_raw_nyc_anthem-02", "Luxury NYC Street Anthem"],
+            ["luxe_raw_nyc_anthem-03", "Platinum Raw NYC Sound"],
+            ["luxe_raw_nyc_anthem-04", "Elite New York Street Anthem"],
+            ["luxe_raw_nyc_anthem-05", "Opulent NYC Hip-Hop Anthem"],
+            ["luxe_raw_nyc_anthem-06", "Gritty Luxury Rap Anthem"],
+            ["luxe_raw_nyc_anthem-07", "Royal NYC Street Sound"],
+            ["luxe_raw_nyc_anthem-08", "Premium East Coast Anthem"],
+            ["luxe_raw_nyc_anthem-09", "High-End New York Rap"],
+            ["luxe_raw_nyc_anthem-10", "Raw Platinum Hip-Hop"],
+            ["luxe_raw_nyc_anthem-11", "Luxury Street Rap Anthem"],
+            ["luxe_raw_nyc_anthem-12", "Supreme NYC Hustler Anthem"],
+            ["luxe_raw_nyc_anthem-13", "Golden Era Luxury Rap"],
+            ["luxe_raw_nyc_anthem-14", "Iconic New York Street Sound"],
+            ["luxe_raw_nyc_anthem-15", "Grimy Platinum Rap Anthem"],
+            ["luxe_raw_nyc_anthem-16", "Prestige NYC Hip-Hop"],
+            ["luxe_raw_nyc_anthem-17", "Opulent East Coast Banger"],
+            ["luxe_raw_nyc_anthem-18", "Cinematic Luxury Street Rap"],
+            ["luxe_raw_nyc_anthem-19", "Millionaire NYC Anthem"],
+            ["luxe_raw_nyc_anthem-20", "God-Tier Raw New York Sound"]
+        ]]
+    ]
+}
+
+export craft creative_identity_group(group_id) {
+    each group in creative_identity_catalog() {
+        when group[0] == group_id {
+            yield group
+        }
+    }
+    yield nothing
+}
+
+export craft creative_identity_entries(group_id) {
+    make group := creative_identity_group(group_id)
+    when group == nothing {
+        yield []
+    }
+    yield group[3]
+}
+
+export craft creative_identity_entry(group_id, ordinal) {
+    make entries := creative_identity_entries(group_id)
+    when ordinal < 1 or ordinal > size(entries) {
+        yield nothing
+    }
+    yield entries[ordinal - 1]
+}
+
+craft count_group_entries(total, group) {
+    yield total + size(group[3])
+}
+
+export craft creative_identity_catalog_report() {
+    make groups := creative_identity_catalog()
+    when size(groups) != 5 {
+        yield [false, "group-count", size(groups), 0]
+    }
+    each group in groups {
+        when size(group) != 4 {
+            yield [false, "group-shape", size(groups), 0]
+        }
+        when size(group[3]) != 20 {
+            yield [false, "entry-count", size(groups), size(group[3])]
+        }
+    }
+    make total := groups :: fold(0, count_group_entries)
+    yield [total == 100, "ok", size(groups), total]
+}

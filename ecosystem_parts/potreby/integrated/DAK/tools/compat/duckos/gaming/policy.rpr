@@ -1,0 +1,224 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/gaming/policy.py
+# Target language: Reaper (.rpr)
+
+# Evidence-driven policy assessment and safe session transitions for Dak gaming mode.
+#
+# This module produces plans and capability reports. It does not set process
+# priorities, CPU affinity, clocks, voltages, fan curves, driver state or registry
+# values. Those operations require a separately authenticated native provider.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make CATALOG_PATH := Path(__file__)["with_name"]("game-performance-rules.v1.json")
+make CATALOG_SCHEMA := "dakos.gaming-rule-catalog.v1"
+make ASSESSMENT_SCHEMA := "dakos.gaming-policy-assessment.v1"
+make MAX_CATALOG_BYTES := (512 * 1024)
+make SAFE_ID := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+make DOMAINS := ["detection", "cpu", "memory", "graphics", "io", "power"]
+make TRANSITIONS := {text(["idle", "game_detected"]): ["starting", ["capture_baseline"]], text(["starting", "snapshot_created"]): ["active", ["prepare_policy_plan"]], text(["active", "foreground_lost"]): ["background", ["defer_optional_work"]], text(["background", "foreground_restored"]): ["active", ["refresh_policy_plan"]], text(["active", "game_exited"]): ["restoring", ["restore_previous_profile", "release_reservations"]], text(["background", "game_exited"]): ["restoring", ["restore_previous_profile", "release_reservations"]], text(["restoring", "restore_confirmed"]): ["idle", []]}
+make IDEMPOTENT_EVENTS := [["starting", "game_detected"], ["active", "snapshot_created"], ["background", "foreground_lost"], ["active", "foreground_restored"], ["restoring", "game_exited"], ["idle", "restore_confirmed"]]
+# class GamingPolicyError(ValueError)
+# Raised when a policy catalog, capability set or session event is invalid.
+craft _safe_id(value, field) {
+    if ((not isinstance(value, str)) or (not SAFE_ID["fullmatch"](value))) {
+        # py-stmt: raise GamingPolicyError(f'{field} must be a safe identifier of at most 128 characters')
+    }
+    yield value
+}
+
+craft load_rule_catalog(path) {
+    make source := Path(path)
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise GamingPolicyError('gaming rule catalog must be a regular, non-symlink file')
+    }
+    if (source["stat"]()["st_size"] > MAX_CATALOG_BYTES) {
+        # py-stmt: raise GamingPolicyError('gaming rule catalog exceeds the 512 KiB limit')
+    }
+    # py-try
+    make catalog := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise GamingPolicyError(f'cannot read gaming rule catalog: {error}') from error
+    if ((not isinstance(catalog, dict)) or (catalog["get"]("schema") != CATALOG_SCHEMA)) {
+        # py-stmt: raise GamingPolicyError(f'expected {CATALOG_SCHEMA}')
+    }
+    make rules := catalog["get"]("rules")
+    if ((catalog["get"]("version") != 1) or (catalog["get"]("rule_count") != 66)) {
+        # py-stmt: raise GamingPolicyError('gaming rule catalog must be version 1 with exactly 66 rules')
+    }
+    if ((not isinstance(rules, list)) or (len(rules) != 66)) {
+        # py-stmt: raise GamingPolicyError('gaming rule catalog must contain exactly 66 rule records')
+    }
+    make numbers := []
+    make identifiers := set()
+    each rule in rules {
+        if (not isinstance(rule, dict)) {
+            # py-stmt: raise GamingPolicyError('every gaming rule must be an object')
+        }
+        make number := rule["get"]("number")
+        if (isinstance(number, bool) or (not isinstance(number, int))) {
+            # py-stmt: raise GamingPolicyError('rule number must be an integer')
+        }
+        if ((number in numbers) or (number < 1) or (number > 66)) {
+            # py-stmt: raise GamingPolicyError('rule numbers must be unique and between 1 and 66')
+        }
+        make _ := numbers["append"](number)
+        make expected_id := "GPR-" ++ text(number)
+        if ((rule["get"]("id") != expected_id) or (expected_id in identifiers)) {
+            # py-stmt: raise GamingPolicyError(f'rule {number} has an invalid or duplicate identifier')
+        }
+        make _ := identifiers["add"](expected_id)
+        if (not (rule["get"]("domain") in DOMAINS)) {
+            # py-stmt: raise GamingPolicyError(f'rule {number} has an unknown domain')
+        }
+        make providers := rule["get"]("providers")
+        if ((not isinstance(providers, list)) or (not providers) or any("(not isinstance(name, str) or not SAFE_ID.fullmatch(name) for name in providers)")) {
+            # py-stmt: raise GamingPolicyError(f'rule {number} must declare safe provider identifiers')
+        }
+        if (not (rule["get"]("execution") in ["observe_or_recommend", "reversible_with_snapshot", "goal"])) {
+            # py-stmt: raise GamingPolicyError(f'rule {number} has an unknown execution class')
+        }
+        if (not isinstance(rule["get"]("requires_consent"), bool)) {
+            # py-stmt: raise GamingPolicyError(f'rule {number} must declare its consent requirement')
+        }
+    }
+    if (sorted(numbers) != list(range(1, 67))) {
+        # py-stmt: raise GamingPolicyError('rule numbers must form the complete sequence 1..66')
+    }
+    yield catalog
+}
+
+craft _normalize_capabilities(capabilities, catalog) {
+    if (not isinstance(capabilities, dict)) {
+        # py-stmt: raise GamingPolicyError('capabilities must be an object')
+    }
+    make known := "{provider for rule in catalog['rules'] for provider in rule['providers']}"
+    make unknown := (set(capabilities) - known)
+    if unknown {
+        # py-stmt: raise GamingPolicyError(f"unknown capability providers: {', '.join(sorted(unknown))}")
+    }
+    make normalized := {}
+    each _item in capabilities["items"]() {
+        if isinstance(value, bool) {
+            # py-assign: normalized[name] = {'available': value, 'provider': name, 'version': None, 'reason': None}
+            vary _tmp_assign := {"available": value, "provider": name, "version": nothing, "reason": nothing}
+            continue
+        }
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise GamingPolicyError(f'capability {name} must be a boolean or object')
+        }
+        if (set(value) - ["available", "provider", "version", "reason"]) {
+            # py-stmt: raise GamingPolicyError(f'capability {name} contains unknown fields')
+        }
+        make available := value["get"]("available")
+        if (not isinstance(available, bool)) {
+            # py-stmt: raise GamingPolicyError(f'capability {name}.available must be a boolean')
+        }
+        # py-assign: normalized[name] = {'available': available, 'provider': str(value.get('provider') or name)[:128], 'version': str(value['version'])[:64] if value.get('version') is not None else None, 'reason': str(value['reason'])[:256] if value.get('reason') is not None else None}
+        vary _tmp_assign := {"available": available, "provider": str((value["get"]("provider") or name))[slice_range(0, 128)], "version": pick((value["get"]("version") != nothing), str(value["version"])[slice_range(0, 64)], nothing), "reason": pick((value["get"]("reason") != nothing), str(value["reason"])[slice_range(0, 256)], nothing)}
+    }
+    yield normalized
+}
+
+craft assess_capabilities(capabilities) {
+    # Return per-rule provider readiness without claiming an action was applied.
+    make catalog := (catalog or load_rule_catalog())
+    make providers := _normalize_capabilities((capabilities or {}), catalog)
+    make results := []
+    each rule in catalog["rules"] {
+        make evidence := []
+        make missing := []
+        vary present := 0
+        each provider_name in rule["providers"] {
+            make provider := providers["get"](provider_name)
+            if (provider == nothing) {
+                make _ := missing["append"](provider_name)
+                continue
+            }
+            change present := (present + 1)
+            make _ := evidence["append"]({"provider": provider_name, "available": provider["available"], "version": provider["version"], "reason": provider["reason"]})
+            if (not provider["available"]) {
+                make _ := missing["append"](provider_name)
+            }
+        }
+        make status := pick((not missing), "available", pick(present, "partial", "unavailable"))
+        make _ := results["append"]({"id": rule["id"], "number": rule["number"], "domain": rule["domain"], "title": rule["title"], "status": status, "missing_providers": missing, "evidence": evidence, "execution": rule["execution"], "requires_consent": rule["requires_consent"], "action_applied": false})
+    }
+    make counts := "{status: sum((item['status'] == status for item in results)) for status in ('available', 'partial', 'unavailable')}"
+    yield {"schema": ASSESSMENT_SCHEMA, "catalog_schema": CATALOG_SCHEMA, "catalog_version": catalog["version"], "rule_count": len(results), "summary": counts, "rules": results, "execution_performed": false, "system_settings_changed": false}
+}
+
+craft assess_capability_document(document) {
+    # Accept native provider maps or versioned evidence documents from adapters.
+    if (document == nothing) {
+        yield assess_capabilities({})
+    }
+    if (not isinstance(document, dict)) {
+        # py-stmt: raise GamingPolicyError('capability document must be an object')
+    }
+    if (document["get"]("schema") == "oplague.dakos-gaming-evidence.v1") {
+        if (document["get"]("system_mutations_performed") != false) {
+            # py-stmt: raise GamingPolicyError('OPlague evidence must be read-only')
+        }
+        yield assess_capabilities(document["get"]("providers"))
+    }
+    if (document["get"]("schema") == "dakos.gaming-provider-evidence.v1") {
+        if (document["get"]("system_mutations_performed") != false) {
+            # py-stmt: raise GamingPolicyError('Pytyliki evidence must be read-only')
+        }
+        if (document["get"]("evidence_scope") != "whole_host") {
+            # py-stmt: raise GamingPolicyError('Pytyliki evidence scope must be explicitly whole_host')
+        }
+        yield assess_capabilities(document["get"]("capabilities"))
+    }
+    if ("capabilities" in document) {
+        yield assess_capabilities(document["capabilities"])
+    }
+    if (("providers" in document) and isinstance(document["providers"], dict)) {
+        yield assess_capabilities(document["providers"])
+    }
+    yield assess_capabilities(document)
+}
+
+craft build_session_profile(game_id) {
+    # Build the validated input contract consumed by Reaper's task planner.
+    change game_id := _safe_id(game_id, "game_id")
+    make engine := _safe_id(engine, "engine")
+    if (isinstance(worker_count, bool) or (not isinstance(worker_count, int)) or (not ((1 <= worker_count) and (worker_count <= 64)))) {
+        # py-stmt: raise GamingPolicyError('worker_count must be between 1 and 64')
+    }
+    if ((not isinstance(multithreaded, bool)) or (not isinstance(audio_enabled, bool))) {
+        # py-stmt: raise GamingPolicyError('multithreaded and audio_enabled must be booleans')
+    }
+    yield {"schema": "dakos.gaming-session-profile.v1", "game_id": game_id, "engine": engine, "worker_count": worker_count, "multithreaded": multithreaded, "audio_enabled": audio_enabled, "source_rules": ["GPR-13", "GPR-14", "GPR-15", "GPR-16", "GPR-21", "GPR-22", "GPR-23", "GPR-24"], "execution_performed": false}
+}
+
+craft plan_session_transition(current_state, event) {
+    # Build an idempotent, non-executing transition for a gaming session.
+    if (not (current_state in ["idle", "starting", "active", "background", "restoring"])) {
+        # py-stmt: raise GamingPolicyError('unknown gaming session state')
+    }
+    change event := _safe_id(event, "event")
+    make key := [current_state, event]
+    if (key in IDEMPOTENT_EVENTS) {
+        yield {"schema": "dakos.gaming-session-transition.v1", "from": current_state, "to": current_state, "event": event, "actions": [], "idempotent": true, "execution_performed": false}
+    }
+    make transition := TRANSITIONS["get"](key)
+    if (transition == nothing) {
+        # py-stmt: raise GamingPolicyError(f'event {event!r} is not valid while session state is {current_state!r}')
+    }
+    # py-assign: next_state, actions = transition
+    vary _tmp_assign := transition
+    make next_state := _tmp_assign[0]
+    make actions := _tmp_assign[1]
+    vary identity := {}
+    if (event == "game_detected") {
+        change identity := {"profile_id": _safe_id(profile_id, "profile_id"), "process_identity": _safe_id(process_identity, "process_identity")}
+    } else {
+        if (event == "snapshot_created") {
+            change identity := {"snapshot_id": _safe_id(snapshot_id, "snapshot_id")}
+        }
+    }
+    yield {"schema": "dakos.gaming-session-transition.v1", "from": current_state, "to": next_state, "event": event, "identity": identity, "actions": list(actions), "requires_authenticated_executor": bool(actions), "execution_performed": false, "system_settings_changed": false}
+}

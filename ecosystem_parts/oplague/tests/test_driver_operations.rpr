@@ -1,0 +1,186 @@
+# Converted from Python: tests/test_driver_operations.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.driver_operations import CONFIRMATION_PHRASE, DriverOperationError, execute_device_action, execute_driver_plan
+# py-import: from tools.dry_run import build_dry_run_plan
+# class FakeBackend
+craft FakeBackend____init__(self) {
+    # py-assign: self.elevated = elevated
+    vary _tmp_assign := elevated
+    # py-assign: self.verify_status = verify_status
+    change _tmp_assign := verify_status
+    # py-ann: self.events: list[tuple[str, object]] = []
+    # py-assign: self.device = {'instance_id': 'PCI\\VEN_1234&DEV_5678', 'name': 'USB Audio Adapter', 'class': 'MEDIA', 'status': 'OK', 'hardware_ids': ['PCI\\VEN_1234&DEV_5678'], 'compatible_ids': []}
+    change _tmp_assign := {"instance_id": "PCI\\VEN_1234&DEV_5678", "name": "USB Audio Adapter", "class": "MEDIA", "status": "OK", "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": []}
+}
+
+craft FakeBackend__is_elevated(self) {
+    yield self["elevated"]
+}
+
+craft FakeBackend__find_device(self, instance_id) {
+    yield pick((instance_id["casefold"]() == self["device"]["instance_id"]["casefold"]()), dict(self["device"]), nothing)
+}
+
+craft FakeBackend__verify_package(self, package_root, inf_path) {
+    make _ := self["events"]["append"](["verify_package", str(inf_path)])
+    yield {"trusted": true, "catalog": "driver.cat", "signer": "Test signer"}
+}
+
+craft FakeBackend__export_current_driver(self, instance_id, destination) {
+    make _ := destination["mkdir"](true, true)
+    make _ := (destination / "previous.inf")["write_text"]("[Version]\n", "utf-8")
+    make _ := self["events"]["append"](["backup", instance_id])
+    yield {"created": true, "path": str(destination)}
+}
+
+craft FakeBackend__apply_driver(self, inf_path, instance_id) {
+    make _ := self["events"]["append"](["apply", [str(inf_path), instance_id]])
+    yield {"exit_code": 0, "published_inf": "oem42.inf"}
+}
+
+craft FakeBackend__apply_device_action(self, operation, instance_id) {
+    make _ := self["events"]["append"](["device_action", [operation, instance_id]])
+    yield {"exit_code": 0}
+}
+
+craft FakeBackend__find_devices_for_ids(self, device_ids) {
+    make expected := "{value.casefold() for value in device_ids}"
+    make observed := "{value.casefold() for value in self.device['hardware_ids']}"
+    yield pick(expected["intersection"](observed), [dict(self["device"])], [])
+}
+
+craft FakeBackend__verify_device(self, instance_id) {
+    yield {"instance_id": instance_id, "status": self["verify_status"], "driver_version": "2.0"}
+}
+
+craft FakeBackend__rollback_driver(self, backup_path, instance_id) {
+    make _ := self["events"]["append"](["rollback", [str(backup_path), instance_id]])
+    yield {"restored": true}
+}
+
+craft FakeBackend__write_event(self, event) {
+    make _ := self["events"]["append"](["journal", event["state"]])
+}
+
+# class DriverOperationTests(unittest.TestCase)
+craft DriverOperationTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.package = self.root / 'package'
+    change _tmp_assign := (self["root"] / "package")
+    make _ := self["package"]["mkdir"]()
+    make _ := (self["package"] / "driver.inf")["write_text"]("[Version]\nCatalogFile=driver.cat\n[Manufacturer]\n%Vendor%=Models\n[Models]\n%Adapter%=Install, PCI\\VEN_1234&DEV_5678\n", "utf-8")
+    make _ := (self["package"] / "driver.cat")["write_bytes"]("b'test-catalog'")
+    make _ := (self["package"] / "driver.sys")["write_bytes"]("b'test-driver'")
+    # py-assign: self.backups = self.root / 'backups'
+    change _tmp_assign := (self["root"] / "backups")
+    # py-assign: self.device = {'instance_id': 'PCI\\VEN_1234&DEV_5678', 'name': 'USB Audio Adapter', 'class': 'MEDIA', 'hardware_ids': ['PCI\\VEN_1234&DEV_5678'], 'compatible_ids': []}
+    change _tmp_assign := {"instance_id": "PCI\\VEN_1234&DEV_5678", "name": "USB Audio Adapter", "class": "MEDIA", "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": []}
+    # py-assign: self.package_info = {'package_id': 'vendor.net', 'version': '2.0', 'sha256': self._package_digest(), 'device_ids': ['PCI\\VEN_1234&DEV_5678'], 'path': str(self.package), 'inf_path': str(self.package / 'driver.inf')}
+    change _tmp_assign := {"package_id": "vendor.net", "version": "2.0", "sha256": self["_package_digest"](), "device_ids": ["PCI\\VEN_1234&DEV_5678"], "path": str(self["package"]), "inf_path": str((self["package"] / "driver.inf"))}
+    # py-assign: self.match = {'matched': True, 'match_type': 'hardware-id', 'matched_device_id': 'PCI\\VEN_1234&DEV_5678', 'matched_inf_id': 'PCI\\VEN_1234&DEV_5678'}
+    change _tmp_assign := {"matched": true, "match_type": "hardware-id", "matched_device_id": "PCI\\VEN_1234&DEV_5678", "matched_inf_id": "PCI\\VEN_1234&DEV_5678"}
+    # py-assign: self.plan = build_dry_run_plan(device=self.device, package=self.package_info, match=self.match, audit_status='passed', signature_status='trusted', inventory_revision=1, created_at='2026-12-10T00:00:00Z', inf_sha256=hashlib.sha256((self.package / 'driver.inf').read_bytes()).hexdigest())
+    change _tmp_assign := build_dry_run_plan(self["device"], self["package_info"], self["match"], "passed", "trusted", 1, "2026-12-10T00:00:00Z", hashlib["sha256"]((self["package"] / "driver.inf")["read_bytes"]())["hexdigest"]())
+}
+
+craft DriverOperationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft DriverOperationTests___package_digest(self) {
+    make digest := hashlib["sha256"]()
+    each path in sorted(self["package"]["rglob"]("*")) {
+        if path["is_file"]() {
+            make relative := path["relative_to"](self["package"])["as_posix"]()["encode"]("utf-8")
+            make data := path["read_bytes"]()
+            make _ := digest["update"](len(relative)["to_bytes"](4, "big"))
+            make _ := digest["update"](relative)
+            make _ := digest["update"](len(data)["to_bytes"](8, "big"))
+            make _ := digest["update"](data)
+        }
+    }
+    yield digest["hexdigest"]()
+}
+
+craft DriverOperationTests__test_trusted_plan_executes_and_commits_after_verification(self) {
+    make backend := FakeBackend()
+    make result := execute_driver_plan(self["plan"], self["backups"], CONFIRMATION_PHRASE, backend)
+    make _ := self["assertEqual"](result["status"], "committed")
+    make _ := self["assertTrue"](result["verification"]["passed"])
+    make _ := self["assertIn"](["apply", [str((self["package"] / "driver.inf")), self["device"]["instance_id"]]], backend["events"])
+    make _ := self["assertEqual"](backend["events"][(-1)][0], "journal")
+}
+
+craft DriverOperationTests__test_missing_confirmation_or_elevation_prevents_any_mutation(self) {
+    make backend := FakeBackend()
+    # py-with: self.assertRaises(DriverOperationError)
+    make _ := execute_driver_plan(self["plan"], self["backups"], "yes", backend)
+    make _ := self["assertFalse"](any("(name in {'backup', 'apply'} for name, _ in backend.events)"))
+    make denied := FakeBackend(false)
+    # py-with: self.assertRaises(DriverOperationError)
+    make _ := execute_driver_plan(self["plan"], self["backups"], CONFIRMATION_PHRASE, denied)
+    make _ := self["assertFalse"](any("(name in {'backup', 'apply'} for name, _ in denied.events)"))
+}
+
+craft DriverOperationTests__test_compatible_id_only_plan_is_not_executable(self) {
+    make compatible := dict(self["plan"])
+    # py-assign: compatible['compatibility_evidence'] = {'matched': True, 'match_type': 'compatible-id', 'matched_device_id': 'PCI\\\\VEN_1234', 'matched_inf_id': 'PCI\\\\VEN_1234'}
+    vary _tmp_assign := {"matched": true, "match_type": "compatible-id", "matched_device_id": "PCI\\\\VEN_1234", "matched_inf_id": "PCI\\\\VEN_1234"}
+    # py-import: from oplague.driver_operations import _canonical
+    # py-assign: compatible['plan_sha256'] = hashlib.sha256(_canonical({k: v for k, v in compatible.items() if k != 'plan_sha256'})).hexdigest()
+    change _tmp_assign := hashlib["sha256"](_canonical("{k: v for k, v in compatible.items() if k != 'plan_sha256'}"))["hexdigest"]()
+    # py-with: self.assertRaisesRegex(DriverOperationError, 'Hardware ID')
+    make _ := execute_driver_plan(compatible, self["backups"], CONFIRMATION_PHRASE, FakeBackend())
+}
+
+craft DriverOperationTests__test_changed_package_or_tampered_plan_is_rejected(self) {
+    make backend := FakeBackend()
+    make _ := (self["package"] / "driver.sys")["write_bytes"]("b'changed'")
+    # py-with: self.assertRaisesRegex(DriverOperationError, 'SHA-256')
+    make _ := execute_driver_plan(self["plan"], self["backups"], CONFIRMATION_PHRASE, backend)
+    make _ := self["assertFalse"](any("(name in {'backup', 'apply'} for name, _ in backend.events)"))
+    make tampered := dict(self["plan"])
+    # py-assign: tampered['target'] = {**tampered['target'], 'package_version': '99.0'}
+    vary _tmp_assign := {"package_version": "99.0"}
+    # py-with: self.assertRaisesRegex(DriverOperationError, 'digest')
+    make _ := execute_driver_plan(tampered, self["backups"], CONFIRMATION_PHRASE, FakeBackend())
+}
+
+craft DriverOperationTests__test_failed_post_apply_verification_rolls_back(self) {
+    make backend := FakeBackend("Error")
+    make result := execute_driver_plan(self["plan"], self["backups"], CONFIRMATION_PHRASE, backend)
+    make _ := self["assertEqual"](result["status"], "rolled_back")
+    make _ := self["assertTrue"](any("(name == 'rollback' for name, _ in backend.events)"))
+}
+
+craft DriverOperationTests__test_unsupported_device_class_is_rejected_before_mutation(self) {
+    make backend := FakeBackend()
+    # py-assign: backend.device['class'] = 'Net'
+    vary _tmp_assign := "Net"
+    # py-with: self.assertRaisesRegex(DriverOperationError, 'peripheral allow-list')
+    make _ := execute_device_action("disable", self["device"]["instance_id"], CONFIRMATION_PHRASE, backend)
+    make _ := self["assertFalse"](any("(name == 'device_action' for name, _ in backend.events)"))
+}
+
+craft DriverOperationTests__test_device_lifecycle_action_requires_confirmation_and_exact_target(self) {
+    make backend := FakeBackend()
+    make result := execute_device_action("restart", self["device"]["instance_id"], CONFIRMATION_PHRASE, backend)
+    make _ := self["assertEqual"](result["status"], "completed")
+    make _ := self["assertIn"](["device_action", ["restart", self["device"]["instance_id"]]], backend["events"])
+    # py-with: self.assertRaises(DriverOperationError)
+    make _ := execute_device_action("disable", "PCI\\OTHER", CONFIRMATION_PHRASE, backend)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

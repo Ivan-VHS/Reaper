@@ -1,0 +1,26 @@
+import "platform_federation.rpr" as platform
+
+make components := [
+    ["boot", "kernel", "dabi64.v1"],
+    ["memory", "kernel", "dabi64.v1"],
+    ["mora-shell", "desktop", "duck.ui.v1"]
+]
+make audit := platform["validate_component_registry"](components)
+assert(audit["status"] == true, "valid component ownership accepted")
+
+make targets := [
+    ["duck-x86_64", "duck", "x86_64", "dabi64.v1", "partial"],
+    ["duck-e2k", "duck", "e2k", "dabi64.e2k", "planned"]
+]
+make matrix := platform["evaluate_platform_targets"](targets)
+assert(size(matrix["partial"]) == 1, "partial target remains partial")
+assert(size(matrix["planned_or_unverified"]) == 1, "research target is not promoted")
+
+make audio_components := [
+    ["duck-audio-engine", "audio_dsp", "v1"]
+]
+make rejected := platform["validate_component_registry"](audio_components)
+assert(size(rejected["violations"]) == 1, "audio ownership is rejected outside VentuSample")
+
+make plan := platform["plan_subsystem_integration"](components, ["boot", "memory", "mora-shell"])
+assert(plan["execution"] == "plan_only", "integration planning does not touch kernel")

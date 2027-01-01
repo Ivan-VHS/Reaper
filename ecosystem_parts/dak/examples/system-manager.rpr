@@ -1,0 +1,201 @@
+# DuckOS unified Reaper system-manager conformance.
+# These are deterministic policy fixtures; no process, CPU, kernel or application is started.
+
+import "../kernel/system_manager.rpr" as manager
+
+make root_caps := [
+    "process.inspect", "process.spawn", "process.wait", "process.signal", "process.kill",
+    "app.launch", "kernel.inspect", "kernel.update", "processor.inspect",
+    "processor.core-control", "service.restart", "fs.read"
+]
+make root := [
+    1, 1, 0, 0, "init", 255, "running", 4096, 1048576, 0,
+    root_caps, [1], true, 0, 0
+]
+make launcher_caps := [
+    "process.inspect", "process.spawn", "process.wait", "process.signal", "process.kill",
+    "app.launch", "kernel.inspect", "kernel.update", "processor.inspect", "processor.core-control",
+    "service.restart", "fs.read"
+]
+make launcher := [
+    3, 1, 1, 1, "desktop-session", 180, "running", 8192, 8388608, 1,
+    launcher_caps, [31], false, 1, 0
+]
+make child := [
+    4, 1, 3, 1, "file-manager", 80, "ready", 2048, 1048576, 0,
+    ["fs.read"], [41], false, 2, 0
+]
+make invalid_child := [
+    5, 1, 3, 1, "rogue", 80, "ready", 2048, 1048576, 0,
+    ["kernel.shutdown"], [42], false, 2, 0
+]
+
+assert(manager["SYSTEM_MANAGER_SCHEMA"] == "duckos.system-manager.v1", "manager schema is versioned")
+assert(manager["process_record_valid"](root), "protected init record is valid")
+assert(manager["process_record_valid"](launcher), "ordinary session process is valid")
+assert(not manager["process_record_valid"]([1, 1, "bad"]), "malformed process records are rejected")
+assert(manager["process_transition_valid"]("running", "blocked"), "running process may block")
+assert(manager["process_transition"]([root], 1, 1, "stopping", 0)[0] == "ERR", "protected init cannot be transitioned by ordinary process controls")
+assert(not manager["process_transition_valid"]("exited", "running"), "terminal process cannot silently restart")
+
+make root_registration := manager["process_register"]([], root, [])
+assert(root_registration[0] == "OK", "only protected init may establish an empty process table")
+make launcher_registration := manager["process_register"](
+    root_registration[1], launcher, root_registration[2]
+)
+assert(launcher_registration[0] == "OK", "init can create a child within its authority")
+assert(manager["process_register"](
+    launcher_registration[1], invalid_child, launcher_registration[2]
+)[0] == "ERR", "child cannot amplify capabilities")
+make child_registration := manager["process_register"](
+    launcher_registration[1], child, launcher_registration[2]
+)
+assert(child_registration[0] == "OK", "authorized process registration succeeds")
+assert(not manager["process_registry_valid"]([root, root]), "duplicate PID cannot enter registry")
+make orphan := [9, 1, 99, 1, "orphan", 10, "ready", 1024, 65536, 0, [], [91], false, 2, 0]
+assert(not manager["process_registry_valid"]([root, orphan]), "orphan process without a registered parent is rejected")
+make parent_late := [2, 1, 3, 1, "parent-late", 10, "ready", 1024, 65536, 0, [], [92], false, 2, 0]
+make child_early := [3, 1, 2, 1, "child-early", 10, "ready", 1024, 65536, 0, [], [93], false, 2, 0]
+assert(not manager["process_registry_valid"]([root, child_early, parent_late]),
+    "process registry order must be parent-before-child to exclude cycles")
+assert(not manager["pid_generation_history_valid"]([[7, 1], [7, 2]]),
+    "duplicate PID entries in the generation ledger are rejected")
+assert(manager["process_find"](child_registration[1], 4, 1)[0] == "OK", "PID and generation resolve together")
+assert(manager["process_find"](child_registration[1], 4, 2)[0] == "ERR", "stale generation is rejected")
+assert(manager["process_inspect"](child_registration[1], 3, 1, 4, 1)[0] == "OK", "inspection requires process.inspect")
+assert(manager["process_usage_valid"](child, 12.5, 4096), "bounded CPU and memory usage is accepted")
+assert(not manager["process_usage_valid"](child, 101, 4096), "CPU usage over 100 percent is rejected")
+assert(not manager["process_usage_valid"](child, 10, 1048577), "memory above the process limit is rejected")
+
+make protected_signal := manager["process_signal_decision"](
+    child_registration[1], 3, 1, 1, 1, "kill", 1, 70, [4099]
+)
+assert(protected_signal[0] == "deny" and protected_signal[1] == "protected-process",
+    "PID 1 and protected processes cannot be signalled")
+make authorized_signal := manager["process_signal_decision"](
+    child_registration[1], 3, 1, 4, 1, "terminate", 2, 71, [4099]
+)
+assert(authorized_signal[0] == "dispatch-native-adapter-required",
+    "granted termination becomes a bounded DABI64 request")
+assert(authorized_signal[1][2] == manager["DABI64_PROCESS_SIGNAL"],
+    "signal envelope uses the registered process-signal operation")
+make denied_signal := manager["process_signal_decision"](
+    child_registration[1], 3, 1, 4, 1, "kill", 3, 72, [4098]
+)
+assert(denied_signal[0] == "deny", "ungranted DABI64 operation is denied")
+make wait_request := manager["process_wait_request"](
+    child_registration[1], 3, 1, 4, 1, 3, 73, [4098]
+)
+assert(wait_request[0] == "OK" and wait_request[1] == "dispatch-native-adapter-required",
+    "parent can request a capability-checked child wait")
+assert(manager["process_reap_decision"](child_registration[1], 3, 1, 4, 1) == "block-until-child-exits",
+    "live child cannot be reaped")
+
+make stopping := manager["process_transition"](child_registration[1], 4, 1, "stopping", 0)
+make exited := manager["process_transition"](stopping[1], 4, 1, "exited", 23)
+assert(exited[0] == "OK", "stopping process may enter terminal state")
+assert(manager["process_reap_decision"](exited[1], 3, 1, 4, 1) == ["collect-exit-status", 23],
+    "parent collects a child's terminal status")
+make reaped := manager["process_reap"](exited[1], 3, 1, 4, 1)
+assert(reaped[0] == "OK" and size(reaped[1]) == 2 and reaped[2] == 23,
+    "reaping removes only a completed child after status collection")
+make replay_pid := manager["process_register"](reaped[1], child, child_registration[2])
+assert(replay_pid[0] == "ERR", "reaped PID generation cannot be replayed")
+make reused_pid := [4, 2, 3, 1, "file-manager-next", 80, "ready", 2048, 1048576, 0,
+    ["fs.read"], [43], false, 4, 0]
+make next_generation := manager["process_register"](reaped[1], reused_pid, child_registration[2])
+assert(next_generation[0] == "OK", "PID reuse requires a strictly newer generation")
+
+make thread := [91, 3, 60, 0, 32768, "ready", [0], 1]
+assert(manager["thread_descriptor_admission"](thread, 1)[0] == "admit-policy-only",
+    "thread metadata is checked by the existing processor policy")
+assert(manager["thread_transition_admission"]("running", "blocked") == "admit-policy-only",
+    "thread state transitions compose with processor policy")
+assert(manager["thread_transition_admission"]("zombie", "running") == "deny-invalid-thread-transition",
+    "zombie thread cannot be resumed")
+make selected_tid := manager["scheduler_pick"]([thread], 0, 0)
+assert(selected_tid == 91, "CPU scheduler selects an eligible thread")
+make core := [0, 0, 0, 0, "performance", "draining", 0, [], "core-r1", 1]
+assert(manager["core_offline_admission"](core, 0, 0, 0, 0, 0) == "admit-offline",
+    "CPU offlining is admitted only after every quiescence gate passes")
+assert(manager["core_offline_admission"](core, 0, 1, 0, 0, 0) == "defer-until-core-is-quiescent",
+    "active interrupts prevent CPU offlining")
+
+assert(manager["kernel_operation_decision"]("kernel.inspect", launcher, false, false)[0] == "admit-read-only",
+    "kernel inspection is capability gated")
+assert(manager["kernel_operation_decision"]("kernel.update.stage", launcher, false, true)[0] == "defer",
+    "kernel update waits for a safe point")
+assert(manager["kernel_operation_decision"]("kernel.update.stage", launcher, true, true)[0] == "dispatch-native-signed-update-adapter-required",
+    "signed kernel update still requires a native adapter")
+assert(manager["kernel_operation_decision"]("kernel.load-arbitrary-module", launcher, true, true)[0] == "deny",
+    "unknown privileged kernel operation is denied")
+
+make digest := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make manifest := [
+    21, 1, "Mora Files", "1.0.0", "/system/apps/mora-files.elf", digest,
+    "x86_64", 1, ["fs.read"], 4194304, 16384, 64, true
+]
+make evidence := ["verified", "dak-signature-verifier-v1", digest, 21, 1]
+make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+make elf_header := [ident, 2, 62, 1, 4194304, 64, 56, 2, 12288, 64]
+make segments := [
+    [1, 5, 4096, 4194304, 512, 4096, 4096],
+    [1, 6, 8192, 4198400, 256, 4096, 4096]
+]
+make user_base := 65536
+make user_limit := 1073741824
+make exec_context := [
+    21, 1, 3, 1, 4194304, 805306368, 16384, user_base, user_limit,
+    64, 2, "rw", "created", ["process.exec", "fs.read"]
+]
+assert(manager["application_manifest_valid"](manifest), "well-formed ELF application manifest is accepted")
+assert(manager["signature_evidence_valid"](manifest, evidence), "trusted signature evidence must bind to app identity and digest")
+assert(not manager["signature_evidence_valid"](manifest, ["verified", "fake", digest, 22, 1]),
+    "signature evidence for another application is rejected")
+assert(not manager["application_manifest_valid"]([
+    22, 1, "Traversal", "1.0", "/system/apps/../../etc/passwd", digest,
+    "x86_64", 1, [], 4194304, 16384, 0, true
+]), "path traversal is rejected before application launch")
+make launch := manager["application_launch_decision"](
+    manifest, evidence, launcher, child_registration[1], child_registration[2],
+    elf_header, segments, 16777216, user_base, user_limit, exec_context,
+    4096, 4096, 1048576, 4096, 64, 90, 1,
+    [manager["DABI64_PROCESS_SPAWN"]]
+)
+assert(launch[0] == "dispatch-native-adapter-required",
+    "signed static ELF and valid user context produce a DABI64 launch request")
+assert(launch[1][2] == manager["DABI64_PROCESS_SPAWN"],
+    "application launch is bound to the process-spawn syscall")
+make stale_exec_context := [
+    4, 1, 3, 1, 4194304, 805306368, 16384, user_base, user_limit,
+    64, 2, "rw", "created", ["process.exec"]
+]
+make stale_launch := manager["application_launch_decision"](
+    manifest, evidence, launcher, reaped[1], child_registration[2],
+    elf_header, segments, 16777216, user_base, user_limit, stale_exec_context,
+    4096, 4096, 1048576, 4096, 64, 91, 2,
+    [manager["DABI64_PROCESS_SPAWN"]]
+)
+assert(stale_launch[0] == "deny" and stale_launch[1] == "stale-or-invalid-new-process-generation",
+    "application loader cannot resurrect a reaped PID with an old generation")
+
+make service := ["mora-shell", 0, 0, true, 0, 3, 10, 1000, "failed", ["dbus"], "unhealthy"]
+assert(manager["service_descriptor_valid"](service), "service supervisor descriptor is valid")
+assert(manager["service_restart_decision"](service, 20, ["dbus"], ["service.restart"]) == "admit-policy-only",
+    "service restart requires a grant, healthy dependencies and expired backoff")
+make restarted := manager["service_restart_stage"](service, 20, ["dbus"], ["service.restart"])
+assert(restarted[0] == "OK" and restarted[1][4] == 1 and restarted[1][8] == "starting",
+    "restart stage increments bounded retry state")
+assert(manager["service_restart_decision"](service, 20, [], ["service.restart"]) == "defer-dependency-unhealthy",
+    "service restart is blocked while dependencies are unhealthy")
+
+make audit := manager["audit_append"]([], [1, 1, 3, 1, "process.spawn", "admitted", 21])
+assert(audit[0] == "OK", "audit journal accepts the first monotonic event")
+assert(manager["audit_append"](audit[1], [3, 2, 3, 1, "process.kill", "denied", 1])[0] == "ERR",
+    "audit journal rejects sequence gaps")
+assert(size(manager["manager_capability_surfaces"]()) > 0,
+    "manager publishes explicit capability surfaces")
+assert(size(manager["maturity_boundary"]()) >= 7,
+    "manager reports the boundary between policy and privileged native effects")
+
+emit "DUCKOS_REAPER_SYSTEM_MANAGER_V1:PASS"

@@ -1,0 +1,37 @@
+# LoLo — consent-aware local communication workspace.
+import "../shells/core.rpr" as core
+
+export craft app_id() { yield "lolo" }
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "inbox" or page == "contacts" or page == "conversations" or page == "composer" or page == "drafts" or page == "outbox" or page == "attachments" or page == "privacy" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "privacy" { yield "lolo.privacy.read" }
+    when page == "outbox" { yield "lolo.outbox.read" }
+    yield "lolo.workspace.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "contacts" { yield action == "list" or action == "inspect" or action == "create-local" or action == "edit-local" }
+    when page == "conversations" or page == "inbox" { yield action == "list" or action == "inspect" or action == "search-local" or action == "archive" }
+    when page == "composer" or page == "drafts" { yield action == "create-draft" or action == "edit-draft" or action == "save-draft" or action == "discard-preview" }
+    when page == "outbox" { yield action == "list" or action == "inspect" or action == "preview-enqueue" or action == "enqueue-draft" or action == "cancel-local" }
+    when page == "attachments" { yield action == "list" or action == "inspect-metadata" or action == "preview-export" }
+    when page == "privacy" { yield action == "inspect" or action == "preview-policy" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    vary effect := "read"
+    when action == "create-local" or action == "edit-local" or action == "edit-draft" or action == "save-draft" or action == "enqueue-draft" or action == "cancel-local" or action == "archive" or action == "save-preferences" { change effect := "write" }
+    when action == "create-draft" or action == "preview-enqueue" or action == "discard-preview" or action == "preview-export" or action == "preview-policy" { change effect := "plan" }
+    yield core["authorize_action"](effect, "application", capability_granted, confirmed)
+}
+
+export craft automatic_send_allowed() { yield false }

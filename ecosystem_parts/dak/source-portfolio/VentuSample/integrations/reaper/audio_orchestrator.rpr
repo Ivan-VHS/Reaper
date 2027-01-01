@@ -1,0 +1,26 @@
+# Reaper orchestration for VentuSample's deterministic offline audio engine.
+# The specialized C++20 DSP engine owns synthesis, signal processing and render.
+# This module validates plans and dispatches bounded host requests; it runs no DSP.
+import "audio_shell.rpr" as audio
+
+export craft audio_profile_admission(profile) {
+    when not audio["audio_profile_valid"](profile) { yield "deny-invalid-audio-profile" }
+    yield "admit-audio-profile-contract"
+}
+
+export craft offline_render_request(job, profile, local_destination, user_approved) {
+    when audio_profile_admission(profile) != "admit-audio-profile-contract" { yield "deny-invalid-audio-profile" }
+    yield audio["render_admission"](job, local_destination, user_approved)
+}
+
+export craft callback_policy(callback_profile) {
+    yield audio["audio_callback_admission"](callback_profile)
+}
+
+export craft render_pipeline_plan(job, profile, local_destination, user_approved) {
+    make profile_result := audio_profile_admission(profile)
+    when profile_result != "admit-audio-profile-contract" { yield [profile_result, []] }
+    make render_result := audio["render_admission"](job, local_destination, user_approved)
+    when render_result != "dispatch-offline-render-worker" { yield [render_result, []] }
+    yield ["dispatch-native-dsp-engine", ["validate", "freeze-inputs", "render-offline", "verify-golden-output", "package-local"]]
+}

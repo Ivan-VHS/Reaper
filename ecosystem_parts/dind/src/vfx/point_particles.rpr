@@ -1,0 +1,32 @@
+# Deterministic 2D point-particle kinematics under constant acceleration.
+# Coordinates use authored scene units; elapsed time and lifetime use seconds.
+# This is not a particle renderer or a fluid/cloth/rigid-body solver.
+import "../core/contracts.rpr" as core
+
+export craft dind_point_particle_new(identifier, x, y, velocity_x, velocity_y, gravity_y, lifetime_seconds) {
+    yield [identifier, x, y, velocity_x, velocity_y, gravity_y, lifetime_seconds]
+}
+
+export craft dind_point_particle_valid(particle) {
+    when kind(particle) != "list" or size(particle) != 7 { yield false }
+    when not core["dind_identifier"](particle[0], 96) { yield false }
+    when not core["dind_number"](particle[1], -1000000000, 1000000000) { yield false }
+    when not core["dind_number"](particle[2], -1000000000, 1000000000) { yield false }
+    when not core["dind_number"](particle[3], -1000000000, 1000000000) { yield false }
+    when not core["dind_number"](particle[4], -1000000000, 1000000000) { yield false }
+    when not core["dind_number"](particle[5], -1000000000, 1000000000) { yield false }
+    yield core["dind_number"](particle[6], 0.000001, 86400)
+}
+
+export craft dind_point_particle_position(particle, elapsed_seconds) {
+    when not dind_point_particle_valid(particle) or not core["dind_number"](elapsed_seconds, 0, 86400) { yield ["ERR", "DIND-VFX-001", "particle or sample time is invalid"] }
+    when elapsed_seconds > particle[6] { yield ["ERR", "DIND-VFX-002", "sample time exceeds particle lifetime"] }
+    make x := particle[1] + particle[3] * elapsed_seconds
+    make y := particle[2] + particle[4] * elapsed_seconds + 0.5 * particle[5] * elapsed_seconds * elapsed_seconds
+    yield ["OK", [x, y]]
+}
+
+export craft dind_point_particle_alive(particle, elapsed_seconds) {
+    when not dind_point_particle_valid(particle) or not core["dind_number"](elapsed_seconds, 0, 86400) { yield false }
+    yield elapsed_seconds < particle[6]
+}

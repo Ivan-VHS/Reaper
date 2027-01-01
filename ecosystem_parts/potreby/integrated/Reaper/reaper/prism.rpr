@@ -1,0 +1,602 @@
+# Converted from Python: integrated/Reaper/reaper/prism.py
+# Target language: Reaper (.rpr)
+
+# Bounded dual-anchor Prism execution for the Reaper reference runtime.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+make MAX_PRISM_STEPS := 256
+make MAX_PRISM_DEPTH := 64
+make _IDENTIFIER := re["compile"]("^[A-Za-z_][A-Za-z0-9_]*$")
+make _DEFAULT_INVARIANTS := ["non_destructive", "deterministic_order", "traceable_steps"]
+make _SUPPORTED_INVARIANTS := frozenset([_DEFAULT_INVARIANTS, "preserve_type", "preserve_map_keys"])
+make _META_CAPABILITIES := frozenset(["score", "format"])
+# class PrismContractError(ValueError)
+# A Prism descriptor or value violates the v1 contract.
+# class PrismExecutionError(ValueError)
+# A Prism capability failed while the configured policy required failure.
+# class OsnovaAnchor
+# py-ann: invariants: tuple[str, ...]
+# py-ann: max_steps: int
+# py-ann: checkpoint: str
+# py-ann: on_error: str
+# class VtorayaAnchor
+# py-ann: capabilities: tuple[tuple[str, Any], ...]
+# class Prism
+# py-ann: name: str
+# py-ann: osnova: OsnovaAnchor
+# py-ann: vtoraya: VtorayaAnchor
+# py-ann: facets: tuple[str, ...]
+# class PrismRuntime
+# Coordinates Reaper callbacks under an explicit Osnova/Vtoraya pair.
+craft PrismRuntime____init__(self, invoke, require_callable, max_steps, max_collection_items, max_text_length) {
+    # py-assign: self._invoke = invoke
+    vary _tmp_assign := invoke
+    # py-assign: self._require_callable = require_callable
+    change _tmp_assign := require_callable
+    # py-assign: self._max_steps = min(max_steps, MAX_PRISM_STEPS)
+    change _tmp_assign := min(max_steps, MAX_PRISM_STEPS)
+    # py-assign: self._max_collection_items = max_collection_items
+    change _tmp_assign := max_collection_items
+    # py-assign: self._max_text_length = max_text_length
+    change _tmp_assign := max_text_length
+}
+
+craft PrismRuntime__osnova(self, configuration) {
+    make config := self["_mapping"](configuration, "osnova configuration", true)
+    make _ := self["_reject_unknown"](config, ["invariants", "max_steps", "checkpoint", "on_error"], "osnova")
+    make invariants_value := config["get"]("invariants", list(_DEFAULT_INVARIANTS))
+    make invariants := self["_string_sequence"](invariants_value, "osnova invariants")
+    if (len(invariants) != len(set(invariants))) {
+        # py-stmt: raise PrismContractError('osnova invariants must not contain duplicates')
+    }
+    make unknown := "[name for name in invariants if name not in _SUPPORTED_INVARIANTS]"
+    if unknown {
+        # py-stmt: raise PrismContractError('unsupported osnova invariant: ' + ', '.join(unknown))
+    }
+    make required := ["non_destructive", "deterministic_order"]
+    make missing := sorted((required - set(invariants)))
+    if missing {
+        # py-stmt: raise PrismContractError('osnova must include mandatory invariant(s): ' + ', '.join(missing))
+    }
+    make max_steps := config["get"]("max_steps", self["_max_steps"])
+    if (isinstance(max_steps, bool) or (not isinstance(max_steps, int))) {
+        # py-stmt: raise PrismContractError('osnova max_steps must be a whole number')
+    }
+    if ((max_steps < 1) or (max_steps > self["_max_steps"])) {
+        # py-stmt: raise PrismContractError('osnova max_steps must be between 1 and ' + str(self._max_steps))
+    }
+    make checkpoint := config["get"]("checkpoint", "before_apply")
+    if (checkpoint != "before_apply") {
+        # py-stmt: raise PrismContractError("osnova checkpoint currently supports only 'before_apply'")
+    }
+    make on_error := config["get"]("on_error", "rollback")
+    if ((not isinstance(on_error, str)) or (not (on_error in ["rollback", "raise"]))) {
+        # py-stmt: raise PrismContractError("osnova on_error must be 'rollback' or 'raise'")
+    }
+    yield OsnovaAnchor(tuple(invariants), max_steps, checkpoint, on_error)
+}
+
+craft PrismRuntime__vtoraya(self, capabilities) {
+    if (not isinstance(capabilities, dict)) {
+        # py-stmt: raise PrismContractError('vtoraya expects a map of named Reaper functions')
+    }
+    if (len(capabilities) > self["_max_collection_items"]) {
+        # py-stmt: raise PrismContractError('vtoraya capability limit exceeded')
+    }
+    if (not capabilities) {
+        # py-stmt: raise PrismContractError('vtoraya must provide at least one capability')
+    }
+    make normalized := []
+    each _item in capabilities["items"]() {
+        if (not self["_valid_identifier"](name)) {
+            # py-stmt: raise PrismContractError('vtoraya capability names must be Reaper identifiers')
+        }
+        make _ := self["_require_callable"](function)
+        make _ := normalized["append"]([name, function])
+    }
+    yield VtorayaAnchor(tuple(normalized))
+}
+
+craft PrismRuntime__prism(self, name, osnova, vtoraya, facets) {
+    if (not self["_valid_identifier"](name)) {
+        # py-stmt: raise PrismContractError('prism name must be a Reaper identifier')
+    }
+    if (not isinstance(osnova, OsnovaAnchor)) {
+        # py-stmt: raise PrismContractError('prism requires an explicit osnova(...) anchor')
+    }
+    if (not isinstance(vtoraya, VtorayaAnchor)) {
+        # py-stmt: raise PrismContractError('prism requires an explicit vtoraya(...) anchor')
+    }
+    make available := dict(vtoraya["capabilities"])
+    if (facets == nothing) {
+        vary selected := "[key for key in available if key not in _META_CAPABILITIES]"
+    } else {
+        vary selected := self["_string_sequence"](facets, "prism facets")
+    }
+    if (len(selected) != len(set(selected))) {
+        # py-stmt: raise PrismContractError('prism facets must not contain duplicates')
+    }
+    make missing := "[key for key in selected if key not in available]"
+    if missing {
+        # py-stmt: raise PrismContractError('unknown vtoraya facet: ' + ', '.join(missing))
+    }
+    if (len(selected) > osnova["max_steps"]) {
+        # py-stmt: raise PrismContractError('prism facet count exceeds osnova max_steps')
+    }
+    yield Prism(name, osnova, vtoraya, tuple(selected))
+}
+
+craft PrismRuntime__bind_secondary(self, prism, name, function) {
+    make current := self["_require_prism"](prism)
+    if (not self["_valid_identifier"](name)) {
+        # py-stmt: raise PrismContractError('secondary capability name must be a Reaper identifier')
+    }
+    make _ := self["_require_callable"](function)
+    make capabilities := dict(current["vtoraya"]["capabilities"])
+    if (name in capabilities) {
+        # py-stmt: raise PrismContractError('vtoraya capability already exists: ' + name)
+    }
+    # py-assign: capabilities[name] = function
+    vary _tmp_assign := function
+    vary facets := current["facets"]
+    if (not (name in _META_CAPABILITIES)) {
+        change facets := [facets, name]
+    }
+    if (len(facets) > current["osnova"]["max_steps"]) {
+        # py-stmt: raise PrismContractError('binding would exceed osnova max_steps')
+    }
+    yield Prism(current["name"], current["osnova"], VtorayaAnchor(tuple(capabilities["items"]())), tuple(facets))
+}
+
+craft PrismRuntime__saturate(self, target, prism) {
+    make current_prism := self["_require_prism"](prism)
+    make baseline := self["_snapshot"](target)
+    vary current := self["_snapshot"](target)
+    make ledger := []
+    make capabilities := dict(current_prism["vtoraya"]["capabilities"])
+    each _item in enumerate(current_prism["facets"]) {
+        make before_step := self["_snapshot"](current)
+        # py-try
+        make candidate := self["_snapshot"](self["_invoke"](capabilities[name], [self["_snapshot"](before_step)]))
+        make _ := self["_verify_invariants"](current_prism["osnova"], baseline, candidate)
+        # py-except Exception
+        if self["_is_execution_limit"](error) {
+            # py-stmt: raise
+        }
+        make _ := ledger["append"]({"index": index, "capability": name, "source": "vtoraya", "status": "failed", "error": str(error)})
+        if (current_prism["osnova"]["on_error"] == "raise") {
+            # py-stmt: raise PrismExecutionError("prism '" + current_prism.name + "' failed at capability '" + name + "': " + str(error)) from error
+        }
+        yield {"kind": "saturated_view", "version": 1, "prism": current_prism["name"], "status": "rolled_back", "value": self["_snapshot"](baseline), "baseline": self["_snapshot"](baseline), "completed_steps": (len(ledger) - 1), "failed_capability": name, "error": str(error), "ledger": ledger}
+        change current := candidate
+        make _ := ledger["append"]({"index": index, "capability": name, "source": "vtoraya", "status": "applied"})
+    }
+    yield {"kind": "saturated_view", "version": 1, "prism": current_prism["name"], "status": "sealed", "value": current, "baseline": baseline, "completed_steps": len(ledger), "failed_capability": nothing, "error": nothing, "ledger": ledger}
+}
+
+craft PrismRuntime__project_slice(self, target, selector, prism) {
+    make current_prism := self["_require_prism"](prism)
+    # py-assign: raw_slice, normalized_selector = self._extract_slice(target, selector)
+    vary _tmp_assign := self["_extract_slice"](target, selector)
+    make raw_slice := _tmp_assign[0]
+    make normalized_selector := _tmp_assign[1]
+    make result := self["saturate"](raw_slice, current_prism)
+    yield {"kind": "projected_slice", "version": 1, "prism": current_prism["name"], "source_kind": self["_kind"](target), "selector": normalized_selector, "lineage": {"source_kind": self["_kind"](target), "selector": self["_snapshot"](normalized_selector)}, "status": result["status"], "baseline": self["_snapshot"](result["baseline"]), "value": self["_snapshot"](result["value"]), "completed_steps": result["completed_steps"], "failed_capability": result["failed_capability"], "error": result["error"], "ledger": self["_snapshot"](result["ledger"])}
+}
+
+craft PrismRuntime__refract(self, target, prism, facets) {
+    make current_prism := self["_require_prism"](prism)
+    make selected := pick((facets == nothing), current_prism["facets"], self["_string_sequence"](facets, "refract facets"))
+    if (len(selected) != len(set(selected))) {
+        # py-stmt: raise PrismContractError('refract facets must not contain duplicates')
+    }
+    make capabilities := dict(current_prism["vtoraya"]["capabilities"])
+    make missing := "[name for name in selected if name not in capabilities]"
+    if missing {
+        # py-stmt: raise PrismContractError('unknown vtoraya facet: ' + ', '.join(missing))
+    }
+    if (len(selected) > current_prism["osnova"]["max_steps"]) {
+        # py-stmt: raise PrismContractError('refract facet count exceeds osnova max_steps')
+    }
+    make baseline := self["_snapshot"](target)
+    make beams := []
+    each name in selected {
+        make view := self["_snapshot"](self["_invoke"](capabilities[name], [self["_snapshot"](baseline)]))
+        make _ := beams["append"]({"facet": name, "source": "vtoraya", "view": view})
+    }
+    yield {"kind": "refracted_view", "version": 1, "prism": current_prism["name"], "baseline": baseline, "beams": beams}
+}
+
+craft PrismRuntime__synthesize(self, fragments, prism) {
+    make current_prism := self["_require_prism"](prism)
+    if (not isinstance(fragments, [list, tuple])) {
+        # py-stmt: raise PrismContractError('synthesize expects a list of fragments')
+    }
+    if (len(fragments) > current_prism["osnova"]["max_steps"]) {
+        # py-stmt: raise PrismContractError('synthesize fragment count exceeds osnova max_steps')
+    }
+    vary ranked := self["_snapshot"](list(fragments))
+    make capabilities := dict(current_prism["vtoraya"]["capabilities"])
+    make scorer := capabilities["get"]("score")
+    make formatter := capabilities["get"]("format")
+    if (scorer != nothing) {
+        make scored := []
+        each _item in enumerate(ranked) {
+            make score := self["_invoke"](scorer, [self["_snapshot"](fragment)])
+            if (isinstance(score, bool) or (not isinstance(score, [int, float]))) {
+                # py-stmt: raise PrismContractError('vtoraya score capability must return a number')
+            }
+            if (not math["isfinite"](float(score))) {
+                # py-stmt: raise PrismContractError('vtoraya score capability returned a non-finite score')
+            }
+            make _ := scored["append"]([float(score), index, fragment])
+        }
+        make _ := scored["sort"]("lambda item: (-item[0], item[1])")
+        change ranked := "[item[2] for item in scored]"
+    }
+    make value := pick((formatter != nothing), self["_snapshot"](self["_invoke"](formatter, [self["_snapshot"](ranked)])), {"prism": current_prism["name"], "count": len(ranked), "fragments": ranked})
+    yield {"kind": "synthesis", "version": 1, "prism": current_prism["name"], "ranked": (scorer != nothing), "value": value, "fragments": ranked}
+}
+
+craft PrismRuntime__guard_step(self, step, state, prism, fallback) {
+    make current_prism := self["_require_prism"](prism)
+    make capabilities := dict(current_prism["vtoraya"]["capabilities"])
+    # py-assign: step_name, function = self._resolve_step(step, capabilities)
+    vary _tmp_assign := self["_resolve_step"](step, capabilities)
+    make step_name := _tmp_assign[0]
+    make function := _tmp_assign[1]
+    # py-assign: fallback_name, fallback_function = self._resolve_step(fallback, capabilities) if fallback is not None else (None, None)
+    change _tmp_assign := pick((fallback != nothing), self["_resolve_step"](fallback, capabilities), [nothing, nothing])
+    make fallback_name := _tmp_assign[0]
+    make fallback_function := _tmp_assign[1]
+    make baseline := self["_snapshot"](state)
+    # py-try
+    vary value := self["_snapshot"](self["_invoke"](function, [self["_snapshot"](baseline)]))
+    make _ := self["_verify_invariants"](current_prism["osnova"], baseline, value)
+    vary status := "applied"
+    vary source := pick((step_name != nothing), "vtoraya", "inline")
+    vary error_text := nothing
+    # py-except Exception
+    if self["_is_execution_limit"](error) {
+        # py-stmt: raise
+    }
+    if (fallback_function != nothing) {
+        # py-try
+        change value := self["_snapshot"](self["_invoke"](fallback_function, [self["_snapshot"](baseline)]))
+        make _ := self["_verify_invariants"](current_prism["osnova"], baseline, value)
+        change status := "fallback"
+        change source := "vtoraya"
+        change error_text := str(error)
+        # py-except Exception
+        if self["_is_execution_limit"](fallback_error) {
+            # py-stmt: raise
+        }
+        yield self["_guard_failure"](current_prism, baseline, step_name, fallback_name, error, fallback_error)
+    } else {
+        yield self["_guard_failure"](current_prism, baseline, step_name, fallback_name, error, nothing)
+    }
+    yield {"kind": "guarded_step", "version": 1, "prism": current_prism["name"], "status": status, "source": source, "step": (step_name or "inline"), "fallback": fallback_name, "value": value, "baseline": baseline, "error": error_text, "ledger": [{"index": 0, "capability": (step_name or "inline"), "source": source, "status": status}]}
+}
+
+craft PrismRuntime__weave_functions(self, primary, secondary) {
+    if ((not isinstance(primary, dict)) or (not isinstance(secondary, dict))) {
+        # py-stmt: raise PrismContractError('weave_functions expects two maps of named Reaper functions')
+    }
+    if ((len(primary) + len(secondary)) > self["_max_collection_items"]) {
+        # py-stmt: raise PrismContractError('woven capability count exceeds interpreter limits')
+    }
+    make merged := {}
+    each _item in [primary["items"](), secondary["items"]()] {
+        if (name in merged) {
+            # py-stmt: raise PrismContractError('weave_functions capability collision: ' + str(name))
+        }
+        # py-assign: merged[name] = function
+        vary _tmp_assign := function
+    }
+    yield self["vtoraya"](merged)
+}
+
+craft PrismRuntime__compose_prisms(self, left, right) {
+    make first := self["_require_prism"](left)
+    make second := self["_require_prism"](right)
+    vary first_invariants := first["osnova"]["invariants"]
+    each invariant in second["osnova"]["invariants"] {
+        if (not (invariant in first_invariants)) {
+            change first_invariants := [first_invariants, invariant]
+        }
+    }
+    if (first["osnova"]["on_error"] != second["osnova"]["on_error"]) {
+        # py-stmt: raise PrismContractError('compose_prisms requires matching osnova on_error policies')
+    }
+    make capabilities := dict(first["vtoraya"]["capabilities"])
+    each _item in second["vtoraya"]["capabilities"] {
+        if ((name in capabilities) and (capabilities[name] != function)) {
+            # py-stmt: raise PrismContractError('compose_prisms capability collision: ' + name)
+        }
+        # py-assign: capabilities[name] = function
+        vary _tmp_assign := function
+    }
+    make facets := tuple(dict["fromkeys"]([first["facets"], second["facets"]]))
+    make max_steps := min(first["osnova"]["max_steps"], second["osnova"]["max_steps"])
+    if (len(facets) > max_steps) {
+        # py-stmt: raise PrismContractError('composed facets exceed the combined osnova step limit')
+    }
+    make name := ((first["name"] + "_") + second["name"])
+    if (not self["_valid_identifier"](name)) {
+        # py-stmt: raise PrismContractError('composed prism name is too long or invalid')
+    }
+    yield Prism(name, OsnovaAnchor(tuple(first_invariants), max_steps, "before_apply", first["osnova"]["on_error"]), VtorayaAnchor(tuple(capabilities["items"]())), facets)
+}
+
+craft PrismRuntime__inspect_saturation(self, view) {
+    make _ := self["_require_view"](view)
+    if (not (view["get"]("kind") in ["saturated_view", "projected_slice", "guarded_step"])) {
+        # py-stmt: raise PrismContractError('expected a saturation, projected-slice or guarded-step result')
+    }
+    make ledger := view["get"]("ledger")
+    if (not isinstance(ledger, list)) {
+        # py-stmt: raise PrismContractError('saturated view ledger must be a list')
+    }
+    yield {"prism": view["get"]("prism"), "status": view["get"]("status"), "completed_steps": view["get"]("completed_steps", 0), "failed_capability": view["get"]("failed_capability"), "capabilities": "[entry.get('capability') for entry in ledger]", "ledger": self["_snapshot"](ledger), "error": view["get"]("error")}
+}
+
+craft PrismRuntime__diff_against_osnova(self, view) {
+    make _ := self["_require_view"](view)
+    make baseline := self["_snapshot"](view["baseline"])
+    make current := self["_snapshot"](view["value"])
+    yield {"prism": view["get"]("prism"), "changed": (baseline != current), "baseline_kind": self["_kind"](baseline), "value_kind": self["_kind"](current), "baseline": baseline, "value": current}
+}
+
+craft PrismRuntime__rollback_to_osnova(self, view) {
+    make _ := self["_require_view"](view)
+    make baseline := self["_snapshot"](view["baseline"])
+    make result := dict(view)
+    # py-assign: result['value'] = self._snapshot(baseline)
+    vary _tmp_assign := self["_snapshot"](baseline)
+    # py-assign: result['status'] = 'rolled_back'
+    change _tmp_assign := "rolled_back"
+    # py-assign: result['rollback_reason'] = 'explicit_rollback_to_osnova'
+    change _tmp_assign := "explicit_rollback_to_osnova"
+    # py-assign: result['completed_steps'] = 0
+    change _tmp_assign := 0
+    yield result
+}
+
+craft PrismRuntime___guard_failure(self, prism, baseline, step_name, fallback_name, error, fallback_error) {
+    vary detail := str(error)
+    if (fallback_error != nothing) {
+        change detail := (detail + ("; fallback failed: " + str(fallback_error)))
+    }
+    if (prism["osnova"]["on_error"] == "raise") {
+        # py-stmt: raise PrismExecutionError("guard_step in prism '" + prism.name + "' failed: " + detail) from fallback_error or error
+    }
+    yield {"kind": "guarded_step", "version": 1, "prism": prism["name"], "status": "rolled_back", "source": "osnova", "step": (step_name or "inline"), "fallback": fallback_name, "value": self["_snapshot"](baseline), "baseline": self["_snapshot"](baseline), "error": detail, "ledger": [{"index": 0, "capability": (step_name or "inline"), "source": "vtoraya", "status": "failed", "error": detail}]}
+}
+
+craft PrismRuntime___resolve_step(self, step, capabilities) {
+    if isinstance(step, str) {
+        if (not (step in capabilities)) {
+            # py-stmt: raise PrismContractError('unknown vtoraya capability: ' + step)
+        }
+        yield [step, capabilities[step]]
+    }
+    make _ := self["_require_callable"](step)
+    yield [nothing, step]
+}
+
+craft PrismRuntime___verify_invariants(self, osnova, baseline, candidate) {
+    make invariants := set(osnova["invariants"])
+    if (("preserve_type" in invariants) and (self["_kind"](baseline) != self["_kind"](candidate))) {
+        # py-stmt: raise PrismContractError('osnova preserve_type invariant was violated')
+    }
+    if (("preserve_map_keys" in invariants) and isinstance(baseline, dict)) {
+        if ((not isinstance(candidate, dict)) or (not set(baseline)["issubset"](candidate))) {
+            # py-stmt: raise PrismContractError('osnova preserve_map_keys invariant was violated')
+        }
+    }
+}
+
+craft PrismRuntime___extract_slice(self, entity, selector) {
+    if isinstance(entity, dict) {
+        if isinstance(selector, [list, tuple]) {
+            vary keys := self["_string_sequence"](selector, "project_slice keys")
+        } else {
+            if isinstance(selector, dict) {
+                make _ := self["_reject_unknown"](selector, ["keys"], "project_slice selector")
+                vary keys := self["_string_sequence"](selector["get"]("keys"), "project_slice keys")
+            } else {
+                # py-stmt: raise PrismContractError('map project_slice selector must be a list of keys')
+            }
+        }
+        if (not keys) {
+            # py-stmt: raise PrismContractError('project_slice requires at least one map key')
+        }
+        if (len(keys) != len(set(keys))) {
+            # py-stmt: raise PrismContractError('project_slice keys must not contain duplicates')
+        }
+        make missing := "[key for key in keys if key not in entity]"
+        if missing {
+            # py-stmt: raise PrismContractError('project_slice map key not found: ' + ', '.join(missing))
+        }
+        vary selected := "{key: self._snapshot(entity[key]) for key in keys}"
+        yield [selected, {"keys": list(keys)}]
+    }
+    if isinstance(entity, [list, tuple, str]) {
+        make selector_map := self["_mapping"](selector, "sequence project_slice selector")
+        make _ := self["_reject_unknown"](selector_map, ["start", "stop"], "project_slice selector")
+        make total := len(entity)
+        if (total > self["_max_collection_items"]) {
+            # py-stmt: raise PrismContractError('project_slice source exceeds interpreter collection limit')
+        }
+        make start := selector_map["get"]("start", 0)
+        make stop := selector_map["get"]("stop", total)
+        if (isinstance(start, bool) or (not isinstance(start, int)) or isinstance(stop, bool) or (not isinstance(stop, int))) {
+            # py-stmt: raise PrismContractError('project_slice start and stop must be whole numbers')
+        }
+        if ((start < 0) or (stop < start) or (stop > total)) {
+            # py-stmt: raise PrismContractError('project_slice range must satisfy 0 <= start <= stop <= size')
+        }
+        vary selected := entity[slice_range(start, stop)]
+        yield [self["_snapshot"](selected), {"start": start, "stop": stop}]
+    }
+    # py-stmt: raise PrismContractError('project_slice supports only maps, lists, tuples and text values')
+}
+
+craft PrismRuntime___snapshot(self, value) {
+    make budget := [self["_max_collection_items"]]
+    yield self["_clone_value"](value, set(), 0, budget)
+}
+
+craft PrismRuntime___clone_value(self, value, active, depth, budget) {
+    if (depth > MAX_PRISM_DEPTH) {
+        # py-stmt: raise PrismContractError('Prism value nesting limit exceeded')
+    }
+    # py-aug: budget[0] -= 1
+    if (budget[0] < 0) {
+        # py-stmt: raise PrismContractError('Prism value item limit exceeded')
+    }
+    if ((value == nothing) or isinstance(value, [bool, int])) {
+        yield value
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise PrismContractError('Prism values cannot contain non-finite numbers')
+        }
+        yield value
+    }
+    if isinstance(value, str) {
+        if (len(value) > self["_max_text_length"]) {
+            # py-stmt: raise PrismContractError('Prism text length limit exceeded')
+        }
+        yield value
+    }
+    if isinstance(value, [list, tuple, dict]) {
+        make identity := id(value)
+        if (identity in active) {
+            # py-stmt: raise PrismContractError('Prism values cannot contain reference cycles')
+        }
+        make _ := active["add"](identity)
+        # py-try
+        if isinstance(value, list) {
+            yield "[self._clone_value(item, active, depth + 1, budget) for item in value]"
+        }
+        if isinstance(value, tuple) {
+            yield tuple("(self._clone_value(item, active, depth + 1, budget) for item in value)")
+        }
+        make result := {}
+        each _item in value["items"]() {
+            if (not isinstance(key, str)) {
+                # py-stmt: raise PrismContractError('Prism map keys must be text')
+            }
+            if (len(key) > self["_max_text_length"]) {
+                # py-stmt: raise PrismContractError('Prism map key length limit exceeded')
+            }
+            # py-assign: result[key] = self._clone_value(item, active, depth + 1, budget)
+            vary _tmp_assign := self["_clone_value"](item, active, (depth + 1), budget)
+        }
+        yield result
+        # py-finally
+        make _ := active["remove"](identity)
+    }
+    # py-stmt: raise PrismContractError('Prism values support only null, booleans, finite numbers, text, lists, tuples and text-keyed maps')
+}
+
+# @staticmethod
+craft PrismRuntime___kind(value) {
+    if (value == nothing) {
+        yield "null"
+    }
+    if isinstance(value, bool) {
+        yield "bool"
+    }
+    if isinstance(value, int) {
+        yield "int"
+    }
+    if isinstance(value, float) {
+        yield "float"
+    }
+    if isinstance(value, str) {
+        yield "text"
+    }
+    if isinstance(value, list) {
+        yield "list"
+    }
+    if isinstance(value, tuple) {
+        yield "tuple"
+    }
+    if isinstance(value, dict) {
+        yield "map"
+    }
+    yield type(value)["__name__"]
+}
+
+# @staticmethod
+craft PrismRuntime___is_execution_limit(error) {
+    yield (getattr(error, "code", nothing) == "RPR-R0002")
+}
+
+# @staticmethod
+craft PrismRuntime___mapping(value, label, optional) {
+    if ((value == nothing) and optional) {
+        yield {}
+    }
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise PrismContractError(label + ' must be a map')
+    }
+    if any("(not isinstance(key, str) for key in value)") {
+        # py-stmt: raise PrismContractError(label + ' keys must be text')
+    }
+    yield value
+}
+
+# @staticmethod
+craft PrismRuntime___string_sequence(value, label) {
+    if (not isinstance(value, [list, tuple])) {
+        # py-stmt: raise PrismContractError(label + ' must be a list of text values')
+    }
+    if any("(not isinstance(item, str) or not item for item in value)") {
+        # py-stmt: raise PrismContractError(label + ' must contain non-empty text values')
+    }
+    yield tuple(value)
+}
+
+# @staticmethod
+craft PrismRuntime___reject_unknown(value, allowed, label) {
+    make unknown := sorted((set(value) - allowed))
+    if unknown {
+        # py-stmt: raise PrismContractError(label + ' contains unknown option(s): ' + ', '.join(unknown))
+    }
+}
+
+# @staticmethod
+craft PrismRuntime___valid_identifier(value) {
+    yield (isinstance(value, str) and (len(value) <= 128) and (_IDENTIFIER["fullmatch"](value) != nothing))
+}
+
+# @staticmethod
+craft PrismRuntime___require_prism(value) {
+    if (not isinstance(value, Prism)) {
+        # py-stmt: raise PrismContractError('expected a Prism created by prism(...)')
+    }
+    yield value
+}
+
+# @staticmethod
+craft PrismRuntime___require_view(value, kind) {
+    if ((not isinstance(value, dict)) or (value["get"]("version") != 1)) {
+        # py-stmt: raise PrismContractError('expected a version 1 Prism result map')
+    }
+    make supported_kinds := ["saturated_view", "projected_slice", "guarded_step"]
+    if ((kind != nothing) and (value["get"]("kind") != kind)) {
+        # py-stmt: raise PrismContractError('expected a ' + kind + ' result')
+    }
+    if ((kind == nothing) and (not (value["get"]("kind") in supported_kinds))) {
+        # py-stmt: raise PrismContractError('expected a supported Prism result')
+    }
+    if ((not ("baseline" in value)) or (not ("value" in value))) {
+        # py-stmt: raise PrismContractError('Prism result is missing its baseline or value')
+    }
+}

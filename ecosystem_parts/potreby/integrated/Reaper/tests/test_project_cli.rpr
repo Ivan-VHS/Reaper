@@ -1,0 +1,98 @@
+# Converted from Python: integrated/Reaper/tests/test_project_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.project_cli import ProjectCheckError, check_project
+# class ReaperProjectCheckTests(unittest.TestCase)
+craft ReaperProjectCheckTests___project(self, root) {
+    make _ := root["mkdir"](true, true)
+    make _ := (root / "policy.rpr")["write_text"]("export craft policy_ready() { yield true }\n", "utf-8")
+    make _ := (root / "main.rpr")["write_text"]("import \"policy.rpr\" as policy\nmake ready := policy[\"policy_ready\"]()\n", "utf-8")
+    make manifest := {"schema": "reaper.project/v1", "name": "Offline Fixture", "entrypoints": (entrypoints or ["main.rpr"]), "policy": {"deny_effects": (denied_effects or [])}, "limits": (limits or {})}
+    make path := (root / "reaper.project.json")
+    make _ := path["write_text"](json["dumps"](manifest), "utf-8")
+    yield path
+}
+
+craft ReaperProjectCheckTests__test_valid_project_scans_transitive_import_closure(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "game"))
+    make report := check_project(manifest)
+    make _ := self["assertTrue"](report["ok"])
+    make _ := self["assertEqual"](report["project"], "Offline Fixture")
+    make _ := self["assertEqual"](report["module_count"], 2)
+    make _ := self["assertEqual"](report["effect_closure"], [])
+    make _ := self["assertEqual"](len(report["graph_sha256"]), 64)
+}
+
+craft ReaperProjectCheckTests__test_denied_effect_in_imported_module_fails_project(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "game")
+    make manifest := self["_project"](root, ["console"])
+    make _ := (root / "policy.rpr")["write_text"]("export craft notify(message: Text) -> Nothing effects(console) {\n    say(message)\n}\n", "utf-8")
+    make report := check_project(manifest)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('forbidden effect' in error for error in report['errors'])"))
+}
+
+craft ReaperProjectCheckTests__test_entrypoint_traversal_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "game")
+    make manifest := self["_project"](root, ["../outside.rpr"])
+    # py-with: self.assertRaises(ProjectCheckError)
+    make _ := check_project(manifest)
+}
+
+craft ReaperProjectCheckTests__test_duplicate_entrypoints_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "game")
+    make manifest := self["_project"](root, ["main.rpr", "main.rpr"])
+    # py-with: self.assertRaises(ProjectCheckError)
+    make _ := check_project(manifest)
+}
+
+craft ReaperProjectCheckTests__test_import_cannot_escape_project_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "game")
+    make manifest := self["_project"](root)
+    make outside := (Path(temp) / "outside.rpr")
+    make _ := outside["write_text"]("make secret := true\n", "utf-8")
+    make _ := (root / "policy.rpr")["write_text"]("import \"../outside.rpr\" as outside\n", "utf-8")
+    make report := check_project(manifest)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('escapes the project' in error for error in report['errors'])"))
+}
+
+craft ReaperProjectCheckTests__test_import_cycle_fails_closed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "game")
+    make manifest := self["_project"](root)
+    make _ := (root / "policy.rpr")["write_text"]("import \"main.rpr\" as main\n", "utf-8")
+    make report := check_project(manifest)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('cycle' in error.lower() for error in report['errors'])"))
+}
+
+craft ReaperProjectCheckTests__test_module_count_is_enforced_during_import_scan(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "game"), {"max_modules": 1})
+    make report := check_project(manifest)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('module limit' in error for error in report['errors'])"))
+}
+
+craft ReaperProjectCheckTests__test_total_source_budget_is_enforced(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manifest := self["_project"]((Path(temp) / "game"), {"max_total_source_bytes": 8})
+    make report := check_project(manifest)
+    make _ := self["assertFalse"](report["ok"])
+    make _ := self["assertTrue"](any("('source closure' in error for error in report['errors'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,111 @@
+# Converted from C#: host/resource-orchestrator/Contracts.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Dak.ResourceOrchestrator;
+
+# cs: public enum WorkPriority : byte
+# cs: {
+    # cs: Background = 0,
+    # cs: Normal = 1,
+    # cs: Interactive = 2,
+    # cs: Critical = 3
+}
+
+# cs: public enum MemoryPressure : byte
+# cs: {
+    # cs: Normal = 0,
+    # cs: Warning = 1,
+    # cs: Critical = 2
+}
+
+# cs: public enum StorageMedium : byte
+# cs: {
+    # cs: Unknown = 0,
+    # cs: SolidState = 1,
+    # cs: Rotational = 2
+}
+
+# cs: public enum HostCapability : byte
+# cs: {
+    # cs: TaskPlanning = 1,
+    # cs: MemoryTelemetry = 2,
+    # cs: MemoryCache = 3,
+    # cs: SnapshotArchive = 4,
+    # cs: FileRegeneration = 5,
+    # cs: StreamReplay = 6,
+    # cs: StorageRead = 7
+}
+
+# cs: public sealed record ResourceBudget(uint CpuUnits, long MemoryBytes)
+# cs: {
+    craft Validate() {
+    # cs: {
+        # cs: if (CpuUnits == 0 || MemoryBytes <= 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(ResourceBudget), "Resource budgets must be positive.");
+        yield this
+    }
+}
+
+# cs: public sealed record ChoiceCandidate(
+    # cs: string Id, WorkPriority Priority, uint CpuUnits, long MemoryBytes,
+    # cs: DateTimeOffset? DeadlineUtc, long Sequence);
+
+# cs: public sealed record TaskRequest(
+    # cs: string Id, string Goal, string Target, string AcceptanceCriterion,
+    # cs: WorkPriority Priority, uint EstimatedCpuUnits, long EstimatedMemoryBytes,
+    # cs: DateTimeOffset? DeadlineUtc = null);
+
+# cs: public sealed record ConcreteTask(
+    # cs: string Id, string Goal, string Target, string AcceptanceCriterion,
+    # cs: WorkPriority Priority, uint EstimatedCpuUnits, long EstimatedMemoryBytes,
+    # cs: DateTimeOffset? DeadlineUtc, IReadOnlyList<string> Steps);
+
+# cs: public enum OperationKind : byte
+# cs: {
+    # cs: Read = 1,
+    # cs: Archive = 2,
+    # cs: Regenerate = 3,
+    # cs: Replay = 4
+}
+
+# cs: public sealed record OperationIntent(
+    # cs: string TaskId, OperationKind Kind, string Target, string IdempotencyKey,
+    # cs: WorkPriority Priority, DateTimeOffset? DeadlineUtc, long Sequence);
+
+# cs: public sealed record WorkerLoad(
+    # cs: string WorkerId, uint ActiveTasks, uint TaskCapacity, ushort MemoryPressurePermille);
+
+# cs: public sealed record MemorySample(long TotalBytes, long UsedBytes, ulong Sequence);
+
+# cs: public sealed record MemoryWaveDecision(
+    # cs: MemoryPressure Pressure, ushort UtilizationPermille, long CacheBudgetBytes, ulong Sequence);
+
+# cs: public sealed record StorageProfile(StorageMedium Medium, int QueueDepth)
+# cs: {
+    craft Validate() {
+    # cs: {
+        # cs: if (!Enum.IsDefined(Medium))
+            # cs: throw new ArgumentOutOfRangeException(nameof(Medium), "Storage medium must be a known profile.");
+        # cs: if (QueueDepth is < 1 or > 64)
+            # cs: throw new ArgumentOutOfRangeException(nameof(QueueDepth), "Queue depth must be between 1 and 64.");
+        yield this
+    }
+}
+
+# cs: public sealed record StorageTransferPlan(int ChunkBytes, int MaxConcurrentReads);
+
+# cs: public static class StoragePlanner
+# cs: {
+    craft Create(profile) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(profile);
+        # cs: profile.Validate();
+        yield profile.Medium switch
+        # cs: {
+            # cs: StorageMedium.Rotational => new StorageTransferPlan(1024 * 1024, 1),
+            # cs: StorageMedium.SolidState => new StorageTransferPlan(256 * 1024, Math.Clamp(profile.QueueDepth, 2, 8)),
+            # cs: _ => new StorageTransferPlan(512 * 1024, Math.Clamp(profile.QueueDepth, 1, 2))
+        }
+    }
+}
+}}}

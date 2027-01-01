@@ -1,0 +1,9 @@
+# Shared bounded scalar and identifier validators for DIND Reaper modules.
+export craft integer_between(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft identifier_valid(value, maximum) {
+    when kind(value) != "text" or size(value) < 1 or size(value) > maximum { yield false }
+    yield true
+}

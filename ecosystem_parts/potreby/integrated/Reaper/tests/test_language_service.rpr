@@ -1,0 +1,261 @@
+# Converted from Python: integrated/Reaper/tests/test_language_service.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.language_service import LanguageService, LanguagePluginRegistry, _offset
+# py-import: from reaper.lsp import LspServer
+# class WorkbenchTests(unittest.TestCase)
+craft WorkbenchTests__setUp(self) {
+    # py-assign: self.service = LanguageService()
+    vary _tmp_assign := LanguageService()
+    make _ := self["addCleanup"](self["service"]["shutdown"])
+}
+
+craft WorkbenchTests__test_tolerant_index_and_parser_diagnostics(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["service"]["open"](uri, "craft greet(name) {\n emit name\nmake total := (1+2")
+    make analysis := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"]("[symbol.name for symbol in analysis.symbols]", ["greet", "total"])
+    make _ := self["assertTrue"](any("(item.code == 'RPR-W0001' for item in analysis.diagnostics)"))
+    make _ := self["assertTrue"](any("(item.code == 'RPR-E0013' for item in analysis.diagnostics)"))
+}
+
+craft WorkbenchTests__test_scenarios_and_registers_are_indexed_in_all_locales(self) {
+    vary uri := "file:///scenario-flow.rpr"
+    make _ := self["service"]["open"](uri, "\nscenario operanda(value) { yield value }\nreg total := 1\nсценарий добуток(value) { повернути value }\nрегістр результат := 2\n")
+    vary analysis := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"]("[(item.name, item.kind) for item in analysis.symbols]", [["operanda", "function"], ["total", "variable"], ["добуток", "function"], ["результат", "variable"]])
+    change uri := "file:///typed.rpr"
+    make _ := self["service"]["open"](uri, "emit \"text\" * 2")
+    change analysis := self["service"]["analyze"](uri)
+    make diagnostic := next("(item for item in analysis.diagnostics if item.code == 'RPR-T0004')")
+    make _ := self["assertEqual"](diagnostic["severity"], "error")
+    make _ := self["assertEqual"](diagnostic["span"]["line"], 0)
+}
+
+craft WorkbenchTests__test_cross_document_definition_and_references(self) {
+    make declaration_uri := "file:///project/model.rpr"
+    make usage_uri := "file:///project/main.rpr"
+    make _ := self["service"]["open"](declaration_uri, "make total := 7")
+    make _ := self["service"]["open"](usage_uri, "emit total")
+    make definitions := self["service"]["workspace_definitions"]("total")
+    make references := self["service"]["workspace_references"]("total")
+    make _ := self["assertEqual"]("[item.uri for item in definitions]", [declaration_uri])
+    make _ := self["assertEqual"]("{uri for uri, _ in references}", [declaration_uri, usage_uri])
+    make _ := self["assertEqual"](len(references), 2)
+}
+
+craft WorkbenchTests__test_workspace_symbol_query_is_bounded_and_case_insensitive(self) {
+    make _ := self["service"]["open"]("file:///a.rpr", "craft Render() { emit 1 }")
+    make _ := self["service"]["open"]("file:///b.rpr", "craft render_more() { emit 2 }")
+    make _ := self["assertEqual"]("[item.name for item in self.service.workspace_symbols('RENDER')]", ["Render", "render_more"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["service"]["workspace_symbols"]("", 501)
+}
+
+craft WorkbenchTests__test_navigation_references_and_rename_validation(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["service"]["open"](uri, "make total := 1\nemit total")
+    make _ := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"](len(self["service"]["references"](uri, "total")), 2)
+    make _ := self["assertEqual"](len(self["service"]["rename"](uri, "total", "sum")), 2)
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["service"]["rename"](uri, "total", "when")
+}
+
+craft WorkbenchTests__test_incremental_change_rejects_stale_version(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["service"]["open"](uri, "emit 1", 1)
+    make updated := self["service"]["change"](uri, 2, [{"range": {"start": {"line": 0, "character": 5}, "end": {"line": 0, "character": 6}}, "text": "2"}])
+    make stale := self["service"]["change"](uri, 1, [{"text": "emit 99"}])
+    make _ := self["assertEqual"]([updated["version"], updated["text"]], [2, "emit 2"])
+    make _ := self["assertEqual"]([stale["version"], stale["text"]], [2, "emit 2"])
+}
+
+craft WorkbenchTests__test_utf16_position_maps_to_python_index(self) {
+    make _ := self["assertEqual"](_offset("emit \"😀\"", {"line": 0, "character": 8}), 7)
+}
+
+craft WorkbenchTests__test_most_function_alias_is_indexed_as_function(self) {
+    make uri := "file:///most.most"
+    make _ := self["service"]["open"](uri, "функция привет(имя) {\n вернуть имя\n}")
+    make analysis := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"]("[(item.name, item.kind) for item in analysis.symbols]", [["привет", "function"]])
+}
+
+craft WorkbenchTests__test_workspace_symbols_span_open_documents(self) {
+    make first := "file:///b.rpr"
+    make second := "file:///a.rpr"
+    make _ := self["service"]["open"](first, "\n"["join"](["craft render() {", " emit 1", "}"]))
+    make _ := self["service"]["open"](second, "\n"["join"](["make result := 2", "craft render_track() {", " emit result", "}"]))
+    make matches := self["service"]["workspace_symbols"]("render")
+    make _ := self["assertEqual"]("[(snapshot.uri, symbol.name) for snapshot, symbol in matches]", [[second, "render_track"], [first, "render"]])
+}
+
+craft WorkbenchTests__test_workspace_symbol_query_is_case_insensitive_and_bounded(self) {
+    make _ := self["service"]["open"]("file:///x.rpr", "\n"["join"](["craft Render() {", " emit 1", "}", "craft reset() {", " emit 0", "}"]))
+    make matches := self["service"]["workspace_symbols"]("RENDER", 1)
+    make _ := self["assertEqual"]("[symbol.name for _, symbol in matches]", ["Render"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["service"]["workspace_symbols"]("", 0)
+}
+
+craft WorkbenchTests__test_lazy_plugin_activation(self) {
+    make registry := LanguagePluginRegistry()
+    make made := []
+    make _ := registry["register"]("rpr", [".rpr"], "lambda: made.append(1) or object()")
+    make _ := self["assertIsNone"](registry["activate"]("a.txt"))
+    make _ := self["assertEqual"](made, [])
+    make _ := self["assertIs"](registry["activate"]("a.rpr"), registry["activate"]("b.rpr"))
+}
+
+craft WorkbenchTests__test_lsp_capabilities(self) {
+    make server := LspServer()
+    make r := server["dispatch"]({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    make _ := self["assertTrue"](r["result"]["capabilities"]["definitionProvider"])
+    make _ := server["service"]["shutdown"]()
+}
+
+# class LspAdapterTests(unittest.TestCase)
+craft LspAdapterTests__setUp(self) {
+    # py-assign: self.server = LspServer()
+    vary _tmp_assign := LspServer()
+    make _ := self["addCleanup"](self["server"]["service"]["shutdown"])
+}
+
+craft LspAdapterTests__test_ranges_use_utf16_columns(self) {
+    # py-import: from reaper.language_service import Span
+    make _ := self["assertEqual"](self["server"]["_range"]("emit \"😀\"", Span(0, 6, 7)), {"start": {"line": 0, "character": 6}, "end": {"line": 0, "character": 8}})
+}
+
+craft LspAdapterTests__test_multiline_semantic_range_uses_utf16_only_at_lsp_boundary(self) {
+    make uri := "file:///unicode-flow.rpr"
+    make source := "emit \"😀\" ++ \"x\" *\n  2"
+    make _ := self["server"]["service"]["open"](uri, source)
+    make analysis := self["server"]["service"]["analyze"](uri)
+    make diagnostic := next("(item for item in analysis.diagnostics if item.code == 'RPR-T0004')")
+    make _ := self["assertEqual"](diagnostic["span"]["line"], 0)
+    make _ := self["assertEqual"](diagnostic["span"]["end_line"], 1)
+    make line := source["splitlines"]()
+    make expected_start := (len(line[0][slice_range(0, line[0]["index"]("\"x\""))]["encode"]("utf-16-le")) // 2)
+    make expected_end := (len(line[1]["encode"]("utf-16-le")) // 2)
+    make _ := self["assertEqual"](self["server"]["_range"](source, diagnostic["span"]), {"start": {"line": 0, "character": expected_start}, "end": {"line": 1, "character": expected_end}})
+}
+
+craft LspAdapterTests__test_initialize_advertises_incremental_sync(self) {
+    make result := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    make capabilities := result["result"]["capabilities"]
+    make _ := self["assertEqual"](capabilities["textDocumentSync"]["change"], 2)
+    make _ := self["assertTrue"](capabilities["definitionProvider"])
+}
+
+craft LspAdapterTests__test_quickfix_removes_unmatched_closing_delimiter(self) {
+    make uri := "file:///quickfix-extra-close.rpr"
+    make _ := self["server"]["service"]["open"](uri, "emit 1)")
+    make actions := self["server"]["_code_actions"](uri, {})
+    make action := next("(item for item in actions if item['diagnostics'][0]['code'] == 'RPR-E0014')")
+    make _ := self["assertEqual"](action["edit"]["changes"][uri][0]["newText"], "")
+    make _ := self["assertEqual"](action["edit"]["changes"][uri][0]["range"], {"start": {"line": 0, "character": 6}, "end": {"line": 0, "character": 7}})
+}
+
+craft LspAdapterTests__test_quickfix_closes_single_unfinished_delimiter(self) {
+    make uri := "file:///quickfix-open-delimiter.rpr"
+    make _ := self["server"]["service"]["open"](uri, "emit (1")
+    make actions := self["server"]["_code_actions"](uri, {})
+    make action := next("(item for item in actions if item['diagnostics'][0]['code'] == 'RPR-W0001')")
+    make edit := action["edit"]["changes"][uri][0]
+    make _ := self["assertEqual"](edit["newText"], ")")
+    make _ := self["assertEqual"](edit["range"]["start"], {"line": 0, "character": 7})
+}
+
+craft LspAdapterTests__test_quickfix_does_not_guess_when_multiple_openers_are_unclosed(self) {
+    make uri := "file:///quickfix-ambiguous.rpr"
+    make _ := self["server"]["service"]["open"](uri, "emit ([")
+    make actions := self["server"]["_code_actions"](uri, {})
+    make _ := self["assertFalse"](any("(item['diagnostics'][0]['code'] == 'RPR-W0001' for item in actions)"))
+}
+
+craft LspAdapterTests__test_lsp_code_action_request_returns_safe_edits(self) {
+    make uri := "file:///quickfix-dispatch.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": "emit 1)"}}})
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 9, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 7}}, "context": {"diagnostics": []}}})
+    make _ := self["assertTrue"](response["result"])
+    make _ := self["assertEqual"](response["result"][0]["edit"]["changes"][uri][0]["newText"], "")
+}
+
+craft LspAdapterTests__test_workspace_symbol_request_returns_locations_for_open_documents(self) {
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file:///a.rpr", "version": 1, "text": "craft build() {\\n emit 1\\n}"}}})
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file:///b.rpr", "version": 1, "text": "craft build_pack() {\\n emit 2\\n}"}}})
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 7, "method": "workspace/symbol", "params": {"query": "build"}})
+    make _ := self["assertEqual"]("[(item['name'], item['location']['uri']) for item in response['result']]", [["build", "file:///a.rpr"], ["build_pack", "file:///b.rpr"]])
+}
+
+craft LspAdapterTests__test_zdmo_operators_have_completion_and_hover(self) {
+    make server := LspServer()
+    make _ := self["addCleanup"](server["service"]["shutdown"])
+    make uri := "file:///zdmo.rpr"
+    make source := "emit 24 +- 24\nemit 17 -- 5\nemit 7 =+ {rank: \"gold\"}\nemit 7 =$= {bytes: 8}"
+    make _ := server["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": source}}})
+    make lines := source["splitlines"]()
+    each _item in enumerate(["+-", "--", "=+", "=$="]) {
+        make column := (lines[row]["index"](glyph) + 1)
+        make completion := server["dispatch"]({"jsonrpc": "2.0", "id": (90 + row), "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}, "position": {"line": row, "character": column}}})
+        make labels := "[item['label'] for item in completion['result']['items']]"
+        make _ := self["assertIn"](glyph, labels)
+    }
+    make hover := server["dispatch"]({"jsonrpc": "2.0", "id": 91, "method": "textDocument/hover", "params": {"textDocument": {"uri": uri}, "position": {"line": 3, "character": 8}}})
+    make _ := self["assertIn"]("Obscura Accretion", hover["result"]["contents"]["value"])
+}
+
+craft LspAdapterTests__test_open_publishes_diagnostics_and_symbols(self) {
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file:///x.rpr", "version": 1, "text": "make value := ("}}})
+    make notifications := self["server"]["drain_notifications"]()
+    make _ := self["assertEqual"](notifications[0]["method"], "textDocument/publishDiagnostics")
+    make _ := self["assertEqual"](notifications[0]["params"]["version"], 1)
+    make _ := self["assertTrue"](notifications[0]["params"]["diagnostics"])
+}
+
+craft LspAdapterTests__test_incremental_change_updates_version_and_completion(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": "make total := 1\nemit tot"}}})
+    make _ := self["server"]["drain_notifications"]()
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didChange", "params": {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"range": {"start": {"line": 1, "character": 5}, "end": {"line": 1, "character": 8}}, "text": "total"}]}})
+    make notification := self["server"]["drain_notifications"]()[0]
+    make _ := self["assertEqual"](notification["params"]["version"], 2)
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}, "position": {"line": 1, "character": 8}}})
+    make _ := self["assertIn"]("total", "[item['label'] for item in response['result']['items']]")
+}
+
+craft LspAdapterTests__test_stale_change_does_not_publish_new_version(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 3, "text": "emit 1"}}})
+    make _ := self["server"]["drain_notifications"]()
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didChange", "params": {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": "emit 2"}]}})
+    make _ := self["assertEqual"](self["server"]["drain_notifications"](), [])
+}
+
+craft LspAdapterTests__test_close_clears_diagnostics(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": "emit 1"}}})
+    make _ := self["server"]["drain_notifications"]()
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didClose", "params": {"textDocument": {"uri": uri}}})
+    make _ := self["assertEqual"](self["server"]["drain_notifications"]()[0]["params"]["diagnostics"], [])
+}
+
+craft LspAdapterTests__test_effect_contract_diagnostic_exposes_a_real_quickfix(self) {
+    make uri := "file:///effects.rpr"
+    make source := "craft announce() -> Nothing effects() {\n say(\"ready\")\n}\n"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": source}}})
+    make published := self["server"]["drain_notifications"]()[0]["params"]["diagnostics"]
+    make diagnostic := next("(item for item in published if item['code'] == 'RPR-EFF0002')")
+    make _ := self["assertIn"]("details", diagnostic["data"])
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 80, "method": "textDocument/codeAction", "params": {"textDocument": {"uri": uri}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 2, "character": 1}}, "context": {"diagnostics": [diagnostic]}}})
+    make _ := self["assertEqual"](len(response["result"]), 1)
+    make edit := response["result"][0]["edit"]["changes"][uri][0]
+    make _ := self["assertIn"]("effects(console)", edit["newText"])
+    make _ := self["assertTrue"](response["result"][0]["title"]["startswith"]("Add missing effects"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,122 @@
+# Converted from Python: tests/test_predicates.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from kaskad_core import CascadeConvergenceError, CascadeEngine, DomainDescriptor, DomainKind, EdgeKind, GraphEdge, GraphLimits, GraphNode, GraphValidationError, PredicateGraph, compile_graph, validate_graph
+# class PredicateEngineTests(unittest.TestCase)
+craft PredicateEngineTests__test_plan_hash_and_strata_are_independent_of_input_order(self) {
+    make first := PredicateGraph([GraphNode("b"), GraphNode("a"), GraphNode("c")], [GraphEdge("a", "b"), GraphEdge("b", "c")])
+    make second := PredicateGraph([GraphNode("c"), GraphNode("a"), GraphNode("b")], [GraphEdge("b", "c"), GraphEdge("a", "b")])
+    make plan_a := compile_graph(first)
+    make plan_b := compile_graph(second)
+    make _ := self["assertEqual"](plan_a["graph_hash"], plan_b["graph_hash"])
+    make _ := self["assertEqual"](plan_a["components"], [["a"], ["b"], ["c"]])
+    make payload := plan_a["to_dict"]()
+    make _ := self["assertEqual"](payload["schema"], "kaskad.predicate-plan.v1")
+    make _ := self["assertEqual"](payload["graph_schema"], "kaskad.predicate-graph.v1")
+    make _ := self["assertEqual"](payload["graph_hash"], plan_a["graph_hash"])
+}
+
+craft PredicateEngineTests__test_dag_execution_uses_data_edges_in_order(self) {
+    make graph := PredicateGraph([GraphNode("source"), GraphNode("double"), GraphNode("plus")], [GraphEdge("source", "double", EdgeKind["DATA"]), GraphEdge("double", "plus", EdgeKind["DATA"])])
+    make plan := compile_graph(graph)
+    make engine := CascadeEngine()
+    craft evaluate(node, incoming, external) {
+        if (node["uid"] == "source") {
+            yield external["seed"]
+        }
+        if (node["uid"] == "double") {
+            yield (incoming["source"] * 2)
+        }
+        yield (incoming["double"] + 1)
+    }
+
+    make result := engine["run"](plan, evaluate, {"seed": 20})
+    make _ := self["assertEqual"](dict(result["values"]), {"source": 20, "double": 40, "plus": 41})
+    make _ := self["assertEqual"](result["executed"], ["source", "double", "plus"])
+    make _ := self["assertEqual"](result["epoch"], 1)
+}
+
+craft PredicateEngineTests__test_guard_and_fallback_edges_fail_closed(self) {
+    make graph := PredicateGraph([GraphNode("condition"), GraphNode("normal"), GraphNode("fallback")], [GraphEdge("condition", "normal", EdgeKind["GUARD"]), GraphEdge("condition", "fallback", EdgeKind["FALLBACK"])])
+    make plan := compile_graph(graph)
+    make result := CascadeEngine()["run"](plan, "lambda node, _incoming, _external: {'condition': False, 'normal': 'unsafe', 'fallback': 'safe'}[node.uid]")
+    make _ := self["assertEqual"](dict(result["values"]), {"condition": false, "fallback": "safe"})
+    make _ := self["assertEqual"](result["skipped"], ["normal"])
+}
+
+craft PredicateEngineTests__test_modular_residue_gate(self) {
+    make domain := DomainDescriptor("ring17", DomainKind["RING_ZM"], 17)
+    make graph := PredicateGraph([GraphNode("phase"), GraphNode("commit")], [GraphEdge("phase", "commit", EdgeKind["MOD_RESIDUE"], "ring17", 3)], [domain])
+    make plan := compile_graph(graph)
+    make result := CascadeEngine()["run"](plan, "lambda node, _incoming, external: 20 if node.uid == 'phase' else 'commit'")
+    make _ := self["assertEqual"](dict(result["values"]), {"phase": 20, "commit": "commit"})
+}
+
+craft PredicateEngineTests__test_modular_residue_mismatch_skips_target(self) {
+    make domain := DomainDescriptor("ring17", DomainKind["RING_ZM"], 17)
+    make graph := PredicateGraph([GraphNode("phase"), GraphNode("commit")], [GraphEdge("phase", "commit", EdgeKind["MOD_RESIDUE"], "ring17", 3)], [domain])
+    make result := CascadeEngine()["run"](compile_graph(graph), "lambda node, _incoming, _external: 4 if node.uid == 'phase' else 'no'")
+    make _ := self["assertEqual"](dict(result["values"]), {"phase": 4})
+    make _ := self["assertEqual"](result["skipped"], ["commit"])
+}
+
+craft PredicateEngineTests__test_cycles_require_a_budget_and_converge(self) {
+    make invalid := PredicateGraph([GraphNode("a"), GraphNode("b")], [GraphEdge("a", "b"), GraphEdge("b", "a")])
+    make _ := self["assertTrue"](any("('step_budget' in item for item in validate_graph(invalid))"))
+    make graph := PredicateGraph([GraphNode("a", 5), GraphNode("b", 5)], [GraphEdge("a", "b"), GraphEdge("b", "a")])
+    make plan := compile_graph(graph)
+    make result := CascadeEngine()["run"](plan, "lambda node, _incoming, _external: True")
+    make _ := self["assertEqual"](dict(result["values"]), {"a": true, "b": true})
+    make _ := self["assertEqual"](result["iterations"], 2)
+}
+
+craft PredicateEngineTests__test_non_convergent_scc_does_not_commit(self) {
+    make graph := PredicateGraph([GraphNode("toggle", 3)], [GraphEdge("toggle", "toggle")])
+    make engine := CascadeEngine()
+    # py-with: self.assertRaises(CascadeConvergenceError)
+    make _ := engine["run"](compile_graph(graph), "lambda _node, incoming, _external: not bool(incoming.get('toggle', False))")
+    make _ := self["assertEqual"](engine["epoch"], 0)
+    make _ := self["assertEqual"](dict(engine["snapshot"]), {})
+}
+
+craft PredicateEngineTests__test_invalidation_wave_is_transitive_and_transactional(self) {
+    make graph := PredicateGraph([GraphNode("source"), GraphNode("view"), GraphNode("cache")], [GraphEdge("source", "view", EdgeKind["INVALIDATE"]), GraphEdge("view", "cache", EdgeKind["INVALIDATE"])])
+    make plan := compile_graph(graph)
+    make engine := CascadeEngine()
+    make _ := engine["run"](plan, "lambda node, _incoming, external: external.get(node.uid, 0)")
+    make result := engine["run"](plan, "lambda node, _incoming, external: external.get(node.uid, 0)", {"source": 1})
+    make _ := self["assertEqual"](result["invalidated"], ["cache", "view"])
+}
+
+craft PredicateEngineTests__test_finite_ring_and_extension_field_operations(self) {
+    make ring := DomainDescriptor("r17", DomainKind["RING_ZM"], 17)
+    make _ := self["assertEqual"](ring["add"](16, 2), 1)
+    make _ := self["assertEqual"](ring["multiply"](8, 9), 4)
+    make field := DomainDescriptor("gf8", DomainKind["FIELD_GF"], 2, 3, [1, 1, 0, 1])
+    make _ := self["assertEqual"](field["add"](3, 5), 6)
+    make _ := self["assertEqual"](field["multiply"](3, 5), 4)
+}
+
+craft PredicateEngineTests__test_reducible_extension_polynomial_is_rejected(self) {
+    make domain := DomainDescriptor("bad-field", DomainKind["FIELD_GF"], 2, 3, [1, 0, 0, 1])
+    make _ := self["assertTrue"](any("('irreducible' in item for item in domain.validate())"))
+}
+
+craft PredicateEngineTests__test_graph_limits_and_dangling_edges_are_rejected(self) {
+    make graph := PredicateGraph([GraphNode("a")], [GraphEdge("a", "missing")])
+    make _ := self["assertTrue"](any("('dangling edge' in item for item in validate_graph(graph))"))
+    # py-with: self.assertRaises(GraphValidationError)
+    make _ := compile_graph(graph, GraphLimits(1, 1))
+}
+
+craft PredicateEngineTests__test_domain_extension_and_residue_constraints(self) {
+    make field := DomainDescriptor("gf8", DomainKind["FIELD_GF"], 2, 3, [1, 1, 0, 1])
+    make graph := PredicateGraph([GraphNode("a"), GraphNode("b")], [GraphEdge("a", "b", EdgeKind["MOD_RESIDUE"], "gf8", 1)], [field])
+    make _ := self["assertTrue"](any("('prime field' in item for item in validate_graph(graph))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

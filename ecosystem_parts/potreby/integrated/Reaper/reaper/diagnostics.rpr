@@ -1,0 +1,82 @@
+# Converted from Python: integrated/Reaper/reaper/diagnostics.py
+# Target language: Reaper (.rpr)
+
+# One diagnostic envelope shared by the compiler, runtime, CLI, and editor.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any
+# py-import: from .errors import ExecutionLimitError, LexError, ParseError, ReaperError, ReaperRuntimeError
+# py-import: from .source import Span
+# class Diagnostic
+# py-ann: stage: str
+# py-ann: code: str
+# py-ann: message: str
+make span := nothing
+make syntax_mode := nothing
+make details := field(dict)
+make severity := "error"
+craft Diagnostic____post_init__(self) {
+    if ((not self["stage"]) or (not self["code"]) or (not self["message"])) {
+        # py-stmt: raise ValueError('diagnostics require stage, code, and message')
+    }
+    if (not (self["severity"] in ["error", "warning", "information", "hint"])) {
+        # py-stmt: raise ValueError('unsupported diagnostic severity')
+    }
+    if ((self["syntax_mode"] == nothing) and (self["span"] != nothing)) {
+        make _ := object["__setattr__"](self, "syntax_mode", getattr(self["span"], "syntax_mode", nothing))
+    }
+}
+
+craft Diagnostic__to_dict(self, source_map) {
+    make result := {"stage": self["stage"], "code": self["code"], "message": self["message"], "severity": self["severity"], "syntax_mode": self["syntax_mode"], "span": pick((self["span"] != nothing), self["span"]["to_dict"](), nothing), "details": dict(self["details"])}
+    if (self["span"] != nothing) {
+        # py-assign: result['line'] = self.span.line
+        vary _tmp_assign := self["span"]["line"]
+        # py-assign: result['column'] = self.span.column
+        vary _tmp_assign := self["span"]["column"]
+        if (source_map != nothing) {
+            # py-try
+            # py-assign: buffer, line, column = source_map.resolve(self.span)
+            vary _tmp_assign := source_map["resolve"](self["span"])
+            make buffer := _tmp_assign[0]
+            make line := _tmp_assign[1]
+            make column := _tmp_assign[2]
+            # py-except KeyError
+            # pass
+        }
+    }
+    yield result
+}
+
+make _ERROR_DEFAULTS := [[ExecutionLimitError, "RPR-R0002", "runtime"], [LexError, "RPR-E0001", "lexer"], [ParseError, "RPR-E0013", "parser"], [ReaperRuntimeError, "RPR-R0001", "runtime"], [ReaperError, "RPR-E0000", "compiler"]]
+craft diagnostic_from_error(error) {
+    # Convert a Reaper exception to the stable cross-layer diagnostic shape.
+    vary code := getattr(error, "code", nothing)
+    vary stage := getattr(error, "stage", nothing)
+    if ((code == nothing) or (stage == nothing)) {
+        each _item in _ERROR_DEFAULTS {
+            if isinstance(error, error_type) {
+                change code := (code or default_code)
+                change stage := (stage or default_stage)
+                break
+            }
+        }
+    }
+    change code := (code or "RPR-E0000")
+    change stage := (stage or "compiler")
+    make span := getattr(error, "span", nothing)
+    vary mode := (syntax_mode or getattr(error, "syntax_mode", nothing))
+    if ((mode == nothing) and (span != nothing)) {
+        change mode := getattr(span, "syntax_mode", nothing)
+    }
+    make details := (getattr(error, "details", nothing) or {})
+    make diagnostic := Diagnostic(stage, code, str(error), span, mode, dict(details), getattr(error, "severity", "error"))
+    if ((source_map != nothing) and (span != nothing)) {
+        make _ := source_map["resolve"](span)
+    }
+    yield diagnostic
+}
+
+craft diagnostic_to_dict(error) {
+    yield diagnostic_from_error(error, syntax_mode, source_map)["to_dict"](source_map)
+}

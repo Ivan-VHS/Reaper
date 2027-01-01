@@ -1,0 +1,87 @@
+# Converted from Python: integrated/Reaper/tests/test_reference_ecosystems.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import unittest
+# py-import: from reaper.reference_ecosystems import load_registry, main, resolve_ecosystem, select_ecosystems, validate_registry
+# class ReferenceEcosystemTests(unittest.TestCase)
+craft ReferenceEcosystemTests__test_registry_contains_the_exact_66_positions(self) {
+    make data := load_registry()
+    make _ := self["assertEqual"](validate_registry(data), 66)
+    make _ := self["assertEqual"]("[item['index'] for item in data['languages']]", list(range(1, 67)))
+    make _ := self["assertEqual"](data["languages"][0]["name"], "x86 / x86-64 Assembly")
+    make _ := self["assertEqual"](data["languages"][(-1)]["name"], "Forth-83 / CamelForth")
+}
+
+craft ReferenceEcosystemTests__test_names_and_aliases_resolve_without_reordering(self) {
+    make data := load_registry()
+    make _ := self["assertEqual"](resolve_ecosystem(data, "RISC-V")["index"], 3)
+    make _ := self["assertEqual"](resolve_ecosystem(data, "CUDA")["index"], 50)
+    make _ := self["assertEqual"](resolve_ecosystem(data, "CamelForth")["index"], 66)
+    make _ := self["assertIsNone"](resolve_ecosystem(data, "not-a-language"))
+}
+
+craft ReferenceEcosystemTests__test_hdl_and_gpu_profiles_are_separate(self) {
+    make data := load_registry()
+    make hdl := select_ecosystems(data, "hdl")
+    make gpu := select_ecosystems(data, "gpu-compute")
+    make _ := self["assertEqual"](len(hdl), 9)
+    make _ := self["assertEqual"](hdl[0]["name"], "Verilog")
+    make _ := self["assertIn"]("CUDA C++", "{item['name'] for item in gpu}")
+    make _ := self["assertEqual"](resolve_ecosystem(data, "FIRRTL")["integration_layer"], "hardware-ir")
+    make _ := self["assertNotIn"]("Verilog", "{item['name'] for item in gpu}")
+}
+
+craft ReferenceEcosystemTests__test_reaper_profile_ranks_native_and_safety_references(self) {
+    make results := select_ecosystems(load_registry(), "reaper")
+    make _ := self["assertTrue"](results)
+    make _ := self["assertGreaterEqual"](results[0]["profile_score"], results[(-1)]["profile_score"])
+    make names := "{item['name'] for item in results}"
+    make _ := self["assertIn"]("Rust", names)
+    make _ := self["assertIn"]("LLVM IR", names)
+}
+
+craft ReferenceEcosystemTests__test_toolchain_probe_is_injectable_and_never_invokes_tools(self) {
+    make data := load_registry()
+    make which := "lambda command: f'/mock/bin/{command}' if command in {'nvcc', 'rustc'} else None"
+    make results := select_ecosystems(data, "gpu", true, which)
+    make _ := self["assertTrue"](results)
+    make found := "{item['name'] for item in results}"
+    make _ := self["assertIn"]("CUDA C++", found)
+    make _ := self["assertTrue"](all("(item['toolchain_state'] == 'available' for item in results)"))
+}
+
+craft ReferenceEcosystemTests__test_entries_without_known_toolchain_candidates_are_not_probed(self) {
+    make data := load_registry()
+    make item := resolve_ecosystem(data, "FALSE")
+    make _ := self["assertEqual"](item["toolchains"], [])
+    make selected := select_ecosystems(data, "lambda _command: None")
+    make false_entry := next("(entry for entry in selected if entry['name'] == 'FALSE')")
+    make _ := self["assertEqual"](false_entry["toolchain_state"], "not-probed")
+}
+
+craft ReferenceEcosystemTests__test_registry_rejects_missing_positions(self) {
+    make data := load_registry()
+    make broken := dict(data)
+    # py-assign: broken['languages'] = data['languages'][:-1]
+    vary _tmp_assign := data["languages"][slice_range(0, (-1))]
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 66')
+    make _ := validate_registry(broken)
+}
+
+craft ReferenceEcosystemTests__test_cli_verify_and_unknown_lookup(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["verify"]), 0)
+    make _ := self["assertIn"]("PASS (66 entries)", output["getvalue"]())
+    make error := io["StringIO"]()
+    # py-with: contextlib.redirect_stderr(error)
+    make _ := self["assertEqual"](main(["show", "unknown-ecosystem"]), 2)
+    make _ := self["assertIn"]("unknown ecosystem", error["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

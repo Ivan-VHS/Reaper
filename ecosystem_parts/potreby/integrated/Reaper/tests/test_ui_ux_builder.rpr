@@ -1,0 +1,36 @@
+# Converted from Python: integrated/Reaper/tests/test_ui_ux_builder.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# py-import: from reaper.ui_ux_builder import _default_document, _read_module_catalog, _rpr_literal, _wire_document
+# class UiUxBuilderTests(unittest.TestCase)
+craft UiUxBuilderTests__test_reaper_native_uiux_builder_contract(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make program := (((repository / "applications") / "ui_ux_builder") / "checks.rpr")
+    make output := []
+    make _ := Interpreter(output["append"], 500000)["run"](program["read_text"]("utf-8"), str(program))
+    make _ := self["assertEqual"](output, ["REAPER_UIUX_BUILDER_V1_OK"])
+}
+
+craft UiUxBuilderTests__test_uiux_module_catalog_is_read_from_the_reaper_registry(self) {
+    make modules := _read_module_catalog()
+    make _ := self["assertEqual"](len(modules), 50)
+    make _ := self["assertEqual"](modules[0][0], "ReaperCore")
+    make _ := self["assertEqual"](modules[(-1)][0], "ReaperStudio")
+}
+
+craft UiUxBuilderTests__test_default_project_serializes_to_the_reaper_wire_schema(self) {
+    make document := _default_document()
+    make wire := _wire_document(document)
+    make _ := self["assertEqual"](wire[0], "reaper.uiux.project.v1")
+    make _ := self["assertEqual"](wire[5], 1)
+    make _ := self["assertEqual"](wire[6][0][0], "root")
+    make _ := self["assertIn"]("reaper.uiux.project.v1", _rpr_literal(wire))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

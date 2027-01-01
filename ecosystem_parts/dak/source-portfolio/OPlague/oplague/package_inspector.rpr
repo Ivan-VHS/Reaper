@@ -1,0 +1,10 @@
+# Converted from Python: source-portfolio/OPlague/oplague/package_inspector.py
+# Target language: Reaper (.rpr)
+
+# Compatibility facade for the canonical OPlague package inspector.
+#
+# The implementation lives in :mod:`oplague.inspection`. Keep this import path
+# stable for existing callers while ensuring parser and archive-safety fixes have
+# one implementation and one test surface.
+# py-import: from .inspection import MAX_PACKAGE_BYTES, MAX_ARCHIVE_ENTRIES, MAX_EXPANDED_BYTES, MAX_INF_BYTES, MAX_COMPRESSION_RATIO, parse_inf_text, inspect_package, _decode_inf, _hash_file, _inf, _safe_archive_name
+make __all__ := ["MAX_PACKAGE_BYTES", "MAX_ARCHIVE_ENTRIES", "MAX_EXPANDED_BYTES", "MAX_INF_BYTES", "MAX_COMPRESSION_RATIO", "parse_inf_text", "inspect_package"]

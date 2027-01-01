@@ -1,0 +1,170 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tools/validate_motion_library.py
+# Target language: Reaper (.rpr)
+
+# Validate the Potreby 29-fighter deterministic motion library contract.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import sys
+# py-import: from pathlib import Path
+craft fail(message) {
+    emit "[FAIL] " ++ text(message)
+    yield 1
+}
+
+craft finite_profile_value(value) {
+    yield ((type(value) in [int, float]) and math["isfinite"](value) and ((0.2 <= value) and (value <= 2.0)))
+}
+
+craft valid_frame_count(value) {
+    yield ((type(value) == int) and ((4 <= value) and (value <= 16)))
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--manifest", Path, true)
+    make _ := parser["add_argument"]("--roster", Path, true)
+    make args := parser["parse_args"]()
+    # py-try
+    make manifest := json["loads"](args["manifest"]["read_text"]("utf-8"))
+    make roster := json["loads"](args["roster"]["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield fail("cannot read motion inputs: " ++ text(exc))
+    if ((not isinstance(manifest, dict)) or (not isinstance(roster, dict))) {
+        yield fail("motion manifest and roster roots must be JSON objects")
+    }
+    if (manifest["get"]("schema") != "potreby.fighter-motion-library.v1") {
+        yield fail("unexpected motion manifest schema")
+    }
+    if (manifest["get"]("runtime") != "deterministic-60hz-skeletal-pose-frames") {
+        yield fail("runtime contract must declare deterministic frame sampling")
+    }
+    if ((type(manifest["get"]("fighter_count")) != int) or (manifest["fighter_count"] != 29) or (type(manifest["get"]("roster_capacity")) != int) or (manifest["roster_capacity"] != 30)) {
+        yield fail("roster contract must declare 29 fighters and 30 slots")
+    }
+    if ((type(manifest["get"]("reserved_slot")) != int) or (manifest["reserved_slot"] != 30)) {
+        yield fail("slot 30 must remain reserved")
+    }
+    make original_fighters := roster["get"]("original_fighters", [])
+    make added_fighters := roster["get"]("added_fighters", [])
+    make fighters := manifest["get"]("profiles", [])
+    if ((not isinstance(original_fighters, list)) or (not isinstance(added_fighters, list)) or (not isinstance(fighters, list))) {
+        yield fail("roster fighter lists and motion profiles must be arrays")
+    }
+    make expected_fighters := (original_fighters + added_fighters)
+    if ((not all("(isinstance(fighter, dict) for fighter in expected_fighters)")) or (not all("(isinstance(fighter, dict) for fighter in fighters)"))) {
+        yield fail("every roster and motion profile entry must be an object")
+    }
+    if ((len(expected_fighters) != 29) or (len(fighters) != 29)) {
+        yield fail("both roster and motion library must contain exactly 29 fighters")
+    }
+    make expected_ids := "[fighter.get('id') for fighter in expected_fighters]"
+    if ((not all("(isinstance(fighter_id, str) and fighter_id for fighter_id in expected_ids)")) or (len(expected_ids) != len(set(expected_ids)))) {
+        yield fail("roster IDs must be non-empty and unique")
+    }
+    make expected_by_id := "{fighter.get('id'): fighter for fighter in expected_fighters}"
+    make seen_ids := set()
+    make seen_names := set()
+    make global_clips := manifest["get"]("clips", [])
+    if ((not isinstance(global_clips, list)) or (not all("(isinstance(clip, dict) for clip in global_clips)"))) {
+        yield fail("global clips must be an array of objects")
+    }
+    make clip_names := "[clip.get('name') for clip in global_clips]"
+    if ((len(clip_names) != 33) or (not all("(isinstance(name, str) and name for name in clip_names)")) or (len(set(clip_names)) != len(clip_names))) {
+        yield fail("motion contract must contain 33 unique clip definitions")
+    }
+    if (not ["punch_right_hand", "punch_left_hand", "kick_right_leg", "kick_left_leg"]["issubset"](clip_names)) {
+        yield fail("right/left hand and leg clips must remain separate")
+    }
+    each clip in global_clips {
+        if (not valid_frame_count(clip["get"]("frame_count"))) {
+            yield fail("invalid global frame count for " ++ text(clip["get"]("name")))
+        }
+        if (clip["get"]("source") != "runtime-skeletal") {
+            yield fail("unexpected global frame source for " ++ text(clip["get"]("name")))
+        }
+    }
+    make clip_lookup := "{clip['name']: clip for clip in global_clips}"
+    each fighter in fighters {
+        make fighter_id := fighter["get"]("id")
+        make name := fighter["get"]("name")
+        if ((not (fighter_id in expected_by_id)) or (fighter_id in seen_ids)) {
+            yield fail("unknown or duplicate fighter ID: " ++ text(fighter_id))
+        }
+        make expected := expected_by_id[fighter_id]
+        if (name != expected["get"]("name")) {
+            yield fail("display name mismatch for " ++ text(fighter_id))
+        }
+        if (name in seen_names) {
+            yield fail("duplicate display name: " ++ text(name))
+        }
+        make _ := seen_ids["add"](fighter_id)
+        make _ := seen_names["add"](name)
+        make slot := fighter["get"]("slot")
+        make expected_slot := expected["get"]("slot", expected["get"]("fighter_id"))
+        if ((type(slot) != int) or (type(expected_slot) != int) or (slot != expected_slot)) {
+            yield fail("slot mismatch for " ++ text(name) ++ ": " ++ text(slot))
+        }
+        make profile := fighter["get"]("motion_profile", {})
+        if (not isinstance(profile, dict)) {
+            yield fail("motion profile for " ++ text(name) ++ " must be an object")
+        }
+        make required_profile := ["stride", "reach", "kick_lift", "forward_lean", "idle_bob", "cadence", "guard_height", "weight"]
+        each key in required_profile {
+            make value := profile["get"](key)
+            if (not finite_profile_value(value)) {
+                yield fail("invalid " ++ text(key) ++ " motion profile for " ++ text(name))
+            }
+        }
+        make clips := fighter["get"]("clips", [])
+        if (not isinstance(clips, list)) {
+            yield fail(text(name) ++ " clips must be an array")
+        }
+        if (len(clips) != len(global_clips)) {
+            yield fail(text(name) ++ " does not declare all 33 motion clips")
+        }
+        if (not all("(isinstance(clip, dict) for clip in clips)")) {
+            yield fail(text(name) ++ " clip entries must be objects")
+        }
+        make fighter_clip_names := "[clip.get('name') for clip in clips]"
+        if (fighter_clip_names != clip_names) {
+            yield fail(text(name) ++ " clip order differs from the global contract")
+        }
+        each clip in clips {
+            make global_clip := clip_lookup["get"](clip["get"]("name"))
+            if ((global_clip == nothing) or (not valid_frame_count(clip["get"]("frame_count")))) {
+                yield fail("invalid frame count in " ++ text(name) ++ "/" ++ text(clip["get"]("name")))
+            }
+            if (clip["get"]("frame_count") != global_clip["get"]("frame_count")) {
+                yield fail("frame count mismatch in " ++ text(name) ++ "/" ++ text(clip["get"]("name")))
+            }
+            if (not ((4 <= clip["frame_count"]) and (clip["frame_count"] <= 16))) {
+                yield fail("invalid frame count in " ++ text(name) ++ "/" ++ text(clip["get"]("name")))
+            }
+            if (clip["get"]("source") != "runtime-skeletal") {
+                yield fail("unexpected frame source for " ++ text(name) ++ "/" ++ text(clip["get"]("name")))
+            }
+        }
+    }
+    if (seen_ids != set(expected_by_id)) {
+        yield fail("motion manifest is missing one or more roster IDs")
+    }
+    make policy := manifest["get"]("clip_policy", {})
+    if (not isinstance(policy, dict)) {
+        yield fail("clip_policy must be an object")
+    }
+    if (policy["get"]("authored_png_sheets") != false) {
+        yield fail("manifest must not claim unauthored PNG sheets")
+    }
+    if (policy["get"]("right_left_limbs") != "separate clip IDs and independently tracked attack-side state") {
+        yield fail("independent anatomical side policy is missing")
+    }
+    emit "Potreby motion manifest valid: 29 fighters x 33 clips = 957 clip tracks."
+    emit "Right/left hand and leg sequences are distinct; slot 30 remains reserved."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

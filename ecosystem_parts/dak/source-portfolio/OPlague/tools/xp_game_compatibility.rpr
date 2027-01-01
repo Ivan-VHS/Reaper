@@ -1,0 +1,155 @@
+# Converted from Python: source-portfolio/OPlague/tools/xp_game_compatibility.py
+# Target language: Reaper (.rpr)
+
+# Read-only compatibility audit for Windows XP SP3-era game requirements.
+#
+# This tool translates the old graphics, display, sound, input and network
+# expectations into explicit host-side findings. It never changes drivers,
+# registry keys, services, power plans or display modes.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make PROFILE_SCHEMA := "duckos.game-launch-profile.v1"
+make REPORT_SCHEMA := "oplague.xp-sp3-game-compatibility.v1"
+make MAX_INPUT_BYTES := (1024 * 1024)
+craft _finding(code, severity, message, next_step) {
+    yield {"code": code, "severity": severity, "message": message, "next_step": next_step}
+}
+
+craft audit_game_profile(profile, hardware) {
+    if ((not isinstance(profile, dict)) or (profile["get"]("schema") != PROFILE_SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected a {PROFILE_SCHEMA} profile')
+    }
+    make compatibility := profile["get"]("compatibility")
+    if (not isinstance(compatibility, dict)) {
+        # py-stmt: raise ValueError('profile.compatibility must be an object')
+    }
+    make display := compatibility["get"]("display", {})
+    if (not isinstance(display, dict)) {
+        # py-stmt: raise ValueError('profile.compatibility.display must be an object')
+    }
+    make findings := []
+    make graphics := compatibility["get"]("graphics", [])
+    make audio := compatibility["get"]("audio", [])
+    make input_apis := compatibility["get"]("input", [])
+    make network := compatibility["get"]("network", [])
+    each _item in [["graphics", graphics], ["audio", audio], ["input", input_apis], ["network", network]] {
+        if ((not isinstance(values, list)) or any("(not isinstance(item, str) for item in values)")) {
+            # py-stmt: raise ValueError(f'profile.compatibility.{field} must be a list of strings')
+        }
+    }
+    if ("glide" in graphics) {
+        make _ := findings["append"](_finding("XP-GFX-GLIDE", "warning", "The profile requests 3dfx Glide; modern GPUs generally need a separately installed Glide wrapper.", "Check a trusted wrapper's supported Glide version and keep its DLL beside the game only when the wrapper vendor documents that setup."))
+    }
+    if (("directdraw" in graphics) or any("(item in graphics for item in ('direct3d7', 'direct3d8', 'direct3d9'))")) {
+        make _ := findings["append"](_finding("XP-GFX-DX", "info", "The game uses a legacy DirectDraw/Direct3D path; this audit does not prove that a translation backend supports every call.", "Verify the selected Wine/Proton graphics backend and inspect the game's own log after a controlled test."))
+    }
+    if ("opengl" in graphics) {
+        make _ := findings["append"](_finding("XP-GFX-OPENGL", "info", "OpenGL support depends on the host driver's ICD and the compatibility runtime's GL bridge.", "Confirm the renderer and GL version reported by the host driver; do not infer support from the GPU name alone."))
+    }
+    make color_depth := display["get"]("color_depth", 32)
+    if (color_depth in [8, 16]) {
+        make _ := findings["append"](_finding("XP-DISPLAY-COLOR-DEPTH", "warning", "The profile requests " ++ text(color_depth) ++ "-bit color, a legacy mode that may not be exposed by a modern compositor.", "Try a per-game compatibility option or a runtime-managed virtual display; do not change the global desktop mode automatically."))
+    }
+    # py-assign: width, height = (display.get('width', 1024), display.get('height', 768))
+    vary _tmp_assign := [display["get"]("width", 1024), display["get"]("height", 768)]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    if (isinstance(width, bool) or isinstance(height, bool) or (not isinstance(width, int)) or (not isinstance(height, int)) or (width < 1) or (height < 1)) {
+        # py-stmt: raise ValueError('display width and height must be positive integers')
+    }
+    make ratio := (width / height)
+    if (not math["isclose"](ratio, (4 / 3), 0.015)) {
+        make _ := findings["append"](_finding("XP-DISPLAY-ASPECT", "info", "The requested display mode is not 4:3; classic interfaces may stretch, crop or misplace their HUD.", "Use a game-specific widescreen patch or integer/scaled viewport when available; preserve the original game files."))
+    }
+    make refresh := display["get"]("refresh_rate_hz", 60)
+    if (isinstance(refresh, bool) or (not isinstance(refresh, int)) or (not ((30 <= refresh) and (refresh <= 360)))) {
+        # py-stmt: raise ValueError('display.refresh_rate_hz must be an integer from 30 to 360')
+    }
+    if (refresh > 60) {
+        make _ := findings["append"](_finding("XP-DISPLAY-REFRESH", "warning", "The requested " ++ text(refresh) ++ " Hz mode may expose old frame-rate-dependent timing or physics.", "Use an in-game frame limiter or runtime cap and compare behavior at 60 Hz before changing host display settings."))
+    }
+    if ("eax" in audio) {
+        make _ := findings["append"](_finding("XP-AUDIO-EAX", "warning", "EAX is requested, but modern host audio stacks rarely expose the original hardware EAX path directly.", "Check whether the chosen runtime offers an OpenAL/EAX emulation layer; otherwise use the game's software audio mode."))
+    }
+    if (("directsound" in audio) or ("winmm" in audio)) {
+        make _ := findings["append"](_finding("XP-AUDIO-LEGACY", "info", "DirectSound/WinMM calls require the selected compatibility runtime's audio bridge.", "Check audio output, sample rate and channel layout in a short test session; this report does not play sound."))
+    }
+    if (("directinput" in input_apis) or ("xinput" in input_apis)) {
+        make _ := findings["append"](_finding("XP-INPUT-LEGACY", "info", "The profile requests a legacy input API; controller behavior depends on the host HID mapping.", "Verify buttons, axes, dead zones and cursor capture in the game's own input test."))
+    }
+    if (("directplay" in network) or ("ipx_spx" in network)) {
+        make _ := findings["append"](_finding("XP-NETWORK-LEGACY", "warning", "DirectPlay or IPX/SPX is requested; modern hosts do not provide a drop-in legacy LAN stack by default.", "Use a documented compatibility gateway or a private network tunnel; do not expose legacy game ports to the public internet."))
+    }
+    make hardware_summary := {"supplied": (hardware != nothing), "display_adapters": []}
+    if (hardware != nothing) {
+        if ((not isinstance(hardware, dict)) or (not isinstance(hardware["get"]("devices", []), list))) {
+            # py-stmt: raise ValueError('hardware snapshot must contain a devices list')
+        }
+        each device in hardware["get"]("devices", []) {
+            if (not isinstance(device, dict)) {
+                continue
+            }
+            make description := " "["join"]("(str(device.get(key) or '') for key in ('name', 'friendly_name', 'device_class'))")["casefold"]()
+            if any("(term in description for term in ('display', 'vga', '3d controller', 'gpu', 'graphics'))") {
+                make _ := hardware_summary["display_adapters"]["append"]({"name": str((device["get"]("name") or device["get"]("friendly_name") or "Unknown adapter")), "driver_version": str((device["get"]("driver_version") or "")), "status": str((device["get"]("status") or "unknown"))})
+            }
+        }
+        if (not hardware_summary["display_adapters"]) {
+            make _ := findings["append"](_finding("XP-HW-GPU-UNKNOWN", "warning", "The supplied snapshot did not identify a display adapter; no GPU or driver compatibility claim can be made.", "Capture a fresh read-only OPlague/DuckOS device snapshot before selecting a graphics backend."))
+        }
+    }
+    yield {"schema": REPORT_SCHEMA, "game": {"id": str(profile["get"]("id", "")), "name": str(profile["get"]("name", ""))}, "target": "windows-xp-sp3", "status": pick(any("(item['severity'] == 'warning' for item in findings)"), "attention_required", "reviewed"), "summary": {"findings": len(findings), "warnings": sum("(item['severity'] == 'warning' for item in findings)")}, "hardware": hardware_summary, "findings": findings, "read_only": true, "drivers_changed": false, "display_settings_changed": false, "registry_changed": false, "network_modified": false}
+}
+
+craft audit_file(path, hardware_path) {
+    make source := Path(path)["expanduser"]()
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise ValueError('profile must be a regular, non-symlink file')
+    }
+    if (source["stat"]()["st_size"] > MAX_INPUT_BYTES) {
+        # py-stmt: raise ValueError('profile exceeds the 1 MiB input limit')
+    }
+    make profile := json["loads"](source["read_text"]("utf-8"))
+    vary hardware := nothing
+    if (hardware_path != nothing) {
+        make snapshot_path := Path(hardware_path)["expanduser"]()
+        if (snapshot_path["is_symlink"]() or (not snapshot_path["is_file"]()) or (snapshot_path["stat"]()["st_size"] > MAX_INPUT_BYTES)) {
+            # py-stmt: raise ValueError('hardware snapshot must be a regular file no larger than 1 MiB')
+        }
+        change hardware := json["loads"](snapshot_path["read_text"]("utf-8"))
+    }
+    yield audit_game_profile(profile, hardware)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Audit XP-era game API and hardware requirements without changing the host.")
+    make _ := parser["add_argument"]("profile", Path)
+    make _ := parser["add_argument"]("--hardware", Path, "optional read-only OPlague/DuckOS device snapshot")
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := audit_file(args["profile"], args["hardware"])
+    make encoded := (json["dumps"](report, false, 2, false) + "\n")
+    if args["output"] {
+        if ((args["output"]["resolve"]() == args["profile"]["resolve"]()) or (args["hardware"] and (args["output"]["resolve"]() == args["hardware"]["resolve"]()))) {
+            # py-stmt: raise ValueError('report output must not overwrite an input file')
+        }
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](encoded, "utf-8", "\n")
+    } else {
+        emit encoded
+    }
+    yield 0
+    # py-except (OSError, ValueError, TypeError, json.JSONDecodeError)
+    emit "xp-game-compatibility: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

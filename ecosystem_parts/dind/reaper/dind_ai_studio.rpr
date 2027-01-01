@@ -1,0 +1,162 @@
+# DIND Studio AI/film orchestration root.
+# All application logic in this delivery is Reaper .rpr source.
+
+import "dind_ai/ai_policy.rpr" as policy
+import "dind_ai/ai_provider.rpr" as providers
+import "dind_ai/ai_prompt.rpr" as prompts
+import "dind_ai/ai_story.rpr" as story
+import "dind_ai/ai_frames.rpr" as frames
+import "dind_ai/ai_jobs.rpr" as jobs
+import "dind_ai/ai_timeline.rpr" as timeline
+import "dind_ai/ai_host.rpr" as host
+import "dind_ai/ai_quality.rpr" as quality
+
+export make DIND_AI_STUDIO_VERSION := "1.0.0"
+export make DIND_AI_STUDIO_SCHEMA := "dind.ai.studio.v1"
+
+export craft capabilities() {
+    yield [
+        DIND_AI_STUDIO_SCHEMA,
+        DIND_AI_STUDIO_VERSION,
+        ["text", "image", "video", "audio", "multimodal"],
+        ["story", "script", "character_bible", "shot_breakdown", "storyboard", "prompt_refine", "text_to_image", "image_to_image", "inpaint", "outpaint", "image_upscale", "character_sheet", "storyboard_frame", "keyframe_generation", "text_to_video", "image_to_video", "video_to_video", "frame_interpolation", "video_upscale", "shot_extend", "lip_sync", "storyboard_to_animatic", "voice_generation", "foley_generation", "music_generation", "audio_to_audio", "speech_translation", "script_to_film", "prompt_to_film", "film_package"],
+        ["anime_frame_generation", "exposure_sheets", "onion_skin_metadata", "character_bibles", "style_bibles", "shot_breakdown", "storyboard", "animatic", "temporal_anchors", "continuity_keys", "provider_routing", "job_queue", "pause_resume_contract", "artifact_verification", "timeline_insertion_contract", "sequence_render_contract"],
+        "host_media_and_model_adapters_required"
+    ]
+}
+
+export craft validate_request(request) {
+    yield policy["validate_request"](request)
+}
+
+export craft create_story(project_id, request_id, idea, genre, tone, target_rating, references, budget_seconds) {
+    yield story["build_story_request"](request_id, project_id, idea, genre, tone, target_rating, references, budget_seconds)
+}
+
+export craft create_script(project_id, sequence_id, request_id, context, genre, target_rating, references, budget_seconds) {
+    yield story["build_script_request"](request_id, project_id, sequence_id, context, genre, target_rating, references, budget_seconds)
+}
+
+export craft create_shot_breakdown(project_id, sequence_id, request_id, script_context, style_bible_ref, fps, width, height, budget_seconds) {
+    yield story["build_shot_breakdown_request"](request_id, project_id, sequence_id, script_context, style_bible_ref, fps, width, height, budget_seconds)
+}
+
+export craft validate_storyboard(board) {
+    yield story["validate_storyboard"](board)
+}
+
+export craft validate_style_bible(bible) {
+    yield prompts["validate_style_bible"](bible)
+}
+
+export craft storyboard_shot_prompt_descriptor(scene, shot) {
+    yield story["shot_prompt_descriptor"](scene, shot)
+}
+
+export craft build_shot_prompt_request(request_id, project_id, sequence_id, shot_id, prompt_bundle, width, height, fps, frame_count, seed, guidance, steps, output_format, audio_policy, priority, budget_seconds) {
+    yield prompts["build_prompt_request"](request_id, project_id, sequence_id, shot_id, prompt_bundle, width, height, fps, frame_count, seed, guidance, steps, output_format, audio_policy, priority, budget_seconds)
+}
+
+export craft compose_shot_prompt(style_bible, shot_descriptor, reference_ids, continuity_key) {
+    yield prompts["build_shot_prompt"](style_bible, shot_descriptor, reference_ids, continuity_key)
+}
+
+export craft build_video_request(request_id, project_id, sequence_id, shot_id, task, prompt_text, negative_prompt, reference_ids, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds) {
+    when not contains(["text_to_video", "image_to_video", "video_to_video", "frame_interpolation", "video_upscale", "shot_extend", "storyboard_to_animatic", "lip_sync"], task) {
+        yield ["ERR", "DIND-AI-STUDIO-0001", "Requested task is not a video-generation task."]
+    }
+    yield policy["build_request"](request_id, task, prompt_text, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds)
+}
+
+export craft build_image_request(request_id, project_id, sequence_id, shot_id, task, prompt_text, negative_prompt, reference_ids, width, height, seed, guidance, steps, output_format, continuity_key, priority, budget_seconds) {
+    when not contains(["text_to_image", "image_to_image", "inpaint", "outpaint", "image_upscale", "character_sheet", "storyboard_frame", "keyframe_generation"], task) {
+        yield ["ERR", "DIND-AI-STUDIO-0010", "Requested task is not an image-generation task."]
+    }
+    yield policy["build_request"](request_id, task, prompt_text, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, 0, 1, seed, guidance, steps, output_format, continuity_key, "none", priority, budget_seconds)
+}
+
+export craft build_audio_request(request_id, project_id, sequence_id, shot_id, task, prompt_text, negative_prompt, reference_ids, output_format, priority, budget_seconds) {
+    when not contains(["voice_generation", "foley_generation", "music_generation", "audio_to_audio", "speech_translation"], task) {
+        yield ["ERR", "DIND-AI-STUDIO-0011", "Requested task is not an audio-generation task."]
+    }
+    yield policy["build_request"](request_id, task, prompt_text, negative_prompt, reference_ids, project_id, sequence_id, shot_id, 0, 0, 0, 0, -1, 0, 1, output_format, "", "none", priority, budget_seconds)
+}
+
+export craft build_film_request(request_id, project_id, sequence_id, shot_id, task, prompt_text, negative_prompt, reference_ids, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds) {
+    when not contains(["script_to_film", "prompt_to_film", "film_package"], task) {
+        yield ["ERR", "DIND-AI-STUDIO-0012", "Requested task is not a film-workflow task."]
+    }
+    yield policy["build_request"](request_id, task, prompt_text, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds)
+}
+
+export craft build_generic_request(request_id, task, prompt_text, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds) {
+    yield policy["build_request"](request_id, task, prompt_text, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds)
+}
+
+export craft route_request(request, provider_registry, allow_remote) {
+    yield providers["select_provider"](request, provider_registry, allow_remote)
+}
+
+export craft create_generation_job(job_id, request, provider_descriptor, parent_job_ids, created_at, generation, allow_remote) {
+    yield jobs["create_job"](job_id, request, provider_descriptor, parent_job_ids, created_at, generation, allow_remote)
+}
+
+export craft update_generation_job(job, next_state, progress, artifact_ref, error_code, checkpoint_ref, updated_at, expected_generation, artifact_verified) {
+    yield jobs["transition_job"](job, next_state, progress, artifact_ref, error_code, checkpoint_ref, updated_at, expected_generation, artifact_verified)
+}
+
+export craft retry_generation_job(job, updated_at, expected_generation) {
+    yield jobs["retry_job"](job, updated_at, expected_generation)
+}
+
+export craft plan_frame_window(sequence_id, shot_id, fps, frame_start, frame_end, key_interval, seed, width, height, reference_ids, continuity_key) {
+    yield frames["build_frame_plan"](sequence_id, shot_id, fps, frame_start, frame_end, key_interval, seed, width, height, reference_ids, continuity_key)
+}
+
+export craft generate_frame_records(frame_plan) {
+    yield frames["frame_records"](frame_plan)
+}
+
+export craft build_exposure_sheet(sequence_id, shot_id, fps, frame_start, exposure_lengths) {
+    yield frames["exposure_sheet"](sequence_id, shot_id, fps, frame_start, exposure_lengths)
+}
+
+export craft verify_ai_artifact(artifact_manifest) {
+    yield timeline["validate_artifact"](artifact_manifest)
+}
+
+export craft validate_quality_report(report) {
+    yield quality["validate_quality_report"](report)
+}
+
+export craft approve_delivery(report, minimum_identity_ppm, minimum_temporal_ppm, minimum_visual_ppm, minimum_completeness_ppm, human_approved) {
+    yield quality["delivery_gate"](report, minimum_identity_ppm, minimum_temporal_ppm, minimum_visual_ppm, minimum_completeness_ppm, human_approved)
+}
+
+export craft prepare_generated_clip(clip_id, sequence_id, track_id, timeline_start, artifact_manifest, expected_fps, generation) {
+    yield timeline["build_generated_clip"](clip_id, sequence_id, track_id, timeline_start, artifact_manifest, expected_fps, generation)
+}
+
+export craft prepare_generated_frame(frame_id, sequence_id, track_id, timeline_frame, artifact_manifest, expected_fps, generation) {
+    yield timeline["build_generated_frame"](frame_id, sequence_id, track_id, timeline_frame, artifact_manifest, expected_fps, generation)
+}
+
+export craft insert_generated_clip(clip, host_capabilities, expected_generation) {
+    yield timeline["insert_generated_clip"](clip, host_capabilities, expected_generation)
+}
+
+export craft host_preflight(host_capabilities) {
+    yield host["host_readiness"](host_capabilities)
+}
+
+export craft build_final_render(sequence_id, fps, width, height, frame_start, frame_end, color_profile, audio_policy, output_format) {
+    yield timeline["build_sequence_render"](sequence_id, fps, width, height, frame_start, frame_end, color_profile, audio_policy, output_format)
+}
+
+export craft provider_task_catalog() {
+    yield policy["task_catalog"]()
+}
+
+export craft host_adapter_manifest() {
+    yield host["adapter_manifest"]()
+}

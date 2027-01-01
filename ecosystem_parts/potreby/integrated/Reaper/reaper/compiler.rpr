@@ -1,0 +1,642 @@
+# Converted from Python: integrated/Reaper/reaper/compiler.py
+# Target language: Reaper (.rpr)
+
+# Typed front-end IR for Reaper.
+#
+# This is a portable compiler front end, not a machine-code backend. It preserves
+# source locations and emits deterministic JSON suitable for later backends.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+# py-import: from .fixed_width import FIXED_INTEGER_RANGES, fixed_integer_fits, is_fixed_integer_type
+# py-import: from .parser import Node, parse
+# py-import: from .shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES
+# class TypeDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: line: int
+# py-ann: column: int
+craft TypeDiagnostic__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "line": self["line"], "column": self["column"]}
+}
+
+# class _Binding
+# py-ann: type_name: str
+# py-ann: mutable: bool
+# class IRNode
+# Immutable, source-mapped intermediate representation node.
+# py-ann: opcode: str
+# py-ann: value: Any
+# py-ann: type_name: str
+# py-ann: line: int
+# py-ann: column: int
+make children := []
+craft IRNode__as_dict(self) {
+    yield {"opcode": self["opcode"], "value": _json_value(self["value"]), "type": self["type_name"], "source": {"line": self["line"], "column": self["column"]}, "children": "[child.as_dict() for child in self.children]"}
+}
+
+# class CompilationUnit
+# py-ann: format_version: int
+# py-ann: source_digest: str
+# py-ann: root: IRNode
+# py-ann: diagnostics: tuple[TypeDiagnostic, ...]
+# @property
+craft CompilationUnit__ir_digest(self) {
+    make encoded := json["dumps"](self["root"]["as_dict"](), true, false, [",", ":"])
+    yield hashlib["sha256"](encoded["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft CompilationUnit__as_dict(self) {
+    yield {"format": "quarry-ir", "format_version": self["format_version"], "source_digest": self["source_digest"], "ir_digest": self["ir_digest"], "diagnostics": "[item.as_dict() for item in self.diagnostics]", "root": self["root"]["as_dict"]()}
+}
+
+# class OptimizationStats
+# py-ann: nodes_before: int
+# py-ann: nodes_after: int
+# py-ann: folded_expressions: int
+# class StaticTypeError(ValueError)
+craft StaticTypeError____init__(self, diagnostics) {
+    # py-assign: self.diagnostics = diagnostics
+    vary _tmp_assign := diagnostics
+    make summary := "; "["join"]("(f'{item.line}:{item.column}: [{item.code}] {item.message}' for item in diagnostics)")
+    make _ := super()["__init__"]((summary or "static type check failed"))
+}
+
+make _BUILTINS := {"size": [1, 1, "Number"], "text": [1, 1, "Text"], "number": [1, 1, "Number"], "kind": [1, 1, "Text"], "range": [1, 3, "Range"], "push": [2, 2, "List[Any]"], "first": [1, 1, "Any"], "rest": [1, 1, "List[Any]"], "sum": [1, 1, "Number"], "sorted": [1, 1, "List[Any]"], "map": [2, 2, "List[Any]"], "keep": [2, 2, "List[Any]"], "fold": [3, 3, "Any"], "say": [1, nothing, "Nothing"], "ask": [1, 1, "Text"], "assert": [1, 2, "Nothing"], "scholastic_normalize": [1, 1, "Text"], "scholastic_context": [0, 0, "ProofContext"], "scholastic_assume": [3, 3, "ProofContext"], "scholastic_axiom": [3, 3, "ProofContext"], "scholastic_truth": [2, 2, "ProofContext"], "scholastic_modus_ponens": [4, 4, "ProofContext"], "scholastic_and_intro": [4, 4, "ProofContext"], "scholastic_and_left": [3, 3, "ProofContext"], "scholastic_and_right": [3, 3, "ProofContext"], "scholastic_or_left": [4, 4, "ProofContext"], "scholastic_or_right": [4, 4, "ProofContext"], "scholastic_or_elim": [7, 7, "ProofContext"], "scholastic_imp_intro": [4, 4, "ProofContext"], "scholastic_contradiction": [4, 4, "ProofContext"], "scholastic_not_intro": [4, 4, "ProofContext"], "scholastic_ex_falso": [4, 4, "ProofContext"], "scholastic_iff_intro": [4, 4, "ProofContext"], "scholastic_iff_left": [3, 3, "ProofContext"], "scholastic_iff_right": [3, 3, "ProofContext"], "scholastic_theorem": [3, 3, "ProofCertificate"], "scholastic_verify": [1, 1, "Boolean"], "scholastic_explain": [1, 1, "Map"], "scholastic_steps": [1, 1, "List[Map]"], "scholastic_question": [2, 2, "Disputation"], "scholastic_objection": [3, 3, "Disputation"], "scholastic_sed_contra": [3, 3, "Disputation"], "scholastic_respondeo": [2, 2, "Disputation"], "scholastic_reply": [3, 3, "Disputation"], "scholastic_determine": [2, 2, "Disputation"], "scholastic_argument_report": [1, 1, "Map"]}
+make _VALID_OPCODES := ["program", "declare", "change", "emit", "yield", "function", "when", "each", "while", "expression", "block", "literal", "name", "list", "index", "unary", "call", "binary"]
+craft _json_value(value) {
+    if isinstance(value, tuple) {
+        yield "[_json_value(item) for item in value]"
+    }
+    if isinstance(value, list) {
+        yield "[_json_value(item) for item in value]"
+    }
+    if isinstance(value, dict) {
+        yield "{str(key): _json_value(item) for key, item in value.items()}"
+    }
+    if ((value == nothing) or isinstance(value, [str, int, float, bool])) {
+        yield value
+    }
+    yield repr(value)
+}
+
+# class TypeChecker
+# Conservative static checker for the currently implemented language slice.
+#
+#     Function parameters start as Any because 0.1 has no type-annotation syntax.
+#     A later assignment of incompatible known types is rejected in strict mode.
+#     Runtime semantics remain unchanged unless callers explicitly run this pass.
+#
+craft TypeChecker____init__(self) {
+    # py-ann: self.scopes: list[dict[str, _Binding]] = [{}]
+    # py-ann: self.functions: dict[str, tuple[int, str]] = {}
+    # py-ann: self.diagnostics: list[TypeDiagnostic] = []
+    # py-ann: self.node_types: dict[int, str] = {}
+    # py-ann: self.return_types: list[list[str]] = []
+}
+
+craft TypeChecker__check(self, tree) {
+    make _ := self["_check_block"](tree, false)
+    yield tuple(self["diagnostics"])
+}
+
+craft TypeChecker___error(self, node, code, message) {
+    make _ := self["diagnostics"]["append"](TypeDiagnostic(code, message, node["token"]["line"], node["token"]["column"]))
+}
+
+craft TypeChecker___lookup(self, name) {
+    each scope in reversed(self["scopes"]) {
+        if (name in scope) {
+            yield scope[name]
+        }
+    }
+    yield nothing
+}
+
+# @staticmethod
+craft TypeChecker___unify(left, right) {
+    if (left == right) {
+        yield left
+    }
+    if ((left == "Any") or (right == "Any")) {
+        yield "Any"
+    }
+    if (is_fixed_integer_type(left) or is_fixed_integer_type(right)) {
+        yield "Any"
+    }
+    if ([left, right] <= ["Integer", "Number"]) {
+        yield "Number"
+    }
+    if (left["startswith"]("List[") and right["startswith"]("List[")) {
+        yield "List[Any]"
+    }
+    yield "Any"
+}
+
+craft TypeChecker___check_block(self, block, create_scope) {
+    if create_scope {
+        make _ := self["scopes"]["append"]({})
+    }
+    each statement in (block["children"] or []) {
+        if (statement["kind"] == "function") {
+            # py-assign: name, parameters = statement.value
+            vary _tmp_assign := statement["value"]
+            make name := _tmp_assign[0]
+            make parameters := _tmp_assign[1]
+            make _ := self["scopes"][(-1)]["setdefault"](name, _Binding("Function", false))
+            make _ := self["functions"]["setdefault"](name, [len(parameters), "Any"])
+        }
+    }
+    each statement in (block["children"] or []) {
+        make _ := self["_statement"](statement)
+    }
+    if create_scope {
+        make _ := self["scopes"]["pop"]()
+    }
+}
+
+# @staticmethod
+craft TypeChecker___integer_literal(node) {
+    if ((node["kind"] == "literal") and (type(node["value"]) == int)) {
+        yield node["value"]
+    }
+    if ((node["kind"] == "unary") and (node["value"] == "-") and (len((node["children"] or [])) == 1)) {
+        make value := TypeChecker["_integer_literal"]((node["children"] or [])[0])
+        yield pick((value != nothing), (-value), nothing)
+    }
+    yield nothing
+}
+
+craft TypeChecker___statement(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "declare") {
+        # py-assign: name, mutable = node.value[:2]
+        vary _tmp_assign := node["value"][slice_range(0, 2)]
+        make name := _tmp_assign[0]
+        make mutable := _tmp_assign[1]
+        vary value_type := self["_infer"](children[0])
+        if (declared_type != nothing) {
+            if (not is_fixed_integer_type(declared_type)) {
+                make _ := self["_error"](node, "fixed-type-unsupported", "unsupported fixed-width integer type '" ++ text(declared_type) ++ "'")
+            } else {
+                vary literal := self["_integer_literal"](children[0])
+                if (literal != nothing) {
+                    if fixed_integer_fits(literal, declared_type) {
+                        vary value_type := declared_type
+                    } else {
+                        make _ := self["_error"](node, "fixed-type-range", "integer literal is outside the " ++ text(declared_type) ++ " range")
+                        vary value_type := declared_type
+                    }
+                } else {
+                    if (value_type != declared_type) {
+                        make _ := self["_error"](node, "fixed-type-initializer", "cannot initialize " ++ text(declared_type) ++ " with " ++ text(value_type))
+                        vary value_type := declared_type
+                    } else {
+                        vary value_type := declared_type
+                    }
+                }
+            }
+        }
+        # py-assign: self.node_types[id(node)] = value_type
+        vary _tmp_assign := value_type
+        if (name in self["scopes"][(-1)]) {
+            make _ := self["_error"](node, "duplicate-binding", "'" ++ text(name) ++ "' is already defined in this scope")
+        } else {
+            # py-assign: self.scopes[-1][name] = _Binding(value_type, mutable)
+            vary _tmp_assign := _Binding(value_type, mutable)
+        }
+    } else {
+        if (node["kind"] == "change") {
+            make binding := self["_lookup"](node["value"])
+            vary value_type := self["_infer"](children[0])
+            if (binding == nothing) {
+                make _ := self["_error"](node, "unknown-name", "unknown name '" ++ text(node["value"]) ++ "'")
+            } else {
+                if (not binding["mutable"]) {
+                    make _ := self["_error"](node, "immutable-binding", "'" ++ text(node["value"]) ++ "' is immutable; declare it with 'vary'")
+                } else {
+                    vary literal := self["_integer_literal"](children[0])
+                    if (is_fixed_integer_type(binding["type_name"]) and (literal != nothing)) {
+                        if fixed_integer_fits(literal, binding["type_name"]) {
+                            vary value_type := binding["type_name"]
+                        } else {
+                            make _ := self["_error"](node, "fixed-type-range", "integer literal is outside the " ++ text(binding["type_name"]) ++ " range")
+                        }
+                    }
+                    if ((binding["type_name"] != "Any") and (value_type != "Any") and (self["_unify"](binding["type_name"], value_type) == "Any")) {
+                        make _ := self["_error"](node, "assignment-type", "cannot assign " ++ text(value_type) ++ " to " ++ text(binding["type_name"]) ++ " binding '" ++ text(node["value"]) ++ "'")
+                    }
+                }
+            }
+        } else {
+            if (node["kind"] == "function") {
+                # py-assign: name, parameters = node.value
+                vary _tmp_assign := node["value"]
+                make name := _tmp_assign[0]
+                make parameters := _tmp_assign[1]
+                make _ := self["functions"]["setdefault"](name, [len(parameters), "Any"])
+                make _ := self["scopes"]["append"]("{parameter: _Binding('Any', False) for parameter in parameters}")
+                make returns := []
+                make _ := self["return_types"]["append"](returns)
+                make _ := self["_check_block"](children[0], false)
+                make _ := self["return_types"]["pop"]()
+                vary return_type := "Nothing"
+                each item in returns {
+                    vary return_type := pick((return_type == "Nothing"), item, self["_unify"](return_type, item))
+                }
+                # py-assign: self.functions[name] = (len(parameters), return_type if returns else 'Nothing')
+                vary _tmp_assign := [len(parameters), pick(returns, return_type, "Nothing")]
+                make _ := self["scopes"]["pop"]()
+            } else {
+                if (node["kind"] == "yield") {
+                    if (not self["return_types"]) {
+                        make _ := self["_error"](node, "yield-outside-function", "'yield' is only valid inside a function")
+                    }
+                    vary value_type := pick(children, self["_infer"](children[0]), "Nothing")
+                    if self["return_types"] {
+                        make _ := self["return_types"][(-1)]["append"](value_type)
+                    }
+                } else {
+                    if (node["kind"] == "emit") {
+                        make _ := self["_infer"](children[0])
+                    } else {
+                        if (node["kind"] == "when") {
+                            make _ := self["_infer"](children[0])
+                            make _ := self["_check_block"](children[1])
+                            if (len(children) == 3) {
+                                make _ := self["_check_block"](children[2])
+                            }
+                        } else {
+                            if (node["kind"] == "each") {
+                                make iterable_type := self["_infer"](children[0])
+                                if (not ((iterable_type == "Any") or (iterable_type == "Range") or (iterable_type == "Text") or iterable_type["startswith"]("List["))) {
+                                    make _ := self["_error"](node, "not-iterable", "'each' cannot iterate over " ++ text(iterable_type))
+                                }
+                                make element_type := pick((iterable_type == "Text"), "Text", pick(iterable_type["startswith"]("List["), iterable_type[slice_range(5, (-1))], "Any"))
+                                make _ := self["scopes"]["append"]({text(node["value"]): _Binding(element_type, false)})
+                                make _ := self["_check_block"](children[1], false)
+                                make _ := self["scopes"]["pop"]()
+                            } else {
+                                if (node["kind"] == "while") {
+                                    make _ := self["_infer"](children[0])
+                                    make _ := self["_check_block"](children[1])
+                                } else {
+                                    if (node["kind"] == "block") {
+                                        make _ := self["_check_block"](node)
+                                    } else {
+                                        if (node["kind"] == "expression") {
+                                            make _ := self["_infer"](children[0])
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft TypeChecker___infer(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        make value := node["value"]
+        vary result := pick((value == nothing), "Nothing", pick(isinstance(value, bool), "Boolean", pick(isinstance(value, int), "Integer", pick(isinstance(value, float), "Number", pick(isinstance(value, str), "Text", "Any")))))
+    } else {
+        if (node["kind"] == "name") {
+            make binding := self["_lookup"](node["value"])
+            if (binding != nothing) {
+                vary result := binding["type_name"]
+            } else {
+                if ((node["value"] in _BUILTINS) or (node["value"] in self["functions"])) {
+                    vary result := "Function"
+                } else {
+                    make _ := self["_error"](node, "unknown-name", "unknown name '" ++ text(node["value"]) ++ "'")
+                    vary result := "Any"
+                }
+            }
+        } else {
+            if (node["kind"] == "list") {
+                vary element_type := "Nothing"
+                each item in children {
+                    make item_type := self["_infer"](item)
+                    vary element_type := pick((element_type == "Nothing"), item_type, self["_unify"](element_type, item_type))
+                }
+                vary result := "List[" ++ text(pick((element_type != "Nothing"), element_type, "Any")) ++ "]"
+            } else {
+                if (node["kind"] == "map") {
+                    if (len(children) % 2) {
+                        make _ := self["_error"](node, "map-shape", "map entries must contain key/value pairs")
+                    }
+                    each item in children {
+                        make _ := self["_infer"](item)
+                    }
+                    vary result := "Map"
+                } else {
+                    if (node["kind"] == "index") {
+                        make collection_type := self["_infer"](children[0])
+                        make index_type := self["_infer"](children[1])
+                        if (collection_type == "Map") {
+                            if (not (index_type in ["Any", "Text"])) {
+                                make _ := self["_error"](node, "index-type", "map indexes must be text")
+                            }
+                            vary result := "Any"
+                        } else {
+                            if collection_type["startswith"]("List[") {
+                                if (not (index_type in ["Any", "Integer"])) {
+                                    make _ := self["_error"](node, "index-type", "sequence indexes must be whole numbers")
+                                }
+                                vary result := collection_type[slice_range(5, (-1))]
+                            } else {
+                                if (collection_type == "Text") {
+                                    if (not (index_type in ["Any", "Integer"])) {
+                                        make _ := self["_error"](node, "index-type", "text indexes must be whole numbers")
+                                    }
+                                    vary result := "Text"
+                                } else {
+                                    if (collection_type == "Any") {
+                                        vary result := "Any"
+                                    } else {
+                                        make _ := self["_error"](node, "not-indexable", text(collection_type) ++ " cannot be indexed")
+                                        vary result := "Any"
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if (node["kind"] == "unary") {
+                            make operand := self["_infer"](children[0])
+                            if ((node["value"] == "-") and (not (operand in ["Any", "Integer", "Number"])) and (not is_fixed_integer_type(operand))) {
+                                make _ := self["_error"](node, "unary-type", "unary '-' expects a number")
+                            }
+                            if ((node["value"] == "-") and (operand in ["u8", "u16", "u32", "u64"])) {
+                                make _ := self["_error"](node, "unary-type", "unary '-' is not valid for " ++ text(operand))
+                            }
+                            vary result := pick((node["value"] == "NOT"), "Boolean", pick(is_fixed_integer_type(operand), operand, "Number"))
+                        } else {
+                            if (node["kind"] == "call") {
+                                vary result := self["_call_type"](node)
+                            } else {
+                                if (node["kind"] == "binary") {
+                                    make operator := node["value"]
+                                    if (operator == "~>") {
+                                        if (children[1]["kind"] == "call") {
+                                            vary result := self["_call_type"](children[1], self["_infer"](children[0]))
+                                        } else {
+                                            make _ := self["_infer"](children[0])
+                                            make _ := self["_infer"](children[1])
+                                            vary result := "Any"
+                                        }
+                                    } else {
+                                        vary left := self["_infer"](children[0])
+                                        vary right := self["_infer"](children[1])
+                                        if (operator in ["+", "-", "*", "/", "//", "%", "**"]) {
+                                            make left_literal := self["_integer_literal"](children[0])
+                                            make right_literal := self["_integer_literal"](children[1])
+                                            if (is_fixed_integer_type(left) and (right == "Integer") and (right_literal != nothing)) {
+                                                if fixed_integer_fits(right_literal, left) {
+                                                    vary right := left
+                                                } else {
+                                                    make _ := self["_error"](node, "fixed-type-range", "integer literal is outside the " ++ text(left) ++ " range")
+                                                }
+                                            } else {
+                                                if (is_fixed_integer_type(right) and (left == "Integer") and (left_literal != nothing)) {
+                                                    if fixed_integer_fits(left_literal, right) {
+                                                        vary left := right
+                                                    } else {
+                                                        make _ := self["_error"](node, "fixed-type-range", "integer literal is outside the " ++ text(right) ++ " range")
+                                                    }
+                                                }
+                                            }
+                                            make numeric := ["Any", "Integer", "Number", FIXED_INTEGER_RANGES]
+                                            each operand in [left, right] {
+                                                if (not (operand in numeric)) {
+                                                    make _ := self["_error"](node, "numeric-operands", "'" ++ text(operator) ++ "' expects numeric operands, got " ++ text(operand))
+                                                }
+                                            }
+                                            if (is_fixed_integer_type(left) or is_fixed_integer_type(right)) {
+                                                if (left != right) {
+                                                    make _ := self["_error"](node, "fixed-type-arithmetic", "fixed-width arithmetic needs matching operands, got " ++ text(left) ++ " and " ++ text(right))
+                                                    vary result := "Any"
+                                                } else {
+                                                    vary result := pick((operator == "/"), "Number", left)
+                                                }
+                                            } else {
+                                                vary result := pick(((operator == "/") or ("Number" in [left, right])), "Number", "Integer")
+                                            }
+                                        } else {
+                                            if (operator == "++") {
+                                                if ((not (left in ["Any", "Text"])) or (not (right in ["Any", "Text"]))) {
+                                                    make _ := self["_error"](node, "text-operands", "'++' joins text values only")
+                                                }
+                                                vary result := "Text"
+                                            } else {
+                                                if (operator in ["<", "<=", ">", ">="]) {
+                                                    make compatible := ((left == "Any") or (right == "Any") or ((left in ["Integer", "Number"]) and (right in ["Integer", "Number"])) or (is_fixed_integer_type(left) and (left == right)) or ((left == right) and (right == "Text")))
+                                                    if (not compatible) {
+                                                        make _ := self["_error"](node, "comparison-operands", "comparison needs two numbers or two text values")
+                                                    }
+                                                    vary result := "Boolean"
+                                                } else {
+                                                    if (operator in ["==", "!="]) {
+                                                        vary result := "Boolean"
+                                                    } else {
+                                                        vary result := "Any"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    vary result := "Any"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    # py-assign: self.node_types[id(node)] = result
+    vary _tmp_assign := result
+    yield result
+}
+
+craft TypeChecker___call_type(self, node, piped_type) {
+    make children := (node["children"] or [])
+    make callee := children[0]
+    make name := pick((callee["kind"] == "name"), callee["value"], nothing)
+    make argument_types := pick((piped_type != nothing), [piped_type], [])
+    make _ := argument_types["extend"]("(self._infer(item) for item in children[1:])")
+    if (name in _BUILTINS) {
+        # py-assign: minimum, maximum, result = _BUILTINS[name]
+        vary _tmp_assign := _BUILTINS[name]
+        make minimum := _tmp_assign[0]
+        make maximum := _tmp_assign[1]
+        make result := _tmp_assign[2]
+        make count := len(argument_types)
+        if ((count < minimum) or ((maximum != nothing) and (count > maximum))) {
+            make expected := pick((minimum == maximum), str(minimum), pick((maximum == nothing), "at least " ++ text(minimum), text(minimum) ++ ".." ++ text(maximum)))
+            make _ := self["_error"](node, "call-arity", text(name) ++ "() expects " ++ text(expected) ++ " arguments, got " ++ text(count))
+        }
+        if ((name == "sum") and argument_types and (not (argument_types[0] in ["Any", "List[Any]", "List[Integer]", "List[Number]"]))) {
+            make _ := self["_error"](node, "builtin-argument", "sum() expects a list of numbers")
+        }
+        if ((name == "number") and argument_types and (argument_types[0] == "Boolean")) {
+            make _ := self["_error"](node, "builtin-argument", "number() does not convert booleans")
+        }
+        if (name in SHELLFISH_FUNCTION_NAMES) {
+            if (argument_types and (not (argument_types[0] in ["Any", "Text"]))) {
+                make _ := self["_error"](node, "builtin-argument", text(name) ++ "() label must be Text")
+            }
+            if ((len(argument_types) > 1) and (not (argument_types[1] in ["Any", "Map", "Nothing"]))) {
+                make _ := self["_error"](node, "builtin-argument", text(name) ++ "() metadata must be a Map or nothing")
+            }
+        }
+        yield result
+    }
+    if (name in self["functions"]) {
+        # py-assign: arity, result = self.functions[name]
+        vary _tmp_assign := self["functions"][name]
+        make arity := _tmp_assign[0]
+        make result := _tmp_assign[1]
+        if (len(argument_types) != arity) {
+            make _ := self["_error"](node, "call-arity", text(name) ++ "() expects " ++ text(arity) ++ " arguments, got " ++ text(len(argument_types)))
+        }
+        yield result
+    }
+    make callee_type := self["_infer"](callee)
+    if ((callee_type != "Any") and (callee_type != "Function")) {
+        make _ := self["_error"](node, "not-callable", text(callee_type) ++ " is not callable")
+    }
+    yield "Any"
+}
+
+craft _lower(node, inferred) {
+    make token := node["token"]
+    yield IRNode(node["kind"], _json_value(node["value"]), inferred["get"](id(node), "Any"), token["line"], token["column"], tuple("(_lower(child, inferred) for child in node.children or [])"))
+}
+
+craft verify_ir(root) {
+    # Validate structural invariants before another tool consumes the IR.
+    if (root["opcode"] != "program") {
+        # py-stmt: raise ValueError('IR root must be a program node')
+    }
+    craft visit(node) {
+        if (not (node["opcode"] in _VALID_OPCODES)) {
+            # py-stmt: raise ValueError(f'unknown IR opcode: {node.opcode}')
+        }
+        if ((not node["type_name"]) or (node["line"] < 1) or (node["column"] < 1)) {
+            # py-stmt: raise ValueError('IR nodes require a type and positive source coordinates')
+        }
+        each child in node["children"] {
+            make _ := visit(child)
+        }
+    }
+
+    make _ := visit(root)
+}
+
+craft compile_source(source, filename) {
+    # Parse, type-check and lower source into a deterministic portable IR.
+    make tree := parse(source, filename)
+    make checker := TypeChecker()
+    make diagnostics := checker["check"](tree)
+    if (strict and diagnostics) {
+        # py-stmt: raise StaticTypeError(diagnostics)
+    }
+    make root := _lower(tree, checker["node_types"])
+    make _ := verify_ir(root)
+    yield CompilationUnit(1, hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"](), root, diagnostics)
+}
+
+craft _node_count(node) {
+    yield (1 + sum("(_node_count(child) for child in node.children)"))
+}
+
+craft optimize_ir(root) {
+    # Apply deterministic, side-effect-free constant folding to literal expressions.
+    if (max_text_length < 1) {
+        # py-stmt: raise ValueError('max_text_length must be positive')
+    }
+    make before := _node_count(root)
+    make folded := 0
+    craft visit(node) {
+        # py-stmt: nonlocal folded
+        make children := tuple("(visit(child) for child in node.children)")
+        make current := IRNode(node["opcode"], node["value"], node["type_name"], node["line"], node["column"], children)
+        if ((current["opcode"] != "binary") or (len(children) != 2)) {
+            yield current
+        }
+        # py-assign: left, right = children
+        vary _tmp_assign := children
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        if ((left["opcode"] != "literal") or (right["opcode"] != "literal")) {
+            yield current
+        }
+        # py-assign: a, b, op = (left.value, right.value, current.value)
+        change _tmp_assign := [left["value"], right["value"], current["value"]]
+        make a := _tmp_assign[0]
+        make b := _tmp_assign[1]
+        make op := _tmp_assign[2]
+        # py-ann: value: Any
+        # py-try
+        if (op in ["+", "-", "*", "/", "//", "%", "**"]) {
+            if (isinstance(a, bool) or isinstance(b, bool) or (not isinstance(a, [int, float])) or (not isinstance(b, [int, float]))) {
+                yield current
+            }
+            if ((op in ["/", "//", "%"]) and (b == 0)) {
+                yield current
+            }
+            if ((op == "**") and ((abs(b) > 100) or (abs(a) > 1000000))) {
+                yield current
+            }
+            vary value := {"+": "lambda: a + b", "-": "lambda: a - b", "*": "lambda: a * b", "/": "lambda: a / b", "//": "lambda: a // b", "%": "lambda: a % b", "**": "lambda: a ** b"}[op]()
+        } else {
+            if ((op == "++") and isinstance(a, str) and isinstance(b, str)) {
+                if ((len(a) + len(b)) > max_text_length) {
+                    yield current
+                }
+                vary value := (a + b)
+            } else {
+                if (op == "==") {
+                    vary value := ((type(a) == type(b)) and (a == b))
+                } else {
+                    if (op == "!=") {
+                        vary value := (not ((type(a) == type(b)) and (a == b)))
+                    } else {
+                        if ((op in ["<", "<=", ">", ">="]) and ((isinstance(a, [int, float]) and (not isinstance(a, bool)) and isinstance(b, [int, float]) and (not isinstance(b, bool))) or ((type(a) == str) and (type(b) == str)))) {
+                            vary value := {"<": "lambda: a < b", "<=": "lambda: a <= b", ">": "lambda: a > b", ">=": "lambda: a >= b"}[op]()
+                        } else {
+                            yield current
+                        }
+                    }
+                }
+            }
+        }
+        if (isinstance(value, float) and (not math["isfinite"](value))) {
+            yield current
+        }
+        # py-except (ArithmeticError, OverflowError, ValueError)
+        yield current
+        change folded := (folded + 1)
+        yield IRNode("literal", value, current["type_name"], current["line"], current["column"], [])
+    }
+
+    make optimized := visit(root)
+    make _ := verify_ir(optimized)
+    yield [optimized, OptimizationStats(before, _node_count(optimized), folded)]
+}
+
+craft optimize(unit) {
+    # py-assign: root, stats = optimize_ir(unit.root, max_text_length=max_text_length)
+    vary _tmp_assign := optimize_ir(unit["root"], max_text_length)
+    make root := _tmp_assign[0]
+    make stats := _tmp_assign[1]
+    yield [CompilationUnit(unit["format_version"], unit["source_digest"], root, unit["diagnostics"]), stats]
+}

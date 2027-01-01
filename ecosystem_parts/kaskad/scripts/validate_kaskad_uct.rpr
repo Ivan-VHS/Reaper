@@ -1,0 +1,88 @@
+# Converted from Python: scripts/validate_kaskad_uct.py
+# Target language: Reaper (.rpr)
+
+# Validate the KASKAD-UCT registry, Library import manifest and Volume 2 passport.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY := ((ROOT / "docs") / "KASKAD_UNIFIED_THEORY_REGISTRY.v1.json")
+make MANIFEST := ((((ROOT / "docs") / "library-import") / "2026-12-31") / "manifest.json")
+make EDITION := ((ROOT / "book") / "edition.v2.json")
+make DIAGRAM := ((ROOT / "assets") / "kaskad-uct-architecture.svg")
+craft load(path) {
+    if (not path["is_file"]()) {
+        # py-stmt: raise ValueError(f'required file is missing: {path.relative_to(ROOT)}')
+    }
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+craft require_path(value, label) {
+    make target := (ROOT / value)
+    if (not target["exists"]()) {
+        # py-stmt: raise ValueError(f'{label} points to missing path: {value}')
+    }
+}
+
+craft main() {
+    make registry := load(REGISTRY)
+    make manifest := load(MANIFEST)
+    make edition := load(EDITION)
+    if (registry["get"]("theory_id") != "KASKAD-UCT-1.0") {
+        # py-stmt: raise ValueError('unexpected theory_id in registry')
+    }
+    make theories := registry["get"]("theories")
+    if ((not isinstance(theories, list)) or (not theories)) {
+        # py-stmt: raise ValueError('theory registry must be a non-empty array')
+    }
+    make ids := "[item.get('id') for item in theories]"
+    if (any("(not item for item in ids)") or (len(ids) != len(set(ids)))) {
+        # py-stmt: raise ValueError('theory IDs must be present and unique')
+    }
+    each theory in theories {
+        each key in ["name", "role", "scope", "canonical_source", "maturity"] {
+            if (not (key in theory)) {
+                # py-stmt: raise ValueError(f"{theory.get('id')}: missing {key}")
+            }
+        }
+        make _ := require_path(theory["canonical_source"], text(theory["id"]) ++ ".canonical_source")
+    }
+    make sources := manifest["get"]("sources")
+    if ((not isinstance(sources, list)) or (not sources)) {
+        # py-stmt: raise ValueError('Library import manifest must list source snapshots')
+    }
+    make import_paths := "[item.get('repository_path') for item in sources]"
+    if (len(import_paths) != len(set(import_paths))) {
+        # py-stmt: raise ValueError('Library import manifest contains duplicate repository paths')
+    }
+    each item in sources {
+        if ((not item["get"]("role")) or (not item["get"]("source"))) {
+            # py-stmt: raise ValueError('each Library snapshot needs a role and source')
+        }
+        make _ := require_path(item["repository_path"], "Library snapshot")
+    }
+    make volume := edition["get"]("volume", {})
+    if (volume["get"]("theory_id") != registry["theory_id"]) {
+        # py-stmt: raise ValueError('book passport and theory registry identifiers differ')
+    }
+    make _ := require_path(volume["get"]("canonical_source", ""), "book canonical source")
+    each source in edition["get"]("sources", []) {
+        make _ := require_path(source["path"], "book source")
+    }
+    each key in ["script", "diagram"] {
+        make _ := require_path(edition["build"][key], "book build." ++ text(key))
+    }
+    make _ := ET["parse"](DIAGRAM)
+    emit "KASKAD-UCT validation passed: " ++ text(len(theories)) ++ " theory entries, " ++ text(len(sources)) ++ " Library snapshots, " ++ text(len(edition["get"]("sources", []))) ++ " book sources."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except (ValueError, KeyError, TypeError, json.JSONDecodeError)
+    emit "KASKAD-UCT validation failed: " ++ text(exc)
+    # py-stmt: raise SystemExit(1)
+}

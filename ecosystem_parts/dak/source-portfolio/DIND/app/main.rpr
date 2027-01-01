@@ -1,0 +1,688 @@
+# Converted from JavaScript: source-portfolio/DIND/app/main.js
+# Target language: Reaper (.rpr)
+
+# js: (function () {
+  # js: "use strict";
+
+  make _ := function (id) { return document.getElementById(id); }
+  make PX_PER_FRAME := 2
+  make DEFAULT_DURATION := 240
+  make runtimeAssets := new Map()
+  vary selectedMediaId := nothing
+  vary selectedClipId := nothing
+  vary selectedTrackId := nothing
+  vary currentFrame := 0
+  vary playing := false
+  vary playStart := 0
+  vary playStartFrame := 0
+  vary rafId := 0
+  vary lastSaved := true
+  vary undoStack := []
+
+  craft uid(prefix) {
+    yield (prefix || "id") + "-" + Math.random().toString(16).slice(2, 10)
+  }
+
+  craft defaultProject() {
+    make tracks := [
+      # js: { id: uid("track"), name: "V1 · Picture", kind: "video", enabled: true, clips: [] },
+      # js: { id: uid("track"), name: "A1 · Sound", kind: "audio", enabled: true, clips: [] },
+      # js: { id: uid("track"), name: "AN · Motion", kind: "animation", enabled: true, clips: [] }
+    # js: ];
+    yield {
+      # js: schema: "dind.project.v1",
+      # js: version: "1.0.0",
+      # js: project: {
+        # js: id: uid("project"),
+        # js: name: "Untitled film",
+        # js: width: 1920,
+        # js: height: 1080,
+        # js: fps: { numerator: 24, denominator: 1 },
+        # js: colour_pipeline: "srgb-preview",
+        # js: duration_frames: DEFAULT_DURATION
+      # js: },
+      # js: assets: [],
+      # js: tracks: tracks
+    }
+  }
+
+  vary project := defaultProject()
+
+  craft fps() {
+    yield project.project.fps.numerator / project.project.fps.denominator
+  }
+
+  craft frameTime(frame) {
+    make rate := fps()
+    make safe := Math.max(0, frame)
+    make totalSeconds := safe / rate
+    make whole := Math.floor(totalSeconds)
+    make framePart := Math.floor((totalSeconds - whole) * rate + 0.0001)
+    make hours := Math.floor(whole / 3600)
+    make minutes := Math.floor((whole % 3600) / 60)
+    make seconds := whole % 60
+    yield [hours, minutes, seconds, framePart].map(function (v) { return String(v).padStart(2, "0"); }).join(":")
+  }
+
+  craft markDirty() {
+    # js: lastSaved = false;
+    # js: $("save-state").textContent = "UNSAVED";
+  }
+
+  craft setStatus(message) {
+    # js: $("status-message").textContent = message;
+  }
+
+  craft pushUndo() {
+    # js: undoStack.push(JSON.stringify(project));
+    # js: if (undoStack.length > 40) undoStack.shift();
+    # js: $("btn-undo").disabled = undoStack.length === 0;
+  }
+
+  craft undo() {
+    # js: if (!undoStack.length) return;
+    # js: project = JSON.parse(undoStack.pop());
+    # js: selectedClipId = null;
+    # js: selectedMediaId = null;
+    # js: selectedTrackId = null;
+    # js: $("btn-undo").disabled = undoStack.length === 0;
+    # js: markDirty();
+    # js: renderAll();
+    # js: setStatus("Last timeline/project change was undone.");
+  }
+
+  craft maxFrame() {
+    vary end := project.project.duration_frames || DEFAULT_DURATION
+    # js: project.tracks.forEach(function (track) {
+      # js: track.clips.forEach(function (clip) { end = Math.max(end, clip.start_frame + clip.duration_frames); });
+    # js: });
+    yield Math.max(DEFAULT_DURATION, end)
+  }
+
+  craft ensureTrack(kind) {
+    vary track := project.tracks.find(function (item) { return item.id === selectedTrackId && item.kind === kind; })
+    # js: if (!track) track = project.tracks.find(function (item) { return item.kind === kind; });
+    # js: if (!track) {
+      # js: addTrack(kind, false);
+      # js: track = project.tracks[project.tracks.length - 1];
+    }
+    yield track
+  }
+
+  craft addTrack(kind, dirty) {
+    # js: if (dirty !== false) pushUndo();
+    make count := project.tracks.filter(function (t) { return t.kind === kind; }).length + 1
+    make label := kind === "video" ? "V" : kind === "audio" ? "A" : kind === "animation" ? "AN" : "FX"
+    make track := { id: uid("track"), name: label + count + " · " + kind, kind: kind, enabled: true, clips: [] }
+    # js: project.tracks.push(track);
+    # js: selectedTrackId = track.id;
+    # js: markDirty();
+    # js: renderAll();
+  }
+
+  craft assetKind(file) {
+    # js: if (file.type.indexOf("video/") === 0) return "video";
+    # js: if (file.type.indexOf("audio/") === 0) return "audio";
+    # js: if (file.type.indexOf("image/") === 0) return "image";
+    yield nothing
+  }
+
+  craft ingestFiles(fileList) {
+    make files := Array.from(fileList || [])
+    vary count := 0
+    # js: files.forEach(function (file) {
+      make kind := assetKind(file)
+      # js: if (!kind) return;
+      make id := uid("asset")
+      make url := URL.createObjectURL(file)
+      make record := {
+        # js: id: id,
+        # js: name: file.name,
+        # js: kind: kind,
+        # js: mime_type: file.type || "application/octet-stream",
+        # js: size_bytes: file.size,
+        # js: uri: "media://" + id,
+        # js: duration_frames: DEFAULT_DURATION,
+        # js: online: true
+      }
+      # js: project.assets.push(record);
+      # js: let element;
+      # js: if (kind === "image") {
+        # js: element = new Image();
+        # js: element.onload = renderPreview;
+        # js: element.src = url;
+      # js: } else {
+        # js: element = document.createElement(kind === "video" ? "video" : "audio");
+        # js: element.preload = "metadata";
+        # js: element.src = url;
+        # js: if (kind === "video") element.muted = true;
+        # js: element.addEventListener("loadedmetadata", function () {
+          # js: if (Number.isFinite(element.duration)) {
+            # js: record.duration_frames = Math.max(1, Math.round(element.duration * fps()));
+            # js: markDirty();
+            # js: renderAll();
+          }
+        # js: });
+      }
+      # js: runtimeAssets.set(id, { url: url, element: element, file: file });
+      # js: selectedMediaId = id;
+      # js: count += 1;
+    # js: });
+    # js: if (count) {
+      # js: markDirty();
+      # js: setStatus(count + " media asset(s) imported locally.");
+      # js: renderAll();
+    # js: } else if (files.length) {
+      # js: setStatus("No supported video, image or audio file was selected.");
+    }
+  }
+
+  craft addSelectedMedia() {
+    make asset := project.assets.find(function (item) { return item.id === selectedMediaId; })
+    # js: if (!asset) { setStatus("Select a media asset first."); return; }
+    make kind := asset.kind === "audio" ? "audio" : "video"
+    make track := ensureTrack(kind)
+    # js: pushUndo();
+    make clip := {
+      # js: id: uid("clip"),
+      # js: media_id: asset.id,
+      # js: name: asset.name,
+      # js: kind: kind,
+      # js: start_frame: currentFrame,
+      # js: duration_frames: Math.max(1, asset.duration_frames || DEFAULT_DURATION),
+      # js: source_in_frame: 0,
+      # js: keyframes: []
+    }
+    # js: track.clips.push(clip);
+    # js: selectedClipId = clip.id;
+    # js: selectedTrackId = track.id;
+    # js: project.project.duration_frames = Math.max(project.project.duration_frames, clip.start_frame + clip.duration_frames);
+    # js: markDirty();
+    # js: renderAll();
+    # js: setStatus("Added " + asset.name + " to " + track.name + ".");
+  }
+
+  craft selectedClip() {
+    # js: for (const track of project.tracks) {
+      make found := track.clips.find(function (clip) { return clip.id === selectedClipId; })
+      # js: if (found) return { track: track, clip: found };
+    }
+    yield nothing
+  }
+
+  craft renderMedia() {
+    make list := $("media-list")
+    # js: list.innerHTML = "";
+    # js: $("media-count").textContent = project.assets.length + (project.assets.length === 1 ? " asset" : " assets");
+    # js: project.assets.forEach(function (asset) {
+      make item := document.createElement("div")
+      # js: item.className = "media-item" + (asset.id === selectedMediaId ? " selected" : "");
+      # js: item.tabIndex = 0;
+      make thumb := document.createElement("div")
+      # js: thumb.className = "media-thumb";
+      # js: thumb.textContent = asset.kind === "video" ? "MOV" : asset.kind === "audio" ? "WAV" : "IMG";
+      make runtime := runtimeAssets.get(asset.id)
+      # js: if (runtime && asset.kind === "image") {
+        make image := document.createElement("img")
+        # js: image.src = runtime.url;
+        # js: image.alt = "";
+        # js: thumb.textContent = "";
+        # js: thumb.appendChild(image);
+      }
+      make detail := document.createElement("div")
+      # js: detail.className = "media-details";
+      make name := document.createElement("strong")
+      # js: name.textContent = asset.name;
+      make meta := document.createElement("span")
+      # js: meta.textContent = asset.kind.toUpperCase() + " · " + formatBytes(asset.size_bytes || 0);
+      # js: detail.append(name, meta);
+      # js: item.append(thumb, detail);
+      # js: item.addEventListener("click", function () { selectedMediaId = asset.id; renderMedia(); });
+      # js: item.addEventListener("dblclick", addSelectedMedia);
+      # js: item.addEventListener("keydown", function (event) { if (event.key === "Enter") addSelectedMedia(); });
+      # js: list.appendChild(item);
+    # js: });
+  }
+
+  craft formatBytes(bytes) {
+    # js: if (!bytes) return "file";
+    # js: if (bytes < 1024) return bytes + " B";
+    # js: if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+    yield (bytes / 1048576).toFixed(1) + " MB"
+  }
+
+  craft renderTimeline() {
+    make ruler := $("timeline-ruler")
+    make list := $("track-list")
+    make width := Math.max(1600, maxFrame() * PX_PER_FRAME + 80)
+    # js: ruler.style.width = width + "px";
+    # js: ruler.innerHTML = "";
+    # js: list.innerHTML = "";
+    make framesPerSecond := Math.max(1, Math.round(fps()))
+    # js: for (let frame = 0; frame <= maxFrame(); frame += framesPerSecond * 2) {
+      make tick := document.createElement("span")
+      # js: tick.className = "ruler-tick";
+      # js: tick.style.left = (frame * PX_PER_FRAME) + "px";
+      # js: tick.textContent = frameTime(frame).slice(3, 8);
+      # js: ruler.appendChild(tick);
+    }
+    make head := document.createElement("div")
+    # js: head.className = "playhead";
+    # js: head.id = "timeline-playhead";
+    # js: head.style.left = (currentFrame * PX_PER_FRAME) + "px";
+    # js: ruler.appendChild(head);
+    # js: ruler.onclick = function (event) {
+      make rect := ruler.getBoundingClientRect()
+      # js: currentFrame = Math.max(0, Math.round((event.clientX - rect.left + $("timeline-scroll").scrollLeft - 118) / PX_PER_FRAME));
+      # js: stopPlayback();
+      # js: renderAll();
+    }
+
+    # js: project.tracks.forEach(function (track) {
+      make row := document.createElement("div")
+      # js: row.className = "track-row";
+      make label := document.createElement("div")
+      # js: label.className = "track-head" + (track.id === selectedTrackId ? " selected" : "");
+      make icon := document.createElement("span")
+      # js: icon.className = "track-icon";
+      # js: icon.textContent = track.kind === "video" ? "V" : track.kind === "audio" ? "A" : "AN";
+      make name := document.createElement("span")
+      # js: name.className = "track-name";
+      # js: name.textContent = track.name;
+      # js: label.append(icon, name);
+      # js: label.addEventListener("click", function () { selectedTrackId = track.id; renderTimeline(); });
+      make content := document.createElement("div")
+      # js: content.className = "track-content";
+      # js: content.style.width = width + "px";
+      # js: track.clips.forEach(function (clip) {
+        make block := document.createElement("div")
+        # js: block.className = "clip-block " + clip.kind + (clip.id === selectedClipId ? " selected" : "");
+        # js: block.style.left = (clip.start_frame * PX_PER_FRAME) + "px";
+        # js: block.style.width = Math.max(12, clip.duration_frames * PX_PER_FRAME) + "px";
+        make handle := document.createElement("span")
+        # js: handle.className = "clip-handle";
+        make title := document.createElement("span")
+        # js: title.textContent = clip.name || clip.kind;
+        # js: block.append(handle, title);
+        # js: block.addEventListener("click", function (event) { event.stopPropagation(); selectedClipId = clip.id; selectedTrackId = track.id; renderAll(); });
+        # js: block.addEventListener("pointerdown", function (event) {
+          # js: if (event.button !== 0) return;
+          # js: pushUndo();
+          make startX := event.clientX
+          make origin := clip.start_frame
+          # js: block.setPointerCapture(event.pointerId);
+          # js: block.style.cursor = "grabbing";
+          craft move(ev) {
+            vary next := Math.max(0, origin + Math.round((ev.clientX - startX) / PX_PER_FRAME))
+            # js: if ($("snap-toggle").checked) next = Math.round(next / Math.max(1, Math.round(fps()) / 4)) * Math.max(1, Math.round(fps()) / 4);
+            # js: clip.start_frame = next;
+            # js: block.style.left = (next * PX_PER_FRAME) + "px";
+            # js: markDirty();
+          }
+          craft up() {
+            # js: block.style.cursor = "grab";
+            # js: block.removeEventListener("pointermove", move);
+            # js: block.removeEventListener("pointerup", up);
+            # js: project.project.duration_frames = Math.max(project.project.duration_frames, clip.start_frame + clip.duration_frames);
+            # js: renderAll();
+          }
+          # js: block.addEventListener("pointermove", move);
+          # js: block.addEventListener("pointerup", up);
+        # js: });
+        # js: content.appendChild(block);
+      # js: });
+      # js: row.append(label, content);
+      # js: list.appendChild(row);
+    # js: });
+    # js: $("playhead-label").textContent = "PLAYHEAD · FRAME " + String(currentFrame).padStart(4, "0");
+  }
+
+  craft renderInspector() {
+    make selection := selectedClip()
+    # js: $("empty-inspector").hidden = !!selection;
+    # js: $("clip-inspector").hidden = !selection;
+    # js: $("inspector-state").textContent = selection ? selection.clip.kind.toUpperCase() : "PROJECT";
+    # js: if (!selection) return;
+    make clip := selection.clip
+    # js: $("selected-clip-name").textContent = clip.name || clip.id;
+    # js: $("clip-start").value = clip.start_frame;
+    # js: $("clip-length").value = clip.duration_frames;
+    make transform := clip.keyframes.length ? clip.keyframes[clip.keyframes.length - 1] : {}
+    # js: $("transform-x").value = transform.x || 0;
+    # js: $("transform-y").value = transform.y || 0;
+    # js: $("transform-scale").value = transform.scale_x || 1;
+    # js: $("transform-opacity").value = transform.opacity === undefined ? 1 : transform.opacity;
+    # js: $("keyframe-summary").textContent = clip.keyframes.length + (clip.keyframes.length === 1 ? " keyframe" : " keyframes");
+  }
+
+  craft updateSettings() {
+    make size := $("sequence-size").value.split("x").map(Number)
+    # js: project.project.width = size[0];
+    # js: project.project.height = size[1];
+    make rate := $("sequence-fps").value.split("/").map(Number)
+    # js: project.project.fps = { numerator: rate[0], denominator: rate[1] };
+    # js: project.project.duration_frames = Math.max(project.project.duration_frames, DEFAULT_DURATION);
+    # js: $("resolution-label").textContent = size[0] + " × " + size[1];
+    # js: $("fps-label").textContent = (rate[0] / rate[1]).toFixed(rate[1] === 1 ? 0 : 3) + " FPS";
+    # js: markDirty();
+    # js: renderAll();
+  }
+
+  craft renderPreview() {
+    make canvas := $("preview-canvas")
+    make ctx := canvas.getContext("2d")
+    # js: ctx.fillStyle = "#0b0b0b";
+    # js: ctx.fillRect(0, 0, canvas.width, canvas.height);
+    make active := []
+    # js: project.tracks.forEach(function (track) {
+      # js: if (!track.enabled) return;
+      # js: track.clips.forEach(function (clip) {
+        # js: if (clip.kind !== "audio" && currentFrame >= clip.start_frame && currentFrame < clip.start_frame + clip.duration_frames) {
+          # js: active.push({ clip: clip, track: track });
+        }
+      # js: });
+    # js: });
+    # js: active.sort(function (a, b) { return project.tracks.indexOf(a.track) - project.tracks.indexOf(b.track); });
+    vary drew := false
+    # js: active.forEach(function (entry) {
+      make clip := entry.clip
+      make asset := runtimeAssets.get(clip.media_id)
+      # js: if (!asset || !asset.element) return;
+      make el := asset.element
+      # js: if (clip.kind === "video" && el.readyState >= 2) {
+        make localTime := (clip.source_in_frame + currentFrame - clip.start_frame) / fps()
+        # js: if (Math.abs(el.currentTime - localTime) > 0.12 && Number.isFinite(el.duration) && localTime < el.duration) {
+          # js: try { el.currentTime = localTime; } catch (ignore) {}
+        }
+      }
+      # js: if (el.tagName === "IMG" && !el.complete) return;
+      # js: if (el.tagName === "VIDEO" && el.readyState < 2) return;
+      make w := el.videoWidth || el.naturalWidth || canvas.width
+      make h := el.videoHeight || el.naturalHeight || canvas.height
+      # js: if (!w || !h) return;
+      make scale := Math.min(canvas.width / w, canvas.height / h)
+      make transform := clip.keyframes.length ? clip.keyframes[clip.keyframes.length - 1] : {}
+      make size := scale * (transform.scale_x || 1)
+      make dw := w * size
+      make dh := h * size
+      make dx := (canvas.width - dw) / 2 + (transform.x || 0)
+      make dy := (canvas.height - dh) / 2 + (transform.y || 0)
+      # js: ctx.save();
+      # js: ctx.globalAlpha = transform.opacity === undefined ? 1 : Math.max(0, Math.min(1, transform.opacity));
+      # js: ctx.translate(dx + dw / 2, dy + dh / 2);
+      # js: ctx.rotate(((transform.rotation_deg || 0) * Math.PI) / 180);
+      # js: try { ctx.drawImage(el, -dw / 2, -dh / 2, dw, dh); drew = true; } catch (ignore) {}
+      # js: ctx.restore();
+    # js: });
+    # js: if (!drew) {
+      # js: ctx.fillStyle = "#777770";
+      # js: ctx.textAlign = "center";
+      # js: ctx.font = "600 15px Segoe UI, Arial, sans-serif";
+      # js: ctx.fillText(active.length ? "MEDIA OFFLINE OR NOT READY" : "DROP MEDIA TO START YOUR SEQUENCE", canvas.width / 2, canvas.height / 2 - 8);
+      # js: ctx.fillStyle = "#777770";
+      # js: ctx.font = "11px Segoe UI, Arial, sans-serif";
+      # js: ctx.fillText("Frame " + currentFrame + " · " + (fps().toFixed(3)) + " fps", canvas.width / 2, canvas.height / 2 + 18);
+    }
+    # js: $("timecode").textContent = frameTime(currentFrame);
+    # js: $("current-time").textContent = frameTime(currentFrame);
+    # js: $("duration-time").textContent = frameTime(maxFrame());
+  }
+
+  craft renderAll() {
+    # js: renderMedia();
+    # js: renderTimeline();
+    # js: renderInspector();
+    # js: renderPreview();
+  }
+
+  craft setFrame(frame) {
+    # js: currentFrame = Math.max(0, Math.min(maxFrame(), Math.floor(frame)));
+    # js: renderPreview();
+    make playhead := $("timeline-playhead")
+    # js: if (playhead) playhead.style.left = (currentFrame * PX_PER_FRAME) + "px";
+    # js: $("playhead-label").textContent = "PLAYHEAD · FRAME " + String(currentFrame).padStart(4, "0");
+  }
+
+  craft togglePlayback() {
+    # js: if (playing) { stopPlayback(); return; }
+    # js: playing = true;
+    # js: playStart = performance.now();
+    # js: playStartFrame = currentFrame;
+    # js: $("btn-play").textContent = "Ⅱ";
+    craft tick(now) {
+      # js: if (!playing) return;
+      make elapsed := (now - playStart) / 1000
+      make next := playStartFrame + Math.floor(elapsed * fps())
+      # js: if (next >= maxFrame()) { setFrame(0); stopPlayback(); return; }
+      # js: setFrame(next);
+      # js: rafId = requestAnimationFrame(tick);
+    }
+    # js: rafId = requestAnimationFrame(tick);
+  }
+
+  craft stopPlayback() {
+    # js: playing = false;
+    # js: if (rafId) cancelAnimationFrame(rafId);
+    # js: $("btn-play").textContent = "▶";
+  }
+
+  craft addKeyframe() {
+    make selection := selectedClip()
+    # js: if (!selection) return;
+    # js: pushUndo();
+    make clip := selection.clip
+    # js: clip.keyframes.push({
+      # js: frame: currentFrame,
+      # js: x: Number($("transform-x").value) || 0,
+      # js: y: Number($("transform-y").value) || 0,
+      # js: scale_x: Math.max(0.01, Number($("transform-scale").value) || 1),
+      # js: scale_y: Math.max(0.01, Number($("transform-scale").value) || 1),
+      # js: rotation_deg: 0,
+      # js: opacity: Math.max(0, Math.min(1, Number($("transform-opacity").value))),
+      # js: interpolation: "linear"
+    # js: });
+    # js: clip.keyframes.sort(function (a, b) { return a.frame - b.frame; });
+    # js: markDirty();
+    # js: renderAll();
+    # js: setStatus("Keyframe added at frame " + currentFrame + ".");
+  }
+
+  craft updateClipField(field, value) {
+    make selection := selectedClip()
+    # js: if (!selection) return;
+    # js: pushUndo();
+    # js: selection.clip[field] = Math.max(field === "duration_frames" ? 1 : 0, Math.floor(Number(value) || 0));
+    # js: markDirty();
+    # js: renderAll();
+  }
+
+  craft updateTransformField() {
+    make selection := selectedClip()
+    # js: if (!selection) return;
+    # js: pushUndo();
+    make clip := selection.clip
+    vary frame := clip.keyframes.find(function (k) { return k.frame === currentFrame; })
+    # js: if (!frame) {
+      # js: frame = { frame: currentFrame, interpolation: "linear", rotation_deg: 0 };
+      # js: clip.keyframes.push(frame);
+    }
+    # js: frame.x = Number($("transform-x").value) || 0;
+    # js: frame.y = Number($("transform-y").value) || 0;
+    # js: frame.scale_x = Math.max(0.01, Number($("transform-scale").value) || 1);
+    # js: frame.scale_y = frame.scale_x;
+    # js: frame.opacity = Math.max(0, Math.min(1, Number($("transform-opacity").value)));
+    # js: clip.keyframes.sort(function (a, b) { return a.frame - b.frame; });
+    # js: markDirty();
+    # js: renderPreview();
+  }
+
+  craft removeSelectedClip() {
+    make selection := selectedClip()
+    # js: if (!selection) return;
+    # js: pushUndo();
+    # js: selection.track.clips = selection.track.clips.filter(function (clip) { return clip.id !== selectedClipId; });
+    # js: selectedClipId = null;
+    # js: markDirty();
+    # js: renderAll();
+  }
+
+  craft download(name, blob) {
+    make url := URL.createObjectURL(blob)
+    make a := document.createElement("a")
+    # js: a.href = url;
+    # js: a.download = name;
+    # js: document.body.appendChild(a);
+    # js: a.click();
+    # js: a.remove();
+    # js: setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  craft saveProject() {
+    # js: project.project.name = $("project-name").value || "Untitled film";
+    make blob := new Blob([JSON.stringify(project, nothing, 2)], { type: "application/json" })
+    # js: download(project.project.name.replace(/[^a-z0-9-_]+/gi, "-") + ".dind.json", blob);
+    # js: lastSaved = true;
+    # js: $("save-state").textContent = "SAVED";
+    # js: setStatus("Project manifest saved. Relink source media after opening on another device.");
+  }
+
+  craft openProject(file) {
+    make reader := new FileReader()
+    # js: reader.onload = function () {
+      # js: try {
+        make value := JSON.parse(String(reader.result))
+        # js: if (value.schema !== "dind.project.v1" || !value.project || !Array.isArray(value.tracks) || !Array.isArray(value.assets)) {
+          # js: throw new Error("Unsupported DIND project manifest.");
+        }
+        # js: stopPlayback();
+        # js: runtimeAssets.forEach(function (asset) { URL.revokeObjectURL(asset.url); });
+        # js: runtimeAssets.clear();
+        # js: project = value;
+        # js: project.assets.forEach(function (asset) { asset.online = false; });
+        # js: selectedClipId = null;
+        # js: selectedMediaId = null;
+        # js: currentFrame = 0;
+        # js: $("project-name").value = project.project.name || "Untitled film";
+        # js: $("sequence-size").value = String(project.project.width) + "x" + String(project.project.height);
+        # js: $("sequence-fps").value = String(project.project.fps.numerator) + "/" + String(project.project.fps.denominator);
+        # js: updateSettings();
+        # js: lastSaved = true;
+        # js: $("save-state").textContent = "OPENED";
+        # js: setStatus("Project opened. Imported source media must be relinked locally.");
+        # js: renderAll();
+      # js: } catch (error) { setStatus(error.message || "Could not open project."); }
+    }
+    # js: reader.readAsText(file);
+  }
+
+  craft exportPreview() {
+    # js: if (!("MediaRecorder" in window) || !$("preview-canvas").captureStream) {
+      # js: setStatus("This browser does not support canvas WebM preview export.");
+      yield nothing
+    }
+    # js: stopPlayback();
+    make rate := Math.max(1, Math.min(60, Math.round(fps())))
+    make stream := $("preview-canvas").captureStream(rate)
+    # js: let recorder;
+    # js: try { recorder = new MediaRecorder(stream, { mimeType: "video/webm" }); }
+    # js: catch (error) { setStatus("WebM recording is unavailable in this browser."); stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+    make chunks := []
+    # js: recorder.ondataavailable = function (event) { if (event.data && event.data.size) chunks.push(event.data); };
+    # js: recorder.onstop = function () {
+      # js: stream.getTracks().forEach(function (t) { t.stop(); });
+      # js: if (!chunks.length) { setStatus("Preview export produced no frames."); return; }
+      # js: download("dind-preview.webm", new Blob(chunks, { type: "video/webm" }));
+      # js: setStatus("Video-only browser preview exported. This is not a final master render.");
+      # js: setFrame(0);
+    }
+    # js: recorder.start();
+    make started := performance.now()
+    make endFrame := maxFrame()
+    craft draw(now) {
+      make frame := Math.floor(((now - started) / 1000) * fps())
+      # js: setFrame(Math.min(endFrame, frame));
+      # js: if (frame >= endFrame) recorder.stop();
+      # js: else requestAnimationFrame(draw);
+    }
+    # js: requestAnimationFrame(draw);
+    # js: setStatus("Recording real-time canvas preview (video only, no audio).");
+  }
+
+  craft resetProject() {
+    # js: if (!lastSaved && !window.confirm("Discard unsaved changes and start a new project?")) return;
+    # js: stopPlayback();
+    # js: runtimeAssets.forEach(function (asset) { URL.revokeObjectURL(asset.url); });
+    # js: runtimeAssets.clear();
+    # js: project = defaultProject();
+    # js: selectedMediaId = null;
+    # js: selectedClipId = null;
+    # js: selectedTrackId = null;
+    # js: currentFrame = 0;
+    # js: undoStack = [];
+    # js: $("btn-undo").disabled = true;
+    # js: $("project-name").value = project.project.name;
+    # js: $("sequence-size").value = "1920x1080";
+    # js: $("sequence-fps").value = "24/1";
+    # js: updateSettings();
+    # js: lastSaved = true;
+    # js: $("save-state").textContent = "NEW";
+    # js: setStatus("New local project created.");
+    # js: renderAll();
+  }
+
+  # js: $("btn-undo").addEventListener("click", undo);
+  # js: $("btn-import").addEventListener("click", function () { $("media-input").click(); });
+  # js: $("btn-import-small").addEventListener("click", function () { $("media-input").click(); });
+  # js: $("btn-browse").addEventListener("click", function () { $("media-input").click(); });
+  # js: $("media-input").addEventListener("change", function (event) { ingestFiles(event.target.files); event.target.value = ""; });
+  # js: $("btn-new").addEventListener("click", resetProject);
+  # js: $("btn-save").addEventListener("click", saveProject);
+  # js: $("btn-open").addEventListener("click", function () { $("project-input").click(); });
+  # js: $("project-input").addEventListener("change", function (event) { if (event.target.files[0]) openProject(event.target.files[0]); event.target.value = ""; });
+  # js: $("btn-render").addEventListener("click", exportPreview);
+  # js: $("btn-play").addEventListener("click", togglePlayback);
+  # js: $("btn-stop").addEventListener("click", function () { stopPlayback(); renderPreview(); });
+  # js: $("btn-start").addEventListener("click", function () { stopPlayback(); setFrame(0); });
+  # js: $("btn-next").addEventListener("click", function () { stopPlayback(); setFrame(currentFrame + 1); });
+  # js: $("btn-add-video").addEventListener("click", function () { addTrack("video"); });
+  # js: $("btn-add-audio").addEventListener("click", function () { addTrack("audio"); });
+  # js: $("btn-add-animation").addEventListener("click", function () { addTrack("animation"); });
+  # js: $("btn-keyframe").addEventListener("click", addKeyframe);
+  # js: $("btn-remove-clip").addEventListener("click", removeSelectedClip);
+  # js: $("clip-start").addEventListener("change", function () { updateClipField("start_frame", $("clip-start").value); });
+  # js: $("clip-length").addEventListener("change", function () { updateClipField("duration_frames", $("clip-length").value); });
+  # js: ["transform-x", "transform-y", "transform-scale", "transform-opacity"].forEach(function (id) {
+    # js: $(id).addEventListener("change", updateTransformField);
+  # js: });
+  # js: $("sequence-size").addEventListener("change", updateSettings);
+  # js: $("sequence-fps").addEventListener("change", updateSettings);
+  # js: $("project-name").addEventListener("change", markDirty);
+  # js: $("dropzone").addEventListener("dragover", function (event) { event.preventDefault(); $("dropzone").classList.add("drag-over"); });
+  # js: $("dropzone").addEventListener("dragleave", function () { $("dropzone").classList.remove("drag-over"); });
+  # js: $("dropzone").addEventListener("drop", function (event) {
+    # js: event.preventDefault();
+    # js: $("dropzone").classList.remove("drag-over");
+    # js: ingestFiles(event.dataTransfer.files);
+  # js: });
+  # js: $("dropzone").addEventListener("dblclick", function () { $("media-input").click(); });
+  # js: document.addEventListener("keydown", function (event) {
+    make tag := event.target && event.target.tagName
+    # js: if (event.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+      # js: event.preventDefault();
+      # js: togglePlayback();
+    }
+    # js: if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      # js: event.preventDefault();
+      # js: saveProject();
+    }
+  # js: });
+
+  # js: $("sequence-size").value = "1920x1080";
+  # js: $("sequence-fps").value = "24/1";
+  # js: $("project-name").value = project.project.name;
+  # js: updateSettings();
+  # js: lastSaved = true;
+  # js: $("save-state").textContent = "READY";
+  # js: setStatus("Ready. Import footage, images or audio to begin.");
+  # js: renderAll();
+# js: })();

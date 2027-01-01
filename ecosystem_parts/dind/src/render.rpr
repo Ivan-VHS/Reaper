@@ -1,0 +1,129 @@
+# DIND render planning and explicit host capability gates.
+# This module creates validated job descriptors. It does not decode or render media.
+import "core.rpr" as core
+import "project.rpr" as project
+import "color.rpr" as color
+import "compositing.rpr" as composite
+
+export craft dind_codec_valid(codec) {
+    yield contains([
+        "prores_4444", "prores_422_hq", "prores_422", "dnxhr_hq", "dnxhr_hqx", "h264", "h265", "hevc",
+        "exr_sequence", "png_sequence", "tiff_sequence"
+    ], codec)
+}
+
+export craft dind_render_request_valid(project_data, request) {
+    make project_check := project["dind_project_validate"](project_data)
+    when project_check[0] != true or kind(request) != "map" {
+        yield [false, "project or render request is invalid"]
+    }
+    make start_frame := get(request, "start_frame", -1)
+    make end_frame := get(request, "end_frame", -1)
+    when not core["dind_integer_valid"](start_frame, 0, 2592000) or
+         not core["dind_integer_valid"](end_frame, 1, 2592000) or
+         end_frame <= start_frame or
+         end_frame > get(project_data, "duration_frames", 0) {
+        yield [false, "render frame range is invalid or exceeds project duration"]
+    }
+    when not dind_codec_valid(get(request, "codec", "")) {
+        yield [false, "unsupported output codec or image sequence format"]
+    }
+    when not core["dind_text_valid"](get(request, "output_uri", nothing), 1, 2048) {
+        yield [false, "output URI is required"]
+    }
+    when not color["dind_mastering_valid"](
+        get(project_data, "color_pipeline", ""),
+        get(request, "bit_depth", 16),
+        get(request, "hdr_enabled", false)
+    ) {
+        yield [false, "color pipeline, bit depth and HDR mode are incompatible"]
+    }
+    yield [true, "render request is structurally valid"]
+}
+
+export craft dind_render_plan(project_data, request, backend) {
+    make request_check := dind_render_request_valid(project_data, request)
+    when request_check[0] != true {
+        yield core["dind_result"]("error", "DIND-RENDER-0001", request_check[1], [])
+    }
+    when kind(backend) != "map" {
+        yield core["dind_result"]("error", "DIND-RENDER-0002",
+            "Backend declaration must be a map.", [])
+    }
+
+    make capabilities := get(backend, "capabilities", [])
+    when kind(capabilities) != "list" or len(capabilities) > 64 {
+        yield core["dind_result"]("error", "DIND-RENDER-0003",
+            "Backend capabilities must be a bounded list.", [])
+    }
+
+    make required := [
+        "video_decode", "timeline_compositor", "frame_renderer",
+        "color_management", "video_encode", "atomic_output"
+    ]
+    make graph := get(request, "compositor_nodes", [])
+    when len(graph) > 0 {
+        make graph_check := composite["dind_composite_graph_validate"](graph)
+        when graph_check[0] != true {
+            yield core["dind_result"]("error", "DIND-RENDER-0004",
+                "Compositor graph is invalid.", graph_check[1])
+        }
+        make graph_requirements := composite["dind_graph_requirements"](graph)
+        each requirement in graph_requirements[1] {
+            when not contains(required, requirement) {
+                change required := push(required, requirement)
+            }
+        }
+    }
+
+    vary missing := []
+    each capability in required {
+        when not contains(capabilities, capability) {
+            change missing := push(missing, capability)
+        }
+    }
+
+    make gpu_features := get(backend, "gpu_features", [])
+    make known_gpu_features := [
+        "hardware_ray_tracing", "global_illumination", "hdr",
+        "hardware_video_encode", "motion_vectors", "depth_buffer",
+        "temporal_accumulation", "super_resolution", "denoiser"
+    ]
+    vary invalid_gpu_features := []
+    when kind(gpu_features) != "list" {
+        change invalid_gpu_features := push(invalid_gpu_features, "gpu_features must be a list")
+    } otherwise {
+        each feature in gpu_features {
+            when not contains(known_gpu_features, feature) {
+                change invalid_gpu_features := push(invalid_gpu_features, text(feature))
+            }
+        }
+    }
+
+    vary plan := map_new()
+    change plan := map_alter(plan, "schema", "dind.render-job.v1")
+    change plan := map_alter(plan, "state", "planning_only")
+    change plan := map_alter(plan, "execution_allowed", false)
+    change plan := map_alter(plan, "execution_reason",
+        "No connected media decoder, compositor, frame renderer or encoder dispatcher is available through the current Reaper host contract.")
+    change plan := map_alter(plan, "project_name", get(project_data, "name", ""))
+    change plan := map_alter(plan, "resolution", get(project_data, "resolution", []))
+    change plan := map_alter(plan, "fps", get(project_data, "fps", 24))
+    change plan := map_alter(plan, "frame_range", [
+        get(request, "start_frame", 0), get(request, "end_frame", 1)
+    ])
+    change plan := map_alter(plan, "codec", get(request, "codec", ""))
+    change plan := map_alter(plan, "output_uri", get(request, "output_uri", ""))
+    change plan := map_alter(plan, "bit_depth", get(request, "bit_depth", 16))
+    change plan := map_alter(plan, "hdr_enabled", get(request, "hdr_enabled", false))
+    change plan := map_alter(plan, "color_pipeline", get(project_data, "color_pipeline", ""))
+    change plan := map_alter(plan, "required_host_capabilities", required)
+    change plan := map_alter(plan, "missing_declared_capabilities", missing)
+    change plan := map_alter(plan, "invalid_gpu_feature_declarations", invalid_gpu_features)
+    change plan := map_alter(plan, "capability_source", "caller_declared_unverified")
+    change plan := map_alter(plan, "backend_attestation_accepted", false)
+    change plan := map_alter(plan, "executed", false)
+    change plan := map_alter(plan, "audio_route", "VentuSample")
+    yield core["dind_result"]("planned", "DIND-RENDER-PLAN",
+        "Render job validated and planned; no frames were rendered.", plan)
+}

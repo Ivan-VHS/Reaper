@@ -1,0 +1,307 @@
+# Converted from Python: tools/dak_bundle_loader.py
+# Target language: Reaper (.rpr)
+
+# Fail-closed DAK release bundle validator/downloader; standard library only.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+make SCHEMA := "dak.install-bundle/v1"
+make REPO := "Ivan-VHS/DAK"
+make MAX_MANIFEST := bin_op("LShift", 1, 20)
+make MAX_ARTIFACT := (((16 * 1024) * 1024) * 1024)
+make CHUNK := (1024 * 1024)
+make HASH := re["compile"]("^[0-9a-f]{64}$")
+make NAME := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._+-]{0,179}$")
+make ASSET_HOSTS := ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
+# class LoaderError(ValueError)
+# pass
+craft need(ok, code) {
+    if (not ok) {
+        # py-stmt: raise LoaderError(code)
+    }
+}
+
+craft unique_object(pairs) {
+    make out := {}
+    each _item in pairs {
+        make _ := need((not (key in out)), "JSON_DUPLICATE_KEY")
+        # py-assign: out[key] = value
+        vary _tmp_assign := value
+    }
+    yield out
+}
+
+craft safe_url(value, asset) {
+    make _ := need((isinstance(value, str) and (len(value) <= 4096)), "URL_INVALID")
+    make u := urllib["parse"]["urlsplit"](value)
+    make _ := need(((u["scheme"] == "https") and bool(u["hostname"])), "URL_HTTPS_REQUIRED")
+    make _ := need(((u["username"] == nothing) and (u["password"] == nothing) and (u["port"] in [nothing, 443])), "URL_CREDENTIALS_OR_PORT_FORBIDDEN")
+    if asset {
+        make _ := need((u["hostname"]["lower"]() in ASSET_HOSTS), "ASSET_HOST_NOT_ALLOWED")
+    }
+    yield value
+}
+
+craft valid_name(value) {
+    yield (isinstance(value, str) and (NAME["fullmatch"](value) != nothing) and (not (value in [".", ".."])))
+}
+
+craft validate_manifest(d, published) {
+    make _ := need(isinstance(d, dict), "MANIFEST_NOT_OBJECT")
+    make _ := need(((d["get"]("schema") == SCHEMA) and (d["get"]("schema_version") == "1.0.0")), "SCHEMA_UNSUPPORTED")
+    make _ := need((d["get"]("repository") == REPO), "REPOSITORY_MISMATCH")
+    make product := d["get"]("product")
+    make _ := need((product in ["DAK", "DAK_ANTHEM"]), "PRODUCT_INVALID")
+    make _ := need((isinstance(d["get"]("version"), str) and ((0 < len(d["version"])) and (len(d["version"]) <= 64))), "VERSION_REQUIRED")
+    make _ := need((isinstance(d["get"]("release_tag"), str) and ((0 < len(d["release_tag"])) and (len(d["release_tag"]) <= 128))), "RELEASE_TAG_REQUIRED")
+    make commit := d["get"]("source_commit")
+    make _ := need((isinstance(commit, str) and re["fullmatch"]("[0-9a-f]{40,64}", commit)), "SOURCE_COMMIT_INVALID")
+    make created := d["get"]("created_utc")
+    make _ := need(isinstance(created, str), "CREATED_UTC_INVALID")
+    # py-try
+    make _ := datetime["strptime"](created, "%Y-%m-%dT%H:%M:%SZ")
+    # py-except ValueError
+    # py-stmt: raise LoaderError('CREATED_UTC_INVALID') from exc
+    make _ := need(pick(published, (d["get"]("release_state") == "published"), (d["get"]("release_state") in ["template", "published"])), "RELEASE_NOT_PUBLISHED")
+    make prov := d["get"]("provenance")
+    make workflow := pick((product == "DAK"), ".github/workflows/release-iso.yml", ".github/workflows/dak-anthem-release.yml")
+    make _ := need((isinstance(prov, dict) and (prov["get"]("type") == "github-actions-attestation")), "PROVENANCE_INVALID")
+    make _ := need(((prov["get"]("source_repository") == REPO) and (prov["get"]("source_commit") == commit)), "PROVENANCE_MISMATCH")
+    make _ := need(((prov["get"]("workflow") == workflow) and (prov["get"]("attestation") == "required")), "PROVENANCE_WORKFLOW_INVALID")
+    make artifacts := d["get"]("artifacts")
+    make _ := need((isinstance(artifacts, list) and ((1 <= len(artifacts)) and (len(artifacts) <= 16))), "ARTIFACT_LIST_INVALID")
+    make seen := set()
+    each a in artifacts {
+        make _ := need(isinstance(a, dict), "ARTIFACT_NOT_OBJECT")
+        # py-assign: ident, filename = (a.get('id'), a.get('filename'))
+        vary _tmp_assign := [a["get"]("id"), a["get"]("filename")]
+        make ident := _tmp_assign[0]
+        make filename := _tmp_assign[1]
+        make _ := need(valid_name(ident), "ARTIFACT_ID_INVALID")
+        make _ := need((not (ident in seen)), "ARTIFACT_ID_DUPLICATE")
+        make _ := seen["add"](ident)
+        make _ := need(valid_name(filename), "ARTIFACT_FILENAME_INVALID")
+        make _ := need((a["get"]("product") == product), "ARTIFACT_PRODUCT_MISMATCH")
+        # py-assign: kind, platform, arch = (a.get('kind'), a.get('platform'), a.get('architecture'))
+        change _tmp_assign := [a["get"]("kind"), a["get"]("platform"), a["get"]("architecture")]
+        make kind := _tmp_assign[0]
+        make platform := _tmp_assign[1]
+        make arch := _tmp_assign[2]
+        make _ := need((kind in ["iso", "apk", "aab", "pwa"]), "ARTIFACT_KIND_INVALID")
+        make size := a["get"]("size_bytes")
+        make _ := need((isinstance(size, int) and (not isinstance(size, bool)) and ((0 < size) and (size <= MAX_ARTIFACT))), "ARTIFACT_SIZE_INVALID")
+        make _ := need((isinstance(a["get"]("sha256"), str) and HASH["fullmatch"](a["sha256"])), "ARTIFACT_SHA256_INVALID")
+        make url := safe_url(a["get"]("url"), true)
+        make actual_name := urllib["parse"]["unquote"](urllib["parse"]["urlsplit"](url)["path"]["rsplit"]("/", 1)[(-1)])
+        make _ := need((actual_name == filename), "ARTIFACT_URL_FILENAME_MISMATCH")
+        if (product == "DAK") {
+            make _ := need(((kind == "iso") and (platform == "pc") and (arch == "x86_64")), "DAK_TARGET_NOT_SUPPORTED")
+        } else {
+            make android := ((platform == "android") and (kind in ["apk", "aab"]) and (arch == "android-multiabi"))
+            make pwa := ((platform == "web") and (kind == "pwa") and (arch == "browser"))
+            make _ := need((android or pwa), "ANTHEM_TARGET_NOT_SUPPORTED")
+        }
+    }
+    yield d
+}
+
+# class SafeRedirect(urllib.request.HTTPRedirectHandler)
+craft SafeRedirect__redirect_request(self, req, fp, code, msg, headers, newurl) {
+    make _ := safe_url(newurl, true)
+    yield super()["redirect_request"](req, fp, code, msg, headers, newurl)
+}
+
+craft opener() {
+    yield urllib["request"]["build_opener"](SafeRedirect())
+}
+
+craft pinned_manifest(url, pin) {
+    make _ := need((HASH["fullmatch"]((pin or "")) != nothing), "MANIFEST_SHA256_PIN_REQUIRED")
+    make _ := safe_url(url)
+    # py-with: opener().open(url, timeout=30)
+    make _ := safe_url(response["geturl"](), true)
+    make raw := response["read"]((MAX_MANIFEST + 1))
+    make _ := need(((0 < len(raw)) and (len(raw) <= MAX_MANIFEST)), "MANIFEST_SIZE_INVALID")
+    make _ := need((hashlib["sha256"](raw)["hexdigest"]() == pin), "MANIFEST_SHA256_MISMATCH")
+    make _ := need((not raw["startswith"]("b'\\xef\\xbb\\xbf'")), "MANIFEST_BOM_FORBIDDEN")
+    # py-try
+    make doc := json["loads"](raw["decode"]("utf-8"), unique_object)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise LoaderError('MANIFEST_JSON_INVALID') from exc
+    yield [validate_manifest(doc), raw]
+}
+
+craft download_artifact(item, outdir, overwrite) {
+    make _ := outdir["mkdir"](true, true)
+    make _ := need((not outdir["is_symlink"]()), "OUTPUT_DIRECTORY_SYMLINK_FORBIDDEN")
+    make target := (outdir / item["filename"])
+    make _ := need(((not target["exists"]()) or overwrite), "OUTPUT_EXISTS_USE_OVERWRITE")
+    # py-assign: fd, temp_name = tempfile.mkstemp(prefix=f'.{target.name}.', suffix='.part', dir=outdir)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(target["name"]) ++ ".", ".part", outdir)
+    make fd := _tmp_assign[0]
+    make temp_name := _tmp_assign[1]
+    make temp := Path(temp_name)
+    # py-assign: digest, total = (hashlib.sha256(), 0)
+    change _tmp_assign := [hashlib["sha256"](), 0]
+    make digest := _tmp_assign[0]
+    vary total := _tmp_assign[1]
+    # py-try
+    make request := urllib["request"]["Request"](item["url"], {"User-Agent": "DAK-Bundle-Loader/1.0"})
+    # py-with: os.fdopen(fd, 'wb'), opener().open(request, timeout=30)
+    make _ := safe_url(response["geturl"](), true)
+    make length := response["headers"]["get"]("Content-Length")
+    if (length != nothing) {
+        make _ := need((length["isdigit"]() and (int(length) == item["size_bytes"])), "ARTIFACT_CONTENT_LENGTH_MISMATCH")
+    }
+    while true {
+        make chunk := response["read"](CHUNK)
+        if (not chunk) {
+            break
+        }
+        change total := (total + len(chunk))
+        make _ := need(((total <= item["size_bytes"]) and (total <= MAX_ARTIFACT)), "ARTIFACT_EXCEEDS_DECLARED_SIZE")
+        make _ := digest["update"](chunk)
+        make _ := stream["write"](chunk)
+    }
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := need((total == item["size_bytes"]), "ARTIFACT_SIZE_MISMATCH")
+    make _ := need((digest["hexdigest"]() == item["sha256"]), "ARTIFACT_SHA256_MISMATCH")
+    make _ := need((not target["is_symlink"]()), "OUTPUT_SYMLINK_FORBIDDEN")
+    make _ := os["replace"](temp, target)
+    yield target
+    # py-except Exception
+    make _ := temp["unlink"](true)
+    # py-stmt: raise
+}
+
+craft parse_artifact(spec) {
+    make parts := spec["split"](":", 3)
+    make _ := need((len(parts) == 4), "ARTIFACT_ARGUMENT_INVALID")
+    # py-assign: kind, platform, arch, path_text = parts
+    vary _tmp_assign := parts
+    make kind := _tmp_assign[0]
+    make platform := _tmp_assign[1]
+    make arch := _tmp_assign[2]
+    make path_text := _tmp_assign[3]
+    make path := Path(path_text)
+    make _ := need((path["is_file"]() and (not path["is_symlink"]())), "ARTIFACT_FILE_NOT_FOUND")
+    make _ := need(valid_name(path["name"]), "ARTIFACT_FILENAME_INVALID")
+    yield [kind, platform, arch, path]
+}
+
+craft create_manifest(args) {
+    make _ := need((re["fullmatch"]("[0-9a-f]{40,64}", args["commit"]) != nothing), "SOURCE_COMMIT_INVALID")
+    make base := safe_url(args["base_url"])
+    make u := urllib["parse"]["urlsplit"](base)
+    make segments := u["path"]["strip"]("/")["split"]("/")
+    make _ := need(((u["hostname"] == "github.com") and (segments[slice_range(0, 4)] == ["Ivan-VHS", "DAK", "releases", "download"]) and (len(segments) == 5) and (segments[4] == args["tag"]) and u["path"]["endswith"]("/")), "RELEASE_BASE_URL_NOT_CANONICAL")
+    make expected := pick((args["product"] == "DAK"), ".github/workflows/release-iso.yml", ".github/workflows/dak-anthem-release.yml")
+    make _ := need((args["workflow"] == expected), "PRODUCT_WORKFLOW_MISMATCH")
+    make artifacts := []
+    each spec in args["artifact"] {
+        # py-assign: kind, platform, arch, path = parse_artifact(spec)
+        vary _tmp_assign := parse_artifact(spec)
+        make kind := _tmp_assign[0]
+        make platform := _tmp_assign[1]
+        make arch := _tmp_assign[2]
+        make path := _tmp_assign[3]
+        if (args["product"] == "DAK") {
+            make _ := need(((kind == "iso") and (platform == "pc") and (arch == "x86_64")), "DAK_TARGET_NOT_SUPPORTED")
+        } else {
+            make _ := need((((kind in ["apk", "aab"]) and (platform == "android") and (arch == "android-multiabi")) or ((kind == "pwa") and (platform == "web") and (arch == "browser"))), "ANTHEM_TARGET_NOT_SUPPORTED")
+        }
+        make digest := hashlib["sha256"]()
+        # py-with: path.open('rb')
+        each chunk in iter("lambda: src.read(CHUNK)", "b''") {
+            make _ := digest["update"](chunk)
+        }
+        make _ := artifacts["append"]({"id": text(kind) ++ "-" ++ text(platform) ++ "-" ++ text(arch), "product": args["product"], "kind": kind, "platform": platform, "architecture": arch, "filename": path["name"], "url": (base + urllib["parse"]["quote"](path["name"])), "size_bytes": path["stat"]()["st_size"], "sha256": digest["hexdigest"]()})
+    }
+    make doc := {"schema": SCHEMA, "schema_version": "1.0.0", "release_state": "published", "repository": REPO, "product": args["product"], "version": args["version"], "release_tag": args["tag"], "source_commit": args["commit"], "created_utc": datetime["now"](timezone["utc"])["strftime"]("%Y-%m-%dT%H:%M:%SZ"), "provenance": {"type": "github-actions-attestation", "source_repository": REPO, "source_commit": args["commit"], "workflow": expected, "attestation": "required"}, "artifacts": artifacts}
+    make _ := validate_manifest(doc)
+    yield (json["dumps"](doc, 2, true) + "\n")["encode"]()
+}
+
+craft build_parser() {
+    make p := argparse["ArgumentParser"]("Verify and retrieve DAK / DAK ANTHEM release bundles")
+    make sub := p["add_subparsers"]("command", true)
+    make v := sub["add_parser"]("validate")
+    make _ := v["add_argument"]("--manifest", true, Path)
+    make _ := v["add_argument"]("--manifest-sha256")
+    make d := sub["add_parser"]("download")
+    make _ := d["add_argument"]("--manifest-url", true)
+    make _ := d["add_argument"]("--manifest-sha256", true)
+    make _ := d["add_argument"]("--product", true, ["DAK", "DAK_ANTHEM"])
+    make _ := d["add_argument"]("--platform", true, ["pc", "android", "web", "ios"])
+    make _ := d["add_argument"]("--architecture", true)
+    make _ := d["add_argument"]("--artifact-id")
+    make _ := d["add_argument"]("--kind", ["iso", "apk", "aab", "pwa"])
+    make _ := d["add_argument"]("--output", true, Path)
+    make _ := d["add_argument"]("--overwrite", "store_true")
+    make c := sub["add_parser"]("create-manifest")
+    make _ := c["add_argument"]("--product", true, ["DAK", "DAK_ANTHEM"])
+    make _ := c["add_argument"]("--version", true)
+    make _ := c["add_argument"]("--tag", true)
+    make _ := c["add_argument"]("--commit", true)
+    make _ := c["add_argument"]("--workflow", true)
+    make _ := c["add_argument"]("--base-url", true)
+    make _ := c["add_argument"]("--artifact", "append", true)
+    make _ := c["add_argument"]("--output", true, Path)
+    yield p
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "validate") {
+        vary raw := args["manifest"]["read_bytes"]()
+        make _ := need((not raw["startswith"]("b'\\xef\\xbb\\xbf'")), "MANIFEST_BOM_FORBIDDEN")
+        if args["manifest_sha256"] {
+            make _ := need((HASH["fullmatch"](args["manifest_sha256"]) and (hashlib["sha256"](raw)["hexdigest"]() == args["manifest_sha256"])), "MANIFEST_SHA256_MISMATCH")
+        }
+        vary doc := json["loads"](raw["decode"]("utf-8"), unique_object)
+        vary doc := validate_manifest(doc)
+        emit "VALID " ++ text(doc["product"]) ++ " " ++ text(doc["version"]) ++ " artifacts=" ++ text(len(doc["artifacts"]))
+    } else {
+        if (args["command"] == "download") {
+            # py-assign: doc, _ = pinned_manifest(args.manifest_url, args.manifest_sha256)
+            vary _tmp_assign := pinned_manifest(args["manifest_url"], args["manifest_sha256"])
+            vary doc := _tmp_assign[0]
+            make _ := _tmp_assign[1]
+            make _ := need((doc["product"] == args["product"]), "PRODUCT_MISMATCH")
+            make platform := pick((args["platform"] == "ios"), "web", args["platform"])
+            make arch := pick((args["platform"] == "ios"), "browser", args["architecture"])
+            make kind := (args["kind"] or {"pc": "iso", "android": "apk", "web": "pwa"}[platform])
+            make found := "[x for x in doc['artifacts'] if x['platform'] == platform and x['architecture'] == arch and (x['kind'] == kind) and (not args.artifact_id or x['id'] == args.artifact_id)]"
+            make _ := need((len(found) == 1), "ARTIFACT_TARGET_NOT_UNIQUE")
+            emit "VERIFIED_DOWNLOAD " ++ text(download_artifact(found[0], args["output"], args["overwrite"]))
+            emit "INSTALLATION_NOT_STARTED"
+        } else {
+            vary raw := create_manifest(args)
+            make _ := args["output"]["parent"]["mkdir"](true, true)
+            make _ := args["output"]["write_bytes"](raw)
+            make digest := hashlib["sha256"](raw)["hexdigest"]()
+            make _ := args["output"]["with_suffix"]((args["output"]["suffix"] + ".sha256"))["write_text"](text(digest) ++ "  " ++ text(args["output"]["name"]) ++ "\n", "ascii")
+            emit "MANIFEST_CREATED " ++ text(args["output"]) ++ " sha256=" ++ text(digest)
+        }
+    }
+    yield 0
+    # py-except (LoaderError, OSError, ValueError, urllib.error.URLError)
+    emit "DAK_BUNDLE_ERROR: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,312 @@
+# Converted from Python: native/installer/duck_installer.py
+# Target language: Reaper (.rpr)
+
+# Safe Duck disk-layout and EFI staging utility.
+#
+# This tool intentionally writes only regular disk-image files. It does not
+# open block devices, format a root filesystem, or claim to install a runnable
+# Duck system while the kernel storage/VFS/userspace path is incomplete.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import binascii
+# py-import: import json
+# py-import: import os
+# py-import: import stat
+# py-import: import struct
+# py-import: import sys
+# py-import: import uuid
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from shutil import copy2
+make SECTOR := 512
+make ALIGN_SECTORS := 2048
+make ENTRY_COUNT := 128
+make ENTRY_SIZE := 128
+make TABLE_BYTES := (ENTRY_COUNT * ENTRY_SIZE)
+make TABLE_SECTORS := (TABLE_BYTES // SECTOR)
+make HEADER_SIZE := 92
+make ESP_TYPE := uuid["UUID"]("C12A7328-F81F-11D2-BA4B-00A0C93EC93B")
+make LINUX_TYPE := uuid["UUID"]("0FC63DAF-8483-4772-8E79-3D69D8477DE4")
+# class InstallerError(RuntimeError)
+# pass
+# class Partition
+# py-ann: index: int
+# py-ann: name: str
+# py-ann: type_guid: str
+# py-ann: unique_guid: str
+# py-ann: first_lba: int
+# py-ann: last_lba: int
+make attributes := 0
+craft align_up(value, alignment) {
+    if ((alignment <= 0) or bin_op("BitAnd", alignment, (alignment - 1))) {
+        # py-stmt: raise InstallerError('alignment must be a positive power of two')
+    }
+    yield bin_op("BitAnd", ((value + alignment) - 1), bit_not((alignment - 1)))
+}
+
+craft layout_for_bytes(image_bytes, esp_mib) {
+    if ((image_bytes <= 0) or (image_bytes % SECTOR)) {
+        # py-stmt: raise InstallerError('image size must be a positive multiple of 512 bytes')
+    }
+    if ((esp_mib < 128) or (esp_mib > 4096)) {
+        # py-stmt: raise InstallerError('EFI system partition size must be between 128 and 4096 MiB')
+    }
+    make sectors := (image_bytes // SECTOR)
+    if (sectors < ((4 * 1024) * 1024)) {
+        # py-stmt: raise InstallerError('target image must be at least 2 GiB')
+    }
+    make first_usable := (2 + TABLE_SECTORS)
+    make last_usable := ((sectors - TABLE_SECTORS) - 2)
+    make esp_start := align_up(first_usable, ALIGN_SECTORS)
+    make esp_count := (((esp_mib * 1024) * 1024) // SECTOR)
+    make esp_last := ((esp_start + esp_count) - 1)
+    make root_start := align_up((esp_last + 1), ALIGN_SECTORS)
+    if (root_start > last_usable) {
+        # py-stmt: raise InstallerError('target image is too small for the selected EFI partition')
+    }
+    make disk_guid := uuid["uuid4"]()
+    yield [Partition(1, "Duck EFI", str(ESP_TYPE), str(uuid["uuid4"]()), esp_start, esp_last), Partition(2, "Duck System", str(LINUX_TYPE), str(uuid["uuid4"]()), root_start, last_usable)]
+}
+
+craft _entry_bytes(partitions) {
+    make table := bytearray(TABLE_BYTES)
+    each part in partitions {
+        make offset := ((part["index"] - 1) * ENTRY_SIZE)
+        make name := part["name"]["encode"]("utf-16le")
+        if (len(name) > 72) {
+            # py-stmt: raise InstallerError('GPT partition name is too long')
+        }
+        make entry := (struct["pack"]("<16s16sQQQ", uuid["UUID"](part["type_guid"])["bytes_le"], uuid["UUID"](part["unique_guid"])["bytes_le"], part["first_lba"], part["last_lba"], part["attributes"]) + name["ljust"](72, "b'\\x00'"))
+        # py-assign: table[offset:offset + ENTRY_SIZE] = entry
+        vary _tmp_assign := entry
+    }
+    yield bytes(table)
+}
+
+craft _header(current, backup, first_usable, last_usable, disk_guid, table_lba, table_crc) {
+    vary raw := struct["pack"]("<8sIIIIQQQQ16sQIII", "b'EFI PART'", 65536, HEADER_SIZE, 0, 0, current, backup, first_usable, last_usable, disk_guid["bytes_le"], table_lba, ENTRY_COUNT, ENTRY_SIZE, table_crc)
+    make checksum := bin_op("BitAnd", binascii["crc32"](raw), 4294967295)
+    change raw := ((raw[slice_range(0, 16)] + struct["pack"]("<I", checksum)) + raw[slice_range(20, nothing)])
+    yield raw["ljust"](SECTOR, "b'\\x00'")
+}
+
+craft write_gpt_image(image_path, esp_mib) {
+    change image_path := image_path["resolve"](true)
+    make info := image_path["stat"]()
+    if (not stat["S_ISREG"](info["st_mode"])) {
+        # py-stmt: raise InstallerError('refusing to write a block device or non-regular target')
+    }
+    if (info["st_size"] == 0) {
+        # py-stmt: raise InstallerError('target image is empty')
+    }
+    make parts := layout_for_bytes(info["st_size"], esp_mib)
+    make sectors := (info["st_size"] // SECTOR)
+    make first_usable := (2 + TABLE_SECTORS)
+    make last_usable := ((sectors - TABLE_SECTORS) - 2)
+    make table := _entry_bytes(parts)
+    make table_crc := bin_op("BitAnd", binascii["crc32"](table), 4294967295)
+    make disk_guid := uuid["uuid4"]()
+    make primary := _header(1, (sectors - 1), first_usable, last_usable, disk_guid, 2, table_crc)
+    make backup_table_lba := ((sectors - 1) - TABLE_SECTORS)
+    make backup := _header((sectors - 1), 1, first_usable, last_usable, disk_guid, backup_table_lba, table_crc)
+    make mbr := bytearray(SECTOR)
+    # py-assign: mbr[446:462] = struct.pack('<B3sB3sII', 0, b'\x00\x02\x00', 238, b'\xff\xff\xff', 1, min(sectors - 1, 4294967295))
+    vary _tmp_assign := struct["pack"]("<B3sB3sII", 0, "b'\\x00\\x02\\x00'", 238, "b'\\xff\\xff\\xff'", 1, min((sectors - 1), 4294967295))
+    # py-assign: mbr[510:512] = b'U\xaa'
+    change _tmp_assign := "b'U\\xaa'"
+    # py-with: image_path.open('r+b', buffering=0)
+    make _ := stream["seek"](0)
+    make _ := stream["write"](mbr)
+    make _ := stream["seek"](SECTOR)
+    make _ := stream["write"](primary)
+    make _ := stream["seek"]((2 * SECTOR))
+    make _ := stream["write"](table)
+    make _ := stream["seek"]((backup_table_lba * SECTOR))
+    make _ := stream["write"](table)
+    make _ := stream["seek"](((sectors - 1) * SECTOR))
+    make _ := stream["write"](backup)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    yield parts
+}
+
+craft verify_gpt_image(image_path) {
+    change image_path := image_path["resolve"](true)
+    make info := image_path["stat"]()
+    if ((not stat["S_ISREG"](info["st_mode"])) or (info["st_size"] % SECTOR)) {
+        # py-stmt: raise InstallerError('verification target must be a regular sector-aligned image')
+    }
+    make sectors := (info["st_size"] // SECTOR)
+    # py-with: image_path.open('rb')
+    make mbr := stream["read"](SECTOR)
+    if ((mbr[slice_range(510, 512)] != "b'U\\xaa'") or (mbr[450] != 238)) {
+        # py-stmt: raise InstallerError('protective MBR is missing or invalid')
+    }
+    craft read_header(lba) {
+        make _ := stream["seek"]((lba * SECTOR))
+        make block := stream["read"](SECTOR)
+        if ((len(block) != SECTOR) or (block[slice_range(0, 8)] != "b'EFI PART'")) {
+            # py-stmt: raise InstallerError(f'GPT header missing at LBA {lba}')
+        }
+        make fields := struct["unpack"]("<8sIIIIQQQQ16sQIII", block[slice_range(0, HEADER_SIZE)])
+        if (fields[2] != HEADER_SIZE) {
+            # py-stmt: raise InstallerError('unsupported GPT header size')
+        }
+        make expected := fields[3]
+        make candidate := bytearray(block[slice_range(0, HEADER_SIZE)])
+        # py-assign: candidate[16:20] = b'\x00' * 4
+        vary _tmp_assign := ("b'\\x00'" * 4)
+        make actual := bin_op("BitAnd", binascii["crc32"](candidate), 4294967295)
+        if (expected != actual) {
+            # py-stmt: raise InstallerError(f'GPT header CRC mismatch at LBA {lba}')
+        }
+        # py-assign: count, size, table_crc = (fields[11], fields[12], fields[13])
+        change _tmp_assign := [fields[11], fields[12], fields[13]]
+        make count := _tmp_assign[0]
+        make size := _tmp_assign[1]
+        make table_crc := _tmp_assign[2]
+        if ((count != ENTRY_COUNT) or (size != ENTRY_SIZE)) {
+            # py-stmt: raise InstallerError('unsupported GPT partition-entry geometry')
+        }
+        make _ := stream["seek"]((fields[10] * SECTOR))
+        make table := stream["read"]((count * size))
+        if ((len(table) != (count * size)) or (bin_op("BitAnd", binascii["crc32"](table), 4294967295) != table_crc)) {
+            # py-stmt: raise InstallerError('GPT partition-entry table CRC mismatch')
+        }
+        yield [block, fields]
+    }
+
+    # py-assign: _, primary = read_header(1)
+    vary _tmp_assign := read_header(1)
+    make _ := _tmp_assign[0]
+    make primary := _tmp_assign[1]
+    # py-assign: _, backup = read_header(sectors - 1)
+    change _tmp_assign := read_header((sectors - 1))
+    change _ := _tmp_assign[0]
+    make backup := _tmp_assign[1]
+    if ((primary[5] != 1) or (primary[6] != (sectors - 1))) {
+        # py-stmt: raise InstallerError('primary GPT header LBA relationship is invalid')
+    }
+    if ((backup[5] != (sectors - 1)) or (backup[6] != 1)) {
+        # py-stmt: raise InstallerError('backup GPT header LBA relationship is invalid')
+    }
+    if (primary[9] != backup[9]) {
+        # py-stmt: raise InstallerError('primary and backup GPT disk identifiers differ')
+    }
+    yield {"image": str(image_path), "bytes": info["st_size"], "sectors": sectors, "disk_guid": str(uuid["UUID"](primary[9])), "partition_table_crc32": text(primary[13]), "primary_header_crc32": text(primary[3]), "backup_header_crc32": text(backup[3]), "status": "gpt-verified"}
+}
+
+craft stage_efi(esp_root, efi_loader, limine_conf, kernel, initramfs) {
+    make _ := esp_root["mkdir"](true, true)
+    if (not esp_root["is_dir"]()) {
+        # py-stmt: raise InstallerError('ESP staging root is not a directory')
+    }
+    make loader := efi_loader["resolve"](true)
+    make config := limine_conf["resolve"](true)
+    make efi_dir := ((esp_root / "EFI") / "BOOT")
+    make boot_dir := (esp_root / "boot")
+    make _ := efi_dir["mkdir"](true, true)
+    make _ := boot_dir["mkdir"](true, true)
+    make _ := copy2(loader, (efi_dir / "BOOTX64.EFI"))
+    make _ := copy2(config, (esp_root / "limine.conf"))
+    make staged := ["EFI/BOOT/BOOTX64.EFI", "limine.conf"]
+    if (kernel != nothing) {
+        make _ := copy2(kernel["resolve"](true), (boot_dir / "dak.elf"))
+        make _ := staged["append"]("boot/dak.elf")
+    }
+    if (initramfs != nothing) {
+        make _ := copy2(initramfs["resolve"](true), (boot_dir / "duck-initramfs.cpio"))
+        make _ := staged["append"]("boot/duck-initramfs.cpio")
+    }
+    yield staged
+}
+
+craft command_plan(args) {
+    make target := Path(args["image"])
+    make size := pick(target["exists"](), target["stat"]()["st_size"], ((args["size_mib"] * 1024) * 1024))
+    make parts := layout_for_bytes(size, args["esp_mib"])
+    emit json["dumps"]({"target": str(target), "bytes": size, "mode": "plan-only", "partitions": "[asdict(part) for part in parts]", "limitations": ["regular disk-image files only; block devices are refused", "GPT only: partition formatting and root filesystem population are not implemented", "AHCI/NVMe kernel drivers, kernel VFS and PID 1 are not yet integrated"]}, 2)
+    yield 0
+}
+
+craft command_partition(args) {
+    make target := Path(args["image"])
+    if (not args["apply"]) {
+        # py-stmt: raise InstallerError('partitioning is dry-run by default; pass --apply explicitly')
+    }
+    if (not args["confirm_image_write"]) {
+        # py-stmt: raise InstallerError('pass --confirm-image-write to acknowledge image modification')
+    }
+    if (not target["exists"]()) {
+        if (not args["create_image"]) {
+            # py-stmt: raise InstallerError('image does not exist; use --create-image with --size-mib')
+        }
+        if (args["size_mib"] < 2048) {
+            # py-stmt: raise InstallerError('--size-mib must be at least 2048')
+        }
+        make _ := target["parent"]["mkdir"](true, true)
+        # py-with: target.open('xb')
+        make _ := stream["truncate"](((args["size_mib"] * 1024) * 1024))
+    } else {
+        if args["create_image"] {
+            # py-stmt: raise InstallerError('--create-image refuses to overwrite an existing file')
+        }
+    }
+    make parts := write_gpt_image(target, args["esp_mib"])
+    emit json["dumps"]({"verification": verify_gpt_image(target), "partitions": "[asdict(part) for part in parts]", "next_required_steps": ["format ESP as FAT32 using a separately qualified formatter", "stage Limine UEFI files and signed release manifest", "format and populate a Duck-supported root filesystem", "install a boot entry and verify a reboot from the installed disk"]}, 2)
+    yield 0
+}
+
+craft command_verify(args) {
+    emit json["dumps"](verify_gpt_image(Path(args["image"])), 2)
+    yield 0
+}
+
+craft command_stage_efi(args) {
+    make staged := stage_efi(Path(args["esp_root"]), Path(args["efi_loader"]), Path(args["limine_conf"]), pick(args["kernel"], Path(args["kernel"]), nothing), pick(args["initramfs"], Path(args["initramfs"]), nothing))
+    emit json["dumps"]({"status": "efi-files-staged", "files": staged}, 2)
+    yield 0
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make sub := parser["add_subparsers"]("command", true)
+    make plan := sub["add_parser"]("plan", "print a non-destructive partition plan")
+    make _ := plan["add_argument"]("--image", true)
+    make _ := plan["add_argument"]("--size-mib", int, 8192)
+    make _ := plan["add_argument"]("--esp-mib", int, 512)
+    make _ := plan["set_defaults"](command_plan)
+    make partition := sub["add_parser"]("partition-image", "write GPT to a regular image file")
+    make _ := partition["add_argument"]("--image", true)
+    make _ := partition["add_argument"]("--size-mib", int, 8192)
+    make _ := partition["add_argument"]("--esp-mib", int, 512)
+    make _ := partition["add_argument"]("--create-image", "store_true")
+    make _ := partition["add_argument"]("--apply", "store_true")
+    make _ := partition["add_argument"]("--confirm-image-write", "store_true")
+    make _ := partition["set_defaults"](command_partition)
+    make verify := sub["add_parser"]("verify-image", "verify protective MBR and primary/backup GPT")
+    make _ := verify["add_argument"]("--image", true)
+    make _ := verify["set_defaults"](command_verify)
+    make stage := sub["add_parser"]("stage-efi", "stage Limine UEFI files into a mounted ESP directory")
+    make _ := stage["add_argument"]("--esp-root", true)
+    make _ := stage["add_argument"]("--efi-loader", true)
+    make _ := stage["add_argument"]("--limine-conf", true)
+    make _ := stage["add_argument"]("--kernel")
+    make _ := stage["add_argument"]("--initramfs")
+    make _ := stage["set_defaults"](command_stage_efi)
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    yield args["func"](args)
+    # py-except (OSError, InstallerError, ValueError)
+    emit "duck-installer: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

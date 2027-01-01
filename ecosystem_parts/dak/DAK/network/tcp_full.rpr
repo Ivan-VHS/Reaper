@@ -1,0 +1,358 @@
+# DAK TCP transport policy v2 with wrap-safe 32-bit serial arithmetic.
+# This module validates segments, options, connection transitions, windows and
+# IPv6 checksums. It does not provide a live socket engine or NIC datapath.
+import "ipv6.rpr" as ipv6
+
+export make TCP_POLICY_SCHEMA := "dak.tcp-transport.v2"
+export make TCP_MODULUS := 4294967296
+export make TCP_HALF_RANGE := 2147483648
+
+export craft flag_set(flags, bit) {
+    yield (flags // bit) % 2 == 1
+}
+
+export craft flags_valid(flags) {
+    when kind(flags) != "number" or flags % 1 != 0 or flags < 0 or flags > 255 {
+        yield false
+    }
+    when flag_set(flags, 2) and flag_set(flags, 1) { yield false }
+    when flag_set(flags, 2) and flag_set(flags, 4) { yield false }
+    when flag_set(flags, 1) and flag_set(flags, 4) { yield false }
+    yield true
+}
+
+export craft integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Segment metadata:
+# [source_port, destination_port, sequence, acknowledgement, flags,
+#  header_bytes, advertised_window, payload_bytes, checksum_valid, options_valid].
+export craft read_u16(bytes, offset) {
+    when kind(bytes) != "list" or not integer_valid(offset, 0, 65533) or
+         offset + 1 >= size(bytes) { yield -1 }
+    yield bytes[offset] * 256 + bytes[offset + 1]
+}
+
+export craft read_u32(bytes, offset) {
+    when kind(bytes) != "list" or not integer_valid(offset, 0, 65531) or
+         offset + 3 >= size(bytes) { yield -1 }
+    yield bytes[offset] * 16777216 + bytes[offset + 1] * 65536 +
+        bytes[offset + 2] * 256 + bytes[offset + 3]
+}
+
+# Parse bounded TCP option TLVs from the actual header bytes. EOL padding must
+# be zero-filled; option lengths cannot escape the data-offset boundary.
+export craft raw_options_decode(bytes, header_bytes, syn_segment) {
+    when not ipv6["byte_array_valid"](bytes, 20, 65535) or
+         not integer_valid(header_bytes, 20, 60) or
+         header_bytes > size(bytes) { yield ["ERR", "invalid-option-buffer"] }
+    vary cursor := 20
+    vary options := []
+    loop while cursor < header_bytes {
+        make option_kind := bytes[cursor]
+        when option_kind == 0 {
+            change options := push(options, [0, 1])
+            vary padding := cursor + 1
+            loop while padding < header_bytes {
+                when bytes[padding] != 0 { yield ["ERR", "nonzero-eol-padding"] }
+                change padding := padding + 1
+            }
+            change cursor := header_bytes
+        } otherwise {
+            when option_kind == 1 {
+                change options := push(options, [1, 1])
+                change cursor := cursor + 1
+            } otherwise {
+                when cursor + 1 >= header_bytes {
+                    yield ["ERR", "truncated-option-length"]
+                }
+                make option_length := bytes[cursor + 1]
+                when option_length < 2 or cursor + option_length > header_bytes {
+                    yield ["ERR", "option-length-out-of-bounds"]
+                }
+                change options := push(options, [option_kind, option_length])
+                change cursor := cursor + option_length
+            }
+        }
+    }
+    when not options_valid(options, syn_segment) {
+        yield ["ERR", "invalid-or-unsupported-option-set"]
+    }
+    yield ["OK", options]
+}
+
+# Decode the wire TCP header, verify the mandatory IPv6 TCP checksum, and return
+# the metadata record consumed by the state/window policy below.
+export craft raw_segment_decode(segment_bytes, source_ipv6, destination_ipv6) {
+    when not ipv6["byte_array_valid"](segment_bytes, 20, 65535) {
+        yield ["ERR", "invalid-tcp-segment-bytes"]
+    }
+    when not ipv6["address_valid"](source_ipv6) or
+         not ipv6["address_valid"](destination_ipv6) {
+        yield ["ERR", "invalid-ipv6-pseudo-header-address"]
+    }
+    make header_bytes := (segment_bytes[12] // 16) * 4
+    when header_bytes < 20 or header_bytes > 60 or header_bytes > size(segment_bytes) {
+        yield ["ERR", "invalid-tcp-data-offset"]
+    }
+    when (segment_bytes[12] % 16) // 2 != 0 {
+        yield ["ERR", "nonzero-tcp-reserved-bits"]
+    }
+    make flags := segment_bytes[13]
+    when not flags_valid(flags) {
+        yield ["ERR", "invalid-tcp-flag-combination"]
+    }
+    make checksum_ok := ipv6["tcp_checksum_valid"](
+        source_ipv6, destination_ipv6, segment_bytes
+    )
+    when not checksum_ok { yield ["ERR", "invalid-ipv6-tcp-checksum"] }
+    make options_result := raw_options_decode(
+        segment_bytes, header_bytes, flag_set(flags, 2)
+    )
+    when options_result[0] != "OK" { yield options_result }
+    make decoded := [
+        read_u16(segment_bytes, 0),
+        read_u16(segment_bytes, 2),
+        read_u32(segment_bytes, 4),
+        read_u32(segment_bytes, 8),
+        flags,
+        header_bytes,
+        read_u16(segment_bytes, 14),
+        size(segment_bytes) - header_bytes,
+        checksum_ok,
+        true
+    ]
+    when not segment_valid(decoded) { yield ["ERR", "invalid-decoded-tcp-fields"] }
+    yield ["OK", decoded]
+}
+
+export craft segment_valid(segment) {
+    when kind(segment) != "list" or size(segment) != 10 { yield false }
+    when not integer_valid(segment[0], 1, 65535) or
+         not integer_valid(segment[1], 1, 65535) { yield false }
+    when not integer_valid(segment[2], 0, TCP_MODULUS - 1) or
+         not integer_valid(segment[3], 0, TCP_MODULUS - 1) { yield false }
+    when not flags_valid(segment[4]) { yield false }
+    when not integer_valid(segment[5], 20, 60) or segment[5] % 4 != 0 {
+        yield false
+    }
+    when not integer_valid(segment[6], 0, 65535) or
+         not integer_valid(segment[7], 0, 65535) { yield false }
+    when kind(segment[8]) != "boolean" or kind(segment[9]) != "boolean" {
+        yield false
+    }
+    when not segment[8] or not segment[9] { yield false }
+    yield true
+}
+
+# RFC 1982-style TCP serial distance. The receive/send windows must remain
+# smaller than half the serial space so wrap-around comparisons are unambiguous.
+export craft serial_distance(left, right) {
+    when not integer_valid(left, 0, TCP_MODULUS - 1) or
+         not integer_valid(right, 0, TCP_MODULUS - 1) {
+        yield -1
+    }
+    yield (right - left + TCP_MODULUS) % TCP_MODULUS
+}
+
+export craft sequence_in_window(sequence, left, window_bytes) {
+    when not integer_valid(window_bytes, 1, TCP_HALF_RANGE - 1) {
+        yield false
+    }
+    make distance := serial_distance(left, sequence)
+    yield distance >= 0 and distance < window_bytes
+}
+
+export craft acknowledgement_in_window(acknowledgement, send_una, send_nxt) {
+    make span := serial_distance(send_una, send_nxt)
+    make offset := serial_distance(send_una, acknowledgement)
+    when span < 0 or offset < 0 or span >= TCP_HALF_RANGE {
+        yield false
+    }
+    yield offset <= span
+}
+
+# TCP options are pre-decoded as [kind, length]. The native parser must also
+# validate the actual option bytes, EOL padding and per-connection negotiation.
+export craft options_valid(options, syn_segment) {
+    when kind(options) != "list" or size(options) > 20 or
+         kind(syn_segment) != "boolean" { yield false }
+    vary total_bytes := 0
+    vary seen := []
+    vary ended := false
+    each option in options {
+        when kind(option) != "list" or size(option) != 2 or
+             not integer_valid(option[0], 0, 255) or
+             not integer_valid(option[1], 0, 40) { yield false }
+        when ended { yield false }
+        when option[0] == 0 {
+            when option[1] != 1 { yield false }
+            change ended := true
+        } otherwise {
+            when option[0] == 1 {
+                when option[1] != 1 { yield false }
+            } otherwise {
+                when option[1] < 2 { yield false }
+                each previous in seen {
+                    when previous == option[0] { yield false }
+                }
+                change seen := push(seen, option[0])
+                when option[0] == 2 and (option[1] != 4 or not syn_segment) {
+                    yield false
+                }
+                when option[0] == 3 and (option[1] != 3 or not syn_segment) {
+                    yield false
+                }
+                when option[0] == 4 and (option[1] != 2 or not syn_segment) {
+                    yield false
+                }
+                when option[0] == 5 and
+                     (option[1] < 10 or option[1] > 34 or (option[1] - 2) % 8 != 0) {
+                    yield false
+                }
+                when option[0] == 8 and option[1] != 10 { yield false }
+            }
+        }
+        change total_bytes := total_bytes + option[1]
+        when total_bytes > 40 { yield false }
+    }
+    yield true
+}
+
+export craft state_valid(state) {
+    yield state == "closed" or state == "listen" or state == "syn-sent" or
+        state == "syn-received" or state == "established" or
+        state == "fin-wait-1" or state == "fin-wait-2" or
+        state == "close-wait" or state == "closing" or
+        state == "last-ack" or state == "time-wait"
+}
+
+export craft transition_valid(current, event, next) {
+    when not state_valid(current) or not state_valid(next) { yield false }
+    when current == "closed" and event == "listen" and next == "listen" { yield true }
+    when current == "closed" and event == "connect" and next == "syn-sent" { yield true }
+    when current == "listen" and event == "syn" and next == "syn-received" { yield true }
+    when current == "syn-sent" and event == "syn-ack" and next == "established" { yield true }
+    when current == "syn-sent" and event == "syn" and next == "syn-received" { yield true }
+    when current == "syn-received" and event == "ack" and next == "established" { yield true }
+    when current == "syn-received" and event == "syn" and next == "syn-received" { yield true }
+    when current == "established" and event == "close-local" and next == "fin-wait-1" { yield true }
+    when current == "established" and event == "close-remote" and next == "close-wait" { yield true }
+    when current == "fin-wait-1" and event == "ack" and next == "fin-wait-2" { yield true }
+    when current == "fin-wait-1" and event == "fin-ack" and next == "time-wait" { yield true }
+    when current == "fin-wait-1" and event == "simultaneous-fin" and next == "closing" { yield true }
+    when current == "fin-wait-2" and event == "fin" and next == "time-wait" { yield true }
+    when current == "closing" and event == "ack" and next == "time-wait" { yield true }
+    when current == "close-wait" and event == "close-local" and next == "last-ack" { yield true }
+    when current == "last-ack" and event == "ack" and next == "closed" { yield true }
+    when current == "time-wait" and event == "timeout" and next == "closed" { yield true }
+    when current != "closed" and current != "time-wait" and
+         event == "reset" and next == "closed" { yield true }
+    yield false
+}
+
+export craft segment_sequence_span(segment) {
+    when not segment_valid(segment) { yield -1 }
+    make span := segment[7]
+    when flag_set(segment[4], 2) { change span := span + 1 }
+    when flag_set(segment[4], 1) { change span := span + 1 }
+    yield span
+}
+
+export craft receive_decision(segment, state, receive_next, receive_window,
+    send_una, send_nxt) {
+    when not segment_valid(segment) or not state_valid(state) {
+        yield "drop-invalid-segment"
+    }
+    when state == "closed" or state == "listen" or state == "time-wait" {
+        yield "drop-no-established-stream"
+    }
+    when not integer_valid(receive_next, 0, TCP_MODULUS - 1) or
+         not integer_valid(receive_window, 0, TCP_HALF_RANGE - 1) {
+        yield "drop-invalid-receive-window"
+    }
+    when flag_set(segment[4], 4) {
+        when segment[2] == receive_next { yield "reset-connection" }
+        yield "send-challenge-ack"
+    }
+    when flag_set(segment[4], 2) and state == "established" {
+        yield "send-challenge-ack"
+    }
+    when flag_set(segment[4], 16) and
+         not acknowledgement_in_window(segment[3], send_una, send_nxt) {
+        yield "send-ack-reject-invalid-ack"
+    }
+    make span := segment_sequence_span(segment)
+    when span < 0 { yield "drop-invalid-sequence-span" }
+    when span == 0 and segment[2] == receive_next {
+        yield "accept-ack-only"
+    }
+    when receive_window == 0 { yield "send-current-window-ack" }
+    when not sequence_in_window(segment[2], receive_next, receive_window) {
+        yield "send-current-window-ack"
+    }
+    make offset := serial_distance(receive_next, segment[2])
+    when offset < 0 or span > receive_window - offset {
+        yield "drop-segment-exceeds-receive-window"
+    }
+    yield "accept-segment-and-advance-sequence"
+}
+
+export craft send_admission(sequence, send_una, send_nxt, send_window,
+    payload_bytes) {
+    when not integer_valid(sequence, 0, TCP_MODULUS - 1) or
+         not integer_valid(send_una, 0, TCP_MODULUS - 1) or
+         not integer_valid(send_nxt, 0, TCP_MODULUS - 1) or
+         not integer_valid(payload_bytes, 0, 65535) or
+         not integer_valid(send_window, 0, TCP_HALF_RANGE - 1) {
+        yield "deny-invalid-send-window"
+    }
+    when not acknowledgement_in_window(send_nxt, send_una, send_nxt) {
+        yield "deny-invalid-send-state"
+    }
+    when payload_bytes == 0 { yield "allow-control-segment" }
+    when send_window == 0 { yield "defer-zero-window" }
+    when not sequence_in_window(sequence, send_una, send_window) {
+        yield "defer-outside-send-window"
+    }
+    when serial_distance(sequence, send_una) + payload_bytes > send_window {
+        yield "defer-payload-exceeds-send-window"
+    }
+    yield "eligible-for-transmit-queue"
+}
+
+export craft retransmission_decision(retries, retry_limit, timer_expired,
+    connection_state) {
+    when not integer_valid(retries, 0, 32) or
+         not integer_valid(retry_limit, 1, 32) or
+         kind(timer_expired) != "boolean" or not state_valid(connection_state) {
+        yield "deny-invalid-retransmission-state"
+    }
+    when not timer_expired { yield "wait-for-retransmission-timer" }
+    when retries >= retry_limit { yield "abort-connection-after-retry-limit" }
+    yield "retransmit-with-bounded-backoff"
+}
+
+export craft ipv6_segment_admission(source, destination, segment, checksum_claim) {
+    when kind(checksum_claim) != "boolean" or not checksum_claim {
+        yield "deny-unverified-tcp-checksum"
+    }
+    when not ipv6["tcp_checksum_valid"](source, destination, segment) {
+        yield "deny-invalid-ipv6-tcp-checksum"
+    }
+    yield "eligible-for-tcp-v6-segment-validation"
+}
+
+# A policy model is not a live transport. These independent attestations must
+# come from the native socket, timer, congestion-control, and NIC providers.
+export craft native_path_admission(socket_provider, ipv6_datapath,
+    tcp_timers, congestion_control, nic_driver, capability_granted) {
+    each flag in [socket_provider, ipv6_datapath, tcp_timers,
+                  congestion_control, nic_driver, capability_granted] {
+        when kind(flag) != "boolean" { yield "deny-invalid-native-attestation" }
+        when not flag { yield "native-tcp-ipv6-datapath-not-qualified" }
+    }
+    yield "eligible-for-end-to-end-native-qualification"
+}

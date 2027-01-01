@@ -1,0 +1,987 @@
+# Converted from Python: integrated/Reaper/reaper/ui_builder.py
+# Target language: Reaper (.rpr)
+
+# Reaper-native declarative UI design model and Reaper Studio visual builder.
+#
+# The builder edits a `make ui := {...}` declaration in ordinary .rpr source.
+# The Reaper parser remains the syntax authority; no parallel source grammar or
+# one-way code-export format is introduced.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field, replace
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import tkinter as tk
+# py-import: from tkinter import messagebox, ttk
+# py-import: from typing import Any, Callable, Mapping
+# py-import: from .parser import Node, parse
+make UI_SCHEMA := "reaper.studio-ui.v1"
+make UI_VERSION := 1
+make MAX_UI_NODES := 256
+make MAX_UI_DEPTH := 24
+make _ID_PATTERN := re["compile"]("^[A-Za-z][A-Za-z0-9_-]{0,47}$")
+make _KEY_PATTERN := re["compile"]("^[A-Za-z_][A-Za-z0-9_]*$")
+make CONTAINER_TYPES := frozenset(["column", "row", "card"])
+make COMPONENT_TYPES := ["column", "row", "card", "text", "button", "input", "checkbox", "slider", "spacer"]
+make _PROPERTY_KEYS := {"column": frozenset(["gap", "padding", "tone"]), "row": frozenset(["gap", "padding", "tone"]), "card": frozenset(["gap", "padding", "tone"]), "text": frozenset(["text", "tone", "size"]), "button": frozenset(["text", "variant", "disabled"]), "input": frozenset(["text", "placeholder", "disabled"]), "checkbox": frozenset(["text", "checked"]), "slider": frozenset(["text", "minimum", "maximum", "value"]), "spacer": frozenset(["size"])}
+make _TONES := frozenset(["default", "muted", "accent", "surface", "raised"])
+make _BUTTON_VARIANTS := frozenset(["primary", "secondary", "ghost", "destructive"])
+make _TEXT_SIZES := frozenset(["small", "body", "title"])
+# class UIBuilderError(ValueError)
+# Invalid or unsupported Reaper UI design/source.
+# class UIComponent
+# py-ann: type: str
+# py-ann: id: str
+make props := field(dict)
+make children := []
+# class UIDesign
+# py-ann: name: str
+# py-ann: root: UIComponent
+make version := UI_VERSION
+craft default_design() {
+    yield UIDesign("New screen", UIComponent("column", "root", {"gap": 12, "padding": 16, "tone": "surface"}, [UIComponent("text", "title", {"text": "New screen", "size": "title"}), UIComponent("text", "description", {"text": "Build a Reaper-native interface"}), UIComponent("button", "continue", {"text": "Continue", "variant": "primary"})]))
+}
+
+craft _validate_component(node, seen, depth, count) {
+    if (depth > MAX_UI_DEPTH) {
+        # py-stmt: raise UIBuilderError(f'UI tree exceeds maximum depth ({MAX_UI_DEPTH})')
+    }
+    # py-aug: count[0] += 1
+    if (count[0] > MAX_UI_NODES) {
+        # py-stmt: raise UIBuilderError(f'UI tree exceeds maximum node count ({MAX_UI_NODES})')
+    }
+    if (not isinstance(node, UIComponent)) {
+        # py-stmt: raise UIBuilderError('every child must be a UIComponent')
+    }
+    if ((not isinstance(node["type"], str)) or (not (node["type"] in COMPONENT_TYPES))) {
+        # py-stmt: raise UIBuilderError(f'unsupported component type: {node.type!r}')
+    }
+    if ((not isinstance(node["id"], str)) or (not _ID_PATTERN["fullmatch"](node["id"]))) {
+        # py-stmt: raise UIBuilderError(f'invalid component id: {node.id!r}')
+    }
+    make folded_id := node["id"]["casefold"]()
+    if (folded_id in seen) {
+        # py-stmt: raise UIBuilderError(f'duplicate component id: {node.id!r}')
+    }
+    make _ := seen["add"](folded_id)
+    if (not isinstance(node["props"], Mapping)) {
+        # py-stmt: raise UIBuilderError(f'properties for {node.id!r} must be a mapping')
+    }
+    if (not isinstance(node["children"], tuple)) {
+        # py-stmt: raise UIBuilderError(f'children for {node.id!r} must be an immutable tuple')
+    }
+    make unknown := (set(node["props"]) - _PROPERTY_KEYS[node["type"]])
+    if unknown {
+        # py-stmt: raise UIBuilderError(f"unsupported {node.type!r} properties: {', '.join(sorted(map(str, unknown)))}")
+    }
+    if ((not (node["type"] in CONTAINER_TYPES)) and node["children"]) {
+        # py-stmt: raise UIBuilderError(f'{node.type!r} is a leaf component and cannot contain children')
+    }
+    if (node["type"] in CONTAINER_TYPES) {
+        each key in ["gap", "padding"] {
+            vary value := node["props"]["get"](key, pick((key == "gap"), 8, 12))
+            if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((0 <= value) and (value <= 96)))) {
+                # py-stmt: raise UIBuilderError(f'{node.id}.{key} must be an integer between 0 and 96')
+            }
+        }
+        make tone := node["props"]["get"]("tone", "surface")
+        if ((not isinstance(tone, str)) or (not (tone in _TONES))) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.tone must be one of {sorted(_TONES)}')
+        }
+    }
+    if (node["type"] in ["text", "button", "input", "checkbox", "slider"]) {
+        make label := node["props"]["get"]("text", "")
+        if ((not isinstance(label, str)) or (len(label) > 256)) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.text must be text no longer than 256 characters')
+        }
+    }
+    if (node["type"] == "text") {
+        make text_size := node["props"]["get"]("size", "body")
+        make text_tone := node["props"]["get"]("tone", "default")
+        if ((not isinstance(text_size, str)) or (not (text_size in _TEXT_SIZES))) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.size must be one of {sorted(_TEXT_SIZES)}')
+        }
+        if ((not isinstance(text_tone, str)) or (not (text_tone in _TONES))) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.tone must be one of {sorted(_TONES)}')
+        }
+    }
+    if (node["type"] == "button") {
+        make variant := node["props"]["get"]("variant", "primary")
+        if ((not isinstance(variant, str)) or (not (variant in _BUTTON_VARIANTS))) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.variant must be one of {sorted(_BUTTON_VARIANTS)}')
+        }
+        if (type(node["props"]["get"]("disabled", false)) != bool) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.disabled must be boolean')
+        }
+    }
+    if (node["type"] == "input") {
+        make placeholder := node["props"]["get"]("placeholder", "")
+        if ((not isinstance(placeholder, str)) or (len(placeholder) > 256)) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.placeholder must be text no longer than 256 characters')
+        }
+        if (type(node["props"]["get"]("disabled", false)) != bool) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.disabled must be boolean')
+        }
+    }
+    if ((node["type"] == "checkbox") and (type(node["props"]["get"]("checked", false)) != bool)) {
+        # py-stmt: raise UIBuilderError(f'{node.id}.checked must be boolean')
+    }
+    if (node["type"] == "slider") {
+        make minimum := node["props"]["get"]("minimum", 0)
+        make maximum := node["props"]["get"]("maximum", 100)
+        vary value := node["props"]["get"]("value", 50)
+        make numbers := [minimum, maximum, value]
+        if any("(isinstance(item, bool) or not isinstance(item, (int, float)) for item in numbers)") {
+            # py-stmt: raise UIBuilderError(f'{node.id} slider bounds and value must be numeric')
+        }
+        if (not all("(math.isfinite(float(item)) for item in numbers)")) {
+            # py-stmt: raise UIBuilderError(f'{node.id} slider values must be finite')
+        }
+        if ((maximum <= minimum) or (not ((minimum <= value) and (value <= maximum)))) {
+            # py-stmt: raise UIBuilderError(f'{node.id} slider requires minimum < value range <= maximum')
+        }
+    }
+    if (node["type"] == "spacer") {
+        make size := node["props"]["get"]("size", 16)
+        if (isinstance(size, bool) or (not isinstance(size, int)) or (not ((0 <= size) and (size <= 256)))) {
+            # py-stmt: raise UIBuilderError(f'{node.id}.size must be an integer between 0 and 256')
+        }
+    }
+    each child in node["children"] {
+        make _ := _validate_component(child, seen, (depth + 1), count)
+    }
+}
+
+craft validate_design(design) {
+    if (not isinstance(design, UIDesign)) {
+        # py-stmt: raise UIBuilderError('expected a UIDesign')
+    }
+    if ((type(design["version"]) != int) or (design["version"] != UI_VERSION)) {
+        # py-stmt: raise UIBuilderError(f'unsupported UI design version: {design.version!r}')
+    }
+    if ((not isinstance(design["name"], str)) or (not design["name"]["strip"]()) or (len(design["name"]) > 80)) {
+        # py-stmt: raise UIBuilderError('screen name must contain 1–80 characters')
+    }
+    if (not isinstance(design["root"], UIComponent)) {
+        # py-stmt: raise UIBuilderError('the screen root must be a UIComponent')
+    }
+    if ((not isinstance(design["root"]["type"], str)) or (not (design["root"]["type"] in CONTAINER_TYPES))) {
+        # py-stmt: raise UIBuilderError('the screen root must be a column, row or card')
+    }
+    make _ := _validate_component(design["root"], set(), 1, [0])
+}
+
+craft _component_to_value(node) {
+    yield {"type": node["type"], "id": node["id"], "props": dict(node["props"]), "children": "[_component_to_value(child) for child in node.children]"}
+}
+
+craft design_to_value(design) {
+    make _ := validate_design(design)
+    yield {"schema": UI_SCHEMA, "version": design["version"], "name": design["name"], "root": _component_to_value(design["root"])}
+}
+
+craft _format_reaper_value(value, depth) {
+    if (depth > (MAX_UI_DEPTH + 4)) {
+        # py-stmt: raise UIBuilderError('serialized UI value exceeds the nesting limit')
+    }
+    if (value == nothing) {
+        yield "nothing"
+    }
+    if (value == true) {
+        yield "true"
+    }
+    if (value == false) {
+        yield "false"
+    }
+    if isinstance(value, str) {
+        yield json["dumps"](value, false)
+    }
+    if (isinstance(value, int) and (not isinstance(value, bool))) {
+        yield str(value)
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise UIBuilderError('Reaper UI values cannot contain non-finite numbers')
+        }
+        yield repr(value)
+    }
+    if isinstance(value, [list, tuple]) {
+        if (not value) {
+            yield "[]"
+        }
+        make inner := ",\n"["join"]("('    ' * (depth + 1) + _format_reaper_value(item, depth + 1) for item in value)")
+        yield (((("[\n" + inner) + "\n") + ("    " * depth)) + "]")
+    }
+    if isinstance(value, Mapping) {
+        if (not value) {
+            yield "{}"
+        }
+        make rows := []
+        each _item in value["items"]() {
+            if (not isinstance(key, str)) {
+                # py-stmt: raise UIBuilderError('Reaper UI map keys must be text')
+            }
+            make key_source := pick(_KEY_PATTERN["fullmatch"](key), key, json["dumps"](key, false))
+            make _ := rows["append"]((((("    " * (depth + 1)) + key_source) + ": ") + _format_reaper_value(item, (depth + 1))))
+        }
+        yield (((("{\n" + ",\n"["join"](rows)) + "\n") + ("    " * depth)) + "}")
+    }
+    # py-stmt: raise UIBuilderError(f'cannot serialize UI value of type {type(value).__name__}')
+}
+
+craft serialize_ui_declaration(design) {
+    yield ("make ui := " + _format_reaper_value(design_to_value(design)))
+}
+
+craft _node_to_value(node, depth) {
+    if (depth > (MAX_UI_DEPTH + 8)) {
+        # py-stmt: raise UIBuilderError('parsed UI declaration exceeds the nesting limit')
+    }
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        yield node["value"]
+    }
+    if (node["kind"] == "unary") {
+        if ((not (node["value"] in ["-", "MINUS"])) or (len(children) != 1)) {
+            # py-stmt: raise UIBuilderError('only negative numeric unary values are supported in UI literals')
+        }
+        make operand := _node_to_value(children[0], (depth + 1))
+        if (isinstance(operand, bool) or (not isinstance(operand, [int, float]))) {
+            # py-stmt: raise UIBuilderError('negative UI literal values must be numeric')
+        }
+        yield (-operand)
+    }
+    if (node["kind"] == "list") {
+        yield "[_node_to_value(child, depth + 1) for child in children]"
+    }
+    if (node["kind"] == "map") {
+        if (len(children) % 2) {
+            # py-stmt: raise UIBuilderError('Reaper UI map has an incomplete key/value pair')
+        }
+        make result := {}
+        each offset in range(0, len(children), 2) {
+            make key_node := children[offset]
+            if ((key_node["kind"] != "literal") or (not isinstance(key_node["value"], str))) {
+                # py-stmt: raise UIBuilderError('UI maps require literal text keys')
+            }
+            make key := key_node["value"]
+            if (key in result) {
+                # py-stmt: raise UIBuilderError(f'duplicate UI map key: {key!r}')
+            }
+            # py-assign: result[key] = _node_to_value(children[offset + 1], depth + 1)
+            vary _tmp_assign := _node_to_value(children[(offset + 1)], (depth + 1))
+        }
+        yield result
+    }
+    # py-stmt: raise UIBuilderError(f'UI declarations must use literal maps, lists and scalar values; found {node.kind!r}')
+}
+
+craft _mapping_to_component(value) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise UIBuilderError('component descriptor must be a Reaper map')
+    }
+    make expected := ["type", "id", "props", "children"]
+    if (set(value) != expected) {
+        # py-stmt: raise UIBuilderError('component descriptor must contain exactly: type, id, props, children')
+    }
+    make props := value["props"]
+    make children := value["children"]
+    if ((not isinstance(props, Mapping)) or (not isinstance(children, list))) {
+        # py-stmt: raise UIBuilderError('component props must be a map and children must be a list')
+    }
+    if ((not isinstance(value["type"], str)) or (not isinstance(value["id"], str))) {
+        # py-stmt: raise UIBuilderError('component type and id must be text')
+    }
+    yield UIComponent(value["type"], value["id"], dict(props), tuple("(_mapping_to_component(child) for child in children)"))
+}
+
+craft _value_to_design(value) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise UIBuilderError('make ui must contain a Reaper map')
+    }
+    if (value["get"]("schema") != UI_SCHEMA) {
+        # py-stmt: raise UIBuilderError(f"unsupported UI schema: {value.get('schema')!r}")
+    }
+    make version := value["get"]("version")
+    if ((type(version) != int) or (version != UI_VERSION)) {
+        # py-stmt: raise UIBuilderError(f'unsupported UI version: {version!r}')
+    }
+    make name := value["get"]("name")
+    if (not isinstance(name, str)) {
+        # py-stmt: raise UIBuilderError('screen name must be text')
+    }
+    make design := UIDesign(name, _mapping_to_component(value["get"]("root")), version)
+    make _ := validate_design(design)
+    yield design
+}
+
+craft _ui_declarations(tree) {
+    make declarations := []
+    each statement in (tree["children"] or []) {
+        if ((statement["kind"] == "declare") and isinstance(statement["value"], tuple)) {
+            # py-assign: name, mutable = statement.value
+            vary _tmp_assign := statement["value"]
+            make name := _tmp_assign[0]
+            make mutable := _tmp_assign[1]
+            if (name == "ui") {
+                if mutable {
+                    # py-stmt: raise UIBuilderError("the UI design must use 'make ui', not 'vary ui'")
+                }
+                make _ := declarations["append"](statement)
+            }
+        }
+    }
+    yield declarations
+}
+
+craft load_design_from_source(source, filename) {
+    # Load the canonical UI map from a .rpr program, or return a starter design.
+    # py-try
+    make tree := parse(source, filename)
+    # py-except Exception
+    # py-stmt: raise UIBuilderError(f'Reaper source could not be parsed: {error}') from error
+    make declarations := _ui_declarations(tree)
+    if (not declarations) {
+        yield default_design()
+    }
+    if (len(declarations) != 1) {
+        # py-stmt: raise UIBuilderError("source contains more than one top-level 'make ui' declaration")
+    }
+    make statement := declarations[0]
+    if (not statement["children"]) {
+        # py-stmt: raise UIBuilderError("'make ui' has no initializer")
+    }
+    yield _value_to_design(_node_to_value(statement["children"][0]))
+}
+
+craft upsert_ui_source(source, design, filename) {
+    # Update one AST-owned UI declaration, preserving all other Reaper source.
+    make declaration := serialize_ui_declaration(design)
+    # py-try
+    make tree := parse(source, filename)
+    # py-except Exception
+    # py-stmt: raise UIBuilderError(f'Reaper source could not be parsed: {error}') from error
+    make matches := _ui_declarations(tree)
+    if (len(matches) > 1) {
+        # py-stmt: raise UIBuilderError("source contains more than one top-level 'make ui' declaration")
+    }
+    if (not matches) {
+        make separator := pick(source["endswith"]("\n"), "\n", pick(source, "\n\n", ""))
+        yield (((source + separator) + declaration) + "\n")
+    }
+    make statement := matches[0]
+    if ((statement["token"]["span"] == nothing) or (statement["end_token"] == nothing) or (statement["end_token"]["span"] == nothing)) {
+        # py-stmt: raise UIBuilderError("parser did not provide a complete source range for 'make ui'")
+    }
+    make start := statement["token"]["span"]["start"]
+    make end := statement["end_token"]["span"]["end"]
+    yield ((source[slice_range(0, start)] + declaration) + source[slice_range(end, nothing)])
+}
+
+craft _find_node(node, component_id) {
+    if (node["id"] == component_id) {
+        yield node
+    }
+    each child in node["children"] {
+        make found := _find_node(child, component_id)
+        if (found != nothing) {
+            yield found
+        }
+    }
+    yield nothing
+}
+
+craft _find_parent(node, component_id) {
+    each _item in enumerate(node["children"]) {
+        if (child["id"] == component_id) {
+            yield [node, index]
+        }
+        # py-assign: parent, child_index = _find_parent(child, component_id)
+        vary _tmp_assign := _find_parent(child, component_id)
+        make parent := _tmp_assign[0]
+        make child_index := _tmp_assign[1]
+        if (parent != nothing) {
+            yield [parent, child_index]
+        }
+    }
+    yield [nothing, (-1)]
+}
+
+craft _replace_node(node, component_id, replacement) {
+    if (node["id"] == component_id) {
+        yield replacement
+    }
+    make children := tuple("(_replace_node(child, component_id, replacement) for child in node.children)")
+    yield pick((children != node["children"]), replace(node, children), node)
+}
+
+craft _delete_node(node, component_id) {
+    vary children := tuple("(child for child in node.children if child.id != component_id)")
+    change children := tuple("(_delete_node(child, component_id) for child in children)")
+    yield pick((children != node["children"]), replace(node, children), node)
+}
+
+craft _move_sibling(node, component_id, delta) {
+    # py-assign: parent, index = _find_parent(node, component_id)
+    vary _tmp_assign := _find_parent(node, component_id)
+    make parent := _tmp_assign[0]
+    make index := _tmp_assign[1]
+    if (parent == nothing) {
+        yield node
+    }
+    make target := (index + delta)
+    if ((target < 0) or (target >= len(parent["children"]))) {
+        yield node
+    }
+    craft move(current) {
+        if (current["id"] == parent["id"]) {
+            make items := list(current["children"])
+            # py-assign: items[index], items[target] = (items[target], items[index])
+            vary _tmp_assign := [items[target], items[index]]
+            yield replace(current, tuple(items))
+        }
+        make children := tuple("(move(child) for child in current.children)")
+        yield pick((children != current["children"]), replace(current, children), current)
+    }
+
+    yield move(node)
+}
+
+# class ReaperUIBuilder(tk.Toplevel)
+# Live visual projection of a literal Reaper UI declaration.
+craft ReaperUIBuilder____init__(self, master, source_provider, source_setter, source_name_provider) {
+    make _ := super()["__init__"](master)
+    # py-assign: self.source_provider = source_provider
+    vary _tmp_assign := source_provider
+    # py-assign: self.source_setter = source_setter
+    change _tmp_assign := source_setter
+    # py-assign: self.source_name_provider = source_name_provider
+    change _tmp_assign := source_name_provider
+    # py-assign: self.design = load_design_from_source(source_provider(), source_name_provider())
+    change _tmp_assign := load_design_from_source(source_provider(), source_name_provider())
+    # py-assign: self.selected_id = self.design.root.id
+    change _tmp_assign := self["design"]["root"]["id"]
+    # py-assign: self.viewport_width = tk.IntVar(value=1280)
+    change _tmp_assign := tk["IntVar"](1280)
+    # py-assign: self.node_type = tk.StringVar(value='text')
+    change _tmp_assign := tk["StringVar"]("text")
+    # py-assign: self.id_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.text_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.gap_var = tk.StringVar(value='8')
+    change _tmp_assign := tk["StringVar"]("8")
+    # py-assign: self.padding_var = tk.StringVar(value='12')
+    change _tmp_assign := tk["StringVar"]("12")
+    # py-assign: self.style_var = tk.StringVar(value='default')
+    change _tmp_assign := tk["StringVar"]("default")
+    # py-assign: self.placeholder_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.minimum_var = tk.StringVar(value='0')
+    change _tmp_assign := tk["StringVar"]("0")
+    # py-assign: self.maximum_var = tk.StringVar(value='100')
+    change _tmp_assign := tk["StringVar"]("100")
+    # py-assign: self.value_var = tk.StringVar(value='50')
+    change _tmp_assign := tk["StringVar"]("50")
+    # py-assign: self.size_var = tk.StringVar(value='body')
+    change _tmp_assign := tk["StringVar"]("body")
+    # py-assign: self.checked_var = tk.BooleanVar(value=False)
+    change _tmp_assign := tk["BooleanVar"](false)
+    # py-assign: self.disabled_var = tk.BooleanVar(value=False)
+    change _tmp_assign := tk["BooleanVar"](false)
+    # py-assign: self.status_var = tk.StringVar(value='AST-backed design · изменения синхронизируются с редактором')
+    change _tmp_assign := tk["StringVar"]("AST-backed design · изменения синхронизируются с редактором")
+    make _ := self["title"]("Reaper Studio // UI Builder")
+    make _ := self["geometry"]("1320x780")
+    make _ := self["minsize"](1040, 640)
+    make _ := self["transient"](master)
+    make _ := self["_build"]()
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_preview"]()
+    make _ := self["bind"]("<Escape>", "lambda _event: self.destroy()")
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["destroy"])
+}
+
+craft ReaperUIBuilder___build(self) {
+    make root := ttk["Frame"](self, 12)
+    make _ := root["pack"]("both", true)
+    make header := ttk["Frame"](root)
+    make _ := header["pack"]("x", [0, 10])
+    make _ := ttk["Label"](header, "REAPER STUDIO · UI BUILDER", "PaneTitle.TLabel")["pack"]("left")
+    make _ := ttk["Label"](header, "AST / SOURCE SYNC", "Muted.TLabel")["pack"]("left", 14)
+    make _ := ttk["Label"](header, "Viewport")["pack"]("right", [8, 4])
+    make viewport := ttk["Combobox"](header, "readonly", 18, ["Desktop · 1280 px", "Tablet · 768 px", "Mobile · 375 px"])
+    make _ := viewport["current"](0)
+    make _ := viewport["pack"]("right")
+    make _ := viewport["bind"]("<<ComboboxSelected>>", self["_on_viewport"])
+    make panes := ttk["Panedwindow"](root, "horizontal")
+    make _ := panes["pack"]("both", true)
+    make left := ttk["Frame"](panes, 245, [0, 0, 8, 0])
+    make center := ttk["Frame"](panes, [6, 0, 6, 0])
+    make right := ttk["Frame"](panes, 270, [8, 0, 0, 0])
+    make _ := panes["add"](left, 1)
+    make _ := panes["add"](center, 4)
+    make _ := panes["add"](right, 1)
+    make _ := ttk["Label"](left, "КОМПОНЕНТЫ / СЛОИ", "PaneTitle.TLabel")["pack"]("w", [0, 6])
+    # py-assign: self.component_box = ttk.Combobox(left, textvariable=self.node_type, state='readonly', values=COMPONENT_TYPES)
+    vary _tmp_assign := ttk["Combobox"](left, self["node_type"], "readonly", COMPONENT_TYPES)
+    make _ := self["component_box"]["pack"]("x", [0, 6])
+    make _ := ttk["Button"](left, "＋ Добавить дочерний", self["_add_component"])["pack"]("x")
+    # py-assign: self.tree = ttk.Treeview(left, show='tree', selectmode='browse', height=18)
+    change _tmp_assign := ttk["Treeview"](left, "tree", "browse", 18)
+    make _ := self["tree"]["pack"]("both", true, 8)
+    make _ := self["tree"]["bind"]("<<TreeviewSelect>>", self["_on_tree_select"])
+    make actions := ttk["Frame"](left)
+    make _ := actions["pack"]("x")
+    make _ := ttk["Button"](actions, "↑", 4, "lambda: self._move(-1)")["pack"]("left")
+    make _ := ttk["Button"](actions, "↓", 4, "lambda: self._move(1)")["pack"]("left", 3)
+    make _ := ttk["Button"](actions, "Удалить", self["_delete_component"])["pack"]("right")
+    make _ := ttk["Button"](left, "Синхронизировать из редактора", self["_reload_source"])["pack"]("x", [6, 0])
+    make preview_header := ttk["Frame"](center)
+    make _ := preview_header["pack"]("x")
+    make _ := ttk["Label"](preview_header, "ЖИВОЙ ПРЕДПРОСМОТР", "PaneTitle.TLabel")["pack"]("left")
+    make _ := ttk["Label"](preview_header, "чёрный · белый · жёлтый", "Muted.TLabel")["pack"]("right")
+    make canvas_frame := ttk["Frame"](center)
+    make _ := canvas_frame["pack"]("both", true, [6, 0])
+    # py-assign: self.canvas = tk.Canvas(canvas_frame, background='#050507', highlightthickness=1, highlightbackground='#303238', width=650, height=600)
+    change _tmp_assign := tk["Canvas"](canvas_frame, "#050507", 1, "#303238", 650, 600)
+    make scrollbar := ttk["Scrollbar"](canvas_frame, "vertical", self["canvas"]["yview"])
+    make _ := self["canvas"]["configure"](scrollbar["set"])
+    make _ := self["canvas"]["pack"]("left", "both", true)
+    make _ := scrollbar["pack"]("right", "y")
+    make _ := self["canvas"]["bind"]("<Configure>", "lambda _event: self._draw_preview()")
+    make _ := ttk["Label"](right, "ИНСПЕКТОР СВОЙСТВ", "PaneTitle.TLabel")["pack"]("w", [0, 8])
+    make _ := self["_field"](right, "Component ID", self["id_var"])
+    make _ := self["_field"](right, "Текст / подпись", self["text_var"])
+    make _ := self["_field"](right, "Placeholder", self["placeholder_var"])
+    make _ := self["_field"](right, "Gap", self["gap_var"])
+    make _ := self["_field"](right, "Padding", self["padding_var"])
+    make _ := self["_field"](right, "Minimum", self["minimum_var"])
+    make _ := self["_field"](right, "Maximum", self["maximum_var"])
+    make _ := self["_field"](right, "Value / Size", self["value_var"])
+    make _ := ttk["Checkbutton"](right, "Checked", self["checked_var"])["pack"]("w", [4, 0])
+    make _ := ttk["Checkbutton"](right, "Disabled", self["disabled_var"])["pack"]("w", [2, 0])
+    make _ := ttk["Label"](right, "Размер / вариант / тон")["pack"]("w", [8, 2])
+    # py-assign: self.style_box = ttk.Combobox(right, textvariable=self.style_var, state='readonly', values=('default', 'muted', 'accent', 'surface', 'raised', 'primary', 'secondary', 'ghost', 'destructive'))
+    change _tmp_assign := ttk["Combobox"](right, self["style_var"], "readonly", ["default", "muted", "accent", "surface", "raised", "primary", "secondary", "ghost", "destructive"])
+    make _ := self["style_box"]["pack"]("x")
+    make _ := ttk["Label"](right, "Text size")["pack"]("w", [8, 2])
+    # py-assign: self.size_box = ttk.Combobox(right, textvariable=self.size_var, state='readonly', values=('small', 'body', 'title'))
+    change _tmp_assign := ttk["Combobox"](right, self["size_var"], "readonly", ["small", "body", "title"])
+    make _ := self["size_box"]["pack"]("x")
+    make _ := ttk["Button"](right, "Применить свойства", self["_apply_properties"])["pack"]("x", [10, 12])
+    make _ := ttk["Separator"](right)["pack"]("x", 8)
+    make _ := ttk["Label"](right, "Код хранится в обычном .rpr: make ui := { ... }. Парсер Reaper остаётся единственным источником синтаксиса. Сохраните файл в основном редакторе (Ctrl+S).", 245, "left")["pack"]("w")
+    make footer := ttk["Frame"](root)
+    make _ := footer["pack"]("x", [8, 0])
+    make _ := ttk["Label"](footer, self["status_var"], "Muted.TLabel")["pack"]("w")
+}
+
+# @staticmethod
+craft ReaperUIBuilder___field(parent, label, variable) {
+    make _ := ttk["Label"](parent, label)["pack"]("w", [6, 2])
+    make _ := ttk["Entry"](parent, variable)["pack"]("x")
+}
+
+craft ReaperUIBuilder___on_viewport(self, event) {
+    make widget := pick((event != nothing), event["widget"], nothing)
+    if isinstance(widget, ttk["Combobox"]) {
+        make index := widget["current"]()
+        make _ := self["viewport_width"]["set"]([1280, 768, 375][max(0, min(2, index))])
+    }
+    make _ := self["_draw_preview"]()
+}
+
+craft ReaperUIBuilder___selected_node(self) {
+    yield (_find_node(self["design"]["root"], self["selected_id"]) or self["design"]["root"])
+}
+
+craft ReaperUIBuilder___refresh_tree(self) {
+    make _ := self["tree"]["delete"]()
+    craft add(parent, node) {
+        make _ := self["tree"]["insert"](parent, "end", node["id"], text(node["type"]) ++ "  ·  " ++ text(node["id"]))
+        each child in node["children"] {
+            make _ := add(node["id"], child)
+        }
+    }
+
+    make _ := add("", self["design"]["root"])
+    if self["tree"]["exists"](self["selected_id"]) {
+        make _ := self["tree"]["selection_set"](self["selected_id"])
+        make _ := self["tree"]["focus"](self["selected_id"])
+        make _ := self["tree"]["see"](self["selected_id"])
+    }
+}
+
+craft ReaperUIBuilder___on_tree_select(self, _event) {
+    make selection := self["tree"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    # py-assign: self.selected_id = selection[0]
+    vary _tmp_assign := selection[0]
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_preview"]()
+}
+
+craft ReaperUIBuilder___refresh_inspector(self) {
+    make node := self["_selected_node"]()
+    make _ := self["id_var"]["set"](node["id"])
+    make _ := self["text_var"]["set"](str(node["props"]["get"]("text", "")))
+    make _ := self["gap_var"]["set"](str(node["props"]["get"]("gap", 8)))
+    make _ := self["padding_var"]["set"](str(node["props"]["get"]("padding", 12)))
+    make _ := self["placeholder_var"]["set"](str(node["props"]["get"]("placeholder", "")))
+    make _ := self["minimum_var"]["set"](str(node["props"]["get"]("minimum", 0)))
+    make _ := self["maximum_var"]["set"](str(node["props"]["get"]("maximum", 100)))
+    make _ := self["value_var"]["set"](str(node["props"]["get"]("value", node["props"]["get"]("size", 16))))
+    make _ := self["size_var"]["set"](str(node["props"]["get"]("size", "body")))
+    make _ := self["checked_var"]["set"](bool(node["props"]["get"]("checked", false)))
+    make _ := self["disabled_var"]["set"](bool(node["props"]["get"]("disabled", false)))
+    make style := node["props"]["get"]("variant", node["props"]["get"]("tone", node["props"]["get"]("size", "default")))
+    make _ := self["style_var"]["set"](str(style))
+}
+
+# @staticmethod
+craft ReaperUIBuilder___parse_number(value) {
+    make text := value["strip"]()
+    # py-try
+    yield int(text)
+    # py-except ValueError
+    make number := float(text)
+    if (not math["isfinite"](number)) {
+        # py-stmt: raise ValueError('number must be finite')
+    }
+    yield number
+}
+
+craft ReaperUIBuilder___apply_properties(self) {
+    make node := self["_selected_node"]()
+    make props := dict(node["props"])
+    make new_id := self["id_var"]["get"]()["strip"]()
+    if (node["type"] in ["text", "button", "input", "checkbox", "slider"]) {
+        # py-assign: props['text'] = self.text_var.get()
+        vary _tmp_assign := self["text_var"]["get"]()
+    }
+    if (node["type"] in CONTAINER_TYPES) {
+        # py-try
+        # py-assign: props['gap'] = int(self.gap_var.get())
+        vary _tmp_assign := int(self["gap_var"]["get"]())
+        # py-assign: props['padding'] = int(self.padding_var.get())
+        change _tmp_assign := int(self["padding_var"]["get"]())
+        # py-except ValueError
+        make _ := messagebox["showerror"]("UI Builder", "Gap и Padding должны быть целыми числами.", self)
+        yield nothing
+        make tone := self["style_var"]["get"]()
+        # py-assign: props['tone'] = tone if tone in _TONES else 'surface'
+        vary _tmp_assign := pick((tone in _TONES), tone, "surface")
+    } else {
+        if (node["type"] == "text") {
+            # py-assign: props['size'] = self.size_var.get()
+            vary _tmp_assign := self["size_var"]["get"]()
+            # py-assign: props['tone'] = self.style_var.get() if self.style_var.get() in _TONES else 'default'
+            vary _tmp_assign := pick((self["style_var"]["get"]() in _TONES), self["style_var"]["get"](), "default")
+        } else {
+            if (node["type"] == "button") {
+                # py-assign: props['variant'] = self.style_var.get() if self.style_var.get() in _BUTTON_VARIANTS else 'primary'
+                vary _tmp_assign := pick((self["style_var"]["get"]() in _BUTTON_VARIANTS), self["style_var"]["get"](), "primary")
+                # py-assign: props['disabled'] = self.disabled_var.get()
+                vary _tmp_assign := self["disabled_var"]["get"]()
+            } else {
+                if (node["type"] == "input") {
+                    # py-assign: props['placeholder'] = self.placeholder_var.get()
+                    vary _tmp_assign := self["placeholder_var"]["get"]()
+                    # py-assign: props['disabled'] = self.disabled_var.get()
+                    vary _tmp_assign := self["disabled_var"]["get"]()
+                } else {
+                    if (node["type"] == "checkbox") {
+                        # py-assign: props['checked'] = self.checked_var.get()
+                        vary _tmp_assign := self["checked_var"]["get"]()
+                    } else {
+                        if (node["type"] == "slider") {
+                            # py-try
+                            # py-assign: props['minimum'] = self._parse_number(self.minimum_var.get())
+                            vary _tmp_assign := self["_parse_number"](self["minimum_var"]["get"]())
+                            # py-assign: props['maximum'] = self._parse_number(self.maximum_var.get())
+                            change _tmp_assign := self["_parse_number"](self["maximum_var"]["get"]())
+                            # py-assign: props['value'] = self._parse_number(self.value_var.get())
+                            change _tmp_assign := self["_parse_number"](self["value_var"]["get"]())
+                            # py-except ValueError
+                            make _ := messagebox["showerror"]("UI Builder", "Minimum, Maximum и Value должны быть числами.", self)
+                            yield nothing
+                        } else {
+                            if (node["type"] == "spacer") {
+                                # py-try
+                                # py-assign: props['size'] = int(self.value_var.get())
+                                vary _tmp_assign := int(self["value_var"]["get"]())
+                                # py-except ValueError
+                                make _ := messagebox["showerror"]("UI Builder", "Размер Spacer должен быть целым числом.", self)
+                                yield nothing
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    # py-try
+    make candidate := replace(node, new_id, props)
+    make updated := UIDesign(self["design"]["name"], _replace_node(self["design"]["root"], node["id"], candidate))
+    make _ := validate_design(updated)
+    # py-except UIBuilderError
+    make _ := messagebox["showerror"]("UI Builder", str(error), self)
+    yield nothing
+    # py-assign: self.design = updated
+    vary _tmp_assign := updated
+    # py-assign: self.selected_id = new_id
+    change _tmp_assign := new_id
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_commit"]()
+}
+
+craft ReaperUIBuilder___default_component(self, component_type, component_id) {
+    make defaults := {"column": {"gap": 10, "padding": 12, "tone": "surface"}, "row": {"gap": 8, "padding": 8, "tone": "surface"}, "card": {"gap": 8, "padding": 14, "tone": "raised"}, "text": {"text": "Text", "size": "body"}, "button": {"text": "Button", "variant": "primary"}, "input": {"text": "Enter value", "placeholder": "Enter value"}, "checkbox": {"text": "Enable option", "checked": false}, "slider": {"text": "Amount", "minimum": 0, "maximum": 100, "value": 50}, "spacer": {"size": 16}}
+    yield UIComponent(component_type, component_id, defaults[component_type], [])
+}
+
+craft ReaperUIBuilder___add_component(self) {
+    make selected := self["_selected_node"]()
+    vary parent := pick((selected["type"] in CONTAINER_TYPES), selected, _find_parent(self["design"]["root"], selected["id"])[0])
+    if (parent == nothing) {
+        change parent := self["design"]["root"]
+    }
+    make component_type := self["node_type"]["get"]()
+    make existing := set()
+    craft collect(node) {
+        make _ := existing["add"](node["id"]["casefold"]())
+        each child in node["children"] {
+            make _ := collect(child)
+        }
+    }
+
+    make _ := collect(self["design"]["root"])
+    make base := component_type
+    vary suffix := 1
+    vary component_id := text(base) ++ "_" ++ text(suffix)
+    while (component_id["casefold"]() in existing) {
+        change suffix := (suffix + 1)
+        change component_id := text(base) ++ "_" ++ text(suffix)
+    }
+    make component := self["_default_component"](component_type, component_id)
+    craft append_child(node) {
+        if (node["id"] == parent["id"]) {
+            yield replace(node, [node["children"], component])
+        }
+        make children := tuple("(append_child(child) for child in node.children)")
+        yield pick((children != node["children"]), replace(node, children), node)
+    }
+
+    # py-assign: self.design = replace(self.design, root=append_child(self.design.root))
+    vary _tmp_assign := replace(self["design"], append_child(self["design"]["root"]))
+    # py-assign: self.selected_id = component_id
+    change _tmp_assign := component_id
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_commit"]()
+}
+
+craft ReaperUIBuilder___delete_component(self) {
+    if (self["selected_id"] == self["design"]["root"]["id"]) {
+        make _ := messagebox["showinfo"]("UI Builder", "Корневой контейнер нельзя удалить.", self)
+        yield nothing
+    }
+    # py-assign: parent, _index = _find_parent(self.design.root, self.selected_id)
+    vary _tmp_assign := _find_parent(self["design"]["root"], self["selected_id"])
+    make parent := _tmp_assign[0]
+    make _index := _tmp_assign[1]
+    if (parent == nothing) {
+        yield nothing
+    }
+    # py-assign: self.design = replace(self.design, root=_delete_node(self.design.root, self.selected_id))
+    change _tmp_assign := replace(self["design"], _delete_node(self["design"]["root"], self["selected_id"]))
+    # py-assign: self.selected_id = parent.id
+    change _tmp_assign := parent["id"]
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_commit"]()
+}
+
+craft ReaperUIBuilder___move(self, delta) {
+    make updated := _move_sibling(self["design"]["root"], self["selected_id"], delta)
+    if (updated == self["design"]["root"]) {
+        yield nothing
+    }
+    # py-assign: self.design = replace(self.design, root=updated)
+    vary _tmp_assign := replace(self["design"], updated)
+    make _ := self["_refresh_tree"]()
+    make _ := self["_commit"]()
+}
+
+craft ReaperUIBuilder___reload_source(self) {
+    # py-try
+    # py-assign: self.design = load_design_from_source(self.source_provider(), self.source_name_provider())
+    vary _tmp_assign := load_design_from_source(self["source_provider"](), self["source_name_provider"]())
+    # py-except UIBuilderError
+    make _ := messagebox["showerror"]("UI Builder", str(error), self)
+    yield nothing
+    # py-assign: self.selected_id = self.design.root.id
+    change _tmp_assign := self["design"]["root"]["id"]
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_preview"]()
+    make _ := self["status_var"]["set"]("Дизайн перечитан из текущего Reaper source/AST")
+}
+
+craft ReaperUIBuilder___commit(self) {
+    # py-try
+    make _ := validate_design(self["design"])
+    make source := upsert_ui_source(self["source_provider"](), self["design"], self["source_name_provider"]())
+    make _ := self["source_setter"](source)
+    # py-except UIBuilderError
+    make _ := messagebox["showerror"]("UI Builder", str(error), self)
+    yield nothing
+    make _ := self["_draw_preview"]()
+    make _ := self["status_var"]["set"]("Синхронизировано с .rpr · Ctrl+S в основном редакторе сохраняет файл")
+}
+
+craft ReaperUIBuilder___measure(self, node, width, scale) {
+    if (node["type"] == "spacer") {
+        yield max(2.0, (float(node["props"]["get"]("size", 16)) * scale))
+    }
+    if (not (node["type"] in CONTAINER_TYPES)) {
+        yield pick((node["type"] != "slider"), (48.0 * scale), (64.0 * scale))
+    }
+    make padding := (float(node["props"]["get"]("padding", 12)) * scale)
+    make gap := (float(node["props"]["get"]("gap", 8)) * scale)
+    make inner_width := max(1.0, (width - (2 * padding)))
+    if (not node["children"]) {
+        yield ((46.0 * scale) + (2 * padding))
+    }
+    if (node["type"] == "row") {
+        make count := len(node["children"])
+        make child_width := max(1.0, ((inner_width - (gap * (count - 1))) / count))
+        vary content_height := max("(self._measure(child, child_width, scale) for child in node.children)")
+    } else {
+        vary content_height := sum("(self._measure(child, inner_width, scale) for child in node.children)")
+        change content_height := (content_height + (gap * (len(node["children"]) - 1)))
+    }
+    yield min(1800.0, ((content_height + (2 * padding)) + (24.0 * scale)))
+}
+
+craft ReaperUIBuilder___draw_preview(self) {
+    if ((not hasattr(self, "canvas")) or (not self["canvas"]["winfo_exists"]())) {
+        yield nothing
+    }
+    make canvas := self["canvas"]
+    make _ := canvas["delete"]("all")
+    make logical_width := self["viewport_width"]["get"]()
+    make canvas_width := max(360, canvas["winfo_width"]())
+    make scale := min(0.92, max(0.24, ((canvas_width - 54) / logical_width)))
+    make device_width := (logical_width * scale)
+    make x0 := max(18.0, ((canvas_width - device_width) / 2))
+    make y0 := 18.0
+    make device_height := (820.0 * scale)
+    make _ := canvas["create_text"](x0, 8, "sw", "PREVIEW · " ++ text(logical_width) ++ " px", "#A1A6B3", ["Segoe UI", 9, "bold"])
+    make _ := canvas["create_rectangle"]((x0 - 8), y0, ((x0 + device_width) + 8), (y0 + device_height), "#101116", "#34363B", 1)
+    make content_x := ((x0 + 8) + (12 * scale))
+    make content_y := (y0 + (14 * scale))
+    make content_width := (device_width - (40 * scale))
+    make _ := self["_draw_component"](self["design"]["root"], content_x, content_y, content_width, scale)
+    make used_height := max(((device_height + y0) + 20), ((self["_measure"](self["design"]["root"], content_width, scale) + y0) + 30))
+    make _ := canvas["configure"]([0, 0, canvas_width, used_height])
+}
+
+craft ReaperUIBuilder___draw_component(self, node, x, y, width, scale) {
+    make height := self["_measure"](node, width, scale)
+    make selected := (node["id"] == self["selected_id"])
+    make is_container := (node["type"] in CONTAINER_TYPES)
+    vary fill := {"default": "#17191F", "muted": "#101116", "accent": "#FFD600", "surface": "#101116", "raised": "#1D2028"}["get"](str(node["props"]["get"]("tone", "surface")), "#101116")
+    if (node["type"] == "card") {
+        change fill := "#17191F"
+    }
+    make outline := pick(selected, "#FFD600", "#34363B")
+    make canvas := self["canvas"]
+    if is_container {
+        make _ := canvas["create_rectangle"](x, y, (x + width), (y + height), fill, outline, pick(selected, 2, 1), ["component:" ++ text(node["id"])])
+        make _ := canvas["create_text"]((x + (8 * scale)), (y + (7 * scale)), "nw", text(node["type"]["upper"]()) ++ " · " ++ text(node["id"]), "#A1A6B3", ["Segoe UI", max(7, int((9 * scale))), "bold"], ["component:" ++ text(node["id"])])
+        make padding := (float(node["props"]["get"]("padding", 12)) * scale)
+        make gap := (float(node["props"]["get"]("gap", 8)) * scale)
+        vary child_y := ((y + padding) + (16 * scale))
+        vary child_x := (x + padding)
+        vary child_width := max(1.0, (width - (2 * padding)))
+        if ((node["type"] == "row") and node["children"]) {
+            vary child_width := max(1.0, ((child_width - (gap * (len(node["children"]) - 1))) / len(node["children"])))
+            each child in node["children"] {
+                vary child_height := self["_draw_component"](child, child_x, child_y, child_width, scale)
+                change child_x := (child_x + (child_width + gap))
+            }
+            make _ := self["canvas"]["tag_bind"]("component:" ++ text(node["id"]), "<Button-1>", "lambda _e, item=node.id: self._select_canvas(item)")
+            yield height
+        }
+        each child in node["children"] {
+            vary child_height := self["_draw_component"](child, child_x, child_y, child_width, scale)
+            change child_y := (child_y + (child_height + gap))
+        }
+    } else {
+        if (node["type"] == "button") {
+            make variant := node["props"]["get"]("variant", "primary")
+            change fill := pick((variant == "primary"), "#FFD600", "#242831")
+            vary foreground := pick((variant == "primary"), "#050507", "#F2F3F5")
+        } else {
+            if (node["type"] == "text") {
+                change fill := "#101116"
+                vary foreground := pick((node["props"]["get"]("tone") == "accent"), "#FFD600", "#F2F3F5")
+            } else {
+                if (node["type"] == "spacer") {
+                    change fill := "#101116"
+                    vary foreground := "#A1A6B3"
+                } else {
+                    change fill := "#17191F"
+                    vary foreground := "#F2F3F5"
+                }
+            }
+        }
+        make _ := canvas["create_rectangle"](x, y, (x + width), (y + height), fill, outline, pick(selected, 2, 1), ["component:" ++ text(node["id"])])
+        vary label := str(node["props"]["get"]("text", node["id"]))
+        if (node["type"] == "input") {
+            vary label := str(node["props"]["get"]("placeholder", label))
+        }
+        if (node["type"] == "checkbox") {
+            make checked := pick(node["props"]["get"]("checked", false), "☑", "☐")
+            vary label := text(checked) ++ "  " ++ text(label)
+        }
+        if (node["type"] == "slider") {
+            vary label := text(label) ++ "  ·  " ++ text(node["props"]["get"]("value", 50))
+        }
+        if (node["type"] == "spacer") {
+            vary label := "SPACER"
+        }
+        make anchor := pick((node["type"] == "button"), "center", "w")
+        make text_x := pick((anchor == "center"), (x + (width / 2)), (x + (10 * scale)))
+        make _ := canvas["create_text"](text_x, (y + (height / 2)), pick((anchor == "center"), "center", "w"), label, foreground, ["Segoe UI", max(8, int((pick((node["type"] == "text"), 13, 11) * scale)))], max(20, (width - (20 * scale))), ["component:" ++ text(node["id"])])
+        if (node["type"] == "slider") {
+            make track_y := ((y + height) - (12 * scale))
+            make _ := canvas["create_line"]((x + (12 * scale)), track_y, ((x + width) - (12 * scale)), track_y, "#A1A6B3", 2)
+            make value := float(node["props"]["get"]("value", 50))
+            make low := float(node["props"]["get"]("minimum", 0))
+            make high := float(node["props"]["get"]("maximum", 100))
+            make point_x := ((x + (12 * scale)) + ((width - (24 * scale)) * ((value - low) / (high - low))))
+            make _ := canvas["create_oval"]((point_x - (4 * scale)), (track_y - (4 * scale)), (point_x + (4 * scale)), (track_y + (4 * scale)), "#FFD600", "")
+        }
+    }
+    make _ := self["canvas"]["tag_bind"]("component:" ++ text(node["id"]), "<Button-1>", "lambda _e, item=node.id: self._select_canvas(item)")
+    yield height
+}
+
+craft ReaperUIBuilder___select_canvas(self, component_id) {
+    if (not self["tree"]["exists"](component_id)) {
+        yield nothing
+    }
+    make _ := self["tree"]["selection_set"](component_id)
+    make _ := self["tree"]["focus"](component_id)
+    # py-assign: self.selected_id = component_id
+    vary _tmp_assign := component_id
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_preview"]()
+}

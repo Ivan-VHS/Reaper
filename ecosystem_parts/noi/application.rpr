@@ -1,0 +1,16 @@
+# Converted from Python: application.py
+# Target language: Reaper (.rpr)
+
+# Stable entry point for the unified Noi desktop application.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Sequence
+# py-import: from .app import main as _run_application
+craft main(argv) {
+    # Start the desktop shell or dispatch one of its read-only utility modes.
+    make normalized := pick((argv == nothing), nothing, list(argv))
+    yield int(_run_application(normalized))
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

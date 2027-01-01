@@ -1,0 +1,176 @@
+# Converted from Python: source-portfolio/Reaper/reaper/imageforge/hardware.py
+# Target language: Reaper (.rpr)
+
+# Hardware inventory and conservative ImageForge resource recommendations.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import platform
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make GIB := (1024 ** 3)
+# class HardwareReport
+# py-ann: system: str
+# py-ann: machine: str
+# py-ann: cpu: str
+# py-ann: cpu_cores: int
+# py-ann: ram_bytes: int
+# py-ann: accelerator: str
+# py-ann: gpu_name: str | None
+# py-ann: vram_total_bytes: int | None
+# py-ann: vram_free_bytes: int | None
+# py-ann: torch_available: bool
+# py-ann: torch_version: str | None
+# py-ann: disk_free_bytes: int
+craft HardwareReport__to_dict(self) {
+    make result := asdict(self)
+    # py-assign: result['ram_gib'] = round(self.ram_bytes / GIB, 1)
+    vary _tmp_assign := round((self["ram_bytes"] / GIB), 1)
+    # py-assign: result['vram_total_gib'] = round(self.vram_total_bytes / GIB, 1) if self.vram_total_bytes is not None else None
+    change _tmp_assign := pick((self["vram_total_bytes"] != nothing), round((self["vram_total_bytes"] / GIB), 1), nothing)
+    # py-assign: result['vram_free_gib'] = round(self.vram_free_bytes / GIB, 1) if self.vram_free_bytes is not None else None
+    change _tmp_assign := pick((self["vram_free_bytes"] != nothing), round((self["vram_free_bytes"] / GIB), 1), nothing)
+    # py-assign: result['disk_free_gib'] = round(self.disk_free_bytes / GIB, 1)
+    change _tmp_assign := round((self["disk_free_bytes"] / GIB), 1)
+    yield result
+}
+
+craft _ram_bytes() {
+    if (sys["platform"] == "win32") {
+        # py-try
+        # py-import: import ctypes
+        # class MemoryStatus(ctypes.Structure)
+        make _fields_ := [["length", ctypes["c_ulong"]], ["memory_load", ctypes["c_ulong"]], ["total_phys", ctypes["c_ulonglong"]], ["avail_phys", ctypes["c_ulonglong"]], ["total_page_file", ctypes["c_ulonglong"]], ["avail_page_file", ctypes["c_ulonglong"]], ["total_virtual", ctypes["c_ulonglong"]], ["avail_virtual", ctypes["c_ulonglong"]], ["avail_extended", ctypes["c_ulonglong"]]]
+        make value := MemoryStatus()
+        # py-assign: value.length = ctypes.sizeof(MemoryStatus)
+        vary _tmp_assign := ctypes["sizeof"](MemoryStatus)
+        if ctypes["windll"]["kernel32"]["GlobalMemoryStatusEx"](ctypes["byref"](value)) {
+            yield int(value["total_phys"])
+        }
+        # py-except (AttributeError, OSError)
+        # pass
+    }
+    if hasattr(os, "sysconf") {
+        # py-try
+        yield int((os["sysconf"]("SC_PHYS_PAGES") * os["sysconf"]("SC_PAGE_SIZE")))
+        # py-except (OSError, ValueError)
+        # pass
+    }
+    if (sys["platform"] == "darwin") {
+        # py-try
+        make completed := subprocess["run"](["sysctl", "-n", "hw.memsize"], true, true, true, 3)
+        yield int(completed["stdout"]["strip"]())
+        # py-except (OSError, ValueError, subprocess.SubprocessError)
+        # pass
+    }
+    yield 0
+}
+
+craft _disk_free(path) {
+    vary candidate := Path(path)["expanduser"]()
+    while ((not candidate["exists"]()) and (candidate != candidate["parent"])) {
+        change candidate := candidate["parent"]
+    }
+    # py-try
+    yield int(shutil["disk_usage"](candidate)["free"])
+    # py-except OSError
+    yield 0
+}
+
+craft _nvidia_smi() {
+    # py-try
+    make result := subprocess["run"](["nvidia-smi", "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"], true, true, true, 5)
+    make first := next("(line for line in result.stdout.splitlines() if line.strip())")
+    # py-assign: name, total, free = (part.strip() for part in first.split(',', 2))
+    vary _tmp_assign := "(part.strip() for part in first.split(',', 2))"
+    make name := _tmp_assign[0]
+    make total := _tmp_assign[1]
+    make free := _tmp_assign[2]
+    yield [name, int((float(total) * (1024 ** 2))), int((float(free) * (1024 ** 2)))]
+    # py-except (OSError, ValueError, StopIteration, subprocess.SubprocessError)
+    yield [nothing, nothing, nothing]
+}
+
+craft inspect_hardware(models_dir) {
+    make ram := _ram_bytes()
+    make cpu := (platform["processor"]() or platform["machine"]() or "unknown")
+    vary torch_available := false
+    vary torch_version := nothing
+    vary accelerator := "CPU"
+    vary gpu_name := nothing
+    vary vram_total := nothing
+    vary vram_free := nothing
+    # py-try
+    # py-import: import torch
+    change torch_available := true
+    change torch_version := str(torch["__version__"])
+    if torch["cuda"]["is_available"]() {
+        make props := torch["cuda"]["get_device_properties"](0)
+        change gpu_name := str(props["name"])
+        change vram_total := int(props["total_memory"])
+        # py-try
+        # py-assign: free, total = torch.cuda.mem_get_info(0)
+        vary _tmp_assign := torch["cuda"]["mem_get_info"](0)
+        make free := _tmp_assign[0]
+        make total := _tmp_assign[1]
+        change vram_free := int(free)
+        change vram_total := max(vram_total, int(total))
+        # py-except (AttributeError, RuntimeError, TypeError)
+        change vram_free := nothing
+        change accelerator := pick(getattr(torch["version"], "hip", nothing), "ROCm", "CUDA")
+    } else {
+        make mps := getattr(getattr(torch, "backends", nothing), "mps", nothing)
+        if ((mps != nothing) and mps["is_available"]()) {
+            change accelerator := "Apple MPS"
+            change gpu_name := (platform["processor"]() or "Apple integrated GPU")
+        }
+    }
+    # py-except (ImportError, OSError)
+    # py-assign: gpu_name, vram_total, vram_free = _nvidia_smi()
+    vary _tmp_assign := _nvidia_smi()
+    change gpu_name := _tmp_assign[0]
+    change vram_total := _tmp_assign[1]
+    change vram_free := _tmp_assign[2]
+    if gpu_name {
+        change accelerator := "NVIDIA GPU (PyTorch missing)"
+    }
+    yield HardwareReport(platform["platform"](), platform["machine"](), cpu, (os["cpu_count"]() or 0), ram, accelerator, gpu_name, vram_total, vram_free, torch_available, torch_version, _disk_free(models_dir))
+}
+
+craft recommend_setup(report) {
+    # Return a conservative recommendation; these are operating heuristics, not guarantees.
+    make ram_gib := (report["ram_bytes"] / GIB)
+    make disk_gib := (report["disk_free_bytes"] / GIB)
+    make vram_gib := ((report["vram_total_bytes"] or 0) / GIB)
+    make is_mps := (report["accelerator"] == "Apple MPS")
+    make is_cuda := (report["accelerator"] in ["CUDA", "ROCm"])
+    make supported_accelerator := (is_cuda or is_mps)
+    if is_cuda {
+        vary capable := ((vram_gib >= 8) and (ram_gib >= 24))
+        vary low_vram := (vram_gib < 12)
+        vary reason := pick(capable, "CUDA/ROCm with at least 8 GiB VRAM and 24 GiB RAM is the minimum recommended SDXL workstation profile.", "For the SDXL presets, target at least 8 GiB dedicated VRAM and 24 GiB system RAM.")
+    } else {
+        if is_mps {
+            vary capable := (ram_gib >= 32)
+            vary low_vram := false
+            vary reason := pick(capable, "Apple MPS uses shared system memory; 32 GiB RAM is the recommended minimum for this SDXL bundle.", "For the SDXL presets on Apple MPS, target at least 32 GiB unified memory.")
+        } else {
+            vary capable := false
+            vary low_vram := false
+            vary reason := "CPU-only inference is not recommended for this SDXL bundle; install a supported GPU/PyTorch backend first."
+        }
+    }
+    make required_disk_gib := 18
+    make disk_ok := (disk_gib >= required_disk_gib)
+    make can_install := (capable and disk_ok and report["torch_available"])
+    if (not report["torch_available"]) {
+        change reason := (reason + " PyTorch is not installed in this Python environment.")
+    }
+    if (not disk_ok) {
+        change reason := (reason + " Keep at least " ++ text(required_disk_gib) ++ " GiB free on the model storage volume.")
+    }
+    yield {"recommended_preset": pick(can_install, "full", pick((not capable), "none", "free-space-or-pytorch-needed")), "can_install": can_install, "low_vram": low_vram, "suggested_device": "auto", "recommended_resolution": "1024x1024", "recommended_batch": 1, "required_free_disk_gib": required_disk_gib, "reason": reason, "pytorch_install_url": "https://pytorch.org/get-started/locally/", "accelerator_detected": supported_accelerator}
+}

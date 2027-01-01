@@ -1,0 +1,123 @@
+# Builder-UPT Reaper build graph planner.
+# Resolves declared steps into a deterministic plan; it never executes commands.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+craft remove_value(values, unwanted) {
+    vary kept := []
+    each value in values {
+        when value != unwanted { change kept := push(kept, value) }
+    }
+    yield kept
+}
+
+craft find_step(steps, wanted_id) {
+    each step in steps {
+        when step[0] == wanted_id { yield step }
+    }
+    yield nothing
+}
+
+export craft resolve_order(steps) {
+    vary identifiers := []
+    vary duplicates := []
+    each step in steps {
+        when contains(identifiers, step[0]) {
+            change duplicates := push(duplicates, step[0])
+        } otherwise {
+            change identifiers := push(identifiers, step[0])
+        }
+    }
+    when size(duplicates) > 0 {
+        yield ["error", "BUILDER-E001 duplicate step identifiers", duplicates]
+    }
+    vary missing_dependencies := []
+    each step in steps {
+        each dependency in step[1] {
+            when find_step(steps, dependency) == nothing {
+                change missing_dependencies := push(missing_dependencies, [step[0], dependency])
+            }
+        }
+    }
+    when size(missing_dependencies) > 0 {
+        yield ["error", "BUILDER-E006 unresolved build dependencies", missing_dependencies]
+    }
+
+    vary remaining := identifiers
+    vary ordered := []
+    loop while size(remaining) > 0 {
+        vary selected := nothing
+        each step in steps {
+            when contains(remaining, step[0]) and selected == nothing {
+                vary ready := true
+                each dependency in step[1] {
+                    when contains(remaining, dependency) {
+                        change ready := false
+                    }
+                }
+                when ready { change selected := step[0] }
+            }
+        }
+        when selected == nothing {
+            yield ["error", "BUILDER-E002 dependency cycle or unresolved edge", ordered]
+        }
+        change ordered := push(ordered, selected)
+        change remaining := remove_value(remaining, selected)
+    }
+    yield ["ok", ordered]
+}
+
+export craft build_plan(project_id, target, steps) {
+    when project_id == "" { yield ["error", "BUILDER-E003 project_id is required"] }
+    when target["target_id"] == "" { yield ["error", "BUILDER-E004 target_id is required"] }
+    when target["maturity"] != "verified" and target["maturity"] != "partial" {
+        yield ["blocked", "target is not verified or partial", target["maturity"]]
+    }
+    when size(steps) == 0 { yield ["error", "BUILDER-E005 no build steps supplied"] }
+
+    make order := resolve_order(steps)
+    when order[0] != "ok" { yield order }
+
+    vary plan_steps := []
+    each step_id in order[1] {
+        make step := find_step(steps, step_id)
+        change plan_steps := push(plan_steps, {
+            "step_id": step[0],
+            "dependencies": step[1],
+            "toolchain": step[2],
+            "input_digest": step[3],
+            "expected_artifact": step[4],
+            "execution": "not_started"
+        })
+    }
+    yield {
+        "schema": "builder-upt.build-plan.v1",
+        "project_id": project_id,
+        "target_id": target["target_id"],
+        "target_maturity": target["maturity"],
+        "ordered_steps": plan_steps,
+        "execution": "plan_only",
+        "commands_executed": false
+    }
+}
+
+export craft verify_artifact_receipt(expected, actual) {
+    when expected["artifact_id"] != actual["artifact_id"] {
+        yield ["mismatch", "artifact identity differs"]
+    }
+    when expected["target_id"] != actual["target_id"] {
+        yield ["mismatch", "target identity differs"]
+    }
+    when expected["digest"] != actual["digest"] {
+        yield ["mismatch", "artifact digest differs"]
+    }
+    when actual["status"] != "verified" {
+        yield ["pending", "artifact receipt is not verified"]
+    }
+    yield ["ok", "artifact receipt matches the declared build contract"]
+}

@@ -1,0 +1,141 @@
+# Converted from Python: tests/test_beelzebul_polyglot.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from security.beelzebul.polyglot import MODULES, MODULE_PACK, ScanLimits, module_catalog, scan_repository
+# class BeelzebulPolyglotTests(unittest.TestCase)
+craft BeelzebulPolyglotTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft BeelzebulPolyglotTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft BeelzebulPolyglotTests__write(self, relative, value) {
+    make target := (self["root"] / relative)
+    make _ := target["parent"]["mkdir"](true, true)
+    if isinstance(value, bytes) {
+        make _ := target["write_bytes"](value)
+    } else {
+        make _ := target["write_text"](value, "utf-8")
+    }
+    yield target
+}
+
+craft BeelzebulPolyglotTests__test_catalog_has_exactly_33_unique_modules(self) {
+    make catalog := module_catalog()
+    make _ := self["assertEqual"](len(MODULES), 33)
+    make _ := self["assertEqual"](len(catalog), 33)
+    make _ := self["assertEqual"]("[item['id'] for item in catalog]", "[f'BZ-{number:03d}' for number in range(1, 34)]")
+    make _ := self["assertEqual"](MODULE_PACK, "BEELZEBUL-POLYGLOT-33")
+}
+
+craft BeelzebulPolyglotTests__test_detects_eicar_across_stream_chunk_boundary(self) {
+    make marker := "b'X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'"
+    make _ := self["write"]("sample.com", (("b'A'" * ((64 * 1024) - 7)) + marker))
+    make report := scan_repository(self["root"])
+    make _ := self["assertIn"]("BZ-005", "{item.module_id for item in report.findings}")
+}
+
+craft BeelzebulPolyglotTests__test_secret_is_redacted_from_report(self) {
+    make secret := "super-secret-value-123456"
+    make _ := self["write"]("src/config.py", "API_TOKEN = \"" ++ text(secret) ++ "\"\n")
+    make payload := json["dumps"](scan_repository(self["root"])["to_dict"]())
+    make _ := self["assertIn"]("BZ-008", payload)
+    make _ := self["assertNotIn"](secret, payload)
+}
+
+craft BeelzebulPolyglotTests__test_detects_java_process_and_deserialization_modules(self) {
+    make _ := self["write"]("src/Unsafe.java", "\n            Runtime.getRuntime().exec(command);\n            ObjectInputStream input = new ObjectInputStream(stream);\n            input.readObject();\n        ")
+    make ids := "{item.module_id for item in scan_repository(self.root).findings}"
+    make _ := self["assertIn"]("BZ-018", ids)
+    make _ := self["assertIn"]("BZ-019", ids)
+}
+
+craft BeelzebulPolyglotTests__test_detects_csharp_process_and_serialization_modules(self) {
+    make _ := self["write"]("src/Unsafe.cs", "\n            Process.Start(userInput);\n            var formatter = new BinaryFormatter();\n        ")
+    make ids := "{item.module_id for item in scan_repository(self.root).findings}"
+    make _ := self["assertIn"]("BZ-020", ids)
+    make _ := self["assertIn"]("BZ-021", ids)
+}
+
+craft BeelzebulPolyglotTests__test_detects_reaper_oplague_and_pytyliki_sources(self) {
+    make _ := self["write"]("src/risk.rpr", "make result := eval(\"untrusted\")\n")
+    make _ := self["write"]("src/policy.oplag", "policy allow_network true\n")
+    make _ := self["write"]("src/ffi.c", "void run(char *value) { strcpy(buffer, value); }\n")
+    make ids := "{item.module_id for item in scan_repository(self.root).findings}"
+    make _ := self["assertIn"]("BZ-022", ids)
+    make _ := self["assertIn"]("BZ-023", ids)
+    make _ := self["assertIn"]("BZ-024", ids)
+}
+
+craft BeelzebulPolyglotTests__test_detects_native_unsafe_api(self) {
+    make _ := self["write"]("src/buffer.c", "void f(char *p) { gets(p); }\n")
+    make _ := self["assertIn"]("BZ-017", "{item.module_id for item in scan_repository(self.root).findings}")
+}
+
+craft BeelzebulPolyglotTests__test_detects_unicode_and_merge_markers(self) {
+    make _ := self["write"]("src/hidden.py", "name = 'safe'‮\n<<<<<<< HEAD\n")
+    make ids := "{item.module_id for item in scan_repository(self.root).findings}"
+    make _ := self["assertIn"]("BZ-010", ids)
+    make _ := self["assertIn"]("BZ-012", ids)
+}
+
+craft BeelzebulPolyglotTests__test_detects_workflow_and_docker_risks(self) {
+    make _ := self["write"](".github/workflows/unsafe.yml", "\non:\n  pull_request_target:\npermissions:\n  write-all: true\njobs:\n  build:\n    steps:\n      - uses: actions/checkout@v4\n")
+    make _ := self["write"]("Dockerfile", "FROM ubuntu:latest\n")
+    make ids := "{item.module_id for item in scan_repository(self.root).findings}"
+    make _ := self["assertIn"]("BZ-025", ids)
+    make _ := self["assertIn"]("BZ-026", ids)
+    make _ := self["assertIn"]("BZ-029", ids)
+}
+
+craft BeelzebulPolyglotTests__test_missing_package_lock_is_reported(self) {
+    make _ := self["write"]("package.json", "{\"name\":\"fixture\",\"version\":\"1.0.0\"}\n")
+    make _ := self["assertIn"]("BZ-028", "{item.module_id for item in scan_repository(self.root).findings}")
+}
+
+craft BeelzebulPolyglotTests__test_budget_skips_oversized_file(self) {
+    make _ := self["write"]("large.txt", ("b'x'" * 129))
+    make report := scan_repository(self["root"], ScanLimits(128, 512))
+    make _ := self["assertEqual"](report["files_skipped"], 1)
+    make _ := self["assertEqual"](report["files_scanned"], 0)
+}
+
+craft BeelzebulPolyglotTests__test_symlink_root_is_rejected(self) {
+    make link := (self["root"]["parent"] / (self["root"]["name"] + "-link"))
+    # py-try
+    make _ := link["symlink_to"](self["root"], true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-try
+    # py-with: self.assertRaises(ValueError)
+    make _ := scan_repository(link)
+    # py-finally
+    make _ := link["unlink"](true)
+}
+
+craft BeelzebulPolyglotTests__test_scan_is_read_only(self) {
+    make path := self["write"]("src/plain.py", "def add(a, b): return a + b\n")
+    make before := path["read_bytes"]()
+    make _ := scan_repository(self["root"])
+    make _ := self["assertEqual"](path["read_bytes"](), before)
+}
+
+craft BeelzebulPolyglotTests__test_four_independent_signals_add_concentration_finding(self) {
+    make _ := self["write"]("src/risky.py", "\n            API_TOKEN = \"super-secret-value-123456\"\n            eval(user_input)\n            pickle.loads(payload)\n            requests.get(url, verify=False)\n            hashlib.md5(value)\n        ")
+    make ids := "{item.module_id for item in scan_repository(self.root).findings}"
+    make _ := self["assertIn"]("BZ-032", ids)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

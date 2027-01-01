@@ -1,0 +1,375 @@
+# Converted from Python: integrated/DAK/projects/klipot/klipot/core.py
+# Target language: Reaper (.rpr)
+
+# Klipot local-first security orchestration primitives.
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import datetime as dt
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make REPORT_LIMIT := ((2 * 1024) * 1024)
+make MAX_FINDINGS := 1000
+make VERDICTS := ["clear", "review", "blocked", "unknown"]
+make KNOWN_REPORT_SCHEMAS := ["bav.security.report.v1", "beelzebul.report.v1", "beelzebul.security.report.v1", "oplague.evidence-case.v1", "oplague.evidence.case.v1", "oplage.device-snapshot.v1", "udrv.v1", "reaper.oplage-comparison.v1"]
+craft utc_now() {
+    yield dt["datetime"]["now"](dt["timezone"]["utc"])["replace"](0)["isoformat"]()["replace"]("+00:00", "Z")
+}
+
+craft _component(name, provider, status) {
+    yield {"component": name, "provider": provider, "status": status, "verdict": "unknown", "checked_at": utc_now(), "details": (details or {}), "findings": (findings or [])}
+}
+
+craft _run(command, timeout, env) {
+    # Run a fixed provider command without a shell or stdin.
+    yield subprocess["run"](command, false, false, subprocess["DEVNULL"], true, true, "utf-8", "replace", timeout, env)
+}
+
+craft _powershell(script, timeout) {
+    make executable := (shutil["which"]("pwsh") or shutil["which"]("powershell.exe") or shutil["which"]("powershell"))
+    if (not executable) {
+        # py-stmt: raise FileNotFoundError('PowerShell is not available')
+    }
+    make encoded := base64["b64encode"](script["encode"]("utf-16le"))["decode"]("ascii")
+    yield _run([executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], timeout)
+}
+
+craft _json_from_stdout(output) {
+    make text := output["strip"]()
+    if (not text) {
+        # py-stmt: raise ValueError('provider returned empty output')
+    }
+    yield json["loads"](text)
+}
+
+craft _windows_defender_status() {
+    make script := "$ErrorActionPreference = 'Stop'; Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | ConvertTo-Json -Compress"
+    # py-try
+    make result := _powershell(script)
+    if (result["returncode"] != 0) {
+        yield _component("endpoint-antivirus", "Microsoft Defender", "unavailable", {"reason": "Defender status query failed", "return_code": result["returncode"]})
+    }
+    make data := _json_from_stdout(result["stdout"])
+    make enabled := bool(data["get"]("AntivirusEnabled"))
+    make realtime := bool(data["get"]("RealTimeProtectionEnabled"))
+    make status := pick((enabled and realtime), "ready", "degraded")
+    make findings := []
+    if (not enabled) {
+        make _ := findings["append"]({"rule_id": "KLIPOT-AV-001", "severity": "high", "message": "Antivirus protection is disabled."})
+    }
+    if (not realtime) {
+        make _ := findings["append"]({"rule_id": "KLIPOT-AV-002", "severity": "high", "message": "Real-time protection is disabled."})
+    }
+    yield _component("endpoint-antivirus", "Microsoft Defender", status, {"antivirus_enabled": enabled, "real_time_protection_enabled": realtime, "signature_version": data["get"]("AntivirusSignatureVersion"), "signature_last_updated": str((data["get"]("AntivirusSignatureLastUpdated") or "")), "scope": "host_status_only"}, findings)
+    # py-except (OSError, ValueError, subprocess.TimeoutExpired)
+    yield _component("endpoint-antivirus", "Microsoft Defender", "unavailable", {"reason": type(exc)["__name__"]})
+}
+
+craft _clamav_status() {
+    make executable := shutil["which"]("clamscan")
+    if (not executable) {
+        yield _component("endpoint-antivirus", "ClamAV", "unavailable", {"reason": "clamscan was not found", "on_demand_scan": false})
+    }
+    # py-try
+    make result := _run([executable, "--version"], 8)
+    if (result["returncode"] != 0) {
+        yield _component("endpoint-antivirus", "ClamAV", "unavailable", {"reason": "ClamAV version query failed", "return_code": result["returncode"]})
+    }
+    yield _component("endpoint-antivirus", "ClamAV", "ready", {"version": result["stdout"]["strip"]()[slice_range(0, 200)], "on_demand_scan": true, "real_time_protection": false})
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield _component("endpoint-antivirus", "ClamAV", "unavailable", {"reason": type(exc)["__name__"]})
+}
+
+craft antivirus_status() {
+    # Report a provider's actual state; unavailable is never represented as clean.
+    if (platform["system"]() == "Windows") {
+        yield _windows_defender_status()
+    }
+    yield _clamav_status()
+}
+
+craft _windows_firewall_status() {
+    make script := "$ErrorActionPreference = 'Stop'; @(Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name, Enabled) | ConvertTo-Json -Compress"
+    # py-try
+    make result := _powershell(script)
+    if (result["returncode"] != 0) {
+        yield _component("firewall", "Windows Defender Firewall", "unavailable", {"reason": "Firewall profile query failed", "return_code": result["returncode"]})
+    }
+    make data := _json_from_stdout(result["stdout"])
+    make profiles := pick(isinstance(data, list), data, [data])
+    make normalized := "[{'name': str(item.get('Name', 'unknown')), 'enabled': bool(item.get('Enabled'))} for item in profiles if isinstance(item, dict)]"
+    if (not normalized) {
+        # py-stmt: raise ValueError('provider returned malformed profiles')
+    }
+    make disabled := "[item['name'] for item in normalized if not item['enabled']]"
+    yield _component("firewall", "Windows Defender Firewall", pick(disabled, "degraded", "ready"), {"profiles": normalized, "read_only": true}, "[{'rule_id': 'KLIPOT-FW-001', 'severity': 'high', 'message': 'Firewall profile disabled.', 'profile': name} for name in disabled]")
+    # py-except (OSError, ValueError, subprocess.TimeoutExpired)
+    yield _component("firewall", "Windows Defender Firewall", "unavailable", {"reason": type(exc)["__name__"]})
+}
+
+craft _linux_firewall_status() {
+    make ufw := shutil["which"]("ufw")
+    if ufw {
+        # py-try
+        vary result := _run([ufw, "status", "verbose"], 8)
+        make output := ((result["stdout"] + "\n") + result["stderr"])["strip"]()
+        make match_py := re["search"]("(?im)^\\s*Status:\\s*(active|inactive)\\s*$", output)
+        if ((result["returncode"] == 0) and match_py) {
+            vary active := (match_py["group"](1)["lower"]() == "active")
+            yield _component("firewall", "UFW", pick(active, "ready", "degraded"), {"active": active, "read_only": true}, pick(active, [], [{"rule_id": "KLIPOT-FW-001", "severity": "high", "message": "UFW is inactive."}]))
+        }
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # pass
+    }
+    make firewalld := shutil["which"]("firewall-cmd")
+    if firewalld {
+        # py-try
+        vary result := _run([firewalld, "--state"], 8)
+        if (result["returncode"] == 0) {
+            vary active := (result["stdout"]["strip"]()["lower"]() == "running")
+            yield _component("firewall", "firewalld", pick(active, "ready", "degraded"), {"active": active, "read_only": true}, pick(active, [], [{"rule_id": "KLIPOT-FW-001", "severity": "high", "message": "firewalld is not running."}]))
+        }
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # pass
+    }
+    make nft := shutil["which"]("nft")
+    if nft {
+        # py-try
+        vary result := _run([nft, "list", "ruleset"], 8)
+        if (result["returncode"] == 0) {
+            make hooks := sorted(set(re["findall"]("\\bhook\\s+(input|forward|output)\\b", result["stdout"])))
+            if hooks {
+                yield _component("firewall", "nftables", "ready", {"base_chain_hooks": hooks, "read_only": true})
+            }
+            yield _component("firewall", "nftables", "degraded", {"base_chain_hooks": [], "read_only": true}, [{"rule_id": "KLIPOT-FW-002", "severity": "high", "message": "No base input, forward or output chain was found."}])
+        }
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # pass
+    }
+    yield _component("firewall", "Linux firewall provider", "unavailable", {"reason": "No readable UFW, firewalld or nftables provider was found."})
+}
+
+craft _macos_firewall_status() {
+    make pfctl := shutil["which"]("pfctl")
+    if (not pfctl) {
+        yield _component("firewall", "PF", "unavailable", {"reason": "pfctl was not found"})
+    }
+    # py-try
+    make result := _run([pfctl, "-s", "info"], 8)
+    make output := ((result["stdout"] + "\n") + result["stderr"])
+    make match_py := re["search"]("(?im)^\\s*Status:\\s*(Enabled|Disabled)\\s*$", output)
+    if ((result["returncode"] == 0) and match_py) {
+        make active := (match_py["group"](1)["lower"]() == "enabled")
+        yield _component("firewall", "PF", pick(active, "ready", "degraded"), {"active": active, "read_only": true}, pick(active, [], [{"rule_id": "KLIPOT-FW-001", "severity": "high", "message": "PF firewall is disabled."}]))
+    }
+    yield _component("firewall", "PF", "unknown", {"reason": "PF status could not be parsed"})
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield _component("firewall", "PF", "unavailable", {"reason": type(exc)["__name__"]})
+}
+
+craft firewall_status() {
+    # Read the host firewall state. No rule or profile is changed.
+    make system := platform["system"]()
+    if (system == "Windows") {
+        yield _windows_firewall_status()
+    }
+    if (system == "Darwin") {
+        yield _macos_firewall_status()
+    }
+    if (system == "Linux") {
+        yield _linux_firewall_status()
+    }
+    yield _component("firewall", "unsupported host", "unavailable", {"platform": system})
+}
+
+craft center_status() {
+    make components := [antivirus_status(), firewall_status()]
+    make ready := sum("(1 for item in components if item['status'] == 'ready')")
+    make degraded := any("(item['status'] in {'degraded', 'unavailable', 'unknown'} for item in components)")
+    yield {"schema": "klipot.center-status.v1", "product": "Klipot", "generated_at": utc_now(), "overall_state": pick(ready, "partial", "not_ready"), "coverage": {"ready_components": ready, "total_components": len(components), "degraded": degraded, "enforcement": "host-managed; Klipot v1 performs read-only observation"}, "components": components, "notice": "A ready provider is not proof that the whole host is malware-free. Missing providers remain unknown."}
+}
+
+craft _defender_cli() {
+    make candidates := []
+    make program_files := Path(os["environ"]["get"]("ProgramFiles", "C:\\Program Files"))
+    make program_data := Path(os["environ"]["get"]("ProgramData", "C:\\ProgramData"))
+    make _ := candidates["append"](((program_files / "Windows Defender") / "MpCmdRun.exe"))
+    make platform_dir := (((program_data / "Microsoft") / "Windows Defender") / "Platform")
+    # py-try
+    make _ := candidates["extend"](sorted(platform_dir["glob"]("*/MpCmdRun.exe"), true))
+    # py-except OSError
+    # pass
+    each candidate in candidates {
+        if candidate["is_file"]() {
+            yield str(candidate)
+        }
+    }
+    yield shutil["which"]("MpCmdRun.exe")
+}
+
+craft scan_path(target, timeout) {
+    # Run a bounded, read-only on-demand scan using an installed host provider.
+    make path := Path(target)["expanduser"]()
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError('Refusing to scan a symbolic-link root')
+    }
+    if (not path["exists"]()) {
+        # py-stmt: raise FileNotFoundError(str(path))
+    }
+    make resolved := path["resolve"](true)
+    if ((timeout < 5) or (timeout > 3600)) {
+        # py-stmt: raise ValueError('timeout must be between 5 and 3600 seconds')
+    }
+    if (platform["system"]() == "Windows") {
+        vary executable := _defender_cli()
+        if (not executable) {
+            yield {"schema": "klipot.scan-report.v1", "provider": "Microsoft Defender", "status": "unavailable", "verdict": "unknown", "findings": [], "message": "MpCmdRun.exe was not found. No scan was started.", "target": str(resolved), "generated_at": utc_now()}
+        }
+        # py-try
+        vary result := _run([executable, "-Scan", "-ScanType", "3", "-File", str(resolved)], timeout)
+        # py-except subprocess.TimeoutExpired
+        yield {"schema": "klipot.scan-report.v1", "provider": "Microsoft Defender", "status": "timeout", "verdict": "unknown", "findings": [], "message": "Scan timed out; no clean verdict is available.", "target": str(resolved), "generated_at": utc_now()}
+        vary output := ((result["stdout"] + "\n") + result["stderr"])
+        make signals := "[line.strip()[:500] for line in output.splitlines() if re.search('(?i)\\\\b(threat|malware)\\\\b.*\\\\b(found|detected)\\\\b', line)]"
+        yield {"schema": "klipot.scan-report.v1", "provider": "Microsoft Defender", "status": pick((result["returncode"] == 0), "completed", "error"), "verdict": pick(signals, "review", "unknown"), "findings": "[{'rule_id': 'DEFENDER-RESULT', 'severity': 'high', 'message': line} for line in signals[:MAX_FINDINGS]]", "return_code": result["returncode"], "message": pick((result["returncode"] == 0), "Defender completed the request, but its localized CLI output is not a portable proof of a clean result.", "Defender scan command failed; no clean verdict is available."), "target": str(resolved), "generated_at": utc_now()}
+    }
+    vary executable := shutil["which"]("clamscan")
+    if (not executable) {
+        yield {"schema": "klipot.scan-report.v1", "provider": "ClamAV", "status": "unavailable", "verdict": "unknown", "findings": [], "message": "ClamAV clamscan was not found. No scan was started.", "target": str(resolved), "generated_at": utc_now()}
+    }
+    make command := [executable, "--infected", "--no-summary", "--recursive", "--follow-dir-symlinks=0", "--follow-file-symlinks=0", "--max-filesize=50M", "--max-scansize=200M", "--max-files=10000", "--max-recursion=16", str(resolved)]
+    # py-try
+    vary result := _run(command, timeout)
+    # py-except subprocess.TimeoutExpired
+    yield {"schema": "klipot.scan-report.v1", "provider": "ClamAV", "status": "timeout", "verdict": "unknown", "findings": [], "message": "Scan timed out; no clean verdict is available.", "target": str(resolved), "generated_at": utc_now()}
+    # py-except OSError
+    yield {"schema": "klipot.scan-report.v1", "provider": "ClamAV", "status": "error", "verdict": "unknown", "findings": [], "message": type(exc)["__name__"], "target": str(resolved), "generated_at": utc_now()}
+    vary output := ((result["stdout"] + "\n") + result["stderr"])
+    make infected := "[line.strip()[:1000] for line in output.splitlines() if line.rstrip().upper().endswith(' FOUND')]"[slice_range(0, MAX_FINDINGS)]
+    if (result["returncode"] == 0) {
+        # py-assign: status, verdict = ('completed', 'clear')
+        vary _tmp_assign := ["completed", "clear"]
+        make status := _tmp_assign[0]
+        make verdict := _tmp_assign[1]
+        vary message := "ClamAV completed the scan without reporting infected files."
+    } else {
+        if ((result["returncode"] == 1) and infected) {
+            # py-assign: status, verdict = ('completed', 'review')
+            vary _tmp_assign := ["completed", "review"]
+            make status := _tmp_assign[0]
+            make verdict := _tmp_assign[1]
+            vary message := "ClamAV reported one or more infected files; review findings before taking action."
+        } else {
+            # py-assign: status, verdict = ('error', 'unknown')
+            vary _tmp_assign := ["error", "unknown"]
+            make status := _tmp_assign[0]
+            make verdict := _tmp_assign[1]
+            vary message := "ClamAV did not produce a reliable scan result; no clean verdict is available."
+        }
+    }
+    yield {"schema": "klipot.scan-report.v1", "provider": "ClamAV", "status": status, "verdict": verdict, "findings": "[{'rule_id': 'CLAMAV-DETECTION', 'severity': 'high', 'message': line} for line in infected]", "return_code": result["returncode"], "message": message, "target": str(resolved), "generated_at": utc_now()}
+}
+
+craft _reject_duplicate_keys(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft load_external_report(path) {
+    # Read a bounded JSON report without executing or importing producer code.
+    make report_path := Path(path)["expanduser"]()
+    if report_path["is_symlink"]() {
+        # py-stmt: raise ValueError('Refusing to import a symbolic-link report')
+    }
+    make size := report_path["stat"]()["st_size"]
+    if ((size <= 0) or (size > REPORT_LIMIT)) {
+        # py-stmt: raise ValueError(f'report size must be between 1 and {REPORT_LIMIT} bytes')
+    }
+    make raw := report_path["read_bytes"]()
+    make payload := json["loads"](raw["decode"]("utf-8"), _reject_duplicate_keys)
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError('report root must be a JSON object')
+    }
+    make schema := str((payload["get"]("schema") or payload["get"]("report_schema") or payload["get"]("schema_version") or "unknown"))
+    make component := str((payload["get"]("component") or payload["get"]("product") or payload["get"]("scanner") or "external-report"))
+    vary verdict := payload["get"]("verdict")
+    if (not (verdict in VERDICTS)) {
+        make summary := payload["get"]("summary")
+        if isinstance(summary, dict) {
+            change verdict := summary["get"]("verdict")
+        }
+    }
+    if (not (verdict in VERDICTS)) {
+        change verdict := "unknown"
+    }
+    vary findings := payload["get"]("findings", [])
+    if (not isinstance(findings, list)) {
+        change findings := []
+    }
+    make safe_findings := []
+    each finding in findings[slice_range(0, MAX_FINDINGS)] {
+        if (not isinstance(finding, dict)) {
+            continue
+        }
+        make _ := safe_findings["append"]({"rule_id": str((finding["get"]("rule_id") or finding["get"]("id") or "external-finding"))[slice_range(0, 120)], "severity": str((finding["get"]("severity") or "unknown"))[slice_range(0, 40)], "message": str((finding["get"]("message") or finding["get"]("title") or "Finding imported from external report"))[slice_range(0, 1000)], "path": str((finding["get"]("path") or ""))[slice_range(0, 1000)]})
+    }
+    # py-try
+    vary risk_score := float(payload["get"]("risk_score", 0))
+    # py-except (TypeError, ValueError)
+    change risk_score := 0.0
+    change risk_score := min(100.0, max(0.0, risk_score))
+    make known_schema := (schema in KNOWN_REPORT_SCHEMAS)
+    if (not known_schema) {
+        change verdict := "unknown"
+    }
+    yield {"component": component[slice_range(0, 120)], "provider": schema[slice_range(0, 120)], "status": pick(known_schema, "imported", "unknown_schema"), "verdict": verdict, "risk_score": risk_score, "findings": safe_findings, "source_file": report_path["name"], "source_sha256": hashlib["sha256"](raw)["hexdigest"](), "generated_at": utc_now()}
+}
+
+craft aggregate_reports(reports) {
+    # Combine evidence without double-counting scores or hiding unknown providers.
+    make items := list(reports)
+    make verdicts := "[item.get('verdict', 'unknown') for item in items]"
+    if ("blocked" in verdicts) {
+        vary verdict := "blocked"
+    } else {
+        if ("review" in verdicts) {
+            vary verdict := "review"
+        } else {
+            if ((not items) or ("unknown" in verdicts)) {
+                vary verdict := "unknown"
+            } else {
+                vary verdict := "clear"
+            }
+        }
+    }
+    make findings := []
+    each item in items {
+        each finding in item["get"]("findings", [])[slice_range(0, MAX_FINDINGS)] {
+            if (len(findings) >= MAX_FINDINGS) {
+                break
+            }
+            make _ := findings["append"]({"source_component": str(item["get"]("component", "unknown"))[slice_range(0, 120)], "source_provider": str(item["get"]("provider", "unknown"))[slice_range(0, 120)]})
+        }
+    }
+    make scores := []
+    each item in items {
+        # py-try
+        make _ := scores["append"](float(item["get"]("risk_score", 0)))
+        # py-except (TypeError, ValueError)
+        continue
+    }
+    yield {"schema": "klipot.aggregate-report.v1", "product": "Klipot", "generated_at": utc_now(), "verdict": verdict, "risk_score": max(scores, 0.0), "components": items, "findings": findings, "policy": {"verdict_precedence": ["blocked", "review", "unknown", "clear"], "risk_aggregation": "maximum_not_sum", "unknown_is_not_clear": true}}
+}

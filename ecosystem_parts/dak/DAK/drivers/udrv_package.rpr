@@ -1,0 +1,79 @@
+# DAK .udrv signed driver package admission.
+# This policy does not download, map, inject or execute package bytes.
+# Native kernel/drivers/driver_package.c owns signature verification,
+# staging, self-test, commit and rollback.
+
+import "../security/capability_broker.rpr" as broker
+
+# Manifest:
+# [driver_id, format_version, driver_abi, kernel_abi_min, kernel_abi_max,
+#  architecture, bus, payload_bytes, payload_sha256, signature_algorithm,
+#  required_capabilities].
+export craft manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 11 { yield false }
+    when kind(manifest[0]) != "text" or size(manifest[0]) == 0 or size(manifest[0]) > 96 { yield false }
+    when kind(manifest[1]) != "number" or manifest[1] != 1 { yield false }
+    when kind(manifest[2]) != "number" or manifest[2] <= 0 or manifest[2] > 4294967295 or manifest[2] % 1 != 0 { yield false }
+    when kind(manifest[3]) != "number" or manifest[3] <= 0 or manifest[3] > 4294967295 or manifest[3] % 1 != 0 { yield false }
+    when kind(manifest[4]) != "number" or manifest[4] < manifest[3] or manifest[4] > 4294967295 or manifest[4] % 1 != 0 { yield false }
+    when manifest[5] != "x86_64" and manifest[5] != "aarch64" and manifest[5] != "elbrus" { yield false }
+    when manifest[6] != "pci" and manifest[6] != "usb" and manifest[6] != "platform" and
+         manifest[6] != "virtio" and manifest[6] != "acpi" { yield false }
+    when kind(manifest[7]) != "number" or manifest[7] <= 0 or manifest[7] > 67108864 or manifest[7] % 1 != 0 { yield false }
+    when kind(manifest[8]) != "text" or size(manifest[8]) != 64 { yield false }
+    when manifest[9] != "ed25519" { yield false }
+    when kind(manifest[10]) != "list" or size(manifest[10]) > 32 { yield false }
+    each capability in manifest[10] {
+        when kind(capability) != "text" or size(capability) == 0 or capability == "*" { yield false }
+    }
+    yield true
+}
+
+export craft verification_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 3 { yield false }
+    yield kind(evidence[0]) == "boolean" and kind(evidence[1]) == "boolean" and
+          kind(evidence[2]) == "boolean"
+}
+
+# Target: [architecture, kernel_abi, driver_abi, bus].
+# Evidence booleans must originate from the native verifier, never package metadata.
+export craft install_decision(manifest, target, grants, principal, evidence) {
+    when not manifest_valid(manifest) or kind(target) != "list" or size(target) != 4 {
+        yield "deny-invalid-manifest-or-target"
+    }
+    when kind(target[0]) != "text" or kind(target[1]) != "number" or
+         kind(target[2]) != "number" or kind(target[3]) != "text" {
+        yield "deny-invalid-manifest-or-target"
+    }
+    when target[1] < 0 or target[1] % 1 != 0 or target[2] <= 0 or target[2] % 1 != 0 {
+        yield "deny-invalid-manifest-or-target"
+    }
+    when not verification_evidence_valid(evidence) { yield "deny-missing-verifier-evidence" }
+    when not evidence[0] or not evidence[1] or not evidence[2] { yield "deny-untrusted-or-unverified-package" }
+    when manifest[5] != target[0] or target[1] < manifest[3] or target[1] > manifest[4] or
+         manifest[2] != target[2] or manifest[6] != target[3] {
+        yield "deny-target-incompatible"
+    }
+    when not broker["authorize"](grants, principal, "driver.packages", "install") {
+        yield "deny-driver-install-capability"
+    }
+    each capability in manifest[10] {
+        when not broker["authorize"](grants, principal, capability, "bind") {
+            yield "deny-required-driver-capability"
+        }
+    }
+    yield "stage-via-native-signed-transaction-manager"
+}
+
+# CRI remediation is advisory. The system never silently installs a kernel driver.
+export craft remediation_decision(device_missing, candidate_available, compatible, trusted) {
+    when kind(device_missing) != "boolean" or kind(candidate_available) != "boolean" or
+         kind(compatible) != "boolean" or kind(trusted) != "boolean" {
+        yield "deny-invalid-remediation-state"
+    }
+    when not device_missing { yield "no-remediation-required" }
+    when not candidate_available { yield "candidate-not-found" }
+    when not compatible { yield "candidate-incompatible" }
+    when not trusted { yield "untrusted-candidate-rejected" }
+    yield "propose-signed-package-for-operator-approval"
+}

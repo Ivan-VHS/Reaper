@@ -1,0 +1,17 @@
+# Kungen: repository identity and source integrity boundary.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Kungen"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Kungen is a personal learning and reference system, not an official federation, certification body or authenticated lineage authority.",
+        "Separate sourced references, personal observations, experimental notes and instructor-dependent material.",
+        "Preserve source attribution, media licensing and consent boundaries.",
+        "Use practical, verifiable instruction and clearly label uncertainty."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "PRODUCT_SYSTEM.md", "repository source and references"]
+}

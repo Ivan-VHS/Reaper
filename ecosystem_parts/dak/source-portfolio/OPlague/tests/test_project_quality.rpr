@@ -1,0 +1,94 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_project_quality.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import unittest
+# py-import: from tools.project_quality import AXIS_ALIASES, DEFAULT_PROFILE, FormulaContract, MarketingClaim, ProjectQualityProfile, RecognitionEvidence, RoundingMode, validate_project_profile, validate_slug
+# class ProjectQualityTests(unittest.TestCase)
+craft ProjectQualityTests__profile(self) {
+    make formula := FormulaContract("device.metric.normalized.v1", "ratio", "binary64", RoundingMode["NEAREST_EVEN"], 1e-12, 1e-10)
+    yield ProjectQualityProfile("read-only-device-inspection", ["inventory", "offline-package-inspection"], ["driver-installation", "payload-execution"], "operator", "respectful", "informational", true, true, "OPlague", "oplague", "Inspect device and package evidence before any maintenance action.", [MarketingClaim("read-only-inspection", "Package payloads are not executed.", ["tools/udrv_inspector.py", "tests/test_udrv_inspector.py"])], [formula])
+}
+
+craft ProjectQualityTests__test_each_axis_has_twenty_synonyms(self) {
+    make _ := self["assertEqual"](len(AXIS_ALIASES), 6)
+    each _item in AXIS_ALIASES["items"]() {
+        # py-with: self.subTest(axis=axis)
+        make _ := self["assertEqual"](len(aliases), 20)
+        make _ := self["assertEqual"](len(set(aliases)), 20)
+    }
+}
+
+craft ProjectQualityTests__test_valid_project_profile(self) {
+    make profile := self["profile"]()
+    make _ := validate_project_profile(profile)
+    make _ := validate_project_profile(DEFAULT_PROFILE)
+    make _ := self["assertEqual"](DEFAULT_PROFILE["slug"], "oplague")
+}
+
+craft ProjectQualityTests__test_scope_must_have_explicit_inclusions_and_exclusions(self) {
+    make profile := self["profile"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'scope')
+    make _ := validate_project_profile(profile["__class__"]())
+}
+
+craft ProjectQualityTests__test_interaction_policy_requires_consent_and_uncertainty(self) {
+    make profile := self["profile"]()
+    make invalid := profile["__class__"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'consent')
+    make _ := validate_project_profile(invalid)
+}
+
+craft ProjectQualityTests__test_marketing_claim_requires_evidence_references(self) {
+    make profile := self["profile"]()
+    make claim := MarketingClaim("claim", "A claim without proof", [])
+    make invalid := profile["__class__"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'evidence')
+    make _ := validate_project_profile(invalid)
+}
+
+craft ProjectQualityTests__test_recognition_requires_source_sample_and_window(self) {
+    make profile := self["profile"]()
+    make measured := RecognitionEvidence("survey-q4", 120, 30, 0.42)
+    make _ := validate_project_profile(profile["__class__"]())
+    make missing_source := RecognitionEvidence("", 120, 30, 0.42)
+    make invalid := profile["__class__"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'recognition')
+    make _ := validate_project_profile(invalid)
+    make _ := self["assertIsNone"](profile["recognition"])
+}
+
+craft ProjectQualityTests__test_formula_contract_rejects_non_finite_and_tolerance_violations(self) {
+    make formula := self["profile"]()["formulas"][0]
+    make _ := self["assertTrue"](formula["matches"](1.0, (1.0 + 1e-11)))
+    make _ := self["assertFalse"](formula["matches"](math["nan"], 1.0))
+    make _ := self["assertFalse"](formula["matches"](math["inf"], 1.0))
+    make invalid := FormulaContract("bad", "MHz", "binary64", RoundingMode["NEAREST_EVEN"], (-1.0), 0.0)
+    # py-with: self.assertRaisesRegex(ValueError, 'tolerance')
+    make _ := invalid["validate"]()
+    make binary32 := FormulaContract("f32", "ratio", "binary32", RoundingMode["NEAREST_EVEN"], 0.0, 0.0)
+    make _ := self["assertTrue"](binary32["matches"](0.5, 0.5))
+    make _ := self["assertFalse"](binary32["matches"](0.1, 0.1))
+    make decimal128 := FormulaContract("decimal", "ratio", "decimal128", RoundingMode["NEAREST_EVEN"], 0.0, 0.0)
+    make _ := self["assertFalse"](decimal128["matches"](1.0, 1.0))
+    make exact_integer := FormulaContract("integer", "count", "exact_integer", RoundingMode["NEAREST_EVEN"], 0.0, 0.0)
+    make _ := self["assertTrue"](exact_integer["matches"](17, 17))
+    make _ := self["assertFalse"](exact_integer["matches"](17.5, 17))
+    make _ := self["assertFalse"](exact_integer["matches"](bin_op("LShift", 1, 54), bin_op("LShift", 1, 54)))
+    make invalid_exact := FormulaContract("invalid-integer", "count", "exact_integer", RoundingMode["NEAREST_EVEN"], 1e-09, 0.0)
+    # py-with: self.assertRaisesRegex(ValueError, 'zero tolerances')
+    make _ := invalid_exact["validate"]()
+}
+
+craft ProjectQualityTests__test_slug_is_canonical(self) {
+    make _ := self["assertTrue"](validate_slug("oplague-device-lab"))
+    each value in ["", "-oplague", "oplague-", "OPlague", "two--words", "two words"] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertFalse"](validate_slug(value))
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

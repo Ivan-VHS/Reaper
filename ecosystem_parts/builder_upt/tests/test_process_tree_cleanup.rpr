@@ -1,0 +1,78 @@
+# Converted from Python: tests/test_process_tree_cleanup.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import sys
+# py-import: import threading
+# py-import: import time
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tempfile import TemporaryDirectory
+# py-import: from builder_upt.executor import _run_streaming
+# class ProcessTreeCleanupTests(unittest.TestCase)
+craft ProcessTreeCleanupTests__test_timeout_marks_and_terminates_the_direct_child(self) {
+    # py-with: TemporaryDirectory()
+    make source := Path(directory)
+    make outcome := _run_streaming([sys["executable"], "-c", "import time; time.sleep(30)"], source, os["environ"]["copy"](), 1, nothing)
+    make _ := self["assertTrue"](outcome["timed_out"])
+    make _ := self["assertNotEqual"](outcome["exit_code"], 0)
+}
+
+craft ProcessTreeCleanupTests__test_timeout_is_enforced_after_child_closes_stdout(self) {
+    # py-with: TemporaryDirectory()
+    make source := Path(directory)
+    make outcome := _run_streaming([sys["executable"], "-c", "import os,time; os.close(1); os.close(2); time.sleep(30)"], source, os["environ"]["copy"](), 1, nothing)
+    make _ := self["assertTrue"](outcome["timed_out"])
+    make _ := self["assertNotEqual"](outcome["exit_code"], 0)
+}
+
+# @unittest.skipUnless(os.name == 'posix', 'process-group descendant test uses POSIX sessions')
+craft ProcessTreeCleanupTests__test_timeout_kills_descendant_processes(self) {
+    # py-with: TemporaryDirectory()
+    make root := Path(directory)
+    make marker := (root / "descendant-survived.txt")
+    make child_code := "import pathlib,sys,time; time.sleep(3); pathlib.Path(sys.argv[1]).write_text('survived', encoding='utf-8')"
+    make parent_code := "import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', " ++ text(child_code) ++ ", sys.argv[1]]); time.sleep(30)"
+    make outcome := _run_streaming([sys["executable"], "-c", parent_code, str(marker)], root, os["environ"]["copy"](), 1, nothing)
+    make _ := self["assertTrue"](outcome["timed_out"])
+    make _ := time["sleep"](3.2)
+    make _ := self["assertFalse"](marker["exists"](), "descendant must not survive the timed-out build")
+}
+
+# @unittest.skipUnless(os.name == 'posix', 'process-group cancellation test uses POSIX sessions')
+craft ProcessTreeCleanupTests__test_cancel_event_kills_descendant_processes(self) {
+    # py-with: TemporaryDirectory()
+    make root := Path(directory)
+    make marker := (root / "cancelled-descendant-survived.txt")
+    make cancel_event := threading["Event"]()
+    make child_code := "import pathlib,sys,time; time.sleep(3); pathlib.Path(sys.argv[1]).write_text('survived', encoding='utf-8')"
+    make parent_code := "import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', " ++ text(child_code) ++ ", sys.argv[1]]); print('parent-started', flush=True); time.sleep(30)"
+    craft request_cancel(line) {
+        if (line == "parent-started") {
+            make _ := cancel_event["set"]()
+        }
+    }
+
+    make outcome := _run_streaming([sys["executable"], "-c", parent_code, str(marker)], root, os["environ"]["copy"](), 20, request_cancel, cancel_event)
+    make _ := self["assertTrue"](outcome["cancelled"])
+    make _ := time["sleep"](3.2)
+    make _ := self["assertFalse"](marker["exists"](), "cancelled descendants must not survive the build")
+}
+
+# @unittest.skipUnless(os.name == 'nt', 'Windows process-tree test requires taskkill')
+craft ProcessTreeCleanupTests__test_windows_timeout_kills_descendant_processes(self) {
+    # py-with: TemporaryDirectory()
+    make root := Path(directory)
+    make marker := (root / "windows-descendant-survived.txt")
+    make child_code := "import pathlib,sys,time; time.sleep(3); pathlib.Path(sys.argv[1]).write_text('survived', encoding='utf-8')"
+    make parent_code := "import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', " ++ text(child_code) ++ ", sys.argv[1]]); time.sleep(30)"
+    make outcome := _run_streaming([sys["executable"], "-c", parent_code, str(marker)], root, os["environ"]["copy"](), 1, nothing)
+    make _ := self["assertTrue"](outcome["timed_out"])
+    make _ := time["sleep"](3.2)
+    make _ := self["assertFalse"](marker["exists"](), "taskkill must terminate the full Windows process tree")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

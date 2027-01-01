@@ -1,0 +1,160 @@
+# Converted from Python: integrated/DAK/projects/klipot/tests/test_core.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest import mock
+# py-import: from klipot import core
+# class AggregationTests(unittest.TestCase)
+craft AggregationTests__test_blocked_has_highest_precedence(self) {
+    make result := core["aggregate_reports"]([{"component": "scanner-a", "provider": "A", "verdict": "review", "risk_score": 80, "findings": []}, {"component": "scanner-b", "provider": "B", "verdict": "blocked", "risk_score": 40, "findings": []}])
+    make _ := self["assertEqual"](result["verdict"], "blocked")
+}
+
+craft AggregationTests__test_unknown_is_not_clear(self) {
+    make result := core["aggregate_reports"]([{"component": "scanner-a", "provider": "A", "verdict": "clear", "risk_score": 10, "findings": []}, {"component": "scanner-b", "provider": "B", "verdict": "unknown", "risk_score": 20, "findings": []}])
+    make _ := self["assertEqual"](result["verdict"], "unknown")
+}
+
+craft AggregationTests__test_risk_score_uses_maximum_not_sum(self) {
+    make result := core["aggregate_reports"]([{"component": "scanner-a", "provider": "A", "verdict": "review", "risk_score": 65, "findings": []}, {"component": "scanner-b", "provider": "B", "verdict": "review", "risk_score": 70, "findings": []}])
+    make _ := self["assertEqual"](result["risk_score"], 70)
+}
+
+craft AggregationTests__test_findings_keep_source_identity(self) {
+    make result := core["aggregate_reports"]([{"component": "BAV", "provider": "bav.security.report.v1", "verdict": "review", "risk_score": 25, "findings": [{"rule_id": "BAV-001", "message": "Review"}]}])
+    make _ := self["assertEqual"](result["findings"][0]["source_component"], "BAV")
+    make _ := self["assertEqual"](result["findings"][0]["source_provider"], "bav.security.report.v1")
+}
+
+craft AggregationTests__test_empty_evidence_is_unknown(self) {
+    make _ := self["assertEqual"](core["aggregate_reports"]([])["verdict"], "unknown")
+}
+
+# class ImportTests(unittest.TestCase)
+craft ImportTests__test_imports_known_bav_schema(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "report.json")
+    make _ := path["write_text"](json["dumps"]({"schema": "bav.security.report.v1", "verdict": "review", "risk_score": 55, "findings": [{"rule_id": "BAV-J-001", "severity": "critical", "message": "Secret pattern"}]}), "utf-8")
+    make report := core["load_external_report"](path)
+    make _ := self["assertEqual"](report["status"], "imported")
+    make _ := self["assertEqual"](report["verdict"], "review")
+    make _ := self["assertEqual"](report["findings"][0]["rule_id"], "BAV-J-001")
+}
+
+craft ImportTests__test_imports_canonical_oplage_device_snapshot(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "oplage-report.json")
+    make _ := path["write_text"](json["dumps"]({"schema": "oplage.device-snapshot.v1", "verdict": "clear", "findings": []}), "utf-8")
+    make report := core["load_external_report"](path)
+    make _ := self["assertEqual"](report["status"], "imported")
+    make _ := self["assertEqual"](report["verdict"], "clear")
+}
+
+craft ImportTests__test_unknown_schema_does_not_become_clear(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "report.json")
+    make _ := path["write_text"](json["dumps"]({"schema": "made-up.v99", "verdict": "clear"}), "utf-8")
+    make report := core["load_external_report"](path)
+    make _ := self["assertEqual"](report["status"], "unknown_schema")
+    make _ := self["assertEqual"](report["verdict"], "unknown")
+}
+
+craft ImportTests__test_duplicate_json_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "report.json")
+    make _ := path["write_text"]("{\"schema\":\"bav.security.report.v1\",\"verdict\":\"clear\",\"verdict\":\"blocked\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate JSON key')
+    make _ := core["load_external_report"](path)
+}
+
+craft ImportTests__test_oversized_report_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "report.json")
+    make _ := path["write_text"]((" " * (core["REPORT_LIMIT"] + 1)), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'report size')
+    make _ := core["load_external_report"](path)
+}
+
+# class ProviderTests(unittest.TestCase)
+# @mock.patch('klipot.core.platform.system', return_value='Linux')
+# @mock.patch('klipot.core.shutil.which', return_value='/usr/bin/clamscan')
+# @mock.patch('klipot.core._run')
+craft ProviderTests__test_clamav_clear_result(self, run_mock, _which, _system) {
+    # py-assign: run_mock.return_value = subprocess.CompletedProcess(['clamscan'], 0, '', '')
+    vary _tmp_assign := subprocess["CompletedProcess"](["clamscan"], 0, "", "")
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "sample.txt")
+    make _ := target["write_text"]("hello", "utf-8")
+    make report := core["scan_path"](target)
+    make _ := self["assertEqual"](report["provider"], "ClamAV")
+    make _ := self["assertEqual"](report["verdict"], "clear")
+    make _ := self["assertEqual"](report["status"], "completed")
+}
+
+# @mock.patch('klipot.core.platform.system', return_value='Linux')
+# @mock.patch('klipot.core.shutil.which', return_value='/usr/bin/clamscan')
+# @mock.patch('klipot.core._run')
+craft ProviderTests__test_clamav_finding_is_review_not_auto_quarantine(self, run_mock, _which, _system) {
+    # py-assign: run_mock.return_value = subprocess.CompletedProcess(['clamscan'], 1, '/tmp/eicar.com: Eicar-Test-Signature FOUND\n', '')
+    vary _tmp_assign := subprocess["CompletedProcess"](["clamscan"], 1, "/tmp/eicar.com: Eicar-Test-Signature FOUND\n", "")
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "sample.txt")
+    make _ := target["write_text"]("hello", "utf-8")
+    make report := core["scan_path"](target)
+    make _ := self["assertEqual"](report["verdict"], "review")
+    make _ := self["assertEqual"](len(report["findings"]), 1)
+    make _ := self["assertIn"]("FOUND", report["findings"][0]["message"])
+}
+
+# @mock.patch('klipot.core.platform.system', return_value='Linux')
+# @mock.patch('klipot.core.shutil.which', return_value=None)
+craft ProviderTests__test_missing_scanner_is_unknown(self, _which, _system) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "sample.txt")
+    make _ := target["write_text"]("hello", "utf-8")
+    make report := core["scan_path"](target)
+    make _ := self["assertEqual"](report["status"], "unavailable")
+    make _ := self["assertEqual"](report["verdict"], "unknown")
+}
+
+# @mock.patch('klipot.core.platform.system', return_value='Linux')
+# @mock.patch('klipot.core.shutil.which', side_effect=lambda name: '/usr/bin/ufw' if name == 'ufw' else None)
+# @mock.patch('klipot.core._run')
+craft ProviderTests__test_ufw_inactive_is_degraded(self, run_mock, _which, _system) {
+    # py-assign: run_mock.return_value = subprocess.CompletedProcess(['ufw'], 0, 'Status: inactive\n', '')
+    vary _tmp_assign := subprocess["CompletedProcess"](["ufw"], 0, "Status: inactive\n", "")
+    make result := core["firewall_status"]()
+    make _ := self["assertEqual"](result["status"], "degraded")
+    make _ := self["assertEqual"](result["findings"][0]["rule_id"], "KLIPOT-FW-001")
+}
+
+craft ProviderTests__test_scan_rejects_symlink_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make target := (root / "real.txt")
+    make _ := target["write_text"]("hello", "utf-8")
+    make link := (root / "link.txt")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this host")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic-link')
+    make _ := core["scan_path"](link)
+}
+
+craft ProviderTests__test_scan_rejects_bad_timeout(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "sample.txt")
+    make _ := target["write_text"]("hello", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'timeout')
+    make _ := core["scan_path"](target, 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

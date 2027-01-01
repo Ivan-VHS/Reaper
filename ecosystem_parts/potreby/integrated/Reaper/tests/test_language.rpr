@@ -1,0 +1,647 @@
+# Converted from Python: integrated/Reaper/tests/test_language.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, ReaperRuntimeError
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.parser import parse
+# py-import: from reaper.operator_registry import OPERATOR_COUNT, operator_catalog, glyph_for_id, operator_by_glyph
+# py-import: from reaper.diagnostic_catalog import diagnose_exception
+# py-import: from reaper.typecheck import check_source
+# class LexerTests(unittest.TestCase)
+craft LexerTests__test_mood_vocabulary_stays_contextual_and_exact(self) {
+    each modifier in MOOD_MODIFIERS {
+        # py-with: self.subTest(modifier=modifier)
+        make tree := parse(text(modifier) ++ " craft marked() { yield \"ok\" }")
+        make _ := self["assertEqual"](tree["children"][0]["metadata"]["mood_modifiers"], [modifier])
+    }
+    make _ := self["assertEqual"](mood_modifier_family("ultra"), "intensity")
+    make _ := self["assertEqual"](mood_modifier_family("melancholic"), "negative")
+    make _ := self["assertEqual"](mood_modifier_family("joyful"), "positive")
+    make _ := self["assertEqual"](mood_modifier_family("superhappy"), "compound")
+    make _ := self["assertIsNone"](mood_modifier_family("joyfull"))
+}
+
+craft LexerTests__test_russian_keyword_aliases(self) {
+    make tokens := tokenize("пусть число := истина\nпеременная сумма := 0\nесли не ложь и число { вывести сумма }", "sample.most")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:15]]", ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "VARY", "IDENT", ":=", "NUMBER", "NEWLINE", "WHEN", "NOT", "FALSE", "AND", "IDENT"])
+}
+
+craft LexerTests__test_extended_russian_keywords_are_reserved_and_exact(self) {
+    make aliases := [["попытка", "attempt"], ["обработать", "recover"], ["наконец", "finally"], ["бросить", "throw"], ["модуль", "module"], ["публичный", "pub"], ["процедура", "fn"], ["структура", "struct"], ["перечисление", "enum"], ["типаж", "trait"], ["реализация", "impl"], ["тип", "type"], ["константа", "const"], ["связать", "let"], ["изменяемый", "mut"], ["возврат", "return"], ["условие", "if"], ["альтернатива", "else"], ["выбор", "match"], ["область", "region"], ["сырой", "raw"], ["арена", "arena"], ["сигнал", "signal"], ["асинхронно", "async"], ["ожидать", "await"], ["тест", "test"], ["вычислить_при_сборке", "comptime"], ["требует", "requires"], ["гарантирует", "ensures"], ["небезопасно", "unsafe"], ["внешний", "extern"], ["где", "where"], ["уничтожить", "drop"], ["для_каждого", "for"], ["прервать", "break"], ["продолжить", "continue"], ["отложить", "defer"]]
+    make words := "[alias for alias, _canonical in aliases]"
+    make expected := "[canonical.upper() for _alias, canonical in aliases]"
+    make tokens := tokenize(" "["join"](words))
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", expected)
+    make _ := self["assertEqual"]("[token.value for token in tokens[:-1]]", words)
+    make unknown := tokenize("структуры модулем", "sample.most")
+    make _ := self["assertEqual"]("[token.kind for token in unknown]", ["IDENT", "IDENT", "EOF"])
+}
+
+craft LexerTests__test_reserved_native_vocabulary_has_no_false_runtime_claim(self) {
+    make tokens := tokenize("модуль структура асинхронно вычислить_при_сборке")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", ["MODULE", "STRUCT", "ASYNC", "COMPTIME"])
+}
+
+craft LexerTests__test_keywords_and_unicode_identifiers(self) {
+    make tokens := tokenize("make утка := true # comment\nemit утка", "sample.most")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "EMIT", "IDENT"])
+}
+
+craft LexerTests__test_non_ascii_identifiers_require_an_enabled_profile(self) {
+    make _ := self["assertEqual"](tokenize("пусть value0 := 1")[0]["kind"], "MAKE")
+    each source in ["emit утка", "emit λ", "emit 名"] {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaises(LexError)
+        make _ := tokenize(source)
+    }
+}
+
+craft LexerTests__test_utf8_is_allowed_inside_strings_and_comments(self) {
+    make tokens := tokenize("# комментарий\nemit \"Привіт 🌍\"")
+    make _ := self["assertEqual"](tokens[0]["kind"], "NEWLINE")
+    make _ := self["assertEqual"](tokens[1]["kind"], "EMIT")
+    make _ := self["assertEqual"](tokens[2]["kind"], "STRING")
+    make _ := self["assertEqual"](tokens[2]["value"], "Привіт 🌍")
+}
+
+craft LexerTests__test_string_escapes(self) {
+    make _ := self["assertEqual"](tokenize("emit \"a\\nb\"")[1]["value"], "a\nb")
+}
+
+craft LexerTests__test_unterminated_string_is_reported(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("emit \"unfinished")
+}
+
+craft LexerTests__test_operator_glyph_run_uses_maximal_munch(self) {
+    make tokens := tokenize("value ::= 1 :: map(double) +::")
+    make _ := self["assertEqual"]("[token.value for token in tokens if token.value]", ["value", "::=", "1", "::", "map", "(", "double", ")", "+::"])
+}
+
+craft LexerTests__test_unknown_glyph_runs_fail_early(self) {
+    # py-with: self.assertRaisesRegex(LexError, 'unregistered')
+    make _ := tokenize("value +++++")
+    # py-with: self.assertRaisesRegex(LexError, 'five characters')
+    make _ := tokenize("value ::::::")
+}
+
+craft LexerTests__test_contextual_operator_prefix_collisions(self) {
+    make tokens := tokenize("value ::: next\\nvalue :: next\\nvalue ::#quote\\nvalue::bus\\nleft +- right\\nleft -- right\\nleft - right")
+    make _ := self["assertTrue"](any("(t.kind == 'CATALOG_OPERATOR' and t.value == ':::' for t in tokens)"))
+    make _ := self["assertTrue"](any("(t.kind == '::' and t.value == '::' for t in tokens)"))
+    make _ := self["assertTrue"](any("(t.kind == 'IDENT' and t.value == 'bus' for t in tokens)"))
+    make _ := self["assertFalse"](any("(t.kind == 'IDENT' and t.value == 'quote' for t in tokens)"))
+    make _ := self["assertTrue"](any("(t.value == '+-' for t in tokens)"))
+    make _ := self["assertTrue"](any("(t.value == '--' for t in tokens)"))
+    make _ := self["assertTrue"](any("(t.value == '-' for t in tokens)"))
+    # py-with: self.assertRaisesRegex(LexError, "unsupported operator sequence '-+'")
+    make _ := tokenize("left -+ right")
+    # py-with: self.assertRaisesRegex(LexError, 'not supported')
+    make _ := tokenize("left |> right")
+    # py-with: self.assertRaisesRegex(LexError, '\\|>>')
+    make _ := tokenize("left |>> right")
+    # py-with: self.assertRaisesRegex(LexError, '\\|=>')
+    make _ := tokenize("left |=> right")
+}
+
+# class ParserTests(unittest.TestCase)
+craft ParserTests__test_mood_modifier_combinations_are_validated(self) {
+    make tree := parse("ultra happy craft ready() { yield true }")
+    make declaration := tree["children"][0]
+    make _ := self["assertEqual"](declaration["metadata"]["mood_modifiers"], ["ultra", "happy"])
+    make _ := self["assertEqual"](declaration["metadata"]["mood_profile"]["result_contract"], "truthy")
+    # py-with: self.assertRaisesRegex(ParseError, 'positive and negative')
+    make _ := parse("happy sad craft conflicted() { yield true }")
+    # py-with: self.assertRaisesRegex(ParseError, 'only one intensity')
+    make _ := parse("ultra hyper craft overloaded() { yield true }")
+}
+
+craft ParserTests__test_mood_words_remain_valid_identifiers(self) {
+    make tree := parse("happy()")
+    make _ := self["assertEqual"](tree["children"][0]["children"][0]["value"], "happy")
+}
+
+craft ParserTests__test_malformed_declaration_has_location(self) {
+    # py-with: self.assertRaisesRegex(ParseError, '<memory>:1:')
+    make _ := parse("make x = 2")
+}
+
+craft ParserTests__test_attempt_requires_recover_or_finally(self) {
+    # py-with: self.assertRaisesRegex(ParseError, "needs a 'recover' or 'finally'")
+    make _ := parse("attempt { emit \"body\" }")
+}
+
+craft ParserTests__test_list_and_map_literals_parse_into_distinct_nodes(self) {
+    make tree := parse("make values := [1, 2, 3]\nmake metadata := {\"name\": \"Reaper\", \"version\": 1}\n")
+    make found := []
+    craft visit(node) {
+        if (getattr(node, "kind", nothing) in ["list", "map"]) {
+            make _ := found["append"](node)
+        }
+        each child in (getattr(node, "children", nothing) or []) {
+            make _ := visit(child)
+        }
+    }
+
+    make _ := visit(tree)
+    make _ := self["assertEqual"]("[node.kind for node in found]", ["list", "map"])
+    make _ := self["assertEqual"](len((found[0]["children"] or [])), 3)
+    make _ := self["assertEqual"](len((found[1]["children"] or [])), 4)
+}
+
+craft ParserTests__test_nested_collection_literals_parse(self) {
+    make _ := parse("make value := [1, {\"inner\": [2, 3]}, 4]\n")
+}
+
+# class OperatorRegistryTests(unittest.TestCase)
+craft OperatorRegistryTests__test_catalog_has_666_unique_round_trippable_ids(self) {
+    make catalog := operator_catalog()
+    make _ := self["assertEqual"](len(catalog), OPERATOR_COUNT)
+    make _ := self["assertEqual"](len("{item.glyph for item in catalog}"), OPERATOR_COUNT)
+    make _ := self["assertEqual"]("[item.id for item in catalog]", list(range(1, (OPERATOR_COUNT + 1))))
+    each operator_id in [1, 3, 48, 49, 120, 121, 240, 241, 360, 361, 480, 481, 580, 581, 666] {
+        make _ := self["assertEqual"](operator_by_glyph(glyph_for_id(operator_id))["id"], operator_id)
+    }
+    make _ := self["assertEqual"](glyph_for_id(49), ":::::")
+    make _ := self["assertEqual"](operator_by_glyph(":::::")["status"], "reserved")
+}
+
+craft OperatorRegistryTests__test_catalog_has_exact_family_ranges(self) {
+    make catalog := operator_catalog()
+    make _ := self["assertEqual"](sum("(item.family == 'memory' for item in catalog)"), 120)
+    make _ := self["assertEqual"](sum("(item.family == 'flow' for item in catalog)"), 120)
+    make _ := self["assertEqual"](sum("(item.family == 'binding' for item in catalog)"), 120)
+    make _ := self["assertEqual"](sum("(item.family == 'arithmetic' for item in catalog)"), 120)
+    make _ := self["assertEqual"](sum("(item.family == 'metric' for item in catalog)"), 100)
+    make _ := self["assertEqual"](sum("(item.family == 'system' for item in catalog)"), 86)
+}
+
+# class RuntimeTests(unittest.TestCase)
+craft RuntimeTests__test_mood_modifiers_work_in_treewalk_and_vm(self) {
+    make source := "\n        happy craft greeting() { yield \"hello\" }\n        sad craft empty_result() { yield nothing }\n        super craft boolean_result() { yield true }\n        superhappy craft ready() { yield true }\n        supersad craft blocked() { yield false }\n        ultra joyful craft energetic() { yield \"bright\" }\n        melancholic craft rainy() { yield \"rain\" }\n        emit mood_of(greeting)[\"valence\"]\n        emit mood_of(energetic)[\"intensity\"]\n        emit mood_of(rainy)[\"descriptors\"][0]\n        emit mood_of(ready)[\"result_contract\"]\n        "
+    make expected := ["positive", "ultra", "melancholic", "true"]
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, expected, engine)
+    }
+}
+
+craft RuntimeTests__test_mood_result_contracts_are_enforced_in_both_engines(self) {
+    make invalid_sources := ["happy craft not_happy() { yield \"\" }\nemit not_happy()", "sad craft not_sad() { yield true }\nemit not_sad()", "super craft not_boolean() { yield 1 }\nemit not_boolean()", "superhappy craft not_true() { yield false }\nemit not_true()", "supersad craft not_false() { yield true }\nemit not_false()"]
+    each engine in ["treewalk", "vm"] {
+        each source in invalid_sources {
+            # py-with: self.subTest(engine=engine, source=source)
+            # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'mood contract')
+            make _ := Interpreter("lambda _line: None")["run"](source, engine)
+        }
+    }
+}
+
+craft RuntimeTests__test_descriptors_do_not_change_return_values(self) {
+    make source := "melancholic craft text_value() { yield \"still text\" }\nemit text_value()"
+    make _ := self["assertEqual"](self["capture"](source), ["still text"])
+}
+
+craft RuntimeTests__capture(self, source, max_steps) {
+    make output := []
+    make _ := Interpreter(output["append"], max_steps)["run"](source)
+    yield output
+}
+
+craft RuntimeTests__test_russian_program_subset_executes(self) {
+    make source := "\n        функция удвоить(значение) {\n            вернуть значение * 2\n        }\n        пусть значение := 5\n        переменная итог := 0\n        для элемент в range(1, 4) {\n            изменить итог := итог + удвоить(элемент)\n        }\n        если итог == 12 {\n            вывести \"готово\"\n        } иначе {\n            вывести \"ошибка\"\n        }\n        "
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "program.most")
+    make _ := self["assertEqual"](output, ["готово"])
+}
+
+craft RuntimeTests__test_hello_and_string_join(self) {
+    make _ := self["assertEqual"](self["capture"]("make who := \"world\"\nemit \"hello \" ++ who"), ["hello world"])
+}
+
+craft RuntimeTests__test_function_and_lexical_scope(self) {
+    make source := "\n        make factor := 3\n        craft scale(value) {\n            yield value * factor\n        }\n        emit scale(7)\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["21"])
+}
+
+craft RuntimeTests__test_make_is_immutable(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'cannot be changed')
+    make _ := self["capture"]("make x := 1\nchange x := 2")
+}
+
+craft RuntimeTests__test_vary_can_change(self) {
+    make _ := self["assertEqual"](self["capture"]("vary x := 1\nchange x := x + 4\nemit x"), ["5"])
+}
+
+craft RuntimeTests__test_condition_and_otherwise(self) {
+    make source := "\n        make n := 4\n        when n > 5 {\n            emit \"large\"\n        } otherwise {\n            emit \"small\"\n        }\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["small"])
+}
+
+craft RuntimeTests__test_attempt_recover_finally_match_both_engines(self) {
+    make source := "\n        attempt {\n            emit 10 / 0\n        } recover failure {\n            emit contains(failure, \"division by zero\")\n        } finally {\n            emit \"cleanup\"\n        }\n        "
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["true", "cleanup"], engine)
+    }
+}
+
+craft RuntimeTests__test_attempt_success_skips_recover_and_runs_finally(self) {
+    make source := "\n        attempt {\n            emit \"body\"\n        } recover failure {\n            emit \"wrong\"\n        } finally {\n            emit \"done\"\n        }\n        "
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["body", "done"], engine)
+    }
+}
+
+craft RuntimeTests__test_attempt_finally_runs_when_error_is_not_recovered(self) {
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make interpreter := Interpreter(output["append"])
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'division by zero')
+        make _ := interpreter["run"]("attempt { emit 1 / 0 } finally { emit \"cleanup\" }", engine)
+        make _ := self["assertEqual"](output, ["cleanup"], engine)
+    }
+}
+
+craft RuntimeTests__test_attempt_cannot_recover_execution_budget_error(self) {
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make interpreter := Interpreter(output["append"], 25)
+        make source := "\n            attempt {\n                loop while true { emit \"tick\" }\n            } recover failure {\n                emit \"caught\"\n            }\n            "
+        # py-with: self.assertRaises(ExecutionLimitError)
+        make _ := interpreter["run"](source, engine)
+        make _ := self["assertNotIn"]("caught", output, engine)
+    }
+}
+
+craft RuntimeTests__test_attempt_finally_runs_before_function_return_in_both_engines(self) {
+    make source := "\n        craft answer() {\n            attempt {\n                yield 42\n            } recover failure {\n                yield -1\n            } finally {\n                emit \"closed\"\n            }\n        }\n        emit answer()\n        "
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["closed", "42"], engine)
+    }
+}
+
+craft RuntimeTests__test_russian_attempt_recover_finally_aliases_execute(self) {
+    make source := "\n        попытка { бросить \"сбой\" }\n        обработать ошибка { вывести contains(ошибка, \"thrown: сбой\") }\n        наконец { вывести \"закрыто\" }\n        "
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "errors.most")
+    make _ := self["assertEqual"](output, ["true", "закрыто"])
+}
+
+craft RuntimeTests__test_throw_is_recoverable_in_both_engines(self) {
+    make source := "\n        attempt { throw \"manual failure\" }\n        recover failure { emit contains(failure, \"thrown: manual failure\") }\n        "
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["true"], engine)
+    }
+}
+
+craft RuntimeTests__test_typed_recovery_accepts_as_binding_form_in_both_engines(self) {
+    make source := "\n        attempt {\n            glitch(\"temporary upstream timeout\")\n        } recover glitch as failure {\n            emit error_kind(failure)\n            emit error_code(failure)\n        } finally {\n            emit \"cleanup\"\n        }\n        "
+    make expected := ["glitch", "RPR-G0100", "cleanup"]
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, expected, engine)
+    }
+}
+
+craft RuntimeTests__test_typed_recovery_rejects_unknown_failure_kinds(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'unknown recover failure kind')
+    make _ := parse("attempt { bug(\"x\") } recover unknown_kind failure { emit \"never\" }")
+}
+
+craft RuntimeTests__test_typed_recovery_matches_only_its_failure_kind_in_both_engines(self) {
+    make source := "\n        attempt {\n            glitch(\"temporary upstream timeout\")\n        } recover bug bug_failure {\n            emit \"wrong-handler\"\n        } recover glitch failure {\n            emit error_kind(failure)\n            emit error_code(failure)\n            emit error_retryable(failure)\n            emit error_severity(failure)\n            emit error_action(failure)\n        } recover failure {\n            emit \"catch-all\"\n        } finally {\n            emit \"cleanup\"\n        }\n        "
+    make expected := ["glitch", "RPR-G0100", "true", "warning", "retry-with-bounded-backoff", "cleanup"]
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, expected, engine)
+    }
+}
+
+craft RuntimeTests__test_typed_failure_constructors_have_distinct_semantics(self) {
+    make cases := {"error": ["RPR-R0100", "false", "inspect"], "bug": ["RPR-B0100", "false", "inspect-source"], "mistake": ["RPR-M0100", "false", "correct-input"], "fault": ["RPR-F0100", "true", "restore-resource-or-environment"], "flaw": ["RPR-L0100", "false", "review-invariant-or-design"], "defect": ["RPR-D0100", "false", "repair-component-contract"], "blunder": ["RPR-U0100", "false", "correct-call-sequence"], "screwup": ["RPR-S0100", "false", "correct-procedure"], "issue": ["RPR-I0100", "false", "triage-condition"]}
+    each _item in cases["items"]() {
+        make source := "\n            attempt { " ++ text(kind) ++ "(\"sample " ++ text(kind) ++ "\") }\n            recover " ++ text(kind) ++ " failure {\n                emit error_kind(failure)\n                emit error_code(failure)\n                emit error_retryable(failure)\n                emit error_action(failure)\n            }\n            "
+        each engine in ["treewalk", "vm"] {
+            make output := []
+            make _ := Interpreter(output["append"])["run"](source, engine)
+            make _ := self["assertEqual"](output, [kind, code, retryable, action], [kind, engine])
+        }
+    }
+}
+
+craft RuntimeTests__test_typed_failure_codes_and_severities_reach_diagnostic_catalog(self) {
+    make expected := {"error": ["RPR-R0100", "error"], "bug": ["RPR-B0100", "error"], "glitch": ["RPR-G0100", "warning"], "mistake": ["RPR-M0100", "error"], "fault": ["RPR-F0100", "error"], "flaw": ["RPR-L0100", "error"], "defect": ["RPR-D0100", "error"], "blunder": ["RPR-U0100", "error"], "screwup": ["RPR-S0100", "error"], "issue": ["RPR-I0100", "warning"]}
+    each _item in expected["items"]() {
+        # py-with: self.assertRaises(ReaperRuntimeError)
+        make _ := Interpreter()["run"](text(kind) ++ "(\"diagnostic check\")")
+        make diagnostic := diagnose_exception(raised["exception"])
+        make _ := self["assertEqual"](diagnostic["code"], code, kind)
+        make _ := self["assertEqual"](diagnostic["severity"], severity, kind)
+    }
+}
+
+craft RuntimeTests__test_typed_recovery_does_not_swallow_other_failure_kinds(self) {
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'glitch: offline')
+        make _ := Interpreter(output["append"])["run"]("attempt { glitch(\"offline\") } recover bug failure { emit \"wrong\" } finally { emit \"cleanup\" }", engine)
+        make _ := self["assertEqual"](output, ["cleanup"], engine)
+    }
+}
+
+craft RuntimeTests__test_typed_recovery_catch_all_must_be_last(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'catch-all')
+    make _ := parse("attempt { bug(\"x\") } recover failure { emit \"all\" } recover bug specific { emit \"bug\" }")
+}
+
+craft RuntimeTests__test_raise_and_fail_are_english_aliases_for_throw(self) {
+    each keyword in ["raise", "fail"] {
+        each engine in ["treewalk", "vm"] {
+            make output := []
+            make source := "\n                attempt { " ++ text(keyword) ++ " \"manual failure\" }\n                recover failure { emit error_kind(failure) }\n                "
+            make _ := Interpreter(output["append"])["run"](source, engine)
+            make _ := self["assertEqual"](output, ["error"], [keyword, engine])
+        }
+    }
+}
+
+craft RuntimeTests__test_throw_requires_a_value(self) {
+    # py-with: self.assertRaisesRegex(ParseError, "expected a value after 'throw'")
+    make _ := parse("throw")
+}
+
+craft RuntimeTests__test_fixed_width_declarations_match_treewalk_and_vm(self) {
+    make source := "\n        make count: i8 := 127\n        emit count\n        "
+    make _ := self["assert_both_engines"](source, ["127"])
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine), self.assertRaisesRegex(ReaperRuntimeError, 'outside the i8 range')
+        make _ := self["run_source"]("make count: i8 := 128", engine)
+    }
+}
+
+craft RuntimeTests__test_each_and_range(self) {
+    make source := "\n        vary total := 0\n        each n in range(1, 5) {\n            change total := total + n\n        }\n        emit total\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["10"])
+}
+
+craft RuntimeTests__test_while_loop(self) {
+    make source := "\n        vary n := 0\n        loop while n < 3 {\n            change n := n + 1\n        }\n        emit n\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["3"])
+}
+
+craft RuntimeTests__test_flow_map_keep_fold(self) {
+    make source := "\n        craft double(x) { yield x * 2 }\n        craft large(x) { yield x >= 6 }\n        craft add(a, b) { yield a + b }\n        emit [1, 2, 3, 4] :: map(double) :: keep(large) :: fold(0, add)\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["14"])
+}
+
+craft RuntimeTests__test_canonical_pipeline_operator_executes_across_lines(self) {
+    make source := "\n        craft double(value) { yield value * 2 }\n        emit [1, 2, 3]\n            :: map(double)\n            :: sum()\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["12"])
+}
+
+craft RuntimeTests__test_function_return_arrow_remains_supported(self) {
+    make _ := parse("craft identity(value) -> Number { yield value }")
+}
+
+craft RuntimeTests__test_old_flow_operator_is_rejected(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("emit [1, 2] |> size()")
+}
+
+craft RuntimeTests__test_pipeline_accepts_single_argument_call(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [1, 2, 3] :: size()"), ["3"])
+}
+
+craft RuntimeTests__test_strict_definition_and_semicolon_separator(self) {
+    make _ := self["assertEqual"](self["capture"]("make value ::= 7; emit value"), ["7"])
+}
+
+craft RuntimeTests__test_prefix_increment_mutates_only_vary_bindings(self) {
+    make _ := self["assertEqual"](self["capture"]("vary count ::= 4\nemit :++count\nemit count"), ["5", "5"])
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'cannot be changed')
+    make _ := self["capture"]("make fixed ::= 4\nemit :++fixed")
+}
+
+craft RuntimeTests__test_list_concatenation_is_bounded(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [1, 2] ++: [3]"), ["[1, 2, 3]"])
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit [1] ++: [2, 3]")
+}
+
+craft RuntimeTests__test_contract_equal_uses_strict_structural_equality(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [true] =:: [1]\nemit [1, 2] =:: [1, 2]"), ["false", "true"])
+}
+
+craft RuntimeTests__test_old_flow_spelling_is_rejected(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("emit [1, 2] |> size()")
+}
+
+craft RuntimeTests__test_registered_reserved_operator_reports_its_id(self) {
+    # py-with: self.assertRaisesRegex(ParseError, 'RPR_OP_011')
+    make _ := parse("1 ::: 2")
+}
+
+craft RuntimeTests__test_indexing(self) {
+    make _ := self["assertEqual"](self["capture"]("make xs := [10, 20]\nemit xs[1]"), ["20"])
+}
+
+craft RuntimeTests__test_nested_bracket_closers_are_not_catalogue_operators(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [[\"value\"]][0][0]"), ["value"])
+}
+
+craft RuntimeTests__test_division_by_zero_has_location(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'division by zero')
+    make _ := self["capture"]("emit 4 / 0")
+}
+
+craft RuntimeTests__test_euclidean_division_for_all_sign_combinations(self) {
+    make _ := self["assertEqual"](self["capture"]("emit divmod_euclidean(-7, 3)\nemit divmod_euclidean(7, -3)\nemit divmod_euclidean(-7, -3)"), ["[-3, 2]", "[-2, 1]", "[3, 2]"])
+}
+
+craft RuntimeTests__test_division_helpers_and_exactness(self) {
+    make _ := self["assertEqual"](self["capture"]("emit quotient(-17, 5)\nemit remainder(-17, 5)\nemit is_divisible(42, 7)\nemit is_divisible(43, 7)"), ["-4", "3", "true", "false"])
+}
+
+craft RuntimeTests__test_division_helpers_reject_zero_and_non_integer_inputs(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'division by zero')
+    make _ := self["capture"]("emit remainder(5, 0)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'whole number')
+    make _ := self["capture"]("emit quotient(5.5, 2)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'whole number')
+    make _ := self["capture"]("emit quotient(true, 2)")
+}
+
+craft RuntimeTests__test_balanced_partition_and_text_split(self) {
+    make _ := self["assertEqual"](self["capture"]("emit partition([1, 2, 3, 4, 5, 6, 7], 3)\nemit split(\"abcdef\", 4)"), ["[[1, 2, 3], [4, 5], [6, 7]]", "[\"ab\", \"cd\", \"ef\", \"\"]"])
+}
+
+craft RuntimeTests__test_equal_and_proportional_distribution(self) {
+    make _ := self["assertEqual"](self["capture"]("emit distribute(10, 3)\nemit distribute(-7, 3)\nemit proportional_split(10, [1, 2, 3])"), ["[4, 3, 3]", "[-2, -2, -3]", "[2, 3, 5]"])
+}
+
+craft RuntimeTests__test_distribution_limits_and_invalid_weights(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit partition([1, 2], 3)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'positive')
+    make _ := self["capture"]("emit distribute(10, 0)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'positive')
+    make _ := self["capture"]("emit proportional_split(10, [0, 0])")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'non-negative')
+    make _ := self["capture"]("emit proportional_split(10, [1, -1])")
+}
+
+craft RuntimeTests__test_zero_to_negative_power_is_a_language_error(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'numeric operation failed')
+    make _ := self["capture"]("emit 0 ** -1")
+}
+
+craft RuntimeTests__test_complex_power_result_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'real numbers')
+    make _ := self["capture"]("emit (-1) ** 0.5")
+}
+
+craft RuntimeTests__test_execution_budget_stops_infinite_loop(self) {
+    # py-with: self.assertRaises(ExecutionLimitError)
+    make _ := self["capture"]("loop while true {\n    emit 1\n}", 20)
+}
+
+craft RuntimeTests__test_strict_text_concatenation(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'joins text')
+    make _ := self["capture"]("emit \"count=\" ++ 5")
+}
+
+craft RuntimeTests__test_collection_limit_rejects_large_list_literal(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit [1, 2, 3]")
+}
+
+craft RuntimeTests__test_collection_limit_rejects_large_range_before_iteration(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("each n in range(0, 3) {\n    emit n\n}")
+}
+
+craft RuntimeTests__test_push_cannot_exceed_collection_limit(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit [1, 2] :: push(3)")
+}
+
+craft RuntimeTests__test_text_concatenation_limit(self) {
+    make interpreter := Interpreter("lambda _line: None", 4)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'text length limit')
+    make _ := interpreter["run"]("emit \"abc\" ++ \"de\"")
+}
+
+craft RuntimeTests__test_resource_limits_must_be_positive(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'must be positive')
+    make _ := Interpreter(0)
+    # py-with: self.assertRaisesRegex(ValueError, 'must be positive')
+    make _ := Interpreter(0)
+}
+
+craft RuntimeTests__test_assert_builtin(self) {
+    make _ := self["assertEqual"](self["capture"]("assert(2 + 2 == 4)\nemit \"ok\""), ["ok"])
+}
+
+craft RuntimeTests__test_yield_outside_function_is_a_language_error(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'inside a craft')
+    make _ := self["capture"]("yield 1")
+}
+
+craft RuntimeTests__test_recursive_functions(self) {
+    make source := "\n        craft factorial(n) {\n            when n <= 1 {\n                yield 1\n            }\n            yield n * factorial(n - 1)\n        }\n        emit factorial(6)\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["720"])
+}
+
+craft RuntimeTests__test_recursive_call_depth_is_bounded(self) {
+    make interpreter := Interpreter("lambda _line: None", 10000, 12)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'call-depth limit')
+    make _ := interpreter["run"]("craft descend(n) { yield descend(n + 1) }\nemit descend(0)")
+}
+
+craft RuntimeTests__test_nested_list_equality_is_strict(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [true] == [1]\nemit [1, 2] == [1, 2]"), ["false", "true"])
+}
+
+craft RuntimeTests__test_when_without_otherwise_can_be_followed_by_statement(self) {
+    make source := "when false {\n    emit \"wrong\"\n}\nemit \"right\""
+    make _ := self["assertEqual"](self["capture"](source), ["right"])
+}
+
+craft RuntimeTests__test_russian_keyword_aliases_preserve_source_spelling(self) {
+    make tokens := tokenize("пусть счётчик := 1\nфункция удвоить(значение) {\n вернуть значение * 2\n}\nвывести удвоить(счётчик)", "sample.most")
+    make pairs := "{(token.value, token.kind) for token in tokens}"
+    make _ := self["assertIn"](["пусть", "MAKE"], pairs)
+    make _ := self["assertIn"](["функция", "CRAFT"], pairs)
+    make _ := self["assertIn"](["вернуть", "YIELD"], pairs)
+    make _ := self["assertIn"](["вывести", "EMIT"], pairs)
+    make _ := self["assertIn"](["счётчик", "IDENT"], pairs)
+    make _ := self["assertIn"](["значение", "IDENT"], pairs)
+}
+
+craft RuntimeTests__test_russian_surface_executes_with_existing_semantics(self) {
+    make source := "\n        пусть основа := 21\n        функция удвоить(значение) {\n            вернуть значение * 2\n        }\n        если истина и не ложь {\n            вывести удвоить(основа)\n        } иначе {\n            вывести 0\n        }\n        "
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "surface.most")
+    make _ := self["assertEqual"](output, ["42"])
+}
+
+craft RuntimeTests__test_russian_iteration_and_mutation_aliases(self) {
+    make source := "\n        переменная сумма := 0\n        для значение среди [1, 2, 3, 4] {\n            изменить сумма := сумма + значение\n        }\n        цикл пока сумма < 11 {\n            изменить сумма := сумма + 1\n        }\n        вывести сумма\n        "
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "iteration.most")
+    make _ := self["assertEqual"](output, ["11"])
+}
+
+craft RuntimeTests__test_match_patterns_and_guards_work_in_both_engines(self) {
+    make source := "\n        make enabled := true\n        match enabled {\n            case true if false { emit \"wrong-guard\" }\n            case true { emit \"selected\" }\n            case false { emit \"other\" }\n        }\n        "
+    make checked := check_source(source, "match.rpr")
+    make _ := self["assertTrue"](checked["ok"], "[item.message for item in checked.diagnostics]")
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertEqual"](output, ["selected"], engine)
+    }
+}
+
+craft RuntimeTests__test_russian_match_aliases_execute_in_both_engines(self) {
+    make source := "\n        пусть enabled := истина\n        выбор enabled {\n            случай истина при_условии enabled { вывести \"selected\" }\n            случай ложь { вывести \"other\" }\n        }\n        "
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, "match.most", engine)
+        make _ := self["assertEqual"](output, ["selected"], engine)
+    }
+}
+
+craft RuntimeTests__test_typed_recovery_program_passes_static_analysis(self) {
+    make source := "\n        attempt {\n            glitch(\"temporary upstream timeout\")\n        } recover bug bug_failure {\n            emit error_kind(bug_failure)\n        } recover glitch failure {\n            emit error_code(failure)\n        } recover failure {\n            emit \"fallback\"\n        } finally {\n            emit \"cleanup\"\n        }\n        "
+    make checked := check_source(source, "recover.rpr")
+    make _ := self["assertTrue"](checked["ok"], "[item.message for item in checked.diagnostics]")
+}
+
+craft RuntimeTests__test_arrow_pipeline_alias_executes_across_lines(self) {
+    make source := "\n        craft double(value) { yield value * 2 }\n        emit [1, 2, 3]\n            -> map(double)\n            -> sum()\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["12"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,103 @@
+# Converted from Python: tools/validate_mora_visual_system.py
+# Target language: Reaper (.rpr)
+
+# Validate Mora's canonical tokens and native/browser renderer wiring.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft read_json(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    make value := json["load"](stream)
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} must contain a JSON object')
+    }
+    yield value
+}
+
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ValueError(message)
+    }
+}
+
+craft main() {
+    make theme_path := ((ROOT / "mora") / "theme.json")
+    make system_path := (((ROOT / "design-system") / "mora") / "mora-system.v2.json")
+    make css_path := (((ROOT / "design-system") / "mora") / "mora-system.css")
+    make qss_path := (((ROOT / "design-system") / "mora") / "mora-native.qss")
+    make adapter_path := (((ROOT / "integrations") / "mora") / "visual-adapter.v1.json")
+    make theme := read_json(theme_path)
+    make system := read_json(system_path)
+    make adapter := read_json(adapter_path)
+    make palettes := theme["get"]("palettes", {})
+    make _ := require((set(palettes) == ["DAK"]), "Mora theme must expose exactly one user-facing palette: DAK")
+    make _ := require((theme["get"]("defaultPalette") == "DAK"), "Mora default palette must remain DAK")
+    make palette := palettes["get"]("DAK", {})
+    make _ := require((system["get"]("schema") == "mora.visual-system.v2"), "unexpected Mora system schema")
+    make _ := require((system["get"]("version") == "2.0.0"), "unexpected Mora system version")
+    make _ := require((adapter["get"]("schema") == "mora.visual-adapter.v1"), "unexpected DAK adapter schema")
+    make _ := require((adapter["get"]("visual_system", {})["get"]("canonical_contract") == "design-system/mora/mora-system.v2.json"), "DAK adapter does not target the canonical contract")
+    craft luminance(color) {
+        make _ := require((isinstance(color, str) and (re["fullmatch"]("#[0-9A-Fa-f]{6}", color) != nothing)), "invalid Mora color token: " ++ text(color))
+        make channels := "[int(color[index:index + 2], 16) / 255.0 for index in (1, 3, 5)]"
+        make linear := "[channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]"
+        yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+    }
+
+    craft contrast(foreground, background) {
+        # py-assign: first, second = sorted((luminance(foreground), luminance(background)), reverse=True)
+        vary _tmp_assign := sorted([luminance(foreground), luminance(background)], true)
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        yield ((first + 0.05) / (second + 0.05))
+    }
+
+    each _item in [["text", "page", 4.5], ["secondary", "surface", 4.5], ["muted", "surface", 4.5], ["onAccent", "accent", 4.5], ["onBrand", "brand", 4.5], ["focus", "page", 3.0]] {
+        make _ := require(((foreground in palette) and (background in palette)), "missing Mora contrast pair: " ++ text(foreground) ++ "/" ++ text(background))
+        make ratio := contrast(palette[foreground], palette[background])
+        make _ := require((ratio >= minimum), "Mora contrast " ++ text(foreground) ++ "/" ++ text(background) ++ " is " ++ text(ratio) ++ ":1, below " ++ text(minimum) ++ ":1")
+    }
+    make css := css_path["read_text"]("utf-8")
+    make qss := qss_path["read_text"]("utf-8")
+    make qml := (((((ROOT / "desktop-native") / "ui-foundry") / "qml") / "components") / "Theme.qml")["read_text"]("utf-8")
+    make html := ((ROOT / "desktop") / "index.html")["read_text"]("utf-8")
+    make cpp := (((ROOT / "desktop-native") / "src") / "main.cpp")["read_text"]("utf-8")
+    make cmake := ((ROOT / "desktop-native") / "CMakeLists.txt")["read_text"]("utf-8")
+    make mappings := {"page": ["--mora-page", "page"], "surface": ["--mora-surface", "surface"], "elevated": ["--mora-elevated", "surfaceRaised"], "text": ["--mora-text", "text"], "secondary": ["--mora-secondary", "textSecondary"], "muted": ["--mora-muted", "textMuted"], "brand": ["--mora-brand", "accent"], "brandHover": ["--mora-brand-hover", "accentHover"], "border": ["--mora-border", "border"], "focus": ["--mora-focus", "accentHover"]}
+    each _item in mappings["items"]() {
+        make value := palette["get"](json_key)
+        make _ := require((isinstance(value, str) and value["startswith"]("#")), "missing palette color: " ++ text(json_key))
+        make css_match := re["search"](text(re["escape"](css_var)) ++ "\\s*:\\s*(#[0-9A-Fa-f]{6})", css)
+        make _ := require(((css_match != nothing) and (css_match["group"](1)["upper"]() == value["upper"]())), text(css_var) ++ " is not synchronized with mora/theme.json")
+        make _ := require((value["upper"]() in qml["upper"]()), "QML theme does not contain canonical " ++ text(json_key) ++ " color")
+        make _ := require(((("{{" + json_key) + "}}") in qss), "native QSS is missing placeholder for " ++ text(json_key))
+    }
+    make qss_placeholders := set(re["findall"]("\\{\\{([A-Za-z]+)\\}\\}", qss))
+    make loader := (((ROOT / "desktop-native") / "src") / "mora_theme.hpp")["read_text"]("utf-8")
+    each placeholder in qss_placeholders {
+        make _ := require(("QStringLiteral(\"" ++ text(placeholder) ++ "\")" in loader), "native loader has no palette mapping for QSS placeholder " ++ text(placeholder))
+    }
+    make geometry := system["get"]("geometry", {})
+    make _ := require((geometry["get"]("minimum_target_px") == theme["get"]("interaction", {})["get"]("minimumTargetPx")), "minimum interactive target differs between system contract and mora/theme.json")
+    make _ := require((geometry["get"]("spacing_px") == theme["get"]("spacing")), "spacing scale differs between system contract and mora/theme.json")
+    make _ := require((geometry["get"]("window_radius_px") == theme["get"]("shape", {})["get"]("windowRadius")), "window radius differs between system contract and mora/theme.json")
+    make _ := require((geometry["get"]("card_radius_px") == theme["get"]("shape", {})["get"]("cardRadius")), "card radius differs between system contract and mora/theme.json")
+    make _ := require((geometry["get"]("control_radius_px") == theme["get"]("shape", {})["get"]("controlRadius")), "control radius differs between system contract and mora/theme.json")
+    make _ := require(("../design-system/mora/mora-system.css" in html), "browser preview is not using the canonical CSS")
+    make _ := require(("MoraTheme::apply(app, root)" in cpp), "native Qt host is not loading the canonical QSS")
+    make _ := require(("mora-native.qss" in cmake), "native QSS is not installed with the package")
+    make _ := require((len(system["get"]("ecosystem", {})["get"]("repositories", [])) == 10), "Mora ecosystem registry must enumerate all ten connected repositories")
+    emit "Mora visual system: canonical palette, browser tokens, QML colors and native QSS wiring are consistent."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except (OSError, ValueError, json.JSONDecodeError)
+    emit "Mora visual system validation failed: " ++ text(error)
+    # py-stmt: raise SystemExit(1)
+}

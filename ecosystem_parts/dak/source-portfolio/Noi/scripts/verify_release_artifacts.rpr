@@ -1,0 +1,187 @@
+# Converted from Python: source-portfolio/Noi/scripts/verify_release_artifacts.py
+# Target language: Reaper (.rpr)
+
+# Verify release metadata, local Markdown references and source checksums.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make VERSION := "1.5.2"
+make CHECKSUMS := (ROOT / "SHA256SUMS.txt")
+make REQUIRED := ["README.md", "BUILD_STATUS.md", "ARCHIVE_MANIFEST.json", "CHANGELOG.md", "Build-Noi-Windows.cmd", "packaging/windows/build_windows.ps1", "packaging/windows/Noi.iss", "scripts/verify_gui.py", "scripts/verify_ui_contract.py", "docs/COMPACT-CINECORE-UI.md", "docs/INTERACTION-PACT.md", "docs/VERIFICATION.md", "design/interaction-pact-2026.v1.json", "src/noi/ui_runtime.py", "src/noi/assets/interaction-pact-2026.v1.json", "reaper/noi_visual_interaction.rpr", "src/noi/assets/reaper/noi_visual_interaction.rpr", "docs/screenshots/Noi-1.5.2-compact-player.png", "docs/screenshots/Noi-1.5.2-tools-drawer.png", "docs/screenshots/Noi-1.5.2-look-drawer.png", "docs/screenshots/Noi-1.5.2-live-playback.png", "src/noi/assets/noi-cinema-atmosphere.png", "release/README.md", "release/Noi-1.5.2-amd64.deb", "release/noi_video_player-1.5.2-py3-none-any.whl"]
+make LINK_RE := re["compile"]("!?\\[[^\\]]*\\]\\(([^)]+)\\)")
+craft fail(message) {
+    emit "FAIL: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft project_files() {
+    make ignored := [".git", ".pytest_cache", "__pycache__", ".ruff_cache", ".mypy_cache", ".venv", ".build-venv", "build", "dist"]
+    make items := []
+    each path in ROOT["rglob"]("*") {
+        if ((not path["is_file"]()) or (path["name"] == CHECKSUMS["name"])) {
+            continue
+        }
+        make rel := path["relative_to"](ROOT)
+        if any("(part in ignored for part in rel.parts)") {
+            continue
+        }
+        if (path["suffix"]["lower"]() in [".pyc", ".pyo", ".tmp", ".log"]) {
+            continue
+        }
+        make _ := items["append"](path)
+    }
+    yield sorted(items, "lambda p: p.relative_to(ROOT).as_posix().lower()")
+}
+
+craft verify_links() {
+    vary checked := 0
+    make missing := []
+    each md in ROOT["rglob"]("*.md") {
+        if any("(part in {'.git', '.pytest_cache', '__pycache__'} for part in md.relative_to(ROOT).parts)") {
+            continue
+        }
+        make source := md["read_text"]("utf-8", "replace")
+        each match_py in LINK_RE["finditer"](source) {
+            vary raw := match_py["group"](1)["strip"]()
+            if (not raw) {
+                continue
+            }
+            if (raw["startswith"]("<") and (">" in raw)) {
+                change raw := raw[slice_range(1, raw["index"](">"))]
+            } else {
+                change raw := raw["split"]()[0]
+            }
+            make parts := urlsplit(raw)
+            if (parts["scheme"] or parts["netloc"] or (not parts["path"])) {
+                continue
+            }
+            make local_path := unquote(parts["path"])
+            if local_path["startswith"]("/") {
+                continue
+            }
+            make target := (md["parent"] / local_path)["resolve"]()
+            change checked := (checked + 1)
+            if ((not (ROOT["resolve"]() in target["parents"])) and (target != ROOT["resolve"]())) {
+                make _ := missing["append"](text(md["relative_to"](ROOT)) ++ " -> path escapes project: " ++ text(raw))
+            } else {
+                if (not target["exists"]()) {
+                    make _ := missing["append"](text(md["relative_to"](ROOT)) ++ " -> missing: " ++ text(raw))
+                }
+            }
+        }
+    }
+    if missing {
+        make _ := fail(("local Markdown references:\n" + "\n"["join"](missing[slice_range(0, 80)])))
+    }
+    yield checked
+}
+
+craft main() {
+    each rel in REQUIRED {
+        if (not (ROOT / rel)["is_file"]()) {
+            make _ := fail("required release file missing: " ++ text(rel))
+        }
+    }
+    make project := (ROOT / "pyproject.toml")["read_text"]("utf-8")
+    make init := (ROOT / "src/noi/__init__.py")["read_text"]("utf-8")
+    make iss := (ROOT / "packaging/windows/Noi.iss")["read_text"]("utf-8")
+    make ps1 := (ROOT / "packaging/windows/build_windows.ps1")["read_text"]("utf-8")
+    make manifest := json["loads"]((ROOT / "ARCHIVE_MANIFEST.json")["read_text"]("utf-8"))
+    if (not re["search"]("^version\\s*=\\s*[\"\\']" ++ text(re["escape"](VERSION)) ++ "[\"\\']", project, re["M"])) {
+        make _ := fail("pyproject.toml version mismatch")
+    }
+    if (not ("__version__ = \"" ++ text(VERSION) ++ "\"" in init)) {
+        make _ := fail("noi.__version__ mismatch")
+    }
+    if (not ("#define AppVersion \"" ++ text(VERSION) ++ "\"" in iss)) {
+        make _ := fail("Inno Setup AppVersion mismatch")
+    }
+    if (not ("Noi-Setup-" ++ text(VERSION) ++ "-x64.exe" in ps1)) {
+        make _ := fail("Windows PowerShell script installer filename mismatch")
+    }
+    if (manifest["get"]("version") != VERSION) {
+        make _ := fail("ARCHIVE_MANIFEST version mismatch")
+    }
+    make markdown_links := verify_links()
+    make files := project_files()
+    make expected := "{p.relative_to(ROOT).as_posix() for p in files}"
+    if (not CHECKSUMS["is_file"]()) {
+        make _ := fail("SHA256SUMS.txt is missing")
+    }
+    make recorded := {}
+    each _item in enumerate(CHECKSUMS["read_text"]("utf-8")["splitlines"](), 1) {
+        if (not line["strip"]()) {
+            continue
+        }
+        make match_py := re["fullmatch"]("([0-9a-f]{64})  (.+)", line)
+        if (not match_py) {
+            make _ := fail("malformed checksum line " ++ text(number))
+        }
+        # py-assign: digest, rel = match.groups()
+        vary _tmp_assign := match_py["groups"]()
+        make digest := _tmp_assign[0]
+        make rel := _tmp_assign[1]
+        if (rel["startswith"]("/") or (".." in Path(rel)["parts"])) {
+            make _ := fail("unsafe checksum path on line " ++ text(number) ++ ": " ++ text(rel))
+        }
+        if (rel in recorded) {
+            make _ := fail("duplicate checksum entry: " ++ text(rel))
+        }
+        # py-assign: recorded[rel] = digest
+        change _tmp_assign := digest
+    }
+    make missing := sorted((expected - set(recorded)))
+    make stale := sorted((set(recorded) - expected))
+    if (missing or stale) {
+        make _ := fail("SHA256SUMS inventory mismatch; missing=" ++ text(missing[slice_range(0, 20)]) ++ ", stale=" ++ text(stale[slice_range(0, 20)]))
+    }
+    make mismatch := []
+    each _item in recorded["items"]() {
+        make actual := hashlib["sha256"]((ROOT / rel)["read_bytes"]())["hexdigest"]()
+        if (actual != digest) {
+            make _ := mismatch["append"](rel)
+        }
+    }
+    if mismatch {
+        make _ := fail(("SHA256 mismatch: " + ", "["join"](mismatch[slice_range(0, 40)])))
+    }
+    make deb_path := (ROOT / "release/Noi-1.5.2-amd64.deb")
+    if (deb_path["read_bytes"]()[slice_range(0, 8)] != "b'!<arch>\\n'") {
+        make _ := fail("Debian package is not a valid ar archive")
+    }
+    make wheel_path := (ROOT / "release/noi_video_player-1.5.2-py3-none-any.whl")
+    # py-try
+    # py-with: zipfile.ZipFile(wheel_path)
+    if (wheel["testzip"]() != nothing) {
+        make _ := fail("wheel contains a corrupt member")
+    }
+    make wheel_names := set(wheel["namelist"]())
+    each required_member in ["noi/app.py", "noi/ffmpeg_player.py", "noi/assets/noi-cinema-atmosphere.png"] {
+        if (not (required_member in wheel_names)) {
+            make _ := fail("wheel is missing " ++ text(required_member))
+        }
+    }
+    make lut_count := sum("(name.startswith('noi/assets/luts/') and name.endswith('.cube') for name in wheel_names)")
+    if (lut_count != 150) {
+        make _ := fail("wheel contains " ++ text(lut_count) ++ " LUTs, expected 150")
+    }
+    # py-except zipfile.BadZipFile
+    make _ := fail("Python wheel is not a valid ZIP archive")
+    if (manifest["get"]("counts", {})["get"]("python_tests") != 69) {
+        make _ := fail("manifest python_tests count is not 69")
+    }
+    if (manifest["get"]("verification", {})["get"]("ui_contract") != "32/32 passed") {
+        make _ := fail("manifest UI contract result is not current")
+    }
+    emit json["dumps"]({"ok": true, "version": VERSION, "required_files": len(REQUIRED), "project_files_checksummed": len(recorded), "markdown_links_checked": markdown_links, "python_tests_recorded": manifest["counts"]["python_tests"], "sha256": "all matched"}, 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

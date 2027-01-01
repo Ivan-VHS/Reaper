@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_safe_rerun.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the bounded, manual CI rerun gate.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "scripts")))
+# py-import: from validate_safe_rerun import load_json, validate_policy, validate_run
+make REPOSITORY := "Ivan-VHS/OPlague"
+make POLICY := {"schema": "anatidae.safe-ci-rerun.v1", "repository": REPOSITORY, "max_attempts": 2, "allowed_events": ["push", "pull_request", "schedule", "workflow_dispatch"], "allowed_conclusions": ["failure", "timed_out"], "allowed_workflow_names": ["CI validation", "Automation Roadmap Contract"], "same_repository_only": true}
+make RUN := {"id": 123456, "name": "CI validation", "event": "pull_request", "status": "completed", "conclusion": "failure", "run_attempt": 1, "head_sha": ("a" * 40), "head_branch": "feature/example", "html_url": "https://github.com/" ++ text(REPOSITORY) ++ "/actions/runs/123456", "repository": {"full_name": REPOSITORY}, "head_repository": {"full_name": REPOSITORY}}
+# class SafeRerunPolicyTests(unittest.TestCase)
+craft SafeRerunPolicyTests__test_committed_policy_and_schema_are_valid(self) {
+    make committed := load_json(((ROOT / ".architecture") / "automation-rerun-policy.v1.json"))
+    make schema := load_json(((ROOT / ".architecture") / "automation-rerun-policy.v1.schema.json"))
+    make _ := self["assertEqual"](schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+    make _ := self["assertEqual"](validate_policy(committed), [])
+    make _ := self["assertEqual"](committed["repository"], REPOSITORY)
+}
+
+craft SafeRerunPolicyTests__test_fixture_policy_is_valid(self) {
+    make _ := self["assertEqual"](validate_policy(POLICY), [])
+}
+
+craft SafeRerunPolicyTests__test_valid_same_repository_failed_run_is_eligible(self) {
+    make _ := self["assertEqual"](validate_run(RUN, POLICY), [])
+}
+
+craft SafeRerunPolicyTests__test_fork_pull_request_is_rejected(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['head_repository']['full_name'] = 'contributor/project'
+    vary _tmp_assign := "contributor/project"
+    make _ := self["assertTrue"](any("('fork' in error for error in validate_run(candidate, POLICY))"))
+}
+
+craft SafeRerunPolicyTests__test_wrong_repository_is_rejected(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['repository']['full_name'] = 'other/project'
+    vary _tmp_assign := "other/project"
+    make _ := self["assertTrue"](validate_run(candidate, POLICY))
+}
+
+craft SafeRerunPolicyTests__test_unlisted_workflow_is_rejected(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['name'] = 'Release publication'
+    vary _tmp_assign := "Release publication"
+    make _ := self["assertTrue"](any("('allowlist' in error for error in validate_run(candidate, POLICY))"))
+}
+
+craft SafeRerunPolicyTests__test_success_cancelled_and_action_required_are_rejected(self) {
+    each conclusion in ["success", "cancelled", "action_required"] {
+        # py-with: self.subTest(conclusion=conclusion)
+        make candidate := copy["deepcopy"](RUN)
+        # py-assign: candidate['conclusion'] = conclusion
+        vary _tmp_assign := conclusion
+        make _ := self["assertTrue"](validate_run(candidate, POLICY))
+    }
+}
+
+craft SafeRerunPolicyTests__test_in_progress_run_is_rejected(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['status'] = 'in_progress'
+    vary _tmp_assign := "in_progress"
+    make _ := self["assertTrue"](validate_run(candidate, POLICY))
+}
+
+craft SafeRerunPolicyTests__test_only_one_retry_is_permitted(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['run_attempt'] = 2
+    vary _tmp_assign := 2
+    make _ := self["assertTrue"](any("('retry ceiling' in error for error in validate_run(candidate, POLICY))"))
+}
+
+craft SafeRerunPolicyTests__test_bad_sha_and_run_id_are_rejected(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['head_sha'] = 'not-a-commit'
+    vary _tmp_assign := "not-a-commit"
+    # py-assign: candidate['id'] = -1
+    change _tmp_assign := (-1)
+    make _ := self["assertTrue"](validate_run(candidate, POLICY))
+}
+
+craft SafeRerunPolicyTests__test_unsupported_event_is_rejected(self) {
+    make candidate := copy["deepcopy"](RUN)
+    # py-assign: candidate['event'] = 'workflow_run'
+    vary _tmp_assign := "workflow_run"
+    make _ := self["assertTrue"](validate_run(candidate, POLICY))
+}
+
+craft SafeRerunPolicyTests__test_policy_cannot_expand_retry_ceiling(self) {
+    make candidate := copy["deepcopy"](POLICY)
+    # py-assign: candidate['max_attempts'] = 5
+    vary _tmp_assign := 5
+    make _ := self["assertTrue"](validate_policy(candidate))
+}
+
+craft SafeRerunPolicyTests__test_policy_cannot_allow_cross_repository_runs(self) {
+    make candidate := copy["deepcopy"](POLICY)
+    # py-assign: candidate['same_repository_only'] = False
+    vary _tmp_assign := false
+    make _ := self["assertTrue"](validate_policy(candidate))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

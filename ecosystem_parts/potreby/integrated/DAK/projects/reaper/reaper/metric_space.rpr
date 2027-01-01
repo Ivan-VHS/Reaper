@@ -1,0 +1,318 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/metric_space.py
+# Target language: Reaper (.rpr)
+
+# Bounded numerical helpers for orthogonal and Pythagorean metric models.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from typing import Any
+make MAX_DIMENSION := 4096
+make MAX_MATRIX_DIMENSION := 512
+craft _number(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{name} must be a real number')
+    }
+    make result := float(value)
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise ValueError(f'{name} must be finite')
+    }
+    yield result
+}
+
+craft _finite_result(value, name) {
+    if (not math["isfinite"](value)) {
+        # py-stmt: raise ValueError(f'{name} overflowed')
+    }
+    yield value
+}
+
+craft _finite_sum(values, name) {
+    # py-try
+    make result := math["fsum"](values)
+    # py-except (OverflowError, ValueError)
+    # py-stmt: raise ValueError(f'{name} overflowed') from error
+    yield _finite_result(result, name)
+}
+
+craft _vector(values, name) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError(f'{name} must be a list')
+    }
+    if ((not values) or (len(values) > MAX_DIMENSION)) {
+        # py-stmt: raise ValueError(f'{name} must contain 1..{MAX_DIMENSION} values')
+    }
+    yield "[_number(value, f'{name}[{index}]') for index, value in enumerate(values)]"
+}
+
+craft dot(left, right) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    yield _finite_sum("(x * y for x, y in zip(a, b))", "dot product")
+}
+
+craft vector_norm(values, kind) {
+    make vector := _vector(values)
+    if (kind == "l1") {
+        yield _finite_sum("(abs(value) for value in vector)", "L1 norm")
+    }
+    if (kind in ["linf", "infinity", "max"]) {
+        yield _finite_result(max(map(abs, vector)), "L-infinity norm")
+    }
+    if (kind in ["l2", "euclidean"]) {
+        yield _finite_result(math["hypot"](), "L2 norm")
+    }
+    # py-stmt: raise ValueError("norm kind must be 'l1', 'l2', or 'linf'")
+}
+
+craft euclidean_distance(left, right) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    yield _finite_result(math["hypot"](), "Euclidean distance")
+}
+
+craft is_orthogonal(left, right, tolerance) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    make tol := _number(tolerance, "tolerance")
+    if (not ((0.0 <= tol) and (tol <= 1.0))) {
+        # py-stmt: raise ValueError('tolerance must be between 0 and 1')
+    }
+    # py-assign: scale_a, scale_b = (max(map(abs, a)), max(map(abs, b)))
+    change _tmp_assign := [max(map(abs, a)), max(map(abs, b))]
+    make scale_a := _tmp_assign[0]
+    make scale_b := _tmp_assign[1]
+    if ((scale_a == 0.0) or (scale_b == 0.0)) {
+        yield true
+    }
+    make scaled_a := "[value / scale_a for value in a]"
+    make scaled_b := "[value / scale_b for value in b]"
+    # py-assign: na, nb = (math.hypot(*scaled_a), math.hypot(*scaled_b))
+    change _tmp_assign := [math["hypot"](), math["hypot"]()]
+    make na := _tmp_assign[0]
+    make nb := _tmp_assign[1]
+    make cosine := _finite_sum("(x / na * (y / nb) for x, y in zip(scaled_a, scaled_b))", "normalized dot product")
+    yield (abs(cosine) <= tol)
+}
+
+craft quadratic_form(values, matrix) {
+    make vector := _vector(values)
+    if ((not isinstance(matrix, [list, tuple])) or (len(matrix) != len(vector))) {
+        # py-stmt: raise ValueError('matrix must be square and match the vector dimension')
+    }
+    if (len(vector) > MAX_MATRIX_DIMENSION) {
+        # py-stmt: raise ValueError(f'matrix dimension exceeds {MAX_MATRIX_DIMENSION}')
+    }
+    make rows := "[_vector(row, f'matrix row {index}') for index, row in enumerate(matrix)]"
+    if any("(len(row) != len(vector) for row in rows)") {
+        # py-stmt: raise ValueError('matrix must be square and match the vector dimension')
+    }
+    yield _finite_sum("(vector[i] * rows[i][j] * vector[j] for i in range(len(vector)) for j in range(len(vector)))", "quadratic form")
+}
+
+craft law_of_cosines(side_a, side_b, included_angle) {
+    # py-assign: a, b = (_number(side_a, 'side_a'), _number(side_b, 'side_b'))
+    vary _tmp_assign := [_number(side_a, "side_a"), _number(side_b, "side_b")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    make angle := _number(included_angle, "included_angle")
+    if ((a < 0.0) or (b < 0.0)) {
+        # py-stmt: raise ValueError('side lengths cannot be negative')
+    }
+    yield _finite_result(math["hypot"]((a - (b * math["cos"](angle))), (b * math["sin"](angle))), "law of cosines")
+}
+
+craft de_gua_area(face_a, face_b, face_c) {
+    # py-assign: a, b, c = (_number(face_a, 'face_a'), _number(face_b, 'face_b'), _number(face_c, 'face_c'))
+    vary _tmp_assign := [_number(face_a, "face_a"), _number(face_b, "face_b"), _number(face_c, "face_c")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    make c := _tmp_assign[2]
+    if (min(a, b, c) < 0.0) {
+        # py-stmt: raise ValueError('face areas cannot be negative')
+    }
+    yield _finite_result(math["hypot"](a, b, c), "de Gua area")
+}
+
+craft parseval_energy(coefficients) {
+    make values := _vector(coefficients, "coefficients")
+    yield _finite_sum("(value * value for value in values)", "coefficient energy")
+}
+
+craft unit_circle_residual(angle) {
+    make value := _number(angle, "angle")
+    # py-assign: sine, cosine = (math.sin(value), math.cos(value))
+    vary _tmp_assign := [math["sin"](value), math["cos"](value)]
+    make sine := _tmp_assign[0]
+    make cosine := _tmp_assign[1]
+    yield abs(_finite_sum([(sine * sine), (cosine * cosine), (-1.0)], "unit-circle residual"))
+}
+
+craft spherical_hypotenuse(side_a, side_b) {
+    # py-assign: a, b = (_number(side_a, 'side_a'), _number(side_b, 'side_b'))
+    vary _tmp_assign := [_number(side_a, "side_a"), _number(side_b, "side_b")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if ((not ((0.0 <= a) and (a <= (math["pi"] / 2)))) or (not ((0.0 <= b) and (b <= (math["pi"] / 2))))) {
+        # py-stmt: raise ValueError('spherical right-triangle sides must be in [0, pi/2] radians')
+    }
+    yield math["acos"](max((-1.0), min(1.0, (math["cos"](a) * math["cos"](b)))))
+}
+
+craft hyperbolic_hypotenuse(side_a, side_b) {
+    # py-assign: a, b = (_number(side_a, 'side_a'), _number(side_b, 'side_b'))
+    vary _tmp_assign := [_number(side_a, "side_a"), _number(side_b, "side_b")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if ((a < 0.0) or (b < 0.0)) {
+        # py-stmt: raise ValueError('hyperbolic side lengths cannot be negative')
+    }
+    # py-try
+    yield math["acosh"]((math["cosh"](a) * math["cosh"](b)))
+    # py-except (OverflowError, ValueError)
+    # py-stmt: raise ValueError('hyperbolic result is outside the finite numeric range') from error
+}
+
+craft minkowski_interval(ct, spatial) {
+    make time_component := _number(ct, "ct")
+    make coordinates := _vector(spatial, "spatial coordinates")
+    yield _finite_sum([(time_component * time_component), "(-value * value for value in coordinates)"], "Minkowski interval")
+}
+
+craft combine_uncorrelated_variances(variances) {
+    make values := _vector(variances, "variances")
+    if any("(value < 0.0 for value in values)") {
+        # py-stmt: raise ValueError('variances cannot be negative')
+    }
+    yield _finite_sum(values, "combined variance")
+}
+
+craft reciprocal_altitude(side_a, side_b) {
+    # py-assign: a, b = (_number(side_a, 'side_a'), _number(side_b, 'side_b'))
+    vary _tmp_assign := [_number(side_a, "side_a"), _number(side_b, "side_b")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if ((a <= 0.0) or (b <= 0.0)) {
+        # py-stmt: raise ValueError('right-triangle side lengths must be positive')
+    }
+    # py-assign: smaller, larger = sorted((a, b))
+    change _tmp_assign := sorted([a, b])
+    make smaller := _tmp_assign[0]
+    make larger := _tmp_assign[1]
+    yield _finite_result((smaller / math["hypot"](1.0, (smaller / larger))), "reciprocal altitude")
+}
+
+craft normalize(values) {
+    make vector := _vector(values)
+    make length := math["hypot"]()
+    if (length == 0.0) {
+        # py-stmt: raise ValueError('cannot normalize a zero vector')
+    }
+    yield "[_finite_result(value / length, 'normalized component') for value in vector]"
+}
+
+craft _matching_vectors(left, right) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    yield [a, b]
+}
+
+craft manhattan_distance(left, right) {
+    # py-assign: a, b = _matching_vectors(left, right)
+    vary _tmp_assign := _matching_vectors(left, right)
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield _finite_sum("(abs(x - y) for x, y in zip(a, b))", "Manhattan distance")
+}
+
+craft chebyshev_distance(left, right) {
+    # py-assign: a, b = _matching_vectors(left, right)
+    vary _tmp_assign := _matching_vectors(left, right)
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield _finite_result(max("(abs(x - y) for x, y in zip(a, b))"), "Chebyshev distance")
+}
+
+craft squared_euclidean_distance(left, right) {
+    # py-assign: a, b = _matching_vectors(left, right)
+    vary _tmp_assign := _matching_vectors(left, right)
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield _finite_sum("((x - y) * (x - y) for x, y in zip(a, b))", "squared Euclidean distance")
+}
+
+craft cosine_similarity(left, right) {
+    # py-assign: a, b = _matching_vectors(left, right)
+    vary _tmp_assign := _matching_vectors(left, right)
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    # py-assign: scale_a, scale_b = (max(map(abs, a)), max(map(abs, b)))
+    change _tmp_assign := [max(map(abs, a)), max(map(abs, b))]
+    make scale_a := _tmp_assign[0]
+    make scale_b := _tmp_assign[1]
+    if ((scale_a == 0.0) or (scale_b == 0.0)) {
+        # py-stmt: raise ValueError('cosine similarity is undefined for a zero vector')
+    }
+    make scaled_a := "[value / scale_a for value in a]"
+    make scaled_b := "[value / scale_b for value in b]"
+    # py-assign: norm_a, norm_b = (math.hypot(*scaled_a), math.hypot(*scaled_b))
+    change _tmp_assign := [math["hypot"](), math["hypot"]()]
+    make norm_a := _tmp_assign[0]
+    make norm_b := _tmp_assign[1]
+    make value := _finite_sum("(x / norm_a * (y / norm_b) for x, y in zip(scaled_a, scaled_b))", "cosine similarity")
+    yield max((-1.0), min(1.0, value))
+}
+
+craft angle_between(left, right) {
+    yield math["acos"](cosine_similarity(left, right))
+}
+
+craft project(vector, onto) {
+    # py-assign: values, basis = _matching_vectors(vector, onto)
+    vary _tmp_assign := _matching_vectors(vector, onto)
+    make values := _tmp_assign[0]
+    make basis := _tmp_assign[1]
+    make scale := max(map(abs, basis))
+    if (scale == 0.0) {
+        # py-stmt: raise ValueError('cannot project onto a zero vector')
+    }
+    make scaled_basis := "[value / scale for value in basis]"
+    make denominator := _finite_sum("(value * value for value in scaled_basis)", "projection denominator")
+    make numerator := _finite_sum("(value * component for value, component in zip(values, scaled_basis))", "projection numerator")
+    make factor := (numerator / denominator)
+    yield "[_finite_result(factor * component, 'projection component') for component in scaled_basis]"
+}
+
+craft centroid(vectors) {
+    if ((not isinstance(vectors, [list, tuple])) or (not vectors)) {
+        # py-stmt: raise ValueError('centroid expects a non-empty list of vectors')
+    }
+    if (len(vectors) > MAX_DIMENSION) {
+        # py-stmt: raise ValueError(f'centroid accepts at most {MAX_DIMENSION} vectors')
+    }
+    make rows := "[_vector(row, f'vector {index}') for index, row in enumerate(vectors)]"
+    make dimension := len(rows[0])
+    if any("(len(row) != dimension for row in rows)") {
+        # py-stmt: raise ValueError('all vectors must have the same dimension')
+    }
+    make count := len(rows)
+    yield "[_finite_result(_finite_sum((row[column] for row in rows), 'centroid sum') / count, 'centroid component') for column in range(dimension)]"
+}

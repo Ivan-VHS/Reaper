@@ -1,0 +1,212 @@
+# DIND Reaper project: Ging Freecss vs Madara Uchiha
+# 120 seconds / 24 fps / 16:9 / native 8K request.
+# DIND owns the picture timeline and job graph. VentuSample owns all audio DSP.
+# This source creates a validated plan only; a qualified 8K video host must execute it.
+# No credentials, remote assets or paid provider calls are embedded here.
+
+import "../src/dind_main.rpr" as dind
+
+make request := {
+    "schema": "dind.video_request.v1",
+    "project_id": "ging-freecss-vs-madara",
+    "request_id": "battle-120s-8k-v1",
+    "prompt": "Create a coherent 120-second theatrical Japanese anime action sequence: adult Ging Freecss from Hunter x Hunter (Ging, never Gon) versus Madara Uchiha from Naruto. Preserve recognizable canonical character identities and one consistent costume design throughout. Premium feature-film 2D/3D hybrid animation: expressive hand-drawn character silhouettes, clean precise linework, refined cel shading, physically believable environmental lighting, layered painted backgrounds, fluid key poses, controlled motion blur and cinematic camera choreography. The action must read clearly, with grounded stances, plausible joint articulation, correct hands and feet, consistent anatomy, real weight transfer and impact follow-through. A ruined mountain basin under a storm-dark sky becomes the arena; dust, broken stone, wind and energy effects react consistently to each strike. Ging is an adult athletic hunter with short dark hair, subtle stubble, his recognizable green cap and green/blue outerwear. Madara is an adult powerful shinobi with long black hair, red segmented armor, dark underlayers and recognizable red Sharingan eyes. Ging's Nen aura is restrained and precise; Madara's chakra is deep crimson and violet. Keep the screen direction, scale, lighting logic, character proportions and color language consistent across all twelve shots. Final image is a tense unresolved face-off.",
+    "negative_prompt": "Gon Freecss, child Ging, teenage Ging, child proportions, character substitution, face drift, costume drift, duplicate characters, extra arms, extra legs, extra fingers, missing fingers, fused hands, malformed feet, broken wrists, dislocated joints, impossible spine, unstable center of gravity, rubber limbs, duplicated weapons, merged bodies, inconsistent eye color, inconsistent hair length, incorrect armor, random outfit changes, temporal flicker, frame warping, identity drift, uncontrolled camera shake, unreadable action, excessive smear, muddy linework, photorealistic live-action humans, plastic skin, overexposure, crushed shadows, chromatic noise, text, captions, logos, watermarks, compression artifacts.",
+    "mode": "text_to_video",
+    "style_id": "anime_action",
+    "provider_id": "auto",
+    "model_id": "auto",
+    "width": 7680,
+    "height": 4320,
+    "fps": 24,
+    "fps_num": 24,
+    "fps_den": 1,
+    "duration_frames": 2880,
+    "seed": 20261225,
+    "auto_storyboard": false,
+    "shot_plan": [
+        {
+            "shot_id": "sh001-establishing",
+            "synopsis": "The ruined arena and both opponents are revealed.",
+            "start_frame": 0,
+            "end_frame": 240,
+            "prompt": "Ultra-wide 16:9 establishing shot of a vast shattered mountain basin beneath layered storm clouds. Ging Freecss stands on the left ridge, Madara Uchiha on the right, separated by a cracked stone field. Wind pulls at clothing and hair; ash and dust travel in one consistent direction. Slow crane descent into a symmetrical confrontation composition, readable silhouettes, restrained energy, no attack yet.",
+            "seed": 20261225,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "24mm-equivalent wide master, slow crane descent, locked screen direction: Ging left, Madara right.",
+            "motion_prompt": "Subtle breathing, cloth and hair in wind, drifting dust, stable footing.",
+            "identity_lock": "Ging: adult, green cap, short dark hair, subtle stubble, green/blue jacket. Madara: long black hair, red segmented armor, dark underlayer, red Sharingan."
+        },
+        {
+            "shot_id": "sh002-first-move",
+            "synopsis": "Madara initiates the first close-range exchange.",
+            "start_frame": 240,
+            "end_frame": 480,
+            "prompt": "Madara crosses the distance with a controlled high-speed dash and a disciplined three-beat taijutsu combination. Ging pivots off his rear foot and evades with compact, economical movement. Show full-body mechanics and clean contact spacing; the last strike cuts through dust where Ging was standing. One continuous lateral tracking shot, no teleporting between poses.",
+            "seed": 20261226,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "35mm-equivalent lateral tracking medium-wide, maintain left-to-right action readability.",
+            "motion_prompt": "Grounded acceleration, hip and shoulder rotation, correct elbow and knee flexion, cloth inertia.",
+            "identity_lock": "Keep both canonical faces, body proportions and costumes unchanged from sh001."
+        },
+        {
+            "shot_id": "sh003-ging-read",
+            "synopsis": "Ging reads the attack and answers with a precise counter.",
+            "start_frame": 480,
+            "end_frame": 720,
+            "prompt": "Close-up of Ging's focused eyes beneath his recognizable green cap, then a clean match-cut to a medium shot as he reads Madara's next movement and redirects the wrist line with a compact counter. Ging stays adult and unmistakably Ging, never Gon. The counter sends a controlled pressure ripple through loose dust and small stones.",
+            "seed": 20261227,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "58mm portrait close-up with subtle Helios-44-2 character, then controlled 50mm medium follow-through.",
+            "motion_prompt": "Small eye movement, natural head turn, precise wrist redirection, balanced stance and believable recoil.",
+            "identity_lock": "Ging facial proportions, stubble, green cap and green/blue outerwear remain fixed."
+        },
+        {
+            "shot_id": "sh004-madara-counter",
+            "synopsis": "Madara adapts and raises the pressure.",
+            "start_frame": 720,
+            "end_frame": 960,
+            "prompt": "Madara regains the center line and counters with a fast but readable close-range sequence. His long hair and red segmented armor follow the motion with believable inertia. Ging blocks one strike, slips the next and is driven backward across fractured stone. Emphasize foot contact, weight transfer, shoulder rotation and the armor's rigid segmented construction.",
+            "seed": 20261228,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "Low 35mm three-quarter angle, short tracking move, preserve spatial geography.",
+            "motion_prompt": "Precise martial choreography, correct impact timing, grounded steps, no elastic limb deformation.",
+            "identity_lock": "Madara's long black hair, red armor and red eyes remain consistent; Ging's cap and jacket remain unchanged."
+        },
+        {
+            "shot_id": "sh005-nen-technique",
+            "synopsis": "Ging uses a refined Nen counter-technique.",
+            "start_frame": 960,
+            "end_frame": 1200,
+            "prompt": "Ging plants his lead foot, stabilizes his center of gravity and channels a compact luminous Nen technique around his forearm and fist. He releases one precise counterwave that redirects the incoming force rather than creating an uncontrolled explosion. Fine particles bend around the wavefront; Madara braces and slides back through stone dust.",
+            "seed": 20261229,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "50mm medium shot into a 28mm impact reveal, one motivated push-in.",
+            "motion_prompt": "Clear anticipation, controlled shoulder and hip engagement, arm extension, recoil and stable recovery.",
+            "identity_lock": "Ging remains adult with the same face and cap; Nen effect is pale teal-white, distinct from Madara's chakra."
+        },
+        {
+            "shot_id": "sh006-sharingan",
+            "synopsis": "Madara activates the Sharingan and changes the tempo.",
+            "start_frame": 1200,
+            "end_frame": 1440,
+            "prompt": "Extreme close-up of Madara's recognizable red Sharingan eye, followed by a rapid but readable camera pullback as he anticipates Ging's next feint. The ground fractures in a controlled radial pattern beneath Madara's stance. Red eye reflections and crimson-violet chakra accents illuminate the armor without changing its design.",
+            "seed": 20261230,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "85mm-equivalent macro portrait detail, snap pullback to 35mm medium-wide with stable horizon.",
+            "motion_prompt": "Minimal eye and head motion followed by one precise stance adjustment and a ground shock response.",
+            "identity_lock": "Madara's face, long hair, red armor and Sharingan pattern remain canonical and stable."
+        },
+        {
+            "shot_id": "sh007-susanoo",
+            "synopsis": "Madara manifests the Susanoo.",
+            "start_frame": 1440,
+            "end_frame": 1680,
+            "prompt": "A colossal translucent crimson-violet Susanoo takes shape behind Madara in layered stages: rib structure, torso silhouette, armored shoulders and spectral presence. Keep the form coherent and proportionate, with clear separation from Madara's body. Wind and debris respond to the energy pressure. Ging is held in the foreground, small but sharply readable.",
+            "seed": 20261231,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "28mm low-angle reveal, slow tilt upward, maintain the scale relationship between Madara and Susanoo.",
+            "motion_prompt": "Energy layers assemble in ordered stages, cloth and dust react to the pressure wave, no morphing anatomy.",
+            "identity_lock": "Madara remains visible at the center of the Susanoo; Ging stays in the foreground with unchanged design."
+        },
+        {
+            "shot_id": "sh008-ging-mobility",
+            "synopsis": "Ging evades the giant chakra strike with precision.",
+            "start_frame": 1680,
+            "end_frame": 1920,
+            "prompt": "The Susanoo sweeps a massive chakra strike across the basin. Ging uses agile, deliberate footwork and a controlled leap between broken stone pillars, narrowly clearing the attack. His Nen aura briefly outlines the movement path. Show a physically plausible takeoff, flight arc and landing preparation; maintain clean separation between limbs and body.",
+            "seed": 20261232,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "35mm tracking shot following Ging, then wide reveal of the passing chakra arc.",
+            "motion_prompt": "Readable takeoff, realistic arc and gravity, correct joint bends, hair and jacket trailing naturally.",
+            "identity_lock": "Ging's face, green cap and outerwear remain unchanged; Nen remains pale teal-white."
+        },
+        {
+            "shot_id": "sh009-aerial-clash",
+            "synopsis": "Nen and chakra collide above the arena.",
+            "start_frame": 1920,
+            "end_frame": 2160,
+            "prompt": "Ging and Madara meet in a fast aerial exchange above the ruined basin. Pale teal-white Nen intersects crimson-violet chakra in a bright, sharply defined collision. Alternate one wide spatial read with close inserts of fists, forearms and focused faces. Every impact has a readable anticipation, contact and follow-through phase; no limb fusion or random body rotation.",
+            "seed": 20261233,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "28mm aerial wide, 50mm impact inserts, keep motion direction continuous across cuts.",
+            "motion_prompt": "Controlled mid-air body rotation, believable inertia, separated silhouettes, clear strike vectors.",
+            "identity_lock": "Ging and Madara retain the same face, proportions, costumes and energy colors."
+        },
+        {
+            "shot_id": "sh010-arena-collapse",
+            "synopsis": "The battlefield reacts to the accumulated force.",
+            "start_frame": 2160,
+            "end_frame": 2400,
+            "prompt": "The collision wave tears through the basin. Stone terraces crack and collapse in layered depth, dust rolls along the ground, and fragments travel on coherent ballistic paths. Both fighters reappear through the debris cloud at safe visual separation, still facing one another. Keep the destruction readable and physically motivated rather than filling the frame with random particles.",
+            "seed": 20261234,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "24mm panoramic wide with a slow retreat, hold the horizon and preserve screen direction.",
+            "motion_prompt": "Gravity-driven debris, dust momentum, realistic scale, no duplicate or floating terrain pieces.",
+            "identity_lock": "Both characters keep canonical silhouettes and costumes through the dust and lighting change."
+        },
+        {
+            "shot_id": "sh011-final-exchange",
+            "synopsis": "The final high-speed exchange reaches its peak.",
+            "start_frame": 2400,
+            "end_frame": 2640,
+            "prompt": "Both combatants launch one final decisive exchange. Ging advances with a compact Nen-assisted strike; Madara counters with a focused chakra guard. Use short controlled speed ramps and two-frame graphic accents only where readable, then return to a clean 24fps action pose. The final collision creates a circular pressure front that fills the frame with pale teal, crimson and violet light.",
+            "seed": 20261235,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "Alternating 35mm tracking and 58mm close details, culminate in a centered wide impact composition.",
+            "motion_prompt": "Strong anticipation, exact contact, brief follow-through, anatomically plausible recoil and stable landing.",
+            "identity_lock": "No face swaps, no body or costume changes; preserve Ging's and Madara's distinct energy signatures."
+        },
+        {
+            "shot_id": "sh012-aftermath",
+            "synopsis": "The dust settles on an unresolved final face-off.",
+            "start_frame": 2640,
+            "end_frame": 2880,
+            "prompt": "The pressure front fades. Dust and small stones settle across the broken basin. Ging stands at frame left, breathing steadily, jacket and hair moving in the remaining wind. Madara stands at frame right, long hair and red armor intact, Sharingan still visible. Slow dolly inward to a balanced two-shot, then hold the final eye-line without declaring a winner. End on a clean cinematic fade to black.",
+            "seed": 20261236,
+            "continuity_id": "ging-madara-arena-v1",
+            "camera_prompt": "50mm balanced two-shot, slow dolly-in, subtle Helios-style background bokeh, gentle fade.",
+            "motion_prompt": "Natural recovery breathing, grounded posture, settling debris, restrained final movement.",
+            "identity_lock": "Both canonical character designs remain fixed through the final frame."
+        }
+    ],
+    "references": [],
+    "camera_prompt": "Maintain cinematic spatial continuity: wide establishing coverage, medium action tracking and selective portrait close-ups. Preserve screen direction, horizon, lens motivation and readable action. Use restrained Helios-44-2 optical character on selected portrait shots only.",
+    "lens_profile": "helios_44_2",
+    "lighting_prompt": "Storm-diffused cool key light, soft volumetric shafts, precise rim light, physically coherent shadows, controlled crimson-violet chakra emission and pale teal-white Nen emission.",
+    "motion_prompt": "Feature-film action choreography with clear anticipation, contact and follow-through; physically plausible anatomy, weight transfer, gravity, cloth and hair inertia; stable identity and temporal continuity.",
+    "color_prompt": "Cool indigo and slate shadows, restrained green-teal accents on Ging, deep crimson and violet around Madara, natural skin tones, controlled highlights and no clipped whites.",
+    "mood": "epic, tactical, dangerous, escalating, unresolved",
+    "audio_mode": "none",
+    "consistency_check": true,
+    "repair_flicker": true,
+    "upscale": false,
+    "captions": false,
+    "output_format": "mp4",
+    "output_path": "deliveries/ging-vs-madara/ging_vs_madara_120s_8k_picture_master.mp4",
+    "max_retries": 2
+}
+
+make validation := dind["validate_video_request"](request)
+assert(validation[0], "Ging vs Madara 120s request must pass the DIND video contract")
+
+make compiled := dind["compile_prompt_to_video"](request)
+assert(compiled[0], "DIND must compile the twelve-shot battle request")
+
+make plan := compiled[2]
+make dispatch := dind["make_dispatch_manifest"](plan)
+
+assert(plan["schema"] == "dind.generation_plan.v1", "DIND generation plan schema must be preserved")
+assert(plan["plan_is_not_execution"] == true, "A plan must never be described as a completed render")
+assert(len(plan["generation_job_ids"]) == 12, "The battle must compile to twelve ordered shot jobs")
+assert(plan["job_count"] >= 18, "The plan must include preflight, shot generation, assembly, consistency, master and QC work")
+
+emit "DIND project: Ging Freecss vs Madara Uchiha"
+emit "Duration: 120 seconds / 2880 frames / 24 fps"
+emit "Frame: 7680 x 4320 / 16:9 / native 8K request"
+emit "Shots: " ++ text(len(plan["generation_job_ids"]))
+emit "Planned jobs: " ++ text(plan["job_count"])
+emit "Dispatch schema: " ++ dispatch["schema"]
+emit "State: PLAN_READY_HOST_ADAPTER_REQUIRED"
+emit "Audio: deliberately external; VentuSample owns score, foley and sound design."
+emit "No provider was called and no media completion is claimed."

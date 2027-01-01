@@ -1,0 +1,41 @@
+# DAK Sovereign System Layer v1 — Reaper policy contract tests.
+# These assertions verify the policy/catalogue only; no hardware effect is invoked.
+
+import "../../kernel/sovereign_system_layer.rpr" as sovereign
+
+make records := sovereign["system_layer_catalog"]()
+make audit := sovereign["validate_system_layer_catalog"]()
+
+assert(size(records) == 22, "all 22 domains are represented in one layer")
+assert(audit["status"] == true, "catalogue IDs, owners and dependency references are valid")
+assert(audit["unique_ids"] == 22, "every layer ID is unique")
+
+make bootstrap := sovereign["find_system_layer"](2)
+assert(bootstrap[1] == "bootstrap", "firmware-to-kernel entry keeps a stable identity")
+assert(bootstrap[4] == [1], "bootstrap depends on the firmware handoff contract")
+
+make storage := sovereign["find_system_layer"](7)
+assert(storage[5] == "DAK Storage", "VFS ownership is explicit")
+assert(sovereign["admit_request"]([7, 1, ["filesystem.mount", "block.io"]])[0] == "POLICY_ADMITTED_ONLY",
+       "VFS request passes policy with its declared rights")
+assert(sovereign["admit_request"]([7, 1, ["filesystem.mount"]])[1] == "capability-not-granted",
+       "missing storage authority is denied")
+
+assert(sovereign["admit_request"]([21, 1, ["secure.verify"]])[0] == "DENY",
+       "Secure Boot cannot be promoted by a request while implementation is specified")
+assert(sovereign["admit_request"]([11, 2, ["network.access"]])[0] == "DENY",
+       "network admission is denied while its service-supervisor dependency is unready")
+assert(sovereign["admit_request"]([99, 0, []])[1] == "unknown-layer",
+       "unknown system layer is denied")
+
+make destructive := sovereign["destructive_operation_contract"]()
+assert(destructive["whole_disk_format"] == false, "whole-disk format is never a default operation")
+assert(destructive["automatic_filesystem_shrink"] == false, "installer never silently shrinks filesystems")
+assert(destructive["backup"] == "separate-device-required", "storage recovery requires a separate backup device")
+assert(destructive["audio_owner"] == "VentuSample", "audio and DSP remain outside the OS system layer")
+
+make surface := sovereign["existing_policy_surface"]()
+assert(size(surface) == 7, "the unified layer reuses existing Reaper policy owners")
+assert(sovereign["execution_boundary"]() != "", "native privilege boundary is explicit")
+
+emit "DAK_SOVEREIGN_SYSTEM_LAYER_REAPER_V1:PASS"

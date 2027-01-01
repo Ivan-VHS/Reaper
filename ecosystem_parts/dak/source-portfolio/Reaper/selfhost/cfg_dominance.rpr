@@ -1,0 +1,188 @@
+# Reaper-native, deterministic CFG dominator analysis.
+# Input block record: [block_id, successor_block_ids].
+# Report: [CFG_DOMINANCE_V1, entry_id, block_ids, dominator_sets].
+# No host effects or ambient state are used. The graph is bounded to 256 blocks.
+
+export craft cfg_dom_id_valid(value) {
+    yield kind(value) == "number" and value >= 0 and value <= 4294967295 and value % 1 == 0
+}
+
+export craft cfg_dom_find_id(values, requested) {
+    vary index := 0
+    each value in values {
+        when value == requested { yield [true, index] }
+        change index := index + 1
+    }
+    yield [false, -1]
+}
+
+export craft cfg_dom_find_block(blocks, requested) {
+    vary index := 0
+    each block in blocks {
+        when block[0] == requested { yield [true, index, block] }
+        change index := index + 1
+    }
+    yield [false, -1, []]
+}
+
+export craft cfg_dom_sets_equal(left, right) {
+    when kind(left) != "list" or kind(right) != "list" or size(left) != size(right) {
+        yield false
+    }
+    vary row_index := 0
+    each left_row in left {
+        make right_row := right[row_index]
+        when kind(left_row) != "list" or kind(right_row) != "list" or size(left_row) != size(right_row) {
+            yield false
+        }
+        vary value_index := 0
+        each left_value in left_row {
+            when left_value != right_row[value_index] { yield false }
+            change value_index := value_index + 1
+        }
+        change row_index := row_index + 1
+    }
+    yield true
+}
+
+export craft cfg_dom_intersection(left, right) {
+    vary result := []
+    each value in left {
+        when cfg_dom_find_id(right, value)[0] {
+            change result := push(result, value)
+        }
+    }
+    yield result
+}
+
+export craft cfg_dominators_compute(blocks, entry_id) {
+    when kind(blocks) != "list" or size(blocks) == 0 or size(blocks) > 256 {
+        yield [false, "RPR-CFG-DOM-0001", "CFG must contain between 1 and 256 blocks"]
+    }
+    when not cfg_dom_id_valid(entry_id) {
+        yield [false, "RPR-CFG-DOM-0001", "entry block ID must be a non-negative integer"]
+    }
+
+    vary block_ids := []
+    each block in blocks {
+        when kind(block) != "list" or size(block) != 2 or
+             not cfg_dom_id_valid(block[0]) or kind(block[1]) != "list" {
+            yield [false, "RPR-CFG-DOM-0001", "block record must contain an integer ID and successor list"]
+        }
+        when cfg_dom_find_id(block_ids, block[0])[0] {
+            yield [false, "RPR-CFG-DOM-0002", "block IDs must be unique"]
+        }
+        change block_ids := push(block_ids, block[0])
+    }
+
+    make entry := cfg_dom_find_id(block_ids, entry_id)
+    when not entry[0] {
+        yield [false, "RPR-CFG-DOM-0005", "entry block does not exist"]
+    }
+
+    each block in blocks {
+        vary seen_successors := []
+        each successor in block[1] {
+            when not cfg_dom_id_valid(successor) or not cfg_dom_find_id(block_ids, successor)[0] {
+                yield [false, "RPR-CFG-DOM-0003", "CFG successor references an unknown block"]
+            }
+            when cfg_dom_find_id(seen_successors, successor)[0] {
+                yield [false, "RPR-CFG-DOM-0003", "duplicate CFG successor is not canonical"]
+            }
+            change seen_successors := push(seen_successors, successor)
+        }
+    }
+
+    vary reachable := [entry_id]
+    vary pending := [entry_id]
+    vary cursor := 0
+    loop while cursor < size(pending) {
+        make current_id := pending[cursor]
+        make current := cfg_dom_find_block(blocks, current_id)
+        when not current[0] {
+            yield [false, "RPR-CFG-DOM-0003", "reachable queue references an unknown block"]
+        }
+        each successor in current[2][1] {
+            when not cfg_dom_find_id(reachable, successor)[0] {
+                change reachable := push(reachable, successor)
+                change pending := push(pending, successor)
+            }
+        }
+        change cursor := cursor + 1
+    }
+
+    when size(reachable) != size(block_ids) {
+        yield [false, "RPR-CFG-DOM-0004", "all CFG blocks must be reachable from entry"]
+    }
+
+    vary dominator_sets := []
+    each block_id in block_ids {
+        when block_id == entry_id {
+            change dominator_sets := push(dominator_sets, [entry_id])
+        } otherwise {
+            change dominator_sets := push(dominator_sets, block_ids)
+        }
+    }
+
+    vary changed := true
+    vary rounds := 0
+    make round_limit := size(block_ids) * size(block_ids) + 1
+    loop while changed {
+        change rounds := rounds + 1
+        when rounds > round_limit {
+            yield [false, "RPR-CFG-DOM-0006", "dominator analysis exceeded its convergence bound"]
+        }
+
+        vary next_sets := []
+        each block_id in block_ids {
+            when block_id == entry_id {
+                change next_sets := push(next_sets, [entry_id])
+            } otherwise {
+                vary predecessors := []
+                each candidate in blocks {
+                    when cfg_dom_find_id(candidate[1], block_id)[0] {
+                        change predecessors := push(predecessors, candidate[0])
+                    }
+                }
+                when size(predecessors) == 0 {
+                    yield [false, "RPR-CFG-DOM-0006", "reachable non-entry block has no predecessor"]
+                }
+
+                make candidates := block_ids
+                each predecessor_id in predecessors {
+                    make predecessor_slot := cfg_dom_find_id(block_ids, predecessor_id)
+                    when not predecessor_slot[0] {
+                        yield [false, "RPR-CFG-DOM-0006", "predecessor identity is missing"]
+                    }
+                    change candidates := cfg_dom_intersection(
+                        candidates,
+                        dominator_sets[predecessor_slot[1]]
+                    )
+                }
+                when not cfg_dom_find_id(candidates, block_id)[0] {
+                    change candidates := push(candidates, block_id)
+                }
+                change next_sets := push(next_sets, candidates)
+            }
+        }
+
+        change changed := not cfg_dom_sets_equal(next_sets, dominator_sets)
+        change dominator_sets := next_sets
+    }
+
+    yield [true, ["CFG_DOMINANCE_V1", entry_id, block_ids, dominator_sets]]
+}
+
+export craft cfg_dominates(report, dominator_id, use_block_id) {
+    when kind(report) != "list" or size(report) != 4 or report[0] != "CFG_DOMINANCE_V1" {
+        yield false
+    }
+    when kind(report[2]) != "list" or kind(report[3]) != "list" or
+         size(report[2]) != size(report[3]) {
+        yield false
+    }
+    make use_slot := cfg_dom_find_id(report[2], use_block_id)
+    when not use_slot[0] { yield false }
+    when kind(report[3][use_slot[1]]) != "list" { yield false }
+    yield cfg_dom_find_id(report[3][use_slot[1]], dominator_id)[0]
+}

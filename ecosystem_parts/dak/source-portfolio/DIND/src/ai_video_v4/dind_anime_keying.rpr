@@ -1,0 +1,45 @@
+# Anime production pass descriptors for external render providers.
+# These are executable Reaper plans, not a pixel keyer or a claim of rendered frames.
+import "dind_styles.rpr" as styles
+import "dind_anatomy.rpr" as anatomy
+
+export craft build_genga_pass_request(shot) {
+    yield {
+        "pass_id": "anime.genga.v1",
+        "shot_id": shot["id"],
+        "keyframe_policy": "pose_to_pose_with_clear_silhouette",
+        "character_model_lock": shot["character_lock"],
+        "style_profile": styles["style_prompt"]("anime"),
+        "anatomy_constraints": anatomy["anatomy_prompt_constraints"]()
+    }
+}
+
+export craft build_clean_line_pass_request(shot) {
+    yield {
+        "pass_id": "anime.clean_line.v1",
+        "shot_id": shot["id"],
+        "line_policy": "stable_weight_continuous_contours",
+        "reject": ["line_boiling", "contour_breaks", "duplicate_edges", "temporal_line_flicker"]
+    }
+}
+
+export craft build_cel_shading_pass_request(shot) {
+    yield {
+        "pass_id": "anime.cel_shading.v1",
+        "shot_id": shot["id"],
+        "shadow_design": "consistent_key_light_driven_cel_shadows",
+        "highlight_policy": "controlled_rim_and_specular_accents",
+        "palette_lock": true,
+        "preserve_line_art": true
+    }
+}
+
+export craft build_anime_keying_plan(shot) {
+    yield {
+        "schema": "dind.anime_keying_plan.v1",
+        "genga": build_genga_pass_request(shot),
+        "clean_line": build_clean_line_pass_request(shot),
+        "cel_shading": build_cel_shading_pass_request(shot),
+        "execution_status": "RENDER_PROVIDER_REQUIRED"
+    }
+}

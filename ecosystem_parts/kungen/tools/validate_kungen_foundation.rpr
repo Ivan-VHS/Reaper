@@ -1,0 +1,134 @@
+# Converted from Python: tools/validate_kungen_foundation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG_PATH := ((ROOT / "data") / "technique-catalog.json")
+make MAP_PATH := (((ROOT / "data") / "karate") / "kungen-foundation-curriculum.v1.json")
+make DOC_PATH := (((ROOT / "docs") / "method") / "kungen-movement-atlas.md")
+make HUMAN_POLICY_PATH := (((ROOT / "docs") / "safety") / "human-capability-constitution.md")
+craft fail(message) {
+    # py-stmt: raise SystemExit(f'KUNGEN foundation validation failed: {message}')
+}
+
+craft load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read " ++ text(path["relative_to"](ROOT)) ++ ": " ++ text(error))
+}
+
+craft main() {
+    make catalog := load_json(CATALOG_PATH)
+    make curriculum := load_json(MAP_PATH)
+    if (catalog["get"]("system") != "Kungen") {
+        make _ := fail("technique catalogue belongs to an unexpected system")
+    }
+    if (curriculum["get"]("schema") != "kungen.foundation-curriculum.v1") {
+        make _ := fail("unexpected foundation curriculum schema")
+    }
+    make items := catalog["get"]("items")
+    if ((not isinstance(items, list)) or (not items)) {
+        make _ := fail("technique catalogue has no items")
+    }
+    make ids := "[item.get('id') for item in items]"
+    if any("(not isinstance(value, str) or not value for value in ids)") {
+        make _ := fail("every technique record must have a non-empty ID")
+    }
+    if (len(ids) != len(set(ids))) {
+        make _ := fail("duplicate technique IDs")
+    }
+    make categories := "{item.get('category') for item in items}"
+    make terms := "[item.get('term') for item in items if item.get('term')]"
+    if (len(terms) != len(set(terms))) {
+        make _ := fail("duplicate non-empty technique terms")
+    }
+    make item_by_id := "{item['id']: item for item in items}"
+    make profiles := curriculum["get"]("profiles")
+    if ((not isinstance(profiles, list)) or (len(profiles) != 3)) {
+        make _ := fail("exactly three pedagogical profiles are required")
+    }
+    make profile_ids := set()
+    each profile in profiles {
+        make profile_id := profile["get"]("id")
+        if ((not profile_id) or (profile_id in profile_ids)) {
+            make _ := fail("missing or duplicate profile ID: " ++ text(profile_id))
+        }
+        make _ := profile_ids["add"](profile_id)
+        each technique_id in profile["get"]("technique_ids", []) {
+            if (not (technique_id in item_by_id)) {
+                make _ := fail("profile " ++ text(profile_id) ++ " references missing technique " ++ text(technique_id))
+            }
+        }
+    }
+    each group in curriculum["get"]("foundation_groups", []) {
+        each category in group["get"]("catalogue_categories", []) {
+            if (not (category in categories)) {
+                make _ := fail("group " ++ text(group["get"]("id")) ++ " references missing category " ++ text(category))
+            }
+        }
+        each technique_id in group["get"]("primary_ids", []) {
+            if (not (technique_id in item_by_id)) {
+                make _ := fail("group " ++ text(group["get"]("id")) ++ " references missing technique " ++ text(technique_id))
+            }
+        }
+    }
+    each stage in curriculum["get"]("stages", []) {
+        each technique_id in stage["get"]("technique_ids", []) {
+            if (not (technique_id in item_by_id)) {
+                make _ := fail("stage " ++ text(stage["get"]("id")) ++ " references missing technique " ++ text(technique_id))
+            }
+        }
+        each relative_path in stage["get"]("required_reading", []) {
+            if (not (ROOT / relative_path)["is_file"]()) {
+                make _ := fail("stage " ++ text(stage["get"]("id")) ++ " references missing reading " ++ text(relative_path))
+            }
+        }
+    }
+    if ((not DOC_PATH["is_file"]()) or (not HUMAN_POLICY_PATH["is_file"]())) {
+        make _ := fail("movement atlas or human capability constitution is missing")
+    }
+    each relative_path in curriculum["get"]("illustration_assets", []) {
+        if (not (ROOT / relative_path)["is_file"]()) {
+            make _ := fail("missing illustration asset " ++ text(relative_path))
+        }
+    }
+    make markdown := DOC_PATH["read_text"]("utf-8")
+    each relative_path in re["findall"]("!\\[[^\\]]*\\]\\(([^)]+)\\)", markdown) {
+        if relative_path["startswith"](["https://", "http://", "data:"]) {
+            continue
+        }
+        make target := (DOC_PATH["parent"] / relative_path["split"]("#", 1)[0])["resolve"]()
+        if (not target["is_file"]()) {
+            make _ := fail("movement atlas references missing image " ++ text(relative_path))
+        }
+    }
+    make svg_paths := [((((ROOT / "docs") / "assets") / "illustrations") / "kungen-dachi-foundation.svg"), ((((ROOT / "docs") / "assets") / "editorial") / "kungen-three-movement-profiles.svg")]
+    each svg_path in svg_paths {
+        # py-try
+        make root := ET["parse"](svg_path)["getroot"]()
+        # py-except (OSError, ET.ParseError)
+        make _ := fail("invalid SVG " ++ text(svg_path["relative_to"](ROOT)) ++ ": " ++ text(error))
+        if (not root["attrib"]["get"]("viewBox")) {
+            make _ := fail("SVG has no viewBox: " ++ text(svg_path["relative_to"](ROOT)))
+        }
+        make tags := "{node.tag.rsplit('}', 1)[-1] for node in root.iter()}"
+        if ((not ("title" in tags)) or (not ("desc" in tags))) {
+            make _ := fail("SVG needs title and desc: " ++ text(svg_path["relative_to"](ROOT)))
+        }
+    }
+    if (curriculum["get"]("human_capability_policy") != "docs/safety/human-capability-constitution.md") {
+        make _ := fail("human capability policy reference is not canonical")
+    }
+    emit "KUNGEN foundation atlas: OK | " ++ text(len(items)) ++ " catalogue entries | " ++ text(len(profiles)) ++ " profiles | " ++ text(len(curriculum["get"]("stages", []))) ++ " stages"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

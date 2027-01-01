@@ -1,0 +1,76 @@
+# DIND production vision — Reaper-native product document.
+# PRODUCT POSITIONING
+# DIND is a frame-first creative production system, not a generic dashboard.
+# The interface keeps the current shot visible and places tools around the work.
+#
+# CREATIVE DOMAINS
+# 1. Story development: brief, storyboard, sequence, shot and continuity notes.
+# 2. Animation: drawing exposure, holds, onion skin, keys, rigs and cameras.
+# 3. Editing: multi-lane frame timeline with media, image, animation and audio.
+# 4. Generation: text/image/video/reference-guided shot creation via providers.
+# 5. Compositing: layers, node graph, masks, mattes and color transforms.
+# 6. Finishing: preview/master profiles, QC, render queue and delivery package.
+#
+# VISUAL PRODUCT LANGUAGE
+# CINEMATIC NOIR / Editorial Noir.
+# Large quiet viewer, anchored timeline, compact inspector, minimal chrome.
+# The black/white/yellow family remains consistent with Duck / Mora.
+# Yellow is a semantic signal. Never paint large decorative areas yellow.
+# Use Inter Display for hierarchy and IBM Plex Mono for technical readouts.
+# Prefer 4px spacing units, 1px separators, restrained corner radii and
+# micro-motion for feedback. Respect user reduced-motion settings.
+#
+# INFORMATION ARCHITECTURE
+# Overview / Edit / Animate / Generate / Composite / Deliver.
+# Tool navigation is stable; workspace changes panel composition, not app identity.
+# Inspector follows current selection. Timeline keeps frame/time coordinates.
+# Viewer exposes fit, 100%, safe areas, onion skin, difference and alpha checks.
+#
+# INTERACTION PRINCIPLES
+# - Keyboard-first operations with visible shortcut hints.
+# - Drag operations have precise targets and reversible history.
+# - Destructive and expensive operations require explicit confirmation.
+# - Unavailable capabilities are visible as disabled, with the missing dependency.
+# - Empty states teach the next useful action, not technical internals.
+# - Progress and errors include text, not color alone.
+#
+# ACCESSIBILITY
+# Visible focus, minimum readable metadata, scalable controls, screen-reader
+# labels, non-color statuses, keyboard traversal and reduced motion.
+#
+# PRODUCTION BOUNDARY
+# Reaper modules own semantic layout, product policy and project logic.
+# The host owns window/input, pixel buffers, media decode/encode, GPU execution,
+# inference, audio-device access, durable writes and recovery transactions.
+# A backend becomes "implemented" only after executable conformance and
+# integration tests. Contract presence alone is not completion evidence.
+#
+export craft product_pillars() {
+    yield [
+        ["frame-first", "The image and current frame are the primary workspace."],
+        ["shot-centric", "Story, prompt, references and continuity remain attached to shots."],
+        ["one-studio", "Editing, animation, generation and finishing share one project model."],
+        ["reversible", "Editing operations have history and safe previews."],
+        ["honest", "A missing backend is explicit and never simulated as success."]
+    ]
+}
+
+export craft workspace_order() {
+    yield ["overview", "edit", "animate", "generate", "composite", "deliver"]
+}
+
+export craft visual_acceptance_rules() {
+    yield [
+        ["viewer-dominance", true],
+        ["timeline-anchor", true],
+        ["signal-yellow-discipline", true],
+        ["quiet-inspector", true],
+        ["keyboard-first", true],
+        ["reduced-motion", true],
+        ["state-with-label", true]
+    ]
+}
+
+export craft product_vision_valid() {
+    yield len(product_pillars()) == 5 and len(workspace_order()) == 6 and len(visual_acceptance_rules()) == 7
+}

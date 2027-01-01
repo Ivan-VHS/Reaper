@@ -1,0 +1,1214 @@
+# Converted from Python: desktop/pytyliki_desktop.py
+# Target language: Reaper (.rpr)
+
+# Pytyliki Processor Engineering Workbench desktop application.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import queue
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import ctypes
+craft _enable_windows_per_monitor_v2() {
+    # Set PMv2 before Tk creates an HWND; reject silent system-DPI fallback.
+    if (os["name"] != "nt") {
+        yield nothing
+    }
+    # py-try
+    make user32 := ctypes["WinDLL"]("user32", true)
+    make setter := user32["SetProcessDpiAwarenessContext"]
+    # py-assign: setter.argtypes = [ctypes.c_void_p]
+    vary _tmp_assign := [ctypes["c_void_p"]]
+    # py-assign: setter.restype = ctypes.c_bool
+    change _tmp_assign := ctypes["c_bool"]
+    if (not setter(ctypes["c_void_p"]((-4)))) {
+        make error := ctypes["get_last_error"]()
+        if (error != 5) {
+            # py-stmt: raise OSError(error, 'SetProcessDpiAwarenessContext failed')
+        }
+    }
+    # py-except AttributeError
+    # py-stmt: raise RuntimeError('This Windows build requires the Per-Monitor-V2 DPI API.') from exc
+}
+
+make _ := _enable_windows_per_monitor_v2()
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, simpledialog, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from control_center import ControlCenterWindow
+# py-import: from budget_planner import BudgetPlannerWindow
+# py-import: from native_theme import palette_for
+# py-import: from layout_geometry import landscape_geometry
+craft _candidate_cli_paths() {
+    make candidates := []
+    make executable_names := ["pytyliki-workbench-cli.exe", "pytyliki-workbench-cli", "pytyliki.exe", "pytyliki"]
+    make bundle_root := getattr(sys, "_MEIPASS", nothing)
+    if bundle_root {
+        make _ := candidates["extend"]("(Path(bundle_root) / 'bin' / name for name in executable_names)")
+    }
+    make executable_dir := Path(pick(getattr(sys, "frozen", false), sys["executable"], __file__))["resolve"]()["parent"]
+    make _ := candidates["extend"]("(executable_dir / 'bin' / name for name in executable_names)")
+    make source_root := Path(__file__)["resolve"]()["parents"][1]
+    make _ := candidates["extend"]("(source_root / 'build' / 'Release' / name for name in executable_names)")
+    make _ := candidates["extend"]("(source_root / 'build' / name for name in executable_names)")
+    yield candidates
+}
+
+craft find_cli() {
+    make configured := os["environ"]["get"]("PYTYLIKI_CLI", "")["strip"]()
+    if (configured and Path(configured)["is_file"]()) {
+        yield configured
+    }
+    each candidate in _candidate_cli_paths() {
+        if candidate["is_file"]() {
+            yield str(candidate)
+        }
+    }
+    yield shutil["which"]("pytyliki-workbench-cli")
+}
+
+craft _capability_catalog_path() {
+    make candidates := []
+    make bundle_root := getattr(sys, "_MEIPASS", nothing)
+    if bundle_root {
+        make _ := candidates["append"](((Path(bundle_root) / "catalogs") / "workbench-capabilities.v1.json"))
+    }
+    make source_root := Path(__file__)["resolve"]()["parents"][1]
+    make _ := candidates["append"](((source_root / "catalogs") / "workbench-capabilities.v1.json"))
+    yield next("(path for path in candidates if path.is_file())", nothing)
+}
+
+craft format_report_summary(payload) {
+    # Render a compact, evidence-conscious summary from a report envelope.
+    if (not isinstance(payload, dict)) {
+        yield "This file is not a structured pytyliki.report.v1 JSON record.\nThe original content remains available in the Raw report tab."
+    }
+    craft value_text(value) {
+        if isinstance(value, bool) {
+            yield pick(value, "yes", "no")
+        }
+        if (value == nothing) {
+            yield "not reported"
+        }
+        if isinstance(value, dict) {
+            yield text(len(value)) ++ " fields"
+        }
+        if isinstance(value, list) {
+            yield text(len(value)) ++ " items"
+        }
+        yield str(value)
+    }
+
+    make lines := ["PYTYLIKI  /  EVIDENCE SUMMARY", "", "Schema: " ++ text(value_text(payload["get"]("schema"))), "Report status: " ++ text(value_text(payload["get"]("ok", "not supplied")))]
+    each _item in [["profile", "HOST PROFILE"], ["suite", "MEASUREMENT SUITE"]] {
+        make section := payload["get"](section_name)
+        if (not isinstance(section, dict)) {
+            continue
+        }
+        make _ := lines["extend"](["", title])
+        make preferred := [["architecture", "Architecture"], ["measured_runs", "Measured runs"], ["integrity_ok", "Integrity checks"]]
+        make used := set()
+        each _item in preferred {
+            if (key in section) {
+                make _ := lines["append"](text(label) ++ ": " ++ text(value_text(section[key])))
+                make _ := used["add"](key)
+            }
+        }
+        each key in sorted(section) {
+            if (key in used) {
+                continue
+            }
+            make item := section[key]
+            if (isinstance(item, [str, int, float, bool]) or (item == nothing)) {
+                make _ := lines["append"](text(key["replace"]("_", " ")["title"]()) ++ ": " ++ text(value_text(item)))
+            } else {
+                if isinstance(item, [dict, list]) {
+                    make _ := lines["append"](text(key["replace"]("_", " ")["title"]()) ++ ": " ++ text(value_text(item)))
+                }
+            }
+        }
+    }
+    if (len(lines) == 4) {
+        make _ := lines["extend"](["", "No profile or suite section was present in this JSON record."])
+    }
+    make _ := lines["extend"](["", "INTERPRETATION", "Facts and measurements belong to this host, build and run.", "Compare only compatible workloads and preserve the original receipt.", "The report is diagnostic evidence, not a universal hardware ranking."])
+    yield "\n"["join"](lines)
+}
+
+make _UI_PREFERENCES_VERSION := 1
+craft _ui_preferences_path() {
+    if (os["name"] == "nt") {
+        vary root := Path(os["environ"]["get"]("APPDATA", ((Path["home"]() / "AppData") / "Roaming")))
+    } else {
+        vary root := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    }
+    yield (((root / "Ivan-VHS") / "Pytyliki") / "ui-preferences.json")
+}
+
+craft _load_ui_preferences() {
+    make defaults := {"version": _UI_PREFERENCES_VERSION, "theme": "dark", "font_size": 10, "repeat_count": 3}
+    # py-try
+    make data := json["loads"](_ui_preferences_path()["read_text"]("utf-8"))
+    if ((not isinstance(data, dict)) or (data["get"]("version") != _UI_PREFERENCES_VERSION)) {
+        yield defaults
+    }
+    make theme := data["get"]("theme")
+    make font_size := data["get"]("font_size")
+    make repeat_count := data["get"]("repeat_count")
+    if (theme in ["dark", "paper"]) {
+        # py-assign: defaults['theme'] = theme
+        vary _tmp_assign := theme
+    }
+    if (isinstance(font_size, int) and (not isinstance(font_size, bool)) and ((9 <= font_size) and (font_size <= 16))) {
+        # py-assign: defaults['font_size'] = font_size
+        vary _tmp_assign := font_size
+    }
+    if (isinstance(repeat_count, int) and (not isinstance(repeat_count, bool)) and ((1 <= repeat_count) and (repeat_count <= 20))) {
+        # py-assign: defaults['repeat_count'] = repeat_count
+        vary _tmp_assign := repeat_count
+    }
+    # py-except (OSError, json.JSONDecodeError, TypeError, ValueError)
+    # pass
+    yield defaults
+}
+
+craft _save_ui_preferences(preferences) {
+    make path := _ui_preferences_path()
+    vary temporary := nothing
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', prefix='.pytyliki-ui-', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := json["dump"](preferences, stream, false, 2, true)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    yield true
+    # py-except OSError
+    yield false
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+# class PytylikiWorkbench(tk.Tk)
+# Single-window workbench with seven in-window work areas.
+craft PytylikiWorkbench____init__(self) {
+    make _ := _set_windows_dpi_awareness()
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Pytyliki Processor Engineering Workbench")
+    # py-assign: width, height = landscape_geometry(self.winfo_screenwidth(), self.winfo_screenheight())
+    vary _tmp_assign := landscape_geometry(self["winfo_screenwidth"](), self["winfo_screenheight"]())
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make _ := self["geometry"](text(width) ++ "x" ++ text(height))
+    make minimum_width := min(width, 1040)
+    make minimum_height := ((minimum_width * 9) // 16)
+    make _ := self["minsize"](minimum_width, minimum_height)
+    # py-assign: self._ui_preferences = _load_ui_preferences()
+    change _tmp_assign := _load_ui_preferences()
+    # py-assign: self._font_size = int(self._ui_preferences.get('font_size', 10))
+    change _tmp_assign := int(self["_ui_preferences"]["get"]("font_size", 10))
+    make _ := self["_apply_ivhs_theme"]()
+    # py-assign: self._cli = find_cli()
+    change _tmp_assign := find_cli()
+    # py-assign: self._shell_layout = load_workspace_layout(self._cli, 1280)
+    change _tmp_assign := load_workspace_layout(self["_cli"], 1280)
+    # py-assign: self._last_operation = 'No measurements yet'
+    change _tmp_assign := "No measurements yet"
+    # py-assign: self._last_report = 'No report loaded'
+    change _tmp_assign := "No report loaded"
+    # py-ann: self._results: queue.Queue[tuple[str, int, str, str]] = queue.Queue()
+    # py-ann: self._embedded_results: queue.Queue[tuple[str, object]] = queue.Queue()
+    # py-assign: self._busy = False
+    change _tmp_assign := false
+    # py-assign: self._build_busy = False
+    change _tmp_assign := false
+    # py-ann: self._build_cancel: threading.Event | None = None
+    # py-ann: self._last_json: object | None = None
+    # py-ann: self._project_root: Path | None = None
+    # py-ann: self._project_manifest: dict | None = None
+    # py-ann: self._source_path: Path | None = None
+    # py-ann: self._build_report: dict | None = None
+    make _ := self["_build_ui"]()
+    make _ := self["_build_menu"]()
+    make _ := self["bind_all"]("<Control-k>", self["_command_palette_shortcut"], "+")
+    make _ := self["after"](100, self["_poll_results"])
+    if (not self["_cli"]) {
+        make _ := self["_append_host"]("Native diagnostics CLI not found. Embedded C project management and external toolchain builds remain available. Build the native CMake workbench target to enable host processor inspection and benchmarks.\n")
+        make _ := self["status"]["set"]("CLI НЕ НАЙДЕН · просмотр доступен, запуск отключён")
+    }
+}
+
+craft PytylikiWorkbench___apply_ivhs_theme(self) {
+    # Apply the native IVHS shell tokens without recolouring diagnostic data.
+    make palette := palette_for(str(self["_ui_preferences"]["get"]("theme", "dark")))
+    # py-assign: self._palette = palette
+    vary _tmp_assign := palette
+    make _ := self["configure"](palette["page"])
+    make _ := self["option_add"]("*Font", ["Segoe UI", self["_font_size"]])
+    make option_values := {"*Text.background": palette["surface"], "*Text.foreground": palette["text"], "*Text.insertBackground": palette["focus"], "*Text.selectBackground": palette["selection"], "*Text.selectForeground": palette["selection_text"], "*Text.highlightBackground": palette["border"], "*Text.highlightColor": palette["focus"], "*Listbox.background": palette["surface"], "*Listbox.foreground": palette["text"], "*Listbox.selectBackground": palette["selection"], "*Listbox.selectForeground": palette["selection_text"], "*Menu.background": palette["surface"], "*Menu.foreground": palette["text"], "*Menu.activeBackground": palette["selection"], "*Menu.activeForeground": palette["selection_text"], "*tearOff": false}
+    each _item in option_values["items"]() {
+        make _ := self["option_add"](option, value)
+    }
+    make style := ttk["Style"](self)
+    # py-try
+    if ("clam" in style["theme_names"]()) {
+        make _ := style["theme_use"]("clam")
+    }
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"](".", palette["surface"], palette["text"], ["Segoe UI", self["_font_size"]])
+    make _ := style["configure"]("TFrame", palette["surface"])
+    make _ := style["configure"]("Page.TFrame", palette["page"])
+    make _ := style["configure"]("Pane.TFrame", palette["surface"])
+    make _ := style["configure"]("TLabel", palette["surface"], palette["text"])
+    make _ := style["configure"]("Muted.TLabel", palette["surface"], palette["muted"])
+    make _ := style["configure"]("TLabelFrame", palette["surface"], palette["label_accent"], palette["border"], [12, 8])
+    make _ := style["configure"]("TLabelFrame.Label", palette["surface"], palette["label_accent"])
+    make _ := style["configure"]("TButton", palette["raised"], palette["text"], palette["border"], palette["focus"], 2, [14, 14])
+    make _ := style["map"]("TButton", [["disabled", palette["raised"]], ["pressed", palette["hover"]], ["active", palette["active"]]], [["disabled", palette["disabled"]], ["pressed", palette["accent_ink"]], ["active", palette["accent"]]])
+    make _ := style["configure"]("Accent.TButton", palette["accent"], palette["accent_ink"], palette["accent"], palette["focus"], 2, ["Segoe UI Semibold", self["_font_size"]], [15, 14])
+    make _ := style["map"]("Accent.TButton", [["disabled", palette["raised"]], ["pressed", palette["hover"]], ["active", palette["hover"]]], [["disabled", palette["disabled"]], ["!disabled", palette["accent_ink"]]])
+    make _ := style["configure"]("TEntry", palette["surface"], palette["text"], palette["focus"], palette["border"], palette["focus"], [12, 11])
+    make _ := style["map"]("TEntry", [["focus", palette["focus"]]], [["disabled", palette["raised"]]])
+    make _ := style["configure"]("TCombobox", palette["surface"], palette["raised"], palette["text"], palette["text"], palette["border"], palette["focus"], [12, 11])
+    make _ := style["map"]("TCombobox", [["readonly", palette["surface"]], ["disabled", palette["raised"]]], [["readonly", palette["text"]], ["disabled", palette["disabled"]]], [["focus", palette["focus"]]])
+    each control_style in ["TCheckbutton", "TRadiobutton"] {
+        make _ := style["configure"](control_style, palette["surface"], palette["text"], palette["focus"], [8, 8])
+        make _ := style["map"](control_style, [["disabled", palette["disabled"]], ["active", palette["accent"]]])
+    }
+    make _ := style["configure"]("Treeview", palette["surface"], palette["surface"], palette["text"], palette["border"], 40)
+    make _ := style["configure"]("Treeview.Heading", palette["raised"], palette["secondary"], "flat", [10, 9])
+    make _ := style["map"]("Treeview", [["selected", palette["selection"]]], [["selected", palette["selection_text"]]])
+    make _ := style["configure"]("TNotebook", palette["page"], palette["border"])
+    make _ := style["configure"]("TNotebook.Tab", palette["raised"], palette["secondary"], [14, 10])
+    make _ := style["map"]("TNotebook.Tab", [["selected", palette["active"]], ["active", palette["raised"]]], [["selected", palette["label_accent"]], ["active", palette["text"]]])
+    make _ := style["configure"]("TScrollbar", palette["raised"], palette["page"], palette["border"], palette["text"])
+    make _ := style["configure"]("Horizontal.TProgressbar", palette["accent"], palette["raised"], 8)
+    make _ := style["configure"]("Vertical.TProgressbar", palette["accent"], palette["raised"], 8)
+    make _ := style["configure"]("TSeparator", palette["border"])
+    make _ := apply_concept_tk(self, style, "voxel")
+}
+
+craft PytylikiWorkbench___build_ui(self) {
+    make root := ttk["Frame"](self, 14)
+    make _ := root["pack"]("both", true)
+    make heading := ttk["Frame"](root, "Sovereign.Glass.TFrame")
+    make _ := heading["pack"]("x")
+    make _ := ttk["Label"](heading, "PYTYLIKI", "Sovereign.Glass.TLabel", ["Segoe UI Semibold", 20])["pack"]("left")
+    make _ := ttk["Label"](heading, "PROCESSOR ENGINEERING / EMBEDDED C WORKBENCH", "Sovereign.GlassInset.TLabel", ["Segoe UI", 9])["pack"]("left", [14, 0], [8, 0])
+    # py-assign: self.status = tk.StringVar(value='Ready · local engineering workspace')
+    vary _tmp_assign := tk["StringVar"]("Ready · local engineering workspace")
+    make _ := ttk["Label"](heading, self["status"], "Sovereign.GlassInset.TLabel")["pack"]("right")
+    make toolbar := ttk["Frame"](root)
+    make _ := toolbar["pack"]("x", [14, 10])
+    make _ := self["_toolbar_button"](toolbar, "New project", self["create_project"], "Accent.TButton")
+    make _ := self["_toolbar_button"](toolbar, "Open project", self["open_project"])
+    make _ := self["_toolbar_button"](toolbar, "Import target profile", self["import_target"])
+    make _ := self["_toolbar_button"](toolbar, "Configure toolchain", self["configure_toolchain"])
+    make _ := self["_toolbar_button"](toolbar, "Import provider", self["import_provider"])
+    make _ := self["_toolbar_button"](toolbar, "Set linker script", self["select_linker_script"])
+    make _ := ttk["Label"](toolbar, "C mode")["pack"]("left", [4, 4])
+    # py-assign: self.standard_var = tk.StringVar(value='c11')
+    change _tmp_assign := tk["StringVar"]("c11")
+    # py-assign: self.standard_box = ttk.Combobox(toolbar, textvariable=self.standard_var, values=('c11', 'c17', 'gnu11', 'gnu17', 'none'), state='readonly', width=7)
+    change _tmp_assign := ttk["Combobox"](toolbar, self["standard_var"], ["c11", "c17", "gnu11", "gnu17", "none"], "readonly", 7)
+    make _ := self["standard_box"]["pack"]("left", [0, 8])
+    make _ := self["standard_box"]["bind"]("<<ComboboxSelected>>", self["change_language_standard"])
+    # py-assign: self.build_button = self._toolbar_button(toolbar, 'Build project', self.start_build, 'Accent.TButton')
+    change _tmp_assign := self["_toolbar_button"](toolbar, "Build project", self["start_build"], "Accent.TButton")
+    # py-assign: self.cancel_button = self._toolbar_button(toolbar, 'Cancel build', self.cancel_build)
+    change _tmp_assign := self["_toolbar_button"](toolbar, "Cancel build", self["cancel_build"])
+    make _ := self["cancel_button"]["configure"]("disabled")
+    make _ := self["_toolbar_button"](toolbar, "Inspect host CPU", self["inspect_profile"])
+    make _ := self["_toolbar_button"](toolbar, "Run CPU suite", self["run_suite"])
+    make _ := self["_toolbar_button"](toolbar, "Save host report", self["save_report"])
+    make _ := self["_toolbar_button"](toolbar, "Budget planner", self["open_budget_planner"])
+    # py-assign: self.project_context = tk.StringVar(value='No Embedded C project open')
+    change _tmp_assign := tk["StringVar"]("No Embedded C project open")
+    make _ := ttk["Label"](root, self["project_context"], self["_palette"]["accent"])["pack"]("w", [0, 8])
+    make view_menu := tk["Menu"](menu, false)
+    make _ := view_menu["add_command"]("Открыть нативный Control Center", self["open_control_center"])
+    make _ := view_menu["add_command"]("Перейти к последним результатам", self["_show_latest_output"])
+    make _ := view_menu["add_command"]("Фокус на журнале", self["output"]["focus_set"])
+    make _ := menu["add_cascade"]("Вид и навигация", view_menu)
+    make left := ttk["Frame"](deck, "Sovereign.GlassInset.TFrame", 8)
+    make center := ttk["Frame"](deck, "Sovereign.GlassInset.TFrame", 8)
+    make right := ttk["Frame"](deck, "Sovereign.GlassInset.TFrame", 8)
+    make _ := deck["add"](left, 1)
+    make _ := deck["add"](center, 4)
+    make _ := deck["add"](right, 1)
+    make _ := ttk["Label"](left, "EXPLORER & CAPABILITY INDEX", ["Segoe UI Semibold", 9])["pack"]("w", [0, 8])
+    # py-assign: self.project_tree = ttk.Treeview(left, show='tree', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](left, "tree", "browse")
+    make _ := self["project_tree"]["pack"]("both", true)
+    make _ := self["project_tree"]["bind"]("<Double-1>", self["_on_tree_open"])
+    make left_actions := ttk["Frame"](left)
+    make _ := left_actions["pack"]("x", [8, 0])
+    make _ := ttk["Button"](left_actions, "Add source", self["add_source"])["pack"]("left", "x", true)
+    make _ := ttk["Button"](left_actions, "Save source", self["save_source"])["pack"]("left", "x", true, [6, 0])
+    make _ := ttk["Label"](center, "CONTEXT WORKBENCH", ["Segoe UI Semibold", 9])["pack"]("w", [0, 8])
+    # py-assign: self.tabs = ttk.Notebook(center)
+    change _tmp_assign := ttk["Notebook"](center)
+    make _ := self["tabs"]["pack"]("both", true)
+    make source_tab := ttk["Frame"](self["tabs"])
+    make build_tab := ttk["Frame"](self["tabs"])
+    make memory_tab := ttk["Frame"](self["tabs"])
+    make host_tab := ttk["Frame"](self["tabs"])
+    make _ := self["tabs"]["add"](source_tab, "Embedded C source")
+    make _ := self["tabs"]["add"](build_tab, "Build & diagnostics")
+    make _ := self["tabs"]["add"](memory_tab, "Memory analysis")
+    make _ := self["tabs"]["add"](host_tab, "Host processor")
+    make source_header := ttk["Frame"](source_tab)
+    make _ := source_header["pack"]("x", [4, 8])
+    # py-assign: self.source_label = tk.StringVar(value='No source file selected')
+    change _tmp_assign := tk["StringVar"]("No source file selected")
+    make _ := ttk["Label"](source_header, self["source_label"])["pack"]("left")
+    make _ := ttk["Button"](source_header, "Save changes", self["save_source"])["pack"]("right")
+    # py-assign: self.source_editor = tk.Text(source_tab, wrap='none', undo=True, font=('Cascadia Mono', 10), background='#0A0A0A', foreground='#FFFFFF', insertbackground='#FFE600', selectbackground='#CCA000', selectforeground='#0A0A0A', relief='flat', highlightthickness=1, highlightbackground='#4A4A4A')
+    change _tmp_assign := tk["Text"](source_tab, "none", true, ["Cascadia Mono", 10], "#0A0A0A", "#FFFFFF", "#FFE600", "#CCA000", "#0A0A0A", "flat", 1, "#4A4A4A")
+    make _ := self["source_editor"]["pack"]("both", true)
+    # py-assign: self.build_output = ScrolledText(build_tab, wrap='word', font=('Cascadia Mono', 9), undo=False)
+    change _tmp_assign := ScrolledText(build_tab, "word", ["Cascadia Mono", 9], false)
+    make _ := self["build_output"]["pack"]("both", true)
+    make _ := self["build_output"]["configure"]("#0A0A0A", "#FFFFFF", "#FFE600", "flat")
+    # py-assign: self.memory_tree = ttk.Treeview(memory_tab, columns=('kind', 'used', 'capacity', 'percent', 'status'), show='headings')
+    change _tmp_assign := ttk["Treeview"](memory_tab, ["kind", "used", "capacity", "percent", "status"], "headings")
+    each _item in [["kind", "Region", 150], ["used", "Used bytes", 120], ["capacity", "Capacity", 120], ["percent", "Usage", 90], ["status", "Result", 100]] {
+        make _ := self["memory_tree"]["heading"](column, title)
+        make _ := self["memory_tree"]["column"](column, width, "w")
+    }
+    make _ := self["memory_tree"]["pack"]("both", true)
+    # py-assign: self.memory_summary = tk.StringVar(value='Build an Embedded C project to inspect linker sections and memory budgets.')
+    change _tmp_assign := tk["StringVar"]("Build an Embedded C project to inspect linker sections and memory budgets.")
+    make _ := ttk["Label"](memory_tab, self["memory_summary"], 850)["pack"]("w", [10, 0])
+    # py-assign: self.host_output = ScrolledText(host_tab, wrap='word', font=('Cascadia Mono', 9), undo=False)
+    change _tmp_assign := ScrolledText(host_tab, "word", ["Cascadia Mono", 9], false)
+    make _ := self["host_output"]["pack"]("both", true)
+    make _ := self["host_output"]["configure"]("#0A0A0A", "#FFFFFF", "#FFE600", "flat")
+    make _ := ttk["Label"](right, "LIVE STATE / SCHEMA / LOG", ["Segoe UI Semibold", 9])["pack"]("w", [0, 8])
+    # py-assign: self.live_state = ScrolledText(right, wrap='word', font=('Cascadia Mono', 9), width=30, height=24, undo=False)
+    change _tmp_assign := ScrolledText(right, "word", ["Cascadia Mono", 9], 30, 24, false)
+    make _ := self["live_state"]["pack"]("both", true)
+    make _ := self["live_state"]["configure"]("#0A0A0A", "#FFFFFF", "#FFE600", "flat")
+    make _ := ttk["Label"](right, "External tools run as argument vectors. No shell command composition. Physical device actions are not part of this build stage.", 260)["pack"]("w", [8, 0])
+    make footer := ttk["Frame"](root)
+    make _ := footer["pack"]("x", [8, 0])
+    make _ := ttk["Label"](footer, "C11 core · C11/C17 project modes via selected toolchain · target profiles are data, not code")["pack"]("left")
+    make _ := ttk["Button"](footer, "Clear host output", self["clear_host_output"])["pack"]("right")
+    make _ := self["_refresh_project_state"]()
+}
+
+# @staticmethod
+craft PytylikiWorkbench___toolbar_button(parent, label, command, style) {
+    make button := ttk["Button"](parent, label, command, (style or "TButton"))
+    make _ := button["pack"]("left", [0, 6])
+    yield button
+}
+
+craft PytylikiWorkbench___append_host(self, value) {
+    make _ := self["host_output"]["configure"]("normal")
+    make _ := self["host_output"]["insert"]("end", value)
+    make _ := self["host_output"]["see"]("end")
+}
+
+craft PytylikiWorkbench___append_build(self, value) {
+    make _ := self["build_output"]["configure"]("normal")
+    make _ := self["build_output"]["insert"]("end", value)
+    make _ := self["build_output"]["see"]("end")
+}
+
+craft PytylikiWorkbench__clear_host_output(self) {
+    make _ := self["host_output"]["delete"]("1.0", "end")
+    # py-assign: self._last_json = None
+    vary _tmp_assign := nothing
+}
+
+craft PytylikiWorkbench___refresh_project_state(self) {
+    if ((not self["_project_root"]) or (not self["_project_manifest"])) {
+        make _ := self["project_context"]["set"]("No Embedded C project open")
+        make _ := self["live_state"]["delete"]("1.0", "end")
+        make _ := self["live_state"]["insert"]("end", "PROJECT\nNot open\n\nTARGET\nNot selected\n\nTOOLCHAIN\nNot configured\n")
+        make _ := self["build_button"]["configure"]("disabled")
+        yield nothing
+    }
+    make manifest := self["_project_manifest"]
+    vary target := nothing
+    vary target_error := ""
+    vary provider := nothing
+    # py-try
+    change target := embedded["load_project_target"](self["_project_root"], manifest)
+    # py-except embedded.WorkbenchError
+    change target_error := str(exc)
+    make provider_path := embedded["toolchain_profile_path"](self["_project_root"])
+    if provider_path["is_file"]() {
+        # py-try
+        change provider := embedded["validate_toolchain_profile"](embedded["_read_json"](provider_path))
+        # py-except embedded.WorkbenchError
+        change target_error := str(exc)
+    }
+    vary context := text(manifest["name"]) ++ "  ·  " ++ text(self["_project_root"]) ++ "  ·  " ++ text(len(manifest["sources"])) ++ " source file(s)"
+    if target {
+        change context := (context + "  ·  " ++ text(target["architecture"]) ++ " / " ++ text(target["id"]))
+    }
+    make _ := self["project_context"]["set"](context)
+    make _ := self["standard_var"]["set"](manifest["get"]("language_standard", "c11"))
+    make _ := self["live_state"]["delete"]("1.0", "end")
+    make _ := self["live_state"]["insert"]("end", ((((("PROJECT\n" ++ text(manifest["name"]) ++ "\n" ++ text(self["_project_root"]) ++ "\n\nTARGET\n" + pick(target, text(target["name"]) ++ "\nArchitecture: " ++ text(target["architecture"]) ++ "\nWord/address: " ++ text(target["word_bits"]) ++ "/" ++ text(target["address_bits"]) ++ " bit\nEndian: " ++ text(target["byte_order"]) ++ "\nABI: " ++ text((target["abi"] or "not declared")) ++ "\nMemory regions: " ++ text(len(target["memory_regions"])) ++ "\n", ((target_error or "Not selected") + "\n"))) + "\nTOOLCHAIN\n") + pick(provider, text(provider["name"]) ++ "\nDriver: " ++ text(provider["driver"]) ++ "\nCompiler: " ++ text(provider["compiler"]) ++ "\nVersion: " ++ text(provider["get"]("version", "not probed")) ++ "\n", "Not configured\n")) + "\nBUILD\n") + pick(self["_build_report"], (("Last result: " + pick(self["_build_report"]["get"]("success"), "success", "failed")) + "\n"), "No build performed in this session\n")))
+    make ready := bool((target and provider and (not self["_build_busy"])))
+    make _ := self["build_button"]["configure"](pick(ready, "normal", "disabled"))
+}
+
+craft PytylikiWorkbench___refresh_tree(self) {
+    make _ := self["project_tree"]["delete"]()
+    if ((not self["_project_root"]) or (not self["_project_manifest"])) {
+        yield nothing
+    }
+    make root_id := self["project_tree"]["insert"]("", "end", self["_project_manifest"]["name"], true, ["root"])
+    make sources_id := self["project_tree"]["insert"](root_id, "end", "Source files", true, ["folder"])
+    each relative in self["_project_manifest"]["sources"] {
+        make _ := self["project_tree"]["insert"](sources_id, "end", relative, ["source", relative])
+    }
+    make target_id := self["project_tree"]["insert"](root_id, "end", "Processor target", true, ["folder"])
+    if self["_project_manifest"]["get"]("target_profile") {
+        make _ := self["project_tree"]["insert"](target_id, "end", self["_project_manifest"]["target_profile"], ["target"])
+    } else {
+        make _ := self["project_tree"]["insert"](target_id, "end", "No target selected", ["empty"])
+    }
+    vary linker_script := self["_project_manifest"]["get"]("linker_script")
+    if ((not linker_script) and self["_project_manifest"]["get"]("target_profile")) {
+        # py-try
+        make target := embedded["load_project_target"](self["_project_root"], self["_project_manifest"])
+        change linker_script := (target["get"]("linker_script") or nothing)
+        # py-except embedded.WorkbenchError
+        change linker_script := nothing
+    }
+    if linker_script {
+        make _ := self["project_tree"]["insert"](root_id, "end", "Linker script · " ++ text(linker_script), ["linker", linker_script])
+    }
+    make _ := self["project_tree"]["item"](root_id, true)
+}
+
+craft PytylikiWorkbench__create_project(self) {
+    make parent := filedialog["askdirectory"]("Choose a parent folder for the new Embedded C project")
+    if (not parent) {
+        yield nothing
+    }
+    make name := simpledialog["askstring"]("New Embedded C project", "Project name:", self)
+    if (not name) {
+        yield nothing
+    }
+    make slug := re_slug(name)
+    # py-try
+    # py-assign: self._project_root, self._project_manifest = embedded.create_project(Path(parent) / slug, name)
+    vary _tmp_assign := embedded["create_project"]((Path(parent) / slug), name)
+    # py-assign: self._source_path = None
+    change _tmp_assign := nothing
+    # py-assign: self._build_report = None
+    change _tmp_assign := nothing
+    make _ := self["_refresh_tree"]()
+    make _ := self["_open_source"](((self["_project_root"] / "src") / "main.c"))
+    make _ := self["_refresh_project_state"]()
+    make _ := self["status"]["set"]("Project created · import a target profile and configure a toolchain")
+    # py-except (embedded.WorkbenchError, OSError)
+    make _ := messagebox["showerror"]("Cannot create project", str(exc))
+}
+
+craft PytylikiWorkbench__open_project(self) {
+    make selected := filedialog["askopenfilename"]("Open Pytyliki Embedded C project", [["Pytyliki project", "pytyliki-project.json"], ["JSON", "*.json"]])
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    # py-assign: self._project_root, self._project_manifest = embedded.load_project(selected)
+    vary _tmp_assign := embedded["load_project"](selected)
+    # py-assign: self._source_path = None
+    change _tmp_assign := nothing
+    # py-assign: self._build_report = None
+    change _tmp_assign := nothing
+    make _ := self["_refresh_tree"]()
+    if self["_project_manifest"]["sources"] {
+        make _ := self["_open_source"](embedded["_resolve_project_path"](self["_project_root"], self["_project_manifest"]["sources"][0]))
+    }
+    make _ := self["_refresh_project_state"]()
+    make _ := self["status"]["set"]("Project opened")
+    # py-except (embedded.WorkbenchError, OSError)
+    make _ := messagebox["showerror"]("Cannot open project", str(exc))
+}
+
+craft PytylikiWorkbench__import_target(self) {
+    if (not self["_project_root"]) {
+        make _ := messagebox["showinfo"]("Open a project first", "Create or open an Embedded C project before importing its target profile.")
+        yield nothing
+    }
+    make selected := filedialog["askopenfilename"]("Import processor target profile", [["Processor target JSON", "*.json"], ["All files", "*.*"]])
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    make target := embedded["import_target_profile"](self["_project_root"], selected)
+    # py-assign: _, self._project_manifest = embedded.load_project(self._project_root)
+    vary _tmp_assign := embedded["load_project"](self["_project_root"])
+    make _ := _tmp_assign[0]
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_project_state"]()
+    make _ := self["status"]["set"]("Target imported · " ++ text(target["architecture"]) ++ " / " ++ text(target["id"]))
+    # py-except embedded.WorkbenchError
+    make _ := messagebox["showerror"]("Target profile rejected", str(exc))
+}
+
+craft PytylikiWorkbench__configure_toolchain(self) {
+    if (not self["_project_root"]) {
+        make _ := messagebox["showinfo"]("Open a project first", "Create or open an Embedded C project before configuring its compiler.")
+        yield nothing
+    }
+    make compiler := simpledialog["askstring"]("Configure Embedded C toolchain", "Compiler executable or absolute path (for example arm-none-eabi-gcc):", self)
+    if (not compiler) {
+        yield nothing
+    }
+    # py-try
+    make profile := embedded["configure_toolchain"](self["_project_root"], compiler["strip"]())
+    # py-assign: _, self._project_manifest = embedded.load_project(self._project_root)
+    vary _tmp_assign := embedded["load_project"](self["_project_root"])
+    make _ := _tmp_assign[0]
+    make _ := self["_refresh_project_state"]()
+    make _ := self["status"]["set"]("Toolchain ready · " ++ text(profile["get"]("version", profile["compiler"])))
+    make _ := messagebox["showinfo"]("Toolchain configured", text(profile["name"]) ++ "\n" ++ text(profile["get"]("version", profile["compiler"])))
+    # py-except embedded.WorkbenchError
+    make _ := messagebox["showerror"]("Toolchain configuration failed", str(exc))
+}
+
+craft PytylikiWorkbench__import_provider(self) {
+    if (not self["_project_root"]) {
+        make _ := messagebox["showinfo"]("Open a project first", "Create or open an Embedded C project before importing a toolchain provider.")
+        yield nothing
+    }
+    make selected := filedialog["askopenfilename"]("Import toolchain provider profile", [["Pytyliki toolchain JSON", "*.json"], ["All files", "*.*"]])
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    make provider := embedded["import_toolchain_profile"](self["_project_root"], selected)
+    # py-assign: _, self._project_manifest = embedded.load_project(self._project_root)
+    vary _tmp_assign := embedded["load_project"](self["_project_root"])
+    make _ := _tmp_assign[0]
+    make _ := self["_refresh_project_state"]()
+    make _ := self["status"]["set"]("Provider imported · " ++ text(provider["name"]))
+    # py-except embedded.WorkbenchError
+    make _ := messagebox["showerror"]("Toolchain provider rejected", str(exc))
+}
+
+craft PytylikiWorkbench__change_language_standard(self, _event) {
+    if ((not self["_project_root"]) or (not self["_project_manifest"])) {
+        yield nothing
+    }
+    make standard := self["standard_var"]["get"]()
+    if (not (standard in ["c11", "c17", "gnu11", "gnu17", "none"])) {
+        yield nothing
+    }
+    # py-assign: self._project_manifest['language_standard'] = standard
+    vary _tmp_assign := standard
+    # py-try
+    make _ := embedded["save_project"](self["_project_root"], self["_project_manifest"])
+    # py-assign: _, self._project_manifest = embedded.load_project(self._project_root)
+    change _tmp_assign := embedded["load_project"](self["_project_root"])
+    make _ := _tmp_assign[0]
+    make _ := self["status"]["set"]("Project language mode · " ++ text(standard))
+    make _ := self["_refresh_project_state"]()
+    # py-except embedded.WorkbenchError
+    make _ := messagebox["showerror"]("Cannot update C language mode", str(exc))
+}
+
+craft PytylikiWorkbench__select_linker_script(self) {
+    if ((not self["_project_root"]) or (not self["_project_manifest"])) {
+        make _ := messagebox["showinfo"]("Open a project first", "Create or open an Embedded C project before selecting its linker script.")
+        yield nothing
+    }
+    make selected := filedialog["askopenfilename"]("Select target linker script", [["Linker scripts", "*.ld *.lds *.icf *.sct"], ["All files", "*.*"]])
+    make _ := menu["add_cascade"]("Справка и система", help_menu)
+    make _ := self["configure"](menu)
+}
+
+craft PytylikiWorkbench__open_budget_planner(self) {
+    # Open the native six-category budget planner inside the Workbench.
+    make existing := getattr(self, "_budget_planner_window", nothing)
+    if (existing != nothing) {
+        # py-try
+        if existing["winfo_exists"]() {
+            make _ := existing["deiconify"]()
+            make _ := existing["lift"]()
+            make _ := existing["focus_force"]()
+            yield nothing
+        }
+        # py-except tk.TclError
+        # py-assign: self._budget_planner_window = None
+        vary _tmp_assign := nothing
+    }
+    # py-try
+    # py-assign: self._budget_planner_window = BudgetPlannerWindow(self)
+    vary _tmp_assign := BudgetPlannerWindow(self)
+    # py-except (OSError, RuntimeError, tk.TclError, ValueError)
+    make _ := messagebox["showerror"]("Budget Planner", str(exc), self)
+}
+
+craft PytylikiWorkbench__open_control_center(self) {
+    # Open the repository catalogue as a native Workbench window.
+    make existing := getattr(self, "_control_center_window", nothing)
+    if (existing != nothing) {
+        # py-try
+        if existing["winfo_exists"]() {
+            make _ := existing["deiconify"]()
+            make _ := existing["lift"]()
+            make _ := existing["focus_force"]()
+            yield nothing
+        }
+        # py-except tk.TclError
+        # py-assign: self._control_center_window = None
+        vary _tmp_assign := nothing
+    }
+    # py-try
+    # py-assign: self._control_center_window = ControlCenterWindow(self, cli_path=self._cli)
+    vary _tmp_assign := ControlCenterWindow(self, self["_cli"])
+    # py-except (OSError, RuntimeError, ValueError)
+    make _ := messagebox["showerror"]("Control Center", str(exc), self)
+}
+
+craft PytylikiWorkbench___show_latest_output(self) {
+    make _ := self["output"]["see"]("end")
+    make _ := self["output"]["focus_set"]()
+}
+
+craft PytylikiWorkbench__configure_measurements(self) {
+    make value := simpledialog["askinteger"]("Параметры измерений", "Количество повторов для каждого замера (1–20):", self, self["repeat_count"], 1, 20)
+    if (value == nothing) {
+        yield nothing
+    }
+    make source_path := Path(selected)
+    make relative := (Path("linker") / source_path["name"])
+    make destination := (self["_project_root"] / relative)["resolve"]()
+    # py-try
+    make _ := destination["relative_to"](self["_project_root"]["resolve"]())
+    make _ := destination["parent"]["mkdir"](true, true)
+    if (destination["exists"]() and (not messagebox["askyesno"]("Replace linker script?", text(relative["as_posix"]()) ++ " already exists. Replace it?"))) {
+        yield nothing
+    }
+    make _ := shutil["copy2"](source_path, destination)
+    # py-assign: self._project_manifest['linker_script'] = relative.as_posix()
+    vary _tmp_assign := relative["as_posix"]()
+    make _ := embedded["save_project"](self["_project_root"], self["_project_manifest"])
+    # py-assign: _, self._project_manifest = embedded.load_project(self._project_root)
+    change _tmp_assign := embedded["load_project"](self["_project_root"])
+    make _ := _tmp_assign[0]
+    make _ := self["_refresh_tree"]()
+    make _ := self["_refresh_project_state"]()
+    make _ := self["_open_source"](destination)
+    make _ := self["status"]["set"]("Linker script selected · " ++ text(relative["as_posix"]()))
+    # py-except (OSError, ValueError, embedded.WorkbenchError)
+    make _ := messagebox["showerror"]("Cannot set linker script", str(exc))
+}
+
+craft PytylikiWorkbench__add_source(self) {
+    if ((not self["_project_root"]) or (not self["_project_manifest"])) {
+        make _ := messagebox["showinfo"]("Open a project first", "Create or open a project before adding source files.")
+        yield nothing
+    }
+    make relative := simpledialog["askstring"]("Add source file", "Project-relative source path (for example src/driver.c):", self)
+    if (not relative) {
+        yield nothing
+    }
+    # py-try
+    # py-assign: self._project_manifest = embedded.add_source_file(self._project_root, self._project_manifest, relative)
+    vary _tmp_assign := embedded["add_source_file"](self["_project_root"], self["_project_manifest"], relative)
+    make _ := self["_refresh_tree"]()
+    make _ := self["_open_source"](embedded["_resolve_project_path"](self["_project_root"], relative))
+    make _ := self["_refresh_project_state"]()
+    # py-except (embedded.WorkbenchError, OSError)
+    make _ := messagebox["showerror"]("Cannot add source", str(exc))
+}
+
+craft PytylikiWorkbench___on_tree_open(self, _event) {
+    make selected := self["project_tree"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    make values := self["project_tree"]["item"](selected[0], "values")
+    if ((len(values) >= 2) and (values[0] in ["source", "linker"]) and self["_project_root"]) {
+        # py-try
+        make _ := self["_open_source"](embedded["_resolve_project_path"](self["_project_root"], values[1]))
+        # py-except (embedded.WorkbenchError, OSError)
+        make _ := messagebox["showerror"]("Cannot open source", str(exc))
+    }
+}
+
+craft PytylikiWorkbench___open_source(self, path) {
+    if (path["stat"]()["st_size"] > ((8 * 1024) * 1024)) {
+        # py-stmt: raise embedded.WorkbenchError('Source file exceeds the 8 MiB editor limit')
+    }
+    # py-try
+    make source := path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise embedded.WorkbenchError(f'Cannot open source file: {exc}') from exc
+    make _ := self["source_editor"]["delete"]("1.0", "end")
+    make _ := self["source_editor"]["insert"]("1.0", source)
+    # py-assign: self._source_path = path.resolve()
+    vary _tmp_assign := path["resolve"]()
+    make _ := self["source_label"]["set"](pick(self["_project_root"], str(path["relative_to"](self["_project_root"])), str(path)))
+    make _ := self["tabs"]["select"](0)
+}
+
+craft PytylikiWorkbench__save_source(self) {
+    if ((not self["_project_root"]) or (not self["_source_path"])) {
+        yield false
+    }
+    # py-try
+    make _ := self["_source_path"]["relative_to"](self["_project_root"]["resolve"]())
+    make source := self["source_editor"]["get"]("1.0", "end-1c")
+    if (len(source["encode"]("utf-8")) > ((8 * 1024) * 1024)) {
+        # py-stmt: raise embedded.WorkbenchError('Source file exceeds the 8 MiB editor limit')
+    }
+    make _ := self["_source_path"]["write_text"](source, "utf-8", "\n")
+    make _ := self["status"]["set"]("Saved source · " ++ text(self["_source_path"]["name"]))
+    yield true
+    # py-except (ValueError, OSError, embedded.WorkbenchError)
+    make _ := messagebox["showerror"]("Cannot save source", str(exc))
+    yield false
+}
+
+craft PytylikiWorkbench__start_build(self) {
+    if (not self["_project_root"]) {
+        yield nothing
+    }
+    if self["_build_busy"] {
+        yield nothing
+    }
+    if (self["_source_path"] and (not self["save_source"]())) {
+        yield nothing
+    }
+    # py-try
+    make _ := embedded["load_project"](self["_project_root"])
+    # py-except embedded.WorkbenchError
+    make _ := messagebox["showerror"]("Project validation failed", str(exc))
+    yield nothing
+    make project_root := self["_project_root"]
+    make cancel_event := threading["Event"]()
+    # py-assign: self._build_busy = True
+    vary _tmp_assign := true
+    # py-assign: self._build_cancel = cancel_event
+    change _tmp_assign := cancel_event
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["cancel_button"]["configure"]("normal")
+    make _ := self["status"]["set"]("Building Embedded C project…")
+    make _ := self["_append_build"]("\n=== Pytyliki Embedded C build started ===\n")
+    craft worker() {
+        # py-try
+        make report := embedded["build_project"](project_root, cancel_event)
+        make _ := self["_embedded_results"]["put"](["build", report])
+        # py-except (embedded.WorkbenchError, OSError)
+        make _ := self["_embedded_results"]["put"](["build_error", str(exc)])
+    }
+
+    make _ := threading["Thread"](worker, "pytyliki-embedded-build", true)["start"]()
+}
+
+craft PytylikiWorkbench__cancel_build(self) {
+    if self["_build_cancel"] {
+        make _ := self["_build_cancel"]["set"]()
+        make _ := self["status"]["set"]("Build cancellation requested…")
+    }
+}
+
+craft PytylikiWorkbench___handle_build_report(self, report) {
+    # py-assign: self._build_busy = False
+    vary _tmp_assign := false
+    make _ := self["cancel_button"]["configure"]("disabled")
+    # py-assign: self._build_report = report
+    change _tmp_assign := report
+    make _ := self["_append_build"]((json["dumps"](report, false, 2) + "\n"))
+    make _ := self["_render_memory"](report["get"]("memory", {}))
+    make _ := self["_refresh_project_state"]()
+    make _ := self["tabs"]["select"](1)
+    make _ := self["status"]["set"](pick(report["get"]("success"), "Build completed", "Build failed · see diagnostics"))
+    if report["get"]("success") {
+        make _ := self["_append_build"]("\nBUILD SUCCESS · artifact and command evidence recorded\n")
+    } else {
+        make _ := self["_append_build"]("\nBUILD FAILED · no successful artifact is claimed\n")
+    }
+}
+
+craft PytylikiWorkbench___render_memory(self, memory) {
+    make _ := self["memory_tree"]["delete"]()
+    make regions := memory["get"]("regions", [])
+    each region in regions {
+        make _ := self["memory_tree"]["insert"]("", "end", [region["name"], text(region["used_bytes"]), text(region["capacity_bytes"]), text(region["usage_percent"]) ++ "%", pick((not region["get"]("accounted")), "N/A", pick(region["fits"], "FITS", "OVERFLOW"))])
+    }
+    if (memory["get"]("status") in ["analyzed", "partial"]) {
+        if (memory["get"]("status") == "partial") {
+            vary summary := "Memory accounting is incomplete; one or more output sections are not assigned to a region."
+        } else {
+            vary summary := pick(memory["get"]("all_regions_fit"), "All configured regions fit.", "A region overflowed or one or more mapped sections fall outside their declared address range.")
+        }
+        make unmapped := memory["get"]("unmapped_sections", [])
+        make misplaced := sum("(len(region.get('misplaced_sections', [])) for region in regions)")
+        if unmapped {
+            change summary := (summary + " Unmapped output sections: " ++ text(len(unmapped)) ++ ".")
+        }
+        if misplaced {
+            change summary := (summary + " Sections outside declared region ranges: " ++ text(misplaced) ++ ".")
+        }
+        make _ := self["memory_summary"]["set"]((summary + " Inspect the build report for section addresses."))
+    } else {
+        if (memory["get"]("status") == "map_unavailable") {
+            make _ := self["memory_summary"]["set"]("Link succeeded, but the selected toolchain did not produce a linker map. Memory usage is unknown.")
+        } else {
+            if (memory["get"]("status") == "map_unrecognized") {
+                make _ := self["memory_summary"]["set"]("Link succeeded, but the linker map contained no recognized GNU output-section rows. Memory usage is unknown.")
+            } else {
+                if (memory["get"]("status") == "analysis_error") {
+                    make _ := self["memory_summary"]["set"](("Link succeeded, but linker map analysis failed: " + str(memory["get"]("error", "unknown parser error"))))
+                } else {
+                    make _ := self["memory_summary"]["set"]("No memory budget is configured for this target profile.")
+                }
+            }
+        }
+    }
+}
+
+craft PytylikiWorkbench__inspect_profile(self) {
+    make _ := self["_run_host"]("Processor profile", ["--profile", "--json"], 30)
+}
+
+craft PytylikiWorkbench__run_suite(self) {
+    make _ := self["_run_host"]("Bounded measurement suite", ["--suite", "--repeat", "3", "--json"], 180)
+}
+
+craft PytylikiWorkbench___run_host(self, label, args, timeout) {
+    if self["_busy"] {
+        yield nothing
+    }
+    if (not self["_cli"]) {
+        make _ := messagebox["showerror"]("Pytyliki CLI unavailable", "Build the native CMake workbench target to enable host inspection.")
+        yield nothing
+    }
+    # py-assign: self._busy = True
+    vary _tmp_assign := true
+    make _ := self["status"]["set"]("Running " ++ text(label["lower"]()) ++ "…")
+    make _ := self["_append_host"]("\n$ pytyliki " ++ text(" "["join"](args)) ++ "\n")
+    craft worker() {
+        # py-try
+        make completed := subprocess["run"]([self["_cli"], args], true, true, "utf-8", "replace", timeout, false, false)
+        make _ := self["_results"]["put"]([label, completed["returncode"], completed["stdout"], completed["stderr"]])
+        # py-except subprocess.TimeoutExpired
+        make _ := self["_results"]["put"]([label, 124, "", "Command exceeded the " ++ text(timeout) ++ "s time limit."])
+        # py-except OSError
+        make _ := self["_results"]["put"]([label, 127, "", "Could not start native CLI: " ++ text(exc)])
+    }
+
+    make _ := threading["Thread"](worker, "pytyliki-host-cli", true)["start"]()
+}
+
+craft PytylikiWorkbench___poll_results(self) {
+    # py-try
+    while true {
+        # py-assign: label, code, stdout, stderr = self._results.get_nowait()
+        vary _tmp_assign := self["_results"]["get_nowait"]()
+        make label := _tmp_assign[0]
+        make code := _tmp_assign[1]
+        make stdout := _tmp_assign[2]
+        make stderr := _tmp_assign[3]
+        # py-assign: self._busy = False
+        vary _tmp_assign := false
+        make _ := self["status"]["set"](text(label) ++ ": " ++ text(pick((code == 0), "complete", "exit " ++ text(code))))
+        if stdout {
+            # py-try
+            # py-assign: self._last_json = json.loads(stdout)
+            vary _tmp_assign := json["loads"](stdout)
+            vary rendered := json["dumps"](self["_last_json"], false, 2, true)
+            # py-except json.JSONDecodeError
+            # py-assign: self._last_json = None
+            change _tmp_assign := nothing
+            change rendered := stdout
+            make _ := self["_append_host"]((rendered + pick(rendered["endswith"]("\n"), "", "\n")))
+        }
+        if stderr {
+            make _ := self["_append_host"]((("\n[stderr]\n" + stderr) + pick(stderr["endswith"]("\n"), "", "\n")))
+        }
+        if (code != 0) {
+            make _ := messagebox["showwarning"]("Host operation did not complete", text(label) ++ " exited with code " ++ text(code) ++ ". See Host processor tab.")
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    # py-try
+    while true {
+        # py-assign: kind, payload = self._embedded_results.get_nowait()
+        vary _tmp_assign := self["_embedded_results"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make payload := _tmp_assign[1]
+        if (kind == "build") {
+            make _ := self["_handle_build_report"](payload)
+        } else {
+            if (kind == "build_error") {
+                # py-assign: self._build_busy = False
+                vary _tmp_assign := false
+                make _ := self["cancel_button"]["configure"]("disabled")
+                make _ := self["_append_build"]("\nBUILD ERROR\n" ++ text(payload) ++ "\n")
+                make _ := self["_refresh_project_state"]()
+                make _ := self["status"]["set"]("Build could not start")
+                make _ := messagebox["showerror"]("Embedded C build failed", str(payload))
+            }
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    make _ := self["after"](100, self["_poll_results"])
+}
+
+craft PytylikiWorkbench___append(self, value) {
+    # py-aug: self._log_text += value
+    if (self["output"] != nothing) {
+        # py-try
+        make _ := self["output"]["configure"]("normal")
+        make _ := self["output"]["insert"]("end", value)
+        make _ := self["output"]["see"]("end")
+        # py-except tk.TclError
+        # py-assign: self.output = None
+        vary _tmp_assign := nothing
+    }
+}
+
+craft PytylikiWorkbench__clear_output(self) {
+    # py-assign: self._log_text = ''
+    vary _tmp_assign := ""
+    if (self["output"] != nothing) {
+        # py-try
+        make _ := self["output"]["delete"]("1.0", "end")
+        # py-except tk.TclError
+        # py-assign: self.output = None
+        change _tmp_assign := nothing
+    }
+    make _ := self["_set_status"]("ЖУРНАЛ ОЧИЩЕН · ДАННЫЕ ОТЧЁТА СОХРАНЕНЫ")
+}
+
+craft PytylikiWorkbench__open_report(self) {
+    make source := filedialog["askopenfilename"]("Открыть отчёт Pytyliki", [["JSON и текстовые отчёты", "*.json *.txt *.log"], ["Все файлы", "*.*"]], self)
+    if (not source) {
+        yield nothing
+    }
+    # py-try
+    make raw := Path(source)["read_text"]("utf-8")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Не удалось открыть отчёт", str(exc), self)
+    yield nothing
+    # py-try
+    make report := json["loads"](raw)
+    make _ := self["_record_report"](report)
+    # py-except json.JSONDecodeError
+    # py-assign: self._last_json = None
+    vary _tmp_assign := nothing
+    # py-assign: self._report_preview_text = raw
+    vary _tmp_assign := raw
+    make _ := self["_set_status"]("ОТЧЁТ ОТКРЫТ · " ++ text(Path(source)["name"]))
+    make _ := self["_navigate"]("reports")
+}
+
+craft PytylikiWorkbench__save_report(self) {
+    if (self["_last_json"] == nothing) {
+        make _ := messagebox["showinfo"]("Нет JSON отчёта", "Сначала получите или откройте корректный JSON-отчёт.", self)
+        yield nothing
+    }
+    make target := filedialog["asksaveasfilename"]("Сохранить JSON отчёт Pytyliki", ".json", [["JSON report", "*.json"], ["All files", "*.*"]], self)
+    if (not target) {
+        yield nothing
+    }
+    # py-try
+    make _ := Path(target)["write_text"]((json["dumps"](self["_last_json"], false, 2, true) + "\n"), "utf-8")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Не удалось сохранить отчёт", str(exc), self)
+    yield nothing
+    make _ := self["_set_status"]("ОТЧЁТ СОХРАНЁН · " ++ text(Path(target)["name"]))
+}
+
+craft PytylikiWorkbench__copy_report(self) {
+    if (self["_last_json"] == nothing) {
+        make _ := messagebox["showinfo"]("Нет JSON отчёта", "Корректный JSON-отчёт ещё не загружен.", self)
+        yield nothing
+    }
+    make value := json["dumps"](self["_last_json"], false, 2, true)
+    make _ := self["clipboard_clear"]()
+    make _ := self["clipboard_append"](value)
+    make _ := self["_set_status"]("JSON ОТЧЁТ СКОПИРОВАН")
+}
+
+craft PytylikiWorkbench__copy_selection(self) {
+    make widget := self["focus_get"]()
+    if (widget != nothing) {
+        # py-try
+        make _ := widget["event_generate"]("<<Copy>>")
+        # py-except tk.TclError
+        # pass
+    }
+}
+
+craft PytylikiWorkbench__select_all(self) {
+    make widget := self["focus_get"]()
+    if isinstance(widget, [tk["Text"], ScrolledText]) {
+        make _ := widget["tag_add"]("sel", "1.0", "end-1c")
+        make _ := widget["mark_set"]("insert", "1.0")
+        make _ := widget["see"]("insert")
+    } else {
+        if isinstance(widget, [tk["Entry"], ttk["Entry"], ttk["Spinbox"]]) {
+            make _ := widget["select_range"](0, "end")
+            make _ := widget["icursor"]("end")
+        }
+    }
+}
+
+craft PytylikiWorkbench___show_latest_output(self) {
+    make _ := self["_navigate"]("console")
+    if (self["output"] != nothing) {
+        make _ := self["output"]["see"]("end")
+        make _ := self["output"]["focus_set"]()
+    }
+}
+
+craft PytylikiWorkbench___rediscover_cli(self) {
+    # py-assign: self._cli = find_cli()
+    vary _tmp_assign := find_cli()
+    if self["_cli"] {
+        make _ := self["_set_status"]("NATIVE CLI CONNECTED · " ++ text(Path(self["_cli"])["name"]))
+    } else {
+        make _ := self["_set_status"]("NATIVE CLI NOT FOUND")
+    }
+    make _ := self["_render_page"]()
+    make _ := self["_sync_run_buttons"]()
+}
+
+craft PytylikiWorkbench___show_about(self) {
+    make _ := messagebox["showinfo"]("О Pytyliki Workbench", "Pytyliki Workbench — локальная диагностика процессора и ограниченные измерения.\n\nПоддерживаемые действия: read-only processor profile и bounded measurement suite.\n\nПриложение не изменяет прошивку, напряжение, частоты, affinity, драйверы или устройства.\nИзмерения описывают только конкретную машину и конкретный запуск.", self)
+}
+
+craft PytylikiWorkbench___smoke_commands(self) {
+    make commands := [["processor profile", ["--profile", "--json"]], ["bounded measurement suite", ["--suite", "--repeat", "3", "--json"]]]
+    each _item in commands {
+        # py-try
+        make completed := subprocess["run"]([self["_cli"], arguments], true, true, "utf-8", "replace", 120, false, false)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ ": " ++ text(exc)
+        yield 1
+        if (completed["returncode"] != 0) {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ " exited " ++ text(completed["returncode"]) ++ ": " ++ text(completed["stderr"][slice_range((-2000), nothing)])
+            yield 1
+        }
+        # py-try
+        make report := json["loads"](completed["stdout"])
+        # py-except json.JSONDecodeError
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ " returned invalid JSON: " ++ text(exc)
+        yield 1
+        if (report["get"]("schema") != "pytyliki.report.v1") {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ " returned an unknown report schema"
+            yield 1
+        }
+        if ((label == "processor profile") and (not report["get"]("profile", {})["get"]("architecture"))) {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: processor architecture is missing"
+            yield 1
+        }
+        if (label == "bounded measurement suite") {
+            make suite := report["get"]("suite", {})
+            if ((suite["get"]("measured_runs") != 3) or (suite["get"]("integrity_ok") != true)) {
+                emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: suite integrity contract failed"
+                yield 1
+            }
+        }
+    }
+    emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE:PASS"
+    yield 0
+}
+
+craft re_slug(value) {
+    vary slug := ""["join"]("(ch.lower() if ch.isalnum() else '-' for ch in value)")["strip"]("-")
+    while ("--" in slug) {
+        change slug := slug["replace"]("--", "-")
+    }
+    yield (slug[slice_range(0, 64)] or "embedded-project")
+}
+
+craft run_package_smoke_test() {
+    # Verify the frozen package can import the Embedded C module and run its native CLI.
+    if (embedded["PROJECT_SCHEMA"] != "pytyliki.embedded-project.v1") {
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: Embedded C module is missing"
+        yield 1
+    }
+    make app := PytylikiWorkbench["__new__"](PytylikiWorkbench)
+    # py-assign: app._cli = find_cli()
+    vary _tmp_assign := find_cli()
+    if (not app["_cli"]) {
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: native CLI is missing"
+        yield 1
+    }
+    make commands := [["processor profile", ["--profile", "--json"]], ["bounded measurement suite", ["--suite", "--repeat", "3", "--json"]]]
+    each _item in commands {
+        # py-try
+        make completed := subprocess["run"]([cli, arguments], true, true, "utf-8", "replace", 120, false, false)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ ": " ++ text(exc)
+        yield 1
+        if (completed["returncode"] != 0) {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ " exited " ++ text(completed["returncode"]) ++ ": " ++ text(completed["stderr"][slice_range((-2000), nothing)])
+            yield 1
+        }
+        # py-try
+        make report := json["loads"](completed["stdout"])
+        # py-except json.JSONDecodeError
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ " returned invalid JSON: " ++ text(exc)
+        yield 1
+        if (report["get"]("schema") != "pytyliki.report.v1") {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: " ++ text(label) ++ " returned an unknown report schema"
+            yield 1
+        }
+        if ((label == "processor profile") and (not report["get"]("profile", {})["get"]("architecture"))) {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: processor architecture is missing"
+            yield 1
+        }
+        if (label == "bounded measurement suite") {
+            make suite := report["get"]("suite", {})
+            if ((suite["get"]("measured_runs") != 3) or (suite["get"]("integrity_ok") != true)) {
+                emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: suite integrity contract failed"
+                yield 1
+            }
+        }
+    }
+    make path_checks := [["control-center/catalog.json", true], ["../outside-repository.txt", false]]
+    each _item in path_checks {
+        # py-try
+        make path_result := subprocess["run"]([cli, "--validate-path", relative_path], true, true, "utf-8", "replace", 5, false, false)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: native path validation: " ++ text(exc)
+        yield 1
+        make accepted := ((path_result["returncode"] == 0) and (path_result["stdout"]["strip"]() == "safe"))
+        if (accepted != should_be_safe) {
+            emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE: native path policy mismatch for " ++ text(relative_path) ++ ": exit=" ++ text(path_result["returncode"]) ++ ", stdout=" ++ text(path_result["stdout"]) ++ ", stderr=" ++ text(path_result["stderr"])
+            yield 1
+        }
+    }
+    emit "PYTYLIKI_DESKTOP_PACKAGE_SMOKE:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    if ("--smoke-test" in sys["argv"]) {
+        # py-stmt: raise SystemExit(run_package_smoke_test())
+    }
+    make _ := PytylikiWorkbench()["mainloop"]()
+}

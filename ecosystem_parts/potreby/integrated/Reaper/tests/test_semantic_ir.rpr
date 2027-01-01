@@ -1,0 +1,133 @@
+# Converted from Python: integrated/Reaper/tests/test_semantic_ir.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.parser import parse
+# py-import: from reaper.source import LineIndex
+# py-import: from reaper.semantic_ir import FunctionSignature, IRCall, analyze_expression_source, IRIntrinsic, IRTypeChecker, IRVar, lower_expression, verify_semantic_ir
+# class SemanticIRTests(unittest.TestCase)
+craft SemanticIRTests__test_multiline_arrow_pipeline_lowers_with_piped_value_first(self) {
+    make source := "make result := raw_lines\n    -> parse_codes()\n    -> sum_counts()\n    -> filter_5xx()"
+    make module := lower_expression(parse(source, "pipeline.rpr"), "pipeline.rpr")
+    make _ := verify_semantic_ir(module)
+    make outer := module["root"]
+    make _ := self["assertIsInstance"](outer, IRCall)
+    make _ := self["assertTrue"](outer["from_pipe"])
+    make _ := self["assertIsInstance"](outer["callee"], IRVar)
+    make _ := self["assertEqual"](outer["callee"]["name"], "filter_5xx")
+    make _ := self["assertEqual"](len(outer["arguments"]), 1)
+    make previous := outer["arguments"][0]
+    make _ := self["assertIsInstance"](previous, IRCall)
+    make _ := self["assertTrue"](previous["from_pipe"])
+    make _ := self["assertIsInstance"](previous["callee"], IRVar)
+    make _ := self["assertEqual"](previous["callee"]["name"], "sum_counts")
+    make _ := self["assertIsInstance"](previous["arguments"][0], IRCall)
+    make _ := self["assertEqual"](previous["arguments"][0]["callee"]["name"], "parse_codes")
+    make _ := self["assertEqual"](previous["arguments"][0]["arguments"][0]["name"], "raw_lines")
+}
+
+craft SemanticIRTests__test_pipe_lowering_preserves_pipe_and_stage_source_provenance(self) {
+    make source := "make result := items\n  -> transform()"
+    make module := lower_expression(parse(source, "origin.rpr"), "origin.rpr")
+    make call := module["root"]
+    make _ := self["assertIsInstance"](call, IRCall)
+    make _ := self["assertEqual"](call["span"]["source_id"], "origin.rpr")
+    make _ := self["assertEqual"](call["span"]["line"], 2)
+    make _ := self["assertEqual"](call["span"]["column"], 6)
+    make _ := self["assertEqual"](call["origin"]["transformation"], "pipe-lowering")
+    make _ := self["assertEqual"](len(call["origin"]["related"]), 2)
+    make pipe_span := call["origin"]["related"][0]
+    make _ := self["assertEqual"]([pipe_span["line"], pipe_span["column"]], [2, 3])
+}
+
+craft SemanticIRTests__test_operator_expressions_become_named_intrinsic_calls(self) {
+    make module := lower_expression(parse("emit status >= 500", "compare.rpr"), "compare.rpr")
+    make _ := self["assertIsInstance"](module["root"], IRCall)
+    make _ := self["assertIsInstance"](module["root"]["callee"], IRIntrinsic)
+    make _ := self["assertEqual"](module["root"]["callee"]["name"], "ge")
+}
+
+craft SemanticIRTests__test_type_error_points_to_the_failing_pipeline_stage(self) {
+    make source := "make result := raw_lines\n    -> parse_codes()\n    -> sum_counts()\n    -> filter_5xx()"
+    make module := lower_expression(parse(source, "pipeline.rpr"), "pipeline.rpr")
+    make signatures := {"parse_codes": FunctionSignature(["List[Text]"], "List[Int]"), "sum_counts": FunctionSignature(["List[Int]"], "Int"), "filter_5xx": FunctionSignature(["List[Int]"], "List[Int]")}
+    make result := IRTypeChecker({"raw_lines": "List[Text]"}, signatures)["check"](module)
+    make _ := self["assertFalse"](result["ok"])
+    make diagnostic := result["diagnostics"][0]
+    make _ := self["assertEqual"](diagnostic["code"], "RPR-I0002")
+    make _ := self["assertIn"]("filter_5xx", diagnostic["message"])
+    make _ := self["assertEqual"]([diagnostic["span"]["line"], diagnostic["span"]["column"]], [4, 8])
+    make rendered := diagnostic["format"](source)
+    make _ := self["assertIn"]("pipeline.rpr:4:8", rendered)
+    make _ := self["assertIn"]("ir_node: IRCall", rendered)
+    make _ := self["assertIn"]("^^^^^^^^^^", rendered)
+}
+
+craft SemanticIRTests__test_valid_map_callback_contract(self) {
+    make source := "make doubled := [1, 2, 3] -> map(double)"
+    make module := lower_expression(parse(source, "map.rpr"), "map.rpr")
+    make result := IRTypeChecker({"double": FunctionSignature(["Int"], "Int")})["check"](module)
+    make _ := self["assertTrue"](result["ok"], result["diagnostics"])
+    make _ := self["assertEqual"](result["return_type"], "List[Int]")
+    make _ := self["assertEqual"](result["typed_module"]["root"]["inferred_type"], "List[Int]")
+    make _ := self["assertEqual"](result["typed_module"]["root"]["callee"]["inferred_type"], "Function")
+    make _ := self["assertEqual"](result["typed_module"]["root"]["arguments"][0]["inferred_type"], "List[Int]")
+}
+
+craft SemanticIRTests__test_arrow_is_an_alias_for_existing_double_colon_pipe(self) {
+    make arrow := lower_expression(parse("emit values -> size()", "arrow.rpr"), "arrow.rpr")
+    make legacy := lower_expression(parse("emit values :: size()", "legacy.rpr"), "legacy.rpr")
+    make _ := self["assertIsInstance"](arrow["root"], IRCall)
+    make _ := self["assertIsInstance"](legacy["root"], IRCall)
+    make _ := self["assertTrue"](arrow["root"]["from_pipe"])
+    make _ := self["assertTrue"](legacy["root"]["from_pipe"])
+    make _ := self["assertEqual"](arrow["root"]["callee"]["name"], legacy["root"]["callee"]["name"])
+    make _ := self["assertEqual"](len(arrow["root"]["arguments"]), len(legacy["root"]["arguments"]))
+}
+
+craft SemanticIRTests__test_comparison_type_mismatch_uses_operator_span(self) {
+    make source := "emit code >= \"500\""
+    make analysis := analyze_expression_source(source, "compare.rpr", {"code": "Int"})
+    make _ := self["assertFalse"](analysis["ok"])
+    make diagnostic := analysis["type_check"]["diagnostics"][0]
+    make _ := self["assertEqual"](diagnostic["code"], "RPR-I0002")
+    make _ := self["assertEqual"]([diagnostic["span"]["line"], diagnostic["span"]["column"]], [1, 11])
+    make rendered := diagnostic["format"](source)
+    make _ := self["assertIn"]("operator 'ge' cannot compare Int with Text", rendered)
+    make _ := self["assertIn"]("ir_node: IRCall", rendered)
+}
+
+craft SemanticIRTests__test_line_index_handles_crlf_and_trailing_newlines(self) {
+    make source := "one\r\ntwo\n"
+    make index := LineIndex(source)
+    make _ := self["assertEqual"](index["line_text"](1), "one")
+    make _ := self["assertEqual"](index["line_text"](2), "two")
+    make _ := self["assertEqual"](index["line_text"](3), "")
+    make _ := self["assertEqual"](index["byte_position"](len("one\r\n"["encode"]("utf-8"))), [2, 1])
+    make _ := self["assertEqual"](index["byte_position"](len(source["encode"]("utf-8"))), [3, 1])
+}
+
+craft SemanticIRTests__test_crlf_newlines_keep_byte_and_line_coordinates_consistent(self) {
+    make source := "make value := 1\r\nemit value"
+    make tokens := tokenize(source, "windows.rpr")
+    make emit_py := next("(token for token in tokens if token.value == 'emit')")
+    make _ := self["assertEqual"]([emit_py["line"], emit_py["column"]], [2, 1])
+    make _ := self["assertEqual"](emit_py["start_byte"], len("make value := 1\r\n"["encode"]("utf-8")))
+}
+
+craft SemanticIRTests__test_utf8_byte_offsets_are_not_confused_with_character_columns(self) {
+    make source := "# комментарий\nmake result := raw_lines -> missing_stage()"
+    make tokens := tokenize(source, "unicode.rpr")
+    make stage := next("(token for token in tokens if token.value == 'missing_stage')")
+    make expected := len(source[slice_range(0, source["index"]("missing_stage"))]["encode"]("utf-8"))
+    make _ := self["assertEqual"](stage["start_byte"], expected)
+    make _ := self["assertEqual"](stage["line"], 2)
+    make _ := self["assertEqual"](stage["column"], 29)
+    make _ := self["assertEqual"](stage["span"]["source_id"], "unicode.rpr")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

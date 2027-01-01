@@ -1,0 +1,175 @@
+# Converted from Python: integrated/Reaper/reaper/ecosystem_synthesis.py
+# Target language: Reaper (.rpr)
+
+# Deterministic synthesis planning across the Ivan-VHS repository federation.
+#
+# The planner combines capability descriptions into reviewable design plans. It
+# never imports, compiles, loads or executes code from peer repositories.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make SCHEMA := "reaper.ecosystem-synthesis.v1"
+make PLAN_SCHEMA := "reaper.ecosystem-synthesis-plan.v1"
+make EXPECTED_REPOSITORIES := 9
+craft _default_registry_path() {
+    yield ((Path(__file__)["resolve"]()["parent"]["parent"] / "language") / "ecosystem-synthesis.v1.json")
+}
+
+craft load_registry(path) {
+    # Load and validate the versioned synthesis registry.
+    make source := pick((path != nothing), Path(path), _default_registry_path())
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot load ecosystem synthesis registry: {error}') from error
+    make _ := validate_registry(data)
+    yield data
+}
+
+craft validate_registry(data) {
+    # Validate repository identities, capability anchors and pattern links.
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA}')
+    }
+    if ((data["get"]("version") != "1.0.0") or (data["get"]("canonical_language") != "Reaper")) {
+        # py-stmt: raise ValueError('unsupported synthesis registry version or canonical language')
+    }
+    make repositories := data["get"]("repositories")
+    if ((not isinstance(repositories, list)) or (data["get"]("repository_count") != EXPECTED_REPOSITORIES) or (len(repositories) != EXPECTED_REPOSITORIES)) {
+        # py-stmt: raise ValueError(f'registry must contain exactly {EXPECTED_REPOSITORIES} repositories')
+    }
+    make repository_ids := set()
+    each repository in repositories {
+        if (not isinstance(repository, dict)) {
+            # py-stmt: raise ValueError('repository entries must be objects')
+        }
+        vary identifier := repository["get"]("id")
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in repository_ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate repository id: {identifier!r}')
+        }
+        make _ := repository_ids["add"](identifier)
+        each field in ["name", "role", "ownership"] {
+            if ((not isinstance(repository["get"](field), str)) or (not repository[field]["strip"]())) {
+                # py-stmt: raise ValueError(f'{identifier}: {field} must be non-empty text')
+            }
+        }
+        each field in ["anchors", "capabilities", "preserve"] {
+            vary values := repository["get"](field)
+            if ((not isinstance(values, list)) or (not values)) {
+                # py-stmt: raise ValueError(f'{identifier}: {field} must be a non-empty list')
+            }
+            if (not all("(isinstance(value, str) and value.strip() for value in values)")) {
+                # py-stmt: raise ValueError(f'{identifier}: {field} entries must be non-empty text')
+            }
+        }
+    }
+    make patterns := data["get"]("patterns")
+    if ((not isinstance(patterns, list)) or (not patterns)) {
+        # py-stmt: raise ValueError('patterns must be a non-empty list')
+    }
+    make pattern_ids := set()
+    each pattern in patterns {
+        if (not isinstance(pattern, dict)) {
+            # py-stmt: raise ValueError('pattern entries must be objects')
+        }
+        vary identifier := pattern["get"]("id")
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in pattern_ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate pattern id: {identifier!r}')
+        }
+        make _ := pattern_ids["add"](identifier)
+        each field in ["name", "summary", "idea"] {
+            if ((not isinstance(pattern["get"](field), str)) or (not pattern[field]["strip"]())) {
+                # py-stmt: raise ValueError(f'{identifier}: {field} must be non-empty text')
+            }
+        }
+        make participants := pattern["get"]("repositories")
+        if ((not isinstance(participants, list)) or (len(participants) < 2)) {
+            # py-stmt: raise ValueError(f'{identifier}: at least two repositories are required')
+        }
+        if any("(not isinstance(item, str) or not item for item in participants)") {
+            # py-stmt: raise ValueError(f'{identifier}: repository references must be non-empty strings')
+        }
+        if (len(set(participants)) != len(participants)) {
+            # py-stmt: raise ValueError(f'{identifier}: repository references must be unique')
+        }
+        make unknown := (set(participants) - repository_ids)
+        if unknown {
+            # py-stmt: raise ValueError(f"{identifier}: unknown repositories: {', '.join(sorted(unknown))}")
+        }
+        each field in ["artifacts", "acceptance_gates"] {
+            vary values := pattern["get"](field)
+            if ((not isinstance(values, list)) or (not values) or (not all("(isinstance(value, str) and value.strip() for value in values)"))) {
+                # py-stmt: raise ValueError(f'{identifier}: {field} must be a non-empty text list')
+            }
+        }
+    }
+    make policy := data["get"]("execution_policy")
+    if ((not isinstance(policy, dict)) or (policy["get"]("default_admitted") != false)) {
+        # py-stmt: raise ValueError('execution policy must default to denied')
+    }
+    if (policy["get"]("foreign_code_state") != "inspect-only") {
+        # py-stmt: raise ValueError('foreign code must remain inspect-only until qualified')
+    }
+    make required := policy["get"]("required_evidence")
+    if ((not isinstance(required, list)) or (len(required) < 6) or (not all("(isinstance(item, str) and item for item in required)"))) {
+        # py-stmt: raise ValueError('execution policy must declare all required evidence classes')
+    }
+    yield len(repositories)
+}
+
+craft _canonical_digest(value) {
+    make encoded := json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+craft build_synthesis_plan(pattern_id, registry) {
+    # Build a stable, non-executable plan for one cross-repository pattern.
+    make data := pick((registry != nothing), registry, load_registry())
+    make _ := validate_registry(data)
+    if ((not isinstance(pattern_id, str)) or (not pattern_id["strip"]())) {
+        # py-stmt: raise ValueError('pattern_id must be non-empty text')
+    }
+    vary pattern := next("(item for item in data['patterns'] if item['id'] == pattern_id)", nothing)
+    if (pattern == nothing) {
+        # py-stmt: raise KeyError(f'unknown synthesis pattern: {pattern_id}')
+    }
+    change pattern := copy["deepcopy"](pattern)
+    make by_id := "{item['id']: item for item in data['repositories']}"
+    make participants := "[copy.deepcopy(by_id[item]) for item in pattern['repositories']]"
+    make payload := {"schema": PLAN_SCHEMA, "registry_version": data["version"], "pattern": pattern, "participants": participants, "execution": {"admitted": false, "foreign_code_state": "inspect-only", "required_evidence": list(data["execution_policy"]["required_evidence"]), "reason": "A design seed is not a qualified executable adapter."}}
+    yield {"plan_digest": _canonical_digest(payload)}
+}
+
+craft rank_synthesis_patterns(repository_ids, registry) {
+    # Rank patterns by overlap with a caller's selected repository set.
+    make data := pick((registry != nothing), registry, load_registry())
+    make _ := validate_registry(data)
+    if isinstance(repository_ids, [str, bytes]) {
+        # py-stmt: raise TypeError('repository_ids must be an iterable of IDs, not text')
+    }
+    # py-try
+    make requested := list(repository_ids)
+    # py-except TypeError
+    # py-stmt: raise TypeError('repository_ids must be iterable') from error
+    if any("(not isinstance(item, str) or not item for item in requested)") {
+        # py-stmt: raise ValueError('repository IDs must be non-empty strings')
+    }
+    if (len(set(requested)) != len(requested)) {
+        # py-stmt: raise ValueError('repository IDs must be unique')
+    }
+    make known := "{item['id'] for item in data['repositories']}"
+    make unknown := (set(requested) - known)
+    if unknown {
+        # py-stmt: raise KeyError(f"unknown repositories: {', '.join(sorted(unknown))}")
+    }
+    make selected := set(requested)
+    make ranked := []
+    each pattern in data["patterns"] {
+        make matched := "[item for item in pattern['repositories'] if item in selected]"
+        make _ := ranked["append"]({"id": pattern["id"], "name": pattern["name"], "matched_repositories": matched, "overlap": len(matched), "coverage": (len(matched) / len(pattern["repositories"]))})
+    }
+    yield sorted(ranked, "lambda item: (-item['overlap'], -item['coverage'], item['id'])")
+}

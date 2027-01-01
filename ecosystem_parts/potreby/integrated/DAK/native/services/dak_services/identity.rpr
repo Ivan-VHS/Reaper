@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/identity.py
+# Target language: Reaper (.rpr)
+
+# Canonical DAK service import for the separate DuckID adapter.
+# py-import: from duckos_services.identity import *

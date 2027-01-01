@@ -1,0 +1,120 @@
+# Converted from Python: integrated/DAK/tests/test_gaming_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dakos.gaming import GamingPolicyError, assess_capabilities, load_rule_catalog, plan_session_transition
+# class GamingPolicyTests(unittest.TestCase)
+craft GamingPolicyTests__test_catalog_contains_exactly_66_ordered_rules(self) {
+    make catalog := load_rule_catalog()
+    make _ := self["assertEqual"](catalog["rule_count"], 66)
+    make _ := self["assertEqual"]("[rule['number'] for rule in catalog['rules']]", list(range(1, 67)))
+    make _ := self["assertEqual"](len("{rule['id'] for rule in catalog['rules']}"), 66)
+}
+
+craft GamingPolicyTests__test_package_catalog_matches_the_repository_catalog(self) {
+    make root := ((Path(__file__)["resolve"]()["parents"][1] / "catalogs") / "game-performance-rules.v1.json")
+    make packaged := (((Path(__file__)["resolve"]()["parents"][1] / "dakos") / "gaming") / "game-performance-rules.v1.json")
+    make _ := self["assertEqual"](packaged["read_bytes"](), root["read_bytes"]())
+}
+
+craft GamingPolicyTests__test_rejects_duplicate_or_missing_rule_numbers(self) {
+    make catalog := load_rule_catalog()
+    # py-assign: catalog['rules'][-1]['number'] = 65
+    vary _tmp_assign := 65
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "rules.json")
+    make _ := path["write_text"](json["dumps"](catalog), "utf-8")
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := load_rule_catalog(path)
+}
+
+craft GamingPolicyTests__test_missing_providers_are_never_reported_as_supported(self) {
+    make report := assess_capabilities({})
+    make _ := self["assertEqual"](report["rule_count"], 66)
+    make _ := self["assertEqual"](report["summary"]["available"], 0)
+    make _ := self["assertEqual"](report["summary"]["unavailable"], 66)
+    make _ := self["assertFalse"](report["system_settings_changed"])
+}
+
+craft GamingPolicyTests__test_accepts_federated_oplage_evidence_document(self) {
+    # py-import: from dakos.gaming import assess_capability_document
+    make report := assess_capability_document({"schema": "oplague.dakos-gaming-evidence.v1", "system_mutations_performed": false, "providers": {"process_catalog": {"available": true, "provider": "OPlague", "version": "read-only", "reason": nothing}}})
+    make _ := self["assertEqual"](report["rules"][0]["status"], "partial")
+    make _ := self["assertFalse"](report["system_settings_changed"])
+}
+
+craft GamingPolicyTests__test_accepts_pytyliki_provider_evidence_document(self) {
+    # py-import: from dakos.gaming import assess_capability_document
+    make report := assess_capability_document({"schema": "dakos.gaming-provider-evidence.v1", "system_mutations_performed": false, "evidence_scope": "whole_host", "capabilities": {"cpu_telemetry": {"available": true, "provider": "Pytyliki", "version": "measured", "reason": nothing}}})
+    make cpu_rule := next("(item for item in report['rules'] if item['domain'] == 'cpu')")
+    make _ := self["assertEqual"](cpu_rule["status"], "partial")
+}
+
+craft GamingPolicyTests__test_provider_evidence_controls_readiness(self) {
+    make catalog := load_rule_catalog()
+    make required := catalog["rules"][0]["providers"]
+    make report := assess_capabilities("{name: True for name in required}", catalog)
+    make first := report["rules"][0]
+    make _ := self["assertEqual"](first["status"], "available")
+    make _ := self["assertTrue"](all("(item['available'] for item in first['evidence'])"))
+    make _ := self["assertFalse"](first["action_applied"])
+}
+
+craft GamingPolicyTests__test_rejects_unknown_provider_and_malformed_availability(self) {
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := assess_capabilities({"invented_control": true})
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := assess_capabilities({"process_catalog": {"available": "yes"}})
+}
+
+craft GamingPolicyTests__test_builds_the_session_profile_expected_by_reaper(self) {
+    # py-import: from dakos.gaming import build_session_profile
+    make profile := build_session_profile("sample-game", "directx12", 8, true, true)
+    make _ := self["assertEqual"](profile["schema"], "dakos.gaming-session-profile.v1")
+    make _ := self["assertEqual"](profile["worker_count"], 8)
+    make _ := self["assertFalse"](profile["execution_performed"])
+    make _ := self["assertIn"]("GPR-13", profile["source_rules"])
+}
+
+craft GamingPolicyTests__test_session_profile_builder_rejects_unsafe_inputs(self) {
+    # py-import: from dakos.gaming import build_session_profile
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := build_session_profile("../escape")
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := build_session_profile("sample", 1000)
+}
+
+craft GamingPolicyTests__test_session_lifecycle_is_explicit_and_non_executing(self) {
+    make starting := plan_session_transition("idle", "game_detected", "sample-game", "sample.exe")
+    make _ := self["assertEqual"](starting["to"], "starting")
+    make active := plan_session_transition("starting", "snapshot_created", "snapshot-1")
+    make _ := self["assertEqual"](active["to"], "active")
+    make background := plan_session_transition("active", "foreground_lost")
+    make _ := self["assertEqual"](background["to"], "background")
+    make restoring := plan_session_transition("background", "game_exited")
+    make _ := self["assertEqual"](restoring["to"], "restoring")
+    make restored := plan_session_transition("restoring", "restore_confirmed")
+    make _ := self["assertEqual"](restored["to"], "idle")
+    make _ := self["assertFalse"](restored["execution_performed"])
+}
+
+craft GamingPolicyTests__test_duplicate_events_are_idempotent(self) {
+    make result := plan_session_transition("background", "foreground_lost")
+    make _ := self["assertTrue"](result["idempotent"])
+    make _ := self["assertEqual"](result["actions"], [])
+}
+
+craft GamingPolicyTests__test_rejects_out_of_order_restore_and_unsafe_identity(self) {
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := plan_session_transition("idle", "game_exited")
+    # py-with: self.assertRaises(GamingPolicyError)
+    make _ := plan_session_transition("idle", "game_detected", "../escape", "game.exe")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

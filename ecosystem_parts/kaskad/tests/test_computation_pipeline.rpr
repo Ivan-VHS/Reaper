@@ -1,0 +1,127 @@
+# Converted from Python: tests/test_computation_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import unittest
+# py-import: from kaskad_k3.computation_pipeline import ComputationPlan, ComputationPlanError, ComputationTask, InputArtifact, ResourceBudget, TaskResult, plan_payload, result_chain_payload, sha256_json, validate_plan, validate_result, validate_result_chain
+craft make_plan(tasks) {
+    make artifact := InputArtifact("sample.input", ("a" * 64), "application/json", "fixture://sample", 128)
+    make budget := ResourceBudget(100, 4096, 5.0, 512)
+    if (tasks == nothing) {
+        change tasks := [ComputationTask("task.base", "exact_arithmetic", "k3.normalize", [], ["sample.input"], {"value": "0007"}, budget), ComputationTask("task.check", "property_check", "k3.invariant", ["task.base"], ["sample.input"], {"property": "normal"}, budget)]
+    }
+    yield ComputationPlan("plan.demo", "Check exact normalization", "2026-12-10T00:00:00Z", [artifact], tuple(tasks), "claim.example", ["No theorem is inferred from successful execution."], budget)
+}
+
+craft result(task_id, output) {
+    yield TaskResult(task_id, "computed", "2026-12-10T00:00:01Z", "2026-12-10T00:00:02Z", output, sha256_json(output), steps, 128, 0.25, "python-3.12/linux-x86_64")
+}
+
+# class ComputationPlanTests(unittest.TestCase)
+craft ComputationPlanTests__test_plan_is_valid_and_order_is_deterministic(self) {
+    make report := validate_plan(make_plan())
+    make _ := self["assertTrue"](report["valid"], report["errors"])
+    make _ := self["assertEqual"](report["topological_order"], ["task.base", "task.check"])
+    make _ := self["assertEqual"](len((report["plan_sha256"] or "")), 64)
+}
+
+craft ComputationPlanTests__test_plan_hash_does_not_depend_on_input_tuple_order(self) {
+    make first := make_plan()
+    make reversed_tasks := tuple(reversed(first["tasks"]))
+    make second := make_plan(reversed_tasks)
+    make _ := self["assertEqual"](validate_plan(first)["plan_sha256"], validate_plan(second)["plan_sha256"])
+}
+
+craft ComputationPlanTests__test_missing_dependency_is_rejected(self) {
+    make task := ComputationTask("task.base", "exact_arithmetic", "normalize", ["task.missing"], [], {}, ResourceBudget())
+    make report := validate_plan(make_plan([task]))
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("('unknown dependency' in error for error in report.errors)"))
+}
+
+craft ComputationPlanTests__test_dependency_cycle_is_rejected(self) {
+    make a := ComputationTask("task.alpha", "exact_arithmetic", "a", ["task.beta"], [], {}, ResourceBudget())
+    make b := ComputationTask("task.beta", "exact_arithmetic", "b", ["task.alpha"], [], {}, ResourceBudget())
+    make report := validate_plan(make_plan([a, b]))
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("('cycle' in error for error in report.errors)"))
+}
+
+craft ComputationPlanTests__test_unknown_input_reference_is_rejected(self) {
+    make task := ComputationTask("task.only", "property_check", "check", [], ["missing.input"], {}, ResourceBudget())
+    make report := validate_plan(make_plan([task]))
+    make _ := self["assertTrue"](any("('unknown input' in error for error in report.errors)"))
+}
+
+craft ComputationPlanTests__test_task_budget_cannot_exceed_plan(self) {
+    make too_large := ResourceBudget(101, 4096, 5.0, 512)
+    make task := ComputationTask("task.only", "property_check", "check", [], [], {}, too_large)
+    make report := validate_plan(make_plan([task]))
+    make _ := self["assertTrue"](any("('step budget' in error for error in report.errors)"))
+}
+
+craft ComputationPlanTests__test_unknown_task_kind_is_rejected(self) {
+    # py-with: self.assertRaises(ComputationPlanError)
+    make _ := ComputationTask("task.unknown", "magic", "run", [], [], {}, ResourceBudget())
+}
+
+craft ComputationPlanTests__test_budget_rejects_nan(self) {
+    # py-with: self.assertRaises(ComputationPlanError)
+    make _ := ResourceBudget(float("nan"))
+}
+
+craft ComputationPlanTests__test_boolean_is_not_an_integer_budget(self) {
+    # py-with: self.assertRaises(ComputationPlanError)
+    make _ := ResourceBudget(true)
+}
+
+craft ComputationPlanTests__test_non_finite_task_parameters_are_rejected_at_construction(self) {
+    # py-with: self.assertRaises(ComputationPlanError)
+    make _ := ComputationTask("task.nan", "property_check", "check", [], [], {"value": float("nan")}, ResourceBudget())
+}
+
+craft ComputationPlanTests__test_task_result_must_match_output_hash(self) {
+    # py-with: self.assertRaises(ComputationPlanError)
+    make _ := TaskResult("task.base", "computed", "t1", "t2", {"value": 1}, ("0" * 64), 1, 1, 0.1, "env")
+}
+
+craft ComputationPlanTests__test_task_result_budget_is_enforced(self) {
+    make task := make_plan()["tasks"][0]
+    make oversized := result(task["task_id"], {"value": 1}, 101)
+    make errors := validate_result(task, oversized)
+    make _ := self["assertIn"]("result exceeded step budget", errors)
+}
+
+craft ComputationPlanTests__test_result_chain_requires_all_task_results(self) {
+    make plan := make_plan()
+    make errors := validate_result_chain(plan, [result("task.base", {"value": "7"})])
+    make _ := self["assertTrue"](any("('missing result' in error for error in errors)"))
+}
+
+craft ComputationPlanTests__test_results_follow_dependency_order(self) {
+    make plan := make_plan()
+    make outputs := [result("task.base", {"normalized": "7"}), result("task.check", {"holds": true})]
+    make _ := self["assertEqual"](validate_result_chain(plan, outputs), [])
+    make payload := result_chain_payload(plan, outputs)
+    make _ := self["assertEqual"]("[row['task_id'] for row in payload['results']]", ["task.base", "task.check"])
+    make _ := self["assertIn"]("do not upgrade", payload["evidence_boundary"])
+}
+
+craft ComputationPlanTests__test_descendant_cannot_compute_after_failed_dependency(self) {
+    make plan := make_plan()
+    make failed := TaskResult("task.base", "failed", "t1", "t2", {"error": "stop"}, sha256_json({"error": "stop"}), 1, 1, 0.1, "env")
+    make computed := result("task.check", {"holds": true})
+    make errors := validate_result_chain(plan, [failed, computed])
+    make _ := self["assertTrue"](any("('did not compute successfully' in item for item in errors)"))
+}
+
+craft ComputationPlanTests__test_result_chain_rejects_unknown_task(self) {
+    make plan := make_plan()
+    make errors := validate_result_chain(plan, [result("task.ghost", {})])
+    make _ := self["assertTrue"](any("('unknown task' in item for item in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

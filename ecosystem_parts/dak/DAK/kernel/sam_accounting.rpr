@@ -1,0 +1,460 @@
+# SAM — System Accounting Machine.
+# Exact bit/byte accounting contracts for the DAK kernel resource graph.
+# This module is deterministic Reaper policy. Native providers publish events.
+
+make SAM_SCHEMA := "dak.sam.bit-ledger.v1"
+make SAM_MAX_BITS := 9223372036854775807
+make SAM_MAX_EVENTS := 65536
+make SAM_DOMAINS := [
+    "kernel-memory", "user-memory", "shared-memory", "page-cache",
+    "slab", "stack", "page-table", "gpu-memory", "dma-memory",
+    "swap", "storage", "network", "file-cache", "runtime",
+    "binary-image", "buffer-cache"
+]
+make SAM_RESIDENT_DOMAINS := [
+    "kernel-memory", "user-memory", "shared-memory", "page-cache",
+    "slab", "stack", "page-table", "gpu-memory", "dma-memory",
+    "swap", "runtime", "file-cache", "binary-image", "buffer-cache"
+]
+make SAM_MAPPED_DOMAINS := [
+    "user-memory", "shared-memory", "page-cache", "gpu-memory",
+    "dma-memory", "file-cache", "binary-image"
+]
+make SAM_IO_DOMAINS := [
+    "storage", "page-cache", "swap", "file-cache", "buffer-cache",
+    "binary-image", "gpu-memory"
+]
+make SAM_COPY_DOMAINS := [
+    "kernel-memory", "user-memory", "shared-memory", "page-cache",
+    "slab", "stack", "page-table", "gpu-memory", "dma-memory",
+    "swap", "storage", "network", "file-cache", "runtime",
+    "binary-image", "buffer-cache"
+]
+make SAM_COMPRESS_DOMAINS := [
+    "storage", "page-cache", "swap", "file-cache", "runtime",
+    "binary-image", "buffer-cache"
+]
+
+export craft unsigned_integer(value) {
+    when kind(value) != "number" or value < 0 or value > SAM_MAX_BITS {
+        yield false
+    }
+    yield value == value // 1
+}
+
+export craft domain_valid(domain) {
+    when kind(domain) != "text" {
+        yield false
+    }
+    yield contains(SAM_DOMAINS, domain)
+}
+
+export craft operation_valid(domain, operation) {
+    when not domain_valid(domain) or kind(operation) != "text" {
+        yield false
+    }
+    when operation == "resident-add" or operation == "resident-remove" {
+        yield contains(SAM_RESIDENT_DOMAINS, domain)
+    }
+    when operation == "map" or operation == "unmap" {
+        yield contains(SAM_MAPPED_DOMAINS, domain)
+    }
+    when operation == "read" or operation == "write" {
+        yield contains(SAM_IO_DOMAINS, domain)
+    }
+    when operation == "rx" or operation == "tx" {
+        yield domain == "network"
+    }
+    when operation == "copy" {
+        yield contains(SAM_COPY_DOMAINS, domain)
+    }
+    when operation == "compress" or operation == "decompress" {
+        yield contains(SAM_COMPRESS_DOMAINS, domain)
+    }
+    yield false
+}
+
+# Bytes are converted to bits only after checking the signed 63-bit limit.
+# No floating-point values or decimal-unit approximations are used.
+export craft bytes_to_bits(byte_count) {
+    when not unsigned_integer(byte_count) {
+        yield ["err", "SAM-E0001-invalid-byte-count"]
+    }
+    when byte_count > SAM_MAX_BITS // 8 {
+        yield ["err", "SAM-E0002-bit-counter-overflow"]
+    }
+    yield ["ok", byte_count * 8]
+}
+
+# [exact_bits, whole_bytes, remaining_bits, storage_bytes_ceil].
+# remaining_bits is always 0..7; storage_bytes_ceil is display/storage sizing,
+# not a replacement for the exact bit count.
+export craft bits_view(bit_count) {
+    when not unsigned_integer(bit_count) {
+        yield ["err", "SAM-E0003-invalid-bit-count"]
+    }
+    make whole_bytes := bit_count // 8
+    make remaining_bits := bit_count % 8
+    make storage_bytes := whole_bytes
+    when remaining_bits > 0 {
+        change storage_bytes := storage_bytes + 1
+    }
+    yield ["ok", [bit_count, whole_bytes, remaining_bits, storage_bytes]]
+}
+
+export craft pages_for_bytes(byte_count, page_bytes) {
+    when not unsigned_integer(byte_count) or not unsigned_integer(page_bytes) or page_bytes == 0 {
+        yield ["err", "SAM-E0004-invalid-page-measure"]
+    }
+    make pages := byte_count // page_bytes
+    when byte_count % page_bytes > 0 {
+        change pages := pages + 1
+    }
+    yield ["ok", pages]
+}
+
+export craft counter_add(current, delta) {
+    when not unsigned_integer(current) or not unsigned_integer(delta) {
+        yield ["err", current]
+    }
+    when delta > SAM_MAX_BITS - current {
+        yield ["err", current]
+    }
+    yield ["ok", current + delta]
+}
+
+export craft event_valid(event) {
+    when kind(event) != "list" or size(event) != 7 {
+        yield false
+    }
+    when not unsigned_integer(event[0]) or event[0] == 0 {
+        yield false
+    }
+    when not unsigned_integer(event[1]) {
+        yield false
+    }
+    when not domain_valid(event[2]) {
+        yield false
+    }
+    when kind(event[3]) != "text" or size(trim(event[3])) == 0 or size(event[3]) > 128 {
+        yield false
+    }
+    when not operation_valid(event[2], event[4]) {
+        yield false
+    }
+    when not unsigned_integer(event[5]) or event[5] == 0 {
+        yield false
+    }
+    when kind(event[6]) != "text" or size(trim(event[6])) == 0 or size(event[6]) > 256 {
+        yield false
+    }
+    yield true
+}
+
+# Event shape:
+# [sequence, monotonic_tick, domain, object_id, operation, exact_bits, source]
+# Source identifies the native producer; object_id identifies the measured object.
+export craft rollup(events, requested_domain) {
+    when kind(events) != "list" {
+        yield ["err", "SAM-E0005-invalid-event-list"]
+    }
+    when requested_domain != "all" and not domain_valid(requested_domain) {
+        yield ["err", "SAM-E0006-invalid-domain"]
+    }
+
+    vary event_count := 0
+    vary resident_added := 0
+    vary resident_removed := 0
+    vary resident_live := 0
+    vary resident_peak := 0
+    vary mapped := 0
+    vary unmapped := 0
+    vary mapped_live := 0
+    vary read_bits := 0
+    vary written_bits := 0
+    vary received_bits := 0
+    vary sent_bits := 0
+    vary copied_bits := 0
+    vary compressed_bits := 0
+    vary decompressed_bits := 0
+
+    each event in events {
+        when not event_valid(event) {
+            yield ["err", "SAM-E0007-invalid-event"]
+        }
+        when requested_domain == "all" or event[2] == requested_domain {
+            make amount := event[5]
+            change event_count := event_count + 1
+
+            when event[4] == "resident-add" {
+                make add_total := counter_add(resident_added, amount)
+                make add_live := counter_add(resident_live, amount)
+                when add_total[0] != "ok" or add_live[0] != "ok" {
+                    yield ["err", "SAM-E0008-resident-overflow"]
+                }
+                change resident_added := add_total[1]
+                change resident_live := add_live[1]
+                when resident_live > resident_peak {
+                    change resident_peak := resident_live
+                }
+            }
+            when event[4] == "resident-remove" {
+                when amount > resident_live {
+                    yield ["err", "SAM-E0009-resident-underflow"]
+                }
+                make remove_total := counter_add(resident_removed, amount)
+                when remove_total[0] != "ok" {
+                    yield ["err", "SAM-E0010-resident-total-overflow"]
+                }
+                change resident_removed := remove_total[1]
+                change resident_live := resident_live - amount
+            }
+            when event[4] == "map" {
+                make map_total := counter_add(mapped, amount)
+                make map_live := counter_add(mapped_live, amount)
+                when map_total[0] != "ok" or map_live[0] != "ok" {
+                    yield ["err", "SAM-E0011-map-overflow"]
+                }
+                change mapped := map_total[1]
+                change mapped_live := map_live[1]
+            }
+            when event[4] == "unmap" {
+                when amount > mapped_live {
+                    yield ["err", "SAM-E0012-map-underflow"]
+                }
+                make unmap_total := counter_add(unmapped, amount)
+                when unmap_total[0] != "ok" {
+                    yield ["err", "SAM-E0013-unmap-total-overflow"]
+                }
+                change unmapped := unmap_total[1]
+                change mapped_live := mapped_live - amount
+            }
+            when event[4] == "read" {
+                make next_read := counter_add(read_bits, amount)
+                when next_read[0] != "ok" { yield ["err", "SAM-E0014-read-overflow"] }
+                change read_bits := next_read[1]
+            }
+            when event[4] == "write" {
+                make next_write := counter_add(written_bits, amount)
+                when next_write[0] != "ok" { yield ["err", "SAM-E0015-write-overflow"] }
+                change written_bits := next_write[1]
+            }
+            when event[4] == "rx" {
+                make next_rx := counter_add(received_bits, amount)
+                when next_rx[0] != "ok" { yield ["err", "SAM-E0016-rx-overflow"] }
+                change received_bits := next_rx[1]
+            }
+            when event[4] == "tx" {
+                make next_tx := counter_add(sent_bits, amount)
+                when next_tx[0] != "ok" { yield ["err", "SAM-E0017-tx-overflow"] }
+                change sent_bits := next_tx[1]
+            }
+            when event[4] == "copy" {
+                make next_copy := counter_add(copied_bits, amount)
+                when next_copy[0] != "ok" { yield ["err", "SAM-E0018-copy-overflow"] }
+                change copied_bits := next_copy[1]
+            }
+            when event[4] == "compress" {
+                make next_compressed := counter_add(compressed_bits, amount)
+                when next_compressed[0] != "ok" { yield ["err", "SAM-E0019-compress-overflow"] }
+                change compressed_bits := next_compressed[1]
+            }
+            when event[4] == "decompress" {
+                make next_decompressed := counter_add(decompressed_bits, amount)
+                when next_decompressed[0] != "ok" { yield ["err", "SAM-E0020-decompress-overflow"] }
+                change decompressed_bits := next_decompressed[1]
+            }
+        }
+    }
+
+    yield ["ok", [
+        requested_domain, event_count,
+        resident_added, resident_removed, resident_live, resident_peak,
+        mapped, unmapped, mapped_live,
+        read_bits, written_bits, received_bits, sent_bits,
+        copied_bits, compressed_bits, decompressed_bits
+    ]]
+}
+
+# Owner/object scope prevents one allocation from being freed by another object.
+export craft object_rollup(events, domain, object_id) {
+    when kind(events) != "list" or not domain_valid(domain) {
+        yield ["err", "SAM-E0028-invalid-object-scope"]
+    }
+    when kind(object_id) != "text" or size(trim(object_id)) == 0 or size(object_id) > 128 {
+        yield ["err", "SAM-E0029-invalid-object-id"]
+    }
+
+    vary scoped_events := []
+    each event in events {
+        when not event_valid(event) {
+            yield ["err", "SAM-E0030-invalid-object-event"]
+        }
+        when event[2] == domain and event[3] == object_id {
+            change scoped_events := push(scoped_events, event)
+        }
+    }
+
+    make totals := rollup(scoped_events, domain)
+    when totals[0] != "ok" {
+        yield totals
+    }
+    yield ["ok", [domain, object_id, totals[1]]]
+}
+
+export craft events_valid(events, capacity) {
+    when kind(events) != "list" or not unsigned_integer(capacity) or capacity == 0 {
+        yield false
+    }
+    when size(events) > capacity {
+        yield false
+    }
+
+    vary expected_sequence := 1
+    vary previous_tick := 0
+    each event in events {
+        when not event_valid(event) or event[0] != expected_sequence {
+            yield false
+        }
+        when event[1] < previous_tick {
+            yield false
+        }
+        change expected_sequence := expected_sequence + 1
+        change previous_tick := event[1]
+    }
+
+    # Validate release/unmap balance independently per domain. A global total
+    # must never hide an underflow in one process, address space or device pool.
+    each domain in SAM_DOMAINS {
+        make domain_result := rollup(events, domain)
+        when domain_result[0] != "ok" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft ledger_create(capacity) {
+    when not unsigned_integer(capacity) or capacity == 0 or capacity > SAM_MAX_EVENTS {
+        yield ["err", "SAM-E0021-invalid-ledger-capacity"]
+    }
+    yield ["ok", [SAM_SCHEMA, capacity, 0, []]]
+}
+
+export craft ledger_valid(ledger) {
+    when kind(ledger) != "list" or size(ledger) != 4 {
+        yield false
+    }
+    when ledger[0] != SAM_SCHEMA or not unsigned_integer(ledger[1]) or
+         ledger[1] == 0 or ledger[1] > SAM_MAX_EVENTS {
+        yield false
+    }
+    when not unsigned_integer(ledger[2]) or kind(ledger[3]) != "list" {
+        yield false
+    }
+    when not events_valid(ledger[3], ledger[1]) {
+        yield false
+    }
+    when size(ledger[3]) == 0 {
+        yield ledger[2] == 0
+    }
+    yield ledger[2] == ledger[3][size(ledger[3]) - 1][1]
+}
+
+export craft ledger_append_bits(ledger, tick, domain, object_id, operation, amount_bits, source) {
+    when not ledger_valid(ledger) {
+        yield ["err", "SAM-E0022-invalid-ledger"]
+    }
+    when not unsigned_integer(tick) or tick < ledger[2] {
+        yield ["err", "SAM-E0023-nonmonotonic-tick"]
+    }
+    when size(ledger[3]) >= ledger[1] {
+        yield ["err", "SAM-E0024-ledger-full"]
+    }
+
+    make event := [
+        size(ledger[3]) + 1, tick, domain, object_id,
+        operation, amount_bits, source
+    ]
+    when not event_valid(event) {
+        yield ["err", "SAM-E0025-invalid-accounting-event"]
+    }
+
+    make next_events := push(ledger[3], event)
+    when not events_valid(next_events, ledger[1]) {
+        yield ["err", "SAM-E0026-inconsistent-accounting-history"]
+    }
+    make object_totals := object_rollup(next_events, domain, object_id)
+    when object_totals[0] != "ok" {
+        yield ["err", "SAM-E0031-object-accounting-underflow"]
+    }
+    yield ["ok", [SAM_SCHEMA, ledger[1], tick, next_events], event]
+}
+
+export craft ledger_append_bytes(ledger, tick, domain, object_id, operation, amount_bytes, source) {
+    make converted := bytes_to_bits(amount_bytes)
+    when converted[0] != "ok" {
+        yield converted
+    }
+    yield ledger_append_bits(
+        ledger, tick, domain, object_id, operation, converted[1], source
+    )
+}
+
+export craft accounting_report(ledger) {
+    when not ledger_valid(ledger) {
+        yield ["err", "SAM-E0027-invalid-report-source"]
+    }
+    make overall := rollup(ledger[3], "all")
+    when overall[0] != "ok" {
+        yield overall
+    }
+
+    vary domain_rows := []
+    each domain in SAM_DOMAINS {
+        make row := rollup(ledger[3], domain)
+        when row[0] != "ok" {
+            yield row
+        }
+        change domain_rows := push(domain_rows, row[1])
+    }
+
+    yield ["ok", [
+        "dak.sam.report.v1",
+        ledger[2],
+        size(ledger[3]),
+        overall[1],
+        domain_rows
+    ]]
+}
+
+export craft contracts_valid() {
+    make created := ledger_create(8)
+    when created[0] != "ok" { yield false }
+
+    make allocated := ledger_append_bytes(
+        created[1], 1, "kernel-memory", "sam-selftest",
+        "resident-add", 4096, "sam.contracts"
+    )
+    when allocated[0] != "ok" { yield false }
+
+    make measured := rollup(allocated[1][3], "kernel-memory")
+    when measured[0] != "ok" or measured[1][4] != 32768 {
+        yield false
+    }
+
+    make view := bits_view(13)
+    when view[0] != "ok" or view[1] != [13, 1, 5, 2] {
+        yield false
+    }
+
+    make pages := pages_for_bytes(4097, 4096)
+    when pages[0] != "ok" or pages[1] != 2 {
+        yield false
+    }
+    yield true
+}
+
+export SAM_SCHEMA
+export SAM_MAX_BITS
+export SAM_MAX_EVENTS

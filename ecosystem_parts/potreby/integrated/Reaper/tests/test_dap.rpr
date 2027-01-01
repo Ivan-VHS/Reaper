@@ -1,0 +1,38 @@
+# Converted from Python: integrated/Reaper/tests/test_dap.py
+# Target language: Reaper (.rpr)
+
+# Tests for REAPER's DAP adapter.
+# py-import: import io
+# py-import: import unittest
+# py-import: from reaper.dap import DebugSession
+# class DebugAdapterTests(unittest.TestCase)
+craft DebugAdapterTests__test_initialize_advertises_only_supported_controls(self) {
+    make stream := io["BytesIO"]()
+    make session := DebugSession(stream)
+    make _ := session["handle"]({"seq": 1, "command": "initialize", "arguments": {}})
+    make payload := stream["getvalue"]()["decode"]()
+    make _ := self["assertIn"]("supportsConfigurationDoneRequest", payload)
+    make _ := self["assertIn"]("\"supportsConditionalBreakpoints\":false", payload)
+    make _ := self["assertIn"]("\"supportsStepBack\":false", payload)
+}
+
+craft DebugAdapterTests__test_breakpoint_lines_are_positive_and_sorted(self) {
+    make stream := io["BytesIO"]()
+    make session := DebugSession(stream)
+    make _ := session["handle"]({"seq": 2, "command": "setBreakpoints", "arguments": {"breakpoints": [{"line": 9}, {"line": 0}, {"line": 3}]}})
+    make payload := stream["getvalue"]()["decode"]()
+    make _ := self["assertIn"]("\"line\":3", payload)
+    make _ := self["assertIn"]("\"line\":9", payload)
+    make _ := self["assertNotIn"]("\"line\":0", payload)
+}
+
+craft DebugAdapterTests__test_launch_rejects_missing_program(self) {
+    make stream := io["BytesIO"]()
+    make session := DebugSession(stream)
+    make _ := session["handle"]({"seq": 3, "command": "launch", "arguments": {"program": "/no/such/file.rpr"}})
+    make _ := self["assertIn"]("\"success\":false", stream["getvalue"]()["decode"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

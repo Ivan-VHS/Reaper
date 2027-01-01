@@ -1,0 +1,67 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks_26_30.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworksTwentySixToThirtyTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworksTwentySixToThirtyTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation_26_30.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation_26_30.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as base\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__test_catalog_extends_to_thirty_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("base[\"foundation_validate_catalog_30\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("size(base[\"foundation_all_frameworks_30\"]())"), ["30"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"foundation_all_frameworks_30\"]()[29][1]"), ["Base Layer"])
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__test_technology_stack_selection_obeys_maturity(self) {
+    make _ := self["assertEqual"](self["run_expression"]("base[\"technology_stack_validate_selection\"](\"hosted-c17-x86_64\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"technology_stack_validate_selection\"](\"armv7m-firmware\")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"technology_stack_validate_selection\"](\"unknown-target\")"), ["false"])
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__test_template_requires_exact_nonempty_unique_bindings(self) {
+    make _ := self["assertEqual"](self["run_expression"]("base[\"template_validate_request\"]([\"cli-tool\", [[\"project_name\", \"sample\"], [\"entry_module\", \"main.rpr\"]]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"template_validate_request\"]([\"cli-tool\", [[\"project_name\", \"sample\"]]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"template_validate_request\"]([\"cli-tool\", [[\"project_name\", \"sample\"], [\"project_name\", \"other\"]]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"template_validate_request\"]([\"cli-tool\", [[\"project_name\", \"\"], [\"entry_module\", \"main.rpr\"]]])"), ["false"])
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__test_skeleton_alias_points_to_existing_canonical_framework(self) {
+    make _ := self["assertEqual"](self["run_expression"]("base[\"skeleton_alias_resolve\"](\"Skeleton\")"), ["foundation.skeleton.v1"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"skeleton_alias_validate\"]([\"foundation.skeleton.alias.v1\", \"Skeleton\", \"foundation.skeleton.v1\", \"canonical-alias\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"skeleton_alias_resolve\"](\"Unknown\")"), ["nothing"])
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__test_boilerplate_is_reusable_source_not_an_execution_action(self) {
+    make _ := self["assertEqual"](self["run_expression"]("base[\"boilerplate_source\"](\"identity-function\")"), ["craft identity(value) { yield value }"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"boilerplate_validate_selection\"]([\"minimal-entry\", \"exported-constant\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"boilerplate_validate_selection\"]([\"unknown\"])"), ["false"])
+}
+
+craft FoundationalFrameworksTwentySixToThirtyTests__test_base_layer_requires_implemented_language_core(self) {
+    make required := "[\"core-syntax\", \"scopes-and-bindings\", \"module-loading\", \"reference-runtime\", \"resource-limits\"]"
+    make _ := self["assertEqual"](self["run_expression"]("base[\"base_layer_validate_profile\"](" ++ text(required) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"base_layer_validate_profile\"]([\"core-syntax\", \"reference-runtime\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"base_layer_status\"](\"canonical-ir\")"), ["partial"])
+    make _ := self["assertEqual"](self["run_expression"]("base[\"base_layer_status\"](\"unknown-feature\")"), ["nothing"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

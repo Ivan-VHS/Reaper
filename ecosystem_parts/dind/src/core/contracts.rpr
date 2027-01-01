@@ -1,0 +1,45 @@
+# DIND core contracts.
+# Product logic is authored in Reaper (.rpr).
+
+export make DIND_CORE_SCHEMA := "dind.core.v1"
+
+export craft dind_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft dind_number(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and value >= minimum and value <= maximum
+}
+
+export craft dind_text(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+export craft dind_identifier(value, maximum) {
+    when not dind_text(value, maximum) { yield false }
+    when contains(value, "/") or contains(value, "\\") or contains(value, ":") or contains(value, "..") {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_relative_path(value, maximum) {
+    when not dind_text(value, maximum) { yield false }
+    when starts_with(value, "/") or starts_with(value, "\\") { yield false }
+    when contains(value, "\\") or contains(value, ":") or contains(value, "//") { yield false }
+    when value == "." or value == ".." or starts_with(value, "./") or starts_with(value, "../") { yield false }
+    when contains(value, "/./") or contains(value, "/../") or ends_with(value, "/.") or ends_with(value, "/..") or ends_with(value, "/") { yield false }
+    yield true
+}
+
+export craft dind_unique_text_list(values, maximum_count, maximum_length) {
+    when kind(values) != "list" or size(values) > maximum_count { yield false }
+    each value in values {
+        when not dind_text(value, maximum_length) { yield false }
+    }
+    yield size(unique(values)) == size(values)
+}
+
+export craft dind_revision(value) {
+    yield dind_integer(value, 1, 2147483647)
+}

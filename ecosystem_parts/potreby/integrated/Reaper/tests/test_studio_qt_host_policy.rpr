@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_qt_host_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class StudioQtHostPolicyTests(unittest.TestCase)
+craft StudioQtHostPolicyTests__test_reaper_native_qt_host_policy(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((repository / "frameworks") / "studio_qt_host_policy.rpr")
+    make fixture := ((repository / "tests") / "studio_qt_host_policy_conformance.rpr")
+    make output := []
+    make program := ((module["read_text"]("utf-8") + "\n\n") + fixture["read_text"]("utf-8"))
+    make _ := Interpreter(output["append"], 150000)["run"](program, str(fixture))
+    make _ := self["assertEqual"](output, ["REAPER_STUDIO_QT_HOST_POLICY_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

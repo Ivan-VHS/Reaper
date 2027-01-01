@@ -1,0 +1,338 @@
+# POTREBY — deterministic eight-slot hop/contact round.
+# Reaper v1 reference-runtime source. Host calls step_round once per 60 Hz tick.
+#
+# Action values:
+#   0 = Punch, 1 = Kick, 2 = Guard
+# Phase values: Drafting, HopMove, Contact, Recover, RoundEnd
+#
+# Positional records are deliberately stable and documented here so the host
+# adapter does not need to depend on Reaper implementation details.
+# Plan:  [slots, cursor(0..7), locked]
+# Body:  [id, hp, x, facing, hop_t, hop_y, radius,
+#         reach_punch, reach_kick, hit_applied]
+# Round: [tick, phase, touch_epsilon, p1_plan, p2_plan, p1_body, p2_body,
+#         log_hash, slots_resolved, recover_left, arena_min, arena_max,
+#         pending_p1_touch, pending_p2_touch, pending_body_touch]
+
+export make POTREBY_ROUND_SLOT_COUNT := 8
+export make POTREBY_ROUND_HZ := 60
+export make POTREBY_ROUND_FIXED_DT := 1.0 / 60.0
+export make POTREBY_ROUND_TOUCH_EPSILON := 2.0
+export make POTREBY_ROUND_PUNCH := 0
+export make POTREBY_ROUND_KICK := 1
+export make POTREBY_ROUND_GUARD := 2
+export make POTREBY_ROUND_PUNCH_DAMAGE := 10
+export make POTREBY_ROUND_KICK_DAMAGE := 15
+export make POTREBY_ROUND_GUARD_CHIP := 2
+export make POTREBY_ROUND_RECOVER_TICKS := 6
+export make POTREBY_ROUND_MOVE_SPEED := 135.0
+export make POTREBY_ROUND_HOP_RATE := 9.5
+export make POTREBY_ROUND_HOP_HEIGHT := 18.0
+export make POTREBY_ROUND_MAX_VERTICAL_DELTA := 22.0
+export make POTREBY_ROUND_KNOCKBACK := 28.0
+export make POTREBY_ROUND_PHASE_DRAFTING := "Drafting"
+export make POTREBY_ROUND_PHASE_HOP_MOVE := "HopMove"
+export make POTREBY_ROUND_PHASE_CONTACT := "Contact"
+export make POTREBY_ROUND_PHASE_RECOVER := "Recover"
+export make POTREBY_ROUND_PHASE_END := "RoundEnd"
+
+export craft round_is_integer(value) {
+    when kind(value) != "number" { yield false }
+    yield value == (value // 1)
+}
+
+export craft round_action_valid(action) {
+    when not round_is_integer(action) { yield false }
+    yield action >= POTREBY_ROUND_PUNCH and action <= POTREBY_ROUND_GUARD
+}
+
+export craft round_slots_valid(slots) {
+    when kind(slots) != "list" or size(slots) != POTREBY_ROUND_SLOT_COUNT {
+        yield false
+    }
+    each action in slots {
+        when not round_action_valid(action) { yield false }
+    }
+    yield true
+}
+
+export craft round_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 3 { yield false }
+    when not round_slots_valid(plan[0]) { yield false }
+    when not round_is_integer(plan[1]) { yield false }
+    when plan[1] < 0 or plan[1] > 7 { yield false }
+    when plan[2] != true and plan[2] != false { yield false }
+    yield true
+}
+
+export craft make_empty_plan() {
+    yield [[], 0, false]
+}
+
+# Fails closed through assert; the resulting plan is always exactly eight slots.
+export craft fill_eight_slots(picks) {
+    assert(round_slots_valid(picks),
+        "POTREBY_ROUND_E001: plan must contain exactly eight valid actions")
+    yield [picks, 0, true]
+}
+
+export craft plan_with_cursor(plan, cursor) {
+    assert(round_plan_valid(plan), "invalid eight-slot plan")
+    assert(round_is_integer(cursor) and cursor >= 0 and cursor <= 7,
+        "slot cursor must stay in the range 0..7")
+    yield [plan[0], cursor, plan[2]]
+}
+
+export craft fighter_body_valid(body) {
+    when kind(body) != "list" or size(body) != 10 { yield false }
+    when not round_is_integer(body[0]) { yield false }
+    when body[0] <= 0 { yield false }
+    when not round_is_integer(body[1]) { yield false }
+    when body[1] < 0 { yield false }
+    when kind(body[2]) != "number" { yield false }
+    when body[3] != -1 and body[3] != 1 { yield false }
+    when kind(body[4]) != "number" { yield false }
+    when kind(body[5]) != "number" { yield false }
+    when kind(body[6]) != "number" { yield false }
+    when body[6] <= 0 { yield false }
+    when kind(body[7]) != "number" { yield false }
+    when body[7] < 0 { yield false }
+    when kind(body[8]) != "number" { yield false }
+    when body[8] < 0 { yield false }
+    when body[9] != true and body[9] != false { yield false }
+    yield true
+}
+
+export craft make_fighter_body(fighter_id, hp, x, radius, reach_punch, reach_kick) {
+    assert(round_is_integer(fighter_id), "fighter id must be an integer")
+    assert(fighter_id > 0, "fighter id must be positive")
+    assert(round_is_integer(hp), "fighter hp must be an integer")
+    assert(hp > 0, "fighter hp must be positive")
+    assert(kind(x) == "number", "fighter x must be numeric")
+    assert(kind(radius) == "number" and radius > 0, "fighter radius must be positive")
+    assert(kind(reach_punch) == "number" and reach_punch >= 0,
+        "punch reach must be non-negative")
+    assert(kind(reach_kick) == "number" and reach_kick >= 0,
+        "kick reach must be non-negative")
+    yield [fighter_id, hp, x, 1, 0.0, 0.0, radius,
+           reach_punch, reach_kick, false]
+}
+
+craft body_replace(body, hp, x, facing, hop_t, hop_y, hit_applied) {
+    yield [body[0], hp, x, facing, hop_t, hop_y, body[6],
+           body[7], body[8], hit_applied]
+}
+
+craft clamp_number(value, lower, upper) {
+    when value < lower { yield lower }
+    when value > upper { yield upper }
+    yield value
+}
+
+craft round_hash_step(previous_hash, tick, p1, p2, slots_resolved) {
+    # A stable 32-bit rolling state digest (not a cryptographic hash).
+    make mixed := previous_hash * 33 + tick + p1[1] * 3 + p2[1] * 7 +
+                  slots_resolved * 11 + (p1[2] // 1) * 13 + (p2[2] // 1) * 17
+    yield mixed % 4294967296
+}
+
+craft round_state_replace(state, tick, phase, p1_plan, p2_plan, p1, p2,
+                          log_hash, slots_resolved, recover_left,
+                          pending_p1_touch, pending_p2_touch, pending_body_touch) {
+    yield [tick, phase, state[2], p1_plan, p2_plan, p1, p2, log_hash,
+           slots_resolved, recover_left, state[10], state[11],
+           pending_p1_touch, pending_p2_touch, pending_body_touch]
+}
+
+export craft make_round_state(p1, p2, touch_epsilon) {
+    assert(fighter_body_valid(p1), "invalid P1 fighter body")
+    assert(fighter_body_valid(p2), "invalid P2 fighter body")
+    assert(p1[0] != p2[0], "fighter ids must be unique")
+    assert(p1[9] == false and p2[9] == false,
+        "new round bodies must enter with clear hit-applied flags")
+    assert(kind(touch_epsilon) == "number" and touch_epsilon >= 0 and touch_epsilon <= 16,
+        "touch epsilon must be within 0..16")
+    assert(p1[2] >= p1[6] and p1[2] <= 1000 - p1[6] and
+           p2[2] >= p2[6] and p2[2] <= 1000 - p2[6],
+        "fighter bodies must fit inside the default arena")
+    yield [0, "Drafting", touch_epsilon, make_empty_plan(), make_empty_plan(),
+           p1, p2, 2166136261, 0, 0, 0.0, 1000.0, false, false, false]
+}
+
+export craft start_round(state, picks_p1, picks_p2) {
+    assert(kind(state) == "list" and size(state) == 15, "invalid round state")
+    assert(state[1] == "Drafting", "round plans can only be locked during Drafting")
+    make p1_plan := fill_eight_slots(picks_p1)
+    make p2_plan := fill_eight_slots(picks_p2)
+    yield round_state_replace(state, state[0], "HopMove", p1_plan, p2_plan,
+        state[5], state[6], state[7], 0, 0, false, false, false)
+}
+
+# Both fighters hop while advancing toward one another. Travel is capped at
+# half the remaining body clearance so the pair cannot tunnel through each other.
+export craft hop_and_move(body, target_x, target_radius, dt, arena_min, arena_max) {
+    assert(kind(body) == "list" and size(body) == 10, "invalid fighter body")
+    assert(kind(dt) == "number", "step dt must be numeric")
+    assert(dt > 0 and dt <= POTREBY_ROUND_FIXED_DT,
+        "step dt must not exceed one 60 Hz tick")
+    make direction := body[3]
+    when target_x > body[2] { change direction := 1 }
+    when target_x < body[2] { change direction := -1 }
+
+    make gap := abs(target_x - body[2])
+    make clearance := gap - body[6] - target_radius
+    vary travel := 0.0
+    when clearance > 0.0 {
+        change travel := POTREBY_ROUND_MOVE_SPEED * dt
+        when travel > clearance / 2.0 {
+            change travel := clearance / 2.0
+        }
+    }
+
+    make next_x := clamp_number(body[2] + direction * travel,
+        arena_min + body[6], arena_max - body[6])
+    make next_hop_t := body[4] + dt * POTREBY_ROUND_HOP_RATE
+    make next_hop_y := abs(sin(next_hop_t)) * POTREBY_ROUND_HOP_HEIGHT
+    yield body_replace(body, body[1], next_x, direction,
+        next_hop_t, next_hop_y, body[9])
+}
+
+export craft fighters_body_touching(a, b, epsilon) {
+    make horizontal_ok := abs(a[2] - b[2]) <= a[6] + b[6] + epsilon
+    make vertical_ok := abs(a[5] - b[5]) <= POTREBY_ROUND_MAX_VERTICAL_DELTA
+    yield horizontal_ok and vertical_ok
+}
+
+# Checks one fighter's own attack reach against the other fighter's hurt area.
+# Guard has no attack reach; it can only mitigate a contacting incoming strike.
+export craft fighters_touching(a, b, act_a, epsilon) {
+    when not round_action_valid(act_a) { yield false }
+    make reach := 0.0
+    when act_a == POTREBY_ROUND_PUNCH { change reach := a[7] }
+    when act_a == POTREBY_ROUND_KICK { change reach := a[8] }
+    make horizontal_ok := abs(a[2] - b[2]) <= a[6] + b[6] + reach + epsilon
+    make vertical_ok := abs(a[5] - b[5]) <= POTREBY_ROUND_MAX_VERTICAL_DELTA
+    yield horizontal_ok and vertical_ok
+}
+
+craft damage_for_contact(attacker_action, defender_action, connected) {
+    when not connected { yield 0 }
+    when attacker_action == POTREBY_ROUND_PUNCH {
+        when defender_action == POTREBY_ROUND_GUARD { yield POTREBY_ROUND_GUARD_CHIP }
+        yield POTREBY_ROUND_PUNCH_DAMAGE
+    }
+    when attacker_action == POTREBY_ROUND_KICK {
+        when defender_action == POTREBY_ROUND_GUARD { yield POTREBY_ROUND_GUARD_CHIP }
+        yield POTREBY_ROUND_KICK_DAMAGE
+    }
+    yield 0
+}
+
+# Returns [p1_after, p2_after, damage_to_p1, damage_to_p2]. The two damage
+# values are computed from the same pre-contact snapshot (simultaneous exchange).
+export craft resolve_touch_exchange(p1, p2, act_p1, act_p2, touch_p1, touch_p2) {
+    make damage_to_p1 := damage_for_contact(act_p2, act_p1, touch_p2)
+    make damage_to_p2 := damage_for_contact(act_p1, act_p2, touch_p1)
+    make hp_p1 := clamp_number(p1[1] - damage_to_p1, 0, p1[1])
+    make hp_p2 := clamp_number(p2[1] - damage_to_p2, 0, p2[1])
+    make p1_after := body_replace(p1, hp_p1, p1[2], p1[3], p1[4], p1[5], true)
+    make p2_after := body_replace(p2, hp_p2, p2[2], p2[3], p2[4], p2[5], true)
+    yield [p1_after, p2_after, damage_to_p1, damage_to_p2]
+}
+
+export craft step_round(state, dt) {
+    assert(kind(state) == "list" and size(state) == 15, "invalid round state")
+    assert(kind(dt) == "number", "POTREBY_ROUND_E002: dt must be numeric")
+    assert(dt > 0 and dt <= POTREBY_ROUND_FIXED_DT,
+        "POTREBY_ROUND_E002: call once per 60 Hz tick; dt must be <= 1/60")
+
+    when state[1] == "Drafting" or state[1] == "RoundEnd" {
+        yield state
+    }
+
+    when state[1] == "HopMove" {
+        assert(state[3][2] == true and state[4][2] == true,
+            "both eight-slot plans must be locked before movement")
+        make act_p1 := state[3][0][state[3][1]]
+        make act_p2 := state[4][0][state[4][1]]
+        make p1_moved := hop_and_move(state[5], state[6][2], state[6][6], dt,
+            state[10], state[11])
+        make p2_moved := hop_and_move(state[6], state[5][2], state[5][6], dt,
+            state[10], state[11])
+        make touch_p1 := not p1_moved[9] and
+            fighters_touching(p1_moved, p2_moved, act_p1, state[2])
+        make touch_p2 := not p2_moved[9] and
+            fighters_touching(p2_moved, p1_moved, act_p2, state[2])
+        make body_touch := not p1_moved[9] and not p2_moved[9] and
+            fighters_body_touching(p1_moved, p2_moved, state[2])
+        make hash := round_hash_step(state[7], state[0] + 1,
+            p1_moved, p2_moved, state[8])
+
+        when touch_p1 or touch_p2 or body_touch {
+            yield round_state_replace(state, state[0] + 1, "Contact",
+                state[3], state[4], p1_moved, p2_moved, hash,
+                state[8], 0, touch_p1, touch_p2, body_touch)
+        }
+        yield round_state_replace(state, state[0] + 1, "HopMove",
+            state[3], state[4], p1_moved, p2_moved, hash,
+            state[8], 0, false, false, false)
+    }
+
+    when state[1] == "Contact" {
+        make act_p1 := state[3][0][state[3][1]]
+        make act_p2 := state[4][0][state[4][1]]
+        make exchange := resolve_touch_exchange(state[5], state[6],
+            act_p1, act_p2, state[12], state[13])
+        make p1_hit := exchange[0]
+        make p2_hit := exchange[1]
+        make away := -1.0
+        when p1_hit[2] > p2_hit[2] { change away := 1.0 }
+        make p1_x := clamp_number(p1_hit[2] + away * POTREBY_ROUND_KNOCKBACK,
+            state[10] + p1_hit[6], state[11] - p1_hit[6])
+        make p2_x := clamp_number(p2_hit[2] - away * POTREBY_ROUND_KNOCKBACK,
+            state[10] + p2_hit[6], state[11] - p2_hit[6])
+        make p1_after := body_replace(p1_hit, p1_hit[1], p1_x,
+            p1_hit[3], p1_hit[4], p1_hit[5], true)
+        make p2_after := body_replace(p2_hit, p2_hit[1], p2_x,
+            p2_hit[3], p2_hit[4], p2_hit[5], true)
+        make next_slots := state[8] + 1
+        vary next_cursor := 7
+        when next_slots < POTREBY_ROUND_SLOT_COUNT { change next_cursor := next_slots }
+        make p1_plan := plan_with_cursor(state[3], next_cursor)
+        make p2_plan := plan_with_cursor(state[4], next_cursor)
+        make terminal := p1_after[1] <= 0 or p2_after[1] <= 0 or
+                         next_slots >= POTREBY_ROUND_SLOT_COUNT
+        make next_phase := "Recover"
+        make recover_left := POTREBY_ROUND_RECOVER_TICKS
+        when terminal {
+            change next_phase := "RoundEnd"
+            change recover_left := 0
+        }
+        make hash := round_hash_step(state[7], state[0] + 1,
+            p1_after, p2_after, next_slots)
+        yield round_state_replace(state, state[0] + 1, next_phase,
+            p1_plan, p2_plan, p1_after, p2_after, hash,
+            next_slots, recover_left, false, false, false)
+    }
+
+    when state[1] == "Recover" {
+        when state[9] <= 1 {
+            make p1_ready := body_replace(state[5], state[5][1], state[5][2],
+                state[5][3], state[5][4], state[5][5], false)
+            make p2_ready := body_replace(state[6], state[6][1], state[6][2],
+                state[6][3], state[6][4], state[6][5], false)
+            make hash := round_hash_step(state[7], state[0] + 1,
+                p1_ready, p2_ready, state[8])
+            yield round_state_replace(state, state[0] + 1, "HopMove",
+                state[3], state[4], p1_ready, p2_ready, hash,
+                state[8], 0, false, false, false)
+        }
+        make hash := round_hash_step(state[7], state[0] + 1,
+            state[5], state[6], state[8])
+        yield round_state_replace(state, state[0] + 1, "Recover",
+            state[3], state[4], state[5], state[6], hash,
+            state[8], state[9] - 1, false, false, false)
+    }
+
+    yield state
+}

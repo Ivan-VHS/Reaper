@@ -1,0 +1,92 @@
+# Converted from Python: integrated/Reaper/tests/test_thesis.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.audit import AuditLog, verify_audit_log
+# py-import: from reaper.thesis import ThesisLedger, ThesisLedgerError, THESIS_SCHEMA
+# class ThesisLedgerTests(unittest.TestCase)
+craft ThesisLedgerTests__setUp(self) {
+    # py-assign: self.ledger = ThesisLedger()
+    vary _tmp_assign := ThesisLedger()
+    # py-assign: self.claim = self.ledger.add_claim('clm:incident-count-a', 'The reported count for one defined interval is 12.', 'case:sample', created_at_utc='2026-11-20T10:00:00Z', period_start_utc='2026-11-01T00:00:00Z', period_end_utc='2026-11-08T00:00:00Z', metric_key='event.count', quantity_value=12, quantity_unit='events')
+    change _tmp_assign := self["ledger"]["add_claim"]("clm:incident-count-a", "The reported count for one defined interval is 12.", "case:sample", "2026-11-20T10:00:00Z", "2026-11-01T00:00:00Z", "2026-11-08T00:00:00Z", "event.count", 12, "events")
+}
+
+craft ThesisLedgerTests__add_source(self, evidence_id, relation) {
+    make _ := self["ledger"]["add_evidence"](evidence_id, self["claim"]["claim_id"], relation, "src:archive-a", "document", "primary", ("a" * 64), "page:4/paragraph:2", "2026-11-20T10:05:00+00:00", "anon:reviewer-01")
+}
+
+craft ThesisLedgerTests__test_evidence_preserves_relation_and_never_auto_verifies(self) {
+    make _ := self["add_source"]("evd:source-a")
+    make _ := self["add_source"]("evd:source-b", "contradicts")
+    make _ := self["assertEqual"](self["ledger"]["snapshot"]()["claims"][0]["status"], "proposed")
+    make evidence := self["ledger"]["evidence_for"]("clm:incident-count-a")
+    make _ := self["assertEqual"]("[item.relation for item in evidence]", ["supports", "contradicts"])
+    make _ := self["assertEqual"](evidence[0]["actor_ref"], "anon:reviewer-01")
+}
+
+craft ThesisLedgerTests__test_quantitative_comparison_requires_matching_scope_unit_and_window(self) {
+    make _ := self["ledger"]["add_claim"]("clm:incident-count-b", "A second estimate is 15.", "case:sample", "2026-11-20T10:00:00Z", "2026-11-01T00:00:00Z", "2026-11-08T00:00:00Z", "event.count", 15, "events")
+    make result := self["ledger"]["compare_quantitative_claims"]("clm:incident-count-a", "clm:incident-count-b", 2)
+    make _ := self["assertTrue"](result["comparable"])
+    make _ := self["assertEqual"](result["delta"], 3)
+    make _ := self["assertFalse"](result["within_tolerance"])
+    make _ := self["ledger"]["add_claim"]("clm:incompatible-window", "A count from another interval is 15.", "case:sample", "2026-11-20T10:00:00Z", "2026-11-08T00:00:00Z", "2026-11-15T00:00:00Z", "event.count", 15, "events")
+    make mismatch := self["ledger"]["compare_quantitative_claims"]("clm:incident-count-a", "clm:incompatible-window")
+    make _ := self["assertFalse"](mismatch["comparable"])
+    make _ := self["assertIn"]("time window differs", mismatch["reasons"])
+}
+
+craft ThesisLedgerTests__test_revision_is_append_only_and_resets_review_state(self) {
+    make _ := self["ledger"]["set_status"](self["claim"]["claim_id"], "reviewed", "manual review", "2026-11-20T11:00:00Z", "anon:reviewer-01")
+    make updated := self["ledger"]["revise_claim"](self["claim"]["claim_id"], "The corrected reported count is 13.", "source transcription corrected", "2026-11-20T12:00:00Z", "anon:reviewer-01")
+    make _ := self["assertEqual"](updated["revision"], 2)
+    make _ := self["assertEqual"](updated["status"], "proposed")
+    make snapshot := self["ledger"]["snapshot"]()
+    make _ := self["assertEqual"](snapshot["revisions"][0]["revision"], 1)
+    make _ := self["assertEqual"](snapshot["revisions"][0]["previous_statement_sha256"], hashlib["sha256"](self["claim"]["statement"]["encode"]())["hexdigest"]())
+}
+
+craft ThesisLedgerTests__test_direct_names_are_rejected_in_identity_fields(self) {
+    # py-with: self.assertRaisesRegex(ThesisLedgerError, 'opaque anon')
+    make _ := self["ledger"]["add_evidence"]("evd:bad-actor", self["claim"]["claim_id"], "supports", "src:archive-a", "document", "primary", ("a" * 64), "page:1", "2026-11-20T10:00:00Z", "John Smith")
+}
+
+craft ThesisLedgerTests__test_invalid_hash_timestamp_status_and_unknown_target_fail_closed(self) {
+    # py-with: self.assertRaisesRegex(ThesisLedgerError, 'SHA-256')
+    make _ := self["ledger"]["add_evidence"]("evd:bad-hash", self["claim"]["claim_id"], "supports", "src:archive-a", "document", "primary", "not-a-hash", "page:1", "2026-11-20T10:00:00Z")
+    # py-with: self.assertRaisesRegex(ThesisLedgerError, 'timezone')
+    make _ := self["ledger"]["add_claim"]("clm:naive-date", "A statement", "case:sample", "2026-11-20T10:00:00")
+    # py-with: self.assertRaisesRegex(ThesisLedgerError, 'unknown claim')
+    make _ := self["ledger"]["add_evidence"]("evd:orphan", "clm:missing", "supports", "src:archive-a", "document", "unknown", ("a" * 64), "page:1", "2026-11-20T10:00:00Z")
+    # py-with: self.assertRaisesRegex(ThesisLedgerError, 'unsupported claim status')
+    make _ := self["ledger"]["set_status"](self["claim"]["claim_id"], "verified", "not permitted", "2026-11-20T10:00:00Z")
+}
+
+craft ThesisLedgerTests__test_snapshot_is_deterministic_and_reports_coverage(self) {
+    make _ := self["add_source"]("evd:source-a")
+    make first := self["ledger"]["snapshot"]()
+    make second := self["ledger"]["snapshot"]()
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["schema"], THESIS_SCHEMA)
+    make _ := self["assertEqual"](len(first["snapshot_sha256"]), 64)
+    make _ := self["assertEqual"](self["ledger"]["summary"]()["claims_without_evidence"], 0)
+}
+
+craft ThesisLedgerTests__test_optional_audit_log_records_metadata_not_statement_text(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "thesis-audit.jsonl")
+    make ledger := ThesisLedger(AuditLog(path))
+    make _ := ledger["add_claim"]("clm:audited", "private claim text must not enter audit details", "case:a", "2026-11-20T10:00:00Z")
+    make summary := verify_audit_log(path)
+    make _ := self["assertEqual"](summary["records"], 1)
+    make _ := self["assertNotIn"]("private claim text", path["read_text"]("utf-8"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

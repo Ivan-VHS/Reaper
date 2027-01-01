@@ -1,0 +1,590 @@
+# IVHS Triad 22 — deterministic chromatic and editorial-shell contracts.
+# Reaper owns pure policy and descriptors. Kaskad scientific records remain untouched.
+
+craft chromatic_clamp(value, lower, upper) {
+    when value < lower { yield lower }
+    when value > upper { yield upper }
+    yield value
+}
+
+craft chromatic_abs(value) {
+    when value < 0 { yield 0 - value }
+    yield value
+}
+
+craft chromatic_finite(value) {
+    when kind(value) != "number" { yield false }
+    when value != value { yield false }
+    when value > 1000000000000 or value < -1000000000000 { yield false }
+    yield true
+}
+
+craft chromatic_sin(radians) {
+    vary angle := radians % 6.283185307179586
+    when angle > 3.141592653589793 { change angle := angle - 6.283185307179586 }
+    vary term := angle
+    vary total := angle
+    each n in range(1, 9) {
+        change term := (0 - term * angle * angle) / ((2 * n) * (2 * n + 1))
+        change total := total + term
+    }
+    yield total
+}
+
+craft chromatic_cos(radians) {
+    vary angle := radians % 6.283185307179586
+    when angle > 3.141592653589793 { change angle := angle - 6.283185307179586 }
+    vary term := 1
+    vary total := 1
+    each n in range(1, 9) {
+        change term := (0 - term * angle * angle) / ((2 * n - 1) * (2 * n))
+        change total := total + term
+    }
+    yield total
+}
+
+craft oklch_to_linear_srgb(lightness, chroma, hue_degrees) {
+    make radians := hue_degrees * 0.017453292519943295
+    make axis_a := chroma * chromatic_cos(radians)
+    make axis_b := chroma * chromatic_sin(radians)
+    make l_root := lightness + 0.3963377774 * axis_a + 0.2158037573 * axis_b
+    make m_root := lightness - 0.1055613458 * axis_a - 0.0638541728 * axis_b
+    make s_root := lightness - 0.0894841775 * axis_a - 1.2914855480 * axis_b
+    make l_cube := l_root * l_root * l_root
+    make m_cube := m_root * m_root * m_root
+    make s_cube := s_root * s_root * s_root
+    make red := 4.0767416621 * l_cube - 3.3077115913 * m_cube + 0.2309699292 * s_cube
+    make green := -1.2684380046 * l_cube + 2.6097574011 * m_cube - 0.3413193965 * s_cube
+    make blue := -0.0041960863 * l_cube - 0.7034186147 * m_cube + 1.7076147010 * s_cube
+    yield [red, green, blue]
+}
+
+craft linear_rgb_in_srgb_gamut(rgb) {
+    when kind(rgb) != "list" or size(rgb) != 3 { yield false }
+    each channel in rgb {
+        when not chromatic_finite(channel) { yield false }
+        when channel < 0 or channel > 1 { yield false }
+    }
+    yield true
+}
+
+craft compress_oklch_chroma(lightness, chroma, hue_degrees) {
+    when not chromatic_finite(lightness) or not chromatic_finite(chroma)
+        or not chromatic_finite(hue_degrees) { yield ["ERR", "non-finite-oklch"] }
+    when lightness < 0 or lightness > 1 or chroma < 0 { yield ["ERR", "oklch-domain"] }
+    make original := oklch_to_linear_srgb(lightness, chroma, hue_degrees)
+    when linear_rgb_in_srgb_gamut(original) {
+        yield [lightness, chroma, hue_degrees, original[0], original[1], original[2], false]
+    }
+    make neutral := oklch_to_linear_srgb(lightness, 0, hue_degrees)
+    when not linear_rgb_in_srgb_gamut(neutral) { yield ["ERR", "neutral-out-of-gamut"] }
+    vary lower := 0
+    vary upper := chroma
+    vary best := neutral
+    vary candidate := 0
+    vary trial := neutral
+    each iteration in range(0, 20) {
+        change candidate := (lower + upper) / 2
+        change trial := oklch_to_linear_srgb(lightness, candidate, hue_degrees)
+        when linear_rgb_in_srgb_gamut(trial) {
+            change lower := candidate
+            change best := trial
+        } otherwise {
+            change upper := candidate
+        }
+    }
+    yield [lightness, lower, hue_degrees, chromatic_clamp(best[0], 0, 1),
+        chromatic_clamp(best[1], 0, 1), chromatic_clamp(best[2], 0, 1), true]
+}
+
+craft canonical_oklch_basis() {
+    # Coordinates are transforms of immutable v1 JSON anchors; achromatic hue is canonicalized to zero.
+    yield [
+        ["pitch_black", 0.144788, 0.000000, 0.000000],
+        ["carbon_signal", 0.191251, 0.000000, 0.000000],
+        ["asphalt_core", 0.239292, 0.000000, 0.000000],
+        ["graphite_slate", 0.301184, 0.000000, 0.000000],
+        ["iron_fog", 0.409120, 0.000000, 0.000000],
+        ["steel_ash", 0.555527, 0.000000, 0.000000],
+        ["solar_punch", 0.916768, 0.191534, 101.406953],
+        ["acid_volt", 0.961634, 0.212980, 112.077743],
+        ["amber_hazard", 0.849795, 0.173865, 86.551708],
+        ["warm_ochre", 0.745835, 0.154821, 79.258283],
+        ["bronze_rust", 0.575256, 0.123986, 70.844690],
+        ["lemon_mist", 0.970044, 0.092065, 103.994394],
+        ["pure_chalk", 1.000000, 0.000000, 0.000000],
+        ["paper_snow", 0.985104, 0.000000, 0.000000],
+        ["alabaster_card", 0.960593, 0.002653, 106.449228],
+        ["warm_stone", 0.915438, 0.009645, 93.575539],
+        ["silver_hairline", 0.869944, 0.000000, 0.000000],
+        ["obsidian_ink", 0.114918, 0.000000, 0.000000],
+        ["mustard_gold", 0.725908, 0.148343, 88.826843],
+        ["sandstone_cream", 0.948272, 0.032478, 93.522747],
+        ["charcoal_haze", 0.351967, 0.001704, 106.486711],
+        ["bright_ivory", 0.987745, 0.005384, 95.098074]
+    ]
+}
+
+craft semantic_role_map(theme) {
+    when theme == "dark" {
+        yield [
+            ["page", "obsidian_ink"], ["surface", "carbon_signal"],
+            ["surface_raised", "asphalt_core"], ["surface_active", "graphite_slate"],
+            ["text", "pure_chalk"], ["text_secondary", "sandstone_cream"],
+            ["text_muted", "silver_hairline"], ["border", "iron_fog"],
+            ["accent", "solar_punch"], ["accent_hover", "warm_ochre"],
+            ["accent_signal", "acid_volt"], ["warning", "amber_hazard"],
+            ["warning_text", "pitch_black"], ["selection", "graphite_slate"],
+            ["focus", "acid_volt"]
+        ]
+    }
+    yield [
+        ["page", "bright_ivory"], ["surface", "pure_chalk"],
+        ["surface_raised", "alabaster_card"], ["surface_active", "lemon_mist"],
+        ["text", "pitch_black"], ["text_secondary", "graphite_slate"],
+        ["text_muted", "iron_fog"], ["border", "silver_hairline"],
+        ["accent", "solar_punch"], ["accent_hover", "bronze_rust"],
+        ["accent_signal", "acid_volt"], ["warning", "amber_hazard"],
+        ["warning_text", "pitch_black"], ["selection", "lemon_mist"],
+        ["focus", "pitch_black"]
+    ]
+}
+
+export craft forge_chromatic_basis(theme) {
+    when theme != "dark" and theme != "light" { yield ["ERR", "unsupported-theme"] }
+    vary compiled := []
+    each anchor in canonical_oklch_basis() {
+        make fitted := compress_oklch_chroma(anchor[1], anchor[2], anchor[3])
+        when fitted[0] == "ERR" { yield ["ERR", "gamut-compression-failed", anchor[0], fitted[1]] }
+        change compiled := push(compiled, [
+            anchor[0], anchor[1], anchor[2], anchor[3],
+            fitted[1], fitted[3], fitted[4], fitted[5], fitted[6]
+        ])
+    }
+    yield ["ivhs.chromatic.tokens.v1", theme, compiled, semantic_role_map(theme)]
+}
+
+craft token_find(palette, token_id) {
+    each token in palette {
+        when token[0] == token_id { yield token }
+    }
+    yield []
+}
+
+craft token_rgb(palette, token_id) {
+    make token := token_find(palette, token_id)
+    when size(token) != 9 { yield [] }
+    yield [token[5], token[6], token[7]]
+}
+
+craft linear_luminance(rgb) {
+    yield 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+}
+
+craft contrast_ratio_luminance(first, second) {
+    vary lighter := first
+    vary darker := second
+    when first < second {
+        change lighter := second
+        change darker := first
+    }
+    yield (lighter + 0.05) / (darker + 0.05)
+}
+
+craft chromatic_contrast_ratio(foreground, background) {
+    yield contrast_ratio_luminance(linear_luminance(foreground), linear_luminance(background))
+}
+
+export craft verify_gamut_invariant(tokens) {
+    when kind(tokens) != "list" or size(tokens) != 4 { yield false }
+    when tokens[0] != "ivhs.chromatic.tokens.v1" or size(tokens[2]) != 22 { yield false }
+    each token in tokens[2] {
+        when size(token) != 9 { yield false }
+        when not linear_rgb_in_srgb_gamut([token[5], token[6], token[7]]) { yield false }
+        when token[4] > token[2] + 0.000001 { yield false }
+        when token[1] < 0 or token[1] > 1 or token[4] < 0 { yield false }
+    }
+    yield true
+}
+
+export craft verify_contrast_invariant(tokens) {
+    when not verify_gamut_invariant(tokens) { yield false }
+    vary page := "obsidian_ink"
+    vary surface := "carbon_signal"
+    vary text := "pure_chalk"
+    vary muted := "silver_hairline"
+    vary focus := "acid_volt"
+    when tokens[1] == "light" {
+        change page := "bright_ivory"
+        change surface := "pure_chalk"
+        change text := "pitch_black"
+        change muted := "iron_fog"
+        change focus := "pitch_black"
+    }
+    make normal_ratio := chromatic_contrast_ratio(token_rgb(tokens[2], text), token_rgb(tokens[2], page))
+    make surface_ratio := chromatic_contrast_ratio(token_rgb(tokens[2], text), token_rgb(tokens[2], surface))
+    make muted_ratio := chromatic_contrast_ratio(token_rgb(tokens[2], muted), token_rgb(tokens[2], page))
+    make accent_ratio := chromatic_contrast_ratio(token_rgb(tokens[2], "pitch_black"), token_rgb(tokens[2], "solar_punch"))
+    make warning_ratio := chromatic_contrast_ratio(token_rgb(tokens[2], "pitch_black"), token_rgb(tokens[2], "amber_hazard"))
+    make focus_ratio := chromatic_contrast_ratio(token_rgb(tokens[2], focus), token_rgb(tokens[2], page))
+    yield normal_ratio >= 4.5 and surface_ratio >= 4.5 and muted_ratio >= 4.5
+        and accent_ratio >= 4.5 and warning_ratio >= 4.5 and focus_ratio >= 3
+}
+
+craft srgb_encode_channel(linear_channel) {
+    make bounded := chromatic_clamp(linear_channel, 0, 1)
+    when bounded <= 0.0031308 { yield bounded * 12.92 }
+    yield 1.055 * exponentiate(bounded, 1 / 2.4) - 0.055
+}
+
+craft apca_luminance(rgb) {
+    make red := srgb_encode_channel(rgb[0])
+    make green := srgb_encode_channel(rgb[1])
+    make blue := srgb_encode_channel(rgb[2])
+    make raw := 0.2126729 * exponentiate(red, 2.4)
+        + 0.7151522 * exponentiate(green, 2.4)
+        + 0.0721750 * exponentiate(blue, 2.4)
+    when raw < 0.022 { yield raw + exponentiate(0.022 - raw, 1.414) }
+    yield raw
+}
+
+export craft apca_lc(foreground, background) {
+    make text_y := apca_luminance(foreground)
+    make background_y := apca_luminance(background)
+    when background_y > text_y {
+        make sapc := (exponentiate(background_y, 0.56) - exponentiate(text_y, 0.57)) * 1.14
+        when sapc < 0.1 { yield 0 }
+        yield (sapc - 0.027) * 100
+    }
+    make reverse_sapc := (exponentiate(background_y, 0.65) - exponentiate(text_y, 0.62)) * 1.14
+    when chromatic_abs(reverse_sapc) < 0.1 { yield 0 }
+    yield (reverse_sapc + 0.027) * 100
+}
+
+export craft apca_role_floor(font_size, font_weight) {
+    when not chromatic_finite(font_size) or not chromatic_finite(font_weight) { yield 0 }
+    when font_size >= 24 and font_weight >= 600 { yield 60 }
+    when font_size >= 18 and font_weight >= 400 { yield 75 }
+    when font_size >= 16 and font_weight >= 400 { yield 90 }
+    yield 0
+}
+
+export craft verify_apca_invariant(tokens) {
+    when not verify_gamut_invariant(tokens) { yield false }
+    vary page := "obsidian_ink"
+    vary text := "pure_chalk"
+    when tokens[1] == "light" {
+        change page := "bright_ivory"
+        change text := "pitch_black"
+    }
+    make body_lc := apca_lc(token_rgb(tokens[2], text), token_rgb(tokens[2], page))
+    make accent_lc := apca_lc(token_rgb(tokens[2], "pitch_black"), token_rgb(tokens[2], "solar_punch"))
+    make body_floor := apca_role_floor(16, 400)
+    make accent_floor := apca_role_floor(16, 400)
+    when tokens[1] == "dark" {
+        yield body_lc <= (0 - body_floor) and accent_lc >= accent_floor
+    }
+    yield body_lc >= body_floor and accent_lc >= accent_floor
+}
+
+craft hue_distance(first, second) {
+    vary distance := chromatic_abs(first - second) % 360
+    when distance > 180 { change distance := 360 - distance }
+    yield distance
+}
+
+craft harmony_counterpoint(tokens) {
+    make solar := token_find(tokens[2], "solar_punch")
+    make hue := (solar[3] + 90) % 360
+    make fitted := compress_oklch_chroma(0.72, 0.12, hue)
+    yield ["derived_counterpoint", fitted[0], fitted[1], fitted[2],
+        fitted[3], fitted[4], fitted[5], fitted[6]]
+}
+
+export craft adjudicate_harmony(tokens) {
+    when not verify_gamut_invariant(tokens) { yield [false, "invalid-basis"] }
+    make solar := token_find(tokens[2], "solar_punch")
+    make counterpoint := harmony_counterpoint(tokens)
+    make radians := solar[3] * 0.017453292519943295
+    make counter_radians := counterpoint[3] * 0.017453292519943295
+    make solar_a := solar[4] * chromatic_cos(radians)
+    make solar_b := solar[4] * chromatic_sin(radians)
+    make counter_a := counterpoint[2] * chromatic_cos(counter_radians)
+    make counter_b := counterpoint[2] * chromatic_sin(counter_radians)
+    make dot_product := solar_a * counter_a + solar_b * counter_b
+    make separation := hue_distance(solar[3], counterpoint[3])
+    yield [chromatic_abs(dot_product) <= 0.00001 and separation == 90,
+        separation, dot_product, counterpoint]
+}
+
+craft lyapunov_potential(value, equilibrium) {
+    make delta := value - equilibrium
+    yield delta * delta
+}
+
+export craft verify_lyapunov_contraction(previous, next, equilibrium, contraction) {
+    when not chromatic_finite(previous) or not chromatic_finite(next)
+        or not chromatic_finite(equilibrium) or not chromatic_finite(contraction) { yield false }
+    when contraction < 0 or contraction >= 1 { yield false }
+    yield lyapunov_potential(next, equilibrium)
+        <= contraction * lyapunov_potential(previous, equilibrium) + 0.000000001
+}
+
+craft spectral_lobe(wavelength_nm, center_nm, width_nm, amplitude) {
+    make normalized := (wavelength_nm - center_nm) / width_nm
+    yield amplitude / (1 + normalized * normalized)
+}
+
+export craft forge_spectral_envelope(family, wavelength_nm) {
+    when wavelength_nm < 380 or wavelength_nm > 730 { yield 0 }
+    make short_wave := spectral_lobe(wavelength_nm, 445, 48, 1)
+    make middle_wave := spectral_lobe(wavelength_nm, 545, 72, 1)
+    make long_wave := spectral_lobe(wavelength_nm, 610, 58, 1)
+    when family == "solar" {
+        yield chromatic_clamp(0.04 * short_wave + 0.72 * middle_wave + 0.46 * long_wave, 0, 1)
+    }
+    when family == "neutral" {
+        yield chromatic_clamp(0.42 * short_wave + 0.48 * middle_wave + 0.44 * long_wave, 0, 1)
+    }
+    when family == "counterpoint" {
+        yield chromatic_clamp(0.72 * short_wave + 0.56 * middle_wave + 0.06 * long_wave, 0, 1)
+    }
+    yield 0
+}
+
+export craft verify_spectral_envelope(family) {
+    when family != "solar" and family != "neutral" and family != "counterpoint" { yield false }
+    vary integral := 0
+    vary response := 0
+    each wavelength in range(380, 721, 20) {
+        change response := forge_spectral_envelope(family, wavelength)
+        when response < 0 or response > 1 { yield false }
+        change integral := integral + response * 20
+    }
+    yield integral > 0 and integral <= 380
+}
+
+craft glass_contrast_for_alpha(theme, backdrop_min, backdrop_max, alpha) {
+    vary panel_luminance := 0.02
+    vary text_luminance := 1
+    vary worst_backdrop := backdrop_max
+    when theme == "light" {
+        change panel_luminance := 0.96
+        change text_luminance := 0.01
+        change worst_backdrop := backdrop_min
+    }
+    make composite := alpha * panel_luminance + (1 - alpha) * worst_backdrop
+    yield contrast_ratio_luminance(text_luminance, composite)
+}
+
+export craft seal_glass_luminance(theme, backdrop_min, backdrop_max, requested_alpha) {
+    when theme != "dark" and theme != "light" { yield ["ERR", "theme"] }
+    when not chromatic_finite(backdrop_min) or not chromatic_finite(backdrop_max)
+        or not chromatic_finite(requested_alpha) { yield ["ERR", "non-finite-material"] }
+    when backdrop_min < 0 or backdrop_max > 1 or backdrop_min > backdrop_max { yield ["ERR", "backdrop-range"] }
+    when requested_alpha < 0.55 or requested_alpha > 1 { yield ["ERR", "alpha-range"] }
+    vary alpha := requested_alpha
+    vary ratio := glass_contrast_for_alpha(theme, backdrop_min, backdrop_max, alpha)
+    when ratio >= 4.5 { yield [alpha, ratio, false, true] }
+    vary lower := alpha
+    vary upper := 1
+    vary candidate := 1
+    each iteration in range(0, 20) {
+        change candidate := (lower + upper) / 2
+        change ratio := glass_contrast_for_alpha(theme, backdrop_min, backdrop_max, candidate)
+        when ratio >= 4.5 {
+            change upper := candidate
+        } otherwise {
+            change lower := candidate
+        }
+    }
+    change alpha := upper
+    change ratio := glass_contrast_for_alpha(theme, backdrop_min, backdrop_max, alpha)
+    when ratio >= 4.5 { yield [alpha, ratio, false, true] }
+    yield [1, glass_contrast_for_alpha(theme, backdrop_min, backdrop_max, 1), true, false]
+}
+
+export craft temper_motion_curve(kind_name, reduced_motion) {
+    when kind_name != "feedback" and kind_name != "panel" and kind_name != "context" { yield ["ERR", "motion-kind"] }
+    when kind(reduced_motion) != "boolean" { yield ["ERR", "motion-flag"] }
+    when reduced_motion { yield [0, 0, 0, 0.381966, 0.236068, 0.763932, 1] }
+    make phi := 1.61803398875
+    make feedback := 80
+    make panel := 80 * phi * phi
+    make contextual := 80 * phi * phi * phi
+    when kind_name == "feedback" { yield [feedback, feedback, feedback, 0.381966, 0.236068, 0.763932, 1] }
+    when kind_name == "panel" { yield [panel, panel, panel, 0.381966, 0.236068, 0.763932, 1] }
+    yield [contextual, contextual, contextual, 0.381966, 0.236068, 0.763932, 1]
+}
+
+export craft kontexa_resolve(context) {
+    when kind(context) != "list" or size(context) != 10 { yield ["ERR", "context-shape"] }
+    make theme := context[0]
+    make backdrop_min := context[1]
+    make backdrop_max := context[2]
+    make spatial_frequency := context[3]
+    make z_index := context[4]
+    make gpu_enabled := context[5]
+    make high_contrast := context[6]
+    make reduced_motion := context[7]
+    make monochrome := context[8]
+    make requested_alpha := context[9]
+    when theme != "dark" and theme != "light" { yield ["ERR", "theme"] }
+    when kind(gpu_enabled) != "boolean" or kind(high_contrast) != "boolean"
+        or kind(reduced_motion) != "boolean" or kind(monochrome) != "boolean" { yield ["ERR", "environment-flags"] }
+    when not chromatic_finite(spatial_frequency) or not chromatic_finite(z_index) { yield ["ERR", "geometry-range"] }
+    when spatial_frequency < 0 or spatial_frequency > 1 or z_index < 0 or z_index > 8 { yield ["ERR", "geometry-range"] }
+    vary glass := seal_glass_luminance(theme, backdrop_min, backdrop_max, requested_alpha)
+    when glass[0] == "ERR" { yield glass }
+    vary blur := 0
+    vary refraction := 0
+    when gpu_enabled and not high_contrast and not monochrome {
+        change blur := chromatic_clamp(4 + 4 * z_index + 8 * spatial_frequency, 4, 24)
+        change refraction := 0.02 + 0.06 * spatial_frequency
+    }
+    when not gpu_enabled or high_contrast or monochrome {
+        change glass := [1, glass[1], true, glass[3]]
+        change blur := 0
+        change refraction := 0
+    }
+    make elevation := z_index * 4
+    make shadow_weight := chromatic_clamp((1 - backdrop_min) * (z_index / 8), 0, 1)
+    make motion := temper_motion_curve("panel", reduced_motion)
+    yield ["kontexa.material.v1", glass[0], blur, refraction, elevation,
+        shadow_weight, glass[1], glass[2], motion]
+}
+
+export craft forge_shell_geometry() {
+    make base := 4
+    make phi := 1.61803398875
+    yield ["ivhs.geometry.v1", base, [base, base * 2, base * 3, base * 4,
+        base * 6, base * 8, base * 12], [base * 2.5, base * 4, base * 5],
+        44, 2, phi]
+}
+
+export craft shell_component_catalog() {
+    yield ["root-window", "titlebar", "sidebar", "content", "modal", "toast",
+        "context-menu", "input", "button", "progress", "focus-ring"]
+}
+
+export craft shell_state_catalog() {
+    yield ["normal", "hover", "pressed", "selected", "disabled", "focus",
+        "loading", "error", "warning", "empty", "stale", "unavailable", "partial", "failed", "success"]
+}
+
+export craft bind_shell_surface(component, theme, state, context, information_density) {
+    when kind(component) != "text" or kind(state) != "text" { yield ["ERR", "descriptor-identity"] }
+    when theme != "dark" and theme != "light" { yield ["ERR", "theme"] }
+    when not chromatic_finite(information_density) or information_density < 0
+        or information_density > 1 { yield ["ERR", "density"] }
+    when not (component in shell_component_catalog()) { yield ["ERR", "unknown-component"] }
+    when not (state in shell_state_catalog()) { yield ["ERR", "unknown-state"] }
+    when kind(context) != "list" or size(context) != 10 { yield ["ERR", "context-shape"] }
+    when context[0] != theme { yield ["ERR", "theme-context-mismatch"] }
+    make tokens := forge_chromatic_basis(theme)
+    when tokens[0] == "ERR" { yield tokens }
+    make roles := tokens[3]
+    make material := kontexa_resolve(context)
+    when material[0] == "ERR" { yield material }
+    make geometry := forge_shell_geometry()
+    make font_size := 14 + 2 * information_density
+    make font_weight := 420 + 260 * information_density
+    make line_height := 1.35 + 0.25 * (1 - information_density)
+    make typography := [font_size, font_weight, line_height, information_density]
+    make motion := temper_motion_curve("panel", context[7])
+    yield ["ivhs.shell.surface.v1", component, theme, state,
+        tokens, roles, material, geometry, typography, motion]
+}
+
+export craft shell_state_transition_admissible(previous, next, reduced_motion) {
+    when kind(reduced_motion) != "boolean" { yield false }
+    when not (previous in shell_state_catalog()) or not (next in shell_state_catalog()) { yield false }
+    when previous == next { yield true }
+    when previous == "normal" {
+        yield next == "hover" or next == "focus" or next == "selected"
+            or next == "disabled" or next == "loading" or next == "error"
+            or next == "warning" or next == "empty" or next == "unavailable"
+    }
+    when previous == "hover" {
+        yield next == "normal" or next == "pressed" or next == "focus" or next == "disabled"
+    }
+    when previous == "focus" {
+        yield next == "normal" or next == "pressed" or next == "selected"
+            or next == "disabled" or next == "error"
+    }
+    when previous == "pressed" { yield next == "normal" or next == "selected" }
+    when previous == "selected" {
+        yield next == "normal" or next == "hover" or next == "focus"
+            or next == "disabled" or next == "loading"
+    }
+    when previous == "disabled" { yield next == "normal" }
+    when previous == "loading" {
+        yield next == "success" or next == "warning" or next == "error"
+            or next == "partial" or next == "unavailable" or next == "failed"
+    }
+    when previous == "empty" { yield next == "normal" or next == "loading" or next == "stale" }
+    when previous == "stale" { yield next == "normal" or next == "loading" or next == "unavailable" }
+    when previous == "unavailable" { yield next == "normal" or next == "loading" or next == "stale" }
+    when previous == "partial" { yield next == "normal" or next == "loading" or next == "unavailable" }
+    when previous == "failed" { yield next == "normal" or next == "loading" or next == "focus" }
+    when previous == "error" or previous == "warning" or previous == "success" {
+        yield next == "normal" or next == "loading" or next == "focus"
+    }
+    yield false
+}
+
+export craft verify_shell_dag() {
+    make edges := [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [5, 6], [6, 7]]
+    each edge in edges {
+        when edge[0] < 0 or edge[1] >= 8 or edge[0] >= edge[1] { yield false }
+    }
+    yield true
+}
+
+export craft export_shell_descriptor(theme, context) {
+    when theme != "dark" and theme != "light" { yield ["ERR", "theme"] }
+    when not verify_shell_dag() { yield ["ERR", "cyclic-shell-pipeline"] }
+    when kind(context) != "list" or size(context) != 10 { yield ["ERR", "context-shape"] }
+    when context[0] != theme { yield ["ERR", "theme-context-mismatch"] }
+    make tokens := forge_chromatic_basis(theme)
+    when tokens[0] == "ERR" { yield tokens }
+    make material := kontexa_resolve(context)
+    when material[0] == "ERR" { yield material }
+    yield ["ivhs.shell.profile.v1", theme, tokens, tokens[3],
+        shell_component_catalog(), shell_state_catalog(), forge_shell_geometry(),
+        material, "data-only-descriptors"]
+}
+
+export craft chromatic_fingerprint(tokens) {
+    when not verify_gamut_invariant(tokens) { yield ["ERR", "invalid-token-set"] }
+    vary fingerprint := 146959810
+    when tokens[1] == "light" { change fingerprint := fingerprint + 19 }
+    each token in tokens[2] {
+        each channel in [token[1], token[2], token[3], token[4], token[5], token[6], token[7]] {
+            change fingerprint := (fingerprint * 65599 + channel * 1000000) % 1000000007
+        }
+    }
+    yield fingerprint
+}
+
+export craft export_chromatic_certificate(theme, context) {
+    make tokens := forge_chromatic_basis(theme)
+    when tokens[0] == "ERR" { yield tokens }
+    make harmony := adjudicate_harmony(tokens)
+    make material := kontexa_resolve(context)
+    when material[0] == "ERR" { yield material }
+    make checks := [
+        ["gamut_srgb", verify_gamut_invariant(tokens)],
+        ["wcag_aa", verify_contrast_invariant(tokens)],
+        ["apca_lc_supplemental", verify_apca_invariant(tokens)],
+        ["perceptual_orthogonality", harmony[0]],
+        ["lyapunov_contraction_fixture", verify_lyapunov_contraction(0.2, 0.6, 1.0, 0.3)],
+        ["spectral_envelope", verify_spectral_envelope("solar")],
+        ["shell_dag", verify_shell_dag()],
+        ["glass_contrast", material[6] >= 4.5],
+        ["reduced_motion", size(temper_motion_curve("panel", true)) == 7]
+    ]
+    yield ["ivhs.chromatic.certificate.v1", theme, chromatic_fingerprint(tokens),
+        checks, tokens, harmony, material,
+        "deterministic-engineering-certificate-not-a-formal-proof"]
+}

@@ -1,0 +1,89 @@
+# Converted from Python: integrated/DAK/tests/test_connection_fg.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from dak.ecosystem.connection_fg import Component, Connection, ConnectionFGError, PortContract, SCHEMA, validate_graph
+craft component(component_id) {
+    make ports := [PortContract("in", "in", "audio.sample-block", version, payload), PortContract("out", "out", "audio.sample-block", version, payload, pick((output and ("audio.read" in capabilities)), ["audio.read"], []))]
+    yield Component(component_id, ports, capabilities)
+}
+
+# class ConnectionFGTests(unittest.TestCase)
+craft ConnectionFGTests__test_valid_graph_returns_stable_topological_plan(self) {
+    make nodes := [component("renderer", true, ["audio.read"]), component("mixer"), component("printer")]
+    make edges := [Connection("renderer", "out", "mixer", "in"), Connection("mixer", "out", "printer", "in")]
+    make plan := validate_graph(nodes, edges)
+    make _ := self["assertEqual"](plan["schema"], SCHEMA)
+    make _ := self["assertEqual"](plan["topological_order"], ["renderer", "mixer", "printer"])
+    make _ := self["assertEqual"](len(plan["connections"]), 2)
+    make _ := self["assertEqual"](plan["connections"][0]["effective_max_payload_bytes"], 4096)
+}
+
+craft ConnectionFGTests__test_graph_order_is_input_order_independent(self) {
+    make a := component("a", true)
+    make b := component("b")
+    make c := component("c")
+    make edge := Connection("a", "out", "b", "in")
+    make first := validate_graph([a, b, c], [edge])
+    make second := validate_graph([c, b, a], [edge])
+    make _ := self["assertEqual"](first, second)
+}
+
+craft ConnectionFGTests__test_payload_bound_is_clamped_to_explicit_edge_limit(self) {
+    make plan := validate_graph([component("source", true, 2048), component("sink", 1024)], [Connection("source", "out", "sink", "in", 512)])
+    make _ := self["assertEqual"](plan["connections"][0]["effective_max_payload_bytes"], 512)
+}
+
+craft ConnectionFGTests__test_unknown_endpoint_and_duplicate_edges_are_rejected(self) {
+    make source := component("source", true)
+    make sink := component("sink")
+    # py-with: self.assertRaises(ConnectionFGError)
+    make _ := validate_graph([source], [Connection("source", "out", "missing", "in")])
+    make edge := Connection("source", "out", "sink", "in")
+    # py-with: self.assertRaises(ConnectionFGError)
+    make _ := validate_graph([source, sink], [edge, edge])
+}
+
+craft ConnectionFGTests__test_wrong_direction_is_rejected(self) {
+    # py-with: self.assertRaises(ConnectionFGError)
+    make _ := validate_graph([component("left"), component("right")], [Connection("left", "in", "right", "in")])
+}
+
+craft ConnectionFGTests__test_incompatible_type_or_major_version_is_rejected(self) {
+    make source := component("source", true)
+    make wrong_type := Component("sink", [PortContract("in", "in", "video.frame", "1.0.0", 4096)])
+    # py-with: self.assertRaises(ConnectionFGError)
+    make _ := validate_graph([source, wrong_type], [Connection("source", "out", "sink", "in")])
+    make wrong_version := component("sink", "2.0.0")
+    # py-with: self.assertRaises(ConnectionFGError)
+    make _ := validate_graph([source, wrong_version], [Connection("source", "out", "sink", "in")])
+}
+
+craft ConnectionFGTests__test_missing_capability_is_rejected(self) {
+    make source := Component("source", [PortContract("out", "out", "event.v1", "1.0.0", 256, ["network.send"])])
+    make sink := Component("sink", [PortContract("in", "in", "event.v1", "1.0.0", 256)])
+    # py-with: self.assertRaisesRegex(ConnectionFGError, 'lacks required port capability')
+    make _ := validate_graph([source, sink], [Connection("source", "out", "sink", "in")])
+}
+
+craft ConnectionFGTests__test_cycles_and_oversized_edge_limits_are_rejected(self) {
+    make a := component("a", true)
+    make b := component("b", true)
+    # py-with: self.assertRaisesRegex(ConnectionFGError, 'cycle')
+    make _ := validate_graph([a, b], [Connection("a", "out", "b", "in"), Connection("b", "out", "a", "in")])
+    # py-with: self.assertRaisesRegex(ConnectionFGError, 'exceeds an endpoint')
+    make _ := validate_graph([a, component("sink")], [Connection("a", "out", "sink", "in", 8192)])
+}
+
+craft ConnectionFGTests__test_invalid_semver_and_duplicate_component_are_rejected(self) {
+    make bad := Component("bad", [PortContract("out", "out", "x", "v1", 10)])
+    # py-with: self.assertRaisesRegex(ConnectionFGError, 'strict major')
+    make _ := validate_graph([bad], [])
+    # py-with: self.assertRaisesRegex(ConnectionFGError, 'duplicate component')
+    make _ := validate_graph([component("same"), component("same")], [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

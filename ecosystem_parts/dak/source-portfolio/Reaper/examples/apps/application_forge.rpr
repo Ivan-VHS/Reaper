@@ -1,0 +1,8 @@
+# Reaper Application Forge: analyze requirements, plan repairs or generate a scaffold.
+# The JSON request is caller-provided; the handler never writes files or executes tools.
+make input_path := ask("Application Forge request JSON path: ")
+make payload := read_json(input_path)
+make result := app_run("application_forge", payload)
+make output_path := ask("Analysis/plan/scaffold output JSON path: ")
+make saved := write_json(output_path, result)
+emit "Saved Application Forge result: " ++ saved

@@ -1,0 +1,92 @@
+# Converted from Python: tests/test_duck_typography.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TYPOGRAPHY := ((ROOT / "tools") / "typography")
+make CATALOG_PATH := (TYPOGRAPHY / "catalog.v1.json")
+make OUTPUT := ((ROOT / "build") / "duck-fonts")
+make REQUIRED_CYRILLIC := "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяЁёҐґІіЇїЄє"
+# class DuckTypographyTests(unittest.TestCase)
+# @classmethod
+craft DuckTypographyTests__setUpClass(cls) {
+    # py-assign: cls.catalog = json.loads(CATALOG_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+    # py-assign: cls.families = cls.catalog['families']
+    change _tmp_assign := cls["catalog"]["families"]
+}
+
+craft DuckTypographyTests__test_catalog_has_thirty_unique_families(self) {
+    make _ := self["assertEqual"](len(self["families"]), 30)
+    make _ := self["assertEqual"](len("{item['id'] for item in self.families}"), 30)
+    make _ := self["assertEqual"](len("{item['family'] for item in self.families}"), 30)
+}
+
+craft DuckTypographyTests__test_catalog_declares_required_cyrillic_coverage(self) {
+    make _ := self["assertIn"]("U+0400-U+052F", self["catalog"]["unicode_ranges"])
+    make _ := self["assertIn"]("Ukrainian Cyrillic", self["catalog"]["coverage"])
+    make _ := self["assertIn"]("Russian Cyrillic", self["catalog"]["coverage"])
+}
+
+craft DuckTypographyTests__test_design_parameters_are_bounded(self) {
+    each item in self["families"] {
+        # py-with: self.subTest(family=item['family'])
+        make _ := self["assertGreaterEqual"](item["x_scale"], 0.5)
+        make _ := self["assertLessEqual"](item["x_scale"], 1.5)
+        make _ := self["assertGreaterEqual"](item["y_scale"], 0.5)
+        make _ := self["assertLessEqual"](item["y_scale"], 1.5)
+        make _ := self["assertGreaterEqual"](item["weight"], 100)
+        make _ := self["assertLessEqual"](item["weight"], 1000)
+        make _ := self["assertGreaterEqual"](item["width"], 1)
+        make _ := self["assertLessEqual"](item["width"], 9)
+        make _ := self["assertTrue"](item["description"])
+    }
+}
+
+craft DuckTypographyTests__test_live_build_uses_existing_package_list_and_hook(self) {
+    make script := ((ROOT / "tools") / "build-live-image.sh")["read_text"]("utf-8")
+    make _ := self["assertIn"]("packaging/live-build/dak.list.chroot", script)
+    make _ := self["assertIn"]("packaging/live-build/0500-install-dak.hook.chroot", script)
+    make _ := self["assertIn"]("usr/share/dak/source", script)
+    make _ := self["assertNotIn"]("duckos.list.chroot", script)
+    make _ := self["assertNotIn"]("0500-install-duckos.hook.chroot", script)
+}
+
+craft DuckTypographyTests__test_mora_selector_lists_all_catalogue_families(self) {
+    make script := ((ROOT / "desktop") / "duck-typography.js")["read_text"]("utf-8")
+    each item in self["families"] {
+        # py-with: self.subTest(style=item['id'])
+        make _ := self["assertIn"]("\"" ++ text(item["id"]) ++ "\"", script)
+        make _ := self["assertIn"](item["family"], script)
+    }
+}
+
+craft DuckTypographyTests__test_generated_fonts_have_required_cyrillic_coverage(self) {
+    if (not OUTPUT["is_dir"]()) {
+        make _ := self["skipTest"]("font files are generated during the Duck image build")
+    }
+    # py-try
+    # py-import: from fontTools.ttLib import TTFont
+    # py-except ImportError
+    make _ := self["skipTest"]("fontTools is not installed on this test host")
+    each item in self["families"] {
+        make path := (OUTPUT / text(item["id"]) ++ ".ttf")
+        # py-with: self.subTest(style=item['id'])
+        make _ := self["assertTrue"](path["is_file"]())
+        make _ := self["assertGreater"](path["stat"]()["st_size"], 8000)
+        make font := TTFont(path, true, false)
+        make cmap := set()["union"]()
+        make missing := "[char for char in REQUIRED_CYRILLIC if ord(char) not in cmap]"
+        make _ := self["assertEqual"](missing, [])
+        make names := "{record.toUnicode() for record in font['name'].names if record.nameID in (1, 16)}"
+        make _ := self["assertIn"](item["family"], names)
+        make _ := font["close"]()
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

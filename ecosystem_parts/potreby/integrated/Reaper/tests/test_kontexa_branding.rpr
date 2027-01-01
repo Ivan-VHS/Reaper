@@ -1,0 +1,50 @@
+# Converted from Python: integrated/Reaper/tests/test_kontexa_branding.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make BRANDED_SURFACES := ["assets/ivan-vhs-brand.svg", "README.md", "kontexa/provider.py", "kontexa/server.py", "kontexa/README.md", "kontexa/web/index.html", "kontexa/jora.manifest.json", "docs/KONTEXA.md", "docs/QWEN_FORGE_INTEGRATION_V1.md", ".github/merge-operations.json", "tests/test_kontexa.py", "tests/test_kontexa_provider.py", "tests/test_kontexa_server.py", "tests/test_kontexa_cognition_server.py"]
+# class IvanVHSBrandingTests(unittest.TestCase)
+craft IvanVHSBrandingTests__test_parent_lockup_uses_the_exact_portfolio_wordmark(self) {
+    make mark := (ROOT / "assets/ivan-vhs-brand.svg")["read_text"]("utf-8")
+    make _ := self["assertIn"]("Ivan-VHS", mark)
+    make _ := self["assertNotIn"]("Ivan=VHS", mark)
+    each forbidden in [("Open" + "AI"), ("Chat" + "GPT")] {
+        make _ := self["assertNotIn"](forbidden, mark)
+    }
+}
+
+craft IvanVHSBrandingTests__test_readme_references_the_local_parent_lockup_and_standard(self) {
+    make readme := (ROOT / "README.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("assets/ivan-vhs-brand.svg", readme)
+    make _ := self["assertIn"]("Ivan-VHS brand standard", readme)
+}
+
+craft IvanVHSBrandingTests__test_first_party_surfaces_do_not_expose_third_party_assistant_branding(self) {
+    each relative_path in BRANDED_SURFACES {
+        # py-with: self.subTest(path=relative_path)
+        make content := (ROOT / relative_path)["read_text"]("utf-8")
+        make lowered := content["casefold"]()
+        each forbidden in [("open" + "ai"), ("chat" + "gpt")] {
+            make _ := self["assertNotIn"](forbidden, lowered)
+        }
+    }
+}
+
+craft IvanVHSBrandingTests__test_provider_name_and_manifest_component_share_the_vhs_contract(self) {
+    make provider := (ROOT / "kontexa/provider.py")["read_text"]("utf-8")
+    make server := (ROOT / "kontexa/server.py")["read_text"]("utf-8")
+    make manifest := (ROOT / "kontexa/jora.manifest.json")["read_text"]("utf-8")
+    make provider_tests := (ROOT / "tests/test_kontexa_provider.py")["read_text"]("utf-8")
+    make _ := self["assertIn"]("class VHSChatCompletionsProvider", provider)
+    make _ := self["assertIn"]("VHSChatCompletionsProvider", server)
+    make _ := self["assertIn"]("translation.provider.vhs-chat-completions", manifest)
+    make _ := self["assertIn"]("test_vhs_chat_completions_contract", provider_tests)
+    make _ := self["assertIn"]("/v1/chat/completions", provider_tests)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

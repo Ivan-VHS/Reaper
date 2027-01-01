@@ -1,0 +1,8 @@
+# Converted from Python: integrated/DAK/projects/oplague/oplague/__main__.py
+# Target language: Reaper (.rpr)
+
+# Run OPlague's read-only impact-profile tools.
+# py-import: from .impact import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,104 @@
+# Converted from Python: integrated/Reaper/.github/scripts/check_readme_links.py
+# Target language: Reaper (.rpr)
+
+# Validate localized README editions and repository-local links.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make READMES := ["README.md", "README.ru.md", "README.uk.md", "README.zh-CN.md"]
+make MARKDOWN_LINK := re["compile"]("!?(?:\\[[^\\]]*\\])\\(\\s*(?:<([^>]+)>|([^\\s)]+))")
+make HTML_LINK := re["compile"]("\\b(?:href|src)\\s*=\\s*[\\\"']([^\\\"']+)[\\\"']", re["IGNORECASE"])
+make FENCE := re["compile"]((("^\\s*(?P<marker>" + chr(96)) + "{3,}|~{3,})(?P<tail>.*)$"))
+craft without_fenced_blocks(markdown) {
+    # Remove backtick and tilde fences without hiding surrounding Markdown.
+    make visible := []
+    vary active_marker := ""
+    vary active_length := 0
+    each line in markdown["splitlines"]() {
+        make fence := FENCE["match"](line)
+        if (not active_marker) {
+            if fence {
+                change active_marker := fence["group"]("marker")[0]
+                change active_length := len(fence["group"]("marker"))
+                continue
+            }
+            make _ := visible["append"](line)
+            continue
+        }
+        if fence {
+            make marker := fence["group"]("marker")
+            if ((marker[0] == active_marker) and (len(marker) >= active_length)) {
+                change active_marker := ""
+                change active_length := 0
+            }
+        }
+    }
+    yield "\n"["join"](visible)
+}
+
+craft targets(markdown) {
+    make text := without_fenced_blocks(markdown)
+    each match_py in MARKDOWN_LINK["finditer"](text) {
+        make _ := "(yield (match.group(1) or match.group(2)))"
+    }
+    make _ := "(yield from HTML_LINK.findall(text))"
+}
+
+craft validate() {
+    make errors := []
+    make paths := "[ROOT / name for name in READMES]"
+    each path in paths {
+        if (not path["is_file"]()) {
+            make _ := errors["append"](text(path["relative_to"](ROOT)) ++ ": required language edition is missing")
+        }
+    }
+    each path in paths {
+        if (not path["is_file"]()) {
+            continue
+        }
+        make content := path["read_text"]("utf-8")
+        if (not content["strip"]()) {
+            make _ := errors["append"](text(path["relative_to"](ROOT)) ++ ": file is empty")
+            continue
+        }
+        if (not re["search"]("(?m)^#\\s+\\S", content)) {
+            make _ := errors["append"](text(path["relative_to"](ROOT)) ++ ": missing top-level Markdown heading")
+        }
+        each raw in targets(content) {
+            make target := raw["strip"]()["strip"]("\"'")
+            if (not target) {
+                continue
+            }
+            make parsed := urlsplit(target)
+            if (parsed["scheme"] or parsed["netloc"] or (not parsed["path"])) {
+                continue
+            }
+            make rel := unquote(parsed["path"])
+            make candidate := pick(rel["startswith"]("/"), (ROOT / rel["lstrip"]("/")), (path["parent"] / rel))
+            make resolved := candidate["resolve"]()
+            # py-try
+            make _ := resolved["relative_to"](ROOT)
+            # py-except ValueError
+            make _ := errors["append"](text(path["relative_to"](ROOT)) ++ ": link escapes repository: " ++ text(target))
+            continue
+            if (not resolved["exists"]()) {
+                make _ := errors["append"](text(path["relative_to"](ROOT)) ++ ": broken local link: " ++ text(target))
+            }
+        }
+    }
+    yield errors
+}
+
+if (__name__ == "__main__") {
+    make problems := validate()
+    if problems {
+        each problem in problems {
+            emit "ERROR: " ++ text(problem)
+        }
+        # py-stmt: raise SystemExit(1)
+    }
+    emit "README check passed: " ++ text(len(READMES)) ++ " language editions; all local links resolve."
+}

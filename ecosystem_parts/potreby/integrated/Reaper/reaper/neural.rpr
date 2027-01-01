@@ -1,0 +1,1204 @@
+# Converted from Python: integrated/Reaper/reaper/neural.py
+# Target language: Reaper (.rpr)
+
+# First-party, offline neural learning engine for Reaper.
+#
+# The reference backend is pure Python and CPU-only. It has no network access,
+# no model downloads, and no third-party numerical dependencies.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import random
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable, Sequence
+make SCHEMA_VERSION := 1
+craft _matrix(value) {
+    if isinstance(value, Tensor) {
+        yield "[row[:] for row in value.data]"
+    }
+    if (isinstance(value, [int, float]) and (not isinstance(value, bool))) {
+        yield [[float(value)]]
+    }
+    if ((not isinstance(value, [list, tuple])) or (not value)) {
+        # py-stmt: raise ValueError('tensor data must be a non-empty scalar, vector, or matrix')
+    }
+    if isinstance(value[0], [list, tuple]) {
+        vary rows := "[[float(item) for item in row] for row in value]"
+    } else {
+        vary rows := ["[float(item) for item in value]"]
+    }
+    make width := len(rows[0])
+    if ((width == 0) or any("(len(row) != width for row in rows)")) {
+        # py-stmt: raise ValueError('tensor rows must have one consistent, non-zero width')
+    }
+    if (not all("(math.isfinite(item) for row in rows for item in row)")) {
+        # py-stmt: raise ValueError('tensor values must be finite')
+    }
+    yield rows
+}
+
+craft _shape(data) {
+    yield [len(data), len(data[0])]
+}
+
+craft _broadcast_shape(a, b) {
+    make dims := []
+    each _item in zip(a, b) {
+        if (left == right) {
+            make _ := dims["append"](left)
+        } else {
+            if (left == 1) {
+                make _ := dims["append"](right)
+            } else {
+                if (right == 1) {
+                    make _ := dims["append"](left)
+                } else {
+                    # py-stmt: raise ValueError(f'incompatible tensor shapes: {a} and {b}')
+                }
+            }
+        }
+    }
+    yield [dims[0], dims[1]]
+}
+
+craft _accumulate_broadcast(target, source) {
+    # py-assign: rows, cols = (len(target), len(target[0]))
+    vary _tmp_assign := [len(target), len(target[0])]
+    make rows := _tmp_assign[0]
+    make cols := _tmp_assign[1]
+    each _item in enumerate(source) {
+        each _item in enumerate(row) {
+            # py-aug: target[0 if rows == 1 else r][0 if cols == 1 else c] += value
+        }
+    }
+}
+
+# class Tensor
+# A small rank-2 reverse-mode autodiff tensor.
+craft Tensor____init__(self, data, requires_grad) {
+    # py-assign: self.data = _matrix(data)
+    vary _tmp_assign := _matrix(data)
+    # py-assign: self.requires_grad = bool(requires_grad)
+    change _tmp_assign := bool(requires_grad)
+    # py-ann: self.grad: list[list[float]] | None = None
+    # py-ann: self._parents: tuple[Tensor, ...] = ()
+    # py-assign: self._backward = lambda: None
+    change _tmp_assign := "lambda: None"
+}
+
+# @property
+craft Tensor__shape(self) {
+    yield _shape(self["data"])
+}
+
+craft Tensor__zero_grad(self) {
+    # py-assign: self.grad = [[0.0 for _ in row] for row in self.data]
+    vary _tmp_assign := "[[0.0 for _ in row] for row in self.data]"
+}
+
+craft Tensor__backward(self) {
+    if (self["shape"] != [1, 1]) {
+        # py-stmt: raise ValueError('backward() requires a scalar tensor; reduce with mean() or sum()')
+    }
+    make topo := []
+    make seen := set()
+    craft visit(node) {
+        if (id(node) in seen) {
+            yield nothing
+        }
+        make _ := seen["add"](id(node))
+        each parent in node["_parents"] {
+            make _ := visit(parent)
+        }
+        make _ := topo["append"](node)
+    }
+
+    make _ := visit(self)
+    # py-assign: self.grad = [[1.0]]
+    vary _tmp_assign := [[1.0]]
+    each node in reversed(topo) {
+        make _ := node["_backward"]()
+    }
+}
+
+# @staticmethod
+craft Tensor___coerce(other) {
+    yield pick(isinstance(other, Tensor), other, Tensor(other))
+}
+
+craft Tensor___binary(self, other, operation, grad_self, grad_other) {
+    make right := self["_coerce"](other)
+    make out_shape := _broadcast_shape(self["shape"], right["shape"])
+    make result := []
+    each r in range(out_shape[0]) {
+        make row := []
+        each c in range(out_shape[1]) {
+            make a := self["data"][pick((self["shape"][0] == 1), 0, r)][pick((self["shape"][1] == 1), 0, c)]
+            make b := right["data"][pick((right["shape"][0] == 1), 0, r)][pick((right["shape"][1] == 1), 0, c)]
+            make _ := row["append"](operation(a, b))
+        }
+        make _ := result["append"](row)
+    }
+    make out := Tensor(result, (self["requires_grad"] or right["requires_grad"]))
+    # py-assign: out._parents = (self, right)
+    vary _tmp_assign := [self, right]
+    craft backward() {
+        if (out["grad"] == nothing) {
+            yield nothing
+        }
+        if self["requires_grad"] {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            vary local := "[[0.0 for _ in range(out_shape[1])] for _ in range(out_shape[0])]"
+            each r in range(out_shape[0]) {
+                each c in range(out_shape[1]) {
+                    vary a := self["data"][pick((self["shape"][0] == 1), 0, r)][pick((self["shape"][1] == 1), 0, c)]
+                    vary b := right["data"][pick((right["shape"][0] == 1), 0, r)][pick((right["shape"][1] == 1), 0, c)]
+                    # py-assign: local[r][c] = out.grad[r][c] * grad_self(a, b)
+                    vary _tmp_assign := (out["grad"][r][c] * grad_self(a, b))
+                }
+            }
+            make _ := _accumulate_broadcast(self["grad"], local)
+        }
+        if right["requires_grad"] {
+            if (right["grad"] == nothing) {
+                make _ := right["zero_grad"]()
+            }
+            vary local := "[[0.0 for _ in range(out_shape[1])] for _ in range(out_shape[0])]"
+            each r in range(out_shape[0]) {
+                each c in range(out_shape[1]) {
+                    vary a := self["data"][pick((self["shape"][0] == 1), 0, r)][pick((self["shape"][1] == 1), 0, c)]
+                    vary b := right["data"][pick((right["shape"][0] == 1), 0, r)][pick((right["shape"][1] == 1), 0, c)]
+                    # py-assign: local[r][c] = out.grad[r][c] * grad_other(a, b)
+                    vary _tmp_assign := (out["grad"][r][c] * grad_other(a, b))
+                }
+            }
+            make _ := _accumulate_broadcast(right["grad"], local)
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor____add__(self, other) {
+    yield self["_binary"](other, "lambda a, b: a + b", "lambda a, b: 1.0", "lambda a, b: 1.0")
+}
+
+make __radd__ := __add__
+craft Tensor____sub__(self, other) {
+    yield self["_binary"](other, "lambda a, b: a - b", "lambda a, b: 1.0", "lambda a, b: -1.0")
+}
+
+craft Tensor____rsub__(self, other) {
+    yield self["_coerce"](other)["__sub__"](self)
+}
+
+craft Tensor____mul__(self, other) {
+    yield self["_binary"](other, "lambda a, b: a * b", "lambda a, b: b", "lambda a, b: a")
+}
+
+make __rmul__ := __mul__
+craft Tensor____truediv__(self, other) {
+    yield self["_binary"](other, "lambda a, b: a / b", "lambda a, b: 1.0 / b", "lambda a, b: -a / (b * b)")
+}
+
+craft Tensor____neg__(self) {
+    yield (self * (-1.0))
+}
+
+craft Tensor____pow__(self, power) {
+    if (not isinstance(power, [int, float])) {
+        # py-stmt: raise TypeError('tensor powers must be numeric constants')
+    }
+    make result := "[[value ** power for value in row] for row in self.data]"
+    make out := Tensor(result, self["requires_grad"])
+    # py-assign: out._parents = (self,)
+    vary _tmp_assign := [self]
+    craft backward() {
+        if (self["requires_grad"] and (out["grad"] != nothing)) {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each r in range(self["shape"][0]) {
+                each c in range(self["shape"][1]) {
+                    make base := self["data"][r][c]
+                    make derivative := pick((power == 0), 0.0, (power * (base ** (power - 1))))
+                    # py-aug: self.grad[r][c] += out.grad[r][c] * derivative
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor____matmul__(self, other) {
+    make right := self["_coerce"](other)
+    if (self["shape"][1] != right["shape"][0]) {
+        # py-stmt: raise ValueError(f'matrix multiplication shape mismatch: {self.shape} @ {right.shape}')
+    }
+    # py-assign: rows, shared, cols = (self.shape[0], self.shape[1], right.shape[1])
+    vary _tmp_assign := [self["shape"][0], self["shape"][1], right["shape"][1]]
+    make rows := _tmp_assign[0]
+    make shared := _tmp_assign[1]
+    make cols := _tmp_assign[2]
+    make data := "[[sum((self.data[r][k] * right.data[k][c] for k in range(shared))) for c in range(cols)] for r in range(rows)]"
+    make out := Tensor(data, (self["requires_grad"] or right["requires_grad"]))
+    # py-assign: out._parents = (self, right)
+    change _tmp_assign := [self, right]
+    craft backward() {
+        if (out["grad"] == nothing) {
+            yield nothing
+        }
+        if self["requires_grad"] {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each r in range(rows) {
+                each k in range(shared) {
+                    # py-aug: self.grad[r][k] += sum((out.grad[r][c] * right.data[k][c] for c in range(cols)))
+                }
+            }
+        }
+        if right["requires_grad"] {
+            if (right["grad"] == nothing) {
+                make _ := right["zero_grad"]()
+            }
+            each k in range(shared) {
+                each c in range(cols) {
+                    # py-aug: right.grad[k][c] += sum((self.data[r][k] * out.grad[r][c] for r in range(rows)))
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor___unary(self, forward, derivative) {
+    make data := "[[forward(value) for value in row] for row in self.data]"
+    make out := Tensor(data, self["requires_grad"])
+    # py-assign: out._parents = (self,)
+    vary _tmp_assign := [self]
+    craft backward() {
+        if (self["requires_grad"] and (out["grad"] != nothing)) {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each r in range(self["shape"][0]) {
+                each c in range(self["shape"][1]) {
+                    # py-aug: self.grad[r][c] += out.grad[r][c] * derivative(self.data[r][c], out.data[r][c])
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor__tanh(self) {
+    yield self["_unary"](math["tanh"], "lambda _x, y: 1.0 - y * y")
+}
+
+craft Tensor__sigmoid(self) {
+    craft stable(x) {
+        if (x >= 0) {
+            vary z := math["exp"]((-x))
+            yield (1.0 / (1.0 + z))
+        }
+        vary z := math["exp"](x)
+        yield (z / (1.0 + z))
+    }
+
+    yield self["_unary"](stable, "lambda _x, y: y * (1.0 - y)")
+}
+
+craft Tensor__relu(self) {
+    yield self["_unary"]("lambda x: max(0.0, x)", "lambda x, _y: 1.0 if x > 0 else 0.0")
+}
+
+craft Tensor__exp(self) {
+    yield self["_unary"](math["exp"], "lambda _x, y: y")
+}
+
+craft Tensor__log(self) {
+    yield self["_unary"](math["log"], "lambda x, _y: 1.0 / x")
+}
+
+craft Tensor__transpose(self) {
+    make data := "[list(row) for row in zip(*self.data)]"
+    make out := Tensor(data, self["requires_grad"])
+    # py-assign: out._parents = (self,)
+    vary _tmp_assign := [self]
+    craft backward() {
+        if (self["requires_grad"] and (out["grad"] != nothing)) {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each r in range(self["shape"][0]) {
+                each c in range(self["shape"][1]) {
+                    # py-aug: self.grad[r][c] += out.grad[c][r]
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+# @property
+craft Tensor__T(self) {
+    yield self["transpose"]()
+}
+
+craft Tensor__sum(self, axis) {
+    if (axis == nothing) {
+        vary data := [[sum("(sum(row) for row in self.data)")]]
+    } else {
+        if (axis == 0) {
+            vary data := ["[sum((self.data[r][c] for r in range(self.shape[0]))) for c in range(self.shape[1])]"]
+        } else {
+            if (axis == 1) {
+                vary data := "[[sum(row)] for row in self.data]"
+            } else {
+                # py-stmt: raise ValueError('axis must be None, 0, or 1')
+            }
+        }
+    }
+    make out := Tensor(data, self["requires_grad"])
+    # py-assign: out._parents = (self,)
+    vary _tmp_assign := [self]
+    craft backward() {
+        if (self["requires_grad"] and (out["grad"] != nothing)) {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each r in range(self["shape"][0]) {
+                each c in range(self["shape"][1]) {
+                    if (axis == nothing) {
+                        # py-aug: self.grad[r][c] += out.grad[0][0]
+                    } else {
+                        if (axis == 0) {
+                            # py-aug: self.grad[r][c] += out.grad[0][c]
+                        } else {
+                            # py-aug: self.grad[r][c] += out.grad[r][0]
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor__mean(self) {
+    yield (self["sum"]() / float((self["shape"][0] * self["shape"][1])))
+}
+
+craft Tensor__slice_columns(self, start, end) {
+    if ((start < 0) or (end > self["shape"][1]) or (start >= end)) {
+        # py-stmt: raise ValueError('column slice is outside tensor bounds')
+    }
+    make out := Tensor("[row[start:end] for row in self.data]", self["requires_grad"])
+    # py-assign: out._parents = (self,)
+    vary _tmp_assign := [self]
+    craft backward() {
+        if (self["requires_grad"] and (out["grad"] != nothing)) {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each r in range(self["shape"][0]) {
+                each c in range(start, end) {
+                    # py-aug: self.grad[r][c] += out.grad[r][c - start]
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor__rows(self, indices) {
+    make out := Tensor("[self.data[index][:] for index in indices]", self["requires_grad"])
+    # py-assign: out._parents = (self,)
+    vary _tmp_assign := [self]
+    craft backward() {
+        if (self["requires_grad"] and (out["grad"] != nothing)) {
+            if (self["grad"] == nothing) {
+                make _ := self["zero_grad"]()
+            }
+            each _item in enumerate(indices) {
+                each _item in enumerate(out["grad"][out_index]) {
+                    # py-aug: self.grad[source_index][col] += value
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+craft Tensor__to_list(self) {
+    yield "[row[:] for row in self.data]"
+}
+
+craft mse_loss(prediction, target) {
+    make expected := Tensor(target)
+    yield ((prediction - expected) ** 2)["mean"]()
+}
+
+craft cross_entropy_loss(logits, labels) {
+    if (len(labels) != logits["shape"][0]) {
+        # py-stmt: raise ValueError('one class label is required per logits row')
+    }
+    make probabilities := []
+    vary losses := 0.0
+    each _item in zip(logits["data"], labels) {
+        if ((not isinstance(label, int)) or (label < 0) or (label >= len(row))) {
+            # py-stmt: raise ValueError('class label is outside the logits range')
+        }
+        make maximum := max(row)
+        make exps := "[math.exp(value - maximum) for value in row]"
+        make denominator := sum(exps)
+        make probs := "[value / denominator for value in exps]"
+        make _ := probabilities["append"](probs)
+        change losses := (losses - math["log"](max(probs[label], 1e-15)))
+    }
+    make out := Tensor([[(losses / len(labels))]], logits["requires_grad"])
+    # py-assign: out._parents = (logits,)
+    vary _tmp_assign := [logits]
+    craft backward() {
+        if (logits["requires_grad"] and (out["grad"] != nothing)) {
+            if (logits["grad"] == nothing) {
+                make _ := logits["zero_grad"]()
+            }
+            make scale := (out["grad"][0][0] / len(labels))
+            each _item in enumerate(labels) {
+                each _item in enumerate(probabilities[r]) {
+                    # py-aug: logits.grad[r][c] += scale * (probability - (1.0 if c == label else 0.0))
+                }
+            }
+        }
+    }
+
+    # py-assign: out._backward = backward
+    change _tmp_assign := backward
+    yield out
+}
+
+# class Linear
+craft Linear____init__(self, input_size, output_size, rng) {
+    if ((input_size <= 0) or (output_size <= 0)) {
+        # py-stmt: raise ValueError('layer dimensions must be positive')
+    }
+    make scale := math["sqrt"]((2.0 / (input_size + output_size)))
+    # py-assign: self.weight = Tensor([[rng.uniform(-scale, scale) for _ in range(output_size)] for _ in range(input_size)], True)
+    vary _tmp_assign := Tensor("[[rng.uniform(-scale, scale) for _ in range(output_size)] for _ in range(input_size)]", true)
+    # py-assign: self.bias = Tensor([[0.0] * output_size], True)
+    change _tmp_assign := Tensor([([0.0] * output_size)], true)
+}
+
+craft Linear____call__(self, inputs) {
+    yield (bin_op("MatMult", inputs, self["weight"]) + self["bias"])
+}
+
+craft Linear__named_parameters(self, prefix) {
+    yield {text(text(prefix) ++ ".weight"): self["weight"], text(text(prefix) ++ ".bias"): self["bias"]}
+}
+
+# class Model
+make name := "Model"
+make model_id := "model"
+craft Model__named_parameters(self) {
+    # py-stmt: raise NotImplementedError
+}
+
+craft Model__parameters(self) {
+    yield list(self["named_parameters"]()["values"]())
+}
+
+craft Model__zero_grad(self) {
+    each parameter in self["parameters"]() {
+        make _ := parameter["zero_grad"]()
+    }
+}
+
+craft Model__state_dict(self) {
+    yield "{name: parameter.to_list() for name, parameter in self.named_parameters().items()}"
+}
+
+craft Model__load_state_dict(self, state) {
+    make parameters := self["named_parameters"]()
+    if (set(state) != set(parameters)) {
+        # py-stmt: raise ValueError('checkpoint parameter names do not match this model')
+    }
+    each _item in parameters["items"]() {
+        make value := _matrix(state[name])
+        if (_shape(value) != parameter["shape"]) {
+            # py-stmt: raise ValueError(f'checkpoint shape mismatch for {name}')
+        }
+        # py-assign: parameter.data = value
+        vary _tmp_assign := value
+    }
+}
+
+craft Model__save(self, path) {
+    make _ := save_checkpoint(self, path)
+}
+
+craft Model____call__(self, inputs) {
+    # py-stmt: raise NotImplementedError
+}
+
+# class Balam(Model)
+# Dense feed-forward network for regression and classification.
+# py-assign: name, model_id = ('Balam', 'balam')
+vary _tmp_assign := ["Balam", "balam"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft Balam____init__(self, input_size, output_size, hidden_size, seed) {
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.output_size, self.hidden_size = (input_size, output_size, hidden_size)
+    vary _tmp_assign := [input_size, output_size, hidden_size]
+    # py-assign: self.hidden = Linear(input_size, hidden_size, rng)
+    change _tmp_assign := Linear(input_size, hidden_size, rng)
+    # py-assign: self.output = Linear(hidden_size, output_size, rng)
+    change _tmp_assign := Linear(hidden_size, output_size, rng)
+}
+
+craft Balam____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    if (x["shape"][1] != self["input_size"]) {
+        # py-stmt: raise ValueError('Balam input width mismatch')
+    }
+    yield self["output"](self["hidden"](x)["tanh"]())
+}
+
+craft Balam__named_parameters(self) {
+    yield {}
+}
+
+# class ChinchSopioM(Model)
+# Elman recurrent network with bounded, fixed-length flattened sequences.
+# py-assign: name, model_id = ('Chinch Sopio-M', 'chinch-sopio-m')
+vary _tmp_assign := ["Chinch Sopio-M", "chinch-sopio-m"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft ChinchSopioM____init__(self, input_size, output_size, sequence_length, hidden_size, seed) {
+    if (sequence_length < 1) {
+        # py-stmt: raise ValueError('sequence_length must be positive')
+    }
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.output_size = (input_size, output_size)
+    vary _tmp_assign := [input_size, output_size]
+    # py-assign: self.sequence_length, self.hidden_size = (sequence_length, hidden_size)
+    change _tmp_assign := [sequence_length, hidden_size]
+    # py-assign: self.input_weight = Tensor([[rng.uniform(-0.25, 0.25) for _ in range(hidden_size)] for _ in range(input_size)], True)
+    change _tmp_assign := Tensor("[[rng.uniform(-0.25, 0.25) for _ in range(hidden_size)] for _ in range(input_size)]", true)
+    # py-assign: self.state_weight = Tensor([[rng.uniform(-0.25, 0.25) for _ in range(hidden_size)] for _ in range(hidden_size)], True)
+    change _tmp_assign := Tensor("[[rng.uniform(-0.25, 0.25) for _ in range(hidden_size)] for _ in range(hidden_size)]", true)
+    # py-assign: self.bias = Tensor([[0.0] * hidden_size], True)
+    change _tmp_assign := Tensor([([0.0] * hidden_size)], true)
+    # py-assign: self.output = Linear(hidden_size, output_size, rng)
+    change _tmp_assign := Linear(hidden_size, output_size, rng)
+}
+
+craft ChinchSopioM____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    if (x["shape"][1] != (self["input_size"] * self["sequence_length"])) {
+        # py-stmt: raise ValueError('Chinch Sopio-M expects flattened fixed-length sequences')
+    }
+    vary state := Tensor("[[0.0] * self.hidden_size for _ in range(x.shape[0])]")
+    each step in range(self["sequence_length"]) {
+        make frame := x["slice_columns"]((step * self["input_size"]), ((step + 1) * self["input_size"]))
+        change state := ((bin_op("MatMult", frame, self["input_weight"]) + bin_op("MatMult", state, self["state_weight"])) + self["bias"])["tanh"]()
+    }
+    yield self["output"](state)
+}
+
+craft ChinchSopioM__named_parameters(self) {
+    yield {"input_weight": self["input_weight"], "state_weight": self["state_weight"], "bias": self["bias"]}
+}
+
+# class JJUUy(Model)
+# Dense self-supervised autoencoder; target is the input itself.
+# py-assign: name, model_id = ('JJUUy', 'jjuuy')
+vary _tmp_assign := ["JJUUy", "jjuuy"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft JJUUy____init__(self, input_size, latent_size, seed) {
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.latent_size = (input_size, latent_size)
+    vary _tmp_assign := [input_size, latent_size]
+    # py-assign: self.encoder = Linear(input_size, latent_size, rng)
+    change _tmp_assign := Linear(input_size, latent_size, rng)
+    # py-assign: self.decoder = Linear(latent_size, input_size, rng)
+    change _tmp_assign := Linear(latent_size, input_size, rng)
+}
+
+craft JJUUy__encode(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    yield self["encoder"](x)["tanh"]()
+}
+
+craft JJUUy____call__(self, inputs) {
+    yield self["decoder"](self["encode"](inputs))["tanh"]()
+}
+
+craft JJUUy__named_parameters(self) {
+    yield {}
+}
+
+# class BellAMI(Model)
+# Trainable radial-basis network with Gaussian basis functions.
+# py-assign: name, model_id = ('Bell AMI', 'bell-ami')
+vary _tmp_assign := ["Bell AMI", "bell-ami"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft BellAMI____init__(self, input_size, output_size, basis_count, gamma, seed) {
+    if (gamma <= 0) {
+        # py-stmt: raise ValueError('gamma must be positive')
+    }
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.output_size = (input_size, output_size)
+    vary _tmp_assign := [input_size, output_size]
+    # py-assign: self.basis_count, self.gamma = (basis_count, gamma)
+    change _tmp_assign := [basis_count, gamma]
+    # py-assign: self.centers = Tensor([[rng.uniform(-1.0, 1.0) for _ in range(input_size)] for _ in range(basis_count)], True)
+    change _tmp_assign := Tensor("[[rng.uniform(-1.0, 1.0) for _ in range(input_size)] for _ in range(basis_count)]", true)
+    # py-assign: self.output = Linear(basis_count, output_size, rng)
+    change _tmp_assign := Linear(basis_count, output_size, rng)
+}
+
+craft BellAMI____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    if (x["shape"][1] != self["input_size"]) {
+        # py-stmt: raise ValueError('Bell AMI input width mismatch')
+    }
+    make x2 := (x * x)["sum"](1)
+    make c2 := (self["centers"] * self["centers"])["sum"](1)["T"]
+    make distances := ((x2 + c2) - (2.0 * bin_op("MatMult", x, self["centers"]["T"])))
+    make basis := ((-self["gamma"]) * distances)["exp"]()
+    yield self["output"](basis)
+}
+
+craft BellAMI__named_parameters(self) {
+    yield {"centers": self["centers"]}
+}
+
+# class UMenYART(Model)
+# Residual multilayer network with a learned skip projection.
+# py-assign: name, model_id = ('U men YART', 'u-men-yart')
+vary _tmp_assign := ["U men YART", "u-men-yart"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft UMenYART____init__(self, input_size, output_size, hidden_size, seed) {
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.output_size, self.hidden_size = (input_size, output_size, hidden_size)
+    vary _tmp_assign := [input_size, output_size, hidden_size]
+    # py-assign: self.first = Linear(input_size, hidden_size, rng)
+    change _tmp_assign := Linear(input_size, hidden_size, rng)
+    # py-assign: self.second = Linear(hidden_size, hidden_size, rng)
+    change _tmp_assign := Linear(hidden_size, hidden_size, rng)
+    # py-assign: self.skip = Linear(input_size, hidden_size, rng)
+    change _tmp_assign := Linear(input_size, hidden_size, rng)
+    # py-assign: self.output = Linear(hidden_size, output_size, rng)
+    change _tmp_assign := Linear(hidden_size, output_size, rng)
+}
+
+craft UMenYART____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    make residual := (self["second"](self["first"](x)["tanh"]())["tanh"]() + self["skip"](x))
+    yield self["output"](residual["tanh"]())
+}
+
+craft UMenYART__named_parameters(self) {
+    yield {}
+}
+
+# class SoniSpros(Model)
+# Self-organizing map trained by unsupervised competitive learning.
+# py-assign: name, model_id = ('Soni Spros', 'soni-spros')
+vary _tmp_assign := ["Soni Spros", "soni-spros"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft SoniSpros____init__(self, input_size, units, seed) {
+    if (units < 2) {
+        # py-stmt: raise ValueError('Soni Spros requires at least two units')
+    }
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.units = (input_size, units)
+    vary _tmp_assign := [input_size, units]
+    # py-assign: self.weights = [[rng.uniform(-1.0, 1.0) for _ in range(input_size)] for _ in range(units)]
+    change _tmp_assign := "[[rng.uniform(-1.0, 1.0) for _ in range(input_size)] for _ in range(units)]"
+}
+
+craft SoniSpros____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    if (x["shape"][1] != self["input_size"]) {
+        # py-stmt: raise ValueError('Soni Spros input width mismatch')
+    }
+    yield Tensor("[[float(self.winner(row))] for row in x.data]")
+}
+
+craft SoniSpros__winner(self, sample) {
+    yield min(range(self["units"]), "lambda unit: sum(((a - b) ** 2 for a, b in zip(sample, self.weights[unit])))")
+}
+
+craft SoniSpros__fit(self, data, epochs, learning_rate, radius, seed) {
+    make x := pick(isinstance(data, Tensor), data, Tensor(data))
+    if ((x["shape"][1] != self["input_size"]) or (epochs < 1) or (not ((0.0 < learning_rate) and (learning_rate <= 1.0)))) {
+        # py-stmt: raise ValueError('invalid Soni Spros training data or hyperparameters')
+    }
+    make rng := random["Random"](seed)
+    make initial_radius := float(pick((radius != nothing), radius, max(1, (self["units"] / 3))))
+    if ((initial_radius <= 0) or (not math["isfinite"](initial_radius))) {
+        # py-stmt: raise ValueError('radius must be finite and positive')
+    }
+    make history := []
+    each epoch in range(epochs) {
+        make order := list(range(x["shape"][0]))
+        make _ := rng["shuffle"](order)
+        make progress := (epoch / max(1, (epochs - 1)))
+        make rate := (learning_rate * (1.0 - (0.8 * progress)))
+        make current_radius := max(0.5, (initial_radius * (1.0 - progress)))
+        vary error := 0.0
+        each index in order {
+            make sample := x["data"][index]
+            make winner := self["winner"](sample)
+            change error := (error + sum("((a - b) ** 2 for a, b in zip(sample, self.weights[winner]))"))
+            each _item in enumerate(self["weights"]) {
+                make distance := abs((unit - winner))
+                make influence := math["exp"](((-(distance * distance)) / ((2.0 * current_radius) * current_radius)))
+                make step := (rate * influence)
+                each col in range(self["input_size"]) {
+                    # py-aug: prototype[col] += step * (sample[col] - prototype[col])
+                }
+            }
+        }
+        make _ := history["append"]({"epoch": float((epoch + 1)), "quantization_error": (error / x["shape"][0])})
+    }
+    yield history
+}
+
+craft SoniSpros__named_parameters(self) {
+    yield {"prototypes": Tensor(self["weights"])}
+}
+
+craft SoniSpros__parameters(self) {
+    yield []
+}
+
+craft SoniSpros__state_dict(self) {
+    yield {"prototypes": "[row[:] for row in self.weights]"}
+}
+
+craft SoniSpros__load_state_dict(self, state) {
+    if (set(state) != ["prototypes"]) {
+        # py-stmt: raise ValueError('checkpoint parameter names do not match Soni Spros')
+    }
+    make values := _matrix(state["prototypes"])
+    if ((len(values) != self["units"]) or (len(values[0]) != self["input_size"])) {
+        # py-stmt: raise ValueError('checkpoint shape mismatch for Soni Spros prototypes')
+    }
+    # py-assign: self.weights = values
+    vary _tmp_assign := values
+}
+
+# class Pbravanchio(Model)
+# Gated dense network that learns a content path and an input-dependent gate.
+# py-assign: name, model_id = ('Pbravanchio', 'pbravanchio')
+vary _tmp_assign := ["Pbravanchio", "pbravanchio"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft Pbravanchio____init__(self, input_size, output_size, hidden_size, seed) {
+    make rng := random["Random"](seed)
+    # py-assign: self.input_size, self.output_size, self.hidden_size = (input_size, output_size, hidden_size)
+    vary _tmp_assign := [input_size, output_size, hidden_size]
+    # py-assign: self.content = Linear(input_size, hidden_size, rng)
+    change _tmp_assign := Linear(input_size, hidden_size, rng)
+    # py-assign: self.gate = Linear(input_size, hidden_size, rng)
+    change _tmp_assign := Linear(input_size, hidden_size, rng)
+    # py-assign: self.output = Linear(hidden_size, output_size, rng)
+    change _tmp_assign := Linear(hidden_size, output_size, rng)
+}
+
+craft Pbravanchio____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    make hidden := (self["content"](x)["tanh"]() * self["gate"](x)["sigmoid"]())
+    yield self["output"](hidden)
+}
+
+craft Pbravanchio__named_parameters(self) {
+    yield {}
+}
+
+# class EVANJELLY(Model)
+# Jointly trained ensemble of independent Balam subnetworks.
+# py-assign: name, model_id = ('EVANJELLY', 'evanjelly')
+vary _tmp_assign := ["EVANJELLY", "evanjelly"]
+make name := _tmp_assign[0]
+make model_id := _tmp_assign[1]
+craft EVANJELLY____init__(self, input_size, output_size, hidden_size, members, seed) {
+    if (members < 2) {
+        # py-stmt: raise ValueError('EVANJELLY requires at least two ensemble members')
+    }
+    # py-assign: self.input_size, self.output_size, self.hidden_size, self.members_count = (input_size, output_size, hidden_size, members)
+    vary _tmp_assign := [input_size, output_size, hidden_size, members]
+    # py-assign: self.members = [Balam(input_size, output_size, hidden_size, seed + index * 101) for index in range(members)]
+    change _tmp_assign := "[Balam(input_size, output_size, hidden_size, seed + index * 101) for index in range(members)]"
+}
+
+craft EVANJELLY____call__(self, inputs) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    make predictions := "[member(x) for member in self.members]"
+    vary total := predictions[0]
+    each prediction in predictions[slice_range(1, nothing)] {
+        change total := (total + prediction)
+    }
+    yield (total / float(len(predictions)))
+}
+
+craft EVANJELLY__named_parameters(self) {
+    make result := {}
+    each _item in enumerate(self["members"]) {
+        make _ := result["update"]("{f'member_{index}.{name}': value for name, value in member.named_parameters().items()}")
+    }
+    yield result
+}
+
+make MODEL_CATALOG := [["Balam", "balam", "Dense feed-forward network", "supervised"], ["Chinch Sopio-M", "chinch-sopio-m", "Fixed-window recurrent network", "supervised sequence"], ["JJUUy", "jjuuy", "Self-supervised dense autoencoder", "self-supervised"], ["Bell AMI", "bell-ami", "Gaussian radial-basis network", "supervised"], ["U men YART", "u-men-yart", "Residual dense network", "supervised"], ["Soni Spros", "soni-spros", "Self-organizing map", "unsupervised"], ["Pbravanchio", "pbravanchio", "Gated dense network", "supervised"], ["EVANJELLY", "evanjelly", "Jointly trained neural ensemble", "supervised"]]
+craft create_model(name, input_size, output_size) {
+    make key := name["strip"]()["casefold"]()["replace"](" ", "-")
+    if (key in ["balam"]) {
+        yield Balam(input_size, (output_size or 1))
+    }
+    if (key in ["chinch-sopio-m", "chinch-sopio_m"]) {
+        yield ChinchSopioM(input_size, (output_size or 1))
+    }
+    if (key == "jjuuy") {
+        yield JJUUy(input_size)
+    }
+    if (key in ["bell-ami", "bellami"]) {
+        yield BellAMI(input_size, (output_size or 1))
+    }
+    if (key in ["u-men-yart", "umen-yart"]) {
+        yield UMenYART(input_size, (output_size or 1))
+    }
+    if (key in ["soni-spros", "sonispros"]) {
+        yield SoniSpros(input_size)
+    }
+    if (key == "pbravanchio") {
+        yield Pbravanchio(input_size, (output_size or 1))
+    }
+    if (key == "evanjelly") {
+        yield EVANJELLY(input_size, (output_size or 1))
+    }
+    # py-stmt: raise ValueError(f'unknown Reaper neural model: {name}')
+}
+
+# class Optimizer
+craft Optimizer____init__(self, parameters, learning_rate) {
+    # py-assign: self.parameters = list(parameters)
+    vary _tmp_assign := list(parameters)
+    if ((not self["parameters"]) or (learning_rate <= 0) or (not math["isfinite"](learning_rate))) {
+        # py-stmt: raise ValueError('optimizer requires parameters and a finite positive learning rate')
+    }
+    # py-assign: self.learning_rate = learning_rate
+    change _tmp_assign := learning_rate
+}
+
+craft Optimizer__step(self) {
+    # py-stmt: raise NotImplementedError
+}
+
+# class SGD(Optimizer)
+craft SGD____init__(self, parameters, learning_rate, momentum) {
+    make _ := super()["__init__"](parameters, learning_rate)
+    if (not ((0.0 <= momentum) and (momentum < 1.0))) {
+        # py-stmt: raise ValueError('momentum must be in [0, 1)')
+    }
+    # py-assign: self.momentum = momentum
+    vary _tmp_assign := momentum
+    # py-assign: self.velocity = {id(p): [[0.0 for _ in row] for row in p.data] for p in self.parameters}
+    change _tmp_assign := "{id(p): [[0.0 for _ in row] for row in p.data] for p in self.parameters}"
+}
+
+craft SGD__step(self) {
+    each parameter in self["parameters"] {
+        if (parameter["grad"] == nothing) {
+            continue
+        }
+        make velocity := self["velocity"][id(parameter)]
+        each r in range(parameter["shape"][0]) {
+            each c in range(parameter["shape"][1]) {
+                # py-assign: velocity[r][c] = self.momentum * velocity[r][c] + parameter.grad[r][c]
+                vary _tmp_assign := ((self["momentum"] * velocity[r][c]) + parameter["grad"][r][c])
+                # py-aug: parameter.data[r][c] -= self.learning_rate * velocity[r][c]
+            }
+        }
+    }
+}
+
+# class Adam(Optimizer)
+craft Adam____init__(self, parameters, learning_rate, beta1, beta2, epsilon) {
+    make _ := super()["__init__"](parameters, learning_rate)
+    if ((not ((0.0 < beta1) and (beta1 < 1.0))) or (not ((0.0 < beta2) and (beta2 < 1.0))) or (epsilon <= 0)) {
+        # py-stmt: raise ValueError('invalid Adam hyperparameters')
+    }
+    # py-assign: self.beta1, self.beta2, self.epsilon, self.step_count = (beta1, beta2, epsilon, 0)
+    vary _tmp_assign := [beta1, beta2, epsilon, 0]
+    # py-assign: self.first = {id(p): [[0.0 for _ in row] for row in p.data] for p in self.parameters}
+    change _tmp_assign := "{id(p): [[0.0 for _ in row] for row in p.data] for p in self.parameters}"
+    # py-assign: self.second = {id(p): [[0.0 for _ in row] for row in p.data] for p in self.parameters}
+    change _tmp_assign := "{id(p): [[0.0 for _ in row] for row in p.data] for p in self.parameters}"
+}
+
+craft Adam__step(self) {
+    # py-aug: self.step_count += 1
+    each parameter in self["parameters"] {
+        if (parameter["grad"] == nothing) {
+            continue
+        }
+        # py-assign: first, second = (self.first[id(parameter)], self.second[id(parameter)])
+        vary _tmp_assign := [self["first"][id(parameter)], self["second"][id(parameter)]]
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        each r in range(parameter["shape"][0]) {
+            each c in range(parameter["shape"][1]) {
+                make gradient := parameter["grad"][r][c]
+                # py-assign: first[r][c] = self.beta1 * first[r][c] + (1.0 - self.beta1) * gradient
+                change _tmp_assign := ((self["beta1"] * first[r][c]) + ((1.0 - self["beta1"]) * gradient))
+                # py-assign: second[r][c] = self.beta2 * second[r][c] + (1.0 - self.beta2) * gradient * gradient
+                change _tmp_assign := ((self["beta2"] * second[r][c]) + (((1.0 - self["beta2"]) * gradient) * gradient))
+                make m_hat := (first[r][c] / (1.0 - (self["beta1"] ** self["step_count"])))
+                make v_hat := (second[r][c] / (1.0 - (self["beta2"] ** self["step_count"])))
+                # py-aug: parameter.data[r][c] -= self.learning_rate * m_hat / (math.sqrt(v_hat) + self.epsilon)
+            }
+        }
+    }
+}
+
+# class TrainingResult
+# py-ann: history: list[dict[str, float]]
+# py-ann: best_loss: float
+# py-ann: epochs_completed: int
+# class Trainer
+# Deterministic mini-batch trainer for models in this module.
+craft Trainer____init__(self, seed) {
+    # py-assign: self.seed = seed
+    vary _tmp_assign := seed
+}
+
+craft Trainer__fit(self, model, inputs, targets) {
+    make x := pick(isinstance(inputs, Tensor), inputs, Tensor(inputs))
+    if ((x["shape"][1] <= 0) or (epochs < 1) or (batch_size < 1) or (patience < 0)) {
+        # py-stmt: raise ValueError('invalid training dimensions or hyperparameters')
+    }
+    if isinstance(model, SoniSpros) {
+        if (targets != nothing) {
+            # py-stmt: raise ValueError('Soni Spros is unsupervised and does not accept targets')
+        }
+        vary history := model["fit"](x, epochs, learning_rate, self["seed"])
+        yield TrainingResult(history, history[(-1)]["quantization_error"], len(history))
+    }
+    if (targets == nothing) {
+        if isinstance(model, JJUUy) {
+            vary y := x
+        } else {
+            # py-stmt: raise ValueError('supervised models require targets; JJUUy uses inputs as self-supervised targets')
+        }
+    } else {
+        vary y := pick(isinstance(targets, Tensor), targets, Tensor(targets))
+    }
+    if (x["shape"][0] != y["shape"][0]) {
+        # py-stmt: raise ValueError('input and target row counts must match')
+    }
+    if (optimizer["casefold"]() == "adam") {
+        vary update := Adam(model["parameters"](), learning_rate)
+    } else {
+        if (optimizer["casefold"]() == "sgd") {
+            vary update := SGD(model["parameters"](), learning_rate)
+        } else {
+            # py-stmt: raise ValueError("optimizer must be 'adam' or 'sgd'")
+        }
+    }
+    make rng := random["Random"](self["seed"])
+    vary history := []
+    make best_loss := math["inf"]
+    make best_state := model["state_dict"]()
+    vary stale_epochs := 0
+    each epoch in range(epochs) {
+        make indices := list(range(x["shape"][0]))
+        if shuffle {
+            make _ := rng["shuffle"](indices)
+        }
+        each offset in range(0, len(indices), batch_size) {
+            make batch_indices := indices[slice_range(offset, (offset + batch_size))]
+            make batch_x := x["rows"](batch_indices)
+            make batch_y := y["rows"](batch_indices)
+            make prediction := model(batch_x)
+            if (loss == "mse") {
+                vary objective := mse_loss(prediction, batch_y)
+            } else {
+                if (loss == "cross_entropy") {
+                    make raw_labels := "[row[0] for row in batch_y.data]"
+                    if any("(not value.is_integer() for value in raw_labels)") {
+                        # py-stmt: raise ValueError('cross-entropy targets must be integer class indices')
+                    }
+                    make labels := "[int(value) for value in raw_labels]"
+                    vary objective := cross_entropy_loss(prediction, labels)
+                } else {
+                    # py-stmt: raise ValueError("loss must be 'mse' or 'cross_entropy'")
+                }
+            }
+            make _ := model["zero_grad"]()
+            make _ := objective["backward"]()
+            make _ := update["step"]()
+        }
+        make measured := self["_measure"](model, x, y, loss)
+        make record := {"epoch": float((epoch + 1)), "loss": measured}
+        if (validation_data != nothing) {
+            # py-assign: vx, vy = validation_data
+            vary _tmp_assign := validation_data
+            make vx := _tmp_assign[0]
+            make vy := _tmp_assign[1]
+            # py-assign: record['validation_loss'] = self._measure(model, Tensor(vx), Tensor(vy), loss)
+            vary _tmp_assign := self["_measure"](model, Tensor(vx), Tensor(vy), loss)
+            vary monitored := record["validation_loss"]
+        } else {
+            vary monitored := measured
+        }
+        make _ := history["append"](record)
+        if (monitored < best_loss) {
+            # py-assign: best_loss, best_state, stale_epochs = (monitored, model.state_dict(), 0)
+            vary _tmp_assign := [monitored, model["state_dict"](), 0]
+            change best_loss := _tmp_assign[0]
+            change best_state := _tmp_assign[1]
+            change stale_epochs := _tmp_assign[2]
+        } else {
+            change stale_epochs := (stale_epochs + 1)
+        }
+        if (patience and (stale_epochs >= patience)) {
+            break
+        }
+    }
+    if patience {
+        make _ := model["load_state_dict"](best_state)
+    }
+    yield TrainingResult(history, best_loss, len(history))
+}
+
+# @staticmethod
+craft Trainer___measure(model, inputs, targets, loss) {
+    make prediction := model(inputs)
+    if (loss == "mse") {
+        yield mse_loss(prediction, targets)["data"][0][0]
+    }
+    make raw_labels := "[row[0] for row in targets.data]"
+    if any("(not value.is_integer() for value in raw_labels)") {
+        # py-stmt: raise ValueError('cross-entropy targets must be integer class indices')
+    }
+    make labels := "[int(value) for value in raw_labels]"
+    yield cross_entropy_loss(prediction, labels)["data"][0][0]
+}
+
+craft save_checkpoint(model, path, metadata) {
+    make destination := Path(path)
+    make _ := destination["parent"]["mkdir"](true, true)
+    make payload := {"schema": SCHEMA_VERSION, "model_id": model["model_id"], "state": model["state_dict"](), "metadata": (metadata or {})}
+    make encoded := json["dumps"](payload, false, [",", ":"], false)
+    vary temporary_path := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=destination.parent, delete=False, newline='\n')
+    change temporary_path := Path(stream["name"])
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_path, destination)
+    # py-finally
+    if ((temporary_path != nothing) and temporary_path["exists"]()) {
+        make _ := temporary_path["unlink"]()
+    }
+}
+
+craft load_checkpoint(model, path) {
+    # py-with: Path(path).open('r', encoding='utf-8')
+    make payload := json["load"](stream)
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema") != SCHEMA_VERSION)) {
+        # py-stmt: raise ValueError('unsupported or malformed Reaper neural checkpoint')
+    }
+    if (payload["get"]("model_id") != model["model_id"]) {
+        # py-stmt: raise ValueError('checkpoint belongs to a different neural model')
+    }
+    make state := payload["get"]("state")
+    if (not isinstance(state, dict)) {
+        # py-stmt: raise ValueError('checkpoint state must be an object')
+    }
+    make _ := model["load_state_dict"](state)
+    make metadata := payload["get"]("metadata", {})
+    yield pick(isinstance(metadata, dict), metadata, {})
+}
+
+craft model_catalog() {
+    yield "[{'name': name, 'id': model_id, 'architecture': architecture, 'learning': learning} for name, model_id, architecture, learning in MODEL_CATALOG]"
+}
+
+craft run_self_test() {
+    make samples := "[[float(value), float(value % 3)] for value in range(-8, 9)]"
+    make targets := "[[2.0 * row[0] - 0.5 * row[1]] for row in samples]"
+    make model := Balam(2, 1, 12, 5)
+    make before := mse_loss(model(Tensor(samples)), Tensor(targets))["data"][0][0]
+    make trained := Trainer(5)["fit"](model, samples, targets, 140, 8, 0.025)
+    make after := mse_loss(model(Tensor(samples)), Tensor(targets))["data"][0][0]
+    if (not (after < before)) {
+        # py-stmt: raise RuntimeError('Balam self-test failed: loss did not decrease')
+    }
+    make autoencoder := JJUUy(2, 1, 3)
+    make auto := Trainer(3)["fit"](autoencoder, samples, 10, 0.01)
+    make som := SoniSpros(2, 5, 9)
+    make unsupervised := Trainer(9)["fit"](som, samples, 5)
+    yield {"status": "passed", "balam_loss_before": before, "balam_loss_after": after, "balam_epochs": trained["epochs_completed"], "jjuuy_loss_after": auto["history"][(-1)]["loss"], "soni_spros_quantization_error": unsupervised["history"][(-1)]["quantization_error"]}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-neural", "Offline neural learning tools for Reaper")
+    make _ := parser["add_argument"]("command", ["catalog", "self-test"], "?", "catalog")
+    make args := parser["parse_args"](argv)
+    if (args["command"] == "catalog") {
+        emit json["dumps"](model_catalog(), false, 2)
+        yield 0
+    }
+    # py-try
+    emit json["dumps"](run_self_test(), false, 2)
+    yield 0
+    # py-except Exception
+    make _ := parser["exit"](1, "reaper-neural self-test failed: " ++ text(error) ++ "\n")
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

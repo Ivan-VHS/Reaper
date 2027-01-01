@@ -1,0 +1,198 @@
+# Converted from Python: tests/test_oplag_language.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplag.compiler import OplagError, build_manifest, manifest_json, parse_source, validate_references
+make SOURCE := "# OPLAG v1\noplag 1\nproject workstation.platform version \"1.0.0\" target \"x86_64-pc-windows-msvc\"\nconfig device.inventory path \"config/device.json\" format json schema \"schemas/device.schema.json\"\ndriver display.adapter path \"drivers/display.inf\" architecture x64 hardware_id \"PCI\\\\VEN_1234&DEV_5678\"\nlibrary helper.native path \"bin/helper.dll\" architecture x64 abi win64 version 1\nrequire device.inventory\nrequire display.adapter\nrequire helper.native\npolicy allow_driver_install false\npolicy allow_dll_load false\npolicy allow_network false\npolicy static_inspection_only true\npolicy max_file_bytes 536870912\n"
+# class OplagLanguageTests(unittest.TestCase)
+craft OplagLanguageTests__test_valid_source_builds_versioned_static_manifest(self) {
+    make manifest := build_manifest(SOURCE)
+    make _ := self["assertEqual"](manifest["schema"], "oplag.manifest.v1")
+    make _ := self["assertEqual"](manifest["language"]["id"], "oplag")
+    make _ := self["assertEqual"](manifest["project"]["id"], "workstation.platform")
+    make _ := self["assertEqual"](len(manifest["resources"]), 3)
+    make _ := self["assertEqual"](manifest["requirements"], ["device.inventory", "display.adapter", "helper.native"])
+    make _ := self["assertEqual"](manifest["dependency_order"], ["device.inventory", "display.adapter", "helper.native"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_driver_install"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_dll_load"])
+    make _ := self["assertFalse"](manifest["execution"]["native_library_loaded"])
+    make _ := self["assertEqual"](manifest["language"]["source_sha256"], hashlib["sha256"](SOURCE["encode"]("utf-8"))["hexdigest"]())
+}
+
+craft OplagLanguageTests__test_reference_example_compiles_without_runtime_side_effects(self) {
+    make example := ((Path(__file__)["resolve"]()["parents"][1] / "examples") / "platform.oplag")
+    make manifest := build_manifest(example["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["project"]["id"], "workstation.platform")
+    make _ := self["assertEqual"](len(manifest["resources"]), 3)
+    make _ := self["assertEqual"](manifest["execution"]["mode"], "static_inspection_only")
+    make _ := self["assertFalse"](manifest["execution"]["driver_install_attempted"])
+    make _ := self["assertFalse"](manifest["execution"]["native_library_loaded"])
+    make _ := self["assertFalse"](manifest["execution"]["payload_executed"])
+}
+
+craft OplagLanguageTests__test_manifest_is_byte_deterministic(self) {
+    make _ := self["assertEqual"](manifest_json(SOURCE)["encode"]("utf-8"), manifest_json(SOURCE)["encode"]("utf-8"))
+}
+
+craft OplagLanguageTests__test_missing_header_and_unknown_syntax_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0008')
+    make _ := parse_source("project demo version \"1\" target \"x86_64-test\"\n")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0032')
+    make _ := parse_source("oplag 1\nunknown item\n")
+}
+
+craft OplagLanguageTests__test_duplicate_resource_ids_and_paths_are_rejected(self) {
+    make duplicate_id := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nconfig a path \"a.json\" format json\nconfig a path \"b.json\" format json\n"
+    make duplicate_path := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nconfig a path \"a.json\" format json\nconfig b path \"a.json\" format json\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0025')
+    make _ := parse_source(duplicate_id)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0026')
+    make _ := parse_source(duplicate_path)
+}
+
+craft OplagLanguageTests__test_unknown_requirement_and_path_traversal_are_rejected(self) {
+    make missing := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nrequire missing.resource\n"
+    make traversal := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nconfig a path \"../outside.json\" format json\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0034')
+    make _ := parse_source(missing)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0011')
+    make _ := parse_source(traversal)
+}
+
+craft OplagLanguageTests__test_policy_escalation_is_rejected(self) {
+    each line in ["policy allow_driver_install true", "policy allow_dll_load true", "policy allow_network true", "policy static_inspection_only false"] {
+        make source := (("oplag 1\nproject demo version \"1\" target \"x64-test\"\n" + line) + "\n")
+        # py-with: self.subTest(line=line)
+        # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0030')
+        make _ := parse_source(source)
+    }
+}
+
+craft OplagLanguageTests__test_abi_architecture_mismatch_is_rejected(self) {
+    make source := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nlibrary a path \"a.dll\" architecture arm64 abi win64\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0023')
+    make _ := parse_source(source)
+}
+
+craft OplagLanguageTests__test_windows_reserved_and_trailing_dot_path_components_are_rejected(self) {
+    each path in ["config/CON.json", "config/nested/NUL.txt", "config/trailing./device.json"] {
+        make source := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nconfig a path \"" ++ text(path) ++ "\" format json\n"
+        # py-with: self.subTest(path=path)
+        # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0011')
+        make _ := parse_source(source)
+    }
+}
+
+craft OplagLanguageTests__test_config_and_driver_extensions_are_checked(self) {
+    make config := "oplag 1\nproject demo version \"1\" target \"x64-test\"\nconfig a path \"a.ini\" format json\n"
+    make driver := "oplag 1\nproject demo version \"1\" target \"x64-test\"\ndriver a path \"a.exe\" architecture x64\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0016')
+    make _ := parse_source(config)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0019')
+    make _ := parse_source(driver)
+}
+
+craft OplagLanguageTests__test_resource_dependencies_resolve_in_stable_prerequisite_order(self) {
+    make source := "oplag 1\\nproject demo version \"1\" target \"x64-test\"\\nconfig app path \"app.json\" format json\\nlibrary helper path \"helper.dll\" architecture x64 abi win64\\nconfig settings path \"settings.json\" format json\\ndepends app on settings\\ndepends settings on helper\\n"
+    make manifest := build_manifest(source)
+    make _ := self["assertEqual"](manifest["dependency_order"], ["helper", "settings", "app"])
+    make resources := "{item['id']: item for item in manifest['resources']}"
+    make _ := self["assertEqual"](resources["settings"]["dependencies"], ["helper"])
+    make _ := self["assertEqual"](resources["app"]["dependencies"], ["settings"])
+}
+
+craft OplagLanguageTests__test_missing_duplicate_and_cyclic_dependencies_fail_closed(self) {
+    make prefix := "oplag 1\\nproject demo version \"1\" target \"x64-test\"\\n"
+    make declarations := "config app path \"app.json\" format json\\nconfig helper path \"helper.json\" format json\\n"
+    make missing := ((prefix + declarations) + "depends app on absent\\n")
+    make duplicate := ((prefix + declarations) + "depends app on helper\\ndepends app on helper\\n")
+    make cycle := ((prefix + declarations) + "depends app on helper\\ndepends helper on app\\n")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0036')
+    make _ := parse_source(missing)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0038')
+    make _ := parse_source(duplicate)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0039')
+    make _ := parse_source(cycle)
+}
+
+craft OplagLanguageTests__test_optional_root_check_detects_missing_file(self) {
+    make program := parse_source(SOURCE)
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0041')
+    make _ := validate_references(program, directory)
+}
+
+craft OplagLanguageTests__test_optional_root_check_accepts_declared_regular_files(self) {
+    make program := parse_source(SOURCE)
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    each relative in ["config/device.json", "schemas/device.schema.json", "drivers/display.inf", "bin/helper.dll"] {
+        make path := (root / relative)
+        make _ := path["parent"]["mkdir"](true, true)
+        make _ := path["write_bytes"]("b'static fixture'")
+    }
+    make _ := validate_references(program, root)
+}
+
+craft OplagLanguageTests__test_frontend_surface_declarations_are_manifest_only(self) {
+    make source := (SOURCE + "surface control_center source \"control-center/index.html\" language html renderer browser_dom owner reaper status legacy\nsurface desktop_view source \"apps/desktop/ui/app.slint\" language slint renderer slint_native owner reaper status legacy\n")
+    make manifest := build_manifest(source)
+    make _ := self["assertEqual"](manifest["surfaces"], [{"id": "control_center", "source": "control-center/index.html", "language": "html", "renderer": "browser_dom", "owner": "reaper", "status": "legacy"}, {"id": "desktop_view", "source": "apps/desktop/ui/app.slint", "language": "slint", "renderer": "slint_native", "owner": "reaper", "status": "legacy"}])
+    make _ := self["assertEqual"](manifest["execution"]["mode"], "static_inspection_only")
+    make _ := self["assertFalse"](manifest["execution"]["driver_install_attempted"])
+    make _ := self["assertFalse"](manifest["execution"]["native_library_loaded"])
+    make _ := self["assertFalse"](manifest["execution"]["payload_executed"])
+    make _ := self["assertFalse"](manifest["execution"]["network_accessed"])
+}
+
+craft OplagLanguageTests__test_frontend_surface_duplicates_are_rejected(self) {
+    make prefix := "oplag 1\nproject demo version \"1\" target \"host-ui\"\n"
+    make duplicate_id := ((prefix + "surface same source \"a.html\" language html renderer browser_dom owner reaper status legacy\n") + "surface same source \"b.html\" language html renderer browser_dom owner reaper status legacy\n")
+    make duplicate_path := ((prefix + "surface one source \"a.html\" language html renderer browser_dom owner reaper status legacy\n") + "surface two source \"a.html\" language html renderer browser_dom owner reaper status legacy\n")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0048')
+    make _ := parse_source(duplicate_id)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0049')
+    make _ := parse_source(duplicate_path)
+}
+
+craft OplagLanguageTests__test_frontend_surface_rejects_unknown_contract_values(self) {
+    make prefix := "oplag 1\nproject demo version \"1\" target \"host-ui\"\n"
+    make cases := [["surface x source \"a.html\" language elm renderer browser_dom owner reaper status legacy\n", "OPLAG-E0044"], ["surface x source \"a.html\" language html renderer custom_web owner reaper status legacy\n", "OPLAG-E0045"], ["surface x source \"a.html\" language html renderer browser_dom owner unknown status legacy\n", "OPLAG-E0046"], ["surface x source \"a.html\" language html renderer browser_dom owner reaper status retired\n", "OPLAG-E0047"], ["surface x source \"a.html\" language javascript renderer browser_dom owner reaper status internal\n", "OPLAG-E0050"]]
+    each _item in cases {
+        # py-with: self.subTest(code=code)
+        # py-with: self.assertRaisesRegex(OplagError, code)
+        make _ := parse_source((prefix + declaration))
+    }
+}
+
+craft OplagLanguageTests__test_frontend_surface_paths_are_confined_and_root_verified(self) {
+    make traversal := "oplag 1\nproject demo version \"1\" target \"host-ui\"\nsurface x source \"../outside.html\" language html renderer browser_dom owner reaper status legacy\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0011')
+    make _ := parse_source(traversal)
+    make program := parse_source("oplag 1\nproject demo version \"1\" target \"host-ui\"\nsurface x source \"ui/view.rpr\" language reaper renderer reaper_ui_ir owner reaper status internal\n")
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0041')
+    make _ := validate_references(program, root)
+    make _ := (root / "ui")["mkdir"]()
+    make _ := ((root / "ui") / "view.rpr")["write_text"]("emit 1\n", "utf-8")
+    make _ := validate_references(program, root)
+}
+
+craft OplagLanguageTests__test_frontend_migration_example_tracks_repository_sources(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make example := ((root / "examples") / "frontend-migration.oplag")
+    make program := parse_source(example["read_text"]("utf-8"))
+    make manifest := build_manifest(example["read_text"]("utf-8"))
+    make _ := self["assertEqual"](len(manifest["surfaces"]), 15)
+    make _ := self["assertEqual"]("{surface['status'] for surface in manifest['surfaces']}", ["legacy"])
+    make _ := validate_references(program, root)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

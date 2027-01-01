@@ -1,0 +1,127 @@
+# Converted from Python: tests/test_unified_application_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXPECTED_IDS := ["dak.settings", "dak.files", "dak.calendar", "dak.clock", "dak.notes", "dak.tasks", "dak.calculator", "dak.browser", "dak.news", "dak.mail", "dak.contacts", "dak.gallery", "dak.media", "dak.editor", "dak.system-tools", "dak.software-center", "cockos", "kavun", "kabon", "gloverty", "po", "illidia", "unify", "sestem", "setupup", "orriganize", "seamvault", "abriganza", "olaab", "concrete-thump", "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "beelzebub-av", "jora", "exedotexe", "red-sparrow", "mora-ai", "security", "updates", "runtime", "workspace", "provenance", "mora-boost", "desktop", "mora-commons", "potreby", "mora-office"]
+craft read_json(relative) {
+    yield json["loads"]((ROOT / relative)["read_text"]("utf-8"))
+}
+
+craft yaml_app_ids(source) {
+    make ids := re["findall"]("^\\s+- id:\\s*([^\\s#]+)", source, re["MULTILINE"])
+    yield "{canonical_id(value.removeprefix('dak.')) for value in ids}"
+}
+
+craft canonical_id(value) {
+    make aliases := {"settings": "dak.settings", "files": "dak.files", "calendar": "dak.calendar", "clock": "dak.clock", "notes": "dak.notes", "tasks": "dak.tasks", "calculator": "dak.calculator", "browser": "dak.browser", "news": "dak.news", "mail": "dak.mail", "contacts": "dak.contacts", "gallery": "dak.gallery", "media": "dak.media", "editor": "dak.editor", "system-tools": "dak.system-tools", "software-center": "dak.software-center", "ka-bon": "kabon"}
+    yield aliases["get"](value, value)
+}
+
+# class UnifiedApplicationCatalogTests(unittest.TestCase)
+# @classmethod
+craft UnifiedApplicationCatalogTests__setUpClass(cls) {
+    # py-assign: cls.catalog = read_json('catalogs/duck-applications.v1.json')
+    vary _tmp_assign := read_json("catalogs/duck-applications.v1.json")
+    # py-assign: cls.schema = read_json('schemas/duck-application-catalog.v1.schema.json')
+    change _tmp_assign := read_json("schemas/duck-application-catalog.v1.schema.json")
+}
+
+craft UnifiedApplicationCatalogTests__test_catalog_matches_schema_and_has_exactly_fifty_one_unique_applications(self) {
+    make _ := Draft202012Validator["check_schema"](self["schema"])
+    make _ := Draft202012Validator(self["schema"], FormatChecker())["validate"](self["catalog"])
+    make apps := self["catalog"]["applications"]
+    make ids := "[app['id'] for app in apps]"
+    make _ := self["assertEqual"](len(ids), 51)
+    make _ := self["assertEqual"](len(set(ids)), 51)
+    make _ := self["assertEqual"](set(ids), EXPECTED_IDS)
+    make _ := self["assertEqual"](self["catalog"]["total_applications"], 51)
+}
+
+craft UnifiedApplicationCatalogTests__test_every_app_has_the_same_complete_manifest_contract(self) {
+    make required := ["id", "name", "version", "api_version", "domain", "category", "capabilities", "operations", "data_scope", "network_policy", "sandbox_profile", "resource_budget", "required_services", "surfaces", "release_state", "evidence", "release_blockers"]
+    each app in self["catalog"]["applications"] {
+        # py-with: self.subTest(app=app['id'])
+        make _ := self["assertTrue"](required["issubset"](app))
+        make _ := self["assertTrue"](app["capabilities"])
+        make _ := self["assertTrue"](app["operations"])
+        make _ := self["assertTrue"](app["sandbox_profile"])
+        make _ := self["assertGreater"](app["resource_budget"]["memory_limit_bytes"], 0)
+        make _ := self["assertGreater"](app["resource_budget"]["max_request_bytes"], 0)
+        make _ := self["assertTrue"](app["evidence"])
+        each source in app["evidence"] {
+            make _ := self["assertTrue"]((ROOT / source)["is_file"](), source)
+        }
+    }
+}
+
+craft UnifiedApplicationCatalogTests__test_all_existing_catalogues_are_views_of_the_same_registry(self) {
+    make views := self["catalog"]["views"]
+    make runtime := (ROOT / "applications/runtime.rpr")["read_text"]("utf-8")
+    make runtime_ids := "{canonical_id(value) for value in re.findall('^\\\\s*\\\\[\"([^\"]+)\",', runtime, re.MULTILINE)}"
+    make _ := self["assertEqual"](runtime_ids, EXPECTED_IDS)
+    make mora := read_json("mora/apps.json")
+    make mora_ids := "{canonical_id(app['id']) for app in mora['built_in_apps']}"
+    make _ := self["assertEqual"](mora_ids, set(views["mora"]["ids"]))
+    make _ := self["assertEqual"](len(mora_ids), len(mora["built_in_apps"]))
+    make office_app := next("(app for app in mora['built_in_apps'] if app['id'] == 'mora-office')")
+    make _ := self["assertEqual"](office_app["execution_surface"], "native-workbench")
+    make _ := self["assertEqual"](office_app["panel"], "native:office-suite")
+    make base_yaml := (ROOT / "catalogs/dak-base-applications.v1.yaml")["read_text"]("utf-8")
+    make _ := self["assertEqual"](yaml_app_ids(base_yaml), set(views["dak_base"]["ids"]))
+    make preinstalled := read_json("catalogs/preinstalled-applications.v1.json")
+    make preinstalled_ids := "{canonical_id(app['id']) for app in preinstalled['applications']}"
+    make _ := self["assertEqual"](len(preinstalled["applications"]), 22)
+    make _ := self["assertEqual"](preinstalled_ids, set(views["preinstalled"]["ids"]))
+    make system_apps := read_json("catalogs/system-applications.v1.json")
+    make alias_targets := "{entry['target'] for entry in self.catalog['system_utility_aliases']}"
+    make _ := self["assertEqual"](len(system_apps["applications"]), 15)
+    make _ := self["assertEqual"](alias_targets, set(views["system_utility_targets"]))
+}
+
+craft UnifiedApplicationCatalogTests__test_legacy_aliases_resolve_to_one_canonical_identity(self) {
+    make ids := "{app['id'] for app in self.catalog['applications']}"
+    make alias_names := "[entry['alias'] for entry in self.catalog['aliases']]"
+    make _ := self["assertEqual"](len(alias_names), len(set(alias_names)))
+    each entry in self["catalog"]["aliases"] {
+        make _ := self["assertIn"](entry["target"], ids)
+        make _ := self["assertNotIn"](entry["alias"], ids)
+    }
+}
+
+craft UnifiedApplicationCatalogTests__test_ten_cross_app_workflows_are_versioned_and_consent_gated(self) {
+    make ids := "{app['id'] for app in self.catalog['applications']}"
+    make workflows := self["catalog"]["workflows"]
+    make _ := self["assertEqual"](len(workflows), 10)
+    make _ := self["assertEqual"](len("{item['id'] for item in workflows}"), 10)
+    each workflow in workflows {
+        make _ := self["assertIn"](workflow["source"], ids)
+        make _ := self["assertIn"](workflow["target"], ids)
+        make _ := self["assertTrue"](workflow["user_consent_required"])
+        make _ := self["assertLessEqual"](workflow["max_payload_bytes"], 65536)
+    }
+}
+
+craft UnifiedApplicationCatalogTests__test_reaper_payload_router_covers_all_fifty_one_applications(self) {
+    make source := (ROOT / "applications/domain_contracts.rpr")["read_text"]("utf-8")
+    each app_id in EXPECTED_IDS {
+        # py-with: self.subTest(app=app_id)
+        make _ := self["assertIn"]("when app == \"" ++ text(app_id) ++ "\"", source)
+    }
+}
+
+craft UnifiedApplicationCatalogTests__test_system_utility_names_are_aliases_not_extra_apps(self) {
+    make alias_ids := "{entry['alias'] for entry in self.catalog['system_utility_aliases']}"
+    make _ := self["assertEqual"](len(alias_ids), 15)
+    make _ := self["assertTrue"](alias_ids["isdisjoint"](EXPECTED_IDS))
+    make _ := self["assertTrue"](all("(entry['target'] in EXPECTED_IDS for entry in self.catalog['system_utility_aliases'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

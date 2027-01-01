@@ -1,0 +1,30 @@
+# Font and glyph-atlas input contracts.
+# Native font code owns shaping, rasterization and GPU/CPU atlas writes.
+# Font: [id, units_per_em, glyph_count, glyph_limit, atlas_width,
+#        atlas_height, bytes_per_pixel, maximum_atlas_bytes].
+
+export craft font_descriptor_valid(font) {
+    when size(font) != 8 or font[0] == "" { yield false }
+    when font[1] < 16 or font[1] > 16384 { yield false }
+    when font[2] < 0 or font[3] <= 0 or font[2] > font[3] or font[3] > 65536 { yield false }
+    when font[4] <= 0 or font[4] > 16384 or font[5] <= 0 or font[5] > 16384 { yield false }
+    when font[6] != 1 and font[6] != 2 and font[6] != 4 { yield false }
+    when font[7] <= 0 or font[4] > font[7] / font[5] / font[6] { yield false }
+    yield true
+}
+
+export craft glyph_rectangle_valid(glyph, atlas_width, atlas_height) {
+    # [glyph_id, x, y, width, height].
+    when size(glyph) != 5 or glyph[0] < 0 { yield false }
+    when atlas_width <= 0 or atlas_height <= 0 or glyph[1] < 0 or glyph[2] < 0 { yield false }
+    when glyph[3] <= 0 or glyph[4] <= 0 or glyph[1] > atlas_width or glyph[2] > atlas_height { yield false }
+    when glyph[3] > atlas_width - glyph[1] or glyph[4] > atlas_height - glyph[2] { yield false }
+    yield true
+}
+
+export craft glyph_admission(font, glyph) {
+    when not font_descriptor_valid(font) { yield "deny-invalid-font" }
+    when not glyph_rectangle_valid(glyph, font[4], font[5]) { yield "deny-glyph-out-of-bounds" }
+    when glyph[0] >= font[3] { yield "deny-glyph-limit" }
+    yield "admit-to-native-rasterizer"
+}

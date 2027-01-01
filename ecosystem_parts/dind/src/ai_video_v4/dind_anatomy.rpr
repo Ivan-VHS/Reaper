@@ -1,0 +1,27 @@
+# Anatomy and character-consistency constraints for generation and review.
+
+export craft anatomy_prompt_constraints() {
+    yield "Preserve coherent anatomy, plausible joint limits, stable skeletal proportions, consistent hand structure, natural weight distribution, grounded contact, believable pose transitions and unchanged character silhouette."
+}
+
+export craft build_anatomy_review_request(shot) {
+    yield {
+        "shot_id": shot["id"],
+        "checks": ["limb_count", "hand_structure", "joint_range", "center_of_mass", "foot_contact", "face_consistency", "costume_consistency", "silhouette_consistency"],
+        "reject_on": ["extra_limb", "missing_limb", "duplicate_hand", "broken_joint", "identity_drift"],
+        "review_mode": "frame_sample_and_temporal_pair"
+    }
+}
+
+export craft validate_anatomy_report(report) {
+    when report["critical_artifacts"] > 0 {
+        yield ["REJECT", "DIND-ANATOMY-001: critical anatomy artifacts detected"]
+    }
+    when report["identity_drift"] == true {
+        yield ["REVIEW", "DIND-ANATOMY-002: character identity drift detected"]
+    }
+    when report["joint_violations"] > 0 {
+        yield ["REVIEW", "DIND-ANATOMY-003: biomechanical review required"]
+    }
+    yield ["PASS", {"reviewed_frames": report["reviewed_frames"], "critical_artifacts": 0}]
+}

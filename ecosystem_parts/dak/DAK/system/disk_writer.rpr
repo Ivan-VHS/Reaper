@@ -1,0 +1,166 @@
+# DAK transactional block-device writer policy v1.
+# Reaper validates the write plan. A DAK/Pytyliki native provider must perform
+# locking, DMA-safe I/O, flushes, readback, journal persistence and rollback.
+export make DISK_WRITER_SCHEMA := "dak.disk-writer.v1"
+export make MAX_WRITE_CHUNK_BYTES := 4194304
+export make MAX_SAFE_INTEGER := 9007199254740991
+
+export craft integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+export craft sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    each char in value {
+        when not ((char >= "0" and char <= "9") or
+                  (char >= "a" and char <= "f")) { yield false }
+    }
+    yield true
+}
+
+# Device: [stable_id, capacity_bytes, logical_sector, physical_sector,
+#          read_only, boot_device, installer_source, mounted, removable, generation].
+export craft device_valid(device) {
+    when kind(device) != "list" or size(device) != 10 { yield false }
+    when kind(device[0]) != "text" or device[0] == "" { yield false }
+    when not integer_valid(device[1], 1048576, MAX_SAFE_INTEGER) { yield false }
+    when device[2] != 512 and device[2] != 4096 { yield false }
+    when device[3] != 512 and device[3] != 4096 { yield false }
+    when device[3] < device[2] or device[3] % device[2] != 0 or
+         device[1] % device[2] != 0 { yield false }
+    each flag in [device[4], device[5], device[6], device[7], device[8]] {
+        when kind(flag) != "boolean" { yield false }
+    }
+    when not integer_valid(device[9], 0, MAX_SAFE_INTEGER) { yield false }
+    yield true
+}
+
+export craft snapshot_matches(selected, current) {
+    when not device_valid(selected) or not device_valid(current) { yield false }
+    each index in range(0, 10) {
+        when selected[index] != current[index] { yield false }
+    }
+    yield true
+}
+
+# Request: [start_lba, sector_count, payload_bytes, payload_sha256,
+#           digest_verified, publisher_verified, operator_approved,
+#           typed_confirmation_matches, capability_granted, journal_ready,
+#           recovery_ready].
+export craft request_valid(device, request) {
+    when not device_valid(device) or kind(request) != "list" or
+         size(request) != 11 { yield false }
+    when not integer_valid(request[0], 0, MAX_SAFE_INTEGER) or
+         not integer_valid(request[1], 1, MAX_SAFE_INTEGER) or
+         not integer_valid(request[2], 1, MAX_SAFE_INTEGER) { yield false }
+    when request[1] > device[1] // device[2] { yield false }
+    when request[0] > (device[1] // device[2]) - request[1] { yield false }
+    when request[2] != request[1] * device[2] { yield false }
+    when not sha256_valid(request[3]) { yield false }
+    each index in range(4, 11) {
+        when kind(request[index]) != "boolean" { yield false }
+    }
+    yield true
+}
+
+# Backend: [identify, exclusive_lock, read, write, flush, readback,
+#           durable_journal, rollback, media_removal_guard].
+export craft backend_valid(backend) {
+    when kind(backend) != "list" or size(backend) != 9 { yield false }
+    each capability in backend {
+        when kind(capability) != "boolean" { yield false }
+    }
+    yield true
+}
+
+export craft write_admission(selected, current, source_id, request, backend) {
+    when not device_valid(selected) or not device_valid(current) {
+        yield "deny-invalid-device"
+    }
+    when not snapshot_matches(selected, current) {
+        yield "deny-device-identity-or-generation-changed"
+    }
+    when selected[0] == source_id or selected[6] {
+        yield "deny-installer-source-as-target"
+    }
+    when selected[5] { yield "deny-running-boot-device" }
+    when selected[4] { yield "deny-read-only-device" }
+    when selected[7] { yield "deny-mounted-target" }
+    when not request_valid(selected, request) { yield "deny-invalid-write-request" }
+    when not request[4] or not request[5] { yield "deny-unverified-payload" }
+    when not request[6] or not request[7] { yield "deny-explicit-erasure-confirmation" }
+    when not request[8] { yield "deny-storage-capability" }
+    when not request[9] or not request[10] { yield "deny-journal-or-recovery-unavailable" }
+    when not backend_valid(backend) { yield "deny-invalid-native-backend" }
+    each capability in backend {
+        when not capability { yield "deny-native-block-writer-incomplete" }
+    }
+    yield "eligible-for-native-transaction-preflight"
+}
+
+export craft chunk_valid(offset_bytes, length_bytes, device_bytes, sector_bytes) {
+    when not integer_valid(offset_bytes, 0, MAX_SAFE_INTEGER) or
+         not integer_valid(length_bytes, 1, MAX_WRITE_CHUNK_BYTES) or
+         not integer_valid(device_bytes, 1, MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when sector_bytes != 512 and sector_bytes != 4096 { yield false }
+    when offset_bytes % sector_bytes != 0 or length_bytes % sector_bytes != 0 {
+        yield false
+    }
+    when offset_bytes > device_bytes or length_bytes > device_bytes - offset_bytes {
+        yield false
+    }
+    yield true
+}
+
+# State flow is write-ahead: backup and journal become durable before media writes.
+export craft transition_valid(current, next) {
+    when current == "planned" and next == "target_locked" { yield true }
+    when current == "target_locked" and next == "backup_verified" { yield true }
+    when current == "backup_verified" and next == "journal_prepared" { yield true }
+    when current == "journal_prepared" and next == "writing" { yield true }
+    when current == "writing" and next == "data_flushed" { yield true }
+    when current == "data_flushed" and next == "readback_verified" { yield true }
+    when current == "readback_verified" and next == "metadata_flushed" { yield true }
+    when current == "metadata_flushed" and next == "committed" { yield true }
+    when (current == "target_locked" or current == "backup_verified" or
+          current == "journal_prepared") and next == "aborted" { yield true }
+    when (current == "writing" or current == "data_flushed" or
+          current == "readback_verified" or current == "metadata_flushed") and
+          next == "rolling_back" { yield true }
+    when current == "rolling_back" and next == "rolled_back" { yield true }
+    yield false
+}
+
+# Evidence: target re-read, lock held, backup verified, prepared journal,
+# bytes_written, flush_ok, readback_hash_match, metadata_verified,
+# journal_commit_durable, capability_revalidated, consent_revalidated.
+export craft commit_admission(state, evidence) {
+    when state != "metadata_flushed" { yield "deny-invalid-transaction-state" }
+    when kind(evidence) != "list" or size(evidence) != 11 {
+        yield "deny-invalid-commit-evidence"
+    }
+    each flag in evidence {
+        when kind(flag) != "boolean" { yield "deny-invalid-commit-evidence" }
+        when not flag { yield "deny-incomplete-write-evidence" }
+    }
+    yield "eligible-for-native-commit"
+}
+
+export craft rollback_decision(write_started, backup_verified,
+    journal_consistent, rollback_provider_ready) {
+    when not write_started { yield "abort-without-media-mutation" }
+    when backup_verified and journal_consistent and rollback_provider_ready {
+        yield "restore-and-readback-verify-original"
+    }
+    yield "stop-further-writes-preserve-journal-and-enter-recovery"
+}
+
+export craft gpt_write_order_valid(stages) {
+    make expected := ["backup_entries", "backup_header", "flush_backup",
+                      "primary_entries", "primary_header", "flush_primary",
+                      "protective_mbr", "flush_final", "readback_verify"]
+    yield stages == expected
+}

@@ -1,0 +1,850 @@
+# Converted from Python: integrated/Reaper/reaper/gui_builder_studio.py
+# Target language: Reaper (.rpr)
+
+# Interactive Reaper GUI Builder Studio.
+#
+# Tk is the portable design-time canvas used by Reaper Studio. Generated
+# applications run through the C17 native host and the Win32 renderer.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import subprocess
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import colorchooser, filedialog, messagebox, ttk
+# py-import: from .gui_builder_project import COMPONENT_DIMENSIONS, COMPONENT_NAMES, CONTAINER_COMPONENTS, DEFAULT_THEME, GuiBuilderProjectError, ProjectHistory, build_windows_executable, generate_app_source, load_project, new_project, save_project, resolve_project_layout, validate_project
+make PALETTE_GROUPS := {"Basic controls": ["button", "icon_button", "toggle_button", "label", "rich_text", "text_field", "password_field", "number_field", "search_field", "checkbox", "radio_button", "switch", "combo_box", "slider", "progress_bar", "spinner"], "Layout": ["panel", "card", "group_box", "stack", "split_view", "scroll_view", "tabs", "navigation_rail", "toolbar", "dialog"], "Desktop": ["application_window", "desktop", "taskbar", "dock", "start_menu", "app_launcher", "notification_center", "quick_settings", "status_bar"], "System panels": ["file_browser", "settings_page", "control_panel", "process_table", "performance_dashboard", "hardware_tree", "security_dashboard", "network_interface_list", "disk_list", "terminal_tabs"], "Media & productivity": ["image_viewer", "video_player", "audio_player", "waveform_viewer", "clock_widget", "calendar_widget", "calculator", "task_list"]}
+make ACTION_LABELS := {"": "No action", "show-message": "Show message", "close-window": "Close window"}
+make THEME_FIELDS := {"canvas": "Canvas", "surface": "Surface", "text": "Text", "muted": "Muted text", "accent": "Accent", "border": "Border", "button_text": "Button text"}
+# class RguiDesignerWindow(tk.Toplevel)
+# A draggable, editable project canvas with properties, events and theme tabs.
+craft RguiDesignerWindow____init__(self, master, project_path) {
+    make _ := super()["__init__"](master)
+    make _ := self["title"]("RGUI Studio · Reaper")
+    make _ := self["geometry"]("1440x900")
+    make _ := self["minsize"](1040, 680)
+    make _ := self["transient"](master)
+    # py-assign: self.project = new_project()
+    vary _tmp_assign := new_project()
+    # py-assign: self.history = ProjectHistory(self.project)
+    change _tmp_assign := ProjectHistory(self["project"])
+    # py-assign: self._saved_snapshot = copy.deepcopy(self.project)
+    change _tmp_assign := copy["deepcopy"](self["project"])
+    # py-ann: self.project_path: Path | None = None
+    # py-ann: self.selected_id: int | None = None
+    # py-ann: self._drag_state: dict[str, object] | None = None
+    # py-ann: self._drag_component: str | None = None
+    # py-assign: self._scale = 1.0
+    change _tmp_assign := 1.0
+    # py-ann: self._node_canvas_boxes: dict[int, tuple[float, float, float, float]] = {}
+    # py-ann: self._property_vars: dict[str, tk.StringVar] = {}
+    # py-ann: self._theme_vars: dict[str, tk.StringVar] = {}
+    # py-ann: self._theme_entries: dict[str, ttk.Entry] = {}
+    # py-assign: self._status_var = tk.StringVar(value='Ready · drag a component from the palette onto the canvas')
+    change _tmp_assign := tk["StringVar"]("Ready · drag a component from the palette onto the canvas")
+    # py-assign: self._title_var = tk.StringVar(value='Untitled Reaper Application')
+    change _tmp_assign := tk["StringVar"]("Untitled Reaper Application")
+    # py-assign: self._component_filter = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self._selected_label = tk.StringVar(value='Nothing selected')
+    change _tmp_assign := tk["StringVar"]("Nothing selected")
+    make _ := self["_build_shell"]()
+    make _ := self["_render_all"]()
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["_close_window"])
+    if (project_path != nothing) {
+        make _ := self["open_project"](project_path)
+    }
+    make _ := self["bind"]("<Control-s>", "lambda _event: self.save_project_dialog()")
+    make _ := self["bind"]("<Control-z>", "lambda _event: self.undo()")
+    make _ := self["bind"]("<Control-y>", "lambda _event: self.redo()")
+    make _ := self["bind"]("<Control-d>", "lambda _event: self.duplicate_selected()")
+    make _ := self["bind"]("<Delete>", "lambda _event: self.delete_selected()")
+}
+
+craft RguiDesignerWindow___build_shell(self) {
+    make toolbar := ttk["Frame"](self, [10, 8])
+    make _ := toolbar["pack"]("x")
+    each _item in [["New", self["new_document"]], ["Open", self["open_project_dialog"]], ["Save", self["save_project_dialog"]], ["Undo", self["undo"]], ["Redo", self["redo"]], ["Export C", self["export_c"]], ["Build .exe", self["build_executable"]]] {
+        make _ := ttk["Button"](toolbar, label, action)["pack"]("left", [0, 6])
+    }
+    make _ := ttk["Separator"](self, "horizontal")["pack"]("x")
+    make workspace := ttk["Panedwindow"](self, "horizontal")
+    make _ := workspace["pack"]("both", true, 8, 8)
+    make palette := ttk["Frame"](workspace, 8)
+    make _ := workspace["add"](palette, 1)
+    make _ := ttk["Label"](palette, "COMPONENT PALETTE", ["Segoe UI", 9, "bold"])["pack"]("w")
+    make _ := ttk["Entry"](palette, self["_component_filter"])["pack"]("x", [7, 8])
+    # py-assign: self.palette_tree = ttk.Treeview(palette, show='tree', selectmode='browse', height=24)
+    vary _tmp_assign := ttk["Treeview"](palette, "tree", "browse", 24)
+    make _ := self["palette_tree"]["pack"]("both", true)
+    each _item in PALETTE_GROUPS["items"]() {
+        make parent := self["palette_tree"]["insert"]("", "end", group, true)
+        each name in names {
+            make _ := self["palette_tree"]["insert"](parent, "end", "component:" ++ text(name), name)
+        }
+    }
+    make _ := self["_component_filter"]["trace_add"]("write", self["_filter_palette"])
+    make _ := self["palette_tree"]["bind"]("<<TreeviewSelect>>", self["_palette_select"])
+    make _ := self["palette_tree"]["bind"]("<ButtonPress-1>", self["_palette_press"])
+    make _ := self["palette_tree"]["bind"]("<ButtonRelease-1>", self["_palette_release"])
+    make _ := ttk["Label"](palette, "Drag a component onto the canvas.\nSelect a container to drop inside it.", 190)["pack"]("w", [8, 0])
+    make canvas_host := ttk["Frame"](workspace, 8)
+    make _ := workspace["add"](canvas_host, 4)
+    make canvas_toolbar := ttk["Frame"](canvas_host)
+    make _ := canvas_toolbar["pack"]("x", [0, 7])
+    make _ := ttk["Label"](canvas_toolbar, "DESIGN CANVAS", ["Segoe UI", 9, "bold"])["pack"]("left")
+    make _ := ttk["Label"](canvas_toolbar, self["_selected_label"])["pack"]("right")
+    make canvas_frame := ttk["Frame"](canvas_host)
+    make _ := canvas_frame["pack"]("both", true)
+    # py-assign: self.canvas = tk.Canvas(canvas_frame, background=self.project['theme']['canvas'], highlightthickness=1, highlightbackground='#344453', width=820, height=650, scrollregion=(0, 0, 1100, 800))
+    change _tmp_assign := tk["Canvas"](canvas_frame, self["project"]["theme"]["canvas"], 1, "#344453", 820, 650, [0, 0, 1100, 800])
+    make horizontal := ttk["Scrollbar"](canvas_frame, "horizontal", self["canvas"]["xview"])
+    make vertical := ttk["Scrollbar"](canvas_frame, "vertical", self["canvas"]["yview"])
+    make _ := self["canvas"]["configure"](horizontal["set"], vertical["set"])
+    make _ := self["canvas"]["grid"](0, 0, "nsew")
+    make _ := vertical["grid"](0, 1, "ns")
+    make _ := horizontal["grid"](1, 0, "ew")
+    make _ := canvas_frame["rowconfigure"](0, 1)
+    make _ := canvas_frame["columnconfigure"](0, 1)
+    make _ := self["canvas"]["bind"]("<ButtonPress-1>", self["_canvas_press"])
+    make _ := self["canvas"]["bind"]("<B1-Motion>", self["_canvas_motion"])
+    make _ := self["canvas"]["bind"]("<ButtonRelease-1>", self["_canvas_release"])
+    make _ := self["canvas"]["bind"]("<Configure>", "lambda _event: self._draw_canvas()")
+    make inspector := ttk["Frame"](workspace, 8)
+    make _ := workspace["add"](inspector, 2)
+    make _ := ttk["Label"](inspector, "OBJECT INSPECTOR", ["Segoe UI", 9, "bold"])["pack"]("w")
+    # py-assign: self.inspector_tabs = ttk.Notebook(inspector)
+    change _tmp_assign := ttk["Notebook"](inspector)
+    make _ := self["inspector_tabs"]["pack"]("both", true, [8, 0])
+    make properties_tab := ttk["Frame"](self["inspector_tabs"], 8)
+    make events_tab := ttk["Frame"](self["inspector_tabs"], 8)
+    make theme_tab := ttk["Frame"](self["inspector_tabs"], 8)
+    make _ := self["inspector_tabs"]["add"](properties_tab, "Properties")
+    make _ := self["inspector_tabs"]["add"](events_tab, "Events")
+    make _ := self["inspector_tabs"]["add"](theme_tab, "Theme")
+    make _ := self["_build_properties_tab"](properties_tab)
+    make _ := self["_build_events_tab"](events_tab)
+    make _ := self["_build_theme_tab"](theme_tab)
+    make status := ttk["Label"](self, self["_status_var"], "w", [10, 5])
+    make _ := status["pack"]("x")
+}
+
+craft RguiDesignerWindow___build_properties_tab(self, parent) {
+    make fields := [["text", "Caption"], ["x", "X"], ["y", "Y"], ["width", "Width"], ["height", "Height"], ["min_width", "Min width"], ["min_height", "Min height"], ["max_width", "Max width"], ["max_height", "Max height"], ["gap", "Child gap"], ["grid_columns", "Grid columns"]]
+    each _item in fields {
+        vary line := ttk["Frame"](parent)
+        make _ := line["pack"]("x", 3)
+        make _ := ttk["Label"](line, label, 13)["pack"]("left")
+        make variable := tk["StringVar"]()
+        # py-assign: self._property_vars[key] = variable
+        vary _tmp_assign := variable
+        make _ := ttk["Entry"](line, variable)["pack"]("left", "x", true)
+    }
+    vary line := ttk["Frame"](parent)
+    make _ := line["pack"]("x", 4)
+    make _ := ttk["Label"](line, "Layout", 13)["pack"]("left")
+    # py-assign: self._layout_var = tk.StringVar(value='absolute')
+    vary _tmp_assign := tk["StringVar"]("absolute")
+    make _ := ttk["Combobox"](line, self["_layout_var"], "readonly", ["absolute", "horizontal", "vertical", "grid", "dock", "flow"])["pack"]("left", "x", true)
+    change line := ttk["Frame"](parent)
+    make _ := line["pack"]("x", 4)
+    make _ := ttk["Label"](line, "Dock edge", 13)["pack"]("left")
+    # py-assign: self._dock_var = tk.StringVar(value='none')
+    change _tmp_assign := tk["StringVar"]("none")
+    make _ := ttk["Combobox"](line, self["_dock_var"], "readonly", ["none", "left", "right", "top", "bottom", "fill"])["pack"]("left", "x", true)
+    # py-assign: self._visible_var = tk.BooleanVar(value=True)
+    change _tmp_assign := tk["BooleanVar"](true)
+    # py-assign: self._enabled_var = tk.BooleanVar(value=True)
+    change _tmp_assign := tk["BooleanVar"](true)
+    make _ := ttk["Checkbutton"](parent, "Visible", self["_visible_var"])["pack"]("w", 2)
+    make _ := ttk["Checkbutton"](parent, "Enabled", self["_enabled_var"])["pack"]("w", 2)
+    make _ := ttk["Button"](parent, "Apply properties", self["apply_properties"])["pack"]("x", [10, 4])
+    make _ := ttk["Button"](parent, "Duplicate component", self["duplicate_selected"])["pack"]("x", 4)
+    make _ := ttk["Button"](parent, "Delete component", self["delete_selected"])["pack"]("x", 4)
+    make _ := ttk["Label"](parent, "Canvas: drag to move, drag the lower-right handle to resize.", 230)["pack"]("w", [12, 0])
+}
+
+craft RguiDesignerWindow___build_events_tab(self, parent) {
+    make _ := ttk["Label"](parent, "EVENT DESIGNER", ["Segoe UI", 9, "bold"])["pack"]("w")
+    make _ := ttk["Label"](parent, "Supported event")["pack"]("w", [12, 3])
+    # py-assign: self._event_action_var = tk.StringVar(value='')
+    vary _tmp_assign := tk["StringVar"]("")
+    make _ := ttk["Combobox"](parent, self["_event_action_var"], "readonly", ["", "show-message", "close-window"])["pack"]("x")
+    make _ := ttk["Label"](parent, "Message shown by the native action")["pack"]("w", [12, 3])
+    # py-assign: self._event_message_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    make _ := ttk["Entry"](parent, self["_event_message_var"])["pack"]("x")
+    make _ := ttk["Button"](parent, "Apply event binding", self["apply_event"])["pack"]("x", [10, 4])
+    make _ := ttk["Label"](parent, "Bindings are explicit and allowlisted. Generated apps do not execute arbitrary shell commands or source snippets.", 230)["pack"]("w", [12, 0])
+}
+
+craft RguiDesignerWindow___build_theme_tab(self, parent) {
+    make _ := ttk["Label"](parent, "THEME STUDIO", ["Segoe UI", 9, "bold"])["pack"]("w")
+    each _item in [["canvas", "Canvas"], ["surface", "Surface"], ["text", "Text"], ["muted", "Muted"], ["accent", "Accent"], ["border", "Border"], ["button_text", "Button text"]] {
+        make line := ttk["Frame"](parent)
+        make _ := line["pack"]("x", 4)
+        make _ := ttk["Label"](line, label, 12)["pack"]("left")
+        make variable := tk["StringVar"](self["project"]["theme"][key])
+        # py-assign: self._theme_vars[key] = variable
+        vary _tmp_assign := variable
+        make entry := ttk["Entry"](line, variable, 10)
+        make _ := entry["pack"]("left", "x", true)
+        # py-assign: self._theme_entries[key] = entry
+        change _tmp_assign := entry
+        make _ := ttk["Button"](line, "…", 3, "lambda field=key: self.choose_theme_color(field)")["pack"]("left", [4, 0])
+    }
+    make _ := ttk["Button"](parent, "Apply theme", self["apply_theme"])["pack"]("x", [10, 4])
+    make _ := ttk["Button"](parent, "Reset theme", self["reset_theme"])["pack"]("x", 4)
+    make _ := ttk["Label"](parent, "Semantic colors are saved with the project and embedded in generated applications.", 230)["pack"]("w", [12, 0])
+}
+
+craft RguiDesignerWindow___filter_palette(self) {
+    make query := self["_component_filter"]["get"]()["strip"]()["casefold"]()
+    make _ := self["palette_tree"]["delete"]()
+    each _item in PALETTE_GROUPS["items"]() {
+        make matches := "[name for name in names if query in name.casefold()]"
+        if (not matches) {
+            continue
+        }
+        make parent := self["palette_tree"]["insert"]("", "end", group, true)
+        each name in matches {
+            make _ := self["palette_tree"]["insert"](parent, "end", "component:" ++ text(name), name)
+        }
+    }
+}
+
+craft RguiDesignerWindow___palette_select(self, _event) {
+    make selection := self["palette_tree"]["selection"]()
+    if (selection and selection[0]["startswith"]("component:")) {
+        # py-assign: self._drag_component = selection[0].split(':', 1)[1]
+        vary _tmp_assign := selection[0]["split"](":", 1)[1]
+        make _ := self["_status_var"]["set"]("Selected " ++ text(self["_drag_component"]) ++ " · drag it onto the canvas")
+    }
+}
+
+craft RguiDesignerWindow___palette_press(self, event) {
+    make row := self["palette_tree"]["identify_row"](event["y"])
+    if row["startswith"]("component:") {
+        # py-assign: self._drag_component = row.split(':', 1)[1]
+        vary _tmp_assign := row["split"](":", 1)[1]
+    }
+}
+
+craft RguiDesignerWindow___palette_release(self, event) {
+    if (not self["_drag_component"]) {
+        yield nothing
+    }
+    make widget := self["winfo_containing"](event["x_root"], event["y_root"])
+    if (widget != self["canvas"]) {
+        # py-assign: self._drag_component = None
+        vary _tmp_assign := nothing
+        yield nothing
+    }
+    make x := (self["canvas"]["canvasx"]((event["x_root"] - self["canvas"]["winfo_rootx"]())) / self["_scale"])
+    make y := (self["canvas"]["canvasy"]((event["y_root"] - self["canvas"]["winfo_rooty"]())) / self["_scale"])
+    make _ := self["add_component"](self["_drag_component"], x, y)
+    # py-assign: self._drag_component = None
+    vary _tmp_assign := nothing
+}
+
+craft RguiDesignerWindow___absolute_frames(self) {
+    yield resolve_project_layout(self["project"])
+}
+
+craft RguiDesignerWindow___render_all(self) {
+    make _ := self["_draw_canvas"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_update_status"]()
+    make _ := self["_update_window_title"]()
+}
+
+craft RguiDesignerWindow___update_window_title(self) {
+    make title := self["project"]["get"]("metadata", {})["get"]("title", "Untitled Reaper Application")
+    make dirty := (self["project"] != self["_saved_snapshot"])
+    make _ := self["title"](text(title) ++ text(pick(dirty, " *", "")) ++ " · RGUI Studio")
+}
+
+craft RguiDesignerWindow___close_window(self) {
+    if (self["project"] != self["_saved_snapshot"]) {
+        make choice := messagebox["askyesnocancel"]("Unsaved RGUI project", "Save changes before closing the visual designer?", self)
+        if (choice == nothing) {
+            yield nothing
+        }
+        if (choice and (not self["save_project_dialog"]())) {
+            yield nothing
+        }
+    }
+    make _ := self["destroy"]()
+}
+
+craft RguiDesignerWindow___draw_canvas(self) {
+    if (not hasattr(self, "canvas")) {
+        yield nothing
+    }
+    make _ := self["canvas"]["delete"]("all")
+    make _ := self["_node_canvas_boxes"]["clear"]()
+    make viewport := self["project"]["viewport"]
+    make width := float(viewport["width"])
+    make height := float(viewport["height"])
+    make available_width := max(300, (self["canvas"]["winfo_width"]() - 24))
+    make available_height := max(240, (self["canvas"]["winfo_height"]() - 24))
+    # py-assign: self._scale = min(1.0, available_width / width, available_height / height)
+    vary _tmp_assign := min(1.0, (available_width / width), (available_height / height))
+    if (self["_scale"] <= 0) {
+        # py-assign: self._scale = 1.0
+        change _tmp_assign := 1.0
+    }
+    make root_box := [10, 10, (10 + (width * self["_scale"])), (10 + (height * self["_scale"]))]
+    make canvas_width := max(available_width, (root_box[2] + 20))
+    make canvas_height := max(available_height, (root_box[3] + 20))
+    make _ := self["canvas"]["configure"]([0, 0, canvas_width, canvas_height])
+    make theme := self["project"]["theme"]
+    make _ := self["canvas"]["configure"](theme["canvas"])
+    make _ := self["canvas"]["create_rectangle"](theme["canvas"], theme["border"], 2, ["root"])
+    make _ := self["canvas"]["create_text"]((root_box[0] + 14), (root_box[1] + 12), "nw", self["project"]["get"]("metadata", {})["get"]("title", "RGUI Application"), theme["muted"], ["Segoe UI", max(8, int((10 * self["_scale"])))])
+    make grid := max(12, int((20 * self["_scale"])))
+    each x in range(int((root_box[0] + grid)), int(root_box[2]), grid) {
+        make _ := self["canvas"]["create_line"](x, root_box[1], x, root_box[3], theme["border"], [1, 6])
+    }
+    each y in range(int((root_box[1] + grid)), int(root_box[3]), grid) {
+        make _ := self["canvas"]["create_line"](root_box[0], y, root_box[2], y, theme["border"], [1, 6])
+    }
+    make absolute_frames := self["_absolute_frames"]()
+    each node in self["project"]["nodes"] {
+        if ((node["id"] == self["project"]["root_id"]) or (not node["get"]("visible", true))) {
+            continue
+        }
+        make absolute := absolute_frames["get"](node["id"])
+        if (absolute == nothing) {
+            continue
+        }
+        # py-assign: x, y, w, h = absolute
+        change _tmp_assign := absolute
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        make w := _tmp_assign[2]
+        make h := _tmp_assign[3]
+        make left := (root_box[0] + (x * self["_scale"]))
+        make top := (root_box[1] + (y * self["_scale"]))
+        make right := (left + (w * self["_scale"]))
+        make bottom := (top + (h * self["_scale"]))
+        # py-assign: self._node_canvas_boxes[node['id']] = (left, top, right, bottom)
+        change _tmp_assign := [left, top, right, bottom]
+        make selected := (node["id"] == self["selected_id"])
+        make container := (node["component"] in ["panel", "card", "group_box", "stack", "split_view", "scroll_view", "tabs", "dialog", "modal_dialog", "application_window", "desktop", "desktop_shell", "control_panel", "settings_page", "file_browser"])
+        make fill := pick(container, theme["surface"], theme["accent"])
+        make outline := pick(selected, theme["accent"], theme["border"])
+        make _ := self["canvas"]["create_rectangle"](left, top, right, bottom, fill, outline, pick(selected, 2, 1))
+        vary label := (node["get"]("text") or node["component"])
+        make text_color := pick(container, theme["text"], theme["button_text"])
+        if node["get"]("on_click") {
+            change label := text(label) ++ "  ·  " ++ text(node["on_click"])
+        }
+        make _ := self["canvas"]["create_text"]((left + 8), (top + max(5, (8 * self["_scale"]))), "nw", label, text_color, ["Segoe UI", max(7, int((9 * self["_scale"])))], max(10, ((right - left) - 16)))
+        if selected {
+            make handle := 7
+            make _ := self["canvas"]["create_rectangle"]((right - handle), (bottom - handle), (right + handle), (bottom + handle), theme["accent"], theme["text"])
+        }
+    }
+    make _ := self["canvas"]["create_text"]((root_box[0] + 12), (root_box[3] + 12), "nw", text(int(width)) ++ " × " ++ text(int(height)) ++ " · zoom " ++ text(self["_scale"]) ++ "×", theme["muted"])
+}
+
+craft RguiDesignerWindow___canvas_press(self, event) {
+    make x := self["canvas"]["canvasx"](event["x"])
+    make y := self["canvas"]["canvasy"](event["y"])
+    vary resize_id := nothing
+    if (self["selected_id"] in self["_node_canvas_boxes"]) {
+        # py-assign: left, top, right, bottom = self._node_canvas_boxes[self.selected_id]
+        vary _tmp_assign := self["_node_canvas_boxes"][self["selected_id"]]
+        make left := _tmp_assign[0]
+        make top := _tmp_assign[1]
+        make right := _tmp_assign[2]
+        make bottom := _tmp_assign[3]
+        if ((abs((x - right)) <= 11) and (abs((y - bottom)) <= 11)) {
+            change resize_id := self["selected_id"]
+        }
+    }
+    vary target := resize_id
+    make mode := pick(resize_id, "resize", "move")
+    if (target == nothing) {
+        each node in reversed(self["project"]["nodes"]) {
+            make node_id := node["id"]
+            if (not (node_id in self["_node_canvas_boxes"])) {
+                continue
+            }
+            # py-assign: left, top, right, bottom = self._node_canvas_boxes[node_id]
+            vary _tmp_assign := self["_node_canvas_boxes"][node_id]
+            make left := _tmp_assign[0]
+            make top := _tmp_assign[1]
+            make right := _tmp_assign[2]
+            make bottom := _tmp_assign[3]
+            if (((left <= x) and (x <= right)) and ((top <= y) and (y <= bottom))) {
+                change target := node_id
+                break
+            }
+        }
+    }
+    if (target == nothing) {
+        # py-assign: self.selected_id = None
+        vary _tmp_assign := nothing
+        # py-assign: self._drag_state = None
+        vary _tmp_assign := nothing
+        make _ := self["_render_all"]()
+        yield nothing
+    }
+    # py-assign: self.selected_id = target
+    vary _tmp_assign := target
+    make node := self["_find_node"](target)
+    make frame := node["frame"]
+    # py-assign: self._drag_state = {'id': target, 'mode': mode, 'start_x': x, 'start_y': y, 'original': copy.deepcopy(frame), 'moved': False}
+    change _tmp_assign := {"id": target, "mode": mode, "start_x": x, "start_y": y, "original": copy["deepcopy"](frame), "moved": false}
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_canvas"]()
+}
+
+craft RguiDesignerWindow___canvas_motion(self, event) {
+    if (not self["_drag_state"]) {
+        yield nothing
+    }
+    make x := self["canvas"]["canvasx"](event["x"])
+    make y := self["canvas"]["canvasy"](event["y"])
+    make dx := ((x - float(self["_drag_state"]["start_x"])) / self["_scale"])
+    make dy := ((y - float(self["_drag_state"]["start_y"])) / self["_scale"])
+    make original := self["_drag_state"]["original"]
+    # py-stmt: assert isinstance(original, dict)
+    make node := self["_find_node"](int(self["_drag_state"]["id"]))
+    make frame := node["frame"]
+    if (self["_drag_state"]["mode"] == "resize") {
+        # py-assign: frame['width'] = max(float(node['min_width']), min(1000000, float(original['width']) + dx))
+        vary _tmp_assign := max(float(node["min_width"]), min(1000000, (float(original["width"]) + dx)))
+        # py-assign: frame['height'] = max(float(node['min_height']), min(1000000, float(original['height']) + dy))
+        vary _tmp_assign := max(float(node["min_height"]), min(1000000, (float(original["height"]) + dy)))
+    } else {
+        # py-assign: frame['x'] = max(-1000000, min(1000000, float(original['x']) + dx))
+        vary _tmp_assign := max((-1000000), min(1000000, (float(original["x"]) + dx)))
+        # py-assign: frame['y'] = max(-1000000, min(1000000, float(original['y']) + dy))
+        vary _tmp_assign := max((-1000000), min(1000000, (float(original["y"]) + dy)))
+    }
+    # py-assign: self._drag_state['moved'] = abs(dx) > 0 or abs(dy) > 0
+    vary _tmp_assign := ((abs(dx) > 0) or (abs(dy) > 0))
+    make _ := self["_draw_canvas"]()
+}
+
+craft RguiDesignerWindow___canvas_release(self, _event) {
+    if (self["_drag_state"] and self["_drag_state"]["moved"]) {
+        make _ := self["history"]["record"]()
+        make _ := validate_project(self["project"])
+        make _ := self["history"]["replace"](self["project"], false)
+        make _ := self["_status_var"]["set"]("Component geometry changed · undo available")
+    }
+    # py-assign: self._drag_state = None
+    vary _tmp_assign := nothing
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_canvas"]()
+}
+
+craft RguiDesignerWindow___find_node(self, node_id) {
+    each node in self["project"]["nodes"] {
+        if (node["id"] == node_id) {
+            yield node
+        }
+    }
+    # py-stmt: raise GuiBuilderProjectError(f'component {node_id} does not exist')
+}
+
+craft RguiDesignerWindow___selected_node(self) {
+    if (self["selected_id"] == nothing) {
+        yield nothing
+    }
+    # py-try
+    yield self["_find_node"](self["selected_id"])
+    # py-except GuiBuilderProjectError
+    yield nothing
+}
+
+craft RguiDesignerWindow___next_id(self) {
+    yield (max("(node['id'] for node in self.project['nodes'])", 0) + 1)
+}
+
+craft RguiDesignerWindow__add_component(self, component, x, y) {
+    if ((not (component in COMPONENT_NAMES)) or (component == "application_window")) {
+        yield nothing
+    }
+    if (len(self["project"]["nodes"]) >= 128) {
+        make _ := messagebox["showwarning"]("RGUI capacity", "A project supports at most 128 components.", self)
+        yield nothing
+    }
+    vary parent := self["_selected_node"]()
+    if ((not parent) or (not (parent["component"] in CONTAINER_COMPONENTS))) {
+        change parent := next("(n for n in self.project['nodes'] if n['id'] == self.project['root_id'])")
+    }
+    make dimensions := COMPONENT_DIMENSIONS[component]
+    make parent_id := int(parent["id"])
+    make parent_frame := self["_absolute_frames"]()[parent_id]
+    make new_node := {"id": self["_next_id"](), "parent_id": parent_id, "component": component, "layout": "absolute", "frame": {"x": max(0, min((parent_frame[2] - 32), (x - parent_frame[0]))), "y": max(0, min((parent_frame[3] - 28), (y - parent_frame[1]))), "width": dimensions[0], "height": dimensions[1]}, "min_width": min(24.0, dimensions[0]), "min_height": min(20.0, dimensions[1]), "max_width": 1000000, "max_height": 1000000, "gap": 0, "grid_columns": 0, "dock_edge": pick((parent["layout"] == "dock"), "left", "none"), "visible": true, "enabled": true, "text": pick((component in ["button", "label"]), component["replace"]("_", " ")["title"](), ""), "on_click": "", "event_message": ""}
+    make _ := self["_change"]("lambda: self.project['nodes'].append(new_node)")
+    # py-assign: self.selected_id = int(new_node['id'])
+    vary _tmp_assign := int(new_node["id"])
+    make _ := self["_render_all"]()
+    make _ := self["_status_var"]["set"]("Added " ++ text(component) ++ " · id " ++ text(self["selected_id"]))
+}
+
+craft RguiDesignerWindow___change(self, mutation) {
+    make _ := self["history"]["record"]()
+    make _ := mutation()
+    # py-try
+    make _ := validate_project(self["project"])
+    make _ := resolve_project_layout(self["project"])
+    # py-except Exception
+    make previous := self["history"]["undo"]()
+    if (previous != nothing) {
+        # py-assign: self.project = previous
+        vary _tmp_assign := previous
+    }
+    # py-stmt: raise
+    make _ := self["history"]["replace"](self["project"], false)
+}
+
+craft RguiDesignerWindow__apply_properties(self) {
+    make node := self["_selected_node"]()
+    if (node == nothing) {
+        yield nothing
+    }
+    # py-try
+    make values := "{key: value.get() for key, value in self._property_vars.items()}"
+    make numeric := "{key: float(values[key]) for key in ('x', 'y', 'width', 'height', 'min_width', 'min_height', 'max_width', 'max_height', 'gap')}"
+    each _item in numeric["items"]() {
+        if (not math["isfinite"](number)) {
+            # py-stmt: raise ValueError(f'{key} must be finite')
+        }
+    }
+    make grid_columns := int(values["grid_columns"])
+    make candidate := copy["deepcopy"](node)
+    # py-assign: candidate['text'] = values['text']
+    vary _tmp_assign := values["text"]
+    make _ := candidate["frame"]["update"]({"x": numeric["x"], "y": numeric["y"], "width": numeric["width"], "height": numeric["height"]})
+    each key in ["min_width", "min_height", "max_width", "max_height", "gap"] {
+        # py-assign: candidate[key] = numeric[key]
+        change _tmp_assign := numeric[key]
+    }
+    # py-assign: candidate['grid_columns'] = grid_columns
+    change _tmp_assign := grid_columns
+    # py-assign: candidate['layout'] = self._layout_var.get()
+    change _tmp_assign := self["_layout_var"]["get"]()
+    # py-assign: candidate['dock_edge'] = self._dock_var.get()
+    change _tmp_assign := self["_dock_var"]["get"]()
+    # py-assign: candidate['visible'] = bool(self._visible_var.get())
+    change _tmp_assign := bool(self["_visible_var"]["get"]())
+    # py-assign: candidate['enabled'] = bool(self._enabled_var.get())
+    change _tmp_assign := bool(self["_enabled_var"]["get"]())
+    make previous_layout := node["layout"]
+    craft mutation() {
+        make _ := node["clear"]()
+        make _ := node["update"](candidate)
+        each child in self["project"]["nodes"] {
+            if (child["parent_id"] != node["id"]) {
+                continue
+            }
+            if ((candidate["layout"] == "dock") and (child["get"]("dock_edge", "none") == "none")) {
+                # py-assign: child['dock_edge'] = 'left'
+                vary _tmp_assign := "left"
+            } else {
+                if ((previous_layout == "dock") and (candidate["layout"] != "dock")) {
+                    # py-assign: child['dock_edge'] = 'none'
+                    vary _tmp_assign := "none"
+                }
+            }
+        }
+    }
+
+    make _ := self["_change"](mutation)
+    # py-except (ValueError, GuiBuilderProjectError)
+    make _ := messagebox["showerror"]("Invalid component properties", str(exc), self)
+    yield nothing
+    make _ := self["_render_all"]()
+    make _ := self["_status_var"]["set"]("Updated component " ++ text(self["selected_id"]))
+}
+
+craft RguiDesignerWindow__apply_event(self) {
+    make node := self["_selected_node"]()
+    if (node == nothing) {
+        yield nothing
+    }
+    make action := self["_event_action_var"]["get"]()
+    make message := self["_event_message_var"]["get"]()
+    make candidate := copy["deepcopy"](node)
+    # py-assign: candidate['on_click'] = action
+    vary _tmp_assign := action
+    # py-assign: candidate['event_message'] = message
+    change _tmp_assign := message
+    craft mutation() {
+        make _ := node["clear"]()
+        make _ := node["update"](candidate)
+    }
+
+    # py-try
+    make _ := self["_change"](mutation)
+    # py-except GuiBuilderProjectError
+    make _ := messagebox["showerror"]("Event binding rejected", str(exc), self)
+    yield nothing
+    make _ := self["_render_all"]()
+    make _ := self["_status_var"]["set"]("Event binding stored")
+}
+
+craft RguiDesignerWindow__choose_theme_color(self, key) {
+    make selected := colorchooser["askcolor"](self["_theme_vars"][key]["get"](), self)
+    if (selected and selected[1]) {
+        make _ := self["_theme_vars"][key]["set"](selected[1]["upper"]())
+    }
+}
+
+craft RguiDesignerWindow__apply_theme(self) {
+    make candidate := "{key: variable.get() for key, variable in self._theme_vars.items()}"
+    # py-try
+    make project_theme := copy["deepcopy"](self["project"]["theme"])
+    make _ := project_theme["update"](candidate)
+    craft mutation() {
+        # py-assign: self.project['theme'] = project_theme
+        vary _tmp_assign := project_theme
+    }
+
+    make _ := self["_change"](mutation)
+    # py-except GuiBuilderProjectError
+    make _ := messagebox["showerror"]("Theme rejected", str(exc), self)
+    yield nothing
+    make _ := self["_render_all"]()
+    make _ := self["_status_var"]["set"]("Theme tokens applied")
+}
+
+craft RguiDesignerWindow__reset_theme(self) {
+    craft mutation() {
+        # py-assign: self.project['theme'] = copy.deepcopy(DEFAULT_THEME)
+        vary _tmp_assign := copy["deepcopy"](DEFAULT_THEME)
+    }
+
+    make _ := self["_change"](mutation)
+    each _item in self["_theme_vars"]["items"]() {
+        make _ := variable["set"](self["project"]["theme"][key])
+    }
+    make _ := self["_render_all"]()
+}
+
+craft RguiDesignerWindow___refresh_inspector(self) {
+    make node := self["_selected_node"]()
+    if (node == nothing) {
+        make _ := self["_selected_label"]["set"]("Nothing selected")
+        each _item in self["_property_vars"]["items"]() {
+            make _ := variable["set"]("")
+        }
+        make _ := self["_event_action_var"]["set"]("")
+        make _ := self["_event_message_var"]["set"]("")
+        make _ := self["_layout_var"]["set"]("absolute")
+        make _ := self["_dock_var"]["set"]("none")
+        make _ := self["_visible_var"]["set"](true)
+        make _ := self["_enabled_var"]["set"](true)
+        yield nothing
+    }
+    make _ := self["_selected_label"]["set"](text(node["component"]) ++ " · #" ++ text(node["id"]))
+    make frame := node["frame"]
+    make values := {"text": node["get"]("text", ""), "x": frame["x"], "y": frame["y"], "width": frame["width"], "height": frame["height"], "min_width": node["min_width"], "min_height": node["min_height"], "max_width": node["max_width"], "max_height": node["max_height"], "gap": node["get"]("gap", 0), "grid_columns": node["get"]("grid_columns", 0)}
+    each _item in self["_property_vars"]["items"]() {
+        make _ := variable["set"](str(values[key]))
+    }
+    make _ := self["_layout_var"]["set"](str(node["layout"]))
+    make _ := self["_dock_var"]["set"](str(node["get"]("dock_edge", "none")))
+    make _ := self["_visible_var"]["set"](bool(node["get"]("visible", true)))
+    make _ := self["_enabled_var"]["set"](bool(node["get"]("enabled", true)))
+    make _ := self["_event_action_var"]["set"](str(node["get"]("on_click", "")))
+    make _ := self["_event_message_var"]["set"](str(node["get"]("event_message", "")))
+}
+
+craft RguiDesignerWindow___update_status(self) {
+    make _ := self["_title_var"]["set"](self["project"]["get"]("metadata", {})["get"]("title", "RGUI Application"))
+}
+
+craft RguiDesignerWindow__undo(self) {
+    make restored := self["history"]["undo"]()
+    if (restored != nothing) {
+        # py-assign: self.project = restored
+        vary _tmp_assign := restored
+        if (self["selected_id"] and (not any("(n['id'] == self.selected_id for n in self.project['nodes'])"))) {
+            # py-assign: self.selected_id = None
+            vary _tmp_assign := nothing
+        }
+        make _ := self["_render_all"]()
+        make _ := self["_status_var"]["set"]("Undo")
+    }
+}
+
+craft RguiDesignerWindow__redo(self) {
+    make restored := self["history"]["redo"]()
+    if (restored != nothing) {
+        # py-assign: self.project = restored
+        vary _tmp_assign := restored
+        make _ := self["_render_all"]()
+        make _ := self["_status_var"]["set"]("Redo")
+    }
+}
+
+craft RguiDesignerWindow__duplicate_selected(self) {
+    make selected := self["_selected_node"]()
+    if ((selected == nothing) or (selected["id"] == self["project"]["root_id"])) {
+        yield nothing
+    }
+    make clone := copy["deepcopy"](selected)
+    # py-assign: clone['id'] = self._next_id()
+    vary _tmp_assign := self["_next_id"]()
+    # py-assign: clone['frame']['x'] = min(1000000, float(clone['frame']['x']) + 24)
+    change _tmp_assign := min(1000000, (float(clone["frame"]["x"]) + 24))
+    # py-assign: clone['frame']['y'] = min(1000000, float(clone['frame']['y']) + 24)
+    change _tmp_assign := min(1000000, (float(clone["frame"]["y"]) + 24))
+    # py-assign: clone['text'] = (clone.get('text') or clone['component']).strip()
+    change _tmp_assign := (clone["get"]("text") or clone["component"])["strip"]()
+    make _ := self["_change"]("lambda: self.project['nodes'].append(clone)")
+    # py-assign: self.selected_id = clone['id']
+    change _tmp_assign := clone["id"]
+    make _ := self["_render_all"]()
+}
+
+craft RguiDesignerWindow__delete_selected(self) {
+    make selected := self["_selected_node"]()
+    if ((selected == nothing) or (selected["id"] == self["project"]["root_id"])) {
+        yield nothing
+    }
+    make doomed := [selected["id"]]
+    vary changed := true
+    while changed {
+        change changed := false
+        each node in self["project"]["nodes"] {
+            if ((node["parent_id"] in doomed) and (not (node["id"] in doomed))) {
+                make _ := doomed["add"](node["id"])
+                change changed := true
+            }
+        }
+    }
+    make _ := self["_change"]("lambda: self.project.__setitem__('nodes', [node for node in self.project['nodes'] if node['id'] not in doomed])")
+    # py-assign: self.selected_id = None
+    vary _tmp_assign := nothing
+    make _ := self["_render_all"]()
+}
+
+craft RguiDesignerWindow__new_document(self) {
+    if (not messagebox["askyesno"]("New RGUI project", "Replace the current design with a new project?", self)) {
+        yield nothing
+    }
+    # py-assign: self.project = new_project()
+    vary _tmp_assign := new_project()
+    # py-assign: self.history = ProjectHistory(self.project)
+    change _tmp_assign := ProjectHistory(self["project"])
+    # py-assign: self._saved_snapshot = copy.deepcopy(self.project)
+    change _tmp_assign := copy["deepcopy"](self["project"])
+    # py-assign: self.project_path = None
+    change _tmp_assign := nothing
+    # py-assign: self.selected_id = None
+    change _tmp_assign := nothing
+    make _ := self["_render_all"]()
+}
+
+craft RguiDesignerWindow__open_project_dialog(self) {
+    make path := filedialog["askopenfilename"](self, "Open RGUI project", [["RGUI projects", "*.rgui.json"], ["JSON files", "*.json"], ["All files", "*.*"]])
+    if path {
+        make _ := self["open_project"](path)
+    }
+}
+
+craft RguiDesignerWindow__open_project(self, path) {
+    # py-try
+    make project := load_project(path)
+    # py-except GuiBuilderProjectError
+    make _ := messagebox["showerror"]("Cannot open RGUI project", str(exc), self)
+    yield nothing
+    # py-assign: self.project = copy.deepcopy(project)
+    vary _tmp_assign := copy["deepcopy"](project)
+    # py-assign: self.history = ProjectHistory(self.project)
+    change _tmp_assign := ProjectHistory(self["project"])
+    # py-assign: self._saved_snapshot = copy.deepcopy(self.project)
+    change _tmp_assign := copy["deepcopy"](self["project"])
+    # py-assign: self.project_path = Path(path)
+    change _tmp_assign := Path(path)
+    # py-assign: self.selected_id = None
+    change _tmp_assign := nothing
+    make title := project["get"]("metadata", {})["get"]("title", "RGUI Application")
+    make _ := self["title"](text(title) ++ " · RGUI Studio")
+    make _ := self["_render_all"]()
+    make _ := self["_status_var"]["set"]("Opened " ++ text(self["project_path"]))
+}
+
+craft RguiDesignerWindow__save_project_dialog(self) {
+    vary path := self["project_path"]
+    if (path == nothing) {
+        make chosen := filedialog["asksaveasfilename"](self, "Save RGUI project", ".rgui.json", [["RGUI projects", "*.rgui.json"], ["JSON files", "*.json"]])
+        if (not chosen) {
+            yield false
+        }
+        change path := Path(chosen)
+    }
+    # py-try
+    # py-assign: self.project['metadata']['title'] = self._title_var.get() or 'Reaper Application'
+    vary _tmp_assign := (self["_title_var"]["get"]() or "Reaper Application")
+    make _ := save_project(self["project"], path)
+    # py-except (OSError, GuiBuilderProjectError)
+    make _ := messagebox["showerror"]("Cannot save RGUI project", str(exc), self)
+    yield false
+    # py-assign: self.project_path = Path(path)
+    change _tmp_assign := Path(path)
+    # py-assign: self._saved_snapshot = copy.deepcopy(self.project)
+    change _tmp_assign := copy["deepcopy"](self["project"])
+    make _ := self["_render_all"]()
+    make _ := self["_status_var"]["set"]("Saved " ++ text(self["project_path"]))
+    yield true
+}
+
+craft RguiDesignerWindow__export_c(self) {
+    make path := filedialog["asksaveasfilename"](self, "Export native C application source", ".c", [["C source", "*.c"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make source := generate_app_source(self["project"])
+    make _ := Path(path)["write_text"](source, "utf-8", "\n")
+    # py-except (OSError, GuiBuilderProjectError)
+    make _ := messagebox["showerror"]("C source export failed", str(exc), self)
+    yield nothing
+    make _ := self["_status_var"]["set"]("Generated native app source: " ++ text(path))
+}
+
+craft RguiDesignerWindow__build_executable(self) {
+    if (self["project_path"] == nothing) {
+        make _ := messagebox["showinfo"]("Build application", "Save the RGUI project before building.", self)
+        yield nothing
+    }
+    make output := filedialog["asksaveasfilename"](self, "Build native Windows application", ".exe", [["Windows application", "*.exe"]])
+    if (not output) {
+        yield nothing
+    }
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    # py-try
+    make result := build_windows_executable(self["project"], output, repository_root)
+    # py-except (OSError, GuiBuilderProjectError, subprocess.SubprocessError)
+    make _ := messagebox["showerror"]("Native application build failed", str(exc), self)
+    yield nothing
+    make _ := self["_status_var"]["set"]("Built " ++ text(result["executable"]) ++ " with " ++ text(result["compiler"]))
+    make _ := messagebox["showinfo"]("Build complete", "Executable created:\n" ++ text(result["executable"]) ++ "\n\nCompiler: " ++ text(result["compiler"]), self)
+}
+
+craft main() {
+    # Open RGUI Studio as a standalone desktop application.
+    # py-import: import argparse
+    make parser := argparse["ArgumentParser"]("reaper-gui-builder", "Open the Reaper visual GUI Builder.")
+    make _ := parser["add_argument"]("project", "?", "optional .rgui.json project to open")
+    make args := parser["parse_args"]()
+    make root := tk["Tk"]()
+    make _ := root["withdraw"]()
+    make designer := RguiDesignerWindow(root, args["project"])
+    make _ := designer["bind"]("<Destroy>", "lambda event: root.destroy() if event.widget is designer else None", "+")
+    make _ := root["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

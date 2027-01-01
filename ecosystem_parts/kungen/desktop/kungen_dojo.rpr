@@ -1,0 +1,182 @@
+# Converted from Python: desktop/kungen_dojo.py
+# Target language: Reaper (.rpr)
+
+# Kungen Dojo Desk — native offline study and practice notebook.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import tkinter as tk
+# py-import: from datetime import datetime
+# py-import: from pathlib import Path
+# py-import: from tkinter import messagebox, ttk
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft data_path() {
+    if (os["name"] == "nt") {
+        vary base := Path(os["environ"]["get"]("APPDATA", ((Path["home"]() / "AppData") / "Roaming")))
+    } else {
+        vary base := Path(os["environ"]["get"]("XDG_DATA_HOME", ((Path["home"]() / ".local") / "share")))
+    }
+    yield (((base / "Ivan-VHS") / "Kungen") / "session-notes.json")
+}
+
+# class KungenDojo(tk.Tk)
+craft KungenDojo____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Kungen / Dojo Desk")
+    make _ := self["geometry"]("1320x820")
+    make _ := self["minsize"](1000, 650)
+    make _ := self["configure"]("#E3D8C4")
+    # py-ann: self.documents: dict[str, Path] = {}
+    make _ := self["_build"]()
+    make _ := self["_load_documents"]()
+    make _ := self["_load_notes"]()
+}
+
+craft KungenDojo___build(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"](".", ["Segoe UI", 10], "#F5EEDF", "#211C1A")
+    make _ := style["configure"]("TFrame", "#F5EEDF")
+    make _ := style["configure"]("Ink.TFrame", "#211C1A")
+    make _ := style["configure"]("Panel.TFrame", "#FBF7ED", "solid", 1)
+    make _ := style["configure"]("Glass.TFrame", "#FFFDF7", "solid", 1)
+    make _ := style["configure"]("Inset.TFrame", "#EFE4D0", "sunken", 1)
+    make _ := style["configure"]("TLabel", "#F5EEDF", "#211C1A")
+    make _ := style["configure"]("Muted.TLabel", "#796D61")
+    make _ := style["configure"]("Eyebrow.TLabel", "#FBF7ED", "#8A4B34", ["Segoe UI", 8, "bold"])
+    make _ := style["configure"]("ReaderTitle.TLabel", "#FBF7ED", "#332722", ["Georgia", 18, "bold"])
+    make _ := style["configure"]("Status.TLabel", "#211C1A", "#E8D7B9", ["Consolas", 9])
+    make _ := style["configure"]("Hero.TLabel", "#211C1A", "#FBF4E7", ["Georgia", 25])
+    make _ := style["configure"]("Section.TLabel", "#FBF7ED", "#332722", ["Georgia", 15, "bold"])
+    make _ := style["configure"]("TButton", "#E2D5BE", "#2B211C", [14, 10], "#BFAF96", 2, "#9D3A31")
+    make _ := style["map"]("TButton", [["active", "#D4C3A8"], ["pressed", "#C5B18F"]], [["focus", "#9D3A31"]])
+    make _ := style["configure"]("Seal.TButton", "#9D3A31", "#FFF7E9", [14, 9], ["Segoe UI Semibold", 10])
+    make _ := style["map"]("Seal.TButton", [["active", "#B64A3F"], ["pressed", "#7C2A24"]])
+    make _ := style["configure"]("Treeview", "#FBF7ED", "#FBF7ED", "#2D2520", 36, 0, ["Segoe UI", 10])
+    make _ := style["configure"]("Treeview.Heading", "#E5D8C3", "#4F4035", [10, 9], "flat", ["Segoe UI Semibold", 9])
+    make _ := style["map"]("Treeview", [["selected", "#DED2BD"]], [["selected", "#241B17"]])
+    make shell := ttk["Frame"](self, 18)
+    make _ := shell["pack"]("both", true)
+    make masthead := ttk["Frame"](shell, "Ink.TFrame", [18, 15])
+    make _ := masthead["pack"]("x", [0, 14])
+    make _ := ttk["Label"](masthead, "KUNGEN", "Hero.TLabel")["pack"]("left")
+    make _ := ttk["Label"](masthead, "道  /  DOJO DESK     ·     OFFLINE HANDBOOK & PRACTICE JOURNAL", "#211C1A", "#D7C4A7")["pack"]("left", 22, [12, 0])
+    make _ := ttk["Label"](masthead, "SHU · GI · TAI", "#211C1A", "#D9A18D")["pack"]("right", [12, 0])
+    make work := ttk["Frame"](shell)
+    make _ := work["pack"]("both", true)
+    make library := ttk["Frame"](work, "Panel.TFrame", 12)
+    make _ := library["pack"]("left", "y")
+    make _ := library["configure"](300)
+    make _ := library["pack_propagate"](false)
+    make _ := ttk["Label"](library, "STUDY INDEX", "Section.TLabel")["pack"]("w", [3, 8])
+    make _ := ttk["Label"](library, "Choose a handbook entry", "Muted.TLabel")["pack"]("w", [0, 10])
+    # py-assign: self.tree = ttk.Treeview(library, show='tree', selectmode='browse')
+    vary _tmp_assign := ttk["Treeview"](library, "tree", "browse")
+    make _ := self["tree"]["pack"]("both", true)
+    make _ := self["tree"]["bind"]("<<TreeviewSelect>>", self["_open_document"])
+    make centre := ttk["Frame"](work, "Panel.TFrame", 18)
+    make _ := centre["pack"]("left", "both", true, 12)
+    # py-assign: self.heading = ttk.Label(centre, text='The Kungen handbook', style='Section.TLabel')
+    change _tmp_assign := ttk["Label"](centre, "The Kungen handbook", "Section.TLabel")
+    make _ := self["heading"]["pack"]("w")
+    # py-assign: self.path_label = ttk.Label(centre, text='Select an entry from the study index.', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](centre, "Select an entry from the study index.", "Muted.TLabel")
+    make _ := self["path_label"]["pack"]("w", [4, 12])
+    # py-assign: self.reader = tk.Text(centre, wrap='word', bg='#F4ECDD', fg='#302720', insertbackground='#9D3A31', relief='flat', padx=18, pady=16, font=('Georgia', 11), spacing1=2, spacing3=4)
+    change _tmp_assign := tk["Text"](centre, "word", "#F4ECDD", "#302720", "#9D3A31", "flat", 18, 16, ["Georgia", 11], 2, 4)
+    make _ := self["reader"]["pack"]("both", true)
+    make _ := self["reader"]["insert"]("1.0", "Kungen is an offline learning library for karate study.\n\nUse the index to open curriculum, kata, kihon, bunkai, movement and safeguarding references. This reader does not certify lineage or replace qualified in-person instruction.")
+    make _ := self["reader"]["configure"]("disabled")
+    make journal := ttk["Frame"](work, "Panel.TFrame", 14)
+    make _ := journal["pack"]("left", "y")
+    make _ := journal["configure"](270)
+    make _ := journal["pack_propagate"](false)
+    make _ := ttk["Label"](journal, "PRACTICE JOURNAL", "Section.TLabel")["pack"]("w")
+    make _ := ttk["Label"](journal, "Personal study notes · stored locally", "Muted.TLabel", 225)["pack"]("w", [5, 12])
+    make _ := ttk["Label"](journal, "Focus")["pack"]("w")
+    # py-assign: self.focus = ttk.Entry(journal)
+    change _tmp_assign := ttk["Entry"](journal)
+    make _ := self["focus"]["pack"]("x", [4, 10])
+    make _ := ttk["Label"](journal, "Minutes")["pack"]("w")
+    # py-assign: self.minutes = ttk.Spinbox(journal, from_=1, to=300, width=8)
+    change _tmp_assign := ttk["Spinbox"](journal, 1, 300, 8)
+    make _ := self["minutes"]["set"]("20")
+    make _ := self["minutes"]["pack"]("w", [4, 10])
+    make _ := ttk["Label"](journal, "Reflection")["pack"]("w")
+    # py-assign: self.note = tk.Text(journal, height=15, wrap='word', bg='#EFE4D0', fg='#302720', insertbackground='#9D3A31', relief='flat', padx=10, pady=10)
+    change _tmp_assign := tk["Text"](journal, 15, "word", "#EFE4D0", "#302720", "#9D3A31", "flat", 10, 10)
+    make _ := self["note"]["pack"]("both", true, [4, 10])
+    make _ := ttk["Button"](journal, "Save study entry", "Seal.TButton", self["_save_note"])["pack"]("x")
+    make _ := ttk["Label"](journal, "Practice at an appropriate level and under suitable supervision.", "Muted.TLabel", 225)["pack"]("w", [12, 0])
+}
+
+craft KungenDojo___load_documents(self) {
+    make folders := ["docs/curriculum", "docs/technique", "docs/techniques", "docs/method", "docs/safety"]
+    each folder_name in folders {
+        make folder := (ROOT / folder_name)
+        if (not folder["exists"]()) {
+            continue
+        }
+        make parent := self["tree"]["insert"]("", "end", folder_name["split"]("/")[(-1)]["replace"]("-", " ")["title"](), true)
+        each path in sorted(folder["glob"]("*.md")) {
+            make item := self["tree"]["insert"](parent, "end", path["stem"]["replace"]("-", " ")["title"]())
+            # py-assign: self.documents[item] = path
+            vary _tmp_assign := path
+        }
+    }
+    if (not self["documents"]) {
+        make _ := self["tree"]["insert"]("", "end", "No local handbook entries found")
+    }
+}
+
+craft KungenDojo___open_document(self, _event) {
+    make selected := self["tree"]["selection"]()
+    if ((not selected) or (not (selected[0] in self["documents"]))) {
+        yield nothing
+    }
+    make path := self["documents"][selected[0]]
+    # py-try
+    make content := path["read_text"]("utf-8")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Could not read entry", str(error), self)
+    yield nothing
+    make _ := self["heading"]["configure"](path["stem"]["replace"]("-", " ")["title"]())
+    make _ := self["path_label"]["configure"](path["relative_to"](ROOT)["as_posix"]())
+    make _ := self["reader"]["configure"]("normal")
+    make _ := self["reader"]["delete"]("1.0", "end")
+    make _ := self["reader"]["insert"]("1.0", content)
+    make _ := self["reader"]["configure"]("disabled")
+}
+
+craft KungenDojo___load_notes(self) {
+    # py-try
+    make data := json["loads"](data_path()["read_text"]("utf-8"))
+    if isinstance(data, dict) {
+        make _ := self["focus"]["insert"](0, str(data["get"]("focus", "")))
+        make _ := self["note"]["insert"]("1.0", str(data["get"]("reflection", "")))
+        make _ := self["minutes"]["set"](str(data["get"]("minutes", 20)))
+    }
+    # py-except (OSError, ValueError, TypeError)
+    # pass
+}
+
+craft KungenDojo___save_note(self) {
+    # py-try
+    make minutes := max(1, min(300, int(self["minutes"]["get"]())))
+    # py-except ValueError
+    make _ := messagebox["showwarning"]("Check duration", "Enter a number of minutes from 1 to 300.", self)
+    yield nothing
+    make path := data_path()
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    make payload := {"saved_at": datetime["now"]()["astimezone"]()["isoformat"]("seconds"), "focus": self["focus"]["get"]()["strip"](), "minutes": minutes, "reflection": self["note"]["get"]("1.0", "end-1c")}
+    make _ := path["write_text"]((json["dumps"](payload, false, 2) + "\n"), "utf-8")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Could not save entry", str(error), self)
+    yield nothing
+    make _ := messagebox["showinfo"]("Journal saved", "Your study entry was saved locally.", self)
+}
+
+if (__name__ == "__main__") {
+    make _ := KungenDojo()["mainloop"]()
+}

@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_ecosystem_cloud_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ADAPTER := json["loads"](((ROOT / "federation") / "ecosystem-cloud-adapter.v1.json")["read_text"]("utf-8"))
+# class EcosystemCloudAdapterContractTests(unittest.TestCase)
+craft EcosystemCloudAdapterContractTests__test_contract_identity_and_native_boundaries(self) {
+    make _ := self["assertEqual"](ADAPTER["schema"], "ivan-vhs.ecosystem-cloud-adapter.v1")
+    make _ := self["assertEqual"](ADAPTER["version"], 1)
+    make _ := self["assertEqual"](ADAPTER["project"], "ventusample")
+    make _ := self["assertEqual"](ADAPTER["project_key"], "ventusample")
+    make _ := self["assertEqual"](ADAPTER["shared_contract"], "ivan-vhs.ecosystem-cloud.v1")
+    make _ := self["assertEqual"](ADAPTER["status"], "contract-only")
+    make _ := self["assertFalse"](ADAPTER["compatibility"]["sdk_dependency"])
+}
+
+craft EcosystemCloudAdapterContractTests__test_audio_engine_remains_offline(self) {
+    make _ := self["assertEqual"](ADAPTER["runtime"]["default_network_mode"], "disabled")
+    make _ := self["assertTrue"](ADAPTER["runtime"]["user_opt_in_required"])
+    make _ := self["assertFalse"](ADAPTER["runtime"]["core_requires_network"])
+    make _ := self["assertEqual"](ADAPTER["media"]["local_rendering"], "always-available")
+    make _ := self["assertEqual"](ADAPTER["media"]["cloud_rendering"], "not-implemented")
+}
+
+craft EcosystemCloudAdapterContractTests__test_audio_and_plugin_sources_are_not_synced_by_default(self) {
+    make denied := set(ADAPTER["denylist"])
+    each value in ["audio-recordings-by-default", "source-sessions", "raw-waveform-captures", "plugin-binaries", "private-plugin-state", "access-tokens", "service-role-keys"] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertIn"](value, denied)
+    }
+    make _ := self["assertEqual"](ADAPTER["media"]["upload_audio"], "explicit-publish-only")
+    make _ := self["assertTrue"](ADAPTER["synchronization"]["upload_requires_user_action"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,39 @@
+# Converted from Python: integrated/Reaper/tests/test_compile_session.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.compile_session import compile_session
+# py-import: from reaper.compiler import StaticTypeError
+# class CompileSessionTests(unittest.TestCase)
+craft CompileSessionTests__test_compile_session_is_deterministic_and_verified(self) {
+    make source := "make answer := 20 + 22\nemit answer\n"
+    make first := compile_session(source, "example.rpr", true)
+    make second := compile_session(source, "example.rpr", true)
+    make _ := self["assertEqual"](first["unit"]["source_digest"], second["unit"]["source_digest"])
+    make _ := self["assertEqual"](first["unit"]["ir_digest"], second["unit"]["ir_digest"])
+    make _ := self["assertEqual"](first["as_dict"]()["format"], "quarry-ir")
+    make _ := self["assertNotIn"]("optimization", first["as_dict"]())
+}
+
+craft CompileSessionTests__test_optimization_is_composed_and_reported_once(self) {
+    make result := compile_session("emit (2 + 3) * 4\n", "optimized.rpr", true, true)
+    make _ := self["assertIsNotNone"](result["optimization"])
+    make _ := self["assertEqual"](result["optimization"]["folded_expressions"], 2)
+    make _ := self["assertEqual"](result["as_dict"]()["optimization"]["nodes_before"], result["optimization"]["nodes_before"])
+}
+
+craft CompileSessionTests__test_strict_type_failure_does_not_publish_a_partial_unit(self) {
+    # py-with: self.assertRaises(StaticTypeError)
+    make _ := compile_session("emit \"count=\" ++ 4", "bad.rpr", true)
+}
+
+craft CompileSessionTests__test_non_strict_mode_preserves_diagnostics_for_compatibility(self) {
+    make result := compile_session("emit \"count=\" ++ 4", "legacy.rpr", false)
+    make _ := self["assertTrue"](result["unit"]["diagnostics"])
+    make _ := self["assertEqual"](len(result["as_dict"]()["diagnostics"]), len(result["unit"]["diagnostics"]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,48 @@
+# Converted from Python: tests/test_renkei_sequence_bounds.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from copy import deepcopy
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class RenkeiSequenceBoundsTests(unittest.TestCase)
+craft RenkeiSequenceBoundsTests__setUp(self) {
+    # py-assign: self.schema = json.loads((ROOT / 'data/schemas/renkei.schema.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / "data/schemas/renkei.schema.json")["read_text"]("utf-8"))
+    # py-assign: self.catalogue = json.loads((ROOT / 'data/renkei-index.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"]((ROOT / "data/renkei-index.json")["read_text"]("utf-8"))
+    # py-assign: self.validator = Draft202012Validator(self.schema)
+    change _tmp_assign := Draft202012Validator(self["schema"])
+}
+
+craft RenkeiSequenceBoundsTests__test_existing_catalogue_obeys_compact_sequence_bounds(self) {
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](self["catalogue"])), [])
+}
+
+craft RenkeiSequenceBoundsTests__test_four_and_seven_steps_are_valid_boundaries(self) {
+    each steps in [4, 7] {
+        make candidate := deepcopy(self["catalogue"])
+        # py-assign: candidate['entries'][0]['sequence_steps'] = steps
+        vary _tmp_assign := steps
+        # py-with: self.subTest(steps=steps)
+        make _ := self["assertEqual"](list(self["validator"]["iter_errors"](candidate)), [])
+    }
+}
+
+craft RenkeiSequenceBoundsTests__test_sequences_outside_four_to_seven_steps_are_rejected(self) {
+    each steps in [3, 8, 0, (-1)] {
+        make candidate := deepcopy(self["catalogue"])
+        # py-assign: candidate['entries'][0]['sequence_steps'] = steps
+        vary _tmp_assign := steps
+        # py-with: self.subTest(steps=steps)
+        make errors := list(self["validator"]["iter_errors"](candidate))
+        make _ := self["assertTrue"](errors, text(steps) ++ " steps must violate the method contract")
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,62 @@
+# Converted from Python: tools/verify_unified_mora_theme.py
+# Target language: Reaper (.rpr)
+
+# Verify that native and web Mora adapters match the canonical theme contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft read(relative) {
+    make path := (ROOT / relative)
+    if (not path["is_file"]()) {
+        # py-stmt: raise SystemExit(f'missing theme adapter: {relative}')
+    }
+    yield path["read_text"]("utf-8")
+}
+
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise SystemExit(f'DAK theme mismatch: {message}')
+    }
+}
+
+craft main() {
+    make theme := json["loads"](read("mora/theme.json"))
+    make _ := require((theme["get"]("schema") == "mora.theme.v1"), "unsupported canonical theme schema")
+    make palette := theme["palettes"][theme["defaultPalette"]]
+    make css := read("mobile/anthem.tokens.css")
+    make css_tokens := {"--anthem-chassis": palette["page"], "--anthem-screen": palette["page"], "--anthem-panel": palette["surface"], "--anthem-panel-raised": palette["elevated"], "--anthem-text": palette["text"], "--anthem-secondary": palette["secondary"], "--anthem-muted": palette["muted"], "--anthem-brand": palette["brand"], "--anthem-brand-strong": palette["brandHover"], "--anthem-on-brand": palette["onBrand"], "--anthem-border": palette["border"], "--anthem-focus": palette["focus"], "--anthem-danger": palette["danger"], "--anthem-success": palette["success"]}
+    each _item in css_tokens["items"]() {
+        make _ := require((re["search"](text(re["escape"](name)) ++ ":\\s*" ++ text(re["escape"](value)) ++ ";", css, re["IGNORECASE"]) != nothing), "mobile token " ++ text(name) ++ " must be " ++ text(value))
+    }
+    make kotlin := read("mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/MainActivity.kt")
+    make android_tokens := {"Graphite": palette["page"], "Panel": palette["surface"], "Signal": palette["brand"], "Amber": palette["brandHover"], "Muted": palette["muted"]}
+    each _item in android_tokens["items"]() {
+        vary expected := "private val " ++ text(name) ++ " = Color(0xFF" ++ text(value["lstrip"]("#")["upper"]()) ++ ")"
+        make _ := require((expected in kotlin), "Android token " ++ text(name) ++ " must match " ++ text(value))
+    }
+    make desktop := read("desktop-native/src/desktop_palette.c")
+    make match_py := re["search"]("kDefaultPalette\\s*=\\s*\\{(.*?)\\};", desktop, re["DOTALL"])
+    make _ := require((match_py != nothing), "native desktop default palette initializer missing")
+    make desktop_values := "[value.upper() for value in re.findall('\"(#[0-9A-Fa-f]{6})\"', match.group(1))]"
+    make expected_desktop := [palette["page"], palette["surface"], palette["elevated"], palette["text"], palette["muted"], palette["border"], palette["brand"], palette["brandHover"], palette["onBrand"], palette["danger"], palette["selection"]]
+    make _ := require((desktop_values == "[value.upper() for value in expected_desktop]"), "native desktop palette differs from mora/theme.json")
+    make kernel := read("kernel/graphics/mora_kernel_shell.c")
+    make kernel_tokens := {"COLOR_CANVAS": palette["page"], "COLOR_PAPER": palette["surface"], "COLOR_LINEN": palette["elevated"], "COLOR_SAND": palette["border"], "COLOR_CLAY": palette["brand"], "COLOR_CHAMPAGNE": palette["brandHover"], "COLOR_INK": palette["text"], "COLOR_MUTED": palette["muted"], "COLOR_BURGUNDY": palette["selection"]}
+    each _item in kernel_tokens["items"]() {
+        vary expected := "#define " ++ text(name)
+        make line := next("(line for line in kernel.splitlines() if line.startswith(expected))", "")
+        make _ := require((value["lstrip"]("#")["lower"]() in line["lower"]()), "kernel token " ++ text(name) ++ " must match " ++ text(value))
+    }
+    make desktop_css := read("desktop-native/src/desktop_window.cpp")
+    make _ := require(("#FFD700" in desktop_css), "desktop Mora accent must use canonical brand yellow")
+    make _ := require((not ("#FFE600" in desktop_css)), "legacy non-canonical desktop yellow remains")
+    emit "DAK Mora palette matches across canonical JSON, web, Android, Qt and kernel shell."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

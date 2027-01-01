@@ -1,0 +1,59 @@
+# Duck Runtime Capability Completion policy v1.
+# Reaper owns the OS policy decision. Native builders own bounded compilation
+# and ABI checks. This policy never authorizes arbitrary generated kernel code.
+
+export craft activation_policy(origin_layer, risk, requires_reboot, requested_permissions) {
+    when requires_reboot {
+        yield ["deny", "reboot-required", "keep-existing-capability"]
+    }
+    when size(requested_permissions) > 0 {
+        yield ["deny", "privileged-permission-needs-explicit-approval"]
+    }
+    when risk != "low" {
+        yield ["deny", "risk-review-required"]
+    }
+    when origin_layer == "kernel" or origin_layer == "driver" {
+        yield ["stage-only", "signed-module-owner-review-and-recovery-required"]
+    }
+    when origin_layer == "service" or origin_layer == "shell" or
+         origin_layer == "application" or origin_layer == "game" or
+         origin_layer == "sdk" {
+        yield ["allow", "bounded-user-space-extension"]
+    }
+    yield ["deny", "unknown-origin-layer"]
+}
+
+export craft capability_completion_steps() {
+    yield [
+        "request-captured",
+        "installed-capability-inspected",
+        "missing-behavior-specified",
+        "reviewed-source-generated",
+        "isolated-build-staged",
+        "artifact-verified",
+        "authority-and-ABI-rechecked",
+        "extension-activated",
+        "original-action-resumed",
+        "result-persisted"
+    ]
+}
+
+export craft headphones_first_slice() {
+    yield [
+        "duck.rcc.headphones.advanced",
+        "mora-user-space-extension",
+        "abi-v1",
+        "six-user-preference-controls",
+        "no-device-write-without-audio-provider",
+        "no-kernel-or-driver-live-patching"
+    ]
+}
+
+export craft failed_activation_policy() {
+    yield [
+        "keep-old-module-active",
+        "remove-or-retain-staged-artifact-for-diagnostics",
+        "restore-pre-activation-ui-state",
+        "show-actionable-error"
+    ]
+}

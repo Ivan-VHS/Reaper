@@ -1,0 +1,167 @@
+import "brief.rpr" as brief
+import "director.rpr" as director
+import "model_router.rpr" as router
+import "audio_plan.rpr" as audio
+import "../src/dind_main.rpr" as dind
+import "../src/dind_video_registry.rpr" as video_registry
+import "../src/dind_host_contract.rpr" as host_contract
+import "../src/dind_video_pipeline.rpr" as video_pipeline
+import "../src/dind_host_ffi.rpr" as native_host
+
+export craft host_mode(mode) {
+    when mode == "text-to-video" or mode == "script-to-video" { yield "text_to_video" }
+    when mode == "image-to-video" or mode == "reference-guided" { yield "image_to_video" }
+    when mode == "video-to-video" { yield "video_to_video" }
+    when mode == "frame-animation" { yield "frame_animation" }
+    when mode == "keyframe-animation" { yield "keyframe_animation" }
+    yield ""
+}
+
+export craft host_style(profile) {
+    when profile == "anime" { yield "anime_cinematic" }
+    when profile == "narrative-film" { yield "live_action_cinema" }
+    when profile == "documentary" or profile == "tutorial" { yield "documentary" }
+    when profile == "commercial" { yield "commercial" }
+    when profile == "music-video" { yield "music_video" }
+    when profile == "game-trailer" { yield "game_cinematic" }
+    when profile == "motion-design" { yield "motion_graphics" }
+    when profile == "animation" { yield "stylized_3d" }
+    yield "auto"
+}
+
+export craft host_audio_mode(mode) {
+    when mode == "none" { yield "none" }
+    when mode == "voiceover" { yield "dialogue" }
+    when mode == "music" { yield "music" }
+    when mode == "full" { yield "full" }
+    yield ""
+}
+
+export craft host_shot_record(shot) {
+    yield {
+        "shot_id": shot[0],
+        "synopsis": shot[1],
+        "start_frame": shot[2],
+        "end_frame": shot[3],
+        "prompt": shot[4],
+        "negative_prompt": shot[5],
+        "style_id": shot[6],
+        "continuity_id": shot[7],
+        "camera_prompt": shot[8],
+        "motion_prompt": shot[9],
+        "seed": shot[10],
+        "references": shot[11]
+    }
+}
+
+export craft host_video_request(video_brief, shots, model, audio_plan, request_id, output_path, output_format) {
+    when not brief.video_brief_valid(video_brief) or kind(shots) != "list" {
+        yield ["error", "DIND-HOST-0101", "Video brief or shot list is invalid.", []]
+    }
+    when len(shots) > 0 and not director.shot_plan_valid(video_brief, shots) {
+        yield ["error", "DIND-HOST-0108", "A supplied shot plan is invalid or out of range.", []]
+    }
+    when not router.model_descriptor_valid(model) or not router.model_compatible(model, video_brief) {
+        yield ["error", "DIND-HOST-0102", "A qualified model descriptor compatible with this mode and delivery profile is required.", []]
+    }
+    when not audio.audio_plan_valid(video_brief, audio_plan) {
+        yield ["error", "DIND-HOST-0103", "Audio and subtitle plan is invalid.", []]
+    }
+    when kind(request_id) != "text" or size(trim(request_id)) == 0 or kind(output_path) != "text" or size(trim(output_path)) == 0 {
+        yield ["error", "DIND-HOST-0104", "Request id and project-relative output path are required.", []]
+    }
+    when output_format != "mp4" and output_format != "mov" and output_format != "webm" {
+        yield ["error", "DIND-HOST-0105", "Unsupported host output container.", [output_format]]
+    }
+    make mode := host_mode(video_brief[5])
+    when size(mode) == 0 { yield ["error", "DIND-HOST-0106", "The host video registry does not support this input mode.", [video_brief[5]]] }
+    make audio_mode := host_audio_mode(video_brief[13])
+    when size(audio_mode) == 0 { yield ["error", "DIND-HOST-0107", "The host video registry does not support this audio mode.", [video_brief[13]]] }
+    make shot_records := shots :: map(host_shot_record)
+    vary camera_prompt := "Camera direction follows the creative prompt."
+    vary motion_prompt := "Motion direction follows the creative prompt."
+    when len(shots) > 0 {
+        make first_shot := shots[0]
+        change camera_prompt := first_shot[8]
+        change motion_prompt := first_shot[9]
+    }
+    make request := {
+        "schema": "dind.video_request.v1",
+        "project_id": video_brief[1],
+        "request_id": request_id,
+        "prompt": video_brief[2],
+        "negative_prompt": video_brief[3],
+        "mode": mode,
+        "style_id": host_style(video_brief[4]),
+        "provider_id": model[1],
+        "model_id": model[0],
+        "width": video_brief[9],
+        "height": video_brief[10],
+        "fps": video_brief[7] / video_brief[8],
+        "fps_num": video_brief[7],
+        "fps_den": video_brief[8],
+        "duration_frames": video_brief[6],
+        "seed": video_brief[14],
+        "auto_storyboard": len(shots) == 0 and (mode == "text_to_video"),
+        "shot_plan": shot_records,
+        "references": video_brief[15],
+        "camera_prompt": camera_prompt,
+        "lens_profile": "auto",
+        "lighting_prompt": "",
+        "motion_prompt": motion_prompt,
+        "color_prompt": "",
+        "mood": "",
+        "audio_mode": audio_mode,
+        "consistency_check": true,
+        "repair_flicker": video_brief[12] == "cinema" or video_brief[12] == "master",
+        "upscale": false,
+        "captions": audio_plan[4],
+        "output_format": output_format,
+        "output_path": output_path,
+        "max_retries": 2
+    }
+    make validation := video_registry.validate_request(request)
+    when not validation[0] { yield ["error", validation[1], validation[2], []] }
+    yield ["ok", request]
+}
+
+export craft host_generation_plan(video_brief, shots, model, audio_plan, request_id, output_path, output_format) {
+    make request_result := host_video_request(video_brief, shots, model, audio_plan, request_id, output_path, output_format)
+    when request_result[0] != "ok" { yield request_result }
+    make compiled := dind.compile_prompt_to_video(request_result[1])
+    when not compiled[0] { yield ["error", compiled[1], compiled[2], []] }
+    yield ["ok", compiled[2]]
+}
+
+export craft host_job_manifest(video_brief, shots, model, audio_plan, request_id, output_path, output_format) {
+    make plan_result := host_generation_plan(video_brief, shots, model, audio_plan, request_id, output_path, output_format)
+    when plan_result[0] != "ok" { yield plan_result }
+    make manifest := dind.make_dispatch_manifest(plan_result[1])
+    yield ["ok", manifest]
+}
+
+export craft host_open_native_bridge(library_path) {
+    yield native_host.open_host_bridge(library_path)
+}
+
+export craft host_submit_generation_manifest(bridge, manifest_json) {
+    yield native_host.submit_serialized_manifest(bridge, manifest_json)
+}
+
+export craft host_poll_generation_plan(bridge, plan_id) {
+    yield native_host.poll_plan(bridge, plan_id)
+}
+
+export craft host_close_native_bridge(bridge) {
+    yield native_host.close_host_bridge(bridge)
+}
+
+export craft host_dispatch_state() {
+    make health := dind.health_contract()
+    yield [
+        "host-adapter-required",
+        host_contract.host_contract()["schema"],
+        health["provider_calls"],
+        "The Reaper planner builds a dependency-ordered manifest; a permissioned host serializes it, calls the optional FFI bridge and validates completion evidence."
+    ]
+}

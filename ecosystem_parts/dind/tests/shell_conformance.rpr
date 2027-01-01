@@ -1,0 +1,21 @@
+# DIND shell and capability boundary conformance.
+import "../src/dind/application_shell.rpr" as shell
+
+make manifest := shell["dind_application_manifest"]()
+assert(manifest[1] == "dind", "application identity must remain DIND")
+assert(manifest[3] == "0.1.0", "application version must be stable")
+assert(manifest[6] == 15, "studio workspace catalog must include all 15 workspaces")
+assert(shell["dind_workspace_exists"]("genga"), "key-animation workspace must exist")
+assert(shell["dind_workspace_exists"]("douga"), "in-between workspace must exist")
+assert(not shell["dind_workspace_exists"]("unknown"), "unknown workspace must be rejected")
+
+assert(shell["dind_action_decision"]("timeline", "inspect", true, false, false, false) == "allow-read-only", "read-only inspection may be admitted")
+assert(shell["dind_action_decision"]("timeline", "edit", true, false, false, false) == "deny-write-capability", "editing without host write capability must be denied")
+assert(shell["dind_action_decision"]("timeline", "edit", true, true, false, false) == "deny-confirmation-required", "editing requires explicit confirmation")
+assert(shell["dind_action_decision"]("render", "export", true, true, false, true) == "deny-render-backend-required", "export without a qualified backend must be denied")
+assert(shell["dind_action_decision"]("render", "export", true, true, true, true) == "host-render-admission-required", "export with evidence must still be delegated to a host adapter")
+assert(shell["dind_action_decision"]("root", "execute-shell", true, true, true, true) == "deny-unknown-action", "unknown actions must be denied")
+
+make theme := shell["dind_theme"]()
+assert(theme[1] == "#050505" and theme[2] == "#FFFFFF" and theme[3] == "#FFD700", "DIND theme contract must be black, white and signal yellow")
+emit "DIND_SHELL_CONFORMANCE:PASS"

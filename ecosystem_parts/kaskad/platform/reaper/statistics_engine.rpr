@@ -1,0 +1,118 @@
+# Kaskad Statistics Engine v1
+# Descriptive statistics and ordinary least-squares fit over finite rank-one arrays.
+# Floating-point statistics are approximate and carry no inferred distribution assumptions.
+import "typed_array_engine.rpr"
+
+export craft kaskad_stats_validate_vector(values) {
+    kaskad_array_validate(values)
+    assert(kaskad_array_rank(values) == 1, "KAS-STAT-E001: statistics input must be rank one")
+    assert(values[1] == "i64" or values[1] == "f64" or values[1] == "exact", "KAS-STAT-E002: statistics input must be numeric")
+    each value in values[3] {
+        assert(is_finite(value), "KAS-STAT-E003: statistics input contains a non-finite value")
+    }
+    yield size(values[3])
+}
+
+export craft kaskad_stats_moments(values) {
+    make count := kaskad_stats_validate_vector(values)
+    assert(count > 0, "KAS-STAT-E004: moments require at least one observation")
+    vary mean := 0
+    vary sum_squared_deviation := 0
+    vary minimum := values[3][0]
+    vary maximum := values[3][0]
+    each index in range(0, count) {
+        make value := values[3][index]
+        make delta := value - mean
+        change mean := mean + delta / (index + 1)
+        make delta_after := value - mean
+        change sum_squared_deviation := sum_squared_deviation + delta * delta_after
+        when value < minimum { change minimum := value }
+        when value > maximum { change maximum := value }
+    }
+    yield [count, mean, sum_squared_deviation, minimum, maximum]
+}
+
+export craft kaskad_stats_mean(values) {
+    make moments := kaskad_stats_moments(values)
+    yield moments[1]
+}
+
+export craft kaskad_stats_population_variance(values) {
+    make moments := kaskad_stats_moments(values)
+    yield moments[2] / moments[0]
+}
+
+export craft kaskad_stats_sample_variance(values) {
+    make moments := kaskad_stats_moments(values)
+    assert(moments[0] >= 2, "KAS-STAT-E005: sample variance requires at least two observations")
+    yield moments[2] / (moments[0] - 1)
+}
+
+export craft kaskad_stats_covariance(left, right, sample) {
+    make left_count := kaskad_stats_validate_vector(left)
+    make right_count := kaskad_stats_validate_vector(right)
+    assert(left_count == right_count, "KAS-STAT-E006: paired vectors must have equal lengths")
+    assert(left[1] == right[1], "KAS-STAT-E007: paired vector dtypes must match")
+    assert(kind(sample) == "boolean", "KAS-STAT-E008: sample selector must be boolean")
+    when sample { assert(left_count >= 2, "KAS-STAT-E009: sample covariance requires at least two observations") }
+    assert(left_count > 0, "KAS-STAT-E010: covariance requires at least one observation")
+    vary mean_left := 0
+    vary mean_right := 0
+    vary co_moment := 0
+    each index in range(0, left_count) {
+        make delta_left := left[3][index] - mean_left
+        make delta_right := right[3][index] - mean_right
+        change mean_left := mean_left + delta_left / (index + 1)
+        change mean_right := mean_right + delta_right / (index + 1)
+        change co_moment := co_moment + delta_left * (right[3][index] - mean_right)
+    }
+    when sample { yield co_moment / (left_count - 1) }
+    yield co_moment / left_count
+}
+
+export craft kaskad_stats_linear_regression(x_values, y_values) {
+    make count := kaskad_stats_validate_vector(x_values)
+    make y_count := kaskad_stats_validate_vector(y_values)
+    assert(count == y_count, "KAS-STAT-E006: regression vectors must have equal lengths")
+    assert(x_values[1] == y_values[1], "KAS-STAT-E007: regression vector dtypes must match")
+    assert(count >= 2, "KAS-STAT-E011: linear regression requires at least two observations")
+    make x_moments := kaskad_stats_moments(x_values)
+    make y_moments := kaskad_stats_moments(y_values)
+    make mean_x := x_moments[1]
+    make mean_y := y_moments[1]
+    make sum_xx := x_moments[2]
+    make sum_yy := y_moments[2]
+    assert(sum_xx > 0, "KAS-STAT-E012: regression predictor has zero variance")
+    vary sum_xy := 0
+    each index in range(0, count) {
+        change sum_xy := sum_xy + (x_values[3][index] - mean_x) * (y_values[3][index] - mean_y)
+    }
+    make slope := sum_xy / sum_xx
+    make intercept := mean_y - slope * mean_x
+    vary residual_sum_squares := 0
+    each index in range(0, count) {
+        make residual := y_values[3][index] - (intercept + slope * x_values[3][index])
+        change residual_sum_squares := residual_sum_squares + residual * residual
+    }
+    vary r_squared := 1
+    when sum_yy > 0 {
+        change r_squared := 1 - residual_sum_squares / sum_yy
+    }
+    when sum_yy == 0 {
+        when residual_sum_squares > 0 { change r_squared := 0 }
+    }
+    vary residual_variance := nothing
+    when count > 2 {
+        change residual_variance := residual_sum_squares / (count - 2)
+    }
+    yield [slope, intercept, r_squared, residual_sum_squares, residual_variance]
+}
+
+export craft kaskad_stats_summary(values) {
+    make moments := kaskad_stats_moments(values)
+    make sample_variance := nothing
+    when moments[0] > 1 {
+        change sample_variance := moments[2] / (moments[0] - 1)
+    }
+    yield [moments[0], moments[1], moments[2] / moments[0], sample_variance, moments[3], moments[4]]
+}

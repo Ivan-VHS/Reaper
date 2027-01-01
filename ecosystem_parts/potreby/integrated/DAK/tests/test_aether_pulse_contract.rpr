@@ -1,0 +1,63 @@
+# Converted from Python: integrated/DAK/tests/test_aether_pulse_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := ((ROOT / "schemas") / "aether-pulse.profile.v1.schema.json")
+make PROFILE_PATH := ((ROOT / "contracts") / "aether-pulse.profile.v1.json")
+# class AetherPulseProfileContractTests(unittest.TestCase)
+# @classmethod
+craft AetherPulseProfileContractTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    # py-assign: cls.profile = json.loads(PROFILE_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](PROFILE_PATH["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](cls["schema"])
+    # py-assign: cls.validator = Draft202012Validator(cls.schema)
+    change _tmp_assign := Draft202012Validator(cls["schema"])
+}
+
+craft AetherPulseProfileContractTests__test_default_profile_is_disabled_and_local_only(self) {
+    make _ := self["validator"]["validate"](self["profile"])
+    make _ := self["assertFalse"](self["profile"]["enabled"])
+    make _ := self["assertFalse"](self["profile"]["sync"]["enabled"])
+    make _ := self["assertEqual"](self["profile"]["policy"]["default_mode"], "observe_only")
+    make _ := self["assertEqual"](self["profile"]["retention"]["default_persistence"], "memory_only")
+    make _ := self["assertFalse"](self["profile"]["release"]["artifacts_verified"])
+    make _ := self["assertEqual"](self["profile"]["release"]["state"], "architecture-only")
+}
+
+craft AetherPulseProfileContractTests__test_sampling_below_one_second_is_rejected(self) {
+    make invalid := copy["deepcopy"](self["profile"])
+    # py-assign: invalid['sample_interval_ms'] = 999
+    vary _tmp_assign := 999
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft AetherPulseProfileContractTests__test_excluded_signal_set_is_fixed(self) {
+    make invalid := copy["deepcopy"](self["profile"])
+    make _ := invalid["collection"]["excluded_signals"]["remove"]("wifi_csi")
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft AetherPulseProfileContractTests__test_kernel_and_global_policy_effects_are_prohibited(self) {
+    make _ := self["assertIn"]("kernel_driver_installation", self["profile"]["policy"]["prohibited_actions"])
+    make _ := self["assertIn"]("global_scheduler_policy", self["profile"]["policy"]["prohibited_actions"])
+    make _ := self["assertEqual"](self["profile"]["policy"]["automatic_scope"], "aether_pulse_owned_worker_threads_only")
+}
+
+craft AetherPulseProfileContractTests__test_sync_requires_dual_consent_and_forbids_0rtt_mutations(self) {
+    make _ := self["assertTrue"](self["profile"]["sync"]["bilateral_consent"])
+    make _ := self["assertTrue"](self["profile"]["sync"]["authenticated_peer_required"])
+    make _ := self["assertFalse"](self["profile"]["sync"]["state_changing_0rtt"])
+    make _ := self["assertEqual"](self["profile"]["sync"]["protocol"], "dak.rmsp.sync.v1")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,59 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tests/test_sensor_snapshot.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import sys
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]))
+# py-import: from tools.sensor_snapshot import collect_snapshot
+# class SensorSnapshotTests(unittest.TestCase)
+craft SensorSnapshotTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.sys = self.root / 'sys'
+    change _tmp_assign := (self["root"] / "sys")
+    # py-assign: self.proc = self.root / 'proc'
+    change _tmp_assign := (self["root"] / "proc")
+    make _ := self["proc"]["mkdir"]()
+    make _ := (self["proc"] / "cpuinfo")["write_text"]("model name : Example CPU\n", "utf-8")
+}
+
+craft SensorSnapshotTests__test_collects_only_present_sources_with_provenance(self) {
+    make cpu := (self["sys"] / "devices/system/cpu/cpu0/cpufreq")
+    make _ := cpu["mkdir"](true)
+    make _ := (cpu / "scaling_cur_freq")["write_text"]("3200000", "ascii")
+    make _ := (cpu / "scaling_governor")["write_text"]("performance", "ascii")
+    make zone := (self["sys"] / "class/thermal/thermal_zone0")
+    make _ := zone["mkdir"](true)
+    make _ := (zone / "temp")["write_text"]("47500", "ascii")
+    make _ := (zone / "type")["write_text"]("package", "ascii")
+    make report := collect_snapshot(self["sys"], self["proc"], "Linux")
+    make _ := self["assertEqual"](report["status"], "available")
+    make metrics := "{item['name']: item for item in report['metrics']}"
+    make _ := self["assertEqual"](metrics["cpu0.frequency"]["value"], 3200.0)
+    make _ := self["assertEqual"](metrics["thermal.package"]["value"], 47.5)
+    make _ := self["assertEqual"](metrics["cpu0.governor"]["value"], "performance")
+    make _ := self["assertEqual"](metrics["thermal.package"]["quality"], "observed")
+}
+
+craft SensorSnapshotTests__test_missing_sensors_are_not_fabricated(self) {
+    make report := collect_snapshot(self["sys"], self["proc"], "Linux")
+    make _ := self["assertEqual"](report["status"], "available")
+    make _ := self["assertFalse"](any("(item['name'].startswith('thermal.') for item in report['metrics'])"))
+    make _ := self["assertIn"]("No readable thermal zones were exposed.", report["notes"])
+}
+
+craft SensorSnapshotTests__test_non_linux_adapter_reports_unsupported(self) {
+    make report := collect_snapshot(self["sys"], self["proc"], "Windows")
+    make _ := self["assertEqual"](report["status"], "unsupported")
+    make _ := self["assertEqual"](report["metrics"], [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

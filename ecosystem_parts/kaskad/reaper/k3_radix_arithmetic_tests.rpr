@@ -1,0 +1,85 @@
+# Kaskad K3 exact radix arithmetic — Reaper conformance fixtures.
+import "k3_radix_arithmetic.rpr" as k3
+
+assert(k3["k3_parse"]("0") == 0 and k3["k3_format"](0) == "0",
+    "canonical zero")
+assert(k3["k3_parse"]("1k") == 1000 and
+       k3["k3_format"](1000) == "1k",
+    "terminal separator is one implicit zero group")
+assert(k3["k3_parse"]("12k0k") == 12000000 and
+       k3["k3_format"](12000000) == "12k0k",
+    "multiple zero groups round trip canonically")
+assert(k3["k3_parse"]("-1k") == -1000 and
+       k3["k3_format"](-1000) == "-1k",
+    "negative canonical values")
+assert(k3["k3_add"]("999", "1") == "1k",
+    "addition normalizes a carry")
+assert(k3["k3_subtract"]("1k", "1") == "999",
+    "subtraction borrows across radix boundary")
+assert(k3["k3_multiply"]("12", "3") == "36",
+    "multiplication uses exact integer values")
+assert(k3["k3_compare"]("-1", "0") == -1 and
+       k3["k3_compare"]("1", "1") == 0 and
+       k3["k3_compare"]("2", "1") == 1,
+    "numeric comparison")
+assert(k3["k3_divmod_radix"](-1) == [-1, 999],
+    "negative radix division is Euclidean")
+assert(k3["k3_low_groups"](1002003, 5) == [3, 2, 0, 1, 0],
+    "least-significant groups are zero padded")
+assert(k3["k3_shift_coefficients"]([4, 5], 2) == [0, 0, 4, 5],
+    "coefficient shift prepends zeroes")
+assert(k3["k3_evaluate_coefficients"]([4, 5, 6]) == 6005004,
+    "coefficients use least-significant-first order")
+assert(k3["k3_normalize"]([1000, 0, 0]) == "1k",
+    "signed coefficient vector normalizes to canonical word")
+
+make zero_valuation := k3["k3_valuation_1000"](0)
+assert(zero_valuation["kind"] == "infinity",
+    "zero has infinite divisibility depth")
+make valuation := k3["k3_valuation_1000"](-1000000)
+assert(valuation["kind"] == "finite" and valuation["value"] == 2,
+    "valuation counts exact factors of 1000")
+assert(k3["k3_residue"](-1, 1) == 999,
+    "residue is Euclidean for negative input")
+assert(k3["k3_congruent"](1001, 1, 1),
+    "congruence compares residues modulo 1000")
+make zero_distance := k3["k3_distance_1000"](5, 5)
+assert(zero_distance["numerator"] == 0 and
+       zero_distance["denominator"] == 1,
+    "equal values have zero rational distance")
+make unit_distance := k3["k3_distance_1000"](1000, 0)
+assert(unit_distance["numerator"] == 1 and
+       unit_distance["denominator"] == 1000,
+    "distance is exact reciprocal radix power")
+
+assert(k3["k3_is_unit_mod_radix"](7) and
+       not k3["k3_is_unit_mod_radix"](10),
+    "invertibility modulo every radix power is based on gcd(value, 1000)")
+each value in [7, 13, 999, -7, 1001] {
+    make inverse := k3["k3_modular_inverse_radix_power"](value, 3)
+    assert(remainder(value * inverse, 1000000000) == 1,
+        "modular inverse identity")
+}
+assert(is_err(try_call(k3["k3_modular_inverse_radix_power"], 10, 3)),
+    "non-unit is rejected")
+assert(is_err(try_call(k3["k3_modular_inverse_radix_power"], 7, 0)),
+    "zero inverse depth is rejected")
+assert(is_err(try_call(k3["k3_parse"], "-0")),
+    "negative zero is not canonical")
+assert(is_err(try_call(k3["k3_parse"], "01")),
+    "leading zeroes are rejected")
+assert(is_err(try_call(k3["k3_parse"], "1k0")),
+    "explicit zero low group requires terminal separator")
+
+vary oversized_coefficients := []
+vary oversized_index := 0
+loop while oversized_index <= k3["K3_MAX_DEPTH"] {
+    change oversized_coefficients := push(oversized_coefficients, 0)
+    change oversized_index := oversized_index + 1
+}
+assert(is_err(try_call(k3["k3_evaluate_coefficients"], oversized_coefficients)),
+    "coefficient evaluation rejects work beyond the declared depth")
+assert(is_err(try_call(k3["k3_shift_coefficients"], [1], k3["K3_MAX_DEPTH"])),
+    "coefficient shifting cannot allocate beyond the declared depth")
+
+emit "KASKAD_REAPER_K3_ARITHMETIC_V1:PASS"

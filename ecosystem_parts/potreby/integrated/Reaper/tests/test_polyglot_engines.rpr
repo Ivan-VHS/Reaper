@@ -1,0 +1,250 @@
+# Converted from Python: integrated/Reaper/tests/test_polyglot_engines.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import time
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.polyglot_engines import DapSession, EngineError, LspSession, TaskEngine, parse_diagnostics, resolve_debug_launch, resolve_protocol_command, workspace_dependencies, workspace_health
+make FAKE_LSP_SERVER := "\nimport json\nimport sys\n\nwhile True:\n    headers = {}\n    while True:\n        line = sys.stdin.buffer.readline()\n        if not line:\n            sys.exit(0)\n        if line in (b\"\\r\\n\", b\"\\n\"):\n            break\n        key, value = line.decode(\"ascii\").split(\":\", 1)\n        headers[key.strip().lower()] = value.strip()\n    length = int(headers[\"content-length\"])\n    message = json.loads(sys.stdin.buffer.read(length).decode(\"utf-8\"))\n    if \"id\" not in message:\n        if message.get(\"method\") == \"textDocument/didOpen\":\n            uri = message.get(\"params\", {}).get(\"textDocument\", {}).get(\"uri\", \"\")\n            notification = {\n                \"jsonrpc\": \"2.0\",\n                \"method\": \"textDocument/publishDiagnostics\",\n                \"params\": {\n                    \"uri\": uri,\n                    \"diagnostics\": [{\n                        \"range\": {\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": 0, \"character\": 5}},\n                        \"severity\": 2,\n                        \"code\": \"FAKE001\",\n                        \"message\": \"fake language-server diagnostic\",\n                    }],\n                },\n            }\n            payload = json.dumps(notification).encode(\"utf-8\")\n            sys.stdout.buffer.write(f\"Content-Length: {len(payload)}\\r\\n\\r\\n\".encode(\"ascii\") + payload)\n            sys.stdout.buffer.flush()\n        continue\n    method = message.get(\"method\")\n    result = {\n        \"initialize\": {\"capabilities\": {\"completionProvider\": True, \"hoverProvider\": True}},\n        \"textDocument/completion\": [{\"label\": \"polyglotCompletion\", \"kind\": 3}],\n        \"textDocument/hover\": {\"contents\": {\"kind\": \"plaintext\", \"value\": \"fake hover\"}},\n        \"textDocument/definition\": [],\n        \"textDocument/references\": [],\n        \"textDocument/documentSymbol\": [{\"name\": \"main\", \"kind\": 12, \"range\": {\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": 0, \"character\": 10}}, \"selectionRange\": {\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": 0, \"character\": 4}}}],\n        \"workspace/symbol\": [{\"name\": \"main\", \"kind\": 12, \"location\": {\"uri\": \"file:///main.py\", \"range\": {\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": 0, \"character\": 4}}}}],\n        \"textDocument/codeAction\": [{\"title\": \"Apply safe fix\", \"kind\": \"quickfix\", \"edit\": {}}],\n        \"textDocument/rename\": {\"changes\": {\"file:///main.py\": [{\"range\": {\"start\": {\"line\": 0, \"character\": 0}, \"end\": {\"line\": 0, \"character\": 5}}, \"newText\": \"renamed\"}]}},\n        \"textDocument/semanticTokens/full\": {\"data\": [0, 0, 5, 1, 0]},\n        \"shutdown\": None,\n    }.get(method, {})\n    payload = json.dumps({\"jsonrpc\": \"2.0\", \"id\": message[\"id\"], \"result\": result}).encode(\"utf-8\")\n    sys.stdout.buffer.write(f\"Content-Length: {len(payload)}\\r\\n\\r\\n\".encode(\"ascii\") + payload)\n    sys.stdout.buffer.flush()\n"
+make FAKE_DAP_SERVER := "\nimport json\nimport sys\n\nnext_seq = 1\nwhile True:\n    headers = {}\n    while True:\n        line = sys.stdin.buffer.readline()\n        if not line:\n            sys.exit(0)\n        if line in (b\"\\r\\n\", b\"\\n\"):\n            break\n        key, value = line.decode(\"ascii\").split(\":\", 1)\n        headers[key.strip().lower()] = value.strip()\n    length = int(headers[\"content-length\"])\n    message = json.loads(sys.stdin.buffer.read(length).decode(\"utf-8\"))\n    if message.get(\"type\") != \"request\":\n        continue\n    command = message.get(\"command\")\n    body = {\n        \"initialize\": {\"supportsTerminateRequest\": True, \"supportsConfigurationDoneRequest\": True},\n        \"launch\": {},\n        \"configurationDone\": {},\n        \"threads\": {\"threads\": [{\"id\": 1, \"name\": \"main\"}]},\n        \"stackTrace\": {\"stackFrames\": [{\"id\": 100, \"name\": \"main\", \"line\": 3, \"column\": 1}], \"totalFrames\": 1},\n        \"scopes\": {\"scopes\": [{\"name\": \"Locals\", \"variablesReference\": 200}]},\n        \"variables\": {\"variables\": [{\"name\": \"answer\", \"value\": \"42\", \"variablesReference\": 0}]},\n        \"continue\": {\"allThreadsContinued\": True},\n        \"next\": {},\n        \"stepIn\": {},\n        \"stepOut\": {},\n        \"pause\": {},\n        \"terminate\": {},\n        \"disconnect\": {},\n    }.get(command, {})\n    response = {\n        \"seq\": next_seq,\n        \"type\": \"response\",\n        \"request_seq\": message[\"seq\"],\n        \"command\": command,\n        \"success\": True,\n        \"body\": body,\n    }\n    next_seq += 1\n    payload = json.dumps(response).encode(\"utf-8\")\n    sys.stdout.buffer.write(f\"Content-Length: {len(payload)}\\r\\n\\r\\n\".encode(\"ascii\") + payload)\n    sys.stdout.buffer.flush()\n"
+# class ProtocolCommandTests(unittest.TestCase)
+craft ProtocolCommandTests__test_debug_launch_expands_workspace_and_program_paths(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := ((root / "src") / "main.rpr")
+    make _ := source["parent"]["mkdir"]()
+    make _ := source["write_text"]("emit 1\\n", "utf-8")
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "vhs.polyglot-workspace.v1", "debugLaunch": {"Reaper": {"program": "{file}", "cwd": "{workspace}", "args": ["--workspace", "{workspace}"], "stopOnEntry": true}}}), "utf-8")
+    make config := resolve_debug_launch(root, "Reaper", source)
+    make _ := self["assertEqual"](config["program"], str(source["resolve"]()))
+    make _ := self["assertEqual"](config["cwd"], str(root["resolve"]()))
+    make _ := self["assertEqual"](config["args"][1], str(root["resolve"]()))
+}
+
+craft ProtocolCommandTests__test_manifest_configured_lsp_and_dap_argv_are_resolved(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "vhs.polyglot-workspace.v1", "languageServers": {"Python": ["python-lsp", "--stdio"]}, "debugAdapters": {"Python": ["python-dap", "--port", "0"]}}), "utf-8")
+    make lookup := "lambda name: f'/tools/{name}' if name in {'python-lsp', 'python-dap'} else None"
+    make _ := self["assertEqual"](resolve_protocol_command(root, "Python", "lsp", lookup), ["/tools/python-lsp", "--stdio"])
+    make _ := self["assertEqual"](resolve_protocol_command(root, "Python", "dap", lookup), ["/tools/python-dap", "--port", "0"])
+}
+
+craft ProtocolCommandTests__test_protocol_command_rejects_shell_string_configuration(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "vhs.polyglot-workspace.v1", "languageServers": {"Python": "python-lsp --stdio"}}), "utf-8")
+    # py-with: self.assertRaises(EngineError)
+    make _ := resolve_protocol_command(root, "Python", "lsp", "lambda _name: '/tools/server'")
+}
+
+# class TaskEngineTests(unittest.TestCase)
+craft TaskEngineTests__test_native_python_lint_plan_is_an_argv_array(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "pyproject.toml")["write_text"]("[project]\nname = 'demo'\n", "utf-8")
+    make plan := TaskEngine["plan"](root, "lint", "lambda name: '/tools/ruff' if name == 'ruff' else None")
+    make _ := self["assertEqual"](plan, [["/tools/ruff", "check", str(root["resolve"]())]])
+}
+
+craft TaskEngineTests__test_custom_extended_task_uses_workspace_and_file_placeholders(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "main.rs")
+    make _ := source["write_text"]("fn main() {}\n", "utf-8")
+    make _ := (root / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "vhs.polyglot-workspace.v1", "commands": {"security": ["scanner", "--root", "{workspace}", "{file}"]}}), "utf-8")
+    make _ := self["assertEqual"](TaskEngine["plan"](root, "security", source), [["scanner", "--root", str(root["resolve"]()), str(source["resolve"]())]])
+}
+
+craft TaskEngineTests__test_unknown_extra_task_has_no_guessed_command(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := self["assertEqual"](TaskEngine["plan"](temp, "security"), [])
+}
+
+craft TaskEngineTests__test_clang_tidy_requires_and_targets_a_source_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "main.c")
+    make _ := source["write_text"]("int main(void) { return 0; }\\n", "utf-8")
+    make lookup := "lambda name: '/tools/clang-tidy' if name == 'clang-tidy' else None"
+    make plan := TaskEngine["plan"](root, "analyze", source, lookup)
+    make _ := self["assertEqual"](plan, [["/tools/clang-tidy", str(source["resolve"]())]])
+}
+
+craft TaskEngineTests__test_python_benchmark_builds_a_complete_argv_plan(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "bench.py")
+    make _ := source["write_text"]("value = sum(range(10))\\n", "utf-8")
+    make lookup := "lambda name: '/tools/pyperf' if name == 'pyperf' else None"
+    make plan := TaskEngine["plan"](root, "benchmark", source, lookup)
+    make _ := self["assertEqual"](plan[0][0], "/tools/pyperf")
+    make _ := self["assertIn"]("timeit", plan[0])
+    make _ := self["assertIn"]("runpy.run_path(" ++ text(str(source["resolve"]())) ++ ")", plan[0])
+}
+
+# class FleetPlanningTests(unittest.TestCase)
+craft FleetPlanningTests__test_plan_fleet_returns_native_argv_for_each_local_checkout(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := Path(temp)
+    each name in ["Reaper", "SAM"] {
+        make project := (workspace / name)
+        make _ := (project / ".git")["mkdir"](true)
+        make _ := (project / ".vhs-ide.json")["write_text"](json["dumps"]({"schema": "vhs.polyglot-workspace.v1", "commands": {"build": ["builder", "--root", "{workspace}"]}}), "utf-8")
+    }
+    # py-assign: planned, skipped = TaskEngine.plan_fleet(workspace, (('Reaper', 'Reaper'), ('SAM', 'SAM'), ('Kungen', 'Kungen')), 'build', lookup=lambda _name: None)
+    vary _tmp_assign := TaskEngine["plan_fleet"](workspace, [["Reaper", "Reaper"], ["SAM", "SAM"], ["Kungen", "Kungen"]], "build", "lambda _name: None")
+    make planned := _tmp_assign[0]
+    make skipped := _tmp_assign[1]
+    make _ := self["assertEqual"]("[entry[0] for entry in planned]", ["Reaper", "SAM"])
+    make _ := self["assertEqual"](planned[0][2][0][0], "builder")
+    make _ := self["assertEqual"](planned[0][2][0][(-1)], str((workspace / "Reaper")["resolve"]()))
+    make _ := self["assertEqual"](skipped, [["Kungen", "not cloned"]])
+}
+
+craft FleetPlanningTests__test_plan_fleet_rejects_checkout_symlinks_leaving_workspace(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make parent := Path(temp)
+    make workspace := (parent / "workspace")
+    make outside := (parent / "outside")
+    make _ := workspace["mkdir"]()
+    make _ := (outside / ".git")["mkdir"](true)
+    # py-try
+    make _ := (workspace / "Escape")["symlink_to"](outside, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation is unavailable on this host")
+    # py-assign: planned, skipped = TaskEngine.plan_fleet(workspace, (('Escape', 'Escape'),), 'build')
+    vary _tmp_assign := TaskEngine["plan_fleet"](workspace, [["Escape", "Escape"]], "build")
+    make planned := _tmp_assign[0]
+    make skipped := _tmp_assign[1]
+    make _ := self["assertEqual"](planned, [])
+    make _ := self["assertEqual"](skipped, [["Escape", "checkout path escapes selected workspace"]])
+}
+
+# class DiagnosticsTests(unittest.TestCase)
+craft DiagnosticsTests__test_normalizes_native_compiler_diagnostics(self) {
+    make output := "\n"["join"](["src/main.c:12:4: error: expected ';' before return", "src/lib.rs:9:2: warning[unused_variables]: unused variable"])
+    make items := parse_diagnostics(output, "/workspace", "build")
+    make _ := self["assertEqual"](len(items), 2)
+    make _ := self["assertEqual"](items[0]["severity"], "error")
+    make _ := self["assertEqual"](items[0]["line"], 12)
+    make _ := self["assertTrue"](items[0]["path"]["endswith"]("src/main.c"))
+    make _ := self["assertEqual"](items[1]["severity"], "warning")
+    make _ := self["assertEqual"](items[1]["line"], 9)
+}
+
+craft DiagnosticsTests__test_python_traceback_file_line_is_normalized(self) {
+    make items := parse_diagnostics("  File \"src/app.py\", line 17, in run", "/workspace")
+    make _ := self["assertEqual"](len(items), 1)
+    make _ := self["assertEqual"](items[0]["line"], 17)
+    make _ := self["assertTrue"](items[0]["path"]["endswith"]("src/app.py"))
+}
+
+# class DependencyAndHealthTests(unittest.TestCase)
+craft DependencyAndHealthTests__test_reads_local_node_python_and_rust_manifests(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".git")["mkdir"]()
+    make _ := (root / "package.json")["write_text"](json["dumps"]({"dependencies": {"typescript": "^5.7.0"}, "devDependencies": {"vitest": "^2.0.0"}}), "utf-8")
+    make _ := (root / "pyproject.toml")["write_text"]("[project]\nname = 'sample'\ndependencies = ['requests>=2.31', 'pydantic']\n", "utf-8")
+    make _ := (root / "Cargo.toml")["write_text"]("[package]\nname = 'sample'\nversion = '0.1.0'\n[dependencies]\nserde = '1.0'\n", "utf-8")
+    make dependencies := workspace_dependencies(root)
+    make names := "{item.name for item in dependencies}"
+    make _ := self["assertTrue"](["typescript", "vitest", "requests", "pydantic", "serde"]["issubset"](names))
+    make _ := self["assertTrue"](all("(item.manifest for item in dependencies)"))
+}
+
+craft DependencyAndHealthTests__test_python310_toml_fallback_reads_simple_dependency_arrays(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".git")["mkdir"]()
+    make _ := (root / "pyproject.toml")["write_text"]("[project]\\nname = 'sample'\\ndependencies = ['requests>=2.31', 'pydantic']\\n", "utf-8")
+    # py-with: patch('reaper.polyglot_engines.tomllib', None)
+    make dependencies := workspace_dependencies(root)
+    make _ := self["assertEqual"]("{item.name for item in dependencies}", ["requests", "pydantic"])
+}
+
+craft DependencyAndHealthTests__test_workspace_health_reports_structural_facts(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / ".git")["mkdir"]()
+    make _ := (root / "README.md")["write_text"]("# Project\n", "utf-8")
+    make _ := (root / "src")["mkdir"]()
+    make _ := ((root / "src") / "main.py")["write_text"]("# TODO\nprint('ok')\n", "utf-8")
+    make _ := (root / "tests")["mkdir"]()
+    make _ := ((root / "tests") / "test_main.py")["write_text"]("def test_ok(): pass\n", "utf-8")
+    make report := workspace_health(root)
+    make _ := self["assertEqual"](report["repositories"], 1)
+    make _ := self["assertGreaterEqual"](report["source_files"], 2)
+    make _ := self["assertGreaterEqual"](report["todo_markers"], 1)
+    make _ := self["assertEqual"](report["readmes"], 1)
+}
+
+# class LspTransportTests(unittest.TestCase)
+craft LspTransportTests__test_lsp_initialize_open_completion_hover_and_shutdown(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "main.py")
+    make _ := source["write_text"]("value = 42\n", "utf-8")
+    make session := LspSession([sys["executable"], "-u", "-c", FAKE_LSP_SERVER], root, 3.0)
+    make capabilities := session["start"]()
+    make _ := self["assertTrue"](capabilities["get"]("completionProvider"))
+    make uri := session["open_document"](source, source["read_text"]("utf-8"), "python")
+    make second_source := (root / "other.py")
+    make _ := second_source["write_text"]("answer = 7\\n", "utf-8")
+    make second_uri := session["open_document"](second_source, second_source["read_text"]("utf-8"), "python")
+    make _ := session["change_document"](uri, "value = 43\\n", 2)
+    make deadline := (time["monotonic"]() + 2.0)
+    while ((session["diagnostic_revision"](uri) == 0) and (time["monotonic"]() < deadline)) {
+        make _ := time["sleep"](0.01)
+    }
+    make _ := self["assertGreater"](session["diagnostic_revision"](uri), 0)
+    make _ := self["assertEqual"](session["diagnostics"](uri)[0]["code"], "FAKE001")
+    make _ := session["close_document"](second_uri)
+    make completions := session["completion"](uri, 0, 1)
+    make _ := self["assertEqual"](completions[0]["label"], "polyglotCompletion")
+    make hover := session["hover"](uri, 0, 1)
+    make _ := self["assertIn"]("fake hover", hover["contents"]["value"])
+    make symbols := session["document_symbols"](uri)
+    make _ := self["assertEqual"](symbols[0]["name"], "main")
+    make workspace_symbols := session["workspace_symbols"]("main")
+    make _ := self["assertEqual"](workspace_symbols[0]["name"], "main")
+    make actions := session["code_actions"](uri, {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}}, session["diagnostics"](uri))
+    make _ := self["assertEqual"](actions[0]["title"], "Apply safe fix")
+    make rename := session["rename"](uri, 0, 0, "renamed")
+    make _ := self["assertIn"]("changes", rename)
+    make tokens := session["semantic_tokens"](uri)
+    make _ := self["assertEqual"](tokens["data"][0], 0)
+    make _ := session["shutdown"]()
+}
+
+# class DapTransportTests(unittest.TestCase)
+craft DapTransportTests__test_dap_initialize_launch_threads_stack_variables_and_stop(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make source := (root / "main.rpr")
+    make _ := source["write_text"]("emit 42\n", "utf-8")
+    make session := DapSession([sys["executable"], "-u", "-c", FAKE_DAP_SERVER], root, 3.0)
+    make capabilities := session["start"]()
+    make _ := self["assertTrue"](capabilities["get"]("supportsTerminateRequest"))
+    make _ := session["launch"](source)
+    make _ := session["configuration_done"]()
+    make threads := session["threads"]()
+    make _ := self["assertEqual"](threads["threads"][0]["id"], 1)
+    make stack := session["stack_trace"](1)
+    make _ := self["assertEqual"](stack["stackFrames"][0]["line"], 3)
+    make scopes := session["scopes"](100)
+    make variables := session["variables"](scopes["scopes"][0]["variablesReference"])
+    make _ := self["assertEqual"](variables["variables"][0]["value"], "42")
+    make _ := session["control"]("next")
+    make _ := session["disconnect"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

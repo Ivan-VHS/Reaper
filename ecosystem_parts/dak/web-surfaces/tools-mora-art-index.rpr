@@ -1,0 +1,48 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.tools-mora-art-index", "MORA Artboard · DAK", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.tools.mora.art.index.root", "", "window", "root", "MORA Artboard · DAK", "", "visible", 0, "p.tools.mora.art.index.session"],
+            ["p.tools.mora.art.index.header", "p.tools.mora.art.index.root", "header", "topbar", "MORA Artboard · DAK", "", "visible", 0, ""],
+            ["p.tools.mora.art.index.main", "p.tools.mora.art.index.root", "workspace_grid", "content", "Content area for MORA Artboard · DAK", "", "visible", 0, ""],
+            ["p.tools.mora.art.index.heading.1", "p.tools.mora.art.index.main", "article", "primary", "КОЛЛЕКЦИЯ · 13 СЦЕН", "", "visible", 0, ""],
+            ["p.tools.mora.art.index.heading.2", "p.tools.mora.art.index.main", "article", "secondary", "MORA / Artboard", "", "visible", 0, ""],
+            ["p.tools.mora.art.index.control.1", "p.tools.mora.art.index.main", "select", "toolbar", "16:9 · desktop 21:9 · ultrawide 4:3 · classic 9:16 · portrait", "p.tools.mora.art.index.action.1", "visible", 1, ""],
+            ["p.tools.mora.art.index.control.2", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.2", "visible", 2, ""],
+            ["p.tools.mora.art.index.control.3", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.3", "visible", 3, ""],
+            ["p.tools.mora.art.index.control.4", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.4", "visible", 4, ""],
+            ["p.tools.mora.art.index.control.5", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.5", "visible", 5, ""],
+            ["p.tools.mora.art.index.control.6", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.6", "visible", 6, ""],
+            ["p.tools.mora.art.index.control.7", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.7", "visible", 7, ""],
+            ["p.tools.mora.art.index.control.8", "p.tools.mora.art.index.main", "select", "toolbar", "Graphite Ivory", "p.tools.mora.art.index.action.8", "visible", 8, ""],
+            ["p.tools.mora.art.index.control.9", "p.tools.mora.art.index.main", "button", "toolbar", "Открыть SVG", "p.tools.mora.art.index.action.9", "visible", 9, ""],
+            ["p.tools.mora.art.index.control.10", "p.tools.mora.art.index.main", "text_input", "primary", "input", "p.tools.mora.art.index.action.10", "visible", 10, ""],
+            ["p.tools.mora.art.index.control.11", "p.tools.mora.art.index.main", "button", "toolbar", "Сбросить", "p.tools.mora.art.index.action.11", "visible", 11, ""],
+            ["p.tools.mora.art.index.control.12", "p.tools.mora.art.index.main", "button", "toolbar", "Экспорт / печать", "p.tools.mora.art.index.action.12", "visible", 12, ""]
+        ],
+        [
+            ["p.tools.mora.art.index.action.1", "select", "ui.write", false, "", "p.tools.mora.art.index.control.1"],
+            ["p.tools.mora.art.index.action.2", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.2"],
+            ["p.tools.mora.art.index.action.3", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.3"],
+            ["p.tools.mora.art.index.action.4", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.4"],
+            ["p.tools.mora.art.index.action.5", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.5"],
+            ["p.tools.mora.art.index.action.6", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.6"],
+            ["p.tools.mora.art.index.action.7", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.7"],
+            ["p.tools.mora.art.index.action.8", "select", "ui.write", false, "", "p.tools.mora.art.index.control.8"],
+            ["p.tools.mora.art.index.action.9", "open", "ui.navigate", false, "", "p.tools.mora.art.index.control.9"],
+            ["p.tools.mora.art.index.action.10", "adjust", "ui.write", false, "", "p.tools.mora.art.index.control.10"],
+            ["p.tools.mora.art.index.action.11", "reset", "ui.write", true, "", "p.tools.mora.art.index.control.11"],
+            ["p.tools.mora.art.index.action.12", "export", "filesystem.write", true, "", "p.tools.mora.art.index.control.12"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "tools/mora-art/index.html", "d48933429a76851e4be9323135f3a14b284e3fe2", "MORA Artboard · DAK"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

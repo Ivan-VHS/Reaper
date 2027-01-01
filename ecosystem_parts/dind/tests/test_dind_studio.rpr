@@ -1,0 +1,313 @@
+# DIND Studio 5.1.0 acceptance test.
+import "../src/dind_studio.rpr" as studio
+import "../src/dind_execution.rpr" as execution
+
+make project := {
+    "project_id": "dind_acceptance_001",
+    "title": "DIND Acceptance Film",
+    "kind": "anime",
+    "style_id": "anime_cinematic",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "color_space": "ACEScg",
+    "hdr": false
+}
+make character := {
+    "character_id": "hero",
+    "revision": 3,
+    "name": "Hero",
+    "design_prompt": "A clear canonical anime character design with repeatable proportions and costume.",
+    "face_design": "oval face, narrow eyes, small scar above left brow",
+    "body_design": "lean athletic build, long coat proportions",
+    "silhouette": "high collar, long coat, shoulder satchel",
+    "costume": "charcoal coat, ivory shirt, muted red scarf",
+    "palette": "charcoal, ivory, muted crimson",
+    "signature_features": ["left brow scar", "red scarf", "brass clasp"],
+    "props": ["courier satchel"],
+    "reference_images": ["asset://hero-reference"],
+    "invariants": ["scar remains above left brow", "scarf knot stays on right"],
+    "negative_constraints": ["no costume redesign", "no hair color change"],
+    "seed": 31
+}
+make scene := {
+    "scene_id": "scene_01",
+    "dramatic_beat": "The courier notices a distant signal and stops.",
+    "location": "rain-soaked old city street",
+    "time_of_day": "night",
+    "dialogue": "No dialogue; reserve space for ADR.",
+    "foley": "Wet footsteps and coat movement.",
+    "ambience": "Rain and distant traffic.",
+    "score": "Restrained low strings with a slow pulse."
+}
+make shot := {
+    "id": "shot_001",
+    "shot_id": "shot_001",
+    "scene_id": "scene_01",
+    "duration_seconds": 2,
+    "prompt": "The courier crosses the street and turns toward a distant signal.",
+    "negative_prompt": "identity drift, flicker, malformed hands",
+    "character_ids": ["hero"],
+    "reference_images": ["asset://hero-reference", "asset://street-reference"],
+    "seed": 44,
+    "shot_size": "medium-wide",
+    "composition": "hero in foreground, deep street perspective",
+    "staging": "hero enters left and turns toward the right background",
+    "blocking": "two steps, controlled stop, eyes lead the head turn",
+    "acting_note": "quiet alertness, restrained performance",
+    "camera_move": "slow lateral track",
+    "camera_axis": "left_to_right",
+    "screen_direction": "left_to_right",
+    "eyeline": "distant signal",
+    "lens": "cinematic_35mm",
+    "transition_out": "match_on_direction",
+    "keyframes": [
+        {"frame": 0, "pose": "neutral walking pose, left foot forward", "expression": "focused", "frame_intent": "establish silhouette"},
+        {"frame": 47, "pose": "three-quarter turn, weight settled", "expression": "quiet determination", "frame_intent": "hold dramatic beat"}
+    ],
+    "interpolation": "pose_conditioned_flow",
+    "timing_curve": "smoothstep",
+    "motion": {
+        "rig": "2d_skeletal_plus_root",
+        "body_action": "two steps then stop",
+        "facial_action": "eyes lead, head follows, settle",
+        "root_path": [[0, 0, 0], [47, 1, 0]],
+        "camera_path": [[0, 0, 0], [47, 0.4, 0]],
+        "velocity_profile": "ease_out",
+        "physics_notes": "feet grounded; scarf and coat lag subtly"
+    },
+    "vfx": [
+        {"id": "rain", "kind": "rain_particles", "prompt": "fine layered rain", "blend_mode": "screen"}
+    ],
+    "lighting": {
+        "key": "cool moonlight camera-left",
+        "fill": "low warm street bounce",
+        "rim": "thin cool edge on coat",
+        "mood": "noir suspense"
+    }
+}
+make director := {
+    "name": "DIND Director",
+    "creative_intent": "suspense through visual restraint",
+    "performance_style": "naturalistic",
+    "pacing": "measured with a held recognition beat"
+}
+make grade := {
+    "look_id": "noir_rain",
+    "contrast": "filmic_moderate",
+    "saturation": "restrained",
+    "highlight_rolloff": "soft",
+    "shadow_tint": "cool blue-gray",
+    "highlight_tint": "warm amber",
+    "grain": "fine_35mm",
+    "lut_id": "noir_lut",
+    "display_transform": "ACES_Rec709"
+}
+make audio := {
+    "provider_id": "ventusample.offline.v1",
+    "sample_rate": 48000,
+    "bit_depth": 24,
+    "channels": 2,
+    "target_lufs": -16,
+    "true_peak_dbfs": -1.5
+}
+make provider := {
+    "provider_id": "comfyui.local.server.v1",
+    "image_provider_id": "comfyui.local.server.v1",
+    "motion_provider_id": "comfyui.local.server.v1",
+    "animation_provider_id": "comfyui.local.server.v1",
+    "max_frames_per_job": 24
+}
+make workflow := {
+    "workflow_id": "anime_video_v1",
+    "workflow_payload": {"nodes": []}
+}
+make delivery := execution["build_mp4_delivery_profile"](project, audio)
+make request := {
+    "project": project,
+    "scenes": [scene],
+    "shots": [shot],
+    "characters": [character],
+    "director": director,
+    "grade": grade,
+    "audio": audio,
+    "provider": provider,
+    "workflow": workflow,
+    "delivery": delivery
+}
+
+make plan := studio["build_director_production_plan"](request)
+assert(dind["studio_version"]() == "5.1.0", "stable DIND entry point must expose the current studio")
+assert(dind["video_engine_version"]() == "DIND AI Video Engine 4.1.0", "stable DIND entry point must expose the existing Reaper video engine")
+assert(dind["imageforge_contract"]()["provider_id"] == "reaper.imageforge.local.v1", "stable DIND entry point must expose the Reaper ImageForge provider")
+assert(dind["prepare_delivery_plan"](project, "h264")["container"] == "mp4", "stable DIND facade must route to the existing Reaper NLE delivery planner")
+assert(plan[0] == "PLAN_READY", "production request must compile")
+assert(plan[1]["storyboard"]["panels"][0]["shot_id"] == "shot_001", "storyboard must preserve shot order")
+assert(plan[1]["nle_timeline"]["clip_placements"][0]["shot_id"] == "shot_001", "the existing Reaper NLE must place the generated shot on the timeline")
+assert(plan[1]["delivery_plan"]["container"] == "mp4", "the existing Reaper delivery planner must agree with the MP4 master container")
+assert(plan[1]["character_bible"]["locks"][0]["revision"] == 3, "character revision must be locked")
+assert(length(plan[1]["shot_plans"][0]["keyframes"]["jobs"]) == 2, "each authored keyframe needs a generation job")
+assert(plan[1]["shot_plans"][0]["keyframes"]["jobs"][0]["depends_on_job_keys"][0] == "hero@3:model_sheet", "shot keyframes must wait for the character model-sheet artifact")
+assert(plan[1]["shot_plans"][0]["motion_and_inbetweens"]["interpolation_segments"][0]["inbetween_count"] == 46, "inbetween count must exclude both keyframes")
+assert(length(plan[1]["shot_plans"][0]["video_chunks"]["chunks"]) == 2, "video generation must respect provider chunk limits")
+assert(plan[1]["shot_plans"][0]["video_chunks"]["chunks"][1]["job"]["depends_on_job_keys"][3] == "dind_acceptance_001:shot_001:video:0", "second video chunk must wait for the previous chunk and retain exact frame handoff dependency")
+assert(plan[1]["master"]["picture_assembly_job"]["job_type"] == "media.assemble_picture_timeline", "picture timeline assembly must be a distinct production stage")
+assert(plan[1]["master"]["picture_encode_job"]["payload"]["depends_on_job_keys"][0] == "dind_acceptance_001:picture_assembly", "picture encoding must wait for ordered timeline assembly")
+assert(length(plan[1]["master"]["sound_mix_job"]["payload"]["depends_on_job_keys"]) == 4, "sound master must wait for all four scene audio stems")
+assert(length(plan[1]["shot_plans"][0]["consistency_gate"]["job"]["depends_on_job_keys"]) == 5, "temporal QC must wait for video chunks, VFX, lighting and grade")
+make consistency_report := {"revision": 1, "missing_frames": 0, "critical_anatomy_errors": 1, "identity_similarity": 0.85, "palette_similarity": 0.90, "flicker_score": 0.12, "camera_axis_breaks": 1}
+make repair_plan := studio["build_consistency_repair_plan"](shot, consistency_report)
+assert(length(repair_plan["repairs"]) == 5, "consistency failures must create bounded repair actions")
+assert(repair_plan["max_iterations"] == 2, "repair loops must be bounded")
+assert(length(plan[1]["scene_sound_plans"][0]["jobs"]) == 4, "dialogue, Foley, ambience and score must be separate jobs")
+assert(plan[1]["master"]["sound_mix_job"]["job_type"] == "audio.mix_master", "final sound mix must be planned")
+assert(plan[1]["master"]["picture_encode_job"]["job_type"] == "video.encode_picture_master", "picture master must be planned")
+assert(plan[1]["execution_status"] == "PLAN_READY_NOT_SUBMITTED", "planning must not falsely claim media generation")
+
+
+# Federated dispatch, explicit approvals, real receipts and MP4 master gate.
+make jobs := execution["collect_plan_jobs"](plan[1])
+assert(length(jobs) == 17, "all character, image, motion, video, QC, VFX, audio and master jobs must be collected")
+assert(plan[1]["master"]["picture_encode_job"]["payload"]["delivery_profile"]["container"] == "mp4", "picture master must carry MP4 delivery settings")
+assert(plan[1]["master"]["picture_encode_job"]["payload"]["delivery_profile"]["codec"] == "h264", "MP4 master must use H.264")
+
+vary approved_job_keys := []
+each job in jobs {
+    when job["requires_user_approval"] {
+        change approved_job_keys := push(approved_job_keys, job["job_key"])
+    }
+}
+make host_adapter := {
+    "schema": "dind.host_adapter_manifest.v1",
+    "protocol_version": "dind.host.v1",
+    "adapter_id": "dind-host-local",
+    "adapter_version": "1.0.0",
+    "capabilities": [
+        "image.generate",
+        "animation.inbetween",
+        "video.generate",
+        "vision.temporal_qc",
+        "vfx.simulation_or_generation",
+        "render.lighting",
+        "color.grade",
+        "audio.generate",
+        "audio.mix_and_master",
+        "media.encode",
+        "media.mux"
+    ],
+    "provider_ids": ["comfyui.local.server.v1", "ventusample.offline.v1", "dind.host.vision.v1", "dind.host.render.v1", "dind.host.color.v1", "dind.host.media.v1"],
+    "max_concurrency": 2,
+    "artifact_store_id": "local.dind.artifacts"
+}
+make approvals := {"approved_job_keys": approved_job_keys}
+make dispatch := execution["build_execution_manifest"](plan[1], host_adapter, approvals)
+assert(dispatch["execution_status"] == "READY_FOR_HOST_SUBMISSION", "complete host capability and approval evidence must open the dispatch gate")
+assert(dispatch["eligible_count"] == 17, "every eligible work order must have an explicit dispatch route")
+assert(dispatch["network_calls_performed"] == 0, "Reaper planning must not pretend to submit host work")
+
+make blocked_dispatch := execution["build_execution_manifest"](plan[1], host_adapter, {"approved_job_keys": []})
+assert(blocked_dispatch["execution_status"] == "BLOCKED_BY_APPROVAL_OR_CAPABILITY", "user approval must be required before dispatch")
+assert(blocked_dispatch["blocked_count"] > 0, "unapproved generation work must remain blocked")
+
+make sample_receipt := {
+    "schema": "dind.job_receipt.v1",
+    "job_key": jobs[0]["job_key"],
+    "capability": jobs[0]["requires_capability"],
+    "adapter_id": "dind-host-local",
+    "adapter_version": "1.0.0",
+    "executor_id": "test-executor",
+    "executor_version": "1.0.0",
+    "evidence_uri": "artifact://dind/evidence/job-0.json",
+    "state": "SUCCEEDED",
+    "artifact": {
+        "uri": "artifact://dind/character-sheet.png",
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "size_bytes": 4096,
+        "media_type": "image/png"
+    }
+}
+make receipt_check := execution["validate_job_receipt"](jobs[0], sample_receipt)
+assert(receipt_check[0] == "OK", "a matching completed artifact receipt must validate")
+
+make bad_receipt := {
+    "schema": "dind.job_receipt.v1",
+    "job_key": jobs[0]["job_key"],
+    "capability": jobs[0]["requires_capability"],
+    "adapter_id": "dind-host-local",
+    "adapter_version": "1.0.0",
+    "executor_id": "test-executor",
+    "executor_version": "1.0.0",
+    "evidence_uri": "artifact://dind/evidence/bad.json",
+    "state": "SUCCEEDED",
+    "artifact": {"uri": "artifact://bad", "sha256": "short", "size_bytes": 10, "media_type": "image/png"}
+}
+make bad_receipt_check := execution["validate_job_receipt"](jobs[0], bad_receipt)
+assert(bad_receipt_check[0] == "ERR", "a successful receipt without a SHA-256 digest must be rejected")
+
+vary receipts := []
+each job in jobs {
+    change receipts := push(receipts, {
+        "schema": "dind.job_receipt.v1",
+        "job_key": job["job_key"],
+        "capability": job["requires_capability"],
+        "adapter_id": "dind-host-local",
+        "adapter_version": "1.0.0",
+        "executor_id": "test-executor",
+        "executor_version": "1.0.0",
+        "evidence_uri": "artifact://dind/evidence/" ++ job["job_key"],
+        "state": "SUCCEEDED",
+        "artifact": {
+            "uri": "artifact://dind/intermediate/" ++ job["job_key"],
+            "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "size_bytes": 2048,
+            "media_type": "application/octet-stream"
+        }
+    })
+}
+make master_evidence := {
+    "schema": "dind.master_evidence.v1",
+    "project_id": project["project_id"],
+    "artifact": {
+        "uri": "artifact://dind/final/short-anime.mp4",
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "size_bytes": 10485760,
+        "media_type": "video/mp4"
+    },
+    "metadata": {
+        "container": "mp4",
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "pixel_format": "yuv420p",
+        "fps": 24,
+        "width": 1920,
+        "height": 1080,
+        "frame_count": 48,
+        "audio_sample_rate": 48000,
+        "audio_channels": 2
+    },
+    "qc": {
+        "status": "PASS",
+        "decode_integrity": "PASS",
+        "audio_sync": "PASS",
+        "continuity_signoff": "PASS",
+        "watermark_scan": "PASS",
+        "loudness": "PASS",
+        "true_peak": "PASS",
+        "identity_temporal_qc": "PASS",
+        "black_frames": 0,
+        "missing_frames": 0,
+        "report_uri": "artifact://dind/qc/master-report.json"
+    },
+    "provenance": {
+        "adapter_id": "dind-host-local",
+        "encoder_id": "ffmpeg",
+        "encoder_version": "7.1"
+    }
+}
+make release_gate := execution["evaluate_release_gate"](plan[1], receipts, master_evidence)
+assert(release_gate["status"] == "MASTER_VERIFIED", "a complete MP4 with passing host receipts and QC evidence may pass the release gate")
+
+make hold_gate := execution["evaluate_release_gate"](plan[1], [], master_evidence)
+assert(hold_gate["status"] == "HOLD", "missing host receipts must hold the master")
+
+emit "DIND 5.1.0 production-plan and execution-contract tests passed"

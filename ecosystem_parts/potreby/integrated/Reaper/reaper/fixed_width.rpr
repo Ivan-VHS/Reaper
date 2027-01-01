@@ -1,0 +1,38 @@
+# Converted from Python: integrated/Reaper/reaper/fixed_width.py
+# Target language: Reaper (.rpr)
+
+# Fixed-width integer ranges shared by the Reaper frontends and runtimes.
+# py-import: from __future__ import annotations
+make FIXED_INTEGER_RANGES := {"i8": [(-bin_op("LShift", 1, 7)), (bin_op("LShift", 1, 7) - 1)], "u8": [0, (bin_op("LShift", 1, 8) - 1)], "i16": [(-bin_op("LShift", 1, 15)), (bin_op("LShift", 1, 15) - 1)], "u16": [0, (bin_op("LShift", 1, 16) - 1)], "i32": [(-bin_op("LShift", 1, 31)), (bin_op("LShift", 1, 31) - 1)], "u32": [0, (bin_op("LShift", 1, 32) - 1)], "i64": [(-bin_op("LShift", 1, 63)), (bin_op("LShift", 1, 63) - 1)], "u64": [0, (bin_op("LShift", 1, 64) - 1)]}
+craft is_fixed_integer_type(type_name) {
+    yield (isinstance(type_name, str) and (type_name in FIXED_INTEGER_RANGES))
+}
+
+craft fixed_integer_bounds(type_name) {
+    # py-try
+    yield FIXED_INTEGER_RANGES[type_name]
+    # py-except KeyError
+    # py-stmt: raise ValueError(f'unsupported fixed-width integer type: {type_name}') from error
+}
+
+craft fixed_integer_fits(value, type_name) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        yield false
+    }
+    # py-assign: minimum, maximum = fixed_integer_bounds(type_name)
+    vary _tmp_assign := fixed_integer_bounds(type_name)
+    make minimum := _tmp_assign[0]
+    make maximum := _tmp_assign[1]
+    yield ((minimum <= value) and (value <= maximum))
+}
+
+craft require_fixed_integer(value, type_name) {
+    if (not fixed_integer_fits(value, type_name)) {
+        # py-assign: minimum, maximum = fixed_integer_bounds(type_name)
+        vary _tmp_assign := fixed_integer_bounds(type_name)
+        make minimum := _tmp_assign[0]
+        make maximum := _tmp_assign[1]
+        # py-stmt: raise ValueError(f'value must be an integer in the {type_name} range {minimum}..{maximum}')
+    }
+    yield int(value)
+}

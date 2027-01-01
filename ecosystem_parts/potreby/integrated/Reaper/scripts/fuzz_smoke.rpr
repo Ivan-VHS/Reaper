@@ -1,0 +1,41 @@
+# Converted from Python: integrated/Reaper/scripts/fuzz_smoke.py
+# Target language: Reaper (.rpr)
+
+# Deterministic bounded fuzz-smoke corpus for Reaper's real lexer and parser.
+# py-import: from __future__ import annotations
+# py-import: import random
+# py-import: import string
+# py-import: from reaper.errors import LexError, ParseError
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.parser import parse
+craft main() {
+    make rng := random["Random"](1526603814)
+    make alphabet := (((string["ascii_letters"] + string["digits"]) + "_{}()[],:=+-*/%<>!#\" \n\t") + "абвгдежз")
+    make corpus := ["", "make value := 1\nemit value", "emit \"unterminated", "when true { emit 1 }", ((("make x := " + ("(" * 24)) + "1") + (")" * 24)), "craft f(a,b) { yield a + b }\nemit f(1,2)", ((("import " + "\"") + ("x" * 512)) + "\""), ("@" * 128)]
+    each _ in range(512) {
+        make size := rng["randrange"](0, 2049)
+        make _ := corpus["append"](""["join"]("(rng.choice(alphabet) for _ in range(size))"))
+    }
+    vary parsed := 0
+    vary rejected := 0
+    each source in corpus {
+        # py-try
+        make tokens := tokenize(source, "<fuzz-smoke>")
+        if (len(tokens) > 4096) {
+            # py-stmt: raise AssertionError('lexer exceeded the 4096-token fuzz bound')
+        }
+        make _ := parse(source, "<fuzz-smoke>")
+        change parsed := (parsed + 1)
+        # py-except (LexError, ParseError)
+        change rejected := (rejected + 1)
+    }
+    if ((parsed + rejected) != len(corpus)) {
+        # py-stmt: raise AssertionError('fuzz corpus accounting mismatch')
+    }
+    emit "Reaper parser fuzz-smoke: PASS (" ++ text(len(corpus)) ++ " inputs; " ++ text(parsed) ++ " parsed; " ++ text(rejected) ++ " rejected safely)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,62 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/noo-lan-policy.js
+# Target language: Reaper (.rpr)
+
+make NOO_LAN_PROFILE_KEY := "dak.mora.noo-lan.profile.v1"
+make NOO_LAN_PROFILE_SCHEMA := "dak.noo-lan-profile.v1"
+
+craft normalizeNooLanProfile(value) {
+  make source := value && typeof value === "object" ? value : {}
+  yield Object.freeze({
+    # js: schema: NOO_LAN_PROFILE_SCHEMA,
+    # js: version: 1,
+    # js: enabled: source.enabled === true
+  # js: });
+}
+
+# /*
+ # * This decision helper is deliberately scoped to the MORA PWA. It does not
+ # * classify real IP routes or replace the kernel-owned native network policy.
+ # */
+craft decidePwaRequest(profileValue, request, origin, scopePath, hasCachedResponse) {
+  make profile := normalizeNooLanProfile(profileValue)
+  # js: if (!profile.enabled) {
+    yield { action: "network", reason: "profile-disabled" }
+  }
+
+  # js: if (!request || typeof request.method !== "string" || typeof request.url !== "string" ||
+      # js: typeof origin !== "string" || typeof scopePath !== "string" || scopePath.length === 0) {
+    yield { action: "block", reason: "invalid-request-or-scope" }
+  }
+
+  # js: if (request.method.toUpperCase() !== "GET") {
+    yield { action: "block", reason: "non-read-request" }
+  }
+
+  # js: let target;
+  # js: try {
+    # js: target = new URL(request.url, origin);
+  # js: } catch {
+    yield { action: "block", reason: "invalid-url" }
+  }
+
+  # js: if (target.origin !== origin) {
+    yield { action: "block", reason: "external-origin" }
+  }
+
+  make normalizedScope := scopePath.endsWith("/") ? scopePath : scopePath + "/"
+  make withinScope := target.pathname === normalizedScope.slice(0, -1) ||
+    # js: target.pathname.startsWith(normalizedScope);
+  # js: if (!withinScope) {
+    yield { action: "block", reason: "outside-shell-scope" }
+  }
+
+  # js: if (hasCachedResponse === true) {
+    yield { action: "cache", reason: "cached-local-response" }
+  }
+
+  # js: if (request.mode === "navigate") {
+    yield { action: "fallback", reason: "cached-shell-navigation" }
+  }
+
+  yield { action: "miss", reason: "not-in-local-cache" }
+}

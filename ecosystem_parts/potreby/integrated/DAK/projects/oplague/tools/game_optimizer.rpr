@@ -1,0 +1,611 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/game_optimizer.py
+# Target language: Reaper (.rpr)
+
+# Safe, reversible game-session and hardware-profile helpers for OPlague.
+#
+# The module deliberately avoids driver installation, registry edits, overclocking,
+# interrupt-affinity changes, service termination and network-stack modification.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import uuid
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Iterable
+make SCHEMA_VERSION := "oplague.gaming.v1"
+make GUID_PATTERN := re["compile"]("^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
+make DEVICE_ID_PATTERN := re["compile"]("^[A-Z][A-Z0-9_]{0,31}(\\\\[A-Z0-9&_.{}:+#\\\\-]+)+$")
+make FRAME_TIME_COLUMNS := ["msbetweenpresents", "frametime", "frametimems", "msbetweendisplaychange", "msbetweenrendercompletes"]
+make PowerRunner := Callable[[nothing, Any]]
+craft utc_now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")
+}
+
+craft normalize_hardware_id(value) {
+    # Normalize a full PnP ID without weakening it into a vendor-only match.
+    vary normalized := str((value or ""))["strip"]()["replace"]("/", "\\")["upper"]()
+    change normalized := re["sub"]("\\\\+", "\\\\", normalized)
+    if ((not normalized) or (".." in normalized) or ("*" in normalized)) {
+        yield ""
+    }
+    if (not DEVICE_ID_PATTERN["fullmatch"](normalized)) {
+        yield ""
+    }
+    yield normalized
+}
+
+craft hardware_identity(value) {
+    # Extract PCI/USB fields while retaining the exact normalized device ID.
+    make device_id := normalize_hardware_id(value)
+    if (not device_id) {
+        yield {}
+    }
+    make fields := {"device_id": device_id, "bus": device_id["split"]("\\", 1)[0]}
+    each _item in [["vendor_id", "(?:^|[&\\\\])VEN_([0-9A-F]{4})(?:&|\\\\|$)"], ["device_code", "(?:^|[&\\\\])DEV_([0-9A-F]{4})(?:&|\\\\|$)"], ["subsystem_id", "(?:^|[&\\\\])SUBSYS_([0-9A-F]{8})(?:&|\\\\|$)"], ["revision", "(?:^|[&\\\\])REV_([0-9A-F]{2})(?:&|\\\\|$)"], ["usb_vendor_id", "(?:^|[&\\\\])VID_([0-9A-F]{4})(?:&|\\\\|$)"], ["usb_product_id", "(?:^|[&\\\\])PID_([0-9A-F]{4})(?:&|\\\\|$)"]] {
+        make match_py := re["search"](pattern, device_id)
+        if match_py {
+            # py-assign: fields[key] = match.group(1)
+            vary _tmp_assign := match_py["group"](1)
+        }
+    }
+    yield fields
+}
+
+craft hardware_fingerprint(devices) {
+    # Return a stable hash of exact device IDs and current driver versions.
+    make records := []
+    each device in devices {
+        make identity := hardware_identity((device["get"]("pnp_id") or device["get"]("device_id")))
+        if identity {
+            make _ := records["append"]([identity["device_id"], str((device["get"]("driver_version") or "")), str((device["get"]("inf_name") or ""))])
+        }
+    }
+    make canonical := json["dumps"](sorted(records), [",", ":"], true)
+    yield hashlib["sha256"](canonical["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft _data_directory() {
+    if ((os["name"] == "nt") and os["environ"]["get"]("APPDATA")) {
+        yield ((Path(os["environ"]["APPDATA"]) / "OPlague") / "gaming")
+    }
+    if (platform["system"]() == "Darwin") {
+        yield ((((Path["home"]() / "Library") / "Application Support") / "OPlague") / "gaming")
+    }
+    make root := Path(os["environ"]["get"]("XDG_DATA_HOME", ((Path["home"]() / ".local") / "share")))
+    yield ((root / "oplague") / "gaming")
+}
+
+craft _atomic_write_json(path, payload) {
+    make _ := path["parent"]["mkdir"](true, true)
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := json["dump"](payload, stream, false, 2, true)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _read_json(path) {
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError(f'Expected a JSON object in {path.name}')
+    }
+    yield payload
+}
+
+craft _run(command, runner) {
+    make execute := (runner or subprocess["run"])
+    yield execute(command, true, true, "utf-8", "replace", 20, false)
+}
+
+craft collect_windows_devices(timeout_seconds) {
+    # Read PnP and signed-driver metadata using one fixed, non-interactive query.
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Live Plug and Play inventory is available only on Windows')
+    }
+    make script := "$ErrorActionPreference = 'Stop'; $drivers = @{}; Get-CimInstance -ClassName Win32_PnPSignedDriver | ForEach-Object { $drivers[[string]$_.DeviceID] = $_ }; $items = @(Get-CimInstance -ClassName Win32_PnPEntity | ForEach-Object { $d = $drivers[[string]$_.PNPDeviceID]; [PSCustomObject]@{ Name = $_.Name; Status = $_.Status; Manufacturer = $_.Manufacturer; PNPDeviceID = $_.PNPDeviceID; ConfigManagerErrorCode = $_.ConfigManagerErrorCode; DriverProvider = if ($d) { $d.DriverProviderName } else { $null }; DriverVersion = if ($d) { $d.DriverVersion } else { $null }; DriverDate = if ($d) { $d.DriverDate } else { $null }; InfName = if ($d) { $d.InfName } else { $null }; IsSigned = if ($d) { [bool]$d.IsSigned } else { $null }; Signer = if ($d) { $d.Signer } else { $null } } }); ConvertTo-Json -InputObject $items -Depth 4 -Compress"
+    make result := subprocess["run"](["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], true, true, "utf-8", "replace", timeout_seconds, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'Windows PnP inventory failed')
+    }
+    make output := result["stdout"]["strip"]()["lstrip"]("﻿")
+    if (not output) {
+        yield []
+    }
+    vary payload := json["loads"](output)
+    if isinstance(payload, dict) {
+        change payload := [payload]
+    }
+    if (not isinstance(payload, list)) {
+        # py-stmt: raise RuntimeError('Unexpected Windows PnP response')
+    }
+    make devices := []
+    each row in payload {
+        if (not isinstance(row, dict)) {
+            continue
+        }
+        make raw_id := str((row["get"]("PNPDeviceID") or ""))
+        make identity := hardware_identity(raw_id)
+        make _ := devices["append"]({"name": str((row["get"]("Name") or "Unknown device")), "status": str((row["get"]("Status") or "Unknown")), "manufacturer": str((row["get"]("Manufacturer") or "")), "pnp_id": identity["get"]("device_id", ""), "hardware_identity": identity, "config_manager_error": row["get"]("ConfigManagerErrorCode"), "driver_provider": str((row["get"]("DriverProvider") or "")), "driver_version": str((row["get"]("DriverVersion") or "")), "driver_date": str((row["get"]("DriverDate") or "")), "inf_name": str((row["get"]("InfName") or "")), "is_signed": row["get"]("IsSigned"), "signer": str((row["get"]("Signer") or "")), "trust_note": "Windows CIM metadata only; not an independent signature verdict"})
+    }
+    yield devices
+}
+
+craft _number_or_none(value) {
+    make cleaned := str((value or ""))["strip"]()
+    if ((not cleaned) or (cleaned["casefold"]() in ["n/a", "na", "not supported", "[not supported]"])) {
+        yield nothing
+    }
+    # py-try
+    make number := float(cleaned)
+    # py-except ValueError
+    yield nothing
+    if (not math["isfinite"](number)) {
+        yield nothing
+    }
+    yield pick(integer, int(number), number)
+}
+
+craft collect_nvidia_telemetry(runner) {
+    # Read NVIDIA GPU sensors through nvidia-smi without changing device state.
+    make command := shutil["which"]("nvidia-smi")
+    if (not command) {
+        yield {"provider": "nvidia-smi", "captured_at": utc_now(), "available": false, "reason": "nvidia-smi was not found on PATH", "gpus": []}
+    }
+    make fields := "name,driver_version,temperature.gpu,utilization.gpu,memory.used,memory.total,power.draw,clocks.gr,clocks.mem"
+    make result := _run([command, "--query-gpu=" ++ text(fields), "--format=csv,noheader,nounits"], runner)
+    if result["returncode"] {
+        yield {"provider": "nvidia-smi", "captured_at": utc_now(), "available": false, "reason": (result["stderr"] or "nvidia-smi query failed")["strip"](), "gpus": []}
+    }
+    make gpus := []
+    each row in csv["reader"](io["StringIO"]((result["stdout"] or ""))) {
+        if (not row) {
+            continue
+        }
+        if (len(row) != 9) {
+            yield {"provider": "nvidia-smi", "captured_at": utc_now(), "available": false, "reason": "Unexpected nvidia-smi row width: " ++ text(len(row)), "gpus": []}
+        }
+        make _ := gpus["append"]({"name": row[0]["strip"](), "driver_version": row[1]["strip"](), "temperature_c": _number_or_none(row[2], true), "utilization_pct": _number_or_none(row[3], true), "memory_used_mib": _number_or_none(row[4], true), "memory_total_mib": _number_or_none(row[5], true), "power_w": _number_or_none(row[6]), "graphics_clock_mhz": _number_or_none(row[7], true), "memory_clock_mhz": _number_or_none(row[8], true)})
+    }
+    yield {"provider": "nvidia-smi", "captured_at": utc_now(), "available": bool(gpus), "reason": pick(gpus, nothing, "nvidia-smi returned no GPU rows"), "gpus": gpus}
+}
+
+craft create_gpu_telemetry_snapshot() {
+    # Export one bounded, read-only GPU sensor snapshot for DuckOS/Reaper.
+    #
+    #     The exporter preserves unsupported sensors as null. It never reads or writes
+    #     GPU registers and never applies clocks, voltage, fan or power changes.
+    #
+    if ((output_path != nothing) and (directory != nothing)) {
+        # py-stmt: raise ValueError('Pass output_path or directory, not both')
+    }
+    make source := pick((telemetry != nothing), telemetry, collect_nvidia_telemetry())
+    if ((not isinstance(source, dict)) or (source["get"]("provider") != "nvidia-smi")) {
+        # py-stmt: raise ValueError('GPU telemetry must come from the read-only nvidia-smi provider')
+    }
+    vary captured_at := source["get"]("captured_at")
+    if ((not isinstance(captured_at, str)) or (not captured_at["strip"]())) {
+        change captured_at := utc_now()
+    }
+    make raw_gpus := source["get"]("gpus")
+    if ((not isinstance(raw_gpus, list)) or (len(raw_gpus) > 16)) {
+        # py-stmt: raise ValueError('GPU telemetry must contain at most 16 device records')
+    }
+    make normalized_gpus := []
+    each _item in enumerate(raw_gpus) {
+        if (not isinstance(raw, dict)) {
+            # py-stmt: raise ValueError(f'GPU telemetry row {index} must be an object')
+        }
+        make name := str((raw["get"]("name") or ""))["strip"]()
+        make driver_version := str((raw["get"]("driver_version") or ""))["strip"]()
+        if ((not name) or (len(name) > 256) or (not driver_version) or (len(driver_version) > 128)) {
+            # py-stmt: raise ValueError(f'GPU telemetry row {index} has invalid device identity')
+        }
+        make values := {"temperature_c": _number_or_none(raw["get"]("temperature_c"), true), "utilization_pct": _number_or_none(raw["get"]("utilization_pct"), true), "memory_used_mib": _number_or_none(raw["get"]("memory_used_mib"), true), "memory_total_mib": _number_or_none(raw["get"]("memory_total_mib"), true), "power_w": _number_or_none(raw["get"]("power_w")), "graphics_clock_mhz": _number_or_none(raw["get"]("graphics_clock_mhz"), true), "memory_clock_mhz": _number_or_none(raw["get"]("memory_clock_mhz"), true)}
+        make bounds := {"temperature_c": [(-20), 150], "utilization_pct": [0, 100], "memory_used_mib": [0, ((2 ** 31) - 1)], "memory_total_mib": [1, ((2 ** 31) - 1)], "power_w": [0, 10000], "graphics_clock_mhz": [0, 20000], "memory_clock_mhz": [0, 20000]}
+        each _item in values["items"]() {
+            # py-assign: lower, upper = bounds[field]
+            vary _tmp_assign := bounds[field]
+            make lower := _tmp_assign[0]
+            make upper := _tmp_assign[1]
+            if ((value != nothing) and (not ((lower <= value) and (value <= upper)))) {
+                # py-stmt: raise ValueError(f'GPU telemetry row {index} has out-of-range {field}')
+            }
+        }
+        make used := values["memory_used_mib"]
+        make total := values["memory_total_mib"]
+        if ((used != nothing) and (total != nothing) and (used > total)) {
+            # py-stmt: raise ValueError(f'GPU telemetry row {index} reports memory use above total')
+        }
+        make _ := normalized_gpus["append"]({"name": name, "driver_version": driver_version})
+    }
+    make available := (bool(source["get"]("available")) and bool(normalized_gpus))
+    if ((not available) and normalized_gpus) {
+        # py-stmt: raise ValueError('Unavailable telemetry cannot contain GPU samples')
+    }
+    vary reason := source["get"]("reason")
+    if ((not available) and (not isinstance(reason, str))) {
+        change reason := "GPU telemetry provider returned no usable readings"
+    }
+    make payload := {"schema": "oplage.gpu-telemetry.v1", "snapshot_id": str(uuid["uuid4"]()), "captured_at": captured_at, "source": {"provider": "nvidia-smi", "mode": "read_only"}, "available": available, "reason": pick((not available), reason, nothing), "controls_performed": false, "gpus": normalized_gpus}
+    make canonical := json["dumps"](payload, true, true, [",", ":"])
+    # py-assign: payload['snapshot_sha256'] = hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical["encode"]("utf-8"))["hexdigest"]()
+    if (output_path != nothing) {
+        vary path := Path(output_path)
+    } else {
+        make folder := (directory or (_data_directory() / "gpu-telemetry"))
+        vary path := (folder / text(payload["snapshot_id"]) ++ ".json")
+    }
+    make _ := _atomic_write_json(path, payload)
+    # py-assign: payload['snapshot_path'] = str(path)
+    change _tmp_assign := str(path)
+    yield payload
+}
+
+craft collect_windows_reliability_events(hours) {
+    # Read recent WHEA and Windows display-driver reset events, when available.
+    if ((not isinstance(hours, int)) or isinstance(hours, bool) or (not ((1 <= hours) and (hours <= 168)))) {
+        # py-stmt: raise ValueError('Event lookback must be between 1 and 168 hours')
+    }
+    if (os["name"] != "nt") {
+        yield {"provider": "Windows System event log", "captured_at": utc_now(), "available": false, "reason": "Windows event logs are only available on Windows", "events": []}
+    }
+    make script := "$ErrorActionPreference = 'SilentlyContinue'; $since = (Get-Date).AddHours(-" ++ text(hours) ++ "); $items = @(Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=$since} -MaxEvents 2000 -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -eq 'Microsoft-Windows-WHEA-Logger' -or ($_.ProviderName -eq 'Display' -and $_.Id -eq 4101) } | Select-Object -First 100 @{Name='TimeCreated';Expression={$_.TimeCreated.ToUniversalTime().ToString('o')}}, ProviderName, Id, LevelDisplayName, Message); ConvertTo-Json -InputObject $items -Depth 3 -Compress"
+    make result := _run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], runner)
+    if result["returncode"] {
+        yield {"provider": "Windows System event log", "captured_at": utc_now(), "available": false, "reason": (result["stderr"] or "Could not read Windows System event log")["strip"](), "events": []}
+    }
+    make output := (result["stdout"] or "")["strip"]()["lstrip"]("﻿")
+    if ((not output) or (output["casefold"]() == "null")) {
+        vary events := []
+    } else {
+        make payload := json["loads"](output)
+        vary events := pick(isinstance(payload, dict), [payload], payload)
+        if (not isinstance(events, list)) {
+            # py-stmt: raise RuntimeError('Unexpected Windows event-log response')
+        }
+    }
+    yield {"provider": "Windows System event log", "captured_at": utc_now(), "available": true, "lookback_hours": hours, "event_count": len(events), "events": "[{'time_created': str(event.get('TimeCreated') or ''), 'provider': str(event.get('ProviderName') or ''), 'event_id': event.get('Id'), 'level': str(event.get('LevelDisplayName') or ''), 'message': str(event.get('Message') or '')[:2000]} for event in events if isinstance(event, dict)]", "event_types": ["Microsoft-Windows-WHEA-Logger", "Display/4101"]}
+}
+
+craft active_power_scheme(runner) {
+    # Read the active power scheme; no settings are changed.
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Power-plan control is available only on Windows')
+    }
+    make result := _run(["powercfg.exe", "/getactivescheme"], runner)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError((result.stderr or '').strip() or 'Unable to read active power scheme')
+    }
+    make match_py := re["search"]("([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})", (result["stdout"] or ""))
+    if (not match_py) {
+        # py-stmt: raise RuntimeError('Windows returned an unrecognized active power-scheme response')
+    }
+    yield {"guid": match_py["group"](1)["lower"](), "description": (result["stdout"] or "")["strip"]()}
+}
+
+craft set_active_power_scheme(guid, runner) {
+    # Activate only a validated, existing power-scheme GUID.
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Power-plan control is available only on Windows')
+    }
+    if (not GUID_PATTERN["fullmatch"](str((guid or "")))) {
+        # py-stmt: raise ValueError('Invalid power-scheme GUID')
+    }
+    make result := _run(["powercfg.exe", "/setactive", guid], runner)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError((result.stderr or '').strip() or 'Windows could not activate the power scheme')
+    }
+}
+
+craft _snapshot_payload(devices, power_scheme, telemetry) {
+    make safe_devices := []
+    each device in devices {
+        if (not isinstance(device, dict)) {
+            continue
+        }
+        make identity := hardware_identity((device["get"]("pnp_id") or device["get"]("device_id")))
+        make _ := safe_devices["append"]({"name": str((device["get"]("name") or "Unknown device")), "manufacturer": str((device["get"]("manufacturer") or "")), "pnp_id": identity["get"]("device_id", ""), "hardware_identity": identity, "driver_provider": str((device["get"]("driver_provider") or "")), "driver_version": str((device["get"]("driver_version") or "")), "driver_date": str((device["get"]("driver_date") or "")), "inf_name": str((device["get"]("inf_name") or "")), "is_signed": device["get"]("is_signed"), "signer": str((device["get"]("signer") or ""))})
+    }
+    yield {"schema": SCHEMA_VERSION, "snapshot_id": str(uuid["uuid4"]()), "created_at": utc_now(), "host": {"system": platform["system"](), "release": platform["release"](), "architecture": platform["machine"]()}, "hardware_fingerprint": hardware_fingerprint(safe_devices), "active_power_scheme": power_scheme, "telemetry": telemetry, "devices": safe_devices, "scope": "Configuration and driver metadata only; no SYS/INF payload copy or system write"}
+}
+
+craft create_snapshot() {
+    # Capture an atomic local baseline before a game session or tuning action.
+    if (devices == nothing) {
+        make devices := pick((os["name"] == "nt"), collect_windows_devices(), [])
+    }
+    if ((power_scheme == nothing) and (os["name"] == "nt")) {
+        make power_scheme := active_power_scheme()
+    }
+    make payload := _snapshot_payload(devices, power_scheme, telemetry)
+    make folder := (directory or (_data_directory() / "snapshots"))
+    make path := (folder / text(payload["snapshot_id"]) ++ ".json")
+    make _ := _atomic_write_json(path, payload)
+    # py-assign: payload['snapshot_path'] = str(path)
+    vary _tmp_assign := str(path)
+    yield payload
+}
+
+craft _session_path(directory) {
+    yield ((directory or _data_directory()) / "active-session.json")
+}
+
+craft start_game_session(game_name) {
+    # Snapshot first, then optionally switch to a built-in Windows power plan.
+    make cleaned_name := str((game_name or ""))["strip"]()
+    if ((not cleaned_name) or (len(cleaned_name) > 128)) {
+        # py-stmt: raise ValueError('Game name must contain between 1 and 128 characters')
+    }
+    if (not (power_mode in ["performance", "balanced", "none"])) {
+        # py-stmt: raise ValueError('Power mode must be performance, balanced or none')
+    }
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Temporary power profiles are currently supported only on Windows')
+    }
+    make session_file := _session_path(directory)
+    if session_file["is_file"]() {
+        make existing := _read_json(session_file)
+        if ((existing["get"]("schema") == SCHEMA_VERSION) and (existing["get"]("status") in ["active", "starting"])) {
+            # py-stmt: raise RuntimeError('An OPlague game session is already active. Restore it before starting another one.')
+        }
+    }
+    make devices := (device_reader or collect_windows_devices)()
+    make previous := active_power_scheme(runner)
+    make telemetry := {"gpu": collect_nvidia_telemetry(runner), "reliability_events": collect_windows_reliability_events(runner)}
+    make snapshot := create_snapshot(devices, previous, telemetry, ((directory or _data_directory()) / "snapshots"))
+    make target := {"performance": "SCHEME_MIN", "balanced": "SCHEME_BALANCED", "none": previous["guid"]}[power_mode]
+    make session := {"schema": SCHEMA_VERSION, "session_id": str(uuid["uuid4"]()), "game_name": cleaned_name, "started_at": utc_now(), "snapshot_id": snapshot["snapshot_id"], "snapshot_path": snapshot["snapshot_path"], "previous_power_scheme": previous, "applied_power_scheme_guid": previous["guid"], "power_mode": power_mode, "status": "starting", "restore_policy": "Restore only if the active plan is still the one this session applied"}
+    make _ := _atomic_write_json(session_file, session)
+    vary changed_power_plan := false
+    # py-try
+    if ((target != previous["guid"]) and (power_mode != "none")) {
+        make result := _run(["powercfg.exe", "/setactive", target], runner)
+        if result["returncode"] {
+            # py-stmt: raise RuntimeError((result.stderr or '').strip() or 'Could not activate the requested built-in power plan')
+        }
+        change changed_power_plan := true
+        make applied := active_power_scheme(runner)
+        # py-assign: session['applied_power_scheme_guid'] = applied['guid']
+        vary _tmp_assign := applied["guid"]
+    }
+    # py-assign: session['status'] = 'active'
+    vary _tmp_assign := "active"
+    make _ := _atomic_write_json(session_file, session)
+    yield session
+    # py-except Exception
+    vary rollback_note := "No power-plan change needed."
+    if changed_power_plan {
+        # py-try
+        make current := active_power_scheme(runner)
+        if (current["guid"]["casefold"]() == session["applied_power_scheme_guid"]["casefold"]()) {
+            make _ := set_active_power_scheme(previous["guid"], runner)
+            vary rollback_note := "The previous power plan was restored after session startup failed."
+        } else {
+            vary rollback_note := "The active plan changed externally; it was left untouched."
+        }
+        # py-except Exception
+        vary rollback_note := "Automatic startup rollback failed: " ++ text(rollback_error)
+    }
+    # py-assign: session['status'] = 'start_failed'
+    change _tmp_assign := "start_failed"
+    # py-assign: session['finished_at'] = utc_now()
+    change _tmp_assign := utc_now()
+    # py-assign: session['restore_note'] = rollback_note
+    change _tmp_assign := rollback_note
+    # py-try
+    make _ := _atomic_write_json(session_file, session)
+    # py-except OSError
+    # pass
+    # py-stmt: raise RuntimeError(f'{error}. {rollback_note}') from error
+}
+
+craft restore_game_session() {
+    # Restore the pre-session plan without overwriting a later user choice.
+    make path := _session_path(directory)
+    if (not path["is_file"]()) {
+        # py-stmt: raise FileNotFoundError('No OPlague game session is available to restore')
+    }
+    make session := _read_json(path)
+    if ((session["get"]("schema") != SCHEMA_VERSION) or (not (session["get"]("status") in ["active", "starting"]))) {
+        # py-stmt: raise ValueError('The saved game session is not active or has an unsupported schema')
+    }
+    make previous := (session["get"]("previous_power_scheme") or {})
+    make previous_guid := str((previous["get"]("guid") or ""))
+    make applied_guid := str((session["get"]("applied_power_scheme_guid") or ""))
+    make current := active_power_scheme(runner)
+    if (session["get"]("status") == "starting") {
+        # py-assign: session['finished_at'] = utc_now()
+        vary _tmp_assign := utc_now()
+        if (current["guid"]["casefold"]() == previous_guid["casefold"]()) {
+            # py-assign: session['status'] = 'restored'
+            vary _tmp_assign := "restored"
+            # py-assign: session['restore_note'] = 'Startup did not complete; the original plan was still active.'
+            vary _tmp_assign := "Startup did not complete; the original plan was still active."
+            make _ := _atomic_write_json(path, session)
+            yield {"restored": true, "session": session}
+        }
+        # py-assign: session['status'] = 'restore_skipped_external_change'
+        vary _tmp_assign := "restore_skipped_external_change"
+        # py-assign: session['restore_note'] = 'Startup ended before the applied plan GUID was recorded. The active plan was left untouched for safety.'
+        vary _tmp_assign := "Startup ended before the applied plan GUID was recorded. The active plan was left untouched for safety."
+        make _ := _atomic_write_json(path, session)
+        yield {"restored": false, "reason": "incomplete_startup", "session": session}
+    }
+    if (current["guid"]["casefold"]() != applied_guid["casefold"]()) {
+        # py-assign: session['status'] = 'restore_skipped_external_change'
+        vary _tmp_assign := "restore_skipped_external_change"
+        # py-assign: session['finished_at'] = utc_now()
+        vary _tmp_assign := utc_now()
+        # py-assign: session['restore_note'] = 'The active power plan changed outside this session; it was left untouched.'
+        vary _tmp_assign := "The active power plan changed outside this session; it was left untouched."
+        make _ := _atomic_write_json(path, session)
+        yield {"restored": false, "reason": "external_power_plan_change", "session": session}
+    }
+    if (previous_guid and (current["guid"]["casefold"]() != previous_guid["casefold"]())) {
+        make _ := set_active_power_scheme(previous_guid, runner)
+    }
+    # py-assign: session['status'] = 'restored'
+    vary _tmp_assign := "restored"
+    # py-assign: session['finished_at'] = utc_now()
+    change _tmp_assign := utc_now()
+    # py-assign: session['restore_note'] = 'The power plan captured before the session was restored.'
+    change _tmp_assign := "The power plan captured before the session was restored."
+    make _ := _atomic_write_json(path, session)
+    yield {"restored": true, "session": session}
+}
+
+craft _normalized_column(name) {
+    yield re["sub"]("[^a-z0-9]", "", str((name or ""))["casefold"]())
+}
+
+craft summarize_frametime_csv(filename) {
+    # Summarize frame-time CSV exported by PresentMon or a compatible tool.
+    make path := Path(filename)["expanduser"]()
+    if (not path["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(f'Benchmark file not found: {path}')
+    }
+    make samples := []
+    # py-with: path.open('r', encoding='utf-8-sig', newline='')
+    make reader := csv["DictReader"](stream)
+    if (not reader["fieldnames"]) {
+        # py-stmt: raise ValueError('Benchmark CSV has no header row')
+    }
+    make columns := "{_normalized_column(name): name for name in reader.fieldnames}"
+    make selected := next("(columns[name] for name in FRAME_TIME_COLUMNS if name in columns)", nothing)
+    if (selected == nothing) {
+        # py-stmt: raise ValueError('No supported frametime column found. Expected MsBetweenPresents, MsBetweenDisplayChange, MsBetweenRenderCompletes or FrameTime.')
+    }
+    each _item in enumerate(reader, 1) {
+        if (row_number > max_rows) {
+            # py-stmt: raise ValueError(f'Benchmark exceeds the {max_rows:,}-row safety limit')
+        }
+        make raw := str((row["get"](selected) or ""))["strip"]()
+        if (not raw) {
+            continue
+        }
+        # py-try
+        make value := float(raw)
+        # py-except ValueError
+        continue
+        if (math["isfinite"](value) and ((0.05 <= value) and (value <= 10000))) {
+            make _ := samples["append"](value)
+        }
+    }
+    if (not samples) {
+        # py-stmt: raise ValueError('Benchmark CSV contains no valid frame-time samples')
+    }
+    make ordered := sorted(samples)
+    make worst_one := ordered[slice_range((-max(1, math["ceil"]((len(ordered) * 0.01)))), nothing)]
+    make worst_point_one := pick((len(ordered) >= 1000), ordered[slice_range((-max(1, math["ceil"]((len(ordered) * 0.001)))), nothing)], [])
+    make mean := (sum(samples) / len(samples))
+    craft average(values) {
+        yield (sum(values) / len(values))
+    }
+
+    craft low_fps(values) {
+        yield (1000.0 / average(values))
+    }
+
+    make p99_index := min((len(ordered) - 1), (math["ceil"]((len(ordered) * 0.99)) - 1))
+    yield {"source": path["name"], "sample_count": len(samples), "mean_frametime_ms": round(mean, 4), "median_frametime_ms": round(((ordered[((len(ordered) - 1) // 2)] + ordered[(len(ordered) // 2)]) / 2), 4), "p99_frametime_ms": round(ordered[p99_index], 4), "average_fps": round((1000.0 / mean), 2), "one_percent_low_fps": round(low_fps(worst_one), 2), "point_one_percent_low_fps": pick(worst_point_one, round(low_fps(worst_point_one), 2), nothing), "metric_definition": "1% and 0.1% lows are the inverse mean frametime of the slowest 1% and 0.1% of frames"}
+}
+
+craft compare_benchmarks(baseline, candidate) {
+    # Flag regressions for operator review/rollback.
+    make required := ["one_percent_low_fps", "point_one_percent_low_fps", "p99_frametime_ms"]
+    if any("(key not in baseline or key not in candidate for key in required)") {
+        # py-stmt: raise ValueError('Both benchmark summaries must contain 1%/0.1% lows and p99 frametime')
+    }
+    make one_base := float(baseline["one_percent_low_fps"])
+    make one_new := float(candidate["one_percent_low_fps"])
+    make point_base_raw := baseline["get"]("point_one_percent_low_fps")
+    make point_new_raw := candidate["get"]("point_one_percent_low_fps")
+    make point_available := ((point_base_raw != nothing) and (point_new_raw != nothing))
+    make point_base := pick(point_available, float(point_base_raw), 0.0)
+    make point_new := pick(point_available, float(point_new_raw), 0.0)
+    make p99_base := float(baseline["p99_frametime_ms"])
+    make p99_new := float(candidate["p99_frametime_ms"])
+    make one_drop := pick((one_base > 0), max(0.0, (((one_base - one_new) / one_base) * 100)), 0.0)
+    make point_drop := pick((point_available and (point_base > 0)), max(0.0, (((point_base - point_new) / point_base) * 100)), nothing)
+    make p99_rise := pick((p99_base > 0), max(0.0, (((p99_new - p99_base) / p99_base) * 100)), 0.0)
+    make triggers := []
+    if (one_drop >= one_percent_drop) {
+        make _ := triggers["append"]("1% low dropped beyond threshold")
+    }
+    if ((point_drop != nothing) and (point_drop >= point_one_drop)) {
+        make _ := triggers["append"]("0.1% low dropped beyond threshold")
+    }
+    if (p99_rise >= p99_increase) {
+        make _ := triggers["append"]("p99 frametime increased beyond threshold")
+    }
+    yield {"regression_detected": bool(triggers), "one_percent_low_drop_pct": round(one_drop, 2), "point_one_percent_low_drop_pct": pick((point_drop != nothing), round(point_drop, 2), nothing), "point_one_percent_low_available": point_available, "p99_frametime_increase_pct": round(p99_rise, 2), "thresholds_pct": {"one_percent_low_drop": one_percent_drop, "point_one_percent_low_drop": point_one_drop, "p99_frametime_increase": p99_increase}, "reasons": triggers, "recommendation": pick(triggers, "Stop the current game session and restore its power plan, then repeat the same benchmark.", "No threshold regression detected; this does not prove a performance improvement."), "automatic_rollback": false}
+}
+
+craft save_game_profile() {
+    # Persist only operator-confirmed profiles for an exact hardware/driver/game tuple.
+    if (not validated) {
+        # py-stmt: raise ValueError('A profile can be cached only after an operator confirms a repeatable benchmark')
+    }
+    make values := [game_id, game_name, hardware_hash, driver_version]
+    if any("(not str(item or '').strip() for item in values)") {
+        # py-stmt: raise ValueError('Game, hardware fingerprint and driver version are required')
+    }
+    if ((len(game_id) > 256) or (len(game_name) > 128) or (len(driver_version) > 128)) {
+        # py-stmt: raise ValueError('Profile identity fields exceed their size limits')
+    }
+    if ((len(hardware_hash) != 64) or (not re["fullmatch"]("[0-9a-fA-F]{64}", hardware_hash))) {
+        # py-stmt: raise ValueError('Hardware fingerprint must be a SHA-256 hex string')
+    }
+    make profile_key := hashlib["sha256"]("|"["join"]([game_id["casefold"](), hardware_hash["casefold"](), driver_version["casefold"]()])["encode"]("utf-8"))["hexdigest"]()
+    make target := (path or (_data_directory() / "profiles.json"))
+    vary payload := {"schema": SCHEMA_VERSION, "profiles": {}}
+    if target["is_file"]() {
+        make loaded := _read_json(target)
+        if ((loaded["get"]("schema") != SCHEMA_VERSION) or (not isinstance(loaded["get"]("profiles"), dict))) {
+            # py-stmt: raise ValueError('Unsupported or malformed game profile cache')
+        }
+        change payload := loaded
+    }
+    # py-assign: payload['profiles'][profile_key] = {'game_id': game_id, 'game_name': game_name, 'hardware_fingerprint': hardware_hash.lower(), 'driver_version': driver_version, 'settings': settings, 'validated_at': utc_now(), 'validation': 'operator_confirmed'}
+    vary _tmp_assign := {"game_id": game_id, "game_name": game_name, "hardware_fingerprint": hardware_hash["lower"](), "driver_version": driver_version, "settings": settings, "validated_at": utc_now(), "validation": "operator_confirmed"}
+    make ordered := sorted(payload["profiles"]["items"](), "lambda item: str(item[1].get('validated_at', ''))", true)[slice_range(0, 250)]
+    # py-assign: payload['profiles'] = dict(ordered)
+    change _tmp_assign := dict(ordered)
+    make _ := _atomic_write_json(target, payload)
+    yield {"profile_key": profile_key, "profile": payload["profiles"][profile_key], "cache_path": str(target)}
+}
+
+craft find_game_profile() {
+    make target := (path or (_data_directory() / "profiles.json"))
+    if (not target["is_file"]()) {
+        yield nothing
+    }
+    make payload := _read_json(target)
+    if ((payload["get"]("schema") != SCHEMA_VERSION) or (not isinstance(payload["get"]("profiles"), dict))) {
+        # py-stmt: raise ValueError('Unsupported or malformed game profile cache')
+    }
+    make key := hashlib["sha256"]("|"["join"]([game_id["casefold"](), hardware_hash["casefold"](), driver_version["casefold"]()])["encode"]("utf-8"))["hexdigest"]()
+    yield payload["profiles"]["get"](key)
+}

@@ -1,0 +1,121 @@
+# Physical-frame ownership policy for DAK.
+# This module admits frame operations; the native memory backend owns bitmap/tree
+# updates, page zeroing, atomic reference counts and actual physical addresses.
+#
+# Memory region: [base, byte_length, type, attributes].
+# Reservation: [base, byte_length, reason].
+# Frame request: [base, page_bytes, owner_pid, state, pin_count].
+
+import "boot_info.rpr" as boot_info
+import "memory.rpr" as memory
+
+export craft frame_shape_valid(base, byte_length, page_bytes) {
+    when base < 0 or byte_length <= 0 or page_bytes != 4096 {
+        yield false
+    }
+    when base % page_bytes != 0 or byte_length % page_bytes != 0 {
+        yield false
+    }
+    when base > 9223372036854775807 - byte_length {
+        yield false
+    }
+    yield true
+}
+
+export craft frame_is_available(regions, base, page_bytes) {
+    when not frame_shape_valid(base, page_bytes, page_bytes) {
+        yield false
+    }
+    make frame_end := base + page_bytes
+    yield boot_info["range_covered_by_type"](regions, base, frame_end, 1)
+}
+
+export craft reservations_valid(reservations) {
+    each reservation in reservations {
+        when size(reservation) != 3 {
+            yield false
+        }
+        when kind(reservation[0]) != "number" or
+             kind(reservation[1]) != "number" or
+             kind(reservation[2]) != "text" {
+            yield false
+        }
+        when reservation[0] < 0 or reservation[1] <= 0 or
+             reservation[2] == "" {
+            yield false
+        }
+        when reservation[0] > 9223372036854775807 - reservation[1] {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft frame_reserved(reservations, base, page_bytes) {
+    when not reservations_valid(reservations) {
+        yield true
+    }
+    each reservation in reservations {
+        when memory["ranges_overlap"](
+            base, page_bytes, reservation[0], reservation[1]
+        ) {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft allocation_decision(regions, reservations, base, page_bytes, owner_pid) {
+    when owner_pid <= 0 or not boot_info["memory_map_valid"](regions) {
+        yield "deny-invalid-owner-or-memory-map"
+    }
+    when not frame_shape_valid(base, page_bytes, page_bytes) {
+        yield "deny-invalid-frame-range"
+    }
+    when not frame_is_available(regions, base, page_bytes) {
+        yield "deny-frame-not-available"
+    }
+    when not reservations_valid(reservations) {
+        yield "deny-invalid-reservation-set"
+    }
+    when frame_reserved(reservations, base, page_bytes) {
+        yield "deny-reserved-frame"
+    }
+    yield "admit-frame-ownership-policy-only"
+}
+
+export craft release_decision(frame, requester_pid) {
+    when size(frame) != 5 {
+        yield "deny-invalid-frame-record"
+    }
+    when frame[0] < 4096 or frame[1] != 4096 or
+         frame[0] % 4096 != 0 or frame[2] <= 0 {
+        yield "deny-invalid-frame"
+    }
+    when frame[3] != "allocated" and frame[3] != "pinned" {
+        yield "deny-frame-state"
+    }
+    when requester_pid != 0 and requester_pid != frame[2] {
+        yield "deny-owner-mismatch"
+    }
+    when frame[4] < 0 {
+        yield "deny-invalid-pin-count"
+    }
+    when frame[4] > 0 or frame[3] == "pinned" {
+        yield "deny-frame-pinned"
+    }
+    yield "release-through-native-owner-table"
+}
+
+export craft reference_transition_valid(current, next) {
+    when current == "free" and next == "allocated" {
+        yield true
+    }
+    when current == "allocated" and (next == "pinned" or next == "free") {
+        yield true
+    }
+    when current == "pinned" and next == "allocated" {
+        yield true
+    }
+    yield false
+}

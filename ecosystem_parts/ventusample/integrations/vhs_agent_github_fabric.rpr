@@ -1,0 +1,30 @@
+# VHS Agent x GitHub Fabric v1 - VentuSample offline-audio policy.
+# The assistant is never dispatched from realtime callbacks or DSP workers.
+export make VAGF_SCHEMA := "vhs.agent-github-profile.v1"
+export make VAGF_REPOSITORY := "Ivan-VHS/VentuSample"
+export make VAGF_DOMAIN := "offline_audio_generation_dsp_sample_and_music_workflows"
+export make VAGF_MODULES := ["repo_sentinel", "pr_reviewer", "issue_triage", "ci_failure_diagnoser", "offline_audio_review", "dsp_regression_radar", "sample_pack_consistency", "audio_format_compatibility", "loudness_policy_auditor", "deterministic_render_guard", "documentation_steward", "release_readiness", "architecture_drift", "portfolio_digest", "interactive_repository_assistant"]
+export make VAGF_TRIGGERS := ["pull_request", "issues", "issue_comment", "workflow_run", "workflow_dispatch", "schedule"]
+export make VAGF_ALLOWED_ACTIONS := ["read.repository", "read.pull_requests", "read.issues", "read.workflow_runs", "read.pull_request_files", "write.issue_comment", "write.step_summary"]
+export make VAGF_DENIED_ACTIONS := ["write.repository_content", "push.branch", "merge.pull_request", "enable.auto_merge", "bypass.branch_protection", "change.repository_settings", "change.actions_secrets", "deploy.release", "delete.branch", "audio_device.control", "realtime_callback_network", "write.audio_output_device", "write.remote_memory"]
+export make VAGF_HUMAN_GATED_ACTIONS := ["write.repository_content", "push.branch", "merge.pull_request", "enable.auto_merge", "change.repository_settings", "change.actions_secrets", "deploy.release", "audio_device.control", "write.audio_output_device"]
+
+export craft vagf_module_known(module_id) {
+    when kind(module_id) != "text" { yield false }
+    yield contains(VAGF_MODULES, module_id)
+}
+export craft vagf_trigger_allowed(trigger) {
+    when kind(trigger) != "text" { yield false }
+    yield contains(VAGF_TRIGGERS, trigger)
+}
+export craft vagf_action_allowed(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(VAGF_ALLOWED_ACTIONS, action) and not contains(VAGF_DENIED_ACTIONS, action)
+}
+export craft vagf_action_requires_human(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(VAGF_HUMAN_GATED_ACTIONS, action)
+}
+export craft vagf_profile_record() {
+    yield [VAGF_SCHEMA, VAGF_REPOSITORY, VAGF_DOMAIN, VAGF_MODULES, VAGF_TRIGGERS, VAGF_ALLOWED_ACTIONS, VAGF_DENIED_ACTIONS, VAGF_HUMAN_GATED_ACTIONS]
+}

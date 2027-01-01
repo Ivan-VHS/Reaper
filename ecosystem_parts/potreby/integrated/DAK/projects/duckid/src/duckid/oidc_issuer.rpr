@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/oidc_issuer.py
+# Target language: Reaper (.rpr)
+
+# Cryptographic primitives for DuckID's loopback-only OpenID Provider.
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import time
+# py-import: from typing import Any
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.identity_store import IdentityStore
+make ISSUER_HOST := "127.0.0.1"
+make DEFAULT_PORT := 8768
+make ACCESS_TOKEN_TTL := 600
+make REFRESH_TOKEN_TTL := (((30 * 24) * 60) * 60)
+craft b64url(data) {
+    yield base64["urlsafe_b64encode"](data)["rstrip"]("b'='")["decode"]("ascii")
+}
+
+# class OIDCIssuer
+# Issue Ed25519-signed ID and access tokens for registered local apps.
+craft OIDCIssuer____init__(self, store, port) {
+    # py-assign: self.store = store
+    vary _tmp_assign := store
+    # py-assign: self.issuer = f'http://{ISSUER_HOST}:{port}'
+    change _tmp_assign := "http://" ++ text(ISSUER_HOST) ++ ":" ++ text(port)
+    # py-assign: self._private_key, self._public_key, self.kid = self._load_or_create_key()
+    change _tmp_assign := self["_load_or_create_key"]()
+}
+
+craft OIDCIssuer___load_or_create_key(self) {
+    # py-try
+    # py-import: from cryptography.hazmat.primitives import serialization
+    # py-import: from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    # py-except ImportError
+    # py-stmt: raise DuckIDError("Install DuckID's cryptography dependency to initialize the local issuer.") from exc
+    make record := self["store"]["vault"]["get"]("oidc-signing-key")
+    if (record and isinstance(record["get"]("private_pem"), str)) {
+        # py-try
+        vary private_key := serialization["load_pem_private_key"](record["private_pem"]["encode"]("ascii"), nothing)
+        # py-except (ValueError, TypeError)
+        # py-stmt: raise DuckIDError('DuckID signing key is damaged. Do not delete it unless you intend to invalidate every app session.') from exc
+        if (not isinstance(private_key, Ed25519PrivateKey)) {
+            # py-stmt: raise DuckIDError('Stored DuckID signing key is not Ed25519.')
+        }
+    } else {
+        make _ := self["store"]["vault"]["check_available"]()
+        vary private_key := Ed25519PrivateKey["generate"]()
+        make private_pem := private_key["private_bytes"](serialization["Encoding"]["PEM"], serialization["PrivateFormat"]["PKCS8"], serialization["NoEncryption"]())["decode"]("ascii")
+        make _ := self["store"]["vault"]["put"]("oidc-signing-key", {"private_pem": private_pem, "algorithm": "EdDSA", "created_at": int(time["time"]())})
+    }
+    make public_key := private_key["public_key"]()
+    make raw_public := public_key["public_bytes"](serialization["Encoding"]["Raw"], serialization["PublicFormat"]["Raw"])
+    make kid := hashlib["sha256"](raw_public)["hexdigest"]()[slice_range(0, 24)]
+    yield [private_key, public_key, kid]
+}
+
+craft OIDCIssuer__metadata(self) {
+    yield {"issuer": self["issuer"], "authorization_endpoint": (self["issuer"] + "/authorize"), "token_endpoint": (self["issuer"] + "/token"), "userinfo_endpoint": (self["issuer"] + "/userinfo"), "jwks_uri": (self["issuer"] + "/jwks.json"), "revocation_endpoint": (self["issuer"] + "/revoke"), "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"], "subject_types_supported": ["public"], "id_token_signing_alg_values_supported": ["EdDSA"], "token_endpoint_auth_methods_supported": ["none"], "code_challenge_methods_supported": ["S256"], "scopes_supported": ["openid", "profile", "offline_access"], "claims_supported": ["iss", "sub", "aud", "iat", "exp", "nonce", "name", "preferred_username"]}
+}
+
+craft OIDCIssuer__jwks(self) {
+    # py-import: from cryptography.hazmat.primitives import serialization
+    make raw := self["_public_key"]["public_bytes"](serialization["Encoding"]["Raw"], serialization["PublicFormat"]["Raw"])
+    yield {"keys": [{"kty": "OKP", "crv": "Ed25519", "use": "sig", "alg": "EdDSA", "kid": self["kid"], "x": b64url(raw)}]}
+}
+
+craft OIDCIssuer__issue_pair(self, client, profile, scopes, nonce) {
+    # py-try
+    # py-import: import jwt
+    # py-except ImportError
+    # py-stmt: raise DuckIDError("Install DuckID's PyJWT dependency to issue local tokens.") from exc
+    # py-import: import secrets
+    make now := int(time["time"]())
+    make base_claims := {"iss": self["issuer"], "sub": profile["sub"], "aud": client["client_id"], "iat": now, "auth_time": now}
+    make access_claims := {"exp": (now + ACCESS_TOKEN_TTL), "jti": b64url(secrets["token_bytes"](18)), "client_id": client["client_id"], "scope": " "["join"](scopes), "token_use": "access"}
+    make id_claims := {"exp": (now + ACCESS_TOKEN_TTL)}
+    if nonce {
+        # py-assign: id_claims['nonce'] = nonce
+        vary _tmp_assign := nonce
+    }
+    if ("profile" in scopes) {
+        # py-assign: id_claims['name'] = profile['display_name']
+        vary _tmp_assign := profile["display_name"]
+        # py-assign: id_claims['preferred_username'] = profile['preferred_username']
+        vary _tmp_assign := profile["preferred_username"]
+    }
+    make headers := {"kid": self["kid"]}
+    make access_token := jwt["encode"](access_claims, self["_private_key"], "EdDSA", {"typ": "at+jwt"})
+    make id_token := jwt["encode"](id_claims, self["_private_key"], "EdDSA", {"typ": "JWT"})
+    yield {"access_token": access_token, "id_token": id_token, "token_type": "Bearer", "expires_in": ACCESS_TOKEN_TTL, "scope": " "["join"](scopes)}
+}
+
+craft OIDCIssuer__decode_access_token(self, token) {
+    # py-try
+    # py-import: import jwt
+    make claims := jwt["decode"](token, self["_public_key"], ["EdDSA"], self["issuer"], {"verify_aud": false})
+    # py-except Exception
+    # py-stmt: raise DuckIDError('Access token is invalid or expired.') from exc
+    if ((claims["get"]("token_use") != "access") or (not isinstance(claims["get"]("client_id"), str))) {
+        # py-stmt: raise DuckIDError('Token is not a DuckID access token.')
+    }
+    if (claims["get"]("aud") != claims["get"]("client_id")) {
+        # py-stmt: raise DuckIDError('Token audience does not match its client.')
+    }
+    if (self["store"]["get_client"](claims["client_id"]) == nothing) {
+        # py-stmt: raise DuckIDError('The application that received this token has been revoked.')
+    }
+    yield claims
+}

@@ -1,0 +1,19 @@
+import "../../automation/reaper/sysmon_pulse_core.rpr" as sysmon
+
+make cpu := sysmon.sysmon_parse_cpu_ticks("cpu 100 2 30 60 8 4 3 1\n")
+assert(cpu == [208, 68], "CPU aggregate must include all counters")
+make busy := sysmon.sysmon_cpu_usage_percent([208, 68], [320, 100])
+assert(busy > 71.4 and busy < 71.5, "CPU busy percent must match the reference delta")
+assert(sysmon.sysmon_cpu_usage_percent([10, 4], [10, 4]) == nothing,
+    "zero delta returns unknown")
+
+make mem := sysmon.sysmon_parse_meminfo(
+    "MemTotal: 4096 kB\nMemAvailable: 1024 kB\nSwapTotal: 2048 kB\nSwapFree: 1024 kB\n")
+assert(mem["MemTotal"] == 4194304 and mem["MemAvailable"] == 1048576,
+    "memory values are bytes")
+make irq := sysmon.sysmon_parse_interrupts(
+    "CPU0 CPU1\n  0: 10 12 IO-APIC timer\nNMI: 2 3 Non-maskable interrupts\n")
+assert(irq["0"] == 22 and irq["NMI"] == 5,
+    "interrupt parser ignores non-numeric descriptions")
+assert(sysmon.sysmon_format_bytes(1572864) == "1.5 MiB", "byte formatting")
+emit "PYTYLIKI_SYSMON_PULSE_CONFORMANCE:PASS"

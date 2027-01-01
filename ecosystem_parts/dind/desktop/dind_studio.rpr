@@ -1,0 +1,323 @@
+# Converted from Python: desktop/dind_studio.py
+# Target language: Reaper (.rpr)
+
+# DIND Studio — native scene, node-flow and timeline workbench.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# class DINDStudio(tk.Tk)
+craft DINDStudio____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("DIND / Motion Picture Studio")
+    make _ := self["geometry"]("1440x900")
+    make _ := self["minsize"](1120, 700)
+    make _ := self["configure"]("#0A1118")
+    # py-assign: self.project = {'schema': 'dind.project.v1', 'name': 'Untitled Film', 'scenes': [{'name': 'Scene 01 · Opening', 'duration': 8.0, 'prompt': 'Establishing frame — dusk, atmospheric depth.'}, {'name': 'Scene 02 · Detail', 'duration': 5.0, 'prompt': 'Close-up — controlled camera movement.'}]}
+    vary _tmp_assign := {"schema": "dind.project.v1", "name": "Untitled Film", "scenes": [{"name": "Scene 01 · Opening", "duration": 8.0, "prompt": "Establishing frame — dusk, atmospheric depth."}, {"name": "Scene 02 · Detail", "duration": 5.0, "prompt": "Close-up — controlled camera movement."}]}
+    # py-assign: self.selected = 0
+    change _tmp_assign := 0
+    # py-assign: self.playing = False
+    change _tmp_assign := false
+    # py-assign: self.playhead = 0.0
+    change _tmp_assign := 0.0
+    make _ := self["_build"]()
+    make _ := self["_refresh_scenes"]()
+    make _ := self["_draw_viewer"]()
+    make _ := self["_draw_timeline"]()
+    make _ := self["_draw_graph"]()
+}
+
+craft DINDStudio___build(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"](".", ["Segoe UI", 10], "#111C26", "#E7F0F7")
+    make _ := style["configure"]("TFrame", "#0A1118")
+    make _ := style["configure"]("Panel.TFrame", "#111C26", "ridge", 1)
+    make _ := style["configure"]("TLabel", "#111C26", "#E7F0F7")
+    make _ := style["configure"]("Muted.TLabel", "#93A9B9")
+    make _ := style["configure"]("Hero.TLabel", "#0A1118", "#F6FAFD", ["Segoe UI Semibold", 22])
+    make _ := style["configure"]("TButton", "#1C2B38", "#EAF3F9", [12, 8], "#344958")
+    make _ := style["map"]("TButton", [["active", "#294254"], ["pressed", "#16232D"]])
+    make _ := style["configure"]("Accent.TButton", "#56C7D7", "#07151B", [13, 9], ["Segoe UI Semibold", 10])
+    make _ := style["map"]("Accent.TButton", [["active", "#8CE2EB"], ["pressed", "#3DA9B8"]])
+    make _ := style["configure"]("Treeview", "#0F1A23", "#0F1A23", "#E7F0F7", 30)
+    make _ := style["configure"]("Treeview.Heading", "#1B2C39", "#A9DDE3", [8, 7], "flat")
+    make _ := style["map"]("Treeview", [["selected", "#194451"]], [["selected", "#FFFFFF"]])
+    make shell := ttk["Frame"](self, 16)
+    make _ := shell["pack"]("both", true)
+    make head := ttk["Frame"](shell)
+    make _ := head["pack"]("x", [0, 12])
+    make _ := ttk["Label"](head, "DIND", "Hero.TLabel")["pack"]("left")
+    make _ := ttk["Label"](head, "MOTION PICTURE STUDIO   /   SCENE · COMPOSITE · TIME", "Muted.TLabel")["pack"]("left", 18, [9, 0])
+    make _ := ttk["Button"](head, "New", self["new_project"])["pack"]("right")
+    make _ := ttk["Button"](head, "Open", self["open_project"])["pack"]("right", 6)
+    make _ := ttk["Button"](head, "Save", self["save_project"])["pack"]("right")
+    make _ := ttk["Button"](head, "Render plan", "Accent.TButton", self["render_plan"])["pack"]("right", 6)
+    make body := ttk["Frame"](shell)
+    make _ := body["pack"]("both", true)
+    make left := ttk["Frame"](body, "Panel.TFrame", 12)
+    make _ := left["pack"]("left", "y")
+    make _ := left["configure"](230)
+    make _ := left["pack_propagate"](false)
+    make _ := ttk["Label"](left, "SHOT LIST", ["Segoe UI Semibold", 11])["pack"]("w")
+    # py-assign: self.scene_tree = ttk.Treeview(left, show='tree', selectmode='browse', height=18)
+    vary _tmp_assign := ttk["Treeview"](left, "tree", "browse", 18)
+    make _ := self["scene_tree"]["pack"]("both", true, [10, 8])
+    make _ := self["scene_tree"]["bind"]("<<TreeviewSelect>>", self["_select_scene"])
+    make _ := ttk["Button"](left, "+ Add scene", self["add_scene"])["pack"]("x")
+    make centre := ttk["Frame"](body, "Panel.TFrame", 12)
+    make _ := centre["pack"]("left", "both", true, 12)
+    make toolbar := ttk["Frame"](centre)
+    make _ := toolbar["pack"]("x", [0, 8])
+    # py-assign: self.scene_title = ttk.Label(toolbar, text='Scene 01 · Opening', font=('Segoe UI Semibold', 12))
+    change _tmp_assign := ttk["Label"](toolbar, "Scene 01 · Opening", ["Segoe UI Semibold", 12])
+    make _ := self["scene_title"]["pack"]("left")
+    make _ := ttk["Button"](toolbar, "Node graph", self["show_graph"])["pack"]("right")
+    make _ := ttk["Button"](toolbar, "Preview", self["toggle_preview"])["pack"]("right", 6)
+    # py-assign: self.viewer = tk.Canvas(centre, height=420, bg='#070D13', highlightthickness=0)
+    change _tmp_assign := tk["Canvas"](centre, 420, "#070D13", 0)
+    make _ := self["viewer"]["pack"]("both", true)
+    make _ := self["viewer"]["bind"]("<Configure>", "lambda _event: self._draw_viewer()")
+    make footer := ttk["Frame"](centre)
+    make _ := footer["pack"]("x", [9, 0])
+    # py-assign: self.time_label = ttk.Label(footer, text='00:00.000', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](footer, "00:00.000", "Muted.TLabel")
+    make _ := self["time_label"]["pack"]("left")
+    # py-assign: self.prompt = tk.Text(footer, height=3, wrap='word', bg='#0C1720', fg='#DDEAF2', insertbackground='#56C7D7', relief='flat', padx=10, pady=8, font=('Segoe UI', 9))
+    change _tmp_assign := tk["Text"](footer, 3, "word", "#0C1720", "#DDEAF2", "#56C7D7", "flat", 10, 8, ["Segoe UI", 9])
+    make _ := self["prompt"]["pack"]("left", "x", true, [12, 0])
+    make _ := self["prompt"]["bind"]("<FocusOut>", self["_save_prompt"])
+    make right := ttk["Frame"](body, "Panel.TFrame", 14)
+    make _ := right["pack"]("left", "y")
+    make _ := right["configure"](260)
+    make _ := right["pack_propagate"](false)
+    make _ := ttk["Label"](right, "SHOT INSPECTOR", ["Segoe UI Semibold", 11])["pack"]("w")
+    each _item in [["FORMAT", "3840 × 2160"], ["FRAME RATE", "24 fps"], ["COLOR PIPELINE", "ACEScg"], ["DELIVERY", "Local review"]] {
+        make card := ttk["Frame"](right, "Panel.TFrame", 9)
+        make _ := card["pack"]("x", [10, 0])
+        make _ := ttk["Label"](card, label, "Muted.TLabel")["pack"]("w")
+        make _ := ttk["Label"](card, value, ["Segoe UI Semibold", 10])["pack"]("w", [3, 0])
+    }
+    make _ := ttk["Separator"](right)["pack"]("x", 14)
+    make _ := ttk["Label"](right, "PIPELINE", "Muted.TLabel")["pack"]("w")
+    # py-assign: self.graph = tk.Canvas(right, height=220, bg='#0B1620', highlightthickness=0)
+    change _tmp_assign := tk["Canvas"](right, 220, "#0B1620", 0)
+    make _ := self["graph"]["pack"]("x", [8, 0])
+    make timeline := ttk["Frame"](shell, "Panel.TFrame", 10)
+    make _ := timeline["pack"]("x", [12, 0])
+    make _ := ttk["Label"](timeline, "TIMELINE  /  EDIT DECISION LIST", "Muted.TLabel")["pack"]("w")
+    # py-assign: self.timeline = tk.Canvas(timeline, height=126, bg='#0B151E', highlightthickness=0)
+    change _tmp_assign := tk["Canvas"](timeline, 126, "#0B151E", 0)
+    make _ := self["timeline"]["pack"]("x", [7, 0])
+    make _ := self["timeline"]["bind"]("<Button-1>", self["_seek"])
+    # py-assign: self.status = ttk.Label(shell, text='LOCAL PROJECT · NO REMOTE GENERATION REQUESTS', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](shell, "LOCAL PROJECT · NO REMOTE GENERATION REQUESTS", "Muted.TLabel")
+    make _ := self["status"]["pack"]("w", [10, 0])
+}
+
+craft DINDStudio___refresh_scenes(self) {
+    make _ := self["scene_tree"]["delete"]()
+    each _item in enumerate(self["project"]["scenes"]) {
+        make _ := self["scene_tree"]["insert"]("", "end", str(index), scene["name"])
+    }
+    if self["project"]["scenes"] {
+        make _ := self["scene_tree"]["selection_set"](str(self["selected"]))
+        make _ := self["_load_selected"]()
+    }
+}
+
+craft DINDStudio___load_selected(self) {
+    if (not self["project"]["scenes"]) {
+        yield nothing
+    }
+    make scene := self["project"]["scenes"][self["selected"]]
+    make _ := self["scene_title"]["configure"](scene["name"])
+    make _ := self["prompt"]["delete"]("1.0", "end")
+    make _ := self["prompt"]["insert"]("1.0", scene["get"]("prompt", ""))
+    make _ := self["_draw_viewer"]()
+    make _ := self["_draw_timeline"]()
+}
+
+craft DINDStudio___select_scene(self, _event) {
+    make selected := self["scene_tree"]["selection"]()
+    if selected {
+        make _ := self["_save_prompt"]()
+        # py-assign: self.selected = int(selected[0])
+        vary _tmp_assign := int(selected[0])
+        make _ := self["_load_selected"]()
+    }
+}
+
+craft DINDStudio___save_prompt(self, _event) {
+    if (self["project"]["scenes"] and hasattr(self, "prompt")) {
+        # py-assign: self.project['scenes'][self.selected]['prompt'] = self.prompt.get('1.0', 'end-1c')
+        vary _tmp_assign := self["prompt"]["get"]("1.0", "end-1c")
+    }
+}
+
+craft DINDStudio__add_scene(self) {
+    make _ := self["_save_prompt"]()
+    make number := (len(self["project"]["scenes"]) + 1)
+    make _ := self["project"]["scenes"]["append"]({"name": "Scene " ++ text(number) ++ " · New shot", "duration": 6.0, "prompt": ""})
+    # py-assign: self.selected = len(self.project['scenes']) - 1
+    vary _tmp_assign := (len(self["project"]["scenes"]) - 1)
+    make _ := self["_refresh_scenes"]()
+}
+
+craft DINDStudio___draw_viewer(self) {
+    if (not hasattr(self, "viewer")) {
+        yield nothing
+    }
+    make c := self["viewer"]
+    make _ := c["delete"]("all")
+    # py-assign: w, h = (max(640, c.winfo_width()), max(320, c.winfo_height()))
+    vary _tmp_assign := [max(640, c["winfo_width"]()), max(320, c["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    each y in range(0, h, 5) {
+        make shade := (12 + int(((12 * y) / h)))
+        make _ := c["create_rectangle"](0, y, w, (y + 5), "#" ++ text(shade) ++ text((shade + 7)) ++ text((shade + 15)), "")
+    }
+    make _ := c["create_rectangle"](18, 18, (w - 18), (h - 18), "#496676", 2)
+    make _ := c["create_rectangle"](24, 24, (w - 24), (h - 24), "#182D3B", 1)
+    make horizon := int((h * 0.63))
+    make _ := c["create_polygon"](24, horizon, (w * 0.28), (h * 0.3), (w * 0.48), (h * 0.57), (w * 0.72), (h * 0.23), (w - 24), horizon, "#203C4B", "#5AA0AE", 2)
+    make _ := c["create_polygon"](24, (h - 24), 24, horizon, (w * 0.32), (h * 0.72), (w * 0.52), (h * 0.58), (w * 0.72), (h * 0.79), (w - 24), horizon, (w - 24), (h - 24), "#101E2B", "")
+    make _ := c["create_oval"]((w * 0.72), (h * 0.2), (w * 0.81), (h * 0.35), "#5AC1D0", "")
+    make _ := c["create_line"]((w * 0.5), 24, (w * 0.5), (h - 24), "#416173", [3, 7])
+    make _ := c["create_line"](24, (h * 0.5), (w - 24), (h * 0.5), "#416173", [3, 7])
+    make _ := c["create_text"](38, 38, "DIND  /  VIEWER", "nw", "#A7DCE3", ["Segoe UI", 9, "bold"])
+    make scene := pick(self["project"]["scenes"], self["project"]["scenes"][self["selected"]], {"name": "No scene"})
+    make _ := c["create_text"](38, (h - 40), scene["name"], "sw", "#FFFFFF", ["Segoe UI Semibold", 13])
+    make _ := c["create_text"]((w - 38), 38, "LOCAL PREVIS  ·  FRAME 0001", "ne", "#8EA9B8", ["Cascadia Mono", 8])
+}
+
+craft DINDStudio___draw_timeline(self) {
+    if (not hasattr(self, "timeline")) {
+        yield nothing
+    }
+    make c := self["timeline"]
+    make _ := c["delete"]("all")
+    make w := max(600, c["winfo_width"]())
+    make _ := c["create_rectangle"](0, 0, w, 126, "#0B151E", "")
+    each i in range(9) {
+        make x := (110 + ((i * (w - 130)) / 8))
+        make _ := c["create_line"](x, 10, x, 120, "#213745")
+        make _ := c["create_text"](x, 8, text((i * 5)) ++ "s", "n", "#7895A6", ["Cascadia Mono", 8])
+    }
+    vary y := 38
+    each _item in enumerate(self["project"]["scenes"]) {
+        make x1 := (110 + (index * 150))
+        make x2 := (x1 + max(110, min(210, (scene["get"]("duration", 6.0) * 16))))
+        make _ := c["create_rectangle"](x1, y, min(x2, (w - 8)), (y + 28), pick((index == self["selected"]), "#204957", "#1B303F"), pick((index == self["selected"]), "#56C7D7", "#405C6B"), pick((index == self["selected"]), 2, 1))
+        make _ := c["create_text"]((x1 + 8), (y + 14), scene["name"][slice_range(0, 18)], "w", "#EAF7F8", ["Segoe UI", 8])
+        change y := (y + 36)
+        if (y > 112) {
+            break
+        }
+    }
+    make px := (110 + (self["playhead"] * 16))
+    make _ := c["create_line"](px, 20, px, 122, "#F27BAA", 2)
+}
+
+craft DINDStudio___draw_graph(self) {
+    make c := self["graph"]
+    make _ := c["delete"]("all")
+    make nodes := [["INGEST", 14, 18], ["COMPOSE", 14, 70], ["RENDER", 14, 122], ["REVIEW", 14, 174]]
+    each _item in enumerate(nodes) {
+        if index {
+            make _ := c["create_line"](82, (y - 27), 82, (y - 5), "#56C7D7", 2)
+        }
+        make _ := c["create_rectangle"](x, y, 150, (y + 30), "#1B3442", "#56C7D7")
+        make _ := c["create_text"](82, (y + 15), name, "#E9F6F8", ["Segoe UI", 8, "bold"])
+    }
+}
+
+craft DINDStudio___seek(self, event) {
+    # py-assign: self.playhead = max(0.0, min(30.0, (event.x - 110) / 16))
+    vary _tmp_assign := max(0.0, min(30.0, ((event["x"] - 110) / 16)))
+    make _ := self["time_label"]["configure"](text(int((self["playhead"] // 60))) ++ ":" ++ text((int(self["playhead"]) % 60)) ++ "." ++ text((int((self["playhead"] * 1000)) % 1000)))
+    make _ := self["_draw_timeline"]()
+}
+
+craft DINDStudio__toggle_preview(self) {
+    # py-assign: self.playing = not self.playing
+    vary _tmp_assign := (not self["playing"])
+    make _ := self["status"]["configure"](pick(self["playing"], "LOCAL PREVIEW CLOCK RUNNING", "LOCAL PREVIEW PAUSED"))
+    if self["playing"] {
+        make _ := self["_tick"]()
+    }
+}
+
+craft DINDStudio___tick(self) {
+    if (not self["playing"]) {
+        yield nothing
+    }
+    # py-assign: self.playhead = (self.playhead + 0.04) % 30.0
+    vary _tmp_assign := ((self["playhead"] + 0.04) % 30.0)
+    make _ := self["time_label"]["configure"](text(int((self["playhead"] // 60))) ++ ":" ++ text((int(self["playhead"]) % 60)) ++ "." ++ text((int((self["playhead"] * 1000)) % 1000)))
+    make _ := self["_draw_timeline"]()
+    make _ := self["after"](40, self["_tick"])
+}
+
+craft DINDStudio__new_project(self) {
+    # py-assign: self.playing = False
+    vary _tmp_assign := false
+    # py-assign: self.project = {'schema': 'dind.project.v1', 'name': 'Untitled Film', 'scenes': []}
+    change _tmp_assign := {"schema": "dind.project.v1", "name": "Untitled Film", "scenes": []}
+    # py-assign: self.selected = 0
+    change _tmp_assign := 0
+    make _ := self["_refresh_scenes"]()
+    make _ := self["_draw_viewer"]()
+    make _ := self["_draw_timeline"]()
+    make _ := self["status"]["configure"]("NEW LOCAL PROJECT")
+}
+
+craft DINDStudio__open_project(self) {
+    make path := filedialog["askopenfilename"]("Open DIND project", [["DIND project", "*.dind.json"], ["JSON", "*.json"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make candidate := json["loads"](Path(path)["read_text"]("utf-8"))
+    if ((candidate["get"]("schema") != "dind.project.v1") or (not isinstance(candidate["get"]("scenes"), list))) {
+        # py-stmt: raise ValueError('Unsupported DIND project schema.')
+    }
+    # py-assign: self.project = candidate
+    vary _tmp_assign := candidate
+    # py-assign: self.selected = 0
+    change _tmp_assign := 0
+    make _ := self["_refresh_scenes"]()
+    make _ := self["status"]["configure"]("OPENED  ·  " ++ text(Path(path)["name"]))
+    # py-except (OSError, json.JSONDecodeError, ValueError, AttributeError)
+    make _ := messagebox["showerror"]("Open failed", str(error), self)
+}
+
+craft DINDStudio__save_project(self) {
+    make _ := self["_save_prompt"]()
+    make path := filedialog["asksaveasfilename"]("Save DIND project", ".dind.json", [["DIND project", "*.dind.json"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make _ := Path(path)["write_text"]((json["dumps"](self["project"], false, 2) + "\n"), "utf-8")
+    make _ := self["status"]["configure"]("SAVED  ·  " ++ text(Path(path)["name"]))
+    # py-except OSError
+    make _ := messagebox["showerror"]("Save failed", str(error), self)
+}
+
+craft DINDStudio__render_plan(self) {
+    make _ := self["_save_prompt"]()
+    make total := sum("(float(scene.get('duration', 0)) for scene in self.project['scenes'])")
+    make _ := messagebox["showinfo"]("Render plan", "Project: " ++ text(self["project"]["name"]) ++ "\nScenes: " ++ text(len(self["project"]["scenes"])) ++ "\nPlanned duration: " ++ text(total) ++ " s\n\nThis creates no render and sends no remote generation request.", self)
+}
+
+craft DINDStudio__show_graph(self) {
+    make _ := messagebox["showinfo"]("Pipeline graph", "Ingest → Compose → Render → Review\n\nThe graph is a native visual map of this local workflow; rendering services are not invoked.", self)
+}
+
+if (__name__ == "__main__") {
+    make _ := DINDStudio()["mainloop"]()
+}

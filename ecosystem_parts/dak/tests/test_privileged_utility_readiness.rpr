@@ -1,0 +1,77 @@
+# Converted from Python: tests/test_privileged_utility_readiness.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make VALIDATOR_PATH := ((ROOT / "tools") / "validate_privileged_utility_readiness.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("privileged_utility_readiness", VALIDATOR_PATH)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make MODULE := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](MODULE)
+# class PrivilegedUtilityReadinessTests(unittest.TestCase)
+# @classmethod
+craft PrivilegedUtilityReadinessTests__setUpClass(cls) {
+    # py-assign: cls.catalog = json.loads(MODULE.CATALOG.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](MODULE["CATALOG"]["read_text"]("utf-8"))
+    # py-assign: cls.readiness = json.loads(MODULE.READINESS.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](MODULE["READINESS"]["read_text"]("utf-8"))
+}
+
+craft PrivilegedUtilityReadinessTests__test_committed_gate_is_valid_and_fail_closed(self) {
+    make _ := self["assertEqual"](MODULE["validate"](self["catalog"], self["readiness"], ROOT), [])
+    make _ := self["assertEqual"](len(self["catalog"]["programs"]), 563)
+    make _ := self["assertEqual"](self["readiness"]["ready_program_ids"], [])
+    make _ := self["assertEqual"](sum("(item['effect'] != 'read' for item in self.catalog['programs'])"), 99)
+}
+
+craft PrivilegedUtilityReadinessTests__test_duplicate_catalogue_ids_are_rejected(self) {
+    make catalog := copy["deepcopy"](self["catalog"])
+    # py-assign: catalog['programs'][1]['id'] = catalog['programs'][0]['id']
+    vary _tmp_assign := catalog["programs"][0]["id"]
+    make errors := MODULE["validate"](catalog, self["readiness"], ROOT)
+    make _ := self["assertTrue"](any("('duplicate program ID' in error for error in errors)"))
+}
+
+craft PrivilegedUtilityReadinessTests__test_unmapped_provider_is_rejected(self) {
+    make catalog := copy["deepcopy"](self["catalog"])
+    make effectful := next("(item for item in catalog['programs'] if item['effect'] != 'read')")
+    # py-assign: effectful['provider'] = 'native.unowned'
+    vary _tmp_assign := "native.unowned"
+    make errors := MODULE["validate"](catalog, self["readiness"], ROOT)
+    make _ := self["assertTrue"](any("('effectful catalogue providers without a backend owner' in error for error in errors)"))
+}
+
+craft PrivilegedUtilityReadinessTests__test_ready_operation_without_evidence_is_rejected(self) {
+    make readiness := copy["deepcopy"](self["readiness"])
+    # py-assign: readiness['ready_program_ids'] = ['DKSYS-0028']
+    vary _tmp_assign := ["DKSYS-0028"]
+    make errors := MODULE["validate"](self["catalog"], readiness, ROOT)
+    make _ := self["assertTrue"](any("('no native evidence record' in error for error in errors)"))
+}
+
+craft PrivilegedUtilityReadinessTests__test_blocked_backend_cannot_advertise_binary(self) {
+    make readiness := copy["deepcopy"](self["readiness"])
+    # py-assign: readiness['backend_families'][0]['binary_target'] = 'duck-proc-kill'
+    vary _tmp_assign := "duck-proc-kill"
+    make errors := MODULE["validate"](self["catalog"], readiness, ROOT)
+    make _ := self["assertTrue"](any("('cannot advertise an entrypoint or binary target while blocked' in error for error in errors)"))
+}
+
+craft PrivilegedUtilityReadinessTests__test_native_evidence_must_point_to_real_files(self) {
+    make readiness := copy["deepcopy"](self["readiness"])
+    # py-assign: readiness['ready_program_ids'] = ['DKSYS-0028']
+    vary _tmp_assign := ["DKSYS-0028"]
+    # py-assign: readiness['native_evidence'] = [{'program_id': 'DKSYS-0028', 'status': 'release-verified', 'source_files': ['../outside.c'], 'test_files': ['tests/not-a-real-test.c'], 'build_file': 'CMakeLists.txt', 'binary_target': 'duck-proc-kill', 'workflow_file': '.github/workflows/not-a-real-workflow.yml'}]
+    change _tmp_assign := [{"program_id": "DKSYS-0028", "status": "release-verified", "source_files": ["../outside.c"], "test_files": ["tests/not-a-real-test.c"], "build_file": "CMakeLists.txt", "binary_target": "duck-proc-kill", "workflow_file": ".github/workflows/not-a-real-workflow.yml"}]
+    make errors := MODULE["validate"](self["catalog"], readiness, ROOT)
+    make _ := self["assertTrue"](any("('missing or unsafe repository file' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

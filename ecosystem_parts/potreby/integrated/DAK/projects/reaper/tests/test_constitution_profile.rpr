@@ -1,0 +1,35 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_constitution_profile.py
+# Target language: Reaper (.rpr)
+
+# Validate that the 666-rule implementation profile stays complete and explicit.
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE := ((ROOT / "docs") / "CONSTITUTION_666_PROFILE.md")
+# class ConstitutionProfileTests(unittest.TestCase)
+craft ConstitutionProfileTests__test_profile_exists_and_covers_all_six_rule_ranges(self) {
+    make _ := self["assertTrue"](PROFILE["is_file"]())
+    make text := PROFILE["read_text"]("utf-8")["lower"]()
+    each rule_range in ["1–111", "112–222", "223–333", "334–444", "445–555", "556–666"] {
+        # py-with: self.subTest(rule_range=rule_range)
+        make _ := self["assertIn"](rule_range, text)
+    }
+}
+
+craft ConstitutionProfileTests__test_profile_preserves_truthful_conformance_states(self) {
+    make text := PROFILE["read_text"]("utf-8")["lower"]()
+    each state in ["implemented", "partial", "planned", "not applicable"] {
+        # py-with: self.subTest(state=state)
+        make _ := self["assertIn"](state, text)
+    }
+}
+
+craft ConstitutionProfileTests__test_profile_does_not_claim_the_full_constitution_is_shipped(self) {
+    make text := PROFILE["read_text"]("utf-8")["lower"]()
+    make _ := self["assertIn"]("does not claim", text)
+    make _ := self["assertIn"]("tests and ci evidence", text)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

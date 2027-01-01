@@ -1,0 +1,163 @@
+# Converted from Python: integrated/Reaper/tests/test_maza.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, ParseError
+# py-import: from reaper.diagnostic_catalog import diagnose_exception
+# py-import: from reaper.maza import MazaError
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.parser import parse
+# py-import: from reaper.typecheck import TypeChecker
+make FOUNDATION_V1 := "export make version := 1\ncraft add(left, right) {\n    yield left + right\n}\nexport add\n"
+make FOUNDATION_V2 := "export make version := 2\ncraft add(left, right) {\n    yield left + right + 1\n}\nexport add\n"
+# class MazaSyntaxTests(unittest.TestCase)
+craft MazaSyntaxTests__test_keyword_and_exact_russian_alias(self) {
+    make _ := self["assertEqual"]("[item.kind for item in tokenize('maza \"base.rpr\" as base')[:-1]]", ["MAZA", "STRING", "AS", "IDENT"])
+    make _ := self["assertEqual"]("[item.kind for item in tokenize('маза \"base.rpr\" как основа')[:-1]]", ["MAZA", "STRING", "AS", "IDENT"])
+}
+
+craft MazaSyntaxTests__test_parser_requires_explicit_namespace_alias(self) {
+    make tree := parse("maza \"base.rpr\" as base")
+    make _ := self["assertEqual"](tree["children"][0]["kind"], "maza")
+    make _ := self["assertEqual"](tree["children"][0]["value"], ["base.rpr", "base"])
+    # py-with: self.assertRaises(ParseError)
+    make _ := parse("maza \"base.rpr\"")
+}
+
+craft MazaSyntaxTests__test_maza_errors_have_a_dedicated_diagnostic(self) {
+    make diagnostic := diagnose_exception(MazaError("missing foundation"))
+    make _ := self["assertEqual"](diagnostic["code"], "RPR-E0110")
+}
+
+craft MazaSyntaxTests__test_remote_source_is_rejected_without_fetching(self) {
+    make root := self["workspace"]()
+    make interpreter := Interpreter("lambda _line: None")
+    # py-with: self.assertRaisesRegex(MazaError, 'local .rpr paths only')
+    make _ := interpreter["run"]("maza \"https://example.invalid/foundation.rpr\" as remote", str((root / "main.rpr")))
+}
+
+craft MazaSyntaxTests__test_symbolic_link_source_is_rejected_before_resolution(self) {
+    make root := self["workspace"]()
+    make alias := (root / "linked.rpr")
+    # py-try
+    make _ := alias["symlink_to"]((root / "foundation.rpr"))
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this host")
+    make interpreter := Interpreter("lambda _line: None")
+    # py-with: self.assertRaisesRegex(MazaError, 'symbolic-link sources')
+    make _ := interpreter["run"]("maza \"linked.rpr\" as linked", str((root / "main.rpr")))
+}
+
+craft MazaSyntaxTests__test_typechecker_registers_foundation_namespace(self) {
+    make tree := parse("maza \"base.rpr\" as base\nemit base[\"version\"]")
+    make result := TypeChecker()["check"](tree)
+    make _ := self["assertTrue"](result["ok"], result["diagnostics"])
+}
+
+# class MazaRuntimeTests(unittest.TestCase)
+craft MazaRuntimeTests__workspace(self, foundation) {
+    make directory := tempfile["TemporaryDirectory"]()
+    make root := Path(directory["name"])
+    make _ := (root / "foundation.rpr")["write_text"](foundation, "utf-8")
+    make _ := (root / "main.rpr")["write_text"]("", "utf-8")
+    make _ := self["addCleanup"](directory["cleanup"])
+    yield root
+}
+
+craft MazaRuntimeTests__run_source(self, root, source, engine) {
+    make output := []
+    make interpreter := Interpreter(output["append"], 50)
+    make result := interpreter["run"](source, str((root / "main.rpr")), engine)
+    yield [output, interpreter, result]
+}
+
+craft MazaRuntimeTests__test_treewalk_attaches_namespace_and_calls_exported_function(self) {
+    make root := self["workspace"]()
+    # py-assign: output, interpreter, _ = self.run_source(root, 'maza "foundation.rpr" as base\nemit base["version"]\nemit base["add"](20, 22)')
+    vary _tmp_assign := self["run_source"](root, "maza \"foundation.rpr\" as base\nemit base[\"version\"]\nemit base[\"add\"](20, 22)")
+    make output := _tmp_assign[0]
+    make interpreter := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](output, ["1", "42"])
+    make _ := self["assertEqual"](interpreter["maza"]["status"]("base")["state"], "active")
+    make _ := self["assertEqual"](interpreter["maza"]["status"]("base")["revision"], 1)
+}
+
+craft MazaRuntimeTests__test_vm_attaches_foundation_through_verified_ir(self) {
+    make root := self["workspace"]()
+    # py-assign: output, interpreter, _ = self.run_source(root, 'maza "foundation.rpr" as base\nemit base["add"](20, 22)', engine='vm')
+    vary _tmp_assign := self["run_source"](root, "maza \"foundation.rpr\" as base\nemit base[\"add\"](20, 22)", "vm")
+    make output := _tmp_assign[0]
+    make interpreter := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](output, ["42"])
+    make _ := self["assertEqual"](interpreter["maza"]["status"]("base")["state"], "active")
+}
+
+craft MazaRuntimeTests__test_safe_point_refresh_updates_existing_namespace_in_place(self) {
+    make root := self["workspace"]()
+    make output := []
+    make interpreter := Interpreter(output["append"], 50)
+    make source_file := str((root / "main.rpr"))
+    make _ := interpreter["run"]("maza \"foundation.rpr\" as base", source_file)
+    make namespace := interpreter["globals"]["get"]("base")
+    make _ := (root / "foundation.rpr")["write_text"](FOUNDATION_V2, "utf-8")
+    # py-assign: interpreter.maza._links['base'].next_poll_ns = 0
+    vary _tmp_assign := 0
+    make _ := interpreter["run"]("emit base[\"version\"]\nemit base[\"add\"](20, 22)", source_file)
+    make _ := self["assertEqual"](output, ["2", "43"])
+    make _ := self["assertIs"](interpreter["globals"]["get"]("base"), namespace)
+    make _ := self["assertEqual"](interpreter["maza"]["status"]("base")["revision"], 2)
+}
+
+craft MazaRuntimeTests__test_invalid_update_keeps_last_good_namespace(self) {
+    make root := self["workspace"]()
+    make output := []
+    make interpreter := Interpreter(output["append"], 50)
+    make source_file := str((root / "main.rpr"))
+    make _ := interpreter["run"]("maza \"foundation.rpr\" as base", source_file)
+    make _ := (root / "foundation.rpr")["write_text"]("export make version :=\n", "utf-8")
+    # py-assign: interpreter.maza._links['base'].next_poll_ns = 0
+    vary _tmp_assign := 0
+    make _ := interpreter["run"]("emit base[\"version\"]\nemit maza_status(\"base\")[\"state\"]", source_file)
+    make _ := self["assertEqual"](output, ["1", "degraded"])
+    make _ := self["assertEqual"](interpreter["maza"]["status"]("base")["revision"], 1)
+    make _ := self["assertIsNotNone"](interpreter["maza"]["status"]("base")["last_error"])
+}
+
+craft MazaRuntimeTests__test_manual_refresh_and_detach(self) {
+    make root := self["workspace"]()
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make source_file := str((root / "main.rpr"))
+    make _ := interpreter["run"]("maza \"foundation.rpr\" as base", source_file)
+    make _ := (root / "foundation.rpr")["write_text"](FOUNDATION_V2, "utf-8")
+    make _ := self["assertEqual"](interpreter["maza"]["refresh"]("base")["revision"], 2)
+    make _ := self["assertTrue"](interpreter["maza"]["detach"]("base"))
+    make _ := self["assertFalse"](interpreter["maza"]["links"]())
+    make _ := self["assertFalse"](interpreter["maza"]["detach"]("base"))
+}
+
+craft MazaRuntimeTests__test_repeated_attachment_is_idempotent(self) {
+    make root := self["workspace"]()
+    make interpreter := Interpreter("lambda _line: None")
+    make source_file := str((root / "main.rpr"))
+    make _ := interpreter["run"]("maza \"foundation.rpr\" as base", source_file)
+    make _ := interpreter["run"]("maza \"foundation.rpr\" as base", source_file)
+    make _ := self["assertEqual"](interpreter["maza"]["status"]("base")["revision"], 1)
+}
+
+craft MazaRuntimeTests__test_module_graph_contains_maza_dependencies(self) {
+    make root := self["workspace"]()
+    make _ := (root / "main.rpr")["write_text"]("maza \"foundation.rpr\" as base", "utf-8")
+    make interpreter := Interpreter("lambda _line: None")
+    make graph := interpreter["module_loader"]["scan"](str((root / "main.rpr")))
+    make _ := self["assertEqual"](len(graph[str((root / "main.rpr"))]), 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

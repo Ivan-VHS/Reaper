@@ -1,0 +1,11 @@
+# Occult Atlas — DAK user-space knowledge workbench.
+import "catalogue.rpr" as atlas
+
+make overview := atlas["overview"]()
+emit "OCCULT ATLAS — DAK"
+emit "Version: " ++ overview[1]
+emit "Categories: " ++ text(overview[2])
+emit "Indexed terms: " ++ text(overview[3])
+emit "Mode: offline / read-only"
+emit "Host capabilities: none"
+emit "Try search("люцифер", 12) or find_exact("геенна") through the Reaper module API."

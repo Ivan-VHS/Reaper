@@ -1,0 +1,130 @@
+# Converted from Python: tools/validate_phone_profiles.py
+# Target language: Reaper (.rpr)
+
+# Validate the DAK phone registry's version and anti-guessing invariants.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY_PATH := (ROOT / "mobile-os/device-profiles/registry.v1.json")
+make SCHEMA_PATH := (ROOT / "schemas/dak-phone-profile.v1.schema.json")
+craft main() {
+    make registry := json["loads"](REGISTRY_PATH["read_text"]("utf-8"))
+    make schema := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    if (registry["get"]("schema") != "dak.phone-profile-registry.v1") {
+        # py-stmt: raise SystemExit('unsupported phone registry schema')
+    }
+    if (schema["get"]("$id") != "https://github.com/Ivan-VHS/DAK/blob/main/schemas/dak-phone-profile.v1.schema.json") {
+        # py-stmt: raise SystemExit('phone profile schema identity mismatch')
+    }
+    make policy := registry["get"]("policy", {})
+    make required_policy := {"neverGuessHardwareIdentity": true, "readOnlyDetectionByDefault": true, "firmwareInstallRequiresQualifiedProfile": true, "preserveCompanionFallback": true}
+    each _item in required_policy["items"]() {
+        if (policy["get"](key) != expected) {
+            # py-stmt: raise SystemExit(f'unsafe phone policy value: {key}')
+        }
+    }
+    make levels := policy["get"]("supportLevels")
+    if (levels != ["P0", "P1", "P2", "P3"]) {
+        # py-stmt: raise SystemExit('phone support levels must be P0 through P3')
+    }
+    make app_gradle := (ROOT / "mobile-dak/android/app/build.gradle.kts")["read_text"]("utf-8")
+    make expected_abis := ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"]
+    make abi_match := re["search"]("abiFilters\\s*\\\\+=\\s*listOf\\\\(([^)]*)\\\\)", app_gradle)
+    if (abi_match == nothing) {
+        # py-stmt: raise SystemExit('Android ABI filter declaration missing')
+    }
+    make declared_abis := set(re["findall"]("\"([^\"]+)\"", abi_match["group"](1)))
+    make missing_abis := sorted((set(expected_abis) - declared_abis))
+    if missing_abis {
+        # py-stmt: raise SystemExit(f"Android companion ABI coverage missing: {', '.join(missing_abis)}")
+    }
+    if (not re["search"]("minSdk\\s*=\\s*26", app_gradle)) {
+        # py-stmt: raise SystemExit('Android companion API baseline changed; update the compatibility contract')
+    }
+    make profiles := registry["get"]("profiles")
+    if (not isinstance(profiles, list)) {
+        # py-stmt: raise SystemExit('profiles must be an array')
+    }
+    make profile_ids := set()
+    make device_keys := set()
+    each profile in profiles {
+        if (not isinstance(profile, dict)) {
+            # py-stmt: raise SystemExit('profile entry must be an object')
+        }
+        make profile_id := profile["get"]("profileId")
+        if ((not isinstance(profile_id, str)) or (not re["fullmatch"]("[a-z0-9][a-z0-9._-]{2,95}", profile_id))) {
+            # py-stmt: raise SystemExit('invalid profileId')
+        }
+        if (profile_id in profile_ids) {
+            # py-stmt: raise SystemExit(f'duplicate profileId: {profile_id}')
+        }
+        make _ := profile_ids["add"](profile_id)
+        make identity := profile["get"]("identity", {})
+        make hardware := profile["get"]("hardware", {})
+        make key_values := [identity["get"]("manufacturer"), identity["get"]("model"), identity["get"]("codename"), hardware["get"]("socModel"), hardware["get"]("boardRevision")]
+        if any("(not isinstance(value, str) or not value.strip() for value in key_values[:4])") {
+            # py-stmt: raise SystemExit(f'{profile_id}: exact manufacturer/model/codename/SoC required')
+        }
+        make device_key := tuple("(value.strip().lower() if isinstance(value, str) else '' for value in key_values)")
+        if (device_key in device_keys) {
+            # py-stmt: raise SystemExit(f'duplicate hardware profile: {profile_id}')
+        }
+        make _ := device_keys["add"](device_key)
+        make level := profile["get"]("supportLevel")
+        if (not (level in levels)) {
+            # py-stmt: raise SystemExit(f'{profile_id}: unknown support tier')
+        }
+        if (level in ["P1", "P2", "P3"]) {
+            make platform := profile["get"]("platform", {})
+            make boot := profile["get"]("boot", {})
+            if (platform["get"]("family") != "android") {
+                # py-stmt: raise SystemExit(f'{profile_id}: firmware tiers are Android-only')
+            }
+            if ((boot["get"]("unlockable") != true) or (not boot["get"]("recoveryPath"))) {
+                # py-stmt: raise SystemExit(f'{profile_id}: firmware profile needs a verified unlock and recovery path')
+            }
+        }
+        make evidence := "{item.get('kind'): item.get('result') for item in profile.get('validation', {}).get('evidence', []) if isinstance(item, dict)}"
+        if (level == "P1") {
+            make launch_api := profile["get"]("platform", {})["get"]("androidLaunchApi")
+            if ((not isinstance(launch_api, int)) or (launch_api < 28)) {
+                # py-stmt: raise SystemExit(f'{profile_id}: P1 GSI requires launch API 28 or newer')
+            }
+            if (profile["get"]("platform", {})["get"]("trebleCompliant") != true) {
+                # py-stmt: raise SystemExit(f'{profile_id}: P1 GSI requires verified Treble compliance')
+            }
+            each kind in ["boot", "recovery", "cts", "vts"] {
+                if (evidence["get"](kind) != "pass") {
+                    # py-stmt: raise SystemExit(f'{profile_id}: P1 requires passing {kind} evidence')
+                }
+            }
+        }
+        if (level in ["P2", "P3"]) {
+            make required := ["display", "touch", "wifi", "bluetooth", "cellular", "camera", "audio", "power"]
+            make drivers := profile["get"]("drivers", {})
+            make accepted_statuses := pick((level == "P3"), ["verified"], ["working", "verified"])
+            each name in required {
+                make feature := drivers["get"](name, {})
+                if ((not (feature["get"]("status") in accepted_statuses)) or (not feature["get"]("evidence"))) {
+                    # py-stmt: raise SystemExit(f'{profile_id}: {level} requires tested {name} evidence')
+                }
+            }
+        }
+        if (level == "P3") {
+            each kind in ["boot", "recovery", "security", "ota"] {
+                if (evidence["get"](kind) != "pass") {
+                    # py-stmt: raise SystemExit(f'{profile_id}: P3 requires passing {kind} evidence')
+                }
+            }
+        }
+    }
+    emit "Phone registry valid: " ++ text(len(profiles)) ++ " qualified device profiles."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

@@ -1,0 +1,175 @@
+# Converted from Python: integrated/DAK/tests/test_rmsp_schema.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := ((ROOT / "schemas") / "rmsp.sync.v1.schema.json")
+craft valid_delta_envelope() {
+    make digest := ("a" * 64)
+    yield {"schema": "dak.rmsp.sync.v1", "protocol": "rmsp/1", "header": {"protocolVersion": 1, "messageType": "DELTA_PUSH", "sessionId": "session-a", "sessionEpoch": 1, "senderId": "mobile-01", "senderGeneration": 1, "senderReplicaId": "mobile-01.g1", "senderRole": "Mobile", "lamportTs": 12, "vectorClock": {"desktop-01.g1": 14, "mobile-01.g1": 9}, "firstSeq": 9, "lastSeq": 9, "baseRev": 4, "headRev": 5, "payloadBytes": 64, "operationCount": 1, "payloadDigest": digest}, "operations": [{"opId": "mobile-01:1:9", "originSeq": 9, "lamportTs": 12, "observedClock": {"desktop-01.g1": 14, "mobile-01.g1": 8}, "kind": "SET", "key": "ui.theme", "payloadBytes": 32, "payloadDigest": digest, "payload": {"value": "dark"}}], "controlPayload": {}}
+}
+
+craft sequence_semantics_valid(envelope) {
+    make header := envelope["header"]
+    make operations := envelope["operations"]
+    if ((header["operationCount"] != len(operations)) or (not operations)) {
+        yield false
+    }
+    if (((header["lastSeq"] - header["firstSeq"]) + 1) != len(operations)) {
+        yield false
+    }
+    make replica_id := header["senderReplicaId"]
+    make expected_replica_id := text(header["senderId"]) ++ ".g" ++ text(header["senderGeneration"])
+    if (replica_id != expected_replica_id) {
+        yield false
+    }
+    if (header["vectorClock"]["get"](replica_id, 0) < header["lastSeq"]) {
+        yield false
+    }
+    vary expected_sequence := header["firstSeq"]
+    each operation in operations {
+        if (operation["originSeq"] != expected_sequence) {
+            yield false
+        }
+        if (operation["observedClock"]["get"](replica_id, 0) != (operation["originSeq"] - 1)) {
+            yield false
+        }
+        change expected_sequence := (expected_sequence + 1)
+    }
+    yield true
+}
+
+# class RmspSchemaTests(unittest.TestCase)
+# @classmethod
+craft RmspSchemaTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](cls["schema"])
+    # py-assign: cls.validator = Draft202012Validator(cls.schema)
+    change _tmp_assign := Draft202012Validator(cls["schema"])
+}
+
+craft RmspSchemaTests__test_valid_delta_envelope(self) {
+    make envelope := valid_delta_envelope()
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+    make _ := self["assertTrue"](sequence_semantics_valid(envelope))
+}
+
+craft RmspSchemaTests__test_control_frame_has_no_operations(self) {
+    make envelope := valid_delta_envelope()
+    make _ := envelope["header"]["update"]("ACK", 0, 0, 0)
+    # py-assign: envelope['operations'] = []
+    vary _tmp_assign := []
+    # py-assign: envelope['controlPayload'] = {'committedVectorClock': {'desktop-01.g1': 14, 'mobile-01.g1': 9}, 'watermarks': [{'replicaId': 'desktop-01.g1', 'contiguousSeq': 14}, {'replicaId': 'mobile-01.g1', 'contiguousSeq': 9}], 'journalDigest': 'b' * 64}
+    change _tmp_assign := {"committedVectorClock": {"desktop-01.g1": 14, "mobile-01.g1": 9}, "watermarks": [{"replicaId": "desktop-01.g1", "contiguousSeq": 14}, {"replicaId": "mobile-01.g1", "contiguousSeq": 9}], "journalDigest": ("b" * 64)}
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+}
+
+craft RmspSchemaTests__test_unsupported_version_and_unknown_fields_are_rejected(self) {
+    make envelope := valid_delta_envelope()
+    # py-assign: envelope['header']['protocolVersion'] = 2
+    vary _tmp_assign := 2
+    # py-assign: envelope['unexpected'] = True
+    change _tmp_assign := true
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](envelope)))
+}
+
+craft RmspSchemaTests__test_unbounded_vector_clock_is_rejected(self) {
+    make envelope := valid_delta_envelope()
+    # py-assign: envelope['header']['vectorClock'] = {f'device-{index:02d}': index for index in range(65)}
+    vary _tmp_assign := "{f'device-{index:02d}': index for index in range(65)}"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](envelope)))
+}
+
+craft RmspSchemaTests__test_delta_requires_at_least_one_operation(self) {
+    make envelope := valid_delta_envelope()
+    # py-assign: envelope['operations'] = []
+    vary _tmp_assign := []
+    # py-assign: envelope['header']['operationCount'] = 0
+    change _tmp_assign := 0
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](envelope)))
+}
+
+craft RmspSchemaTests__test_declared_operation_count_and_sequence_range_match_batch(self) {
+    make envelope := valid_delta_envelope()
+    make header := envelope["header"]
+    make operations := envelope["operations"]
+    make _ := self["assertEqual"](header["operationCount"], len(operations))
+    make _ := self["assertEqual"](((header["lastSeq"] - header["firstSeq"]) + 1), len(operations))
+    make _ := self["assertEqual"]("[operation['originSeq'] for operation in operations]", list(range(header["firstSeq"], (header["lastSeq"] + 1))))
+}
+
+craft RmspSchemaTests__test_noncontiguous_batch_is_detected_by_semantic_gate(self) {
+    make envelope := valid_delta_envelope()
+    make _ := envelope["operations"]["append"]({"opId": "mobile-01:1:11", "originSeq": 11, "lamportTs": 13, "observedClock": {"desktop-01.g1": 14, "mobile-01.g1": 9}, "kind": "DELETE", "key": "ui.old", "payloadBytes": 0, "payloadDigest": ("b" * 64)})
+    # py-assign: envelope['header']['operationCount'] = 2
+    vary _tmp_assign := 2
+    # py-assign: envelope['header']['lastSeq'] = 10
+    change _tmp_assign := 10
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+    make _ := self["assertFalse"](sequence_semantics_valid(envelope))
+}
+
+craft RmspSchemaTests__test_hello_requires_typed_limits_and_state_digest(self) {
+    make envelope := valid_delta_envelope()
+    make _ := envelope["header"]["update"]("HELLO", 0, 0, 0)
+    # py-assign: envelope['operations'] = []
+    vary _tmp_assign := []
+    # py-assign: envelope['controlPayload'] = {'features': ['delta-v1', 'snapshot-v1'], 'schemaVersions': ['session-state.v1'], 'limits': {'maxFrameBytes': 1048576, 'maxOperations': 256, 'maxVectorNodes': 64, 'maxOperationBytes': 262144, 'maxNackRanges': 32}, 'stateDigest': 'c' * 64}
+    change _tmp_assign := {"features": ["delta-v1", "snapshot-v1"], "schemaVersions": ["session-state.v1"], "limits": {"maxFrameBytes": 1048576, "maxOperations": 256, "maxVectorNodes": 64, "maxOperationBytes": 262144, "maxNackRanges": 32}, "stateDigest": ("c" * 64)}
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+    # py-assign: envelope['controlPayload']['limits']['maxOperations'] = 1000
+    change _tmp_assign := 1000
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](envelope)))
+}
+
+craft RmspSchemaTests__test_nack_rejects_unknown_reason_and_unscoped_replica_id(self) {
+    make envelope := valid_delta_envelope()
+    make _ := envelope["header"]["update"]("NACK", 0, 0, 0)
+    # py-assign: envelope['operations'] = []
+    vary _tmp_assign := []
+    # py-assign: envelope['controlPayload'] = {'reason': 'retry-forever', 'missingRanges': [{'replicaId': 'mobile-01', 'firstSeq': 4, 'lastSeq': 5}]}
+    change _tmp_assign := {"reason": "retry-forever", "missingRanges": [{"replicaId": "mobile-01", "firstSeq": 4, "lastSeq": 5}]}
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](envelope)))
+}
+
+craft RmspSchemaTests__test_snapshot_offer_requires_a_bounded_immutable_manifest(self) {
+    make envelope := valid_delta_envelope()
+    make _ := envelope["header"]["update"]("SNAPSHOT_OFFER", 0, 0, 0)
+    # py-assign: envelope['operations'] = []
+    vary _tmp_assign := []
+    # py-assign: envelope['controlPayload'] = {'manifest': {'snapshotId': 'snap-01', 'sessionEpoch': 1, 'schemaVersion': 'session-state.v1', 'parentDigest': None, 'contentDigest': 'd' * 64, 'capturedClock': {'desktop-01.g1': 14, 'mobile-01.g1': 9}, 'byteLength': 4096, 'chunkBytes': 1024, 'chunkCount': 4}}
+    change _tmp_assign := {"manifest": {"snapshotId": "snap-01", "sessionEpoch": 1, "schemaVersion": "session-state.v1", "parentDigest": nothing, "contentDigest": ("d" * 64), "capturedClock": {"desktop-01.g1": 14, "mobile-01.g1": 9}, "byteLength": 4096, "chunkBytes": 1024, "chunkCount": 4}}
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+}
+
+craft RmspSchemaTests__test_sender_vector_clock_must_cover_delta_range(self) {
+    make envelope := valid_delta_envelope()
+    # py-assign: envelope['header']['vectorClock']['mobile-01.g1'] = 8
+    vary _tmp_assign := 8
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+    make _ := self["assertFalse"](sequence_semantics_valid(envelope))
+}
+
+craft RmspSchemaTests__test_sender_replica_id_must_match_device_generation(self) {
+    make envelope := valid_delta_envelope()
+    # py-assign: envelope['header']['senderReplicaId'] = 'desktop-01.g1'
+    vary _tmp_assign := "desktop-01.g1"
+    make _ := self["assertEqual"](list(self["validator"]["iter_errors"](envelope)), [])
+    make _ := self["assertFalse"](sequence_semantics_valid(envelope))
+}
+
+craft RmspSchemaTests__test_digest_format_is_strict(self) {
+    make envelope := valid_delta_envelope()
+    # py-assign: envelope['header']['payloadDigest'] = 'not-a-digest'
+    vary _tmp_assign := "not-a-digest"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](envelope)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

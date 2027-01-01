@@ -1,0 +1,247 @@
+# Converted from Python: tools/validate_documentation.py
+# Target language: Reaper (.rpr)
+
+# Validate KUNGEN's tracked-file inventory, Markdown ownership register and local links.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+# py-import: from urllib.parse import unquote, urlsplit
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make INVENTORY_PATH := (ROOT / "data/repository-inventory.json")
+make REGISTER_PATH := (ROOT / "data/document-register.json")
+make ALLOWED_CLASSES := ["entrypoint", "project-status", "governance", "change-log", "canonical", "supporting", "draft", "historical", "archive", "reference", "template"]
+make SELF_OWNED_CLASSES := ["entrypoint", "project-status", "governance", "change-log", "canonical", "draft", "reference"]
+make OWNER_CLASSES := ["entrypoint", "project-status", "governance", "canonical", "reference", "change-log"]
+make LINK_PATTERN := re["compile"]("!?\\[[^\\]]*\\]\\(([^)]+)\\)")
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read valid JSON from {path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} must contain a JSON object')
+    }
+    yield value
+}
+
+craft safe_relative_path(value) {
+    make path := PurePosixPath(value)
+    if ((not value) or path["is_absolute"]() or (".." in path["parts"]) or (chr(92) in value)) {
+        # py-stmt: raise ValueError(f'Unsafe repository path: {value!r}')
+    }
+    yield path["as_posix"]()
+}
+
+craft tracked_files() {
+    make result := subprocess["run"](["git", "ls-files", "-z"], ROOT, false, subprocess["PIPE"], subprocess["PIPE"])
+    if (result["returncode"] == 0) {
+        yield "{item for item in result.stdout.decode('utf-8').split(chr(0)) if item}"
+    }
+    make ignored := [".git", ".venv", "site", "build", "dist", "__pycache__"]
+    make found := set()
+    each path in ROOT["rglob"]("*") {
+        if ((not path["is_file"]()) or any("(part in ignored for part in path.relative_to(ROOT).parts)")) {
+            continue
+        }
+        make _ := found["add"](path["relative_to"](ROOT)["as_posix"]())
+    }
+    yield found
+}
+
+craft visible_markdown(content) {
+    make output := []
+    vary fenced := false
+    make fence_marker := ""
+    make tick := chr(96)
+    each line in content["splitlines"]() {
+        make stripped := line["lstrip"]()
+        if (stripped["startswith"]((tick * 3)) or stripped["startswith"]("~~~")) {
+            make marker := stripped[slice_range(0, 3)]
+            if (not fenced) {
+                # py-assign: fenced, fence_marker = (True, marker)
+                vary _tmp_assign := [true, marker]
+                change fenced := _tmp_assign[0]
+                change fence_marker := _tmp_assign[1]
+            } else {
+                if (marker == fence_marker) {
+                    change fenced := false
+                }
+            }
+            continue
+        }
+        if (not fenced) {
+            make pattern := (((((tick + "+[^") + tick) + "]*") + tick) + "+")
+            make _ := output["append"](re["sub"](pattern, "", line))
+        }
+    }
+    yield chr(10)["join"](output)
+}
+
+craft check_links(path_text, errors) {
+    make source := (ROOT / path_text)
+    make content := visible_markdown(source["read_text"]("utf-8"))
+    vary checked := 0
+    each match_py in LINK_PATTERN["finditer"](content) {
+        make raw_target := match_py["group"](1)["strip"]()
+        if (raw_target["startswith"]("<") and (">" in raw_target)) {
+            vary destination := raw_target[slice_range(1, raw_target["index"](">"))]
+        } else {
+            vary destination := pick(raw_target, raw_target["split"](1)[0], "")
+        }
+        if (not destination) {
+            continue
+        }
+        make parts := urlsplit(destination)
+        if (parts["scheme"]["lower"]() in ["http", "https", "mailto", "tel", "data", "javascript"]) {
+            continue
+        }
+        if (destination["startswith"]("//") or (not parts["path"])) {
+            continue
+        }
+        make decoded_path := unquote(parts["path"])
+        vary candidate := pick(decoded_path["startswith"]("/"), (ROOT / decoded_path["lstrip"]("/")), (source["parent"] / decoded_path))
+        change candidate := candidate["resolve"]()
+        # py-try
+        make _ := candidate["relative_to"](ROOT["resolve"]())
+        # py-except ValueError
+        make _ := errors["append"](text(path_text) ++ ": link escapes repository: " ++ text(destination))
+        continue
+        change checked := (checked + 1)
+        if candidate["exists"]() {
+            continue
+        }
+        if (candidate["is_dir"]() and ((candidate / "index.md")["is_file"]() or (candidate / "README.md")["is_file"]())) {
+            continue
+        }
+        make _ := errors["append"](text(path_text) ++ ": missing local link target: " ++ text(destination))
+    }
+    yield checked
+}
+
+craft main() {
+    make errors := []
+    # py-try
+    make inventory := read_json(INVENTORY_PATH)
+    make register := read_json(REGISTER_PATH)
+    # py-except ValueError
+    emit "ERROR: " ++ text(exc)
+    yield 1
+    if ((inventory["get"]("schema_version") != 1) or (register["get"]("schema_version") != 1)) {
+        make _ := errors["append"]("Unsupported inventory/register schema_version")
+    }
+    make tracked := tracked_files()
+    vary inventory_items := inventory["get"]("files")
+    if (not isinstance(inventory_items, list)) {
+        make _ := errors["append"]("repository-inventory.json: 'files' must be a list")
+        change inventory_items := []
+    }
+    make inventory_paths := []
+    each item in inventory_items {
+        if ((not isinstance(item, dict)) or (not isinstance(item["get"]("path"), str))) {
+            make _ := errors["append"]("repository-inventory.json: every file entry needs a path")
+            continue
+        }
+        # py-try
+        make _ := inventory_paths["append"](safe_relative_path(item["path"]))
+        # py-except ValueError
+        make _ := errors["append"](str(exc))
+    }
+    if (len(inventory_paths) != len(set(inventory_paths))) {
+        make _ := errors["append"]("repository-inventory.json: duplicate file paths")
+    }
+    make inventory_set := set(inventory_paths)
+    each path in sorted((tracked - inventory_set)) {
+        make _ := errors["append"]("Unregistered tracked file: " ++ text(path))
+    }
+    each path in sorted((inventory_set - tracked)) {
+        make _ := errors["append"]("Inventory path is not tracked: " ++ text(path))
+    }
+    vary records := register["get"]("documents")
+    if (not isinstance(records, list)) {
+        make _ := errors["append"]("document-register.json: 'documents' must be a list")
+        change records := []
+    }
+    make by_path := {}
+    each item in records {
+        if ((not isinstance(item, dict)) or (not isinstance(item["get"]("path"), str))) {
+            make _ := errors["append"]("document-register.json: every record needs a path")
+            continue
+        }
+        # py-try
+        make path := safe_relative_path(item["path"])
+        # py-except ValueError
+        make _ := errors["append"](str(exc))
+        continue
+        if (path in by_path) {
+            make _ := errors["append"]("Duplicate Markdown register path: " ++ text(path))
+            continue
+        }
+        # py-assign: by_path[path] = item
+        vary _tmp_assign := item
+        if (not path["endswith"](".md")) {
+            make _ := errors["append"]("Registered document is not Markdown: " ++ text(path))
+        }
+        if (not (ROOT / path)["is_file"]()) {
+            make _ := errors["append"]("Registered document does not exist: " ++ text(path))
+        }
+        vary classification := item["get"]("classification")
+        if (not (classification in ALLOWED_CLASSES)) {
+            make _ := errors["append"](text(path) ++ ": invalid classification " ++ text(classification))
+        }
+        if (not item["get"]("area")) {
+            make _ := errors["append"](text(path) ++ ": missing area")
+        }
+        if ((classification in SELF_OWNED_CLASSES) and (item["get"]("owner") != path)) {
+            make _ := errors["append"](text(path) ++ ": canonical owner must point to itself")
+        }
+        if ((classification == "template") and (not (item["get"]("owner") in [nothing, ""]))) {
+            make _ := errors["append"](text(path) ++ ": templates must not claim a normative owner")
+        }
+    }
+    each _item in by_path["items"]() {
+        vary classification := item["get"]("classification")
+        if (classification in ["supporting", "historical", "archive"]) {
+            make owner := item["get"]("owner")
+            if (not (owner in by_path)) {
+                make _ := errors["append"](text(path) ++ ": owner is missing from document register: " ++ text(owner))
+                continue
+            }
+            make owner_class := by_path[owner]["get"]("classification")
+            if (not (owner_class in OWNER_CLASSES)) {
+                make _ := errors["append"](text(path) ++ ": owner " ++ text(owner) ++ " is not a valid canonical source")
+            }
+        }
+    }
+    make registered_markdown := set(by_path)
+    make actual_markdown := "{path for path in tracked if path.lower().endswith('.md')}"
+    each path in sorted((actual_markdown - registered_markdown)) {
+        make _ := errors["append"]("Markdown file missing from document register: " ++ text(path))
+    }
+    each path in sorted((registered_markdown - actual_markdown)) {
+        make _ := errors["append"]("Document register path is not a tracked Markdown file: " ++ text(path))
+    }
+    vary link_count := 0
+    each path in sorted(bin_op("BitAnd", actual_markdown, registered_markdown)) {
+        # py-try
+        change link_count := (link_count + check_links(path, errors))
+        # py-except OSError
+        make _ := errors["append"]("Cannot inspect Markdown file " ++ text(path) ++ ": " ++ text(exc))
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "FAILED: " ++ text(len(errors)) ++ " issue(s)."
+        yield 1
+    }
+    emit "OK: " ++ text(len(tracked)) ++ " tracked files inventoried; " ++ text(len(registered_markdown)) ++ " Markdown documents registered; " ++ text(link_count) ++ " local links checked."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,60 @@
+# Converted from Python: integrated/Reaper/tests/test_module_contracts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from types import SimpleNamespace
+# py-import: from reaper.modules import ModuleCycleError, ModuleLoader, ModuleError
+# class ModuleContractAnalysisTests(unittest.TestCase)
+craft ModuleContractAnalysisTests__test_imported_effects_are_propagated_without_execution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "main.rpr")
+    make helper := (Path(temp) / "helper.rpr")
+    make _ := helper["write_text"]("\n            export craft notify(message: Text) -> Nothing effects(console) {\n                say(message)\n            }\n            ", "utf-8")
+    make _ := root["write_text"]("\n            import \"helper.rpr\" as helper\n            make count := 1\n            ", "utf-8")
+    make loader := ModuleLoader(SimpleNamespace())
+    make contract := loader["scan_contracts"](str(root))
+    make _ := self["assertEqual"](contract["effect_closure"], ["console"])
+    make _ := self["assertEqual"](len(contract["graph_sha256"]), 64)
+    make helper_record := contract["modules"][str(helper["resolve"]())]
+    make exported := helper_record["exports"][0]
+    make _ := self["assertEqual"](exported["name"], "notify")
+    make _ := self["assertEqual"](exported["inferred_effects"], ["console"])
+}
+
+craft ModuleContractAnalysisTests__test_transitive_import_effects_are_part_of_entry_closure(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "root.rpr")
+    make middle := (Path(temp) / "middle.rpr")
+    make leaf := (Path(temp) / "leaf.rpr")
+    make _ := leaf["write_text"]("\n            export craft write_log() -> Nothing effects(filesystem) {\n                write_json(\"log.json\", [])\n            }\n            ", "utf-8")
+    make _ := middle["write_text"]("import \"leaf.rpr\" as leaf\n", "utf-8")
+    make _ := root["write_text"]("import \"middle.rpr\" as middle\n", "utf-8")
+    make contract := ModuleLoader(SimpleNamespace())["scan_contracts"](str(root))
+    make _ := self["assertEqual"](contract["effect_closure"], ["filesystem"])
+    make _ := self["assertEqual"](len(contract["modules"]), 3)
+}
+
+craft ModuleContractAnalysisTests__test_import_cycle_fails_closed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make first := (Path(temp) / "first.rpr")
+    make second := (Path(temp) / "second.rpr")
+    make _ := first["write_text"]("import \"second.rpr\" as second\n", "utf-8")
+    make _ := second["write_text"]("import \"first.rpr\" as first\n", "utf-8")
+    # py-with: self.assertRaises(ModuleCycleError)
+    make _ := ModuleLoader(SimpleNamespace())["scan_contracts"](str(first))
+}
+
+craft ModuleContractAnalysisTests__test_missing_import_fails_closed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "root.rpr")
+    make _ := root["write_text"]("import \"missing.rpr\" as missing\n", "utf-8")
+    # py-with: self.assertRaises(ModuleError)
+    make _ := ModuleLoader(SimpleNamespace())["scan_contracts"](str(root))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

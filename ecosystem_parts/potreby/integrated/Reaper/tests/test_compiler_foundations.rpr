@@ -1,0 +1,67 @@
+# Converted from Python: integrated/Reaper/tests/test_compiler_foundations.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+# class ReaperCompilerFoundationPrograms(unittest.TestCase)
+craft ReaperCompilerFoundationPrograms__run_program(self, relative_path, expected) {
+    make path := (Path(__file__)["resolve"]()["parents"][1] / relative_path)
+    make output := []
+    make _ := Interpreter(output["append"])["run"](path["read_text"]("utf-8"), str(path))
+    make _ := self["assertEqual"](output[(-1)], expected)
+    yield output
+}
+
+craft ReaperCompilerFoundationPrograms__test_generic_result_option_and_effect_contracts(self) {
+    make _ := self["run_program"]("selfhost/type_system.rpr", "SELFHOST_TYPE_SYSTEM_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_region_borrow_and_deterministic_drop_contracts(self) {
+    make _ := self["run_program"]("selfhost/ownership.rpr", "SELFHOST_OWNERSHIP_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_typed_hir_mir_lir_span_preservation(self) {
+    make _ := self["run_program"]("selfhost/typed_pipeline.rpr", "SELFHOST_TYPED_PIPELINE_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_offline_package_manifest_and_lock_contract(self) {
+    make _ := self["run_program"]("selfhost/package_contract.rpr", "SELFHOST_PACKAGE_CONTRACT_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_bounded_bytecode_vm(self) {
+    make _ := self["run_program"]("selfhost/bytecode_vm_tests.rpr", "SELFHOST_BYTECODE_VM_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_only_bootstrap_contract(self) {
+    make _ := self["run_program"]("selfhost/bootstrap_contract_tests.rpr", "SELFHOST_BOOTSTRAP_CONTRACT_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_elf64_writer(self) {
+    make _ := self["run_program"]("selfhost/elf64_writer_tests.rpr", "SELFHOST_ELF64_WRITER_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_object_pipeline_integration(self) {
+    make _ := self["run_program"]("selfhost/object_pipeline_tests.rpr", "REAPER_OBJECT_PIPELINE_BOUNDARY_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_x86_64_machine_codegen(self) {
+    make _ := self["run_program"]("selfhost/x86_64_codegen_tests.rpr", "SELFHOST_X86_64_CODEGEN_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_source_to_bytecode_pipeline(self) {
+    make _ := self["run_program"]("selfhost/native_expression_pipeline_tests.rpr", "SELFHOST_NATIVE_EXPRESSION_PIPELINE_OK")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_test_runner(self) {
+    make _ := self["run_program"]("selfhost/reaper_test_runner.rpr", "REAPER_NATIVE_TEST_RUNNER_V1:PASS")
+}
+
+craft ReaperCompilerFoundationPrograms__test_reaper_native_sha256(self) {
+    make _ := self["run_program"]("selfhost/sha256_tests.rpr", "SELFHOST_SHA256_OK")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

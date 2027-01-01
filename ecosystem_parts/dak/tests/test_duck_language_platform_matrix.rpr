@@ -1,0 +1,53 @@
+# Converted from Python: tests/test_duck_language_platform_matrix.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_duck_language_platform_matrix import LANGUAGES, confined_file, validate
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class DuckLanguageMatrixTests(unittest.TestCase)
+craft DuckLanguageMatrixTests__test_catalog_has_all_requested_rows_and_languages(self) {
+    make data := json["loads"]((ROOT / "catalogs/duck-language-platform.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](len(data["subsystems"]), 44)
+    make _ := self["assertEqual"]("{x['name'] for x in data['languages']}", LANGUAGES)
+    make _ := self["assertTrue"](all("(x['maturity'] == 'architecture_mapping_only' for x in data['subsystems'])"))
+    make _ := self["assertEqual"](validate(ROOT), [])
+}
+
+craft DuckLanguageMatrixTests__test_unknown_language_is_rejected(self) {
+    make data := json["loads"]((ROOT / "catalogs/duck-language-platform.v1.json")["read_text"]("utf-8"))
+    # py-assign: data['subsystems'][0]['primary_language'] = 'UnknownLang'
+    vary _tmp_assign := "UnknownLang"
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(d)
+    make _ := (root / "catalogs")["mkdir"]()
+    make _ := (root / "catalogs/duck-language-platform.v1.json")["write_text"](json["dumps"](data), "utf-8")
+    make _ := self["assertTrue"](any("('unknown language' in x for x in validate(root))"))
+}
+
+craft DuckLanguageMatrixTests__test_path_traversal_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    each path in ["../outside", "/etc/passwd", ""] {
+        # py-with: self.assertRaises(ValueError)
+        make _ := confined_file(Path(d), path)
+    }
+}
+
+craft DuckLanguageMatrixTests__test_promotion_requires_source_build_and_tests(self) {
+    make data := json["loads"]((ROOT / "catalogs/duck-language-platform.v1.json")["read_text"]("utf-8"))
+    # py-assign: data['subsystems'][0]['maturity'] = 'adapter_conformant'
+    vary _tmp_assign := "adapter_conformant"
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(d)
+    make _ := (root / "catalogs")["mkdir"]()
+    make _ := (root / "catalogs/duck-language-platform.v1.json")["write_text"](json["dumps"](data), "utf-8")
+    make errors := validate(root)
+    each name in ["source", "build", "tests"] {
+        make _ := self["assertTrue"](any("(f'without {name} evidence' in x for x in errors)"))
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

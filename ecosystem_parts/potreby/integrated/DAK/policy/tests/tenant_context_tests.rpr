@@ -1,0 +1,16 @@
+import "../specs/services/tenant_context.rpr" as tenant
+
+make principal := ["tenant-a", "task-10", 4, 2, "service", "active"]
+make resource := ["tenant-a", "svc-render", 8, "active", "service"]
+assert(tenant["dak_tenant_principal_valid"](principal), "valid task principal")
+assert(tenant["dak_tenant_resource_valid"](resource), "valid tenant resource")
+assert(tenant["dak_tenant_access_decision"](principal, resource, "submit_job", true, 4) == "admit-policy-only", "authorized tenant service submission")
+assert(tenant["dak_tenant_access_decision"](principal, ["tenant-b", "svc-render", 8, "active", "service"], "read", true, 4) == "deny-tenant-scope", "cross-tenant IPC/object access denied")
+assert(tenant["dak_tenant_access_decision"](principal, resource, "submit_job", true, 3) == "deny-stale-task-generation", "stale task generation rejected")
+assert(tenant["dak_tenant_access_decision"](principal, resource, "submit_job", false, 4) == "deny-capability", "identifier alone grants no authority")
+assert(tenant["dak_tenant_access_decision"](principal, resource, "write", true, 4) == "admit-policy-only", "service write policy admitted")
+assert(tenant["dak_tenant_access_decision"](["tenant-a", "task-10", 4, 2, "viewer", "active"], resource, "write", true, 4) == "deny-role-action", "viewer cannot mutate")
+assert(tenant["dak_tenant_effect_decision"]("mmio.write") == "deny-privileged-effect", "tenant service cannot directly write MMIO")
+assert(tenant["dak_tenant_effect_decision"]("service.dispatch") == "admit-service-effect-policy-only", "service dispatch remains a policy request")
+assert(tenant["dak_tenant_effect_decision"]("network.raw") == "deny-privileged-effect", "raw network effect denied")
+emit "DAK_SAAS_TENANT_CONTEXT_V1:PASS"

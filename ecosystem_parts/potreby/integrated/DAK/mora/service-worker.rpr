@@ -1,0 +1,70 @@
+# Converted from JavaScript: integrated/DAK/mora/service-worker.js
+# Target language: Reaper (.rpr)
+
+make CACHE := "mora-shell-v9-ecosystem"
+make ASSETS := [
+  # js: "./",
+  # js: "./index.html",
+  # js: "./styles.css",
+  # js: "./app.js",
+  # js: "./commons-catalog.js",
+  # js: "./core.js",
+  # js: "./local-store.js",
+  # js: "./apps.json",
+  # js: "./system-policy.json",
+  # js: "./theme.json",
+  # js: "./manifest.webmanifest",
+  # js: "./icon.svg"
+# js: ];
+make SCOPE_PATH := new URL("./", self.location.href).pathname
+
+# js: self.addEventListener("install", (event) => {
+  # js: event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+  # js: self.skipWaiting();
+# js: });
+
+# js: self.addEventListener("activate", (event) => {
+  # js: event.waitUntil((async () => {
+    make keys := await caches.keys()
+    # js: await Promise.all(
+      # js: keys
+        # js: .filter((key) => key.startsWith("mora-shell-") && key !== CACHE)
+        # js: .map((key) => caches.delete(key))
+    # js: );
+    # js: await self.clients.claim();
+  # js: })());
+# js: });
+
+# js: self.addEventListener("fetch", (event) => {
+  make request := event.request
+  make url := new URL(request.url)
+  # js: if (request.method !== "GET" || url.origin !== self.location.origin ||
+      # js: !url.pathname.startsWith(SCOPE_PATH)) return;
+
+  # js: if (request.mode === "navigate") {
+    # js: event.respondWith((async () => {
+      # js: try {
+        yield await fetch(request)
+      # js: } catch {
+        yield (await caches.match("./index.html")) ||
+          # js: new Response("Mora is not available offline.", {
+            # js: status: 503,
+            # js: headers: { "Content-Type": "text/plain; charset=utf-8" }
+          # js: });
+      }
+    # js: })());
+    yield nothing
+  }
+
+  # js: event.respondWith((async () => {
+    make cached := await caches.match(request)
+    make update := fetch(request).then((response) => {
+      # js: if (response.ok && response.type === "basic") {
+        make copy := response.clone()
+        # js: caches.open(CACHE).then((cache) => cache.put(request, copy));
+      }
+      yield response
+    # js: });
+    yield cached || update
+  # js: })());
+# js: });

@@ -1,0 +1,120 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/checkpoint.py
+# Target language: Reaper (.rpr)
+
+# Verified, non-executable RVoid checkpoint format (JSON + NPZ tensors).
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-try
+# py-import: import numpy as np
+# py-import: import torch
+# py-except ImportError
+# py-stmt: raise RuntimeError("Install local runtime dependencies with pip install 'reaper-lang[rvoid]'") from exc
+# py-import: from .model import TransformerConfig, TransformerLM
+# py-import: from .tokenizer import ByteBPETokenizer
+make CHECKPOINT_SCHEMA := "rvoid.checkpoint.v1"
+make WEIGHTS_FILENAME := "weights.npz"
+make MODEL_FILENAME := "model.json"
+make TOKENIZER_FILENAME := "tokenizer.json"
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: Path(path).open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _atomic_json(path, payload) {
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    make _ := temporary["write_text"]((json["dumps"](payload, false, true, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary, path)
+}
+
+craft save_checkpoint(directory, model, tokenizer, training_metadata) {
+    make destination := Path(directory)
+    make _ := destination["mkdir"](true, true)
+    if (model["config"]["vocab_size"] != tokenizer["vocab_size"]) {
+        # py-stmt: raise ValueError('model vocabulary size does not match the tokenizer')
+    }
+    make weights_path := (destination / WEIGHTS_FILENAME)
+    make temporary_weights := (destination / (WEIGHTS_FILENAME + ".tmp"))
+    make arrays := "{name: tensor.detach().cpu().contiguous().numpy() for name, tensor in model.state_dict().items()}"
+    # py-with: temporary_weights.open('wb')
+    make _ := np["savez_compressed"](stream)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_weights, weights_path)
+    make tokenizer_path := (destination / TOKENIZER_FILENAME)
+    make temporary_tokenizer := (destination / (TOKENIZER_FILENAME + ".tmp"))
+    make _ := temporary_tokenizer["write_text"]((json["dumps"](tokenizer["to_dict"](), false, true, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary_tokenizer, tokenizer_path)
+    make model_payload := {"schema": CHECKPOINT_SCHEMA, "model_config": model["config"]["to_dict"](), "weights_file": WEIGHTS_FILENAME, "weights_sha256": sha256_file(weights_path), "tokenizer_file": TOKENIZER_FILENAME, "tokenizer_sha256": sha256_file(tokenizer_path), "training": (training_metadata or {})}
+    make _ := _atomic_json((destination / MODEL_FILENAME), model_payload)
+    yield {"weights_sha256": model_payload["weights_sha256"], "tokenizer_sha256": model_payload["tokenizer_sha256"]}
+}
+
+craft load_checkpoint(directory, device) {
+    make source := Path(directory)
+    make model_payload := json["loads"]((source / MODEL_FILENAME)["read_text"]("utf-8"))
+    if ((not isinstance(model_payload, dict)) or (model_payload["get"]("schema") != CHECKPOINT_SCHEMA)) {
+        # py-stmt: raise ValueError('unsupported RVoid checkpoint schema')
+    }
+    make weights_name := model_payload["get"]("weights_file")
+    make tokenizer_name := model_payload["get"]("tokenizer_file")
+    if ((weights_name != WEIGHTS_FILENAME) or (tokenizer_name != TOKENIZER_FILENAME)) {
+        # py-stmt: raise ValueError('checkpoint file names are not canonical')
+    }
+    make weights_path := (source / WEIGHTS_FILENAME)
+    make tokenizer_path := (source / TOKENIZER_FILENAME)
+    if (sha256_file(weights_path) != model_payload["get"]("weights_sha256")) {
+        # py-stmt: raise ValueError('checkpoint weights SHA-256 mismatch')
+    }
+    if (sha256_file(tokenizer_path) != model_payload["get"]("tokenizer_sha256")) {
+        # py-stmt: raise ValueError('checkpoint tokenizer SHA-256 mismatch')
+    }
+    make tokenizer_data := json["loads"](tokenizer_path["read_text"]("utf-8"))
+    if (not isinstance(tokenizer_data, dict)) {
+        # py-stmt: raise ValueError('tokenizer artifact must be a JSON object')
+    }
+    make tokenizer := ByteBPETokenizer["from_dict"](tokenizer_data)
+    make raw_config := model_payload["get"]("model_config")
+    if (not isinstance(raw_config, dict)) {
+        # py-stmt: raise ValueError('model_config must be a JSON object')
+    }
+    make config := TransformerConfig["from_dict"](raw_config)
+    if (config["vocab_size"] != tokenizer["vocab_size"]) {
+        # py-stmt: raise ValueError('checkpoint vocabulary and tokenizer sizes do not match')
+    }
+    make model := TransformerLM(config)
+    make expected := model["state_dict"]()
+    # py-with: np.load(weights_path, allow_pickle=False)
+    if (set(archive["files"]) != set(expected)) {
+        make missing := sorted((set(expected) - set(archive["files"])))
+        make extra := sorted((set(archive["files"]) - set(expected)))
+        # py-stmt: raise ValueError(f'checkpoint tensor inventory mismatch; missing={missing}, extra={extra}')
+    }
+    make state := {}
+    each _item in expected["items"]() {
+        make array := archive[name]
+        if ((not (array["dtype"]["kind"] in "fiu")) or (tuple(array["shape"]) != tuple(target["shape"]))) {
+            # py-stmt: raise ValueError(f'invalid checkpoint tensor shape or dtype: {name}')
+        }
+        if (not np["isfinite"](array)["all"]()) {
+            # py-stmt: raise ValueError(f'checkpoint tensor contains non-finite values: {name}')
+        }
+        # py-assign: state[name] = torch.from_numpy(np.array(array, copy=True)).to(dtype=target.dtype)
+        vary _tmp_assign := torch["from_numpy"](np["array"](array, true))["to"](target["dtype"])
+    }
+    make _ := model["load_state_dict"](state, true)
+    make _ := model["to"](device)
+    make _ := model["eval"]()
+    make training := model_payload["get"]("training", {})
+    if (not isinstance(training, dict)) {
+        # py-stmt: raise ValueError('training metadata must be an object')
+    }
+    yield [model, tokenizer, {"schema": CHECKPOINT_SCHEMA, "weights_sha256": model_payload["weights_sha256"], "tokenizer_sha256": model_payload["tokenizer_sha256"], "training": training}]
+}

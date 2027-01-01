@@ -1,0 +1,31 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_duck_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Validates a half-open physical address extent without overflowing.
+# / Status: 0 valid, 1 empty extent, 2 outside the configured physical limit.
+# zig: export fn ivhs_duck_validate_physical_range(
+    # zig: base: u64,
+    # zig: length: u64,
+    # zig: physical_limit: u64,
+# zig: ) callconv(.c) u8 {
+    # zig: if (length == 0) return 1;
+    # zig: if (base > physical_limit) return 2;
+    # zig: if (length > physical_limit - base) return 2;
+    yield 0
+}
+
+# zig: test "physical range accepts a valid half-open extent" {
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_duck_validate_physical_range(0x1000, 0x2000, 0x10000));
+}
+
+# zig: test "physical range rejects empty and overflowing extents" {
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_duck_validate_physical_range(0x1000, 0, 0x10000));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_duck_validate_physical_range(0xF000, 0x2000, 0x10000));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_duck_validate_physical_range(0x10001, 1, 0x10000));
+}

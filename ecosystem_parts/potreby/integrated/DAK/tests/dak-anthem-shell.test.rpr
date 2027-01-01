@@ -1,0 +1,94 @@
+# Converted from JavaScript Module: integrated/DAK/tests/dak-anthem-shell.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import "../mobile-dak/shell-core.js";
+
+make Core := globalThis.DAKAnthemCore
+
+# mjs: test("Blackline state starts with bounded local workspaces and shell-only controls", () => {
+  make state := Core.defaultState()
+  # mjs: assert.equal(state.version, 1);
+  # mjs: assert.equal(state.workspaces.length, 4);
+  # mjs: assert.equal(state.currentWorkspace, "development");
+  # mjs: assert.equal(state.control.wifiUi, true);
+  # mjs: assert.equal(state.control.brightness, 72);
+# mjs: });
+
+# mjs: test("state normalisation clamps numeric preferences and ignores unknown app IDs", () => {
+  make input := Core.defaultState()
+  # mjs: input.settings.fontScale = 9;
+  # mjs: input.control.brightness = -200;
+  # mjs: input.control.volume = 500;
+  # mjs: input.appEnabled = { files: false, unknown: false };
+  make state := Core.normaliseState(input)
+  # mjs: assert.equal(state.settings.fontScale, 1.4);
+  # mjs: assert.equal(state.control.brightness, 10);
+  # mjs: assert.equal(state.control.volume, 100);
+  # mjs: assert.deepEqual(state.appEnabled, { files: false });
+# mjs: });
+
+# mjs: test("state normalisation enforces workspace, notification and note limits", () => {
+  make input := Core.defaultState()
+  # mjs: input.workspaces = Array.from({ length: 20 }, (_, i) => ({ id: "ws-" + i, name: "W".repeat(100), pinned: ["files", "files", "unknown"] }));
+  # mjs: input.currentWorkspace = "ws-19";
+  # mjs: input.notes = "N".repeat(Core.MAX_NOTES_CHARS + 200);
+  # mjs: input.notifications = Array.from({ length: 100 }, (_, i) => ({ id: String(i), title: "event", at: new Date(0).toISOString() }));
+  make state := Core.normaliseState(input)
+  # mjs: assert.equal(state.workspaces.length, Core.MAX_WORKSPACES);
+  # mjs: assert.equal(state.currentWorkspace, "ws-0");
+  # mjs: assert.equal(state.workspaces[0].name.length, 32);
+  # mjs: assert.deepEqual(state.workspaces[0].pinned, ["files"]);
+  # mjs: assert.equal(state.notes.length, Core.MAX_NOTES_CHARS);
+  # mjs: assert.equal(state.notifications.length, Core.MAX_NOTIFICATIONS);
+# mjs: });
+
+# mjs: test("corrupt or oversized persisted state safely falls back to defaults", () => {
+  make corrupt := { getItem: () => "{bad json" }
+  make oversized := { getItem: () => "x".repeat(300000) }
+  # mjs: assert.equal(Core.loadState(corrupt).currentWorkspace, "development");
+  # mjs: assert.equal(Core.loadState(oversized).workspaces.length, 4);
+# mjs: });
+
+# mjs: test("state persistence stores a normalised versioned document", () => {
+  vary stored := nothing
+  make storage := { setItem: (_key, value) => { stored = value; }, getItem: () => stored }
+  make state := Core.defaultState()
+  # mjs: state.currentWorkspace = "media";
+  # mjs: assert.equal(Core.saveState(storage, state), true);
+  # mjs: assert.equal(JSON.parse(stored).version, 1);
+  # mjs: assert.equal(Core.loadState(storage).currentWorkspace, "media");
+  # mjs: assert.equal(Core.saveState(null, state), false);
+# mjs: });
+
+# mjs: test("settings import validates a versioned contract and rejects oversized or malformed input", () => {
+  make document := {
+    # mjs: contract: Core.SETTINGS_CONTRACT,
+    # mjs: preferences: { theme: "light", reduceMotion: true, highContrast: false, powerSaver: true, fontScale: 1.2 }
+  }
+  # mjs: assert.deepEqual(Core.validateSettingsImport(document), document.preferences);
+  # mjs: assert.throws(() => Core.validateSettingsImport("{"), /IMPORT_INVALID_JSON/);
+  # mjs: assert.throws(() => Core.validateSettingsImport("x".repeat(70000)), /IMPORT_TOO_LARGE/);
+  # mjs: assert.throws(() => Core.validateSettingsImport({ contract: "wrong", preferences: {} }), /IMPORT_CONTRACT_MISMATCH/);
+  # mjs: assert.throws(() => Core.validateSettingsImport({ ...document, preferences: { ...document.preferences, fontScale: 3 } }), /IMPORT_SCALE_INVALID/);
+# mjs: });
+
+# mjs: test("terminal accepts only deterministic read-only commands and known targets", () => {
+  # mjs: assert.deepEqual(Core.parseTerminalCommand("help"), { command: "help" });
+  # mjs: assert.deepEqual(Core.parseTerminalCommand("open files"), { command: "open", target: "files" });
+  # mjs: assert.deepEqual(Core.parseTerminalCommand("open ventusample"), { command: "open", target: "ventusample" });
+  # mjs: assert.throws(() => Core.parseTerminalCommand("rm -rf /"), /COMMAND_NOT_ALLOWLISTED/);
+  # mjs: assert.throws(() => Core.parseTerminalCommand("open unknown-app"), /TARGET_NOT_IN_CATALOG/);
+  # mjs: assert.throws(() => Core.parseTerminalCommand("help; reboot"), /SHELL_SYNTAX_NOT_ALLOWED/);
+  # mjs: assert.throws(() => Core.parseTerminalCommand("help | sh"), /SHELL_SYNTAX_NOT_ALLOWED/);
+  # mjs: assert.throws(() => Core.parseTerminalCommand("x".repeat(161)), /COMMAND_LENGTH_INVALID/);
+# mjs: });
+
+# mjs: test("byte formatter reports unavailable values instead of inventing measurements", () => {
+  # mjs: assert.equal(Core.formatBytes(NaN), "Недоступно");
+  # mjs: assert.equal(Core.formatBytes(0), "0 Б");
+  # mjs: assert.equal(Core.formatBytes(1024), "1.0 КиБ");
+  # mjs: assert.equal(Core.formatBytes(1024 ** 3), "1.0 ГиБ");
+# mjs: });
+}}

@@ -1,0 +1,750 @@
+# Converted from Java: apps/beelzebub-av/src/main/java/ai/dak/beelzebub/Support.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.dak.beelzebub;
+
+# java: import java.io.*;
+# java: import javax.crypto.Cipher;
+# java: import javax.crypto.spec.GCMParameterSpec;
+# java: import javax.crypto.spec.SecretKeySpec;
+# java: import java.nio.ByteBuffer;
+# java: import java.nio.channels.FileChannel;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.*;
+# java: import java.nio.file.attribute.PosixFilePermissions;
+# java: import java.nio.file.attribute.BasicFileAttributes;
+# java: import java.security.*;
+# java: import java.time.*;
+# java: import java.util.*;
+# java: import java.util.concurrent.atomic.AtomicBoolean;
+# java: import java.util.function.Consumer;
+# java: import java.util.regex.Pattern;
+
+# java: final class AppPaths {
+    # java: private AppPaths() {}
+    # java: static Path dataDirectory() {
+        # java: String override = System.getProperty("dak.beelzebub.data");
+        # java: if (override == null || override.isBlank()) override = System.getenv("BAV_DATA_DIR");
+        # java: if (override != null && !override.isBlank()) return Path.of(override).toAbsolutePath().normalize();
+        # java: String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        # java: if (os.contains("win")) {
+            # java: String base = System.getenv("LOCALAPPDATA");
+            yield Path.of(base == nothing || base.isBlank() ? System.getProperty("user.home") + "/AppData/Local" : base,
+                    # java: "DAK", "BeelzebubAV");
+        }
+        # java: String base = System.getenv("XDG_DATA_HOME");
+        yield Path.of(base == nothing || base.isBlank() ? System.getProperty("user.home") + "/.local/share" : base,
+                # java: "dak", "bav");
+    }
+    # java: static Path quarantine() { return dataDirectory().resolve("quarantine"); }
+    # java: static Path localSignatures() { return dataDirectory().resolve("signatures.local"); }
+    # java: static Path events() { return dataDirectory().resolve("events"); }
+}
+
+# java: final class SignatureCatalog {
+    # java: private static final Pattern HASH = Pattern.compile("^[0-9a-fA-F]{64}$");
+    # java: private static final Pattern HEX = Pattern.compile("^[0-9a-fA-F]+$");
+    # java: private static final long MAX_FEED_BYTES = 32L * 1024 * 1024;
+    # java: private static final int MAX_INDICATORS = 250_000;
+    # java: private static final int MAX_PATTERN_COUNT = 10_000;
+    # java: private static final int MAX_PATTERN_BYTES = 128;
+    # java: private static final int MAX_LINE_CHARS = 1024;
+
+    # java: record Indicator(String sha256, String label, String severity) { }
+    # java: private final Map<String, Indicator> indicators = new LinkedHashMap<>();
+    # java: private final Map<String, BytePatternMatcher.PatternEntry> patterns = new LinkedHashMap<>();
+    # java: private BytePatternMatcher patternMatcher = new BytePatternMatcher(List.of());
+
+    # java: SignatureCatalog() throws IOException {
+        # java: try (InputStream in = getClass().getResourceAsStream("/signatures.sha256")) {
+            # java: if (in != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                # java: read(reader);
+            }
+        }
+        # java: Path dataDirectory = AppPaths.dataDirectory();
+        # java: if (Files.exists(dataDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            # java: if (Files.isSymbolicLink(dataDirectory) || !Files.isDirectory(dataDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                # java: throw new IOException("BAV data directory must be a real directory, not a symbolic link.");
+            }
+            # java: try {
+                # java: Files.setPosixFilePermissions(dataDirectory, PosixFilePermissions.fromString("rwx------"));
+            # java: } catch (UnsupportedOperationException ignored) {
+                # Non-POSIX host permissions are managed by the operating system.
+            }
+        }
+        # java: Path local = AppPaths.localSignatures();
+        # java: if (Files.exists(local, LinkOption.NOFOLLOW_LINKS)) {
+            # java: if (Files.isSymbolicLink(local) || !Files.isRegularFile(local, LinkOption.NOFOLLOW_LINKS)) {
+                # java: throw new IOException("Локальная база индикаторов должна быть обычным файлом без символических ссылок.");
+            }
+            # java: if (Files.size(local) > MAX_FEED_BYTES) throw new IOException("Локальная база индикаторов превышает 32 МиБ.");
+            # java: try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    # java: Files.newInputStream(local, LinkOption.NOFOLLOW_LINKS), StandardCharsets.UTF_8))) {
+                # java: read(reader);
+            }
+        }
+        # java: if (indicators.size() + patterns.size() > MAX_INDICATORS) {
+            # java: throw new IOException("Combined signature catalogue exceeds 250,000 indicators.");
+        }
+        # java: rebuildPatternMatcher();
+    }
+
+    craft read(reader) {
+        # java: String line;
+        # java: long total = 0L;
+        # java: while ((line = reader.readLine()) != null) {
+            # java: total += line.length() + 1L;
+            # java: if (total > MAX_FEED_BYTES || line.length() > MAX_LINE_CHARS) {
+                # java: throw new IOException("Локальная база индикаторов превышает допустимый размер.");
+            }
+            # java: String value = line.strip();
+            # java: if (value.isEmpty() || value.startsWith("#")) continue;
+            # java: String[] parts = value.split("\\|", 3);
+            # java: if (parts.length != 3) {
+                # java: throw new IOException("Некорректная строка базы индикаторов: ожидается FORMAT|HIGH|label.");
+            }
+            # java: String severity = parts[1].toUpperCase(Locale.ROOT);
+            # java: if (!severity.equals("HIGH") && !severity.equals("CRITICAL")) {
+                # java: throw new IOException("Недопустимый уровень индикатора: HIGH или CRITICAL.");
+            }
+            # java: String label = validateLabel(parts[2]);
+
+            # java: if (HASH.matcher(parts[0]).matches()) {
+                # java: String hash = parts[0].toLowerCase(Locale.ROOT);
+                # java: if (!indicators.containsKey(hash) && indicators.size() >= MAX_INDICATORS) {
+                    # java: throw new IOException("В базе превышен лимит в 250 000 SHA-256 индикаторов.");
+                }
+                # java: indicators.put(hash, new Indicator(hash, label, severity));
+            # java: } else if (parts[0].startsWith("hex:")) {
+                # java: BytePatternMatcher.PatternEntry pattern = parsePattern(parts[0], severity, label);
+                # java: patterns.put(pattern.hex(), pattern);
+                # java: if (patterns.size() > MAX_PATTERN_COUNT) {
+                    # java: throw new IOException("В базе превышен лимит в 10 000 байтовых сигнатур.");
+                }
+            # java: } else {
+                # java: throw new IOException("Неизвестный формат сигнатуры в локальной базе.");
+            }
+        }
+    }
+
+    craft validateLabel(value) {
+        # java: String label = value.strip();
+        # java: if (label.isEmpty() || label.length() > 160
+                # java: || label.codePoints().anyMatch(codePoint -> Character.isISOControl(codePoint)
+                # java: || Character.getType(codePoint) == Character.FORMAT)) {
+            # java: throw new IOException("Signature label must be 1–160 printable characters without control/format codes.");
+        }
+        yield label
+    }
+
+    # java: private static BytePatternMatcher.PatternEntry parsePattern(String token, String severity, String label)
+            # java: throws IOException {
+        # java: String hex = token.substring("hex:".length()).strip();
+        # java: if (hex.length() < 4 || (hex.length() & 1) != 0
+                # java: || hex.length() > MAX_PATTERN_BYTES * 2 || !HEX.matcher(hex).matches()) {
+            # java: throw new IOException("Некорректная hex-сигнатура: требуется 2–128 байт без разделителей.");
+        }
+        # java: try {
+            yield new BytePatternMatcher.PatternEntry(hex.toLowerCase(Locale.ROOT),
+                    # java: HexFormat.of().parseHex(hex), label, severity);
+        # java: } catch (IllegalArgumentException invalid) {
+            # java: throw new IOException("Некорректная hex-сигнатура.", invalid);
+        }
+    }
+
+    craft rebuildPatternMatcher() {
+        # java: try {
+            # java: patternMatcher = new BytePatternMatcher(patterns.values());
+        # java: } catch (IllegalArgumentException invalid) {
+            # java: throw new IOException("Байтовая база не помещается в ограниченный автомат BAV.", invalid);
+        }
+    }
+
+    # java: Indicator find(String hash) { return indicators.get(hash.toLowerCase(Locale.ROOT)); }
+    # java: BytePatternMatcher.Scanner newPatternScanner() { return patternMatcher.newScanner(); }
+    # java: int size() { return indicators.size() + patterns.size(); }
+
+    # java: synchronized int importFile(Path source) throws IOException {
+        # java: if (source == null) throw new IOException("Выберите файл базы индикаторов.");
+        # java: BasicFileAttributes sourceBefore = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (!sourceBefore.isRegularFile() || sourceBefore.isSymbolicLink()) {
+            # java: throw new IOException("Выберите обычный файл базы индикаторов, не символическую ссылку.");
+        }
+        # java: if (sourceBefore.size() > MAX_FEED_BYTES) throw new IOException("Файл базы индикаторов превышает 32 МиБ.");
+
+        # java: Map<String, Indicator> importedHashes = new LinkedHashMap<>();
+        # java: Map<String, BytePatternMatcher.PatternEntry> importedPatterns = new LinkedHashMap<>();
+        # java: try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                # java: Files.newInputStream(source, LinkOption.NOFOLLOW_LINKS), StandardCharsets.UTF_8))) {
+            # java: String line;
+            # java: int lineNumber = 0;
+            # java: long total = 0L;
+            # java: while ((line = reader.readLine()) != null) {
+                # java: lineNumber++;
+                # java: total += line.length() + 1L;
+                # java: if (total > MAX_FEED_BYTES || line.length() > MAX_LINE_CHARS) {
+                    # java: throw new IOException("Строка или размер базы индикаторов превышает лимит.");
+                }
+                # java: String value = line.strip();
+                # java: if (value.isEmpty() || value.startsWith("#")) continue;
+                # java: String[] parts = value.split("\\|", 3);
+                # java: if (parts.length != 3) {
+                    # java: throw new IOException("Некорректная строка " + lineNumber
+                            # java: + ". Формат: SHA256|HIGH|label или hex:HEX_BYTES|HIGH|label");
+                }
+                # java: String severity = parts[1].toUpperCase(Locale.ROOT);
+                # java: if (!severity.equals("HIGH") && !severity.equals("CRITICAL")) {
+                    # java: throw new IOException("Недопустимый уровень в строке " + lineNumber + ": HIGH или CRITICAL.");
+                }
+                # java: String label = validateLabel(parts[2]);
+                # java: if (HASH.matcher(parts[0]).matches()) {
+                    # java: String hash = parts[0].toLowerCase(Locale.ROOT);
+                    # java: importedHashes.put(hash, new Indicator(hash, label, severity));
+                # java: } else if (parts[0].startsWith("hex:")) {
+                    # java: BytePatternMatcher.PatternEntry pattern = parsePattern(parts[0], severity, label);
+                    # java: importedPatterns.put(pattern.hex(), pattern);
+                # java: } else {
+                    # java: throw new IOException("Некорректный индикатор в строке " + lineNumber
+                            # java: + ": ожидается SHA-256 или hex:HEX_BYTES.");
+                }
+                # java: if (importedHashes.size() + importedPatterns.size() > MAX_INDICATORS) {
+                    # java: throw new IOException("В импортируемой базе превышен общий лимит индикаторов.");
+                }
+                # java: if (importedPatterns.size() > MAX_PATTERN_COUNT) {
+                    # java: throw new IOException("В импортируемой базе больше 10 000 байтовых сигнатур.");
+                }
+            }
+        }
+        # java: BasicFileAttributes sourceAfter = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (!sourceAfter.isRegularFile() || sourceAfter.isSymbolicLink()
+                # java: || sourceAfter.size() != sourceBefore.size()
+                # java: || !sourceAfter.lastModifiedTime().equals(sourceBefore.lastModifiedTime())
+                # java: || (sourceBefore.fileKey() != null && !sourceBefore.fileKey().equals(sourceAfter.fileKey()))) {
+            # java: throw new IOException("Файл базы индикаторов изменился во время импорта.");
+        }
+        # java: if (importedHashes.isEmpty() && importedPatterns.isEmpty()) {
+            # java: throw new IOException("В файле нет корректных SHA-256 или байтовых индикаторов.");
+        }
+
+        # java: Map<String, Indicator> mergedHashes = new LinkedHashMap<>(indicators);
+        # java: Map<String, BytePatternMatcher.PatternEntry> mergedPatterns = new LinkedHashMap<>(patterns);
+        # java: mergedHashes.putAll(importedHashes);
+        # java: mergedPatterns.putAll(importedPatterns);
+        # java: if (mergedHashes.size() + mergedPatterns.size() > MAX_INDICATORS) {
+            # java: throw new IOException("Объединённая база превышает 250 000 индикаторов.");
+        }
+        # java: if (mergedPatterns.size() > MAX_PATTERN_COUNT) {
+            # java: throw new IOException("Объединённая база превышает 10 000 байтовых сигнатур.");
+        }
+        # java: BytePatternMatcher rebuilt;
+        # java: try {
+            # java: rebuilt = new BytePatternMatcher(mergedPatterns.values());
+        # java: } catch (IllegalArgumentException invalid) {
+            # java: throw new IOException("Байтовая база не помещается в ограниченный автомат BAV.", invalid);
+        }
+
+        # java: Path dataDirectory = AppPaths.dataDirectory();
+        # java: Files.createDirectories(dataDirectory);
+        # java: if (Files.isSymbolicLink(dataDirectory) || !Files.isDirectory(dataDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("BAV data directory must be a real directory, not a symbolic link.");
+        }
+        # java: try {
+            # java: Files.setPosixFilePermissions(dataDirectory, PosixFilePermissions.fromString("rwx------"));
+        # java: } catch (UnsupportedOperationException ignored) {
+            # Windows ACLs or another non-POSIX permission model are managed by the host.
+        }
+        # java: Path destination = AppPaths.localSignatures();
+        # java: if (Files.isSymbolicLink(destination)) throw new IOException("Локальная база не должна быть символической ссылкой.");
+        # java: Map<String, Indicator> merged = new LinkedHashMap<>(indicators);
+        # java: long newHashes = imported.keySet().stream().filter(hash -> !merged.containsKey(hash)).count();
+        # java: if (merged.size() + newHashes > MAX_INDICATORS) throw new IOException("Объединённая база превышает 250 000 индикаторов.");
+        # java: merged.putAll(imported);
+        # java: Path temporary = Files.createTempFile(AppPaths.dataDirectory(), "signatures-", ".tmp");
+        # java: StringBuilder body = new StringBuilder("# DAK Beelzebub AV local SHA-256 indicators v1\n");
+        # java: merged.values().forEach(item -> body.append(item.sha256()).append('|').append(item.severity()).append('|')
+                # java: .append(item.label().replace('\n', ' ')).append('\n'));
+        # java: Files.writeString(temporary, body, StandardCharsets.UTF_8);
+        # java: try { Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+        # java: catch (IOException noAtomicMove) { Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING); }
+        # java: indicators.clear(); indicators.putAll(merged);
+        yield imported.size()
+    }
+}
+
+# java: record ScanResult(Path target, long filesScanned, long bytesScanned, long skipped, long failures,
+                  # java: boolean cancelled, Duration duration, List<Finding> findings) {
+    # java: record Finding(Path path, String sha256, String name, String severity, String reason, long size) {}
+    # java: long threatsFound() { return findings.size(); }
+    # java: boolean coverageComplete() {
+        yield !cancelled && !timedOut && !budgetExceeded && skipped == 0L && failures == 0L
+    }
+}
+
+# java: final class QuarantineService {
+    # java: private static final byte[] MAGIC = {'B', 'A', 'V', 'Q', '2'};
+    # java: private static final String FORMAT = "BAVQ2-AES-256-GCM-CHUNKED";
+    # java: private static final long MAX_QUARANTINE_BYTES = 1024L * 1024L * 1024L;
+    # java: private static final int MAX_QUARANTINE_CHUNKS = 65_536;
+    # java: private static final int IV_BYTES = 12;
+    # java: private static final int TAG_BITS = 128;
+    # java: private static final int BUFFER_BYTES = 64 * 1024;
+    # java: private static final SecureRandom RANDOM = new SecureRandom();
+
+    # java: record Entry(String id, String name, String originalPath, String sha256, long size) { }
+    # java: private final SecretKeySpec key;
+
+    # java: QuarantineService() throws IOException {
+        # java: Files.createDirectories(AppPaths.dataDirectory());
+        # java: verifyPrivateDirectory(AppPaths.dataDirectory());
+        # java: Files.createDirectories(AppPaths.quarantine());
+        # java: verifyPrivateDirectory(AppPaths.quarantine());
+        # java: key = loadKey();
+    }
+
+    # java: synchronized Entry quarantine(Path selected) throws IOException {
+        # java: if (selected == null || Files.isSymbolicLink(selected)
+                # java: || !Files.isRegularFile(selected, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("Only a regular non-symlink file can be quarantined");
+        }
+        # java: Path source = selected.toAbsolutePath().normalize();
+        # java: Path qRoot = AppPaths.quarantine().toAbsolutePath().normalize();
+        # java: if (source.startsWith(qRoot)) throw new IOException("File is already in quarantine");
+        # java: BasicFileAttributes before = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+
+        # java: String id = UUID.randomUUID().toString();
+        # java: Path blob = qRoot.resolve(id + ".blob");
+        # java: Path metadata = qRoot.resolve(id + ".properties");
+        # java: Path encryptedTemp = qRoot.resolve("." + id + ".blob.tmp");
+        # java: Path metadataTemp = qRoot.resolve("." + id + ".properties.tmp");
+        # java: boolean committed = false;
+        # java: try {
+            # java: DigestAndSize result = encrypt(source, encryptedTemp, id, source.toString(), before);
+            # java: Properties properties = new Properties();
+            # java: properties.setProperty("id", id);
+            # java: properties.setProperty("name", source.getFileName().toString());
+            # java: properties.setProperty("original", source.toString());
+            # java: properties.setProperty("sha256", result.sha256());
+            # java: properties.setProperty("size", Long.toString(result.size()));
+            # java: properties.setProperty("format", FORMAT);
+            # java: writeProperties(metadataTemp, properties);
+            # java: moveNew(encryptedTemp, blob);
+            # java: try {
+                # java: moveNew(metadataTemp, metadata);
+            # java: } catch (IOException metadataFailure) {
+                # java: Files.deleteIfExists(blob);
+                # java: throw metadataFailure;
+            }
+            # java: verifyStable(source, before);
+            # java: if (!result.sha256().equalsIgnoreCase(sha256(source))) {
+                # java: throw new IOException("Source content changed before quarantine commit");
+            }
+            # java: Files.delete(source);
+            # java: committed = true;
+            yield new Entry(id, source.getFileName().toString(), source.toString(), result.sha256(), result.size())
+        # java: } finally {
+            # java: Files.deleteIfExists(encryptedTemp);
+            # java: Files.deleteIfExists(metadataTemp);
+            # java: if (!committed) {
+                # java: Files.deleteIfExists(blob);
+                # java: Files.deleteIfExists(metadata);
+            }
+        }
+    }
+
+    # java: synchronized List<Entry> list() throws IOException {
+        # java: List<Entry> entries = new ArrayList<>();
+        # java: try (DirectoryStream<Path> stream = Files.newDirectoryStream(AppPaths.quarantine(), "*.properties")) {
+            # java: for (Path metadata : stream) {
+                # java: if (Files.isSymbolicLink(metadata) || !Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS)) continue;
+                # java: Properties properties = readProperties(metadata);
+                # java: String id = properties.getProperty("id", "");
+                # java: if (!isUuid(id)) continue;
+                # java: Path blob = AppPaths.quarantine().resolve(id + ".blob");
+                # java: if (Files.isSymbolicLink(blob) || !Files.isRegularFile(blob, LinkOption.NOFOLLOW_LINKS)) continue;
+                # java: if (!FORMAT.equals(properties.getProperty("format"))) continue;
+                # java: long size;
+                # java: try { size = Long.parseLong(properties.getProperty("size", "-1")); }
+                # java: catch (NumberFormatException invalid) { continue; }
+                # java: if (size < 0) continue;
+                # java: entries.add(new Entry(id, properties.getProperty("name", "Unknown"),
+                        # java: properties.getProperty("original", ""), properties.getProperty("sha256", ""), size));
+            }
+        }
+        # java: entries.sort(Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
+        yield List.copyOf(entries)
+    }
+
+    # java: synchronized Path restore(String id) throws IOException {
+        # java: if (!isUuid(id)) throw new IOException("Invalid quarantine identifier");
+        # java: Path root = AppPaths.quarantine().toAbsolutePath().normalize();
+        # java: Path metadata = root.resolve(id + ".properties");
+        # java: Path blob = root.resolve(id + ".blob");
+        # java: if (Files.isSymbolicLink(metadata) || Files.isSymbolicLink(blob)
+                # java: || !Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS)
+                # java: || !Files.isRegularFile(blob, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("Quarantine entry not found");
+        }
+        # java: Properties properties = readProperties(metadata);
+        # java: if (!id.equals(properties.getProperty("id"))
+                # java: || !FORMAT.equals(properties.getProperty("format"))) {
+            # java: throw new IOException("Quarantine metadata is invalid or unsupported");
+        }
+        # java: String expectedHash = properties.getProperty("sha256", "");
+        # java: if (!expectedHash.matches("[0-9a-f]{64}")) throw new IOException("Quarantine metadata hash is invalid");
+        # java: Path destination = Path.of(properties.getProperty("original", "")).toAbsolutePath().normalize();
+        # java: if (destination.getParent() == null || destination.getFileName() == null
+                # java: || destination.startsWith(root)) throw new IOException("Invalid restore destination");
+        # java: validateParent(destination.getParent());
+        # java: Files.createDirectories(destination.getParent());
+        # java: validateParent(destination.getParent());
+        # java: if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("Restore destination already exists; overwrite is forbidden");
+        }
+
+        # java: Path temporary = Files.createTempFile(destination.getParent(), ".bav-restore-", ".tmp");
+        # java: boolean restored = false;
+        # java: try {
+            # java: decrypt(blob, temporary, id, destination.toString());
+            # java: String actualHash = sha256(temporary);
+            # java: if (!expectedHash.equalsIgnoreCase(actualHash)) {
+                # java: throw new IOException("Quarantine authentication or digest verification failed");
+            }
+            # java: if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+                # java: throw new IOException("Restore destination appeared during restore; overwrite is forbidden");
+            }
+            # java: try {
+                # java: Files.move(temporary, destination);
+            # java: } catch (FileAlreadyExistsException collision) {
+                # java: throw new IOException("Restore destination already exists; overwrite is forbidden", collision);
+            }
+            # java: if (!expectedHash.equalsIgnoreCase(sha256(destination))) {
+                # Another actor may have replaced the destination after the no-overwrite move.
+                # Preserve that path and keep the encrypted quarantine object for recovery.
+                # java: throw new IOException("Restored file failed post-move digest verification; quarantine entry retained");
+            }
+            # java: restored = true;
+            # java: Files.delete(blob);
+            # java: Files.delete(metadata);
+            yield destination
+        # java: } finally {
+            # java: Files.deleteIfExists(temporary);
+            # java: if (!restored) {
+                # Keep the authenticated quarantine object available for another restore attempt.
+            }
+        }
+    }
+
+    craft encrypt(source, target, id, boundPath, before) {
+        # java: MessageDigest digest = digest();
+        # java: long size = 0L;
+        # java: int chunkIndex = 0;
+        # java: try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+             # java: FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            # java: writeFully(output, ByteBuffer.wrap(MAGIC));
+            # java: ByteBuffer buffer = ByteBuffer.allocate(BUFFER_BYTES);
+            # java: while (true) {
+                # java: int count = input.read(buffer);
+                # java: if (count < 0) break;
+                # java: if (count == 0) continue;
+                # java: size = Math.addExact(size, count);
+                # java: if (size > MAX_QUARANTINE_BYTES) throw new IOException("Quarantine size limit exceeded");
+                # java: if (chunkIndex >= MAX_QUARANTINE_CHUNKS) throw new IOException("Quarantine chunk-count limit exceeded");
+                # java: buffer.flip();
+                # java: byte[] plain = new byte[buffer.remaining()];
+                # java: buffer.get(plain);
+                # java: digest.update(plain);
+
+                # java: byte[] iv = new byte[IV_BYTES];
+                # java: RANDOM.nextBytes(iv);
+                # java: byte[] encrypted;
+                # java: try {
+                    # java: Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                    # java: cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
+                    # java: cipher.updateAAD(aad(id, boundPath, chunkIndex, plain.length));
+                    # java: encrypted = cipher.doFinal(plain);
+                # java: } catch (GeneralSecurityException failure) {
+                    # java: throw new IOException("AES-GCM quarantine chunk encryption failed", failure);
+                }
+                # java: ByteBuffer length = ByteBuffer.allocate(Integer.BYTES).putInt(plain.length);
+                # java: length.flip();
+                # java: writeFully(output, length);
+                # java: writeFully(output, ByteBuffer.wrap(iv));
+                # java: writeFully(output, ByteBuffer.wrap(encrypted));
+                # java: chunkIndex++;
+                # java: buffer.clear();
+            }
+            # java: ByteBuffer terminator = ByteBuffer.allocate(Integer.BYTES).putInt(0);
+            # java: terminator.flip();
+            # java: writeFully(output, terminator);
+            # java: output.force(true);
+        # java: } catch (ArithmeticException failure) {
+            # java: Files.deleteIfExists(target);
+            # java: throw new IOException("Quarantine size accounting overflow", failure);
+        # java: } catch (IOException failure) {
+            # java: Files.deleteIfExists(target);
+            # java: throw failure;
+        }
+        # java: verifyStable(source, before);
+        # java: if (size != before.size()) {
+            # java: Files.deleteIfExists(target);
+            # java: throw new IOException("Source size changed during quarantine encryption");
+        }
+        yield new DigestAndSize(HexFormat.of().formatHex(digest.digest()), size)
+    }
+
+    craft decrypt(source, target, id, boundPath) {
+        # java: try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+             # java: FileChannel output = FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            # java: if (input.size() < MAGIC.length + Integer.BYTES) {
+                # java: throw new IOException("Encrypted quarantine blob is truncated");
+            }
+            # java: ByteBuffer magic = ByteBuffer.allocate(MAGIC.length);
+            # java: readFully(input, magic);
+            # java: magic.flip();
+            # java: byte[] actualMagic = new byte[MAGIC.length];
+            # java: magic.get(actualMagic);
+            # java: if (!MessageDigest.isEqual(MAGIC, actualMagic)) {
+                # java: throw new IOException("Unknown quarantine blob format");
+            }
+
+            # java: long totalPlainBytes = 0L;
+            # java: int chunkIndex = 0;
+            # java: while (true) {
+                # java: ByteBuffer lengthBuffer = ByteBuffer.allocate(Integer.BYTES);
+                # java: readFully(input, lengthBuffer);
+                # java: lengthBuffer.flip();
+                # java: int plainLength = lengthBuffer.getInt();
+                # java: if (plainLength == 0) {
+                    # java: if (input.position() != input.size()) {
+                        # java: throw new IOException("Trailing data after quarantine stream terminator");
+                    }
+                    # java: break;
+                }
+                # java: if (plainLength < 1 || plainLength > BUFFER_BYTES) {
+                    # java: throw new IOException("Invalid quarantine chunk length");
+                }
+                # java: if (chunkIndex >= MAX_QUARANTINE_CHUNKS) {
+                    # java: throw new IOException("Quarantine chunk-count limit exceeded");
+                }
+                # java: long recordBytes = (long) IV_BYTES + plainLength + TAG_BITS / 8;
+                # java: if (recordBytes > input.size() - input.position()) {
+                    # java: throw new IOException("Truncated authenticated quarantine chunk");
+                }
+                # java: byte[] iv = new byte[IV_BYTES];
+                # java: readFully(input, ByteBuffer.wrap(iv));
+                # java: byte[] encrypted = new byte[plainLength + TAG_BITS / 8];
+                # java: readFully(input, ByteBuffer.wrap(encrypted));
+
+                # java: byte[] plain;
+                # java: try {
+                    # java: Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                    # java: cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
+                    # java: cipher.updateAAD(aad(id, boundPath, chunkIndex, plainLength));
+                    # java: plain = cipher.doFinal(encrypted);
+                # java: } catch (GeneralSecurityException failure) {
+                    # java: throw new IOException("Quarantine chunk authentication failed", failure);
+                }
+                # java: if (plain.length != plainLength) throw new IOException("Authenticated chunk length mismatch");
+                # java: totalPlainBytes = Math.addExact(totalPlainBytes, plain.length);
+                # java: if (totalPlainBytes > MAX_QUARANTINE_BYTES) {
+                    # java: throw new IOException("Restored quarantine object exceeds the configured size limit");
+                }
+                # java: writeFully(output, ByteBuffer.wrap(plain));
+                # java: if (chunkIndex == Integer.MAX_VALUE) throw new IOException("Quarantine chunk counter exhausted");
+                # java: chunkIndex++;
+            }
+            # java: output.force(true);
+        # java: } catch (ArithmeticException failure) {
+            # java: Files.deleteIfExists(target);
+            # java: throw new IOException("Quarantine restore size accounting overflow", failure);
+        # java: } catch (IOException failure) {
+            # java: Files.deleteIfExists(target);
+            # java: throw failure;
+        }
+    }
+
+    craft loadKey() {
+        # java: Path path = AppPaths.dataDirectory().resolve("quarantine.key");
+        # java: if (Files.isSymbolicLink(path)) throw new IOException("Quarantine key must not be a symbolic link");
+        # java: if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+            # java: if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) != 32) {
+                # java: throw new IOException("Quarantine key file is invalid; refusing to replace it automatically");
+            }
+            # java: restrictFile(path);
+            yield new SecretKeySpec(Files.readAllBytes(path), "AES")
+        }
+        # java: byte[] generated = new byte[32];
+        # java: RANDOM.nextBytes(generated);
+        # java: try (FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            # java: writeFully(channel, ByteBuffer.wrap(generated));
+            # java: channel.force(true);
+        # java: } catch (FileAlreadyExistsException race) {
+            yield loadKey()
+        # java: } catch (IOException failure) {
+            # java: Files.deleteIfExists(path);
+            # java: throw failure;
+        }
+        # java: restrictFile(path);
+        yield new SecretKeySpec(generated, "AES")
+    }
+
+    craft aad(id, boundPath, chunkIndex, plainLength) {
+        # java: byte[] idBytes = id.getBytes(StandardCharsets.US_ASCII);
+        # java: byte[] pathBytes = boundPath.getBytes(StandardCharsets.UTF_8);
+        # java: ByteBuffer associated = ByteBuffer.allocate(Integer.BYTES + idBytes.length
+                # java: + Integer.BYTES + pathBytes.length + Integer.BYTES * 2);
+        # java: associated.putInt(idBytes.length).put(idBytes);
+        # java: associated.putInt(pathBytes.length).put(pathBytes);
+        # java: associated.putInt(chunkIndex).putInt(plainLength);
+        yield associated.array()
+    }
+
+    craft verifyPrivateDirectory(path) {
+        # java: if (Files.isSymbolicLink(path) || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("BAV data and quarantine directories must be real directories");
+        }
+        # java: try { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------")); }
+        # java: catch (UnsupportedOperationException ignored) { }
+    }
+
+    craft restrictFile(path) {
+        # java: try { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------")); }
+        # java: catch (UnsupportedOperationException ignored) { }
+    }
+
+    craft writeProperties(path, properties) {
+        # java: try (FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            # java: ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            # java: properties.store(bytes, "BAV encrypted quarantine metadata");
+            # java: writeFully(channel, ByteBuffer.wrap(bytes.toByteArray()));
+            # java: channel.force(true);
+        }
+        # java: restrictFile(path);
+    }
+
+    craft readProperties(path) {
+        # java: Properties properties = new Properties();
+        # java: try (InputStream input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            # java: properties.load(input);
+        }
+        yield properties
+    }
+
+    craft validateParent(parent) {
+        # java: Path current = parent.getRoot();
+        # java: for (Path component : parent) {
+            # java: current = current == null ? component : current.resolve(component);
+            # java: if (Files.exists(current, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(current)) {
+                # java: throw new IOException("Restore refused because a parent path contains a symbolic link");
+            }
+        }
+    }
+
+    craft moveNew(source, target) {
+        # java: try { Files.move(source, target, StandardCopyOption.ATOMIC_MOVE); }
+        # java: catch (AtomicMoveNotSupportedException unsupported) { Files.move(source, target); }
+    }
+
+    craft verifyStable(path, before) {
+        # java: BasicFileAttributes after = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (after.isSymbolicLink() || !after.isRegularFile() || after.size() != before.size()
+                # java: || !after.lastModifiedTime().equals(before.lastModifiedTime())
+                # java: || (before.fileKey() != null && !before.fileKey().equals(after.fileKey()))) {
+            # java: throw new IOException("Source file changed during quarantine operation");
+        }
+    }
+
+    craft writeFully(channel, buffer) {
+        # java: while (buffer.hasRemaining()) channel.write(buffer);
+    }
+
+    craft readFully(channel, buffer) {
+        # java: while (buffer.hasRemaining()) {
+            # java: int count = channel.read(buffer);
+            # java: if (count < 0) throw new IOException("Unexpected end of encrypted quarantine blob");
+        }
+    }
+
+    craft digest() {
+        # java: try { return MessageDigest.getInstance("SHA-256"); }
+        # java: catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    # java: static String sha256(Path file) throws IOException {
+        # java: MessageDigest digest = digest();
+        # java: try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            # java: byte[] buffer = new byte[BUFFER_BYTES];
+            # java: int count;
+            # java: while ((count = input.read(buffer)) >= 0) if (count > 0) digest.update(buffer, 0, count);
+        }
+        yield HexFormat.of().formatHex(digest.digest())
+    }
+
+    craft isUuid(value) {
+        yield value != nothing && value.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+    }
+
+    craft DigestAndSize(sha256, size) {
+}
+
+# java: final class ScanWatcher implements AutoCloseable {
+    # java: private static final int MAX_WATCHED_DIRECTORIES = 4096;
+    # java: private final ScannerEngine engine;
+    # java: private final Consumer<ScanResult.Finding> findings;
+    # java: private volatile boolean running;
+    # java: private WatchService watch;
+    # java: private Thread thread;
+    # java: ScanWatcher(ScannerEngine engine, Consumer<ScanResult.Finding> findings) { this.engine = engine; this.findings = findings; }
+
+    # java: synchronized void start(Path selected) throws IOException {
+        # java: if (running) throw new IOException("Наблюдение уже запущено.");
+        # java: if (selected == null || Files.isSymbolicLink(selected) || !Files.isDirectory(selected, LinkOption.NOFOLLOW_LINKS))
+            # java: throw new IOException("Выберите существующую папку, не символическую ссылку.");
+        # java: watch = FileSystems.getDefault().newWatchService();
+        # java: Map<WatchKey, Path> keys = new HashMap<>();
+        # java: try (var paths = Files.walk(selected, ScannerEngine.MAX_DEPTH)) {
+            # java: paths.filter(p -> Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(p))
+                    # java: .limit(MAX_WATCHED_DIRECTORIES).forEach(p -> register(p, keys));
+        }
+        # java: running = true;
+        # java: thread = new Thread(() -> loop(keys), "beelzebub-live-guard"); thread.setDaemon(true); thread.start();
+    }
+    craft register(path, Map_WatchKey, keys) {
+        # java: if (keys.size() >= MAX_WATCHED_DIRECTORIES || keys.containsValue(path)) return;
+        # java: try { keys.put(path.register(watch, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY), path); }
+        # java: catch (IOException ignored) {}
+    }
+    craft loop(Map_WatchKey, keys) {
+        # java: while (running) {
+            # java: WatchKey key;
+            # java: try { key = watch.take(); }
+            # java: catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            # java: catch (ClosedWatchServiceException e) { break; }
+            # java: Path parent = keys.get(key);
+            # java: if (parent != null) for (WatchEvent<?> event : key.pollEvents()) {
+                # java: if (event.kind() == StandardWatchEventKinds.OVERFLOW) continue;
+                # java: Path changed = parent.resolve((Path) event.context());
+                # java: try {
+                    # java: if (Files.isSymbolicLink(changed)) continue;
+                    # java: if (Files.isDirectory(changed, LinkOption.NOFOLLOW_LINKS) && event.kind() == StandardWatchEventKinds.ENTRY_CREATE) {
+                        # java: try (var paths = Files.walk(changed, ScannerEngine.MAX_DEPTH)) {
+                            # java: paths.filter(p -> Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(p)).limit(MAX_WATCHED_DIRECTORIES).forEach(p -> register(p, keys));
+                        }
+                    # java: } else if (Files.isRegularFile(changed, LinkOption.NOFOLLOW_LINKS)) {
+                        # java: ScanResult.Finding finding = engine.scanFile(changed);
+                        # java: if (finding != null) findings.accept(finding);
+                    }
+                # java: } catch (IOException | SecurityException ignored) {}
+            }
+            # java: if (!key.reset()) keys.remove(key);
+        }
+    }
+    # java: boolean isRunning() { return running; }
+    # java: @Override public synchronized void close() {
+        # java: running = false;
+        # java: if (watch != null) try { watch.close(); } catch (IOException ignored) {}
+        # java: if (thread != null) thread.interrupt();
+        # java: watch = null; thread = null;
+    }
+}
+}

@@ -1,0 +1,82 @@
+# Converted from Python: integrated/Reaper/scripts/install_vhs_type_foundry.py
+# Target language: Reaper (.rpr)
+
+# Install the centrally published VHS Type Foundry 150 package.
+#
+# The DAK release ZIP is published after the central DAK pull request is merged
+# and its Build VHS Type Foundry workflow completes.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import io
+# py-import: import json
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: import zipfile
+# py-import: from pathlib import Path, PurePosixPath
+make PACKAGE_URL := "https://raw.githubusercontent.com/Ivan-VHS/DAK/main/assets/type-foundry/VHS-Type-Foundry-150.zip"
+make USER_AGENT := "VHS-Type-Foundry-Installer/1.0"
+craft safe_member_path(root, member_name) {
+    make member := PurePosixPath(member_name)
+    if (member["is_absolute"]() or (".." in member["parts"])) {
+        # py-stmt: raise ValueError(f'Unsafe archive member: {member_name}')
+    }
+    make target := (root / Path())["resolve"]()
+    if ((not (root["resolve"]() in target["parents"])) and (target != root["resolve"]())) {
+        # py-stmt: raise ValueError(f'Archive member escapes destination: {member_name}')
+    }
+    yield target
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Install VHS Type Foundry 150")
+    make _ := parser["add_argument"]("--destination", Path, Path("assets/type-foundry"), "destination directory (default: assets/type-foundry)")
+    make args := parser["parse_args"]()
+    make request := urllib["request"]["Request"](PACKAGE_URL, {"User-Agent": USER_AGENT, "Accept": "application/zip"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=90)
+    make payload := response["read"]()
+    # py-except urllib.error.HTTPError
+    if (exc["code"] == 404) {
+        emit "The central DAK package is not published yet. Merge Ivan-VHS/DAK#563 and wait for the Build VHS Type Foundry workflow to complete, then rerun this command."
+        yield 2
+    }
+    emit "Download failed: HTTP " ++ text(exc["code"])
+    yield 2
+    # py-except (urllib.error.URLError, TimeoutError)
+    emit "Download failed: " ++ text(exc)
+    yield 2
+    make root := args["destination"]
+    # py-try
+    # py-with: zipfile.ZipFile(io.BytesIO(payload))
+    make names := archive["namelist"]()
+    make catalog_info := next("(name for name in names if PurePosixPath(name).name == 'catalog.json')", nothing)
+    if (catalog_info == nothing) {
+        # py-stmt: raise ValueError('catalog.json is missing from the package')
+    }
+    make catalog := json["loads"](archive["read"](catalog_info)["decode"]("utf-8"))
+    make ttf_count := sum("(name.lower().endswith('.ttf') for name in names)")
+    make woff2_count := sum("(name.lower().endswith('.woff2') for name in names)")
+    if ((len(catalog) != 150) or (ttf_count != 150) or (woff2_count != 150)) {
+        # py-stmt: raise ValueError(f'Package validation failed: expected 150 catalog entries, 150 TTF and 150 WOFF2; got {len(catalog)}, {ttf_count}, {woff2_count}')
+    }
+    make _ := root["mkdir"](true, true)
+    each name in names {
+        make target := safe_member_path(root, name)
+        if name["endswith"]("/") {
+            make _ := target["mkdir"](true, true)
+            continue
+        }
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := target["write_bytes"](archive["read"](name))
+    }
+    # py-except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError, ValueError)
+    emit "Package validation failed: " ++ text(exc)
+    yield 3
+    emit "Installed 150 families (150 TTF + 150 WOFF2) to " ++ text(root) ++ ". See INTEGRATION.md for web, Qt and Win32 usage."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,61 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/NativeCapabilitySession.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# /**
+ # * JNI facade for the bounded native policy engine. The platform host must
+ # * authenticate its peer and obtain user consent before calling grant().
+ # * Access is serialized because the C11 policy record is intentionally
+ # * allocation-free and not internally synchronized.
+ # */
+# kt: class NativeCapabilitySession(initialEpoch: Long) : AutoCloseable {
+    # kt: private var handle: Long = nativeCreate(initialEpoch)
+
+    # kt: init {
+        # kt: require(initialEpoch > 0L) { "session epoch must be positive" }
+        # kt: check(handle != 0L) { "native capability session initialization failed" }
+    }
+
+    # kt: @Synchronized
+    craft grant(capability, expiresAtNs, callLimit) {
+        # kt: checkOpen()
+        # kt: require(expiresAtNs >= 0L && callLimit >= 0)
+        yield nativeGrant(handle, capability, expiresAtNs, callLimit)
+    }
+
+    # kt: @Synchronized
+    craft authorize(capability, requestEpoch, nowNs, payloadBytes) {
+        # kt: checkOpen()
+        # kt: require(requestEpoch >= 0L && nowNs >= 0L && payloadBytes >= 0L)
+        yield nativeAuthorize(handle, capability, requestEpoch, nowNs, payloadBytes)
+    }
+
+    # kt: @Synchronized
+    craft revokeAll() {
+        # kt: checkOpen()
+        yield nativeRevokeAll(handle)
+    }
+
+    # kt: @Synchronized
+    craft close() {
+        # kt: if (handle != 0L) {
+            # kt: nativeDestroy(handle)
+            # kt: handle = 0L
+        }
+    }
+
+    craft checkOpen() {
+        # kt: check(handle != 0L) { "capability session is closed" }
+    }
+
+    # kt: private external fun nativeCreate(epoch: Long): Long
+    # kt: private external fun nativeGrant(handle: Long, capability: String, expiry: Long, limit: Int): Int
+    # kt: private external fun nativeAuthorize(handle: Long, capability: String, epoch: Long, now: Long, bytes: Long): Int
+    # kt: private external fun nativeRevokeAll(handle: Long): Int
+    # kt: private external fun nativeDestroy(handle: Long)
+
+    # kt: companion object {
+        # kt: init { System.loadLibrary("dak_anthem_native") }
+    }
+}

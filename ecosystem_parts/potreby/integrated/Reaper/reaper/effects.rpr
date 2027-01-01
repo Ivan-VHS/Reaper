@@ -1,0 +1,84 @@
+# Converted from Python: integrated/Reaper/reaper/effects.py
+# Target language: Reaper (.rpr)
+
+# Task-local effect context propagation for host-side Reaper integrations.
+# py-import: from __future__ import annotations
+# py-import: from contextlib import contextmanager
+# py-import: from contextvars import ContextVar, Token
+# py-import: from types import MappingProxyType
+# py-import: from collections.abc import Iterator, Mapping
+# py-import: from typing import Any
+# class EffectUnavailableError(LookupError)
+# Raised when code requests an effect absent from the active context.
+make _EFFECTS := ContextVar("reaper_effects", MappingProxyType({}))
+craft current_effects() {
+    # Return an immutable view of the current task-local effect bindings.
+    yield _EFFECTS["get"]()
+}
+
+craft get_effect(name) {
+    if ((not isinstance(name, str)) or (not name)) {
+        # py-stmt: raise ValueError('effect name must be a non-empty string')
+    }
+    # py-try
+    yield _EFFECTS["get"]()[name]
+    # py-except KeyError
+    # py-stmt: raise EffectUnavailableError(f"effect '{name}' is not available in this context") from error
+}
+
+craft require_effect(name, expected_type) {
+    make value := get_effect(name)
+    if ((expected_type != nothing) and (not isinstance(value, expected_type))) {
+        # py-stmt: raise TypeError(f"effect '{name}' has an incompatible value type")
+    }
+    yield value
+}
+
+# @contextmanager
+craft effect_scope(effects) {
+    # Temporarily extend the current context; nested scopes shadow outer names.
+    make merged := dict(_EFFECTS["get"]())
+    if (effects != nothing) {
+        if (not isinstance(effects, Mapping)) {
+            # py-stmt: raise TypeError('effects must be a mapping')
+        }
+        make _ := merged["update"](effects)
+    }
+    make _ := merged["update"](bindings)
+    if any("(not isinstance(name, str) or not name for name in merged)") {
+        # py-stmt: raise ValueError('effect names must be non-empty strings')
+    }
+    make immutable := MappingProxyType(merged)
+    make token := _EFFECTS["set"](immutable)
+    # py-try
+    make _ := "(yield immutable)"
+    # py-finally
+    make _ := _EFFECTS["reset"](token)
+}
+
+make SUPPORTED_EFFECTS := frozenset(["console", "filesystem", "network", "clock", "native", "process", "device", "unsafe", "allocate", "synchronize"])
+make _BUILTIN_EFFECTS := {"say": frozenset(["console"]), "ask": frozenset(["console"]), "file_open": frozenset(["filesystem", "allocate"]), "file_read": frozenset(["filesystem"]), "file_write": frozenset(["filesystem"]), "file_close": frozenset(["filesystem"]), "with_file": frozenset(["filesystem", "allocate"]), "read_json": frozenset(["filesystem"]), "write_json": frozenset(["filesystem"]), "app_run": frozenset(["process"]), "ffi_open": frozenset(["native"]), "ffi_bind": frozenset(["native"]), "ffi_close": frozenset(["native"]), "pytyliki_open": frozenset(["native"]), "region_begin": frozenset(["allocate"]), "region_end": frozenset(["allocate"]), "heap_collect": frozenset(["allocate"]), "consent_revoke": frozenset(["synchronize"]), "maza_refresh": frozenset(["filesystem", "synchronize"]), "maza_detach": frozenset(["synchronize"])}
+make BUILTIN_EFFECTS := MappingProxyType(_BUILTIN_EFFECTS)
+make CALLBACK_ARGUMENTS := MappingProxyType({"map": [1], "keep": [1], "filter": [1], "sort_by": [1], "fold": [2], "reduce": [2]})
+craft effects_for_builtin(name) {
+    # Return the immutable effect requirements for a known builtin.
+    yield BUILTIN_EFFECTS["get"](name, frozenset())
+}
+
+craft validate_effect_set(values) {
+    # Validate a finite v1 effect set and return its stable lexical order.
+    if (not isinstance(values, [list, tuple, set, frozenset])) {
+        # py-stmt: raise TypeError('effect set must be a list, tuple, or set')
+    }
+    if (len(values) > 32) {
+        # py-stmt: raise ValueError('effect set exceeds the v1 limit of 32 entries')
+    }
+    make invalid := "[repr(value) for value in values if not isinstance(value, str) or value not in SUPPORTED_EFFECTS]"
+    if invalid {
+        # py-stmt: raise ValueError('unknown effect name(s): ' + ', '.join(sorted(invalid)))
+    }
+    if (len(set(values)) != len(values)) {
+        # py-stmt: raise ValueError('effect set contains duplicate entries')
+    }
+    yield tuple(sorted(values))
+}

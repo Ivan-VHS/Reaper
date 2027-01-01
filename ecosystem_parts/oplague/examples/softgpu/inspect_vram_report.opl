@@ -1,0 +1,36 @@
+oplague 1;
+
+workspace "pytyliki-softgpu-vram-evidence" {
+    root ".";
+    max_files 1;
+    max_file_bytes 65536;
+}
+
+policy "software-gpu-vram-read-only" {
+    mode read_only;
+    require_signature false;
+}
+
+inspect config "pytyliki-softgpu-vram-report.json" as vram;
+
+require vram.string("schema") == "pytyliki.softgpu-vram-report.v1";
+require vram.string("provider") == "pytyliki-softgpu-vram";
+require vram.string("backend") == "cpu-paged";
+require vram.string("backing") == "pageable_system_memory";
+require vram.integer("logical_capacity_bytes") == 34359738368;
+require vram.integer("reserved_bytes") >= 0;
+require vram.integer("reserved_bytes") <= 34359738368;
+require vram.integer("committed_host_bytes") >= 0;
+require vram.integer("committed_host_bytes") <= vram.integer("host_budget_bytes");
+require vram.integer("host_budget_bytes") > 0;
+require vram.integer("host_budget_bytes") <= 34359738368;
+require vram.integer("system_memory_backed_bytes") == vram.integer("committed_host_bytes");
+require vram.integer("dedicated_vram_bytes") == 0;
+require vram.integer("disk_backed_bytes") == 0;
+require vram.integer("page_size_bytes") == 65536;
+require vram.boolean("physical_device_present") == false;
+require vram.boolean("hardware_accelerated") == false;
+require vram.boolean("host_memory_pinned") == false;
+require vram.boolean("controls_performed") == false;
+
+report json;

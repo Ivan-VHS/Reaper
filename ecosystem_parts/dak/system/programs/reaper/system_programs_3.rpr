@@ -1,0 +1,246 @@
+# Duck System Programs — focused Reaper runtime v1.
+#
+# Exactly three read-only system programs are retained:
+#   DKSYS-0018: native CPIO/initramfs validation result
+#   DKSYS-0083: physical frame allocator accounting snapshot
+#   DKSYS-0215: native firewall rule-table snapshot
+#
+# Reaper validates caller authority and the bounded provider snapshot.
+# It does not dereference kernel pointers, perform privileged effects, or
+# replace the native C11 provider. The DABI64 dispatcher is a separate gate.
+
+export make DAK_SYSTEM_PROGRAMS_SCHEMA := "duck.system-programs.3.v1"
+export make DAK_SYSTEM_PROGRAMS_ABI := 1
+export make DAK_SYSTEM_PROGRAMS_LIMIT := 3
+export make DAK_SYSTEM_PROGRAM_MAX_ARGUMENT_BYTES := 65536
+export make DAK_SYSTEM_PROGRAM_MAX_COUNTER := 4503599627370495
+
+export make DAK_SYSTEM_PROGRAMS := [
+    ["DKSYS-0018", "boot-initramfs-verify", "boot", "initramfs", "verify", "system.boot.read", "read", "native.boot", "policy-catalogued"],
+    ["DKSYS-0083", "memory-physical-frames-verify", "memory", "physical-frames", "verify", "system.memory.read", "read", "native.memory", "policy-catalogued"],
+    ["DKSYS-0215", "network-firewall-rules-verify", "network", "firewall-rules", "verify", "system.network.read", "read", "native.network", "policy-catalogued"]
+]
+
+export craft system_program_count() {
+    yield size(DAK_SYSTEM_PROGRAMS)
+}
+
+export craft system_program_record_valid(record) {
+    when kind(record) != "list" or size(record) != 9 { yield false }
+    when kind(record[0]) != "text" or size(record[0]) != 10 { yield false }
+    when kind(record[1]) != "text" or size(record[1]) == 0 or size(record[1]) > 96 { yield false }
+    when kind(record[2]) != "text" or size(record[2]) == 0 or size(record[2]) > 32 { yield false }
+    when kind(record[3]) != "text" or size(record[3]) == 0 or size(record[3]) > 64 { yield false }
+    when kind(record[4]) != "text" or record[4] != "verify" { yield false }
+    when kind(record[5]) != "text" or size(record[5]) == 0 or size(record[5]) > 96 { yield false }
+    when record[6] != "read" { yield false }
+    when kind(record[7]) != "text" or size(record[7]) == 0 or size(record[7]) > 64 { yield false }
+    when record[8] != "policy-catalogued" { yield false }
+    yield true
+}
+
+export craft system_program_catalog_valid() {
+    when size(DAK_SYSTEM_PROGRAMS) != DAK_SYSTEM_PROGRAMS_LIMIT { yield false }
+    vary outer := 0
+    each record in DAK_SYSTEM_PROGRAMS {
+        when not system_program_record_valid(record) { yield false }
+        vary inner := outer + 1
+        loop while inner < size(DAK_SYSTEM_PROGRAMS) {
+            when DAK_SYSTEM_PROGRAMS[inner][0] == record[0] { yield false }
+            when DAK_SYSTEM_PROGRAMS[inner][1] == record[1] { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+export craft system_program_find(program_id) {
+    when kind(program_id) != "text" or size(program_id) == 0 {
+        yield ["ERR", "invalid-program-id"]
+    }
+    each record in DAK_SYSTEM_PROGRAMS {
+        when record[0] == program_id { yield ["OK", record] }
+    }
+    yield ["ERR", "program-not-found"]
+}
+
+export craft system_program_domain_count(domain) {
+    when kind(domain) != "text" or size(domain) == 0 { yield 0 }
+    vary count := 0
+    each record in DAK_SYSTEM_PROGRAMS {
+        when record[2] == domain { change count := count + 1 }
+    }
+    yield count
+}
+
+export craft system_program_capability_present(grants, required) {
+    when kind(grants) != "list" or kind(required) != "text" { yield false }
+    each grant in grants {
+        when grant == required { yield true }
+    }
+    yield false
+}
+
+export craft system_program_request_admit(program_id, caller_grants, request_id, sequence, argument_bytes) {
+    make located := system_program_find(program_id)
+    when located[0] != "OK" { yield located }
+    when kind(caller_grants) != "list" { yield ["DENY", "invalid-capability-set"] }
+    when kind(request_id) != "number" or request_id % 1 != 0 or request_id < 1 or request_id > 4294967295 {
+        yield ["DENY", "invalid-request-id"]
+    }
+    when kind(sequence) != "number" or sequence % 1 != 0 or sequence < 1 or sequence > 4294967295 {
+        yield ["DENY", "invalid-sequence"]
+    }
+    when kind(argument_bytes) != "number" or argument_bytes % 1 != 0 or argument_bytes < 0 or argument_bytes > DAK_SYSTEM_PROGRAM_MAX_ARGUMENT_BYTES {
+        yield ["DENY", "argument-budget-exceeded"]
+    }
+    make program := located[1]
+    when not system_program_capability_present(caller_grants, program[5]) {
+        yield ["DENY", "required-capability-missing", program[5]]
+    }
+    make envelope := [
+        "duck.system-program-request.v1",
+        DAK_SYSTEM_PROGRAMS_ABI,
+        program[0],
+        program[1],
+        program[7],
+        program[5],
+        program[6],
+        request_id,
+        sequence,
+        argument_bytes
+    ]
+    yield ["native-adapter-required", envelope]
+}
+
+# Native initramfs_validate() returns a boolean and entry count. The owning
+# boot provider adds the archive byte count to the fixed Reaper snapshot:
+# [valid, entry_count, archive_bytes].
+export craft initramfs_provider_result_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 3 { yield false }
+    when snapshot[0] != true { yield false }
+    when kind(snapshot[1]) != "number" or snapshot[1] % 1 != 0 or snapshot[1] < 0 or snapshot[1] > 65535 {
+        yield false
+    }
+    when kind(snapshot[2]) != "number" or snapshot[2] % 1 != 0 or snapshot[2] < 110 or snapshot[2] > 4294967295 {
+        yield false
+    }
+    when snapshot[1] > snapshot[2] / 110 { yield false }
+    yield true
+}
+
+# Snapshot layout follows dakos_frame_allocator:
+# [total_pages, free_pages, allocated_pages, reserved_pages, managed_pages, page_size].
+export craft frame_accounting_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    each value in snapshot {
+        when kind(value) != "number" or value % 1 != 0 or value < 0 or value > DAK_SYSTEM_PROGRAM_MAX_COUNTER {
+            yield false
+        }
+    }
+    when snapshot[0] == 0 { yield false }
+    when snapshot[0] != snapshot[1] + snapshot[2] { yield false }
+    when snapshot[4] != snapshot[0] + snapshot[3] { yield false }
+    when snapshot[1] > snapshot[0] or snapshot[2] > snapshot[0] { yield false }
+    when snapshot[5] != 4096 { yield false }
+    yield true
+}
+
+export craft firewall_rule_valid(rule) {
+    when kind(rule) != "list" or size(rule) != 5 { yield false }
+    each value in rule {
+        when kind(value) != "number" or value % 1 != 0 { yield false }
+    }
+    when rule[0] < 0 or rule[0] > 4294967295 { yield false }
+    when rule[1] < 0 or rule[1] > 65535 { yield false }
+    when rule[2] != 1 and rule[2] != 2 and rule[2] != 3 { yield false }
+    when rule[3] < 1 or rule[3] > 7 { yield false }
+    when rule[4] < 0 or rule[4] > 255 { yield false }
+
+    # Match flag bit 1 (value 1): remote IPv4.
+    when rule[3] % 2 == 1 {
+        when rule[0] == 0 or rule[0] == 4294967295 { yield false }
+        make first_octet := rule[0] / 16777216
+        when first_octet < 1 or (first_octet >= 127 and first_octet < 128) or first_octet >= 224 {
+            yield false
+        }
+    } otherwise {
+        when rule[0] != 0 { yield false }
+    }
+
+    # Match flag bit 2 (value 2): protocol.
+    when rule[3] % 4 >= 2 {
+        when rule[4] != 1 and rule[4] != 6 and rule[4] != 17 { yield false }
+    } otherwise {
+        when rule[4] != 0 { yield false }
+    }
+
+    # Match flag bit 4 (value 4): destination port; TCP/UDP only.
+    when rule[3] >= 4 {
+        when rule[3] % 4 < 2 { yield false }
+        when rule[4] != 6 and rule[4] != 17 { yield false }
+        when rule[1] == 0 { yield false }
+    } otherwise {
+        when rule[1] != 0 { yield false }
+    }
+    yield true
+}
+
+export craft firewall_rule_equal(left, right) {
+    when size(left) != 5 or size(right) != 5 { yield false }
+    vary index := 0
+    loop while index < 5 {
+        when left[index] != right[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Snapshot layout: [capacity, rules], with every rule represented as:
+# [remote_ipv4, destination_port, direction, match_flags, protocol].
+export craft firewall_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 2 { yield false }
+    make capacity := snapshot[0]
+    make rules := snapshot[1]
+    when kind(capacity) != "number" or capacity % 1 != 0 or capacity < 1 or capacity > 64 {
+        yield false
+    }
+    when kind(rules) != "list" or size(rules) > capacity { yield false }
+    vary outer := 0
+    each rule in rules {
+        when not firewall_rule_valid(rule) { yield false }
+        vary inner := outer + 1
+        loop while inner < size(rules) {
+            when firewall_rule_equal(rule, rules[inner]) { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+# These entry points validate an already-copied native provider result. They
+# do not call privileged C functions themselves; a kernel-owned adapter must
+# enforce the capability again and dispatch the operation before supplying it.
+
+export craft duck_sys_0018_boot_initramfs_verify(caller_grants, request_id, sequence, argument_bytes, native_result) {
+    make admission := system_program_request_admit("DKSYS-0018", caller_grants, request_id, sequence, argument_bytes)
+    when admission[0] != "native-adapter-required" { yield admission }
+    when not initramfs_provider_result_valid(native_result) { yield ["DENY", "invalid-initramfs-provider-result"] }
+    yield ["native-result-checked", admission[1], native_result]
+}
+
+export craft duck_sys_0083_memory_physical_frames_verify(caller_grants, request_id, sequence, argument_bytes, native_snapshot) {
+    make admission := system_program_request_admit("DKSYS-0083", caller_grants, request_id, sequence, argument_bytes)
+    when admission[0] != "native-adapter-required" { yield admission }
+    when not frame_accounting_snapshot_valid(native_snapshot) { yield ["DENY", "invalid-frame-accounting-snapshot"] }
+    yield ["native-result-checked", admission[1], native_snapshot]
+}
+
+export craft duck_sys_0215_network_firewall_rules_verify(caller_grants, request_id, sequence, argument_bytes, native_snapshot) {
+    make admission := system_program_request_admit("DKSYS-0215", caller_grants, request_id, sequence, argument_bytes)
+    when admission[0] != "native-adapter-required" { yield admission }
+    when not firewall_snapshot_valid(native_snapshot) { yield ["DENY", "invalid-firewall-snapshot"] }
+    yield ["native-result-checked", admission[1], native_snapshot]
+}

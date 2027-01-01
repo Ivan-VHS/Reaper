@@ -1,0 +1,172 @@
+# DIND semantic desktop/web UI authored in Reaper.
+# Host window creation, input routing, painting and event execution are external services.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_WEB_NODE_SCHEMA := "reaper.web.node.v1"
+export make DIND_WEB_STYLE_SCHEMA := "reaper.web.style.v1"
+export make DIND_WEB_EVENT_SCHEMA := "reaper.web.event.v1"
+export make DIND_WEB_APP_SCHEMA := "reaper.web.app.v1"
+export make DIND_WEB_PLAN_SCHEMA := "reaper.web.render-plan.v1"
+
+export craft dind_gui_style(entries) {
+    when kind(entries) != "list" { yield ["ERR", "DIND-GUI-0001", "style entries must be a list"] }
+    vary names := []
+    each entry in entries {
+        when kind(entry) != "list" or size(entry) != 2 { yield ["ERR", "DIND-GUI-0002", "style property must be a pair"] }
+        when not contains(["layout", "direction", "align", "justify", "gap", "padding", "width", "height", "surface", "ink", "font_scale", "font_weight", "corner", "border", "overflow", "motion", "opacity"], entry[0]) {
+            yield ["ERR", "DIND-GUI-0003", "unknown semantic style property"]
+        }
+        when contains(names, entry[0]) { yield ["ERR", "DIND-GUI-0004", "duplicate style property"] }
+        change names := push(names, entry[0])
+    }
+    yield ["OK", [DIND_WEB_STYLE_SCHEMA, entries]]
+}
+
+export craft dind_gui_event(event_kind, handler_symbol) {
+    when not contains(["click", "input", "change", "submit", "focus", "blur", "key_down", "key_up", "pointer_down", "pointer_up"], event_kind) {
+        yield ["ERR", "DIND-GUI-0005", "unknown UI event kind"]
+    }
+    when not core["dind_identifier"](handler_symbol, 96) { yield ["ERR", "DIND-GUI-0006", "event handler symbol is invalid"] }
+    yield ["OK", [DIND_WEB_EVENT_SCHEMA, event_kind, handler_symbol]]
+}
+
+export craft dind_gui_node(role, node_id, properties, style_descriptor, events, children) {
+    when not contains(["screen", "stack", "row", "grid", "text", "heading", "button", "input", "form", "image", "link", "list", "list_item", "canvas", "component", "slot", "divider", "modal", "menu", "menu_item", "table", "table_row", "table_cell"], role) {
+        yield ["ERR", "DIND-GUI-0007", "unsupported semantic UI role"]
+    }
+    when not core["dind_identifier"](node_id, 96) { yield ["ERR", "DIND-GUI-0008", "UI node identity is invalid"] }
+    when kind(properties) != "list" or kind(events) != "list" or kind(children) != "list" { yield ["ERR", "DIND-GUI-0009", "UI node collections are malformed"] }
+    when kind(style_descriptor) != "list" or size(style_descriptor) != 2 or style_descriptor[0] != DIND_WEB_STYLE_SCHEMA {
+        yield ["ERR", "DIND-GUI-0010", "UI node style descriptor is invalid"]
+    }
+    each event_descriptor in events {
+        when kind(event_descriptor) != "list" or size(event_descriptor) != 3 or event_descriptor[0] != DIND_WEB_EVENT_SCHEMA {
+            yield ["ERR", "DIND-GUI-0011", "UI event descriptor is invalid"]
+        }
+    }
+    when role == "text" and size(children) > 0 { yield ["ERR", "DIND-GUI-0012", "text nodes cannot have children"] }
+    yield ["OK", [DIND_WEB_NODE_SCHEMA, role, node_id, properties, style_descriptor, events, children]]
+}
+
+export craft dind_gui_node_tree_valid(node, seen_ids, depth) {
+    when depth >= 128 or kind(node) != "list" or size(node) != 7 or node[0] != DIND_WEB_NODE_SCHEMA { yield [false, seen_ids] }
+    when not core["dind_identifier"](node[2], 96) or contains(seen_ids, node[2]) { yield [false, seen_ids] }
+    when not contains(["screen", "stack", "row", "grid", "text", "heading", "button", "input", "form", "image", "link", "list", "list_item", "canvas", "component", "slot", "divider", "modal", "menu", "menu_item", "table", "table_row", "table_cell"], node[1]) { yield [false, seen_ids] }
+    when kind(node[3]) != "list" or kind(node[4]) != "list" or size(node[4]) != 2 or node[4][0] != DIND_WEB_STYLE_SCHEMA or kind(node[4][1]) != "list" { yield [false, seen_ids] }
+    when kind(node[5]) != "list" or kind(node[6]) != "list" { yield [false, seen_ids] }
+    vary next_ids := push(seen_ids, node[2])
+    each event_descriptor in node[5] {
+        when kind(event_descriptor) != "list" or size(event_descriptor) != 3 or event_descriptor[0] != DIND_WEB_EVENT_SCHEMA { yield [false, next_ids] }
+        when not contains(["click", "input", "change", "submit", "focus", "blur", "key_down", "key_up", "pointer_down", "pointer_up"], event_descriptor[1]) { yield [false, next_ids] }
+        when not core["dind_identifier"](event_descriptor[2], 96) { yield [false, next_ids] }
+    }
+    each child in node[6] {
+        make child_result := dind_gui_node_tree_valid(child, next_ids, depth + 1)
+        when not child_result[0] { yield child_result }
+        change next_ids := child_result[1]
+    }
+    yield [true, next_ids]
+}
+
+export craft dind_gui_compile_node(tree_node, parent_id, instructions) {
+    vary next := push(instructions, ["create_node", tree_node[2], tree_node[1]])
+    each property in tree_node[3] {
+        change next := push(next, ["set_property", tree_node[2], property[0], property[1]])
+    }
+    each style_entry in tree_node[4][1] {
+        change next := push(next, ["set_style", tree_node[2], style_entry[0], style_entry[1]])
+    }
+    each event_descriptor in tree_node[5] {
+        change next := push(next, ["bind_event", tree_node[2], event_descriptor[1], event_descriptor[2]])
+    }
+    each child in tree_node[6] {
+        change next := dind_gui_compile_node(child, tree_node[2], next)
+    }
+    when parent_id != "" {
+        change next := push(next, ["append_child", parent_id, tree_node[2]])
+    }
+    yield next
+}
+
+export craft dind_gui_toolbar() {
+    make button_style := dind_gui_style([["surface", "action.primary"], ["ink", "text.on_action"], ["corner", 8], ["padding", 10]])
+    make nav_style := dind_gui_style([["surface", "surface.panel"], ["ink", "text.primary"], ["corner", 6], ["padding", 8]])
+    make media_event := dind_gui_event("click", "dind_ui_nav_media")
+    make timeline_event := dind_gui_event("click", "dind_ui_nav_timeline")
+    make render_event := dind_gui_event("click", "dind_ui_nav_render")
+    make media_button := dind_gui_node("button", "nav-media", [["label", "Media"]], nav_style[1], [media_event[1]], [])
+    make timeline_button := dind_gui_node("button", "nav-timeline", [["label", "Timeline"]], nav_style[1], [timeline_event[1]], [])
+    make render_button := dind_gui_node("button", "nav-render", [["label", "Render"]], button_style[1], [render_event[1]], [])
+    yield dind_gui_node("row", "studio-toolbar", [], dind_gui_style([["layout", "row"], ["gap", 10], ["padding", 12], ["surface", "surface.toolbar"]])[1], [], [media_button[1], timeline_button[1], render_button[1]])
+}
+
+export craft dind_gui_workspace() {
+    make play_event := dind_gui_event("click", "dind_ui_transport_play")
+    make pause_event := dind_gui_event("click", "dind_ui_transport_pause")
+    make media_bin := dind_gui_node("list", "media-bin", [["label", "Media Bin"]], dind_gui_style([["layout", "stack"], ["gap", 6], ["padding", 10], ["surface", "surface.panel"]])[1], [], [])
+    make viewer := dind_gui_node("canvas", "viewer", [["accessible_name", "Video and animation viewer"]], dind_gui_style([["layout", "stack"], ["width", 960], ["height", 540], ["surface", "surface.viewer"]])[1], [], [])
+    make inspector := dind_gui_node("stack", "inspector", [["label", "Inspector"]], dind_gui_style([["layout", "stack"], ["gap", 8], ["padding", 10], ["surface", "surface.panel"]])[1], [], [])
+    make left := dind_gui_node("stack", "left-dock", [], dind_gui_style([["layout", "stack"], ["width", 240], ["gap", 8]])[1], [], [media_bin[1]])
+    make center := dind_gui_node("stack", "center-workspace", [], dind_gui_style([["layout", "stack"], ["gap", 8]])[1], [], [viewer[1]])
+    make right := dind_gui_node("stack", "right-dock", [], dind_gui_style([["layout", "stack"], ["width", 280]])[1], [], [inspector[1]])
+    make workspace_row := dind_gui_node("row", "workspace-row", [], dind_gui_style([["layout", "row"], ["gap", 10], ["height", 600]])[1], [], [left[1], center[1], right[1]])
+    make play_button := dind_gui_node("button", "transport-play", [["label", "Play"]], dind_gui_style([["surface", "action.primary"], ["ink", "text.on_action"], ["padding", 8]])[1], [play_event[1]], [])
+    make pause_button := dind_gui_node("button", "transport-pause", [["label", "Pause"]], dind_gui_style([["surface", "surface.panel"], ["ink", "text.primary"], ["padding", 8]])[1], [pause_event[1]], [])
+    make transport := dind_gui_node("row", "transport", [], dind_gui_style([["layout", "row"], ["gap", 8], ["padding", 8]])[1], [], [play_button[1], pause_button[1]])
+    make timeline := dind_gui_node("canvas", "timeline-canvas", [["accessible_name", "Frame accurate multitrack timeline"]], dind_gui_style([["layout", "stack"], ["height", 220], ["surface", "surface.timeline"]])[1], [], [])
+    make timeline_panel := dind_gui_node("stack", "timeline-panel", [], dind_gui_style([["layout", "stack"], ["gap", 6], ["surface", "surface.panel"]])[1], [], [transport[1], timeline[1]])
+    yield dind_gui_node("stack", "studio-workspace", [], dind_gui_style([["layout", "stack"], ["gap", 10], ["padding", 12]])[1], [], [workspace_row[1], timeline_panel[1]])
+}
+
+export craft dind_gui_application() {
+    make toolbar := dind_gui_toolbar()
+    make workspace := dind_gui_workspace()
+    when toolbar[0] != "OK" or workspace[0] != "OK" { yield ["ERR", "DIND-GUI-0013", "studio UI construction failed"] }
+    make root := dind_gui_node("screen", "dind-studio-root", [["label", "DIND Studio"]], dind_gui_style([["layout", "stack"], ["gap", 10], ["surface", "surface.canvas"], ["ink", "text.primary"]])[1], [], [toolbar[1], workspace[1]])
+    when root[0] != "OK" { yield ["ERR", "DIND-GUI-0014", "studio root construction failed"] }
+    make validation := dind_gui_node_tree_valid(root[1], [], 0)
+    when not validation[0] { yield ["ERR", "DIND-GUI-0015", "semantic UI tree failed validation"] }
+    yield ["OK", [
+        DIND_WEB_APP_SCHEMA, "dind-studio", root[1],
+        dind_gui_style([["surface", "surface.canvas"], ["ink", "text.primary"]])[1],
+        [], [], []
+    ]]
+}
+
+export craft dind_gui_render_plan(application_descriptor) {
+    when kind(application_descriptor) != "list" or size(application_descriptor) != 7 or application_descriptor[0] != DIND_WEB_APP_SCHEMA {
+        yield ["ERR", "DIND-GUI-0016", "application descriptor is invalid"]
+    }
+    make validation := dind_gui_node_tree_valid(application_descriptor[2], [], 0)
+    when not validation[0] { yield ["ERR", "DIND-GUI-0017", "render tree failed revalidation"] }
+    vary instructions := [["set_global_style", application_descriptor[3][1]]]
+    change instructions := dind_gui_compile_node(application_descriptor[2], "", instructions)
+    yield ["OK", [
+        DIND_WEB_PLAN_SCHEMA, application_descriptor[1], instructions,
+        application_descriptor[4], application_descriptor[5], application_descriptor[6]
+    ]]
+}
+
+export craft dind_gui_preflight(provider) {
+    yield host["dind_host_admit"](provider, ["desktop.window.create", "desktop.surface.create", "desktop.surface.commit", "desktop.input.read", "ui.event.dispatch"])
+}
+
+export craft dind_ui_transition(state, action) {
+    when kind(state) != "map" or size(state) != 3 { yield ["ERR", "DIND-GUI-0018", "UI state is invalid"] }
+    when not contains(["home", "media", "timeline", "animation", "compositor", "color", "audio", "render"], state.page) { yield ["ERR", "DIND-GUI-0019", "current page is unknown"] }
+    when not contains(["stopped", "playing", "paused"], state.transport) { yield ["ERR", "DIND-GUI-0020", "transport state is invalid"] }
+    when action == "open-media" { yield ["OK", {"page": "media", "transport": state.transport, "selected_asset": state.selected_asset}] }
+    when action == "open-timeline" { yield ["OK", {"page": "timeline", "transport": state.transport, "selected_asset": state.selected_asset}] }
+    when action == "open-render" { yield ["OK", {"page": "render", "transport": state.transport, "selected_asset": state.selected_asset}] }
+    when action == "play" and state.transport != "playing" { yield ["OK", {"page": state.page, "transport": "playing", "selected_asset": state.selected_asset}] }
+    when action == "pause" and state.transport == "playing" { yield ["OK", {"page": state.page, "transport": "paused", "selected_asset": state.selected_asset}] }
+    when action == "stop" { yield ["OK", {"page": state.page, "transport": "stopped", "selected_asset": state.selected_asset}] }
+    yield ["ERR", "DIND-GUI-0021", "action is unsupported in the current state"]
+}
+
+export craft dind_ui_nav_media(state) { yield dind_ui_transition(state, "open-media") }
+export craft dind_ui_nav_timeline(state) { yield dind_ui_transition(state, "open-timeline") }
+export craft dind_ui_nav_render(state) { yield dind_ui_transition(state, "open-render") }
+export craft dind_ui_transport_play(state) { yield dind_ui_transition(state, "play") }
+export craft dind_ui_transport_pause(state) { yield dind_ui_transition(state, "pause") }

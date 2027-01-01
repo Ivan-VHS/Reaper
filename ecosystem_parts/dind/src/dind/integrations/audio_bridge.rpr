@@ -1,0 +1,21 @@
+import "../common.rpr" as common
+# VentuSample owns synthesis, DSP, routing and offline audio rendering.
+# DIND validates the bridge profile and dispatches an offline-only host request.
+export make DIND_AUDIO_SCHEMA := "dind.audio-render-request/v1"
+
+export craft ventu_audio_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
+    when not contains([22050, 44100, 48000, 88200, 96000, 192000], profile[0]) { yield false }
+    when not common["integer_between"](profile[1], 1, 8) or not contains(["s16", "s24", "f32", "f64"], profile[2]) { yield false }
+    when not common["integer_between"](profile[3], 64, 8192) or profile[3] % 16 != 0 { yield false }
+    when not common["integer_between"](profile[4], 0, 100) or not common["integer_between"](profile[5], 0, 100) { yield false }
+    yield profile[4] + profile[5] == 100
+}
+
+export craft audio_render_admission(request, user_approved, host_capabilities) {
+    when kind(request) != "list" or size(request) != 5 or request[0] != DIND_AUDIO_SCHEMA { yield ["DENY", "DIND-AUDIO-0001"] }
+    when not common["identifier_valid"](request[1], 96) or not common["integer_between"](request[2], 0, 50000000) or not common["integer_between"](request[3], 1, 50000000) or not ventu_audio_profile_valid(request[4]) { yield ["DENY", "DIND-AUDIO-0002"] }
+    when kind(host_capabilities) != "list" or not contains(host_capabilities, "audio.offline-render") { yield ["DENY", "ventusample-offline-host-required"] }
+    when kind(user_approved) != "boolean" or user_approved != true { yield ["DENY", "confirmation-required"] }
+    yield ["DISPATCH_VENTUSAMPLE_OFFLINE", ["freeze-audio-arrangement", "render-stems", "render-master-mix", "verify-loudness-and-peak", "write-audio-receipt"]]
+}

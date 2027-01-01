@@ -1,0 +1,36 @@
+# Converted from Swift: integrated/Reaper/examples/native-languages/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "IVHSNativeLanguageSupport",
+    # swift: products: [
+        # swift: .library(name: "IVHSNativeSwift", targets: ["IVHSNativeSwift"]),
+        # swift: .executable(name: "ivhs-native-demo", targets: ["IVHSNativeDemo"])
+    # swift: ],
+    # swift: targets: [
+        # swift: .target(
+            # swift: name: "IVHSNative",
+            # swift: path: "embedded-c",
+            # swift: publicHeadersPath: "include",
+            # swift: cSettings: [.unsafeFlags(["-std=c17"])]
+        # swift: ),
+        # swift: .target(
+            # swift: name: "IVHSNativeSwift",
+            # swift: dependencies: ["IVHSNative"],
+            # swift: path: "swift/Sources/IVHSNativeSwift"
+        # swift: ),
+        # swift: .executableTarget(
+            # swift: name: "IVHSNativeDemo",
+            # swift: dependencies: ["IVHSNativeSwift"],
+            # swift: path: "swift/Sources/IVHSNativeDemo"
+        # swift: ),
+        # swift: .testTarget(
+            # swift: name: "IVHSNativeSwiftTests",
+            # swift: dependencies: ["IVHSNativeSwift"],
+            # swift: path: "swift/Tests/IVHSNativeSwiftTests"
+        # swift: )
+    # swift: ]
+# swift: )

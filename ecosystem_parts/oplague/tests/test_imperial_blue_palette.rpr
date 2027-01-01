@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_imperial_blue_palette.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from ui_theme import contrast_ratio
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make COLORS := {"Imperial Blue": "#0A2463", "Strawberry Red": "#FB3640", "Charcoal": "#605F5E", "Cerulean": "#247BA0", "Alabaster Grey": "#E2E2E2"}
+# class ImperialBluePaletteContractTests(unittest.TestCase)
+craft ImperialBluePaletteContractTests__test_machine_readable_palette_has_exact_five_colors(self) {
+    make source := ((ROOT / "design-system") / "oplague-imperial-blue.v1.json")
+    make data := json["loads"](source["read_text"]("utf-8"))
+    make actual := "{entry['name']: entry['hex'] for entry in data['palette']}"
+    make _ := self["assertEqual"](actual, COLORS)
+    make _ := self["assertEqual"](data["system"], "OPlague Imperial Blue")
+}
+
+craft ImperialBluePaletteContractTests__test_semantic_text_pairs_meet_normal_text_contrast(self) {
+    make _ := self["assertGreaterEqual"](contrast_ratio(COLORS["Imperial Blue"], COLORS["Alabaster Grey"]), 4.5)
+    make _ := self["assertGreaterEqual"](contrast_ratio(COLORS["Charcoal"], COLORS["Alabaster Grey"]), 4.5)
+    make _ := self["assertLess"](contrast_ratio(COLORS["Cerulean"], COLORS["Alabaster Grey"]), 4.5)
+    make _ := self["assertLess"](contrast_ratio(COLORS["Strawberry Red"], COLORS["Alabaster Grey"]), 4.5)
+}
+
+craft ImperialBluePaletteContractTests__test_control_center_and_native_desktop_use_only_palette_hex_values(self) {
+    make approved := set(COLORS["values"]())
+    make paths := [((ROOT / "design-system") / "oplague-imperial-blue.v1.css"), ((ROOT / "design-system") / "oplague-imperial-blue.v1.qss"), ((((ROOT / "apps") / "desktop") / "ui") / "app.slint")]
+    each path in paths {
+        make source := path["read_text"]("utf-8")
+        make found := "{value.upper() for value in re.findall('#[0-9A-Fa-f]{6}', source)}"
+        make _ := self["assertTrue"](found, str(path))
+        make _ := self["assertLessEqual"](found, approved, text(path) ++ ": " ++ text(sorted((found - approved))))
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

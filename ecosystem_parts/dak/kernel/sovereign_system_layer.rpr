@@ -1,0 +1,252 @@
+# DAK Sovereign System Layer v1
+# One policy surface for boot, kernel, device, service, experience and delivery.
+# Native effects remain owned by the DAK C11 kernel and capability authorities.
+# Reaper validates requests and plans; it does not issue MMIO, DMA or raw-disk writes.
+
+import "./duck_core.rpr" as core
+import "./duck_storage.rpr" as storage
+import "./duck_net.rpr" as network
+import "./system_manager.rpr" as system_manager
+import "./security.rpr" as security
+
+export make DAK_SYSTEM_LAYER_SCHEMA := "dak.sovereign-system-layer.v1"
+export make DAK_SYSTEM_LAYER_VERSION := 1
+export make DAK_SYSTEM_LAYER_COUNT := 22
+
+# Record:
+# [id, key, pillar, maturity, dependency_ids, owner, required_capabilities,
+#  scope, limitation]
+# Maturity: 0 specified, 1 policy-implemented, 2 host-tested,
+# 3 build-integrated, 4 boot-tested, 5 hardware-qualified, 6 release-verified.
+
+export craft system_layer_catalog() {
+    yield [
+        [1, "firmware", "boot-firmware", 0, [], "DAK Boot",
+         ["firmware.read", "boot.measure"],
+         "UEFI/ACPI/Device Tree handoff and GPT metadata contracts",
+         "No native EFI stub or automatic partition mutation is claimed."],
+        [2, "bootstrap", "boot-firmware", 3, [1], "DAK Boot",
+         ["cpu.init", "memory.map"],
+         "Limine handoff validation, early kernel entry and boot trace",
+         "The current image follows Limine; no handwritten long-mode jump is substituted."],
+        [3, "scheduler-smp", "kernel-execution", 2, [2, 4, 10], "DAK Kernel",
+         ["cpu.init", "scheduler"],
+         "Bounded scheduler, CPU affinity and SMP lifecycle contracts",
+         "Host tests do not prove AP startup or a booted SMP scheduler."],
+        [4, "memory", "kernel-execution", 2, [2], "DAK Kernel",
+         ["memory.map", "memory.allocate"],
+         "Memory-map validation, frame allocation and page-table contracts",
+         "A complete user-space VM lifecycle is not yet present in Stage 1."],
+        [5, "hal-bus", "device-fabric", 2, [1, 2, 4], "DAK Device Fabric",
+         ["device.enumerate", "hardware.inspect"],
+         "Read-only PCI/ACPI inventory and resource descriptions",
+         "Device discovery does not imply driver availability."],
+        [6, "base-drivers", "device-fabric", 2, [4, 5], "DAK Device Fabric",
+         ["driver.bind"],
+         "Device registry, driver binding and framebuffer handoff",
+         "NVMe, MSI-X and vendor GPU acceleration are not hardware-qualified."],
+        [7, "vfs", "service-storage", 1, [4, 6], "DAK Storage",
+         ["filesystem.mount", "block.io"],
+         "Path safety, bounded storage accounting and filesystem contracts",
+         "RAM VFS policy is not a persistent on-disk filesystem driver."],
+        [8, "service-supervisor", "service-storage", 0, [3, 7, 9, 10], "DAK Services",
+         ["service.control", "process.isolate"],
+         "Dependency-ordered service graph, restart policy and lifecycle",
+         "A complete PID 1 supervisor is not connected to Stage 1."],
+        [9, "security", "kernel-execution", 2, [4], "DAK Security",
+         ["process.isolate"],
+         "Deny-by-default capability ledger and bounded isolation policy",
+         "Policy tests do not prove complete runtime process isolation."],
+        [10, "dabi64-syscall", "kernel-execution", 2, [2, 4, 9], "DAK ABI",
+         ["syscall.dispatch"],
+         "Versioned syscall descriptors and ReaperSystem operation ownership",
+         "Host ABI conformance does not prove every syscall is live-dispatched."],
+        [11, "network", "network-experience", 2, [6, 8, 10], "DAK Network",
+         ["network.access"],
+         "IPv4/UDP/firewall policy and explicit capability admission",
+         "A complete NIC DMA datapath and DHCP client are not claimed."],
+        [12, "graphics", "network-experience", 1, [6, 8, 10], "Mora Graphics",
+         ["display.present"],
+         "Framebuffer, display presentation and compositor/session boundary",
+         "No booted accelerated Mora session is implied. Audio/DSP is owned by VentuSample."],
+        [13, "package-manager", "service-storage", 0, [7, 8, 9], "DAK Packages",
+         ["package.install"],
+         "Signed-manifest, bounded extraction and transactional package contract",
+         "A complete live package database and rollback engine are not claimed."],
+        [14, "live-rescue", "recovery-delivery", 3, [1, 2, 4, 7], "DAK Recovery",
+         ["recovery.write"],
+         "Initramfs validation and build-integrated recovery image boundary",
+         "Rescue shell availability depends on the selected image profile."],
+        [15, "partitioner", "recovery-delivery", 2, [6, 7, 9], "DAK Installer",
+         ["storage.partition"],
+         "Add-only GPT plan, separate backup and explicit destructive review",
+         "No implicit shrink, whole-disk formatting or partition replacement."],
+        [16, "deployer", "recovery-delivery", 2, [14, 15], "DAK Installer",
+         ["system.deploy", "recovery.write"],
+         "Transactional image deployment, boot-entry preservation and recovery journal",
+         "Linux installer adapter is not a native kernel block driver."],
+        [17, "hardware-detector", "device-fabric", 2, [5, 6], "DAK Device Fabric",
+         ["device.enumerate", "hardware.inspect"],
+         "Stable device identity, inventory and driver matching",
+         "A matched driver descriptor does not prove safe hardware binding."],
+        [18, "oobe", "recovery-delivery", 0, [8, 12, 13], "Mora Setup",
+         ["user.configure"],
+         "Locale, account, timezone and privacy-preference setup",
+         "A complete first-boot wizard is not yet part of kernel bring-up."],
+        [19, "qa-matrix", "recovery-delivery", 2, [11, 12, 16, 17], "DAK QA",
+         ["qa.execute"],
+         "Host/virtual-device test plans and explicit compatibility profiles",
+         "QEMU evidence and physical hardware qualification remain separate."],
+        [20, "stress-recovery", "recovery-delivery", 0, [7, 8, 19], "DAK QA",
+         ["fault.inject"],
+         "Bounded fault injection, journal recovery and crash-loop tests",
+         "Power-failure tests use virtual/fault-injection fixtures, never unsafe live-disk cuts."],
+        [21, "secure-boot", "boot-firmware", 0, [1, 2], "DAK Security",
+         ["secure.verify"],
+         "Signature policy, key identity and boot-chain verification contract",
+         "Deployment is blocked until signed loader, key custody and firmware tests pass."],
+        [22, "build-pipeline", "recovery-delivery", 3, [14, 16, 19, 21], "DAK Delivery",
+         ["build.release"],
+         "Kernel/initramfs/ISO build, checksum publication and evidence capture",
+         "Checksum publication is not signing; signed release is a separate promotion gate."]
+    ]
+}
+
+craft has_id(records, wanted_id) {
+    each layer in records {
+        when layer[0] == wanted_id { yield true }
+    }
+    yield false
+}
+
+export craft find_system_layer(wanted_id) {
+    each layer in system_layer_catalog() {
+        when layer[0] == wanted_id { yield layer }
+    }
+    yield []
+}
+
+export craft validate_system_layer_catalog() {
+    make records := system_layer_catalog()
+    vary identifiers := []
+    vary violations := []
+
+    when size(records) != DAK_SYSTEM_LAYER_COUNT {
+        change violations := push(violations, ["wrong_layer_count", size(records)])
+    }
+
+    each layer in records {
+        when kind(layer) != "list" or size(layer) != 9 {
+            change violations := push(violations, ["invalid_record_shape"])
+        } otherwise {
+            when kind(layer[0]) != "number" or layer[0] < 1 or layer[0] > DAK_SYSTEM_LAYER_COUNT {
+                change violations := push(violations, ["invalid_layer_id", layer[0]])
+            }
+            when contains(identifiers, layer[0]) {
+                change violations := push(violations, ["duplicate_layer_id", layer[0]])
+            } otherwise {
+                change identifiers := push(identifiers, layer[0])
+            }
+            when layer[3] < 0 or layer[3] > 6 {
+                change violations := push(violations, ["invalid_maturity", layer[0]])
+            }
+            when size(layer[5]) == 0 or size(layer[6]) == 0 {
+                change violations := push(violations, ["missing_owner_or_capability", layer[0]])
+            }
+        }
+    }
+
+    each layer in records {
+        when kind(layer) == "list" and size(layer) == 9 {
+            each dependency_id in layer[4] {
+                when dependency_id == layer[0] or not has_id(records, dependency_id) {
+                    change violations := push(violations, ["invalid_dependency", layer[0], dependency_id])
+                }
+            }
+        }
+    }
+
+    yield {
+        "schema": DAK_SYSTEM_LAYER_SCHEMA,
+        "version": DAK_SYSTEM_LAYER_VERSION,
+        "layer_count": size(records),
+        "unique_ids": size(identifiers),
+        "violations": violations,
+        "status": size(violations) == 0,
+        "native_dag_validation": "dak_system_layer_validate_catalog"
+    }
+}
+
+export craft dependencies_ready(wanted_id, minimum_maturity) {
+    make layer := find_system_layer(wanted_id)
+    when size(layer) != 9 { yield ["DENY", "unknown-layer"] }
+    when minimum_maturity < 0 or minimum_maturity > 6 {
+        yield ["DENY", "invalid-maturity-gate"]
+    }
+    each dependency_id in layer[4] {
+        make dependency := find_system_layer(dependency_id)
+        when size(dependency) != 9 or dependency[3] < minimum_maturity {
+            yield ["DENY", "dependency-not-ready", dependency_id]
+        }
+    }
+    yield ["READY", layer[4]]
+}
+
+# Request shape: [layer_id, required_maturity, granted_capability_ids].
+# This is policy admission only. Native dispatch must re-check the live ledger.
+export craft admit_request(request) {
+    when kind(request) != "list" or size(request) != 3 {
+        yield ["DENY", "invalid-request-shape"]
+    }
+    when kind(request[0]) != "number" or kind(request[1]) != "number" or
+         kind(request[2]) != "list" {
+        yield ["DENY", "invalid-request-types"]
+    }
+
+    make layer := find_system_layer(request[0])
+    when size(layer) != 9 { yield ["DENY", "unknown-layer"] }
+    when layer[3] < request[1] {
+        yield ["DENY", "maturity-too-low", layer[3], request[1]]
+    }
+
+    make dependency_result := dependencies_ready(request[0], 1)
+    when dependency_result[0] != "READY" {
+        yield ["DENY", dependency_result[1], dependency_result[2]]
+    }
+
+    when not security["allows_all"](request[2], layer[6]) {
+        yield ["DENY", "capability-not-granted"]
+    }
+
+    yield ["POLICY_ADMITTED_ONLY", layer[0], layer[1],
+           "native-kernel-must-revalidate-live-caller-and-capabilities"]
+}
+
+export craft existing_policy_surface() {
+    yield [
+        ["process-policy", "kernel/duck_core.rpr", "core.process_record_valid"],
+        ["scheduler-policy", "kernel/scheduler.rpr", "core.scheduler_queue"],
+        ["memory-policy", "kernel/memory.rpr", "core.memory_reservation_allowed"],
+        ["storage-policy", "kernel/duck_storage.rpr", "storage.volume_write_plan"],
+        ["network-policy", "kernel/duck_net.rpr", "network.network_request_admission"],
+        ["service-policy", "kernel/system_manager.rpr", "system_manager.process_registry_valid"],
+        ["security-policy", "kernel/security.rpr", "security.deny_by_default"]
+    ]
+}
+
+export craft destructive_operation_contract() {
+    yield {
+        "disk_default": "read-only-plan",
+        "partitioning": "add-only-reviewed-free-extent",
+        "backup": "separate-device-required",
+        "whole_disk_format": false,
+        "automatic_filesystem_shrink": false,
+        "secure_boot_without_verified_chain": "blocked",
+        "privileged_execution": "native-capability-check-required",
+        "audio_owner": "VentuSample"
+    }
+}
+
+export craft execution_boundary() {
+    yield "Reaper validates policy and plans; DAK C11 kernel and trusted services revalidate authority and perform bounded native effects."
+}

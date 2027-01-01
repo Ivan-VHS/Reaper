@@ -1,0 +1,23 @@
+# User-space Reaper policy facade. Composes policy and emits request plans only.
+import "duckos/gaming/session.rpr" as gaming
+import "services/game-loop-scheduler/profile_loader.rpr" as profile_loader
+import "services/game-loop-scheduler/affinity_planner.rpr" as affinity_planner
+import "services/game-loop-scheduler/budget_guard.rpr" as budget_guard
+import "services/game-loop-scheduler/kapi_bridge.rpr" as kapi_bridge
+export craft plan_activation(profile, topology, session, caps, consent) {
+    make loaded := profile_loader["load_profile"](profile)
+    when loaded[0] != "OK" { yield loaded }
+    when not gaming["session_descriptor_valid"](session) or session[6] != "starting" { yield ["DENY", "activation-requires-starting-session"] }
+    make placement := affinity_planner["plan_affinity"](profile, topology)
+    when placement[0] != "OK" and placement[0] != "DEGRADED" { yield placement }
+    make request := kapi_bridge["apply_decision"](profile, session, placement, caps, consent, topology[1])
+    when request[0] != "PLAN_ONLY" { yield request }
+    yield ["PLAN_ONLY", request[1], "dak.sched.profile.apply", profile[1], placement, request]
+}
+export craft evaluate_telemetry(profile, telemetry, expected_session_id, last_sequence, mode, bad_windows, stable_windows) {
+    yield budget_guard["evaluate_window"](profile, telemetry, expected_session_id, last_sequence, mode, bad_windows, stable_windows)
+}
+export craft plan_restoration(session, caps) {
+    when not gaming["session_descriptor_valid"](session) or session[6] != "restoring" { yield ["DENY", "restoration-requires-restoring-session"] }
+    yield kapi_bridge["restore_decision"](session, caps)
+}

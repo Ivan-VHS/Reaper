@@ -1,0 +1,44 @@
+# Converted from Python: tests/test_desktop_workbench.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from kaskad_k3.workbench import calculate
+# class KaskadWorkbenchOperationTests(unittest.TestCase)
+craft KaskadWorkbenchOperationTests__test_exact_addition_and_round_trip_are_reported(self) {
+    make result := calculate("1k", "1", "add")
+    make _ := self["assertEqual"](result["summary"], "1k + 1 = 1k1")
+    make _ := self["assertIn"]("Round-trip: True", result["details"])
+}
+
+craft KaskadWorkbenchOperationTests__test_subtraction_and_multiplication_use_canonical_core(self) {
+    make difference := calculate("1k1", "999", "subtract")
+    make product := calculate("2k", "3", "multiply")
+    make _ := self["assertEqual"](difference["summary"], "1k1 - 999 = 2")
+    make _ := self["assertEqual"](product["summary"], "2k × 3 = 6k")
+}
+
+craft KaskadWorkbenchOperationTests__test_compare_preserves_both_operand_representations(self) {
+    make result := calculate("1k1", "999", "compare")
+    make _ := self["assertEqual"](result["summary"], "1k1 > 999")
+    make _ := self["assertEqual"](result["left"], "1k1")
+    make _ := self["assertEqual"](result["right"], "999")
+    make _ := self["assertIn"]("Left integer:", result["details"])
+    make _ := self["assertIn"]("Right integer:", result["details"])
+}
+
+craft KaskadWorkbenchOperationTests__test_empty_and_oversized_operands_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'both K3 operands')
+    make _ := calculate("", "1", "add")
+    # py-with: self.assertRaisesRegex(ValueError, '120 characters')
+    make _ := calculate(("1" * 121), "1", "add")
+}
+
+craft KaskadWorkbenchOperationTests__test_unknown_operation_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'Unsupported operation')
+    make _ := calculate("1", "1", "divide")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

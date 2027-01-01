@@ -1,0 +1,60 @@
+# Duck desktop interaction experience v1. Reaper policy for the user-facing shell.
+export craft command_catalog() { yield ["app.search", "app.launch", "workspace.switch", "window.snap", "window.restore", "notification.open", "settings.open", "session.lock", "session.shutdown"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "app.search" or command == "app.launch" or command == "workspace.switch" or command == "window.snap" or command == "window.restore" or command == "notification.open" or command == "settings.open" or command == "session.lock" or command == "session.shutdown"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "user_session" { yield "deny-scope" }
+    when (command == "app.search" or command == "app.launch") and capability != "duck.apps.user" { yield "deny-capability" }
+    when (command == "workspace.switch" or command == "window.snap" or command == "window.restore") and capability != "duck.workspace.user" { yield "deny-capability" }
+    when command == "notification.open" and capability != "duck.notifications.read" { yield "deny-capability" }
+    when command == "settings.open" and capability != "duck.settings.user" { yield "deny-capability" }
+    when (command == "session.lock" or command == "session.shutdown") and capability != "duck.session.control" { yield "deny-capability" }
+    when command == "session.shutdown" and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-user-session-service"
+}
+export craft workspace_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "text" or kind(profile[1]) != "number" or kind(profile[2]) != "boolean" or kind(profile[3]) != "boolean" or kind(profile[4]) != "number" { yield false }
+    when profile[0] == "" or profile[1] < 1 or profile[1] > 12 or profile[4] < 80 or profile[4] > 160 { yield false }
+    yield true
+}
+export craft focus_navigation_valid(from_area, to_area) {
+    when kind(from_area) != "text" or kind(to_area) != "text" { yield false }
+    when from_area == "desktop" { yield to_area == "dock" or to_area == "workspace" or to_area == "notification_center" or to_area == "launcher" }
+    when from_area == "launcher" { yield to_area == "search" or to_area == "app_results" or to_area == "desktop" }
+    when from_area == "notification_center" { yield to_area == "notification_list" or to_area == "desktop" }
+    yield false
+}
+export craft notification_policy(kind_value, locked) {
+    when kind(kind_value) != "text" or kind(locked) != "boolean" { yield "invalid" }
+    when locked and kind_value == "private_preview" { yield "hide-sensitive-content" }
+    when kind_value == "security" or kind_value == "power" { yield "high-priority" }
+    when kind_value == "app_update" { yield "normal-priority" }
+    yield "quiet"
+}
+export craft power_action_decision(action, confirmed, capability) {
+    when kind(action) != "text" or kind(confirmed) != "boolean" or kind(capability) != "text" { yield "deny-invalid-power-action" }
+    when action != "lock" and action != "sleep" and action != "restart" and action != "shutdown" { yield "deny-unknown-power-action" }
+    when capability != "duck.session.control" { yield "deny-capability" }
+    when (action == "restart" or action == "shutdown") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-session-power-service"
+}
+export craft motion_duration(base_ms, reduced_motion, low_power) {
+    when kind(base_ms) != "number" or kind(reduced_motion) != "boolean" or kind(low_power) != "boolean" { yield 0 }
+    when base_ms < 0 or base_ms > 1000 { yield 0 }
+    when reduced_motion { yield 0 }
+    when low_power and base_ms > 100 { yield 100 }
+    yield base_ms
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "kernel-write" or action == "read-secret" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

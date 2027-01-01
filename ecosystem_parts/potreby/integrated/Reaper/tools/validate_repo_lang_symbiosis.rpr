@@ -1,0 +1,107 @@
+# Converted from JavaScript Module: integrated/Reaper/tools/validate_repo_lang_symbiosis.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+
+make args := process.argv.slice(2)
+vary registryPath := path.resolve("federation/repo-lang-symbiosis.v1.json")
+vary profilePath := nothing
+# mjs: for (let i = 0; i < args.length; i += 1) {
+  # mjs: if (args[i] === "--registry" && args[i+1]) registryPath = path.resolve(args[++i]);
+  # mjs: else if (args[i] === "--profile" && args[i+1]) profilePath = path.resolve(args[++i]);
+  # mjs: else if (args[i] === "--help") {
+    emit "node tools/validate_repo_lang_symbiosis.mjs [--registry FILE] [--profile FILE]"
+    # mjs: process.exit(0);
+  # mjs: } else {
+    # mjs: console.error("unknown or incomplete argument:", args[i]);
+    # mjs: process.exit(2);
+  }
+}
+make errors := []
+make fail := (message) => errors.push(message)
+make readJson := (file) => {
+  # mjs: try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  # mjs: catch (error) { fail(file + ": " + error.message); return null; }
+}
+make record := (value) => value !== nothing && typeof value === "object" && !Array.isArray(value)
+make text := (value) => typeof value === "string" && value.trim().length > 0
+make levels := new Set(["implemented","partial","specified_only","planned"])
+make transports := new Set(["native-ffi","bounded-json","reaper-contract","git-submodule-pin","mathematical-artifact","reaper-module","knowledge-record","reaper-policy"])
+make registry := readJson(registryPath)
+# mjs: if (!registry) process.exit(1);
+# mjs: if (registry.schema !== "ivan-vhs.repo-lang-symbiosis.registry.v1" || registry.version !== "1.0.0" || registry.authority !== "Ivan-VHS/Reaper") fail("registry identity/version/authority is invalid");
+make policy := registry.policy
+# mjs: if (!record(policy) || policy.model !== "proposal-first-reviewed-build-time" || policy.live_grammar_mutation !== false || policy.automatic_apply !== false || policy.cross_repo_sync !== "explicit-versioned-contracts-only") fail("unsafe or unsupported global policy");
+# mjs: if (!Array.isArray(registry.profiles) || registry.profiles.length !== 10) fail("expected exactly ten profiles");
+make ids := new Set()
+make names := new Set()
+craft validateContract(item, where) {
+  # mjs: if (!record(item)) return fail(where + ": expected contract object");
+  # mjs: for (const key of ["id","summary","binding"]) if (!text(item[key])) fail(where + ": missing " + key);
+  # mjs: if (!levels.has(item.maturity)) fail(where + ": invalid maturity");
+  # mjs: if (!Array.isArray(item.evidence) || item.evidence.length === 0 || item.evidence.some((v) => !text(v))) fail(where + ": missing evidence");
+}
+craft validateProfile(p, where) {
+  # mjs: if (!record(p) || p.schema !== "ivan-vhs.repo-lang-symbiosis.profile.v1" || p.version !== "1.0.0") return fail(where + ": invalid profile schema/version");
+  make r := p.repository
+  # mjs: if (!record(r) || !/^[a-z][a-z0-9-]+$/.test(r.id ?? "") || !/^Ivan-VHS\//.test(r.full_name ?? "") || !text(r.project_name)) fail(where + ": invalid repository identity");
+  # mjs: if (!text(p.role) || !record(p.domain) || !text(p.domain.id) || !text(p.domain.summary)) fail(where + ": role/domain is required");
+  # mjs: if (!Array.isArray(p.language_surfaces) || !p.language_surfaces.length) fail(where + ": language surfaces are required");
+  # mjs: else p.language_surfaces.forEach((s, i) => {
+    # mjs: if (!record(s) || !text(s.name) || !text(s.kind) || !text(s.role) || !levels.has(s.maturity)) fail(where + ": invalid language surface " + i);
+  # mjs: });
+  # mjs: for (const direction of ["language_to_repository","repository_to_language"]) {
+    make block := p[direction]
+    # mjs: if (!record(block) || !levels.has(block.status)) { fail(where + ": invalid " + direction + " status"); continue; }
+    make contracts := direction === "language_to_repository" ? block.contracts : block.exports
+    # mjs: if (!Array.isArray(contracts) || !contracts.length) fail(where + ": no " + direction + " contracts");
+    # mjs: else contracts.forEach((c, i) => validateContract(c, where + "." + direction + "[" + i + "]"));
+    # mjs: if (direction === "repository_to_language" && (!Array.isArray(block.target_surfaces) || !block.target_surfaces.length)) fail(where + ": target_surfaces required");
+  }
+  make e := p.task_evolution
+  # mjs: if (!record(e) || e.mode !== "proposal-first" || e.live_grammar_mutation !== false || e.apply_stage !== "reviewed-build-time") fail(where + ": task evolution must be proposal-first and reviewed-build-time");
+  make required := ["base_revision","patch_sha256","conformance_test_ids","review_evidence_id"]
+  # mjs: if (!Array.isArray(e?.required_evidence) || required.some((v) => !e.required_evidence.includes(v))) fail(where + ": evolution evidence incomplete");
+  # mjs: if (r?.id === "duck" && r.project_name !== "DAK") fail(where + ": system product name must be DAK");
+  # mjs: if (r?.id === "reaper" && !p.language_surfaces.some((s) => s.name.startsWith("Reaper"))) fail(where + ": language must be named Reaper");
+  # mjs: if (r?.id === "kungen" && r.project_name !== "KUNGEN") fail(where + ": KUNGEN identity mismatch");
+}
+# mjs: registry.profiles?.forEach((p, i) => {
+  # mjs: validateProfile(p, "profiles[" + i + "]");
+  make id := p?.repository?.id
+  make full := p?.repository?.full_name
+  # mjs: if (ids.has(id)) fail("duplicate repository id: " + id);
+  # mjs: if (names.has(full)) fail("duplicate repository name: " + full);
+  # mjs: ids.add(id); names.add(full);
+# mjs: });
+make peerKeys := new Set()
+# mjs: if (!Array.isArray(registry.peer_contracts) || !registry.peer_contracts.length) fail("peer contracts missing");
+# mjs: registry.peer_contracts?.forEach((p, i) => {
+  make at := "peer_contracts[" + i + "]"
+  # mjs: if (!record(p) || !ids.has(p.from) || !ids.has(p.to) || p.from === p.to) { fail(at + ": invalid endpoints"); return; }
+  # mjs: if (!transports.has(p.transport) || !text(p.interface) || !text(p.scope)) fail(at + ": invalid transport/interface/scope");
+  # mjs: if (!(levels.has(p.maturity) || p.maturity === "source_pinned_only")) fail(at + ": invalid maturity");
+  # mjs: if (p.maturity === "source_pinned_only" && p.transport !== "git-submodule-pin") fail(at + ": source pin maturity requires git-submodule-pin");
+  # mjs: if (p.transport === "git-submodule-pin" && p.maturity !== "source_pinned_only") fail(at + ": git pin is not a runtime integration");
+  # mjs: if ((p.from === "kaskad" || p.to === "kaskad") && p.transport !== "mathematical-artifact") fail(at + ": Kaskad can exchange mathematical artifacts only");
+  make key := p.from + "->" + p.to + ":" + p.interface
+  # mjs: if (peerKeys.has(key)) fail(at + ": duplicate peer interface " + key);
+  # mjs: peerKeys.add(key);
+# mjs: });
+# mjs: if (profilePath) {
+  make local := readJson(profilePath)
+  # mjs: if (local) {
+    # mjs: validateProfile(local, "local profile");
+    make expected := registry.profiles.find((p) => p.repository.id === local.repository?.id)
+    # mjs: if (!expected) fail("local profile id is absent from central registry");
+    # mjs: else if (JSON.stringify(local) !== JSON.stringify(expected)) fail("local profile differs from canonical registry profile");
+  }
+}
+# mjs: if (errors.length) {
+  # mjs: console.error("REPO_LANG_SYMBIOSIS:FAIL");
+  # mjs: for (const error of errors) console.error(" - " + error);
+  # mjs: process.exit(1);
+}
+emit "REPO_LANG_SYMBIOSIS:PASS profiles=" + registry.profiles.length + " peer_contracts=" + registry.peer_contracts.length

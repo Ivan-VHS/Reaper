@@ -1,0 +1,115 @@
+# Converted from Python: integrated/Reaper/tests/test_prism_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.errors import ReaperRuntimeError
+# class PrismRuntimeTests(unittest.TestCase)
+craft PrismRuntimeTests__capture(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft PrismRuntimeTests__test_saturate_tracks_both_anchors_and_rolls_back_to_osnova(self) {
+    make source := "\n        craft plus_one(value) { yield value + 1 }\n        craft double(value) { yield value * 2 }\n        make base := osnova({\n            invariants: [\"non_destructive\", \"deterministic_order\", \"traceable_steps\"],\n            max_steps: 4\n        })\n        make extra := vtoraya({ plus_one: plus_one, double: double })\n        make lens := prism(\"arithmetic\", base, extra, [\"plus_one\", \"double\"])\n        make result := saturate(3, lens)\n        emit result.value\n        emit result.baseline\n        emit result.status\n        emit result.ledger[0].source\n        emit result.ledger[1].capability\n        emit inspect_saturation(result).completed_steps\n        emit diff_against_osnova(result).changed\n        emit rollback_to_osnova(result).value\n        "
+    make expected := ["8", "3", "sealed", "vtoraya", "double", "2", "true", "3"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_project_slice_preserves_lineage_and_saturates_the_selected_map(self) {
+    make source := "\n        craft add_score(value) {\n            yield {\n                name: value.name,\n                score: value.score + 10\n            }\n        }\n        make base := osnova({ max_steps: 2 })\n        make extra := vtoraya({ add_score: add_score })\n        make lens := prism(\"score_slice\", base, extra, [\"add_score\"])\n        make result := project_slice(\n            { name: \"Ada\", score: 2, active: true },\n            [\"name\", \"score\"],\n            lens\n        )\n        emit result.kind\n        emit result.value.name\n        emit result.value.score\n        emit result.lineage.source_kind\n        emit result.lineage.selector.keys[0]\n        emit inspect_saturation(result).completed_steps\n        "
+    make expected := ["projected_slice", "Ada", "12", "map", "name", "1"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_project_slice_enforces_exact_map_keys_and_sequence_ranges(self) {
+    make map_source := "\n        craft identity(value) { yield value }\n        make base := osnova({ max_steps: 1 })\n        make extra := vtoraya({ identity: identity })\n        make lens := prism(\"slice\", base, extra)\n        make result := project_slice({ a: 1, b: 2 }, [\"b\"], lens)\n        emit result.value.b\n        "
+    make _ := self["assertEqual"](self["capture"](map_source), ["2"])
+    make _ := self["assertEqual"](self["capture"](map_source, "vm"), ["2"])
+    make list_source := "\n        craft identity(value) { yield value }\n        make base := osnova({ max_steps: 1 })\n        make extra := vtoraya({ identity: identity })\n        make lens := prism(\"slice\", base, extra)\n        make result := project_slice([10, 20, 30, 40], { start: 1, stop: 3 }, lens)\n        emit result.value\n        emit result.lineage.selector.start\n        "
+    make _ := self["assertEqual"](self["capture"](list_source), ["[20, 30]", "1"])
+    make _ := self["assertEqual"](self["capture"](list_source, "vm"), ["[20, 30]", "1"])
+    make invalid_source := "\n        craft identity(value) { yield value }\n        make base := osnova({ max_steps: 1 })\n        make extra := vtoraya({ identity: identity })\n        make lens := prism(\"slice\", base, extra)\n        emit project_slice([1, 2], { start: 0, stop: 3 }, lens).value\n        "
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, '0 <= start <= stop <= size')
+    make _ := self["capture"](invalid_source)
+}
+
+craft PrismRuntimeTests__test_osnova_requires_non_destructive_deterministic_invariants(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'mandatory invariant')
+    make _ := self["capture"]("make base := osnova({ invariants: [] })")
+}
+
+craft PrismRuntimeTests__test_refract_preserves_baseline_and_emits_ordered_beams(self) {
+    make source := "\n        craft read_left(value) { yield value.left }\n        craft read_right(value) { yield value.right }\n        make base := osnova({ max_steps: 3 })\n        make extra := vtoraya({ left: read_left, right: read_right })\n        make lens := prism(\"sides\", base, extra, [\"right\", \"left\"])\n        make result := refract({ left: 11, right: 22 }, lens)\n        emit result.beams[0].facet\n        emit result.beams[0].view\n        emit result.beams[1].facet\n        emit result.beams[1].view\n        emit result.baseline.left\n        "
+    make expected := ["right", "22", "left", "11", "11"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_synthesize_uses_optional_secondary_scorer_and_formatter(self) {
+    make source := "\n        craft score(item) { yield item.rank }\n        craft format(items) { yield first(items).name }\n        craft normalize(value) { yield value }\n        make base := osnova({ max_steps: 4 })\n        make extra := vtoraya({\n            normalize: normalize,\n            score: score,\n            format: format\n        })\n        make lens := prism(\"ranking\", base, extra, [\"normalize\"])\n        make result := synthesize([\n            { name: \"low\", rank: 1 },\n            { name: \"high\", rank: 9 },\n            { name: \"middle\", rank: 5 }\n        ], lens)\n        emit result.ranked\n        emit result.fragments[0].name\n        emit result.value\n        "
+    make expected := ["true", "high", "high"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_guard_step_uses_explicit_vtoraya_fallback(self) {
+    make source := "\n        craft broken(value) { yield value / 0 }\n        craft repair(value) { yield value + 7 }\n        make base := osnova({ max_steps: 2 })\n        make extra := vtoraya({ broken: broken, repair: repair })\n        make lens := prism(\"guard\", base, extra, [])\n        make result := guard_step(\"broken\", 5, lens, \"repair\")\n        emit result.status\n        emit result.value\n        emit result.fallback\n        "
+    make expected := ["fallback", "12", "repair"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_guard_step_without_fallback_restores_original_state(self) {
+    make source := "\n        craft broken(value) { yield value / 0 }\n        make base := osnova({ max_steps: 1 })\n        make extra := vtoraya({ broken: broken })\n        make lens := prism(\"guard\", base, extra, [])\n        make result := guard_step(\"broken\", 5, lens)\n        emit result.status\n        emit result.value\n        emit result.ledger[0].status\n        "
+    make expected := ["rolled_back", "5", "failed"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_bind_secondary_and_compose_prisms_extend_the_ordered_plan(self) {
+    make source := "\n        craft plus_one(value) { yield value + 1 }\n        craft times_two(value) { yield value * 2 }\n        craft plus_three(value) { yield value + 3 }\n        make base := osnova({ max_steps: 5 })\n        make left := prism(\"left\", base, vtoraya({ add: plus_one }), [\"add\"])\n        make bound := bind_secondary(left, \"boost\", plus_three)\n        make right := prism(\"right\", base, vtoraya({ double: times_two }), [\"double\"])\n        make combined := compose_prisms(bound, right)\n        make result := saturate(2, combined)\n        emit result.prism\n        emit result.value\n        emit result.completed_steps\n        "
+    make expected := ["left_right", "9", "3"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_weave_functions_builds_a_valid_secondary_anchor(self) {
+    make source := "\n        craft plus_one(value) { yield value + 1 }\n        craft double(value) { yield value * 2 }\n        make base := osnova({ max_steps: 2 })\n        make extra := weave_functions({ plus_one: plus_one }, { double: double })\n        make lens := prism(\"woven\", base, extra)\n        emit saturate(3, lens).value\n        "
+    make expected := ["8"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_failed_saturation_returns_baseline_and_records_failed_step(self) {
+    make source := "\n        craft plus_one(value) { yield value + 1 }\n        craft broken(value) { yield value / 0 }\n        make base := osnova({ max_steps: 3, on_error: \"rollback\" })\n        make extra := vtoraya({ plus_one: plus_one, broken: broken })\n        make lens := prism(\"rollback\", base, extra, [\"plus_one\", \"broken\"])\n        make result := saturate(10, lens)\n        emit result.status\n        emit result.value\n        emit result.completed_steps\n        emit result.failed_capability\n        emit inspect_saturation(result).capabilities\n        "
+    make expected := ["rolled_back", "10", "1", "broken", "[plus_one, broken]"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_preserve_type_and_map_keys_invariants_are_enforced(self) {
+    make source := "\n        craft drop_key(value) { yield { other: 2 } }\n        make base := osnova({\n            invariants: [\"non_destructive\", \"preserve_type\", \"preserve_map_keys\"],\n            max_steps: 1\n        })\n        make extra := vtoraya({ drop: drop_key })\n        make lens := prism(\"keys\", base, extra)\n        emit saturate({ required: 1 }, lens).status\n        emit saturate({ required: 1 }, lens).value.required\n        "
+    make expected := ["rolled_back", "1"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft PrismRuntimeTests__test_invalid_anchor_descriptors_and_unbounded_plans_fail_closed(self) {
+    make cases := [["make p := prism(\"missing\", {}, {}, [])", "explicit osnova"], ["make b := osnova({ typo: true })", "unknown option"], ["make b := osnova({ invariants: [\"invented\"] })", "unsupported osnova invariant"], ["make s := vtoraya({ nope: 3 })", "expected a Reaper function"], ["make s := vtoraya({})", "at least one capability"], ["craft one(x) { yield x }\ncraft two(x) { yield x }\nmake b := osnova({ max_steps: 1 })\nmake s := vtoraya({ one: one, two: two })\nmake p := prism(\"too_many\", b, s, [\"one\", \"two\"])", "facet count exceeds osnova max_steps"], ["craft one(x) { yield x }\nmake b := osnova({ max_steps: 1 })\nmake s := vtoraya({ one: one })\nmake p := prism(\"too_many\", b, s, [\"one\", \"one\"])", "must not contain duplicates"], ["craft one(x) { yield x }\nmake b := osnova({ max_steps: 1 })\nmake s := vtoraya({ one: one })\nmake p := prism(\"too_many\", b, s, [\"one\", \"missing\"])", "unknown vtoraya facet"]]
+    each _item in cases {
+        # py-with: self.subTest(message=message)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, message)
+        make _ := self["capture"](source)
+    }
+}
+
+craft PrismRuntimeTests__test_raise_policy_propagates_failed_capability(self) {
+    make source := "\n        craft broken(value) { yield value / 0 }\n        make base := osnova({ max_steps: 1, on_error: \"raise\" })\n        make extra := vtoraya({ broken: broken })\n        make lens := prism(\"strict\", base, extra)\n        emit saturate(2, lens).status\n        "
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, "prism 'strict' failed")
+    make _ := self["capture"](source)
+}

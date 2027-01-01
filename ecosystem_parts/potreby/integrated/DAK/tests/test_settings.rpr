@@ -1,0 +1,183 @@
+# Converted from Python: integrated/DAK/tests/test_settings.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.settings import SCHEMA, SettingsStore, default_settings, validate_profile, validate_settings, network_probe, settings_search
+# class SettingsValidationTests(unittest.TestCase)
+craft SettingsValidationTests__test_defaults_are_valid(self) {
+    make _ := self["assertEqual"](validate_settings(default_settings()), [])
+}
+
+craft SettingsValidationTests__test_static_ipv4_requires_matching_mask_and_gateway(self) {
+    make profile := default_settings()["profiles"]["Дом"]
+    make _ := profile["network"]["update"]({"ipv4_method": "static", "ipv4_address": "192.168.10.20", "ipv4_prefix": 24, "ipv4_netmask": "255.255.255.0", "ipv4_gateway": "192.168.10.1", "dns_primary": "1.1.1.1", "dns_secondary": "2606:4700:4700::1111"})
+    make _ := self["assertEqual"](validate_profile(profile), [])
+    # py-assign: profile['network']['ipv4_gateway'] = '192.168.11.1'
+    vary _tmp_assign := "192.168.11.1"
+    make errors := validate_profile(profile)
+    make _ := self["assertTrue"](any("(row['field'] == 'network.ipv4_gateway' for row in errors)"))
+}
+
+craft SettingsValidationTests__test_rejects_invalid_dns_mtu_and_doh(self) {
+    make profile := default_settings()["profiles"]["Дом"]
+    make _ := profile["network"]["update"]({"dns_primary": "999.1.1.1", "mtu": 12000, "doh_url": "http://resolver.example/dns-query"})
+    make fields := "{row['field'] for row in validate_profile(profile)}"
+    make _ := self["assertIn"]("network.dns_primary", fields)
+    make _ := self["assertIn"]("network.mtu", fields)
+    make _ := self["assertIn"]("network.doh_url", fields)
+}
+
+craft SettingsValidationTests__test_ipv6_static_address_is_validated(self) {
+    make profile := default_settings()["profiles"]["Дом"]
+    make _ := profile["network"]["update"]({"ipv6_method": "static", "ipv6_address": "2001:db8::20", "ipv6_prefix": 64, "ipv6_gateway": "2001:db8::1"})
+    make _ := self["assertEqual"](validate_profile(profile), [])
+    # py-assign: profile['network']['ipv6_address'] = 'not-an-ip'
+    vary _tmp_assign := "not-an-ip"
+    make _ := self["assertTrue"](any("(row['field'] == 'network.ipv6_address' for row in validate_profile(profile))"))
+}
+
+craft SettingsValidationTests__test_rejects_unsafe_visual_values(self) {
+    make profile := default_settings()["profiles"]["Дом"]
+    make _ := profile["appearance"]["update"]({"accent": "yellow", "ui_scale": 5})
+    make fields := "{row['field'] for row in validate_profile(profile)}"
+    make _ := self["assertIn"]("appearance.accent", fields)
+    make _ := self["assertIn"]("appearance.ui_scale", fields)
+}
+
+craft SettingsValidationTests__test_search_returns_breadcrumbs(self) {
+    make rows := settings_search("dns")
+    make _ := self["assertTrue"](rows)
+    make _ := self["assertTrue"](all("('Сеть' in row['path'] for row in rows)"))
+}
+
+craft SettingsValidationTests__test_malformed_import_values_return_validation_errors(self) {
+    vary payload := default_settings()
+    # py-assign: payload['active_profile'] = []
+    vary _tmp_assign := []
+    make _ := self["assertTrue"](validate_settings(payload))
+    change payload := default_settings()
+    # py-assign: payload['profiles']['Дом']['network']['ipv4_method'] = []
+    change _tmp_assign := []
+    make _ := self["assertTrue"](validate_settings(payload))
+    change payload := default_settings()
+    # py-assign: payload['profiles']['Дом']['power']['mode'] = {}
+    change _tmp_assign := {}
+    make _ := self["assertTrue"](validate_settings(payload))
+    change payload := default_settings()
+    # py-assign: payload['profiles']['Дом']['appearance']['theme'] = []
+    change _tmp_assign := []
+    make _ := self["assertTrue"](validate_settings(payload))
+}
+
+# class SettingsStoreTests(unittest.TestCase)
+craft SettingsStoreTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    # py-assign: self.store = SettingsStore(self.root / 'settings.json')
+    change _tmp_assign := SettingsStore((self["root"] / "settings.json"))
+}
+
+craft SettingsStoreTests__test_save_update_profile_and_history(self) {
+    make created := self["store"]["save"]()
+    make _ := self["assertTrue"](created["created"])
+    make updated := self["store"]["update_profile"]("Дом", "appearance", {"accent": "#336699"})
+    make _ := self["assertFalse"](updated["system_changes_performed"])
+    # py-assign: name, profile = self.store.active_profile()
+    vary _tmp_assign := self["store"]["active_profile"]()
+    make name := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make _ := self["assertEqual"](name, "Дом")
+    make _ := self["assertEqual"](profile["appearance"]["accent"], "#336699")
+    make _ := self["assertTrue"](self["store"]["snapshots"]())
+    make events := self["store"]["events"]()
+    make _ := self["assertIn"]("profile.update", "[event['action'] for event in events]")
+    make _ := self["assertFalse"](events[(-1)]["system_changes_performed"])
+}
+
+craft SettingsStoreTests__test_profile_creation_and_switch(self) {
+    make _ := self["store"]["save"]()
+    make _ := self["store"]["create_profile"]("Студия", "Работа")
+    make _ := self["store"]["activate_profile"]("Студия")
+    make _ := self["assertEqual"](self["store"]["active_profile"]()[0], "Студия")
+    make _ := self["assertIn"]("Студия", self["store"]["list_profiles"]())
+}
+
+craft SettingsStoreTests__test_session_security_preferences_are_validated_and_saved(self) {
+    make _ := self["store"]["save"]()
+    make result := self["store"]["update_profile"]("Дом", "security", {"auto_lock_minutes": 15, "lock_on_sleep": false})
+    make _ := self["assertFalse"](result["system_changes_performed"])
+    make security := self["store"]["active_profile"]()[1]["security"]
+    make _ := self["assertEqual"](security["auto_lock_minutes"], 15)
+    make _ := self["assertFalse"](security["lock_on_sleep"])
+}
+
+craft SettingsStoreTests__test_invalid_update_does_not_change_saved_state(self) {
+    make _ := self["store"]["save"]()
+    make before := self["store"]["load"]()
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["store"]["update_profile"]("Дом", "network", {"mtu": 16000})
+    make _ := self["assertEqual"](self["store"]["load"](), before)
+}
+
+craft SettingsStoreTests__test_export_import_and_rollback(self) {
+    make _ := self["store"]["save"]()
+    make _ := self["store"]["update_profile"]("Дом", "appearance", {"accent": "#224466"})
+    make snapshot := self["store"]["snapshots"]()[0]["id"]
+    make export_file := (self["root"] / "export.json")
+    make _ := self["store"]["export_to"](export_file)
+    make _ := self["store"]["update_profile"]("Дом", "appearance", {"accent": "#AA5500"})
+    make _ := self["store"]["import_from"](export_file)
+    make _ := self["assertEqual"](self["store"]["active_profile"]()[1]["appearance"]["accent"], "#224466")
+    make _ := self["store"]["update_profile"]("Дом", "appearance", {"accent": "#AA5500"})
+    make _ := self["store"]["rollback"](snapshot)
+    make _ := self["assertEqual"](self["store"]["active_profile"]()[1]["appearance"]["accent"], "#FFD400")
+}
+
+craft SettingsStoreTests__test_import_rejects_wrong_schema(self) {
+    make wrong := (self["root"] / "wrong.json")
+    make _ := wrong["write_text"](json["dumps"]({"schema": "old"}), "utf-8")
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["store"]["import_from"](wrong)
+}
+
+craft SettingsStoreTests__test_symlink_settings_file_is_rejected(self) {
+    make target := (self["root"] / "target.json")
+    make _ := target["write_text"](json["dumps"](default_settings()), "utf-8")
+    make link := (self["root"] / "linked.json")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("Symlinks are not available in this environment")
+    # py-with: self.assertRaises(ValueError)
+    make _ := SettingsStore(link)
+}
+
+craft SettingsStoreTests__test_export_refuses_symlink_destination(self) {
+    make target := (self["root"] / "target.json")
+    make _ := target["write_text"]("{}", "utf-8")
+    make link := (self["root"] / "export-link.json")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("Symlinks are not available in this environment")
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["store"]["export_to"](link)
+}
+
+# class NetworkProbeValidationTests(unittest.TestCase)
+craft NetworkProbeValidationTests__test_invalid_probe_inputs_are_rejected_before_network_access(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := network_probe("bad host")
+    # py-with: self.assertRaises(ValueError)
+    make _ := network_probe("example.com", 70000)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

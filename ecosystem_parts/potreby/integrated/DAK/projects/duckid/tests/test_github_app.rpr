@@ -1,0 +1,30 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_github_app.py
+# Target language: Reaper (.rpr)
+
+# py-import: from duckid import github_app
+craft test_installation_token_is_cached_as_access_token(monkeypatch) {
+    make _ := monkeypatch["setattr"](github_app, "create_app_jwt", "lambda app_id, private_key: 'signed-jwt'")
+    make seen := {}
+    craft post_json(url, jwt_token) {
+        # py-assign: seen['url'] = url
+        vary _tmp_assign := url
+        # py-assign: seen['jwt'] = jwt_token
+        change _tmp_assign := jwt_token
+        yield {"token": "short-lived-installation-token", "expires_at": "2099-01-01T00:00:00Z", "permissions": {"contents": "write"}, "repository_selection": "selected"}
+    }
+
+    make token := github_app["create_installation_token"]("123", "456", "test-private-key", post_json)
+    # py-stmt: assert seen['url'].endswith('/app/installations/456/access_tokens')
+    # py-stmt: assert seen['jwt'] == 'signed-jwt'
+    # py-stmt: assert token['access_token'] == 'short-lived-installation-token'
+    # py-stmt: assert token['permissions'] == {'contents': 'write'}
+    # py-stmt: assert token['repository_selection'] == 'selected'
+    # py-stmt: assert token['expires_at'] > 0
+}
+
+craft test_installation_token_rejects_non_numeric_ids() {
+    # py-try
+    make _ := github_app["create_installation_token"]("app", "456", "key", "lambda *_: {}")
+    # py-except Exception
+    # py-stmt: assert 'numeric' in str(error).lower()
+}

@@ -1,0 +1,100 @@
+# Pytyliki Host Load Governor v1
+# Policy/telemetry layer over the existing read-only Sysmon Pulse parsers.
+# It does not alter devices, processes, kernel state, or benchmark workloads.
+
+export craft host_pulse_interval_ms() {
+    yield 730
+}
+
+export craft host_percent_valid(value) {
+    yield kind(value) == "number" and value >= 0 and value <= 100
+}
+
+export craft host_load_band(percent) {
+    when not host_percent_valid(percent) { yield "invalid" }
+    when percent >= 90 { yield "critical" }
+    when percent >= 75 { yield "hot" }
+    when percent >= 50 { yield "warm" }
+    yield "cool"
+}
+
+# Sample: [monotonic_ms, cpu_percent, memory_percent, temperature_c].
+# Unknown temperature is -1; it is not silently treated as a safe reading.
+export craft host_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 4 { yield false }
+    when kind(sample[0]) != "number" or sample[0] < 0 { yield false }
+    when not host_percent_valid(sample[1]) or not host_percent_valid(sample[2]) { yield false }
+    when kind(sample[3]) != "number" or sample[3] < -1 or sample[3] > 150 { yield false }
+    yield true
+}
+
+export craft host_temperature_band(temperature_c) {
+    when kind(temperature_c) != "number" or temperature_c < -1 or temperature_c > 150 {
+        yield "invalid"
+    }
+    when temperature_c == -1 { yield "unknown" }
+    when temperature_c >= 90 { yield "critical" }
+    when temperature_c >= 80 { yield "hot" }
+    when temperature_c >= 65 { yield "warm" }
+    yield "cool"
+}
+
+# Append to a bounded history. Oldest sample is discarded at capacity.
+export craft host_history_push(history, sample, capacity) {
+    when kind(history) != "list" or kind(capacity) != "number" or
+         capacity < 1 or capacity > 256 or capacity % 1 != 0 or
+         not host_sample_valid(sample) {
+        yield ["invalid", history]
+    }
+    vary next := []
+    when size(history) < capacity {
+        each item in history {
+            when not host_sample_valid(item) { yield ["invalid", history] }
+            change next := push(next, item)
+        }
+    } otherwise {
+        when size(history) == 0 { yield ["invalid", history] }
+        vary index := 1
+        loop while index < size(history) {
+            when not host_sample_valid(history[index]) { yield ["invalid", history] }
+            change next := push(next, history[index])
+            change index := index + 1
+        }
+    }
+    change next := push(next, sample)
+    yield ["ok", next]
+}
+
+# Heat-map row: [time, cpu band, memory band, thermal band].
+export craft host_load_heatmap(history) {
+    when kind(history) != "list" { yield ["invalid", []] }
+    vary output := []
+    each sample in history {
+        when not host_sample_valid(sample) { yield ["invalid", []] }
+        change output := push(output, [
+            sample[0],
+            host_load_band(sample[1]),
+            host_load_band(sample[2]),
+            host_temperature_band(sample[3])
+        ])
+    }
+    yield ["ok", output]
+}
+
+# A stale or malformed sample never becomes an affirmative health signal.
+export craft host_governor_disposition(sample) {
+    when not host_sample_valid(sample) { yield "deny-invalid-sample" }
+    when sample[3] == -1 { yield "admit-with-thermal-unknown" }
+    when sample[3] >= 90 { yield "throttle-and-alert" }
+    when sample[1] >= 90 or sample[2] >= 95 { yield "throttle" }
+    yield "normal"
+}
+
+assert(host_pulse_interval_ms() == 730, "host telemetry cadence is versioned")
+assert(host_load_band(49) == "cool", "cool boundary")
+assert(host_load_band(75) == "hot", "hot boundary")
+assert(host_temperature_band(-1) == "unknown", "unknown sensor is explicit")
+assert(host_sample_valid([1000, 30, 40, -1]), "valid sample")
+assert(not host_sample_valid([1000, 101, 40, 50]), "out-of-range CPU is rejected")
+assert(host_history_push([], [1000, 30, 40, -1], 2)[0] == "ok", "history accepts valid sample")
+assert(host_governor_disposition([1000, 25, 30, 94]) == "throttle-and-alert", "thermal limit wins")

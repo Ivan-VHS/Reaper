@@ -1,0 +1,30 @@
+# DAK application SaaS Common v1 conformance: all 45 registered app descriptors.
+import "runtime.rpr" as app_runtime
+import "domain_contracts.rpr" as domains
+
+make catalog := app_runtime["app_catalog"]()
+assert(size(catalog) == 45, "DAK registry contains 45 application contracts")
+assert(app_runtime["catalog_valid"](), "all registered application descriptors are unique and valid")
+
+vary verified := 0
+each descriptor in catalog {
+    make app_id := descriptor[0]
+    assert(domains["app_common_registered"](app_id), "each catalog entry resolves through DAK registry")
+    assert(domains["app_common_metadata_valid"](app_id, {record_id: app_id, revision: "v1"}, ["record_id", "revision"]), "each app uses shared required-field validation")
+    assert(domains["app_common_display_text"](app_id, "<metadata>&value") == "&lt;metadata&gt;&amp;value", "each app uses safe shared display text")
+    make page := domains["app_common_records_page"](app_id, [{id:"a"}, {id:"b", archived:true}, {id:"c"}], 1, 1)
+    assert(page.total == 2 and page.items[0].id == "a", "each app uses shared local filtering and pagination")
+    make projected := domains["app_common_public_projection"](app_id, {id:app_id, public_value:"visible", secret:"hidden"}, ["id", "public_value"])
+    assert(has_key(projected, "id") and not has_key(projected, "secret"), "each app uses allowlist-only public projection")
+    assert(domains["app_common_local_budget_allowed"](app_id, 3, 5), "each app uses a bounded local workload guard")
+    assert(not domains["app_common_local_budget_allowed"](app_id, 6, 5), "each app rejects local workload overrun")
+    change verified := verified + 1
+}
+assert(verified == 45, "all 45 registered DAK apps are integrated")
+
+assert(not domains["app_common_registered"]("unknown.app"), "unknown app is not registered")
+assert(not domains["app_common_metadata_valid"]("unknown.app", {record_id:"x"}, ["record_id"]), "unknown apps cannot use shared app helpers")
+assert(domains["app_common_display_text"]("unknown.app", "<script>") == "", "unknown app display is denied")
+assert(not domains["app_common_local_budget_allowed"]("unknown.app", 0, 10), "unknown app budget is denied")
+
+emit "DAK_APPLICATIONS_SAAS_COMMON_V1:PASS"

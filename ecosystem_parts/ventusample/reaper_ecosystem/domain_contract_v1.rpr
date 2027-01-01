@@ -1,0 +1,37 @@
+# VentuSample offline render contract, Reaper v1.
+# This policy validates offline requests; it does not claim real-time callback safety.
+
+export make VENTUSAMPLE_REAPER_CONTRACT_SCHEMA := "ventusample.reaper-offline-render.v1"
+export make VENTUSAMPLE_MAX_RENDER_FRAMES := 691200000
+
+# Request: [schema, sample_rate, channels, bit_depth, frames,
+#           tempo_milli_bpm, seed, format, mode, audio_callback].
+export craft offline_render_request_valid(request) {
+    when kind(request) != "list" or size(request) != 10 { yield false }
+    when request[0] != "ventusample.render-request.v1" { yield false }
+    when not contains([8000, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000], request[1]) {
+        yield false
+    }
+    when kind(request[2]) != "number" or request[2] % 1 != 0 or
+         request[2] < 1 or request[2] > 8 { yield false }
+    when not contains([16, 24, 32], request[3]) { yield false }
+    when kind(request[4]) != "number" or request[4] % 1 != 0 or
+         request[4] < 1 or request[4] > VENTUSAMPLE_MAX_RENDER_FRAMES { yield false }
+    when kind(request[5]) != "number" or request[5] % 1 != 0 or
+         request[5] < 30000 or request[5] > 300000 { yield false }
+    when kind(request[6]) != "number" or request[6] % 1 != 0 or
+         request[6] < 0 or request[6] > 2147483647 { yield false }
+    when request[7] != "wav" and request[7] != "flac" { yield false }
+    when request[8] != "offline" or request[9] != false { yield false }
+    yield true
+}
+
+export craft offline_render_duration_seconds(request) {
+    when not offline_render_request_valid(request) { yield -1 }
+    yield request[4] / request[1]
+}
+
+export craft offline_render_admission(request) {
+    when not offline_render_request_valid(request) { yield ["DENY", "invalid-or-non-offline-request"] }
+    yield ["ACCEPT-OFFLINE-PLAN", "host-renderer-must-enforce-buffer-and-format-limits"]
+}

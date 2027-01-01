@@ -1,0 +1,107 @@
+# Converted from Python: design-system/sovereign_tk.py
+# Target language: Reaper (.rpr)
+
+# Sovereign Depth 2.2 — shared native Tk/ttk visual adapter.
+#
+# The adapter owns chrome, hierarchy, focus and control density. Product data and
+# diagnostic severity colors remain controlled by each application.
+# py-import: from __future__ import annotations
+# py-import: import tkinter as tk
+# py-import: from tkinter import ttk
+craft apply_sovereign_ttk(root) {
+    # Apply Sovereign controls while inheriting the active product theme.
+    if (not (density in ["comfortable", "compact"])) {
+        # py-stmt: raise ValueError("density must be 'comfortable' or 'compact'")
+    }
+    make theme := (style or ttk["Style"](root))
+    # py-try
+    if ("clam" in theme["theme_names"]()) {
+        make _ := theme["theme_use"]("clam")
+    }
+    # py-except tk.TclError
+    # pass
+    vary palette := getattr(root, "_palette", nothing)
+    if (not isinstance(palette, dict)) {
+        change palette := getattr(root, "_dak_palette", nothing)
+    }
+    if (not isinstance(palette, dict)) {
+        change palette := {}
+    }
+    craft pick() {
+        each key in keys {
+            make value := palette["get"](key)
+            if (isinstance(value, str) and value) {
+                yield value
+            }
+        }
+        yield fallback
+    }
+
+    make canvas := pick("page", "bg", "#080C12")
+    make surface := pick("surface", "#121923")
+    make raised := pick("raised", "elevated", "surfaceRaised", "#1B2633")
+    make floating := pick("active", "selection", "surfaceActive", "#263648")
+    make text := pick("text", "fg", "#F2F5F8")
+    make muted := pick("muted", "textMuted", "secondary", "#A6B3C1")
+    make line := pick("border", "#344354")
+    make accent := pick("accent", "blue", accent)
+    make accent_secondary := pick("accent_secondary", accent_secondary)
+    make pad_y := pick((density == "comfortable"), 8, 5)
+    make row_height := pick((density == "comfortable"), 34, 28)
+    # py-try
+    make _ := root["configure"](canvas)
+    make _ := root["option_add"]("*tearOff", false)
+    each _item in {"*Text.background": surface, "*Text.foreground": text, "*Text.insertBackground": accent, "*Text.selectBackground": accent, "*Text.selectForeground": text, "*Text.highlightBackground": line, "*Text.highlightColor": accent, "*Listbox.background": surface, "*Listbox.foreground": text, "*Listbox.selectBackground": floating, "*Listbox.selectForeground": text, "*Menu.background": surface, "*Menu.foreground": text, "*Menu.activeBackground": floating, "*Menu.activeForeground": text}["items"]() {
+        make _ := root["option_add"](option, value)
+    }
+    # py-except tk.TclError
+    # pass
+    make _ := theme["configure"](".", canvas, text, ["Segoe UI", 10], 0)
+    make _ := theme["configure"]("TFrame", canvas)
+    make _ := theme["configure"]("Page.TFrame", canvas)
+    make _ := theme["configure"]("Pane.TFrame", surface, "solid", 1)
+    make _ := theme["configure"]("Panel.TFrame", surface, "solid", 1)
+    make _ := theme["configure"]("Raised.TFrame", raised, "solid", 1)
+    make _ := theme["configure"]("Floating.TFrame", floating, "ridge", 1)
+    make _ := theme["configure"]("Studio.Pane.TFrame", surface, "solid", 1)
+    make _ := theme["configure"]("Sovereign.Surface.TFrame", surface, "solid", 1)
+    make _ := theme["configure"]("Sovereign.Raised.TFrame", raised, "solid", 1)
+    make _ := theme["configure"]("Sovereign.Floating.TFrame", floating, "ridge", 1)
+    make _ := theme["configure"]("TLabel", canvas, text)
+    make _ := theme["configure"]("Panel.TLabel", surface, text)
+    make _ := theme["configure"]("Muted.TLabel", canvas, muted)
+    make _ := theme["configure"]("Subtle.Panel.TLabel", surface, muted)
+    make _ := theme["configure"]("Sovereign.Eyebrow.TLabel", surface, accent_secondary, ["Segoe UI", 8, "bold"])
+    make _ := theme["configure"]("Sovereign.Title.TLabel", canvas, text, ["Segoe UI Variable", 21, "bold"])
+    make _ := theme["configure"]("Sovereign.Metric.TLabel", surface, accent, ["Cascadia Mono", 20, "bold"])
+    make _ := theme["configure"]("Sovereign.Status.TLabel", raised, accent_secondary, ["Cascadia Mono", 9, "bold"])
+    make _ := theme["configure"]("TButton", raised, text, line, raised, canvas, 1, "flat", 2, accent, [14, pad_y])
+    make _ := theme["map"]("TButton", [["disabled", surface], ["pressed", floating], ["active", floating]], [["disabled", muted], ["pressed", text], ["active", text]])
+    make _ := theme["configure"]("Accent.TButton", accent, pick("accent_ink", "on_blue", "#10151B"), accent, accent, accent, ["Segoe UI Semibold", 10], [16, pad_y])
+    make _ := theme["map"]("Accent.TButton", [["disabled", raised], ["pressed", accent_secondary], ["active", accent_secondary]], [["disabled", muted]])
+    make _ := theme["configure"]("Sovereign.Primary.TButton", accent, pick("accent_ink", "on_blue", "#10151B"), accent, [16, pad_y], ["Segoe UI Semibold", 10])
+    make _ := theme["configure"]("Sovereign.Quiet.TButton", raised, text, line, [13, pad_y])
+    make _ := theme["configure"]("Sovereign.Danger.TButton", "#49292E", "#FFDCDD", "#8B4A53", [13, pad_y])
+    make _ := theme["map"]("Sovereign.Quiet.TButton", [["active", floating], ["pressed", surface]])
+    make _ := theme["map"]("Sovereign.Danger.TButton", [["active", "#62353B"], ["pressed", "#351D22"]])
+    make _ := theme["configure"]("TEntry", surface, text, accent, line, accent, line, [10, 8])
+    make _ := theme["map"]("TEntry", [["focus", accent]], [["disabled", raised]])
+    make _ := theme["configure"]("TCombobox", surface, text, raised, accent, line, [9, 7])
+    make _ := theme["map"]("TCombobox", [["readonly", surface], ["disabled", raised]], [["readonly", text], ["disabled", muted]], [["focus", accent]])
+    make _ := theme["configure"]("Treeview", surface, surface, text, line, row_height)
+    make _ := theme["configure"]("Treeview.Heading", raised, muted, "flat", [10, pad_y], ["Segoe UI Semibold", 9])
+    make _ := theme["map"]("Treeview", [["selected", floating]], [["selected", text]])
+    make _ := theme["configure"]("TNotebook", canvas, 0, [3, 4, 3, 0])
+    make _ := theme["configure"]("TNotebook.Tab", raised, muted, [15, pad_y], 0)
+    make _ := theme["map"]("TNotebook.Tab", [["selected", surface], ["active", floating]], [["selected", accent], ["active", text]])
+    make _ := theme["configure"]("Horizontal.TProgressbar", accent, raised, line, 8)
+    make _ := theme["configure"]("Vertical.TProgressbar", accent, raised, line, 8)
+    make _ := theme["configure"]("TScrollbar", raised, canvas, canvas, muted)
+    make _ := theme["map"]("TScrollbar", [["active", floating]])
+    make _ := theme["configure"]("Horizontal.TScale", surface, raised, 16)
+    make _ := theme["configure"]("Vertical.TScale", surface, raised, 16)
+    make _ := theme["configure"]("TSeparator", line)
+    yield theme
+}
+
+make __all__ := ["apply_sovereign_ttk"]

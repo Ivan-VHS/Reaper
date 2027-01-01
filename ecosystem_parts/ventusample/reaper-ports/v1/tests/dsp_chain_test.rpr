@@ -1,0 +1,22 @@
+import "../sample_pipeline.rpr" as pipeline
+import "../dsp_chain.rpr" as dsp
+
+assert(dsp["dsp_block_shape_valid"](1024, 2, 48000), "valid stereo DSP block rejected")
+assert(not dsp["dsp_block_shape_valid"](0, 2, 48000), "empty DSP block accepted")
+assert(not dsp["dsp_block_shape_valid"](1024, 3, 48000), "unsupported channel count accepted")
+assert(not dsp["dsp_block_shape_valid"](1024, 2, 12345), "unsupported sample rate accepted")
+assert(dsp["iron_core_settings_valid"](1250, 4, 25, 8), "valid oversampled saturation settings rejected")
+assert(dsp["iron_core_settings_valid"](1250, 8, 25, 8), "valid 8x oversampling settings rejected")
+assert(not dsp["iron_core_settings_valid"](1250, 3, 25, 8), "unsupported oversampling factor accepted")
+assert(not dsp["iron_core_settings_valid"](9000, 4, 25, 8), "unbounded drive accepted")
+assert(dsp["spectral_settings_valid"](8, 7, 10, 150, 1800), "valid eight-band compressor settings rejected")
+assert(not dsp["spectral_settings_valid"](8, 6, 10, 150, 1800), "crossover count mismatch accepted")
+assert(not dsp["spectral_settings_valid"](8, 7, 0, 150, 1800), "invalid attack time accepted")
+assert(dsp["offline_dsp_graph_allowed"](true, true, "offline", 2, 8, true), "valid offline graph rejected")
+assert(not dsp["offline_dsp_graph_allowed"](true, true, "realtime", 2, 8, true), "real-time mode must remain outside this product contract")
+assert(not dsp["offline_dsp_graph_allowed"](true, false, "offline", 2, 8, true), "non-local output must be rejected")
+assert(not dsp["offline_dsp_graph_allowed"](true, true, "offline", 9, 8, true), "stage limit must be enforced")
+assert(dsp["dsp_export_allowed"](true, true, true, true), "complete export evidence rejected")
+assert(not dsp["dsp_export_allowed"](true, false, true, true), "unsafe peak must block export")
+assert(pipeline["export_allowed"](true, true, true, true), "existing export contract must stay compatible")
+emit "VENTU_DSP_CHAIN_V1:PASS"

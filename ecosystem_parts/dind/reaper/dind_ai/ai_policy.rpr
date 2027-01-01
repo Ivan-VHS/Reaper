@@ -1,0 +1,181 @@
+# DIND AI policy and canonical request contracts.
+# Pure Reaper logic: no network, credentials, filesystem or model execution here.
+
+export make DIND_AI_REQUEST_SCHEMA := "dind.ai.request.v1"
+export make DIND_AI_PROVIDER_SCHEMA := "dind.ai.provider.v1"
+export make DIND_AI_JOB_SCHEMA := "dind.ai.job.v1"
+export make DIND_AI_ARTIFACT_SCHEMA := "dind.ai.artifact.v1"
+export make DIND_AI_MAX_PROMPT_CHARS := 12000
+export make DIND_AI_MAX_NEGATIVE_CHARS := 4000
+export make DIND_AI_MAX_REFERENCES := 32
+export make DIND_AI_MAX_SIDE := 8192
+export make DIND_AI_MAX_FRAMES := 240000
+export make DIND_AI_MAX_FPS := 120
+export make DIND_AI_MAX_STEPS := 200
+export make DIND_AI_MAX_ATTEMPTS := 3
+
+export craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value == value and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+craft _dind_ai_text(value, maximum, allow_empty) {
+    when kind(value) != "text" or size(value) > maximum { yield false }
+    when not allow_empty and size(trim(value)) == 0 { yield false }
+    yield true
+}
+
+export craft task_modality(task) {
+    when contains(["story", "script", "character_bible", "shot_breakdown", "storyboard", "prompt_refine", "scene_description"], task) {
+        yield "text"
+    }
+    when contains(["text_to_image", "image_to_image", "inpaint", "outpaint", "image_upscale", "character_sheet", "storyboard_frame", "keyframe_generation"], task) {
+        yield "image"
+    }
+    when contains(["text_to_video", "image_to_video", "video_to_video", "frame_interpolation", "video_upscale", "shot_extend", "lip_sync", "storyboard_to_animatic"], task) {
+        yield "video"
+    }
+    when contains(["voice_generation", "foley_generation", "music_generation", "audio_to_audio", "speech_translation"], task) {
+        yield "audio"
+    }
+    when contains(["script_to_film", "prompt_to_film", "film_package"], task) {
+        yield "multimodal"
+    }
+    yield ""
+}
+
+export craft validate_request(request) {
+    when kind(request) != "list" or size(request) != 22 {
+        yield ["ERR", "DIND-AI-REQ-0001", "Request must contain 22 canonical fields."]
+    }
+    when request[0] != DIND_AI_REQUEST_SCHEMA {
+        yield ["ERR", "DIND-AI-REQ-0002", "Unsupported request schema."]
+    }
+    when not _dind_ai_text(request[1], 128, false) or not _dind_ai_text(request[7], 128, false) {
+        yield ["ERR", "DIND-AI-REQ-0003", "Request and project identifiers are required."]
+    }
+    when task_modality(request[2]) == "" or request[3] != task_modality(request[2]) {
+        yield ["ERR", "DIND-AI-REQ-0004", "Task and modality do not match the DIND capability catalogue."]
+    }
+    when not _dind_ai_text(request[4], DIND_AI_MAX_PROMPT_CHARS, false) or not _dind_ai_text(request[5], DIND_AI_MAX_NEGATIVE_CHARS, true) {
+        yield ["ERR", "DIND-AI-REQ-0005", "Prompt text is empty or exceeds its bounded length."]
+    }
+    when kind(request[6]) != "list" or size(request[6]) > DIND_AI_MAX_REFERENCES {
+        yield ["ERR", "DIND-AI-REQ-0006", "Reference asset list exceeds the allowed shape."]
+    }
+    when size(unique(request[6])) != size(request[6]) {
+        yield ["ERR", "DIND-AI-REQ-0007", "Reference asset identifiers must be unique."]
+    }
+    each reference_id in request[6] {
+        when not _dind_ai_text(reference_id, 128, false) {
+            yield ["ERR", "DIND-AI-REQ-0008", "Reference asset identifier is invalid."]
+        }
+    }
+    when not _dind_ai_text(request[8], 128, true) or not _dind_ai_text(request[9], 128, true) {
+        yield ["ERR", "DIND-AI-REQ-0009", "Sequence or shot identifier is invalid."]
+    }
+    when not _dind_ai_text(request[17], 32, false) or not _dind_ai_text(request[18], 128, true) {
+        yield ["ERR", "DIND-AI-REQ-0010", "Output format or continuity key is invalid."]
+    }
+    when not contains(["none", "generate", "preserve", "replace"], request[19]) {
+        yield ["ERR", "DIND-AI-REQ-0011", "Audio policy must be none, generate, preserve or replace."]
+    }
+    when not valid_integer(request[20], 0, 9) or not valid_integer(request[21], 1, 3600) {
+        yield ["ERR", "DIND-AI-REQ-0012", "Priority or time budget is outside the supported range."]
+    }
+    when not valid_integer(request[10], 0, DIND_AI_MAX_SIDE) or not valid_integer(request[11], 0, DIND_AI_MAX_SIDE) {
+        yield ["ERR", "DIND-AI-REQ-0013", "Image dimensions must be zero or within 1..8192."]
+    }
+    when not valid_integer(request[12], 0, DIND_AI_MAX_FPS) or not valid_integer(request[13], 0, DIND_AI_MAX_FRAMES) {
+        yield ["ERR", "DIND-AI-REQ-0014", "Frame rate or frame count is outside the supported range."]
+    }
+    when request[14] != -1 and not valid_integer(request[14], 0, 2147483646) {
+        yield ["ERR", "DIND-AI-REQ-0015", "Seed must be -1 or a bounded nonnegative integer."]
+    }
+    when kind(request[15]) != "number" or request[15] != request[15] or request[15] < 0 or request[15] > 30 {
+        yield ["ERR", "DIND-AI-REQ-0016", "Guidance must be a finite value in 0..30."]
+    }
+    when not valid_integer(request[16], 1, DIND_AI_MAX_STEPS) {
+        yield ["ERR", "DIND-AI-REQ-0017", "Inference steps must be in 1..200."]
+    }
+    when request[3] == "text" {
+        when request[10] != 0 or request[11] != 0 or request[12] != 0 or request[13] != 0 or request[19] != "none" {
+            yield ["ERR", "DIND-AI-REQ-0018", "Text-only requests cannot declare frame dimensions or audio output."]
+        }
+        when not contains(["JSON", "TXT", "MD"], request[17]) {
+            yield ["ERR", "DIND-AI-REQ-0019", "Text output format is not supported."]
+        }
+    }
+    when request[3] == "image" {
+        when request[10] < 16 or request[11] < 16 or request[12] != 0 or request[13] != 1 or request[19] != "none" {
+            yield ["ERR", "DIND-AI-REQ-0020", "Image requests require dimensions, one frame and no audio."]
+        }
+        when not contains(["PNG", "EXR", "JPEG", "WEBP"], request[17]) {
+            yield ["ERR", "DIND-AI-REQ-0021", "Image output format is not supported."]
+        }
+    }
+    when request[3] == "video" or request[3] == "multimodal" {
+        when request[10] < 16 or request[11] < 16 or request[12] < 1 or request[13] < 2 {
+            yield ["ERR", "DIND-AI-REQ-0022", "Video requests require dimensions, a frame rate and at least two frames."]
+        }
+        when not contains(["MP4", "MOV", "WEBM", "PNG_SEQUENCE", "EXR_SEQUENCE"], request[17]) {
+            yield ["ERR", "DIND-AI-REQ-0023", "Video output format is not supported."]
+        }
+        when request[2] == "storyboard_to_animatic" and request[19] != "none" {
+            yield ["ERR", "DIND-AI-REQ-0024", "Storyboard animatics start without generated audio."]
+        }
+    }
+    when request[3] == "audio" {
+        when request[10] != 0 or request[11] != 0 or request[12] != 0 or request[13] != 0 {
+            yield ["ERR", "DIND-AI-REQ-0025", "Audio requests do not use image dimensions or video frames."]
+        }
+        when not contains(["WAV", "FLAC", "AAC", "MP3"], request[17]) {
+            yield ["ERR", "DIND-AI-REQ-0026", "Audio output format is not supported."]
+        }
+    }
+    when contains(["text_to_video", "image_to_video", "video_to_video", "frame_interpolation", "video_upscale", "shot_extend", "lip_sync", "storyboard_to_animatic", "script_to_film", "prompt_to_film", "film_package"], request[2]) {
+        when not _dind_ai_text(request[8], 128, false) or not _dind_ai_text(request[9], 128, false) {
+            yield ["ERR", "DIND-AI-REQ-0027", "Video and film tasks require sequence and shot identifiers."]
+        }
+    }
+    yield ["OK", request]
+}
+
+export craft build_request(request_id, task, prompt, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds) {
+    make request := [DIND_AI_REQUEST_SCHEMA, request_id, task, task_modality(task), prompt, negative_prompt, reference_ids, project_id, sequence_id, shot_id, width, height, fps, frame_count, seed, guidance, steps, output_format, continuity_key, audio_policy, priority, budget_seconds]
+    yield validate_request(request)
+}
+
+export craft task_catalog() {
+    yield [
+        ["story", "text", "story development and logline expansion"],
+        ["script", "text", "screenplay and dialogue draft"],
+        ["character_bible", "text", "character identity and design bible"],
+        ["shot_breakdown", "text", "scene and shot breakdown"],
+        ["storyboard", "text", "storyboard panel descriptions"],
+        ["prompt_refine", "text", "prompt restructuring"],
+        ["text_to_image", "image", "text-conditioned still image"],
+        ["image_to_image", "image", "reference-conditioned image"],
+        ["inpaint", "image", "masked image regeneration"],
+        ["outpaint", "image", "canvas extension"],
+        ["image_upscale", "image", "image enhancement"],
+        ["character_sheet", "image", "character turnaround and expression sheet"],
+        ["storyboard_frame", "image", "storyboard keyframe render"],
+        ["keyframe_generation", "image", "shot keyframe render"],
+        ["text_to_video", "video", "text-conditioned video"],
+        ["image_to_video", "video", "image-conditioned video"],
+        ["video_to_video", "video", "video transformation"],
+        ["frame_interpolation", "video", "temporal frame interpolation"],
+        ["video_upscale", "video", "video enhancement"],
+        ["shot_extend", "video", "shot continuation"],
+        ["lip_sync", "video", "lip synchronization"],
+        ["storyboard_to_animatic", "video", "storyboard animatic"],
+        ["voice_generation", "audio", "voice generation"],
+        ["foley_generation", "audio", "foley generation"],
+        ["music_generation", "audio", "score and music generation"],
+        ["audio_to_audio", "audio", "audio transformation"],
+        ["speech_translation", "audio", "speech translation"],
+        ["script_to_film", "multimodal", "script-to-film workflow plan"],
+        ["prompt_to_film", "multimodal", "prompt-to-film workflow plan"],
+        ["film_package", "multimodal", "multi-shot film package workflow"]
+    ]
+}

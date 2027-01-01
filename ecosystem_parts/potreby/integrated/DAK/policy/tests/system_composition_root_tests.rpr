@@ -1,0 +1,34 @@
+import "DAK/system/composition_root.rpr" as root
+
+make plan := root["composition_plan"]()
+assert(root["composition_plan_valid"](plan), "system layers must compose in dependency order")
+assert(root["owned_contracts_valid"](), "owned kernel/service/application contracts must pass")
+assert(root["phase_rank"]("platform") < root["phase_rank"]("kernel"), "platform precedes kernel")
+assert(root["phase_rank"]("kernel") < root["phase_rank"]("services"), "kernel precedes services")
+assert(root["phase_rank"]("services") < root["phase_rank"]("applications"), "services precede applications")
+assert(root["phase_rank"]("applications") < root["phase_rank"]("session"), "applications precede the Mora session")
+assert(root["composition_status"]() == "validated-plan-native-provider-evidence-required", "plan validation must not overclaim native readiness")
+
+make duplicate := [
+    ["platform.boot", "platform", []],
+    ["kernel.admission", "kernel", ["platform.boot"]],
+    ["services.supervisor", "services", ["kernel.admission"]],
+    ["services.dispatch", "services", ["services.supervisor"]],
+    ["applications.registry", "applications", ["services.dispatch"]],
+    ["applications.registry", "applications", ["applications.registry"]],
+    ["session.mora", "session", ["applications.registry"]]
+]
+assert(not root["composition_plan_valid"](duplicate), "duplicate composition owners must be rejected")
+
+make forward_dependency := [
+    ["platform.boot", "platform", []],
+    ["kernel.admission", "kernel", ["platform.boot"]],
+    ["services.supervisor", "services", ["applications.workflows"]],
+    ["services.dispatch", "services", ["services.supervisor"]],
+    ["applications.registry", "applications", ["services.dispatch"]],
+    ["applications.workflows", "applications", ["applications.registry"]],
+    ["session.mora", "session", ["applications.registry", "applications.workflows"]]
+]
+assert(not root["composition_plan_valid"](forward_dependency), "forward dependencies must be rejected")
+
+emit "DAK_SYSTEM_COMPOSITION_ROOT_V1:PASS"

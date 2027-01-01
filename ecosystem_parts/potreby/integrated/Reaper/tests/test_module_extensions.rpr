@@ -1,0 +1,94 @@
+# Converted from Python: integrated/Reaper/tests/test_module_extensions.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.module_extensions import ExtensionError, analyze_module, build_bundle, compose_extension, execute_bundle, parse_extension_filename
+# class ExtensionNameTests(unittest.TestCase)
+craft ExtensionNameTests__test_two_and_four_character_suffixes(self) {
+    make parsed := parse_extension_filename("src/code.neka.rpr")
+    make _ := self["assertTrue"](parsed["is_rpr"])
+    make _ := self["assertEqual"](parsed["base_name"], "code")
+    make _ := self["assertEqual"](parsed["parts"], ["ne", "ka"])
+    make _ := self["assertEqual"](parsed["composite"], "neka")
+    make _ := self["assertTrue"](parsed["has_neuro"])
+    make _ := self["assertTrue"](parsed["has_cascade"])
+    make _ := self["assertEqual"](parse_extension_filename("input.ne.rpr")["parts"], ["ne"])
+    make _ := self["assertEqual"](parse_extension_filename("ordinary.rpr")["parts"], [])
+    make _ := self["assertEqual"](parse_extension_filename("custom.zz.rpr")["base_name"], "custom.zz")
+    make _ := self["assertEqual"](compose_extension("NE", ".ka"), "neka")
+    # py-with: self.assertRaises(ExtensionError)
+    make _ := compose_extension("xx", "ka")
+}
+
+# class NeuroBundleTests(unittest.TestCase)
+craft NeuroBundleTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    make _ := (self["root"] / "input_gate.ne.rpr")["write_text"]("# @neuro function=input_gate stage=1 input=Number output=Number\nexport craft input_gate(value) { yield value * 2 }\n", "utf-8")
+    make _ := (self["root"] / "stabilizer.ne.rpr")["write_text"]("# @neuro function=stabilizer stage=2 input=Number output=Number\nexport craft stabilizer(value) { yield value + 1 }\n", "utf-8")
+    make _ := (self["root"] / "cascade_links.ka.rpr")["write_text"]("# @link input_gate -> stabilizer\n", "utf-8")
+}
+
+craft NeuroBundleTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft NeuroBundleTests__test_analyzer_uses_ast_and_directive_metadata(self) {
+    make report := analyze_module((self["root"] / "input_gate.ne.rpr"))
+    make _ := self["assertGreaterEqual"](report["neuro_score"], 0.6)
+    make _ := self["assertTrue"](report["is_neuro_dominant"])
+    make _ := self["assertEqual"](report["neuro_declarations"][0]["function"], "input_gate")
+}
+
+craft NeuroBundleTests__test_neka_build_is_valid_reaper_module_and_executes(self) {
+    make target := (self["root"] / "code.neka.rpr")
+    make artifact := build_bundle(target)
+    make _ := self["assertTrue"](target["exists"]())
+    make _ := self["assertEqual"](artifact["entry_function"], "code_neka")
+    make _ := self["assertEqual"]("[item.name for item in artifact.stages]", ["input_gate", "stabilizer"])
+    make _ := self["assertIn"]("import \"input_gate.ne.rpr\" as", artifact["generated_source"])
+    make _ := self["assertEqual"](execute_bundle(target, 3), 7)
+}
+
+craft NeuroBundleTests__test_neka_rejects_cycle(self) {
+    make _ := (self["root"] / "cascade_links.ka.rpr")["write_text"]("# @link input_gate -> stabilizer\n# @link stabilizer -> input_gate\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ExtensionError, 'cycle')
+    make _ := build_bundle((self["root"] / "cyclic.neka.rpr"), false)
+}
+
+craft NeuroBundleTests__test_neka_rejects_disconnected_link_graph(self) {
+    make _ := (self["root"] / "third.ne.rpr")["write_text"]("# @neuro function=third stage=3 input=Number output=Number\nexport craft third(value) { yield value - 1 }\n", "utf-8")
+    make _ := (self["root"] / "cascade_links.ka.rpr")["write_text"]("# @link input_gate -> stabilizer\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ExtensionError, 'one connected cascade')
+    make _ := build_bundle((self["root"] / "disconnected.neka.rpr"), false)
+}
+
+craft NeuroBundleTests__test_neka_rejects_adjacent_contract_mismatch(self) {
+    make _ := (self["root"] / "stabilizer.ne.rpr")["write_text"]("# @neuro function=stabilizer stage=2 input=Text output=Text\nexport craft stabilizer(value) { yield value }\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ExtensionError, 'contract mismatch')
+    make _ := build_bundle((self["root"] / "mismatch.neka.rpr"), false)
+}
+
+craft NeuroBundleTests__test_necp_parallel_sum(self) {
+    make target := (self["root"] / "joined.necp.rpr")
+    make artifact := build_bundle(target, true)
+    make _ := self["assertEqual"](artifact["mode"], "parallel-compose")
+    make _ := self["assertEqual"](execute_bundle(target, 3), 10)
+}
+
+craft NeuroBundleTests__test_low_density_tag_is_reported(self) {
+    make path := (self["root"] / "plain.ne.rpr")
+    make _ := path["write_text"]("export craft pass(value) { yield value }\n", "utf-8")
+    make report := analyze_module(path)
+    make _ := self["assertFalse"](report["is_neuro_dominant"])
+    make _ := self["assertTrue"](report["diagnostics"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

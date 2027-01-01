@@ -1,0 +1,252 @@
+# Converted from Python: integrated/Reaper/tools/validate_ecosystem_contract_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate the pinned cross-project contract matrix without third-party packages.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MATRIX_PATH := ((ROOT / "federation") / "ecosystem-contract-matrix.v1.json")
+make HEX_SHA := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+make REPO_PATH := re["compile"]("^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)*$")
+# class ContractError(ValueError)
+# pass
+craft _require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ContractError(message)
+    }
+}
+
+craft load_matrix(path) {
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ContractError(f'cannot load matrix: {exc}') from exc
+    make _ := _require(isinstance(data, dict), "matrix root must be an object")
+    yield data
+}
+
+craft validate_matrix(data) {
+    make errors := []
+    # py-try
+    make _ := _require((data["get"]("schema") == "ivhs.ecosystem-contract-matrix.v1"), "unsupported matrix schema")
+    make _ := _require((data["get"]("version") == "1.0.0"), "unsupported matrix version")
+    make _ := _require((data["get"]("coordinator", {})["get"]("project_id") == "reaper"), "Reaper must remain the coordinator")
+    make _ := _require((data["get"]("coordinator", {})["get"]("repository") == "Ivan-VHS/Reaper"), "coordinator repository mismatch")
+    make repositories := data["get"]("repositories")
+    make _ := _require((isinstance(repositories, list) and (len(repositories) >= 11)), "expected all 11 ecosystem repositories")
+    make by_id := {}
+    make names := set()
+    each item in repositories {
+        make _ := _require(isinstance(item, dict), "repository entries must be objects")
+        make repo_id := item["get"]("id")
+        make name := item["get"]("repository")
+        make _ := _require((isinstance(repo_id, str) and (not (repo_id in by_id))), "duplicate or invalid project id: " ++ text(repo_id))
+        make _ := _require((isinstance(name, str) and (not (name in names))), "duplicate or invalid repository name: " ++ text(name))
+        # py-assign: by_id[repo_id] = item
+        vary _tmp_assign := item
+        make _ := names["add"](name)
+        make revision := item["get"]("source_revision", "")
+        make object_format := item["get"]("object_format")
+        make _ := _require(bool(HEX_SHA["fullmatch"](revision)), text(repo_id) ++ ": invalid immutable source revision")
+        make expected_len := pick((object_format == "sha1"), 40, pick((object_format == "sha256"), 64, 0))
+        make _ := _require((len(revision) == expected_len), text(repo_id) ++ ": Git object format does not match pin length")
+        make _ := _require((item["get"]("default_branch") == "main"), text(repo_id) ++ ": unexpected default branch")
+        make _ := _require((item["get"]("security_coverage") in ["independent", "partial", "gap"]), text(repo_id) ++ ": invalid security coverage state")
+        if (item["get"]("security_coverage") == "gap") {
+            make _ := _require(bool(item["get"]("security_gap")), text(repo_id) ++ ": security gap must be explicit")
+        }
+        each field in ["contract_artifacts", "independent_gates"] {
+            make paths := item["get"](field, [])
+            make _ := _require(isinstance(paths, list), text(repo_id) ++ ": " ++ text(field) ++ " must be an array")
+            each value in paths {
+                make _ := _require((isinstance(value, str) and REPO_PATH["fullmatch"](value)), text(repo_id) ++ ": unsafe path in " ++ text(field) ++ ": " ++ text(value))
+            }
+        }
+        each gate in item["get"]("independent_gates", []) {
+            make _ := _require(gate["startswith"](".github/workflows/"), text(repo_id) ++ ": gate is not a workflow path: " ++ text(gate))
+        }
+    }
+    make required_ids := ["reaper", "pytyliki", "oplague", "ventusample", "dak", "kaskad", "ynifed", "memento", "sam", "kungen", "ponble"]
+    make _ := _require((set(by_id) == required_ids), "repository inventory differs from the approved ecosystem set")
+    make interfaces := data["get"]("interfaces", [])
+    make _ := _require((isinstance(interfaces, list) and (len(interfaces) >= 5)), "explicit cross-project interfaces are required")
+    make interface_ids := set()
+    make allowed_interface_status := ["implemented_interop", "partial_host_stub", "adapter_required", "specified_only", "evidence_only"]
+    each interface in interfaces {
+        make iid := interface["get"]("id")
+        make _ := _require((isinstance(iid, str) and (not (iid in interface_ids))), "duplicate interface id: " ++ text(iid))
+        make _ := interface_ids["add"](iid)
+        make _ := _require((interface["get"]("producer") in by_id), text(iid) ++ ": unknown producer")
+        make _ := _require((interface["get"]("consumer") in by_id), text(iid) ++ ": unknown consumer")
+        make _ := _require((interface["get"]("producer") != interface["get"]("consumer")), text(iid) ++ ": producer and consumer must differ")
+        make _ := _require((interface["get"]("status") in allowed_interface_status), text(iid) ++ ": invalid interface status")
+        make _ := _require((bool(interface["get"]("version")) and bool(interface["get"]("contract"))), text(iid) ++ ": contract identity/version is required")
+        make artifacts := interface["get"]("artifacts", [])
+        make _ := _require((isinstance(artifacts, list) and artifacts), text(iid) ++ ": interface artifacts are required")
+        each artifact in artifacts {
+            make _ := _require((artifact["get"]("repository") in by_id), text(iid) ++ ": artifact references unknown repository")
+            make _ := _require((REPO_PATH["fullmatch"](artifact["get"]("path", "")) != nothing), text(iid) ++ ": unsafe artifact path")
+        }
+    }
+    make profiles := data["get"]("abi_profiles", [])
+    make profile_ids := set()
+    each profile in profiles {
+        make pid := profile["get"]("id")
+        make _ := _require((isinstance(pid, str) and (not (pid in profile_ids))), "duplicate ABI profile: " ++ text(pid))
+        make _ := profile_ids["add"](pid)
+        make _ := _require((profile["get"]("owner") in by_id), text(pid) ++ ": unknown ABI owner")
+        make _ := _require((REPO_PATH["fullmatch"](profile["get"]("contract_path", "")) != nothing), text(pid) ++ ": unsafe contract path")
+    }
+    make compatibility := data["get"]("compatibility_rules", [])
+    each rule in compatibility {
+        make _ := _require(((rule["get"]("left") in profile_ids) and (rule["get"]("right") in profile_ids)), "compatibility rule references an unknown ABI")
+        if (rule["get"]("direct_binary_compatibility") == false) {
+            make _ := _require((rule["get"]("adapter_required") == true), "non-compatible ABIs must require an adapter")
+            make _ := _require(bool(rule["get"]("reason")), "non-compatible ABIs need a reason")
+        }
+    }
+    each rule in data["get"]("compatibility_rules", []) {
+        if (rule["get"]("direct_binary_compatibility") == false) {
+            make _ := _require((rule["get"]("adapter_required") == true), "non-compatible ABIs must require an adapter")
+        }
+    }
+    make capacity := data["get"]("capacity_audit", {})
+    make _ := _require(isinstance(capacity["get"]("hardware_and_abi_facts"), list), "hardware facts must be an array")
+    make _ := _require(isinstance(capacity["get"]("implementation_limits_on_pinned_main"), list), "implementation limits must be an array")
+    each fact in capacity["hardware_and_abi_facts"] {
+        make _ := _require((bool(fact["get"]("id")) and (("value" in fact) or ("minimum" in fact))), "hardware fact must identify a measured architectural value")
+    }
+    each limit in capacity["implementation_limits_on_pinned_main"] {
+        make _ := _require((limit["get"]("is_isa_limit") == false), text(limit["get"]("id")) ++ ": implementation cap must not masquerade as ISA limit")
+        make _ := _require(bool(limit["get"]("expansion_gate")), text(limit["get"]("id")) ++ ": implementation cap needs an expansion gate")
+    }
+    make pending := capacity["get"]("pending_expansion", {})
+    make _ := _require((pending["get"]("repository") == "pytyliki"), "capacity expansion owner must be Pytyliki")
+    make _ := _require((pending["get"]("status") == "proposed_not_yet_merged"), "unmerged capacity changes must not be marked complete")
+    make repro := data["get"]("reproducibility_profiles", [])
+    make _ := _require((isinstance(repro, list) and repro), "reproducibility profiles are required")
+    each item in repro {
+        make _ := _require((item["get"]("repository") in by_id), "reproducibility profile references unknown repository")
+        make _ := _require((REPO_PATH["fullmatch"](item["get"]("fixture", "")) != nothing), "unsafe reproducibility fixture path")
+    }
+    # py-except ContractError
+    make _ := errors["append"](str(exc))
+    yield errors
+}
+
+craft _read_peer_roots(path) {
+    make roots := {}
+    if (path == nothing) {
+        yield roots
+    }
+    each line in path["read_text"]("utf-8")["splitlines"]() {
+        if (not line["strip"]()) {
+            continue
+        }
+        # py-assign: project_id, value = line.split('\t', 1)
+        vary _tmp_assign := line["split"]("\t", 1)
+        make project_id := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        # py-assign: roots[project_id] = Path(value)
+        change _tmp_assign := Path(value)
+    }
+    yield roots
+}
+
+craft validate_workspace(data, self_root, peer_roots, verify_revisions) {
+    make errors := []
+    each project in data["repositories"] {
+        vary project_id := project["id"]
+        vary root := pick((project_id == "reaper"), self_root, peer_roots["get"](project_id))
+        if (root == nothing) {
+            make _ := errors["append"](text(project_id) ++ ": peer checkout is missing")
+            continue
+        }
+        if (not root["is_dir"]()) {
+            make _ := errors["append"](text(project_id) ++ ": checkout directory does not exist: " ++ text(root))
+            continue
+        }
+        if verify_revisions {
+            # py-try
+            make result := subprocess["run"](["git", "-C", str(root), "rev-parse", "HEAD"], true, true, true)
+            # py-except (OSError, subprocess.CalledProcessError)
+            make _ := errors["append"](text(project_id) ++ ": cannot read Git revision: " ++ text(exc))
+        }
+        each rel in (project["contract_artifacts"] + project["independent_gates"]) {
+            vary target := (root / rel)
+            if (not target["is_file"]()) {
+                make _ := errors["append"](text(project_id) ++ ": required contract artifact is missing: " ++ text(rel))
+            }
+        }
+    }
+    each interface in data["get"]("interfaces", []) {
+        each artifact in interface["get"]("artifacts", []) {
+            vary project_id := artifact["repository"]
+            vary root := pick((project_id == "reaper"), self_root, peer_roots["get"](project_id))
+            if (root == nothing) {
+                continue
+            }
+            vary target := (root / artifact["path"])
+            if (not target["is_file"]()) {
+                make _ := errors["append"](text(interface["id"]) ++ ": missing " ++ text(project_id) ++ " artifact: " ++ text(artifact["path"]))
+            }
+        }
+    }
+    each profile in data["get"]("abi_profiles", []) {
+        vary project_id := profile["owner"]
+        vary root := pick((project_id == "reaper"), self_root, peer_roots["get"](project_id))
+        if ((root != nothing) and (not (root / profile["contract_path"])["is_file"]())) {
+            make _ := errors["append"](text(profile["id"]) ++ ": ABI contract file is missing: " ++ text(profile["contract_path"]))
+        }
+    }
+    yield errors
+}
+
+craft print_checkouts(data) {
+    each project in data["repositories"] {
+        if (project["id"] == "reaper") {
+            continue
+        }
+        emit "\t"["join"]([project["id"], project["repository"], project["default_branch"], project["source_revision"]])
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--matrix", Path, MATRIX_PATH)
+    make _ := parser["add_argument"]("--self-root", Path, ROOT)
+    make _ := parser["add_argument"]("--peer-roots-file", Path)
+    make _ := parser["add_argument"]("--verify-revisions", "store_true")
+    make _ := parser["add_argument"]("--print-checkouts", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    make data := load_matrix(args["matrix"])
+    make errors := validate_matrix(data)
+    if errors {
+        # py-stmt: raise ContractError('; '.join(errors))
+    }
+    if args["print_checkouts"] {
+        make _ := print_checkouts(data)
+        yield 0
+    }
+    make peer_roots := _read_peer_roots(args["peer_roots_file"])
+    make workspace_errors := validate_workspace(data, args["self_root"], peer_roots, args["verify_revisions"])
+    if workspace_errors {
+        # py-stmt: raise ContractError('; '.join(workspace_errors))
+    }
+    # py-except (ContractError, OSError, ValueError)
+    emit "ECOSYSTEM_CONTRACT_MATRIX:FAIL: " ++ text(exc)
+    yield 1
+    emit "ECOSYSTEM_CONTRACT_MATRIX:PASS repositories=" ++ text(len(data["repositories"])) ++ " abi_profiles=" ++ text(len(data["abi_profiles"])) ++ " interfaces=" ++ text(len(data["interfaces"])) ++ " peer_snapshots=" ++ text((len(data["repositories"]) - 1))
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

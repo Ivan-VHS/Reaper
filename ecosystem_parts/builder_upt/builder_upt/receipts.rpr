@@ -1,0 +1,231 @@
+# Converted from Python: builder_upt/receipts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: import uuid
+# py-import: from datetime import datetime
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import BuildError
+# py-import: from .executor import MAX_BUILD_RECEIPT_BYTES, hash_regular_file
+# py-import: from .safety import validate_relative_artifact
+make _RECEIPT_SCHEMA := "builder-upt.build-receipt.v1"
+make _MAX_RECEIPT_BYTES := MAX_BUILD_RECEIPT_BYTES
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make _VALID_STEP_STATES := ["success", "failed", "timeout", "launch_error"]
+craft verify_artifact_receipt(expected, actual) {
+    # Compare an expected artifact contract with one verified receipt row.
+    if ((not isinstance(expected, dict)) or (not isinstance(actual, dict))) {
+        yield ["mismatch", "artifact receipt values must be objects"]
+    }
+    if (expected["get"]("artifact_id") != actual["get"]("artifact_id")) {
+        yield ["mismatch", "artifact identity differs"]
+    }
+    if (expected["get"]("target_id") != actual["get"]("target_id")) {
+        yield ["mismatch", "target identity differs"]
+    }
+    if (actual["get"]("status") != "verified") {
+        yield ["pending", "artifact receipt is not verified"]
+    }
+    if (expected["get"]("digest") != actual["get"]("digest")) {
+        yield ["mismatch", "artifact digest differs"]
+    }
+    yield ["ok", "artifact receipt matches the declared build contract"]
+}
+
+craft _reject_duplicate_keys(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise BuildError(f'Build receipt has a duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _read_receipt_bytes(source) {
+    # Read a bounded regular receipt through one no-follow descriptor.
+    if source["is_symlink"]() {
+        # py-stmt: raise BuildError('Build receipt must be a regular, non-symlink file')
+    }
+    vary flags := os["O_RDONLY"]
+    if hasattr(os, "O_NOFOLLOW") {
+        # py-aug: flags |= os.O_NOFOLLOW
+    }
+    if hasattr(os, "O_BINARY") {
+        # py-aug: flags |= os.O_BINARY
+    }
+    vary descriptor := os["open"](source, flags)
+    # py-try
+    if source["is_symlink"]() {
+        # py-stmt: raise BuildError('Build receipt was replaced by a symbolic link')
+    }
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise BuildError('Build receipt must be a regular file')
+    }
+    if (metadata["st_size"] > _MAX_RECEIPT_BYTES) {
+        # py-stmt: raise BuildError('Build receipt exceeds the configured size limit')
+    }
+    make chunks := bytearray()
+    # py-with: os.fdopen(descriptor, 'rb', closefd=True)
+    change descriptor := (-1)
+    while true {
+        make chunk := stream["read"](min((64 * 1024), ((_MAX_RECEIPT_BYTES + 1) - len(chunks))))
+        if (not chunk) {
+            break
+        }
+        make _ := chunks["extend"](chunk)
+        if (len(chunks) > _MAX_RECEIPT_BYTES) {
+            # py-stmt: raise BuildError('Build receipt exceeds the 16 MiB size limit')
+        }
+    }
+    yield bytes(chunks)
+    # py-finally
+    if (descriptor >= 0) {
+        make _ := os["close"](descriptor)
+    }
+}
+
+craft _parse_timestamp(value, field) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 64)) {
+        # py-stmt: raise BuildError(f'Build receipt {field} timestamp is invalid')
+    }
+    # py-try
+    make normalized := pick(value["endswith"]("Z"), (value[slice_range(0, (-1))] + "+00:00"), value)
+    make parsed := datetime["fromisoformat"](normalized)
+    # py-except ValueError
+    # py-stmt: raise BuildError(f'Build receipt {field} timestamp is invalid') from exc
+    if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+        # py-stmt: raise BuildError(f'Build receipt {field} timestamp must include a timezone')
+    }
+    yield parsed
+}
+
+craft verify_build_receipt(receipt_path) {
+    # Verify a receipt checksum, plan binding, step states and artifact bytes.
+    #
+    #     The receipt checksum detects accidental corruption; it is not a signature
+    #     and does not authenticate who produced the receipt.
+    #
+    make source := receipt_path["expanduser"]()
+    # py-try
+    make raw := _read_receipt_bytes(source)
+    make receipt := json["loads"](raw["decode"]("utf-8"), _reject_duplicate_keys, "lambda value: (_ for _ in ()).throw(BuildError(f'Non-standard receipt numeric constant: {value}'))")
+    # py-except BuildError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, RecursionError)
+    # py-stmt: raise BuildError(f'Cannot read build receipt: {exc}') from exc
+    if ((not isinstance(receipt, dict)) or (receipt["get"]("schema") != _RECEIPT_SCHEMA)) {
+        # py-stmt: raise BuildError('Unsupported or malformed build receipt')
+    }
+    make receipt_status := receipt["get"]("status")
+    if ((not isinstance(receipt_status, str)) or (not (receipt_status in ["succeeded", "failed"]))) {
+        # py-stmt: raise BuildError('Build receipt has an unsupported status')
+    }
+    make run_id := receipt["get"]("run_id")
+    # py-try
+    make _ := uuid["UUID"](run_id)
+    # py-except (TypeError, ValueError, AttributeError)
+    # py-stmt: raise BuildError('Build receipt run_id is not a UUID') from exc
+    make plan_sha := receipt["get"]("plan_sha256")
+    if ((not isinstance(plan_sha, str)) or (not _SHA256["fullmatch"](plan_sha))) {
+        # py-stmt: raise BuildError('Build receipt plan_sha256 is malformed')
+    }
+    make started := _parse_timestamp(receipt["get"]("started_at"), "started_at")
+    make finished := _parse_timestamp(receipt["get"]("finished_at"), "finished_at")
+    if (finished < started) {
+        # py-stmt: raise BuildError('Build receipt finished_at precedes started_at')
+    }
+    make expected_digest := receipt["get"]("receipt_sha256")
+    if ((not isinstance(expected_digest, str)) or (not _SHA256["fullmatch"](expected_digest))) {
+        # py-stmt: raise BuildError('Build receipt checksum is missing or malformed')
+    }
+    make payload := dict(receipt)
+    make _ := payload["pop"]("receipt_sha256", nothing)
+    make actual_digest := hashlib["sha256"](json["dumps"](payload, true, false, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+    if (actual_digest != expected_digest) {
+        # py-stmt: raise BuildError('Build receipt SHA-256 checksum mismatch')
+    }
+    make steps := receipt["get"]("steps")
+    make artifacts := receipt["get"]("artifacts")
+    if ((not isinstance(steps, list)) or (len(steps) > 512)) {
+        # py-stmt: raise BuildError('Build receipt steps must be an array of at most 512 entries')
+    }
+    if ((not isinstance(artifacts, list)) or (len(artifacts) > 20000)) {
+        # py-stmt: raise BuildError('Build receipt artifacts must be a bounded array')
+    }
+    make seen_steps := set()
+    each step in steps {
+        if (not isinstance(step, dict)) {
+            # py-stmt: raise BuildError('Build receipt contains a malformed step entry')
+        }
+        vary step_id := step["get"]("step_id")
+        make status := step["get"]("status")
+        if ((not isinstance(step_id, str)) or (not step_id) or (step_id in seen_steps)) {
+            # py-stmt: raise BuildError('Build receipt contains a missing or duplicate step ID')
+        }
+        if ((not isinstance(status, str)) or (not (status in _VALID_STEP_STATES))) {
+            # py-stmt: raise BuildError(f'Build receipt has an invalid status for step {step_id}')
+        }
+        make _ := seen_steps["add"](step_id)
+    }
+    if ((receipt_status == "succeeded") and ((not steps) or any("(step.get('status') != 'success' for step in steps)"))) {
+        # py-stmt: raise BuildError('Successful receipt contains a non-successful build step')
+    }
+    vary verified_artifacts := 0
+    make root := (output_root or source["parent"])["expanduser"]()["resolve"]()
+    make seen_artifacts := set()
+    each item in artifacts {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise BuildError('Build receipt contains a malformed artifact entry')
+        }
+        if (item["get"]("status") != "verified") {
+            # py-stmt: raise BuildError('Build receipt contains an artifact that is not verified')
+        }
+        make relative := item["get"]("path")
+        make artifact_id := item["get"]("artifact_id")
+        vary step_id := item["get"]("step_id")
+        make size := item["get"]("size")
+        make digest := item["get"]("digest")
+        if ((not isinstance(relative, str)) or (relative != artifact_id) or (not isinstance(step_id, str)) or (not (step_id in seen_steps)) or (type(size) != int) or (size < 0) or (not isinstance(digest, str)) or (not _SHA256["fullmatch"](digest))) {
+            # py-stmt: raise BuildError('Build receipt contains an invalid artifact declaration')
+        }
+        make key := relative["casefold"]()
+        if (key in seen_artifacts) {
+            # py-stmt: raise BuildError(f'Build receipt contains a duplicate artifact path: {relative}')
+        }
+        make _ := seen_artifacts["add"](key)
+        if verify_artifacts {
+            make path := validate_relative_artifact(root, relative)
+            if (not path["is_file"]()) {
+                # py-stmt: raise BuildError(f'Receipt artifact is missing: {relative}')
+            }
+            # py-try
+            # py-assign: actual_size, actual_digest = hash_regular_file(path)
+            vary _tmp_assign := hash_regular_file(path)
+            make actual_size := _tmp_assign[0]
+            change actual_digest := _tmp_assign[1]
+            # py-except OSError
+            # py-stmt: raise BuildError(f'Cannot safely hash receipt artifact {relative}: {exc}') from exc
+            if (actual_size != size) {
+                # py-stmt: raise BuildError(f'Receipt artifact size mismatch: {relative}')
+            }
+            if (actual_digest != digest) {
+                # py-stmt: raise BuildError(f'Receipt artifact SHA-256 mismatch: {relative}')
+            }
+        }
+        change verified_artifacts := (verified_artifacts + 1)
+    }
+    if ((receipt_status == "succeeded") and (not artifacts) and any("(item.get('status') != 'success' for item in steps)")) {
+        # py-stmt: raise BuildError('Build receipt is internally inconsistent')
+    }
+    yield {"valid": true, "status": receipt_status, "run_id": run_id, "plan_sha256": plan_sha, "receipt_sha256": actual_digest, "steps": len(steps), "artifacts_verified": verified_artifacts}
+}

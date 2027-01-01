@@ -1,0 +1,125 @@
+# Converted from Python: integrated/Reaper/tests/test_os_toolchain.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.os_toolchain import PROJECT_SCHEMA, ProjectError, build_plan, load_project, validate_project_files
+# class FreestandingToolchainTests(unittest.TestCase)
+craft FreestandingToolchainTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    make _ := (self["root"] / "src")["mkdir"]()
+    make _ := (self["root"] / "include")["mkdir"]()
+    make _ := ((self["root"] / "src") / "boot.c")["write_text"]("void _start(void) { for (;;) {} }\n", "utf-8")
+    make _ := (self["root"] / "linker.ld")["write_text"]("ENTRY(_start)\nSECTIONS { . = 1M; .text : { *(.text*) } }\n", "utf-8")
+    # py-assign: self.manifest = self.root / 'reaper-os.json'
+    change _tmp_assign := (self["root"] / "reaper-os.json")
+    # py-assign: self.data = {'schema': PROJECT_SCHEMA, 'name': 'test-kernel', 'target': 'x86_64-unknown-none-elf', 'format': 'elf', 'entry': '_start', 'output': 'build/kernel.elf', 'sources': ['src/boot.c'], 'include_dirs': ['include'], 'linker_script': 'linker.ld'}
+    change _tmp_assign := {"schema": PROJECT_SCHEMA, "name": "test-kernel", "target": "x86_64-unknown-none-elf", "format": "elf", "entry": "_start", "output": "build/kernel.elf", "sources": ["src/boot.c"], "include_dirs": ["include"], "linker_script": "linker.ld"}
+}
+
+craft FreestandingToolchainTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft FreestandingToolchainTests__write_manifest(self) {
+    make _ := self["manifest"]["write_text"](json["dumps"](self["data"], 2), "utf-8")
+}
+
+craft FreestandingToolchainTests__test_manifest_and_relative_paths_are_validated(self) {
+    make _ := self["write_manifest"]()
+    make project := load_project(self["manifest"])
+    make _ := validate_project_files(project)
+    make _ := self["assertEqual"](project["target"], "x86_64-unknown-none-elf")
+    make _ := self["assertEqual"](project["sources"], [((self["root"] / "src") / "boot.c")["resolve"]()])
+}
+
+craft FreestandingToolchainTests__test_unknown_manifest_fields_are_rejected(self) {
+    # py-assign: self.data['mystery_switch'] = True
+    vary _tmp_assign := true
+    make _ := self["write_manifest"]()
+    # py-with: self.assertRaisesRegex(ProjectError, 'unknown project field')
+    make _ := load_project(self["manifest"])
+}
+
+craft FreestandingToolchainTests__test_unsupported_target_is_rejected(self) {
+    # py-assign: self.data['target'] = 'armv7-unknown-none'
+    vary _tmp_assign := "armv7-unknown-none"
+    make _ := self["write_manifest"]()
+    # py-with: self.assertRaisesRegex(ProjectError, 'unsupported target')
+    make _ := load_project(self["manifest"])
+}
+
+craft FreestandingToolchainTests__test_malformed_manifest_values_raise_project_errors(self) {
+    each _item in [["target", []], ["linker", {}], ["optimization", []]] {
+        # py-with: self.subTest(field=field)
+        # py-assign: self.data[field] = value
+        vary _tmp_assign := value
+        make _ := self["write_manifest"]()
+        # py-with: self.assertRaises(ProjectError)
+        make _ := load_project(self["manifest"])
+        # py-assign: self.data[field] = {'target': 'x86_64-unknown-none-elf', 'linker': 'lld', 'optimization': '2'}[field]
+        change _tmp_assign := {"target": "x86_64-unknown-none-elf", "linker": "lld", "optimization": "2"}[field]
+    }
+}
+
+craft FreestandingToolchainTests__test_rpr_is_not_misrepresented_as_a_machine_code_input(self) {
+    # py-assign: self.data['sources'] = ['src/boot.rpr']
+    vary _tmp_assign := ["src/boot.rpr"]
+    make _ := self["write_manifest"]()
+    # py-with: self.assertRaisesRegex(ProjectError, 'unsupported source type')
+    make _ := load_project(self["manifest"])
+}
+
+craft FreestandingToolchainTests__test_non_elf_output_is_not_claimed(self) {
+    # py-assign: self.data['format'] = 'pe'
+    vary _tmp_assign := "pe"
+    make _ := self["write_manifest"]()
+    # py-with: self.assertRaisesRegex(ProjectError, 'currently supports')
+    make _ := load_project(self["manifest"])
+}
+
+craft FreestandingToolchainTests__test_build_plan_is_freestanding_and_has_no_hosted_runtime(self) {
+    make _ := self["write_manifest"]()
+    make project := load_project(self["manifest"])
+    make commands := build_plan(project)
+    make _ := self["assertEqual"](len(commands), 2)
+    # py-assign: compile_command, link_command = commands
+    vary _tmp_assign := commands
+    make compile_command := _tmp_assign[0]
+    make link_command := _tmp_assign[1]
+    make _ := self["assertIn"]("-ffreestanding", compile_command)
+    make _ := self["assertIn"]("-fno-builtin", compile_command)
+    make _ := self["assertIn"]("-mno-red-zone", compile_command)
+    make _ := self["assertIn"]("-nostdlib", link_command)
+    make _ := self["assertIn"]("-static", link_command)
+    make _ := self["assertIn"]("-fuse-ld=lld", link_command)
+    make _ := self["assertFalse"](any("('libc' in item for item in link_command)"))
+}
+
+craft FreestandingToolchainTests__test_aarch64_does_not_receive_x86_red_zone_flag(self) {
+    # py-assign: self.data['target'] = 'aarch64-unknown-none-elf'
+    vary _tmp_assign := "aarch64-unknown-none-elf"
+    make _ := self["write_manifest"]()
+    make project := load_project(self["manifest"])
+    make command := build_plan(project)[0]
+    make _ := self["assertNotIn"]("-mno-red-zone", command)
+}
+
+craft FreestandingToolchainTests__test_missing_source_is_reported(self) {
+    # py-assign: self.data['sources'] = ['src/missing.c']
+    vary _tmp_assign := ["src/missing.c"]
+    make _ := self["write_manifest"]()
+    make project := load_project(self["manifest"])
+    # py-with: self.assertRaisesRegex(ProjectError, 'not found')
+    make _ := validate_project_files(project)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

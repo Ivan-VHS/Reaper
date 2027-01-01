@@ -1,0 +1,145 @@
+# VentuSample pack parameter validator — deterministic Reaper core.
+# This ports the parameter contract from tools/ventusample_pack_audit.py.
+# It does not open or modify audio files; pack/file/manifest IO remains explicit
+# host-adapter work. Per-file peak/RMS/crest metrics are validated separately.
+
+export make VENTUSAMPLE_PARAMETER_SCHEMA := "ventusample.pack-parameters.v1"
+
+export craft ventusample_parameter_integer(value, name, minimum, maximum) {
+    assert(kind(value) == "number" and is_finite(value) and value % 1 == 0,
+        "VENTU-PACK-E001: " ++ name ++ " must be a whole number")
+    assert(value >= minimum and value <= maximum,
+        "VENTU-PACK-E002: " ++ name ++ " is outside its allowed range")
+    yield value
+}
+
+export craft ventusample_parameter_real(value, name, minimum, maximum) {
+    assert(kind(value) == "number" and is_finite(value),
+        "VENTU-PACK-E003: " ++ name ++ " must be a finite real number")
+    assert(value >= minimum and value <= maximum,
+        "VENTU-PACK-E004: " ++ name ++ " is outside its allowed range")
+    yield value
+}
+
+export craft ventusample_boolean_metric(value) {
+    when value { yield 1.0 }
+    yield 0.0
+}
+
+export craft ventusample_validate_pack_parameters(parameters) {
+    assert(kind(parameters) == "map",
+        "VENTU-PACK-E005: parameters must be an object")
+    make required := [
+        "style", "target", "bpm", "key", "scale", "bars", "variations",
+        "swing_percent", "density_percent", "grit_percent", "saturation_percent",
+        "stereo_percent", "high_pass_hz", "low_pass_hz", "snare_offset_ms",
+        "bus_compression_ratio", "triplet_rolls", "micro_humanize", "vinyl_dust",
+        "seed", "sample_rate", "sampler", "timbre", "source_mix_percent",
+        "source_pitch_semitones"
+    ]
+    assert(size(keys(parameters)) == size(required),
+        "VENTU-PACK-E006: parameters have missing or unsupported fields")
+    each field in required {
+        assert(has_key(parameters, field),
+            "VENTU-PACK-E006: missing parameter field: " ++ field)
+    }
+
+    make style := parameters["style"]
+    make target := parameters["target"]
+    make key := parameters["key"]
+    make scale := parameters["scale"]
+    make sampler := parameters["sampler"]
+    make timbre := parameters["timbre"]
+
+    assert(contains([
+        "Boom Bap", "East Coast", "Harlem Dip-Trap", "G-Unit", "Modern Trap",
+        "Atlanta Trap", "UK Drill", "UK Grime", "Memphis", "Jazz Rap",
+        "G-Funk", "Boom Trap", "Cripple Trill", "Billionaire Golden Era"
+    ], style), "VENTU-PACK-E007: unsupported style")
+    assert(contains(["Full Loop", "Melody", "Drums", "Bass", "One-Shot Kit"], target),
+        "VENTU-PACK-E008: unsupported target")
+    assert(contains([
+        "C", "Csharp", "D", "Dsharp", "E", "F", "Fsharp", "G",
+        "Gsharp", "A", "Asharp", "B"
+    ], key), "VENTU-PACK-E009: unsupported key")
+    assert(contains([
+        "Natural Minor", "Harmonic Minor", "Dorian", "Phrygian",
+        "Major", "Minor Pentatonic"
+    ], scale), "VENTU-PACK-E010: unsupported scale")
+    assert(contains(["Clean", "MPC 2500", "MPC 3000XL", "MPC 5000"], sampler),
+        "VENTU-PACK-E011: unsupported sampler")
+    assert(contains(["Keys", "Bell", "Pluck", "Organ", "Brass", "Strings"], timbre),
+        "VENTU-PACK-E012: unsupported timbre")
+
+    make bpm := ventusample_parameter_integer(parameters["bpm"], "bpm", 60, 190)
+    make bars := ventusample_parameter_integer(parameters["bars"], "bars", 1, 16)
+    make variations := ventusample_parameter_integer(parameters["variations"], "variations", 1, 32)
+    make swing := ventusample_parameter_integer(parameters["swing_percent"], "swing_percent", 50, 68)
+    make density := ventusample_parameter_integer(parameters["density_percent"], "density_percent", 0, 100)
+    make grit := ventusample_parameter_integer(parameters["grit_percent"], "grit_percent", 0, 100)
+    make saturation := ventusample_parameter_integer(parameters["saturation_percent"], "saturation_percent", 0, 100)
+    make stereo := ventusample_parameter_integer(parameters["stereo_percent"], "stereo_percent", 0, 100)
+    make high_pass := ventusample_parameter_integer(parameters["high_pass_hz"], "high_pass_hz", 20, 300)
+    make low_pass := ventusample_parameter_integer(parameters["low_pass_hz"], "low_pass_hz", 2000, 20000)
+    make snare_offset := ventusample_parameter_integer(parameters["snare_offset_ms"], "snare_offset_ms", -30, 30)
+    make compression := ventusample_parameter_real(parameters["bus_compression_ratio"],
+        "bus_compression_ratio", 1.0, 12.0)
+    make seed := ventusample_parameter_integer(parameters["seed"], "seed", 0, 2147483647)
+    make sample_rate := ventusample_parameter_integer(parameters["sample_rate"],
+        "sample_rate", 22050, 96000)
+    make source_mix := ventusample_parameter_integer(parameters["source_mix_percent"],
+        "source_mix_percent", 0, 100)
+    make source_pitch := ventusample_parameter_integer(parameters["source_pitch_semitones"],
+        "source_pitch_semitones", -12, 12)
+
+    assert(contains([22050, 44100, 48000, 96000], sample_rate),
+        "VENTU-PACK-E013: unsupported sample_rate")
+    assert(high_pass < low_pass and
+        low_pass < 0.49 * sample_rate,
+        "VENTU-PACK-E014: filter bounds must satisfy high_pass_hz < low_pass_hz < 0.49 * sample_rate")
+    each field in ["triplet_rolls", "micro_humanize", "vinyl_dust"] {
+        assert(kind(parameters[field]) == "boolean",
+            "VENTU-PACK-E015: " ++ field ++ " must be boolean")
+    }
+
+    make triplet_rolls := parameters["triplet_rolls"]
+    make micro_humanize := parameters["micro_humanize"]
+    make vinyl_dust := parameters["vinyl_dust"]
+
+    yield {
+        "schema": VENTUSAMPLE_PARAMETER_SCHEMA,
+        "metrics": {
+            "bpm_normalized": bpm / 190.0,
+            "bars_normalized": bars / 16.0,
+            "variations_normalized": variations / 32.0,
+            "swing_normalized": (swing - 50.0) / 18.0,
+            "density_normalized": density / 100.0,
+            "grit_normalized": grit / 100.0,
+            "saturation_normalized": saturation / 100.0,
+            "stereo_normalized": stereo / 100.0,
+            "high_pass_normalized": (high_pass - 20.0) / 280.0,
+            "low_pass_normalized": (low_pass - 2000.0) / 18000.0,
+            "snare_offset_normalized": (snare_offset + 30.0) / 60.0,
+            "compression_normalized": (compression - 1.0) / 11.0,
+            "triplet_rolls_enabled": ventusample_boolean_metric(triplet_rolls),
+            "micro_humanize_enabled": ventusample_boolean_metric(micro_humanize),
+            "vinyl_dust_enabled": ventusample_boolean_metric(vinyl_dust),
+            "sample_rate_normalized": sample_rate / 96000.0,
+            "source_mix_normalized": source_mix / 100.0,
+            "source_pitch_normalized": (source_pitch + 12.0) / 24.0
+        },
+        "metadata": {
+            "style": style,
+            "target": target,
+            "bpm": bpm,
+            "key": key,
+            "scale": scale,
+            "bars": bars,
+            "variations": variations,
+            "seed": seed,
+            "sample_rate": sample_rate,
+            "sampler": sampler,
+            "timbre": timbre,
+        }
+    }
+}

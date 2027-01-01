@@ -1,0 +1,47 @@
+# Device and driver review policy. This module never applies a device change itself.
+export craft clamp_risk(score) {
+    when score < 0 { yield 0 }
+    otherwise {
+        when score > 100 { yield 100 }
+        otherwise { yield score }
+    }
+}
+export craft calculate_risk(signature_hits, behavior_anomalies, network_anomalies, trusted_signer) {
+    when signature_hits < 0 or behavior_anomalies < 0 or network_anomalies < 0 { yield -1 }
+    vary score := signature_hits * 40
+    change score := score + behavior_anomalies * 20
+    change score := score + network_anomalies * 25
+    when trusted_signer != true { change score := score + 15 }
+    yield clamp_risk(score)
+}
+export craft risk_band(score) {
+    when score < 0 or score > 100 { yield "invalid" }
+    when score >= 80 { yield "critical" }
+    otherwise {
+        when score >= 55 { yield "high" }
+        otherwise {
+            when score >= 25 { yield "medium" }
+            otherwise { yield "low" }
+        }
+    }
+}
+export craft device_change_allowed(read_only, signature_valid, target_matches, approval, elevated_scope, rollback_ready, post_check_ready) {
+    when read_only == true { yield true }
+    yield signature_valid == true and target_matches == true and approval == true and elevated_scope == true and rollback_ready == true and post_check_ready == true
+}
+export craft package_integrity_valid(path_set_exact, all_hashes_valid, manifest_valid, signature_valid) {
+    yield path_set_exact == true and all_hashes_valid == true and manifest_valid == true and signature_valid == true
+}
+export craft response_class(score, known_bad, policy_denied) {
+    when policy_denied == true or known_bad == true { yield "deny-and-review" }
+    otherwise {
+        when score >= 80 { yield "quarantine-review" }
+        otherwise {
+            when score >= 55 { yield "incident-review" }
+            otherwise {
+                when score >= 25 { yield "audit-and-monitor" }
+                otherwise { yield "allow-and-monitor" }
+            }
+        }
+    }
+}

@@ -1,0 +1,235 @@
+# Converted from Python: tools/validate_comparative_analysis.py
+# Target language: Reaper (.rpr)
+
+# Validate the Kungen comparative-analysis register and linked proposal files.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: import yaml
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTER_PATH := (ROOT / "data/comparative/register.json")
+make ANCHORS_PATH := (ROOT / "data/comparative/anchors.json")
+make SCHEMA_PATH := (ROOT / "data/schemas/comparative-register.schema.json")
+make REVIEW_STATUSES := ["review", "verified"]
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read valid JSON from {path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} must contain a JSON object')
+    }
+    yield value
+}
+
+craft safe_repo_path(relative_path) {
+    make relative := Path(relative_path)
+    make expected_parts := tuple("(part for part in expected_prefix.split('/') if part)")
+    if (relative["is_absolute"]() or (".." in relative["parts"]) or (relative["parts"][slice_range(0, len(expected_parts))] != expected_parts)) {
+        # py-stmt: raise ValueError(f'Path must remain under {expected_prefix}: {relative_path}')
+    }
+    make candidate := (ROOT / relative)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](ROOT["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'Path escapes repository root: {relative_path}') from exc
+    yield candidate
+}
+
+craft read_yaml(path) {
+    # py-try
+    make value := yaml["safe_load"](path["read_text"]("utf-8"))
+    # py-except (OSError, yaml.YAMLError)
+    # py-stmt: raise ValueError(f'Cannot read valid YAML from {path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} must contain a YAML mapping')
+    }
+    yield value
+}
+
+craft normalise_question(value) {
+    yield re["sub"]("\\s+", " ", value["casefold"]())["strip"]()
+}
+
+craft validate() {
+    make errors := []
+    # py-try
+    make schema := read_json(SCHEMA_PATH)
+    make register := read_json(REGISTER_PATH)
+    make anchors_data := read_json(ANCHORS_PATH)
+    # py-except ValueError
+    yield [str(exc)]
+    make schema_errors := sorted(Draft202012Validator(schema, FormatChecker())["iter_errors"](register), "lambda error: list(error.path)")
+    each error in schema_errors {
+        make location := ("."["join"]("(str(part) for part in error.path)") or "<root>")
+        make _ := errors["append"]("register " ++ text(location) ++ ": " ++ text(error["message"]))
+    }
+    if schema_errors {
+        yield errors
+    }
+    if ((anchors_data["get"]("schema_version") != 1) or (anchors_data["get"]("system") != "Kungen")) {
+        make _ := errors["append"]("anchors.json has an unsupported schema version or system name")
+    }
+    make anchors := anchors_data["get"]("anchors")
+    if (not isinstance(anchors, list)) {
+        yield (errors + ["data/comparative/anchors.json: anchors must be an array"])
+    }
+    make anchor_ids := "[item.get('id') for item in anchors if isinstance(item, dict)]"
+    if (len(anchor_ids) != len(anchors)) {
+        make _ := errors["append"]("anchors.json contains a non-object anchor")
+    }
+    if any("(not isinstance(value, str) or not value for value in anchor_ids)") {
+        make _ := errors["append"]("anchors.json contains an invalid Anchor ID")
+    }
+    if (len(anchor_ids) != len(set(anchor_ids))) {
+        make _ := errors["append"]("anchors.json contains duplicate Anchor IDs")
+    }
+    make expected_anchors := ["biomechanics", "distance-management", "timing-rhythm", "psychology-cognition", "rules-constraints", "pedagogy-transmission", "cultural-historical-context"]
+    if (set(anchor_ids) != expected_anchors) {
+        make _ := errors["append"]("anchors.json must define exactly the seven canonical Anchors")
+    }
+    make known_anchor_ids := set(anchor_ids)
+    make slice_by_id := {}
+    make seen_paths := set()
+    make seen_questions := set()
+    each item in register["slices"] {
+        make slice_id := item["id"]
+        if (slice_id in slice_by_id) {
+            make _ := errors["append"]("duplicate slice ID: " ++ text(slice_id))
+            continue
+        }
+        # py-assign: slice_by_id[slice_id] = item
+        vary _tmp_assign := item
+        make proposal_path := item["proposal_path"]
+        if (proposal_path in seen_paths) {
+            make _ := errors["append"]("duplicate proposal path: " ++ text(proposal_path))
+        }
+        make _ := seen_paths["add"](proposal_path)
+        make unknown_anchors := (set(item["anchors"]) - known_anchor_ids)
+        if unknown_anchors {
+            make _ := errors["append"](text(slice_id) ++ ": unknown Anchors: " ++ text(", "["join"](sorted(unknown_anchors))))
+        }
+        make question_key := [tuple(sorted(item["anchors"])), normalise_question(item["question"])]
+        if (question_key in seen_questions) {
+            make _ := errors["append"](text(slice_id) ++ ": duplicate question for the same Anchor set")
+        }
+        make _ := seen_questions["add"](question_key)
+        # py-try
+        make proposal_file := safe_repo_path(proposal_path, "slices/proposals/")
+        make proposal := read_yaml(proposal_file)
+        # py-except ValueError
+        make _ := errors["append"](text(slice_id) ++ ": " ++ text(exc))
+        continue
+        each field in ["id", "status", "anchors", "question"] {
+            if (proposal["get"](field) != item[field]) {
+                make _ := errors["append"](text(slice_id) ++ ": proposal metadata field " ++ text(field) ++ " does not match the register")
+            }
+        }
+        vary reviewers := proposal["get"]("reviewers", [])
+        if ((not isinstance(reviewers, list)) or any("(not isinstance(value, str) for value in reviewers)")) {
+            make _ := errors["append"](text(slice_id) ++ ": reviewers must be a list of strings")
+            change reviewers := []
+        }
+        if (item["reviewers"] != reviewers) {
+            make _ := errors["append"](text(slice_id) ++ ": reviewer list does not match the register")
+        }
+        if (len(reviewers) != len(set(reviewers))) {
+            make _ := errors["append"](text(slice_id) ++ ": duplicate reviewer entry")
+        }
+        vary sources := proposal["get"]("preliminary_sources", [])
+        if (not isinstance(sources, list)) {
+            make _ := errors["append"](text(slice_id) ++ ": preliminary_sources must be a YAML list")
+            change sources := []
+        }
+        make source_ids := set()
+        each source in sources {
+            if (not isinstance(source, dict)) {
+                make _ := errors["append"](text(slice_id) ++ ": every source entry must be a mapping")
+                continue
+            }
+            make source_id := source["get"]("id")
+            if ((not isinstance(source_id, str)) or (not source_id) or (source_id in source_ids)) {
+                make _ := errors["append"](text(slice_id) ++ ": source IDs must be present and unique strings")
+            } else {
+                make _ := source_ids["add"](source_id)
+            }
+            if ((not source["get"]("reference")) and (not source["get"]("title"))) {
+                make _ := errors["append"](text(slice_id) ++ ": each source needs a title or reference")
+            }
+        }
+        make status := item["status"]
+        make analysis_path := item["analysis_path"]
+        if (status in REVIEW_STATUSES) {
+            if (not analysis_path) {
+                make _ := errors["append"](text(slice_id) ++ ": status " ++ text(status) ++ " requires analysis_path")
+            } else {
+                # py-try
+                make analysis_file := safe_repo_path(analysis_path, "slices/analysis/")
+                if (not analysis_file["is_file"]()) {
+                    make _ := errors["append"](text(slice_id) ++ ": analysis file does not exist: " ++ text(analysis_path))
+                } else {
+                    if (not analysis_file["read_text"]("utf-8")["strip"]()) {
+                        make _ := errors["append"](text(slice_id) ++ ": analysis file is empty: " ++ text(analysis_path))
+                    }
+                }
+                # py-except (ValueError, OSError)
+                make _ := errors["append"](text(slice_id) ++ ": " ++ text(exc))
+            }
+        }
+        if (status == "verified") {
+            if (len(reviewers) < 2) {
+                make _ := errors["append"](text(slice_id) ++ ": verified slices require at least two reviewers")
+            }
+            if (not sources) {
+                make _ := errors["append"](text(slice_id) ++ ": verified slices require at least one cited source")
+            }
+        }
+    }
+    make known_slice_ids := set(slice_by_id)
+    make invariant_ids := set()
+    each invariant in register["invariants"] {
+        make invariant_id := invariant["id"]
+        if (invariant_id in invariant_ids) {
+            make _ := errors["append"]("duplicate invariant ID: " ++ text(invariant_id))
+        }
+        make _ := invariant_ids["add"](invariant_id)
+        each slice_id in invariant["evidence_slice_ids"] {
+            if (not (slice_id in known_slice_ids)) {
+                make _ := errors["append"](text(invariant_id) ++ ": evidence references unknown slice " ++ text(slice_id))
+            }
+        }
+        if (invariant["verification_status"] == "fully_verified") {
+            if ((len(invariant["reviewers"]) < 2) or (not invariant["evidence_slice_ids"])) {
+                make _ := errors["append"](text(invariant_id) ++ ": fully_verified requires evidence and at least two reviewers")
+            }
+            each slice_id in invariant["evidence_slice_ids"] {
+                make linked_slice := slice_by_id["get"](slice_id)
+                if (linked_slice and (linked_slice["status"] != "verified")) {
+                    make _ := errors["append"](text(invariant_id) ++ ": fully_verified references non-verified slice " ++ text(slice_id))
+                }
+            }
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make errors := validate()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make register := read_json(REGISTER_PATH)
+    emit "OK: comparative schema valid; " ++ text(len(register["slices"])) ++ " slice proposal(s), " ++ text(len(register["invariants"])) ++ " invariant record(s), seven canonical Anchors."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

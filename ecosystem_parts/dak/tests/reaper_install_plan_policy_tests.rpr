@@ -1,0 +1,93 @@
+# DAK installation preflight Reaper conformance fixtures.
+import "../DAK/install_plan_policy.rpr" as install
+
+make profile := {
+    "schema": "DAK.install-profile.v1",
+    "product": "Duck",
+    "version": "2027-preview",
+    "architectures": ["x86_64"],
+    "minimum_memory_bytes": 4294967296,
+    "minimum_free_bytes": 34359738368,
+    "firmware_modes": ["uefi"],
+    "require_secure_boot": false,
+    "require_tpm": false,
+    "preserve_existing_data": true,
+    "offline_media_supported": true
+}
+make ready_host := {
+    "schema": "DAK.install-host.v1",
+    "architecture": "x86_64",
+    "memory_bytes": 8589934592,
+    "free_storage_bytes": 68719476736,
+    "firmware_mode": "uefi",
+    "secure_boot": false,
+    "tpm_present": nothing,
+    "has_existing_data": false,
+    "backup_confirmed": nothing,
+    "network_available": false
+}
+make ready := install["dak_install_plan"](profile, ready_host)
+assert(ready[0] and ready[1]["status"] == "ready",
+    "fully evidenced compatible host is ready")
+assert(size(ready[1]["install_sequence"]) == 9,
+    "ready plan contains the declared nine-stage sequence")
+assert(ready[1]["disk_writes_performed"] == false and
+       ready[1]["firmware_changes_performed"] == false,
+    "preflight plan never changes disk or firmware")
+assert(ready[1]["plan_sha256"] == nothing and
+       ready[1]["plan_sha256_provider_required"],
+    "host provider is required to calculate canonical plan digest")
+
+make unknown_host := merge(ready_host, {
+    "memory_bytes": nothing,
+    "firmware_mode": "unknown"
+})
+make incomplete := install["dak_install_plan"](profile, unknown_host)
+assert(incomplete[0] and incomplete[1]["status"] == "incomplete",
+    "unknown host evidence makes the plan incomplete")
+assert(size(incomplete[1]["install_sequence"]) == 0,
+    "incomplete host cannot receive an install sequence")
+
+make too_small := merge(ready_host, {"memory_bytes": 1024})
+make blocked := install["dak_install_plan"](profile, too_small)
+assert(blocked[0] and blocked[1]["status"] == "blocked",
+    "failed minimum requirements block installation")
+
+make backup_declined_host := merge(ready_host, {
+    "has_existing_data": true,
+    "backup_confirmed": false
+})
+make backup_declined := install["dak_install_plan"](
+    profile, backup_declined_host
+)
+assert(backup_declined[0] and backup_declined[1]["status"] == "blocked",
+    "existing data without backup confirmation blocks installation")
+
+make required_security := merge(profile, {
+    "require_secure_boot": true,
+    "require_tpm": true
+})
+make security_absent_host := merge(ready_host, {
+    "secure_boot": false,
+    "tpm_present": false
+})
+make security_blocked := install["dak_install_plan"](
+    required_security, security_absent_host
+)
+assert(security_blocked[0] and security_blocked[1]["status"] == "blocked",
+    "missing required security capabilities block installation")
+
+assert(not install["dak_install_validate_profile"](
+    merge(profile, {"minimum_memory_bytes": 0})
+)[0], "zero memory minimum is invalid")
+assert(not install["dak_install_validate_profile"](
+    merge(profile, {"unexpected": true})
+)[0], "unknown profile fields are rejected")
+assert(not install["dak_install_validate_host"](
+    merge(ready_host, {"architecture": "mips"})
+)[0], "unsupported host architecture is rejected")
+assert(not install["dak_install_validate_host"](
+    merge(ready_host, {"memory_bytes": 1.5})
+)[0], "fractional host memory is rejected")
+
+emit "DAK_REAPER_INSTALL_PLAN_POLICY_V1:PASS"

@@ -1,0 +1,92 @@
+# Converted from C#: integrated/DAK/projects/entropy-relay/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using EntropyRelay.Core;
+# cs: using EntropyRelay.Rendering;
+# cs: using EntropyRelay.Systems;
+# cs: using EntropyRelay.Testing;
+
+yield await GameHost.RunAsync(args)
+
+# cs: internal static class GameHost
+# cs: {
+    craft RunAsync(args) {
+    # cs: {
+        # cs: if (args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
+        # cs: {
+            yield SelfTests.Run()
+        }
+
+        vary seed := ReadSeed(args) ?? SeededRandom.CreateSeed()
+        vary audioEnabled := !args.Contains("--silent", StringComparer.OrdinalIgnoreCase)
+        vary meta := MetaProgression.Load()
+        # cs: using var input = new InputSystem();
+        # cs: using var host = new ConsoleInputHost(input);
+        # cs: using var audio = new AudioSynthesizer(audioEnabled);
+        vary engine := new GameEngine(seed, meta, audio)
+        # cs: input.OnPress += engine.HandlePress;
+        # cs: input.OnRelease += engine.HandleInput;
+        # cs: host.OnExit += engine.RequestExit;
+        vary renderer := new ConsoleRenderer()
+
+        # cs: try
+        # cs: {
+            # cs: Console.Title = "ENTROPY RELAY | Conduct the entropy";
+            # cs: Console.CursorVisible = false;
+        }
+        # cs: catch (IOException)
+        # cs: {
+            # The simulation can still run when hosted without a terminal surface.
+        }
+        # cs: Console.CancelKeyPress += (_, eventArgs) =>
+        # cs: {
+            # cs: eventArgs.Cancel = true;
+            # cs: engine.RequestExit();
+        }
+
+        # cs: host.Start();
+        vary clock := System.Diagnostics.Stopwatch.StartNew()
+        vary previous := clock.Elapsed
+
+        # cs: try
+        # cs: {
+            # cs: while (!engine.ExitRequested)
+            # cs: {
+                vary now := clock.Elapsed
+                vary delta := Math.Clamp((now - previous).TotalSeconds, 0.0, 0.05)
+                # cs: previous = now;
+
+                # cs: input.DrainEvents();
+                # cs: engine.Update(delta, input.IsPressed, input.HoldDurationSeconds);
+                # cs: renderer.Render(engine, input, host.SupportsKeyRelease);
+
+                # cs: await Task.Delay(16).ConfigureAwait(false);
+            }
+        }
+        # cs: finally
+        # cs: {
+            # cs: meta.Save();
+            # cs: Console.ResetColor();
+            # cs: try { Console.CursorVisible = true; } catch (IOException) { }
+            emit ""
+            emit "Signal parked. Progress saved."
+        }
+
+        yield 0
+    }
+
+    craft ReadSeed(args) {
+    # cs: {
+        # cs: for (var i = 0; i < args.Length - 1; i++)
+        # cs: {
+            # cs: if (args[i].Equals("--seed", StringComparison.OrdinalIgnoreCase)
+                # cs: && ulong.TryParse(args[i + 1], out var seed))
+            # cs: {
+                yield seed
+            }
+        }
+
+        yield nothing
+    }
+}
+}}

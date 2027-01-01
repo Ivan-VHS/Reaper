@@ -1,0 +1,176 @@
+# Converted from JavaScript: mobile-dak/installer.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+
+  make button := document.querySelector("#installButton")
+  make buttonLabel := document.querySelector(".button-label")
+  make installStatus := document.querySelector("#installStatus")
+  make platformHint := document.querySelector("#platformHint")
+  make instructions := document.querySelector("#instructions")
+  make instructionsTitle := document.querySelector("#instructionsTitle")
+  make instructionSteps := document.querySelector("#instructionSteps")
+  make instructionNote := document.querySelector("#instructionNote")
+  make clock := document.querySelector("#clock")
+
+  vary deferredPrompt := nothing
+  vary installed := isStandalone()
+
+  craft isStandalone() {
+    yield window.matchMedia("(display-mode: standalone)").matches ||
+      # js: window.navigator.standalone === true;
+  }
+
+  craft platform() {
+    make ua := window.navigator.userAgent || ""
+    make isAppleMobile := /iPhone|iPad|iPod/i.test(ua) ||
+      # js: (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+
+    # js: if (isAppleMobile) return "ios";
+    # js: if (/Android/i.test(ua)) return "android";
+    yield "other"
+  }
+
+  craft setStatus(message) {
+    # js: installStatus.textContent = message;
+  }
+
+  craft setInstalledState() {
+    # js: installed = true;
+    # js: buttonLabel.innerHTML = "ОТКРЫТЬ<br>ДАК АНТЕМ";
+    # js: button.setAttribute("aria-label", "Открыть ДАК АНТЕМ");
+    # js: setStatus("ПРИЛОЖЕНИЕ УЖЕ УСТАНОВЛЕНО");
+    # js: platformHint.textContent = "DAK ANTHEM / ГОТОВО К ЗАПУСКУ";
+    # js: instructions.hidden = true;
+  }
+
+  craft showInstructions(kind) {
+    make content := {
+      # js: ios: {
+        # js: title: "Добавить на экран iPhone",
+        # js: steps: [
+          # js: "Откройте эту страницу в Safari.",
+          # js: "Нажмите кнопку «Поделиться» в панели браузера.",
+          # js: "Выберите «На экран Домой».",
+          # js: "Подтвердите действие кнопкой «Добавить»."
+        # js: ],
+        # js: note: "После добавления значок ДАК АНТЕМ появится на домашнем экране. Для установки требуется HTTPS."
+      # js: },
+      # js: android: {
+        # js: title: "Установить на Android",
+        # js: steps: [
+          # js: "Откройте меню браузера (обычно ⋮ в верхнем углу).",
+          # js: "Выберите «Установить приложение» или «Добавить на главный экран».",
+          # js: "Подтвердите установку в системном окне браузера."
+        # js: ],
+        # js: note: "В Chrome и совместимых браузерах может появиться системное окно установки. Название пункта меню зависит от браузера."
+      # js: },
+      # js: other: {
+        # js: title: "Добавить на главный экран",
+        # js: steps: [
+          # js: "Откройте меню браузера или значок установки в адресной строке.",
+          # js: "Выберите «Установить приложение» или «Добавить на главный экран».",
+          # js: "Следуйте подсказкам браузера."
+        # js: ],
+        # js: note: "Доступность установки зависит от браузера и операционной системы. Используйте актуальный браузер и HTTPS."
+      }
+    # js: }[kind];
+
+    # js: instructionsTitle.textContent = content.title;
+    # js: instructionSteps.replaceChildren();
+    # js: content.steps.forEach(step => {
+      make item := document.createElement("li")
+      # js: item.textContent = step;
+      # js: instructionSteps.append(item);
+    # js: });
+    # js: instructionNote.textContent = content.note;
+    # js: instructions.hidden = false;
+    # js: instructions.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  craft beginInstall() {
+    # js: if (installed || isStandalone()) {
+      # js: window.location.assign("./blackline.html");
+      yield nothing
+    }
+
+    # js: if (!window.isSecureContext) {
+      # js: setStatus("ДЛЯ УСТАНОВКИ НУЖЕН HTTPS");
+      # js: showInstructions(platform());
+      # js: instructionNote.textContent = "Браузер разрешает установку PWA только в безопасном контексте HTTPS (или на localhost).";
+      yield nothing
+    }
+
+    # js: if (deferredPrompt) {
+      make promptEvent := deferredPrompt
+      # js: deferredPrompt = null;
+      # js: try {
+        # js: await promptEvent.prompt();
+        make choice := await promptEvent.userChoice
+        # js: if (choice && choice.outcome === "accepted") {
+          # js: setStatus("ЗАПРОС ПРИНЯТ · ЗАВЕРШИТЕ УСТАНОВКУ В БРАУЗЕРЕ");
+          # js: showInstructions("other");
+          # js: instructionNote.textContent = "После подтверждения значок ДАК АНТЕМ появится на главном экране.";
+        # js: } else {
+          # js: setStatus("УСТАНОВКА НЕ ПОДТВЕРЖДЕНА");
+        }
+      # js: } catch (error) {
+        # js: setStatus("БРАУЗЕР НЕ ЗАВЕРШИЛ УСТАНОВКУ");
+        # js: showInstructions(platform());
+      }
+      yield nothing
+    }
+
+    # js: setStatus("ВЫБЕРИТЕ УСТАНОВКУ В МЕНЮ БРАУЗЕРА");
+    # js: showInstructions(platform());
+  }
+
+  craft updateClock() {
+    # js: clock.textContent = new Intl.DateTimeFormat(undefined, {
+      # js: hour: "2-digit",
+      # js: minute: "2-digit"
+    # js: }).format(new Date());
+  }
+
+  # js: button.addEventListener("click", beginInstall);
+
+  # js: window.addEventListener("beforeinstallprompt", event => {
+    # js: event.preventDefault();
+    # js: deferredPrompt = event;
+    # js: if (!installed) setStatus("ПРИЛОЖЕНИЕ ГОТОВО К УСТАНОВКЕ");
+  # js: });
+
+  # js: window.addEventListener("appinstalled", () => {
+    # js: setInstalledState();
+  # js: });
+
+  # js: if (installed) {
+    # js: setInstalledState();
+  # js: } else {
+    make kind := platform()
+    # js: platformHint.textContent = kind === "ios"
+      # js: ? "IPHONE / SAFARI / ADD TO HOME SCREEN"
+      # js: : kind === "android"
+        # js: ? "ANDROID / PWA INSTALL"
+        # js: : "PWA / INSTALL THROUGH YOUR BROWSER";
+    # js: if (!window.isSecureContext) {
+      # js: setStatus("ОТКРОЙТЕ СТРАНИЦУ ПО HTTPS");
+    }
+  }
+
+  # js: updateClock();
+  # js: window.setInterval(updateClock, 30000);
+
+  # js: if ("serviceWorker" in navigator && window.isSecureContext) {
+    # js: navigator.serviceWorker.register("./sw.js", { scope: "./" })
+      # js: .then(() => {
+        # js: if (!installed && installStatus.textContent === "ПОДГОТАВЛИВАЕМ УСТАНОВКУ") {
+          # js: setStatus("ОБОЛОЧКА ГОТОВА · МОЖНО УСТАНАВЛИВАТЬ");
+        }
+      # js: })
+      # js: .catch(() => {
+        # js: if (!installed) setStatus("ОФЛАЙН-КЭШ НЕДОСТУПЕН · УСТАНОВКА ЧЕРЕЗ БРАУЗЕР");
+      # js: });
+  }
+# js: })();

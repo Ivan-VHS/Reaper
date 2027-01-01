@@ -1,0 +1,64 @@
+# Converted from Python: tests/test_capability_ui_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft _catalog() {
+    yield json["loads"](((ROOT / "catalogs") / "workbench-capabilities.v1.json")["read_text"]("utf-8"))
+}
+
+craft _desktop_source() {
+    yield ((ROOT / "desktop") / "pytyliki_desktop.py")["read_text"]("utf-8")
+}
+
+craft test_native_ui_lists_every_capability_in_the_canonical_catalogue() {
+    make catalogue := _catalog()
+    make source := _desktop_source()
+    make ids := "[item['id'] for item in catalogue['capabilities']]"
+    # py-stmt: assert len(ids) == catalogue['summary']['total_capabilities'] == 96
+    # py-stmt: assert len(ids) == len(set(ids))
+    # py-stmt: assert '_build_capability_registry' in source
+    # py-stmt: assert '_render_capability_tree' in source
+    # py-stmt: assert 'Capability Registry' in source
+}
+
+craft test_every_enabled_capability_has_a_registered_native_ui_action() {
+    make catalogue := _catalog()
+    make source := _desktop_source()
+    make enabled := "{item['id'] for item in catalogue['capabilities'] if item['enabled']}"
+    make expected := ["file-content-comparison", "file-format-inspector", "empty-file-review", "line-ending-review", "encoding-marker-review", "swap-pressure-monitor", "memory-pressure-summary", "host-health-monitor"]
+    # py-stmt: assert enabled == expected
+    each capability_id in expected {
+        # py-stmt: assert capability_id in source
+    }
+}
+
+craft test_planned_capabilities_are_never_executable_in_the_ui() {
+    make catalogue := _catalog()
+    make source := _desktop_source()
+    each item in catalogue["capabilities"] {
+        if (item["maturity"] == "planned") {
+            # py-stmt: assert item['enabled'] is False
+            # py-stmt: assert item['implementation_status'] == 'not_implemented'
+        }
+    }
+    # py-stmt: assert 'route_ready = capability.get("enabled") is True and action_kind is not None' in source
+    # py-stmt: assert 'self.capability_run_button.configure(state="normal" if route_ready else "disabled")' in source
+}
+
+craft test_external_capability_actions_never_use_a_system_shell() {
+    make source := _desktop_source()
+    # py-stmt: assert 'def _run_external(' in source
+    # py-stmt: assert 'check=False, shell=False' in source
+    # py-stmt: assert 'def _run_selected_capability(' in source
+    # py-stmt: assert '"--files", "inspect", "--path", path' in source
+    # py-stmt: assert '"--files", "compare", "--left", left, "--right", right' in source
+}
+
+craft test_memory_monitor_is_bounded_and_read_only() {
+    make source := _desktop_source()
+    # py-stmt: assert '"--interval", "0.5", "--count", "2", "--format", "table"' in source
+    # py-stmt: assert 'memory_insights.py' in source
+}

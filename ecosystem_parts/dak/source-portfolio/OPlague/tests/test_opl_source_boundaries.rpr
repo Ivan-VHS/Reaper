@@ -1,0 +1,55 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_opl_source_boundaries.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.lang.diagnostics import OplDiagnostic
+# py-import: from oplague.lang.lexer import MAX_SOURCE_CHARS
+# py-import: from oplague.lang.runtime import read_source_file
+# class OplSourceBoundaryTests(unittest.TestCase)
+craft OplSourceBoundaryTests__test_reads_regular_utf8_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "inspection.opl")
+    make _ := path["write_text"]("workspace \".\";\n", "utf-8")
+    # py-assign: resolved, source = read_source_file(path)
+    vary _tmp_assign := read_source_file(path)
+    make resolved := _tmp_assign[0]
+    make source := _tmp_assign[1]
+    make _ := self["assertEqual"](resolved, path["resolve"]())
+    make _ := self["assertEqual"](source, "workspace \".\";\n")
+}
+
+craft OplSourceBoundaryTests__test_rejects_source_larger_than_the_lexer_limit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "oversized.opl")
+    make _ := path["write_text"]((" " * (MAX_SOURCE_CHARS + 1)), "utf-8")
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := read_source_file(path)
+}
+
+craft OplSourceBoundaryTests__test_rejects_invalid_utf8_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "invalid-utf8.opl")
+    make _ := path["write_bytes"]("b'not-utf8:\\xff'")
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := read_source_file(path)
+}
+
+craft OplSourceBoundaryTests__test_rejects_symbolic_link_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "source.opl")
+    make _ := target["write_text"]("workspace \".\";\n", "utf-8")
+    make link := (Path(directory) / "linked.opl")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this platform")
+    # py-with: self.assertRaises(OplDiagnostic)
+    make _ := read_source_file(link)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

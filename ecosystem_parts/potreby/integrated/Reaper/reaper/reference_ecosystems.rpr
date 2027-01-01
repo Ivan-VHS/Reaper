@@ -1,0 +1,264 @@
+# Converted from Python: integrated/Reaper/reaper/reference_ecosystems.py
+# Target language: Reaper (.rpr)
+
+# Read-only bridge catalogue for 66 low-level language ecosystems.
+#
+# This module describes source ecosystems and discovers candidate tools on PATH.
+# It does not execute compilers or claim that Reaper has those backends.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import shutil
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "reaper-reference-ecosystems/v1"
+make EXPECTED_COUNT := 66
+make CATEGORIES := ["assembly-isa", "virtual-isa", "compiler-ir", "systems-language", "vm-language", "hdl", "gpu-compute", "esoteric"]
+make PROFILES := ["reaper", "embedded", "gpu", "hdl", "vm", "stack", "esoteric"]
+craft load_registry(path) {
+    make source := pick((path != nothing), Path(path), Path(__file__)["with_name"]("reference_ecosystems.json"))
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read reference ecosystem registry: {error}') from error
+    make _ := validate_registry(data)
+    yield data
+}
+
+craft validate_registry(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA}')
+    }
+    make languages := data["get"]("languages")
+    make profiles := data["get"]("profiles")
+    if ((data["get"]("count") != EXPECTED_COUNT) or (not isinstance(languages, list)) or (len(languages) != EXPECTED_COUNT)) {
+        # py-stmt: raise ValueError('registry must declare and contain exactly 66 entries')
+    }
+    if ((not isinstance(profiles, dict)) or (not profiles)) {
+        # py-stmt: raise ValueError('profiles must be a non-empty object')
+    }
+    make ids := set()
+    make indices := set()
+    make names := set()
+    make all_capabilities := set()
+    each item in languages {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError('ecosystem entries must be objects')
+        }
+        # py-assign: identifier, index, name = (item.get('id'), item.get('index'), item.get('name'))
+        vary _tmp_assign := [item["get"]("id"), item["get"]("index"), item["get"]("name")]
+        make identifier := _tmp_assign[0]
+        make index := _tmp_assign[1]
+        make name := _tmp_assign[2]
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate ecosystem id: {identifier!r}')
+        }
+        if ((type(index) != int) or (not ((1 <= index) and (index <= EXPECTED_COUNT))) or (index in indices)) {
+            # py-stmt: raise ValueError(f'invalid or duplicate source index: {index!r}')
+        }
+        if ((not isinstance(name, str)) or (not name) or (name["casefold"]() in names)) {
+            # py-stmt: raise ValueError(f'missing or duplicate ecosystem name: {name!r}')
+        }
+        if (not (item["get"]("category") in CATEGORIES)) {
+            # py-stmt: raise ValueError(f"{identifier}: invalid category {item.get('category')!r}")
+        }
+        each field in ["integration_layer", "role", "adapter_state"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field])) {
+                # py-stmt: raise ValueError(f'{identifier}: missing {field}')
+            }
+        }
+        if (item["adapter_state"] != "catalogued-only") {
+            # py-stmt: raise ValueError(f'{identifier}: unsupported adapter state')
+        }
+        each field in ["toolchains", "capabilities", "aliases"] {
+            make values := item["get"](field)
+            if ((not isinstance(values, list)) or (not all("(isinstance(value, str) and value for value in values)"))) {
+                # py-stmt: raise ValueError(f'{identifier}: invalid {field}')
+            }
+        }
+        if (not item["capabilities"]) {
+            # py-stmt: raise ValueError(f'{identifier}: capabilities must not be empty')
+        }
+        if (len(set(item["toolchains"])) != len(item["toolchains"])) {
+            # py-stmt: raise ValueError(f'{identifier}: duplicate toolchain candidate')
+        }
+        make _ := ids["add"](identifier)
+        make _ := indices["add"](index)
+        make _ := names["add"](name["casefold"]())
+        make _ := all_capabilities["update"](item["capabilities"])
+    }
+    if (indices != set(range(1, (EXPECTED_COUNT + 1)))) {
+        # py-stmt: raise ValueError('source indices must cover 1..66')
+    }
+    make canonical_names := "{_normalize_name(item['name']): item['id'] for item in languages}"
+    each item in languages {
+        each alias in item["aliases"] {
+            make owner := canonical_names["get"](_normalize_name(alias))
+            if ((owner != nothing) and (owner != item["id"])) {
+                # py-stmt: raise ValueError(f"{item['id']}: alias duplicates another canonical name: {alias!r}")
+            }
+        }
+    }
+    each _item in profiles["items"]() {
+        if ((not isinstance(profile, str)) or (not profile) or (not isinstance(tags, list)) or (not tags)) {
+            # py-stmt: raise ValueError(f'invalid profile {profile!r}')
+        }
+        if (not all("(isinstance(tag, str) and tag for tag in tags)")) {
+            # py-stmt: raise ValueError(f'{profile}: profile tags must be non-empty strings')
+        }
+        make unknown := (set(tags) - all_capabilities)
+        if unknown {
+            # py-stmt: raise ValueError(f"{profile}: unknown capability tag(s): {', '.join(sorted(unknown))}")
+        }
+    }
+    yield len(languages)
+}
+
+craft find_toolchains(item, which) {
+    # Find candidate executable names without invoking them.
+    yield "{command: path for command in item['toolchains'] if (path := which(command))}"
+}
+
+craft describe_toolchain(item, which) {
+    make found := find_toolchains(item, which)
+    if found {
+        yield ["available", found]
+    }
+    if item["toolchains"] {
+        yield ["not-found", found]
+    }
+    yield ["not-probed", found]
+}
+
+craft _normalize_name(value) {
+    yield ""["join"]("(character for character in value.casefold() if character.isalnum())")
+}
+
+craft resolve_ecosystem(data, query) {
+    make needle := _normalize_name(query)
+    if (not needle) {
+        yield nothing
+    }
+    each item in data["languages"] {
+        make candidates := [item["id"], item["name"], item["aliases"]]
+        if any("(_normalize_name(candidate) == needle for candidate in candidates)") {
+            yield item
+        }
+    }
+    yield nothing
+}
+
+craft select_ecosystems(data, category, profile, available_only, which) {
+    if ((category != nothing) and (not (category in CATEGORIES))) {
+        # py-stmt: raise ValueError(f'unknown ecosystem category: {category}')
+    }
+    if ((profile != nothing) and (not (profile in data["profiles"]))) {
+        # py-stmt: raise ValueError(f'unknown ecosystem profile: {profile}')
+    }
+    make preferred := pick(profile, set(data["profiles"]["get"](profile, [])), set())
+    make result := []
+    each source in data["languages"] {
+        if ((category != nothing) and (source["category"] != category)) {
+            continue
+        }
+        make item := dict(source)
+        make score := len(set(item["capabilities"])["intersection"](preferred))
+        if ((profile != nothing) and (score == 0)) {
+            continue
+        }
+        # py-assign: state, found = describe_toolchain(item, which)
+        vary _tmp_assign := describe_toolchain(item, which)
+        make state := _tmp_assign[0]
+        make found := _tmp_assign[1]
+        if (available_only and (state != "available")) {
+            continue
+        }
+        make _ := item["update"](score, state, found)
+        make _ := result["append"](item)
+    }
+    if (profile != nothing) {
+        make _ := result["sort"]("lambda item: (-item['profile_score'], item['index'])")
+    }
+    yield result
+}
+
+craft render_text(items, profile) {
+    vary heading := "Reference ecosystems: " ++ text(len(items)) ++ " result(s)"
+    if profile {
+        change heading := (heading + " | profile=" ++ text(profile))
+    }
+    make lines := [heading, ("-" * 96)]
+    each item in items {
+        make found := ", "["join"]("(f'{name}={path}' for name, path in item['toolchains_found'].items())")
+        make toolchain := (found or item["toolchain_state"])
+        make score := pick(item["profile_score"], " | match=" ++ text(item["profile_score"]), "")
+        make _ := lines["append"](text(item["index"]) ++ ". " ++ text(item["name"]) ++ " [" ++ text(item["category"]) ++ " / " ++ text(item["integration_layer"]) ++ "]\n    toolchain: " ++ text(toolchain) ++ text(score) ++ "\n    maps to: " ++ text(", "["join"](item["capabilities"])))
+    }
+    make _ := lines["append"]("Discovery is PATH-only. No external compiler, assembler, HDL or GPU tool is executed.")
+    make _ := lines["append"]("All 66 entries are catalogued references; native Reaper backend support is not implied.")
+    yield "\n"["join"](lines)
+}
+
+craft _print_json(items, profile) {
+    emit json["dumps"]({"schema": SCHEMA, "profile": profile, "count": len(items), "adapter_policy": "catalogued-only", "results": items}, false, 2)
+}
+
+craft main(argv, registry_path) {
+    make parser := argparse["ArgumentParser"]("reaper compat", "Inspect the 66 low-level language and toolchain reference ecosystems.")
+    make commands := parser["add_subparsers"]("command")
+    make list_parser := commands["add_parser"]("list", "list ecosystems")
+    make _ := list_parser["add_argument"]("--category", CATEGORIES)
+    make _ := list_parser["add_argument"]("--profile", PROFILES)
+    make _ := list_parser["add_argument"]("--available-only", "store_true")
+    make _ := list_parser["add_argument"]("--json", "store_true")
+    make show_parser := commands["add_parser"]("show", "show one ecosystem by name or alias")
+    make _ := show_parser["add_argument"]("name")
+    make _ := show_parser["add_argument"]("--json", "store_true")
+    make verify_parser := commands["add_parser"]("verify", "validate the 66-entry registry")
+    make _ := verify_parser["add_argument"]("--quiet", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := load_registry(registry_path)
+    if (args["command"] == "verify") {
+        if (not args["quiet"]) {
+            emit "Reference ecosystem registry: PASS (" ++ text(validate_registry(data)) ++ " entries)"
+        }
+        yield 0
+    }
+    if (args["command"] == "show") {
+        vary entry := resolve_ecosystem(data, args["name"])
+        if (entry == nothing) {
+            emit "reaper compat: unknown ecosystem " ++ text(args["name"])
+            yield 2
+        }
+        # py-assign: state, found = describe_toolchain(entry)
+        vary _tmp_assign := describe_toolchain(entry)
+        make state := _tmp_assign[0]
+        make found := _tmp_assign[1]
+        vary entry := dict(entry, state, found)
+        if args["json"] {
+            make _ := _print_json([entry])
+        } else {
+            emit render_text([entry])
+        }
+        yield 0
+    }
+    make category := getattr(args, "category", nothing)
+    make profile := getattr(args, "profile", nothing)
+    make available_only := getattr(args, "available_only", false)
+    make items := select_ecosystems(data, category, profile, available_only)
+    if getattr(args, "json", false) {
+        make _ := _print_json(items, profile)
+    } else {
+        emit render_text(items, profile)
+    }
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "reaper compat: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

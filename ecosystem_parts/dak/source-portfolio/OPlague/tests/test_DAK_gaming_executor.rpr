@@ -1,0 +1,66 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_DAK_gaming_executor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from tools import game_optimizer
+# py-import: from tools.DAK_gaming_executor import EXECUTOR_SCHEMA, GamingSessionExecutionError, restore_DAK_game_session, start_DAK_game_session
+# class DAKGamingExecutorTests(unittest.TestCase)
+craft DAKGamingExecutorTests__profile(self) {
+    yield {"schema": "DAK.gaming-session-profile.v1", "game_id": "sample-game", "engine": "directx12", "worker_count": 8, "multithreaded": true, "audio_enabled": true, "source_rules": ["GPR-13"], "execution_performed": false}
+}
+
+craft DAKGamingExecutorTests__test_start_requires_explicit_consent_before_power_plan_change(self) {
+    # py-with: patch.object(game_optimizer, 'start_game_session')
+    # py-with: self.assertRaises(PermissionError)
+    make _ := start_DAK_game_session(self["profile"](), false)
+    make _ := start["assert_not_called"]()
+}
+
+craft DAKGamingExecutorTests__test_start_delegates_to_snapshot_first_session_after_consent(self) {
+    make session := {"session_id": "session-1", "status": "active", "snapshot_id": "snapshot-1", "previous_power_scheme": {"guid": "old-plan"}, "applied_power_scheme_guid": "new-plan"}
+    # py-with: patch.object(game_optimizer, 'start_game_session', return_value=session)
+    make result := start_DAK_game_session(self["profile"](), true, "performance")
+    make _ := start["assert_called_once"]()
+    make _ := self["assertEqual"](start["call_args"]["args"][0], "sample-game")
+    make _ := self["assertEqual"](start["call_args"]["kwargs"]["power_mode"], "performance")
+    make _ := self["assertEqual"](result["schema"], EXECUTOR_SCHEMA)
+    make _ := self["assertTrue"](result["power_plan_changed"])
+    make _ := self["assertTrue"](result["restore_on_exit_required"])
+    make _ := self["assertFalse"](result["driver_state_changed"])
+}
+
+craft DAKGamingExecutorTests__test_invalid_profiles_and_modes_are_rejected_before_execution(self) {
+    make bad := self["profile"]()
+    # py-assign: bad['game_id'] = '../escape'
+    vary _tmp_assign := "../escape"
+    # py-with: patch.object(game_optimizer, 'start_game_session')
+    # py-with: self.assertRaises(GamingSessionExecutionError)
+    make _ := start_DAK_game_session(bad, true)
+    # py-with: self.assertRaises(GamingSessionExecutionError)
+    make _ := start_DAK_game_session(self["profile"](), true, "overclock")
+    make _ := start["assert_not_called"]()
+}
+
+craft DAKGamingExecutorTests__test_restore_delegates_to_compare_before_restore_session(self) {
+    make restored := {"session": {"game_name": "sample-game", "session_id": "session-1", "status": "restored"}}
+    # py-with: patch.object(game_optimizer, 'restore_game_session', return_value={'restored': True, **restored})
+    make result := restore_DAK_game_session()
+    make _ := restore["assert_called_once"]()
+    make _ := self["assertTrue"](result["restored"])
+    make _ := self["assertEqual"](result["status"], "restored")
+    make _ := self["assertFalse"](result["registry_changed"])
+}
+
+craft DAKGamingExecutorTests__test_external_power_plan_change_is_reported_not_overwritten(self) {
+    make session := {"game_name": "sample-game", "session_id": "session-1", "status": "restore_skipped_external_change"}
+    # py-with: patch.object(game_optimizer, 'restore_game_session', return_value={'restored': False, 'reason': 'external_power_plan_change', 'session': session})
+    make result := restore_DAK_game_session()
+    make _ := self["assertFalse"](result["restored"])
+    make _ := self["assertTrue"](result["active_external_plan_left_untouched"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

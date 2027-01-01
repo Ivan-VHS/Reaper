@@ -1,0 +1,95 @@
+# DIND / Reaper cinema delivery contracts.
+# Contract: dind.reaper.delivery.v1
+# Produces strictly validated master plans; encoders and container writers are explicit host providers.
+
+import "foundation.rpr" as base
+
+export craft dind_delivery_profile(format_name) {
+    when format_name == "EXR_HALF" {
+        yield ["OK", ["EXR_HALF", "OpenEXR", 16, "half_float", "ACEScg", ["RGBA", "Z", "normal", "albedo", "emission", "motion"], "ZIP_or_PIZ", "openexr.writer.v3"]]
+    }
+    when format_name == "EXR_FLOAT" {
+        yield ["OK", ["EXR_FLOAT", "OpenEXR", 32, "float", "ACEScg", ["RGBA", "Z", "normal", "albedo", "emission", "motion"], "ZIP_or_PIZ", "openexr.writer.v3"]]
+    }
+    when format_name == "DPX_10_LOG" {
+        yield ["OK", ["DPX_10_LOG", "DPX", 10, "log_or_linear_by_show_config", "Cineon_or_show_log", ["RGB"], "uncompressed", "dpx.writer.v1"]]
+    }
+    when format_name == "DPX_16_LINEAR" {
+        yield ["OK", ["DPX_16_LINEAR", "DPX", 16, "integer", "ACEScg_or_show_linear", ["RGB"], "uncompressed", "dpx.writer.v1"]]
+    }
+    when format_name == "PRORES_4444_XQ" {
+        yield ["OK", ["PRORES_4444_XQ", "MOV", 12, "yuv4444_or_rgba_alpha", "Rec709_or_Rec2020_PQ", ["video", "PCM_24_48kHz"], "ProRes_4444_XQ", "ffmpeg.prores.encoder"]]
+    }
+    when format_name == "DCP_4K_FLAT" {
+        yield ["OK", ["DCP_4K_FLAT", "DCP", 12, "XYZ", "DCI_P3", ["JPEG2000", "PCM_24_48kHz"], "JPEG2000_lossless_or_approved_profile", "jpeg2000.encoder", "dcp.packager"]]
+    }
+    when format_name == "DCP_2K_FLAT" {
+        yield ["OK", ["DCP_2K_FLAT", "DCP", 12, "XYZ", "DCI_P3", ["JPEG2000", "PCM_24_48kHz"], "JPEG2000_lossless_or_approved_profile", "jpeg2000.encoder", "dcp.packager"]]
+    }
+    yield ["ERR", "DIND-DEL-001", "delivery format is not in the DIND master profile catalogue"]
+}
+
+export craft dind_delivery_preflight(format_name, width, height, fps, alpha, capabilities) {
+    make profile_result := dind_delivery_profile(format_name)
+    when profile_result[0] != "OK" {
+        yield profile_result
+    }
+    when not base.dind_is_integer(width, 16, 16384) or not base.dind_is_integer(height, 16, 16384) or not base.dind_is_integer(fps, 1, 120) or kind(alpha) != "boolean" or kind(capabilities) != "list" {
+        yield ["ERR", "DIND-DEL-002", "dimensions, frame rate, alpha flag or host capabilities are invalid"]
+    }
+    make profile := profile_result[1]
+    vary missing := []
+    when not contains(capabilities, profile[size(profile) - 1]) {
+        change missing := push(missing, profile[size(profile) - 1])
+    }
+    when format_name == "DCP_4K_FLAT" or format_name == "DCP_2K_FLAT" {
+        when not contains(capabilities, "jpeg2000.encoder") { change missing := push(missing, "jpeg2000.encoder") }
+        when not contains(capabilities, "dcp.packager") { change missing := push(missing, "dcp.packager") }
+        when not contains(capabilities, "pcm_24_48k.writer") { change missing := push(missing, "pcm_24_48k.writer") }
+        when width % 2 != 0 or height % 2 != 0 { change missing := push(missing, "even_pixel_dimensions") }
+        when format_name == "DCP_4K_FLAT" and (width != 3996 or height != 2160) { change missing := push(missing, "expected_DCI_4K_FLAT_3996x2160") }
+        when format_name == "DCP_2K_FLAT" and (width != 1998 or height != 1080) { change missing := push(missing, "expected_DCI_2K_FLAT_1998x1080") }
+    }
+    when format_name == "PRORES_4444_XQ" {
+        when not contains(capabilities, "pcm_24_48k.writer") { change missing := push(missing, "pcm_24_48k.writer") }
+        when alpha and not contains(capabilities, "prores.alpha") { change missing := push(missing, "prores.alpha") }
+        when width % 2 != 0 or height % 2 != 0 { change missing := push(missing, "even_pixel_dimensions") }
+    }
+    when format_name == "EXR_HALF" or format_name == "EXR_FLOAT" {
+        when not contains(capabilities, "ocio.aces.config") { change missing := push(missing, "ocio.aces.config") }
+    }
+    when format_name == "DPX_10_LOG" or format_name == "DPX_16_LINEAR" {
+        when not contains(capabilities, "ocio.aces.config") { change missing := push(missing, "ocio.aces.config") }
+    }
+    when size(missing) > 0 {
+        yield ["BLOCKED", [profile, missing, "provider_installation_or_binding_required"]]
+    }
+    yield ["READY_FOR_HOST", [profile, width, height, fps, alpha, "no_encoder_invoked_by_reaper_reference_runtime"]]
+}
+
+export craft dind_cinema_master_manifest(project_id, sequence_id, format_name, width, height, fps, audio_layout, color_transform_id) {
+    when kind(project_id) != "text" or size(project_id) == 0 or kind(sequence_id) != "text" or size(sequence_id) == 0 {
+        yield ["ERR", "DIND-DEL-010", "project and sequence identifiers must be non-empty"]
+    }
+    when kind(audio_layout) != "text" or kind(color_transform_id) != "text" {
+        yield ["ERR", "DIND-DEL-011", "audio layout and colour transform identifiers must be explicit"]
+    }
+    make profile_result := dind_delivery_profile(format_name)
+    when profile_result[0] != "OK" { yield profile_result }
+    when not base.dind_is_integer(width, 16, 16384) or not base.dind_is_integer(height, 16, 16384) or not base.dind_is_integer(fps, 1, 120) {
+        yield ["ERR", "DIND-DEL-012", "master dimensions or frame rate are invalid"]
+    }
+    yield ["OK", [
+        "dind.cinema-master.manifest.v1", project_id, sequence_id, profile_result[1], width, height, fps,
+        audio_layout, color_transform_id, "frame_count_required", "source_timecode_required", "sha256_required",
+        "qc_required", "encoder_provider_required"
+    ]]
+}
+
+export craft dind_delivery_scope() {
+    yield [
+        "implemented", ["EXR_half_float_profiles", "EXR_float_profiles", "DPX_10bit_log_profiles", "DPX_16bit_linear_profiles", "ProRes_4444_XQ_profile", "2K_4K_DCP_profiles", "capability_preflight", "cinema_master_manifest"],
+        "provider_required", ["OpenEXR_writer", "DPX_writer", "FFmpeg_or_vendor_ProRes_encoder", "JPEG2000_encoder", "DCP_packager", "PCM_audio_writer", "OCIO_ACES_config"],
+        "warning", "A READY_FOR_HOST result is a verified dispatch plan, not an encoded master file."
+    ]
+}

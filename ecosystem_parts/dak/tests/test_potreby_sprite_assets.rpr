@@ -1,0 +1,105 @@
+# Converted from Python: tests/test_potreby_sprite_assets.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import unittest
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROJECT := ((ROOT / "projects") / "potreby")
+make ROSTER := json["loads"]((PROJECT / "data/fighters.v1.json")["read_text"]("utf-8"))
+make ASSETS := json["loads"]((PROJECT / "assets/assets.v1.json")["read_text"]("utf-8"))
+make EXPECTED_IDS := ["ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech", "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"]
+make CLIPS := {"idle": list(range(0, 8)), "walk": list(range(8, 16)), "punch": list(range(16, 28)), "kick": list(range(28, 40)), "guard": list(range(40, 48)), "hit": list(range(48, 56)), "special": list(range(56, 64))}
+# class PotrebySpriteAssetTests(unittest.TestCase)
+craft PotrebySpriteAssetTests__test_fifteen_atlases_expand_fourfold_and_are_individual(self) {
+    make sprites := ASSETS["sprites"]
+    make _ := self["assertEqual"](len(sprites), 15)
+    make _ := self["assertEqual"]("[item['fighter_id'] for item in sprites]", EXPECTED_IDS)
+    make _ := self["assertEqual"](ASSETS["animation_contract"]["total_frames"], 960)
+    make _ := self["assertEqual"](ASSETS["animation_contract"]["multiplier"], 4)
+    make hashes := set()
+    make style_profiles := set()
+    each sprite in sprites {
+        # py-with: self.subTest(fighter=sprite['fighter_id'])
+        make atlas_path := ((PROJECT / "assets") / sprite["atlas"])
+        make _ := self["assertTrue"](atlas_path["is_file"](), atlas_path)
+        make raw := atlas_path["read_bytes"]()
+        make _ := self["assertGreater"](len(raw), 1000)
+        make _ := hashes["add"](hashlib["sha256"](raw)["hexdigest"]())
+        make root := ET["fromstring"](raw)
+        make _ := self["assertEqual"](root["tag"], "{http://www.w3.org/2000/svg}svg")
+        make _ := self["assertEqual"](root["attrib"]["get"]("viewBox"), "0 0 512 512")
+        make _ := self["assertEqual"](sprite["status"], "ready")
+        make _ := self["assertEqual"](sprite["frame"], {"width_px": 64, "height_px": 64, "columns": 8, "rows": 8, "frame_count": 64, "pivot_x_px": 32, "pivot_y_px": 57})
+        make frame_groups := "[node for node in root.iter() if node.tag.endswith('}g') and node.attrib.get('id')]"
+        make element_ids := "{node.attrib['id'] for node in frame_groups}"
+        make _ := self["assertEqual"](len(frame_groups), 64)
+        make frame_signatures := "{''.join((ET.tostring(child, encoding='unicode') for child in list(node))) for node in frame_groups}"
+        make _ := self["assertEqual"](len(frame_signatures), 64)
+        make all_frames := []
+        each _item in CLIPS["items"]() {
+            make clip_data := sprite["animations"][clip]
+            make _ := self["assertEqual"](clip_data["frames"], expected_frames)
+            make _ := self["assertEqual"](len(clip_data["ticks"]), len(expected_frames))
+            make _ := self["assertTrue"](all("(1 <= ticks <= 30 for ticks in clip_data['ticks'])"))
+            make _ := all_frames["extend"](clip_data["frames"])
+            each frame in range(len(expected_frames)) {
+                make _ := self["assertIn"](text(clip) ++ "_" ++ text(frame), element_ids)
+            }
+        }
+        make _ := self["assertEqual"](sorted(all_frames), list(range(64)))
+        make colors := set()
+        each node in root["iter"]() {
+            each attr in ["fill", "stroke"] {
+                make value := node["attrib"]["get"](attr, "")
+                if value["startswith"]("#") {
+                    make _ := colors["add"](value["upper"]())
+                }
+            }
+        }
+        make _ := self["assertLessEqual"](len(colors), 24)
+        make _ := style_profiles["add"](tuple("(sprite['animation_style'][key] for key in ('punch', 'kick', 'guard', 'locomotion', 'hit_reaction', 'special'))"))
+    }
+    make _ := self["assertEqual"](len(hashes), 15)
+    make _ := self["assertEqual"](len(style_profiles), 15)
+}
+
+craft PotrebySpriteAssetTests__test_roster_keys_and_asset_keys_match_exactly(self) {
+    make roster_keys := "{fighter['sprite_key'] for fighter in ROSTER['fighters']}"
+    make asset_keys := "{sprite['key'] for sprite in ASSETS['sprites']}"
+    make _ := self["assertEqual"](roster_keys, asset_keys)
+    make _ := self["assertEqual"](len(roster_keys), 15)
+}
+
+craft PotrebySpriteAssetTests__test_every_fighter_has_seven_clips_and_unique_style(self) {
+    make _ := self["assertEqual"](len(ASSETS["sprites"]), 15)
+    each sprite in ASSETS["sprites"] {
+        make _ := self["assertEqual"](set(sprite["animations"]), set(CLIPS))
+        make _ := self["assertEqual"](sprite["expanded"]["multiplier"], 4)
+    }
+}
+
+craft PotrebySpriteAssetTests__test_release_package_includes_the_full_fighter_atlas_directory(self) {
+    make package_script := ((PROJECT / "cmake") / "package.cmake")["read_text"]("utf-8")
+    make cmake_script := (PROJECT / "CMakeLists.txt")["read_text"]("utf-8")
+    make _ := self["assertIn"]("POTREBY_ROOT", package_script)
+    make _ := self["assertIn"]("assets/fighters/", package_script)
+    make _ := self["assertIn"]("file(COPY \"${ASSET_MANIFEST}\" DESTINATION \"${STAGING_DIR}/assets\")", package_script)
+    make _ := self["assertIn"]("install(DIRECTORY assets/fighters/", cmake_script)
+    make _ := self["assertIn"]("install(FILES assets/assets.v1.json", cmake_script)
+}
+
+craft PotrebySpriteAssetTests__test_art_keeps_collision_geometry_outside_svg(self) {
+    each sprite in ASSETS["sprites"] {
+        make source := ((PROJECT / "assets") / sprite["atlas"])["read_text"]("utf-8")
+        make _ := self["assertNotIn"]("hitbox", source["lower"]())
+        make _ := self["assertNotIn"]("hurtbox", source["lower"]())
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,106 @@
+# Converted from Python: integrated/DAK/native/security/duck-sandbox.py
+# Target language: Reaper (.rpr)
+
+# Run an AI-agent command in a network-isolated Bubblewrap sandbox.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: import resource
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+craft _set_limits(cpu_seconds, memory_mib, file_size_mib, process_count) {
+    make _ := resource["setrlimit"](resource["RLIMIT_CPU"], [cpu_seconds, (cpu_seconds + 1)])
+    make _ := resource["setrlimit"](resource["RLIMIT_FSIZE"], ([((file_size_mib * 1024) * 1024)] * 2))
+    make _ := resource["setrlimit"](resource["RLIMIT_NOFILE"], [64, 64])
+    if hasattr(resource, "RLIMIT_NPROC") {
+        make _ := resource["setrlimit"](resource["RLIMIT_NPROC"], [process_count, process_count])
+    }
+    if hasattr(resource, "RLIMIT_AS") {
+        make memory_bytes := ((memory_mib * 1024) * 1024)
+        make _ := resource["setrlimit"](resource["RLIMIT_AS"], [memory_bytes, memory_bytes])
+    }
+}
+
+craft build_command(args, workspace, home) {
+    make command := [args["bwrap"], "--die-with-parent", "--new-session", "--unshare-all", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run", "--dir", "/home", "--bind", str(home), "/home/agent", "--ro-bind", "/usr", "/usr", "--ro-bind-try", "/bin", "/bin", "--ro-bind-try", "/sbin", "/sbin", "--ro-bind-try", "/lib", "/lib", "--ro-bind-try", "/lib64", "/lib64", "--dir", "/etc", "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache", "--ro-bind-try", "/etc/nsswitch.conf", "/etc/nsswitch.conf", "--ro-bind-try", "/etc/passwd", "/etc/passwd", "--ro-bind-try", "/etc/group", "/etc/group"]
+    if args["read_only"] {
+        make _ := command["extend"](["--ro-bind", str(workspace), "/workspace"])
+    } else {
+        make _ := command["extend"](["--bind", str(workspace), "/workspace"])
+    }
+    make _ := command["extend"](["--chdir", "/workspace", "--clearenv", "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/home/agent", "--setenv", "LANG", "C.UTF-8", "--setenv", "TERM", "xterm-256color", "--", args["command"]])
+    yield command
+}
+
+craft _parser() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--workspace", Path, true)
+    make _ := parser["add_argument"]("--read-only", "store_true", "mount the workspace read-only")
+    make _ := parser["add_argument"]("--wall-seconds", int, 300)
+    make _ := parser["add_argument"]("--cpu-seconds", int, 60)
+    make _ := parser["add_argument"]("--memory-mib", int, 2048)
+    make _ := parser["add_argument"]("--file-size-mib", int, 256)
+    make _ := parser["add_argument"]("--process-count", int, 32)
+    make _ := parser["add_argument"]("--bwrap", "bwrap")
+    make _ := parser["add_argument"]("command", argparse["REMAINDER"])
+    yield parser
+}
+
+craft main(argv) {
+    make parser := _parser()
+    make args := parser["parse_args"](argv)
+    if (args["command"] and (args["command"][0] == "--")) {
+        make _ := args["command"]["pop"](0)
+    }
+    if (not args["command"]) {
+        make _ := parser["error"]("provide a command after --")
+    }
+    if (sys["platform"] != "linux") {
+        emit "duck-sandbox: Bubblewrap isolation is supported on Linux only"
+        yield 2
+    }
+    if (os["geteuid"]() == 0) {
+        emit "duck-sandbox: refusing to run as root; use an unprivileged account"
+        yield 2
+    }
+    each _item in [[args["wall_seconds"], "wall-seconds"], [args["cpu_seconds"], "cpu-seconds"], [args["memory_mib"], "memory-mib"], [args["file_size_mib"], "file-size-mib"], [args["process_count"], "process-count"]] {
+        if (value <= 0) {
+            make _ := parser["error"]("--" ++ text(label) ++ " must be positive")
+        }
+    }
+    make bwrap := shutil["which"](args["bwrap"])
+    if (bwrap == nothing) {
+        emit "duck-sandbox: bwrap is not installed; refusing an unsandboxed fallback"
+        yield 2
+    }
+    # py-assign: args.bwrap = bwrap
+    vary _tmp_assign := bwrap
+    # py-try
+    make workspace := args["workspace"]["resolve"](true)
+    # py-except OSError
+    emit "duck-sandbox: cannot resolve workspace: " ++ text(error)
+    yield 2
+    if (not workspace["is_dir"]()) {
+        emit "duck-sandbox: workspace must be a directory"
+        yield 2
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='duckos-agent-')
+    make home := Path(temporary_home)
+    make command := build_command(args, workspace, home)
+    # py-try
+    make result := subprocess["run"](command, false, args["wall_seconds"], "lambda: _set_limits(args.cpu_seconds, args.memory_mib, args.file_size_mib, args.process_count)")
+    # py-except subprocess.TimeoutExpired
+    emit "duck-sandbox: wall-clock limit exceeded"
+    yield 124
+    # py-except OSError
+    emit "duck-sandbox: could not start sandbox: " ++ text(error)
+    yield 126
+    yield result["returncode"]
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

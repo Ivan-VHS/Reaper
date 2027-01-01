@@ -1,0 +1,58 @@
+# Converted from Python: integrated/DAK/tests/test_duck_ecosystem_map.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_duck_ecosystem_map import read_json, validate_map, validate_repository
+# class DuckEcosystemMapTests(unittest.TestCase)
+# @classmethod
+craft DuckEcosystemMapTests__setUpClass(cls) {
+    # py-assign: cls.data = read_json(ROOT / '.architecture' / 'duck-ecosystem.v1.json')
+    vary _tmp_assign := read_json(((ROOT / ".architecture") / "duck-ecosystem.v1.json"))
+    # py-assign: cls.schema = read_json(ROOT / '.architecture' / 'duck-ecosystem.v1.schema.json')
+    change _tmp_assign := read_json(((ROOT / ".architecture") / "duck-ecosystem.v1.schema.json"))
+}
+
+craft DuckEcosystemMapTests__test_committed_map_matches_schema_and_references(self) {
+    make _ := self["assertEqual"](validate_repository(ROOT), [])
+}
+
+craft DuckEcosystemMapTests__test_unknown_integration_peer_is_rejected(self) {
+    make data := json["loads"](json["dumps"](self["data"]))
+    make _ := data["repositories"][0]["integrates_with"]["append"]("unknown-peer")
+    make errors := validate_map(data, self["schema"])
+    make _ := self["assertTrue"](any("('unknown peer' in item for item in errors)"))
+}
+
+craft DuckEcosystemMapTests__test_unknown_edge_endpoint_is_rejected(self) {
+    make data := json["loads"](json["dumps"](self["data"]))
+    # py-assign: data['integration_edges'][0]['to'] = 'not-a-repository'
+    vary _tmp_assign := "not-a-repository"
+    make errors := validate_map(data, self["schema"])
+    make _ := self["assertTrue"](any("('unknown repository' in item for item in errors)"))
+}
+
+craft DuckEcosystemMapTests__test_duplicate_repository_identity_is_rejected(self) {
+    make data := json["loads"](json["dumps"](self["data"]))
+    make _ := data["repositories"]["append"](json["loads"](json["dumps"](data["repositories"][0])))
+    make errors := validate_map(data, self["schema"])
+    make _ := self["assertTrue"](any("('duplicate repository ids' in item for item in errors)"))
+    make _ := self["assertTrue"](any("('duplicate repository names' in item for item in errors)"))
+}
+
+craft DuckEcosystemMapTests__test_os_product_name_is_canonical(self) {
+    make data := json["loads"](json["dumps"](self["data"]))
+    # py-assign: data['product']['name'] = 'DAK OS'
+    vary _tmp_assign := "DAK OS"
+    make errors := validate_map(data, self["schema"])
+    make _ := self["assertTrue"](any("('product.name must remain Duck' in item for item in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

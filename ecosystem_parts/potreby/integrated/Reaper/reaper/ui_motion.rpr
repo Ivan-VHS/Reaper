@@ -1,0 +1,434 @@
+# Converted from Python: integrated/Reaper/reaper/ui_motion.py
+# Target language: Reaper (.rpr)
+
+# Accessible spring motion policy and native feedback for Tk desktop interfaces.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+make DURATIONS_MS := {"instant": 0, "micro": 100, "fast": 140, "standard": 180, "spatial": 220, "emphasis": 320}
+make EASING := "cubic-bezier(0.2, 0.8, 0.2, 1)"
+make INSTRUMENTAL_EASING := "cubic-bezier(0.05, 0.9, 0.2, 1)"
+make PADDLE_EASING := "cubic-bezier(0.22, 1.18, 0.36, 1)"
+make WATER_EASING := "cubic-bezier(0.37, 0, 0.63, 1)"
+# class MotionPreferences
+make reduce_motion := false
+make eco_visuals := false
+make sync_to_bpm := false
+make motion_mode := "normal"
+make stiffness := 240
+make damping := 22
+make stagger_ms := 55
+craft build_motion_preferences(reduce_motion, eco_visuals, motion_mode, stiffness, damping, stagger_ms) {
+    # Build a complete, bounded preference record for Reaper Studio.
+    make mode := pick((motion_mode in ["normal", "expressive", "reduced"]), motion_mode, "normal")
+    yield MotionPreferences(bool(reduce_motion), bool(eco_visuals), false, mode, max(80, min(520, int(stiffness))), max(6, min(50, int(damping))), max(0, min(180, int(stagger_ms))))
+}
+
+craft ease_out(progress) {
+    # Canonical fast-start/precise-stop cubic ease-out.
+    make t := max(0.0, min(1.0, float(progress)))
+    yield (1.0 - ((1.0 - t) ** 3))
+}
+
+craft reduced_motion_enabled() {
+    # Respect the explicit process override and native Windows preference.
+    make override := os["environ"]["get"]("UI_REDUCED_MOTION", "")["strip"]()["lower"]()
+    if (override in ["1", "true", "yes", "on"]) {
+        yield true
+    }
+    if (os["name"] == "nt") {
+        # py-try
+        # py-import: import ctypes
+        make enabled := ctypes["c_int"](1)
+        if ctypes["windll"]["user32"]["SystemParametersInfoW"](4162, 0, ctypes["byref"](enabled), 0) {
+            yield (not bool(enabled["value"]))
+        }
+        # py-except (AttributeError, OSError, TypeError)
+        # pass
+    }
+    yield false
+}
+
+craft _settings_path(app_key) {
+    make base := os["environ"]["get"]("APPDATA")
+    if base {
+        yield ((Path(base) / app_key) / "ui-motion.json")
+    }
+    make config_home := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    yield ((config_home / app_key) / "ui-motion.json")
+}
+
+craft _bounded_int(value, default, minimum, maximum) {
+    # py-try
+    yield max(minimum, min(maximum, int(value)))
+    # py-except (TypeError, ValueError, OverflowError)
+    yield default
+}
+
+craft load_preferences(app_key) {
+    # py-try
+    make payload := json["loads"](_settings_path(app_key)["read_text"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        yield MotionPreferences()
+    }
+    vary mode := payload["get"]("motion_mode", "normal")
+    if (not (mode in MOTION_PROFILES)) {
+        change mode := "normal"
+    }
+    yield MotionPreferences(bool(payload["get"]("reduce_motion", false)), bool(payload["get"]("eco_visuals", false)), bool(payload["get"]("sync_to_bpm", false)), mode, _bounded_int(payload["get"]("stiffness", 240), 240, 80, 520), _bounded_int(payload["get"]("damping", 22), 22, 6, 50), _bounded_int(payload["get"]("stagger_ms", 55), 55, 0, 180))
+    # py-except (OSError, ValueError, TypeError)
+    yield MotionPreferences()
+}
+
+craft save_preferences(app_key, preferences) {
+    make path := _settings_path(app_key)
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    make payload := {"version": 2}
+    make _ := path["write_text"]((json["dumps"](payload, false, 2) + "\n"), "utf-8")
+    # py-except OSError
+    yield nothing
+}
+
+craft duration_for(category, preferences) {
+    # Return a bounded duration; all retained reduced-motion effects stay <=80 ms.
+    make duration := DURATIONS_MS["get"](category)
+    if (duration == nothing) {
+        # py-stmt: raise ValueError(f'Unknown motion category: {category}')
+    }
+    make prefs := (preferences or MotionPreferences())
+    if (reduced_motion_enabled() or prefs["reduce_motion"] or prefs["eco_visuals"] or (prefs["motion_mode"] == "reduced")) {
+        yield min(duration, 80)
+    }
+    if (prefs["motion_mode"] == "expressive") {
+        yield min(380, round((duration * 1.15)))
+    }
+    yield duration
+}
+
+craft drapery_fold_offset(phase, position, amplitude) {
+    # Return a finite, bounded displacement for one vertical fabric fold.
+    change phase := float(phase)
+    change position := float(position)
+    change amplitude := float(amplitude)
+    if (not all("(math.isfinite(value) for value in (phase, position, amplitude))")) {
+        # py-stmt: raise ValueError('Drapery parameters must be finite')
+    }
+    change amplitude := max(0.0, min(4.0, amplitude))
+    yield (math["sin"]((phase + (position * 0.72))) * amplitude)
+}
+
+# class DraperyAccent(tk.Canvas)
+# Small animated cloth treatment for a product masthead, never a work pane.
+craft DraperyAccent____init__(self, master) {
+    make _ := super()["__init__"](master, height, "#8F542C", 0, 0)
+    # py-assign: self.app_key = app_key
+    vary _tmp_assign := app_key
+    # py-assign: self._height = max(20, int(height))
+    change _tmp_assign := max(20, int(height))
+    # py-assign: self.preferences = load_preferences(app_key)
+    change _tmp_assign := load_preferences(app_key)
+    # py-assign: self.phase = 0.0
+    change _tmp_assign := 0.0
+    # py-ann: self._after_id: str | None = None
+    make _ := self["bind"]("<Configure>", self["_on_configure"], "+")
+    make _ := self["bind"]("<Destroy>", self["_on_destroy"], "+")
+    make _ := self["_draw"]()
+    make _ := self["_sync_timer"]()
+}
+
+craft DraperyAccent__set_preferences(self, preferences) {
+    # py-assign: self.preferences = preferences
+    vary _tmp_assign := preferences
+    make _ := self["_sync_timer"]()
+    make _ := self["_draw"]()
+}
+
+craft DraperyAccent___motion_allowed(self) {
+    yield (not (self["preferences"]["reduce_motion"] or self["preferences"]["eco_visuals"] or reduced_motion_enabled()))
+}
+
+craft DraperyAccent___on_configure(self, _event) {
+    make _ := self["_draw"]()
+}
+
+craft DraperyAccent___on_destroy(self, event) {
+    if (event["widget"] == self) {
+        make _ := self["_cancel_timer"]()
+    }
+}
+
+craft DraperyAccent___cancel_timer(self) {
+    if (self["_after_id"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_after_id"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._after_id = None
+        vary _tmp_assign := nothing
+    }
+}
+
+craft DraperyAccent___sync_timer(self) {
+    if self["_motion_allowed"]() {
+        if (self["_after_id"] == nothing) {
+            # py-assign: self._after_id = self.after(110, self._tick)
+            vary _tmp_assign := self["after"](110, self["_tick"])
+        }
+        yield nothing
+    }
+    make _ := self["_cancel_timer"]()
+    # py-assign: self.phase = 0.0
+    vary _tmp_assign := 0.0
+}
+
+craft DraperyAccent___tick(self) {
+    # py-assign: self._after_id = None
+    vary _tmp_assign := nothing
+    if ((not self["winfo_exists"]()) or (not self["_motion_allowed"]())) {
+        yield nothing
+    }
+    # py-assign: self.phase = (self.phase + 0.045) % (2.0 * math.pi)
+    change _tmp_assign := ((self["phase"] + 0.045) % (2.0 * math["pi"]))
+    make _ := self["_draw"]()
+    # py-assign: self._after_id = self.after(110, self._tick)
+    change _tmp_assign := self["after"](110, self["_tick"])
+}
+
+craft DraperyAccent___draw(self) {
+    make width := max(1, self["winfo_width"]())
+    make height := self["_height"]
+    make _ := self["delete"]("drapery")
+    make _ := self["create_rectangle"](0, 0, width, height, "#9B5D30", "", "drapery")
+    make spacing := (width / max(8, min(28, ((width // 58) or 8))))
+    make fold_count := int(math["ceil"]((width / spacing)))
+    vary amplitude := pick(self["preferences"]["expressive_motion"], 2.2, 1.0)
+    if (not self["_motion_allowed"]()) {
+        change amplitude := 0.0
+    }
+    each index in range((fold_count + 1)) {
+        make center := (index * spacing)
+        make points := []
+        make highlight := []
+        each step in range(6) {
+            make y := ((height * step) / 5)
+            make offset := drapery_fold_offset((self["phase"] + (index * 0.47)), (step * 0.18), amplitude)
+            make _ := points["extend"]([(center + offset), y])
+            make _ := highlight["extend"]([((center + (spacing * 0.16)) + offset), y])
+        }
+        make _ := self["create_line"](true, 12, "#542D1B", max(3, (spacing * 0.13)), tk["ROUND"], "drapery")
+        make _ := self["create_line"](true, 12, "#EBC17F", max(1, (spacing * 0.035)), tk["ROUND"], "drapery")
+    }
+    make _ := self["create_rectangle"](0, 0, width, 2, "#F2D39A", "", "drapery")
+    make _ := self["create_rectangle"](0, (height - 3), width, height, "#4B2818", "", "drapery")
+}
+
+# class Spring1D
+# Bounded spring integrator used by non-blocking Tk window feedback.
+craft Spring1D____init__(self, initial, stiffness, damping, mass) {
+    # py-assign: self.value = float(initial)
+    vary _tmp_assign := float(initial)
+    # py-assign: self.target = float(initial)
+    change _tmp_assign := float(initial)
+    # py-assign: self.velocity = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.stiffness = max(1.0, float(stiffness))
+    change _tmp_assign := max(1.0, float(stiffness))
+    # py-assign: self.damping = max(0.0, float(damping))
+    change _tmp_assign := max(0.0, float(damping))
+    # py-assign: self.mass = max(0.001, float(mass))
+    change _tmp_assign := max(0.001, float(mass))
+}
+
+craft Spring1D__set_target(self, value) {
+    # py-assign: self.target = float(value)
+    vary _tmp_assign := float(value)
+}
+
+craft Spring1D__snap(self, value) {
+    # py-assign: self.value = self.target = float(value)
+    vary _tmp_assign := float(value)
+    # py-assign: self.velocity = 0.0
+    change _tmp_assign := 0.0
+}
+
+craft Spring1D__step(self, dt, stiffness, damping) {
+    make k := max(1.0, float(pick((stiffness != nothing), stiffness, self["stiffness"])))
+    make c := max(0.0, float(pick((damping != nothing), damping, self["damping"])))
+    make frame := max(0.0, min(float(dt), 0.032))
+    make h := (frame / 2.0)
+    each _ in range(2) {
+        make acceleration := ((((-k) * (self["value"] - self["target"])) - (c * self["velocity"])) / self["mass"])
+        # py-aug: self.velocity += acceleration * h
+        # py-aug: self.value += self.velocity * h
+    }
+    if ((abs((self["value"] - self["target"])) < 0.001) and (abs(self["velocity"]) < 0.001)) {
+        # py-assign: self.value = self.target
+        vary _tmp_assign := self["target"]
+        # py-assign: self.velocity = 0.0
+        vary _tmp_assign := 0.0
+    }
+    yield self["value"]
+}
+
+# class MotionController
+# Non-blocking window and toast feedback; never touches worker or DSP timing.
+craft MotionController____init__(self, root) {
+    # py-assign: self.root = root
+    vary _tmp_assign := root
+    # py-assign: self.app_key = app_key
+    change _tmp_assign := app_key
+    # py-assign: self.duration_ms = max(0, int(duration_ms))
+    change _tmp_assign := max(0, int(duration_ms))
+    # py-assign: self.preferences = load_preferences(app_key)
+    change _tmp_assign := load_preferences(app_key)
+    # py-ann: self._after_id: str | None = None
+    # py-assign: self._enabled = self._motion_enabled()
+    change _tmp_assign := self["_motion_enabled"]()
+    # py-ann: self._toasts: list[tk.Toplevel] = []
+}
+
+craft MotionController___motion_enabled(self) {
+    yield (not (reduced_motion_enabled() or self["preferences"]["reduce_motion"] or self["preferences"]["eco_visuals"] or (self["preferences"]["motion_mode"] == "reduced")))
+}
+
+craft MotionController__update_preferences(self, preferences) {
+    make mode := pick((preferences["motion_mode"] in MOTION_PROFILES), preferences["motion_mode"], "normal")
+    # py-assign: self.preferences = MotionPreferences(bool(preferences.reduce_motion), bool(preferences.eco_visuals), bool(preferences.sync_to_bpm), mode, _bounded_int(preferences.stiffness, 240, 80, 520), _bounded_int(preferences.damping, 22, 6, 50), _bounded_int(preferences.stagger_ms, 55, 0, 180))
+    vary _tmp_assign := MotionPreferences(bool(preferences["reduce_motion"]), bool(preferences["eco_visuals"]), bool(preferences["sync_to_bpm"]), mode, _bounded_int(preferences["stiffness"], 240, 80, 520), _bounded_int(preferences["damping"], 22, 6, 50), _bounded_int(preferences["stagger_ms"], 55, 0, 180))
+    make _ := save_preferences(self["app_key"], self["preferences"])
+    # py-assign: self._enabled = self._motion_enabled()
+    change _tmp_assign := self["_motion_enabled"]()
+    if (not self["_enabled"]) {
+        make _ := self["cancel"]()
+    }
+}
+
+craft MotionController__fade_in(self) {
+    make duration := duration_for("standard", self["preferences"])
+    if ((not self["_enabled"]) or (duration == 0) or (self["duration_ms"] == 0)) {
+        yield nothing
+    }
+    # py-assign: self.duration_ms = duration
+    vary _tmp_assign := duration
+    # py-try
+    make _ := self["_start"]()
+    # py-except tk.TclError
+    # py-assign: self._enabled = False
+    change _tmp_assign := false
+}
+
+craft MotionController___start(self) {
+    if (not self["_enabled"]) {
+        yield nothing
+    }
+    # py-try
+    make _ := self["root"]["attributes"]("-alpha", 0.94)
+    # py-except (tk.TclError, TypeError)
+    # py-assign: self._enabled = False
+    vary _tmp_assign := false
+    yield nothing
+    make _ := self["_tick"](0)
+}
+
+craft MotionController___tick(self, elapsed_ms) {
+    if (not self["_enabled"]) {
+        yield nothing
+    }
+    make progress := min(1.0, (elapsed_ms / max(1, self["duration_ms"])))
+    # py-try
+    make alpha := (0.94 + (0.06 * ease_out(progress)))
+    make _ := self["root"]["attributes"]("-alpha", alpha)
+    # py-except (tk.TclError, TypeError)
+    # py-assign: self._enabled = False
+    vary _tmp_assign := false
+    yield nothing
+    if (progress < 1.0) {
+        # py-assign: self._after_id = self.root.after(16, self._tick, min(self.duration_ms, elapsed_ms + 16))
+        vary _tmp_assign := self["root"]["after"](16, self["_tick"], min(self["duration_ms"], (elapsed_ms + 16)))
+    } else {
+        # py-assign: self._after_id = None
+        vary _tmp_assign := nothing
+    }
+}
+
+craft MotionController__show_toast(self, message, kind) {
+    # Show a compact, dismissible native toast with a spring entrance.
+    if ((not isinstance(message, str)) or (not message["strip"]())) {
+        yield nothing
+    }
+    # py-try
+    make toast := tk["Toplevel"](self["root"])
+    make _ := toast["overrideredirect"](true)
+    make _ := toast["transient"](self["root"])
+    make danger := (kind["casefold"]() in ["error", "danger", "warning"])
+    make accent := pick(danger, "#B51A10", "#0039A6")
+    make surface := "#0B1F3A"
+    make frame := tk["Frame"](toast, surface, 14, 10, 1, "#58718F")
+    make _ := frame["pack"]("both", true)
+    make _ := tk["Frame"](frame, accent, 3)["pack"]("x", [0, 8])
+    make _ := tk["Label"](frame, message[slice_range(0, 220)], surface, "#FFFFFF", "left", "w", 360, ["Segoe UI", 9, "bold"])["pack"]("x")
+    make _ := toast["update_idletasks"]()
+    make _ := self["root"]["update_idletasks"]()
+    make width := toast["winfo_reqwidth"]()
+    make height := toast["winfo_reqheight"]()
+    make root_x := self["root"]["winfo_rootx"]()
+    make root_y := self["root"]["winfo_rooty"]()
+    make root_w := max(1, self["root"]["winfo_width"]())
+    make root_h := max(1, self["root"]["winfo_height"]())
+    make x := max(8, (((root_x + root_w) - width) - 20))
+    make stack_offset := (len(self["_toasts"]) * (height + 8))
+    make target_y := max(8, ((((root_y + root_h) - height) - 20) - stack_offset))
+    make _ := toast["geometry"]("+" ++ text(x) ++ "+" ++ text((target_y + pick(self["_enabled"], 12, 0))))
+    make _ := self["_toasts"]["append"](toast)
+    craft dismiss(_event) {
+        if (toast in self["_toasts"]) {
+            make _ := self["_toasts"]["remove"](toast)
+        }
+        # py-try
+        make _ := toast["destroy"]()
+        # py-except tk.TclError
+        # pass
+    }
+
+    make _ := toast["bind"]("<Button-1>", dismiss)
+    if self["_enabled"] {
+        make spring := Spring1D(12.0, self["preferences"]["stiffness"], self["preferences"]["damping"])
+        craft animate() {
+            # py-try
+            make value := spring["step"](0.016, self["preferences"]["stiffness"], self["preferences"]["damping"])
+            make _ := toast["geometry"]("+" ++ text(x) ++ "+" ++ text((target_y + max(0, round(value)))))
+            if (abs(value) > 0.25) {
+                make stagger := max(0, min(720, ((len(self["_toasts"]) - 1) * self["preferences"]["stagger_ms"])))
+                make _ := toast["after"](stagger, animate)
+            }
+            # py-except tk.TclError
+            yield nothing
+        }
+
+        make _ := toast["after"](16, animate)
+    }
+    make _ := toast["after"](max(800, int(lifetime_ms)), dismiss)
+    # py-except (tk.TclError, TypeError, RuntimeError)
+    yield nothing
+}
+
+craft MotionController__cancel(self) {
+    # Cancel a pending animation and leave the window fully visible.
+    if (self["_after_id"] != nothing) {
+        # py-try
+        make _ := self["root"]["after_cancel"](self["_after_id"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._after_id = None
+        vary _tmp_assign := nothing
+    }
+    # py-try
+    make _ := self["root"]["attributes"]("-alpha", 1.0)
+    # py-except (tk.TclError, TypeError)
+    # pass
+}

@@ -1,0 +1,31 @@
+# Converted from Python: tests/test_inspection_package_root.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: import oplague
+# py-import: import oplague.inspection as canonical
+# py-import: import oplague.package_inspector as compatibility
+# class InspectionPackageRootTests(unittest.TestCase)
+craft InspectionPackageRootTests__test_package_root_and_compatibility_facade_share_one_implementation(self) {
+    make _ := self["assertIs"](oplague["inspect_package"], canonical["inspect_package"])
+    make _ := self["assertIs"](oplague["parse_inf_text"], canonical["parse_inf_text"])
+    make _ := self["assertIs"](compatibility["inspect_package"], canonical["inspect_package"])
+    make _ := self["assertIs"](compatibility["parse_inf_text"], canonical["parse_inf_text"])
+}
+
+craft InspectionPackageRootTests__test_public_limits_are_the_canonical_limits(self) {
+    each name in ["MAX_PACKAGE_BYTES", "MAX_ARCHIVE_ENTRIES", "MAX_EXPANDED_BYTES", "MAX_INF_BYTES", "MAX_COMPRESSION_RATIO"] {
+        make _ := self["assertEqual"](getattr(oplague, name), getattr(canonical, name))
+        make _ := self["assertIn"](name, oplague["__all__"])
+    }
+}
+
+craft InspectionPackageRootTests__test_public_surface_exports_canonical_functions(self) {
+    make _ := self["assertIn"]("inspect_package", oplague["__all__"])
+    make _ := self["assertIn"]("parse_inf_text", oplague["__all__"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

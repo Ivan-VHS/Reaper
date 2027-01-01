@@ -1,0 +1,69 @@
+# Converted from Python: tools/test_repository_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parent"]))
+# py-import: import repository_audit
+# class RepositoryAuditTests(unittest.TestCase)
+craft RepositoryAuditTests__setUp(self) {
+    # py-assign: self.report = {'findings': []}
+    vary _tmp_assign := {"findings": []}
+}
+
+craft RepositoryAuditTests__codes(self) {
+    yield "{item['code'] for item in self.report['findings']}"
+}
+
+craft RepositoryAuditTests__test_detects_conflict_markers(self) {
+    make _ := repository_audit["inspect_blob"]("src/example.cpp", "b'int main() {\\n<<<<<<< HEAD\\n}\\n'", self["report"])
+    make _ := self["assertIn"]("CONFLICT_MARKER", self["codes"]())
+}
+
+craft RepositoryAuditTests__test_detects_invalid_utf8(self) {
+    make _ := repository_audit["inspect_blob"]("src/bad.cpp", "b'\\xff\\xfe'", self["report"])
+    make _ := self["assertIn"]("INVALID_UTF8", self["codes"]())
+}
+
+craft RepositoryAuditTests__test_preserved_archive_encoding_is_warning_not_blocking(self) {
+    make _ := repository_audit["inspect_blob"]("Project-Source-Snapshots/old-notes.txt", "b'\\xff\\xfe'", self["report"])
+    make invalid := "[x for x in self.report['findings'] if x['code'] == 'INVALID_UTF8']"
+    make _ := self["assertEqual"](len(invalid), 1)
+    make _ := self["assertEqual"](invalid[0]["severity"], "warning")
+}
+
+craft RepositoryAuditTests__test_detects_bom_and_crlf_as_warnings(self) {
+    make _ := repository_audit["inspect_blob"]("docs/example.md", "b'\\xef\\xbb\\xbf# Title\\r\\n'", self["report"])
+    make _ := self["assertIn"]("UTF8_BOM", self["codes"]())
+    make _ := self["assertIn"]("LINE_ENDINGS", self["codes"]())
+    make _ := self["assertFalse"](any("(x['severity'] == 'error' for x in self.report['findings'])"))
+}
+
+craft RepositoryAuditTests__test_detects_credential_shape_without_exposing_value(self) {
+    make sample := (("b'const char* token = \"ghp_'" + ("b'A'" * 36)) + "b'\";\\n'")
+    make _ := repository_audit["inspect_blob"]("src/config.cpp", sample, self["report"])
+    make hits := "[x for x in self.report['findings'] if x['code'] == 'POTENTIAL_SECRET']"
+    make _ := self["assertEqual"](len(hits), 1)
+    make _ := self["assertNotIn"]("ghp_", hits[0]["message"])
+}
+
+craft RepositoryAuditTests__test_ignores_binary_assets_for_text_checks(self) {
+    make _ := repository_audit["inspect_blob"]("assets/art.png", "b'\\x89PNG\\x00<<<<<<<'", self["report"])
+    make _ := self["assertEqual"](self["report"]["findings"], [])
+}
+
+craft RepositoryAuditTests__test_staged_guard_blocks_build_outputs_and_compiled_artifacts(self) {
+    make _ := repository_audit["inspect_blob"]("build-release/bin/potreby.exe", "b'binary'", self["report"], true)
+    make _ := self["assertIn"]("BUILD_OUTPUT_STAGED", self["codes"]())
+    make _ := self["assertIn"]("BINARY_ARTIFACT_STAGED", self["codes"]())
+}
+
+craft RepositoryAuditTests__test_flags_tracked_os_debris(self) {
+    make _ := repository_audit["inspect_blob"]("assets/Thumbs.db", "b'metadata'", self["report"])
+    make _ := self["assertIn"]("OS_DEBRIS", self["codes"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,88 @@
+# DIND video timeline and delivery integrity checks.
+# This is an acceptance gate over host receipts, not a video renderer or codec runtime.
+# Audio DSP/mixing remains delegated to VentuSample.
+
+export craft validate_timeline(shots, fps) {
+    when fps <= 0 { yield ["error", "DIND-TIME-001 fps must be positive"] }
+    when size(shots) == 0 { yield ["error", "DIND-TIME-002 at least one shot is required"] }
+
+    vary findings := []
+    vary previous_end := -1
+    vary previous_outgoing := ""
+    each shot in shots {
+        when shot[0] == "" {
+            change findings := push(findings, ["empty_shot_id"])
+        }
+        when shot[1] < 0 or shot[2] < shot[1] {
+            change findings := push(findings, [shot[0], "invalid_frame_range"])
+        }
+        when previous_end >= 0 and shot[1] < previous_end {
+            change findings := push(findings, [shot[0], "overlapping_or_out_of_order_shot"])
+        }
+        when previous_outgoing != "" and shot[3] != previous_outgoing {
+            change findings := push(findings, [shot[0], "continuity_handoff_mismatch"])
+        }
+        change previous_end := shot[2]
+        change previous_outgoing := shot[4]
+    }
+
+    yield {
+        "schema": "dind.timeline-integrity.v1",
+        "fps": fps,
+        "shot_count": size(shots),
+        "findings": findings,
+        "status": (size(findings) == 0)
+    }
+}
+
+export craft validate_delivery_receipts(required_artifacts, receipts) {
+    vary missing := []
+    vary unverified := []
+    each required_id in required_artifacts {
+        vary found := false
+        each receipt in receipts {
+            when receipt[0] == required_id {
+                change found := true
+                when receipt[1] == "" or receipt[2] != "verified" or receipt[3] == "" or receipt[4] == "" {
+                    change unverified := push(unverified, required_id)
+                }
+            }
+        }
+        when not found {
+            change missing := push(missing, required_id)
+        }
+    }
+    yield {
+        "schema": "dind.artifact-receipt-audit.v1",
+        "missing_artifacts": missing,
+        "unverified_artifacts": unverified,
+        "complete": size(missing) == 0 and size(unverified) == 0
+    }
+}
+
+export craft build_delivery_gate(timeline_report, receipt_report, audio_owner) {
+    when timeline_report["schema"] != "dind.timeline-integrity.v1" {
+        yield ["error", "DIND-TIME-003 unsupported timeline report"]
+    }
+    when receipt_report["schema"] != "dind.artifact-receipt-audit.v1" {
+        yield ["error", "DIND-TIME-004 unsupported receipt report"]
+    }
+    when audio_owner != "VentuSample" {
+        yield ["blocked", "audio DSP ownership must remain in VentuSample"]
+    }
+    when not timeline_report["status"] or not receipt_report["complete"] {
+        yield {
+            "schema": "dind.delivery-gate.v1",
+            "status": "awaiting_host_artifacts_or_repairs",
+            "master_accepted": false,
+            "host_execution": "not_claimed"
+        }
+    }
+    yield {
+        "schema": "dind.delivery-gate.v1",
+        "status": "evidence_complete_pending_master_review",
+        "master_accepted": false,
+        "host_execution": "receipts_verified",
+        "final_review_required": true
+    }
+}

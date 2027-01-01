@@ -1,0 +1,69 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_atomic_quantum.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from tools.atomic_quantum import AtomicQuantumEvidenceError, compare_metric_records, known_function, load_catalogue, summarize_report, validate_report
+# class AtomicQuantumEvidenceTests(unittest.TestCase)
+craft AtomicQuantumEvidenceTests__setUp(self) {
+    # py-assign: self.report = {'schema': 'ivan-vhs.atomic-quantum-report.v1', 'function_id': 'telem_system_health_133', 'quality': 'simulated', 'source_sha256': 'a' * 64, 'window_start_epoch': 100, 'window_end_epoch': 200, 'sample_count': 10, 'metrics': {'coherence': {'value': 0.92, 'unit': 'ratio', 'absolute_uncertainty': 0.01}}}
+    vary _tmp_assign := {"schema": "ivan-vhs.atomic-quantum-report.v1", "function_id": "telem_system_health_133", "quality": "simulated", "source_sha256": ("a" * 64), "window_start_epoch": 100, "window_end_epoch": 200, "sample_count": 10, "metrics": {"coherence": {"value": 0.92, "unit": "ratio", "absolute_uncertainty": 0.01}}}
+}
+
+craft AtomicQuantumEvidenceTests__test_catalogue_is_133_unique_entries(self) {
+    make rows := load_catalogue()["functions"]
+    make _ := self["assertEqual"](len(rows), 133)
+    make _ := self["assertEqual"](len("{row['id'] for row in rows}"), 133)
+    make _ := self["assertTrue"](known_function("atom_superpose_basis_01"))
+    make _ := self["assertFalse"](known_function("fake_quantum_operation"))
+}
+
+craft AtomicQuantumEvidenceTests__test_report_validation_and_summary(self) {
+    make clean := validate_report(self["report"])
+    make _ := self["assertTrue"](clean["read_only"])
+    make _ := self["assertEqual"](clean["evidence_class"], "simulated")
+    make summary := summarize_report(self["report"])
+    make _ := self["assertEqual"](summary["metric_count"], 1)
+    make _ := self["assertTrue"](summary["advisory_only"])
+}
+
+craft AtomicQuantumEvidenceTests__test_comparison_requires_same_window_and_quality(self) {
+    make other := dict(self["report"])
+    # py-assign: other['source_sha256'] = 'b' * 64
+    vary _tmp_assign := ("b" * 64)
+    # py-assign: other['metrics'] = {'coherence': {'value': 0.9, 'unit': 'ratio', 'absolute_uncertainty': 0.005}}
+    change _tmp_assign := {"coherence": {"value": 0.9, "unit": "ratio", "absolute_uncertainty": 0.005}}
+    make result := compare_metric_records(self["report"], other, "coherence")
+    make _ := self["assertAlmostEqual"](result["delta"], (-0.02))
+    make _ := self["assertTrue"](result["uncertainty_envelopes_disjoint"])
+    # py-assign: other['window_end_epoch'] = 201
+    change _tmp_assign := 201
+    # py-with: self.assertRaises(AtomicQuantumEvidenceError)
+    make _ := compare_metric_records(self["report"], other, "coherence")
+}
+
+craft AtomicQuantumEvidenceTests__test_bad_provenance_and_unknown_id_rejected(self) {
+    vary bad := dict(self["report"])
+    # py-assign: bad['source_sha256'] = 'not-a-digest'
+    vary _tmp_assign := "not-a-digest"
+    # py-with: self.assertRaises(AtomicQuantumEvidenceError)
+    make _ := validate_report(bad)
+    change bad := dict(self["report"])
+    # py-assign: bad['function_id'] = 'unknown'
+    change _tmp_assign := "unknown"
+    # py-with: self.assertRaises(AtomicQuantumEvidenceError)
+    make _ := validate_report(bad)
+}
+
+craft AtomicQuantumEvidenceTests__test_observed_quality_cannot_skip_provenance(self) {
+    make bad := dict(self["report"])
+    # py-assign: bad['quality'] = 'observed'
+    vary _tmp_assign := "observed"
+    # py-assign: bad['source_sha256'] = 'x' * 64
+    change _tmp_assign := ("x" * 64)
+    # py-with: self.assertRaises(AtomicQuantumEvidenceError)
+    make _ := validate_report(bad)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

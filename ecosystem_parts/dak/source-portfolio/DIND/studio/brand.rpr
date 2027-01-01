@@ -1,0 +1,72 @@
+# DIND studio identity and visual design contract.
+# All application-facing theme data is native Reaper source.
+# CINEMATIC NOIR: precise, quiet, frame-first, high-contrast.
+#
+# Brand direction:
+# - Black is the workspace, not decoration.
+# - Signal yellow is reserved for selection, focus and primary actions.
+# - White carries primary content and controls.
+# - Gray carries secondary metadata and inactive information.
+# - Timelines, frame borders and exposure geometry provide visual rhythm.
+# - Never let status color be the only signal for state.
+#
+# Color tokens are intentionally aligned with the existing Duck / Mora shell.
+
+export craft brand_identity() {
+    yield [
+        "DIND",
+        "Digital Image & Narrative Director",
+        "CINEMATIC NOIR",
+        "Make the frame. Shape the motion. Tell the story.",
+        "Reaper",
+        ".rpr",
+        "studio.identity.v1"
+    ]
+}
+
+export craft theme_tokens() {
+    yield [
+        ["canvas", "#080808", "Primary workspace background"],
+        ["surface", "#151515", "Panels and dock surfaces"],
+        ["elevated", "#202020", "Raised cards and selected panes"],
+        ["text-primary", "#FFFFFF", "Primary labels and content"],
+        ["text-muted", "#A7A7A7", "Secondary labels and metadata"],
+        ["signal", "#F4D21F", "Selection, focus and primary action"],
+        ["border", "#363636", "Quiet separators and panel outlines"],
+        ["danger", "#D64A4A", "Destructive or blocking states"]
+    ]
+}
+
+export craft visual_rules() {
+    yield [
+        ["viewer-priority", "The viewer and current frame own the visual hierarchy."],
+        ["timeline-anchor", "The timeline remains the structural spine of the workspace."],
+        ["yellow-discipline", "Signal yellow is functional, never decorative noise."],
+        ["quiet-panels", "Panels use restrained surfaces and thin separators."],
+        ["frame-geometry", "Use frame lines, timecode and exposure rhythm as visual language."],
+        ["keyboard-first", "Every frequent editing action must have a discoverable shortcut."],
+        ["state-with-label", "Never communicate state by color alone."],
+        ["reduced-motion", "Motion is limited to feedback and respects reduced-motion settings."]
+    ]
+}
+
+export craft brand_contract_valid() {
+    make identity := brand_identity()
+    make tokens := theme_tokens()
+    make rules := visual_rules()
+
+    when len(identity) != 7 { yield false }
+    when identity[0] != "DIND" or identity[4] != "Reaper" or identity[5] != ".rpr" { yield false }
+    when len(tokens) != 8 or len(rules) != 8 { yield false }
+
+    each token in tokens {
+        when kind(token) != "list" or size(token) != 3 { yield false }
+        when size(trim(token[0])) == 0 or size(trim(token[1])) == 0 { yield false }
+    }
+
+    each rule in rules {
+        when kind(rule) != "list" or size(rule) != 2 { yield false }
+    }
+
+    yield true
+}

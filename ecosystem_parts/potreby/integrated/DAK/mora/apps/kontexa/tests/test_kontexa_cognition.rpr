@@ -1,0 +1,151 @@
+# Converted from Python: integrated/DAK/mora/apps/kontexa/tests/test_kontexa_cognition.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from kontexa.cognition import analyze_cognition, normalize_editorial_decisions, parse_counterfactual_branches
+# py-import: from kontexa.engine import translate_document
+# py-import: from kontexa.cognition import _mask
+# class CognitionAnalysisTests(unittest.TestCase)
+craft CognitionAnalysisTests__test_masking_compiles_patterns_and_preserves_newlines(self) {
+    make source := "# Opening\n\nReadable prose.\n\n~~~python\ncold water secret_symbol = 'not prose'\n~~~\n\nClosing prose."
+    make masked := _mask(source)
+    make _ := self["assertEqual"](masked["count"]("\n"), source["count"]("\n"))
+    make _ := self["assertNotIn"]("cold water secret_symbol", masked)
+    make _ := self["assertIn"]("Readable prose.", masked)
+    make _ := self["assertIn"]("Closing prose.", masked)
+}
+
+craft CognitionAnalysisTests__test_counterpoint_timeline_tracks_recurring_motif_between_sections(self) {
+    make source := "# Opening\n\nCold water held the room still.\n\n# Final choice\n\nThe cold water sealed the irreversible decision."
+    make profile := analyze_cognition(source)
+    make motif := next("(item for item in profile['meaning_timeline']['motifs'] if item['motif'] == 'cold water')")
+    make _ := self["assertEqual"](motif["section_count"], 2)
+    make _ := self["assertEqual"](motif["confidence"], "structural_signal_not_semantic_proof")
+    make _ := self["assertEqual"](len(profile["meaning_timeline"]["vector_trail"]), 1)
+}
+
+craft CognitionAnalysisTests__test_score_layer_declares_its_heuristic_limit(self) {
+    make profile := analyze_cognition("A soft line, a slower sound.\nA softer line, a lower tone.")
+    make score := profile["score_layer"]
+    make _ := self["assertGreater"](score["syllables_estimate"], 0)
+    make _ := self["assertEqual"](score["confidence"], "approximate_reading_rhythm_not_phonetic_scansion")
+    make _ := self["assertIn"]("language-dependent", score["method"])
+}
+
+craft CognitionAnalysisTests__test_tension_map_exposes_polysemy_and_figurative_signals(self) {
+    make profile := analyze_cognition("The bank was quiet.\n\nIt was like a locked room.")
+    make kinds := "{item['kind'] for item in profile['tension_map']}"
+    make _ := self["assertIn"]("polysemy", kinds)
+    make _ := self["assertIn"]("figurative_signal", kinds)
+}
+
+craft CognitionAnalysisTests__test_sync_anchor_changes_when_content_changes_without_length_change(self) {
+    make first := "# Chapter\n\nThe cold river waits."
+    make second := "# Chapter\n\nThe warm river waits."
+    make _ := self["assertEqual"](len(first), len(second))
+    make _ := self["assertNotEqual"](analyze_cognition(first)["sync_anchor"], analyze_cognition(second)["sync_anchor"])
+}
+
+craft CognitionAnalysisTests__test_document_limit_is_enforced(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := analyze_cognition(("x" * 60001))
+}
+
+craft CognitionAnalysisTests__test_editorial_decisions_are_approved_and_deduplicated(self) {
+    make row := {"scope": "motif", "source_anchor": "cold water", "target_anchor": "холодная вода", "rule": "Preserve the recurring image across the document.", "approved": true}
+    make _ := self["assertEqual"](len(normalize_editorial_decisions([row, row])), 1)
+    # py-with: self.assertRaises(ValueError)
+    make _ := normalize_editorial_decisions([{"approved": false}])
+    # py-with: self.assertRaises(ValueError)
+    make _ := normalize_editorial_decisions(["{key: value for key, value in row.items() if key != 'approved'}"])
+}
+
+craft CognitionAnalysisTests__test_counterfactual_schema_requires_exactly_four_distinct_strategies(self) {
+    make rows := "[{'strategy': strategy, 'text': strategy, 'meaning_gain': 'gain', 'meaning_loss': 'loss', 'adjacent_effect': 'effect'} for strategy in ('literal', 'idiomatic', 'subtext', 'terminological')]"
+    make parsed := parse_counterfactual_branches(json["dumps"]({"branches": rows}))
+    make _ := self["assertEqual"]("[item['strategy'] for item in parsed]", ["literal", "idiomatic", "subtext", "terminological"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_counterfactual_branches(json["dumps"]({"branches": rows[slice_range(0, 2)]}))
+}
+
+# class _CaptureProvider
+make model := "test-model"
+make endpoint := "http://127.0.0.1/test"
+craft _CaptureProvider____init__(self) {
+    # py-assign: self.calls = []
+    vary _tmp_assign := []
+}
+
+craft _CaptureProvider__translate(self, messages) {
+    make _ := self["calls"]["append"](messages)
+    make content := messages[1]["content"]
+    make start := content["find"]("<KONTEXA_SOURCE_SEGMENT>\n")
+    make end := content["find"]("\n</KONTEXA_SOURCE_SEGMENT>", start)
+    # py-assign: self.assert_valid_payload = start >= 0 and end >= 0
+    vary _tmp_assign := ((start >= 0) and (end >= 0))
+    if (not self["assert_valid_payload"]) {
+        # py-stmt: raise AssertionError('Source segment delimiters missing')
+    }
+    yield content[slice_range((start + len("<KONTEXA_SOURCE_SEGMENT>\n")), end)]
+}
+
+# class _Cache
+craft _Cache____init__(self) {
+    # py-assign: self.data = {}
+    vary _tmp_assign := {}
+}
+
+craft _Cache__get(self, key) {
+    yield self["data"]["get"](key)
+}
+
+craft _Cache__set(self, key, value) {
+    # py-assign: self.data[key] = value
+    vary _tmp_assign := value
+}
+
+# class ResonanceContractTests(unittest.TestCase)
+craft ResonanceContractTests__test_approved_editorial_decisions_enter_translation_context(self) {
+    make provider := _CaptureProvider()
+    make decision := {"scope": "motif", "source_anchor": "cold water", "target_anchor": "холодна вода", "rule": "Keep the image linked across chapters.", "approved": true}
+    # py-assign: translated, report = translate_document('# Opening\n\nCold water waits.', provider=provider, source_lang='English', target_lang='Ukrainian', editorial_decisions=[decision])
+    vary _tmp_assign := translate_document("# Opening\n\nCold water waits.", provider, "English", "Ukrainian", [decision])
+    make translated := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["assertIn"]("cold water", provider["calls"][0][1]["content"])
+    make _ := self["assertIn"]("Keep the image linked", provider["calls"][0][1]["content"])
+    make _ := self["assertEqual"](report["status"], "complete")
+    make _ := self["assertTrue"](translated)
+}
+
+craft ResonanceContractTests__test_local_edit_keeps_unaffected_early_segment_cache_entries(self) {
+    make provider := _CaptureProvider()
+    make cache := _Cache()
+    make block := ("The cold water holds a quiet memory. " * 70)
+    make source := (((((("# Opening\n\n" + block) + "\n\n# Middle\n\n") + block) + "\n\n# Ending\n\n") + block) + ".")
+    make _ := translate_document(source, provider, "English", "Ukrainian", cache, 800)
+    make calls_before := len(provider["calls"])
+    make revised := (source[slice_range(0, (-1))] + "!")
+    # py-assign: _, report = translate_document(revised, provider=provider, source_lang='English', target_lang='Ukrainian', cache=cache, chunk_chars=800)
+    vary _tmp_assign := translate_document(revised, provider, "English", "Ukrainian", cache, 800)
+    make _ := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["assertGreater"](report["cache_hits"], 0)
+    make _ := self["assertLess"]((len(provider["calls"]) - calls_before), report["chunk_count"])
+}
+
+craft ResonanceContractTests__test_editorial_change_invalidates_cached_translation(self) {
+    make provider := _CaptureProvider()
+    make cache := _Cache()
+    make source := "# One\n\nCold water waits."
+    make _ := translate_document(source, provider, "English", "Ukrainian", cache)
+    make before := len(provider["calls"])
+    make _ := translate_document(source, provider, "English", "Ukrainian", cache, [{"scope": "voice", "source_anchor": "document voice", "target_anchor": "", "rule": "Keep the prose restrained.", "approved": true}])
+    make _ := self["assertGreater"](len(provider["calls"]), before)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

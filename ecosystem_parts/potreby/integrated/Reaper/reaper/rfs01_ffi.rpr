@@ -1,0 +1,322 @@
+# Converted from Python: integrated/Reaper/reaper/rfs01_ffi.py
+# Target language: Reaper (.rpr)
+
+# Explicit-path adapter for the optional Pytyliki RFS-01 C ABI extension.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import math
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping
+# py-import: from .ffi import FfiError
+# py-import: from .native import _load_library
+make _LAYER := {"Basement": 1, "Corridor": 2, "Gate": 3, "Skyline": 4, "Horizon": 5}
+make _CHANNEL := {"Wire": 1, "Rail": 2, "Beat": 3, "Current": 4, "Bridge": 5}
+make _ABI_VERSION := 1
+# class _NodeV1(ctypes.Structure)
+make _fields_ := [["struct_size", ctypes["c_uint32"]], ["abi_version", ctypes["c_uint32"]], ["id", (ctypes["c_char"] * 64)], ["layer", ctypes["c_uint32"]], ["pressure", ctypes["c_double"]], ["load_limit", ctypes["c_double"]], ["integrity", ctypes["c_double"]], ["noise_db", ctypes["c_double"]], ["core_seed", (ctypes["c_char"] * 128)], ["active", ctypes["c_int32"]]]
+# class _LinkV1(ctypes.Structure)
+make _fields_ := [["struct_size", ctypes["c_uint32"]], ["abi_version", ctypes["c_uint32"]], ["id", (ctypes["c_char"] * 64)], ["origin", (ctypes["c_char"] * 64)], ["target", (ctypes["c_char"] * 64)], ["channel", ctypes["c_uint32"]], ["blocked", ctypes["c_int32"]], ["weight", ctypes["c_double"]]]
+# class _SignalV1(ctypes.Structure)
+make _fields_ := [["struct_size", ctypes["c_uint32"]], ["abi_version", ctypes["c_uint32"]], ["sequence", ctypes["c_uint64"]], ["origin", (ctypes["c_char"] * 64)], ["payload", (ctypes["c_char"] * 4097)], ["trusted", ctypes["c_int32"]], ["manufactured", ctypes["c_int32"]]]
+craft _text(value, label, capacity, allow_empty) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise FfiError(f'{label} must be text')
+    }
+    # py-try
+    make encoded := value["encode"]("utf-8", "strict")
+    # py-except UnicodeError
+    # py-stmt: raise FfiError(f'{label} must be valid UTF-8 text') from error
+    if (("b'\\x00'" in encoded) or (len(encoded) >= capacity) or ((not allow_empty) and (not encoded))) {
+        # py-stmt: raise FfiError(f'{label} must fit in {capacity - 1} UTF-8 bytes and contain no NUL')
+    }
+    yield encoded
+}
+
+craft _number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise FfiError(f'{label} must be a finite number')
+    }
+    # py-try
+    make result := float(value)
+    # py-except OverflowError
+    # py-stmt: raise FfiError(f'{label} is outside the float64 range') from error
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise FfiError(f'{label} must be a finite number')
+    }
+    yield result
+}
+
+craft _node(value) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise FfiError('RFS-01 node must be a mapping')
+    }
+    # py-try
+    make layer := _LAYER[value["layer"]]
+    make active := value["active"]
+    if (not isinstance(active, bool)) {
+        # py-stmt: raise FfiError('node.active must be boolean')
+    }
+    make result := _NodeV1()
+    # py-assign: result.struct_size = ctypes.sizeof(_NodeV1)
+    vary _tmp_assign := ctypes["sizeof"](_NodeV1)
+    # py-assign: result.abi_version = _ABI_VERSION
+    change _tmp_assign := _ABI_VERSION
+    # py-assign: result.id = _text(value['id'], 'node.id', 64)
+    change _tmp_assign := _text(value["id"], "node.id", 64)
+    # py-assign: result.layer = layer
+    change _tmp_assign := layer
+    # py-assign: result.pressure = _number(value['pressure'], 'node.pressure')
+    change _tmp_assign := _number(value["pressure"], "node.pressure")
+    # py-assign: result.load_limit = _number(value['load_limit'], 'node.load_limit')
+    change _tmp_assign := _number(value["load_limit"], "node.load_limit")
+    # py-assign: result.integrity = _number(value['integrity'], 'node.integrity')
+    change _tmp_assign := _number(value["integrity"], "node.integrity")
+    # py-assign: result.noise_db = _number(value['noise_db'], 'node.noise_db')
+    change _tmp_assign := _number(value["noise_db"], "node.noise_db")
+    # py-assign: result.core_seed = _text(value['core_seed'], 'node.core_seed', 128)
+    change _tmp_assign := _text(value["core_seed"], "node.core_seed", 128)
+    # py-assign: result.active = int(active)
+    change _tmp_assign := int(active)
+    yield result
+    # py-except KeyError
+    # py-stmt: raise FfiError(f'RFS-01 node is missing field {error.args[0]!r}') from error
+}
+
+craft _link(value) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise FfiError('RFS-01 link must be a mapping')
+    }
+    # py-try
+    make channel := _CHANNEL[value["channel"]]
+    make blocked := value["blocked"]
+    if (not isinstance(blocked, bool)) {
+        # py-stmt: raise FfiError('link.blocked must be boolean')
+    }
+    make result := _LinkV1()
+    # py-assign: result.struct_size = ctypes.sizeof(_LinkV1)
+    vary _tmp_assign := ctypes["sizeof"](_LinkV1)
+    # py-assign: result.abi_version = _ABI_VERSION
+    change _tmp_assign := _ABI_VERSION
+    # py-assign: result.id = _text(value['id'], 'link.id', 64)
+    change _tmp_assign := _text(value["id"], "link.id", 64)
+    # py-assign: result.origin = _text(value['origin'], 'link.origin', 64)
+    change _tmp_assign := _text(value["origin"], "link.origin", 64)
+    # py-assign: result.target = _text(value['target'], 'link.target', 64)
+    change _tmp_assign := _text(value["target"], "link.target", 64)
+    # py-assign: result.channel = channel
+    change _tmp_assign := channel
+    # py-assign: result.blocked = int(blocked)
+    change _tmp_assign := int(blocked)
+    # py-assign: result.weight = _number(value['weight'], 'link.weight')
+    change _tmp_assign := _number(value["weight"], "link.weight")
+    yield result
+    # py-except KeyError
+    # py-stmt: raise FfiError(f'RFS-01 link has a missing or unsupported field {error.args[0]!r}') from error
+}
+
+craft _signal(value) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise FfiError('RFS-01 signal must be a mapping')
+    }
+    # py-try
+    make trusted := value["trusted"]
+    make manufactured := value["manufactured"]
+    if ((not isinstance(trusted, bool)) or (not isinstance(manufactured, bool))) {
+        # py-stmt: raise FfiError('signal trust flags must be boolean')
+    }
+    make sequence := value["sequence"]
+    if (isinstance(sequence, bool) or (not isinstance(sequence, int)) or (not ((0 <= sequence) and (sequence < bin_op("LShift", 1, 64))))) {
+        # py-stmt: raise FfiError('signal.sequence must be an unsigned 64-bit integer')
+    }
+    make result := _SignalV1()
+    # py-assign: result.struct_size = ctypes.sizeof(_SignalV1)
+    vary _tmp_assign := ctypes["sizeof"](_SignalV1)
+    # py-assign: result.abi_version = _ABI_VERSION
+    change _tmp_assign := _ABI_VERSION
+    # py-assign: result.sequence = sequence
+    change _tmp_assign := sequence
+    # py-assign: result.origin = _text(value['origin'], 'signal.origin', 64)
+    change _tmp_assign := _text(value["origin"], "signal.origin", 64)
+    # py-assign: result.payload = _text(value['payload'], 'signal.payload', 4097, allow_empty=True)
+    change _tmp_assign := _text(value["payload"], "signal.payload", 4097, true)
+    # py-assign: result.trusted = int(trusted)
+    change _tmp_assign := int(trusted)
+    # py-assign: result.manufactured = int(manufactured)
+    change _tmp_assign := int(manufactured)
+    yield result
+    # py-except KeyError
+    # py-stmt: raise FfiError(f'RFS-01 signal is missing field {error.args[0]!r}') from error
+}
+
+craft _decode(value) {
+    # py-try
+    yield value["split"]("b'\\x00'", 1)[0]["decode"]("utf-8", "strict")
+    # py-except UnicodeError
+    # py-stmt: raise FfiError('Pytyliki RFS-01 returned a non-UTF-8 string field') from error
+}
+
+craft _node_dict(value) {
+    make layer := next("(name for name, number in _LAYER.items() if number == value.layer)")
+    yield {"id": _decode(value["id"]), "layer": layer, "pressure": float(value["pressure"]), "load_limit": float(value["load_limit"]), "integrity": float(value["integrity"]), "noise_db": float(value["noise_db"]), "core_seed": _decode(value["core_seed"]), "active": bool(value["active"])}
+}
+
+# class PytylikiRFS01Bridge
+# Opt-in bridge to Pytyliki's read-only RFS-01 C11 record/planning API.
+#
+#     Loading native code is explicit. This bridge never searches PATH, loads a
+#     library by name, or mutates process, kernel, or hardware state.
+#
+craft PytylikiRFS01Bridge____init__(self, library_path) {
+    make path := Path(library_path)["expanduser"]()
+    if (not path["is_absolute"]()) {
+        # py-stmt: raise FfiError('Pytyliki RFS-01 library path must be absolute and explicit')
+    }
+    # py-try
+    # py-assign: self.path = str(path.resolve(strict=True))
+    vary _tmp_assign := str(path["resolve"](true))
+    # py-assign: self.library = _load_library(self.path)
+    change _tmp_assign := _load_library(self["path"])
+    # py-except (OSError, TypeError, ValueError)
+    # py-stmt: raise FfiError(f'cannot load trusted Pytyliki library: {error}') from error
+    # py-assign: self.closed = False
+    change _tmp_assign := false
+    # py-try
+    make version := self["library"]["pytyliki_rfs01_abi_version"]
+    # py-except AttributeError
+    # py-stmt: raise FfiError('Pytyliki library does not expose the RFS-01 ABI extension') from error
+    # py-assign: version.argtypes = []
+    change _tmp_assign := []
+    # py-assign: version.restype = ctypes.c_uint32
+    change _tmp_assign := ctypes["c_uint32"]
+    make actual := int(version())
+    if (actual != _ABI_VERSION) {
+        # py-stmt: raise FfiError(f'unsupported Pytyliki RFS-01 ABI version {actual}; expected {_ABI_VERSION}')
+    }
+    make signatures := {"pytyliki_rfs01_validate_node_v1": [[ctypes["POINTER"](_NodeV1)], ctypes["c_int32"]], "pytyliki_rfs01_validate_link_v1": [[ctypes["POINTER"](_LinkV1)], ctypes["c_int32"]], "pytyliki_rfs01_validate_signal_v1": [[ctypes["POINTER"](_SignalV1)], ctypes["c_int32"]], "pytyliki_rfs01_signal_is_clean_v1": [[ctypes["POINTER"](_SignalV1)], ctypes["c_int32"]], "pytyliki_rfs01_pressure_reserve_v1": [[ctypes["POINTER"](_NodeV1), ctypes["POINTER"](ctypes["c_double"])], ctypes["c_int32"]], "pytyliki_rfs01_plan_pressure_forward_v1": [[ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_LinkV1), ctypes["POINTER"](_NodeV1)], ctypes["c_int32"]], "pytyliki_rfs01_plan_signal_forward_v1": [[ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_LinkV1), ctypes["POINTER"](_SignalV1), ctypes["POINTER"](_NodeV1)], ctypes["c_int32"]], "pytyliki_rfs01_root_restore_v1": [[ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_NodeV1)], ctypes["c_int32"]], "pytyliki_rfs01_core_restore_v1": [[ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_NodeV1), ctypes["POINTER"](_NodeV1)], ctypes["c_int32"]]}
+    # py-try
+    each _item in signatures["items"]() {
+        make function := getattr(self["library"], name)
+        # py-assign: function.argtypes = arguments
+        change _tmp_assign := arguments
+        # py-assign: function.restype = result_type
+        change _tmp_assign := result_type
+    }
+    # py-except AttributeError
+    # py-stmt: raise FfiError(f'Pytyliki RFS-01 symbol is missing: {error}') from error
+}
+
+craft PytylikiRFS01Bridge___ensure_open(self) {
+    if self["closed"] {
+        # py-stmt: raise FfiError('Pytyliki RFS-01 bridge is closed')
+    }
+}
+
+# @staticmethod
+craft PytylikiRFS01Bridge___status(status, operation) {
+    make messages := {text((-1)): "invalid argument or record", text((-2)): "unsupported ABI version", text((-3)): "target load limit would be exceeded", text((-4)): "link is blocked or does not match the route", text((-5)): "signal is untrusted, manufactured, or from another origin"}
+    if (status != 0) {
+        # py-stmt: raise FfiError(f"Pytyliki RFS-01 {operation}: {messages.get(status, f'ABI status {status}')}")
+    }
+}
+
+craft PytylikiRFS01Bridge__validate_node(self, record) {
+    make _ := self["_ensure_open"]()
+    make item := _node(record)
+    make _ := self["_status"](int(self["library"]["pytyliki_rfs01_validate_node_v1"](ctypes["byref"](item))), "validate node")
+}
+
+craft PytylikiRFS01Bridge__validate_link(self, record) {
+    make _ := self["_ensure_open"]()
+    make item := _link(record)
+    make _ := self["_status"](int(self["library"]["pytyliki_rfs01_validate_link_v1"](ctypes["byref"](item))), "validate link")
+}
+
+craft PytylikiRFS01Bridge__validate_signal(self, record) {
+    make _ := self["_ensure_open"]()
+    make item := _signal(record)
+    make _ := self["_status"](int(self["library"]["pytyliki_rfs01_validate_signal_v1"](ctypes["byref"](item))), "validate signal")
+}
+
+craft PytylikiRFS01Bridge__signal_is_clean(self, record) {
+    make _ := self["_ensure_open"]()
+    make item := _signal(record)
+    make status := int(self["library"]["pytyliki_rfs01_signal_is_clean_v1"](ctypes["byref"](item)))
+    if (status < 0) {
+        make _ := self["_status"](status, "check signal provenance")
+    }
+    yield bool(status)
+}
+
+craft PytylikiRFS01Bridge__reserve(self, record) {
+    make _ := self["_ensure_open"]()
+    make item := _node(record)
+    make output := ctypes["c_double"]()
+    make status := self["library"]["pytyliki_rfs01_pressure_reserve_v1"](ctypes["byref"](item), ctypes["byref"](output))
+    make _ := self["_status"](int(status), "compute reserve")
+    if (not math["isfinite"](output["value"])) {
+        # py-stmt: raise FfiError('Pytyliki RFS-01 returned a non-finite reserve')
+    }
+    yield float(output["value"])
+}
+
+craft PytylikiRFS01Bridge__plan_pressure_forward(self, source, target, link) {
+    make _ := self["_ensure_open"]()
+    # py-assign: source_item, target_item, link_item = (_node(source), _node(target), _link(link))
+    vary _tmp_assign := [_node(source), _node(target), _link(link)]
+    make source_item := _tmp_assign[0]
+    make target_item := _tmp_assign[1]
+    make link_item := _tmp_assign[2]
+    make output := _NodeV1()
+    make status := self["library"]["pytyliki_rfs01_plan_pressure_forward_v1"](ctypes["byref"](source_item), ctypes["byref"](target_item), ctypes["byref"](link_item), ctypes["byref"](output))
+    make _ := self["_status"](int(status), "plan pressure flow")
+    yield _node_dict(output)
+}
+
+craft PytylikiRFS01Bridge__plan_signal_forward(self, source, target, link, signal) {
+    make _ := self["_ensure_open"]()
+    # py-assign: source_item, target_item, link_item, signal_item = (_node(source), _node(target), _link(link), _signal(signal))
+    vary _tmp_assign := [_node(source), _node(target), _link(link), _signal(signal)]
+    make source_item := _tmp_assign[0]
+    make target_item := _tmp_assign[1]
+    make link_item := _tmp_assign[2]
+    make signal_item := _tmp_assign[3]
+    make output := _NodeV1()
+    make status := self["library"]["pytyliki_rfs01_plan_signal_forward_v1"](ctypes["byref"](source_item), ctypes["byref"](target_item), ctypes["byref"](link_item), ctypes["byref"](signal_item), ctypes["byref"](output))
+    make _ := self["_status"](int(status), "plan signal flow")
+    yield _node_dict(output)
+}
+
+craft PytylikiRFS01Bridge__restore_root(self, snapshot) {
+    make _ := self["_ensure_open"]()
+    make root := _node(snapshot)
+    make output := _NodeV1()
+    make status := self["library"]["pytyliki_rfs01_root_restore_v1"](ctypes["byref"](root), ctypes["byref"](output))
+    make _ := self["_status"](int(status), "restore root")
+    yield _node_dict(output)
+}
+
+craft PytylikiRFS01Bridge__restore_core(self, current, snapshot) {
+    make _ := self["_ensure_open"]()
+    # py-assign: current_item, root_item = (_node(current), _node(snapshot))
+    vary _tmp_assign := [_node(current), _node(snapshot)]
+    make current_item := _tmp_assign[0]
+    make root_item := _tmp_assign[1]
+    make output := _NodeV1()
+    make status := self["library"]["pytyliki_rfs01_core_restore_v1"](ctypes["byref"](current_item), ctypes["byref"](root_item), ctypes["byref"](output))
+    make _ := self["_status"](int(status), "restore core")
+    yield _node_dict(output)
+}
+
+craft PytylikiRFS01Bridge__close(self) {
+    # py-assign: self.closed = True
+    vary _tmp_assign := true
+}
+
+craft PytylikiRFS01Bridge____enter__(self) {
+    make _ := self["_ensure_open"]()
+    yield self
+}
+
+craft PytylikiRFS01Bridge____exit__(self) {
+    make _ := self["close"]()
+}

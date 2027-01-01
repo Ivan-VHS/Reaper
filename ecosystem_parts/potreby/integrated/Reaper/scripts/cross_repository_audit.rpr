@@ -1,0 +1,158 @@
+# Converted from Python: integrated/Reaper/scripts/cross_repository_audit.py
+# Target language: Reaper (.rpr)
+
+# Audit the four-project federation with one central, redaction-safe scanner.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import importlib.util
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make EXPECTED := {"Pytyliki": "pytyliki", "Reaper": "reaper", "OPlague": "oplague", "VentuSample": "ventusample"}
+make SHARED_SECURITY_FILES := ["security/beelzebul.v1.json"]
+craft digest(path) {
+    yield hashlib["sha256"](path["read_bytes"]())["hexdigest"]()
+}
+
+craft load_module(path, name) {
+    make spec := importlib["util"]["spec_from_file_location"](name, path)
+    if ((spec == nothing) or (spec["loader"] == nothing)) {
+        # py-stmt: raise RuntimeError(f'cannot load central assurance module: {path.name}')
+    }
+    make module := importlib["util"]["module_from_spec"](spec)
+    make _ := spec["loader"]["exec_module"](module)
+    yield module
+}
+
+craft _project_identity(root, name, project_id, problems) {
+    make contract_path := (root / "project-contract.json")
+    if (not contract_path["is_file"]()) {
+        make _ := problems["append"](text(name) ++ ": project-contract.json is missing")
+        yield nothing
+    }
+    # py-try
+    make contract := json["loads"](contract_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := problems["append"](text(name) ++ ": project contract is unreadable or invalid JSON")
+    yield nothing
+    make project := contract["get"]("project")
+    if (not isinstance(project, dict)) {
+        make _ := problems["append"](text(name) ++ ": project contract has no project object")
+        yield nothing
+    }
+    if (project["get"]("id") != project_id) {
+        make _ := problems["append"](text(name) ++ ": project identifier does not match the federation registry")
+    }
+    if (project["get"]("repository") != "Ivan-VHS/" ++ text(name)) {
+        make _ := problems["append"](text(name) ++ ": repository identity does not match the federation registry")
+    }
+}
+
+craft audit(roots) {
+    make problems := []
+    if (set(roots) != set(EXPECTED)) {
+        make _ := problems["append"]("exactly the four registered repositories must be supplied")
+    }
+    make central_root := Path(__file__)["resolve"]()["parents"][1]
+    if (central_root["name"] in EXPECTED) {
+        change roots := dict(roots)
+        # py-assign: roots[central_root.name] = central_root
+        vary _tmp_assign := central_root
+    }
+    # py-try
+    make scanner := load_module(((central_root / "scripts") / "security_audit.py"), "federated_security_audit")
+    make dependency := load_module(((central_root / "scripts") / "dependency_audit.py"), "federated_dependency_audit")
+    # py-except Exception
+    yield {"schema": "cross-repository-security-assessment.v3", "repositories_checked": [], "expected_repositories": sorted(EXPECTED), "shared_security_files_checked": list(SHARED_SECURITY_FILES), "status": "fail", "problems": ["central assurance tools could not be loaded (" ++ text(type(error)["__name__"]) ++ ")"], "score": 0, "score_components": {}, "aggregate_findings": {}, "source_audits": {}, "dependency_audits": {}, "limitations": "The central scanner could not be loaded; no security score is inferred."}
+    make canonical_root := roots["get"]("Pytyliki")
+    make canonical_hashes := {}
+    if ((canonical_root == nothing) or (not canonical_root["is_dir"]())) {
+        make _ := problems["append"]("Pytyliki: repository checkout is missing")
+    } else {
+        each relative in SHARED_SECURITY_FILES {
+            vary candidate := (canonical_root / relative)
+            if (not candidate["is_file"]()) {
+                make _ := problems["append"]("Pytyliki: shared security source is missing: " ++ text(relative))
+            } else {
+                # py-assign: canonical_hashes[relative] = digest(candidate)
+                vary _tmp_assign := digest(candidate)
+            }
+        }
+    }
+    make source_reports := {}
+    make dependency_reports := {}
+    make checked := []
+    each _item in EXPECTED["items"]() {
+        make root := roots["get"](name)
+        if ((root == nothing) or (not root["is_dir"]())) {
+            make _ := problems["append"](text(name) ++ ": repository checkout is missing")
+            continue
+        }
+        make _ := _project_identity(root, name, project_id, problems)
+        make security_doc := (root / "SECURITY.md")
+        make policy_file := ((root / "security") / "beelzebul.v1.json")
+        make codeql := (((root / ".github") / "workflows") / "codeql.yml")
+        each _item in [[security_doc, "SECURITY.md"], [policy_file, "security/beelzebul.v1.json"], [codeql, ".github/workflows/codeql.yml"]] {
+            if (not path["is_file"]()) {
+                make _ := problems["append"](text(name) ++ ": required security control is missing: " ++ text(label))
+            }
+        }
+        each _item in canonical_hashes["items"]() {
+            vary candidate := (root / relative)
+            if (candidate["is_file"]() and (digest(candidate) != expected_hash)) {
+                make _ := problems["append"](text(name) ++ ": shared security source differs: " ++ text(relative))
+            }
+        }
+        # py-try
+        # py-assign: source_reports[name] = scanner.audit(root)
+        vary _tmp_assign := scanner["audit"](root)
+        # py-assign: dependency_reports[name] = dependency.audit(root)
+        change _tmp_assign := dependency["audit"](root)
+        make _ := checked["append"](name)
+        # py-except Exception
+        make _ := problems["append"](text(name) ++ ": central source/dependency audit failed (" ++ text(type(error)["__name__"]) ++ ")")
+    }
+    make combined := {"critical_secrets": sum("(int(report.get('counts', {}).get('critical_secrets', 0)) for report in source_reports.values())"), "privacy": sum("(int(report.get('counts', {}).get('privacy', 0)) for report in source_reports.values())"), "source_risks": sum("(int(report.get('counts', {}).get('source_risks', 0)) for report in source_reports.values())")}
+    if combined["critical_secrets"] {
+        make _ := problems["append"]("one or more repositories contain high-confidence secret findings")
+    }
+    make parity_score := max(0, (100 - min(100, (15 * len(problems)))))
+    make source_penalty := min(100, (((combined["critical_secrets"] * 30) + (combined["privacy"] * 3)) + combined["source_risks"]))
+    make source_score := max(0, (100 - source_penalty))
+    make dependency_scores := "[int(report.get('pin_hygiene_score', 0)) for report in dependency_reports.values()]"
+    make dependency_score := pick(dependency_scores, round((sum(dependency_scores) / len(dependency_scores))), 0)
+    make overall_score := round((((parity_score * 0.5) + (source_score * 0.35)) + (dependency_score * 0.15)))
+    yield {"schema": "cross-repository-security-assessment.v3", "repositories_checked": sorted(checked), "expected_repositories": sorted(EXPECTED), "shared_security_files_checked": list(SHARED_SECURITY_FILES), "status": pick((not problems), "pass", "fail"), "problems": problems, "score": overall_score, "score_components": {"repository_security_contracts": {"weight": 50, "score": parity_score}, "source_and_privacy_scan": {"weight": 35, "score": source_score}, "dependency_pin_hygiene": {"weight": 15, "score": dependency_score}}, "aggregate_findings": combined, "source_audits": source_reports, "dependency_audits": dependency_reports, "limitations": "One centrally maintained redaction-safe scanner and dependency inventory are applied to the four checked-out source trees. Each repository retains its own project contract and security policy. Shared Beelzebul policy files are checked for parity. Static matching and offline metadata do not prove absence of vulnerabilities."}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--repo", "append", true, "NAME=PATH")
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"]()
+    make roots := {}
+    each item in args["repo"] {
+        if (not ("=" in item)) {
+            make _ := parser["error"]("--repo must use NAME=PATH")
+        }
+        # py-assign: name, path = item.split('=', 1)
+        vary _tmp_assign := item["split"]("=", 1)
+        make name := _tmp_assign[0]
+        make path := _tmp_assign[1]
+        # py-assign: roots[name] = Path(path).resolve()
+        change _tmp_assign := Path(path)["resolve"]()
+    }
+    make report := audit(roots)
+    make rendered := (json["dumps"](report, false, 2) + "\n")
+    if args["output"] {
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](rendered, "utf-8")
+    }
+    emit rendered
+    yield pick((report["status"] == "pass"), 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

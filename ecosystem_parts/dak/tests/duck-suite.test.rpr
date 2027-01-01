@@ -1,0 +1,172 @@
+# Converted from JavaScript Module: tests/duck-suite.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+# mjs: import {
+  # mjs: CONCEPT_APP_IDS,
+  # mjs: LEGACY_SUITE_MODULE_IDS,
+  # mjs: inspectBinaryHeader,
+  # mjs: parseConceptCommand,
+  # mjs: validateWorkspaceSnapshot,
+  # mjs: SUITE_MODULES
+# mjs: } from "../mora/concept-apps.js";
+
+make root := new URL("../", import.meta.url)
+make read := (path) => readFile(new URL(path, root), "utf8")
+
+# mjs: test("the complete concept catalogue is consolidated into Duck Suite modules", async () => {
+  # mjs: for (const id of [
+    # mjs: "files", "terminal", "git", "projects", "documents", "trash",
+    # mjs: "disk", "downloads", "duckbridge", "kaskad-studio", "kavun",
+    # mjs: "kabon", "gloverty", "illidia", "unify", "po", "poi", "poi-2",
+    # mjs: "seu-beu", "love-il", "red-sparrow", "potreby", "reaper-workbench",
+    # mjs: "pytyliki-workbench", "oplague-workbench", "ventusample-workbench",
+    # mjs: "mora-workspaces", "mora-monitor", "vhs-visual-studio", "dak-cloud"
+  # mjs: ]) {
+    # mjs: assert.ok(CONCEPT_APP_IDS.has(id), "missing suite module: " + id);
+  }
+  # mjs: for (const id of ["mora-ai", "security", "updates", "workspace"]) {
+    # mjs: assert.ok(LEGACY_SUITE_MODULE_IDS.has(id), "missing system module: " + id);
+  }
+
+  make source := await read("mora/concept-apps.js")
+  # mjs: assert.equal(SUITE_MODULES.length, 37);
+  # mjs: assert.match(source, /export function mountConceptSuite/u);
+  # mjs: assert.match(source, /data-suite-search/u);
+  # mjs: assert.match(source, /data-suite-id/u);
+  # mjs: assert.match(source, /renderLegacyPanel\(moduleId, content\)/u);
+# mjs: });
+
+# mjs: test("the terminal accepts only bounded Duck Suite commands", () => {
+  # mjs: assert.equal(parseConceptCommand("help").ok, true);
+  # mjs: assert.equal(parseConceptCommand("status").ok, true);
+  # mjs: assert.equal(parseConceptCommand("open files").appId, "files");
+  # mjs: assert.equal(parseConceptCommand("open kaskad-studio").appId, "kaskad-studio");
+  # mjs: assert.equal(parseConceptCommand("open security").appId, "security");
+  # mjs: assert.equal(parseConceptCommand("open mora-workspaces").appId, "mora-workspaces");
+  # mjs: assert.equal(parseConceptCommand("open mora-monitor").appId, "mora-monitor");
+  # mjs: assert.equal(parseConceptCommand("open vhs-visual-studio").appId, "vhs-visual-studio");
+  # mjs: assert.equal(parseConceptCommand("open dak-cloud").appId, "dak-cloud");
+  # mjs: assert.equal(parseConceptCommand("rm -rf /").ok, false);
+  # mjs: assert.equal(parseConceptCommand("open C:\\Windows\\System32").ok, false);
+  # mjs: assert.equal(parseConceptCommand("x".repeat(181)).ok, false);
+# mjs: });
+
+# mjs: test("DuckBridge recognizes PE32+ and ELF64 headers without executing files", () => {
+  make pe := new Uint8Array(512)
+  # mjs: pe[0] = 0x4D;
+  # mjs: pe[1] = 0x5A;
+  # mjs: pe[0x3C] = 0x40;
+  # mjs: pe.set([0x50, 0x45, 0x00, 0x00], 0x40);
+  # mjs: pe.set([0x64, 0x86], 0x44);
+  # mjs: pe.set([0x03, 0x00], 0x46);
+  # mjs: pe.set([0x0B, 0x02], 0x58);
+  make peResult := inspectBinaryHeader(pe)
+  # mjs: assert.equal(peResult.ok, true);
+  # mjs: assert.equal(peResult.format, "PE");
+  # mjs: assert.equal(peResult.machine, "x86_64");
+  # mjs: assert.equal(peResult.sections, 3);
+  # mjs: assert.equal(peResult.optionalHeader, "PE32+");
+
+  make elf := new Uint8Array(128)
+  # mjs: elf.set([0x7F, 0x45, 0x4C, 0x46], 0);
+  # mjs: elf[4] = 2;
+  # mjs: elf[5] = 1;
+  # mjs: elf.set([0x3E, 0x00], 18);
+  make elfResult := inspectBinaryHeader(elf)
+  # mjs: assert.equal(elfResult.ok, true);
+  # mjs: assert.equal(elfResult.format, "ELF");
+  # mjs: assert.equal(elfResult.class, "64-bit");
+  # mjs: assert.equal(elfResult.machine, "x86_64");
+# mjs: });
+
+# mjs: test("all legacy launchers and service workers resolve to one offline-capable suite", async () => {
+  make app := await read("mora/app.js")
+  make html := await read("mora/index.html")
+  make worker := await read("mora/service-worker.js")
+  make css := await read("mora/concept-apps.css")
+  make registry := JSON.parse(await read("mora/apps.json"))
+
+  # mjs: assert.match(app, /appId = "duck-suite"/u);
+  # mjs: assert.match(app, /mountConceptSuite\(windowBody/u);
+  # mjs: assert.match(app, /__openSuiteSection/u);
+  # mjs: assert.match(html, /data-app="duck-suite"/u);
+  # mjs: assert.match(html, /duck-suite-launch-tile/u);
+  make conceptApps := await read("mora/concept-apps.js")
+  # mjs: assert.match(conceptApps, /Potreby — Neo Arcade visual showcase/u);
+  # mjs: assert.match(conceptApps, /\.\.\/apps\/potreby\/preview\/index\.html/u);
+  # mjs: assert.equal(registry.built_in_apps.find((entry) => entry.id === "potreby").panel, "mora/app.js#duck-suite");
+  # mjs: assert.doesNotMatch(html, /id="extension-app-grid"/u);
+  # mjs: assert.match(css, /\.duck-suite-sidebar/u);
+  # mjs: assert.match(css, /\.duck-suite-nav-item/u);
+  # mjs: assert.match(worker, /"\.\/concept-apps\.js"/u);
+  # mjs: assert.match(worker, /"\.\/concept-apps\.css"/u);
+  # mjs: assert.ok(registry.built_in_apps.some((appEntry) => appEntry.id === "duck-suite"));
+  # mjs: assert.equal(new Set(registry.built_in_apps.map((appEntry) => appEntry.id)).size,
+    # mjs: registry.built_in_apps.length);
+  # mjs: assert.match(registry.shell.data_policy, /local_first_browser_profile/u);
+# mjs: });
+
+# mjs: test("workspace backup import is schema checked and rejects untrusted fields", () => {
+  make valid := validateWorkspaceSnapshot({
+    # mjs: schema: "duck.mora.workspace-export.v1",
+    # mjs: exportedAt: "2026-12-25T00:00:00.000Z",
+    # mjs: data: {
+      # mjs: projects: [{ id: "p1", title: "Duck" }],
+      # mjs: documents: { title: "Notes", body: "Local note" },
+      # mjs: "mora-workspaces": {
+        # mjs: version: 1,
+        # mjs: activeId: "ws-main",
+        # mjs: workspaces: [{ id: "ws-main", name: "Основное", createdAt: "2026-12-25T00:00:00.000Z" }]
+      }
+    }
+  # mjs: });
+  # mjs: assert.equal(valid.ok, true);
+  # mjs: assert.equal(valid.data.projects.length, 1);
+
+  # mjs: assert.equal(validateWorkspaceSnapshot({
+    # mjs: schema: "other.v1", data: { projects: [] }
+  # mjs: }).ok, false);
+  # mjs: assert.equal(validateWorkspaceSnapshot({
+    # mjs: schema: "duck.mora.workspace-export.v1",
+    # mjs: data: { arbitrary: ["overwrite"] }
+  # mjs: }).ok, false);
+  # mjs: assert.equal(validateWorkspaceSnapshot({
+    # mjs: schema: "duck.mora.workspace-export.v1",
+    # mjs: data: { projects: "not-an-array" }
+  # mjs: }).ok, false);
+  # mjs: assert.equal(validateWorkspaceSnapshot({
+    # mjs: schema: "duck.mora.workspace-export.v1",
+    # mjs: data: { "mora-workspaces": { version: 1, activeId: "missing", workspaces: [] } }
+  # mjs: }).ok, false);
+# mjs: });
+
+# mjs: test("system modules stay browser-bounded and visual-only media stays muted", async () => {
+  make concept := await read("mora/concept-apps.js")
+  make registry := JSON.parse(await read("mora/apps.json"))
+  make app := await read("mora/app.js")
+  # mjs: for (const id of ["mora-workspaces", "mora-monitor", "vhs-visual-studio", "dak-cloud"]) {
+    # mjs: assert.ok(registry.built_in_apps.some((entry) => entry.id === id));
+    # mjs: assert.ok(concept.includes('"' + id + '"'));
+  }
+  # mjs: assert.match(concept, /navigator\.hardwareConcurrency/u);
+  # mjs: assert.match(concept, /navigator\.deviceMemory/u);
+  # mjs: assert.match(concept, /media\.muted = true/u);
+  # mjs: assert.match(concept, /media\.defaultMuted = true/u);
+  # mjs: assert.match(concept, /data-vhs-toggle/u);
+  # mjs: assert.match(concept, /applyWorkspaceSnapshot/u);
+  # mjs: assert.match(concept, /MAX_BACKUP_BYTES = 4 \* 1024 \* 1024/u);
+  # mjs: assert.match(app, /"mora-control-center": "workspace"/u);
+  # mjs: assert.match(app, /"reaper-terminal": "terminal"/u);
+  # mjs: assert.match(app, /37 МОДУЛ/u);
+# mjs: });
+
+# mjs: test("home widgets do not expose fictional financial or device telemetry", async () => {
+  make html := await read("mora/index.html")
+  # mjs: assert.doesNotMatch(html, /₴ 1 840|₴ 2 500|ONLINE|ОФЛАЙН/u);
+  # mjs: assert.match(html, /Ручной журнал/u);
+  # mjs: assert.match(html, /НЕ ПОДКЛЮЧЕНО/u);
+# mjs: });

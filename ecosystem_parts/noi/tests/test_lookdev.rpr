@@ -1,0 +1,47 @@
+# Converted from Python: tests/test_lookdev.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.lookdev import DEINTERLACE_PROFILES, LENS_PROFILES, LENS_PROFILE_IDS, LUT_CATEGORIES, SHADER_NAMES, UPSCALE_PROFILES, iter_lut_files, lut_path, make_deinterlace_filter, make_lens_filters, upscale_properties, validate_lut_file
+craft test_library_has_15_categories_and_150_original_luts() {
+    # py-stmt: assert len(LUT_CATEGORIES) == 15
+    # py-stmt: assert sum((len(names) for names in LUT_CATEGORIES.values())) == 150
+    make files := list(iter_lut_files())
+    # py-stmt: assert len(files) == 150
+    # py-stmt: assert all((validate_lut_file(path)[0] for path in files))
+}
+
+craft test_lut_is_addressable_by_category_and_name() {
+    make path := lut_path("Majestic", "Crown")
+    # py-stmt: assert path.name == '01_crown.cube'
+    # py-stmt: assert path.is_file()
+}
+
+craft test_lens_and_upscale_presets_are_real_engine_settings() {
+    # py-stmt: assert 'Paramount Anamorphic' in LENS_PROFILES
+    # py-stmt: assert make_lens_filters('Paramount Anamorphic')
+    # py-stmt: assert upscale_properties('Lanczos Studio')['options/scale'] == 'lanczos'
+    # py-stmt: assert 'Kalipso-Ult Auto' in UPSCALE_PROFILES
+}
+
+craft test_deinterlace_modes_are_not_claimed_as_qtgmc_live() {
+    # py-stmt: assert 'Studio Motion Adaptive (BWDIF)' in DEINTERLACE_PROFILES
+    # py-stmt: assert make_deinterlace_filter('Studio Motion Adaptive (BWDIF)')[0].startswith('lavfi=[bwdif=')
+    # py-stmt: assert make_deinterlace_filter('QTGMC Reference (VapourSynth)') == []
+}
+
+craft test_glsl_library_assets_are_retained_for_the_future_noi_compositor() {
+    # py-stmt: assert len(SHADER_NAMES) == 12
+    each filename in SHADER_NAMES {
+        make content := ((next(iter(iter_lut_files()))["parents"][2] / "shaders") / filename)["read_text"]("utf-8")
+        # py-stmt: assert '//!HOOK' in content
+        # py-stmt: assert 'vec4 hook()' in content
+    }
+}
+
+craft test_every_optics_profile_has_a_unique_reaper_identifier() {
+    # py-import: from noi.rpr_contract import PROJECT_ROOT
+    # py-stmt: assert set(LENS_PROFILE_IDS) == set(LENS_PROFILES)
+    # py-stmt: assert len(set(LENS_PROFILE_IDS.values())) == len(LENS_PROFILE_IDS)
+    make source := ((PROJECT_ROOT / "reaper") / "noi_optics.rpr")["read_text"]("utf-8")
+    # py-stmt: assert all((f'"{profile_id}"' in source for profile_id in LENS_PROFILE_IDS.values()))
+}

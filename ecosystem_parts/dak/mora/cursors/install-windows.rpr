@@ -1,0 +1,65 @@
+# Converted from PowerShell: mora/cursors/install-windows.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param([switch]$Apply,[switch]$NoApply,[switch]$Uninstall)
+# ps1: $ErrorActionPreference='Stop'
+# ps1: $root=Split-Path -Parent $MyInvocation.MyCommand.Path
+# ps1: $assets=Join-Path $root 'dist\windows'
+# ps1: $target=Join-Path $env:LOCALAPPDATA 'DAK\Cursors\DAK-Signal'
+# ps1: $backup=Join-Path $env:APPDATA 'DAK\cursor-theme-backup.json'
+# ps1: $key='HKCU:\Control Panel\Cursors'
+# ps1: if($Uninstall){
+  # ps1: if(Test-Path -LiteralPath $backup){
+    # ps1: $saved=Get-Content -LiteralPath $backup -Raw | ConvertFrom-Json
+    # ps1: New-Item -Path $key -Force | Out-Null
+    # ps1: foreach($p in $saved.PSObject.Properties){
+      # ps1: if($null -eq $p.Value){Remove-ItemProperty -Path $key -Name $p.Name -ErrorAction SilentlyContinue}
+      # ps1: else{Set-ItemProperty -Path $key -Name $p.Name -Value ([string]$p.Value)}
+    }
+    # ps1: Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class DakCursorRefresh { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d); }' -ErrorAction SilentlyContinue
+    # ps1: [void][DakCursorRefresh]::SystemParametersInfo(0x0057,0,[IntPtr]::Zero,3)
+    # ps1: Remove-Item -LiteralPath $backup -Force
+  }
+  # ps1: if(Test-Path -LiteralPath $target){Remove-Item -LiteralPath $target -Recurse -Force}
+  emit 'Removed DAK Signal; current-user settings restored when saved.'; return
+}
+# ps1: if(-not(Test-Path -LiteralPath $assets -PathType Container)){throw 'Build cursor assets first: python tools\build_theme.py'}
+# ps1: New-Item -ItemType Directory -Path $target -Force | Out-Null
+# ps1: Copy-Item -Path (Join-Path $assets '*') -Destination $target -Recurse -Force
+emit "Cursor assets copied to $target"
+# ps1: if($NoApply){Write-Host 'Cursor files copied. The host cursor scheme was left unchanged.'; return}
+# ps1: if(Test-Path -LiteralPath $backup){
+  # ps1: $currentArrow = (Get-ItemProperty -Path $key -Name Arrow -ErrorAction SilentlyContinue).Arrow
+  # ps1: if($currentArrow -and $currentArrow.StartsWith($target,[StringComparison]::OrdinalIgnoreCase)){
+    emit 'DAK Signal is already the active Windows cursor scheme; updated assets are in place.'
+    yield nothing
+  }
+  # ps1: throw "Backup exists at $backup and another cursor scheme is active. Run -Uninstall before applying again."
+}
+# ps1: $roles=[ordered]@{
+ # ps1: Arrow='default.cur'; Help='help.cur'; AppStarting='working.ani'; Wait='busy.ani'; Crosshair='precision.cur'
+ # ps1: IBeam='text.cur'; NWPen='handwriting.cur'; No='unavailable.cur'; SizeNS='resize-vertical.cur'
+ # ps1: SizeWE='resize-horizontal.cur'; SizeNWSE='resize-diag-1.cur'; SizeNESW='resize-diag-2.cur'
+ # ps1: SizeAll='move.cur'; UpArrow='alt-select.cur'; Pin='alt-select.cur'; Hand='link-select.cur'; Person='special.cur'
+}
+# ps1: New-Item -ItemType Directory -Path (Split-Path -Parent $backup) -Force | Out-Null
+# ps1: $old=[ordered]@{}
+# ps1: $current=if(Test-Path -LiteralPath $key){Get-ItemProperty -Path $key}else{$null}
+# ps1: foreach($name in $roles.Keys){
+  # ps1: $prop=if($null -ne $current){$current.PSObject.Properties[$name]}else{$null}
+  # ps1: $old[$name]=if($null -ne $prop){[string]$prop.Value}else{$null}
+}
+# ps1: $scheme=if($null -ne $current){$current.PSObject.Properties['Scheme Source']}else{$null}
+# ps1: $old['Scheme Source']=if($null -ne $scheme){[string]$scheme.Value}else{$null}
+# ps1: $old | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $backup -Encoding UTF8
+# ps1: New-Item -Path $key -Force | Out-Null
+# ps1: foreach($role in $roles.GetEnumerator()){
+  # ps1: $path=Join-Path $target $role.Value
+  # ps1: if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Missing cursor file: $path"}
+  # ps1: New-ItemProperty -Path $key -Name $role.Key -PropertyType String -Value $path -Force | Out-Null
+}
+# ps1: New-ItemProperty -Path $key -Name 'Scheme Source' -PropertyType DWord -Value 1 -Force | Out-Null
+# ps1: Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class DakCursorRefresh { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d); }' -ErrorAction SilentlyContinue
+# ps1: if(-not [DakCursorRefresh]::SystemParametersInfo(0x0057,0,[IntPtr]::Zero,3)){throw 'Cursor values written but Windows did not refresh; sign out/in.'}
+emit 'DAK Signal is active for this Windows user. Run -Uninstall to roll back.'

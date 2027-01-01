@@ -1,0 +1,84 @@
+# Converted from Python: integrated/Reaper/tests/test_web_package.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.compile_web_app import compile_plan
+# py-import: from tools.generate_web_host import generate
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class WebPackageTests(unittest.TestCase)
+craft WebPackageTests__test_reaper_source_compiles_to_the_browser_plan(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-web-')
+    make output_dir := Path(temporary)
+    make _ := generate(output_dir)
+    make plan_path := compile_plan(((ROOT / "examples") / "web_browser_conformance.rpr"), "compiled_plan", output_dir)
+    make plan_bytes := plan_path["read_bytes"]()
+    make plan := json["loads"](plan_bytes["decode"]("utf-8"))
+    make _ := self["assertEqual"](plan[0], "reaper.web.render-plan.v1")
+    make _ := self["assertEqual"](plan[1], "browser.conformance")
+    make instructions := plan[2]
+    make opcodes := "[instruction[0] for instruction in instructions]"
+    make _ := self["assertIn"]("create_node", opcodes)
+    make _ := self["assertIn"]("set_property", opcodes)
+    make _ := self["assertIn"]("set_style", opcodes)
+    make _ := self["assertIn"]("bind_event", opcodes)
+    make _ := self["assertIn"]("append_child", opcodes)
+    make _ := self["assertIn"]("bind_signal", opcodes)
+    make _ := self["assertIn"]("register_route", opcodes)
+    make handlers := "[instruction[3] for instruction in instructions if instruction[0] == 'bind_event']"
+    make _ := self["assertEqual"](handlers, ["run_action", "search_changed"])
+    make manifest := json["loads"]((output_dir / "reaper_web_package.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["render_plan"]["application_id"], "browser.conformance")
+    make _ := self["assertEqual"](manifest["render_plan"]["sha256"], hashlib["sha256"](plan_bytes)["hexdigest"]())
+    make _ := self["assertFalse"](manifest["render_plan"]["native_aot"])
+    make _ := self["assertIn"]("host", manifest)
+    make _ := self["assertIn"]("bootstrap", manifest)
+    make _ := self["assertIn"]("styles", manifest)
+    make _ := self["assertEqual"](manifest["bootstrap"]["path"], "reaper_web_bootstrap.js")
+    make bootstrap_bytes := (output_dir / manifest["bootstrap"]["path"])["read_bytes"]()
+    make _ := self["assertEqual"](manifest["bootstrap"]["sha256"], hashlib["sha256"](bootstrap_bytes)["hexdigest"]())
+}
+
+craft WebPackageTests__test_generated_browser_package_uses_runtime_sources_only(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-web-host-')
+    make output_dir := Path(temporary)
+    make manifest := generate(output_dir)
+    make _ := self["assertTrue"]((output_dir / "index.html")["is_file"]())
+    make _ := self["assertTrue"]((output_dir / "reaper_web_host.js")["is_file"]())
+    make _ := self["assertTrue"]((output_dir / "reaper_web_bootstrap.js")["is_file"]())
+    make _ := self["assertTrue"]((output_dir / "reaper_web_host.css")["is_file"]())
+    make _ := self["assertEqual"](manifest["render_plan_schema"], "reaper.web.render-plan.v1")
+    make host := (output_dir / "reaper_web_host.js")["read_text"]("utf-8")
+    make _ := self["assertIn"]("createElement", host)
+    make _ := self["assertIn"]("textContent", host)
+    make _ := self["assertNotIn"]("innerHTML", host)
+    make _ := self["assertNotIn"]("eval(", host)
+    make bootstrap := (output_dir / "reaper_web_bootstrap.js")["read_text"]("utf-8")
+    make _ := self["assertIn"]("reaper.web.render-plan.v1", bootstrap)
+    make _ := self["assertIn"]("reaper:action", bootstrap)
+    make _ := self["assertIn"]("crypto.subtle.digest", bootstrap)
+    make _ := self["assertIn"]("application origin", bootstrap)
+    make _ := self["assertNotIn"]("innerHTML", bootstrap)
+    make _ := self["assertNotIn"]("eval(", bootstrap)
+    make index := (output_dir / "index.html")["read_text"]("utf-8")
+    make _ := self["assertIn"]("reaper_web_host.js", index)
+    make _ := self["assertIn"]("reaper_web_bootstrap.js", index)
+    make _ := self["assertIn"]("reaper_web_host.css", index)
+    make _ := self["assertIn"]("Content-Security-Policy", index)
+    make _ := self["assertIn"]("script-src 'self'", index)
+    make _ := self["assertIn"]("style-src-attr 'unsafe-inline'", index)
+    each filename in ["reaper_web_host.js", "reaper_web_bootstrap.js", "reaper_web_host.css"] {
+        make artifact := (output_dir / filename)["read_bytes"]()
+        make sri := ("sha256-" + base64["b64encode"](hashlib["sha256"](artifact)["digest"]())["decode"]("ascii"))
+        make _ := self["assertIn"]((("integrity=\"" + sri) + "\""), index)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,15 @@
+# Continuity packet: [character_id, style_id, palette_id, reference_ids, seed_policy].
+export craft continuity_valid(packet) {
+    when kind(packet) != "list" or size(packet) != 5 { yield false }
+    when kind(packet[0]) != "text" or kind(packet[1]) != "text" or kind(packet[2]) != "text" { yield false }
+    when kind(packet[3]) != "list" or kind(packet[4]) != "text" { yield false }
+    yield true
+}
+
+export craft continuity_check(previous, next) {
+    when not continuity_valid(previous) or not continuity_valid(next) { yield ["invalid", "Continuity packet shape is invalid."] }
+    when previous[0] != next[0] { yield ["review", "Character identity changed."] }
+    when previous[1] != next[1] { yield ["review", "Style identity changed."] }
+    when previous[2] != next[2] { yield ["review", "Palette changed."] }
+    yield ["consistent", "Declared identity, style and palette remain stable."]
+}

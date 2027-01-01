@@ -1,0 +1,98 @@
+# Converted from Python: integrated/DAK/tools/validate_ecosystem.py
+# Target language: Reaper (.rpr)
+
+# Validate DuckOS project ownership and immutable submodule references.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY := ((ROOT / "ecosystem") / "registry.v1.json")
+make COMMIT_RE := re["compile"]("^[0-9a-f]{40}$")
+craft validate_registry(root) {
+    make errors := []
+    # py-try
+    make data := json["loads"](((root / "ecosystem") / "registry.v1.json")["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield ["cannot read registry: " ++ text(exc)]
+    if (data["get"]("schema") != "duckos.ecosystem.v1") {
+        make _ := errors["append"]("unsupported registry schema")
+    }
+    if ((not isinstance(data["get"]("system"), dict)) or (data["system"]["get"]("id") != "duckos")) {
+        make _ := errors["append"]("system.id must be duckos")
+    }
+    # py-try
+    vary gitmodules := (root / ".gitmodules")["read_text"]("utf-8")
+    # py-except OSError
+    change gitmodules := ""
+    make _ := errors["append"]("cannot read .gitmodules: " ++ text(exc))
+    vary projects := data["get"]("projects")
+    if (not isinstance(projects, list)) {
+        make _ := errors["append"]("projects must be an array")
+        change projects := []
+    }
+    make ids := set()
+    each item in projects {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("project entries must be objects")
+            continue
+        }
+        make ident := item["get"]("id")
+        if ((not isinstance(ident, str)) or (not ident)) {
+            make _ := errors["append"]("project id is missing")
+            continue
+        }
+        if (ident in ids) {
+            make _ := errors["append"]("duplicate project id: " ++ text(ident))
+        }
+        make _ := ids["add"](ident)
+        if (item["get"]("status") == "integrated_submodule") {
+            # py-assign: path, commit = (item.get('path'), item.get('commit'))
+            vary _tmp_assign := [item["get"]("path"), item["get"]("commit")]
+            make path := _tmp_assign[0]
+            make commit := _tmp_assign[1]
+            if ((not isinstance(path, str)) or (not path["startswith"]("ecosystem/")) or (not (path in gitmodules))) {
+                make _ := errors["append"](text(ident) ++ ": invalid or unregistered submodule path")
+            }
+            if ((not isinstance(commit, str)) or (not COMMIT_RE["fullmatch"](commit))) {
+                make _ := errors["append"](text(ident) ++ ": commit must be an immutable 40-character SHA")
+            }
+        }
+    }
+    make required := ["duckos", "pytyliki", "reaper", "oplague", "ventusample", "beelzebul"]
+    make missing := (required - ids)
+    if missing {
+        make _ := errors["append"](("missing projects: " + ", "["join"](sorted(missing))))
+    }
+    vary interfaces := data["get"]("interfaces")
+    if (not isinstance(interfaces, list)) {
+        make _ := errors["append"]("interfaces must be an array")
+        change interfaces := []
+    }
+    make interface_ids := "[entry.get('id') for entry in interfaces if isinstance(entry, dict)]"
+    if (len(interface_ids) != len(set(interface_ids))) {
+        make _ := errors["append"]("interface IDs must be unique")
+    }
+    if ((not isinstance(data["get"]("policies"), list)) or (not data["policies"])) {
+        make _ := errors["append"]("policies must be a non-empty array")
+    }
+    yield errors
+}
+
+craft main() {
+    make errors := validate_registry()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "DuckOS ecosystem registry: valid"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

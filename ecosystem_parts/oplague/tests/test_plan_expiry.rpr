@@ -1,0 +1,37 @@
+# Converted from Python: tests/test_plan_expiry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import unittest
+# py-import: from datetime import datetime
+# py-import: from tools.dry_run import build_dry_run_plan, check_plan_freshness
+# class PlanExpiryTests(unittest.TestCase)
+craft PlanExpiryTests___plan(self, created_at) {
+    make package_digest := hashlib["sha256"]("b'package'")["hexdigest"]()
+    make inf_digest := hashlib["sha256"]("b'inf'")["hexdigest"]()
+    yield build_dry_run_plan({"instance_id": "PCI\\\\VEN_1234&DEV_5678", "hardware_ids": ["PCI\\\\VEN_1234&DEV_5678"]}, {"package_id": "test.driver", "sha256": package_digest, "device_ids": ["PCI\\\\VEN_1234&DEV_5678"]}, {"matched": true, "match_type": "hardware-id", "matched_device_id": "PCI\\\\VEN_1234&DEV_5678", "matched_inf_id": "PCI\\\\VEN_1234&DEV_5678"}, "passed", "trusted", inf_digest, created_at)
+}
+
+craft PlanExpiryTests__test_plan_has_fifteen_minute_expiry(self) {
+    make plan := self["_plan"]("2026-12-28T10:00:00Z")
+    make created := datetime["fromisoformat"](plan["created_at"]["replace"]("Z", "+00:00"))
+    make expires := datetime["fromisoformat"](plan["expires_at"]["replace"]("Z", "+00:00"))
+    make _ := self["assertEqual"]((expires - created)["total_seconds"](), 900.0)
+}
+
+craft PlanExpiryTests__test_expired_plan_fails_freshness_check(self) {
+    make plan := self["_plan"]("2024-01-01T00:00:00Z")
+    make result := check_plan_freshness(plan, hashlib["sha256"]("b'package'")["hexdigest"](), "PCI\\\\VEN_1234&DEV_5678")
+    make _ := self["assertFalse"](result["fresh"])
+    make _ := self["assertTrue"](any("('expired' in reason for reason in result['reasons'])"))
+}
+
+craft PlanExpiryTests__test_timezone_less_created_at_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'timezone')
+    make _ := self["_plan"]("2026-12-28T10:00:00")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

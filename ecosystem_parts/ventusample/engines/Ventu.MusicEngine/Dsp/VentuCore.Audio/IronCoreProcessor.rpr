@@ -1,0 +1,117 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/IronCoreProcessor.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System;
+
+# cs: namespace VentuCore.Audio;
+
+# / <summary>
+# / Four/eight-times oversampled, hysteresis-informed soft saturation.
+# / The memory term is a compact audio model, not a physical Jiles–Atherton
+# / transformer simulation.
+# / </summary>
+# cs: public sealed class IronCoreProcessor : IOfflineAudioProcessor
+# cs: {
+    # cs: private readonly int _channels;
+    # cs: private readonly int _oversampleFactor;
+    # cs: private readonly double _drive;
+    # cs: private readonly double _saturationPoint;
+    # cs: private readonly double _hysteresisWidth;
+    # cs: private readonly double _outputGain;
+    # cs: private readonly double _wet;
+    # cs: private readonly double _memoryCoefficient;
+    # cs: private readonly double _normalizer;
+    # cs: private readonly double[] _phaseWeights;
+    # cs: private readonly double[] _previousInput;
+    # cs: private readonly double[] _magnetization;
+
+    # cs: public string Name => "IronCore oversampled saturation";
+
+    # cs: public IronCoreProcessor(
+        # cs: int channels,
+        # cs: double drive = 1.18,
+        # cs: double saturationPoint = 0.95,
+        # cs: double hysteresisWidth = 0.012,
+        # cs: double outputGain = 1.0,
+        # cs: double wet = 0.05,
+        # cs: int oversampleFactor = 4)
+    # cs: {
+        # cs: if (channels is < 1 or > 8)
+            # cs: throw new ArgumentOutOfRangeException(nameof(channels));
+        # cs: if (!double.IsFinite(drive) || drive is < 0.1 or > 8.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(drive));
+        # cs: if (!double.IsFinite(saturationPoint) || saturationPoint is < 0.1 or > 4.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(saturationPoint));
+        # cs: if (!double.IsFinite(hysteresisWidth) || hysteresisWidth is < 0.0 or > 0.5)
+            # cs: throw new ArgumentOutOfRangeException(nameof(hysteresisWidth));
+        # cs: if (!double.IsFinite(outputGain) || outputGain is < 0.0 or > 2.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(outputGain));
+        # cs: if (!double.IsFinite(wet) || wet is < 0.0 or > 1.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(wet));
+        # cs: if (oversampleFactor is not (4 or 8))
+            # cs: throw new ArgumentOutOfRangeException(nameof(oversampleFactor));
+
+        # cs: _channels = channels;
+        # cs: _oversampleFactor = oversampleFactor;
+        # cs: _drive = drive;
+        # cs: _saturationPoint = saturationPoint;
+        # cs: _hysteresisWidth = hysteresisWidth;
+        # cs: _outputGain = outputGain;
+        # cs: _wet = wet;
+        # cs: _memoryCoefficient = oversampleFactor == 8 ? 0.075 : 0.14;
+        # cs: _normalizer = FastMath.Tanh((float)(drive / saturationPoint));
+        # cs: _previousInput = new double[channels];
+        # cs: _magnetization = new double[channels];
+        # cs: _phaseWeights = oversampleFactor == 4
+            # cs: ? [0.125, 0.375, 0.375, 0.125]
+            # cs: : [1.0 / 128.0, 7.0 / 128.0, 21.0 / 128.0, 35.0 / 128.0,
+               # cs: 35.0 / 128.0, 21.0 / 128.0, 7.0 / 128.0, 1.0 / 128.0];
+    }
+
+    craft Process(block) {
+    # cs: {
+        # cs: if (block.Channels != _channels)
+            yield false
+
+        # cs: for (var frame = 0; frame < block.Frames; frame++)
+        # cs: {
+            vary frameOffset := frame * _channels
+            # cs: for (var channel = 0; channel < _channels; channel++)
+            # cs: {
+                vary index := frameOffset + channel
+                vary dry := (double)block.Input[index]
+                # cs: if (!double.IsFinite(dry))
+                    yield false
+
+                vary previous := _previousInput[channel]
+                vary memory := _magnetization[channel]
+                vary shaped := 0.0
+
+                # cs: for (var phase = 0; phase < _oversampleFactor; phase++)
+                # cs: {
+                    vary fraction := (double)(phase + 1) / _oversampleFactor
+                    vary interpolated := previous + (dry - previous) * fraction
+                    # cs: memory += _memoryCoefficient * (interpolated - memory);
+
+                    vary driven := (interpolated * _drive +
+                                  # cs: memory * _hysteresisWidth) / _saturationPoint;
+                    vary saturated := FastMath.Tanh((float)driven)
+                    # cs: shaped += saturated * _phaseWeights[phase];
+                }
+
+                vary normalized := shaped * _saturationPoint /
+                                 # cs: Math.Max(_normalizer, 1.0e-9) * _outputGain;
+                vary output := dry * (1.0 - _wet) + normalized * _wet
+                # cs: if (!double.IsFinite(output) || Math.Abs(output) > float.MaxValue)
+                    yield false
+
+                # cs: block.Output[index] = (float)output;
+                # cs: _previousInput[channel] = dry;
+                # cs: _magnetization[channel] = memory;
+            }
+        }
+
+        yield true
+    }
+}
+}

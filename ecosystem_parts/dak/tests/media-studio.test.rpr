@@ -1,0 +1,123 @@
+# Converted from JavaScript Module: tests/media-studio.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import test from "node:test";
+# mjs: import {
+  # mjs: MEDIA_PROJECT_SCHEMA,
+  # mjs: buildExportPlan,
+  # mjs: createMediaProject,
+  # mjs: createTimelineClip,
+  # mjs: frameToMicroseconds,
+  # mjs: microsecondsToFrame,
+  # mjs: projectDurationUs,
+  # mjs: splitTimelineClip,
+  # mjs: validateMediaProject
+# mjs: } from "../mora/media-studio-core.js";
+
+craft projectWithClip() {
+  make project := createMediaProject({ id: "test-project", name: "Test" })
+  # mjs: project.assets.push({
+    # mjs: id: "asset-1", name: "shot.mp4", kind: "video",
+    # mjs: mimeType: "video/mp4", sizeBytes: 1024, durationUs: 10_000_000
+  # mjs: });
+  # mjs: project.tracks[0].clips.push(createTimelineClip({
+    # mjs: id: "clip-1", assetId: "asset-1", trackId: "v1",
+    # mjs: startUs: 2_000_000, durationUs: 8_000_000
+  # mjs: }));
+  yield project
+}
+
+# mjs: test("new project uses the versioned media schema and bounded canonical tracks", () => {
+  make project := createMediaProject()
+  # mjs: assert.equal(project.schema, MEDIA_PROJECT_SCHEMA);
+  # mjs: assert.equal(project.version, 1);
+  # mjs: assert.deepEqual(project.tracks.map((track) => track.kind), ["video", "audio", "overlay"]);
+  # mjs: assert.equal(validateMediaProject(project).ok, true);
+# mjs: });
+
+# mjs: test("rational frame/time conversion handles fractional frame rates", () => {
+  make oneThousandFrames := frameToMicroseconds(30_000, 30_000, 1_001)
+  # mjs: assert.equal(oneThousandFrames, 1_001_000_000);
+  # mjs: assert.equal(microsecondsToFrame(oneThousandFrames, 30_000, 1_001), 30_000);
+  # mjs: assert.throws(() => frameToMicroseconds(-1, 30, 1));
+# mjs: });
+
+# mjs: test("timeline split is non-destructive and preserves source continuity", () => {
+  make project := projectWithClip()
+  make original := structuredClone(project.tracks[0].clips[0])
+  make parts := splitTimelineClip(original, 5_000_000, { left: "left", right: "right" })
+  # mjs: assert.ok(parts);
+  # mjs: assert.equal(parts[0].durationUs, 3_000_000);
+  # mjs: assert.equal(parts[1].startUs, 5_000_000);
+  # mjs: assert.equal(parts[1].durationUs, 5_000_000);
+  # mjs: assert.equal(parts[1].sourceInUs, 3_000_000);
+  # mjs: assert.deepEqual(original, project.tracks[0].clips[0]);
+  # mjs: assert.equal(splitTimelineClip(original, original.startUs, {}), null);
+# mjs: });
+
+# mjs: test("validator rejects orphan assets, duplicate IDs and invalid dimensions", () => {
+  make project := projectWithClip()
+  # mjs: assert.equal(validateMediaProject(project).ok, true);
+  make orphan := structuredClone(project)
+  # mjs: orphan.tracks[0].clips[0].assetId = "missing";
+  # mjs: assert.equal(validateMediaProject(orphan).ok, false);
+  make duplicate := structuredClone(project)
+  # mjs: duplicate.tracks[1].clips.push({ ...duplicate.tracks[0].clips[0] });
+  # mjs: assert.equal(validateMediaProject(duplicate).ok, false);
+  make invalid := structuredClone(project)
+  # mjs: invalid.profile.width = 0;
+  # mjs: assert.equal(validateMediaProject(invalid).ok, false);
+# mjs: });
+
+# mjs: test("project duration uses the farthest clip end across tracks", () => {
+  make project := projectWithClip()
+  # mjs: project.tracks[1].clips.push(createTimelineClip({
+    # mjs: id: "clip-2", assetId: "asset-1", trackId: "a1",
+    # mjs: startUs: 15_000_000, durationUs: 2_000_000
+  # mjs: }));
+  # mjs: assert.equal(projectDurationUs(project), 17_000_000);
+# mjs: });
+
+# mjs: test("export plan is validated but explicitly requires a host encoder", () => {
+  make project := projectWithClip()
+  make plan := buildExportPlan(project, {
+    # mjs: container: "mp4", videoCodec: "h264", audioCodec: "aac",
+    # mjs: width: 1920, height: 1080, fpsNumerator: 30, fpsDenominator: 1,
+    # mjs: bitrateKbps: 12_000
+  # mjs: });
+  # mjs: assert.equal(plan.schema, "dak.media-export-plan.v1");
+  # mjs: assert.equal(plan.state, "host_adapter_required");
+  # mjs: assert.ok(plan.requiredHostCapabilities.includes("ffmpeg"));
+  # mjs: assert.match(plan.note, /does not encode/);
+  # mjs: assert.throws(() => buildExportPlan(project, {
+    # mjs: container: "mp4", videoCodec: "prores", audioCodec: "aac"
+  # mjs: }));
+# mjs: });
+
+
+# mjs: test("Mora catalog exposes the single Media Studio workspace and its runtime boundary", async () => {
+  make root := new URL("../", import.meta.url)
+  make apps := JSON.parse(await (await import("node:fs/promises")).readFile(new URL("mora/apps.json", root), "utf8"))
+  make source := await (await import("node:fs/promises")).readFile(new URL("mora/app.js", root), "utf8")
+  make html := await (await import("node:fs/promises")).readFile(new URL("mora/index.html", root), "utf8")
+  make entry := apps.built_in_apps.find((app) => app.id === "media-studio")
+  # mjs: assert.ok(entry);
+  # mjs: assert.equal(entry.runtime_boundary, "timeline_and_export_plan_only; media_encoding_requires_approved_host_adapter");
+  # mjs: assert.match(source, /import \{ mediaStudioPanelMarkup, initMediaStudioPanel \} from "\.\/media-studio\.js"/);
+  # mjs: assert.match(source, /case "media-studio":\s+return mediaStudioPanelMarkup\(\)/);
+  # mjs: assert.match(source, /initMediaStudioPanel\(appWindow\)/);
+  # mjs: assert.match(html, /data-app="media-studio"/);
+  # mjs: assert.match(html, /media-studio\.css/);
+# mjs: });
+
+# mjs: test("capability catalogue keeps host-only features separate from implemented browser features", async () => {
+  # mjs: const { readFile } = await import("node:fs/promises");
+  make catalogue := JSON.parse(await readFile(new URL("../catalogs/media-capabilities.v1.json", import.meta.url), "utf8"))
+  make byId := new Map(catalogue.capabilities.map((item) => [item.id, item.status]))
+  # mjs: assert.equal(byId.get("timeline"), "browser_implemented");
+  # mjs: assert.equal(byId.get("native_project_contract"), "native_contract_implemented");
+  # mjs: assert.equal(byId.get("render_export"), "contract_only");
+  # mjs: assert.equal(byId.get("ffmpeg_encoding"), "not_implemented");
+  # mjs: assert.equal(byId.get("audio_workstation"), "owner_workbench");
+# mjs: });

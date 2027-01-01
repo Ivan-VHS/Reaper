@@ -1,0 +1,5 @@
+# Print the versioned short-anime MP4 + MP3 delivery profile.
+import "../src/dind_audio_delivery.rpr" as delivery
+
+make profile := delivery["short_anime_audio_delivery_profile"]()
+emit json_encode(profile)

@@ -1,0 +1,78 @@
+# Converted from Python: integrated/Reaper/tests/test_supabase_adapter_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from copy import deepcopy
+# py-import: import importlib.util
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("project_contract_validator", ((ROOT / "tools") / "validate_project_contract.py"))
+make validator := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](validator)
+# class SupabaseAdapterContractTests(unittest.TestCase)
+make project_id := "reaper"
+craft SupabaseAdapterContractTests__run_with_adapter(self, mutate) {
+    make original_load := validator["_load"]
+    craft load(path) {
+        vary value := original_load(path)
+        if (Path(path)["name"] == "supabase-adapter.v1.json") {
+            change value := deepcopy(value)
+            if (mutate != nothing) {
+                make _ := mutate(value)
+            }
+        }
+        yield value
+    }
+
+    # py-with: patch.object(validator, '_load', side_effect=load)
+    make _ := validator["_validate_supabase_adapter"](self["project_id"])
+}
+
+craft SupabaseAdapterContractTests__test_current_adapter_contract_is_valid(self) {
+    make _ := self["run_with_adapter"]()
+}
+
+craft SupabaseAdapterContractTests__test_network_cannot_be_enabled_by_default(self) {
+    craft mutate(adapter) {
+        # py-assign: adapter['network_policy']['enabled_by_default'] = True
+        vary _tmp_assign := true
+    }
+
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["run_with_adapter"](mutate)
+}
+
+craft SupabaseAdapterContractTests__test_service_role_key_cannot_be_used_in_a_client(self) {
+    craft mutate(adapter) {
+        # py-assign: adapter['supabase']['service_role_key_in_client'] = True
+        vary _tmp_assign := true
+    }
+
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["run_with_adapter"](mutate)
+}
+
+craft SupabaseAdapterContractTests__test_unknown_adapter_fields_are_rejected(self) {
+    craft mutate(adapter) {
+        # py-assign: adapter['unexpected'] = 'must-not-be-accepted'
+        vary _tmp_assign := "must-not-be-accepted"
+    }
+
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["run_with_adapter"](mutate)
+}
+
+craft SupabaseAdapterContractTests__test_adapter_must_remain_contract_only_until_verified(self) {
+    craft mutate(adapter) {
+        # py-assign: adapter['status'] = 'hosted-verified'
+        vary _tmp_assign := "hosted-verified"
+    }
+
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["run_with_adapter"](mutate)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

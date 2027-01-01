@@ -1,0 +1,90 @@
+# DAK read-only process matching policy fixtures.
+import "../DAK/gaming/reaper_detection_policy.rpr" as detection
+
+make catalogue := {
+    "schema": "DAK.game-profile-catalog.v1",
+    "profiles": [
+        {
+            "id": "game-1",
+            "name": "Example Game",
+            "engine": "unreal",
+            "executables": ["Game.exe", "Game-Win64-Shipping.exe"]
+        },
+        {
+            "id": "game-2",
+            "name": "Second Game",
+            "executables": ["second-game"]
+        }
+    ]
+}
+make processes := [
+    {"pid": 100, "executable_name": "C:\\Games\\Game.exe"},
+    {"pid": 101, "executable_name": "GAME-WIN64-SHIPPING.EXE"},
+    {"pid": 102, "executable_name": "/opt/games/second-game"},
+    {"pid": 103, "executable_name": "unrelated"}
+]
+make result := detection["dak_game_detect_candidates"](catalogue, processes)
+assert(result[0], "valid profile catalogue and process snapshot accepted")
+assert(result[1]["profile_count"] == 2 and
+       result[1]["processes_examined"] == 4 and
+       result[1]["candidate_count"] == 3,
+    "only exact executable basenames become candidates")
+assert(result[1]["candidates"][0]["pid"] == 100 and
+       result[1]["candidates"][0]["game_id"] == "game-1",
+    "Windows executable path is reduced to basename")
+assert(result[1]["candidates"][0]["executable_name"] == "game.exe",
+    "executable comparison is case-insensitive")
+assert(result[1]["candidates"][2]["game_id"] == "game-2",
+    "Unix executable path is reduced to basename")
+assert(result[1]["automatic_activation_allowed"] == false and
+       result[1]["requires_session_confirmation"] == true,
+    "process match never activates a game automatically")
+assert(result[1]["command_line_arguments_collected"] == false and
+       result[1]["system_settings_changed"] == false and
+       result[1]["execution_performed"] == false,
+    "read-only detector has no process/system side effects")
+
+make ambiguous_catalogue := {
+    "schema": "DAK.game-profile-catalog.v1",
+    "profiles": [
+        {"id": "first", "name": "First", "executables": ["game.exe"]},
+        {"id": "second", "name": "Second", "executables": ["GAME.EXE"]}
+    ]
+}
+make ambiguous := detection["dak_game_detect_candidates"](
+    ambiguous_catalogue, [{"pid": 1, "executable_name": "game.exe"}]
+)
+assert(ambiguous[0] and ambiguous[1]["candidate_count"] == 2,
+    "ambiguous profile matches are retained as separate candidates")
+assert(ambiguous[1]["candidates"][0]["ambiguous_profile_match"] and
+       ambiguous[1]["candidates"][1]["ambiguous_profile_match"],
+    "both candidates record ambiguity")
+
+assert(not detection["dak_game_profile_catalogue_valid"]({
+    "schema": "DAK.game-profile-catalog.v1",
+    "profiles": [{"id": "bad/id", "name": "Bad", "executables": ["bad.exe"]}]
+})[0], "unsafe profile ID rejected")
+assert(not detection["dak_game_profile_catalogue_valid"]({
+    "schema": "DAK.game-profile-catalog.v1",
+    "unexpected": true,
+    "profiles": [{"id": "ok", "name": "Okay", "executables": ["ok.exe"]}]
+})[0], "unexpected catalogue field rejected")
+assert(not detection["dak_game_profile_catalogue_valid"]({
+    "schema": "DAK.game-profile-catalog.v1",
+    "profiles": [{"id": "dup", "name": "One", "executables": ["a.exe", "A.EXE"]}]
+})[0], "case-insensitive duplicate executable rejected")
+assert(not detection["dak_game_profile_catalogue_valid"]({
+    "schema": "DAK.game-profile-catalog.v1",
+    "profiles": [{"id": "ok", "name": "Okay", "executables": ["../game.exe"]}]
+})[0], "profile path traversal executable rejected")
+assert(not detection["dak_game_process_snapshot_valid"]([
+    {"pid": 0, "executable_name": "game.exe"}
+])[0], "zero PID rejected")
+assert(not detection["dak_game_process_snapshot_valid"]([
+    {"pid": 1.5, "executable_name": "game.exe"}
+])[0], "fractional PID rejected")
+assert(not detection["dak_game_process_snapshot_valid"]([
+    {"pid": 1, "executable_name": ""}
+])[0], "empty executable rejected")
+
+emit "DAK_REAPER_GAME_DETECTION_POLICY_V1:PASS"

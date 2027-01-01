@@ -1,0 +1,104 @@
+# DAK NeuroLink v1 Reaper policy acceptance fixture.
+import "../specs/neuro/neurolink.rpr" as neuro
+
+make base := {
+    "schema": "dak.neurolink-request.v1",
+    "request_id": "neurolink-policy-001",
+    "model_id": "rvoid-code-small",
+    "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "operation": "infer",
+    "privacy_mode": "local_only",
+    "external_transfer": false,
+    "batch_size": 1,
+    "deadline_ms": 30000,
+    "memory_mib": 512,
+    "shape": [32, 64],
+    "backend": "cpu",
+    "operator_approved": false,
+    "consent_verified": false,
+    "rights_verified": true,
+    "provenance_verified": true,
+    "train_validation_test_distinct": false,
+    "test_held_out": false,
+    "epochs": 0
+}
+make report := neuro["validate_request"](base)
+assert(report[0] == "OK", "Bound local CPU inference policy should pass.")
+
+make capabilities := {
+    "compute_tensor": true,
+    "memory_region": true,
+    "gpu_profile": "unverified",
+    "device_accelerator": false,
+    "device_dma": false,
+    "gpu_budget_reserved": false
+}
+make host_action := neuro["prepare_host_action"](base, capabilities)
+assert(host_action[0] == "HOST_ACTION_REQUIRED", "Validated CPU work should become a host action.")
+assert(host_action[1]["backend"] == "cpu", "CPU is the explicit safe default.")
+
+make remote := base
+change remote["privacy_mode"] := "remote_allowed"
+change remote["external_transfer"] := true
+make remote_report := neuro["validate_request"](remote)
+assert(remote_report[0] == "ERR", "Remote transfer is denied by DAK NeuroLink v1.")
+
+make gpu := base
+change gpu["backend"] := "gpu"
+make gpu_report := neuro["prepare_host_action"](gpu, capabilities)
+assert(gpu_report[0] == "ERR", "Unverified accelerator evidence must not admit GPU execution.")
+
+make gpu_fallback := gpu
+change gpu_fallback["allow_cpu_fallback"] := true
+make fallback_report := neuro["prepare_host_action"](gpu_fallback, capabilities)
+assert(fallback_report[0] == "HOST_ACTION_REQUIRED", "Explicit CPU fallback may proceed when GPU is not qualified.")
+assert(fallback_report[1]["backend"] == "cpu", "CPU fallback must be labelled honestly.")
+
+make train := base
+change train["operation"] := "train"
+change train["operator_approved"] := true
+change train["consent_verified"] := true
+change train["train_validation_test_distinct"] := true
+change train["test_held_out"] := true
+change train["dataset_sha256"] := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+change train["train_split_sha256"] := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+change train["validation_split_sha256"] := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+change train["test_split_sha256"] := "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+change train["epochs"] := 10
+make train_report := neuro["validate_request"](train)
+assert(train_report[0] == "OK", "Training can pass only with explicit governance evidence.")
+
+make tensor_request := {
+    "schema": "dak.neurolink-tensor-request.v1",
+    "request_id": "neurolink-tensor-001",
+    "operation": "attention_f32",
+    "input_refs": ["artifact://query", "artifact://keys", "artifact://values"],
+    "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "output_ref": "artifact://attention-output",
+    "output_shape": [1, 2],
+    "aggregate_elements": 12,
+    "deadline_ms": 30000,
+    "memory_mib": 16,
+    "privacy_mode": "local_only"
+}
+make tensor_validation := neuro["validate_tensor_request"](tensor_request)
+assert(tensor_validation[0] == "OK", "Valid DIND-compatible attention request must pass DAK policy.")
+make tensor_action := neuro["prepare_tensor_host_action"](tensor_request, capabilities)
+assert(tensor_action[0] == "HOST_ACTION_REQUIRED", "Validated CPU tensor operation must become a DAK host action.")
+assert(tensor_action[1]["action"] == "neuro.tensor_op", "DAK action must match DIND's tensor action.")
+assert(tensor_action[1]["native_abi"] == "dak.neurolink-host.v1", "Tensor work must target the native host dispatcher.")
+
+make bad_tensor := tensor_request
+change bad_tensor["operation"] := "transformer_generate"
+make bad_tensor_report := neuro["validate_tensor_request"](bad_tensor)
+assert(bad_tensor_report[0] == "ERR", "Unknown native tensor operation must be rejected.")
+
+make no_tensor_capabilities := {
+    "compute_tensor": false,
+    "memory_region": true
+}
+make denied_tensor_action := neuro["prepare_tensor_host_action"](tensor_request, no_tensor_capabilities)
+assert(denied_tensor_action[0] == "ERR", "Tensor operation without compute capability must be denied.")
+
+emit "DAK_NEUROLINK_POLICY:PASS"

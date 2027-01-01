@@ -1,0 +1,89 @@
+# Converted from Python: tools/native_surface_gate.py
+# Target language: Reaper (.rpr)
+
+# Reject browser product surfaces while allowing repository tooling scripts.
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import PurePosixPath
+make FORBIDDEN_SUFFIXES := [".html", ".htm", ".xhtml", ".css", ".js", ".mjs", ".cjs", ".jsx", ".tsx"]
+make SCRIPT_SUFFIXES := [".js", ".mjs", ".cjs"]
+make FORBIDDEN_PACKAGE_FILES := ["package.json", "package-lock.json"]
+make TOOLING_PATH_MARKERS := ["/.github/scripts/", "/tools/"]
+craft is_tooling_script(raw_path) {
+    make path := PurePosixPath(raw_path)
+    make normalized := (("/" + path["as_posix"]()["lower"]()["lstrip"]("/")) + "/")
+    yield ((path["suffix"]["lower"]() in SCRIPT_SUFFIXES) and any("(marker in normalized for marker in TOOLING_PATH_MARKERS)"))
+}
+
+craft is_forbidden_browser_file(raw_path) {
+    make path := PurePosixPath(raw_path)
+    make suffix := path["suffix"]["lower"]()
+    if (not (suffix in FORBIDDEN_SUFFIXES)) {
+        yield false
+    }
+    yield (not is_tooling_script(raw_path))
+}
+
+craft tracked_paths() {
+    # py-try
+    make result := subprocess["run"](["git", "ls-files", "-z"], true, true)
+    # py-except (OSError, subprocess.CalledProcessError)
+    # py-stmt: raise RuntimeError(f'cannot enumerate tracked repository files: {exc}') from exc
+    yield "[decoded for part in result.stdout.split(b'\\x00') if part for decoded in [part.decode('utf-8', errors='surrogateescape')] if PurePosixPath(decoded).parts[0] != 'integrated']"
+}
+
+craft self_test() {
+    # py-stmt: assert is_forbidden_browser_file('app/index.html')
+    # py-stmt: assert is_forbidden_browser_file('ui/theme.css')
+    # py-stmt: assert is_forbidden_browser_file('site/app.js')
+    # py-stmt: assert not is_forbidden_browser_file('integrated/DAK/.github/scripts/browser-visual-regression.mjs')
+    # py-stmt: assert not is_forbidden_browser_file('integrated/DAK/.github/scripts/pno-independent-review.mjs')
+    # py-stmt: assert not is_forbidden_browser_file('integrated/Reaper/tools/validate_repo_lang_symbiosis.mjs')
+    # py-stmt: assert not is_forbidden_browser_file('native/main.cpp')
+    emit "native surface gate self-test: PASS"
+}
+
+craft main() {
+    if (len(sys["argv"]) > 1) {
+        if ((sys["argv"][1] == "--self-test") and (len(sys["argv"]) == 2)) {
+            make _ := self_test()
+            yield 0
+        }
+        emit "usage: native_surface_gate.py [--self-test]"
+        yield 2
+    }
+    # py-try
+    make paths := tracked_paths()
+    # py-except RuntimeError
+    emit "Native surface gate: " ++ text(exc)
+    yield 2
+    make violations := []
+    make active_paths := "[raw_path for raw_path in paths if raw_path.startswith(ACTIVE_PRODUCT_PREFIX)]"
+    if (not active_paths) {
+        emit "Native surface gate: active product tree not found: " ++ text(ACTIVE_PRODUCT_PREFIX)
+        yield 2
+    }
+    each raw_path in active_paths {
+        make path := PurePosixPath(raw_path)
+        if is_forbidden_browser_file(raw_path) {
+            make _ := violations["append"]("browser product surface: " ++ text(raw_path))
+        }
+        if (path["name"]["lower"]() in FORBIDDEN_PACKAGE_FILES) {
+            make _ := violations["append"]("JavaScript package manifest in active Potreby source: " ++ text(raw_path))
+        }
+    }
+    if violations {
+        emit "Native-only surface gate failed:"
+        each violation in violations {
+            emit "- " ++ text(violation)
+        }
+        yield 1
+    }
+    emit "Native-only surface gate passed: " ++ text(len(paths)) ++ " tracked files, no browser product surfaces or JavaScript package manifests."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

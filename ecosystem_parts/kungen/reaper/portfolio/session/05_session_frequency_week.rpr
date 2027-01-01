@@ -1,0 +1,17 @@
+# Kungen / session / session_frequency_week
+# Pure Reaper reference contract for karate practice planning, safe home practice and learning records.
+# Accepted integer range: 0..7. Host adapters must supply verified values.
+export craft validate_session_frequency_week(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 7 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_session_frequency_week(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_session_frequency_week(7) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_session_frequency_week(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_session_frequency_week(8) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_session_frequency_week("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_session_frequency_week(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "KUNGEN_SESSION_SESSION_FREQUENCY_WEEK:PASS"

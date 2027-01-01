@@ -1,0 +1,54 @@
+# Converted from JavaScript Module: integrated/Reaper/tests/ivan-vhs-ecosystem-mesh-peer.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+# mjs: import { PROJECT_IDS, validatePeerProfile } from "../tools/validate_ivan_vhs_mesh_peer.mjs";
+
+make PROJECT_ID := "reaper"
+make profile := JSON.parse(readFileSync(resolve(process.cwd(),
+  # mjs: "federation/ivan-vhs-ecosystem-mesh-peer.v1.json"), "utf8"));
+
+# mjs: test("local profile and owner export references are valid", () => {
+  # mjs: assert.deepEqual(validatePeerProfile(profile, PROJECT_ID, process.cwd()), []);
+# mjs: });
+
+# mjs: test("imports and links each cover the seven other repositories once", () => {
+  make expected := PROJECT_IDS.filter(id => id !== PROJECT_ID).sort()
+  # mjs: assert.deepEqual(profile.imports_from_peers.map(item => item.peer).sort(), expected);
+  # mjs: assert.deepEqual(profile.peer_links.map(item => item.peer).sort(), expected);
+# mjs: });
+
+# mjs: test("missing and duplicate peers are rejected", () => {
+  make missing := structuredClone(profile)
+  # mjs: missing.peer_links.pop();
+  # mjs: assert.ok(validatePeerProfile(missing, PROJECT_ID).some(error => error.includes("peer_links must cover")));
+  make duplicate := structuredClone(profile)
+  # mjs: duplicate.peer_links[1].peer = duplicate.peer_links[0].peer;
+  # mjs: assert.ok(validatePeerProfile(duplicate, PROJECT_ID).some(error => error.includes("peer_links must cover")));
+# mjs: });
+
+# mjs: test("directional contracts and guardrails cannot be empty", () => {
+  make changed := structuredClone(profile)
+  # mjs: changed.peer_links[0].peer_to_this = "";
+  # mjs: changed.peer_links[0].guardrails = [];
+  make errors := validatePeerProfile(changed, PROJECT_ID)
+  # mjs: assert.ok(errors.some(error => error.includes("both directions")));
+# mjs: });
+
+# mjs: test("runtime status cannot be promoted without pair-level evidence", () => {
+  make changed := structuredClone(profile)
+  # mjs: changed.peer_links[0].status = "implemented";
+  # mjs: assert.ok(validatePeerProfile(changed, PROJECT_ID).some(error => error.includes("status cannot be promoted")));
+  make verified := structuredClone(profile)
+  # mjs: verified.verification.runtime_status = "verified";
+  # mjs: assert.ok(validatePeerProfile(verified, PROJECT_ID).some(error => error.includes("runtime_status")));
+# mjs: });
+
+# mjs: test("export references cannot escape the owning repository", () => {
+  make changed := structuredClone(profile)
+  # mjs: changed.exports[0].reference = "../outside.txt";
+  # mjs: assert.ok(validatePeerProfile(changed, PROJECT_ID).some(error => error.includes("escapes repository root")));
+# mjs: });

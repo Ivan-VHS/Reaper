@@ -1,0 +1,85 @@
+# DAK classic installer policy conformance.
+# These tests are metadata-only and never access a block device.
+
+import "../../dak/system/classic_installer.rpr" as installer
+
+make internal_disk := [
+    "/dev/disk/by-id/nvme-target-01",
+    "pci:0000:03:00.0/nvme",
+    68719476736,
+    512,
+    4096,
+    false,
+    false,
+    false,
+    true
+]
+make installer_usb := [
+    "/dev/disk/by-id/usb-installer",
+    "usb:001",
+    16000000000,
+    512,
+    512,
+    true,
+    true,
+    false,
+    true
+]
+
+assert(installer["device_valid"](internal_disk), "installer accepts complete device descriptors")
+assert(not installer["device_valid"]("disk0"), "installer rejects an unstructured device record")
+assert(installer["target_admission"](internal_disk, installer_usb[0], false) == "target-plan-only", "installer admits an explicitly described internal target")
+assert(installer["target_admission"](installer_usb, installer_usb[0], true) == "reject-installer-source", "installer cannot target its source medium")
+assert(installer["target_admission"](internal_disk, installer_usb[0], "yes") == "reject-removable-policy", "installer requires a boolean removable policy")
+
+make removable_target := [
+    "/dev/disk/by-id/usb-target",
+    "usb:002",
+    32000000000,
+    512,
+    512,
+    true,
+    false,
+    false,
+    true
+]
+assert(installer["target_admission"](removable_target, installer_usb[0], false) == "reject-removable-default", "removable targets require explicit opt-in")
+assert(installer["target_admission"](removable_target, installer_usb[0], true) == "target-plan-only", "removable target is admitted only after opt-in")
+
+make changed_disk := [
+    "/dev/disk/by-id/nvme-target-01",
+    "pci:0000:03:00.0/nvme",
+    64000000000,
+    512,
+    4096,
+    false,
+    false,
+    false,
+    true
+]
+assert(installer["snapshot_matches"](internal_disk, internal_disk), "installer accepts an unchanged target snapshot")
+assert(not installer["snapshot_matches"](internal_disk, changed_disk), "installer rejects a target whose capacity changed")
+
+assert(installer["data_safety_admission"]([true, true, false]), "installer requires a verified backup for a disk containing data")
+assert(not installer["data_safety_admission"]([true, false, true]), "empty-target evidence cannot replace a backup when data exists")
+assert(installer["data_safety_admission"]([false, false, true]), "installer accepts an explicitly verified empty target")
+assert(not installer["data_safety_admission"]([false, false, false]), "installer rejects an unverified data-safety state")
+
+make complete_evidence := [true, true, true, true, true, true, true, true, true, true, true, true]
+make missing_backend := [true, true, true, true, true, true, true, true, false, true, true, true]
+make missing_confirmation := [true, true, true, true, false, true, true, true, true, true, true, true]
+assert(installer["commit_admission"](complete_evidence) == "ready-for-native-commit-revalidation", "installer requires all checks before native commit revalidation")
+assert(installer["commit_admission"](missing_backend) == "backend-not-ready", "installer fails closed when a physical backend is missing")
+assert(installer["commit_admission"](missing_confirmation) == "reject-destructive-confirmation", "installer requires target-specific destructive confirmation")
+assert(installer["commit_admission"]([]) == "reject-evidence-record", "installer rejects incomplete evidence")
+
+assert(installer["phase_transition_valid"]("discovered", "source_verified"), "installer begins after image verification")
+assert(installer["phase_transition_valid"]("layout_reviewed", "ready_to_stage"), "installer advances only after layout review")
+assert(not installer["phase_transition_valid"]("discovered", "staging"), "installer cannot skip directly to media staging")
+assert(installer["phase_transition_valid"]("staging", "rolling_back"), "installer can enter rollback after staging starts")
+assert(installer["phase_transition_valid"]("rolling_back", "rolled_back"), "installer records a completed rollback")
+assert(installer["phase_transition_valid"]("staging", "failed"), "installer records an interrupted staging failure")
+assert(not installer["phase_transition_valid"]("complete", "failed"), "installer cannot replace completion with failure")
+assert(not installer["phase_transition_valid"]("complete", "aborted"), "installer cannot abort after completion")
+
+emit "DAK_CLASSIC_INSTALLER_POLICY_OK"

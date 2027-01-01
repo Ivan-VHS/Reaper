@@ -1,0 +1,29 @@
+# Converted from Python: integrated/DAK/design-system/type-foundry/validate_foundry.py
+# Target language: Reaper (.rpr)
+
+# py-import: import argparse, json, sys
+# py-import: from pathlib import Path
+# py-import: from fontTools.ttLib import TTFont
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make p := argparse["ArgumentParser"]()
+make _ := p["add_argument"]("--full", "store_true")
+make a := p["parse_args"]()
+make data := json["loads"]((ROOT / "font-catalog.json")["read_text"]("utf-8"))
+make fonts := data["get"]("fonts", [])
+if ((len(fonts) != 133) or (len("{f['family'] for f in fonts}") != 133)) {
+    make _ := sys["exit"]("FAIL: expected 133 unique font cuts")
+}
+make items := pick(a["full"], fonts, "[fonts[i] for i in [0, 1, 7, 18, 32, 47, 66, 84, 103, 116, 132]]")
+each s in items {
+    make path := ((ROOT / "generated") / s["file"])
+    if ((not path["exists"]()) or (path["read_bytes"]()[slice_range(0, 4)] != "b'wOF2'")) {
+        make _ := sys["exit"]("FAIL: invalid/missing " ++ text(path["name"]))
+    }
+    make f := TTFont(path, true)
+    make cmap := set()["union"]()
+    if ((f["name"]["getDebugName"](1) != s["family"]) or (not all("(ord(c) in cmap for c in 'AaZz0123456789АЯаёїґЄІЇΩαβγ')"))) {
+        make _ := sys["exit"]("FAIL: " ++ text(s["id"]))
+    }
+    make _ := f["close"]()
+}
+emit "PASS: 133 catalog entries; " ++ text(len(items)) ++ " WOFF2 files validated; Latin/Cyrillic/Greek coverage."

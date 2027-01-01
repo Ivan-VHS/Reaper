@@ -1,0 +1,301 @@
+# DAK Desktop 2026 — Reaper-owned user-session experience policy.
+# The native Qt host owns windows, files, processes, displays and input devices.
+# This contract authorizes bounded requests only; it does not claim kernel enforcement.
+
+export craft screen_valid(screen) {
+    when kind(screen) != "text" { yield false }
+    yield screen == "home" or screen == "apps" or screen == "workspace" or screen == "files" or screen == "system" or screen == "hardware" or screen == "task_manager" or screen == "network" or screen == "audio" or screen == "game_hud" or screen == "terminal" or screen == "exe_launch" or screen == "dll_inspector" or screen == "clipboard" or screen == "notifications" or screen == "privacy" or screen == "settings" or screen == "recovery" or screen == "agent"
+}
+
+export craft screen_capability(screen) {
+    when not screen_valid(screen) { yield "" }
+    when screen == "home" or screen == "apps" { yield "catalog.read" }
+    when screen == "workspace" { yield "workspace.session.manage" }
+    when screen == "files" { yield "fs.index.read" }
+    when screen == "system" or screen == "hardware" { yield "host.inventory.read" }
+    when screen == "task_manager" { yield "process.inventory.read" }
+    when screen == "network" { yield "network.status.read" }
+    when screen == "audio" { yield "audio.endpoints.read" }
+    when screen == "game_hud" { yield "performance.telemetry.read" }
+    when screen == "terminal" { yield "terminal.allowlist.execute" }
+    when screen == "exe_launch" { yield "application.sandbox.launch" }
+    when screen == "dll_inspector" { yield "binary.inspect.static" }
+    when screen == "clipboard" { yield "clipboard.local.manage" }
+    when screen == "notifications" { yield "notification.local.manage" }
+    when screen == "privacy" { yield "privacy.profile.manage" }
+    when screen == "recovery" { yield "session.snapshot.manage" }
+    when screen == "agent" { yield "agent.plan.inspect" }
+    yield "workspace.preferences.write"
+}
+
+export craft action_valid(screen, action) {
+    when not screen_valid(screen) or kind(action) != "text" { yield false }
+    when screen == "home" { yield action == "refresh" or action == "open-app" }
+    when screen == "apps" { yield action == "search" or action == "filter" or action == "open-app" or action == "inspect-entry" }
+    when screen == "workspace" { yield action == "save-scene" or action == "restore-scene" or action == "tile-windows" or action == "switch-workspace" }
+    when screen == "files" { yield action == "search-local" or action == "inspect" or action == "open-selected" }
+    when screen == "system" or screen == "hardware" { yield action == "inspect" or action == "refresh" or action == "export-report" }
+    when screen == "task_manager" { yield action == "inspect-process" or action == "refresh" or action == "stop-owned-process" }
+    when screen == "network" { yield action == "inspect-status" or action == "refresh" }
+    when screen == "audio" { yield action == "inspect-endpoints" or action == "route-owned-stream" or action == "restore-owned-route" }
+    when screen == "game_hud" { yield action == "inspect-telemetry" or action == "set-comfort-profile" }
+    when screen == "terminal" { yield action == "execute-allowlisted-command" or action == "inspect-command" }
+    when screen == "exe_launch" { yield action == "launch-sandboxed" or action == "inspect-executable" }
+    when screen == "dll_inspector" { yield action == "inspect-static" or action == "inspect-imports" or action == "inspect-exports" }
+    when screen == "clipboard" { yield action == "capture-local" or action == "paste-local" or action == "expire" or action == "clear" }
+    when screen == "notifications" { yield action == "inspect" or action == "dismiss" or action == "configure-digest" }
+    when screen == "privacy" { yield action == "inspect-profile" or action == "save-local-profile" }
+    when screen == "recovery" { yield action == "create-snapshot" or action == "inspect-snapshot" or action == "restore-snapshot" }
+    when screen == "agent" { yield action == "inspect-plan" or action == "approve-plan" or action == "execute-approved-plan" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft action_decision(screen, action, scope, capability_granted, confirmed) {
+    when not screen_valid(screen) { yield "deny-unknown-screen" }
+    when not action_valid(screen, action) { yield "deny-unknown-action" }
+    when kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "user_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "restore-scene" or action == "open-selected" or action == "stop-owned-process" or action == "route-owned-stream" or action == "execute-allowlisted-command" or action == "launch-sandboxed" or action == "paste-local" or action == "restore-snapshot" or action == "execute-approved-plan") and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-to-trusted-host"
+}
+
+export craft scene_valid(scene) {
+    when kind(scene) != "list" or size(scene) != 7 { yield false }
+    when kind(scene[0]) != "text" or size(trim(scene[0])) == 0 { yield false }
+    when not contains(["engineering", "creator", "gaming", "research", "general"], scene[1]) { yield false }
+    when not contains(["grid", "split", "floating", "focus"], scene[2]) { yield false }
+    when kind(scene[3]) != "number" or scene[3] < 1 or scene[3] > 32 or scene[3] % 1 != 0 { yield false }
+    when kind(scene[4]) != "number" or scene[4] < 0 or scene[4] >= scene[3] or scene[4] % 1 != 0 { yield false }
+    when kind(scene[5]) != "number" or scene[5] < scene[3] or scene[5] > 64 or scene[5] % 1 != 0 { yield false }
+    yield kind(scene[6]) == "boolean" and scene[6] == true
+}
+
+export craft tile_geometry(index, window_count, width, height, gap) {
+    when kind(index) != "number" or kind(window_count) != "number" or kind(width) != "number" or kind(height) != "number" or kind(gap) != "number" {
+        yield ["invalid-bounds"]
+    }
+    when window_count < 1 or window_count > 64 or index < 0 or index >= window_count or width < 320 or height < 240 or gap < 0 or gap > 64 {
+        yield ["invalid-bounds"]
+    }
+    vary columns := 1
+    loop while columns * columns < window_count {
+        change columns := columns + 1
+    }
+    vary rows := 1
+    loop while rows * columns < window_count {
+        change rows := rows + 1
+    }
+    make cell_width := (width - gap * (columns + 1)) / columns
+    make cell_height := (height - gap * (rows + 1)) / rows
+    when cell_width < 160 or cell_height < 120 { yield ["invalid-bounds"] }
+    yield ["grid", columns, rows, cell_width, cell_height]
+}
+
+export craft agent_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 6 { yield false }
+    when plan[0] != "dak.agent-plan.v1" { yield false }
+    when kind(plan[1]) != "number" or plan[1] < 1 or plan[1] > 32 or plan[1] % 1 != 0 { yield false }
+    when kind(plan[2]) != "boolean" or kind(plan[3]) != "boolean" or kind(plan[4]) != "boolean" or kind(plan[5]) != "boolean" { yield false }
+    when plan[2] != true or plan[3] != false or plan[4] != false or plan[5] != true { yield false }
+    yield true
+}
+
+export craft agent_execution_decision(plan, capability_granted, user_approved) {
+    when not agent_plan_valid(plan) { yield "deny-invalid-plan" }
+    when user_approved != true { yield "deny-user-approval" }
+    when capability_granted != true { yield "deny-capability" }
+    yield "dispatch-approved-local-plan"
+}
+
+export craft semantic_query_valid(query) {
+    when kind(query) != "text" { yield false }
+    when size(trim(query)) < 3 or size(query) > 256 { yield false }
+    when contains(query, "\n") or contains(query, "\r") or contains(query, ";") or contains(query, "|") { yield false }
+    yield true
+}
+
+export craft clipboard_item_valid(item) {
+    when kind(item) != "list" or size(item) != 8 { yield false }
+    when kind(item[0]) != "text" or size(trim(item[0])) == 0 { yield false }
+    when not contains(["text", "code", "image-reference", "uri"], item[1]) { yield false }
+    when kind(item[2]) != "number" or item[2] < 0 or item[2] > 1048576 { yield false }
+    when kind(item[3]) != "number" or kind(item[4]) != "number" or item[4] <= item[3] { yield false }
+    when kind(item[5]) != "boolean" or kind(item[6]) != "boolean" or kind(item[7]) != "boolean" { yield false }
+    yield item[5] == true and item[6] == true
+}
+
+export craft clipboard_paste_decision(item, now, scope) {
+    when not clipboard_item_valid(item) { yield "deny-invalid-item" }
+    when kind(now) != "number" or now < 0 { yield "deny-invalid-clock" }
+    when scope != "user_session" { yield "deny-scope" }
+    when now >= item[4] { yield "deny-expired" }
+    when item[7] == true { yield "deny-sensitive-item" }
+    yield "paste-local-only"
+}
+
+export craft clipboard_searchable(item) {
+    when not clipboard_item_valid(item) { yield false }
+    yield item[7] == false
+}
+
+export craft digest_priority(priority) {
+    when kind(priority) != "number" or priority < 0 or priority > 3 { yield "invalid" }
+    when priority >= 3 { yield "immediate" }
+    yield "digest"
+}
+
+export craft privacy_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    each value in profile {
+        when kind(value) != "boolean" { yield false }
+    }
+    yield profile[0] == true and profile[1] == false and profile[2] == false and profile[3] == false and profile[4] == true
+}
+
+export craft npu_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 5 { yield false }
+    when kind(sample[0]) != "number" or sample[0] < 0 { yield false }
+    each index in range(1, 4) {
+        when kind(sample[index]) != "number" or sample[index] < 0 or sample[index] > 100 { yield false }
+    }
+    yield kind(sample[4]) == "boolean" and sample[4] == true
+}
+
+export craft process_stop_decision(is_system, same_user, owned_by_session) {
+    when kind(is_system) != "boolean" or kind(same_user) != "boolean" or kind(owned_by_session) != "boolean" { yield "deny-invalid-state" }
+    when is_system == true { yield "deny-system-process" }
+    when same_user != true { yield "deny-user-mismatch" }
+    when owned_by_session != true { yield "deny-unowned-process" }
+    yield "dispatch-process-broker"
+}
+
+export craft snapshot_restore_decision(snapshot_valid, same_user, confirmed, generation) {
+    when kind(snapshot_valid) != "boolean" or kind(same_user) != "boolean" or kind(confirmed) != "boolean" or kind(generation) != "number" { yield "deny-invalid-snapshot" }
+    when snapshot_valid != true { yield "deny-invalid-snapshot" }
+    when same_user != true { yield "deny-user-mismatch" }
+    when confirmed != true { yield "deny-user-approval" }
+    when generation < 1 or generation % 1 != 0 { yield "deny-invalid-generation" }
+    yield "dispatch-session-restore-service"
+}
+
+export craft exe_launch_decision(profile, executable_valid, confirmed) {
+    when profile != "strict" { yield "deny-unsandboxed-launch" }
+    when executable_valid != true { yield "deny-invalid-executable" }
+    when confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-sandboxed-launcher"
+}
+
+export craft dll_inspection_decision(action, native_load_requested) {
+    when action != "inspect-static" { yield "deny-unknown-inspection" }
+    when native_load_requested == true { yield "deny-native-dll-load" }
+    yield "dispatch-static-inspector"
+}
+
+export craft terminal_command_valid(command_id) {
+    when kind(command_id) != "text" { yield false }
+    yield contains(["reaper.check-selected", "reaper.run-selected-tests", "pytyliki.profile", "pytyliki.cpu-inventory", "oplague.scan", "ventusample.validate-pack", "kaskad.validate-corpus", "dak.desktop-status"], command_id)
+}
+
+export craft comfort_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or profile[0] < 0 or profile[0] > 100 { yield false }
+    when kind(profile[1]) != "number" or profile[1] < 800 or profile[1] > 10000 { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 0 or profile[2] > 100 { yield false }
+    when kind(profile[3]) != "boolean" or kind(profile[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft gamepad_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when not contains(["default", "shooter", "racing", "platformer", "accessibility"], profile[0]) { yield false }
+    when kind(profile[1]) != "number" or profile[1] < 0 or profile[1] > 30 { yield false }
+    when kind(profile[2]) != "boolean" or kind(profile[3]) != "boolean" { yield false }
+    yield true
+}
+
+export craft frame_budget_state(frame_time_us, budget_us, essential_state) {
+    when kind(frame_time_us) != "number" or kind(budget_us) != "number" or kind(essential_state) != "boolean" or budget_us < 1 {
+        yield "invalid"
+    }
+    when essential_state == true { yield "nonessential-motion-disabled" }
+    when frame_time_us > budget_us * 2 { yield "nonessential-motion-disabled" }
+    when frame_time_us > budget_us { yield "eco-motion" }
+    yield "normal"
+}
+
+export craft visual_color(role, mode) {
+    when mode == "dark" {
+        when role == "primary" { yield "#FFC58E" }
+        when role == "background" { yield "#121317" }
+        when role == "info" { yield "#60A5FA" }
+        when role == "surface" { yield "#1B1D24" }
+        when role == "text" { yield "#F4F1ED" }
+    }
+    when mode == "light" {
+        when role == "primary" { yield "#835420" }
+        when role == "background" { yield "#F7F5F1" }
+        when role == "info" { yield "#2563EB" }
+        when role == "surface" { yield "#FFFFFF" }
+        when role == "text" { yield "#1C1B19" }
+    }
+    yield ""
+}
+
+export craft spatial_shell_metrics(width, height) {
+    when kind(width) != "number" or kind(height) != "number" or width < 320 or height < 240 {
+        yield ["invalid-bounds"]
+    }
+    yield ["spatial-shell", 44, 56, 12, 16, 24, width - 56]
+}
+
+export craft radius_valid(role, radius) {
+    when kind(role) != "text" or kind(radius) != "number" { yield false }
+    when role == "card" { yield radius >= 8 and radius <= 20 }
+    when role == "dock" { yield radius >= 12 and radius <= 24 }
+    when role == "control" { yield radius >= 4 and radius <= 12 }
+    yield false
+}
+
+export craft typography_valid(role, family, size_px) {
+    when kind(role) != "text" or kind(family) != "text" or kind(size_px) != "number" { yield false }
+    when role == "display" { yield family == "Mona Sans" and size_px >= 32 and size_px <= 64 }
+    when role == "interface" { yield family == "Commissioner" and size_px >= 12 and size_px <= 20 }
+    when role == "mono" { yield family == "Red Hat Mono" and size_px >= 10 and size_px <= 16 }
+    yield false
+}
+
+export craft interactive_target_valid(width, height, touch) {
+    when kind(width) != "number" or kind(height) != "number" or kind(touch) != "boolean" { yield false }
+    when width < 24 or height < 24 { yield false }
+    when touch == true { yield width >= 44 and height >= 44 }
+    yield width >= 32 and height >= 28
+}
+
+export craft motion_duration(kind_name, requested_ms, reduced_motion, eco_mode) {
+    when kind(requested_ms) != "number" or requested_ms < 0 { yield 0 }
+    when reduced_motion == true { yield 0 }
+    when eco_mode == true { yield 80 }
+    when kind_name == "state-change" { when requested_ms > 120 { yield 120 } yield requested_ms }
+    when kind_name == "surface-enter" { when requested_ms > 220 { yield 220 } yield requested_ms }
+    when kind_name == "surface-exit" { when requested_ms > 150 { yield 150 } yield requested_ms }
+    yield 0
+}
+
+export craft decorative_loop_allowed(decorative, repeats) {
+    when kind(decorative) != "boolean" or kind(repeats) != "boolean" { yield false }
+    yield not decorative or not repeats
+}
+
+export craft dock_placement_valid(offset, centered, safe_area) {
+    when kind(offset) != "number" or kind(centered) != "boolean" or kind(safe_area) != "boolean" { yield false }
+    yield offset >= 8 and offset <= 32 and centered == true and safe_area == true
+}
+
+export craft semantic_layer_valid(depth, opaque_fallback, readable_content) {
+    when kind(depth) != "number" or depth < 0 or depth > 4 { yield false }
+    when opaque_fallback != true or readable_content != true { yield false }
+    yield true
+}

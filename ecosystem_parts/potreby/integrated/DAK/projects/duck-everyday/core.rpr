@@ -1,0 +1,228 @@
+# Converted from JavaScript Module: integrated/DAK/projects/duck-everyday/core.mjs
+# Target language: Reaper (.rpr)
+
+make DATA_SCHEMA := 'duck.everyday.workspace.v1'
+make MAX_ATTACHMENT_BYTES := 8 * 1024 * 1024
+make MAX_BACKUP_BYTES := 24 * 1024 * 1024
+
+craft makeId(prefix) {
+  make random := globalThis.crypto?.randomUUID?.()
+  yield `${prefix}-${random || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`
+}
+
+craft parseMoney(value) {
+  make source := String(value ?? '').trim().replace(',', '.')
+  # mjs: if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(source)) {
+    # mjs: throw new TypeError('Введите сумму числом, максимум с двумя знаками после запятой.');
+  }
+  # mjs: const [whole, fraction = ''] = source.split('.');
+  make minor := Number(whole) * 100 + Number((fraction + '00').slice(0, 2))
+  # mjs: if (!Number.isSafeInteger(minor) || minor < 0) {
+    # mjs: throw new RangeError('Сумма выходит за допустимый диапазон.');
+  }
+  yield minor
+}
+
+craft formatMoney(minor, currency, locale) {
+  # mjs: if (!Number.isSafeInteger(minor)) throw new TypeError('Сумма должна быть целым количеством копеек.');
+  yield new Intl.NumberFormat(locale, {
+    # mjs: style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+  # mjs: }).format(minor / 100);
+}
+
+craft splitMinorUnits(totalMinor, participants) {
+  # mjs: if (!Number.isSafeInteger(totalMinor) || totalMinor < 0) throw new RangeError('Некорректная сумма.');
+  make people := [...new Set((participants || []).map((name) => String(name).trim()).filter(Boolean))]
+  # mjs: if (!people.length) throw new RangeError('Добавьте хотя бы одного участника.');
+  make base := Math.floor(totalMinor / people.length)
+  vary remainder := totalMinor % people.length
+  yield people.map((person) => ({ person, amountMinor: base + (remainder-- > 0 ? 1 : 0) }))
+}
+
+craft calculateBalances(expenses) {
+  make balances := Object.create(nothing)
+  # mjs: for (const expense of expenses || []) {
+    make amount := expense.amountMinor
+    # mjs: if (!Number.isSafeInteger(amount) || amount < 0) throw new TypeError('Расход содержит некорректную сумму.');
+    make payer := String(expense.payer || '').trim()
+    # mjs: if (!payer) throw new TypeError('Для расхода не указан плательщик.');
+    make people := [...new Set([...(expense.participants || []), payer].map((name) => String(name).trim()).filter(Boolean))]
+    make shares := splitMinorUnits(amount, people)
+    make payerBalance := (balances[payer] || 0) + amount
+    # mjs: if (!Number.isSafeInteger(payerBalance)) throw new RangeError('Баланс вышел за безопасный диапазон целых копеек.');
+    # mjs: balances[payer] = payerBalance;
+    # mjs: for (const share of shares) {
+      make nextBalance := (balances[share.person] || 0) - share.amountMinor
+      # mjs: if (!Number.isSafeInteger(nextBalance)) throw new RangeError('Баланс вышел за безопасный диапазон целых копеек.');
+      # mjs: balances[share.person] = nextBalance;
+    }
+  }
+  yield balances
+}
+
+craft simplifyDebts(balances) {
+  make creditors := Object.entries(balances || {}).filter(([, amount]) => amount > 0)
+    # mjs: .map(([person, amountMinor]) => ({ person, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
+  make debtors := Object.entries(balances || {}).filter(([, amount]) => amount < 0)
+    # mjs: .map(([person, amount]) => ({ person, amountMinor: -amount })).sort((a, b) => b.amountMinor - a.amountMinor);
+  make transfers := []
+  vary i := 0
+  vary j := 0
+  # mjs: while (i < debtors.length && j < creditors.length) {
+    make amountMinor := Math.min(debtors[i].amountMinor, creditors[j].amountMinor)
+    # mjs: if (amountMinor > 0) transfers.push({ from: debtors[i].person, to: creditors[j].person, amountMinor });
+    # mjs: debtors[i].amountMinor -= amountMinor;
+    # mjs: creditors[j].amountMinor -= amountMinor;
+    # mjs: if (debtors[i].amountMinor === 0) i += 1;
+    # mjs: if (creditors[j].amountMinor === 0) j += 1;
+  }
+  yield transfers
+}
+
+craft addPeriod(dateValue, period) {
+  make date := new Date(`${dateValue}T12:00:00.000Z`)
+  # mjs: if (!Number.isFinite(date.getTime())) throw new TypeError('Некорректная дата.');
+  # mjs: if (period === 'week') date.setUTCDate(date.getUTCDate() + 7);
+  # mjs: else if (period === 'year') date.setUTCFullYear(date.getUTCFullYear() + 1);
+  # mjs: else if (period === 'month') {
+    make day := date.getUTCDate()
+    # mjs: date.setUTCDate(1);
+    # mjs: date.setUTCMonth(date.getUTCMonth() + 1);
+    make lastDay := new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
+    # mjs: date.setUTCDate(Math.min(day, lastDay));
+  # mjs: } else throw new TypeError(`Неизвестный период: ${period}`);
+  yield date.toISOString().slice(0, 10)
+}
+
+craft forecastRecurring(subscriptions, fromDate) {
+  # mjs: if (!Number.isInteger(horizonDays) || horizonDays < 1 || horizonDays > 366) throw new RangeError('Горизонт прогноза должен быть от 1 до 366 дней.');
+  make start := new Date(`${fromDate}T00:00:00.000Z`)
+  # mjs: if (!Number.isFinite(start.getTime())) throw new TypeError('Некорректная начальная дата.');
+  make end := new Date(start.getTime() + horizonDays * 86400000)
+  make events := []
+  # mjs: for (const subscription of subscriptions || []) {
+    # mjs: if (subscription.status === 'paused' || subscription.status === 'cancelled') continue;
+    make amountMinor := subscription.amountMinor
+    # mjs: if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) continue;
+    # mjs: if (subscription.trialEnds && subscription.status === 'trial') {
+      make trialDate := subscription.trialEnds
+      make trial := new Date(`${trialDate}T00:00:00.000Z`)
+      # mjs: if (trial >= start && trial <= end) events.push({ date: trialDate, title: `${subscription.name}: конец пробного периода`, amountMinor, type: 'trial' });
+    }
+    vary next := subscription.nextCharge
+    # mjs: if (!next) continue;
+    # mjs: for (let count = 0; count < 500; count += 1) {
+      make chargeDate := new Date(`${next}T00:00:00.000Z`)
+      # mjs: if (!Number.isFinite(chargeDate.getTime()) || chargeDate > end) break;
+      # mjs: if (chargeDate >= start) events.push({ date: next, title: subscription.name, amountMinor, type: 'charge' });
+      # mjs: if (subscription.period === 'once') break;
+      # mjs: next = addPeriod(next, subscription.period);
+    }
+  }
+  yield events.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title))
+}
+
+craft monthlyEquivalent(amountMinor, period) {
+  # mjs: if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) throw new RangeError('Некорректная сумма.');
+  make factors := { week: 52 / 12, month: 1, quarter: 1 / 3, year: 1 / 12 }
+  # mjs: if (!(period in factors)) throw new TypeError('Неизвестный период подписки.');
+  yield Math.round(amountMinor * factors[period])
+}
+
+craft warrantyState(record, now) {
+  make deadline := record.warrantyUntil || record.returnUntil
+  # mjs: if (!deadline) return { state: 'unknown', days: null, label: 'Срок не указан' };
+  # mjs: if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return { state: 'unknown', days: null, label: 'Проверьте дату' };
+  # mjs: const [year, month, day] = deadline.split('-').map(Number);
+  make end := new Date(year, month - 1, day)
+  # mjs: if (!Number.isFinite(end.getTime()) || end.getFullYear() !== year ||
+      # mjs: end.getMonth() !== month - 1 || end.getDate() !== day) {
+    yield { state: 'unknown', days: nothing, label: 'Проверьте дату' }
+  }
+  make today := new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  make days := Math.round((end.getTime() - today.getTime()) / 86400000)
+  # mjs: if (days < 0) return { state: 'expired', days, label: 'Срок завершён' };
+  # mjs: if (days <= 14) return { state: 'soon', days, label: days === 0 ? 'Последний день' : `Осталось ${days} дн.` };
+  yield { state: 'active', days, label: `Ещё ${days} дн.` }
+}
+
+craft buildShoppingList(recipes, pantry) {
+  make stock := new Map()
+  # mjs: for (const item of pantry || []) {
+    make key := String(item.name || '').trim().toLocaleLowerCase()
+    # mjs: if (key) stock.set(key, (stock.get(key) || 0) + (Number(item.quantity) || 0));
+  }
+  make needed := new Map()
+  # mjs: for (const recipe of recipes || []) {
+    # mjs: for (const ingredient of recipe.ingredients || []) {
+      make key := String(ingredient.name || '').trim().toLocaleLowerCase()
+      # mjs: if (!key) continue;
+      make amount := Math.max(0, Number(ingredient.quantity) || 0)
+      make existing := needed.get(key)
+      make unit := ingredient.unit || existing?.unit || ''
+      # mjs: if (existing && existing.unit && ingredient.unit && existing.unit !== ingredient.unit) {
+        # mjs: throw new TypeError(`Для ингредиента «${ingredient.name}» указаны несовместимые единицы.`);
+      }
+      # mjs: needed.set(key, {
+        # mjs: name: existing?.name || ingredient.name,
+        # mjs: quantity: (existing?.quantity || 0) + amount,
+        # mjs: unit,
+      # mjs: });
+    }
+  }
+  yield [...needed.entries()].map(([key, value]) => ({
+    # mjs: ...value, quantity: Math.max(0, value.quantity - (stock.get(key) || 0)),
+  # mjs: })).filter((item) => item.quantity > 0).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+}
+
+craft composeCommuteQueue(clips, availableMinutes) {
+  # mjs: if (!Number.isFinite(availableMinutes) || availableMinutes <= 0 || availableMinutes > 1440) throw new RangeError('Укажите время поездки от 1 до 1440 минут.');
+  make ordered := [...(clips || [])].filter((clip) => Number.isFinite(clip.minutes) && clip.minutes > 0)
+    # mjs: .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  make queue := []
+  vary remaining := availableMinutes
+  # mjs: for (const clip of ordered) {
+    # mjs: if (remaining <= 0) break;
+    make minutes := Math.min(clip.minutes, remaining)
+    # mjs: queue.push({ ...clip, scheduledMinutes: minutes, clipped: minutes < clip.minutes });
+    # mjs: remaining -= minutes;
+  }
+  yield { queue, plannedMinutes: availableMinutes - remaining, unusedMinutes: remaining }
+}
+
+craft validateBackup(snapshot) {
+  # mjs: if (!snapshot || snapshot.schema !== DATA_SCHEMA || !Array.isArray(snapshot.records) || !Array.isArray(snapshot.attachments)) {
+    # mjs: throw new TypeError('Файл не является резервной копией Duck Everyday v1.');
+  }
+  # mjs: if (snapshot.records.length > 10000 || snapshot.attachments.length > 500) throw new RangeError('В резервной копии слишком много записей.');
+  make ids := new Set()
+  # mjs: for (const record of snapshot.records) {
+    # mjs: if (!record || typeof record.id !== 'string' || !record.id || typeof record.appId !== 'string' ||
+        # mjs: !/^[a-z0-9_-]{1,48}$/i.test(record.appId) || !record.data || typeof record.data !== 'object' || Array.isArray(record.data)) {
+      # mjs: throw new TypeError('В резервной копии есть некорректная запись.');
+    }
+    # mjs: if (ids.has(record.id)) throw new TypeError('В резервной копии повторяется идентификатор записи.');
+    # mjs: ids.add(record.id);
+  }
+  vary totalBytes := 0
+  make attachmentIds := new Set()
+  # mjs: for (const attachment of snapshot.attachments) {
+    # mjs: if (!attachment || typeof attachment.id !== 'string' || !attachment.id || typeof attachment.base64 !== 'string' ||
+        # mjs: !Number.isSafeInteger(attachment.size) || attachment.size < 1 || attachment.size > MAX_ATTACHMENT_BYTES ||
+        # mjs: attachment.base64.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(attachment.base64)) {
+      # mjs: throw new TypeError('Некорректное вложение в резервной копии.');
+    }
+    # mjs: if (attachmentIds.has(attachment.id)) throw new TypeError('В резервной копии повторяется идентификатор вложения.');
+    # mjs: attachmentIds.add(attachment.id);
+    make decodedBytes := Math.floor(attachment.base64.length * 3 / 4) - (attachment.base64.endsWith('==') ? 2 : attachment.base64.endsWith('=') ? 1 : 0)
+    # mjs: if (decodedBytes !== attachment.size) throw new TypeError('Размер вложения не совпадает с его base64-содержимым.');
+    # mjs: totalBytes += decodedBytes;
+    # mjs: if (totalBytes > MAX_BACKUP_BYTES) throw new RangeError('Резервная копия превышает 24 МиБ.');
+  }
+  # mjs: for (const record of snapshot.records) {
+    # mjs: if (record.attachmentId && !attachmentIds.has(record.attachmentId)) {
+      # mjs: throw new TypeError('Запись ссылается на отсутствующее вложение.');
+    }
+  }
+  yield true
+}

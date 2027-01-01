@@ -1,0 +1,60 @@
+# All Duck Core policy families are routed through one executable command.
+import "../kernel/duck_core.rpr" as core
+
+make first_process := core["execute"]("process.create", {
+    "pid": 10, "name": "worker-a", "priority": 12,
+    "state": "ready", "memory_bytes": 4096
+})
+make second_process := core["execute"]("process.create", {
+    "pid": 11, "name": "worker-b", "priority": 8,
+    "state": "ready", "memory_bytes": 2048
+})
+make jobs := [first_process, second_process]
+assert(core["execute"]("process.all_valid", {"processes": jobs}), "process validation routed")
+assert(core["execute"]("process.next", {"processes": jobs})[0] == 10, "priority order routed")
+assert(core["execute"]("process.total_memory", {"processes": jobs}) == 6144, "memory total routed")
+
+make pool := core["execute"]("memory.create", {"total_bytes": 8192, "used_bytes": 2048})
+assert(core["execute"]("memory.available", {"pool": pool}) == 6144, "memory availability routed")
+make used_pool := core["execute"]("memory.allocate", {"pool": pool, "bytes": 1024})
+assert(core["execute"]("memory.used", {"pool": used_pool}) == 3072, "memory allocation routed")
+
+make queue := core["execute"]("scheduler.create", {"processes": jobs, "quantum_ticks": 8})
+assert(core["execute"]("scheduler.current", {"queue": queue})[0] == 10, "scheduler current routed")
+make advanced := core["execute"]("scheduler.advance", {"queue": queue, "ticks": 8})
+assert(core["execute"]("scheduler.expired", {"queue": advanced}), "scheduler deadline routed")
+
+make service := core["execute"]("service.create", {
+    "name": "logger", "state": "stopped", "restart_count": 0
+})
+make running := core["execute"]("service.start", {"service": service})
+assert(core["execute"]("service.is_running", {"service": running}), "service transition routed")
+make event_queue := core["execute"]("service.push_event", {
+    "queue": [], "name": "started", "payload": "logger", "sequence": 1
+})
+assert(core["execute"]("service.event_count", {"queue": event_queue}) == 1, "service event routed")
+
+make device := core["execute"]("device.create", {
+    "device_id": 1, "name": "console", "device_type": "terminal",
+    "state": "online", "firmware": "1.0"
+})
+assert(core["execute"]("device.is_online", {"device": device}), "device state routed")
+assert(core["execute"]("device.all_valid", {"devices": [device]}), "device inventory routed")
+
+assert(core["execute"]("security.deny_by_default", {
+    "granted": ["fs.read"], "requested": ["fs.read"]
+}), "capability admission routed")
+assert(not core["execute"]("security.deny_by_default", {
+    "granted": [], "requested": ["process.control"]
+}), "missing capability denied through facade")
+
+assert(core["execute"]("clock.deadline_reached", {
+    "now_tick": 20, "deadline_tick": 20
+}), "clock deadline routed")
+assert(core["execute"]("clock.elapsed_ticks", {
+    "start_tick": 5, "end_tick": 17
+}) == 12, "elapsed clock routed")
+
+make unknown := core["execute"]("not-a-real-operation", {})
+assert(unknown[0] == "error", "unknown facade operations fail closed")
+emit "DUCK_CORE_SINGLE_FACADE:PASS"

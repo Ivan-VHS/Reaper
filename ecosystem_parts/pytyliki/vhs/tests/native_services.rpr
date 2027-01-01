@@ -1,0 +1,31 @@
+# Pytyliki native capability gate tests.
+import "../native_services.rpr" as native
+
+assert(native["pytyliki_power_of_two"](1), "alignment one is valid")
+assert(native["pytyliki_power_of_two"](64), "alignment 64 is valid")
+assert(not native["pytyliki_power_of_two"](0), "zero alignment must fail")
+assert(not native["pytyliki_power_of_two"](24), "non-power-of-two alignment must fail")
+
+make alloc := native["pytyliki_memory_request_validate"]("aligned_alloc", 128, 64, 4096, false, false)
+assert(alloc[0] == "PLAN" and alloc[1] == "pl_aligned_alloc", "valid aligned allocation must produce a native call plan")
+assert(alloc[5] == "not_executed", "policy validation must not perform allocation")
+
+make over_budget := native["pytyliki_memory_request_validate"]("arena_alloc", 8192, 16, 4096, false, false)
+assert(over_budget[0] == "ERR" and over_budget[1] == "PYT-VHS-0004", "allocation above budget must fail")
+make bad_alignment := native["pytyliki_memory_request_validate"]("arena_alloc", 64, 3, 4096, false, false)
+assert(bad_alignment[0] == "ERR" and bad_alignment[1] == "PYT-VHS-0005", "invalid alignment must fail")
+make read_only_write := native["pytyliki_memory_request_validate"]("view_write", 8, 1, 4096, true, false)
+assert(read_only_write[0] == "ERR" and read_only_write[1] == "PYT-VHS-0006", "read-only view must reject writes")
+make secure_without_grant := native["pytyliki_memory_request_validate"]("arena_reset_secure", 64, 1, 4096, false, false)
+assert(secure_without_grant[0] == "ERR" and secure_without_grant[1] == "PYT-VHS-0007", "secure operation requires an explicit grant")
+make unknown := native["pytyliki_memory_request_validate"]("malloc_unchecked", 64, 8, 4096, false, false)
+assert(unknown[0] == "ERR" and unknown[1] == "PYT-VHS-0001", "unregistered memory calls must fail closed")
+
+make process := native["pytyliki_host_effect_admit"]("process.spawn", true)
+assert(process[0] == "ADMITTED_NOT_EXECUTED", "granted bounded process effect may be admitted")
+make network := native["pytyliki_host_effect_admit"]("network", true)
+assert(network[0] == "ERR" and network[1] == "PYT-VHS-0012", "network requires a qualified adapter")
+make denied := native["pytyliki_host_effect_admit"]("workspace.write", false)
+assert(denied[0] == "ERR" and denied[1] == "PYT-VHS-0011", "host effects must be denied without a grant")
+
+emit "PYT_NATIVE_CAPABILITY_GATE_OK"

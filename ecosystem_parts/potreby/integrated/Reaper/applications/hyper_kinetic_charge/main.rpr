@@ -1,0 +1,22 @@
+# Hyper-kinetic Charge — sample telemetry is caller supplied, not read from hardware.
+import "domain.rpr" as charge
+import "experience.rpr" as flow
+
+make temperature := 72
+make battery := 64
+make load := charge["load_percent"](68, 100)
+make thermal := charge["temperature_band"](temperature)
+make profile := charge["recommended_profile"](temperature, battery, load)
+make boost := charge["boost_decision"](false, temperature, battery, true)
+make quality := flow["telemetry_quality"](true, true, 8, 5, true)
+make confidence := flow["recommendation_confidence"](3, 4)
+make advisory := flow["advisory_profile"](true, false, true, true)
+
+emit "Hyper-kinetic Charge — performance observatory"
+emit "Thermal: " ++ text(temperature) ++ "C / " ++ thermal
+emit "System load: " ++ text(load) ++ "%"
+emit "Recommended profile: " ++ profile
+emit "Boost gate: " ++ boost
+emit "Telemetry: " ++ quality ++ " | confidence: " ++ text(confidence) ++ "%"
+emit "Advisory: " ++ advisory
+emit "No firmware or hardware state is changed by this application foundation"

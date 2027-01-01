@@ -1,0 +1,258 @@
+# Converted from Python: tools/validate_duck_system_programs.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's canonical 563-entry DKSYS policy catalogue.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG := ((ROOT / "catalogs") / "duck-system-programs-563.v1.json")
+make SCHEMA := ((ROOT / "schemas") / "duck-system-programs-563.v1.schema.json")
+make ID_PATTERN := re["compile"]("^DKSYS-[0-9]{4}$")
+make NAME_PATTERN := re["compile"]("^[a-z0-9]+(?:-[a-z0-9]+)+$")
+make CAPABILITY_PATTERN := re["compile"]("^system\\.[a-z]+\\.(read|write|admin)$")
+make PROVIDER_PATTERN := re["compile"]("^native\\.[a-z]+$")
+make EXPECTED_PROVIDERS := {"DKSYS-0063": ["scheduler-cpu-topology-inspect", "scheduler", "system.scheduler.read", "read", "native.scheduler"], "DKSYS-0065": ["scheduler-cpu-topology-profile", "scheduler", "system.scheduler.read", "read", "native.scheduler"], "DKSYS-0389": ["diagnostics-benchmark-result-inspect", "diagnostics", "system.diagnostics.read", "read", "native.diagnostics"]}
+craft validate_catalog(data) {
+    make errors := []
+    if (not isinstance(data, dict)) {
+        yield ["catalogue root must be an object"]
+    }
+    make fixed := {"schema_id": "duck.system-programs.563.v1", "system": "Duck", "source_language": "Reaper", "version": 1, "count": 563, "execution_contract": "capability-checked request admission only", "maturity": "policy-catalogued"}
+    each _item in fixed["items"]() {
+        if (data["get"](key) != expected) {
+            make _ := errors["append"](text(key) ++ " must be " ++ text(expected))
+        }
+    }
+    make boundary := data["get"]("implementation_boundary")
+    if ((not isinstance(boundary, str)) or (len(boundary["strip"]()) < 40)) {
+        make _ := errors["append"]("implementation_boundary must state that admission is not execution")
+    }
+    make limits := data["get"]("limits")
+    make expected_limits := {"max_argument_bytes": 65536, "max_request_id": 4294967295, "max_sequence": 4294967295}
+    if (not isinstance(limits, dict)) {
+        make _ := errors["append"]("limits must be an object")
+    } else {
+        each _item in expected_limits["items"]() {
+            if (limits["get"](key) != expected) {
+                make _ := errors["append"]("limits." ++ text(key) ++ " must be " ++ text(expected))
+            }
+        }
+    }
+    vary domains := data["get"]("domains")
+    if ((not isinstance(domains, list)) or (len(domains) != 23)) {
+        make _ := errors["append"]("domains must contain exactly 23 entries")
+        change domains := pick(isinstance(domains, list), domains, [])
+    }
+    make domain_counts := {}
+    each domain in domains {
+        if (not isinstance(domain, dict)) {
+            make _ := errors["append"]("each domain must be an object")
+            continue
+        }
+        make domain_id := domain["get"]("id")
+        vary name := domain["get"]("name")
+        make count := domain["get"]("count")
+        if ((not isinstance(domain_id, str)) or (not re["fullmatch"]("[a-z][a-z0-9-]*", domain_id))) {
+            make _ := errors["append"]("invalid domain id: " ++ text(domain_id))
+            continue
+        }
+        if (domain_id in domain_counts) {
+            make _ := errors["append"]("duplicate domain id: " ++ text(domain_id))
+        }
+        if ((not isinstance(name, str)) or (not name["strip"]())) {
+            make _ := errors["append"](text(domain_id) ++ ": missing domain name")
+        }
+        if ((type(count) != int) or (count < 1)) {
+            make _ := errors["append"](text(domain_id) ++ ": domain count must be positive")
+        } else {
+            # py-assign: domain_counts[domain_id] = count
+            vary _tmp_assign := count
+        }
+    }
+    if (sum(domain_counts["values"]()) != 563) {
+        make _ := errors["append"]("domain counts must sum to exactly 563")
+    }
+    vary programs := data["get"]("programs")
+    if ((not isinstance(programs, list)) or (len(programs) != 563)) {
+        make _ := errors["append"]("programs must contain exactly 563 entries")
+        change programs := pick(isinstance(programs, list), programs, [])
+    }
+    make ids := set()
+    make names := set()
+    make observed_counts := "{key: 0 for key in domain_counts}"
+    each _item in enumerate(programs, 1) {
+        if (not isinstance(program, dict)) {
+            make _ := errors["append"]("program " ++ text(index) ++ " must be an object")
+            continue
+        }
+        make expected_id := "DKSYS-" ++ text(index)
+        make program_id := program["get"]("id")
+        if ((not isinstance(program_id, str)) or (not ID_PATTERN["fullmatch"](program_id))) {
+            make _ := errors["append"]("program " ++ text(index) ++ ": invalid DKSYS id")
+        } else {
+            if (program_id != expected_id) {
+                make _ := errors["append"]("program " ++ text(index) ++ ": expected stable id " ++ text(expected_id) ++ ", got " ++ text(program_id))
+            }
+        }
+        if (program_id in ids) {
+            make _ := errors["append"]("duplicate program id: " ++ text(program_id))
+        }
+        if isinstance(program_id, str) {
+            make _ := ids["add"](program_id)
+        }
+        vary name := program["get"]("name")
+        if ((not isinstance(name, str)) or (not NAME_PATTERN["fullmatch"](name))) {
+            make _ := errors["append"](text(expected_id) ++ ": invalid program name")
+        } else {
+            if (name in names) {
+                make _ := errors["append"]("duplicate program name: " ++ text(name))
+            } else {
+                make _ := names["add"](name)
+            }
+        }
+        make domain := program["get"]("domain")
+        if (not (domain in domain_counts)) {
+            make _ := errors["append"](text(expected_id) ++ ": unknown domain " ++ text(domain))
+        } else {
+            # py-aug: observed_counts[domain] += 1
+        }
+        if ((not isinstance(program["get"]("object"), str)) or (not program["object"]["strip"]())) {
+            make _ := errors["append"](text(expected_id) ++ ": object must be non-empty")
+        }
+        if ((not isinstance(program["get"]("action"), str)) or (not program["action"]["strip"]())) {
+            make _ := errors["append"](text(expected_id) ++ ": action must be non-empty")
+        }
+        make capability := program["get"]("capability")
+        if ((not isinstance(capability, str)) or (not CAPABILITY_PATTERN["fullmatch"](capability))) {
+            make _ := errors["append"](text(expected_id) ++ ": invalid system capability")
+        }
+        if ((not isinstance(program["get"]("provider"), str)) or (not PROVIDER_PATTERN["fullmatch"](program["provider"]))) {
+            make _ := errors["append"](text(expected_id) ++ ": invalid native provider")
+        }
+        make effect := program["get"]("effect")
+        if (not (effect in ["read", "write", "privileged"])) {
+            make _ := errors["append"](text(expected_id) ++ ": unsupported effect " ++ text(effect))
+        } else {
+            if isinstance(capability, str) {
+                make suffix := {"read": ".read", "write": ".write", "privileged": ".admin"}[effect]
+                if (not capability["endswith"](suffix)) {
+                    make _ := errors["append"](text(expected_id) ++ ": effect and capability suffix disagree")
+                }
+            }
+        }
+        if (program["get"]("maturity") != "policy-catalogued") {
+            make _ := errors["append"](text(expected_id) ++ ": catalogue entry cannot claim executable maturity")
+        }
+        if (program["get"]("execution") != "native-adapter-required") {
+            make _ := errors["append"](text(expected_id) ++ ": native provider adapter must remain explicit")
+        }
+        make summary := program["get"]("summary")
+        if ((not isinstance(summary, str)) or (len(summary["strip"]()) < 30)) {
+            make _ := errors["append"](text(expected_id) ++ ": summary is too short")
+        }
+        make required := EXPECTED_PROVIDERS["get"](expected_id)
+        if (required != nothing) {
+            # py-assign: expected_name, expected_domain, expected_cap, expected_effect, expected_provider = required
+            vary _tmp_assign := required
+            make expected_name := _tmp_assign[0]
+            make expected_domain := _tmp_assign[1]
+            make expected_cap := _tmp_assign[2]
+            make expected_effect := _tmp_assign[3]
+            make expected_provider := _tmp_assign[4]
+            make actual := [name, domain, capability, effect, program["get"]("provider")]
+            if (actual != required) {
+                make _ := errors["append"](text(expected_id) ++ ": Pytyliki host-provider mapping does not match canonical DAK metadata")
+            }
+        }
+    }
+    each _item in domain_counts["items"]() {
+        make actual_count := observed_counts["get"](domain_id, 0)
+        if (actual_count != expected_count) {
+            make _ := errors["append"](text(domain_id) ++ ": expected " ++ text(expected_count) ++ " programs, found " ++ text(actual_count))
+        }
+    }
+    if ((len(ids) != 563) or (len(names) != 563)) {
+        make _ := errors["append"]("all 563 program IDs and names must be unique")
+    }
+    yield errors
+}
+
+craft run_self_tests(data) {
+    if validate_catalog(data) {
+        # py-stmt: raise AssertionError('canonical catalogue must pass before negative tests')
+    }
+    vary broken := copy["deepcopy"](data)
+    make _ := broken["programs"]["pop"]()
+    if (not validate_catalog(broken)) {
+        # py-stmt: raise AssertionError('catalogue size mismatch was not rejected')
+    }
+    change broken := copy["deepcopy"](data)
+    # py-assign: broken['programs'][0]['maturity'] = 'implemented'
+    vary _tmp_assign := "implemented"
+    if (not validate_catalog(broken)) {
+        # py-stmt: raise AssertionError('false implementation maturity was not rejected')
+    }
+    change broken := copy["deepcopy"](data)
+    # py-assign: broken['programs'][62]['id'] = 'DKSYS-0001'
+    change _tmp_assign := "DKSYS-0001"
+    if (not validate_catalog(broken)) {
+        # py-stmt: raise AssertionError('duplicate / reordered ID was not rejected')
+    }
+    change broken := copy["deepcopy"](data)
+    # py-assign: broken['programs'][64]['capability'] = 'system.device.admin'
+    change _tmp_assign := "system.device.admin"
+    if (not validate_catalog(broken)) {
+        # py-stmt: raise AssertionError('provider capability change was not rejected')
+    }
+    change broken := copy["deepcopy"](data)
+    # py-assign: broken['programs'][100]['execution'] = 'launchable'
+    change _tmp_assign := "launchable"
+    if (not validate_catalog(broken)) {
+        # py-stmt: raise AssertionError('unqualified executable claim was not rejected')
+    }
+    change broken := copy["deepcopy"](data)
+    # py-aug: broken['domains'][0]['count'] += 1
+    if (not validate_catalog(broken)) {
+        # py-stmt: raise AssertionError('domain count mismatch was not rejected')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true", "run negative-case tests")
+    make _ := parser["add_argument"]("catalogue", "?", Path, CATALOG)
+    make args := parser["parse_args"]()
+    # py-try
+    make data := json["loads"](args["catalogue"]["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "Cannot load " ++ text(args["catalogue"]) ++ ": " ++ text(error)
+    yield 2
+    make errors := validate_catalog(data)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Duck canonical system-program catalogue: 563 DKSYS entries across 23 domains."
+    emit "Maturity: policy-catalogued; native adapters required; catalogue admission is not execution."
+    if args["self_test"] {
+        # py-try
+        make _ := run_self_tests(data)
+        # py-except AssertionError
+        emit "SELF-TEST FAILED: " ++ text(error)
+        yield 1
+        emit "Duck system-program catalogue self-tests: passed"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

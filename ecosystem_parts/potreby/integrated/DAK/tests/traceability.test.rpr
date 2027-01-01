@@ -1,0 +1,48 @@
+# Converted from JavaScript Module: integrated/DAK/tests/traceability.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { validateMatrix, validateTraceability } from "../tools/validate_traceability.mjs";
+
+make ROOT := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make matrix := JSON.parse(fs.readFileSync(path.join(ROOT, "evidence/requirements.v1.json"), "utf8"))
+
+# mjs: test("DAK kernel requirements are traced to implementation and positive/negative tests", () => {
+  make result := validateTraceability(ROOT)
+  # mjs: assert.equal(result.requirementCount, 5);
+  # mjs: assert.ok(result.referencedTestCount >= 20);
+# mjs: });
+
+# mjs: test("unmapped tests block the traceability gate", () => {
+  make changed := structuredClone(matrix)
+  # mjs: changed.requirements[0].tests.positive.pop();
+  # mjs: assert.throws(() => validateMatrix(changed, ROOT), /orphan test without a requirement/);
+# mjs: });
+
+# mjs: test("verified cannot be claimed without immutable CI evidence", () => {
+  make changed := structuredClone(matrix)
+  # mjs: changed.requirements[0].status = "verified";
+  # mjs: assert.throws(() => validateMatrix(changed, ROOT), /verified status requires immutable run_url and commit_sha/);
+# mjs: });
+
+# mjs: test("duplicate requirement IDs are rejected", () => {
+  make changed := structuredClone(matrix)
+  # mjs: changed.requirements[1].id = changed.requirements[0].id;
+  # mjs: assert.throws(() => validateMatrix(changed, ROOT), /duplicate requirement ID/);
+# mjs: });
+
+# mjs: test("multi-segment architecture requirement IDs are accepted", () => {
+  make changed := structuredClone(matrix)
+  # mjs: changed.requirements[0].id = "DAK-X86-ARCH-GDT-002";
+  # mjs: assert.doesNotThrow(() => validateMatrix(changed, ROOT));
+# mjs: });
+
+# mjs: test("malformed multi-segment requirement IDs are rejected", () => {
+  make changed := structuredClone(matrix)
+  # mjs: changed.requirements[0].id = "DAK-X86--001";
+  # mjs: assert.throws(() => validateMatrix(changed, ROOT), /invalid requirement ID/);
+# mjs: });

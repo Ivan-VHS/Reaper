@@ -1,0 +1,37 @@
+# Converted from JavaScript Module: tools/validate_abi_layout_manifest.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make manifest := JSON.parse(readFileSync(path.join(root, "spec/conformance/abi-layout/manifest.v1.json"), "utf8"))
+make profile := JSON.parse(readFileSync(path.join(root, "spec/targets/x86_64-sysv64-freestanding-noalloc.v1.json"), "utf8"))
+make source := readFileSync(path.join(root, "tests/test_abi_layout.c"), "utf8")
+make ids := new Set()
+
+# mjs: if (manifest.schema !== "pytyliki.abi-layout-conformance/v1" || manifest.suite_version !== "1.0.0") {
+  # mjs: throw new Error("unsupported ABI layout conformance manifest");
+}
+# mjs: if (profile.schema !== "pytyliki.target-profile/v1" || profile.architecture !== "x86_64" ||
+    # mjs: profile.data_model !== "LP64" || profile.calling_convention !== "sysv64" ||
+    # mjs: profile.object_format !== "ELF64" || profile.execution_model !== "freestanding" ||
+    # mjs: profile.allocator !== "none" || profile.no_alloc !== true) {
+  # mjs: throw new Error("x86_64 SysV freestanding/no_alloc profile drift");
+}
+# mjs: for (const item of manifest.cases) {
+  # mjs: if (ids.has(item.id)) throw new Error("duplicate conformance case: " + item.id);
+  # mjs: ids.add(item.id);
+  # mjs: if (!source.includes("static void " + item.test + "(")) {
+    # mjs: throw new Error("missing C conformance function: " + item.test);
+  }
+  # mjs: if (!["positive", "negative"].includes(item.kind)) {
+    # mjs: throw new Error("invalid case kind: " + item.id);
+  }
+}
+# mjs: if (manifest.cases.length < 8 || !manifest.cases.some((item) => item.kind === "positive") ||
+    # mjs: !manifest.cases.some((item) => item.kind === "negative")) {
+  # mjs: throw new Error("conformance corpus is incomplete");
+}
+# mjs: process.stdout.write("PYTYLIKI_ABI_LAYOUT_MANIFEST:PASS cases=" + manifest.cases.length + "\n");

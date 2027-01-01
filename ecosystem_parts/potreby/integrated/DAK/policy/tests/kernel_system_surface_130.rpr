@@ -1,0 +1,113 @@
+# DAK System Surface 130 policy conformance tests.
+import "../../dak/kernel/system_surface_130.rpr" as surfaces
+
+make catalog := surfaces["surface_catalog"]()
+vary expected_id := 1
+each entry in catalog {
+    assert(entry[0] == expected_id, "catalogue IDs must be contiguous and stable")
+    change expected_id := expected_id + 1
+}
+assert(expected_id == 131, "catalogue must end at stable ID 130")
+assert(size(catalog) == 130, "the canonical system surface catalogue must contain 130 entries")
+assert(surfaces["surface_catalog_entry"](1)[1] == "Desktop", "surface 1 name mismatch")
+assert(surfaces["surface_catalog_entry"](23)[1] == "Minimize window", "surface 23 name mismatch")
+assert(surfaces["surface_catalog_entry"](130)[1] == "Shutdown / restart / sleep menu",
+    "surface 130 name mismatch")
+assert(surfaces["surface_catalog_entry"](131) == [], "unknown surface lookup must be empty")
+assert(surfaces["surface_catalog_entry"](23)[3] == "kernel-state-primitive",
+    "window minimize primitive must be registered")
+assert(surfaces["surface_catalog_entry"](36)[3] == "provider-pending",
+    "VFS feature must not be described as implemented")
+
+assert(surfaces["surface_id_valid"](1), "surface 1 must be registered")
+assert(surfaces["surface_id_valid"](130), "surface 130 must be registered")
+assert(not surfaces["surface_id_valid"](0), "surface 0 must be rejected")
+assert(not surfaces["surface_id_valid"](131), "unknown surface must be rejected")
+
+assert(surfaces["surface_group"](1) == "desktop-navigation", "desktop group boundary")
+assert(surfaces["surface_group"](20) == "desktop-navigation", "desktop group upper boundary")
+assert(surfaces["surface_group"](21) == "window-management", "window group lower boundary")
+assert(surfaces["surface_group"](35) == "window-management", "window group upper boundary")
+assert(surfaces["surface_group"](36) == "filesystem", "filesystem group lower boundary")
+assert(surfaces["surface_group"](55) == "filesystem", "filesystem group upper boundary")
+assert(surfaces["surface_group"](56) == "settings-identity", "settings group lower boundary")
+assert(surfaces["surface_group"](75) == "settings-identity", "settings group upper boundary")
+assert(surfaces["surface_group"](76) == "security-recovery", "security group lower boundary")
+assert(surfaces["surface_group"](90) == "security-recovery", "security group upper boundary")
+assert(surfaces["surface_group"](91) == "process-administration", "process group lower boundary")
+assert(surfaces["surface_group"](110) == "process-administration", "process group upper boundary")
+assert(surfaces["surface_group"](111) == "device-io", "device group lower boundary")
+assert(surfaces["surface_group"](123) == "device-io", "device group upper boundary")
+assert(surfaces["surface_group"](124) == "media-tools", "media group lower boundary")
+assert(surfaces["surface_group"](129) == "media-tools", "media group upper boundary")
+assert(surfaces["surface_group"](130) == "power", "power group boundary")
+
+assert(surfaces["surface_capability"](21, "mutate") == "ui.window.manage",
+    "window mutation must use window-management authority")
+assert(surfaces["surface_capability"](42, "read") == "fs.read",
+    "filesystem reads must use filesystem authority")
+assert(surfaces["surface_capability"](130, "mutate") == "power.control",
+    "power mutation must use power authority")
+assert(surfaces["surface_has_kernel_state"](3), "taskbar window enumeration primitive must be registered")
+assert(surfaces["surface_has_kernel_state"](7), "notification state primitive must be registered")
+assert(surfaces["surface_has_kernel_state"](10), "task-view enumeration primitive must be registered")
+assert(surfaces["surface_has_kernel_state"](11), "workspace state primitive must be registered")
+assert(surfaces["surface_has_kernel_state"](20), "session lock state primitive must be registered")
+assert(surfaces["surface_has_kernel_state"](21), "window state primitive must be registered")
+assert(not surfaces["surface_has_kernel_state"](36), "VFS must not be misreported as implemented")
+assert(surfaces["surface_backend_class"](36) == "native-provider-required",
+    "filesystem provider maturity must remain explicit")
+
+make valid_request := [1, 21, 42, 3, 8, "mutate", "active", 0]
+assert(surfaces["request_valid"](valid_request), "valid native surface request rejected")
+assert(not surfaces["request_valid"]([1, 131, 42, 3, 8, "mutate", "active", 0]),
+    "unknown surface request accepted")
+assert(surfaces["surface_admission_decision"](
+    valid_request, ["ui.window.manage"], 7
+) == "admit-to-native-provider", "authorized window request rejected")
+assert(surfaces["surface_admission_decision"](
+    valid_request, ["ui.observe"], 7
+) == "deny-missing-capability", "window mutation accepted without capability")
+assert(surfaces["surface_admission_decision"](
+    valid_request, ["ui.window.manage"], 6
+) == "deny-replay-or-sequence-gap", "replayed/out-of-order request accepted")
+
+make locked_mutation := [1, 21, 42, 3, 9, "mutate", "locked", 0]
+assert(surfaces["surface_admission_decision"](
+    locked_mutation, ["ui.window.manage"], 8
+) == "deny-session-not-active", "window mutation crossed session lock")
+
+make unlock_request := [1, 20, 42, 3, 9, "unlock", "locked", 0]
+assert(surfaces["surface_admission_decision"](
+    unlock_request, ["ui.session.unlock"], 8
+) == "admit-to-authentication-provider", "unlock must route through authentication provider")
+assert(surfaces["surface_admission_decision"](
+    unlock_request, ["ui.session.control"], 8
+) == "deny-missing-capability", "session lock bypassed authentication capability")
+
+assert(surfaces["desktop_session_transition"]("active", "locked", true) ==
+    "allow-session-transition", "valid session lock transition rejected")
+assert(surfaces["desktop_session_transition"]("active", "locked", false) ==
+    "deny-locked-state-mismatch", "session lock state mismatch accepted")
+assert(surfaces["desktop_session_transition"]("ended", "active", false) ==
+    "deny-illegal-session-transition", "ended session was resurrected")
+
+make active_session := ["session-01", "user-01", "active", 0, 4, 1000, false]
+assert(surfaces["workspace_switch_decision"](
+    active_session, 2, ["ui.session.control"]
+) == ["OK", "admit-to-desktop-core"], "authorized workspace switch rejected")
+assert(surfaces["workspace_switch_decision"](
+    active_session, 2, []
+)[0] == "ERR", "workspace switch without authority accepted")
+
+make output_bounds := [0, 0, 1920, 1080]
+make valid_window := [7, 42, 0, "floating", 100, 80, 800, 600, 1, true, true, false]
+assert(surfaces["desktop_window_admission"](
+    valid_window, output_bounds, 42, 0, false, ["ui.window.manage"]
+) == ["OK", "admit-to-desktop-core"], "valid owned window failed admission")
+assert(surfaces["desktop_window_admission"](
+    valid_window, output_bounds, 99, 0, false, ["ui.window.manage"]
+)[0] == "ERR", "foreign process acquired a window")
+assert(surfaces["desktop_window_admission"](
+    valid_window, output_bounds, 42, 0, false, []
+)[0] == "ERR", "window admitted without management capability")

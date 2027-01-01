@@ -1,0 +1,146 @@
+# Converted from Python: design-system/type-foundry/duck-foundry-150/tools/import_duck_foundry.py
+# Target language: Reaper (.rpr)
+
+# Import Duck Foundry 150 into the Duck OS source tree after integrity checks.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import shutil
+# py-import: import stat
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import zipfile
+# py-import: from pathlib import Path, PurePosixPath
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ALLOWED_ROOT_FILES := ["FONT_INDEX.md", "README.md", "duck-foundry-150.css", "font-catalog.v1.json", "font-preview.html", "font-sources.lock.json", "install_fonts.py"]
+make ALLOWED_PREFIXES := ["fonts/", "licenses/", "tools/"]
+craft safe_member(name) {
+    make path := PurePosixPath(name)
+    if (path["is_absolute"]() or (".." in path["parts"]) or (not path["parts"])) {
+        # py-stmt: raise ValueError(f'Unsafe archive path: {name!r}')
+    }
+    make normalized := path["as_posix"]()
+    if ((not (normalized in ALLOWED_ROOT_FILES)) and (not normalized["startswith"](ALLOWED_PREFIXES))) {
+        # py-stmt: raise ValueError(f'Unexpected archive member: {name!r}')
+    }
+    yield normalized
+}
+
+craft load_catalog(archive) {
+    make catalog := json["loads"](archive["read"]("font-catalog.v1.json")["decode"]("utf-8"))
+    make lock := json["loads"](archive["read"]("font-sources.lock.json")["decode"]("utf-8"))
+    make fonts := catalog["get"]("fonts", [])
+    make assets := lock["get"]("assets", [])
+    if ((catalog["get"]("count") != 150) or (len(fonts) != 150)) {
+        # py-stmt: raise ValueError(f'Expected 150 catalog entries, found {len(fonts)}')
+    }
+    if ((lock["get"]("count") != 150) or (len(assets) != 150)) {
+        # py-stmt: raise ValueError(f'Expected 150 source-lock entries, found {len(assets)}')
+    }
+    if (len("{item['sha256'] for item in fonts}") != 150) {
+        # py-stmt: raise ValueError('Catalog contains duplicate font binaries')
+    }
+    make catalog_by_file := "{item['file']: item['sha256'] for item in fonts}"
+    make lock_by_file := "{item['file']: item['sha256'] for item in assets}"
+    if (catalog_by_file != lock_by_file) {
+        # py-stmt: raise ValueError('Catalog and source-lock manifest disagree')
+    }
+    yield [catalog, lock]
+}
+
+craft verify_and_stage(archive_path, target, dry_run) {
+    # py-with: zipfile.ZipFile(archive_path)
+    make names := {}
+    each item in archive["infolist"]() {
+        if item["is_dir"]() {
+            continue
+        }
+        make name := safe_member(item["filename"])
+        make mode := bin_op("RShift", item["external_attr"], 16)
+        if stat["S_ISLNK"](mode) {
+            # py-stmt: raise ValueError(f'Symlinks are not allowed in the archive: {name}')
+        }
+        if (name in names) {
+            # py-stmt: raise ValueError(f'Duplicate archive member: {name}')
+        }
+        # py-assign: names[name] = item
+        vary _tmp_assign := item
+    }
+    # py-assign: catalog, _ = load_catalog(archive)
+    vary _tmp_assign := load_catalog(archive)
+    make catalog := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make expected_fonts := "{item['file']: item['sha256'] for item in catalog['fonts']}"
+    make missing := sorted((set(expected_fonts) - set(names)))
+    if missing {
+        # py-stmt: raise ValueError(f'Archive is missing {len(missing)} font files: {missing[:5]}')
+    }
+    make required_files := ["font-catalog.v1.json", "font-sources.lock.json", "duck-foundry-150.css", "font-preview.html"]
+    make missing_metadata := sorted((required_files - set(names)))
+    if missing_metadata {
+        # py-stmt: raise ValueError(f'Archive is missing required metadata: {missing_metadata}')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='.duck-foundry-stage-', dir=target.parent)
+    make stage := Path(temp)
+    make selected := bin_op("BitOr", set(expected_fonts), set(ALLOWED_ROOT_FILES))
+    make _ := selected["update"]("(name for name in names if name.startswith(('licenses/', 'tools/')))")
+    each name in sorted(selected) {
+        if (not (name in names)) {
+            continue
+        }
+        make info := names[name]
+        make data := archive["read"](info)
+        if (name in expected_fonts) {
+            make digest := hashlib["sha256"](data)["hexdigest"]()
+            if (digest != expected_fonts[name]) {
+                # py-stmt: raise ValueError(f'SHA-256 mismatch for {name}')
+            }
+        }
+        make output := (stage / name)
+        make _ := output["parent"]["mkdir"](true, true)
+        make _ := output["write_bytes"](data)
+    }
+    if (len(list((stage / "fonts")["glob"]("*"))) != 150) {
+        # py-stmt: raise ValueError('Staged font count is not exactly 150')
+    }
+    if dry_run {
+        emit "PASS: validated 150 font binaries; target would be " ++ text(target)
+        yield 0
+    }
+    make _ := target["mkdir"](true, true)
+    each source in stage["rglob"]("*") {
+        if source["is_file"]() {
+            make relative := source["relative_to"](stage)
+            make destination := (target / relative)
+            make _ := destination["parent"]["mkdir"](true, true)
+            make _ := shutil["copy2"](source, destination)
+        }
+    }
+    emit "Imported 150 verified font binaries into " ++ text(target)
+    emit "Next: run python tools/verify_fonts.py, then rebuild Duck/Mora."
+    yield 0
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("archive", Path, "path to Duck-Foundry-150.zip")
+    make _ := parser["add_argument"]("--target", Path, ROOT, "Foundry directory in the Duck source tree")
+    make _ := parser["add_argument"]("--dry-run", "store_true", "verify the archive without writing files")
+    make args := parser["parse_args"]()
+    make archive := args["archive"]["expanduser"]()["resolve"]()
+    make target := args["target"]["expanduser"]()["resolve"]()
+    if (not archive["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(archive)
+    }
+    make _ := target["parent"]["mkdir"](true, true)
+    yield verify_and_stage(archive, target, args["dry_run"])
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except (OSError, ValueError, KeyError, zipfile.BadZipFile, json.JSONDecodeError)
+    emit "duck-foundry-import: " ++ text(exc)
+    # py-stmt: raise SystemExit(1)
+}

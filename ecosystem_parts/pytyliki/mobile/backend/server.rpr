@@ -1,0 +1,112 @@
+# Converted from Python: mobile/backend/server.py
+# Target language: Reaper (.rpr)
+
+# Pytyliki Mobile Compute Core mobile-local backend. Python 3.10+, stdlib only; no network dependency.
+# py-import: from __future__ import annotations
+# py-import: import json, os, platform, threading
+# py-import: from http.server import BaseHTTPRequestHandler
+# py-import: from pathlib import Path
+# py-import: from runtime_v1 import read_json_request, send_json, error_payload, create_loopback_server
+make PRODUCT := "Pytyliki Mobile Compute Core"
+make VERSION := "0.1.0"
+make ROOT := Path(os["environ"]["get"]("IVAN_VHS_MOBILE_WORKSPACE", str((Path["home"]() / "IvanVHS"))))["resolve"]()
+make MAX_BODY := 65536
+# py-import: import ast, operator
+make OPS := {text(ast["Add"]): operator["add"], text(ast["Sub"]): operator["sub"], text(ast["Mult"]): operator["mul"], text(ast["Div"]): operator["truediv"], text(ast["FloorDiv"]): operator["floordiv"], text(ast["Mod"]): operator["mod"], text(ast["Pow"]): operator["pow"], text(ast["USub"]): operator["neg"], text(ast["UAdd"]): operator["pos"]}
+craft calc(n, depth) {
+    if (depth > 32) {
+        # py-stmt: raise ValueError('expression nesting limit')
+    }
+    if isinstance(n, ast["Expression"]) {
+        yield calc(n["body"], (depth + 1))
+    }
+    if (isinstance(n, ast["Constant"]) and (type(n["value"]) in [int, float])) {
+        yield n["value"]
+    }
+    if (isinstance(n, ast["UnaryOp"]) and (type(n["op"]) in OPS)) {
+        yield OPS[type(n["op"])](calc(n["operand"], (depth + 1)))
+    }
+    if (isinstance(n, ast["BinOp"]) and (type(n["op"]) in OPS)) {
+        # py-assign: a, b = (calc(n.left, depth + 1), calc(n.right, depth + 1))
+        vary _tmp_assign := [calc(n["left"], (depth + 1)), calc(n["right"], (depth + 1))]
+        make a := _tmp_assign[0]
+        make b := _tmp_assign[1]
+        if (isinstance(n["op"], ast["Pow"]) and (abs(b) > 12)) {
+            # py-stmt: raise ValueError('exponent limit')
+        }
+        yield OPS[type(n["op"])](a, b)
+    }
+    # py-stmt: raise ValueError('unsupported syntax; names, calls and attributes are forbidden')
+}
+
+craft execute(req) {
+    if (req["operation"] != "compute.expression") {
+        # py-stmt: raise ValueError('unsupported operation')
+    }
+    make expr := req["get"]("expression")
+    if ((not isinstance(expr, str)) or (len(expr) > 1024)) {
+        # py-stmt: raise ValueError('expression length invalid')
+    }
+    make result := calc(ast["parse"](expr, "eval"))
+    if (isinstance(result, float) and (not __import__("math")["isfinite"](result))) {
+        # py-stmt: raise ValueError('non-finite result')
+    }
+    yield {"expression": expr, "value": result, "exactness": "integer exact; floating operations use Python IEEE-754"}
+}
+
+# class Handler(BaseHTTPRequestHandler)
+make server_version := ((PRODUCT["replace"](" ", "-") + "/") + VERSION)
+craft Handler__reply(self, code, data) {
+    yield send_json(self, code, data)
+}
+
+craft Handler__do_GET(self) {
+    if (self["path"] == "/health") {
+        yield self["reply"](200, {"ok": true, "product": PRODUCT, "version": VERSION})
+    }
+    if (self["path"] == "/v1/capabilities") {
+        yield self["reply"](200, {"product": PRODUCT, "version": VERSION, "operations": ["compute.expression"], "workspace": str(ROOT)})
+    }
+    yield self["reply"](404, {"error": "not_found"})
+}
+
+craft Handler__do_POST(self) {
+    if (self["path"] != "/v1/execute") {
+        yield self["reply"](404, {"error": "not_found"})
+    }
+    # py-try
+    make req := read_json_request(self, MAX_BODY)
+    make result := execute(req)
+    yield self["reply"](200, {"ok": true, "result": result})
+    # py-except Exception
+    # py-assign: status, payload = error_payload(e)
+    vary _tmp_assign := error_payload(e)
+    make status := _tmp_assign[0]
+    make payload := _tmp_assign[1]
+    yield self["reply"](status, payload)
+}
+
+craft Handler__log_message(self, fmt) {
+    # pass
+}
+
+craft main() {
+    make _ := ROOT["mkdir"](true, true)
+    make host := os["environ"]["get"]("IVAN_VHS_BIND", "127.0.0.1")
+    make port := int(os["environ"]["get"]("IVAN_VHS_PORT", "8765"))
+    # py-try
+    make server := create_loopback_server(Handler, host, port)
+    # py-except (ValueError, OSError)
+    # py-stmt: raise SystemExit(str(error)) from error
+    emit text(PRODUCT) ++ " mobile backend listening at http://" ++ text(host) ++ ":" ++ text(port)
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

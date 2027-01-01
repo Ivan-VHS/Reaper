@@ -1,0 +1,130 @@
+# Converted from Python: integrated/DAK/DAK/module_abi.py
+# Target language: Reaper (.rpr)
+
+# Static validation and dependency ordering for DAK driver-module manifests.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from typing import Any
+make SCHEMA := "DAK.driver-module.v1"
+make MAX_MODULES := 1024
+make MAX_DEPENDENCIES := 4096
+make _ARCHITECTURES := ["x86_64", "aarch64", "riscv64", "i686"]
+make _VERSION := re["compile"]("^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:[+]([0-9A-Za-z.-]+))?$")
+make _KERNEL_ABI := re["compile"]("^[a-z][a-z0-9_.-]{0,127}$")
+# class ModuleABIError(ValueError)
+# Raised when a driver module contract is incompatible or malformed.
+craft validate_module(manifest) {
+    make fields := ["schema", "name", "version", "architecture", "kernel_abi", "entry_symbol", "dependencies", "capabilities"]
+    if ((not isinstance(manifest, dict)) or (set(manifest) != fields)) {
+        # py-stmt: raise ModuleABIError(f'module fields must be exactly {sorted(fields)}')
+    }
+    if (manifest["get"]("schema") != SCHEMA) {
+        # py-stmt: raise ModuleABIError(f'schema must be {SCHEMA}')
+    }
+    make name := manifest["get"]("name")
+    make version := manifest["get"]("version")
+    make entry := manifest["get"]("entry_symbol")
+    if ((not isinstance(name, str)) or (not re["fullmatch"]("[a-z][a-z0-9_-]{0,63}", name))) {
+        # py-stmt: raise ModuleABIError('module name must be a lowercase identifier')
+    }
+    if ((not isinstance(version, str)) or (len(version) > 64) or (_VERSION["fullmatch"](version) == nothing)) {
+        # py-stmt: raise ModuleABIError('module version must be valid semantic version text')
+    }
+    if ((not isinstance(entry, str)) or (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]{0,127}", entry))) {
+        # py-stmt: raise ModuleABIError('entry_symbol is not a valid symbol name')
+    }
+    make module_architecture := manifest["get"]("architecture")
+    if ((not isinstance(module_architecture, str)) or (not (module_architecture in _ARCHITECTURES)) or (module_architecture != architecture)) {
+        # py-stmt: raise ModuleABIError('module architecture does not match the target')
+    }
+    make manifest_kernel_abi := manifest["get"]("kernel_abi")
+    if ((not isinstance(kernel_abi, str)) or (_KERNEL_ABI["fullmatch"](kernel_abi) == nothing) or (not isinstance(manifest_kernel_abi, str)) or (_KERNEL_ABI["fullmatch"](manifest_kernel_abi) == nothing) or (manifest_kernel_abi != kernel_abi)) {
+        # py-stmt: raise ModuleABIError('module kernel ABI does not match a valid target ABI identifier')
+    }
+    make dependencies := manifest["get"]("dependencies")
+    make capabilities := manifest["get"]("capabilities")
+    if ((not isinstance(dependencies, list)) or (len(dependencies) > MAX_DEPENDENCIES)) {
+        # py-stmt: raise ModuleABIError('dependencies must be a bounded array')
+    }
+    if any("(not isinstance(item, str) or not re.fullmatch('[a-z][a-z0-9_-]{0,63}', item) for item in dependencies)") {
+        # py-stmt: raise ModuleABIError('dependencies must be module identifiers')
+    }
+    if (len(set(dependencies)) != len(dependencies)) {
+        # py-stmt: raise ModuleABIError('dependencies must be unique module identifiers')
+    }
+    if ((not isinstance(capabilities, list)) or (len(capabilities) > 64)) {
+        # py-stmt: raise ModuleABIError('capabilities must be a bounded array')
+    }
+    if any("(not isinstance(item, str) or not re.fullmatch('[a-z][a-z0-9_.-]{0,63}', item) for item in capabilities)") {
+        # py-stmt: raise ModuleABIError('capabilities must be lowercase identifiers')
+    }
+    if (len(set(capabilities)) != len(capabilities)) {
+        # py-stmt: raise ModuleABIError('capabilities must be unique identifiers')
+    }
+    yield {"schema": "DAK.driver-module-validation.v1", "valid": true, "name": name, "version": version, "architecture": architecture, "kernel_abi": kernel_abi, "dependencies": sorted(dependencies), "capabilities": sorted(set(capabilities)), "module_loaded": false}
+}
+
+craft resolve_load_order(modules) {
+    # Return a deterministic dependency-first order without recursive traversal.
+    # py-import: import heapq
+    if ((not isinstance(modules, list)) or (len(modules) > MAX_MODULES)) {
+        # py-stmt: raise ModuleABIError(f'module list must contain at most {MAX_MODULES} items')
+    }
+    make by_name := {}
+    each item in modules {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ModuleABIError('each module needs a name and dependency list')
+        }
+        vary name := item["get"]("name")
+        if ((not isinstance(name, str)) or (not re["fullmatch"]("[a-z][a-z0-9_-]{0,63}", name))) {
+            # py-stmt: raise ModuleABIError('module name must be a lowercase identifier')
+        }
+        if (name in by_name) {
+            # py-stmt: raise ModuleABIError(f'duplicate module: {name}')
+        }
+        make dependencies := item["get"]("dependencies")
+        if ((not isinstance(dependencies, list)) or any("(not isinstance(dep, str) or not re.fullmatch('[a-z][a-z0-9_-]{0,63}', dep) for dep in dependencies)")) {
+            # py-stmt: raise ModuleABIError(f'{name}: dependencies must be an array of module identifiers')
+        }
+        if (len(set(dependencies)) != len(dependencies)) {
+            # py-stmt: raise ModuleABIError(f'{name}: duplicate dependency')
+        }
+        # py-assign: by_name[name] = set(dependencies)
+        vary _tmp_assign := set(dependencies)
+    }
+    make edge_count := sum("(len(value) for value in by_name.values())")
+    if (edge_count > MAX_DEPENDENCIES) {
+        # py-stmt: raise ModuleABIError('module dependency graph exceeds its edge limit')
+    }
+    each _item in by_name["items"]() {
+        make missing := (dependencies - by_name["keys"]())
+        if missing {
+            # py-stmt: raise ModuleABIError(f'{name}: missing dependencies {sorted(missing)}')
+        }
+    }
+    make remaining := "{name: len(dependencies) for name, dependencies in by_name.items()}"
+    make dependents := "{name: [] for name in by_name}"
+    each _item in by_name["items"]() {
+        each dependency in dependencies {
+            make _ := dependents[dependency]["append"](name)
+        }
+    }
+    make ready := "[name for name, count in remaining.items() if count == 0]"
+    make _ := heapq["heapify"](ready)
+    make order := []
+    while ready {
+        vary name := heapq["heappop"](ready)
+        make _ := order["append"](name)
+        each dependent in sorted(dependents[name]) {
+            # py-aug: remaining[dependent] -= 1
+            if (remaining[dependent] == 0) {
+                make _ := heapq["heappush"](ready, dependent)
+            }
+        }
+    }
+    if (len(order) != len(by_name)) {
+        make cyclic := sorted("(name for name, count in remaining.items() if count > 0)")
+        # py-stmt: raise ModuleABIError(f'dependency cycle detected among {cyclic}')
+    }
+    yield order
+}

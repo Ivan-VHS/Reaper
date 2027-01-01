@@ -1,0 +1,212 @@
+# Converted from Python: tools/audit_document_standalone.py
+# Target language: Reaper (.rpr)
+
+# Advisory audit for independently readable KUNGEN Markdown documents.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make DEFAULT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make IGNORED := [".git", ".venv", "site", "build", "dist", "__pycache__", "node_modules"]
+make CORE := ["title", "summary", "purpose", "scope", "status"]
+make HEADING_TERMS := {"purpose": ["purpose", "about", "overview", "reader context", "назначение", "обзор", "контекст"], "scope": ["scope", "boundaries", "non-goals", "limitations", "границы", "область", "ограничения", "не входит"], "status": ["status", "maturity", "implementation status", "document status", "статус", "готовность", "зрелость"], "authority": ["source of truth", "authority", "implementation", "evidence", "исходный код", "источник истины", "реализация", "подтверждение"], "verification": ["verification", "tests", "validation", "acceptance", "проверка", "тесты", "валидация", "приёмка"], "examples": ["examples", "example", "quick start", "usage", "примеры", "пример", "быстрый старт", "использование", "запуск"]}
+craft visible_markdown(content) {
+    # Drop fenced code from heading/prose inspection and record useful visual signals.
+    make lines := []
+    vary fenced := false
+    vary fence_char := ""
+    vary fence_width := 0
+    vary has_code := false
+    vary has_table := false
+    make tick := chr(96)
+    each line in content["splitlines"]() {
+        make stripped := line["lstrip"]()
+        vary marker := nothing
+        if stripped["startswith"]((tick * 3)) {
+            change marker := tick
+        } else {
+            if stripped["startswith"]("~~~") {
+                change marker := "~"
+            }
+        }
+        if (marker != nothing) {
+            if (not fenced) {
+                change fenced := true
+                change fence_char := marker
+                change fence_width := 3
+                change has_code := true
+            } else {
+                if ((marker == fence_char) and (len(stripped) >= fence_width)) {
+                    change fenced := false
+                    change fence_char := ""
+                    change fence_width := 0
+                }
+            }
+            continue
+        }
+        if (fenced or stripped["startswith"]("<!--") or stripped["startswith"]("-->")) {
+            continue
+        }
+        if (("|" in line) and (line["count"]("|") >= 2)) {
+            change has_table := true
+        }
+        make _ := lines["append"](line)
+    }
+    yield [lines, has_code, has_table]
+}
+
+craft _headings(lines) {
+    make result := []
+    each line in lines {
+        make match_py := re["match"]("^\\s{0,3}#{1,6}\\s+(.+?)\\s*#*\\s*$", line)
+        if match_py {
+            make _ := result["append"](match_py["group"](1)["strip"]()["lower"]())
+        }
+    }
+    yield result
+}
+
+craft _has_heading(headings, terms) {
+    yield any("(any((term in heading for term in terms)) for heading in headings)")
+}
+
+craft _has_metadata(lines, terms) {
+    each line in lines {
+        make match_py := re["match"]("^\\s*(?:\\*\\*)?([^:*]{2,80})(?:\\*\\*)?\\s*:\\s*\\S", line)
+        if (match_py and any("(term in match.group(1).strip().lower() for term in terms)")) {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft _summary(lines) {
+    vary seen_title := false
+    vary paragraph := []
+    craft meaningful(value) {
+        change value := re["sub"]("!?\\[[^\\]]*\\]\\([^)]*\\)", " ", value)
+        change value := re["sub"]("<[^>]+>", " ", value)
+        change value := re["sub"]("[>*_~]", "", value)
+        yield (len(re["sub"]("\\s+", " ", value)["strip"]()) >= 40)
+    }
+
+    each line in lines {
+        make stripped := line["strip"]()
+        if (not stripped) {
+            if paragraph {
+                vary value := " "["join"](paragraph)
+                if meaningful(value) {
+                    yield value
+                }
+                change paragraph := []
+            }
+            continue
+        }
+        if re["match"]("^#{1,6}\\s+", stripped) {
+            if (not seen_title) {
+                change seen_title := true
+                continue
+            }
+            if paragraph {
+                vary value := " "["join"](paragraph)
+                if meaningful(value) {
+                    yield value
+                }
+                change paragraph := []
+            }
+            continue
+        }
+        if (not seen_title) {
+            continue
+        }
+        if stripped["startswith"]([">", "-", "*", "|", "<"]) {
+            continue
+        }
+        if re["match"]("^(?:\\*\\*)?(?:status|scope|version|reviewed|статус|область|версия)(?:\\*\\*)?\\s*:", stripped, re["I"]) {
+            continue
+        }
+        make _ := paragraph["append"](stripped)
+    }
+    if paragraph {
+        vary value := " "["join"](paragraph)
+        if meaningful(value) {
+            yield value
+        }
+    }
+    yield ""
+}
+
+craft audit_document(path, content) {
+    # py-assign: lines, has_code, has_table = visible_markdown(content)
+    vary _tmp_assign := visible_markdown(content)
+    make lines := _tmp_assign[0]
+    make has_code := _tmp_assign[1]
+    make has_table := _tmp_assign[2]
+    make headings := _headings(lines)
+    make early := "\n"["join"](lines[slice_range(0, 35)])["lower"]()
+    make all_text := "\n"["join"](lines)["lower"]()
+    make title := any("(re.match('^\\\\s{0,3}#\\\\s+\\\\S', line) for line in lines)")
+    make signals := {"title": title, "summary": bool(_summary(lines)), "purpose": (_has_heading(headings, HEADING_TERMS["purpose"]) or _has_metadata(lines, HEADING_TERMS["purpose"]) or ("**purpose**" in early) or ("**назначение**" in early)), "scope": (_has_heading(headings, HEADING_TERMS["scope"]) or _has_metadata(lines, HEADING_TERMS["scope"]) or ("**scope**" in early) or ("**область**" in early)), "status": (_has_heading(headings, HEADING_TERMS["status"]) or _has_metadata(lines, HEADING_TERMS["status"]) or ("**status**" in early) or ("**статус**" in early) or ("maturity_status" in early)), "authority": (_has_heading(headings, HEADING_TERMS["authority"]) or _has_metadata(lines, HEADING_TERMS["authority"]) or ("source of truth" in all_text) or ("источник истины" in all_text)), "verification": (_has_heading(headings, HEADING_TERMS["verification"]) or _has_metadata(lines, HEADING_TERMS["verification"])), "examples": (_has_heading(headings, HEADING_TERMS["examples"]) or has_code), "visual": (has_table or ("mermaid" in all_text))}
+    make missing := "[key for key in CORE if not signals[key]]"
+    make recommendations := {"title": "Add a descriptive H1 title.", "summary": "Add an opening paragraph explaining what the page covers and why it exists.", "purpose": "State the reader task or document purpose.", "scope": "State included/excluded behavior, supported versions or boundaries.", "status": "Identify whether the material is normative, implemented, partial, draft or planned."}
+    yield {"path": path, "score": (len(CORE) - len(missing)), "maximum_score": len(CORE), "signals": signals, "missing": missing, "recommendations": "[recommendations[key] for key in missing]"}
+}
+
+craft markdown_files(root) {
+    yield sorted("(path for path in root.rglob('*') if path.is_file() and path.suffix.lower() in {'.md', '.mdx'} and (not any((part in IGNORED for part in path.relative_to(root).parts))))")
+}
+
+craft audit_tree(root) {
+    change root := root["resolve"]()
+    if (not root["is_dir"]()) {
+        yield {"schema": "kungen.documentation-standalone-audit.v1", "summary": {"documents": 0, "unreadable": 1, "average_score": 0.0, "complete_core_context": 0, "needs_editorial_review": 0}, "documents": [], "unreadable": [{"path": ".", "error": "Audit root is not a directory: " ++ text(root)}]}
+    }
+    make documents := []
+    make unreadable := []
+    each path in markdown_files(root) {
+        make relative := path["relative_to"](root)["as_posix"]()
+        # py-try
+        make content := path["read_text"]("utf-8")
+        # py-except (OSError, UnicodeError)
+        make _ := unreadable["append"]({"path": relative, "error": str(exc)})
+        continue
+        make _ := documents["append"](audit_document(relative, content))
+    }
+    make scores := "[item['score'] for item in documents]"
+    make count := len(documents)
+    yield {"schema": "kungen.documentation-standalone-audit.v1", "summary": {"documents": count, "unreadable": len(unreadable), "average_score": pick(count, round((sum(scores) / count), 2), 0.0), "complete_core_context": sum("(1 for item in documents if not item['missing'])"), "needs_editorial_review": sum("(1 for item in documents if item['missing'])")}, "documents": documents, "unreadable": unreadable}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, DEFAULT_ROOT)
+    make _ := parser["add_argument"]("--json", "store_true", "emit the machine-readable report")
+    make _ := parser["add_argument"]("--fail-under", int, range(0, (len(CORE) + 1)), nothing)
+    make args := parser["parse_args"](argv)
+    make report := audit_tree(args["root"])
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        make summary := report["summary"]
+        emit "KUNGEN documentation audit: " ++ text(summary["documents"]) ++ " files; average " ++ text(summary["average_score"]) ++ "/" ++ text(len(CORE)) ++ "; " ++ text(summary["complete_core_context"]) ++ " complete; " ++ text(summary["needs_editorial_review"]) ++ " for review; " ++ text(summary["unreadable"]) ++ " unreadable."
+        each item in report["documents"] {
+            if item["missing"] {
+                emit text(item["path"]) ++ ": " ++ text(item["score"]) ++ "/" ++ text(len(CORE)) ++ " missing " ++ text(", "["join"](item["missing"]))
+            }
+        }
+        each item in report["unreadable"] {
+            emit "UNREADABLE: " ++ text(item["path"]) ++ ": " ++ text(item["error"])
+        }
+    }
+    if ((args["fail_under"] != nothing) and any("(item['score'] < args.fail_under for item in report['documents'])")) {
+        yield 1
+    }
+    yield pick(report["unreadable"], 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

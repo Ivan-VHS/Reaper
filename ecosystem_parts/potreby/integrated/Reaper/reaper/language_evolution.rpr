@@ -1,0 +1,805 @@
+# Converted from Python: integrated/Reaper/reaper/language_evolution.py
+# Target language: Reaper (.rpr)
+
+# OmniCore: bounded ingestion and evidence-led evolution proposals for Reaper.
+#
+# M1 is deliberately read-only: it never executes foreign code or changes a language
+# core. Python uses its standard AST; optional Tree-sitter grammars are used when
+# already installed, otherwise a conservative structural adapter preserves uncertainty.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ast
+# py-import: from collections import Counter
+# py-import: from dataclasses import asdict, dataclass, field
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from io import StringIO
+# py-import: import re
+# py-import: import stat
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from typing import Any, Iterable
+make SCHEMA := "reaper-omnicore-report/v1"
+make MEMORY_SCHEMA := "reaper-omnicore-memory/v1"
+# py-assign: DEFAULT_FILES, DEFAULT_FILE_BYTES, DEFAULT_TOTAL_BYTES = (2000, 2000000, 50000000)
+vary _tmp_assign := [2000, 2000000, 50000000]
+make DEFAULT_FILES := _tmp_assign[0]
+make DEFAULT_FILE_BYTES := _tmp_assign[1]
+make DEFAULT_TOTAL_BYTES := _tmp_assign[2]
+make MAX_NODES := 2500
+make IGNORED := [".git", ".hg", ".svn", "__pycache__", ".venv", "venv", "node_modules", "vendor", "third_party", "build", "dist", "target", "out", "coverage", "site-packages", "Pods", "DerivedData"]
+make EXT := {".rpr": "reaper", ".ka": "reaper", ".most": "reaper", ".most-uk": "reaper", ".rclass": "reaper", ".rflow": "reaper", ".ptl": "pytyliki", ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".hh": "cpp", ".hxx": "cpp", ".rs": "rust", ".py": "python", ".pyi": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".ts": "typescript", ".tsx": "typescript", ".go": "go", ".java": "java", ".cs": "csharp", ".kt": "kotlin", ".kts": "kotlin", ".swift": "swift", ".rb": "ruby", ".php": "php", ".scala": "scala", ".sc": "scala", ".lua": "lua", ".jl": "julia", ".zig": "zig", ".f": "fortran", ".for": "fortran", ".f90": "fortran", ".f95": "fortran", ".f03": "fortran", ".f08": "fortran", ".hs": "haskell", ".ml": "ocaml", ".mli": "ocaml", ".erl": "erlang", ".hrl": "erlang", ".ex": "elixir", ".exs": "elixir", ".dart": "dart", ".sh": "bash", ".bash": "bash", ".ps1": "powershell", ".psm1": "powershell", ".psd1": "powershell", ".sql": "sql", ".wasm": "wasm", ".opl": "opl", ".oplag": "oplag", ".vnt": "ventu", ".vas": "ventu-audio-script", ".yni": "yni", ".pl": "perl", ".nim": "nim", ".clj": "clojure", ".elm": "elm", ".sol": "solidity", ".move": "move", ".wat": "webassembly-text", ".asm": "assembly", ".s": "assembly", ".r": "r"}
+make NEURAL_FEATURE_SCHEMA := "vhs.neural-language-features.v1"
+make NEURAL_FEATURE_ORDER := ["known_source_profile", "python_ast_parser", "tree_sitter_parser", "structural_parser", "other_parser", "opaque_recovery", "test_fixture", "function_declaration_density", "type_declaration_density", "binding_declaration_density", "import_declaration_density", "branch_density", "loop_density", "call_density", "async_await_evidence", "ownership_borrowing_evidence", "algebraic_type_evidence", "error_value_evidence", "pipeline_composition_evidence", "resource_scope_evidence", "io_effect_evidence", "memory_management_evidence", "metaprogramming_evidence", "contract_evidence", "symbol_density", "source_size_ratio"]
+make GRAMMARS := {".g4": "antlr", ".peg": "peg", ".peggy": "peg", ".pest": "pest", ".lark": "lark", ".ebnf": "ebnf", ".bnf": "bnf", ".y": "bison", ".yy": "bison", ".lex": "lex", ".l": "lex"}
+make MANIFESTS := {"pyproject.toml": "python", "setup.py": "python", "requirements.txt": "python-deps", "package.json": "node", "tsconfig.json": "typescript", "Cargo.toml": "rust", "go.mod": "go", "CMakeLists.txt": "cmake", "Makefile": "make", "meson.build": "meson", "build.gradle": "gradle", "pom.xml": "maven", "composer.json": "php", "Gemfile": "ruby", "Package.swift": "swift", "mix.exs": "elixir", "pubspec.yaml": "dart", "BUILD.bazel": "bazel", "flake.nix": "nix", "Dockerfile": "container"}
+make TEST_DIRS := ["test", "tests", "spec", "specs", "fixtures", "conformance", "integration"]
+# class UASTNode
+# py-ann: kind: str
+# py-ann: name: str | None
+# py-ann: start_line: int
+# py-ann: end_line: int
+make confidence := 1.0
+make attributes := field(dict)
+make children := []
+craft UASTNode__to_dict(self) {
+    yield {"kind": self["kind"], "name": self["name"], "start_line": self["start_line"], "end_line": self["end_line"], "confidence": self["confidence"], "attributes": self["attributes"], "children": "[node.to_dict() for node in self.children]"}
+}
+
+# class Evidence
+# py-ann: feature: str
+# py-ann: count: int
+# py-ann: files: tuple[str, ...]
+# py-ann: languages: tuple[str, ...]
+# py-ann: confidence: float
+make details := []
+craft Evidence__to_dict(self) {
+    yield asdict(self)
+}
+
+# class EvolutionProposal
+# py-ann: proposal_id: str
+# py-ann: feature: str
+# py-ann: profile: str
+# py-ann: classification: str
+# py-ann: status: str
+# py-ann: utility_score: float
+# py-ann: complexity_cost: float
+# py-ann: evidence_count: int
+# py-ann: source_files: tuple[str, ...]
+# py-ann: rationale: str
+# py-ann: guardrails: tuple[str, ...]
+craft EvolutionProposal__to_dict(self) {
+    yield asdict(self)
+}
+
+# class FileAnalysis
+# py-ann: path: str
+# py-ann: language: str
+# py-ann: sha256: str
+# py-ann: bytes: int
+# py-ann: lines: int
+# py-ann: parser: str
+# py-ann: node_counts: dict[str, int]
+# py-ann: symbols: tuple[str, ...]
+# py-ann: opaque_regions: tuple[dict[str, Any], ...]
+# py-ann: evidence: tuple[Evidence, ...]
+# py-ann: is_test: bool
+make uast := []
+craft FileAnalysis__neural_feature_vector(self) {
+    # Return a stable, bounded feature vector for an optional local advisor.
+    #
+    #         These are structural observations, not language probabilities.  The
+    #         vector is safe to use as model input only after the caller selects and
+    #         validates a model trained for this exact feature order.
+    #
+    make line_count := max(1, self["lines"])
+    craft density(node_kind) {
+        make count := max(0, int(self["node_counts"]["get"](node_kind, 0)))
+        yield round(min(1.0, ((count * 4.0) / line_count)), 6)
+    }
+
+    make evidence := "{item.feature: item.count for item in self.evidence}"
+    craft observed(feature) {
+        yield pick((evidence["get"](feature, 0) > 0), 1.0, 0.0)
+    }
+
+    make parser_flags := {"python-ast": 1.0, "tree-sitter": 1.0, "structural-lexer": 1.0}
+    make values := [pick(self["language"], 1.0, 0.0), pick((self["parser"] == "python-ast"), 1.0, 0.0), pick((self["parser"] == "tree-sitter"), 1.0, 0.0), pick((self["parser"] == "structural-lexer"), 1.0, 0.0), pick((self["parser"] in parser_flags), 0.0, 1.0), pick(self["opaque_regions"], 1.0, 0.0), pick(self["is_test"], 1.0, 0.0), density("FunctionDecl"), density("TypeDecl"), density("BindingDecl"), density("ImportDecl"), round(min(1.0, (((self["node_counts"]["get"]("Branch", 0) + self["node_counts"]["get"]("PatternMatch", 0)) * 4.0) / line_count)), 6), density("Loop"), density("Call"), observed("async_await"), observed("ownership_borrowing"), observed("algebraic_types"), observed("error_values"), observed("pipeline_composition"), observed("resource_scopes"), observed("effects_io"), observed("memory_management"), observed("metaprogramming"), observed("contracts"), round(min(1.0, ((len(self["symbols"]) * 4.0) / line_count)), 6), round(min(1.0, (max(0, self["bytes"]) / DEFAULT_FILE_BYTES)), 6)]
+    yield values
+}
+
+craft FileAnalysis__to_dict(self, include_uast) {
+    make result := {"path": self["path"], "language": self["language"], "sha256": self["sha256"], "bytes": self["bytes"], "lines": self["lines"], "parser": self["parser"], "node_counts": self["node_counts"], "symbols": list(self["symbols"]), "opaque_regions": list(self["opaque_regions"]), "evidence": "[item.to_dict() for item in self.evidence]", "is_test": self["is_test"], "neural_features": {"schema": NEURAL_FEATURE_SCHEMA, "feature_order": list(NEURAL_FEATURE_ORDER), "values": self["neural_feature_vector"](), "policy": "advisory_model_input_only"}}
+    if include_uast {
+        # py-assign: result['uast'] = [item.to_dict() for item in self.uast]
+        vary _tmp_assign := "[item.to_dict() for item in self.uast]"
+    }
+    yield result
+}
+
+# class IngestionArtifact
+# py-ann: path: str
+# py-ann: kind: str
+# py-ann: sha256: str
+# py-ann: bytes: int
+# py-ann: metadata: dict[str, Any]
+craft IngestionArtifact__to_dict(self) {
+    yield asdict(self)
+}
+
+# class AbsorptionReport
+# py-ann: root: str
+# py-ann: mode: str
+# py-ann: files_discovered: int
+# py-ann: files_analyzed: int
+# py-ann: bytes_analyzed: int
+# py-ann: languages: dict[str, int]
+# py-ann: artifacts: tuple[IngestionArtifact, ...]
+# py-ann: files: tuple[FileAnalysis, ...]
+# py-ann: evidence: tuple[Evidence, ...]
+# py-ann: proposals: tuple[EvolutionProposal, ...]
+# py-ann: skipped: dict[str, int]
+# py-ann: warnings: tuple[str, ...]
+make protected_paths := field([], false)
+craft AbsorptionReport__to_dict(self, include_uast) {
+    make nodes := []
+    make edges := []
+    make languages := set()
+    each item in self["files"] {
+        vary language_id := "language:" ++ text(item["language"])
+        if (not (item["language"] in languages)) {
+            make _ := nodes["append"]({"id": language_id, "kind": "language", "label": item["language"]})
+            make _ := languages["add"](item["language"])
+        }
+        make source_id := "source:" ++ text(item["sha256"][slice_range(0, 16)])
+        make _ := nodes["append"]({"id": source_id, "kind": "source", "label": item["path"]})
+        make _ := edges["append"]({"from": source_id, "relation": "written-in", "to": language_id})
+    }
+    each item in self["evidence"] {
+        make concept_id := "concept:" ++ text(item["feature"])
+        make _ := nodes["append"]({"id": concept_id, "kind": "concept", "label": item["feature"]})
+        each language in item["languages"] {
+            vary language_id := "language:" ++ text(language)
+            if (not (language in languages)) {
+                make _ := nodes["append"]({"id": language_id, "kind": "language", "label": language})
+                make _ := languages["add"](language)
+            }
+            make _ := edges["append"]({"from": concept_id, "relation": "observed-in", "to": language_id})
+        }
+    }
+    each item in self["proposals"] {
+        make proposal_id := "proposal:" ++ text(item["proposal_id"])
+        make _ := nodes["append"]({"id": proposal_id, "kind": "proposal", "label": item["feature"]})
+        make _ := edges["append"]({"from": proposal_id, "relation": "proposes-evolution-of", "to": "concept:" ++ text(item["feature"])})
+    }
+    yield {"schema": SCHEMA, "engine": "OmniCore Language Evolution Engine", "engine_version": "0.1.0-m1", "root": self["root"], "mode": self["mode"], "files_discovered": self["files_discovered"], "files_analyzed": self["files_analyzed"], "bytes_analyzed": self["bytes_analyzed"], "languages": self["languages"], "artifacts": "[item.to_dict() for item in self.artifacts]", "files": "[item.to_dict(include_uast) for item in self.files]", "knowledge_graph": {"nodes": nodes, "edges": edges}, "evidence": "[item.to_dict() for item in self.evidence]", "proposals": "[item.to_dict() for item in self.proposals]", "skipped": self["skipped"], "warnings": list(self["warnings"]), "execution_policy": {"foreign_code_executed": false, "toolchains_invoked": false, "network_access": false, "source_files_modified": false, "language_core_modified": false}}
+}
+
+craft AbsorptionReport__to_json(self, include_uast) {
+    yield json["dumps"](self["to_dict"](include_uast), false, 2, true)
+}
+
+craft _sha(data) {
+    yield hashlib["sha256"](data)["hexdigest"]()
+}
+
+craft _walk(nodes) {
+    each node in nodes {
+        make _ := "(yield node)"
+        make _ := "(yield from _walk(node.children))"
+    }
+}
+
+craft _python_ast(source) {
+    make kinds := {text(ast["FunctionDef"]): "FunctionDecl", text(ast["AsyncFunctionDef"]): "FunctionDecl", text(ast["ClassDef"]): "TypeDecl", text(ast["Import"]): "ImportDecl", text(ast["ImportFrom"]): "ImportDecl", text(ast["Assign"]): "BindingDecl", text(ast["AnnAssign"]): "BindingDecl", text(ast["AugAssign"]): "Mutation", text(ast["If"]): "Branch", text(ast["IfExp"]): "ConditionalExpr", text(ast["For"]): "Loop", text(ast["AsyncFor"]): "Loop", text(ast["While"]): "Loop", text(ast["Match"]): "PatternMatch", text(ast["Try"]): "ErrorBoundary", text(ast["With"]): "ResourceScope", text(ast["AsyncWith"]): "ResourceScope", text(ast["Return"]): "Return", text(ast["Yield"]): "Yield", text(ast["YieldFrom"]): "Yield", text(ast["Call"]): "Call", text(ast["Await"]): "Await", text(ast["Raise"]): "Raise", text(ast["Assert"]): "Assertion", text(ast["Lambda"]): "Lambda", text(ast["Dict"]): "MapLiteral", text(ast["List"]): "SequenceLiteral", text(ast["Set"]): "SetLiteral", text(ast["Tuple"]): "TupleLiteral", text(ast["ListComp"]): "Comprehension", text(ast["SetComp"]): "Comprehension", text(ast["DictComp"]): "Comprehension", text(ast["GeneratorExp"]): "Comprehension", text(ast["BinOp"]): "BinaryExpr", text(ast["BoolOp"]): "BooleanExpr", text(ast["Compare"]): "CompareExpr"}
+    make budget := [MAX_NODES]
+    craft visit(item) {
+        if (budget[0] <= 0) {
+            yield nothing
+        }
+        # py-aug: budget[0] -= 1
+        vary name := getattr(item, "name", nothing)
+        if isinstance(item, ast["Call"]) {
+            change name := pick(isinstance(item["func"], ast["Name"]), item["func"]["id"], ast["unparse"](item["func"])[slice_range(0, 100)])
+        }
+        if isinstance(item, [ast["Assign"], ast["AnnAssign"]]) {
+            make target := pick(isinstance(item, ast["Assign"]), item["targets"][0], item["target"])
+            change name := pick(isinstance(target, ast["Name"]), target["id"], nothing)
+        }
+        make children := tuple("(child for node in ast.iter_child_nodes(item) if (child := visit(node)) is not None)")
+        make line := int(getattr(item, "lineno", 1))
+        yield UASTNode(kinds["get"](type(item), "SyntaxNode"), name, line, int(getattr(item, "end_lineno", line)), 1.0, {"python_ast": type(item)["__name__"]}, children)
+    }
+
+    make tree := ast["parse"](source)
+    yield tuple("(node for item in tree.body if (node := visit(item)) is not None)")
+}
+
+craft _tree_sitter(source, language) {
+    make aliases := {"cpp": "cpp", "c": "c", "rust": "rust", "javascript": "javascript", "typescript": "typescript", "csharp": "c_sharp", "go": "go", "java": "java", "ruby": "ruby", "php": "php", "kotlin": "kotlin", "swift": "swift"}
+    make name := aliases["get"](language)
+    if (not name) {
+        yield nothing
+    }
+    # py-try
+    # py-try
+    # py-import: from tree_sitter_language_pack import get_parser
+    # py-except ImportError
+    # py-import: from tree_sitter_languages import get_parser
+    make parser := get_parser(name)
+    make root := parser["parse"](source["encode"]("utf-8"))["root_node"]
+    # py-except (ImportError, LookupError, RuntimeError, TypeError, ValueError)
+    yield nothing
+    make kinds := {"function_definition": "FunctionDecl", "function_declaration": "FunctionDecl", "function_item": "FunctionDecl", "method_definition": "FunctionDecl", "class_definition": "TypeDecl", "class_declaration": "TypeDecl", "struct_item": "TypeDecl", "enum_item": "TypeDecl", "call_expression": "Call", "if_statement": "Branch", "for_statement": "Loop", "while_statement": "Loop", "match_expression": "PatternMatch", "try_statement": "ErrorBoundary", "import_statement": "ImportDecl", "return_statement": "Return"}
+    make raw := source["encode"]("utf-8")
+    make budget := [MAX_NODES]
+    craft visit(item) {
+        if (budget[0] <= 0) {
+            yield nothing
+        }
+        # py-aug: budget[0] -= 1
+        make kind := str(item["type"])
+        make line := (int(item["start_point"][0]) + 1)
+        make end := (int(item["end_point"][0]) + 1)
+        if ((kind == "ERROR") or bool(getattr(item, "is_missing", false))) {
+            yield UASTNode("OpaqueNode", nothing, line, end, 0.0, {"tree_sitter_type": kind})
+        }
+        make children := tuple("(node for child in item.children if (node := visit(child)) is not None)")
+        make canonical := kinds["get"](kind, pick((kind in ["source_file", "program", "translation_unit"]), "Module", "SyntaxNode"))
+        yield UASTNode(canonical, nothing, line, end, 0.95, {"tree_sitter_type": kind}, children)
+    }
+
+    make root_node := visit(root)
+    yield pick(root_node, [root_node], nothing)
+}
+
+craft _structural(source) {
+    make patterns := [["FunctionDecl", "^\\s*(?:(?:pub|public|private|static|async|export|extern|unsafe)\\s+)*(?:fn|func|function|def|fun|sub)\\s+([\\w$]+)"], ["TypeDecl", "^\\s*(?:(?:pub|public|private|export|abstract)\\s+)*(?:class|struct|record|enum|interface|trait|union|type)\\s+([\\w$]+)"], ["ImportDecl", "^\\s*(?:import|from|use|require|include|#include|package)\\b"], ["Branch", "^\\s*(?:if|else\\s+if|elif|else|switch|case|when)\\b"], ["Loop", "^\\s*(?:for|foreach|while|loop|do)\\b"], ["ErrorBoundary", "^\\s*(?:try|catch|except|finally)\\b"], ["Return", "^\\s*(?:return|yield|throw|raise)\\b"], ["BindingDecl", "^\\s*(?:let|const|var|val|make|vary|mut)\\s+([\\w$]+)"]]
+    make nodes := []
+    make opaque := []
+    make stack := []
+    make pairs := {")": "(", "]": "[", "}": "{"}
+    make token_re := re["compile"]("//[^\\n]*|/\\*.*?\\*/|\\#[^\\n]*|--[^\\n]*|\\\"(?:\\\\.|[^\\\"\\\\])*\\\"|'(?:\\\\.|[^'\\\\])*'|[(){}\\[\\]]", re["S"])
+    # py-assign: cursor, current_line = (0, 1)
+    vary _tmp_assign := [0, 1]
+    make cursor := _tmp_assign[0]
+    vary current_line := _tmp_assign[1]
+    each match_py in token_re["finditer"](source) {
+        change current_line := (current_line + source["count"]("\n", cursor, match_py["start"]()))
+        change cursor := match_py["start"]()
+        make line := current_line
+        make value := match_py["group"]()
+        if value["startswith"](["//", "/*", "#", "--", chr(34), "'"]) {
+            continue
+        }
+        if (value in "({[") {
+            if (len(stack) < MAX_NODES) {
+                make _ := stack["append"]([value, line])
+            } else {
+                if (len(opaque) < 100) {
+                    make _ := opaque["append"]({"line": line, "reason": "delimiter nesting limit", "token": value})
+                }
+            }
+        } else {
+            if (value in pairs) {
+                if ((not stack) or (stack[(-1)][0] != pairs[value])) {
+                    if (len(opaque) < 100) {
+                        make _ := opaque["append"]({"line": line, "reason": "unmatched closing delimiter", "token": value})
+                    }
+                } else {
+                    make _ := stack["pop"]()
+                }
+            }
+        }
+    }
+    make _ := opaque["extend"]("({'line': line, 'reason': 'unclosed delimiter', 'token': value} for value, line in stack[:100])")
+    each _item in enumerate(StringIO(source), 1) {
+        if (len(nodes) >= MAX_NODES) {
+            break
+        }
+        if (not line["strip"]()) {
+            continue
+        }
+        each _item in patterns {
+            make match_py := re["search"](pattern, line)
+            if match_py {
+                make _ := nodes["append"](UASTNode(kind, pick(match_py["lastindex"], match_py["group"](1), nothing), line_no, line_no, 0.82, {"adapter": "structural-heuristic"}))
+                break
+            }
+        }
+    }
+    if (len(nodes) < MAX_NODES) {
+        each _item in enumerate(source["splitlines"](), 1) {
+            each match_py in re["finditer"]("\\b([A-Za-z_]\\w*)\\s*\\(", line) {
+                if (len(nodes) >= MAX_NODES) {
+                    break
+                }
+                if (not (match_py["group"](1) in ["if", "for", "while", "switch", "match", "catch", "return", "sizeof"])) {
+                    make _ := nodes["append"](UASTNode("Call", match_py["group"](1), line_no, line_no, 0.68, {"adapter": "structural-heuristic"}))
+                }
+            }
+            if (len(nodes) >= MAX_NODES) {
+                break
+            }
+        }
+    }
+    make _ := nodes["extend"]("(UASTNode('OpaqueNode', None, int(item['line']), int(item['line']), 0.0, item) for item in opaque[:max(0, MAX_NODES - len(nodes))])")
+    make _ := nodes["sort"]("lambda item: (item.start_line, item.kind, item.name or '')")
+    yield [tuple(nodes[slice_range(0, MAX_NODES)]), opaque]
+}
+
+craft _features(source, nodes) {
+    # py-assign: text, low = (source, source.lower())
+    vary _tmp_assign := [source, source["lower"]()]
+    make text := _tmp_assign[0]
+    make low := _tmp_assign[1]
+    make node_counts := Counter("(node.kind for node in _walk(nodes))")
+    make patterns := {"async_await": "\\b(?:async|await|coroutine|goroutine|spawn)\\b", "ownership_borrowing": "\\b(?:borrow|borrowing|move|ownership|unsafe)\\b|&\\s*mut\\b|\\b(?:Box|Rc|Arc|RefCell)\\s*<", "error_values": "\\b(?:Result|Option|Either|Ok|Err|Some|None|try|catch|except|throws|throw|raise)\\b", "pipeline_composition": "::|\\|>|\\b(?:map|filter|fold|reduce|compose|pipe)\\s*\\(", "resource_scopes": "\\b(?:defer|using|with|finally|Drop|close|dispose)\\b", "effects_io": "\\b(?:read|write|open|close|print|input|socket|connect|send|recv|spawn|exec)\\s*\\(", "memory_management": "\\b(?:malloc|calloc|realloc|free|new|delete|alloc|dealloc|Box|Arc|Rc)\\b", "metaprogramming": "\\b(?:macro|template|quote|quasiquote|decorator|eval|reflection)\\b|#\\s*\\[", "contracts": "\\b(?:assert|requires|ensures|invariant|precondition|postcondition)\\b"}
+    make counts := Counter("{key: len(re.findall(pattern, text if key == 'ownership_borrowing' else low)) for key, pattern in patterns.items()}")
+    # py-assign: counts['algebraic_types'] = node_counts['PatternMatch'] + node_counts['TypeDecl'] * int(bool(re.search('\\b(?:enum|union|variant|sealed)\\b', low)))
+    change _tmp_assign := (node_counts["PatternMatch"] + (node_counts["TypeDecl"] * int(bool(re["search"]("\\b(?:enum|union|variant|sealed)\\b", low)))))
+    yield Counter("{key: value for key, value in counts.items() if value > 0}")
+}
+
+make CATALOG := {"async_await": ["concurrency", "semantic-gap", 0.52, 0.74, "Structured asynchronous execution recurs in the absorbed sources."], "ownership_borrowing": ["systems", "semantic-gap", 0.68, 0.82, "Ownership and borrowing require typed lifetime and native memory rules."], "algebraic_types": ["systems", "semantic-gap", 0.63, 0.72, "Variant types or pattern matching recur in the source set."], "error_values": ["systems", "compositional-gap", 0.64, 0.48, "Result/Option and exception patterns recur; compare a canonical API before syntax."], "pipeline_composition": ["dataflow", "direct-or-compositional", 0.42, 0.28, "Compare external pipelines with Reaper's existing :: operator."], "resource_scopes": ["systems", "semantic-gap", 0.58, 0.66, "Deterministic cleanup or resource scopes recur."], "effects_io": ["interop", "semantic-gap", 0.48, 0.62, "I/O and process/network effects need explicit capability boundaries."], "memory_management": ["systems", "semantic-gap", 0.61, 0.79, "Explicit allocation patterns require ownership and allocator semantics."], "metaprogramming": ["interop", "compositional-gap", 0.46, 0.63, "Macro/template/reflection patterns may fit scoped adapters."], "contracts": ["systems", "compositional-gap", 0.57, 0.44, "Contracts recur; evaluate a typed library before new primitives."]}
+craft _evidence(rows) {
+    make aggregate := Counter()
+    make sources := {}
+    make langs := {}
+    each _item in rows {
+        each _item in counts["items"]() {
+            # py-aug: aggregate[feature] += count
+            make _ := sources["setdefault"](feature, set())["add"](path)
+            make _ := langs["setdefault"](feature, set())["add"](language)
+        }
+    }
+    yield tuple("(Evidence(key, count, tuple(sorted(sources[key])), tuple(sorted(langs[key])), round(min(0.92, 0.42 + 0.07 * min(count, 5) + 0.04 * min(len(sources[key]), 4)), 3), ('static lexical/structural evidence; validate with parser or trace',)) for key, count in sorted(aggregate.items()))")
+}
+
+craft _proposals(items, minimum) {
+    make result := []
+    each item in items {
+        if ((not (item["feature"] in CATALOG)) or (item["count"] < minimum)) {
+            continue
+        }
+        # py-assign: profile, kind, base, cost, reason = CATALOG[item.feature]
+        vary _tmp_assign := CATALOG[item["feature"]]
+        make profile := _tmp_assign[0]
+        make kind := _tmp_assign[1]
+        make base := _tmp_assign[2]
+        make cost := _tmp_assign[3]
+        make reason := _tmp_assign[4]
+        make utility := round(min(0.99, ((base + min(0.2, (0.05 * (len(item["files"]) - 1)))) + ((item["confidence"] - 0.5) * 0.15))), 3)
+        vary status := pick((utility >= cost), "review-required", "below-complexity-threshold")
+        if (item["feature"] == "pipeline_composition") {
+            change status := "compare-with-existing-core"
+        }
+        make digest := hashlib["sha256"](((item["feature"] + "\n") + "\n"["join"](item["files"]))["encode"]())["hexdigest"]()[slice_range(0, 12)]
+        make _ := result["append"](EvolutionProposal("lang-evo-" ++ text(digest), item["feature"], profile, kind, status, utility, cost, item["count"], item["files"], reason, ["No automatic grammar, type, IR, runtime or source changes.", "Require versioned specification, positive/negative tests and compatibility evidence.", "Use isolated staging, rollback snapshot and maintainer approval."]))
+    }
+    yield tuple(sorted(result, "lambda item: (item.status != 'review-required', item.feature)"))
+}
+
+craft _artifact(path) {
+    if (path["name"] in MANIFESTS) {
+        yield ["build-manifest", MANIFESTS[path["name"]]]
+    }
+    if (path["suffix"]["lower"]() in GRAMMARS) {
+        yield ["grammar", GRAMMARS[path["suffix"]["lower"]()]]
+    }
+    if path["name"]["lower"]()["endswith"]([".trace", ".trace.json", ".trace.jsonl", ".profile.json", ".jsonl"]) {
+        yield ["runtime-trace", "jsonl"]
+    }
+    yield nothing
+}
+
+craft _read(path, limit) {
+    vary fd := os["open"](path, bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_NOFOLLOW", 0)))
+    # py-try
+    make info := os["fstat"](fd)
+    if (not stat["S_ISREG"](info["st_mode"])) {
+        # py-stmt: raise OSError('not a regular file')
+    }
+    if (info["st_size"] > limit) {
+        # py-stmt: raise OverflowError('file-size-limit')
+    }
+    # py-with: os.fdopen(fd, 'rb')
+    change fd := (-1)
+    make data := handle["read"]((limit + 1))
+    if (len(data) > limit) {
+        # py-stmt: raise OverflowError('file-size-limit')
+    }
+    yield data
+    # py-finally
+    if (fd >= 0) {
+        make _ := os["close"](fd)
+    }
+}
+
+craft _artifact_metadata(kind, name, text) {
+    make result := {"adapter": name}
+    if (kind == "runtime-trace") {
+        # py-assign: events, types = (Counter(), Counter())
+        vary _tmp_assign := [Counter(), Counter()]
+        make events := _tmp_assign[0]
+        make types := _tmp_assign[1]
+        # py-assign: valid = malformed = 0
+        vary _tmp_assign := 0
+        vary valid := _tmp_assign
+        vary malformed := _tmp_assign
+        each _item in enumerate(StringIO(text)) {
+            if (index >= 100000) {
+                break
+            }
+            if (not line["strip"]()) {
+                continue
+            }
+            # py-try
+            make row := json["loads"](line)
+            if (not isinstance(row, dict)) {
+                change malformed := (malformed + 1)
+                continue
+            }
+            change valid := (valid + 1)
+            make event := (row["get"]("event") or row["get"]("kind") or row["get"]("type"))
+            if isinstance(event, str) {
+                # py-aug: events[event[:80]] += 1
+            }
+            each key in ["argument_type", "return_type", "value_type", "runtime_type"] {
+                if isinstance(row["get"](key), str) {
+                    # py-aug: types[row[key][:100]] += 1
+                }
+            }
+            # py-except (json.JSONDecodeError, RecursionError)
+            change malformed := (malformed + 1)
+        }
+        make _ := result["update"](valid, malformed, dict(events["most_common"](40)), dict(types["most_common"](40)))
+    } else {
+        if (kind == "grammar") {
+            make _ := result["update"](sum("(bool(line.strip()) for line in text.splitlines())"), len(re["findall"]("(?m)^\\s*[\\w.:-]+\\s*(?::|=)", text)))
+        } else {
+            if (name == "rust") {
+                # py-assign: result['declared_rust_version'] = (re.search('(?m)^rust-version\\s*=\\s*["\\\']([^"\\\']+)', text) or [None, None])[1]
+                vary _tmp_assign := (re["search"]("(?m)^rust-version\\s*=\\s*[\"\\']([^\"\\']+)", text) or [nothing, nothing])[1]
+            } else {
+                if (name == "go") {
+                    # py-assign: result['declared_go_version'] = (re.search('(?m)^go\\s+([\\d.]+)', text) or [None, None])[1]
+                    vary _tmp_assign := (re["search"]("(?m)^go\\s+([\\d.]+)", text) or [nothing, nothing])[1]
+                } else {
+                    if (name == "node") {
+                        # py-try
+                        make data := json["loads"](text)
+                        if isinstance(data, dict) {
+                            # py-assign: result['project_name'] = data.get('name')
+                            vary _tmp_assign := data["get"]("name")
+                            # py-assign: result['runtime_constraints'] = data.get('engines', {}) if isinstance(data.get('engines'), dict) else {}
+                            vary _tmp_assign := pick(isinstance(data["get"]("engines"), dict), data["get"]("engines", {}), {})
+                        }
+                        # py-except json.JSONDecodeError
+                        # py-assign: result['parse_warning'] = 'invalid JSON manifest'
+                        vary _tmp_assign := "invalid JSON manifest"
+                    } else {
+                        if (name == "python") {
+                            make match_py := re["search"]("(?m)^requires-python\\s*=\\s*[\"\\']([^\"\\']+)", text)
+                            if match_py {
+                                # py-assign: result['requires_python'] = match.group(1)
+                                vary _tmp_assign := match_py["group"](1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield result
+}
+
+# class OmniCoreEngine
+# Analyze a local source tree under fixed budgets; never execute its contents.
+craft OmniCoreEngine____init__(self, root) {
+    # py-assign: self.root = Path(root).expanduser().resolve()
+    vary _tmp_assign := Path(root)["expanduser"]()["resolve"]()
+    if (min(max_files, max_file_bytes, max_total_bytes, min_occurrences) < 1) {
+        # py-stmt: raise ValueError('all ingestion limits must be positive')
+    }
+    if (not (mode in ["read-only", "co-design", "autonomous", "revision"])) {
+        # py-stmt: raise ValueError('mode must be read-only, co-design, autonomous or revision')
+    }
+    # py-assign: self.limits = (max_files, max_file_bytes, max_total_bytes)
+    change _tmp_assign := [max_files, max_file_bytes, max_total_bytes]
+    # py-assign: self.minimum, self.mode = (min_occurrences, mode)
+    change _tmp_assign := [min_occurrences, mode]
+}
+
+craft OmniCoreEngine___paths(self) {
+    if (not self["root"]["exists"]()) {
+        # py-stmt: raise ValueError(f'input path does not exist: {self.root}')
+    }
+    if self["root"]["is_file"]() {
+        yield [self["root"]]
+    }
+    make found := []
+    make discovery_limit := (self["limits"][0] + 1)
+    each _item in os["walk"](self["root"], true, false) {
+        make parent := Path(base)
+        # py-assign: dirs[:] = sorted((name for name in dirs if name not in IGNORED and (not (parent / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in dirs if name not in IGNORED and (not (parent / name).is_symlink()))")
+        each name in sorted(names) {
+            make candidate := (parent / name)
+            if (candidate["is_symlink"]() or (not candidate["is_file"]())) {
+                continue
+            }
+            if ((not (candidate["suffix"] in EXT)) and (_artifact(candidate) == nothing)) {
+                continue
+            }
+            make _ := found["append"](candidate)
+            if (len(found) >= discovery_limit) {
+                yield found
+            }
+        }
+    }
+    yield found
+}
+
+craft OmniCoreEngine__run(self) {
+    make paths := self["_paths"]()
+    # py-assign: max_files, max_file_bytes, max_total_bytes = self.limits
+    vary _tmp_assign := self["limits"]
+    make max_files := _tmp_assign[0]
+    make max_file_bytes := _tmp_assign[1]
+    make max_total_bytes := _tmp_assign[2]
+    # py-assign: files, artifacts, rows = ([], [], [])
+    change _tmp_assign := [[], [], []]
+    make files := _tmp_assign[0]
+    make artifacts := _tmp_assign[1]
+    make rows := _tmp_assign[2]
+    # py-assign: skipped, languages = (Counter(), Counter())
+    change _tmp_assign := [Counter(), Counter()]
+    make skipped := _tmp_assign[0]
+    make languages := _tmp_assign[1]
+    # py-assign: warnings, total = ([], 0)
+    change _tmp_assign := [[], 0]
+    make warnings := _tmp_assign[0]
+    vary total := _tmp_assign[1]
+    vary candidates := 0
+    each path in paths {
+        make relative := pick(self["root"]["is_dir"](), path["relative_to"](self["root"])["as_posix"](), path["name"])
+        make kind := _artifact(path)
+        make language := EXT["get"](path["suffix"])
+        if ((language == nothing) and (kind == nothing)) {
+            # py-aug: skipped['unsupported-file'] += 1
+            continue
+        }
+        change candidates := (candidates + 1)
+        if (candidates > max_files) {
+            # py-aug: skipped['file-count-limit'] += 1
+            continue
+        }
+        make remaining := (max_total_bytes - total)
+        if (remaining <= 0) {
+            # py-aug: skipped['total-byte-limit'] += 1
+            continue
+        }
+        # py-try
+        make raw := _read(path, min(max_file_bytes, remaining))
+        # py-except OverflowError
+        # py-aug: skipped['file-size-limit'] += 1
+        continue
+        # py-except OSError
+        # py-aug: skipped['unreadable-or-nonregular'] += 1
+        continue
+        if ("b'\\x00'" in raw) {
+            # py-aug: skipped['binary-file'] += 1
+            continue
+        }
+        # py-try
+        make source := raw["decode"]("utf-8-sig")
+        # py-except UnicodeDecodeError
+        # py-aug: skipped['non-utf8-file'] += 1
+        continue
+        change total := (total + len(raw))
+        make digest := _sha(raw)
+        if kind {
+            # py-assign: artifact_kind, adapter = kind
+            change _tmp_assign := kind
+            make artifact_kind := _tmp_assign[0]
+            make adapter := _tmp_assign[1]
+            make metadata := _artifact_metadata(artifact_kind, adapter, source)
+            make _ := artifacts["append"](IngestionArtifact(relative, artifact_kind, digest, len(raw), metadata))
+            if (artifact_kind == "runtime-trace") {
+                make observations := sum(metadata["get"]("observed_types", {})["values"]())
+                if observations {
+                    make _ := rows["append"]([relative, "runtime-trace", Counter({"runtime_type_observations": observations})])
+                }
+            }
+            continue
+        }
+        # py-assign: parser_name, opaque = ('structural-lexer', [])
+        change _tmp_assign := ["structural-lexer", []]
+        vary parser_name := _tmp_assign[0]
+        vary opaque := _tmp_assign[1]
+        # py-try
+        if (language == "python") {
+            # py-assign: nodes, parser_name = (_python_ast(source), 'python-ast')
+            change _tmp_assign := [_python_ast(source), "python-ast"]
+            make nodes := _tmp_assign[0]
+            change parser_name := _tmp_assign[1]
+        } else {
+            make nodes := _tree_sitter(source, language)
+            if (nodes != nothing) {
+                change parser_name := "tree-sitter"
+            } else {
+                # py-assign: nodes, opaque = _structural(source)
+                change _tmp_assign := _structural(source)
+                make nodes := _tmp_assign[0]
+                change opaque := _tmp_assign[1]
+            }
+        }
+        # py-except (SyntaxError, ValueError, RecursionError)
+        # py-assign: nodes, opaque = _structural(source)
+        change _tmp_assign := _structural(source)
+        make nodes := _tmp_assign[0]
+        change opaque := _tmp_assign[1]
+        make _ := opaque["append"]({"line": (getattr(error, "lineno", 1) or 1), "reason": "parser recovery: " ++ text(type(error)["__name__"]) ++ ": " ++ text(str(error)[slice_range(0, 160)])})
+        change parser_name := "python-ast-with-opaque-recovery"
+        make flat := tuple(_walk(nodes))
+        make counts := Counter("(node.kind for node in flat)")
+        make symbols := tuple(sorted("{node.name for node in flat if node.name and node.kind in {'FunctionDecl', 'TypeDecl', 'BindingDecl'}}")[slice_range(0, 200)])
+        change opaque := (opaque + "[dict(node.attributes, line=node.start_line) for node in flat if node.kind == 'OpaqueNode']")
+        make feature_counts := _features(source, flat)
+        make _ := rows["append"]([relative, language, feature_counts])
+        # py-aug: languages[language] += 1
+        make local_evidence := tuple("(Evidence(key, value, (relative,), (language,), 0.65, ('static lexical/structural signal',)) for key, value in sorted(feature_counts.items()))")
+        make _ := files["append"](FileAnalysis(relative, language, digest, len(raw), len(source["splitlines"]()), parser_name, dict(sorted(counts["items"]())), symbols, tuple(opaque[slice_range(0, 100)]), local_evidence, any("(part.lower() in TEST_DIRS for part in path.parts)"), tuple(nodes)))
+    }
+    make evidence := _evidence(rows)
+    make proposals := _proposals(evidence, self["minimum"])
+    if ((not files) and (not artifacts)) {
+        make _ := warnings["append"]("No supported source, grammar, build-manifest or runtime-trace artifacts were found.")
+    }
+    if any("(item.parser == 'structural-lexer' for item in files)") {
+        make _ := warnings["append"]("Non-Python structural parsing is heuristic, not a complete parser or type checker.")
+    }
+    if (artifacts and (not any("(item.kind == 'runtime-trace' for item in artifacts)"))) {
+        make _ := warnings["append"]("No runtime trace found; dynamic types and execution invariants remain unobserved.")
+    }
+    make protected := tuple("(path.relative_to(self.root).as_posix() if self.root.is_dir() else path.name for path in paths)")
+    yield AbsorptionReport(str(self["root"]), self["mode"], len(paths), len(files), total, dict(sorted(languages["items"]())), tuple(artifacts), tuple(files), evidence, proposals, dict(sorted(skipped["items"]())), tuple(dict["fromkeys"](warnings)), protected)
+}
+
+craft _atomic_write(path, text) {
+    change path := path["expanduser"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-assign: fd, tmp = tempfile.mkstemp(prefix=f'.{path.name}.', suffix='.tmp', dir=str(path.parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(path["name"]) ++ ".", ".tmp", str(path["parent"]))
+    make fd := _tmp_assign[0]
+    make tmp := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(fd, 'w', encoding='utf-8', newline='\n')
+    make _ := handle["write"](text)
+    make _ := handle["flush"]()
+    make _ := os["fsync"](handle["fileno"]())
+    make _ := os["replace"](tmp, path)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](tmp)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+craft _guard_output(path, report) {
+    # py-assign: dest, root = (path.expanduser().resolve(), Path(report.root).resolve())
+    vary _tmp_assign := [path["expanduser"]()["resolve"](), Path(report["root"])["resolve"]()]
+    make dest := _tmp_assign[0]
+    make root := _tmp_assign[1]
+    make protected := "{str((root / name).resolve()) for name in report.protected_paths}"
+    make _ := protected["update"]("(str((root / item.path).resolve()) for item in report.files + report.artifacts)")
+    if ((dest == root) or (str(dest) in protected)) {
+        # py-stmt: raise ValueError('output path would overwrite the scanned input, source or artifact')
+    }
+}
+
+craft _persist_memory(path, report) {
+    vary data := {"schema": MEMORY_SCHEMA, "sources": {}, "features": {}, "decisions": []}
+    if path["exists"]() {
+        change data := json["loads"](path["read_text"]("utf-8"))
+        if ((not isinstance(data, dict)) or (data["get"]("schema") != MEMORY_SCHEMA)) {
+            # py-stmt: raise ValueError(f'evolution memory must use schema {MEMORY_SCHEMA}')
+        }
+    }
+    each item in report["files"] {
+        # py-assign: data.setdefault('sources', {})[item.path] = {'sha256': item.sha256, 'language': item.language, 'bytes': item.bytes}
+        vary _tmp_assign := {"sha256": item["sha256"], "language": item["language"], "bytes": item["bytes"]}
+    }
+    each item in report["evidence"] {
+        make prior := data["setdefault"]("features", {})["setdefault"](item["feature"], {"count": 0, "files": [], "languages": [], "confidence": 0.0})
+        # py-assign: prior['count'] = max(int(prior.get('count', 0)), item.count)
+        vary _tmp_assign := max(int(prior["get"]("count", 0)), item["count"])
+        # py-assign: prior['files'] = sorted(set(prior.get('files', [])) | set(item.files))
+        change _tmp_assign := sorted(bin_op("BitOr", set(prior["get"]("files", [])), set(item["files"])))
+        # py-assign: prior['languages'] = sorted(set(prior.get('languages', [])) | set(item.languages))
+        change _tmp_assign := sorted(bin_op("BitOr", set(prior["get"]("languages", [])), set(item["languages"])))
+        # py-assign: prior['confidence'] = max(float(prior.get('confidence', 0)), item.confidence)
+        change _tmp_assign := max(float(prior["get"]("confidence", 0)), item["confidence"])
+    }
+    make known := "{item.get('proposal_id') for item in data.setdefault('decisions', []) if isinstance(item, dict)}"
+    each item in report["proposals"] {
+        if (not (item["proposal_id"] in known)) {
+            make _ := data["decisions"]["append"]({"proposal_id": item["proposal_id"], "feature": item["feature"], "status": item["status"]})
+        }
+    }
+    # py-assign: data['knowledge_graph'] = report.to_dict()['knowledge_graph']
+    vary _tmp_assign := report["to_dict"]()["knowledge_graph"]
+    # py-assign: data['last_report'] = {'root': report.root, 'files_analyzed': report.files_analyzed, 'proposal_ids': [item.proposal_id for item in report.proposals]}
+    change _tmp_assign := {"root": report["root"], "files_analyzed": report["files_analyzed"], "proposal_ids": "[item.proposal_id for item in report.proposals]"}
+    make _ := _atomic_write(path, (json["dumps"](data, false, 2, true) + "\n"))
+}
+
+craft format_report(report) {
+    make lines := ["OmniCore Language Evolution Engine — absorption report", "Root: " ++ text(report["root"]), "Mode: " ++ text(report["mode"]), "Source files: " ++ text(report["files_analyzed"]) ++ "/" ++ text(report["files_discovered"]) ++ "; " ++ text(report["bytes_analyzed"]) ++ " bytes", ("Languages: " + (", "["join"]("(f'{key}={value}' for key, value in report.languages.items())") or "none")), "Artifacts: " ++ text(len(report["artifacts"])) ++ " (grammars, manifests, traces)", "Semantic evidence: " ++ text(len(report["evidence"]))]
+    make _ := lines["extend"]("(f'  - {item.feature}: {item.count} signal(s), {len(item.files)} file(s), confidence={item.confidence:.2f} [heuristic]' for item in report.evidence)")
+    make _ := lines["append"]("Evolution proposals: " ++ text(len(report["proposals"])) ++ " (proposal-only)")
+    make _ := lines["extend"]("(f'  - {item.proposal_id} {item.feature}: {item.status}; utility={item.utility_score:.2f}; cost={item.complexity_cost:.2f}' for item in report.proposals)")
+    make _ := lines["extend"]("(f'Warning: {item}' for item in report.warnings)")
+    if report["skipped"] {
+        make _ := lines["append"](("Skipped: " + ", "["join"]("(f'{key}={value}' for key, value in report.skipped.items())")))
+    }
+    make _ := lines["append"]("Safety: no foreign execution, no network, no source or language-core changes.")
+    yield "\n"["join"](lines)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper absorb", "Ingest external language sources and propose Reaper language extensions.")
+    make _ := parser["add_argument"]("path", Path, "source file or repository directory")
+    make _ := parser["add_argument"]("--mode", ["read-only", "co-design", "autonomous", "revision"], "read-only")
+    make _ := parser["add_argument"]("--min-occurrences", int, 2)
+    make _ := parser["add_argument"]("--max-files", int, DEFAULT_FILES)
+    make _ := parser["add_argument"]("--max-file-bytes", int, DEFAULT_FILE_BYTES)
+    make _ := parser["add_argument"]("--max-total-bytes", int, DEFAULT_TOTAL_BYTES)
+    make _ := parser["add_argument"]("--json", "store_true")
+    make _ := parser["add_argument"]("--include-uast", "store_true", "include normalized AST nodes in JSON output")
+    make _ := parser["add_argument"]("--output", Path)
+    make _ := parser["add_argument"]("--proposal-dir", Path)
+    make _ := parser["add_argument"]("--memory", Path)
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    if (args["include_uast"] and (not args["json"])) {
+        make _ := parser["error"]("--include-uast requires --json")
+    }
+    # py-try
+    make report := OmniCoreEngine(args["path"], args["max_files"], args["max_file_bytes"], args["max_total_bytes"], args["min_occurrences"], args["mode"])["run"]()
+    make payload := (report["to_json"](args["include_uast"]) + "\n")
+    if args["output"] {
+        make _ := _guard_output(args["output"], report)
+        make _ := _atomic_write(args["output"], payload)
+    }
+    if args["proposal_dir"] {
+        make _ := args["proposal_dir"]["mkdir"](true, true)
+        each item in report["proposals"] {
+            make path := (args["proposal_dir"] / text(item["proposal_id"]) ++ ".json")
+            make _ := _guard_output(path, report)
+            make _ := _atomic_write(path, (json["dumps"](item["to_dict"](), false, 2, true) + "\n"))
+        }
+    }
+    if args["memory"] {
+        make _ := _guard_output(args["memory"], report)
+        make _ := _persist_memory(args["memory"], report)
+    }
+    make _ := pick(args["json"], print(payload, ""), print(format_report(report)))
+    yield 0
+    # py-except (OSError, ValueError, OverflowError, json.JSONDecodeError)
+    emit "reaper absorb: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

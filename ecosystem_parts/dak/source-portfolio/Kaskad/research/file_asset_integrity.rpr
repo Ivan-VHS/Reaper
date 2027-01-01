@@ -1,0 +1,86 @@
+# Kaskad research asset integrity v1.
+# File identity is administrative provenance evidence, not mathematical proof.
+
+export make KASKAD_ASSET_SCHEMA := "kaskad.research-asset-integrity.v1"
+export make KASKAD_ASSET_CLASSES := ["source_document", "dataset", "figure", "citation_export", "computation_fixture"]
+
+export craft kaskad_asset_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft kaskad_asset_path_valid(path) {
+    when not kaskad_asset_text_valid(path, 2048) { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") or
+         contains(path, ":") or contains(path, "\\") or
+         contains(path, "//") or contains(path, "..") {
+        yield false
+    }
+    each segment in split(path, "/") {
+        when segment == "" or segment == "." or segment == ".." {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft kaskad_asset_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in lower(digest) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Record:
+# [schema, asset_id, source_id, source_revision, relative_path, file_bytes,
+#  sha256, asset_class, integrity_relation, recorded_at_ms, proof_status]
+export craft kaskad_asset_record_valid(record) {
+    when kind(record) != "list" or size(record) != 11 { yield false }
+    when record[0] != KASKAD_ASSET_SCHEMA or
+         not kaskad_asset_text_valid(record[1], 128) or
+         not kaskad_asset_text_valid(record[2], 128) or
+         not kaskad_asset_text_valid(record[3], 128) or
+         not kaskad_asset_path_valid(record[4]) or
+         kind(record[5]) != "number" or record[5] % 1 != 0 or
+         record[5] < 0 or record[5] > 1099511627776 or
+         not kaskad_asset_digest_valid(record[6]) or
+         not contains(KASKAD_ASSET_CLASSES, record[7]) or
+         not contains(["not_compared", "matches_reference", "mismatch"], record[8]) or
+         kind(record[9]) != "number" or record[9] % 1 != 0 or
+         record[9] < 0 or record[10] != "not-a-proof" {
+        yield false
+    }
+    yield true
+}
+
+export craft kaskad_asset_identity_relation(left, right) {
+    when not kaskad_asset_record_valid(left) or not kaskad_asset_record_valid(right) {
+        yield "invalid-record"
+    }
+    when left[5] == right[5] and left[6] == right[6] {
+        yield "byte-identical-content-only"
+    }
+    yield "different-content-or-size"
+}
+
+export craft kaskad_asset_revision_relation(left, right) {
+    when not kaskad_asset_record_valid(left) or not kaskad_asset_record_valid(right) {
+        yield "invalid-record"
+    }
+    when left[2] != right[2] { yield "different-source-identity" }
+    when left[3] == right[3] and left[6] == right[6] and left[5] == right[5] {
+        yield "same-source-revision-and-content"
+    }
+    when left[3] == right[3] { yield "same-source-revision-different-bytes-review-required" }
+    yield "different-source-revision"
+}
+
+# File inventory is append-only evidence. It never edits, deduplicates,
+# deletes or promotes scientific source material.
+export craft kaskad_asset_mutation_allowed(action) {
+    yield false
+}
+
+export craft kaskad_claim_promotion_allowed(record) {
+    yield false
+}

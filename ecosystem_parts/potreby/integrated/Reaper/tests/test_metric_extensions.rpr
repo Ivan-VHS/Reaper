@@ -1,0 +1,55 @@
+# Converted from Python: integrated/Reaper/tests/test_metric_extensions.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper import metric_space as metric
+# class ExtendedMetricTests(unittest.TestCase)
+craft ExtendedMetricTests__test_norm_families_and_normalization(self) {
+    make _ := self["assertEqual"](metric["vector_norm"]([3, (-4)], "l1"), 7.0)
+    make _ := self["assertEqual"](metric["vector_norm"]([3, (-4)], "l2"), 5.0)
+    make _ := self["assertEqual"](metric["vector_norm"]([3, (-4)], "linf"), 4.0)
+    make _ := self["assertEqual"](metric["normalize"]([3, 4]), [0.6, 0.8])
+}
+
+craft ExtendedMetricTests__test_distance_families(self) {
+    make _ := self["assertEqual"](metric["manhattan_distance"]([3, 4], [0, 0]), 7.0)
+    make _ := self["assertEqual"](metric["chebyshev_distance"]([3, 4], [0, 0]), 4.0)
+    make _ := self["assertEqual"](metric["squared_euclidean_distance"]([3, 4], [0, 0]), 25.0)
+}
+
+craft ExtendedMetricTests__test_angle_similarity_projection_and_centroid(self) {
+    make _ := self["assertAlmostEqual"](metric["cosine_similarity"]([1, 0], [1, 1]), (1 / math["sqrt"](2)))
+    make _ := self["assertAlmostEqual"](metric["angle_between"]([1, 0], [0, 1]), (math["pi"] / 2))
+    make _ := self["assertEqual"](metric["project"]([3, 4], [1, 0]), [3.0, 0.0])
+    make _ := self["assertEqual"](metric["centroid"]([[0, 2], [2, 4], [4, 6]]), [2.0, 4.0])
+}
+
+craft ExtendedMetricTests__test_undefined_and_invalid_metric_cases(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'zero vector')
+    make _ := metric["normalize"]([0, 0])
+    # py-with: self.assertRaisesRegex(ValueError, 'zero vector')
+    make _ := metric["cosine_similarity"]([1, 2], [0, 0])
+    # py-with: self.assertRaisesRegex(ValueError, 'zero vector')
+    make _ := metric["project"]([1, 2], [0, 0])
+    # py-with: self.assertRaisesRegex(ValueError, 'norm kind')
+    make _ := metric["vector_norm"]([1, 2], "l3")
+    # py-with: self.assertRaisesRegex(ValueError, 'same dimension')
+    make _ := metric["manhattan_distance"]([1], [1, 2])
+}
+
+craft ExtendedMetricTests__test_language_exposes_extended_metrics(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"]("\n        emit vector_norm([3, 4], \"l1\")\n        emit vector_normalize([3, 4])\n        emit manhattan_distance([3, 4], [0, 0])\n        emit chebyshev_distance([3, 4], [0, 0])\n        emit squared_euclidean_distance([3, 4], [0, 0])\n        emit cosine_similarity([1, 0], [0, 1])\n        emit angle_between([1, 0], [0, 1])\n        emit vector_projection([3, 4], [1, 0])\n        emit vector_centroid([[0, 2], [2, 4]])\n        ")
+    make _ := self["assertEqual"](output[slice_range(0, 1)], ["7.0"])
+    make _ := self["assertEqual"](output[1], "[0.6, 0.8]")
+    make _ := self["assertEqual"](output[slice_range(2, 5)], ["7.0", "4.0", "25.0"])
+    make _ := self["assertEqual"](output[5], "0.0")
+    make _ := self["assertEqual"](output[slice_range(7, nothing)], ["[3.0, 0.0]", "[1.0, 3.0]"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

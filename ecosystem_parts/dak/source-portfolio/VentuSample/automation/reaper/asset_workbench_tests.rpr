@@ -1,0 +1,42 @@
+import "asset_workbench.rpr" as assets
+
+make digest := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+make source := [
+    assets.VENTU_ASSET_SCHEMA, "asset-001", "pack-001", "samples/kick.wav",
+    1048576, digest, "render-revision-a", 48000, 2, 240000, "s24le", "offline_file"
+]
+make same_bytes := [
+    assets.VENTU_ASSET_SCHEMA, "asset-002", "pack-002", "archive/kick-copy.wav",
+    1048576, digest, "import-revision-b", 48000, 2, 240000, "s24le", "offline_file"
+]
+make changed_bytes := [
+    assets.VENTU_ASSET_SCHEMA, "asset-003", "pack-001", "samples/snare.wav",
+    1048576, "cb8379ac2098aa165029e3938a51da0bcecfc008fd6795f401178647f96c5b34",
+    "render-revision-a", 48000, 2, 240000, "s24le", "offline_file"
+]
+make unsafe_path := [
+    assets.VENTU_ASSET_SCHEMA, "asset-004", "pack-001", "../outside.wav",
+    512, digest, "revision-a", 48000, 2, 120, "s24le", "offline_file"
+]
+make realtime_io := [
+    assets.VENTU_ASSET_SCHEMA, "asset-005", "pack-001", "samples/unsafe.wav",
+    512, digest, "revision-a", 48000, 2, 120, "s24le", "audio_callback"
+]
+make export_plan := ["ventusample.export-plan.v1", "export-001", "exports/session-a", [source], true, false]
+make unconfirmed_plan := ["ventusample.export-plan.v1", "export-002", "exports/session-a", [source], false, false]
+make overwrite_plan := ["ventusample.export-plan.v1", "export-003", "exports/session-a", [source], true, true]
+
+assert(assets.ventu_asset_record_valid(source), "bounded offline audio asset accepted")
+assert(assets.ventu_same_content(source, same_bytes), "same length and digest identifies exact duplicate content")
+assert(not assets.ventu_same_content(source, changed_bytes), "different digest is not a duplicate")
+assert(not assets.ventu_asset_record_valid(unsafe_path), "path traversal rejected")
+assert(not assets.ventu_asset_record_valid(realtime_io), "audio callback is not a file work context")
+assert(assets.ventu_export_plan_valid(export_plan), "confirmed no-overwrite export plan accepted")
+assert(not assets.ventu_export_plan_valid(unconfirmed_plan), "export requires explicit user confirmation")
+assert(not assets.ventu_export_plan_valid(overwrite_plan), "overwrite is denied in v1")
+assert(assets.ventu_export_admission(export_plan, "exports/session-a", "offline_worker") == "admit-confirmed-no-overwrite-export", "scoped offline export admitted")
+assert(assets.ventu_export_admission(export_plan, "exports/other", "offline_worker") == "deny-destination-scope", "destination scope enforced")
+assert(assets.ventu_export_admission(export_plan, "exports/session-a", "audio_callback") == "deny-not-offline-worker", "audio callbacks cannot perform exports")
+assert(assets.ventu_io_admission("hash", "audio_callback") == "deny-blocking-file-io-in-audio-callback", "no blocking file operations in audio callbacks")
+
+emit "VENTUSAMPLE_ASSET_WORKBENCH:PASS"

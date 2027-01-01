@@ -1,0 +1,79 @@
+# Frame planning, temporal anchors, exposure-sheet contracts and interpolation windows.
+
+import "ai_policy.rpr" as policy
+
+export make DIND_AI_FRAME_PLAN_SCHEMA := "dind.ai.frame-plan.v1"
+export make DIND_AI_FRAME_RECORD_SCHEMA := "dind.ai.frame-record.v1"
+export make DIND_AI_MAX_FRAME_BATCH := 2048
+
+export craft validate_frame_plan(plan) {
+    when kind(plan) != "list" or size(plan) != 12 { yield [false, "DIND-AI-FRAME-0001: frame plan must contain 12 fields"] }
+    when plan[0] != DIND_AI_FRAME_PLAN_SCHEMA { yield [false, "DIND-AI-FRAME-0002: frame plan schema is unsupported"] }
+    when kind(plan[1]) != "text" or size(trim(plan[1])) == 0 or kind(plan[2]) != "text" or size(trim(plan[2])) == 0 { yield [false, "DIND-AI-FRAME-0003: sequence and shot identifiers are required"] }
+    when not policy["valid_integer"](plan[3], 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](plan[4], 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](plan[5], 1, policy["DIND_AI_MAX_FRAMES"]) { yield [false, "DIND-AI-FRAME-0004: frame range or fps is invalid"] }
+    when plan[5] < plan[4] or plan[5] - plan[4] + 1 > DIND_AI_MAX_FRAME_BATCH { yield [false, "DIND-AI-FRAME-0005: frame window is reversed or exceeds 2048 frames"] }
+    when not policy["valid_integer"](plan[6], 1, 240) or not policy["valid_integer"](plan[7], -1, 2147483646) { yield [false, "DIND-AI-FRAME-0006: key interval or seed is invalid"] }
+    when not policy["valid_integer"](plan[8], 16, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](plan[9], 16, policy["DIND_AI_MAX_SIDE"]) { yield [false, "DIND-AI-FRAME-0007: frame dimensions are invalid"] }
+    when kind(plan[10]) != "list" or size(plan[10]) > policy["DIND_AI_MAX_REFERENCES"] or size(unique(plan[10])) != size(plan[10]) { yield [false, "DIND-AI-FRAME-0008: frame reference list is invalid"] }
+    when kind(plan[11]) != "text" or size(plan[11]) > 128 { yield [false, "DIND-AI-FRAME-0009: continuity key is invalid"] }
+    yield [true, "DIND-AI-FRAME-PLAN-OK"]
+}
+
+export craft build_frame_plan(sequence_id, shot_id, fps, frame_start, frame_end, key_interval, seed, width, height, reference_ids, continuity_key) {
+    make plan := [DIND_AI_FRAME_PLAN_SCHEMA, sequence_id, shot_id, fps, frame_start, frame_end, key_interval, seed, width, height, reference_ids, continuity_key]
+    make check := validate_frame_plan(plan)
+    when not check[0] { yield ["ERR", check[1]] }
+    yield ["OK", plan]
+}
+
+export craft frame_records(plan) {
+    make check := validate_frame_plan(plan)
+    when not check[0] { yield ["ERR", check[1]] }
+    vary records := []
+    vary frame := plan[4]
+    loop while frame <= plan[5] {
+        make offset := frame - plan[4]
+        make key_frame := offset % plan[6] == 0
+        make anchor := plan[4] + offset - (offset % plan[6])
+        vary frame_seed := plan[7]
+        when frame_seed >= 0 { change frame_seed := (frame_seed + offset) % 2147483647 }
+        change records := push(records, [DIND_AI_FRAME_RECORD_SCHEMA, frame, frame_seed, key_frame, anchor, plan[3], plan[8], plan[9], plan[10], plan[11]])
+        change frame := frame + 1
+    }
+    yield ["OK", records]
+}
+
+export craft validate_frame_records(records, expected_start, expected_end, fps) {
+    when kind(records) != "list" or size(records) == 0 or size(records) > DIND_AI_MAX_FRAME_BATCH { yield [false, "DIND-AI-FRAME-0010: frame record list is outside the batch bound"] }
+    when size(records) != expected_end - expected_start + 1 { yield [false, "DIND-AI-FRAME-0011: generated frame count does not match the requested window"] }
+    vary expected_frame := expected_start
+    each record in records {
+        when kind(record) != "list" or size(record) != 10 or record[0] != DIND_AI_FRAME_RECORD_SCHEMA { yield [false, "DIND-AI-FRAME-0012: frame record schema is invalid"] }
+        when record[1] != expected_frame or record[5] != fps { yield [false, "DIND-AI-FRAME-0013: frame numbers must be contiguous and share one timebase"] }
+        change expected_frame := expected_frame + 1
+    }
+    yield [true, "DIND-AI-FRAME-RECORDS-OK"]
+}
+
+export craft build_interpolation_window(sequence_id, shot_id, start_frame, end_frame, fps, width, height, reference_ids, continuity_key) {
+    when not policy["valid_integer"](start_frame, 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](end_frame, 1, policy["DIND_AI_MAX_FRAMES"]) or end_frame <= start_frame {
+        yield ["ERR", "DIND-AI-FRAME-0020", "Interpolation window must include two ordered anchor frames."]
+    }
+    yield ["OK", ["frame_interpolation", sequence_id, shot_id, start_frame, end_frame, fps, width, height, reference_ids, continuity_key, "preserve_endpoints", "verify_temporal_order"]]
+}
+
+export craft exposure_sheet(sequence_id, shot_id, fps, frame_start, exposure_lengths) {
+    when kind(exposure_lengths) != "list" or size(exposure_lengths) == 0 or size(exposure_lengths) > 2048 { yield ["ERR", "DIND-AI-FRAME-0030", "Exposure sheet must contain 1..2048 exposures."] }
+    when not policy["valid_integer"](fps, 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](frame_start, 0, policy["DIND_AI_MAX_FRAMES"]) { yield ["ERR", "DIND-AI-FRAME-0031", "Exposure sheet timebase is invalid."] }
+    vary rows := []
+    vary frame := frame_start
+    vary index := 0
+    each exposure in exposure_lengths {
+        when not policy["valid_integer"](exposure, 1, 240) { yield ["ERR", "DIND-AI-FRAME-0032", "Exposure length must be 1..240 frames."] }
+        change rows := push(rows, [sequence_id, shot_id, index, frame, exposure, fps])
+        change frame := frame + exposure
+        change index := index + 1
+        when frame > policy["DIND_AI_MAX_FRAMES"] { yield ["ERR", "DIND-AI-FRAME-0033", "Exposure sheet exceeds the frame planning bound."] }
+    }
+    yield ["OK", ["dind.ai.exposure-sheet.v1", rows, frame - frame_start]]
+}

@@ -1,0 +1,168 @@
+# Converted from TypeScript: adapters/typescript/src/index.ts
+# Target language: Reaper (.rpr)
+
+# ts: export type RasSource = "windows-whea" | "linux-edac";
+# ts: export type RasSeverity = "unknown" | "corrected" | "uncorrected";
+# ts: export type ClockDomain = "unix-realtime" | "process-monotonic";
+
+# ts: export interface RasEvent {
+  # ts: recordId: number;
+  # ts: timestampNs: number;
+  # ts: clockDomain: ClockDomain;
+  # ts: source: RasSource;
+  # ts: eventId: number;
+  # ts: level: number;
+  # ts: severity: RasSeverity;
+  # ts: countDelta: number;
+  # ts: controllerId: number;
+  # ts: flags: number;
+  # ts: attribution: "system-wide";
+}
+
+# ts: export interface RasProviderReport {
+  # ts: schema: "pytyliki.ras-provider-report.v1";
+  # ts: provider: string;
+  # ts: status: "ok" | "unsupported";
+  # ts: read_only: true;
+  # ts: hardware_writes?: false;
+  # ts: worker_attribution?: "none" | "not_inferred";
+  # ts: events: RasEvent[];
+  # ts: droppedRecords?: number;
+  # ts: mayHaveMore?: boolean;
+}
+
+# ts: export interface RasSummary {
+  # ts: events: number;
+  # ts: correctedDelta: number;
+  # ts: uncorrectedDelta: number;
+  # ts: unknownSeverity: number;
+  # ts: baselineRecords: number;
+  # ts: droppedRecords: number;
+}
+
+# ts: export type ValidationResult =
+  # ts: | { ok: true; report: RasProviderReport; summary: RasSummary }
+  # ts: | { ok: false; error: string };
+
+make MAX_SAFE := Number.MAX_SAFE_INTEGER
+make BASELINE_FLAG := 1 << 2
+
+craft addSafe(left, right) {
+  make sum := left + right
+  yield Number.isSafeInteger(sum) ? sum : nothing
+}
+
+craft integerInRange(value, maximum) {
+  yield typeof value === "number" &&
+    # ts: Number.isSafeInteger(value) && value >= 0 && value <= maximum;
+}
+
+craft validateRasProviderReport(input) {
+  # ts: if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    yield { ok: false, error: "report must be an object" }
+  }
+  make report := input as Record<string, unknown>
+  # ts: if (report.schema !== "pytyliki.ras-provider-report.v1" ||
+      # ts: typeof report.provider !== "string" ||
+      # ts: report.provider.length === 0 || report.provider.length > 160 ||
+      # ts: (report.status !== "ok" && report.status !== "unsupported") ||
+      # ts: report.read_only !== true ||
+      # ts: (report.hardware_writes !== undefined && report.hardware_writes !== false) ||
+      # ts: (report.worker_attribution !== undefined &&
+        # ts: report.worker_attribution !== "none" &&
+        # ts: report.worker_attribution !== "not_inferred") ||
+      # ts: (report.mayHaveMore !== undefined && typeof report.mayHaveMore !== "boolean") ||
+      # ts: !Array.isArray(report.events) ||
+      # ts: report.events.length > 32) {
+    yield { ok: false, error: "report header or schema is invalid" }
+  }
+  # ts: if (report.status === "unsupported" && report.events.length !== 0) {
+    yield { ok: false, error: "unsupported provider cannot report events" }
+  }
+  make events := []
+  vary correctedDelta := 0
+  vary uncorrectedDelta := 0
+  vary unknownSeverity := 0
+  vary baselineRecords := 0
+  make seen := new Set<string>()
+
+  # ts: for (const candidate of report.events) {
+    # ts: if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+      yield { ok: false, error: "event must be an object" }
+    }
+    make event := candidate as Record<string, unknown>
+    make valid := 
+      # ts: integerInRange(event.recordId, MAX_SAFE) && event.recordId > 0 &&
+      # ts: integerInRange(event.timestampNs) &&
+      # ts: (event.clockDomain === "unix-realtime" || event.clockDomain === "process-monotonic") &&
+      # ts: (event.source === "windows-whea" || event.source === "linux-edac") &&
+      # ts: integerInRange(event.eventId, 0xffffffff) && event.eventId > 0 &&
+      # ts: integerInRange(event.level, 0xffffffff) &&
+      # ts: (event.severity === "unknown" || event.severity === "corrected" || event.severity === "uncorrected") &&
+      # ts: integerInRange(event.countDelta) && event.countDelta > 0 &&
+      # ts: integerInRange(event.controllerId, 0xffffffff) &&
+      # ts: integerInRange(event.flags, 0xffffffff) &&
+      # ts: event.attribution === "system-wide";
+    # ts: if (!valid) return { ok: false, error: "event fields or attribution are invalid" };
+    # ts: if (event.source === "linux-edac" &&
+        # ts: (event.clockDomain !== "process-monotonic" ||
+         # ts: (event.severity !== "corrected" && event.severity !== "uncorrected"))) {
+      yield { ok: false, error: "Linux EDAC event has an invalid clock or severity" }
+    }
+    # ts: if (event.source === "windows-whea" && event.clockDomain !== "unix-realtime") {
+      yield { ok: false, error: "WHEA event has an invalid clock domain" }
+    }
+    make recordId := event.recordId as number
+    make source := event.source as RasSource
+    make controllerId := event.controllerId as number
+    make recordKey := `${source}:${controllerId}:${recordId}`
+    # ts: if (seen.has(recordKey)) return { ok: false, error: "duplicate provider record" };
+    # ts: seen.add(recordKey);
+
+    make normalized := {
+      # ts: recordId: event.recordId as number,
+      # ts: timestampNs: event.timestampNs as number,
+      # ts: clockDomain: event.clockDomain as ClockDomain,
+      # ts: source: event.source as RasSource,
+      # ts: eventId: event.eventId as number,
+      # ts: level: event.level as number,
+      # ts: severity: event.severity as RasSeverity,
+      # ts: countDelta: event.countDelta as number,
+      # ts: controllerId: event.controllerId as number,
+      # ts: flags: event.flags as number,
+      # ts: attribution: "system-wide"
+    # ts: };
+    # ts: events.push(normalized);
+    # ts: if ((normalized.flags & BASELINE_FLAG) !== 0) {
+      # ts: baselineRecords += 1;
+    # ts: } else if (normalized.severity === "corrected") {
+      make sum := addSafe(correctedDelta, normalized.countDelta)
+      # ts: if (sum === null) return { ok: false, error: "corrected counter total exceeds JavaScript safe integer range" };
+      # ts: correctedDelta = sum;
+    # ts: } else if (normalized.severity === "uncorrected") {
+      make sum := addSafe(uncorrectedDelta, normalized.countDelta)
+      # ts: if (sum === null) return { ok: false, error: "uncorrected counter total exceeds JavaScript safe integer range" };
+      # ts: uncorrectedDelta = sum;
+    # ts: } else {
+      # ts: unknownSeverity += 1;
+    }
+  }
+
+  # ts: if (report.droppedRecords !== undefined &&
+      # ts: !integerInRange(report.droppedRecords, 0xffffffff)) {
+    yield { ok: false, error: "droppedRecords is invalid" }
+  }
+  make summary := {
+    # ts: events: events.length,
+    # ts: correctedDelta,
+    # ts: uncorrectedDelta,
+    # ts: unknownSeverity,
+    # ts: baselineRecords,
+    # ts: droppedRecords: (report.droppedRecords as number | undefined) ?? 0
+  # ts: };
+  yield {
+    # ts: ok: true,
+    # ts: report: { ...report, events } as unknown as RasProviderReport,
+    # ts: summary
+  # ts: };
+}

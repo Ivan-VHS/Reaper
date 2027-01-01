@@ -1,0 +1,211 @@
+# DAK kernel anti-malware policy and sensor contracts v1.
+# Reaper coordinates policy decisions; the native kernel hook, trusted sensor,
+# process broker, immutable event store and quarantine provider must be qualified
+# independently. No function here scans memory, intercepts syscalls or kills tasks.
+import "bav_guard.rpr" as bav
+
+export make KERNEL_AV_SCHEMA := "dak.kernel-av.v1"
+
+export craft sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    each char in value {
+        when not ((char >= "0" and char <= "9") or
+                  (char >= "a" and char <= "f")) { yield false }
+    }
+    yield true
+}
+
+# Signed intelligence bundle:
+# [version, digest, signer_id, signature_valid, signer_trusted, revoked,
+#  issued_epoch, expiry_epoch, rollback_floor].
+export craft bundle_valid(bundle, current_version, current_epoch) {
+    when kind(bundle) != "list" or size(bundle) != 9 { yield false }
+    when not integer_valid(bundle[0], 1, 9007199254740991) or
+         not sha256_valid(bundle[1]) or kind(bundle[2]) != "text" or
+         bundle[2] == "" { yield false }
+    when kind(bundle[3]) != "boolean" or kind(bundle[4]) != "boolean" or
+         kind(bundle[5]) != "boolean" { yield false }
+    when not integer_valid(bundle[6], 0, 9007199254740991) or
+         not integer_valid(bundle[7], 1, 9007199254740991) or
+         not integer_valid(bundle[8], 0, 9007199254740991) or
+         not integer_valid(current_epoch, 0, 9007199254740991) { yield false }
+    when bundle[7] <= bundle[6] or current_epoch < bundle[6] or
+         current_epoch >= bundle[7] or bundle[0] < bundle[8] or
+         bundle[0] < current_version { yield false }
+    when not bundle[3] or not bundle[4] or bundle[5] { yield false }
+    yield true
+}
+
+export craft integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Native hook profile:
+# [file_open, execute, mmap_execute, module_load, driver_load,
+#  authenticated_sensor, process_broker, signature_verifier,
+#  immutable_event_log, quarantine_store, fail_closed].
+export craft hook_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 11 { yield false }
+    each capability in profile {
+        when kind(capability) != "boolean" { yield false }
+    }
+    yield true
+}
+
+export craft all_hooks_ready(profile) {
+    when not hook_profile_valid(profile) { yield false }
+    each capability in profile {
+        when not capability { yield false }
+    }
+    yield true
+}
+
+export craft operation_hook_ready(profile, operation) {
+    when not hook_profile_valid(profile) { yield false }
+    when operation == "file_open" { yield profile[0] }
+    when operation == "execute" { yield profile[1] }
+    when operation == "mmap_execute" { yield profile[2] }
+    when operation == "module_load" { yield profile[3] }
+    when operation == "driver_load" { yield profile[4] }
+    yield false
+}
+
+export craft kernel_av_readiness(profile, bundle, current_version, current_epoch) {
+    when not hook_profile_valid(profile) {
+        yield "deny-invalid-kernel-hook-profile"
+    }
+    when not all_hooks_ready(profile) {
+        yield "native-kernel-av-components-not-qualified"
+    }
+    when not bundle_valid(bundle, current_version, current_epoch) {
+        yield "deny-untrusted-or-rolled-back-threat-database"
+    }
+    yield "eligible-for-end-to-end-kernel-av-qualification"
+}
+
+# Sensor event:
+# [event_id, object_id, process_id, operation, object_sha256, sensor_id,
+#  source_authenticated, hook_attested, database_version, verdict, indicator,
+#  coverage_complete, evidence_fresh, event_sequence].
+export craft event_valid(event) {
+    when kind(event) != "list" or size(event) != 14 { yield false }
+    when kind(event[0]) != "text" or event[0] == "" or
+         kind(event[1]) != "text" or event[1] == "" or
+         kind(event[5]) != "text" or event[5] == "" { yield false }
+    when not integer_valid(event[2], 1, 9007199254740991) or
+         not sha256_valid(event[4]) { yield false }
+    when event[3] != "file_open" and event[3] != "execute" and
+         event[3] != "mmap_execute" and event[3] != "module_load" and
+         event[3] != "driver_load" { yield false }
+    when kind(event[6]) != "boolean" or kind(event[7]) != "boolean" or
+         not integer_valid(event[8], 1, 9007199254740991) { yield false }
+    when event[9] != "no-finding" and event[9] != "suspicious" and
+         event[9] != "malicious" and event[9] != "indeterminate" { yield false }
+    when kind(event[10]) != "text" or
+         kind(event[11]) != "boolean" or kind(event[12]) != "boolean" or
+         not integer_valid(event[13], 1, 9007199254740991) { yield false }
+    when event[9] == "malicious" and event[10] == "" { yield false }
+    yield true
+}
+
+export craft event_admission(event, profile, bundle, current_version, last_sequence, current_epoch) {
+    when not event_valid(event) { yield "deny-invalid-event" }
+    when not hook_profile_valid(profile) or
+         not operation_hook_ready(profile, event[3]) {
+        yield "deny-unattested-kernel-hook"
+    }
+    when not profile[5] or not profile[6] or not profile[7] or
+         not profile[8] or not profile[10] {
+        yield "deny-unauthenticated-or-fail-open-event-path"
+    }
+    when not bundle_valid(bundle, current_version, current_epoch) or
+         event[8] != bundle[0] { yield "deny-untrusted-threat-database-version" }
+    when not event[6] or not event[7] { yield "deny-untrusted-event-producer" }
+    when not integer_valid(last_sequence, 0, 9007199254740991) or
+         event[13] <= last_sequence { yield "deny-replayed-or-out-of-order-event" }
+    yield "authenticated-kernel-event"
+}
+
+export craft event_decision(event, profile, bundle, current_version, last_sequence, current_epoch) {
+    when event_admission(event, profile, bundle, current_version, last_sequence, current_epoch) !=
+         "authenticated-kernel-event" {
+        when event_valid(event) and
+             (event[3] == "execute" or event[3] == "mmap_execute" or
+              event[3] == "module_load" or event[3] == "driver_load") {
+            yield "fail-closed-required-no-trusted-enforcement-evidence"
+        }
+        yield "review-required-no-trusted-enforcement-evidence"
+    }
+    when not event[11] or not event[12] {
+        when event[3] == "execute" or event[3] == "mmap_execute" or
+             event[3] == "module_load" or event[3] == "driver_load" {
+            yield "deny-executable-operation-incomplete-scan"
+        }
+        yield "review-required-incomplete-or-stale-scan"
+    }
+    when event[9] == "malicious" {
+        yield "deny-operation-and-preserve-threat-evidence"
+    }
+    when event[9] == "suspicious" or event[9] == "indeterminate" {
+        when event[3] == "execute" or event[3] == "mmap_execute" or
+             event[3] == "module_load" or event[3] == "driver_load" {
+            yield "hold-executable-operation-for-review"
+        }
+        yield "review-required-suspicious-content"
+    }
+    # This means no configured local source matched; it is not a universal CLEAN verdict.
+    yield "allow-under-current-policy-no-local-match"
+}
+
+export craft quarantine_admission(event, profile, bundle, current_version,
+    current_epoch, operator_requested, operator_approved, capability_granted,
+    encrypted_store_ready, digest_rechecked) {
+    when not event_valid(event) or event[9] != "malicious" or event[10] == "" {
+        yield "deny-no-authenticated-threat-match"
+    }
+    when not hook_profile_valid(profile) or not profile[5] or
+         not profile[6] or not profile[7] or not profile[8] {
+        yield "deny-untrusted-kernel-security-path"
+    }
+    when not event[6] or not event[7] {
+        yield "deny-unauthenticated-event-source"
+    }
+    when not bundle_valid(bundle, current_version, current_epoch) or
+         event[8] != bundle[0] {
+        yield "deny-untrusted-threat-database"
+    }
+    when not event[11] or not event[12] { yield "deny-incomplete-or-stale-evidence" }
+    when not operator_requested { yield "review-no-quarantine-request" }
+    when not operator_approved { yield "require-operator-approval" }
+    when not capability_granted { yield "deny-missing-quarantine-capability" }
+    when not profile[9] or not encrypted_store_ready or not digest_rechecked {
+        yield "deny-quarantine-store-or-integrity-check"
+    }
+    yield "eligible-for-native-quarantine-provider"
+}
+
+export craft self_protection_admission(kernel_image_verified,
+    hook_table_read_only, sensor_identity_protected, event_log_tamper_evident,
+    update_rollback_guarded) {
+    each flag in [kernel_image_verified, hook_table_read_only,
+                  sensor_identity_protected, event_log_tamper_evident,
+                  update_rollback_guarded] {
+        when kind(flag) != "boolean" { yield "deny-invalid-self-protection-evidence" }
+        when not flag { yield "kernel-av-self-protection-not-qualified" }
+    }
+    yield "eligible-for-kernel-av-self-protection-qualification"
+}
+
+export craft response_admission(decision, operation_quiesced,
+    broker_authenticated, capability_granted, operator_approved) {
+    when decision != "deny-operation-and-preserve-threat-evidence" {
+        yield "deny-no-confirmed-threat-action"
+    }
+    when not broker_authenticated or not capability_granted {
+        yield "deny-unauthorized-response"
+    }
+    when not operator_approved { yield "require-operator-approval" }
+    when not operation_quiesced { yield "defer-until-operation-is-quiesced" }
+    yield "eligible-for-native-response-broker"
+}

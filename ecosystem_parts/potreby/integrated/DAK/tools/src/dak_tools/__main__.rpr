@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/tools/src/dak_tools/__main__.py
+# Target language: Reaper (.rpr)
+
+# py-import: from .cli import main
+# py-stmt: raise SystemExit(main())

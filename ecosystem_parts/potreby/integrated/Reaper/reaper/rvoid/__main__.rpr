@@ -1,0 +1,34 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/__main__.py
+# Target language: Reaper (.rpr)
+
+# RVoid runtime command line entry point.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from pathlib import Path
+# py-import: import torch
+# py-import: from .checkpoint import load_checkpoint
+# py-import: from .generation import generate
+craft main() {
+    make parser := argparse["ArgumentParser"]("reaper-rvoid", "Run a local RVoid code model.")
+    make _ := parser["add_argument"]("--model", true, "directory containing model.json, weights.npz and tokenizer.json")
+    make _ := parser["add_argument"]("--prompt", true, "code-generation prompt")
+    make _ := parser["add_argument"]("--max-new-tokens", int, 512)
+    make _ := parser["add_argument"]("--temperature", float, 0.2)
+    make _ := parser["add_argument"]("--top-k", int, 50)
+    make _ := parser["add_argument"]("--top-p", float, 0.95)
+    make _ := parser["add_argument"]("--seed", int)
+    make _ := parser["add_argument"]("--device", pick(torch["cuda"]["is_available"](), "cuda", "cpu"))
+    make args := parser["parse_args"]()
+    # py-assign: model, tokenizer, metadata = load_checkpoint(Path(args.model), device=args.device)
+    vary _tmp_assign := load_checkpoint(Path(args["model"]), args["device"])
+    make model := _tmp_assign[0]
+    make tokenizer := _tmp_assign[1]
+    make metadata := _tmp_assign[2]
+    emit generate(model, tokenizer, args["prompt"], args["max_new_tokens"], args["temperature"], args["top_k"], args["top_p"], args["seed"])
+    emit "\n[RVoid weights: " ++ text(metadata["weights_sha256"]) ++ "]"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

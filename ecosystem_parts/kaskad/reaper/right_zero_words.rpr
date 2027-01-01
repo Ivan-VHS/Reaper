@@ -1,0 +1,11 @@
+# Kaskad right-zero operation — Reaper source port.
+# Words are represented as Reaper lists. The operation is the right projection:
+# u ▼ v = v. It does not concatenate, normalize, reverse or inspect either word.
+
+export craft right_zero_word(left, right) {
+    assert(kind(left) == "list",
+        "K3-WORD-E001: left must be a finite word represented as a list")
+    assert(kind(right) == "list",
+        "K3-WORD-E002: right must be a finite word represented as a list")
+    yield right
+}

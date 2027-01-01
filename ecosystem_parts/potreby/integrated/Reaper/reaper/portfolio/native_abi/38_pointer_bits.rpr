@@ -1,0 +1,17 @@
+# Reaper / native_abi / pointer_bits
+# Pure Reaper reference contract for language frontend, semantic analysis, runtime and compiler conformance.
+# Accepted integer range: 32..128. Host adapters must supply verified values.
+export craft validate_pointer_bits(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 32 or value > 128 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_pointer_bits(32) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_pointer_bits(128) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_pointer_bits(31) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_pointer_bits(129) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_pointer_bits("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_pointer_bits(32.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "REAPER_NATIVE_ABI_POINTER_BITS:PASS"

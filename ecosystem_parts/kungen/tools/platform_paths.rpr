@@ -1,0 +1,57 @@
+# Converted from Python: tools/platform_paths.py
+# Target language: Reaper (.rpr)
+
+# Operating-system conventions for the native Kungen reader.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import platform
+# py-import: from collections.abc import Mapping
+# py-import: from pathlib import Path
+craft user_config_directory() {
+    # Return the native per-user configuration directory without creating it.
+    #
+    #     An explicit home/environment makes the resolver deterministic in tests.
+    #     Relative XDG or APPDATA values are ignored rather than being interpreted
+    #     relative to the process working directory.
+    #
+    make operating_system := (system or platform["system"]())
+    make variables := pick((environ == nothing), os["environ"], environ)
+    make home_path := pick((home == nothing), Path["home"](), Path(home))
+    if (operating_system == "Windows") {
+        make roaming := variables["get"]("APPDATA", "")
+        if (roaming and Path(roaming)["is_absolute"]()) {
+            yield (Path(roaming) / "Kungen")
+        }
+        yield (((home_path / "AppData") / "Roaming") / "Kungen")
+    }
+    if (operating_system == "Darwin") {
+        yield (((home_path / "Library") / "Application Support") / "Kungen")
+    }
+    make xdg_config := variables["get"]("XDG_CONFIG_HOME", "")
+    if (xdg_config and Path(xdg_config)["is_absolute"]()) {
+        yield (Path(xdg_config) / "kungen")
+    }
+    yield ((home_path / ".config") / "kungen")
+}
+
+craft user_data_directory() {
+    # Return the native per-user data directory without creating it.
+    make operating_system := (system or platform["system"]())
+    make variables := pick((environ == nothing), os["environ"], environ)
+    make home_path := pick((home == nothing), Path["home"](), Path(home))
+    if (operating_system == "Windows") {
+        make local := variables["get"]("LOCALAPPDATA", "")
+        if local {
+            yield (Path(local) / "Kungen")
+        }
+        yield (((home_path / "AppData") / "Local") / "Kungen")
+    }
+    if (operating_system == "Darwin") {
+        yield (((home_path / "Library") / "Application Support") / "Kungen")
+    }
+    make xdg_data := variables["get"]("XDG_DATA_HOME", "")
+    if (xdg_data and Path(xdg_data)["is_absolute"]()) {
+        yield (Path(xdg_data) / "kungen")
+    }
+    yield (((home_path / ".local") / "share") / "kungen")
+}

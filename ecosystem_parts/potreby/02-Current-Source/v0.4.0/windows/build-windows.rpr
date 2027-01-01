@@ -1,0 +1,34 @@
+# Converted from PowerShell: 02-Current-Source/v0.4.0/windows/build-windows.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param(
+    # ps1: [ValidateSet("Debug", "Release")]
+    # ps1: [string]$Configuration = "Release",
+    # ps1: [string]$BuildDirectory = (Join-Path $PSScriptRoot "build")
+# ps1: )
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $source = $PSScriptRoot
+# ps1: $build = [System.IO.Path]::GetFullPath($BuildDirectory)
+# ps1: $package = Join-Path $build "package"
+
+# ps1: cmake --version
+# ps1: if ($LASTEXITCODE -ne 0) { throw "CMake is required." }
+
+# ps1: cmake -S $source -B $build -A x64 -DBUILD_TESTING=ON
+# ps1: if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
+
+# ps1: cmake --build $build --config $Configuration --parallel
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Windows game build failed." }
+
+# ps1: ctest --test-dir $build -C $Configuration --output-on-failure
+# ps1: if ($LASTEXITCODE -ne 0) { throw "One or more tests failed." }
+
+# ps1: if (Test-Path $package) { Remove-Item -Recurse -Force $package }
+# ps1: cmake --install $build --config $Configuration --prefix $package
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Windows package install failed." }
+
+emit ""
+emit "Potreby Windows build and tests completed."
+emit "Executable: $package\Potreby.exe"

@@ -1,0 +1,95 @@
+# POTREBY — deterministic adaptive tactical opponent.
+# Decisions are driven by the match PRNG state and simulation tick, never wall-clock timers.
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+import "potreby_determinism.rpr" as deterministic
+
+export craft choose_cpu_input_at_tick(cpu, human, difficulty, tick, match_seed) {
+    make distance := engine["distance_between"](cpu, human)
+    make stats := data["fighter_stats"](cpu[2])
+    make special := data["move_definition"](cpu[2], 3)
+    make level := deterministic["clamp_integer"](difficulty, 1, 3)
+    make random_pair := deterministic["rng_next"](match_seed)
+    make decision := random_pair[1] % 100
+    make toward := 1
+    make retreat := -1
+    when cpu[3] > human[3] {
+        change toward := -1
+        change retreat := 1
+    }
+
+    # Buffer a follow-up during the last recovery frames where the move permits it.
+    when cpu[8] == "attack" {
+        make current_move := data["move_definition"](cpu[2], cpu[10])
+        make move_end := current_move[2] + current_move[3] + current_move[4]
+        when cpu[9] >= move_end - 2 and distance <= current_move[8] + 24 {
+            when cpu[7] >= special[10] and decision < 18 { yield [0, false, 3] }
+            when decision < 58 { yield [0, false, 1] }
+            yield [0, false, 2]
+        }
+        when distance > 150 { yield [toward, false, 0] }
+        when human[8] == "attack" and distance < 120 { yield [retreat, false, 0] }
+        yield [toward, false, 0]
+    }
+
+    when cpu[8] == "hitstun" or cpu[8] == "blockstun" or cpu[8] == "ko" {
+        yield [0, false, 0]
+    }
+
+    # Threat response: mix mobile guard and retreat to avoid a stationary defense loop.
+    when human[8] == "attack" and distance <= 150 {
+        when decision < 60 { yield [retreat, true, 0] }
+        yield [retreat, false, 0]
+    }
+
+    when difficulty >= 3 and cpu[7] >= special[10] and distance <= special[8] and decision < 32 {
+        yield [toward, false, 3]
+    }
+
+    when distance > 180 { yield [toward, false, 0] }
+    when distance > 132 {
+        when human[8] == "block" and decision < 30 { yield [retreat, false, 0] }
+        when cpu[7] >= special[10] and distance <= special[8] and decision < 16 {
+            yield [0, false, 3]
+        }
+        when decision < 20 { yield [0, true, 0] }
+        yield [toward, false, 0]
+    }
+
+    when difficulty >= 2 and human[8] == "block" {
+        when decision < 52 { yield [toward, false, 0] }
+        yield [retreat, false, 0]
+    }
+    when difficulty >= 2 and distance < 92 {
+        when decision < 58 { yield [retreat, false, 0] }
+        yield [0, false, 1]
+    }
+    when difficulty >= 2 and human[8] == "walk" and distance <= 150 {
+        when decision < 64 { yield [toward, false, 2] }
+        yield [toward, false, 1]
+    }
+
+    when stats[2] >= 8 and decision < 20 { yield [retreat, false, 0] }
+    when distance <= 112 {
+        when cpu[7] >= special[10] and decision < 30 { yield [0, false, 3] }
+        when decision < 72 { yield [toward, false, 1] }
+        yield [retreat, false, 1]
+    }
+
+    # No idle camping at neutral: take a short deterministic step or change angle.
+    when decision < 70 { yield [toward, false, 0] }
+    yield [retreat, false, 0]
+}
+
+# Compatibility API retains the established four-argument signature.
+export craft choose_cpu_input(cpu, human, difficulty, tick) {
+    make seed := deterministic["seed_for_match"](cpu[0], human[0], 1, tick)
+    yield choose_cpu_input_at_tick(cpu, human, difficulty, tick, seed)
+}
+
+export craft step_vs_cpu(world, human_input, difficulty) {
+    make cpu_input := choose_cpu_input_at_tick(
+        world[1], world[0], difficulty, world[2], world[11]
+    )
+    yield engine["step_world"](world, human_input, cpu_input)
+}

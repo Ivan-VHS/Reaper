@@ -1,0 +1,579 @@
+# Converted from JavaScript: integrated/DAK/desktop/system-apps.js
+# Target language: Reaper (.rpr)
+
+# js: import {
+  # js: SYSTEM_APPS,
+  # js: SYSTEM_APP_IDS,
+  # js: parseTerminalCommand,
+  # js: validateBackupSnapshot,
+  # js: validateSystemAppManifest,
+  # js: validateWorkspaceState
+# js: } from "./system-app-contract.js";
+
+make WORKSPACE_KEY := "dak.mora.workspaces.v1"
+make PREFERENCES_KEY := "dak.mora.system-prefs.v1"
+make REQUEST_KEY := "dak.mora.store-requests.v1"
+make APP_LOOKUP := new Map(SYSTEM_APPS.flatMap((app) =>
+  # js: app.aliases.map((alias) => [alias.toLocaleLowerCase("ru-RU"), app.id])
+# js: ));
+make APP_BY_ID := new Map(SYSTEM_APPS.map((app) => [app.id, app]))
+
+vary activeOverlay := nothing
+vary activeCleanup := []
+vary previousFocus := nothing
+vary registryState := { ready: false, apps: [], canonical: new Set(), error: "" }
+
+make _ := (selector, root = document) => root.querySelector(selector)
+make escapeHTML := (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+# js: })[char]);
+
+craft readJSON(key, fallback) {
+  # js: try {
+    make value := JSON.parse(localStorage.getItem(key) || "nothing")
+    yield value === nothing ? fallback : value
+  # js: } catch {
+    yield fallback
+  }
+}
+
+craft writeJSON(key, value) {
+  # js: try {
+    # js: localStorage.setItem(key, JSON.stringify(value));
+    yield true
+  # js: } catch {
+    # js: notify("Не удалось сохранить данные: хранилище недоступно или заполнено.");
+    yield false
+  }
+}
+
+craft notify(message) {
+  make toast := $("#toast")
+  # js: if (!toast) return;
+  # js: toast.textContent = message;
+  # js: toast.classList.add("visible");
+  # js: window.clearTimeout(notify.timer);
+  # js: notify.timer = window.setTimeout(() => toast.classList.remove("visible"), 3200);
+}
+
+craft defaultWorkspaces() {
+  make createdAt := new Date().toISOString()
+  yield { version: 1, activeId: "ws-main", workspaces: [
+    # js: { id: "ws-main", name: "Основное", createdAt }
+  # js: ] };
+}
+
+craft getWorkspaces() {
+  # js: try {
+    yield validateWorkspaceState(readJSON(WORKSPACE_KEY, defaultWorkspaces()))
+  # js: } catch {
+    make fallback := defaultWorkspaces()
+    # js: writeJSON(WORKSPACE_KEY, fallback);
+    yield fallback
+  }
+}
+
+craft defaultPreferences() {
+  yield { reducedMotion: false, highContrast: false, scale: 1 }
+}
+
+craft getPreferences() {
+  make stored := readJSON(PREFERENCES_KEY, {})
+  yield {
+    # js: reducedMotion: stored.reducedMotion === true,
+    # js: highContrast: stored.highContrast === true,
+    # js: scale: Number.isFinite(stored.scale) ? Math.min(1.2, Math.max(0.9, stored.scale)) : 1
+  }
+}
+
+craft applyPreferences(value) {
+  # js: document.documentElement.dataset.moraReducedMotion = String(value.reducedMotion);
+  # js: document.documentElement.dataset.moraHighContrast = String(value.highContrast);
+  # js: document.documentElement.style.setProperty("--mora-app-scale", String(value.scale));
+}
+
+craft loadRegistry() {
+  # js: try {
+    # js: const [suiteResponse, moraResponse] = await Promise.all([
+      # js: fetch(new URL("./system-apps.json", import.meta.url), { cache: "no-store" }),
+      # js: fetch(new URL("../mora/apps.json", import.meta.url), { cache: "no-store" })
+    # js: ]);
+    # js: if (!suiteResponse.ok || !moraResponse.ok) throw new Error("Не удалось прочитать локальные реестры Mora.");
+    # js: const [suite, mora] = await Promise.all([suiteResponse.json(), moraResponse.json()]);
+    make apps := validateSystemAppManifest(suite)
+    make canonical := new Set((mora.built_in_apps || []).map((entry) => entry.id))
+    # js: for (const app of apps) {
+      # js: if (app.canonical_id && !canonical.has(app.canonical_id)) {
+        # js: throw new Error("Не найдена каноническая запись приложения " + app.canonical_id + ".");
+      }
+    }
+    # js: registryState = { ready: true, apps, canonical, error: "" };
+  # js: } catch (error) {
+    # js: registryState = { ready: false, apps: [], canonical: new Set(), error: error.message || "Реестр недоступен." };
+  }
+  # js: if (activeOverlay?.dataset.appId === "dak-store") renderStore($("#mora-system-content", activeOverlay));
+  # js: if (activeOverlay?.dataset.appId === "mora-control-center") renderControlCenter($("#mora-system-content", activeOverlay));
+  yield registryState
+}
+
+craft createOverlay(app) {
+  # js: closePanel();
+  # js: previousFocus = document.activeElement;
+  make overlay := document.createElement("div")
+  # js: overlay.className = "mora-system-overlay";
+  # js: overlay.dataset.appId = app.id;
+  # js: overlay.innerHTML = `
+    # js: <section class="mora-system-window" role="dialog" aria-modal="true" aria-labelledby="mora-system-title">
+      # js: <header class="mora-system-head">
+        # js: <div class="mora-system-brand"><span class="mora-system-mark">D</span><span>Duck <i>/</i> MORA <small>SYSTEM APPLICATIONS</small></span></div>
+        # js: <div class="mora-system-app-heading"><span class="mora-system-kicker">${escapeHTML(app.category)} · LOCAL HOST PANEL</span><h1 id="mora-system-title">${escapeHTML(app.name)}</h1><p>${escapeHTML(app.description)}</p></div>
+        # js: <button class="mora-system-close" type="button" data-system-close aria-label="Закрыть приложение">×</button>
+      # js: </header>
+      # js: <div class="mora-system-content" id="mora-system-content"></div>
+      # js: <footer class="mora-system-foot"><span>Duck · MORA</span><span>Пользовательская панель · без привилегий ядра</span></footer>
+    # js: </section>`;
+  # js: document.body.append(overlay);
+  # js: overlay.addEventListener("click", (event) => {
+    # js: if (event.target === overlay || event.target.closest("[data-system-close]")) closePanel();
+  # js: });
+  # js: activeOverlay = overlay;
+  make close := $("[data-system-close]", overlay)
+  # js: close?.focus();
+  yield $("#mora-system-content", overlay)
+}
+
+craft closePanel() {
+  # js: if (!activeOverlay) return;
+  # js: for (const dispose of activeCleanup) {
+    # js: try { dispose(); } catch { /* cleanup must not block closing */ }
+  }
+  # js: activeCleanup = [];
+  # js: activeOverlay.remove();
+  # js: activeOverlay = null;
+  # js: if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
+  # js: previousFocus = null;
+}
+
+craft addCleanup(dispose) {
+  # js: activeCleanup.push(dispose);
+}
+
+craft renderNotice(target, title, message, tone) {
+  # js: target.insertAdjacentHTML("beforeend", `
+    # js: <aside class="mora-system-notice ${tone}">
+      # js: <strong>${escapeHTML(title)}</strong><span>${escapeHTML(message)}</span>
+    # js: </aside>`);
+}
+
+craft metric(label, value, detail) {
+  yield `<article class="mora-system-metric"><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong><small>${escapeHTML(detail)}</small></article>`
+}
+
+craft fileSize(bytes) {
+  # js: if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  # js: if (bytes < 1024) return bytes + " Б";
+  make units := ["КиБ", "МиБ", "ГиБ"]
+  vary size := bytes / 1024
+  vary index := 0
+  # js: while (size >= 1024 && index < units.length - 1) { size /= 1024; index += 1; }
+  yield size.toFixed(size < 10 ? 1 : 0) + " " + units[index]
+}
+
+craft renderStore(target) {
+  # js: if (!target) return;
+  make apps := registryState.ready ? registryState.apps : SYSTEM_APPS
+  make requests := new Set(readJSON(REQUEST_KEY, []).filter((id) => SYSTEM_APP_IDS.includes(id)))
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">APP DIRECTORY / 01</span><h2>Каталог приложений</h2><p>Локальные адаптеры Mora и системные панели Duck.</p></div><span class="mora-system-status">${registryState.ready ? "РЕЕСТР ПРОЧИТАН" : "ЛОКАЛЬНЫЙ РЕЖИМ"}</span></div>
+    # js: ${registryState.error ? '<div class="mora-system-notice warning"><strong>Реестр недоступен</strong><span>' + escapeHTML(registryState.error) + '</span></div>' : ""}
+    # js: <div class="mora-system-app-grid">${apps.map((app) => {
+      make definition := APP_BY_ID.get(app.id)
+      make queued := requests.has(app.id)
+      yield `<article class="mora-system-app-card">
+        # js: <div class="mora-system-app-icon">${escapeHTML(definition?.icon || "◇")}</div>
+        # js: <div class="mora-system-app-copy"><span>${escapeHTML(app.category || definition?.category || "Duck")}</span><h3>${escapeHTML(app.name)}</h3><p>${escapeHTML(app.description || definition?.description || "")}</p></div>
+        # js: <div class="mora-system-app-actions"><span class="mora-system-chip">${app.canonical_id ? "КАНОНИЧЕСКОЕ ПРИЛОЖЕНИЕ" : "BROWSER PANEL"}</span><button type="button" class="mora-system-button secondary" data-request="${escapeHTML(app.id)}" ${queued ? "disabled" : ""}>${queued ? "В очереди" : "Запросить подключение"}</button></div>
+      # js: </article>`;
+    # js: }).join("")}</div>
+    # js: <div class="mora-system-footer-note">Запросы сохраняются только в текущем профиле браузера. Установка пакетов и привязка удалённого репозитория приложений не подключены.</div>`;
+  # js: target.querySelectorAll("[data-request]").forEach((button) => button.addEventListener("click", () => {
+    make id := button.dataset.request
+    make queue := new Set(readJSON(REQUEST_KEY, []))
+    # js: queue.add(id);
+    # js: if (writeJSON(REQUEST_KEY, [...queue])) {
+      # js: button.textContent = "В очереди";
+      # js: button.disabled = true;
+      # js: notify("Запрос сохранён локально: " + id);
+    }
+  # js: }));
+}
+
+craft renderTerminal(target) {
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">REAPER / COMMAND PALETTE</span><h2>Командная строка Mora</h2><p>Только разрешённые команды интерфейса. Произвольное выполнение отключено.</p></div><span class="mora-system-status">ALLOW-LIST</span></div>
+    # js: <section class="mora-terminal">
+      # js: <div class="mora-terminal-bar"><span></span><span></span><span></span><b>mora://user-session</b></div>
+      # js: <div class="mora-terminal-output" id="mora-terminal-output"><p>Duck Reaper Terminal · browser command surface</p><p>Введите <b>help</b> для списка безопасных команд.</p></div>
+      # js: <form class="mora-terminal-form" id="mora-terminal-form"><label for="mora-terminal-input">mora $</label><input id="mora-terminal-input" autocomplete="off" spellcheck="false" maxlength="240" aria-label="Команда"><button class="mora-system-button" type="submit">Выполнить</button></form>
+    # js: </section>
+    # js: <div class="mora-system-footer-note">Команды не запускают Bash, PowerShell, cmd.exe, процессы или интерпретатор Reaper. Терминал управляет только панелями этого интерфейса.</div>`;
+  make output := $("#mora-terminal-output", target)
+  make form := $("#mora-terminal-form", target)
+  make input := $("#mora-terminal-input", target)
+  make print := (value, kind = "normal") => {
+    make line := document.createElement("p")
+    # js: line.className = "mora-terminal-" + kind;
+    # js: line.textContent = value;
+    # js: output.append(line);
+    # js: output.scrollTop = output.scrollHeight;
+  }
+  # js: form.addEventListener("submit", (event) => {
+    # js: event.preventDefault();
+    make command := input.value
+    # js: input.value = "";
+    emit "mora $ " + command, "command"
+    make result := parseTerminalCommand(command)
+    # js: if (!result.ok) { print(result.message, "error"); return; }
+    # js: if (result.action === "clear") { output.replaceChildren(); return; }
+    emit result.message, "result"
+    # js: if (result.action === "open") window.setTimeout(() => openPanel(result.appId), 120);
+  # js: });
+  # js: input.focus();
+}
+
+craft renderWorkspaces(target) {
+  vary state := getWorkspaces()
+  make paint := () => {
+    # js: target.innerHTML = `
+      # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">SESSION / PROFILES</span><h2>Рабочие пространства</h2><p>Изолированные локальные метки для разных контекстов работы.</p></div><span class="mora-system-status">${state.workspaces.length} / 20</span></div>
+      # js: <div class="mora-workspace-grid">${state.workspaces.map((item) => `
+        # js: <article class="mora-workspace-card ${item.id === state.activeId ? "active" : ""}">
+          # js: <span class="mora-workspace-orbit">${item.id === state.activeId ? "●" : "○"}</span><h3>${escapeHTML(item.name)}</h3><small>Создано ${new Date(item.createdAt).toLocaleDateString("ru-RU")}</small>
+          # js: <div><button class="mora-system-button secondary" type="button" data-switch="${item.id}" ${item.id === state.activeId ? "disabled" : ""}>${item.id === state.activeId ? "Активно" : "Переключить"}</button><button class="mora-system-icon-button" type="button" data-remove="${item.id}" aria-label="Удалить ${escapeHTML(item.name)}" ${state.workspaces.length === 1 ? "disabled" : ""}>×</button></div>
+        # js: </article>`).join("")}</div>
+      # js: <form class="mora-system-inline-form" id="mora-workspace-create"><label for="mora-workspace-name">Новое пространство</label><input id="mora-workspace-name" name="name" maxlength="48" required placeholder="Например, Разработка Duck"><button class="mora-system-button" type="submit" ${state.workspaces.length >= 20 ? "disabled" : ""}>Создать</button></form>
+      # js: <div class="mora-system-footer-note">Сохраняются только названия, идентификаторы и активный выбор. Окна и процессы между профилями не изолируются.</div>`;
+    # js: target.querySelectorAll("[data-switch]").forEach((button) => button.addEventListener("click", () => {
+      # js: state = { ...state, activeId: button.dataset.switch };
+      # js: if (writeJSON(WORKSPACE_KEY, state)) { paint(); notify("Активное пространство изменено."); }
+    # js: }));
+    # js: target.querySelectorAll("[data-remove]").forEach((button) => button.addEventListener("click", () => {
+      # js: if (state.workspaces.length <= 1) return;
+      # js: state.workspaces = state.workspaces.filter((item) => item.id !== button.dataset.remove);
+      # js: if (state.activeId === button.dataset.remove) state.activeId = state.workspaces[0].id;
+      # js: if (writeJSON(WORKSPACE_KEY, state)) { paint(); notify("Рабочее пространство удалено."); }
+    # js: }));
+    # js: $("#mora-workspace-create", target).addEventListener("submit", (event) => {
+      # js: event.preventDefault();
+      make field := $("#mora-workspace-name", target)
+      make name := field.value.trim()
+      # js: if (!name || state.workspaces.length >= 20) return;
+      make id := "ws-" + Math.random().toString(36).slice(2, 10)
+      # js: state.workspaces.push({ id, name, createdAt: new Date().toISOString() });
+      # js: state.activeId = id;
+      # js: if (writeJSON(WORKSPACE_KEY, state)) { paint(); notify("Пространство создано."); }
+    # js: });
+  }
+  # js: paint();
+}
+
+craft renderControlCenter(target) {
+  # js: if (!target) return;
+  make online := navigator.onLine ? "В сети" : "Офлайн"
+  make storageAvailable := Boolean(navigator.storage?.estimate)
+  make preferences := getPreferences()
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">SYSTEM / OVERVIEW</span><h2>Состояние оболочки</h2><p>Сводка пользовательского browser-hosted слоя Duck.</p></div><span class="mora-system-status">HOST SURFACE</span></div>
+    # js: <div class="mora-system-metrics">${metric("Сетевой статус", online, "navigator.onLine")}${metric("Реестр приложений", registryState.ready ? "Доступен" : "Не прочитан", "Локальный JSON")}${metric("Хранилище", storageAvailable ? "Storage API" : "Не раскрывается", "Браузерная квота")}${metric("Профиль", "Локальный", "Без внешней синхронизации")}</div>
+    # js: <div class="mora-system-section"><div><span class="mora-system-kicker">SESSION APPEARANCE</span><h3>Параметры интерфейса</h3></div><div class="mora-system-inline-status">Масштаб ${Math.round(preferences.scale * 100)}% · Контраст ${preferences.highContrast ? "повышен" : "обычный"} · Движение ${preferences.reducedMotion ? "снижено" : "стандартное"}</div><button class="mora-system-button" type="button" data-open-settings>Открыть настройки</button></div>
+    # js: <div class="mora-system-footer-note">Это центр управления оболочкой, а не аппаратный Control Center ядра. Управление питанием, сетью, драйверами и службами ОС здесь недоступно.</div>`;
+  # js: $("[data-open-settings]", target).addEventListener("click", () => openPanel("setupup"));
+  # js: if (storageAvailable) {
+    # js: navigator.storage.estimate().then((estimate) => {
+      make box := target.querySelector(".mora-system-metrics")
+      # js: if (!box?.isConnected) return;
+      make used := Number.isFinite(estimate.usage) ? fileSize(estimate.usage) : "—"
+      make quota := Number.isFinite(estimate.quota) ? fileSize(estimate.quota) : "—"
+      # js: box.children[2].querySelector("strong").textContent = used + " / " + quota;
+    # js: }).catch(() => {});
+  }
+}
+
+craft renderExpedition(target) {
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">FILES / LOCAL INSPECTOR</span><h2>Экспедиция</h2><p>Выберите файлы или папку. Содержимое не изменяется.</p></div><span class="mora-system-status">READ ONLY</span></div>
+    # js: <div class="mora-file-pickers"><label class="mora-system-button" for="mora-expedition-files">Выбрать файлы</label><input id="mora-expedition-files" type="file" multiple><label class="mora-system-button secondary" for="mora-expedition-folder">Выбрать папку</label><input id="mora-expedition-folder" type="file" webkitdirectory multiple></div>
+    # js: <div class="mora-file-summary" id="mora-expedition-summary">Файлы пока не выбраны.</div>
+    # js: <div class="mora-file-table-wrap"><table class="mora-file-table"><thead><tr><th>Имя</th><th>Тип</th><th>Размер</th><th>Изменён</th></tr></thead><tbody id="mora-expedition-rows"><tr><td colspan="4">Ожидание выбора пользователя.</td></tr></tbody></table></div>
+    # js: <div class="mora-system-footer-note">Браузер может скрывать абсолютные пути и некоторые системные метаданные. Это не системный файловый менеджер и он не выполняет операции записи.</div>`;
+  make update := (files) => {
+    make list := [...files].slice(0, 500)
+    make rows := $("#mora-expedition-rows", target)
+    # js: rows.replaceChildren();
+    # js: if (!list.length) {
+      # js: rows.innerHTML = '<tr><td colspan="4">Не выбрано файлов.</td></tr>';
+      # js: $("#mora-expedition-summary", target).textContent = "Файлы пока не выбраны.";
+      yield nothing
+    }
+    # js: list.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name));
+    vary total := 0
+    # js: for (const file of list) {
+      # js: total += file.size;
+      make row := document.createElement("tr")
+      make cells := [file.webkitRelativePath || file.name, file.type || "Не определён", fileSize(file.size),
+        # js: file.lastModified ? new Date(file.lastModified).toLocaleString("ru-RU") : "—"];
+      # js: cells.forEach((value) => { const cell = document.createElement("td"); cell.textContent = value; row.append(cell); });
+      # js: rows.append(row);
+    }
+    # js: $("#mora-expedition-summary", target).textContent = list.length + " файлов · " + fileSize(total) + " · только чтение" + (files.length > 500 ? " · список ограничен 500 записями" : "");
+  }
+  # js: $("#mora-expedition-files", target).addEventListener("change", (event) => update(event.target.files));
+  # js: $("#mora-expedition-folder", target).addEventListener("change", (event) => update(event.target.files));
+}
+
+craft renderMonitor(target) {
+  make nav := navigator
+  make screen := window.screen
+  make memory := Number.isFinite(nav.deviceMemory) ? nav.deviceMemory + " ГиБ (оценка)" : "Не предоставляется"
+  make cpus := Number.isFinite(nav.hardwareConcurrency) ? String(nav.hardwareConcurrency) : "Не предоставляется"
+  make connection := nav.connection?.effectiveType || nav.connection?.type || "Не предоставляется"
+  make heap := Number.isFinite(performance.memory?.usedJSHeapSize)
+    # js: ? fileSize(performance.memory.usedJSHeapSize) + " JS heap"
+    # js: : "Не предоставляется";
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">OBSERVABILITY / BROWSER EXPOSED</span><h2>Mora Monitor</h2><p>Только показатели, которые текущий браузер действительно раскрывает.</p></div><span class="mora-system-status">READ ONLY</span></div>
+    # js: <div class="mora-system-metrics">
+      # js: ${metric("Логические CPU", cpus, "navigator.hardwareConcurrency")}
+      # js: ${metric("Память устройства", memory, "Грубая оценка navigator.deviceMemory")}
+      # js: ${metric("Сеть", nav.onLine ? "Онлайн" : "Офлайн", "navigator.onLine")}
+      # js: ${metric("Тип соединения", connection, "Network Information API")}
+      # js: ${metric("JS heap", heap, "Только память JavaScript-процесса")}
+      # js: ${metric("Экран", screen ? screen.width + " × " + screen.height : "Не предоставляется", "CSS pixels")}
+      # js: ${metric("Pixel ratio", String(window.devicePixelRatio || 1), "devicePixelRatio")}
+      # js: ${metric("Время сессии", Math.floor(performance.now() / 1000) + " с", "Время текущей страницы")}
+    # js: </div>
+    # js: <div class="mora-system-footer-note">Загрузка CPU, температура, расход физической RAM, процессы, GPU и устройства не раскрываются этой веб-поверхности и намеренно не имитируются. Для них нужен отдельный разрешённый нативный сервис.</div>`;
+}
+
+craft renderKavun(target) {
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">KAVUN / IMAGE GALLERY</span><h2>Локальная галерея</h2><p>Предпросмотр изображений, выбранных в этом сеансе.</p></div><span class="mora-system-status">NO UPLOAD</span></div>
+    # js: <div class="mora-file-pickers"><label class="mora-system-button" for="mora-kavun-input">Добавить изображения</label><input id="mora-kavun-input" type="file" accept="image/*" multiple><span class="mora-system-inline-status">Лимит: 60 изображений / 300 МиБ</span></div>
+    # js: <div class="mora-image-grid" id="mora-kavun-grid"><div class="mora-system-empty">Выберите изображения для локального просмотра.</div></div>`;
+  # js: $("#mora-kavun-input", target).addEventListener("change", (event) => {
+    make files := [...event.target.files].filter((file) => file.type.startsWith("image/"))
+    make selected := files.slice(0, 60)
+    make total := selected.reduce((sum, file) => sum + file.size, 0)
+    make grid := $("#mora-kavun-grid", target)
+    # js: grid.replaceChildren();
+    # js: if (!selected.length) { grid.innerHTML = '<div class="mora-system-empty">Подходящие изображения не выбраны.</div>'; return; }
+    # js: if (total > 300 * 1024 * 1024) { grid.innerHTML = '<div class="mora-system-empty warning">Общий размер превышает 300 МиБ. Выберите меньший набор.</div>'; return; }
+    # js: if (files.length > 60) notify("Показаны первые 60 изображений.");
+    # js: selected.forEach((file) => {
+      make url := URL.createObjectURL(file)
+      # js: addCleanup(() => URL.revokeObjectURL(url));
+      make card := document.createElement("figure")
+      # js: card.className = "mora-image-card";
+      make image := document.createElement("img")
+      # js: image.src = url;
+      # js: image.alt = file.name;
+      # js: image.loading = "lazy";
+      make caption := document.createElement("figcaption")
+      # js: caption.textContent = file.name + " · " + fileSize(file.size);
+      # js: card.append(image, caption);
+      # js: grid.append(card);
+    # js: });
+  # js: });
+}
+
+craft renderVisualStudio(target) {
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">VHS / VISUAL ASSET BOARD</span><h2>Visual Studio</h2><p>Контактный лист для изображений и беззвучного видео-предпросмотра.</p></div><span class="mora-system-status">VISUAL ONLY</span></div>
+    # js: <div class="mora-file-pickers"><label class="mora-system-button" for="mora-vhs-input">Добавить медиа</label><input id="mora-vhs-input" type="file" accept="image/*,video/*" multiple><span class="mora-system-inline-status">До 40 файлов · 250 МиБ</span></div>
+    # js: <div class="mora-image-grid visual" id="mora-vhs-grid"><div class="mora-system-empty">Выберите визуальные материалы для доски.</div></div>
+    # js: <div class="mora-system-footer-note">Видео запускается без звука. Аудиопроизводство, waveform и музыкальная библиотека остаются в VentuSample.</div>`;
+  # js: $("#mora-vhs-input", target).addEventListener("change", (event) => {
+    make selected := [...event.target.files].filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/")).slice(0, 40)
+    make grid := $("#mora-vhs-grid", target)
+    # js: grid.replaceChildren();
+    make total := selected.reduce((sum, file) => sum + file.size, 0)
+    # js: if (!selected.length) { grid.innerHTML = '<div class="mora-system-empty">Визуальные файлы не выбраны.</div>'; return; }
+    # js: if (total > 250 * 1024 * 1024) { grid.innerHTML = '<div class="mora-system-empty warning">Общий размер превышает 250 МиБ.</div>'; return; }
+    # js: selected.forEach((file) => {
+      make url := URL.createObjectURL(file)
+      # js: addCleanup(() => URL.revokeObjectURL(url));
+      make card := document.createElement("figure")
+      # js: card.className = "mora-image-card";
+      # js: let preview;
+      # js: if (file.type.startsWith("video/")) {
+        # js: preview = document.createElement("video");
+        # js: preview.muted = true;
+        # js: preview.playsInline = true;
+        # js: preview.controls = true;
+        # js: preview.preload = "metadata";
+      # js: } else {
+        # js: preview = document.createElement("img");
+        # js: preview.alt = file.name;
+        # js: preview.loading = "lazy";
+      }
+      # js: preview.src = url;
+      make caption := document.createElement("figcaption")
+      # js: caption.textContent = file.name + " · " + fileSize(file.size);
+      # js: card.append(preview, caption);
+      # js: grid.append(card);
+    # js: });
+  # js: });
+}
+
+craft makeSnapshot() {
+  make preferences := getPreferences()
+  yield {
+    # js: schema: "dak.mora.snapshot.v1",
+    # js: version: 1,
+    # js: createdAt: new Date().toISOString(),
+    # js: workspaces: getWorkspaces(),
+    # js: preferences,
+    # js: requests: readJSON(REQUEST_KEY, []).filter((id) => SYSTEM_APP_IDS.includes(id))
+  }
+}
+
+craft downloadJSON(name, value) {
+  make blob := new Blob([JSON.stringify(value, nothing, 2)], { type: "application/json" })
+  make url := URL.createObjectURL(blob)
+  make link := document.createElement("a")
+  # js: link.href = url;
+  # js: link.download = name;
+  # js: document.body.append(link);
+  # js: link.click();
+  # js: link.remove();
+  # js: window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+craft renderCloud(target) {
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">BACKUP / LOCAL SNAPSHOT</span><h2>Duck Cloud</h2><p>Упакуйте пользовательские настройки в переносимый JSON-снимок.</p></div><span class="mora-system-status">PROVIDER OFFLINE</span></div>
+    # js: <div class="mora-cloud-grid">
+      # js: <article class="mora-cloud-card"><div class="mora-cloud-symbol">⇧</div><h3>Экспорт снимка</h3><p>Рабочие пространства, предпочтения Mora и очередь запросов Duck Store.</p><button class="mora-system-button" type="button" id="mora-cloud-export">Создать резервную копию</button></article>
+      # js: <article class="mora-cloud-card"><div class="mora-cloud-symbol">⇩</div><h3>Восстановление</h3><p>Проверка схемы и границ перед импортом локальных пользовательских данных.</p><label class="mora-system-button secondary" for="mora-cloud-import">Выбрать снимок</label><input id="mora-cloud-import" type="file" accept="application/json,.json"></article>
+    # js: </div>
+    # js: <div class="mora-system-notice warning"><strong>Удалённое облако не подключено</strong><span>Эта версия не синхронизирует данные с сервером и не передаёт файлы в сеть.</span></div>
+    # js: <div class="mora-system-footer-note">Максимальный размер импортируемого файла — 1 МиБ. Импорт заменяет локальные рабочие пространства, настройки и очередь запросов после подтверждения.</div>`;
+  # js: $("#mora-cloud-export", target).addEventListener("click", () => {
+    # js: downloadJSON("dak-mora-snapshot.json", makeSnapshot());
+    # js: notify("Локальный снимок подготовлен.");
+  # js: });
+  # js: $("#mora-cloud-import", target).addEventListener("change", async (event) => {
+    make file := event.target.files?.[0]
+    # js: if (!file) return;
+    # js: if (file.size > 1024 * 1024) { notify("Файл превышает ограничение 1 МиБ."); return; }
+    # js: try {
+      make data := JSON.parse(await file.text())
+      make snapshot := validateBackupSnapshot(data)
+      # js: if (!window.confirm("Заменить текущие локальные настройки снимком от " + new Date(snapshot.createdAt).toLocaleString("ru-RU") + "?")) return;
+      make ok := writeJSON(WORKSPACE_KEY, snapshot.workspaces)
+        # js: && writeJSON(PREFERENCES_KEY, snapshot.preferences)
+        # js: && writeJSON(REQUEST_KEY, snapshot.requests);
+      # js: if (ok) {
+        # js: applyPreferences(snapshot.preferences);
+        # js: notify("Локальный снимок восстановлен.");
+        # js: renderCloud(target);
+      }
+    # js: } catch (error) {
+      # js: notify("Снимок отклонён: " + (error.message || "ошибка формата"));
+    # js: } finally {
+      # js: event.target.value = "";
+    }
+  # js: });
+}
+
+craft renderSettings(target) {
+  make preferences := getPreferences()
+  # js: target.innerHTML = `
+    # js: <div class="mora-system-toolbar"><div><span class="mora-system-kicker">APPEARANCE / ACCESSIBILITY</span><h2>Настройки Mora</h2><p>Локальные параметры оболочки и читаемости.</p></div><span class="mora-system-status">LOCAL PROFILE</span></div>
+    # js: <div class="mora-settings-list">
+      # js: <label class="mora-setting-row"><span><strong>Уменьшить движение</strong><small>Отключить необязательные переходы и анимации панелей.</small></span><input type="checkbox" id="mora-pref-motion" ${preferences.reducedMotion ? "checked" : ""}></label>
+      # js: <label class="mora-setting-row"><span><strong>Повышенный контраст</strong><small>Усилить границы, фокус и контраст вспомогательных подписей.</small></span><input type="checkbox" id="mora-pref-contrast" ${preferences.highContrast ? "checked" : ""}></label>
+      # js: <label class="mora-setting-row scale"><span><strong>Масштаб интерфейса</strong><small><output id="mora-pref-scale-value">${Math.round(preferences.scale * 100)}%</output></small></span><input type="range" id="mora-pref-scale" min="0.9" max="1.2" step="0.05" value="${preferences.scale}"></label>
+    # js: </div>
+    # js: <div class="mora-system-actions"><button type="button" class="mora-system-button secondary" id="mora-pref-reset">Сбросить настройки</button><span class="mora-system-inline-status">Изменения сохраняются в профиле браузера.</span></div>
+    # js: <div class="mora-system-footer-note">Настройки этого экрана не меняют параметры ядра, дисплейного драйвера или системные службы.</div>`;
+  make save := () => {
+    make next := {
+      # js: reducedMotion: $("#mora-pref-motion", target).checked,
+      # js: highContrast: $("#mora-pref-contrast", target).checked,
+      # js: scale: Number($("#mora-pref-scale", target).value)
+    }
+    # js: if (writeJSON(PREFERENCES_KEY, next)) {
+      # js: applyPreferences(next);
+      # js: $("#mora-pref-scale-value", target).textContent = Math.round(next.scale * 100) + "%";
+    }
+  }
+  # js: ["mora-pref-motion", "mora-pref-contrast", "mora-pref-scale"].forEach((id) => {
+    # js: $("#" + id, target).addEventListener("input", save);
+    # js: $("#" + id, target).addEventListener("change", save);
+  # js: });
+  # js: $("#mora-pref-reset", target).addEventListener("click", () => {
+    make defaults := defaultPreferences()
+    # js: if (writeJSON(PREFERENCES_KEY, defaults)) {
+      # js: applyPreferences(defaults);
+      # js: renderSettings(target);
+      # js: notify("Настройки сброшены.");
+    }
+  # js: });
+}
+
+craft openPanel(id) {
+  make app := APP_BY_ID.get(id)
+  # js: if (!app) return;
+  make target := createOverlay(app)
+  make renderers := {
+    # js: "dak-store": renderStore,
+    # js: "reaper-terminal": renderTerminal,
+    # js: "mora-workspaces": renderWorkspaces,
+    # js: "mora-control-center": renderControlCenter,
+    # js: expedition: renderExpedition,
+    # js: "mora-monitor": renderMonitor,
+    # js: kavun: renderKavun,
+    # js: "vhs-visual-studio": renderVisualStudio,
+    # js: "dak-cloud": renderCloud,
+    # js: setupup: renderSettings
+  }
+  # js: renderers[id](target);
+}
+
+craft handleAppClick(event) {
+  make trigger := event.target?.closest?.("[data-app]")
+  # js: if (!trigger) return;
+  make appName := (trigger.dataset.app || "").toLocaleLowerCase("ru-RU")
+  make id := APP_LOOKUP.get(appName)
+  # js: if (!id) return;
+  # js: event.preventDefault();
+  # js: event.stopPropagation();
+  # js: event.stopImmediatePropagation();
+  # js: openPanel(id);
+}
+
+craft initialize() {
+  # js: applyPreferences();
+  # js: loadRegistry();
+  # js: document.addEventListener("click", handleAppClick, true);
+  # js: document.addEventListener("keydown", (event) => {
+    # js: if (event.key === "Escape" && activeOverlay) closePanel();
+    # js: if (activeOverlay && event.key === "Tab") {
+      make focusable := [...activeOverlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]')]
+        # js: .filter((node) => node.offsetParent !== null);
+      # js: if (!focusable.length) return;
+      make first := focusable[0]
+      make last := focusable[focusable.length - 1]
+      # js: if (event.shiftKey && document.activeElement === first) {
+        # js: event.preventDefault();
+        # js: last.focus();
+      # js: } else if (!event.shiftKey && document.activeElement === last) {
+        # js: event.preventDefault();
+        # js: first.focus();
+      }
+    }
+  # js: });
+}
+
+# js: if (typeof document !== "undefined") initialize();

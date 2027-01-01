@@ -1,0 +1,274 @@
+# Converted from Python: tests/test_core.py
+# Target language: Reaper (.rpr)
+
+# py-import: from fractions import Fraction
+# py-import: from itertools import product
+# py-import: import math
+# py-import: import unittest
+# py-import: from kaskad_k3 import core, syntax
+# py-import: from kaskad_k3 import K3SyntaxError, add, compare, deserialize_k3, divmod_radix, equal, low_groups, iter_low_groups, congruent_mod_radix_power, distance_1000, evaluate_coefficients, format_k3, k3_depth, multiply, normalize, parse_k3, residue, serialize_k3, subtract, to_groups, valuation_1000
+# class K3SyntaxTests(unittest.TestCase)
+craft K3SyntaxTests__test_syntax_module_reexports_the_canonical_core(self) {
+    each name in ["K3SyntaxError", "evaluate_coefficients", "format_k3", "normalize", "parse_k3", "parse_k3_pad", "parse_k3_raw", "to_groups"] {
+        # py-with: self.subTest(name=name)
+        make _ := self["assertIs"](getattr(syntax, name), getattr(core, name))
+    }
+}
+
+craft K3SyntaxTests__test_canonical_examples(self) {
+    make examples := {"0": 0, "7": 7, "999": 999, "1k": 1000, "1k5": 1005, "1k0k": 1000000, "50k0k1": 50000001, "50k0k": 50000000, "999k999": 999999, "-1": (-1), "-1k": (-1000), "-50k0k1": (-50000001)}
+    each _item in examples["items"]() {
+        # py-with: self.subTest(word=word)
+        make _ := self["assertEqual"](parse_k3(word), expected)
+        make _ := self["assertEqual"](format_k3(expected), word)
+    }
+}
+
+craft K3SyntaxTests__test_round_trip_across_dense_integer_range(self) {
+    each value in range((-20000), 20001) {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertEqual"](parse_k3(format_k3(value)), value)
+    }
+}
+
+craft K3SyntaxTests__test_large_integer_round_trip(self) {
+    make values := [(10 ** 100), (-((10 ** 100) + 50000001)), ((999 * (1000 ** 12)) + 7)]
+    each value in values {
+        make _ := self["assertEqual"](parse_k3(format_k3(value)), value)
+    }
+}
+
+craft K3SyntaxTests__test_noncanonical_words_are_rejected(self) {
+    make invalid := ["", "-", "+1", "00", "000", "01k2", "1000", "k5", "1kk2", "1k0", "1k00k", "1 k2", "1K2", "1k-2", "0k", "-0", "-00"]
+    each word in invalid {
+        # py-with: self.subTest(word=word)
+        # py-with: self.assertRaises(K3SyntaxError)
+        make _ := parse_k3(word)
+    }
+}
+
+craft K3SyntaxTests__test_type_validation(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := parse_k3(12)
+    # py-with: self.assertRaises(TypeError)
+    make _ := format_k3(true)
+}
+
+# class K3PaddedImportTests(unittest.TestCase)
+craft K3PaddedImportTests__test_padded_groups_and_explicit_low_zero_follow_the_import_contract(self) {
+    make cases := {"005k007": 5007, "5k0": 5000, "5k00": 5000, "5k000": 5000, "5k00k": 5000000, "-5k0": (-5000)}
+    each _item in cases["items"]() {
+        # py-with: self.subTest(word=word)
+        make value := syntax["parse_k3_pad"](word)
+        make _ := self["assertEqual"](value, expected)
+        make _ := self["assertEqual"](format_k3(value), {"005k007": "5k7", "5k0": "5k", "5k00": "5k", "5k000": "5k", "5k00k": "5k0k", "-5k0": "-5k"}[word])
+    }
+}
+
+craft K3PaddedImportTests__test_strict_canonical_parser_still_rejects_padded_words(self) {
+    each word in ["005k007", "5k0", "5k00", "5k000"] {
+        # py-with: self.subTest(word=word), self.assertRaises(K3SyntaxError)
+        make _ := parse_k3(word)
+    }
+}
+
+# class K3PositionDepthTests(unittest.TestCase)
+craft K3PositionDepthTests__test_depth_is_exact_radix_1000_position_count(self) {
+    make cases := {text(0): 1, text(1): 1, text(999): 1, text(1000): 2, text(999999): 2, text(1000000): 3, text((-1000000)): 3, text(((1000 ** 7) - 1)): 7, text((1000 ** 7)): 8, text((-(1000 ** 12))): 13}
+    each _item in cases["items"]() {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertEqual"](k3_depth(value), expected)
+        make _ := self["assertEqual"](k3_depth(value), len(to_groups(value)))
+    }
+}
+
+craft K3PositionDepthTests__test_depth_is_not_trailing_zero_valuation(self) {
+    make _ := self["assertEqual"](k3_depth(1000000), 3)
+    make _ := self["assertEqual"](valuation_1000(1000000), 2)
+    make _ := self["assertEqual"](k3_depth(50000001), 3)
+    make _ := self["assertEqual"](valuation_1000(50000001), 0)
+}
+
+craft K3PositionDepthTests__test_depth_rejects_non_integer_inputs(self) {
+    each value in [true, 1.0, "1000"] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(TypeError)
+        make _ := k3_depth(value)
+    }
+}
+
+# class K3UnboundedReferenceTests(unittest.TestCase)
+craft K3UnboundedReferenceTests__test_reference_operations_remain_exact_beyond_native_group_capacity(self) {
+    make depth := 4097
+    make value := ((1000 ** (depth - 1)) + 123)
+    make word := format_k3(value)
+    make _ := self["assertEqual"](k3_depth(value), depth)
+    make _ := self["assertEqual"](parse_k3(word), value)
+    make _ := self["assertEqual"](format_k3(parse_k3(word)), word)
+    make _ := self["assertEqual"](residue(value, depth), value)
+    make _ := self["assertEqual"](len(low_groups(value, depth)), depth)
+    make _ := self["assertEqual"](len(tuple(iter_low_groups(value, depth))), depth)
+    make _ := self["assertEqual"](len(core["shift_coefficients"]([1], (depth - 1))), depth)
+    make _ := self["assertEqual"](evaluate_coefficients(iter(([0] * depth))), 0)
+}
+
+craft K3UnboundedReferenceTests__test_unbounded_reference_parsers_keep_their_existing_modes(self) {
+    make depth := 4097
+    make canonical := (("1k" * (depth - 1)) + "1")
+    make _ := self["assertGreater"](parse_k3(canonical), 0)
+    make padded := (("1k" * (depth - 1)) + "001")
+    make _ := self["assertGreater"](syntax["parse_k3_pad"](padded), 0)
+    make raw := (("1k" * (depth - 1)) + "1")
+    make _ := self["assertEqual"](len(syntax["parse_k3_raw"](raw)), depth)
+}
+
+# class K3NormalizationTests(unittest.TestCase)
+craft K3NormalizationTests__test_known_normalization_cases(self) {
+    make examples := [[[1000], "1k"], [[(-1), 1], "999"], [[0, (-1)], "-1k"], [[1000, (-1)], "0"], [[0, 0, (-1)], "-1k0k"], [[999, 999], "999k999"], [[1, 0, 50], "50k0k1"], [[], "0"]]
+    each _item in examples {
+        # py-with: self.subTest(coefficients=coefficients)
+        make _ := self["assertEqual"](normalize(coefficients), expected)
+        make _ := self["assertEqual"](parse_k3(expected), evaluate_coefficients(coefficients))
+    }
+}
+
+craft K3NormalizationTests__test_normalization_preserves_all_small_vectors(self) {
+    each coefficients in product(range((-2), 3), 4) {
+        make word := normalize(coefficients)
+        make _ := self["assertEqual"](parse_k3(word), evaluate_coefficients(coefficients))
+        make _ := self["assertEqual"](format_k3(parse_k3(word)), word)
+    }
+}
+
+craft K3NormalizationTests__test_group_order_is_least_significant_first(self) {
+    make _ := self["assertEqual"](to_groups(50000001), [1, 0, 50])
+    make _ := self["assertEqual"](evaluate_coefficients([1, 0, 50]), 50000001)
+    make _ := self["assertEqual"](to_groups(0), [0])
+}
+
+# class K3ArithmeticTests(unittest.TestCase)
+craft K3ArithmeticTests__test_arithmetic_examples(self) {
+    make _ := self["assertEqual"](add("999", "1"), "1k")
+    make _ := self["assertEqual"](add("50k0k1", "999"), "50k1k")
+    make _ := self["assertEqual"](subtract("1k", "1"), "999")
+    make _ := self["assertEqual"](subtract("1", "2"), "-1")
+    make _ := self["assertEqual"](multiply("1k", "1k"), "1k0k")
+    make _ := self["assertEqual"](multiply("-2", "500"), "-1k")
+}
+
+craft K3ArithmeticTests__test_arithmetic_matches_integer_arithmetic(self) {
+    make words := "[format_k3(value) for value in range(-30, 31)]"
+    each _item in product(words, 2) {
+        make left := parse_k3(left_word)
+        make right := parse_k3(right_word)
+        make _ := self["assertEqual"](parse_k3(add(left_word, right_word)), (left + right))
+        make _ := self["assertEqual"](parse_k3(subtract(left_word, right_word)), (left - right))
+        make _ := self["assertEqual"](parse_k3(multiply(left_word, right_word)), (left * right))
+    }
+}
+
+# class K3DivisibilityTests(unittest.TestCase)
+craft K3DivisibilityTests__test_divisibility_depth(self) {
+    make _ := self["assertTrue"](math["isinf"](valuation_1000(0)))
+    make _ := self["assertEqual"](valuation_1000(1), 0)
+    make _ := self["assertEqual"](valuation_1000(8), 0)
+    make _ := self["assertEqual"](valuation_1000(125), 0)
+    make _ := self["assertEqual"](valuation_1000(1000), 1)
+    make _ := self["assertEqual"](valuation_1000(1000000), 2)
+    make _ := self["assertEqual"](valuation_1000((-1000000)), 2)
+    make _ := self["assertEqual"](valuation_1000((8 * 125)), 1)
+}
+
+craft K3DivisibilityTests__test_residues_and_congruence(self) {
+    make _ := self["assertEqual"](residue((-1), 1), 999)
+    make _ := self["assertEqual"](residue(50000001, 2), 1)
+    make _ := self["assertEqual"](residue(123, 0), 0)
+    make _ := self["assertTrue"](congruent_mod_radix_power(50000001, 1, 2))
+    make _ := self["assertFalse"](congruent_mod_radix_power(50000001, 2, 2))
+}
+
+craft K3DivisibilityTests__test_ultrametric_is_exact_and_satisfies_strong_triangle(self) {
+    make _ := self["assertEqual"](distance_1000(7, 7), Fraction(0, 1))
+    make _ := self["assertEqual"](distance_1000(0, 1000), Fraction(1, 1000))
+    make _ := self["assertEqual"](distance_1000(8, 133), Fraction(1, 1))
+    make values := range((-8), 9)
+    each _item in product(values, 3) {
+        make _ := self["assertLessEqual"](distance_1000(x, z), max(distance_1000(x, y), distance_1000(y, z)))
+    }
+}
+
+craft K3DivisibilityTests__test_invalid_depth_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := residue(10, (-1))
+    # py-with: self.assertRaises(TypeError)
+    make _ := residue(10, true)
+}
+
+# class K3InterfaceTests(unittest.TestCase)
+craft K3InterfaceTests__test_comparison_and_equality(self) {
+    make _ := self["assertEqual"](compare("999", "1k"), (-1))
+    make _ := self["assertEqual"](compare("-1", "0"), (-1))
+    make _ := self["assertEqual"](compare("50k0k1", "50k0k1"), 0)
+    make _ := self["assertTrue"](equal("1k0k", "1k0k"))
+    make _ := self["assertFalse"](equal("1k", "999"))
+}
+
+craft K3InterfaceTests__test_euclidean_radix_division(self) {
+    make _ := self["assertEqual"](divmod_radix(1000), [1, 0])
+    make _ := self["assertEqual"](divmod_radix(1005), [1, 5])
+    make _ := self["assertEqual"](divmod_radix((-1)), [(-1), 999])
+    make _ := self["assertEqual"](divmod_radix((-1005)), [(-2), 995])
+}
+
+craft K3InterfaceTests__test_low_groups_are_magnitude_groups_and_zero_padded(self) {
+    make _ := self["assertEqual"](low_groups(50000001, 4), [1, 0, 50, 0])
+    make _ := self["assertEqual"](low_groups((-1005), 3), [5, 1, 0])
+    make _ := self["assertEqual"](low_groups(123, 0), [])
+    # py-with: self.assertRaises(ValueError)
+    make _ := low_groups(1, (-1))
+}
+
+craft K3InterfaceTests__test_versioned_serialization_round_trip(self) {
+    each value in [0, 1, (-1), 1000, (-1005), 50000001, (10 ** 100), ((1000 ** 256) + 123), (-((1000 ** 256) + 123))] {
+        make payload := serialize_k3(value)
+        make _ := self["assertEqual"](deserialize_k3(payload), value)
+        make _ := self["assertEqual"](serialize_k3(deserialize_k3(payload)), payload)
+    }
+}
+
+craft K3InterfaceTests__test_versioned_serialization_rejects_invalid_shapes(self) {
+    make invalid := ["[]", "{}", "{\"format\":\"K3\",\"version\":2,\"sign\":1,\"groups\":[1]}", "{\"format\":\"K3\",\"version\":1.0,\"sign\":1,\"groups\":[1]}", "{\"format\":\"K3\",\"version\":1,\"sign\":true,\"groups\":[1]}", "{\"format\":\"K3\",\"version\":1,\"sign\":1.0,\"groups\":[1]}", "{\"format\":\"K3\",\"version\":1,\"sign\":0,\"groups\":[0,0]}", "{\"format\":\"K3\",\"version\":1,\"sign\":1,\"groups\":[1,0]}", "{\"format\":\"K3\",\"version\":1,\"sign\":-1,\"groups\":[1000]}", "{\"format\":\"K3\",\"version\":1,\"sign\":1,\"groups\":[1],\"extra\":0}", "{\"format\":\"K3\",\"version\":1,\"sign\":1,\"groups\":[true]}", "{\"format\":\"K3\",\"version\":1,\"version\":1,\"sign\":1,\"groups\":[1]}"]
+    each payload in invalid {
+        # py-with: self.subTest(payload=payload)
+        # py-with: self.assertRaises(ValueError)
+        make _ := deserialize_k3(payload)
+    }
+}
+
+# class K3CodecBoundaryTests(unittest.TestCase)
+craft K3CodecBoundaryTests__test_compatibility_codec_reexports_canonical_syntax(self) {
+    # py-import: from kaskad_k3.representation import codec
+    make _ := self["assertIs"](codec["format_k3"], syntax["format_k3"])
+    make _ := self["assertIs"](codec["parse_k3"], syntax["parse_k3"])
+}
+
+# class K3StreamingGroupTests(unittest.TestCase)
+craft K3StreamingGroupTests__test_iterator_matches_materialized_groups_and_stays_lazy(self) {
+    make groups := iter_low_groups((-1002003), 4)
+    make _ := self["assertIs"](iter(groups), groups)
+    make _ := self["assertEqual"](next(groups), 3)
+    make _ := self["assertEqual"](tuple(groups), [2, 1, 0])
+    make _ := self["assertEqual"](low_groups((-1002003), 4), [3, 2, 1, 0])
+}
+
+craft K3StreamingGroupTests__test_iterator_handles_zero_depth_and_rejects_invalid_depth(self) {
+    make _ := self["assertEqual"](tuple(iter_low_groups(123, 0)), [])
+    # py-with: self.assertRaises(ValueError)
+    make _ := tuple(iter_low_groups(123, (-1)))
+    # py-with: self.assertRaises(TypeError)
+    make _ := tuple(iter_low_groups(123, true))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

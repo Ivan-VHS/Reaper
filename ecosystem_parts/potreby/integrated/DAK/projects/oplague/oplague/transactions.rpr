@@ -1,0 +1,289 @@
+# Converted from Python: integrated/DAK/projects/oplague/oplague/transactions.py
+# Target language: Reaper (.rpr)
+
+# Transactional transformations for in-memory OPlague evidence reports.
+#
+# This is deliberately NOT a driver, registry, device, filesystem, or firmware writer.
+# Only caller-owned JSON report data is staged and committed in process memory.
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: import threading
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable, Iterable
+# class EvidenceTransitionError(ValueError)
+# Invalid or failed evidence-state transition.
+# class EvidenceConflict(EvidenceTransitionError)
+# Optimistic generation check failed.
+# class EvidenceSnapshot
+# py-ann: generation: int
+# py-ann: schema_version: int
+# py-ann: sha256: str
+# py-ann: data: Any
+craft _seal(value, max_bytes) {
+    # py-try
+    make raw := json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise EvidenceTransitionError(f'evidence must be finite JSON data: {error}') from error
+    if (len(raw) > max_bytes) {
+        # py-stmt: raise EvidenceTransitionError(f'evidence exceeds {max_bytes} bytes')
+    }
+    yield [copy["deepcopy"](value), hashlib["sha256"](raw)["hexdigest"]()]
+}
+
+# class EvidenceTransaction
+# A bounded, in-memory transaction for reports and evidence snapshots.
+craft EvidenceTransaction____init__(self, data) {
+    if (isinstance(schema_version, bool) or (not isinstance(schema_version, int)) or (schema_version < 1)) {
+        # py-stmt: raise EvidenceTransitionError('schema_version must be a positive integer')
+    }
+    if (isinstance(max_bytes, bool) or (not isinstance(max_bytes, int)) or (max_bytes < 1)) {
+        # py-stmt: raise EvidenceTransitionError('max_bytes must be a positive integer')
+    }
+    # py-assign: self._lock = threading.RLock()
+    vary _tmp_assign := threading["RLock"]()
+    # py-assign: self._max_bytes = max_bytes
+    change _tmp_assign := max_bytes
+    # py-assign: self._events = event_sink
+    change _tmp_assign := event_sink
+    # py-assign: self._generation = 0
+    change _tmp_assign := 0
+    # py-assign: self._staged_schema = schema_version
+    change _tmp_assign := schema_version
+    # py-assign: self._committed_schema = schema_version
+    change _tmp_assign := schema_version
+    # py-assign: self._committed, self._committed_hash = _seal(data, max_bytes)
+    change _tmp_assign := _seal(data, max_bytes)
+    # py-assign: self._staged = copy.deepcopy(self._committed)
+    change _tmp_assign := copy["deepcopy"](self["_committed"])
+    # py-assign: self._staged_hash = self._committed_hash
+    change _tmp_assign := self["_committed_hash"]
+    # py-ann: self._binding: str | None = None
+}
+
+craft EvidenceTransaction___emit(self, event) {
+    if self["_events"] {
+        make _ := self["_events"](event, self["_generation"])
+    }
+}
+
+craft EvidenceTransaction___stage(self, value) {
+    # py-assign: self._staged, self._staged_hash = _seal(value, self._max_bytes)
+    vary _tmp_assign := _seal(value, self["_max_bytes"])
+}
+
+# @property
+craft EvidenceTransaction__staged(self) {
+    # py-with: self._lock
+    yield copy["deepcopy"](self["_staged"])
+}
+
+craft EvidenceTransaction__rebind(self, evidence_id, value) {
+    if ((not isinstance(evidence_id, str)) or (not evidence_id) or (len(evidence_id) > 128)) {
+        # py-stmt: raise EvidenceTransitionError('evidence_id must contain 1..128 characters')
+    }
+    # py-with: self._lock
+    if (not isinstance(self["_staged"], dict)) {
+        # py-stmt: raise EvidenceTransitionError('rebind requires a mapping report')
+    }
+    make candidate := copy["deepcopy"](self["_staged"])
+    # py-assign: candidate[evidence_id] = value
+    vary _tmp_assign := value
+    make _ := self["_stage"](candidate)
+    # py-assign: self._binding = evidence_id
+    change _tmp_assign := evidence_id
+    make _ := self["_emit"]("EVIDENCE_REBOUND")
+}
+
+craft EvidenceTransaction__patch(self, path, value) {
+    make parts := tuple(path)
+    if (not parts) {
+        # py-stmt: raise EvidenceTransitionError('patch path cannot be empty')
+    }
+    # py-with: self._lock
+    make candidate := copy["deepcopy"](self["_staged"])
+    vary parent := candidate
+    each part in parts[slice_range(0, (-1))] {
+        # py-try
+        change parent := parent[part]
+        # py-except (KeyError, IndexError, TypeError)
+        # py-stmt: raise EvidenceTransitionError(f'invalid evidence path at {part!r}') from error
+    }
+    make leaf := parts[(-1)]
+    # py-try
+    if (isinstance(parent, dict) and isinstance(leaf, str) and (leaf in parent)) {
+        # py-assign: parent[leaf] = value
+        vary _tmp_assign := value
+    } else {
+        if (isinstance(parent, list) and isinstance(leaf, int) and (not isinstance(leaf, bool)) and ((0 <= leaf) and (leaf < len(parent)))) {
+            # py-assign: parent[leaf] = value
+            vary _tmp_assign := value
+        } else {
+            # py-stmt: raise EvidenceTransitionError('patch target must be an existing mapping key or list index')
+        }
+    }
+    # py-except (IndexError, TypeError)
+    # py-stmt: raise EvidenceTransitionError('invalid evidence patch target') from error
+    make _ := self["_stage"](candidate)
+    make _ := self["_emit"]("EVIDENCE_PATCH_STAGED")
+}
+
+craft EvidenceTransaction__remap(self, key_map) {
+    if ((not isinstance(key_map, dict)) or (not all("(isinstance(old, str) and old and isinstance(new, str) and new for old, new in key_map.items())"))) {
+        # py-stmt: raise EvidenceTransitionError('key_map must map non-empty strings')
+    }
+    # py-with: self._lock
+    if (not isinstance(self["_staged"], dict)) {
+        # py-stmt: raise EvidenceTransitionError('remap requires a mapping report')
+    }
+    if (len(set(key_map["values"]())) != len(key_map)) {
+        # py-stmt: raise EvidenceTransitionError('remap destinations must be unique')
+    }
+    if (not set(key_map)["issubset"](self["_staged"])) {
+        # py-stmt: raise EvidenceTransitionError('remap source key is missing')
+    }
+    make candidate := copy["deepcopy"](self["_staged"])
+    make moved := "{new: candidate[old] for old, new in key_map.items()}"
+    each old in key_map {
+        # py-stmt: del candidate[old]
+    }
+    if bin_op("BitAnd", set(moved), candidate["keys"]()) {
+        # py-stmt: raise EvidenceTransitionError('remap destination already exists')
+    }
+    make _ := candidate["update"](moved)
+    make _ := self["_stage"](candidate)
+    make _ := self["_emit"]("EVIDENCE_REMAP_STAGED")
+}
+
+craft EvidenceTransaction__hot_swap(self, replacement_report) {
+    # py-with: self._lock
+    make _ := self["_stage"](replacement_report)
+    make _ := self["_emit"]("REPORT_DRAFT_SWAPPED")
+}
+
+craft EvidenceTransaction__migrate(self, target_schema, transform) {
+    if (isinstance(target_schema, bool) or (not isinstance(target_schema, int)) or (target_schema <= self["_staged_schema"])) {
+        # py-stmt: raise EvidenceTransitionError('target schema must be a higher integer version')
+    }
+    if (not callable(transform)) {
+        # py-stmt: raise EvidenceTransitionError('transform must be callable')
+    }
+    # py-with: self._lock
+    # py-assign: candidate, digest = _seal(transform(copy.deepcopy(self._staged)), self._max_bytes)
+    vary _tmp_assign := _seal(transform(copy["deepcopy"](self["_staged"])), self["_max_bytes"])
+    make candidate := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    # py-assign: self._staged = candidate
+    change _tmp_assign := candidate
+    # py-assign: self._staged_hash = digest
+    change _tmp_assign := digest
+    # py-assign: self._staged_schema = target_schema
+    change _tmp_assign := target_schema
+    make _ := self["_emit"]("EVIDENCE_SCHEMA_MIGRATED")
+}
+
+craft EvidenceTransaction__flash(self, expected_generation) {
+    # Commit the staged report in memory; no device or disk writes occur.
+    # py-with: self._lock
+    make expected := pick((expected_generation == nothing), self["_generation"], expected_generation)
+    if (expected != self["_generation"]) {
+        # py-stmt: raise EvidenceConflict(f'expected generation {expected}, current {self._generation}')
+    }
+    # py-assign: _, actual = _seal(self._staged, self._max_bytes)
+    vary _tmp_assign := _seal(self["_staged"], self["_max_bytes"])
+    make _ := _tmp_assign[0]
+    make actual := _tmp_assign[1]
+    if (actual != self["_staged_hash"]) {
+        # py-stmt: raise EvidenceTransitionError('staged evidence digest mismatch')
+    }
+    # py-assign: self._committed = copy.deepcopy(self._staged)
+    change _tmp_assign := copy["deepcopy"](self["_staged"])
+    # py-assign: self._committed_hash = actual
+    change _tmp_assign := actual
+    # py-assign: self._committed_schema = self._staged_schema
+    change _tmp_assign := self["_staged_schema"]
+    # py-aug: self._generation += 1
+    make _ := self["_emit"]("EVIDENCE_SNAPSHOT_COMMITTED")
+    yield self["snapshot"]()
+}
+
+craft EvidenceTransaction__reflash(self, expected_generation) {
+    yield self["flash"](expected_generation)
+}
+
+craft EvidenceTransaction__sync(self) {
+    yield self["flash"]()
+}
+
+# async function
+craft EvidenceTransaction__async_flash(self, expected_generation) {
+    yield asyncio["to_thread"](self["flash"], expected_generation)
+}
+
+# @staticmethod
+# async function
+craft EvidenceTransaction__await_result(task) {
+    yield task
+}
+
+craft EvidenceTransaction__rollback(self) {
+    # py-with: self._lock
+    # py-assign: self._staged = copy.deepcopy(self._committed)
+    vary _tmp_assign := copy["deepcopy"](self["_committed"])
+    # py-assign: self._staged_hash = self._committed_hash
+    change _tmp_assign := self["_committed_hash"]
+    # py-assign: self._staged_schema = self._committed_schema
+    change _tmp_assign := self["_committed_schema"]
+    make _ := self["_emit"]("EVIDENCE_ROLLBACK")
+    yield self["snapshot"]()
+}
+
+craft EvidenceTransaction__snapshot(self) {
+    # py-with: self._lock
+    yield EvidenceSnapshot(self["_generation"], self["_committed_schema"], self["_committed_hash"], copy["deepcopy"](self["_committed"]))
+}
+
+craft EvidenceTransaction__emit(self, name) {
+    if ((not isinstance(name, str)) or (not name) or (len(name) > 128)) {
+        # py-stmt: raise EvidenceTransitionError('event name must contain 1..128 characters')
+    }
+    # py-with: self._lock
+    make _ := self["_emit"](name)
+}
+
+craft EvidenceTransaction__yield_checkpoint(self, label) {
+    make _ := self["emit"](("CHECKPOINT:" + label))
+    yield label
+}
+
+# @staticmethod
+craft EvidenceTransaction__return_value(value) {
+    yield value
+}
+
+# @staticmethod
+craft EvidenceTransaction__throw(message) {
+    # py-stmt: raise EvidenceTransitionError(str(message))
+}
+
+# @staticmethod
+craft EvidenceTransaction__panic(message) {
+    # py-stmt: raise EvidenceTransitionError(f'guarded panic: {message}')
+}
+
+# @staticmethod
+craft EvidenceTransaction__assert_condition(condition, message) {
+    if (not condition) {
+        # py-stmt: raise EvidenceTransitionError(message)
+    }
+}
+
+# @staticmethod
+craft EvidenceTransaction__catch(operation) {
+    # py-try
+    yield [operation(), nothing]
+    # py-except EvidenceTransitionError
+    yield [nothing, str(error)]
+}

@@ -1,0 +1,112 @@
+# DAK network and host-security maturity contract v1.
+# Protocol labels are not claims of complete implementations. Native packet
+# inspection currently has bounded Ethernet/IPv4 parsing and limited UDP
+# socket/firewall hooks; there is no qualified NIC driver or IPv6 datapath.
+import "stack.rpr" as stack
+import "../security/bav_guard.rpr" as bav
+
+export make NETWORK_SECURITY_SCHEMA := "dak.network-security.v1"
+
+export craft protocol_maturity(protocol) {
+    when protocol == "ethernet" or protocol == "ipv4" or protocol == "icmp" or
+         protocol == "tcp" or protocol == "udp" {
+        yield "native-parser-or-policy-partial-no-qualified-nic"
+    }
+    when protocol == "dns" or protocol == "wireguard" or protocol == "ikev2" {
+        yield "reaper-profile-validation-only"
+    }
+    when protocol == "ipv6" or protocol == "arp" or protocol == "dhcp" or
+         protocol == "http" or protocol == "https" or protocol == "tls" or
+         protocol == "quic" or protocol == "ssh" or protocol == "ftp" or
+         protocol == "smb" or protocol == "nfs" or protocol == "bgp" or
+         protocol == "ospf" or protocol == "vlan" or protocol == "ipsec" or
+         protocol == "doh" or protocol == "dot" {
+        yield "no-qualified-native-datapath"
+    }
+    yield "unknown-protocol"
+}
+
+export craft endpoint_valid(endpoint) {
+    yield stack["endpoint_valid"](endpoint)
+}
+
+export craft dns_query_valid(query) {
+    yield stack["dns_query_valid"](query)
+}
+
+export craft vpn_profile_valid(profile) {
+    yield stack["vpn_profile_valid"](profile)
+}
+
+# Never report enforcement from a policy plan alone. The last two booleans
+# represent trusted adapter attestations and must not come from user text.
+export craft native_firewall_admission(family, transport, direction, port,
+    capability_granted, operator_approved, datapath_attested) {
+    when family != "ipv4" {
+        yield "deny-family-not-implemented"
+    }
+    when transport != "udp" {
+        yield "deny-native-hook-not-qualified-for-transport"
+    }
+    when direction != "ingress" and direction != "egress" {
+        yield "deny-invalid-direction"
+    }
+    when kind(port) != "number" or port < 1 or port > 65535 or port % 1 != 0 {
+        yield "deny-invalid-port"
+    }
+    when not capability_granted {
+        yield "deny-missing-network-capability"
+    }
+    when not operator_approved {
+        yield "deny-missing-operator-approval"
+    }
+    when not datapath_attested {
+        yield "policy-only-no-qualified-nic-datapath"
+    }
+    yield "eligible-for-native-adapter-revalidation"
+}
+
+# This is a separate Linux host adapter. It must only manage its owned table,
+# must not flush the host ruleset, and must leave base-chain policy at ACCEPT.
+export craft host_nftables_admission(os_name, table_name, base_policy,
+    table_owned, operator_approved, capability_granted) {
+    when os_name != "linux" or table_name != "inet dak_bav_guard" {
+        yield "deny-host-adapter-scope"
+    }
+    when base_policy != "accept" {
+        yield "deny-host-base-policy"
+    }
+    when not table_owned {
+        yield "deny-unowned-host-table"
+    }
+    when not operator_approved or not capability_granted {
+        yield "deny-host-firewall-authorization"
+    }
+    yield "eligible-for-explicit-linux-host-adapter"
+}
+
+export craft av_decision(verdict, evidence, coverage_complete, policy_valid,
+    evidence_fresh) {
+    yield bav["evaluate"](verdict, evidence, coverage_complete, policy_valid, evidence_fresh)
+}
+
+export craft quarantine_admission(decision, evidence_fresh, policy_valid,
+    requested, operator_approved, capability_granted) {
+    yield bav["authorize_quarantine"](decision, evidence_fresh, policy_valid,
+        requested, operator_approved, capability_granted)
+}
+
+export craft intrusion_response(sensor_present, event_verified, capability_granted,
+    operator_approved) {
+    when not sensor_present or not event_verified {
+        yield "alert-evidence-incomplete"
+    }
+    when not capability_granted or not operator_approved {
+        yield "alert-only-no-response-authorization"
+    }
+    yield "eligible-for-response-broker-review"
+}
+
+export craft default_network_policy() {
+    yield "allow-unmatched-traffic; deny-explicit-matches"
+}

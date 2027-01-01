@@ -1,0 +1,216 @@
+# Converted from Python: tools/validate_duck_language_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's versioned language/layer matrix and its source evidence.
+#
+# This is an evidence checker, not a compiler detector and not an execution test.
+# It deliberately refuses to convert a declared language role into a support claim.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "duck.language-matrix.v1"
+make STATES := ["specified", "source-present", "host-tested", "target-tested", "hardware-qualified"]
+make LANGUAGES := ["assembly", "c", "c11", "reaper", "rust", "cpp20", "pytyliki", "python"]
+make EXPECTED := {"bootloader": [["assembly"], ["c"]], "cpu-context": [["assembly"], ["reaper"]], "hal": [["c11"], ["reaper"]], "monolithic-kernel": [["reaper"], ["c11"]], "microkernel-components": [["reaper"], ["rust"]], "scheduler": [["reaper"], ["c11"]], "memory-manager": [["reaper"], ["c11", "assembly"]], "syscalls": [["reaper"], ["assembly"]], "usb-pcie-nvme": [["c11", "rust"], ["reaper"]], "gpu-drivers": [["c", "rust"], ["assembly"]], "filesystems": [["reaper"], ["c11"]], "network-stack": [["reaper", "rust"], ["c11"]], "processes-services": [["reaper", "rust"], ["cpp20"]], "compositor-window-manager": [["cpp20"], ["rust"]], "mora-desktop": [["cpp20"], ["reaper"]], "system-utilities": [["pytyliki"], ["reaper"]], "build-testing": [["pytyliki"], ["python"]], "game-runtime": [["cpp20"], ["rust"]], "ai-infrastructure": [["cpp20", "rust"], ["python"]]}
+craft safe_repo_file(root, raw) {
+    if ((not isinstance(raw, str)) or (not raw["strip"]())) {
+        # py-stmt: raise ValueError('evidence path must be a non-empty string')
+    }
+    make rel := Path(raw)
+    if (rel["is_absolute"]() or (".." in rel["parts"])) {
+        # py-stmt: raise ValueError(f'evidence path escapes repository: {raw!r}')
+    }
+    make base := root["resolve"]()
+    make candidate := (base / rel)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](base)
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'evidence path escapes repository: {raw!r}') from exc
+    if (not candidate["is_file"]()) {
+        # py-stmt: raise ValueError(f'evidence file does not exist: {raw}')
+    }
+    yield candidate
+}
+
+craft audit(root) {
+    make errors := []
+    make manifest_path := (((root / "native") / "language_contract") / "duck-language-matrix.v1.json")
+    # py-try
+    make data := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield [["cannot read matrix manifest: " ++ text(exc)], {}]
+    if (data["get"]("schema") != SCHEMA) {
+        make _ := errors["append"]("schema must be " ++ text(SCHEMA))
+    }
+    if (data["get"]("product") != "Duck OS") {
+        make _ := errors["append"]("product must be Duck OS")
+    }
+    if (not isinstance(data["get"]("execution_policy"), dict)) {
+        make _ := errors["append"]("execution_policy must be an object")
+    }
+    vary languages := data["get"]("languages")
+    make language_ids := set()
+    if (not isinstance(languages, list)) {
+        make _ := errors["append"]("languages must be an array")
+        change languages := []
+    }
+    each _item in enumerate(languages) {
+        if (not isinstance(language, dict)) {
+            make _ := errors["append"]("languages[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make language_id := language["get"]("id")
+        if (not (language_id in LANGUAGES)) {
+            make _ := errors["append"]("languages[" ++ text(index) ++ "] has unknown id " ++ text(language_id))
+        } else {
+            if (language_id in language_ids) {
+                make _ := errors["append"]("duplicate language id " ++ text(language_id))
+            } else {
+                make _ := language_ids["add"](language_id)
+            }
+        }
+        each field in ["label", "accepted_forms", "scope", "execution_boundary"] {
+            if (not (field in language)) {
+                make _ := errors["append"]("languages[" ++ text(index) ++ "]." ++ text(field) ++ " is required")
+            }
+        }
+    }
+    make layers := data["get"]("layers")
+    if (not isinstance(layers, list)) {
+        yield [(errors + ["layers must be an array"]), {}]
+    }
+    if (len(layers) != len(EXPECTED)) {
+        make _ := errors["append"]("expected " ++ text(len(EXPECTED)) ++ " layers, found " ++ text(len(layers)))
+    }
+    make seen := set()
+    vary evidence_count := 0
+    make state_counts := Counter()
+    each _item in enumerate(layers) {
+        make prefix := "layers[" ++ text(index) ++ "]"
+        if (not isinstance(layer, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make layer_id := layer["get"]("id")
+        if ((not isinstance(layer_id, str)) or (not layer_id)) {
+            make _ := errors["append"](text(prefix) ++ ".id must be a non-empty string")
+            continue
+        }
+        if (layer_id in seen) {
+            make _ := errors["append"]("duplicate layer id " ++ text(layer_id))
+        }
+        make _ := seen["add"](layer_id)
+        if (not (layer_id in EXPECTED)) {
+            make _ := errors["append"]("unexpected layer id " ++ text(layer_id))
+            continue
+        }
+        vary primary := layer["get"]("primary")
+        vary additional := layer["get"]("additional")
+        if ((not isinstance(primary, list)) or (not isinstance(additional, list))) {
+            make _ := errors["append"](text(prefix) ++ ": primary and additional must be arrays")
+            change primary := pick((not isinstance(primary, list)), [], primary)
+            change additional := pick((not isinstance(additional, list)), [], additional)
+        }
+        # py-assign: primary_set, additional_set = EXPECTED[layer_id]
+        vary _tmp_assign := EXPECTED[layer_id]
+        make primary_set := _tmp_assign[0]
+        make additional_set := _tmp_assign[1]
+        if ((set(primary) != primary_set) or (len(primary) != len(primary_set))) {
+            make _ := errors["append"](text(prefix) ++ ".primary does not match the versioned layer contract")
+        }
+        if ((set(additional) != additional_set) or (len(additional) != len(additional_set))) {
+            make _ := errors["append"](text(prefix) ++ ".additional does not match the versioned layer contract")
+        }
+        each language_id in (primary + additional) {
+            if (not (language_id in LANGUAGES)) {
+                make _ := errors["append"](text(prefix) ++ " references unknown language " ++ text(language_id))
+            }
+        }
+        if bin_op("BitAnd", set(primary), set(additional)) {
+            make _ := errors["append"](text(prefix) ++ " repeats a language as both primary and additional")
+        }
+        make state := layer["get"]("status")
+        if (not (state in STATES)) {
+            make _ := errors["append"](text(prefix) ++ ".status must be one of " ++ text(sorted(STATES)))
+        } else {
+            # py-aug: state_counts[state] += 1
+        }
+        make gaps := layer["get"]("gaps")
+        if ((not isinstance(gaps, list)) or (not gaps) or (not all("(isinstance(x, str) and x.strip() for x in gaps)"))) {
+            make _ := errors["append"](text(prefix) ++ ".gaps must explain remaining qualification limits")
+        }
+        vary evidence := layer["get"]("evidence")
+        if ((not isinstance(evidence, list)) or (not evidence)) {
+            make _ := errors["append"](text(prefix) ++ ".evidence must be a non-empty array")
+            change evidence := []
+        }
+        each raw in evidence {
+            # py-try
+            make _ := safe_repo_file(root, raw)
+            change evidence_count := (evidence_count + 1)
+            # py-except ValueError
+            make _ := errors["append"](text(prefix) ++ ".evidence: " ++ text(exc))
+        }
+    }
+    make missing := (set(EXPECTED) - seen)
+    each layer_id in sorted(missing) {
+        make _ := errors["append"]("missing layer " ++ text(layer_id))
+    }
+    yield [errors, {"repository": data["get"]("repository"), "layers": len(layers), "languages": len(language_ids), "verified_evidence_files": evidence_count, "support_states": dict(sorted(state_counts["items"]()))}]
+}
+
+craft self_test() {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "ok.txt")["write_text"]("ok", "utf-8")
+    # py-stmt: assert safe_repo_file(root, 'ok.txt').is_file()
+    each bad in ["../outside.txt", "/etc/passwd", ""] {
+        # py-try
+        make _ := safe_repo_file(root, bad)
+        # py-except ValueError
+        # pass
+    }
+    # py-stmt: assert len(EXPECTED) == 19
+    # py-stmt: assert EXPECTED['bootloader'] == ({'assembly'}, {'c'})
+    # py-stmt: assert 'c' in LANGUAGES and 'c11' in LANGUAGES
+    # py-stmt: assert EXPECTED['usb-pcie-nvme'] == ({'c11', 'rust'}, {'reaper'})
+    # py-stmt: assert EXPECTED['gpu-drivers'] == ({'c', 'rust'}, {'assembly'})
+    # py-stmt: assert 'c' in LANGUAGES and 'c11' in LANGUAGES
+    # py-stmt: assert EXPECTED['ai-infrastructure'] == ({'cpp20', 'rust'}, {'python'})
+    emit "Duck language matrix self-test: PASS"
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make mode := parser["add_mutually_exclusive_group"](true)
+    make _ := mode["add_argument"]("--check", "store_true", "validate manifest and all evidence paths")
+    make _ := mode["add_argument"]("--self-test", "store_true", "exercise path and contract invariants")
+    make _ := parser["add_argument"]("--repo-root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make args := parser["parse_args"]()
+    if args["self_test"] {
+        make _ := self_test()
+        yield 0
+    }
+    # py-assign: errors, summary = audit(args.repo_root.resolve())
+    vary _tmp_assign := audit(args["repo_root"]["resolve"]())
+    make errors := _tmp_assign[0]
+    make summary := _tmp_assign[1]
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "DUCK LANGUAGE MATRIX PASS"
+    emit json["dumps"](summary, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

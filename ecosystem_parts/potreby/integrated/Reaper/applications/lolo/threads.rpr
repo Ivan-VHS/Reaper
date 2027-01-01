@@ -1,0 +1,222 @@
+# LoLo Thread Archive v1 — deterministic domain and admission rules.
+# Persistence, source parsing and blob I/O remain host-adapter responsibilities.
+
+export craft archive_diagnostic(component, passed, code, message) {
+    yield [component, passed, code, message]
+}
+export craft nonempty_text(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+export craft optional_reference(value) {
+    when value == "-" { yield true }
+    yield nonempty_text(value)
+}
+export craft valid_identifier(value) {
+    when not nonempty_text(value) { yield false }
+    yield size(value) <= 128
+}
+export craft uint32(value) {
+    when kind(value) != "number" { yield false }
+    when value < 0 or value > 4294967295 { yield false }
+    yield value % 1 == 0
+}
+export craft identifier_list(value, maximum) {
+    when kind(value) != "list" { yield false }
+    when size(value) > maximum { yield false }
+    each item in value {
+        when not valid_identifier(item) { yield false }
+    }
+    yield true
+}
+export craft valid_thread_state(value) {
+    when value == "active" or value == "archived" or value == "muted" or value == "deleted" { yield true }
+    yield false
+}
+export craft valid_message_role(value) {
+    when value == "system" or value == "developer" or value == "user" or value == "assistant" or value == "tool" { yield true }
+    yield false
+}
+export craft valid_message_status(value) {
+    when value == "complete" or value == "in_progress" or value == "interrupted" or value == "failed" or value == "retracted" or value == "redacted" { yield true }
+    yield false
+}
+export craft valid_part_kind(value) {
+    when value == "text" or value == "image" or value == "audio" or value == "video" or value == "file" or value == "structured" or value == "tool_call" or value == "tool_result" or value == "refusal" or value == "unknown" { yield true }
+    yield false
+}
+export craft valid_attachment_state(value) {
+    when value == "staged" or value == "available" or value == "missing" or value == "quarantined" or value == "rejected" { yield true }
+    yield false
+}
+
+export craft validate_thread(thread) {
+    when kind(thread) != "list" or size(thread) != 10 {
+        yield archive_diagnostic("lolo.thread", false, "RPR-THREAD-E001", "Thread v1 must contain exactly ten positional fields.")
+    }
+    when not valid_identifier(thread[0]) or not nonempty_text(thread[2]) or not nonempty_text(thread[3]) {
+        yield archive_diagnostic("lolo.thread", false, "RPR-THREAD-E002", "Thread identity and timestamps are required.")
+    }
+    when kind(thread[1]) != "text" {
+        yield archive_diagnostic("lolo.thread", false, "RPR-THREAD-E003", "Thread title must be text.")
+    }
+    when not valid_thread_state(thread[4]) {
+        yield archive_diagnostic("lolo.thread", false, "RPR-THREAD-E004", "Thread state is not part of the v1 vocabulary.")
+    }
+    when not identifier_list(thread[5], 4096) or not identifier_list(thread[6], 4096) {
+        yield archive_diagnostic("lolo.thread", false, "RPR-THREAD-E005", "Thread roots and participants must be bounded identifier lists.")
+    }
+    when not optional_reference(thread[7]) or not uint32(thread[8]) or not optional_reference(thread[9]) {
+        yield archive_diagnostic("lolo.thread", false, "RPR-THREAD-E006", "Thread source, generation or metadata reference is invalid.")
+    }
+    yield archive_diagnostic("lolo.thread", true, "RPR-THREAD-OK", "Thread record satisfies the v1 domain contract.")
+}
+
+export craft validate_message(message) {
+    when kind(message) != "list" or size(message) != 15 {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E001", "Message v1 must contain exactly fifteen positional fields.")
+    }
+    when not valid_identifier(message[0]) or not valid_identifier(message[1]) or not valid_identifier(message[3]) {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E002", "Message, thread and branch identities are required.")
+    }
+    when not optional_reference(message[2]) {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E003", "Parent message reference must be an identifier or '-'.")
+    }
+    when kind(message[4]) != "number" or message[4] < 0 or message[4] % 1 != 0 {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E004", "Message sequence must be a non-negative integer.")
+    }
+    when not valid_message_role(message[5]) or not nonempty_text(message[6]) {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E005", "Message role or channel is invalid.")
+    }
+    when not optional_reference(message[7]) or not nonempty_text(message[8]) or not nonempty_text(message[9]) {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E006", "Message recipient or timestamps are invalid.")
+    }
+    when not valid_message_status(message[10]) {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E007", "Message status is not part of the v1 vocabulary.")
+    }
+    when kind(message[11]) != "list" or size(message[11]) > 256 {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E008", "Message content parts must be a list of at most 256 entries.")
+    }
+    when not identifier_list(message[12], 256) or not optional_reference(message[13]) or not optional_reference(message[14]) {
+        yield archive_diagnostic("lolo.message", false, "RPR-MESSAGE-E009", "Message attachments or provenance references are invalid.")
+    }
+    yield archive_diagnostic("lolo.message", true, "RPR-MESSAGE-OK", "Message record satisfies the v1 domain contract.")
+}
+
+export craft validate_content_part(part) {
+    when kind(part) != "list" or size(part) != 8 {
+        yield archive_diagnostic("lolo.content_part", false, "RPR-PART-E001", "Content part v1 must contain exactly eight positional fields.")
+    }
+    when not valid_identifier(part[0]) or not valid_part_kind(part[1]) {
+        yield archive_diagnostic("lolo.content_part", false, "RPR-PART-E002", "Content part identity or kind is invalid.")
+    }
+    when kind(part[2]) != "text" or kind(part[3]) != "text" {
+        yield archive_diagnostic("lolo.content_part", false, "RPR-PART-E003", "Content part MIME label and text slot must remain text.")
+    }
+    when not optional_reference(part[4]) or not optional_reference(part[5]) or not uint32(part[6]) or not optional_reference(part[7]) {
+        yield archive_diagnostic("lolo.content_part", false, "RPR-PART-E004", "Content part attachment, source, ordinal or metadata reference is invalid.")
+    }
+    yield archive_diagnostic("lolo.content_part", true, "RPR-PART-OK", "Content part satisfies the v1 domain contract.")
+}
+
+export craft validate_attachment(attachment) {
+    when kind(attachment) != "list" or size(attachment) != 10 {
+        yield archive_diagnostic("lolo.attachment", false, "RPR-ATTACHMENT-E001", "Attachment v1 must contain exactly ten positional fields.")
+    }
+    when not valid_identifier(attachment[0]) or not valid_identifier(attachment[1]) or not valid_identifier(attachment[2]) {
+        yield archive_diagnostic("lolo.attachment", false, "RPR-ATTACHMENT-E002", "Attachment, thread and message identities are required.")
+    }
+    when not nonempty_text(attachment[3]) or not nonempty_text(attachment[4]) {
+        yield archive_diagnostic("lolo.attachment", false, "RPR-ATTACHMENT-E003", "Attachment filename and media type are required.")
+    }
+    when not uint32(attachment[5]) or kind(attachment[6]) != "text" or size(attachment[6]) != 64 {
+        yield archive_diagnostic("lolo.attachment", false, "RPR-ATTACHMENT-E004", "Attachment size must fit the v1 bound and SHA-256 must contain 64 characters.")
+    }
+    when not nonempty_text(attachment[7]) or not optional_reference(attachment[8]) or not valid_attachment_state(attachment[9]) {
+        yield archive_diagnostic("lolo.attachment", false, "RPR-ATTACHMENT-E005", "Attachment blob, source or lifecycle reference is invalid.")
+    }
+    yield archive_diagnostic("lolo.attachment", true, "RPR-ATTACHMENT-OK", "Attachment metadata satisfies the v1 domain contract.")
+}
+
+export craft validate_import_manifest(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 10 {
+        yield archive_diagnostic("lolo.import", false, "RPR-IMPORT-E001", "Import manifest v1 must contain exactly ten positional fields.")
+    }
+    when not valid_identifier(manifest[0]) or not nonempty_text(manifest[1]) or not nonempty_text(manifest[2]) {
+        yield archive_diagnostic("lolo.import", false, "RPR-IMPORT-E002", "Import identity, provider and format are required.")
+    }
+    when kind(manifest[3]) != "text" or size(manifest[3]) != 64 {
+        yield archive_diagnostic("lolo.import", false, "RPR-IMPORT-E003", "Source digest must contain 64 SHA-256 characters.")
+    }
+    when not uint32(manifest[4]) or not uint32(manifest[5]) or not uint32(manifest[6]) {
+        yield archive_diagnostic("lolo.import", false, "RPR-IMPORT-E004", "Import counts must be bounded unsigned 32-bit integers.")
+    }
+    when kind(manifest[7]) != "boolean" or kind(manifest[8]) != "boolean" {
+        yield archive_diagnostic("lolo.import", false, "RPR-IMPORT-E005", "Consent and integrity verification must be explicit booleans.")
+    }
+    when manifest[9] != "staged" and manifest[9] != "committed" and manifest[9] != "aborted" and manifest[9] != "unsupported" and manifest[9] != "integrity_failed" and manifest[9] != "budget_exceeded" {
+        yield archive_diagnostic("lolo.import", false, "RPR-IMPORT-E006", "Import state is not part of the v1 lifecycle.")
+    }
+    yield archive_diagnostic("lolo.import", true, "RPR-IMPORT-OK", "Import manifest satisfies the v1 domain contract.")
+}
+
+export craft validate_parent_link(message_id, parent_id, message_thread_id, parent_thread_id) {
+    when not valid_identifier(message_id) or not valid_identifier(message_thread_id) {
+        yield archive_diagnostic("lolo.parent_link", false, "RPR-LINK-E001", "Message and owning thread identities are required.")
+    }
+    when parent_id == "-" {
+        when parent_thread_id != "-" {
+            yield archive_diagnostic("lolo.parent_link", false, "RPR-LINK-E002", "A root message cannot name a parent thread.")
+        }
+        yield archive_diagnostic("lolo.parent_link", true, "RPR-LINK-ROOT", "Message is a root node.")
+    }
+    when not valid_identifier(parent_id) or not valid_identifier(parent_thread_id) {
+        yield archive_diagnostic("lolo.parent_link", false, "RPR-LINK-E003", "Parent message and parent thread identities are required.")
+    }
+    when message_id == parent_id {
+        yield archive_diagnostic("lolo.parent_link", false, "RPR-LINK-E004", "A message cannot be its own parent.")
+    }
+    when message_thread_id != parent_thread_id {
+        yield archive_diagnostic("lolo.parent_link", false, "RPR-LINK-E005", "Parent and child must belong to the same thread.")
+    }
+    yield archive_diagnostic("lolo.parent_link", true, "RPR-LINK-OK", "Parent edge remains inside one thread.")
+}
+
+export craft thread_state(has_conflict, is_archived, is_muted, unread_count, message_count) {
+    when has_conflict { yield "CONFLICT" }
+    when is_archived { yield "ARCHIVED" }
+    when is_muted { yield "MUTED" }
+    when unread_count > 0 { yield "UNREAD" }
+    when message_count == 0 { yield "EMPTY" }
+    yield "ACTIVE"
+}
+
+export craft import_decision(user_consent, source_is_local, format_supported, integrity_verified, budget_ok, already_imported) {
+    when not user_consent { yield "CONSENT_REQUIRED" }
+    when not source_is_local { yield "LOCAL_SOURCE_REQUIRED" }
+    when not format_supported { yield "UNSUPPORTED_FORMAT" }
+    when not integrity_verified { yield "INTEGRITY_FAILED" }
+    when not budget_ok { yield "RESOURCE_LIMIT" }
+    when already_imported { yield "DUPLICATE_NOOP" }
+    yield "READY_FOR_STAGING"
+}
+
+export craft mutation_decision(operation, expected_generation, current_generation, user_approved, local_only) {
+    when not local_only { yield "LOCAL_ONLY_REQUIRED" }
+    when operation != "message.append" and operation != "message.revise" and operation != "message.retract" and operation != "thread.archive" and operation != "thread.restore" and operation != "attachment.stage" and operation != "import.commit" and operation != "import.abort" {
+        yield "UNSUPPORTED_OPERATION"
+    }
+    when not uint32(expected_generation) or not uint32(current_generation) {
+        yield "INVALID_GENERATION"
+    }
+    when expected_generation != current_generation { yield "STALE_GENERATION" }
+    when not user_approved { yield "USER_APPROVAL_REQUIRED" }
+    when current_generation == 4294967295 { yield "GENERATION_EXHAUSTED" }
+    yield "ALLOW_LOCAL_MUTATION"
+}
+
+export craft pagination_valid(limit, offset) {
+    when not uint32(limit) or not uint32(offset) { yield false }
+    when limit == 0 or limit > 1000 { yield false }
+    yield true
+}

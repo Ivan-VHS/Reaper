@@ -1,0 +1,419 @@
+# DAK Sovereign Kernel policy composition v1.
+#
+# This file is the Reaper-native policy surface corresponding to the supplied
+# Sovereign Kernel sketch. It composes DAK-owned contracts; it does not replace
+# the qualified native kernel or claim that Reaper currently emits freestanding
+# x86_64 machine code.
+#
+# Ownership map:
+#   Bootstrap / handoff  -> boot_info, boot, arch/x86_64
+#   Physical memory      -> memory, arena
+#   Virtual memory       -> vm
+#   Scheduling           -> scheduler, process
+#   IPC                  -> ipc, handles, capabilities
+#   Filesystem / journal -> storage/vfs, storage/journal
+#   NVMe / device I/O    -> drivers/abi, drivers/mmio, drivers/dma
+#   Syscalls / DABI64    -> syscall, user_exec, dabi64
+#   Userland stdio       -> syscall capability admission
+#   Build / release      -> system/build + dak-kernel target contract
+#
+# Every successful result is an admission/policy result. Native effects remain
+# owned by DAK/Pytyliki adapters and must be independently qualified.
+
+import "policy/specs/kernel/boot_info.rpr" as boot_info
+import "policy/specs/kernel/memory.rpr" as memory
+import "policy/specs/kernel/arena.rpr" as arena
+import "policy/specs/kernel/vm.rpr" as vm
+import "policy/specs/kernel/scheduler.rpr" as scheduler
+import "policy/specs/kernel/process.rpr" as process
+import "policy/specs/kernel/ipc.rpr" as ipc
+import "policy/specs/kernel/syscall.rpr" as syscall
+import "policy/specs/storage/vfs.rpr" as vfs
+import "policy/specs/storage/journal.rpr" as journal
+import "policy/specs/drivers/abi.rpr" as driver_abi
+import "policy/specs/drivers/mmio.rpr" as mmio
+import "policy/specs/drivers/dma.rpr" as dma
+import "policy/specs/system/build.rpr" as build
+
+export craft identity() {
+    yield ["DAK", "sovereign-kernel-rpr", 1]
+}
+
+# 1. Bootstrap and handoff.
+# The native boot entry must decode/map the handoff before this policy validates it.
+export craft boot_handoff_admission(info, regions) {
+    make status := boot_info["validation_status"](info, regions)
+    when status == "ok" {
+        yield ["admit-policy-only", "boot-info-v1"]
+    }
+    yield ["deny", status]
+}
+
+export craft boot_transition_admission(current, next) {
+    make allowed := [
+        ["reset", "firmware"],
+        ["firmware", "memory"],
+        ["memory", "interrupts"],
+        ["interrupts", "scheduler"],
+        ["scheduler", "ipc"],
+        ["ipc", "drivers"],
+        ["drivers", "services"],
+        ["services", "desktop"]
+    ]
+    vary matched := false
+    each edge in allowed {
+        when edge[0] == current and edge[1] == next {
+            change matched := true
+        }
+    }
+    when matched {
+        yield ["admit-policy-only", current, next]
+    }
+    yield ["deny", "invalid-boot-transition"]
+}
+
+# 2. Physical memory and arena bounds.
+# This checks decoded physical-region ownership; it does not map or allocate RAM.
+export craft physical_page_admission(regions, base, page_count) {
+    when not boot_info["memory_map_valid"](regions) {
+        yield ["deny", "invalid-memory-map"]
+    }
+    make end := memory["page_range_end"](base, page_count)
+    when end < 0 {
+        yield ["deny", "invalid-page-range"]
+    }
+    when not boot_info["range_covered_by_type"](regions, base, end, 1) {
+        yield ["deny", "page-range-not-available"]
+    }
+    yield ["admit-policy-only", base, end]
+}
+
+export craft arena_reservation_admission(cursor, bytes, limit, alignment) {
+    make reservation := memory["arena_reserve"](cursor, bytes, limit, alignment)
+    when not reservation[1] {
+        yield ["deny", "arena-exhausted-or-invalid"]
+    }
+    yield ["admit-policy-only", reservation[0]]
+}
+
+export craft arena_descriptor_admission(base, limit) {
+    make result := arena["create"](base, limit)
+    when result[0] == "ready" {
+        yield ["admit-policy-only", result[1]]
+    }
+    yield ["deny", "invalid-arena-descriptor"]
+}
+
+# 3. Virtual memory.
+# Page-table mutation, physical allocation and TLB invalidation stay native.
+export craft virtual_mapping_admission(virtual_base, physical_base, bytes, permissions) {
+    when not vm["mapping_valid"](virtual_base, physical_base, bytes, permissions) {
+        yield ["deny", "invalid-page-mapping"]
+    }
+    yield ["admit-policy-only", virtual_base, physical_base, bytes, permissions]
+}
+
+# 4. Process and scheduler policy.
+# A task-selection result is not a context switch.
+export craft process_spawn_admission(parent, child) {
+    make decision := process["spawn_policy"](parent, child)
+    when decision == "admit-policy-only" {
+        yield ["admit-policy-only", child[0], parent[0]]
+    }
+    yield ["deny", decision]
+}
+
+export craft process_transition_admission(current, next) {
+    when process["transition_valid"](current, next) {
+        yield ["admit-policy-only", current, next]
+    }
+    yield ["deny", "invalid-process-transition"]
+}
+
+export craft scheduler_selection(tasks) {
+    make selected := scheduler["pick_ready"](tasks)
+    when selected == "" {
+        yield ["idle-policy-only"]
+    }
+    yield ["selected-policy-only", selected]
+}
+
+# 5. Bounded IPC.
+# Queue admission does not block a thread, wake a receiver or switch contexts.
+# Message tuple: [sender_pid, schema_id, payload_bytes, payload_digest].
+export craft ipc_send_admission(queue, capacity, message) {
+    when size(message) != 4 {
+        yield ["deny", "invalid-message-descriptor"]
+    }
+    when message[0] <= 0 or message[1] == "" or message[3] == "" {
+        yield ["deny", "invalid-message-identity"]
+    }
+    when message[2] < 0 or message[2] > 4096 {
+        yield ["deny", "message-size-limit"]
+    }
+    make result := ipc["send"](queue, capacity, message)
+    when result[0] == "sent" {
+        yield ["admit-policy-only", result[1]]
+    }
+    yield ["deny", result[0]]
+}
+
+export craft ipc_receive_admission(queue) {
+    make result := ipc["receive"](queue)
+    when result[0] == "received" {
+        yield ["admit-policy-only", result[2], result[1]]
+    }
+    yield ["deny", result[0]]
+}
+
+# 6. Filesystem and transactional journal.
+# DAKFS on-disk layout, content hashing, block allocation, writes and flushes
+# need their own versioned storage/backend contracts; this composes existing
+# VFS path/access policy and crash-journal admission only.
+export craft filesystem_path_admission(components) {
+    when vfs["components_valid"](components) {
+        yield ["admit-policy-only", "vfs-path"]
+    }
+    yield ["deny", "invalid-path-components"]
+}
+
+export craft filesystem_access_admission(mount, operation, grants) {
+    make decision := vfs["access_policy"](mount, operation, grants)
+    when decision == "allow-policy-only" {
+        yield ["admit-policy-only", "vfs-access"]
+    }
+    yield ["deny", decision]
+}
+
+export craft dakfs_journal_prepare_admission(entries, transaction_kind, content_digest) {
+    yield journal["append_decision"](entries, transaction_kind, content_digest)
+}
+
+export craft dakfs_journal_commit_admission(entry, payload_flushed, metadata_flushed) {
+    yield journal["commit_decision"](entry, payload_flushed, metadata_flushed)
+}
+
+# 7. Driver ABI, MMIO, DMA and NVMe.
+# No PCI scan, BAR mapping, MMIO access, IOMMU programming or doorbell write
+# happens in this policy layer.
+export craft driver_descriptor_admission(descriptor, expected_abi, supported_buses, grants) {
+    make decision := driver_abi["load_policy"](
+        descriptor, expected_abi, supported_buses, grants
+    )
+    when decision == "descriptor-approved" {
+        yield ["admit-policy-only", descriptor[0]]
+    }
+    yield ["deny", "driver-descriptor-rejected"]
+}
+
+export craft mmio_operation_admission(region, offset, width, operation, grants) {
+    make decision := mmio["access_valid"](
+        region, offset, width, operation, grants
+    )
+    when decision == "call-trusted-mmio-adapter" {
+        yield ["admit-policy-only", "mmio-operation"]
+    }
+    yield ["deny", decision]
+}
+
+export craft dma_mapping_admission(buffer, caller_pid, iommu_available) {
+    make decision := dma["map_decision"](buffer, caller_pid, iommu_available)
+    when decision == "map-through-iommu" {
+        yield ["admit-policy-only", buffer[0]]
+    }
+    yield ["deny", decision]
+}
+
+export craft dma_submit_admission(buffer) {
+    make decision := dma["submit_transition"](buffer)
+    when decision[0] == "sync-for-device-then-submit" {
+        yield ["admit-policy-only", decision[1]]
+    }
+    yield ["deny", "invalid-dma-submit-transition"]
+}
+
+export craft dma_completion_admission(buffer) {
+    make decision := dma["completion_transition"](buffer)
+    when decision[0] == "sync-for-cpu" {
+        yield ["admit-policy-only", decision[1]]
+    }
+    yield ["deny", "invalid-dma-completion-transition"]
+}
+
+export craft dma_release_admission(buffer) {
+    make decision := dma["release_decision"](buffer)
+    when decision == "unmap-and-release" {
+        yield ["admit-policy-only", buffer[0]]
+    }
+    yield ["deny", decision]
+}
+
+# PCI tuple: [class, subclass, programming_interface, vendor_id, device_id, version].
+# MMIO descriptor uses the DAK drivers/mmio.rpr seven-field shape.
+export craft nvme_controller_admission(
+    pci,
+    descriptor,
+    expected_abi,
+    supported_buses,
+    grants,
+    mmio_region
+) {
+    when size(pci) != 6 {
+        yield ["deny", "invalid-pci-descriptor"]
+    }
+    when pci[0] != 1 or pci[1] != 8 or pci[2] != 2 {
+        yield ["deny", "not-nvme-controller"]
+    }
+    when pci[3] <= 0 or pci[3] > 65535 or pci[4] <= 0 or pci[4] > 65535 {
+        yield ["deny", "invalid-pci-identity"]
+    }
+    when pci[5] < 66304 or pci[5] > 4294967295 {
+        yield ["deny", "unsupported-nvme-version"]
+    }
+    when driver_abi["load_policy"](
+        descriptor, expected_abi, supported_buses, grants
+    ) != "descriptor-approved" {
+        yield ["deny", "driver-descriptor-rejected"]
+    }
+    when not mmio["region_valid"](mmio_region) {
+        yield ["deny", "invalid-nvme-register-window"]
+    }
+    yield ["admit-policy-only", "nvme-controller", pci[3], pci[4]]
+}
+
+# NVMe command tuple:
+# [opcode, namespace_id, starting_lba, block_count, block_bytes, prp1, prp2].
+# This is command-shape validation, not queue submission or device execution.
+export craft nvme_command_admission(command, namespace_blocks) {
+    when size(command) != 7 {
+        yield ["deny", "invalid-nvme-command"]
+    }
+    when command[0] != 1 and command[0] != 2 {
+        yield ["deny", "unsupported-nvme-opcode"]
+    }
+    when command[1] <= 0 or command[1] > 4294967295 {
+        yield ["deny", "invalid-namespace"]
+    }
+    when namespace_blocks <= 0 or command[2] < 0 or command[2] > namespace_blocks {
+        yield ["deny", "invalid-lba"]
+    }
+    when command[3] <= 0 or command[3] > 65536 {
+        yield ["deny", "invalid-block-count"]
+    }
+    when command[3] > namespace_blocks - command[2] {
+        yield ["deny", "namespace-range-overflow"]
+    }
+    when command[4] != 512 and command[4] != 4096 {
+        yield ["deny", "unsupported-logical-block-size"]
+    }
+    when command[3] > 2097152 / command[4] {
+        yield ["deny", "transfer-size-limit"]
+    }
+    when command[5] < 4096 {
+        yield ["deny", "invalid-prp1"]
+    }
+    make transfer_bytes := command[3] * command[4]
+    make prp1_bytes := 4096 - (command[5] % 4096)
+    when transfer_bytes > prp1_bytes {
+        when command[6] < 4096 or command[6] % 4096 != 0 {
+            yield ["deny", "invalid-prp2"]
+        }
+    }
+    yield ["admit-policy-only", command[0], command[1], transfer_bytes]
+}
+
+# 8. Syscall ABI and minimal userland facade.
+# Syscalls are checked here; the native DABI64 entry/return path owns execution.
+export craft syscall_dispatch_admission(descriptor, args, payload_bytes, caller_state, grants) {
+    make decision := syscall["request_decision"](
+        descriptor, args, payload_bytes, caller_state, grants
+    )
+    when decision == "dispatch-to-kernel-handler" {
+        yield ["admit-policy-only", descriptor[0], descriptor[1]]
+    }
+    yield ["deny", decision]
+}
+
+export craft userland_stdio_write_admission(fd, byte_count, caller_state, grants) {
+    when fd != 1 and fd != 2 {
+        yield ["deny", "invalid-output-descriptor"]
+    }
+    when byte_count < 0 or byte_count > 4096 {
+        yield ["deny", "stdio-buffer-limit"]
+    }
+    make descriptor := [1, "stdio.write", 2, 2, "stdio.write", 4096, true]
+    make decision := syscall["request_decision"](
+        descriptor, [fd, byte_count], byte_count, caller_state, grants
+    )
+    when decision == "dispatch-to-kernel-handler" {
+        yield ["admit-policy-only", fd, byte_count]
+    }
+    yield ["deny", decision]
+}
+
+# 9. Build/release graph.
+# The current Reaper target is intentionally not promoted to freestanding.
+export craft kernel_build_graph_admission(target, components) {
+    when not build["target_valid"](target) {
+        yield ["deny", "invalid-build-target"]
+    }
+    when not build["build_order_valid"](components, target) {
+        yield ["deny", "invalid-build-order"]
+    }
+    yield ["admit-policy-only", size(components)]
+}
+
+export craft kernel_artifact_admission(digest, signature_valid, target_match, reproducible) {
+    yield build["artifact_policy"](
+        digest, signature_valid, target_match, reproducible
+    )
+}
+
+# Promotion order for the actual kernel target:
+# frozen target/ABI -> freestanding compiler -> object emission -> linker/layout
+# -> ABI conformance -> QEMU boot. This function records evidence only.
+export craft kernel_target_promotion_decision(
+    target_frozen,
+    freestanding_compiler,
+    direct_object_emission,
+    linker_layout_verified,
+    abi_conformance,
+    qemu_boot_verified
+) {
+    when not target_frozen {
+        yield "blocked-target-and-abi-undecided"
+    }
+    when not freestanding_compiler {
+        yield "blocked-freestanding-compiler"
+    }
+    when not direct_object_emission {
+        yield "blocked-direct-object-emission"
+    }
+    when not linker_layout_verified {
+        yield "blocked-linker-layout"
+    }
+    when not abi_conformance {
+        yield "blocked-abi-conformance"
+    }
+    when not qemu_boot_verified {
+        yield "blocked-qemu-boot-evidence"
+    }
+    yield "target-verified"
+}
+
+# Explicitly prevents the proposal's claims being confused with current DAK.
+export craft maturity_boundary() {
+    yield [
+        ["boot", "decoded-handoff-policy-only"],
+        ["physical-memory", "region-and-range-policy-only"],
+        ["virtual-memory", "mapping-admission-only"],
+        ["scheduler", "task-selection-policy-only-no-context-switch"],
+        ["ipc", "bounded-queue-policy-only-no-block-or-wakeup"],
+        ["filesystem", "vfs-and-journal-policy-only-no-durable-block-io"],
+        ["nvme", "controller-and-command-admission-only-no-queue-io"],
+        ["syscall", "capability-admission-only-no-entry-stub"],
+        ["userland", "stdio-request-policy-only-no-runtime"],
+        ["build", "graph-admission-only-no-freestanding-object"],
+        ["kernel-target", "blocked-until-reaper-native-and-qemu-gates"]
+    ]
+}

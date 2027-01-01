@@ -1,0 +1,33 @@
+# Potreby native policy/Reaper handoff acceptance tests.
+import "../source/potreby_ai.rpr" as ai
+
+make fallback := [2, 2, 0, 2, 1, 2, 0, 2]
+make valid_native := [0, 1, 2, 0, 1, 2, 0, 1]
+make selected_native := ai["choose_cpu_round_plan"](
+    true, valid_native, fallback
+)
+assert((selected_native :: size()) == 8, "native plan must contain exactly eight cells")
+assert(selected_native[0] == 0 and selected_native[7] == 1,
+       "a valid ready native plan must be accepted unchanged")
+
+make unavailable := ai["choose_cpu_round_plan"](
+    false, valid_native, fallback
+)
+assert(unavailable[0] == 2 and unavailable[1] == 2,
+       "an unavailable model must preserve the deterministic fallback")
+
+make invalid_native := [0, 1, 2, 0, 3, 2, 0, 1]
+make rejected := ai["choose_cpu_round_plan"](
+    true, invalid_native, fallback
+)
+assert(rejected[0] == 2 and rejected[4] == 1,
+       "out-of-range model actions must be rejected")
+
+make short_native := [0, 1, 2]
+make short_rejected := ai["choose_cpu_round_plan"](
+    true, short_native, fallback
+)
+assert((short_rejected :: size()) == 8 and short_rejected[0] == 2,
+       "a malformed plan length must use fallback")
+
+emit "POTREBY_NATIVE_POLICY_REAPER_HANDOFF: PASS"

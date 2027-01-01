@@ -1,0 +1,39 @@
+# OPlague tenant-scoped evidence access.
+# Local, read-only diagnostics only; no remote control or driver/device mutation.
+export craft oplague_tenant_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 7 { yield false }
+    when kind(evidence[0]) != "text" or kind(evidence[1]) != "text" or kind(evidence[2]) != "text" or kind(evidence[3]) != "text" or kind(evidence[4]) != "text" { yield false }
+    when size(trim(evidence[0])) == 0 or size(trim(evidence[1])) == 0 or size(trim(evidence[2])) == 0 or size(trim(evidence[3])) == 0 { yield false }
+    when size(evidence[4]) != 64 or kind(evidence[5]) != "number" or evidence[5] % 1 != 0 or evidence[5] < 1 { yield false }
+    yield evidence[6] == "valid" or evidence[6] == "review_required" or evidence[6] == "quarantined"
+}
+
+export craft oplague_tenant_principal_valid(principal) {
+    when kind(principal) != "list" or size(principal) != 4 { yield false }
+    when kind(principal[0]) != "text" or kind(principal[1]) != "text" { yield false }
+    when size(trim(principal[0])) == 0 or size(trim(principal[1])) == 0 { yield false }
+    when principal[2] != "owner" and principal[2] != "operator" and principal[2] != "viewer" and principal[2] != "auditor" { yield false }
+    yield principal[3] == "active"
+}
+
+export craft oplague_tenant_evidence_decision(principal, evidence, action, destination, consent, redaction_complete) {
+    when not oplague_tenant_principal_valid(principal) { yield "deny-invalid-principal" }
+    when not oplague_tenant_evidence_valid(evidence) { yield "deny-invalid-evidence" }
+    when principal[0] != evidence[0] { yield "deny-tenant-scope" }
+    when evidence[6] == "quarantined" { yield "deny-quarantined-evidence" }
+    when action == "inspect" or action == "compare" or action == "review" {
+        when principal[2] == "viewer" or principal[2] == "auditor" or principal[2] == "operator" or principal[2] == "owner" { yield "admit-local-read-only-inspection" }
+    }
+    when action == "export" {
+        when destination == "local" and (principal[2] == "owner" or principal[2] == "operator" or principal[2] == "auditor") { yield "admit-local-report" }
+        when destination == "external" { yield "deny-external-transfer-not-in-product-scope" }
+        yield "deny-export"
+    }
+    yield "deny-unsupported-action"
+}
+
+export craft oplague_tenant_mutation_decision(operation) {
+    when kind(operation) != "text" { yield "deny-invalid-operation" }
+    when operation == "driver.install" or operation == "driver.remove" or operation == "driver.load" or operation == "firmware.write" or operation == "device.write" or operation == "network.send" { yield "deny-read-only-product-boundary" }
+    yield "not-an-authorized-device-mutation"
+}

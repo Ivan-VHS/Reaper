@@ -1,0 +1,33 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_frontend_limits.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from reaper.errors import LexError
+# py-import: from reaper.lexer import Lexer, tokenize
+# class FrontendLimitTests(unittest.TestCase)
+craft FrontendLimitTests__test_source_length_limit_fails_before_tokenization(self) {
+    # py-with: patch('reaper.lexer.MAX_SOURCE_CHARS', 8)
+    # py-with: self.assertRaisesRegex(LexError, '8-character limit')
+    make _ := Lexer("make value")["tokenize"]()
+}
+
+craft FrontendLimitTests__test_token_count_limit_is_enforced_while_scanning(self) {
+    # py-with: patch('reaper.lexer.MAX_TOKEN_COUNT', 2)
+    # py-with: self.assertRaisesRegex(LexError, 'token limit')
+    make _ := tokenize("make value := 1", "too-many-tokens.rpr")
+}
+
+craft FrontendLimitTests__test_normal_source_and_unicode_positions_are_unchanged(self) {
+    make tokens := tokenize("emit \"Привет\"\nemit 2", "unicode.rpr")
+    make _ := self["assertEqual"](tokens[0]["kind"], "EMIT")
+    make _ := self["assertEqual"](tokens[1]["kind"], "STRING")
+    make _ := self["assertEqual"](tokens[1]["value"], "Привет")
+    make _ := self["assertEqual"](tokens[(-1)]["kind"], "EOF")
+    make _ := self["assertEqual"](tokens[(-1)]["line"], 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,273 @@
+# Converted from Python: integrated/Reaper/tests/test_typecheck.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.typecheck import BUILTIN_EFFECTS, SUPPORTED_EFFECTS, check_source
+# class StaticTypeCheckerTests(unittest.TestCase)
+craft StaticTypeCheckerTests__test_accepts_numeric_expressions_and_inferred_lists(self) {
+    make result := check_source("\n        make subtotal := 40 + 2\n        make values := [1, 2, 3]\n        emit subtotal\n        emit values[0]\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_rejects_text_as_a_numeric_operand(self) {
+    make result := check_source("make invalid := \"forty\" * 2")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0004")
+}
+
+craft StaticTypeCheckerTests__test_rejects_text_concatenation_with_a_number(self) {
+    make result := check_source("emit \"count: \" ++ 3")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0005")
+}
+
+craft StaticTypeCheckerTests__test_detects_reassignment_of_immutable_binding(self) {
+    make result := check_source("\n        make answer := 42\n        change answer := 43\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0002")
+}
+
+craft StaticTypeCheckerTests__test_rejects_mutable_reassignment_to_an_incompatible_type(self) {
+    make result := check_source("\n        vary count := 3\n        change count := \"three\"\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0001")
+}
+
+craft StaticTypeCheckerTests__test_allows_safe_integer_to_float_widening(self) {
+    make result := check_source("\n        vary ratio := 1.5\n        change ratio := 2\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_checks_user_function_arity(self) {
+    make result := check_source("\n        craft add(left, right) { yield left + right }\n        emit add(1)\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0007")
+}
+
+craft StaticTypeCheckerTests__test_mood_of_is_registered_as_a_map_builtin(self) {
+    make result := check_source("\n        joyful craft welcome() { yield \"hello\" }\n        emit mood_of(welcome)\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_checks_index_type(self) {
+    make result := check_source("\n        make values := [10, 20]\n        emit values[\"first\"]\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0003")
+}
+
+craft StaticTypeCheckerTests__test_recognizes_collection_pipeline(self) {
+    make result := check_source("\n        craft double(value) { yield value * 2 }\n        make values := [1, 2, 3] :: map(double)\n        emit values\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_typed_parameters_and_return_types_are_checked(self) {
+    make valid := check_source("\n        @mode flow\n        craft add(left: Int, right: Int) -> Int {\n            yield left + right\n        }\n        emit add(20, 22)\n        ")
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make invalid_argument := check_source("\n        @mode flow\n        craft add(left: Int, right: Int) -> Int {\n            yield left + right\n        }\n        emit add(\"twenty\", 22)\n        ")
+    make _ := self["assertFalse"](invalid_argument["ok"])
+    make _ := self["assertIn"]("RPR-T0014", "[item.code for item in invalid_argument.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_explicit_return_type_is_checked(self) {
+    make result := check_source("\n        @mode flow\n        craft invalid() -> Int {\n            yield \"not an integer\"\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0013", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_generic_function_infers_type_arguments(self) {
+    make result := check_source("\n        @mode flow\n        craft identity<T>(value: T) -> T {\n            yield value\n        }\n        craft twice<T: Numeric>(value: T) -> T {\n            yield value * 2\n        }\n        make answer := identity(42)\n        make doubled := twice(answer)\n        emit doubled\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_generic_trait_bounds_reject_unsupported_types(self) {
+    make result := check_source("\n        @mode flow\n        craft twice<T: Numeric>(value: T) -> T {\n            yield value * 2\n        }\n        emit twice(\"not numeric\")\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertTrue"](any("(item.code in {'RPR-T0014', 'RPR-T0015'} for item in result.diagnostics)"), result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_result_and_option_generic_types_are_checked(self) {
+    make result := check_source("\n        @mode flow\n        craft parse_count(value: Int) -> Result<Int, Text> {\n            when value >= 0 {\n                yield ok(value)\n            } otherwise {\n                yield err(\"negative\")\n            }\n        }\n        craft find_label(value: Text) -> Option<Text> {\n            yield some(value)\n        }\n        make parsed := parse_count(7)\n        make label := find_label(\"ready\")\n        emit result_is_ok(parsed)\n        emit option_is_some(label)\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_result_and_option_type_arity_is_checked(self) {
+    make result := check_source("\n        @mode flow\n        craft invalid() -> Result<Int> {\n            yield ok(1)\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0017", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_builtin_effect_registry_is_complete_and_supported(self) {
+    make _ := self["assertEqual"](BUILTIN_EFFECTS["say"], "console")
+    make _ := self["assertEqual"](BUILTIN_EFFECTS["file_open"], "filesystem")
+    make _ := self["assertEqual"](BUILTIN_EFFECTS["ffi_open"], "native")
+    make _ := self["assertEqual"](BUILTIN_EFFECTS["heap_collect"], "allocate")
+    make _ := self["assertEqual"](BUILTIN_EFFECTS["consent_revoke"], "unsafe")
+    make _ := self["assertTrue"](set(BUILTIN_EFFECTS["values"]())["issubset"](SUPPORTED_EFFECTS))
+}
+
+craft StaticTypeCheckerTests__test_function_effect_contracts_are_enforced(self) {
+    make valid := check_source("\n        @mode flow\n        craft announce(message: Text) -> Nothing effects(console) {\n            say(message)\n        }\n        craft run() -> Nothing effects(console) {\n            announce(\"ready\")\n        }\n        ")
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make invalid := check_source("\n        @mode flow\n        craft announce(message: Text) -> Nothing effects(console) {\n            say(message)\n        }\n        craft run() -> Nothing effects() {\n            announce(\"ready\")\n        }\n        ")
+    make _ := self["assertFalse"](invalid["ok"])
+    make _ := self["assertIn"]("RPR-EFF0002", "[item.code for item in invalid.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_builtin_effect_contracts_are_enforced(self) {
+    make valid := check_source("\n        craft run() -> Nothing effects(console) {\n            say(\"ready\")\n        }\n        ")
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make invalid := check_source("\n        craft run() -> Nothing effects() {\n            say(\"ready\")\n        }\n        ")
+    make _ := self["assertFalse"](invalid["ok"])
+    make _ := self["assertIn"]("RPR-EFF0002", "[item.code for item in invalid.diagnostics]")
+    make filesystem := check_source("\n        craft run() -> Nothing effects() {\n            file_open(\"state.json\")\n        }\n        ")
+    make _ := self["assertFalse"](filesystem["ok"])
+    make _ := self["assertIn"]("RPR-EFF0002", "[item.code for item in filesystem.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_unknown_effect_names_are_rejected(self) {
+    make result := check_source("\n        @mode flow\n        craft run() -> Nothing effects(telepathy) {\n            yield nothing\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-EFF0001", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_effect_inference_propagates_through_transitive_calls(self) {
+    make result := check_source("\n        craft announce() -> Nothing effects(console) {\n            say(\"ready\")\n        }\n        craft relay() -> Nothing effects(console) {\n            announce()\n        }\n        craft run() -> Nothing effects() {\n            relay()\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make mismatch := next("(item for item in result.diagnostics if item.code == 'RPR-EFF0002' and item.details.get('function') == 'run')")
+    make _ := self["assertEqual"](mismatch["details"]["missing_effects"], ["console"])
+    make summaries := "{item['function']: item for item in result.as_dict()['function_effects']}"
+    make _ := self["assertEqual"](summaries["relay"]["inferred_effects"], ["console"])
+    make _ := self["assertEqual"](summaries["run"]["inferred_effects"], ["console"])
+}
+
+craft StaticTypeCheckerTests__test_builtin_file_operations_require_filesystem_and_allocation(self) {
+    make valid := check_source("\n        craft load(path: Text) -> Text effects(filesystem, allocate) {\n            yield file_read(file_open(path))\n        }\n        ")
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make invalid := check_source("\n        craft load(path: Text) -> Text effects(filesystem) {\n            yield file_read(file_open(path))\n        }\n        ")
+    make _ := self["assertFalse"](invalid["ok"])
+    make missing := "[item.details.get('missing_effects') for item in invalid.diagnostics if item.code == 'RPR-EFF0002']"
+    make _ := self["assertIn"](["allocate"], missing)
+}
+
+craft StaticTypeCheckerTests__test_effectful_callbacks_are_included_in_the_caller_contract(self) {
+    make result := check_source("\n        craft announce(value: Text) -> Nothing effects(console) {\n            say(value)\n        }\n        craft dispatch(values: List<Text>) -> List<Nothing> effects() {\n            yield map(values, announce)\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make diagnostic := next("(item for item in result.diagnostics if item.code == 'RPR-EFF0002')")
+    make _ := self["assertEqual"](diagnostic["details"]["function"], "dispatch")
+    make _ := self["assertEqual"](diagnostic["details"]["missing_effects"], ["console"])
+}
+
+craft StaticTypeCheckerTests__test_calling_unannotated_function_reports_inferred_quickfix_data(self) {
+    make result := check_source("\n        craft announce() -> Nothing {\n            say(\"ready\")\n        }\n        craft run() -> Nothing effects(console) {\n            announce()\n        }\n        ")
+    make diagnostic := next("(item for item in result.diagnostics if item.code == 'RPR-EFF0003')")
+    make _ := self["assertEqual"](diagnostic["details"]["function"], "announce")
+    make _ := self["assertEqual"](diagnostic["details"]["required_effects"], ["console"])
+}
+
+craft StaticTypeCheckerTests__test_reference_types_are_preserved_in_signature_metadata(self) {
+    # py-import: from reaper.parser import parse
+    make tree := parse("@mode flow\ncraft borrow(value: &Item) -> &Item { yield value }")
+    make signature := tree["children"][0]["metadata"]
+    make _ := self["assertEqual"](signature["parameter_types"], ["&Item"])
+    make _ := self["assertEqual"](signature["return_type"], "&Item")
+}
+
+craft StaticTypeCheckerTests__test_nested_generic_and_mutable_borrow_types_preserve_signature_metadata(self) {
+    # py-import: from reaper.parser import parse
+    make tree := parse("craft inspect(value: &mut Map<Text, List<Int>>) -> Result<List<Int>, Text> { yield ok([]) }")
+    make signature := tree["children"][0]["metadata"]
+    make _ := self["assertEqual"](signature["parameter_types"], ["&mut Map<Text, List<Int>>"])
+    make _ := self["assertEqual"](signature["return_type"], "Result<List<Int>, Text>")
+}
+
+craft StaticTypeCheckerTests__test_allows_text_keys_on_unknown_map_like_host_values(self) {
+    make result := check_source("\n        make report := read_json(\"report.json\")\n        emit report[\"schema\"]\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_zdmo_numeric_operators_require_numeric_operands(self) {
+    make valid := check_source("\n        make settled := 24 +- 24\n        make adjusted := 17 -- 5\n        emit settled\n        emit adjusted\n        ")
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make invalid := check_source("emit \"24\" +- 24")
+    make _ := self["assertFalse"](invalid["ok"])
+    make _ := self["assertIn"]("RPR-T0004", "[item.code for item in invalid.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_zdmo_wrappers_have_generic_payload_types_and_known_members(self) {
+    make result := check_source("\n        make adjusted := 17 -- 5\n        make award := adjusted =+ {rank: \"gold\", reason: \"verified\"}\n        make hidden := award =$= {bytes: 16, ttl: 32, tag: \"shadow\"}\n        emit hidden.value.value\n        emit hidden.medal.rank\n        emit hidden.receipt.bytes\n        emit hidden.live\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_zdmo_rejects_unknown_members_on_typed_wrappers(self) {
+    make result := check_source("\n        make award := 7 =+ {rank: \"silver\"}\n        emit award.secret\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0008", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_zdmo_rejects_invalid_literal_metadata_and_unknown_fields(self) {
+    make invalid_rank := check_source("make award := 7 =+ {rank: \"platinum\"}")
+    make _ := self["assertFalse"](invalid_rank["ok"])
+    make _ := self["assertIn"]("RPR-T0018", "[item.code for item in invalid_rank.diagnostics]")
+    make invalid_pool := check_source("make hidden := 7 =$= {bytes: 128, ttl: 4, tag: \"shadow\"}")
+    make _ := self["assertFalse"](invalid_pool["ok"])
+    make _ := self["assertIn"]("RPR-T0018", "[item.code for item in invalid_pool.diagnostics]")
+    make unknown_field := check_source("make award := 7 =+ {rank: \"gold\", secret: \"x\"}")
+    make _ := self["assertFalse"](unknown_field["ok"])
+    make _ := self["assertIn"]("RPR-T0018", "[item.code for item in unknown_field.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_obscura_only_forwards_medal_fields_from_medaled_payloads(self) {
+    make result := check_source("\n        make raw := 7 =$= {bytes: 8}\n        emit raw.medal.rank\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0008", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_zdmo_rejects_non_map_metadata(self) {
+    make result := check_source("make award := 7 =+ \"gold\"")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0008", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticTypeCheckerTests__test_rejects_indexing_a_scalar_value(self) {
+    make result := check_source("\n        make count := 42\n        emit count[0]\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0008")
+}
+
+craft StaticTypeCheckerTests__test_reports_non_iterable_values(self) {
+    make result := check_source("\n        each item in 42 {\n            emit item\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0008")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}
+# class StaticOwnershipTests(unittest.TestCase)
+craft StaticOwnershipTests__test_accepts_resource_create_borrow_and_single_release(self) {
+    make result := check_source("\n        craft load(path: Text) -> Nothing effects(filesystem, allocate) {\n            make file := file_open(path)\n            emit file_read(file)\n            file_close(file)\n        }\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticOwnershipTests__test_rejects_copying_a_linear_resource_owner(self) {
+    make result := check_source("\n        craft load(path: Text) -> Nothing effects(filesystem, allocate) {\n            make file := file_open(path)\n            make alias := file\n            file_close(file)\n        }\n        ")
+    make _ := self["assertIn"]("RPR-O0002", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticOwnershipTests__test_rejects_use_after_release(self) {
+    make result := check_source("\n        craft load(path: Text) -> Nothing effects(filesystem, allocate) {\n            make file := file_open(path)\n            file_close(file)\n            emit file_read(file)\n        }\n        ")
+    make _ := self["assertIn"]("RPR-O0004", "[item.code for item in result.diagnostics]")
+}
+
+craft StaticOwnershipTests__test_reports_unreleased_resource_at_scope_exit(self) {
+    make result := check_source("\n        craft load(path: Text) -> Nothing effects(filesystem, allocate) {\n            make file := file_open(path)\n            emit file_read(file)\n        }\n        ")
+    make diagnostic := next("(item for item in result.diagnostics if item.code == 'RPR-O0001')")
+    make _ := self["assertEqual"](diagnostic["severity"], "warning")
+    make _ := self["assertEqual"](diagnostic["details"]["resource"], "file")
+}
+
+craft StaticOwnershipTests__test_rejects_resource_state_mismatch_across_branches(self) {
+    make result := check_source("\n        craft load(path: Text, should_close: Bool) -> Nothing effects(filesystem, allocate) {\n            make file := file_open(path)\n            when should_close {\n                file_close(file)\n            } otherwise {\n                emit file_read(file)\n            }\n        }\n        ")
+    make _ := self["assertIn"]("RPR-O0007", "[item.code for item in result.diagnostics]")
+}

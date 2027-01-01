@@ -1,0 +1,12 @@
+# Converted from Kotlin: source-portfolio/VentuSample/mobile/android/app/src/main/java/org/ivanvhs/ventusample/mobile/MobileRenderBounds.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.ventusample.mobile
+
+# kt: object MobileRenderBounds {
+    craft validate(bpm, seed, bars) {
+        # kt: require(bpm in 60..190) { "Tempo must be 60–190 BPM" }
+        # kt: require(bars in 1..8) { "Mobile render is limited to 1–8 bars per job" }
+        # kt: require(seed >= 0) { "Seed must be non-negative" }
+    }
+}

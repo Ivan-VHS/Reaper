@@ -1,0 +1,7 @@
+# Converted from C#: examples/native-languages/csharp/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+# cs: internal readonly record struct CheckedValue(bool Success,int Value);
+# cs: internal static class NativeMethods { const string Lib="ivhs_native_interop"; [DllImport(Lib,EntryPoint="ivhs_checked_add_i32",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)][return:MarshalAs(UnmanagedType.I1)] internal static extern bool Add(int lhs,int rhs,out int result); [DllImport(Lib,EntryPoint="ivhs_checked_add_i32",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)][return:MarshalAs(UnmanagedType.I1)] internal static extern bool AddNull(int lhs,int rhs,IntPtr result); }
+# cs: internal static class Program { static CheckedValue Add(int a,int b){bool ok=NativeMethods.Add(a,b,out int value);return new(ok,value);} static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);} static int Main(){Check(Add(19,23) is {Success:true,Value:42},"positive addition");Check(Add(-8,3) is {Success:true,Value:-5},"negative addition");Check(!Add(int.MaxValue,1).Success,"overflow rejection");Check(!NativeMethods.AddNull(1,2,IntPtr.Zero),"null pointer rejection");Console.WriteLine("C# 12 / .NET 8 P/Invoke interoperability: PASS");return 0;} }

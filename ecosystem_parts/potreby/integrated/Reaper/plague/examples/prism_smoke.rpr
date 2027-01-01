@@ -1,0 +1,218 @@
+# Reaper-native Prism / Base / Delocator conformance smoke.
+import "../engine/prism.rpr" as prism
+
+make manifest_digest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make scan_digest := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+make docs_digest := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+make delocator := {
+    "schema": "reaper.delocator-manifest/v1",
+    "id": "delocator_core",
+    "version": "1.4.0",
+    "abi": 1,
+    "digest": manifest_digest,
+    "functions": [
+        {
+            "id": "scan_deps",
+            "version": "1.0.0",
+            "abi": 1,
+            "depends_on": [],
+            "capabilities": ["repo.read"],
+            "read_set": ["src/public/**"],
+            "write_set": [],
+            "digest": scan_digest,
+            "deterministic": true
+        },
+        {
+            "id": "doc_synthesizer",
+            "version": "1.2.0",
+            "abi": 1,
+            "depends_on": ["scan_deps"],
+            "capabilities": ["repo.read", "report.write"],
+            "read_set": ["src/public/**"],
+            "write_set": ["docs/**"],
+            "digest": docs_digest,
+            "deterministic": true
+        },
+        {
+            "id": "unused_summarizer",
+            "version": "1.0.0",
+            "abi": 1,
+            "depends_on": [],
+            "capabilities": ["repo.read"],
+            "read_set": ["docs/**"],
+            "write_set": [],
+            "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "deterministic": true
+        }
+    ]
+}
+
+make prism_spec := {
+    "schema": "reaper.prism/v1",
+    "id": "docs_and_contracts",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**", "docs/**"],
+    "exclude": ["src/public/generated/**"],
+    "saturators": ["doc_synthesizer"],
+    "capabilities": ["repo.read", "report.write"],
+    "post_rules": ["public_docs_complete"],
+    "budget": {
+        "max_functions": 8,
+        "max_capabilities": 16
+    }
+}
+
+make compiled := prism["compile_plan"](prism_spec, delocator)
+assert(compiled[0] == "ready", "valid Prism/Delocator pair must compile")
+make plan := compiled[1]
+assert(plan["schema"] == "reaper.prism-plan/v1", "plan schema must be stable")
+assert(size(plan["nodes"]) == 2, "lazy closure must include only the selected saturator and its dependency")
+assert(plan["nodes"][0]["id"] == "scan_deps", "dependencies must precede dependants")
+assert(plan["nodes"][1]["id"] == "doc_synthesizer", "selected saturator must remain in the plan")
+assert(plan["capability_count"] == 3, "capability budget must count declared needs")
+
+make repeated := prism["compile_plan"](prism_spec, delocator)
+assert(repeated[0] == "ready" and repeated[1] == plan, "identical descriptors must produce identical plans")
+
+make tie_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "tie_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**", "docs/**"],
+    "exclude": [],
+    "saturators": ["unused_summarizer", "scan_deps"],
+    "capabilities": ["repo.read"],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 8}
+}
+make tie_result := prism["compile_plan"](tie_prism, delocator)
+assert(tie_result[0] == "ready", "independent saturators must form a valid plan")
+assert(tie_result[1]["nodes"][0]["id"] == "scan_deps", "lexically smallest ready ID must win the tie")
+assert(tie_result[1]["nodes"][1]["id"] == "unused_summarizer", "remaining ready node must follow deterministically")
+
+make scope_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "scope_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**"],
+    "exclude": [],
+    "saturators": ["doc_synthesizer"],
+    "capabilities": ["repo.read", "report.write"],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 16}
+}
+make scope_result := prism["compile_plan"](scope_prism, delocator)
+assert(scope_result[0] == "blocked" and scope_result[1] == "write_scope_not_declared:docs/**", "write patterns outside Prism include must be rejected")
+
+make denied_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "denied_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**", "docs/**"],
+    "exclude": [],
+    "saturators": ["doc_synthesizer"],
+    "capabilities": [],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 16}
+}
+make denied := prism["compile_plan"](denied_prism, delocator)
+assert(denied[0] == "blocked" and denied[1] == "capability_denied:repo.read", "ungranted capability must fail closed")
+
+make missing_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "missing_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**"],
+    "exclude": [],
+    "saturators": ["not_registered"],
+    "capabilities": ["repo.read"],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 16}
+}
+make missing := prism["compile_plan"](missing_prism, delocator)
+assert(missing[0] == "blocked" and missing[1] == "missing_saturator:not_registered", "unknown saturator must be rejected")
+
+make wrong_abi_manifest := {
+    "schema": "reaper.delocator-manifest/v1",
+    "id": "delocator_core",
+    "version": "1.4.0",
+    "abi": 2,
+    "digest": manifest_digest,
+    "functions": delocator["functions"]
+}
+make wrong_abi := prism["compile_plan"](prism_spec, wrong_abi_manifest)
+assert(wrong_abi[0] == "blocked" and wrong_abi[1] == "delocator_abi_mismatch", "ABI mismatch must be rejected")
+
+make cycle_manifest := {
+    "schema": "reaper.delocator-manifest/v1",
+    "id": "delocator_core",
+    "version": "1.4.0",
+    "abi": 1,
+    "digest": manifest_digest,
+    "functions": [
+        {
+            "id": "cycle_a", "version": "1.0.0", "abi": 1,
+            "depends_on": ["cycle_b"], "capabilities": [],
+            "read_set": [], "write_set": [], "digest": scan_digest, "deterministic": true
+        },
+        {
+            "id": "cycle_b", "version": "1.0.0", "abi": 1,
+            "depends_on": ["cycle_a"], "capabilities": [],
+            "read_set": [], "write_set": [], "digest": docs_digest, "deterministic": true
+        }
+    ]
+}
+make cycle_prism := {
+    "schema": "reaper.prism/v1",
+    "id": "cycle_prism",
+    "target": "repo://billing",
+    "lens": "public_interfaces",
+    "delocator_id": "delocator_core",
+    "delocator_version": "1.4.0",
+    "abi": 1,
+    "include": ["src/public/**"],
+    "exclude": [],
+    "saturators": ["cycle_a"],
+    "capabilities": [],
+    "post_rules": [],
+    "budget": {"max_functions": 8, "max_capabilities": 16}
+}
+make cycle := prism["compile_plan"](cycle_prism, cycle_manifest)
+assert(cycle[0] == "blocked" and cycle[1] == "dependency_cycle", "dependency cycles must be rejected")
+
+make run_result := prism["base_new_run"]("run_001", "repo://billing", manifest_digest)
+assert(run_result[0] == "ready", "valid Base run must start in INIT")
+make mounted := prism["base_advance"](run_result[1], "MOUNT")
+assert(mounted[0] == "ready" and mounted[1]["state"] == "MOUNT", "INIT must advance to MOUNT")
+make invalid_transition := prism["base_advance"](run_result[1], "PROJECT")
+assert(invalid_transition[0] == "blocked", "Base must reject skipping MOUNT")
+make projected := prism["base_advance"](mounted[1], "PROJECT")
+assert(projected[0] == "ready", "MOUNT must advance to PROJECT")
+
+make invalid_digest := prism["base_new_run"]("run_002", "repo://billing", "bad")
+assert(invalid_digest[0] == "blocked", "Base must reject an unpinned source revision")
+assert(not prism["valid_path_pattern"]("../outside/**"), "path traversal patterns must be rejected")
+assert(not prism["valid_path_pattern"]("C:/outside/**"), "absolute drive paths must be rejected")
+
+emit "PLAGUE_PRISM_DELOCATOR_V1_OK"

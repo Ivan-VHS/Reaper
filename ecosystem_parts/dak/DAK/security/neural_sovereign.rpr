@@ -1,0 +1,29 @@
+# Neural-Sovereign Shield (NSS): signed, bounded NPU admission.
+# The native NPU driver still enforces isolation, quotas and device ownership.
+
+import "./capability_broker.rpr" as broker
+
+# Pact: [principal, npu_id, model_sha256, signature_verified,
+#        digest_verified, user_approved, memory_bytes, window_us].
+export craft pact_valid(pact) {
+    when kind(pact) != "list" or size(pact) != 8 { yield false }
+    when kind(pact[0]) != "text" or size(pact[0]) == 0 { yield false }
+    when kind(pact[1]) != "text" or size(pact[1]) == 0 { yield false }
+    when kind(pact[2]) != "text" or size(pact[2]) != 64 { yield false }
+    when kind(pact[3]) != "boolean" or kind(pact[4]) != "boolean" or
+         kind(pact[5]) != "boolean" { yield false }
+    when kind(pact[6]) != "number" or pact[6] <= 0 or pact[6] > 1073741824 or pact[6] % 4096 != 0 { yield false }
+    when kind(pact[7]) != "number" or pact[7] <= 0 or pact[7] > 1000000 or pact[7] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft admission_decision(pact, grants) {
+    when not pact_valid(pact) { yield "deny-invalid-npu-pact" }
+    when not pact[3] { yield "deny-unsigned-npu-pact" }
+    when not pact[4] { yield "deny-unverified-model-digest" }
+    when not pact[5] { yield "deny-user-approval-required" }
+    when not broker["authorize"](grants, pact[0], pact[1], "npu.execute") {
+        yield "deny-npu-capability"
+    }
+    yield "admit-bounded-npu-session-policy-only"
+}

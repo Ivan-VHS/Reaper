@@ -1,0 +1,54 @@
+import "../research/experience_shell.rpr" as shell
+
+assert(shell["page_valid"]("proofs"), "proof research page")
+assert(shell["page_valid"]("computational_evidence"), "computational evidence page")
+assert(not shell["page_valid"]("npu_monitor"), "Kaskad is not a hardware dashboard")
+assert(shell["action_decision"]("proofs", "check-proof-obligations", true, "research_workspace", false) == "dispatch-research-service", "proof review route")
+assert(shell["action_decision"]("computational_evidence", "run-bounded-computation", true, "research_workspace", false) == "deny-confirmation", "computation requires confirmation")
+assert(shell["action_decision"]("proofs", "inspect-proof", true, "kernel", true) == "deny-scope", "research UI scope is isolated")
+assert(shell["action_decision_for_principal"]("proofs", "inspect-proof", "kaskad.proof.inspect", "research_workspace", true) == "dispatch-research-service", "exact proof capability admitted")
+assert(shell["action_decision_for_principal"]("proofs", "inspect-proof", "kaskad.computation.inspect", "research_workspace", true) == "deny-capability", "cross-domain capability denied")
+assert(shell["action_decision_for_principal"]("computational_evidence", "run-bounded-computation", "kaskad.computation.inspect", "research_workspace", false) == "deny-confirmation", "bounded computation still requires confirmation")
+assert(shell["action_decision_for_principal"]("claim_graph", "validate-graph", "kaskad.claims.inspect", "research_workspace", true) == "dispatch-research-service", "claim graph capability admitted")
+assert(shell["action_decision_for_principal"]("claim_graph", "validate-graph", "kaskad.proof.inspect", "research_workspace", true) == "deny-capability", "proof access cannot authorize claim graph mutation")
+make claim := ["KASKAD-C001", "claim title", "claim source", 4, 12, true]
+assert(shell["claim_record_valid"](claim), "claim record has provenance and bounded dependency counts")
+make proof := ["proof-1", "KASKAD-C001", "formal-proof", true, true]
+make computation := ["run-1", "KASKAD-C001", "computational", true, true]
+assert(shell["evidence_record_valid"](proof), "proof record is structurally valid")
+assert(shell["proof_admission"](proof) == "admit-formal-proof-evidence", "verified formal proof admitted")
+assert(shell["proof_admission"](computation) == "deny-wrong-evidence-kind", "computation cannot be relabelled as proof")
+assert(shell["computation_admission"]([100000, 60000, 1048576, true, true]) == "admit-reproducible-computation-only", "reproducible bounded computation admitted")
+assert(shell["computation_admission"]([100000, 60000, 1048576, false, true]) == "deny-unreproducible-computation", "unreproducible computation denied")
+assert(shell["computation_admission"]([100000, 60000, 1048576, true, false]) == "deny-missing-source-trace", "computation needs source trace")
+assert(shell["claim_verdict"](false, true, false, false) == "computationally-supported-not-proven", "computation is never promoted to proof")
+assert(shell["claim_verdict"](true, true, true, false) == "proof-reviewed", "independently reviewed proof is explicit")
+assert(shell["claim_verdict"](true, true, true, true) == "boundary-under-review", "open counterexample overrides a positive verdict")
+assert(shell["computation_profile_valid"]([1000, 30000, 65536, true]), "bounded computation profile")
+assert(not shell["computation_profile_valid"]([10000001, 30000, 65536, true]), "computation step ceiling enforced")
+assert(shell["review_verdict_valid"]("accept", 2, true), "review requires reviewers and complete evidence")
+assert(not shell["review_verdict_valid"]("accept", 0, true), "review without reviewer is rejected")
+assert(shell["export_admission"](true, true, true, false) == "admit-local-mathematical-publication", "math-first local publication admitted")
+assert(shell["export_admission"](true, true, false, false) == "deny-evidence-conflation", "publication labels must distinguish proof from computation")
+assert(shell["export_admission"](true, true, true, true) == "deny-external-transfer", "external transfer denied by default")
+
+# Agentic research controls never replace evidence review or alter formal proofs.
+assert(shell["research_ephemeral_panel_valid"](["claim-tools", "claim_graph", 3, 60, true]), "research context panel is bounded")
+assert(not shell["research_ephemeral_panel_valid"](["claim-tools", "claim_graph", 10, 60, true]), "research action count is capped")
+make research_plan := ["run-bounded-computation", 2, true, true, true, 9]
+assert(shell["research_intent_decision"](research_plan, 9, true, false) == "deny-user-approval", "bounded computation needs explicit approval")
+assert(shell["research_intent_decision"](research_plan, 10, true, true) == "deny-stale-or-unbounded-plan", "stale research preview is rejected")
+assert(shell["research_intent_decision"](research_plan, 9, true, true) == "dispatch-approved-research-service", "approved current research plan dispatches")
+make research_snapshot := ["kaskad.research-view.v1", "owner-1", "project-1", 9, 1000, false, false]
+assert(shell["research_semantic_snapshot_valid"](research_snapshot), "research snapshot retains metadata only")
+assert(shell["research_snapshot_restore_decision"](research_snapshot, "owner-1", "project-1", true) == "restore-research-workspace-view", "same-project view is restorable")
+assert(shell["research_snapshot_restore_decision"](research_snapshot, "owner-2", "project-1", true) == "deny-owner-mismatch", "cross-owner research restore denied")
+assert(shell["research_rollback_decision"]("draft-annotation", true, true, true) == "restore-reversible-research-view-state", "draft annotations are reversible")
+assert(shell["research_rollback_decision"]("formal-proof", true, true, true) == "deny-immutable-research-evidence", "formal proof is immutable")
+assert(shell["research_rollback_decision"]("evidence-record", true, true, true) == "deny-immutable-research-evidence", "evidence is immutable")
+assert(shell["research_privacy_flow"]("claim-metadata", "remote-network", true, true, true) == "deny-external-transfer", "research metadata is local-first")
+assert(shell["research_privacy_flow"]("claim-graph", "local-index", true, true, true) == "allow-declared-local-research-flow", "local graph index is allowed")
+assert(shell["research_adaptive_profile_valid"]([true, false, 24, true]), "reduced-motion research view is bounded")
+assert(not shell["research_adaptive_profile_valid"]([true, false, 60, true]), "eco visual update rate is capped")
+
+emit "KASKAD_RESEARCH_EXPERIENCE_SHELL:PASS"

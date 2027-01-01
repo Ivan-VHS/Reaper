@@ -1,0 +1,97 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/sdk.py
+# Target language: Reaper (.rpr)
+
+# Shared token access for trusted Duck applications.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import time
+# py-import: from typing import Any
+# py-import: from duckid.errors import ProviderError
+# py-import: from duckid.github import refresh_access_token
+# py-import: from duckid.github_app import create_installation_token
+# py-import: from duckid.identity_store import IdentityStore
+# py-import: from duckid.oidc_client import LocalOIDCClient
+# py-import: from duckid.oidc_external import ExternalOIDCProvider
+# py-import: from duckid.provider_catalog import ProviderCatalog
+# py-import: from duckid.vault import CredentialVault
+craft _expiry_timestamp(payload) {
+    make value := payload["get"]("expires_in")
+    if (value == nothing) {
+        yield nothing
+    }
+    # py-try
+    yield (time["time"]() + max(0, int(value)))
+    # py-except (TypeError, ValueError)
+    yield nothing
+}
+
+craft _github_app_token(vault, app_config) {
+    make cached := vault["get"]("github-installation")
+    if (cached != nothing) {
+        # py-try
+        if (float(cached["get"]("expires_at", 0)) > (time["time"]() + 120)) {
+            make token := cached["get"]("access_token")
+            if (isinstance(token, str) and token) {
+                yield token
+            }
+        }
+        # py-except (TypeError, ValueError)
+        # pass
+    }
+    make app_id := str(app_config["get"]("app_id", ""))["strip"]()
+    make installation_id := str(app_config["get"]("installation_id", ""))["strip"]()
+    make private_key := app_config["get"]("private_key")
+    if ((not app_id["isdigit"]()) or (not installation_id["isdigit"]()) or (not isinstance(private_key, str))) {
+        # py-stmt: raise ProviderError('The saved GitHub App configuration is invalid. Configure it again.')
+    }
+    make token_record := create_installation_token(app_id, installation_id, private_key)
+    make _ := vault["put"]("github-installation", token_record)
+    yield str(token_record["access_token"])
+}
+
+craft get_access_token(provider) {
+    # Get an in-memory token for GitHub or a configured external OIDC provider.
+    make vault := CredentialVault()
+    if (provider == "github") {
+        make app_config := vault["get"]("github-app")
+        if (app_config != nothing) {
+            yield _github_app_token(vault, app_config)
+        }
+        make client_id := os["environ"]["get"]("DUCKID_GITHUB_CLIENT_ID", "")["strip"]()
+        vary credential := vault["get"]("github")
+        if (credential == nothing) {
+            # py-stmt: raise ProviderError("GitHub is not connected. Configure a GitHub App or run 'duckid login github'.")
+        }
+        make expires_at := credential["get"]("expires_at")
+        if (expires_at != nothing) {
+            # py-try
+            make near_expiry := (float(expires_at) <= (time["time"]() + 90))
+            # py-except (TypeError, ValueError)
+            # py-stmt: raise ProviderError('Stored GitHub credential expiry is invalid. Sign in again.')
+            if near_expiry {
+                make refresh_token := credential["get"]("refresh_token")
+                if ((not refresh_token) or (not client_id)) {
+                    # py-stmt: raise ProviderError("GitHub access token is expired or expiring. Run 'duckid login github'.")
+                }
+                make refreshed := refresh_access_token(client_id, str(refresh_token))
+                vary credential := {"access_token": refreshed["access_token"], "refresh_token": refreshed["get"]("refresh_token", refresh_token), "expires_at": _expiry_timestamp(refreshed), "refresh_token_expires_in": refreshed["get"]("refresh_token_expires_in"), "token_type": refreshed["get"]("token_type", "bearer"), "scope": refreshed["get"]("scope", credential["get"]("scope", ""))}
+                make _ := vault["put"]("github", credential)
+            }
+        }
+        make token := credential["get"]("access_token")
+        if ((not isinstance(token, str)) or (not token)) {
+            # py-stmt: raise ProviderError('Stored GitHub credential is invalid. Sign in again.')
+        }
+        yield token
+    }
+    yield ExternalOIDCProvider(provider, ProviderCatalog(vault))["access_token"]()
+}
+
+craft get_local_access_token(client_id, redirect_uri) {
+    # Obtain a short-lived token for a registered native Duck application.
+    #
+    #     Starts the local DuckID issuer if it is not already running. First use asks
+    #     the local user to approve the app; later use silently rotates refresh tokens.
+    #
+    yield LocalOIDCClient(client_id, redirect_uri, issuer, IdentityStore())["get_access_token"]()
+}

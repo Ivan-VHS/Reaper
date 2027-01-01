@@ -1,0 +1,540 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/deployment.py
+# Target language: Reaper (.rpr)
+
+# Dak release packaging and deployment planning.
+#
+# Creates deterministic, optionally signed component bundles and safe deployment
+# plans. It never writes raw disks or claims to execute a firmware boot path.
+# py-import: from __future__ import annotations
+# py-import: import gzip
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: from typing import Any
+# py-import: from urllib.parse import quote, urlsplit
+# py-import: from .image_layout import plan_image
+# py-import: from .manifest import ManifestError, validate_manifest
+make RELEASE_SCHEMA := "dakos.release.v1"
+make DEPLOYMENT_SCHEMA := "dakos.deployment-plan.v1"
+make MAX_METADATA_BYTES := (1024 * 1024)
+make MAX_JSON_INTEGER_DIGITS := 1024
+make MAX_JSON_NESTING_DEPTH := 128
+make MAX_ARCHIVE_MEMBERS := 256
+make MAX_ARCHIVE_BYTES := (((34 * 1024) * 1024) * 1024)
+make _MIB := (1024 * 1024)
+make _GIB := (1024 * _MIB)
+make _ALIGNMENT := _MIB
+# class DeploymentError(ValueError)
+# Raised when a release bundle or deployment plan is invalid.
+craft _unique_json_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise DeploymentError(f'JSON contains a duplicate object key: {key!r}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_json_constant(value) {
+    # py-stmt: raise DeploymentError(f'JSON contains a non-standard numeric constant: {value}')
+}
+
+craft _parse_json_float(value) {
+    make parsed := float(value)
+    if (not math["isfinite"](parsed)) {
+        # py-stmt: raise DeploymentError('JSON contains a non-finite floating-point value')
+    }
+    yield parsed
+}
+
+craft _parse_json_integer(value) {
+    make digits := pick(value["startswith"]("-"), value[slice_range(1, nothing)], value)
+    if (len(digits) > MAX_JSON_INTEGER_DIGITS) {
+        # py-stmt: raise DeploymentError(f'JSON integer exceeds the {MAX_JSON_INTEGER_DIGITS}-digit limit')
+    }
+    yield int(value)
+}
+
+craft _validate_json_nesting(raw, label) {
+    vary depth := 0
+    vary in_string := false
+    vary escaped := false
+    each character in raw {
+        if in_string {
+            if escaped {
+                change escaped := false
+            } else {
+                if (character == "\\") {
+                    change escaped := true
+                } else {
+                    if (character == "\"") {
+                        change in_string := false
+                    }
+                }
+            }
+            continue
+        }
+        if (character == "\"") {
+            change in_string := true
+        } else {
+            if (character in "[{") {
+                change depth := (depth + 1)
+                if (depth > MAX_JSON_NESTING_DEPTH) {
+                    # py-stmt: raise DeploymentError(f'{label} JSON nesting exceeds the {MAX_JSON_NESTING_DEPTH}-level limit')
+                }
+            } else {
+                if (character in "]}") {
+                    change depth := (depth - 1)
+                }
+            }
+        }
+    }
+}
+
+craft _load_strict_json(raw, label) {
+    # Decode bounded release JSON with duplicate-key and finite-number checks.
+    # py-try
+    make text := pick(isinstance(raw, bytes), raw["decode"]("utf-8"), raw)
+    make encoded_size := len(text["encode"]("utf-8"))
+    if (encoded_size > MAX_METADATA_BYTES) {
+        # py-stmt: raise DeploymentError(f'{label} exceeds the {MAX_METADATA_BYTES}-byte limit')
+    }
+    make _ := _validate_json_nesting(text, label)
+    yield json["loads"](text, _unique_json_object, _reject_json_constant, _parse_json_float, _parse_json_integer)
+    # py-except UnicodeDecodeError
+    # py-stmt: raise DeploymentError(f'{label} is not valid UTF-8') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise DeploymentError(f'{label} is invalid JSON: {error}') from error
+    # py-except RecursionError
+    # py-stmt: raise DeploymentError(f'{label} exceeds the supported JSON nesting depth') from error
+}
+
+craft _json_bytes(value) {
+    yield (json["dumps"](value, false, true, 2, false) + "\n")["encode"]("utf-8")
+}
+
+craft _hash_stream(stream) {
+    make digest := hashlib["sha256"]()
+    vary size := 0
+    while stream["read"]((1024 * 1024)) {
+        change size := (size + len(chunk))
+        make _ := digest["update"](chunk)
+    }
+    yield [size, digest["hexdigest"]()]
+}
+
+craft _safe_path(value) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 1024)) {
+        # py-stmt: raise DeploymentError('artifact path must be non-empty relative text')
+    }
+    if (("\\" in value) or value["startswith"]("/") or (":" in value)) {
+        # py-stmt: raise DeploymentError(f'unsafe artifact path: {value!r}')
+    }
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or (str(path) != value) or any("(part in {'', '.', '..'} for part in path.parts)")) {
+        # py-stmt: raise DeploymentError(f'unsafe artifact path: {value!r}')
+    }
+    if any("(ord(char) < 32 for char in value)") {
+        # py-stmt: raise DeploymentError('artifact paths must not contain control characters')
+    }
+    yield value
+}
+
+craft _openssl(arguments) {
+    # py-try
+    make result := subprocess["run"](["openssl", arguments], false, true, true, 30)
+    # py-except FileNotFoundError
+    # py-stmt: raise DeploymentError('OpenSSL is required for signing or signature verification') from error
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise DeploymentError('OpenSSL operation timed out') from error
+    if result["returncode"] {
+        make detail := (result["stderr"]["strip"]() or result["stdout"]["strip"]() or "unknown OpenSSL error")
+        # py-stmt: raise DeploymentError(f'OpenSSL operation failed: {detail[:500]}')
+    }
+}
+
+craft _key_file(value, label) {
+    make path := Path(value)["expanduser"]()
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise DeploymentError(f'{label} must be an existing regular file, not a symlink')
+    }
+    yield path["resolve"](true)
+}
+
+craft _sign(release_file, key, signature) {
+    make private_key := _key_file(key, "private key")
+    # py-try
+    make details := subprocess["run"](["openssl", "pkey", "-in", str(private_key), "-text", "-noout"], false, true, true, 30)
+    # py-except FileNotFoundError
+    # py-stmt: raise DeploymentError('OpenSSL is required for release signing') from error
+    if (details["returncode"] or (not ("ED25519" in (details["stdout"] + details["stderr"])["upper"]()))) {
+        # py-stmt: raise DeploymentError('release signing currently requires an Ed25519 private key')
+    }
+    make _ := _openssl(["pkeyutl", "-sign", "-rawin", "-inkey", str(private_key), "-in", str(release_file), "-out", str(signature)])
+}
+
+craft _verify_signature(release_file, signature, key) {
+    make public_key := _key_file(key, "public key")
+    # py-try
+    make details := subprocess["run"](["openssl", "pkey", "-pubin", "-in", str(public_key), "-text", "-noout"], false, true, true, 30)
+    # py-except FileNotFoundError
+    # py-stmt: raise DeploymentError('OpenSSL is required for signature verification') from error
+    if (details["returncode"] or (not ("ED25519" in (details["stdout"] + details["stderr"])["upper"]()))) {
+        # py-stmt: raise DeploymentError('release verification currently requires an Ed25519 public key')
+    }
+    make _ := _openssl(["pkeyutl", "-verify", "-pubin", "-inkey", str(public_key), "-rawin", "-in", str(release_file), "-sigfile", str(signature)])
+}
+
+craft _write_new(path, data) {
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-with: path.open('xb')
+    make _ := stream["write"](data)
+}
+
+craft _write_archive(source, destination) {
+    vary temporary := nothing
+    # py-try
+    make handle := tempfile["NamedTemporaryFile"]("." ++ text(destination["name"]) ++ ".", ".tmp", destination["parent"], false)
+    change temporary := Path(handle["name"])
+    # py-with: handle
+    # py-with: gzip.GzipFile(fileobj=handle, mode='wb', filename='', mtime=0, compresslevel=9)
+    # py-with: tarfile.open(fileobj=compressed, mode='w', format=tarfile.PAX_FORMAT)
+    make entries := sorted(source["rglob"]("*"), "lambda item: item.relative_to(source.parent).as_posix()")
+    each item in entries {
+        make name := item["relative_to"](source["parent"])["as_posix"]()
+        make info := tarfile["TarInfo"]((name + pick(item["is_dir"](), "/", "")))
+        # py-assign: info.uid = info.gid = info.mtime = 0
+        vary _tmp_assign := 0
+        # py-assign: info.uname = info.gname = ''
+        change _tmp_assign := ""
+        # py-assign: info.mode = 493 if item.is_dir() else 420
+        change _tmp_assign := pick(item["is_dir"](), 493, 420)
+        if item["is_dir"]() {
+            # py-assign: info.type = tarfile.DIRTYPE
+            change _tmp_assign := tarfile["DIRTYPE"]
+            make _ := archive["addfile"](info)
+        } else {
+            if (item["is_file"]() and (not item["is_symlink"]())) {
+                # py-assign: info.size = item.stat().st_size
+                change _tmp_assign := item["stat"]()["st_size"]
+                # py-with: item.open('rb')
+                make _ := archive["addfile"](info, stream)
+            } else {
+                # py-stmt: raise DeploymentError(f'unsupported file type in release staging: {item}')
+            }
+        }
+    }
+    make _ := os["replace"](temporary, destination)
+    change temporary := nothing
+    # py-finally
+    if (temporary != nothing) {
+        make _ := temporary["unlink"](true)
+    }
+}
+
+craft build_release_bundle(manifest, component_root, output_archive) {
+    # Create a deterministic component bundle; this is not a bootable image.
+    make supplied_root := Path(component_root)["expanduser"]()
+    if supplied_root["is_symlink"]() {
+        # py-stmt: raise DeploymentError('component root must not be a symlink')
+    }
+    # py-try
+    make root := supplied_root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise DeploymentError(f'cannot open component root: {error}') from error
+    if (not root["is_dir"]()) {
+        # py-stmt: raise DeploymentError('component root must be a directory')
+    }
+    # py-try
+    make validation := validate_manifest(manifest, root, true)
+    # py-except ManifestError
+    # py-stmt: raise DeploymentError(str(error)) from error
+    make output := Path(output_archive)["expanduser"]()
+    if ((output["suffixes"][slice_range((-2), nothing)] != [".tar", ".gz"]) and (output["suffix"] != ".tgz")) {
+        # py-stmt: raise DeploymentError('release output must end in .tar.gz or .tgz')
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    if (output["is_symlink"]() or (output["exists"]() and (not output["is_file"]()))) {
+        # py-stmt: raise DeploymentError('release output must be a regular file path, not a symlink or directory')
+    }
+    make resolved_output := output["resolve"](false)
+    if ((resolved_output == root) or (root in resolved_output["parents"])) {
+        # py-stmt: raise DeploymentError('release archive must be outside the component root')
+    }
+    make clean_manifest := json["loads"](_json_bytes(manifest)["decode"]("utf-8"))
+    make manifest_data := _json_bytes(clean_manifest)
+    make work := Path(tempfile["mkdtemp"](".dakos-release-", output["parent"]))
+    make stage := (work / "dakos-release")
+    make _ := stage["mkdir"]()
+    # py-try
+    make payload_root := (stage / "payload")
+    each component in validation["components"] {
+        make relative := _safe_path(component["path"])
+        make source := root["joinpath"]()
+        make target := payload_root["joinpath"]()
+        make _ := target["parent"]["mkdir"](true, true)
+        # py-with: source.open('rb'), target.open('xb')
+        make _ := shutil["copyfileobj"](reader, writer, (1024 * 1024))
+        # py-with: target.open('rb')
+        # py-assign: size, digest = _hash_stream(copied)
+        vary _tmp_assign := _hash_stream(copied)
+        make size := _tmp_assign[0]
+        make digest := _tmp_assign[1]
+        if ((size != component["size_bytes"]) or (digest != component["sha256"])) {
+            # py-stmt: raise DeploymentError(f'component changed while packaging: {relative}')
+        }
+    }
+    make _ := _write_new((stage / "manifest.json"), manifest_data)
+    make release := {"schema": RELEASE_SCHEMA, "name": clean_manifest["name"], "version": clean_manifest["version"], "architecture": clean_manifest["architecture"], "kernel_abi": clean_manifest["kernel_abi"], "manifest_sha256": hashlib["sha256"](manifest_data)["hexdigest"](), "component_count": validation["component_count"], "release_kind": "component-bundle", "signature_algorithm": pick((signing_key != nothing), "Ed25519", nothing), "artifacts": {"component_bundle": true, "bootable_iso_created": false, "bootable_usb_created": false, "cloud_image_converted": false, "firmware_boot_verified": false, "disk_writes_performed": false}}
+    make _ := _write_new((stage / "release.json"), _json_bytes(release))
+    if (signing_key != nothing) {
+        make _ := _sign((stage / "release.json"), signing_key, (stage / "release.json.sig"))
+    }
+    make readme := "Dak release component bundle\n================================\n\nVersion: " ++ text(clean_manifest["version"]) ++ "\nArchitecture: " ++ text(clean_manifest["architecture"]) ++ "\n\nThis archive contains validated system components and release metadata.\nIt is not an ISO, bootable USB image, or cloud disk image.\nNo firmware boot, raw-disk write, installation, or hardware test was run.\nA native Dak bootloader, kernel entry point, filesystem image builder,\nand target-specific verification are still required for those outputs.\n"
+    make _ := _write_new((stage / "README.txt"), readme["encode"]("utf-8"))
+    make checksummed := [(stage / "manifest.json"), (stage / "release.json"), (stage / "README.txt")]
+    make signature := (stage / "release.json.sig")
+    if signature["exists"]() {
+        make _ := checksummed["append"](signature)
+    }
+    make _ := checksummed["extend"]("(path for path in sorted(payload_root.rglob('*')) if path.is_file())")
+    make lines := []
+    each path in checksummed {
+        # py-with: path.open('rb')
+        make digest := _hash_stream(stream)[1]
+        make _ := lines["append"](text(digest) ++ "  " ++ text(path["relative_to"](stage)["as_posix"]()))
+    }
+    make _ := _write_new((stage / "SHA256SUMS"), ("\n"["join"](lines) + "\n")["encode"]("utf-8"))
+    make _ := _write_archive(stage, output)
+    # py-finally
+    make _ := shutil["rmtree"](work, true)
+    # py-with: output.open('rb')
+    # py-assign: size, digest = _hash_stream(stream)
+    vary _tmp_assign := _hash_stream(stream)
+    make size := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    yield {"schema": "dakos.release-build-result.v1", "valid": true, "archive": str(output["resolve"]()), "archive_size_bytes": size, "archive_sha256": digest, "component_count": validation["component_count"], "signed": (signing_key != nothing), "signature_algorithm": pick((signing_key != nothing), "Ed25519", nothing), "bootable_iso_created": false, "bootable_usb_created": false, "disk_writes_performed": false}
+}
+
+craft verify_release_bundle(archive_path) {
+    # Verify archive structure, payload hashes and an optional Ed25519 signature.
+    make archive_file := Path(archive_path)["expanduser"]()
+    if (archive_file["is_symlink"]() or (not archive_file["is_file"]())) {
+        # py-stmt: raise DeploymentError('release archive must be an existing regular file, not a symlink')
+    }
+    make files := {}
+    vary total_size := 0
+    # py-try
+    # py-with: tarfile.open(archive_file, mode='r:gz')
+    make members := archive["getmembers"]()
+    if (len(members) > MAX_ARCHIVE_MEMBERS) {
+        # py-stmt: raise DeploymentError('release archive contains too many entries')
+    }
+    each member in members {
+        vary name := member["name"]["rstrip"]("/")
+        make path := PurePosixPath(name)
+        make parts := path["parts"]
+        if ((not name) or name["startswith"]("/") or ("\\" in name) or (str(path) != name)) {
+            # py-stmt: raise DeploymentError('release archive contains a non-canonical path')
+        }
+        if ((not parts) or (parts[0] != "dakos-release") or any("(part in {'', '.', '..'} for part in parts)")) {
+            # py-stmt: raise DeploymentError(f'unsafe path in release archive: {member.name}')
+        }
+        if (member["issym"]() or member["islnk"]() or (not (member["isfile"]() or member["isdir"]()))) {
+            # py-stmt: raise DeploymentError('release archive contains a link or unsupported entry')
+        }
+        if member["isfile"]() {
+            if (name in files) {
+                # py-stmt: raise DeploymentError(f'duplicate archive entry: {name}')
+            }
+            change total_size := (total_size + member["size"])
+            if ((member["size"] < 0) or (total_size > MAX_ARCHIVE_BYTES)) {
+                # py-stmt: raise DeploymentError('release archive exceeds the expanded-size safety limit')
+            }
+            # py-assign: files[name] = member
+            vary _tmp_assign := member
+        }
+    }
+    make required := ["dakos-release/manifest.json", "dakos-release/release.json", "dakos-release/SHA256SUMS", "dakos-release/README.txt"]
+    if (not (required <= files["keys"]())) {
+        # py-stmt: raise DeploymentError('release archive is missing required metadata')
+    }
+    craft read_member(name, limit) {
+        make info := files["get"](name)
+        if ((info == nothing) or (info["size"] > limit)) {
+            # py-stmt: raise DeploymentError(f'missing or oversized release metadata: {name}')
+        }
+        make stream := archive["extractfile"](info)
+        if (stream == nothing) {
+            # py-stmt: raise DeploymentError(f'cannot read release entry: {name}')
+        }
+        # py-with: stream
+        yield stream["read"]((limit + 1))
+    }
+
+    make manifest := _load_strict_json(read_member("dakos-release/manifest.json"), "release manifest")
+    make release := _load_strict_json(read_member("dakos-release/release.json"), "release metadata")
+    # py-try
+    make checksum_text := read_member("dakos-release/SHA256SUMS")["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise DeploymentError('release checksums are not valid UTF-8') from error
+    if ((not isinstance(release, dict)) or (release["get"]("schema") != RELEASE_SCHEMA)) {
+        # py-stmt: raise DeploymentError(f'release metadata must use {RELEASE_SCHEMA}')
+    }
+    make manifest_data := _json_bytes(manifest)
+    if ((not isinstance(manifest, dict)) or (release["get"]("manifest_sha256") != hashlib["sha256"](manifest_data)["hexdigest"]())) {
+        # py-stmt: raise DeploymentError('release manifest digest does not match signed metadata')
+    }
+    # py-try
+    make checked := validate_manifest(manifest, Path(__file__)["resolve"]()["parent"], false)
+    # py-except ManifestError
+    # py-stmt: raise DeploymentError(f'system manifest is invalid: {error}') from error
+    each component in checked["components"] {
+        vary relative := _safe_path(component["path"])
+        vary name := "dakos-release/payload/" ++ text(relative)
+        make info := files["get"](name)
+        if ((info == nothing) or (info["size"] != component["size_bytes"])) {
+            # py-stmt: raise DeploymentError(f'missing or incorrectly sized component: {relative}')
+        }
+        vary stream := archive["extractfile"](info)
+        if (stream == nothing) {
+            # py-stmt: raise DeploymentError(f'cannot read component: {relative}')
+        }
+        # py-with: stream
+        # py-assign: size, digest = _hash_stream(stream)
+        vary _tmp_assign := _hash_stream(stream)
+        make size := _tmp_assign[0]
+        make digest := _tmp_assign[1]
+        if ((size != component["size_bytes"]) or (digest != component["sha256"])) {
+            # py-stmt: raise DeploymentError(f'component hash mismatch: {relative}')
+        }
+    }
+    make sums := {}
+    each line in checksum_text["splitlines"]() {
+        make match_py := re["fullmatch"]("([0-9a-f]{64})  (.+)", line)
+        if (match_py == nothing) {
+            # py-stmt: raise DeploymentError('SHA256SUMS contains an invalid line')
+        }
+        # py-assign: digest, relative = match.groups()
+        vary _tmp_assign := match_py["groups"]()
+        make digest := _tmp_assign[0]
+        vary relative := _tmp_assign[1]
+        change relative := _safe_path(relative)
+        if (relative in sums) {
+            # py-stmt: raise DeploymentError(f'duplicate checksum path: {relative}')
+        }
+        # py-assign: sums[relative] = digest
+        change _tmp_assign := digest
+    }
+    make expected := "{name.removeprefix('dakos-release/') for name in files if name != 'dakos-release/SHA256SUMS'}"
+    if (set(sums) != expected) {
+        # py-stmt: raise DeploymentError('SHA256SUMS does not cover exactly the release files')
+    }
+    each _item in sums["items"]() {
+        vary stream := archive["extractfile"](files["dakos-release/" ++ text(relative)])
+        if (stream == nothing) {
+            # py-stmt: raise DeploymentError(f'cannot read checksummed file: {relative}')
+        }
+        # py-with: stream
+        # py-assign: _, actual_hash = _hash_stream(stream)
+        vary _tmp_assign := _hash_stream(stream)
+        make _ := _tmp_assign[0]
+        make actual_hash := _tmp_assign[1]
+        if (actual_hash != expected_hash) {
+            # py-stmt: raise DeploymentError(f'SHA-256 mismatch: {relative}')
+        }
+    }
+    make signature_name := "dakos-release/release.json.sig"
+    make has_signature := (signature_name in files)
+    vary signature_verified := false
+    if (public_key != nothing) {
+        if (not has_signature) {
+            # py-stmt: raise DeploymentError('a public key was supplied but the bundle has no signature')
+        }
+        # py-with: tempfile.TemporaryDirectory(prefix='dakos-verify-')
+        make base := Path(temporary)
+        # py-assign: release_file, signature_file = (base / 'release.json', base / 'release.json.sig')
+        vary _tmp_assign := [(base / "release.json"), (base / "release.json.sig")]
+        make release_file := _tmp_assign[0]
+        make signature_file := _tmp_assign[1]
+        make _ := _write_new(release_file, read_member("dakos-release/release.json"))
+        make _ := _write_new(signature_file, read_member(signature_name))
+        make _ := _verify_signature(release_file, signature_file, public_key)
+        change signature_verified := true
+    }
+    if (has_signature != (release["get"]("signature_algorithm") == "Ed25519")) {
+        # py-stmt: raise DeploymentError('release signature metadata is inconsistent')
+    }
+    if ((release["get"]("name") != manifest["get"]("name")) or (release["get"]("version") != manifest["get"]("version"))) {
+        # py-stmt: raise DeploymentError('release metadata does not match the system manifest')
+    }
+    yield {"schema": "dakos.release-verification.v1", "valid": true, "name": manifest["name"], "version": manifest["version"], "architecture": manifest["architecture"], "component_count": checked["component_count"], "checksums_verified": len(sums), "signature_present": has_signature, "signature_verified": signature_verified, "signature_status": pick(signature_verified, "verified", pick(has_signature, "present-not-checked", "unsigned")), "bootable_image_verified": false, "disk_writes_performed": false}
+    # py-except (tarfile.TarError, OSError, EOFError)
+    # py-stmt: raise DeploymentError(f'cannot verify release archive: {error}') from error
+}
+
+craft _base_url(value) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 2048) or any("(char.isspace() for char in value)")) {
+        # py-stmt: raise DeploymentError('base_url must be a valid HTTP(S) URL')
+    }
+    # py-try
+    make parsed := urlsplit(value)
+    make _ := parsed["port"]
+    # py-except ValueError
+    # py-stmt: raise DeploymentError('base_url contains an invalid host or port') from error
+    if ((not (parsed["scheme"] in ["http", "https"])) or (not parsed["hostname"])) {
+        # py-stmt: raise DeploymentError('base_url must use http:// or https:// and include a hostname')
+    }
+    if (parsed["username"] or parsed["password"] or parsed["query"] or parsed["fragment"]) {
+        # py-stmt: raise DeploymentError('base_url must not contain credentials, query parameters or fragments')
+    }
+    if (secure_boot and (parsed["scheme"] != "https")) {
+        # py-stmt: raise DeploymentError('secure network deployment requires an HTTPS base_url')
+    }
+    yield value["rstrip"]("/")
+}
+
+craft create_deployment_plan(manifest, component_root) {
+    # Prepare a non-destructive USB, network or cloud deployment plan.
+    if (not (target in ["usb", "pxe", "http", "cloud"])) {
+        # py-stmt: raise DeploymentError('target must be usb, pxe, http or cloud')
+    }
+    if (not isinstance(secure_boot, bool)) {
+        # py-stmt: raise DeploymentError('secure_boot must be a boolean')
+    }
+    if (isinstance(data_size_bytes, bool) or (not isinstance(data_size_bytes, int)) or (not (((512 * _MIB) <= data_size_bytes) and (data_size_bytes <= (32 * _GIB))))) {
+        # py-stmt: raise DeploymentError('data_size_bytes must be between 512 MiB and 32 GiB')
+    }
+    # py-try
+    make report := validate_manifest(manifest, component_root, true)
+    # py-except (ManifestError, OSError)
+    # py-stmt: raise DeploymentError(str(error)) from error
+    make components := "{item['name']: item for item in report['components']}"
+    make bootloader := components["bootloader"]
+    make rootfs_bytes := components["rootfs"]["size_bytes"]
+    make slot_bytes := max((2 * _GIB), ((((((rootfs_bytes * 5) // 4) + _ALIGNMENT) - 1) // _ALIGNMENT) * _ALIGNMENT))
+    make layout := plan_image([{"name": "efi", "type": "efi-system", "size_bytes": (512 * _MIB)}, {"name": "dak_system_a", "type": "dak-system", "size_bytes": slot_bytes}, {"name": "dak_system_b", "type": "dak-system", "size_bytes": slot_bytes}, {"name": "dak_recovery", "type": "dak-recovery", "size_bytes": (512 * _MIB)}, {"name": "dak_data", "type": "dak-data", "size_bytes": data_size_bytes}])
+    vary network := nothing
+    if (target in ["pxe", "http"]) {
+        make base := _base_url(base_url, secure_boot)
+        make loader := text(base) ++ "/payload/" ++ text(quote(bootloader["path"], "/"))
+        make manifest_url := text(base) ++ "/manifest.json"
+        make script := "\n"["join"](["#!ipxe", "dhcp || goto failed", "set dak_manifest " ++ text(manifest_url), ((("chain --autofree " + loader) + " manifest=$") + "{dak_manifest} || goto failed"), ":failed", "echo Dak network handoff failed", "shell", ""])
+        change network := {"protocol": pick((target == "pxe"), "PXE/iPXE", "UEFI HTTP Boot with iPXE handoff"), "base_url": base, "bootloader_url": loader, "manifest_url": manifest_url, "ipxe_script": script, "manifest_verification_owner": "native-dak-bootloader", "signature_enforcement_configured": false, "https_transport": (urlsplit(base)["scheme"] == "https")}
+    } else {
+        if (base_url != nothing) {
+            # py-stmt: raise DeploymentError('base_url is only valid for PXE or HTTP deployment')
+        }
+    }
+    yield {"schema": DEPLOYMENT_SCHEMA, "system": {"name": manifest["name"], "version": manifest["version"], "architecture": manifest["architecture"], "kernel_abi": manifest["kernel_abi"]}, "target": target, "partition_table": "GPT", "image_layout": layout, "update_strategy": {"mode": "A/B", "slots": ["dak_system_a", "dak_system_b"], "initial_active_slot": "dak_system_a", "rollback_policy": "native-bootloader-required", "implemented_by_this_plan": false}, "secure_boot": {"requested": secure_boot, "ready": false, "reason": "firmware trust enrollment and native signature verification are not implemented by this planner"}, "network": network, "cloud_formats": pick((target == "cloud"), ["raw", "qcow2", "vhdx"], []), "execution": {"image_created": false, "disk_written": false, "firmware_boot_tested": false, "hardware_tested": false}}
+}

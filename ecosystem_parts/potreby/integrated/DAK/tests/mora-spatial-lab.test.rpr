@@ -1,0 +1,53 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-spatial-lab.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from 'node:assert/strict';
+# mjs: import { readFile } from 'node:fs/promises';
+# mjs: import test from 'node:test';
+# mjs: import vm from 'node:vm';
+
+make root := new URL('../', import.meta.url)
+make read := file => readFile(new URL(file, root), 'utf8')
+# mjs: const [html, css, js] = await Promise.all([
+  # mjs: read('desktop/mora-spatial/index.html'),
+  # mjs: read('desktop/mora-spatial/styles.css'),
+  # mjs: read('desktop/mora-spatial/app.js')
+# mjs: ]);
+
+# mjs: test('MORA Spatial Studio loads only local assets and has no remote dependency', () => {
+  # mjs: assert.match(html, /href="styles\.css"/);
+  # mjs: assert.match(html, /src="app\.js"/);
+  # mjs: assert.doesNotMatch(html, /(?:src|href)=["']https?:\/\//i);
+  # mjs: assert.doesNotMatch(css, /@import\s+url\(/i);
+  # mjs: assert.doesNotMatch(js, /\bfetch\s*\(/);
+# mjs: });
+
+# mjs: test('the ten form-factor profiles have unique stable identifiers and scene renderers', () => {
+  make ids := [...js.matchAll(/\['([a-z0-9-]+)','\d{2}'/g)].map(match => match[1])
+  # mjs: assert.equal(ids.length, 10);
+  # mjs: assert.equal(new Set(ids).size, 10);
+  # mjs: for (const id of ['fluid-glass', 'holo-swarm', 'bio-hybrid', 'origami-fold', 'retinal-hud', 'nanocube-cluster', 'quantum-crystal', 'ferro-morph', 'cyber-textile', 'micro-fluid']) {
+    # mjs: assert.ok(ids.includes(id), `missing profile: ${id}`);
+    # mjs: assert.match(js, new RegExp(`['"]${id}['"]\\s*:`), `missing scene renderer: ${id}`);
+  }
+# mjs: });
+
+# mjs: test('the studio exposes accessible selection, search, apply and reset controls', () => {
+  # mjs: for (const id of ['profileSearch', 'profileGrid', 'sceneViewport', 'applyProfile', 'resetProfile', 'profileStatus']) {
+    # mjs: assert.match(html, new RegExp(`id="${id}"`));
+  }
+  # mjs: assert.match(html, /aria-live="polite"/);
+  # mjs: assert.match(js, /aria-pressed/);
+  # mjs: assert.match(css, /:focus-visible/);
+  # mjs: assert.match(css, /prefers-reduced-motion/);
+  # mjs: assert.doesNotThrow(() => new vm.Script(js, { filename: 'desktop/mora-spatial/app.js' }));
+# mjs: });
+
+# mjs: test('profile persistence is local, versioned and guarded against unavailable storage', () => {
+  # mjs: assert.match(js, /dak\.mora\.spatial-profile\.v1/);
+  # mjs: assert.match(js, /localStorage\.setItem/);
+  # mjs: assert.match(js, /try\s*\{/);
+  # mjs: assert.match(js, /catch\s*\{/);
+  # mjs: assert.match(html, /визуальный предпросмотр/i);
+# mjs: });
+}}

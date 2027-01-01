@@ -1,0 +1,275 @@
+# Reaper Studio 2026 — language-workbench shell policy.
+# The shell renders state and dispatches commands; compiler/runtime stay UI-independent.
+
+export craft page_valid(page) {
+    when kind(page) != "text" {
+        yield false
+    }
+    yield page == "projects" or page == "editor" or page == "compiler" or page == "diagnostics" or page == "debugger" or page == "ir" or page == "conformance" or page == "plugins" or page == "search" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) {
+        yield ""
+    }
+    when page == "projects" {
+        yield "studio.project.read"
+    }
+    when page == "editor" {
+        yield "studio.source.edit"
+    }
+    when page == "compiler" or page == "ir" or page == "conformance" {
+        yield "reaper.compiler.inspect"
+    }
+    when page == "diagnostics" {
+        yield "reaper.diagnostics.read"
+    }
+    when page == "debugger" {
+        yield "reaper.debug.session"
+    }
+    when page == "plugins" {
+        yield "studio.plugin.inspect"
+    }
+    when page == "search" {
+        yield "studio.index.local"
+    }
+    yield "studio.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" {
+        yield false
+    }
+    when page == "projects" {
+        yield action == "list" or action == "open-local" or action == "create-local" or action == "inspect"
+    }
+    when page == "editor" {
+        yield action == "edit" or action == "save" or action == "format" or action == "check" or action == "run"
+    }
+    when page == "compiler" {
+        yield action == "compile" or action == "inspect-pipeline" or action == "cancel"
+    }
+    when page == "diagnostics" {
+        yield action == "filter" or action == "navigate-source" or action == "export"
+    }
+    when page == "debugger" {
+        yield action == "start" or action == "continue" or action == "step" or action == "stop" or action == "inspect-state"
+    }
+    when page == "ir" {
+        yield action == "inspect-hir" or action == "inspect-mir" or action == "verify" or action == "compare"
+    }
+    when page == "conformance" {
+        yield action == "list-fixtures" or action == "run-fixture" or action == "compare-engines"
+    }
+    when page == "plugins" {
+        yield action == "discover" or action == "inspect" or action == "enable-approved"
+    }
+    when page == "search" {
+        yield action == "search-local" or action == "open-result"
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, scope, capability_granted, confirmed) {
+    when not page_valid(page) {
+        yield "deny-unknown-page"
+    }
+    when not action_valid(page, action) {
+        yield "deny-unknown-action"
+    }
+    when kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when scope != "studio_session" {
+        yield "deny-scope"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when (action == "create-local" or action == "compile" or action == "start" or action == "run" or action == "run-fixture" or action == "enable-approved") and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-studio-service"
+}
+
+export craft editor_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 6 {
+        yield false
+    }
+    when kind(snapshot[0]) != "text" or kind(snapshot[1]) != "number" or kind(snapshot[2]) != "number" or kind(snapshot[3]) != "number" {
+        yield false
+    }
+    when kind(snapshot[4]) != "boolean" or kind(snapshot[5]) != "boolean" {
+        yield false
+    }
+    when snapshot[0] == "" or snapshot[1] < 0 or snapshot[2] < 0 or snapshot[2] > 1048576 or snapshot[3] < 1 {
+        yield false
+    }
+    yield snapshot[4] == true or snapshot[4] == false
+}
+
+export craft editor_edit_decision(snapshot) {
+    when not editor_snapshot_valid(snapshot) {
+        yield "deny-invalid-buffer"
+    }
+    when snapshot[5] == true {
+        yield "deny-read-only-buffer"
+    }
+    yield "allow-editor-mutation"
+}
+
+export craft editor_zoom(current_size, delta) {
+    when kind(current_size) != "number" or kind(delta) != "number" {
+        yield 11
+    }
+    when current_size + delta < 9 {
+        yield 9
+    }
+    when current_size + delta > 24 {
+        yield 24
+    }
+    yield current_size + delta
+}
+
+export craft layout_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 {
+        yield false
+    }
+    when profile[0] != "balanced" and profile[0] != "editor-first" and profile[0] != "review" and profile[0] != "debug" {
+        yield false
+    }
+    yield (profile[1] == true or profile[1] == false) and (profile[2] == true or profile[2] == false) and (profile[3] == true or profile[3] == false) and (profile[4] == true or profile[4] == false)
+}
+
+export craft diagnostics_batch_valid(batch) {
+    when kind(batch) != "list" or size(batch) != 4 {
+        yield false
+    }
+    when kind(batch[0]) != "number" or kind(batch[1]) != "number" or kind(batch[2]) != "number" or kind(batch[3]) != "number" {
+        yield false
+    }
+    when batch[0] < 0 or batch[1] < 0 or batch[2] < 0 or batch[2] > 10000 or batch[3] < 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft worker_result_decision(current_revision, result_revision, result_valid) {
+    when kind(current_revision) != "number" or kind(result_revision) != "number" or kind(result_valid) != "boolean" {
+        yield "deny-invalid-result"
+    }
+    when result_valid != true {
+        yield "deny-failed-result"
+    }
+    when result_revision != current_revision {
+        yield "deny-stale-result"
+    }
+    yield "accept-current-result"
+}
+
+export craft execution_transition_valid(current_state, next_state) {
+    when current_state == "idle" and (next_state == "checking" or next_state == "running" or next_state == "debugging" or next_state == "building") {
+        yield true
+    }
+    when current_state == "checking" and (next_state == "succeeded" or next_state == "failed" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "running" and (next_state == "succeeded" or next_state == "failed" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "debugging" and (next_state == "paused" or next_state == "succeeded" or next_state == "failed" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "paused" and (next_state == "debugging" or next_state == "succeeded" or next_state == "failed" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "building" and (next_state == "succeeded" or next_state == "failed" or next_state == "cancelled") {
+        yield true
+    }
+    yield false
+}
+
+export craft debugger_transition_valid(current_state, next_state) {
+    when current_state == "stopped" and next_state == "starting" {
+        yield true
+    }
+    when current_state == "starting" and (next_state == "paused" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "paused" and (next_state == "running" or next_state == "stopped") {
+        yield true
+    }
+    when current_state == "running" and (next_state == "paused" or next_state == "stopped" or next_state == "failed") {
+        yield true
+    }
+    yield false
+}
+
+export craft plugin_admission(trust_state, local_only, requested_permissions, approved_permissions) {
+    when kind(trust_state) != "text" or kind(local_only) != "boolean" or kind(requested_permissions) != "list" or kind(approved_permissions) != "list" {
+        yield "deny-invalid-plugin-descriptor"
+    }
+    when trust_state != "verified" {
+        yield "deny-unverified-plugin"
+    }
+    when local_only != true {
+        yield "deny-remote-plugin"
+    }
+    when size(requested_permissions) > 16 or size(approved_permissions) > 16 {
+        yield "deny-permission-limit"
+    }
+    each requested in requested_permissions {
+        vary found := false
+        each approved in approved_permissions {
+            when requested == approved {
+                change found := true
+            }
+        }
+        when found != true {
+            yield "deny-unapproved-permission"
+        }
+    }
+    yield "admit-approved-plugin"
+}
+
+export craft project_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 {
+        yield false
+    }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" {
+        yield false
+    }
+    when kind(profile[3]) != "boolean" or kind(profile[4]) != "boolean" {
+        yield false
+    }
+    when profile[0] < 0 or profile[0] > 4096 or profile[1] < 0 or profile[1] > 128 or profile[2] < 0 or profile[2] > 16777216 {
+        yield false
+    }
+    yield profile[3] == true and profile[4] == false
+}
+
+export craft search_query_valid(query) {
+    when kind(query) != "text" {
+        yield false
+    }
+    yield size(query) >= 1 and size(query) <= 512
+}
+
+export craft motion_duration(requested_ms, reduced_motion, eco_mode) {
+    when kind(requested_ms) != "number" or kind(reduced_motion) != "boolean" or kind(eco_mode) != "boolean" {
+        yield 0
+    }
+    when reduced_motion == true {
+        yield 0
+    }
+    when requested_ms < 0 {
+        yield 0
+    }
+    when eco_mode == true and requested_ms > 80 {
+        yield 80
+    }
+    when requested_ms > 380 {
+        yield 380
+    }
+    yield requested_ms
+}

@@ -1,0 +1,110 @@
+# Executable source-contract tests for DIND's Reaper-only implementation.
+import "../src/dind/project.rpr" as project
+import "../src/dind/timeline.rpr" as timeline
+import "../src/dind/animation.rpr" as animation
+import "../src/dind/optics.rpr" as optics
+import "../src/dind/exposure_sheet.rpr" as exposure
+import "../src/dind/camera.rpr" as camera
+import "../src/dind/anatomy.rpr" as anatomy
+import "../src/dind/composite.rpr" as composite
+import "../src/dind/vfx.rpr" as vfx
+import "../src/dind/audio.rpr" as audio
+import "../src/dind/render.rpr" as render
+import "../src/dind/pipeline.rpr" as pipeline
+import "../src/dind/studio.rpr" as studio
+
+make base := project["dind_project_new"]("Smoke Test", 1920, 1080, 24, 1)
+assert(project["dind_project_valid"](base), "default project must validate")
+assert(not project["dind_project_valid"](project["dind_project_new"]("Bad", 0, 1080, 24, 1)), "zero width must fail")
+assert(not project["dind_frame_rate_valid"](24, 0), "zero denominator must fail")
+
+make video_track := project["dind_track_new"]("V1", "Video 1", "video")
+assert(project["dind_track_valid"](video_track), "video track must validate")
+make with_track := project["dind_project_add_track"](base, video_track)
+assert(with_track[0], "first track insertion must succeed")
+assert(not project["dind_project_add_track"](with_track[1], video_track)[0], "duplicate track id must fail")
+
+make asset := project["dind_asset_new"]("A1", "media/shot01.mov", "video")
+assert(project["dind_asset_valid"](asset), "asset descriptor must validate")
+make with_asset := project["dind_project_add_asset"](with_track[1], asset)
+assert(with_asset[0], "asset insertion must succeed")
+make shot := project["dind_shot_new"]("S01", "SEQ01", 0, 240, "Opening shot")
+assert(project["dind_shot_valid"](shot), "shot range must validate")
+make with_shot := project["dind_project_add_shot"](with_asset[1], shot)
+assert(with_shot[0] and project["dind_project_valid"](with_shot[1]), "project v2 with track, asset and shot must validate")
+
+make clip := timeline["dind_clip_new"]("clip-1", "A1", "V1", 24, 0, 48)
+assert(timeline["dind_clip_valid"](clip), "clip must validate")
+assert(timeline["dind_clip_duration"](clip) == 48, "clip duration uses source-frame range")
+assert(timeline["dind_clip_end_frame"](clip) == 72, "clip end is half-open")
+assert(timeline["dind_clip_visible_at"](clip, 24), "clip is visible at start")
+assert(not timeline["dind_clip_visible_at"](clip, 72), "clip end is exclusive")
+assert(timeline["dind_timeline_valid"]([clip]), "single clip timeline must validate")
+assert(not timeline["dind_timeline_valid"]([clip, clip]), "duplicate clip id must fail")
+assert(timeline["dind_timeline_duration"]([clip]) == 72, "timeline duration uses greatest clip end")
+assert(timeline["dind_clip_move"](clip, 90)[1][3] == 90, "clip move changes the timeline start")
+assert(timeline["dind_clip_trim_head"](clip, 4)[1][4] == 4, "head trim advances source in")
+assert(not timeline["dind_clip_trim_head"](clip, 48)[0], "head trim cannot remove the full clip")
+
+make left := animation["dind_keyframe_new"](0, 0, "linear")
+make right := animation["dind_keyframe_new"](10, 100, "smooth")
+assert(animation["dind_keyframes_valid"]([left, right]), "ordered keyframes must validate")
+assert(animation["dind_animation_sample"](left, right, 5) == 50, "smooth midpoint must be stable")
+make hold := animation["dind_keyframe_new"](0, 12, "hold")
+assert(animation["dind_animation_sample"](hold, right, 5) == 12, "hold interpolation must keep left value")
+assert(animation["dind_keyframes_sample"]([left, right], 5) == 50, "curve sampling must select the segment")
+assert(not animation["dind_keyframes_valid"]([right, left]), "out-of-order keyframes must fail")
+
+assert(optics["dind_optics_catalog_valid"](), "optics catalog must validate")
+assert(optics["dind_optics_signature"]("helios-44-2") == [58, 2, "M42", "swirl-biotar"], "Helios profile must be findable")
+assert(optics["dind_optics_find"]("unknown") == nothing, "unknown lens must return nothing")
+
+make exposure_a := exposure["dind_exposure_new"](0, 2, "genga-001", "key")
+make exposure_b := exposure["dind_exposure_new"](2, 4, "douga-001", "inbetween")
+make layer := exposure["dind_exposure_layer_new"]("L1", "Character", "genga", [exposure_a, exposure_b])
+make sheet := exposure["dind_exposure_sheet_new"](24, 1, 0, 4, [layer])
+assert(exposure["dind_exposure_sheet_valid"](sheet), "exposure sheet must validate")
+assert(exposure["dind_exposure_drawing_at"](layer, 3) == "douga-001", "exposure lookup must return current drawing")
+assert(not exposure["dind_exposure_sheet_valid"](exposure["dind_exposure_sheet_new"](24, 1, 0, 4, [exposure["dind_exposure_layer_new"]("bad", "Bad", "genga", [exposure_b, exposure_a])])), "unordered exposures must fail")
+
+make camera_a := camera["dind_camera_new"]("CAM1", 0, 0, 0, 0, 0, 0, 50, 2.8, 10)
+make camera_b := camera["dind_camera_new"]("CAM1", 10, 0, 0, 0, 0, 0, 50, 2.8, 10)
+make camera_path := [camera["dind_camera_key_new"](0, camera_a, "linear"), camera["dind_camera_key_new"](10, camera_b, "linear")]
+assert(camera["dind_camera_path_valid"](camera_path), "camera path must validate")
+assert(camera["dind_camera_path_sample"](camera_path, 5)[1] == 5, "camera path must interpolate position")
+assert(camera["dind_camera_motion_kind_valid"]("crane"), "crane motion must be recognized")
+
+make elbow := anatomy["dind_joint_new"]("elbow.L", "hinge", 0, 145, 90)
+make wrist := anatomy["dind_joint_new"]("wrist.L", "ball", -80, 80, 0)
+make rig := anatomy["dind_rig_new"]("hero-rig", 5, [elbow, wrist])
+assert(anatomy["dind_rig_valid"](rig), "rig with bounded joints must validate")
+assert(not anatomy["dind_rig_valid"](anatomy["dind_rig_new"]("bad-rig", 4, [elbow])), "finger count guardrail must reject non-five value")
+assert(not anatomy["dind_joint_valid"](anatomy["dind_joint_new"]("bad", "hinge", 0, 90, 120)), "joint range must be enforced")
+
+make comp_a := composite["dind_composite_layer_new"]("BG", "image", "normal", 1, true, 0, true)
+make comp_b := composite["dind_composite_layer_new"]("FX", "particle", "screen", 0.5, true, 1, true)
+assert(composite["dind_composite_stack_valid"]([comp_a, comp_b]), "composite stack must validate")
+assert(composite["dind_composite_enabled_count"]([comp_a, comp_b]) == 2, "enabled layer count must be correct")
+
+make particle := vfx["dind_particle_new"]("spark-1", 0, 0, 2, 4, 10, 3)
+make particle_position := vfx["dind_particle_position"](particle, 1)
+assert(particle_position == [2, 9], "constant-gravity particle position must be deterministic")
+assert(vfx["dind_particle_alive_at"](particle, 2), "particle must be alive before lifetime")
+assert(not vfx["dind_particle_alive_at"](particle, 3), "particle expires at lifetime")
+
+make audio_clip := audio["dind_audio_clip_new"]("dlg-1", 0, 0, 48000, 1, 0, true)
+make audio_track := audio["dind_audio_track_new"]("A1", "dialogue", 48000, 2, false, false, [audio_clip])
+assert(audio["dind_audio_track_valid"](audio_track), "audio cue track metadata must validate")
+
+make profile := render["dind_render_profile_new"](7680, 4320, 24, 1, 0, 240, "exr-sequence", "OpenEXR", "ACEScg", 16)
+assert(render["dind_render_profile_valid"](profile), "8K EXR profile metadata must validate")
+assert(render["dind_render_profile_is_8k"](profile), "8K dimensions must be recognized")
+assert(render["dind_render_frame_count"](profile) == 240, "render frame count must be end-exclusive")
+assert(render["dind_render_duration_seconds"](profile) == 10, "render duration must use rational frame rate")
+assert(not render["dind_render_profile_valid"](render["dind_render_profile_new"](1920, 1080, 24, 1, 100, 100, "mp4", "H264", "Rec.709", 8)), "empty frame range must fail")
+
+assert(pipeline["dind_pipeline_validate"](), "pipeline status registry must validate")
+assert(pipeline["dind_pipeline_implemented_count"]() > 0, "pipeline must contain implemented source modules")
+assert(not pipeline["dind_pipeline_all_production_ready"](), "host media and rendering stages must remain unready")
+assert(studio["dind_studio_validate"](), "studio manifest must validate")
+emit "DIND Reaper source-contract smoke tests passed."

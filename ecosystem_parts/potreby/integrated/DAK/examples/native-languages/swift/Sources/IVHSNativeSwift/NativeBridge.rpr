@@ -1,0 +1,14 @@
+# Converted from Swift: integrated/DAK/examples/native-languages/swift/Sources/IVHSNativeSwift/NativeBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import IVHSNative
+
+# swift: public enum NativeBridge {
+    craft checkedAdd(_, _) {
+        vary result := 0
+        # swift: guard ivhs_checked_add_i32(lhs, rhs, &result) else {
+            yield nothing
+        }
+        yield result
+    }
+}

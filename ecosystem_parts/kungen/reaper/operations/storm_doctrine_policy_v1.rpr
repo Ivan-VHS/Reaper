@@ -1,0 +1,55 @@
+# KUNGEN Storm Doctrine policy v1.
+# Reaper owns only executable admission and publication policy, not karate technique content.
+
+export craft storm_role_allowed(role) {
+    yield role == "participant_a" or role == "participant_b" or
+        role == "partner_a" or role == "partner_b" or
+        role == "instructor" or role == "observer" or
+        role == "judge" or role == "demonstrator"
+}
+
+export craft storm_claim_status_allowed(status) {
+    yield status == "sourced_reference" or
+        status == "authorial_proposal" or
+        status == "personal_observation" or
+        status == "instructor_reviewed"
+}
+
+export craft storm_practice_admitted(mode, prerequisites, safe_space, non_contact, instructor_present, explicit_consent, skill_matched, stop_signal, equipment_ready, mats_ready, bounded_intensity, individual_admission) {
+    when mode == "solo" {
+        yield prerequisites == true and safe_space == true and non_contact == true
+    }
+    when mode == "equipment" {
+        yield prerequisites == true and safe_space == true and
+            instructor_present == true and equipment_ready == true and
+            bounded_intensity == true
+    }
+    when mode == "partner" {
+        yield prerequisites == true and safe_space == true and
+            instructor_present == true and explicit_consent == true and
+            skill_matched == true and stop_signal == true and
+            bounded_intensity == true
+    }
+    when mode == "high_risk" {
+        yield prerequisites == true and safe_space == true and
+            instructor_present == true and explicit_consent == true and
+            skill_matched == true and stop_signal == true and
+            mats_ready == true and bounded_intensity == true and
+            individual_admission == true
+    }
+    yield false
+}
+
+export craft storm_visual_release_admitted(personified, named_character, identity_mapping, source_rights_reviewed, anonymous_alt_text) {
+    yield personified == false and named_character == false and
+        identity_mapping == false and source_rights_reviewed == true and
+        anonymous_alt_text == true
+}
+
+export craft storm_content_release_admitted(structure_valid, sources_checked, safety_reviewed, instructor_reviewed, anonymization_checked, editorial_reviewed) {
+    yield structure_valid == true and sources_checked == true and
+        safety_reviewed == true and instructor_reviewed == true and
+        anonymization_checked == true and editorial_reviewed == true
+}
+
+emit "KUNGEN_STORM_DOCTRINE_V1:READY"

@@ -1,0 +1,110 @@
+# DIND workspace surface — Reaper-native UI Builder source.
+# This is an editable design model; the UI Builder preview is not the final runtime host.
+
+make ui := {
+    schema: "reaper.studio-ui.v1",
+    version: 1,
+    name: "DIND Studio",
+    root: {
+        type: "column",
+        id: "dind-root",
+        props: { gap: 14, padding: 20 },
+        children: [
+            {
+                type: "row",
+                id: "dind-header",
+                props: { gap: 12 },
+                children: [
+                    {
+                        type: "text",
+                        id: "dind-brand",
+                        props: { text: "DIND", size: "title" },
+                        children: []
+                    },
+                    {
+                        type: "text",
+                        id: "dind-tagline",
+                        props: { text: "Digital Image & Narrative Director", size: "body" },
+                        children: []
+                    }
+                ]
+            },
+            {
+                type: "card",
+                id: "dind-project-card",
+                props: {},
+                children: [
+                    {
+                        type: "text",
+                        id: "dind-project-heading",
+                        props: { text: "PROJECT", size: "caption" },
+                        children: []
+                    },
+                    {
+                        type: "text",
+                        id: "dind-project-summary",
+                        props: { text: "One project. Frame-accurate timeline. Shared shots, assets and revisions.", size: "body" },
+                        children: []
+                    }
+                ]
+            },
+            {
+                type: "card",
+                id: "dind-animation-card",
+                props: {},
+                children: [
+                    {
+                        type: "text",
+                        id: "dind-animation-heading",
+                        props: { text: "ANIMATION FLOOR", size: "caption" },
+                        children: []
+                    },
+                    {
+                        type: "text",
+                        id: "dind-animation-summary",
+                        props: { text: "Storyboard · Layout · Key animation · Inbetween · Cleanup · Color", size: "body" },
+                        children: []
+                    }
+                ]
+            },
+            {
+                type: "card",
+                id: "dind-post-card",
+                props: {},
+                children: [
+                    {
+                        type: "text",
+                        id: "dind-post-heading",
+                        props: { text: "POST-PRODUCTION", size: "caption" },
+                        children: []
+                    },
+                    {
+                        type: "text",
+                        id: "dind-post-summary",
+                        props: { text: "Edit · Compositing · VFX · Grading · Sound · Mastering · Delivery", size: "body" },
+                        children: []
+                    }
+                ]
+            },
+            {
+                type: "card",
+                id: "dind-status-card",
+                props: {},
+                children: [
+                    {
+                        type: "text",
+                        id: "dind-status-heading",
+                        props: { text: "BACKEND STATUS", size: "caption" },
+                        children: []
+                    },
+                    {
+                        type: "text",
+                        id: "dind-status-summary",
+                        props: { text: "Project, timeline and animation contracts are Reaper-native. Render, codec and native window adapters are not connected.", size: "body" },
+                        children: []
+                    }
+                ]
+            }
+        ]
+    }
+}

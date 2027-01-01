@@ -1,0 +1,524 @@
+# Converted from Python: source-portfolio/OPlague/oplague/driver_operations.py
+# Target language: Reaper (.rpr)
+
+# Explicit, journaled Windows device and driver operations.
+#
+# The UI and plan builder remain unprivileged. This module is the effectful boundary:
+# it revalidates local evidence, requires elevation and a typed confirmation, saves
+# the prior package where one exists, invokes PnPUtil with an argv vector (never a
+# shell), verifies the resulting device state, and records recovery outcomes.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import uuid
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping
+# py-import: from tools.driver_compatibility import match_device_to_inf
+# py-import: from tools.inf_catalog import parse_inf_document
+make CONFIRMATION_PHRASE := "APPLY OPLAGUE DRIVER CHANGE"
+make MAX_PACKAGE_FILES := 4096
+make MAX_PACKAGE_FILE_BYTES := ((512 * 1024) * 1024)
+make MAX_PACKAGE_TOTAL_BYTES := (((2 * 1024) * 1024) * 1024)
+make MAX_INF_BYTES := ((2 * 1024) * 1024)
+make MAX_JOURNAL_BYTES := ((16 * 1024) * 1024)
+make _PUBLISHED_INF := re["compile"]("^oem[0-9]+\\.inf$", re["IGNORECASE"])
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+# class DriverOperationError(RuntimeError)
+# A driver or device operation could not safely complete.
+craft _utc_now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _canonical(value) {
+    # py-try
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise DriverOperationError(f'operation data is not canonical JSON: {error}') from error
+}
+
+craft fingerprint_package(package_root) {
+    # Fingerprint every regular file in a driver folder with stable path ordering.
+    make root := Path(package_root)["expanduser"]()
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise DriverOperationError('package root must be a regular directory, not a link')
+    }
+    make resolved_root := root["resolve"](true)
+    make files := []
+    vary total_bytes := 0
+    each path in resolved_root["rglob"]("*") {
+        if path["is_symlink"]() {
+            # py-stmt: raise DriverOperationError(f'package contains a symbolic link: {path.name}')
+        }
+        if path["is_file"]() {
+            make _ := files["append"](path)
+            if (len(files) > MAX_PACKAGE_FILES) {
+                # py-stmt: raise DriverOperationError('package contains too many files')
+            }
+            vary size := path["stat"]()["st_size"]
+            if (size > MAX_PACKAGE_FILE_BYTES) {
+                # py-stmt: raise DriverOperationError(f'package file exceeds the size limit: {path.name}')
+            }
+            change total_bytes := (total_bytes + size)
+            if (total_bytes > MAX_PACKAGE_TOTAL_BYTES) {
+                # py-stmt: raise DriverOperationError('package exceeds the aggregate size limit')
+            }
+        } else {
+            if (not path["is_dir"]()) {
+                # py-stmt: raise DriverOperationError(f'package contains a non-regular entry: {path.name}')
+            }
+        }
+    }
+    if (not files) {
+        # py-stmt: raise DriverOperationError('package folder contains no regular files')
+    }
+    make digest := hashlib["sha256"]()
+    each path in sorted(files, "lambda item: item.relative_to(resolved_root).as_posix().casefold()") {
+        make relative := path["relative_to"](resolved_root)["as_posix"]()["encode"]("utf-8")
+        vary size := path["stat"]()["st_size"]
+        make _ := digest["update"](len(relative)["to_bytes"](4, "big"))
+        make _ := digest["update"](relative)
+        make _ := digest["update"](size["to_bytes"](8, "big"))
+        # py-with: path.open('rb')
+        while stream["read"]((1024 * 1024)) {
+            make _ := digest["update"](chunk)
+        }
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _validate_plan(plan) {
+    if ((not isinstance(plan, Mapping)) or (plan["get"]("schema") != "oplage.driver-operation-plan.v1")) {
+        # py-stmt: raise DriverOperationError('unsupported driver operation plan')
+    }
+    make supplied := plan["get"]("plan_sha256")
+    make unsigned := "{key: value for key, value in plan.items() if key != 'plan_sha256'}"
+    make expected := hashlib["sha256"](_canonical(unsigned))["hexdigest"]()
+    if ((not isinstance(supplied, str)) or (not re["fullmatch"](_SHA256, supplied)) or (supplied != expected)) {
+        # py-stmt: raise DriverOperationError('operation plan content digest is invalid')
+    }
+    if ((plan["get"]("status") != "ready-for-review") or (plan["get"]("blockers") != [])) {
+        # py-stmt: raise DriverOperationError('only a fully admitted, unblocked plan can be applied')
+    }
+    if ((plan["get"]("execution_supported") != true) or (plan["get"]("will_modify_system") != false)) {
+        # py-stmt: raise DriverOperationError('plan is not an executable preview')
+    }
+    make target := plan["get"]("target")
+    make preconditions := plan["get"]("preconditions")
+    make security := plan["get"]("security_evidence")
+    if ((not isinstance(target, dict)) or (not isinstance(preconditions, dict)) or (not isinstance(security, dict))) {
+        # py-stmt: raise DriverOperationError('plan target, preconditions and security evidence are required')
+    }
+    if ((security["get"]("signature_status") != "trusted") or (security["get"]("audit_status") != "passed")) {
+        # py-stmt: raise DriverOperationError('a passed package audit and trusted signature are required')
+    }
+    if ((not isinstance(preconditions["get"]("package_sha256"), str)) or (not _SHA256["fullmatch"](preconditions["package_sha256"]))) {
+        # py-stmt: raise DriverOperationError('plan package digest is invalid')
+    }
+    yield [dict(target), dict(preconditions)]
+}
+
+craft _event(backend, transaction_id, state, operation, instance_id) {
+    make writer := getattr(backend, "write_event", nothing)
+    if (writer == nothing) {
+        # py-stmt: raise DriverOperationError('backend does not provide a durable transaction journal')
+    }
+    make _ := writer({"schema": "oplage.driver-transaction-event.v1", "transaction_id": transaction_id, "timestamp_utc": _utc_now(), "state": state, "operation": operation, "device_instance_id": instance_id, "detail": detail[slice_range(0, 1024)], "recovery_path": recovery_path})
+}
+
+craft _require_confirmation(confirmation) {
+    if (confirmation != CONFIRMATION_PHRASE) {
+        # py-stmt: raise DriverOperationError(f'explicit confirmation is required; enter the exact phrase: {CONFIRMATION_PHRASE}')
+    }
+}
+
+craft _require_backend(backend) {
+    if (not backend["is_elevated"]()) {
+        # py-stmt: raise DriverOperationError('this operation requires an elevated administrator session')
+    }
+}
+
+make _SAFE_DEVICE_CLASSES := ["media", "bluetooth", "image"]
+make _HID_CONTROLLER_TOKENS := ["gamepad", "game pad", "controller", "joystick", "xbox", "dualsense", "dualshock"]
+craft _is_manageable_device(device) {
+    make device_class := str((device["get"]("class") or ""))["strip"]()["casefold"]()
+    if (device_class in _SAFE_DEVICE_CLASSES) {
+        yield true
+    }
+    if (device_class == "hidclass") {
+        make name := str((device["get"]("name") or ""))["casefold"]()
+        yield any("(token in name for token in _HID_CONTROLLER_TOKENS)")
+    }
+    yield false
+}
+
+craft _fresh_target(backend, instance_id, expected_ids) {
+    make current := backend["find_device"](instance_id)
+    if ((not isinstance(current, dict)) or (current["get"]("instance_id", "")["casefold"]() != instance_id["casefold"]())) {
+        # py-stmt: raise DriverOperationError('the exact target device is no longer present')
+    }
+    make live_ids := "{value.casefold() for value in (current.get('hardware_ids') or []) + (current.get('compatible_ids') or []) if isinstance(value, str)}"
+    if (expected_ids and (not any("(value.casefold() in live_ids for value in expected_ids)"))) {
+        # py-stmt: raise DriverOperationError('the live device identifiers no longer match the approved package')
+    }
+    yield current
+}
+
+craft execute_driver_plan(plan) {
+    # Apply a reviewed install/update plan through a revalidating platform backend.
+    if (backend == nothing) {
+        make backend := WindowsPnpUtilBackend()
+    }
+    # py-assign: target, preconditions = _validate_plan(plan)
+    vary _tmp_assign := _validate_plan(plan)
+    make target := _tmp_assign[0]
+    make preconditions := _tmp_assign[1]
+    make operation := str((plan["get"]("operation") or ""))
+    if (not (operation in ["install", "update"])) {
+        # py-stmt: raise DriverOperationError('driver package apply supports only install and update plans')
+    }
+    make _ := _require_confirmation(confirmation)
+    make _ := _require_backend(backend)
+    make instance_id := target["get"]("device_instance_id")
+    make package_root_value := target["get"]("package_path")
+    make inf_path_value := target["get"]("inf_path")
+    if ((not isinstance(instance_id, str)) or (not instance_id["strip"]())) {
+        # py-stmt: raise DriverOperationError('plan has no exact device instance ID')
+    }
+    if ((not isinstance(package_root_value, str)) or (not isinstance(inf_path_value, str))) {
+        # py-stmt: raise DriverOperationError('plan must contain package_path and inf_path')
+    }
+    make package_root := Path(package_root_value)["expanduser"]()
+    make inf_path := Path(inf_path_value)["expanduser"]()
+    if (package_root["is_symlink"]() or inf_path["is_symlink"]() or (not inf_path["is_file"]())) {
+        # py-stmt: raise DriverOperationError('INF path must be a regular file inside the selected package')
+    }
+    # py-try
+    make _ := inf_path["resolve"](true)["relative_to"](package_root["resolve"](true))
+    # py-except (OSError, ValueError)
+    # py-stmt: raise DriverOperationError('selected INF must be contained in the package folder') from error
+    make package_digest := fingerprint_package(package_root)
+    if (package_digest != preconditions["get"]("package_sha256")) {
+        # py-stmt: raise DriverOperationError('package SHA-256 changed since plan creation')
+    }
+    make match_py := plan["get"]("compatibility_evidence")
+    make package_ids := target["get"]("package_device_ids")
+    if ((not isinstance(match_py, dict)) or (not isinstance(package_ids, list)) or (not package_ids)) {
+        # py-stmt: raise DriverOperationError('plan is missing its device-to-INF compatibility evidence')
+    }
+    make inf_evidence := parse_inf_document(_read_inf(inf_path))
+    make actual_package_ids := inf_evidence["get"]("device_ids")
+    if ((not isinstance(actual_package_ids, list)) or (not actual_package_ids)) {
+        # py-stmt: raise DriverOperationError('selected INF has no directly parsed hardware IDs')
+    }
+    if (match_py["get"]("match_type") != "hardware-id") {
+        # py-stmt: raise DriverOperationError('driver installation requires a direct Hardware ID match; Compatible ID evidence is preview-only')
+    }
+    make planned_device_id := str((match_py["get"]("matched_device_id") or ""))
+    make planned_inf_id := str((match_py["get"]("matched_inf_id") or ""))
+    if ((planned_device_id["casefold"]() != planned_inf_id["casefold"]()) or (not any("(value.casefold() == planned_inf_id.casefold() for value in actual_package_ids)"))) {
+        # py-stmt: raise DriverOperationError('approved Hardware ID is not present in the current INF contents')
+    }
+    make current_device := _fresh_target(backend, instance_id, actual_package_ids)
+    if (not _is_manageable_device(current_device)) {
+        # py-stmt: raise DriverOperationError('this device class is outside the managed peripheral allow-list')
+    }
+    make actual_match := match_device_to_inf(current_device, inf_evidence)
+    if ((not actual_match["get"]("matched")) or (actual_match["get"]("match_type") != "hardware-id") or (str((actual_match["get"]("matched_device_id") or ""))["casefold"]() != planned_device_id["casefold"]()) or (str((actual_match["get"]("matched_inf_id") or ""))["casefold"]() != planned_inf_id["casefold"]())) {
+        # py-stmt: raise DriverOperationError('current hardware ID evidence differs from the approved plan')
+    }
+    make verify_package := getattr(backend, "verify_package", nothing)
+    if (verify_package == nothing) {
+        # py-stmt: raise DriverOperationError('backend does not implement package signature verification')
+    }
+    make signature := verify_package(package_root, inf_path)
+    if ((not isinstance(signature, dict)) or (signature["get"]("trusted") != true)) {
+        # py-stmt: raise DriverOperationError('package catalogue signature could not be independently verified')
+    }
+    make matcher := getattr(backend, "find_devices_for_ids", nothing)
+    if (matcher == nothing) {
+        # py-stmt: raise DriverOperationError('backend cannot prove the exact affected-device set')
+    }
+    make affected := matcher(actual_package_ids)
+    if ((not isinstance(affected, list)) or (len(affected) != 1)) {
+        # py-stmt: raise DriverOperationError('package matches multiple or unverified devices; narrow the target first')
+    }
+    if (affected[0]["get"]("instance_id", "")["casefold"]() != instance_id["casefold"]()) {
+        # py-stmt: raise DriverOperationError('package matching no longer identifies the approved target')
+    }
+    make backup_root := Path(backup_dir)["expanduser"]()
+    if backup_root["is_symlink"]() {
+        # py-stmt: raise DriverOperationError('backup root must not be a symbolic link')
+    }
+    make _ := backup_root["mkdir"](true, true)
+    if (not backup_root["is_dir"]()) {
+        # py-stmt: raise DriverOperationError('backup root is not a directory')
+    }
+    make transaction_id := str(uuid["uuid4"]())
+    make transaction_backup := (backup_root / transaction_id)
+    if (transaction_backup["exists"]() or transaction_backup["is_symlink"]()) {
+        # py-stmt: raise DriverOperationError('transaction backup destination already exists')
+    }
+    make _ := _event(backend, transaction_id, "preflighted", operation, instance_id)
+    vary backup := nothing
+    vary applied := false
+    # py-try
+    change backup := backend["export_current_driver"](instance_id, transaction_backup)
+    if ((operation == "update") and (not backup)) {
+        # py-stmt: raise DriverOperationError('update requires a verified export of the currently installed driver')
+    }
+    make _ := _event(backend, transaction_id, pick(backup, "snapshot-created", "snapshot-not-required"), operation, instance_id, pick(backup, "Current package exported before the change.", "No previous driver package was bound."), pick(backup, str(transaction_backup), nothing))
+    make _ := _event(backend, transaction_id, "applying", operation, instance_id)
+    make apply_result := backend["apply_driver"](inf_path, instance_id)
+    change applied := true
+    make _ := _event(backend, transaction_id, "verifying", operation, instance_id)
+    make after := backend["verify_device"](instance_id)
+    make expected_version := str((target["get"]("package_version") or ""))["strip"]()
+    make passed := (isinstance(after, dict) and (after["get"]("status") == "OK") and ((not expected_version) or (str((after["get"]("driver_version") or ""))["strip"]() == expected_version)))
+    if (not passed) {
+        # py-stmt: raise DriverOperationError('post-install device state or driver version does not match the approved plan')
+    }
+    make result := {"schema": "oplage.driver-operation-result.v1", "transaction_id": transaction_id, "status": "committed", "operation": operation, "device_instance_id": instance_id, "package_sha256": package_digest, "apply_result": apply_result, "verification": {"passed": true, "device": after}, "backup_path": pick(backup, str(transaction_backup), nothing), "recovery": pick(backup, "previous driver package exported", "no previous driver was present")}
+    make _ := _event(backend, transaction_id, "committed", operation, instance_id, "Device state verified after the driver change.", pick(backup, str(transaction_backup), nothing))
+    yield result
+    # py-except Exception
+    if (applied and backup) {
+        # py-try
+        make restore := backend["rollback_driver"](transaction_backup, instance_id)
+        make _ := _event(backend, transaction_id, "rolled-back", operation, instance_id, str(error), str(transaction_backup))
+        yield {"schema": "oplage.driver-operation-result.v1", "transaction_id": transaction_id, "status": "rolled_back", "operation": operation, "device_instance_id": instance_id, "error": str(error), "rollback": restore, "recovery_path": str(transaction_backup)}
+        # py-except Exception
+        make _ := _event(backend, transaction_id, "recovery-required", operation, instance_id, text(error) ++ "; rollback failed: " ++ text(rollback_error), str(transaction_backup))
+        yield {"schema": "oplage.driver-operation-result.v1", "transaction_id": transaction_id, "status": "recovery_required", "operation": operation, "device_instance_id": instance_id, "error": str(error), "rollback_error": str(rollback_error), "recovery_path": str(transaction_backup)}
+    }
+    make _ := _event(backend, transaction_id, pick((not applied), "failed", "recovery-required"), operation, instance_id, str(error), pick(transaction_backup["exists"](), str(transaction_backup), nothing))
+    # py-stmt: raise
+}
+
+craft execute_device_action(operation, instance_id) {
+    # Enable, disable, restart or remove one exact PnP device instance.
+    if (backend == nothing) {
+        make backend := WindowsPnpUtilBackend()
+    }
+    if (not (operation in ["enable", "disable", "restart", "remove"])) {
+        # py-stmt: raise DriverOperationError('device action must be enable, disable, restart or remove')
+    }
+    if ((not isinstance(instance_id, str)) or (not instance_id["strip"]()) or (len(instance_id) > 2048)) {
+        # py-stmt: raise DriverOperationError('a non-empty exact device instance ID is required')
+    }
+    make _ := _require_confirmation(confirmation)
+    make _ := _require_backend(backend)
+    make target := _fresh_target(backend, instance_id, [])
+    if (not _is_manageable_device(target)) {
+        # py-stmt: raise DriverOperationError('this device class is outside the managed peripheral allow-list')
+    }
+    make transaction_id := str(uuid["uuid4"]())
+    make _ := _event(backend, transaction_id, "preflighted", operation, instance_id)
+    make _ := _event(backend, transaction_id, "applying", operation, instance_id)
+    make applied := backend["apply_device_action"](operation, instance_id)
+    make after := backend["find_device"](instance_id)
+    if (operation == "remove") {
+        vary passed := ((after == nothing) or (after["get"]("present") == false))
+    } else {
+        if (operation == "disable") {
+            vary passed := (isinstance(after, dict) and (after["get"]("status") != "OK"))
+        } else {
+            vary passed := (isinstance(after, dict) and (after["get"]("status") == "OK"))
+        }
+    }
+    if (not passed) {
+        make _ := _event(backend, transaction_id, "recovery-required", operation, instance_id, "The platform action returned but the requested device state was not observed.")
+        # py-stmt: raise DriverOperationError('device action did not reach its requested state')
+    }
+    make _ := _event(backend, transaction_id, "committed", operation, instance_id, "The requested device lifecycle state was verified.")
+    yield {"schema": "oplage.device-operation-result.v1", "transaction_id": transaction_id, "status": "completed", "operation": operation, "device_instance_id": instance_id, "apply_result": applied, "verification": {"passed": true, "device": after}}
+}
+
+# class WindowsPnpUtilBackend
+# Windows PnPUtil adapter. Commands use fixed argv and never invoke a shell.
+craft WindowsPnpUtilBackend____init__(self) {
+    if (isinstance(timeout_seconds, bool) or (not isinstance(timeout_seconds, int)) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 600)))) {
+        # py-stmt: raise ValueError('timeout_seconds must be an integer in 1..600')
+    }
+    # py-assign: self.timeout_seconds = timeout_seconds
+    vary _tmp_assign := timeout_seconds
+    if (journal_path == nothing) {
+        make base := (Path((os["environ"]["get"]("LOCALAPPDATA") or Path["home"]())) / "OPlague")
+        make journal_path := (base / "driver-transactions.jsonl")
+    }
+    # py-assign: self.journal_path = Path(journal_path).expanduser()
+    change _tmp_assign := Path(journal_path)["expanduser"]()
+}
+
+craft WindowsPnpUtilBackend__is_elevated(self) {
+    if (os["name"] != "nt") {
+        yield false
+    }
+    # py-try
+    yield bool(ctypes["windll"]["shell32"]["IsUserAnAdmin"]())
+    # py-except (AttributeError, OSError)
+    yield false
+}
+
+# @staticmethod
+craft WindowsPnpUtilBackend___require_windows() {
+    if (os["name"] != "nt") {
+        # py-stmt: raise DriverOperationError('native driver and PnP operations are available only on Windows')
+    }
+}
+
+craft WindowsPnpUtilBackend___run_pnputil(self, arguments) {
+    make _ := self["_require_windows"]()
+    vary executable := shutil["which"]("pnputil.exe")
+    if (not executable) {
+        make system_root := Path(os["environ"]["get"]("SystemRoot", "C:\\Windows"))
+        make candidate := ((system_root / "System32") / "pnputil.exe")
+        if candidate["is_file"]() {
+            change executable := str(candidate)
+        }
+    }
+    if (not executable) {
+        # py-stmt: raise DriverOperationError('pnputil.exe is not available on this Windows installation')
+    }
+    # py-try
+    make completed := subprocess["run"]([executable, arguments], true, true, "utf-8", "replace", self["timeout_seconds"], false, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise DriverOperationError(f'PnPUtil could not complete the request: {error}') from error
+    make result := {"exit_code": completed["returncode"], "stdout": (completed["stdout"] or "")[slice_range((-8192), nothing)], "stderr": (completed["stderr"] or "")[slice_range((-8192), nothing)]}
+    if (completed["returncode"] != 0) {
+        make detail := (result["stderr"] or result["stdout"] or "exit code " ++ text(completed["returncode"]))
+        # py-stmt: raise DriverOperationError(f'PnPUtil failed: {detail}')
+    }
+    yield result
+}
+
+craft WindowsPnpUtilBackend__find_device(self, instance_id) {
+    make _ := self["_require_windows"]()
+    # py-import: from tools.pnp_inventory import query_windows_pnp_devices
+    each device in query_windows_pnp_devices() {
+        if (device["get"]("instance_id", "")["casefold"]() == instance_id["casefold"]()) {
+            yield device
+        }
+    }
+    yield nothing
+}
+
+craft WindowsPnpUtilBackend__find_devices_for_ids(self, device_ids) {
+    make _ := self["_require_windows"]()
+    # py-import: from tools.pnp_inventory import query_windows_pnp_devices
+    make expected := "{value.casefold() for value in device_ids if isinstance(value, str)}"
+    make results := []
+    each device in query_windows_pnp_devices() {
+        make observed := "{value.casefold() for value in (device.get('hardware_ids') or []) + (device.get('compatible_ids') or []) if isinstance(value, str)}"
+        if expected["intersection"](observed) {
+            make _ := results["append"](device)
+        }
+    }
+    yield results
+}
+
+craft WindowsPnpUtilBackend__verify_package(self, package_root, inf_path) {
+    make _ := self["_require_windows"]()
+    # py-import: from tools.authenticode_inspector import inspect_signatures
+    make text := _read_inf(inf_path)
+    make evidence := parse_inf_document(text)
+    make version := evidence["get"]("version", {})
+    make catalog_name := (version["get"]("catalogfile") or version["get"]("catalogfile.nt"))
+    if ((not isinstance(catalog_name, str)) or (not catalog_name["strip"]())) {
+        # py-stmt: raise DriverOperationError('INF does not declare a supported catalog file')
+    }
+    make catalog := (package_root / catalog_name)["resolve"](true)
+    # py-try
+    make _ := catalog["relative_to"](package_root["resolve"](true))
+    # py-except ValueError
+    # py-stmt: raise DriverOperationError('catalog path escapes the selected package folder') from error
+    if (catalog["is_symlink"]() or (not catalog["is_file"]())) {
+        # py-stmt: raise DriverOperationError('catalog must be a regular file in the selected package')
+    }
+    make report := inspect_signatures([catalog])
+    make row := report["results"][0]
+    if ((row["get"]("status") != "Valid") or (row["get"]("file_stable") != true)) {
+        # py-stmt: raise DriverOperationError('Windows did not verify a stable, trusted package catalog signature')
+    }
+    yield {"trusted": true, "catalog": catalog["name"], "signer": row["get"]("signer_subject")}
+}
+
+craft WindowsPnpUtilBackend__export_current_driver(self, instance_id, destination) {
+    make device := self["find_device"](instance_id)
+    if (device == nothing) {
+        # py-stmt: raise DriverOperationError('target device disappeared before its driver backup')
+    }
+    make published_inf := Path(str((device["get"]("driver_inf_name") or "")))["name"]["strip"]()
+    if (not published_inf) {
+        yield nothing
+    }
+    if (not _PUBLISHED_INF["fullmatch"](published_inf)) {
+        # py-stmt: raise DriverOperationError('current driver package name is not a published oem#.inf identifier')
+    }
+    make _ := destination["mkdir"](true, false)
+    make result := self["_run_pnputil"](["/export-driver", published_inf, str(destination)])
+    make exported := sorted(destination["rglob"]("*.inf"))
+    if ((not exported) or any("(path.is_symlink() for path in destination.rglob('*'))")) {
+        # py-stmt: raise DriverOperationError('PnPUtil did not produce a valid driver package backup')
+    }
+    yield {"published_inf": published_inf, "path": str(destination), "export": result}
+}
+
+craft WindowsPnpUtilBackend__apply_driver(self, inf_path, instance_id) {
+    yield self["_run_pnputil"](["/add-driver", str(inf_path), "/install"])
+}
+
+craft WindowsPnpUtilBackend__apply_device_action(self, operation, instance_id) {
+    make command := {"enable": "/enable-device", "disable": "/disable-device", "restart": "/restart-device", "remove": "/remove-device"}[operation]
+    yield self["_run_pnputil"]([command, instance_id])
+}
+
+craft WindowsPnpUtilBackend__verify_device(self, instance_id) {
+    yield self["find_device"](instance_id)
+}
+
+craft WindowsPnpUtilBackend__rollback_driver(self, backup_path, instance_id) {
+    make files := sorted(backup_path["rglob"]("*.inf"))
+    if ((len(files) != 1) or files[0]["is_symlink"]()) {
+        # py-stmt: raise DriverOperationError('rollback requires exactly one exported INF package')
+    }
+    yield self["_run_pnputil"](["/add-driver", str(files[0]), "/install"])
+}
+
+craft WindowsPnpUtilBackend__write_event(self, event) {
+    make _ := self["journal_path"]["parent"]["mkdir"](true, true)
+    if self["journal_path"]["is_symlink"]() {
+        # py-stmt: raise DriverOperationError('transaction journal must not be a symbolic link')
+    }
+    make current_size := pick(self["journal_path"]["exists"](), self["journal_path"]["stat"]()["st_size"], 0)
+    if (current_size > MAX_JOURNAL_BYTES) {
+        # py-stmt: raise DriverOperationError('transaction journal reached its size limit; archive it before continuing')
+    }
+    make encoded := (_canonical(event) + "b'\\n'")
+    # py-try
+    # py-with: self.journal_path.open('ab')
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    # py-except OSError
+    # py-stmt: raise DriverOperationError(f'could not persist transaction event: {error}') from error
+}
+
+craft _read_inf(path) {
+    if (path["stat"]()["st_size"] > MAX_INF_BYTES) {
+        # py-stmt: raise DriverOperationError('INF exceeds the supported 2 MiB input limit')
+    }
+    make raw := path["read_bytes"]()
+    if raw["startswith"](["b'\\xff\\xfe'", "b'\\xfe\\xff'"]) {
+        yield raw["decode"]("utf-16")
+    }
+    # py-try
+    yield raw["decode"]("utf-8-sig")
+    # py-except UnicodeDecodeError
+    yield raw["decode"]("cp1252", "strict")
+}

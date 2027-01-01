@@ -1,0 +1,42 @@
+# Editorial audio cue model for dialogue, foley, score, ambience and effects.
+# PCM decoding, playback and DSP remain host-engine responsibilities.
+import "../core/contracts.rpr" as core
+
+export make DIND_AUDIO_ROLES := ["dialogue", "foley", "score", "ambience", "effects"]
+
+export craft dind_audio_cue_new(identifier, start_frame, end_frame, gain, pan, enabled) {
+    yield [identifier, start_frame, end_frame, gain, pan, enabled]
+}
+
+export craft dind_audio_cue_valid(cue, timeline_frames) {
+    when kind(cue) != "list" or size(cue) != 6 { yield false }
+    when not core["dind_identifier"](cue[0], 96) { yield false }
+    when not core["dind_integer"](cue[1], 0, timeline_frames) or not core["dind_integer"](cue[2], 1, timeline_frames) { yield false }
+    when cue[2] <= cue[1] { yield false }
+    when not core["dind_number"](cue[3], 0, 8) or not core["dind_number"](cue[4], -1, 1) { yield false }
+    yield kind(cue[5]) == "boolean"
+}
+
+export craft dind_audio_track_new(identifier, role, sample_rate, channels, muted, solo, cues) {
+    yield [identifier, role, sample_rate, channels, muted, solo, cues]
+}
+
+export craft dind_audio_track_valid(track, timeline_frames) {
+    when kind(track) != "list" or size(track) != 7 { yield false }
+    when not core["dind_identifier"](track[0], 96) { yield false }
+    when not contains(DIND_AUDIO_ROLES, track[1]) { yield false }
+    when not contains([44100, 48000, 88200, 96000, 176400, 192000], track[2]) { yield false }
+    when not core["dind_integer"](track[3], 1, 16) { yield false }
+    when kind(track[4]) != "boolean" or kind(track[5]) != "boolean" or kind(track[6]) != "list" { yield false }
+    vary cue_ids := []
+    each cue in track[6] {
+        when not dind_audio_cue_valid(cue, timeline_frames) { yield false }
+        when contains(cue_ids, cue[0]) { yield false }
+        change cue_ids := push(cue_ids, cue[0])
+    }
+    yield true
+}
+
+export craft dind_audio_role_catalogue_valid() {
+    yield size(unique(DIND_AUDIO_ROLES)) == size(DIND_AUDIO_ROLES)
+}

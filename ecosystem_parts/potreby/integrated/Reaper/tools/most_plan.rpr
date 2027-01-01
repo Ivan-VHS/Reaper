@@ -1,0 +1,105 @@
+# Converted from Python: integrated/Reaper/tools/most_plan.py
+# Target language: Reaper (.rpr)
+
+# Build a deterministic, dependency-aware implementation plan for MOST features.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-try
+# py-import: from .validate_features import validate
+# py-except ImportError
+# py-import: from validate_features import validate
+make DONE := ["implemented", "verified"]
+craft build_plan(data, targets) {
+    # Return dependency closure, topological work order, and current blockers.
+    make _ := validate(data)
+    make features := data["features"]
+    make by_id := "{item['id']: item for item in features}"
+    if targets {
+        make unknown := sorted((set(targets) - by_id["keys"]()))
+        if unknown {
+            # py-stmt: raise ValueError('unknown target feature(s): ' + ', '.join(unknown))
+        }
+        vary selected := set()
+        craft include(feature_id) {
+            if (feature_id in selected) {
+                yield nothing
+            }
+            make _ := selected["add"](feature_id)
+            each dependency in by_id[feature_id]["get"]("depends_on", []) {
+                make _ := include(dependency)
+            }
+        }
+
+        each target in targets {
+            make _ := include(target)
+        }
+    } else {
+        vary selected := set(by_id)
+    }
+    make ordered := []
+    make visited := set()
+    craft visit(feature_id) {
+        if (feature_id in visited) {
+            yield nothing
+        }
+        each dependency in by_id[feature_id]["get"]("depends_on", []) {
+            if (dependency in selected) {
+                make _ := visit(dependency)
+            }
+        }
+        make _ := visited["add"](feature_id)
+        make _ := ordered["append"](feature_id)
+    }
+
+    each item in features {
+        if (item["id"] in selected) {
+            make _ := visit(item["id"])
+        }
+    }
+    make work := []
+    each feature_id in ordered {
+        make item := by_id[feature_id]
+        if (item["get"]("status") in DONE) {
+            continue
+        }
+        make blockers := "[dependency for dependency in item.get('depends_on', []) if by_id[dependency].get('status') not in DONE]"
+        make _ := work["append"]({"id": feature_id, "name": item["name"], "area": item["area"], "status": item["status"], "ready": (not blockers), "blocked_by": blockers, "acceptance": item["get"]("acceptance", [])})
+    }
+    yield {"schema": "most.implementation-plan/v1", "language": data["get"]("language", "MOST"), "edition": data["get"]("edition", "unknown"), "selected": "[feature_id for feature_id in ordered]", "work_order": "[item['id'] for item in work]", "ready": "[item['id'] for item in work if item['ready']]", "blocked": "[item['id'] for item in work if not item['ready']]", "items": work, "summary": {"selected": len(ordered), "completed": sum("(by_id[key].get('status') in DONE for key in ordered)"), "remaining": len(work), "ready": sum("(item['ready'] for item in work)"), "blocked": sum("(not item['ready'] for item in work)")}}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("registry", Path, "?", Path("language/features.json"))
+    make _ := parser["add_argument"]("--target", "append", "targets", "feature ID to plan; repeat to combine targets")
+    make _ := parser["add_argument"]("--format", ["text", "json"], "text")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := json["loads"](args["registry"]["read_text"]("utf-8"))
+    make result := build_plan(data, args["targets"])
+    # py-except (OSError, json.JSONDecodeError, ValueError, KeyError)
+    emit "MOST planner: FAIL: " ++ text(error)
+    yield 1
+    if (args["format"] == "json") {
+        emit json["dumps"](result, false, 2)
+    } else {
+        make summary := result["summary"]
+        emit "MOST " ++ text(result["edition"]) ++ " implementation plan"
+        emit "Selected: " ++ text(summary["selected"]) ++ " | remaining: " ++ text(summary["remaining"]) ++ " | ready: " ++ text(summary["ready"]) ++ " | blocked: " ++ text(summary["blocked"])
+        each item in result["items"] {
+            make state := pick(item["ready"], "READY", ("BLOCKED by " + ", "["join"](item["blocked_by"])))
+            emit text(item["id"]) ++ " [" ++ text(item["status"]) ++ "] " ++ text(state) ++ " — " ++ text(item["name"])
+            each gate in item["acceptance"] {
+                emit "  - " ++ text(gate)
+            }
+        }
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

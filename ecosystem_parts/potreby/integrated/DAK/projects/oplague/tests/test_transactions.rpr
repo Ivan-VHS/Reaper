@@ -1,0 +1,69 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_transactions.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import unittest
+# py-import: from oplague.transactions import EvidenceConflict, EvidenceTransaction, EvidenceTransitionError
+# class EvidenceTransactionTests(unittest.TestCase)
+craft EvidenceTransactionTests__test_commit_patch_remap_and_digest(self) {
+    make events := []
+    make tx := EvidenceTransaction({"device": {"status": "observed"}, "legacy_metric": 2.5}, "lambda name, generation: events.append((name, generation))")
+    make _ := tx["patch"](["device", "status"], "reviewed")
+    make _ := tx["remap"]({"legacy_metric": "normalized_metric"})
+    make snapshot := tx["flash"](0)
+    make _ := self["assertEqual"](snapshot["generation"], 1)
+    make _ := self["assertEqual"](snapshot["data"]["device"]["status"], "reviewed")
+    make _ := self["assertEqual"](snapshot["data"]["normalized_metric"], 2.5)
+    make _ := self["assertEqual"](len(snapshot["sha256"]), 64)
+    make _ := self["assertIn"](["EVIDENCE_SNAPSHOT_COMMITTED", 1], events)
+}
+
+craft EvidenceTransactionTests__test_optimistic_conflict_and_rollback(self) {
+    make tx := EvidenceTransaction({"score": 10})
+    make _ := tx["patch"](["score"], 11)
+    make _ := tx["flash"](0)
+    make _ := tx["patch"](["score"], 12)
+    # py-with: self.assertRaises(EvidenceConflict)
+    make _ := tx["flash"](0)
+    make _ := self["assertEqual"](tx["rollback"]()["data"], {"score": 11})
+}
+
+craft EvidenceTransactionTests__test_migrate_hot_swap_and_schema_rollback(self) {
+    make tx := EvidenceTransaction({"version": 1})
+    make _ := tx["hot_swap"]({"version": 1, "records": []})
+    make _ := tx["migrate"](2, "lambda value: {**value, 'version': 2}")
+    make _ := tx["flash"]()
+    make _ := self["assertEqual"](tx["snapshot"]()["schema_version"], 2)
+    make _ := tx["migrate"](3, "lambda value: {**value, 'version': 3}")
+    make restored := tx["rollback"]()
+    make _ := self["assertEqual"](restored["schema_version"], 2)
+    make _ := self["assertEqual"](restored["data"]["version"], 2)
+}
+
+craft EvidenceTransactionTests__test_read_only_scope_helpers(self) {
+    make _ := self["assertEqual"](EvidenceTransaction["return_value"](5), 5)
+    make _ := self["assertEqual"](EvidenceTransaction["catch"](EvidenceTransaction["throw"], "blocked")[1], "blocked")
+    # py-with: self.assertRaises(EvidenceTransitionError)
+    make _ := EvidenceTransaction["assert_condition"](false, "driver write prohibited")
+    # py-with: self.assertRaisesRegex(EvidenceTransitionError, 'guarded panic')
+    make _ := EvidenceTransaction["panic"]("unexpected state")
+}
+
+craft EvidenceTransactionTests__test_async_await_sync_and_checkpoint(self) {
+    # async function
+    craft run() {
+        make tx := EvidenceTransaction({"ready": false})
+        make _ := tx["patch"](["ready"], true)
+        make task := asyncio["create_task"](tx["async_flash"](0))
+        make result := EvidenceTransaction["await_result"](task)
+        make _ := self["assertTrue"](result["data"]["ready"])
+        make _ := self["assertEqual"](tx["yield_checkpoint"]("before-report"), "before-report")
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,87 @@
+# Converted from Python: integrated/DAK/tests/test_beelzebub_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from pathlib import Path
+# py-import: from duckos.desktop.beelzebub import BeelzebubIntegrationError, BeelzebubWorkbench
+# class BeelzebubWorkbenchTests(unittest.TestCase)
+craft BeelzebubWorkbenchTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    make source := ((((((self["root"] / "apps") / "beelzebub-av") / "src") / "main") / "java") / "sample")
+    make _ := source["mkdir"](true)
+    make _ := (source / "Probe.java")["write_text"]("final class Probe {}", "utf-8")
+    # py-assign: self.workbench = BeelzebubWorkbench(self.root)
+    change _tmp_assign := BeelzebubWorkbench(self["root"])
+}
+
+craft BeelzebubWorkbenchTests__test_status_is_read_only_and_discovers_sources(self) {
+    make status := self["workbench"]["inspect"]()
+    make _ := self["assertEqual"](status["schema"], "duckos.beelzebub-status.v1")
+    make _ := self["assertEqual"](status["source_files"], 1)
+    make _ := self["assertFalse"](status["built"])
+    make _ := self["assertEqual"](Path(status["repository"]), self["root"]["resolve"]())
+    make _ := self["assertEqual"](status["execution_boundary"], "separate-user-space-process")
+}
+
+craft BeelzebubWorkbenchTests__test_scan_rejects_non_directory_before_build(self) {
+    # py-with: self.assertRaises(BeelzebubIntegrationError)
+    make _ := self["workbench"]["scan"]((self["root"] / "missing"))
+}
+
+craft BeelzebubWorkbenchTests__test_scan_rejects_symbolic_link_before_build(self) {
+    make target := (self["root"] / "target")
+    make _ := target["mkdir"]()
+    make link := (self["root"] / "link")
+    # py-try
+    make _ := link["symlink_to"](target, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("Symbolic links are unavailable on this host.")
+    # py-with: self.assertRaises(BeelzebubIntegrationError)
+    make _ := self["workbench"]["scan"](link)
+}
+
+craft BeelzebubWorkbenchTests__test_build_artifacts_use_the_configured_user_cache(self) {
+    make cache := (self["root"] / "user-cache")
+    # py-with: patch.dict(os.environ, {'DUCKOS_BEELZEBUB_CACHE': str(cache)})
+    make workbench := BeelzebubWorkbench(self["root"])
+    make _ := self["assertEqual"](workbench["build_directory"], (cache / "build"))
+    make _ := self["assertEqual"](workbench["jar_path"], ((cache / "build") / "beelzebub-av.jar"))
+}
+
+craft BeelzebubWorkbenchTests__test_bridge_sources_are_discovered_without_promoting_them_to_java_sources(self) {
+    make bridge := (((((self["root"] / "apps") / "beelzebub-av") / "bridge") / "cmd") / "bav-bridge")
+    make _ := bridge["mkdir"](true)
+    make _ := ((((self["root"] / "apps") / "beelzebub-av") / "bridge") / "go.mod")["write_text"]("module example.test/bav-bridge\n\ngo 1.23.0\n", "utf-8")
+    make _ := (bridge / "main.go")["write_text"]("package main\nfunc main() {}\n", "utf-8")
+    make status := self["workbench"]["inspect"]()
+    make _ := self["assertEqual"](status["source_files"], 1)
+    make _ := self["assertEqual"](status["bridge_source_files"], 1)
+    make _ := self["assertFalse"](status["bridge_built"])
+}
+
+craft BeelzebubWorkbenchTests__test_ingest_bridge_rejects_non_loopback_bind_before_build(self) {
+    # py-with: patch.dict(os.environ, {'BAV_EVENT_ADDR': '0.0.0.0:9777'})
+    make workbench := BeelzebubWorkbench(self["root"])
+    # py-with: self.assertRaises(BeelzebubIntegrationError)
+    make _ := workbench["start_ingest_bridge"]()
+}
+
+craft BeelzebubWorkbenchTests__test_scan_timeout_is_bounded(self) {
+    make folder := (self["root"] / "folder")
+    make _ := folder["mkdir"]()
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["workbench"]["scan"](folder, 0)
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["workbench"]["scan"](folder, 86401)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

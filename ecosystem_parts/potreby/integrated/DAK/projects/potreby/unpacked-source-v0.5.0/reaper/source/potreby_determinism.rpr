@@ -1,0 +1,208 @@
+# Potreby deterministic simulation primitives.
+# Authoritative gameplay values are integers. Q16.16 uses 65536 as one unit.
+export make SIM_ABI := "potreby-sim-abi-v1"
+export make U32_MODULUS := 4294967296
+export make Q16_ONE := 65536
+export make HASH_MODULUS := 4294967291
+
+export craft integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft clamp_integer(value, minimum, maximum) {
+    when value < minimum { yield minimum }
+    when value > maximum { yield maximum }
+    yield value
+}
+
+export craft q16_mul(left, right) {
+    when not integer_between(left, -2147483648, 2147483647) or
+         not integer_between(right, -2147483648, 2147483647) {
+        yield ["invalid", 0]
+    }
+    make result := (left * right) // Q16_ONE
+    when not integer_between(result, -2147483648, 2147483647) {
+        yield ["overflow", 0]
+    }
+    yield ["ok", result]
+}
+
+export craft q16_div(left, right) {
+    when not integer_between(left, -2147483648, 2147483647) or
+         not integer_between(right, -2147483648, 2147483647) or right == 0 {
+        yield ["invalid", 0]
+    }
+    make result := (left * Q16_ONE) // right
+    when not integer_between(result, -2147483648, 2147483647) {
+        yield ["overflow", 0]
+    }
+    yield ["ok", result]
+}
+
+export craft q24_8_mul(left, right) {
+    when not integer_between(left, -2147483648, 2147483647) or
+         not integer_between(right, -2147483648, 2147483647) {
+        yield ["invalid", 0]
+    }
+    make result := (left * right) // 256
+    when not integer_between(result, -2147483648, 2147483647) {
+        yield ["overflow", 0]
+    }
+    yield ["ok", result]
+}
+
+# Bitwise XOR through bounded binary decomposition for the Reaper reference grammar.
+export craft xor_u32(left, right) {
+    when not integer_between(left, 0, 4294967295) or
+         not integer_between(right, 0, 4294967295) {
+        yield -1
+    }
+    vary a := left
+    vary b := right
+    vary bit_value := 1
+    vary result := 0
+    vary index := 0
+    loop while index < 32 {
+        when (a % 2) != (b % 2) {
+            change result := result + bit_value
+        }
+        change a := a // 2
+        change b := b // 2
+        change bit_value := bit_value * 2
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft shift_left_u32(value, shift) {
+    when not integer_between(value, 0, 4294967295) or
+         not integer_between(shift, 0, 13) {
+        yield -1
+    }
+    yield (value * (2 ** shift)) % U32_MODULUS
+}
+
+# xorshift32: x ^= x << 13; x ^= x >> 17; x ^= x << 5.
+# Canonical test vector: state 1 produces 270369.
+export craft rng_next(seed) {
+    when not integer_between(seed, 1, 4294967295) { yield [] }
+    make first := xor_u32(seed, shift_left_u32(seed, 13))
+    make second := xor_u32(first, first // 131072)
+    make third := xor_u32(second, shift_left_u32(second, 5))
+    yield [third, third]
+}
+
+export craft seed_for_match(player1_id, player2_id, stage_id, match_serial) {
+    when not integer_between(player1_id, 1, 65535) or
+         not integer_between(player2_id, 1, 65535) or
+         not integer_between(stage_id, 1, 65535) or
+         not integer_between(match_serial, 0, 2147483647) {
+        yield 0
+    }
+    make seed := (player1_id * 65599 + player2_id * 257 +
+                  stage_id * 97 + match_serial * 131071 + 1) % 4294967295
+    when seed == 0 { yield 1 }
+    yield seed
+}
+
+export craft bool_integer(value) {
+    when value == true { yield 1 }
+    when value == false { yield 0 }
+    yield -1
+}
+
+export craft fighter_state_code(state) {
+    when state == "idle" { yield 0 }
+    when state == "walk" { yield 1 }
+    when state == "block" { yield 2 }
+    when state == "attack" { yield 3 }
+    when state == "hitstun" { yield 4 }
+    when state == "blockstun" { yield 5 }
+    when state == "ko" { yield 6 }
+    yield -1
+}
+
+export craft world_phase_code(phase) {
+    when phase == "fight" { yield 0 }
+    when phase == "round_over" { yield 1 }
+    when phase == "match_over" { yield 2 }
+    yield -1
+}
+
+# Fighter POD lane: fourteen numeric fields; strings and booleans become stable enums.
+export craft fighter_snapshot_vector(fighter) {
+    when kind(fighter) != "list" or size(fighter) != 16 { yield [] }
+    make state_code := fighter_state_code(fighter[8])
+    make landed := bool_integer(fighter[11])
+    make guarding := bool_integer(fighter[13])
+    when state_code < 0 or landed < 0 or guarding < 0 { yield [] }
+    yield [
+        fighter[0], fighter[3], fighter[4], fighter[5], fighter[6],
+        fighter[7], state_code, fighter[9], fighter[10], landed,
+        fighter[12], guarding, fighter[14], fighter[15]
+    ]
+}
+
+# Flat 38-integer snapshot: ten world fields, then two fourteen-field fighters.
+# PRNG u32 is stored as signed two's-complement for a portable fixed-width record.
+export craft world_snapshot_vector(world) {
+    when kind(world) != "list" or size(world) != 12 { yield [] }
+    make phase_code := world_phase_code(world[5])
+    make left := fighter_snapshot_vector(world[0])
+    make right := fighter_snapshot_vector(world[1])
+    when phase_code < 0 or size(left) != 14 or size(right) != 14 { yield [] }
+    vary seed := world[11]
+    when seed > 2147483647 {
+        change seed := seed - U32_MODULUS
+    }
+    vary result := [
+        world[2], world[3], world[4], phase_code, world[6],
+        world[7], world[8], world[9], world[10], seed
+    ]
+    each value in left { change result := push(result, value) }
+    each value in right { change result := push(result, value) }
+    yield result
+}
+
+export craft hash_vector(values) {
+    when kind(values) != "list" or size(values) > 4096 { yield -1 }
+    vary hash_value := 2166136261
+    each value in values {
+        when not integer_between(value, -2147483648, 2147483647) {
+            yield -1
+        }
+        make normalized := value % HASH_MODULUS
+        when normalized < 0 {
+            # This local copy is immutable; use the equivalent positive mapping below.
+            change hash_value := hash_value
+        }
+        when normalized < 0 {
+            change hash_value := (hash_value * 65599 + normalized + HASH_MODULUS + 17) % HASH_MODULUS
+        }
+        otherwise {
+            change hash_value := (hash_value * 65599 + normalized + 17) % HASH_MODULUS
+        }
+    }
+    yield hash_value
+}
+
+export craft world_hash(world) {
+    make values := world_snapshot_vector(world)
+    when size(values) != 38 { yield -1 }
+    yield hash_vector(values)
+}
+
+export craft runtime_abi_compatible(runtime_version, runtime_abi, expected_version) {
+    when kind(runtime_version) != "list" or size(runtime_version) != 3 or
+         kind(expected_version) != "list" or size(expected_version) != 3 {
+        yield false
+    }
+    each value in runtime_version {
+        when not integer_between(value, 0, 65535) { yield false }
+    }
+    each value in expected_version {
+        when not integer_between(value, 0, 65535) { yield false }
+    }
+    yield runtime_version[0] == expected_version[0] and runtime_abi == SIM_ABI
+}

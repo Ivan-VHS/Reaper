@@ -1,0 +1,8 @@
+# Converted from Python: integrated/DAK/projects/oplague/oplague_app.py
+# Target language: Reaper (.rpr)
+
+# Correctly spelled entry point for the OPlague desktop application.
+# py-import: from oplage_app import inspect_package, list_pnp_devices, main, parse_inf_text
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

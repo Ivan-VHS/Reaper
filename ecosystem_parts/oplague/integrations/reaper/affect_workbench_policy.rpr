@@ -1,0 +1,25 @@
+# OPlague explanation adapter — presentation-only, read-only inspection.
+# Style settings cannot change an inspection result or upgrade candidate evidence.
+
+export craft explanation_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 or size(profile[0]) > 64 { yield false }
+    when kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" { yield false }
+    when profile[1] < 0 or profile[1] > 100 or profile[2] < 0 or profile[2] > 100 or profile[3] < 0 or profile[3] > 100 { yield false }
+    yield true
+}
+
+# [profile_id, verbosity, provenance_visibility, uncertainty_visibility]
+export craft explanation_decision(profile, selected_explicitly, evidence_state, scope) {
+    when not explanation_profile_valid(profile) { yield "deny-invalid-profile" }
+    when selected_explicitly != true { yield "deny-implicit-profile-selection" }
+    when scope != "user_session" { yield "deny-scope" }
+    when evidence_state != "complete" and evidence_state != "partial" and evidence_state != "unknown" and evidence_state != "candidate" { yield "deny-unknown-evidence-state" }
+    when evidence_state != "complete" and profile[3] != 100 { yield "deny-hidden-uncertainty" }
+    when profile[2] != 100 { yield "deny-hidden-provenance" }
+    yield "allow-inspection-explanation-only"
+}
+
+export craft verdict_preserved(source_verdict, displayed_verdict) {
+    yield source_verdict == displayed_verdict
+}

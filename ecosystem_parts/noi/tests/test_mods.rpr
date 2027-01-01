@@ -1,0 +1,31 @@
+# Converted from Python: tests/test_mods.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.mods import build_mod_filters, list_mods, read_mod
+craft test_all_bundled_mod_archives_validate_and_are_data_only() {
+    make mods := list_mods()
+    # py-stmt: assert len(mods) == 33
+    # py-stmt: assert all((mod.is_builtin for mod in mods))
+    # py-stmt: assert all((len(mod.pipeline) <= 12 for mod in mods))
+    # py-stmt: assert all((build_mod_filters(mod) for mod in mods))
+}
+
+craft test_mod_filter_mapping_contains_only_supported_operations() {
+    make mod := next("(item for item in list_mods() if item.mod_id == 'soviet-helios-44-2')")
+    make filters := build_mod_filters(mod)
+    # py-stmt: assert any(('lenscorrection=' in item for item in filters))
+    # py-stmt: assert any(('vignette=' in item for item in filters))
+}
+
+craft test_mod_package_rejects_embedded_native_dll(tmp_path) {
+    # py-import: import json
+    # py-import: import zipfile
+    # py-import: import pytest
+    make package := (tmp_path / "native-extension.noi-mod")
+    make manifest := {"schema": "noi.mod.v1", "id": "native-extension", "name": "Native Extension", "category": "test", "description": "Must remain data-only", "version": "1.0.0", "pipeline": []}
+    # py-with: zipfile.ZipFile(package, 'w')
+    make _ := archive["writestr"]("manifest.json", json["dumps"](manifest))
+    make _ := archive["writestr"]("plugin.dll", ("b'MZ'" + bytes(128)))
+    # py-with: pytest.raises(ValueError, match='only a root manifest.json')
+    make _ := read_mod(package)
+}

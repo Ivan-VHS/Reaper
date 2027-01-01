@@ -1,0 +1,10 @@
+# Legacy DIND VFX/CGI module name; implementation remains in dind_compositing.rpr.
+import "dind_compositing.rpr" as compositing
+
+export craft build_composite_plan(shot) {
+    yield compositing["build_composite_plan"](shot)
+}
+
+export craft build_vfx_simulation_request(shot) {
+    yield compositing["build_vfx_simulation_request"](shot)
+}

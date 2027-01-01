@@ -1,0 +1,115 @@
+# Virtual-memory admission policy for the first x86_64 user address range.
+# Page-table edits, TLB invalidation and physical allocation remain native work.
+
+export craft user_address_valid(address) {
+    yield address >= 0 and address < 140737488355328
+}
+
+export craft mapping_valid(virtual_base, physical_base, bytes, permissions) {
+    when not user_address_valid(virtual_base) or physical_base < 4096 {
+        yield false
+    }
+    when virtual_base % 4096 != 0 or physical_base % 4096 != 0 {
+        yield false
+    }
+    when bytes <= 0 or bytes % 4096 != 0 {
+        yield false
+    }
+    when permissions != "r" and permissions != "rw" and permissions != "rx" {
+        yield false
+    }
+    yield true
+}
+
+export craft page_fault_action(present, writable, user, backing, within_limit) {
+    when not user {
+        yield "kernel-fault"
+    }
+    when not within_limit {
+        yield "deny-address-range"
+    }
+    when present and not writable {
+        yield "deny-write-protection"
+    }
+    when present {
+        yield "retry-instruction"
+    }
+    when backing == "zero" {
+        yield "demand-zero-page"
+    }
+    when backing == "file" {
+        yield "demand-file-page"
+    }
+    when backing == "swap" {
+        yield "swap-in-page"
+    }
+    yield "deny-missing-backing"
+}
+
+export craft swap_slot_valid(slot_id, page_bytes, state) {
+    when slot_id <= 0 or page_bytes != 4096 {
+        yield false
+    }
+    yield state == "free" or state == "occupied"
+}
+
+export craft dedup_eligible(page_bytes, private_page, writable, pinned, content_hash) {
+    when page_bytes != 4096 or not private_page or writable or pinned or content_hash == "" {
+        yield false
+    }
+    yield true
+}
+
+# Copy-on-write admission is separate from the generic page-fault decision.
+# The native backend must allocate/copy, update the PTE, shoot down TLBs and
+# publish the new reference count before retrying the fault.
+export craft cow_fault_decision(present, user, write_fault, cow_mapping, references, pinned) {
+    when not present { yield "deny-not-present" }
+    when not user { yield "kernel-fault" }
+    when not write_fault { yield "not-a-cow-write-fault" }
+    when not cow_mapping { yield "deny-write-protection" }
+    when references <= 0 { yield "deny-invalid-reference-count" }
+    when pinned { yield "deny-pinned-page" }
+    when references == 1 { yield "promote-exclusive-page-policy-only" }
+    yield "copy-shared-page-policy-only"
+}
+
+export craft cow_copy_range_valid(source_base, destination_base, bytes, user_limit, page_bytes) {
+    when source_base < 0 or destination_base < 0 or bytes <= 0 or page_bytes != 4096 { yield false }
+    when source_base % page_bytes != 0 or destination_base % page_bytes != 0 or bytes % page_bytes != 0 { yield false }
+    when source_base > user_limit or destination_base > user_limit { yield false }
+    when bytes > user_limit - source_base or bytes > user_limit - destination_base { yield false }
+    when source_base == destination_base { yield false }
+    yield true
+}
+
+
+# Full-range validation complements mapping_valid, which validates only the base.
+# Upper bounds are exclusive; arithmetic is checked before addition.
+export craft mapping_range_valid(virtual_base, physical_base, bytes, permissions) {
+    make user_limit := 140737488355328
+    make max_address := 9223372036854775807
+    when not mapping_valid(virtual_base, physical_base, bytes, permissions) {
+        yield false
+    }
+    when virtual_base > user_limit or bytes > user_limit - virtual_base {
+        yield false
+    }
+    when physical_base > max_address or bytes > max_address - physical_base {
+        yield false
+    }
+    yield true
+}
+
+export craft mapping_permission_transition(current, next, capability_granted) {
+    when not capability_granted {
+        yield "deny-capability"
+    }
+    when next != "r" and next != "rw" and next != "rx" {
+        yield "deny-wx-or-unknown-permission"
+    }
+    when current != "none" and current != "r" and current != "rw" and current != "rx" {
+        yield "deny-invalid-current-permission"
+    }
+    yield "replace-through-native-page-table-backend"
+}

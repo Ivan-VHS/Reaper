@@ -1,0 +1,79 @@
+# Converted from Python: integrated/Reaper/tests/test_dynamic_calls.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.capabilities import CapabilityAuthority, CapabilityDenied, CapabilityRequest
+# py-import: from reaper.dynamic_calls import DynamicCallError, DynamicCallRegistry, OwnershipMode, ParameterContract
+# py-import: from reaper.resources import Region, RegionReference
+# class DynamicCallRegistryTests(unittest.TestCase)
+craft DynamicCallRegistryTests__test_shared_borrow_is_scoped_and_owner_survives(self) {
+    make region := Region()
+    make owner := region["allocate"](41)
+    make registry := DynamicCallRegistry()
+    make contract := registry["register"]("memory.inspect", [ParameterContract("value", RegionReference, OwnershipMode["BORROW_SHARED"])], "lambda value: value.read() + 1", int, "memory/region-a")
+    make _ := self["assertEqual"](registry["dispatch"]("memory.inspect", contract["signature_id"], [owner], "host"), 42)
+    make _ := self["assertEqual"](owner["read"](), 41)
+}
+
+craft DynamicCallRegistryTests__test_exclusive_borrow_can_mutate_then_releases_lease(self) {
+    make region := Region()
+    make owner := region["allocate"](10)
+    make registry := DynamicCallRegistry()
+    craft increment(value) {
+        make _ := value["write"]((value["read"]() + 1))
+        yield value["read"]()
+    }
+
+    make contract := registry["register"]("memory.increment", [ParameterContract("value", RegionReference, OwnershipMode["BORROW_EXCLUSIVE"])], increment, int, "memory/region-b")
+    make _ := self["assertEqual"](registry["dispatch"]("memory.increment", contract["signature_id"], [owner], "host"), 11)
+    make _ := self["assertEqual"](owner["read"](), 11)
+}
+
+craft DynamicCallRegistryTests__test_move_invalidates_old_owner(self) {
+    make region := Region()
+    make owner := region["allocate"]("payload")
+    make registry := DynamicCallRegistry()
+    make contract := registry["register"]("memory.take", [ParameterContract("value", RegionReference, OwnershipMode["MOVE"])], "lambda value: value", RegionReference, "memory/region-c")
+    make moved := registry["dispatch"]("memory.take", contract["signature_id"], [owner], "host")
+    # py-with: self.assertRaises(Exception)
+    make _ := owner["read"]()
+    make _ := self["assertEqual"](moved["read"](), "payload")
+}
+
+craft DynamicCallRegistryTests__test_unregistered_symbol_and_bad_signature_fail_closed(self) {
+    make registry := DynamicCallRegistry()
+    make contract := registry["register"]("math.double", [ParameterContract("value", int)], "lambda value: value * 2", int, "math")
+    # py-with: self.assertRaises(DynamicCallError)
+    make _ := registry["dispatch"]("math.unknown", contract["signature_id"], [2], "host")
+    # py-with: self.assertRaises(DynamicCallError)
+    make _ := registry["dispatch"]("math.double", "wrong-signature", [2], "host")
+    # py-with: self.assertRaises(DynamicCallError)
+    make _ := registry["dispatch"]("math.double", contract["signature_id"], ["2"], "host")
+}
+
+craft DynamicCallRegistryTests__test_effect_capability_is_required_before_resource_move(self) {
+    make authority := CapabilityAuthority(("b'k'" * 32))
+    make request := CapabilityRequest["parse"]({"principal": "reaper-test", "resource": "memory/region-d", "actions": ["native"], "ttl_seconds": 60})
+    make token := authority["issue"](request)
+    make region := Region()
+    make owner := region["allocate"]("still-owned")
+    make registry := DynamicCallRegistry()
+    make contract := registry["register"]("native.consume", [ParameterContract("value", RegionReference, OwnershipMode["MOVE"])], "lambda value: value", RegionReference, ["native"], "memory/region-d")
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := registry["dispatch"]("native.consume", contract["signature_id"], [owner], "reaper-test", authority, {})
+    make _ := self["assertEqual"](owner["read"](), "still-owned")
+    make moved := registry["dispatch"]("native.consume", contract["signature_id"], [owner], "reaper-test", authority, {"native": token})
+    make _ := self["assertEqual"](moved["read"](), "still-owned")
+    make _ := authority["close"]()
+}
+
+craft DynamicCallRegistryTests__test_custom_validator_requires_a_stable_identity(self) {
+    make registry := DynamicCallRegistry()
+    # py-with: self.assertRaises(DynamicCallError)
+    make _ := registry["register"]("bounded.value", [ParameterContract("value", int, "lambda value: value < 10")], "lambda value: value", int, "values")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

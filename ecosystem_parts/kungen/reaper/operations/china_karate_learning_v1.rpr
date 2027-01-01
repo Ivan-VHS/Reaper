@@ -1,0 +1,71 @@
+# Kungen Chinese-language karate learning profile v1.
+# Karate terminology stays faithful to its Japanese source; Mandarin is a separate learner-facing layer.
+export craft kungen_cn_profile() { yield {"locale":"zh-CN","fallback":"en","timezone":"Asia/Shanghai","units":"metric","domain":"karate","curriculum_authority":"personal-learning-reference"} }
+export craft kungen_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en" }
+export craft kungen_cn_term_catalog() {
+    yield [["karate","空手道","kōngshǒudào"],["kata","型","xíng"],["kumite","组手","zǔshǒu"],["kihon","基本","jīběn"],["dojo","道场","dàochǎng"],["rei","礼","lǐ"],["uke","格挡","gé dǎng"],["tsuki","直拳","zhí quán"],["geri","踢击","tī jī"]]
+}
+export craft kungen_cn_term_valid(source_term, chinese_term, pinyin, source_preserved) {
+    yield kind(source_term) == "text" and size(source_term) > 0 and kind(chinese_term) == "text" and size(chinese_term) > 0 and kind(pinyin) == "text" and size(pinyin) > 0 and source_preserved == true
+}
+export craft kungen_cn_lesson_level(level) {
+    yield level == "beginner" or level == "intermediate" or level == "advanced" or level == "instructor-review"
+}
+export craft kungen_cn_lesson_structure(objective, prerequisites, safety_notes, source_refs) {
+    yield objective == true and prerequisites == true and safety_notes == true and source_refs == true
+}
+export craft kungen_cn_drill_class(kind_name) {
+    yield kind_name == "solo-basics" or kind_name == "partner-drill" or kind_name == "impact-work" or kind_name == "throwing" or kind_name == "joint-lock" or kind_name == "chokehold" or kind_name == "kata"
+}
+export craft kungen_cn_supervision_required(drill) {
+    yield drill == "partner-drill" or drill == "impact-work" or drill == "throwing" or drill == "joint-lock" or drill == "chokehold"
+}
+export craft kungen_cn_solo_admission(drill, suitable_space, beginner_safe, instructor_clearance) {
+    when kungen_cn_supervision_required(drill) { yield false }
+    yield drill == "solo-basics" or (drill == "kata" and suitable_space == true and beginner_safe == true and instructor_clearance == true)
+}
+export craft kungen_cn_partner_admission(consent, instructor_present, safe_space, skill_matched) {
+    yield consent == true and instructor_present == true and safe_space == true and skill_matched == true
+}
+export craft kungen_cn_contact_drill_admission(consent, instructor_present, protective_equipment, intensity_bounded) {
+    yield consent == true and instructor_present == true and protective_equipment == true and intensity_bounded == true
+}
+export craft kungen_cn_home_chokehold_allowed(requested) { yield false }
+export craft kungen_cn_home_joint_lock_allowed(requested) { yield false }
+export craft kungen_cn_claim_strength(status) {
+    yield status == "sourced-reference" or status == "personal-observation" or status == "experimental-note" or status == "instructor-dependent"
+}
+export craft kungen_cn_official_status_claim_allowed(claim) { yield false }
+export craft kungen_cn_citation_valid(source_id, source_locator, license_checked) {
+    yield kind(source_id) == "text" and size(source_id) > 0 and source_locator == true and license_checked == true
+}
+export craft kungen_cn_translation_ready(source_reviewed, terminology_checked, safety_reviewed, pinyin_checked) {
+    yield source_reviewed == true and terminology_checked == true and safety_reviewed == true and pinyin_checked == true
+}
+export craft kungen_cn_progress_entry_valid(goal, reflection, date_present, user_authored) {
+    yield kind(goal) == "text" and size(trim(goal)) > 0 and kind(reflection) == "text" and date_present == true and user_authored == true
+}
+export craft kungen_cn_privacy_policy(consent, local_only, anonymous, opted_out, biometric_data) {
+    yield consent == true and local_only == true and anonymous == true and opted_out == false and biometric_data == false
+}
+export craft kungen_cn_analytics_allowed(consent, aggregate_only, purpose_declared, retention_days) {
+    yield consent == true and aggregate_only == true and purpose_declared == true and retention_days > 0 and retention_days <= 30
+}
+export craft kungen_cn_export_allowed(user_requested, redacted, partner_data_excluded, local_destination) {
+    yield user_requested == true and redacted == true and partner_data_excluded == true and local_destination == true
+}
+export craft kungen_cn_schedule_valid(sessions_per_week, session_minutes, rest_day_present) {
+    yield sessions_per_week >= 1 and sessions_per_week <= 7 and session_minutes >= 5 and session_minutes <= 180 and rest_day_present == true
+}
+export craft kungen_cn_progression_allowed(current_level, prerequisites_complete, instructor_review) {
+    when current_level == "advanced" { yield prerequisites_complete == true and instructor_review == true }
+    when current_level == "beginner" or current_level == "intermediate" { yield prerequisites_complete == true }
+    yield false
+}
+export craft kungen_cn_injury_or_pain_instruction_allowed(claims_medical_benefit) { yield false }
+export craft kungen_cn_media_consent(people_identifiable, consent_recorded, publication_requested) {
+    yield people_identifiable == false or (consent_recorded == true and publication_requested == true)
+}
+export craft kungen_cn_release_gate(citations, translation, safety, editorial_review) {
+    yield citations == true and translation == true and safety == true and editorial_review == true
+}

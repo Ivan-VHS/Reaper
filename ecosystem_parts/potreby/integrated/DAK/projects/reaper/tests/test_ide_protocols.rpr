@@ -1,0 +1,104 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_ide_protocols.py
+# Target language: Reaper (.rpr)
+
+# Transport and debugger protocol regression tests for REAPER IDE.
+# py-import: import io
+# py-import: import unittest
+# py-import: from reaper.dap import DebugSession, evaluate_read_only
+# py-import: from reaper.debugger import DebugSnapshot, RuntimeDebugger
+# py-import: from reaper.lsp import LspServer, read_message, write_message
+# class LspTransportTests(unittest.TestCase)
+craft LspTransportTests__test_content_length_roundtrip(self) {
+    make stream := io["BytesIO"]()
+    make _ := write_message(stream, {"jsonrpc": "2.0", "id": 7, "result": "ok"})
+    make _ := stream["seek"](0)
+    make _ := self["assertEqual"](read_message(stream), {"jsonrpc": "2.0", "id": 7, "result": "ok"})
+}
+
+craft LspTransportTests__test_open_emits_protocol_notification(self) {
+    make server := LspServer()
+    # py-try
+    make _ := server["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file:///x.rpr", "version": 1, "text": "emit 1"}}})
+    make messages := server["drain_notifications"]()
+    make _ := self["assertEqual"](messages[0]["method"], "textDocument/publishDiagnostics")
+    # py-finally
+    make _ := server["service"]["shutdown"]()
+}
+
+# class DebugAdapterTests(unittest.TestCase)
+craft DebugAdapterTests__test_initialize_advertises_implemented_capabilities(self) {
+    make stream := io["BytesIO"]()
+    make session := DebugSession(stream)
+    make _ := session["handle"]({"seq": 1, "command": "initialize", "arguments": {}})
+    make payload := stream["getvalue"]()["decode"]()
+    make _ := self["assertIn"]("\"supportsConditionalBreakpoints\":true", payload)
+    make _ := self["assertIn"]("\"supportsHitConditionalBreakpoints\":true", payload)
+    make _ := self["assertIn"]("\"supportsLogPoints\":true", payload)
+    make _ := self["assertIn"]("\"supportsStepOut\":true", payload)
+    make _ := self["assertIn"]("\"supportsEvaluateForHovers\":true", payload)
+}
+
+craft DebugAdapterTests__test_breakpoint_fields_and_hit_conditions(self) {
+    make stream := io["BytesIO"]()
+    make session := DebugSession(stream)
+    make _ := session["handle"]({"seq": 1, "command": "setBreakpoints", "arguments": {"breakpoints": [{"line": 3, "condition": "counter > 5", "hitCondition": ">=2"}, {"line": 4, "logMessage": "counter={counter}"}, {"line": 0}]}})
+    make payload := stream["getvalue"]()["decode"]()
+    make _ := self["assertIn"]("\"verified\":true,\"line\":3", payload)
+    make _ := self["assertIn"]("\"verified\":true,\"line\":4", payload)
+    make _ := self["assertEqual"](session["breakpoints"], [3, 4])
+    make _ := self["assertFalse"](session["_hit_condition_matches"](">=2", 1))
+    make _ := self["assertTrue"](session["_hit_condition_matches"](">=2", 2))
+    make _ := self["assertTrue"](session["_hit_condition_matches"]("%3", 6))
+    make _ := self["assertFalse"](session["_hit_condition_matches"]("%3", 5))
+    # py-with: self.assertRaises(ValueError)
+    make _ := session["_hit_condition_matches"]("0", 1)
+}
+
+craft DebugAdapterTests__test_condition_skips_breakpoint_and_logpoint_does_not_pause(self) {
+    make stream := io["BytesIO"]()
+    make session := DebugSession(stream)
+    # py-assign: session.breakpoint_specs = {7: {'line': 7, 'condition': 'counter > 10'}, 8: {'line': 8, 'logMessage': 'seen {counter}'}}
+    vary _tmp_assign := {text(7): {"line": 7, "condition": "counter > 10"}, text(8): {"line": 8, "logMessage": "seen {counter}"}}
+    make _ := session["pause_hook"](DebugSnapshot("test.rpr", 7, 1, ["main"], {"counter": 2}))
+    make _ := self["assertIsNone"](session["snapshot"])
+    make _ := session["pause_hook"](DebugSnapshot("test.rpr", 8, 1, ["main"], {"counter": 2}))
+    make _ := self["assertFalse"](session["waiting"])
+    make _ := self["assertIn"]("seen 2", stream["getvalue"]()["decode"]())
+}
+
+craft DebugAdapterTests__test_read_only_evaluate_supports_values_and_rejects_calls(self) {
+    make _ := self["assertEqual"](evaluate_read_only("counter * 2 + 1", {"counter": 20}), 41)
+    make _ := self["assertEqual"](evaluate_read_only("items[1]", {"items": [4, 9, 16]}), 9)
+    make _ := self["assertTrue"](evaluate_read_only("ready and count >= 3", {"ready": true, "count": 3}))
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_read_only("emit(1)", {})
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_read_only("missing + 1", {})
+}
+
+craft DebugAdapterTests__test_manual_step_is_not_filtered_by_conditional_breakpoint(self) {
+    make stopped := []
+    make debugger := RuntimeDebugger([9], stopped["append"])
+    make _ := debugger["step"]()
+    make _ := debugger["before_statement"](type("Token", [], {"line": 9, "column": 1})(), nothing, ["main"], "test.rpr")
+    make _ := self["assertEqual"](len(stopped), 1)
+    make _ := self["assertEqual"](stopped[0]["reason"], "step")
+}
+
+craft DebugAdapterTests__test_step_out_waits_for_the_calling_frame(self) {
+    make stopped := []
+    make debugger := RuntimeDebugger(stopped["append"])
+    # py-assign: debugger.last_snapshot = DebugSnapshot('test.rpr', 5, 1, ['outer', 'inner'], {})
+    vary _tmp_assign := DebugSnapshot("test.rpr", 5, 1, ["outer", "inner"], {})
+    make _ := debugger["step_out"]()
+    make _ := debugger["before_statement"](type("Token", [], {"line": 6, "column": 1})(), nothing, ["outer", "inner"], "test.rpr")
+    make _ := self["assertEqual"](stopped, [])
+    make _ := debugger["before_statement"](type("Token", [], {"line": 12, "column": 1})(), nothing, ["outer"], "test.rpr")
+    make _ := self["assertEqual"](len(stopped), 1)
+    make _ := self["assertEqual"](stopped[0]["line"], 12)
+    make _ := self["assertEqual"](stopped[0]["reason"], "step")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,13 @@
+# Converted from Python: desktop/builder_upt.py
+# Target language: Reaper (.rpr)
+
+# Compatibility launcher for the canonical Builder-UPT desktop application.
+# py-import: from builder_upt.application import main as application_main
+craft main() {
+    # Launch the unified desktop workbench.
+    yield application_main(["gui"])
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

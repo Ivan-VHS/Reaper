@@ -1,0 +1,76 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_plugins.py
+# Target language: Reaper (.rpr)
+
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.plugins import PluginError, PluginManager, PLUGIN_SPECS
+# class PluginFederationTests(unittest.TestCase)
+craft PluginFederationTests__setUp(self) {
+    # py-assign: self.manager = PluginManager()
+    vary _tmp_assign := PluginManager()
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    change _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft PluginFederationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PluginFederationTests__test_catalog_has_stable_ids_and_names(self) {
+    make _ := self["assertEqual"](len(PLUGIN_SPECS), 18)
+    make _ := self["assertEqual"](self["manager"]["get_plugin"]("Keel Koh")["plugin_id"], "keel-koh")
+    make _ := self["assertEqual"](self["manager"]["get_plugin"]("PROFEVO")["name"], "Profevo")
+}
+
+craft PluginFederationTests__test_workflow_is_deterministic_and_dry_run(self) {
+    make result := self["manager"]["run"]("dropaul", [{"id": "test", "depends_on": ["build"]}, {"id": "build", "depends_on": []}])
+    make _ := self["assertEqual"](result["execution_order"], ["build", "test"])
+    make _ := self["assertTrue"](result["dry_run"])
+}
+
+craft PluginFederationTests__test_workflow_cycle_is_rejected(self) {
+    # py-with: self.assertRaises(PluginError)
+    make _ := self["manager"]["run"]("dropaul", [{"id": "a", "depends_on": ["b"]}, {"id": "b", "depends_on": ["a"]}])
+}
+
+craft PluginFederationTests__test_file_catalog_fingerprints_content(self) {
+    make path := (self["root"] / "readme.md")
+    make _ := path["write_text"]("hello", "utf-8")
+    make result := self["manager"]["run"]("baplap", self["root"])
+    make _ := self["assertEqual"](result["entries"][0]["sha256"], hashlib["sha256"]("b'hello'")["hexdigest"]())
+}
+
+craft PluginFederationTests__test_security_scan_is_static_and_bounded(self) {
+    make key_name := ("API" + "_KEY")
+    make sample_value := ("example" + "_secret_value_12345")
+    make _ := (self["root"] / "settings.py")["write_text"](text(key_name) ++ " = \"" ++ text(sample_value) ++ "\"\n", "utf-8")
+    make result := self["manager"]["run"]("kali", self["root"])
+    make _ := self["assertGreaterEqual"](result["finding_count"], 1)
+    make _ := self["assertIn"]("not a complete security audit", result["scope"])
+}
+
+craft PluginFederationTests__test_disabled_plugin_cannot_dispatch(self) {
+    make _ := self["manager"]["set_enabled"]("Operandu", false)
+    # py-with: self.assertRaises(PluginError)
+    make _ := self["manager"]["run"]("operandu", {"x": 1})
+}
+
+craft PluginFederationTests__test_evidence_paths_cannot_escape_workspace(self) {
+    make result := self["manager"]["run"]("vprossee", self["root"], [{"id": "E1", "claim": "bounded", "source": "../../outside.txt", "verified": true}])
+    make _ := self["assertFalse"](result["rows"][0]["valid"])
+    make _ := self["assertIn"]("source escapes workspace root", result["rows"][0]["issues"])
+}
+
+craft PluginFederationTests__test_evolution_plan_does_not_mutate(self) {
+    make result := self["manager"]["run"]("profevo", "1.2.3", "2.0.0")
+    make _ := self["assertEqual"](result["change_level"], "major")
+    make _ := self["assertFalse"](result["files_modified"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

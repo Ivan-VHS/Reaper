@@ -1,0 +1,23 @@
+# Converted from Python: integrated/Reaper/reaper/apps/game_tuner.py
+# Target language: Reaper (.rpr)
+
+# Recommend a game resource profile from a read-only hardware sample.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: from .application_input import optional_number, require_object
+craft run(payload) {
+    make hardware := require_object(payload["get"]("hardware"), "hardware")
+    make gpu_temp := optional_number(hardware, "gpu_temp_c", 0.0, (-20.0), 150.0)
+    make cpu_load := optional_number(hardware, "cpu_load_pct", 0.0, 0.0, 100.0)
+    make vram_free := optional_number(hardware, "vram_free_mb", 0.0, 0.0)
+    if (gpu_temp > 85.0) {
+        vary profile := {"preset": "thermal_safe", "fps_cap": 60, "io_priority": "normal", "reason": "gpu_temperature_above_85c"}
+    } else {
+        if ((cpu_load > 80.0) and (vram_free < 1024.0)) {
+            vary profile := {"preset": "balanced_low_vram", "fps_cap": 90, "io_priority": "high", "reason": "cpu_pressure_and_low_free_vram"}
+        } else {
+            vary profile := {"preset": "ultra_low_latency", "fps_cap": 144, "io_priority": "normal", "reason": "no_guardrail_threshold_triggered"}
+        }
+    }
+    yield {"profile": profile, "observed": {"gpu_temp_c": gpu_temp, "cpu_load_pct": cpu_load, "vram_free_mb": vram_free}, "applied": false, "scope": "recommendation_only"}
+}

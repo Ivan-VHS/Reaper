@@ -1,0 +1,89 @@
+# Converted from C#: integrated/DAK/projects/entropy-relay/Testing/SelfTests.cs
+# Target language: Reaper (.rpr)
+
+# cs: using EntropyRelay.Core;
+# cs: using EntropyRelay.Phases;
+
+# cs: namespace EntropyRelay.Testing;
+
+# cs: public static class SelfTests
+# cs: {
+    craft Run() {
+    # cs: {
+        vary failures := new List<string>()
+        # cs: CheckSeedDeterminism(failures);
+        # cs: CheckPulseBounds(failures);
+        # cs: CheckGardenSimulation(failures);
+        # cs: CheckSignalWindow(failures);
+        # cs: CheckMemoryBounds(failures);
+
+        # cs: if (failures.Count == 0)
+        # cs: {
+            emit "ENTROPY RELAY self-test: PASS (5 checks)"
+            yield 0
+        }
+
+        # cs: foreach (var failure in failures) Console.Error.WriteLine("FAIL: " + failure);
+        # cs: Console.Error.WriteLine($"ENTROPY RELAY self-test: FAIL ({failures.Count} checks)");
+        yield 1
+    }
+
+    craft CheckSeedDeterminism(failures) {
+    # cs: {
+        vary left := new SeededRandom(0xE17AUL)
+        vary right := new SeededRandom(0xE17AUL)
+        # cs: for (var i = 0; i < 32; i++)
+        # cs: {
+            # cs: if (left.NextUInt64() != right.NextUInt64())
+            # cs: {
+                # cs: failures.Add("world seed is not deterministic");
+                yield nothing
+            }
+        }
+    }
+
+    craft CheckPulseBounds(failures) {
+    # cs: {
+        vary pulse := new PulseController(0x1234UL)
+        # cs: for (var i = 0; i < 128; i++)
+        # cs: {
+            # cs: pulse.Update(0.07);
+            # cs: pulse.ApplyImpulse(new Impulse(0.16, 1.0, i));
+        }
+        # cs: if (pulse.Energy is < 0f or > 100f || pulse.LastAccuracy is < 0f or > 1f)
+            # cs: failures.Add("pulse energy or accuracy escaped its range");
+    }
+
+    craft CheckGardenSimulation(failures) {
+    # cs: {
+        vary garden := new GardenController(0xB105UL)
+        # cs: garden.Update(0.5);
+        # cs: garden.ToggleMode();
+        # cs: garden.Update(2.5);
+        # cs: garden.ToggleMode();
+        # cs: garden.Update(1.0);
+        # cs: if (garden.RenderRows().Length != 8 || garden.Ticks < 5 || garden.PatternScore is < 0f or > 1f)
+            # cs: failures.Add("garden automaton produced an invalid grid state");
+    }
+
+    craft CheckSignalWindow(failures) {
+    # cs: {
+        vary signal := new SignalController()
+        # cs: for (var i = 0; i < 600; i++)
+        # cs: {
+            vary withinHold := i % 60 < 40
+            # cs: signal.Update(1.0 / 60.0, withinHold, withinHold ? 0.65 : 0.0, 0.8f);
+        }
+        # cs: if (signal.Correlation is < 0f or > 1f || signal.Clarity is < 0f or > 1f || signal.GoodSeconds <= 0.0)
+            # cs: failures.Add("signal relay failed to produce a stable clean window");
+    }
+
+    craft CheckMemoryBounds(failures) {
+    # cs: {
+        vary memory := new MemoryController(0xA11CEUL, 0.85f)
+        # cs: for (var i = 0; i < 30 && !memory.Completed; i++) memory.Scan();
+        # cs: if (memory.Scans is < 1 or > 30 || memory.Integrity is < 0f or > 1f || memory.FragmentsFound is < 0 or > 5)
+            # cs: failures.Add("memory scan escaped its integrity or grid bounds");
+    }
+}
+}}}}}}

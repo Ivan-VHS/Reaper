@@ -1,0 +1,16 @@
+# Converted from PowerShell: integrated/DAK/tools/duck-universal-loader/platform/Install-Duck.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param(
+    # ps1: [Parameter(ValueFromRemainingArguments = $true)]
+    # ps1: [string[]] $LoaderArgs
+# ps1: )
+# ps1: $ErrorActionPreference = 'Stop'
+# ps1: $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+# ps1: $Loader = Join-Path $ScriptRoot '..\scripts\duck_loader.py'
+# ps1: $Python = Get-Command python3 -ErrorAction SilentlyContinue
+# ps1: if (-not $Python) { $Python = Get-Command python -ErrorAction SilentlyContinue }
+# ps1: if (-not $Python) { throw 'Python 3.10+ was not found. Install Python, then retry.' }
+# ps1: & $Python.Source $Loader @LoaderArgs
+# ps1: exit $LASTEXITCODE

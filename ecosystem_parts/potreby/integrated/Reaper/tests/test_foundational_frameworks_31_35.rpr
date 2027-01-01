@@ -1,0 +1,70 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks_31_35.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworksThirtyOneToThirtyFiveTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation_31_35.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation_31_35.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as host\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__test_catalog_extends_to_thirty_five_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("host[\"foundation_validate_catalog_35\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("size(host[\"foundation_all_frameworks_35\"]())"), ["35"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"foundation_all_frameworks_35\"]()[34][1]"), ["Host"])
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__test_layer_contracts_and_chain_continuity(self) {
+    make _ := self["assertEqual"](self["run_expression"]("host[\"layer_validate_contract\"]([\"frontend-boundary\", \"parser\", \"semantic-analysis\", \"syntax-tree.v1\", \"implemented\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"layer_validate_chain\"]([[\"parser\", \"semantic-analysis\"], [\"semantic-analysis\", \"canonical-ir\"], [\"canonical-ir\", \"execution-engine\"]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"layer_validate_chain\"]([[\"parser\", \"canonical-ir\"], [\"semantic-analysis\", \"execution-engine\"]])"), ["false"])
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__test_middleware_has_known_phases_and_unique_order_positions(self) {
+    make _ := self["assertEqual"](self["run_expression"]("host[\"middleware_validate_pipeline\"]([[\"audit\", \"before-execute\", 10, \"abort\"], [\"report\", \"after-execute\", 20, \"skip\"]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"middleware_validate_pipeline\"]([[\"audit\", \"before-execute\", 10, \"abort\"], [\"report\", \"before-execute\", 10, \"skip\"]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"middleware_validate_pipeline\"]([[\"audit\", \"unknown-phase\", 10, \"abort\"]])"), ["false"])
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__test_integration_envelopes_match_direction_version_and_size(self) {
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_envelope\"]([\"oplage.device-snapshot.v1\", 1, 0, \"consumes\", 4096, false])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_envelope\"]([\"oplage.device-snapshot.v1\", 1, 0, \"provides\", 4096, false])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_envelope\"]([\"not-applicable.v1\", 1, 0, \"both\", 10, false])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_envelope\"]([\"oplage.device-snapshot.v1\", 1, 0, \"consumes\", 1048577, false])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_envelope\"]([\"pytyliki.c-abi.v1\", 1, 0, \"both\", 1024, false])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_envelope\"]([\"pytyliki.c-abi.v1\", 1, 0, \"both\", 1024, true])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_opt_in\"](\"pytyliki.c-abi.v1\", false)"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"integration_validate_opt_in\"](\"pytyliki.c-abi.v1\", true)"), ["true"])
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__test_container_profiles_reject_planned_network_container(self) {
+    make _ := self["assertEqual"](self["run_expression"]("host[\"container_validate_selection\"](\"reference-bounded\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"container_validate_selection\"](\"explicit-network\")"), ["false"])
+}
+
+craft FoundationalFrameworksThirtyOneToThirtyFiveTests__test_host_requires_known_capabilities_and_grants_subset(self) {
+    make _ := self["assertEqual"](self["run_expression"]("host[\"host_validate_descriptor\"]([\"reaper-host\", 1, \"canonical-vm\", [\"FS_READ\"], 65536])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"host_validate_descriptor\"]([\"reaper-host\", 2, \"canonical-vm\", [\"FS_READ\"], 65536])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"host_validate_descriptor\"]([\"reaper-host\", 1, \"canonical-vm\", [\"UNKNOWN\"], 65536])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"host_validate_grant_policy\"]([\"FS_READ\", \"CLOCK\"], [\"FS_READ\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("host[\"host_validate_grant_policy\"]([\"FS_READ\"], [\"FS_READ\", \"NETWORK\"])"), ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

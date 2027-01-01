@@ -1,0 +1,117 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_opl_web.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from urllib.error import HTTPError
+# py-import: from urllib.request import Request, urlopen
+# py-import: from oplague.lang.web import compile_web_source, create_web_server
+make SOURCE := "oplague 2;\n\napplication \"hello-web\" {\n    server {\n        bind \"127.0.0.1\";\n        port 8080;\n        max_request_bytes 1048576;\n        public false;\n    }\n\n    static \"/assets\" from \"public/assets\";\n\n    route GET \"/\" {\n        text \"OPL Web is alive\" status 200;\n    }\n\n    route GET \"/api/health\" {\n        json \"{\\\"ok\\\":true,\\\"language\\\":\\\"OPL\\\"}\" status 200;\n    }\n\n    route GET \"/api/hello/:name\" {\n        json \"{\\\"hello\\\":\\\"{{param.name}}\\\",\\\"source\\\":\\\"{{query.from}}\\\"}\" status 200;\n    }\n\n    route POST \"/api/echo\" {\n        echo json status 200;\n    }\n}\n"
+# class OplWebLanguageTests(unittest.TestCase)
+craft OplWebLanguageTests__test_compiles_fullstack_preview_program(self) {
+    make program := compile_web_source(SOURCE)
+    make _ := self["assertEqual"](program["version"], 2)
+    make _ := self["assertEqual"](program["name"], "hello-web")
+    make _ := self["assertEqual"](program["server"]["host"], "127.0.0.1")
+    make _ := self["assertEqual"](len(program["routes"]), 4)
+    make _ := self["assertEqual"](program["static_mounts"][0]["prefix"], "/assets")
+}
+
+craft OplWebLanguageTests__test_rejects_non_loopback_without_explicit_public_opt_in(self) {
+    make source := SOURCE["replace"]("bind \"127.0.0.1\";", "bind \"0.0.0.0\";")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W115')
+    make _ := compile_web_source(source)
+}
+
+craft OplWebLanguageTests__test_rejects_invalid_json_and_duplicate_routes(self) {
+    make invalid_json := SOURCE["replace"]("\\\"language\\\":\\\"OPL\\\"", "\\\"ok\\\":false")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W013')
+    make _ := compile_web_source(invalid_json)
+    make duplicate := SOURCE["replace"]("route POST \"/api/echo\" {\n        echo json status 200;\n    }", "route GET \"/api/health\" {\n        text \"duplicate\" status 200;\n    }")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W110')
+    make _ := compile_web_source(duplicate)
+}
+
+craft OplWebLanguageTests__test_rejects_ambiguous_routes_duplicate_parameters_and_root_static_mount(self) {
+    make ambiguous := SOURCE["replace"]("route POST \"/api/echo\" {\n        echo json status 200;\n    }", "route GET \"/api/:name\" {\n        text \"dynamic\" status 200;\n    }")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W110')
+    make _ := compile_web_source(ambiguous)
+    make duplicate_parameter := SOURCE["replace"]("/api/hello/:name", "/api/:name/:name")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W126')
+    make _ := compile_web_source(duplicate_parameter)
+    make root_mount := SOURCE["replace"]("static \"/assets\" from \"public/assets\";", "static \"/\" from \"public/assets\";")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W118')
+    make _ := compile_web_source(root_mount)
+}
+
+craft OplWebLanguageTests__test_rejects_path_traversal_and_unsafe_redirect(self) {
+    make traversal := SOURCE["replace"]("static \"/assets\" from \"public/assets\";", "static \"/assets\" from \"../outside\";")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W021')
+    make _ := compile_web_source(traversal)
+    make redirect := SOURCE["replace"]("text \"OPL Web is alive\" status 200;", "redirect 302 \"https://example.com\";")
+    # py-with: self.assertRaisesRegex(ValueError, 'OPL-W122')
+    make _ := compile_web_source(redirect)
+}
+
+craft OplWebLanguageTests__test_http_routes_json_echo_and_static_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := ((root / "public") / "assets")["mkdir"](true)
+    make _ := (((root / "public") / "assets") / "app.css")["write_text"]("body { color: black; }", "utf-8")
+    make program := compile_web_source(SOURCE)
+    make server := create_web_server(program, root, 0)
+    make thread := threading["Thread"](server["serve_forever"], true)
+    make _ := thread["start"]()
+    make base := "http://127.0.0.1:" ++ text(server["server_address"][1])
+    # py-try
+    # py-with: urlopen(base + '/')
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertEqual"](response["read"]()["decode"](), "OPL Web is alive")
+    make _ := self["assertEqual"](response["headers"]["X-Content-Type-Options"], "nosniff")
+    # py-with: urlopen(base + '/api/health')
+    vary data := json["loads"](response["read"]())
+    make _ := self["assertEqual"](data, {"ok": true, "language": "OPL"})
+    # py-with: urlopen(base + '/api/hello/Mora?from=OPL')
+    change data := json["loads"](response["read"]())
+    make _ := self["assertEqual"](data["hello"], "Mora")
+    make _ := self["assertEqual"](data["source"], "OPL")
+    make request := Request((base + "/api/echo"), "b'{\"project\":\"OPlague\",\"ready\":true}'", {"Content-Type": "application/json"}, "POST")
+    # py-with: urlopen(request)
+    make _ := self["assertEqual"](json["loads"](response["read"]()), {"project": "OPlague", "ready": true})
+    # py-with: urlopen(base + '/assets/app.css')
+    make _ := self["assertIn"]("text/css", response["headers"]["Content-Type"])
+    make _ := self["assertIn"]("color: black", response["read"]()["decode"]())
+    # py-with: self.assertRaises(HTTPError)
+    make _ := urlopen((base + "/not-found"))
+    make _ := self["assertEqual"](missing["exception"]["code"], 404)
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := thread["join"](2)
+}
+
+craft OplWebLanguageTests__test_request_size_is_bounded(self) {
+    make source := SOURCE["replace"]("max_request_bytes 1048576;", "max_request_bytes 1024;")
+    make program := compile_web_source(source)
+    # py-with: tempfile.TemporaryDirectory()
+    make server := create_web_server(program, directory, 0)
+    make thread := threading["Thread"](server["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    make request := Request("http://127.0.0.1:" ++ text(server["server_address"][1]) ++ "/api/echo", ("b'x'" * 2048), {"Content-Type": "application/json"}, "POST")
+    # py-with: self.assertRaises(HTTPError)
+    make _ := urlopen(request)
+    make _ := self["assertEqual"](too_large["exception"]["code"], 413)
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := thread["join"](2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

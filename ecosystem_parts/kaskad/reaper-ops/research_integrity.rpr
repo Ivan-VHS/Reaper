@@ -1,0 +1,84 @@
+# Kaskad mathematical research integrity.
+# A computation record supports reproducibility; it is not a mathematical proof.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft audit_claim_evidence(claims, evidence_registry) {
+    vary unsupported := []
+    vary missing_evidence := []
+    vary counterexample_flags := []
+    each claim in claims {
+        vary has_proof := false
+        vary has_counterexample := false
+        each reference in claim[2] {
+            vary matched := false
+            each evidence in evidence_registry {
+                when evidence[0] == reference {
+                    change matched := true
+                    when evidence[1] == "proof" {
+                        change has_proof := true
+                    }
+                    when evidence[1] == "counterexample" {
+                        change has_counterexample := true
+                    }
+                }
+            }
+            when not matched {
+                change missing_evidence := push(missing_evidence, [claim[0], reference])
+            }
+        }
+        when claim[1] == "proven" and not has_proof {
+            change unsupported := push(unsupported, claim[0])
+        }
+        when has_counterexample {
+            change counterexample_flags := push(counterexample_flags, claim[0])
+        }
+    }
+    yield {
+        "schema": "kaskad.evidence-audit.v1",
+        "unsupported_proven_claims": unsupported,
+        "missing_evidence_references": missing_evidence,
+        "claims_with_counterexamples": counterexample_flags,
+        "review_required": size(unsupported) > 0 or size(missing_evidence) > 0 or size(counterexample_flags) > 0
+    }
+}
+
+export craft validate_research_graph(nodes) {
+    vary identifiers := []
+    vary duplicates := []
+    vary missing_edges := []
+    each node in nodes {
+        when contains(identifiers, node[0]) {
+            change duplicates := push(duplicates, node[0])
+        } otherwise {
+            change identifiers := push(identifiers, node[0])
+        }
+    }
+    each node in nodes {
+        each dependency in node[1] {
+            when not contains(identifiers, dependency) {
+                change missing_edges := push(missing_edges, [node[0], dependency])
+            }
+        }
+    }
+    yield {
+        "schema": "kaskad.research-graph.v1",
+        "duplicate_node_ids": duplicates,
+        "missing_dependency_edges": missing_edges,
+        "valid_references": size(duplicates) == 0 and size(missing_edges) == 0
+    }
+}
+
+export craft validate_computation_record(record) {
+    when record["algorithm_id"] == "" { yield ["error", "KAS-COMP-001 algorithm_id is required"] }
+    when record["input_digest"] == "" { yield ["error", "KAS-COMP-002 input_digest is required"] }
+    when record["implementation_version"] == "" { yield ["error", "KAS-COMP-003 implementation_version is required"] }
+    when record["environment_id"] == "" { yield ["error", "KAS-COMP-004 environment_id is required"] }
+    when record["result_digest"] == "" { yield ["error", "KAS-COMP-005 result_digest is required"] }
+    yield ["ok", "reproducibility evidence record is structurally complete"]
+}

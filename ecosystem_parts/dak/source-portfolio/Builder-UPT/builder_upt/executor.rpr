@@ -1,0 +1,90 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/executor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import time
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from .errors import BuildError, SafetyError
+# py-import: from .models import BuildPlan
+# py-import: from .safety import clean_environment, safe_output_root, validate_command, validate_relative_artifact
+make LogCallback := Callable[[[str], nothing]]
+craft default_cache_root() {
+    if (os["name"] == "nt") {
+        yield Path(os["environ"]["get"]("LOCALAPPDATA", ((Path["home"]() / "AppData") / "Local")))
+    }
+    yield Path(os["environ"]["get"]("XDG_CACHE_HOME", (Path["home"]() / ".cache")))
+}
+
+craft run_plan(plan, project) {
+    if (confirm != true) {
+        # py-stmt: raise SafetyError('Build execution requires explicit confirmation')
+    }
+    make output_root := safe_output_root(default_cache_root(), project, output)
+    make _ := output_root["mkdir"](true, true)
+    make events := []
+    make started := datetime["now"](timezone["utc"])["isoformat"]()
+    make build_env := clean_environment()
+    each step in plan["ordered_steps"] {
+        make _ := validate_command(step["argv"])
+        make line := ("$ " + " "["join"](step["argv"]))
+        if log {
+            make _ := log(line)
+        }
+        make begin := time["monotonic"]()
+        # py-try
+        make completed := subprocess["run"](list(step["argv"]), project, build_env, subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", step["timeout_seconds"], false)
+        # py-except subprocess.TimeoutExpired
+        vary output_text := (exc["stdout"] or "")
+        if isinstance(output_text, bytes) {
+            vary output_text := output_text["decode"]("utf-8", "replace")
+        }
+        make _ := events["append"]({"step_id": step["step_id"], "status": "timeout", "duration_seconds": (time["monotonic"]() - begin), "output": output_text[slice_range((-20000), nothing)]})
+        # py-stmt: raise BuildError(f'Step {step.step_id} timed out', details=events) from exc
+        # py-except OSError
+        # py-stmt: raise BuildError(f'Cannot launch {step.step_id}: {exc}', details=events) from exc
+        vary output_text := (completed["stdout"] or "")
+        if (log and output_text) {
+            each part in output_text["splitlines"]() {
+                make _ := log(part)
+            }
+        }
+        make event := {"step_id": step["step_id"], "status": pick((completed["returncode"] == 0), "success", "failed"), "exit_code": completed["returncode"], "duration_seconds": round((time["monotonic"]() - begin), 3), "output_tail": output_text[slice_range((-20000), nothing)]}
+        make _ := events["append"](event)
+        if (completed["returncode"] != 0) {
+            # py-stmt: raise BuildError(f'Step {step.step_id} failed with exit code {completed.returncode}', details=events)
+        }
+    }
+    make artifacts := []
+    each step in plan["ordered_steps"] {
+        each relative in step["expected_artifacts"] {
+            make artifact_path := validate_relative_artifact(output_root, relative)
+            if (not artifact_path["is_file"]()) {
+                # py-stmt: raise BuildError(f'Expected artifact is missing: {relative}', details=events)
+            }
+            make _ := artifacts["append"]({"artifact_id": relative, "target_id": plan["target_id"], "path": str(artifact_path), "size": artifact_path["stat"]()["st_size"], "digest": sha256_file(artifact_path), "status": "verified"})
+        }
+    }
+    make finished := datetime["now"](timezone["utc"])["isoformat"]()
+    make receipt := {"schema": "builder-upt.build-receipt.v1", "project_id": plan["project_id"], "target_id": plan["target_id"], "plan_schema": plan["schema"], "started_at": started, "finished_at": finished, "output_directory": str(output_root), "steps": events, "artifacts": artifacts, "status": "succeeded"}
+    make receipt_path := (output_root / "builder-upt-receipt.json")
+    make temporary := receipt_path["with_suffix"](".tmp")
+    make _ := temporary["write_text"](json["dumps"](receipt, 2, false), "utf-8")
+    make _ := temporary["replace"](receipt_path)
+    yield receipt
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}

@@ -1,0 +1,127 @@
+# Converted from Python: integrated/Reaper/tests/test_systems_ecosystems.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stderr, redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from reaper.cli import main as reaper_cli_main
+# py-import: from reaper.systems_ecosystems import CATEGORIES, describe_toolchains, load_matrix, main, select_ecosystems, validate_matrix
+# class SystemsEcosystemMatrixTests(unittest.TestCase)
+craft SystemsEcosystemMatrixTests__test_catalogue_covers_all_40_requested_positions(self) {
+    make data := load_matrix()
+    make _ := self["assertEqual"](validate_matrix(data), 40)
+    make _ := self["assertEqual"]("[item['index'] for item in data['entries']]", list(range(1, 41)))
+    make names := "{item['name'] for item in data['entries']}"
+    make false_entry := next("(item for item in data['entries'] if item['id'] == 'esoteric-false')")
+    make _ := self["assertEqual"](false_entry["commands"], [])
+    make _ := self["assertTrue"](["x86", "ARM", "RISC-V", "MIPS", "AVR", "6502", "Z80", "C", "C++", "Rust", "Zig", "D", "Nim", "Ada", "Modula-2", "Oberon", "Verilog", "SystemVerilog", "VHDL", "Chisel", "Bluespec", "WebAssembly", "LLVM IR", "JVM", "Dalvik", "LuaJIT", "Forth", "PostScript", "BCPL", "BLISS", "Brainfuck", "FALSE", "Befunge", "Malbolge", "Piet", "Whitespace", "GLSL", "HLSL", "SPIR-V", "PTX"]["issubset"](names))
+}
+
+craft SystemsEcosystemMatrixTests__test_category_counts_and_profiles_are_complete(self) {
+    make data := load_matrix()
+    make counts := "{category: sum((item['category'] == category for item in data['entries'])) for category in CATEGORIES}"
+    make _ := self["assertEqual"](counts, {"isa": 7, "system-language": 9, "hdl": 5, "vm-bytecode": 9, "specialized": 10})
+    each profile in ["reaper", "pytyliki", "oplague"] {
+        make _ := self["assertTrue"](select_ecosystems(data, profile, "lambda _: None"))
+    }
+}
+
+craft SystemsEcosystemMatrixTests__test_toolchain_probe_is_injectable_and_never_executes_tools(self) {
+    make data := load_matrix()
+    make riscv := next("(item for item in data['entries'] if item['id'] == 'isa-riscv')")
+    # py-assign: state, found = describe_toolchains(riscv, which=lambda command: '/mock/bin/riscv64-unknown-elf-gcc' if command == 'riscv64-unknown-elf-gcc' else None)
+    vary _tmp_assign := describe_toolchains(riscv, "lambda command: '/mock/bin/riscv64-unknown-elf-gcc' if command == 'riscv64-unknown-elf-gcc' else None")
+    make state := _tmp_assign[0]
+    make found := _tmp_assign[1]
+    make _ := self["assertEqual"](state, "available")
+    make _ := self["assertEqual"](found, {"riscv64-unknown-elf-gcc": "/mock/bin/riscv64-unknown-elf-gcc"})
+    make available := select_ecosystems(data, true, "lambda command: '/mock/bin/tool' if command == 'spirv-val' else None")
+    make _ := self["assertEqual"]("[item['name'] for item in available]", ["SPIR-V"])
+    make _ := self["assertEqual"](available[0]["support_boundary"], "toolchain-discovery-only")
+}
+
+craft SystemsEcosystemMatrixTests__test_exact_target_lookup_and_category_filter(self) {
+    make data := load_matrix()
+    make target := select_ecosystems(data, "llvm ir", "lambda _: None")
+    make _ := self["assertEqual"]("[item['id'] for item in target]", ["vm-llvm-ir"])
+    make hdl := select_ecosystems(data, "hdl", "lambda _: None")
+    make _ := self["assertEqual"]("[item['name'] for item in hdl]", ["Verilog", "SystemVerilog", "VHDL", "Chisel", "Bluespec"])
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown project profile')
+    make _ := select_ecosystems(data, "not-a-project")
+}
+
+craft SystemsEcosystemMatrixTests__test_validation_rejects_duplicate_ids_and_unknown_categories(self) {
+    make data := load_matrix()
+    vary broken := json["loads"](json["dumps"](data))
+    # py-assign: broken['entries'][1]['id'] = broken['entries'][0]['id']
+    vary _tmp_assign := broken["entries"][0]["id"]
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate ecosystem id')
+    make _ := validate_matrix(broken)
+    change broken := json["loads"](json["dumps"](data))
+    # py-assign: broken['entries'][0]['category'] = 'magic'
+    change _tmp_assign := "magic"
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown category')
+    make _ := validate_matrix(broken)
+}
+
+craft SystemsEcosystemMatrixTests__test_cli_verify_and_json_output(self) {
+    vary output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--verify"]), 0)
+    make _ := self["assertIn"]("PASS (40 entries; isa=7", output["getvalue"]())
+    change output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--target", "PTX", "--json"]), 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](payload["results"][0]["id"], "gpu-ptx")
+    make _ := self["assertEqual"](payload["results"][0]["support_boundary"], "toolchain-discovery-only")
+}
+
+craft SystemsEcosystemMatrixTests__test_cli_rejects_unknown_target(self) {
+    make error := StringIO()
+    # py-with: redirect_stderr(error)
+    make _ := self["assertEqual"](main(["--target", "not-a-target"]), 1)
+    make _ := self["assertIn"]("unknown or unavailable target", error["getvalue"]())
+}
+
+craft SystemsEcosystemMatrixTests__test_top_level_reaper_cli_exposes_the_registry(self) {
+    vary output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](reaper_cli_main(["--systems-ecosystems"]), 0)
+    make _ := self["assertIn"]("Systems ecosystem matrix: 40 result(s)", output["getvalue"]())
+    change output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](reaper_cli_main(["--ecosystem", "RISC-V", "--ecosystems-json"]), 0)
+    make _ := self["assertEqual"](json["loads"](output["getvalue"]())["results"][0]["name"], "RISC-V")
+    change output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](reaper_cli_main(["--ecosystem-category", "hdl"]), 0)
+    make _ := self["assertIn"]("Bluespec", output["getvalue"]())
+}
+
+craft SystemsEcosystemMatrixTests__test_top_level_reaper_cli_exposes_operator_catalogue(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](reaper_cli_main(["--operators-json"]), 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertTrue"](payload)
+    make _ := self["assertTrue"](all("('id' in item and 'glyph' in item for item in payload)"))
+}
+
+craft SystemsEcosystemMatrixTests__test_external_matrix_path(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "ecosystems.json")
+    make _ := path["write_text"](json["dumps"](load_matrix()), "utf-8")
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--verify"], path), 0)
+    make _ := self["assertIn"]("PASS (40 entries", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

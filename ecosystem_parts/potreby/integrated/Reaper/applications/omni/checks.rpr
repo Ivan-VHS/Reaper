@@ -1,0 +1,15 @@
+# Omni domain smoke checks. Expected output: four PASS lines.
+import "domain.rpr" as omni
+import "experience.rpr" as flow
+
+when omni["product_count"]() == 6 { emit "PASS omni.product_count" } otherwise { emit "FAIL omni.product_count" }
+when omni["readiness_percent"](3, 4) == 75 { emit "PASS omni.readiness" } otherwise { emit "FAIL omni.readiness" }
+when omni["service_label"](true, false) == "READY" { emit "PASS omni.service_label" } otherwise { emit "FAIL omni.service_label" }
+when omni["launch_decision"](true, true, false, true) == "NEEDS_USER_CONSENT" { emit "PASS omni.consent_gate" } otherwise { emit "FAIL omni.consent_gate" }
+when omni["message_action_gate"]("POLITE_NEGATIVE_EXPECTATION", false, true) == "NO_AUTOMATIC_HOST_ACTION" { emit "PASS omni.no_action_from_negative_hope" } otherwise { emit "FAIL omni.no_action_from_negative_hope" }
+when omni["message_action_gate"]("UNKNOWN", false, true) == "EXPLICIT_COMMAND_REQUIRED" { emit "PASS omni.explicit_command_required" } otherwise { emit "FAIL omni.explicit_command_required" }
+when omni["message_action_gate"]("UNKNOWN", true, false) == "CAPABILITY_REQUIRED" { emit "PASS omni.capability_still_required" } otherwise { emit "FAIL omni.capability_still_required" }
+when omni["message_host_effect_gate"]("POLITE_NEGATIVE_EXPECTATION", false, true, "low") == "NO_AUTOMATIC_HOST_ACTION" { emit "PASS omni.intent_does_not_execute" } otherwise { emit "FAIL omni.intent_does_not_execute" }
+when omni["message_host_effect_gate"]("COMMAND", true, false, "low") == "CAPABILITY_REQUIRED" { emit "PASS omni.capability_gate_precedes_dispatch" } otherwise { emit "FAIL omni.capability_gate_precedes_dispatch" }
+when omni["message_host_effect_gate"]("COMMAND", true, true, "critical") == "SECOND_CONFIRMATION_REQUIRED" { emit "PASS omni.high_risk_second_confirmation" } otherwise { emit "FAIL omni.high_risk_second_confirmation" }
+when omni["message_host_effect_gate"]("COMMAND", true, true, "unknown") == "UNKNOWN_RISK_LEVEL" { emit "PASS omni.unknown_risk_fails_closed" } otherwise { emit "FAIL omni.unknown_risk_fails_closed" }

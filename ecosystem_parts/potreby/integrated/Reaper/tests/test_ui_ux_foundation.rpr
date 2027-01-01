@@ -1,0 +1,19 @@
+# Converted from Python: integrated/Reaper/tests/test_ui_ux_foundation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class UiUxFoundationTests(unittest.TestCase)
+craft UiUxFoundationTests__test_five_frameworks_and_failure_boundaries(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make fixture := ((repository / "tests") / "ui_ux_foundation_conformance.rpr")
+    make output := []
+    make _ := Interpreter(output["append"], 300000)["run"](fixture["read_text"]("utf-8"), str(fixture))
+    make _ := self["assertEqual"](output, ["REAPER_UI_UX_FOUNDATION_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

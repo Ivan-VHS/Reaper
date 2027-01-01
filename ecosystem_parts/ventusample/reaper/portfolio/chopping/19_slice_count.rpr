@@ -1,0 +1,17 @@
+# VentuSample / chopping / slice_count
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 4..4. Host adapters must supply verified values.
+export craft validate_slice_count(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 4 or value > 4 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_slice_count(4) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_slice_count(4) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_slice_count(3) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_slice_count(5) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_slice_count("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_slice_count(4.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_CHOPPING_SLICE_COUNT:PASS"

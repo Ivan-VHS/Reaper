@@ -1,0 +1,740 @@
+# DIND — interactive Reaper studio command surface.
+# The application and all domain behavior are authored in .rpr.
+import "dind_core.rpr" as core
+import "dind_timeline.rpr" as timeline_edit
+import "dind_animation.rpr" as animation
+import "animation/exposure.rpr" as exposure
+import "animation/rig.rpr" as rig
+import "animation/storyboard.rpr" as storyboard
+import "render/compositor.rpr" as compositor
+import "render/pipeline.rpr" as render
+import "ui/shell.rpr" as shell
+import "quality/gates.rpr" as quality
+import "dind_ai.rpr" as ai
+import "dind_ai_video.rpr" as ai_video
+import "animation/prompt.rpr" as anime_prompt
+import "animation/generation.rpr" as anime_generation
+import "../integrations/dind_ecosystem_hub.rpr" as ecosystem
+import "../integrations/dind_media_hub.rpr" as media_hub
+import "../integrations/peer_runtime.rpr" as peers
+
+export make DIND_APP_SCHEMA := "dind.app.v1"
+export make DIND_COMMANDS := [
+    "help", "summary", "show", "check", "capabilities", "save",
+    "scene", "shot", "track", "asset", "clip", "task",
+    "task-status", "review", "review-status", "render-plan", "delivery",
+    "move-clip", "trim-left", "trim-right", "split-clip", "remove-clip",
+    "animation-new", "animation-key", "animation-sample",
+    "exposure-check", "rig-check", "storyboard-check", "composite-check",
+    "render-preflight", "ai-request", "ai-video-plan", "studio",
+    "ecosystem", "ecosystem-check", "media-hub", "peer-smoke", "anime-plan"
+]
+
+export craft dind_app_contract_valid() {
+    when DIND_APP_SCHEMA != "dind.app.v1" or size(DIND_COMMANDS) != 38 { yield false }
+    yield size(unique(DIND_COMMANDS)) == size(DIND_COMMANDS)
+}
+
+export craft dind_ask_text(prompt) {
+    yield trim(ask(prompt))
+}
+
+export craft dind_ask_number(prompt) {
+    yield to_int(trim(ask(prompt)), -1)
+}
+
+export craft dind_commit_result(state, result, project_path, label) {
+    when kind(result) != "list" or size(result) < 2 {
+        emit "DIND-E001: operation returned an invalid result envelope"
+        yield state
+    }
+    when result[0] != "OK" {
+        emit "DIND operation rejected: " ++ text(result[1])
+        yield state
+    }
+    make next_state := result[1]
+    when not core["dind_state_valid"](next_state) {
+        emit "DIND-E002: operation produced an invalid project state; change was not saved"
+        yield state
+    }
+    make saved := write_json(project_path, next_state)
+    emit label ++ " — saved project revision " ++ text(next_state[2][9]) ++ " to " ++ saved
+    yield next_state
+}
+
+export craft dind_print_summary(state) {
+    make summary := core["dind_project_summary"](state)
+    emit ""
+    emit "PROJECT  " ++ text(summary[2]) ++ "  [" ++ text(summary[1]) ++ "]"
+    emit "SCENES " ++ text(summary[3]) ++ "   SHOTS " ++ text(summary[4]) ++
+        "   TRACKS " ++ text(summary[5]) ++ "   CLIPS " ++ text(summary[6])
+    emit "ASSETS " ++ text(summary[7]) ++ "   TASKS " ++ text(summary[8]) ++
+        "   REVIEWS " ++ text(summary[9])
+    emit "RENDER PLANS " ++ text(summary[10]) ++
+        "   BACKEND-BLOCKED " ++ text(summary[11])
+    emit "REVISION " ++ text(summary[12]) ++ "   EVENTS " ++ text(summary[13])
+    emit ""
+    yield state
+}
+
+export craft dind_print_show(state) {
+    emit ""
+    emit "SCENES"
+    each scene in state[3] {
+        emit "  " ++ text(scene[2]) ++ "  " ++ scene[1] ++ "  " ++ scene[3] ++ "  [" ++ scene[5] ++ "]"
+    }
+    emit "SHOTS  (start frame / duration)"
+    each shot in state[4] {
+        emit "  " ++ shot[1] ++ "  " ++ shot[4] ++ "  " ++
+            text(shot[5]) ++ " / " ++ text(shot[6]) ++ "  [" ++ shot[7] ++ "]"
+    }
+    emit "TRACKS"
+    each track in state[5] {
+        emit "  " ++ track[1] ++ "  " ++ track[2] ++ "  " ++ track[3]
+    }
+    emit "CLIPS  (timeline frame / duration / source in)"
+    each clip in state[6] {
+        emit "  " ++ clip[1] ++ "  track=" ++ clip[2] ++ "  shot=" ++ clip[3] ++
+            "  asset=" ++ clip[4] ++ "  " ++ text(clip[5]) ++ " / " ++
+            text(clip[6]) ++ " / " ++ text(clip[7])
+    }
+    emit "ASSETS"
+    each asset in state[7] {
+        emit "  " ++ asset[1] ++ "  " ++ asset[2] ++ "  " ++ asset[3] ++ "  [" ++ asset[7] ++ "]"
+    }
+    emit "TASKS"
+    each task in state[8] {
+        emit "  " ++ task[1] ++ "  " ++ task[3] ++ "  " ++ task[4] ++ "  [" ++ task[6] ++ "]"
+    }
+    emit ""
+    yield state
+}
+
+export craft dind_timeline_overlap_count(state) {
+    vary overlaps := 0
+    each index in range(0, size(state[6])) {
+        each other in range(index + 1, size(state[6])) {
+            make first_clip := state[6][index]
+            make second_clip := state[6][other]
+            when first_clip[2] == second_clip[2] and
+                 first_clip[5] < second_clip[5] + second_clip[6] and
+                 second_clip[5] < first_clip[5] + first_clip[6] {
+                change overlaps := overlaps + 1
+            }
+        }
+    }
+    yield overlaps
+}
+
+export craft dind_print_check(state) {
+    when not core["dind_state_valid"](state) {
+        emit "DIND-E003: project contract validation failed"
+        yield state
+    }
+    make overlaps := dind_timeline_overlap_count(state)
+    emit "PROJECT CONTRACT: PASS"
+    emit "SAME-TRACK OVERLAP PAIRS: " ++ text(overlaps)
+    each shot in state[4] {
+        make gate := core["dind_shot_gate"](state, shot[1])
+        when gate[0] == "READY" {
+            emit "SHOT READY: " ++ shot[1]
+        } otherwise {
+            emit "SHOT BLOCKED: " ++ shot[1] ++ " — missing " ++ text(gate[1])
+        }
+    }
+    when overlaps > 0 {
+        emit "TIMELINE WARNING: overlapping clip pairs share one track; inspect edit decisions."
+    }
+    yield state
+}
+
+export craft dind_print_capabilities() {
+    emit ""
+    emit "CAPABILITY STATUS"
+    each item in core["dind_capability_catalog"]() {
+        emit "  " ++ item[1] ++ "  " ++ item[0]
+        emit "    " ++ item[2]
+    }
+    emit ""
+    yield nothing
+}
+
+export craft dind_print_help() {
+    emit ""
+    emit "DIND — DIGITAL IMAGE & NARRATIVE DIRECTOR"
+    emit "All timeline times are integer frame indices. Ranges are half-open [start, end)."
+    emit ""
+    emit "PROJECT: summary | show | check | capabilities | save | help"
+    emit "ECOSYSTEM: ecosystem | ecosystem-check | media-hub"
+    emit "PEER RUNTIME: peer-smoke"
+    emit "ANIME AI: anime-plan"
+    emit "PIPELINE: scene | shot | track | asset | clip"
+    emit "EDIT: move-clip | trim-left | trim-right | split-clip | remove-clip"
+    emit "ANIMATION: animation-new | animation-key | animation-sample | exposure-check | rig-check"
+    emit "STORYBOARD/VFX: storyboard-check | composite-check | render-preflight"
+    emit "AI: ai-request | ai-video-plan"
+    emit "PRODUCTION: task | task-status | review | review-status"
+    emit "OUTPUT: render-plan | delivery | studio"
+    emit "SESSION: quit"
+    emit ""
+    emit "Use 'show' to inspect the current project. 'check' runs structural and shot gates."
+    emit "Render plans are partitioned into chunks but remain blocked without a real renderer."
+    emit ""
+    yield nothing
+}
+
+export craft dind_command(state, project_path, command) {
+    when command == "help" {
+        dind_print_help()
+        yield state
+    }
+    when command == "summary" {
+        yield dind_print_summary(state)
+    }
+    when command == "show" {
+        yield dind_print_show(state)
+    }
+    when command == "check" {
+        yield dind_print_check(state)
+    }
+    when command == "capabilities" {
+        dind_print_capabilities()
+        yield state
+    }
+    when command == "ecosystem" {
+        ecosystem["dind_ecosystem_print"]()
+        yield state
+    }
+    when command == "ecosystem-check" {
+        make summary := ecosystem["dind_ecosystem_summary"]()
+        when summary[0] != "OK" {
+            emit "DIND-ECO-0099: ecosystem inventory failed validation"
+        } otherwise {
+            emit "ECOSYSTEM REGISTRY: VALID"
+            emit "PEER REPOSITORIES: " ++ text(summary[1])
+            emit "RUNTIME ADAPTERS BOUND: " ++ text(summary[2])
+            emit "DEFAULT-BLOCKED PEERS: " ++ text(summary[3])
+            emit "No peer process is dispatched by this check."
+        }
+        yield state
+    }
+    when command == "media-hub" {
+        make audio_route := media_hub["route_audio"](false)
+        make visual_route := media_hub["route_visual"](false, false)
+        make animation_route := media_hub["route_animation"](false)
+        make video_route := media_hub["route_video"](false, false)
+        emit "MEDIA HUB — DEFAULT UNBOUND STATE"
+        emit "AUDIO: " ++ text(audio_route)
+        emit "VISUAL: " ++ text(visual_route)
+        emit "ANIMATION: " ++ text(animation_route)
+        emit "VIDEO: " ++ text(video_route)
+        emit "All routes are previews/admission decisions only; no peer engine was launched."
+        yield state
+    }
+    when command == "peer-smoke" {
+        make result := peers["dind_peer_runtime_smoke"]()
+        when result[0] != "OK" {
+            emit "PEER RUNTIME CHECK FAILED: " ++ text(result)
+        } otherwise {
+            emit "PEER RUNTIME: PASS"
+            emit "SOURCE OWNERS: " ++ text(result[2])
+            emit "PROCEDURAL GENERATORS: " ++ text(result[3])
+            emit result[4]
+            emit "No external render, inference, audio DSP, device mutation or merge was executed."
+        }
+        yield state
+    }
+    when command == "save" {
+        make saved := write_json(project_path, state)
+        emit "Saved revision " ++ text(state[2][9]) ++ " to " ++ saved
+        yield state
+    }
+    when command == "move-clip" {
+        make clip_id := dind_ask_text("Clip id: ")
+        make new_start := dind_ask_number("New start frame: ")
+        yield dind_commit_result(state,
+            timeline_edit["dind_clip_move"](state, clip_id, new_start),
+            project_path, "Clip moved")
+    }
+    when command == "trim-left" {
+        make clip_id := dind_ask_text("Clip id: ")
+        make new_start := dind_ask_number("New start frame: ")
+        yield dind_commit_result(state,
+            timeline_edit["dind_clip_trim_left"](state, clip_id, new_start),
+            project_path, "Clip left edge trimmed")
+    }
+    when command == "trim-right" {
+        make clip_id := dind_ask_text("Clip id: ")
+        make new_end := dind_ask_number("New exclusive end frame: ")
+        yield dind_commit_result(state,
+            timeline_edit["dind_clip_trim_right"](state, clip_id, new_end),
+            project_path, "Clip right edge trimmed")
+    }
+    when command == "split-clip" {
+        make clip_id := dind_ask_text("Clip id: ")
+        make split_frame := dind_ask_number("Split frame: ")
+        make left_id := dind_ask_text("Left clip id: ")
+        make right_id := dind_ask_text("Right clip id: ")
+        yield dind_commit_result(state,
+            timeline_edit["dind_clip_split"](state, clip_id, split_frame, left_id, right_id),
+            project_path, "Clip split")
+    }
+    when command == "remove-clip" {
+        make clip_id := dind_ask_text("Clip id: ")
+        yield dind_commit_result(state,
+            timeline_edit["dind_clip_remove"](state, clip_id),
+            project_path, "Clip removed")
+    }
+    when command == "animation-new" {
+        make take_id := dind_ask_text("Animation take id: ")
+        make shot_id := dind_ask_text("Shot id: ")
+        make duration := dind_ask_number("Take duration in frames: ")
+        make layer_name := dind_ask_text("Layer name: ")
+        make output_path := dind_ask_text("Take JSON path: ")
+        make shot := core["dind_find_record"](state[4], shot_id)
+        when shot == nothing {
+            emit "Animation take rejected: shot does not exist."
+            yield state
+        }
+        when duration > shot[6] {
+            emit "Animation take rejected: duration exceeds the shot."
+            yield state
+        }
+        make result := animation["dind_animation_take_new"](take_id, shot_id, duration, layer_name)
+        when result[0] == "OK" {
+            make saved := write_json(output_path, result[1])
+            emit "Animation take created: " ++ saved
+        } otherwise {
+            emit "Animation take rejected: " ++ text(result[1])
+        }
+        yield state
+    }
+    when command == "animation-key" {
+        make take_path := dind_ask_text("Animation take JSON path: ")
+        make take := read_json(take_path)
+        when not animation["dind_animation_take_valid"](take) {
+            emit "DIND-E006: animation take file is invalid."
+            yield state
+        }
+        make channel_id := dind_ask_text("Channel id: ")
+        make property := lower(dind_ask_text("Property (position_x/position_y/scale_x/scale_y/rotation/opacity/camera_x/camera_y/camera_zoom): "))
+        make key_id := dind_ask_text("Keyframe id: ")
+        make frame := dind_ask_number("Frame index: ")
+        make value := to_float(dind_ask_text("Numeric value: "))
+        make mode := lower(dind_ask_text("Interpolation (hold/linear/smooth): "))
+        make result := animation["dind_animation_keyframe_add"](
+            take, channel_id, property, key_id, frame, value, mode
+        )
+        when result[0] == "OK" {
+            make saved := write_json(take_path, result[1])
+            emit "Keyframe saved to " ++ saved
+        } otherwise {
+            emit "Keyframe rejected: " ++ text(result[1])
+        }
+        yield state
+    }
+    when command == "animation-sample" {
+        make take_path := dind_ask_text("Animation take JSON path: ")
+        make take := read_json(take_path)
+        when not animation["dind_animation_take_valid"](take) {
+            emit "DIND-E007: animation take file is invalid."
+            yield state
+        }
+        make channel_id := dind_ask_text("Channel id: ")
+        make frame := dind_ask_number("Sample frame: ")
+        make result := animation["dind_animation_evaluate"](take, channel_id, frame)
+        when result[0] == "OK" {
+            emit "Sample value: " ++ text(result[1])
+        } otherwise {
+            emit "Animation sample rejected: " ++ text(result[1])
+        }
+        yield state
+    }
+    when command == "exposure-check" {
+        make sheet_path := dind_ask_text("Exposure sheet JSON path: ")
+        make sheet := read_json(sheet_path)
+        when kind(sheet) != "map" or not ("cells" in sheet) or
+             not ("timeline_frames" in sheet) or not ("layer_count" in sheet) {
+            emit "DIND-E008: expected {cells, timeline_frames, layer_count}."
+            yield state
+        }
+        make result := exposure["dind_exposure_sheet_validate"](
+            sheet.cells, sheet.timeline_frames, sheet.layer_count
+        )
+        when result[0] == "OK" {
+            emit "EXPOSURE SHEET: PASS — " ++ text(result[1][3]) ++ " cells"
+        } otherwise {
+            emit "EXPOSURE SHEET: FAIL — " ++ text(result)
+        }
+        yield state
+    }
+    when command == "rig-check" {
+        make pose_path := dind_ask_text("Rig/pose JSON path: ")
+        make descriptor := read_json(pose_path)
+        when kind(descriptor) != "map" or not ("rig" in descriptor) or not ("pose" in descriptor) {
+            emit "DIND-E009: expected {rig, pose}."
+            yield state
+        }
+        when rig["dind_pose_valid"](descriptor.rig, descriptor.pose) {
+            emit "RIG POSE: PASS — authored bone-length constraints"
+        } otherwise {
+            emit "RIG POSE: FAIL — pose violates rig geometry"
+        }
+        yield state
+    }
+    when command == "storyboard-check" {
+        make storyboard_path := dind_ask_text("Storyboard JSON path: ")
+        make document := read_json(storyboard_path)
+        when kind(document) != "map" or not ("shots" in document) or not ("timeline_frames" in document) {
+            emit "DIND-E010: expected {shots, timeline_frames}."
+            yield state
+        }
+        make result := storyboard["dind_storyboard_validate"](document.shots, document.timeline_frames)
+        when result[0] == "OK" {
+            emit "STORYBOARD: PASS — " ++ text(result[1][2]) ++ " shots"
+        } otherwise {
+            emit "STORYBOARD: FAIL — " ++ text(result)
+        }
+        yield state
+    }
+    when command == "composite-check" {
+        make graph_path := dind_ask_text("Compositor graph JSON path: ")
+        make graph_document := read_json(graph_path)
+        when kind(graph_document) != "map" or not ("nodes" in graph_document) or not ("edges" in graph_document) {
+            emit "DIND-E011: expected {nodes, edges}."
+            yield state
+        }
+        make result := compositor["dind_graph_validate"](graph_document.nodes, graph_document.edges)
+        when result[0] == "OK" {
+            emit "COMPOSITOR GRAPH: PASS"
+            emit "ORDER: " ++ text(result[1][3])
+            emit "NOTE: graph validation does not execute pixel operations."
+        } otherwise {
+            emit "COMPOSITOR GRAPH: FAIL — " ++ text(result)
+        }
+        yield state
+    }
+    when command == "render-preflight" {
+        make plan_path := dind_ask_text("Render preflight JSON path: ")
+        make document := read_json(plan_path)
+        when kind(document) != "map" or not ("project" in document) or
+             not ("clips" in document) or not ("track_count" in document) or
+             not ("nodes" in document) or not ("edges" in document) or
+             not ("profile" in document) or not ("granted_capabilities" in document) {
+            emit "DIND-E012: preflight file is missing required fields."
+            yield state
+        }
+        make result := render["dind_render_plan"](
+            document.project, document.clips, document.track_count,
+            document.nodes, document.edges, document.profile, document.granted_capabilities
+        )
+        emit "RENDER PREFLIGHT: " ++ result[0]
+        when result[0] == "BLOCKED" {
+            emit "Missing host capabilities: " ++ text(result[1])
+        }
+        when result[0] == "READY_TO_SUBMIT" {
+            emit "The plan is eligible for host submission only; no render has started."
+        }
+        when result[0] == "ERR" {
+            emit "Preflight error: " ++ text(result)
+        }
+        yield state
+    }
+    when command == "ai-request" {
+        make request_id := dind_ask_text("AI request id: ")
+        make shot_id := dind_ask_text("Shot id: ")
+        make kind_value := lower(dind_ask_text("Kind (image/frame/sequence/video/inbetween/style_reference/upscale/restoration): "))
+        make model_id := dind_ask_text("Model identifier: ")
+        make prompt := dind_ask_text("Positive prompt: ")
+        make negative_prompt := dind_ask_text("Negative prompt (optional): ")
+        make seed := dind_ask_number("Seed: ")
+        make start_frame := dind_ask_number("Start frame: ")
+        make end_frame := dind_ask_number("Exclusive end frame: ")
+        make reference_id := dind_ask_text("Reference asset id (optional): ")
+        make consistency_id := dind_ask_text("Character/scene consistency id: ")
+        make profile := lower(dind_ask_text("Profile (draft/review/production/upscale_4k/upscale_8k): "))
+        make output_path := dind_ask_text("Request manifest JSON path: ")
+        vary references := []
+        when size(reference_id) > 0 { change references := [reference_id] }
+        make result := ai["dind_ai_request_new"](
+            state, request_id, shot_id, kind_value, model_id, prompt,
+            negative_prompt, seed, start_frame, end_frame, references,
+            consistency_id, profile
+        )
+        when result[0] == "OK" {
+            make saved := write_json(output_path, result[1])
+            emit "AI request manifest saved: " ++ saved
+            emit "STATUS: queued_for_adapter — not_generated"
+        } otherwise {
+            emit "AI request rejected: " ++ text(result[1])
+        }
+        yield state
+    }
+    when command == "ai-video-plan" {
+        make request_path := dind_ask_text("AI video request JSON path: ")
+        make provider_path := dind_ask_text("Provider descriptor JSON path: ")
+        make output_path := dind_ask_text("Job manifest JSON path: ")
+        make request := read_json(request_path)
+        make provider := read_json(provider_path)
+        make validation := ai_video["validate_request"](request, provider)
+        when validation != "" {
+            emit "AI VIDEO REQUEST REJECTED: " ++ validation
+            yield state
+        }
+        make result := ai_video["build_generation_job"](request, provider)
+        when result[0] == "OK" {
+            make saved := write_json(output_path, result[1])
+            emit "AI video job saved: " ++ saved
+            emit "STATUS: awaiting_provider_host — inference has not started"
+        } otherwise {
+            emit "AI video plan rejected: " ++ text(result)
+        }
+        yield state
+    }
+    when command == "anime-plan" {
+        make job_path := dind_ask_text("Anime generation job JSON path: ")
+        make output_path := dind_ask_text("Plan output JSON path: ")
+        make job := read_json(job_path)
+        when not anime_generation["dind_generation_job_valid"](job) {
+            emit "ANIME GENERATION REJECTED: invalid job, prompt, anchors, phases, controls or temporal window"
+            yield state
+        }
+        make compiled_prompt := anime_prompt["dind_prompt_compile"](job.prompt)
+        when compiled_prompt[0] != "OK" {
+            emit "ANIME PROMPT REJECTED: " ++ text(compiled_prompt)
+            yield state
+        }
+        make required := anime_generation["dind_generation_required_capabilities"](job)
+        make plan := anime_generation["dind_generation_plan"](job, [], false)
+        when plan[0] == "ERR" {
+            emit "ANIME GENERATION PREFLIGHT ERROR: " ++ text(plan)
+            yield state
+        }
+        emit "ANIME PROMPT COMPILED — " ++ text(compiled_prompt[1].sections) ++ " structured sections"
+        emit "POSITIVE PROMPT: " ++ compiled_prompt[1].positive
+        emit "NEGATIVE PROMPT: " ++ compiled_prompt[1].negative
+        emit "REQUIRED HOST CAPABILITIES: " ++ text(required)
+        emit "GENERATION STATUS: " ++ plan[0]
+        when plan[0] == "BLOCKED" {
+            emit "MISSING HOST CAPABILITIES: " ++ text(plan[1])
+            make saved := write_json(output_path, plan[2])
+            emit "Plan-only manifest saved: " ++ saved
+            emit "No model was loaded and no frame was generated."
+        }
+        yield state
+    }
+    when command == "studio" {
+        make model := shell["dind_studio_shell_model"]()
+        make readiness := quality["dind_readiness_summary"]()
+        emit "DIND STUDIO WORKSPACE"
+        emit "THEME: " ++ text(model.theme)
+        emit "PAGES: " ++ text(model.pages)
+        emit "REGIONS: " ++ text(model.regions)
+        emit "NATIVE UI: " ++ shell["dind_native_ui_status"]()
+        emit "RPR CONTRACT FEATURES: " ++ text(readiness.rpr_contract_features)
+        emit "HOST INTEGRATIONS MISSING: " ++ text(readiness.host_integrations_missing)
+        emit "PRODUCTION READY: " ++ text(readiness.production_ready)
+        yield state
+    }
+    when command == "scene" {
+        make id := dind_ask_text("Scene id: ")
+        make ordinal := dind_ask_number("Scene number: ")
+        make title := dind_ask_text("Scene title: ")
+        make description := dind_ask_text("Scene description: ")
+        yield dind_commit_result(state,
+            core["dind_scene_add"](state, id, ordinal, title, description),
+            project_path, "Scene added")
+    }
+    when command == "shot" {
+        make id := dind_ask_text("Shot id: ")
+        make scene_id := dind_ask_text("Parent scene id: ")
+        make ordinal := dind_ask_number("Shot number: ")
+        make title := dind_ask_text("Shot title: ")
+        make start_frame := dind_ask_number("Timeline start frame: ")
+        make duration := dind_ask_number("Duration in frames: ")
+        make notes := dind_ask_text("Shot notes: ")
+        yield dind_commit_result(state,
+            core["dind_shot_add"](state, id, scene_id, ordinal, title, start_frame, duration, notes),
+            project_path, "Shot added")
+    }
+    when command == "track" {
+        make id := dind_ask_text("Track id: ")
+        make track_kind := lower(dind_ask_text("Track kind (video/audio/animation/vfx/titles/reference): "))
+        make name := dind_ask_text("Track name: ")
+        make ordinal := dind_ask_number("Track order: ")
+        yield dind_commit_result(state,
+            core["dind_track_add"](state, id, track_kind, name, ordinal),
+            project_path, "Track added")
+    }
+    when command == "asset" {
+        make id := dind_ask_text("Asset id: ")
+        make asset_kind := lower(dind_ask_text("Asset kind (video/image/audio/image_sequence/model/texture/font/lut/project/other): "))
+        make name := dind_ask_text("Asset name: ")
+        make path := dind_ask_text("Asset path (relative project path recommended): ")
+        make format := dind_ask_text("Format or codec label: ")
+        make checksum := dind_ask_text("Checksum (leave blank when unknown): ")
+        yield dind_commit_result(state,
+            core["dind_asset_add"](state, id, asset_kind, name, path, format, checksum),
+            project_path, "Asset declared")
+    }
+    when command == "clip" {
+        make id := dind_ask_text("Clip id: ")
+        make track_id := dind_ask_text("Track id: ")
+        make shot_id := dind_ask_text("Shot id: ")
+        make asset_id := dind_ask_text("Asset id: ")
+        make start_frame := dind_ask_number("Timeline start frame: ")
+        make duration := dind_ask_number("Duration in frames: ")
+        make source_in := dind_ask_number("Source in frame: ")
+        make layer := dind_ask_number("Layer/order: ")
+        yield dind_commit_result(state,
+            core["dind_clip_add"](state, id, track_id, shot_id, asset_id, start_frame, duration, source_in, layer),
+            project_path, "Clip added")
+    }
+    when command == "task" {
+        make id := dind_ask_text("Task id: ")
+        make shot_id := dind_ask_text("Shot id: ")
+        make department := lower(dind_ask_text("Department id: "))
+        make title := dind_ask_text("Task title: ")
+        make assignee := dind_ask_text("Assignee (optional): ")
+        make priority := dind_ask_number("Priority 1..5: ")
+        yield dind_commit_result(state,
+            core["dind_task_add"](state, id, shot_id, department, title, assignee, priority),
+            project_path, "Task added")
+    }
+    when command == "task-status" {
+        make id := dind_ask_text("Task id: ")
+        make status := lower(dind_ask_text("New status (planned/in_progress/review/approved/blocked/done): "))
+        yield dind_commit_result(state,
+            core["dind_task_transition"](state, id, status),
+            project_path, "Task status changed")
+    }
+    when command == "review" {
+        make id := dind_ask_text("Review id: ")
+        make shot_id := dind_ask_text("Shot id: ")
+        make revision := dind_ask_number("Revision number: ")
+        make reviewer := dind_ask_text("Reviewer: ")
+        make notes := dind_ask_text("Review notes: ")
+        yield dind_commit_result(state,
+            core["dind_review_add"](state, id, shot_id, revision, reviewer, notes),
+            project_path, "Review created")
+    }
+    when command == "review-status" {
+        make id := dind_ask_text("Review id: ")
+        make resolution := lower(dind_ask_text("Resolution (approved/changes_requested): "))
+        make notes := dind_ask_text("Decision notes: ")
+        yield dind_commit_result(state,
+            core["dind_review_resolve"](state, id, resolution, notes),
+            project_path, "Review resolved")
+    }
+    when command == "render-plan" {
+        make id := dind_ask_text("Render job id: ")
+        make shot_id := dind_ask_text("Shot id: ")
+        make profile := lower(dind_ask_text("Profile (proxy_720p/broadcast_1080p/cinema_2k/cinema_4k/master_8k/hdr_master/social_9x16/animation_review): "))
+        make start_frame := dind_ask_number("Start frame: ")
+        make end_frame := dind_ask_number("Exclusive end frame: ")
+        make chunk_size := dind_ask_number("Frames per chunk: ")
+        make output_path := dind_ask_text("Output path: ")
+        make result := core["dind_job_add"](state, id, shot_id, profile, start_frame, end_frame, chunk_size, output_path)
+        when result[0] == "OK" {
+            make next_state := dind_commit_result(state, result, project_path, "Render plan created")
+            make job := core["dind_find_record"](next_state[10], id)
+            make chunks := core["dind_job_chunks"](job)
+            emit "Planned chunks: " ++ text(size(chunks))
+            each chunk in chunks {
+                emit "  #" ++ text(chunk[0]) ++ "  [" ++ text(chunk[1]) ++ ", " ++ text(chunk[2]) ++ ")"
+            }
+            emit "STATUS: blocked_backend — no frames were rendered."
+            yield next_state
+        } otherwise {
+            emit "Render plan rejected: " ++ text(result[1])
+            yield state
+        }
+    }
+    when command == "delivery" {
+        make profile := lower(dind_ask_text("Delivery profile: "))
+        make output_path := dind_ask_text("Manifest file path: ")
+        make result := core["dind_delivery_manifest"](state, profile)
+        when result[0] == "OK" {
+            make saved := write_json(output_path, result[1])
+            emit "Manifest saved to " ++ saved
+            emit "MANIFEST ONLY — no encoded picture or sound master was created."
+        } otherwise {
+            emit "Delivery rejected: " ++ text(result[1])
+        }
+        yield state
+    }
+    emit "Unknown command: " ++ command ++ ". Enter help."
+    yield state
+}
+
+export craft dind_create_project() {
+    emit "Create DIND project"
+    make project_id := dind_ask_text("Project id: ")
+    make title := dind_ask_text("Project title: ")
+    make fps_num := dind_ask_number("Frame-rate numerator (24, 25, 30, 48, 50, 60, 24000, 30000, 60000): ")
+    make fps_den := dind_ask_number("Frame-rate denominator (1 or 1001): ")
+    make width := dind_ask_number("Width in pixels: ")
+    make height := dind_ask_number("Height in pixels: ")
+    make color_pipeline := lower(dind_ask_text("Color pipeline declaration (rec709/display_p3/acescg/aces2065-1/hdr10/hlg): "))
+    make result := core["dind_state_new"](project_id, title, fps_num, fps_den, width, height, color_pipeline)
+    when result[0] != "OK" {
+        emit "Project creation rejected: " ++ text(result[1])
+        yield nothing
+    }
+    yield result[1]
+}
+
+export craft dind_run() {
+    when not dind_app_contract_valid() {
+        emit "DIND-E004: application command contract failed"
+        yield nothing
+    }
+    emit "DIND — Digital Image & Narrative Director"
+    emit "Reaper .rpr production workspace | local-first project data"
+    emit ""
+    make mode := lower(dind_ask_text("Open an existing project or create new? (open/new): "))
+    vary project_path := ""
+    vary state := nothing
+
+    when mode == "new" {
+        change state := dind_create_project()
+        when state == nothing { yield nothing }
+        change project_path := dind_ask_text("Save project to file (example: projects/feature-film.dind.json): ")
+        when size(project_path) == 0 {
+            emit "Project not saved: a project file path is required."
+            yield nothing
+        }
+        make saved := write_json(project_path, state)
+        emit "Created project at " ++ saved
+    } otherwise {
+        when mode == "open" {
+            change project_path := dind_ask_text("Project JSON path: ")
+            when size(project_path) == 0 {
+                emit "Open cancelled: a project file path is required."
+                yield nothing
+            }
+            change state := read_json(project_path)
+            when not core["dind_state_valid"](state) {
+                emit "DIND-E005: project file does not satisfy dind.project-state.v1"
+                yield nothing
+            }
+            emit "Opened " ++ state[2][2] ++ " — revision " ++ text(state[2][9])
+        } otherwise {
+            emit "Choose 'new' or 'open'."
+            yield nothing
+        }
+    }
+
+    dind_print_help()
+    vary running := true
+    loop while running {
+        make command := lower(dind_ask_text("DIND> "))
+        when command == "quit" {
+            change running := false
+        } otherwise {
+            change state := dind_command(state, project_path, command)
+        }
+    }
+    emit "DIND session closed. The latest saved project remains on disk."
+    yield state
+}

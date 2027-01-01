@@ -1,0 +1,210 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_language_service.py
+# Target language: Reaper (.rpr)
+
+# Tests for versioned REAPER language services and the LSP adapter.
+# py-import: import unittest
+# py-import: from reaper.language_service import LanguageService, LanguagePluginRegistry, _offset
+# py-import: from reaper.lsp import LspServer
+# class LanguageServiceTests(unittest.TestCase)
+craft LanguageServiceTests__setUp(self) {
+    # py-assign: self.service = LanguageService()
+    vary _tmp_assign := LanguageService()
+    make _ := self["addCleanup"](self["service"]["shutdown"])
+}
+
+craft LanguageServiceTests__test_tolerant_index_and_parser_diagnostics(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["service"]["open"](uri, "craft greet(name) {\n emit name\nmake total := (1+2")
+    make analysis := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"]("[symbol.name for symbol in analysis.symbols]", ["greet", "total"])
+    make _ := self["assertTrue"](any("(item.code == 'RPR-W0001' for item in analysis.diagnostics)"))
+    make _ := self["assertTrue"](any("(item.code == 'RPR-E0013' for item in analysis.diagnostics)"))
+}
+
+craft LanguageServiceTests__test_local_type_diagnostics_are_published_with_source_spans(self) {
+    make uri := "file:///typed.rpr"
+    make _ := self["service"]["open"](uri, "emit \"text\" * 2")
+    make analysis := self["service"]["analyze"](uri)
+    make diagnostic := next("(item for item in analysis.diagnostics if item.code == 'RPR-T0004')")
+    make _ := self["assertEqual"](diagnostic["severity"], "error")
+    make _ := self["assertEqual"](diagnostic["span"]["line"], 0)
+}
+
+craft LanguageServiceTests__test_cross_document_definition_and_references(self) {
+    make declaration_uri := "file:///project/model.rpr"
+    make usage_uri := "file:///project/main.rpr"
+    make _ := self["service"]["open"](declaration_uri, "make total := 7")
+    make _ := self["service"]["open"](usage_uri, "emit total")
+    make definitions := self["service"]["workspace_definitions"]("total")
+    make references := self["service"]["workspace_references"]("total")
+    make _ := self["assertEqual"]("[item.uri for item in definitions]", [declaration_uri])
+    make _ := self["assertEqual"]("{uri for uri, _ in references}", [declaration_uri, usage_uri])
+    make _ := self["assertEqual"](len(references), 2)
+}
+
+craft LanguageServiceTests__test_workspace_symbol_query_is_bounded_and_case_insensitive(self) {
+    make _ := self["service"]["open"]("file:///a.rpr", "craft Render() { emit 1 }")
+    make _ := self["service"]["open"]("file:///b.rpr", "craft render_more() { emit 2 }")
+    make _ := self["assertEqual"]("[item.name for item in self.service.workspace_symbols('RENDER')]", ["Render", "render_more"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["service"]["workspace_symbols"]("", 501)
+}
+
+craft LanguageServiceTests__test_navigation_references_and_rename_validation(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["service"]["open"](uri, "make total := 1\nemit total")
+    make _ := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"](len(self["service"]["references"](uri, "total")), 2)
+    make _ := self["assertEqual"](len(self["service"]["rename"](uri, "total", "sum_value")), 2)
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["service"]["rename"](uri, "total", "when")
+}
+
+craft LanguageServiceTests__test_incremental_change_rejects_stale_version(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["service"]["open"](uri, "emit 1", 1)
+    make updated := self["service"]["change"](uri, 2, [{"range": {"start": {"line": 0, "character": 5}, "end": {"line": 0, "character": 6}}, "text": "2"}])
+    make stale := self["service"]["change"](uri, 1, [{"text": "emit 99"}])
+    make _ := self["assertEqual"]([updated["version"], updated["text"]], [2, "emit 2"])
+    make _ := self["assertEqual"]([stale["version"], stale["text"]], [2, "emit 2"])
+}
+
+craft LanguageServiceTests__test_utf16_position_maps_to_python_index(self) {
+    make _ := self["assertEqual"](_offset("emit \"😀\"", {"line": 0, "character": 8}), 7)
+}
+
+craft LanguageServiceTests__test_most_function_alias_is_indexed_as_function(self) {
+    make uri := "file:///most.most"
+    make _ := self["service"]["open"](uri, "функция привет(имя) {\n вернуть имя\n}")
+    make analysis := self["service"]["analyze"](uri)
+    make _ := self["assertEqual"]("[(item.name, item.kind) for item in analysis.symbols]", [["привет", "function"]])
+}
+
+craft LanguageServiceTests__test_lazy_plugin_activation(self) {
+    make registry := LanguagePluginRegistry()
+    make created := []
+    make _ := registry["register"]("reaper", [".rpr"], "lambda: created.append(True) or object()")
+    make _ := self["assertIsNone"](registry["activate"]("notes.txt"))
+    make _ := self["assertEqual"](created, [])
+    make _ := self["assertIs"](registry["activate"]("a.rpr"), registry["activate"]("b.rpr"))
+    make _ := self["assertEqual"](created, [true])
+}
+
+# class LspAdapterTests(unittest.TestCase)
+craft LspAdapterTests__setUp(self) {
+    # py-assign: self.server = LspServer()
+    vary _tmp_assign := LspServer()
+    make _ := self["addCleanup"](self["server"]["service"]["shutdown"])
+}
+
+craft LspAdapterTests__test_ranges_use_utf16_columns(self) {
+    # py-import: from reaper.language_service import Span
+    make _ := self["assertEqual"](self["server"]["_range"]("emit \"😀\"", Span(0, 6, 7)), {"start": {"line": 0, "character": 6}, "end": {"line": 0, "character": 8}})
+}
+
+craft LspAdapterTests__test_initialize_advertises_incremental_sync(self) {
+    make result := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    make capabilities := result["result"]["capabilities"]
+    make _ := self["assertEqual"](capabilities["textDocumentSync"]["change"], 2)
+    make _ := self["assertTrue"](capabilities["definitionProvider"])
+}
+
+craft LspAdapterTests__test_open_publishes_diagnostics_and_symbols(self) {
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file:///x.rpr", "version": 1, "text": "make value := ("}}})
+    make notifications := self["server"]["drain_notifications"]()
+    make _ := self["assertEqual"](notifications[0]["method"], "textDocument/publishDiagnostics")
+    make _ := self["assertEqual"](notifications[0]["params"]["version"], 1)
+    make _ := self["assertTrue"](notifications[0]["params"]["diagnostics"])
+}
+
+craft LspAdapterTests__test_incremental_change_updates_version_and_completion(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": "make total := 1\nemit tot"}}})
+    make _ := self["server"]["drain_notifications"]()
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didChange", "params": {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"range": {"start": {"line": 1, "character": 5}, "end": {"line": 1, "character": 8}}, "text": "total"}]}})
+    make notification := self["server"]["drain_notifications"]()[0]
+    make _ := self["assertEqual"](notification["params"]["version"], 2)
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {"textDocument": {"uri": uri}, "position": {"line": 1, "character": 8}}})
+    make _ := self["assertIn"]("total", "[item['label'] for item in response['result']['items']]")
+}
+
+craft LspAdapterTests__test_stale_change_does_not_publish_new_version(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 3, "text": "emit 1"}}})
+    make _ := self["server"]["drain_notifications"]()
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didChange", "params": {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": "emit 2"}]}})
+    make _ := self["assertEqual"](self["server"]["drain_notifications"](), [])
+}
+
+craft LspAdapterTests__test_workspace_symbols_and_cross_document_definition(self) {
+    make declaration_uri := "file:///project/model.rpr"
+    make usage_uri := "file:///project/main.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": declaration_uri, "version": 1, "text": "make total := 7"}}})
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": usage_uri, "version": 1, "text": "emit total"}}})
+    make symbols := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 20, "method": "workspace/symbol", "params": {"query": "tot"}})
+    make _ := self["assertEqual"](symbols["result"][0]["location"]["uri"], declaration_uri)
+    make definition := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 21, "method": "textDocument/definition", "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7}}})
+    make _ := self["assertEqual"](definition["result"][0]["uri"], declaration_uri)
+    make references := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 22, "method": "textDocument/references", "params": {"textDocument": {"uri": usage_uri}, "position": {"line": 0, "character": 7}}})
+    make _ := self["assertEqual"]("{item['uri'] for item in references['result']}", [declaration_uri, usage_uri])
+}
+
+craft LspAdapterTests__test_close_clears_diagnostics(self) {
+    make uri := "file:///x.rpr"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": "emit 1"}}})
+    make _ := self["server"]["drain_notifications"]()
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didClose", "params": {"textDocument": {"uri": uri}}})
+    make _ := self["assertEqual"](self["server"]["drain_notifications"]()[0]["params"]["diagnostics"], [])
+}
+
+craft LspAdapterTests__test_semantic_tokens_advertise_legend_and_classify_source(self) {
+    make initialized := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 30, "method": "initialize"})
+    make provider := initialized["result"]["capabilities"]["semanticTokensProvider"]
+    make _ := self["assertTrue"](provider["full"])
+    make _ := self["assertIn"]("function", provider["legend"]["tokenTypes"])
+    make _ := self["assertIn"]("keyword", provider["legend"]["tokenTypes"])
+    make uri := "file:///semantic.rpr"
+    make source := "craft hello(name) {\n make title := \"😀\"\n emit title\n}"
+    make _ := self["server"]["dispatch"]({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": uri, "version": 1, "text": source}}})
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 31, "method": "textDocument/semanticTokens/full", "params": {"textDocument": {"uri": uri}}})
+    make data := response["result"]["data"]
+    make _ := self["assertEqual"]((len(data) % 5), 0)
+    make token_types := provider["legend"]["tokenTypes"]
+    make seen := set()
+    make string_lengths := []
+    make declaration_modifiers := []
+    vary line := 0
+    vary start := 0
+    each index in range(0, len(data), 5) {
+        # py-assign: delta_line, delta_start, length, token_type, modifiers = data[index:index + 5]
+        vary _tmp_assign := data[slice_range(index, (index + 5))]
+        make delta_line := _tmp_assign[0]
+        make delta_start := _tmp_assign[1]
+        make length := _tmp_assign[2]
+        make token_type := _tmp_assign[3]
+        make modifiers := _tmp_assign[4]
+        change line := (line + delta_line)
+        change start := pick((delta_line == 0), (start + delta_start), delta_start)
+        make kind := token_types[token_type]
+        make _ := seen["add"](kind)
+        if (kind == "string") {
+            make _ := string_lengths["append"](length)
+        }
+        if bin_op("BitAnd", modifiers, 1) {
+            make _ := declaration_modifiers["append"](kind)
+        }
+    }
+    make _ := self["assertTrue"]((["keyword", "function", "variable", "string"] <= seen))
+    make _ := self["assertEqual"](string_lengths, [4])
+    make _ := self["assertIn"]("function", declaration_modifiers)
+    make _ := self["assertIn"]("variable", declaration_modifiers)
+}
+
+craft LspAdapterTests__test_semantic_tokens_reject_closed_documents(self) {
+    make response := self["server"]["dispatch"]({"jsonrpc": "2.0", "id": 32, "method": "textDocument/semanticTokens/full", "params": {"textDocument": {"uri": "file:///not-open.rpr"}}})
+    make _ := self["assertEqual"](response["error"]["code"], (-32602))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

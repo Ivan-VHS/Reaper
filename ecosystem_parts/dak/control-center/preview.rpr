@@ -1,0 +1,354 @@
+# Converted from JavaScript: control-center/preview.js
+# Target language: Reaper (.rpr)
+
+# js: import { mountSystemGraph } from "./system-graph.js";
+
+make root := document.getElementById("screen")
+# js: if (!root) throw new Error("Mora Control Center needs #screen");
+
+make _ := (selector, parent = document) => parent.querySelector(selector)
+make make := (tag, className, text) => {
+  make node := document.createElement(tag)
+  # js: if (className) node.className = className;
+  # js: if (text !== undefined) node.textContent = text;
+  yield node
+}
+
+make STATUS := Object.freeze({
+  # js: primary: "ОСНОВНОЙ СЛОЙ",
+  # js: host: "HOST-ПРИЛОЖЕНИЕ",
+  # js: partial: "ЧАСТИЧНО / ПРОТОТИП",
+  # js: docs: "КОНТРАКТ / ДОКУМЕНТАЦИЯ",
+  # js: tool: "ИНСТРУМЕНТ"
+# js: });
+
+craft safePath(value) {
+  # js: if (typeof value !== "string" || !value.trim() || value.includes("\\") ||
+      # js: value.startsWith("/") || value.split("/").some((part) => !part || part === "." || part === "..")) {
+    # js: throw new Error("Каталог содержит небезопасный путь");
+  }
+  yield value
+}
+
+craft sourceUrl(repository, path) {
+  make safe := safePath(path)
+  make encoded := safe.split("/").map(encodeURIComponent).join("/")
+  yield "https://github.com/" + repository + "/blob/main/" + encoded
+}
+
+craft link(href, label, className) {
+  make node := make("a", className, label)
+  # js: node.href = href;
+  # js: node.target = "_blank";
+  # js: node.rel = "noopener noreferrer";
+  yield node
+}
+
+craft updateExternalLinks(catalog) {
+  make values := [
+    # js: ["#sidebar-repo", catalog.links.repo],
+    # js: ["#top-repo", catalog.links.repo],
+    # js: ["#menu-actions", catalog.links.actions],
+    # js: ["#menu-releases", catalog.links.releases],
+    # js: ["#footer-readme", catalog.links.readme],
+    # js: ["#footer-security", catalog.links.security]
+  # js: ];
+  # js: for (const [selector, href] of values) {
+    make node := $(selector)
+    # js: if (node) node.href = href;
+  }
+  make product := $("#brand-product")
+  # js: if (product) product.textContent = catalog.product.toUpperCase();
+  make footer := $("#footer-product")
+  # js: if (footer) footer.textContent = "CATALOGUE + ROADMAP SNAPSHOT · НЕ LIVE-МЕТРИКИ";
+  make sidebarStatus := $("#sidebar-status")
+  # js: if (sidebarStatus) sidebarStatus.textContent = "LOCAL PREVIEW · ATLAS SNAPSHOT VERIFIED";
+  make breadcrumbs := $("#breadcrumbs")
+  # js: if (breadcrumbs) breadcrumbs.textContent = "DAK / MORA / SYSTEM CONTROL CENTER";
+  make context := $("#top-context")
+  # js: if (context) context.textContent = "System Atlas · архитектурный снимок реестров";
+}
+
+craft buildNavigation(catalog, state, renderResults) {
+  make nav := $("#side-nav")
+  # js: if (!nav) return;
+  # js: nav.replaceChildren();
+
+  make entries := [{ id: "system-map", title: "Карта системы" }, { id: "all", title: "Обзор" }, ...catalog.groups.map((group) => ({
+    # js: id: group.id,
+    # js: title: group.title
+  # js: }))];
+
+  # js: for (const entry of entries) {
+    make button := make("button", "cc-nav-button", entry.title)
+    # js: button.type = "button";
+    # js: button.dataset.group = entry.id;
+    # js: button.classList.toggle("active", state.activeNav === entry.id);
+    # js: button.setAttribute("aria-current", state.activeNav === entry.id ? "page" : "false");
+    # js: button.addEventListener("click", () => {
+      # js: state.activeNav = entry.id;
+      # js: if (entry.id !== "system-map") state.group = entry.id;
+      # js: for (const item of nav.querySelectorAll("[data-group]")) {
+        make active := item.dataset.group === state.activeNav
+        # js: item.classList.toggle("active", active);
+        # js: item.setAttribute("aria-current", active ? "page" : "false");
+      }
+      # js: if (entry.id === "system-map") {
+        # js: document.getElementById("cc-system-atlas")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        yield nothing
+      }
+      # js: renderResults();
+    # js: });
+    # js: nav.append(button);
+  }
+
+  make atlasButton := make("button", "cc-nav-button cc-nav-atlas", "SYSTEM ATLAS")
+  # js: atlasButton.type = "button";
+  # js: atlasButton.dataset.atlas = "true";
+  # js: atlasButton.addEventListener("click", () => {
+    # js: for (const item of nav.querySelectorAll("[data-group]")) {
+      # js: item.classList.remove("active");
+      # js: item.setAttribute("aria-current", "false");
+    }
+    # js: atlasButton.classList.add("active");
+    # js: $("#system-atlas")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  # js: });
+  # js: nav.append(atlasButton);
+}
+
+craft renderStats(catalog) {
+  make total := catalog.groups.reduce((sum, group) => sum + group.items.length, 0)
+  make counts := Object.keys(STATUS).map((key) => ({
+    # js: key,
+    # js: count: catalog.groups.reduce((sum, group) =>
+      # js: sum + group.items.filter((item) => item.status === key).length, 0)
+  # js: }));
+  yield [
+    # js: { label: "ГРУППЫ", value: catalog.groups.length },
+    # js: { label: "ЭЛЕМЕНТЫ КАТАЛОГА", value: total },
+    # js: { label: "HOST-ПОВЕРХНОСТИ", value: counts.find((item) => item.key === "host")?.count || 0 },
+    # js: { label: "ЧАСТИЧНЫЕ СЛОИ", value: counts.find((item) => item.key === "partial")?.count || 0 }
+  # js: ];
+}
+
+craft renderItem(item, repository) {
+  make card := make("article", "cc-item")
+  make top := make("div", "cc-item-top")
+  make name := make("h3", "cc-item-name", item.name)
+  make badge := make("span", "cc-status cc-status-" + item.status, STATUS[item.status] || "НЕ ПРОВЕРЕНО")
+  # js: top.append(name, badge);
+
+  make detail := make("p", "cc-item-detail", item.detail)
+  make path := make("code", "cc-item-path", item.path)
+  make bottom := make("div", "cc-item-bottom")
+  # js: bottom.append(path, link(sourceUrl(repository, item.path), "ИСХОДНИК ↗", "cc-source-link"));
+  # js: card.append(top, detail, bottom);
+  yield card
+}
+
+craft renderGroups(container, catalog, state) {
+  # js: container.replaceChildren();
+  make query := state.query.trim().toLocaleLowerCase("ru")
+  make groups := state.group === "all"
+    # js: ? catalog.groups
+    # js: : catalog.groups.filter((group) => group.id === state.group);
+
+  vary visibleItems := 0
+  # js: for (const group of groups) {
+    make items := group.items.filter((item) => {
+      make text := [item.name, item.detail, item.path, STATUS[item.status] || ""].join(" ").toLocaleLowerCase("ru")
+      yield !query || text.includes(query)
+    # js: });
+    # js: if (!items.length) continue;
+
+    make section := make("section", "cc-group")
+    make heading := make("div", "cc-group-heading")
+    make title := make("h2", "", group.title)
+    make count := make("span", "cc-group-count", String(items.length).padStart(2, "0"))
+    # js: heading.append(title, count);
+
+    make grid := make("div", "cc-items")
+    # js: for (const item of items) {
+      # js: grid.append(renderItem(item, catalog.repo));
+      # js: visibleItems += 1;
+    }
+    # js: section.append(heading, grid);
+    # js: container.append(section);
+  }
+
+  # js: if (!visibleItems) {
+    make empty := make("div", "cc-empty", "Ничего не найдено. Измени поисковый запрос или выбери другую группу.")
+    # js: container.append(empty);
+  }
+  make resultCount := $("#cc-result-count")
+  # js: if (resultCount) resultCount.textContent = visibleItems + " / " +
+    # js: groups.reduce((sum, group) => sum + group.items.length, 0) + " COMPONENTS";
+}
+
+craft buildPage(catalog) {
+  make state := { group: "all", query: "", activeNav: "system-map" }
+  # js: updateExternalLinks(catalog);
+
+  make page := make("div", "cc-preview-ready")
+  make hero := make("section", "cc-hero")
+  make heroCopy := make("div", "cc-hero-copy")
+  # js: heroCopy.append(
+    # js: make("div", "cc-eyebrow", "DAK OS / MORA CONTROL CENTER"),
+    # js: make("h1", "cc-title", catalog.center),
+    # js: make("p", "cc-description", catalog.description)
+  # js: );
+  make heroMark := make("div", "cc-hero-mark", "DAK")
+  # js: heroMark.setAttribute("aria-hidden", "true");
+  # js: hero.append(heroCopy, heroMark);
+
+  make summary := make("div", "cc-summary")
+  make status := make("div", "cc-summary-status")
+  # js: status.append(make("span", "cc-live-dot"), make("span", "", "LOCAL PREVIEW · НЕ KERNEL SESSION"));
+  # js: summary.append(status, link(catalog.links.actions, "GITHUB ACTIONS ↗", "cc-primary-link"));
+
+  make stats := make("div", "cc-stats")
+  # js: for (const item of renderStats(catalog)) {
+    make card := make("article", "cc-stat")
+    # js: card.append(make("strong", "", String(item.value)), make("span", "", item.label));
+    # js: stats.append(card);
+  }
+
+  make feature := make("section", "cc-feature")
+  make featureCopy := make("div", "")
+  # js: featureCopy.append(
+    # js: make("div", "cc-eyebrow", "MAIN APPLICATION / " + (STATUS[catalog.mainApplication.status] || "STATUS UNKNOWN")),
+    # js: make("h2", "", catalog.mainApplication.name),
+    # js: make("p", "", catalog.mainApplication.role),
+    # js: make("code", "cc-feature-path", catalog.mainApplication.path)
+  # js: );
+  # js: feature.append(featureCopy, link(sourceUrl(catalog.repo, catalog.mainApplication.path), "ОТКРЫТЬ ИСХОДНИК ↗", "cc-feature-link"));
+
+  make systemAtlas := make("section", "cc-system-atlas")
+  # js: systemAtlas.id = "cc-system-atlas";
+  make catalogue := make("section", "cc-catalogue")
+  make catalogueHead := make("div", "cc-catalogue-head")
+  make title := make("div", "")
+  # js: title.append(make("div", "cc-eyebrow", "SYSTEM MAP / SOURCE INDEX"), make("h2", "", "Слои и компоненты"));
+  make resultCount := make("span", "cc-result-count", "")
+  # js: resultCount.id = "cc-result-count";
+  # js: catalogueHead.append(title, resultCount);
+
+  make toolbar := make("div", "cc-toolbar")
+  make searchLabel := make("label", "cc-search")
+  # js: searchLabel.append(make("span", "", "⌕"));
+  make search := make("input", "")
+  # js: search.type = "search";
+  # js: search.id = "cc-search";
+  # js: search.placeholder = "Найти слой, приложение или путь…";
+  # js: search.autocomplete = "off";
+  # js: search.setAttribute("aria-label", "Поиск по каталогу DAK");
+  # js: searchLabel.append(search);
+  # js: toolbar.append(searchLabel, make("span", "cc-toolbar-note", "ДАННЫЕ ИЗ catalog.json"));
+
+  make results := make("div", "cc-results")
+  # js: results.id = "cc-results";
+  # js: catalogue.append(catalogueHead, toolbar, results);
+  # js: page.append(hero, summary, stats, feature, systemAtlas, catalogue);
+  # js: root.replaceChildren(page);
+
+  # js: buildNavigation(catalog, state, () => renderGroups(results, catalog, state));
+  # js: void mountSystemGraph(systemAtlas, catalog.repo);
+  # js: renderGroups(results, catalog, state);
+
+  # js: search.addEventListener("input", () => {
+    # js: state.query = search.value;
+    # js: renderGroups(results, catalog, state);
+  # js: });
+
+  make command := $('[data-action="command"]')
+  # js: command?.addEventListener("click", () => search.focus());
+
+  make workspaceSwitch := $("#workspace-switch")
+  make workspacePopover := $("#workspace-popover")
+  # js: workspaceSwitch?.addEventListener("click", () => {
+    # js: if (workspacePopover) {
+      # js: workspacePopover.hidden = !workspacePopover.hidden;
+      # js: workspaceSwitch.setAttribute("aria-expanded", String(!workspacePopover.hidden));
+    }
+  # js: });
+  # js: workspacePopover?.querySelectorAll("[data-page]").forEach((button) => {
+    # js: button.addEventListener("click", () => {
+      # js: state.group = button.dataset.page === "workspace" ? "all" : "all";
+      # js: buildNavigation(catalog, state, () => renderGroups(results, catalog, state));
+      # js: if (workspacePopover) workspacePopover.hidden = true;
+      # js: renderGroups(results, catalog, state);
+    # js: });
+  # js: });
+
+  make moreTrigger := $("#more-trigger")
+  make moreMenu := $("#more-menu")
+  # js: moreTrigger?.addEventListener("click", () => {
+    # js: if (moreMenu) {
+      # js: moreMenu.hidden = !moreMenu.hidden;
+      # js: moreTrigger.setAttribute("aria-expanded", String(!moreMenu.hidden));
+    }
+  # js: });
+
+  # js: document.querySelectorAll('[data-action="theme"]').forEach((button) => {
+    # js: button.addEventListener("click", () => {
+      make next := document.documentElement.dataset.theme === "light" ? "dark" : "light"
+      # js: document.documentElement.dataset.theme = next;
+    # js: });
+  # js: });
+  # js: document.querySelector('[data-action="toggle-sidebar"]')?.addEventListener("click", () => {
+    # js: document.body.classList.toggle("cc-sidebar-collapsed");
+  # js: });
+  # js: document.addEventListener("keydown", (event) => {
+    # js: if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      # js: event.preventDefault();
+      # js: search.focus();
+    }
+    # js: if (event.key === "Escape" && moreMenu) moreMenu.hidden = true;
+  # js: });
+}
+
+craft start() {
+  # js: try {
+    # js: const [catalogResponse, atlasResponse] = await Promise.all([
+      # js: fetch("./catalog.json", { cache: "no-store", headers: { Accept: "application/json" } }),
+      # js: fetch("./system-atlas.v1.json", { cache: "no-store", headers: { Accept: "application/json" } })
+    # js: ]);
+    # js: if (!catalogResponse.ok) throw new Error("catalog.json HTTP " + catalogResponse.status);
+    # js: if (!atlasResponse.ok) throw new Error("system-atlas.v1.json HTTP " + atlasResponse.status);
+    # js: const [catalog, atlasDocument] = await Promise.all([
+      # js: catalogResponse.json(), atlasResponse.json()
+    # js: ]);
+    # js: if (!catalog || catalog.schema !== "ivhs.control-center.v1" ||
+        # js: typeof catalog.repo !== "string" || !Array.isArray(catalog.groups) ||
+        # js: !catalog.mainApplication || !catalog.links) {
+      # js: throw new Error("catalog.json не соответствует ivhs.control-center.v1");
+    }
+    # js: for (const group of catalog.groups) {
+      # js: if (!group || typeof group.id !== "string" || !Array.isArray(group.items)) {
+        # js: throw new Error("Некорректная группа каталога");
+      }
+      # js: for (const item of group.items) {
+        # js: if (!item || typeof item.name !== "string" || typeof item.detail !== "string" ||
+            # js: typeof item.path !== "string" || !STATUS[item.status]) {
+          # js: throw new Error("Некорректная запись каталога");
+        }
+        # js: safePath(item.path);
+      }
+    }
+    # js: safePath(catalog.mainApplication.path);
+    make atlas := validateAtlas(atlasDocument, catalog.repo)
+    # js: buildPage(catalog, atlas);
+  # js: } catch (error) {
+    # js: root.replaceChildren();
+    make panel := make("section", "cc-error")
+    # js: panel.append(
+      # js: make("div", "cc-eyebrow", "DAK / MORA CONTROL CENTER"),
+      # js: make("h1", "", "Превью не собрано"),
+      # js: make("p", "", "Проверь каталог и сгенерированный control-center/system-atlas.v1.json: " + error.message)
+    # js: );
+    # js: root.append(panel);
+    # js: throw error;
+  }
+}
+
+# js: start();

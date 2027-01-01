@@ -1,0 +1,60 @@
+# Converted from Python: tests/test_game_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOGUE_PATH := ((ROOT / "catalogs") / "games.v1.json")
+make SCHEMA_PATH := ((ROOT / "schemas") / "dak.game-catalog.v1.schema.json")
+# class GameCatalogueTests(unittest.TestCase)
+# @classmethod
+craft GameCatalogueTests__setUpClass(cls) {
+    # py-assign: cls.catalogue = json.loads(CATALOGUE_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](CATALOGUE_PATH["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](cls["schema"])
+    # py-assign: cls.validator = Draft202012Validator(cls.schema, format_checker=FormatChecker())
+    change _tmp_assign := Draft202012Validator(cls["schema"], FormatChecker())
+}
+
+craft GameCatalogueTests__test_catalogue_matches_its_versioned_schema(self) {
+    make _ := self["validator"]["validate"](self["catalogue"])
+}
+
+craft GameCatalogueTests__test_catalogue_contains_potreby_and_two_fused_games(self) {
+    make games := self["catalogue"]["games"]
+    make ids := "[game['id'] for game in games]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertEqual"](set(ids), ["potreby", "aether-relay", "rift-warden"])
+}
+
+craft GameCatalogueTests__test_fused_titles_are_review_only_until_runtime_qualification(self) {
+    each game_id in ["aether-relay", "rift-warden"] {
+        make game := next("(item for item in self.catalogue['games'] if item['id'] == game_id)")
+        make _ := self["assertEqual"](game["status"], "in_review")
+        make _ := self["assertEqual"](game["collection"], "DAK Native Fusion")
+        make _ := self["assertFalse"](game["launchable"])
+    }
+}
+
+craft GameCatalogueTests__test_legacy_and_external_game_ids_are_not_built_in_entries(self) {
+    make ids := "{game['id'] for game in self.catalogue['games']}"
+    make _ := self["assertTrue"](ids["isdisjoint"](["pendulum-latch-dx", "phase-shift-dx", "pulse-vault-dx", "orbital-breach", "ponble"]))
+}
+
+craft GameCatalogueTests__test_potreby_metadata_matches_merged_v0_6_release_scope(self) {
+    make game := next("(item for item in self.catalogue['games'] if item['id'] == 'potreby')")
+    make _ := self["assertIn"]("15 бойцов", game["summary"])
+    make _ := self["assertIn"]("9 арен", game["summary"])
+    make _ := self["assertIn"]("8 яче", game["summary"])
+    make _ := self["assertIn"]("/projects/potreby", game["source_url"])
+    make _ := self["assertFalse"](game["launchable"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,52 @@
+# Converted from Python: source-portfolio/Noi/tests/test_ecosystem_integrations.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.ecosystem import integration_report, integration_statuses
+# py-import: from noi.release_gate import build_release_receipt
+# py-import: from noi.rpr_contract import validate_rpr_sources
+craft test_every_project_repository_has_an_explicit_runtime_adapter() {
+    make expected := ["Noi", "Pytyliki", "Reaper", "OPlague", "VentuSample", "DAK", "Kaskad", "DIND", "SAM"]
+    make report := integration_report()
+    make found := "{row['repository'] for row in report['integrations']}"
+    # py-stmt: assert found == expected
+    # py-stmt: assert report['connected_repositories'] == len(expected)
+    # py-stmt: assert len(integration_statuses()) == len(expected)
+}
+
+craft test_normative_reaper_modules_are_present_and_well_formed() {
+    # py-assign: ok, failures = validate_rpr_sources()
+    vary _tmp_assign := validate_rpr_sources()
+    make ok := _tmp_assign[0]
+    make failures := _tmp_assign[1]
+    # py-stmt: assert ok, failures
+}
+
+craft test_release_gate_accepts_local_assets_and_warns_about_optional_ai_runtime() {
+    make receipt := build_release_receipt()
+    # py-stmt: assert receipt['status'] in {'PASS', 'PASS WITH WARNINGS'}
+    # py-stmt: assert receipt['failures'] == []
+    # py-stmt: assert receipt['checks']['lut_categories'] == 15
+    # py-stmt: assert receipt['checks']['lut_files'] == 150
+    # py-stmt: assert receipt['checks']['valid_mod_packages'] == 33
+    # py-stmt: assert receipt['checks']['ecosystem_repositories'] == 9
+    # py-stmt: assert receipt['checks']['studio_functions'] == 4
+    # py-stmt: assert receipt['checks']['feature_tags'] >= 200
+    # py-stmt: assert receipt['checks']['native_cpp20_core_available'] is True
+}
+
+craft test_packaged_reaper_modules_match_normative_sources() {
+    # py-import: from pathlib import Path
+    # py-import: from noi.rpr_contract import PROJECT_ROOT
+    make source_root := (Path(__file__)["resolve"]()["parents"][1] / "reaper")
+    make packaged_root := ((((Path(__file__)["resolve"]()["parents"][1] / "src") / "noi") / "assets") / "reaper")
+    # py-stmt: assert PROJECT_ROOT == Path(__file__).resolve().parents[1]
+    each source in source_root["glob"]("*.rpr") {
+        # py-stmt: assert (packaged_root / source.name).read_bytes() == source.read_bytes()
+    }
+}
+
+craft test_release_notices_are_available_inside_package_assets() {
+    # py-import: from noi.release_gate import ASSET_ROOT
+    # py-stmt: assert (ASSET_ROOT / 'LICENSE').is_file()
+    # py-stmt: assert (ASSET_ROOT / 'THIRD_PARTY_NOTICES.md').is_file()
+}

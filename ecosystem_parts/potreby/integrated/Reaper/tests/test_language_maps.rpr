@@ -1,0 +1,128 @@
+# Converted from Python: integrated/Reaper/tests/test_language_maps.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.errors import ParseError, ReaperRuntimeError
+# py-import: from reaper.parser import parse
+# class MapLanguageTests(unittest.TestCase)
+craft MapLanguageTests__capture(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft MapLanguageTests__test_map_literals_members_and_computed_keys(self) {
+    make source := "\n        make field := \"score\"\n        make profile := { name: \"Ada\", [field]: 9, \"active\": true }\n        emit profile.name\n        emit profile[field]\n        emit profile.active\n        emit profile\n        "
+    make expected := ["Ada", "9", "true", "{name: Ada, score: 9, active: true}"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_nested_maps_and_map_indexing(self) {
+    make source := "\n        make config := { app: { name: \"Reaper\" }, version: 2 }\n        emit config.app.name\n        emit config[\"version\"]\n        "
+    make expected := ["Reaper", "2"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_optional_member_and_lazy_null_coalescing(self) {
+    make source := "\n        make user := { name: \"Ada\" }\n        make absent := nothing\n        emit absent?.nickname ?? \"anonymous\"\n        emit nothing ?? \"fallback\"\n        emit user.name ?? (1 / 0)\n        emit \"present\" ?? (1 / 0)\n        "
+    make expected := ["anonymous", "fallback", "Ada", "present"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_optional_access_only_suppresses_nothing_receiver(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'map has no key')
+    make _ := self["capture"]("make data := {name: \"Ada\"}\nemit data?.missing")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'member access requires a map')
+    make _ := self["capture"]("emit \"text\"?.length")
+}
+
+craft MapLanguageTests__test_map_access_errors_are_located(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, '<memory>:2:')
+    make _ := self["capture"]("make user := {name: \"Ada\"}\nemit user.age")
+}
+
+craft MapLanguageTests__test_map_building_obeys_collection_quota(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := self["capture"]("emit {a: 1, b: 2}", 1)
+}
+
+craft MapLanguageTests__test_map_builtins(self) {
+    make source := "\n        make data := {a: 1, b: 2}\n        emit keys(data)\n        emit values(data)\n        emit entries(data)\n        emit get(data, \"b\")\n        emit get(data, \"missing\", 7)\n        emit has_key(data, \"a\")\n        emit has_key(data, \"missing\")\n        emit put(data, \"c\", 3)\n        emit merge(data, {b: 8, c: 3})\n        emit pick(data, [\"b\", \"missing\"])\n        emit omit(data, \"a\")\n        emit from_entries([[\"x\", 4], [\"y\", 5]])\n        "
+    make expected := ["[a, b]", "[1, 2]", "[[a, 1], [b, 2]]", "2", "7", "true", "false", "{a: 1, b: 2, c: 3}", "{a: 1, b: 8, c: 3}", "{b: 2}", "{b: 2}", "{x: 4, y: 5}"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_map_higher_order_builtins(self) {
+    make source := "\n        craft double(key, value) { yield value * 2 }\n        craft keep_even(key, value) { yield value % 2 == 0 }\n        make data := {a: 1, b: 2, c: 3}\n        emit map_values(data, double)\n        emit filter_entries(data, keep_even)\n        "
+    make expected := ["{a: 2, b: 4, c: 6}", "{b: 2}"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_sequence_toolbox(self) {
+    make source := "\n        craft parity(value) { yield value % 2 }\n        craft add(left, right) { yield left + right }\n        craft below_four(value) { yield value < 4 }\n        craft join_numbers(left, right) { yield left * 10 + right }\n        emit zip([1, 2], [\"a\", \"b\", \"c\"])\n        emit enumerate([\"x\", \"y\"], 4)\n        emit any([false, 0, true])\n        emit all([true, 1, \"yes\"])\n        emit compact([1, nothing, 2, nothing])\n        emit group_by([1, 2, 3, 4], parity)\n        emit count_by([1, 2, 3, 4], parity)\n        emit scan([1, 2, 3], 0, add)\n        emit take_while([1, 2, 3, 4, 1], below_four)\n        emit drop_while([1, 2, 3, 4, 1], below_four)\n        emit zip_with([1, 2], [3, 4], join_numbers)\n        "
+    make expected := ["[[1, a], [2, b]]", "[[4, x], [5, y]]", "true", "true", "[1, 2]", "{1: [1, 3], 0: [2, 4]}", "{1: 2, 0: 2}", "[1, 3, 6]", "[1, 2, 3]", "[4, 1]", "[13, 24]"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_invalid_map_and_callback_inputs_are_rejected(self) {
+    make cases := [["emit keys([1, 2])", "expected a map"], ["emit from_entries([[1]])", "key, value"], ["emit put({a: 1}, [], 2)", "hashable"], ["emit map_values({a: 1}, 7)", "Reaper function"]]
+    each _item in cases {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, message)
+        make _ := self["capture"](source)
+    }
+}
+
+craft MapLanguageTests__test_existing_unary_power_precedence_is_preserved(self) {
+    make source := "emit -2 ** 2"
+    make _ := self["assertEqual"](self["capture"](source), ["4"])
+    make _ := self["assertEqual"](self["capture"](source, "vm"), ["4"])
+}
+
+craft MapLanguageTests__test_map_flow_is_vm_compatible(self) {
+    make source := "emit {name: \"Reaper\"} :: get(\"name\")"
+    make expected := ["Reaper"]
+    make _ := self["assertEqual"](self["capture"](source), expected)
+    make _ := self["assertEqual"](self["capture"](source, "vm"), expected)
+}
+
+craft MapLanguageTests__test_each_loop_parses_and_executes_with_explicit_loop_state(self) {
+    make source := "\n        vary total := 0\n        each item in [1, 2, 3] {\n            change total := total + item\n        }\n        emit total\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["6"])
+    make _ := self["assertEqual"](self["capture"](source, "vm"), ["6"])
+}
+
+craft MapLanguageTests__test_map_and_block_source_spans_cover_their_delimiters(self) {
+    make source := "craft sample() { emit { name: \"Ada\" } }"
+    make program := parse(source)
+    make function := program["children"][0]
+    make block := function["children"][0]
+    make map_node := block["children"][0]["children"][0]
+    make _ := self["assertEqual"](source[slice_range(block["span"]["start"], block["span"]["end"])], "{ emit { name: \"Ada\" } }")
+    make _ := self["assertEqual"](source[slice_range(map_node["span"]["start"], map_node["span"]["end"])], "{ name: \"Ada\" }")
+}
+
+craft MapLanguageTests__test_expression_nesting_limit_is_defined_and_enforced(self) {
+    make source := ((("emit " + ("(" * 260)) + "1") + (")" * 260))
+    # py-with: self.assertRaisesRegex(ParseError, 'expression nesting limit')
+    make _ := parse(source)
+}
+
+craft MapLanguageTests__test_block_nesting_limit_is_defined_and_enforced(self) {
+    make nested_count := 132
+    make source := (((("craft nested() { " + ("when true { " * nested_count)) + "emit 1") + (" }" * nested_count)) + " }")
+    # py-with: self.assertRaisesRegex(ParseError, 'block nesting limit')
+    make _ := parse(source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

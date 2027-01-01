@@ -1,0 +1,12 @@
+import "workbench_view.rpr" as view
+import "workbench_shell.rpr" as policy
+
+assert(view["view_model_valid"](), "OPlague view tree must validate")
+assert(view["navigation_valid"](), "all OPlague pages must retain their capability mapping")
+assert(size(view["navigation_catalog"]()) == 10, "all ten inspection pages are present")
+assert(view["action_decision"]("drivers", "inspect-inf", true, "user_session") == "dispatch-static-inspector", "static driver inspection is available")
+assert(view["action_decision"]("drivers", "inspect-inf", true, "kernel") == "deny-scope", "inspection view cannot request kernel scope")
+assert(view["forbidden_operation"]("driver.install") == "deny-non-inspection-operation", "driver installation stays impossible")
+assert(view["forbidden_operation"]("archive.extract") == "deny-non-inspection-operation", "view never extracts packages")
+assert(policy["dll_inspection_decision"](true, 1024, 8) == "deny-native-load", "the view cannot load native DLLs")
+emit "OPLAGUE_WORKBENCH_VIEW:PASS"

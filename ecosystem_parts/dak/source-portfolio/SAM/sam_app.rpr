@@ -1,0 +1,99 @@
+# Converted from Python: source-portfolio/SAM/sam_app.py
+# Target language: Reaper (.rpr)
+
+# Launch the SAM Ecosystem App's local Control Center.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ipaddress
+# py-import: import socket
+# py-import: import webbrowser
+# py-import: from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import urlsplit
+make ROOT := Path(__file__)["resolve"]()["parent"]
+craft validate_loopback_host(value) {
+    if (value["lower"]() == "localhost") {
+        yield value
+    }
+    # py-try
+    make address := ipaddress["ip_address"](value)
+    # py-except ValueError
+    # py-stmt: raise ValueError('SAM binds to loopback only; use 127.0.0.1, ::1 or localhost') from exc
+    if (not address["is_loopback"]) {
+        # py-stmt: raise ValueError('SAM binds to loopback only; remote network interfaces are not allowed')
+    }
+    yield value
+}
+
+# class SamRequestHandler(SimpleHTTPRequestHandler)
+craft SamRequestHandler____init__(self) {
+    make _ := super()["__init__"](str(ROOT))
+}
+
+craft SamRequestHandler__translate_path(self, path) {
+    make candidate := Path(super()["translate_path"](path))["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](ROOT["resolve"]())
+    # py-except ValueError
+    yield str((ROOT / "__sam_not_found__"))
+    yield str(candidate)
+}
+
+craft SamRequestHandler__do_GET(self) {
+    if (urlsplit(self["path"])["path"] == "/") {
+        # py-assign: self.path = '/control-center/'
+        vary _tmp_assign := "/control-center/"
+    }
+    make _ := super()["do_GET"]()
+}
+
+# class LocalOnlyHTTPServer(ThreadingHTTPServer)
+make daemon_threads := true
+make allow_reuse_address := true
+# class IPv6LocalOnlyHTTPServer(LocalOnlyHTTPServer)
+make address_family := socket["AF_INET6"]
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Run SAM's local Control Center and bundled browser workbenches.")
+    make _ := parser["add_argument"]("--host", "127.0.0.1", "loopback host only (default: 127.0.0.1)")
+    make _ := parser["add_argument"]("--port", int, 4170, "local HTTP port (default: 4170)")
+    make _ := parser["add_argument"]("--no-browser", "store_true", "do not open a browser tab")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    make host := validate_loopback_host(args["host"])
+    # py-except ValueError
+    make _ := parser["error"](str(exc))
+    if (not ((0 <= args["port"]) and (args["port"] <= 65535))) {
+        make _ := parser["error"]("--port must be between 0 and 65535")
+    }
+    # py-try
+    make server_type := pick((":" in host), IPv6LocalOnlyHTTPServer, LocalOnlyHTTPServer)
+    make server := server_type([host, args["port"]], SamRequestHandler)
+    # py-except OSError
+    make _ := parser["error"]("cannot start the local SAM server: " ++ text(exc))
+    # py-assign: address, port = server.server_address[:2]
+    vary _tmp_assign := server["server_address"][slice_range(0, 2)]
+    make address := _tmp_assign[0]
+    make port := _tmp_assign[1]
+    make url := "http://" ++ text(pick((not (":" in address)), address, (("[" + address) + "]"))) ++ ":" ++ text(port) ++ "/"
+    emit "SAM Ecosystem App: " ++ text(url)
+    emit "Local-only server. Press Ctrl+C to stop."
+    if (not args["no_browser"]) {
+        make _ := webbrowser["open"](url)
+    }
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    emit "\nStopping SAM Ecosystem App."
+    # py-finally
+    make _ := server["server_close"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

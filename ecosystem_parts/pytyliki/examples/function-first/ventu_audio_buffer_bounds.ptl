@@ -1,0 +1,16 @@
+# VentuSample audio-buffer sizing boundary for the future native adapter.
+# Pytyliki Core v1 currently parses and type-checks this module only.
+# No source function is executed and no audio buffer is read or mutated.
+
+module ventu.audio_buffer_bounds;
+target x86_64;
+
+fn interleaved_sample_count(frames: u64, channels: u64)
+    -> result_u64 effects(pure) {
+    return checked.mul_u64(frames, channels);
+}
+
+fn pcm_payload_bytes(sample_count: u64, bytes_per_sample: u64)
+    -> result_u64 effects(pure) {
+    return checked.mul_u64(sample_count, bytes_per_sample);
+}

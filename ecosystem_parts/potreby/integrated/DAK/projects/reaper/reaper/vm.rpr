@@ -1,0 +1,316 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/vm.py
+# Target language: Reaper (.rpr)
+
+# Bytecode assembler and stack virtual machine over Canonical IR.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+# py-import: from .debugger import DebuggerStopped
+# py-import: from .errors import ReaperRuntimeError
+# py-import: from .ir import CanonicalIR, IRFunction, IRInstruction, verify
+# py-import: from .runtime import Builtin, Environment
+# py-import: from .lexer import Token
+make _OPCODES := "{name: index for index, name in enumerate(('CONST', 'LOAD', 'DEFINE', 'ASSIGN', 'EMIT', 'RETURN', 'MAKE_FUNCTION', 'JUMP_IF_FALSE', 'JUMP', 'ENTER_SCOPE', 'EXIT_SCOPE', 'ITER_INIT', 'ITER_NEXT', 'ITER_END', 'POP', 'BUILD_LIST', 'INDEX', 'UNARY', 'CALL', 'PIPE_CALL', 'BINARY', 'AND_JUMP', 'OR_JUMP', 'IMPORT', 'EXPORT'), start=1)}"
+make _OPCODE_NAMES := "{value: key for key, value in _OPCODES.items()}"
+# class BytecodeInstruction
+# py-ann: opcode: int
+# py-ann: argument: Any
+# py-ann: token: Token
+# class BytecodeProgram
+# py-ann: code: tuple[BytecodeInstruction, ...]
+# py-ann: source_name: str
+# class BytecodeFunction
+make __reaper_bytecode__ := true
+# py-ann: name: str
+# py-ann: parameters: tuple[str, ...]
+# py-ann: code: tuple[BytecodeInstruction, ...]
+# py-ann: closure: Environment
+craft assemble(module) {
+    make _ := verify(module)
+    craft encode(code) {
+        make result := []
+        each instruction in code {
+            vary argument := instruction["argument"]
+            if (instruction["op"] == "MAKE_FUNCTION") {
+                make function := argument
+                change argument := [function["name"], function["parameters"], encode(function["code"])]
+            }
+            make _ := result["append"](BytecodeInstruction(_OPCODES[instruction["op"]], argument, instruction["token"]))
+        }
+        yield tuple(result)
+    }
+
+    yield BytecodeProgram(encode(module["code"]), module["source_name"])
+}
+
+# class VirtualMachine
+craft VirtualMachine____init__(self, interpreter, program) {
+    # py-assign: self.interpreter = interpreter
+    vary _tmp_assign := interpreter
+    # py-assign: self.program = program
+    change _tmp_assign := program
+    # py-ann: self.iteration_stack: list[Any] = []
+}
+
+craft VirtualMachine__run(self) {
+    yield self["_execute"](self["program"]["code"], self["interpreter"]["globals"], false)
+}
+
+craft VirtualMachine__call_function(self, function, arguments, token) {
+    if (len(arguments) != len(function["parameters"])) {
+        # py-stmt: raise self.interpreter._error(token, f'{function.name}() expects {len(function.parameters)} arguments, got {len(arguments)}')
+    }
+    if (self["interpreter"]["call_depth"] >= self["interpreter"]["max_call_depth"]) {
+        # py-stmt: raise self.interpreter._error(token, f'call-depth limit ({self.interpreter.max_call_depth}) exceeded')
+    }
+    make local := Environment(function["closure"])
+    each _item in zip(function["parameters"], arguments) {
+        make _ := local["define"](name, value)
+    }
+    # py-aug: self.interpreter.call_depth += 1
+    make _ := self["interpreter"]["call_stack"]["append"](function["name"])
+    # py-try
+    yield self["_execute"](function["code"], local, true)
+    # py-finally
+    make _ := self["interpreter"]["call_stack"]["pop"]()
+    # py-aug: self.interpreter.call_depth -= 1
+}
+
+craft VirtualMachine___execute(self, code, environment, allow_return) {
+    make stack := []
+    make scopes := []
+    make iterators := []
+    vary ip := 0
+    vary result := nothing
+    while (ip < len(code)) {
+        make instruction := code[ip]
+        change ip := (ip + 1)
+        make name := _OPCODE_NAMES[instruction["opcode"]]
+        make token := instruction["token"]
+        # py-assign: self.interpreter._current_environment = environment
+        vary _tmp_assign := environment
+        make _ := self["interpreter"]["_tick"](token)
+        if ((self["interpreter"]["debugger"] != nothing) and (name in ["DEFINE", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION", "IMPORT", "EXPORT", "ITER_NEXT"])) {
+            make _ := self["interpreter"]["debugger"]["before_statement"](token, environment, self["interpreter"]["call_stack"], self["interpreter"]["filename"])
+        }
+        if (name == "CONST") {
+            make _ := stack["append"](instruction["argument"])
+        } else {
+            if (name == "LOAD") {
+                make _ := stack["append"](environment["get"](instruction["argument"]))
+            } else {
+                if (name == "DEFINE") {
+                    vary value := stack["pop"]()
+                    # py-assign: variable, mutable = instruction.argument
+                    vary _tmp_assign := instruction["argument"]
+                    make variable := _tmp_assign[0]
+                    make mutable := _tmp_assign[1]
+                    make _ := environment["define"](variable, self["interpreter"]["memory"]["track"](value), mutable)
+                } else {
+                    if (name == "ASSIGN") {
+                        make _ := environment["change"](instruction["argument"], self["interpreter"]["memory"]["track"](stack["pop"]()))
+                    } else {
+                        if (name == "EMIT") {
+                            change result := stack["pop"]()
+                            make _ := self["interpreter"]["output"](self["interpreter"]["_display"](result))
+                        } else {
+                            if (name == "RETURN") {
+                                vary value := stack["pop"]()
+                                if (not allow_return) {
+                                    # py-stmt: raise self.interpreter._error(token, 'yield can only be used inside a craft function')
+                                }
+                                yield self["interpreter"]["memory"]["track"](value)
+                            } else {
+                                if (name == "MAKE_FUNCTION") {
+                                    # py-assign: function_name, parameters, function_code = instruction.argument
+                                    vary _tmp_assign := instruction["argument"]
+                                    make function_name := _tmp_assign[0]
+                                    make parameters := _tmp_assign[1]
+                                    make function_code := _tmp_assign[2]
+                                    make _ := stack["append"](BytecodeFunction(function_name, parameters, function_code, environment))
+                                } else {
+                                    if (name == "JUMP_IF_FALSE") {
+                                        if (not self["interpreter"]["_truthy"](stack["pop"]())) {
+                                            change ip := instruction["argument"]
+                                        }
+                                    } else {
+                                        if (name == "JUMP") {
+                                            change ip := instruction["argument"]
+                                        } else {
+                                            if (name == "ENTER_SCOPE") {
+                                                make _ := scopes["append"](environment)
+                                                change environment := Environment(environment)
+                                            } else {
+                                                if (name == "EXIT_SCOPE") {
+                                                    if (not scopes) {
+                                                        # py-stmt: raise self.interpreter._error(token, 'scope stack underflow')
+                                                    }
+                                                    change environment := scopes["pop"]()
+                                                } else {
+                                                    if (name == "ITER_INIT") {
+                                                        make iterable := stack["pop"]()
+                                                        if (not isinstance(iterable, [list, tuple, str, range])) {
+                                                            # py-stmt: raise self.interpreter._error(token, "'each' needs a list, text, or range")
+                                                        }
+                                                        make _ := self["interpreter"]["_check_collection_size"](iterable, token)
+                                                        make _ := iterators["append"](iter(iterable))
+                                                    } else {
+                                                        if (name == "ITER_NEXT") {
+                                                            # py-assign: variable, end_target = instruction.argument
+                                                            vary _tmp_assign := instruction["argument"]
+                                                            make variable := _tmp_assign[0]
+                                                            make end_target := _tmp_assign[1]
+                                                            if (not iterators) {
+                                                                # py-stmt: raise self.interpreter._error(token, 'iterator stack underflow')
+                                                            }
+                                                            # py-try
+                                                            make item := next(iterators[(-1)])
+                                                            # py-except StopIteration
+                                                            change ip := end_target
+                                                        } else {
+                                                            if (name == "ITER_END") {
+                                                                if (not iterators) {
+                                                                    # py-stmt: raise self.interpreter._error(token, 'iterator stack underflow')
+                                                                }
+                                                                make _ := iterators["pop"]()
+                                                            } else {
+                                                                if (name == "POP") {
+                                                                    if stack {
+                                                                        make _ := stack["pop"]()
+                                                                    }
+                                                                } else {
+                                                                    if (name == "BUILD_LIST") {
+                                                                        vary count := instruction["argument"]
+                                                                        make values := pick(count, stack[slice_range((-count), nothing)], [])
+                                                                        if count {
+                                                                            # py-stmt: del stack[-count:]
+                                                                        }
+                                                                        make _ := stack["append"](self["interpreter"]["memory"]["track"](list(values)))
+                                                                    } else {
+                                                                        if (name == "INDEX") {
+                                                                            make index := stack["pop"]()
+                                                                            make collection := stack["pop"]()
+                                                                            # py-try
+                                                                            if isinstance(collection, dict) {
+                                                                                make _ := stack["append"](collection[index])
+                                                                            } else {
+                                                                                if (isinstance(index, bool) or (not isinstance(index, int))) {
+                                                                                    # py-stmt: raise TypeError('sequence indexes must be whole numbers')
+                                                                                }
+                                                                                make _ := stack["append"](collection[index])
+                                                                            }
+                                                                            # py-except (IndexError, KeyError, TypeError)
+                                                                            # py-stmt: raise self.interpreter._error(token, f'cannot read this index: {error}') from error
+                                                                        } else {
+                                                                            if (name == "UNARY") {
+                                                                                vary value := stack["pop"]()
+                                                                                if (instruction["argument"] == "NOT") {
+                                                                                    make _ := stack["append"]((not self["interpreter"]["_truthy"](value)))
+                                                                                } else {
+                                                                                    if ((instruction["argument"] == "-") and self["interpreter"]["_is_number"](value)) {
+                                                                                        make _ := stack["append"]((-value))
+                                                                                    } else {
+                                                                                        # py-stmt: raise self.interpreter._error(token, "unary '-' expects a number")
+                                                                                    }
+                                                                                }
+                                                                            } else {
+                                                                                if (name == "CALL") {
+                                                                                    vary count := instruction["argument"]
+                                                                                    vary arguments := pick(count, stack[slice_range((-count), nothing)], [])
+                                                                                    if count {
+                                                                                        # py-stmt: del stack[-count:]
+                                                                                    }
+                                                                                    vary callee := stack["pop"]()
+                                                                                    make _ := stack["append"](self["_call"](callee, arguments, token))
+                                                                                } else {
+                                                                                    if (name == "PIPE_CALL") {
+                                                                                        vary count := instruction["argument"]
+                                                                                        vary arguments := pick(count, stack[slice_range((-count), nothing)], [])
+                                                                                        if count {
+                                                                                            # py-stmt: del stack[-count:]
+                                                                                        }
+                                                                                        vary callee := stack["pop"]()
+                                                                                        make piped := stack["pop"]()
+                                                                                        make _ := stack["append"](self["_call"](callee, [piped, arguments], token))
+                                                                                    } else {
+                                                                                        if (name == "BINARY") {
+                                                                                            make right := stack["pop"]()
+                                                                                            make left := stack["pop"]()
+                                                                                            make _ := stack["append"](self["interpreter"]["_binary"](instruction["argument"], left, right, token))
+                                                                                        } else {
+                                                                                            if (name == "AND_JUMP") {
+                                                                                                if (not self["interpreter"]["_truthy"](stack[(-1)])) {
+                                                                                                    change ip := instruction["argument"]
+                                                                                                } else {
+                                                                                                    make _ := stack["pop"]()
+                                                                                                }
+                                                                                            } else {
+                                                                                                if (name == "OR_JUMP") {
+                                                                                                    if self["interpreter"]["_truthy"](stack[(-1)]) {
+                                                                                                        change ip := instruction["argument"]
+                                                                                                    } else {
+                                                                                                        make _ := stack["pop"]()
+                                                                                                    }
+                                                                                                } else {
+                                                                                                    if (name == "IMPORT") {
+                                                                                                        # py-assign: specifier, alias = instruction.argument
+                                                                                                        vary _tmp_assign := instruction["argument"]
+                                                                                                        make specifier := _tmp_assign[0]
+                                                                                                        make alias := _tmp_assign[1]
+                                                                                                        make exports := self["interpreter"]["module_loader"]["load"](specifier, self["interpreter"]["filename"])
+                                                                                                        if alias {
+                                                                                                            make _ := environment["define"](alias, exports)
+                                                                                                        } else {
+                                                                                                            each _item in exports["items"]() {
+                                                                                                                make _ := environment["define"](symbol, value)
+                                                                                                            }
+                                                                                                        }
+                                                                                                    } else {
+                                                                                                        if (name == "EXPORT") {
+                                                                                                            make symbol := instruction["argument"]
+                                                                                                            if (not (symbol in environment["values"])) {
+                                                                                                                # py-stmt: raise self.interpreter._error(token, f"cannot export undefined local name '{symbol}'")
+                                                                                                            }
+                                                                                                            make _ := environment["exports"]["add"](symbol)
+                                                                                                        } else {
+                                                                                                            # py-stmt: raise self.interpreter._error(token, f'unknown bytecode opcode {name}')
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield result
+}
+
+craft VirtualMachine___call(self, callee, arguments, token) {
+    if isinstance(callee, BytecodeFunction) {
+        yield self["call_function"](callee, arguments, token)
+    }
+    yield self["interpreter"]["_call"](callee, arguments, token)
+}
+
+craft compile_source(tree, source_name) {
+    # py-import: from .ir import lower
+    yield assemble(lower(tree, source_name))
+}

@@ -1,0 +1,82 @@
+# AETHER-PULSE v1 pure policy profile.
+# This module validates aggregate resource metrics and returns advisory decisions.
+# It does not access hardware, the clock, sockets, processes or kernel services.
+
+# Sample: [sequence, monotonic_ms, cpu_permille, memory_permille,
+#          thermal_permille, io_permille].
+export craft sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 6 {
+        yield false
+    }
+    when kind(sample[0]) != "number" or sample[0] <= 0 {
+        yield false
+    }
+    when kind(sample[1]) != "number" or sample[1] < 0 {
+        yield false
+    }
+    when kind(sample[2]) != "number" or sample[2] < 0 or sample[2] > 1000 {
+        yield false
+    }
+    when kind(sample[3]) != "number" or sample[3] < 0 or sample[3] > 1000 {
+        yield false
+    }
+    when kind(sample[4]) != "number" or sample[4] < 0 or sample[4] > 1000 {
+        yield false
+    }
+    when kind(sample[5]) != "number" or sample[5] < 0 or sample[5] > 1000 {
+        yield false
+    }
+    yield true
+}
+
+# Weighted, rounded resource pressure; -1 means invalid or unavailable input.
+export craft resource_pressure_index(cpu, memory, thermal, io) {
+    when cpu < 0 or cpu > 1000 or memory < 0 or memory > 1000 or
+         thermal < 0 or thermal > 1000 or io < 0 or io > 1000 {
+        yield -1
+    }
+    yield (cpu * 35 + memory * 25 + thermal * 30 + io * 10 + 50) / 100
+}
+
+# All results are recommendations. No system setting is changed here.
+export craft recommend_profile(cpu, memory, thermal, io, user_requested_responsive) {
+    make pressure := resource_pressure_index(cpu, memory, thermal, io)
+    when pressure < 0 { yield "indeterminate" }
+    when pressure >= 850 or thermal >= 850 {
+        yield "power_save_recommended"
+    }
+    when user_requested_responsive and thermal < 700 {
+        yield "responsive_user_requested"
+    }
+    yield "balanced_recommended"
+}
+
+# Sharing requires bilateral opt-in, authenticated pairing, live RMSP and
+# the dedicated capability. A policy decision never creates a connection.
+export craft sync_admission(local_opt_in, remote_opt_in, peer_authenticated,
+                            rmsp_session_established, capability_granted) {
+    when not local_opt_in or not remote_opt_in {
+        yield "deny-consent"
+    }
+    when not peer_authenticated {
+        yield "deny-peer-identity"
+    }
+    when not rmsp_session_established {
+        yield "deny-session"
+    }
+    when not capability_granted {
+        yield "deny-capability"
+    }
+    yield "allow-aggregate-sync"
+}
+
+# Any permitted actuation is restricted to the service's own worker and
+# requires a fresh user confirmation plus host-side capability enforcement.
+export craft profile_action_allowed(user_confirmed, capability_granted,
+                                    target_scope, action) {
+    when not user_confirmed { yield false }
+    when not capability_granted { yield false }
+    when target_scope != "aether_pulse_owned_worker" { yield false }
+    when action != "lower_owned_worker_priority" { yield false }
+    yield true
+}

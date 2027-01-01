@@ -1,0 +1,399 @@
+# Converted from Python: integrated/Reaper/reaper/input_modes_ui.py
+# Target language: Reaper (.rpr)
+
+# Accessible joystick and switch-driven source builder for Reaper Studio.
+# py-import: from __future__ import annotations
+# py-import: import tkinter as tk
+# py-import: from tkinter import ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from typing import Callable
+# py-import: from .accessible_input import GamepadReader, ProgramBlock, block_specs, create_block, cycle_block_field, render_program, validate_generated_source
+# class JoystickStudio(tk.Toplevel)
+# A large-control, block-oriented authoring mode sharing Reaper's real parser.
+craft JoystickStudio____init__(self, master, on_insert, on_close) {
+    make _ := super()["__init__"](master)
+    # py-assign: self.master = master
+    vary _tmp_assign := master
+    # py-assign: self.on_insert = on_insert
+    change _tmp_assign := on_insert
+    # py-assign: self.on_close = on_close
+    change _tmp_assign := on_close
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+    make _ := self["title"]("Reaper Studio · Джойстик")
+    make _ := self["geometry"]("1040x760")
+    make _ := self["minsize"](900, 680)
+    make _ := self["transient"](master)
+    # py-ann: self._blocks: list[ProgramBlock] = []
+    # py-assign: self._current = -1
+    change _tmp_assign := (-1)
+    # py-assign: self._scan_enabled = False
+    change _tmp_assign := false
+    # py-ann: self._scan_job: str | None = None
+    # py-ann: self._poll_job: str | None = None
+    # py-assign: self._reader = GamepadReader()
+    change _tmp_assign := GamepadReader()
+    # py-ann: self._field_buttons: list[ttk.Button] = []
+    # py-assign: self._status = tk.StringVar(value='Выберите крупную кнопку, чтобы добавить блок программы.')
+    change _tmp_assign := tk["StringVar"]("Выберите крупную кнопку, чтобы добавить блок программы.")
+    # py-assign: self._position = tk.StringVar(value='Пока нет блоков')
+    change _tmp_assign := tk["StringVar"]("Пока нет блоков")
+    # py-assign: self._controller = tk.StringVar(value=f'Контроллер: {self._reader.backend}' if self._reader.available else 'Нет геймпада — доступны кнопки на экране, клавиатура и один переключатель.')
+    change _tmp_assign := tk["StringVar"](pick(self["_reader"]["available"], "Контроллер: " ++ text(self["_reader"]["backend"]), "Нет геймпада — доступны кнопки на экране, клавиатура и один переключатель."))
+    make _ := self["_configure_style"]()
+    make _ := self["_build"]()
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["close"])
+    make _ := self["bind"]("<Up>", "lambda _event: self._focus_step(-1)", "+")
+    make _ := self["bind"]("<Left>", "lambda _event: self._focus_step(-1)", "+")
+    make _ := self["bind"]("<Down>", "lambda _event: self._focus_step(1)", "+")
+    make _ := self["bind"]("<Right>", "lambda _event: self._focus_step(1)", "+")
+    make _ := self["bind"]("<Escape>", "lambda _event: (self.close(), 'break')[1]", "+")
+    make _ := self["after"](80, self["_focus_first_button"])
+    # py-assign: self._poll_job = self.after(50, self._poll_gamepad)
+    change _tmp_assign := self["after"](50, self["_poll_gamepad"])
+}
+
+craft JoystickStudio___configure_style(self) {
+    make style := ttk["Style"](self)
+    make _ := style["configure"]("Joystick.TButton", ["Segoe UI", 13, "bold"], [14, 12])
+    make _ := style["configure"]("JoystickAction.TButton", ["Segoe UI", 12, "bold"], [12, 10])
+    make _ := style["configure"]("JoystickTitle.TLabel", ["Segoe UI", 18, "bold"])
+    make _ := style["configure"]("JoystickHelp.TLabel", ["Segoe UI", 11])
+}
+
+craft JoystickStudio___bind_action_button(self, button) {
+    # Let switch users activate a focused control with one deliberate press.
+    make _ := button["bind"]("<space>", "lambda _event, target=button: (target.invoke(), 'break')[1]")
+    make _ := button["bind"]("<Return>", "lambda _event, target=button: (target.invoke(), 'break')[1]")
+}
+
+craft JoystickStudio___build(self) {
+    make root := ttk["Frame"](self, 14)
+    make _ := root["pack"]("both", true)
+    make _ := ttk["Label"](root, "ДЖОЙСТИК · СОЗДАНИЕ ПРОГРАММЫ", "JoystickTitle.TLabel")["pack"]("w")
+    make _ := ttk["Label"](root, "Собирайте программу из больших блоков. Не нужно знать синтаксис: выбирайте действия и варианты, а Reaper Studio создаст настоящий файл .rpr.", "JoystickHelp.TLabel", 970)["pack"]("w", [6, 12])
+    # py-assign: self._controller_label = ttk.Label(root, textvariable=self._controller, wraplength=970)
+    vary _tmp_assign := ttk["Label"](root, self["_controller"], 970)
+    make _ := self["_controller_label"]["pack"]("w", [0, 8])
+    make body := ttk["Panedwindow"](root, "horizontal")
+    make _ := body["pack"]("both", true)
+    make palette := ttk["Frame"](body, [0, 0, 10, 0])
+    make inspector := ttk["Frame"](body, [10, 0, 0, 0])
+    make _ := body["add"](palette, 2)
+    make _ := body["add"](inspector, 3)
+    make _ := ttk["Label"](palette, "1. ДОБАВЬТЕ БЛОК", ["Segoe UI", 12, "bold"])["pack"]("w", [0, 8])
+    make add_grid := ttk["Frame"](palette)
+    make _ := add_grid["pack"]("x")
+    # py-ann: self._add_buttons: list[ttk.Button] = []
+    each _item in enumerate(block_specs()) {
+        make button := ttk["Button"](add_grid, spec["title"], "Joystick.TButton", "lambda kind=spec.kind: self.add_block(kind)")
+        make _ := self["_bind_action_button"](button)
+        make _ := button["grid"]((index // 2), (index % 2), "nsew", 3, 4)
+        make _ := self["_add_buttons"]["append"](button)
+    }
+    make _ := add_grid["columnconfigure"](0, 1)
+    make _ := add_grid["columnconfigure"](1, 1)
+    make _ := ttk["Label"](palette, "2. ВЫБЕРИТЕ БЛОК", ["Segoe UI", 12, "bold"])["pack"]("w", [18, 8])
+    make navigation := ttk["Frame"](palette)
+    make _ := navigation["pack"]("x")
+    # py-assign: self._previous_button = ttk.Button(navigation, text='← Предыдущий', style='JoystickAction.TButton', command=lambda: self.select_relative(-1))
+    change _tmp_assign := ttk["Button"](navigation, "← Предыдущий", "JoystickAction.TButton", "lambda: self.select_relative(-1)")
+    make _ := self["_bind_action_button"](self["_previous_button"])
+    make _ := self["_previous_button"]["pack"]("left", "x", true, [0, 3])
+    # py-assign: self._next_button = ttk.Button(navigation, text='Следующий →', style='JoystickAction.TButton', command=lambda: self.select_relative(1))
+    change _tmp_assign := ttk["Button"](navigation, "Следующий →", "JoystickAction.TButton", "lambda: self.select_relative(1)")
+    make _ := self["_bind_action_button"](self["_next_button"])
+    make _ := self["_next_button"]["pack"]("left", "x", true, [3, 0])
+    make _ := ttk["Label"](palette, self["_position"], "JoystickHelp.TLabel")["pack"]("w", [8, 0])
+    make reorder := ttk["Frame"](palette)
+    make _ := reorder["pack"]("x", [10, 0])
+    # py-assign: self._up_button = ttk.Button(reorder, text='Поднять блок', style='JoystickAction.TButton', command=lambda: self.move_current(-1))
+    change _tmp_assign := ttk["Button"](reorder, "Поднять блок", "JoystickAction.TButton", "lambda: self.move_current(-1)")
+    make _ := self["_bind_action_button"](self["_up_button"])
+    make _ := self["_up_button"]["pack"]("left", "x", true, [0, 3])
+    # py-assign: self._down_button = ttk.Button(reorder, text='Опустить блок', style='JoystickAction.TButton', command=lambda: self.move_current(1))
+    change _tmp_assign := ttk["Button"](reorder, "Опустить блок", "JoystickAction.TButton", "lambda: self.move_current(1)")
+    make _ := self["_bind_action_button"](self["_down_button"])
+    make _ := self["_down_button"]["pack"]("left", "x", true, [3, 0])
+    # py-assign: self._remove_button = ttk.Button(palette, text='Удалить выбранный блок', style='JoystickAction.TButton', command=self.remove_current)
+    change _tmp_assign := ttk["Button"](palette, "Удалить выбранный блок", "JoystickAction.TButton", self["remove_current"])
+    make _ := self["_bind_action_button"](self["_remove_button"])
+    make _ := self["_remove_button"]["pack"]("x", [6, 0])
+    make _ := ttk["Label"](inspector, "3. НАСТРОЙТЕ ВЫБРАННЫЙ БЛОК", ["Segoe UI", 12, "bold"])["pack"]("w", [0, 8])
+    # py-assign: self._block_title = ttk.Label(inspector, text='Пока ничего не выбрано', font=('Segoe UI', 14, 'bold'))
+    change _tmp_assign := ttk["Label"](inspector, "Пока ничего не выбрано", ["Segoe UI", 14, "bold"])
+    make _ := self["_block_title"]["pack"]("w")
+    # py-assign: self._block_description = ttk.Label(inspector, text='Добавьте блок слева. Здесь появятся крупные кнопки для выбора его параметров.', wraplength=510, style='JoystickHelp.TLabel')
+    change _tmp_assign := ttk["Label"](inspector, "Добавьте блок слева. Здесь появятся крупные кнопки для выбора его параметров.", 510, "JoystickHelp.TLabel")
+    make _ := self["_block_description"]["pack"]("w", [5, 10])
+    # py-assign: self._fields_frame = ttk.Frame(inspector)
+    change _tmp_assign := ttk["Frame"](inspector)
+    make _ := self["_fields_frame"]["pack"]("x", "n")
+    make _ := ttk["Label"](inspector, "Каждая кнопка параметра переключает готовые варианты. Вводить текст и точно попадать курсором не требуется.", "JoystickHelp.TLabel", 510)["pack"]("w", [12, 0])
+    make _ := ttk["Label"](root, "ПРОГРАММА REAPER · ПРЕДПРОСМОТР", ["Segoe UI", 12, "bold"])["pack"]("w", [14, 5])
+    # py-assign: self._preview = ScrolledText(root, height=8, wrap='none', font=('Cascadia Code', 11), state='disabled')
+    change _tmp_assign := ScrolledText(root, 8, "none", ["Cascadia Code", 11], "disabled")
+    make _ := self["_preview"]["pack"]("both", false)
+    make footer := ttk["Frame"](root)
+    make _ := footer["pack"]("x", [10, 0])
+    # py-assign: self._scan_button = ttk.Button(footer, text='Включить автосканирование', style='JoystickAction.TButton', command=self.toggle_scan)
+    change _tmp_assign := ttk["Button"](footer, "Включить автосканирование", "JoystickAction.TButton", self["toggle_scan"])
+    make _ := self["_bind_action_button"](self["_scan_button"])
+    make _ := self["_scan_button"]["pack"]("left", [0, 5])
+    # py-assign: self._check_button = ttk.Button(footer, text='Проверить код', style='JoystickAction.TButton', command=self.check_code)
+    change _tmp_assign := ttk["Button"](footer, "Проверить код", "JoystickAction.TButton", self["check_code"])
+    make _ := self["_bind_action_button"](self["_check_button"])
+    make _ := self["_check_button"]["pack"]("left", 5)
+    # py-assign: self._insert_button = ttk.Button(footer, text='Вставить в редактор', style='JoystickAction.TButton', command=self.insert_code)
+    change _tmp_assign := ttk["Button"](footer, "Вставить в редактор", "JoystickAction.TButton", self["insert_code"])
+    make _ := self["_bind_action_button"](self["_insert_button"])
+    make _ := self["_insert_button"]["pack"]("left", 5)
+    # py-assign: self._close_button = ttk.Button(footer, text='Закрыть', style='JoystickAction.TButton', command=self.close)
+    change _tmp_assign := ttk["Button"](footer, "Закрыть", "JoystickAction.TButton", self["close"])
+    make _ := self["_bind_action_button"](self["_close_button"])
+    make _ := self["_close_button"]["pack"]("right")
+    make _ := ttk["Label"](root, self["_status"], 970)["pack"]("w", [8, 0])
+    make _ := self["_refresh"]()
+}
+
+craft JoystickStudio___focus_first_button(self) {
+    make targets := self["_scan_targets"]()
+    if targets {
+        make _ := targets[0]["focus_set"]()
+    }
+}
+
+craft JoystickStudio___scan_targets(self) {
+    make targets := []
+    craft walk(widget) {
+        each child in widget["winfo_children"]() {
+            if (isinstance(child, ttk["Button"]) and child["winfo_exists"]() and (str(child["cget"]("state")) != "disabled")) {
+                make _ := targets["append"](child)
+            }
+            make _ := walk(child)
+        }
+    }
+
+    make _ := walk(self)
+    yield targets
+}
+
+craft JoystickStudio___focus_step(self, direction) {
+    make targets := self["_scan_targets"]()
+    if (not targets) {
+        yield "break"
+    }
+    make focused := self["focus_get"]()
+    # py-try
+    vary index := targets["index"](focused)
+    # py-except ValueError
+    change index := pick((direction >= 0), (-1), 0)
+    make _ := targets[((index + pick((direction >= 0), 1, (-1))) % len(targets))]["focus_set"]()
+    yield "break"
+}
+
+craft JoystickStudio___activate_focused(self, _event) {
+    make widget := self["focus_get"]()
+    if (isinstance(widget, ttk["Button"]) and (str(widget["cget"]("state")) != "disabled")) {
+        make _ := widget["invoke"]()
+    }
+    yield "break"
+}
+
+craft JoystickStudio___poll_gamepad(self) {
+    if (not self["winfo_exists"]()) {
+        yield nothing
+    }
+    make state := self["_reader"]["poll"]()
+    if (state["direction"] in ["down", "right"]) {
+        make _ := self["_focus_step"](1)
+    } else {
+        if (state["direction"] in ["up", "left"]) {
+            make _ := self["_focus_step"]((-1))
+        }
+    }
+    if state["select"] {
+        make _ := self["_activate_focused"]()
+    }
+    if state["cancel"] {
+        make _ := self["close"]()
+        yield nothing
+    }
+    # py-assign: self._poll_job = self.after(50, self._poll_gamepad)
+    vary _tmp_assign := self["after"](50, self["_poll_gamepad"])
+}
+
+craft JoystickStudio__add_block(self, kind) {
+    make _ := self["_blocks"]["append"](create_block(kind))
+    # py-assign: self._current = len(self._blocks) - 1
+    vary _tmp_assign := (len(self["_blocks"]) - 1)
+    make _ := self["_refresh"]()
+    make _ := self["_status"]["set"]("Блок добавлен. При необходимости переключите его параметры справа.")
+}
+
+craft JoystickStudio__select_relative(self, direction) {
+    if (not self["_blocks"]) {
+        make _ := self["_status"]["set"]("Сначала добавьте блок.")
+        yield nothing
+    }
+    # py-assign: self._current = (self._current + direction) % len(self._blocks)
+    vary _tmp_assign := ((self["_current"] + direction) % len(self["_blocks"]))
+    make _ := self["_refresh"]()
+}
+
+craft JoystickStudio__move_current(self, direction) {
+    if (not ((0 <= self["_current"]) and (self["_current"] < len(self["_blocks"])))) {
+        yield nothing
+    }
+    make target := (self["_current"] + direction)
+    if (not ((0 <= target) and (target < len(self["_blocks"])))) {
+        make _ := self["_status"]["set"]("Блок уже находится на этом краю списка.")
+        yield nothing
+    }
+    # py-assign: self._blocks[self._current], self._blocks[target] = (self._blocks[target], self._blocks[self._current])
+    vary _tmp_assign := [self["_blocks"][target], self["_blocks"][self["_current"]]]
+    # py-assign: self._current = target
+    change _tmp_assign := target
+    make _ := self["_refresh"]()
+    make _ := self["_status"]["set"]("Порядок блоков изменён.")
+}
+
+craft JoystickStudio__remove_current(self) {
+    if (not ((0 <= self["_current"]) and (self["_current"] < len(self["_blocks"])))) {
+        yield nothing
+    }
+    make _ := self["_blocks"]["pop"](self["_current"])
+    # py-assign: self._current = min(self._current, len(self._blocks) - 1)
+    vary _tmp_assign := min(self["_current"], (len(self["_blocks"]) - 1))
+    make _ := self["_refresh"]()
+    make _ := self["_status"]["set"]("Блок удалён. Остальные блоки сохранены.")
+}
+
+craft JoystickStudio___refresh(self) {
+    make total := len(self["_blocks"])
+    if total {
+        make _ := self["_position"]["set"]("Блок " ++ text((self["_current"] + 1)) ++ " из " ++ text(total))
+    } else {
+        make _ := self["_position"]["set"]("Пока нет блоков")
+    }
+    each _item in [[getattr(self, "_previous_button", nothing), (total > 1)], [getattr(self, "_next_button", nothing), (total > 1)], [getattr(self, "_up_button", nothing), (self["_current"] > 0)], [getattr(self, "_down_button", nothing), ((0 <= self["_current"]) and (self["_current"] < (total - 1)))], [getattr(self, "_remove_button", nothing), (total > 0)]] {
+        if (button != nothing) {
+            make _ := button["configure"](pick(enabled, "normal", "disabled"))
+        }
+    }
+    each child in self["_fields_frame"]["winfo_children"]() {
+        make _ := child["destroy"]()
+    }
+    make _ := self["_field_buttons"]["clear"]()
+    if ((0 <= self["_current"]) and (self["_current"] < total)) {
+        make block := self["_blocks"][self["_current"]]
+        make spec := next("(item for item in block_specs() if item.kind == block.kind)")
+        make _ := self["_block_title"]["configure"](spec["title"])
+        make _ := self["_block_description"]["configure"](spec["description"])
+        each field_spec in spec["fields"] {
+            make value := block["values"]["get"](field_spec["key"], field_spec["default"])
+            make button := ttk["Button"](self["_fields_frame"], text(field_spec["label"]) ++ ": " ++ text(value) ++ "  ↻", "Joystick.TButton", "lambda key=field_spec.key: self._cycle_field(key)")
+            make _ := self["_bind_action_button"](button)
+            make _ := button["pack"]("x", 4)
+            make _ := self["_field_buttons"]["append"](button)
+        }
+    } else {
+        make _ := self["_block_title"]["configure"]("Пока ничего не выбрано")
+        make _ := self["_block_description"]["configure"]("Добавьте блок слева. Затем выберите его и настройте параметры крупными кнопками.")
+    }
+    make source := render_program(self["_blocks"])
+    make _ := self["_preview"]["configure"]("normal")
+    make _ := self["_preview"]["delete"]("1.0", "end")
+    make _ := self["_preview"]["insert"]("1.0", (source or "# Добавьте первый блок слева."))
+    make _ := self["_preview"]["configure"]("disabled")
+}
+
+craft JoystickStudio___cycle_field(self, key) {
+    if (not ((0 <= self["_current"]) and (self["_current"] < len(self["_blocks"])))) {
+        yield nothing
+    }
+    make block := self["_blocks"][self["_current"]]
+    make _ := cycle_block_field(block, key, 1)
+    make _ := self["_refresh"]()
+    make _ := self["_status"]["set"]("Параметр изменён. Предпросмотр обновлён.")
+}
+
+craft JoystickStudio__toggle_scan(self) {
+    # py-assign: self._scan_enabled = not self._scan_enabled
+    vary _tmp_assign := (not self["_scan_enabled"])
+    make _ := self["_scan_button"]["configure"](pick(self["_scan_enabled"], "Остановить автосканирование", "Включить автосканирование"))
+    if (self["_scan_job"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_scan_job"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._scan_job = None
+        change _tmp_assign := nothing
+    }
+    if self["_scan_enabled"] {
+        make _ := self["_status"]["set"]("Автосканирование включено. Когда подсветка дойдёт до нужной кнопки, нажмите переключатель или кнопку A.")
+        make _ := self["_scan_tick"]()
+    } else {
+        make _ := self["_status"]["set"]("Автосканирование остановлено.")
+        make _ := self["_scan_button"]["focus_set"]()
+    }
+}
+
+craft JoystickStudio___scan_tick(self) {
+    if ((not self["_scan_enabled"]) or (not self["winfo_exists"]())) {
+        yield nothing
+    }
+    make _ := self["_focus_step"](1)
+    # py-assign: self._scan_job = self.after(1200, self._scan_tick)
+    vary _tmp_assign := self["after"](1200, self["_scan_tick"])
+}
+
+craft JoystickStudio__check_code(self) {
+    make source := render_program(self["_blocks"])
+    # py-assign: valid, message = validate_generated_source(source)
+    vary _tmp_assign := validate_generated_source(source)
+    make valid := _tmp_assign[0]
+    make message := _tmp_assign[1]
+    make _ := self["_status"]["set"](pick(valid, message, text(message) ++ " Добавьте или настройте блоки, затем проверьте снова."))
+}
+
+craft JoystickStudio__insert_code(self) {
+    make source := render_program(self["_blocks"])
+    # py-assign: valid, message = validate_generated_source(source)
+    vary _tmp_assign := validate_generated_source(source)
+    make valid := _tmp_assign[0]
+    make message := _tmp_assign[1]
+    if (not valid) {
+        make _ := self["_status"]["set"](text(message) ++ " Исправьте программу перед вставкой.")
+        yield nothing
+    }
+    # py-try
+    make _ := self["on_insert"](source)
+    # py-except Exception
+    make _ := self["_status"]["set"]("Не удалось вставить код: " ++ text(error))
+    yield nothing
+    make _ := self["close"]()
+}
+
+craft JoystickStudio__close(self) {
+    if self["_closed"] {
+        yield nothing
+    }
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+    # py-assign: self._scan_enabled = False
+    change _tmp_assign := false
+    each job in [self["_scan_job"], self["_poll_job"]] {
+        if (job != nothing) {
+            # py-try
+            make _ := self["after_cancel"](job)
+            # py-except tk.TclError
+            # pass
+        }
+    }
+    make _ := self["_reader"]["close"]()
+    if (self["on_close"] != nothing) {
+        make _ := self["on_close"]()
+    }
+    make _ := self["destroy"]()
+}

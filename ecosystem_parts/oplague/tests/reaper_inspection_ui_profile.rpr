@@ -1,0 +1,13 @@
+# Reaper integration contract checks for OPlague.
+import "../integrations/reaper/inspection_ui_profile.rpr" as profile
+
+make model := profile["ui_profile"]()
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(profile["profile_valid"](model), "inspection profile is structurally valid")
+assert(model["visualization"]["match_semantics"] == "candidate_not_certification", "hardware matches are not compatibility certification")
+assert(profile["action_decision"]("device.inventory.read", true, false) == "dispatch-read-only-inspection-service", "inventory uses a read-only adapter")
+assert(profile["action_decision"]("driver.install", true, true) == "deny-inspection-only", "driver installation is not available")
+assert(profile["action_decision"]("payload.execute", true, true) == "deny-inspection-only", "inspected payloads cannot execute")
+assert(profile["action_decision"]("package.inspect", false, false) == "deny-capability", "package inspection requires a grant")
+emit "OPLAGUE_INSPECTION_UI_PROFILE:PASS"

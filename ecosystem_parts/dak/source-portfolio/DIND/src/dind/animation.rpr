@@ -1,0 +1,99 @@
+# DIND Animation v1 — exposure sheets and deterministic keyframe tracks.
+import "core.rpr" as core
+import "timebase.rpr" as timebase
+
+export craft dind_animation_value_valid(value) {
+    when kind(value) == "number" {
+        yield value == value
+    }
+    when kind(value) != "list" {
+        yield false
+    }
+    when size(value) < 2 or size(value) > 4 {
+        yield false
+    }
+    each component in value {
+        when kind(component) != "number" or component != component {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dind_exposure_sheet_valid(sheet, total_frames) {
+    when not core["dind_has_fields"](sheet, ["schema", "version", "scene_id", "exposures"]) {
+        yield false
+    }
+    when sheet.schema != "dind.exposure-sheet.v1" or sheet.version != 1 {
+        yield false
+    }
+    when not core["dind_identifier_valid"](sheet.scene_id) {
+        yield false
+    }
+    when kind(sheet.exposures) != "list" or size(sheet.exposures) > 8192 {
+        yield false
+    }
+    each exposure in sheet.exposures {
+        when not core["dind_has_fields"](exposure, ["drawing_id", "layer", "frame_in", "frame_out"]) {
+            yield false
+        }
+        when not core["dind_identifier_valid"](exposure.drawing_id) or
+             not core["dind_identifier_valid"](exposure.layer) {
+            yield false
+        }
+        when not core["dind_integer_between"](exposure.frame_in, 0, total_frames - 1) or
+             not core["dind_integer_between"](exposure.frame_out, 1, total_frames) {
+            yield false
+        }
+        when exposure.frame_out <= exposure.frame_in {
+            yield false
+        }
+    }
+    vary left_index := 0
+    each left in sheet.exposures {
+        vary right_index := 0
+        each right in sheet.exposures {
+            when right_index > left_index and left.layer == right.layer {
+                when left.frame_in < right.frame_out and right.frame_in < left.frame_out {
+                    yield false
+                }
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield true
+}
+
+export craft dind_keyframe_track_valid(track, total_frames) {
+    when not core["dind_has_fields"](track, ["id", "property", "keyframes"]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](track.id) or
+         not core["dind_identifier_valid"](track.property) {
+        yield false
+    }
+    when kind(track.keyframes) != "list" or size(track.keyframes) < 1 or size(track.keyframes) > 16384 {
+        yield false
+    }
+    vary previous_frame := -1
+    each keyframe in track.keyframes {
+        when not core["dind_has_fields"](keyframe, ["frame", "value", "interpolation"]) {
+            yield false
+        }
+        when not core["dind_integer_between"](keyframe.frame, 0, total_frames - 1) {
+            yield false
+        }
+        when keyframe.frame <= previous_frame {
+            yield false
+        }
+        when not dind_animation_value_valid(keyframe.value) {
+            yield false
+        }
+        when not contains(["hold", "linear", "bezier"], keyframe.interpolation) {
+            yield false
+        }
+        change previous_frame := keyframe.frame
+    }
+    yield true
+}

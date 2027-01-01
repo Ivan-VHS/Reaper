@@ -1,0 +1,50 @@
+# Converted from Python: integrated/Reaper/scripts/security_score.py
+# Target language: Reaper (.rpr)
+
+# Compute the common 0-100 repository assurance score from machine reports.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "cross-repository-assurance-score.v2"
+craft read_json(path) {
+    make value := json["loads"](path["read_text"]("utf-8"))
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path} must contain a JSON object')
+    }
+    yield value
+}
+
+craft compute(scan, deps, fuzz, privacy, federation, dependency_vulns) {
+    make counts := scan["get"]("counts", {})
+    make critical := int(counts["get"]("critical_secrets", 0))
+    make privacy_findings := int(counts["get"]("privacy", 0))
+    make source_risks := int(counts["get"]("source_risks", 0))
+    make pin_score := max(0, min(100, int(deps["get"]("pin_hygiene_score", 0))))
+    make categories := {"secret_hygiene": {"weight": 20, "score": pick((critical == 0), 20, 0), "basis": "20 points only when no high-confidence credential or private-key finding is present"}, "privacy_leak_prevention": {"weight": 15, "score": max(0, (15 - min(15, (privacy_findings * 5)))), "basis": "15 points minus 5 per sensitive-log or developer-local-path finding"}, "source_risk_review": {"weight": 15, "score": max(0, (15 - min(15, (source_risks * 2)))), "basis": "15 points minus 2 per risky-API review finding; findings require human review"}, "fuzz_robustness": {"weight": 15, "score": pick((fuzz == "passed"), 15, 0), "basis": "Deterministic project-specific malformed-input fuzz corpus completed"}, "dependency_pin_hygiene": {"weight": 5, "score": round(((pin_score * 5) / 100)), "basis": "Offline dependency inventory and exact-version pin hygiene"}, "known_dependency_vulnerabilities": {"weight": 10, "score": pick((dependency_vulns == "passed"), 10, 0), "basis": "OSV-Scanner PR differential or scheduled full scan completed without a blocking vulnerability"}, "privacy_regressions": {"weight": 10, "score": pick((privacy == "passed"), 10, 0), "basis": "Synthetic secret detection, redaction, privacy controls and contract regression tests passed"}, "federation_consistency": {"weight": 10, "score": pick((federation == "passed"), 10, 0), "basis": "All four repositories share the same policy and assurance tooling contract"}}
+    make total := sum("(int(item['score']) for item in categories.values())")
+    make grade := pick((total >= 90), "excellent", pick((total >= 80), "good", pick((total >= 70), "review", "needs-remediation")))
+    yield {"schema": SCHEMA, "repository": scan["get"]("repository"), "score": total, "maximum": 100, "grade": grade, "gate": pick(((total >= 70) and (critical == 0) and (fuzz == "passed") and (privacy == "passed") and (federation == "passed") and (dependency_vulns == "passed")), "pass", "fail"), "categories": categories, "inputs": {"critical_secret_findings": critical, "privacy_findings": privacy_findings, "source_risk_findings": source_risks, "fuzz_status": fuzz, "privacy_regression_status": privacy, "dependency_pin_hygiene_score": pin_score, "dependency_vulnerability_scan_status": dependency_vulns, "federation_status": federation}, "limitations": "A policy score is an engineering trend indicator, not a safety certification, proof of exploit absence or substitute for expert review. OSV results cover supported package metadata and published advisories."}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--scan", Path, true)
+    make _ := parser["add_argument"]("--dependencies", Path, true)
+    make _ := parser["add_argument"]("--fuzz-status", ["passed", "failed"], true)
+    make _ := parser["add_argument"]("--privacy-status", ["passed", "failed"], true)
+    make _ := parser["add_argument"]("--dependency-vuln-status", ["passed", "failed"], true)
+    make _ := parser["add_argument"]("--federation-status", ["passed", "failed"], true)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make args := parser["parse_args"]()
+    make result := compute(read_json(args["scan"]), read_json(args["dependencies"]), args["fuzz_status"], args["privacy_status"], args["federation_status"], args["dependency_vuln_status"])
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make _ := args["output"]["write_text"]((json["dumps"](result, false, 2) + "\n"), "utf-8")
+    emit json["dumps"](result, false, 2)
+    yield pick((result["gate"] == "pass"), 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,154 @@
+# Converted from Python: integrated/DAK/tests/test_deployment.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: from pathlib import Path
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from dakos.deployment import DeploymentError, build_release_bundle, create_deployment_plan, verify_release_bundle, _load_strict_json
+# py-import: from dakos.manifest import SCHEMA
+# class DeploymentTests(unittest.TestCase)
+craft DeploymentTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.root = Path(self.temporary.name) / 'components'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "components")
+    make _ := self["root"]["mkdir"]()
+    make components := []
+    each name in ["bootloader", "kernel", "initramfs", "rootfs"] {
+        make payload := (name + "-dakos-fixture")["encode"]("ascii")
+        make path := (self["root"] / text(name) ++ ".bin")
+        make _ := path["write_bytes"](payload)
+        make _ := components["append"]({"name": name, "path": path["name"], "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()})
+    }
+    # py-assign: self.manifest = {'schema': SCHEMA, 'name': 'Dak', 'version': '0.2.0-test', 'architecture': 'x86_64', 'kernel_abi': 'dakos-reaper-abi-test', 'components': components}
+    change _tmp_assign := {"schema": SCHEMA, "name": "Dak", "version": "0.2.0-test", "architecture": "x86_64", "kernel_abi": "dakos-reaper-abi-test", "components": components}
+    # py-assign: self.output = Path(self.temporary.name) / 'dakos-test.tar.gz'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "dakos-test.tar.gz")
+}
+
+craft DeploymentTests__test_release_metadata_rejects_duplicate_nested_json_keys(self) {
+    # py-with: self.assertRaisesRegex(DeploymentError, 'duplicate object key')
+    make _ := _load_strict_json("{\"metadata\":{\"name\":\"first\",\"name\":\"second\"}}", "release metadata")
+}
+
+craft DeploymentTests__test_release_metadata_rejects_non_finite_numbers(self) {
+    each value in ["NaN", "Infinity", "-Infinity", "1e999"] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(DeploymentError)
+        make _ := _load_strict_json((("{\"metric\":" + value) + "}"), "release metadata")
+    }
+}
+
+craft DeploymentTests__test_release_metadata_bounds_integer_digits_and_nesting(self) {
+    make oversized_integer := ("9" * 1025)
+    # py-with: self.assertRaisesRegex(DeploymentError, '1024-digit limit')
+    make _ := _load_strict_json((("{\"count\":" + oversized_integer) + "}"), "manifest")
+    make depth := 129
+    # py-with: self.assertRaisesRegex(DeploymentError, '128-level limit')
+    make _ := _load_strict_json(((("[" * depth) + "0") + ("]" * depth)), "manifest")
+}
+
+craft DeploymentTests__test_release_metadata_depth_scanner_ignores_brackets_in_strings(self) {
+    make payload := (("{\"text\":\"" + ("[{" * 1000)) + "\"}")
+    make result := _load_strict_json(payload, "release metadata")
+    make _ := self["assertEqual"](result["text"], ("[{" * 1000))
+}
+
+craft DeploymentTests__test_release_metadata_depth_scanner_handles_escaped_quotes(self) {
+    make value := "quoted \" text with brackets [ { ] } and slash \\ marker"
+    make payload := __import__("json")["dumps"]({"text": value})
+    make _ := self["assertEqual"](_load_strict_json(payload, "release metadata")["text"], value)
+}
+
+craft DeploymentTests__test_builds_and_verifies_component_bundle(self) {
+    make result := build_release_bundle(self["manifest"], self["root"], self["output"])
+    make _ := self["assertTrue"](result["valid"])
+    make _ := self["assertFalse"](result["bootable_iso_created"])
+    make report := verify_release_bundle(self["output"])
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["component_count"], 4)
+    make _ := self["assertEqual"](report["signature_status"], "unsigned")
+    make _ := self["assertFalse"](report["bootable_image_verified"])
+}
+
+craft DeploymentTests__test_release_archive_is_reproducible(self) {
+    make first := build_release_bundle(self["manifest"], self["root"], self["output"])
+    make second_path := (Path(self["temporary"]["name"]) / "dakos-test-copy.tar.gz")
+    make second := build_release_bundle(self["manifest"], self["root"], second_path)
+    make _ := self["assertEqual"](first["archive_sha256"], second["archive_sha256"])
+}
+
+craft DeploymentTests__test_detects_corrupt_component_payload(self) {
+    make _ := build_release_bundle(self["manifest"], self["root"], self["output"])
+    make corrupt := (Path(self["temporary"]["name"]) / "corrupt.tar.gz")
+    # py-with: tarfile.open(self.output, 'r:gz'), tarfile.open(corrupt, 'w:gz')
+    each member in source["getmembers"]() {
+        if member["isfile"]() {
+            make stream := source["extractfile"](member)
+            # py-with: stream
+            vary data := stream["read"]()
+        } else {
+            vary data := nothing
+        }
+        if member["name"]["endswith"]("payload/kernel.bin") {
+            vary data := "b'tampered-kernel'"
+            # py-assign: member.size = len(data)
+            vary _tmp_assign := len(data)
+        }
+        make _ := target["addfile"](member, pick((data != nothing), __import__("io")["BytesIO"](data), nothing))
+    }
+    # py-with: self.assertRaises(DeploymentError)
+    make _ := verify_release_bundle(corrupt)
+}
+
+craft DeploymentTests__test_creates_non_destructive_usb_layout_with_ab_slots(self) {
+    make plan := create_deployment_plan(self["manifest"], self["root"], "usb")
+    make names := "[part['name'] for part in plan['image_layout']['partitions']]"
+    make _ := self["assertEqual"](names, ["efi", "dak_system_a", "dak_system_b", "dak_recovery", "dak_data"])
+    make _ := self["assertFalse"](plan["execution"]["disk_written"])
+    make _ := self["assertFalse"](plan["secure_boot"]["ready"])
+}
+
+craft DeploymentTests__test_creates_https_ipxe_handoff_and_keeps_verification_boundary_explicit(self) {
+    make plan := create_deployment_plan(self["manifest"], self["root"], "pxe", "https://boot.example.test/dakos", true)
+    make _ := self["assertIn"]("#!ipxe", plan["network"]["ipxe_script"])
+    make _ := self["assertIn"]("https://boot.example.test/dakos/manifest.json", plan["network"]["manifest_url"])
+    make _ := self["assertEqual"](plan["network"]["manifest_verification_owner"], "native-dak-bootloader")
+    make _ := self["assertFalse"](plan["network"]["signature_enforcement_configured"])
+    make _ := self["assertTrue"](plan["network"]["https_transport"])
+}
+
+# @unittest.skipUnless(shutil.which('openssl'), 'OpenSSL is required for signing tests')
+craft DeploymentTests__test_ed25519_release_signature_is_verified(self) {
+    make private_key := (Path(self["temporary"]["name"]) / "release-private.pem")
+    make public_key := (Path(self["temporary"]["name"]) / "release-public.pem")
+    make _ := subprocess["run"](["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(private_key)], true, true)
+    make _ := subprocess["run"](["openssl", "pkey", "-in", str(private_key), "-pubout", "-out", str(public_key)], true, true)
+    make result := build_release_bundle(self["manifest"], self["root"], self["output"], private_key)
+    make _ := self["assertTrue"](result["signed"])
+    make report := verify_release_bundle(self["output"], public_key)
+    make _ := self["assertTrue"](report["signature_verified"])
+    make _ := self["assertEqual"](report["signature_status"], "verified")
+}
+
+craft DeploymentTests__test_secure_network_boot_rejects_plain_http(self) {
+    # py-with: self.assertRaisesRegex(DeploymentError, 'requires an HTTPS')
+    make _ := create_deployment_plan(self["manifest"], self["root"], "http", "http://boot.example.test/dakos", true)
+}
+
+craft DeploymentTests__test_rejects_unknown_target_and_unsafe_url(self) {
+    # py-with: self.assertRaises(DeploymentError)
+    make _ := create_deployment_plan(self["manifest"], self["root"], "tftp")
+    # py-with: self.assertRaises(DeploymentError)
+    make _ := create_deployment_plan(self["manifest"], self["root"], "pxe", "https://user:secret@example.test/dakos")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

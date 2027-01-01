@@ -1,0 +1,16 @@
+# Converted from JavaScript: source-portfolio/OPlague/examples/web/public/assets/app.js
+# Target language: Reaper (.rpr)
+
+make button := document.querySelector("#check")
+make result := document.querySelector("#result")
+
+# js: button?.addEventListener("click", async () => {
+  # js: result.textContent = "Requesting…";
+  # js: try {
+    make response := await fetch("/api/health", { headers: { Accept: "application/json" } })
+    # js: if (!response.ok) throw new Error("HTTP " + response.status);
+    # js: result.textContent = JSON.stringify(await response.json(), null, 2);
+  # js: } catch (error) {
+    # js: result.textContent = String(error);
+  }
+# js: });

@@ -1,0 +1,78 @@
+# Reaper AI Primitives v1 — executable conformance fixture.
+import "../stdlib/ai_primitives.rpr" as ai
+
+make exponential := ai["exp_bounded"](0)
+assert(exponential[0] == "OK" and exponential[1] == 1, "exp(0) must equal one")
+
+make logistic := ai["sigmoid"](0)
+assert(logistic[0] == "OK" and logistic[1] == 0.5, "sigmoid(0) must equal one half")
+
+make hyperbolic := ai["tanh"](0)
+assert(hyperbolic[0] == "OK" and hyperbolic[1] == 0, "tanh(0) must equal zero")
+
+make softmax_result := ai["softmax"]([1, 1])
+assert(softmax_result[0] == "OK", "softmax must execute")
+assert(softmax_result[1][0] == 0.5 and softmax_result[1][1] == 0.5,
+    "equal logits must have equal probabilities")
+
+make dot_result := ai["vector_dot"]([1, 2], [3, 4])
+assert(dot_result[0] == "OK" and dot_result[1] == 11, "vector dot product must be correct")
+
+make cosine_result := ai["cosine_similarity"]([1, 0], [0, 1])
+assert(cosine_result[0] == "OK" and cosine_result[1] == 0,
+    "orthogonal vectors must have zero cosine similarity")
+
+make matrix_result := ai["matrix_matmul"]([[1, 2], [3, 4]], [[2, 0], [1, 2]])
+assert(matrix_result[0] == "OK", "matrix multiplication must execute")
+assert(matrix_result[1][0][0] == 4 and matrix_result[1][0][1] == 4,
+    "matrix first row must match reference result")
+assert(matrix_result[1][1][0] == 10 and matrix_result[1][1][1] == 8,
+    "matrix second row must match reference result")
+
+make loss := ai["mse_loss"]([1, 2], [1, 4])
+assert(loss[0] == "OK" and loss[1] == 2, "MSE must be mean squared error")
+
+make entropy := ai["cross_entropy_loss"]([0.25, 0.75], [0, 1])
+assert(entropy[0] == "OK" and entropy[1] > 0.28 and entropy[1] < 0.30,
+    "cross entropy must use bounded logarithms")
+
+make normalized := ai["layer_norm"]([1, 3], 0.00001)
+assert(normalized[0] == "OK", "layer normalization must execute")
+assert(normalized[1][0] < 0 and normalized[1][1] > 0,
+    "layer normalization must center values")
+
+make attended := ai["scaled_dot_product_attention"](
+    [1, 0],
+    [[1, 0], [0, 1]],
+    [[10, 0], [0, 10]]
+)
+assert(attended[0] == "OK" and attended[1][0] > attended[1][1],
+    "attention must favor the key most similar to the query")
+
+make convolved := ai["conv1d_valid"]([1, 2, 3, 4, 5], [1, 0.5], 2)
+assert(convolved[0] == "OK" and convolved[1][0] == 2 and convolved[1][1] == 5,
+    "valid strided convolution must match reference values")
+
+make pooled := ai["max_pool1d"]([1, 2, 3, 4, 5], 2, 2)
+assert(pooled[0] == "OK" and pooled[1][0] == 2 and pooled[1][1] == 4,
+    "max pooling must match reference values")
+
+make adam := ai["adam_scalar"](0, 1, 0, 0, 1, 0.1, 0.9, 0.999, 0.00000001)
+assert(adam[0] == "OK" and adam[1] < 0,
+    "Adam must move a scalar parameter against its positive gradient")
+
+make q_update := ai["q_learning_update"](1, 1, 2, 0.5, 0.9)
+assert(q_update[0] == "OK" and q_update[1] == 1.9,
+    "Q-learning must apply the Bellman update")
+
+make catalog := ai["capability_catalog"]()
+assert(ai["validate_capability_catalog"](catalog) == "",
+    "all eight AI primitive domains must be present")
+
+make bad_shape := ai["matrix_matmul"]([[1, 2]], [[1, 2]])
+assert(bad_shape[0] == "ERR", "incompatible matrix dimensions must fail closed")
+
+make bad_softmax := ai["softmax"]([1000001])
+assert(bad_softmax[0] == "ERR", "out-of-range numeric inputs must fail closed")
+
+emit "REAPER_AI_PRIMITIVES:PASS"

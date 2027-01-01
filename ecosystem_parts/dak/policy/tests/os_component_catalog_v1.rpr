@@ -1,0 +1,69 @@
+# DAK OS component catalog v1 — reference/VM conformance fixture.
+import "../specs/system/os_component_catalog_v1.rpr" as os
+
+assert(os["os_component_count"]() == 1853, "the full source inventory must be retained")
+assert(size(os["os_component_domains"]()) == 20, "the catalog must expose twenty system domains")
+assert(os["os_component_catalog_valid"](), "all records, domains, IDs and platform tags must validate")
+assert(size(os["os_component_by_domain"]("ui.shell")) > 0, "desktop shell domain must contain source components")
+assert(size(os["os_component_by_domain"]("ui.windowing")) > 0, "windowing domain must contain source components")
+
+make desktop := os["os_component_find_by_name"]("Рабочий стол")
+assert(desktop != nothing and desktop[1] == "ui.shell", "desktop surface must map to the shell domain")
+
+make finder := os["os_component_find_by_name"]("Finder")
+assert(finder != nothing and finder[2] == "macos", "Finder must retain its macOS platform tag")
+
+make bash := os["os_component_find_by_name"]("Bash")
+assert(bash != nothing and bash[2] == "linux", "Bash must retain its Linux platform tag")
+
+make explorer := os["os_component_find_by_name"]("Проводник")
+assert(explorer != nothing and explorer[2] == "windows", "Проводник must retain its Windows platform tag")
+
+make file_domain := os["os_component_by_domain"]("files.storage")
+assert(size(file_domain) > 0, "file/storage domain must be populated")
+assert(size(os["os_component_by_domain"]("unknown.domain")) == 0, "unknown domains must return an empty result")
+assert(size(os["os_component_by_platform"]("windows")) > 0, "Windows-tagged inventory must be searchable")
+assert(size(os["os_component_by_platform"]("macos")) > 0, "macOS-tagged inventory must be searchable")
+assert(size(os["os_component_by_platform"]("linux")) > 0, "Linux-tagged inventory must be searchable")
+assert(os["os_component_find_by_id"]("dak.os.component.0001") != nothing, "stable component IDs must resolve")
+assert(os["os_component_find_by_id"]("dak.os.component.9999") == nothing, "unknown component IDs must not resolve")
+assert(os["os_component_find_by_id"]("dak.os.component.1853") != nothing, "the final stable catalog ID must resolve")
+
+make inspect := os["os_action_admit"]("inspect", "current_user", "user-1", "user-1", ["os.inspect"], false)
+assert(inspect == ["OK", "read-only-policy"], "read-only inspection should be admitted with its capability")
+
+make user_change := os["os_action_admit"]("set_theme", "current_user", "user-1", "user-1", ["os.user.write"], false)
+assert(user_change == ["OK", "user-policy-only"], "owned user preferences should use a user-scoped policy")
+
+assert(os["os_action_admit"]("set_theme", "machine", "user-1", "user-1", ["os.user.write"], true)[0] == "DENY",
+    "user preference actions must not become machine-wide changes")
+assert(os["os_action_admit"]("set_theme", "current_user", "user-1", "user-2", ["os.user.write"], true)[0] == "DENY",
+    "user preference actions must reject foreign owners")
+
+make format_without_confirm := os["os_action_admit"]("format_volume", "machine", "admin-1", "volume-1",
+    ["system.admin", "os.action.format_volume"], false)
+assert(format_without_confirm[0] == "DENY", "destructive volume changes require explicit confirmation")
+
+make format_admitted := os["os_action_admit"]("format_volume", "machine", "admin-1", "volume-1",
+    ["system.admin", "os.action.format_volume"], true)
+assert(format_admitted == ["ADMIT", "native-provider-must-revalidate"],
+    "a Reaper policy result must still require native provider revalidation")
+
+assert(os["os_action_admit"]("format_volume", "machine", "admin-1", "volume-1",
+    ["system.admin"], true)[0] == "DENY", "broad admin authority must not replace an exact action capability")
+
+assert(os["os_action_admit"]("write_firmware", "machine", "admin-1", "firmware-0",
+    ["system.admin", "os.action.write_firmware"], true)[0] == "DENY",
+    "non-delegable firmware writes must remain denied by this policy layer")
+
+assert(os["os_service_transition_valid"]("declared", "stopped"), "declared services may become stopped")
+assert(os["os_service_transition_valid"]("stopped", "starting"), "stopped services may begin startup")
+assert(os["os_service_transition_valid"]("starting", "running"), "services may become running after startup")
+assert(os["os_service_transition_valid"]("running", "stopping"), "running services may enter shutdown")
+assert(os["os_service_transition_valid"]("failed", "starting"), "failed services may be retried")
+assert(not os["os_service_transition_valid"]("declared", "running"), "services must not skip startup")
+assert(not os["os_service_transition_valid"]("disabled", "running"), "disabled services must not skip enable/start")
+assert(not os["os_service_transition_valid"]("running", "running"), "service state transitions must not be no-ops")
+assert(not os["os_service_transition_valid"]("running", "unknown"), "unknown service states must be rejected")
+
+emit "dak-os-component-catalog=OK"

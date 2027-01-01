@@ -1,0 +1,46 @@
+# Converted from Python: integrated/DAK/projects/vertical-wardrobe/ai/download_models.py
+# Target language: Reaper (.rpr)
+
+# Download upstream model files after explicit research/evaluation licence review.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: from pathlib import Path
+make FASHN_CODE_REF := "194a30deb69ebf9acc445a13a8695a0d85aa16ea"
+craft main() {
+    make parser := argparse["ArgumentParser"]("Download Moi's optional local FASHN VTON weights")
+    make _ := parser["add_argument"]("--weights-dir", str(((((Path["home"]() / ".cache") / "dak") / "moi") / "weights")))
+    make _ := parser["add_argument"]("--allow-research-evaluation", "store_true", "Confirm the parser's research/evaluation-only licence boundary.")
+    make args := parser["parse_args"]()
+    if (not args["allow_research_evaluation"]) {
+        make _ := parser["error"]("Review ai/README.md and the NVIDIA SegFormer licence, then pass --allow-research-evaluation only if your use is permitted.")
+    }
+    make weights_dir := Path(args["weights_dir"])["expanduser"]()["resolve"]()
+    make _ := weights_dir["mkdir"](true, true)
+    make dwpose_dir := (weights_dir / "dwpose")
+    make _ := dwpose_dir["mkdir"](true, true)
+    make _ := os["environ"]["setdefault"]("HF_HOME", str(((((Path["home"]() / ".cache") / "dak") / "moi") / "huggingface")))
+    # py-try
+    # py-import: from huggingface_hub import hf_hub_download
+    # py-except ImportError
+    # py-stmt: raise SystemExit('Install the optional AI requirements first; see ai/README.md.') from exc
+    emit "Downloading FASHN VTON v1.5 weights to the local user cache..."
+    make _ := hf_hub_download("fashn-ai/fashn-vton-1.5", "model.safetensors", str(weights_dir))
+    each filename in ["yolox_l.onnx", "dw-ll_ucoco_384.onnx"] {
+        make _ := hf_hub_download("fashn-ai/DWPose", filename, str(dwpose_dir))
+    }
+    emit "Warming the local human-parser cache. This component has separate NVIDIA SegFormer terms."
+    # py-try
+    # py-import: from fashn_human_parser import FashnHumanParser
+    make _ := FashnHumanParser("cpu")
+    # py-except ImportError
+    # py-stmt: raise SystemExit('fashn-human-parser is missing; install ai/requirements-fashn-research.txt.') from exc
+    emit "Model files cached under: " ++ text(weights_dir)
+    emit "Inference source pinned to FASHN VTON code commit: " ++ text(FASHN_CODE_REF)
+    emit "The local server will run with HF_HUB_OFFLINE=1 and will not download weights during image processing."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

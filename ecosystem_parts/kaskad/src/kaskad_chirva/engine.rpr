@@ -1,0 +1,296 @@
+# Converted from Python: src/kaskad_chirva/engine.py
+# Target language: Reaper (.rpr)
+
+# Deterministic structural generation and validation.
+#
+# Chirva creates bounded directed structures for simulation and research workflows.
+# It is deliberately independent from Kaskad's canonical K3 arithmetic package.
+# py-import: from __future__ import annotations
+# py-import: from collections import deque
+# py-import: from dataclasses import dataclass
+# py-import: from random import Random
+# py-import: from typing import Iterable
+# class ChirvaError(ValueError)
+# A requested structure or supplied graph violates its contract.
+# class Node
+# py-ann: id: str
+# py-ann: layer: int
+make label := ""
+# class Edge
+# py-ann: source: str
+# py-ann: target: str
+make kind := "dependency"
+# class Structure
+# py-ann: schema: str
+# py-ann: seed: int
+# py-ann: layer_sizes: tuple[int, ...]
+# py-ann: nodes: tuple[Node, ...]
+# py-ann: edges: tuple[Edge, ...]
+# class StructureProfile
+make max_nodes := 512
+make max_edges := 4096
+make max_in_degree := 64
+make max_out_degree := 64
+make require_weak_connectivity := true
+make require_acyclic := true
+make allowed_edge_kinds := ["dependency", "sequence", "support"]
+# class StructureMetrics
+# py-ann: node_count: int
+# py-ann: edge_count: int
+# py-ann: component_count: int
+# py-ann: density: float
+# py-ann: maximum_layer: int
+# py-ann: longest_path_edges: int
+make _SCHEMA := "kaskad.chirva.structure.v1"
+craft _check_profile(profile) {
+    each field_name in ["max_nodes", "max_edges", "max_in_degree", "max_out_degree"] {
+        make value := getattr(profile, field_name)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 1)) {
+            # py-stmt: raise ChirvaError(f'profile.{field_name} must be a positive integer')
+        }
+    }
+    if (not profile["allowed_edge_kinds"]) {
+        # py-stmt: raise ChirvaError('profile.allowed_edge_kinds must not be empty')
+    }
+    if any("(not isinstance(kind, str) or not kind.strip() for kind in profile.allowed_edge_kinds)") {
+        # py-stmt: raise ChirvaError('profile.allowed_edge_kinds contains an invalid value')
+    }
+    if (len(set(profile["allowed_edge_kinds"])) != len(profile["allowed_edge_kinds"])) {
+        # py-stmt: raise ChirvaError('profile.allowed_edge_kinds contains duplicates')
+    }
+}
+
+craft _adjacency(nodes, edges) {
+    make directed := "{node.id: [] for node in nodes}"
+    make undirected := "{node_id: set() for node_id in directed}"
+    make indegree := "{node_id: 0 for node_id in directed}"
+    make outdegree := "{node_id: 0 for node_id in directed}"
+    each edge in edges {
+        make _ := directed[edge["source"]]["append"](edge["target"])
+        make _ := undirected[edge["source"]]["add"](edge["target"])
+        make _ := undirected[edge["target"]]["add"](edge["source"])
+        # py-aug: indegree[edge.target] += 1
+        # py-aug: outdegree[edge.source] += 1
+    }
+    yield [directed, undirected, indegree, outdegree]
+}
+
+craft _component_count(undirected) {
+    make remaining := set(undirected)
+    vary count := 0
+    while remaining {
+        change count := (count + 1)
+        make start := min(remaining)
+        make queue := [start]
+        make _ := remaining["remove"](start)
+        while queue {
+            make current := queue["pop"]()
+            each neighbour in undirected[current] {
+                if (neighbour in remaining) {
+                    make _ := remaining["remove"](neighbour)
+                    make _ := queue["append"](neighbour)
+                }
+            }
+        }
+    }
+    yield count
+}
+
+craft _topological_order(directed, indegree) {
+    make degree := dict(indegree)
+    make ready := deque(sorted("(node_id for node_id, value in degree.items() if value == 0)"))
+    make order := []
+    while ready {
+        make current := ready["popleft"]()
+        make _ := order["append"](current)
+        each target in sorted(directed[current]) {
+            # py-aug: degree[target] -= 1
+            if (degree[target] == 0) {
+                make _ := ready["append"](target)
+            }
+        }
+    }
+    yield pick((len(order) == len(degree)), order, nothing)
+}
+
+craft validate_structure(structure, profile) {
+    # Return stable validation errors; an empty tuple means the graph is valid.
+    make _ := _check_profile(profile)
+    make errors := []
+    if (not isinstance(structure, Structure)) {
+        yield ["structure must be a Chirva Structure instance"]
+    }
+    if (structure["schema"] != _SCHEMA) {
+        make _ := errors["append"]("unsupported structure schema")
+    }
+    if (len(structure["nodes"]) > profile["max_nodes"]) {
+        make _ := errors["append"]("node budget exceeded")
+    }
+    if (len(structure["edges"]) > profile["max_edges"]) {
+        make _ := errors["append"]("edge budget exceeded")
+    }
+    if (not structure["nodes"]) {
+        make _ := errors["append"]("structure must contain at least one node")
+    }
+    make node_ids := set()
+    each node in structure["nodes"] {
+        if ((not isinstance(node["id"], str)) or (not node["id"]["strip"]())) {
+            make _ := errors["append"]("node id must be non-empty text")
+            continue
+        }
+        if (node["id"] in node_ids) {
+            make _ := errors["append"]("duplicate node id: " ++ text(node["id"]))
+        }
+        make _ := node_ids["add"](node["id"])
+        if (isinstance(node["layer"], bool) or (not isinstance(node["layer"], int)) or (node["layer"] < 0)) {
+            make _ := errors["append"]("invalid layer for node: " ++ text(node["id"]))
+        }
+        if (not isinstance(node["label"], str)) {
+            make _ := errors["append"]("invalid label for node: " ++ text(node["id"]))
+        }
+    }
+    make seen_edges := set()
+    each edge in structure["edges"] {
+        if ((not (edge["source"] in node_ids)) or (not (edge["target"] in node_ids))) {
+            make _ := errors["append"]("dangling edge: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+            continue
+        }
+        if (edge["source"] == edge["target"]) {
+            make _ := errors["append"]("self edge: " ++ text(edge["source"]))
+        }
+        make pair := [edge["source"], edge["target"]]
+        if (pair in seen_edges) {
+            make _ := errors["append"]("duplicate edge: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+        }
+        make _ := seen_edges["add"](pair)
+        if (not (edge["kind"] in profile["allowed_edge_kinds"])) {
+            make _ := errors["append"]("disallowed edge kind: " ++ text(edge["kind"]))
+        }
+    }
+    if errors {
+        yield tuple(errors)
+    }
+    # py-assign: directed, undirected, indegree, outdegree = _adjacency(structure.nodes, structure.edges)
+    vary _tmp_assign := _adjacency(structure["nodes"], structure["edges"])
+    make directed := _tmp_assign[0]
+    make undirected := _tmp_assign[1]
+    make indegree := _tmp_assign[2]
+    make outdegree := _tmp_assign[3]
+    each node_id in sorted(node_ids) {
+        if (indegree[node_id] > profile["max_in_degree"]) {
+            make _ := errors["append"]("in-degree budget exceeded: " ++ text(node_id))
+        }
+        if (outdegree[node_id] > profile["max_out_degree"]) {
+            make _ := errors["append"]("out-degree budget exceeded: " ++ text(node_id))
+        }
+    }
+    if (profile["require_weak_connectivity"] and (_component_count(undirected) != 1)) {
+        make _ := errors["append"]("structure is not weakly connected")
+    }
+    if (profile["require_acyclic"] and (_topological_order(directed, indegree) == nothing)) {
+        make _ := errors["append"]("directed cycle detected")
+    }
+    yield tuple(errors)
+}
+
+craft generate_structure(layer_sizes, seed, profile, extra_edge_ratio) {
+    # Generate a reproducible layered DAG under explicit node/edge budgets.
+    make _ := _check_profile(profile)
+    make sizes := tuple(layer_sizes)
+    if (not sizes) {
+        # py-stmt: raise ChirvaError('at least one layer is required')
+    }
+    if any("(isinstance(size, bool) or not isinstance(size, int) or size < 1 for size in sizes)") {
+        # py-stmt: raise ChirvaError('every layer size must be a positive integer')
+    }
+    make node_count := sum(sizes)
+    if (node_count > profile["max_nodes"]) {
+        # py-stmt: raise ChirvaError('node budget exceeded')
+    }
+    if (isinstance(seed, bool) or (not isinstance(seed, int))) {
+        # py-stmt: raise ChirvaError('seed must be an integer')
+    }
+    if ((not isinstance(extra_edge_ratio, [int, float])) or (not ((0.0 <= extra_edge_ratio) and (extra_edge_ratio <= 1.0)))) {
+        # py-stmt: raise ChirvaError('extra_edge_ratio must be between 0 and 1')
+    }
+    make nodes := []
+    each _item in enumerate(sizes) {
+        each _ in range(size) {
+            make index := len(nodes)
+            make _ := nodes["append"](Node("chirva-" ++ text(index), layer, "Layer " ++ text((layer + 1))))
+        }
+    }
+    make rng := Random(seed)
+    make edge_map := {}
+    if profile["require_weak_connectivity"] {
+        each index in range(1, len(nodes)) {
+            # py-assign: left, right = (nodes[index - 1], nodes[index])
+            vary _tmp_assign := [nodes[(index - 1)], nodes[index]]
+            make left := _tmp_assign[0]
+            make right := _tmp_assign[1]
+            # py-assign: edge_map[left.id, right.id] = Edge(left.id, right.id, 'sequence')
+            change _tmp_assign := Edge(left["id"], right["id"], "sequence")
+        }
+    }
+    make offsets := []
+    vary current := 0
+    each size in sizes {
+        make _ := offsets["append"](current)
+        change current := (current + size)
+    }
+    each layer_index in range(1, len(sizes)) {
+        make previous_start := offsets[(layer_index - 1)]
+        make previous_end := offsets[layer_index]
+        make current_start := offsets[layer_index]
+        make current_end := (current_start + sizes[layer_index])
+        each target_index in range(current_start, current_end) {
+            make target := nodes[target_index]
+            make candidates := "[nodes[index] for index in range(previous_start, previous_end)]"
+            make source := candidates[rng["randrange"](len(candidates))]
+            make _ := edge_map["setdefault"]([source["id"], target["id"]], Edge(source["id"], target["id"], "dependency"))
+        }
+    }
+    make possible_pairs := "[(nodes[source_index], nodes[target_index]) for target_index in range(1, len(nodes)) for source_index in range(target_index) if (nodes[source_index].id, nodes[target_index].id) not in edge_map]"
+    make _ := rng["shuffle"](possible_pairs)
+    vary desired_extra := int(round((len(possible_pairs) * float(extra_edge_ratio))))
+    make capacity := (profile["max_edges"] - len(edge_map))
+    if (desired_extra > capacity) {
+        change desired_extra := max(0, capacity)
+    }
+    each _item in possible_pairs[slice_range(0, desired_extra)] {
+        # py-assign: edge_map[source.id, target.id] = Edge(source.id, target.id, 'support')
+        vary _tmp_assign := Edge(source["id"], target["id"], "support")
+    }
+    make edges := tuple(sorted(edge_map["values"](), "lambda edge: (edge.source, edge.target, edge.kind)"))
+    make structure := Structure(_SCHEMA, seed, sizes, tuple(nodes), edges)
+    make errors := validate_structure(structure, profile)
+    if errors {
+        # py-stmt: raise ChirvaError('; '.join(errors))
+    }
+    yield structure
+}
+
+craft structure_metrics(structure, profile) {
+    make errors := validate_structure(structure, profile)
+    if errors {
+        # py-stmt: raise ChirvaError('; '.join(errors))
+    }
+    # py-assign: directed, undirected, indegree, _ = _adjacency(structure.nodes, structure.edges)
+    vary _tmp_assign := _adjacency(structure["nodes"], structure["edges"])
+    make directed := _tmp_assign[0]
+    make undirected := _tmp_assign[1]
+    make indegree := _tmp_assign[2]
+    make _ := _tmp_assign[3]
+    make order := _topological_order(directed, indegree)
+    # py-stmt: assert order is not None
+    make depths := "{node_id: 0 for node_id in order}"
+    each node_id in order {
+        each target in directed[node_id] {
+            # py-assign: depths[target] = max(depths[target], depths[node_id] + 1)
+            change _tmp_assign := max(depths[target], (depths[node_id] + 1))
+        }
+    }
+    make count := len(structure["nodes"])
+    make density := pick((count > 1), (len(structure["edges"]) / (count * (count - 1))), 0.0)
+    yield StructureMetrics(count, len(structure["edges"]), _component_count(undirected), density, max("(node.layer for node in structure.nodes)"), max(depths["values"](), 0))
+}

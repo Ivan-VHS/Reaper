@@ -1,0 +1,113 @@
+# Converted from Python: integrated/DAK/tests/test_desktop.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dakos.desktop.service import StartupManager, audit_desktop, list_desktop_items, move_desktop_items_to_inbox
+# class DesktopAuditTests(unittest.TestCase)
+craft DesktopAuditTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.home = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    # py-assign: self.desktop = self.home / 'Desktop'
+    change _tmp_assign := (self["home"] / "Desktop")
+    make _ := self["desktop"]["mkdir"]()
+}
+
+craft DesktopAuditTests__test_audit_is_read_only_and_flags_temporary_names(self) {
+    make _ := (self["desktop"] / "Screenshot 2026-11-23.png")["write_bytes"]("b'image'")
+    make _ := (self["desktop"] / "project-notes.md")["write_text"]("notes", "utf-8")
+    make before := sorted("(item.name for item in self.desktop.iterdir())")
+    make report := audit_desktop(self["home"])
+    make _ := self["assertEqual"](report["schema"], "dakos.desktop-audit.v1")
+    make _ := self["assertEqual"](report["desktop"]["count"], 2)
+    make _ := self["assertTrue"](any("(item['looks_temporary'] for item in report['desktop']['items'])"))
+    make _ := self["assertEqual"](report["operations_performed"]["files_deleted"], 0)
+    make _ := self["assertEqual"](sorted("(item.name for item in self.desktop.iterdir())"), before)
+}
+
+craft DesktopAuditTests__test_move_to_inbox_preserves_files_and_never_overwrites(self) {
+    make _ := (self["desktop"] / "notes.txt")["write_text"]("new", "utf-8")
+    make inbox := (self["home"] / "Inbox")
+    make _ := inbox["mkdir"]()
+    make _ := (inbox / "notes.txt")["write_text"]("existing", "utf-8")
+    make result := move_desktop_items_to_inbox(["notes.txt"], self["home"])
+    make _ := self["assertEqual"](len(result["moved"]), 1)
+    make _ := self["assertEqual"]((inbox / "notes.txt")["read_text"]("utf-8"), "existing")
+    make _ := self["assertEqual"]((inbox / "notes (2).txt")["read_text"]("utf-8"), "new")
+    make _ := self["assertFalse"]((self["desktop"] / "notes.txt")["exists"]())
+    make _ := self["assertEqual"](result["deleted"], 0)
+    make _ := self["assertEqual"](result["overwritten"], 0)
+}
+
+craft DesktopAuditTests__test_move_rejects_paths_folders_and_symlinks(self) {
+    make _ := (self["desktop"] / "folder")["mkdir"]()
+    make _ := (self["desktop"] / "safe.txt")["write_text"]("ok", "utf-8")
+    # py-try
+    make _ := (self["desktop"] / "link.txt")["symlink_to"]((self["desktop"] / "safe.txt"))
+    # py-except (OSError, NotImplementedError)
+    # pass
+    make result := move_desktop_items_to_inbox(["../outside.txt", "folder", "safe.txt", "link.txt"], self["home"])
+    make _ := self["assertEqual"](len(result["moved"]), 1)
+    make rejected := "{row['name'] for row in result['rejected']}"
+    make _ := self["assertIn"]("../outside.txt", rejected)
+    make _ := self["assertIn"]("folder", rejected)
+    make _ := self["assertEqual"](((self["home"] / "Inbox") / "safe.txt")["read_text"]("utf-8"), "ok")
+}
+
+craft DesktopAuditTests__test_item_limit_is_validated(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := list_desktop_items(self["home"], 0)
+}
+
+# class StartupManagerTests(unittest.TestCase)
+craft StartupManagerTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.home = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    # py-assign: self.startup = self.home / '.config' / 'autostart'
+    change _tmp_assign := ((self["home"] / ".config") / "autostart")
+    # py-assign: self.disabled = self.home / '.config' / 'dakos' / 'disabled-autostart'
+    change _tmp_assign := (((self["home"] / ".config") / "dakos") / "disabled-autostart")
+    make _ := self["startup"]["mkdir"](true)
+    make _ := (self["startup"] / "backup-agent.desktop")["write_text"]("[Desktop Entry]\nName=Backup Agent\n", "utf-8")
+    # py-assign: self.manager = StartupManager(self.home, platform_name='Linux', startup_dir=self.startup, disabled_dir=self.disabled, backup_dir=self.home / '.config' / 'dakos' / 'startup-backups')
+    change _tmp_assign := StartupManager(self["home"], "Linux", self["startup"], self["disabled"], (((self["home"] / ".config") / "dakos") / "startup-backups"))
+}
+
+craft StartupManagerTests__test_disable_and_restore_are_reversible(self) {
+    make entry_id := StartupManager["_id"]("folder", "backup-agent.desktop")
+    make _ := self["assertTrue"](self["manager"]["list_entries"]()[0]["enabled"])
+    make disabled := self["manager"]["set_enabled"](entry_id, false)
+    make _ := self["assertFalse"](disabled["enabled"])
+    make _ := self["assertTrue"]((self["disabled"] / "backup-agent.desktop")["is_file"]())
+    make _ := self["assertFalse"](self["manager"]["list_entries"]()[0]["enabled"])
+    make restored := self["manager"]["set_enabled"](entry_id, true)
+    make _ := self["assertTrue"](restored["enabled"])
+    make _ := self["assertTrue"]((self["startup"] / "backup-agent.desktop")["is_file"]())
+    make _ := self["assertFalse"]((self["disabled"] / "backup-agent.desktop")["exists"]())
+}
+
+craft StartupManagerTests__test_rejects_traversal_and_unknown_scope(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["manager"]["set_enabled"]("folder:%2E%2E%2Fstartup", false)
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["manager"]["set_enabled"]("machine:system-entry", false)
+}
+
+craft StartupManagerTests__test_restore_refuses_to_overwrite_existing_item(self) {
+    make entry_id := StartupManager["_id"]("folder", "backup-agent.desktop")
+    make _ := self["manager"]["set_enabled"](entry_id, false)
+    make _ := (self["startup"] / "backup-agent.desktop")["write_text"]("another entry", "utf-8")
+    # py-with: self.assertRaises(FileExistsError)
+    make _ := self["manager"]["set_enabled"](entry_id, true)
+    make _ := self["assertTrue"]((self["disabled"] / "backup-agent.desktop")["exists"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,71 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/core.py
+# Target language: Reaper (.rpr)
+
+# Unified parse, type, effect and Typed AST pipeline for Reaper Core v2.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import hashlib
+# py-import: from typing import Any, Iterable
+# py-import: from ..errors import ReaperError
+# py-import: from ..parser import Node, parse
+# py-import: from ..typecheck import TypeChecker
+# py-import: from .effects import EffectReport, analyze_effects
+# py-import: from .typed_ast import TypedAstResult, build_typed_ast
+# class CoreCompilation
+# py-ann: source_id: str
+# py-ann: source_digest: str
+# py-ann: syntax_version: str
+# py-ann: typed_ast: dict[str, Any] | None
+# py-ann: effects: EffectReport | None
+# py-ann: diagnostics: tuple[dict[str, Any], ...]
+# @property
+craft CoreCompilation__ok(self) {
+    yield (not any("(item.get('severity') == 'error' for item in self.diagnostics)"))
+}
+
+craft CoreCompilation__as_dict(self, include_ast) {
+    make result := {"schema": "reaper.compilation.v2", "source_id": self["source_id"], "source_digest": self["source_digest"], "syntax": self["syntax_version"], "ok": self["ok"], "effects": pick((self["effects"] == nothing), nothing, self["effects"]["as_dict"]()), "diagnostics": list(self["diagnostics"])}
+    if include_ast {
+        # py-assign: result['typed_ast'] = self.typed_ast
+        vary _tmp_assign := self["typed_ast"]
+    }
+    yield result
+}
+
+craft compile_source(source, source_id) {
+    # Compile one source unit through the shared parser, type and effect passes.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('Reaper source must be text')
+    }
+    make digest := hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"]()
+    make diagnostics := []
+    # py-try
+    make tree := parse(source, source_id)
+    # py-except ReaperError
+    make span := getattr(error, "span", nothing)
+    make _ := diagnostics["append"]({"code": "RPR-SYN-0001", "message": str(error), "severity": "error", "line": int(getattr(span, "line", 1)), "column": int(getattr(span, "col", 1)), "stage": "syntax"})
+    yield CoreCompilation(source_id, digest, "reaper.syntax/core-v2", nothing, nothing, tuple(diagnostics))
+    make checker := TypeChecker(source_id)
+    make types_by_node := {}
+    make original_expression := checker["_expression"]
+    craft tracked_expression(node) {
+        make result := original_expression(node)
+        # py-assign: types_by_node[id(node)] = result
+        vary _tmp_assign := result
+        yield result
+    }
+
+    # py-assign: checker._expression = tracked_expression
+    vary _tmp_assign := tracked_expression
+    # py-try
+    make type_result := checker["check"](tree)
+    make _ := diagnostics["extend"]("({**item.as_dict(), 'stage': 'type'} for item in type_result.diagnostics)")
+    # py-except (ReaperError, ValueError, TypeError)
+    make _ := diagnostics["append"]({"code": "RPR-TYP-9000", "message": str(error), "severity": "error", "line": 1, "column": 1, "stage": "type"})
+    make effect_report := analyze_effects(tree, allowed_effects)
+    make _ := diagnostics["extend"]("({**item.as_dict(), 'stage': 'effects'} for item in effect_report.diagnostics)")
+    make typed_result := build_typed_ast(source, source_id, tree, types_by_node, effect_report)
+    make _ := diagnostics["extend"]("({**item.as_dict(), 'stage': 'typed-ast'} for item in typed_result.diagnostics)")
+    make _ := diagnostics["sort"]("lambda item: (item.get('line', 1), item.get('column', 1), item.get('code', ''), item.get('message', ''))")
+    yield CoreCompilation(source_id, digest, "reaper.syntax/core-v2", typed_result["document"], effect_report, tuple(diagnostics))
+}

@@ -1,0 +1,575 @@
+# Converted from Python: python/dak/illidia_engine.py
+# Target language: Reaper (.rpr)
+
+# Illidia GameWeave: deterministic compatibility planning and local evidence.
+#
+# This module is deliberately host-side and read-only during planning. It does not
+# start runtimes, install components, change host policy, or claim gameplay proof.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import stat
+# py-import: import tempfile
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make PLAN_SCHEMA := "dak.illidia-gameweave-plan.v1"
+make DNA_SCHEMA := "dak.illidia-compat-dna.v1"
+make LEDGER_SCHEMA := "dak.illidia-compatibility-ledger.v1"
+make RUNTIME_LOCK_SCHEMA := "dak.illidia-runtime-lock.v1"
+make CAPSULE_SNAPSHOT_SCHEMA := "dak.illidia-capsule-snapshot.v1"
+make FRAMEPULSE_SCHEMA := "dak.illidia-framepulse.v1"
+make MAX_FRAME_SAMPLES := 250000
+make MAX_CAPSULE_METADATA_BYTES := (256 * 1024)
+make _SAFE_ID := re["compile"]("^[a-z0-9][a-z0-9-]{0,47}$")
+make _SAFE_SNAPSHOT := re["compile"]("^[0-9a-f]{16,64}$")
+# class GameWeaveError(ValueError)
+# Raised when an Illidia planning or evidence contract is invalid.
+craft _now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]()
+}
+
+craft _safe_game_id(value) {
+    if ((not isinstance(value, str)) or (not _SAFE_ID["fullmatch"](value))) {
+        # py-stmt: raise GameWeaveError('game ID must be a stable lowercase identifier')
+    }
+    yield value
+}
+
+craft canonical_digest(value) {
+    make encoded := json["dumps"](value, true, [",", ":"], false, false)["encode"]("utf-8")
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+craft _host_architecture(value) {
+    make machine := (value or platform["machine"]())["casefold"]()
+    make aliases := {"amd64": "x86_64", "x64": "x86_64", "x86_64": "x86_64", "i386": "x86", "i486": "x86", "i586": "x86", "i686": "x86", "x86": "x86", "arm64": "aarch64", "aarch64": "aarch64", "armv7l": "armv7", "armv7": "armv7"}
+    yield aliases["get"](machine, machine["replace"]("-", "_"))
+}
+
+craft _read_linux_cpu_features(path) {
+    # py-try
+    # py-with: path.open('r', encoding='utf-8', errors='replace')
+    make content := stream["read"](((2 * 1024) * 1024))
+    # py-except OSError
+    yield []
+    each line in content["splitlines"]() {
+        # py-assign: key, separator, value = line.partition(':')
+        vary _tmp_assign := line["partition"](":")
+        make key := _tmp_assign[0]
+        make separator := _tmp_assign[1]
+        make value := _tmp_assign[2]
+        if (separator and (key["strip"]()["casefold"]() in ["flags", "features"])) {
+            yield sorted(set(value["split"]()))
+        }
+    }
+    yield []
+}
+
+craft _read_linux_memory(path) {
+    # py-try
+    # py-with: path.open('r', encoding='ascii', errors='replace')
+    each line in stream {
+        if line["startswith"]("MemTotal:") {
+            make parts := line["split"]()
+            if ((len(parts) >= 2) and parts[1]["isdigit"]()) {
+                yield (int(parts[1]) * 1024)
+            }
+        }
+    }
+    # py-except OSError
+    # pass
+    yield nothing
+}
+
+craft _linux_gpu_inventory(root) {
+    make devices := []
+    if (not root["is_dir"]()) {
+        yield devices
+    }
+    # py-try
+    make entries := sorted(root["iterdir"](), "lambda item: item.name")
+    # py-except OSError
+    yield devices
+    each entry in entries[slice_range(0, 64)] {
+        if (not re["fullmatch"]("card[0-9]+", entry["name"])) {
+            continue
+        }
+        make device_root := (entry / "device")
+        make values := {"drm_node": entry["name"]}
+        each key in ["vendor", "device"] {
+            # py-try
+            make value := (device_root / key)["read_text"]("ascii")["strip"]()["lower"]()
+            # py-except OSError
+            continue
+            if re["fullmatch"]("0x[0-9a-f]{4}", value) {
+                # py-assign: values[key] = value
+                vary _tmp_assign := value
+            }
+        }
+        if (len(values) > 1) {
+            make _ := devices["append"](values)
+        }
+    }
+    yield devices
+}
+
+craft _vulkan_loader_present() {
+    # Probe known loader directories without invoking ldconfig, gcc or other tools.
+    make candidates := []
+    each value in os["environ"]["get"]("LD_LIBRARY_PATH", "")["split"](os["pathsep"]) {
+        if value {
+            make _ := candidates["append"](Path(value)["expanduser"]())
+        }
+    }
+    make roots := [Path("/lib"), Path("/lib64"), Path("/usr/lib"), Path("/usr/lib64"), Path("/usr/local/lib")]
+    each root in roots {
+        make _ := candidates["append"](root)
+        if root["is_dir"]() {
+            # py-try
+            make _ := candidates["extend"]("(item for item in root.iterdir() if item.is_dir())")
+            # py-except OSError
+            continue
+        }
+    }
+    make seen := set()
+    each folder in candidates[slice_range(0, 1024)] {
+        make key := str(folder)
+        if (key in seen) {
+            continue
+        }
+        make _ := seen["add"](key)
+        # py-try
+        each entry in folder["glob"]("libvulkan.so*") {
+            if entry["is_file"]() {
+                yield true
+            }
+        }
+        # py-except OSError
+        continue
+    }
+    yield false
+}
+
+craft host_capabilities() {
+    # Collect bounded, read-only host facts without invoking external commands.
+    make system := (platform_name or platform["system"]())["casefold"]()
+    make arch := _host_architecture(architecture)
+    vary cpu_features := []
+    vary memory_total := nothing
+    vary gpu_devices := []
+    vary render_nodes := []
+    vary vulkan_loader := false
+    if (system == "linux") {
+        make root := Path(proc_root)
+        change cpu_features := _read_linux_cpu_features((root / "cpuinfo"))
+        change memory_total := _read_linux_memory((root / "meminfo"))
+        make drm_path := Path(drm_root)
+        change gpu_devices := _linux_gpu_inventory(drm_path)
+        # py-try
+        change render_nodes := sorted("(item.name for item in drm_path.iterdir() if re.fullmatch('renderD[0-9]+', item.name))")[slice_range(0, 32)]
+        # py-except OSError
+        change render_nodes := []
+        change vulkan_loader := _vulkan_loader_present()
+    }
+    yield {"schema": "dak.illidia-host-capabilities.v1", "host_os": pick((system == "windows"), "windows", pick((system == "darwin"), "macos", system)), "host_architecture": arch, "logical_cpu_count": os["cpu_count"](), "cpu_features": cpu_features, "memory_total_bytes": memory_total, "gpu_devices": gpu_devices, "drm_render_nodes": render_nodes, "vulkan_loader_found": vulkan_loader, "probe_scope": "read-only-local", "network_access_performed": false, "commands_executed": false, "processes_started": false, "system_settings_changed": false}
+}
+
+craft runtime_fingerprint(runtimes) {
+    # Fingerprint detected runtime entry points without executing them.
+    make rows := []
+    each item in runtimes["get"]("runtimes", []) {
+        if (not isinstance(item, dict)) {
+            continue
+        }
+        make command := item["get"]("command")
+        make identity := {"id": item["get"]("id"), "available": bool(item["get"]("available")), "formats": item["get"]("formats", [])}
+        if (isinstance(command, list) and command and isinstance(command[0], str)) {
+            make path := Path(command[0])
+            # py-try
+            make resolved := path["resolve"](true)
+            make metadata := resolved["stat"]()
+            # py-assign: identity['entrypoint'] = {'path': str(resolved), 'device': metadata.st_dev, 'inode': metadata.st_ino, 'size': metadata.st_size, 'mtime_ns': metadata.st_mtime_ns, 'mode': stat.S_IMODE(metadata.st_mode), 'regular_file': stat.S_ISREG(metadata.st_mode)}
+            vary _tmp_assign := {"path": str(resolved), "device": metadata["st_dev"], "inode": metadata["st_ino"], "size": metadata["st_size"], "mtime_ns": metadata["st_mtime_ns"], "mode": stat["S_IMODE"](metadata["st_mode"]), "regular_file": stat["S_ISREG"](metadata["st_mode"])}
+            if (stat["S_ISREG"](metadata["st_mode"]) and (metadata["st_size"] <= ((512 * 1024) * 1024))) {
+                make digest := hashlib["sha256"]()
+                # py-with: resolved.open('rb')
+                each block in iter("lambda: stream.read(1024 * 1024)", "b''") {
+                    make _ := digest["update"](block)
+                }
+                # py-assign: identity['entrypoint']['content_sha256'] = digest.hexdigest()
+                change _tmp_assign := digest["hexdigest"]()
+            } else {
+                # py-assign: identity['entrypoint']['content_sha256'] = None
+                change _tmp_assign := nothing
+            }
+            # py-except OSError
+            # py-assign: identity['entrypoint'] = {'path': str(path), 'present': False}
+            change _tmp_assign := {"path": str(path), "present": false}
+        }
+        make _ := rows["append"](identity)
+    }
+    make _ := rows["sort"]("lambda item: str(item.get('id', ''))")
+    yield canonical_digest({"runtimes": rows})
+}
+
+craft _runtime_ids(runtimes) {
+    make result := set()
+    each item in runtimes["get"]("runtimes", []) {
+        if (isinstance(item, dict) and (item["get"]("available") == true)) {
+            make runtime_id := item["get"]("id")
+            if isinstance(runtime_id, str) {
+                make _ := result["add"](runtime_id)
+            }
+        }
+    }
+    yield result
+}
+
+craft _cpu_route(binary, host, runtime_ids) {
+    make target := str(binary["get"]("architecture", "unknown"))
+    make native := str(host["get"]("host_architecture", "unknown"))
+    make file_format := str(binary["get"]("format", ""))
+    if (target == native) {
+        yield {"provider": "native", "status": "ready", "reason": "target ISA matches host ISA"}
+    }
+    if ((target == "x86") and (native == "x86_64")) {
+        yield {"provider": "native-x86-compat", "status": "ready", "reason": "x86 instructions execute on x86-64; OS ABI still needs its own layer"}
+    }
+    if file_format["startswith"]("ELF") {
+        if ((native == "aarch64") and (target == "x86_64") and ("box64" in runtime_ids)) {
+            yield {"provider": "box64", "status": "conditional", "reason": "Box64 is present; target sysroot and libraries remain external requirements"}
+        }
+        make qemu_id := "qemu-" ++ text(target)
+        if (qemu_id in runtime_ids) {
+            yield {"provider": qemu_id, "status": "conditional", "reason": "QEMU user-mode is present; target sysroot and libraries remain external requirements"}
+        }
+    }
+    if (file_format["startswith"]("PE") and (native == "aarch64")) {
+        make candidates := "[name for name in ('fex', 'box64', 'qemu-x86_64') if name in runtime_ids]"
+        if candidates {
+            yield {"provider": candidates[0], "status": "conditional", "reason": "CPU translator detected; its Windows ABI integration is not implied"}
+        }
+    }
+    yield {"provider": nothing, "status": "unsupported", "reason": "no qualified CPU route for " ++ text(target) ++ " on " ++ text(native)}
+}
+
+craft build_compat_dna(binary, runtimes, host, bridge_plan) {
+    # Describe each compatibility dimension independently; never emit a game rating.
+    make runtime_ids := _runtime_ids(runtimes)
+    make cpu := _cpu_route(binary, host, runtime_ids)
+    make file_format := str(binary["get"]("format", ""))
+    make host_os := str(host["get"]("host_os", "unknown"))
+    make backend := (bridge_plan or {})["get"]("backend")
+    if file_format["startswith"]("ELF") {
+        if ((host_os == "linux") and (cpu["status"] == "ready")) {
+            vary abi_status := "ready"
+            vary abi_reason := "native Linux ABI requested"
+        } else {
+            if ((host_os == "linux") and (cpu["status"] == "conditional")) {
+                vary abi_status := "conditional"
+                vary abi_reason := "CPU user-mode translation still requires a matching guest sysroot and libraries"
+            } else {
+                vary abi_status := "unsupported"
+                vary abi_reason := "ELF requires a Linux host and a qualified native or translated CPU route"
+            }
+        }
+        vary abi := {"provider": pick((host_os == "linux"), "linux-native-abi", nothing), "status": abi_status, "reason": abi_reason}
+    } else {
+        if (file_format["startswith"]("PE") and (host_os == "windows")) {
+            vary abi := {"provider": "windows-native", "status": "ready", "reason": "PE is delegated to the Windows host loader"}
+        } else {
+            if (file_format["startswith"]("PE") and (host_os == "linux")) {
+                make available := ((backend in ["wine", "proton", "bottles", "crossover"]) or bool(runtime_ids["intersection"](["wine", "proton", "bottles", "crossover"])))
+                vary abi := {"provider": pick((backend in ["wine", "proton", "bottles", "crossover"]), backend, nothing), "status": pick(available, "conditional", "unavailable"), "reason": "a detected Wine-compatible runtime is not proof of API or game compatibility"}
+            } else {
+                vary abi := {"provider": nothing, "status": "unknown", "reason": "format or host ABI is not qualified"}
+            }
+        }
+    }
+    make graphics := {"provider": pick(host["get"]("vulkan_loader_found"), "vulkan-loader", nothing), "status": pick(host["get"]("vulkan_loader_found"), "detected", "unknown"), "vulkan_render_nodes": list(host["get"]("drm_render_nodes", [])), "reason": "loader presence does not prove a driver feature set or Direct3D compatibility"}
+    yield {"schema": DNA_SCHEMA, "binary": {"format": binary["get"]("format"), "architecture": binary["get"]("architecture"), "machine": binary["get"]("machine"), "sha256": binary["get"]("sha256")}, "host": {"os": host_os, "architecture": host["get"]("host_architecture"), "logical_cpu_count": host["get"]("logical_cpu_count"), "memory_total_bytes": host["get"]("memory_total_bytes"), "gpu_devices": host["get"]("gpu_devices", []), "cpu_features": host["get"]("cpu_features", [])}, "dimensions": {"cpu": cpu, "os_abi": abi, "graphics": graphics, "runtime": {"status": pick(runtime_ids, "detected", "unknown"), "available": sorted(runtime_ids), "reason": "runtime discovery is local and does not execute providers"}, "anti_cheat": {"status": "unknown", "reason": "no anti-cheat compatibility probe is performed"}, "gameplay": {"status": "unknown", "reason": "no game process or gameplay test is performed"}}, "confidence": "static-and-local-inventory-only", "game_compatibility_rating": nothing, "gameplay_verified": false, "processes_started": false, "network_access_performed": false}
+}
+
+craft build_gameweave_plan(game_id, binary, runtimes, host, bridge_plan) {
+    # Create a deterministic multi-layer launch graph over the shared DuckBridge plan.
+    change game_id := _safe_game_id(game_id)
+    make dna := build_compat_dna(binary, runtimes, host, bridge_plan)
+    make dimensions := dna["dimensions"]
+    make file_format := str(binary["get"]("format", ""))
+    make host_os := host["get"]("host_os")
+    make bridge_status := bridge_plan["get"]("status", "unsupported")
+    make backend := bridge_plan["get"]("backend")
+    make cpu := dimensions["cpu"]
+    make abi := dimensions["os_abi"]
+    make nodes := [{"id": "binary-inspection", "layer": "identity", "provider": "Illidia PE/ELF inspector", "status": "static-pass", "evidence": [binary["get"]("format"), binary["get"]("architecture"), binary["get"]("sha256")]}, {"id": "cpu-translation", "layer": "cpu", "provider": cpu["get"]("provider"), "status": cpu["get"]("status"), "evidence": [cpu["get"]("reason")]}, {"id": "os-abi", "layer": "operating-system", "provider": abi["get"]("provider"), "status": abi["get"]("status"), "evidence": [abi["get"]("reason")]}, {"id": "graphics-translation", "layer": "graphics", "provider": "native-vulkan-or-host-graphics", "status": dimensions["graphics"]["status"], "evidence": [dimensions["graphics"]["reason"]]}, {"id": "runtime-capsule", "layer": "runtime", "provider": pick((file_format["startswith"]("PE") and (host_os == "linux")), "per-game-compatdata", "native-environment"), "status": pick((bridge_status == "ready"), "planned-not-created", "pending"), "evidence": ["Illidia creates per-game compatibility data only during explicit launch"]}, {"id": "process-session", "layer": "session", "provider": "host-subprocess", "status": "awaiting-user-approval", "evidence": ["process creation is deferred until launch and digest approval"]}]
+    if ((bridge_status == "ready") and (cpu["status"] in ["ready", "conditional"]) and (abi["status"] in ["ready", "conditional"])) {
+        vary status := "ready-to-review"
+    } else {
+        if (bridge_status == "needs_configuration") {
+            vary status := "needs-configuration"
+        } else {
+            vary status := "unsupported-or-blocked"
+        }
+    }
+    make argv := bridge_plan["get"]("argv", [])
+    make environment := bridge_plan["get"]("environment", {})
+    if ((not isinstance(argv, list)) or (not all("(isinstance(item, str) for item in argv)"))) {
+        # py-stmt: raise GameWeaveError('DuckBridge returned an invalid argv vector')
+    }
+    if ((not isinstance(environment, dict)) or (not all("(isinstance(key, str) and isinstance(value, str) for key, value in environment.items())"))) {
+        # py-stmt: raise GameWeaveError('DuckBridge returned an invalid environment map')
+    }
+    make fingerprint := runtime_fingerprint(runtimes)
+    make host_fingerprint := canonical_digest({"host_os": host_os, "host_architecture": host["get"]("host_architecture"), "logical_cpu_count": host["get"]("logical_cpu_count"), "cpu_features": sorted(host["get"]("cpu_features", [])), "memory_total_bytes": host["get"]("memory_total_bytes"), "gpu_devices": sorted(host["get"]("gpu_devices", []), "lambda item: json.dumps(item, sort_keys=True)"), "drm_render_nodes": sorted(host["get"]("drm_render_nodes", [])), "vulkan_loader_found": bool(host["get"]("vulkan_loader_found"))})
+    make digest_payload := {"schema": PLAN_SCHEMA, "game_id": game_id, "binary_sha256": binary["get"]("sha256"), "host_os": host_os, "host_architecture": host["get"]("host_architecture"), "host_capability_fingerprint": host_fingerprint, "backend": backend, "argv": argv, "environment": environment, "runtime_fingerprint": fingerprint, "nodes": nodes}
+    make plan_digest := canonical_digest(digest_payload)
+    yield {"schema": PLAN_SCHEMA, "game_id": game_id, "status": status, "plan_digest": plan_digest, "runtime_fingerprint": fingerprint, "host_capability_fingerprint": host_fingerprint, "binary": {"path": binary["get"]("path"), "format": binary["get"]("format"), "architecture": binary["get"]("architecture"), "sha256": binary["get"]("sha256")}, "host": {"os": host_os, "architecture": host["get"]("host_architecture")}, "backend": backend, "graph": nodes, "launch": {"argv": argv, "environment": environment, "required_configuration": bridge_plan["get"]("required_configuration", []), "warnings": bridge_plan["get"]("warnings", [])}, "explanation": ["CPU route: " ++ text((cpu["get"]("provider") or "none")) ++ " (" ++ text(cpu["get"]("status")) ++ ").", "OS ABI route: " ++ text((abi["get"]("provider") or "none")) ++ " (" ++ text(abi["get"]("status")) ++ ").", "Graphics evidence: " ++ text(dimensions["graphics"]["status"]) ++ "; no per-game rendering test was performed.", "The plan is deterministic for the same executable, host facts and detected runtime entry points."], "execution_started": false, "system_mutations_performed": false, "network_access_performed": false, "gameplay_verified": false}
+}
+
+craft build_compatibility_ledger(game_id, dna, plan) {
+    # Produce an evidence ledger with conservative maturity labels.
+    make dimensions := dna["get"]("dimensions", {})
+    make records := []
+    each key in ["cpu", "os_abi", "graphics", "runtime", "anti_cheat", "gameplay"] {
+        make dimension := dimensions["get"](key, {})
+        make _ := records["append"]({"area": key, "status": str(dimension["get"]("status", "unknown"))["upper"]()["replace"]("-", "_"), "provider": dimension["get"]("provider"), "reason": dimension["get"]("reason", "no evidence"), "evidence_scope": "static-or-local-inventory"})
+    }
+    yield {"schema": LEDGER_SCHEMA, "game_id": _safe_game_id(game_id), "plan_digest": plan["get"]("plan_digest"), "overall": "NOT_VERIFIED", "areas": records, "claims": {"binary_inspected": true, "runtime_found": (dimensions["get"]("runtime", {})["get"]("status") == "detected"), "process_started": false, "gameplay_verified": false, "anti_cheat_verified": false}, "evidence_timestamp": _now(), "network_access_performed": false}
+}
+
+craft framepulse_report(frame_times_ms) {
+    # Summarize externally captured frame times; does not run or instrument a game.
+    if ((not isinstance(frame_times_ms, list)) or (not frame_times_ms) or (len(frame_times_ms) > MAX_FRAME_SAMPLES)) {
+        # py-stmt: raise GameWeaveError(f'frame times must contain 1..{MAX_FRAME_SAMPLES} samples')
+    }
+    make values := []
+    each _item in enumerate(frame_times_ms) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            # py-stmt: raise GameWeaveError(f'frame_times_ms[{index}] must be a number')
+        }
+        make number := float(value)
+        if ((not math["isfinite"](number)) or (number <= 0) or (number > 10000)) {
+            # py-stmt: raise GameWeaveError(f'frame_times_ms[{index}] must be finite and within (0, 10000]')
+        }
+        make _ := values["append"](number)
+    }
+    make ordered := sorted(values)
+    craft percentile(fraction) {
+        make position := max(0, min((len(ordered) - 1), (math["ceil"]((fraction * len(ordered))) - 1)))
+        yield ordered[position]
+    }
+
+    make mean := (sum(values) / len(values))
+    make tail_1 := ordered[slice_range(max(0, math["floor"]((len(ordered) * 0.99))), nothing)]
+    make tail_01 := ordered[slice_range(max(0, math["floor"]((len(ordered) * 0.999))), nothing)]
+    make median := percentile(0.5)
+    make outliers := "[value for value in values if value > max(2.0 * median, median + 8.0)]"
+    yield {"schema": FRAMEPULSE_SCHEMA, "sample_count": len(values), "frame_time_ms": {"mean": round(mean, 4), "p50": round(median, 4), "p95": round(percentile(0.95), 4), "p99": round(percentile(0.99), 4)}, "fps": {"mean_from_frame_time": round((1000.0 / mean), 2), "one_percent_low": round((1000.0 / (sum(tail_1) / len(tail_1))), 2), "zero_point_one_percent_low": round((1000.0 / (sum(tail_01) / len(tail_01))), 2)}, "stutter_fingerprint": {"outlier_count": len(outliers), "outlier_ratio": round((len(outliers) / len(values)), 6), "threshold_ms": round(max((2.0 * median), (median + 8.0)), 4), "likely_cause": "unknown", "cause_inference_performed": false}, "source": "caller-supplied-frame-time-samples", "game_process_started": false}
+}
+
+craft _atomic_json(path, payload) {
+    make _ := path["parent"]["mkdir"](true, true)
+    if (path["parent"]["is_symlink"]() or path["is_symlink"]()) {
+        # py-stmt: raise GameWeaveError('Illidia metadata paths must not contain a symlink at the managed root')
+    }
+    make encoded := (json["dumps"](payload, false, true, 2, false) + "\n")
+    if (len(encoded["encode"]("utf-8")) > MAX_CAPSULE_METADATA_BYTES) {
+        # py-stmt: raise GameWeaveError('Illidia capsule metadata exceeds the size limit')
+    }
+    vary descriptor := (-1)
+    make temporary_name := nothing
+    # py-try
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(path["name"]) ++ ".", ".tmp", path["parent"])
+    change descriptor := _tmp_assign[0]
+    change temporary_name := _tmp_assign[1]
+    if (os["name"] != "nt") {
+        make _ := os["fchmod"](descriptor, 384)
+    }
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    change descriptor := (-1)
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, path)
+    if (os["name"] != "nt") {
+        make directory_fd := os["open"](path["parent"], os["O_RDONLY"])
+        # py-try
+        make _ := os["fsync"](directory_fd)
+        # py-finally
+        make _ := os["close"](directory_fd)
+    }
+    # py-except OSError
+    if (descriptor >= 0) {
+        make _ := os["close"](descriptor)
+    }
+    if temporary_name {
+        make _ := Path(temporary_name)["unlink"](true)
+    }
+    # py-stmt: raise GameWeaveError(f'cannot commit Illidia metadata: {error}') from error
+}
+
+craft _capsule_root(data_root, game_id) {
+    make root := Path(data_root)["expanduser"]()
+    if root["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('Illidia data root must not be a symlink')
+    }
+    make capsules := (root / "capsules")
+    if capsules["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('Illidia capsule directory must not be a symlink')
+    }
+    make target := (capsules / _safe_game_id(game_id))
+    if target["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('per-game capsule directory must not be a symlink')
+    }
+    make _ := target["mkdir"](true, true, 448)
+    yield target
+}
+
+craft write_runtime_lock(data_root, game_id, plan) {
+    # Persist only the selected runtime graph metadata, not an external Wine prefix.
+    if ((plan["get"]("schema") != PLAN_SCHEMA) or (plan["get"]("game_id") != game_id)) {
+        # py-stmt: raise GameWeaveError('runtime lock must match a validated GameWeave plan')
+    }
+    make lock := {"schema": RUNTIME_LOCK_SCHEMA, "game_id": _safe_game_id(game_id), "plan_digest": plan["get"]("plan_digest"), "runtime_fingerprint": plan["get"]("runtime_fingerprint"), "backend": plan["get"]("backend"), "host": plan["get"]("host"), "graph": plan["get"]("graph"), "created_at": _now(), "scope": "Illidia-managed-runtime-metadata-only", "external_prefix_snapshot_included": false}
+    make path := (_capsule_root(data_root, game_id) / "runtime-lock.v1.json")
+    make _ := _atomic_json(path, lock)
+    yield lock
+}
+
+craft inspect_capsule(data_root, game_id) {
+    make root := _capsule_root(data_root, game_id)
+    make lock_path := (root / "runtime-lock.v1.json")
+    if lock_path["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('runtime lock must not be a symlink')
+    }
+    if (not lock_path["is_file"]()) {
+        yield {"schema": "dak.illidia-capsule-inspection.v1", "game_id": _safe_game_id(game_id), "state": "not-initialized", "external_prefix_snapshot_supported": false}
+    }
+    if (lock_path["stat"]()["st_size"] > MAX_CAPSULE_METADATA_BYTES) {
+        # py-stmt: raise GameWeaveError('runtime lock exceeds the metadata size limit')
+    }
+    # py-try
+    make lock := json["loads"](lock_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise GameWeaveError(f'cannot read runtime lock: {error}') from error
+    if ((not isinstance(lock, dict)) or (lock["get"]("schema") != RUNTIME_LOCK_SCHEMA)) {
+        # py-stmt: raise GameWeaveError('runtime lock schema is invalid')
+    }
+    yield {"schema": "dak.illidia-capsule-inspection.v1", "game_id": _safe_game_id(game_id), "state": "initialized", "runtime_lock": lock, "snapshot_directory": str((root / "snapshots")), "external_prefix_snapshot_supported": false}
+}
+
+craft snapshot_capsule(data_root, game_id) {
+    # Snapshot Illidia's lock metadata; external runtime prefix files are not copied.
+    make root := _capsule_root(data_root, game_id)
+    make lock_path := (root / "runtime-lock.v1.json")
+    if (lock_path["is_symlink"]() or (not lock_path["is_file"]())) {
+        # py-stmt: raise GameWeaveError('initialize the per-game runtime lock before creating a snapshot')
+    }
+    if (lock_path["stat"]()["st_size"] > MAX_CAPSULE_METADATA_BYTES) {
+        # py-stmt: raise GameWeaveError('runtime lock exceeds the metadata size limit')
+    }
+    # py-try
+    make lock := json["loads"](lock_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise GameWeaveError(f'cannot read runtime lock: {error}') from error
+    if ((not isinstance(lock, dict)) or (lock["get"]("schema") != RUNTIME_LOCK_SCHEMA)) {
+        # py-stmt: raise GameWeaveError('runtime lock schema is invalid')
+    }
+    make payload := {"schema": CAPSULE_SNAPSHOT_SCHEMA, "game_id": _safe_game_id(game_id), "runtime_lock": lock, "runtime_lock_digest": canonical_digest(lock), "created_at": _now(), "scope": "metadata-only", "external_prefix_snapshot_included": false}
+    make snapshot_id := canonical_digest(payload)[slice_range(0, 32)]
+    # py-assign: payload['snapshot_id'] = snapshot_id
+    vary _tmp_assign := snapshot_id
+    make snapshots := (root / "snapshots")
+    if snapshots["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('capsule snapshot directory must not be a symlink')
+    }
+    make _ := snapshots["mkdir"](true, true, 448)
+    make _ := _atomic_json((snapshots / text(snapshot_id) ++ ".json"), payload)
+    yield {"schema": CAPSULE_SNAPSHOT_SCHEMA, "game_id": game_id, "snapshot_id": snapshot_id, "scope": "metadata-only", "external_prefix_snapshot_included": false}
+}
+
+craft rollback_capsule_metadata(data_root, game_id, snapshot_id) {
+    # Restore the Illidia runtime lock only; never rewrite the Wine/Proton prefix.
+    if ((not isinstance(snapshot_id, str)) or (not _SAFE_SNAPSHOT["fullmatch"](snapshot_id))) {
+        # py-stmt: raise GameWeaveError('snapshot ID must be a lowercase SHA-256 prefix')
+    }
+    make root := _capsule_root(data_root, game_id)
+    make snapshot_path := ((root / "snapshots") / text(snapshot_id) ++ ".json")
+    if (snapshot_path["is_symlink"]() or (not snapshot_path["is_file"]())) {
+        # py-stmt: raise GameWeaveError('capsule snapshot does not exist')
+    }
+    if (snapshot_path["stat"]()["st_size"] > MAX_CAPSULE_METADATA_BYTES) {
+        # py-stmt: raise GameWeaveError('capsule snapshot exceeds the metadata size limit')
+    }
+    # py-try
+    make payload := json["loads"](snapshot_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise GameWeaveError(f'cannot read capsule snapshot: {error}') from error
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema") != CAPSULE_SNAPSHOT_SCHEMA) or (payload["get"]("game_id") != game_id) or (payload["get"]("snapshot_id") != snapshot_id) or (canonical_digest("{key: value for key, value in payload.items() if key != 'snapshot_id'}")[slice_range(0, 32)] != snapshot_id) or (payload["get"]("runtime_lock_digest") != canonical_digest(payload["get"]("runtime_lock"))) or (not isinstance(payload["get"]("runtime_lock"), dict)) or (payload["runtime_lock"]["get"]("schema") != RUNTIME_LOCK_SCHEMA)) {
+        # py-stmt: raise GameWeaveError('capsule snapshot integrity or identity check failed')
+    }
+    make _ := _atomic_json((root / "runtime-lock.v1.json"), payload["runtime_lock"])
+    yield {"schema": "dak.illidia-capsule-rollback.v1", "game_id": game_id, "snapshot_id": snapshot_id, "restored": true, "scope": "metadata-only", "external_prefix_modified": false}
+}
+
+craft shader_vault_status(data_root, game_id) {
+    make root := Path(data_root)["expanduser"]()
+    if root["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('Illidia data root must not be a symlink')
+    }
+    make cache_root := (root / "shader-cache")
+    if cache_root["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('ShaderVault cache root must not be a symlink')
+    }
+    make target := (cache_root / _safe_game_id(game_id))
+    if target["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('ShaderVault cache directory must not be a symlink')
+    }
+    vary files := 0
+    vary size_bytes := 0
+    if target["is_dir"]() {
+        each _item in os["walk"](target, false) {
+            make base := Path(current)
+            # py-assign: directories[:] = [name for name in directories if not (base / name).is_symlink()]
+            vary _tmp_assign := "[name for name in directories if not (base / name).is_symlink()]"
+            each name in names {
+                make path := (base / name)
+                if path["is_symlink"]() {
+                    continue
+                }
+                # py-try
+                make metadata := path["stat"]()
+                # py-except OSError
+                continue
+                if stat["S_ISREG"](metadata["st_mode"]) {
+                    change files := (files + 1)
+                    change size_bytes := (size_bytes + metadata["st_size"])
+                }
+            }
+        }
+    }
+    yield {"schema": "dak.illidia-shadervault.v1", "game_id": game_id, "cache_root": str(target), "files": files, "size_bytes": size_bytes, "driver_cache_managed": false, "dxvk_or_vkd3d_cache_attached": false, "state": pick((files == 0), "empty", "present")}
+}
+
+craft clean_shader_vault(data_root, game_id) {
+    make root := Path(data_root)["expanduser"]()
+    make cache_root := (root / "shader-cache")
+    make target := (cache_root / _safe_game_id(game_id))
+    if (root["is_symlink"]() or cache_root["is_symlink"]()) {
+        # py-stmt: raise GameWeaveError('ShaderVault root must not be a symlink')
+    }
+    if target["is_symlink"]() {
+        # py-stmt: raise GameWeaveError('ShaderVault game cache must not be a symlink')
+    }
+    if target["exists"]() {
+        make _ := shutil["rmtree"](target)
+    }
+    yield {"schema": "dak.illidia-shadervault-clean.v1", "game_id": game_id, "cleaned": true, "driver_cache_modified": false, "external_runtime_cache_modified": false}
+}

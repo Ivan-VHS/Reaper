@@ -1,0 +1,118 @@
+# Converted from Python: apps/duckcut/tests/test_project.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckcut.model import DEFAULT_PROJECT, ProjectError, add_track, new_project, split_clip, validate_project
+# py-import: from duckcut.project_store import load_project, save_project
+craft sample_project() {
+    make project := json["loads"](json["dumps"](DEFAULT_PROJECT))
+    # py-assign: project['name'] = 'Weekend film'
+    vary _tmp_assign := "Weekend film"
+    make _ := project["tracks"][0]["clips"]["append"]({"id": "clip-1", "kind": "video", "path": "/media/shot.mp4", "position": 0.0, "source_in": 2.0, "source_out": 12.0, "volume_db": 0.0, "fade_in": 0.5, "fade_out": 0.5, "title": "", "effects": [], "has_audio": true})
+    yield project
+}
+
+# class ProjectModelTests(unittest.TestCase)
+craft ProjectModelTests__test_valid_project_is_normalized_without_mutating_input(self) {
+    make source := sample_project()
+    make result := validate_project(source)
+    make _ := self["assertEqual"](result["name"], "Weekend film")
+    make _ := self["assertEqual"](source["tracks"][0]["clips"][0]["path"], "/media/shot.mp4")
+}
+
+craft ProjectModelTests__test_rejects_odd_video_dimensions(self) {
+    make project := sample_project()
+    # py-assign: project['profile']['width'] = 1919
+    vary _tmp_assign := 1919
+    # py-with: self.assertRaises(ProjectError)
+    make _ := validate_project(project)
+}
+
+craft ProjectModelTests__test_rejects_pathless_or_negative_duration_clip(self) {
+    make project := sample_project()
+    # py-assign: project['tracks'][0]['clips'][0]['source_out'] = 1.0
+    vary _tmp_assign := 1.0
+    # py-with: self.assertRaises(ProjectError)
+    make _ := validate_project(project)
+}
+
+craft ProjectModelTests__test_split_preserves_source_ranges_and_timeline_position(self) {
+    make project := validate_project(sample_project())
+    make result := split_clip(project, "video-1", "clip-1", 4.0)
+    make clips := result["tracks"][0]["clips"]
+    make _ := self["assertEqual"](len(clips), 2)
+    make _ := self["assertEqual"]([clips[0]["source_in"], clips[0]["source_out"]], [2.0, 6.0])
+    make _ := self["assertEqual"]([clips[1]["source_in"], clips[1]["source_out"]], [6.0, 12.0])
+    make _ := self["assertEqual"](clips[1]["position"], 4.0)
+    make _ := self["assertEqual"](clips[1]["id"], "clip-1-part-2")
+}
+
+craft ProjectModelTests__test_split_rejects_existing_reaper_compatible_id(self) {
+    make project := sample_project()
+    make duplicate := dict(project["tracks"][0]["clips"][0])
+    # py-assign: duplicate['id'] = 'clip-1-part-2'
+    vary _tmp_assign := "clip-1-part-2"
+    make _ := project["tracks"][0]["clips"]["append"](duplicate)
+    make checked := validate_project(project)
+    # py-with: self.assertRaises(ProjectError)
+    make _ := split_clip(checked, "video-1", "clip-1", 4.0)
+}
+
+craft ProjectModelTests__test_split_rejects_cut_outside_clip(self) {
+    # py-with: self.assertRaises(ProjectError)
+    make _ := split_clip(validate_project(sample_project()), "video-1", "clip-1", 0.0)
+}
+
+craft ProjectModelTests__test_add_track_uses_a_unique_reaper_compatible_identity(self) {
+    make project := add_track(new_project(), "video")
+    make _ := self["assertEqual"](project["tracks"][(-1)]["id"], "video-3")
+    make _ := self["assertEqual"](project["tracks"][(-1)]["name"], "Видео 3")
+}
+
+craft ProjectModelTests__test_add_track_respects_project_limit_and_kind(self) {
+    vary project := new_project()
+    each _ in range(4) {
+        change project := add_track(project, "audio")
+    }
+    # py-with: self.assertRaises(ProjectError)
+    make _ := add_track(project, "video")
+    # py-with: self.assertRaises(ProjectError)
+    make _ := add_track(new_project(), "midi")
+}
+
+# class ProjectStoreTests(unittest.TestCase)
+craft ProjectStoreTests__test_round_trip_uses_one_data_only_rpr_declaration(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "weekend.duckcut.rpr")
+    make project := sample_project()
+    make _ := save_project(path, project)
+    make loaded := load_project(path)
+    make _ := self["assertEqual"](loaded, validate_project(project))
+    make source := path["read_text"]("utf-8")
+    make _ := self["assertIn"]("make DUCKCUT_PROJECT_JSON :=", source)
+    make _ := self["assertNotIn"]("import ", source)
+}
+
+craft ProjectStoreTests__test_rejects_executable_statements_in_project_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "hostile.rpr")
+    make _ := save_project(path, sample_project())
+    make _ := path["write_text"]((path["read_text"]("utf-8") + "\nemit \"run me\"\n"), "utf-8")
+    # py-with: self.assertRaises(ProjectError)
+    make _ := load_project(path)
+}
+
+craft ProjectStoreTests__test_rejects_oversized_project_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "large.rpr")
+    make _ := path["write_text"](("#" + ("x" * ((16 * 1024) * 1024))), "utf-8")
+    # py-with: self.assertRaises(ProjectError)
+    make _ := load_project(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

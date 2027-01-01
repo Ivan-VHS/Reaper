@@ -1,0 +1,390 @@
+# DIND Video Job Factory.
+# A job is an immutable work order. It is not evidence that media was generated.
+
+export craft make_job(request, suffix, operation, inputs, outputs, dependencies, capabilities) {
+    make stable_id := request["project_id"] ++ "::" ++ request["request_id"] ++ "::" ++ suffix
+    vary provider_hint := request["provider_id"]
+    vary model_hint := request["model_id"]
+    when operation == "host.validate_request" or operation == "video.assemble_sequence" or operation == "video.temporal_consistency" or operation == "video.temporal_repair" or operation == "video.upscale" or operation == "audio.generate_for_video" or operation == "captions.generate" or operation == "render.timeline_master" or operation == "render.validate_master" {
+        change provider_hint := "auto"
+        change model_hint := "auto"
+    }
+    when operation == "video.generate_from_prompt" and request["auto_storyboard"] {
+        change provider_hint := "auto"
+        change model_hint := "auto"
+    }
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::" ++ operation,
+        "operation": operation,
+        "inputs": inputs,
+        "outputs": outputs,
+        "priority": 50,
+        "seed": request["seed"],
+        "fps": request["fps"],
+        "fps_num": request["fps_num"],
+        "fps_den": request["fps_den"],
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": request["max_retries"],
+        "depends_on_job_ids": dependencies,
+        "required_capabilities": capabilities,
+        "provider_hint": provider_hint,
+        "model_hint": model_hint,
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}
+
+export craft make_preflight_job(request) {
+    yield make_job(
+        request,
+        "preflight",
+        "host.validate_request",
+        {
+            "request": request,
+            "resource_policy": {
+                "max_width": 8192,
+                "max_height": 8192,
+                "max_duration_frames": 86400,
+                "require_project_root": true,
+                "require_secret_store": true,
+                "deny_arbitrary_commands": true
+            }
+        },
+        {"preflight_report": "dind.preflight_report.v1"},
+        [],
+        ["host.preflight"]
+    )
+}
+
+export craft make_prompt_video_job(request, preflight_job_id) {
+    vary operation := "video.generate_from_prompt"
+    vary capability := "video.text_to_video"
+    vary capabilities := [capability]
+    when request["mode"] == "image_to_video" {
+        change operation := "video.generate_from_reference"
+        change capability := "video.image_to_video"
+        change capabilities := [capability]
+    }
+    when request["mode"] == "video_to_video" {
+        change operation := "video.hybrid_refine"
+        change capability := "video.video_to_video"
+        change capabilities := [capability]
+    }
+    when request["mode"] == "frame_animation" {
+        change operation := "animation.generate_frame_sequence"
+        change capability := "animation.frame_generation"
+        change capabilities := [capability]
+    }
+    when request["mode"] == "keyframe_animation" {
+        change operation := "animation.generate_keyframes"
+        change capability := "animation.keyframe_generation"
+        change capabilities := [capability]
+    }
+    when request["mode"] == "text_to_video" and request["auto_storyboard"] {
+        change capabilities := push(capabilities, "video.storyboard_planning")
+    }
+    yield make_job(
+        request,
+        "video_prompt",
+        operation,
+        {
+            "mode": request["mode"],
+            "prompt": request["prompt"],
+            "negative_prompt": request["negative_prompt"],
+            "style_id": request["style_id"],
+            "auto_storyboard": request["auto_storyboard"],
+            "storyboard_schema": "dind.storyboard.v1",
+            "camera_prompt": request["camera_prompt"],
+            "lens_profile": request["lens_profile"],
+            "lighting_prompt": request["lighting_prompt"],
+            "motion_prompt": request["motion_prompt"],
+            "color_prompt": request["color_prompt"],
+            "mood": request["mood"],
+            "references": request["references"],
+            "width": request["width"],
+            "height": request["height"],
+            "fps": request["fps"],
+            "duration_frames": request["duration_frames"],
+            "seed": request["seed"],
+            "provider_hint": request["provider_id"],
+            "model_hint": request["model_id"],
+            "preflight_report_from_job": preflight_job_id,
+            "temporal_policy": "preserve_subject_identity_and_motion"
+        },
+        {
+            "media_type": "video",
+            "container": request["output_format"],
+            "width": request["width"],
+            "height": request["height"],
+            "fps": request["fps"],
+            "minimum_frame_count": request["duration_frames"],
+            "require_provider_provenance": true
+        },
+        [preflight_job_id],
+        capabilities
+    )
+}
+
+export craft make_shot_video_job(request, shot, shot_index, preflight_job_id) {
+    make suffix := "shot_" ++ text(shot_index)
+    vary operation := "video.generate_from_prompt"
+    vary capability := "video.text_to_video"
+    when request["mode"] == "image_to_video" {
+        change operation := "video.generate_from_reference"
+        change capability := "video.image_to_video"
+    }
+    when request["mode"] == "video_to_video" {
+        change operation := "video.hybrid_refine"
+        change capability := "video.video_to_video"
+    }
+    when request["mode"] == "frame_animation" {
+        change operation := "animation.generate_frame_sequence"
+        change capability := "animation.frame_generation"
+    }
+    when request["mode"] == "keyframe_animation" {
+        change operation := "animation.generate_keyframes"
+        change capability := "animation.keyframe_generation"
+    }
+    vary shot_seed := request["seed"] + shot_index
+    when kind(shot["seed"]) == "number" and shot["seed"] > 0 {
+        change shot_seed := shot["seed"]
+    }
+    yield make_job(
+        request,
+        suffix,
+        operation,
+        {
+            "shot": shot,
+            "prompt": shot["prompt"],
+            "negative_prompt": request["negative_prompt"],
+            "style_id": request["style_id"],
+            "camera_prompt": request["camera_prompt"],
+            "lens_profile": request["lens_profile"],
+            "lighting_prompt": request["lighting_prompt"],
+            "motion_prompt": request["motion_prompt"],
+            "color_prompt": request["color_prompt"],
+            "mood": request["mood"],
+            "references": request["references"],
+            "width": request["width"],
+            "height": request["height"],
+            "fps": request["fps"],
+            "seed": shot_seed,
+            "start_frame": shot["start_frame"],
+            "end_frame": shot["end_frame"],
+            "preflight_report_from_job": preflight_job_id,
+            "temporal_policy": "preserve_subject_identity_and_motion"
+        },
+        {
+            "media_type": "video",
+            "container": request["output_format"],
+            "width": request["width"],
+            "height": request["height"],
+            "fps": request["fps"],
+            "frame_count": shot["end_frame"] - shot["start_frame"],
+            "require_provider_provenance": true
+        },
+        [preflight_job_id],
+        [capability]
+    )
+}
+
+export craft make_assemble_job(request, shot_job_ids) {
+    yield make_job(
+        request,
+        "assemble_shots",
+        "video.assemble_sequence",
+        {
+            "shot_job_ids": shot_job_ids,
+            "shot_plan": request["shot_plan"],
+            "timeline_timebase": "integer_frames",
+            "range_convention": "half_open",
+            "preserve_shot_order": true,
+            "transition_policy": "use_project_shot_order"
+        },
+        {
+            "media_type": "video",
+            "container": request["output_format"],
+            "width": request["width"],
+            "height": request["height"],
+            "fps": request["fps"],
+            "frame_count": request["duration_frames"]
+        },
+        shot_job_ids,
+        ["video.sequence_assembly"]
+    )
+}
+
+export craft make_consistency_job(request, video_job_id) {
+    yield make_job(
+        request,
+        "temporal_consistency",
+        "video.temporal_consistency",
+        {
+            "video_from_job": video_job_id,
+            "checks": ["subject_identity", "face_identity", "costume_identity", "anatomy", "hands", "prop_continuity", "environment_continuity", "style_consistency", "palette_consistency", "flicker", "camera_continuity", "motion_continuity"],
+            "reference_assets": request["references"]
+        },
+        {"report": "dind.temporal_report.v1", "include_frame_metrics": true},
+        [video_job_id],
+        ["video.temporal_analysis"]
+    )
+}
+
+export craft make_repair_job(request, video_job_id, report_job_id) {
+    yield make_job(
+        request,
+        "temporal_repair",
+        "video.temporal_repair",
+        {
+            "video_from_job": video_job_id,
+            "report_from_job": report_job_id,
+            "repair_targets": ["flicker", "identity_drift", "costume_drift", "anatomy", "prop_drift", "motion_jitter"],
+            "preserve_original": true
+        },
+        {"media_type": "video", "container": request["output_format"], "require_before_after_report": true},
+        [video_job_id, report_job_id],
+        ["video.temporal_repair"]
+    )
+}
+
+export craft make_upscale_job(request, video_job_id) {
+    yield make_job(
+        request,
+        "upscale",
+        "video.upscale",
+        {
+            "video_from_job": video_job_id,
+            "target_width": request["width"],
+            "target_height": request["height"],
+            "preserve_fps": true,
+            "preserve_duration": true
+        },
+        {"media_type": "video", "container": request["output_format"], "require_upscale_provenance": true},
+        [video_job_id],
+        ["video.upscale"]
+    )
+}
+
+export craft make_captions_job(request, video_job_id) {
+    yield make_job(
+        request,
+        "captions",
+        "captions.generate",
+        {
+            "prompt": request["prompt"],
+            "video_from_job": video_job_id,
+            "language": "auto",
+            "include_speaker_labels": true,
+            "align_to_picture": true
+        },
+        {"subtitle_formats": ["srt", "vtt"], "require_frame_accurate_timing": true},
+        [video_job_id],
+        ["captions.generation"]
+    )
+}
+
+export craft make_audio_job(request, video_job_id) {
+    yield make_job(
+        request,
+        "audio_generation",
+        "audio.generate_for_video",
+        {
+            "mode": request["audio_mode"],
+            "prompt": request["prompt"],
+            "video_from_job": video_job_id,
+            "duration_frames": request["duration_frames"],
+            "fps": request["fps"],
+            "sync_dialogue_to_picture": true,
+            "require_voice_consent_provenance": true
+        },
+        {"media_type": "audio", "container": "wav", "sample_rate": 48000, "require_source_provenance": true},
+        [video_job_id],
+        ["audio.generation"]
+    )
+}
+
+export craft make_vfx_job(request, video_job_id) {
+    yield make_job(
+        request,
+        "vfx_graph",
+        "compositing.render_graph",
+        {"video_from_job": video_job_id, "graph_policy": "resolve_project_and_shot_vfx_graphs", "pass_through_if_no_effects": true, "working_space": "scene_linear", "preserve_alpha": true, "required_aovs": ["beauty", "emission", "depth", "motion_vector", "cryptomatte"]},
+        {"media_type": "image_sequence", "container": "exr", "require_graph_digest": true, "preserve_alpha": true},
+        [video_job_id],
+        ["compositing.graph", "vfx.render_graph"]
+    )
+}
+
+export craft make_color_job(request, vfx_job_id) {
+    yield make_job(
+        request,
+        "aces_color",
+        "color.transform_sequence",
+        {"sequence_from_job": vfx_job_id, "working_space": "acescg", "output_space": "project_delivery_profile_or_rec709", "ocio_policy": "resolve_project_ocio_config", "grade_prompt": request["color_prompt"], "preserve_highlights": true, "preserve_alpha": true, "record_transform_provenance": true},
+        {"media_type": "image_sequence", "container": "exr", "require_color_metadata": true, "require_transform_provenance": true},
+        [vfx_job_id],
+        ["color.aces_transform"]
+    )
+}
+
+export craft make_audio_mix_job(request, audio_job_ids) {
+    yield make_job(
+        request,
+        "audio_mix_master",
+        "audio.mix_and_master",
+        {"audio_job_ids": audio_job_ids, "mix_profile": "resolve_project_finishing_profile", "sample_rate": 48000, "loudness_profile": "cinema_or_project_delivery_target", "true_peak_policy": "project_delivery_limit", "dialogue_priority": true, "music_ducking": "dialogue_aware", "deliver_stems": true},
+        {"media_type": "audio", "container": "wav", "sample_rate": 48000, "require_loudness_report": true, "require_stems": true},
+        audio_job_ids,
+        ["audio.mix_master"]
+    )
+}
+
+export craft make_master_job(request, video_job_id, audio_job_ids, caption_job_ids) {
+    vary dependencies := [video_job_id]
+    each audio_job_id in audio_job_ids {
+        change dependencies := push(dependencies, audio_job_id)
+    }
+    each caption_job_id in caption_job_ids {
+        change dependencies := push(dependencies, caption_job_id)
+    }
+    yield make_job(
+        request,
+        "timeline_master",
+        "render.timeline_master",
+        {
+            "video_from_job": video_job_id,
+            "audio_job_ids": audio_job_ids,
+            "caption_job_ids": caption_job_ids,
+            "output_path": request["output_path"],
+            "container": request["output_format"],
+            "width": request["width"],
+            "height": request["height"],
+            "fps": request["fps"],
+            "duration_frames": request["duration_frames"],
+            "timebase": "integer_frames",
+            "range_convention": "half_open"
+        },
+        {"media_type": "video", "container": request["output_format"], "require_checksum": true},
+        dependencies,
+        ["render.timeline"]
+    )
+}
+
+export craft make_qc_job(request, master_job_id) {
+    yield make_job(
+        request,
+        "master_qc",
+        "render.validate_master",
+        {
+            "depends_on_job": master_job_id,
+            "output_path": request["output_path"],
+            "checks": ["frame_count", "dropped_frames", "black_frames", "audio_sync", "container", "checksum"]
+        },
+        {"report": "dind.master_qc_report.v1", "must_return_numeric_metrics": true},
+        [master_job_id],
+        ["render.master_qc"]
+    )
+}

@@ -1,0 +1,136 @@
+# Converted from Python: tests/test_k3_claim_graph.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from scripts.validate_k3_claim_graph import validate_claim_graph
+# class ClaimGraphTests(unittest.TestCase)
+craft ClaimGraphTests__test_valid_dag(self) {
+    # py-assign: errors, claims, edges = validate_claim_graph({'claims': [{'id': 'A', 'dependencies': []}, {'id': 'B', 'dependencies': ['A']}, {'id': 'C', 'dependencies': ['A', 'B']}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": "A", "dependencies": []}, {"id": "B", "dependencies": ["A"]}, {"id": "C", "dependencies": ["A", "B"]}]})
+    make errors := _tmp_assign[0]
+    make claims := _tmp_assign[1]
+    make edges := _tmp_assign[2]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](claims, 3)
+    make _ := self["assertEqual"](edges, 3)
+}
+
+craft ClaimGraphTests__test_unknown_reference_is_rejected(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'claims': [{'id': 'A', 'dependencies': ['MISSING']}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": "A", "dependencies": ["MISSING"]}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('unknown claim MISSING' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_duplicate_ids_are_rejected(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'claims': [{'id': 'A', 'dependencies': []}, {'id': 'A', 'dependencies': []}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": "A", "dependencies": []}, {"id": "A", "dependencies": []}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('duplicate claim id: A' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_self_dependency_is_rejected(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'claims': [{'id': 'A', 'dependencies': ['A']}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": "A", "dependencies": ["A"]}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('A depends on itself' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_dependency_cycle_is_rejected(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'claims': [{'id': 'A', 'dependencies': ['B']}, {'id': 'B', 'dependencies': ['A']}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": "A", "dependencies": ["B"]}, {"id": "B", "dependencies": ["A"]}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('dependency cycle detected' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_repeated_dependency_is_rejected(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'claims': [{'id': 'A', 'dependencies': []}, {'id': 'B', 'dependencies': ['A', 'A']}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": "A", "dependencies": []}, {"id": "B", "dependencies": ["A", "A"]}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('repeats dependency A' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_registry_status_vocabulary_is_enforced(self) {
+    make document := {"status_vocabulary": ["definition", "theorem"], "claims": [{"id": "A", "kind": "definition", "statement": "A statement", "source": "docs/source.md", "proof_reference": "section 1", "dependencies": [], "evidence_status": "unknown", "independent_review": "not_recorded"}]}
+    # py-assign: errors, _, _ = validate_claim_graph(document)
+    vary _tmp_assign := validate_claim_graph(document)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('evidence_status is not in status_vocabulary' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_registry_rejects_missing_evidence_fields(self) {
+    make document := {"status_vocabulary": ["definition"], "claims": [{"id": "A", "dependencies": [], "evidence_status": "definition"}]}
+    # py-assign: errors, _, _ = validate_claim_graph(document)
+    vary _tmp_assign := validate_claim_graph(document)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('A.statement' in error for error in errors)"))
+    make _ := self["assertTrue"](any("('A.source' in error for error in errors)"))
+    make _ := self["assertTrue"](any("('A.proof_reference' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_invalid_status_vocabulary_is_rejected(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'status_vocabulary': ['definition', 'definition'], 'claims': [{'id': 'A', 'dependencies': []}]})
+    vary _tmp_assign := validate_claim_graph({"status_vocabulary": ["definition", "definition"], "claims": [{"id": "A", "dependencies": []}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('status_vocabulary contains duplicate' in error for error in errors)"))
+}
+
+craft ClaimGraphTests__test_source_references_must_resolve_inside_repository(self) {
+    make document := {"status_vocabulary": ["definition"], "claims": [{"id": "A", "kind": "definition", "statement": "A statement", "source": "docs/source.md", "proof_reference": "section 1", "dependencies": [], "evidence_status": "definition", "independent_review": "not_recorded"}]}
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "docs")["mkdir"]()
+    make _ := ((root / "docs") / "source.md")["write_text"]("# Source\n", "utf-8")
+    make _ := self["assertEqual"](validate_claim_graph(document, root)[0], [])
+    # py-assign: document['claims'][0]['source'] = 'docs/missing.md'
+    vary _tmp_assign := "docs/missing.md"
+    # py-assign: errors, _, _ = validate_claim_graph(document, root)
+    change _tmp_assign := validate_claim_graph(document, root)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('does not resolve' in error for error in errors)"))
+    each unsafe in ["../outside.md", "C:/Windows/system.ini", "folder\\source.md", "./docs/source.md", "docs//source.md", "https://example.org/ref"] {
+        # py-assign: document['claims'][0]['source'] = unsafe
+        change _tmp_assign := unsafe
+        # py-assign: errors, _, _ = validate_claim_graph(document, root)
+        change _tmp_assign := validate_claim_graph(document, root)
+        change errors := _tmp_assign[0]
+        change _ := _tmp_assign[1]
+        change _ := _tmp_assign[2]
+        make _ := self["assertTrue"](any("('canonical repository-relative path' in error for error in errors)"), unsafe)
+    }
+}
+
+craft ClaimGraphTests__test_claim_and_dependency_ids_must_be_trimmed(self) {
+    # py-assign: errors, _, _ = validate_claim_graph({'claims': [{'id': ' A ', 'dependencies': []}, {'id': 'B', 'dependencies': [' ']}]})
+    vary _tmp_assign := validate_claim_graph({"claims": [{"id": " A ", "dependencies": []}, {"id": "B", "dependencies": [" "]}]})
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('trimmed non-empty string' in error for error in errors)"))
+    make _ := self["assertTrue"](any("('untrimmed dependency id' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

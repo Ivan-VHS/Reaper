@@ -1,0 +1,252 @@
+# Converted from Python: source-portfolio/OPlague/oplague/device_management_ui.py
+# Target language: Reaper (.rpr)
+
+# Desktop panel for explicit device and driver transactions.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, simpledialog, ttk
+# py-import: from typing import Any
+# py-import: from .device_management import DeviceManagementError, DeviceManagementService, ManagementPlan
+# class DeviceManagementPanel(ttk.Frame)
+# A user-confirmed Windows device/driver control surface.
+craft DeviceManagementPanel____init__(self, master) {
+    make _ := super()["__init__"](master, 12)
+    # py-assign: self.service = service or DeviceManagementService()
+    vary _tmp_assign := (service or DeviceManagementService())
+    # py-ann: self._device_rows: dict[str, dict[str, Any]] = {}
+    # py-ann: self._latest_transaction: dict[str, Any] | None = None
+    make _ := self["_build"]()
+    make _ := self["refresh_all"]()
+}
+
+craft DeviceManagementPanel___build(self) {
+    make heading := ttk["Label"](self, "Управление устройствами и драйверами", "Title.TLabel")
+    make _ := heading["pack"]("w", [0, 6])
+    make _ := ttk["Label"](self, "Windows PnP и Driver Store. Каждое изменение требует отдельного плана, повторной проверки состояния, явного подтверждения и прав администратора. Автоматического повышения прав нет.", "Muted.TLabel", 1000)["pack"]("w", [0, 10])
+    make controls := ttk["Frame"](self)
+    make _ := controls["pack"]("x", [0, 8])
+    make _ := ttk["Button"](controls, "Обновить устройства и драйверы", self["refresh_all"], "Primary.TButton")["pack"]("left")
+    make _ := ttk["Button"](controls, "Включить", "lambda: self._device_action('device.enable')")["pack"]("left", [8, 0])
+    make _ := ttk["Button"](controls, "Отключить", "lambda: self._device_action('device.disable')")["pack"]("left", [8, 0])
+    make _ := ttk["Button"](controls, "Перезапустить", "lambda: self._device_action('device.restart')")["pack"]("left", [8, 0])
+    make columns := ["name", "class", "status", "version", "instance"]
+    # py-assign: self.devices = ttk.Treeview(self, columns=columns, show='headings', height=9)
+    vary _tmp_assign := ttk["Treeview"](self, columns, "headings", 9)
+    make labels := {"name": ["Устройство", 230], "class": ["Класс", 90], "status": ["Состояние", 100], "version": ["Версия драйвера", 120], "instance": ["Экземпляр PnP", 390]}
+    each _item in labels["items"]() {
+        make _ := self["devices"]["heading"](key, label)
+        make _ := self["devices"]["column"](key, width, 70, true)
+    }
+    make _ := self["devices"]["pack"]("both", true)
+    make _ := self["devices"]["bind"]("<Double-1>", "lambda _event: self._show_selected_device()")
+    make driver_panel := ttk["LabelFrame"](self, "Driver Store", 8)
+    make _ := driver_panel["pack"]("both", true, [10, 0])
+    make actions := ttk["Frame"](driver_panel)
+    make _ := actions["pack"]("x", [0, 6])
+    make _ := ttk["Button"](actions, "Добавить пакет в Driver Store…", self["_stage_driver"])["pack"]("left")
+    make _ := ttk["Button"](actions, "Установить / обновить…", self["_install_driver"], "Primary.TButton")["pack"]("left", [8, 0])
+    make _ := ttk["Button"](actions, "Удалить неиспользуемый пакет…", self["_remove_driver"])["pack"]("left", [8, 0])
+    # py-assign: self.rollback_button = ttk.Button(actions, text='Откатить последнее изменение', command=self._rollback_latest, state='disabled')
+    change _tmp_assign := ttk["Button"](actions, "Откатить последнее изменение", self["_rollback_latest"], "disabled")
+    make _ := self["rollback_button"]["pack"]("right")
+    # py-assign: self.driver_list = tk.Text(driver_panel, height=7, wrap='word', state='disabled')
+    change _tmp_assign := tk["Text"](driver_panel, 7, "word", "disabled")
+    make _ := self["driver_list"]["pack"]("both", true)
+    # py-assign: self.status_var = tk.StringVar(value='Ожидание инвентаризации Windows.')
+    change _tmp_assign := tk["StringVar"]("Ожидание инвентаризации Windows.")
+    make _ := ttk["Label"](self, self["status_var"], "Muted.TLabel")["pack"]("w", [8, 0])
+}
+
+craft DeviceManagementPanel___write_driver_list(self, rows) {
+    make _ := self["driver_list"]["configure"]("normal")
+    make _ := self["driver_list"]["delete"]("1.0", "end")
+    if (not rows) {
+        make _ := self["driver_list"]["insert"]("end", "Driver Store не вернул опубликованные пакеты.\n")
+    }
+    each row in rows {
+        make _ := self["driver_list"]["insert"]("end", (" · "["join"]("(str(row.get(key) or 'неизвестно') for key in ('published_name', 'provider', 'class', 'version'))") + "\n"))
+    }
+    make _ := self["driver_list"]["configure"]("disabled")
+}
+
+craft DeviceManagementPanel__refresh_all(self) {
+    if (os["name"] != "nt") {
+        make _ := self["status_var"]["set"]("Управление устройствами и драйверами доступно в Windows.")
+        make _ := self["_write_driver_list"]([])
+        yield nothing
+    }
+    # py-try
+    make rows := self["service"]["device_provider"]()
+    make driver_state := self["service"]["_driver_state"]()
+    # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+    make _ := self["status_var"]["set"]("Инвентаризация не завершена: " ++ text(error))
+    make _ := messagebox["showerror"]("OPlague · Управление", str(error), self)
+    yield nothing
+    make _ := self["_device_rows"]["clear"]()
+    make _ := self["devices"]["delete"]()
+    each _item in enumerate(rows) {
+        make instance := str((row["get"]("instance_id") or row["get"]("pnp_id") or ""))
+        make key := "device-" ++ text(index)
+        # py-assign: self._device_rows[key] = dict(row)
+        vary _tmp_assign := dict(row)
+        make _ := self["devices"]["insert"]("", "end", key, [row["get"]("name", "Unknown device"), row["get"]("class", "Unknown"), row["get"]("status", "Unknown"), row["get"]("driver_version", "Unknown"), instance])
+    }
+    make _ := self["_write_driver_list"](driver_state["drivers"])
+    make recent := self["service"]["recent_transactions"](1)
+    # py-assign: self._latest_transaction = recent[-1] if recent else None
+    vary _tmp_assign := pick(recent, recent[(-1)], nothing)
+    make _ := self["_update_rollback_button"]()
+    make _ := self["status_var"]["set"]("Устройств: " ++ text(len(rows)) ++ " · пакетов Driver Store: " ++ text(len(driver_state["drivers"])))
+}
+
+craft DeviceManagementPanel___selected_device(self) {
+    make selection := self["devices"]["selection"]()
+    if (len(selection) != 1) {
+        make _ := messagebox["showinfo"]("Выбор устройства", "Выберите ровно одно устройство в таблице.", self)
+        yield nothing
+    }
+    yield self["_device_rows"]["get"](selection[0])
+}
+
+craft DeviceManagementPanel___show_selected_device(self) {
+    make row := self["_selected_device"]()
+    if (row != nothing) {
+        make _ := messagebox["showinfo"]("Сведения об устройстве", json["dumps"](row, false, 2), self)
+    }
+}
+
+craft DeviceManagementPanel___confirm_plan(self, plan) {
+    make details := {"Операция": plan["operation"], "Устройство": (plan["target_instance_id"] or "не задано"), "Пакет": (plan["package_reference"] or "не задан"), "SHA-256": (plan["package_sha256"] or "не применимо"), "Затронутые объекты": list(plan["affected_devices"]), "Предупреждения": list(plan["warnings"]), "Истекает UTC": plan["expires_utc"]}
+    make message := (("План изменения системы:\n\n" + json["dumps"](details, false, 2)) + "\n\nПродолжить только после проверки цели и предупреждений.")
+    if (not messagebox["askokcancel"]("Проверка плана", message, "warning", self)) {
+        yield nothing
+    }
+    make challenge := simpledialog["askstring"]("Подтверждение изменения", "Введите точно: " ++ text(plan["confirmation"]), self)
+    if (challenge == nothing) {
+        yield nothing
+    }
+    # py-try
+    make result := self["service"]["apply_plan"](plan, challenge)
+    # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+    make _ := self["status_var"]["set"]("Операция не выполнена: " ++ text(error))
+    make _ := messagebox["showerror"]("Операция отклонена", str(error), self)
+    yield nothing
+    make _ := self["status_var"]["set"](text(plan["operation"]) ++ ": " ++ text(result["get"]("status", "unknown")) ++ " · verified=" ++ text(result["get"]("verified", false)))
+    make _ := messagebox["showinfo"]("Результат операции", json["dumps"](result, false, 2), self)
+    make _ := self["refresh_all"]()
+    yield result
+}
+
+craft DeviceManagementPanel___update_rollback_button(self) {
+    make record := (self["_latest_transaction"] or {})
+    make operation := record["get"]("operation")
+    make reversible_device := ((operation in ["device.enable", "device.disable"]) and (record["get"]("status") == "completed"))
+    make reversible_driver := ((operation == "driver.install") and (record["get"]("rollback_available") == true) and (record["get"]("verified") == true))
+    if (reversible_device or reversible_driver) {
+        make _ := self["rollback_button"]["configure"]("normal")
+    } else {
+        make _ := self["rollback_button"]["configure"]("disabled")
+    }
+}
+
+craft DeviceManagementPanel___rollback_latest(self) {
+    make record := self["_latest_transaction"]
+    if (not record) {
+        yield nothing
+    }
+    make transaction_id := str((record["get"]("transaction_id") or ""))
+    make operation := record["get"]("operation")
+    if (operation in ["device.enable", "device.disable"]) {
+        # py-try
+        make plan := self["service"]["prepare_device_rollback"](transaction_id)
+        # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+        make _ := messagebox["showerror"]("Откат устройства отклонён", str(error), self)
+        yield nothing
+        make _ := self["_confirm_plan"](plan)
+        yield nothing
+    }
+    if ((operation == "driver.install") and (record["get"]("rollback_available") == true)) {
+        make expected := "ROLLBACK " ++ text(transaction_id[slice_range(0, 6)]["upper"]())
+        if (not messagebox["askokcancel"]("Откат драйвера", "OPlague проверит, что обновлённый пакет используется только этим устройством, затем удалит его привязку и восстановит экспортированный предыдущий пакет.\n\nОткат может завершиться отказом Windows; в этом случае потребуется ручное восстановление.", "warning", self)) {
+            yield nothing
+        }
+        make challenge := simpledialog["askstring"]("Подтверждение отката", "Введите точно: " ++ text(expected), self)
+        if (challenge == nothing) {
+            yield nothing
+        }
+        # py-try
+        make result := self["service"]["rollback_driver_install"](transaction_id, challenge)
+        # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+        make _ := messagebox["showerror"]("Откат не выполнен", str(error), self)
+        yield nothing
+        make _ := self["status_var"]["set"]("Откат драйвера: " ++ text(result["get"]("status")) ++ " · verified=" ++ text(result["get"]("verified", false)))
+        make _ := messagebox["showinfo"]("Результат отката", json["dumps"](result, false, 2), self)
+        make _ := self["refresh_all"]()
+    }
+}
+
+craft DeviceManagementPanel___device_action(self, operation) {
+    make row := self["_selected_device"]()
+    if (row == nothing) {
+        yield nothing
+    }
+    make instance_id := str((row["get"]("instance_id") or row["get"]("pnp_id") or ""))
+    if (not instance_id) {
+        make _ := messagebox["showerror"]("Управление устройством", "У выбранного элемента нет точного PnP instance ID.", self)
+        yield nothing
+    }
+    # py-try
+    make plan := self["service"]["prepare_device_action"](operation, instance_id)
+    # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+    make _ := messagebox["showerror"]("План устройства отклонён", str(error), self)
+    yield nothing
+    make _ := self["_confirm_plan"](plan)
+}
+
+craft DeviceManagementPanel___choose_inf(self) {
+    make selected := filedialog["askopenfilename"](self, "Выберите INF-файл драйвера", [["Windows driver INF", "*.inf"], ["All files", "*.*"]])
+    yield (selected or nothing)
+}
+
+craft DeviceManagementPanel___stage_driver(self) {
+    make path := self["_choose_inf"]()
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make plan := self["service"]["prepare_driver_stage"](path)
+    # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+    make _ := messagebox["showerror"]("Пакет не прошёл проверку", str(error), self)
+    yield nothing
+    make _ := self["_confirm_plan"](plan)
+}
+
+craft DeviceManagementPanel___install_driver(self) {
+    make path := self["_choose_inf"]()
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make plan := self["service"]["prepare_driver_install"](path)
+    # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+    make _ := messagebox["showerror"]("Установка не подготовлена", str(error), self)
+    yield nothing
+    make _ := self["_confirm_plan"](plan)
+}
+
+craft DeviceManagementPanel___remove_driver(self) {
+    make published_name := simpledialog["askstring"]("Удалить пакет драйвера", "Введите точное имя неиспользуемого пакета Driver Store, например oem42.inf:", self)
+    if (not published_name) {
+        yield nothing
+    }
+    # py-try
+    make plan := self["service"]["prepare_driver_removal"](published_name["strip"]())
+    # py-except (DeviceManagementError, OSError, RuntimeError, ValueError)
+    make _ := messagebox["showerror"]("Удаление пакета отклонено", str(error), self)
+    yield nothing
+    make _ := self["_confirm_plan"](plan)
+}
+
+make __all__ := ["DeviceManagementPanel"]

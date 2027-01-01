@@ -1,0 +1,163 @@
+# Converted from Python: integrated/DAK/tests/test_application_forge_materialization.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dakos.desktop.application_forge import ScaffoldMaterializationError, materialize_scaffold, scan_workspace
+craft scaffold_with() {
+    make files := []
+    each _item in items {
+        make encoded := text["encode"]("utf-8")
+        make _ := files["append"]({"path": path, "content": text, "sha256": hashlib["sha256"](encoded)["hexdigest"]()})
+    }
+    yield {"schema": "reaper.application-forge.scaffold.v1", "project_id": "sample-project", "files": files}
+}
+
+# class ScaffoldMaterializationTests(unittest.TestCase)
+craft ScaffoldMaterializationTests__test_write_requires_explicit_approval(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(ScaffoldMaterializationError, 'explicit')
+    make _ := materialize_scaffold(scaffold_with(["README.md", "hello"]), folder, "sample")
+    make _ := self["assertEqual"](list(Path(folder)["iterdir"]()), [])
+}
+
+craft ScaffoldMaterializationTests__test_scaffold_is_staged_verified_and_published_as_a_new_directory(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make existing := (Path(folder) / "sample-existing")
+    make _ := existing["mkdir"]()
+    make marker := (existing / "keep.txt")
+    make _ := marker["write_text"]("do not overwrite", "utf-8")
+    make result := materialize_scaffold(scaffold_with(["README.md", "# Sample\n"], ["docs/requirements.md", "requirements\n"], ["tests/test_sample.py", "assert True\n"]), folder, "sample", true)
+    make workspace := Path(result["workspace_path"])
+    make _ := self["assertTrue"](workspace["is_dir"]())
+    make _ := self["assertEqual"](result["schema"], "dakos.application-forge.materialization.v1")
+    make _ := self["assertEqual"](result["file_count"], 3)
+    make _ := self["assertEqual"]((workspace / "README.md")["read_text"]("utf-8"), "# Sample\n")
+    make _ := self["assertEqual"](((workspace / "docs") / "requirements.md")["read_text"]("utf-8"), "requirements\n")
+    make _ := self["assertEqual"](marker["read_text"]("utf-8"), "do not overwrite")
+    make _ := self["assertFalse"](result["generated_code_executed"])
+    make _ := self["assertFalse"](result["existing_workspace_overwritten"])
+    make _ := self["assertEqual"](result["publish_mode"], "staged-and-atomically-renamed")
+}
+
+craft ScaffoldMaterializationTests__test_path_traversal_absolute_paths_and_windows_paths_are_rejected(self) {
+    each unsafe in ["../escape.txt", "/absolute.txt", "C:/escape.txt", "folder\\escape.txt", "folder//file.txt"] {
+        # py-with: self.subTest(path=unsafe), tempfile.TemporaryDirectory()
+        # py-with: self.assertRaises(ScaffoldMaterializationError)
+        make _ := materialize_scaffold(scaffold_with([unsafe, "bad"]), folder, "sample", true)
+        make _ := self["assertEqual"](list(Path(folder)["iterdir"]()), [])
+    }
+}
+
+craft ScaffoldMaterializationTests__test_duplicate_paths_and_hash_mismatch_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make duplicate := scaffold_with(["README.md", "one"], ["README.md", "two"])
+    # py-with: self.assertRaisesRegex(ScaffoldMaterializationError, 'duplicate')
+    make _ := materialize_scaffold(duplicate, folder, "sample", true)
+    make mismatch := scaffold_with(["README.md", "one"])
+    # py-assign: mismatch['files'][0]['sha256'] = '0' * 64
+    vary _tmp_assign := ("0" * 64)
+    # py-with: self.assertRaisesRegex(ScaffoldMaterializationError, 'SHA-256')
+    make _ := materialize_scaffold(mismatch, folder, "sample", true)
+    make _ := self["assertEqual"](list(Path(folder)["iterdir"]()), [])
+}
+
+craft ScaffoldMaterializationTests__test_invalid_workspace_name_and_non_scaffold_payload_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make valid := scaffold_with(["README.md", "hello"])
+    each name in ["../escape", "a/b", "", ".."] {
+        # py-with: self.subTest(name=name), self.assertRaises(ScaffoldMaterializationError)
+        make _ := materialize_scaffold(valid, folder, name, true)
+    }
+    # py-with: self.assertRaisesRegex(ScaffoldMaterializationError, 'only a Reaper')
+    make _ := materialize_scaffold({"schema": "other"}, folder, "sample", true)
+    make _ := self["assertEqual"](list(Path(folder)["iterdir"]()), [])
+}
+
+# class WorkspaceEvidenceScannerTests(unittest.TestCase)
+craft WorkspaceEvidenceScannerTests___git_workspace(self, root) {
+    if (not shutil["which"]("git")) {
+        make _ := self["skipTest"]("git executable is unavailable")
+    }
+    make _ := subprocess["run"](["git", "-C", str(root), "init", "-q"], true, false)
+    make _ := subprocess["run"](["git", "-C", str(root), "config", "user.name", "DAK Tests"], true, false)
+    make _ := subprocess["run"](["git", "-C", str(root), "config", "user.email", "dak-tests@example.invalid"], true, false)
+    make _ := (root / "README.md")["write_text"]("Workspace fixture\n", "utf-8")
+    make _ := subprocess["run"](["git", "-C", str(root), "add", "README.md"], true, false)
+    make _ := subprocess["run"](["git", "-C", str(root), "commit", "-q", "-m", "fixture"], true, false)
+    yield subprocess["run"](["git", "-C", str(root), "rev-parse", "--verify", "HEAD"], true, true, true, false)["stdout"]["strip"]()
+}
+
+craft WorkspaceEvidenceScannerTests__test_scanner_recomputes_hashes_and_reads_current_commit_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make head := self["_git_workspace"](root)
+    make source := ((root / "src") / "feature.py")
+    make _ := source["parent"]["mkdir"]()
+    make _ := source["write_text"]("def generated_feature():\n    return 42\n", "utf-8")
+    make tests := ((root / "tests") / "test_feature.py")
+    make _ := tests["parent"]["mkdir"]()
+    make _ := tests["write_text"]("assert True\n", "utf-8")
+    make docs := ((root / "docs") / "feature.md")
+    make _ := docs["parent"]["mkdir"]()
+    make _ := docs["write_text"]("# Feature\n", "utf-8")
+    make contract := ((root / "schemas") / "feature.json")
+    make _ := contract["parent"]["mkdir"]()
+    make _ := contract["write_text"]("{\"schema\":\"feature.v1\"}\n", "utf-8")
+    make evidence := ((root / ".reaper") / "application-forge-evidence.json")
+    make _ := evidence["parent"]["mkdir"]()
+    make _ := evidence["write_text"](json["dumps"]({"schema": "reaper.application-forge.evidence.v1", "version": 1, "artifacts": [{"path": "src/feature.py", "kind": "source", "requirement_ids": ["gimp.cap-01"]}, {"path": "tests/test_feature.py", "kind": "test", "requirement_ids": ["gimp.cap-01"]}, {"path": "docs/feature.md", "kind": "docs", "requirement_ids": ["gimp.cap-01"]}, {"path": "schemas/feature.json", "kind": "contract", "requirement_ids": ["gimp.cap-01"]}], "checks": [{"id": "linux-tests", "kind": "test", "outcome": "passed", "commit_sha": head, "targets": ["linux-x86_64"], "requirement_ids": ["gimp.cap-01"]}]}), "utf-8")
+    make result := scan_workspace(root)
+    make inventory := result["inventory"]
+    make _ := self["assertEqual"](inventory["head_commit"], head)
+    make _ := self["assertEqual"](len(inventory["artifacts"]), 4)
+    make _ := self["assertEqual"](len(inventory["checks"]), 1)
+    make expected := hashlib["sha256"](source["read_bytes"]())["hexdigest"]()
+    make source_row := next("(item for item in inventory['artifacts'] if item['path'] == 'src/feature.py')")
+    make _ := self["assertEqual"](source_row["sha256"], expected)
+    make _ := self["assertEqual"](source_row["requirement_ids"], ["gimp.cap-01"])
+    make _ := self["assertEqual"](result["trust_level"], "locally-hashed-artifacts-caller-reported-checks")
+    make _ := self["assertIn"]("no signed CI attestation", " "["join"](result["warnings"]))
+}
+
+craft WorkspaceEvidenceScannerTests__test_missing_evidence_map_returns_empty_inventory_not_fake_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make head := self["_git_workspace"](root)
+    make result := scan_workspace(root)
+    make _ := self["assertFalse"](result["manifest_present"])
+    make _ := self["assertEqual"](result["inventory"]["head_commit"], head)
+    make _ := self["assertEqual"](result["inventory"]["artifacts"], [])
+    make _ := self["assertEqual"](result["inventory"]["checks"], [])
+}
+
+craft WorkspaceEvidenceScannerTests__test_scanner_rejects_traversal_symlinks_and_malformed_kinds(self) {
+    make cases := [{"path": "../outside", "kind": "source", "requirement_ids": ["req"]}, {"path": "src/link.py", "kind": "source", "requirement_ids": ["req"]}, {"path": "src/file.py", "kind": [], "requirement_ids": ["req"]}]
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make _ := self["_git_workspace"](root)
+    make _ := (root / "outside.py")["write_text"]("outside\n", "utf-8")
+    make _ := (root / "src")["mkdir"]()
+    make _ := ((root / "src") / "file.py")["write_text"]("safe\n", "utf-8")
+    # py-try
+    make _ := ((root / "src") / "link.py")["symlink_to"](((root / "src") / "file.py"))
+    # py-except (OSError, NotImplementedError)
+    # pass
+    make evidence := ((root / ".reaper") / "application-forge-evidence.json")
+    make _ := evidence["parent"]["mkdir"]()
+    each case_py in cases {
+        make _ := evidence["write_text"](json["dumps"]({"schema": "reaper.application-forge.evidence.v1", "version": 1, "artifacts": [case_py], "checks": []}), "utf-8")
+        # py-with: self.subTest(case=case), self.assertRaises(ScaffoldMaterializationError)
+        make _ := scan_workspace(root)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

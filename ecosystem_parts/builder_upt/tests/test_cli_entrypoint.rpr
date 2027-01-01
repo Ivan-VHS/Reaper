@@ -1,0 +1,30 @@
+# Converted from Python: tests/test_cli_entrypoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from builder_upt import cli
+craft test_default_entrypoint_launches_desktop(monkeypatch) {
+    make calls := []
+    make _ := monkeypatch["setattr"](cli, "_launch_desktop", "lambda: calls.append('desktop') or 0")
+    # py-stmt: assert cli.main([]) == 0
+    # py-stmt: assert calls == ['desktop']
+}
+
+craft test_ui_alias_launches_desktop(monkeypatch) {
+    make calls := []
+    make _ := monkeypatch["setattr"](cli, "_launch_desktop", "lambda: calls.append('desktop') or 0")
+    # py-stmt: assert cli.main(['ui']) == 0
+    # py-stmt: assert calls == ['desktop']
+}
+
+craft test_gui_alias_launches_desktop(monkeypatch) {
+    make calls := []
+    make _ := monkeypatch["setattr"](cli, "_launch_desktop", "lambda: calls.append('desktop') or 0")
+    # py-stmt: assert cli.main(['gui']) == 0
+    # py-stmt: assert calls == ['desktop']
+}
+
+craft test_existing_doctor_cli_remains_available(capsys) {
+    # py-stmt: assert cli.main(['doctor']) == 0
+    # py-stmt: assert '"python"' in capsys.readouterr().out
+}

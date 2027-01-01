@@ -1,0 +1,58 @@
+# Memory growth planner. It emits proposals only; it never allocates or maps memory.
+
+fn whole_at_least(value, minimum) {
+    return kind(value) == "number" and value % 1 == 0 and value >= minimum
+}
+
+export fn propose_resize(current_bytes, requested_bytes, budget_bytes, generation) {
+    let valid_input =
+        whole_at_least(current_bytes, 0) and
+        whole_at_least(requested_bytes, 0) and
+        whole_at_least(budget_bytes, 1) and
+        whole_at_least(generation, 0)
+
+    mut accepted = false
+    mut status = "rejected"
+    mut reason = "invalid-input"
+    mut next_bytes = current_bytes
+    mut next_generation = generation
+    mut delta_bytes = 0
+
+    if valid_input {
+        if current_bytes > budget_bytes {
+            reason = "current-allocation-exceeds-budget"
+        } else if requested_bytes > budget_bytes {
+            reason = "request-exceeds-budget"
+        } else {
+            accepted = true
+            next_bytes = requested_bytes
+            delta_bytes = requested_bytes - current_bytes
+            reason = "within-budget"
+            status = "planned"
+            if requested_bytes == current_bytes {
+                reason = "unchanged"
+                status = "no-op"
+            } else {
+                next_generation = generation + 1
+            }
+        }
+    }
+
+    return {
+        "schema": "pytyliki.memory-resize-plan.v1",
+        "mode": "plan-only",
+        "valid_input": valid_input,
+        "accepted": accepted,
+        "status": status,
+        "reason": reason,
+        "previous_bytes": current_bytes,
+        "requested_bytes": requested_bytes,
+        "budget_bytes": budget_bytes,
+        "next_bytes": next_bytes,
+        "delta_bytes": delta_bytes,
+        "generation": generation,
+        "next_generation": next_generation,
+        "applied": false,
+        "requires_host_adapter": accepted and delta_bytes != 0
+    }
+}

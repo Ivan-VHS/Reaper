@@ -1,0 +1,267 @@
+# Converted from Python: tools/validate_duck_platform_layer_map.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's 44-layer implementation/evidence inventory.
+#
+# This checks metadata, dependency integrity and repository provenance paths.
+# It does not compile, execute, qualify or certify any component or hardware.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make SCHEMA_ID := "dak.platform-layer-map.v1"
+make EXPECTED_LAYERS := 44
+make MATURITY := ["source-present-unqualified", "partial", "contract-only", "planned"]
+make OWNERS := ["dak_os_integration", "reaper_policy_contract", "pytyliki_native_mechanism", "native_bootstrap_compatibility", "not_assigned_yet"]
+make PATH_FIELDS := ["source_paths", "test_paths", "contract_paths"]
+craft _text(value) {
+    yield (isinstance(value, str) and bool(value["strip"]()))
+}
+
+craft _safe_path(value) {
+    if (not _text(value)) {
+        yield false
+    }
+    make path := PurePosixPath(value)
+    yield ((not path["is_absolute"]()) and (not (".." in path["parts"])) and (not ("\\" in value)))
+}
+
+craft validate_manifest(root, data) {
+    make errors := []
+    if (data["get"]("schema") != SCHEMA_ID) {
+        make _ := errors["append"]("schema must be " ++ text(SCHEMA_ID))
+    }
+    if ((data["get"]("version") != 1) or (data["get"]("product") != "Duck")) {
+        make _ := errors["append"]("version/product identity mismatch")
+    }
+    if (data["get"]("repository") != "Ivan-VHS/DAK") {
+        make _ := errors["append"]("repository must be Ivan-VHS/DAK")
+    }
+    if (data["get"]("expected_layer_count") != EXPECTED_LAYERS) {
+        make _ := errors["append"]("expected_layer_count must be " ++ text(EXPECTED_LAYERS))
+    }
+    make claim := data["get"]("claim_policy")
+    if (not isinstance(claim, dict)) {
+        make _ := errors["append"]("claim_policy must be an object")
+    } else {
+        if (claim["get"]("universal_hardware_support") != false) {
+            make _ := errors["append"]("universal_hardware_support must remain false")
+        }
+        each key in ["target_specific", "dependency_graph_must_be_qualified", "host_or_emulator_evidence_is_not_hardware_evidence", "ui_prototype_is_not_kernel_or_driver_evidence", "empty_or_placeholder_handlers_are_not_implementation_evidence"] {
+            if (claim["get"](key) != true) {
+                make _ := errors["append"]("claim_policy." ++ text(key) ++ " must be true")
+            }
+        }
+        make required := claim["get"]("support_claim_requires")
+        if ((not isinstance(required, list)) or (len(set(required)) < 8)) {
+            make _ := errors["append"]("support_claim_requires must enumerate all eight evidence fields")
+        }
+    }
+    make ownership := data["get"]("repository_language_ownership")
+    make expected_ownership := {"control_language": "Reaper", "bounded_native_mechanisms": "Pytyliki", "required_native_implementation_anchor": "C", "operating_system_and_integration_owner": "DAK"}
+    if (not isinstance(ownership, dict)) {
+        make _ := errors["append"]("repository_language_ownership must be an object")
+    } else {
+        each _item in expected_ownership["items"]() {
+            if (ownership["get"](key) != expected) {
+                make _ := errors["append"]("repository language ownership mismatch: " ++ text(key))
+            }
+        }
+    }
+    make profiles := data["get"]("target_profiles")
+    if ((not isinstance(profiles, list)) or (not profiles)) {
+        make _ := errors["append"]("target_profiles must be a non-empty list")
+    } else {
+        make seen_profiles := set()
+        each profile in profiles {
+            if ((not isinstance(profile, dict)) or (not _text(profile["get"]("id")))) {
+                make _ := errors["append"]("each target profile needs a non-empty id")
+                continue
+            }
+            make profile_id := profile["id"]
+            if (profile_id in seen_profiles) {
+                make _ := errors["append"]("duplicate target profile id " ++ text(profile_id))
+            }
+            make _ := seen_profiles["add"](profile_id)
+            if (not (profile["get"]("kind") in ["host", "emulator", "hardware"])) {
+                make _ := errors["append"]("target profile " ++ text(profile_id) ++ " has an invalid kind")
+            }
+            if (not (profile["get"]("qualification_status") in ["not_verified", "blocked", "qualified"])) {
+                make _ := errors["append"]("target profile " ++ text(profile_id) ++ " has an invalid qualification_status")
+            }
+            if ((profile["get"]("qualification_status") == "qualified") and (not profile["get"]("evidence"))) {
+                make _ := errors["append"]("qualified target profile " ++ text(profile_id) ++ " has no evidence")
+            }
+        }
+    }
+    make layers := data["get"]("layers")
+    if (not isinstance(layers, list)) {
+        make _ := errors["append"]("layers must be an array")
+        yield errors
+    }
+    if (len(layers) != EXPECTED_LAYERS) {
+        make _ := errors["append"]("layers must contain exactly " ++ text(EXPECTED_LAYERS) ++ " entries")
+    }
+    make by_id := {}
+    each _item in enumerate(layers) {
+        make label := "layers[" ++ text(index) ++ "]"
+        if (not isinstance(layer, dict)) {
+            make _ := errors["append"](text(label) ++ " must be an object")
+            continue
+        }
+        make layer_id := layer["get"]("id")
+        if ((not isinstance(layer_id, int)) or isinstance(layer_id, bool) or (not ((1 <= layer_id) and (layer_id <= 64)))) {
+            make _ := errors["append"](text(label) ++ ".id must be an integer in [1, 64]")
+            continue
+        }
+        if (layer_id in by_id) {
+            make _ := errors["append"]("duplicate layer id " ++ text(layer_id))
+        }
+        # py-assign: by_id[layer_id] = layer
+        vary _tmp_assign := layer
+        if ((not _text(layer["get"]("name"))) or (not (layer["get"]("domain") in ["core", "graphics"]))) {
+            make _ := errors["append"](text(label) ++ " has invalid name/domain")
+        }
+        make requested := layer["get"]("requested_language_profile")
+        if ((not isinstance(requested, dict)) or (not isinstance(requested["get"]("primary"), list)) or (not requested["primary"])) {
+            make _ := errors["append"](text(label) ++ ".requested_language_profile.primary must be a non-empty list")
+        } else {
+            if (not all("(_text(item) for item in requested['primary'])")) {
+                make _ := errors["append"](text(label) ++ ".requested_language_profile.primary has an empty language")
+            }
+        }
+        if ((not isinstance(requested, dict)) or (not isinstance(requested["get"]("supporting"), list)) or (not all("(_text(item) for item in requested.get('supporting', []))"))) {
+            make _ := errors["append"](text(label) ++ ".requested_language_profile.supporting must be a language list")
+        }
+        make observed := layer["get"]("observed_implementation")
+        if (not isinstance(observed, dict)) {
+            make _ := errors["append"](text(label) ++ ".observed_implementation must be an object")
+            continue
+        }
+        if (not (observed["get"]("state") in MATURITY)) {
+            make _ := errors["append"](text(label) ++ " has an unknown or overstated maturity state")
+        }
+        if (not (observed["get"]("ownership") in OWNERS)) {
+            make _ := errors["append"](text(label) ++ " has an unknown ownership boundary")
+        }
+        if ((not isinstance(observed["get"]("languages"), list)) or (not all("(_text(lang) for lang in observed.get('languages', []))"))) {
+            make _ := errors["append"](text(label) ++ ".observed_implementation.languages must be a language array")
+        }
+        each field in PATH_FIELDS {
+            make values := observed["get"](field)
+            if (not isinstance(values, list)) {
+                make _ := errors["append"](text(label) ++ ".observed_implementation." ++ text(field) ++ " must be an array")
+                continue
+            }
+            each value in values {
+                if (not _safe_path(value)) {
+                    make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " contains an unsafe or empty repository path: " ++ text(value))
+                } else {
+                    if (check_paths and (not (root / value)["is_file"]())) {
+                        make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " path does not exist in the repository: " ++ text(value))
+                    }
+                }
+            }
+        }
+        if (layer["get"]("hardware_qualification") != "not_verified") {
+            make _ := errors["append"](text(label) ++ " must remain hardware_qualification='not_verified' until target evidence is attached")
+        }
+        if (not _text(layer["get"]("current_evidence_note"))) {
+            make _ := errors["append"](text(label) ++ ".current_evidence_note must explain observed state")
+        }
+        make gates := layer["get"]("remaining_gates")
+        if ((not isinstance(gates, list)) or (not gates) or (not all("(_text(gate) for gate in gates)"))) {
+            make _ := errors["append"](text(label) ++ ".remaining_gates must list concrete outstanding work")
+        }
+        make dependencies := layer["get"]("depends_on")
+        if ((not isinstance(dependencies, list)) or any("(not isinstance(dep, int) or isinstance(dep, bool) or (not 1 <= dep <= 64) for dep in dependencies)")) {
+            make _ := errors["append"](text(label) ++ ".depends_on must be an array of valid layer IDs")
+        } else {
+            if (len(dependencies) != len(set(dependencies))) {
+                make _ := errors["append"](text(label) ++ ".depends_on contains duplicate IDs")
+            } else {
+                if (layer_id in dependencies) {
+                    make _ := errors["append"]("layer " ++ text(layer_id) ++ " cannot depend on itself")
+                }
+            }
+        }
+    }
+    if (set(by_id) != set(range(1, (EXPECTED_LAYERS + 1)))) {
+        make _ := errors["append"]("layer IDs must be contiguous from 1 through 44")
+    }
+    make graph := {}
+    each _item in by_id["items"]() {
+        make deps := layer["get"]("depends_on", [])
+        if isinstance(deps, list) {
+            # py-assign: graph[layer_id] = [dep for dep in deps if isinstance(dep, int) and (not isinstance(dep, bool))]
+            vary _tmp_assign := "[dep for dep in deps if isinstance(dep, int) and (not isinstance(dep, bool))]"
+            each dep in graph[layer_id] {
+                if (not (dep in by_id)) {
+                    make _ := errors["append"]("layer " ++ text(layer_id) ++ " depends on missing layer " ++ text(dep))
+                }
+            }
+        }
+    }
+    make visit := {}
+    craft walk(node) {
+        make state := visit["get"](node, 0)
+        if (state == 1) {
+            make _ := errors["append"]("dependency cycle detected at layer " ++ text(node))
+            yield nothing
+        }
+        if (state == 2) {
+            yield nothing
+        }
+        # py-assign: visit[node] = 1
+        vary _tmp_assign := 1
+        each dep in graph["get"](node, []) {
+            if (dep in graph) {
+                make _ := walk(dep)
+            }
+        }
+        # py-assign: visit[node] = 2
+        change _tmp_assign := 2
+    }
+
+    each node in graph {
+        if (visit["get"](node, 0) == 0) {
+            make _ := walk(node)
+        }
+    }
+    yield errors
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1], "DAK repository root")
+    make _ := parser["add_argument"]("--manifest", Path, Path("manifests/duck-platform-layer-map.v1.json"), "manifest path relative to --root")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := json["loads"]((args["root"] / args["manifest"])["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "platform layer map: cannot read manifest: " ++ text(exc)
+    yield 2
+    make errors := validate_manifest(args["root"], data)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "platform layer map: FAILED (" ++ text(len(errors)) ++ " error(s))"
+        yield 1
+    }
+    make states := {}
+    each layer in data["layers"] {
+        make state := layer["observed_implementation"]["state"]
+        # py-assign: states[state] = states.get(state, 0) + 1
+        vary _tmp_assign := (states["get"](state, 0) + 1)
+    }
+    emit "platform layer map: OK (" ++ text(len(data["layers"])) ++ " layers; " ++ text(", "["join"]("(f'{k}={v}' for k, v in sorted(states.items()))")) ++ ")"
+    emit "hardware qualification: NOT VERIFIED for every target"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

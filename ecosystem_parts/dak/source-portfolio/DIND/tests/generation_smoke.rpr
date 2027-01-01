@@ -1,0 +1,194 @@
+import "../generation/brief.rpr" as brief
+import "../generation/director.rpr" as director
+import "../generation/story_plan.rpr" as story
+import "../generation/prompt.rpr" as prompt
+import "../generation/model_router.rpr" as router
+import "../generation/audio_plan.rpr" as audio
+import "../generation/provider_abi.rpr" as provider
+import "../generation/orchestrator.rpr" as orchestrator
+import "../generation/output.rpr" as output
+import "../generation/host_bridge.rpr" as host_bridge
+import "../src/dind_video_registry.rpr" as video_registry
+
+export craft run_generation_smoke() {
+    make video_brief := [
+        "dind.video-brief.v1",
+        "brief-test-001",
+        "A cinematic anime pilot flies above a rain-lit city at night.",
+        "Unreadable text, broken anatomy, unstable character identity.",
+        "anime",
+        "text-to-video",
+        240,
+        24,
+        1,
+        1920,
+        1080,
+        "16:9",
+        "high",
+        "full",
+        77,
+        []
+    ]
+    assert(brief.video_brief_valid(video_brief), "valid prompt-to-video brief must pass")
+
+    make shot := [
+        "shot-test-001",
+        "The pilot banks between illuminated towers.",
+        0,
+        240,
+        "Keep the same pilot design, aircraft silhouette and rainy neon palette.",
+        "Flickering costume, duplicate limbs, random camera cuts.",
+        "anime-cel-cinema",
+        "pilot-continuity-01",
+        "35mm tracking shot, low angle",
+        "Smooth forward tracking with a restrained banking move.",
+        123,
+        []
+    ]
+    make shots := [shot]
+    assert(director.shot_spec_valid(shot), "valid shot specification must pass")
+    assert(director.shot_plan_valid(video_brief, shots), "ordered shot plan must pass")
+
+    make scene := [
+        "scene-test-001",
+        "Night City Flight",
+        "The pilot crosses the neon skyline during a storm.",
+        0,
+        240,
+        ["shot-test-001"]
+    ]
+    make story_plan := ["dind.story-plan.v1", video_brief[1], [scene]]
+    assert(story.scene_spec_valid(scene), "valid scene specification must pass")
+    assert(story.story_plan_valid(video_brief, story_plan, shots), "story plan must account for every shot exactly once")
+
+    make compiled := director.compile_shot_prompt(video_brief, shot)
+    assert(compiled[0] == "ok", "shot prompt must compile")
+    assert(prompt.prompt_valid(compiled[1]), "compiled prompt packet must pass the existing prompt contract")
+    make request := director.shot_generation_request(video_brief, shot, "model-test-video")
+    assert(request[0] == "ok" and request[1][7] == "shot-video", "shot request must be ready for provider dispatch")
+
+    make audio_plan := ["full", true, true, true, true, "en", "stereo"]
+    assert(audio.audio_plan_valid(video_brief, audio_plan), "full audio and subtitle plan must pass")
+
+    make model := [
+        "model-test-video",
+        "provider-test",
+        ["text-to-video"],
+        1000,
+        3840,
+        2160,
+        false,
+        true,
+        "qualified"
+    ]
+    assert(router.model_compatible(model, video_brief), "qualified model matching the brief must pass")
+
+    make video_provider := [
+        "dind.provider.v1",
+        "provider-test",
+        "1.0.0",
+        "https",
+        "api-key",
+        "keychain://dind/providers/provider-test",
+        "qualified",
+        ["video.text_to_video", "video.storyboard_planning"]
+    ]
+    make audio_provider := [
+        "dind.provider.v1",
+        "provider-audio",
+        "1.0.0",
+        "https",
+        "host-managed",
+        "keychain://dind/providers/provider-audio",
+        "qualified",
+        ["audio.generation"]
+    ]
+    make models := [model]
+    make providers := [video_provider, audio_provider]
+    assert(provider.provider_manifest_valid(video_provider), "credential-reference video provider manifest must pass")
+    assert(provider.provider_manifest_valid(audio_provider), "credential-reference audio provider manifest must pass")
+    assert(provider.provider_is_qualified(providers, "provider-test"), "qualified video provider must be recognized")
+    assert(provider.provider_any_supports(providers, "audio-generation"), "audio capability may be supplied by a separate provider")
+
+    make preflight := orchestrator.generation_preflight(video_brief, story_plan, shots, models, providers, audio_plan, "")
+    assert(preflight[0] == "ok", "complete prompt-to-video preflight must pass")
+    assert(preflight[1][0] == "plan-ready-backend-required", "preflight must not misrepresent model inference as built-in")
+
+    make integrated_manifest := orchestrator.generation_host_manifest(video_brief, story_plan, shots, models, providers, audio_plan, "", "job-integrated-005", "deliveries/integrated.mp4", "mp4")
+    assert(integrated_manifest[0] == "ok", "public Reaper orchestrator must compile the complete host dispatch manifest")
+    assert(integrated_manifest[1]["schema"] == "dind.host_dispatch.v1", "public generation entrypoint must return the host dispatch schema")
+
+    make automatic_manifest := orchestrator.generation_host_manifest(video_brief, [], [], models, providers, audio_plan, "", "job-auto-006", "deliveries/automatic.mp4", "mp4")
+    assert(automatic_manifest[0] == "ok", "public Reaper entrypoint must allow automatic scene planning from one prompt")
+    assert(automatic_manifest[1]["jobs"][1]["required_capabilities"][1] == "video.storyboard_planning", "automatic storyboard stage must be an explicit host capability")
+
+    make host_job := host_bridge.host_job_manifest(video_brief, shots, model, audio_plan, "job-test-002", "deliveries/job-test-002.mp4", "mp4")
+    assert(host_job[0] == "ok", "validated Reaper generation package must compile into a host dispatch manifest")
+    assert(host_job[1]["schema"] == "dind.host_dispatch.v1", "dispatch manifest must use the DIND host schema")
+    assert(host_job[1]["dependency_policy"] == "do_not_run_before_dependencies_complete", "host must respect generation dependencies")
+    assert(host_job[1]["jobs"][0]["operation"] == "host.validate_request", "preflight must be the first scheduled operation")
+    assert(host_job[1]["jobs"][1]["operation"] == "video.generate_from_prompt", "text-to-video must resolve to the registered host operation")
+    assert(host_job[1]["jobs"][1]["inputs"]["seed"] == 123, "shot-specific deterministic seed must survive host job compilation")
+    assert(host_job[1]["jobs"][4]["operation"] == "audio.generate_for_video", "audio must be a separate dependent generation job")
+    assert(host_job[1]["jobs"][4]["provider_hint"] == "auto", "audio job must route to a capability-matched audio provider")
+    assert(host_job[1]["jobs"][4]["model_hint"] == "auto", "audio job must not inherit the video diffusion model hint")
+    assert(host_job[1]["jobs"][5]["operation"] == "render.timeline_master", "video, audio and captions must reach the master render")
+    assert(host_job[1]["jobs"][6]["operation"] == "render.validate_master", "master QC must be the last scheduled operation")
+    assert(video_registry.frame_rate_valid({"fps": 24000 / 1001, "fps_num": 24000, "fps_den": 1001}), "23.976 cinema timebase must remain rational")
+    make auto_plan := host_bridge.host_generation_plan(video_brief, [], model, audio_plan, "job-auto-003", "deliveries/auto-video.mp4", "mp4")
+    assert(auto_plan[0] == "ok", "a free-form prompt must compile without a manual shot list")
+    assert(auto_plan[1]["jobs"][1]["operation"] == "video.generate_from_prompt", "automatic storyboard requests must route to prompt-to-video")
+    make frame_brief := ["dind.video-brief.v1", "frame-test-001", "A hand-drawn character waves and turns.", "", "anime", "frame-animation", 48, 24, 1, 1920, 1080, "16:9", "high", "none", 17, []]
+    make frame_model := ["frame-model", "provider-test", ["frame-animation"], 1000, 3840, 2160, false, true, "qualified"]
+    make frame_audio := ["none", false, false, false, false, "en", "stereo"]
+    make frame_request := host_bridge.host_video_request(frame_brief, [], frame_model, frame_audio, "frame-job-004", "deliveries/frame-sequence.mp4", "mp4")
+    assert(frame_request[0] == "ok", "frame-animation prompts must translate into the host video registry")
+    assert(frame_request[1]["mode"] == "frame_animation", "frame-animation mode must keep its distinct operation family")
+    make host_state := host_bridge.host_dispatch_state()
+    assert(host_state[0] == "host-adapter-required", "FFI dispatch must remain permissioned behind the host adapter")
+
+    make native_plan := host_bridge.host_generation_plan(video_brief, shots, model, audio_plan, "job-test-plan", "deliveries/job-test-plan.mp4", "mp4")
+    assert(native_plan[0] == "ok", "native Reaper brief must compile into the prompt video pipeline")
+    assert(native_plan[1]["schema"] == "dind.generation_plan.v1", "compiled plan must use the native DIND generation schema")
+    assert(native_plan[1]["requires_host_adapter"], "compiled plan must require a permissioned host adapter")
+    assert(native_plan[1]["state"] == "queued", "compiled work remains queued until the host executes it")
+    assert(native_plan[1]["job_count"] >= 5, "host plan must include generation, temporal review, master and QC work")
+
+    make generated := [
+        "dind.generated-video.v1",
+        "job-test-001",
+        "shot-test-001",
+        "asset-test-001",
+        "workspace://renders/shot-test-001.mp4",
+        1920,
+        1080,
+        24,
+        1,
+        240,
+        "rec709",
+        true,
+        "sha256:verified-test-placeholder",
+        "complete"
+    ]
+    assert(output.generated_output_valid(generated), "generated output envelope must pass")
+    assert(output.generated_output_matches(generated, video_brief, shot), "output must match the requested shot contract")
+    assert(output.output_ingest_decision(generated, video_brief, shot)[0] == "accept", "matching output may enter host media-ingest verification")
+
+    make overlap := [
+        "shot-test-002",
+        "Overlapping shot must be rejected.",
+        200,
+        240,
+        "A second scene.",
+        "",
+        "anime-cel-cinema",
+        "pilot-continuity-01",
+        "50mm close-up",
+        "Static",
+        88,
+        []
+    ]
+    assert(not director.shot_plan_valid(video_brief, [shot, overlap]), "overlapping shots must fail")
+    assert(not brief.video_brief_valid(["invalid"]), "malformed video brief must fail")
+    yield true
+}

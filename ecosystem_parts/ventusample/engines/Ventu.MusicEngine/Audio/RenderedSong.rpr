@@ -1,0 +1,15 @@
+# Converted from C#: engines/Ventu.MusicEngine/Audio/RenderedSong.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Ventu.MusicEngine.Audio;
+
+# cs: public sealed class RenderedSong
+# cs: {
+    # cs: public required int SampleRate { get; init; }
+    # cs: public required int Frames { get; init; }
+    # cs: public required IReadOnlyDictionary<string, float[]> Stems { get; init; }
+    # cs: public required float[] MasterInterleaved { get; init; }
+    # cs: public required double Peak { get; init; }
+    # cs: public required double TruePeak { get; init; }
+    # cs: public double DurationSeconds => (double)Frames / SampleRate;
+}

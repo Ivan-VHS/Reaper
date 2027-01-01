@@ -1,0 +1,133 @@
+# Converted from Python: tools/test_verify_release.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import io
+# py-import: from pathlib import Path
+# py-import: import struct
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parent"]))
+# py-import: from verify_release import ReleaseVerificationError, verify_release
+craft elf_x86_64() {
+    make header := bytearray(64)
+    # py-assign: header[:4] = b'\x7fELF'
+    vary _tmp_assign := "b'\\x7fELF'"
+    # py-assign: header[4:7] = bytes((2, 1, 1))
+    change _tmp_assign := bytes([2, 1, 1])
+    make _ := struct["pack_into"]("<H", header, 16, 3)
+    make _ := struct["pack_into"]("<H", header, 18, 62)
+    yield bytes(header)
+}
+
+# class ReleaseVerificationTests(unittest.TestCase)
+craft ReleaseVerificationTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.binary = self.root / 'potreby-linux-x86_64'
+    change _tmp_assign := (self["root"] / "potreby-linux-x86_64")
+    make _ := self["binary"]["write_bytes"](elf_x86_64())
+    make _ := self["binary"]["chmod"](493)
+    # py-assign: self.archive = self.root / 'Potreby-0.4.0-Linux-x86_64.tar.gz'
+    change _tmp_assign := (self["root"] / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    # py-assign: self.manifest = self.root / 'release-manifest.json'
+    change _tmp_assign := (self["root"] / "release-manifest.json")
+    # py-assign: self.checksums = self.root / 'SHA256SUMS'
+    change _tmp_assign := (self["root"] / "SHA256SUMS")
+}
+
+craft ReleaseVerificationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft ReleaseVerificationTests__make_archive(self, extra, omit, packaged_binary, symlink) {
+    make root := "Potreby-0.4.0-Linux-x86_64/"
+    make files := {text((root + "bin/potreby")): pick((packaged_binary == nothing), self["binary"]["read_bytes"](), packaged_binary), text((root + "share/doc/potreby/README.md")): "b'Potreby release\\n'", text((root + "share/doc/potreby/LICENSE")): "b'Apache-2.0\\n'"}
+    if extra {
+        make _ := files["update"]("{root + name: payload for name, payload in extra.items()}")
+    }
+    each name in (omit or set()) {
+        make _ := files["pop"]((root + name), nothing)
+    }
+    # py-with: tarfile.open(self.archive, 'w:gz')
+    each _item in files["items"]() {
+        vary info := tarfile["TarInfo"](name)
+        # py-assign: info.size = len(payload)
+        vary _tmp_assign := len(payload)
+        # py-assign: info.mode = 493 if name.endswith('/bin/potreby') else 420
+        change _tmp_assign := pick(name["endswith"]("/bin/potreby"), 493, 420)
+        make _ := tar["addfile"](info, io["BytesIO"](payload))
+    }
+    if symlink {
+        vary info := tarfile["TarInfo"]((root + "bin/shortcut"))
+        # py-assign: info.type = tarfile.SYMTYPE
+        vary _tmp_assign := tarfile["SYMTYPE"]
+        # py-assign: info.linkname = 'potreby'
+        vary _tmp_assign := "potreby"
+        make _ := tar["addfile"](info)
+    }
+}
+
+craft ReleaseVerificationTests__verify(self) {
+    yield verify_release(self["archive"], self["binary"], "0.4.0", "refs/tags/v0.4.0", ("a" * 40), self["manifest"], self["checksums"])
+}
+
+craft ReleaseVerificationTests__test_accepts_minimal_runtime_and_writes_provenance(self) {
+    make _ := self["make_archive"]()
+    make result := self["verify"]()
+    make _ := self["assertEqual"](result["schema"], "potreby.release-artifact.v1")
+    make _ := self["assertEqual"](result["platform"], "linux-x86_64")
+    make _ := self["assertEqual"](len(result["package_files"]), 3)
+    make lines := self["checksums"]["read_text"]("utf-8")["splitlines"]()
+    make _ := self["assertEqual"](len(lines), 3)
+    make _ := self["assertIn"](hashlib["sha256"](self["archive"]["read_bytes"]())["hexdigest"](), lines[1])
+}
+
+craft ReleaseVerificationTests__test_rejects_path_traversal(self) {
+    make _ := self["make_archive"]({"../escape.txt": "b'bad'"})
+    # py-with: self.assertRaisesRegex(ReleaseVerificationError, 'unsafe archive member path')
+    make _ := self["verify"]()
+}
+
+craft ReleaseVerificationTests__test_rejects_unverified_media(self) {
+    make _ := self["make_archive"]({"art/fighter.png": "b'not licensed'"})
+    # py-with: self.assertRaisesRegex(ReleaseVerificationError, 'unverified media')
+    make _ := self["verify"]()
+}
+
+craft ReleaseVerificationTests__test_rejects_missing_license(self) {
+    make _ := self["make_archive"](["share/doc/potreby/LICENSE"])
+    # py-with: self.assertRaisesRegex(ReleaseVerificationError, 'missing required files')
+    make _ := self["verify"]()
+}
+
+craft ReleaseVerificationTests__test_rejects_wrong_elf_machine(self) {
+    make payload := bytearray(elf_x86_64())
+    make _ := struct["pack_into"]("<H", payload, 18, 183)
+    make _ := self["binary"]["write_bytes"](payload)
+    make _ := self["binary"]["chmod"](493)
+    make _ := self["make_archive"](bytes(payload))
+    # py-with: self.assertRaisesRegex(ReleaseVerificationError, 'must target x86_64')
+    make _ := self["verify"]()
+}
+
+craft ReleaseVerificationTests__test_rejects_staged_binary_mismatch(self) {
+    make _ := self["make_archive"]((elf_x86_64() + "b'other'"))
+    # py-with: self.assertRaisesRegex(ReleaseVerificationError, 'differs from')
+    make _ := self["verify"]()
+}
+
+craft ReleaseVerificationTests__test_rejects_symlinks(self) {
+    make _ := self["make_archive"](true)
+    # py-with: self.assertRaisesRegex(ReleaseVerificationError, 'links are not allowed')
+    make _ := self["verify"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

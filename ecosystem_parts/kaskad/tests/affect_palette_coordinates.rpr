@@ -1,0 +1,10 @@
+import "../research/affect_palette_coordinates.rpr" as affect
+
+make warm := ["warm_amber", 82, 46, 68, 74]
+assert(affect["affect_palette_profile_valid"](warm), "valid subjective palette profile")
+assert(not affect["affect_palette_profile_valid"](["invalid", 50, 50, 50, 101]), "palette axes are bounded")
+assert(affect["palette_coordinates"](warm, true) == [82, 46, 68, 74], "explicit coordinates are projected unchanged")
+assert(affect["palette_evidence_classification"]() == "aesthetic-heuristic-only", "visual heuristic is not mathematical evidence")
+assert(affect["claim_status_preserved"]("computationally-supported-not-proven", "computationally-supported-not-proven"), "claim status remains unchanged")
+assert(not affect["claim_status_preserved"]("computationally-supported-not-proven", "proof-reviewed"), "palette cannot promote a claim to proof")
+emit "KASKAD_AFFECT_PALETTE_COORDINATES:PASS"

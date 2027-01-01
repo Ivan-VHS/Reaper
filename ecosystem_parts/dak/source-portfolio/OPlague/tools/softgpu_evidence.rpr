@@ -1,0 +1,128 @@
+# Converted from Python: source-portfolio/OPlague/tools/softgpu_evidence.py
+# Target language: Reaper (.rpr)
+
+# Validate a Pytyliki Software GPU report and emit read-only OPlague evidence.
+#
+# The report describes a CPU software backend. It is not a physical-GPU inventory,
+# driver attestation, benchmark certification, or authorization for system changes.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_REPORT_BYTES := (64 * 1024)
+make MAX_COUNTER := (bin_op("LShift", 1, 63) - 1)
+make EXPECTED_FIELDS := ["schema", "provider", "backend", "device_name", "api_version", "max_width", "max_height", "memory_budget_bytes", "feature_bits", "hardware_accelerated", "controls_performed", "completed_commands", "scalar_operations", "bytes_touched"]
+# class ReportError(ValueError)
+# Raised when the submitted report is malformed or outside its contract.
+craft _object_without_duplicate_keys(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ReportError(f'duplicate JSON field: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft validate_report(payload) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ReportError('report root must be an object')
+    }
+    if (set(payload) != EXPECTED_FIELDS) {
+        make missing := sorted((EXPECTED_FIELDS - set(payload)))
+        make extra := sorted((set(payload) - EXPECTED_FIELDS))
+        # py-stmt: raise ReportError(f'report fields mismatch (missing={missing}, extra={extra})')
+    }
+    make expected_text := {"schema": "pytyliki.softgpu-device-report.v1", "provider": "pytyliki-softgpu", "backend": "cpu-scalar", "device_name": "Pytyliki Software GPU"}
+    each _item in expected_text["items"]() {
+        if (payload[field] != expected) {
+            # py-stmt: raise ReportError(f'unsupported {field}')
+        }
+    }
+    craft bounded_integer(name, minimum, maximum) {
+        make value := payload[name]
+        if (isinstance(value, bool) or (not isinstance(value, int))) {
+            # py-stmt: raise ReportError(f'{name} must be an integer')
+        }
+        if (not ((minimum <= value) and (value <= maximum))) {
+            # py-stmt: raise ReportError(f'{name} is outside the supported range')
+        }
+        yield value
+    }
+
+    make _ := bounded_integer("api_version", 1, 1)
+    make _ := bounded_integer("max_width", 1, 4096)
+    make _ := bounded_integer("max_height", 1, 4096)
+    make _ := bounded_integer("memory_budget_bytes", 1, MAX_COUNTER)
+    make _ := bounded_integer("feature_bits", 1, 7)
+    make _ := bounded_integer("completed_commands", 0, MAX_COUNTER)
+    make _ := bounded_integer("scalar_operations", 0, MAX_COUNTER)
+    make _ := bounded_integer("bytes_touched", 0, MAX_COUNTER)
+    if bin_op("BitAnd", payload["feature_bits"], bit_not(7)) {
+        # py-stmt: raise ReportError('feature_bits contains unknown capabilities')
+    }
+    if (payload["hardware_accelerated"] != false) {
+        # py-stmt: raise ReportError('software backend must not claim hardware acceleration')
+    }
+    if (payload["controls_performed"] != false) {
+        # py-stmt: raise ReportError('report must declare controls_performed=false')
+    }
+    yield payload
+}
+
+craft inspect_report_bytes(raw) {
+    if ((not isinstance(raw, bytes)) or (not raw)) {
+        # py-stmt: raise ReportError('input report is empty')
+    }
+    if (len(raw) > MAX_REPORT_BYTES) {
+        # py-stmt: raise ReportError('input report exceeds 64 KiB')
+    }
+    # py-try
+    make parsed := json["loads"](raw["decode"]("utf-8"), _object_without_duplicate_keys)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ReportError(f'invalid UTF-8 JSON: {exc}') from exc
+    make report := validate_report(parsed)
+    make digest := hashlib["sha256"](raw)["hexdigest"]()
+    yield {"schema": "oplage.software-gpu-evidence.v1", "captured_at": datetime["now"](timezone["utc"])["isoformat"]("seconds"), "source": {"provider": "pytyliki-softgpu", "mode": "read_only", "trust": "untrusted_local_report"}, "available": true, "hardware_device": false, "hardware_accelerated": false, "controls_performed": false, "verification": "schema_and_bounds_only", "source_report_sha256": digest, "backend": report["backend"], "device_name": report["device_name"], "api_version": report["api_version"], "max_width": report["max_width"], "max_height": report["max_height"], "memory_budget_bytes": report["memory_budget_bytes"], "feature_bits": report["feature_bits"], "completed_commands": report["completed_commands"], "scalar_operations": report["scalar_operations"], "bytes_touched": report["bytes_touched"], "limitations": ["CPU software execution; no physical GPU is represented", "not a driver signature or publisher attestation", "not a benchmark or performance certification", "does not load drivers or change device state"]}
+}
+
+craft _write_json_atomic(path, value) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    make encoded := (json["dumps"](value, false, 2) + "\n")
+    # py-try
+    make _ := temporary["write_text"](encoded, "utf-8")
+    make _ := os["replace"](temporary, path)
+    # py-finally
+    # py-try
+    make _ := temporary["unlink"](true)
+    # py-except OSError
+    # pass
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate a Pytyliki CPU software-GPU report (read-only).")
+    make _ := parser["add_argument"]("--input", true, Path, "Pytyliki report JSON")
+    make _ := parser["add_argument"]("--output", true, Path, "OPlague evidence JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make raw := args["input"]["read_bytes"]()
+    make evidence := inspect_report_bytes(raw)
+    make _ := _write_json_atomic(args["output"], evidence)
+    # py-except (OSError, ReportError)
+    emit "softgpu-evidence: error: " ++ text(exc)
+    yield 2
+    emit json["dumps"]({"schema": evidence["schema"], "available": evidence["available"], "hardware_accelerated": evidence["hardware_accelerated"], "verification": evidence["verification"], "source_report_sha256": evidence["source_report_sha256"], "output": str(args["output"]), "controls_performed": false}, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,590 @@
+# Ventu ProSpec 2026 — release policy and attestation builder.
+# Reaper owns policy decisions. VentuSample owns rendering and all audio measurements.
+# All records are positional; their field order is versioned in docs/VENTU_PROSPEC_2026.md.
+
+export make PROSPEC_PROFILE_SCHEMA := "ventusample.prospec-profile.v1"
+export make PROSPEC_ASSET_SCHEMA := "ventusample.asset-quality-evidence.v1"
+export make PROSPEC_RECEIPT_SCHEMA := "ventusample.pack-receipt.v1"
+export make PROSPEC_AUDIT_SCHEMA := "ventusample.prospec-audit.v1"
+export make PROSPEC_ATTESTATION_SCHEMA := "ventusample.release-attestation.v1"
+
+export craft text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) >= 1 and size(value) <= maximum
+}
+
+export craft optional_text_valid(value, maximum) {
+    yield value == "" or text_valid(value, maximum)
+}
+
+export craft number_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value >= minimum and value <= maximum
+}
+
+export craft integer_valid(value, minimum, maximum) {
+    yield number_valid(value, minimum, maximum) and value % 1 == 0
+}
+
+export craft sha256_valid(value) {
+    when not text_valid(value, 64) or size(value) != 64 {
+        yield false
+    }
+    each character in lower(value) {
+        when not contains("0123456789abcdef", character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft unique_text_list_valid(values, minimum, maximum, item_length) {
+    when kind(values) != "list" or size(values) < minimum or size(values) > maximum {
+        yield false
+    }
+    each value in values {
+        when not text_valid(value, item_length) {
+            yield false
+        }
+        when contains(value, "..") or contains(value, ":") or contains(value, "\\") {
+            yield false
+        }
+    }
+    yield size(unique(values)) == size(values)
+}
+
+# Profile fields:
+# [schema, profile_id, sample_rate_or_0, channels_or_0, encoding_or_any,
+#  true_peak_ceiling_dbtp, max_dc_offset, min_duration_s, max_duration_s,
+#  minimum_technical_score, require_bs1770_6_true_peak, require_lufs,
+#  target_lufs_or_-120, lufs_tolerance, require_bwf, require_bwf_loudness,
+#  require_post_export_reopen, require_metadata, require_sha256,
+#  require_loop_continuity, max_loop_boundary_jump_dbfs,
+#  require_musical_metadata, expected_bpm_or_0, bpm_tolerance,
+#  require_stem_alignment]
+export craft profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 25 { yield false }
+    when profile[0] != PROSPEC_PROFILE_SCHEMA or
+         not text_valid(profile[1], 96) { yield false }
+    when profile[2] != 0 and not contains([22050, 44100, 48000, 88200, 96000, 192000], profile[2]) {
+        yield false
+    }
+    when profile[3] != 0 and not contains([1, 2], profile[3]) { yield false }
+    when not contains(["any", "pcm16", "pcm24", "float32"], profile[4]) { yield false }
+    when not number_valid(profile[5], -24, 0) or
+         not number_valid(profile[6], 0, 1) or
+         not number_valid(profile[7], 0, 86400) or
+         not number_valid(profile[8], 0.001, 86400) or
+         profile[8] <= profile[7] { yield false }
+    when not integer_valid(profile[9], 0, 100) { yield false }
+    when kind(profile[10]) != "boolean" or kind(profile[11]) != "boolean" { yield false }
+    when profile[12] != -120 and not number_valid(profile[12], -70, 0) { yield false }
+    when not number_valid(profile[13], 0, 24) { yield false }
+    when kind(profile[14]) != "boolean" or kind(profile[15]) != "boolean" or
+         kind(profile[16]) != "boolean" or kind(profile[17]) != "boolean" or
+         kind(profile[18]) != "boolean" or kind(profile[19]) != "boolean" { yield false }
+    when not number_valid(profile[20], -120, 0) or
+         kind(profile[21]) != "boolean" { yield false }
+    when profile[22] != 0 and not number_valid(profile[22], 20, 400) { yield false }
+    when not number_valid(profile[23], 0, 20) or
+         kind(profile[24]) != "boolean" { yield false }
+    when profile[15] and not profile[14] { yield false }
+    when not profile[10] { yield false }
+    when profile[11] and profile[12] == -120 and profile[13] < 0 { yield false }
+    yield true
+}
+
+export craft profile_for(profile_id) {
+    when profile_id == "one_shot_pro" {
+        yield [PROSPEC_PROFILE_SCHEMA, profile_id, 0, 0, "any",
+            -1.0, 0.005, 0.001, 30.0, 75, true, false, -120, 0.0,
+            false, false, true, true, true, false, -48.0, false, 0, 1.0, false]
+    }
+    when profile_id == "loop_pro" {
+        yield [PROSPEC_PROFILE_SCHEMA, profile_id, 48000, 2, "pcm24",
+            -1.0, 0.005, 0.05, 120.0, 75, true, false, -120, 0.0,
+            false, false, true, true, true, true, -48.0, true, 0, 1.0, false]
+    }
+    when profile_id == "stem_pro" {
+        yield [PROSPEC_PROFILE_SCHEMA, profile_id, 48000, 2, "pcm24",
+            -1.0, 0.005, 0.05, 600.0, 75, true, false, -120, 0.0,
+            false, false, true, true, true, false, -48.0, false, 0, 1.0, true]
+    }
+    when profile_id == "music_master" {
+        yield [PROSPEC_PROFILE_SCHEMA, profile_id, 48000, 2, "pcm24",
+            -1.0, 0.005, 5.0, 3600.0, 80, true, true, -120, 0.0,
+            false, false, true, true, true, false, -48.0, true, 0, 1.0, false]
+    }
+    when profile_id == "broadcast_delivery" {
+        yield [PROSPEC_PROFILE_SCHEMA, profile_id, 48000, 2, "pcm24",
+            -1.0, 0.005, 1.0, 3600.0, 80, true, true, -23.0, 1.0,
+            true, true, true, true, true, false, -48.0, true, 0, 1.0, false]
+    }
+    when profile_id == "cinematic_sfx" {
+        yield [PROSPEC_PROFILE_SCHEMA, profile_id, 48000, 0, "pcm24",
+            -1.0, 0.005, 0.001, 600.0, 75, true, false, -120, 0.0,
+            false, false, true, true, true, false, -48.0, false, 0, 1.0, false]
+    }
+    yield ["ERR", "VS-PROSPEC-PROFILE-UNKNOWN", profile_id]
+}
+
+# A streaming target is deliberately supplied by the delivery contract.
+# There is no universal streaming LUFS target in this profile catalogue.
+export craft streaming_profile(target_lufs, true_peak_ceiling_dbtp) {
+    when not number_valid(target_lufs, -70, 0) or
+         not number_valid(true_peak_ceiling_dbtp, -12, 0) {
+        yield ["ERR", "VS-PROSPEC-STREAMING-TARGET-INVALID"]
+    }
+    yield [PROSPEC_PROFILE_SCHEMA, "streaming_delivery_custom", 48000, 2, "pcm24",
+        true_peak_ceiling_dbtp, 0.005, 5.0, 3600.0, 80, true, true,
+        target_lufs, 0.5, false, false, true, true, true, false, -48.0,
+        true, 0, 1.0, false]
+}
+
+# Asset fields:
+# [schema, relative_path, kind, sample_rate, channels, encoding, frame_count,
+#  duration_s, sample_peak_dbfs, true_peak_dbtp, rms_dbfs, dc_offset_linear,
+#  clipped_sample_count, stereo_correlation, mono_fold_down_ratio,
+#  integrated_lufs_available, integrated_lufs, true_peak_method, loudness_method,
+#  reopened_after_export, metadata_valid, sha256, bext_present,
+#  bext_loudness_metadata_valid, loop_continuity_measured,
+#  loop_boundary_jump_dbfs, bpm_or_0, musical_key_or_empty,
+#  musical_metadata_valid, technical_score, signal_error_count,
+#  stem_group_id_or_empty, timeline_start_frame, measurement_revision,
+#  safe_relative_path]
+export craft asset_evidence_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 35 { yield false }
+    when asset[0] != PROSPEC_ASSET_SCHEMA or
+         not text_valid(asset[1], 512) or
+         not contains(["one_shot", "loop", "stem", "music_master", "sfx"], asset[2]) {
+        yield false
+    }
+    when not contains([22050, 44100, 48000, 88200, 96000, 192000], asset[3]) or
+         not contains([1, 2], asset[4]) or
+         not contains(["pcm16", "pcm24", "float32"], asset[5]) { yield false }
+    when not integer_valid(asset[6], 1, 9007199254740991) or
+         not number_valid(asset[7], 0.000001, 86400) { yield false }
+    when not number_valid(asset[8], -120, 12) or
+         not number_valid(asset[9], -120, 12) or
+         not number_valid(asset[10], -120, 0) or
+         not number_valid(asset[11], 0, 1) { yield false }
+    when not integer_valid(asset[12], 0, 9007199254740991) or
+         not number_valid(asset[13], -1, 1) or
+         not number_valid(asset[14], 0, 1) { yield false }
+    when kind(asset[15]) != "boolean" or
+         not number_valid(asset[16], -120, 0) { yield false }
+    when not contains(["itu-r-bs.1770-6", "estimated", "unavailable"], asset[17]) or
+         not contains(["itu-r-bs.1770-6", "unavailable"], asset[18]) { yield false }
+    when kind(asset[19]) != "boolean" or
+         kind(asset[20]) != "boolean" or
+         not sha256_valid(asset[21]) { yield false }
+    when kind(asset[22]) != "boolean" or
+         kind(asset[23]) != "boolean" or
+         kind(asset[24]) != "boolean" or
+         not number_valid(asset[25], -120, 0) { yield false }
+    when not number_valid(asset[26], 0, 400) or
+         not optional_text_valid(asset[27], 64) or
+         kind(asset[28]) != "boolean" { yield false }
+    when not integer_valid(asset[29], 0, 100) or
+         not integer_valid(asset[30], 0, 1000000) or
+         not optional_text_valid(asset[31], 128) or
+         not integer_valid(asset[32], 0, 9007199254740991) or
+         not text_valid(asset[33], 96) or
+         kind(asset[34]) != "boolean" { yield false }
+    when asset[15] and not contains(["itu-r-bs.1770-6"], asset[18]) { yield false }
+    when not asset[15] and asset[16] != -120 { yield false }
+    when asset[34] != true { yield false }
+    when contains(asset[1], "..") or contains(asset[1], ":") or contains(asset[1], "\\") {
+        yield false
+    }
+    yield true
+}
+
+export craft find_asset(assets, relative_path) {
+    vary found := []
+    vary count := 0
+    each asset in assets {
+        when kind(asset) == "list" and size(asset) == 35 and asset[1] == relative_path {
+            change found := asset
+            change count := count + 1
+        }
+    }
+    yield [count == 1, found, count]
+}
+
+export craft asset_disposition(asset, profile) {
+    when not profile_valid(profile) or not asset_evidence_valid(asset) {
+        yield ["HOLD", 0, ["VS-PROSPEC-EVIDENCE-INVALID"]]
+    }
+
+    vary status := "PASS"
+    vary issues := []
+
+    when asset[3] != profile[2] and profile[2] != 0 {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-SAMPLE-RATE")
+    }
+    when asset[4] != profile[3] and profile[3] != 0 {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-CHANNEL-COUNT")
+    }
+    when asset[5] != profile[4] and profile[4] != "any" {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-ENCODING")
+    }
+    when asset[7] < profile[7] or asset[7] > profile[8] {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-DURATION")
+    }
+    when asset[8] > 0 or asset[12] > 0 {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-SAMPLE-CLIPPING")
+    }
+    when asset[9] > profile[5] {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-TRUE-PEAK")
+    }
+    when asset[11] > profile[6] {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-DC-OFFSET")
+    }
+    when asset[10] <= -120 {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-DIGITAL-SILENCE")
+    }
+    when asset[29] < profile[9] {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-TECHNICAL-SCORE")
+    }
+    when asset[30] > 0 {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-SIGNAL-ERRORS")
+    }
+
+    when asset[4] == 2 and asset[13] < -0.25 and asset[14] < 0.25 {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-MONO-CANCELLATION")
+    } otherwise {
+        when asset[4] == 2 and (asset[13] < -0.25 or asset[14] < 0.5) {
+            when status == "PASS" {
+                change status := "PASS_WITH_WARNINGS"
+            }
+            change issues := push(issues, "VS-PROSPEC-STEREO-REVIEW")
+        }
+    }
+
+    when profile[10] and asset[17] != "itu-r-bs.1770-6" {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-TRUE-PEAK-MEASUREMENT-UNVERIFIED")
+    }
+    when profile[11] and not asset[15] {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-LUFS-UNAVAILABLE")
+    }
+    when profile[11] and asset[15] and asset[18] != "itu-r-bs.1770-6" {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-LOUDNESS-MEASUREMENT-UNVERIFIED")
+    }
+    when profile[12] != -120 and asset[15] and
+         abs(asset[16] - profile[12]) > profile[13] {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-LOUDNESS-TARGET")
+    }
+    when profile[14] and not asset[22] {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-BWF-CHUNK-MISSING")
+    }
+    when profile[15] and not asset[23] {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-BWF-LOUDNESS-METADATA-MISSING")
+    }
+    when profile[16] and not asset[19] {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-POST-EXPORT-REOPEN-MISSING")
+    }
+    when profile[17] and not asset[20] {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-METADATA-INVALID")
+    }
+    when profile[18] and not sha256_valid(asset[21]) {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-CHECKSUM-MISSING")
+    }
+    when profile[19] and asset[2] == "loop" {
+        when not asset[24] {
+            when status != "FAIL" { change status := "HOLD" }
+            change issues := push(issues, "VS-PROSPEC-LOOP-BOUNDARY-UNMEASURED")
+        } otherwise {
+            when asset[25] > profile[20] {
+                change status := "FAIL"
+                change issues := push(issues, "VS-PROSPEC-LOOP-BOUNDARY")
+            }
+        }
+    }
+    when profile[21] and not asset[28] {
+        when status != "FAIL" { change status := "HOLD" }
+        change issues := push(issues, "VS-PROSPEC-MUSICAL-METADATA-MISSING")
+    }
+    when profile[22] > 0 and abs(asset[26] - profile[22]) > profile[23] {
+        change status := "FAIL"
+        change issues := push(issues, "VS-PROSPEC-TEMPO-MISMATCH")
+    }
+
+    yield [status, asset[29], issues]
+}
+
+export craft stem_group_aligned(assets, group_id) {
+    when not text_valid(group_id, 128) { yield false }
+    vary members := []
+    each asset in assets {
+        when asset_evidence_valid(asset) and asset[2] == "stem" and asset[31] == group_id {
+            change members := push(members, asset)
+        }
+    }
+    when size(members) < 2 { yield false }
+    make first := members[0]
+    each member in members {
+        when member[3] != first[3] or member[4] != first[4] or
+             member[6] != first[6] or member[32] != first[32] {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Receipt fields:
+# [schema, seed, renderer_id, renderer_revision, parameter_set_sha256,
+#  manifest_sha256, manifest_valid, source_rights_status, replay_status,
+#  replay_method, output_asset_count, receipt_sha256]
+export craft receipt_valid(receipt) {
+    when kind(receipt) != "list" or size(receipt) != 12 { yield false }
+    when receipt[0] != PROSPEC_RECEIPT_SCHEMA or
+         not integer_valid(receipt[1], 0, 4294967295) or
+         not text_valid(receipt[2], 128) or
+         not text_valid(receipt[3], 128) or
+         not sha256_valid(receipt[4]) or
+         not sha256_valid(receipt[5]) or
+         kind(receipt[6]) != "boolean" { yield false }
+    when not contains(["owned", "licensed", "public_domain", "not_applicable",
+                       "unknown", "pending", "restricted"], receipt[7]) { yield false }
+    when not contains(["not_run", "exact_match", "within_tolerance",
+                       "mismatch", "not_reproducible"], receipt[8]) { yield false }
+    when not contains(["not_run", "exact_bytes", "numeric_tolerance"], receipt[9]) { yield false }
+    when not integer_valid(receipt[10], 0, 1000000) or
+         not sha256_valid(receipt[11]) { yield false }
+    yield true
+}
+
+export craft audit_pack(expected_paths, delivered_paths, assets, profile, receipt) {
+    when not profile_valid(profile) or kind(assets) != "list" or size(assets) > 100000 or
+         not unique_text_list_valid(expected_paths, 1, 100000, 512) or
+         not unique_text_list_valid(delivered_paths, 1, 100000, 512) {
+        yield [PROSPEC_AUDIT_SCHEMA, "HOLD", 0, 0, 0, 0, 0, 0, 1, 0,
+               [["VS-PROSPEC-PACK-INPUT-INVALID", ""]], "unknown", 0, "", "", "", "",
+               "unknown", "not_run", "", "any", false, 0, 0]
+    }
+
+    vary pass_count := 0
+    vary warning_count := 0
+    vary fail_count := 0
+    vary hold_count := 0
+    vary audited_count := 0
+    vary minimum_score := 100
+    vary issues := []
+    vary bs1770_count := 0
+
+    when size(expected_paths) != size(delivered_paths) {
+        change hold_count := hold_count + 1
+        change issues := push(issues, ["VS-PROSPEC-PACK-COVERAGE-COUNT", ""])
+    }
+
+    each path in expected_paths {
+        when not contains(delivered_paths, path) {
+            change hold_count := hold_count + 1
+            change issues := push(issues, ["VS-PROSPEC-DELIVERED-FILE-MISSING", path])
+        }
+        make found := find_asset(assets, path)
+        when found[2] == 0 {
+            change hold_count := hold_count + 1
+            change issues := push(issues, ["VS-PROSPEC-ASSET-EVIDENCE-MISSING", path])
+        } otherwise {
+            when found[2] > 1 {
+                change hold_count := hold_count + 1
+                change issues := push(issues, ["VS-PROSPEC-ASSET-EVIDENCE-DUPLICATE", path])
+            } otherwise {
+                change audited_count := audited_count + 1
+                make decision := asset_disposition(found[1], profile)
+                when decision[1] < minimum_score {
+                    change minimum_score := decision[1]
+                }
+                when found[1][17] == "itu-r-bs.1770-6" {
+                    change bs1770_count := bs1770_count + 1
+                }
+                each issue in decision[2] {
+                    change issues := push(issues, [issue, path])
+                }
+                when decision[0] == "FAIL" {
+                    change fail_count := fail_count + 1
+                } otherwise {
+                    when decision[0] == "HOLD" {
+                        change hold_count := hold_count + 1
+                    } otherwise {
+                        when decision[0] == "PASS_WITH_WARNINGS" {
+                            change warning_count := warning_count + 1
+                        } otherwise {
+                            change pass_count := pass_count + 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    each path in delivered_paths {
+        when not contains(expected_paths, path) {
+            change hold_count := hold_count + 1
+            change issues := push(issues, ["VS-PROSPEC-UNDECLARED-DELIVERED-FILE", path])
+        }
+    }
+
+    each asset in assets {
+        when not asset_evidence_valid(asset) {
+            change hold_count := hold_count + 1
+            change issues := push(issues, ["VS-PROSPEC-ASSET-EVIDENCE-MALFORMED", ""])
+        } otherwise {
+            when not contains(expected_paths, asset[1]) {
+                change hold_count := hold_count + 1
+                change issues := push(issues, ["VS-PROSPEC-UNDECLARED-ASSET-EVIDENCE", asset[1]])
+            }
+            when profile[24] and asset[2] == "stem" {
+                when asset[31] == "" {
+                    change hold_count := hold_count + 1
+                    change issues := push(issues, ["VS-PROSPEC-STEM-GROUP-MISSING", asset[1]])
+                } otherwise {
+                    when not stem_group_aligned(assets, asset[31]) {
+                        change fail_count := fail_count + 1
+                        change issues := push(issues, ["VS-PROSPEC-STEM-ALIGNMENT", asset[1]])
+                    }
+                }
+            }
+        }
+    }
+
+    when not receipt_valid(receipt) {
+        change hold_count := hold_count + 1
+        change issues := push(issues, ["VS-PROSPEC-RECEIPT-INVALID", ""])
+    } otherwise {
+        when not receipt[6] {
+            change fail_count := fail_count + 1
+            change issues := push(issues, ["VS-PROSPEC-MANIFEST-INVALID", ""])
+        }
+        when receipt[10] != size(expected_paths) {
+            change hold_count := hold_count + 1
+            change issues := push(issues, ["VS-PROSPEC-RECEIPT-ASSET-COUNT", ""])
+        }
+        when receipt[7] == "restricted" {
+            change fail_count := fail_count + 1
+            change issues := push(issues, ["VS-PROSPEC-SOURCE-RIGHTS-RESTRICTED", ""])
+        }
+        when receipt[7] == "unknown" or receipt[7] == "pending" {
+            change hold_count := hold_count + 1
+            change issues := push(issues, ["VS-PROSPEC-SOURCE-RIGHTS-UNCONFIRMED", ""])
+        }
+        when receipt[8] == "mismatch" or receipt[8] == "not_reproducible" {
+            change fail_count := fail_count + 1
+            change issues := push(issues, ["VS-PROSPEC-REPLAY-MISMATCH", ""])
+        }
+        when receipt[8] == "not_run" or receipt[8] == "within_tolerance" {
+            change warning_count := warning_count + 1
+            change issues := push(issues, ["VS-PROSPEC-REPLAY-NOT-EXACT", ""])
+        }
+    }
+
+    vary status := "PASS"
+    when fail_count > 0 {
+        change status := "FAIL"
+    } otherwise {
+        when hold_count > 0 or audited_count != size(expected_paths) {
+            change status := "HOLD"
+        } otherwise {
+            when warning_count > 0 {
+                change status := "PASS_WITH_WARNINGS"
+            }
+        }
+    }
+
+    when minimum_score == 100 and audited_count == 0 {
+        change minimum_score := 0
+    }
+
+    make seed := 0
+    make renderer_id := ""
+    make renderer_revision := ""
+    make parameter_digest := ""
+    make manifest_digest := ""
+    make rights_status := "unknown"
+    make replay_status := "not_run"
+    make receipt_digest := ""
+    make receipt_manifest_valid := false
+    when receipt_valid(receipt) {
+        change seed := receipt[1]
+        change renderer_id := receipt[2]
+        change renderer_revision := receipt[3]
+        change parameter_digest := receipt[4]
+        change manifest_digest := receipt[5]
+        change rights_status := receipt[7]
+        change replay_status := receipt[8]
+        change receipt_digest := receipt[11]
+        change receipt_manifest_valid := receipt[6]
+    }
+
+    yield [PROSPEC_AUDIT_SCHEMA, status, size(expected_paths), size(delivered_paths),
+        audited_count, pass_count, warning_count, fail_count, hold_count,
+        minimum_score, issues, profile[1], seed, renderer_id, renderer_revision,
+        parameter_digest, manifest_digest, rights_status, replay_status,
+        receipt_digest, profile[4], receipt_manifest_valid, profile[9], bs1770_count]
+}
+
+export craft attestation_document(audit, profile) {
+    when kind(audit) != "list" or size(audit) != 24 or
+         audit[0] != PROSPEC_AUDIT_SCHEMA or not profile_valid(profile) {
+        yield ["ERR", "VS-PROSPEC-ATTESTATION-INPUT-INVALID"]
+    }
+    yield {
+        "schema": PROSPEC_ATTESTATION_SCHEMA,
+        "standard": "Ventu ProSpec 2026",
+        "version": 1,
+        "status": audit[1],
+        "profile": audit[11],
+        "assets": {
+            "expected": audit[2],
+            "delivered": audit[3],
+            "audited": audit[4],
+            "passed": audit[5],
+            "warnings": audit[6],
+            "failed": audit[7],
+            "held": audit[8],
+            "minimum_technical_score": audit[9]
+        },
+        "measurement": {
+            "required_true_peak_method": "ITU-R BS.1770-6",
+            "bs1770_6_asset_count": audit[23],
+            "loudness_target_lufs": profile[12],
+            "loudness_tolerance_lu": profile[13]
+        },
+        "provenance": {
+            "seed": audit[12],
+            "renderer_id": audit[13],
+            "renderer_revision": audit[14],
+            "parameter_set_sha256": audit[15],
+            "manifest_sha256": audit[16],
+            "source_rights_status": audit[17],
+            "replay_status": audit[18],
+            "receipt_sha256": audit[19]
+        },
+        "delivery": {
+            "encoding_requirement": audit[20],
+            "manifest_valid": audit[21],
+            "minimum_score_required": audit[22]
+        },
+        "issues": audit[10]
+    }
+}

@@ -1,0 +1,167 @@
+# Converted from C#: integrated/DAK/projects/orbital-breach/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+# cs: using OrbitalBreach.Audio;
+# cs: using OrbitalBreach.Core;
+# cs: using OrbitalBreach.Render;
+# cs: using Raylib_cs;
+
+# cs: namespace OrbitalBreach;
+
+# cs: internal static class Program
+# cs: {
+    # cs: private enum Screen : byte { Draft, Flight, Results }
+
+    craft Main() {
+    # cs: {
+        # cs: const int width = 1280;
+        # cs: const int height = 800;
+        # cs: Raylib.SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint);
+        # cs: Raylib.InitWindow(width, height, "ORBITAL BREACH // one-button extraction");
+        # cs: Raylib.SetWindowMinSize(1024, 720);
+        # cs: Raylib.SetTargetFPS(120);
+
+        # cs: ulong seed = NewSeed();
+        # cs: SlotPlan plan = SlotPlan.Default;
+        vary renderer := new ArenaRenderer(seed)
+        # cs: using var audio = new SynthPulse();
+        # cs: Simulation? simulation = null;
+        # cs: Screen screen = Screen.Draft;
+        # cs: bool replaySaved = false;
+
+        # cs: while (!Raylib.WindowShouldClose())
+        # cs: {
+            # cs: float frameDt = Raylib.GetFrameTime();
+            # cs: bool clicked = Raylib.IsMouseButtonPressed(MouseButton.Left);
+            # cs: bool enter = Raylib.IsKeyPressed(KeyboardKey.Enter);
+
+            # cs: if (screen == Screen.Draft)
+            # cs: {
+                # cs: if (Raylib.IsKeyPressed(KeyboardKey.R))
+                # cs: {
+                    # cs: seed = NewSeed();
+                    # cs: renderer = new ArenaRenderer(seed);
+                }
+
+                # cs: if (clicked)
+                # cs: {
+                    # cs: renderer.HandleDraftClick(plan, Raylib.GetMousePosition(), out SlotPlan changed, out bool launch);
+                    # cs: plan = changed;
+                    # cs: if (launch)
+                    # cs: {
+                        # cs: simulation = new Simulation(seed, plan);
+                        # cs: replaySaved = false;
+                        # cs: screen = Screen.Flight;
+                    }
+                }
+
+                # cs: if (enter)
+                # cs: {
+                    # cs: simulation = new Simulation(seed, plan);
+                    # cs: replaySaved = false;
+                    # cs: screen = Screen.Flight;
+                }
+
+                # cs: Raylib.BeginDrawing();
+                # cs: renderer.DrawDraft(plan, seed);
+                # cs: Raylib.EndDrawing();
+                # cs: continue;
+            }
+
+            # cs: if (screen == Screen.Flight && simulation is not null)
+            # cs: {
+                # cs: bool pressed = Raylib.IsKeyPressed(KeyboardKey.Space) || clicked;
+                # cs: bool held = Raylib.IsKeyDown(KeyboardKey.Space) || Raylib.IsMouseButtonDown(MouseButton.Left);
+                # cs: simulation.Update(frameDt, pressed, held);
+                # cs: PlayAudio(audio, simulation, simulation.ConsumeAudioCues());
+
+                # cs: if (simulation.Phase != RunPhase.InFlight)
+                # cs: {
+                    # cs: screen = Screen.Results;
+                    # cs: if (!replaySaved)
+                    # cs: {
+                        # cs: SaveReplay(simulation.Replay);
+                        # cs: replaySaved = true;
+                    }
+                }
+
+                # cs: Raylib.BeginDrawing();
+                # cs: renderer.DrawFlight(simulation, frameDt, held);
+                # cs: Raylib.EndDrawing();
+                # cs: continue;
+            }
+
+            # cs: if (screen == Screen.Results && simulation is not null)
+            # cs: {
+                # cs: if (enter || clicked)
+                # cs: {
+                    # cs: seed = NewSeed();
+                    # cs: renderer = new ArenaRenderer(seed);
+                    # cs: screen = Screen.Draft;
+                }
+
+                # cs: Raylib.BeginDrawing();
+                # cs: renderer.DrawResult(simulation);
+                # cs: Raylib.EndDrawing();
+            }
+        }
+
+        # cs: Raylib.CloseWindow();
+        yield 0
+    }
+
+    craft PlayAudio(audio, simulation, cues) {
+    # cs: {
+        # cs: if ((cues & AudioCue.Overload) != 0)
+            # cs: audio.Trigger(72f, 0.32f, 0.23f);
+        # cs: else if ((cues & AudioCue.Hit) != 0)
+            # cs: audio.Trigger(92f, 0.20f, 0.22f);
+        # cs: else if ((cues & AudioCue.Parry) != 0)
+            # cs: audio.Trigger(940f, 0.11f, 0.18f);
+        # cs: else if ((cues & AudioCue.Extract) != 0)
+            # cs: audio.Trigger(1160f, 0.24f, 0.17f);
+        # cs: else if ((cues & AudioCue.Pulse) != 0)
+            # cs: audio.Trigger(330f, 0.075f, 0.13f);
+        # cs: else if ((cues & AudioCue.Tether) != 0)
+            # cs: audio.Trigger(185f + MathF.Abs(simulation.Ship.AngularVelocity) * 30f, 0.13f, 0.14f);
+        # cs: else if ((cues & AudioCue.Shield) != 0)
+            # cs: audio.Trigger(570f, 0.16f, 0.13f);
+        # cs: else if ((cues & AudioCue.GravityDrag) != 0)
+            # cs: audio.Trigger(58f, 0.42f, 0.20f);
+        # cs: else if ((cues & AudioCue.Beat) != 0)
+            # cs: audio.Trigger(110f + simulation.CurrentSlot * 9f, 0.055f, 0.08f);
+    }
+
+    craft SaveReplay(replay) {
+    # cs: {
+        # cs: try
+        # cs: {
+            # cs: string folder = Path.Combine(
+                # cs: Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                # cs: "OrbitalBreach",
+                # cs: "replays");
+            # cs: Directory.CreateDirectory(folder);
+            # cs: string path = Path.Combine(folder, $"sector-{replay.Seed:X16}.obr");
+            # cs: using var stream = File.Create(path);
+            # cs: replay.WriteTo(stream);
+        }
+        # cs: catch (IOException)
+        # cs: {
+            # The game remains playable when the host profile is read-only.
+        }
+        # cs: catch (UnauthorizedAccessException)
+        # cs: {
+            # Replay persistence is best-effort; the in-memory replay remains available.
+        }
+    }
+
+    craft NewSeed() {
+    # cs: {
+        # cs: ulong value = (ulong)DateTime.UtcNow.Ticks;
+        # cs: value ^= (ulong)Environment.TickCount64 << 17;
+        # cs: value ^= 0x9E3779B97F4A7C15UL;
+        yield value == 0 ? 1UL : value
+    }
+}
+}}}}

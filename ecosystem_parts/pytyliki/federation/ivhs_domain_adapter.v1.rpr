@@ -1,0 +1,58 @@
+# Pytyliki -> IVHS domain result adapter.
+# Reaper 0.2 control plane; native CPU evidence remains owned by Pytyliki C11.
+import "../automation/reaper/processor/hardware.rpr" as hardware
+
+fn ivhs_text(value) {
+    return kind(value) == "text" and size(value) > 0
+}
+
+export fn ivhs_domain_id() {
+    return "pytyliki"
+}
+
+export fn ivhs_domain_result_valid(record) {
+    if kind(record) != "list" or size(record) != 8 { return false }
+    if record[0] != "ivhs.domain-result.v1" or not ivhs_text(record[1]) { return false }
+    if record[2] != "Ivan-VHS/Pytyliki" or record[3] != "pytyliki" { return false }
+    if not ivhs_text(record[4]) { return false }
+    if record[5] != "VERIFIED" and record[5] != "PARTIAL" and record[5] != "BLOCKED" and record[5] != "NOT_RUN" { return false }
+    if kind(record[6]) != "list" or size(record[6]) == 0 or kind(record[7]) != "list" { return false }
+    for evidence in record[6] {
+        if kind(evidence) != "list" or size(evidence) != 7 { return false }
+        if not ivhs_text(evidence[0]) or not ivhs_text(evidence[2]) or not ivhs_text(evidence[3]) or not ivhs_text(evidence[4]) { return false }
+        if evidence[1] != "FACT" and evidence[1] != "MEASUREMENT" and evidence[1] != "INFERENCE" and evidence[1] != "HYPOTHESIS" { return false }
+        if kind(evidence[5]) != "text" or kind(evidence[6]) != "list" { return false }
+        if evidence[1] == "MEASUREMENT" and size(evidence[5]) == 0 { return false }
+    }
+    for limitation in record[7] {
+        if not ivhs_text(limitation) { return false }
+    }
+    return true
+}
+
+export fn ivhs_domain_fixture(task_id) {
+    if not ivhs_text(task_id) { return ["ERR", "task-id-invalid"] }
+    let profile = hardware.fixture_profile()
+    let validation = hardware.validate_profile(profile)
+    let status = if validation.valid { "VERIFIED" } else { "BLOCKED" }
+    let evidence = [
+        task_id ++ ":pytyliki:fixture-cpu-evidence",
+        "FACT",
+        "Pytyliki CPU evidence fixture",
+        "The deterministic read-only CPU evidence fixture passed the native contract validator.",
+        "automation/reaper/processor/hardware.rpr",
+        "fixture_profile -> validate_profile",
+        ["Fixture evidence only; this is not a live hardware probe."]
+    ]
+    let result = [
+        "ivhs.domain-result.v1",
+        task_id,
+        "Ivan-VHS/Pytyliki",
+        "pytyliki",
+        "processor_evidence_fixture",
+        status,
+        [evidence],
+        ["No physical registers, device state, process memory or OS threads are touched."]
+    ]
+    return ["OK", result]
+}

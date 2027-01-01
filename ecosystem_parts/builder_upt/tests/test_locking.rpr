@@ -1,0 +1,55 @@
+# Converted from Python: tests/test_locking.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import unittest
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from builder_upt.errors import SafetyError
+# py-import: from builder_upt.locking import exclusive_file_lock
+# class ExclusiveFileLockTests(unittest.TestCase)
+craft ExclusiveFileLockTests__test_second_owner_is_rejected_until_first_owner_releases(self) {
+    # py-with: unittest.TestCase.subTest(self, 'same lock path')
+    # py-import: import tempfile
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "output.lock")
+    # py-with: exclusive_file_lock(path)
+    # py-with: self.assertRaises(SafetyError)
+    # py-with: exclusive_file_lock(path)
+    make _ := self["fail"]("second build must not enter the locked output directory")
+    # py-with: exclusive_file_lock(path)
+    make _ := self["assertTrue"](path["is_file"]())
+}
+
+craft ExclusiveFileLockTests__test_lock_is_released_when_build_context_raises(self) {
+    # py-import: import tempfile
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "output.lock")
+    # py-with: self.assertRaisesRegex(RuntimeError, 'simulated failure')
+    # py-with: exclusive_file_lock(path)
+    # py-stmt: raise RuntimeError('simulated failure')
+    # py-with: exclusive_file_lock(path)
+    make _ := self["assertTrue"](path["is_file"]())
+}
+
+# @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW') or os.name == 'nt', 'platform has no symlink support')
+craft ExclusiveFileLockTests__test_symlink_lock_path_is_rejected(self) {
+    # py-import: import tempfile
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make target := (root / "real.lock")
+    make _ := target["write_bytes"]("b'safe'")
+    make link := (root / "linked.lock")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(SafetyError, 'symbolic link')
+    # py-with: exclusive_file_lock(link)
+    make _ := self["fail"]("a symlink lock target must not be opened")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,540 @@
+# Converted from JavaScript Module: scripts/validate-foundation.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync, existsSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+
+make root := process.cwd()
+make failures := []
+
+craft fail(message) {
+  # mjs: failures.push(message);
+}
+
+craft readJson(relativePath) {
+  make absolutePath := resolve(root, relativePath)
+  # mjs: if (!existsSync(absolutePath)) {
+    # mjs: fail("Missing required file: " + relativePath);
+    yield nothing
+  }
+
+  # mjs: try {
+    yield JSON.parse(readFileSync(absolutePath, "utf8"))
+  # mjs: } catch (error) {
+    # mjs: fail("Invalid JSON in " + relativePath + ": " + error.message);
+    yield nothing
+  }
+}
+
+make project := readJson("project-contract.json")
+make mathematics := readJson("quality-mathematics.json")
+make computation := readJson("quality-computation.json")
+make evolution := readJson("engineering-evolution.v1.json")
+make vectors := readJson("docs/K3_REFERENCE_VECTORS.json")
+make knowledgeTransition := readJson("docs/MATHEMATICAL_KNOWLEDGE_TRANSITION_MODEL.v1.json")
+make knowledgeTransitionSchema := readJson("schemas/knowledge-transition.v1.schema.json")
+make chumnyVerdict := readJson("docs/CHUMNY_VERDICT_MODEL.v1.json")
+make chumnyVerdictSchema := readJson("schemas/chumny-verdict.v1.schema.json")
+
+# mjs: if (project) {
+  # mjs: if (project.project?.id !== "KASKAD") fail("project-contract.json: project.id must be KASKAD");
+  # mjs: if (project.theory?.id !== "K3") fail("project-contract.json: theory.id must be K3");
+
+  # mjs: if (project.theory?.specification_version !== "0.9.0") {
+    # mjs: fail("project-contract.json: theory.specification_version must match the integrated K3 theory 0.9.0");
+  }
+  # mjs: if (project.theory?.radix !== 1000) fail("project-contract.json: K3 radix must be 1000");
+  # mjs: if (project.theory?.radix_factorization?.["2"] !== 3 || project.theory?.radix_factorization?.["5"] !== 3) {
+    # mjs: fail("project-contract.json: radix factorization must be 2^3 * 5^3");
+  }
+  # mjs: if (project.theory?.group_separator !== "k") fail("project-contract.json: K3 separator must be k");
+  # mjs: if (project.theory?.divisor_function_is_multiplicative !== false) {
+    # mjs: fail("project-contract.json: composite-base divisor function must not be marked multiplicative");
+  }
+
+  # mjs: for (const relativePath of project.required_documents ?? []) {
+    # mjs: if (!existsSync(resolve(root, relativePath))) {
+      # mjs: fail("Missing required research document: " + relativePath);
+    }
+  }
+
+  make requiredDomains := [
+    # mjs: "mathematical_logic_and_axiomatics",
+    # mjs: "algebra",
+    # mjs: "arithmetic_and_number_theory",
+    # mjs: "geometry_and_topology",
+    # mjs: "mathematical_analysis",
+    # mjs: "functional_analysis",
+    # mjs: "trigonometry",
+    # mjs: "combinatorics",
+    # mjs: "probability",
+    # mjs: "statistics",
+    # mjs: "numerical_methods",
+    # mjs: "optimization",
+    # mjs: "experimental_mathematics",
+    # mjs: "formal_proof_and_evidence"
+  # mjs: ];
+  make actualDomains := new Set(project.scope ?? [])
+  # mjs: for (const domain of requiredDomains) {
+    # mjs: if (!actualDomains.has(domain)) fail("Project scope is missing domain: " + domain);
+  }
+}
+
+
+make institute := project?.institutional_governance
+# mjs: if (!institute) {
+  # mjs: fail("project-contract.json must define institutional_governance");
+# mjs: } else {
+  # mjs: if (institute.identifier !== "KASKAD-ISM") fail("Institute identifier must be KASKAD-ISM");
+  # mjs: if (institute.model !== "repository_native_virtual_research_institute") {
+    # mjs: fail("Kaskad institute model must remain repository-native and virtual");
+  }
+  # mjs: if (institute.charter !== "docs/KASKAD_INSTITUTE_CHARTER.md") {
+    # mjs: fail("Institute charter path is not canonical");
+  }
+  # mjs: if (institute.legal_entity_claimed !== false ||
+      # mjs: institute.accreditation_claimed !== false ||
+      # mjs: institute.external_recognition_claimed !== false) {
+    # mjs: fail("The repository must not claim legal status, accreditation or external recognition without external evidence");
+  }
+  # mjs: if (institute.status_axes_are_orthogonal !== true) {
+    # mjs: fail("Mathematical, computational, implementation and recognition statuses must remain orthogonal");
+  }
+  # mjs: if (institute.independent_review_required_for_reviewed_status !== true ||
+      # mjs: institute.automated_checks_do_not_establish_mathematical_truth !== true) {
+    # mjs: fail("Independent review and the proof/computation boundary must be explicit");
+  }
+  # mjs: if (institute.external_recognition_requires_verifiable_external_evidence !== true ||
+      # mjs: institute.status_changes_require_auditable_evidence !== true) {
+    # mjs: fail("External recognition and status transitions require auditable evidence");
+  }
+}
+
+# mjs: if (mathematics) {
+  # mjs: if (mathematics.contract_id !== "KASKAD-QUALITY-MATHEMATICS") {
+    # mjs: fail("Unexpected mathematical quality contract id");
+  }
+  # mjs: if (mathematics.k3_constraints?.radix !== 1000) {
+    # mjs: fail("Mathematical quality contract does not preserve radix 1000");
+  }
+  # mjs: if (mathematics.forbidden?.empirical_observation_as_universal_proof !== true) {
+    # mjs: fail("Empirical observations must never be accepted as universal proof");
+  }
+
+  make notation := mathematics.k3_constraints?.notation_and_semantics
+  # mjs: if (notation?.radix_symbol !== "B" || notation?.radix_value !== 1000) {
+    # mjs: fail("K3 numerical radix must be B=1000");
+  }
+  # mjs: if (notation?.separator_symbol !== "k" || notation?.separator_role !== "lexical_group_delimiter") {
+    # mjs: fail("K3 k must remain the lexical group delimiter");
+  }
+  # mjs: if (notation?.numeric_shift_operator !== "S_B") {
+    # mjs: fail("K3 positional shift must use the separately defined S_B operator");
+  }
+  # mjs: if (notation?.raw_coefficient_domain !== "Z" || notation?.canonical_coefficient_range !== "0..999") {
+    # mjs: fail("K3 raw and canonical coefficient domains must remain distinct");
+  }
+  # mjs: if (notation?.canonical_zero_word !== "0" || notation?.empty_word_is_canonical !== false) {
+    # mjs: fail("K3 must have one canonical zero word and reject the empty word");
+  }
+  # mjs: if (notation?.evaluation_kernel !== "(X-1000)") {
+    # mjs: fail("K3 polynomial evaluation kernel must be (X-1000)");
+  }
+  # mjs: if (notation?.empty_sum !== 0 || notation?.empty_product !== 1 || notation?.undefined_marker !== "outside_Z") {
+    # mjs: fail("K3 empty-object and undefined-value semantics are inconsistent");
+  }
+  # mjs: if (mathematics.forbidden?.using_k_as_both_numeric_radix_and_word_separator !== true ||
+      # mjs: mathematics.forbidden?.treating_empty_word_as_canonical_zero !== true ||
+      # mjs: mathematics.forbidden?.identifying_null_or_undefined_with_integer_zero !== true) {
+    # mjs: fail("K3 notation and value-type distinctions must be enforced");
+  }
+
+  make composite := mathematics.k3_constraints?.composite_radix_arithmetic
+  # mjs: if (JSON.stringify(composite?.crt_components) !== JSON.stringify(["2^(3r)", "5^(3r)"])) {
+    # mjs: fail("K3 CRT components must be 2^(3r) and 5^(3r)");
+  }
+  # mjs: if (composite?.unit_criterion !== "gcd(n,1000)=1") {
+    # mjs: fail("K3 modular units must use the gcd(n,1000)=1 criterion");
+  }
+  # mjs: if (composite?.unit_count !== "(2/5)*1000^r") {
+    # mjs: fail("K3 unit count must be (2/5)*1000^r");
+  }
+  # mjs: if (composite?.nonzero_zero_divisor_count !== "(3/5)*1000^r-1") {
+    # mjs: fail("K3 nonzero zero-divisor count is inconsistent");
+  }
+  make branching := composite?.residue_tree_branching
+  # mjs: if (branching?.["2_primary_branch_factor"] !== 8 ||
+      # mjs: branching?.["5_primary_branch_factor"] !== 125 ||
+      # mjs: branching?.total !== 1000) {
+    # mjs: fail("K3 residue branching must factor as 8 * 125 = 1000");
+  }
+  # mjs: if (mathematics.forbidden?.assuming_nu_1000_zero_implies_unit !== true) {
+    # mjs: fail("The contract must forbid treating nu_1000(n)=0 as a unit test");
+  }
+
+  make k3ntMandatory := [
+    # mjs: "defect_load_requires_explicit_invariant_registry",
+    # mjs: "defect_load_requires_complete_fixed_observation_coverage",
+    # mjs: "unassessed_observations_are_not_zero",
+    # mjs: "negative_tendency_levels_require_predeclared_thresholds",
+    # mjs: "dependency_clusters_declare_weak_connectivity",
+    # mjs: "directed_propagation_is_distinct_from_cluster_connectivity",
+    # mjs: "normalized_local_defect_load_is_bounded",
+    # mjs: "medical_metaphors_are_not_medical_claims"
+  # mjs: ];
+  # mjs: for (const key of k3ntMandatory) {
+    # mjs: if (mathematics.mandatory?.[key] !== true) fail("K3-NT mathematical quality rule is missing: " + key);
+  }
+  make k3ntForbidden := [
+    # mjs: "treating_a_zero_group_as_a_defect_without_an_invariant_violation",
+    # mjs: "treating_a_negative_integer_as_a_defect_by_sign_alone",
+    # mjs: "treating_unassessed_nodes_as_zero_load",
+    # mjs: "claiming_empirical_thresholds_without_calibration",
+    # mjs: "interpreting_metaphorical_levels_as_epidemiological_results"
+  # mjs: ];
+  # mjs: for (const key of k3ntForbidden) {
+    # mjs: if (mathematics.forbidden?.[key] !== true) fail("K3-NT forbidden interpretation is not recorded: " + key);
+  }
+  # mjs: if (mathematics.review?.threshold_calibration_review_required !== true) {
+    # mjs: fail("K3-NT threshold calibration review must be required");
+  }
+}
+
+# mjs: if (computation) {
+  # mjs: if (computation.contract_id !== "KASKAD-QUALITY-COMPUTATION") {
+    # mjs: fail("Unexpected computational quality contract id");
+  }
+  # mjs: if (computation.runtime?.silent_overflow !== false) {
+    # mjs: fail("Silent overflow must be forbidden");
+  }
+  # mjs: if (!computation.experiment_manifest_required?.includes("prng_and_seed")) {
+    # mjs: fail("Experiment manifest must name the PRNG and seed explicitly");
+  }
+}
+
+# mjs: if (computation) {
+  # mjs: if (computation.documentation_standard?.edition !== "Cascade Edition 1.0.0") {
+    # mjs: fail("Computational contract must follow Cascade Edition 1.0.0");
+  }
+  # mjs: if (computation.verification?.test_status_requires_actual_execution !== true) {
+    # mjs: fail("Unexecuted tests must not be marked as passed");
+  }
+  # mjs: if (computation.verification?.performance_claims_require_measurements !== true) {
+    # mjs: fail("Performance claims must be based on measurements");
+  }
+}
+
+# mjs: if (vectors) {
+  # mjs: if (vectors.theory !== "K3" || vectors.radix !== 1000 ||
+      # mjs: vectors.coefficient_order !== "least_significant_to_most_significant") {
+    # mjs: fail("K3 reference-vector metadata is inconsistent");
+  }
+  make evaluate := (coefficients) => coefficients.reduce(
+    # mjs: (sum, coefficient, index) => sum + BigInt(coefficient) * (1000n ** BigInt(index)), 0n
+  # mjs: );
+  # mjs: for (const vector of vectors.vectors ?? []) {
+    # mjs: for (const operand of [vector.left, vector.right, vector.expected].filter(Boolean)) {
+      # mjs: if (!Array.isArray(operand.coefficients) || operand.coefficients.length === 0) {
+        # mjs: fail("Reference vector " + vector.id + " has no coefficient sequence");
+        # mjs: continue;
+      }
+      # mjs: if (operand.coefficients.some((coefficient) => !Number.isInteger(coefficient) || coefficient < 0 || coefficient > 999)) {
+        # mjs: fail("Reference vector " + vector.id + " contains a non-canonical coefficient");
+        # mjs: continue;
+      }
+      # mjs: if (evaluate(operand.coefficients).toString() !== operand.decimal) {
+        # mjs: fail("Reference vector " + vector.id + " has an incorrect decimal value");
+      }
+    }
+    # mjs: if (vector.operation === "add" && vector.left && vector.right && vector.expected) {
+      make actual := BigInt(vector.left.decimal) + BigInt(vector.right.decimal)
+      # mjs: if (actual.toString() !== vector.expected.decimal) fail("Reference addition failed: " + vector.id);
+    # mjs: } else if (vector.operation === "multiply" && vector.left && vector.right && vector.expected) {
+      make actual := BigInt(vector.left.decimal) * BigInt(vector.right.decimal)
+      # mjs: if (actual.toString() !== vector.expected.decimal) fail("Reference multiplication failed: " + vector.id);
+    # mjs: } else if (vector.operation === "identity" && vector.left && vector.expected) {
+      # mjs: if (vector.left.decimal !== vector.expected.decimal) fail("Reference identity failed: " + vector.id);
+    }
+    # mjs: if (vector.status === "PASS") fail("Reference expectations must not be labeled PASS without an executed test");
+  }
+}
+
+
+# mjs: if (chumnyVerdict) {
+  # mjs: if (chumnyVerdict.theory?.id !== "CV-1" ||
+      # mjs: chumnyVerdict.theory?.version !== "1.2.0" ||
+      # mjs: chumnyVerdict.theory?.base_theory !== "K3" ||
+      # mjs: chumnyVerdict.theory?.base_radix !== 1000 ||
+      # mjs: chumnyVerdict.theory?.base_k3_semantics_changed !== false ||
+      # mjs: chumnyVerdict.theory?.ordinary_integer_equality_changed !== false) {
+    # mjs: fail("Chumny Verdict model must preserve K3 base semantics and ordinary equality");
+  }
+  # mjs: if (chumnyVerdict.instance?.parameter !== "c" ||
+      # mjs: chumnyVerdict.instance?.domain !== "Z" ||
+      # mjs: chumnyVerdict.instance?.nonzero_required !== true ||
+      # mjs: chumnyVerdict.instance?.exactly_one_value_per_instance !== true ||
+      # mjs: chumnyVerdict.instance?.global_default !== null) {
+    # mjs: fail("Chumny Verdict requires one fixed nonzero parameter per instance");
+  }
+  # mjs: if (chumnyVerdict.projection?.symbol !== "P_c" ||
+      # mjs: chumnyVerdict.projection?.idempotent !== true ||
+      # mjs: chumnyVerdict.projection?.preserves_raw_evaluation !== true ||
+      # mjs: chumnyVerdict.projection?.kernel_is_additive_congruence !== false ||
+      # mjs: chumnyVerdict.projection?.image !== "Z excluding 0") {
+    # mjs: fail("CV-P projection metadata is inconsistent");
+  }
+  make sample := chumnyVerdict.illustrative_instance
+  # mjs: if (!sample || !Number.isSafeInteger(sample.c) || sample.c === 0) {
+    # mjs: fail("Chumny Verdict sample parameter must be a nonzero exact integer");
+  # mjs: } else {
+    make c := BigInt(sample.c)
+    make P := (n) => n === 0n ? c : n
+    # mjs: for (const item of sample.map_cases ?? []) {
+      make actual := P(BigInt(item.input))
+      # mjs: if (actual !== BigInt(item.output) || P(actual) !== actual) {
+        # mjs: fail("CV-P map/idempotence check failed for " + item.input);
+      }
+    }
+    # mjs: for (const item of sample.primary_relation_cases ?? []) {
+      make actual := BigInt(item.from) === 0n && BigInt(item.to) === c
+      # mjs: if (actual !== item.expected) fail("CV primary relation check failed");
+    }
+    # mjs: for (const item of sample.transfer_cases ?? []) {
+      make actual := BigInt(item.to) === BigInt(item.from) + c
+      # mjs: if (actual !== item.expected) fail("CV additive-transfer graph check failed");
+    }
+    # mjs: for (const item of sample.post_evaluation_cases ?? []) {
+      # mjs: if (P(BigInt(item.raw_value)) !== BigInt(item.cv_value)) {
+        # mjs: fail("CV-P post-evaluation check failed for " + item.expression);
+      }
+    }
+    make positional := sample.positional_zero_group_example
+    # mjs: if (!positional ||
+        # mjs: positional.radix !== 1000 ||
+        # mjs: positional.coefficient_order !== "least_significant_to_most_significant" ||
+        # mjs: positional.coefficients.some((x) => !Number.isInteger(x) || x < 0 || x > 999)) {
+      # mjs: fail("CV positional zero-group example has invalid K3 coefficients");
+    # mjs: } else {
+      make value := positional.coefficients.reduce(
+        # mjs: (sum, coefficient, index) => sum + BigInt(coefficient) * (1000n ** BigInt(index)), 0n
+      # mjs: );
+      # mjs: if (value !== BigInt(positional.evaluated_value) ||
+          # mjs: P(value) !== BigInt(positional.cv_value) ||
+          # mjs: value !== 1000n) {
+        # mjs: fail("CV-P must operate on the evaluated K3 integer, not on a zero coefficient");
+      }
+    }
+    # mjs: for (const item of sample.kernel_equivalence_cases ?? []) {
+      make actual := P(BigInt(item.left)) === P(BigInt(item.right))
+      # mjs: if (actual !== item.expected) fail("CV-P kernel-equivalence control failed");
+    }
+    # mjs: if (P(0n) !== c || P(c) !== c || P(1n) !== 1n ||
+        # mjs: P(P(0n)) !== P(0n) || P(1000n) !== 1000n) {
+      # mjs: fail("CV-P image, fixed-point or idempotence invariant failed");
+    }
+    # mjs: if (P(0n) !== P(c) || P(1n) === P(c + 1n)) {
+      # mjs: fail("CV-P kernel must identify the 0/c pair and must not be an additive congruence");
+    }
+  }
+}
+# mjs: if (chumnyVerdictSchema) {
+  # mjs: if (chumnyVerdictSchema.$schema !== "https://json-schema.org/draft/2020-12/schema" ||
+      # mjs: chumnyVerdictSchema.properties?.theory?.properties?.base_radix?.const !== 1000 ||
+      # mjs: chumnyVerdictSchema.properties?.instance?.properties?.nonzero_required?.const !== true ||
+      # mjs: chumnyVerdictSchema.properties?.projection?.properties?.preserves_raw_evaluation?.const !== true) {
+    # mjs: fail("Chumny Verdict JSON Schema does not enforce the mathematical contract");
+  }
+}
+
+
+# mjs: if (knowledgeTransition) {
+  make kt := knowledgeTransition
+  # mjs: if (kt.model?.id !== "KASKAD-KTM-1" || kt.model?.version !== "1.0.0" ||
+      # mjs: kt.model?.base_theory !== "K3" || kt.model?.base_theory_version !== "0.5.0" ||
+      # mjs: kt.model?.stage_count !== 20) {
+    # mjs: fail("KTM-1 identity, stage count or K3 compatibility is inconsistent");
+  }
+  # mjs: if (kt.state_vector?.independent_axes !== true ||
+      # mjs: kt.state_vector?.single_linear_rank !== false ||
+      # mjs: kt.state_vector?.publication_changes_proof_status !== false ||
+      # mjs: kt.state_vector?.peer_review_changes_proof_status !== false ||
+      # mjs: kt.state_vector?.application_changes_proof_status !== false ||
+      # mjs: kt.state_vector?.computational_test_changes_proof_status !== false) {
+    # mjs: fail("KTM-1 must keep evidence axes independent and prevent status inflation");
+  }
+  make axes := kt.state_vector?.coordinates ?? []
+  # mjs: for (const axis of [
+    # mjs: "formal.formalization","formal.proof_evidence","formal.refutation_evidence",
+    # mjs: "formal.axiom_system_consistency","computational","empirical.protocol",
+    # mjs: "empirical.observations","empirical.support","review","publication","application"
+  # mjs: ]) {
+    # mjs: if (!axes.includes(axis)) fail("KTM-1 state vector is missing axis: " + axis);
+  }
+  make stages := kt.stages ?? []
+  # mjs: if (stages.length !== 20 || stages.some((stage,index) =>
+    # mjs: stage.id !== index + 1 || !stage.name || !stage.track || !stage.artifact || !stage.gate)) {
+    # mjs: fail("KTM-1 must define twenty complete, sequentially identified research stages");
+  }
+  make ruleIds := new Set()
+  # mjs: for (const rule of kt.transition_rules ?? []) {
+    # mjs: if (!rule.id || ruleIds.has(rule.id) || !rule.guard || !rule.effect || !rule.axis) {
+      # mjs: fail("KTM-1 contains a malformed or duplicate guarded transition");
+    }
+    # mjs: ruleIds.add(rule.id);
+  }
+  # mjs: if (ruleIds.size < 13) fail("KTM-1 is missing guarded knowledge-transition rules");
+  # mjs: for (const inference of [
+    # mjs: "publication_implies_proof","peer_review_implies_proof",
+    # mjs: "institutional_adoption_implies_proof","application_implies_universal_validity",
+    # mjs: "random_tests_prove_universal_claim","finite_sample_proves_infinite_claim",
+    # mjs: "computational_conjecture_confirms_theorem","mathematical_proof_implies_empirical_model_truth",
+    # mjs: "one_failed_test_refutes_universal_math_without_checked_witness",
+    # mjs: "same_dataset_rerun_equals_independent_replication"
+  # mjs: ]) {
+    # mjs: if (kt.non_implications?.[inference] !== false) fail("KTM-1 must reject invalid inference: " + inference);
+  }
+  # mjs: if (kt.workflow?.stages_are_universal_required_sequence !== false ||
+      # mjs: kt.workflow?.formal_track_may_omit_empirical_stages !== true ||
+      # mjs: kt.workflow?.feedback_and_revision_edges_allowed !== true) {
+    # mjs: fail("KTM-1 workflow must permit optional stages and feedback");
+  }
+  # mjs: if (project?.knowledge_transition_model?.id !== "KASKAD-KTM-1" ||
+      # mjs: project?.knowledge_transition_model?.version !== "1.0.0" ||
+      # mjs: !project?.required_documents?.includes("docs/MATHEMATICAL_KNOWLEDGE_TRANSITION_MODEL.md") ||
+      # mjs: !project?.required_documents?.includes("docs/MATHEMATICAL_KNOWLEDGE_TRANSITION_MODEL.v1.json") ||
+      # mjs: !project?.required_documents?.includes("schemas/knowledge-transition.v1.schema.json")) {
+    # mjs: fail("Project contract is not synchronized with KTM-1 documents");
+  }
+}
+# mjs: if (knowledgeTransitionSchema) {
+  # mjs: if (knowledgeTransitionSchema.$schema !== "https://json-schema.org/draft/2020-12/schema" ||
+      # mjs: knowledgeTransitionSchema.properties?.model?.properties?.stage_count?.const !== 20 ||
+      # mjs: knowledgeTransitionSchema.properties?.state_vector?.properties?.single_linear_rank?.const !== false ||
+      # mjs: knowledgeTransitionSchema.properties?.stages?.minItems !== 20 ||
+      # mjs: knowledgeTransitionSchema.properties?.stages?.maxItems !== 20) {
+    # mjs: fail("KTM-1 JSON Schema does not enforce the twenty-stage multidimensional model");
+  }
+}
+
+# mjs: if (evolution) {
+  # mjs: if (evolution.contract_id !== "KASKAD-ENGINEERING-EVOLUTION") {
+    # mjs: fail("Unexpected engineering evolution contract id");
+  }
+  # mjs: if (!Array.isArray(evolution.stages) || evolution.stages.length < 7) {
+    # mjs: fail("Engineering evolution must define all research platform stages");
+  }
+}
+
+make readmePath := resolve(root, "README.md")
+# mjs: if (!existsSync(readmePath)) {
+  # mjs: fail("README.md is missing");
+# mjs: } else {
+  make readme := readFileSync(readmePath, "utf8")
+  make languageEditions := [
+    # mjs: ["Russian", "README.md"],
+    # mjs: ["English", "README.en.md"],
+    # mjs: ["Ukrainian", "README.uk.md"],
+    # mjs: ["Chinese", "README.zh-CN.md"]
+  # mjs: ];
+  # mjs: for (const [language, path] of languageEditions) {
+    # mjs: if (!existsSync(resolve(root, path))) fail("Missing language edition: " + language + " (" + path + ")");
+    # mjs: if (path !== "README.md" && !readme.includes(path)) {
+      # mjs: fail("README must link to the separate language edition: " + path);
+    }
+  }
+  # mjs: if (!readme.includes("docs/SCIENTIFIC_MATHEMATICAL_DOCUMENTATION_STANDARD.md")) {
+    # mjs: fail("README must link to the normative Cascade documentation standard");
+  }
+  # mjs: if (!readme.includes("docs/KASKAD_INSTITUTE_CHARTER.md")) {
+    # mjs: fail("README must link to the Kaskad Institute Charter");
+  }
+  make links := readme.matchAll(/\]\(([^)]+)\)/g)
+  # mjs: for (const match of links) {
+    make href := match[1].split("#")[0]
+    # mjs: if (!href || href.startsWith("https://") || href.startsWith("http://") || href.startsWith("mailto:")) continue;
+    # mjs: if (!existsSync(resolve(root, href))) fail("README contains a broken local link: " + match[1]);
+  }
+}
+
+make requiredScientificDocuments := project?.required_documents ?? []
+# mjs: for (const relativePath of requiredScientificDocuments) {
+  # mjs: if (!relativePath.startsWith("docs/") || !relativePath.endsWith(".md")) continue;
+  make documentPath := resolve(root, relativePath)
+  # mjs: if (!existsSync(documentPath)) continue;
+  make documentText := readFileSync(documentPath, "utf8")
+  # mjs: if (!documentText.includes("Cascade Edition 1.0.0")) {
+    # mjs: fail("Required scientific document is missing the Cascade Edition header: " + relativePath);
+  }
+}
+
+make standardPath := resolve(root, "docs/SCIENTIFIC_MATHEMATICAL_DOCUMENTATION_STANDARD.md")
+# mjs: if (existsSync(standardPath)) {
+  make standardText := readFileSync(standardPath, "utf8")
+  # mjs: for (const ruleHeading of [
+    # mjs: "### 1.", "### 2.", "### 3.", "### 4.", "### 5.",
+    # mjs: "### 6.", "### 7.", "### 8.", "### 9.", "### 10."
+  # mjs: ]) {
+    # mjs: if (!standardText.includes(ruleHeading)) fail("Cascade standard is missing rule section " + ruleHeading);
+  }
+  # mjs: for (const languageMarker of ["## 中文", "## English", "## Русский", "## Українська"]) {
+    # mjs: if (!standardText.includes(languageMarker)) fail("Cascade standard is missing language section " + languageMarker);
+  }
+}
+
+
+make instituteCharterPath := resolve(root, "docs/KASKAD_INSTITUTE_CHARTER.md")
+# mjs: if (!existsSync(instituteCharterPath)) {
+  # mjs: fail("Kaskad Institute Charter is missing");
+# mjs: } else {
+  make charterText := readFileSync(instituteCharterPath, "utf8")
+  # mjs: for (const requiredText of [
+    # mjs: "# Устав Института саморазвивающейся математики Kaskad",
+    # mjs: "## 1. Назначение и статус",
+    # mjs: "## 6. Модель научного статуса",
+    # mjs: "## 8. Протокол независимой проверки",
+    # mjs: "## 11. Саморазвитие и контур научной обратной связи",
+    # mjs: "## 14. Ограничения и заявления о признании"
+  # mjs: ]) {
+    # mjs: if (!charterText.includes(requiredText)) {
+      # mjs: fail("Institute Charter is missing required governance section: " + requiredText);
+    }
+  }
+}
+
+make statusRecordPath := resolve(root, "docs/DEVELOPMENT_STATUS.md")
+# mjs: if (existsSync(statusRecordPath)) {
+  make statusText := readFileSync(statusRecordPath, "utf8")
+  # mjs: for (const requiredText of [
+    # mjs: "## 4. Mathematical status",
+    # mjs: "### 4.1. Status of the whole corpus",
+    # mjs: "### 4.2. Independent status axes",
+    # mjs: "### 4.3. Existing K3 claim registry",
+    # mjs: "### 4.6. Current main verification snapshot",
+    # mjs: "### 4.7. Conditions for claims of scientific recognition"
+  # mjs: ]) {
+    # mjs: if (!statusText.includes(requiredText)) {
+      # mjs: fail("Development status record is missing required section: " + requiredText);
+    }
+  }
+}
+
+make theoryPath := resolve(root, "docs/VYUNENKO_THEORY.md")
+# mjs: if (existsSync(theoryPath)) {
+  make theoryText := readFileSync(theoryPath, "utf8")
+  make versionMatch := theoryText.match(/^\*\*Версия:\*\*\s+([0-9]+\.[0-9]+\.[0-9]+)/m)
+  # mjs: if (!versionMatch) {
+    # mjs: fail("Integrated Vyunenko Theory is missing its semantic version metadata");
+  # mjs: } else if (project?.theory?.specification_version !== versionMatch[1]) {
+    # mjs: fail("project-contract.json: theory.specification_version must match the integrated K3 theory " + versionMatch[1]);
+  }
+  # mjs: for (const section of ["# ЧАСТЬ XIX.", "# ЧАСТЬ XX.", "# ЧАСТЬ XXI.", "# ЧАСТЬ XXII.", "# ЧАСТЬ XXIII.", "# ЧАСТЬ XXIV.", "## 99.", "## 103.", "## 107."]) {
+    # mjs: if (!theoryText.includes(section)) fail("Integrated Vyunenko Theory is missing section " + section);
+  }
+}
+
+# mjs: if (failures.length > 0) {
+  # mjs: for (const failure of failures) process.stderr.write("FAIL: " + failure + "\n");
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  # mjs: process.stdout.write("Kaskad scientific documentation standard, multilingual README, K3 notation, reference vectors, CV-1/CV-P and KTM-1 knowledge-transition semantics and local links: OK\n");
+}

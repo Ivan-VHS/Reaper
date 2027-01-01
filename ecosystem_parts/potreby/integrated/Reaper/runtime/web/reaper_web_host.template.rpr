@@ -1,0 +1,706 @@
+# Converted from JavaScript: integrated/Reaper/runtime/web/reaper_web_host.template.js
+# Target language: Reaper (.rpr)
+
+# /* Reaper browser host bridge template. Generated application code never supplies JavaScript. */
+# js: (function (global) {
+  # js: "use strict";
+
+  make PLAN_SCHEMA := "reaper.web.render-plan.v1"
+  make EVENT_NAMES := Object.freeze({
+    # js: click: "click", input: "input", change: "change", submit: "submit",
+    # js: focus: "focus", blur: "blur", key_down: "keydown", key_up: "keyup",
+    # js: pointer_down: "pointerdown", pointer_up: "pointerup"
+  # js: });
+  make TAGS := Object.freeze({
+    # js: screen: "section", stack: "div", row: "div", grid: "div",
+    # js: text: "span", heading: "h2", button: "button", input: "input",
+    # js: form: "form", image: "img", link: "a", list: "ul",
+    # js: list_item: "li", canvas: "canvas", component: "div", slot: "div",
+    # js: divider: "hr", modal: "dialog", menu: "nav", menu_item: "button",
+    # js: table: "table", table_row: "tr", table_cell: "td"
+  # js: });
+  make PROPERTY_NAMES := new Set([
+    # js: "text", "label", "value", "placeholder", "alt", "url", "name",
+    # js: "input_type", "disabled", "checked", "required", "multiple",
+    # js: "selected", "visible", "component", "accessible_name", "role",
+    # js: "min", "max", "step", "tab_index", "busy", "expanded", "pressed"
+  # js: ]);
+  make STYLE_NAMES := new Set([
+    # js: "layout", "direction", "align", "justify", "gap", "padding",
+    # js: "width", "height", "min_width", "max_width", "surface", "ink",
+    # js: "font_scale", "font_weight", "corner", "border", "overflow",
+    # js: "motion", "opacity", "display", "position", "grid_columns",
+    # js: "grid_rows", "z_index"
+  # js: ]);
+  make SURFACES := Object.freeze({
+    # js: canvas: "var(--rpr-color-canvas)",
+    # js: panel: "var(--rpr-color-panel)",
+    # js: raised: "var(--rpr-color-raised)",
+    # js: inset: "var(--rpr-color-inset)",
+    # js: "action.primary": "var(--rpr-color-action-primary)",
+    # js: "action.secondary": "var(--rpr-color-action-secondary)"
+  # js: });
+  make INKS := Object.freeze({
+    # js: "text.primary": "var(--rpr-color-text-primary)",
+    # js: "text.secondary": "var(--rpr-color-text-secondary)",
+    # js: "text.muted": "var(--rpr-color-text-muted)",
+    # js: "text.inverse": "var(--rpr-color-text-inverse)",
+    # js: "text.on_action": "var(--rpr-color-text-on-action)"
+  # js: });
+  make TOKEN_VALUES := Object.freeze({
+    # js: layout: new Set(["flow", "block", "flex", "grid"]),
+    # js: direction: new Set(["row", "column"]),
+    # js: align: new Set(["start", "center", "end", "stretch", "baseline"]),
+    # js: justify: new Set(["start", "center", "end", "space_between", "space_around", "space_evenly"]),
+    # js: border: new Set(["none", "subtle", "strong", "focus"]),
+    # js: overflow: new Set(["visible", "hidden", "clip", "auto", "scroll"]),
+    # js: motion: new Set(["none", "standard", "emphasized"]),
+    # js: display: new Set(["block", "inline", "flex", "grid", "none"]),
+    # js: position: new Set(["static", "relative", "absolute", "fixed", "sticky"])
+  # js: });
+  make TOKEN_CSS := Object.freeze({
+    # js: surface: SURFACES,
+    # js: ink: INKS,
+    # js: border: {
+      # js: none: "transparent",
+      # js: subtle: "var(--rpr-color-border-subtle)",
+      # js: strong: "var(--rpr-color-border-strong)",
+      # js: focus: "var(--rpr-color-focus)"
+    }
+  # js: });
+
+  craft fail(message) {
+    # js: throw new TypeError("Reaper web host: " + message);
+  }
+
+  craft isRecordList(value) {
+    yield Array.isArray(value)
+  }
+
+  craft safeNodeId(value) {
+    yield typeof value === "string" &&
+      # js: value.length > 0 && value.length <= 128 &&
+      # js: /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(value);
+  }
+
+  craft safeHandler(value) {
+    yield typeof value === "string" &&
+      # js: /^[A-Za-z_][A-Za-z0-9_]*$/.test(value);
+  }
+
+  craft safeRoute(value) {
+    yield typeof value === "string" &&
+      # js: value.length > 0 && value.length <= 2048 &&
+      # js: value[0] === "/" && value[1] !== "/" &&
+      # js: !/[\u0000-\u0020\\]/.test(value);
+  }
+
+  craft safeUrl(value) {
+    # js: if (typeof value !== "string" || value.length === 0 ||
+        # js: value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value)) {
+      yield false
+    }
+    # js: if (value.startsWith("/") && !value.startsWith("//")) return true;
+    # js: if (value.startsWith("./") || value.startsWith("../") ||
+        # js: value.startsWith("#") || value.startsWith("?")) return true;
+    # js: try {
+      make parsed := new URL(value, global.document.baseURI)
+      yield ["http:", "https:", "mailto:", "tel:"].includes(parsed.protocol)
+    # js: } catch (_) {
+      yield false
+    }
+  }
+
+  craft numeric(value, min, max, integer) {
+    yield typeof value === "number" && Number.isFinite(value) &&
+      # js: value >= min && value <= max && (!integer || Number.isInteger(value));
+  }
+
+  craft validateProperty(key, value, role) {
+    # js: if (!PROPERTY_NAMES.has(key)) fail("unknown property " + key);
+    # js: switch (key) {
+      # js: case "text":
+      # js: case "label":
+      # js: case "placeholder":
+      # js: case "alt":
+      # js: case "name":
+      # js: case "component":
+      # js: case "accessible_name":
+      # js: case "role":
+        # js: if (typeof value !== "string" || value.length > 65535) fail("invalid text property " + key);
+        # js: break;
+      # js: case "title":
+        # js: if (typeof value !== "string" || value.length > 4096) fail("invalid title");
+        # js: break;
+      # js: case "url":
+        # js: if (!safeUrl(value)) fail("unsafe URL");
+        # js: if (role === "link" || role === "image") break;
+        # js: fail("URL property is not valid on this component");
+        # js: break;
+      # js: case "input_type":
+        # js: if (role !== "input" || ![
+          # js: "text", "search", "email", "password", "number", "tel", "url",
+          # js: "checkbox", "radio", "date", "time", "submit", "reset", "button"
+        # js: ].includes(value)) fail("unsupported input type");
+        # js: break;
+      # js: case "disabled":
+      # js: case "checked":
+      # js: case "required":
+      # js: case "multiple":
+      # js: case "selected":
+      # js: case "visible":
+      # js: case "busy":
+      # js: case "expanded":
+      # js: case "pressed":
+        # js: if (typeof value !== "boolean") fail("property " + key + " must be boolean");
+        # js: break;
+      # js: case "value":
+        # js: if (!(typeof value === "string" && value.length <= 65535) &&
+            # js: !(typeof value === "number" && Number.isFinite(value))) {
+          # js: fail("invalid value property");
+        }
+        # js: break;
+      # js: case "min":
+      # js: case "max":
+      # js: case "step":
+      # js: case "tab_index":
+        # js: if (!numeric(value, -2147483648, 2147483647, false) ||
+            # js: (key === "step" && value <= 0)) fail("invalid numeric property " + key);
+        # js: break;
+      # js: default:
+        # js: break;
+    }
+  }
+
+  craft styleToken(key, value) {
+    # js: if (key in TOKEN_VALUES) {
+      # js: if (typeof value !== "string" || !TOKEN_VALUES[key].has(value)) {
+        # js: fail("invalid token for style " + key);
+      }
+      yield value
+    }
+    # js: if (key === "surface" || key === "ink") {
+      make values := TOKEN_CSS[key]
+      # js: if (typeof value !== "string" || !Object.hasOwn(values, value)) fail("unknown " + key + " token");
+      yield values[value]
+    }
+    yield nothing
+  }
+
+  craft setNumberStyle(element, key, value) {
+    make limits := {
+      # js: gap: [0, 4096], padding: [0, 4096], width: [0, 100000],
+      # js: height: [0, 100000], min_width: [0, 100000], max_width: [0, 100000],
+      # js: font_scale: [0.25, 8], font_weight: [100, 900],
+      # js: corner: [0, 256], opacity: [0, 1], grid_columns: [1, 64],
+      # js: grid_rows: [1, 64], z_index: [-100000, 100000]
+    }
+    make range := limits[key]
+    # js: if (!range || !numeric(value, range[0], range[1],
+        # js: key === "font_weight" || key === "grid_columns" ||
+        # js: key === "grid_rows" || key === "z_index")) {
+      # js: fail("invalid numeric style " + key);
+    }
+    # js: if (key === "font_weight" && value % 100 !== 0) fail("font_weight must use 100-step values");
+    # js: if (key === "font_scale") element.style.setProperty("--rpr-font-scale", String(value));
+    # js: else if (key === "gap" || key === "padding" || key === "width" ||
+             # js: key === "height" || key === "min_width" || key === "max_width" ||
+             # js: key === "corner") {
+      make cssKey := {
+        # js: gap: "--rpr-gap", padding: "--rpr-padding", width: "--rpr-width",
+        # js: height: "--rpr-height", min_width: "--rpr-min-width",
+        # js: max_width: "--rpr-max-width", corner: "--rpr-corner"
+      # js: }[key];
+      # js: element.style.setProperty(cssKey, value + "px");
+    # js: } else {
+      # js: element.style.setProperty({
+        # js: font_weight: "--rpr-font-weight", opacity: "--rpr-opacity",
+        # js: grid_columns: "--rpr-grid-columns", grid_rows: "--rpr-grid-rows",
+        # js: z_index: "--rpr-z-index"
+      # js: }[key], String(value));
+    }
+  }
+
+  craft applyStyle(element, key, value) {
+    # js: if (!STYLE_NAMES.has(key)) fail("unknown semantic style " + key);
+    make token := styleToken(key, value)
+    # js: if (token !== null) {
+      # js: if (key === "layout") element.dataset.rprLayout = token;
+      # js: else if (key === "direction") element.style.flexDirection = token;
+      # js: else if (key === "align") element.style.alignItems = token === "start" ? "flex-start" :
+        # js: token === "end" ? "flex-end" : token;
+      # js: else if (key === "justify") element.style.justifyContent = token.replaceAll("_", "-").replace("space-between", "space-between");
+      # js: else if (key === "surface") element.style.setProperty("--rpr-surface", token);
+      # js: else if (key === "ink") element.style.setProperty("--rpr-ink", token);
+      # js: else if (key === "border") {
+        make borderTokens := {
+          # js: none: "transparent",
+          # js: subtle: "var(--rpr-color-border-subtle)",
+          # js: strong: "var(--rpr-color-border-strong)",
+          # js: focus: "var(--rpr-color-focus)"
+        }
+        # js: element.style.setProperty("--rpr-border", borderTokens[token]);
+      }
+      # js: else if (key === "overflow") element.style.overflow = token;
+      # js: else if (key === "motion") element.dataset.rprMotion = token;
+      # js: else if (key === "display") element.style.display = token;
+      # js: else if (key === "position") element.style.position = token;
+      yield nothing
+    }
+    # js: if (typeof value === "number") {
+      # js: setNumberStyle(element, key, value);
+      yield nothing
+    }
+    # js: if (key === "width" || key === "height" || key === "min_width" || key === "max_width") {
+      make allowed := ["auto", "full", "fit", "min-content", "max-content"]
+      # js: if (!allowed.includes(value)) fail("unsupported dimension token");
+      # js: element.style.setProperty({
+        # js: width: "--rpr-width", height: "--rpr-height",
+        # js: min_width: "--rpr-min-width", max_width: "--rpr-max-width"
+      # js: }[key], value === "full" ? "100%" : value === "fit" ? "fit-content" : value);
+      yield nothing
+    }
+    # js: fail("unsupported style value");
+  }
+
+  craft applyProperty(element, role, key, value) {
+    # js: validateProperty(key, value, role);
+    # js: switch (key) {
+      # js: case "text":
+        # js: element.textContent = value;
+        # js: break;
+      # js: case "label":
+        # js: if (role === "button" || role === "menu_item" || role === "link") {
+          # js: element.textContent = value;
+        # js: } else {
+          # js: element.setAttribute("aria-label", value);
+        }
+        # js: break;
+      # js: case "accessible_name":
+        # js: element.setAttribute("aria-label", value);
+        # js: break;
+      # js: case "url":
+        # js: if (role === "link") element.setAttribute("href", value);
+        # js: else if (role === "image") {
+          # js: element.setAttribute("src", value);
+          # js: element.setAttribute("decoding", "async");
+          # js: element.setAttribute("loading", "lazy");
+        }
+        # js: break;
+      # js: case "input_type":
+        # js: element.setAttribute("type", value);
+        # js: break;
+      # js: case "visible":
+        # js: element.hidden = !value;
+        # js: break;
+      # js: case "busy":
+        # js: element.setAttribute("aria-busy", String(value));
+        # js: break;
+      # js: case "expanded":
+        # js: element.setAttribute("aria-expanded", String(value));
+        # js: break;
+      # js: case "pressed":
+        # js: element.setAttribute("aria-pressed", String(value));
+        # js: break;
+      # js: case "selected":
+        # js: if ("selected" in element) element.selected = value;
+        # js: element.setAttribute("aria-selected", String(value));
+        # js: break;
+      # js: case "value":
+        # js: if ("value" in element) element.value = String(value);
+        # js: else element.setAttribute("data-rpr-value", String(value));
+        # js: break;
+      # js: case "disabled":
+      # js: case "checked":
+      # js: case "required":
+      # js: case "multiple":
+        # js: if (key in element) element[key] = value;
+        # js: if (value) element.setAttribute(key, "");
+        # js: else element.removeAttribute(key);
+        # js: break;
+      # js: case "min":
+      # js: case "max":
+      # js: case "step":
+      # js: case "tab_index":
+        # js: element.setAttribute(key === "tab_index" ? "tabindex" : key, String(value));
+        # js: break;
+      # js: case "placeholder":
+      # js: case "alt":
+      # js: case "name":
+      # js: case "title":
+      # js: case "component":
+        # js: element.setAttribute(key === "component" ? "data-rpr-component" : key, value);
+        # js: break;
+      # js: case "role":
+        # js: element.setAttribute("role", value);
+        # js: break;
+      # js: default:
+        # js: break;
+    }
+  }
+
+  craft validatePlan(plan, dispatch) {
+    # js: if (!isRecordList(plan) || plan.length !== 6 ||
+        # js: plan[0] !== PLAN_SCHEMA || typeof plan[1] !== "string" ||
+        # js: !Array.isArray(plan[2]) || !Array.isArray(plan[3]) ||
+        # js: !Array.isArray(plan[4]) || !Array.isArray(plan[5])) {
+      # js: fail("invalid or unsupported render plan");
+    }
+    make instructions := plan[2]
+    # js: if (instructions.length === 0 || instructions.length > 262144) fail("instruction limit exceeded");
+    make nodes := new Map()
+    make parentByChild := new Map()
+    make routePaths := new Set()
+    vary rootId := nothing
+    vary hasGlobalStyle := false
+
+    # js: for (const instruction of instructions) {
+      # js: if (!Array.isArray(instruction) || typeof instruction[0] !== "string") fail("invalid instruction shape");
+      # js: switch (instruction[0]) {
+        # js: case "set_global_style":
+          # js: if (hasGlobalStyle || instruction.length !== 2 || !Array.isArray(instruction[1])) fail("invalid global style");
+          # js: hasGlobalStyle = true;
+          # js: break;
+        # js: case "create_node":
+          # js: if (instruction.length !== 3 || !safeNodeId(instruction[1]) || !Object.hasOwn(TAGS, instruction[2]) ||
+              # js: nodes.has(instruction[1])) fail("invalid or duplicate node");
+          # js: nodes.set(instruction[1], { role: instruction[2], properties: [], styles: [], handlers: [] });
+          # js: if (rootId === null) rootId = instruction[1];
+          # js: break;
+        # js: case "set_property": {
+          # js: if (instruction.length !== 4 || !nodes.has(instruction[1])) fail("invalid property target");
+          make node := nodes.get(instruction[1])
+          # js: validateProperty(instruction[2], instruction[3], node.role);
+          # js: if (node.properties.includes(instruction[2])) fail("duplicate node property");
+          # js: node.properties.push(instruction[2]);
+          # js: break;
+        }
+        # js: case "set_style": {
+          # js: if (instruction.length !== 4 || !nodes.has(instruction[1])) fail("invalid style target");
+          make node := nodes.get(instruction[1])
+          # js: if (!STYLE_NAMES.has(instruction[2]) || node.styles.includes(instruction[2])) fail("invalid or duplicate style");
+          # Validate style against a detached node after checking the fixed property/token vocabulary.
+          # js: node.styles.push(instruction[2]);
+          # js: break;
+        }
+        # js: case "bind_event": {
+          # js: if (instruction.length !== 4 || !nodes.has(instruction[1]) ||
+              # js: !Object.hasOwn(EVENT_NAMES, instruction[2]) || !safeHandler(instruction[3])) fail("invalid event binding");
+          # js: if (nodes.get(instruction[1]).handlers.includes(instruction[2])) fail("duplicate event binding");
+          # js: if (typeof dispatch !== "function") fail("event handlers require an explicit Reaper dispatcher");
+          # js: nodes.get(instruction[1]).handlers.push(instruction[2]);
+          # js: break;
+        }
+        # js: case "append_child": {
+          # js: if (instruction.length !== 3 || !nodes.has(instruction[1]) || !nodes.has(instruction[2]) ||
+              # js: instruction[1] === instruction[2] || parentByChild.has(instruction[2])) fail("invalid child attachment");
+          # js: parentByChild.set(instruction[2], instruction[1]);
+          # js: break;
+        }
+        # js: case "bind_signal":
+          # js: if (instruction.length !== 4 || typeof instruction[1] !== "string" ||
+              # js: !nodes.has(instruction[2]) || !PROPERTY_NAMES.has(instruction[3])) fail("invalid signal binding");
+          # js: break;
+        # js: case "register_route":
+          # js: if (instruction.length !== 3 || !safeRoute(instruction[1]) ||
+              # js: !nodes.has(instruction[2]) || routePaths.has(instruction[1])) fail("invalid route");
+          # js: routePaths.add(instruction[1]);
+          # js: break;
+        # js: default:
+          # js: fail("unknown render opcode " + instruction[0]);
+      }
+    }
+
+    # js: if (!hasGlobalStyle || rootId === null) fail("render plan has no global style or root node");
+    # js: if (parentByChild.has(rootId) || parentByChild.size !== nodes.size - 1) fail("render tree must have exactly one root");
+    # js: for (const nodeId of nodes.keys()) {
+      # js: if (nodeId === rootId) continue;
+      vary parent := parentByChild.get(nodeId)
+      make seen := new Set([nodeId])
+      # js: while (parent !== undefined) {
+        # js: if (seen.has(parent)) fail("render tree contains a cycle");
+        # js: seen.add(parent);
+        # js: parent = parentByChild.get(parent);
+      }
+    }
+    make referencedSignals := new Set(plan[3].map(signal => Array.isArray(signal) ? signal[0] : ""))
+    # js: for (const binding of plan[4]) {
+      # js: if (!Array.isArray(binding) || binding.length !== 4 ||
+          # js: binding[0] !== "reaper.web.binding.v1" || !referencedSignals.has(binding[1]) ||
+          # js: !nodes.has(binding[2]) || !PROPERTY_NAMES.has(binding[3])) fail("invalid signal binding reference");
+    }
+    # js: for (const route of plan[5]) {
+      # js: if (!Array.isArray(route) || route.length !== 3 ||
+          # js: route[0] !== "reaper.web.route.v1" || !safeRoute(route[1]) ||
+          # js: !nodes.has(route[2])) fail("invalid route descriptor");
+    }
+    yield { instructions, nodes, parentByChild, rootId }
+  }
+
+  craft mount(container, plan, options) {
+    # js: if (!container || typeof container.replaceChildren !== "function") fail("mount target must be a DOM element");
+    make settings := options || {}
+    make dispatch := settings.dispatch
+    make validated := validatePlan(plan, dispatch)
+    make document := container.ownerDocument
+    make fragment := document.createDocumentFragment()
+    make elements := new Map()
+    make eventCleanups := []
+    make signals := new Map()
+    make signalBindings := new Map()
+    make routes := new Map()
+    vary resizeObserver := nothing
+    vary active := true
+
+    # js: for (const [nodeId, descriptor] of validated.nodes) {
+      make element := document.createElement(TAGS[descriptor.role])
+      # js: element.dataset.rprNode = nodeId;
+      # js: element.dataset.rprRole = descriptor.role;
+      # js: if (descriptor.role === "button" || descriptor.role === "menu_item") element.type = "button";
+      # js: if (descriptor.role === "screen") element.classList.add("rpr-app-screen");
+      # js: if (descriptor.role === "row" || descriptor.role === "grid" || descriptor.role === "stack") {
+        # js: element.dataset.rprLayout = descriptor.role === "stack" ? "flow" : descriptor.role;
+      }
+      # js: elements.set(nodeId, element);
+    }
+
+    craft setSignalValue(signalId, value) {
+      make targets := signalBindings.get(signalId) || []
+      # js: for (const target of targets) applyProperty(elements.get(target.nodeId), target.role, target.property, value);
+    }
+
+    craft setResponsiveWidth(width) {
+      make viewport := width < 640 ? "compact" : width < 1024 ? "medium" : "wide"
+      # js: for (const element of elements.values()) element.dataset.rprViewport = viewport;
+    }
+
+    # js: try {
+      # js: for (const instruction of validated.instructions) {
+        # js: switch (instruction[0]) {
+          # js: case "set_global_style":
+            # js: for (const entry of instruction[1]) {
+              # js: if (!Array.isArray(entry) || entry.length !== 2) fail("invalid global style entry");
+              # js: applyStyle(elements.get(validated.rootId), entry[0], entry[1]);
+            }
+            # js: break;
+          # js: case "set_property":
+            # js: applyProperty(elements.get(instruction[1]), validated.nodes.get(instruction[1]).role,
+              # js: instruction[2], instruction[3]);
+            # js: break;
+          # js: case "set_style":
+            # js: applyStyle(elements.get(instruction[1]), instruction[2], instruction[3]);
+            # js: break;
+          # js: case "bind_event": {
+            make element := elements.get(instruction[1])
+            make eventName := EVENT_NAMES[instruction[2]]
+            make handler := instruction[3]
+            make listener := function (event) {
+              # js: if (instruction[2] === "submit") event.preventDefault();
+              make payload := {
+                # js: value: "value" in event.currentTarget ? event.currentTarget.value : null,
+                # js: checked: "checked" in event.currentTarget ? event.currentTarget.checked : null,
+                # js: key: typeof event.key === "string" ? event.key : null,
+                # js: x: Number.isFinite(event.clientX) ? event.clientX : null,
+                # js: y: Number.isFinite(event.clientY) ? event.clientY : null,
+                # js: button: Number.isFinite(event.button) ? event.button : null
+              }
+              # js: dispatch({ handler, nodeId: instruction[1], kind: instruction[2], payload });
+            }
+            # js: element.addEventListener(eventName, listener);
+            # js: eventCleanups.push(() => element.removeEventListener(eventName, listener));
+            # js: break;
+          }
+          # js: case "append_child":
+            # js: elements.get(instruction[1]).appendChild(elements.get(instruction[2]));
+            # js: break;
+          # js: case "bind_signal": {
+            make signalId := instruction[1]
+            make target := {
+              # js: nodeId: instruction[2],
+              # js: role: validated.nodes.get(instruction[2]).role,
+              # js: property: instruction[3]
+            }
+            # js: if (!signalBindings.has(signalId)) signalBindings.set(signalId, []);
+            # js: signalBindings.get(signalId).push(target);
+            # js: break;
+          }
+          # js: case "register_route":
+            # js: routes.set(instruction[1], instruction[2]);
+            # js: break;
+          # js: case "create_node":
+            # js: break;
+          # js: default:
+            # js: fail("unhandled render instruction");
+        }
+      }
+
+      # js: for (const signal of plan[3]) {
+        # js: if (!Array.isArray(signal) || signal.length !== 5 || typeof signal[0] !== "string") {
+          # js: fail("invalid signal descriptor");
+        }
+        # js: signals.set(signal[0], signal[2]);
+      }
+      # js: for (const [signalId, value] of signals) setSignalValue(signalId, value);
+      # js: fragment.appendChild(elements.get(validated.rootId));
+      # js: container.replaceChildren(fragment);
+
+      make rootElement := elements.get(validated.rootId)
+      # js: setResponsiveWidth(rootElement.getBoundingClientRect().width || container.getBoundingClientRect().width);
+      # js: if (typeof global.ResizeObserver === "function") {
+        # js: resizeObserver = new global.ResizeObserver(entries => {
+          # js: for (const entry of entries) setResponsiveWidth(entry.contentRect.width);
+        # js: });
+        # js: resizeObserver.observe(rootElement);
+      }
+
+      craft navigate(path, pushHistory) {
+        # js: if (!active || !routes.has(path)) return false;
+        # js: for (const [routePath, nodeId] of routes) {
+          make element := elements.get(nodeId)
+          # The application root is the stable mount point; route views inside
+          # it may be hidden independently without hiding their parent.
+          # js: element.hidden = nodeId !== validated.rootId && routePath !== path;
+        }
+        # js: rootElement.dataset.rprRoute = path;
+        # js: if (pushHistory && global.history && typeof global.history.pushState === "function") {
+          # js: global.history.pushState({ reaperRoute: path }, "", path);
+        }
+        yield true
+      }
+
+      make popstate := function () {
+        make path := global.location && global.location.pathname
+        # js: if (!navigate(path, false) && routes.size > 0) navigate(routes.keys().next().value, false);
+      }
+      # js: global.addEventListener("popstate", popstate);
+      # js: for (const element of elements.values()) {
+        # js: if (element.tagName.toLowerCase() === "a") {
+          make listener := function (event) {
+            make path := element.getAttribute("href")
+            # js: if (path && routes.has(path)) {
+              # js: event.preventDefault();
+              # js: navigate(path, true);
+            }
+          }
+          # js: element.addEventListener("click", listener);
+          # js: eventCleanups.push(() => element.removeEventListener("click", listener));
+        }
+      }
+      # js: if (routes.size > 0) {
+        make initial := routes.has(global.location && global.location.pathname)
+          # js: ? global.location.pathname : routes.keys().next().value;
+        # js: navigate(initial, false);
+      }
+
+      yield Object.freeze({
+        # js: root: rootElement,
+        # js: nodes: elements,
+        # js: setSignal(signalId, value) {
+          # js: if (!active || !signals.has(signalId)) return false;
+          # js: signals.set(signalId, value);
+          # js: setSignalValue(signalId, value);
+          yield true
+        # js: },
+        # js: navigate(path) {
+          yield navigate(path, true)
+        # js: },
+        # js: unmount() {
+          # js: if (!active) return;
+          # js: active = false;
+          # js: if (resizeObserver) resizeObserver.disconnect();
+          # js: eventCleanups.forEach(cleanup => cleanup());
+          # js: global.removeEventListener("popstate", popstate);
+          # js: container.replaceChildren();
+        }
+      # js: });
+    # js: } catch (error) {
+      # js: if (resizeObserver) resizeObserver.disconnect();
+      # js: eventCleanups.forEach(cleanup => cleanup());
+      # js: throw error;
+    }
+  }
+
+  craft loadWasm(url, imports, expectedSha256) {
+    # js: if (typeof global.fetch !== "function" ||
+        # js: typeof global.WebAssembly !== "object") fail("WebAssembly is not available");
+    make response := await global.fetch(url)
+    # js: if (!response.ok) fail("WebAssembly module request failed with HTTP " + response.status);
+    make wasmBytes := await response.arrayBuffer()
+    # js: if (expectedSha256 !== undefined) {
+      # js: if (typeof expectedSha256 !== "string" || !/^[a-f0-9]{64}$/.test(expectedSha256) ||
+          # js: !global.crypto || !global.crypto.subtle) {
+        # js: fail("invalid or unavailable WebAssembly integrity metadata");
+      }
+      make digestBytes := await global.crypto.subtle.digest("SHA-256", wasmBytes)
+      make actualDigest := Array.from(new Uint8Array(digestBytes), byte =>
+        # js: byte.toString(16).padStart(2, "0")).join("");
+      # js: if (actualDigest !== expectedSha256) fail("WebAssembly module failed SHA-256 verification");
+    }
+    make module := await global.WebAssembly.compile(wasmBytes)
+    make moduleImports := global.WebAssembly.Module.imports(module)
+    # js: if (moduleImports.length !== 0) {
+      # js: fail("render-plan WASM module must not request ambient host imports");
+    }
+    make instance := await global.WebAssembly.instantiate(module, imports || {})
+    make exports := instance.exports
+    # js: if (typeof exports.reaper_web_wasm_abi_version !== "function" ||
+        # js: exports.reaper_web_wasm_abi_version() !== 1) {
+      # js: fail("unsupported WebAssembly render-plan ABI");
+    }
+    # js: if (typeof exports.reaper_web_wasm_plan_smoke !== "function" ||
+        # js: exports.reaper_web_wasm_plan_smoke() !== 0) {
+      # js: fail("WebAssembly render-plan self-check failed");
+    }
+    # js: if (!(exports.memory instanceof global.WebAssembly.Memory) ||
+        # js: typeof exports.reaper_web_wasm_layout_ptr !== "function" ||
+        # js: typeof exports.reaper_web_wasm_layout_count !== "function") {
+      # js: fail("WebAssembly memory layout contract is incomplete");
+    }
+    make layoutPointer := exports.reaper_web_wasm_layout_ptr()
+    make layoutCount := exports.reaper_web_wasm_layout_count()
+    make layoutEnd := layoutPointer + layoutCount * Uint32Array.BYTES_PER_ELEMENT
+    # js: if (!Number.isSafeInteger(layoutEnd) || layoutPointer <= 0 ||
+        # js: layoutEnd > exports.memory.buffer.byteLength || layoutCount !== 48) {
+      # js: fail("WebAssembly memory layout table is invalid");
+    }
+    make layout := Array.from(new Uint32Array(exports.memory.buffer, layoutPointer, layoutCount))
+    yield Object.freeze({
+      # js: exports,
+      # js: memory: exports.memory,
+      # js: layout: Object.freeze(layout),
+      # js: abiVersion: 1,
+      # js: buildPlan(offsets) {
+        # js: if (!offsets || typeof exports.reaper_web_wasm_plan_build !== "function") {
+          # js: fail("invalid WebAssembly plan offsets");
+        }
+        make required := [
+          # js: "document", "instructions", "instructionCapacity",
+          # js: "scratch", "scratchCapacity", "plan", "diagnostic"
+        # js: ];
+        # js: for (const name of required) {
+          # js: if (!Number.isSafeInteger(offsets[name]) || offsets[name] < 0 ||
+              # js: offsets[name] > 0xffffffff) {
+            # js: fail("invalid WebAssembly memory offset/capacity " + name);
+          }
+        }
+        yield exports.reaper_web_wasm_plan_build(
+          # js: offsets.document,
+          # js: offsets.instructions,
+          # js: offsets.instructionCapacity,
+          # js: offsets.scratch,
+          # js: offsets.scratchCapacity,
+          # js: offsets.plan,
+          # js: offsets.diagnostic
+        # js: );
+      }
+    # js: });
+  }
+
+  # js: global.ReaperWeb = Object.freeze({
+    # js: version: 1,
+    # js: planSchema: PLAN_SCHEMA,
+    # js: mount,
+    # js: loadWasm,
+    # js: isSafeUrl: safeUrl
+  # js: });
+# js: })(typeof window !== "undefined" ? window : globalThis);

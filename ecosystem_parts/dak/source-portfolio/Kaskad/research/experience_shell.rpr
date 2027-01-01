@@ -1,0 +1,193 @@
+# Kaskad research shell — Reaper policy for mathematics-first work.
+# Formal proofs, computational evidence and editorial claims remain distinct.
+# This module is not a hardware monitor or a general-purpose desktop policy.
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "research_home" or page == "foundations" or page == "theory" or page == "definitions" or page == "claim_graph" or page == "proofs" or page == "counterexamples" or page == "computational_evidence" or page == "crosswalks" or page == "review" or page == "publications" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "research_home" or page == "foundations" { yield "kaskad.corpus.read" }
+    when page == "theory" or page == "definitions" { yield "kaskad.formalism.read" }
+    when page == "claim_graph" { yield "kaskad.claims.inspect" }
+    when page == "proofs" { yield "kaskad.proof.inspect" }
+    when page == "counterexamples" { yield "kaskad.counterexample.inspect" }
+    when page == "computational_evidence" { yield "kaskad.computation.inspect" }
+    when page == "crosswalks" { yield "kaskad.classical-crosswalk.read" }
+    when page == "review" { yield "kaskad.review.manage" }
+    when page == "publications" { yield "kaskad.publication.export" }
+    yield "kaskad.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "research_home" or page == "foundations" { yield action == "browse" or action == "search" or action == "open-source" }
+    when page == "theory" or page == "definitions" { yield action == "inspect" or action == "compare-definition" or action == "trace-reference" }
+    when page == "claim_graph" { yield action == "inspect" or action == "trace-dependencies" or action == "validate-graph" }
+    when page == "proofs" { yield action == "inspect-proof" or action == "check-proof-obligations" or action == "compare-proofs" }
+    when page == "counterexamples" { yield action == "inspect" or action == "register-candidate" or action == "validate-boundary" }
+    when page == "computational_evidence" { yield action == "inspect" or action == "run-bounded-computation" or action == "compare-output" }
+    when page == "crosswalks" { yield action == "inspect" or action == "compare-notation" or action == "export-crosswalk" }
+    when page == "review" { yield action == "inspect" or action == "request-review" or action == "record-verdict" }
+    when page == "publications" { yield action == "preview" or action == "export-local" or action == "validate-edition" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft action_decision(page, action, capability_granted, scope, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "research_workspace" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "register-candidate" or action == "run-bounded-computation" or action == "record-verdict" or action == "export-local") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-research-service"
+}
+
+# Principal-aware dispatch compares the exact capability, not a caller-supplied
+# boolean. The older boolean contract remains for compatibility with existing
+# fixtures; new desktop clients must use this principal-aware gate.
+export craft action_decision_for_principal(page, action, granted_capability, scope, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(granted_capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "research_workspace" { yield "deny-scope" }
+    when granted_capability != page_capability(page) { yield "deny-capability" }
+    when (action == "register-candidate" or action == "run-bounded-computation" or action == "record-verdict" or action == "export-local") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-research-service"
+}
+
+export craft claim_record_valid(claim) {
+    when kind(claim) != "list" or size(claim) != 6 { yield false }
+    when kind(claim[0]) != "text" or kind(claim[1]) != "text" or kind(claim[2]) != "text" or kind(claim[3]) != "number" or kind(claim[4]) != "number" or kind(claim[5]) != "boolean" { yield false }
+    when claim[0] == "" or claim[1] == "" or claim[2] == "" or claim[3] < 0 or claim[4] < 0 { yield false }
+    yield true
+}
+
+export craft evidence_kind_valid(kind_name) {
+    yield kind_name == "formal-proof" or kind_name == "computational" or kind_name == "empirical" or kind_name == "literature" or kind_name == "counterexample"
+}
+
+export craft evidence_record_valid(record) {
+    when kind(record) != "list" or size(record) != 5 { yield false }
+    when kind(record[0]) != "text" or kind(record[1]) != "text" or kind(record[2]) != "text" or kind(record[3]) != "boolean" or kind(record[4]) != "boolean" { yield false }
+    when record[0] == "" or record[1] == "" or not evidence_kind_valid(record[2]) { yield false }
+    yield record[3] == true
+}
+
+export craft proof_admission(proof_record) {
+    when not evidence_record_valid(proof_record) { yield "deny-invalid-proof-record" }
+    when proof_record[2] != "formal-proof" { yield "deny-wrong-evidence-kind" }
+    when proof_record[4] != true { yield "deny-unverified-proof" }
+    yield "admit-formal-proof-evidence"
+}
+
+export craft computation_admission(computation) {
+    when kind(computation) != "list" or size(computation) != 5 { yield "deny-invalid-computation" }
+    when kind(computation[0]) != "number" or kind(computation[1]) != "number" or kind(computation[2]) != "number" or kind(computation[3]) != "boolean" or kind(computation[4]) != "boolean" { yield "deny-invalid-computation" }
+    when computation[0] < 1 or computation[0] > 10000000 or computation[1] < 1 or computation[1] > 3600000 or computation[2] < 1 or computation[2] > 16777216 { yield "deny-computation-budget" }
+    when computation[3] != true { yield "deny-unreproducible-computation" }
+    when computation[4] != true { yield "deny-missing-source-trace" }
+    yield "admit-reproducible-computation-only"
+}
+
+export craft proof_and_computation_distinct(proof_evidence, computation_evidence) {
+    when kind(proof_evidence) != "boolean" or kind(computation_evidence) != "boolean" { yield false }
+    when proof_evidence == true and computation_evidence == true { yield true }
+    when proof_evidence == true or computation_evidence == true { yield true }
+    yield false
+}
+
+export craft claim_verdict(proof_valid, computation_valid, independent_review, counterexample_open) {
+    when kind(proof_valid) != "boolean" or kind(computation_valid) != "boolean" or kind(independent_review) != "boolean" or kind(counterexample_open) != "boolean" { yield "insufficient-evidence" }
+    when counterexample_open == true { yield "boundary-under-review" }
+    when proof_valid == true and independent_review == true { yield "proof-reviewed" }
+    when proof_valid == true { yield "proof-submitted" }
+    when computation_valid == true { yield "computationally-supported-not-proven" }
+    yield "unverified"
+}
+
+export craft computation_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "boolean" { yield false }
+    when profile[0] < 1 or profile[0] > 10000000 or profile[1] < 1 or profile[1] > 3600000 or profile[2] < 1 or profile[2] > 16777216 { yield false }
+    yield profile[3] == true
+}
+
+export craft review_verdict_valid(verdict, reviewer_count, evidence_complete) {
+    when kind(verdict) != "text" or kind(reviewer_count) != "number" or kind(evidence_complete) != "boolean" { yield false }
+    when verdict != "accept" and verdict != "revise" and verdict != "reject" and verdict != "insufficient-evidence" { yield false }
+    when reviewer_count < 1 or reviewer_count > 16 { yield false }
+    yield evidence_complete == true
+}
+
+export craft export_admission(math_first, provenance_complete, proof_labels_valid, external_upload) {
+    when kind(math_first) != "boolean" or kind(provenance_complete) != "boolean" or kind(proof_labels_valid) != "boolean" or kind(external_upload) != "boolean" { yield "deny-invalid-export" }
+    when math_first != true { yield "deny-editorial-hierarchy" }
+    when provenance_complete != true { yield "deny-missing-provenance" }
+    when proof_labels_valid != true { yield "deny-evidence-conflation" }
+    when external_upload == true { yield "deny-external-transfer" }
+    yield "admit-local-mathematical-publication"
+}
+
+
+# Research experience extensions preserve evidence provenance and proof immutability.
+export craft research_ephemeral_panel_valid(panel) {
+    when kind(panel) != "list" or size(panel) != 5 { yield false }
+    when kind(panel[0]) != "text" or kind(panel[1]) != "text" or kind(panel[2]) != "number" or kind(panel[3]) != "number" or kind(panel[4]) != "boolean" { yield false }
+    when panel[0] == "" or panel[1] == "" or panel[2] < 1 or panel[2] > 8 or panel[3] < 1 or panel[3] > 1200 { yield false }
+    yield panel[4] == true
+}
+
+export craft research_intent_decision(plan, current_revision, same_workspace, approved) {
+    when kind(plan) != "list" or size(plan) != 6 { yield "deny-invalid-research-plan" }
+    when kind(plan[0]) != "text" or kind(plan[1]) != "number" or kind(plan[2]) != "boolean" or kind(plan[3]) != "boolean" or kind(plan[4]) != "boolean" or kind(plan[5]) != "number" { yield "deny-invalid-research-plan" }
+    when plan[0] != "inspect" and plan[0] != "annotate-draft" and plan[0] != "run-bounded-computation" and plan[0] != "export-local" { yield "deny-unknown-research-intent" }
+    when plan[1] < 1 or plan[1] > 8 or plan[5] < 0 or plan[5] != current_revision { yield "deny-stale-or-unbounded-plan" }
+    when plan[2] != true or plan[3] != true or same_workspace != true { yield "deny-plan-not-previewed-or-local" }
+    when plan[4] != true or approved != true { yield "deny-user-approval" }
+    yield "dispatch-approved-research-service"
+}
+
+export craft research_semantic_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
+    when snapshot[0] != "kaskad.research-view.v1" { yield false }
+    when kind(snapshot[1]) != "text" or kind(snapshot[2]) != "text" or kind(snapshot[3]) != "number" or kind(snapshot[4]) != "number" or kind(snapshot[5]) != "boolean" or kind(snapshot[6]) != "boolean" { yield false }
+    when snapshot[1] == "" or snapshot[2] == "" or snapshot[3] < 0 or snapshot[4] < 0 { yield false }
+    # Workspace snapshots retain references, not edited copies of proofs or evidence records.
+    yield snapshot[5] == false and snapshot[6] == false
+}
+
+export craft research_snapshot_restore_decision(snapshot, owner, project, confirmed) {
+    when not research_semantic_snapshot_valid(snapshot) { yield "deny-invalid-research-snapshot" }
+    when kind(owner) != "text" or snapshot[1] != owner { yield "deny-owner-mismatch" }
+    when kind(project) != "text" or snapshot[2] != project { yield "deny-project-mismatch" }
+    when confirmed != true { yield "deny-confirmation" }
+    yield "restore-research-workspace-view"
+}
+
+export craft research_rollback_decision(scope, same_owner, checkpoint_valid, confirmed) {
+    when kind(scope) != "text" or kind(same_owner) != "boolean" or kind(checkpoint_valid) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-rollback-request" }
+    when scope == "formal-proof" or scope == "evidence-record" or scope == "source-citation" { yield "deny-immutable-research-evidence" }
+    when scope != "draft-annotation" and scope != "workspace-layout" and scope != "local-preference" { yield "deny-unknown-rollback-scope" }
+    when same_owner != true { yield "deny-owner-mismatch" }
+    when checkpoint_valid != true { yield "deny-missing-checkpoint" }
+    when confirmed != true { yield "deny-confirmation" }
+    yield "restore-reversible-research-view-state"
+}
+
+export craft research_privacy_flow(source, destination, local_only, consent, capability) {
+    when kind(source) != "text" or kind(destination) != "text" or kind(local_only) != "boolean" or kind(consent) != "boolean" or kind(capability) != "boolean" { yield "deny-invalid-flow" }
+    when destination == "remote-network" or destination == "third-party" { yield "deny-external-transfer" }
+    when local_only != true or consent != true or capability != true { yield "deny-by-default" }
+    yield "allow-declared-local-research-flow"
+}
+
+export craft research_adaptive_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "boolean" or kind(profile[1]) != "boolean" or kind(profile[2]) != "number" or kind(profile[3]) != "boolean" { yield false }
+    when profile[2] < 1 or profile[2] > 60 { yield false }
+    when (profile[0] == true or profile[1] == true) and profile[2] > 24 { yield false }
+    yield true
+}

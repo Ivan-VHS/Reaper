@@ -1,0 +1,47 @@
+# Reaper 0.2 orchestrates Pytyliki's explicit native numerical ABI.
+# Native code is loaded only after --allow-native-ffi and through an absolute
+# path resolved relative to this script; no implicit library discovery occurs.
+
+make library := absolute_path("../../build/libpytyliki_ffi.so")
+make bridge := pytyliki_open(library)
+
+make vector := [3, 4]
+make left := [1, 2]
+make right := [3, 4]
+make orthogonal_left := [1, 0]
+make orthogonal_right := [0, 1]
+
+make magnitude := pytyliki_bridge_norm(vector, bridge)
+make product := pytyliki_bridge_dot(left, right, bridge)
+make distance := pytyliki_bridge_distance([0, 0], vector, bridge)
+make orthogonal := pytyliki_bridge_orthogonal(
+    orthogonal_left, orthogonal_right, 0.000000001, bridge
+)
+
+assert(magnitude == 5.0, "Pytyliki ABI norm mismatch")
+assert(product == 11.0, "Pytyliki ABI dot product mismatch")
+assert(distance == 5.0, "Pytyliki ABI distance mismatch")
+assert(orthogonal == true, "Pytyliki ABI orthogonality mismatch")
+
+make plugins := pytyliki_plugin_catalog(library)
+make primary_plugin := pytyliki_plugin_info("operandu", library)
+assert(size(plugins) == 18, "Pytyliki native plugin catalogue count mismatch")
+assert(primary_plugin.id == "operandu", "Pytyliki plugin lookup mismatch")
+assert(primary_plugin.service == "inspect_value", "Pytyliki plugin service metadata mismatch")
+
+make report := {
+    "schema": "pytyliki.reaper-metrics.v1",
+    "backend": "pytyliki-c-abi-v1",
+    "vector_norm": magnitude,
+    "dot_product": product,
+    "euclidean_distance": distance,
+    "orthogonal": orthogonal,
+    "plugin_count": size(plugins),
+    "primary_plugin": primary_plugin.id,
+    "primary_plugin_service": primary_plugin.service
+}
+
+write_json("build/reaper-metrics-report.json", report)
+emit "Pytyliki / Reaper integration: PASS"
+emit report
+ffi_close(bridge)

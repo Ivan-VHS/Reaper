@@ -1,0 +1,108 @@
+# Converted from Python: tests/tools/test_rcc_sandbox_compile.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util
+# py-import: import pathlib
+# py-import: import platform
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest import mock
+make SCRIPT := (((pathlib["Path"](__file__)["resolve"]()["parents"][2] / "tools") / "rcc") / "rcc_sandbox_compile.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("rcc_sandbox_compile", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make rcc := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](rcc)
+# class RccSandboxCompilerTests(unittest.TestCase)
+craft RccSandboxCompilerTests__test_rejects_parent_traversal_and_absolute_paths(self) {
+    each value in ["../outside.c", "/tmp/module.c", "src/../../outside.c", "C:/module.c", ""] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(rcc.SandboxError)
+        make _ := rcc["safe_relative_path"](value)
+    }
+}
+
+craft RccSandboxCompilerTests__test_accepts_plain_workspace_relative_paths(self) {
+    make _ := self["assertEqual"](rcc["safe_relative_path"]("src/headphones/module.c")["as_posix"](), "src/headphones/module.c")
+}
+
+craft RccSandboxCompilerTests__test_rejects_workspace_symlink(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := pathlib["Path"](temporary)
+    make workspace := (root / "real")
+    make _ := workspace["mkdir"]()
+    make alias := (root / "alias")
+    # py-try
+    make _ := alias["symlink_to"](workspace, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation is unavailable")
+    # py-with: self.assertRaises(rcc.SandboxError)
+    make _ := rcc["resolve_workspace"](str(alias))
+}
+
+craft RccSandboxCompilerTests__test_rejects_source_symlink(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := (pathlib["Path"](temporary) / "work")
+    make _ := workspace["mkdir"]()
+    make real := (workspace / "real.c")
+    make _ := real["write_text"]("int value(void) { return 1; }", "utf-8")
+    make alias := (workspace / "alias.c")
+    # py-try
+    make _ := alias["symlink_to"](real)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation is unavailable")
+    # py-with: self.assertRaises(rcc.SandboxError)
+    make _ := rcc["resolve_regular_workspace_file"](workspace, "alias.c", true)
+}
+
+# @unittest.skipUnless(platform.system() == 'Linux', 'bubblewrap compiler backend is Linux-only')
+craft RccSandboxCompilerTests__test_bwrap_command_is_network_isolated_and_has_fixed_c_flags(self) {
+    if (not pathlib["Path"]("/usr")["is_dir"]()) {
+        make _ := self["skipTest"]("host toolchain layout is unavailable")
+    }
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := pathlib["Path"](temporary)["resolve"]()
+    make source := (workspace / "module.c")
+    make _ := source["write_text"]("int value(void) { return 1; }", "utf-8")
+    make compiler := pathlib["Path"]((shutil["which"]("cc") or "/usr/bin/cc"))
+    if (not compiler["exists"]()) {
+        make _ := self["skipTest"]("C compiler is unavailable")
+    }
+    make compiler_root := pathlib["Path"]("/usr")["resolve"]()
+    make resolved_compiler := compiler["resolve"]()
+    if (not rcc["_inside"](compiler_root, resolved_compiler)) {
+        make _ := self["skipTest"]("compiler is outside /usr")
+    }
+    make command := rcc["build_bwrap_command"]("/usr/bin/bwrap", workspace, compiler_root, resolved_compiler, source, (workspace / "module.so"))
+    make _ := self["assertIn"]("--unshare-all", command)
+    make _ := self["assertIn"]("--clearenv", command)
+    make _ := self["assertIn"]("--die-with-parent", command)
+    make _ := self["assertIn"]("--tmpfs", command)
+    make _ := self["assertIn"]("/workspace", command)
+    make _ := self["assertIn"]("-std=c11", command)
+    make _ := self["assertIn"]("-fPIC", command)
+    make _ := self["assertIn"]("-shared", command)
+    make _ := self["assertIn"]("-Wl,-z,relro,-z,now,-z,noexecstack,-z,defs", command)
+}
+
+craft RccSandboxCompilerTests__test_unsupported_platform_is_denied_before_compiler_launch(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := pathlib["Path"](temporary)
+    # py-with: mock.patch.object(rcc.platform, 'system', return_value='Windows')
+    # py-with: self.assertRaisesRegex(rcc.SandboxError, 'linux-bubblewrap-only')
+    make _ := rcc["compile_module"](str(workspace), "module.c", "module.so", "cc", "/usr", nothing, 2, ((64 * 1024) * 1024), 5, 4096)
+}
+
+craft RccSandboxCompilerTests__test_missing_bubblewrap_fails_closed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := pathlib["Path"](temporary)
+    make source := (workspace / "module.c")
+    make _ := source["write_text"]("int value(void) { return 1; }", "utf-8")
+    # py-with: mock.patch.object(rcc.platform, 'system', return_value='Linux'), mock.patch.object(rcc.shutil, 'which', return_value=None)
+    # py-with: self.assertRaisesRegex(rcc.SandboxError, 'bubblewrap-required')
+    make _ := rcc["compile_module"](str(workspace), "module.c", "module.so", "cc", "/usr", nothing, 2, ((64 * 1024) * 1024), 5, 4096)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,42 @@
+# Delivery validation and evidence-based quality gates.
+# Pixel-level QA values must be supplied by a trusted renderer/vision host.
+
+export craft build_quality_gate(project, shot) {
+    yield {
+        "schema": "dind.quality_gate.v1",
+        "shot_id": shot["id"],
+        "required_checks": ["frame_count", "fps", "resolution", "decode_integrity", "black_frames", "duplicate_frames", "temporal_flicker", "identity_consistency", "anatomy", "color_metadata"],
+        "reject_checks": ["missing_frames", "decode_failure", "unapproved_watermark", "critical_anatomy_artifact"],
+        "review_checks": ["identity_drift", "flicker", "hand_anatomy", "camera_jitter", "background_warp"],
+        "expected_fps": project["fps"],
+        "expected_width": project["width"],
+        "expected_height": project["height"],
+        "expected_frame_count": int(shot["duration_seconds"] * project["fps"]),
+        "approval_policy": "no_auto_publish_on_review_or_reject"
+    }
+}
+
+export craft validate_video_result(expected, result) {
+    when result["provider_status"] != "completed" {
+        yield ["PENDING", "DIND-QA-001: provider job is not completed"]
+    }
+    when result["frame_count"] != expected["expected_frame_count"] {
+        yield ["REJECT", "DIND-QA-002: frame count mismatch"]
+    }
+    when result["fps"] != expected["expected_fps"] {
+        yield ["REJECT", "DIND-QA-003: fps mismatch"]
+    }
+    when result["width"] != expected["expected_width"] or result["height"] != expected["expected_height"] {
+        yield ["REJECT", "DIND-QA-004: output resolution mismatch"]
+    }
+    when len(result["artifact_uri"]) < 1 {
+        yield ["REJECT", "DIND-QA-005: output artifact URI is missing"]
+    }
+    when result["decode_ok"] != true {
+        yield ["REJECT", "DIND-QA-006: media decode validation failed"]
+    }
+    when result["missing_frames"] > 0 or result["black_frames"] > 0 {
+        yield ["REVIEW", "DIND-QA-007: frame integrity review required"]
+    }
+    yield ["PASS", {"artifact_uri": result["artifact_uri"], "frame_count": result["frame_count"], "fps": result["fps"]}]
+}

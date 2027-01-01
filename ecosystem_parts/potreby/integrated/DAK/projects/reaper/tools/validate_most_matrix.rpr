@@ -1,0 +1,117 @@
+# Converted from Python: integrated/DAK/projects/reaper/tools/validate_most_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate the directed 20×20 MOST architecture projection matrix.
+# py-import: import json
+# py-import: import sys
+# py-import: from itertools import product
+# py-import: from pathlib import Path
+make SCHEMA := "most.combinatorial-matrix/v1"
+make BASIS_SIZE := 20
+make PROJECTION_COUNT := (BASIS_SIZE * BASIS_SIZE)
+craft validate(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA!r}')
+    }
+    make basis := data["get"]("basis")
+    if ((not isinstance(basis, list)) or (len(basis) != BASIS_SIZE)) {
+        # py-stmt: raise ValueError(f'basis must contain exactly {BASIS_SIZE} elements')
+    }
+    make by_id := {}
+    each _item in enumerate(basis, 1) {
+        make expected := "E" ++ text(index)
+        if ((not isinstance(element, dict)) or (element["get"]("id") != expected)) {
+            # py-stmt: raise ValueError(f'basis element {index} must have id {expected}')
+        }
+        each field in ["technical_class", "cultural_qualifier", "action_vector", "action_kind", "architecture_domain", "primary_pipeline_gate"] {
+            if ((not isinstance(element["get"](field), str)) or (not element[field]["strip"]())) {
+                # py-stmt: raise ValueError(f'{expected} has missing or empty {field}')
+            }
+        }
+        # py-assign: by_id[expected] = element
+        vary _tmp_assign := element
+    }
+    make projections := data["get"]("projections")
+    if ((not isinstance(projections, list)) or (len(projections) != PROJECTION_COUNT)) {
+        make actual := pick(isinstance(projections, list), len(projections), "not a list")
+        # py-stmt: raise ValueError(f'projections must contain exactly {PROJECTION_COUNT} records; got {actual}')
+    }
+    # py-assign: seen_ids, seen_pairs = (set(), set())
+    vary _tmp_assign := [set(), set()]
+    make seen_ids := _tmp_assign[0]
+    make seen_pairs := _tmp_assign[1]
+    each item in projections {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError('projection record must be an object')
+        }
+        # py-assign: pid, row_id, col_id = (item.get('id'), item.get('row_id'), item.get('column_id'))
+        change _tmp_assign := [item["get"]("id"), item["get"]("row_id"), item["get"]("column_id")]
+        make pid := _tmp_assign[0]
+        make row_id := _tmp_assign[1]
+        make col_id := _tmp_assign[2]
+        if ((not (row_id in by_id)) or (not (col_id in by_id))) {
+            # py-stmt: raise ValueError(f'{pid!r} references an unknown basis element')
+        }
+        make expected_id := "MOST-M20-" ++ text(int(row_id[slice_range(1, nothing)])) ++ "-" ++ text(int(col_id[slice_range(1, nothing)]))
+        if (pid != expected_id) {
+            # py-stmt: raise ValueError(f'projection id mismatch: expected {expected_id}')
+        }
+        if (pid in seen_ids) {
+            # py-stmt: raise ValueError(f'duplicate projection id: {pid}')
+        }
+        make pair := [row_id, col_id]
+        if (pair in seen_pairs) {
+            # py-stmt: raise ValueError(f'duplicate matrix pair: {row_id} × {col_id}')
+        }
+        make _ := seen_ids["add"](pid)
+        make _ := seen_pairs["add"](pair)
+        # py-assign: row, col = (by_id[row_id], by_id[col_id])
+        change _tmp_assign := [by_id[row_id], by_id[col_id]]
+        make row := _tmp_assign[0]
+        make col := _tmp_assign[1]
+        make checks := {"source_action": row["action_vector"], "target_action": col["action_vector"], "source_action_kind": row["action_kind"], "target_action_kind": col["action_kind"], "domain_path": [row["architecture_domain"], col["architecture_domain"]], "pipeline_gate_path": [row["primary_pipeline_gate"], col["primary_pipeline_gate"]]}
+        each _item in checks["items"]() {
+            if (item["get"](field) != expected) {
+                # py-stmt: raise ValueError(f'{pid} {field} does not match the basis')
+            }
+        }
+        if ((item["get"]("status") != "specified") or (item["get"]("execution_claim") != false)) {
+            # py-stmt: raise ValueError(f'{pid} must remain specified with execution_claim=false')
+        }
+        if ((not isinstance(item["get"]("intent"), str)) or (not item["intent"]["strip"]())) {
+            # py-stmt: raise ValueError(f'{pid} has no intent description')
+        }
+    }
+    make expected_pairs := set(product(by_id, 2))
+    # py-assign: missing, extra = (expected_pairs - seen_pairs, seen_pairs - expected_pairs)
+    change _tmp_assign := [(expected_pairs - seen_pairs), (seen_pairs - expected_pairs)]
+    make missing := _tmp_assign[0]
+    make extra := _tmp_assign[1]
+    if (missing or extra) {
+        # py-stmt: raise ValueError(f'matrix coverage mismatch: {len(missing)} missing, {len(extra)} extra')
+    }
+    make expected_cardinality := {"basis": 20, "rows": 20, "columns": 20, "projections": 400, "diagonal": 20, "off_diagonal": 380}
+    if (data["get"]("cardinality") != expected_cardinality) {
+        # py-stmt: raise ValueError('cardinality metadata does not match the 20×20 product')
+    }
+    yield len(seen_pairs)
+}
+
+craft main() {
+    if (len(sys["argv"]) != 2) {
+        emit "usage: validate_most_matrix.py PATH"
+        yield 2
+    }
+    # py-try
+    make data := json["loads"](Path(sys["argv"][1])["read_text"]("utf-8"))
+    make count := validate(data)
+    # py-except (OSError, json.JSONDecodeError, TypeError, ValueError, KeyError)
+    emit "MOST matrix: FAIL: " ++ text(error)
+    yield 1
+    emit "MOST matrix: PASS (" ++ text(count) ++ " unique directed projections; 20×20 coverage complete)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

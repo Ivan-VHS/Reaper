@@ -1,0 +1,68 @@
+# DIND Character Bible — stable identity and rights contract.
+# [schema, id, revision, name, logline, silhouette, face, hair, costume,
+#  materials, palette_id, model_sheet_refs, pose_refs, expression_refs,
+#  voice_profile_id, rights_status].
+
+export craft character_bible_valid(bible) {
+    when kind(bible) != "list" or size(bible) != 16 { yield false }
+    when bible[0] != "dind.character-bible.v1" { yield false }
+    when kind(bible[1]) != "text" or size(trim(bible[1])) == 0 { yield false }
+    when kind(bible[2]) != "number" or bible[2] < 1 or bible[2] % 1 != 0 { yield false }
+    each index in range(3, 11) {
+        when kind(bible[index]) != "text" or size(trim(bible[index])) == 0 { yield false }
+    }
+    when kind(bible[11]) != "list" or len(bible[11]) == 0 { yield false }
+    when kind(bible[12]) != "list" or kind(bible[13]) != "list" { yield false }
+    when kind(bible[14]) != "text" { yield false }
+    when bible[15] != "original" and bible[15] != "licensed" and bible[15] != "consented" and bible[15] != "not_applicable" { yield false }
+    each reference_id in bible[11] {
+        when kind(reference_id) != "text" or size(trim(reference_id)) == 0 { yield false }
+    }
+    each reference_id in bible[12] {
+        when kind(reference_id) != "text" or size(trim(reference_id)) == 0 { yield false }
+    }
+    each reference_id in bible[13] {
+        when kind(reference_id) != "text" or size(trim(reference_id)) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft character_bibles_valid(bibles) {
+    when kind(bibles) != "list" or len(bibles) == 0 or len(bibles) > 256 { yield false }
+    each index in range(0, len(bibles)) {
+        when not character_bible_valid(bibles[index]) { yield false }
+        each other_index in range(index + 1, len(bibles)) {
+            when bibles[index][1] == bibles[other_index][1] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft identity_conditioning_packet(bible) {
+    when not character_bible_valid(bible) { yield [] }
+    yield {
+        "schema": "dind.character-conditioning.v1",
+        "character_id": bible[1],
+        "revision": bible[2],
+        "canonical_name": bible[3],
+        "logline": bible[4],
+        "silhouette": bible[5],
+        "face": bible[6],
+        "hair": bible[7],
+        "costume": bible[8],
+        "materials": bible[9],
+        "palette_id": bible[10],
+        "model_sheet_refs": bible[11],
+        "pose_refs": bible[12],
+        "expression_refs": bible[13],
+        "voice_profile_id": bible[14],
+        "rights_status": bible[15],
+        "identity_policy": "immutable_without_revision",
+        "reference_priority": "canonical_bible_before_shot_prompt"
+    }
+}
+
+export craft character_ids_unique(bibles) {
+    when not character_bibles_valid(bibles) { yield false }
+    yield true
+}

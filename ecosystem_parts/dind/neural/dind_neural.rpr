@@ -1,0 +1,557 @@
+# DIND Neural Integration v1.
+# Reaper remains the policy/control plane. Model bytes and tensor execution belong
+# to a trusted local runtime or a capability-qualified DAK user-space provider.
+# This module creates validated work orders; it never executes inference itself.
+
+export make DIND_NEURAL_REQUEST_SCHEMA := "dind.reaper-neural-request.v1"
+export make DIND_NEURAL_RESULT_SCHEMA := "dind.reaper-neural-result.v1"
+export make DIND_NEURAL_MAX_BATCH := 16
+export make DIND_NEURAL_MAX_DEADLINE_MS := 600000
+export make DIND_NEURAL_MAX_MEMORY_MIB := 65536
+
+export craft provider_catalog() {
+    yield [
+        {
+            "provider_id": "reaper.rvoid.runtime.v1",
+            "family": "decoder_only_transformer",
+            "modalities": ["text", "code"],
+            "tasks": ["reasoning", "coding", "summarization", "chat"],
+            "runtime_state": "source_runtime_present",
+            "model_state": "pretrained_weights_not_shipped",
+            "execution": "local_only",
+            "contract": "rvoid.request.v1"
+        },
+        {
+            "provider_id": "reaper.neural.reference.v1",
+            "family": "classical_neural_models",
+            "modalities": ["tabular", "sequence"],
+            "tasks": ["classification", "regression", "reconstruction", "embedding"],
+            "runtime_state": "cpu_reference_present",
+            "model_state": "operator_supplied_or_trained",
+            "execution": "local_only",
+            "contract": "reaper.neural-network.v1"
+        },
+        {
+            "provider_id": "reaper.rcf.reference.v1",
+            "family": "tensor_compute_fabric",
+            "modalities": ["tensor"],
+            "tasks": ["tensor_ops", "graph_eval", "quantization", "kv_cache"],
+            "runtime_state": "bounded_native_reference",
+            "model_state": "not_a_complete_model_runtime",
+            "execution": "local_only",
+            "contract": "reaper.compute-fabric.v1"
+        },
+        {
+            "provider_id": "dak.neuro.runtime.v1",
+            "family": "native_tensor_primitives",
+            "modalities": ["tensor"],
+            "tasks": ["matmul", "softmax", "attention", "normalization", "conv1d", "pool1d"],
+            "runtime_state": "cpu_primitives_present",
+            "model_state": "no_transformer_or_model_loader_claim",
+            "execution": "duck_user_space",
+            "contract": "dak.neuro-runtime.v1"
+        },
+        {
+            "provider_id": "dind.media.image.provider.v1",
+            "family": "image_diffusion_or_image_model",
+            "modalities": ["image", "text"],
+            "tasks": ["image_generate", "image_edit", "image_restore", "upscale"],
+            "runtime_state": "host_adapter_required",
+            "model_state": "host_model_binding_required",
+            "execution": "approved_host_action",
+            "contract": "dind.neural-result.v1"
+        },
+        {
+            "provider_id": "dind.media.video.provider.v1",
+            "family": "video_diffusion_or_video_model",
+            "modalities": ["video", "image", "text"],
+            "tasks": ["video_generate", "video_edit", "video_inpaint"],
+            "runtime_state": "host_adapter_required",
+            "model_state": "host_model_binding_required",
+            "execution": "approved_host_action",
+            "contract": "dind.neural-result.v1"
+        },
+        {
+            "provider_id": "dind.media.vision.provider.v1",
+            "family": "vision_encoder_or_segmenter",
+            "modalities": ["image", "video"],
+            "tasks": ["vision_analyze", "segment", "detect", "track"],
+            "runtime_state": "host_adapter_required",
+            "model_state": "host_model_binding_required",
+            "execution": "approved_host_action",
+            "contract": "dind.neural-result.v1"
+        },
+        {
+            "provider_id": "dind.media.motion.provider.v1",
+            "family": "motion_or_frame_model",
+            "modalities": ["video", "image"],
+            "tasks": ["motion_estimate", "frame_interpolate", "pose_estimate"],
+            "runtime_state": "host_adapter_required",
+            "model_state": "host_model_binding_required",
+            "execution": "approved_host_action",
+            "contract": "dind.neural-result.v1"
+        },
+        {
+            "provider_id": "dind.media.audio.provider.v1",
+            "family": "audio_model",
+            "modalities": ["audio", "text"],
+            "tasks": ["audio_transcribe", "speech_synthesize", "audio_classify"],
+            "runtime_state": "host_adapter_required",
+            "model_state": "host_model_binding_required",
+            "execution": "approved_host_action",
+            "contract": "dind.neural-result.v1"
+        }
+    ]
+}
+
+export craft route_for(task, modality) {
+    when (task == "director_reasoning" or task == "shot_prompt_refine" or
+          task == "storyboard_analysis" or task == "continuity_notes") and modality == "text" {
+        yield ["OK", {
+            "provider_id": "reaper.rvoid.runtime.v1",
+            "model_family": "decoder_only_transformer",
+            "reaper_task": "reasoning",
+            "input_modality": "text",
+            "output_kind": "structured_text",
+            "execution": "local_only",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": true,
+            "required_capabilities": ["compute.tensor", "mem.region"]
+        }]
+    }
+    when task == "script_summarize" and modality == "text" {
+        yield ["OK", {
+            "provider_id": "reaper.rvoid.runtime.v1",
+            "model_family": "decoder_only_transformer",
+            "reaper_task": "summarization",
+            "input_modality": "text",
+            "output_kind": "structured_text",
+            "execution": "local_only",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": true,
+            "required_capabilities": ["compute.tensor", "mem.region"]
+        }]
+    }
+    when (task == "tabular_classify" or task == "tabular_regress" or task == "sequence_predict" or task == "reconstruct") and
+         (modality == "tabular" or modality == "sequence") {
+        yield ["OK", {
+            "provider_id": "reaper.neural.reference.v1",
+            "model_family": "classical_neural_models",
+            "input_modality": modality,
+            "output_kind": "prediction",
+            "execution": "local_only",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["compute.tensor", "mem.region"]
+        }]
+    }
+    when (task == "tensor_matmul" or task == "tensor_softmax" or task == "tensor_attention" or
+          task == "tensor_layer_norm" or task == "tensor_conv1d" or task == "tensor_pool1d") and
+         modality == "tensor" {
+        yield ["OK", {
+            "provider_id": "dak.neuro.runtime.v1",
+            "model_family": "native_tensor_primitives",
+            "input_modality": "tensor",
+            "output_kind": "tensor",
+            "execution": "duck_user_space",
+            "model_artifact_required": false,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["compute.tensor", "mem.region"]
+        }]
+    }
+    when (task == "image_generate" or task == "image_edit" or task == "image_restore" or task == "upscale") and
+         (modality == "image" or modality == "text") {
+        yield ["OK", {
+            "provider_id": "dind.media.image.provider.v1",
+            "model_family": "image_model",
+            "input_modality": modality,
+            "output_kind": "image",
+            "execution": "approved_host_action",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["media.image.generate", "mem.region"]
+        }]
+    }
+    when (task == "video_generate" or task == "video_edit" or task == "video_inpaint") and
+         (modality == "video" or modality == "image" or modality == "text") {
+        yield ["OK", {
+            "provider_id": "dind.media.video.provider.v1",
+            "model_family": "video_model",
+            "input_modality": modality,
+            "output_kind": "video",
+            "execution": "approved_host_action",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["media.video.generate", "mem.region"]
+        }]
+    }
+    when (task == "vision_analyze" or task == "segment" or task == "detect" or task == "track") and
+         (modality == "image" or modality == "video") {
+        yield ["OK", {
+            "provider_id": "dind.media.vision.provider.v1",
+            "model_family": "vision_model",
+            "input_modality": modality,
+            "output_kind": "vision_data",
+            "execution": "approved_host_action",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["media.vision.infer", "mem.region"]
+        }]
+    }
+    when (task == "motion_estimate" or task == "frame_interpolate" or task == "pose_estimate") and
+         (modality == "image" or modality == "video") {
+        yield ["OK", {
+            "provider_id": "dind.media.motion.provider.v1",
+            "model_family": "motion_model",
+            "input_modality": modality,
+            "output_kind": "motion_or_frames",
+            "execution": "approved_host_action",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["media.motion.infer", "mem.region"]
+        }]
+    }
+    when (task == "audio_transcribe" or task == "speech_synthesize" or task == "audio_classify") and
+         (modality == "audio" or modality == "text") {
+        yield ["OK", {
+            "provider_id": "dind.media.audio.provider.v1",
+            "model_family": "audio_model",
+            "input_modality": modality,
+            "output_kind": "audio_or_text",
+            "execution": "approved_host_action",
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": false,
+            "required_capabilities": ["media.audio.infer", "mem.region"]
+        }]
+    }
+    yield ["ERR", "DIND-NN-0001", "Task and modality do not have a compatible neural route.", [task, modality]]
+}
+
+craft _text_nonempty(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+craft _digest_shape(value) {
+    # Shape only. A trusted loader must verify digest bytes cryptographically.
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft validate_request(request) {
+    when kind(request["schema"]) != "text" or request["schema"] != DIND_NEURAL_REQUEST_SCHEMA {
+        yield ["ERR", "DIND-NN-0002", "Unsupported neural request schema."]
+    }
+    when not _text_nonempty(request["request_id"], 128) or
+         not _text_nonempty(request["task_id"], 128) {
+        yield ["ERR", "DIND-NN-0003", "request_id and task_id are required."]
+    }
+    when not _text_nonempty(request["task"], 64) or
+         not _text_nonempty(request["modality"], 32) {
+        yield ["ERR", "DIND-NN-0004", "task and modality are required."]
+    }
+    when not _text_nonempty(request["payload_ref"], 512) or not _digest_shape(request["input_sha256"]) {
+        yield ["ERR", "DIND-NN-0005", "A bounded payload reference and SHA-256-shaped input digest are required."]
+    }
+    when not contains(["local_only", "remote_allowed"], request["privacy_mode"]) {
+        yield ["ERR", "DIND-NN-0006", "privacy_mode must be local_only or remote_allowed."]
+    }
+    when kind(request["batch_size"]) != "number" or request["batch_size"] < 1 or
+         request["batch_size"] > DIND_NEURAL_MAX_BATCH {
+        yield ["ERR", "DIND-NN-0007", "batch_size is outside the DIND neural budget."]
+    }
+    when kind(request["deadline_ms"]) != "number" or request["deadline_ms"] < 100 or
+         request["deadline_ms"] > DIND_NEURAL_MAX_DEADLINE_MS {
+        yield ["ERR", "DIND-NN-0008", "deadline_ms is outside the DIND neural budget."]
+    }
+    when kind(request["memory_mib"]) != "number" or request["memory_mib"] < 1 or
+         request["memory_mib"] > DIND_NEURAL_MAX_MEMORY_MIB {
+        yield ["ERR", "DIND-NN-0009", "memory_mib is outside the DIND neural budget."]
+    }
+    when kind(request["external_transfer"]) != "boolean" or
+         kind(request["operator_approved"]) != "boolean" {
+        yield ["ERR", "DIND-NN-0010", "transfer and approval flags must be Bool."]
+    }
+    when request["external_transfer"] and
+         (request["privacy_mode"] != "remote_allowed" or not request["operator_approved"] or
+          not _text_nonempty(request["rights_ref"], 512)) {
+        yield ["ERR", "DIND-NN-0011", "External transfer requires remote_allowed, explicit approval and rights evidence."]
+    }
+    when not request["external_transfer"] and request["privacy_mode"] != "local_only" {
+        yield ["ERR", "DIND-NN-0012", "A remote_allowed request must explicitly declare external_transfer."]
+    }
+    make route := route_for(request["task"], request["modality"])
+    when route[0] != "OK" { yield route }
+    when route[1]["execution"] == "local_only" and request["external_transfer"] {
+        yield ["ERR", "DIND-NN-0013", "RVoid local routes do not permit external data transfer."]
+    }
+    yield ["OK", {
+        "request_id": request["request_id"],
+        "task_id": request["task_id"],
+        "provider_id": route[1]["provider_id"],
+        "input_modality": route[1]["input_modality"],
+        "output_kind": route[1]["output_kind"],
+        "route": route[1],
+        "batch_size": request["batch_size"],
+        "deadline_ms": request["deadline_ms"],
+        "memory_mib": request["memory_mib"]
+    }]
+}
+
+export craft model_binding_valid(model, route) {
+    when not _text_nonempty(model["model_id"], 128) or
+         not _text_nonempty(model["provider_id"], 128) or
+         not _text_nonempty(model["family"], 64) {
+        yield false
+    }
+    when model["provider_id"] != route["provider_id"] or
+         model["family"] != route["model_family"] {
+        yield false
+    }
+    when model["lifecycle"] != "bound" or
+         not _text_nonempty(model["artifact_ref"], 512) or
+         not _digest_shape(model["artifact_sha256"]) or
+         not _text_nonempty(model["provenance_ref"], 512) or
+         not _text_nonempty(model["rights_ref"], 512) {
+        yield false
+    }
+    when route["tokenizer_artifact_required"] {
+        when not _text_nonempty(model["tokenizer_id"], 128) or
+             not _digest_shape(model["tokenizer_sha256"]) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft prepare_inference_action(request, model) {
+    make validation := validate_request(request)
+    when validation[0] != "OK" { yield validation }
+    make route := validation[1]["route"]
+    when not model_binding_valid(model, route) {
+        yield ["MODEL_BINDING_REQUIRED", {
+            "provider_id": route["provider_id"],
+            "model_family": route["model_family"],
+            "model_artifact_required": true,
+            "tokenizer_artifact_required": route["tokenizer_artifact_required"],
+            "required_contract": "reaper.neural-contract.v1",
+            "message": "Bind a provenance-checked model artifact before dispatch."
+        }]
+    }
+    yield ["HOST_ACTION_REQUIRED", {
+        "schema": "dind.neural-host-action.v1",
+        "action": "neuro.infer",
+        "request_id": request["request_id"],
+        "task_id": request["task_id"],
+        "provider_id": route["provider_id"],
+        "model_id": model["model_id"],
+        "model_artifact_ref": model["artifact_ref"],
+        "model_sha256": model["artifact_sha256"],
+        "tokenizer_id": model["tokenizer_id"],
+        "tokenizer_sha256": model["tokenizer_sha256"],
+        "input_ref": request["payload_ref"],
+        "input_sha256": request["input_sha256"],
+        "input_modality": route["input_modality"],
+        "output_kind": route["output_kind"],
+        "privacy_mode": request["privacy_mode"],
+        "external_transfer": request["external_transfer"],
+        "batch_size": request["batch_size"],
+        "deadline_ms": request["deadline_ms"],
+        "memory_mib": request["memory_mib"],
+        "required_capabilities": route["required_capabilities"],
+        "requires_user_approval": true,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "result_contract": DIND_NEURAL_RESULT_SCHEMA,
+        "artifact_verification": "trusted_host_must_recheck_digest_and_license"
+    }]
+}
+
+
+# DAK native tensor operations are an ABI-backed host action, not a learned model.
+export craft prepare_tensor_action(request, operation, operand_refs, output_ref, output_shape) {
+    make validation := validate_request(request)
+    when validation[0] != "OK" { yield validation }
+    when validation[1]["provider_id"] != "dak.neuro.runtime.v1" {
+        yield ["ERR", "DIND-NN-0040", "Request is not routed to the DAK native tensor provider."]
+    }
+    when not contains([
+        "matmul_f32", "softmax_f32", "attention_f32",
+        "layer_norm_f32", "conv1d_valid_f32", "max_pool1d_f32"
+    ], operation) {
+        yield ["ERR", "DIND-NN-0041", "Unsupported DAK tensor operation."]
+    }
+    vary expected_operands := 1
+    when operation == "matmul_f32" or operation == "conv1d_valid_f32" {
+        change expected_operands := 2
+    }
+    when operation == "attention_f32" {
+        change expected_operands := 3
+    }
+    when kind(operand_refs) != "list" or size(operand_refs) != expected_operands {
+        yield ["ERR", "DIND-NN-0042", "Tensor input reference count does not match the native operation."]
+    }
+    each operand_ref in operand_refs {
+        when not _text_nonempty(operand_ref, 512) {
+            yield ["ERR", "DIND-NN-0043", "Tensor input reference is invalid."]
+        }
+    }
+    when not _text_nonempty(output_ref, 512) or
+         kind(output_shape) != "list" or size(output_shape) < 1 or size(output_shape) > 8 {
+        yield ["ERR", "DIND-NN-0044", "Tensor output reference or shape is invalid."]
+    }
+    vary output_elements := 1
+    each output_dimension in output_shape {
+        when kind(output_dimension) != "number" or output_dimension < 1 or output_dimension % 1 != 0 {
+            yield ["ERR", "DIND-NN-0045", "Tensor output dimensions must be positive integers."]
+        }
+        change output_elements := output_elements * output_dimension
+        when output_elements > 1048576 {
+            yield ["ERR", "DIND-NN-0046", "Tensor output exceeds the native element budget."]
+        }
+    }
+    yield ["HOST_ACTION_REQUIRED", {
+        "schema": "dind.neural-host-action.v1",
+        "action": "neuro.tensor_op",
+        "request_id": request["request_id"],
+        "task_id": request["task_id"],
+        "provider_id": "dak.neuro.runtime.v1",
+        "operation": operation,
+        "operand_refs": operand_refs,
+        "output_ref": output_ref,
+        "output_shape": output_shape,
+        "input_sha256": request["input_sha256"],
+        "deadline_ms": request["deadline_ms"],
+        "memory_mib": request["memory_mib"],
+        "required_capabilities": ["compute.tensor", "mem.region"],
+        "requires_user_approval": true,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "native_abi": "dak.neuro-runtime.v1",
+        "result_contract": "dind.neural-tensor-result.v1"
+    }]
+}
+
+export craft validate_tensor_result(expected, result) {
+    when result["schema"] != "dind.neural-tensor-result.v1" {
+        yield ["ERR", "DIND-NN-0050", "Tensor result schema is unsupported."]
+    }
+    when result["request_id"] != expected["request_id"] or
+         result["operation"] != expected["operation"] or
+         result["input_sha256"] != expected["input_sha256"] or
+         result["output_ref"] != expected["output_ref"] {
+        yield ["ERR", "DIND-NN-0051", "Tensor result identity does not match the submitted operation."]
+    }
+    when not _digest_shape(result["output_sha256"]) {
+        yield ["ERR", "DIND-NN-0052", "Tensor result output digest is missing or malformed."]
+    }
+    when result["status"] != "complete" and result["status"] != "failed" {
+        yield ["ERR", "DIND-NN-0053", "Tensor result status must be complete or failed."]
+    }
+    when kind(result["evidence_refs"]) != "list" or
+         (result["status"] == "complete" and size(result["evidence_refs"]) == 0) {
+        yield ["ERR", "DIND-NN-0054", "A completed tensor operation requires execution evidence."]
+    }
+    yield ["OK", {
+        "request_id": result["request_id"],
+        "operation": result["operation"],
+        "status": result["status"],
+        "evidence_count": size(result["evidence_refs"])
+    }]
+}
+
+export craft validate_neural_result(expected, result) {
+    when result["schema"] != DIND_NEURAL_RESULT_SCHEMA {
+        yield ["ERR", "DIND-NN-0020", "Neural result schema is unsupported."]
+    }
+    when result["request_id"] != expected["request_id"] or
+         result["input_sha256"] != expected["input_sha256"] {
+        yield ["ERR", "DIND-NN-0021", "Result request identity or input digest does not match."]
+    }
+    when result["model_id"] != expected["model_id"] or
+         result["model_sha256"] != expected["model_sha256"] {
+        yield ["ERR", "DIND-NN-0022", "Result model identity or artifact digest does not match."]
+    }
+    when result["status"] != "complete" and result["status"] != "failed" {
+        yield ["ERR", "DIND-NN-0023", "Result status must be complete or failed."]
+    }
+    when kind(result["uncertainty"]) != "number" or
+         result["uncertainty"] < 0 or result["uncertainty"] > 1 {
+        yield ["ERR", "DIND-NN-0024", "Uncertainty must be a finite value in 0..1."]
+    }
+    when kind(result["output_refs"]) != "list" or kind(result["evidence_refs"]) != "list" {
+        yield ["ERR", "DIND-NN-0025", "Output and evidence references must be lists."]
+    }
+    when result["status"] == "complete" and size(result["output_refs"]) == 0 {
+        yield ["ERR", "DIND-NN-0026", "A completed result must include an output reference."]
+    }
+    when not contains(["passed", "review_required", "blocked"], result["safety_state"]) {
+        yield ["ERR", "DIND-NN-0027", "Unknown neural safety state."]
+    }
+    yield ["OK", {
+        "request_id": result["request_id"],
+        "model_id": result["model_id"],
+        "status": result["status"],
+        "uncertainty": result["uncertainty"],
+        "evidence_count": size(result["evidence_refs"]),
+        "output_count": size(result["output_refs"]),
+        "human_review_required": result["safety_state"] != "passed"
+    }]
+}
+
+export craft prepare_training_action(model, dataset, policy, approval) {
+    when not _text_nonempty(model["model_id"], 128) or
+         model["lifecycle"] != "bound" or
+         not _digest_shape(model["artifact_sha256"]) {
+        yield ["ERR", "DIND-NN-0030", "Training requires a bound base model with verified artifact identity."]
+    }
+    when policy["learning_mode"] != "offline" or policy["allow_external_transfer"] != false {
+        yield ["ERR", "DIND-NN-0031", "DIND training integration permits offline learning only."]
+    }
+    when not _text_nonempty(dataset["dataset_id"], 128) or
+         not _digest_shape(dataset["dataset_sha256"]) or
+         not _digest_shape(dataset["train_split_sha256"]) or
+         not _digest_shape(dataset["validation_split_sha256"]) or
+         not _digest_shape(dataset["test_split_sha256"]) {
+        yield ["ERR", "DIND-NN-0032", "Dataset and all three split digests are required."]
+    }
+    when dataset["train_split_sha256"] == dataset["validation_split_sha256"] or
+         dataset["train_split_sha256"] == dataset["test_split_sha256"] or
+         dataset["validation_split_sha256"] == dataset["test_split_sha256"] {
+        yield ["ERR", "DIND-NN-0033", "Train, validation and held-out test splits must be distinct."]
+    }
+    when not _text_nonempty(dataset["provenance_ref"], 512) or
+         not _text_nonempty(dataset["rights_ref"], 512) or
+         not _text_nonempty(dataset["consent_ref"], 512) {
+        yield ["ERR", "DIND-NN-0034", "Dataset provenance, rights and consent evidence are required."]
+    }
+    when kind(approval["operator_approved"]) != "boolean" or
+         not approval["operator_approved"] or
+         not _text_nonempty(approval["approval_ref"], 512) {
+        yield ["ERR", "DIND-NN-0035", "Training requires explicit operator approval evidence."]
+    }
+    when kind(policy["max_epochs"]) != "number" or policy["max_epochs"] < 1 or
+         policy["max_epochs"] > 1000 or kind(policy["batch_size"]) != "number" or
+         policy["batch_size"] < 1 or policy["batch_size"] > 512 {
+        yield ["ERR", "DIND-NN-0036", "Training epochs or batch size exceed the governance budget."]
+    }
+    yield ["HOST_ACTION_REQUIRED", {
+        "schema": "dind.neural-training-action.v1",
+        "action": "neuro.train",
+        "provider_id": model["provider_id"],
+        "model_id": model["model_id"],
+        "model_sha256": model["artifact_sha256"],
+        "dataset_id": dataset["dataset_id"],
+        "dataset_sha256": dataset["dataset_sha256"],
+        "train_split_sha256": dataset["train_split_sha256"],
+        "validation_split_sha256": dataset["validation_split_sha256"],
+        "test_split_sha256": dataset["test_split_sha256"],
+        "consent_ref": dataset["consent_ref"],
+        "rights_ref": dataset["rights_ref"],
+        "provenance_ref": dataset["provenance_ref"],
+        "approval_ref": approval["approval_ref"],
+        "max_epochs": policy["max_epochs"],
+        "batch_size": policy["batch_size"],
+        "synthetic_data": "disabled_unless_separately_declared_and_reviewed",
+        "external_transfer": false,
+        "requires_user_approval": true,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "promotion": "candidate_only_after_validation_test_and_safety_gates"
+    }]
+}

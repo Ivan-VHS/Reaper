@@ -1,0 +1,31 @@
+import "projects/potreby/policy/combat_policy.rpr" as combat
+
+make ivan_light := [4, 2, 11, 60, 17, 10, 3, 10, 8]
+make mora_special := [12, 4, 27, 160, 30, 18, 7, 10, 20]
+make input_one := ["potreby.combat-input.v1", 81, 1, 20, "ivan", 4]
+make input_two := ["potreby.combat-input.v1", 81, 2, 21, "ivan", 0]
+
+assert(combat["potreby_fighter_id_valid"]("ivan"), "Ivan is in the Potreby roster")
+assert(combat["potreby_fighter_id_valid"]("mora"), "Mora is in the Potreby roster")
+assert(not combat["potreby_fighter_id_valid"]("unknown"), "unknown fighter is rejected")
+assert(combat["potreby_input_valid"](input_one, 81, "ivan"), "valid input command is accepted")
+assert(combat["potreby_input_stream_valid"]([input_one, input_two], 81, "ivan", 0, 0), "ordered input stream is accepted")
+assert(not combat["potreby_input_valid"](input_one, 82, "ivan"), "cross-world input is rejected")
+assert(not combat["potreby_input_valid"](["potreby.combat-input.v1", 81, 0, 20, "ivan", 4], 81, "ivan"), "zero sequence is rejected")
+assert(not combat["potreby_input_valid"](["potreby.combat-input.v1", 81, 2, 20, "ivan", 64], 81, "ivan"), "unknown button bits are rejected")
+assert(not combat["potreby_input_stream_valid"]([input_two, input_one], 81, "ivan", 0, 0), "decreasing sequence is rejected")
+assert(not combat["potreby_input_stream_valid"]([input_one, ["potreby.combat-input.v1", 81, 2, 19, "ivan", 0]], 81, "ivan", 0, 0), "frame regression is rejected")
+assert(combat["potreby_move_definition_valid"](ivan_light), "Ivan light frame data is valid")
+assert(combat["potreby_move_definition_valid"](mora_special), "Mora special frame data is valid")
+assert(not combat["potreby_move_definition_valid"]([0, 2, 11, 60, 17, 10, 3, 10, 8]), "zero startup is rejected")
+assert(not combat["potreby_move_definition_valid"]([4, 2, 11, 60, 601, 10, 3, 10, 8]), "unbounded hitstun is rejected")
+assert(combat["potreby_match_profile_valid"](60, 16, 12, 2, 99), "canonical match profile is valid")
+assert(not combat["potreby_match_profile_valid"](59, 16, 12, 2, 99), "non-60Hz simulation is rejected")
+assert(not combat["potreby_match_profile_valid"](60, 32, 12, 2, 99), "oversized input buffer is rejected")
+assert(combat["potreby_replay_event_valid"]([1, 0, 4, 100]), "valid replay input is accepted")
+assert(combat["potreby_replay_event_valid"]([2, 2, 0, 1]), "valid replay step is accepted")
+assert(combat["potreby_replay_event_valid"]([3, 2, 0, 2]), "valid replay round transition is accepted")
+assert(not combat["potreby_replay_event_valid"]([1, 2, 4, 100]), "invalid replay player is rejected")
+assert(not combat["potreby_replay_event_valid"]([3, 1, 4, 2]), "round transition cannot carry input")
+
+emit "POTREBY_COMBAT_POLICY_V1:PASS"

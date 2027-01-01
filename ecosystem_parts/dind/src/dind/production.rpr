@@ -1,0 +1,124 @@
+# DIND shot/task/revision/review workflow contracts v1.
+# These are deterministic workflow rules. No notifications or persistent writes occur here.
+
+import "project.rpr" as dind_project
+
+craft dind_integer_between(value, minimum, maximum) {
+    yield dind_project["dind_integer_between"](value, minimum, maximum)
+}
+
+craft dind_text_valid(value) {
+    yield dind_project["dind_text_valid"](value)
+}
+
+export make DIND_TASK_SCHEMA := "dind.production-task.v1"
+export make DIND_APPROVAL_SCHEMA := "dind.production-approval.v1"
+
+export craft dind_department_valid(value) {
+    yield contains([
+        "storyboard", "layout", "key-animation", "in-between", "cleanup",
+        "backgrounds", "ink-paint", "rigging", "3d", "lighting",
+        "compositing", "vfx", "color-di", "editing", "dialogue",
+        "foley", "sound-mix", "mastering", "delivery"
+    ], value)
+}
+
+export craft dind_task_status_valid(value) {
+    yield contains(["queued", "ready", "in_progress", "review", "approved", "blocked"], value)
+}
+
+# [schema, task_id, project_id, shot_id, department, assignee, state, revision]
+export craft dind_task_valid(task) {
+    when kind(task) != "list" or size(task) != 8 { yield false }
+    when task[0] != DIND_TASK_SCHEMA { yield false }
+    when not dind_text_valid(task[1]) or not dind_text_valid(task[2]) or not dind_text_valid(task[3]) { yield false }
+    when not dind_department_valid(task[4]) { yield false }
+    when not dind_text_valid(task[5]) { yield false }
+    when not dind_task_status_valid(task[6]) { yield false }
+    when not dind_integer_between(task[7], 1, 2147483647) { yield false }
+    yield true
+}
+
+export craft dind_task_queue_valid(tasks) {
+    when kind(tasks) != "list" or size(tasks) > 100000 { yield false }
+    vary task_ids := []
+    each task in tasks {
+        when not dind_task_valid(task) or contains(task_ids, task[1]) { yield false }
+        change task_ids := push(task_ids, task[1])
+    }
+    yield true
+}
+
+export craft dind_task_transition_allowed(current_state, next_state) {
+    when current_state == "queued" {
+        yield next_state == "ready" or next_state == "blocked"
+    }
+    when current_state == "ready" {
+        yield next_state == "in_progress" or next_state == "blocked"
+    }
+    when current_state == "in_progress" {
+        yield next_state == "review" or next_state == "blocked"
+    }
+    when current_state == "review" {
+        yield next_state == "approved" or next_state == "in_progress" or next_state == "blocked"
+    }
+    when current_state == "blocked" {
+        yield next_state == "ready"
+    }
+    yield false
+}
+
+# Approval is a decision record for one exact task revision.
+# [schema, task_id, revision, reviewer, decision, notes]
+export craft dind_approval_valid(approval) {
+    when kind(approval) != "list" or size(approval) != 6 { yield false }
+    when approval[0] != DIND_APPROVAL_SCHEMA { yield false }
+    when not dind_text_valid(approval[1]) { yield false }
+    when not dind_integer_between(approval[2], 1, 2147483647) { yield false }
+    when not dind_text_valid(approval[3]) { yield false }
+    when not contains(["approved", "changes_requested", "rejected"], approval[4]) { yield false }
+    when kind(approval[5]) != "text" { yield false }
+    when approval[4] != "approved" and size(trim(approval[5])) == 0 { yield false }
+    yield true
+}
+
+export craft dind_approval_matches_task(approval, task) {
+    when not dind_approval_valid(approval) or not dind_task_valid(task) { yield false }
+    when approval[1] != task[1] or approval[2] != task[7] { yield false }
+    when task[6] != "review" { yield false }
+    yield true
+}
+
+# Returns a decision only; the caller must persist an admitted state change through a host adapter.
+export craft dind_task_transition_decision(task, next_state, actor, confirmed) {
+    when not dind_task_valid(task) { yield "deny-invalid-task" }
+    when not dind_task_status_valid(next_state) or not dind_text_valid(actor) { yield "deny-invalid-transition-input" }
+    when kind(confirmed) != "boolean" or confirmed != true { yield "deny-confirmation-required" }
+    when not dind_task_transition_allowed(task[6], next_state) { yield "deny-invalid-state-transition" }
+    when next_state == "approved" and actor == task[5] { yield "deny-self-approval" }
+    when next_state == "approved" { yield "host-review-approval-required" }
+    yield "host-persistence-adapter-required"
+}
+
+export craft dind_task_queue_summary(tasks) {
+    when not dind_task_queue_valid(tasks) { yield ["ERR", "invalid-task-queue"] }
+    vary queued_count := 0
+    vary ready_count := 0
+    vary active_count := 0
+    vary review_count := 0
+    vary approved_count := 0
+    vary blocked_count := 0
+    each task in tasks {
+        when task[6] == "queued" { change queued_count := queued_count + 1 }
+        when task[6] == "ready" { change ready_count := ready_count + 1 }
+        when task[6] == "in_progress" { change active_count := active_count + 1 }
+        when task[6] == "review" { change review_count := review_count + 1 }
+        when task[6] == "approved" { change approved_count := approved_count + 1 }
+        when task[6] == "blocked" { change blocked_count := blocked_count + 1 }
+    }
+    yield ["OK", queued_count, ready_count, active_count, review_count, approved_count, blocked_count]
+}
+
+export craft dind_production_contract() {
+    yield [DIND_TASK_SCHEMA, DIND_APPROVAL_SCHEMA, "revision-bound-approval", "explicit-confirmation", "host-persistence-required"]
+}

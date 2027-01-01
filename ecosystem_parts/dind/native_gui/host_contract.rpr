@@ -1,0 +1,78 @@
+# Native host protocol v1 for the DIND Reaper FFI adapter.
+# The platform adapter consumes JSON arrays, not executable source or native pointers.
+# Request: [schema, request_id, operation, window_spec, theme, scene_contract, nodes].
+# Open acknowledgement: {"schema":"dind.native-ui.result.v1","request_id":"...",
+# "status":"opened","surface_id":"...","host_abi":1}
+# Close acknowledgement uses status=closed and the same surface_id/request_id.
+export craft host_protocol() {
+    yield [
+        "dind.native-ui.host.v1",
+        1,
+        "dind_host_submit_json",
+        "dind_host_poll_json",
+        ["surface.open", "surface.close", "surface.present", "surface.event.poll"],
+        ["display", "input", "accessibility"],
+        "fail-closed"
+    ]
+}
+
+export craft required_rgui_callbacks() {
+    yield ["create_surface", "destroy_surface", "begin_frame", "draw_component", "present", "poll_event", "dispatch_action"]
+}
+
+export craft native_backend_dependencies() {
+    yield [
+        ["reaper.gui_builder.native", "RGUI_NATIVE_HOST_ABI_V1", 1],
+        ["dind_host_submit_json", "UTF-8 C string request/response", 1],
+        ["dind_host_poll_json", "plan id / event status", 1],
+        ["desktop.window.create", "display capability", 1],
+        ["desktop.input.read", "input capability", 1]
+    ]
+}
+
+export craft host_request_valid(request) {
+    when kind(request) != "list" or size(request) != 7 { yield false }
+    when request[0] != "dind.native-ui.request.v1" { yield false }
+    when kind(request[1]) != "text" or size(trim(request[1])) == 0 { yield false }
+    when request[2] != "surface.open" and request[2] != "surface.close" and request[2] != "surface.present" and request[2] != "surface.event.poll" { yield false }
+    when kind(request[3]) != "list" or kind(request[4]) != "list" or kind(request[5]) != "list" or kind(request[6]) != "list" { yield false }
+    yield true
+}
+
+export craft host_open_reply_record(reply, request_id) {
+    when kind(reply) != "text" or size(trim(reply)) == 0 or kind(request_id) != "text" { yield [] }
+    make parsed := json_decode(reply)
+    when kind(parsed) != "map" { yield [] }
+    when get(parsed, "schema", "") != "dind.native-ui.result.v1" { yield [] }
+    when get(parsed, "request_id", "") != request_id { yield [] }
+    when get(parsed, "status", "") != "opened" { yield [] }
+    when get(parsed, "host_abi", 0) != 1 { yield [] }
+    when kind(get(parsed, "surface_id", "")) != "text" or size(get(parsed, "surface_id", "")) == 0 { yield [] }
+    yield parsed
+}
+
+export craft host_open_reply_valid(reply, request_id) {
+    yield kind(host_open_reply_record(reply, request_id)) == "map"
+}
+
+export craft host_open_surface_id(reply, request_id) {
+    make record := host_open_reply_record(reply, request_id)
+    when kind(record) != "map" { yield "" }
+    yield get(record, "surface_id", "")
+}
+
+export craft host_close_reply_valid(reply, request_id, surface_id) {
+    when kind(reply) != "text" or size(trim(reply)) == 0 { yield false }
+    make parsed := json_decode(reply)
+    when kind(parsed) != "map" { yield false }
+    yield get(parsed, "schema", "") == "dind.native-ui.result.v1" and get(parsed, "request_id", "") == request_id and get(parsed, "status", "") == "closed" and get(parsed, "surface_id", "") == surface_id and get(parsed, "host_abi", 0) == 1
+}
+
+export craft host_required_capabilities() {
+    yield ["display", "input", "accessibility"]
+}
+
+export craft native_host_is_ready(host_profile) {
+    when kind(host_profile) != "list" or size(host_profile) != 7 { yield false }
+    yield host_profile[0] == "dind.native-ui.host.v1" and host_profile[1] == 1 and host_profile[6] == "ready"
+}

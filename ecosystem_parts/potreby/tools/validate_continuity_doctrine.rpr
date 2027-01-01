@@ -1,0 +1,149 @@
+# Converted from Python: tools/validate_continuity_doctrine.py
+# Target language: Reaper (.rpr)
+
+# Validate the repository's Continuity Evidence Ledger (structural checks only).
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_LEDGER := ((ROOT / "docs") / "CONTINUITY_EVIDENCE_LEDGER_V1.json")
+make VALID_STATUSES := ["implemented", "partial", "planned", "blocked"]
+craft _safe_path(root, raw, label, errors) {
+    if ((not isinstance(raw, str)) or (not raw["strip"]())) {
+        make _ := errors["append"](text(label) ++ ": expected a non-empty repository-relative path")
+        yield nothing
+    }
+    make path := PurePosixPath(raw)
+    if (path["is_absolute"]() or (".." in path["parts"])) {
+        make _ := errors["append"](text(label) ++ ": path must stay inside the repository: " ++ text(raw))
+        yield nothing
+    }
+    make candidate := (root / Path())["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](root["resolve"]())
+    # py-except ValueError
+    make _ := errors["append"](text(label) ++ ": path escapes repository: " ++ text(raw))
+    yield nothing
+    yield candidate
+}
+
+craft validate_ledger(data, root, expected_repository) {
+    make errors := []
+    if (not isinstance(data, dict)) {
+        yield ["ledger root must be a JSON object"]
+    }
+    if (data["get"]("schema_version") != 1) {
+        make _ := errors["append"]("schema_version must equal 1")
+    }
+    make repository := data["get"]("repository")
+    if ((not isinstance(repository, str)) or (repository["count"]("/") != 1)) {
+        make _ := errors["append"]("repository must use owner/name form")
+    } else {
+        if (expected_repository and (repository != expected_repository)) {
+            make _ := errors["append"]("repository mismatch: ledger says " ++ text(repository) ++ ", expected " ++ text(expected_repository))
+        }
+    }
+    make doctrine_path := _safe_path(root, data["get"]("doctrine_path"), "doctrine_path", errors)
+    if ((doctrine_path != nothing) and (not doctrine_path["is_file"]())) {
+        make _ := errors["append"]("doctrine file is missing: " ++ text(data["get"]("doctrine_path")))
+    }
+    make interpretation := data["get"]("interpretation")
+    if ((not isinstance(interpretation, str)) or (not interpretation["strip"]())) {
+        make _ := errors["append"]("interpretation must explain the evidence boundary")
+    }
+    make controls := data["get"]("controls")
+    if (not isinstance(controls, list)) {
+        make _ := errors["append"]("controls must be an array")
+        yield errors
+    }
+    make expected_ids := "[f'C{number:03d}' for number in range(1, 101)]"
+    make ids := "[item.get('id') if isinstance(item, dict) else None for item in controls]"
+    if (ids != expected_ids) {
+        make _ := errors["append"]("controls must contain C001-C100 exactly once and in order")
+    }
+    each _item in enumerate(controls, 1) {
+        make label := "controls[" ++ text(index) ++ "]"
+        if (not isinstance(control, dict)) {
+            make _ := errors["append"](text(label) ++ ": expected an object")
+            continue
+        }
+        each field in ["id", "area", "requirement", "owner", "verification_command", "next_step"] {
+            make value := control["get"](field)
+            if ((not isinstance(value, str)) or (not value["strip"]())) {
+                make _ := errors["append"](text(label) ++ "." ++ text(field) ++ ": expected a non-empty string")
+            }
+        }
+        make status := control["get"]("status")
+        if ((not isinstance(status, str)) or (not (status in VALID_STATUSES))) {
+            make _ := errors["append"](text(label) ++ ".status: unsupported status " ++ text(status))
+        }
+        make command := control["get"]("verification_command")
+        vary evidence := control["get"]("candidate_evidence")
+        if (not isinstance(evidence, list)) {
+            make _ := errors["append"](text(label) ++ ".candidate_evidence: expected an array")
+            change evidence := []
+        }
+        each _item in enumerate(evidence, 1) {
+            make evidence_label := text(label) ++ ".candidate_evidence[" ++ text(evidence_index) ++ "]"
+            if (not isinstance(item, dict)) {
+                make _ := errors["append"](text(evidence_label) ++ ": expected an object")
+                continue
+            }
+            make candidate := _safe_path(root, item["get"]("path"), evidence_label, errors)
+            if ((candidate != nothing) and (not candidate["exists"]())) {
+                make _ := errors["append"](text(evidence_label) ++ ": candidate path does not exist")
+            }
+            make meaning := item["get"]("meaning")
+            if ((not isinstance(meaning, str)) or (not meaning["strip"]())) {
+                make _ := errors["append"](text(evidence_label) ++ ".meaning: expected a non-empty explanation")
+            }
+        }
+        if (isinstance(status, str) and (status in ["partial", "implemented"])) {
+            if ((not isinstance(command, str)) or ("UNASSIGNED" in command["upper"]())) {
+                make _ := errors["append"](text(label) ++ ": promoted status requires an assigned verification command")
+            }
+            if (not evidence) {
+                make _ := errors["append"](text(label) ++ ": promoted status requires reviewed evidence references")
+            }
+        }
+    }
+    yield errors
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--ledger", Path, DEFAULT_LEDGER)
+    make _ := parser["add_argument"]("--repository", os["environ"]["get"]("GITHUB_REPOSITORY"))
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := json["loads"](args["ledger"]["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "continuity-ledger: FAIL — " ++ text(exc)
+    yield 1
+    vary expected := args["repository"]
+    if ((expected == nothing) and isinstance(data, dict)) {
+        change expected := data["get"]("repository")
+    }
+    make errors := validate_ledger(data, args["ledger"]["resolve"]()["parents"][1], expected)
+    if errors {
+        each error in errors {
+            emit "::error::" ++ text(error)
+        }
+        emit "continuity-ledger: FAIL — " ++ text(len(errors)) ++ " structural error(s)"
+        yield 1
+    }
+    make counts := Counter("(item['status'] for item in data['controls'])")
+    make summary := ", "["join"]("(f'{status}={counts.get(status, 0)}' for status in sorted(VALID_STATUSES))")
+    emit text(data["repository"]) ++ ": ledger structure OK — 100 controls; " ++ text(summary) ++ "."
+    emit "Scope: schema, safe paths and evidence references only; no product-readiness claim."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,27 @@
+# DIND Reaper to native host dispatch.
+# Uses the explicitly enabled bridge already present in DIND; no FFI is opened automatically.
+
+import "../dind_host_ffi.rpr" as host
+import "studio.rpr" as studio
+
+export craft dind_engine_host_manifest() {
+    yield ["dind.reaper.host-manifest.v1", studio.dind_engine_version(), studio.dind_capability_report(), studio.dind_host_requirements()]
+}
+
+export craft dind_submit_render_job(bridge, serialized_job_manifest) {
+    when kind(serialized_job_manifest) != "text" or size(serialized_job_manifest) == 0 {
+        yield ["ERR", "DIND-HOST-001", "render job must be supplied as a non-empty serialized JSON manifest"]
+    }
+    yield host.submit_serialized_manifest(bridge, serialized_job_manifest)
+}
+
+export craft dind_poll_render_job(bridge, plan_id) {
+    when kind(plan_id) != "text" or size(plan_id) == 0 {
+        yield ["ERR", "DIND-HOST-002", "render plan identifier must be non-empty text"]
+    }
+    yield host.poll_plan(bridge, plan_id)
+}
+
+export craft dind_close_render_bridge(bridge) {
+    yield host.close_host_bridge(bridge)
+}

@@ -1,0 +1,97 @@
+# Converted from Python: tools/validate_duck_platform.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's platform-layer inventory without implying hardware support.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := (((ROOT / "platform") / "duck") / "platform_manifest.v1.json")
+make ALLOWED_MATURITY := ["implemented", "partial", "specified", "not_started"]
+make REQUIRED_LAYER_FIELDS := ["id", "label", "primary_language", "additional_languages", "maturity", "source_paths", "implemented", "not_claimed", "acceptance_gate"]
+craft validate_manifest(root) {
+    make manifest_path := (((root / "platform") / "duck") / "platform_manifest.v1.json")
+    # py-try
+    make payload := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield ["cannot load manifest: " ++ text(exc)]
+    make errors := []
+    if (payload["get"]("schema_version") != 1) {
+        make _ := errors["append"]("schema_version must equal 1")
+    }
+    if (payload["get"]("product") != "Duck") {
+        make _ := errors["append"]("product identity must be Duck")
+    }
+    if (payload["get"]("support_guarantee") != false) {
+        make _ := errors["append"]("support_guarantee must remain false until hardware is qualified")
+    }
+    make allowed := set(payload["get"]("maturity_values", []))
+    if (allowed != ALLOWED_MATURITY) {
+        make _ := errors["append"]("maturity_values must match the canonical maturity vocabulary")
+    }
+    make layers := payload["get"]("layers")
+    if ((not isinstance(layers, list)) or (not layers)) {
+        yield (errors + ["layers must be a non-empty array"])
+    }
+    make seen := set()
+    each _item in enumerate(layers) {
+        if (not isinstance(layer, dict)) {
+            make _ := errors["append"]("layers[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make missing := (REQUIRED_LAYER_FIELDS - set(layer))
+        if missing {
+            make _ := errors["append"]("layers[" ++ text(index) ++ "] missing fields: " ++ text(", "["join"](sorted(missing))))
+            continue
+        }
+        make layer_id := layer["id"]
+        if ((not isinstance(layer_id, str)) or (not layer_id)) {
+            make _ := errors["append"]("layers[" ++ text(index) ++ "].id must be a non-empty string")
+            continue
+        }
+        if (layer_id in seen) {
+            make _ := errors["append"]("duplicate layer id: " ++ text(layer_id))
+        }
+        make _ := seen["add"](layer_id)
+        if (not (layer["maturity"] in allowed)) {
+            make _ := errors["append"](text(layer_id) ++ ": invalid maturity " ++ text(layer["maturity"]))
+        }
+        if ((not isinstance(layer["source_paths"], list)) or (not layer["source_paths"])) {
+            make _ := errors["append"](text(layer_id) ++ ": source_paths must be a non-empty array")
+        } else {
+            each relative in layer["source_paths"] {
+                if ((not isinstance(relative, str)) or (not (root / relative)["exists"]())) {
+                    make _ := errors["append"](text(layer_id) ++ ": source path does not exist: " ++ text(relative))
+                }
+            }
+        }
+        each field in ["implemented", "not_claimed", "acceptance_gate"] {
+            if ((not isinstance(layer[field], str)) or (not layer[field]["strip"]())) {
+                make _ := errors["append"](text(layer_id) ++ ": " ++ text(field) ++ " must be a non-empty explanation")
+            }
+        }
+    }
+    if (len(seen) != len(layers)) {
+        make _ := errors["append"]("one or more layer records do not have a unique id")
+    }
+    yield errors
+}
+
+craft main() {
+    make errors := validate_manifest()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make payload := json["loads"](MANIFEST["read_text"]("utf-8"))
+    emit "Duck platform manifest: ok (" ++ text(len(payload["layers"])) ++ " layers)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,46 @@
+# Converted from Python: integrated/DAK/tests/test_beelzebub_panel.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.desktop.beelzebub_panel import build_scan_options
+# class BeelzebubPanelConfigTests(unittest.TestCase)
+craft BeelzebubPanelConfigTests__test_signed_feed_requires_all_three_files(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_scan_options("feed.json")
+}
+
+craft BeelzebubPanelConfigTests__test_yara_requires_binary_and_rules_together(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_scan_options("/usr/bin/yara-x")
+}
+
+craft BeelzebubPanelConfigTests__test_default_configuration_is_explicit(self) {
+    make result := build_scan_options()
+    make _ := self["assertEqual"](result["clam_port"], 3310)
+    make _ := self["assertIsNone"](result["hashdb"])
+    make _ := self["assertIsNone"](result["signature"])
+    make _ := self["assertIsNone"](result["public_key"])
+    make _ := self["assertIsNone"](result["yara_bin"])
+    make _ := self["assertIsNone"](result["yara_rules"])
+}
+
+craft BeelzebubPanelConfigTests__test_complete_configuration_is_converted_to_paths(self) {
+    make result := build_scan_options("feed.json", "feed.sig", "feed.pub", "3311", "/usr/bin/yara-x", "rules.yar")
+    make _ := self["assertEqual"](result["hashdb"], Path("feed.json"))
+    make _ := self["assertEqual"](result["signature"], Path("feed.sig"))
+    make _ := self["assertEqual"](result["public_key"], Path("feed.pub"))
+    make _ := self["assertEqual"](result["clam_port"], 3311)
+    make _ := self["assertEqual"](result["yara_bin"], Path("/usr/bin/yara-x"))
+    make _ := self["assertEqual"](result["yara_rules"], Path("rules.yar"))
+}
+
+craft BeelzebubPanelConfigTests__test_invalid_clam_port_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_scan_options("65536")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

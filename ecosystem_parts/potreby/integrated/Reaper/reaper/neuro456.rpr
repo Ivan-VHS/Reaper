@@ -1,0 +1,466 @@
+# Converted from Python: integrated/Reaper/reaper/neuro456.py
+# Target language: Reaper (.rpr)
+
+# Reaper 456 NeuroFabric: deterministic orchestration for Reaper neurofunctions.
+#
+# 456 is an orchestration protocol, not a claim that this module performs neural
+# network inference. It registers Reaper functions as bounded event handlers and
+# runs them through an explicit dependency/effect contract.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import heapq
+# py-import: import json
+# py-import: import re
+# py-import: import threading
+# py-import: from collections import deque
+# py-import: from collections.abc import Callable, Mapping
+# py-import: from typing import Any
+# py-import: from .errors import ExecutionLimitError, ReaperRuntimeError
+# py-import: from .lexer import Token
+# class Neuro456Error(ReaperRuntimeError)
+# A NeuroFabric registration, contract, or execution error.
+# class Neuro456
+# Per-interpreter registry and deterministic execution fabric.
+#
+#     The default capability set is intentionally local and low-risk. A trusted
+#     embedding host may provide a replacement capability allow-list at construction;
+#     Reaper source code cannot grant itself capabilities.
+#
+make PROTOCOL := "reaper.456.neurofabric.v1"
+make BRAND := "REAPER 456 // NEUROFABRIC"
+make PHASES := ["observe", "normalize", "plan", "commit"]
+make ROLES := ["classify", "recall", "select", "compose", "verify"]
+make GUARANTEES := ["deterministic_order", "explicit_effects", "bounded_execution", "transactional_state_patch", "trace_journal", "fail_closed_dependencies"]
+make DEFAULT_CAPABILITIES := frozenset(["pure", "state.read", "state.write"])
+make _ID := re["compile"]("^n456\\.[a-z][a-z0-9_.-]{0,94}$")
+make _EVENT := re["compile"]("^(?:\\*|[a-z][a-z0-9_.-]{0,126})$")
+make _EFFECT := re["compile"]("^[a-z][a-z0-9_.-]{0,63}$")
+make _TYPE_NAMES := ["any", "text", "integer", "number", "boolean", "map", "list"]
+craft Neuro456____init__(self, interpreter) {
+    each _item in [["max_functions", max_functions, 1], ["max_handlers_per_dispatch", max_handlers_per_dispatch, 1], ["max_payload_bytes", max_payload_bytes, 256], ["journal_size", journal_size, 1]] {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < minimum)) {
+            # py-stmt: raise ValueError(f'{name} must be an integer >= {minimum}')
+        }
+    }
+    # py-assign: self.interpreter = interpreter
+    vary _tmp_assign := interpreter
+    # py-assign: self.capabilities = self._normalize_capabilities(self.DEFAULT_CAPABILITIES if capabilities is None else capabilities)
+    change _tmp_assign := self["_normalize_capabilities"](pick((capabilities == nothing), self["DEFAULT_CAPABILITIES"], capabilities))
+    # py-assign: self.max_functions = max_functions
+    change _tmp_assign := max_functions
+    # py-assign: self.max_handlers_per_dispatch = max_handlers_per_dispatch
+    change _tmp_assign := max_handlers_per_dispatch
+    # py-assign: self.max_payload_bytes = max_payload_bytes
+    change _tmp_assign := max_payload_bytes
+    # py-ann: self._registry: dict[str, dict[str, Any]] = {}
+    # py-ann: self._state: dict[str, Any] = {}
+    # py-ann: self._journal: deque[dict[str, Any]] = deque(maxlen=journal_size)
+    # py-assign: self._next_run_id = 1
+    change _tmp_assign := 1
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._dispatching = False
+    change _tmp_assign := false
+}
+
+# @staticmethod
+craft Neuro456___normalize_capabilities(values) {
+    if (not isinstance(values, [set, frozenset, list, tuple])) {
+        # py-stmt: raise ValueError('capabilities must be a set or list of text labels')
+    }
+    make normalized := set()
+    each value in values {
+        if ((not isinstance(value, str)) or (not Neuro456["_EFFECT"]["fullmatch"](value))) {
+            # py-stmt: raise ValueError('capability labels must be lowercase identifiers')
+        }
+        make _ := normalized["add"](value)
+    }
+    yield frozenset(normalized)
+}
+
+craft Neuro456___json_copy(self, value, label) {
+    # py-try
+    make rendered := json["dumps"](value, false, true, [",", ":"], false)
+    make encoded := rendered["encode"]("utf-8")
+    if (len(encoded) > self["max_payload_bytes"]) {
+        # py-stmt: raise Neuro456Error(f'{label} exceeds the 456 payload limit ({self.max_payload_bytes} bytes)')
+    }
+    yield json["loads"](rendered)
+    # py-except Neuro456Error
+    # py-stmt: raise
+    # py-except (TypeError, ValueError, RecursionError, UnicodeError)
+    # py-stmt: raise Neuro456Error(f'{label} must be finite JSON-compatible data: {error}') from error
+}
+
+# @staticmethod
+craft Neuro456___text(value, label, maximum) {
+    if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > maximum)) {
+        # py-stmt: raise Neuro456Error(f'{label} must be non-empty text (max {maximum} characters)')
+    }
+    yield value
+}
+
+# @staticmethod
+craft Neuro456___integer(value, label, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((minimum <= value) and (value <= maximum)))) {
+        # py-stmt: raise Neuro456Error(f'{label} must be a whole number in [{minimum}, {maximum}]')
+    }
+    yield value
+}
+
+craft Neuro456___validate_callback(self, callback) {
+    make parameters := getattr(callback, "parameters", nothing)
+    if (parameters != nothing) {
+        if (len(parameters) != 1) {
+            # py-stmt: raise Neuro456Error('a 456 handler must declare exactly one context parameter')
+        }
+        yield nothing
+    }
+    make minimum := getattr(callback, "minimum", nothing)
+    make maximum := getattr(callback, "maximum", nothing)
+    if (minimum != nothing) {
+        if ((minimum > 1) or ((maximum != nothing) and (maximum < 1))) {
+            # py-stmt: raise Neuro456Error('a 456 builtin handler must accept exactly one context argument')
+        }
+        yield nothing
+    }
+    if (not callable(callback)) {
+        # py-stmt: raise Neuro456Error('handler must be a Reaper craft function or host callback')
+    }
+}
+
+craft Neuro456___normalize_schema(self, schema) {
+    if (schema == nothing) {
+        yield nothing
+    }
+    if ((not isinstance(schema, Mapping)) or (not all("(isinstance(k, str) for k in schema)"))) {
+        # py-stmt: raise Neuro456Error('input schema must be a map or nothing')
+    }
+    make properties := schema["get"]("properties", {})
+    make required := schema["get"]("required", [])
+    make allow_extra := schema["get"]("allow_extra", false)
+    if ((not isinstance(properties, Mapping)) or (not all("(isinstance(k, str) for k in properties)"))) {
+        # py-stmt: raise Neuro456Error('schema.properties must be a map')
+    }
+    if ((not isinstance(required, [list, tuple])) or any("(not isinstance(k, str) for k in required)")) {
+        # py-stmt: raise Neuro456Error('schema.required must be a list of field names')
+    }
+    if (not isinstance(allow_extra, bool)) {
+        # py-stmt: raise Neuro456Error('schema.allow_extra must be boolean')
+    }
+    make normalized_properties := {}
+    each _item in properties["items"]() {
+        if ((not isinstance(type_name, str)) or (not (type_name in self["_TYPE_NAMES"]))) {
+            # py-stmt: raise Neuro456Error(f"schema field '{field}' has unsupported type '{type_name}'")
+        }
+        # py-assign: normalized_properties[field] = type_name
+        vary _tmp_assign := type_name
+    }
+    make unknown_required := sorted((set(required) - set(normalized_properties)))
+    if unknown_required {
+        # py-stmt: raise Neuro456Error('required schema fields need declared properties: ' + ', '.join(unknown_required))
+    }
+    yield {"properties": normalized_properties, "required": sorted(set(required)), "allow_extra": allow_extra}
+}
+
+craft Neuro456___validate_payload(self, schema, payload, function_id) {
+    if (schema == nothing) {
+        yield nothing
+    }
+    make properties := schema["properties"]
+    make missing := "[key for key in schema['required'] if key not in payload]"
+    if missing {
+        # py-stmt: raise Neuro456Error(f"{function_id}: missing required payload field(s): {', '.join(missing)}")
+    }
+    if (not schema["allow_extra"]) {
+        make extras := sorted((set(payload) - set(properties)))
+        if extras {
+            # py-stmt: raise Neuro456Error(f"{function_id}: unexpected payload field(s): {', '.join(extras)}")
+        }
+    }
+    each _item in properties["items"]() {
+        if (not (key in payload)) {
+            continue
+        }
+        make value := payload[key]
+        make valid := ((expected == "any") or ((expected == "text") and isinstance(value, str)) or ((expected == "integer") and isinstance(value, int) and (not isinstance(value, bool))) or ((expected == "number") and isinstance(value, [int, float]) and (not isinstance(value, bool))) or ((expected == "boolean") and isinstance(value, bool)) or ((expected == "map") and isinstance(value, dict)) or ((expected == "list") and isinstance(value, list)))
+        if (not valid) {
+            # py-stmt: raise Neuro456Error(f"{function_id}: payload field '{key}' must have type {expected}")
+        }
+    }
+}
+
+craft Neuro456__register(self, function_id, event, handler, priority, effects, depends_on, schema) {
+    # Register a handler; dependencies must already be registered.
+    if ((not isinstance(function_id, str)) or (not self["_ID"]["fullmatch"](function_id))) {
+        # py-stmt: raise Neuro456Error('456 function id must match n456.<lowercase-name>')
+    }
+    if ((not isinstance(event, str)) or (not self["_EVENT"]["fullmatch"](event))) {
+        # py-stmt: raise Neuro456Error("456 event must be a lowercase event name or '*'")
+    }
+    make _ := self["_validate_callback"](handler)
+    make priority_value := self["_integer"](priority, "priority", (-1000), 1000)
+    if ((not isinstance(effects, [list, tuple])) or (len(effects) > 16)) {
+        # py-stmt: raise Neuro456Error('effects must be a list of at most 16 labels')
+    }
+    vary normalized_effects := []
+    each effect in effects {
+        if ((not isinstance(effect, str)) or (not self["_EFFECT"]["fullmatch"](effect))) {
+            # py-stmt: raise Neuro456Error('effect labels must be lowercase identifiers')
+        }
+        if (not (effect in normalized_effects)) {
+            make _ := normalized_effects["append"](effect)
+        }
+    }
+    if (not normalized_effects) {
+        change normalized_effects := ["pure"]
+    }
+    if ((not isinstance(depends_on, [list, tuple])) or (len(depends_on) > 64)) {
+        # py-stmt: raise Neuro456Error('depends_on must be a list of at most 64 function ids')
+    }
+    if any("(not isinstance(item, str) or not self._ID.fullmatch(item) for item in depends_on)") {
+        # py-stmt: raise Neuro456Error('dependency ids must match n456.<lowercase-name>')
+    }
+    make dependencies := sorted(set(depends_on))
+    make normalized_schema := self["_normalize_schema"](schema)
+    # py-with: self._lock
+    if self["_dispatching"] {
+        # py-stmt: raise Neuro456Error('the 456 registry is immutable during dispatch')
+    }
+    if (function_id in self["_registry"]) {
+        # py-stmt: raise Neuro456Error(f"456 function '{function_id}' is already registered")
+    }
+    if (len(self["_registry"]) >= self["max_functions"]) {
+        # py-stmt: raise Neuro456Error(f'456 registry limit ({self.max_functions}) exceeded')
+    }
+    make missing := "[item for item in dependencies if item not in self._registry]"
+    if missing {
+        # py-stmt: raise Neuro456Error('register dependencies first: ' + ', '.join(missing))
+    }
+    make record := {"id": function_id, "event": event, "handler": handler, "priority": priority_value, "effects": sorted(normalized_effects), "depends_on": dependencies, "schema": normalized_schema, "enabled": true}
+    # py-assign: self._registry[function_id] = record
+    vary _tmp_assign := record
+    yield {"ok": true, "protocol": self["PROTOCOL"], "id": function_id, "event": event, "priority": priority_value, "effects": sorted(normalized_effects), "depends_on": dependencies}
+}
+
+craft Neuro456__enable(self, function_id, enabled) {
+    if ((not isinstance(function_id, str)) or (not self["_ID"]["fullmatch"](function_id))) {
+        # py-stmt: raise Neuro456Error('456 function id is invalid')
+    }
+    if (not isinstance(enabled, bool)) {
+        # py-stmt: raise Neuro456Error('enabled must be boolean')
+    }
+    # py-with: self._lock
+    if self["_dispatching"] {
+        # py-stmt: raise Neuro456Error('the 456 registry cannot change during dispatch')
+    }
+    make record := self["_registry"]["get"](function_id)
+    if (record == nothing) {
+        # py-stmt: raise Neuro456Error(f"unknown 456 function '{function_id}'")
+    }
+    # py-assign: record['enabled'] = enabled
+    vary _tmp_assign := enabled
+    yield {"ok": true, "id": function_id, "enabled": enabled}
+}
+
+craft Neuro456___selected(self, event) {
+    make selected := "{key: value for key, value in self._registry.items() if value['enabled'] and value['event'] in {event, '*'}}"
+    make pending := list(selected["values"]())
+    vary cursor := 0
+    while (cursor < len(pending)) {
+        make record := pending[cursor]
+        change cursor := (cursor + 1)
+        each dependency in record["depends_on"] {
+            if (not (dependency in selected)) {
+                # py-assign: selected[dependency] = self._registry[dependency]
+                vary _tmp_assign := self["_registry"][dependency]
+                make _ := pending["append"](selected[dependency])
+            }
+        }
+    }
+    if (len(selected) > self["max_handlers_per_dispatch"]) {
+        # py-stmt: raise Neuro456Error(f'456 dispatch handler limit ({self.max_handlers_per_dispatch}) exceeded')
+    }
+    yield selected
+}
+
+# @staticmethod
+craft Neuro456___execution_order(selected) {
+    make dependencies := "{key: {item for item in record['depends_on'] if item in selected} for key, record in selected.items()}"
+    make dependents := "{key: [] for key in selected}"
+    each _item in dependencies["items"]() {
+        each dependency in required {
+            make _ := dependents[dependency]["append"](key)
+        }
+    }
+    make ready := "[(-selected[key]['priority'], key) for key, required in dependencies.items() if not required]"
+    make _ := heapq["heapify"](ready)
+    make order := []
+    while ready {
+        # py-assign: _, function_id = heapq.heappop(ready)
+        vary _tmp_assign := heapq["heappop"](ready)
+        make _ := _tmp_assign[0]
+        make function_id := _tmp_assign[1]
+        make _ := order["append"](function_id)
+        each dependent in sorted(dependents[function_id]) {
+            make _ := dependencies[dependent]["discard"](function_id)
+            if (not dependencies[dependent]) {
+                make _ := heapq["heappush"](ready, [(-selected[dependent]["priority"]), dependent])
+            }
+        }
+    }
+    if (len(order) != len(selected)) {
+        # py-stmt: raise Neuro456Error('456 dependency graph contains a cycle')
+    }
+    yield order
+}
+
+craft Neuro456___invoke(self, handler, context, function_id) {
+    if ((getattr(handler, "parameters", nothing) != nothing) or (getattr(handler, "minimum", nothing) != nothing)) {
+        make token := Token("BUILTIN", ("456." + function_id), 1, 1)
+        yield self["interpreter"]["_call"](handler, [context], token)
+    }
+    yield handler(context)
+}
+
+craft Neuro456__dispatch(self, event, payload) {
+    # Run one event through its deterministic, dependency-ordered plan.
+    make event_name := self["_text"](event, "event", 127)
+    if ((not self["_EVENT"]["fullmatch"](event_name)) or (event_name == "*")) {
+        # py-stmt: raise Neuro456Error('dispatch event must be a concrete lowercase event name')
+    }
+    if ((not isinstance(payload, Mapping)) or (not all("(isinstance(key, str) for key in payload)"))) {
+        # py-stmt: raise Neuro456Error('456 event payload must be a map with text keys')
+    }
+    make safe_payload := self["_json_copy"](dict(payload), "event payload")
+    # py-with: self._lock
+    if self["_dispatching"] {
+        # py-stmt: raise Neuro456Error('nested 456 dispatch is not permitted')
+    }
+    # py-assign: self._dispatching = True
+    vary _tmp_assign := true
+    make run_id := self["_next_run_id"]
+    # py-aug: self._next_run_id += 1
+    make initial_state := copy["deepcopy"](self["_state"])
+    make results := []
+    make completed := set()
+    make failed := set()
+    make unavailable := set()
+    vary signals := []
+    vary previous := nothing
+    vary halted := false
+    # py-try
+    make selected := self["_selected"](event_name)
+    make order := self["_execution_order"](selected)
+    vary working_state := copy["deepcopy"](initial_state)
+    each function_id in order {
+        make record := selected[function_id]
+        make unmet := "[item for item in record['depends_on'] if item in unavailable]"
+        if (halted or unmet or (not record["enabled"])) {
+            make reason := pick(halted, "pipeline_halted", pick(unmet, "dependency_failed", "disabled_dependency"))
+            make _ := unavailable["add"](function_id)
+            make _ := results["append"]({"id": function_id, "status": "skipped", "reason": reason})
+            continue
+        }
+        make denied := sorted((set(record["effects"]) - self["capabilities"]))
+        if denied {
+            make _ := failed["add"](function_id)
+            make _ := unavailable["add"](function_id)
+            make _ := results["append"]({"id": function_id, "status": "denied", "reason": "missing_capability", "effects": denied})
+            continue
+        }
+        # py-try
+        make _ := self["_validate_payload"](record["schema"], safe_payload, function_id)
+        make context := {"protocol": self["PROTOCOL"], "run_id": run_id, "phase": list(self["PHASES"]), "function_id": function_id, "event": event_name, "payload": copy["deepcopy"](safe_payload), "state": pick(("state.read" in record["effects"]), copy["deepcopy"](working_state), {}), "previous": copy["deepcopy"](previous), "signals": copy["deepcopy"](signals)}
+        make raw_result := self["_invoke"](record["handler"], context, function_id)
+        make safe_result := self["_json_copy"](raw_result, text(function_id) ++ " result")
+        vary value := safe_result
+        vary patch := {}
+        vary new_signals := []
+        vary should_halt := false
+        if (isinstance(safe_result, dict) and any("(key in safe_result for key in ('value', 'state_patch', 'signals', 'halt'))")) {
+            change value := safe_result["get"]("value")
+            make patch_value := safe_result["get"]("state_patch", {})
+            if (not isinstance(patch_value, dict)) {
+                # py-stmt: raise Neuro456Error(f'{function_id}: state_patch must be a map')
+            }
+            change patch := patch_value
+            if (patch and (not ("state.write" in record["effects"]))) {
+                # py-stmt: raise Neuro456Error(f'{function_id}: state_patch requires declared state.write effect')
+            }
+            change new_signals := safe_result["get"]("signals", [])
+            if (not isinstance(new_signals, list)) {
+                # py-stmt: raise Neuro456Error(f'{function_id}: signals must be a list')
+            }
+            change should_halt := safe_result["get"]("halt", false)
+            if (not isinstance(should_halt, bool)) {
+                # py-stmt: raise Neuro456Error(f'{function_id}: halt must be boolean')
+            }
+        }
+        vary candidate_state := copy["deepcopy"](working_state)
+        make _ := candidate_state["update"](copy["deepcopy"](patch))
+        change candidate_state := self["_json_copy"](candidate_state, "456 state")
+        make candidate_signals := self["_json_copy"]([signals, new_signals], "456 signals")
+        change working_state := candidate_state
+        change signals := candidate_signals
+        change previous := value
+        make _ := completed["add"](function_id)
+        make _ := results["append"]({"id": function_id, "status": "completed", "value": value})
+        change halted := should_halt
+        # py-except ExecutionLimitError
+        # py-stmt: raise
+        # py-except Exception
+        make _ := failed["add"](function_id)
+        make _ := unavailable["add"](function_id)
+        make _ := results["append"]({"id": function_id, "status": "failed", "error": str(error)[slice_range(0, 512)]})
+    }
+    if failed {
+        vary overall := "degraded"
+        vary committed_state := initial_state
+    } else {
+        if halted {
+            vary overall := "halted"
+            vary committed_state := working_state
+        } else {
+            if (not order) {
+                vary overall := "no_match"
+                vary committed_state := initial_state
+            } else {
+                vary overall := "completed"
+                vary committed_state := working_state
+            }
+        }
+    }
+    make report := {"protocol": self["PROTOCOL"], "brand": self["BRAND"], "run_id": run_id, "event": event_name, "status": overall, "order": order, "results": results, "value": previous, "state": copy["deepcopy"](committed_state), "state_committed": (not bool(failed)), "signals": copy["deepcopy"](signals), "counts": {"selected": len(order), "completed": len(completed), "failed_or_skipped": len(unavailable), "failed": len(failed)}}
+    make safe_report := self["_json_copy"](report, "456 dispatch report")
+    # py-with: self._lock
+    # py-assign: self._state = committed_state
+    change _tmp_assign := committed_state
+    make _ := self["_journal"]["append"]({"run_id": run_id, "event": event_name, "status": overall, "order": order, "counts": safe_report["counts"]})
+    yield safe_report
+    # py-finally
+    # py-with: self._lock
+    # py-assign: self._dispatching = False
+    change _tmp_assign := false
+}
+
+craft Neuro456__catalog(self) {
+    # py-with: self._lock
+    make records := sorted(self["_registry"]["values"](), "lambda item: (item['event'], -item['priority'], item['id'])")
+    yield "[{'id': item['id'], 'event': item['event'], 'priority': item['priority'], 'effects': list(item['effects']), 'depends_on': list(item['depends_on']), 'enabled': item['enabled']} for item in records]"
+}
+
+craft Neuro456__inspect(self) {
+    # py-with: self._lock
+    yield {"protocol": self["PROTOCOL"], "brand": self["BRAND"], "version": 1, "phases": list(self["PHASES"]), "roles": list(self["ROLES"]), "guarantees": list(self["GUARANTEES"]), "registered": len(self["_registry"]), "enabled": sum("(1 for item in self._registry.values() if item['enabled'])"), "capabilities": sorted(self["capabilities"]), "state_keys": sorted(self["_state"]), "journal_entries": len(self["_journal"]), "recent_runs": list(self["_journal"])[slice_range((-16), nothing)]}
+}
+
+craft Neuro456__reset_state(self) {
+    # py-with: self._lock
+    if self["_dispatching"] {
+        # py-stmt: raise Neuro456Error('456 state cannot be reset during dispatch')
+    }
+    make removed := len(self["_state"])
+    make _ := self["_state"]["clear"]()
+    yield {"ok": true, "removed_keys": removed}
+}

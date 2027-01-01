@@ -1,0 +1,57 @@
+# Unified assistant profile. Public craft names are preserved; sections remain grouped by responsibility.
+
+# This file is the canonical home for memory, repository context and review policy.
+
+# OPlague: durable repository evidence; no credentials or private prompts.
+craft assistant_memory_fields() {
+    yield ["repository", "commit_sha", "issue_number", "pull_request_number", "decision", "evidence_status", "source_url", "recorded_at"]
+}
+
+craft assistant_never_store() {
+    yield ["api_keys", "access_tokens", "passwords", "private_keys", "session_cookies", "personal_secrets", "unredacted_private_payloads"]
+}
+
+craft assistant_memory_retention_mode() {
+    yield "explicit_repository_evidence_only"
+}
+
+# OPlague: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/OPlague"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "OPlague owns read-only device, driver-package, GPU and hardware-evidence inspection.",
+        "Reaper owns inspection policy, package rules and evidence workflows.",
+        "Pytyliki owns bounded native parsers and OS-facing read-only mechanisms.",
+        "Keep OPL and OPLAG formats distinct until a verified versioned migration exists."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}
+
+# OPlague: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Read-only guarantees and explicit inspection capability boundaries.",
+        "Package metadata validation, archive bounds and path traversal resistance.",
+        "Device identifiers, evidence provenance and confidence labels.",
+        "Parser hardening, malformed input, duplicate records and partial-data handling.",
+        "Separate candidate match, compatibility evidence and certification."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "package_digest",
+        "device_id_source",
+        "inspection_mode",
+        "parser_version",
+        "evidence_status",
+        "test_result"
+    ]
+}

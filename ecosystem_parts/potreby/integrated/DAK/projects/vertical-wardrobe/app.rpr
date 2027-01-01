@@ -1,0 +1,86 @@
+# Converted from JavaScript: integrated/DAK/projects/vertical-wardrobe/app.js
+# Target language: Reaper (.rpr)
+
+# js: (()=>{'use strict';
+make _ := s=>document.querySelector(s),MAX_PHOTO=20*1024*1024,MAX_GARMENT=12*1024*1024
+make garments := [{"id":"flamingo","code":"01","name":"Flamingo Shvedka","kind":"Верх","layer":"mid","shape":"shirt","print":"micro-flamingo","bulk":"light","description":"Чёрная шведка с крошечным розовым микропринтом и небольшим светлым знаком."},{"id":"vector-tee","code":"02","name":"Vector Tee","kind":"Верх","layer":"base","shape":"tee","print":"none","bulk":"light","description":"Базовая футболка с фиксированной длиной корпуса и чистой геометрией швов."},{"id":"dualzip","code":"03","name":"DualZip Hoodie","kind":"Верх","layer":"mid","shape":"hoodie","print":"none","bulk":"medium","description":"Худи с двусторонней молнией и управляемым объёмом капюшона."},{"id":"aeroshell","code":"04","name":"AeroShell Jacket","kind":"Верх","layer":"shell","shape":"jacket","print":"none","bulk":"light","description":"Внешняя ветровка с чистой линией плеч и спрятанной регулировкой капюшона."},{"id":"modular-vest","code":"05","name":"Modular Vest","kind":"Слой","layer":"mid","shape":"vest","print":"none","bulk":"medium","description":"Жилет с плоскими карманами и низким объёмом."},{"id":"core-compress","code":"06","name":"CoreCompress","kind":"База","layer":"base","shape":"compress","print":"none","bulk":"thin","description":"Анатомический компрессионный лонгслив с направленными зонами натяжения."},{"id":"dual-rail-cargo","code":"07","name":"Dual Rail Cargo","kind":"Низ","layer":"bottom","shape":"cargo","print":"dual-stripe","bulk":"medium","description":"Свободные карго с двумя непрерывными полосами и парными карманными модулями."},{"id":"snap-track","code":"08","name":"SnapTrack Pant","kind":"Низ","layer":"bottom","shape":"track","print":"dual-stripe","bulk":"light","description":"Технические брюки с шарнирными коленями и регулируемыми боковыми раскрытиями."},{"id":"flex-cargo-short","code":"09","name":"FlexCargo Short","kind":"Низ","layer":"bottom","shape":"shorts","print":"none","bulk":"medium","description":"Карго-шорты с функциональными карманами без нагромождения."},{"id":"ark-parka","code":"10","name":"Ark Parka","kind":"Верх","layer":"shell","shape":"parka","print":"none","bulk":"heavy","description":"Длинная модульная парка с высокой горловиной и регулируемым объёмом."}],rules=[["01 · Порядок слоёв",["Базовый слой ближе всего к телу; компрессионный слой не надевается поверх свободной футболки.","Средний слой формирует тепло и объём; внешний слой должен свободно закрывать его.","Защитная оболочка располагается снаружи, если конструкция не предусматривает обратное.","Жилет поверх оболочки разрешён только при специально рассчитанной внешней конструкции.","Два объёмных утепляющих слоя не складываются без запаса свободы движения.","Капюшоны и воротники не должны образовывать складчатую массу у шеи.","Молнии и воротники соседних слоёв не должны деформировать друг друга.","Внутренний слой не должен случайно выступать из-под низа внешнего.","Влагоотводящий слой не закрывается материалом, блокирующим его работу.","Порядок слоёв определяется конструкцией и погодой, а не количеством вещей."]],["02 · Верхняя одежда",["Куртка должна закрывать средний слой без натяжения в плечах и подмышках.","Нельзя надевать узкую оболочку поверх объёмного худи.","Внешний жилет должен иметь пройму, рассчитанную на нижний слой.","Воротник нижнего слоя не должен выворачиваться поверх верхнего.","Два высоких воротника допустимы только при разнесённой высоте и мягкой посадке.","Рукав внешней куртки должен свободно проходить поверх манжеты среднего слоя.","Капюшон не должен перекрывать обзор при повороте головы.","Длина куртки должна учитывать карманы и длину нижней вещи.","Утепляющая вещь не должна пережимать вентиляционные панели нижнего слоя.","Съёмные детали используются только в предусмотренных точках крепления."]],["03 · Силуэт и пропорции",["Объёмный низ требует контролируемого объёма верха.","Oversized сверху и снизу должен выглядеть намеренно: длина, плечо и обувь согласованы.","Короткий верх не должен случайно разрывать пропорцию широких длинных брюк.","Длина футболки не должна создавать лишнюю горизонтальную ступень.","Плечевой шов не должен сползать из-за конфликта размеров слоёв.","Рукав базы не должен собираться в жгут под узкой оболочкой.","Посадка не должна ограничивать шаг, приседание, подъём рук и поворот корпуса.","Складки на талии не должны создавать впечатление перекрученного пояса.","Один элемент может быть главным по объёму; остальные поддерживают его.","Силуэт проверяется спереди, сбоку и сзади."]],["04 · Брюки, карго и шорты",["Объём карманов учитывается как часть ширины силуэта.","Большие боковые карманы не перегружаются дополнительными подсумками без причины.","Двойные полосы должны сохранять одинаковый интервал на обеих штанинах.","Полосы не должны случайно исчезать под клапанами карманов.","Шарнир колена должен совпадать с естественной зоной сгиба.","Манжета не должна бесконтрольно собирать ткань поверх обуви.","Высота пояса согласуется с длиной верхнего слоя.","Внутренние компрессионные шорты не должны выглядывать случайными фрагментами.","Длина шорт согласуется с высотой носка и объёмом обуви.","Карго-карманы не должны блокировать доступ к застёжкам соседних деталей."]],["05 · Обувь и носки",["Обувь должна поддерживать ширину и длину низа.","Высокий носок — намеренная видимая часть образа, а не случайный разрыв.","Цвет носка связывает обувь с брюками или поддерживает главный акцент.","Низ брюк не должен застревать на заднике обуви.","Широкие брюки не должны полностью скрывать функциональную часть обуви.","Контрастная обувь уравновешивается спокойной графикой остальных элементов.","Носки с полосами не вводят третью конкурирующую систему линий.","Обувь должна соответствовать выбранной активности.","Толщина носка учитывается при посадке обуви.","Манжеты и шнуровка не должны цепляться друг за друга."]],["06 · Принты, знаки и полосы",["В одном образе допускается один доминирующий принт.","Микропринт можно сочетать с крупной геометрией, если у них разные роли.","Два крупных конкурирующих рисунка не объединяются без общей графической системы.","Знак на вещи не должен спорить с главным рисунком по размеру и контрасту.","Цвет принта должен иметь связь с другими элементами или быть осознанным одиночным акцентом.","Парные полосы имеют одинаковую толщину и интервал.","Полосы на брюках проверяются на непрерывность при движении.","Нельзя складывать несколько несвязанных направлений полос.","Мелкая россыпь не должна превращаться в визуальный шум.","Графический акцент сохраняет читаемость с обычной дистанции."]],["07 · Цветовая иерархия",["Основной цвет образа задаётся до выбора акцентов.","Вторичный цвет связывает два элемента либо имеет убедительную самостоятельную причину.","Третий насыщенный цвет добавляется только при композиционной задаче.","Светлые полосы и знаки должны иметь согласованный контраст.","Розовый микропринт не требует обязательной розовой крупной вещи.","Чёрный монохром допускает разницу фактур при близком уровне светлоты.","Серый технический слой не должен выглядеть случайной заменой чёрного.","Цвет шнурков учитывается как часть обувного блока.","Сезонные цвета не меняют функциональную роль слоёв.","Цветовая иерархия сохраняется при дневном и искусственном свете."]],["08 · Аксессуары",["Сумка не должна закрывать основные карманы, застёжки или вентиляцию.","Один функциональный поясной модуль предпочтительнее нескольких дублирующих.","Головной убор согласуется с общим уровнем графики образа.","Аксессуары не должны создавать конкурирующий главный принт.","Ремни и стропы не перекрывают полосы без конструктивной необходимости.","Часы и браслеты не должны цепляться за манжеты.","Рюкзак учитывается как внешний объём и проверяется вместе с курткой.","Съёмные модули закрепляются симметрично, если асимметрия не функциональна.","Застёжки аксессуаров не должны цеплять ткань.","При активном движении аксессуар не должен свободно раскачиваться."]],["09 · Сезон и функция",["Материал каждого слоя должен соответствовать температуре и интенсивности движения.","В дождь оболочка защищает слои, теряющие свойства при намокании.","В жару количество слоёв сокращается, а вентиляционные зоны остаются открытыми.","Для бега исключаются детали, которые болтаются или мешают шагу.","Для зала карманы не должны создавать давление при упражнениях на полу.","Для города допустим декор, не мешающий повседневной функции.","Для ветра проверяется закрытие горловины и манжет.","В межсезонье средний слой должен сниматься без перестройки всей сборки.","Светоотражающие детали располагаются так, чтобы оставаться видимыми.","Функциональность проверяется в движении, а не только в статичной позе."]],["10 · Проверка и исключения",["Каждая сборка проверяется спереди, сбоку и сзади.","Проверяется возможность сесть, наклониться, поднять руки и пройтись.","Специально спроектированное обратное ношение не считается нарушением.","Исключение должно быть конструктивно или функционально обосновано.","Один визуальный акцент должен оставаться главным.","Плохую посадку нельзя исправлять дополнительным аксессуаром.","Размер выбирается по реальной мерке и таблице конкретного изделия.","Слои снимаются без зацепления и деформации соседних деталей.","Проверяется доступ к карманам и застёжкам.","Финальная сборка должна выглядеть целостно без объяснения её замысла."]]]
+make layers := [],builds=[];let chosen=nothing,nextId=1,photoUrl=nothing,drag=nothing,showGuides=true
+make stage := $('#stage'),layerHost=$('#layers')
+craft notify(message) {
+craft svg(item) {
+# js: if(['shirt','tee','compress'].includes(item.shape)){body='<path d="M54 45L91 22L109 38L127 22L164 45L145 88L132 80V190H86V80L73 88Z" fill="#171a1c" '+line+'/>';if(item.shape==='shirt'){body+='<path d="M109 39V190" stroke="#d7dadd" stroke-width="2"/>';for(let y=57;y<177;y+=22)for(let x=95;x<132;x+=18)body+='<circle cx="'+x+'" cy="'+y+'" r="2.8" fill="'+pink+'"/>';}else if(item.shape==='compress')body+='<path d="M92 65L108 175M126 65L110 175" stroke="'+yellow+'" stroke-width="2"/>';else body+='<path d="M91 55H127M91 65H127" stroke="'+yellow+'" stroke-width="2"/>';}
+# js: else if(['hoodie','jacket','parka'].includes(item.shape)){body='<path d="M70 54L91 36Q109 21 127 36L148 54L169 70L150 103L139 94V205H79V94L68 103L49 70Z" fill="#171a1c" '+line+'/><path d="M109 69V205" stroke="'+yellow+'" stroke-width="2"/>';if(item.shape==='hoodie')body+='<path d="M91 38Q109 4 127 38L123 64H95Z" fill="#202426" '+line+'/>';if(item.shape==='parka')body+='<path d="M79 205H139V224H79Z" fill="#202426" '+line+'/>';}
+# js: else if(item.shape==='vest')body='<path d="M83 35L108 46L135 35L160 60L145 97L132 83V190H86V83L73 97L58 60Z" fill="#171a1c" '+line+'/><path d="M108 47V190M90 124H126" stroke="'+yellow+'" stroke-width="2"/>';
+# js: else if(['cargo','track'].includes(item.shape)){body='<path d="M65 28H155L148 210H113L108 103L103 210H68Z" fill="#171a1c" '+line+'/>';body+='<path d="M79 43L77 196M89 43L87 196M130 43L128 196M140 43L138 196" stroke="#f4f5f5" stroke-width="4"/>';if(item.shape==='cargo')body+='<rect x="57" y="105" width="40" height="46" rx="3" fill="#252a2c" '+line+'/><rect x="113" y="105" width="40" height="46" rx="3" fill="#252a2c" '+line+'/>';}
+# js: else body='<path d="M65 25H155L163 115H57Z" fill="#171a1c" '+line+'/>';
+yield '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 240">'+body+'</svg>';}
+make svgData := item=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg(item))
+craft card(item, compact) {
+craft renderCatalog() {
+craft addItem(item, url, custom) {
+craft current() {
+craft drawLayers() {
+craft select(id) {
+craft syncInspector() {
+craft down(e) {
+# js: document.addEventListener('pointermove',e=>{if(!drag)return;const l=layers.find(x=>x.id===drag.id);if(!l)return;l.x=Math.max(0,Math.min(100,drag.ox+(e.clientX-drag.x)/drag.w*100));l.y=Math.max(0,Math.min(100,drag.oy+(e.clientY-drag.y)/drag.h*100));const img=layerHost.querySelector('[data-id="'+l.id+'"]');if(img){img.style.left=l.x+'%';img.style.top=l.y+'%';}});document.addEventListener('pointerup',()=>drag=null);document.addEventListener('pointercancel',()=>drag=null);
+# js: $('#scale').addEventListener('input',e=>{const l=current();if(!l)return;const factor=Number(e.target.value)/100,base=l.role==='bottom'?49:55;l.width=base*factor;l.height=(l.role==='bottom'?57:46)*factor;$('#scaleOut').textContent=e.target.value+'%';drawLayers();});
+# js: $('#rotate').addEventListener('input',e=>{const l=current();if(!l)return;l.rotation=Number(e.target.value);$('#rotateOut').textContent=l.rotation+'°';const img=layerHost.querySelector('[data-id="'+l.id+'"]');if(img)img.style.transform='translate(-50%,-50%) rotate('+l.rotation+'deg)';});
+# js: $('#remove').addEventListener('click',()=>{const i=layers.findIndex(x=>x.id===chosen);if(i<0)return;const l=layers[i];if(l.custom&&l.image.startsWith('blob:'))URL.revokeObjectURL(l.image);layers.splice(i,1);chosen=null;drawLayers();checkRules();});
+# js: $('#back').addEventListener('click',()=>{const l=current();if(!l)return;l.z=Math.min(...layers.map(x=>x.z))-1;drawLayers();});
+# js: $('#front').addEventListener('click',()=>{const l=current();if(!l)return;l.z=Math.max(...layers.map(x=>x.z))+1;drawLayers();});
+# js: $('#clear').addEventListener('click',()=>{layers.forEach(l=>{if(l.custom&&l.image.startsWith('blob:'))URL.revokeObjectURL(l.image);});layers.splice(0);chosen=null;drawLayers();checkRules();});
+craft loadImage(src) {
+craft importPhoto(file) {
+# js: $('#personPhoto').addEventListener('change',e=>importPhoto(e.target.files?.[0]));
+# js: $('#resetPhoto').addEventListener('click',()=>{if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;$('#person').removeAttribute('src');$('#personPhoto').value='';drawLayers();notify('Фото удалено из текущей сессии.');});
+# js: $('#garmentPhoto').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||!['image/png','image/webp','image/jpeg'].includes(file.type)){notify('Загрузи PNG, WebP или JPEG.');return;}if(file.size>MAX_GARMENT){notify('Изображение превышает 12 МБ.');return;}const url=URL.createObjectURL(file);try{await loadImage(url);addItem({id:'custom-'+nextId,name:file.name.replace(/\.[^.]+$/,'').slice(0,36)||'Моя вещь',kind:'Пользовательская',layer:'mid',shape:'custom',print:'unknown',bulk:'unknown'},url,true);}catch(err){URL.revokeObjectURL(url);notify(err.message);}});
+craft checkRules() {
+craft renderRules() {
+craft view(name) {
+# js: document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.tab)));document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.goto)));
+craft saveBuild() {
+craft renderBuilds() {
+# js: $('#save').addEventListener('click',saveBuild);
+craft exportPng() {
+# js: $('#export').addEventListener('click',exportPng);
+# js: $('#guides').addEventListener('click',e=>{showGuides=!showGuides;$('.guides').classList.toggle('show',showGuides);e.currentTarget.classList.toggle('selected',showGuides);});
+# js: $('#help').addEventListener('click',()=>$('#helpDialog').showModal());$('#closeHelp').addEventListener('click',()=>$('#helpDialog').close());document.addEventListener('keydown',e=>{if(e.key==='Delete'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)&&current())$('#remove').click();});
+# js: $('.guides').classList.add('show');renderCatalog();renderRules();renderBuilds();drawLayers();checkRules();
+
+craft renderGarmentReference(id) {
+  make item := garments.find(g=>g.id===id)
+  # js: if(!item) throw new Error('Модель одежды не найдена в каталоге Moi.');
+  make markup := svg(item).replace('<svg ','<svg width="440" height="480" ')
+  make sourceUrl := URL.createObjectURL(new Blob([markup],{type:'image/svg+xml;charset=utf-8'}))
+  # js: try{
+    make image := await loadImage(sourceUrl)
+    make canvas := document.createElement('canvas')
+    # js: canvas.width=440;
+    # js: canvas.height=480;
+    make context := canvas.getContext('2d')
+    # js: if(!context) throw new Error('Canvas для эскиза одежды недоступен.');
+    # js: context.clearRect(0,0,canvas.width,canvas.height);
+    # js: context.drawImage(image,0,0,canvas.width,canvas.height);
+    make blob := await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+    # js: if(!blob) throw new Error('Не удалось подготовить PNG-эскиз одежды.');
+    yield blob
+  # js: }finally{
+    # js: URL.revokeObjectURL(sourceUrl);
+  }
+}
+craft selectedGarmentReference() {
+  make layer := current()
+  # js: if(!layer||layer.custom) return null;
+  make item := garments.find(g=>g.id===layer.itemId)
+  # js: if(!item) return null;
+  yield {id:item.id,name:item.name,category:item.layer==='bottom'?'bottoms':'tops'}
+}
+# js: window.VerticalWardrobeStudio={
+  # js: version:'1.1.0',
+  # js: garments:garments.map(({id,name,kind,layer})=>({id,name,kind,layer})),
+  # js: getSelectedGarmentReference:selectedGarmentReference,
+  # js: renderGarmentReference
+}
+# js: })();
+}}}}}}}}}}}}}}}}}

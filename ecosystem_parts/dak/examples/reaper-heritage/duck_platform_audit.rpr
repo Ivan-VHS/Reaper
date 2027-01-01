@@ -1,0 +1,19 @@
+# Read-only example: validate native provider evidence at the Reaper boundary.
+import "../../kernel/reaper-heritage/duck_platform_registry.rpr" as platform
+import "../../kernel/reaper-heritage/duck_platform_snapshots.rpr" as snapshots
+
+make boot_snapshot := [1, "x86_64", "UEFI", "kernel", true, true, true]
+make memory_snapshot := [4096, 2048, 2048, 128, 4224, 4096]
+make firewall_snapshot := [2, 1, 0, 8, 1, 0]
+
+make boot_result := snapshots["duck_platform_snapshot_check"]("boot", ["system.boot.read"], 1, 1, 64, boot_snapshot)
+make memory_result := snapshots["duck_platform_snapshot_check"]("memory", ["system.memory.read"], 2, 1, 48, memory_snapshot)
+make network_result := snapshots["duck_platform_snapshot_check"]("network", ["system.network.read"], 3, 1, 48, firewall_snapshot)
+
+assert(platform["duck_platform_catalog_valid"](), "platform registry is valid")
+assert(boot_result[0] == "validated-provider-snapshot", "boot provider snapshot passed")
+assert(memory_result[0] == "validated-provider-snapshot", "memory provider snapshot passed")
+assert(network_result[0] == "validated-provider-snapshot", "firewall policy snapshot passed")
+
+# This example uses fixed fixture data; it is not a live syscall or hardware probe.
+emit "DUCK_PLATFORM_AUDIT:PASS"

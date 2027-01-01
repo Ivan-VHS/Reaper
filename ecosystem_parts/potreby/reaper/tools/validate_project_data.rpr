@@ -1,0 +1,185 @@
+# Potreby versioned-project data validation — pure Reaper policy.
+# JSON parsing and directory enumeration are supplied by the host adapter.
+# available_paths must contain normalized source-root-relative file paths.
+# No filesystem reads or writes are performed here.
+
+export make POTREBY_PROJECT_SCHEMA := "potreby.project.v1"
+export make POTREBY_FIGHTERS_SCHEMA := "potreby.fighters.v1"
+export make POTREBY_ARENAS_SCHEMA := "potreby.arenas.v1"
+
+export craft potreby_data_path_canonical(path) {
+    when kind(path) != "text" or size(path) == 0 { yield false }
+    when starts_with(path, "/") or starts_with(path, "\\") or
+         contains(path, "\\") or contains(path, ":") {
+        yield false
+    }
+    make parts := split(path, "/")
+    when size(parts) == 0 { yield false }
+    each part in parts {
+        when part == "" or part == "." or part == ".." { yield false }
+    }
+    yield true
+}
+
+export craft potreby_data_path_available(path, available_paths) {
+    when not potreby_data_path_canonical(path) { yield false }
+    when kind(available_paths) != "list" { yield false }
+    yield contains(available_paths, path)
+}
+
+export craft potreby_validate_project_data(
+    project, fighters_data, arenas_data, available_paths
+) {
+    when kind(project) != "map" or kind(fighters_data) != "map" or
+         kind(arenas_data) != "map" {
+        yield [false, "POTREBY-DATA-E001: project, fighters and arenas roots must be objects"]
+    }
+    when kind(available_paths) != "list" {
+        yield [false, "POTREBY-DATA-E002: available_paths must be a host-supplied list"]
+    }
+
+    when get(project, "schema") != POTREBY_PROJECT_SCHEMA {
+        yield [false, "POTREBY-DATA-E003: unexpected project schema"]
+    }
+    when get(fighters_data, "schema") != POTREBY_FIGHTERS_SCHEMA {
+        yield [false, "POTREBY-DATA-E004: unexpected fighter schema"]
+    }
+    when get(arenas_data, "schema") != POTREBY_ARENAS_SCHEMA {
+        yield [false, "POTREBY-DATA-E005: unexpected arena schema"]
+    }
+
+    make roster := get(project, "roster")
+    make fighters := get(fighters_data, "fighters")
+    make arenas := get(arenas_data, "arenas")
+    when kind(roster) != "list" or size(roster) == 0 {
+        yield [false, "POTREBY-DATA-E006: roster must be a non-empty array"]
+    }
+    when kind(fighters) != "list" or size(fighters) == 0 {
+        yield [false, "POTREBY-DATA-E007: fighters must be a non-empty array"]
+    }
+    when kind(arenas) != "list" or size(arenas) == 0 {
+        yield [false, "POTREBY-DATA-E008: arenas must be a non-empty array"]
+    }
+
+    when size(unique(roster)) != size(roster) {
+        yield [false, "POTREBY-DATA-E009: project roster contains duplicate IDs"]
+    }
+    each roster_id in roster {
+        when kind(roster_id) != "text" or size(roster_id) == 0 {
+            yield [false, "POTREBY-DATA-E010: roster IDs must be non-empty text"]
+        }
+    }
+
+    vary fighter_ids := []
+    vary numeric_ids := []
+    vary portrait_indices := []
+    each fighter in fighters {
+        when kind(fighter) != "map" {
+            yield [false, "POTREBY-DATA-E011: every fighter record must be an object"]
+        }
+        make fighter_id := get(fighter, "id")
+        when kind(fighter_id) != "text" or size(fighter_id) == 0 {
+            yield [false, "POTREBY-DATA-E012: each fighter needs a stable string ID"]
+        }
+        change fighter_ids := push(fighter_ids, fighter_id)
+
+        make numeric_id := get(fighter, "fighter_id")
+        when kind(numeric_id) != "number" or numeric_id % 1 != 0 or numeric_id <= 0 {
+            yield [false, "POTREBY-DATA-E013: fighter_id must be a positive whole number"]
+        }
+        change numeric_ids := push(numeric_ids, numeric_id)
+
+        make portrait := get(fighter, "portrait")
+        when kind(portrait) != "map" {
+            yield [false, "POTREBY-DATA-E014: fighter portrait descriptor is missing"]
+        }
+        make atlas_path := get(portrait, "atlas")
+        when kind(atlas_path) != "text" or size(atlas_path) == 0 {
+            yield [false, "POTREBY-DATA-E015: portrait atlas path is missing"]
+        }
+        when not potreby_data_path_available(atlas_path, available_paths) {
+            yield [false, "POTREBY-DATA-E016: portrait atlas path is unsafe or unavailable"]
+        }
+
+        make portrait_index := get(portrait, "index")
+        make cell_size := get(portrait, "cell")
+        when kind(portrait_index) != "number" or portrait_index % 1 != 0 or portrait_index < 0 {
+            yield [false, "POTREBY-DATA-E017: invalid portrait index"]
+        }
+        when kind(cell_size) != "number" or cell_size % 1 != 0 or cell_size <= 0 {
+            yield [false, "POTREBY-DATA-E018: invalid portrait cell size"]
+        }
+        change portrait_indices := push(portrait_indices, portrait_index)
+    }
+
+    when size(unique(fighter_ids)) != size(fighter_ids) {
+        yield [false, "POTREBY-DATA-E019: fighter IDs must be unique"]
+    }
+    when size(fighter_ids) != size(roster) {
+        yield [false, "POTREBY-DATA-E020: fighter count does not match roster"]
+    }
+    each index in range(0, size(roster)) {
+        when fighter_ids[index] != roster[index] {
+            yield [false, "POTREBY-DATA-E021: fighter order/IDs do not match project roster"]
+        }
+    }
+    when size(unique(numeric_ids)) != size(numeric_ids) {
+        yield [false, "POTREBY-DATA-E022: numeric fighter IDs must be unique"]
+    }
+    when size(unique(portrait_indices)) != size(portrait_indices) {
+        yield [false, "POTREBY-DATA-E023: portrait atlas indices must be unique"]
+    }
+
+    vary arena_ids := []
+    each arena in arenas {
+        when kind(arena) != "map" {
+            yield [false, "POTREBY-DATA-E024: every arena record must be an object"]
+        }
+        make arena_id := get(arena, "id")
+        when kind(arena_id) != "number" or arena_id % 1 != 0 or arena_id <= 0 {
+            yield [false, "POTREBY-DATA-E025: arena IDs must be positive whole numbers"]
+        }
+        change arena_ids := push(arena_ids, arena_id)
+    }
+    when size(unique(arena_ids)) != size(arena_ids) {
+        yield [false, "POTREBY-DATA-E026: arena IDs must be unique"]
+    }
+    when get(arenas_data, "count") != size(arenas) {
+        yield [false, "POTREBY-DATA-E027: arena count does not match arena records"]
+    }
+    when get(project, "stage_count") != size(arenas) {
+        yield [false, "POTREBY-DATA-E028: project stage_count does not match arena data"]
+    }
+
+    make runtime := get(project, "canonical_runtime")
+    when kind(runtime) != "map" or get(runtime, "simulation_rate_hz") != 60 {
+        yield [false, "POTREBY-DATA-E029: canonical simulation rate must remain 60 Hz"]
+    }
+
+    make content_policy := get(project, "content_policy")
+    when kind(content_policy) != "map" {
+        yield [false, "POTREBY-DATA-E030: content policy is missing"]
+    }
+    when get(content_policy, "allow_audio_production_modules") != false {
+        yield [false, "POTREBY-DATA-E031: audio-production modules must remain disabled"]
+    }
+    when get(content_policy, "online_pvp_claimed") != false {
+        yield [false, "POTREBY-DATA-E032: online PvP must not be claimed"]
+    }
+
+    make source_of_truth := get(project, "source_of_truth")
+    when kind(source_of_truth) != "map" or size(keys(source_of_truth)) == 0 {
+        yield [false, "POTREBY-DATA-E033: source-of-truth map is missing"]
+    }
+    each label in keys(source_of_truth) {
+        make source_path := source_of_truth[label]
+        when kind(source_path) != "text" or size(source_path) == 0 {
+            yield [false, "POTREBY-DATA-E034: source-of-truth values must be non-empty paths"]
+        }
+        when not potreby_data_path_available(source_path, available_paths) {
+            yield [false, "POTREBY-DATA-E035: source-of-truth path is unsafe or unavailable"]
+        }
+    }
+
+    yield [true, "POTREBY-DATA-PASS: project data contract is internally consistent"]
+}

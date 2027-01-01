@@ -1,0 +1,40 @@
+import "device-delivery-policy.v1.rpr" as delivery
+
+assert(
+    delivery["target_delivery_decision"]("dak", "desktop-x86_64", "download-image", true, true, true) == "allow-download-only",
+    "verified DAK desktop image may be downloaded only"
+)
+assert(
+    delivery["target_delivery_decision"]("dak", "desktop-x86_64", "download-image", false, false, true) == "deny-artifact-unavailable",
+    "missing release artifact is denied"
+)
+assert(
+    delivery["target_delivery_decision"]("dak", "desktop-x86_64", "download-image", true, false, true) == "deny-unverified-artifact",
+    "unverified image is denied"
+)
+assert(
+    delivery["target_delivery_decision"]("dak", "desktop-x86_64", "write-boot-media", true, true, true) == "deny-privileged-write",
+    "the download policy never writes boot media"
+)
+assert(
+    delivery["target_delivery_decision"]("dak-anthem", "browser-pwa", "open-pwa", false, false, false) == "allow-pwa",
+    "browser PWA does not require a firmware artifact"
+)
+assert(
+    delivery["target_delivery_decision"]("dak-anthem", "android-arm64", "install-companion", false, false, true) == "deny-artifact-unavailable",
+    "Android companion is blocked until a release APK exists"
+)
+assert(
+    delivery["target_delivery_decision"]("dak-anthem", "android-x86_64", "install-companion", true, true, true) == "allow-android-companion",
+    "verified Android companion may be installed as an application"
+)
+assert(
+    delivery["target_delivery_decision"]("dak-anthem", "iphone", "install-native-os", true, true, true) == "deny-privileged-write",
+    "iPhone firmware replacement is not supported"
+)
+assert(
+    delivery["target_delivery_decision"]("unknown", "other", "download-image", true, true, true) == "deny-unsupported-target",
+    "unknown products and targets fail closed"
+)
+
+emit "DAK_DEVICE_DELIVERY_POLICY_V1:PASS"

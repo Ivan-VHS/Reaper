@@ -1,0 +1,222 @@
+# Converted from Python: desktop/budget_planner.py
+# Target language: Reaper (.rpr)
+
+# Native Tk budget-allocation planner for the Pytyliki Workbench.
+#
+# The planner is a local scenario calculator. It does not fetch prices, read
+# financial accounts, persist spending history or submit transactions.
+# py-import: from __future__ import annotations
+# py-import: import tkinter as tk
+# py-import: from tkinter import ttk
+# py-import: from typing import Mapping
+make CAP := 500
+make STEP := 10
+make CATEGORIES := [["groceries_core", "Продукты", "Крупы, хлеб, яйца, овощи и белковые продукты", 280], ["transit_pool", "Транспорт", "Проездной баланс и резерв поездок", 120], ["caffeine_ping", "Кофе и перекус", "Небольшая необязательная покупка", 50], ["household_health", "Быт и первая помощь", "Гигиена, расходники и базовая аптечка", 0], ["knowledge_or_leisure", "Обучение и досуг", "Книга, учебный материал или отдых", 0], ["spare_buffer", "Резерв", "Незапланированные расходы и разница цен", 50]]
+make PRESETS := {"balanced": [280, 120, 50, 0, 0, 50], "survival_batch": [370, 50, 0, 30, 0, 50], "transit_buffer": [260, 160, 0, 30, 0, 50], "context_reset": [250, 80, 70, 50, 0, 50], "tech_debt_cleanup": [260, 80, 0, 110, 0, 50], "knowledge_upgrade": [260, 80, 0, 30, 80, 50]}
+make PRESET_LABELS := {"balanced": "Сбалансированный", "survival_batch": "Базовые продукты", "transit_buffer": "Транспортный резерв", "context_reset": "Перезагрузка контекста", "tech_debt_cleanup": "Бытовые расходники", "knowledge_upgrade": "Знания и досуг"}
+craft calculate_totals(values, cap) {
+    # Calculate a budget without mutating caller-owned values.
+    if (isinstance(cap, bool) or (not isinstance(cap, int)) or (cap < 0)) {
+        # py-stmt: raise ValueError('Budget cap must be a non-negative integer.')
+    }
+    make expected := "{item[0] for item in CATEGORIES}"
+    if (set(values) != expected) {
+        make missing := sorted(expected["difference"](values))
+        make extra := sorted(set(values)["difference"](expected))
+        # py-stmt: raise ValueError(f'Invalid budget categories; missing={missing}, extra={extra}')
+    }
+    vary total := 0
+    each _item in values["items"]() {
+        if (isinstance(amount, bool) or (not isinstance(amount, int)) or (amount < 0)) {
+            # py-stmt: raise ValueError(f'{key} must be a non-negative integer.')
+        }
+        if (amount % STEP) {
+            # py-stmt: raise ValueError(f'{key} must use {STEP} UAH increments.')
+        }
+        change total := (total + amount)
+    }
+    make remaining := (cap - total)
+    yield {"cap": cap, "total": total, "remaining": max(0, remaining), "overage": max(0, (-remaining)), "within_budget": (remaining >= 0)}
+}
+
+# class BudgetPlannerWindow(tk.Toplevel)
+# Native six-category planning dialog embedded in the Workbench.
+craft BudgetPlannerWindow____init__(self, parent) {
+    make _ := super()["__init__"](parent)
+    make _ := self["title"]("Pytyliki · Budget Planner")
+    make _ := self["transient"](parent)
+    make _ := self["minsize"](760, 520)
+    make _ := self["geometry"]("940x680")
+    make _ := self["configure"]("#040404")
+    # py-assign: self._palette = getattr(parent, '_palette', {})
+    vary _tmp_assign := getattr(parent, "_palette", {})
+    # py-assign: self._surface = self._palette.get('surface', '#13505B')
+    change _tmp_assign := self["_palette"]["get"]("surface", "#13505B")
+    # py-assign: self._raised = self._palette.get('raised', '#0D353D')
+    change _tmp_assign := self["_palette"]["get"]("raised", "#0D353D")
+    # py-assign: self._text = self._palette.get('text', '#D7D9CE')
+    change _tmp_assign := self["_palette"]["get"]("text", "#D7D9CE")
+    # py-assign: self._muted = self._palette.get('muted', '#AEB7AD')
+    change _tmp_assign := self["_palette"]["get"]("muted", "#AEB7AD")
+    # py-assign: self._accent = self._palette.get('accent', '#119DA4')
+    change _tmp_assign := self["_palette"]["get"]("accent", "#119DA4")
+    # py-assign: self._warning = self._palette.get('warning', '#F0BE64')
+    change _tmp_assign := self["_palette"]["get"]("warning", "#F0BE64")
+    # py-assign: self._values = {key: default for key, _name, _hint, default in CATEGORIES}
+    change _tmp_assign := "{key: default for key, _name, _hint, default in CATEGORIES}"
+    # py-ann: self._variables: dict[str, tk.IntVar] = {}
+    # py-ann: self._amount_labels: dict[str, ttk.Label] = {}
+    # py-ann: self._bars: dict[str, ttk.Progressbar] = {}
+    make style := ttk["Style"](self)
+    make _ := style["configure"]("Budget.TFrame", self["_surface"])
+    make _ := style["configure"]("Budget.Card.TFrame", self["_raised"], 12)
+    make _ := style["configure"]("Budget.TLabel", self["_surface"], self["_text"])
+    make _ := style["configure"]("Budget.Muted.TLabel", self["_surface"], self["_muted"])
+    make _ := style["configure"]("Budget.Accent.TLabel", self["_surface"], self["_accent"])
+    make _ := style["configure"]("Budget.Value.TLabel", self["_raised"], self["_text"], ["Segoe UI Semibold", 13])
+    make _ := style["configure"]("Budget.Horizontal.TProgressbar", "#06191D", self["_accent"], self["_surface"], self["_accent"], self["_accent"])
+    make shell := ttk["Frame"](self, "Budget.TFrame", 18)
+    make _ := shell["pack"]("both", true)
+    make header := ttk["Frame"](shell, "Budget.TFrame")
+    make _ := header["pack"]("x", [0, 14])
+    make title_block := ttk["Frame"](header, "Budget.TFrame")
+    make _ := title_block["pack"]("left", "x", true)
+    make _ := ttk["Label"](title_block, "LOCAL RESOURCE ALLOCATION", "Budget.Accent.TLabel")["pack"]("w")
+    make _ := ttk["Label"](title_block, "Распределение 500 грн", "Budget.TLabel", ["Segoe UI Semibold", 22])["pack"]("w", [4, 2])
+    make _ := ttk["Label"](title_block, "Сценарная модель без подключения к банкам и без актуальных цен.", "Budget.Muted.TLabel")["pack"]("w")
+    make cap_box := ttk["Frame"](header, "Budget.Card.TFrame")
+    make _ := cap_box["pack"]("right", [14, 0])
+    make _ := ttk["Label"](cap_box, "BUDGET CAP", "Budget.Muted.TLabel")["pack"]("w")
+    make _ := ttk["Label"](cap_box, text(CAP) ++ " UAH", "Budget.Value.TLabel")["pack"]("w")
+    make summary := ttk["Frame"](shell, "Budget.TFrame")
+    make _ := summary["pack"]("x", [0, 14])
+    # py-assign: self.total_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.remaining_label_var = tk.StringVar(value='Остаток')
+    change _tmp_assign := tk["StringVar"]("Остаток")
+    # py-assign: self.remaining_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.percent_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    each column in range(3) {
+        make _ := summary["columnconfigure"](column, 1)
+    }
+    make _ := self["_summary_card"](summary, 0, "РАСПРЕДЕЛЕНО", self["total_var"])
+    make _ := self["_summary_card"](summary, 1, self["remaining_label_var"], self["remaining_var"])
+    make _ := self["_summary_card"](summary, 2, "ИСПОЛЬЗОВАНИЕ", self["percent_var"])
+    make preset_row := ttk["Frame"](shell, "Budget.TFrame")
+    make _ := preset_row["pack"]("x", [0, 12])
+    make _ := ttk["Label"](preset_row, "Сценарий", "Budget.TLabel")["pack"]("left", [0, 8])
+    # py-assign: self.preset_var = tk.StringVar(value='balanced')
+    change _tmp_assign := tk["StringVar"]("balanced")
+    # py-assign: self.preset_box = ttk.Combobox(preset_row, textvariable=self.preset_var, state='readonly', width=26, values=tuple(PRESET_LABELS))
+    change _tmp_assign := ttk["Combobox"](preset_row, self["preset_var"], "readonly", 26, tuple(PRESET_LABELS))
+    make _ := self["preset_box"]["configure"](self["_refresh_preset_labels"])
+    make _ := self["preset_box"]["pack"]("left")
+    make _ := self["preset_box"]["bind"]("<<ComboboxSelected>>", self["_on_preset"])
+    make _ := ttk["Button"](preset_row, "Сбросить", self["reset"])["pack"]("right")
+    # py-assign: self.cards = ttk.Frame(shell, style='Budget.TFrame')
+    change _tmp_assign := ttk["Frame"](shell, "Budget.TFrame")
+    make _ := self["cards"]["pack"]("both", true)
+    each column in range(2) {
+        make _ := self["cards"]["columnconfigure"](column, 1)
+    }
+    each _item in enumerate(CATEGORIES) {
+        make _ := self["_build_category_card"](index, key, name, hint)
+    }
+    make footer := ttk["Frame"](shell, "Budget.TFrame")
+    make _ := footer["pack"]("x", [14, 0])
+    # py-assign: self.status_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.status_label = ttk.Label(footer, textvariable=self.status_var, style='Budget.Accent.TLabel')
+    change _tmp_assign := ttk["Label"](footer, self["status_var"], "Budget.Accent.TLabel")
+    make _ := self["status_label"]["pack"]("left", "x", true)
+    make _ := ttk["Button"](footer, "Закрыть", self["destroy"])["pack"]("right")
+    make _ := self["_refresh_preset_labels"]()
+    make _ := self["_render"]()
+}
+
+craft BudgetPlannerWindow___summary_card(self, parent, column, title, variable) {
+    make card := ttk["Frame"](parent, "Budget.Card.TFrame")
+    make _ := card["grid"](0, column, "ew", [pick((column == 0), 0, 6), 0])
+    make _ := ttk["Label"](card, title, "Budget.Muted.TLabel")["pack"]("w")
+    make _ := ttk["Label"](card, variable, "Budget.Value.TLabel")["pack"]("w", [4, 0])
+}
+
+craft BudgetPlannerWindow___refresh_preset_labels(self) {
+    make _ := self["preset_box"]["configure"](tuple(PRESET_LABELS["values"]()))
+}
+
+craft BudgetPlannerWindow___build_category_card(self, index, key, name, hint) {
+    make card := ttk["Frame"](self["cards"], "Budget.Card.TFrame")
+    # py-assign: row, column = divmod(index, 2)
+    vary _tmp_assign := divmod(index, 2)
+    make row := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    make _ := card["grid"](row, column, "nsew", [pick((column == 0), 0, 6), 0], [0, 6])
+    make top := ttk["Frame"](card, "Budget.Card.TFrame")
+    make _ := top["pack"]("x")
+    make _ := ttk["Label"](top, name, "Budget.TLabel", ["Segoe UI Semibold", 11])["pack"]("left")
+    make amount := ttk["Label"](top, "", "Budget.Value.TLabel")
+    make _ := amount["pack"]("right")
+    # py-assign: self._amount_labels[key] = amount
+    change _tmp_assign := amount
+    make _ := ttk["Label"](card, hint, "Budget.Muted.TLabel", 370)["pack"]("w", [3, 8])
+    make variable := tk["IntVar"](self["_values"][key])
+    # py-assign: self._variables[key] = variable
+    change _tmp_assign := variable
+    make scale := tk["Scale"](card, 0, CAP, STEP, "horizontal", false, variable, "lambda _value, k=key: self._on_slider(k)", self["_raised"], self["_text"], "#06191D", self["_accent"], 0, 0, "flat", 340)
+    make _ := scale["pack"]("x")
+    make bar := ttk["Progressbar"](card, CAP, "Budget.Horizontal.TProgressbar")
+    make _ := bar["pack"]("x", [6, 0])
+    # py-assign: self._bars[key] = bar
+    change _tmp_assign := bar
+}
+
+craft BudgetPlannerWindow___on_slider(self, key) {
+    # py-assign: self._values[key] = int(self._variables[key].get())
+    vary _tmp_assign := int(self["_variables"][key]["get"]())
+    make _ := self["preset_var"]["set"]("Пользовательский")
+    make _ := self["_render"]()
+}
+
+craft BudgetPlannerWindow___on_preset(self, _event) {
+    make selected_label := self["preset_var"]["get"]()
+    make key := next("(key for key, label in PRESET_LABELS.items() if label == selected_label)", nothing)
+    if (key == nothing) {
+        yield nothing
+    }
+    each _item in zip(CATEGORIES, PRESETS[key], true) {
+        # py-assign: self._values[category] = amount
+        vary _tmp_assign := amount
+        make _ := self["_variables"][category]["set"](amount)
+    }
+    make _ := self["_render"]()
+}
+
+craft BudgetPlannerWindow__reset(self) {
+    make _ := self["preset_var"]["set"](PRESET_LABELS["balanced"])
+    make _ := self["_on_preset"]()
+}
+
+craft BudgetPlannerWindow___render(self) {
+    make totals := calculate_totals(self["_values"])
+    make _ := self["total_var"]["set"](text(totals["total"]) ++ " грн")
+    if totals["within_budget"] {
+        make _ := self["remaining_label_var"]["set"]("Остаток")
+        make _ := self["remaining_var"]["set"](text(totals["remaining"]) ++ " грн")
+        make _ := self["status_var"]["set"](pick((totals["remaining"] == 0), "Лимит распределён полностью.", "В пределах лимита. Не распределено: " ++ text(totals["remaining"]) ++ " грн."))
+    } else {
+        make _ := self["remaining_label_var"]["set"]("Превышение")
+        make _ := self["remaining_var"]["set"](text(totals["overage"]) ++ " грн")
+        make _ := self["status_var"]["set"]("Превышение на " ++ text(totals["overage"]) ++ " грн. Уменьшите категории.")
+    }
+    make _ := self["percent_var"]["set"](text(round(((totals["total"] / CAP) * 100))) ++ "%")
+    each _item in CATEGORIES {
+        make value := self["_values"][key]
+        make _ := self["_amount_labels"][key]["configure"](text(value) ++ " грн")
+        make _ := self["_bars"][key]["configure"](min(value, CAP))
+    }
+}
+
+make __all__ := ["BudgetPlannerWindow", "CAP", "CATEGORIES", "PRESETS", "PRESET_LABELS", "calculate_totals"]

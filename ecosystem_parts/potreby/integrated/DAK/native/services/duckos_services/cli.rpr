@@ -1,0 +1,184 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line entry point for DAK user-space services.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .common import ServiceError
+# py-import: from .gloverty import audit_palette
+# py-import: from .identity import dispatch as dispatch_identity
+# py-import: from .news import NewsService, serve_api
+# py-import: from .kavun import compute_layout
+# py-import: from .unify import PROFILES, DuckOSHub
+craft _print(value) {
+    emit json["dumps"](value, false, 2, true)
+}
+
+craft _parser() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--state-dir", Path, pick((not (((Path["home"]() / ".local") / "state") / "duckos")["exists"]()), (((Path["home"]() / ".local") / "state") / "dak"), (((Path["home"]() / ".local") / "state") / "duckos")), "directory for DAK session state (existing legacy state is preserved)")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("status", "show subsystem availability")
+    make identity := commands["add_parser"]("identity", "manage the shared DuckID provider identity")
+    make _ := identity["add_argument"]("identity_args", argparse["REMAINDER"], "DuckID arguments, e.g. status, whoami github, or configure github-app")
+    make audio := commands["add_parser"]("audio", "inspect and manage PipeWire links")
+    make audio_commands := audio["add_subparsers"]("audio_command", true)
+    make ports := audio_commands["add_parser"]("ports")
+    make _ := ports["add_argument"]("direction", ["outputs", "inputs", "links"], "outputs", "?")
+    make connect := audio_commands["add_parser"]("connect")
+    make _ := connect["add_argument"]("output")
+    make _ := connect["add_argument"]("input")
+    make disconnect := audio_commands["add_parser"]("disconnect")
+    make _ := disconnect["add_argument"]("output")
+    make _ := disconnect["add_argument"]("input")
+    make layout := commands["add_parser"]("layout", "compute a Kavun screen layout")
+    make _ := layout["add_argument"]("--width", int, true)
+    make _ := layout["add_argument"]("--height", int, true)
+    make _ := layout["add_argument"]("--mode", ["main-stack", "columns", "grid", "floating"], "main-stack")
+    make _ := layout["add_argument"]("--windows", true, "JSON array of window objects")
+    make _ := layout["add_argument"]("--ratio", float, 0.62)
+    make theme := commands["add_parser"]("theme", "inspect Gloverty palettes")
+    make _ := theme["add_argument"]("action", ["audit"])
+    make _ := theme["add_argument"]("--name", ["dark", "light", "high-contrast"], "dark")
+    make snapshot := commands["add_parser"]("snapshot", "manage Illidia session checkpoints")
+    make snapshot_commands := snapshot["add_subparsers"]("snapshot_command", true)
+    make save := snapshot_commands["add_parser"]("save")
+    make _ := save["add_argument"]("--label", "CLI checkpoint")
+    make _ := snapshot_commands["add_parser"]("list")
+    make restore := snapshot_commands["add_parser"]("restore")
+    make _ := restore["add_argument"]("snapshot_id")
+    make profile := commands["add_parser"]("profile", "switch coordinated workspace profiles")
+    make profile_commands := profile["add_subparsers"]("profile_command", true)
+    make _ := profile_commands["add_parser"]("list")
+    make select := profile_commands["add_parser"]("set")
+    make _ := select["add_argument"]("name", tuple(PROFILES))
+    make po := commands["add_parser"]("po", "search and run registered DAK commands")
+    make po_commands := po["add_subparsers"]("po_command", true)
+    make search := po_commands["add_parser"]("search")
+    make _ := search["add_argument"]("query", "?", "")
+    make run := po_commands["add_parser"]("run")
+    make _ := run["add_argument"]("command_id")
+    make _ := run["add_argument"]("--arguments", "{}", "JSON object passed to the handler")
+    make _ := run["add_argument"]("--confirm", "store_true", "confirm a destructive action")
+    make shortcuts := commands["add_parser"]("shortcuts", "inspect and route Ka-bon shortcuts")
+    make shortcut_commands := shortcuts["add_subparsers"]("shortcut_command", true)
+    make _ := shortcut_commands["add_parser"]("list")
+    make bind := shortcut_commands["add_parser"]("bind")
+    make _ := bind["add_argument"]("context")
+    make _ := bind["add_argument"]("chord")
+    make _ := bind["add_argument"]("action")
+    make dispatch := shortcut_commands["add_parser"]("dispatch")
+    make _ := dispatch["add_argument"]("chord")
+    make _ := dispatch["add_argument"]("--context", "global")
+    make news := commands["add_parser"]("news", "run the DAK live news desk")
+    make news_commands := news["add_subparsers"]("news_command", true)
+    make _ := news_commands["add_parser"]("status", "show feed and cache status")
+    make _ := news_commands["add_parser"]("refresh", "refresh all trusted public feeds")
+    make serve := news_commands["add_parser"]("serve", "run the loopback JSON API")
+    make _ := serve["add_argument"]("--host", "127.0.0.1")
+    make _ := serve["add_argument"]("--port", int, 8765)
+    yield parser
+}
+
+craft main(argv) {
+    make parser := _parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "identity") {
+        yield dispatch_identity(args["identity_args"])
+    }
+    if (args["command"] == "news") {
+        make news_service := NewsService(args["state_dir"])
+        if (args["news_command"] == "status") {
+            make _ := _print(news_service["status"]())
+        } else {
+            if (args["news_command"] == "refresh") {
+                make _ := _print(news_service["refresh"]())
+            } else {
+                make _ := serve_api(news_service, args["host"], args["port"])
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "theme") {
+        make _ := _print(audit_palette(args["name"]))
+        yield 0
+    }
+    if (args["command"] == "layout") {
+        make windows := json["loads"](args["windows"])
+        make _ := _print(compute_layout(args["width"], args["height"], windows, args["mode"], args["ratio"]))
+        yield 0
+    }
+    make hub := DuckOSHub(args["state_dir"])
+    if (args["command"] == "status") {
+        make _ := _print(hub["status"]())
+    } else {
+        if (args["command"] == "audio") {
+            if (args["audio_command"] == "ports") {
+                make _ := _print(hub["audio"]["list"](args["direction"]))
+            } else {
+                if (args["audio_command"] == "connect") {
+                    make _ := _print(hub["audio"]["connect"](args["output"], args["input"]))
+                } else {
+                    make _ := _print(hub["audio"]["disconnect"](args["output"], args["input"]))
+                }
+            }
+        } else {
+            if (args["command"] == "snapshot") {
+                if (args["snapshot_command"] == "save") {
+                    make _ := _print(hub["create_snapshot"](args["label"]))
+                } else {
+                    if (args["snapshot_command"] == "list") {
+                        make _ := _print(hub["snapshots"]["list"]())
+                    } else {
+                        make _ := _print(hub["restore_snapshot"](args["snapshot_id"]))
+                    }
+                }
+            } else {
+                if (args["command"] == "profile") {
+                    if (args["profile_command"] == "list") {
+                        make _ := _print(PROFILES)
+                    } else {
+                        make _ := _print(hub["switch_profile"](args["name"]))
+                    }
+                } else {
+                    if (args["command"] == "po") {
+                        if (args["po_command"] == "search") {
+                            make _ := _print(hub["commands"]["search"](args["query"]))
+                        } else {
+                            make arguments := json["loads"](args["arguments"])
+                            if (not isinstance(arguments, dict)) {
+                                # py-stmt: raise ServiceError('Po command arguments must be a JSON object')
+                            }
+                            make _ := _print(hub["run_command"](args["command_id"], arguments, args["confirm"]))
+                        }
+                    } else {
+                        if (args["command"] == "shortcuts") {
+                            if (args["shortcut_command"] == "list") {
+                                make _ := _print(hub["input"]["export"]())
+                            } else {
+                                if (args["shortcut_command"] == "bind") {
+                                    make _ := hub["bind_shortcut"](args["context"], args["chord"], args["action"])
+                                    make _ := _print(hub["input"]["export"]())
+                                } else {
+                                    make _ := _print((hub["dispatch_shortcut"](args["chord"], args["context"]) or {"status": "unbound", "chord": args["chord"], "context": args["context"]}))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except (ServiceError, OSError, ValueError, KeyError, json.JSONDecodeError)
+    emit "dak-services: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,57 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_products.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.products import ProductError, get_product, inspect_value, list_products, plan_workflow, run_product, verify_evidence
+# class ProductRegistryTests(unittest.TestCase)
+craft ProductRegistryTests__test_all_eighteen_products_are_unique(self) {
+    make products := list_products()
+    make _ := self["assertEqual"](len(products), 18)
+    make _ := self["assertEqual"](len("{item['name'].casefold() for item in products}"), 18)
+}
+
+craft ProductRegistryTests__test_dropaul_is_canonical_workflow_product_name(self) {
+    make _ := self["assertEqual"](get_product("Dropaul")["name"], "Dropaul")
+    # py-with: self.assertRaises(ProductError)
+    make _ := get_product("Patakee")
+}
+
+craft ProductRegistryTests__test_legacy_workflow_names_are_not_aliases(self) {
+    each legacy_name in ["Pataki", "Patakee", "Doopraul"] {
+        # py-with: self.assertRaises(ProductError)
+        make _ := get_product(legacy_name)
+    }
+}
+
+craft ProductRegistryTests__test_operandu_rejects_non_finite_numbers(self) {
+    # py-with: self.assertRaisesRegex(ProductError, 'non-finite')
+    make _ := inspect_value(float("nan"))
+}
+
+craft ProductRegistryTests__test_dropaul_workflow_is_deterministic_and_dry_run(self) {
+    make result := run_product("Dropaul", "plan_workflow", [{"id": "compile", "depends_on": []}, {"id": "test", "depends_on": ["compile"]}, {"id": "package", "depends_on": ["test"]}])
+    make _ := self["assertEqual"](result["execution_order"], ["compile", "test", "package"])
+    make _ := self["assertTrue"](result["dry_run"])
+}
+
+craft ProductRegistryTests__test_workflow_rejects_cycles_and_unknown_dependencies(self) {
+    # py-with: self.assertRaisesRegex(ProductError, 'cycle')
+    make _ := plan_workflow([{"id": "a", "depends_on": ["b"]}, {"id": "b", "depends_on": ["a"]}])
+    # py-with: self.assertRaisesRegex(ProductError, 'unknown')
+    make _ := plan_workflow([{"id": "a", "depends_on": ["missing"]}])
+}
+
+craft ProductRegistryTests__test_operandu_rejects_unsupported_objects(self) {
+    # py-with: self.assertRaises(ProductError)
+    make _ := inspect_value(object())
+}
+
+craft ProductRegistryTests__test_vprossee_reports_missing_evidence(self) {
+    make report := verify_evidence([{"id": "REQ-1", "evidence": []}, {"id": "REQ-2", "evidence": ["test-output"]}])
+    make _ := self["assertFalse"](report["complete"])
+    make _ := self["assertEqual"](report["verified"], 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

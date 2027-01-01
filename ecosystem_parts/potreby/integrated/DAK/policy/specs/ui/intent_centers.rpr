@@ -1,0 +1,111 @@
+# DAK semantic intent routing policy v1.
+# Reaper owns deterministic routing; native UI/services own execution.
+# This module does not launch applications, mutate the OS or bypass capabilities.
+
+export craft center_valid(center) {
+    yield center == "work" or center == "applications" or center == "system" or center == "evidence" or center == "recovery"
+}
+
+export craft center_for(intent) {
+    when intent == "resume-work" or intent == "organize-workspace" or intent == "persist-result" or intent == "prepare-release" {
+        yield "work"
+    }
+    when intent == "find-application" or intent == "open-application" or intent == "inspect-application" {
+        yield "applications"
+    }
+    when intent == "inspect-system" or intent == "diagnose-system" or intent == "view-resources" {
+        yield "system"
+    }
+    when intent == "inspect-evidence" or intent == "compare-evidence" or intent == "export-report" {
+        yield "evidence"
+    }
+    when intent == "preview-recovery" or intent == "restore-session" or intent == "reset-user-workspace" {
+        yield "recovery"
+    }
+    yield "unresolved"
+}
+
+export craft action_valid(center, action) {
+    when center == "work" {
+        yield action == "resume" or action == "organize" or action == "persist" or action == "prepare"
+    }
+    when center == "applications" {
+        yield action == "search" or action == "open" or action == "inspect"
+    }
+    when center == "system" {
+        yield action == "inspect" or action == "diagnose" or action == "view"
+    }
+    when center == "evidence" {
+        yield action == "inspect" or action == "compare" or action == "export"
+    }
+    when center == "recovery" {
+        yield action == "preview" or action == "restore" or action == "reset"
+    }
+    yield false
+}
+
+export craft confirmation_required(intent) {
+    yield intent == "restore-session" or intent == "reset-user-workspace"
+}
+
+export craft confirmation_valid(intent, confirmed) {
+    when kind(confirmed) != "boolean" {
+        yield false
+    }
+    when confirmation_required(intent) {
+        yield confirmed == true
+    }
+    yield true
+}
+
+export craft route_valid(intent, center, action, scope, confirmed) {
+    when not center_valid(center) or center_for(intent) != center {
+        yield false
+    }
+    when not action_valid(center, action) {
+        yield false
+    }
+    when scope != "user_session" {
+        yield false
+    }
+    yield confirmation_valid(intent, confirmed)
+}
+
+export craft macro_step_count_valid(step_count, max_steps) {
+    when kind(step_count) != "number" or kind(max_steps) != "number" {
+        yield false
+    }
+    when max_steps < 1 or max_steps > 8 {
+        yield false
+    }
+    yield step_count >= 1 and step_count <= max_steps
+}
+
+export craft macro_progress_valid(completed_steps, total_steps, failed) {
+    when kind(completed_steps) != "number" or kind(total_steps) != "number" or kind(failed) != "boolean" {
+        yield false
+    }
+    when total_steps < 1 or total_steps > 8 or completed_steps < 0 or completed_steps > total_steps {
+        yield false
+    }
+    when failed == true and completed_steps == total_steps {
+        yield false
+    }
+    yield true
+}
+
+export craft macro_result_state(completed_steps, total_steps, failed) {
+    when not macro_progress_valid(completed_steps, total_steps, failed) {
+        yield "invalid"
+    }
+    when failed == true and completed_steps == 0 {
+        yield "failed"
+    }
+    when failed == true {
+        yield "partial"
+    }
+    when completed_steps == total_steps {
+        yield "succeeded"
+    }
+    yield "running"
+}

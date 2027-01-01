@@ -1,0 +1,49 @@
+# Duck 563 system-program catalogue contract tests.
+# These tests cover Reaper policy and builtins; no host command is executed.
+
+import "../../DAK/userland/system_programs.rpr" as programs
+
+assert(programs["count"]() == 563, "catalogue must contain exactly 563 applets")
+assert(programs["catalog_valid"](), "all program descriptors must be valid")
+assert(size(programs["categories"]()) == 24, "catalogue must contain 24 categories")
+assert(programs["category_count"]("shell") == 23, "shell applet count")
+assert(programs["category_count"]("filesystem") == 40, "filesystem applet count")
+assert(programs["category_count"]("diagnostics") == 33, "diagnostics applet count")
+assert(programs["category_count"]("boot") == 22, "boot applet count")
+
+make rm_program := programs["find"]("rm")
+make chown_program := programs["find"]("chown")
+assert(kind(chown_program) == "list" and chown_program[5] == true, "chown must remain privileged")
+assert(kind(rm_program) == "list", "rm must be registered")
+assert(rm_program[3] == "fs.write", "rm requires filesystem write capability")
+assert(rm_program[5] == false, "rm follows normal file permissions, not a root-only gate")
+
+make native_true := programs["run"]("true", [], ["system.execute"], "running")
+assert(native_true == ["complete", 0, []], "true is a Reaper-native builtin")
+make native_false := programs["run"]("false", [], ["system.execute"], "running")
+assert(native_false == ["complete", 1, []], "false returns the standard failure status")
+make native_version := programs["run"]("version", [], ["system.execute"], "running")
+assert(native_version[0] == "complete" and native_version[2][0] == "Duck", "version reports OS identity")
+
+make help_result := programs["run"]("help", ["rm"], ["system.execute"], "running")
+assert(help_result[0] == "complete" and help_result[2][1] == "rm", "help resolves one applet")
+
+make broker_result := programs["run"]("ls", ["-la"], ["fs.read"], "running")
+assert(broker_result[0] == "broker-request", "read command routes through trusted broker")
+assert(broker_result[2][0] == "ls", "broker receives the selected command")
+assert(broker_result[2][1] == ["-la"], "argv is passed as a vector")
+
+make missing_capability := programs["run"]("ls", [], [], "running")
+assert(missing_capability == ["denied", 126, "deny-capability"], "missing capability is denied")
+
+make privileged_request := programs["run"]("rm", ["-rf", "/tmp/example"], ["fs.write"], "running")
+assert(privileged_request[0] == "service-approval-required", "privileged command requires trusted service")
+assert(privileged_request[1] == 126, "privileged command is not reported as executed")
+
+make stopped_caller := programs["run"]("ls", [], ["fs.read"], "stopped")
+assert(stopped_caller == ["denied", 126, "deny-caller-state"], "non-running callers are denied")
+
+make missing_program := programs["run"]("unknown-duck-program", [], [], "running")
+assert(missing_program == ["not-found", 127, "unknown-duck-program"], "unknown command fails closed")
+
+emit "DUCK_SYSTEM_PROGRAMS_563:PASS"

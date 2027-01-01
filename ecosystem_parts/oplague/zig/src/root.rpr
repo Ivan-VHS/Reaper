@@ -1,0 +1,36 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_oplague_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Validates a half-open scan window against a file size and returns its end.
+# / Status: 0 success, 1 null output, 2 outside file bounds.
+# zig: export fn ivhs_oplague_validate_scan_window(
+    # zig: offset: u64,
+    # zig: length: u64,
+    # zig: file_size: u64,
+    # zig: out_end: ?*u64,
+# zig: ) callconv(.c) u8 {
+    make destination := out_end orelse return 1
+    # zig: if (offset > file_size) return 2;
+    # zig: if (length > file_size - offset) return 2;
+    # zig: destination.* = offset + length;
+    yield 0
+}
+
+# zig: test "scan window validates and returns a safe exclusive end" {
+    vary end := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_oplague_validate_scan_window(100, 50, 200, &end));
+    # zig: try std.testing.expectEqual(@as(u64, 150), end);
+}
+
+# zig: test "scan window rejects out-of-file ranges without wrapping" {
+    vary end := 777
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_oplague_validate_scan_window(199, 2, 200, &end));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_oplague_validate_scan_window(std.math.maxInt(u64), 1, std.math.maxInt(u64), &end));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_oplague_validate_scan_window(0, 0, 0, null));
+}

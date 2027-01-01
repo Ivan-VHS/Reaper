@@ -1,0 +1,118 @@
+# Converted from JavaScript Module: tests/system-atlas.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+
+# mjs: import { buildAtlasModel, SYSTEM_SPINE } from "../control-center/system-atlas.js";
+
+craft fixtures() {
+  yield {
+    # mjs: sourcePortfolio: {
+      # mjs: schema: "dak.source-portfolio.v4",
+      # mjs: version: 4,
+      # mjs: repositories: [
+        # mjs: {
+          # mjs: id: "reaper",
+          # mjs: repository: "Ivan-VHS/Reaper",
+          # mjs: path: "source-portfolio/Reaper",
+          # mjs: pinned_commit: "source-reaper-commit",
+          # mjs: domain: "language-and-toolchain",
+          # mjs: responsibility: "Language and compiler",
+          # mjs: runtime_boundary: "User-space only",
+          # mjs: build_system: "CMake / C17"
+        # mjs: },
+        # mjs: {
+          # mjs: id: "pytyliki",
+          # mjs: repository: "Ivan-VHS/Pytyliki",
+          # mjs: path: "source-portfolio/Pytyliki",
+          # mjs: pinned_commit: "same-pytyliki-commit",
+          # mjs: domain: "processor-systems",
+          # mjs: responsibility: "Compute and inspection",
+          # mjs: runtime_boundary: "Read-only host evidence",
+          # mjs: build_system: "CMake / C11"
+        # mjs: },
+        # mjs: {
+          # mjs: id: "kaskad",
+          # mjs: repository: "Ivan-VHS/Kaskad",
+          # mjs: path: "source-portfolio/Kaskad",
+          # mjs: pinned_commit: "kaskad-commit",
+          # mjs: domain: "mathematical-research",
+          # mjs: responsibility: "Research corpus",
+          # mjs: runtime_boundary: "User-space research tools",
+          # mjs: build_system: "CMake / C++"
+        }
+      # mjs: ]
+    # mjs: },
+    # mjs: integrationGraph: {
+      # mjs: schema: "DAK.ecosystem-integration-graph.v1",
+      # mjs: version: 1,
+      # mjs: projects: [
+        # mjs: { id: "reaper", pinned_commit: "graph-reaper-commit" },
+        # mjs: { id: "pytyliki", pinned_commit: "same-pytyliki-commit" }
+      # mjs: ],
+      # mjs: interfaces: [
+        # mjs: {
+          # mjs: id: "pytyliki.reaper.c-abi.v1",
+          # mjs: producer: "pytyliki",
+          # mjs: consumer: "reaper",
+          # mjs: contract: "pytyliki.c-abi.v1",
+          # mjs: status: "implemented_interop",
+          # mjs: transport: "explicit-native-abi",
+          # mjs: artifacts: ["projects/pytyliki/src/interop.h"]
+        }
+      # mjs: ]
+    # mjs: },
+    # mjs: moraWorkbenches: {
+      # mjs: schema: "dakos.mora-workbenches.v1",
+      # mjs: version: 1,
+      # mjs: workbenches: [
+        # mjs: { id: "reaper-workbench", name: "Reaper", project: "reaper", path: "projects/reaper" }
+      # mjs: ]
+    # mjs: },
+    # mjs: externalWorkbenches: {
+      # mjs: schema: "mora.external-workbenches.v1",
+      # mjs: version: 1,
+      # mjs: workbenches: [
+        # mjs: { id: "reaper", name: "Reaper Studio", project: "Ivan-VHS/Reaper" },
+        # mjs: { id: "kaskad", name: "Kaskad Research Atlas", project: "Ivan-VHS/Kaskad" },
+        # mjs: { id: "external-tool", name: "External Tool", project: "Ivan-VHS/External-Tool" }
+      # mjs: ]
+    }
+  }
+}
+
+# mjs: test("System Atlas merges the four versioned registries without promoting missing edges", () => {
+  make model := buildAtlasModel(fixtures())
+
+  # mjs: assert.equal(model.stats.projectCount, 3);
+  # mjs: assert.equal(model.stats.interfaceCount, 1);
+  # mjs: assert.equal(model.stats.pinDriftCount, 1);
+  # mjs: assert.equal(model.stats.alignedCount, 1);
+  # mjs: assert.equal(model.stats.unlinkedCount, 1);
+  # mjs: assert.equal(model.stats.moraWorkbenchCount, 1);
+  # mjs: assert.equal(model.stats.externalWorkbenchCount, 3);
+
+  # mjs: assert.equal(model.pinDrift[0].id, "reaper");
+  # mjs: assert.equal(model.aligned[0].id, "pytyliki");
+  # mjs: assert.equal(model.unlinked[0].id, "kaskad");
+  # mjs: assert.equal(model.projects.find((item) => item.id === "reaper").localWorkbench.name, "Reaper");
+  # mjs: assert.equal(model.projects.find((item) => item.id === "reaper").externalWorkbench.name, "Reaper Studio");
+  # mjs: assert.equal(model.interfaces[0].producerName, "Pytyliki");
+  # mjs: assert.equal(model.interfaces[0].consumerName, "Reaper");
+  # mjs: assert.equal(model.interfaces[0].maturityLabel, "INTEROP РЕАЛИЗОВАН");
+  # mjs: assert.equal(model.extraExternal[0].name, "External Tool");
+# mjs: });
+
+# mjs: test("System Atlas rejects unknown registry schemas instead of rendering guessed data", () => {
+  make sources := fixtures()
+  # mjs: sources.integrationGraph.schema = "unknown.v99";
+  # mjs: assert.throws(() => buildAtlasModel(sources), /unsupported schema/);
+# mjs: });
+
+# mjs: test("System Atlas keeps the canonical six-layer execution spine", () => {
+  # mjs: assert.deepEqual(
+    # mjs: SYSTEM_SPINE.map((layer) => layer.id),
+    # mjs: ["boot", "kernel", "contracts", "services", "mora", "apps"]
+  # mjs: );
+# mjs: });

@@ -1,0 +1,408 @@
+# Converted from Python: tools/federate_repositories.py
+# Target language: Reaper (.rpr)
+
+# Materialize all pinned Ivan-VHS source repositories as ordinary files in DAK.
+#
+# Every source is exported from its exact upstream commit into source-portfolio/.
+# No gitlinks remain, no upstream .git directory is copied, and no source is
+# built or executed. SHA-1 and SHA-256 upstream repositories are both supported.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any, Mapping, Sequence
+make SCHEMA := "dak.source-portfolio.v5"
+make DEFAULT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY_RELATIVE := Path("federation/repositories.v4.json")
+make MATERIALIZATION_RELATIVE := Path("federation/source-materialization.v4.json")
+make SOURCE_ROOT := Path("source-portfolio")
+make SHA1 := re["compile"]("^[0-9a-f]{40}$")
+make SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make EXPECTED := {"pytyliki": ["Ivan-VHS/Pytyliki", "MIT", "sha1", "Pytyliki", "LICENSE"], "reaper": ["Ivan-VHS/Reaper", "Apache-2.0", "sha1", "Reaper", "LICENSE"], "oplague": ["Ivan-VHS/OPlague", "Apache-2.0", "sha1", "OPlague", "LICENSE"], "ventusample": ["Ivan-VHS/VentuSample", "Apache-2.0", "sha1", "VentuSample", "LICENSE"], "kaskad": ["Ivan-VHS/Kaskad", "Apache-2.0", "sha1", "Kaskad", "LICENSE"], "sam": ["Ivan-VHS/SAM", "Apache-2.0", "sha256", "SAM", "LICENSE"], "potreby": ["Ivan-VHS/Potreby", "Apache-2.0", "sha256", "Potreby", "LICENSE"], "dind": ["Ivan-VHS/DIND", "Apache-2.0", "sha256", "DIND", "LICENSE.rpr"], "noi": ["Ivan-VHS/Noi", "MIT", "sha256", "Noi", "LICENSE"], "kungen": ["Ivan-VHS/Kungen", "Apache-2.0", "sha256", "Kungen", "LICENSE"], "builder-upt": ["Ivan-VHS/Builder-UPT", "MIT", "sha256", "Builder-UPT", "LICENSE"]}
+# class PortfolioError(ValueError)
+# Invalid source registry, upstream checkout, or materialized file tree.
+craft _git(cwd) {
+    # py-try
+    make result := subprocess["run"](["git", "-C", str(cwd), args], false, true, true, "utf-8", "replace", timeout)
+    # py-except FileNotFoundError
+    # py-stmt: raise PortfolioError('Git is required to materialize the source portfolio') from error
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise PortfolioError(f"Git timed out: {' '.join(args)}") from error
+    if (check and result["returncode"]) {
+        make detail := (result["stderr"] or result["stdout"] or "unknown Git error")["strip"]()
+        # py-stmt: raise PortfolioError(f"git {' '.join(args)} failed: {detail[:2500]}")
+    }
+    yield result["stdout"]
+}
+
+craft _load_json(path, label) {
+    # py-try
+    if (path["stat"]()["st_size"] > ((2 * 1024) * 1024)) {
+        # py-stmt: raise PortfolioError(f'{label} exceeds the 2 MiB safety limit')
+    }
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise PortfolioError(f'cannot read {label}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise PortfolioError(f'invalid JSON in {label}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise PortfolioError(f'{label} root must be a JSON object')
+    }
+    yield value
+}
+
+craft validate_manifest(data) {
+    # Validate every source identity, exact object pin, license, and path.
+    if (not isinstance(data, dict)) {
+        yield ["registry root must be a JSON object"]
+    }
+    make fixed := {"schema": SCHEMA, "version": 5, "owner": "Ivan-VHS", "integration_host": "Ivan-VHS/DAK", "source_root": "source-portfolio", "materialization": "git-archive-to-ordinary-files"}
+    make errors := "[f'{key}: expected {expected!r}, got {data.get(key)!r}' for key, expected in fixed.items() if data.get(key) != expected]"
+    make entries := data["get"]("repositories")
+    if ((not isinstance(entries, list)) or (len(entries) != len(EXPECTED))) {
+        yield (errors + ["repositories must contain exactly " ++ text(len(EXPECTED)) ++ " projects"])
+    }
+    make seen := set()
+    make paths := set()
+    each item in entries {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("every repository entry must be an object")
+            continue
+        }
+        make project_id := item["get"]("id")
+        if ((not isinstance(project_id, str)) or (not (project_id in EXPECTED))) {
+            make _ := errors["append"]("unexpected repository id: " ++ text(project_id))
+            continue
+        }
+        if (project_id in seen) {
+            make _ := errors["append"]("duplicate repository id: " ++ text(project_id))
+        }
+        make _ := seen["add"](project_id)
+        # py-assign: repository, license_id, object_format, dirname, license_file = EXPECTED[project_id]
+        vary _tmp_assign := EXPECTED[project_id]
+        make repository := _tmp_assign[0]
+        make license_id := _tmp_assign[1]
+        make object_format := _tmp_assign[2]
+        make dirname := _tmp_assign[3]
+        make license_file := _tmp_assign[4]
+        make expected_url := "https://github.com/" ++ text(repository) ++ ".git"
+        make expected_path := "source-portfolio/" ++ text(dirname)
+        if (item["get"]("repository") != repository) {
+            make _ := errors["append"](text(project_id) ++ ": repository must be " ++ text(repository))
+        }
+        if (item["get"]("url") != expected_url) {
+            make _ := errors["append"](text(project_id) ++ ": repository URL must be " ++ text(expected_url))
+        }
+        if (item["get"]("license") != license_id) {
+            make _ := errors["append"](text(project_id) ++ ": expected license " ++ text(license_id))
+        }
+        if (item["get"]("license_file") != license_file) {
+            make _ := errors["append"](text(project_id) ++ ": license_file must be " ++ text(license_file))
+        }
+        if (item["get"]("default_branch") != "main") {
+            make _ := errors["append"](text(project_id) ++ ": default_branch must be main")
+        }
+        if (item["get"]("object_format") != object_format) {
+            make _ := errors["append"](text(project_id) ++ ": object_format must be " ++ text(object_format))
+        }
+        make pin := item["get"]("pinned_commit")
+        make pattern := pick((object_format == "sha1"), SHA1, SHA256)
+        if ((not isinstance(pin, str)) or (not pattern["fullmatch"](pin))) {
+            make _ := errors["append"](text(project_id) ++ ": pinned_commit must be a full " ++ text(object_format["upper"]()) ++ " object id")
+        }
+        make path := item["get"]("path")
+        if (path != expected_path) {
+            make _ := errors["append"](text(project_id) ++ ": materialized path must be " ++ text(expected_path))
+        }
+        if ((not isinstance(path, str)) or (path in paths)) {
+            make _ := errors["append"](text(project_id) ++ ": duplicated or invalid materialized path")
+        } else {
+            make _ := paths["add"](path)
+            make parsed := PurePosixPath(path)
+            if (parsed["is_absolute"]() or (".." in parsed["parts"]) or ("\\" in path)) {
+                make _ := errors["append"](text(project_id) ++ ": path must remain inside the DAK repository")
+            }
+        }
+        each field in ["domain", "responsibility", "runtime_boundary", "build_system"] {
+            vary value := item["get"](field)
+            if ((not isinstance(value, str)) or (not value["strip"]())) {
+                make _ := errors["append"](text(project_id) ++ ": " ++ text(field) ++ " must be non-empty text")
+            }
+        }
+        if ((item["get"]("auto_build") != false) or (item["get"]("auto_execute") != false)) {
+            make _ := errors["append"](text(project_id) ++ ": auto_build and auto_execute must both be false")
+        }
+        make inventory := item["get"]("inventory")
+        if (not isinstance(inventory, dict)) {
+            make _ := errors["append"](text(project_id) ++ ": inventory must be an object")
+        } else {
+            each key in ["tree_entries", "tracked_files", "tracked_bytes", "hidden_files"] {
+                vary value := inventory["get"](key)
+                if ((not isinstance(value, int)) or (value < 0)) {
+                    make _ := errors["append"](text(project_id) ++ ": inventory." ++ text(key) ++ " must be a non-negative integer")
+                }
+            }
+        }
+    }
+    make missing := (set(EXPECTED) - seen)
+    if missing {
+        make _ := errors["append"]("missing repositories: " ++ text(", "["join"](sorted(missing))))
+    }
+    make rules := data["get"]("rules")
+    if ((not isinstance(rules, list)) or (not rules) or any("(not isinstance(x, str) or not x.strip() for x in rules)")) {
+        make _ := errors["append"]("rules must be a non-empty array of text")
+    }
+    yield errors
+}
+
+craft load_registry(root) {
+    make registry := _load_json((root / REGISTRY_RELATIVE), str(REGISTRY_RELATIVE))
+    make errors := validate_manifest(registry)
+    if errors {
+        # py-stmt: raise PortfolioError('\n'.join(errors))
+    }
+    yield registry
+}
+
+craft _safe_extract(archive_path, destination) {
+    make _ := destination["mkdir"](true, true)
+    # py-try
+    # py-with: tarfile.open(archive_path, mode='r:')
+    make members := archive["getmembers"]()
+    each member in members {
+        make relative := PurePosixPath(member["name"])
+        if (relative["is_absolute"]() or (".." in relative["parts"]) or (not relative["parts"])) {
+            # py-stmt: raise PortfolioError(f'unsafe path in upstream Git archive: {member.name!r}')
+        }
+    }
+    make _ := archive["extractall"](destination, members, "data")
+    # py-except (tarfile.TarError, OSError)
+    # py-stmt: raise PortfolioError(f'cannot extract upstream Git archive: {error}') from error
+}
+
+craft _file_inventory(root) {
+    vary count := 0
+    vary total_bytes := 0
+    vary hidden := 0
+    each _item in os["walk"](root, false) {
+        make current_path := Path(current)
+        # py-assign: directories[:] = sorted(directories)
+        vary _tmp_assign := sorted(directories)
+        each name in list(directories) {
+            vary item := (current_path / name)
+            if item["is_symlink"]() {
+                make _ := directories["remove"](name)
+                change count := (count + 1)
+                change total_bytes := (total_bytes + len(os["readlink"](item)["encode"]("utf-8", "surrogateescape")))
+                vary relative := item["relative_to"](root)["as_posix"]()
+                if any("(part.startswith('.') for part in PurePosixPath(relative).parts)") {
+                    change hidden := (hidden + 1)
+                }
+            }
+        }
+        each name in files {
+            vary item := (current_path / name)
+            if (item["name"] == ".git") {
+                # py-stmt: raise PortfolioError('a Git metadata directory or file leaked into the source snapshot')
+            }
+            if item["is_symlink"]() {
+                vary size := len(os["readlink"](item)["encode"]("utf-8", "surrogateescape"))
+            } else {
+                vary size := item["stat"]()["st_size"]
+            }
+            change count := (count + 1)
+            change total_bytes := (total_bytes + size)
+            vary relative := item["relative_to"](root)["as_posix"]()
+            if any("(part.startswith('.') for part in PurePosixPath(relative).parts)") {
+                change hidden := (hidden + 1)
+            }
+        }
+    }
+    yield {"tracked_files": count, "tracked_bytes": total_bytes, "hidden_files": hidden}
+}
+
+craft _check_no_dirty_source(root, destination, marker_exists) {
+    if (not destination["exists"]()) {
+        yield nothing
+    }
+    if (not marker_exists) {
+        # py-stmt: raise PortfolioError(f'{destination.relative_to(root)} exists without the materialization marker; refusing to overwrite user data')
+    }
+    make relative := destination["relative_to"](root)["as_posix"]()
+    make dirty := _git(root, "status", "--porcelain", "--untracked-files=all", "--", relative, false)
+    if dirty["strip"]() {
+        # py-stmt: raise PortfolioError(f'{relative} contains local changes. Commit or move them before materializing; no source files were replaced.')
+    }
+}
+
+craft _export_one(root, item, temporary_root) {
+    make repository := item["repository"]
+    make checkout := (temporary_root / "checkout-" ++ text(item["id"]))
+    make export := (temporary_root / "export-" ++ text(item["id"]))
+    make archive_path := (temporary_root / text(item["id"]) ++ ".tar")
+    make url := item["url"]
+    make pin := item["pinned_commit"]
+    make _ := _git(root, "clone", "--no-checkout", "--depth=1", "--no-tags", url, str(checkout))
+    make object_format := _git(checkout, "rev-parse", "--show-object-format")["strip"]()
+    if (object_format != item["object_format"]) {
+        # py-stmt: raise PortfolioError(f"{repository}: expected {item['object_format']} objects, got {object_format}")
+    }
+    make origin := _git(checkout, "remote", "get-url", "origin")["strip"]()
+    if (origin != url) {
+        # py-stmt: raise PortfolioError(f'{repository}: cloned origin does not match the canonical URL')
+    }
+    make _ := _git(checkout, "fetch", "--depth=1", "origin", pin)
+    make _ := _git(checkout, "checkout", "--detach", pin)
+    make actual := _git(checkout, "rev-parse", "HEAD")["strip"]()
+    if (actual != pin) {
+        # py-stmt: raise PortfolioError(f'{repository}: checkout {actual} does not match pin {pin}')
+    }
+    make nested := _git(checkout, "ls-tree", "-r", pin)
+    if any("(line.startswith('160000 commit ') for line in nested.splitlines())") {
+        # py-stmt: raise PortfolioError(f'{repository}: nested Git submodules need an explicit inclusion policy; refusing a partial export')
+    }
+    make _ := _git(checkout, "archive", "--format=tar", "--output=" ++ text(archive_path), pin)
+    make _ := _safe_extract(archive_path, export)
+    make counts := _file_inventory(export)
+    make expected := item["inventory"]
+    each key in ["tracked_files", "tracked_bytes", "hidden_files"] {
+        if (counts[key] != expected[key]) {
+            # py-stmt: raise PortfolioError(f'{repository}: exported {key}={counts[key]}, inventory expects {expected[key]}')
+        }
+    }
+    yield {"id": item["id"], "repository": repository, "commit": pin, "object_format": object_format, "path": item["path"]}
+}
+
+craft sync_sources(root, registry) {
+    change root := root["resolve"]()
+    make marker := (root / MATERIALIZATION_RELATIVE)
+    make marker_exists := marker["is_file"]()
+    each item in registry["repositories"] {
+        vary target := (root / item["path"])
+        make _ := _check_no_dirty_source(root, target, marker_exists)
+    }
+    make build_root := (root / "build")
+    make _ := build_root["mkdir"](true, true)
+    make materialized := []
+    # py-with: tempfile.TemporaryDirectory(prefix='duck-source-portfolio-', dir=build_root)
+    make temporary_root := Path(temporary)
+    each item in registry["repositories"] {
+        make exported := _export_one(root, item, temporary_root)
+        vary target := (root / item["path"])
+        make staged := (temporary_root / "staged-" ++ text(item["id"]))
+        make _ := shutil["move"](str((temporary_root / "export-" ++ text(item["id"]))), staged)
+        if target["exists"]() {
+            make _ := shutil["rmtree"](target)
+        }
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := shutil["move"](str(staged), target)
+        make _ := materialized["append"](exported)
+    }
+    make record := {"schema": "dak.source-materialization.v4", "version": 4, "source_root": "source-portfolio", "repositories": materialized, "verification": {"all_sources_at_exact_commit": true, "hidden_tracked_files_included": true, "upstream_git_metadata_copied": false, "upstream_file_paths_preserved": true, "licenses_preserved": true, "automatic_build": false, "automatic_execution": false}}
+    make _ := marker["parent"]["mkdir"](true, true)
+    make temporary_marker := marker["with_name"]((marker["name"] + ".tmp"))
+    make _ := temporary_marker["write_text"]((json["dumps"](record, false, 2) + "\n"), "utf-8", "\n")
+    make _ := os["replace"](temporary_marker, marker)
+    yield record
+}
+
+craft status_report(root, registry) {
+    change root := root["resolve"]()
+    make marker_path := (root / MATERIALIZATION_RELATIVE)
+    vary marker := nothing
+    if marker_path["is_file"]() {
+        # py-try
+        change marker := _load_json(marker_path, str(MATERIALIZATION_RELATIVE))
+        # py-except PortfolioError
+        change marker := nothing
+    }
+    make rows := []
+    each item in registry["repositories"] {
+        make target := (root / item["path"])
+        if (not target["is_dir"]()) {
+            vary state := "not_materialized"
+            vary actual := nothing
+        } else {
+            vary actual := _file_inventory(target)
+            make expected := item["inventory"]
+            vary state := pick(all("(actual[key] == expected[key] for key in ('tracked_files', 'tracked_bytes', 'hidden_files'))"), "ready", "inventory_mismatch")
+            if (marker == nothing) {
+                vary state := "missing_materialization_record"
+            } else {
+                make recorded := "{row.get('id'): row for row in marker.get('repositories', []) if isinstance(row, dict)}"["get"](item["id"])
+                if ((not recorded) or (recorded["get"]("commit") != item["pinned_commit"])) {
+                    vary state := "pin_record_mismatch"
+                }
+            }
+        }
+        make _ := rows["append"]({"id": item["id"], "repository": item["repository"], "path": item["path"], "expected_commit": item["pinned_commit"], "actual_inventory": actual, "state": state})
+    }
+    yield {"schema": "dak.source-portfolio-status.v4", "repositories": rows, "ready": sum("(row['state'] == 'ready' for row in rows)"), "total": len(rows), "materialization_record": (marker != nothing)}
+}
+
+craft run_action(root, action) {
+    change root := root["expanduser"]()["resolve"]()
+    make registry := load_registry(root)
+    if (action == "sync") {
+        make sync := sync_sources(root, registry)
+        vary report := status_report(root, registry)
+        # py-assign: report['materialized'] = sync
+        vary _tmp_assign := sync
+    } else {
+        vary report := status_report(root, registry)
+    }
+    # py-assign: report['validated'] = True
+    vary _tmp_assign := true
+    # py-assign: report['action'] = action
+    change _tmp_assign := action
+    yield report
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("action", ["validate", "status", "sync"])
+    make _ := parser["add_argument"]("--root", Path, DEFAULT_ROOT)
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make root := args["root"]["expanduser"]()["resolve"]()
+    make registry := load_registry(root)
+    if (args["action"] == "validate") {
+        vary result := {"schema": "dak.source-portfolio-validation.v4", "validated": true, "repositories": len(registry["repositories"]), "action": "validate"}
+    } else {
+        vary result := run_action(root, args["action"])
+    }
+    if args["json"] {
+        emit json["dumps"](result, false, 2)
+    } else {
+        emit "DAK source portfolio: " ++ text(args["action"])
+        if (args["action"] == "validate") {
+            emit "Registry valid: " ++ text(len(registry["repositories"])) ++ " repositories."
+        } else {
+            each item in result["repositories"] {
+                make counts := (item["get"]("actual_inventory") or {})
+                emit text(item["state"]) ++ " " ++ text(item["id"]) ++ " " ++ text(counts["get"]("tracked_files", 0)) ++ " files"
+            }
+            emit "Ready: " ++ text(result["ready"]) ++ "/" ++ text(result["total"])
+        }
+    }
+    yield pick(((args["action"] == "status") and (result["ready"] != result["total"])), 1, 0)
+    # py-except (PortfolioError, OSError, ValueError, subprocess.SubprocessError)
+    if args["json"] {
+        emit json["dumps"]({"schema": "dak.source-portfolio-error.v4", "validated": false, "error": str(error)}, false, 2)
+    } else {
+        emit "DAK source portfolio: " ++ text(error)
+    }
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

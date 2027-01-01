@@ -1,0 +1,74 @@
+# NVMe controller, queue and command admission policy.
+# PCI discovery, BAR mapping, DMA, doorbells and completion polling stay native.
+# Controller: [vendor, device, class, subclass, prog_if, version, namespaces, queues].
+# Queue: [depth, sq_entry_bytes, cq_entry_bytes, sq_alignment, cq_alignment].
+# Command: [opcode, nsid, lba, blocks, prp1, prp2, command_id].
+
+import "abi.rpr" as driver_abi
+import "dma.rpr" as dma
+import "mmio.rpr" as mmio
+
+craft nvme_integer(value) {
+    when kind(value) != "number" { yield false }
+    yield value % 1 == 0
+}
+
+export craft nvme_controller_valid(controller) {
+    when kind(controller) != "list" or size(controller) != 8 { yield false }
+    each index in range(0, 8) {
+        when not nvme_integer(controller[index]) { yield false }
+    }
+    when controller[0] <= 0 or controller[0] > 65535 or controller[1] <= 0 or controller[1] > 65535 { yield false }
+    when controller[2] != 1 or controller[3] != 8 or controller[4] != 2 { yield false }
+    when controller[5] < 65536 or controller[6] < 1 or controller[6] > 256 { yield false }
+    when controller[7] < 1 or controller[7] > 64 { yield false }
+    yield true
+}
+
+export craft nvme_queue_valid(queue) {
+    when kind(queue) != "list" or size(queue) != 5 { yield false }
+    each value in queue {
+        when not nvme_integer(value) { yield false }
+    }
+    when queue[0] != 2 and queue[0] != 4 and queue[0] != 8 and queue[0] != 16 and queue[0] != 32 and queue[0] != 64 { yield false }
+    when queue[1] != 64 or queue[2] != 16 or queue[3] != 64 or queue[4] != 16 { yield false }
+    yield true
+}
+
+export craft nvme_command_valid(command) {
+    when kind(command) != "list" or size(command) != 7 { yield false }
+    each value in command {
+        when not nvme_integer(value) { yield false }
+    }
+    when command[0] != 0 and command[0] != 1 and command[0] != 2 { yield false }
+    when command[6] <= 0 or command[6] > 65535 { yield false }
+    when command[0] == 0 {
+        yield command[1] > 0 and command[2] == 0 and command[3] == 0 and command[4] == 0 and command[5] == 0
+    }
+    when command[1] <= 0 or command[2] < 0 or command[3] < 1 or command[3] > 65536 { yield false }
+    when command[2] > 9223372036854775807 - command[3] { yield false }
+    when command[4] <= 0 or command[5] < 0 { yield false }
+    when command[5] != 0 and command[5] % 4096 != 0 { yield false }
+    yield true
+}
+
+export craft nvme_controller_admission(controller, queue, sq, cq, registers, driver, expected_abi, buses, grants) {
+    when not nvme_controller_valid(controller) { yield ["deny", "invalid-pci-controller"] }
+    when not nvme_queue_valid(queue) { yield ["deny", "invalid-queue-layout"] }
+    when not dma["buffer_valid"](sq) or not dma["buffer_valid"](cq) { yield ["deny", "invalid-dma-buffer"] }
+    when sq[2] < queue[0] * queue[1] or cq[2] < queue[0] * queue[2] { yield ["deny", "queue-buffer-too-small"] }
+    when sq[4] != "to-device" and sq[4] != "bidirectional" { yield ["deny", "submission-direction-mismatch"] }
+    when cq[4] != "from-device" and cq[4] != "bidirectional" { yield ["deny", "completion-direction-mismatch"] }
+    when sq[6] != "mapped" or cq[6] != "mapped" { yield ["deny", "dma-buffer-not-iommu-mapped"] }
+    when not mmio["region_valid"](registers) { yield ["deny", "invalid-register-window"] }
+    when registers[3] != "rw" or registers[4] != "little" or not registers[6] { yield ["deny", "register-window-not-mapped-or-access-mismatch"] }
+    when driver_abi["load_policy"](driver, expected_abi, buses, grants) != "descriptor-approved" {
+        yield ["deny", "driver-abi-or-capability-denied"]
+    }
+    yield ["admit-policy-only", "nvme", controller[0], controller[1], queue[0]]
+}
+
+export craft nvme_command_admission(command) {
+    when not nvme_command_valid(command) { yield ["deny", "invalid-command"] }
+    yield ["admit-policy-only", command[0], command[1], command[6]]
+}

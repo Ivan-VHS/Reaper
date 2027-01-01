@@ -1,0 +1,66 @@
+# Reaper owns policy and release disposition; VentuSample owns rendering and measurement.
+export craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft assurance_report_valid(report) {
+    when kind(report) != "list" or size(report) != 16 { yield false }
+    when report[0] != "ventusample.industry-assurance.v1" { yield false }
+    when not contains([
+        "sample_pack_production_2026",
+        "studio_intermediate_2026",
+        "broadcast_programme_2026",
+        "platform_master_2026",
+        "archive_master_2026"
+    ], report[1]) { yield false }
+    when not valid_integer(report[2], 1, 4096) or
+         not valid_integer(report[3], 0, 4096) or
+         not valid_integer(report[4], 0, 4096) or
+         not valid_integer(report[5], 0, 4096) or
+         not valid_integer(report[6], 0, 4096) or
+         not valid_integer(report[7], 0, 4096) { yield false }
+    when not valid_integer(report[8], 0, 100) { yield false }
+    when not valid_integer(report[9], -120000, 12000) or
+         not valid_integer(report[10], -12000, 0) { yield false }
+    when kind(report[11]) != "boolean" or kind(report[12]) != "boolean" { yield false }
+    when not valid_integer(report[13], 0, 4096) { yield false }
+    when kind(report[14]) != "boolean" or kind(report[15]) != "boolean" { yield false }
+    yield true
+}
+
+export craft assurance_profile_implemented(profile_id) {
+    yield profile_id == "sample_pack_production_2026"
+}
+
+export craft assurance_technical_disposition(report) {
+    when not assurance_report_valid(report) { yield "REJECT_INVALID_ASSURANCE_REPORT" }
+    when not assurance_profile_implemented(report[1]) { yield "REJECT_PROFILE_NOT_IMPLEMENTED" }
+    when report[3] != report[2] { yield "REJECT_UNVERIFIED_AUDIO_ASSET" }
+    when report[4] > 0 or report[5] > 0 or report[11] != true or
+         report[12] != true or report[8] < 75 or report[9] > report[10] {
+        yield "REJECT_TECHNICAL_NONCONFORMITY"
+    }
+    yield "TECHNICALLY_CONFORMANT"
+}
+
+# The release gate is autonomous: there is no manual-review state or approval queue.
+# Unknown provenance and unsupported external inputs are blocked by policy.
+export craft assurance_distribution_disposition(report) {
+    when assurance_technical_disposition(report) != "TECHNICALLY_CONFORMANT" {
+        yield "NOT_READY"
+    }
+    when report[6] > 0 or report[7] > 0 or report[13] > 0 or
+         report[14] != true or report[15] != true {
+        yield "BLOCKED_AUTOMATIC_POLICY"
+    }
+    yield "READY_FOR_AUTOMATIC_DISTRIBUTION"
+}
+
+export craft assurance_final_disposition(report) {
+    make technical := assurance_technical_disposition(report)
+    when technical != "TECHNICALLY_CONFORMANT" { yield technical }
+    when assurance_distribution_disposition(report) != "READY_FOR_AUTOMATIC_DISTRIBUTION" {
+        yield "BLOCKED_AUTOMATIC_POLICY"
+    }
+    yield "READY_FOR_AUTOMATIC_DISTRIBUTION"
+}

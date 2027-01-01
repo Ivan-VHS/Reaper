@@ -1,0 +1,22 @@
+# Potreby v0.4.0 application-core checks.
+import "../source/application_core.rpr" as app
+import "../source/potreby_round_8slots_v2.rpr" as round
+
+make eight := [0, 1, 2, 0, 1, 2, 0, 1]
+make seven := [0, 1, 2, 0, 1, 2, 0]
+make p1 := round["make_fighter"](1, 100, 100.0, 1, 10.0, 20.0, 30.0)
+make p2 := round["make_fighter"](2, 100, 120.0, -1, 10.0, 20.0, 30.0)
+
+assert(app["application_identity"]()["round_planner_slots"] == 8,
+       "the round planner always has eight slots")
+make ready := app["prepare_round"](eight, eight, p1, p2, 2.0)
+assert(ready[0] == "ready", "two valid eight-action plans prepare a round")
+assert(ready[1][1] == 2700, "the round starts with a 45-second 60 Hz timer")
+make rejected := app["prepare_round"](seven, eight, p1, p2, 2.0)
+assert(rejected[0] == "blocked", "seven actions cannot start a round")
+make manual := app["simulation_tick"](ready[1], 0.016666667, true)
+assert(manual[0] == "blocked", "manual combat input is denied during automatic resolution")
+assert(app["lifecycle_transition_valid"]("ready", "resolving"),
+       "ready round may enter automatic resolution")
+
+emit "POTREBY_APPLICATION_CORE: PASS"

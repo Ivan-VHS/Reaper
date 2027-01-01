@@ -1,0 +1,73 @@
+# Converted from Python: tests/test_neuro_improve_security.py
+# Target language: Reaper (.rpr)
+
+# Security regression tests for the DAK model-provider boundary.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import threading
+# py-import: import unittest
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "agent")))
+# py-import: from neuro_improve import call_model, validate_endpoint
+# class ProviderEndpointTests(unittest.TestCase)
+craft ProviderEndpointTests__test_rejects_query_strings_and_fragments(self) {
+    each endpoint in ["https://provider.example/v1/chat/completions?api_key=secret", "https://provider.example/v1/chat/completions#fragment"] {
+        # py-with: self.subTest(endpoint=endpoint)
+        # py-with: self.assertRaises(RuntimeError)
+        make _ := validate_endpoint(endpoint)
+    }
+}
+
+craft ProviderEndpointTests__test_rejects_non_loopback_plain_http(self) {
+    # py-with: self.assertRaises(RuntimeError)
+    make _ := validate_endpoint("http://provider.example/v1/chat/completions")
+}
+
+craft ProviderEndpointTests__test_accepts_loopback_http_for_local_models(self) {
+    make _ := self["assertEqual"](validate_endpoint("http://127.0.0.1:8080/v1/chat/completions"), "http://127.0.0.1:8080/v1/chat/completions")
+}
+
+# class RedirectIsolationTests(unittest.TestCase)
+craft RedirectIsolationTests__test_authenticated_request_is_not_followed_to_redirect_target(self) {
+    make captured_authorization := []
+    # class Handler(BaseHTTPRequestHandler)
+    craft Handler__do_POST(self) {
+        if (self["path"] == "/redirect") {
+            make _ := self["send_response"](307)
+            make _ := self["send_header"]("Location", "http://127.0.0.1:" ++ text(self["server"]["server_port"]) ++ "/capture")
+            make _ := self["end_headers"]()
+            yield nothing
+        }
+        if (self["path"] == "/capture") {
+            make _ := captured_authorization["append"](self["headers"]["get"]("Authorization"))
+            make _ := self["send_response"](200)
+            make _ := self["send_header"]("Content-Type", "application/json")
+            make _ := self["end_headers"]()
+            make _ := self["wfile"]["write"]("b'{\"choices\":[{\"message\":{\"content\":\"{}\"}}]}'")
+            yield nothing
+        }
+        make _ := self["send_error"](404)
+    }
+
+    craft Handler__log_message(self, _format) {
+        yield nothing
+    }
+
+    make server := ThreadingHTTPServer(["127.0.0.1", 0], Handler)
+    make worker := threading["Thread"](server["serve_forever"], true)
+    make _ := worker["start"]()
+    # py-try
+    make endpoint := "http://127.0.0.1:" ++ text(server["server_port"]) ++ "/redirect"
+    # py-with: self.assertRaises(RuntimeError)
+    make _ := call_model([], endpoint, "local-test-model", "test-secret", "Ivan-VHS/DAK", ("0" * 40))
+    make _ := self["assertEqual"](captured_authorization, [])
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := worker["join"](2)
+    make _ := server["server_close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

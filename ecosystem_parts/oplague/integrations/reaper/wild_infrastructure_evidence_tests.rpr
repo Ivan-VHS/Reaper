@@ -1,0 +1,33 @@
+import "wild_infrastructure_evidence.rpr" as wild
+
+make digest := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+make valid_observation := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-001", "sensor-01", "temperature",
+    21.5, "celsius", -20, 80, 1000, 60000, "verified", "read_only", digest
+]
+make mutating_observation := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-002", "sensor-01", "temperature",
+    21.5, "celsius", -20, 80, 1000, 60000, "verified", "read_write", digest
+]
+make anomalous_observation := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-003", "sensor-02", "vibration_rms",
+    99, "mm_s", 0, 20, 1000, 60000, "verified", "read_only", digest
+]
+make uncalibrated_observation := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-004", "sensor-03", "humidity",
+    50, "percent", 0, 100, 1000, 60000, "unverified", "read_only", digest
+]
+
+assert(wild["wild_observation_valid"](valid_observation), "read-only observation envelope accepted")
+assert(not wild["wild_observation_valid"](mutating_observation), "write-capable source rejected")
+assert(wild["wild_observation_disposition"](valid_observation, 2000) == "admit-read-only-evidence", "fresh calibrated observation admitted")
+assert(wild["wild_observation_disposition"](valid_observation, 70000) == "retain-stale-read-only-evidence", "stale data retained but not admitted as current")
+assert(wild["wild_observation_disposition"](anomalous_observation, 2000) == "retain-anomalous-read-only-evidence", "out-of-range evidence retained for review")
+assert(wild["wild_observation_disposition"](uncalibrated_observation, 2000) == "quarantine-calibration", "uncalibrated evidence quarantined")
+assert(not wild["wild_observation_valid"]([
+    wild.WILD_OBSERVATION_SCHEMA, "obs-005", "sensor-04", "unknown",
+    1, "unit", 0, 2, 1000, 60000, "verified", "read_only", digest
+]), "unknown sensor type rejected")
+assert(wild["wild_structural_verdict"]() == "not-provided-by-read-only-observation", "no structural certification is inferred")
+
+emit "OPLAGUE_WILD_INFRASTRUCTURE_EVIDENCE:PASS"

@@ -1,0 +1,116 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_inspector.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib, stat, tempfile, unittest, zipfile
+# py-import: from pathlib import Path
+# py-import: from oplage_app import MAX_INF_BYTES
+# py-import: from oplague_app import inspect_package, parse_inf_text
+make SAMPLE := "[Version]\nClass=Net\nProvider=%Vendor%\nDriverVer=11/19/2026,1.2.3.4\nCatalogFile=sample.cat\n\n[Manufacturer]\nProvider=Wrong\n"
+# class InspectorTests(unittest.TestCase)
+craft InspectorTests__test_inf_parser_limits_values_to_version_section(self) {
+    make result := parse_inf_text(SAMPLE)
+    make _ := self["assertEqual"](result["class"], "Net")
+    make _ := self["assertEqual"](result["provider"], "%Vendor%")
+    make _ := self["assertNotIn"]("wrong", result["values"]())
+}
+
+craft InspectorTests__test_inf_hash(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "sample.inf")
+    make _ := path["write_text"](SAMPLE, "utf-8")
+    make result := inspect_package(path)
+    make _ := self["assertEqual"](result["sha256"], hashlib["sha256"](path["read_bytes"]())["hexdigest"]())
+}
+
+craft InspectorTests__test_zip_metadata_without_extraction(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "driver.zip")
+    # py-with: zipfile.ZipFile(path, 'w')
+    make _ := archive["writestr"]("sample.inf", SAMPLE)
+    make _ := archive["writestr"]("sample.cat", "b'catalog'")
+    make result := inspect_package(path)
+    make _ := self["assertEqual"](result["entry_count"], 2)
+    make _ := self["assertEqual"](result["inf_files"][0]["metadata"]["class"], "Net")
+    make _ := self["assertEqual"](result["catalog_files"], ["sample.cat"])
+    make _ := self["assertFalse"]((Path(folder) / "sample.inf")["exists"]())
+}
+
+craft InspectorTests__test_rejects_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "unsafe.zip")
+    # py-with: zipfile.ZipFile(path, 'w')
+    make _ := archive["writestr"]("../escape.inf", SAMPLE)
+    # py-with: self.assertRaisesRegex(ValueError, 'Unsafe archive path')
+    make _ := inspect_package(path)
+}
+
+craft InspectorTests__test_rejects_case_insensitive_duplicate_archive_paths(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "duplicate.zip")
+    # py-with: zipfile.ZipFile(path, 'w')
+    make _ := archive["writestr"]("driver.inf", SAMPLE)
+    make _ := archive["writestr"]("DRIVER.INF", SAMPLE)
+    # py-with: self.assertRaisesRegex(ValueError, 'Duplicate archive path')
+    make _ := inspect_package(path)
+}
+
+craft InspectorTests__test_rejects_symlink_entries_without_extracting_them(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "symlink.zip")
+    make link := zipfile["ZipInfo"]("payload.inf")
+    # py-assign: link.create_system = 3
+    vary _tmp_assign := 3
+    # py-assign: link.external_attr = (stat.S_IFLNK | 511) << 16
+    change _tmp_assign := bin_op("LShift", bin_op("BitOr", stat["S_IFLNK"], 511), 16)
+    # py-with: zipfile.ZipFile(path, 'w')
+    make _ := archive["writestr"](link, SAMPLE)
+    # py-with: self.assertRaisesRegex(ValueError, 'Non-regular archive entry')
+    make _ := inspect_package(path)
+}
+
+craft InspectorTests__test_rejects_non_canonical_dot_segments(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "dot-segment.zip")
+    # py-with: zipfile.ZipFile(path, 'w')
+    make _ := archive["writestr"]("nested/./driver.inf", SAMPLE)
+    # py-with: self.assertRaisesRegex(ValueError, 'Unsafe archive path')
+    make _ := inspect_package(path)
+}
+
+craft InspectorTests__test_oversized_direct_inf_is_rejected_before_reading(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "oversized.inf")
+    # py-with: path.open('wb')
+    make _ := stream["truncate"]((MAX_INF_BYTES + 1))
+    # py-with: self.assertRaisesRegex(ValueError, 'INF file is too large')
+    make _ := inspect_package(path)
+}
+
+craft InspectorTests__test_rejects_unknown_extension(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "payload.bin")
+    make _ := path["write_bytes"]("b'x'")
+    # py-with: self.assertRaisesRegex(ValueError, 'Supported package formats')
+    make _ := inspect_package(path)
+}
+
+craft InspectorTests__test_inf_and_zip_reports_include_model_id_evidence(self) {
+    make model_inf := (SAMPLE + "\n[Manufacturer]\n%Vendor%=Models,NTamd64\n[Models.NTamd64]\n%Adapter%=Install, PCI\\VEN_1234&DEV_ABCD\n")
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make inf_path := (root / "network.inf")
+    make _ := inf_path["write_text"](model_inf, "utf-8")
+    make direct := inspect_package(inf_path)
+    make _ := self["assertEqual"](direct["compatibility"]["hardware_ids"], ["PCI\\VEN_1234&DEV_ABCD"])
+    make _ := self["assertEqual"](direct["compatibility"]["architectures"], ["x64"])
+    make zip_path := (root / "network.zip")
+    # py-with: zipfile.ZipFile(zip_path, 'w')
+    make _ := archive["writestr"]("network.inf", model_inf)
+    make zipped := inspect_package(zip_path)
+    make _ := self["assertEqual"](zipped["inf_files"][0]["compatibility"]["hardware_ids"], ["PCI\\VEN_1234&DEV_ABCD"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

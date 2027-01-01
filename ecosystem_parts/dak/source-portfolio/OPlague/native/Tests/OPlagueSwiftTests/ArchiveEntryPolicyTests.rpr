@@ -1,0 +1,56 @@
+# Converted from Swift: source-portfolio/OPlague/native/Tests/OPlagueSwiftTests/ArchiveEntryPolicyTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import OPlagueSwift
+
+# swift: final class ArchiveEntryPolicyTests: XCTestCase {
+    # swift: private let limits = ArchiveLimits(maxEntries: 100, maxEntryBytes: 1_000, maxTotalBytes: 10_000)
+
+    craft testAcceptsBoundedRelativeEntry() {
+        # swift: try ArchiveEntryPolicy.validate(
+            # swift: path: "drivers/vendor/device.inf", uncompressedBytes: 256,
+            # swift: priorTotalBytes: 512, entryIndex: 3, limits: limits
+        # swift: )
+    }
+
+    craft testRejectsParentTraversal() {
+        # swift: XCTAssertThrowsError(try ArchiveEntryPolicy.validate(
+            # swift: path: "drivers/../../payload.dll", uncompressedBytes: 10,
+            # swift: priorTotalBytes: 0, entryIndex: 0, limits: limits
+        # swift: )) { XCTAssertEqual($0 as? ArchiveEntryViolation, .traversalOrEmptyComponent) }
+    }
+
+    craft testRejectsAbsoluteAndDriveQualifiedPaths() {
+        # swift: for path in ["/windows/system32/a.sys", "C:/windows/a.sys"] {
+            # swift: XCTAssertThrowsError(try ArchiveEntryPolicy.validate(
+                # swift: path: path, uncompressedBytes: 10, priorTotalBytes: 0,
+                # swift: entryIndex: 0, limits: limits
+            # swift: ))
+        }
+    }
+
+    craft testRejectsBackslashAndAlternateDataStreams() {
+        # swift: for path in ["folder\\payload.sys", "folder/payload.sys:stream"] {
+            # swift: XCTAssertThrowsError(try ArchiveEntryPolicy.validate(
+                # swift: path: path, uncompressedBytes: 10, priorTotalBytes: 0,
+                # swift: entryIndex: 0, limits: limits
+            # swift: )) { XCTAssertEqual($0 as? ArchiveEntryViolation, .unsupportedPathByte) }
+        }
+    }
+
+    craft testRejectsAggregateLimitWithoutIntegerOverflow() {
+        # swift: XCTAssertThrowsError(try ArchiveEntryPolicy.validate(
+            # swift: path: "large.bin", uncompressedBytes: 9_001,
+            # swift: priorTotalBytes: 1_000, entryIndex: 0,
+            # swift: limits: ArchiveLimits(maxEntries: 10, maxEntryBytes: UInt64.max, maxTotalBytes: 10_000)
+        # swift: )) { XCTAssertEqual($0 as? ArchiveEntryViolation, .totalSizeExceeded) }
+    }
+
+    craft testRejectsEntryIndexOutsideLimit() {
+        # swift: XCTAssertThrowsError(try ArchiveEntryPolicy.validate(
+            # swift: path: "file.bin", uncompressedBytes: 1,
+            # swift: priorTotalBytes: 0, entryIndex: 100, limits: limits
+        # swift: )) { XCTAssertEqual($0 as? ArchiveEntryViolation, .entryCountExceeded) }
+    }
+}

@@ -1,0 +1,45 @@
+# Converted from JavaScript Module: integrated/DAK/ecosystem/mora/tests/continuity-panel.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { continuityPanelMarkup, normalizeLocalApiBase } from "../continuity-panel.js";
+
+make app := await readFile(new URL("../app.js", import.meta.url), "utf8")
+make html := await readFile(new URL("../index.html", import.meta.url), "utf8")
+make worker := await readFile(new URL("../service-worker.js", import.meta.url), "utf8")
+make registry := JSON.parse(await readFile(new URL("../../../mora/apps.json", import.meta.url), "utf8"))
+
+# mjs: test("Continuity is registered in the launcher, runtime app map and PWA asset cache", () => {
+  # mjs: assert.ok(html.includes('data-app="continuity"'));
+  # mjs: assert.ok(app.includes('case "continuity":'));
+  # mjs: assert.ok(app.includes("initializeContinuityPanel(appWindow)"));
+  # mjs: assert.ok(registry.built_in_apps.some((entry) => entry.id === "continuity"));
+  # mjs: assert.ok(worker.includes('"./continuity-panel.js"'));
+# mjs: });
+
+# mjs: test("panel exposes read-only LCO and ecosystem evidence surfaces", () => {
+  make markup := continuityPanelMarkup()
+  # mjs: assert.ok(markup.includes('data-continuity-action="summary"'));
+  # mjs: assert.ok(markup.includes('data-continuity-action="observations"'));
+  # mjs: assert.ok(markup.includes('data-continuity-action="evidence"'));
+  # mjs: assert.ok(markup.includes('data-continuity-api-token'));
+  # mjs: assert.ok(markup.includes("read-only"));
+  # mjs: assert.ok(markup.includes("producer_asserted_unverified"));
+# mjs: });
+
+# mjs: test("local API origin validation rejects non-loopback and unsafe URL forms", () => {
+  # mjs: assert.equal(normalizeLocalApiBase("http://127.0.0.1:8765"), "http://127.0.0.1:8765");
+  # mjs: assert.equal(normalizeLocalApiBase("http://localhost:8765/"), "http://localhost:8765");
+  # mjs: for (const value of [
+    # mjs: "https://127.0.0.1:8765",
+    # mjs: "http://example.com:8765",
+    # mjs: "http://127.0.0.1",
+    # mjs: "http://user@127.0.0.1:8765",
+    # mjs: "http://127.0.0.1:8765/private",
+    # mjs: "http://127.0.0.1:8765/?token=secret"
+  # mjs: ]) {
+    # mjs: assert.throws(() => normalizeLocalApiBase(value), /локальн|порт|URL/i, value);
+  }
+# mjs: });

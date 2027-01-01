@@ -1,0 +1,41 @@
+import "motion_asset_audit.rpr" as motion
+
+make attacks := ["punch_right_hand", "punch_left_hand", "kick_right_leg", "kick_left_leg"]
+make fighters := []
+each slot in range(1, 29) {
+    change fighters := push(fighters, {
+        "fighter_id": "fighter-" ++ text(slot),
+        "slot": slot,
+        "clip_count": 33,
+        "motion_kind": "runtime_skeletal",
+        "attack_clips": attacks
+    })
+}
+change fighters := push(fighters, {
+    "fighter_id": "fighter-29",
+    "slot": 29,
+    "clip_count": 33,
+    "motion_kind": "runtime_skeletal",
+    "attack_clips": attacks
+})
+make audit := motion["audit_motion_roster"](fighters, 60, 12)
+assert(audit["status"] == true, "29-fighter skeletal catalogue accepted")
+assert(audit["declared_clip_tracks"] == 957, "29 x 33 clip tracks")
+assert(audit["raster_art_claimed"] == false, "rig tracks are not raster sprite sheets")
+
+make bad := motion["validate_fighter_motion"]({
+    "fighter_id": "bad",
+    "slot": 30,
+    "clip_count": 1,
+    "motion_kind": "runtime_skeletal",
+    "attack_clips": ["punch_right_hand"]
+})
+assert(bad[0] == "error", "invalid roster slot and incomplete attack set rejected")
+
+make profile := motion["evaluate_build_profile"]({
+    "os": "linux",
+    "architecture": "x86_64",
+    "window_system": "X11",
+    "cpp_standard": "C++20"
+})
+assert(profile[0] == "verified_profile", "only documented current target is marked verified")

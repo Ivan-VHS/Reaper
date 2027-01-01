@@ -1,0 +1,300 @@
+# DIND ImageForge v1 — Reaper-native image generation orchestration.
+# The Reaper ImageForge runtime performs local inference; this module builds
+# validated, auditable host actions and verifies returned image artifacts.
+
+export craft imageforge_provider_contract() {
+    yield {
+        "schema": "dind.image_provider.v1",
+        "provider_id": "reaper.imageforge.local.v1",
+        "runtime_repository": "Ivan-VHS/Reaper",
+        "runtime_package": "reaper.imageforge",
+        "default_base_url": "http://127.0.0.1:8765",
+        "network_scope": "loopback_only",
+        "model_discovery": {"method": "GET", "path": "/v1/models"},
+        "health": {"method": "GET", "path": "/v1/health"},
+        "submit": {"method": "POST", "path": "/v1/generations"},
+        "poll": {"method": "GET", "path": "/v1/generations/{id}"},
+        "tasks": ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"],
+        "weights_policy": "operator_installed_local_models_only",
+        "remote_downloads": false,
+        "remote_code": false,
+        "execution": "host_adapter_required"
+    }
+}
+
+export craft imageforge_capabilities() {
+    yield [
+        "local_model_discovery",
+        "text_to_image",
+        "image_to_image",
+        "inpainting",
+        "outpainting",
+        "controlnet_conditioning",
+        "diffusion_upscaling",
+        "lora_adapters",
+        "deterministic_seed_provenance",
+        "batch_image_generation",
+        "png_artifact_and_metadata",
+        "model_specific_diffusers_pipelines"
+    ]
+}
+
+export craft validate_imageforge_request(request) {
+    when len(request["model"]) == 0 {
+        yield ["ERR", "DIND-IMAGE-001: local model id is required"]
+    }
+    when len(request["prompt"]) == 0 {
+        yield ["ERR", "DIND-IMAGE-002: positive prompt is required"]
+    }
+    when request["task"] != "text2img" and request["task"] != "img2img" and request["task"] != "inpaint" and request["task"] != "outpaint" and request["task"] != "upscale" and request["task"] != "controlnet" {
+        yield ["ERR", "DIND-IMAGE-003: unsupported image generation task"]
+    }
+    when request["width"] < 64 or request["width"] > 4096 or request["height"] < 64 or request["height"] > 4096 {
+        yield ["ERR", "DIND-IMAGE-004: image dimensions must be within 64..4096"]
+    }
+    when request["width"] % 8 != 0 or request["height"] % 8 != 0 {
+        yield ["ERR", "DIND-IMAGE-005: image dimensions must be divisible by 8"]
+    }
+    when request["width"] * request["height"] > 16000000 {
+        yield ["ERR", "DIND-IMAGE-006: request exceeds 16 megapixels"]
+    }
+    when request["width"] * request["height"] * request["num_images"] > 64000000 {
+        yield ["ERR", "DIND-IMAGE-020: aggregate batch exceeds 64 megapixels"]
+    }
+    when request["steps"] < 1 or request["steps"] > 150 {
+        yield ["ERR", "DIND-IMAGE-007: steps must be within 1..150"]
+    }
+    when request["guidance_scale"] < 0 or request["guidance_scale"] > 30 {
+        yield ["ERR", "DIND-IMAGE-008: guidance scale must be within 0..30"]
+    }
+    when request["seed"] < -1 {
+        yield ["ERR", "DIND-IMAGE-009: seed must be -1 or non-negative"]
+    }
+    when request["num_images"] < 1 or request["num_images"] > 8 {
+        yield ["ERR", "DIND-IMAGE-010: batch size must be within 1..8"]
+    }
+    when request["strength"] <= 0 or request["strength"] > 1 {
+        yield ["ERR", "DIND-IMAGE-011: strength must be greater than 0 and at most 1"]
+    }
+    when request["controlnet_scale"] < 0 or request["controlnet_scale"] > 2 {
+        yield ["ERR", "DIND-IMAGE-012: ControlNet scale must be within 0..2"]
+    }
+    when request["scheduler"] != "default" and request["scheduler"] != "dpmpp" and request["scheduler"] != "euler" and request["scheduler"] != "ddim" and request["scheduler"] != "unipc" {
+        yield ["ERR", "DIND-IMAGE-013: unsupported scheduler"]
+    }
+    when (request["task"] == "img2img" or request["task"] == "inpaint" or request["task"] == "outpaint" or request["task"] == "upscale") and len(request["image"]) == 0 {
+        yield ["ERR", "DIND-IMAGE-014: selected task requires a local source image"]
+    }
+    when request["task"] == "inpaint" and len(request["mask"]) == 0 {
+        yield ["ERR", "DIND-IMAGE-015: inpainting requires a mask"]
+    }
+    when request["task"] == "controlnet" and len(request["control_image"]) == 0 {
+        yield ["ERR", "DIND-IMAGE-016: ControlNet requires a conditioning image"]
+    }
+    yield ["OK", {
+        "model": request["model"],
+        "task": request["task"],
+        "width": request["width"],
+        "height": request["height"],
+        "steps": request["steps"],
+        "seed": request["seed"],
+        "num_images": request["num_images"],
+        "execution_status": "VALIDATED_NOT_SUBMITTED"
+    }]
+}
+
+export craft compile_imageforge_job(project_id, target_id, target_role, request, approval_id) {
+    make request_check := validate_imageforge_request(request)
+    when request_check[0] != "OK" {
+        yield request_check
+    }
+    when len(project_id) == 0 or len(target_id) == 0 or len(target_role) == 0 {
+        yield ["ERR", "DIND-IMAGE-017: project, target and target role identifiers are required"]
+    }
+    when len(approval_id) == 0 {
+        yield ["ERR", "DIND-IMAGE-018: plan-bound approval reference is required"]
+    }
+    yield ["PLAN_READY", {
+        "schema": "dind.image_generation_plan.v1",
+        "project_id": project_id,
+        "target_id": target_id,
+        "target_role": target_role,
+        "provider_id": "reaper.imageforge.local.v1",
+        "job": {
+            "schema": "dind.job.v1",
+            "job_type": "imageforge.generate",
+            "job_key": project_id ++ ":" ++ target_id ++ ":" ++ target_role ++ ":" ++ str(request["seed"]),
+            "provider_id": "reaper.imageforge.local.v1",
+            "request": {
+                "method": "POST",
+                "path": "/v1/generations",
+                "headers": {"Idempotency-Key": project_id ++ ":" ++ target_id ++ ":" ++ target_role ++ ":" ++ str(request["seed"])},
+                "body": request
+            },
+            "poll": {
+                "method": "GET",
+                "path_template": "/v1/generations/{id}",
+                "terminal_states": ["completed", "failed"]
+            },
+            "requires_capability": "image.generate.local",
+            "requires_user_approval": true,
+            "approval_ref": approval_id,
+            "requires_loopback_endpoint": true,
+            "execution_status": "HOST_ACTION_REQUIRED"
+        },
+        "provenance_contract": {
+            "preserve_prompt": true,
+            "preserve_negative_prompt": true,
+            "preserve_model_id": true,
+            "preserve_seed": true,
+            "preserve_source_image": true,
+            "preserve_task_and_dimensions": true
+        },
+        "asset_status": "GENERATED_CANDIDATE_REVIEW_REQUIRED",
+        "source_of_truth": "Reaper .rpr"
+    }]
+}
+
+export craft compile_character_model_sheet_job(project_id, character_lock, model_id, approval_id) {
+    when len(character_lock["character_id"]) == 0 or character_lock["revision"] < 1 {
+        yield ["ERR", "DIND-IMAGE-019: a versioned character lock is required"]
+    }
+    make prompt := "Create one clean professional character model-sheet image. Preserve the canonical identity, face, body proportions, silhouette, costume, palette and signature features exactly. Show front, three-quarter, profile and back views with consistent scale and neutral studio lighting. Include a restrained expression strip. Character: " ++ character_lock["name"] ++ ". Canonical design: " ++ character_lock["canonical_design"] ++ ". Face: " ++ character_lock["face"] ++ ". Body: " ++ character_lock["body"] ++ ". Silhouette: " ++ character_lock["silhouette"] ++ ". Costume: " ++ character_lock["costume"] ++ ". Palette: " ++ character_lock["palette"] ++ ". Invariants: " ++ str(character_lock["invariants"])
+    make request := {
+        "model": model_id,
+        "task": "text2img",
+        "prompt": prompt,
+        "negative_prompt": "identity drift, altered costume, inconsistent proportions, duplicate limbs, cropped body, text, watermark, unreadable labels",
+        "width": 1536,
+        "height": 1024,
+        "steps": 40,
+        "guidance_scale": 6.5,
+        "seed": character_lock["seed"],
+        "image": "",
+        "mask": "",
+        "control_image": "",
+        "strength": 0.65,
+        "scheduler": "dpmpp",
+        "lora": "",
+        "controlnet_scale": 1.0,
+        "num_images": 2
+    }
+    yield compile_imageforge_job(project_id, character_lock["lock_id"], "character_model_sheet", request, approval_id)
+}
+
+export craft compile_shot_keyframe_job(project_id, project, shot, keyframe, character_lock, model_id, approval_id) {
+    make prompt := shot["prompt"] ++ ". Keyframe frame " ++ str(keyframe["frame"]) ++ ": " ++ keyframe["pose"] ++ ". Expression: " ++ keyframe["expression"] ++ ". Frame intent: " ++ keyframe["frame_intent"] ++ ". Canonical character design: " ++ character_lock["canonical_design"] ++ ". Preserve face: " ++ character_lock["face"] ++ ". Costume: " ++ character_lock["costume"] ++ ". Silhouette: " ++ character_lock["silhouette"] ++ ". Palette: " ++ character_lock["palette"] ++ ". Invariants: " ++ str(character_lock["invariants"])
+    make request := {
+        "model": model_id,
+        "task": "text2img",
+        "prompt": prompt,
+        "negative_prompt": shot["negative_prompt"] ++ ", identity drift, camera-axis break, inconsistent anatomy, extra fingers, missing limbs, flicker, watermark",
+        "width": project["width"],
+        "height": project["height"],
+        "steps": 36,
+        "guidance_scale": 6.5,
+        "seed": shot["seed"] + keyframe["frame"],
+        "image": "",
+        "mask": "",
+        "control_image": "",
+        "strength": 0.65,
+        "scheduler": "dpmpp",
+        "lora": "",
+        "controlnet_scale": 1.0,
+        "num_images": 1
+    }
+    yield compile_imageforge_job(project_id, shot["shot_id"] ++ ":frame:" ++ str(keyframe["frame"]), "shot_keyframe", request, approval_id)
+}
+
+export craft compile_image_edit_job(project_id, target_id, target_role, source_image, mask_image, model_id, task, prompt, approval_id) {
+    vary image_path := source_image
+    vary control_image_path := ""
+    when task == "controlnet" {
+        change image_path := ""
+        change control_image_path := source_image
+    }
+    make request := {
+        "model": model_id,
+        "task": task,
+        "prompt": prompt,
+        "negative_prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "steps": 32,
+        "guidance_scale": 6.5,
+        "seed": -1,
+        "image": image_path,
+        "mask": mask_image,
+        "control_image": control_image_path,
+        "strength": 0.65,
+        "scheduler": "dpmpp",
+        "lora": "",
+        "controlnet_scale": 1.0,
+        "num_images": 1
+    }
+    yield compile_imageforge_job(project_id, target_id, target_role, request, approval_id)
+}
+
+export craft normalize_imageforge_job_response(job) {
+    when job["status"] == "queued" or job["status"] == "running" {
+        yield ["PENDING", "DIND-IMAGE-JOB-001: provider generation has not completed"]
+    }
+    when job["status"] == "failed" {
+        yield ["ERR", "DIND-IMAGE-JOB-002: " ++ str(job["error"])]
+    }
+    when job["status"] != "completed" {
+        yield ["ERR", "DIND-IMAGE-JOB-003: provider returned an unknown job state"]
+    }
+    when job["result"] == nothing {
+        yield ["ERR", "DIND-IMAGE-JOB-004: completed job has no result payload"]
+    }
+    make result := job["result"]
+    yield ["OK", {
+        "status": job["status"],
+        "generation_id": result["generation_id"],
+        "image_path": result["image_path"],
+        "image_paths": result["image_paths"],
+        "metadata_path": result["metadata_path"],
+        "model": result["model"],
+        "task": result["task"],
+        "seed": result["seed"],
+        "width": result["width"],
+        "height": result["height"],
+        "elapsed_seconds": result["elapsed_seconds"]
+    }]
+}
+
+export craft validate_imageforge_result(request, job_response) {
+    make normalized := normalize_imageforge_job_response(job_response)
+    when normalized[0] != "OK" {
+        yield normalized
+    }
+    make result := normalized[1]
+    when len(result["image_path"]) == 0 or len(result["metadata_path"]) == 0 {
+        yield ["REJECT", "DIND-IMAGE-QC-002: PNG output and provenance metadata are required"]
+    }
+    when result["model"] != request["model"] or result["task"] != request["task"] {
+        yield ["REJECT", "DIND-IMAGE-QC-003: model or task provenance mismatch"]
+    }
+    when result["width"] < 64 or result["height"] < 64 {
+        yield ["REJECT", "DIND-IMAGE-QC-004: invalid output dimensions"]
+    }
+    when request["seed"] >= 0 and result["seed"] != request["seed"] {
+        yield ["REJECT", "DIND-IMAGE-QC-005: deterministic seed mismatch"]
+    }
+    yield ["REVIEW", {
+        "schema": "dind.generated_image_candidate.v1",
+        "generation_id": result["generation_id"],
+        "image_path": result["image_path"],
+        "image_paths": result["image_paths"],
+        "metadata_path": result["metadata_path"],
+        "model": result["model"],
+        "task": result["task"],
+        "seed": result["seed"],
+        "width": result["width"],
+        "height": result["height"],
+        "elapsed_seconds": result["elapsed_seconds"],
+        "approval_status": "HUMAN_ART_REVIEW_REQUIRED",
+        "automatic_publish": false
+    }]
+}

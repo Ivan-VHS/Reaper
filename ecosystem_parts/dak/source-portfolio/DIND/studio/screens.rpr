@@ -1,0 +1,105 @@
+import "ui_contract.rpr" as ui
+
+# Each screen is a semantic component tree ready for the native Reaper UI host.
+# Component tuple: [stable_id, kind, visible_label, action_id, emphasized].
+export craft overview_screen() {
+    yield ["overview", "Overview", [
+        ["welcome-title", "heading", "Your next frame starts here", "", false],
+        ["project-subtitle", "text", "A focused workspace for stories, shots and motion.", "", false],
+        ["new-project", "button", "New project", "project.new", true],
+        ["open-project", "button", "Open project", "project.open", false],
+        ["project-health", "badge", "Workspace ready", "", true],
+        ["recent-projects", "heading", "Recent projects", "", false],
+        ["recent-empty", "text", "Your recent productions will appear here.", "", false]
+    ]]
+}
+
+export craft edit_screen() {
+    yield ["edit", "Edit", [
+        ["edit-title", "heading", "Edit workspace", "", false],
+        ["media-bin", "heading", "Media", "", false],
+        ["viewer-title", "heading", "Program viewer", "", false],
+        ["viewer-empty", "text", "Import media or select a shot to begin.", "", false],
+        ["timeline-title", "heading", "Timeline", "", false],
+        ["timeline-help", "text", "Video · Image · Animation · Audio · Effects", "", false],
+        ["save-project", "button", "Save project", "project.save", true]
+    ]]
+}
+
+export craft animate_screen() {
+    yield ["animate", "Animate", [
+        ["animate-title", "heading", "Frame animation", "", false],
+        ["exposure-title", "heading", "Exposure sheet", "", false],
+        ["onion-skin", "badge", "Onion skin", "", true],
+        ["drawing-layer", "text", "Drawing layers and exposure holds", "", false],
+        ["keyframe-title", "heading", "Motion curves", "", false],
+        ["add-keyframe", "button", "Add keyframe", "animation.add_keyframe", true],
+        ["frame-counter", "metric", "0001 / 0000", "", false]
+    ]]
+}
+
+export craft generate_screen() {
+    yield ["generate", "Generate", [
+        ["generate-title", "heading", "AI generation", "", false],
+        ["prompt-label", "heading", "Describe the shot", "", false],
+        ["prompt-placeholder", "text", "Describe the complete video, story, action, camera and visual direction.", "", false],
+        ["content-profile", "text", "Anime · narrative film · documentary · commercial · music video · CGI · social · tutorial", "", false],
+        ["generation-mode", "text", "Text-to-video · image-to-video · video-to-video · reference-guided · script-to-video", "", false],
+        ["video-specification", "text", "Duration · exact FPS · aspect ratio · resolution · quality · output format", "", false],
+        ["reference-title", "heading", "Character and style references", "", false],
+        ["consistency-badge", "badge", "Character · style · palette · seed · temporal consistency", "", true],
+        ["storyboard-title", "heading", "Scenes and shot director", "", false],
+        ["storyboard-description", "text", "Break the prompt into scenes, beats, shot ranges, camera and motion direction.", "", false],
+        ["model-title", "heading", "Model and provider router", "", false],
+        ["model-description", "text", "Choose a qualified model or route by mode, duration, resolution, references and audio.", "", false],
+        ["audio-title", "heading", "Audio and subtitles", "", false],
+        ["audio-description", "text", "Dialogue · voiceover · music · ambience · sound effects · aligned subtitles.", "", false],
+        ["delivery-title", "heading", "Video delivery", "", false],
+        ["delivery-description", "text", "Preview or master · MP4/MOV/WEBM · color space · media verification.", "", false],
+        ["generation-state", "text", "Connect a qualified model provider and DIND Host Adapter to enable inference.", "", false],
+        ["submit-generation", "button", "Generate complete video", "generation.submit", true]
+    ]]
+}
+
+export craft composite_screen() {
+    yield ["composite", "Composite", [
+        ["composite-title", "heading", "Compositing", "", false],
+        ["node-graph-title", "heading", "Node graph", "", false],
+        ["layer-title", "heading", "Layer stack", "", false],
+        ["mask-title", "heading", "Masks and mattes", "", false],
+        ["color-title", "heading", "Color pipeline", "", false],
+        ["composite-state", "badge", "GPU backend required", "", false],
+        ["viewer-result", "text", "Preview appears when a compositor backend is connected.", "", false]
+    ]]
+}
+
+export craft deliver_screen() {
+    yield ["deliver", "Deliver", [
+        ["deliver-title", "heading", "Render and delivery", "", false],
+        ["profile-title", "heading", "Output profile", "", false],
+        ["profile-preview", "badge", "Anime Preview · 1080p", "", true],
+        ["profile-master", "badge", "Anime Master · 4K", "", false],
+        ["queue-title", "heading", "Render queue", "", false],
+        ["render-state", "text", "A qualified renderer and encoder are required.", "", false],
+        ["enqueue-render", "button", "Add render job", "render.enqueue", true]
+    ]]
+}
+
+export craft screen_catalog() {
+    yield [overview_screen(), edit_screen(), animate_screen(), generate_screen(), composite_screen(), deliver_screen()]
+}
+
+export craft application_descriptor() {
+    yield ["dind.studio.application.v1", "dind-editorial-noir", "DIND Studio", screen_catalog()]
+}
+
+export craft screen_catalog_valid() {
+    each screen in screen_catalog() {
+        when not ui.screen_valid(screen) { yield false }
+    }
+    yield true
+}
+
+export craft studio_application_valid() {
+    yield ui.application_valid(application_descriptor())
+}

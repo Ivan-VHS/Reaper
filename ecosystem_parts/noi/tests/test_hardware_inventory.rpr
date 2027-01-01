@@ -1,0 +1,26 @@
+# Converted from Python: tests/test_hardware_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from unittest.mock import patch
+# py-import: from noi.hardware import collect_hardware_report
+craft test_hardware_report_discovers_amd_rocm_tools_without_running_them() {
+    make installed := {"ffmpeg": "/usr/bin/ffmpeg", "ffprobe": "/usr/bin/ffprobe", "ffplay": "/usr/bin/ffplay", "nvidia-smi": nothing, "vulkaninfo": "/usr/bin/vulkaninfo", "amd-smi": "/opt/rocm/bin/amd-smi", "rocminfo": "/opt/rocm/bin/rocminfo", "hipcc": "/opt/rocm/bin/hipcc"}
+    # py-with: patch('noi.hardware.shutil.which', side_effect=lambda name: installed.get(name)), patch('noi.hardware._bounded_output', return_value='Hardware acceleration:\nvaapi\nvulkan')
+    make report := collect_hardware_report()
+    # py-stmt: assert report.nvidia_smi is None
+    # py-stmt: assert report.amd_smi == '/opt/rocm/bin/amd-smi'
+    # py-stmt: assert report.rocminfo == '/opt/rocm/bin/rocminfo'
+    # py-stmt: assert report.hipcc == '/opt/rocm/bin/hipcc'
+    # py-stmt: assert 'vulkan' in report.ffmpeg_hwaccels
+    # py-stmt: assert report.as_dict()['amd_smi'] == '/opt/rocm/bin/amd-smi'
+}
+
+craft test_hardware_report_keeps_absent_vendor_tools_unknown() {
+    # py-with: patch('noi.hardware.shutil.which', return_value=None), patch('noi.hardware._bounded_output', return_value='')
+    make report := collect_hardware_report()
+    # py-stmt: assert report.nvidia_smi is None
+    # py-stmt: assert report.amd_smi is None
+    # py-stmt: assert report.rocminfo is None
+    # py-stmt: assert report.hipcc is None
+}

@@ -1,0 +1,294 @@
+# Converted from Python: integrated/Reaper/reaper/zdmo.py
+# Target language: Reaper (.rpr)
+
+# ZDMO: four source-level objects sharing one checked semantic kernel.
+#
+# The reference runtime uses these immutable wrappers; the VM delegates to the same
+# kernel. Obscura storage is bounded scratch memory, not a hidden long-lived heap.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Iterable
+# class ZDMOError(ValueError)
+# A ZDMO contract, type, quota, or lifetime violation.
+# class ZeroBalance
+# py-ann: left: int | float
+# py-ann: right: int | float
+# py-ann: source: str
+make result := 0
+# class Medal
+# py-ann: medal_id: str
+# py-ann: rank: str
+# py-ann: reason: str
+# py-ann: issued_at: int
+# py-ann: source: str
+# class MedaledValue
+# py-ann: value: Any
+# py-ann: medal: Medal
+# class ObscuraReceipt
+# py-ann: allocation_id: int
+# py-ann: byte_count: int
+# py-ann: tag: str
+# py-ann: created_at: int
+# py-ann: expires_at: int
+make active := true
+# class ObscuraValue
+# py-ann: value: Any
+# py-ann: receipt: ObscuraReceipt
+# class _ObscuraAllocation
+# py-ann: receipt: ObscuraReceipt
+# py-ann: storage: bytearray
+# class ObscuraPool
+# A deterministic scratch pool with explicit byte, entry and lifetime bounds.
+craft ObscuraPool____init__(self, max_bytes, max_entries) {
+    if ((type(max_bytes) != int) or (not ((1 <= max_bytes) and (max_bytes <= 1048576)))) {
+        # py-stmt: raise ValueError('Obscura max_bytes must be between 1 and 1048576')
+    }
+    if ((type(max_entries) != int) or (not ((1 <= max_entries) and (max_entries <= 4096)))) {
+        # py-stmt: raise ValueError('Obscura max_entries must be between 1 and 4096')
+    }
+    # py-assign: self.max_bytes = max_bytes
+    vary _tmp_assign := max_bytes
+    # py-assign: self.max_entries = max_entries
+    change _tmp_assign := max_entries
+    # py-assign: self._next_id = 1
+    change _tmp_assign := 1
+    # py-ann: self._allocations: dict[int, _ObscuraAllocation] = {}
+    # py-assign: self._used_bytes = 0
+    change _tmp_assign := 0
+    # py-assign: self._total_reserved = 0
+    change _tmp_assign := 0
+    # py-assign: self._total_released = 0
+    change _tmp_assign := 0
+    # py-assign: self._peak_bytes = 0
+    change _tmp_assign := 0
+}
+
+# @property
+craft ObscuraPool__used_bytes(self) {
+    yield self["_used_bytes"]
+}
+
+craft ObscuraPool__reserve(self, value, specification, tick, memory) {
+    if (not isinstance(specification, dict)) {
+        # py-stmt: raise ZDMOError('=$= expects an Obscura specification map')
+    }
+    make unknown := "[key for key in specification if key not in {'bytes', 'ttl', 'tag'}]"
+    if unknown {
+        # py-stmt: raise ZDMOError(f'=$= does not accept specification field {unknown[0]!r}')
+    }
+    make byte_count := specification["get"]("bytes", 8)
+    make ttl := specification["get"]("ttl", 64)
+    make tag := specification["get"]("tag", "obscura")
+    if ((type(byte_count) != int) or (not ((1 <= byte_count) and (byte_count <= 64)))) {
+        # py-stmt: raise ZDMOError('=$= bytes must be a whole number from 1 to 64')
+    }
+    if ((type(ttl) != int) or (not ((1 <= ttl) and (ttl <= 1000000)))) {
+        # py-stmt: raise ZDMOError('=$= ttl must be a whole number from 1 to 1000000 ticks')
+    }
+    if ((not isinstance(tag, str)) or (not ((1 <= len(tag)) and (len(tag) <= 128)))) {
+        # py-stmt: raise ZDMOError('=$= tag must contain 1..128 characters')
+    }
+    if (len(self["_allocations"]) >= self["max_entries"]) {
+        # py-stmt: raise ZDMOError('Obscura entry budget exceeded')
+    }
+    if ((self["_used_bytes"] + byte_count) > self["max_bytes"]) {
+        # py-stmt: raise ZDMOError('Obscura byte budget exceeded')
+    }
+    make allocation_id := self["_next_id"]
+    # py-aug: self._next_id += 1
+    make storage := bytearray(byte_count)
+    make _ := memory["track"](storage)
+    make receipt := ObscuraReceipt(allocation_id, byte_count, tag, tick, (tick + ttl))
+    # py-assign: self._allocations[allocation_id] = _ObscuraAllocation(receipt, storage)
+    vary _tmp_assign := _ObscuraAllocation(receipt, storage)
+    # py-aug: self._used_bytes += byte_count
+    # py-aug: self._total_reserved += byte_count
+    # py-assign: self._peak_bytes = max(self._peak_bytes, self._used_bytes)
+    change _tmp_assign := max(self["_peak_bytes"], self["_used_bytes"])
+    yield ObscuraValue(value, receipt)
+}
+
+craft ObscuraPool__expire(self, tick, memory) {
+    make expired := "[allocation_id for allocation_id, allocation in self._allocations.items() if allocation.receipt.expires_at <= tick]"
+    each allocation_id in expired {
+        make _ := self["release"](allocation_id, memory)
+    }
+    yield len(expired)
+}
+
+craft ObscuraPool__release(self, allocation_id, memory) {
+    make allocation := self["_allocations"]["pop"](allocation_id, nothing)
+    if (allocation == nothing) {
+        yield false
+    }
+    # py-assign: allocation.receipt.active = False
+    vary _tmp_assign := false
+    # py-aug: self._used_bytes -= allocation.receipt.byte_count
+    # py-aug: self._total_released += allocation.receipt.byte_count
+    make _ := memory["release"](allocation["storage"])
+    make _ := allocation["storage"]["clear"]()
+    yield true
+}
+
+craft ObscuraPool__roots(self) {
+    yield "[allocation.storage for allocation in self._allocations.values()]"
+}
+
+craft ObscuraPool__stats(self) {
+    yield {"active_entries": len(self["_allocations"]), "used_bytes": self["_used_bytes"], "max_bytes": self["max_bytes"], "max_entries": self["max_entries"], "peak_bytes": self["_peak_bytes"], "total_reserved_bytes": self["_total_reserved"], "total_released_bytes": self["_total_released"]}
+}
+
+craft ObscuraPool__close(self, memory) {
+    make active_ids := tuple(self["_allocations"])
+    each allocation_id in active_ids {
+        make _ := self["release"](allocation_id, memory)
+    }
+    yield len(active_ids)
+}
+
+craft issue_medal(value, specification, tick, source, serial) {
+    if (not isinstance(specification, dict)) {
+        # py-stmt: raise ZDMOError('=+ expects a medal specification map')
+    }
+    make unknown := "[key for key in specification if key not in {'rank', 'reason', 'id'}]"
+    if unknown {
+        # py-stmt: raise ZDMOError(f'=+ does not accept specification field {unknown[0]!r}')
+    }
+    make rank := specification["get"]("rank", "bronze")
+    make reason := specification["get"]("reason", "semantic achievement")
+    make medal_id := specification["get"]("id", "zdmo-" ++ text(serial))
+    if ((not isinstance(rank, str)) or (not (rank in ["bronze", "silver", "gold", "obscura", "diamond"]))) {
+        # py-stmt: raise ZDMOError('=+ rank must be bronze, silver, gold, obscura, or diamond')
+    }
+    if ((not isinstance(reason, str)) or (not ((1 <= len(reason)) and (len(reason) <= 256)))) {
+        # py-stmt: raise ZDMOError('=+ reason must contain 1..256 characters')
+    }
+    if ((not isinstance(medal_id, str)) or (not ((1 <= len(medal_id)) and (len(medal_id) <= 128)))) {
+        # py-stmt: raise ZDMOError('=+ id must contain 1..128 characters')
+    }
+    yield MedaledValue(value, Medal(medal_id, rank, reason, tick, source))
+}
+
+craft member_value(value, name, tick) {
+    # Resolve stable, explicit members; never fall back to arbitrary host reflection.
+    if isinstance(value, ObscuraValue) {
+        if (name == "value") {
+            yield value["value"]
+        }
+        if (name in ["receipt", "obscura"]) {
+            yield value["receipt"]
+        }
+        if (name == "live") {
+            yield (value["receipt"]["active"] and (tick < value["receipt"]["expires_at"]))
+        }
+        if (name in ["medal", "rank", "reason", "medal_id"]) {
+            yield member_value(value["value"], name, tick)
+        }
+        # py-stmt: raise KeyError(name)
+    }
+    if isinstance(value, MedaledValue) {
+        if (name == "value") {
+            yield value["value"]
+        }
+        if (name == "medal") {
+            yield value["medal"]
+        }
+        if (name == "rank") {
+            yield value["medal"]["rank"]
+        }
+        if (name == "reason") {
+            yield value["medal"]["reason"]
+        }
+        if (name == "medal_id") {
+            yield value["medal"]["medal_id"]
+        }
+        # py-stmt: raise KeyError(name)
+    }
+    if isinstance(value, ZeroBalance) {
+        vary fields := {"left": value["left"], "right": value["right"], "source": value["source"], "result": value["result"]}
+        if (name in fields) {
+            yield fields[name]
+        }
+        # py-stmt: raise KeyError(name)
+    }
+    if isinstance(value, Medal) {
+        vary fields := {"id": value["medal_id"], "rank": value["rank"], "reason": value["reason"], "issued_at": value["issued_at"], "source": value["source"]}
+        if (name in fields) {
+            yield fields[name]
+        }
+        # py-stmt: raise KeyError(name)
+    }
+    if isinstance(value, ObscuraReceipt) {
+        vary fields := {"id": value["allocation_id"], "bytes": value["byte_count"], "tag": value["tag"], "created_at": value["created_at"], "expires_at": value["expires_at"], "active": value["active"], "live": (value["active"] and (tick < value["expires_at"]))}
+        if (name in fields) {
+            yield fields[name]
+        }
+        # py-stmt: raise KeyError(name)
+    }
+    if isinstance(value, dict) {
+        if (name in value) {
+            yield value[name]
+        }
+        if (name == "length") {
+            yield len(value)
+        }
+        # py-stmt: raise KeyError(name)
+    }
+    if (isinstance(value, str) and (name == "length")) {
+        yield len(value)
+    }
+    if (isinstance(value, [list, tuple]) and (name == "length")) {
+        yield len(value)
+    }
+    # py-stmt: raise KeyError(name)
+}
+
+craft display(value) {
+    if isinstance(value, ZeroBalance) {
+        yield "zero(" ++ text(value["left"]) ++ ", " ++ text(value["right"]) ++ ")"
+    }
+    if isinstance(value, MedaledValue) {
+        yield "medaled(" ++ text(value["value"]) ++ ", rank=" ++ text(value["medal"]["rank"]) ++ ", id=" ++ text(value["medal"]["medal_id"]) ++ ")"
+    }
+    if isinstance(value, ObscuraValue) {
+        make state := pick(value["receipt"]["active"], "live", "released")
+        yield "obscura(" ++ text(value["value"]) ++ ", bytes=" ++ text(value["receipt"]["byte_count"]) ++ ", tag=" ++ text(value["receipt"]["tag"]) ++ ", " ++ text(state) ++ ")"
+    }
+    if isinstance(value, Medal) {
+        yield "Medal(" ++ text(value["medal_id"]) ++ ", " ++ text(value["rank"]) ++ ", " ++ text(value["reason"]) ++ ")"
+    }
+    if isinstance(value, ObscuraReceipt) {
+        yield "ObscuraReceipt(id=" ++ text(value["allocation_id"]) ++ ", bytes=" ++ text(value["byte_count"]) ++ ", tag=" ++ text(value["tag"]) ++ ", active=" ++ text(value["active"]) ++ ")"
+    }
+    yield nothing
+}
+
+craft iter_wrapper_roots(values) {
+    # Keep wrapper payloads visible to the bootstrap heap tracer.
+    make roots := []
+    each value in values {
+        if isinstance(value, [MedaledValue, ObscuraValue]) {
+            make _ := roots["append"](value["value"])
+        }
+    }
+    yield roots
+}
+
+# class OperatorContract
+# py-ann: glyph: str
+# py-ann: name: str
+# py-ann: grammar: str
+# py-ann: type_rule: str
+# py-ann: operational_semantics: str
+# py-ann: denotational_semantics: str
+# py-ann: axioms: tuple[str, ...]
+# py-ann: effects: tuple[str, ...]
+# py-ann: ownership: str
+# py-ann: backends: tuple[str, ...]
+make CONTRACTS := {"+-": OperatorContract("+-", "Zero Balance", "expression \"+-\" expression", "Number × Number -> numeric zero; booleans are excluded", "Check both operands left-to-right; require exact equality; return zero", "The additive identity reached by equality-preserving cancellation", ["left = right", "result = 0", "no mutation", "failure is explicit"], ["pure", "checked"], "scalar; no ownership transfer", ["treewalk", "vm", "native-aot:i64", "c17-core"]), "--": OperatorContract("--", "Double Dash", "expression \"--\" expression", "Number × Number -> Number; fixed-width operands must match", "Compute left - (2 * right) with overflow and finiteness checks", "A paired debit of two equal right-hand units from the left balance", ["result = left - 2*right", "left-to-right", "no mutation", "overflow traps"], ["pure", "checked"], "scalar; no ownership transfer", ["treewalk", "vm", "native-aot:i64", "c17-core"]), "=+": OperatorContract("=+", "Medal Assignment", "expression \"=+\" medal-specification", "T × MedalSpec -> Medaled<T>", "Evaluate value then specification; validate rank/id/reason; create immutable witness", "Attach a provenance-bearing achievement witness without changing the payload", ["payload is preserved", "medal is immutable", "metadata is validated", "no implicit reflection"], ["allocate", "provenance"], "owned immutable wrapper; payload remains shared", ["treewalk", "vm", "c17-core:i64-record", "native-aot:unsupported"]), "=$=": OperatorContract("=$=", "Obscura Accretion", "expression \"=$=\" obscura-specification", "T × ObscuraSpec -> Obscura<T>", "Reserve at most 64 bytes in a capped pool; attach an expiry tick; release on expiry or scope teardown", "A value paired with a finite-lived scratch reservation and an auditable receipt", ["pool has byte and entry caps", "ttl is positive", "reservation expires deterministically", "release is idempotent"], ["allocate", "mutate-pool", "bounded-resource"], "pool-owned scratch bytes; wrapper is tracked; expiry releases storage", ["treewalk", "vm", "c17-core:bounded-pool", "native-aot:unsupported"])}
+craft operator_contract(glyph) {
+    # py-try
+    yield CONTRACTS[glyph]
+    # py-except KeyError
+    # py-stmt: raise KeyError(f'unknown ZDMO operator: {glyph}') from error
+}

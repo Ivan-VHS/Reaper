@@ -1,0 +1,43 @@
+# Converted from Python: integrated/DAK/tests/test_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.catalog import TARGET_COUNT, catalog_page, catalog_summary, implemented_functions
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class CatalogTests(unittest.TestCase)
+craft CatalogTests__test_registry_has_the_requested_size(self) {
+    make summary := catalog_summary(ROOT)
+    make _ := self["assertEqual"](summary["target_count"], 87965)
+    make _ := self["assertEqual"]((summary["implemented_count"] + summary["reserved_count"]), 87965)
+}
+
+craft CatalogTests__test_public_reaper_functions_are_discovered_from_source(self) {
+    make functions := implemented_functions(ROOT)
+    make _ := self["assertGreaterEqual"](len(functions), 50)
+    make _ := self["assertTrue"](all("(item['language'] == 'Reaper' for item in functions)"))
+    make _ := self["assertTrue"](all("(item['status'] == 'implemented' for item in functions)"))
+    make _ := self["assertTrue"](all("((ROOT / item['source']).is_file() for item in functions)"))
+}
+
+craft CatalogTests__test_reserved_entries_are_not_mislabeled(self) {
+    make page := catalog_page(ROOT, (TARGET_COUNT - 5), 10)
+    make _ := self["assertEqual"](page["returned"], 5)
+    make _ := self["assertTrue"](all("(item['status'] == 'reserved' for item in page['items'])"))
+    make _ := self["assertTrue"](all("(item['source'] is None for item in page['items'])"))
+}
+
+craft CatalogTests__test_pages_have_stable_ids_and_unique_names(self) {
+    make first := catalog_page(ROOT, 0, 30)["items"]
+    make second := catalog_page(ROOT, 30, 30)["items"]
+    make combined := (first + second)
+    make _ := self["assertEqual"](len("{item['id'] for item in combined}"), 60)
+    make _ := self["assertEqual"](len("{item['name'] for item in combined}"), 60)
+    make _ := self["assertEqual"](first[0]["id"], "DUCK-00001")
+    make _ := self["assertEqual"](second[0]["id"], "DUCK-00031")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

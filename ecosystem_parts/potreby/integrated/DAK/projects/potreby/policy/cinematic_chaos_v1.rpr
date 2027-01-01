@@ -1,0 +1,35 @@
+# Potreby cinematic-chaos policy v1.
+# The action grammar is owned by the Potreby project. DAK's root Reaper
+# combat policy delegates validation here; the C17 runtime executes the plan.
+
+import "../../../policy/specs/gaming/engine_commands.rpr" as engine
+
+export make POTREBY_SCENE_DASH := 1
+export make POTREBY_SCENE_VAULT := 2
+export make POTREBY_SCENE_SLIDE := 3
+export make POTREBY_SCENE_SIDE_SWITCH := 4
+export make POTREBY_SCENE_ZONE_REBOUND := 5
+export make POTREBY_SCENE_THROW_PROP := 6
+export make POTREBY_SCENE_LUCKY_STRIKE := 7
+export make POTREBY_SCENE_CHAIN_STRIKE := 8
+export make POTREBY_SCENE_CHAIN_MIN := 3
+export make POTREBY_SCENE_CHAIN_MAX := 8
+
+export craft potreby_scene_action_valid(action) {
+    yield engine["game_engine_integer_between"](
+        action, POTREBY_SCENE_DASH, POTREBY_SCENE_CHAIN_STRIKE)
+}
+
+export craft potreby_scene_chain_length_valid(length) {
+    yield engine["game_engine_integer_between"](
+        length, POTREBY_SCENE_CHAIN_MIN, POTREBY_SCENE_CHAIN_MAX)
+}
+
+export craft potreby_scene_plan_valid(actions) {
+    when kind(actions) != "list" or
+         not potreby_scene_chain_length_valid(size(actions)) { yield false }
+    each action in actions {
+        when not potreby_scene_action_valid(action) { yield false }
+    }
+    yield true
+}

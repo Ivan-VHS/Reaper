@@ -1,0 +1,201 @@
+# Converted from Python: builder_upt/mcp_server.py
+# Target language: Reaper (.rpr)
+
+# Dependency-free MCP stdio server exposing Builder-UPT's named build actions.
+#
+# It delegates to the existing CLI and manifest-based executor. Project paths are
+# restricted to BUILDER_UPT_ALLOWED_ROOTS; arbitrary shell commands are not exposed.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make PROTOCOL_VERSION := "2025-11-25"
+make SERVER_NAME := "builder-upt"
+make PACKAGE_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MAX_OUTPUT_CHARS := 40000
+craft _allowed_roots() {
+    make raw := os["environ"]["get"]("BUILDER_UPT_ALLOWED_ROOTS", "")["strip"]()
+    vary values := "[Path(item).expanduser() for item in raw.split(os.pathsep) if item.strip()]"
+    if (not values) {
+        change values := [Path["cwd"]()]
+    }
+    make roots := []
+    each value in values {
+        # py-try
+        make root := value["resolve"](true)
+        # py-except OSError
+        continue
+        if (root["is_dir"]() and (not (root in roots))) {
+            make _ := roots["append"](root)
+        }
+    }
+    yield tuple(roots)
+}
+
+craft _inside(path, root) {
+    # py-try
+    make _ := path["relative_to"](root)
+    yield true
+    # py-except ValueError
+    yield false
+}
+
+craft _project_path(value) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ValueError('path must be a non-empty project directory')
+    }
+    make path := Path(value)["expanduser"]()["resolve"](true)
+    if (not path["is_dir"]()) {
+        # py-stmt: raise ValueError('path must be an existing project directory')
+    }
+    if (not any("(_inside(path, root) for root in _allowed_roots())")) {
+        # py-stmt: raise ValueError(f'project is outside configured BUILDER_UPT_ALLOWED_ROOTS: {path}')
+    }
+    yield path
+}
+
+craft _run(argv) {
+    make completed := subprocess["run"]([sys["executable"], "-m", "builder_upt.cli", argv], PACKAGE_ROOT, subprocess["DEVNULL"], subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", timeout, false, false)
+    make output := (completed["stdout"] or "")[slice_range((-MAX_OUTPUT_CHARS), nothing)]
+    make result := {"exit_code": completed["returncode"], "output": output}
+    if completed["returncode"] {
+        # py-stmt: raise RuntimeError(f'Builder-UPT command failed ({completed.returncode}):\n{output}')
+    }
+    yield result
+}
+
+craft _doctor(_) {
+    yield _run(["doctor"])
+}
+
+craft _inspect(args) {
+    make path := _project_path(args["get"]("path", ""))
+    yield {"project_path": str(path)}
+}
+
+craft _plan(args) {
+    make path := _project_path(args["get"]("path", ""))
+    make command := ["plan", str(path)]
+    make target := args["get"]("target")
+    if target {
+        if ((not isinstance(target, str)) or (not target["strip"]()) or target["startswith"]("-")) {
+            # py-stmt: raise ValueError('target must be a non-option target id')
+        }
+        make _ := command["extend"](["--target", target])
+    }
+    yield {"project_path": str(path)}
+}
+
+craft _build(args) {
+    if (args["get"]("confirmed") != true) {
+        # py-stmt: raise ValueError('build execution requires confirmed=true after reviewing builder_upt_plan')
+    }
+    make path := _project_path(args["get"]("path", ""))
+    make command := ["build", str(path)]
+    make target := args["get"]("target")
+    if target {
+        if ((not isinstance(target, str)) or (not target["strip"]()) or target["startswith"]("-")) {
+            # py-stmt: raise ValueError('target must be a non-option target id')
+        }
+        make _ := command["extend"](["--target", target])
+    }
+    make output := args["get"]("output")
+    if output {
+        make output_path := Path(output)["expanduser"]()["resolve"]()
+        if (not any("(_inside(output_path, root) for root in _allowed_roots())")) {
+            # py-stmt: raise ValueError('build output path must be inside configured BUILDER_UPT_ALLOWED_ROOTS')
+        }
+        make _ := command["extend"](["--output", str(output_path)])
+    }
+    yield {"project_path": str(path)}
+}
+
+craft _package(args) {
+    if (args["get"]("confirmed") != true) {
+        # py-stmt: raise ValueError('package creation requires confirmed=true')
+    }
+    make source := _project_path(args["get"]("source", ""))
+    make output := Path(args["get"]("output", ""))["expanduser"]()["resolve"]()
+    if (not any("(_inside(output, root) for root in _allowed_roots())")) {
+        # py-stmt: raise ValueError('package output path must be inside configured BUILDER_UPT_ALLOWED_ROOTS')
+    }
+    make command := ["package", str(source), "--output", str(output)]
+    each _item in [["name", "--name"], ["version", "--version"], ["platform", "--platform"], ["arch", "--arch"]] {
+        make value := args["get"](key)
+        if (value != nothing) {
+            if ((not isinstance(value, str)) or (not value["strip"]()) or value["startswith"]("-")) {
+                # py-stmt: raise ValueError(f'{key} must be a non-empty value')
+            }
+            make _ := command["extend"]([flag, value])
+        }
+    }
+    yield {"source": str(source)}
+}
+
+craft _tool(name, description, properties, required) {
+    yield {"name": name, "description": description, "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": false}}
+}
+
+make _STRING := {"type": "string"}
+make _BOOL := {"type": "boolean"}
+make TOOLS := [_tool("builder_upt_doctor", "Diagnose local host prerequisites and installed build toolchains.", {}, []), _tool("builder_upt_inspect", "Inspect an allowed local project and available toolchains; does not build.", {"path": _STRING}, ["path"]), _tool("builder_upt_plan", "Validate builder-upt.json and return the deterministic build plan; does not execute it.", {"path": _STRING, "target": _STRING}, ["path"]), _tool("builder_upt_build", "Execute the validated manifest plan after builder_upt_plan; requires confirmed=true.", {"path": _STRING, "target": _STRING, "output": _STRING, "confirmed": _BOOL}, ["path", "confirmed"]), _tool("builder_upt_package", "Create a filtered ZIP and checksums from an allowed project; requires confirmed=true.", {"source": _STRING, "output": _STRING, "name": _STRING, "version": _STRING, "platform": _STRING, "arch": _STRING, "confirmed": _BOOL}, ["source", "output", "confirmed"])]
+make HANDLERS := {"builder_upt_doctor": _doctor, "builder_upt_inspect": _inspect, "builder_upt_plan": _plan, "builder_upt_build": _build, "builder_upt_package": _package}
+craft handle_message(message) {
+    # py-assign: method, request_id = (message.get('method'), message.get('id'))
+    vary _tmp_assign := [message["get"]("method"), message["get"]("id")]
+    make method := _tmp_assign[0]
+    make request_id := _tmp_assign[1]
+    if (isinstance(method, str) and method["startswith"]("notifications/")) {
+        yield nothing
+    }
+    if (method == "initialize") {
+        vary params := message["get"]("params", {})
+        make version := pick(isinstance(params, dict), params["get"]("protocolVersion"), nothing)
+        yield {"jsonrpc": "2.0", "id": request_id, "result": {"protocolVersion": pick((version in ["2025-11-25", "2025-06-18", "2024-11-05"]), version, PROTOCOL_VERSION), "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": SERVER_NAME, "version": "1.0.0"}}}
+    }
+    if (method == "ping") {
+        yield {"jsonrpc": "2.0", "id": request_id, "result": {}}
+    }
+    if (method == "tools/list") {
+        yield {"jsonrpc": "2.0", "id": request_id, "result": {"tools": TOOLS}}
+    }
+    if (method == "tools/call") {
+        vary params := message["get"]("params", {})
+        if ((not isinstance(params, dict)) or (not (params["get"]("name") in HANDLERS)) or (not isinstance(params["get"]("arguments", {}), dict))) {
+            yield {"jsonrpc": "2.0", "id": request_id, "error": {"code": (-32602), "message": "unknown tool or invalid arguments"}}
+        }
+        # py-try
+        make result := HANDLERS[params["name"]](params["get"]("arguments", {}))
+        yield {"jsonrpc": "2.0", "id": request_id, "result": {"content": [{"type": "text", "text": json["dumps"](result, false)}], "isError": false}}
+        # py-except Exception
+        yield {"jsonrpc": "2.0", "id": request_id, "result": {"content": [{"type": "text", "text": text(type(exc)["__name__"]) ++ ": " ++ text(exc)}], "isError": true}}
+    }
+    if (request_id == nothing) {
+        yield nothing
+    }
+    yield {"jsonrpc": "2.0", "id": request_id, "error": {"code": (-32601), "message": "method not found: " ++ text(method)}}
+}
+
+craft main() {
+    each raw in sys["stdin"] {
+        # py-try
+        make message := json["loads"](raw)
+        vary response := pick((isinstance(message, dict) and (message["get"]("jsonrpc") == "2.0")), handle_message(message), {"jsonrpc": "2.0", "id": nothing, "error": {"code": (-32600), "message": "invalid JSON-RPC message"}})
+        # py-except json.JSONDecodeError
+        change response := {"jsonrpc": "2.0", "id": nothing, "error": {"code": (-32700), "message": str(exc)}}
+        # py-except Exception
+        change response := {"jsonrpc": "2.0", "id": nothing, "error": {"code": (-32603), "message": str(exc)}}
+        if (response != nothing) {
+            make _ := sys["stdout"]["write"]((json["dumps"](response, false, [",", ":"]) + "\n"))
+            make _ := sys["stdout"]["flush"]()
+        }
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

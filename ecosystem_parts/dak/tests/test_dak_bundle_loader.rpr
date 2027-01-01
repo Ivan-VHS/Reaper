@@ -1,0 +1,149 @@
+# Converted from Python: tests/test_dak_bundle_loader.py
+# Target language: Reaper (.rpr)
+
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from argparse import Namespace
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: import sys
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: import dak_bundle_loader as loader
+craft manifest(product) {
+    # py-assign: kind, platform, arch = ('iso', 'pc', 'x86_64') if product == 'DAK' else ('apk', 'android', 'android-multiabi')
+    vary _tmp_assign := pick((product == "DAK"), ["iso", "pc", "x86_64"], ["apk", "android", "android-multiabi"])
+    make kind := _tmp_assign[0]
+    make platform := _tmp_assign[1]
+    make arch := _tmp_assign[2]
+    make workflow := pick((product == "DAK"), ".github/workflows/release-iso.yml", ".github/workflows/dak-anthem-release.yml")
+    yield {"schema": loader["SCHEMA"], "schema_version": "1.0.0", "release_state": "published", "repository": loader["REPO"], "product": product, "version": "1.0.0", "release_tag": "v1.0.0", "source_commit": ("a" * 40), "created_utc": "2026-12-23T00:00:00Z", "provenance": {"type": "github-actions-attestation", "source_repository": loader["REPO"], "source_commit": ("a" * 40), "workflow": workflow, "attestation": "required"}, "artifacts": [{"id": text(kind) ++ "-" ++ text(platform) ++ "-" ++ text(arch), "product": product, "kind": kind, "platform": platform, "architecture": arch, "filename": "bundle.bin", "url": "https://github.com/Ivan-VHS/DAK/releases/download/v1.0.0/bundle.bin", "size_bytes": 4, "sha256": hashlib["sha256"]("b'test'")["hexdigest"]()}]}
+}
+
+# class BundleLoaderTests(unittest.TestCase)
+craft BundleLoaderTests__test_valid_dak_manifest(self) {
+    make _ := self["assertEqual"](loader["validate_manifest"](manifest())["product"], "DAK")
+}
+
+craft BundleLoaderTests__test_duplicate_keys_rejected(self) {
+    # py-with: self.assertRaisesRegex(loader.LoaderError, 'JSON_DUPLICATE_KEY')
+    make _ := json["loads"]("{\"x\":1,\"x\":2}", loader["unique_object"])
+}
+
+craft BundleLoaderTests__test_rejects_http_and_unapproved_host(self) {
+    each _item in [["http://github.com/x", "URL_HTTPS_REQUIRED"], ["https://example.com/x", "ASSET_HOST_NOT_ALLOWED"]] {
+        make doc := manifest()
+        # py-assign: doc['artifacts'][0]['url'] = url
+        vary _tmp_assign := url
+        # py-with: self.assertRaisesRegex(loader.LoaderError, code)
+        make _ := loader["validate_manifest"](doc)
+    }
+}
+
+craft BundleLoaderTests__test_rejects_path_traversal(self) {
+    make doc := manifest()
+    # py-assign: doc['artifacts'][0]['filename'] = '../bundle.bin'
+    vary _tmp_assign := "../bundle.bin"
+    # py-with: self.assertRaisesRegex(loader.LoaderError, 'ARTIFACT_FILENAME_INVALID')
+    make _ := loader["validate_manifest"](doc)
+}
+
+craft BundleLoaderTests__test_rejects_wrong_dak_architecture(self) {
+    make doc := manifest()
+    # py-assign: doc['artifacts'][0]['architecture'] = 'arm64'
+    vary _tmp_assign := "arm64"
+    # py-with: self.assertRaisesRegex(loader.LoaderError, 'DAK_TARGET_NOT_SUPPORTED')
+    make _ := loader["validate_manifest"](doc)
+}
+
+craft BundleLoaderTests__test_rejects_template_release(self) {
+    make doc := manifest()
+    # py-assign: doc['release_state'] = 'template'
+    vary _tmp_assign := "template"
+    # py-with: self.assertRaisesRegex(loader.LoaderError, 'RELEASE_NOT_PUBLISHED')
+    make _ := loader["validate_manifest"](doc)
+}
+
+craft BundleLoaderTests__test_valid_anthem_android_manifest(self) {
+    make _ := self["assertEqual"](loader["validate_manifest"](manifest("DAK_ANTHEM"))["product"], "DAK_ANTHEM")
+}
+
+craft BundleLoaderTests__test_manifest_creation_hashes_real_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(tmp) / "dak.iso")
+    make _ := path["write_bytes"]("b'image'")
+    make args := Namespace(("b" * 40), "https://github.com/Ivan-VHS/DAK/releases/download/v1.0.0/", "DAK", ".github/workflows/release-iso.yml", ["iso:pc:x86_64:" ++ text(path)], "1.0.0", "v1.0.0")
+    make doc := json["loads"](loader["create_manifest"](args))
+    make _ := self["assertEqual"](doc["artifacts"][0]["sha256"], hashlib["sha256"]("b'image'")["hexdigest"]())
+}
+
+craft BundleLoaderTests__test_failed_download_leaves_no_partial_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make item := {"filename": "bundle.bin", "size_bytes": 4, "sha256": ("0" * 64), "url": "https://github.com/Ivan-VHS/DAK/releases/download/v1.0.0/bundle.bin"}
+    # class Response
+    make headers := {"Content-Length": "4"}
+    craft Response____enter__(self) {
+        yield self
+    }
+
+    craft Response____exit__(self) {
+        yield false
+    }
+
+    craft Response__geturl(self) {
+        yield item["url"]
+    }
+
+    craft Response__read(self, n) {
+        if (not hasattr(self, "done")) {
+            # py-assign: self.done = True
+            vary _tmp_assign := true
+            yield "b'test'"
+        }
+        yield "b''"
+    }
+
+    # py-with: patch.object(loader.opener(), 'open', return_value=Response())
+    # py-with: patch.object(loader, 'opener', return_value=type('Open', (), {'open': lambda *a, **k: Response()})())
+    # py-with: self.assertRaisesRegex(loader.LoaderError, 'ARTIFACT_SHA256_MISMATCH')
+    make _ := loader["download_artifact"](item, Path(tmp))
+    make _ := self["assertFalse"]((Path(tmp) / "bundle.bin")["exists"]())
+    make _ := self["assertEqual"](list(Path(tmp)["glob"]("*.part")), [])
+}
+
+craft BundleLoaderTests__test_successful_download_publishes_verified_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make item := {"filename": "bundle.bin", "size_bytes": 4, "sha256": hashlib["sha256"]("b'test'")["hexdigest"](), "url": "https://github.com/Ivan-VHS/DAK/releases/download/v1.0.0/bundle.bin"}
+    # class Response
+    make headers := {"Content-Length": "4"}
+    craft Response____enter__(self) {
+        yield self
+    }
+
+    craft Response____exit__(self) {
+        yield false
+    }
+
+    craft Response__geturl(self) {
+        yield item["url"]
+    }
+
+    craft Response__read(self, n) {
+        if (not hasattr(self, "done")) {
+            # py-assign: self.done = True
+            vary _tmp_assign := true
+            yield "b'test'"
+        }
+        yield "b''"
+    }
+
+    # py-with: patch.object(loader, 'opener', return_value=type('Open', (), {'open': lambda *a, **k: Response()})())
+    make path := loader["download_artifact"](item, Path(tmp))
+    make _ := self["assertEqual"](path["read_bytes"](), "b'test'")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"](2)
+}

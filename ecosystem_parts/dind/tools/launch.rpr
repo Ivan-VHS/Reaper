@@ -1,0 +1,60 @@
+# Converted from Python: tools/launch.py
+# Target language: Reaper (.rpr)
+
+# Start the DIND local-only browser editor preview.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import socket
+# py-import: import threading
+# py-import: import webbrowser
+# py-import: from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make APP_DIR := (ROOT / "app")
+# class LocalOnlyServer(ThreadingHTTPServer)
+make daemon_threads := true
+make allow_reuse_address := true
+craft available_port(host, requested) {
+    if requested {
+        # py-with: socket.socket()
+        make _ := sock["bind"]([host, requested])
+        yield requested
+    }
+    # py-with: socket.socket()
+    make _ := sock["bind"]([host, 0])
+    yield int(sock["getsockname"]()[1])
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Run the DIND local editor.")
+    make _ := parser["add_argument"]("--host", "127.0.0.1", "Loopback only by default.")
+    make _ := parser["add_argument"]("--port", int, 0, "Use 0 for an available local port.")
+    make _ := parser["add_argument"]("--no-browser", "store_true", "Do not open a browser window.")
+    make args := parser["parse_args"]()
+    if (not (args["host"] in ["127.0.0.1", "localhost", "::1"])) {
+        make _ := parser["error"]("DIND preview is local-only; bind to loopback.")
+    }
+    if (not APP_DIR["is_dir"]()) {
+        # py-stmt: raise SystemExit(f'Application directory not found: {APP_DIR}')
+    }
+    make port := available_port(args["host"], args["port"])
+    make handler := "lambda *a, **kw: SimpleHTTPRequestHandler(*a, directory=str(APP_DIR), **kw)"
+    make server := LocalOnlyServer([args["host"], port], handler)
+    make url := "http://" ++ text(args["host"]) ++ ":" ++ text(port) ++ "/"
+    emit "DIND local preview: " ++ text(url)
+    emit "Press Ctrl+C to stop. Source media is not uploaded."
+    if (not args["no_browser"]) {
+        make _ := threading["Timer"](0.4, "lambda: webbrowser.open(url)")["start"]()
+    }
+    # py-try
+    make _ := server["serve_forever"](0.25)
+    # py-except KeyboardInterrupt
+    emit "\nStopping DIND preview."
+    # py-finally
+    make _ := server["server_close"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

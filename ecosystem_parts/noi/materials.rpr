@@ -1,0 +1,1172 @@
+# Converted from Python: materials.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import tkinter as tk
+# py-import: from tkinter import font as tkfont
+# py-import: import time
+# py-import: from typing import Callable
+# py-import: from .ui_runtime import SpringValue, modifier_step
+# py-import: from .ui_contract import load_ui_tokens
+# py-try
+vary _MATERIAL_COLORS := load_ui_tokens()["color"]
+# py-except Exception
+change _MATERIAL_COLORS := {"canvas": "#0A0A0C", "surface": "#121214", "surface_raised": "#19191C", "surface_hover": "#252529", "border": "#343438", "text": "#ECE9E1", "text_muted": "#E3DFD5", "accent_primary": "#F7E5B7", "accent_hover": "#FFE2A4", "accent_metal": "#C5A059", "focus": "#FFE2A4", "state_pending": "#8DAEC0", "video_base": "#070709", "shadow": "#030304"}
+make SURFACE := _MATERIAL_COLORS["get"]("surface", "#121214")
+make SURFACE_RAISED := _MATERIAL_COLORS["get"]("surface_raised", "#19191C")
+make SURFACE_HOVER := _MATERIAL_COLORS["get"]("surface_hover", "#252529")
+make BORDER := _MATERIAL_COLORS["get"]("border", "#343438")
+make TEXT_PRIMARY := _MATERIAL_COLORS["get"]("text", "#ECE9E1")
+make TEXT_MUTED := _MATERIAL_COLORS["get"]("text_muted", "#E3DFD5")
+make ACCENT := _MATERIAL_COLORS["get"]("accent_primary", "#F7E5B7")
+make ACCENT_HOVER := _MATERIAL_COLORS["get"]("accent_hover", "#FFE2A4")
+make METAL_GOLD := _MATERIAL_COLORS["get"]("accent_metal", "#C5A059")
+make FOCUS := _MATERIAL_COLORS["get"]("focus", "#FFE2A4")
+make SHADOW := _MATERIAL_COLORS["get"]("shadow", "#030304")
+make VIDEO_BASE := _MATERIAL_COLORS["get"]("video_base", "#070709")
+make STATE_PENDING := _MATERIAL_COLORS["get"]("state_pending", "#8DAEC0")
+make REDUCED_MOTION := false
+make HIGH_CONTRAST := false
+make MOTION_SUSPENDED := false
+craft set_accessibility_preferences() {
+    # py-stmt: global REDUCED_MOTION, HIGH_CONTRAST, MOTION_SUSPENDED
+    if (reduced_motion != nothing) {
+        make REDUCED_MOTION := bool(reduced_motion)
+    }
+    if (high_contrast != nothing) {
+        make HIGH_CONTRAST := bool(high_contrast)
+    }
+    if (motion_suspended != nothing) {
+        make MOTION_SUSPENDED := bool(motion_suspended)
+    }
+}
+
+craft _mix(a, b, t) {
+    # Interpolate color in perceptual OKLCH rather than gamma-encoded RGB.
+    #
+    #     Shortest-hue interpolation avoids muddy intermediate bevel and focus colors.
+    #     Out-of-gamut values are softly clipped at the final sRGB conversion boundary.
+    #
+    make amount := max(0.0, min(1.0, float(t)))
+    craft decode(value) {
+        make raw := value["lstrip"]("#")
+        make channels := "[int(raw[index:index + 2], 16) / 255.0 for index in (0, 2, 4)]"
+        yield tuple("(channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels)")
+    }
+
+    craft to_oklch(rgb) {
+        # py-assign: red, green, blue = rgb
+        vary _tmp_assign := rgb
+        make red := _tmp_assign[0]
+        make green := _tmp_assign[1]
+        make blue := _tmp_assign[2]
+        make l := ((((0.4122214708 * red) + (0.5363325363 * green)) + (0.0514459929 * blue)) ** (1.0 / 3.0))
+        make m := ((((0.2119034982 * red) + (0.6806995451 * green)) + (0.1073969566 * blue)) ** (1.0 / 3.0))
+        make s := ((((0.0883024619 * red) + (0.2817188376 * green)) + (0.6299787005 * blue)) ** (1.0 / 3.0))
+        make lightness := (((0.2104542553 * l) + (0.793617785 * m)) - (0.0040720468 * s))
+        make aa := (((1.9779984951 * l) - (2.428592205 * m)) + (0.4505937099 * s))
+        make bb := (((0.0259040371 * l) + (0.7827717662 * m)) - (0.808675766 * s))
+        make chroma := math["hypot"](aa, bb)
+        make hue := pick((chroma > 1e-08), math["atan2"](bb, aa), 0.0)
+        yield [lightness, chroma, hue]
+    }
+
+    craft encode_oklch(lch) {
+        # py-assign: lightness, chroma, hue = lch
+        vary _tmp_assign := lch
+        make lightness := _tmp_assign[0]
+        make chroma := _tmp_assign[1]
+        make hue := _tmp_assign[2]
+        make aa := (chroma * math["cos"](hue))
+        make bb := (chroma * math["sin"](hue))
+        make l := (((lightness + (0.3963377774 * aa)) + (0.2158037573 * bb)) ** 3)
+        make m := (((lightness - (0.1055613458 * aa)) - (0.0638541728 * bb)) ** 3)
+        make ss := (((lightness - (0.0894841775 * aa)) - (1.291485548 * bb)) ** 3)
+        make linear := [(((4.0767416621 * l) - (3.3077115913 * m)) + (0.2309699292 * ss)), ((((-1.2684380046) * l) + (2.6097574011 * m)) - (0.3413193965 * ss)), ((((-0.0041960863) * l) - (0.7034186147 * m)) + (1.707614701 * ss))]
+        make srgb := "[12.92 * channel if channel <= 0.0031308 else 1.055 * max(0.0, channel) ** (1.0 / 2.4) - 0.055 for channel in linear]"
+        make values := "[round(max(0.0, min(1.0, channel)) * 255) for channel in srgb]"
+        yield ("#%02x%02x%02x" % tuple(values))
+    }
+
+    make left := to_oklch(decode(a))
+    make right := to_oklch(decode(b))
+    make hue_delta := ((((right[2] - left[2]) + math["pi"]) % (2.0 * math["pi"])) - math["pi"])
+    make mixed := [(left[0] + ((right[0] - left[0]) * amount)), (left[1] + ((right[1] - left[1]) * amount)), (left[2] + (hue_delta * amount))]
+    yield encode_oklch(mixed)
+}
+
+craft _rounded_points(x1, y1, x2, y2, radius) {
+    make r := max(2.0, min(radius, ((x2 - x1) / 2), ((y2 - y1) / 2)))
+    yield [(x1 + r), y1, (x2 - r), y1, x2, y1, x2, (y1 + r), x2, (y2 - r), x2, y2, (x2 - r), y2, (x1 + r), y2, x1, y2, x1, (y2 - r), x1, (y1 + r), x1, y1]
+}
+
+make MIN_INTERACTIVE_TARGET := 48
+craft accessible_control_size(width, height) {
+    # Clamp a custom-painted control to the minimum accessible hit target.
+    yield [max(MIN_INTERACTIVE_TARGET, int(width)), max(MIN_INTERACTIVE_TARGET, int(height))]
+}
+
+# class MaterialButton(tk.Canvas)
+# A tactile, animated button built from native Canvas primitives.
+#
+#     It uses layered highlights and shadow lines instead of platform-dependent
+#     bitmap skins, so it stays sharp at every Windows DPI scale.
+#
+craft MaterialButton____init__(self, parent, text, command) {
+    # py-assign: self.label = text
+    vary _tmp_assign := text
+    # py-assign: self.command = command
+    change _tmp_assign := command
+    # py-assign: self.accent = accent
+    change _tmp_assign := accent
+    # py-assign: self.active = active
+    change _tmp_assign := active
+    # py-assign: self.font_spec = font
+    change _tmp_assign := font
+    # py-assign: self.base_background = background
+    change _tmp_assign := background
+    # py-assign: self.foreground = foreground
+    change _tmp_assign := foreground
+    # py-assign: self.radius = radius
+    change _tmp_assign := radius
+    # py-assign: self.variant = variant
+    change _tmp_assign := variant
+    # py-assign: self.pulse = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.padx = padx
+    change _tmp_assign := padx
+    # py-assign: self.pady = pady
+    change _tmp_assign := pady
+    # py-assign: self.wraplength = wraplength
+    change _tmp_assign := wraplength
+    # py-assign: self._hover = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self._hover_target = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self._hover_spring = SpringValue(0.0, 0.0, 0.0)
+    change _tmp_assign := SpringValue(0.0, 0.0, 0.0)
+    # py-assign: self._pressed = False
+    change _tmp_assign := false
+    # py-assign: self._focused = False
+    change _tmp_assign := false
+    # py-assign: self._last_invoke_at = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.debounce_seconds = 0.05
+    change _tmp_assign := 0.05
+    # py-ann: self._animation_job: str | None = None
+    # py-assign: self._font = tkfont.Font(parent, font=font)
+    change _tmp_assign := tkfont["Font"](parent, font)
+    # py-assign: width, height = accessible_control_size(width, height)
+    change _tmp_assign := accessible_control_size(width, height)
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make _ := super()["__init__"](parent, width, height, pick((not ("bg" in kwargs)), parent["cget"]("bg"), kwargs["pop"]("bg")), 0, 0, "flat", 1, "hand2")
+    make _ := self["bind"]("<Configure>", self["_redraw"], "+")
+    make _ := self["bind"]("<Enter>", self["_on_enter"], "+")
+    make _ := self["bind"]("<Leave>", self["_on_leave"], "+")
+    make _ := self["bind"]("<ButtonPress-1>", self["_on_press"], "+")
+    make _ := self["bind"]("<ButtonRelease-1>", self["_on_release"], "+")
+    make _ := self["bind"]("<FocusIn>", self["_on_focus_in"], "+")
+    make _ := self["bind"]("<FocusOut>", self["_on_focus_out"], "+")
+    make _ := self["bind"]("<Return>", self["_invoke"], "+")
+    make _ := self["bind"]("<space>", self["_invoke"], "+")
+    make _ := self["_redraw"]()
+}
+
+craft MaterialButton__configure(self, cnf) {
+    make custom_text := kwargs["pop"]("text", nothing)
+    make custom_active := kwargs["pop"]("active", nothing)
+    make custom_accent := kwargs["pop"]("accent", nothing)
+    make custom_foreground := kwargs["pop"]("foreground", kwargs["pop"]("fg", nothing))
+    make _ := kwargs["pop"]("activeforeground", nothing)
+    make _ := kwargs["pop"]("activebackground", nothing)
+    make _ := kwargs["pop"]("relief", nothing)
+    make _ := kwargs["pop"]("bd", nothing)
+    make custom_font := kwargs["pop"]("font", nothing)
+    make result := super()["configure"](cnf)
+    if (custom_text != nothing) {
+        # py-assign: self.label = str(custom_text)
+        vary _tmp_assign := str(custom_text)
+    }
+    if (custom_active != nothing) {
+        # py-assign: self.active = bool(custom_active)
+        vary _tmp_assign := bool(custom_active)
+    }
+    if (custom_accent != nothing) {
+        # py-assign: self.accent = bool(custom_accent)
+        vary _tmp_assign := bool(custom_accent)
+    }
+    if (custom_foreground != nothing) {
+        # py-assign: self.foreground = str(custom_foreground)
+        vary _tmp_assign := str(custom_foreground)
+    }
+    if (custom_font != nothing) {
+        # py-assign: self.font_spec = custom_font
+        vary _tmp_assign := custom_font
+        make _ := self["_font"]["configure"](custom_font)
+    }
+    if any("(value is not None for value in (custom_text, custom_active, custom_accent, custom_foreground, custom_font))") {
+        make _ := self["_redraw"]()
+    }
+    yield result
+}
+
+make config := configure
+craft MaterialButton__set_active(self, active) {
+    # py-assign: self.active = bool(active)
+    vary _tmp_assign := bool(active)
+    make _ := self["_redraw"]()
+}
+
+craft MaterialButton__set_pulse(self, value) {
+    # py-assign: self.pulse = max(0.0, min(1.0, float(value)))
+    vary _tmp_assign := max(0.0, min(1.0, float(value)))
+    if self["accent"] {
+        make _ := self["_redraw"]()
+    }
+}
+
+craft MaterialButton___on_enter(self, _event) {
+    make _ := self["_set_hover"](1.0)
+}
+
+craft MaterialButton___on_leave(self, _event) {
+    # py-assign: self._pressed = False
+    vary _tmp_assign := false
+    make _ := self["_set_hover"](pick(self["_focused"], 1.0, 0.0))
+}
+
+craft MaterialButton___on_focus_in(self, _event) {
+    # py-assign: self._focused = True
+    vary _tmp_assign := true
+    make _ := self["_set_hover"](1.0)
+}
+
+craft MaterialButton___on_focus_out(self, _event) {
+    # py-assign: self._focused = False
+    vary _tmp_assign := false
+    make _ := self["_set_hover"](pick((self["_hover_target"] > 0.5), 1.0, 0.0))
+}
+
+craft MaterialButton___set_hover(self, target) {
+    # py-assign: self._hover_target = target
+    vary _tmp_assign := target
+    # py-assign: self._hover_spring.target = target
+    change _tmp_assign := target
+    if (REDUCED_MOTION or MOTION_SUSPENDED) {
+        # py-assign: self._hover = target
+        change _tmp_assign := target
+        # py-assign: self._hover_spring.value = target
+        change _tmp_assign := target
+        # py-assign: self._hover_spring.velocity = 0.0
+        change _tmp_assign := 0.0
+        make _ := self["_redraw"]()
+        yield nothing
+    }
+    if (self["_animation_job"] == nothing) {
+        make _ := self["_animate_hover"]()
+    }
+}
+
+craft MaterialButton___animate_hover(self) {
+    # py-assign: self._hover_spring.target = self._hover_target
+    vary _tmp_assign := self["_hover_target"]
+    # py-assign: self._hover = self._hover_spring.step(0.016, stiffness=300.0, damping=20.0, mass=1.0)
+    change _tmp_assign := self["_hover_spring"]["step"](0.016, 300.0, 20.0, 1.0)
+    make delta := (self["_hover_target"] - self["_hover"])
+    if ((abs(delta) < 0.004) and (abs(self["_hover_spring"]["velocity"]) < 0.02)) {
+        # py-assign: self._hover = self._hover_target
+        change _tmp_assign := self["_hover_target"]
+        # py-assign: self._hover_spring.value = self._hover_target
+        change _tmp_assign := self["_hover_target"]
+        # py-assign: self._hover_spring.velocity = 0.0
+        change _tmp_assign := 0.0
+        # py-assign: self._animation_job = None
+        change _tmp_assign := nothing
+        make _ := self["_redraw"]()
+        yield nothing
+    }
+    make _ := self["_redraw"]()
+    # py-assign: self._animation_job = self.after(16, self._animate_hover)
+    change _tmp_assign := self["after"](16, self["_animate_hover"])
+}
+
+craft MaterialButton___on_press(self, _event) {
+    # py-assign: self._pressed = True
+    vary _tmp_assign := true
+    make _ := self["focus_set"]()
+    make _ := self["_redraw"]()
+}
+
+craft MaterialButton___on_release(self, event) {
+    make was_pressed := self["_pressed"]
+    # py-assign: self._pressed = False
+    vary _tmp_assign := false
+    make _ := self["_redraw"]()
+    if (was_pressed and (event != nothing)) {
+        if (((0 <= event["x"]) and (event["x"] <= self["winfo_width"]())) and ((0 <= event["y"]) and (event["y"] <= self["winfo_height"]()))) {
+            make _ := self["_invoke"]()
+        }
+    }
+}
+
+craft MaterialButton___invoke(self, _event) {
+    make now := time["monotonic"]()
+    if (self["command"] and ((now - self["_last_invoke_at"]) >= self["debounce_seconds"])) {
+        # py-assign: self._last_invoke_at = now
+        vary _tmp_assign := now
+        make _ := self["command"]()
+    }
+    yield "break"
+}
+
+craft MaterialButton___draw_round(self, x1, y1, x2, y2, fill, outline, width, radius) {
+    make _ := self["create_polygon"](_rounded_points(x1, y1, x2, y2, pick((radius == nothing), self["radius"], radius)), true, 16, fill, outline, width)
+}
+
+craft MaterialButton___redraw(self, _event) {
+    if (not self["winfo_exists"]()) {
+        yield nothing
+    }
+    make _ := self["delete"]("all")
+    make width := max(20, self["winfo_width"]())
+    make height := max(20, self["winfo_height"]())
+    if HIGH_CONTRAST {
+        # py-assign: x1, y1, x2, y2 = (2, 2, width - 3, height - 3)
+        vary _tmp_assign := [2, 2, (width - 3), (height - 3)]
+        make x1 := _tmp_assign[0]
+        make y1 := _tmp_assign[1]
+        make x2 := _tmp_assign[2]
+        make y2 := _tmp_assign[3]
+        make _ := self["_draw_round"](x1, y1, x2, y2, "#000000", "#FFFFFF", 2, self["radius"])
+        if (self["active"] or (self["_hover"] > 0.01)) {
+            make _ := self["_draw_round"]((x1 + 3), (y1 + 3), (x2 - 3), (y2 - 3), "", "#00E5FF", 2, max(3, (self["radius"] - 3)))
+        }
+        make _ := self["create_text"]((width / 2), (height / 2), self["label"], TEXT_PRIMARY, self["font_spec"], "center", max(20, (width - 10)))
+        if self["_focused"] {
+            make _ := self["_draw_round"](1, 1, (width - 2), (height - 2), "", "#00E5FF", 2, max(3, (self["radius"] - 2)))
+        }
+        yield nothing
+    }
+    vary inset := pick(self["_pressed"], 1, 0)
+    make press_y := pick(self["_pressed"], 2, 0)
+    # py-assign: x1, y1, x2, y2 = (2 + inset, 2 + inset + press_y, width - 3 - inset, height - 4 - inset + press_y)
+    vary _tmp_assign := [(2 + inset), ((2 + inset) + press_y), ((width - 3) - inset), (((height - 4) - inset) + press_y)]
+    make x1 := _tmp_assign[0]
+    make y1 := _tmp_assign[1]
+    make x2 := _tmp_assign[2]
+    make y2 := _tmp_assign[3]
+    make accent_mix := max((self["_hover"] * 0.85), pick(self["active"], 0.72, 0.0))
+    if (self["variant"] == "orb") {
+        make diameter := max(20, (min(width, height) - 7))
+        make radius := (diameter / 2)
+        # py-assign: cx, cy = (width / 2, height / 2)
+        change _tmp_assign := [(width / 2), (height / 2)]
+        make cx := _tmp_assign[0]
+        make cy := _tmp_assign[1]
+        make halo := pick(self["accent"], self["pulse"], self["_hover"])
+        make halo_r := ((radius + 2) + (halo * 2.4))
+        make _ := self["create_oval"]((cx - halo_r), (cy - halo_r), (cx + halo_r), (cy + halo_r), _mix("#171719", METAL_GOLD, (0.2 + (halo * 0.18))), _mix(BORDER, ACCENT, (0.38 + (halo * 0.48))), 1)
+        make _ := self["create_oval"](((cx - radius) + 1), ((cy - radius) + 3), ((cx + radius) + 1), ((cy + radius) + 3), SHADOW, "")
+        make _ := self["create_oval"]((cx - radius), (cy - radius), (cx + radius), (cy + radius), METAL_GOLD, ACCENT_HOVER, 1)
+        make rim := (radius - 2)
+        make _ := self["create_oval"]((cx - rim), (cy - rim), (cx + rim), (cy + rim), "#171719", ACCENT_HOVER, 1)
+        vary face := (radius - 5)
+        make layers := ["#F7E5B7", "#EBD39A", "#D7B875", "#C5A059", "#936B37"]
+        each _item in enumerate(layers) {
+            change inset := (index * max(1.0, (radius * 0.075)))
+            make r := max(3, (face - inset))
+            make _ := self["create_oval"]((cx - r), (cy - r), (cx + r), (cy + r), color, _mix(color, "#5B452B", 0.28), 1)
+        }
+        make _ := self["create_arc"](((cx - radius) + 2), ((cy - radius) + 2), ((cx + radius) - 2), ((cy + radius) - 2), 25, 130, "arc", ACCENT_HOVER, 2)
+        make _ := self["create_arc"](((cx - radius) + 3), ((cy - radius) + 3), ((cx + radius) - 3), ((cy + radius) - 3), 205, 130, "arc", "#80603C", 2)
+        vary label_color := "#171512"
+    } else {
+        if (self["variant"] == "tab") {
+            if (self["active"] or (self["_hover"] > 0.08)) {
+                make tint := pick(((self["_hover"] > 0.08) and (not self["active"])), SURFACE_HOVER, SURFACE_RAISED)
+                make _ := self["_draw_round"](x1, y1, x2, y2, tint, pick(self["active"], ACCENT, BORDER), 1, self["radius"])
+                make _ := self["create_line"]((x1 + 11), (y2 - 2), (x2 - 11), (y2 - 2), pick(self["active"], ACCENT, BORDER), pick(self["active"], 2, 1))
+            }
+            vary label_color := pick(self["active"], ACCENT, pick((self["_hover"] > 0.1), _mix(self["foreground"], TEXT_MUTED, (self["_hover"] * 0.25)), TEXT_MUTED))
+        } else {
+            if (self["variant"] == "rail") {
+                vary rim_top := _mix(BORDER, ACCENT, pick(self["active"], 0.85, (self["_hover"] * 0.18)))
+                vary rim_bottom := SHADOW
+                vary face := pick((self["_hover"] > 0.06), SURFACE_HOVER, SURFACE)
+                make _ := self["_draw_round"](x1, y1, x2, y2, rim_bottom, pick((self["active"] or (self["_hover"] > 0.06)), rim_top, BORDER), 1, self["radius"])
+                make _ := self["_draw_round"]((x1 + 1.5), (y1 + 1.5), (x2 - 1.5), (y2 - 1.5), face, SURFACE_RAISED, 1, max(4, (self["radius"] - 1)))
+                make _ := self["create_line"]((x1 + self["radius"]), (y1 + 3), (x2 - self["radius"]), (y1 + 3), TEXT_MUTED, 1)
+                if self["active"] {
+                    make _ := self["create_line"]((x1 + 7), (y1 + 7), (x1 + 7), (y2 - 7), ACCENT, 2)
+                }
+                vary label_color := pick((self["active"] or self["accent"]), ACCENT, self["foreground"])
+            } else {
+                if self["accent"] {
+                    make pulse := (self["pulse"] * 0.16)
+                    # py-assign: rim_top, rim_bottom = (ACCENT_HOVER, '#80603C')
+                    change _tmp_assign := [ACCENT_HOVER, "#80603C"]
+                    vary rim_top := _tmp_assign[0]
+                    vary rim_bottom := _tmp_assign[1]
+                    # py-assign: top, bottom = (ACCENT, METAL_GOLD)
+                    change _tmp_assign := [ACCENT, METAL_GOLD]
+                    make top := _tmp_assign[0]
+                    make bottom := _tmp_assign[1]
+                    vary face := _mix(_mix(METAL_GOLD, ACCENT, accent_mix), ACCENT_HOVER, pulse)
+                    vary label_color := "#171512"
+                } else {
+                    vary rim_top := _mix(BORDER, TEXT_MUTED, (accent_mix * 0.35))
+                    vary rim_bottom := SHADOW
+                    make top := _mix(SURFACE_RAISED, SURFACE_HOVER, self["_hover"])
+                    make bottom := _mix(SURFACE, SURFACE_RAISED, self["_hover"])
+                    vary face := _mix(top, bottom, 0.5)
+                    vary label_color := self["foreground"]
+                }
+                make _ := self["_draw_round"]((x1 + 1), (y1 + 2), (x2 + 1), (y2 + 2), SHADOW, "", (self["radius"] + 1))
+                make _ := self["_draw_round"](x1, y1, x2, y2, rim_bottom, rim_top, 1, self["radius"])
+                make _ := self["_draw_round"]((x1 + 1.5), (y1 + 1.5), (x2 - 1.5), (y2 - 1.5), face, BORDER, 1, max(4, (self["radius"] - 1)))
+                make _ := self["create_line"]((x1 + self["radius"]), (y1 + 3), (x2 - self["radius"]), (y1 + 3), rim_top, 1)
+                make _ := self["create_line"](((x1 + self["radius"]) + 2), (y2 - 2), ((x2 - self["radius"]) - 2), (y2 - 2), rim_bottom, 2)
+                if (self["accent"] or self["active"]) {
+                    make _ := self["_draw_round"]((x1 + 3), (y1 + 3), (x2 - 3), (y2 - 3), "", "#FFE2A4", 1, max(3, (self["radius"] - 3)))
+                } else {
+                    if (self["_hover"] > 0.05) {
+                        make _ := self["_draw_round"]((x1 + 3), (y1 + 3), (x2 - 3), (y2 - 3), "", _mix("#314B61", "#79D9EF", self["_hover"]), 1, max(3, (self["radius"] - 3)))
+                    }
+                }
+            }
+        }
+    }
+    if ("\n" in self["label"]) {
+        # py-assign: first, second = self.label.split('\n', 1)
+        change _tmp_assign := self["label"]["split"]("\n", 1)
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        make _ := self["create_text"]((width / 2), ((height * 0.39) + press_y), first, label_color, [self["font_spec"][0], max(8, (self["font_spec"][1] + 4)), "bold"], "center")
+        make _ := self["create_text"]((width / 2), ((height * 0.73) + press_y), second, _mix(label_color, "#AEBFCE", 0.2), ["Segoe UI Semibold", 7, "bold"], "center")
+    } else {
+        make _ := self["create_text"]((width / 2), ((height / 2) + press_y), self["label"], label_color, self["font_spec"], "center")
+    }
+    if (self["_hover"] > 0.15) {
+        make glow := _mix(TEXT_PRIMARY, TEXT_MUTED, (self["_hover"] * 0.25))
+        make _ := self["create_line"]((x1 + 10), (y1 + 1), (x2 - 10), (y1 + 1), glow, 1)
+    }
+    if self["_focused"] {
+        make _ := self["_draw_round"](1, 1, (width - 2), (height - 2), "", "#BCEEFF", 2, max(3, (self["radius"] - 2)))
+    }
+}
+
+# class MaterialSurface(tk.Canvas)
+# Layered smoked-glass panel with machined edges and a slow moving specular sweep.
+make PALETTES := {"header": ["#29292D", "#18181B", "#101012", "#55545A"], "rail": ["#27272B", "#17171A", "#101012", "#4D4C52"], "inspector": ["#2B2B2F", "#19191C", "#101012", "#5A595F"], "dock": ["#303034", "#1B1B1E", "#111113", "#5A595F"], "transport": ["#2A2A2E", "#19191C", "#101012", "#55545A"]}
+craft MaterialSurface____init__(self, parent, kind) {
+    make _ := super()["__init__"](parent, SURFACE, 0, 0)
+    # py-assign: self.kind = kind
+    vary _tmp_assign := kind
+    # py-assign: self._width = 0
+    change _tmp_assign := 0
+    # py-assign: self._height = 0
+    change _tmp_assign := 0
+    # py-assign: self._glint_phase = 0.0
+    change _tmp_assign := 0.0
+    # py-ann: self._glint_job: str | None = None
+    # py-ann: self._glint_id: int | None = None
+    make _ := self["bind"]("<Configure>", self["_paint"], "+")
+    make _ := self["bind"]("<Map>", self["_on_map"], "+")
+    make _ := self["bind"]("<Unmap>", self["_on_unmap"], "+")
+    make _ := self["place"](1, 1, 1, 1)
+    make _ := self["tk"]["call"]("lower", self["_w"])
+    # py-assign: self._glint_job = None
+    change _tmp_assign := nothing
+    make _ := self["start"]()
+}
+
+craft MaterialSurface___paint(self, _event) {
+    # py-assign: w, h = (max(1, self.winfo_width()), max(1, self.winfo_height()))
+    vary _tmp_assign := [max(1, self["winfo_width"]()), max(1, self["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    if ((w == self["_width"]) and (h == self["_height"])) {
+        yield nothing
+    }
+    # py-assign: self._width, self._height = (w, h)
+    change _tmp_assign := [w, h]
+    make _ := self["delete"]("all")
+    # py-assign: top, middle, bottom, edge = self.PALETTES.get(self.kind, self.PALETTES['inspector'])
+    change _tmp_assign := self["PALETTES"]["get"](self["kind"], self["PALETTES"]["inspector"])
+    make top := _tmp_assign[0]
+    make middle := _tmp_assign[1]
+    make bottom := _tmp_assign[2]
+    make edge := _tmp_assign[3]
+    if HIGH_CONTRAST {
+        # py-assign: top = middle = bottom = '#000000'
+        change _tmp_assign := "#000000"
+        change top := _tmp_assign
+        change middle := _tmp_assign
+        change bottom := _tmp_assign
+        change edge := "#FFFFFF"
+    }
+    make radius := min(18.0, max(8.0, (h * 0.22)), (w * 0.08))
+    make _ := self["create_polygon"](_rounded_points(2, 3, (w - 1), (h - 1), (radius + 1)), true, 20, SHADOW, "")
+    make _ := self["create_polygon"](_rounded_points(1, 1, (w - 2), (h - 3), radius), true, 20, top, edge, 1)
+    craft corner_margin(y) {
+        if (y < radius) {
+            yield (radius - math["sqrt"](max(0.0, ((radius * radius) - ((radius - y) ** 2)))))
+        }
+        if (y > (h - radius)) {
+            make distance := (y - (h - radius))
+            yield (radius - math["sqrt"](max(0.0, ((radius * radius) - (distance * distance)))))
+        }
+        yield 0.0
+    }
+
+    make bands := pick((not HIGH_CONTRAST), 48, 1)
+    each index in range(bands) {
+        make t := (index / max(1, (bands - 1)))
+        if (t < 0.42) {
+            vary color := _mix(top, middle, (t / 0.42))
+        } else {
+            vary color := _mix(middle, bottom, ((t - 0.42) / 0.58))
+        }
+        make y0 := round(((h * index) / bands))
+        make y1 := (round(((h * (index + 1)) / bands)) + 1)
+        make inset := max(corner_margin(y0), corner_margin(min(h, y1)))
+        make _ := self["create_rectangle"](inset, y0, (w - inset), y1, color, color)
+    }
+    make step := pick((w > 360), 74, 58)
+    if (not HIGH_CONTRAST) {
+        each x in range((-h), w, step) {
+            make _ := self["create_line"](x, (h - 3), (x + h), 2, "#4A494D", "gray12", 1)
+        }
+    }
+    make _ := self["create_polygon"](_rounded_points(1, 1, (w - 2), (h - 3), radius), true, 20, "", "#07111A", 1)
+    make _ := self["create_line"](radius, 2, (w - radius), 2, edge, 1)
+    make _ := self["create_line"]((radius + 3), 4, ((w - radius) - 3), 4, TEXT_MUTED, "gray50", 1)
+    make _ := self["create_line"]((radius + 3), 6, ((w - radius) - 3), 6, TEXT_MUTED, "gray12", 1)
+    make _ := self["create_line"](3, radius, 3, (h - radius), "#7D8FA0", "gray12", 1)
+    make _ := self["create_line"]((w - 3), radius, (w - 3), (h - radius), BORDER, 1)
+    make _ := self["create_line"](radius, (h - 3), (w - radius), (h - 3), "#02060B", 2)
+    if ((w > 140) and (h > 100) and (not HIGH_CONTRAST)) {
+        make inner_radius := max(5.0, (radius - 5))
+        make _ := self["create_polygon"](_rounded_points(7, 8, (w - 8), (h - 8), inner_radius), true, 18, "", BORDER, 1)
+        make _ := self["create_line"]((inner_radius + 8), 9, ((w - inner_radius) - 10), 9, TEXT_MUTED, "gray12", 1)
+    }
+    # py-assign: self._glint_id = self.create_line(-h, 0, -h + h * 0.18, h * 0.42, -h + h * 0.36, h, fill=TEXT_MUTED, stipple='gray12', width=max(2, min(8, int(w * 0.012))))
+    change _tmp_assign := self["create_line"]((-h), 0, ((-h) + (h * 0.18)), (h * 0.42), ((-h) + (h * 0.36)), h, TEXT_MUTED, "gray12", max(2, min(8, int((w * 0.012)))))
+}
+
+craft MaterialSurface___animate_glint(self) {
+    if ((not self["winfo_exists"]()) or REDUCED_MOTION or MOTION_SUSPENDED) {
+        # py-assign: self._glint_job = None
+        vary _tmp_assign := nothing
+        yield nothing
+    }
+    if ((self["_glint_id"] != nothing) and (self["_width"] > 2) and (self["_height"] > 2)) {
+        # py-assign: self._glint_phase = (self._glint_phase + 0.0035) % 1.0
+        vary _tmp_assign := ((self["_glint_phase"] + 0.0035) % 1.0)
+        make span := (self["_width"] + (self["_height"] * 1.6))
+        make x := ((-self["_height"]) + (span * self["_glint_phase"]))
+        make h := self["_height"]
+        make _ := self["coords"](self["_glint_id"], x, 0, (x + (h * 0.18)), (h * 0.42), (x + (h * 0.36)), h)
+    }
+    # py-assign: self._glint_job = self.after(60, self._animate_glint)
+    vary _tmp_assign := self["after"](60, self["_animate_glint"])
+}
+
+craft MaterialSurface___on_map(self, _event) {
+    make _ := self["start"]()
+}
+
+craft MaterialSurface___on_unmap(self, _event) {
+    make _ := self["stop"]()
+}
+
+craft MaterialSurface__start(self) {
+    if ((not REDUCED_MOTION) and (not MOTION_SUSPENDED) and (self["_glint_job"] == nothing) and self["winfo_exists"]() and self["winfo_ismapped"]()) {
+        # py-assign: self._glint_job = self.after(90, self._animate_glint)
+        vary _tmp_assign := self["after"](90, self["_animate_glint"])
+    }
+}
+
+craft MaterialSurface__stop(self) {
+    if (self["_glint_job"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_glint_job"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._glint_job = None
+        vary _tmp_assign := nothing
+    }
+}
+
+# class SignalScope(tk.Canvas)
+# Decorative scope preview with an animated sweep; not a telemetry source.
+craft SignalScope____init__(self, parent) {
+    make _ := super()["__init__"](parent, background, height, 0, 0)
+    # py-assign: self.background = background
+    vary _tmp_assign := background
+    # py-assign: self.phase = 0.0
+    change _tmp_assign := 0.0
+    # py-ann: self._job: str | None = None
+    make _ := self["bind"]("<Configure>", self["_draw"], "+")
+    make _ := self["bind"]("<Map>", self["_on_map"], "+")
+    make _ := self["bind"]("<Unmap>", self["_on_unmap"], "+")
+    make _ := self["_draw"]()
+    make _ := self["start"]()
+}
+
+craft SignalScope___draw(self, _event) {
+    make _ := self["delete"]("all")
+    # py-assign: w, h = (max(1, self.winfo_width()), max(1, self.winfo_height()))
+    vary _tmp_assign := [max(1, self["winfo_width"]()), max(1, self["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    make pad := 8
+    make scope_bg := pick(HIGH_CONTRAST, "#000000", "#0A1522")
+    make scope_edge := pick(HIGH_CONTRAST, "#FFFFFF", BORDER)
+    make _ := self["create_rectangle"](0, 0, w, h, scope_bg, scope_edge)
+    make _ := self["create_rectangle"](1, 1, (w - 1), (h - 1), scope_edge)
+    make wave_width := int((w * 0.7))
+    each index in range(1, 5) {
+        vary x := (pad + (((wave_width - (2 * pad)) * index) / 5))
+        make _ := self["create_line"](x, 8, x, (h - 8), "#333337", [2, 4])
+    }
+    each index in range(1, 4) {
+        vary y := (8 + (((h - 16) * index) / 4))
+        make _ := self["create_line"](8, y, (wave_width - 5), y, "#333337", [2, 4])
+    }
+    make baseline := (h * 0.53)
+    make points := []
+    each index in range(90) {
+        vary x := (pad + (((wave_width - (2 * pad)) * index) / 89))
+        make t := (((index / 89) * math["tau"]) * 4)
+        make envelope := (0.32 + (0.68 * (0.5 + (0.5 * math["sin"]((index * 0.113))))))
+        vary y := (baseline - ((((math["sin"](t) * 0.24) + (math["sin"]((t * 2.8)) * 0.1)) * (h - 24)) * envelope))
+        make _ := points["extend"]([x, y])
+    }
+    make _ := self["create_line"]("#D3AA67", 2, true)
+    make _ := self["create_line"](9, baseline, (wave_width - 5), baseline, BORDER, 1)
+    make band_top := (h - 10)
+    each _item in enumerate(["#D78A71", "#7FBC92", "#8099D8"]) {
+        make band_width := ((wave_width - 24) / 3)
+        make base_x := (12 + (index * band_width))
+        each step in range(19) {
+            vary x := (base_x + ((step * (band_width - 3)) / 18))
+            make amplitude := ((0.25 + (0.75 * abs(math["sin"](((step * (0.22 + (index * 0.035))) + index))))) * 8)
+            make _ := self["create_line"](x, band_top, x, (band_top - amplitude), color, 2)
+        }
+    }
+    make vx := (wave_width + ((w - wave_width) * 0.5))
+    make vy := (h * 0.47)
+    make radius := max(18, min((h * 0.34), ((w - wave_width) * 0.36)))
+    each _item in [[1.0, "#6B7F90"], [0.66, "#31495F"], [0.32, "#263C50"]] {
+        make r := (radius * factor)
+        make _ := self["create_oval"]((vx - r), (vy - r), (vx + r), (vy + r), color, 1)
+    }
+    make _ := self["create_line"](((vx - radius) - 5), vy, ((vx + radius) + 5), vy, BORDER, [2, 3])
+    make _ := self["create_line"](vx, ((vy - radius) - 5), vx, ((vy + radius) + 5), BORDER, [2, 3])
+    make _ := self["create_line"]((vx - (radius * 0.7)), (vy + (radius * 0.7)), (vx + (radius * 0.7)), (vy - (radius * 0.7)), "#38373C", [2, 3])
+    each index in range(52) {
+        make angle := (index * 2.399963)
+        make distance := (radius * (0.25 + (0.63 * (0.5 + (0.5 * math["sin"]((index * 1.71)))))))
+        vary x := (vx + (math["cos"](angle) * distance))
+        vary y := (vy + (math["sin"](angle) * distance))
+        make color := ["#D98774", "#7BC49A", "#849DE0"][(index % 3)]
+        make dot := pick((index % 4), 1.0, 1.7)
+        make _ := self["create_oval"]((x - dot), (y - dot), (x + dot), (y + dot), color, "")
+    }
+    # py-assign: self.sweep = self.create_line(10, 5, 10, h - 5, fill=ACCENT, width=1, stipple='gray25')
+    change _tmp_assign := self["create_line"](10, 5, 10, (h - 5), ACCENT, 1, "gray25")
+}
+
+craft SignalScope___tick(self) {
+    if ((not self["winfo_exists"]()) or REDUCED_MOTION or MOTION_SUSPENDED) {
+        # py-assign: self._job = None
+        vary _tmp_assign := nothing
+        yield nothing
+    }
+    # py-assign: w, h = (max(1, self.winfo_width()), max(1, self.winfo_height()))
+    vary _tmp_assign := [max(1, self["winfo_width"]()), max(1, self["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    make x := (8 + ((w - 16) * (self["phase"] % 1.0)))
+    if hasattr(self, "sweep") {
+        make _ := self["coords"](self["sweep"], x, 5, x, (h - 5))
+    }
+    # py-aug: self.phase += 0.006
+    # py-assign: self._job = self.after(42, self._tick)
+    change _tmp_assign := self["after"](42, self["_tick"])
+}
+
+craft SignalScope___on_map(self, _event) {
+    make _ := self["start"]()
+}
+
+craft SignalScope___on_unmap(self, _event) {
+    make _ := self["stop"]()
+}
+
+craft SignalScope__start(self) {
+    if ((not REDUCED_MOTION) and (not MOTION_SUSPENDED) and (self["_job"] == nothing) and self["winfo_exists"]() and self["winfo_ismapped"]()) {
+        # py-assign: self._job = self.after(42, self._tick)
+        vary _tmp_assign := self["after"](42, self["_tick"])
+    }
+}
+
+craft SignalScope__stop(self) {
+    if self["_job"] {
+        # py-try
+        make _ := self["after_cancel"](self["_job"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._job = None
+        vary _tmp_assign := nothing
+    }
+}
+
+craft slider_to_engine_volume(value) {
+    # Map a perceptual 0..100 fader to the engine's 0..100 linear level.
+    #
+    #     The fader travels in a curved dB domain: -60 dB at the floor and 0 dB
+    #     at unity. This gives useful resolution near silence without making the
+    #     middle of the control feel unnaturally quiet.
+    #
+    make position := (max(0.0, min(100.0, float(value))) / 100.0)
+    if (position <= 0.0) {
+        yield 0.0
+    }
+    make decibels := ((-60.0) * ((1.0 - position) ** 2))
+    yield (100.0 * (10.0 ** (decibels / 20.0)))
+}
+
+craft engine_volume_to_slider(value) {
+    # Inverse of :func:`slider_to_engine_volume` for persisted legacy levels.
+    make level := max(0.0, min(100.0, float(value)))
+    if (level <= 0.0) {
+        yield 0.0
+    }
+    make decibels := (20.0 * math["log10"]((level / 100.0)))
+    yield max(0.0, min(100.0, ((1.0 - math["sqrt"](max(0.0, min(1.0, ((-decibels) / 60.0))))) * 100.0)))
+}
+
+craft volume_db_text(value) {
+    # Return a stable, explicit dB readout for an engine volume percentage.
+    make level := max(0.0, min(100.0, float(value)))
+    if (level <= 0.01) {
+        yield "−∞ dB"
+    }
+    make decibels := (20.0 * math["log10"]((level / 100.0)))
+    make prefix := pick((decibels > 0.05), "+", "")
+    yield text(prefix) ++ text(decibels) ++ " dB"
+}
+
+craft snap_seek_position(seconds, duration, fps, markers, marker_radius) {
+    # Snap to a nearby review marker, otherwise to the nearest decoded frame.
+    make limit := max(0.0, float(duration))
+    vary position := max(0.0, min(limit, float(seconds)))
+    make candidates := "[max(0.0, min(limit, float(mark))) for mark in markers]"
+    if candidates {
+        make nearest := min(candidates, "lambda mark: abs(mark - position)")
+        if (abs((nearest - position)) <= max(0.0, marker_radius)) {
+            yield nearest
+        }
+    }
+    if ((fps != nothing) and math["isfinite"](float(fps)) and (float(fps) > 0.0)) {
+        make frame_rate := float(fps)
+        change position := (round((position * frame_rate)) / frame_rate)
+    }
+    yield max(0.0, min(limit, position))
+}
+
+# class SeekCanvas(tk.Canvas)
+# A 44 px interaction target with a deliberately quiet 2–4 px time rail.
+#
+#     The Canvas is a presentation-only surface for the time axis. Playback and
+#     decoding remain owned by the FFplay/FFmpeg media layer.
+#
+craft SeekCanvas____init__(self, parent, variable) {
+    # py-assign: self.variable = variable
+    vary _tmp_assign := variable
+    # py-assign: self.duration = max(1.0, float(duration))
+    change _tmp_assign := max(1.0, float(duration))
+    # py-assign: self.on_begin = on_begin
+    change _tmp_assign := on_begin
+    # py-assign: self.on_change = on_change
+    change _tmp_assign := on_change
+    # py-assign: self.on_finish = on_finish
+    change _tmp_assign := on_finish
+    # py-assign: self.on_hover = on_hover
+    change _tmp_assign := on_hover
+    # py-assign: self.snapper = snapper
+    change _tmp_assign := snapper
+    # py-assign: self.fps_provider = fps_provider
+    change _tmp_assign := fps_provider
+    # py-assign: self.accent = accent
+    change _tmp_assign := accent
+    # py-assign: self.muted = muted
+    change _tmp_assign := muted
+    # py-assign: self._dragging = False
+    change _tmp_assign := false
+    # py-assign: self._hovering = False
+    change _tmp_assign := false
+    # py-assign: self._focused = False
+    change _tmp_assign := false
+    # py-ann: self._pointer_x: int | None = None
+    # py-assign: self._variable_trace = variable.trace_add('write', self._value_changed)
+    change _tmp_assign := variable["trace_add"]("write", self["_value_changed"])
+    make _ := super()["__init__"](parent, 44, background, 0, 0, "flat", 1, "hand2")
+    make _ := self["bind"]("<Configure>", self["_draw"], "+")
+    make _ := self["bind"]("<ButtonPress-1>", self["_press"], "+")
+    make _ := self["bind"]("<B1-Motion>", self["_drag"], "+")
+    make _ := self["bind"]("<ButtonRelease-1>", self["_release"], "+")
+    make _ := self["bind"]("<Motion>", self["_motion"], "+")
+    make _ := self["bind"]("<Leave>", self["_leave"], "+")
+    make _ := self["bind"]("<FocusIn>", self["_focus_in"], "+")
+    make _ := self["bind"]("<FocusOut>", self["_focus_out"], "+")
+    make _ := self["bind"]("<Left>", "lambda _event: self._keyboard_step(-1)", "+")
+    make _ := self["bind"]("<Right>", "lambda _event: self._keyboard_step(1)", "+")
+    make _ := self["bind"]("<Home>", "lambda _event: self._keyboard_home()", "+")
+    make _ := self["bind"]("<End>", "lambda _event: self._keyboard_end()", "+")
+}
+
+craft SeekCanvas__set_duration(self, value) {
+    # py-assign: self.duration = max(1.0, float(value))
+    vary _tmp_assign := max(1.0, float(value))
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas__set_markers(self, positions) {
+    # py-assign: self.markers = tuple((max(0.0, min(self.duration, float(item))) for item in positions))
+    vary _tmp_assign := tuple("(max(0.0, min(self.duration, float(item))) for item in positions)")
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas___track_bounds(self) {
+    make width := max(1.0, float(self["winfo_width"]()))
+    yield [12.0, max(13.0, (width - 12.0))]
+}
+
+craft SeekCanvas___position_from_x(self, x) {
+    # py-assign: left, right = self._track_bounds()
+    vary _tmp_assign := self["_track_bounds"]()
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    vary value := (max(0.0, min(1.0, ((float(x) - left) / max(1.0, (right - left))))) * self["duration"])
+    if (self["snapper"] != nothing) {
+        change value := self["snapper"](value)
+    }
+    yield max(0.0, min(self["duration"], value))
+}
+
+craft SeekCanvas___x_from_position(self, value) {
+    # py-assign: left, right = self._track_bounds()
+    vary _tmp_assign := self["_track_bounds"]()
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    yield (left + ((right - left) * max(0.0, min(1.0, (float(value) / self["duration"])))))
+}
+
+craft SeekCanvas___value_changed(self) {
+    if self["winfo_exists"]() {
+        make _ := self["_draw"]()
+    }
+}
+
+craft SeekCanvas___press(self, event) {
+    # py-assign: self._dragging = True
+    vary _tmp_assign := true
+    make _ := self["focus_set"]()
+    if self["on_begin"] {
+        make _ := self["on_begin"]()
+    }
+    make _ := self["_set_from_x"](event["x"])
+    yield nothing
+}
+
+craft SeekCanvas___drag(self, event) {
+    if self["_dragging"] {
+        make _ := self["_set_from_x"](event["x"])
+    }
+    yield nothing
+}
+
+craft SeekCanvas___release(self, _event) {
+    if self["_dragging"] {
+        # py-assign: self._dragging = False
+        vary _tmp_assign := false
+        if self["on_finish"] {
+            make _ := self["on_finish"]()
+        }
+    }
+    make _ := self["_draw"]()
+    yield nothing
+}
+
+craft SeekCanvas___set_from_x(self, x) {
+    # py-assign: self._pointer_x = int(x)
+    vary _tmp_assign := int(x)
+    make value := self["_position_from_x"](x)
+    make _ := self["variable"]["set"](value)
+    if self["on_change"] {
+        make _ := self["on_change"](value)
+    }
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas___motion(self, event) {
+    # py-assign: self._hovering = True
+    vary _tmp_assign := true
+    # py-assign: self._pointer_x = int(event.x)
+    change _tmp_assign := int(event["x"])
+    if self["on_hover"] {
+        make _ := self["on_hover"](self["_position_from_x"](event["x"]), self["_pointer_x"])
+    }
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas___leave(self, _event) {
+    # py-assign: self._hovering = False
+    vary _tmp_assign := false
+    # py-assign: self._pointer_x = None
+    change _tmp_assign := nothing
+    if self["on_hover"] {
+        make _ := self["on_hover"](nothing, nothing)
+    }
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas___focus_in(self, _event) {
+    # py-assign: self._focused = True
+    vary _tmp_assign := true
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas___focus_out(self, _event) {
+    # py-assign: self._focused = False
+    vary _tmp_assign := false
+    make _ := self["_draw"]()
+}
+
+craft SeekCanvas___keyboard_step(self, direction) {
+    make current := float(self["variable"]["get"]())
+    make fps := self["_fps_hint"]()
+    make step := pick(fps, (1.0 / fps), 1.0)
+    vary value := max(0.0, min(self["duration"], (current + (direction * step))))
+    if self["snapper"] {
+        change value := self["snapper"](value)
+    }
+    if self["on_begin"] {
+        make _ := self["on_begin"]()
+    }
+    make _ := self["variable"]["set"](value)
+    if self["on_change"] {
+        make _ := self["on_change"](value)
+    }
+    if self["on_finish"] {
+        make _ := self["on_finish"]()
+    }
+    yield "break"
+}
+
+craft SeekCanvas___keyboard_home(self) {
+    make _ := self["variable"]["set"](0.0)
+    if self["on_begin"] {
+        make _ := self["on_begin"]()
+    }
+    if self["on_finish"] {
+        make _ := self["on_finish"]()
+    }
+    yield "break"
+}
+
+craft SeekCanvas___keyboard_end(self) {
+    make _ := self["variable"]["set"](self["duration"])
+    if self["on_begin"] {
+        make _ := self["on_begin"]()
+    }
+    if self["on_finish"] {
+        make _ := self["on_finish"]()
+    }
+    yield "break"
+}
+
+craft SeekCanvas___fps_hint(self) {
+    if (self["fps_provider"] == nothing) {
+        yield nothing
+    }
+    # py-try
+    make value := self["fps_provider"]()
+    yield pick((value and (float(value) > 0)), float(value), nothing)
+    # py-except (TypeError, ValueError)
+    yield nothing
+}
+
+craft SeekCanvas___draw(self, _event) {
+    if (not self["winfo_exists"]()) {
+        yield nothing
+    }
+    make _ := self["delete"]("all")
+    make width := max(1, self["winfo_width"]())
+    make height := max(1, self["winfo_height"]())
+    make y := (height / 2.0)
+    # py-assign: left, right = self._track_bounds()
+    vary _tmp_assign := self["_track_bounds"]()
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    make position := pick((self["variable"] != nothing), float(self["variable"]["get"]()), 0.0)
+    make current_x := self["_x_from_position"](position)
+    make track_width := max(1.0, (right - left))
+    make line_width := pick((self["_hovering"] or self["_dragging"] or self["_focused"]), 4.0, 2.2)
+    make _ := self["create_line"](left, y, right, y, BORDER, line_width, "round")
+    if (current_x > left) {
+        make _ := self["create_line"](left, y, current_x, y, self["accent"], line_width, "round")
+        make _ := self["create_line"](left, y, current_x, y, ACCENT_HOVER, max(1.0, (line_width * 0.22)), "round")
+    }
+    each marker in getattr(self, "markers", []) {
+        make x := self["_x_from_position"](marker)
+        make _ := self["create_line"](x, (y - 8), x, (y + 8), METAL_GOLD, 1.4)
+        make _ := self["create_polygon"](x, (y - 10), (x - 3), (y - 5), (x + 3), (y - 5), METAL_GOLD, "")
+    }
+    if self["_focused"] {
+        make _ := self["create_oval"]((left - 6), (y - 13), (right + 6), (y + 13), FOCUS, 2)
+    }
+    make glow := pick((self["_hovering"] or self["_dragging"]), 4.5, 2.2)
+    make _ := self["create_oval"]((current_x - (glow * 2.6)), (y - (glow * 2.6)), (current_x + (glow * 2.6)), (y + (glow * 2.6)), FOCUS, "")
+    make _ := self["create_oval"]((current_x - 5.4), (y - 5.4), (current_x + 5.4), (y + 5.4), "#F6F7F4", self["accent"], 1.4)
+    if (self["_hovering"] and (self["_pointer_x"] != nothing)) {
+        make preview_x := max(42, min((width - 42), float(self["_pointer_x"])))
+        make _ := self["create_line"](self["_pointer_x"], (y - 9), self["_pointer_x"], (y + 9), METAL_GOLD, 1, [2, 2])
+        make _ := self["create_oval"]((preview_x - 3), (y - 3), (preview_x + 3), (y + 3), METAL_GOLD, "")
+    }
+}
+
+# class FaderCanvas(tk.Canvas)
+# 44 px high volume fader; its values map through the app's dB taper.
+craft FaderCanvas____init__(self, parent, variable) {
+    # py-assign: self.variable = variable
+    vary _tmp_assign := variable
+    # py-assign: self.on_change = on_change
+    change _tmp_assign := on_change
+    # py-assign: self.accent = accent
+    change _tmp_assign := accent
+    # py-assign: self._dragging = False
+    change _tmp_assign := false
+    # py-assign: self._hover = False
+    change _tmp_assign := false
+    # py-assign: self._focused = False
+    change _tmp_assign := false
+    # py-assign: self._trace = variable.trace_add('write', self._value_changed)
+    change _tmp_assign := variable["trace_add"]("write", self["_value_changed"])
+    make _ := kwargs["setdefault"]("height", 44)
+    make _ := super()["__init__"](parent, background, 0, 0, 1, "hand2")
+    make _ := self["bind"]("<Configure>", self["_draw"], "+")
+    make _ := self["bind"]("<ButtonPress-1>", self["_press"], "+")
+    make _ := self["bind"]("<B1-Motion>", self["_drag"], "+")
+    make _ := self["bind"]("<ButtonRelease-1>", self["_release"], "+")
+    make _ := self["bind"]("<Enter>", "lambda _event: self._set_hover(True)", "+")
+    make _ := self["bind"]("<Leave>", "lambda _event: self._set_hover(False)", "+")
+    make _ := self["bind"]("<FocusIn>", "lambda _event: self._set_focus(True)", "+")
+    make _ := self["bind"]("<FocusOut>", "lambda _event: self._set_focus(False)", "+")
+    make _ := self["bind"]("<Left>", "lambda _event: self._step(-2)", "+")
+    make _ := self["bind"]("<Right>", "lambda _event: self._step(2)", "+")
+    make _ := self["bind"]("<Shift-Left>", "lambda _event: self._step(-2, shift=True)", "+")
+    make _ := self["bind"]("<Shift-Right>", "lambda _event: self._step(2, shift=True)", "+")
+    make _ := self["bind"]("<Control-Left>", "lambda _event: self._step(-2, control=True)", "+")
+    make _ := self["bind"]("<Control-Right>", "lambda _event: self._step(2, control=True)", "+")
+}
+
+craft FaderCanvas__instate(self, states) {
+    yield pick(("pressed" in states), self["_dragging"], false)
+}
+
+craft FaderCanvas___value_changed(self) {
+    if self["winfo_exists"]() {
+        make _ := self["_draw"]()
+    }
+}
+
+craft FaderCanvas___set_hover(self, value) {
+    # py-assign: self._hover = bool(value)
+    vary _tmp_assign := bool(value)
+    make _ := self["_draw"]()
+}
+
+craft FaderCanvas___set_focus(self, value) {
+    # py-assign: self._focused = bool(value)
+    vary _tmp_assign := bool(value)
+    make _ := self["_draw"]()
+}
+
+craft FaderCanvas___position(self, x) {
+    # py-assign: left, right = (8.0, max(9.0, float(self.winfo_width()) - 8.0))
+    vary _tmp_assign := [8.0, max(9.0, (float(self["winfo_width"]()) - 8.0))]
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    make value := max(0.0, min(100.0, (((float(x) - left) / max(1.0, (right - left))) * 100.0)))
+    make _ := self["variable"]["set"](value)
+    if self["on_change"] {
+        make _ := self["on_change"](value)
+    }
+}
+
+craft FaderCanvas___press(self, event) {
+    # py-assign: self._dragging = True
+    vary _tmp_assign := true
+    make _ := self["focus_set"]()
+    make _ := self["_position"](event["x"])
+    yield nothing
+}
+
+craft FaderCanvas___drag(self, event) {
+    if self["_dragging"] {
+        make _ := self["_position"](event["x"])
+    }
+    yield nothing
+}
+
+craft FaderCanvas___release(self, _event) {
+    # py-assign: self._dragging = False
+    vary _tmp_assign := false
+    make _ := self["_draw"]()
+    yield nothing
+}
+
+craft FaderCanvas___step(self, value) {
+    make amount := modifier_step(value, shift, control)
+    make result := max(0.0, min(100.0, (float(self["variable"]["get"]()) + math["copysign"](amount, value))))
+    make _ := self["variable"]["set"](result)
+    if self["on_change"] {
+        make _ := self["on_change"](result)
+    }
+    yield "break"
+}
+
+craft FaderCanvas___draw(self, _event) {
+    if (not self["winfo_exists"]()) {
+        yield nothing
+    }
+    make _ := self["delete"]("all")
+    # py-assign: width, height = (max(1, self.winfo_width()), max(1, self.winfo_height()))
+    vary _tmp_assign := [max(1, self["winfo_width"]()), max(1, self["winfo_height"]())]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    # py-assign: left, right = (8.0, max(9.0, float(width) - 8.0))
+    change _tmp_assign := [8.0, max(9.0, (float(width) - 8.0))]
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    make y := (height / 2.0)
+    make value := max(0.0, min(100.0, float(self["variable"]["get"]())))
+    make knob_x := (left + (((right - left) * value) / 100.0))
+    make thickness := pick((self["_hover"] or self["_dragging"] or self["_focused"]), 4, 2)
+    make _ := self["create_line"](left, y, right, y, "#344554", thickness, "round")
+    if (value > 0) {
+        make _ := self["create_line"](left, y, knob_x, y, self["accent"], thickness, "round")
+    }
+    if self["_focused"] {
+        make _ := self["create_rectangle"](1, 2, (width - 2), (height - 3), FOCUS, 1)
+    }
+    make radius := pick((self["_hover"] or self["_dragging"]), 5.5, 4.5)
+    make _ := self["create_oval"](((knob_x - radius) - 2), ((y - radius) - 2), ((knob_x + radius) + 2), ((y + radius) + 2), self["accent"], "")
+    make _ := self["create_oval"]((knob_x - radius), (y - radius), (knob_x + radius), (y + radius), "#F5F5F2", self["accent"], 1)
+}

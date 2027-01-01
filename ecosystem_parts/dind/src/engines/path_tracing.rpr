@@ -1,0 +1,201 @@
+# DIND / Reaper 3D renderer reference core.
+# Contract: dind.reaper.path-tracing.v1
+# Bounded reference tracer: analytic spheres, diffuse/rough-metal heuristic and sky environment.
+# Triangle meshes, BVH, textures, MIS, denoising, GPU execution and EXR writing are host-provider work.
+
+import "foundation.rpr" as base
+
+export craft dind_sphere_validate(sphere) {
+    when kind(sphere) != "list" or size(sphere) != 6 {
+        yield false
+    }
+    when not base.dind_is_vec3(sphere[0]) or kind(sphere[1]) != "number" or sphere[1] <= 0 {
+        yield false
+    }
+    when not base.dind_is_vec3(sphere[2]) or not base.dind_is_vec3(sphere[3]) {
+        yield false
+    }
+    when kind(sphere[4]) != "number" or sphere[4] < 0 or sphere[4] > 1 {
+        yield false
+    }
+    when kind(sphere[5]) != "number" or sphere[5] < 0 or sphere[5] > 1 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_scene_validate(scene) {
+    when kind(scene) != "list" or size(scene) < 1 or size(scene) > 256 {
+        yield ["ERR", "DIND-PT-001", "scene must contain between 1 and 256 analytic spheres"]
+    }
+    each sphere in scene {
+        when not dind_sphere_validate(sphere) {
+            yield ["ERR", "DIND-PT-002", "sphere record must be [center, radius, albedo, emission, metallic, roughness]"]
+        }
+    }
+    yield ["OK", size(scene)]
+}
+
+export craft dind_ray_sphere(origin, direction, sphere, minimum_t, maximum_t) {
+    make offset := base.dind_v3_sub(origin, sphere[0])
+    make a := base.dind_v3_dot(direction, direction)
+    make half_b := base.dind_v3_dot(offset, direction)
+    make c := base.dind_v3_dot(offset, offset) - sphere[1] * sphere[1]
+    make discriminant := half_b * half_b - a * c
+    when discriminant < 0 or a <= 0 {
+        yield [false, 0]
+    }
+    make root := discriminant ** 0.5
+    make near_t := (-half_b - root) / a
+    when near_t < minimum_t or near_t > maximum_t {
+        make far_t := (-half_b + root) / a
+        when far_t < minimum_t or far_t > maximum_t {
+            yield [false, 0]
+        }
+        yield [true, far_t]
+    }
+    yield [true, near_t]
+}
+
+export craft dind_scene_hit(scene, origin, direction, minimum_t, maximum_t) {
+    vary best_hit := [false, maximum_t, []]
+    each sphere in scene {
+        make candidate := dind_ray_sphere(origin, direction, sphere, minimum_t, best_hit[1])
+        when candidate[0] and candidate[1] < best_hit[1] {
+            change best_hit := [true, candidate[1], sphere]
+        }
+    }
+    yield best_hit
+}
+
+export craft dind_random_hemisphere(normal, seed) {
+    vary state := seed
+    vary attempt := 0
+    vary accepted := false
+    vary direction := normal
+    loop while attempt < 48 and not accepted {
+        make rx := base.dind_rng_next(state)
+        change state := rx[1][0]
+        make ry := base.dind_rng_next(state)
+        change state := ry[1][0]
+        make rz := base.dind_rng_next(state)
+        change state := rz[1][0]
+        make candidate := [rx[1][1] * 2 - 1, ry[1][1] * 2 - 1, rz[1][1] * 2 - 1]
+        make radius_squared := base.dind_v3_length_squared(candidate)
+        when radius_squared > 0.000001 and radius_squared <= 1 {
+            change direction := base.dind_v3_normalize(candidate)
+            when base.dind_v3_dot(direction, normal) < 0 {
+                change direction := base.dind_v3_scale(direction, -1)
+            }
+            change accepted := true
+        }
+        change attempt := attempt + 1
+    }
+    yield ["OK", [state, base.dind_v3_normalize(direction)]]
+}
+
+export craft dind_sky_radiance(direction) {
+    make horizon := clamp(0.5 * (direction[1] + 1), 0, 1)
+    yield base.dind_v3_lerp([0.95, 0.97, 1.0], [0.28, 0.46, 0.78], horizon)
+}
+
+export craft dind_path_trace_pixel(scene, origin, direction, sample_count, maximum_depth, seed) {
+    make scene_check := dind_scene_validate(scene)
+    when scene_check[0] != "OK" {
+        yield scene_check
+    }
+    when not base.dind_is_vec3(origin) or not base.dind_is_vec3(direction) {
+        yield ["ERR", "DIND-PT-003", "camera ray origin and direction must be 3D vectors"]
+    }
+    when not base.dind_is_integer(sample_count, 1, 256) or not base.dind_is_integer(maximum_depth, 1, 12) or not base.dind_is_integer(seed, 0, 2147483646) {
+        yield ["ERR", "DIND-PT-004", "samples, bounce depth or seed are outside supported bounds"]
+    }
+    vary accumulated := [0, 0, 0]
+    vary sample_index := 0
+    loop while sample_index < sample_count {
+        vary state := (seed + sample_index * 104729 + 1) % 2147483647
+        vary ray_origin := origin
+        vary ray_direction := base.dind_v3_normalize(direction)
+        vary throughput := [1, 1, 1]
+        vary radiance := [0, 0, 0]
+        vary depth := 0
+        loop while depth < maximum_depth {
+            make hit := dind_scene_hit(scene, ray_origin, ray_direction, 0.0001, 1000000)
+            when not hit[0] {
+                change radiance := base.dind_v3_add(radiance, base.dind_v3_mul(throughput, dind_sky_radiance(ray_direction)))
+                change depth := maximum_depth
+            }
+            when hit[0] {
+                make sphere := hit[2]
+                make hit_point := base.dind_v3_add(ray_origin, base.dind_v3_scale(ray_direction, hit[1]))
+                make normal := base.dind_v3_normalize(base.dind_v3_sub(hit_point, sphere[0]))
+                when base.dind_v3_dot(normal, ray_direction) > 0 {
+                    change normal := base.dind_v3_scale(normal, -1)
+                }
+                change radiance := base.dind_v3_add(radiance, base.dind_v3_mul(throughput, sphere[3]))
+                make scatter := dind_random_hemisphere(normal, state)
+                change state := scatter[1][0]
+                make reflected := base.dind_v3_normalize(base.dind_v3_reflect(ray_direction, normal))
+                make reflectivity := clamp(sphere[4] * (1 - sphere[5]) * (1 - sphere[5]), 0, 1)
+                make next_direction := base.dind_v3_normalize(base.dind_v3_lerp(scatter[1][1], reflected, reflectivity))
+                make cosine_weight := 2 * clamp(base.dind_v3_dot(normal, next_direction), 0, 1)
+                change throughput := base.dind_v3_mul(throughput, base.dind_v3_mul(sphere[2], [cosine_weight, cosine_weight, cosine_weight]))
+                change ray_origin := base.dind_v3_add(hit_point, base.dind_v3_scale(normal, 0.0002))
+                change ray_direction := next_direction
+                change depth := depth + 1
+            }
+        }
+        change accumulated := base.dind_v3_add(accumulated, radiance)
+        change sample_index := sample_index + 1
+    }
+    yield ["OK", [base.dind_v3_scale(accumulated, 1 / sample_count), sample_count, maximum_depth, "dind.reference.pathtrace.spheres.v1"]]
+}
+
+export craft dind_camera_ray(origin, forward, right, up, u, v, aspect, fov_scale) {
+    when not base.dind_is_vec3(origin) or not base.dind_is_vec3(forward) or not base.dind_is_vec3(right) or not base.dind_is_vec3(up) {
+        yield ["ERR", "DIND-PT-005", "camera basis vectors and origin must be 3D"]
+    }
+    when kind(u) != "number" or kind(v) != "number" or u < 0 or u > 1 or v < 0 or v > 1 or aspect <= 0 or fov_scale <= 0 {
+        yield ["ERR", "DIND-PT-006", "camera sample coordinates or projection parameters are invalid"]
+    }
+    make horizontal := (2 * u - 1) * aspect * fov_scale
+    make vertical := (1 - 2 * v) * fov_scale
+    make ray := base.dind_v3_add(forward, base.dind_v3_add(base.dind_v3_scale(right, horizontal), base.dind_v3_scale(up, vertical)))
+    yield ["OK", base.dind_v3_normalize(ray)]
+}
+
+export craft dind_path_trace_frame(scene, camera_origin, forward, right, up, width, height, fov_scale, sample_count, maximum_depth, seed) {
+    when not base.dind_is_integer(width, 1, 64) or not base.dind_is_integer(height, 1, 64) or width * height > 4096 {
+        yield ["ERR", "DIND-PT-010", "reference frame is limited to 64x64 and 4096 total pixels"]
+    }
+    when not base.dind_is_integer(seed, 0, 2147483646) or not base.dind_is_integer(sample_count, 1, 8) or not base.dind_is_integer(maximum_depth, 1, 8) {
+        yield ["ERR", "DIND-PT-011", "frame sample count, depth or seed is outside bounds"]
+    }
+    make aspect := width / height
+    vary pixels := []
+    vary y := 0
+    loop while y < height {
+        vary x := 0
+        loop while x < width {
+            make u := (x + 0.5) / width
+            make v := (y + 0.5) / height
+            make camera_result := dind_camera_ray(camera_origin, forward, right, up, u, v, aspect, fov_scale)
+            when camera_result[0] != "OK" { yield camera_result }
+            make pixel_seed := (seed + y * width + x) % 2147483647
+            make pixel := dind_path_trace_pixel(scene, camera_origin, camera_result[1], sample_count, maximum_depth, pixel_seed)
+            when pixel[0] != "OK" { yield pixel }
+            change pixels := push(pixels, pixel[1][0])
+            change x := x + 1
+        }
+        change y := y + 1
+    }
+    yield ["OK", ["dind.reference.frame.rgb.v1", width, height, "ACEScg_scene_linear", pixels, sample_count, maximum_depth, seed]]
+}
+
+export craft dind_pathtrace_scope() {
+    yield [
+        "implemented", "analytic sphere scene, ray intersections, bounded multi-bounce sampling, deterministic seeds, diffuse/rough-metal heuristic, sky environment, low-resolution RGB frame assembly",
+        "host_required", ["triangle_mesh_intersector", "bvh_acceleration", "texture_sampler", "gpu_compute", "denoiser", "aov_writer", "openexr_writer"],
+        "not_claimed", ["production_mesh_renderer", "MIS", "spectral_transport", "certified_gpu_path_tracer", "high_resolution_frame_renderer"]
+    ]
+}

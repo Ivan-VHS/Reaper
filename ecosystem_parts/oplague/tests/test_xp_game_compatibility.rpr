@@ -1,0 +1,49 @@
+# Converted from Python: tests/test_xp_game_compatibility.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.xp_game_compatibility import audit_game_profile
+# class XpGameCompatibilityTests(unittest.TestCase)
+craft XpGameCompatibilityTests__profile(self) {
+    yield {"schema": "duckos.game-launch-profile.v1", "id": "legacy-game", "name": "Legacy Game", "compatibility": {"windows_version": "windows-xp", "service_pack": 3, "graphics": ["direct3d9", "glide"], "audio": ["directsound", "eax"], "input": ["directinput"], "network": ["directplay", "ipx_spx"], "display": {"width": 1024, "height": 768, "color_depth": 16, "refresh_rate_hz": 85}}}
+}
+
+craft XpGameCompatibilityTests__test_reports_legacy_graphics_audio_display_and_network_findings(self) {
+    make report := audit_game_profile(self["profile"]())
+    make codes := "{item['code'] for item in report['findings']}"
+    make _ := self["assertEqual"](report["schema"], "oplague.xp-sp3-game-compatibility.v1")
+    make _ := self["assertTrue"](["XP-GFX-GLIDE", "XP-DISPLAY-COLOR-DEPTH", "XP-DISPLAY-REFRESH", "XP-AUDIO-EAX", "XP-NETWORK-LEGACY"]["issubset"](codes))
+    make _ := self["assertEqual"](report["status"], "attention_required")
+    make _ := self["assertTrue"](report["read_only"])
+    make _ := self["assertFalse"](report["drivers_changed"])
+}
+
+craft XpGameCompatibilityTests__test_4_by_3_display_does_not_raise_aspect_warning(self) {
+    make profile := self["profile"]()
+    make _ := profile["compatibility"]["display"]["update"]({"width": 1024, "height": 768, "color_depth": 32, "refresh_rate_hz": 60})
+    make report := audit_game_profile(profile)
+    make _ := self["assertNotIn"]("XP-DISPLAY-ASPECT", "{item['code'] for item in report['findings']}")
+}
+
+craft XpGameCompatibilityTests__test_supplied_hardware_snapshot_reports_gpu_driver_evidence(self) {
+    make report := audit_game_profile(self["profile"](), {"devices": [{"name": "Example GPU", "driver_version": "1.2", "status": "OK"}]})
+    make _ := self["assertEqual"](report["hardware"]["display_adapters"][0]["driver_version"], "1.2")
+}
+
+craft XpGameCompatibilityTests__test_rejects_wrong_profile_schema_and_malformed_display(self) {
+    vary profile := self["profile"]()
+    # py-assign: profile['schema'] = 'wrong'
+    vary _tmp_assign := "wrong"
+    # py-with: self.assertRaises(ValueError)
+    make _ := audit_game_profile(profile)
+    change profile := self["profile"]()
+    # py-assign: profile['compatibility']['display']['width'] = True
+    change _tmp_assign := true
+    # py-with: self.assertRaises(ValueError)
+    make _ := audit_game_profile(profile)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,103 @@
+# Data-only source for the DIND StopMotion Core.
+# Parsed safely by Reaper's gui_builder_rpr importer and used by the native C17 build.
+make groups := [
+    ["Transport", 8],
+    ["Onion Skin", 10],
+    ["Drawing", 12],
+    ["Layers", 8],
+    ["System", 12]
+]
+
+# Row: [order, name, group, caption, action_id, shortcut, tooltip,
+#       state_binding, repeat_delay_ms, host_capability]
+make controls := [
+    [1, "Play_Forward", "Transport", "PLAY", "transport.play_forward", "SPACE", "Play animation forward", "transport.is_playing", 0, "transport.play_forward"],
+    [2, "Play_Backward", "Transport", "REVERSE", "transport.play_backward", "SHIFT+SPACE", "Play animation in reverse", "transport.direction", 0, "transport.play_backward"],
+    [3, "Step_Next_Frame", "Transport", "+1 FRAME", "timeline.step_next_frame", "RIGHT", "Advance exactly one frame; hold to repeat", "timeline.current_frame", 150, "timeline.step_frame"],
+    [4, "Step_Prev_Frame", "Transport", "-1 FRAME", "timeline.step_prev_frame", "LEFT", "Go back exactly one frame; hold to repeat", "timeline.current_frame", 150, "timeline.step_frame"],
+    [5, "Go_First_Frame", "Transport", "FIRST", "timeline.go_first_frame", "HOME", "Move playhead to the first frame", "timeline.current_frame", 0, "timeline.seek"],
+    [6, "Go_Last_Frame", "Transport", "LAST", "timeline.go_last_frame", "END", "Move playhead to the last frame", "timeline.current_frame", 0, "timeline.seek"],
+    [7, "Loop_Toggle", "Transport", "LOOP", "timeline.loop_toggle", "CTRL+L", "Toggle playback loop range", "timeline.loop.enabled", 0, "timeline.loop.set"],
+    [8, "Realtime_Toggle", "Transport", "REALTIME", "transport.realtime_toggle", "ALT+R", "Toggle real-time playback pacing", "transport.realtime", 0, "transport.realtime.set"],
+    [9, "Onion_Skin_Enable", "Onion Skin", "ONION", "onion.enable_toggle", "O", "Enable or disable onion-skin overlays", "viewport.onion.enabled", 0, "viewport.onion.enabled.set"],
+    [10, "Onion_Skin_Prev_Count", "Onion Skin", "PREV -", "onion.previous_count_decrease", "CTRL+[", "Show one fewer previous drawing", "viewport.onion.previous_count", 0, "viewport.onion.previous_count.adjust"],
+    [11, "Onion_Skin_Next_Count", "Onion Skin", "NEXT +", "onion.next_count_increase", "CTRL+]", "Show one more next drawing", "viewport.onion.next_count", 0, "viewport.onion.next_count.adjust"],
+    [12, "Onion_Skin_Opacity_Dec", "Onion Skin", "OPACITY -", "onion.opacity_decrease", "ALT+[", "Reduce onion-skin opacity by five percent", "viewport.onion.opacity", 0, "viewport.onion.opacity.adjust"],
+    [13, "Onion_Skin_Opacity_Inc", "Onion Skin", "OPACITY +", "onion.opacity_increase", "ALT+]", "Increase onion-skin opacity by five percent", "viewport.onion.opacity", 0, "viewport.onion.opacity.adjust"],
+    [14, "Onion_Skin_Tint_Prev", "Onion Skin", "PREV TINT", "onion.tint_previous", "SHIFT+O", "Choose the previous-frame tint", "viewport.onion.previous_tint", 0, "viewport.onion.tint.pick"],
+    [15, "Onion_Skin_Tint_Next", "Onion Skin", "NEXT TINT", "onion.tint_next", "CTRL+SHIFT+O", "Choose the next-frame tint", "viewport.onion.next_tint", 0, "viewport.onion.tint.pick"],
+    [16, "Hold_Frame", "Onion Skin", "HOLD", "timeline.hold_frame", "H", "Set the exposure duration for the current drawing", "timeline.selected_exposure.duration", 0, "timeline.exposure.hold"],
+    [17, "Duplicate_Frame", "Onion Skin", "DUPLICATE", "timeline.duplicate_frame", "CTRL+D", "Duplicate the current drawing and exposure", "timeline.current_frame", 0, "timeline.exposure.duplicate"],
+    [18, "Clear_Frame", "Onion Skin", "CLEAR", "drawing.clear_frame", "SHIFT+DELETE", "Clear pixels on the current drawing; create an undo point", "drawing.current_frame", 0, "drawing.frame.clear"],
+    [19, "Tool_Pencil", "Drawing", "PENCIL", "tool.pencil", "P", "Select aliased pencil", "drawing.active_tool", 0, "drawing.tool.select"],
+    [20, "Tool_Brush", "Drawing", "BRUSH", "tool.brush", "B", "Select antialiased brush", "drawing.active_tool", 0, "drawing.tool.select"],
+    [21, "Tool_Eraser", "Drawing", "ERASER", "tool.eraser", "E", "Select eraser", "drawing.active_tool", 0, "drawing.tool.select"],
+    [22, "Tool_Fill", "Drawing", "FILL", "tool.fill", "CTRL+F", "Select bounded paint-bucket fill", "drawing.active_tool", 0, "drawing.tool.select"],
+    [23, "Tool_Line", "Drawing", "LINE", "tool.line", "L", "Select line and Bezier path tool", "drawing.active_tool", 0, "drawing.tool.select"],
+    [24, "Tool_Select_Rect", "Drawing", "RECT", "tool.select_rect", "M", "Select rectangular marquee", "drawing.active_tool", 0, "drawing.tool.select"],
+    [25, "Tool_Select_Lasso", "Drawing", "LASSO", "tool.select_lasso", "SHIFT+M", "Select freeform lasso", "drawing.active_tool", 0, "drawing.tool.select"],
+    [26, "Tool_Move", "Drawing", "MOVE", "tool.move", "V", "Select move tool for active layer or selection", "drawing.active_tool", 0, "drawing.tool.select"],
+    [27, "Tool_Rotate", "Drawing", "ROTATE", "tool.rotate", "R", "Select rotation transform tool", "drawing.active_tool", 0, "drawing.tool.select"],
+    [28, "Color_Primary_Pick", "Drawing", "COLOR 1", "color.primary_pick", "I", "Open native picker for primary color", "drawing.color.primary", 0, "drawing.color.pick"],
+    [29, "Color_Secondary_Pick", "Drawing", "COLOR 2", "color.secondary_pick", "ALT+I", "Open native picker for secondary color", "drawing.color.secondary", 0, "drawing.color.pick"],
+    [30, "Swap_Colors", "Drawing", "SWAP", "color.swap", "X", "Swap primary and secondary colors", "drawing.color.palette", 0, "drawing.color.swap"],
+    [31, "Layer_Add", "Layers", "ADD LAYER", "layer.add", "CTRL+SHIFT+N", "Create a new layer above the selected layer", "layers.selected_id", 0, "layers.create"],
+    [32, "Layer_Delete", "Layers", "DELETE", "layer.delete", "CTRL+SHIFT+BACKSPACE", "Delete selected layer after confirmation", "layers.selected_id", 0, "layers.delete"],
+    [33, "Layer_Merge_Down", "Layers", "MERGE DOWN", "layer.merge_down", "CTRL+E", "Merge selected layer into the visible layer below", "layers.selected_id", 0, "layers.merge_down"],
+    [34, "Layer_Visibility_Toggle", "Layers", "VISIBILITY", "layer.visibility_toggle", "SHIFT+V", "Toggle selected layer visibility", "layers.selected.visible", 0, "layers.visibility.toggle"],
+    [35, "Layer_Lock_Toggle", "Layers", "LOCK", "layer.lock_toggle", "SHIFT+L", "Toggle editing lock on selected layer", "layers.selected.locked", 0, "layers.lock.toggle"],
+    [36, "Layer_Alpha_Lock", "Layers", "ALPHA LOCK", "layer.alpha_lock", "ALT+SHIFT+L", "Lock transparent pixels on selected layer", "layers.selected.alpha_locked", 0, "layers.alpha_lock.toggle"],
+    [37, "Blend_Mode_Cycle", "Layers", "BLEND MODE", "layer.blend_mode_cycle", "SHIFT+B", "Cycle supported layer blend modes", "layers.selected.blend_mode", 0, "layers.blend_mode.cycle"],
+    [38, "Group_Toggle", "Layers", "GROUP", "layer.group_toggle", "CTRL+G", "Create or dissolve a layer group", "layers.selected.group_id", 0, "layers.group.toggle"],
+    [39, "Undo", "System", "UNDO", "edit.undo", "CTRL+Z", "Undo the latest drawing or project operation", "history.can_undo", 0, "history.undo"],
+    [40, "Redo", "System", "REDO", "edit.redo", "CTRL+SHIFT+Z", "Redo the latest undone operation", "history.can_redo", 0, "history.redo"],
+    [41, "Save_Project", "System", "SAVE", "project.save", "CTRL+S", "Save the current DIND project", "project.saved", 0, "project.save"],
+    [42, "Export_Seq", "System", "EXPORT SEQ", "export.sequence", "CTRL+SHIFT+E", "Export the selected frame range as an image sequence", "export.sequence.status", 0, "export.sequence"],
+    [43, "Export_Video", "System", "EXPORT VIDEO", "export.video", "CTRL+SHIFT+M", "Render and export the selected animation range as video", "export.video.status", 0, "export.video"],
+    [44, "Grid_Toggle", "System", "GRID", "viewport.grid_toggle", "CTRL+'", "Toggle drawing grid overlay", "viewport.grid.enabled", 0, "viewport.grid.enabled.set"],
+    [45, "Safe_Area_Toggle", "System", "SAFE AREA", "viewport.safe_area_toggle", "CTRL+SHIFT+'", "Toggle title and action safe guides", "viewport.safe_area.enabled", 0, "viewport.safe_area.enabled.set"],
+    [46, "Camera_View_Toggle", "System", "CAMERA", "viewport.camera_toggle", "C", "Toggle camera framing view", "viewport.camera.enabled", 0, "viewport.camera.enabled.set"],
+    [47, "Flip_Horizontal", "System", "FLIP H", "viewport.flip_horizontal", "SHIFT+H", "Mirror the canvas view horizontally without changing pixels", "viewport.flip_horizontal", 0, "viewport.flip_horizontal.toggle"],
+    [48, "Zoom_In", "System", "ZOOM +", "viewport.zoom_in", "=", "Zoom in around the cursor; hold to repeat", "viewport.zoom", 80, "viewport.zoom.step"],
+    [49, "Zoom_Out", "System", "ZOOM -", "viewport.zoom_out", "-", "Zoom out around the cursor; hold to repeat", "viewport.zoom", 80, "viewport.zoom.step"],
+    [50, "Fit_To_Screen", "System", "FIT", "viewport.fit_to_screen", "F", "Fit the full canvas and safe area in the viewport", "viewport.zoom", 0, "viewport.fit"]
+]
+
+# Ten primary controls. Each opens a native popup containing its real commands.
+make menus := [
+    ["animation.menu.transport", "TRANSPORT", "Transport", [
+        "transport.play_forward", "transport.play_backward", "timeline.step_next_frame",
+        "timeline.step_prev_frame", "timeline.go_first_frame", "timeline.go_last_frame",
+        "timeline.loop_toggle", "transport.realtime_toggle"
+    ]],
+    ["animation.menu.frames", "FRAMES", "Frame exposure and drawing management", [
+        "timeline.hold_frame", "timeline.duplicate_frame", "drawing.clear_frame"
+    ]],
+    ["animation.menu.onion", "ONION SKIN", "Onion skin and previous/next exposure settings", [
+        "onion.enable_toggle", "onion.previous_count_decrease", "onion.next_count_increase",
+        "onion.opacity_decrease", "onion.opacity_increase", "onion.tint_previous", "onion.tint_next"
+    ]],
+    ["animation.menu.drawing", "DRAW", "Drawing tools", [
+        "tool.pencil", "tool.brush", "tool.eraser", "tool.fill", "tool.line"
+    ]],
+    ["animation.menu.selection", "SELECT", "Selection and transform tools", [
+        "tool.select_rect", "tool.select_lasso", "tool.move", "tool.rotate"
+    ]],
+    ["animation.menu.color", "COLOR", "Primary, secondary and color exchange", [
+        "color.primary_pick", "color.secondary_pick", "color.swap"
+    ]],
+    ["animation.menu.layers", "LAYERS", "Layer composition and grouping", [
+        "layer.add", "layer.delete", "layer.merge_down", "layer.visibility_toggle",
+        "layer.lock_toggle", "layer.alpha_lock", "layer.blend_mode_cycle", "layer.group_toggle"
+    ]],
+    ["animation.menu.history", "HISTORY", "Undo and redo", [
+        "edit.undo", "edit.redo"
+    ]],
+    ["animation.menu.project", "PROJECT", "Save and output operations", [
+        "project.save", "export.sequence", "export.video"
+    ]],
+    ["animation.menu.viewport", "VIEW", "Viewport display, camera, grid and zoom", [
+        "viewport.grid_toggle", "viewport.safe_area_toggle", "viewport.camera_toggle",
+        "viewport.flip_horizontal", "viewport.zoom_in", "viewport.zoom_out", "viewport.fit_to_screen"
+    ]]
+]

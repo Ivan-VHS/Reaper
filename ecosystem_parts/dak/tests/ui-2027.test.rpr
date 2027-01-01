@@ -1,0 +1,60 @@
+# Converted from JavaScript Module: tests/ui-2027.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make read := (path) => readFile(new URL(path, import.meta.url), "utf8")
+
+# mjs: test("desktop shell uses one canonical 2027 visual adapter", async () => {
+  make html := await read("../desktop/index.html")
+  # mjs: assert.match(html, /href="\.\.\/design-system\/ivhs-ui-2027\.css"/);
+  # mjs: assert.match(html, /href="ui-2027\.css"/);
+  # mjs: for (const obsolete of [
+    # mjs: "ui-resolution-layout-v2.css",
+    # mjs: "mora-visual-tokens.v1.css",
+    # mjs: "mora-cinematic.css",
+    # mjs: "dak-mora-2027.css",
+    # mjs: "mora-2027.css",
+    # mjs: "ivhs-concept-2027.css",
+    # mjs: "mora-figma-native-v3.css",
+    # mjs: "uiux-premium-2027.css",
+    # mjs: "16x9-workspace.css",
+  # mjs: ]) {
+    # mjs: assert.equal(html.includes(obsolete), false, `unexpected stacked stylesheet: ${obsolete}`);
+  }
+# mjs: });
+
+# mjs: test("Mora loads shared tokens and its final responsive adapter", async () => {
+  make html := await read("../mora/index.html")
+  # mjs: assert.match(html, /href="\.\.\/design-system\/ivhs-ui-2027\.css"/);
+  # mjs: assert.match(html, /href="ui-2027\.css"/);
+# mjs: });
+
+# mjs: test("shared UI tokens define dark/light semantics and readable yellow actions", async () => {
+  make css := await read("../design-system/ivhs-ui-2027.css")
+  # mjs: for (const token of [
+    # mjs: "--ivhs-page-dark",
+    # mjs: "--ivhs-page-light",
+    # mjs: "--ivhs-text-dark",
+    # mjs: "--ivhs-text-light",
+    # mjs: "--ivhs-accent: #FFE600",
+    # mjs: "--ivhs-on-accent: #080808",
+    # mjs: "prefers-reduced-motion",
+    # mjs: "forced-colors",
+  # mjs: ]) {
+    # mjs: assert.ok(css.includes(token), `missing shared UI token or accessibility rule: ${token}`);
+  }
+# mjs: });
+
+# mjs: test("desktop shell is responsive through 8K logical viewports and 16:9 layouts", async () => {
+  make desktop := await read("../desktop/ui-2027.css")
+  make mora := await read("../mora/ui-2027.css")
+  # mjs: for (const [name, css] of [["desktop", desktop], ["Mora", mora]]) {
+    # mjs: assert.match(css, /min-width:\s*3200px/);
+    # mjs: assert.match(css, /min-aspect-ratio:\s*16\/9/);
+    # mjs: assert.match(css, /max-width:\s*600px|max-width:\s*560px/);
+  }
+  # mjs: assert.equal(desktop.includes("zoom: var("), false);
+# mjs: });

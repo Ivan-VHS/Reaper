@@ -1,0 +1,29 @@
+import "../common.rpr" as common
+# ACES/HDR settings are validated here; transforms and display calibration require a color host.
+export make DIND_COLOR_SCHEMA := "dind.color-pipeline/v1"
+
+export craft color_pipeline_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when profile[0] != DIND_COLOR_SCHEMA { yield false }
+    when not contains(["acescg", "aces2065-1"], profile[1]) { yield false }
+    when not contains(["rec709", "rec2020-pq", "rec2020-hlg"], profile[2]) { yield false }
+    when not contains(["sdr", "pq", "hlg"], profile[3]) { yield false }
+    when not contains([8, 10, 12, 16], profile[4]) { yield false }
+    when not common["integer_between"](profile[5], 80, 10000) or not common["integer_between"](profile[6], 0, 2147483647) { yield false }
+    when profile[2] == "rec709" and profile[3] != "sdr" { yield false }
+    when profile[2] == "rec2020-pq" and (profile[3] != "pq" or profile[4] < 10) { yield false }
+    when profile[2] == "rec2020-hlg" and (profile[3] != "hlg" or profile[4] < 10) { yield false }
+    yield true
+}
+
+export craft color_pipeline_plan(profile) {
+    when not color_pipeline_valid(profile) { yield ["ERR", "DIND-COLOR-0001", []] }
+    yield ["HOST_COLOR_TRANSFORM_REQUIRED", [
+        "decode-source-transfer",
+        "convert-to-working-space",
+        "composite-in-working-space",
+        "apply-display-transform",
+        "validate-gamut-and-peak",
+        "encode-master"
+    ]]
+}

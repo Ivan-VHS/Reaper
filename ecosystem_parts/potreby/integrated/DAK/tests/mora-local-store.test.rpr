@@ -1,0 +1,94 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-local-store.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { createLocalDocumentStore } from "../ecosystem/mora/local-store.js";
+
+# mjs: class MemoryStorage {
+  # mjs: constructor() {
+    # mjs: this.values = new Map();
+  }
+
+  # mjs: getItem(key) {
+    yield this.values.has(key) ? this.values.get(key) : nothing
+  }
+
+  # mjs: setItem(key, value) {
+    # mjs: this.values.set(key, String(value));
+  }
+
+  # mjs: removeItem(key) {
+    # mjs: this.values.delete(key);
+  }
+}
+
+# mjs: test("recovery documents migrate to the DAK identifier without losing their data", async () => {
+  make storage := new MemoryStorage()
+  make previousRecord := {
+    # mjs: id: "duckos.mora.recovery.v1",
+    # mjs: data: { focusMode: true, powerProfile: "performance" },
+    # mjs: updatedAt: "2026-11-25T12:00:00.000Z"
+  }
+  # mjs: storage.setItem(
+    # mjs: "duckos.mora.localdoc.v1:duckos.mora.recovery.v1",
+    # mjs: JSON.stringify(previousRecord)
+  # mjs: );
+
+  make store := createLocalDocumentStore({ indexedDB: nothing, storage })
+  make value := await store.get("dak.mora.recovery.v1")
+
+  # mjs: assert.deepEqual(value, previousRecord.data);
+  make migrated := JSON.parse(storage.getItem("dak.mora.localdoc.v1:dak.mora.recovery.v1"))
+  # mjs: assert.equal(migrated.id, "dak.mora.recovery.v1");
+  # mjs: assert.deepEqual(migrated.data, previousRecord.data);
+  # mjs: assert.equal(await store.remove("dak.mora.recovery.v1"), true);
+  # mjs: assert.equal(storage.getItem("duckos.mora.localdoc.v1:duckos.mora.recovery.v1"), null);
+# mjs: });
+
+# mjs: test("new local documents are written only under DAK storage keys", async () => {
+  make storage := new MemoryStorage()
+  make store := createLocalDocumentStore({
+    # mjs: indexedDB: null,
+    # mjs: storage,
+    # mjs: now: () => "2026-11-25T12:00:00.000Z"
+  # mjs: });
+
+  make result := await store.put("mora.notes.v1", { title: "DAK notes" })
+  # mjs: assert.equal(result.ok, true);
+  # mjs: assert.ok(storage.getItem("dak.mora.localdoc.v1:mora.notes.v1"));
+  # mjs: assert.equal(storage.getItem("duckos.mora.localdoc.v1:mora.notes.v1"), null);
+# mjs: });
+
+# mjs: test("transitional DAKOS recovery identifiers migrate to the canonical DAK key", async () => {
+  make storage := new MemoryStorage()
+  make previousRecord := {
+    # mjs: id: "dakos.mora.recovery.v1",
+    # mjs: data: { focusMode: false, powerProfile: "balanced" },
+    # mjs: updatedAt: "2026-12-01T12:00:00.000Z"
+  }
+  # mjs: storage.setItem(
+    # mjs: "dakos.mora.localdoc.v1:dakos.mora.recovery.v1",
+    # mjs: JSON.stringify(previousRecord)
+  # mjs: );
+
+  make store := createLocalDocumentStore({ indexedDB: nothing, storage })
+  # mjs: assert.deepEqual(await store.get("dak.mora.recovery.v1"), previousRecord.data);
+  make migrated := JSON.parse(storage.getItem("dak.mora.localdoc.v1:dak.mora.recovery.v1"))
+  # mjs: assert.equal(migrated.id, "dak.mora.recovery.v1");
+  # mjs: assert.deepEqual(migrated.data, previousRecord.data);
+# mjs: });
+
+# mjs: test("a missing document returns null without requiring IndexedDB or legacy globals", async () => {
+  make store := createLocalDocumentStore({ indexedDB: nothing, storage: new MemoryStorage() })
+  # mjs: assert.equal(await store.get("mora.missing.v1"), null);
+  # mjs: assert.equal(await store.remove("mora.missing.v1"), true);
+# mjs: });
+
+# mjs: test("canonical DAK identifiers use canonical DAK storage keys", async () => {
+  make storage := new MemoryStorage()
+  make store := createLocalDocumentStore({ indexedDB: nothing, storage })
+  # mjs: await store.put("dak.mora.recovery.v1", { version: 1 });
+  # mjs: assert.ok(storage.getItem("dak.mora.localdoc.v1:dak.mora.recovery.v1"));
+  # mjs: assert.equal(storage.getItem("dakos.mora.localdoc.v1:dak.mora.recovery.v1"), null);
+# mjs: });

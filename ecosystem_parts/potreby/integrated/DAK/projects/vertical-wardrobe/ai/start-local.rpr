@@ -1,0 +1,8 @@
+# Converted from PowerShell: integrated/DAK/projects/vertical-wardrobe/ai/start-local.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: $ErrorActionPreference = 'Stop'
+# ps1: Set-Location (Join-Path $PSScriptRoot '..')
+# ps1: $answer = Read-Host 'I confirm that I reviewed the FASHN Human Parser NVIDIA SegFormer licence and my use is limited to permitted research/evaluation purposes. Type YES to continue'
+# ps1: if ($answer -cne 'YES') { throw 'Moi AI was not started; licence acknowledgement was not supplied.' }
+# ps1: python -m ai.server --host 127.0.0.1 --port 8765 --allow-research-evaluation --allow-cpu

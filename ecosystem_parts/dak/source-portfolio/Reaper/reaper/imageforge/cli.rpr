@@ -1,0 +1,95 @@
+# Converted from Python: source-portfolio/Reaper/reaper/imageforge/cli.py
+# Target language: Reaper (.rpr)
+
+# CLI for the Reaper ImageForge runtime.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from .engine import ImageForge, ImageForgeError, ImageRequest
+# py-import: from .hardware import inspect_hardware, recommend_setup
+# py-import: from .installer import ModelInstallError, install_models
+# py-import: from .service import serve
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-imageforge", "Offline AI image generation for Reaper and connected projects")
+    make _ := parser["add_argument"]("--models-dir", "models/image")
+    make _ := parser["add_argument"]("--output-dir", "output/image")
+    make _ := parser["add_argument"]("--device", ["auto", "cuda", "mps", "cpu"], "auto")
+    make _ := parser["add_argument"]("--low-vram", "store_true")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("models", "list locally installed models")
+    make doctor := commands["add_parser"]("doctor", "inspect hardware, memory and ImageForge readiness")
+    make _ := doctor["add_argument"]("--json", "store_true", "json_output")
+    make installer := commands["add_parser"]("install", "download vetted local Diffusers models")
+    make _ := installer["add_argument"]("--preset", ["recommended", "anime", "cinematic", "full"], "recommended")
+    make _ := installer["add_argument"]("--replace", "store_true")
+    make generate := commands["add_parser"]("generate", "generate from a JSON request file")
+    make _ := generate["add_argument"]("request")
+    make service := commands["add_parser"]("serve", "start the local HTTP service")
+    make _ := service["add_argument"]("--host", "127.0.0.1")
+    make _ := service["add_argument"]("--port", int, 8765)
+    make _ := service["add_argument"]("--max-pending-jobs", int, 4)
+    yield parser
+}
+
+craft _print_doctor(models_dir, as_json) {
+    make report := inspect_hardware(models_dir)
+    make recommendation := recommend_setup(report)
+    make result := {"hardware": report["to_dict"](), "imageforge": recommendation}
+    if as_json {
+        emit json["dumps"](result, false, 2)
+        yield nothing
+    }
+    make hardware := result["hardware"]
+    emit "Reaper ImageForge hardware check"
+    emit "System:       " ++ text(hardware["system"])
+    emit "CPU:          " ++ text(hardware["cpu"]) ++ " (" ++ text(hardware["cpu_cores"]) ++ " logical cores)"
+    emit "System RAM:   " ++ text(hardware["ram_gib"]) ++ " GiB"
+    emit "Accelerator:  " ++ text(hardware["accelerator"])
+    emit "GPU:          " ++ text((hardware["gpu_name"] or "not detected"))
+    emit "GPU VRAM:     " ++ text((hardware["vram_total_gib"] or "n/a")) ++ " GiB total"
+    emit "Free disk:    " ++ text(hardware["disk_free_gib"]) ++ " GiB at model store"
+    emit "PyTorch:      " ++ text((hardware["torch_version"] or "not installed"))
+    emit "Ready:        " ++ text(pick(recommendation["can_install"], "yes", "no"))
+    emit "Recommendation: " ++ text(recommendation["reason"])
+    if recommendation["low_vram"] {
+        emit "Runtime hint: use --low-vram when starting ImageForge on this GPU."
+    }
+    emit "PyTorch selector: " ++ text(recommendation["pytorch_install_url"])
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "doctor") {
+        make _ := _print_doctor(args["models_dir"], args["json_output"])
+        yield 0
+    }
+    if (args["command"] == "install") {
+        make installed := install_models(args["models_dir"], args["preset"], args["replace"])
+        emit json["dumps"]({"installed_models": installed}, false, 2)
+        yield 0
+    }
+    make engine := ImageForge(args["models_dir"], args["output_dir"], args["device"], args["low_vram"])
+    if (args["command"] == "models") {
+        emit json["dumps"](engine["list_models"](), false, 2)
+    } else {
+        if (args["command"] == "generate") {
+            # py-with: open(args.request, 'r', encoding='utf-8')
+            make request := ImageRequest["from_payload"](json["load"](handle))
+            emit json["dumps"](engine["generate"](request)["to_dict"](), false, 2)
+        } else {
+            if (args["command"] == "serve") {
+                make _ := serve(engine, args["host"], args["port"], args["max_pending_jobs"])
+            }
+        }
+    }
+    yield 0
+    # py-except (OSError, ValueError, ImageForgeError, ModelInstallError)
+    emit "reaper-imageforge: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

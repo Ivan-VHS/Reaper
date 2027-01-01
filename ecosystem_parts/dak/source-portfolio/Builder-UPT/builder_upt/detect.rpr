@@ -1,0 +1,62 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/detect.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from pathlib import Path
+# py-import: from .errors import ProjectError
+# py-import: from .models import Project, Toolchain
+make MARKERS := {"cmake": ["CMakeLists.txt"], "cargo": ["Cargo.toml"], "dotnet": ["*.sln", "*.slnx", "*.csproj", "*.fsproj"], "python": ["pyproject.toml", "setup.py", "requirements.txt"], "node": ["package.json"], "go": ["go.mod"], "java": ["pom.xml", "build.gradle", "build.gradle.kts"], "make": ["Makefile", "makefile", "GNUmakefile"]}
+make TOOLS := ["cmake", "ninja", "clang", "clang++", "gcc", "g++", "cargo", "rustc", "dotnet", "python", "python3", "node", "npm", "go", "javac", "java", "make", "nmake", "msbuild", "devenv", "zig", "pyinstaller", "nuitka", "iscc", "makensis", "mvn", "gradle", "mvnw", "gradlew", "cl", "link", "signtool", "wix"]
+craft _version(executable, args) {
+    if (not executable) {
+        yield nothing
+    }
+    # py-try
+    make proc := subprocess["run"]([executable, (args or ["--version"])], true, true, 4, false)
+    make line := (proc["stdout"] or proc["stderr"])["strip"]()["splitlines"]()
+    yield pick(line, line[0][slice_range(0, 180)], nothing)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield nothing
+}
+
+craft inventory() {
+    make result := []
+    each name in TOOLS {
+        make path := shutil["which"](name)
+        make _ := result["append"](Toolchain(name, path, _version(path), bool(path)))
+    }
+    yield result
+}
+
+craft detect_project(root) {
+    # py-try
+    make resolved := root["expanduser"]()["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ProjectError(f'Project directory is not accessible: {exc}') from exc
+    if (not resolved["is_dir"]()) {
+        # py-stmt: raise ProjectError('Project path must be a directory')
+    }
+    make found := []
+    each _item in MARKERS["items"]() {
+        each marker in markers {
+            make matches := sorted(resolved["glob"](marker))
+            if matches {
+                make _ := found["append"]([kind, matches[0]])
+                break
+            }
+        }
+    }
+    if (not found) {
+        # py-stmt: raise ProjectError('No supported project marker found', details={'supported': MARKERS})
+    }
+    make priority := {"cmake": 0, "cargo": 1, "dotnet": 2, "go": 3, "java": 4, "node": 5, "python": 6, "make": 7}
+    make _ := found["sort"]("lambda item: priority[item[0]]")
+    # py-assign: kind, manifest = found[0]
+    vary _tmp_assign := found[0]
+    make kind := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    yield Project(resolved, resolved["name"], kind, manifest, {"also_detected": "[k for k, _ in found[1:]]", "host_os": os["name"]})
+}

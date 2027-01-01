@@ -1,0 +1,74 @@
+# Versioned DIND project-document contract.
+import "../core/contracts.rpr" as core
+
+export make DIND_PROJECT_SCHEMA := "dind.project.v1"
+
+export craft dind_project_create(project_id, name, width, height, fps_num, fps_den, duration_frames, color_space) {
+    when not core["dind_identifier"](project_id, 64) or not core["dind_text"](name, 96) {
+        yield ["ERR", "DIND-PROJ-001", "project identity or name is invalid"]
+    }
+    when not core["dind_integer"](width, 16, 8192) or not core["dind_integer"](height, 16, 8192) {
+        yield ["ERR", "DIND-PROJ-002", "project dimensions must be within 16..8192 pixels"]
+    }
+    when not core["dind_integer"](fps_num, 1, 120000) or not core["dind_integer"](fps_den, 1, 1001) {
+        yield ["ERR", "DIND-PROJ-003", "frame-rate rational is invalid"]
+    }
+    when fps_num < 12 * fps_den or fps_num > 120 * fps_den {
+        yield ["ERR", "DIND-PROJ-004", "project frame rate must be between 12 and 120 fps"]
+    }
+    when not core["dind_integer"](duration_frames, 1, 10000000) {
+        yield ["ERR", "DIND-PROJ-005", "project duration is outside the supported frame range"]
+    }
+    when not contains(["ACES2065-1", "ACEScg", "Rec.709", "Rec.2020", "DCI-P3"], color_space) {
+        yield ["ERR", "DIND-PROJ-006", "project color space is not in the profile catalogue"]
+    }
+    yield ["OK", {
+        "schema": DIND_PROJECT_SCHEMA,
+        "project_id": project_id,
+        "name": name,
+        "revision": 1,
+        "width": width,
+        "height": height,
+        "fps_num": fps_num,
+        "fps_den": fps_den,
+        "duration_frames": duration_frames,
+        "color_space": color_space
+    }]
+}
+
+export craft dind_project_valid(project) {
+    when kind(project) != "map" or size(project) != 10 { yield false }
+    when not ("schema" in project) or project.schema != DIND_PROJECT_SCHEMA { yield false }
+    when not ("project_id" in project) or not core["dind_identifier"](project.project_id, 64) { yield false }
+    when not ("name" in project) or not core["dind_text"](project.name, 96) { yield false }
+    when not ("revision" in project) or not core["dind_revision"](project.revision) { yield false }
+    when not ("width" in project) or not core["dind_integer"](project.width, 16, 8192) { yield false }
+    when not ("height" in project) or not core["dind_integer"](project.height, 16, 8192) { yield false }
+    when not ("fps_num" in project) or not core["dind_integer"](project.fps_num, 1, 120000) { yield false }
+    when not ("fps_den" in project) or not core["dind_integer"](project.fps_den, 1, 1001) { yield false }
+    when project.fps_num < 12 * project.fps_den or project.fps_num > 120 * project.fps_den { yield false }
+    when not ("duration_frames" in project) or not core["dind_integer"](project.duration_frames, 1, 10000000) { yield false }
+    when not ("color_space" in project) or not contains(["ACES2065-1", "ACEScg", "Rec.709", "Rec.2020", "DCI-P3"], project.color_space) { yield false }
+    yield true
+}
+
+export craft dind_project_revision_advance(project, expected_revision) {
+    when not dind_project_valid(project) { yield ["ERR", "DIND-PROJ-007", "project document is invalid"] }
+    when not core["dind_revision"](expected_revision) or expected_revision != project.revision {
+        yield ["ERR", "DIND-PROJ-008", "optimistic revision conflict"]
+    }
+    when project.revision >= 2147483647 { yield ["ERR", "DIND-PROJ-009", "project revision limit reached"] }
+    make next_project := {
+        "schema": project.schema,
+        "project_id": project.project_id,
+        "name": project.name,
+        "revision": project.revision + 1,
+        "width": project.width,
+        "height": project.height,
+        "fps_num": project.fps_num,
+        "fps_den": project.fps_den,
+        "duration_frames": project.duration_frames,
+        "color_space": project.color_space
+    }
+    yield ["OK", next_project]
+}

@@ -1,0 +1,58 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_report_envelope.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+make SCRIPT := ((Path(__file__)["resolve"]()["parents"][1] / "tools") / "report_envelope.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("report_envelope", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make report_envelope := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](report_envelope)
+# class ReportEnvelopeTests(unittest.TestCase)
+craft ReportEnvelopeTests__test_builds_shared_envelope_and_preserves_tool_result(self) {
+    make result := {"frames": 128, "peak_dbfs": (-1.0)}
+    make report := report_envelope["build_envelope"]("ventusample", "2.1.0", "ABCDEF012345678", result, "2026-11-22T06:00:00Z", "linux", "x86_64")
+    make _ := self["assertEqual"](report["envelope"], "ivan-vhs.report.v1")
+    make _ := self["assertEqual"](report["tool"]["commit"], "abcdef012345678")
+    make _ := self["assertEqual"](report["result"], result)
+    make _ := self["assertIn"]("processing is offline", report["limitations"])
+    make _ := self["assertEqual"](report["input"], {"kind": "none", "sha256": nothing})
+}
+
+craft ReportEnvelopeTests__test_hashes_input_without_disclosing_its_path(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "private-source.bin")
+    make _ := path["write_bytes"]("b'local source bytes'")
+    make digest := report_envelope["sha256_file"](path)
+    make report := report_envelope["build_envelope"]("oplague", "1.0", nothing, {"observations": []}, "file", digest, "2026-11-22T06:00:00Z")
+    make _ := self["assertEqual"](report["input"]["sha256"], digest)
+    make _ := self["assertNotIn"]("private-source.bin", json["dumps"](report))
+}
+
+craft ReportEnvelopeTests__test_rejects_invalid_commit_and_hash(self) {
+    # py-with: self.assertRaises(report_envelope.EnvelopeError)
+    make _ := report_envelope["build_envelope"]("reaper", "1", "not-a-hash", {})
+    # py-with: self.assertRaises(report_envelope.EnvelopeError)
+    make _ := report_envelope["build_envelope"]("pytyliki", "1", nothing, {}, "123")
+}
+
+craft ReportEnvelopeTests__test_rejects_non_utc_timestamp_and_empty_limitations(self) {
+    # py-with: self.assertRaises(report_envelope.EnvelopeError)
+    make _ := report_envelope["build_envelope"]("pytyliki", "1", nothing, {}, "2026-11-22T06:00:00+02:00")
+    # py-with: self.assertRaises(report_envelope.EnvelopeError)
+    make _ := report_envelope["build_envelope"]("pytyliki", "1", nothing, {}, ["  "])
+}
+
+craft ReportEnvelopeTests__test_project_limitations_are_added_once(self) {
+    make report := report_envelope["build_envelope"]("oplague", "1", nothing, {}, ["analysis is read-only", "local review only"])
+    make _ := self["assertEqual"](report["limitations"]["count"]("analysis is read-only"), 1)
+    make _ := self["assertIn"]("local review only", report["limitations"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

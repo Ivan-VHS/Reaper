@@ -1,0 +1,346 @@
+# Converted from Python: tools/validate_research.py
+# Target language: Reaper (.rpr)
+
+# Validate Kungen research slices, evidence references, and verified invariants.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: import yaml
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SLICE_SCHEMA_PATH := Path("data/schemas/research-slice.schema.json")
+make INVARIANT_SCHEMA_PATH := Path("data/schemas/research-invariant.schema.json")
+make ONTOLOGY_SCHEMA_PATH := Path("data/schemas/research-ontology.schema.json")
+make ANCHORS_PATH := Path("data/research/anchors.json")
+make ONTOLOGY_PATH := Path("data/research/ontology.json")
+make PROPOSALS_DIR := Path("research/slices/proposals")
+make ANALYSIS_DIR := Path("research/slices/analysis")
+make VERIFIED_DIR := Path("research/slices/verified")
+make REQUIRED_ANALYSIS_HEADINGS := ["## Контекст", "## Данные", "## Анализ", "## Кандидаты в инварианты", "## Ограничения", "## Практические следствия", "## Источники"]
+craft read_json(root, relative_path) {
+    make path := (root / relative_path)
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read valid JSON from {relative_path.as_posix()}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{relative_path.as_posix()} must contain a JSON object')
+    }
+    yield value
+}
+
+craft read_yaml(path, relative_to) {
+    # py-try
+    make value := yaml["safe_load"](path["read_text"]("utf-8"))
+    # py-except (OSError, yaml.YAMLError)
+    # py-stmt: raise ValueError(f'Cannot read valid YAML from {path.relative_to(relative_to)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(relative_to)} must contain a YAML mapping')
+    }
+    yield value
+}
+
+craft read_frontmatter(path, root) {
+    # py-try
+    make content := path["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise ValueError(f'Cannot read {path.relative_to(root)}: {exc}') from exc
+    if (not content["startswith"]("---\n")) {
+        # py-stmt: raise ValueError(f'{path.relative_to(root)} is missing YAML frontmatter')
+    }
+    make parts := content["split"]("---", 2)
+    if (len(parts) != 3) {
+        # py-stmt: raise ValueError(f'{path.relative_to(root)} has an unterminated YAML frontmatter block')
+    }
+    # py-try
+    make metadata := yaml["safe_load"](parts[1])
+    # py-except yaml.YAMLError
+    # py-stmt: raise ValueError(f'Invalid YAML frontmatter in {path.relative_to(root)}: {exc}') from exc
+    if (not isinstance(metadata, dict)) {
+        # py-stmt: raise ValueError(f'Frontmatter in {path.relative_to(root)} must be a mapping')
+    }
+    yield [metadata, parts[2]]
+}
+
+craft schema_errors(value, schema, label) {
+    make validator := Draft202012Validator(schema, FormatChecker())
+    make errors := sorted(validator["iter_errors"](value), "lambda error: list(error.path)")
+    make result := []
+    each error in errors {
+        make location := ("."["join"]("(str(part) for part in error.path)") or "<root>")
+        make _ := result["append"](text(label) ++ ": " ++ text(location) ++ ": " ++ text(error["message"]))
+    }
+    yield result
+}
+
+craft load_anchor_ids(anchors_data) {
+    make anchors := anchors_data["get"]("anchors")
+    if (not isinstance(anchors, list)) {
+        # py-stmt: raise ValueError("data/research/anchors.json: 'anchors' must be an array")
+    }
+    make ids := []
+    each _item in enumerate(anchors) {
+        if ((not isinstance(anchor, dict)) or (not isinstance(anchor["get"]("id"), str))) {
+            # py-stmt: raise ValueError(f'data/research/anchors.json: anchors[{index}] must have a string id')
+        }
+        make _ := ids["append"](anchor["id"])
+    }
+    if (len(ids) != len(set(ids))) {
+        # py-stmt: raise ValueError('data/research/anchors.json: duplicate anchor ids')
+    }
+    yield set(ids)
+}
+
+craft load_ontology_entities(ontology_data) {
+    make entities := ontology_data["get"]("entities")
+    if (not isinstance(entities, list)) {
+        # py-stmt: raise ValueError("data/research/ontology.json: 'entities' must be an array")
+    }
+    make registry := {}
+    each _item in enumerate(entities) {
+        if ((not isinstance(entity, dict)) or (not isinstance(entity["get"]("id"), str))) {
+            # py-stmt: raise ValueError(f'data/research/ontology.json: entities[{index}] must have a string id')
+        }
+        make entity_id := entity["id"]
+        if (entity_id in registry) {
+            # py-stmt: raise ValueError(f'data/research/ontology.json: duplicate entity id {entity_id!r}')
+        }
+        # py-assign: registry[entity_id] = entity.get('status', '')
+        vary _tmp_assign := entity["get"]("status", "")
+    }
+    yield registry
+}
+
+craft validate_repository(root) {
+    # Return all research-validation errors found below root.
+    make errors := []
+    # py-try
+    make anchors_data := read_json(root, ANCHORS_PATH)
+    make ontology_data := read_json(root, ONTOLOGY_PATH)
+    make slice_schema := read_json(root, SLICE_SCHEMA_PATH)
+    make invariant_schema := read_json(root, INVARIANT_SCHEMA_PATH)
+    make ontology_schema := read_json(root, ONTOLOGY_SCHEMA_PATH)
+    make anchor_ids := load_anchor_ids(anchors_data)
+    make _ := Draft202012Validator["check_schema"](slice_schema)
+    make _ := Draft202012Validator["check_schema"](invariant_schema)
+    make _ := Draft202012Validator["check_schema"](ontology_schema)
+    make ontology_errors := schema_errors(ontology_data, ontology_schema, ONTOLOGY_PATH["as_posix"]())
+    if ontology_errors {
+        yield ontology_errors
+    }
+    make ontology_entities := load_ontology_entities(ontology_data)
+    # py-except Exception
+    yield ["Research schema or registry error: " ++ text(exc)]
+    make proposals := {}
+    make source_index := {}
+    make proposal_files := sorted((root / PROPOSALS_DIR)["glob"]("*.yaml"))
+    make seen_questions := {}
+    each path in proposal_files {
+        vary relative := path["relative_to"](root)["as_posix"]()
+        # py-try
+        make item := read_yaml(path, root)
+        # py-except ValueError
+        make _ := errors["append"](str(exc))
+        continue
+        make _ := errors["extend"](schema_errors(item, slice_schema, relative))
+        vary slice_id := item["get"]("id")
+        if (not isinstance(slice_id, str)) {
+            continue
+        }
+        if (path["stem"] != slice_id) {
+            make _ := errors["append"](text(relative) ++ ": filename must match slice id " ++ text(slice_id))
+        }
+        if (slice_id in proposals) {
+            make _ := errors["append"](text(relative) ++ ": duplicate proposal id " ++ text(slice_id))
+            continue
+        }
+        # py-assign: proposals[slice_id] = item
+        vary _tmp_assign := item
+        make item_anchors := item["get"]("anchors", [])
+        if isinstance(item_anchors, list) {
+            if (len(item_anchors) > 2) {
+                make _ := errors["append"](text(relative) ++ ": a slice may use at most 2 anchors")
+            }
+            each anchor_id in item_anchors {
+                if (not (anchor_id in anchor_ids)) {
+                    make _ := errors["append"](text(relative) ++ ": unknown anchor id " ++ text(anchor_id))
+                }
+            }
+        }
+        make question := item["get"]("question")
+        if (isinstance(question, str) and isinstance(item_anchors, list)) {
+            make question_key := [" "["join"](question["split"]())["casefold"](), tuple(sorted(item_anchors))]
+            make previous_id := seen_questions["get"](question_key)
+            if (previous_id != nothing) {
+                make _ := errors["append"](text(relative) ++ ": duplicate research question for the same anchors; already proposed in " ++ text(previous_id))
+            } else {
+                # py-assign: seen_questions[question_key] = slice_id
+                change _tmp_assign := slice_id
+            }
+        }
+        make item_sources := item["get"]("sources", [])
+        make ids := []
+        if isinstance(item_sources, list) {
+            each source in item_sources {
+                if (isinstance(source, dict) and isinstance(source["get"]("id"), str)) {
+                    make _ := ids["append"](source["id"])
+                }
+            }
+        }
+        if (len(ids) != len(set(ids))) {
+            make _ := errors["append"](text(relative) ++ ": source ids must be unique within a slice")
+        }
+        # py-assign: source_index[slice_id] = set(ids)
+        change _tmp_assign := set(ids)
+    }
+    make analyses := {}
+    make analysis_files := sorted((root / ANALYSIS_DIR)["glob"]("*.md"))
+    each path in analysis_files {
+        if (path["name"]["lower"]() == "readme.md") {
+            continue
+        }
+        vary relative := path["relative_to"](root)["as_posix"]()
+        # py-try
+        # py-assign: metadata, body = read_frontmatter(path, root)
+        vary _tmp_assign := read_frontmatter(path, root)
+        make metadata := _tmp_assign[0]
+        make body := _tmp_assign[1]
+        # py-except ValueError
+        make _ := errors["append"](str(exc))
+        continue
+        make _ := errors["extend"](schema_errors(metadata, slice_schema, relative))
+        vary slice_id := metadata["get"]("id")
+        if (not isinstance(slice_id, str)) {
+            continue
+        }
+        if (path["stem"] != slice_id) {
+            make _ := errors["append"](text(relative) ++ ": filename must match slice id " ++ text(slice_id))
+        }
+        if (slice_id in analyses) {
+            make _ := errors["append"](text(relative) ++ ": duplicate analysis id " ++ text(slice_id))
+            continue
+        }
+        # py-assign: analyses[slice_id] = metadata
+        change _tmp_assign := metadata
+        make proposal := proposals["get"](slice_id)
+        if (proposal == nothing) {
+            make _ := errors["append"](text(relative) ++ ": matching proposal is missing for " ++ text(slice_id))
+        } else {
+            each field in ["anchors", "question", "boundaries"] {
+                if (metadata["get"](field) != proposal["get"](field)) {
+                    make _ := errors["append"](text(relative) ++ ": frontmatter " ++ text(field) ++ " does not match proposal " ++ text(slice_id))
+                }
+            }
+            make proposal_source_ids := "{source.get('id') for source in proposal.get('sources', []) if isinstance(source, dict)}"
+            make analysis_source_ids := "{source.get('id') for source in metadata.get('sources', []) if isinstance(source, dict)}"
+            if (proposal_source_ids != analysis_source_ids) {
+                make _ := errors["append"](text(relative) ++ ": source IDs do not match proposal " ++ text(slice_id))
+            }
+        }
+        make missing_headings := "[heading for heading in REQUIRED_ANALYSIS_HEADINGS if heading not in body]"
+        if missing_headings {
+            make _ := errors["append"](text(relative) ++ ": missing required analysis headings: " ++ text(", "["join"](missing_headings)))
+        }
+    }
+    make invariants_dir := (root / VERIFIED_DIR)
+    make invariant_files := sorted(invariants_dir["glob"]("*.yaml"))
+    each path in invariant_files {
+        vary relative := path["relative_to"](root)["as_posix"]()
+        # py-try
+        make invariant := read_yaml(path, root)
+        # py-except ValueError
+        make _ := errors["append"](str(exc))
+        continue
+        make _ := errors["extend"](schema_errors(invariant, invariant_schema, relative))
+        make invariant_id := invariant["get"]("id")
+        if (not isinstance(invariant_id, str)) {
+            continue
+        }
+        if (path["stem"] != invariant_id) {
+            make _ := errors["append"](text(relative) ++ ": filename must match invariant id " ++ text(invariant_id))
+        }
+        make reviewers := invariant["get"]("reviewers", [])
+        make reviewer_ids := "[reviewer.get('reviewer_id') for reviewer in reviewers if isinstance(reviewer, dict)]"
+        if (len(reviewer_ids) != len(set(reviewer_ids))) {
+            make _ := errors["append"](text(relative) ++ ": reviewer IDs must be unique")
+        }
+        if any("(not isinstance(reviewer, dict) or reviewer.get('decision') != 'accepted' for reviewer in reviewers)") {
+            make _ := errors["append"](text(relative) ++ ": verified invariant requires accepted decisions from all reviewers")
+        }
+        make evidence := invariant["get"]("evidence", [])
+        make referenced_slices := set()
+        make referenced_sources := set()
+        each record in evidence {
+            if (not isinstance(record, dict)) {
+                continue
+            }
+            vary slice_id := record["get"]("slice_id")
+            if isinstance(slice_id, str) {
+                make _ := referenced_slices["add"](slice_id)
+                if (not (slice_id in analyses)) {
+                    make _ := errors["append"](text(relative) ++ ": evidence references missing analysis slice " ++ text(slice_id))
+                }
+            }
+            make source_ids := record["get"]("source_ids", [])
+            if isinstance(source_ids, list) {
+                each source_id in source_ids {
+                    if (not isinstance(source_id, str)) {
+                        continue
+                    }
+                    make _ := referenced_sources["add"](source_id)
+                    if (isinstance(slice_id, str) and (not (source_id in source_index["get"](slice_id, set())))) {
+                        make _ := errors["append"](text(relative) ++ ": source " ++ text(source_id) ++ " is not registered for slice " ++ text(slice_id))
+                    }
+                }
+            }
+        }
+        make ontology_reference := invariant["get"]("ontology_reference")
+        if isinstance(ontology_reference, str) {
+            make ontology_status := ontology_entities["get"](ontology_reference)
+            if (ontology_status == nothing) {
+                make _ := errors["append"](text(relative) ++ ": unknown ontology entity " ++ text(ontology_reference))
+            } else {
+                if (ontology_status == "deprecated") {
+                    make _ := errors["append"](text(relative) ++ ": ontology entity " ++ text(ontology_reference) ++ " is deprecated")
+                }
+            }
+        }
+        make status := invariant["get"]("verification_status")
+        if ((status == "partially_verified") and ((not referenced_slices) or (not referenced_sources))) {
+            make _ := errors["append"](text(relative) ++ ": partially_verified invariant requires at least one linked slice and source")
+        }
+        if (status == "fully_verified") {
+            if (len(referenced_slices) < 2) {
+                make _ := errors["append"](text(relative) ++ ": fully_verified requires at least two distinct evidence slices")
+            }
+            if (len(referenced_sources) < 2) {
+                make _ := errors["append"](text(relative) ++ ": fully_verified requires at least two distinct source ids")
+            }
+            if (len(reviewer_ids) < 2) {
+                make _ := errors["append"](text(relative) ++ ": fully_verified requires at least two independent reviewers")
+            }
+        }
+    }
+    yield sorted(errors)
+}
+
+craft main() {
+    make errors := validate_repository(ROOT)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make proposal_count := len(list((ROOT / PROPOSALS_DIR)["glob"]("*.yaml")))
+    make analysis_count := len("[path for path in (ROOT / ANALYSIS_DIR).glob('*.md') if path.name.lower() != 'readme.md']")
+    make invariant_count := len(list((ROOT / VERIFIED_DIR)["glob"]("*.yaml")))
+    emit "OK: research schemas valid; " ++ text(proposal_count) ++ " proposals, " ++ text(analysis_count) ++ " analyses, " ++ text(invariant_count) ++ " verified-invariant records checked."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,114 @@
+# Converted from Python: source-portfolio/Noi/scripts/verify_ui_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft _rgb(value) {
+    make text := value["strip"]()["lstrip"]("#")
+    if (len(text) != 6) {
+        # py-stmt: raise ValueError(f'invalid RGB token: {value!r}')
+    }
+    make channels := "[int(text[index:index + 2], 16) / 255.0 for index in (0, 2, 4)]"
+    yield tuple("(channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels)")
+}
+
+craft _luminance(value) {
+    # py-assign: red, green, blue = _rgb(value)
+    vary _tmp_assign := _rgb(value)
+    make red := _tmp_assign[0]
+    make green := _tmp_assign[1]
+    make blue := _tmp_assign[2]
+    yield (((0.2126 * red) + (0.7152 * green)) + (0.0722 * blue))
+}
+
+craft contrast_ratio(foreground, background) {
+    # py-assign: first, second = sorted((_luminance(foreground), _luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([_luminance(foreground), _luminance(background)], true)
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    yield ((first + 0.05) / (second + 0.05))
+}
+
+craft verify() {
+    make tokens := json["loads"]((ROOT / "src/noi/assets/ui_tokens.json")["read_text"]("utf-8"))
+    make covenant := json["loads"]((ROOT / "design/visual-covenant.v1.json")["read_text"]("utf-8"))
+    make color_covenant := json["loads"]((ROOT / "design/color-covenant-2026.v1.json")["read_text"]("utf-8"))
+    make interaction_pact := json["loads"]((ROOT / "design/interaction-pact-2026.v1.json")["read_text"]("utf-8"))
+    make app_source := (ROOT / "src/noi/app.py")["read_text"]("utf-8")
+    make colors := tokens["color"]
+    make metrics := tokens["metrics"]
+    make layers := tokens["layers"]
+    make failures := []
+    if (tokens["get"]("schema") != "noi.ui-tokens.v2") {
+        make _ := failures["append"]("runtime color token schema is not ui-tokens.v2")
+    }
+    if (metrics["get"]("minimum_interaction_px") != 44) {
+        make _ := failures["append"]("minimum interaction target is not 44 px")
+    }
+    if (metrics["get"]("chrome_hide_delay_ms") != 2400) {
+        make _ := failures["append"]("chrome auto-hide delay is not 2400 ms")
+    }
+    if (metrics["get"]("toast_lifetime_ms") != 1800) {
+        make _ := failures["append"]("seek OSD lifetime is not 1800 ms")
+    }
+    if (metrics["get"]("minimum_spacing_px") != 8) {
+        make _ := failures["append"]("minimum control spacing is not 8 px")
+    }
+    if (tokens["get"]("playback_states") != ["error", "buffering", "paused", "playing"]) {
+        make _ := failures["append"]("playback state priority order is incorrect")
+    }
+    if (set(layers) != ["base", "overlay", "control"]) {
+        make _ := failures["append"]("the three render layers are not separately declared")
+    }
+    if (tokens["get"]("volume", {})["get"]("control_domain") != "perceptual-dB") {
+        make _ := failures["append"]("volume control is not declared in perceptual dB")
+    }
+    if (covenant["get"]("invariants", {})["get"]("audio_scope") != "playback-only") {
+        make _ := failures["append"]("Noi audio scope must remain playback-only")
+    }
+    if ((not ("def _layout_main_drawers" in app_source)) or (not ("def _resize_video_surface" in app_source))) {
+        make _ := failures["append"]("responsive drawers or source-aspect fitting are missing")
+    }
+    if (not ("display_aspect" in app_source)) {
+        make _ := failures["append"]("source display-aspect handling is missing")
+    }
+    make color_rules := "[rule for section in color_covenant.get('sections', []) for rule in section.get('rules', [])]"
+    if (len(color_rules) != 50) {
+        make _ := failures["append"]("color covenant contains " ++ text(len(color_rules)) ++ " rules, expected 50")
+    }
+    make allowed_statuses := ["implemented", "partial", "platform-limited", "not-enabled", "requires-hardware"]
+    if any("(rule.get('status') not in allowed_statuses for rule in color_rules)") {
+        make _ := failures["append"]("color covenant has an unknown or missing implementation status")
+    }
+    make interaction_rules := interaction_pact["get"]("rules", [])
+    if (len(interaction_rules) != 50) {
+        make _ := failures["append"]("interaction pact contains " ++ text(len(interaction_rules)) ++ " rules, expected 50")
+    }
+    if (len("{rule.get('id') for rule in interaction_rules}") != 50) {
+        make _ := failures["append"]("interaction pact rule IDs are missing or duplicated")
+    }
+    if any("(rule.get('status') not in allowed_statuses for rule in interaction_rules)") {
+        make _ := failures["append"]("interaction pact has an unknown or missing implementation status")
+    }
+    make pairs := {"body_on_canvas": [colors["text"], colors["canvas"]], "body_on_surface": [colors["text"], colors["surface"]], "muted_on_surface": [colors["text_muted"], colors["surface"]], "osd_on_surface": [colors["text"], colors["surface_raised"]]}
+    make ratios := "{name: round(contrast_ratio(foreground, background), 2) for name, (foreground, background) in pairs.items()}"
+    each _item in ratios["items"]() {
+        if (ratio < 4.5) {
+            make _ := failures["append"]("WCAG AA contrast fails for " ++ text(name) ++ ": " ++ text(ratio))
+        }
+    }
+    yield {"ok": (not failures), "schema": tokens["get"]("schema"), "layers": list(layers), "minimum_hit_target_px": metrics["get"]("minimum_interaction_px"), "chrome_hide_delay_ms": metrics["get"]("chrome_hide_delay_ms"), "osd_lifetime_ms": metrics["get"]("toast_lifetime_ms"), "color_covenant_rules": len(color_rules), "interaction_pact_rules": len(interaction_rules), "interaction_pact_status": interaction_pact["get"]("summary", {}), "source_aspect_fit": ("display_aspect" in app_source), "wcag_aa_contrast_ratios": ratios, "apca_real_display_audit": "pending calibrated display validation", "failures": failures}
+}
+
+craft main() {
+    make report := verify()
+    emit json["dumps"](report, false, 2)
+    yield pick(report["ok"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

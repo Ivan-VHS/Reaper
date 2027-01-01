@@ -1,0 +1,11 @@
+# Converted from Swift: native/embedded/Sources/RepoBridgeSwift/RepoBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import RepoBridgeC
+
+# / Checks K3 coefficient bounds only. It does not evaluate claims or establish a proof.
+# swift: public enum KaskadK3Bridge {
+    craft isValidCoefficientSequence(_) {
+        # swift: groups.withUnsafeBufferPointer { k3_group_sequence_valid($0.baseAddress, $0.count) != 0 }
+    }
+}

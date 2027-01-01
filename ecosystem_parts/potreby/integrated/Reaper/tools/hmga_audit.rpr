@@ -1,0 +1,104 @@
+# Converted from Python: integrated/Reaper/tools/hmga_audit.py
+# Target language: Reaper (.rpr)
+
+# Read-only HMGA audit; exact constants are metadata, never workload sizes.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, subprocess, sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+make HMGA_CONSTANTS := {"N_global": "66666666666666", "N_sub": "6454684531153413", "F_base": "654684676534", "M_mult": "646846453", "R_base": "54654654"}
+make SOURCE_SUFFIXES := [".c", ".h", ".cc", ".cpp", ".py", ".rs", ".go", ".js", ".ts"]
+# class AuditReport
+# py-ann: repository_root: str
+# py-ann: head: str
+# py-ann: branch: str
+# py-ann: working_tree_clean: bool
+# py-ann: shallow_checkout: bool
+# py-ann: visible_commit_count: int
+# py-ann: visible_ref_count: int
+# py-ann: ci_workflows: tuple[str, ...]
+# py-ann: test_file_count: int
+# py-ann: hmga_policy_present: bool
+# py-ann: warnings: tuple[str, ...]
+craft _git(root) {
+    make command := ["git", "-C", str(root), arguments]
+    make result := subprocess["run"](command, false, true, true, "utf-8", "replace", 15)
+    if result["returncode"] {
+        if allow_failure {
+            yield ""
+        }
+        make detail := (result["stderr"]["strip"]() or "exit status " ++ text(result["returncode"]))
+        # py-stmt: raise RuntimeError(f"git {' '.join(arguments)} failed: {detail}")
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft audit_repository(repository) {
+    make requested := Path(repository)["expanduser"]()["resolve"]()
+    if (not requested["is_dir"]()) {
+        # py-stmt: raise ValueError(f'not a directory: {requested}')
+    }
+    make root := Path(_git(requested, "rev-parse", "--show-toplevel"))["resolve"]()
+    make head := _git(root, "rev-parse", "--short=12", "HEAD")
+    make branch := (_git(root, "symbolic-ref", "--short", "-q", "HEAD", true) or "DETACHED")
+    make clean := (not bool(_git(root, "status", "--porcelain")))
+    make refs := _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes")
+    make ref_count := sum("(bool(line.strip()) for line in refs.splitlines())")
+    make commit_count := int((_git(root, "rev-list", "--all", "--count") or "0"))
+    make shallow := (_git(root, "rev-parse", "--is-shallow-repository")["lower"]() == "true")
+    make workflow_dir := ((root / ".github") / "workflows")
+    make workflows := pick(workflow_dir["is_dir"](), tuple(sorted("(p.relative_to(root).as_posix() for p in workflow_dir.glob('*') if p.is_file() and p.suffix.lower() in {'.yml', '.yaml'})")), [])
+    make tests_dir := (root / "tests")
+    make test_files := pick(tests_dir["is_dir"](), tuple("(p for p in tests_dir.rglob('*') if p.is_file() and p.suffix.lower() in SOURCE_SUFFIXES)"), [])
+    make policy := ((root / "docs") / "HMGA_V2.0.md")["is_file"]()
+    make warnings := []
+    if (not workflows) {
+        make _ := warnings["append"]("no GitHub Actions workflow found")
+    }
+    if (not test_files) {
+        make _ := warnings["append"]("no source test files found under tests/")
+    }
+    if (not policy) {
+        make _ := warnings["append"]("docs/HMGA_V2.0.md is missing")
+    }
+    yield AuditReport(str(root), head, branch, clean, shallow, commit_count, ref_count, workflows, len(test_files), policy, tuple(warnings))
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only HMGA repository audit")
+    make _ := parser["add_argument"]("--repo", ".")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make _ := parser["add_argument"]("--strict", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := audit_repository(args["repo"])
+    # py-except (OSError, RuntimeError, ValueError)
+    emit "hmga-audit: " ++ text(error)
+    yield 2
+    make payload := asdict(report)
+    # py-assign: payload['hmga_constants'] = HMGA_CONSTANTS
+    vary _tmp_assign := HMGA_CONSTANTS
+    if args["json"] {
+        emit json["dumps"](payload, false, 2)
+    } else {
+        emit "Repository: " ++ text(report["repository_root"])
+        emit "HEAD / branch: " ++ text(report["head"]) ++ " / " ++ text(report["branch"])
+        emit "Working tree clean: " ++ text(pick(report["working_tree_clean"], "yes", "no"))
+        emit "Shallow checkout: " ++ text(pick(report["shallow_checkout"], "yes", "no"))
+        emit "Visible commits / refs: " ++ text(report["visible_commit_count"]) ++ " / " ++ text(report["visible_ref_count"])
+        emit "CI workflows / test files: " ++ text(len(report["ci_workflows"])) ++ " / " ++ text(report["test_file_count"])
+        emit "HMGA policy: " ++ text(pick(report["hmga_policy_present"], "present", "missing"))
+        each warning in report["warnings"] {
+            emit "WARNING: " ++ text(warning)
+        }
+        if (not report["warnings"]) {
+            emit "Contract checks: PASS"
+        }
+        emit "HMGA constants: exact metadata; not executable workload sizes"
+    }
+    yield pick((args["strict"] and report["warnings"]), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

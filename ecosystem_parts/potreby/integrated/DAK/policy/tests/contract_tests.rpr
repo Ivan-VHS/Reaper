@@ -1,0 +1,564 @@
+# Dak integration contract suite.
+# Run with Reaper's tree-walk engine and VM.
+
+import "policy/specs/kernel/boot.rpr" as boot
+import "policy/specs/kernel/boot_info.rpr" as boot_info
+import "policy/specs/kernel/memory.rpr" as memory
+import "policy/specs/kernel/arena.rpr" as arena
+import "policy/specs/kernel/scheduler.rpr" as scheduler
+import "policy/specs/kernel/flock.rpr" as flock
+import "policy/specs/kernel/ipc.rpr" as ipc
+import "policy/specs/kernel/zero_copy_bus.rpr" as bus
+import "policy/specs/security/capabilities.rpr" as capabilities
+import "policy/specs/security/trust.rpr" as trust
+import "policy/specs/drivers/abi.rpr" as drivers
+import "policy/specs/drivers/orchestrator.rpr" as orchestrator
+import "policy/specs/services/supervisor.rpr" as supervisor
+import "policy/specs/storage/hypergraph.rpr" as storage
+import "policy/specs/storage/crdt.rpr" as crdt
+import "policy/specs/system/three_media.rpr" as media
+import "policy/specs/system/telemetry.rpr" as telemetry
+import "policy/specs/gpu/oplage_bridge.rpr" as oplage_gpu
+import "policy/specs/ui/theme.rpr" as theme
+import "policy/specs/ui/motion.rpr" as motion
+import "policy/specs/storage/history.rpr" as history
+import "policy/specs/ui/workspace.rpr" as workspace
+import "policy/specs/system/prefetch.rpr" as prefetch
+import "policy/specs/ui/config.rpr" as config
+import "policy/specs/system/recovery.rpr" as recovery
+import "policy/specs/ui/physics.rpr" as physics
+import "policy/specs/ui/command_palette.rpr" as palette
+import "policy/specs/security/plugin_sandbox.rpr" as plugin_sandbox
+import "policy/specs/ui/canvas.rpr" as canvas
+import "policy/specs/input/spatial.rpr" as spatial_input
+import "policy/specs/ui/desktop.rpr" as desktop
+import "policy/specs/ui/shell_policy.rpr" as shell_policy
+import "policy/specs/ui/window_manager.rpr" as window_manager
+import "policy/specs/ui/taskbar.rpr" as taskbar
+import "policy/specs/ui/notifications.rpr" as notifications
+import "policy/specs/ui/session.rpr" as session
+import "policy/specs/security/desktop_sandbox.rpr" as desktop_sandbox
+import "policy/specs/ui/native_bridge.rpr" as native_bridge
+
+make phases := ["reset", "firmware", "memory", "interrupts", "scheduler", "ipc", "drivers", "services", "desktop"]
+assert(boot["sequence_valid"](phases), "boot phases must remain ordered")
+assert(boot["transition_valid"]("memory", "interrupts"), "memory must precede interrupt setup")
+assert(not boot["transition_valid"]("drivers", "scheduler"), "boot must reject skipped phases")
+assert(boot["failure_action"](0) == "continue", "successful phase must continue")
+assert(boot["failure_action"](1) == "recovery", "failed phase must enter recovery")
+
+# Boot handoff policy mirrors foundation/boot_info.c without dereferencing addresses.
+make boot_regions := [[0, 4096, 2, 0], [4096, 8388608, 1, 0]]
+make valid_boot_info := [88, 1, 0, 1048576, 1048576, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](valid_boot_info, boot_regions) == "ok", "valid boot handoff")
+make boot_with_initramfs := [88, 1, 0, 1048576, 1048576, 4194304, 4096, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](boot_with_initramfs, boot_regions) == "ok", "valid initramfs handoff")
+make boot_with_framebuffer := [88, 1, 0, 1048576, 1048576, 0, 0, 3758096384, 1228800, 640, 480, 2560, 32, 2, 0]
+assert(boot_info["validate"](boot_with_framebuffer, boot_regions) == "ok", "valid framebuffer descriptor")
+make bad_boot_range := [88, 1, 0, 18446744073709551600, 32, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](bad_boot_range, boot_regions) == "invalid-kernel-range", "overflowing kernel range is rejected")
+make partial_initramfs := [88, 1, 0, 1048576, 1048576, 4096, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](partial_initramfs, boot_regions) == "invalid-initramfs-range", "half-specified initramfs is rejected")
+make overlapping_images := [88, 1, 0, 1048576, 1048576, 1572864, 4096, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](overlapping_images, boot_regions) == "overlapping-images", "overlapping kernel and initramfs are rejected")
+make bad_framebuffer := [88, 1, 0, 1048576, 1048576, 0, 0, 3758096384, 1228800, 640, 480, 100, 32, 2, 0]
+assert(boot_info["validate"](bad_framebuffer, boot_regions) == "invalid-framebuffer", "undersized framebuffer pitch is rejected")
+make unsorted_regions := [[4096, 8192, 1, 0], [0, 4096, 2, 0]]
+assert(boot_info["validate"](valid_boot_info, unsorted_regions) == "invalid-memory-map", "unsorted memory map is rejected")
+make invalid_region_type := [[0, 4096, 7, 0], [4096, 8388608, 1, 0]]
+assert(boot_info["validate"](valid_boot_info, invalid_region_type) == "invalid-memory-map", "unknown memory type is rejected")
+
+assert(boot_info["validate"](valid_boot_info, []) == "invalid-memory-map", "empty memory map is rejected")
+make short_boot_info := [80, 1, 0, 1048576, 1048576, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](short_boot_info, boot_regions) == "unsupported-version", "short boot record is rejected")
+make wrong_boot_version := [88, 2, 0, 1048576, 1048576, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+assert(boot_info["validate"](wrong_boot_version, boot_regions) == "unsupported-version", "unsupported boot record version is rejected")
+make overlapping_regions := [[0, 8192, 2, 0], [4096, 4096, 1, 0]]
+assert(boot_info["validate"](valid_boot_info, overlapping_regions) == "invalid-memory-map", "overlapping memory regions are rejected")
+
+assert(memory["align_up"](17, 16) == 32, "arena alignment")
+assert(memory["align_up"](32, 16) == 32, "aligned address must remain unchanged")
+assert(memory["align_up"](9223372036854775800, 16) == -1, "alignment must reject signed address overflow")
+assert(memory["region_fits"](4096, 1024, 8192, 4096), "valid aligned region")
+assert(not memory["region_fits"](4097, 1024, 8192, 4096), "unaligned region must be rejected")
+assert(memory["ranges_overlap"](100, 40, 120, 10), "overlapping ranges")
+assert(not memory["ranges_overlap"](100, 20, 120, 10), "adjacent ranges do not overlap")
+assert(memory["ranges_overlap"](9223372036854775800, 10, 9223372036854775805, 1), "overlap check must avoid end-address overflow")
+assert(not memory["ranges_overlap"](-1, 5, 1, 2), "negative physical addresses must be rejected")
+
+assert(memory["page_range_end"](4096, 3) == 16384, "page range uses exclusive end")
+assert(memory["page_range_end"](4097, 3) == -1, "page range rejects unaligned physical base")
+assert(memory["page_range_end"](9223372036854771712, 2) == -1, "page range rejects overflow")
+assert(memory["range_contains"](4096, 8, 8192, 2), "page range containment")
+assert(not memory["range_contains"](4096, 8, 4096, 9), "page range containment rejects overflow")
+assert(not memory["range_contains"](4096, 8, 12288, 0), "page range containment rejects empty child")
+assert(memory["arena_reserve"](100, 20, 256, 16) == [132, true], "bounded arena reservation")
+assert(memory["arena_reserve"](240, 32, 256, 16) == [240, false], "arena must reject overflow")
+
+make frame := arena["create"](4096, 8192)
+assert(frame == ["ready", [4096, 4096, 8192, 0]], "frame arena starts at its aligned base")
+make first_frame_allocation := arena["reserve"](frame[1], 100)
+assert(first_frame_allocation == ["reserved", [4096, 4196, 8192, 0], 4096], "frame arena reserves an aligned span")
+make reset_frame := arena["reset"](first_frame_allocation[1])
+assert(reset_frame == ["reset", [4096, 4096, 8192, 1]], "frame arena resets in constant-size state")
+assert(arena["soa_layout"](17, 4, 8, 128) == ["ready", 24, 96, 7], "SoA lanes are padded to vector width")
+assert(arena["soa_layout"](17, 4, 8, 64)[0] == "over-budget", "SoA layout respects the declared budget")
+
+make tasks := [
+    ["idle", 0, 100, "ready"],
+    ["audio", 8, 40, "ready"],
+    ["desktop", 8, 30, "ready"],
+    ["blocked", 99, 1, "blocked"]
+]
+assert(scheduler["pick_ready"](tasks) == "desktop", "scheduler priority/deadline ordering")
+assert(scheduler["pick_ready"]([["sleeping", 7, 1, "blocked"]]) == "", "blocked task must not run")
+make workers := [["cpu0", 8, 10, true], ["cpu1", 1, 4, true], ["offline", 0, 64, false]]
+assert(flock["choose_worker"](workers, 1) == ["assigned", "cpu1", 2], "flock chooses the least-loaded eligible worker")
+assert(flock["choose_worker"]([["full", 4, 4, true]], 1) == ["backpressure", "", 0], "flock refuses a saturated worker")
+
+make sent := ipc["send"]([1, 2], 3, 3)
+assert(sent == ["sent", [1, 2, 3]], "queue accepts data below capacity")
+make full := ipc["send"]([1, 2], 2, 3)
+assert(full == ["backpressure", [1, 2]], "full queue must remain unchanged")
+make empty_ipc_messages := []
+assert(ipc["receive"](empty_ipc_messages) == ["empty", empty_ipc_messages, nothing], "empty receive")
+assert(ipc["receive"]([4, 5]) == ["received", [5], 4], "FIFO receive order")
+
+make shared_bus := bus["create"](1024, 75)
+make published_a := bus["publish"](shared_bus[1], 512)
+make published_b := bus["publish"](published_a[1], 256)
+assert(published_a == ["published", [1024, 512, 1, 0, 75], 1], "bus publication reserves bounded capacity")
+assert(bus["pressured"](published_b[1]), "bus raises pressure at its high watermark")
+assert(bus["publish"](published_b[1], 300)[0] == "backpressure", "bus refuses a payload larger than remaining capacity")
+make consumed := bus["consume"](published_b[1], 256)
+assert(consumed == ["consumed", [1024, 512, 2, 1, 75]], "consumer releases accounted bytes")
+
+make grants := ["read.device", "telemetry.publish", "memory.map", "sanitize"]
+assert(capabilities["permits"](grants, "read.device"), "declared capability is available")
+assert(not capabilities["permits"](grants, "write.firmware"), "undeclared capability is denied")
+assert(capabilities["child_is_subset"](grants, ["read.device"]), "child may retain a subset")
+assert(not capabilities["child_is_subset"](grants, ["read.device", "write.firmware"]), "child cannot amplify authority")
+assert(trust["promote"]("untrusted", true) == "validated", "validated input may leave the untrusted state")
+assert(trust["promote"]("untrusted", false) == "quarantined", "failed validation enters quarantine")
+assert(not trust["effect_allowed"]("untrusted", grants, "read.device"), "untrusted data cannot exercise device access")
+assert(trust["effect_allowed"]("untrusted", grants, "sanitize"), "untrusted data may only cross the sanitizer boundary")
+assert(trust["effect_allowed"]("validated", grants, "read.device"), "validated data still requires a granted capability")
+
+make valid_driver := ["nvme.sample", 1, "pci", ["read.device", "memory.map"]]
+make bad_driver := ["unknown.sample", 2, "mystery", ["write.firmware"]]
+make privileged_driver := ["flash.writer", 1, "pci", ["write.firmware"]]
+assert(drivers["descriptor_valid"](valid_driver, 1, ["pci", "usb", "acpi"]), "valid driver descriptor")
+assert(not drivers["descriptor_valid"](bad_driver, 1, ["pci", "usb", "acpi"]), "unsupported descriptor rejected")
+assert(drivers["load_policy"](valid_driver, 1, ["pci", "usb"], grants) == "descriptor-approved", "driver policy accepts declared safe descriptor")
+assert(drivers["load_policy"](privileged_driver, 1, ["pci", "usb"], grants) == "reject", "driver cannot request an ungranted capability")
+assert(drivers["load_policy"](bad_driver, 1, ["pci", "usb"], grants) == "reject", "driver policy rejects unsafe descriptor")
+
+make device_a := ["nvme0", "pci", 4096, 256, 11, true]
+make device_b := ["gpu0", "pci", 4200, 128, 11, false]
+make device_c := ["audio0", "usb", 8192, 256, 5, false]
+assert(orchestrator["device_valid"](device_a), "device descriptor shape")
+assert(orchestrator["resources_conflict"](device_a, device_b), "overlapping device resources are reported")
+assert(not orchestrator["resources_conflict"](device_a, device_c), "independent device resources do not conflict")
+make signed_package := ["nvme.safe", 1, "pci", "x86_64", ["read.device"], true]
+make unsigned_package := ["nvme.unsigned", 1, "pci", "x86_64", ["read.device"], false]
+make wrong_arch_package := ["nvme.arm", 1, "pci", "aarch64", ["read.device"], true]
+assert(orchestrator["package_policy"](signed_package, device_a, "x86_64", 1, ["pci", "usb"], grants) == "approved", "signed package descriptor passes policy")
+assert(orchestrator["package_policy"](unsigned_package, device_a, "x86_64", 1, ["pci", "usb"], grants) == "reject", "unsigned package is rejected")
+assert(orchestrator["package_policy"](wrong_arch_package, device_a, "x86_64", 1, ["pci", "usb"], grants) == "reject", "package for a different architecture is rejected")
+
+assert(supervisor["decide"](0, 0, 3) == ["stopped", 0], "clean stop is not restarted")
+assert(supervisor["decide"](1, 1, 3) == ["restart", 2], "crashed service receives bounded retry")
+assert(supervisor["decide"](1, 3, 3) == ["failed", 3], "restart budget is finite")
+
+make known := ["blake3:aaa", "blake3:bbb"]
+assert(storage["node_valid"](["blake3:ccc", "record", ["blake3:aaa"]], known), "graph node may reference known content")
+make no_dependencies := []
+assert(not storage["node_valid"](["blake3:aaa", "record", no_dependencies], known), "known hash cannot be reused as a new node")
+assert(not storage["node_valid"](["blake3:ddd", "record", ["blake3:missing"]], known), "unknown dependency is rejected")
+make journal := storage["journal_append"]([], "boot.started", "firmware")
+make journal2 := storage["journal_append"](journal, "memory.ready", "arena0")
+assert(storage["journal_valid"](journal2), "event journal sequence")
+assert(not storage["journal_valid"]([[2, "bad.sequence", "x"]]), "event journal rejects gaps")
+make register_left := ["old", 4, "actor-a"]
+make register_right := ["new", 5, "actor-b"]
+assert(crdt["merge_register"](register_left, register_right) == register_right, "CRDT merge chooses the newer Lamport value")
+assert(crdt["merge_register"](register_right, register_left) == register_right, "CRDT merge is independent of arrival order")
+assert(crdt["merge_register"](["alpha", 7, "actor-a"], ["zeta", 7, "actor-b"]) == ["alpha", 7, "actor-a"], "actor id breaks equal-clock ties")
+assert(crdt["merge_register"](["alpha", 7, "actor-a"], ["zeta", 7, "actor-a"]) == ["zeta", 7, "actor-a"], "canonical value text breaks duplicate actor ties")
+
+assert(media["choose_medium"](512, 2, true, true) == "land", "small scalar work stays on CPU")
+assert(media["choose_medium"](4096, 16, true, false) == "water", "dense batch may select accelerator")
+assert(media["choose_medium"](9000, 4, false, true) == "sky", "large batch may select node mesh")
+assert(media["backpressure"](10, 10, 5, 2) == "pause", "full pipeline pauses producer")
+assert(media["backpressure"](9, 12, 8, 2) == "slow-producer", "near-full pipeline applies pressure")
+assert(media["thermal_profile"](91, 80) == "conserve", "thermal safety takes priority")
+
+make sample_a := [1, "cpu.load", 24, "percent", 100]
+make sample_b := [2, "cpu.load", 84, "percent", 200]
+make sample_c := [3, "cpu.load", 96, "percent", 300]
+
+make empty_gpu_rows := []
+make valid_gpu := ["NVIDIA GeForce RTX", "driver-1", 65, 75, 4096, 12288, 180, 2400, 9000]
+make gpu_snapshot := ["oplage.gpu-telemetry.v1", "snapshot-1", "2026-11-25T12:00:00Z", "nvidia-smi", "read_only", true, "", false, true, [valid_gpu]]
+make unavailable_gpu_snapshot := ["oplage.gpu-telemetry.v1", "snapshot-2", "2026-11-25T12:00:00Z", "nvidia-smi", "read_only", false, "nvidia-smi unavailable", false, true, empty_gpu_rows]
+assert(oplage_gpu["gpu_descriptor_valid"](valid_gpu), "OPlague GPU descriptor is bounded")
+assert(oplage_gpu["gpu_snapshot_valid"](gpu_snapshot), "normalized OPlague v1 snapshot passes the policy adapter")
+assert(oplage_gpu["gpu_snapshot_valid"](unavailable_gpu_snapshot), "explicit unavailable snapshot remains valid")
+assert(not oplage_gpu["gpu_snapshot_valid"](["oplage.gpu-telemetry.v1", "snapshot-3", "2026-11-25T12:00:00Z", "nvidia-smi", "read_only", true, "", false, false, [valid_gpu]]), "unverified digest marker is rejected")
+assert(not oplage_gpu["gpu_snapshot_valid"](["oplage.gpu-telemetry.v1", "snapshot-4", "2026-11-25T12:00:00Z", "nvidia-smi", "read_only", true, "", true, true, [valid_gpu]]), "sensor export cannot claim device controls")
+make gpu_converted := oplage_gpu["gpu_snapshot_samples"](gpu_snapshot, 100, 5000000)
+assert(gpu_converted[0] == "ready" and size(gpu_converted[1]) == 7, "supported GPU readings become bounded samples")
+assert(gpu_converted[1][0] == [101, "NVIDIA GeForce RTX", "temperature_c", 65, "celsius", 5000000], "sample retains device identity and separate monotonic time")
+assert(telemetry["sequence_valid"](gpu_converted[1]), "GPU samples keep monotonic sequence")
+make gpu_unknown := ["NVIDIA GeForce RTX", "driver-1", "unknown", 75, 4096, 12288, 180, 2400, 9000]
+make gpu_unknown_snapshot := ["oplage.gpu-telemetry.v1", "snapshot-5", "2026-11-25T12:00:00Z", "nvidia-smi", "read_only", true, "", false, true, [gpu_unknown]]
+make gpu_unknown_result := oplage_gpu["gpu_snapshot_samples"](gpu_unknown_snapshot, 200, 6000000)
+assert(gpu_unknown_result[0] == "ready" and size(gpu_unknown_result[1]) == 6, "unknown sensor values are omitted, not replaced by zero")
+assert(oplage_gpu["gpu_snapshot_samples"](unavailable_gpu_snapshot, 0, 7000000)[0] == "unavailable", "unavailable provider emits no readings")
+assert(telemetry["sample_valid"](sample_a), "telemetry sample contract")
+assert(telemetry["alert_level"](24, 70, 90) == "normal", "telemetry normal band")
+assert(telemetry["alert_level"](84, 70, 90) == "warning", "telemetry warning band")
+assert(telemetry["alert_level"](96, 70, 90) == "critical", "telemetry critical band")
+make window_a := telemetry["append_window"]([], sample_a, 2)
+make window_b := telemetry["append_window"](window_a[1], sample_b, 2)
+make window_c := telemetry["append_window"](window_b[1], sample_c, 2)
+assert(window_c[1] == [sample_b, sample_c], "telemetry history remains bounded")
+assert(telemetry["sequence_valid"](window_c[1]), "telemetry sequence is monotonic")
+
+assert(theme["palette_valid"](theme["palette_ratios"]()), "DAK palette proportions")
+assert(theme["palette_color"]("navigation") == "#FFD400", "navigation uses Duck yellow")
+assert(theme["palette_color"]("alert") == "#FFD400", "alerts use Duck yellow")
+assert(theme["motion_profile"](true) == "static", "reduced-motion preference is respected")
+assert(motion["frame_state"](15900, 16000, false) == "within-budget", "frame stays within 16 ms budget")
+assert(motion["frame_state"](17000, 16000, false) == "late", "late frame is observable")
+assert(motion["frame_state"](17000, 16000, true) == "static", "reduced motion takes precedence")
+
+assert(desktop["item_limit"]() == 10, "desktop clutter limit")
+assert(desktop["clutter_state"](10) == "clear", "desktop stays clear at the limit")
+assert(desktop["clutter_state"](11) == "review", "desktop clutter is surfaced")
+assert(desktop["clutter_state"](-1) == "invalid", "negative desktop count is invalid")
+assert(desktop["startup_action_valid"]("disable", "current_user"), "user startup can be disabled reversibly")
+assert(not desktop["startup_action_valid"]("disable", "machine"), "machine-wide startup changes are denied")
+assert(not desktop["startup_action_valid"]("delete", "current_user"), "startup deletion is not an allowed action")
+assert(desktop["process_action_valid"]("inspect"), "process inspection is allowed")
+assert(not desktop["process_action_valid"]("terminate"), "process termination is outside desktop optimizer")
+assert(desktop["file_action_valid"]("move_to_inbox"), "safe file organization is allowed")
+assert(not desktop["file_action_valid"]("delete"), "file deletion is not an allowed action")
+assert(desktop["background_state"](19, 9) == "normal", "low background use")
+assert(desktop["background_state"](25, 4) == "review", "high CPU use is flagged")
+assert(desktop["background_state"](4, 11) == "review", "high memory use is flagged")
+assert(desktop["background_state"](101, 0) == "invalid", "out-of-range metrics are rejected")
+
+
+assert(shell_policy["workspace_id_valid"]("engineering"), "engineering workspace is supported")
+assert(not shell_policy["workspace_id_valid"]("root"), "unknown workspace is rejected")
+assert(shell_policy["density_profile_valid"]("compact"), "compact density is supported")
+assert(not shell_policy["density_profile_valid"]("tiny"), "unknown density is rejected")
+assert(shell_policy["window_mode_valid"]("floating"), "floating window mode is supported")
+assert(not shell_policy["window_mode_valid"]("detached"), "unknown window mode is rejected")
+assert(shell_policy["window_action_valid"]("focus", "user_session"), "focus stays inside the user session")
+assert(not shell_policy["window_action_valid"]("focus", "machine"), "machine scope is denied")
+assert(not shell_policy["window_action_valid"]("delete", "user_session"), "unknown window actions are denied")
+assert(shell_policy["window_placement_valid"](0, 0, 640, 480, 1920, 1080), "bounded window geometry is accepted")
+assert(not shell_policy["window_placement_valid"](-1, 0, 640, 480, 1920, 1080), "negative window coordinates are rejected")
+assert(not shell_policy["window_placement_valid"](0, 0, 2000, 480, 1920, 1080), "oversized window geometry is rejected")
+assert(shell_policy["window_count_valid"](8, 16), "window count stays inside its cap")
+assert(not shell_policy["window_count_valid"](17, 16), "window count over the cap is rejected")
+assert(shell_policy["focus_target_valid"](true, true, true), "focus requires a visible enabled target")
+assert(not shell_policy["focus_target_valid"](true, false, true), "hidden windows cannot receive focus")
+make valid_desktop_session := ["dak.session.v1", "main", "standard", 3, "poi", false, false]
+make invalid_desktop_session := ["dak.session.v1", "main", "standard", 17, "poi", false, false]
+assert(shell_policy["session_snapshot_valid"](valid_desktop_session), "versioned desktop session is accepted")
+assert(not shell_policy["session_snapshot_valid"](invalid_desktop_session), "invalid session snapshot is rejected")
+assert(shell_policy["layout_for"]("engineering") == "editor-diagnostics-inspector", "engineering workspace selects its task layout")
+
+assert(intent_centers["center_valid"]("work"), "work is a semantic center")
+assert(not intent_centers["center_valid"]("unknown"), "unknown semantic centers are rejected")
+assert(intent_centers["center_for"]("resume-work") == "work", "resume intent routes to work")
+assert(intent_centers["center_for"]("find-application") == "applications", "app discovery routes to applications")
+assert(intent_centers["center_for"]("diagnose-system") == "system", "diagnostics route to system")
+assert(intent_centers["center_for"]("compare-evidence") == "evidence", "evidence comparison routes to evidence")
+assert(intent_centers["center_for"]("restore-session") == "recovery", "session restore routes to recovery")
+assert(intent_centers["center_for"]("invent-action") == "unresolved", "unknown intent stays unresolved")
+assert(intent_centers["route_valid"]("find-application", "applications", "search", "user_session", false), "valid local intent route is accepted")
+assert(not intent_centers["route_valid"]("find-application", "system", "search", "user_session", false), "intent cannot escape its semantic center")
+assert(not intent_centers["route_valid"]("find-application", "applications", "restore", "user_session", false), "center rejects an unrelated action")
+assert(not intent_centers["route_valid"]("find-application", "applications", "search", "machine", false), "intent route cannot request machine scope")
+assert(not intent_centers["route_valid"]("restore-session", "recovery", "restore", "user_session", false), "session restore requires confirmation")
+assert(intent_centers["route_valid"]("restore-session", "recovery", "restore", "user_session", true), "confirmed session restore is policy-valid")
+assert(not intent_centers["route_valid"]("reset-user-workspace", "recovery", "reset", "user_session", false), "workspace reset requires confirmation")
+assert(intent_centers["route_valid"]("reset-user-workspace", "recovery", "reset", "user_session", true), "confirmed workspace reset is policy-valid")
+assert(intent_centers["macro_step_count_valid"](8, 8), "macro plan accepts its declared upper bound")
+assert(not intent_centers["macro_step_count_valid"](9, 8), "macro plan rejects excess steps")
+assert(not intent_centers["macro_step_count_valid"](2, 9), "macro budget itself is capped")
+assert(intent_centers["macro_progress_valid"](3, 5, false), "in-progress macro state is valid")
+assert(intent_centers["macro_result_state"](3, 5, false) == "running", "incomplete macro reports running")
+assert(intent_centers["macro_result_state"](0, 4, true) == "failed", "zero-step failure is distinct")
+assert(intent_centers["macro_result_state"](2, 4, true) == "partial", "partial macro completion is preserved")
+assert(intent_centers["macro_result_state"](4, 4, false) == "succeeded", "complete macro reports success")
+assert(not intent_centers["macro_progress_valid"](5, 4, false), "macro cannot complete more steps than planned")
+assert(not intent_centers["macro_progress_valid"](4, 4, true), "failed macro cannot claim full success")
+
+make history_root := [1, 0, "main", "create", "initial"]
+make history_row_a := history["append_revision"]([history_root], 2, 1, "main", "edit", "first")
+make history_row_b := history["append_revision"](history_row_a[1], 3, 1, "experiment", "branch", "alternate")
+assert(history["history_valid"](history_row_b[1]), "branched state history keeps parent links valid")
+assert(history_row_b[0] == "appended", "history branch can be appended from an older revision")
+make checkout_result := history["checkout"](history_row_b[1], 3)
+make checkout_row := checkout_result[1]
+assert(checkout_row[2] == "experiment", "time travel checks out the selected branch")
+assert(history["append_revision"](history_row_b[1], 5, 4, "main", "edit", "bad")[0] == "missing-parent", "history refuses unknown parents")
+assert(history["branch_from"](history_row_b[1], 1, "sandbox") == "ready", "history can branch from a prior state")
+
+assert(workspace["layout_for"]("log.anomaly") == "timeline-diff", "anomaly analysis selects timeline and diff")
+assert(workspace["layout_for"]("schema.design") == "schema-canvas", "schema design gets a canvas-first layout")
+assert(workspace["focus_valid"]("schema.design", "node-17"), "spatial focus is bound to a real item")
+
+make navigation_history := ["schema.design", "log.anomaly", "schema.design"]
+assert(prefetch["prefetch_decision"](navigation_history, "schema.design", 100, 1000) == "warm-cache-only", "predictive prefetch warms cache after repeated intent")
+assert(prefetch["prefetch_decision"](navigation_history, "logs.export", 100, 1000) == "skip", "unproven speculation is skipped")
+assert(prefetch["prefetch_decision"](navigation_history, "schema.design", 1000, 1000) == "defer", "prefetch respects cache budget")
+assert(not prefetch["speculative_effect_allowed"]("write-file"), "speculative execution cannot mutate authoritative data")
+
+make bpm_schema := ["audio.bpm", "number", 40, 240]
+assert(config["numeric_schema_valid"](bpm_schema), "visual inspector accepts a valid numeric schema")
+assert(config["numeric_value_valid"](bpm_schema, 120), "visual inspector accepts an in-range value")
+assert(not config["numeric_value_valid"](bpm_schema, 999), "visual inspector rejects out-of-range values")
+assert(config["enum_value_valid"]("dark", ["dark", "light"]), "enum inspector accepts declared values")
+assert(not config["enum_value_valid"]("neon", ["dark", "light"]), "enum inspector rejects undeclared values")
+assert(config["inspector_feedback"](false) == ["invalid", "commit-denied"], "invalid configuration cannot be committed")
+
+assert(recovery["recovery_mode"](100, 1000, true, true) == "normal", "healthy system remains in normal mode")
+assert(recovery["recovery_mode"](950, 1000, true, true) == "reduce-quality-and-snapshot", "memory pressure requests a snapshot and degraded quality")
+assert(recovery["recovery_mode"](400, 1000, true, false) == "snapshot-cpu-renderer", "renderer failure falls back to a low-graphics path")
+assert(recovery["recovery_mode"](400, 1000, false, true) == "emergency-snapshot-lite", "device failure enters emergency mode")
+assert(recovery["restore_policy"](true, false, true) == "quarantine", "corrupt snapshots are quarantined")
+assert(recovery["restore_policy"](true, true, false) == "migration-required", "unknown snapshot schemas require migration")
+
+make spring_result := physics["spring_step"](0, 0, 1, 100, 20, 1, 0.01)
+assert(spring_result[0] == "stepped" and spring_result[1] > 0 and spring_result[2] > 0, "spring physics preserves motion velocity")
+assert(physics["spring_step"](0, 0, 1, 100, 20, 1, 0.5)[0] == "invalid", "spring physics clamps large frame deltas")
+assert(not physics["motion_allowed"](true, false), "reduced motion disables spring effects")
+assert(physics["spring_step_allowed"](0.016), "spring accepts a bounded display frame")
+assert(not physics["spring_step_allowed"](0.05), "spring rejects an unbounded frame delta")
+assert(motion["motion_duration_ms"]("micro", false, false) == 100, "micro motion token is stable")
+assert(motion["motion_duration_ms"]("emphasis", false, false) == 280, "decorative emphasis is capped at 280ms")
+assert(motion["motion_duration_ms"]("spatial", true, false) == 0, "reduced motion resolves to a stable pose")
+assert(motion["distance_duration_ms"](10, false) == 150, "short distance uses a bounded acknowledgement")
+assert(motion["distance_duration_ms"](500, false) == 280, "long distance respects the 280ms cap")
+assert(theme["glass_blur"]("content", false, false) == 18, "content glass has an 18px blur budget")
+assert(theme["glass_blur"]("modal", false, false) == 22, "modal glass has a 22px blur budget")
+assert(theme["glass_blur"]("modal", true, false) == 0, "reduced transparency disables blur")
+assert(theme["glass_opacity"]("content") == 0.78, "content glass has a dark opaque base")
+assert(theme["glass_surface_valid"]("modal", 0), "modal glass is an allowed material")
+assert(not theme["glass_surface_valid"]("modal", 2), "nested glass remains bounded")
+
+assert(palette["intent_provider"]() == "deterministic-fallback", "palette has a local fallback until SLM host is installed")
+assert(palette["model_transport_policy"]() == "local-only", "command intent never requires cloud transport")
+assert(palette["resolve_intent"]("optimize this node", "graph.node.17") == "graph.optimize-focused-node", "natural language fallback binds intent to the focused node")
+assert(palette["resolve_intent"]("optimize this node", "") == "unresolved", "spatial command requires a focused object")
+
+make plugin_grants := ["telemetry.read", "workspace.read"]
+make valid_wasm_plugin := ["metrics.panel", "wasm-component", 500, 64, "verified", ["telemetry.read"]]
+make unsafe_wasm_plugin := ["metrics.panel", "wasm-component", 500, 64, "verified", ["driver.write"]]
+assert(plugin_sandbox["plugin_admission"](valid_wasm_plugin, plugin_grants) == "sandbox-eligible", "bounded Wasm package passes admission policy")
+assert(plugin_sandbox["plugin_admission"](unsafe_wasm_plugin, plugin_grants) == "reject", "plugin cannot amplify host capabilities")
+assert(plugin_sandbox["host_required"]() == "wasmtime-or-equivalent-component-host", "plugin isolation requires a real component host")
+
+make canvas_caps := ["canvas.dx12", "canvas.metal"]
+assert(canvas["choose_canvas_backend"](canvas_caps) == "directx12", "canvas selects the first supported platform backend")
+assert(canvas["choose_canvas_backend"]([]) == "cpu-fallback", "canvas has a safe CPU fallback")
+assert(canvas["frame_budget_microseconds"](120) > 0, "canvas frame budget is derived from target rate")
+assert(canvas["frame_budget_microseconds"](500) == -1, "canvas rejects unsupported frame-rate targets")
+
+
+make keyboard_event := ["keyboard", "shortcut", "node-17", 40, 80, 0, 0.99, 1000, "local", true]
+make voice_event := ["voice", "utterance", "node-17", 40, 80, 0, 0.91, 1030, "local", true]
+make remote_voice_event := ["voice", "utterance", "node-17", 40, 80, 0, 0.91, 1030, "remote", true]
+make stylus_event := ["stylus", "tap", "node-17", 41, 82, 0.6, 0.96, 1040, "local", true]
+assert(spatial_input["input_event_valid"](keyboard_event), "keyboard event passes local spatial admission")
+assert(spatial_input["input_event_valid"](voice_event), "opted-in voice event passes local admission")
+assert(not spatial_input["input_event_valid"](remote_voice_event), "voice event cannot leave the local privacy boundary")
+assert(spatial_input["multimodal_pair_valid"](voice_event, stylus_event, 80), "voice and stylus events can be fused within a bounded time window")
+assert(not spatial_input["multimodal_pair_valid"](voice_event, stylus_event, 5), "distant modalities are not combined")
+make mismatched_stylus := ["stylus", "tap", "node-22", 41, 82, 0.6, 0.96, 1040, "local", true]
+assert(not spatial_input["multimodal_pair_valid"](voice_event, mismatched_stylus, 80), "fusion refuses conflicting spatial targets")
+assert(spatial_input["resolve_spatial_intent"](voice_event, "optimize this node", "") == ["dispatch", "graph.optimize-focused-node", "node-17"], "voice command resolves against its screen anchor")
+make unanchored_voice := ["voice", "utterance", "", 0, 0, 0, 0.91, 1030, "local", true]
+assert(spatial_input["resolve_spatial_intent"](unanchored_voice, "optimize this node", "node-9") == ["dispatch", "graph.optimize-focused-node", "node-9"], "voice command can bind to the focused node")
+make weak_voice := ["voice", "utterance", "node-17", 0, 0, 0, 0.2, 1030, "local", true]
+assert(spatial_input["resolve_spatial_intent"](weak_voice, "optimize this node", "") == ["reject", "low-intent-confidence"], "low-confidence spatial commands are rejected")
+make no_consent_voice := ["voice", "utterance", "node-17", 0, 0, 0, 0.9, 1030, "local", false]
+assert(not spatial_input["input_event_valid"](no_consent_voice), "microphone intents require explicit opt-in")
+# Contract success marker is emitted only after every suite section completes.
+
+
+# DAK native-system-service contracts. These prove policy decisions only.
+# They do not write disks, install packages, map drivers or activate boot slots.
+
+make install_target := ["disk0", "x86_64", 4000000, 512, "uefi", true]
+make install_target_no_consent := ["disk0", "x86_64", 4000000, 512, "uefi", false]
+make install_layout := [
+    ["efi", "efi", 1048576, 262144],
+    ["system_a", "system", 1310720, 524288],
+    ["system_b", "system", 1835008, 524288],
+    ["recovery", "recovery", 2359296, 262144]
+]
+assert(installer["target_valid"](install_target), "installer accepts a bounded x86_64 UEFI target")
+assert(not installer["target_valid"](["", "x86_64", 1000000, 512, "uefi", true]), "installer rejects an unnamed disk")
+assert(not installer["target_valid"]("malformed-target"), "installer rejects a non-list target record")
+make verified_source := ["DAK Release", "sha256:installer-image", "verified"]
+make unverified_source := ["DAK Release", "sha256:installer-image", "unverified"]
+assert(installer["admission"](install_target, verified_source, "ready", install_layout) == "admit-plan-only", "installer admits only a verified, recoverable plan")
+assert(installer["admission"](install_target_no_consent, verified_source, "ready", install_layout) == "reject-consent", "installer requires explicit destructive-operation consent")
+assert(installer["admission"](install_target, unverified_source, "ready", install_layout) == "reject-source-trust", "installer rejects an unverified source")
+assert(installer["admission"](install_target, verified_source, "missing", install_layout) == "reject-recovery", "installer requires a recovery path")
+
+make overlapping_layout := [
+    ["efi", "efi", 1048576, 262144],
+    ["system_a", "system", 1310720, 524288],
+    ["system_b", "system", 1703936, 524288],
+    ["recovery", "recovery", 2359296, 262144]
+]
+assert(installer["layout_valid"](install_layout, 4000000, "uefi"), "installer accepts ordered non-overlapping A/B and recovery partitions")
+assert(not installer["layout_valid"](overlapping_layout, 4000000, "uefi"), "installer rejects overlapping partitions")
+assert(installer["admission"](install_target, verified_source, "ready", overlapping_layout) == "reject-layout", "installer admission cannot bypass invalid disk layout")
+assert(installer["transition_valid"]("planned", "validated"), "installer advances a validated plan")
+assert(not installer["transition_valid"]("planned", "committed"), "installer cannot skip staging and boot verification")
+assert(installer["commit_policy"]("ready_to_commit", true, verified_source, "ready", "healthy") == "commit-plan-only", "installer requires all commit gates")
+assert(installer["commit_policy"]("ready_to_commit", true, verified_source, "ready", "pending") == "reject-boot-unverified", "installer refuses an unverified boot result")
+assert(not installer["partition_valid"](["too_early", "efi", 4096, 4096], 4000000), "installer reserves the leading disk metadata region")
+assert(not installer["partition_valid"](["fractional", "efi", 1048576.5, 262144], 4000000), "installer rejects fractional partition offsets")
+assert(not installer["partition_valid"](["unaligned_length", "efi", 1048576, 262145], 4000000), "installer rejects a partition length that is not 4 KiB aligned")
+make bios_layout := [
+    ["bios_boot", "bios_boot", 1048576, 1048576],
+    ["system_a", "system", 2097152, 524288],
+    ["system_b", "system", 2621440, 524288],
+    ["recovery", "recovery", 3145728, 262144]
+]
+assert(installer["layout_valid"](bios_layout, 4000000, "bios"), "installer accepts a BIOS boot layout without an EFI partition")
+make invalid_ab_layout := [
+    ["efi", "efi", 1048576, 262144],
+    ["system_left", "system", 1310720, 524288],
+    ["system_right", "system", 1835008, 524288],
+    ["recovery", "recovery", 2359296, 262144]
+]
+assert(not installer["layout_valid"](invalid_ab_layout, 4000000, "uefi"), "installer requires canonical A/B system slot identities")
+
+make driver_device := ["nvme0", "pci", 4096, 256, 11, true]
+make verified_driver := ["nvme.sample", 1, "pci", "x86_64", ["read.device"], "Ivan-VHS", "sha256:driver", "verified", 65536]
+make unverified_driver := ["nvme.sample", 1, "pci", "x86_64", ["read.device"], "Ivan-VHS", "sha256:driver", "unverified", 65536]
+make wrong_bus_driver := ["nvme.sample", 1, "usb", "x86_64", ["read.device"], "Ivan-VHS", "sha256:driver", "verified", 65536]
+make driver_grants := ["read.device"]
+assert(not driver_runtime["descriptor_valid"]("malformed-driver"), "driver runtime rejects a non-list descriptor")
+assert(driver_runtime["admission"](verified_driver, driver_device, [], "x86_64", 1, ["pci", "usb"], driver_grants) == "admit-isolated-plan-only", "driver admission requires verified provenance and least authority")
+assert(driver_runtime["admission"](unverified_driver, driver_device, [], "x86_64", 1, ["pci", "usb"], driver_grants) == "reject-signature", "driver runtime rejects unverified signatures")
+assert(driver_runtime["admission"](wrong_bus_driver, driver_device, [], "x86_64", 1, ["pci", "usb"], driver_grants) == "reject-device-match", "driver runtime rejects a bus mismatch")
+make conflicting_devices := [["gpu0", "pci", 4200, 128, 11, false]]
+assert(driver_runtime["resource_admission"](driver_device, conflicting_devices) == "reject-resource-conflict", "driver runtime rejects overlapping MMIO or exclusive IRQ ownership")
+assert(driver_runtime["admission"](verified_driver, driver_device, conflicting_devices, "x86_64", 1, ["pci", "usb"], driver_grants) == "reject-resource-conflict", "driver admission cannot bypass resource conflict checks")
+assert(driver_runtime["resource_admission"](driver_device, [device_c]) == "resource-plan-only", "driver runtime admits non-conflicting resource plans")
+make duplicate_device_id := ["nvme0", "pci", 8192, 256, 12, false]
+assert(driver_runtime["resource_admission"](driver_device, [duplicate_device_id]) == "reject-resource-conflict", "driver runtime rejects duplicate device identities")
+assert(not driver_runtime["descriptor_valid"](["nvme.sample", 1.5, "pci", "x86_64", ["read.device"], "Ivan-VHS", "sha256:driver", "verified", 65536]), "driver runtime rejects fractional ABI versions")
+assert(not driver_runtime["descriptor_valid"](["nvme.sample", 1, "pci", "x86_64", [7], "Ivan-VHS", "sha256:driver", "verified", 65536]), "driver runtime rejects non-text requested capabilities")
+assert(driver_runtime["admission"](verified_driver, driver_device, [], "x86_64", 1, ["pci", "usb"], [7]) == "reject-descriptor", "driver runtime rejects non-text capability grants")
+assert(driver_runtime["descriptor_valid"](["nvme.sample", 1, "pci", "x86_64", ["read.device"], "Ivan-VHS", "", "verified", 65536]) == false, "driver runtime requires a payload digest")
+assert(driver_runtime["admission"](["nvme.sample", 1, "pci", "x86_64", ["read.device"], "Ivan-VHS", "sha256:driver", "revoked", 65536], driver_device, [], "x86_64", 1, ["pci", "usb"], driver_grants) == "reject-revoked", "driver runtime rejects revoked publisher evidence")
+assert(driver_runtime["transition_valid"]("verified", "admitted"), "driver runtime advances verified metadata")
+assert(not driver_runtime["transition_valid"]("candidate", "running"), "driver runtime cannot jump directly to execution")
+assert(driver_runtime["unload_policy"]("running", true, true, true) == "unload-plan-only", "driver unload requires quiesced IRQ and DMA")
+assert(driver_runtime["unload_policy"]("running", true, false, true) == "reject-dma-active", "driver unload refuses active DMA")
+
+make installed_ids := ["lib.core", "shell.base"]
+make app_package := ["example.app", 1, 0, 0, "x86_64", 1, "application", ["lib.core"], ["fs.read"], "sha256:app", "Ivan-VHS", "verified", 1048576]
+make unsigned_service_package := ["example.app", 1, 0, 0, "x86_64", 1, "application", ["lib.core"], ["fs.read"], "sha256:app", "Ivan-VHS", "unverified", 1048576]
+assert(packages["package_valid"](app_package), "package manager accepts a bounded package manifest")
+assert(not packages["package_valid"]("malformed-package"), "package manager rejects a non-list manifest")
+assert(not packages["package_valid"](["", 1, 0, 0, "x86_64", 1, "application", [], [], "sha256:app", "Ivan-VHS", "verified", 1048576]), "package manager rejects an empty package identity")
+assert(not packages["package_valid"](["bad.digest", 1, 0, 0, "x86_64", 1, "application", [], [], "", "Ivan-VHS", "verified", 1048576]), "package manager requires a payload digest")
+assert(packages["dependencies_satisfied"](["lib.core"], installed_ids), "package manager resolves installed dependencies")
+assert(not packages["dependencies_satisfied"](["missing.lib"], installed_ids), "package manager rejects missing dependencies")
+assert(packages["paths_valid"]([["usr", "bin", "example"], ["usr", "share", "example"]]), "package manager accepts safe relative payload paths")
+assert(not packages["paths_valid"]([["usr", "..", "system"]]), "package manager rejects parent traversal in payload paths")
+assert(not packages["paths_valid"]([["usr", "bin/tool"]]), "package manager rejects slash inside a path component")
+assert(not packages["paths_valid"]([["usr", "bin\\\\tool"]]), "package manager rejects backslash inside a path component")
+assert(not packages["paths_valid"]([["usr", 7]]), "package manager rejects non-text path components")
+make app_paths := [["usr", "bin", "example"], ["usr", "share", "example"]]
+assert(packages["admission"](app_package, app_paths, "x86_64", 1, installed_ids, ["fs.read"]) == "admit-transaction-plan-only", "package manager admits only a verified package with safe paths")
+assert(packages["admission"](unsigned_service_package, app_paths, "x86_64", 1, installed_ids, ["fs.read"]) == "reject-signature", "package manager rejects unverified package provenance")
+assert(packages["admission"](app_package, app_paths, "x86_64", 1, installed_ids, ["fs.write"]) == "reject-capability", "package manager rejects capabilities outside its grants")
+assert(packages["admission"](app_package, [["usr", "..", "etc"]], "x86_64", 1, installed_ids, ["fs.read"]) == "reject-paths", "package manager admission cannot bypass payload path validation")
+assert(packages["transition_valid"]("resolved", "staged"), "package transaction may stage after dependency resolution")
+assert(not packages["transition_valid"]("planned", "committed"), "package transaction cannot skip verification and staging")
+assert(packages["remove_policy"]("installed", 0, false) == "remove-plan-only", "package removal is allowed only as a plan")
+assert(packages["remove_policy"]("installed", 1, false) == "reject-dependents", "package manager protects active dependents")
+assert(packages["remove_policy"]("installed", 0, true) == "reject-protected", "package manager protects system packages")
+
+make update_manifest := ["stable", 1, 1, 0, "x86_64", 2, 10485760, "sha256:payload", "DAK Release", "verified"]
+make downgrade_manifest := ["stable", 0, 9, 0, "x86_64", 3, 10485760, "sha256:payload", "DAK Release", "verified"]
+make unsigned_update := ["stable", 1, 1, 0, "x86_64", 2, 10485760, "sha256:payload", "DAK Release", "unverified"]
+assert(updates["manifest_valid"](update_manifest), "update manager accepts a bounded signed manifest")
+assert(not updates["manifest_valid"]("malformed-update"), "update manager rejects a non-list manifest")
+make fractional_update := ["stable", 1.5, 1, 0, "x86_64", 2, 10485760, "sha256:payload", "DAK Release", "verified"]
+assert(not updates["manifest_valid"](fractional_update), "update manager rejects fractional semantic versions")
+assert(updates["admission"](update_manifest, "x86_64", [1, 0, 0], 1) == "stage-inactive-slot-plan-only", "update manager stages a newer verified image")
+assert(updates["admission"](downgrade_manifest, "x86_64", [1, 0, 0], 1) == "reject-downgrade", "update manager rejects version rollback")
+assert(updates["admission"](unsigned_update, "x86_64", [1, 0, 0], 1) == "reject-signature", "update manager rejects unverified update signatures")
+make stale_sequence_update := ["stable", 1, 2, 0, "x86_64", 1, 10485760, "sha256:payload", "DAK Release", "verified"]
+make wrong_arch_update := ["stable", 1, 2, 0, "elbrus", 2, 10485760, "sha256:payload", "DAK Release", "verified"]
+assert(updates["admission"](stale_sequence_update, "x86_64", [1, 0, 0], 1) == "reject-sequence-rollback", "update manager rejects a stale sequence even with a newer version")
+assert(updates["admission"](wrong_arch_update, "x86_64", [1, 0, 0], 1) == "reject-architecture", "update manager rejects a different architecture")
+assert(updates["inactive_slot"]("A") == "B", "A/B update targets the inactive B slot")
+assert(updates["inactive_slot"]("B") == "A", "A/B update targets the inactive A slot")
+assert(updates["inactive_slot"]("unknown") == "", "A/B update rejects an unknown active slot")
+assert(updates["activation_policy"]("A", "B", "staged", "verified") == "arm-plan-only", "A/B update arms the verified inactive slot")
+assert(updates["activation_policy"]("A", "A", "staged", "verified") == "reject-slot-target", "A/B update cannot overwrite the active slot")
+assert(updates["activation_policy"]("A", "B", "staged", "unverified") == "reject-boot-entry", "A/B update rejects an unverified boot entry")
+assert(updates["activation_policy"]("unknown", "B", "staged", "verified") == "reject-active-slot", "A/B update requires a known active slot")
+assert(updates["transition_valid"]("staged", "armed"), "update manager arms only a staged payload")
+assert(not updates["transition_valid"]("staged", "confirmed"), "update manager requires a successful boot before confirmation")
+assert(updates["boot_result_policy"]("healthy", 1, 3) == "confirm-plan-only", "update manager confirms only a healthy boot")
+assert(updates["boot_result_policy"]("failed", 3, 3) == "rollback-plan-only", "update manager rolls back after the bounded retry limit")
+assert(updates["boot_result_policy"]("pending", 1, 3) == "await-confirmation", "update manager waits for explicit boot confirmation")
+
+
+# Append-only audit event policy; persistence and digest authentication belong to storage.
+make audit_one := [1, "req-1", "installer", "install.plan", "disk0", "accepted", "consent-and-trust-checked", "genesis", "sha256:audit-1"]
+make audit_two := [2, "req-2", "updates", "update.stage", "slot-b", "accepted", "signature-and-rollback-checked", "sha256:audit-1", "sha256:audit-2"]
+assert(audit["record_valid"](audit_one), "audit accepts a complete bounded event")
+assert(not audit["record_valid"]("malformed-audit"), "audit rejects a non-list event record")
+assert(not audit["record_valid"]([1.5, "req-1", "installer", "install.plan", "disk0", "accepted", "reason", "genesis", "sha256:audit"]), "audit rejects fractional sequence numbers")
+assert(not audit["record_valid"]([1, "", "installer", "install.plan", "disk0", "accepted", "reason", "genesis", "sha256:audit"]), "audit requires a request identity")
+assert(not audit["record_valid"]([1, "req-1", "installer", "install.plan", "disk0", "accepted", "reason", "genesis", ""]), "audit requires a record digest")
+assert(audit["append_policy"]([], audit_one, 1024) == "append-plan-only", "audit plans the first journal record")
+assert(audit["append_policy"]([], [2, "req-2", "updates", "update.stage", "slot-b", "accepted", "reason", "genesis", "sha256:audit-2"], 1024) == "reject-sequence", "audit rejects a non-genesis sequence")
+assert(audit["chain_valid"]([audit_one, audit_two]), "audit accepts strictly consecutive journal records")
+assert(not audit["chain_valid"]([audit_one, [3, "req-3", "updates", "update.stage", "slot-b", "accepted", "reason", "sha256:audit-1", "sha256:audit-3"]]), "audit rejects journal sequence gaps")
+assert(audit["append_policy"]([audit_one], audit_two, 1024) == "append-plan-only", "audit appends only the next sequence")
+make broken_audit_link := [2, "req-2", "updates", "update.stage", "slot-b", "accepted", "reason", "sha256:other", "sha256:audit-2"]
+assert(not audit["chain_valid"]([audit_one, broken_audit_link]), "audit rejects a broken digest link")
+assert(audit["append_policy"]([audit_one], broken_audit_link, 1024) == "reject-chain-link", "audit append rejects a broken digest link")
+assert(audit["append_policy"]([audit_one], [3, "req-3", "updates", "update.stage", "slot-b", "accepted", "reason", "sha256:audit-1", "sha256:audit-3"], 1024) == "reject-sequence", "audit rejects a skipped sequence")
+assert(audit["append_policy"]([audit_one], [2, "req-2", "updates", "update.stage", "slot-b", "accepted", "reason", "sha256:audit-1", "sha256:audit-2"], 1) == "reject-capacity", "audit journal is bounded")
+
+make bridge_theme_event := [1, 1, 9012, 77, 0, "theme.resolve", 64, 1700000006]
+assert(native_bridge["route_decision"](bridge_theme_event, false, ["ui.theme.read"]) == "route-theme-policy", "theme lookups route through semantic token policy")
+
+make bridge_settings_event := [1, 1, 9013, 77, 0, "settings.validate", 128, 1700000007]
+assert(native_bridge["route_decision"](bridge_settings_event, false, ["ui.settings.validate"]) == "route-config-policy", "settings validation routes through Reaper config policy")
+
+assert(not native_bridge["next_sequence"](8, 10), "native bridge rejects sequence gaps")
+assert(native_bridge["next_sequence"](8, 9), "native bridge accepts the next event sequence")
+
+make bridge_system_notice := [1, 2, 9002, 1, 0, "system.notification.post", 128, 1700000001]
+assert(native_bridge["route_decision"](bridge_system_notice, false, ["ui.notification.system"]) == "deny-system-origin", "apps cannot forge system notifications")
+assert(native_bridge["route_decision"](bridge_system_notice, true, ["ui.notification.system"]) == "route-notification-policy", "authenticated system notifications reach notification policy")
+
+make bridge_oversized := [1, 3, 9003, 77, 0, "launcher.resolve", 65537, 1700000002]
+assert(not native_bridge["event_valid"](bridge_oversized), "native bridge rejects oversized payloads")
+
+make bridge_unknown := [1, 4, 9004, 77, 0, "shell.execute", 8, 1700000003]
+assert(not native_bridge["event_valid"](bridge_unknown), "native bridge rejects unknown operations")
+
+emit "DAK_REAPER_CONTRACTS_OK"

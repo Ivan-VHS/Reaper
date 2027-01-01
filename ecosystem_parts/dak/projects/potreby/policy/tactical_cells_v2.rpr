@@ -1,0 +1,227 @@
+# Potreby Tactical Cell Combat v2
+# Reaper owns deterministic action policy; DAK C17 owns simulation and all damage.
+# Action codes: 0 HAND, 1 LEG, 2 DEFEND. Input bits mirror combat.h.
+
+export make POTREBY_TACTICAL_SCHEMA := "potreby.tactical-cells.v2"
+export make POTREBY_TACTICAL_CELL_COUNT := 8
+export make POTREBY_TACTICAL_BEATS_PER_CELL := 15
+export make POTREBY_TACTICAL_RATE_HZ := 60
+export make POTREBY_TACTICAL_MIN_CELL_FRAMES := 300
+export make POTREBY_TACTICAL_MAX_CELL_FRAMES := 900
+export make POTREBY_TACTICAL_MIN_ROUND_FRAMES := 2400
+export make POTREBY_TACTICAL_HAND := 0
+export make POTREBY_TACTICAL_LEG := 1
+export make POTREBY_TACTICAL_DEFEND := 2
+export make POTREBY_TACTICAL_LEFT := 1
+export make POTREBY_TACTICAL_RIGHT := 2
+export make POTREBY_TACTICAL_LIGHT := 4
+export make POTREBY_TACTICAL_HEAVY := 8
+export make POTREBY_TACTICAL_SPECIAL := 16
+export make POTREBY_TACTICAL_GUARD := 32
+export make POTREBY_TACTICAL_JUMP := 64
+export make POTREBY_TACTICAL_IDLE_STATE := 0
+export make POTREBY_TACTICAL_INPUT_CAPACITY := 16
+
+export craft potreby_tactical_abs(value) {
+    when value < 0 { yield -value }
+    yield value
+}
+
+export craft potreby_tactical_integer_between(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft potreby_tactical_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != POTREBY_TACTICAL_CELL_COUNT { yield false }
+    each action in plan {
+        when not potreby_tactical_integer_between(action, 0, 2) { yield false }
+    }
+    yield true
+}
+
+# Seed/index-only timing: no host clock, random-device state or float math.
+export craft potreby_tactical_raw_cell_duration(seed, cell_index) {
+    when kind(seed) != "number" or seed < 0 or seed % 1 != 0 or
+        not potreby_tactical_integer_between(cell_index, 0, 7) {
+        yield 0
+    }
+    make mixed := ((seed % 2147483647) + (cell_index + 1) * 104729 + 1) % 2147483647
+    yield POTREBY_TACTICAL_MIN_CELL_FRAMES + (mixed * 48271 % 601)
+}
+
+# If raw durations exceed the round, compress only the time above each 5s floor.
+export craft potreby_tactical_schedule(seed, round_frames) {
+    when not potreby_tactical_integer_between(round_frames,
+        POTREBY_TACTICAL_MIN_ROUND_FRAMES, 59940) {
+        yield []
+    }
+    vary raw := []
+    vary raw_total := 0
+    vary index := 0
+    loop while index < POTREBY_TACTICAL_CELL_COUNT {
+        make duration := potreby_tactical_raw_cell_duration(seed, index)
+        change raw := push(raw, duration)
+        change raw_total := raw_total + duration
+        change index := index + 1
+    }
+    when raw_total <= round_frames { yield raw }
+
+    make extra_budget := round_frames -
+        POTREBY_TACTICAL_CELL_COUNT * POTREBY_TACTICAL_MIN_CELL_FRAMES
+    make raw_extra_total := raw_total -
+        POTREBY_TACTICAL_CELL_COUNT * POTREBY_TACTICAL_MIN_CELL_FRAMES
+    vary compressed := []
+    change index := 0
+    loop while index < POTREBY_TACTICAL_CELL_COUNT {
+        make raw_extra := raw[index] - POTREBY_TACTICAL_MIN_CELL_FRAMES
+        make scaled_extra := (raw_extra * extra_budget) // raw_extra_total
+        change compressed := push(compressed,
+            POTREBY_TACTICAL_MIN_CELL_FRAMES + scaled_extra)
+        change index := index + 1
+    }
+    yield compressed
+}
+
+export craft potreby_tactical_schedule_valid(durations, round_frames) {
+    when kind(durations) != "list" or size(durations) != POTREBY_TACTICAL_CELL_COUNT {
+        yield false
+    }
+    vary total := 0
+    each duration in durations {
+        when not potreby_tactical_integer_between(duration,
+            POTREBY_TACTICAL_MIN_CELL_FRAMES, POTREBY_TACTICAL_MAX_CELL_FRAMES) {
+            yield false
+        }
+        change total := total + duration
+    }
+    yield total <= round_frames
+}
+
+# Returns [slot_index, beat_index, beat_frame, cell_elapsed, cell_remaining].
+export craft potreby_tactical_locate(tick, durations) {
+    when kind(durations) != "list" or size(durations) != POTREBY_TACTICAL_CELL_COUNT or tick < 0 {
+        yield [-1, 0, 0, 0, 0]
+    }
+    vary cell_start := 0
+    vary cell_index := 0
+    loop while cell_index < POTREBY_TACTICAL_CELL_COUNT {
+        make duration := durations[cell_index]
+        when tick < cell_start + duration {
+            make elapsed := tick - cell_start
+            make beat := (elapsed * POTREBY_TACTICAL_BEATS_PER_CELL) // duration
+            make beat_start := (beat * duration) // POTREBY_TACTICAL_BEATS_PER_CELL
+            yield [cell_index, beat, elapsed - beat_start, elapsed, duration - elapsed]
+        }
+        change cell_start := cell_start + duration
+        change cell_index := cell_index + 1
+    }
+    yield [-1, 0, 0, 0, 0]
+}
+
+# Circular left/current/right patterns. Combos require a clean confirmed hit
+# and an unexpired native combo timer; a pattern alone never creates a hit.
+# 1 HAND-LEG-HAND; 2 LEG-HAND-LEG; 3 DEFEND-HAND-LEG; 4 HAND-HAND-HAND.
+export craft potreby_tactical_combo_id(plan, cell_index, confirmed_hits, combo_timer_frames) {
+    when not potreby_tactical_plan_valid(plan) or
+        not potreby_tactical_integer_between(cell_index, 0, 7) or
+        confirmed_hits <= 0 or combo_timer_frames <= 0 {
+        yield 0
+    }
+    make left_action := plan[(cell_index + 7) % POTREBY_TACTICAL_CELL_COUNT]
+    make center_action := plan[cell_index]
+    make right_action := plan[(cell_index + 1) % POTREBY_TACTICAL_CELL_COUNT]
+
+    when left_action == POTREBY_TACTICAL_HAND and
+        center_action == POTREBY_TACTICAL_LEG and
+        right_action == POTREBY_TACTICAL_HAND { yield 1 }
+    when left_action == POTREBY_TACTICAL_LEG and
+        center_action == POTREBY_TACTICAL_HAND and
+        right_action == POTREBY_TACTICAL_LEG { yield 2 }
+    when left_action == POTREBY_TACTICAL_DEFEND and
+        center_action == POTREBY_TACTICAL_HAND and
+        right_action == POTREBY_TACTICAL_LEG { yield 3 }
+    when left_action == POTREBY_TACTICAL_HAND and
+        center_action == POTREBY_TACTICAL_HAND and
+        right_action == POTREBY_TACTICAL_HAND { yield 4 }
+    yield 0
+}
+
+# Build one player's input mask for one authoritative simulation tick.
+# The host submits it through potreby_match_submit_input with a fresh sequence.
+# opponent_state: 1 startup, 2 active. Distance only selects intent, never damage.
+export craft potreby_tactical_build_input(
+    plan, durations, tick, actor_x, opponent_x, opponent_state,
+    actor_state, actor_input_count, actor_grounded,
+    confirmed_hits, combo_timer_frames
+) {
+    when not potreby_tactical_plan_valid(plan) or
+        not potreby_tactical_schedule_valid(durations, 59940) {
+        yield 0
+    }
+    make location := potreby_tactical_locate(tick, durations)
+    make cell_index := location[0]
+    when cell_index < 0 { yield 0 }
+
+    make beat := location[1]
+    make beat_frame := location[2]
+    make action := plan[cell_index]
+    make distance := potreby_tactical_abs(opponent_x - actor_x)
+    vary approach := POTREBY_TACTICAL_RIGHT
+    vary retreat := POTREBY_TACTICAL_LEFT
+    when actor_x > opponent_x {
+        change approach := POTREBY_TACTICAL_LEFT
+        change retreat := POTREBY_TACTICAL_RIGHT
+    }
+
+    make can_attack := actor_state == POTREBY_TACTICAL_IDLE_STATE and
+        actor_input_count < POTREBY_TACTICAL_INPUT_CAPACITY
+    make can_jump := actor_state == POTREBY_TACTICAL_IDLE_STATE and actor_grounded == 1
+    make combo := potreby_tactical_combo_id(plan, cell_index,
+        confirmed_hits, combo_timer_frames)
+    when combo > 0 and can_attack and beat == POTREBY_TACTICAL_BEATS_PER_CELL - 1 and beat_frame == 0 {
+        yield POTREBY_TACTICAL_SPECIAL
+    }
+
+    vary buttons := 0
+    when action == POTREBY_TACTICAL_HAND {
+        when distance > 135 { change buttons := buttons + approach }
+        when distance < 72 and beat_frame == 0 and beat % 4 == 3 {
+            change buttons := buttons + retreat
+        }
+        when can_attack and beat_frame == 0 and beat % 2 == 0 {
+            change buttons := buttons + POTREBY_TACTICAL_LIGHT
+        }
+        when distance > 260 and can_jump and beat_frame == 0 and (beat + cell_index) % 5 == 0 {
+            change buttons := buttons + POTREBY_TACTICAL_JUMP
+        }
+    }
+    when action == POTREBY_TACTICAL_LEG {
+        when distance > 185 { change buttons := buttons + approach }
+        when can_attack and beat_frame == 0 and beat % 3 == 0 {
+            change buttons := buttons + POTREBY_TACTICAL_HEAVY
+        }
+        when distance > 230 and can_jump and beat_frame == 0 and (beat + cell_index) % 3 == 0 {
+            change buttons := buttons + POTREBY_TACTICAL_JUMP
+        }
+    }
+    when action == POTREBY_TACTICAL_DEFEND {
+        make evasive_beat := can_jump and beat_frame == 0 and (beat + cell_index) % 5 == 0 and distance < 240
+        when evasive_beat {
+            change buttons := buttons + retreat
+            change buttons := buttons + POTREBY_TACTICAL_JUMP
+        }
+        otherwise {
+            when opponent_state == 1 or opponent_state == 2 or distance < 240 {
+                change buttons := buttons + POTREBY_TACTICAL_GUARD
+            }
+            otherwise { change buttons := buttons + approach }
+        }
+    }
+    yield buttons
+}
+
+export craft potreby_tactical_status(tick, durations) {
+    make location := potreby_tactical_locate(tick, durations)
+    when location[0] < 0 { yield [POTREBY_TACTICAL_CELL_COUNT, 0, 0, 0] }
+    yield [location[0], location[1], durations[location[0]], location[4]]
+}

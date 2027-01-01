@@ -1,0 +1,26 @@
+import "../core/limits.rpr" as limits
+
+# DIND time is integer frames plus a rational frame rate; no floating time authority.
+export craft timebase_valid(fps_num, fps_den) {
+    when not limits.integer_in_range(fps_num, 1, 240000) { yield false }
+    when not limits.integer_in_range(fps_den, 1, 1000) { yield false }
+    when fps_num < fps_den { yield false }
+    yield true
+}
+
+export craft frame_to_milliseconds(frame, fps_num, fps_den) {
+    when not timebase_valid(fps_num, fps_den) or frame < 0 { yield -1 }
+    yield (frame * 1000 * fps_den) / fps_num
+}
+
+export craft milliseconds_to_frame(milliseconds, fps_num, fps_den) {
+    when not timebase_valid(fps_num, fps_den) or milliseconds < 0 { yield -1 }
+    yield ((milliseconds * fps_num) / (1000 * fps_den)) :: round()
+}
+
+export craft timecode_frames(hours, minutes, seconds, frames, fps_num, fps_den) {
+    when not timebase_valid(fps_num, fps_den) { yield -1 }
+    when hours < 0 or minutes < 0 or minutes > 59 or seconds < 0 or seconds > 59 { yield -1 }
+    when frames < 0 or frames >= (fps_num / fps_den) { yield -1 }
+    yield (((hours * 3600 + minutes * 60 + seconds) * fps_num) / fps_den) + frames
+}

@@ -1,0 +1,81 @@
+# Converted from Python: integrated/DAK/tests/test_mora_qt.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := os["environ"]["setdefault"]("QT_QPA_PLATFORM", "offscreen")
+# py-try
+# py-import: import PySide6
+# py-except ImportError
+make PySide6 := nothing
+if (PySide6 != nothing) {
+    # py-import: from PySide6.QtCore import QPoint, QPointF, Qt
+    # py-import: from PySide6.QtGui import QWheelEvent
+    # py-import: from PySide6.QtTest import QTest
+    # py-import: from PySide6.QtWidgets import QApplication, QDialog, QLineEdit, QMainWindow, QPlainTextEdit
+    # py-import: from duckos.mora.controls import MoraSlider
+    # py-import: from duckos.mora.qt_ui import MoraWindow
+} else {
+    make QPoint := nothing
+    make QPointF := nothing
+    make Qt := nothing
+    make QWheelEvent := nothing
+    make QTest := nothing
+    make QApplication := nothing
+    make QDialog := nothing
+    make QLineEdit := nothing
+    make QMainWindow := nothing
+    make QPlainTextEdit := nothing
+    make MoraSlider := nothing
+    make MoraWindow := nothing
+}
+# class MoraQtDesktopTests(unittest.TestCase)
+# @classmethod
+craft MoraQtDesktopTests__setUpClass(cls) {
+    # py-assign: cls.application = QApplication.instance() or QApplication(['mora-qt-tests'])
+    vary _tmp_assign := (QApplication["instance"]() or QApplication(["mora-qt-tests"]))
+}
+
+craft MoraQtDesktopTests__test_main_shell_is_a_native_qt_window(self) {
+    make window := MoraWindow()
+    make _ := self["assertIsInstance"](window, QMainWindow)
+    make _ := self["assertGreaterEqual"](len(window["apps"]), 29)
+    make _ := self["assertEqual"](window["apps_by_id"]["mora-commons"]["runtime"], "pyside6")
+    make _ := self["assertEqual"](window["windowTitle"](), "Mora — DuckOS")
+    make _ := window["close"]()
+}
+
+craft MoraQtDesktopTests__test_search_updates_the_native_launcher(self) {
+    make window := MoraWindow()
+    make total := len(window["apps"])
+    make _ := self["assertIn"](text(total) ++ " из " ++ text(total), window["count_label"]["text"]())
+    make _ := window["search_entry"]["setText"]("EXEdotEXE")
+    make _ := self["assertIn"]("1 из " ++ text(total), window["count_label"]["text"]())
+    make _ := window["close"]()
+}
+
+craft MoraQtDesktopTests__test_qt_quick_scene_compiles_to_a_native_qml_window(self) {
+    # py-import: from PySide6.QtCore import QUrl
+    # py-import: from PySide6.QtQml import QQmlApplicationEngine
+    # py-import: from duckos.mora.qml_scene import QML_SOURCE
+    make engine := QQmlApplicationEngine()
+    make _ := engine["loadData"](QML_SOURCE["encode"]("utf-8"), QUrl("mora-scene.qml"))
+    make _ := self["assertTrue"](engine["rootObjects"]())
+    make _ := self["assertIn"]("ApplicationWindow", QML_SOURCE)
+    make _ := self["assertNotIn"]("<html", QML_SOURCE["casefold"]())
+}
+
+craft MoraQtDesktopTests__test_main_source_has_no_browser_engine_or_tk_runtime(self) {
+    # py-import: import duckos.mora.qt_ui as module
+    make source := Path(module["__file__"])["read_text"]("utf-8")
+    make _ := self["assertNotIn"]("QWebEngine", source)
+    make _ := self["assertNotIn"]("QWebView", source)
+    make _ := self["assertNotIn"]("tkinter", source["casefold"]())
+    make _ := self["assertIn"]("QApplication", source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

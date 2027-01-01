@@ -1,0 +1,248 @@
+# Converted from TypeScript: source-portfolio/Pytyliki/adapters/typescript-evidence/src/verify.ts
+# Target language: Reaper (.rpr)
+
+# ts: import { createHash } from "node:crypto";
+# ts: import { readFile } from "node:fs/promises";
+# ts: import { resolve } from "node:path";
+# ts: import { fileURLToPath } from "node:url";
+
+# ts: export type EvidenceRecord = {
+  # ts: schema: string;
+  # ts: sequence: string;
+  # ts: timestamp_epoch_ns: string;
+  # ts: provider: "windows-whea" | "linux-edac";
+  # ts: event_code: number;
+  # ts: event_kind: "unknown" | "corrected" | "uncorrected" | "fatal" | "counter_snapshot";
+  # ts: severity: "unknown" | "info" | "warning" | "error" | "critical";
+  # ts: cpu_id: number | null;
+  # ts: source_record_id: string;
+  # ts: counter_total: string;
+  # ts: source_identity: string;
+  # ts: payload_sha256: string;
+  # ts: event_sha256: string;
+  # ts: chain_sha256: string;
+# ts: };
+
+make SHA256 := /^[0-9a-f]{64}$/
+make DECIMAL := /^(0|[1-9][0-9]*)$/
+make SAFE_IDENTITY := /^[A-Za-z0-9._/-]+$/
+make ZERO_HASH := "0".repeat(64)
+
+craft sha256(value) {
+  yield createHash("sha256").update(value, "utf8").digest("hex")
+}
+
+craft validDecimal(value) {
+  # ts: if (typeof value !== "string" || !DECIMAL.test(value)) return false;
+  yield BigInt(value) <= 18446744073709551615n
+}
+
+craft validateShape(value, line) {
+  # ts: if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    # ts: throw new Error(\`line \${line}: record must be an object\`);
+  }
+  make record := value as Partial<EvidenceRecord>
+  make expected := [
+    # ts: "pytyliki.platform-evidence.v1",
+    # ts: "windows-whea",
+    # ts: "linux-edac",
+  # ts: ];
+  # ts: if (record.schema !== expected[0] || !expected.includes(record.provider ?? "")) {
+    # ts: throw new Error(\`line \${line}: unsupported schema or provider\`);
+  }
+  # ts: if (!validDecimal(record.sequence) || !validDecimal(record.timestamp_epoch_ns) ||
+      # ts: !validDecimal(record.source_record_id) || !validDecimal(record.counter_total)) {
+    # ts: throw new Error(\`line \${line}: u64 values must be decimal strings\`);
+  }
+  # ts: if (typeof record.event_code !== "number" || !Number.isInteger(record.event_code) ||
+      # ts: record.event_code < 0 || record.event_code > 0xffffffff) {
+    # ts: throw new Error(\`line \${line}: event_code is not a u32\`);
+  }
+  # ts: if (record.cpu_id !== null &&
+      # ts: (typeof record.cpu_id !== "number" || !Number.isInteger(record.cpu_id) ||
+       # ts: record.cpu_id < 0 || record.cpu_id > 0xfffffffe)) {
+    # ts: throw new Error(\`line \${line}: cpu_id must be a u32 or null\`);
+  }
+  # ts: if (!["unknown", "corrected", "uncorrected", "fatal", "counter_snapshot"].includes(record.event_kind ?? "") ||
+      # ts: !["unknown", "info", "warning", "error", "critical"].includes(record.severity ?? "")) {
+    # ts: throw new Error(\`line \${line}: invalid event kind or severity\`);
+  }
+  # ts: if (typeof record.source_identity !== "string" ||
+      # ts: !SAFE_IDENTITY.test(record.source_identity) ||
+      # ts: record.source_identity.includes("..")) {
+    # ts: throw new Error(\`line \${line}: source_identity is invalid\`);
+  }
+  # ts: for (const field of ["payload_sha256", "event_sha256", "chain_sha256"] as const) {
+    # ts: if (typeof record[field] !== "string" || !SHA256.test(record[field])) {
+      # ts: throw new Error(\`line \${line}: \${field} is not a SHA-256 digest\`);
+    }
+  }
+}
+
+craft canonicalEvent(record) {
+  make provider := record.provider === "windows-whea" ? "1" : "2"
+  make kind := {
+    # ts: unknown: "0", corrected: "1", uncorrected: "2",
+    # ts: fatal: "3", counter_snapshot: "4",
+  # ts: }[record.event_kind];
+  make severity := {
+    # ts: unknown: "0", info: "1", warning: "2", error: "3", critical: "4",
+  # ts: }[record.severity];
+  make cpu := record.cpu_id === nothing ? "4294967295" : String(record.cpu_id)
+  yield [
+    # ts: "pytyliki.platform-evidence.v1",
+    # ts: record.timestamp_epoch_ns,
+    # ts: record.source_record_id,
+    # ts: record.counter_total,
+    # ts: provider,
+    # ts: String(record.event_code),
+    # ts: cpu,
+    # ts: severity,
+    # ts: kind,
+    # ts: record.source_identity,
+    # ts: record.payload_sha256,
+  # ts: ].join("|");
+}
+
+craft verifyEvidenceText(text) {
+  make lines := text.split(/\r?\n/).filter((line) => line.trim().length > 0)
+  make records := []
+  vary previous := ZERO_HASH
+
+  # ts: for (let index = 0; index < lines.length; index += 1) {
+    # ts: let parsed: unknown;
+    # ts: try {
+      # ts: parsed = JSON.parse(lines[index]);
+    # ts: } catch {
+      # ts: throw new Error(\`line \${index + 1}: malformed JSON\`);
+    }
+    # ts: validateShape(parsed, index + 1);
+    make record := parsed as EvidenceRecord
+    make expectedSequence := String(index + 1)
+    # ts: if (record.sequence !== expectedSequence) {
+      # ts: throw new Error(\`line \${index + 1}: sequence discontinuity\`);
+    }
+    make calculatedEvent := sha256(canonicalEvent(record))
+    # ts: if (calculatedEvent !== record.event_sha256) {
+      # ts: throw new Error(\`line \${index + 1}: event digest mismatch\`);
+    }
+    make calculatedChain := sha256(
+      # ts: \`pytyliki.evidence-chain.v1|\${record.sequence}|\${previous}|\${calculatedEvent}\`,
+    # ts: );
+    # ts: if (calculatedChain !== record.chain_sha256) {
+      # ts: throw new Error(\`line \${index + 1}: chain digest mismatch\`);
+    }
+    # ts: previous = calculatedChain;
+    # ts: records.push(record);
+  }
+  yield records
+}
+
+craft verifyEvidenceFile(path) {
+  make text := await readFile(path, "utf8")
+  make records := verifyEvidenceText(text)
+  emit \`PTFR evidence verified: \${records.length} record(s)\`
+  yield records.length
+}
+
+make isMain := process.argv[1] !== undefined &&
+  # ts: resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+# ts: if (isMain) {
+  make path := process.argv[2]
+  # ts: if (!path) {
+    # ts: console.error("Usage: node --experimental-strip-types src/verify.ts evidence.jsonl");
+    # ts: process.exitCode = 2;
+  # ts: } else {
+    # ts: try {
+      # ts: await verifyEvidenceFile(path);
+    # ts: } catch (error) {
+      # ts: console.error(error instanceof Error ? error.message : String(error));
+      # ts: process.exitCode = 1;
+    }
+  }
+}
+
+
+# ts: export type PtfrEvidenceLink = {
+  # ts: schema: "pytyliki.ptfr-evidence-link.v1";
+  # ts: sequence: string;
+  # ts: evidence_sequence: string;
+  # ts: worker_id: string;
+  # ts: worker_fault_monotonic_ns: string;
+  # ts: mapped_evidence_monotonic_ns: string;
+  # ts: allowed_delta_ns: string;
+  # ts: cpu_id: number;
+  # ts: fault_code: number;
+  # ts: fault_kind: number;
+  # ts: evidence_sha256: string;
+  # ts: link_sha256: string;
+  # ts: chain_sha256: string;
+# ts: };
+
+craft verifyLinkText(text) {
+  make lines := text.split(/\r?\n/).filter((line) => line.trim().length > 0)
+  make links := []
+  vary previous := ZERO_HASH
+
+  # ts: for (let index = 0; index < lines.length; index += 1) {
+    # ts: let parsed: unknown;
+    # ts: try {
+      # ts: parsed = JSON.parse(lines[index]);
+    # ts: } catch {
+      # ts: throw new Error(\`link line \${index + 1}: malformed JSON\`);
+    }
+    # ts: if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      # ts: throw new Error(\`link line \${index + 1}: record must be an object\`);
+    }
+    make link := parsed as Partial<PtfrEvidenceLink>
+    make decimalFields := [
+      # ts: link.sequence, link.evidence_sequence, link.worker_id,
+      # ts: link.worker_fault_monotonic_ns, link.mapped_evidence_monotonic_ns,
+      # ts: link.allowed_delta_ns,
+    # ts: ];
+    # ts: if (link.schema !== "pytyliki.ptfr-evidence-link.v1" ||
+        # ts: !decimalFields.every(validDecimal)) {
+      # ts: throw new Error(\`link line \${index + 1}: invalid schema or u64 fields\`);
+    }
+    # ts: if (link.sequence !== String(index + 1) ||
+        # ts: BigInt(link.worker_id!) === 0n ||
+        # ts: BigInt(link.allowed_delta_ns!) === 0n ||
+        # ts: BigInt(link.worker_fault_monotonic_ns!) === 0n ||
+        # ts: BigInt(link.mapped_evidence_monotonic_ns!) === 0n) {
+      # ts: throw new Error(\`link line \${index + 1}: invalid sequence or zero identity/time\`);
+    }
+    # ts: if (typeof link.cpu_id !== "number" || !Number.isInteger(link.cpu_id) ||
+        # ts: link.cpu_id < 0 || link.cpu_id > 0xfffffffe ||
+        # ts: typeof link.fault_code !== "number" || !Number.isInteger(link.fault_code) ||
+        # ts: link.fault_code <= 0 || link.fault_code > 0xffffffff ||
+        # ts: typeof link.fault_kind !== "number" || ![2, 3, 5].includes(link.fault_kind)) {
+      # ts: throw new Error(\`link line \${index + 1}: invalid CPU/fault identity\`);
+    }
+    # ts: if (typeof link.evidence_sha256 !== "string" || !SHA256.test(link.evidence_sha256) ||
+        # ts: typeof link.link_sha256 !== "string" || !SHA256.test(link.link_sha256) ||
+        # ts: typeof link.chain_sha256 !== "string" || !SHA256.test(link.chain_sha256)) {
+      # ts: throw new Error(\`link line \${index + 1}: invalid digest\`);
+    }
+    make canonical := [
+      # ts: "pytyliki.ptfr-evidence-link.v1",
+      # ts: link.sequence, link.evidence_sequence, link.worker_id,
+      # ts: link.worker_fault_monotonic_ns, link.mapped_evidence_monotonic_ns,
+      # ts: link.allowed_delta_ns, String(link.cpu_id), String(link.fault_code),
+      # ts: String(link.fault_kind), link.evidence_sha256,
+    # ts: ].join("|");
+    make calculatedLink := sha256(canonical)
+    # ts: if (calculatedLink !== link.link_sha256) {
+      # ts: throw new Error(\`link line \${index + 1}: link digest mismatch\`);
+    }
+    make calculatedChain := sha256(
+      # ts: \`pytyliki.ptfr-link-chain.v1|\${link.sequence}|\${previous}|\${calculatedLink}\`,
+    # ts: );
+    # ts: if (calculatedChain !== link.chain_sha256) {
+      # ts: throw new Error(\`link line \${index + 1}: chain digest mismatch\`);
+    }
+    # ts: previous = calculatedChain;
+    # ts: links.push(link as PtfrEvidenceLink);
+  }
+  yield links
+}

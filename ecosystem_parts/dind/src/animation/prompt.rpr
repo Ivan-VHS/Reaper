@@ -1,0 +1,36 @@
+# Structured positive/negative prompt compiler for anime/video generation.
+import "../core/contracts.rpr" as core
+
+export make DIND_PROMPT_SCHEMA := "dind.prompt-blueprint.v1"
+
+export craft dind_prompt_blueprint_valid(blueprint) {
+    when kind(blueprint) != "map" or size(blueprint) != 8 { yield false }
+    when not ("schema" in blueprint) or blueprint.schema != DIND_PROMPT_SCHEMA { yield false }
+    when not ("version" in blueprint) or blueprint.version != 1 { yield false }
+    when not core["dind_text"](blueprint.subject_silhouette, 4096) { yield false }
+    when not core["dind_text"](blueprint.keyframe_phase, 4096) { yield false }
+    when not core["dind_text"](blueprint.camera_framing, 4096) { yield false }
+    when not core["dind_text"](blueprint.lighting_material, 4096) { yield false }
+    when not core["dind_text"](blueprint.medium_palette, 4096) { yield false }
+    when not core["dind_text"](blueprint.negative, 8192) { yield false }
+    yield true
+}
+
+export craft dind_prompt_compile(blueprint) {
+    when not dind_prompt_blueprint_valid(blueprint) {
+        yield ["ERR", "DIND-PROMPT-001", "prompt blueprint is malformed or incomplete"]
+    }
+    make positive := (
+        "[subject & silhouette]: " ++ blueprint.subject_silhouette ++ "\n" ++
+        "[keyframe & phase]: " ++ blueprint.keyframe_phase ++ "\n" ++
+        "[camera & framing]: " ++ blueprint.camera_framing ++ "\n" ++
+        "[lighting & material]: " ++ blueprint.lighting_material ++ "\n" ++
+        "[medium & palette]: " ++ blueprint.medium_palette
+    )
+    yield ["OK", {
+        "schema": "dind.prompt.v1",
+        "positive": positive,
+        "negative": blueprint.negative,
+        "sections": 5
+    }]
+}

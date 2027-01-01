@@ -1,0 +1,36 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_desktop_report_summary.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "desktop")))
+# py-import: from pytyliki_desktop import format_report_summary
+# class DesktopReportSummaryTests(unittest.TestCase)
+craft DesktopReportSummaryTests__test_profile_and_suite_facts_are_summarized_without_rewriting_input(self) {
+    make report := {"schema": "pytyliki.report.v1", "ok": true, "profile": {"architecture": "x86_64", "logical_cpus": 16}, "suite": {"measured_runs": 3, "integrity_ok": true}}
+    make summary := format_report_summary(report)
+    make _ := self["assertIn"]("pytyliki.report.v1", summary)
+    make _ := self["assertIn"]("Architecture: x86_64", summary)
+    make _ := self["assertIn"]("Measured runs: 3", summary)
+    make _ := self["assertIn"]("Integrity checks: yes", summary)
+    make _ := self["assertEqual"](report["suite"]["measured_runs"], 3)
+}
+
+craft DesktopReportSummaryTests__test_unknown_or_missing_sections_do_not_create_fake_metrics(self) {
+    make summary := format_report_summary({"schema": "pytyliki.report.v1"})
+    make _ := self["assertIn"]("No profile or suite section was present", summary)
+    make _ := self["assertNotIn"]("CPU score:", summary)
+}
+
+craft DesktopReportSummaryTests__test_non_json_report_is_explicitly_marked(self) {
+    make summary := format_report_summary("not json")
+    make _ := self["assertIn"]("not a structured", summary)
+    make _ := self["assertIn"]("Raw report tab", summary)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

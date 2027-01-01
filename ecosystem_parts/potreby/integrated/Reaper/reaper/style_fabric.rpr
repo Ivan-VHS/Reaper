@@ -1,0 +1,375 @@
+# Converted from Python: integrated/Reaper/reaper/style_fabric.py
+# Target language: Reaper (.rpr)
+
+# Reaper Style Fabric v1: bounded style selection and scope analysis.
+#
+# The registry is metadata. This module validates style declarations and nested
+# regions; it does not claim that pending styles have executable parsers or
+# FlowIR lowerers.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from types import MappingProxyType
+# py-import: from typing import Iterable, Mapping
+make _MANIFEST_PATH := Path(__file__)["with_name"]("style_fabric.v1.json")
+make _STYLE_ID := re["compile"]("^[A-Z][A-Z0-9_]{0,31}$")
+make _ENABLE := re["compile"]("^styles\\s+enable\\s+\\[(?P<items>.*)\\]$", re["I"])
+make _DEFAULT := re["compile"]("^style\\s+default\\s+(?P<style>[A-Za-z][A-Za-z0-9_-]*)$", re["I"])
+make _USING := re["compile"]("^using\\s+(?P<style>[A-Za-z][A-Za-z0-9_-]*)\\s*:\\s*(?:#.*)?$", re["I"])
+# class StyleFabricError(ValueError)
+# Stable, source-aware failure from Style Fabric validation.
+craft StyleFabricError____init__(self, code, message, line) {
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+    # py-assign: self.line = line
+    change _tmp_assign := line
+    make prefix := pick((line != nothing), "line " ++ text(line) ++ ": ", "")
+    make _ := super()["__init__"](text(prefix) ++ "[" ++ text(code) ++ "] " ++ text(message))
+}
+
+# class StyleDescriptor
+# py-ann: style_id: str
+# py-ann: label: str
+# py-ann: paradigm: str
+# py-ann: ir_target: str
+# py-ann: capabilities: tuple[str, ...]
+# py-ann: status: str
+# class StyleSelection
+# py-ann: enabled: tuple[str, ...]
+# py-ann: default_style: str
+craft StyleSelection__as_dict(self) {
+    yield {"enabled": list(self["enabled"]), "default": self["default_style"]}
+}
+
+# class StyleRegion
+# py-ann: style_id: str
+# py-ann: start_line: int
+# py-ann: end_line: int
+# py-ann: indent: int
+# py-ann: parent_style: str | None
+craft StyleRegion__as_dict(self) {
+    yield {"style": self["style_id"], "start_line": self["start_line"], "end_line": self["end_line"], "indent": self["indent"], "parent_style": self["parent_style"]}
+}
+
+# class StylePlan
+# py-ann: source_name: str
+# py-ann: selection: StyleSelection
+# py-ann: regions: tuple[StyleRegion, ...]
+craft StylePlan__as_dict(self) {
+    yield {"schema": "reaper.style-plan/v1", "source_name": self["source_name"], "selection": self["selection"]["as_dict"](), "regions": "[region.as_dict() for region in self.regions]", "lowering": "style-specific adapters are required before execution"}
+}
+
+craft _load_catalog() {
+    # py-try
+    if (_MANIFEST_PATH["stat"]()["st_size"] > 256000) {
+        # py-stmt: raise RuntimeError('style manifest exceeds the 256 KB limit')
+    }
+    make raw := json["loads"](_MANIFEST_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise RuntimeError(f'cannot load Reaper Style Fabric manifest: {error}') from error
+    if ((not isinstance(raw, dict)) or (raw["get"]("schema") != "reaper.style-fabric.v1")) {
+        # py-stmt: raise RuntimeError('unsupported Reaper Style Fabric manifest schema')
+    }
+    if (raw["get"]("version") != "1.0.0") {
+        # py-stmt: raise RuntimeError('unsupported Reaper Style Fabric manifest version')
+    }
+    make styles := raw["get"]("styles")
+    make limits := raw["get"]("limits")
+    if ((not isinstance(styles, list)) or (not isinstance(limits, dict))) {
+        # py-stmt: raise RuntimeError('style manifest requires styles and limits')
+    }
+    if (limits["get"]("max_enabled_styles") != len(styles)) {
+        # py-stmt: raise RuntimeError('max_enabled_styles must match the style catalogue')
+    }
+    make catalog := {}
+    each item in styles {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise RuntimeError('style manifest entries must be objects')
+        }
+        make style_id := item["get"]("id")
+        if ((not isinstance(style_id, str)) or (not _STYLE_ID["fullmatch"](style_id))) {
+            # py-stmt: raise RuntimeError('style manifest contains an invalid style ID')
+        }
+        if (style_id in catalog) {
+            # py-stmt: raise RuntimeError(f'duplicate style ID: {style_id}')
+        }
+        make fields := ["label", "paradigm", "ir_target", "status"]
+        if any("(not isinstance(item.get(field), str) or not item[field] for field in fields)") {
+            # py-stmt: raise RuntimeError(f'style {style_id} has incomplete metadata')
+        }
+        make capabilities := item["get"]("capabilities")
+        if ((not isinstance(capabilities, list)) or (not all("(isinstance(value, str) and value for value in capabilities)"))) {
+            # py-stmt: raise RuntimeError(f'style {style_id} has invalid capabilities')
+        }
+        # py-assign: catalog[style_id] = StyleDescriptor(style_id, item['label'], item['paradigm'], item['ir_target'], tuple(capabilities), item['status'])
+        vary _tmp_assign := StyleDescriptor(style_id, item["label"], item["paradigm"], item["ir_target"], tuple(capabilities), item["status"])
+    }
+    if ((not catalog) or (not (raw["get"]("default_style") in catalog))) {
+        # py-stmt: raise RuntimeError('default style must refer to a registered style')
+    }
+    yield [MappingProxyType(raw), MappingProxyType(catalog)]
+}
+
+# py-assign: _MANIFEST, _CATALOG = _load_catalog()
+vary _tmp_assign := _load_catalog()
+make _MANIFEST := _tmp_assign[0]
+make _CATALOG := _tmp_assign[1]
+make _DEFAULT_STYLE := str(_MANIFEST["default_style"])
+make _LIMITS := _MANIFEST["limits"]
+craft available_styles() {
+    yield tuple(_CATALOG["values"]())
+}
+
+craft get_style(style_id) {
+    if (not isinstance(style_id, str)) {
+        # py-stmt: raise TypeError('style ID must be a string')
+    }
+    make normalized := style_id["strip"]()["upper"]()
+    # py-try
+    yield _CATALOG[normalized]
+    # py-except KeyError
+    # py-stmt: raise StyleFabricError('RPR-E0301', f'unknown Reaper style: {style_id!r}') from error
+}
+
+craft validate_style_selection(enabled, default_style) {
+    make values := pick((enabled == nothing), [_DEFAULT_STYLE], enabled)
+    if isinstance(values, [str, bytes]) {
+        # py-stmt: raise TypeError('enabled styles must be an iterable of IDs, not a string')
+    }
+    # py-try
+    make raw_ids := tuple(values)
+    # py-except TypeError
+    # py-stmt: raise TypeError('enabled styles must be iterable') from error
+    if (not raw_ids) {
+        # py-stmt: raise StyleFabricError('RPR-E0303', 'at least one style must be enabled')
+    }
+    if (len(raw_ids) > int(_LIMITS["max_enabled_styles"])) {
+        # py-stmt: raise StyleFabricError('RPR-E0303', 'enabled style count exceeds the manifest limit')
+    }
+    make normalized := []
+    each raw_id in raw_ids {
+        if ((not isinstance(raw_id, str)) or (not _STYLE_ID["fullmatch"](raw_id["strip"]()["upper"]()))) {
+            # py-stmt: raise StyleFabricError('RPR-E0301', f'invalid style ID: {raw_id!r}')
+        }
+        make style_id := raw_id["strip"]()["upper"]()
+        make _ := get_style(style_id)
+        if (style_id in normalized) {
+            # py-stmt: raise StyleFabricError('RPR-E0302', f'style {style_id} is enabled more than once')
+        }
+        make _ := normalized["append"](style_id)
+    }
+    make selected_default := (default_style or pick((_DEFAULT_STYLE in normalized), _DEFAULT_STYLE, normalized[0]))["strip"]()["upper"]()
+    make _ := get_style(selected_default)
+    if (not (selected_default in normalized)) {
+        # py-stmt: raise StyleFabricError('RPR-E0304', f'default style {selected_default} must also be enabled')
+    }
+    yield StyleSelection(tuple(normalized), selected_default)
+}
+
+craft _indent_width(line) {
+    make expanded := line["expandtabs"](4)
+    yield (len(expanded) - len(expanded["lstrip"](" ")))
+}
+
+craft analyze_style_source(source, source_name) {
+    # Validate top-level selection and indented, possibly nested using-blocks.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    if (len(source) > int(_LIMITS["max_source_chars"])) {
+        # py-stmt: raise StyleFabricError('RPR-E0310', 'source exceeds the character limit')
+    }
+    make lines := source["splitlines"]()
+    if (len(lines) > 250000) {
+        # py-stmt: raise StyleFabricError('RPR-E0310', 'source contains too many lines')
+    }
+    vary enabled_declaration := nothing
+    vary default_declaration := nothing
+    each _item in enumerate(lines, 1) {
+        vary stripped := line["strip"]()
+        if ((not stripped) or stripped["startswith"]("#")) {
+            continue
+        }
+        if stripped["lower"]()["startswith"]("styles enable") {
+            if ((_indent_width(line) != 0) or (enabled_declaration != nothing)) {
+                # py-stmt: raise StyleFabricError('RPR-E0306', 'styles enable must be unique and top-level', line_number)
+            }
+            vary match_py := _ENABLE["fullmatch"](stripped)
+            if (match_py == nothing) {
+                # py-stmt: raise StyleFabricError('RPR-E0306', 'expected styles enable [MORPH, RAIL]', line_number)
+            }
+            make names := tuple("(item.strip().upper() for item in match.group('items').split(','))")
+            if ((not names) or any("(not item for item in names)")) {
+                # py-stmt: raise StyleFabricError('RPR-E0306', 'style list cannot contain empty entries', line_number)
+            }
+            change enabled_declaration := names
+        } else {
+            if stripped["lower"]()["startswith"]("style default") {
+                if ((_indent_width(line) != 0) or (default_declaration != nothing)) {
+                    # py-stmt: raise StyleFabricError('RPR-E0306', 'style default must be unique and top-level', line_number)
+                }
+                vary match_py := _DEFAULT["fullmatch"](stripped)
+                if (match_py == nothing) {
+                    # py-stmt: raise StyleFabricError('RPR-E0306', 'expected style default RAIL', line_number)
+                }
+                change default_declaration := match_py["group"]("style")["upper"]()
+            }
+        }
+    }
+    make selection := validate_style_selection((enabled_declaration or [(default_declaration or _DEFAULT_STYLE)]), default_declaration)
+    make regions := []
+    make stack := []
+    each _item in enumerate(lines, 1) {
+        vary stripped := line["strip"]()
+        if ((not stripped) or stripped["startswith"]("#")) {
+            continue
+        }
+        make indent := _indent_width(line)
+        while (stack and (indent <= int(regions[stack[(-1)]]["indent"]))) {
+            vary region := regions[stack["pop"]()]
+            if (region["body_end"] == nothing) {
+                # py-stmt: raise StyleFabricError('RPR-E0307', f"using {region['style_id']} has no indented body", int(region['start_line']))
+            }
+            # py-assign: region['end_line'] = region['body_end']
+            vary _tmp_assign := region["body_end"]
+        }
+        each index in stack {
+            if (indent > int(regions[index]["indent"])) {
+                # py-assign: regions[index]['body_end'] = line_number
+                vary _tmp_assign := line_number
+            }
+        }
+        vary match_py := _USING["fullmatch"](stripped)
+        if (match_py == nothing) {
+            continue
+        }
+        make style_id := match_py["group"]("style")["upper"]()
+        make _ := get_style(style_id)
+        if (not (style_id in selection["enabled"])) {
+            # py-stmt: raise StyleFabricError('RPR-E0305', f'style {style_id} is used but not enabled', line_number)
+        }
+        if (len(regions) >= int(_LIMITS["max_style_regions"])) {
+            # py-stmt: raise StyleFabricError('RPR-E0308', 'style region count exceeds its limit', line_number)
+        }
+        if (len(stack) >= int(_LIMITS["max_nesting_depth"])) {
+            # py-stmt: raise StyleFabricError('RPR-E0309', 'style nesting depth exceeds its limit', line_number)
+        }
+        make parent := pick(stack, str(regions[stack[(-1)]]["style_id"]), nothing)
+        make _ := regions["append"]({"style_id": style_id, "start_line": line_number, "end_line": nothing, "body_end": nothing, "indent": indent, "parent_style": parent})
+        make _ := stack["append"]((len(regions) - 1))
+    }
+    while stack {
+        vary region := regions[stack["pop"]()]
+        if (region["body_end"] == nothing) {
+            # py-stmt: raise StyleFabricError('RPR-E0307', f"using {region['style_id']} has no indented body", int(region['start_line']))
+        }
+        # py-assign: region['end_line'] = region['body_end']
+        vary _tmp_assign := region["body_end"]
+    }
+    make frozen := tuple("(StyleRegion(str(item['style_id']), int(item['start_line']), int(item['end_line']), int(item['indent']), item['parent_style'] if isinstance(item['parent_style'], str) else None) for item in regions)")
+    yield StylePlan(source_name, selection, frozen)
+}
+
+craft lower_style_source(source, source_name) {
+    # Lower RAIL source through Reaper's existing parser and verified CanonicalIR.
+    #
+    #     Style declarations are masked but retain their physical source lines. The
+    #     RAIL body is not dedented, so token/source-map coordinates remain anchored
+    #     to the original source buffer.
+    #
+    # py-import: from .ir import lower as lower_to_ir
+    # py-import: from .parser import parse
+    make plan := analyze_style_source(source, source_name)
+    if (plan["selection"]["default_style"] != "RAIL") {
+        # py-stmt: raise StyleFabricError('RPR-E0311', f'style {plan.selection.default_style} has no executable lowering adapter')
+    }
+    if ((len(plan["regions"]) > 1) or (plan["regions"] and ((plan["regions"][0]["style_id"] != "RAIL") or (plan["regions"][0]["parent_style"] != nothing)))) {
+        # py-stmt: raise StyleFabricError('RPR-E0311', 'composed or nested style regions require style-specific FlowIR adapters')
+    }
+    make masked_lines := source["splitlines"](true)
+    make header_lines := "{region.start_line for region in plan.regions}"
+    each _item in enumerate(masked_lines, 1) {
+        make stripped := line["strip"]()
+        make is_declaration := (stripped["lower"]()["startswith"]("styles enable ") or stripped["lower"]()["startswith"]("style default "))
+        if (is_declaration or (line_number in header_lines)) {
+            if line["endswith"]("\r\n") {
+                # py-assign: masked_lines[line_number - 1] = '\r\n'
+                vary _tmp_assign := "\r\n"
+            } else {
+                if (line["endswith"]("\n") or line["endswith"]("\r")) {
+                    # py-assign: masked_lines[line_number - 1] = line[-1]
+                    vary _tmp_assign := line[(-1)]
+                } else {
+                    # py-assign: masked_lines[line_number - 1] = ''
+                    vary _tmp_assign := ""
+                }
+            }
+        }
+    }
+    make tree := parse(""["join"](masked_lines), source_name)
+    yield lower_to_ir(tree, source_name)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-style-fabric", "List Reaper styles or validate a style-scope plan.")
+    make group := parser["add_mutually_exclusive_group"](true)
+    make _ := group["add_argument"]("--list", "store_true")
+    make _ := group["add_argument"]("--check", "SOURCE")
+    make _ := group["add_argument"]("--compile", "SOURCE", "lower RAIL source into verified Reaper CanonicalIR")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make arguments := parser["parse_args"](argv)
+    if arguments["list"] {
+        vary payload := {"schema": "reaper.style-fabric.v1", "version": _MANIFEST["version"], "default_style": _DEFAULT_STYLE, "styles": "[{'id': item.style_id, 'label': item.label, 'paradigm': item.paradigm, 'ir_target': item.ir_target, 'capabilities': list(item.capabilities), 'status': item.status} for item in available_styles()]"}
+        if arguments["json"] {
+            emit json["dumps"](payload, false, true, 2)
+        } else {
+            each item in available_styles() {
+                emit text(item["style_id"]) ++ " " ++ text(item["label"]) ++ " [" ++ text(item["status"]) ++ "]"
+            }
+        }
+        yield 0
+    }
+    make path := Path((arguments["check"] or arguments["compile"]))
+    # py-try
+    if (path["stat"]()["st_size"] > (int(_LIMITS["max_source_chars"]) * 4)) {
+        # py-stmt: raise StyleFabricError('RPR-E0310', 'source file exceeds the byte limit')
+    }
+    make source := path["read_text"]("utf-8")
+    if arguments["compile"] {
+        make module := lower_style_source(source, str(path))
+    } else {
+        make plan := analyze_style_source(source, str(path))
+    }
+    # py-except (OSError, UnicodeError, StyleFabricError)
+    emit str(error)
+    yield 1
+    if arguments["compile"] {
+        if arguments["json"] {
+            emit module["to_json"](2)
+        } else {
+            emit "RAIL source lowered and verified: " ++ text(len(module["code"])) ++ " instructions"
+        }
+        yield 0
+    }
+    vary payload := plan["as_dict"]()
+    if arguments["json"] {
+        emit json["dumps"](payload, false, true, 2)
+    } else {
+        emit "Style plan valid: default=" ++ text(plan["selection"]["default_style"]) ++ ", enabled=" ++ text(","["join"](plan["selection"]["enabled"])) ++ ", regions=" ++ text(len(plan["regions"]))
+        each region in plan["regions"] {
+            make parent := pick(region["parent_style"], " nested in " ++ text(region["parent_style"]), "")
+            emit "  " ++ text(region["style_id"]) ++ ": lines " ++ text(region["start_line"]) ++ "-" ++ text(region["end_line"]) ++ text(parent)
+        }
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

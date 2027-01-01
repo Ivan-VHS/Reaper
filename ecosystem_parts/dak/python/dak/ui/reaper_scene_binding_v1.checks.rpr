@@ -1,0 +1,26 @@
+# Run: python -m reaper dak/ui/reaper_scene_binding_v1.rpr
+import "reaper_scene_binding_v1.rpr" as binding
+
+assert(binding["dak_ui_binding_valid"](), "DAK must resolve the canonical Reaper scene catalogue")
+assert(size(binding["dak_ui_scene_ids"]()) == 14, "DAK must see fourteen Reaper scenes")
+
+make desktop := binding["dak_ui_resolve_layout"]("dak.desktop.home", 1440, 900, 1000, false)
+assert(desktop[0] == "OK" and desktop[1][2] == "wide", "DAK desktop layout must resolve through Reaper")
+
+make mobile := binding["dak_ui_resolve_layout"]("dak.mobile.home", 390, 844, 1000, true)
+assert(mobile[0] == "OK" and mobile[1][2] == "narrow" and mobile[1][8], "DAK mobile layout must honor narrow mode and reduced motion")
+
+make kontexa := binding["dak_ui_scene_for_html"]("Reaper", "kontexa/web/index.html")
+assert(kontexa[0] == "OK" and kontexa[1] == "kontexa.workspace", "DAK route lookup must return Reaper Kontexa scene")
+
+make allowed := binding["dak_ui_action_gate"]("dak.mobile.blackline", "blackline.theme", ["system.settings"], false)
+assert(allowed[0] == "ALLOW", "the host-granted theme action must pass through the Reaper gate")
+
+make denied := binding["dak_ui_action_gate"]("dak.hardware.catalog", "hardware.open.device_atlas", ["ui"], false)
+assert(denied[0] == "DENY", "hardware inspection must require the explicit device.read grant")
+
+make host_contract := binding["dak_ui_host_contract"]()
+assert(host_contract[0] == "dak.reaper.native-ui.binding.v1", "binding schema must remain versioned")
+assert(host_contract[5] == "renderer_status: adapter_required", "the contract must not claim a renderer that is not installed")
+
+emit "DAK_REAPER_NATIVE_UI_BINDING_V1:PASS"

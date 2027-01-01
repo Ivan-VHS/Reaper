@@ -1,0 +1,60 @@
+# Potreby v0.4.0 — Reaper application core.
+# The native game host owns input, drawing, audio and fixed-step pacing.
+# Round plans stay exactly eight actions per player: punch, kick or guard.
+import "potreby_round_8slots_v2.rpr" as round
+
+export craft application_identity() {
+    yield {
+        "schema": "potreby.application-core.v1",
+        "application": "potreby.fighting-game",
+        "active_source": "02-Current-Source/v0.4.0",
+        "round_planner_slots": 8,
+        "slot_actions": ["punch", "kick", "guard"],
+        "resolution": "procedural-automatic",
+        "simulation_rate_hz": 60
+    }
+}
+
+export craft startup_decision(roster_ready, arena_ready, native_host_ready) {
+    when kind(roster_ready) != "boolean" or kind(arena_ready) != "boolean" or kind(native_host_ready) != "boolean" {
+        yield "deny-invalid-startup-state"
+    }
+    when not roster_ready { yield "blocked-fighter-roster" }
+    when not arena_ready { yield "blocked-arena-catalog" }
+    when not native_host_ready { yield "blocked-native-game-host" }
+    yield "allow-game-session"
+}
+
+export craft prepare_round(p1_picks, p2_picks, p1, p2, minimum_touch_gap) {
+    make p1_plan := round["make_plan"](p1_picks)
+    when not p1_plan[0] { yield ["blocked", "P1 requires exactly eight valid actions"] }
+    make p2_plan := round["make_plan"](p2_picks)
+    when not p2_plan[0] { yield ["blocked", "P2 requires exactly eight valid actions"] }
+    yield ["ready", round["new_round"](
+        p1_plan[1], p2_plan[1], p1, p2, minimum_touch_gap
+    )]
+}
+
+export craft simulation_tick(round_state, dt, manual_combat_input_requested) {
+    when kind(manual_combat_input_requested) != "boolean" {
+        yield ["blocked", "invalid input authority"]
+    }
+    when manual_combat_input_requested {
+        yield ["blocked", "combat input is locked after round planning"]
+    }
+    yield ["advanced", round["step_round"](round_state, dt)]
+}
+
+export craft round_outcome(round_state) {
+    when round_state[2] != "round_end" { yield "ongoing" }
+    yield round_state[3]
+}
+
+export craft lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "menu" and next_state == "planning" { yield true }
+    when current_state == "planning" and (next_state == "ready" or next_state == "cancelled") { yield true }
+    when current_state == "ready" and next_state == "resolving" { yield true }
+    when current_state == "resolving" and (next_state == "result" or next_state == "failed") { yield true }
+    when current_state == "result" and (next_state == "planning" or next_state == "menu") { yield true }
+    yield false
+}

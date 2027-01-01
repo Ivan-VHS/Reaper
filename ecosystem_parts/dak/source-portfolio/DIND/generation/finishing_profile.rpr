@@ -1,0 +1,52 @@
+# DIND Cinema Finishing Profile.
+# [schema, id, container, codec, width, height, fps_num, fps_den,
+#  input_space, working_space, output_space, bit_depth, sample_rate,
+#  audio_layout, integrated_lufs, true_peak_db, subtitle_format].
+
+import "../compositing/color.rpr" as color
+import "../timeline/timebase.rpr" as timebase
+
+export craft container_codec_valid(container, codec) {
+    when container == "mp4" { yield codec == "h264" or codec == "h265" or codec == "av1" }
+    when container == "mov" { yield codec == "prores_422_hq" or codec == "prores_4444" or codec == "dnxhr_hq" or codec == "h264" or codec == "h265" }
+    when container == "webm" { yield codec == "vp9" or codec == "av1" }
+    yield false
+}
+
+export craft audio_layout_valid(layout) {
+    yield layout == "mono" or layout == "stereo" or layout == "5.1" or layout == "7.1" or layout == "immersive"
+}
+
+export craft subtitle_format_valid(format) {
+    yield format == "none" or format == "srt" or format == "vtt" or format == "mov_text"
+}
+
+export craft finishing_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 17 { yield false }
+    when profile[0] != "dind.finishing-profile.v1" { yield false }
+    when kind(profile[1]) != "text" or size(trim(profile[1])) == 0 { yield false }
+    when not container_codec_valid(profile[2], profile[3]) { yield false }
+    when kind(profile[4]) != "number" or profile[4] < 16 or profile[4] > 8192 { yield false }
+    when kind(profile[5]) != "number" or profile[5] < 16 or profile[5] > 8192 { yield false }
+    when not timebase.timebase_valid(profile[6], profile[7]) { yield false }
+    when not color.color_pipeline_valid(profile[8], profile[9], profile[10]) { yield false }
+    when profile[9] != "acescg" { yield false }
+    when kind(profile[11]) != "number" or (profile[11] != 8 and profile[11] != 10 and profile[11] != 12 and profile[11] != 16) { yield false }
+    when profile[12] != 48000 and profile[12] != 96000 { yield false }
+    when not audio_layout_valid(profile[13]) { yield false }
+    when kind(profile[14]) != "number" or profile[14] > -5 or profile[14] < -30 { yield false }
+    when kind(profile[15]) != "number" or profile[15] > 0 or profile[15] < -6 { yield false }
+    when not subtitle_format_valid(profile[16]) { yield false }
+    yield true
+}
+
+export craft cinema_master_profile_valid(profile) {
+    when not finishing_profile_valid(profile) { yield false }
+    when profile[2] == "mov" and profile[3] == "prores_4444" and profile[11] < 10 { yield false }
+    when profile[11] < 10 and profile[9] == "acescg" { yield false }
+    yield true
+}
+
+export craft finishing_backend_state() {
+    yield ["backend-required", "OCIO/ACES transforms, high-bit-depth image sequence handling, codec availability, audio DSP, muxing and delivery validation execute in qualified finishing hosts."]
+}

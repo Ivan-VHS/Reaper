@@ -1,0 +1,297 @@
+# Apple Digital Masters delivery readiness for VentuSample.
+# Reaper owns deterministic policy checks; VentuSample owns PCM analysis and DSP.
+# This module validates supplied measurements/evidence. It never reads audio,
+# renders audio, verifies third-party metadata, encodes AAC or grants Apple approval.
+
+export make APPLE_ADM_SCHEMA := "ventusample.apple-digital-masters-readiness.v1"
+export make APPLE_ADM_GUIDELINE_IDS := [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
+    46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
+    59, 60, 61, 62, 63, 64, 65, 66, 67, 68,
+    69, 70, 71, 72, 73, 74, 75, 76, 77
+]
+
+export make APPLE_ADM_SAMPLE_RATES := [44100, 48000, 88200, 96000, 176400, 192000]
+export make APPLE_ADM_RECOMMENDED_LUFS_MIN := -16.0
+export make APPLE_ADM_RECOMMENDED_LUFS_MAX := -14.0
+export make APPLE_ADM_VENTU_TRUE_PEAK_CEILING_DBTP := -1.0
+
+export craft apple_adm_integer(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 or
+         value < minimum or value > maximum {
+        yield false
+    }
+    yield true
+}
+
+export craft apple_adm_real(value, minimum, maximum) {
+    when kind(value) != "number" or not is_finite(value) or
+         value < minimum or value > maximum {
+        yield false
+    }
+    yield true
+}
+
+export craft apple_adm_nonempty_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft apple_adm_sample_rate_supported(rate) {
+    yield apple_adm_integer(rate, 44100, 192000) and
+        contains(APPLE_ADM_SAMPLE_RATES, rate)
+}
+
+export craft apple_adm_container_supported(container) {
+    yield container == "wav" or container == "aiff"
+}
+
+export craft apple_adm_source_codec_lossless(codec) {
+    yield codec == "pcm" or codec == "flac" or codec == "alac"
+}
+
+# File stem excludes the .wav/.aiff extension. It must have
+# Artist_Title_Version form and cannot carry a path or unsafe punctuation.
+export craft apple_adm_file_stem_valid(value) {
+    when not apple_adm_nonempty_text(value, 180) { yield false }
+    when contains(value, "/") or contains(value, "\\") or
+         contains(value, ":") or contains(value, "*") or
+         contains(value, "?") or contains(value, "\"") or
+         contains(value, "<") or contains(value, ">") or
+         contains(value, "|") or contains(value, "!") or
+         contains(value, "@") or contains(value, "#") or
+         contains(value, "$") or contains(value, "%") or
+         contains(value, "^") or contains(value, "&") or
+         contains(value, "=") or contains(value, "+") or
+         contains(value, ";") or contains(value, ",") or
+         contains(value, "(") or contains(value, ")") or
+         contains(value, "[") or contains(value, "]") or
+         contains(value, "{") or contains(value, "}") or
+         contains(value, "'") or contains(value, "`") or
+         contains(value, " ") or contains(value, ".") or
+         contains(value, "\n") or
+         contains(value, "\r") or contains(value, "\t") {
+        yield false
+    }
+    make parts := split(value, "_")
+    when size(parts) < 3 { yield false }
+    each part in parts {
+        when size(part) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft apple_adm_metadata_valid(metadata) {
+    when kind(metadata) != "map" { yield false }
+    when not ("isrc" in metadata) or not ("upc" in metadata) or
+         not ("composer" in metadata) or not ("producer" in metadata) {
+        yield false
+    }
+    yield apple_adm_nonempty_text(metadata.isrc, 32) and
+        apple_adm_nonempty_text(metadata.upc, 32) and
+        apple_adm_nonempty_text(metadata.composer, 256) and
+        apple_adm_nonempty_text(metadata.producer, 256)
+}
+
+# Dither is permitted only when reducing integer bit depth.
+# TPDF is the default Ventu policy; noise shaping is disabled for 24-bit delivery.
+export craft apple_adm_dither_policy_valid(source_bits, delivery_bits, dither_applied, dither_type, noise_shaping) {
+    when not apple_adm_integer(source_bits, 1, 64) or
+         not apple_adm_integer(delivery_bits, 1, 64) or
+         kind(dither_applied) != "boolean" or
+         kind(noise_shaping) != "boolean" {
+        yield false
+    }
+    when delivery_bits > source_bits { yield false }
+    when delivery_bits == source_bits {
+        yield not dither_applied and dither_type == "none" and not noise_shaping
+    }
+    when delivery_bits < source_bits {
+        yield dither_applied and dither_type == "tpdf" and
+            (delivery_bits != 24 or not noise_shaping)
+    }
+    yield false
+}
+
+# Downsampling is allowed only when the production sinc converter is declared.
+# Artificial upsampling and bit-depth padding are rejected by this profile.
+export craft apple_adm_resampling_policy_valid(source_rate, delivery_rate, mode) {
+    when not apple_adm_integer(source_rate, 8000, 192000) or
+         not apple_adm_sample_rate_supported(delivery_rate) {
+        yield false
+    }
+    when delivery_rate > source_rate { yield false }
+    when delivery_rate == source_rate { yield mode == "none" }
+    yield delivery_rate < source_rate and mode == "production_sinc"
+}
+
+export craft apple_adm_report_shape_valid(report) {
+    when kind(report) != "map" { yield false }
+    when not ("schema" in report) or report.schema != APPLE_ADM_SCHEMA { yield false }
+    when not ("file_stem" in report) or
+         not ("container" in report) or
+         not ("delivery_codec" in report) or
+         not ("delivery_bit_depth" in report) or
+         not ("source_bit_depth" in report) or
+         not ("sample_rate" in report) or
+         not ("source_sample_rate" in report) or
+         not ("source_codec" in report) or
+         not ("resampling_mode" in report) or
+         not ("dither_applied" in report) or
+         not ("dither_type" in report) or
+         not ("noise_shaping" in report) or
+         not ("true_peak_measured" in report) or
+         not ("true_peak_dbtp" in report) or
+         not ("integrated_lufs_measured" in report) or
+         not ("integrated_lufs" in report) or
+         not ("phase_correlation_measured" in report) or
+         not ("phase_correlation" in report) or
+         not ("mono_compatibility_checked" in report) or
+         not ("mono_compatible" in report) or
+         not ("low_end_mono_checked" in report) or
+         not ("spectral_balance_checked" in report) or
+         not ("reference_ab_checked" in report) or
+         not ("levels_checked" in report) or
+         not ("systems_checked" in report) or
+         not ("gapless_checked" in report) or
+         not ("aac_roundtrip_checked" in report) or
+         not ("apple_devices_checked" in report) or
+         not ("human_approval" in report) or
+         not ("apple_studio_approved" in report) or
+         not ("adaptive_master_present" in report) or
+         not ("metadata" in report) {
+        yield false
+    }
+    when kind(report.true_peak_measured) != "boolean" or
+         kind(report.integrated_lufs_measured) != "boolean" or
+         kind(report.phase_correlation_measured) != "boolean" or
+         kind(report.mono_compatibility_checked) != "boolean" or
+         kind(report.mono_compatible) != "boolean" or
+         kind(report.low_end_mono_checked) != "boolean" or
+         kind(report.spectral_balance_checked) != "boolean" or
+         kind(report.reference_ab_checked) != "boolean" or
+         kind(report.levels_checked) != "boolean" or
+         kind(report.systems_checked) != "boolean" or
+         kind(report.gapless_checked) != "boolean" or
+         kind(report.aac_roundtrip_checked) != "boolean" or
+         kind(report.apple_devices_checked) != "boolean" or
+         kind(report.human_approval) != "boolean" or
+         kind(report.apple_studio_approved) != "boolean" or
+         kind(report.adaptive_master_present) != "boolean" {
+        yield false
+    }
+    when not apple_adm_real(report.true_peak_dbtp, -240.0, 24.0) or
+         not apple_adm_real(report.integrated_lufs, -120.0, 24.0) or
+         not apple_adm_real(report.phase_correlation, -1.0, 1.0) {
+        yield false
+    }
+    yield true
+}
+
+export craft apple_adm_delivery_gate(report) {
+    when not apple_adm_report_shape_valid(report) { yield false }
+    yield apple_adm_file_stem_valid(report.file_stem) and
+        apple_adm_container_supported(report.container) and
+        report.delivery_codec == "pcm" and
+        apple_adm_integer(report.delivery_bit_depth, 24, 32) and
+        apple_adm_integer(report.source_bit_depth, 24, 64) and
+        report.delivery_bit_depth <= report.source_bit_depth and
+        apple_adm_sample_rate_supported(report.sample_rate) and
+        apple_adm_source_codec_lossless(report.source_codec) and
+        apple_adm_resampling_policy_valid(
+            report.source_sample_rate, report.sample_rate, report.resampling_mode) and
+        apple_adm_dither_policy_valid(
+            report.source_bit_depth, report.delivery_bit_depth,
+            report.dither_applied, report.dither_type, report.noise_shaping) and
+        report.true_peak_measured == true and
+        report.true_peak_dbtp <= APPLE_ADM_VENTU_TRUE_PEAK_CEILING_DBTP and
+        apple_adm_metadata_valid(report.metadata)
+}
+
+# This is an application quality profile, not an Apple technical requirement.
+# It requires documented listening/evidence checks but does not invent DSP work.
+export craft apple_adm_mix_review_complete(report) {
+    when not apple_adm_report_shape_valid(report) { yield false }
+    yield report.mono_compatibility_checked and report.mono_compatible and
+        report.low_end_mono_checked and report.spectral_balance_checked and
+        report.reference_ab_checked and report.levels_checked and
+        report.systems_checked and report.gapless_checked and
+        report.human_approval
+}
+
+export craft apple_adm_lufs_in_recommended_band(report) {
+    when not apple_adm_report_shape_valid(report) { yield false }
+    when not report.integrated_lufs_measured { yield false }
+    yield report.integrated_lufs >= APPLE_ADM_RECOMMENDED_LUFS_MIN and
+        report.integrated_lufs <= APPLE_ADM_RECOMMENDED_LUFS_MAX
+}
+
+export craft apple_adm_guideline_catalog_valid() {
+    when size(APPLE_ADM_GUIDELINE_IDS) != 77 { yield false }
+    vary expected := 1
+    each guideline_id in APPLE_ADM_GUIDELINE_IDS {
+        when guideline_id != expected { yield false }
+        change expected := expected + 1
+    }
+    yield expected == 78
+}
+
+export craft apple_adm_evaluate(report) {
+    when not apple_adm_report_shape_valid(report) {
+        yield {
+            "schema": APPLE_ADM_SCHEMA,
+            "status": "blocked_invalid_report",
+            "technical_delivery_ready": false,
+            "ventu_mix_review_complete": false,
+            "aac_roundtrip_checked": false,
+            "apple_devices_checked": false,
+            "integrated_lufs_in_recommended_band": false,
+            "integrated_lufs_is_advisory": true,
+            "apple_studio_approval_recorded": false,
+            "separate_adaptive_master_recorded": false,
+            "apple_adm_certified": false,
+            "certification_authority": "Apple",
+            "diagnostic": "ADM-RPR-E001: invalid report shape or unsupported schema"
+        }
+    }
+
+    make technical_ready := apple_adm_delivery_gate(report)
+    make mix_ready := apple_adm_mix_review_complete(report)
+    make lufs_advisory := apple_adm_lufs_in_recommended_band(report)
+    make external_listening_ready := report.aac_roundtrip_checked and report.apple_devices_checked
+    vary status := "blocked_delivery"
+
+    when technical_ready and not mix_ready {
+        change status := "needs_human_mix_review"
+    }
+    when technical_ready and mix_ready and not external_listening_ready {
+        change status := "needs_aac_or_device_roundtrip"
+    }
+    when technical_ready and mix_ready and external_listening_ready and
+         (not report.apple_studio_approved or not report.adaptive_master_present) {
+        change status := "ready_for_apple_review_not_certified"
+    }
+    when technical_ready and mix_ready and external_listening_ready and
+         report.apple_studio_approved and report.adaptive_master_present {
+        change status := "external_approval_recorded_pending_apple_confirmation"
+    }
+
+    yield {
+        "schema": APPLE_ADM_SCHEMA,
+        "status": status,
+        "technical_delivery_ready": technical_ready,
+        "ventu_mix_review_complete": mix_ready,
+        "aac_roundtrip_checked": report.aac_roundtrip_checked,
+        "apple_devices_checked": report.apple_devices_checked,
+        "integrated_lufs_in_recommended_band": lufs_advisory,
+        "integrated_lufs_is_advisory": true,
+        "apple_studio_approval_recorded": report.apple_studio_approved,
+        "separate_adaptive_master_recorded": report.adaptive_master_present,
+        "apple_adm_certified": false,
+        "certification_authority": "Apple",
+        "diagnostic": "Local readiness checks cannot grant Apple Digital Masters status."
+    }
+}
+
+emit "VENTUSAMPLE_APPLE_DIGITAL_MASTERS_V1:READY"

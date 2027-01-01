@@ -1,0 +1,263 @@
+# Converted from Python: integrated/Reaper/reaper/clife.py
+# Target language: Reaper (.rpr)
+
+# CLife checkpointing and bounded recovery for Reaper projects.
+#
+# Snapshots preserve caller-supplied project bytes. They are never executed on restore.
+# py-import: from __future__ import annotations
+# py-import: import argparse, base64, hashlib, json, math, os, tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from enum import Enum
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "clife.checkpoint.v1"
+make MAX_PAYLOAD_BYTES := ((64 * 1024) * 1024)
+# class ClifeError(ValueError)
+# Invalid checkpoint, recovery state, or CLife argument.
+make CLifeError := ClifeError
+# class FaultType(str, Enum)
+make STORAGE_IO := "storage_io"
+make ARTIFACT_INTEGRITY := "artifact_integrity"
+make RESOURCE_PRESSURE := "resource_pressure"
+make EXECUTION_INTERRUPTION := "execution_interruption"
+# class AwakeningBranch(str, Enum)
+make NORMAL_RESUME := "normal_resume"
+make VERIFIED_RESTORE := "verified_restore"
+make PARTIAL_HOLD := "partial_hold"
+make EMERGENCY_SAFE_STOP := "emergency_safe_stop"
+craft _validate_identity(project_id, generation) {
+    if ((not isinstance(project_id, str)) or (not project_id["strip"]()) or (len(project_id) > 128)) {
+        # py-stmt: raise ClifeError('project_id must be non-empty text of at most 128 characters')
+    }
+    if (isinstance(generation, bool) or (not isinstance(generation, int)) or (generation < 0)) {
+        # py-stmt: raise ClifeError('generation must be a non-negative integer')
+    }
+}
+
+# class Snapshot
+# py-ann: project_id: str
+# py-ann: generation: int
+# py-ann: payload: bytes
+# py-ann: checksum_sha256: str
+make schema := SCHEMA
+# @classmethod
+craft Snapshot__capture(cls, project_id, generation, payload) {
+    make _ := _validate_identity(project_id, generation)
+    if ((not isinstance(payload, bytes)) or (len(payload) > MAX_PAYLOAD_BYTES)) {
+        # py-stmt: raise ClifeError('payload must be bytes within the 64 MiB limit')
+    }
+    yield cls(project_id, generation, payload, hashlib["sha256"](payload)["hexdigest"]())
+}
+
+craft Snapshot__verify(self) {
+    # py-try
+    make _ := _validate_identity(self["project_id"], self["generation"])
+    yield ((self["schema"] == SCHEMA) and isinstance(self["payload"], bytes) and (len(self["payload"]) <= MAX_PAYLOAD_BYTES) and (self["checksum_sha256"] == hashlib["sha256"](self["payload"])["hexdigest"]()))
+    # py-except (ClifeError, TypeError)
+    yield false
+}
+
+craft Snapshot__to_dict(self) {
+    if (not self["verify"]()) {
+        # py-stmt: raise ClifeError('refusing to serialize an invalid checkpoint')
+    }
+    yield {"schema": self["schema"], "project_id": self["project_id"], "generation": self["generation"], "payload_encoding": "base64", "payload": base64["b64encode"](self["payload"])["decode"]("ascii"), "checksum_algorithm": "sha256", "checksum": self["checksum_sha256"]}
+}
+
+# @classmethod
+craft Snapshot__from_dict(cls, value) {
+    if ((not isinstance(value, dict)) or (value["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ClifeError('unsupported checkpoint schema')
+    }
+    if ((value["get"]("payload_encoding") != "base64") or (value["get"]("checksum_algorithm") != "sha256")) {
+        # py-stmt: raise ClifeError('unsupported checkpoint encoding or checksum')
+    }
+    # py-assign: encoded, checksum = (value.get('payload'), value.get('checksum'))
+    vary _tmp_assign := [value["get"]("payload"), value["get"]("checksum")]
+    make encoded := _tmp_assign[0]
+    make checksum := _tmp_assign[1]
+    if ((not isinstance(encoded, str)) or (len(encoded) > (((MAX_PAYLOAD_BYTES + 2) // 3) * 4))) {
+        # py-stmt: raise ClifeError('invalid or oversized checkpoint payload')
+    }
+    if ((not isinstance(checksum, str)) or (len(checksum) != 64)) {
+        # py-stmt: raise ClifeError('invalid SHA-256 field')
+    }
+    # py-try
+    make payload := base64["b64decode"](encoded, true)
+    # py-except (ValueError, base64.binascii.Error)
+    # py-stmt: raise ClifeError('invalid base64 checkpoint payload') from exc
+    make result := cls(value["get"]("project_id"), value["get"]("generation"), payload, checksum, value["schema"])
+    if (not result["verify"]()) {
+        # py-stmt: raise ClifeError('checkpoint checksum or metadata verification failed')
+    }
+    yield result
+}
+
+craft save_snapshot(snapshot, path) {
+    make target := Path(path)
+    if (not snapshot["verify"]()) {
+        # py-stmt: raise ClifeError('refusing to save an unverified checkpoint')
+    }
+    make _ := target["parent"]["mkdir"](true, true)
+    make data := (json["dumps"](snapshot["to_dict"](), true, [",", ":"]) + "\n")["encode"]("utf-8")
+    if (len(data) > (MAX_PAYLOAD_BYTES * 2)) {
+        # py-stmt: raise ClifeError('serialized checkpoint exceeds the size limit')
+    }
+    vary temp_name := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('wb', dir=target.parent, prefix=f'.{target.name}.', suffix='.tmp', delete=False)
+    change temp_name := stream["name"]
+    make _ := stream["write"](data)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temp_name, target)
+    # py-except OSError
+    if temp_name {
+        # py-try
+        make _ := os["unlink"](temp_name)
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise ClifeError(f'atomic checkpoint write failed: {exc}') from exc
+    yield target
+}
+
+craft load_snapshot(path) {
+    make source := Path(path)
+    # py-try
+    if (source["stat"]()["st_size"] > (MAX_PAYLOAD_BYTES * 2)) {
+        # py-stmt: raise ClifeError('checkpoint file exceeds the size limit')
+    }
+    make value := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ClifeError(f'cannot read checkpoint: {exc}') from exc
+    yield Snapshot["from_dict"](value)
+}
+
+craft restore_snapshot(snapshot, expected_project_id) {
+    if (not snapshot["verify"]()) {
+        # py-stmt: raise ClifeError('checkpoint verification failed')
+    }
+    if (snapshot["project_id"] != expected_project_id) {
+        # py-stmt: raise ClifeError('checkpoint belongs to a different project')
+    }
+    yield bytes(snapshot["payload"])
+}
+
+# class RuntimeState
+# py-ann: project_id: str
+make generation := 0
+make artifact_integrity := 1.0
+make resource_health := 1.0
+make execution_health := 1.0
+make recovery_locked := false
+# class FaultEvent
+# py-ann: fault_type: FaultType
+# py-ann: severity: float
+make mitigated := false
+craft _unit(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](value)) or (not ((0.0 <= value) and (value <= 1.0)))) {
+        # py-stmt: raise ClifeError(f'{name} must be finite and between 0 and 1')
+    }
+    yield float(value)
+}
+
+craft branch_awakening(state, snapshot, external_threat) {
+    make threat := _unit(external_threat, "external_threat")
+    make integrity := _unit(state["artifact_integrity"], "artifact_integrity")
+    make resources := _unit(state["resource_health"], "resource_health")
+    make execution := _unit(state["execution_health"], "execution_health")
+    make viability := (((0.5 * integrity) + (0.25 * resources)) + (0.25 * execution))
+    make snapshot_ok := bool(((snapshot != nothing) and snapshot["verify"]() and (snapshot["project_id"] == state["project_id"]) and (snapshot["generation"] <= state["generation"])))
+    if ((threat > 0.85) and (viability < 0.7)) {
+        # py-assign: state.recovery_locked = True
+        vary _tmp_assign := true
+        yield AwakeningBranch["EMERGENCY_SAFE_STOP"]
+    }
+    if ((viability >= 0.95) and (execution >= 0.95)) {
+        # py-assign: state.recovery_locked = False
+        vary _tmp_assign := false
+        yield AwakeningBranch["NORMAL_RESUME"]
+    }
+    if (snapshot_ok and (viability >= 0.55)) {
+        # py-assign: state.recovery_locked = False
+        vary _tmp_assign := false
+        yield AwakeningBranch["VERIFIED_RESTORE"]
+    }
+    # py-assign: state.recovery_locked = True
+    vary _tmp_assign := true
+    yield AwakeningBranch["PARTIAL_HOLD"]
+}
+
+craft handle_fault(state, fault, snapshot, external_threat) {
+    make severity := _unit(fault["severity"], "fault severity")
+    make weights := {text(FaultType["STORAGE_IO"]): ["resource_health", 0.3], text(FaultType["ARTIFACT_INTEGRITY"]): ["artifact_integrity", 0.45], text(FaultType["RESOURCE_PRESSURE"]): ["resource_health", 0.45], text(FaultType["EXECUTION_INTERRUPTION"]): ["execution_health", 0.5]}
+    if (not isinstance(fault["fault_type"], FaultType)) {
+        # py-stmt: raise ClifeError('unknown fault type')
+    }
+    # py-assign: field, weight = weights[fault.fault_type]
+    vary _tmp_assign := weights[fault["fault_type"]]
+    make field := _tmp_assign[0]
+    make weight := _tmp_assign[1]
+    make _ := setattr(state, field, max(0.0, (_unit(getattr(state, field), field) - (severity * weight))))
+    make branch := branch_awakening(state, snapshot, external_threat)
+    # py-assign: fault.mitigated = branch in (AwakeningBranch.NORMAL_RESUME, AwakeningBranch.VERIFIED_RESTORE)
+    change _tmp_assign := (branch in [AwakeningBranch["NORMAL_RESUME"], AwakeningBranch["VERIFIED_RESTORE"]])
+    yield branch
+}
+
+craft transition_steps(current, target, max_steps) {
+    # Finite interpolation; never loops on a floating-point threshold.
+    if (isinstance(max_steps, bool) or (not isinstance(max_steps, int)) or (not ((1 <= max_steps) and (max_steps <= 256)))) {
+        # py-stmt: raise ClifeError('max_steps must be an integer in 1..256')
+    }
+    if ((not math["isfinite"](current)) or (not math["isfinite"](target))) {
+        # py-stmt: raise ClifeError('transition endpoints must be finite')
+    }
+    yield tuple("(current + (target - current) * (index / max_steps) for index in range(1, max_steps + 1))")
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("CLife bounded project checkpoint and recovery tools.")
+    make commands := parser["add_subparsers"]("action", true)
+    make capture := commands["add_parser"]("capture", "capture a project file as a verified checkpoint")
+    make _ := capture["add_argument"]("source", Path)
+    make _ := capture["add_argument"]("destination", Path)
+    make _ := capture["add_argument"]("--project-id", true)
+    make _ := capture["add_argument"]("--generation", int, true)
+    make verify := commands["add_parser"]("verify", "verify without executing the payload")
+    make _ := verify["add_argument"]("checkpoint", Path)
+    make restore := commands["add_parser"]("restore", "export checkpoint bytes to a new file")
+    make _ := restore["add_argument"]("checkpoint", Path)
+    make _ := restore["add_argument"]("destination", Path)
+    make _ := restore["add_argument"]("--project-id", true)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["action"] == "capture") {
+        if (args["source"]["stat"]()["st_size"] > MAX_PAYLOAD_BYTES) {
+            # py-stmt: raise ClifeError('source file exceeds the 64 MiB limit')
+        }
+        vary snap := Snapshot["capture"](args["project_id"], args["generation"], args["source"]["read_bytes"]())
+        make _ := save_snapshot(snap, args["destination"])
+        emit json["dumps"]({"status": "captured", "project_id": snap["project_id"], "generation": snap["generation"], "checksum": snap["checksum_sha256"]})
+    } else {
+        if (args["action"] == "verify") {
+            vary snap := load_snapshot(args["checkpoint"])
+            emit json["dumps"]({"status": "verified", "project_id": snap["project_id"], "generation": snap["generation"], "bytes": len(snap["payload"])})
+        } else {
+            vary snap := load_snapshot(args["checkpoint"])
+            make payload := restore_snapshot(snap, args["project_id"])
+            make _ := args["destination"]["parent"]["mkdir"](true, true)
+            make _ := args["destination"]["write_bytes"](payload)
+            emit json["dumps"]({"status": "exported", "destination": str(args["destination"]), "bytes": len(payload)})
+        }
+    }
+    yield 0
+    # py-except (ClifeError, OSError)
+    make _ := parser["exit"](2, "reaper-clife: " ++ text(exc) ++ "\n")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

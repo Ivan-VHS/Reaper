@@ -1,0 +1,148 @@
+# DIND — Reaper application entry point for prompt-driven video creation.
+
+import "dind_video_registry.rpr" as registry
+import "dind_video_pipeline.rpr" as pipeline
+import "dind_host_contract.rpr" as host
+import "dind_host_ffi.rpr" as host_ffi
+import "../generation/feature_pipeline.rpr" as feature
+import "ai_video_v4/dind_main.rpr" as advanced
+
+export craft dind_version() {
+    yield "DIND AI Video Studio 4.2.0"
+}
+
+export craft request_template() {
+    yield registry["request_template"]()
+}
+
+export craft compile_prompt_to_video(request) {
+    yield pipeline["compile_prompt_to_video"](request)
+}
+
+export craft make_dispatch_manifest(plan) {
+    yield pipeline["make_dispatch_manifest"](plan)
+}
+
+export craft validate_video_request(request) {
+    yield registry["validate_request"](request)
+}
+
+export craft capability_catalog() {
+    yield registry["provider_capabilities"]()
+}
+
+export craft operation_catalog() {
+    yield registry["operation_catalog"]()
+}
+
+export craft verify_host_evidence(response, expected_job) {
+    yield host["validate_host_evidence"](response, expected_job)
+}
+
+export craft open_host_bridge(library_path) {
+    yield host_ffi["open_host_bridge"](library_path)
+}
+
+export craft submit_serialized_manifest(bridge, manifest_json) {
+    yield host_ffi["submit_serialized_manifest"](bridge, manifest_json)
+}
+
+export craft poll_plan(bridge, plan_id) {
+    yield host_ffi["poll_plan"](bridge, plan_id)
+}
+
+export craft close_host_bridge(bridge) {
+    yield host_ffi["close_host_bridge"](bridge)
+}
+
+
+export craft advanced_engine_version() {
+    yield advanced["studio_version"]()
+}
+
+export craft advanced_capabilities() {
+    yield advanced["studio_capabilities"]()
+}
+
+export craft prepare_prompt_to_video(project, prompt_text, negative_prompt, duration_seconds, shot_count_hint, reference_assets) {
+    yield advanced["build_prompt_to_storyboard_action"](project, prompt_text, negative_prompt, duration_seconds, shot_count_hint, reference_assets)
+}
+
+export craft validate_prompt_storyboard(project, storyboard_result) {
+    yield advanced["validate_storyboard_result"](project, storyboard_result)
+}
+
+export craft prepare_video_from_storyboard(project, storyboard_result, provider_settings, workflow_template) {
+    yield advanced["prepare_video_from_storyboard_result"](project, storyboard_result, provider_settings, workflow_template)
+}
+
+export craft prepare_advanced_video_generation(project, shots, provider_settings, workflow_template) {
+    yield advanced["prepare_video_generation"](project, shots, provider_settings, workflow_template)
+}
+
+export craft advanced_provider_contract(provider_id) {
+    yield advanced["provider_contract"](provider_id)
+}
+
+export craft prepare_advanced_edit_plan(project, shots) {
+    yield advanced["prepare_edit_plan"](project, shots)
+}
+
+export craft prepare_advanced_delivery_plan(project, codec_id) {
+    yield advanced["prepare_delivery_plan"](project, codec_id)
+}
+
+export craft prepare_advanced_composite_plan(shot) {
+    yield advanced["prepare_composite_plan"](shot)
+}
+
+export craft prepare_advanced_anime_keying_plan(shot) {
+    yield advanced["prepare_anime_keying_plan"](shot)
+}
+
+export craft validate_advanced_temporal_output(expected, report) {
+    yield advanced["validate_temporal_output"](expected, report)
+}
+
+export craft validate_advanced_rendered_clip(expected, result) {
+    yield advanced["validate_rendered_clip"](expected, result)
+}
+
+export craft compile_feature_film(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile, request_id, output_path, output_format) {
+    yield feature["compile_feature_film"](video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile, request_id, output_path, output_format)
+}
+
+export craft validate_feature_package(video_brief, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile) {
+    yield feature["feature_package_valid"](video_brief, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile)
+}
+
+export craft feature_quality_decision(report, repair_attempt) {
+    yield feature["feature_quality_decision"](report, repair_attempt)
+}
+
+export craft feature_pipeline_state() {
+    yield feature["feature_pipeline_state"]()
+}
+
+export craft health_contract() {
+    yield {
+        "application_logic": "Reaper .rpr",
+        "entry_point": "src/dind_main.rpr",
+        "request_schema": "dind.video_request.v1",
+        "plan_schema": "dind.generation_plan.v1",
+        "job_schema": "dind.job.v1",
+        "host_schema": "dind.host_dispatch.v1",
+        "host_response_schema": "dind.host_response.v1",
+        "provider_calls": "permissioned_host_adapter_required",
+        "video_generation_in_reference_runtime": false,
+        "media_completion": "requires_verified_host_evidence",
+        "cinematic_feature_pipeline": "generation/feature_pipeline.rpr",
+        "character_world_storyboard_qc": "versioned_contracts_and_host_evidence_required",
+        "advanced_engine_entry_point": "src/ai_video_v4/dind_main.rpr",
+        "advanced_engine_version": "4.1.0",
+        "prompt_schema": "dind.ai_storyboard_request.v1",
+        "advanced_plan_schema": "dind.video_generation_plan.v1",
+        "prompt_to_video": "host_storyboard_then_provider_generation",
+        "generic_provider": "generic.async.http.v1"
+    }
+}

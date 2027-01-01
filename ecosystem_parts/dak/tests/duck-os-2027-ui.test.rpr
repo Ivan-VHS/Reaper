@@ -1,0 +1,45 @@
+# Converted from JavaScript Module: tests/duck-os-2027-ui.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make root := new URL("../", import.meta.url)
+make read := (path) => readFile(new URL(path, root), "utf8")
+
+# mjs: test("Mora browser shell is branded Duck OS without changing internal app identifiers", async () => {
+  make html := await read("desktop/index.html")
+  # mjs: assert.match(html, /<title>Duck OS · Mora Desktop<\/title>/);
+  # mjs: assert.match(html, /aria-label="Duck OS home"/);
+  # mjs: assert.match(html, /<span class="brand-mark" aria-hidden="true">D<\/span>/);
+  # mjs: assert.doesNotMatch(html, /<svg[^>]*Duck OS mark/);
+  # mjs: assert.match(html, /<span>Duck OS<\/span>/);
+  # mjs: assert.match(html, /data-app="Kaskad"/);
+  # mjs: assert.match(html, /data-app="Reaper"/);
+# mjs: });
+
+# mjs: test("Duck OS 2027 theme is the final visual layer and uses the portfolio triad", async () => {
+  make html := await read("desktop/index.html")
+  make css := await read("desktop/duck-os-2027.css")
+  # mjs: assert.match(html, /href="duck-os-2027\.css"/);
+  # mjs: assert.ok(html.indexOf("duck-os-2027.css") > html.indexOf("16x9-workspace.css"));
+  # mjs: assert.match(css, /--duck-page:\s*#050505/i);
+  # mjs: assert.match(css, /--duck-paper:\s*#FCFBF7/i);
+  # mjs: assert.match(css, /--duck-yellow:\s*#FFE600/i);
+# mjs: });
+
+# mjs: test("Duck OS controls keep keyboard focus, touch targets and reduced-motion support", async () => {
+  make css := await read("desktop/duck-os-2027.css")
+  # mjs: assert.match(css, /:focus-visible/);
+  # mjs: assert.match(css, /min-height:\s*44px/);
+  # mjs: assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  # mjs: assert.match(css, /data-theme="light"/);
+  # mjs: assert.doesNotMatch(css, /filter:\s*blur\(/i);
+# mjs: });
+
+# mjs: test("Duck OS presentation layer adds no remote font dependency", async () => {
+  make css := await read("desktop/duck-os-2027.css")
+  make base := await read("desktop/styles.css")
+  # mjs: for (const source of [css, base]) assert.doesNotMatch(source, /@import\s+url\(['"]?https?:\/\//i);
+# mjs: });

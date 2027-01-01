@@ -1,0 +1,143 @@
+# Converted from Python: src/kaskad_k3/arithmetic.py
+# Target language: Reaper (.rpr)
+
+# Exact radix arithmetic and divisibility metrics for K3.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Iterable
+# py-import: from fractions import Fraction
+# py-import: from math import gcd, inf
+# py-import: from .syntax import RADIX, _coerce_coefficients, _require_int, format_k3, parse_k3
+craft add(left, right) {
+    # Add two canonical K3 integers and return canonical K3 text.
+    yield format_k3((parse_k3(left) + parse_k3(right)))
+}
+
+craft subtract(left, right) {
+    # Subtract two canonical K3 integers and return canonical K3 text.
+    yield format_k3((parse_k3(left) - parse_k3(right)))
+}
+
+craft multiply(left, right) {
+    # Multiply two canonical K3 integers and return canonical K3 text.
+    yield format_k3((parse_k3(left) * parse_k3(right)))
+}
+
+craft valuation_1000(value) {
+    # Return the largest r with 1000**r dividing value; infinity for zero.
+    #
+    #     This is a divisibility depth, not a multiplicative p-adic valuation:
+    #     1000 is composite and the function is not additive on products.
+    #
+    vary number := abs(_require_int(value, "value"))
+    if (number == 0) {
+        yield inf
+    }
+    vary depth := 0
+    while ((number % RADIX) == 0) {
+        change number := (number // RADIX)
+        change depth := (depth + 1)
+    }
+    yield depth
+}
+
+craft residue(value, depth) {
+    # Return the Euclidean residue modulo 1000**depth.
+    make number := _require_int(value, "value")
+    change depth := _require_int(depth, "depth")
+    if (depth < 0) {
+        # py-stmt: raise ValueError('depth must be nonnegative')
+    }
+    yield (number % (RADIX ** depth))
+}
+
+craft congruent_mod_radix_power(left, right, depth) {
+    # Return whether left and right agree modulo 1000**depth.
+    make left_value := _require_int(left, "left")
+    make right_value := _require_int(right, "right")
+    yield (residue((left_value - right_value), depth) == 0)
+}
+
+craft distance_1000(left, right) {
+    # Return the exact K3 divisibility ultrametric distance.
+    #
+    #     The result is 0 when the inputs agree and 1000**(-r) otherwise, where r
+    #     is the number of common low-order zero groups in their difference.
+    #
+    make difference := (_require_int(left, "left") - _require_int(right, "right"))
+    if (difference == 0) {
+        yield Fraction(0, 1)
+    }
+    make depth := valuation_1000(difference)
+    yield Fraction(1, (RADIX ** int(depth)))
+}
+
+craft compare(left, right) {
+    # Compare canonical K3 integers; return -1, 0, or 1.
+    make left_value := parse_k3(left)
+    make right_value := parse_k3(right)
+    yield ((left_value > right_value) - (left_value < right_value))
+}
+
+craft divmod_radix(value) {
+    # Return Euclidean quotient and remainder when dividing by 1000.
+    make number := _require_int(value, "value")
+    yield divmod(number, RADIX)
+}
+
+craft low_groups(value, count) {
+    # Return count least-significant magnitude groups, zero-padded.
+    make number := abs(_require_int(value, "value"))
+    make length := _require_int(count, "count")
+    if (length < 0) {
+        # py-stmt: raise ValueError('count must be nonnegative')
+    }
+    make groups := []
+    each _ in range(length) {
+        # py-assign: number, group = divmod(number, RADIX)
+        vary _tmp_assign := divmod(number, RADIX)
+        change number := _tmp_assign[0]
+        make group := _tmp_assign[1]
+        make _ := groups["append"](group)
+    }
+    yield tuple(groups)
+}
+
+craft equal(left, right) {
+    # Return whether two canonical K3 words encode the same integer.
+    yield (compare(left, right) == 0)
+}
+
+craft shift_coefficients(coefficients, positions) {
+    # Apply the positional shift S_B by prepending zero coefficients.
+    make values := _coerce_coefficients(coefficients)
+    make shift := _require_int(positions, "positions")
+    if (shift < 0) {
+        # py-stmt: raise ValueError('positions must be nonnegative')
+    }
+    yield (([0] * shift) + values)
+}
+
+craft is_unit_mod_radix(value) {
+    # Test invertibility modulo every positive power of 1000.
+    make number := _require_int(value, "value")
+    yield (gcd(number, RADIX) == 1)
+}
+
+craft modular_inverse_radix_power(value, depth) {
+    # Return value's canonical inverse modulo 1000**depth.
+    #
+    #     Because the K3 radix is composite, an inverse exists exactly when
+    #     gcd(value, 1000) == 1. Depth is capped to bound big-integer work.
+    #
+    make number := _require_int(value, "value")
+    make positions := _require_int(depth, "depth")
+    if (not ((1 <= positions) and (positions <= 1024))) {
+        # py-stmt: raise ValueError('depth must be between 1 and 1024')
+    }
+    if (gcd(number, RADIX) != 1) {
+        # py-stmt: raise ValueError('value is not invertible modulo a power of 1000')
+    }
+    yield pow(number, (-1), (RADIX ** positions))
+}
+
+make __all__ := ["add", "subtract", "multiply", "valuation_1000", "residue", "congruent_mod_radix_power", "distance_1000", "compare", "divmod_radix", "low_groups", "equal", "shift_coefficients", "is_unit_mod_radix", "modular_inverse_radix_power"]

@@ -1,0 +1,69 @@
+# Converted from Python: integrated/Reaper/tests/test_kontexa_cognition_server.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from http.server import ThreadingHTTPServer
+# py-import: from types import SimpleNamespace
+# py-import: import threading
+# py-import: import unittest
+# py-import: import urllib.request
+# py-import: from unittest.mock import patch
+# py-import: from kontexa.server import Handler, KontexaServer
+# class CognitiveApiTests(unittest.TestCase)
+# @classmethod
+craft CognitiveApiTests__setUpClass(cls) {
+    # py-assign: cls.server = KontexaServer(('127.0.0.1', 0), Handler)
+    vary _tmp_assign := KontexaServer(["127.0.0.1", 0], Handler)
+    # py-assign: cls.server.jobs = SimpleNamespace()
+    change _tmp_assign := SimpleNamespace()
+    # py-assign: cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+    change _tmp_assign := threading["Thread"](cls["server"]["serve_forever"], true)
+    make _ := cls["thread"]["start"]()
+    # py-assign: cls.base = 'http://127.0.0.1:' + str(cls.server.server_port)
+    change _tmp_assign := ("http://127.0.0.1:" + str(cls["server"]["server_port"]))
+}
+
+# @classmethod
+craft CognitiveApiTests__tearDownClass(cls) {
+    make _ := cls["server"]["shutdown"]()
+    make _ := cls["server"]["server_close"]()
+    make _ := cls["thread"]["join"](2)
+}
+
+craft CognitiveApiTests__post_json(self, path, payload) {
+    make request := urllib["request"]["Request"]((self["base"] + path), json["dumps"](payload, false)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+    # py-with: urllib.request.urlopen(request, timeout=3)
+    yield json["load"](response)
+}
+
+craft CognitiveApiTests__test_cognition_endpoint_returns_sync_timeline_and_score(self) {
+    make result := self["post_json"]("/api/cognition", {"text": "# Opening\n\nCold water holds the room.\n\n# Ending\n\nCold water seals the choice."})
+    make _ := self["assertEqual"](result["schema"], "kontexa.cognition.v1")
+    make _ := self["assertIn"]("meaning_timeline", result)
+    make _ := self["assertIn"]("score_layer", result)
+    make _ := self["assertEqual"](len(result["sync_anchor"]), 64)
+}
+
+craft CognitiveApiTests__test_branch_endpoint_returns_four_review_only_options(self) {
+    make rows := "[{'strategy': strategy, 'text': 'Translation ' + strategy, 'meaning_gain': 'gain', 'meaning_loss': 'loss', 'adjacent_effect': 'neighboring sentence changes emphasis'} for strategy in ('literal', 'idiomatic', 'subtext', 'terminological')]"
+    # class FakeProvider
+    make model := "test-model"
+    craft FakeProvider____init__(self) {
+        # pass
+    }
+
+    craft FakeProvider__translate(self, messages) {
+        yield json["dumps"]({"branches": rows})
+    }
+
+    make payload := {"snippet": "cold water", "context": "The cold water marked the character's distance.", "source_lang": "English", "target_lang": "Ukrainian", "style": "Literary, restrained", "domain": "Literature"}
+    # py-with: patch('kontexa.server.load_config', return_value={'base_url': 'http://127.0.0.1:11434/v1', 'model': 'test-model', 'api_key': '', 'timeout': 20}), patch('kontexa.server.OpenAICompatibleProvider', FakeProvider)
+    make result := self["post_json"]("/api/branches", payload)
+    make _ := self["assertTrue"](result["requires_explicit_selection"])
+    make _ := self["assertEqual"]("[item['strategy'] for item in result['branches']]", ["literal", "idiomatic", "subtext", "terminological"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

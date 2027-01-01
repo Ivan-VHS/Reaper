@@ -1,0 +1,134 @@
+# Kaskad — Repository Kernel
+# Canonical Reaper (.rpr) contract for project identity, invariants and evidence.
+# This source is intentionally declarative; it does not replace the repository runtime.
+# The matrix is a normative incidence tensor, not a benchmark or runtime measurement.
+
+export craft repository_identity() {
+    yield {
+        "schema": "ivhs.repository.identity.v1",
+        "repository": "Ivan-VHS/Kaskad",
+        "product": "Kaskad",
+        "title": "Vyunenko Theory K3 Research Corpus",
+        "mission": "Maintain a mathematically precise research corpus and exact reference implementation for finite base-1000 cascade numbers and related structures.",
+        "primary_runtime": "Research material remains authoritative; Reaper describes research workflow and typed claims, while bounded computation is independently verified.",
+        "domain": "definitions, algebraic structures, exact arithmetic, proofs, counterexamples and reproducible computation",
+        "contract_language": "Reaper",
+        "source_extension": ".rpr",
+        "source_status": "declarative-contract",
+        "runtime_integration": "not-asserted"
+    }
+}
+
+export craft kernel_axioms() {
+    yield [
+        ["A1", "Definitions, domains, assumptions and notation precede every formal claim."],
+        ["A2", "A conjecture, proposed statement, proof and computational observation have distinct epistemic statuses."],
+        ["A3", "Finite computation and numerical experiments never substitute for an unrestricted mathematical proof."],
+        ["A4", "Exact arithmetic, provenance, citations and reproducibility metadata are preserved."]
+    ]
+}
+
+export craft repository_tensor() {
+    yield {
+        "schema": "ivhs.repository.evidence-tensor.v1",
+        "name": "invariant_evidence_incidence",
+        "rank": 2,
+        "shape": [4, 4],
+        "element_type": "binary",
+        "layout": "row-major",
+        "axes": {
+            "rows": ["definitions_precede_claims", "proof_status_is_explicit", "computation_is_not_promoted_to_proof", "results_are_reproducible"],
+            "columns": ["formal_statement", "proof_or_counterexample", "exact_reference_vectors", "reproducibility_record"]
+        },
+        "value_domain": [0, 1],
+        "value_semantics": "1 means the evidence dimension is mandatory for the row invariant; 0 means it is not mandatory for that row. These are contract flags, not quality scores.",
+        "values": [
+            [1, 1, 0, 0],
+            [1, 1, 0, 0],
+            [1, 1, 1, 1],
+            [1, 0, 1, 1]
+        ]
+    }
+}
+
+export craft tensor_shape_is_valid() {
+    make tensor := repository_tensor()
+    make values := tensor["values"]
+    yield tensor["rank"] == 2
+        and size(values) == tensor["shape"][0]
+        and size(values[0]) == tensor["shape"][1]
+        and size(values[1]) == tensor["shape"][1]
+        and size(values[2]) == tensor["shape"][1]
+        and size(values[3]) == tensor["shape"][1]
+}
+
+export craft tensor_required_evidence_count() {
+    make tensor := repository_tensor()
+    make values := tensor["values"]
+    vary count := 0
+    each row in values {
+        change count := count + (row :: sum())
+    }
+    yield count
+}
+
+export craft repository_patriotism() {
+    yield {
+        "name": "repository_patriotism",
+        "definition": "Disciplined stewardship of this repository's mission, source ownership, invariants, provenance and users.",
+        "duties": [
+        "Keep Kaskad mathematics-first and documentation-first.",
+        "Never rewrite a theorem, proof, axiom or research claim as a side effect of software work.",
+        "Preserve authorship, citation, notation and the ASCII-first executable-source boundary.",
+        "Prefer a precise counterexample or explicit unknown over an overstated result."
+        ],
+        "anti_dogma": "Criticism, counterexamples and honest defect reports are acts of stewardship. Loyalty never requires defending a defect or hiding uncertainty.",
+        "reject": [
+        "A theorem inferred from a passing test",
+        "Unlabelled numerical approximation",
+        "Unattributed or untraceable research material"
+        ]
+    }
+}
+
+export craft academic_method() {
+    yield {
+        "standard": "explicit-assumptions-and-reproducible-evidence",
+        "protocol": [
+            ["definition", "Define terms, scope, units and boundaries before making a claim."],
+            ["assumptions", "List assumptions and identify which conclusions depend on them."],
+            ["model", "State the model, representation, algorithm and applicable domain."],
+            ["verification", "Separate syntax checks, tests, finite verification, proof and empirical observation."],
+            ["falsification", "Record counterexamples, failure conditions and observations that would disconfirm the claim."],
+            ["reproducibility", "Record input identity, version, method, environment and expected result."],
+            ["limitations", "State unsupported cases, unresolved uncertainty and maturity explicitly."]
+        ],
+        "epistemic_rule": "A test is not a proof; a benchmark is not a universal theorem; a specification is not runtime evidence."
+    }
+}
+
+export craft validate_repository_kernel() {
+    make tensor_ok := tensor_shape_is_valid()
+    make relation_count := tensor_required_evidence_count()
+    make axioms := kernel_axioms()
+    make patriotism := repository_patriotism()
+    make duties := patriotism["duties"]
+    yield tensor_ok and relation_count > 0 and size(axioms) == 4 and size(duties) >= 3
+}
+
+export craft repository_kernel() {
+    yield {
+        "schema": "ivhs.repository.kernel.v1",
+        "identity": repository_identity(),
+        "axioms": kernel_axioms(),
+        "tensor": repository_tensor(),
+        "patriotism": repository_patriotism(),
+        "academic_method": academic_method(),
+        "static_validation": {
+            "shape_valid": tensor_shape_is_valid(),
+            "required_evidence_relations": tensor_required_evidence_count(),
+            "kernel_valid": validate_repository_kernel()
+        },
+        "execution_boundary": "source-contract-only; repository runtime integration requires its own adapter and tests"
+    }
+}

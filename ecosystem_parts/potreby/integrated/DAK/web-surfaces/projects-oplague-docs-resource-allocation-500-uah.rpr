@@ -1,0 +1,28 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "budget.500uah", "500 UAH — симулятор распределения бюджета", "web", 360, 560, "budget-light", "document",
+        [
+            ["p.budget.root", "", "window", "root", "500 UAH — симулятор распределения бюджета", "", "visible", 0, "p.budget.session"],
+            ["p.budget.header", "p.budget.root", "header", "topbar", "500 UAH — симулятор распределения бюджета", "", "visible", 0, ""],
+            ["p.budget.main", "p.budget.root", "workspace_grid", "content", "Content area for 500 UAH — симулятор распределения бюджета", "", "visible", 0, ""],
+            ["p.budget.heading.1", "p.budget.main", "article", "primary", "Распределение 500 грн", "", "visible", 0, ""],
+            ["p.budget.heading.2", "p.budget.main", "article", "secondary", "Категории расходов", "", "visible", 0, ""],
+            ["p.budget.control.1", "p.budget.main", "select", "toolbar", "Сбалансированный Базовые продукты Транспортный резерв Перезагрузка контекста Бытовые расходники Знания и досуг", "p.budget.action.1", "visible", 1, ""],
+            ["p.budget.control.2", "p.budget.main", "button", "toolbar", "Сбросить к сбалансированному", "p.budget.action.2", "visible", 2, ""]
+        ],
+        [
+            ["p.budget.action.1", "select", "ui.write", false, "", "p.budget.control.1"],
+            ["p.budget.action.2", "reset", "ui.write", true, "", "p.budget.control.2"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "projects/oplague/docs/resource-allocation-500-uah.html", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "500 UAH — симулятор распределения бюджета"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

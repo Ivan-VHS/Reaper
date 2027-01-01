@@ -1,0 +1,100 @@
+# Converted from Python: integrated/Reaper/tests/test_bua.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class BUAManifestTests(unittest.TestCase)
+# @classmethod
+craft BUAManifestTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads((ROOT / 'language' / 'bua.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "language") / "bua.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.native = (ROOT / 'src' / 'bua.c').read_text(encoding='utf-8')
+    change _tmp_assign := ((ROOT / "src") / "bua.c")["read_text"]("utf-8")
+    # py-assign: cls.header = (ROOT / 'include' / 'reaper' / 'bua.h').read_text(encoding='utf-8')
+    change _tmp_assign := (((ROOT / "include") / "reaper") / "bua.h")["read_text"]("utf-8")
+    # py-assign: cls.umbrella = (ROOT / 'include' / 'reaper' / 'bua_core.h').read_text(encoding='utf-8')
+    change _tmp_assign := (((ROOT / "include") / "reaper") / "bua_core.h")["read_text"]("utf-8")
+    # py-assign: cls.source_module = (ROOT / 'stdlib' / 'bua.rpr').read_text(encoding='utf-8')
+    change _tmp_assign := ((ROOT / "stdlib") / "bua.rpr")["read_text"]("utf-8")
+}
+
+craft BUAManifestTests__test_twelve_domain_contract_is_unique(self) {
+    make domains := self["manifest"]["domains"]
+    make identifiers := "[item['id'] for item in domains]"
+    make contracts := "[item['contract'] for item in domains]"
+    make _ := self["assertEqual"](len(domains), 12)
+    make _ := self["assertEqual"](len(identifiers), len(set(identifiers)))
+    make _ := self["assertEqual"](len(contracts), len(set(contracts)))
+    make _ := self["assertIn"]("REAPER_BUA_DOMAIN_COUNT UINT32_C(12)", self["header"])
+    each identifier in identifiers {
+        make _ := self["assertIn"]("\"" ++ text(identifier) ++ "\"", self["native"])
+        make _ := self["assertIn"]("[\"" ++ text(identifier) ++ "\"", self["source_module"])
+    }
+}
+
+craft BUAManifestTests__test_all_thirty_legacy_names_have_one_domain_route(self) {
+    make bindings := self["manifest"]["legacy_bindings"]
+    make identifiers := "[item['id'] for item in bindings]"
+    make domain_ids := "{item['id'] for item in self.manifest['domains']}"
+    make _ := self["assertEqual"](len(bindings), 30)
+    make _ := self["assertEqual"](len(identifiers), len(set(identifiers)))
+    make _ := self["assertEqual"](Counter("(item['source_registry'] for item in bindings)"), {"framework-federation": 20, "framework-family": 10})
+    each item in bindings {
+        make _ := self["assertIn"](item["domain"], domain_ids)
+        make _ := self["assertEqual"](item["state"], "inventory-only")
+        make _ := self["assertIn"]("LEGACY(\"" ++ text(item["id"]) ++ "\"", self["native"])
+        make _ := self["assertIn"]("[\"" ++ text(item["id"]) ++ "\"", self["source_module"])
+    }
+}
+
+craft BUAManifestTests__test_public_entrypoints_and_build_registration_exist(self) {
+    make cmake := (ROOT / "CMakeLists.txt")["read_text"]("utf-8")
+    make _ := self["assertIn"]("add_library(reaper_bua STATIC src/bua.c)", cmake)
+    make _ := self["assertIn"]("add_executable(reaper-bua-tests tests/test_bua.c)", cmake)
+    make _ := self["assertIn"]("native-bua-unified-core", cmake)
+    make _ := self["assertIn"]("python-bua-contract", cmake)
+    make _ := self["assertIn"]("python-bua-source-integration", cmake)
+    make _ := self["assertEqual"](self["manifest"]["public_entrypoints"]["c_header"], "include/reaper/bua.h")
+    make _ := self["assertEqual"](self["manifest"]["public_entrypoints"]["c_umbrella_header"], "include/reaper/bua_core.h")
+    make _ := self["assertIn"]("target_link_libraries(reaper_bua PUBLIC", cmake)
+    make _ := self["assertIn"]("install(FILES include/reaper/bua.h include/reaper/bua_core.h", cmake)
+}
+
+craft BUAManifestTests__test_source_facade_maps_all_domains_and_foundations(self) {
+    make aggregation := self["manifest"]["source_aggregation"]
+    make _ := self["assertEqual"](aggregation["domain_count"], 12)
+    make _ := self["assertEqual"](len(aggregation["domains"]), 12)
+    make _ := self["assertEqual"](aggregation["foundation_groups"]["group_count"], 14)
+    make _ := self["assertEqual"](aggregation["foundation_groups"]["profile_count"], 66)
+    each domain in aggregation["domains"] {
+        make module_path := (ROOT / domain["module"])
+        make _ := self["assertTrue"](module_path["is_file"](), domain["module"])
+        make _ := self["assertIn"]("import \"bua/" ++ text(domain["id"]) ++ ".rpr\"", self["source_module"])
+    }
+    make foundation_path := (ROOT / aggregation["foundation_groups"]["module"])
+    make _ := self["assertTrue"](foundation_path["is_file"]())
+    make _ := self["assertEqual"](len(aggregation["compatibility_providers"]), 15)
+    make _ := self["assertEqual"](len(aggregation["atomic_contracts"]), 21)
+}
+
+craft BUAManifestTests__test_native_aggregate_headers_resolve(self) {
+    make paths := re["findall"]("#include \"reaper/([^\"]+)\"", self["umbrella"])
+    make _ := self["assertGreaterEqual"](len(paths), 35)
+    each name in paths {
+        make _ := self["assertTrue"]((((ROOT / "include") / "reaper") / name)["is_file"](), name)
+    }
+    make native := self["manifest"]["native_aggregation"]
+    make _ := self["assertEqual"](native["target"], "reaper_bua")
+    make cmake := (ROOT / "CMakeLists.txt")["read_text"]("utf-8")
+    each target in native["links"] {
+        make _ := self["assertIn"](target, cmake)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

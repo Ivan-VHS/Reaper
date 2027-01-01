@@ -1,0 +1,244 @@
+# Converted from Python: source-portfolio/OPlague/tools/driver_apply.py
+# Target language: Reaper (.rpr)
+
+# Explicit, plan-bound Windows driver install/update adapter.
+#
+# Inspection and planning stay read-only. This module delegates the actual
+# package-store operation to the fixed Windows System32 pnputil.exe executable.
+# It never runs a package installer, shell command, script, or DLL.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: from collections.abc import Iterable, Mapping
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from tools.dry_run import check_plan_freshness
+# py-import: from tools.inf_catalog import parse_inf_document
+make _TIMEOUT_SECONDS := 180
+make _MAX_OUTPUT_CHARS := 16384
+make _SUPPORTED_OPERATIONS := ["install", "update"]
+# class DriverApplyError(ValueError)
+# A driver operation failed a required safety precondition.
+craft _plan_digest(plan) {
+    make unsigned := "{key: value for key, value in plan.items() if key != 'plan_sha256'}"
+    # py-try
+    make encoded := json["dumps"](unsigned, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise DriverApplyError(f'plan is not finite JSON: {error}') from error
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+craft _reject_symlink_chain(path) {
+    make absolute := Path(os["path"]["abspath"](os["fspath"](path)))
+    vary current := Path(absolute["anchor"])
+    each part in absolute["parts"][slice_range(1, nothing)] {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            # py-stmt: raise DriverApplyError(f'symbolic link paths are not accepted: {current}')
+        }
+    }
+}
+
+craft _resolve_file(value, label) {
+    make path := Path(value)["expanduser"]()
+    make _ := _reject_symlink_chain(path)
+    # py-try
+    make resolved := path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise DriverApplyError(f'{label} cannot be resolved: {error}') from error
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise DriverApplyError(f'{label} must be an existing regular file')
+    }
+    yield resolved
+}
+
+craft _resolve_directory(value, label) {
+    make path := Path(value)["expanduser"]()
+    make _ := _reject_symlink_chain(path)
+    # py-try
+    make resolved := path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise DriverApplyError(f'{label} cannot be resolved: {error}') from error
+    if (not resolved["is_dir"]()) {
+        # py-stmt: raise DriverApplyError(f'{label} must be an existing directory')
+    }
+    yield resolved
+}
+
+craft _sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _read_inf_evidence(path) {
+    make raw := path["read_bytes"]()
+    if raw["startswith"](["b'\\\\xff\\\\xfe'", "b'\\\\xfe\\\\xff'"]) {
+        vary content := raw["decode"]("utf-16")
+    } else {
+        # py-try
+        vary content := raw["decode"]("utf-8-sig")
+        # py-except UnicodeDecodeError
+        change content := raw["decode"]("cp1252", "replace")
+    }
+    # py-try
+    yield parse_inf_document(content)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise DriverApplyError(f'selected INF could not be parsed: {error}') from error
+}
+
+craft _is_administrator() {
+    if (os["name"] != "nt") {
+        yield false
+    }
+    # py-try
+    yield bool(ctypes["windll"]["shell32"]["IsUserAnAdmin"]())
+    # py-except (AttributeError, OSError)
+    yield false
+}
+
+craft _system_pnputil() {
+    make windir := (os["environ"]["get"]("WINDIR") or os["environ"]["get"]("SystemRoot"))
+    if (not windir) {
+        # py-stmt: raise DriverApplyError('WINDIR is not available')
+    }
+    make system32 := (Path(windir) / "System32")["resolve"](true)
+    make candidate := (system32 / "pnputil.exe")
+    make _ := _reject_symlink_chain(candidate)
+    # py-try
+    make resolved := candidate["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise DriverApplyError(f'system pnputil.exe is unavailable: {error}') from error
+    if ((resolved["parent"] != system32) or (resolved["name"]["casefold"]() != "pnputil.exe") or (not resolved["is_file"]())) {
+        # py-stmt: raise DriverApplyError('pnputil.exe did not resolve to the fixed Windows System32 location')
+    }
+    yield resolved
+}
+
+craft apply_driver_plan(plan) {
+    # Apply a reviewed plan after revalidating package, INF, device and intent.
+    #
+    #     confirmation must be exactly INSTALL DRIVER <plan_sha256> or UPDATE DRIVER
+    #     <plan_sha256>. Current device records must come from a fresh Windows PnP query.
+    #
+    if ((not isinstance(plan, Mapping)) or (plan["get"]("schema") != "oplage.driver-operation-plan.v1")) {
+        # py-stmt: raise DriverApplyError('unsupported driver operation plan')
+    }
+    make digest := plan["get"]("plan_sha256")
+    if ((not isinstance(digest, str)) or (digest != _plan_digest(plan))) {
+        # py-stmt: raise DriverApplyError('plan digest is invalid or the plan was modified')
+    }
+    if (plan["get"]("status") != "ready-for-review") {
+        # py-stmt: raise DriverApplyError('only ready-for-review plans can be applied')
+    }
+    if ((plan["get"]("will_modify_system") != false) or (plan["get"]("execution_performed") != false) or (plan["get"]("execution_mode") != "explicit-approval-only")) {
+        # py-stmt: raise DriverApplyError('plan is not eligible for explicit-approval execution')
+    }
+    make operation := plan["get"]("operation")
+    if (not (operation in _SUPPORTED_OPERATIONS)) {
+        # py-stmt: raise DriverApplyError('only install and update are executable; rollback remains plan-only')
+    }
+    make target := plan["get"]("target")
+    make preconditions := plan["get"]("preconditions")
+    make security := plan["get"]("security_evidence")
+    make match_py := plan["get"]("compatibility_evidence")
+    if (not all("(isinstance(value, Mapping) for value in (target, preconditions, security, match))")) {
+        # py-stmt: raise DriverApplyError('plan is missing target, precondition or evidence fields')
+    }
+    if ((security["get"]("audit_status") != "passed") or (security["get"]("signature_status") != "trusted")) {
+        # py-stmt: raise DriverApplyError('the plan must contain passed audit and trusted-signature evidence')
+    }
+    if ((match_py["get"]("matched") != true) or (match_py["get"]("match_type") != "hardware-id")) {
+        # py-stmt: raise DriverApplyError('only an exact Hardware ID match is eligible for installation')
+    }
+    if (plan["get"]("execution_supported") != true) {
+        # py-stmt: raise DriverApplyError('plan is not bound to an exact INF SHA-256 and trusted execution evidence')
+    }
+    if ((plan["get"]("blockers") != []) or (plan["get"]("warnings") != [])) {
+        # py-stmt: raise DriverApplyError('plans with blockers or review warnings cannot be applied')
+    }
+    make required_confirmation := text(operation["upper"]()) ++ " DRIVER " ++ text(digest)
+    if ((not isinstance(confirmation, str)) or (confirmation["strip"]() != required_confirmation)) {
+        # py-stmt: raise DriverApplyError(f'explicit confirmation must exactly equal: {required_confirmation}')
+    }
+    make package := _resolve_file(package_path, "package_path")
+    make root := _resolve_directory(package_root, "package_root")
+    make inf := _resolve_file(inf_path, "inf_path")
+    if (inf["suffix"]["casefold"]() != ".inf") {
+        # py-stmt: raise DriverApplyError('inf_path must identify an INF file')
+    }
+    # py-try
+    make _ := inf["relative_to"](root)
+    # py-except ValueError
+    # py-stmt: raise DriverApplyError('selected INF must be inside the approved extracted package root') from error
+    make expected_inf_digest := preconditions["get"]("inf_sha256")
+    if ((not isinstance(expected_inf_digest, str)) or (len(expected_inf_digest) != 64)) {
+        # py-stmt: raise DriverApplyError('the plan is not bound to a selected INF SHA-256')
+    }
+    if (_sha256(inf) != expected_inf_digest) {
+        # py-stmt: raise DriverApplyError('selected INF SHA-256 changed since plan creation')
+    }
+    make inf_evidence := _read_inf_evidence(inf)
+    make target_id := target["get"]("device_instance_id")
+    make matched_id := match_py["get"]("matched_device_id")
+    make matched_inf_id := match_py["get"]("matched_inf_id")
+    if ((not isinstance(target_id, str)) or (not target_id["strip"]())) {
+        # py-stmt: raise DriverApplyError('plan has no target device instance ID')
+    }
+    if ((not isinstance(matched_id, str)) or (not isinstance(matched_inf_id, str)) or (matched_id["casefold"]() != matched_inf_id["casefold"]())) {
+        # py-stmt: raise DriverApplyError('plan does not contain one exact matched Hardware ID')
+    }
+    make declared_inf_ids := inf_evidence["get"]("device_ids", [])
+    if ((not isinstance(declared_inf_ids, list)) or (not (matched_inf_id["casefold"]() in "{value.casefold() for value in declared_inf_ids if isinstance(value, str)}"))) {
+        # py-stmt: raise DriverApplyError('selected INF does not declare the Hardware ID bound to the plan')
+    }
+    make freshness := check_plan_freshness(plan, _sha256(package), target_id, current_inventory_revision)
+    if (not freshness["fresh"]) {
+        # py-stmt: raise DriverApplyError('operation plan is stale: ' + '; '.join(freshness['reasons']))
+    }
+    if isinstance(current_devices, [str, bytes]) {
+        # py-stmt: raise DriverApplyError('current_devices must be a sequence of PnP device records')
+    }
+    vary selected_device := nothing
+    each device in current_devices {
+        if (not isinstance(device, Mapping)) {
+            continue
+        }
+        make current_id := device["get"]("pnp_id")
+        if (isinstance(current_id, str) and (current_id["casefold"]() == target_id["casefold"]())) {
+            change selected_device := device
+            break
+        }
+    }
+    if (selected_device == nothing) {
+        # py-stmt: raise DriverApplyError('target device is no longer present in the current PnP inventory')
+    }
+    make live_hardware_ids := selected_device["get"]("hardware_ids", [])
+    if ((not isinstance(live_hardware_ids, [list, tuple])) or (not (matched_id["casefold"]() in "{value.casefold() for value in live_hardware_ids if isinstance(value, str)}"))) {
+        # py-stmt: raise DriverApplyError('live PnP hardware IDs no longer contain the exact Hardware ID in the plan')
+    }
+    make windows := pick((is_windows == nothing), (os["name"] == "nt"), is_windows)
+    make elevated := pick((is_admin == nothing), _is_administrator(), is_admin)
+    if (not windows) {
+        # py-stmt: raise DriverApplyError('driver installation is supported only on Windows')
+    }
+    if (not elevated) {
+        # py-stmt: raise DriverApplyError('administrator elevation is required')
+    }
+    make argv := [str(_system_pnputil()), "/add-driver", str(inf), "/install"]
+    # py-try
+    make completed := process_runner(argv, true, true, "utf-8", "replace", _TIMEOUT_SECONDS, false, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise DriverApplyError(f'pnputil timed out after {_TIMEOUT_SECONDS} seconds') from error
+    # py-except OSError
+    # py-stmt: raise DriverApplyError(f'could not start system pnputil.exe: {error}') from error
+    make stdout := str((getattr(completed, "stdout", "") or ""))[slice_range(0, _MAX_OUTPUT_CHARS)]
+    make stderr := str((getattr(completed, "stderr", "") or ""))[slice_range(0, _MAX_OUTPUT_CHARS)]
+    yield {"schema": "oplage.driver-apply-result.v1", "status": pick((completed["returncode"] == 0), "applied", "failed"), "executed": true, "operation": operation, "plan_sha256": digest, "device_instance_id": target_id, "inf_sha256": expected_inf_digest, "return_code": int(completed["returncode"]), "stdout": stdout, "stderr": stderr, "policy": {"tool": "Windows System32 pnputil.exe", "shell": false, "package_payload_executed": false, "firmware_modified": false, "rollback_supported": false, "windows_driver_policy_is_final_gate": true}}
+}

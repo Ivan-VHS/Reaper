@@ -1,0 +1,19 @@
+# Shared hard bounds for untrusted project and media metadata.
+export craft max_project_width() { yield 16384 }
+export craft max_project_height() { yield 16384 }
+export craft max_fps() { yield 240 }
+export craft max_tracks() { yield 512 }
+export craft max_clips_per_track() { yield 10000 }
+export craft max_keyframes_per_property() { yield 100000 }
+export craft max_graph_nodes() { yield 4096 }
+export craft max_generation_prompt() { yield 12000 }
+export craft max_generation_shots() { yield 500 }
+export craft max_generation_references() { yield 256 }
+export craft max_render_queue() { yield 256 }
+export craft max_asset_records() { yield 100000 }
+
+export craft integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}

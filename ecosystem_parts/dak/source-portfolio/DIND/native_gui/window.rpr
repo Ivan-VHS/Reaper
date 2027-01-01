@@ -1,0 +1,39 @@
+# Native desktop window request. This is a capability request, not an OS window handle.
+export craft main_window_spec() {
+    yield [
+        "dind.native-window.v1",
+        "dind.main",
+        "DIND Studio",
+        1680,
+        1050,
+        1280,
+        800,
+        ["desktop.window.create"],
+        "resizable",
+        "maximized"
+    ]
+}
+
+export craft window_spec_valid(window) {
+    when kind(window) != "list" or size(window) != 10 { yield false }
+    when window[0] != "dind.native-window.v1" { yield false }
+    when kind(window[1]) != "text" or size(trim(window[1])) == 0 { yield false }
+    when kind(window[2]) != "text" or size(trim(window[2])) == 0 { yield false }
+    when kind(window[3]) != "number" or kind(window[4]) != "number" { yield false }
+    when kind(window[5]) != "number" or kind(window[6]) != "number" { yield false }
+    when window[3] < 1280 or window[4] < 800 or window[3] > 16384 or window[4] > 16384 { yield false }
+    when window[5] < 640 or window[6] < 480 { yield false }
+    when window[5] > window[3] or window[6] > window[4] { yield false }
+    when kind(window[7]) != "list" or len(window[7]) != 1 or window[7][0] != "desktop.window.create" { yield false }
+    when window[8] != "resizable" and window[8] != "fixed" { yield false }
+    when window[9] != "maximized" and window[9] != "windowed" { yield false }
+    yield true
+}
+
+export craft window_capability_request() {
+    yield ["desktop.window.create", "display", "explicit-host-grant-required"]
+}
+
+export craft window_lifecycle_event_valid(event) {
+    yield event == "created" or event == "shown" or event == "hidden" or event == "resized" or event == "focused" or event == "closed" or event == "failed"
+}

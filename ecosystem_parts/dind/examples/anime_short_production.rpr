@@ -1,0 +1,228 @@
+# Original 20-second short-anime production fixture for DIND.
+# This file contains project inputs and a Reaper plan compiler entry point.
+# It does not embed generated frames or claim a host has executed the plan.
+
+import "../generation/anime_pipeline.rpr" as anime
+
+export craft sample_anime_inputs() {
+    make character_reference := "asset://last-light-courier/aya/model-sheet-v1"
+    make world_reference := "asset://last-light-courier/rain-city/environment-v1"
+
+    make video_brief := [
+        "dind.video-brief.v1",
+        "last-light-courier-v1",
+        "An original cinematic anime short about Aya, a night courier, who races through a rain-soaked city to deliver a tiny glowing seed before the last train leaves. Build a clear beginning, escalating chase, quiet emotional reveal and a decisive final image. Keep Aya, her teal rain jacket, amber courier satchel, the silver bicycle and the rain-lit city visually identical across every shot.",
+        "No subtitles baked into picture, no logos, no watermark, no extra fingers, no duplicated limbs, no face drift, no costume changes, no bicycle geometry changes, no flicker, no jump cuts inside a shot, no unreadable signage, no random text.",
+        "anime",
+        "text-to-video",
+        480,
+        24,
+        1,
+        1920,
+        1080,
+        "16:9",
+        "cinema",
+        "full",
+        194726,
+        [character_reference, world_reference]
+    ]
+
+    make shots := [
+        [
+            "shot-001",
+            "Aya prepares to leave as the last train glows across the wet skyline.",
+            0,
+            96,
+            "Wide establishing frame. Aya checks the small glowing seed inside her amber courier satchel, then mounts the same silver bicycle. Preserve the short dark-teal bob, teal rain jacket, amber satchel and bicycle silhouette.",
+            "No wardrobe changes, no extra riders, no shape-shifting bicycle, no title text.",
+            "anime-cinematic",
+            "aya-rain-city-v1",
+            "24mm wide lens, slow lateral establishing move, eye-level composition.",
+            "Natural bicycle mount, restrained coat movement, rain falling consistently in depth.",
+            194726,
+            [character_reference, world_reference]
+        ],
+        [
+            "shot-002",
+            "Aya accelerates through a narrow street as the final-train signal changes.",
+            96,
+            216,
+            "Dynamic side-tracking shot through a rain-slick street. Aya pedals hard, amber satchel secured across her body; the glowing seed remains inside it. Neon reflections stretch across puddles.",
+            "No identity drift, no extra wheels, no bent bicycle frame, no chaotic camera shake.",
+            "anime-cinematic",
+            "aya-rain-city-v1",
+            "35mm side tracking shot, controlled parallax, low camera height.",
+            "Readable pedal cycle, coherent wheel rotation, flowing rain and jacket tails.",
+            194727,
+            [character_reference, world_reference]
+        ],
+        [
+            "shot-003",
+            "A delivery drone blocks the route; Aya makes one clean evasive turn.",
+            216,
+            336,
+            "Medium-wide three-quarter view. A small delivery drone crosses the lane; Aya leans the bicycle into one controlled turn under a warm shop awning. Keep her face, jacket, satchel and bicycle design unchanged.",
+            "No collisions, no duplicate drone, no broken anatomy, no impossible wheel deformation.",
+            "anime-cinematic",
+            "aya-rain-city-v1",
+            "50mm three-quarter tracking shot, motivated pan through the turn.",
+            "One continuous lean and recovery, believable wheel contact, rain streaks follow world direction.",
+            194728,
+            [character_reference, world_reference]
+        ],
+        [
+            "shot-004",
+            "Aya reaches the station just in time and reveals the seed's gentle light.",
+            336,
+            480,
+            "Quiet final push-in at the station platform. Aya places the glowing seed into a small empty planter beside the waiting train. The seed illuminates her familiar face and the rain fades behind the station glass.",
+            "No extra characters near the planter, no face morphing, no costume change, no baked captions.",
+            "anime-cinematic",
+            "aya-rain-city-v1",
+            "50mm intimate push-in, centered emotional close medium shot.",
+            "Gentle hand placement, subtle breathing, soft seed glow and rain settling outside.",
+            194729,
+            [character_reference, world_reference]
+        ]
+    ]
+
+    make story_plan := [
+        "dind.story-plan.v1",
+        video_brief[1],
+        [
+            ["scene-001", "The Last Train", "Aya prepares her urgent delivery beneath the station skyline.", 0, 96, ["shot-001"]],
+            ["scene-002", "Rain Run", "Aya races through the city and navigates one obstacle.", 96, 336, ["shot-002", "shot-003"]],
+            ["scene-003", "A Small Light", "The delivery is made and the emotional image resolves.", 336, 480, ["shot-004"]]
+        ]
+    ]
+
+    make character_bible := [
+        "dind.character-bible.v1",
+        "aya-courier",
+        1,
+        "Aya",
+        "A resourceful night courier who protects a small living thing during the city's final rainstorm.",
+        "Lean compact silhouette, short dark-teal bob, instantly recognizable amber satchel.",
+        "Warm expressive eyes, soft angular face, consistent three-quarter facial landmarks.",
+        "Short dark-teal bob with two stable side strands.",
+        "Teal waterproof jacket, dark charcoal trousers, amber cross-body courier satchel, simple dark shoes.",
+        "Matte waterproof nylon, brushed metal bicycle frame, translucent amber seed capsule.",
+        "palette-rain-amber",
+        [character_reference],
+        ["asset://last-light-courier/aya/turnaround-v1"],
+        ["asset://last-light-courier/aya/expression-sheet-v1"],
+        "original-voice-aya-v1",
+        "original"
+    ]
+
+    make world_bible := [
+        "dind.world-bible.v1",
+        "rain-city",
+        1,
+        "The Last Train District",
+        "A dense elevated rail district with narrow streets and a glass-roof station.",
+        "Layered concrete towers, compact storefronts, elevated railway and a glass station concourse.",
+        "Wet asphalt, dark concrete, brushed steel, glass and restrained neon signage.",
+        "Cool blue night ambience with motivated amber shop and train practicals.",
+        "Steady rain at the start, tapering to a fine drizzle at the station.",
+        "palette-rain-amber",
+        [world_reference],
+        ["asset://last-light-courier/rain-city/station-planter-v1"],
+        "Reflective streets, atmospheric depth, soft volumetric rain and controlled highlight bloom."
+    ]
+
+    make creative_direction := [
+        "dind.creative-direction.v1",
+        video_brief[1],
+        "original cinematic anime short",
+        "Hand-authored cel-inspired linework, stable painted backgrounds, restrained texture and expressive character acting.",
+        "Clear silhouettes, motivated camera movement, readable screen direction and deliberate emotional close-ups.",
+        "24mm establishing, 35mm tracking and 50mm character moments.",
+        "Cool city ambience with warm motivated practicals and a consistent key direction.",
+        "Deep blue-gray shadows, restrained cyan reflections and amber story highlights.",
+        "Readable bicycle motion, coherent cloth and rain, no uncontrolled camera jitter.",
+        "Fast but legible chase beats followed by a quiet held ending.",
+        "16:9",
+        "strict"
+    ]
+
+    make storyboard_panels := [
+        ["shot-001", "panel-001", 0, "Wide skyline and station in deep layers.", "Aya enters from frame left and checks the satchel.", "Aya looks toward the last train.", "Slow lateral establishing move.", "Blue night ambience, amber train practicals.", "The seed glows inside the satchel.", world_reference],
+        ["shot-002", "panel-002", 96, "Side-on tracking composition with wet reflections.", "Aya pedals through the center lane.", "Eyes on the station route.", "Low side tracking shot.", "Cool neon reflections with warm tail light.", "The last-train signal changes.", character_reference],
+        ["shot-003", "panel-003", 216, "Three-quarter view with the drone crossing foreground.", "Aya leans into one controlled evasive turn.", "Eyes follow the open lane.", "Motivated pan through the turn.", "Warm awning light separates Aya from the rain.", "The drone clears the path.", world_reference],
+        ["shot-004", "panel-004", 336, "Quiet medium close shot framed by station glass.", "Aya places the seed in the planter.", "Aya looks down, then smiles.", "Gentle centered push-in.", "Soft amber seed key against cool station ambience.", "The seed lights the planter as rain fades.", character_reference]
+    ]
+
+    make finishing_profile := [
+        "dind.finishing-profile.v1",
+        "last-light-courier-mp4",
+        "mp4",
+        "h264",
+        1920,
+        1080,
+        24,
+        1,
+        "rec709",
+        "acescg",
+        "rec709",
+        10,
+        48000,
+        "stereo",
+        -16.0,
+        -1.0,
+        "mov_text"
+    ]
+
+    make audio_plan := ["full", true, true, true, true, "en", "stereo"]
+
+    yield {
+        "video_brief": video_brief,
+        "shots": shots,
+        "story_plan": story_plan,
+        "character_bibles": [character_bible],
+        "world_bibles": [world_bible],
+        "creative_direction": creative_direction,
+        "storyboard_panels": storyboard_panels,
+        "finishing_profile": finishing_profile,
+        "audio_plan": audio_plan,
+        "request_id": "last-light-courier-v1",
+        "output_path": "deliveries/last-light-courier-v1.mp4",
+        "output_format": "mp4",
+        "motion_library_ref": ""
+    }
+}
+
+export craft compile_sample_anime_short(models, providers, preferred_model_id, motion_library_ref) {
+    make inputs := sample_anime_inputs()
+    yield anime.compile_short_anime(
+        inputs["video_brief"],
+        inputs["story_plan"],
+        inputs["shots"],
+        models,
+        providers,
+        inputs["audio_plan"],
+        preferred_model_id,
+        inputs["character_bibles"],
+        inputs["world_bibles"],
+        inputs["creative_direction"],
+        inputs["storyboard_panels"],
+        inputs["finishing_profile"],
+        inputs["request_id"],
+        inputs["output_path"],
+        inputs["output_format"],
+        motion_library_ref
+    )
+}
+
+export craft sample_model_registry() {
+    yield [
+        ["test-anime-1080p", "video-test", ["text-to-video", "script-to-video"], 1000, 3840, 2160, false, true, "qualified"]
+    ]
+}
+
+export craft sample_provider_registry() {
+    yield [
+        ["dind.provider.v1", "video-test", "1.0.0", "https", "host-managed", "vault://dind/video-test", "qualified", ["video.text_to_video", "video.storyboard_planning"]],
+        ["dind.provider.v1", "VentuSample", "1.0.0", "local", "host-managed", "host://ventusample", "qualified", ["audio.generation", "audio.mix_master"]]
+    ]
+}

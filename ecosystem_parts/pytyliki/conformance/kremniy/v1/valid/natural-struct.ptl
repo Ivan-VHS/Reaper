@@ -1,0 +1,18 @@
+module boot.info
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+type BootInfo = struct align(8) {
+  magic: u32 @offset(0);
+  version: u16 @offset(4);
+  flags: u16 @offset(6);
+  memory_base: u64 @offset(8);
+};
+contract boot_info_size: sizeof(BootInfo) == 16;
+contract boot_info_align: alignof(BootInfo) == 8;
+contract boot_info_flags: offsetof(BootInfo, flags) == 6;

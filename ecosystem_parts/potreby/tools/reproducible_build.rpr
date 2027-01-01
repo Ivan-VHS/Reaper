@@ -1,0 +1,152 @@
+# Converted from Python: tools/reproducible_build.py
+# Target language: Reaper (.rpr)
+
+# Run a CMake preset and record native build/test evidence.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import shlex
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REPORT_ROOT := ((ROOT / "build") / "reproducible")
+craft run(command, env, cwd) {
+    make started := datetime["now"](timezone["utc"])
+    make process := subprocess["run"](command, cwd, env, true, subprocess["PIPE"], subprocess["STDOUT"], false)
+    make finished := datetime["now"](timezone["utc"])
+    yield {"command": command, "started_utc": started["isoformat"](), "finished_utc": finished["isoformat"](), "exit_code": process["returncode"], "output": process["stdout"][slice_range((-200000), nothing)]}
+}
+
+craft source_epoch() {
+    # py-try
+    make completed := subprocess["run"](["git", "show", "-s", "--format=%ct", "HEAD"], ROOT, true, subprocess["PIPE"], subprocess["DEVNULL"], true)
+    make value := completed["stdout"]["strip"]()
+    if value["isdigit"]() {
+        yield value
+    }
+    # py-except (OSError, subprocess.CalledProcessError)
+    # pass
+    yield "0"
+}
+
+craft compiler_identity(preset) {
+    make cache_path := ((((ROOT / "build") / "presets") / preset) / "CMakeCache.txt")
+    make values := {}
+    if cache_path["is_file"]() {
+        each line in cache_path["read_text"]("utf-8", "replace")["splitlines"]() {
+            if (line["startswith"]("//") or line["startswith"]("#") or (not ("=" in line))) {
+                continue
+            }
+            # py-assign: key, value = line.split('=', 1)
+            vary _tmp_assign := line["split"]("=", 1)
+            make key := _tmp_assign[0]
+            make value := _tmp_assign[1]
+            change key := key["split"](":", 1)[0]
+            if (key in ["CMAKE_CXX_COMPILER", "CMAKE_CXX_COMPILER_ID", "CMAKE_CXX_COMPILER_VERSION", "CMAKE_GENERATOR"]) {
+                # py-assign: values[key] = value
+                change _tmp_assign := value
+            }
+        }
+    }
+    yield {"name": values["get"]("CMAKE_CXX_COMPILER_ID", "unknown"), "version": values["get"]("CMAKE_CXX_COMPILER_VERSION", "unknown"), "path": values["get"]("CMAKE_CXX_COMPILER", "unknown"), "generator": values["get"]("CMAKE_GENERATOR", "unknown")}
+}
+
+craft git_metadata() {
+    make commit := subprocess["run"](["git", "rev-parse", "HEAD"], ROOT, true, subprocess["PIPE"], subprocess["DEVNULL"], false)
+    make status := subprocess["run"](["git", "status", "--porcelain"], ROOT, true, subprocess["PIPE"], subprocess["DEVNULL"], false)
+    yield {"commit": pick((commit["returncode"] == 0), commit["stdout"]["strip"](), "unknown"), "working_tree_dirty": pick((status["returncode"] == 0), bool(status["stdout"]["strip"]()), nothing)}
+}
+
+craft artifact_hashes(directory) {
+    make records := []
+    make excluded := [".pdb", ".ilk", ".obj", ".o", ".lib", ".a"]
+    if (not directory["exists"]()) {
+        yield records
+    }
+    each path in sorted(directory["rglob"]("*")) {
+        if ((not path["is_file"]()) or (path["suffix"]["lower"]() in excluded)) {
+            continue
+        }
+        make digest := hashlib["sha256"]()
+        # py-with: path.open('rb')
+        each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+            make _ := digest["update"](chunk)
+        }
+        make _ := records["append"]({"path": path["relative_to"](ROOT)["as_posix"](), "size": path["stat"]()["st_size"], "sha256": digest["hexdigest"]()})
+    }
+    yield records
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--preset", ["linux-release", "windows-release"], true)
+    make _ := parser["add_argument"]("--skip-repository-audits", "store_true")
+    make _ := parser["add_argument"]("--enable-crypto", "store_true", "compile and test the libsodium Ed25519 path")
+    make _ := parser["add_argument"]("--enable-authored-animations", "store_true", "compile the native authored-atlas renderer and Sprite Forge")
+    make args := parser["parse_args"]()
+    make output_dir := (REPORT_ROOT / args["preset"])
+    make _ := output_dir["mkdir"](true, true)
+    make env := os["environ"]["copy"]()
+    make _ := env["update"]({"TZ": "UTC", "PYTHONHASHSEED": "0", "SOURCE_DATE_EPOCH": source_epoch()})
+    if (os["name"] != "nt") {
+        # py-assign: env['LC_ALL'] = 'C.UTF-8'
+        vary _tmp_assign := "C.UTF-8"
+        # py-assign: env['LANG'] = 'C.UTF-8'
+        vary _tmp_assign := "C.UTF-8"
+    }
+    make steps := []
+    make configure_command := ["cmake", "--preset", args["preset"]]
+    if args["enable_crypto"] {
+        make _ := configure_command["append"]("-DPOTREBY_ENABLE_REPLAY_SIGNATURES=ON")
+    }
+    if args["enable_authored_animations"] {
+        make _ := configure_command["append"]("-DPOTREBY_ENABLE_AUTHORED_ANIMATIONS=ON")
+    }
+    make configure := run(configure_command, env, ROOT)
+    make _ := steps["append"](configure)
+    if (configure["exit_code"] == 0) {
+        make _ := steps["append"](run(["cmake", "--build", "--preset", args["preset"], "--parallel"], env, ROOT))
+    }
+    if (steps[(-1)]["exit_code"] == 0) {
+        make test_command := ["ctest", "--preset", args["preset"], "--no-tests=error"]
+        if (args["preset"] == "windows-release") {
+            make _ := test_command["extend"](["-C", "Release"])
+        }
+        make _ := steps["append"](run(test_command, env, ROOT))
+    }
+    if ((steps[(-1)]["exit_code"] == 0) and (not args["skip_repository_audits"])) {
+        make validation_commands := [["python", "tools/validate_data.py"], ["python", "tools/validate_assets.py", "--sprite-manifest", "Manifests/sprite-atlas-manifest.v1.json", "--audio-manifest", "Manifests/audio-source-library.v1.json", "--layer-manifest", "Manifests/presentation-layers.v1.json", "--moveset", "Manifests/default-moveset.v1.json", "--asset-root", "."], ["python", "tools/validate_ecosystem_calibration.py"], ["python", "tools/repository_audit.py", "--check", "--json-out", str((output_dir / "repository-audit.json"))]]
+        each command in validation_commands {
+            make result := run(command, env, ROOT)
+            make _ := steps["append"](result)
+            if (result["exit_code"] != 0) {
+                break
+            }
+        }
+    }
+    make report := {"schema": "potreby.reproducible-build-report.v1", "preset": args["preset"], "recorded_at_utc": datetime["now"](timezone["utc"])["isoformat"](), "source_epoch": env["SOURCE_DATE_EPOCH"], "platform": platform["platform"](), "python": sys["version"], "cmake": run(["cmake", "--version"], env, ROOT), "compiler": compiler_identity(args["preset"]), "git": git_metadata(), "steps": steps, "success": (bool(steps) and all("(item['exit_code'] == 0 for item in steps)")), "artifacts": artifact_hashes((((ROOT / "build") / "presets") / args["preset"]))}
+    make report_path := (output_dir / "build-report.json")
+    make _ := report_path["write_text"]((json["dumps"](report, false, 2) + "\n"), "utf-8")
+    emit "Build evidence: " ++ text(report_path["relative_to"](ROOT))
+    emit "Result: " ++ text(pick(report["success"], "PASS", "FAIL"))
+    if (not report["success"]) {
+        each step in steps {
+            if (step["exit_code"] != 0) {
+                emit shlex["join"](step["command"])
+                emit step["output"][slice_range((-8000), nothing)]
+            }
+        }
+        yield 1
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

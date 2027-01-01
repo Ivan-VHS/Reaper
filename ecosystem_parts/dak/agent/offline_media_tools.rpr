@@ -1,0 +1,225 @@
+# Converted from Python: agent/offline_media_tools.py
+# Target language: Reaper (.rpr)
+
+# Offline-first ASR, TTS and OCR adapters using only preinstalled local assets.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import importlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from offline_ai_host import OfflineAIError
+make MAX_AUDIO_BYTES := (2 * (1024 ** 3))
+make MAX_IMAGE_BYTES := (128 * (1024 ** 2))
+make MAX_TEXT_CHARS := 100000
+craft offline_environment() {
+    make env := os["environ"]["copy"]()
+    make _ := env["update"]({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "WANDB_DISABLED": "true", "DO_NOT_TRACK": "1", "DISABLE_TELEMETRY": "1", "NO_PROXY": "*", "no_proxy": "*", "HTTP_PROXY": "", "HTTPS_PROXY": "", "ALL_PROXY": "", "http_proxy": "", "https_proxy": "", "all_proxy": ""})
+    yield env
+}
+
+craft require_local_file(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise OfflineAIError('input must be an existing regular local file, not a symlink')
+    }
+    make resolved := path["resolve"](true)
+    if (not (resolved["suffix"]["lower"]() in extensions)) {
+        # py-stmt: raise OfflineAIError('input file extension is not supported by this offline tool')
+    }
+    make size := resolved["stat"]()["st_size"]
+    if (not ((0 < size) and (size <= maximum_bytes))) {
+        # py-stmt: raise OfflineAIError('input file is empty or exceeds the offline tool size limit')
+    }
+    yield resolved
+}
+
+craft require_local_model_directory(path) {
+    if (path["is_symlink"]() or (not path["is_dir"]())) {
+        # py-stmt: raise OfflineAIError('ASR model must be an existing local non-symlink directory')
+    }
+    make model_dir := path["resolve"](true)
+    make required := [(model_dir / "model.bin"), (model_dir / "config.json")]
+    if any("(item.is_symlink() or not item.is_file() for item in required)") {
+        # py-stmt: raise OfflineAIError('local Whisper model must contain regular model.bin and config.json files')
+    }
+    make tokenizer_files := [(model_dir / "tokenizer.json"), (model_dir / "vocabulary.json")]
+    if (not any("(item.is_file() and (not item.is_symlink()) for item in tokenizer_files)")) {
+        # py-stmt: raise OfflineAIError('local Whisper model must contain tokenizer.json or vocabulary.json')
+    }
+    yield model_dir
+}
+
+craft prepare_output(path) {
+    if path["is_symlink"]() {
+        # py-stmt: raise OfflineAIError('output path must not be a symlink')
+    }
+    if (path["exists"]() and (not overwrite)) {
+        # py-stmt: raise OfflineAIError('output file already exists; pass --overwrite to replace it')
+    }
+    make _ := path["parent"]["mkdir"](true, true)
+    yield (path["parent"]["resolve"](true) / path["name"])
+}
+
+craft transcribe_audio(audio_path, model_dir) {
+    make audio := require_local_file(audio_path, [".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".aac"], MAX_AUDIO_BYTES)
+    make model := require_local_model_directory(model_dir)
+    if (not (device in ["cpu", "cuda"])) {
+        # py-stmt: raise OfflineAIError('ASR device must be cpu or cuda')
+    }
+    if (not (compute_type in ["int8", "int8_float16", "float16", "float32"])) {
+        # py-stmt: raise OfflineAIError('unsupported local ASR compute type')
+    }
+    if (isinstance(beam_size, bool) or (not ((1 <= beam_size) and (beam_size <= 10)))) {
+        # py-stmt: raise OfflineAIError('ASR beam size must be in 1..10')
+    }
+    if ((language != nothing) and ((not language["isalpha"]()) or (not (len(language) in [2, 3])))) {
+        # py-stmt: raise OfflineAIError('language must be a two- or three-letter language code')
+    }
+    make _ := os["environ"]["update"](offline_environment())
+    # py-try
+    make module := importlib["import_module"]("faster_whisper")
+    # py-except ImportError
+    # py-stmt: raise OfflineAIError('faster-whisper is not installed; install it from an offline wheelhouse') from error
+    # py-try
+    make engine := module["WhisperModel"](str(model), device, compute_type, true)
+    # py-assign: segments, info = engine.transcribe(str(audio), language=language, beam_size=beam_size, vad_filter=vad_filter)
+    vary _tmp_assign := engine["transcribe"](str(audio), language, beam_size, vad_filter)
+    make segments := _tmp_assign[0]
+    make info := _tmp_assign[1]
+    make results := []
+    make full_text := []
+    each segment in segments {
+        make text := str(segment["text"])["strip"]()
+        if text {
+            make _ := full_text["append"](text)
+        }
+        make _ := results["append"]({"start": float(segment["start"]), "end": float(segment["end"]), "text": text})
+    }
+    yield {"text": " "["join"](full_text), "segments": results, "language": getattr(info, "language", nothing), "language_probability": getattr(info, "language_probability", nothing), "model": str(model), "device": device, "network_access_performed": false}
+    # py-except OfflineAIError
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise OfflineAIError(f'local ASR inference failed: {error}') from error
+}
+
+craft synthesize_speech(text, model_path, output_path) {
+    if ((not isinstance(text, str)) or (not text["strip"]()) or (len(text) > MAX_TEXT_CHARS)) {
+        # py-stmt: raise OfflineAIError('TTS text must be non-empty and at most 100000 characters')
+    }
+    if (model_path["is_symlink"]() or (not model_path["is_file"]()) or (model_path["suffix"]["lower"]() != ".onnx")) {
+        # py-stmt: raise OfflineAIError('Piper voice must be an existing local ONNX model file')
+    }
+    make model := model_path["resolve"](true)
+    make sidecar := model["with_suffix"]((model["suffix"] + ".json"))
+    if (sidecar["is_symlink"]() or (not sidecar["is_file"]())) {
+        # py-stmt: raise OfflineAIError('Piper voice requires its local .onnx.json configuration sidecar')
+    }
+    make binary := shutil["which"](piper_binary)
+    if (binary == nothing) {
+        # py-stmt: raise OfflineAIError('Piper executable is unavailable; install it locally without a package download')
+    }
+    if (not ((1 <= timeout_seconds) and (timeout_seconds <= 600))) {
+        # py-stmt: raise OfflineAIError('TTS timeout must be in 1..600 seconds')
+    }
+    make output := prepare_output(output_path, overwrite)
+    # py-try
+    make result := subprocess["run"]([binary, "--model", str(model), "--output_file", str(output)], text, true, true, timeout_seconds, false, false, offline_environment())
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise OfflineAIError('local TTS process timed out') from error
+    # py-except OSError
+    # py-stmt: raise OfflineAIError(f'local TTS process could not start: {error}') from error
+    if (result["returncode"] != 0) {
+        # py-stmt: raise OfflineAIError('local TTS process failed: ' + result.stderr[-2000:])
+    }
+    if ((not output["is_file"]()) or (output["stat"]()["st_size"] <= 44)) {
+        # py-stmt: raise OfflineAIError('local TTS process did not produce a valid WAV output')
+    }
+    yield output
+}
+
+craft recognize_image_text(image_path) {
+    make image := require_local_file(image_path, [".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"], MAX_IMAGE_BYTES)
+    if ((not languages) or (len(languages) > 64) or any("(not (char.isalnum() or char in {'+', '_', '-'}) for char in languages)")) {
+        # py-stmt: raise OfflineAIError('OCR language list is invalid')
+    }
+    if (not ((0 <= page_segmentation_mode) and (page_segmentation_mode <= 13))) {
+        # py-stmt: raise OfflineAIError('OCR page segmentation mode must be in 0..13')
+    }
+    if (not ((1 <= timeout_seconds) and (timeout_seconds <= 600))) {
+        # py-stmt: raise OfflineAIError('OCR timeout must be in 1..600 seconds')
+    }
+    make binary := shutil["which"](tesseract_binary)
+    if (binary == nothing) {
+        # py-stmt: raise OfflineAIError('Tesseract is unavailable; install it locally with offline language data')
+    }
+    # py-try
+    make result := subprocess["run"]([binary, str(image), "stdout", "-l", languages, "--psm", str(page_segmentation_mode)], true, true, timeout_seconds, false, false, offline_environment())
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise OfflineAIError('local OCR process timed out') from error
+    # py-except OSError
+    # py-stmt: raise OfflineAIError(f'local OCR process could not start: {error}') from error
+    if (result["returncode"] != 0) {
+        # py-stmt: raise OfflineAIError('local OCR process failed: ' + result.stderr[-2000:])
+    }
+    yield {"text": result["stdout"]["strip"](), "language_data": languages, "image": str(image), "engine": "tesseract-local", "network_access_performed": false}
+}
+
+craft _write_json(path, document) {
+    make output := prepare_output(path, overwrite)
+    make _ := output["write_text"]((json["dumps"](document, false, 2) + "\n"), "utf-8")
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Offline ASR, TTS and OCR using preinstalled local models")
+    make commands := parser["add_subparsers"]("command", true)
+    make asr := commands["add_parser"]("asr", "transcribe audio with an existing local faster-whisper model")
+    make _ := asr["add_argument"]("--audio", Path, true)
+    make _ := asr["add_argument"]("--model-dir", Path, true)
+    make _ := asr["add_argument"]("--device", ["cpu", "cuda"], "cpu")
+    make _ := asr["add_argument"]("--compute-type", ["int8", "int8_float16", "float16", "float32"], "int8")
+    make _ := asr["add_argument"]("--language", nothing)
+    make _ := asr["add_argument"]("--output", Path, nothing)
+    make _ := asr["add_argument"]("--overwrite", "store_true")
+    make tts := commands["add_parser"]("tts", "synthesize speech with a local Piper voice")
+    make _ := tts["add_argument"]("--text", true)
+    make _ := tts["add_argument"]("--model", Path, true)
+    make _ := tts["add_argument"]("--output", Path, true)
+    make _ := tts["add_argument"]("--overwrite", "store_true")
+    make _ := tts["add_argument"]("--timeout", int, 120)
+    make ocr := commands["add_parser"]("ocr", "recognize text in a local image with Tesseract")
+    make _ := ocr["add_argument"]("--image", Path, true)
+    make _ := ocr["add_argument"]("--languages", "eng")
+    make _ := ocr["add_argument"]("--output", Path, nothing)
+    make _ := ocr["add_argument"]("--overwrite", "store_true")
+    make _ := ocr["add_argument"]("--timeout", int, 120)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "asr") {
+        vary result := transcribe_audio(args["audio"], args["model_dir"], args["device"], args["compute_type"], args["language"])
+        if args["output"] {
+            make _ := _write_json(args["output"], result, args["overwrite"])
+        }
+        emit json["dumps"](result, false, 2)
+        yield 0
+    }
+    if (args["command"] == "tts") {
+        make output := synthesize_speech(args["text"], args["model"], args["output"], args["overwrite"], args["timeout"])
+        emit json["dumps"]({"output": str(output), "network_access_performed": false}, false)
+        yield 0
+    }
+    vary result := recognize_image_text(args["image"], args["languages"], args["timeout"])
+    if args["output"] {
+        make _ := _write_json(args["output"], result, args["overwrite"])
+    }
+    emit json["dumps"](result, false, 2)
+    yield 0
+    # py-except (OfflineAIError, OSError, json.JSONDecodeError)
+    make _ := parser["exit"](2, "offline-media-tools: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

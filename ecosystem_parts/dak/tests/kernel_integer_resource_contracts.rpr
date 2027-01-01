@@ -1,0 +1,27 @@
+# Kernel memory and process records accept only finite integer counts.
+import "../kernel/memory.rpr" as memory
+import "../kernel/process.rpr" as process
+
+make pool := memory["create_pool"](4096, 1024)
+assert(memory["is_valid"](pool), "integer memory capacity and usage are valid")
+assert(memory["available"](pool) == 3072, "available bytes remain exact")
+assert(not memory["can_allocate"](pool, 0.5), "fractional byte allocation is rejected")
+
+vary fractional_capacity_rejected := false
+attempt {
+    memory["create_pool"](4096.5, 0)
+} recover failure {
+    change fractional_capacity_rejected := true
+}
+assert(fractional_capacity_rejected, "fractional pool capacity must fail closed")
+
+make valid_process := process["create"](1, "init", 10, "ready", 4096)
+assert(process["is_valid"](valid_process), "integer process accounting is valid")
+assert(not process["is_valid"]([1.5, "fractional-pid", 1, "ready", 0]),
+    "fractional process IDs are rejected")
+assert(not process["is_valid"]([2, "init", 1.25, "ready", 0]),
+    "fractional scheduler priorities are rejected")
+assert(not process["is_valid"]([3, "init", 1, "ready", 1.5]),
+    "fractional memory byte counts are rejected")
+
+emit "DAK_KERNEL_INTEGER_RESOURCE_CONTRACTS:PASS"

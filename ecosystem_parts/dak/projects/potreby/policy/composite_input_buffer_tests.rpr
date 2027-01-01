@@ -1,0 +1,11 @@
+import "input_buffer.neka.rpr" as input_buffer
+
+assert(input_buffer["input_buffer_neka"](0) == 1, "empty ring admits an input")
+assert(input_buffer["input_buffer_neka"](7) == 1, "last free slot admits an input")
+assert(input_buffer["input_buffer_neka"](8) == 0, "full ring rejects an input")
+assert(input_buffer["input_buffer_neka"](9) == 0, "oversized count fails closed")
+assert(input_buffer["input_buffer_neka"](-1) == 0, "negative count fails closed")
+assert(input_buffer["input_buffer_neka"](3.5) == 0, "fractional count fails closed")
+assert(input_buffer["input_buffer_neka"]("8") == 0, "non-numeric count fails closed")
+
+emit "POTREBY_INPUT_BUFFER_COMPOSITE_V1:PASS"

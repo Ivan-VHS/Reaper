@@ -1,0 +1,65 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_i18n.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.i18n import LocaleContext, canonical_locale_tag
+# class LocaleTagTests(unittest.TestCase)
+craft LocaleTagTests__test_canonicalizes_language_script_and_region(self) {
+    make _ := self["assertEqual"](canonical_locale_tag("zh-hans-cn"), "zh-Hans-CN")
+    make _ := self["assertEqual"](canonical_locale_tag("sr_latn_rs"), "sr-Latn-RS")
+}
+
+craft LocaleTagTests__test_accepts_extensions_and_private_use(self) {
+    make _ := self["assertEqual"](canonical_locale_tag("en-US-u-ca-gregory"), "en-US-u-ca-gregory")
+    make _ := self["assertEqual"](canonical_locale_tag("x-local-test"), "x-local-test")
+}
+
+craft LocaleTagTests__test_accepts_registered_grandfathered_language_tags(self) {
+    make cases := {"i-klingon": "i-klingon", "EN-gb-OED": "en-GB-oed", "no-BOK": "no-bok", "zh-guoyu": "zh-guoyu", "sgn-be-fr": "sgn-BE-FR"}
+    each _item in cases["items"]() {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertEqual"](canonical_locale_tag(value), expected)
+    }
+}
+
+craft LocaleTagTests__test_rejects_unknown_irregular_language_tag(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := canonical_locale_tag("i-unknown")
+}
+
+craft LocaleTagTests__test_rejects_malformed_tags(self) {
+    each value in ["", "en--US", "a", "en-u", "en-u-ca-ca"] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(ValueError)
+        make _ := canonical_locale_tag(value)
+    }
+}
+
+craft LocaleTagTests__test_catalog_fallback_and_rtl(self) {
+    make root := LocaleContext["load"]("ar-EG")
+    make _ := self["assertEqual"](root["resolved_tag"], "ar")
+    make _ := self["assertEqual"](root["direction"], "rtl")
+    make _ := self["assertEqual"](root["message"]("common.action.save"), "حفظ")
+}
+
+craft LocaleTagTests__test_direction_ignores_script_like_extension_subtags(self) {
+    make context := LocaleContext["load"]("en-u-kn-arab")
+    make _ := self["assertEqual"](context["direction"], "ltr")
+}
+
+craft LocaleTagTests__test_explicit_script_controls_text_direction(self) {
+    make _ := self["assertEqual"](LocaleContext["load"]("ar-Latn")["direction"], "ltr")
+    make _ := self["assertEqual"](LocaleContext["load"]("ar-Arab")["direction"], "rtl")
+}
+
+craft LocaleTagTests__test_unknown_valid_locale_uses_source_messages(self) {
+    make context := LocaleContext["load"]("sw-TZ")
+    make _ := self["assertEqual"](context["requested_tag"], "sw-TZ")
+    make _ := self["assertEqual"](context["resolved_tag"], "en")
+    make _ := self["assertEqual"](context["message"]("common.action.save"), "Save")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

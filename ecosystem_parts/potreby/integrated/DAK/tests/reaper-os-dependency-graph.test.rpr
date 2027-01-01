@@ -1,0 +1,33 @@
+# Converted from JavaScript Module: integrated/DAK/tests/reaper-os-dependency-graph.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+# mjs: import { validateDependencyGraphDocument, validateReaperOsDependencyGraph } from "../tools/validate_reaper_os_dependency_graph.mjs";
+
+make graph := JSON.parse(readFileSync(resolve("federation/reaper-os-dependency-graph.v1.json"), "utf8"))
+make repositories := JSON.parse(readFileSync(resolve("federation/repository-os.v1.json"), "utf8"))
+
+# mjs: test("Reaper OS dependency graph and planned package sources are consistent", () => {
+  # mjs: assert.deepEqual(validateReaperOsDependencyGraph(), []);
+# mjs: });
+
+# mjs: test("dependency graph rejects a package cycle", () => {
+  make cyclic := structuredClone(graph)
+  # mjs: cyclic.packages.find(item => item.id === "kernel.cryo").depends_on.push("ui.desktop.shell");
+  # mjs: assert.ok(validateDependencyGraphDocument(cyclic, repositories).some(message => message.includes("cycle")));
+# mjs: });
+
+# mjs: test("dependency graph rejects an unknown package reference", () => {
+  make invalid := structuredClone(graph)
+  # mjs: invalid.packages.find(item => item.id === "storage.wal").depends_on.push("storage.not-real");
+  # mjs: assert.ok(validateDependencyGraphDocument(invalid, repositories).some(message => message.includes("unknown package dependency")));
+# mjs: });
+
+# mjs: test("dependency graph does not promote planned sources to active repositories", () => {
+  make invalid := structuredClone(repositories)
+  # mjs: invalid.package_repositories.push({ id: "repo.core.os", format: "custom", status: "specified" });
+  # mjs: assert.ok(validateDependencyGraphDocument(graph, invalid).some(message => message.includes("must not be promoted")));
+# mjs: });

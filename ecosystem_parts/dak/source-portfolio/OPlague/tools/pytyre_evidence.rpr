@@ -1,0 +1,191 @@
+# Converted from Python: source-portfolio/OPlague/tools/pytyre_evidence.py
+# Target language: Reaper (.rpr)
+
+# Deterministic, read-only OPlague evidence envelopes for the PytyRe bridge.
+#
+# The module serializes already-inspected metadata. It never opens device nodes,
+# reads package payloads, installs drivers, or turns finite observations into proof.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+make SCHEMA := "pytyre.oplage-evidence.v1"
+make MAX_RECORDS := 20000
+make MAX_METRICS_PER_RECORD := 128
+make MAX_SOURCE_BYTES := ((512 * 1024) * 1024)
+make _MAX_TEXT := 768
+make _HASH := re["compile"]("^[0-9a-f]{64}$")
+make _REVISION := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+make _TOKEN := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+make _RECORD_KINDS := ["device", "driver", "measurement"]
+make _RECORD_STATES := ["observed", "unknown", "assumption", "finite_check"]
+make _METRIC_STATES := ["known", "unknown", "approximate"]
+craft _text(value, field, limit) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError(f'{field} must be text')
+    }
+    if ((not value) or (len(value) > limit) or (value != value["strip"]())) {
+        # py-stmt: raise ValueError(f'{field} must contain 1..{limit} trimmed characters')
+    }
+    if any("(ord(ch) < 32 or ord(ch) == 127 for ch in value)") {
+        # py-stmt: raise ValueError(f'{field} contains a control character')
+    }
+    yield value
+}
+
+craft _integer(value, field, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{field} must be an integer')
+    }
+    if ((value < minimum) or (value > maximum)) {
+        # py-stmt: raise ValueError(f'{field} is outside its allowed range')
+    }
+    yield value
+}
+
+craft _source_path(value) {
+    make path := _text(value, "source_path")
+    if (path["startswith"](["/", "\\"]) or ("\\" in path) or (":" in path)) {
+        # py-stmt: raise ValueError('source_path must be a relative POSIX path')
+    }
+    make parts := path["split"]("/")
+    if any("(part in {'', '.', '..'} for part in parts)") {
+        # py-stmt: raise ValueError('source_path contains an unsafe path component')
+    }
+    yield path
+}
+
+craft _metric_value(value, field) {
+    if (isinstance(value, bool) or (value == nothing)) {
+        # py-stmt: raise TypeError(f'{field} must be a finite number or bounded text')
+    }
+    if isinstance(value, int) {
+        vary rendered := str(value)
+    } else {
+        if isinstance(value, float) {
+            if (not math["isfinite"](value)) {
+                # py-stmt: raise ValueError(f'{field} must be finite')
+            }
+            vary rendered := format(value, ".17g")
+        } else {
+            if isinstance(value, str) {
+                vary rendered := _text(value, field, 96)
+            } else {
+                # py-stmt: raise TypeError(f'{field} must be a finite number or bounded text')
+            }
+        }
+    }
+    if ((not rendered) or (len(rendered) > 96)) {
+        # py-stmt: raise ValueError(f'{field} is too large')
+    }
+    yield rendered
+}
+
+craft _normalize_metric(metric) {
+    if (not isinstance(metric, Mapping)) {
+        # py-stmt: raise TypeError('metric records must be mappings')
+    }
+    make metric_id := _text(metric["get"]("id"), "metric.id", 128)
+    if (not _TOKEN["fullmatch"](metric_id)) {
+        # py-stmt: raise ValueError('metric.id contains unsupported characters')
+    }
+    make state := _text(metric["get"]("state"), "metric.state", 16)
+    if (not (state in _METRIC_STATES)) {
+        # py-stmt: raise ValueError(f'unsupported metric state: {state}')
+    }
+    vary unit := metric["get"]("unit", "1")
+    change unit := _text(unit, "metric.unit", 32)
+    make value := metric["get"]("value")
+    if (state == "unknown") {
+        if (not (value in [nothing, ""])) {
+            # py-stmt: raise ValueError('unknown metrics must not carry a value')
+        }
+        vary rendered := ""
+    } else {
+        vary rendered := _metric_value(value, "metric.value")
+    }
+    yield {"id": metric_id, "state": state, "value": rendered, "unit": unit}
+}
+
+craft _normalize_record(record) {
+    if (not isinstance(record, Mapping)) {
+        # py-stmt: raise TypeError('evidence records must be mappings')
+    }
+    make record_id := _text(record["get"]("record_id"), "record_id", 128)
+    if (not _TOKEN["fullmatch"](record_id)) {
+        # py-stmt: raise ValueError('record_id contains unsupported characters')
+    }
+    make kind := _text(record["get"]("kind"), "kind", 16)
+    make state := _text(record["get"]("state"), "state", 24)
+    if (not (kind in _RECORD_KINDS)) {
+        # py-stmt: raise ValueError(f'unsupported evidence kind: {kind}')
+    }
+    if (not (state in _RECORD_STATES)) {
+        # py-stmt: raise ValueError(f'unsupported evidence state: {state}')
+    }
+    make subject_id := _text(record["get"]("subject_id"), "subject_id", 256)
+    make metrics := record["get"]("metrics", [])
+    if (not isinstance(metrics, [list, tuple])) {
+        # py-stmt: raise TypeError('metrics must be a list or tuple')
+    }
+    if (len(metrics) > MAX_METRICS_PER_RECORD) {
+        # py-stmt: raise ValueError(f'record exceeds {MAX_METRICS_PER_RECORD} metrics')
+    }
+    make normalized := sorted("(_normalize_metric(item) for item in metrics)", "lambda x: x['id']")
+    make metric_ids := "[item['id'] for item in normalized]"
+    if (len(set(metric_ids)) != len(metric_ids)) {
+        # py-stmt: raise ValueError('duplicate metric id in evidence record')
+    }
+    yield {"record_id": record_id, "kind": kind, "subject_id": subject_id, "state": state, "metrics": normalized}
+}
+
+craft build_manifest(records) {
+    # Build a stable envelope from a frozen, read-only inspection snapshot.
+    make repository := _text(repository, "repository", 128)
+    if (repository["count"]("/") != 1) {
+        # py-stmt: raise ValueError('repository must use owner/name form')
+    }
+    make revision := _text(revision, "revision", 64)
+    if (not _REVISION["fullmatch"](revision)) {
+        # py-stmt: raise ValueError('revision must be a 40- or 64-character lowercase hex hash')
+    }
+    make source_path := _source_path(source_path)
+    make source_sha256 := _text(source_sha256, "source_sha256", 64)
+    if (not _HASH["fullmatch"](source_sha256)) {
+        # py-stmt: raise ValueError('source_sha256 must be a lowercase SHA-256 digest')
+    }
+    make source_size := _integer(source_size, "source_size", 0, MAX_SOURCE_BYTES)
+    make observed_at_ns := _integer(observed_at_ns, "observed_at_ns", 1, ((2 ** 63) - 1))
+    if (not isinstance(records, [list, tuple])) {
+        # py-stmt: raise TypeError('records must be a list or tuple')
+    }
+    if (len(records) > MAX_RECORDS) {
+        # py-stmt: raise ValueError(f'manifest exceeds {MAX_RECORDS} records')
+    }
+    make normalized := sorted("(_normalize_record(record) for record in records)", "lambda x: x['record_id']")
+    make record_ids := "[item['record_id'] for item in normalized]"
+    if (len(set(record_ids)) != len(record_ids)) {
+        # py-stmt: raise ValueError('duplicate evidence record_id')
+    }
+    make body := {"schema": SCHEMA, "version": 1, "repository": repository, "revision": revision, "source": {"path": source_path, "sha256": source_sha256, "size_bytes": source_size}, "observed_at_ns": observed_at_ns, "mode": "read_only_snapshot", "epistemic_boundary": "observations_and_bounded_checks_only", "universal_proof": false, "device_mutation": false, "records": normalized}
+    make canonical := json["dumps"](body, false, true, [",", ":"], false)
+    yield {"manifest_sha256": hashlib["sha256"](canonical["encode"]("utf-8"))["hexdigest"]()}
+}
+
+craft canonical_json(manifest) {
+    # Serialize a previously built manifest with stable key and separator order.
+    if ((not isinstance(manifest, Mapping)) or (manifest["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError('manifest must be a PytyRe OPlague evidence v1 record')
+    }
+    make expected := manifest["get"]("manifest_sha256")
+    make body := "{key: value for key, value in manifest.items() if key != 'manifest_sha256'}"
+    make canonical := json["dumps"](body, false, true, [",", ":"], false)
+    make digest := hashlib["sha256"](canonical["encode"]("utf-8"))["hexdigest"]()
+    if (expected != digest) {
+        # py-stmt: raise ValueError('manifest digest does not match its canonical content')
+    }
+    yield json["dumps"](manifest, false, true, [",", ":"], false)
+}

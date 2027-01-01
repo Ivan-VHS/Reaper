@@ -1,0 +1,136 @@
+# Converted from Python: integrated/Reaper/tests/test_neural.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.neural import Adam, Balam, BellAMI, ChinchSopioM, EVANJELLY, JJUUy, Pbravanchio, SoniSpros, Tensor, Trainer, UMenYART, create_model, cross_entropy_loss, load_checkpoint, mse_loss, model_catalog, save_checkpoint
+# class NeuralTensorTests(unittest.TestCase)
+craft NeuralTensorTests__test_reverse_mode_gradient_for_matrix_product(self) {
+    make x := Tensor([[1.0, 2.0]], true)
+    make w := Tensor([[3.0], [4.0]], true)
+    make loss := (bin_op("MatMult", x, w) ** 2)["mean"]()
+    make _ := loss["backward"]()
+    make _ := self["assertAlmostEqual"](x["grad"][0][0], 66.0)
+    make _ := self["assertAlmostEqual"](x["grad"][0][1], 88.0)
+    make _ := self["assertAlmostEqual"](w["grad"][0][0], 22.0)
+    make _ := self["assertAlmostEqual"](w["grad"][1][0], 44.0)
+}
+
+craft NeuralTensorTests__test_broadcast_bias_gradient_accumulates_rows(self) {
+    make x := Tensor([[1.0, 2.0], [3.0, 4.0]], true)
+    make bias := Tensor([[2.0, (-1.0)]], true)
+    make _ := (x + bias)["sum"]()["backward"]()
+    make _ := self["assertEqual"](bias["grad"], [[2.0, 2.0]])
+}
+
+craft NeuralTensorTests__test_cross_entropy_produces_finite_loss_and_gradient(self) {
+    make logits := Tensor([[2.0, 0.0], [0.0, 2.0]], true)
+    make loss := cross_entropy_loss(logits, [0, 1])
+    make _ := loss["backward"]()
+    make _ := self["assertGreater"](loss["data"][0][0], 0.0)
+    make _ := self["assertLess"](logits["grad"][0][0], 0.0)
+    make _ := self["assertTrue"](all("(abs(value) < 1.0 for row in logits.grad for value in row)"))
+}
+
+# class NeuralFrameworkTests(unittest.TestCase)
+craft NeuralFrameworkTests__setUp(self) {
+    # py-assign: self.x = [[float(i), float(i % 2)] for i in range(12)]
+    vary _tmp_assign := "[[float(i), float(i % 2)] for i in range(12)]"
+    # py-assign: self.y = [[row[0] * 0.5 + row[1]] for row in self.x]
+    change _tmp_assign := "[[row[0] * 0.5 + row[1]] for row in self.x]"
+}
+
+craft NeuralFrameworkTests__test_all_eight_model_factories_are_constructible_and_forward(self) {
+    make names := "[entry['name'] for entry in model_catalog()]"
+    make _ := self["assertEqual"](len(names), 8)
+    make instances := [create_model("Balam", 2, 1, 5), create_model("Chinch Sopio-M", 2, 1, 2, 4), create_model("JJUUy", 2, 1), create_model("Bell AMI", 2, 1, 4), create_model("U men YART", 2, 1, 5), create_model("Soni Spros", 2, 4), create_model("Pbravanchio", 2, 1, 5), create_model("EVANJELLY", 2, 1, 5, 2)]
+    each model in instances {
+        make inputs := pick(isinstance(model, ChinchSopioM), "[row * 2 for row in self.x]", self["x"])
+        make _ := self["assertEqual"](model(Tensor(inputs))["shape"][0], len(inputs))
+    }
+}
+
+craft NeuralFrameworkTests__test_balam_trains_with_adam(self) {
+    make model := Balam(2, 1, 8, 4)
+    make initial := mse_loss(model(Tensor(self["x"])), Tensor(self["y"]))["data"][0][0]
+    make result := Trainer(4)["fit"](model, self["x"], self["y"], 90, 6, 0.025)
+    make final := mse_loss(model(Tensor(self["x"])), Tensor(self["y"]))["data"][0][0]
+    make _ := self["assertEqual"](result["epochs_completed"], 90)
+    make _ := self["assertLess"](final, initial)
+}
+
+craft NeuralFrameworkTests__test_autoencoder_trains_without_explicit_targets(self) {
+    make model := JJUUy(2, 2, 2)
+    make result := Trainer(2)["fit"](model, self["x"], 8, 0.01)
+    make _ := self["assertTrue"](all("('loss' in item for item in result.history)"))
+}
+
+craft NeuralFrameworkTests__test_classifier_training_with_cross_entropy(self) {
+    make samples := [[(-1.0), (-0.5)], [(-0.8), (-0.3)], [(-0.6), (-0.4)], [0.6, 0.4], [0.8, 0.3], [1.0, 0.5]]
+    make labels := [[0], [0], [0], [1], [1], [1]]
+    make model := Balam(2, 2, 8, 8)
+    make result := Trainer(8)["fit"](model, samples, labels, 35, 3, 0.02, "cross_entropy")
+    make predicted := "[max(range(2), key=lambda col: row[col]) for row in model(Tensor(samples)).data]"
+    make _ := self["assertEqual"](predicted, [0, 0, 0, 1, 1, 1])
+    make _ := self["assertEqual"](result["epochs_completed"], 35)
+}
+
+craft NeuralFrameworkTests__test_soni_spros_learns_without_labels(self) {
+    make model := SoniSpros(2, 5, 3)
+    make result := Trainer(3)["fit"](model, self["x"], 8)
+    make _ := self["assertEqual"](result["epochs_completed"], 8)
+    make _ := self["assertGreaterEqual"](result["best_loss"], 0.0)
+    make _ := self["assertEqual"](model["parameters"](), [])
+}
+
+craft NeuralFrameworkTests__test_sequence_network_training(self) {
+    make sequences := "[[float(i), float(i + 1), float(i + 2), float(i + 3)] for i in range(8)]"
+    make targets := "[[row[-1] * 0.25] for row in sequences]"
+    make model := ChinchSopioM(1, 1, 4, 4)
+    make result := Trainer(3)["fit"](model, sequences, targets, 4, 0.01)
+    make _ := self["assertEqual"](result["epochs_completed"], 4)
+}
+
+craft NeuralFrameworkTests__test_checkpoint_round_trip_is_json_and_shape_checked(self) {
+    make model := Balam(2, 1, 4)
+    make expected := model(Tensor(self["x"]))["to_list"]()
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "checkpoint.json")
+    make _ := save_checkpoint(model, path, {"epoch": 7})
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](payload["schema"], 1)
+    make restored := Balam(2, 1, 4)
+    make metadata := load_checkpoint(restored, path)
+    make _ := self["assertEqual"](metadata["epoch"], 7)
+    make _ := self["assertEqual"](restored(Tensor(self["x"]))["to_list"](), expected)
+}
+
+craft NeuralFrameworkTests__test_som_checkpoint_round_trip(self) {
+    make model := SoniSpros(2, 3)
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "som.json")
+    make _ := save_checkpoint(model, path)
+    make restored := SoniSpros(2, 3)
+    make _ := load_checkpoint(restored, path)
+    make _ := self["assertEqual"](restored["weights"], model["weights"])
+}
+
+craft NeuralFrameworkTests__test_ensemble_and_gated_network_are_trainable(self) {
+    each model in [EVANJELLY(2, 1, 4, 2), Pbravanchio(2, 1, 4), BellAMI(2, 1, 4), UMenYART(2, 1, 4)] {
+        make result := Trainer(6)["fit"](model, self["x"], self["y"], 3, 0.01)
+        make _ := self["assertEqual"](result["epochs_completed"], 3)
+    }
+}
+
+craft NeuralFrameworkTests__test_invalid_shapes_fail_closed(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := Balam(2, 1)([[1.0]])
+    # py-with: self.assertRaises(ValueError)
+    make _ := create_model("not-a-model", 2, 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

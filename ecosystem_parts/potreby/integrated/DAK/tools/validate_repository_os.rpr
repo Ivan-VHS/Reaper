@@ -1,0 +1,169 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_repository_os.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+# mjs: import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make ROOT := resolve(dirname(fileURLToPath(import.meta.url)), "..")
+make EXPECTED := new Set(["dak", "pytyliki", "reaper", "oplague", "ventusample"])
+make ADAPTERS := {
+  # mjs: dak: ["docs/REPOSITORY_OS_V1.md", "schemas/repository-os.v1.schema.json"],
+  # mjs: pytyliki: ["projects/pytyliki/docs/REPOSITORY_OS_ADAPTER_V1.md", "projects/pytyliki/schemas/pytyliki.repository-os-evidence.v1.schema.json"],
+  # mjs: reaper: ["projects/reaper/docs/REPOSITORY_OS_SEMANTICS_V1.md", "projects/reaper/schemas/reaper.repository-plan.v1.schema.json"],
+  # mjs: oplague: ["projects/oplague/docs/REPOSITORY_OS_ADAPTER_V1.md", "projects/oplague/schemas/oplage.repository-os-evidence.v1.schema.json"],
+  # mjs: ventusample: ["projects/ventusample/docs/REPOSITORY_OS_ADAPTER_V1.md", "projects/ventusample/schemas/ventusample.repository-os-artifact.v1.schema.json"]
+}
+
+craft readJson(root, path) {
+  yield JSON.parse(readFileSync(resolve(root, path), "utf8"))
+}
+
+craft safeFile(root, path) {
+  # mjs: if (typeof path !== "string" || !path || isAbsolute(path) ||
+      # mjs: path.includes(String.fromCharCode(92)) ||
+      # mjs: path.split("/").some(part => part === ".." || part === "")) {
+    # mjs: throw new Error("unsafe repository OS path: " + String(path));
+  }
+  make absolute := resolve(root, path)
+  make rel := relative(root, absolute)
+  # mjs: if (rel === ".." || rel.startsWith(".." + sep)) {
+    # mjs: throw new Error("repository OS path escapes root: " + path);
+  }
+  # mjs: if (!statSync(absolute).isFile()) {
+    # mjs: throw new Error("repository OS artifact is not a regular file: " + path);
+  }
+  make realRel := relative(root, realpathSync(absolute))
+  # mjs: if (realRel === ".." || realRel.startsWith(".." + sep)) {
+    # mjs: throw new Error("repository OS artifact resolves outside root: " + path);
+  }
+}
+
+craft resolvePointer(document, pointer) {
+  # mjs: if (pointer === "#") return document;
+  # mjs: if (!pointer.startsWith("#/")) throw new Error("unsupported local JSON Schema reference: " + pointer);
+  yield pointer.slice(2).split("/").map(x => x.replace(/~1/g, "/").replace(/~0/g, "~"))
+    # mjs: .reduce((value, key) => value?.[key], document);
+}
+
+craft checkLocalRefs(document, label, errors) {
+  make visit := (value, path = "$") => {
+    # mjs: if (!value || typeof value !== "object") return;
+    # mjs: if (typeof value.$ref === "string" && value.$ref.startsWith("#/")) {
+      # mjs: if (resolvePointer(document, value.$ref) === undefined) {
+        # mjs: errors.push(label + ": unresolved local reference " + value.$ref + " at " + path);
+      }
+    }
+    # mjs: for (const [key, child] of Object.entries(value)) visit(child, path + "." + key);
+  }
+  # mjs: visit(document);
+}
+
+craft validateRepositoryOs(root) {
+  make errors := []
+  make add := message => errors.push(message)
+  # mjs: let registry, ontologySchema, registrySchema;
+  # mjs: try {
+    # mjs: registry = readJson(root, "federation/repository-os.v1.json");
+    # mjs: ontologySchema = readJson(root, "schemas/repository-os.v1.schema.json");
+    # mjs: registrySchema = readJson(root, "schemas/repository-os-federation.v1.schema.json");
+  # mjs: } catch (error) {
+    yield ["cannot load Repository OS registry/schema: " + error.message]
+  }
+
+  # mjs: if (registry.schema !== "ivan-vhs.repository-os.federation.v1" || registry.version !== 1) {
+    # mjs: add("unsupported Repository OS federation schema/version");
+  }
+  # mjs: if (registry.contract?.id !== "ivan-vhs.repository-os.v1" ||
+      # mjs: registry.contract?.status !== "specified") add("canonical contract identity/status mismatch");
+  # mjs: if (registry.canonicalization?.json !== "RFC 8785 JCS" ||
+      # mjs: registry.canonicalization?.digest !== "SHA-256") add("canonicalization contract mismatch");
+
+  make peers := registry.engineering_repositories
+  make peerIds := new Set((Array.isArray(peers) ? peers : []).map(peer => peer?.id))
+  # mjs: if (peerIds.size !== EXPECTED.size || [...EXPECTED].some(id => !peerIds.has(id))) {
+    # mjs: add("engineering repository set must be exactly DAK, Pytyliki, Reaper, OPlague and VentuSample");
+  }
+  # mjs: if (peerIds.has("kaskad")) add("Kaskad must remain outside the software lifecycle federation");
+
+  # mjs: for (const peer of Array.isArray(peers) ? peers : []) {
+    # mjs: if (peer.status !== "specified") add(peer.id + ": documentation-only adapter must remain specified");
+    make paths := ADAPTERS[peer.id]
+    # mjs: if (!paths) {
+      # mjs: add("unexpected engineering repository: " + peer.id);
+      # mjs: continue;
+    }
+    # mjs: if (peer.adapter_document !== paths[0] || peer.adapter_schema !== paths[1]) {
+      # mjs: add(peer.id + ": adapter document/schema paths differ from the canonical map");
+    }
+    # mjs: if (peer.adapter_document !== undefined && peer.adapter_schema !== undefined) {
+      # mjs: try {
+        make documentExists := existsSync(resolve(root, peer.adapter_document))
+        make schemaExists := existsSync(resolve(root, peer.adapter_schema))
+        # mjs: if (documentExists !== schemaExists) {
+          # mjs: add(peer.id + ": pinned adapter checkout contains only part of its document/schema pair");
+        # mjs: } else if (documentExists) {
+          # mjs: safeFile(root, peer.adapter_document);
+          # mjs: safeFile(root, peer.adapter_schema);
+          make adapterSchema := readJson(root, peer.adapter_schema)
+          # mjs: if (typeof adapterSchema.$schema !== "string" || typeof adapterSchema.$id !== "string") {
+            # mjs: add(peer.id + ": adapter schema must declare a dialect and stable schema ID");
+          }
+          # mjs: checkLocalRefs(adapterSchema, peer.id + " adapter schema", errors);
+        }
+      # mjs: } catch (error) {
+        # mjs: add(peer.id + ": " + error.message);
+      }
+    }
+  }
+
+  # mjs: if (!Array.isArray(registry.package_repositories) || registry.package_repositories.length !== 0) {
+    # mjs: add("no active package repository may be claimed at this stage");
+  }
+  make apt := registry.planned_package_repositories?.find(item => item.id === "dak.apt.system")
+  # mjs: if (!apt || apt.format !== "apt" || apt.driver !== "repository-os.apt.v1" || apt.status !== "specified") {
+    # mjs: add("APT reference driver must remain specified, not implemented");
+  }
+  make channelIds := new Set((registry.channels ?? []).map(channel => channel.id))
+  # mjs: if (["stable", "beta", "nightly"].some(id => !channelIds.has(id))) {
+    # mjs: add("stable, beta and nightly channel policies must all be declared");
+  }
+  # mjs: if (!registry.trust_invariants?.some(text => /Acquire-By-Hash.*not downgrade protection/i.test(text))) {
+    # mjs: add("Acquire-By-Hash must not be described as downgrade protection");
+  }
+  # mjs: if (!registry.trust_invariants?.some(text => /parent_snapshot.*does not confer trust/i.test(text))) {
+    # mjs: add("snapshot parent lineage must not confer inherited trust");
+  }
+
+  # mjs: if (ontologySchema.$id !== "urn:ivan-vhs:repository-os:record:v1") add("ontology schema ID mismatch");
+  make records := ontologySchema.allOf?.[1]?.oneOf
+  make kinds := new Set((records ?? []).map(record => record.properties?.kind?.const))
+  # mjs: if (kinds.size !== 14) add("ontology schema must define twelve distinct record kinds");
+  # mjs: checkLocalRefs(ontologySchema, "ontology schema", errors);
+  # mjs: checkLocalRefs(registrySchema, "federation schema", errors);
+
+  make files := [
+    # mjs: "docs/REPOSITORY_OS_V1.md",
+    # mjs: "docs/REPOSITORY_FEDERATION.md",
+    # mjs: "docs/README.md",
+    # mjs: "schemas/repository-os.v1.schema.json",
+    # mjs: "schemas/repository-os-federation.v1.schema.json",
+    # mjs: "federation/repository-os.v1.json"
+  # mjs: ];
+  # mjs: for (const path of files) {
+    # mjs: try { safeFile(root, path); }
+    # mjs: catch (error) { add(error.message); }
+  }
+  yield errors
+}
+
+# mjs: if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  make errors := validateRepositoryOs()
+  # mjs: if (errors.length) {
+    # mjs: for (const error of errors) process.stderr.write("ERROR: " + error + "\n");
+    # mjs: process.exitCode = 1;
+  # mjs: } else {
+    # mjs: process.stdout.write("Repository OS v1 registry and schema references: validated\n");
+  }
+}

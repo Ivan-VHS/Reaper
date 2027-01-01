@@ -1,0 +1,91 @@
+import "training_policy.rpr" as training
+
+make standard := [
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]
+
+make recorded_dummy := [
+    "potreby.training-session.v1", "training", 60, 2,
+    "mora", "ivan", "recorded-inputs", "after-hit", "infinite", "infinite",
+    true, true, 2, 262144, 500, 0, 12
+]
+
+assert(training["potreby_training_profile_valid"](standard),
+    "default local training profile is valid")
+assert(training["potreby_training_profile_valid"](recorded_dummy),
+    "bounded local recorded-input dummy profile is valid")
+
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 59, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "training keeps the fixed 60 Hz simulation")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 3,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "training keeps exactly two active fighter slots")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "kairo", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "unapproved player fighter IDs are rejected")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "remote-control", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "remote dummy control is outside the local training contract")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "server-reset", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "reset policy must be local and explicit")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "god-mode", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "unknown health modes are rejected")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "infinite-meter",
+    false, false, 0, 0, 1000, 1000, 0
+]), "meter mode is a bounded enum")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    "yes", false, 0, 0, 1000, 1000, 0
+]), "frame-step flag must be boolean")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "recorded-inputs", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 0
+]), "recorded-input dummy requires recording to be enabled")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, true, 0, 100, 1000, 1000, 0
+]), "enabled recording requires at least one bounded recording slot")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, true, 1, 262145, 1000, 1000, 0
+]), "training recordings cannot exceed the offline replay event cap")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 249, 1000, 0
+]), "training cadence cannot request an out-of-range speed")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 2001, 0
+]), "damage scale is bounded")
+assert(not training["potreby_training_profile_valid"]([
+    "potreby.training-session.v1", "training", 60, 2,
+    "ivan", "mora", "guard", "manual", "normal", "normal",
+    false, false, 0, 0, 1000, 1000, 601
+]), "dummy guard delay is bounded")
+
+emit "POTREBY_TRAINING_POLICY_V1:PASS"

@@ -1,0 +1,14 @@
+# DAK composition-root check for the SAM kernel accounting contract.
+import "composition_root.rpr" as composition
+
+make plan := composition["composition_plan"]()
+assert(size(plan) == 10, "the sovereign kernel is part of the boot composition")
+assert(plan[2][0] == "kernel.sovereign-contracts", "Reaper kernel contracts are a kernel component")
+assert(plan[3][0] == "kernel.sam-accounting", "SAM accounting remains a kernel component")
+assert(plan[4][2] == ["kernel.admission", "kernel.sovereign-contracts", "kernel.sam-accounting"],
+       "service startup depends on kernel and accounting policy")
+assert(composition["composition_plan_valid"](plan), "composed system graph is valid")
+assert(composition["owned_contracts_valid"](), "owned system contracts pass")
+assert(composition["composition_status"]() == "validated-plan-native-provider-evidence-required",
+       "policy composition does not claim live native event providers")
+emit "DAK_SOVEREIGN_KERNEL_COMPOSITION_V1:PASS"

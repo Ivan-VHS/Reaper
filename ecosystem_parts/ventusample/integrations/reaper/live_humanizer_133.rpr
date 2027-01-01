@@ -1,0 +1,57 @@
+# Reaper owns the registry audit; VentuSample owns native offline audio DSP.
+
+make manifest_path := absolute_path(path_join(
+    "..", "..", "presets", "live-humanizer", "live-humanizer-133.v1.json"
+))
+make catalog := read_json(manifest_path)
+
+export craft parameters_valid(parameters) {
+    when kind(parameters) != "list" { yield false }
+    when size(parameters) != 5 { yield false }
+    when kind(parameters[0]) != "number" or
+         kind(parameters[1]) != "number" or
+         kind(parameters[2]) != "number" or
+         kind(parameters[3]) != "number" or
+         kind(parameters[4]) != "number" { yield false }
+    when parameters[0] < 0 or parameters[0] > 100 { yield false }
+    when parameters[1] < 0 or parameters[1] > 100 { yield false }
+    when parameters[2] < 0 or parameters[2] > 100 { yield false }
+    when parameters[3] < 0 or parameters[3] > 100 { yield false }
+    when parameters[4] < -1 or parameters[4] > 1 { yield false }
+    yield true
+}
+
+craft module_valid(module) {
+    when kind(module.id) != "text" { yield false }
+    when kind(module.name) != "text" { yield false }
+    when kind(module.description_ru) != "text" { yield false }
+    when kind(module.index) != "number" { yield false }
+    when module.index < 1 or module.index > 133 { yield false }
+    when kind(module.family) != "text" { yield false }
+    yield parameters_valid(module.parameter_defaults)
+}
+
+assert(catalog.schema == "ventusample.live-humanizer-133.v1",
+       "unexpected humanizer registry schema")
+assert(catalog.version == "1.0.0", "unsupported humanizer registry version")
+assert(size(catalog.modules) == 133, "source registry must contain exactly 133 modules")
+assert(size(catalog.families) == 7, "source registry must contain seven DSP families")
+assert(catalog.execution.owner == "VentuSample", "native DSP ownership must remain in VentuSample")
+assert(catalog.execution.orchestrator == "Reaper", "Reaper remains the contract orchestrator")
+assert(catalog.execution.real_time_callback == false,
+       "registry audit must not claim an unimplemented real-time callback")
+
+each module in catalog.modules {
+    assert(module_valid(module), "invalid module metadata or P1-P5 tuple")
+    assert(module.parameter_defaults[4] == -0.5,
+           "source P5 defaults must all remain exactly -0.5")
+}
+
+assert(catalog.modules[0].id == "microswing", "catalogue first entry changed")
+assert(catalog.modules[132].id == "masterhumanbus", "catalogue final entry changed")
+assert(catalog.modules[0].parameter_defaults[4] == -0.5,
+       "source P5 default must remain exact")
+emit "VentuSample Live Humanizer 133 / Reaper registry audit: PASS"
+emit "Modules: " ++ text(size(catalog.modules))
+emit "Families: " ++ text(size(catalog.families))
+emit "DSP execution owner: VentuSample (offline native engine)"

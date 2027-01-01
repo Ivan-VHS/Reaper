@@ -1,0 +1,22 @@
+# DAK system capability router tests.
+import "../system_router.rpr" as router
+
+make valid := router["dak_validate_route_ownership"]()
+assert(valid[0] == "OK", "service route ownership must be unique and approved")
+
+make memory := router["dak_service_resolve"]("kernel_memory")
+assert(memory[0] == "OK" and memory[1][1] == "Pytyliki", "native kernel memory must route to Pytyliki")
+make app := router["dak_service_resolve"]("application_policy")
+assert(app[0] == "OK" and app[1][1] == "Reaper", "application policy must route to Reaper")
+make read := router["dak_request_admit"]("kernel_memory", "status", false, false)
+assert(read[0] == "DAK_SERVICE_PLAN_V1" and read[4] == "read_only_plan_not_executed", "read-only query may create a plan")
+make denied := router["dak_request_admit"]("device_and_driver", "write", false, true)
+assert(denied[0] == "ERR" and denied[1] == "DAK-VHS-0003", "write must require an explicit grant")
+make unverified := router["dak_request_admit"]("device_and_driver", "load", true, false)
+assert(unverified[0] == "ERR" and unverified[1] == "DAK-VHS-0004", "unverified native adapter must be rejected")
+make admitted := router["dak_request_admit"]("device_and_driver", "write", true, true)
+assert(admitted[0] == "DAK_SERVICE_PLAN_V1" and admitted[4] == "authorized_plan_not_executed", "verified write may only produce an authorization plan")
+make unknown := router["dak_request_admit"]("arbitrary_kernel_hook", "execute", true, true)
+assert(unknown[0] == "ERR" and unknown[1] == "DAK-VHS-0001", "unknown system capability must fail closed")
+
+emit "DAK_SYSTEM_CAPABILITY_ROUTER_OK"

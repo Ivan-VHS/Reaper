@@ -1,0 +1,10 @@
+# Reaper CLI entry point for DAK user-space application policy requests.
+import "os_application_layer.rpr" as os_app
+
+make process := [1, 0, 100, 1048576, 80, "running", ["fs.read"]]
+make admission := os_app["process_admission"](process, true)
+make envelope := os_app["process_request_envelope"](101, 7)
+emit "DAK REAPER OS APPLICATION LAYER"
+emit admission
+emit envelope[0]
+emit "DAK_REAPER_OS_APP:REQUEST_ONLY"

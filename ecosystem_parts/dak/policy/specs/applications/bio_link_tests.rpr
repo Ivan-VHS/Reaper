@@ -1,0 +1,36 @@
+import "bio_link.rpr" as bio
+
+make prepared := ["snapshot-2", "capsule-1", 2, 1, 4096, "sha256:payload-2", "prepared", 1, "op-2"]
+make committed := ["snapshot-2", "capsule-1", 2, 1, 4096, "sha256:payload-2", "committed", 1, "op-2"]
+make pending := ["snapshot-3", "capsule-1", 3, 1, 2048, "", "pending", 2, "op-3"]
+
+assert(bio["checkpoint_valid"](prepared, 8192), "prepared checkpoint descriptor is valid")
+assert(bio["checkpoint_valid"](pending, 8192), "pending checkpoint may await its digest")
+assert(not bio["checkpoint_valid"](["snapshot", "capsule", 1], 8192), "malformed checkpoint is rejected")
+
+make stage := bio["prepare_checkpoint"]("snapshot-2", "capsule-1", 2, 1, 1, 4096, 8192, 1, "op-2")
+assert(stage[0] == "ready-to-stage", "next generation can be staged")
+assert(stage[1][6] == "pending", "preparation creates a pending checkpoint")
+assert(bio["checkpoint_stage_decision"](stage[1], 8192) == "write-payload-then-prepare-record", "payload is staged before commit metadata")
+assert(bio["prepare_checkpoint"]("snapshot-2", "capsule-1", 2, 0, 1, 4096, 8192, 1, "op-2")[0] == "generation-conflict", "stale parent generation is rejected")
+assert(bio["prepare_checkpoint"]("snapshot-3", "capsule-1", 3, 2, 1, 9000, 8192, 2, "op-3")[0] == "payload-limit", "oversized checkpoint is rejected")
+
+assert(bio["checkpoint_commit_decision"](prepared, 8192, false, false, true, true) == "retry-payload-flush", "payload must reach the durable boundary first")
+assert(bio["checkpoint_commit_decision"](prepared, 8192, true, false, true, true) == "retry-metadata-flush", "prepared metadata must be flushed")
+assert(bio["checkpoint_commit_decision"](prepared, 8192, true, true, false, true) == "quarantine-digest-mismatch", "digest mismatch quarantines the checkpoint")
+assert(bio["checkpoint_commit_decision"](prepared, 8192, true, true, true, false) == "quarantine-signature-failure", "signature failure quarantines the checkpoint")
+assert(bio["checkpoint_commit_decision"](prepared, 8192, true, true, true, true) == "persist-commit-marker", "only verified durable data may commit")
+
+assert(bio["restore_decision"](committed, 8192, 1, 4, 4, true, true, true, true) == "restore-validated-checkpoint", "verified checkpoint can be admitted for restore")
+assert(bio["restore_decision"](committed, 8192, 1, 4, 3, true, true, true, true) == "generation-conflict", "concurrent capsule change blocks restore")
+assert(bio["restore_decision"](committed, 8192, 2, 4, 4, true, true, true, true) == "migration-required", "schema mismatch requires explicit migration")
+assert(bio["restore_decision"](committed, 8192, 1, 4, 4, false, true, true, true) == "quarantine-verification-failure", "failed digest verification blocks restore")
+assert(bio["restore_decision"](committed, 8192, 1, 4, 4, true, true, false, true) == "deny-capability", "restore requires authority")
+assert(bio["restore_decision"](pending, 8192, 1, 4, 4, true, true, true, true) == "deny-checkpoint-not-committed", "pending state is never restorable")
+
+assert(bio["migration_decision"](1, 1, false, true) == "no-migration-required", "same schema restores without migration")
+assert(bio["migration_decision"](1, 2, false, true) == "migration-required", "newer target requires migration")
+assert(bio["migration_decision"](2, 1, true, true) == "deny-schema-downgrade", "schema downgrade is rejected")
+assert(bio["migration_decision"](1, 2, true, false) == "quarantine-unverified-source", "unverified source cannot migrate")
+
+emit "DAK_TIER13_BIO_LINK:PASS"

@@ -1,0 +1,320 @@
+# Converted from Python: integrated/Reaper/reaper/neka27.py
+# Target language: Reaper (.rpr)
+
+# NEKA-27 profile integration for the canonical Reaper runtime.
+#
+# The workbook is treated as a versioned catalog, not as proof that every
+# listed backend, SLA, ABI symbol or source construct is executable.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from types import MappingProxyType
+# py-import: from typing import Any, Callable, Iterable, Mapping
+# py-import: from reaper.epoch import EpochArena
+# py-import: from reaper.transactions import RuntimeTransaction, Snapshot
+make SCHEMA_ID := "reaper.neka27-polyglot-registry.v1"
+make REGISTRY_VERSION := "2027.4"
+make _CANONICAL_LANGUAGE := "Reaper"
+make _CANONICAL_OPERATOR := "::"
+make _SPREADSHEET_OPERATOR := "~>"
+make _CATEGORIES := frozenset(["core-runtime", "language-adapter", "runtime-domain"])
+make _MODULE_ID := re["compile"]("[a-z][a-z0-9_]{0,31}\\Z")
+make _SHA256 := re["compile"]("[0-9a-f]{64}\\Z")
+# class Neka27Error(ValueError)
+# Invalid NEKA-27 registry or execution request.
+# class Neka27UnknownModule(Neka27Error)
+# A module ID is not present in the normalized catalog.
+# class Neka27Module
+# py-ann: id: str
+# py-ann: sheet: str
+# py-ann: title: str
+# py-ann: category: str
+# py-ann: vocabulary: tuple[str, ...]
+# py-ann: source_record_count: int
+# py-ann: adapter_readiness: str
+craft Neka27Module__as_dict(self) {
+    yield {"id": self["id"], "sheet": self["sheet"], "title": self["title"], "category": self["category"], "vocabulary": list(self["vocabulary"]), "source_record_count": self["source_record_count"], "adapter_readiness": self["adapter_readiness"]}
+}
+
+# class Neka27Registry
+# Immutable, validated view of the NEKA-27 module catalog.
+craft Neka27Registry____init__(self, document) {
+    if (not isinstance(document, Mapping)) {
+        # py-stmt: raise Neka27Error('registry root must be an object')
+    }
+    if (document["get"]("schema") != SCHEMA_ID) {
+        # py-stmt: raise Neka27Error(f"unsupported registry schema: {document.get('schema')!r}")
+    }
+    if (document["get"]("version") != REGISTRY_VERSION) {
+        # py-stmt: raise Neka27Error(f"unsupported registry version: {document.get('version')!r}")
+    }
+    make source := document["get"]("source")
+    make language := document["get"]("language")
+    if ((not isinstance(source, Mapping)) or (not isinstance(language, Mapping))) {
+        # py-stmt: raise Neka27Error('registry source and language contracts must be objects')
+    }
+    if (language["get"]("canonical") != _CANONICAL_LANGUAGE) {
+        # py-stmt: raise Neka27Error('NEKA-27 must use the canonical Reaper language')
+    }
+    if (language["get"]("source_extension") != ".rpr") {
+        # py-stmt: raise Neka27Error('NEKA-27 source files must retain the .rpr extension')
+    }
+    if (language["get"]("canonical_flow_operator") != _CANONICAL_OPERATOR) {
+        # py-stmt: raise Neka27Error("NEKA-27 must preserve Reaper's canonical :: flow operator")
+    }
+    if (language["get"]("spreadsheet_flow_marker") != _SPREADSHEET_OPERATOR) {
+        # py-stmt: raise Neka27Error('spreadsheet flow marker does not match the source catalog')
+    }
+    if (language["get"]("spreadsheet_flow_marker_status") != "documentation-only; not a Reaper operator") {
+        # py-stmt: raise Neka27Error("the workbook's ~> marker must remain documentation-only")
+    }
+    if (language["get"]("bind_marker_status") != "catalog metadata; not a Reaper keyword or executable statement") {
+        # py-stmt: raise Neka27Error('bind! must remain catalog metadata until grammar and runtime support exist')
+    }
+    make digest := source["get"]("sha256")
+    if ((not isinstance(digest, str)) or (not _SHA256["fullmatch"](digest))) {
+        # py-stmt: raise Neka27Error('source workbook SHA-256 is missing or malformed')
+    }
+    make raw_modules := document["get"]("modules")
+    if (not isinstance(raw_modules, list)) {
+        # py-stmt: raise Neka27Error('modules must be an array')
+    }
+    make modules := []
+    make seen_ids := set()
+    make seen_sheets := set()
+    each item in raw_modules {
+        if (not isinstance(item, Mapping)) {
+            # py-stmt: raise Neka27Error('every module entry must be an object')
+        }
+        make module_id := item["get"]("id")
+        make sheet := item["get"]("sheet")
+        make title := item["get"]("title")
+        make category := item["get"]("category")
+        make vocabulary := item["get"]("vocabulary")
+        make record_count := item["get"]("source_record_count")
+        make readiness := item["get"]("adapter_readiness")
+        if ((not isinstance(module_id, str)) or (not _MODULE_ID["fullmatch"](module_id))) {
+            # py-stmt: raise Neka27Error(f'invalid module ID: {module_id!r}')
+        }
+        if (module_id in seen_ids) {
+            # py-stmt: raise Neka27Error(f'duplicate module ID: {module_id}')
+        }
+        if ((not isinstance(sheet, str)) or (not sheet) or (sheet in seen_sheets)) {
+            # py-stmt: raise Neka27Error(f'invalid or duplicate worksheet for module {module_id}')
+        }
+        if ((not isinstance(title, str)) or (not title["strip"]()) or (len(title) > 200)) {
+            # py-stmt: raise Neka27Error(f'invalid title for module {module_id}')
+        }
+        if (not (category in _CATEGORIES)) {
+            # py-stmt: raise Neka27Error(f'invalid category for module {module_id}')
+        }
+        if ((not isinstance(vocabulary, list)) or (not ((1 <= len(vocabulary)) and (len(vocabulary) <= 16))) or any("(not isinstance(token, str) or not token or len(token) > 64 for token in vocabulary)") or (len(set(vocabulary)) != len(vocabulary))) {
+            # py-stmt: raise Neka27Error(f'invalid exact vocabulary for module {module_id}')
+        }
+        if (isinstance(record_count, bool) or (not isinstance(record_count, int)) or (record_count < 1)) {
+            # py-stmt: raise Neka27Error(f'invalid source record count for module {module_id}')
+        }
+        make expected_readiness := pick((category == "language-adapter"), "catalog-only", "not-an-executable-surface")
+        if (readiness != expected_readiness) {
+            # py-stmt: raise Neka27Error(f'invalid readiness declaration for module {module_id}')
+        }
+        make _ := modules["append"](Neka27Module(module_id, sheet, title["strip"](), str(category), tuple(vocabulary), record_count, readiness))
+        make _ := seen_ids["add"](module_id)
+        make _ := seen_sheets["add"](sheet)
+    }
+    make expected_modules := source["get"]("module_worksheet_count")
+    make normalized_count := source["get"]("normalized_record_count")
+    make actual_records := sum("(module.source_record_count for module in modules)")
+    if (isinstance(expected_modules, bool) or (expected_modules != len(modules))) {
+        # py-stmt: raise Neka27Error('module worksheet count does not match the registry')
+    }
+    if (isinstance(normalized_count, bool) or (normalized_count != actual_records)) {
+        # py-stmt: raise Neka27Error('normalized source record count does not match the registry')
+    }
+    if (source["get"]("worksheet_count") != (len(modules) + 1)) {
+        # py-stmt: raise Neka27Error('the source workbook must contain its module sheets and one dashboard')
+    }
+    # py-assign: self.version = REGISTRY_VERSION
+    vary _tmp_assign := REGISTRY_VERSION
+    # py-assign: self.source = MappingProxyType(dict(source))
+    change _tmp_assign := MappingProxyType(dict(source))
+    # py-assign: self.language = MappingProxyType(dict(language))
+    change _tmp_assign := MappingProxyType(dict(language))
+    # py-assign: self.semantic_families = tuple(document.get('semantic_families', ()))
+    change _tmp_assign := tuple(document["get"]("semantic_families", []))
+    # py-assign: self.source_levels = tuple(document.get('source_levels', ()))
+    change _tmp_assign := tuple(document["get"]("source_levels", []))
+    # py-assign: self.source_status_labels = tuple(document.get('source_status_labels', ()))
+    change _tmp_assign := tuple(document["get"]("source_status_labels", []))
+    # py-assign: self.illustrative_metrics = MappingProxyType(dict(document.get('illustrative_metrics', {})))
+    change _tmp_assign := MappingProxyType(dict(document["get"]("illustrative_metrics", {})))
+    # py-assign: self.abi_template = MappingProxyType(dict(document.get('abi_template', {})))
+    change _tmp_assign := MappingProxyType(dict(document["get"]("abi_template", {})))
+    # py-assign: self.modules = tuple(modules)
+    change _tmp_assign := tuple(modules)
+    # py-assign: self._by_id = MappingProxyType({module.id: module for module in modules})
+    change _tmp_assign := MappingProxyType("{module.id: module for module in modules}")
+}
+
+# @classmethod
+craft Neka27Registry__load(cls, path) {
+    make registry_path := pick((path != nothing), Path(path), Path(__file__)["with_name"]("neka27_registry.v1.json"))
+    # py-try
+    # py-with: registry_path.open('r', encoding='utf-8')
+    make document := json["load"](stream)
+    # py-except OSError
+    # py-stmt: raise Neka27Error(f'cannot read registry {registry_path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise Neka27Error(f'registry JSON is invalid at line {error.lineno}: {error.msg}') from error
+    yield cls(document)
+}
+
+craft Neka27Registry__get(self, module_id) {
+    # py-try
+    yield self["_by_id"][module_id]
+    # py-except KeyError
+    # py-stmt: raise Neka27UnknownModule(f'unknown NEKA-27 module: {module_id}') from error
+}
+
+craft Neka27Registry__list_modules(self, category) {
+    if ((category != nothing) and (not (category in _CATEGORIES))) {
+        # py-stmt: raise Neka27Error(f'unknown module category: {category}')
+    }
+    if (category == nothing) {
+        yield self["modules"]
+    }
+    yield tuple("(module for module in self.modules if module.category == category)")
+}
+
+craft Neka27Registry__find_token(self, token) {
+    # Find exact catalog occurrences; this does not grant grammar support.
+    if ((not isinstance(token, str)) or (not token)) {
+        # py-stmt: raise Neka27Error('token lookup requires non-empty exact text')
+    }
+    yield tuple("(module for module in self.modules if token in module.vocabulary)")
+}
+
+craft Neka27Registry__adapter_modules(self) {
+    # Return language families listed by the workbook, not available runtimes.
+    yield self["list_modules"]("language-adapter")
+}
+
+# class Neka27EpochContext
+# Staging-only view over Reaper's bounded epoch and transaction primitives.
+make __slots__ := ["_arena", "_transaction"]
+craft Neka27EpochContext____init__(self, arena, transaction) {
+    # py-assign: self._arena = arena
+    vary _tmp_assign := arena
+    # py-assign: self._transaction = transaction
+    change _tmp_assign := transaction
+}
+
+# @property
+craft Neka27EpochContext__staged(self) {
+    yield self["_transaction"]["staged"]
+}
+
+craft Neka27EpochContext__retain(self, value) {
+    # Keep a Python reference alive until this epoch closes (not native zero-copy).
+    yield self["_arena"]["retain"](value)
+}
+
+craft Neka27EpochContext__patch(self, path, value) {
+    make _ := self["_transaction"]["patch"](path, value)
+    yield self
+}
+
+craft Neka27EpochContext__bind(self, name, value) {
+    make _ := self["_transaction"]["rebind"](name, value)
+    yield self
+}
+
+# class Neka27EpochReceipt
+# py-ann: value: Any
+# py-ann: snapshot: Snapshot
+# py-ann: retained_objects: int
+# py-ann: released_objects: int
+# py-ann: epoch_generation: int
+# class Neka27Execution
+# Run a bounded state transition with atomic commit or rollback.
+# @staticmethod
+craft Neka27Execution__run_epoch(initial_state, operation) {
+    if (not callable(operation)) {
+        # py-stmt: raise Neka27Error('epoch operation must be callable')
+    }
+    make arena := EpochArena(max_objects)
+    make transaction := RuntimeTransaction(initial_state, max_state_bytes)
+    make context := Neka27EpochContext(arena, transaction)
+    # py-try
+    make value := operation(context)
+    if (not transaction["validate"]()) {
+        # py-stmt: raise Neka27Error('staged transaction failed integrity validation')
+    }
+    make snapshot := transaction["sync"]()
+    make retained := arena["active_objects"]
+    make released := arena["close"]()
+    yield Neka27EpochReceipt(value, snapshot, retained, released, arena["generation"])
+    # py-except BaseException
+    make _ := transaction["rollback"]()
+    # py-stmt: raise
+    # py-finally
+    if (not arena["closed"]) {
+        make _ := arena["close"]()
+    }
+}
+
+craft _module_json(module) {
+    yield module["as_dict"]()
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-neka27", "Inspect and validate Reaper's NEKA-27 polyglot profile catalog.")
+    make commands := parser["add_subparsers"]("command", true)
+    make list_parser := commands["add_parser"]("list", "list normalized modules")
+    make _ := list_parser["add_argument"]("--category", sorted(_CATEGORIES))
+    make _ := list_parser["add_argument"]("--json", "store_true", "as_json")
+    make show_parser := commands["add_parser"]("show", "show one module")
+    make _ := show_parser["add_argument"]("module_id")
+    make _ := show_parser["add_argument"]("--json", "store_true", "as_json")
+    make _ := commands["add_parser"]("validate", "validate the packaged registry contract")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make registry := Neka27Registry["load"]()
+    if (args["command"] == "validate") {
+        emit "NEKA-27 " ++ text(registry["version"]) ++ ": " ++ text(len(registry["modules"])) ++ " modules; " ++ text(len(registry["adapter_modules"]())) ++ " adapter families are catalog-only."
+        yield 0
+    }
+    if (args["command"] == "list") {
+        make modules := registry["list_modules"](args["category"])
+        if args["as_json"] {
+            emit json["dumps"]("[_module_json(item) for item in modules]", false, 2)
+        } else {
+            each item in modules {
+                emit text(item["id"]) ++ "  [" ++ text(item["category"]) ++ "]  " ++ text(item["title"])
+            }
+        }
+        yield 0
+    }
+    make module := registry["get"](args["module_id"])
+    if args["as_json"] {
+        emit json["dumps"](_module_json(module), false, 2)
+    } else {
+        emit text(module["title"]) ++ " (" ++ text(module["id"]) ++ ")"
+        emit "Worksheet: " ++ text(module["sheet"])
+        emit "Category: " ++ text(module["category"])
+        emit "Vocabulary: " ++ text(", "["join"](module["vocabulary"]))
+        emit "Readiness: " ++ text(module["adapter_readiness"])
+    }
+    yield 0
+    # py-except Neka27Error
+    emit "reaper-neka27: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

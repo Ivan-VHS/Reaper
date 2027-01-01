@@ -1,0 +1,76 @@
+# Converted from Python: integrated/Reaper/tests/test_most_function_categories.py
+# Target language: Reaper (.rpr)
+
+# py-import: import copy
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import unittest
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("validate_most_functions", ((ROOT / "tools") / "validate_most_functions.py"))
+make validator := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](validator)
+# class MostFunctionCategoryTests(unittest.TestCase)
+# @classmethod
+craft MostFunctionCategoryTests__setUpClass(cls) {
+    # py-assign: cls.data = json.loads((ROOT / 'language' / 'function_registry.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "language") / "function_registry.v1.json")["read_text"]("utf-8"))
+}
+
+craft MostFunctionCategoryTests__test_registry_has_expected_categorized_entry_count(self) {
+    # py-assign: count, _, _ = validator.validate(self.data)
+    vary _tmp_assign := validator["validate"](self["data"])
+    make count := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertEqual"](count, 666)
+    make _ := self["assertEqual"](len(self["data"]["functions"]), 666)
+    make _ := self["assertTrue"](all("(item.get('architecture_category') for item in self.data['functions'])"))
+}
+
+craft MostFunctionCategoryTests__test_category_counts_cover_all_entries(self) {
+    make actual := Counter("(item['architecture_category'] for item in self.data['functions'])")
+    make declared := "{category['id']: category['count'] for category in self.data['architecture_categories']}"
+    make _ := self["assertEqual"](actual, declared)
+    make _ := self["assertEqual"](sum(declared["values"]()), 666)
+}
+
+craft MostFunctionCategoryTests__test_original_registry_groups_remain_unchanged_and_covered(self) {
+    make mapped := "{group_id for category in self.data['architecture_categories'] for group_id in category['source_groups']}"
+    make _ := self["assertEqual"](mapped, "{group['id'] for group in self.data['groups']}")
+}
+
+craft MostFunctionCategoryTests__test_unknown_category_is_rejected(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['functions'][0]['architecture_category'] = 'missing-category'
+    vary _tmp_assign := "missing-category"
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown architecture category')
+    make _ := validator["validate"](data)
+}
+
+craft MostFunctionCategoryTests__test_category_mismatch_with_original_group_is_rejected(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['functions'][0]['architecture_category'] = 'desktop-ui'
+    vary _tmp_assign := "desktop-ui"
+    # py-with: self.assertRaisesRegex(ValueError, 'wrong architecture category')
+    make _ := validator["validate"](data)
+}
+
+craft MostFunctionCategoryTests__test_incorrect_category_total_is_rejected(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-aug: data['architecture_categories'][0]['count'] += 1
+    # py-with: self.assertRaisesRegex(ValueError, 'wrong category count')
+    make _ := validator["validate"](data)
+}
+
+craft MostFunctionCategoryTests__test_unassigned_original_group_is_rejected(self) {
+    make data := copy["deepcopy"](self["data"])
+    make _ := data["architecture_categories"][0]["source_groups"]["remove"]("MOST-MEM-BASE")
+    # py-with: self.assertRaisesRegex(ValueError, 'category/group mapping mismatch')
+    make _ := validator["validate"](data)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

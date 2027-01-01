@@ -1,0 +1,16 @@
+# Converted from Kotlin: source-portfolio/VentuSample/mobile/android/app/src/test/java/org/ivanvhs/ventusample/mobile/NativeRendererBoundsTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.ventusample.mobile
+
+# kt: import org.junit.Assert.assertThrows
+# kt: import org.junit.Test
+
+# kt: class NativeRendererBoundsTest {
+ # kt: @Test fun rejectOutOfRangeMobileRenderBeforeNativeCall(){
+  # kt: assertThrows(IllegalArgumentException::class.java){MobileRenderBounds.validate(40,1,1)}
+  # kt: assertThrows(IllegalArgumentException::class.java){MobileRenderBounds.validate(90,1,16)}
+  # kt: assertThrows(IllegalArgumentException::class.java){MobileRenderBounds.validate(90,-1,1)}
+  # kt: MobileRenderBounds.validate(93,2500,4)
+ }
+}

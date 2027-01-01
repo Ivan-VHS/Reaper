@@ -1,0 +1,49 @@
+# Storyboard shots, virtual-camera moves and lens metadata.
+import "../core/contracts.rpr" as core
+
+export make DIND_LENS_CATALOGUE := [
+    "helios-44", "helios-44-2", "helios-44m", "helios-40", "helios-81n",
+    "industar-50-2", "industar-61", "industar-61-lz", "industar-69",
+    "cine-prime-24", "cine-prime-35", "cine-prime-50", "anamorphic-50"
+]
+
+export make DIND_CAMERA_MOVES := [
+    "static", "pan", "tilt", "dolly", "crane", "tracking", "orbit",
+    "handheld", "steadicam", "push-in", "pull-out", "whip-pan"
+]
+
+export craft dind_shot_valid(shot, timeline_frames) {
+    when kind(shot) != "list" or size(shot) != 8 { yield false }
+    when not core["dind_identifier"](shot[0], 96) or not core["dind_identifier"](shot[1], 96) { yield false }
+    when not core["dind_integer"](shot[2], 0, timeline_frames) or not core["dind_integer"](shot[3], 1, 600000) { yield false }
+    when shot[2] + shot[3] > timeline_frames { yield false }
+    when not core["dind_text"](shot[4], 512) { yield false }
+    when not contains(DIND_LENS_CATALOGUE, shot[5]) or not contains(DIND_CAMERA_MOVES, shot[6]) { yield false }
+    when not core["dind_unique_text_list"](shot[7], 64, 96) { yield false }
+    yield true
+}
+
+export craft dind_storyboard_validate(shots, timeline_frames) {
+    when kind(shots) != "list" or size(shots) > 1024 { yield ["ERR", "DIND-SB-001", "storyboard may contain at most 1024 shots"] }
+    when not core["dind_integer"](timeline_frames, 1, 10000000) { yield ["ERR", "DIND-SB-002", "storyboard duration is invalid"] }
+    vary identifiers := []
+    vary previous_start := -1
+    each shot in shots {
+        when not dind_shot_valid(shot, timeline_frames) { yield ["ERR", "DIND-SB-003", "shot record is malformed"] }
+        when contains(identifiers, shot[0]) { yield ["ERR", "DIND-SB-004", "shot identifiers must be unique"] }
+        when shot[2] < previous_start { yield ["ERR", "DIND-SB-005", "storyboard shots must be ordered by start frame"] }
+        change identifiers := push(identifiers, shot[0])
+        change previous_start := shot[2]
+    }
+    yield ["OK", ["dind.storyboard.v1", timeline_frames, size(shots), shots]]
+}
+
+export craft dind_lens_note(lens_id) {
+    when not contains(DIND_LENS_CATALOGUE, lens_id) { yield ["ERR", "DIND-SB-006", "lens is not in the curated catalogue"] }
+    when lens_id == "helios-44-2" or lens_id == "helios-44m" {
+        yield ["OK", "58mm f/2; Biotar-derived swirl character; manual focus; physical optical simulation is not included"]
+    }
+    when lens_id == "helios-40" { yield ["OK", "85mm f/1.5 portrait lens; distinctive swirl and shallow depth; manual focus"] }
+    when lens_id == "industar-61-lz" { yield ["OK", "50mm f/2.8 Tessar-derived rendering; inspect exact L/Z variant"] }
+    yield ["OK", "Lens profile is metadata only; optical rendering needs a calibrated model or image-space effect"]
+}

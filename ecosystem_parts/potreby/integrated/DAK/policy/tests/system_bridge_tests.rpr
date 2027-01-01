@@ -1,0 +1,33 @@
+# DAK System Bridge policy tests.
+# Executed by the repository-wide Reaper *_tests.rpr CI collector.
+
+import "policy/specs/services/ipc_contract.rpr" as ipc
+
+make valid_message := ["system-shell", "kernel-service", 4096, 3, 0]
+make oversized_message := ["system-shell", "kernel-service", 65537, 3, 0]
+make invalid_priority := ["audio", "mixer", 128, 8, 0]
+
+assert(ipc["valid_ipc_message"](valid_message), "valid bounded IPC metadata is admitted")
+assert(not ipc["valid_ipc_message"](oversized_message), "oversized IPC payload is rejected")
+assert(not ipc["valid_ipc_message"](invalid_priority), "unsupported priority is rejected")
+
+make endpoint := [77, 5, 11, 3, 22, 8, 65576]
+make self_endpoint := [77, 5, 11, 3, 11, 3, 65576]
+make oversized_endpoint := [77, 5, 11, 3, 22, 8, 65577]
+
+assert(ipc["valid_system_endpoint"](endpoint), "distinct generated principals may share a bounded endpoint")
+assert(not ipc["valid_system_endpoint"](self_endpoint), "an endpoint cannot connect a principal to itself")
+assert(not ipc["valid_system_endpoint"](oversized_endpoint), "endpoint frame capacity is bounded")
+
+assert(ipc["bridge_message_admits"](valid_message, "request", 2, 8, true) == "admit", "authorized request is admitted")
+assert(ipc["bridge_message_admits"](valid_message, "event", 2, 8, true) == "admit", "authorized event is admitted")
+assert(ipc["bridge_message_admits"](valid_message, "response", 2, 8, true) == "admit", "authorized response is admitted")
+assert(ipc["bridge_message_admits"](valid_message, "request", 2, 8, false) == "deny-capability", "missing endpoint capability is denied")
+assert(ipc["bridge_message_admits"](valid_message, "other", 2, 8, true) == "reject-kind", "unknown message kind is rejected")
+assert(ipc["bridge_message_admits"](valid_message, "request", 8, 8, true) == "backpressure", "full endpoint queue applies backpressure")
+
+assert(ipc["response_correlation"](42, 42, 100, 99) == "complete", "matching response before deadline completes")
+assert(ipc["response_correlation"](42, 43, 100, 99) == "reject-unmatched", "unmatched response is rejected")
+assert(ipc["response_correlation"](42, 42, 100, 100) == "reject-timeout", "deadline equality is expired")
+
+emit "DAK_SYSTEM_BRIDGE_POLICY_TESTS:PASS"

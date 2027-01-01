@@ -1,0 +1,112 @@
+# Converted from JavaScript Module: integrated/Reaper/tools/validate_project_ladder.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+# mjs: import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make ROOT := resolve(dirname(fileURLToPath(import.meta.url)), "..")
+make STAGES := ["Genesis","Foundation","Evolution","Ascension","Vanguard","Frontier","Dominion","Apex","Zenith","Singularity"]
+make REQUIRED := new Map([
+  # mjs: [1,["scope"]],[2,["architecture","policy","build","ci"]],[3,["source","tests","runtime"]],
+  # mjs: [4,["integration","contract_tests","ci"]],[5,["target_build","resource_budget"]],
+  # mjs: [6,["platform_coverage","threat_model","security_tests","fuzz_or_fault_tests","accessibility"]],
+  # mjs: [7,["core_acceptance","compatibility","migration"]],[8,["release_candidate","provenance","recovery"]],
+  # mjs: [9,["support_policy","operations","release_regression","deprecation"]],
+  # mjs: [10,["reproducible_rebuild","audit_chain","independent_integration"]]
+# mjs: ]);
+make VERIFICATIONS := new Set(["documentation_only","source_reviewed","tests_passed","ci_passed","artifact_verified"])
+
+craft checkPath(root, path, add) {
+  # mjs: if(typeof path!=="string"||!path||isAbsolute(path)||path.includes("\\")||path.split("/").some(part=>!part||part==="."||part==="..")){add("unsafe evidence path: "+String(path));return;}
+  make absolute := resolve(root,path),rel=relative(root,absolute)
+  # mjs: if(rel===".."||rel.startsWith(".."+sep)){add("evidence path escapes repository: "+path);return;}
+  # mjs: try {
+    # mjs: if(!existsSync(absolute)){add("evidence path does not exist: "+path);return;}
+    make info := statSync(absolute)
+    # mjs: if(!info.isFile()&&!info.isDirectory())add("evidence path is not a file or directory: "+path);
+    make realRel := relative(root,realpathSync(absolute))
+    # mjs: if(realRel===".."||realRel.startsWith(".."+sep))add("evidence path resolves outside repository: "+path);
+  # mjs: } catch(error) { add("cannot inspect evidence path "+path+": "+error.message); }
+}
+
+craft validateProjectLadder(record, root) {
+  make errors := [],add=m=>errors.push(m)
+  # mjs: if(record?.schema!=="dak.project-maturity.v1"||record?.version!==1)add("unsupported project maturity schema or version");
+  # mjs: if(typeof record?.project!=="string"||!record.project.trim())add("project name is required");
+  # mjs: if(!/^Ivan-VHS\/[A-Za-z0-9._-]+$/.test(record?.repository??""))add("repository must be an Ivan-VHS owner/name");
+  # mjs: if(process.env.GITHUB_REPOSITORY&&record?.repository!==process.env.GITHUB_REPOSITORY)add("manifest repository does not match GITHUB_REPOSITORY");
+  # mjs: if(!Number.isInteger(record?.current_stage)||record.current_stage<1||record.current_stage>10)add("current_stage must be an integer from 1 through 10");
+  # mjs: if(record?.current_name!==STAGES[(record?.current_stage??0)-1])add("current_name does not match current_stage");
+  # mjs: if(!["provisional","verified"].includes(record?.assessment))add("assessment must be provisional or verified");
+  # mjs: if(!/^\d{4}-\d{2}-\d{2}$/.test(record?.assessment_date??""))add("assessment_date must use YYYY-MM-DD");
+  # mjs: if(typeof record?.assessment_basis!=="string"||record.assessment_basis.trim().length<20)add("assessment_basis must explain the assessment");
+  # mjs: if(record?.semver_independent!==true)add("semver_independent must remain true");
+
+  make stages := record?.stages
+  # mjs: if(!Array.isArray(stages)||stages.length!==10)add("exactly ten stage records are required");
+  # mjs: else {
+    vary highest := 0,blocked=false
+    # mjs: for(let i=0;i<10;i++){
+      make stage := stages[i],number=i+1
+      # mjs: if(stage?.number!==number||stage?.name!==STAGES[i]){add("stage "+number+" must be named "+STAGES[i]+" and remain in canonical order");continue;}
+      # mjs: if(!["met","pending","not_applicable"].includes(stage.status)){add(STAGES[i]+": invalid status");continue;}
+      make evidence := Array.isArray(stage.evidence)?stage.evidence:[]
+      # mjs: if(stage.status==="met"){
+        # mjs: if(blocked)add(STAGES[i]+": a completed stage cannot follow a pending stage");
+        # mjs: if(!evidence.length)add(STAGES[i]+": met status requires evidence");
+        make kinds := new Set()
+        # mjs: for(const item of evidence){
+          # mjs: if(typeof item?.kind==="string")kinds.add(item.kind);else add(STAGES[i]+": evidence kind is required");
+          # mjs: if(typeof item?.claim!=="string"||item.claim.trim().length<12)add(STAGES[i]+": evidence claim is too short");
+          # mjs: if(!VERIFICATIONS.has(item?.verification))add(STAGES[i]+": invalid verification type");
+          # mjs: checkPath(root,item?.path,add);
+        }
+        # mjs: for(const kind of REQUIRED.get(number)??[])if(!kinds.has(kind))add(STAGES[i]+": missing required evidence kind "+kind);
+        # mjs: if(!blocked)highest=number;
+      # mjs: } else if(stage.status==="not_applicable"){
+        # mjs: if(blocked)add(STAGES[i]+": not_applicable cannot follow a pending stage");
+        # mjs: if(typeof stage.rationale!=="string"||stage.rationale.trim().length<20)add(STAGES[i]+": not_applicable requires a written rationale");
+        # mjs: for(const item of evidence)checkPath(root,item?.path,add);
+        # mjs: if(!blocked)highest=number;
+      # mjs: } else {
+        # mjs: blocked=true;
+        # mjs: for(const item of evidence)checkPath(root,item?.path,add);
+      }
+    }
+    # mjs: if(record?.current_stage!==highest)add("current_stage must equal the highest consecutive completed stage ("+highest+")");
+  }
+  make expectedNext := record?.current_stage===10?nothing:record?.current_stage+1
+  # mjs: if(record?.next_stage!==expectedNext)add("next_stage must be the next cumulative stage or null at Singularity");
+  # mjs: if(expectedNext===null){if(!Array.isArray(record?.next_gate)||record.next_gate.length!==0)add("Singularity must have an empty next_gate");}
+  # mjs: else if(!Array.isArray(record?.next_gate)||!record.next_gate.length||record.next_gate.some(x=>typeof x!=="string"||x.trim().length<12))add("next_gate must contain specific acceptance work");
+  # mjs: if(record?.assessment==="verified"){
+    make run := record?.verification_run
+    # mjs: if(!run||!/^[0-9a-f]{40}$/i.test(run.commit??"")||typeof run.workflow!=="string"||!run.workflow||typeof run.environment!=="string"||!run.environment||typeof run.run_url!=="string"||!run.run_url.startsWith("https://"))add("verified assessment requires commit, workflow, environment and a CI run URL");
+    make all := (stages??[]).flatMap(s=>s?.evidence??[])
+    # mjs: if(!all.some(x=>x?.verification==="tests_passed"))add("verified assessment requires test evidence");
+    # mjs: if(!all.some(x=>x?.verification==="ci_passed"))add("verified assessment requires CI evidence");
+    # mjs: if((record?.current_stage??0)>=5&&!all.some(x=>x?.verification==="artifact_verified"))add("Vanguard or higher requires verified target artifacts");
+  }
+  yield errors
+}
+
+craft validateRepository(root) {
+  make errors := []
+  # mjs: try{
+    make schema := JSON.parse(readFileSync(resolve(root,"schemas/project-ladder.v1.schema.json"),"utf8"))
+    # mjs: if(schema?.$id!=="https://raw.githubusercontent.com/Ivan-VHS/DAK/main/schemas/project-ladder.v1.schema.json")errors.push("project ladder schema $id is not canonical");
+    # mjs: if(schema?.properties?.schema?.const!=="dak.project-maturity.v1")errors.push("project ladder schema does not declare the canonical contract");
+  # mjs: }catch(error){errors.push("cannot read project ladder schema: "+error.message);}
+  # mjs: try{
+    make record := JSON.parse(readFileSync(resolve(root,".github/project-ladder.v1.json"),"utf8"))
+    # mjs: errors.push(...validateProjectLadder(record,root));
+  # mjs: }catch(error){errors.push("cannot read project ladder manifest: "+error.message);}
+  yield errors
+}
+# mjs: if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  make errors := validateRepository()
+  # mjs: if(errors.length){for(const e of errors)process.stderr.write("ERROR: "+e+"\n");process.exitCode=1;}
+  # mjs: else process.stdout.write("Project maturity ladder: valid (cumulative gates and evidence paths checked)\n");
+}

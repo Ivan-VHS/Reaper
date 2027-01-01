@@ -1,0 +1,80 @@
+# Converted from Python: tests/test_storm_doctrine_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_storm_doctrine import DATA_PATH, ROOT, read_json, validate_payload
+# class StormDoctrineContractTests(unittest.TestCase)
+craft StormDoctrineContractTests__setUp(self) {
+    # py-assign: self.payload = read_json(ROOT / DATA_PATH)
+    vary _tmp_assign := read_json((ROOT / DATA_PATH))
+    # py-assign: self.schema = read_json(ROOT / 'data/schemas/storm-doctrine.v1.schema.json')
+    change _tmp_assign := read_json((ROOT / "data/schemas/storm-doctrine.v1.schema.json"))
+}
+
+craft StormDoctrineContractTests__validate(self, payload) {
+    yield validate_payload(copy["deepcopy"](pick((payload != nothing), payload, self["payload"])), self["schema"], ROOT)
+}
+
+craft StormDoctrineContractTests__test_canonical_doctrine_passes(self) {
+    make _ := self["assertEqual"](self["validate"](), [])
+}
+
+craft StormDoctrineContractTests__test_personification_is_rejected_by_schema(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['identity']['personification'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](self["validate"](payload))
+}
+
+craft StormDoctrineContractTests__test_named_training_roles_are_not_added(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    make _ := payload["anonymization"]["allowed_roles"]["append"]("Storm Master")
+    make errors := self["validate"](payload)
+    make _ := self["assertTrue"](any("('allowed_roles' in error for error in errors)"))
+}
+
+craft StormDoctrineContractTests__test_week_plan_must_be_contiguous(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['program'][3]['weeks'] = [14, 16]
+    vary _tmp_assign := [14, 16]
+    make errors := self["validate"](payload)
+    make _ := self["assertTrue"](any("('starts at week' in error for error in errors)"))
+}
+
+craft StormDoctrineContractTests__test_every_canonical_reference_must_exist(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['layers'][0]['canonical_refs'][0] = 'docs/missing-storm-source.md'
+    vary _tmp_assign := "docs/missing-storm-source.md"
+    make errors := self["validate"](payload)
+    make _ := self["assertTrue"](any("('references missing source' in error for error in errors)"))
+}
+
+craft StormDoctrineContractTests__test_layer_ids_must_be_unique_and_ordered(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['layers'][1]['id'] = 'L00'
+    vary _tmp_assign := "L00"
+    make errors := self["validate"](payload)
+    make _ := self["assertTrue"](any("('canonical L00..L70 order' in error for error in errors)"))
+}
+
+craft StormDoctrineContractTests__test_high_risk_mode_cannot_be_home_practice(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['practice_modes'][3]['not_home_practice'] = False
+    vary _tmp_assign := false
+    make errors := self["validate"](payload)
+    make _ := self["assertTrue"](any("('outside home practice' in error for error in errors)"))
+}
+
+craft StormDoctrineContractTests__test_duplicate_capability_owners_are_rejected(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    make _ := payload["ownership"]["append"](dict(payload["ownership"][0]))
+    make errors := self["validate"](payload)
+    make _ := self["assertTrue"](any("('exactly one ownership record' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

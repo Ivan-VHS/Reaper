@@ -1,0 +1,56 @@
+# Storyboard, shot ordering and deterministic timeline placement.
+
+export craft validate_storyboard(shots) {
+    when len(shots) < 1 {
+        yield ["ERR", "DIND-STORY-001: storyboard is empty"]
+    }
+    vary issue := ""
+    each index in range(0, len(shots)) {
+        when issue == "" {
+            each other_index in range(0, index) {
+                when shots[index]["id"] == shots[other_index]["id"] {
+                    change issue := "DIND-STORY-002: duplicate shot id " ++ shots[index]["id"]
+                }
+            }
+        }
+    }
+    when issue != "" {
+        yield ["ERR", issue]
+    }
+    yield ["OK", {"shot_count": len(shots)}]
+}
+
+export craft build_timeline(project, shots) {
+    craft prior_duration_frames(total, prior_index) {
+        yield total + int(shots[prior_index]["duration_seconds"] * project["fps"])
+    }
+
+    craft build_clip(index) {
+        make shot := shots[index]
+        make start_frame := range(0, index) :: fold(0, prior_duration_frames)
+        make frame_count := int(shot["duration_seconds"] * project["fps"])
+        yield {
+            "shot_id": shot["id"],
+            "track": "V1",
+            "start_frame": start_frame,
+            "end_frame_exclusive": start_frame + frame_count,
+            "frame_count": frame_count,
+            "fps": project["fps"],
+            "duration_seconds": shot["duration_seconds"],
+            "order": index
+        }
+    }
+
+    make order_check := validate_storyboard(shots)
+    when order_check[0] != "OK" {
+        yield order_check
+    }
+    yield ["OK", range(0, len(shots)) :: map(build_clip)]
+}
+
+export craft timeline_duration_frames(project, shots) {
+    craft add_duration(total, shot) {
+        yield total + int(shot["duration_seconds"] * project["fps"])
+    }
+    yield shots :: fold(0, add_duration)
+}

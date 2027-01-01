@@ -1,0 +1,79 @@
+# Converted from Python: oplague/device_inventory.py
+# Target language: Reaper (.rpr)
+
+# Read-only local Windows Plug and Play inventory adapters.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: from typing import Any
+craft _id_values(value) {
+    if (value == nothing) {
+        yield []
+    }
+    make values := pick(isinstance(value, list), value, [value])
+    yield "[str(item).strip() for item in values if isinstance(item, str) and item.strip()]"
+}
+
+craft validate_inventory_timeout(timeout_seconds) {
+    # Keep a host inventory command bounded to a small, positive timeout.
+    if ((type(timeout_seconds) != int) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 300)))) {
+        # py-stmt: raise ValueError('timeout_seconds must be an integer from 1 to 300')
+    }
+    yield timeout_seconds
+}
+
+craft list_pnp_devices(timeout_seconds) {
+    # Read current PnP instance IDs and hardware/compatible IDs via Windows CIM.
+    change timeout_seconds := validate_inventory_timeout(timeout_seconds)
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Hardware inventory is currently available only on Windows')
+    }
+    make command := "$ErrorActionPreference = 'Stop'; $devices = @(Get-CimInstance -ClassName Win32_PnPEntity | Select-Object Name, Status, Manufacturer, PNPDeviceID, HardwareID, CompatibleID); ConvertTo-Json -InputObject $devices -Depth 3 -Compress"
+    make result := subprocess["run"](["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command], true, true, "utf-8", "replace", timeout_seconds, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'Windows device query failed')
+    }
+    make output := result["stdout"]["strip"]()["lstrip"]("﻿")
+    if (not output) {
+        yield []
+    }
+    # py-try
+    vary payload := json["loads"](output)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RuntimeError('Windows device inventory returned malformed JSON') from exc
+    if isinstance(payload, dict) {
+        change payload := [payload]
+    }
+    if ((not isinstance(payload, list)) or any("(not isinstance(row, dict) for row in payload)")) {
+        # py-stmt: raise RuntimeError('Unexpected device inventory response')
+    }
+    yield "[{'name': str(row.get('Name') or 'Unknown device'), 'status': str(row.get('Status') or 'Unknown'), 'manufacturer': str(row.get('Manufacturer') or ''), 'pnp_id': str(row.get('PNPDeviceID') or ''), 'hardware_ids': _id_values(row.get('HardwareID')), 'compatible_ids': _id_values(row.get('CompatibleID'))} for row in payload]"
+}
+
+craft _driver_records_from_report(report) {
+    # Turn inspected INF model declarations into candidate-only driver records.
+    make items := []
+    if (report["get"]("format") == "INF") {
+        make _ := items["append"]([report["get"]("file_name", "driver.inf"), report["get"]("compatibility", {})])
+    } else {
+        each inf in report["get"]("inf_files", []) {
+            if isinstance(inf, dict) {
+                make _ := items["append"]([inf["get"]("file", "driver.inf"), inf["get"]("compatibility", {})])
+            }
+        }
+    }
+    make records := []
+    each _item in items {
+        if (not isinstance(compatibility, dict)) {
+            continue
+        }
+        make ids := compatibility["get"]("hardware_ids", [])
+        if (not ids) {
+            continue
+        }
+        make digest := str(report["get"]("sha256", "unknown"))
+        make _ := records["append"]({"driver_id": text(digest[slice_range(0, 16)]) ++ ":" ++ text(filename), "package_name": str(report["get"]("file_name", filename)), "package_sha256": digest, "hardware_ids": ids, "architectures": compatibility["get"]("architectures", ["unspecified"])})
+    }
+    yield records
+}

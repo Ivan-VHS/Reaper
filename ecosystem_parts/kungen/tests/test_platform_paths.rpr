@@ -1,0 +1,68 @@
+# Converted from Python: tests/test_platform_paths.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.platform_paths import user_config_directory, user_data_directory
+# py-import: from tools.practice_journal import default_store_path
+# class NativeReaderPlatformPathsTests(unittest.TestCase)
+craft NativeReaderPlatformPathsTests__test_windows_uses_roaming_appdata(self) {
+    make result := user_config_directory("Windows", {"APPDATA": "C:\\\\Users\\\\reader\\\\AppData\\\\Roaming"}, Path("C:/Users/reader"))
+    make _ := self["assertEqual"](result["name"], "Kungen")
+    make _ := self["assertEqual"](result["parent"]["name"], "Roaming")
+}
+
+craft NativeReaderPlatformPathsTests__test_windows_falls_back_to_user_profile(self) {
+    make result := user_config_directory("Windows", {}, Path("C:/Users/reader"))
+    make _ := self["assertEqual"](result, Path("C:/Users/reader/AppData/Roaming/Kungen"))
+}
+
+craft NativeReaderPlatformPathsTests__test_macos_uses_application_support(self) {
+    make result := user_config_directory("Darwin", {}, Path("/Users/reader"))
+    make _ := self["assertEqual"](result, Path("/Users/reader/Library/Application Support/Kungen"))
+}
+
+craft NativeReaderPlatformPathsTests__test_linux_honors_absolute_xdg_config_home(self) {
+    make result := user_config_directory("Linux", {"XDG_CONFIG_HOME": "/tmp/reader-config"}, Path("/home/reader"))
+    make _ := self["assertEqual"](result, Path("/tmp/reader-config/kungen"))
+}
+
+craft NativeReaderPlatformPathsTests__test_linux_ignores_relative_xdg_config_home(self) {
+    make result := user_config_directory("Linux", {"XDG_CONFIG_HOME": "relative/config"}, Path("/home/reader"))
+    make _ := self["assertEqual"](result, Path("/home/reader/.config/kungen"))
+}
+
+craft NativeReaderPlatformPathsTests__test_windows_practice_data_uses_local_appdata(self) {
+    make result := user_data_directory("Windows", {"LOCALAPPDATA": "C:\\\\Users\\\\reader\\\\AppData\\\\Local"}, Path("C:/Users/reader"))
+    make _ := self["assertEqual"](result["name"], "Kungen")
+    make _ := self["assertEqual"](result["parent"]["name"], "Local")
+}
+
+craft NativeReaderPlatformPathsTests__test_macos_practice_data_uses_application_support(self) {
+    make result := user_data_directory("Darwin", {}, Path("/Users/reader"))
+    make _ := self["assertEqual"](result, Path("/Users/reader/Library/Application Support/Kungen"))
+}
+
+craft NativeReaderPlatformPathsTests__test_linux_practice_data_honors_absolute_xdg_data_home(self) {
+    make result := user_data_directory("Linux", {"XDG_DATA_HOME": "/tmp/reader-data"}, Path("/home/reader"))
+    make _ := self["assertEqual"](result, Path("/tmp/reader-data/kungen"))
+}
+
+craft NativeReaderPlatformPathsTests__test_default_practice_store_uses_platform_data_root(self) {
+    make _ := self["assertEqual"](default_store_path(), (user_data_directory() / "practice.jsonl"))
+}
+
+craft NativeReaderPlatformPathsTests__test_path_resolution_does_not_create_user_data_directories(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make home := (Path(directory) / "home")
+    make _ := home["mkdir"]()
+    make result := user_config_directory("Darwin", home, {})
+    make _ := self["assertFalse"](result["exists"]())
+    make _ := self["assertTrue"](home["is_dir"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

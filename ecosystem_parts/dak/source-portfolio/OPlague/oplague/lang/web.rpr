@@ -1,0 +1,835 @@
+# Converted from Python: source-portfolio/OPlague/oplague/lang/web.py
+# Target language: Reaper (.rpr)
+
+# OPL Web v2 preview runtime.
+#
+# This module implements a deliberately small, capability-checked vertical slice:
+# HTTP routing, bounded request bodies, JSON/text/file responses and static assets.
+# It does not evaluate host code, load plugins, execute shell commands or mutate
+# OPlague's inspected hardware/driver inputs.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import mimetypes
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: import threading
+# py-import: from dataclasses import dataclass
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+# py-import: from urllib.parse import parse_qs, unquote, urlsplit
+# py-import: from .diagnostics import OplDiagnostic, SourceSpan
+make MAX_WEB_SOURCE_CHARS := (1024 * 1024)
+make MAX_WEB_TOKENS := 30000
+make MAX_ROUTES := 512
+make MAX_REQUEST_BYTES := ((10 * 1024) * 1024)
+make MAX_RESPONSE_BYTES := ((2 * 1024) * 1024)
+make MAX_STATIC_FILE_BYTES := ((2 * 1024) * 1024)
+make _ALLOWED_METHODS := ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+make _LOOPBACK_HOSTS := ["127.0.0.1", "::1", "localhost"]
+make _TEMPLATE := re["compile"]("\\{\\{(request\\.(?:method|path)|param\\.[A-Za-z_][A-Za-z0-9_]*|query\\.[A-Za-z_][A-Za-z0-9_]*)\\}\\}")
+make _TOKEN_STRING := re["compile"]("\"(?:\\\\.|[^\"\\\\])*\"")
+make _TOKEN_IDENT := re["compile"]("[A-Za-z_][A-Za-z0-9_-]*")
+make _TOKEN_NUMBER := re["compile"]("[0-9]+")
+# class WebToken
+# py-ann: kind: str
+# py-ann: value: object
+# py-ann: span: SourceSpan
+# class ServerConfig
+make host := "127.0.0.1"
+make port := 8080
+make max_request_bytes := (1024 * 1024)
+make public := false
+# class ResponseSpec
+# py-ann: kind: str
+make value := nothing
+make status := 200
+make content_type := "text/plain; charset=utf-8"
+# class Route
+# py-ann: method: str
+# py-ann: path: str
+# py-ann: response: ResponseSpec
+# py-ann: span: SourceSpan
+# class StaticMount
+# py-ann: prefix: str
+# py-ann: directory: str
+# py-ann: span: SourceSpan
+# class WebProgram
+# py-ann: name: str
+# py-ann: server: ServerConfig
+# py-ann: routes: tuple[Route, ...]
+# py-ann: static_mounts: tuple[StaticMount, ...]
+make version := 2
+craft _error(code, message, span) {
+    yield OplDiagnostic(code, message, span)
+}
+
+craft _advance_position(source, start, end, line, column) {
+    make chunk := source[slice_range(start, end)]
+    make newlines := chunk["count"]("\n")
+    if newlines {
+        yield [(line + newlines), (len(chunk["rsplit"]("\n", 1)[(-1)]) + 1)]
+    }
+    yield [line, (column + len(chunk))]
+}
+
+craft tokenize_web(source) {
+    # Tokenize the bounded OPL v2 web grammar without executing input.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('OPL source must be text')
+    }
+    if (len(source) > MAX_WEB_SOURCE_CHARS) {
+        # py-stmt: raise _error('OPL-W001', f'web source exceeds {MAX_WEB_SOURCE_CHARS} characters')
+    }
+    make tokens := []
+    vary offset := 0
+    make line := 1
+    make column := 1
+    while (offset < len(source)) {
+        make char := source[offset]
+        if char["isspace"]() {
+            vary end := (offset + 1)
+            while ((end < len(source)) and source[end]["isspace"]()) {
+                change end := (end + 1)
+            }
+            # py-assign: line, column = _advance_position(source, offset, end, line, column)
+            vary _tmp_assign := _advance_position(source, offset, end, line, column)
+            change line := _tmp_assign[0]
+            change column := _tmp_assign[1]
+            change offset := end
+            continue
+        }
+        if (source["startswith"]("//", offset) or (char == "#")) {
+            vary end := source["find"]("\n", offset)
+            if (end < 0) {
+                vary end := len(source)
+            }
+            # py-assign: line, column = _advance_position(source, offset, end, line, column)
+            vary _tmp_assign := _advance_position(source, offset, end, line, column)
+            change line := _tmp_assign[0]
+            change column := _tmp_assign[1]
+            change offset := end
+            continue
+        }
+        # py-assign: start, start_line, start_column = (offset, line, column)
+        vary _tmp_assign := [offset, line, column]
+        make start := _tmp_assign[0]
+        make start_line := _tmp_assign[1]
+        make start_column := _tmp_assign[2]
+        if (char == "\"") {
+            vary match_py := _TOKEN_STRING["match"](source, offset)
+            if (match_py == nothing) {
+                # py-stmt: raise _error('OPL-W002', 'invalid or unterminated string literal', SourceSpan(start, 1, line, column))
+            }
+            make raw := match_py["group"](0)
+            # py-try
+            make value := json["loads"](raw)
+            # py-except json.JSONDecodeError
+            # py-stmt: raise _error('OPL-W002', 'invalid JSON-style string escape', SourceSpan(start, len(raw), line, column)) from error
+            vary end := match_py["end"]()
+            make _ := tokens["append"](WebToken("STRING", value, SourceSpan(start, (end - start), line, column)))
+        } else {
+            if (char in "{};") {
+                vary end := (offset + 1)
+                make _ := tokens["append"](WebToken(char, char, SourceSpan(start, 1, line, column)))
+            } else {
+                if char["isdigit"]() {
+                    vary match_py := _TOKEN_NUMBER["match"](source, offset)
+                    # py-stmt: assert match is not None
+                    vary end := match_py["end"]()
+                    make _ := tokens["append"](WebToken("NUMBER", int(match_py["group"](0)), SourceSpan(start, (end - start), line, column)))
+                } else {
+                    vary match_py := _TOKEN_IDENT["match"](source, offset)
+                    if (match_py == nothing) {
+                        # py-stmt: raise _error('OPL-W003', f'unexpected character {char!r}', SourceSpan(start, 1, line, column))
+                    }
+                    vary end := match_py["end"]()
+                    make _ := tokens["append"](WebToken("IDENT", match_py["group"](0), SourceSpan(start, (end - start), line, column)))
+                }
+            }
+        }
+        # py-assign: line, column = _advance_position(source, offset, end, line, column)
+        vary _tmp_assign := _advance_position(source, offset, end, line, column)
+        change line := _tmp_assign[0]
+        change column := _tmp_assign[1]
+        change offset := end
+        if (len(tokens) > MAX_WEB_TOKENS) {
+            # py-stmt: raise _error('OPL-W004', f'web source exceeds {MAX_WEB_TOKENS} tokens', tokens[-1].span)
+        }
+    }
+    make eof_span := SourceSpan(len(source), 0, line, column)
+    make _ := tokens["append"](WebToken("EOF", nothing, eof_span))
+    yield tuple(tokens)
+}
+
+craft _strict_json(raw, span) {
+    craft reject_duplicates(pairs) {
+        make result := {}
+        each _item in pairs {
+            if (key in result) {
+                # py-stmt: raise ValueError(f'duplicate JSON key {key!r}')
+            }
+            # py-assign: result[key] = value
+            vary _tmp_assign := value
+        }
+        yield result
+    }
+
+    # py-try
+    yield json["loads"](raw, reject_duplicates, "lambda value: (_ for _ in ()).throw(ValueError(f'invalid JSON number {value}'))")
+    # py-except (json.JSONDecodeError, ValueError)
+    # py-stmt: raise _error('OPL-W013', f'invalid JSON response literal: {error}', span) from error
+}
+
+craft _route_patterns_overlap(left, right) {
+    make left_parts := pick((left == "/"), [], left["strip"]("/")["split"]("/"))
+    make right_parts := pick((right == "/"), [], right["strip"]("/")["split"]("/"))
+    if (len(left_parts) != len(right_parts)) {
+        yield false
+    }
+    each _item in zip(left_parts, right_parts) {
+        if ((not left_part["startswith"](":")) and (not right_part["startswith"](":")) and (left_part != right_part)) {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft _validate_route_path(path, span) {
+    if ((not path["startswith"]("/")) or path["startswith"]("//") or ("?" in path) or ("#" in path)) {
+        # py-stmt: raise _error('OPL-W020', 'route path must be an absolute URL path without query or fragment', span)
+    }
+    if (("\\" in path) or (" " in path) or any("(part in {'.', '..'} for part in path.split('/'))")) {
+        # py-stmt: raise _error('OPL-W020', 'route path contains a forbidden path component', span)
+    }
+    if (len(path) > 2048) {
+        # py-stmt: raise _error('OPL-W020', 'route path exceeds 2048 characters', span)
+    }
+    each part in path["split"]("/") {
+        if (part["startswith"](":") and (not re["fullmatch"](":[A-Za-z_][A-Za-z0-9_]*", part))) {
+            # py-stmt: raise _error('OPL-W020', 'dynamic route segments use :identifier syntax', span)
+        }
+    }
+}
+
+craft _validate_relative_path(path, label, span) {
+    make parsed := PurePosixPath(path)
+    if ((not path) or (" " in path) or ("\\" in path) or parsed["is_absolute"]() or any("(part in {'', '.', '..'} for part in path.split('/'))") or ((len(path) >= 2) and (path[1] == ":"))) {
+        # py-stmt: raise _error('OPL-W021', f'{label} must be a relative POSIX path without traversal', span)
+    }
+}
+
+# class WebParser
+# Strict parser for the OPL v2 application declaration subset.
+craft WebParser____init__(self, source) {
+    # py-assign: self.tokens = tokenize_web(source)
+    vary _tmp_assign := tokenize_web(source)
+    # py-assign: self.position = 0
+    change _tmp_assign := 0
+}
+
+# @property
+craft WebParser__current(self) {
+    yield self["tokens"][self["position"]]
+}
+
+craft WebParser___advance(self) {
+    make token := self["current"]
+    if (token["kind"] != "EOF") {
+        # py-aug: self.position += 1
+    }
+    yield token
+}
+
+craft WebParser___expect(self, kind, message) {
+    if (self["current"]["kind"] != kind) {
+        # py-stmt: raise _error('OPL-W101', message or f'expected {kind}, found {self.current.kind}', self.current.span)
+    }
+    yield self["_advance"]()
+}
+
+craft WebParser___word(self, value) {
+    make token := self["current"]
+    if ((token["kind"] != "IDENT") or (str(token["value"])["casefold"]() != value["casefold"]())) {
+        # py-stmt: raise _error('OPL-W101', f'expected {value}', token.span)
+    }
+    yield self["_advance"]()
+}
+
+craft WebParser___string(self, label) {
+    yield self["_expect"]("STRING", text(label) ++ " must be a quoted string")
+}
+
+craft WebParser___number(self, label) {
+    yield int(self["_expect"]("NUMBER", text(label) ++ " must be an integer")["value"])
+}
+
+craft WebParser__parse(self) {
+    make start := self["_word"]("oplague")
+    make version := self["_number"]("language version")
+    make _ := self["_expect"](";", "expected semicolon after language version")
+    if (version != 2) {
+        # py-stmt: raise _error('OPL-W102', f'web application source requires OPL version 2, found {version}', start.span)
+    }
+    make _ := self["_word"]("application")
+    make name_token := self["_string"]("application name")
+    make name := str(name_token["value"])
+    if (not re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name)) {
+        # py-stmt: raise _error('OPL-W103', 'application name must be a 1..64 character identifier', name_token.span)
+    }
+    make _ := self["_expect"]("{")
+    vary server := nothing
+    make routes := []
+    make mounts := []
+    while (self["current"]["kind"] != "}") {
+        if (self["current"]["kind"] == "EOF") {
+            # py-stmt: raise _error('OPL-W104', 'unterminated application block', self.current.span)
+        }
+        if (self["current"]["kind"] != "IDENT") {
+            # py-stmt: raise _error('OPL-W105', 'expected server, static or route declaration', self.current.span)
+        }
+        make keyword := str(self["current"]["value"])["casefold"]()
+        if (keyword == "server") {
+            if (server != nothing) {
+                # py-stmt: raise _error('OPL-W106', 'duplicate server declaration', self.current.span)
+            }
+            change server := self["_server"]()
+        } else {
+            if (keyword == "static") {
+                make _ := mounts["append"](self["_static"]())
+            } else {
+                if (keyword == "route") {
+                    make _ := routes["append"](self["_route"]())
+                    if (len(routes) > MAX_ROUTES) {
+                        # py-stmt: raise _error('OPL-W107', f'application exceeds {MAX_ROUTES} routes', self.current.span)
+                    }
+                } else {
+                    # py-stmt: raise _error('OPL-W105', f'unknown application declaration {keyword!r}', self.current.span)
+                }
+            }
+        }
+    }
+    make _ := self["_advance"]()
+    make _ := self["_expect"]("EOF", "unexpected token after application block")
+    if (server == nothing) {
+        # py-stmt: raise _error('OPL-W108', 'application requires exactly one server declaration', name_token.span)
+    }
+    if ((not routes) and (not mounts)) {
+        # py-stmt: raise _error('OPL-W109', 'application must declare at least one route or static mount', name_token.span)
+    }
+    each _item in enumerate(routes) {
+        each previous in routes[slice_range(0, index)] {
+            if ((previous["method"] == route["method"]) and _route_patterns_overlap(previous["path"], route["path"])) {
+                # py-stmt: raise _error('OPL-W110', f'ambiguous route {route.method} {route.path} overlaps {previous.path}', route.span)
+            }
+        }
+    }
+    make mount_prefixes := set()
+    each mount in mounts {
+        if (mount["prefix"] in mount_prefixes) {
+            # py-stmt: raise _error('OPL-W111', f'duplicate static mount {mount.prefix}', mount.span)
+        }
+        make _ := mount_prefixes["add"](mount["prefix"])
+    }
+    yield WebProgram(name, server, tuple(routes), tuple(mounts))
+}
+
+craft WebParser___server(self) {
+    make _ := self["_word"]("server")
+    make _ := self["_expect"]("{")
+    make values := {"bind": "127.0.0.1", "port": 8080, "max_request_bytes": (1024 * 1024), "public": false}
+    make seen := set()
+    while (self["current"]["kind"] != "}") {
+        make key_token := self["_expect"]("IDENT", "expected server setting")
+        make key := str(key_token["value"])["casefold"]()
+        if (not (key in values)) {
+            # py-stmt: raise _error('OPL-W112', f'unknown server setting {key!r}', key_token.span)
+        }
+        if (key in seen) {
+            # py-stmt: raise _error('OPL-W113', f'duplicate server setting {key!r}', key_token.span)
+        }
+        make _ := seen["add"](key)
+        if (key == "bind") {
+            # py-assign: values[key] = self._string('bind address').value
+            vary _tmp_assign := self["_string"]("bind address")["value"]
+        } else {
+            if (key == "public") {
+                make token := self["_expect"]("IDENT", "public must be true or false")
+                if (not (str(token["value"])["casefold"]() in ["true", "false"])) {
+                    # py-stmt: raise _error('OPL-W114', 'public must be true or false', token.span)
+                }
+                # py-assign: values[key] = str(token.value).casefold() == 'true'
+                vary _tmp_assign := (str(token["value"])["casefold"]() == "true")
+            } else {
+                # py-assign: values[key] = self._number(key)
+                vary _tmp_assign := self["_number"](key)
+            }
+        }
+        make _ := self["_expect"](";", "expected semicolon after server setting")
+    }
+    make _ := self["_advance"]()
+    make host := str(values["bind"])
+    make port := int(values["port"])
+    make max_request := int(values["max_request_bytes"])
+    make public := bool(values["public"])
+    if ((not (host in _LOOPBACK_HOSTS)) and (not public)) {
+        # py-stmt: raise _error('OPL-W115', 'non-loopback bind requires explicit public true')
+    }
+    if (not ((1 <= port) and (port <= 65535))) {
+        # py-stmt: raise _error('OPL-W116', 'port must be between 1 and 65535')
+    }
+    if (not ((1024 <= max_request) and (max_request <= MAX_REQUEST_BYTES))) {
+        # py-stmt: raise _error('OPL-W117', f'max_request_bytes must be between 1024 and {MAX_REQUEST_BYTES}')
+    }
+    yield ServerConfig(host, port, max_request, public)
+}
+
+craft WebParser___static(self) {
+    make start := self["_word"]("static")
+    make prefix_token := self["_string"]("static URL prefix")
+    make prefix := str(prefix_token["value"])
+    make _ := _validate_route_path(prefix, prefix_token["span"])
+    if (prefix == "/") {
+        # py-stmt: raise _error('OPL-W118', 'static mount prefix cannot be the root path', prefix_token.span)
+    }
+    if (":" in prefix) {
+        # py-stmt: raise _error('OPL-W118', 'static mount prefixes cannot contain dynamic segments', prefix_token.span)
+    }
+    make _ := self["_word"]("from")
+    make directory_token := self["_string"]("static directory")
+    make directory := str(directory_token["value"])
+    make _ := _validate_relative_path(directory, "static directory", directory_token["span"])
+    make _ := self["_expect"](";", "expected semicolon after static mount")
+    yield StaticMount((prefix["rstrip"]("/") or "/"), directory, start["span"])
+}
+
+craft WebParser___route(self) {
+    make start := self["_word"]("route")
+    make method_token := self["_expect"]("IDENT", "route requires an HTTP method")
+    make method := str(method_token["value"])["upper"]()
+    if (not (method in _ALLOWED_METHODS)) {
+        # py-stmt: raise _error('OPL-W119', f'unsupported HTTP method {method!r}', method_token.span)
+    }
+    make path_token := self["_string"]("route path")
+    make path := str(path_token["value"])
+    make _ := _validate_route_path(path, path_token["span"])
+    make parameter_names := "[part[1:] for part in path.split('/') if part.startswith(':')]"
+    if (len(set(parameter_names)) != len(parameter_names)) {
+        # py-stmt: raise _error('OPL-W126', 'route parameter names must be unique within a path', path_token.span)
+    }
+    make _ := self["_expect"]("{")
+    if (self["current"]["kind"] == "}") {
+        # py-stmt: raise _error('OPL-W120', 'route requires exactly one response action', self.current.span)
+    }
+    make action_token := self["_expect"]("IDENT", "expected text, json, echo, file or redirect response")
+    make action_name := str(action_token["value"])["casefold"]()
+    if (action_name in ["text", "json"]) {
+        make payload_token := self["_string"](text(action_name) ++ " response")
+        if (action_name == "json") {
+            vary payload := _strict_json(str(payload_token["value"]), payload_token["span"])
+            vary content_type := "application/json; charset=utf-8"
+        } else {
+            vary payload := str(payload_token["value"])
+            vary content_type := "text/plain; charset=utf-8"
+        }
+        make _ := self["_word"]("status")
+        vary status := self["_number"]("HTTP status")
+        vary action := ResponseSpec(action_name, payload, status, content_type)
+        make _ := self["_expect"](";", "expected semicolon after response")
+    } else {
+        if (action_name == "echo") {
+            make _ := self["_word"]("json")
+            make _ := self["_word"]("status")
+            vary status := self["_number"]("HTTP status")
+            vary action := ResponseSpec("echo", nothing, status, "application/json; charset=utf-8")
+            make _ := self["_expect"](";", "expected semicolon after response")
+        } else {
+            if (action_name == "file") {
+                make path_value := str(self["_string"]("response file")["value"])
+                make _ := _validate_relative_path(path_value, "response file", path_token["span"])
+                make _ := self["_word"]("as")
+                make content_type_token := self["_string"]("file content type")
+                vary content_type := str(content_type_token["value"])
+                if ((len(content_type) > 128) or ("\r" in content_type) or ("\n" in content_type)) {
+                    # py-stmt: raise _error('OPL-W121', 'file content type is invalid', content_type_token.span)
+                }
+                make _ := self["_word"]("status")
+                vary status := self["_number"]("HTTP status")
+                vary action := ResponseSpec("file", path_value, status, content_type)
+                make _ := self["_expect"](";", "expected semicolon after response")
+            } else {
+                if (action_name == "redirect") {
+                    vary status := self["_number"]("redirect status")
+                    make destination_token := self["_string"]("redirect destination")
+                    make destination := str(destination_token["value"])
+                    make parsed := urlsplit(destination)
+                    if ((not destination["startswith"]("/")) or destination["startswith"]("//") or parsed["scheme"] or parsed["netloc"] or any("(ord(ch) < 32 for ch in destination)") or ("\\" in destination)) {
+                        # py-stmt: raise _error('OPL-W122', 'redirect must be a safe same-origin absolute path', destination_token.span)
+                    }
+                    vary action := ResponseSpec("redirect", destination, status, "text/plain; charset=utf-8")
+                    make _ := self["_expect"](";", "expected semicolon after redirect")
+                } else {
+                    # py-stmt: raise _error('OPL-W123', f'unknown route response action {action_name!r}', action_token.span)
+                }
+            }
+        }
+    }
+    if (not ((200 <= action["status"]) and (action["status"] <= 599))) {
+        # py-stmt: raise _error('OPL-W124', 'response status must be between 200 and 599', action_token.span)
+    }
+    if ((action["kind"] == "redirect") and (not ((300 <= action["status"]) and (action["status"] <= 399)))) {
+        # py-stmt: raise _error('OPL-W125', 'redirect status must be in the 300..399 range', action_token.span)
+    }
+    make _ := self["_expect"]("}", "route must close after its response action")
+    yield Route(method, path, action, start["span"])
+}
+
+craft compile_web_source(source) {
+    # Parse and validate an OPL v2 web application source unit.
+    yield WebParser(source)["parse"]()
+}
+
+craft compile_web_file(source_path) {
+    # Read and compile a regular OPL v2 source file.
+    make path := Path(source_path)["expanduser"]()
+    # py-try
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise _error('OPL-W301', 'web source must be a regular, non-symlink file')
+    }
+    make flags := bin_op("BitOr", bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_BINARY", 0)), getattr(os, "O_NOFOLLOW", 0))
+    make descriptor := os["open"](path, flags)
+    # py-with: os.fdopen(descriptor, 'r', encoding='utf-8', newline='')
+    make metadata := os["fstat"](stream["fileno"]())
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise _error('OPL-W301', 'web source must be a regular file')
+    }
+    make source := stream["read"]((MAX_WEB_SOURCE_CHARS + 1))
+    if (len(source) > MAX_WEB_SOURCE_CHARS) {
+        # py-stmt: raise _error('OPL-W301', f'web source exceeds {MAX_WEB_SOURCE_CHARS} characters')
+    }
+    yield [path["resolve"](true), compile_web_source(source)]
+    # py-except OplDiagnostic
+    # py-stmt: raise
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise _error('OPL-W301', f'cannot read web source: {type(error).__name__}') from error
+}
+
+craft _is_loopback(host) {
+    yield (host["casefold"]() in _LOOPBACK_HOSTS)
+}
+
+craft _safe_read(root, relative, limit) {
+    # Read a regular file beneath root while rejecting symlinks in every component.
+    make _ := _validate_relative_path(relative, "file path", SourceSpan(0, 0, 1, 1))
+    vary candidate := root
+    each part in PurePosixPath(relative)["parts"] {
+        change candidate := (candidate / part)
+        # py-try
+        vary metadata := candidate["lstat"]()
+        # py-except OSError
+        # py-stmt: raise FileNotFoundError(relative) from error
+        if stat["S_ISLNK"](metadata["st_mode"]) {
+            # py-stmt: raise PermissionError('symlink access is not allowed')
+        }
+    }
+    if (not candidate["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(relative)
+    }
+    make resolved := candidate["resolve"](true)
+    if (not resolved["is_relative_to"](root)) {
+        # py-stmt: raise PermissionError('path escaped application root')
+    }
+    vary metadata := resolved["stat"]()
+    if (metadata["st_size"] > limit) {
+        # py-stmt: raise ValueError('file exceeds configured response limit')
+    }
+    # py-with: resolved.open('rb')
+    make data := stream["read"]((limit + 1))
+    if (len(data) > limit) {
+        # py-stmt: raise ValueError('file exceeds configured response limit')
+    }
+    yield data
+}
+
+craft _route_match(pattern, path) {
+    make expected := pick((pattern == "/"), [], pattern["strip"]("/")["split"]("/"))
+    make actual := pick((path == "/"), [], path["strip"]("/")["split"]("/"))
+    if (len(expected) != len(actual)) {
+        yield nothing
+    }
+    make params := {}
+    each _item in zip(expected, actual) {
+        if wanted["startswith"](":") {
+            # py-assign: params[wanted[1:]] = found
+            vary _tmp_assign := found
+        } else {
+            if (wanted != found) {
+                yield nothing
+            }
+        }
+    }
+    yield params
+}
+
+craft _template_value(value, method, path, params, query) {
+    craft replace(match_py) {
+        make key := match_py["group"](1)
+        if (key == "request.method") {
+            yield method
+        }
+        if (key == "request.path") {
+            yield path
+        }
+        if key["startswith"]("param.") {
+            yield params["get"](key[slice_range(6, nothing)], "")
+        }
+        yield query["get"](key[slice_range(6, nothing)], [""])[0]
+    }
+
+    yield _TEMPLATE["sub"](replace, value)
+}
+
+craft _render_json(value, method, path, params, query) {
+    if isinstance(value, str) {
+        yield _template_value(value, method, path, params, query)
+    }
+    if isinstance(value, list) {
+        yield "[_render_json(item, method, path, params, query) for item in value]"
+    }
+    if isinstance(value, dict) {
+        yield "{key: _render_json(item, method, path, params, query) for key, item in value.items()}"
+    }
+    yield value
+}
+
+craft create_web_server(program, workspace) {
+    # Create a bounded threaded HTTP server; public binding requires source opt-in.
+    make root := Path(workspace)["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise _error('OPL-W302', 'application workspace must be a directory')
+    }
+    make bind_host := pick((host == nothing), program["server"]["host"], host)
+    make bind_port := pick((port == nothing), program["server"]["port"], port)
+    if (not ((0 <= bind_port) and (bind_port <= 65535))) {
+        # py-stmt: raise _error('OPL-W303', 'port override must be between 0 and 65535')
+    }
+    if ((not _is_loopback(bind_host)) and (not program["server"]["public"])) {
+        # py-stmt: raise _error('OPL-W304', 'public bind override requires public true in the source')
+    }
+    # class OPLRequestHandler(BaseHTTPRequestHandler)
+    make server_version := "OPL"
+    make sys_version := ""
+    craft OPLRequestHandler__log_message(self, format) {
+        emit "[OPL] " ++ text(self["command"]) ++ " " ++ text(urlsplit(self["path"])["path"])
+    }
+
+    craft OPLRequestHandler__do_GET(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler__do_HEAD(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler__do_POST(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler__do_PUT(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler__do_PATCH(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler__do_DELETE(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler__do_OPTIONS(self) {
+        make _ := self["_dispatch"]()
+    }
+
+    craft OPLRequestHandler___send(self, status, payload, content_type, headers) {
+        if (len(payload) > MAX_RESPONSE_BYTES) {
+            change status := 413
+            change payload := "b'response exceeds configured output limit'"
+            change content_type := "text/plain; charset=utf-8"
+        }
+        make _ := self["send_response"](status)
+        make _ := self["send_header"]("Content-Type", content_type)
+        make _ := self["send_header"]("Content-Length", str(len(payload)))
+        make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+        make _ := self["send_header"]("X-Frame-Options", "DENY")
+        make _ := self["send_header"]("Referrer-Policy", "strict-origin-when-cross-origin")
+        make _ := self["send_header"]("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'self'")
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        if headers {
+            each _item in headers["items"]() {
+                if ((not ("\r" in key)) and (not ("\n" in key)) and (not ("\r" in value)) and (not ("\n" in value))) {
+                    make _ := self["send_header"](key, value)
+                }
+            }
+        }
+        make _ := self["end_headers"]()
+        if ((self["command"] != "HEAD") and payload) {
+            # py-try
+            make _ := self["wfile"]["write"](payload)
+            # py-except (BrokenPipeError, ConnectionResetError)
+            # pass
+        }
+    }
+
+    craft OPLRequestHandler___dispatch(self) {
+        # py-try
+        make split := urlsplit(self["path"])
+        make decoded_path := unquote(split["path"], "strict")
+        if ((not decoded_path["startswith"]("/")) or ("\\" in decoded_path) or (" " in decoded_path) or any("(part in {'.', '..'} for part in decoded_path.split('/'))")) {
+            make _ := self["_send"](400, "b'invalid request path'", "text/plain; charset=utf-8")
+            yield nothing
+        }
+        # py-except (UnicodeError, ValueError)
+        make _ := self["_send"](400, "b'invalid request path'", "text/plain; charset=utf-8")
+        yield nothing
+        make request_length := self["headers"]["get"]("Content-Length")
+        make transfer_encoding := self["headers"]["get"]("Transfer-Encoding")
+        if transfer_encoding {
+            make _ := self["_send"](400, "b'transfer encoding is not supported'", "text/plain; charset=utf-8")
+            yield nothing
+        }
+        # py-try
+        make length := int((request_length or "0"))
+        # py-except ValueError
+        make _ := self["_send"](400, "b'invalid content length'", "text/plain; charset=utf-8")
+        yield nothing
+        if ((length < 0) or (length > program["server"]["max_request_bytes"])) {
+            make _ := self["_send"](413, "b'request body exceeds configured limit'", "text/plain; charset=utf-8")
+            yield nothing
+        }
+        # py-try
+        make body := pick(length, self["rfile"]["read"](length), "b''")
+        # py-except OSError
+        make _ := self["_send"](400, "b'cannot read request body'", "text/plain; charset=utf-8")
+        yield nothing
+        if (len(body) != length) {
+            make _ := self["_send"](400, "b'incomplete request body'", "text/plain; charset=utf-8")
+            yield nothing
+        }
+        make method := self["command"]["upper"]()
+        # py-try
+        make query := parse_qs(split["query"], true, 128)
+        # py-except ValueError
+        make _ := self["_send"](400, "b'too many query fields'", "text/plain; charset=utf-8")
+        yield nothing
+        make matches := []
+        each route in program["routes"] {
+            make params := _route_match(route["path"], decoded_path)
+            if (params != nothing) {
+                make _ := matches["append"]([route, params])
+            }
+        }
+        make effective_method := pick((method == "HEAD"), "GET", method)
+        make selected := next("((route, params) for route, params in matches if route.method == effective_method)", nothing)
+        if ((selected == nothing) and (method == "OPTIONS") and matches) {
+            vary allowed := sorted(bin_op("BitOr", "{route.method for route, _ in matches}", ["OPTIONS"]))
+            make _ := self["_send"](204, "b''", "text/plain; charset=utf-8", {"Allow": ", "["join"](allowed)})
+            yield nothing
+        }
+        if ((selected == nothing) and matches) {
+            vary allowed := sorted(bin_op("BitOr", bin_op("BitOr", "{route.method for route, _ in matches}", pick(("GET" in "{route.method for route, _ in matches}"), ["HEAD"], set())), ["OPTIONS"]))
+            make _ := self["_send"](405, "b'method not allowed'", "text/plain; charset=utf-8", {"Allow": ", "["join"](allowed)})
+            yield nothing
+        }
+        if (selected != nothing) {
+            # py-assign: route, params = selected
+            vary _tmp_assign := selected
+            make route := _tmp_assign[0]
+            make params := _tmp_assign[1]
+            make spec := route["response"]
+            if (spec["kind"] == "text") {
+                make text_value := _template_value(str(spec["value"]), method, decoded_path, params, query)
+                make _ := self["_send"](spec["status"], text_value["encode"]("utf-8"), spec["content_type"])
+                yield nothing
+            }
+            if (spec["kind"] == "json") {
+                make rendered := _render_json(spec["value"], method, decoded_path, params, query)
+                vary payload := json["dumps"](rendered, false, true, [",", ":"], false)["encode"]("utf-8")
+                make _ := self["_send"](spec["status"], payload, spec["content_type"])
+                yield nothing
+            }
+            if (spec["kind"] == "echo") {
+                vary content_type := self["headers"]["get"]("Content-Type", "")["split"](";", 1)[0]["strip"]()["casefold"]()
+                if ((content_type != "application/json") and (not content_type["endswith"]("+json"))) {
+                    make _ := self["_send"](415, "b'content type must be application/json'", "text/plain; charset=utf-8")
+                    yield nothing
+                }
+                # py-try
+                make decoded := body["decode"]("utf-8")
+                make value := _strict_json(decoded, SourceSpan(0, len(decoded), 1, 1))
+                vary payload := json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+                # py-except (UnicodeError, OplDiagnostic, ValueError)
+                make _ := self["_send"](400, "b'request body must be valid JSON without duplicate keys'", "text/plain; charset=utf-8")
+                yield nothing
+                make _ := self["_send"](spec["status"], payload, spec["content_type"])
+                yield nothing
+            }
+            if (spec["kind"] == "file") {
+                # py-try
+                vary payload := _safe_read(root, str(spec["value"]), MAX_RESPONSE_BYTES)
+                # py-except FileNotFoundError
+                make _ := self["_send"](404, "b'file not found'", "text/plain; charset=utf-8")
+                # py-except (PermissionError, ValueError)
+                make _ := self["_send"](403, "b'file access denied'", "text/plain; charset=utf-8")
+                yield nothing
+            }
+            if (spec["kind"] == "redirect") {
+                make _ := self["_send"](spec["status"], "b''", spec["content_type"], {"Location": str(spec["value"])})
+                yield nothing
+            }
+        }
+        each mount in program["static_mounts"] {
+            make prefix := mount["prefix"]["rstrip"]("/")
+            if ((decoded_path == prefix) or decoded_path["startswith"]((prefix + "/"))) {
+                if (not (method in ["GET", "HEAD"])) {
+                    make _ := self["_send"](405, "b'method not allowed'", "text/plain; charset=utf-8", {"Allow": "GET, HEAD"})
+                    yield nothing
+                }
+                make relative_tail := decoded_path[slice_range(len(prefix), nothing)]["lstrip"]("/")
+                make relative := "/"["join"]("(part for part in (mount.directory, relative_tail or 'index.html') if part)")
+                # py-try
+                vary payload := _safe_read(root, relative, MAX_STATIC_FILE_BYTES)
+                # py-except FileNotFoundError
+                make _ := self["_send"](404, "b'asset not found'", "text/plain; charset=utf-8")
+                # py-except (PermissionError, ValueError, OplDiagnostic)
+                make _ := self["_send"](403, "b'asset access denied'", "text/plain; charset=utf-8")
+                yield nothing
+            }
+        }
+        make _ := self["_send"](404, "b'not found'", "text/plain; charset=utf-8")
+    }
+
+    # class OPLHTTPServer(ThreadingHTTPServer)
+    make daemon_threads := true
+    make allow_reuse_address := true
+    make request_queue_size := 64
+    yield OPLHTTPServer([bind_host, bind_port], OPLRequestHandler)
+}
+
+craft serve_web_file(source_path) {
+    # Compile and run an OPL Web application until interrupted.
+    # py-assign: source, program = compile_web_file(source_path)
+    vary _tmp_assign := compile_web_file(source_path)
+    make source := _tmp_assign[0]
+    make program := _tmp_assign[1]
+    make server := create_web_server(program, source["parent"], host, port)
+    emit "OPL Web v" ++ text(program["version"]) ++ " | " ++ text(program["name"]) ++ " | http://" ++ text(server["server_address"][0]) ++ ":" ++ text(server["server_address"][1])
+    # py-try
+    make _ := server["serve_forever"](0.25)
+    # py-except KeyboardInterrupt
+    emit "\nOPL Web server stopped"
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+}

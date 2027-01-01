@@ -1,0 +1,133 @@
+# Converted from Python: tools/facade.py
+# Target language: Reaper (.rpr)
+
+# One command boundary for Kungen's catalogues, practice and repository tools.
+#
+# The facade keeps each established validator and data model as the authority;
+# clients select an operation through one callable instead of importing dozens
+# of small tool entry points.
+# py-import: from __future__ import annotations
+# py-import: from contextlib import redirect_stderr, redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from threading import RLock
+# py-import: from typing import Any, Mapping
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _OUTPUT_CAPTURE_LOCK := RLock()
+# class FacadeError(ValueError)
+# Unsupported command or invalid command envelope.
+craft execute() {
+    # Run one Kungen operation. The command string is the single dispatch key.
+    if ((not isinstance(command, str)) or (not command["strip"]())) {
+        # py-stmt: raise FacadeError('command must be a non-empty string')
+    }
+    make root := Path(arguments["get"]("root", ROOT))
+    if (command == "catalog.load") {
+        # py-import: from tools.catalog_workspace import load_catalog_inputs
+        yield load_catalog_inputs(root)
+    }
+    if (command == "catalog.build") {
+        # py-import: from tools.catalog_workspace import build_catalog_workspace
+        yield build_catalog_workspace(root)
+    }
+    if (command == "catalog.build_from_inputs") {
+        # py-import: from tools.catalog_workspace import build_catalog_workspace_from_inputs
+        make source := arguments["get"]("source")
+        if (not isinstance(source, Mapping)) {
+            # py-stmt: raise FacadeError('catalog.build_from_inputs requires a source mapping')
+        }
+        yield build_catalog_workspace_from_inputs(dict(source))
+    }
+    if (command == "practice.default_store") {
+        # py-import: from tools.practice_journal import default_store_path
+        yield default_store_path()
+    }
+    if (command == "practice.append") {
+        # py-import: from tools.practice_journal import append_session, default_store_path
+        # py-try
+        yield append_session(arguments["get"]("store", default_store_path()), arguments["duration_minutes"], arguments["focus"], arguments["get"]("notes", ""), arguments["get"]("session_date"), arguments["get"]("mode", "solo"))
+        # py-except KeyError
+        # py-stmt: raise FacadeError(f'practice.append missing argument: {exc.args[0]}') from exc
+    }
+    if (command == "practice.load") {
+        # py-import: from tools.practice_journal import default_store_path, load_sessions
+        yield load_sessions(arguments["get"]("store", default_store_path()))
+    }
+    if (command == "practice.summarize") {
+        # py-import: from tools.practice_journal import default_store_path, load_sessions, summarize_sessions
+        vary sessions := arguments["get"]("sessions")
+        if (sessions == nothing) {
+            vary sessions := load_sessions(arguments["get"]("store", default_store_path()))
+        }
+        if (not isinstance(sessions, list)) {
+            # py-stmt: raise FacadeError('practice.summarize requires a session list or store path')
+        }
+        yield summarize_sessions(sessions)
+    }
+    if (command == "atlas.load") {
+        # py-import: from tools.project_atlas import load_manifest
+        yield load_manifest()
+    }
+    if (command == "atlas.render") {
+        # py-import: from tools.project_atlas import load_manifest, render
+        vary data := arguments["get"]("data")
+        if (data == nothing) {
+            vary data := load_manifest()
+        }
+        if (not isinstance(data, dict)) {
+            # py-stmt: raise FacadeError('atlas.render requires manifest data')
+        }
+        yield render(data)
+    }
+    if command["startswith"]("knowledge.") {
+        # py-import: from tools import repository_knowledge as knowledge
+        if (command == "knowledge.load_contracts") {
+            yield knowledge["load_contracts"]()
+        }
+        if (command in ["knowledge.verify", "knowledge.show_paths", "knowledge.show_map", "knowledge.search"]) {
+            vary output := StringIO()
+            vary error_output := StringIO()
+            # py-with: _OUTPUT_CAPTURE_LOCK, redirect_stdout(output), redirect_stderr(error_output)
+            if (command == "knowledge.verify") {
+                vary code := knowledge["verify"]()
+            } else {
+                if (command == "knowledge.show_paths") {
+                    vary code := knowledge["show_paths"]()
+                } else {
+                    if (command == "knowledge.show_map") {
+                        vary code := knowledge["show_map"]()
+                    } else {
+                        make query := arguments["get"]("query")
+                        make limit := arguments["get"]("limit", 20)
+                        if ((not isinstance(query, str)) or (not query["strip"]())) {
+                            # py-stmt: raise FacadeError('knowledge.search requires a non-empty query')
+                        }
+                        if ((type(limit) != int) or (not ((1 <= limit) and (limit <= 200)))) {
+                            # py-stmt: raise FacadeError('knowledge.search limit must be between 1 and 200')
+                        }
+                        vary code := knowledge["search"](query, limit)
+                    }
+                }
+            }
+            yield {"exit_code": code, "stdout": output["getvalue"](), "stderr": error_output["getvalue"]()}
+        }
+    }
+    make validators := {"validate.comparative": ["tools.validate_comparative_analysis", "validate"], "validate.documentation": ["tools.validate_documentation", "main"], "validate.techniques": ["tools.validate_technique_catalogues", "main"], "validate.methods": ["tools.validate_method_catalogs", "main"], "validate.completeness": ["tools.verify_repository_completeness", "main"]}
+    if (command in validators) {
+        # py-assign: module_name, callable_name = validators[command]
+        vary _tmp_assign := validators[command]
+        make module_name := _tmp_assign[0]
+        make callable_name := _tmp_assign[1]
+        make module := __import__(module_name, [callable_name])
+        vary output := StringIO()
+        vary error_output := StringIO()
+        # py-with: _OUTPUT_CAPTURE_LOCK, redirect_stdout(output), redirect_stderr(error_output)
+        make result := getattr(module, callable_name)()
+        if (command == "validate.comparative") {
+            make errors := result
+            yield {"exit_code": pick(errors, 1, 0), "errors": errors, "stdout": output["getvalue"](), "stderr": error_output["getvalue"]()}
+        }
+        yield {"exit_code": int(result), "stdout": output["getvalue"](), "stderr": error_output["getvalue"]()}
+    }
+    # py-stmt: raise FacadeError(f'unsupported Kungen command: {command}')
+}

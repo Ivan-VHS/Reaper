@@ -1,0 +1,281 @@
+# Converted from Python: integrated/Reaper/reaper/source_extensions.py
+# Target language: Reaper (.rpr)
+
+# Semantic role pairs and deterministic source composition for Reaper .rpr files.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Callable, Iterable
+# py-import: from .parser import parse
+make _PAIR := re["compile"]("^[a-z]{2}$", bin_op("BitOr", re["ASCII"], re["IGNORECASE"]))
+make _CHAIN := re["compile"]("^(?:[a-z]{2})+$", bin_op("BitOr", re["ASCII"], re["IGNORECASE"]))
+make _BASE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9_-]*$", re["ASCII"])
+make _MARKER := re["compile"]("^\\s*#\\s*@?reaper-role\\s*[:=]\\s*([a-z]{2})\\s*$", bin_op("BitOr", bin_op("BitOr", re["I"], re["M"]), re["ASCII"]))
+make MAX_ROLE_CODE_LENGTH := 64
+make DEFAULT_MAX_SOURCE_BYTES := 2000000
+# class SourceExtensionError(ValueError)
+# Invalid semantic role code, filename, or source composition.
+# class EssenceRule
+# py-ann: code: str
+# py-ann: terms: tuple[str, ...]
+craft EssenceRule____post_init__(self) {
+    if ((not isinstance(self["code"], str)) or (not _PAIR["fullmatch"](self["code"]))) {
+        # py-stmt: raise SourceExtensionError('essence rule code must contain exactly two ASCII letters')
+    }
+    if ((not self["terms"]) or any("(not isinstance(term, str) or not term for term in self.terms)")) {
+        # py-stmt: raise SourceExtensionError('essence rules need non-empty matching terms')
+    }
+    make _ := object["__setattr__"](self, "code", self["code"]["lower"]())
+    make _ := object["__setattr__"](self, "terms", tuple("(term.casefold() for term in self.terms)"))
+}
+
+# class CompositionArtifact
+# py-ann: output_path: Path
+# py-ann: extension_code: str
+# py-ann: source_hashes: tuple[str, str]
+# py-ann: source_bytes: int
+make DEFAULT_ESSENCE_RULES := [EssenceRule("ne", ["neural", "neuro", "inference", "tensor", "нейрофунк"]), EssenceRule("ka", ["україн", "нехай", "імпортувати", "locale=uk", "most-uk"]), EssenceRule("cp", ["compiler", "parser", "parse(", "canonical ir", "lowering"]), EssenceRule("tr", ["transform", "rewrite", "pipeline", "conversion", "mapping"]), EssenceRule("ax", ["arithmetic", "calculate", "aggregation", "sum(", "product("]), EssenceRule("vx", ["virtual machine", "interpreter", "runtime", "bytecode", "execute"])]
+craft assign_two_letter_by_essence(code_2) {
+    # Validate and lowercase one caller-selected two-letter ASCII role code.
+    if ((not isinstance(code_2, str)) or (not _PAIR["fullmatch"](code_2))) {
+        # py-stmt: raise SourceExtensionError(f'expected exactly two ASCII letters, got {code_2!r}')
+    }
+    yield code_2["lower"]()
+}
+
+craft infer_two_letter_by_essence(source_text) {
+    # Prefer a source marker, then a host classifier, then deterministic rules.
+    #
+    #     Ambiguous or unknown content is rejected; lexical matching is not presented
+    #     as a general semantic understanding of arbitrary source programs.
+    #
+    if ((not isinstance(source_text, str)) or (not source_text["strip"]())) {
+        # py-stmt: raise SourceExtensionError('cannot classify empty source text')
+    }
+    make markers := "{match.group(1).lower() for match in _MARKER.finditer('\\n'.join(source_text.splitlines()[:32]))}"
+    if (len(markers) > 1) {
+        # py-stmt: raise SourceExtensionError('source declares conflicting reaper-role markers')
+    }
+    if markers {
+        yield assign_two_letter_by_essence(next(iter(markers)))
+    }
+    if (classifier != nothing) {
+        # py-try
+        yield assign_two_letter_by_essence(classifier(source_text))
+        # py-except SourceExtensionError
+        # py-stmt: raise
+        # py-except Exception
+        # py-stmt: raise SourceExtensionError(f'role classifier failed: {error}') from error
+    }
+    make content := source_text["casefold"]()
+    vary scores := "[(sum((content.count(term) for term in rule.terms)), rule.code) for rule in rules]"
+    change scores := "[(score, code) for score, code in scores if score]"
+    if (not scores) {
+        # py-stmt: raise SourceExtensionError("source essence is unknown; add '# reaper-role: xx' or supply a classifier")
+    }
+    make best := max("(score for score, _ in scores)")
+    make winners := sorted("(code for score, code in scores if score == best)")
+    if (len(winners) != 1) {
+        # py-stmt: raise SourceExtensionError('source essence is ambiguous: ' + ', '.join(winners))
+    }
+    yield winners[0]
+}
+
+craft get_composition_extension(filepath) {
+    # Extract an even-length role-code chain immediately before final .rpr.
+    make path := Path(filepath)
+    if (path["suffix"]["casefold"]() != ".rpr") {
+        yield nothing
+    }
+    # py-assign: _base, dot, chain = path.name[:-4].rpartition('.')
+    vary _tmp_assign := path["name"][slice_range(0, (-4))]["rpartition"](".")
+    make _base := _tmp_assign[0]
+    make dot := _tmp_assign[1]
+    make chain := _tmp_assign[2]
+    if ((not dot) or (not _base) or (len(chain) > MAX_ROLE_CODE_LENGTH) or (not _CHAIN["fullmatch"](chain))) {
+        yield nothing
+    }
+    yield chain["lower"]()
+}
+
+craft get_two_letter_ext(filepath) {
+    make code := get_composition_extension(filepath)
+    yield pick(((code != nothing) and (len(code) == 2)), code, nothing)
+}
+
+craft get_extension_pairs(filepath) {
+    make code := get_composition_extension(filepath)
+    yield pick(code, tuple("(code[i:i + 2] for i in range(0, len(code), 2))"), nothing)
+}
+
+craft compose_extension_codes() {
+    if (len(codes) < 2) {
+        # py-stmt: raise SourceExtensionError('composition requires at least two role-code chains')
+    }
+    make normalized := []
+    each code in codes {
+        if ((not isinstance(code, str)) or (not _CHAIN["fullmatch"](code))) {
+            # py-stmt: raise SourceExtensionError(f'invalid role-code chain: {code!r}')
+        }
+        make _ := normalized["append"](code["lower"]())
+    }
+    make combined := ""["join"](normalized)
+    if (len(combined) > MAX_ROLE_CODE_LENGTH) {
+        # py-stmt: raise SourceExtensionError(f'role-code chain exceeds {MAX_ROLE_CODE_LENGTH} letters')
+    }
+    yield combined
+}
+
+craft sum_two_exts_into_four(ext_first, ext_second) {
+    yield compose_extension_codes(assign_two_letter_by_essence(ext_first), assign_two_letter_by_essence(ext_second))
+}
+
+craft build_merged_rpr_name(base_name, ext_first, ext_second) {
+    if ((not isinstance(base_name, str)) or (not _BASE["fullmatch"](base_name))) {
+        # py-stmt: raise SourceExtensionError("base name must use ASCII letters, digits, '_' or '-'")
+    }
+    yield text(base_name) ++ "." ++ text(sum_two_exts_into_four(ext_first, ext_second)) ++ ".rpr"
+}
+
+craft _validate_source(text, filename) {
+    # py-try
+    make _ := parse(text, filename)
+    # py-except Exception
+    # py-stmt: raise SourceExtensionError(f'invalid Reaper source in {filename}: {error}') from error
+}
+
+craft tag_reaper_source_file(filepath) {
+    # Parse, classify and add a role pair without changing source bytes.
+    make source := Path(filepath)
+    if ((source["suffix"]["casefold"]() != ".rpr") or get_composition_extension(source)) {
+        # py-stmt: raise SourceExtensionError('tagging expects an untagged <base>.rpr source')
+    }
+    if ((not source["is_file"]()) or (max_source_bytes < 1)) {
+        # py-stmt: raise SourceExtensionError('source must exist and max_source_bytes must be positive')
+    }
+    make raw := source["read_bytes"]()
+    if (len(raw) > max_source_bytes) {
+        # py-stmt: raise SourceExtensionError(f'source exceeds the {max_source_bytes}-byte limit')
+    }
+    # py-try
+    make text := raw["decode"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise SourceExtensionError('Reaper source must be valid UTF-8') from error
+    make _ := _validate_source(text, str(source))
+    make role := pick((code != nothing), assign_two_letter_by_essence(code), infer_two_letter_by_essence(text, classifier, rules))
+    make destination := source["with_name"](text(source["stem"]) ++ "." ++ text(role) ++ ".rpr")
+    if destination["exists"]() {
+        # py-stmt: raise SourceExtensionError(f'tagged destination already exists: {destination}')
+    }
+    vary linked := false
+    # py-try
+    make _ := os["link"](source, destination)
+    change linked := true
+    make _ := source["unlink"]()
+    # py-except OSError
+    if (linked and source["exists"]()) {
+        # py-try
+        make _ := destination["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise SourceExtensionError(f'cannot tag {source}: {error}') from error
+    yield destination
+}
+
+craft merge_reaper_sources(first_filepath, second_filepath) {
+    # Validate and concatenate two tagged sources in argument order.
+    #
+    #     The files and output must share a directory so relative imports retain
+    #     their resolution base. Composition is not execution or IR linking.
+    #
+    # py-assign: first, second = (Path(first_filepath).resolve(), Path(second_filepath).resolve())
+    vary _tmp_assign := [Path(first_filepath)["resolve"](), Path(second_filepath)["resolve"]()]
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    if ((first == second) or (first["parent"] != second["parent"])) {
+        # py-stmt: raise SourceExtensionError('inputs must be distinct files in the same directory')
+    }
+    make directory := pick((output_dir == nothing), first["parent"], Path(output_dir)["resolve"]())
+    if ((directory != first["parent"]) or (max_source_bytes < 1)) {
+        # py-stmt: raise SourceExtensionError('output directory must match inputs and source limit must be positive')
+    }
+    # py-assign: first_code, second_code = (get_composition_extension(first), get_composition_extension(second))
+    change _tmp_assign := [get_composition_extension(first), get_composition_extension(second)]
+    make first_code := _tmp_assign[0]
+    make second_code := _tmp_assign[1]
+    if ((first_code == nothing) or (second_code == nothing)) {
+        # py-stmt: raise SourceExtensionError('both inputs need <base>.<even-letter-role-chain>.rpr filenames')
+    }
+    make role_code := compose_extension_codes(first_code, second_code)
+    if ((not isinstance(base_name, str)) or (not _BASE["fullmatch"](base_name))) {
+        # py-stmt: raise SourceExtensionError("base name must use ASCII letters, digits, '_' or '-'")
+    }
+    make destination := (directory / text(base_name) ++ "." ++ text(role_code) ++ ".rpr")
+    if (destination in [first, second]) {
+        # py-stmt: raise SourceExtensionError('composition output must not overwrite an input')
+    }
+    if (destination["exists"]() and (not overwrite)) {
+        # py-stmt: raise SourceExtensionError(f'composition output already exists: {destination}')
+    }
+    # py-try
+    # py-assign: first_raw, second_raw = (first.read_bytes(), second.read_bytes())
+    change _tmp_assign := [first["read_bytes"](), second["read_bytes"]()]
+    make first_raw := _tmp_assign[0]
+    make second_raw := _tmp_assign[1]
+    if ((len(first_raw) + len(second_raw)) > max_source_bytes) {
+        # py-stmt: raise SourceExtensionError(f'composition inputs exceed {max_source_bytes} bytes')
+    }
+    # py-assign: first_text, second_text = (first_raw.decode('utf-8'), second_raw.decode('utf-8'))
+    change _tmp_assign := [first_raw["decode"]("utf-8"), second_raw["decode"]("utf-8")]
+    make first_text := _tmp_assign[0]
+    make second_text := _tmp_assign[1]
+    # py-except UnicodeError
+    # py-stmt: raise SourceExtensionError('composition inputs must be valid UTF-8') from error
+    # py-except OSError
+    # py-stmt: raise SourceExtensionError(f'cannot read composition input: {error}') from error
+    make _ := _validate_source(first_text, str(first))
+    make _ := _validate_source(second_text, str(second))
+    make first_hash := hashlib["sha256"](first_raw)["hexdigest"]()
+    make second_hash := hashlib["sha256"](second_raw)["hexdigest"]()
+    make boundary := "\n# Reaper composition boundary: " ++ text(second["name"]) ++ " sha256=" ++ text(second_hash) ++ "\n"
+    vary combined := first_text
+    if (not combined["endswith"](["\n", "\r"])) {
+        change combined := (combined + "\n")
+    }
+    change combined := (combined + (boundary + second_text))
+    make encoded := combined["encode"]("utf-8")
+    if (len(encoded) > max_source_bytes) {
+        # py-stmt: raise SourceExtensionError(f'composed source exceeds {max_source_bytes} bytes')
+    }
+    make _ := _validate_source(combined, str(destination))
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('wb', prefix='.reaper-compose-', suffix='.tmp', dir=directory, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    if overwrite {
+        make _ := os["replace"](temporary, destination)
+        change temporary := nothing
+    } else {
+        make _ := os["link"](temporary, destination)
+    }
+    # py-except FileExistsError
+    # py-stmt: raise SourceExtensionError(f'composition output already exists: {destination}') from error
+    # py-except OSError
+    # py-stmt: raise SourceExtensionError(f'cannot write composed source {destination}: {error}') from error
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+    yield CompositionArtifact(destination, role_code, [first_hash, second_hash], len(encoded))
+}

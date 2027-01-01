@@ -1,0 +1,279 @@
+# Converted from C#: source-portfolio/VentuSample/tools/InstrumentForge/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Globalization;
+# cs: using System.Text;
+
+# cs: namespace Ventu.InstrumentForge;
+
+# cs: internal static class Program
+# cs: {
+    # cs: private static readonly Archetype[] Archetypes =
+    # cs: [
+        # cs: new("felt-piano", "Felt Piano", "keyboard", 18, 0.00035, 0.92, 7.0, 1850, 0.16, 520,
+            # cs: 0.22, 0.009, 0.88, 0.004, 0.5, 5.1, 0.7, 2.2, 0.22),
+        # cs: new("velvet-rhodes", "Velvet Rhodes", "keyboard", 16, 0.0011, 1.06, 3.2, 1120, 0.34, 430,
+            # cs: 0.12, 0.016, 0.68, 0.003, 1.2, 5.2, 1.8, 5.0, 0.38),
+        # cs: new("glass-celesta", "Glass Celesta", "bell", 24, 0.014, 0.66, 0.55, 3450, 0.025, 1750,
+            # cs: 0.62, 0.021, 0.76, 0.001, 2.0, 4.8, 1.1, 2.2, 0.72),
+        # cs: new("ember-pluck", "Ember Pluck", "pluck", 20, 0.0024, 1.28, 0.9, 940, 0.07, 620,
+            # cs: 0.44, 0.025, 0.52, 0.004, 1.8, 5.7, 2.0, 4.2, 0.34),
+        # cs: new("bowed-halo", "Bowed Halo", "bowed", 22, 0.0048, 0.98, 92, 2650, 0.74, 1250,
+            # cs: 0.09, 0.028, 0.91, 0.018, 9.5, 5.25, 4.2, 8.0, 0.72),
+        # cs: new("brass-bloom", "Brass Bloom", "brass", 18, 0.0018, 0.62, 18, 780, 0.68, 540,
+            # cs: 0.16, 0.019, 0.48, 0.022, 4.2, 4.7, 2.8, 6.0, 0.52),
+        # cs: new("air-choir", "Air Choir", "voice", 20, 0.0039, 1.42, 185, 3100, 0.84, 1900,
+            # cs: 0.035, 0.092, 0.64, 0.18, 8.0, 5.45, 4.5, 7.5, 0.88),
+        # cs: new("warm-organ", "Warm Organ", "organ", 16, 0.0002, 0.48, 2.5, 860, 0.93, 390,
+            # cs: 0.045, 0.002, 0.31, 0.001, 0.45, 5.0, 0.55, 1.5, 0.28),
+        # cs: new("wooden-mallet", "Wooden Mallet", "mallet", 16, 0.0065, 1.34, 0.7, 1480, 0.035, 870,
+            # cs: 0.39, 0.036, 0.82, 0.002, 0.8, 6.1, 1.1, 2.8, 0.44),
+        # cs: new("fretless-bass", "Fretless Bass", "bass", 12, 0.0028, 1.18, 5.5, 1460, 0.52, 590,
+            # cs: 0.15, 0.014, 0.73, 0.008, 2.1, 4.6, 2.7, 4.8, 0.16)
+    # cs: ];
+
+    craft Main(args) {
+    # cs: {
+        # cs: try
+        # cs: {
+            # cs: if (args.Length == 1 && args[0] == "--self-test")
+            # cs: {
+                # cs: RunSelfTest();
+                emit "Ventu Instrument Forge self-test passed."
+                yield 0
+            }
+
+            # cs: if (args.Length == 1 && args[0] is "--help" or "-h")
+            # cs: {
+                # cs: PrintHelp();
+                yield 0
+            }
+
+            # cs: string? output = ReadOption(args, "--out");
+            # cs: int count = ReadIntOption(args, "--count", 12, 1, 128);
+            # cs: int seed = ReadIntOption(args, "--seed", 20261221, int.MinValue, int.MaxValue);
+
+            # cs: if (string.IsNullOrWhiteSpace(output))
+            # cs: {
+                # cs: PrintHelp();
+                yield 2
+            }
+
+            # cs: GenerateBank(Path.GetFullPath(output), count, seed);
+            emit $"Generated {count} deterministic Ventu instrument recipes in: {Path.GetFullPath(output)}"
+            yield 0
+        }
+        # cs: catch (ArgumentException error)
+        # cs: {
+            # cs: Console.Error.WriteLine($"Invalid arguments: {error.Message}");
+            yield 2
+        }
+        # cs: catch (IOException error)
+        # cs: {
+            # cs: Console.Error.WriteLine($"Instrument generation failed: {error.Message}");
+            yield 1
+        }
+        # cs: catch (UnauthorizedAccessException error)
+        # cs: {
+            # cs: Console.Error.WriteLine($"Instrument generation failed: {error.Message}");
+            yield 1
+        }
+    }
+
+    craft GenerateBank(outputDirectory, count, seed) {
+    # cs: {
+        # cs: Directory.CreateDirectory(outputDirectory);
+
+        vary random := new StableRandom(unchecked((ulong)(uint)seed) ^ 0xD1B54A32D192ED03UL)
+        # cs: for (int index = 0; index < count; index++)
+        # cs: {
+            # cs: Archetype archetype = Archetypes[index % Archetypes.Length];
+            # cs: InstrumentRecipe recipe = CreateRecipe(archetype, index + 1, random);
+            # cs: string destination = Path.Combine(outputDirectory, recipe.Id + ".vti");
+            # cs: WriteAtomically(destination, Serialize(recipe));
+        }
+    }
+
+    craft CreateRecipe(baseRecipe, sequence, random) {
+    # cs: {
+        # cs: double Scale(double value, double amount, double minimum, double maximum) =>
+            # cs: Math.Clamp(value * (1.0 + random.Range(-amount, amount)), minimum, maximum);
+
+        # cs: double Offset(double value, double amount, double minimum, double maximum) =>
+            # cs: Math.Clamp(value + random.Range(-amount, amount), minimum, maximum);
+
+        yield new InstrumentRecipe(
+            # cs: $"{baseRecipe.Slug}-{sequence:000}",
+            # cs: $"{baseRecipe.Name} {sequence:00}",
+            # cs: baseRecipe.Family,
+            # cs: baseRecipe.Partials,
+            # cs: Scale(baseRecipe.Inharmonicity, 0.12, 0.0, 0.03),
+            # cs: Scale(baseRecipe.SpectralTilt, 0.06, 0.2, 2.2),
+            # cs: Scale(baseRecipe.AttackMs, 0.10, 0.2, 300.0),
+            # cs: Scale(baseRecipe.DecayMs, 0.12, 20.0, 8000.0),
+            # cs: Offset(baseRecipe.Sustain, 0.035, 0.0, 1.0),
+            # cs: Scale(baseRecipe.ReleaseMs, 0.12, 10.0, 8000.0),
+            # cs: Scale(baseRecipe.Transient, 0.12, 0.0, 0.9),
+            # cs: Scale(baseRecipe.Noise, 0.16, 0.0, 0.3),
+            # cs: Offset(baseRecipe.Body, 0.06, 0.0, 1.0),
+            # cs: Scale(baseRecipe.Breath, 0.15, 0.0, 0.3),
+            # cs: Scale(baseRecipe.VibratoCents, 0.10, 0.0, 40.0),
+            # cs: Offset(baseRecipe.VibratoHz, 0.20, 0.1, 12.0),
+            # cs: Scale(baseRecipe.DriftCents, 0.18, 0.0, 18.0),
+            # cs: Scale(baseRecipe.DetuneCents, 0.15, 0.0, 24.0),
+            # cs: Offset(baseRecipe.StereoSpread, 0.06, 0.0, 1.0));
+    }
+
+    craft Serialize(recipe) {
+    # cs: {
+        vary text := new StringBuilder(512)
+        # cs: text.AppendLine("VENTU_INSTRUMENT_V1");
+        # cs: text.Append("id=").AppendLine(recipe.Id);
+        # cs: text.Append("name=").AppendLine(recipe.Name);
+        # cs: text.Append("family=").AppendLine(recipe.Family);
+        # cs: text.Append("partials=").AppendLine(recipe.Partials.ToString(CultureInfo.InvariantCulture));
+        # cs: text.Append("inharmonicity=").AppendLine(Format(recipe.Inharmonicity));
+        # cs: text.Append("spectral_tilt=").AppendLine(Format(recipe.SpectralTilt));
+        # cs: text.Append("attack_ms=").AppendLine(Format(recipe.AttackMs));
+        # cs: text.Append("decay_ms=").AppendLine(Format(recipe.DecayMs));
+        # cs: text.Append("sustain=").AppendLine(Format(recipe.Sustain));
+        # cs: text.Append("release_ms=").AppendLine(Format(recipe.ReleaseMs));
+        # cs: text.Append("transient=").AppendLine(Format(recipe.Transient));
+        # cs: text.Append("noise=").AppendLine(Format(recipe.Noise));
+        # cs: text.Append("body=").AppendLine(Format(recipe.Body));
+        # cs: text.Append("breath=").AppendLine(Format(recipe.Breath));
+        # cs: text.Append("vibrato_cents=").AppendLine(Format(recipe.VibratoCents));
+        # cs: text.Append("vibrato_hz=").AppendLine(Format(recipe.VibratoHz));
+        # cs: text.Append("drift_cents=").AppendLine(Format(recipe.DriftCents));
+        # cs: text.Append("detune_cents=").AppendLine(Format(recipe.DetuneCents));
+        # cs: text.Append("stereo_spread=").AppendLine(Format(recipe.StereoSpread));
+        yield text.ToString()
+    }
+
+    craft WriteAtomically(destination, content) {
+    # cs: {
+        # cs: string temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".{Path.GetFileName(destination)}.{Guid.NewGuid():N}.tmp");
+        # cs: try
+        # cs: {
+            # cs: byte[] bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(content);
+            # cs: using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                                               # cs: 4096, FileOptions.WriteThrough))
+            # cs: {
+                # cs: stream.Write(bytes);
+                # cs: stream.Flush(flushToDisk: true);
+            }
+
+            # Never overwrite an existing recipe. A repeated run must be explicit and reviewable.
+            # cs: File.Move(temporary, destination, overwrite: false);
+        }
+        # cs: finally
+        # cs: {
+            # cs: if (File.Exists(temporary))
+                # cs: File.Delete(temporary);
+        }
+    }
+
+    craft ReadOption(args, name) {
+    # cs: {
+        # cs: int index = Array.IndexOf(args, name);
+        # cs: if (index < 0)
+            yield nothing
+        # cs: if (index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
+            # cs: throw new ArgumentException($"{name} requires a value.");
+        yield args[index + 1]
+    }
+
+    craft ReadIntOption(args, name, fallback, minimum, maximum) {
+    # cs: {
+        # cs: string? raw = ReadOption(args, name);
+        # cs: if (raw is null)
+            yield fallback
+        # cs: if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            # cs: || value < minimum || value > maximum)
+            # cs: throw new ArgumentException($"{name} must be between {minimum} and {maximum}.");
+        yield value
+    }
+
+    craft Format(value) {
+
+    craft RunSelfTest() {
+    # cs: {
+        vary firstRandom := new StableRandom(0x123456789ABCDEF0UL)
+        vary secondRandom := new StableRandom(0x123456789ABCDEF0UL)
+        # cs: string first = Serialize(CreateRecipe(Archetypes[0], 1, firstRandom));
+        # cs: string second = Serialize(CreateRecipe(Archetypes[0], 1, secondRandom));
+        # cs: if (!StringComparer.Ordinal.Equals(first, second))
+            # cs: throw new InvalidOperationException("A fixed seed must create byte-identical recipe text.");
+
+        vary otherRandom := new StableRandom(0x123456789ABCDEF1UL)
+        # cs: string other = Serialize(CreateRecipe(Archetypes[0], 1, otherRandom));
+        # cs: if (StringComparer.Ordinal.Equals(first, other))
+            # cs: throw new InvalidOperationException("Different seeds must create different recipe text.");
+
+        # cs: foreach (Archetype archetype in Archetypes)
+        # cs: {
+            vary random := new StableRandom(0xA341316Cu)
+            # cs: InstrumentRecipe recipe = CreateRecipe(archetype, 1, random);
+            # cs: if (recipe.Partials is < 4 or > 24 ||
+                # cs: recipe.Inharmonicity is < 0.0 or > 0.03 ||
+                # cs: recipe.SpectralTilt is < 0.2 or > 2.2 ||
+                # cs: recipe.AttackMs is < 0.2 or > 300.0 ||
+                # cs: recipe.DecayMs is < 20.0 or > 8000.0 ||
+                # cs: recipe.Sustain is < 0.0 or > 1.0 ||
+                # cs: recipe.ReleaseMs is < 10.0 or > 8000.0 ||
+                # cs: recipe.Transient is < 0.0 or > 0.9 ||
+                # cs: recipe.Noise is < 0.0 or > 0.3 ||
+                # cs: recipe.Body is < 0.0 or > 1.0 ||
+                # cs: recipe.Breath is < 0.0 or > 0.3 ||
+                # cs: recipe.VibratoCents is < 0.0 or > 40.0 ||
+                # cs: recipe.VibratoHz is < 0.1 or > 12.0 ||
+                # cs: recipe.DriftCents is < 0.0 or > 18.0 ||
+                # cs: recipe.DetuneCents is < 0.0 or > 24.0 ||
+                # cs: recipe.StereoSpread is < 0.0 or > 1.0)
+                # cs: throw new InvalidOperationException($"Archetype '{archetype.Slug}' generated an out-of-range recipe.");
+        }
+    }
+
+    craft PrintHelp() {
+    # cs: {
+        emit "Ventu Instrument Forge"
+        emit "  dotnet run --project tools/InstrumentForge -- --out <directory> [--count 1..128] [--seed integer]"
+        emit "  dotnet run --project tools/InstrumentForge -- --self-test"
+        emit "Recipes are data-only .vti files consumed by Ventu's native C++ offline engine."
+    }
+
+    # cs: private sealed record Archetype(
+        # cs: string Slug, string Name, string Family, int Partials, double Inharmonicity,
+        # cs: double SpectralTilt, double AttackMs, double DecayMs, double Sustain, double ReleaseMs,
+        # cs: double Transient, double Noise, double Body, double Breath, double VibratoCents,
+        # cs: double VibratoHz, double DriftCents, double DetuneCents, double StereoSpread);
+
+    # cs: private sealed record InstrumentRecipe(
+        # cs: string Id, string Name, string Family, int Partials, double Inharmonicity,
+        # cs: double SpectralTilt, double AttackMs, double DecayMs, double Sustain, double ReleaseMs,
+        # cs: double Transient, double Noise, double Body, double Breath, double VibratoCents,
+        # cs: double VibratoHz, double DriftCents, double DetuneCents, double StereoSpread);
+
+    # cs: private sealed class StableRandom(ulong seed)
+    # cs: {
+        # cs: private ulong _state = seed;
+
+        craft NextUInt64() {
+        # cs: {
+            # cs: unchecked
+            # cs: {
+                # cs: _state += 0x9E3779B97F4A7C15UL;
+                # cs: ulong value = _state;
+                # cs: value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
+                # cs: value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
+                yield value ^ (value >> 31)
+            }
+        }
+
+        craft NextUnit() {
+
+        craft Range(minimum, maximum) {
+            # cs: minimum + (maximum - minimum) * NextUnit();
+    }
+}
+}}}}}}}}}}}}}

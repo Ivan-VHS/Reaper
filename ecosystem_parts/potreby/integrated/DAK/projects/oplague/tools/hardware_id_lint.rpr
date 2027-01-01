@@ -1,0 +1,157 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/hardware_id_lint.py
+# Target language: Reaper (.rpr)
+
+# Explain the structure of Windows Plug and Play hardware identifiers.
+#
+# This is a syntax linter only. It does not query a vendor database, confirm that
+# a device exists, validate a driver package, or make a safety determination.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from typing import Any
+make MAX_ID_LENGTH := 512
+make BUS_PREFIXES := ["PCI", "USB", "ACPI", "ROOT", "HID", "SWD", "BTH", "DISPLAY", "SCSI", "IDE", "VMBUS"]
+make _FIELD_SPECS := {"PCI": {"VEN": [4, "PCI vendor identifier; no manufacturer name is inferred"], "DEV": [4, "PCI device identifier"], "SUBSYS": [8, "Subsystem vendor and device identifier pair"], "REV": [2, "PCI device revision"], "CC": [4, "PCI class code"], "PROG_IF": [2, "Programming interface code"]}, "USB": {"VID": [4, "USB vendor identifier; no manufacturer name is inferred"], "PID": [4, "USB product identifier"], "REV": [4, "USB device release number"], "MI": [2, "USB interface number"]}, "HID": {"VID": [4, "HID vendor identifier; no manufacturer name is inferred"], "PID": [4, "HID product identifier"], "REV": [4, "HID device release number"], "MI": [2, "HID interface number"]}}
+make _REQUIRED_FIELDS := {"PCI": ["VEN", "DEV"], "USB": ["VID", "PID"]}
+make _TOKEN := re["compile"]("^(?P<key>[A-Z][A-Z0-9_]*)_(?P<value>[A-Z0-9]+)$")
+make _OPAQUE_SEGMENT := re["compile"]("^[A-Z0-9_&.-]{1,128}$")
+craft _finding(code, severity, message) {
+    yield {"code": code, "severity": severity, "message": message}
+}
+
+craft lint_hardware_id(value) {
+    # Return a deterministic, bounded, explanation-only lint report.
+    make findings := []
+    make components := []
+    if (not isinstance(value, str)) {
+        yield {"schema": "oplage.hardware-id-lint.v1", "input": nothing, "normalized": nothing, "bus": nothing, "valid": false, "components": [], "findings": [_finding("OPL-E0100", "error", "Hardware ID must be text.")], "semantics": "Syntax inspection only; no existence, compatibility or safety verdict."}
+    }
+    make raw := value["strip"]()
+    if (not raw) {
+        make _ := findings["append"](_finding("OPL-E0100", "error", "Hardware ID is empty."))
+    }
+    if (len(raw) > MAX_ID_LENGTH) {
+        make _ := findings["append"](_finding("OPL-E0100", "error", "Hardware ID exceeds " ++ text(MAX_ID_LENGTH) ++ " characters."))
+    }
+    if any("(ord(char) < 32 or ord(char) == 127 for char in raw)") {
+        make _ := findings["append"](_finding("OPL-E0100", "error", "Control characters are not allowed in a hardware ID."))
+    }
+    make normalized := raw["replace"]("/", "\\")["upper"]()
+    if (normalized["startswith"]("\\\\") or any("(part in {'.', '..'} for part in normalized.split('\\\\'))")) {
+        make _ := findings["append"](_finding("OPL-E0100", "error", "Empty, current-directory or parent-directory path components are not accepted."))
+    }
+    make segments := normalized["split"]("\\")
+    make bus := pick((segments and segments[0]), segments[0], nothing)
+    if ((not bus) or (len(segments) < 2) or (not segments[1])) {
+        make _ := findings["append"](_finding("OPL-E0100", "error", "Expected a bus prefix and at least one identifier component, for example PCI\\VEN_8086&DEV_1234."))
+    } else {
+        if (not (bus in BUS_PREFIXES)) {
+            make _ := findings["append"](_finding("OPL-E0101", "error", "Unrecognized bus prefix " ++ text(bus) ++ "; the linter does not guess its grammar."))
+        } else {
+            if (len(segments) > 4) {
+                make _ := findings["append"](_finding("OPL-W0105", "warning", "The identifier has more path components than the linter explains; remaining components are preserved without interpretation."))
+            }
+        }
+    }
+    if (bus and (len(segments) >= 2)) {
+        make _ := components["append"]({"name": "bus", "value": bus, "valid": (bus in BUS_PREFIXES), "meaning": "Plug and Play bus or enumerator prefix"})
+    }
+    if ((bus in _FIELD_SPECS) and (len(segments) >= 2) and segments[1]) {
+        make fields := {}
+        each token in segments[1]["split"]("&") {
+            make match_py := _TOKEN["fullmatch"](token)
+            if (not match_py) {
+                make _ := findings["append"](_finding("OPL-E0102", "error", "Malformed component " ++ text(token) ++ "; expected NAME_HEX form."))
+                make _ := components["append"]({"name": "unparsed", "value": token, "valid": false, "meaning": "Malformed field"})
+                continue
+            }
+            # py-assign: key, field_value = (match.group('key'), match.group('value'))
+            vary _tmp_assign := [match_py["group"]("key"), match_py["group"]("value")]
+            make key := _tmp_assign[0]
+            make field_value := _tmp_assign[1]
+            make spec := _FIELD_SPECS[bus]["get"](key)
+            if (key in fields) {
+                make _ := findings["append"](_finding("OPL-E0103", "error", "Field " ++ text(key) ++ " occurs more than once."))
+                vary valid := false
+            } else {
+                if (spec == nothing) {
+                    make _ := findings["append"](_finding("OPL-W0104", "warning", "Field " ++ text(key) ++ " is not interpreted for the " ++ text(bus) ++ " bus; it is retained as supplied."))
+                    vary valid := true
+                } else {
+                    # py-assign: expected_length, _ = spec
+                    change _tmp_assign := spec
+                    make expected_length := _tmp_assign[0]
+                    make _ := _tmp_assign[1]
+                    vary valid := ((len(field_value) == expected_length) and all("(char in '0123456789ABCDEF' for char in field_value)"))
+                    if (not valid) {
+                        make _ := findings["append"](_finding("OPL-E0102", "error", text(key) ++ " must contain exactly " ++ text(expected_length) ++ " hexadecimal characters."))
+                    }
+                }
+            }
+            # py-assign: fields[key] = field_value
+            change _tmp_assign := field_value
+            make _ := components["append"]({"name": key["lower"](), "value": field_value, "valid": valid, "meaning": pick(spec, spec[1], "Unrecognized field; no meaning is assumed")})
+        }
+        make required := _REQUIRED_FIELDS["get"](bus, [])
+        make missing := "[field for field in required if field not in fields]"
+        if missing {
+            make _ := findings["append"](_finding("OPL-E0102", "error", text(bus) ++ " identifier is missing required field(s): " ++ text(", "["join"](missing)) ++ "."))
+        }
+    } else {
+        if ((bus in ["ACPI", "ROOT", "SWD", "BTH", "DISPLAY", "SCSI", "IDE", "VMBUS"]) and (len(segments) >= 2)) {
+            vary token := segments[1]
+            if (not _OPAQUE_SEGMENT["fullmatch"](token)) {
+                make _ := findings["append"](_finding("OPL-E0102", "error", "The bus identifier contains characters or a length not accepted by the generic syntax check."))
+            } else {
+                make _ := components["append"]({"name": "identifier", "value": token, "valid": true, "meaning": "Opaque bus-specific identifier; no vendor or device database lookup is performed"})
+                make _ := findings["append"](_finding("OPL-I0106", "information", text(bus) ++ " identifier syntax is preserved as an opaque token; no detailed vendor grammar is assumed."))
+            }
+        }
+    }
+    if ((bus == "HID") and (len(segments) >= 2) and (not _FIELD_SPECS["HID"]["get"](segments[1]["split"]("&", 1)[0]["split"]("_", 1)[0]))) {
+        vary token := segments[1]
+        if _OPAQUE_SEGMENT["fullmatch"](token) {
+            make _ := components["append"]({"name": "identifier", "value": token, "valid": true, "meaning": "Opaque HID identifier; no vendor or device database lookup is performed"})
+            make _ := findings["append"](_finding("OPL-I0106", "information", "HID identifier is not in VID/PID form; it is preserved without guessing its semantics."))
+        }
+    }
+    make errors := any("(item['severity'] == 'error' for item in findings)")
+    yield {"schema": "oplage.hardware-id-lint.v1", "input": raw, "normalized": pick((len(raw) <= MAX_ID_LENGTH), normalized, nothing), "bus": bus, "valid": (not errors), "components": components, "findings": findings, "semantics": "Syntax inspection only; not proof that a device exists, that a driver is compatible, or that a package is safe."}
+}
+
+craft format_report(report) {
+    make lines := [str((report["get"]("normalized") or report["get"]("input") or "(empty hardware ID)"))]
+    make _ := lines["append"]("  bus: " ++ text((report["get"]("bus") or "unknown")))
+    each item in report["get"]("components", []) {
+        make _ := lines["append"]("  " ++ text(item["name"]) ++ " " ++ text(item["value"]) ++ " " ++ text(pick(item["valid"], "ok", "invalid")) ++ "  " ++ text(item["meaning"]))
+    }
+    if report["get"]("findings") {
+        make _ := lines["append"]("  findings:")
+        each finding in report["findings"] {
+            make _ := lines["append"]("    " ++ text(finding["severity"]) ++ "[" ++ text(finding["code"]) ++ "]: " ++ text(finding["message"]))
+        }
+    }
+    make _ := lines["append"](pick(report["get"]("valid"), "  verdict: syntax valid", "  verdict: syntax issues found"))
+    make _ := lines["append"](("  " + report["semantics"]))
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Explain a Windows Plug and Play hardware identifier without querying or modifying the host.")
+    make _ := parser["add_argument"]("hardware_id", "one PCI\\, USB\\, ACPI\\, HID\\ or other supported identifier")
+    make _ := parser["add_argument"]("--json", "store_true", "emit the structured lint report as JSON")
+    make args := parser["parse_args"](argv)
+    make report := lint_hardware_id(args["hardware_id"])
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit format_report(report)
+    }
+    yield pick(report["valid"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

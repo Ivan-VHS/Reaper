@@ -1,0 +1,284 @@
+# Converted from Python: integrated/Reaper/reaper/maza.py
+# Target language: Reaper (.rpr)
+
+# Live, local-first Reaper foundation attachments (MAZA).
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import time
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import ReaperRuntimeError
+# class MazaError(ReaperRuntimeError)
+# A MAZA foundation could not be attached or refreshed safely.
+# class MazaLink
+# py-ann: alias: str
+# py-ann: specifier: str
+# py-ann: importer: str
+# py-ann: path: Path
+# py-ann: namespace: dict[str, Any]
+# py-ann: environment: Any
+# py-ann: signature: tuple[int, int]
+# py-ann: sha256: str
+# py-ann: poll_interval_ms: int
+make revision := 1
+make state := "active"
+make last_error := nothing
+make last_checked_utc := nothing
+make last_updated_utc := nothing
+make next_poll_ns := 0
+# class MazaManager
+# Keeps explicit .rpr foundations live for the lifetime of an interpreter.
+make MIN_POLL_INTERVAL_MS := 50
+make MAX_POLL_INTERVAL_MS := 60000
+make MAX_LINKS := 128
+craft MazaManager____init__(self, interpreter, poll_interval_ms) {
+    if (isinstance(poll_interval_ms, bool) or (not isinstance(poll_interval_ms, int)) or (not ((self["MIN_POLL_INTERVAL_MS"] <= poll_interval_ms) and (poll_interval_ms <= self["MAX_POLL_INTERVAL_MS"])))) {
+        # py-stmt: raise ValueError(f'MAZA poll interval must be {self.MIN_POLL_INTERVAL_MS}..{self.MAX_POLL_INTERVAL_MS} ms')
+    }
+    # py-assign: self.interpreter = interpreter
+    vary _tmp_assign := interpreter
+    # py-assign: self.poll_interval_ms = poll_interval_ms
+    change _tmp_assign := poll_interval_ms
+    # py-ann: self._links: dict[str, MazaLink] = {}
+    # py-assign: self._polling = False
+    change _tmp_assign := false
+}
+
+# @staticmethod
+craft MazaManager___utc_now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft MazaManager___source_path(self, specifier, importer) {
+    if ((not isinstance(specifier, str)) or (not specifier["strip"]())) {
+        # py-stmt: raise MazaError('MAZA source path must be non-empty text')
+    }
+    if ("://" in specifier) {
+        # py-stmt: raise MazaError('MAZA accepts local .rpr paths only; remote sources are not fetched')
+    }
+    make base := pick((not importer["startswith"]("<")), Path(importer)["resolve"]()["parent"], Path["cwd"]())
+    vary candidate := Path(specifier)
+    if (not candidate["is_absolute"]()) {
+        change candidate := (base / candidate)
+    }
+    if candidate["is_symlink"]() {
+        # py-stmt: raise MazaError(f'MAZA refuses symbolic-link sources: {candidate}')
+    }
+    # py-try
+    make target := self["interpreter"]["module_loader"]["resolve"](str(candidate), importer)
+    # py-except Exception
+    # py-stmt: raise MazaError(f'MAZA cannot resolve {specifier!r}: {error}') from error
+    if (candidate["is_symlink"]() or target["is_symlink"]()) {
+        # py-stmt: raise MazaError(f'MAZA refuses symbolic-link sources: {target}')
+    }
+    yield target
+}
+
+craft MazaManager___fingerprint(self, path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise MazaError(f'MAZA source must be a regular, non-symlink file: {path}')
+    }
+    # py-try
+    make before := path["stat"]()
+    if (before["st_size"] > self["interpreter"]["module_loader"]["max_source_bytes"]) {
+        # py-stmt: raise MazaError(f'MAZA source exceeds the {self.interpreter.module_loader.max_source_bytes}-byte limit')
+    }
+    make raw := path["read_bytes"]()
+    make after := path["stat"]()
+    # py-except OSError
+    # py-stmt: raise MazaError(f'MAZA cannot read {path}: {error}') from error
+    make signature := [after["st_mtime_ns"], after["st_size"]]
+    if (([before["st_mtime_ns"], before["st_size"]] != signature) or (len(raw) != after["st_size"])) {
+        # py-stmt: raise MazaError(f'MAZA source changed while it was being inspected: {path}')
+    }
+    yield [signature, hashlib["sha256"](raw)["hexdigest"]()]
+}
+
+# @staticmethod
+craft MazaManager___has_binding(environment, name) {
+    vary scope := environment
+    while (scope != nothing) {
+        if (name in getattr(scope, "values", {})) {
+            yield true
+        }
+        change scope := getattr(scope, "parent", nothing)
+    }
+    yield false
+}
+
+craft MazaManager__attach(self, specifier, alias, importer, environment) {
+    if ((not isinstance(alias, str)) or (not alias["isidentifier"]())) {
+        # py-stmt: raise MazaError('MAZA namespace alias must be a valid Reaper identifier')
+    }
+    make path := self["_source_path"](specifier, importer)
+    make current := self["_links"]["get"](alias)
+    if (current != nothing) {
+        if (current["path"] != path) {
+            # py-stmt: raise MazaError(f'MAZA alias {alias!r} is already attached to {current.path}')
+        }
+        if self["_has_binding"](environment, alias) {
+            if (environment["get"](alias) != current["namespace"]) {
+                # py-stmt: raise MazaError(f'MAZA namespace alias {alias!r} resolves to a different value')
+            }
+        } else {
+            make _ := environment["define"](alias, current["namespace"])
+        }
+        yield current["namespace"]
+    }
+    if (len(self["_links"]) >= self["MAX_LINKS"]) {
+        # py-stmt: raise MazaError(f'MAZA active-link limit ({self.MAX_LINKS}) exceeded')
+    }
+    if self["_has_binding"](environment, alias) {
+        # py-stmt: raise MazaError(f'MAZA namespace {alias!r} is already defined')
+    }
+    # py-assign: signature, digest = self._fingerprint(path)
+    vary _tmp_assign := self["_fingerprint"](path)
+    make signature := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    # py-try
+    make exports := self["interpreter"]["module_loader"]["load"](str(path), importer, true)
+    # py-assign: after_signature, after_digest = self._fingerprint(path)
+    change _tmp_assign := self["_fingerprint"](path)
+    make after_signature := _tmp_assign[0]
+    make after_digest := _tmp_assign[1]
+    if ((signature != after_signature) or (digest != after_digest)) {
+        # py-stmt: raise MazaError(f'MAZA source changed during attachment: {path}')
+    }
+    # py-except MazaError
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise MazaError(f'MAZA could not attach {path}: {error}') from error
+    make namespace := dict(exports)
+    make _ := environment["define"](alias, namespace)
+    make now := time["monotonic_ns"]()
+    make timestamp := self["_utc_now"]()
+    # py-assign: self._links[alias] = MazaLink(alias=alias, specifier=str(path), importer=importer, path=path, namespace=namespace, environment=environment, signature=after_signature, sha256=after_digest, poll_interval_ms=self.poll_interval_ms, last_checked_utc=timestamp, last_updated_utc=timestamp, next_poll_ns=now + self.poll_interval_ms * 1000000)
+    change _tmp_assign := MazaLink(alias, str(path), importer, path, namespace, environment, after_signature, after_digest, self["poll_interval_ms"], timestamp, timestamp, (now + (self["poll_interval_ms"] * 1000000)))
+    yield namespace
+}
+
+craft MazaManager___refresh_link(self, link) {
+    if self["_polling"] {
+        yield false
+    }
+    # py-assign: self._polling = True
+    vary _tmp_assign := true
+    # py-assign: link.last_checked_utc = self._utc_now()
+    change _tmp_assign := self["_utc_now"]()
+    # py-try
+    # py-assign: signature, digest = self._fingerprint(link.path)
+    change _tmp_assign := self["_fingerprint"](link["path"])
+    make signature := _tmp_assign[0]
+    make digest := _tmp_assign[1]
+    if ((not force) and (digest == link["sha256"])) {
+        # py-assign: link.signature = signature
+        change _tmp_assign := signature
+        # py-assign: link.state = 'active'
+        change _tmp_assign := "active"
+        # py-assign: link.last_error = None
+        change _tmp_assign := nothing
+        yield true
+    }
+    make exports := self["interpreter"]["module_loader"]["load"](link["specifier"], link["importer"], true)
+    # py-assign: after_signature, after_digest = self._fingerprint(link.path)
+    change _tmp_assign := self["_fingerprint"](link["path"])
+    make after_signature := _tmp_assign[0]
+    make after_digest := _tmp_assign[1]
+    if ((signature != after_signature) or (digest != after_digest)) {
+        # py-stmt: raise MazaError(f'MAZA source changed during refresh: {link.path}')
+    }
+    make _ := link["namespace"]["clear"]()
+    make _ := link["namespace"]["update"](exports)
+    # py-assign: link.signature = after_signature
+    change _tmp_assign := after_signature
+    # py-assign: link.sha256 = after_digest
+    change _tmp_assign := after_digest
+    # py-aug: link.revision += 1
+    # py-assign: link.state = 'active'
+    change _tmp_assign := "active"
+    # py-assign: link.last_error = None
+    change _tmp_assign := nothing
+    # py-assign: link.last_updated_utc = self._utc_now()
+    change _tmp_assign := self["_utc_now"]()
+    yield true
+    # py-except Exception
+    # py-assign: link.state = 'degraded'
+    change _tmp_assign := "degraded"
+    # py-assign: link.last_error = str(error)[:1024]
+    change _tmp_assign := str(error)[slice_range(0, 1024)]
+    yield false
+    # py-finally
+    # py-assign: self._polling = False
+    change _tmp_assign := false
+}
+
+craft MazaManager__poll(self) {
+    # Refresh due links at interpreter safe points without replacing last-good exports on failure.
+    if (self["_polling"] or (not self["_links"])) {
+        yield nothing
+    }
+    make now := time["monotonic_ns"]()
+    each link in tuple(self["_links"]["values"]()) {
+        if (now < link["next_poll_ns"]) {
+            continue
+        }
+        # py-assign: link.next_poll_ns = now + link.poll_interval_ms * 1000000
+        vary _tmp_assign := (now + (link["poll_interval_ms"] * 1000000))
+        make _ := self["_refresh_link"](link, false)
+    }
+}
+
+craft MazaManager__refresh(self, alias) {
+    make link := self["_links"]["get"](alias)
+    if (link == nothing) {
+        # py-stmt: raise MazaError(f'MAZA namespace {alias!r} is not attached')
+    }
+    make _ := self["_refresh_link"](link, true)
+    yield self["status"](alias)
+}
+
+craft MazaManager__detach(self, alias) {
+    make link := self["_links"]["pop"](alias, nothing)
+    if (link == nothing) {
+        yield false
+    }
+    make binding := getattr(link["environment"], "values", {})["get"](alias)
+    if (getattr(binding, "value", nothing) == link["namespace"]) {
+        # py-stmt: del link.environment.values[alias]
+    }
+    yield true
+}
+
+craft MazaManager__status(self, alias) {
+    make link := self["_links"]["get"](alias)
+    if (link == nothing) {
+        # py-stmt: raise MazaError(f'MAZA namespace {alias!r} is not attached')
+    }
+    yield self["_status"](link)
+}
+
+# @staticmethod
+craft MazaManager___status(link) {
+    yield {"alias": link["alias"], "source": str(link["path"]), "state": link["state"], "revision": link["revision"], "sha256": link["sha256"], "poll_interval_ms": link["poll_interval_ms"], "last_checked_utc": link["last_checked_utc"], "last_updated_utc": link["last_updated_utc"], "last_error": link["last_error"]}
+}
+
+craft MazaManager__links(self) {
+    yield "[self._status(self._links[name]) for name in sorted(self._links)]"
+}
+
+craft MazaManager__roots(self) {
+    yield "[link.namespace for link in self._links.values()]"
+}
+
+craft MazaManager__serve(self) {
+    # Keep a foreground supervisor alive and poll MAZA links until interrupted.
+    if (not self["_links"]) {
+        # py-stmt: raise MazaError('MAZA supervisor requires at least one attached foundation')
+    }
+    while self["_links"] {
+        make _ := self["poll"]()
+        make _ := time["sleep"]((self["poll_interval_ms"] / 1000))
+    }
+}

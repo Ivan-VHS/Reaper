@@ -1,0 +1,14 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/internal/server/context.go
+# Target language: Reaper (.rpr)
+
+# go: package server
+
+# go: import (
+    # go: "context"
+    # go: "time"
+# go: )
+
+craft contextWithTimeout(timeout) {
+    # go: if timeout <= 0 { timeout = 5 * time.Second }
+    yield context.WithTimeout(context.Background(), timeout)
+}

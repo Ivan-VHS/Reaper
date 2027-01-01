@@ -1,0 +1,56 @@
+# Kaskad Research Experience v1. Navigation and evidence review; no mathematical claims are edited.
+export craft command_catalog() { yield ["source.search", "definition.open", "claim.trace", "proof.inspect", "counterexample.review", "computation.compare", "citation.copy", "report.preview"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "source.search" or command == "definition.open" or command == "claim.trace" or command == "proof.inspect" or command == "counterexample.review" or command == "computation.compare" or command == "citation.copy" or command == "report.preview"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "research_workspace" { yield "deny-scope" }
+    when (command == "source.search" or command == "definition.open" or command == "claim.trace" or command == "proof.inspect" or command == "computation.compare" or command == "citation.copy") and capability != "kaskad.research.read" { yield "deny-capability" }
+    when command == "counterexample.review" and capability != "kaskad.review.manage" { yield "deny-capability" }
+    when command == "report.preview" and capability != "kaskad.report.preview" { yield "deny-capability" }
+    when command == "report.preview" and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-research-workbench"
+}
+export craft search_query_valid(query) { when kind(query) != "text" { yield false } yield size(trim(query)) >= 2 and size(query) <= 180 }
+export craft evidence_status(kind_value) {
+    when kind(kind_value) != "text" { yield "unknown" }
+    when kind_value == "formal-proof" { yield "proof-evidence" }
+    when kind_value == "finite-exhaustive-check" { yield "finite-verification" }
+    when kind_value == "computational-observation" { yield "computational-observation" }
+    when kind_value == "numerical-estimate" { yield "numerical-approximation" }
+    yield "unclassified"
+}
+export craft claim_presentation_decision(status, proof_reviewed, counterexample_open) {
+    when kind(status) != "text" or kind(proof_reviewed) != "boolean" or kind(counterexample_open) != "boolean" { yield "insufficient-evidence" }
+    when counterexample_open { yield "show-under-review" }
+    when status == "formal-proof" and proof_reviewed { yield "show-reviewed-proof" }
+    when status == "formal-proof" { yield "show-proof-submitted" }
+    when status == "finite-exhaustive-check" { yield "show-finite-check-not-theorem" }
+    when status == "computational-observation" { yield "show-computation-not-proof" }
+    when status == "numerical-estimate" { yield "show-estimate-with-error-bounds" }
+    yield "show-unverified"
+}
+export craft reading_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "boolean" or kind(profile[2]) != "boolean" or kind(profile[3]) != "number" { yield false }
+    when profile[0] < 80 or profile[0] > 180 or profile[3] < 60 or profile[3] > 120 { yield false }
+    yield true
+}
+export craft citation_export_decision(provenance_complete, local_copy, external_upload, confirmed) {
+    when kind(provenance_complete) != "boolean" or kind(local_copy) != "boolean" or kind(external_upload) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-export" }
+    when provenance_complete != true { yield "deny-missing-provenance" }
+    when local_copy != true or external_upload { yield "deny-external-transfer" }
+    when confirmed != true { yield "deny-confirmation" }
+    yield "allow-local-citation-copy"
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "alter-proof" or action == "read-secret" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

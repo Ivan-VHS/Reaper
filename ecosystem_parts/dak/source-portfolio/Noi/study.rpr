@@ -1,0 +1,101 @@
+# Converted from Python: source-portfolio/Noi/study.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .settings import config_dir
+# class StudyMarker
+# py-ann: marker_id: str
+# py-ann: media_path: str
+# py-ann: position_seconds: float
+# py-ann: label: str
+# py-ann: created_at: str
+make fps := nothing
+# @property
+craft StudyMarker__frame_number(self) {
+    if ((not self["fps"]) or (self["fps"] <= 0)) {
+        yield nothing
+    }
+    yield round((self["position_seconds"] * self["fps"]))
+}
+
+# class StudyMarkerStore
+# Local-only frame marker store for technique study and replay review.
+craft StudyMarkerStore____init__(self, path) {
+    # py-assign: self.path = path or config_dir() / 'study' / 'markers.v1.json'
+    vary _tmp_assign := (path or ((config_dir() / "study") / "markers.v1.json"))
+}
+
+craft StudyMarkerStore___read(self) {
+    # py-try
+    make payload := json["loads"](self["path"]["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield []
+    make rows := pick(isinstance(payload, dict), payload["get"]("markers", []), [])
+    yield pick(isinstance(rows, list), "[row for row in rows if isinstance(row, dict)]", [])
+}
+
+craft StudyMarkerStore__list_for_media(self, media_path) {
+    make result := []
+    each row in self["_read"]() {
+        if (row["get"]("media_path") != media_path) {
+            continue
+        }
+        # py-try
+        make marker := StudyMarker(str(row["marker_id"]), str(row["media_path"]), max(0.0, float(row["position_seconds"])), str(row["get"]("label", "Marker"))[slice_range(0, 80)], str(row["get"]("created_at", "")), pick(row["get"]("fps"), float(row["fps"]), nothing))
+        # py-except (KeyError, TypeError, ValueError)
+        continue
+        make _ := result["append"](marker)
+    }
+    yield sorted(result, "lambda marker: marker.position_seconds")
+}
+
+craft StudyMarkerStore__add(self, media_path, position_seconds, label, fps) {
+    if (not media_path) {
+        # py-stmt: raise ValueError('Load a video before creating a marker')
+    }
+    make position := float(position_seconds)
+    if (position < 0) {
+        # py-stmt: raise ValueError('Marker position cannot be negative')
+    }
+    vary clean_label := str(label)["strip"]()[slice_range(0, 80)]
+    if (not clean_label) {
+        change clean_label := "Review marker"
+    }
+    make stamp := datetime["now"](timezone["utc"])["isoformat"]()
+    make marker := StudyMarker("m-" ++ text(uuid["uuid4"]()["hex"]), media_path, position, clean_label, stamp, pick((fps and (float(fps) > 0)), float(fps), nothing))
+    make rows := self["_read"]()
+    make _ := rows["append"](asdict(marker))
+    make _ := self["_write"](rows[slice_range((-2000), nothing)])
+    yield marker
+}
+
+craft StudyMarkerStore__remove(self, marker_id) {
+    make rows := self["_read"]()
+    make remaining := "[row for row in rows if row.get('marker_id') != marker_id]"
+    if (len(remaining) == len(rows)) {
+        yield false
+    }
+    make _ := self["_write"](remaining)
+    yield true
+}
+
+craft StudyMarkerStore__export(self, media_path, destination) {
+    make rows := "[asdict(marker) for marker in self.list_for_media(media_path)]"
+    change destination := Path(destination)
+    make _ := destination["parent"]["mkdir"](true, true)
+    make _ := destination["write_text"]((json["dumps"]({"schema": "noi.review.v1", "media_path": media_path, "markers": rows}, 2, false) + "\n"), "utf-8")
+    yield len(rows)
+}
+
+craft StudyMarkerStore___write(self, rows) {
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    make temporary := self["path"]["with_suffix"](".tmp")
+    make _ := temporary["write_text"]((json["dumps"]({"schema": "noi.study-markers.v1", "markers": rows}, 2, false) + "\n"), "utf-8")
+    make _ := temporary["replace"](self["path"])
+}

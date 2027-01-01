@@ -1,0 +1,96 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+make max_samples := 40_000_000
+
+# zig: export fn ivhs_ventusample_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Bounded RMS calculation for interleaved mono sample windows.
+# / Status: 0 success, 1 null pointer, 2 empty input, 3 non-finite sample, 4 limit exceeded.
+# zig: export fn ivhs_ventusample_rms_f32(
+    # zig: samples: ?[*]const f32,
+    # zig: count: usize,
+    # zig: out: ?*f32,
+# zig: ) callconv(.c) u8 {
+    make destination := out orelse return 1
+    # zig: if (count == 0) return 2;
+    # zig: if (count > max_samples) return 4;
+    make input := samples orelse return 1
+
+    vary sum_squares := 0
+    # zig: for (0..count) |index| {
+        make sample := @floatCast(input[index])
+        # zig: if (!std.math.isFinite(sample)) return 3;
+        # zig: sum_squares += sample * sample;
+    }
+
+    make mean_square := sum_squares / @as(f64, @floatFromInt(count))
+    # zig: destination.* = @floatCast(@sqrt(mean_square));
+    yield 0
+}
+
+# / Double-precision RMS over an interleaved float32 window. Four independent
+# / vector lanes keep the accumulator in f64 while allowing target SIMD lowering.
+# / Status: 0 success, 1 null pointer, 2 empty input, 3 non-finite sample, 4 limit exceeded.
+# zig: export fn ivhs_ventusample_rms_f64(
+    # zig: samples: ?[*]const f32,
+    # zig: count: usize,
+    # zig: out: ?*f64,
+# zig: ) callconv(.c) u8 {
+    make destination := out orelse return 1
+    # zig: if (count == 0) return 2;
+    # zig: if (count > max_samples) return 4;
+    make input := samples orelse return 1
+
+    vary lanes := @splat(0.0)
+    vary index := 0
+    # zig: while (index + 4 <= count) : (index += 4) {
+        make a := @floatCast(input[index])
+        make b := @floatCast(input[index + 1])
+        make c := @floatCast(input[index + 2])
+        make d := @floatCast(input[index + 3])
+        # zig: if (!std.math.isFinite(a) or !std.math.isFinite(b) or
+            # zig: !std.math.isFinite(c) or !std.math.isFinite(d)) return 3;
+        make values := .{ a, b, c, d }
+        # zig: lanes += values * values;
+    }
+
+    vary sum_squares := @reduce(.Add, lanes)
+    # zig: while (index < count) : (index += 1) {
+        make sample := @floatCast(input[index])
+        # zig: if (!std.math.isFinite(sample)) return 3;
+        # zig: sum_squares += sample * sample;
+    }
+
+    make mean_square := sum_squares / @as(f64, @floatFromInt(count))
+    # zig: destination.* = @sqrt(mean_square);
+    yield 0
+}
+
+# zig: test "RMS is deterministic for a fixed sample window" {
+    make samples := [_]f32{ 3.0, -4.0 }
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_ventusample_rms_f32(&samples, samples.len, &result));
+    # zig: try std.testing.expectApproxEqAbs(@as(f32, 3.5355339), result, 0.0001);
+}
+
+# zig: test "double-precision vector RMS preserves a wider result" {
+    make samples := [_]f32{ 0.1, 0.2, -0.3, 0.4, -0.5 }
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_ventusample_rms_f64(&samples, samples.len, &result));
+    make expected := @sqrt((@as(f64, 0.01) + 0.04 + 0.09 + 0.16 + 0.25) / 5.0)
+    # zig: try std.testing.expectApproxEqAbs(expected, result, 0.0000001);
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_ventusample_rms_f64(null, 0, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_ventusample_rms_f64(null, 1, null));
+}
+
+# zig: test "RMS rejects unbounded and empty windows" {
+    vary result := -1
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_ventusample_rms_f32(null, 0, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 4), ivhs_ventusample_rms_f32(null, max_samples + 1, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_ventusample_rms_f32(null, 1, null));
+}

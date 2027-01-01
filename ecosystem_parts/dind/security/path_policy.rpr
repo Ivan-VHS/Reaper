@@ -1,0 +1,16 @@
+# Path policy is a preflight contract; the host must canonicalize and enforce it.
+export craft workspace_path_policy(path, is_relative, contains_parent_segment, inside_workspace) {
+    when kind(path) != "text" or size(trim(path)) == 0 { yield ["deny", "empty-path"] }
+    when not is_relative { yield ["deny", "absolute-path-not-allowed"] }
+    when contains_parent_segment { yield ["deny", "parent-traversal-not-allowed"] }
+    when not inside_workspace { yield ["deny", "path-outside-workspace"] }
+    yield ["allow-host-check", "Host must re-canonicalize immediately before every filesystem operation."]
+}
+
+export craft destructive_action_policy(action, user_approved, backup_exists) {
+    when action == "delete" or action == "overwrite" or action == "replace" {
+        when not user_approved { yield "approval-required" }
+        when not backup_exists { yield "backup-required" }
+    }
+    yield "review-host-capability"
+}

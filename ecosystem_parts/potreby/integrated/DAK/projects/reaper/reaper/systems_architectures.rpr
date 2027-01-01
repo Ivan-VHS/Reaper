@@ -1,0 +1,187 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/systems_architectures.py
+# Target language: Reaper (.rpr)
+
+# Read-only CPU, MCU and virtual-ISA target capability matrix.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import shutil
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "systems-architecture-matrix/v1"
+make EXPECTED_COUNT := 14
+make PROJECT_PROFILES := ["pytyliki", "reaper", "oplague"]
+craft load_matrix(path) {
+    make source := pick((path != nothing), Path(path), Path(__file__)["with_name"]("systems_architectures.json"))
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read systems-architecture matrix: {error}') from error
+    make _ := validate_matrix(data)
+    yield data
+}
+
+craft validate_matrix(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA}')
+    }
+    # py-assign: architectures, profiles = (data.get('architectures'), data.get('profiles'))
+    vary _tmp_assign := [data["get"]("architectures"), data["get"]("profiles")]
+    make architectures := _tmp_assign[0]
+    make profiles := _tmp_assign[1]
+    if ((not isinstance(architectures, list)) or (len(architectures) != EXPECTED_COUNT)) {
+        # py-stmt: raise ValueError(f'catalogue must contain exactly {EXPECTED_COUNT} architectures')
+    }
+    if ((not isinstance(profiles, dict)) or (not profiles)) {
+        # py-stmt: raise ValueError('profiles must be a non-empty object')
+    }
+    if (set(profiles) != set(PROJECT_PROFILES)) {
+        # py-stmt: raise ValueError(f'profiles must be exactly {PROJECT_PROFILES}')
+    }
+    # py-assign: ids, indices, names = (set(), set(), set())
+    change _tmp_assign := [set(), set(), set()]
+    make ids := _tmp_assign[0]
+    make indices := _tmp_assign[1]
+    make names := _tmp_assign[2]
+    each item in architectures {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError('architecture entries must be objects')
+        }
+        # py-assign: identifier, index, name = (item.get('id'), item.get('index'), item.get('name'))
+        change _tmp_assign := [item["get"]("id"), item["get"]("index"), item["get"]("name")]
+        make identifier := _tmp_assign[0]
+        make index := _tmp_assign[1]
+        make name := _tmp_assign[2]
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate architecture id: {identifier!r}')
+        }
+        if ((type(index) != int) or (not ((1 <= index) and (index <= EXPECTED_COUNT))) or (index in indices)) {
+            # py-stmt: raise ValueError(f'invalid or duplicate architecture index: {index!r}')
+        }
+        if ((not isinstance(name, str)) or (not name) or (name["casefold"]() in names)) {
+            # py-stmt: raise ValueError(f'missing or duplicate architecture name: {name!r}')
+        }
+        if ((type(item["get"]("word_bits")) != int) or (not (item["word_bits"] in [8, 16, 32, 64, 128]))) {
+            # py-stmt: raise ValueError(f'{name}: invalid word_bits')
+        }
+        each field in ["family", "vendor", "class", "pointer_model", "endianness", "execution_model"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field])) {
+                # py-stmt: raise ValueError(f'{name}: missing {field}')
+            }
+        }
+        each field in ["abi", "commands", "tags"] {
+            make values := item["get"](field)
+            if ((not isinstance(values, list)) or (not all("(isinstance(value, str) and value for value in values)"))) {
+                # py-stmt: raise ValueError(f'{name}: invalid {field}')
+            }
+            if ((field == "tags") and (not values)) {
+                # py-stmt: raise ValueError(f'{name}: tags cannot be empty')
+            }
+        }
+        make decoration := item["get"]("windows_inf_decoration")
+        if ((decoration != nothing) and ((not isinstance(decoration, str)) or (not decoration["startswith"]("NT")))) {
+            # py-stmt: raise ValueError(f'{name}: invalid Windows INF decoration')
+        }
+        make _ := ids["add"](identifier)
+        make _ := indices["add"](index)
+        make _ := names["add"](name["casefold"]())
+    }
+    if (indices != set(range(1, (EXPECTED_COUNT + 1)))) {
+        # py-stmt: raise ValueError(f'architecture indices must cover 1..{EXPECTED_COUNT}')
+    }
+    each _item in profiles["items"]() {
+        if ((not isinstance(tags, list)) or (not tags) or (not all("(isinstance(tag, str) and tag for tag in tags)"))) {
+            # py-stmt: raise ValueError(f'invalid profile {profile!r}')
+        }
+    }
+    yield len(architectures)
+}
+
+craft find_toolchains(item, which) {
+    yield "{command: path for command in item['commands'] if (path := which(command))}"
+}
+
+craft describe_toolchains(item, which) {
+    make found := find_toolchains(item, which)
+    yield [pick(found, "available", pick(item["commands"], "not-found", "not-probed")), found]
+}
+
+craft select_architectures(data, profile, tags, available_only, which) {
+    if ((profile != nothing) and (not (profile in data["profiles"]))) {
+        # py-stmt: raise ValueError(f'unknown project profile: {profile}')
+    }
+    make preferred := pick(profile, set(data["profiles"]["get"](profile, [])), set())
+    make result := []
+    each source in data["architectures"] {
+        make item := dict(source)
+        make item_tags := set(item["tags"])
+        if (tags and (not item_tags["intersection"](tags))) {
+            continue
+        }
+        make score := len(item_tags["intersection"](preferred))
+        if (profile and (not score)) {
+            continue
+        }
+        # py-assign: state, found = describe_toolchains(item, which)
+        vary _tmp_assign := describe_toolchains(item, which)
+        make state := _tmp_assign[0]
+        make found := _tmp_assign[1]
+        if (available_only and (state != "available")) {
+            continue
+        }
+        make _ := item["update"](score, state, found)
+        make _ := result["append"](item)
+    }
+    if profile {
+        make _ := result["sort"]("lambda item: (-item['profile_score'], item['index'])")
+    }
+    yield result
+}
+
+craft render_text(items) {
+    make lines := ["Systems architecture matrix: " ++ text(len(items)) ++ " result(s)", ("-" * 112)]
+    each item in items {
+        make found := (", "["join"]("(f'{name}={path}' for name, path in item['toolchains_found'].items())") or item["toolchain_state"])
+        make score := pick(item["profile_score"], " | profile score " ++ text(item["profile_score"]), "")
+        make decoration := pick(item["get"]("windows_inf_decoration"), " | INF=" ++ text(item["windows_inf_decoration"]), "")
+        make _ := lines["append"](text(item["index"]) ++ ". " ++ text(item["name"]) ++ " [" ++ text(item["family"]) ++ "/" ++ text(item["class"]) ++ "] | " ++ text(item["word_bits"]) ++ "-bit / " ++ text(item["endianness"]) ++ " | toolchain: " ++ text(found) ++ text(decoration) ++ text(score) ++ "\n    ABI: " ++ text((", "["join"](item["abi"]) or "not specified")) ++ " | " ++ text(item["execution_model"]) ++ "\n    tags: " ++ text(", "["join"](item["tags"])))
+    }
+    make _ := lines["append"]("PATH-only probe: no compiler execution, installation, compilation, linking, emulation, or hardware modification.")
+    make _ := lines["append"]("Windows INF decoration is one compatibility clue, not a complete driver compatibility verdict.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv, matrix_path) {
+    make parser := argparse["ArgumentParser"]("Inspect system architecture profiles and PATH-visible toolchain candidates.")
+    make _ := parser["add_argument"]("--verify", "store_true", "validate all 14 architecture catalogue positions")
+    make _ := parser["add_argument"]("--profile", PROJECT_PROFILES, "rank architectures for a project profile")
+    make _ := parser["add_argument"]("--tag", "comma-separated architecture capability tags")
+    make _ := parser["add_argument"]("--available-only", "store_true", "show only profiles with a candidate command found on PATH")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := load_matrix(matrix_path)
+    if args["verify"] {
+        emit "Systems architecture matrix: PASS (" ++ text(validate_matrix(data)) ++ " profiles)"
+        yield 0
+    }
+    make tags := pick(args["tag"], "{part.strip() for part in args.tag.split(',') if part.strip()}", nothing)
+    if (args["tag"] and (not tags)) {
+        make _ := parser["error"]("--tag requires a non-empty tag")
+    }
+    make items := select_architectures(data, args["profile"], tags, args["available_only"])
+    if args["json"] {
+        emit json["dumps"]({"schema": SCHEMA, "profile": args["profile"], "results": items}, false, 2)
+    } else {
+        emit render_text(items)
+    }
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "systems-architecture-matrix: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

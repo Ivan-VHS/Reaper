@@ -1,0 +1,17 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/test/java/org/ivanvhs/dakanthem/NativeCapabilitySessionContractTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import org.junit.Assert.assertTrue
+# kt: import org.junit.Test
+
+# kt: class NativeCapabilitySessionContractTest {
+    # kt: @Test
+    craft onlyDeclaredCapabilitiesCanBeRequested() {
+        # kt: assertTrue(AnthemHostContract.validateCapability("system.identity.read"))
+        # kt: assertTrue(AnthemHostContract.validateCapability("pytyliki.processor.snapshot"))
+        # kt: assertTrue(!AnthemHostContract.validateCapability("system.shell.exec"))
+        # kt: assertTrue(!AnthemHostContract.validateCapability("kernel.driver.install"))
+    }
+}

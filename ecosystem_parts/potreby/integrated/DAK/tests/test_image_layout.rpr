@@ -1,0 +1,70 @@
+# Converted from Python: integrated/DAK/tests/test_image_layout.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from DAK.image_layout import LayoutError, plan_image, validate_layout
+# class ImageLayoutTests(unittest.TestCase)
+craft ImageLayoutTests__test_plans_aligned_non_overlapping_regions(self) {
+    make plan := plan_image([{"name": "efi", "type": "system", "size_bytes": ((64 * 1024) * 1024)}, {"name": "boot", "type": "boot", "size_bytes": ((128 * 1024) * 1024)}, {"name": "rootfs", "type": "linux", "size_bytes": (((2 * 1024) * 1024) * 1024)}])
+    make _ := self["assertTrue"](validate_layout(plan))
+    make _ := self["assertEqual"](plan["partitions"][0]["start_byte"], (1024 * 1024))
+    make _ := self["assertGreaterEqual"](plan["partitions"][1]["start_byte"], plan["partitions"][0]["end_byte_exclusive"])
+    make _ := self["assertFalse"](plan["write_performed"])
+}
+
+craft ImageLayoutTests__test_rejects_duplicate_names_and_invalid_alignment(self) {
+    # py-with: self.assertRaises(LayoutError)
+    make _ := plan_image([{"name": "boot", "size_bytes": 100}, {"name": "boot", "size_bytes": 200}])
+    # py-with: self.assertRaises(LayoutError)
+    make _ := plan_image([{"name": "boot", "size_bytes": 100}], 3000)
+}
+
+craft ImageLayoutTests__test_rejects_tampered_derived_partition_metadata(self) {
+    vary plan := plan_image([{"name": "boot", "type": "boot", "size_bytes": 1000000}])
+    # py-aug: plan['partitions'][0]['start_sector'] += 1
+    # py-with: self.assertRaisesRegex(LayoutError, 'start sector')
+    make _ := validate_layout(plan)
+    change plan := plan_image([{"name": "boot", "type": "boot", "size_bytes": 1000000}])
+    # py-aug: plan['partitions'][0]['size_bytes'] -= 512
+    # py-with: self.assertRaisesRegex(LayoutError, 'partition size')
+    make _ := validate_layout(plan)
+}
+
+craft ImageLayoutTests__test_rejects_unknown_fields_and_false_bootability_claims(self) {
+    make plan := plan_image([{"name": "boot", "size_bytes": 1000000}])
+    vary altered := dict(plan)
+    # py-assign: altered['trusted'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(LayoutError)
+    make _ := validate_layout(altered)
+    change altered := dict(plan)
+    # py-assign: altered['bootability_verified'] = True
+    change _tmp_assign := true
+    # py-with: self.assertRaisesRegex(LayoutError, 'dry-run')
+    make _ := validate_layout(altered)
+}
+
+craft ImageLayoutTests__test_rejects_non_integer_and_unbounded_image_size(self) {
+    make plan := plan_image([{"name": "boot", "size_bytes": 1000000}])
+    # py-assign: plan['image_size_bytes'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(LayoutError)
+    make _ := validate_layout(plan)
+    # py-assign: plan['image_size_bytes'] = 64 * 1024 * 1024 * 1024 + 1
+    change _tmp_assign := ((((64 * 1024) * 1024) * 1024) + 1)
+    # py-with: self.assertRaises(LayoutError)
+    make _ := validate_layout(plan)
+}
+
+craft ImageLayoutTests__test_rejects_overlap_in_external_plan(self) {
+    make plan := plan_image([{"name": "boot", "size_bytes": 1000000}, {"name": "rootfs", "size_bytes": 1000000}])
+    # py-assign: plan['partitions'][1]['start_byte'] = plan['partitions'][0]['start_byte']
+    vary _tmp_assign := plan["partitions"][0]["start_byte"]
+    # py-with: self.assertRaises(LayoutError)
+    make _ := validate_layout(plan)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,56 @@
+# DAK user-space application and Mora session core.
+# This policy never starts processes, grants capabilities or enters kernel privilege.
+import "app_runtime.rpr" as app_runtime
+import "composition_root.rpr" as composition
+
+export craft application_identity() {
+    yield {
+        "schema": "dak.application-core.v1",
+        "product": "DAK",
+        "desktop_session": "Mora",
+        "policy_language": "Reaper",
+        "privileged_operations": "separate_DAK_brokers",
+        "kernel_boundary": "preserved"
+    }
+}
+
+export craft mora_session_decision(session_valid, native_shell_ready, service_graph_ready) {
+    when kind(session_valid) != "boolean" or kind(native_shell_ready) != "boolean" or kind(service_graph_ready) != "boolean" {
+        yield "deny-invalid-session-state"
+    }
+    when not session_valid { yield "deny-invalid-user-session" }
+    when not native_shell_ready { yield "blocked-native-mora-host" }
+    when not service_graph_ready { yield "blocked-user-space-services" }
+    when not composition["composition_plan_valid"](composition["composition_plan"]()) {
+        yield "blocked-invalid-system-composition"
+    }
+    when not composition["owned_contracts_valid"]() {
+        yield "blocked-owned-service-contract"
+    }
+    yield "allow-mora-session-handoff"
+}
+
+export craft launch_decision(manifest, binding, catalog_verified, signature_verified,
+                             sandbox_ready, granted_capabilities, explicit_approval,
+                             current_architecture) {
+    yield app_runtime["launch_decision"](
+        manifest, binding, catalog_verified, signature_verified,
+        sandbox_ready, granted_capabilities, explicit_approval,
+        current_architecture
+    )
+}
+
+export craft launch_handoff_decision(policy_decision, broker_ready) {
+    yield app_runtime["launch_handoff_decision"](policy_decision, broker_ready)
+}
+
+export craft application_lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "registered" and (next_state == "verified" or next_state == "failed") { yield true }
+    when current_state == "verified" and (next_state == "ready" or next_state == "failed") { yield true }
+    when current_state == "ready" and (next_state == "starting" or next_state == "stopping") { yield true }
+    when current_state == "starting" and (next_state == "running" or next_state == "failed") { yield true }
+    when current_state == "running" and (next_state == "suspended" or next_state == "stopping" or next_state == "failed") { yield true }
+    when current_state == "suspended" and (next_state == "running" or next_state == "stopping" or next_state == "failed") { yield true }
+    when current_state == "stopping" and (next_state == "stopped" or next_state == "failed") { yield true }
+    yield false
+}

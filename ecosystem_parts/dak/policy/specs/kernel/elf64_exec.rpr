@@ -1,0 +1,180 @@
+# DAK ELF64 static-image admission policy.
+# This validates bounded descriptors only. It does not read files, allocate pages, map memory, relocate or transfer control.
+#
+# Header tuple:
+# [ident[16], type, machine, version, entry, phoff, phentsize, phnum, file_size, ehsize].
+# Program-header tuple:
+# [type, flags, offset, virtual_address, file_bytes, memory_bytes, alignment].
+# Supported first slice: ELF64 little-endian x86_64 ET_EXEC; no interpreter, dynamic linking, TLS or relocation.
+
+craft elf64_integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft elf64_ident_valid(ident) {
+    when kind(ident) != "list" or size(ident) != 16 { yield false }
+    each octet in ident {
+        when not elf64_integer_in_range(octet, 0, 255) { yield false }
+    }
+    when ident[0] != 127 or ident[1] != 69 or ident[2] != 76 or ident[3] != 70 { yield false }
+    when ident[4] != 2 or ident[5] != 1 or ident[6] != 1 { yield false }
+    # System V ABI only until target-specific OSABI contracts are versioned.
+    when ident[7] != 0 or ident[8] != 0 { yield false }
+    yield true
+}
+
+export craft elf64_range_fits(offset, byte_count, file_size) {
+    when not elf64_integer_in_range(offset, 0, file_size) { yield false }
+    when not elf64_integer_in_range(byte_count, 0, file_size) { yield false }
+    yield byte_count <= file_size - offset
+}
+
+craft elf64_power_of_two_bounded(value, maximum) {
+    when not elf64_integer_in_range(value, 1, maximum) { yield false }
+    vary candidate := 1
+    loop while candidate < value {
+        change candidate := candidate * 2
+    }
+    yield candidate == value
+}
+
+export craft elf64_header_valid(header, maximum_file_bytes, user_base, user_limit) {
+    when kind(header) != "list" { yield false }
+    when size(header) != 10 { yield false }
+    when not elf64_ident_valid(header[0]) { yield false }
+    each field in [header[1], header[2], header[3], header[4], header[5], header[6], header[7], header[8], header[9]] {
+        when kind(field) != "number" { yield false }
+        when field % 1 != 0 { yield false }
+    }
+    when not elf64_integer_in_range(maximum_file_bytes, 1, 2147483647) { yield false }
+    when kind(user_base) != "number" { yield false }
+    when user_base % 1 != 0 or user_base < 0 { yield false }
+    when not elf64_integer_in_range(user_limit, 1, 2147483647) { yield false }
+    when user_limit <= user_base { yield false }
+    when user_base % 4096 != 0 or user_limit % 4096 != 0 { yield false }
+    when header[1] != 2 { yield false } # ET_EXEC only; ET_DYN requires relocation support.
+    when header[2] != 62 or header[3] != 1 { yield false } # EM_X86_64 and current ELF version.
+    when header[9] != 64 or header[6] != 56 { yield false }
+    when not elf64_integer_in_range(header[7], 1, 64) { yield false }
+    when not elf64_integer_in_range(header[8], 1, maximum_file_bytes) { yield false }
+    when not elf64_integer_in_range(user_base, 0, user_limit) or user_limit <= user_base { yield false }
+    when not elf64_integer_in_range(header[4], user_base, user_limit - 1) { yield false }
+    when header[5] < header[9] or header[5] % 8 != 0 { yield false }
+    yield elf64_range_fits(header[5], header[6] * header[7], header[8])
+}
+
+export craft elf64_load_segment_valid(segment, file_size, user_base, user_limit) {
+    when not elf64_integer_in_range(file_size, 1, 2147483647) { yield false }
+    when not elf64_integer_in_range(user_base, 0, 2147483647) { yield false }
+    when not elf64_integer_in_range(user_limit, 1, 2147483647) { yield false }
+    when user_limit <= user_base { yield false }
+    when kind(segment) != "list" { yield false }
+    when size(segment) != 7 { yield false }
+    each field in segment {
+        when kind(field) != "number" or field % 1 != 0 { yield false }
+    }
+    when segment[0] != 1 { yield false } # PT_LOAD
+    when not elf64_integer_in_range(segment[1], 4, 7) or segment[1] == 7 { yield false }
+    # PF_R is mandatory; PF_W + PF_X is forbidden.
+    when segment[2] < 0 or segment[3] < 0 or segment[4] < 0 or segment[5] <= 0 { yield false }
+    when segment[4] > segment[5] { yield false }
+    when not elf64_range_fits(segment[2], segment[4], file_size) { yield false }
+    when segment[3] < user_base or segment[3] >= user_limit { yield false }
+    when segment[5] > user_limit - segment[3] { yield false }
+    when segment[6] != 0 and segment[6] != 1 {
+        when not elf64_power_of_two_bounded(segment[6], 2097152) { yield false }
+        when segment[2] % segment[6] != segment[3] % segment[6] { yield false }
+    }
+    yield true
+}
+
+export craft elf64_program_header_valid(header, segment, user_base, user_limit) {
+    when kind(segment) != "list" or size(segment) != 7 { yield false }
+    each field in segment {
+        when kind(field) != "number" or field % 1 != 0 { yield false }
+    }
+    when segment[0] == 1 {
+        yield elf64_load_segment_valid(segment, header[8], user_base, user_limit)
+    }
+    when segment[0] == 0 { yield true } # PT_NULL
+    when segment[0] == 4 or segment[0] == 6 {
+        yield elf64_range_fits(segment[2], segment[4], header[8]) # PT_NOTE / PT_PHDR
+    }
+    when segment[0] == 1685382481 { # PT_GNU_STACK
+        when segment[1] < 0 or segment[1] > 7 { yield false }
+        when segment[1] % 2 == 1 { yield false } # no executable stack
+        yield segment[5] >= 0
+    }
+    # Reject PT_INTERP, PT_DYNAMIC, PT_TLS, PT_GNU_RELRO and unknown extensions.
+    yield false
+}
+
+export craft elf64_load_page_ranges_overlap(left, right) {
+    when size(left) != 7 or size(right) != 7 or left[0] != 1 or right[0] != 1 { yield false }
+    make left_start := left[3] - (left[3] % 4096)
+    make right_start := right[3] - (right[3] % 4096)
+    make left_raw_end := left[3] + left[5]
+    make right_raw_end := right[3] + right[5]
+    make left_end := left_raw_end + ((4096 - (left_raw_end % 4096)) % 4096)
+    make right_end := right_raw_end + ((4096 - (right_raw_end % 4096)) % 4096)
+    yield left_start < right_end and right_start < left_end
+}
+
+export craft elf64_program_headers_valid(header, segments, user_base, user_limit) {
+    when kind(header) != "list" or size(header) != 10 { yield false }
+    when not elf64_integer_in_range(header[7], 1, 64) { yield false }
+    when not elf64_integer_in_range(header[8], 1, 2147483647) { yield false }
+    when not elf64_integer_in_range(user_base, 0, 2147483647) { yield false }
+    when not elf64_integer_in_range(user_limit, 1, 2147483647) { yield false }
+    when user_limit <= user_base { yield false }
+    when kind(segments) != "list" { yield false }
+    when size(segments) != header[7] { yield false }
+    when size(segments) == 0 or size(segments) > 64 { yield false }
+    vary load_count := 0
+    vary index := 0
+    each segment in segments {
+        when not elf64_program_header_valid(header, segment, user_base, user_limit) { yield false }
+        when segment[0] == 1 {
+            change load_count := load_count + 1
+            vary previous := 0
+            loop while previous < index {
+                when segments[previous][0] == 1 and elf64_load_page_ranges_overlap(segments[previous], segment) {
+                    yield false
+                }
+                change previous := previous + 1
+            }
+        }
+        change index := index + 1
+    }
+    yield load_count > 0
+}
+
+export craft elf64_entry_is_executable(entry, segments) {
+    each segment in segments {
+        when segment[0] == 1 and segment[1] % 2 == 1 and entry >= segment[3] and entry < segment[3] + segment[5] {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft elf64_image_valid(header, segments, maximum_file_bytes, user_base, user_limit) {
+    when not elf64_header_valid(header, maximum_file_bytes, user_base, user_limit) { yield false }
+    when not elf64_program_headers_valid(header, segments, user_base, user_limit) { yield false }
+    yield elf64_entry_is_executable(header[4], segments)
+}
+
+export craft elf64_image_decision(header, segments, maximum_file_bytes, user_base, user_limit) {
+    when not elf64_header_valid(header, maximum_file_bytes, user_base, user_limit) {
+        yield ["deny", "invalid-or-unsupported-elf64-header"]
+    }
+    when not elf64_program_headers_valid(header, segments, user_base, user_limit) {
+        yield ["deny", "invalid-program-header-table-or-load-segments"]
+    }
+    when not elf64_entry_is_executable(header[4], segments) {
+        yield ["deny", "entry-not-covered-by-executable-load-segment"]
+    }
+    yield ["admit-policy-only", "static-elf64-et-exec", header[4], size(segments)]
+}

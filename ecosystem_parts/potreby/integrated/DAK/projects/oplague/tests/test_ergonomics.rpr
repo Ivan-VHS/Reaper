@@ -1,0 +1,15 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_ergonomics.py
+# Target language: Reaper (.rpr)
+
+# py-import: from oplage_app import TEXT_SIZE_MAX, TEXT_SIZE_MIN, bounded_text_size
+craft test_report_text_zoom_stays_within_readable_limits() {
+    # py-stmt: assert bounded_text_size(10, 1) == 11
+    # py-stmt: assert bounded_text_size(10, -1) == 9
+    # py-stmt: assert bounded_text_size(TEXT_SIZE_MAX, 1) == TEXT_SIZE_MAX
+    # py-stmt: assert bounded_text_size(TEXT_SIZE_MIN, -1) == TEXT_SIZE_MIN
+}
+
+craft test_report_text_zoom_clamps_large_steps() {
+    # py-stmt: assert bounded_text_size(10, 100) == TEXT_SIZE_MAX
+    # py-stmt: assert bounded_text_size(10, -100) == TEXT_SIZE_MIN
+}

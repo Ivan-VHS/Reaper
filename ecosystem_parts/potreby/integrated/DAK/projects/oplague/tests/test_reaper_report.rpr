@@ -1,0 +1,88 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_reaper_report.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib, json, math, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from tools.reaper_report import AUDIT_SCHEMA, ReaperReportError, read_reaper_report, validate_reaper_comparison_report
+craft fixture() {
+    make r := {"schema": "reaper.oplage-comparison.v1", "mode": "read_only", "reference_snapshot_sha256": ("a" * 64), "candidate_snapshot_sha256": ("b" * 64), "dimensions": ["cpu", "memory"], "dimension_count": 2, "euclidean_distance": math["hypot"](0.3, 0.1), "python_euclidean_distance": math["hypot"](0.3, 0.1), "distance_backend": "reaper-python", "components": {"cpu": {"reference": 0.5, "candidate": 0.8, "difference": 0.3}, "memory": {"reference": 0.7, "candidate": 0.8, "difference": 0.1}}}
+    # py-assign: r['report_sha256'] = hashlib.sha256(json.dumps(r, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](json["dumps"](r, false, true, [",", ":"], false)["encode"]())["hexdigest"]()
+    yield r
+}
+
+# class ReaperReportTests(unittest.TestCase)
+craft ReaperReportTests__test_valid(self) {
+    make x := validate_reaper_comparison_report(fixture())
+    make _ := self["assertEqual"](x["schema"], AUDIT_SCHEMA)
+    make _ := self["assertTrue"](x["accepted"])
+}
+
+craft ReaperReportTests__test_regular_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make p := (Path(d) / "x.json")
+    make _ := p["write_text"](json["dumps"](fixture()), "utf-8")
+    make _ := self["assertTrue"](read_reaper_report(p)["accepted"])
+}
+
+craft ReaperReportTests__test_bad_digest(self) {
+    make x := fixture()
+    # py-assign: x['report_sha256'] = 'c' * 64
+    vary _tmp_assign := ("c" * 64)
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'report_sha256')
+    make _ := validate_reaper_comparison_report(x)
+}
+
+craft ReaperReportTests__test_bad_difference(self) {
+    make x := fixture()
+    # py-assign: x['components']['cpu']['difference'] = 0.2
+    vary _tmp_assign := 0.2
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'difference')
+    make _ := validate_reaper_comparison_report(x)
+}
+
+craft ReaperReportTests__test_bad_dimensions_and_nan(self) {
+    vary x := fixture()
+    # py-assign: x['dimensions'] = ['cpu', 'other']
+    vary _tmp_assign := ["cpu", "other"]
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'exactly')
+    make _ := validate_reaper_comparison_report(x)
+    change x := fixture()
+    # py-assign: x['components']['cpu']['reference'] = float('nan')
+    change _tmp_assign := float("nan")
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'finite')
+    make _ := validate_reaper_comparison_report(x)
+}
+
+craft ReaperReportTests__test_bad_mode_backend(self) {
+    vary x := fixture()
+    # py-assign: x['mode'] = 'write'
+    vary _tmp_assign := "write"
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'read_only')
+    make _ := validate_reaper_comparison_report(x)
+    change x := fixture()
+    # py-assign: x['distance_backend'] = 'mystery'
+    change _tmp_assign := "mystery"
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'unsupported')
+    make _ := validate_reaper_comparison_report(x)
+}
+
+craft ReaperReportTests__test_duplicate_keys_and_symlinks(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make p := (Path(d) / "dup.json")
+    make _ := p["write_text"]("{\"schema\":\"a\",\"schema\":\"b\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'duplicate')
+    make _ := read_reaper_report(p)
+    make q := (Path(d) / "link.json")
+    # py-try
+    make _ := q["symlink_to"](p)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink unavailable")
+    # py-with: self.assertRaisesRegex(ReaperReportError, 'non-symlink')
+    make _ := read_reaper_report(q)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

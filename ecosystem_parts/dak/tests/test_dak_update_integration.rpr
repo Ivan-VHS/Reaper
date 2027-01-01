@@ -1,0 +1,55 @@
+# Converted from Python: tests/test_dak_update_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make AUR := (ROOT / "aur")
+# class DAKUpdateIntegrationTests(unittest.TestCase)
+craft DAKUpdateIntegrationTests__test_aur_is_the_single_update_owner_in_root_build(self) {
+    make root_cmake := (ROOT / "CMakeLists.txt")["read_text"]("utf-8")
+    make _ := self["assertIn"]("add_subdirectory(aur)", root_cmake)
+    make _ := self["assertNotIn"]("add_subdirectory(src/dak_upgrade)", root_cmake)
+    make _ := self["assertTrue"](((AUR / "src") / "update.c")["is_file"]())
+}
+
+craft DAKUpdateIntegrationTests__test_persistent_journal_has_fixed_wire_contract_and_crc32c(self) {
+    make header := ((((AUR / "include") / "dak") / "aur") / "update.h")["read_text"]("utf-8")
+    make source := ((AUR / "src") / "update.c")["read_text"]("utf-8")
+    make _ := self["assertIn"]("DAK_AUR_JOURNAL_V1_BYTES 64u", header)
+    make _ := self["assertIn"]("uint8_t bytes[DAK_AUR_JOURNAL_V1_BYTES]", header)
+    make _ := self["assertIn"]("dak_aur_journal_record_validate_v1", header)
+    make _ := self["assertIn"]("0x82f63b78", source)
+    make _ := self["assertIn"]("persist_journal_v1", source)
+}
+
+craft DAKUpdateIntegrationTests__test_scheduler_graphics_and_memory_checks_keep_existing_owners(self) {
+    make _ := self["assertTrue"]((((ROOT / "kernel") / "processor") / "scheduler.c")["is_file"]())
+    make _ := self["assertTrue"]((((ROOT / "kernel") / "graphics") / "framebuffer_compositor.c")["is_file"]())
+    make invariants := (((ROOT / "kernel") / "core") / "invariants.c")["read_text"]("utf-8")
+    make _ := self["assertIn"]("DAK_kernel_aligned_range_valid", invariants)
+    make _ := self["assertIn"]("DAK_kernel_ranges_overlap", invariants)
+    make _ := self["assertFalse"](((ROOT / "src") / "dak_upgrade")["exists"]())
+}
+
+craft DAKUpdateIntegrationTests__test_win32_harness_is_opt_in_qa_and_calls_the_real_aur_state_machine(self) {
+    make cmake := (AUR / "CMakeLists.txt")["read_text"]("utf-8")
+    make harness := ((AUR / "tests") / "win32_update_harness.c")["read_text"]("utf-8")
+    make _ := self["assertIn"]("DAK_BUILD_WIN32_UPDATE_HARNESS", cmake)
+    make _ := self["assertIn"]("dak_aur_update user32 gdi32", cmake)
+    make _ := self["assertIn"]("dak_aur_stage_and_arm", harness)
+    make _ := self["assertIn"]("dak_aur_confirm_boot", harness)
+    make _ := self["assertIn"]("dak_aur_report_boot_failure", harness)
+}
+
+craft DAKUpdateIntegrationTests__test_documentation_does_not_claim_the_qa_harness_is_a_kernel_updater(self) {
+    make docs := ((ROOT / "docs") / "DAK_SOVEREIGN_2027_INTEGRATION.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("AUR (aur/) is the single owner", docs)
+    make _ := self["assertIn"]("does not flash storage", docs)
+    make _ := self["assertIn"]("not a signature or publisher-authentication mechanism", docs)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

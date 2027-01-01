@@ -1,0 +1,153 @@
+# DIND production pipeline and review-gate contracts.
+import "core.rpr" as core
+
+craft dind_pipeline_stages() {
+    yield [
+        "development", "storyboard", "animatic", "layout",
+        "key_animation", "inbetween", "cleanup", "color",
+        "compositing", "sound", "grading", "mastering", "delivery"
+    ]
+}
+
+export craft dind_stage_order(stage) {
+    when stage == "development" { yield 0 }
+    when stage == "storyboard" { yield 1 }
+    when stage == "animatic" { yield 2 }
+    when stage == "layout" { yield 3 }
+    when stage == "key_animation" { yield 4 }
+    when stage == "inbetween" { yield 5 }
+    when stage == "cleanup" { yield 6 }
+    when stage == "color" { yield 7 }
+    when stage == "compositing" { yield 8 }
+    when stage == "sound" { yield 9 }
+    when stage == "grading" { yield 10 }
+    when stage == "mastering" { yield 11 }
+    when stage == "delivery" { yield 12 }
+    yield -1
+}
+
+craft dind_stage_record(stage, status, evidence_count, revision) {
+    vary record := map_new()
+    change record := map_alter(record, "stage", stage)
+    change record := map_alter(record, "status", status)
+    change record := map_alter(record, "evidence_count", evidence_count)
+    change record := map_alter(record, "revision", revision)
+    yield record
+}
+
+export craft dind_pipeline_default() {
+    vary records := []
+    change records := push(records, dind_stage_record("development", "ready", 0, 1))
+    change records := push(records, dind_stage_record("storyboard", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("animatic", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("layout", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("key_animation", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("inbetween", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("cleanup", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("color", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("compositing", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("sound", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("grading", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("mastering", "blocked", 0, 1))
+    change records := push(records, dind_stage_record("delivery", "blocked", 0, 1))
+    yield records
+}
+
+export craft dind_pipeline_record_valid(record) {
+    when kind(record) != "map" or dind_stage_order(get(record, "stage", "")) < 0 {
+        yield false
+    }
+    when not contains(["blocked", "ready", "in_progress", "review", "approved"],
+        get(record, "status", "")) {
+        yield false
+    }
+    when not core["dind_integer_valid"](get(record, "evidence_count", -1), 0, 100000) or
+         not core["dind_integer_valid"](get(record, "revision", 0), 1, 100000) {
+        yield false
+    }
+    when get(record, "status", "") == "approved" and get(record, "evidence_count", 0) < 1 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_pipeline_valid(records) {
+    make stages := dind_pipeline_stages()
+    when kind(records) != "list" or len(records) != len(stages) {
+        yield false
+    }
+    vary position := 0
+    each expected_stage in stages {
+        make record := records[position]
+        when not dind_pipeline_record_valid(record) or
+             get(record, "stage", "") != expected_stage {
+            yield false
+        }
+        change position := position + 1
+    }
+    yield true
+}
+
+export craft dind_pipeline_handoff_ready(stage, records) {
+    when not dind_pipeline_valid(records) {
+        yield false
+    }
+    make target_order := dind_stage_order(stage)
+    when target_order < 0 {
+        yield false
+    }
+    vary position := 0
+    each record in records {
+        when position < target_order and get(record, "status", "") != "approved" {
+            yield false
+        }
+        change position := position + 1
+    }
+    yield true
+}
+
+export craft dind_stage_transition_valid(stage, current_status, next_status,
+    evidence_count, approved_prerequisites) {
+    make stage_position := dind_stage_order(stage)
+    when stage_position < 0 or
+         not core["dind_integer_valid"](evidence_count, 0, 100000) or
+         not core["dind_integer_valid"](approved_prerequisites, 0, 13) {
+        yield false
+    }
+    when next_status == "ready" and current_status == "blocked" {
+        yield approved_prerequisites >= stage_position
+    }
+    when next_status == "in_progress" and current_status == "ready" {
+        yield approved_prerequisites >= stage_position
+    }
+    when next_status == "review" and current_status == "in_progress" {
+        yield evidence_count >= 1
+    }
+    when next_status == "approved" and current_status == "review" {
+        yield evidence_count >= 1 and approved_prerequisites >= stage_position
+    }
+    when next_status == "in_progress" and current_status == "review" {
+        yield true
+    }
+    yield false
+}
+
+export craft dind_stage_transition(stage, current_status, next_status,
+    evidence_count, approved_prerequisites, revision) {
+    when not dind_stage_transition_valid(stage, current_status, next_status,
+        evidence_count, approved_prerequisites) {
+        yield core["dind_result"]("error", "DIND-PIPE-0001",
+            "Stage transition is not permitted by pipeline prerequisites.", [])
+    }
+    when not core["dind_integer_valid"](revision, 1, 100000) {
+        yield core["dind_result"]("error", "DIND-PIPE-0002",
+            "Revision must be a positive bounded integer.", [])
+    }
+    make next_revision := revision
+    when current_status == "review" and next_status == "in_progress" {
+        change next_revision := revision + 1
+    }
+    make record := dind_stage_record(stage, next_status, evidence_count, next_revision)
+    yield core["dind_result"]("ok", "DIND-PIPE-0000",
+        "Transition validated. Persisting and notifying workers requires a host service.", record)
+}

@@ -1,0 +1,85 @@
+# NOI VISUAL / INPUT PACT — normative Reaper source contract.
+# Runtime adapters may implement only the capability subset they certify.
+# This module describes behavior; it does not claim that the current host is a
+# Vulkan-native Reaper executable. FFplay remains the active playback backend.
+
+export craft visual_interaction_contract() {
+    yield {
+        "schema": "noi.visual-interaction.v1",
+        "grid": {"base_dp": 4, "major_dp": 8, "group_gap_dp": 16},
+        "typography": {"labels_dp": 10, "values_dp": 12, "headers_dp": 14},
+        "render_layers": ["Layer_Base", "Layer_Overlay", "Layer_Control"],
+        "attention": {
+            "video_dominant": true,
+            "controls_float_over_video": true,
+            "negative_space_min_dp": 8,
+            "minimum_hit_target_dp": 44,
+            "seek_accessible_when_chrome_hidden": true,
+            "play_optical_offset_dp": 1.5,
+            "control_clusters": ["stream", "transport", "environment"]
+        },
+        "input": {
+            "critical_debounce_ms": 50,
+            "tooltip_delay_ms": 400,
+            "click_depth_dp": 2,
+            "seek_snap": ["source_frame", "local_review_marker"],
+            "modifier_step": {"shift": 0.1, "control": 10.0},
+            "command_palette": "ctrl_k_fuzzy",
+            "recent_tools_limit": 3,
+            "keyboard_order": ["play", "seek", "volume", "settings"]
+        },
+        "motion": {
+            "curve": "damped_spring",
+            "fixed_step_ms": 1,
+            "enter": "ease_out",
+            "exit": "ease_in",
+            "reduced_motion": "disable_nonessential",
+            "error_motion": "none",
+            "buffering": "deterministic_progress_when_available"
+        },
+        "state_priority": ["error", "buffering", "paused", "playing"],
+        "osd": {
+            "default": ["timecode", "media_name"],
+            "optional": ["source_frame_counter"],
+            "frame_counter_source": "ffprobe_fps_and_media_duration_only",
+            "timecode_font": "monospaced_tabular",
+            "backing": "contrast_surface",
+            "toast_lifetime_ms": 1800,
+            "debug_overlay": "explicit_opt_in_only"
+        },
+        "adaptivity": {
+            "auto_collapse_breakpoint_dp": 1180,
+            "pinned_panels_protected": true,
+            "workspace_presets": true,
+            "recent_tools": true,
+            "empty_optional_groups_hidden": true
+        },
+        "color_roles": {
+            "surface": "infernal_charcoal",
+            "active_and_focus": "champagne_gold_only",
+            "normal_controls": "neutral_graphite",
+            "status": ["success_green", "warning_amber", "pending_cool_blue", "error_coral"]
+        },
+        "privacy": {"telemetry_default": false, "network_default": false},
+        "renderer": {
+            "active_backend": "FFplay_SDL_plus_Tk_overlay",
+            "native_target": "Vulkan_1_3_HarfBuzz_RGUI",
+            "native_target_status": "future_backend_contract_not_claimed_as_active",
+            "cpu_fallback_required": true,
+            "icc_hdr_gpu_and_accessibility_capabilities": "negotiate_and_report"
+        }
+    }
+}
+
+export craft workspace_layout(window_width_dp, panel_pinned, optional_group_count) {
+    when panel_pinned == true {
+        yield {"mode": "expanded", "collapse_panels": [], "preserve_video_geometry": true}
+    }
+    when window_width_dp < 1180 {
+        yield {"mode": "compact", "collapse_panels": ["optional_inspector_sections"], "preserve_video_geometry": true}
+    }
+    when optional_group_count == 0 {
+        yield {"mode": "expanded", "collapse_panels": ["empty_optional_groups"], "preserve_video_geometry": true}
+    }
+    yield {"mode": "expanded", "collapse_panels": [], "preserve_video_geometry": true}
+}

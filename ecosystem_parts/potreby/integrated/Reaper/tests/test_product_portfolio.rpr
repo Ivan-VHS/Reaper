@@ -1,0 +1,143 @@
+# Converted from Python: integrated/Reaper/tests/test_product_portfolio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import math
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.portfolio_backend import PortfolioError, build_report, calculate_target_price, calculate_unit_economics, get_project, main, _loopback_host
+craft write_json(path, value) {
+    make _ := path["write_text"](json["dumps"](value), "utf-8")
+}
+
+# class ProductPortfolioBackendTests(unittest.TestCase)
+craft ProductPortfolioBackendTests__create_workspace(self, root) {
+    make _ := write_json((root / "quality-commercial.v1.json"), {"schema": "test.quality-commercial.v1", "project": {"id": "sample", "name": "Sample Project", "scope": "Evidence-driven sample product."}, "criteria": [{"id": "core-quality", "intent": "Core implementation is complete.", "controls": {"quality": {"status": "implemented"}, "execution": {"status": "implemented"}, "commercial": {"status": "planned"}}}, {"id": "release-proof", "intent": "Release is reproducible.", "controls": {"quality": {"status": "planned"}, "execution": {"status": "implemented"}, "commercial": {"status": "not_assessed"}}}]})
+    make _ := write_json((root / "market-development.v1.json"), {"schema": "test.market-development.v1", "version": 1, "project": {"id": "sample", "name": "Sample Project", "repository": "Ivan-VHS/Sample"}, "product": {"category": "Developer workstation", "summary": "A focused test product with an auditable workflow.", "proof_points": ["Deterministic execution."], "non_claims": ["No paid demand is established."]}, "audiences": [{"id": "developers", "audience": "Systems developers", "need": "Repeatable evidence.", "value": "A traceable local workflow."}], "commercial_gates": {"market_validation": {"status": "not_assessed"}, "pricing": {"status": "not_set"}, "unit_economics": {"status": "not_assessed"}, "licensing": {"status": "manual_review_required"}, "support": {"status": "planned"}, "distribution": {"status": "implemented"}}})
+    make _ := write_json((root / "project-hierarchy.v1.json"), {"schema": "test.project-hierarchy.v1", "version": 1, "project": {"id": "sample"}, "directoryRoots": [{"path": "src", "purpose": "Product implementation."}, {"path": "tests", "purpose": "Automated verification."}]})
+    yield root
+}
+
+craft ProductPortfolioBackendTests__test_report_uses_reaper_engine_and_preserves_project_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := self["create_workspace"](Path(temporary))
+    make report := build_report(workspace)
+    make _ := self["assertEqual"](report["schema"], "reaper.product-portfolio-report/v1")
+    make _ := self["assertEqual"](report["summary"]["project_count"], 1)
+    make project := report["projects"][0]
+    make _ := self["assertEqual"](project["id"], "sample")
+    make _ := self["assertEqual"](project["repository"], "Ivan-VHS/Sample")
+    make _ := self["assertAlmostEqual"](project["scores"]["quality"], 0.625)
+    make _ := self["assertAlmostEqual"](project["scores"]["execution"], 1.0)
+    make _ := self["assertAlmostEqual"](project["scores"]["commercial_controls"], 0.125)
+    make _ := self["assertAlmostEqual"](project["scores"]["overall_maturity"], (((0.625 + 1.0) + 0.125) / 3))
+    make _ := self["assertEqual"](project["stage"], "engineering-expansion")
+    make _ := self["assertEqual"]("[item['path'] for item in project['sections']]", ["src", "tests"])
+    make _ := self["assertEqual"](project["segments"][0]["audience"], "Systems developers")
+    make _ := self["assertEqual"](project["proof_points"], ["Deterministic execution."])
+    make _ := self["assertGreater"](len(project["gaps"]), 0)
+    make _ := self["assertEqual"](project["proposed_offers"][0]["tier"], "Core")
+    make _ := self["assertFalse"](report["financial_assumptions"]["prices_published"])
+    make _ := self["assertFalse"](report["financial_assumptions"]["valuation_calculated"])
+}
+
+craft ProductPortfolioBackendTests__test_project_lookup_uses_stable_id(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := self["create_workspace"](Path(temporary))
+    make project := get_project(workspace, "sample")
+    make _ := self["assertEqual"](project["name"], "Sample Project")
+    # py-with: self.assertRaises(PortfolioError)
+    make _ := get_project(workspace, "missing")
+}
+
+craft ProductPortfolioBackendTests__test_missing_quality_profile_is_not_silently_promoted(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := write_json((root / "project-contract.json"), {"project": {"id": "bare", "name": "Bare Project", "repository": "local/bare"}})
+    make report := build_report(root)
+    make project := report["projects"][0]
+    make _ := self["assertEqual"](project["stage"], "profile-incomplete")
+    make _ := self["assertEqual"](project["scores"]["quality"], 0)
+    make _ := self["assertFalse"](project["profiles"]["quality_commercial"])
+    make _ := self["assertFalse"](project["profiles"]["market_development"])
+    make _ := self["assertEqual"](len(project["gaps"]), 6)
+    make _ := self["assertTrue"](all("(gap['kind'] == 'commercial_gate' for gap in project['gaps'])"))
+}
+
+craft ProductPortfolioBackendTests__test_cost_derived_price_is_not_a_market_price_claim(self) {
+    make quote := calculate_target_price(10.0, 0.5)
+    make _ := self["assertEqual"](quote["cost_floor_price"], 20.0)
+    make _ := self["assertEqual"](quote["unit_contribution_before_fixed_costs"], 10.0)
+    make _ := self["assertFalse"](quote["market_price_recommendation"])
+}
+
+craft ProductPortfolioBackendTests__test_cost_calculator_rejects_invalid_economic_inputs(self) {
+    each _item in [[(-1), 0.5], [10, (-0.1)], [10, 0.95], [math["nan"], 0.5], [10, math["inf"]], [(10 ** 1000), 0.5]] {
+        # py-with: self.subTest(cost=cost, margin=margin)
+        # py-with: self.assertRaises(PortfolioError)
+        make _ := calculate_target_price(cost, margin)
+    }
+}
+
+craft ProductPortfolioBackendTests__test_unit_economics_calculates_contribution_and_break_even(self) {
+    make result := calculate_unit_economics(10.0, 100.0, 20, 25.0, 0.1)
+    make _ := self["assertEqual"](result["channel_fee_per_unit"], 2.5)
+    make _ := self["assertEqual"](result["contribution_per_unit_before_fixed_costs"], 12.5)
+    make _ := self["assertEqual"](result["contribution_margin_after_channel_fee"], 0.5)
+    make _ := self["assertEqual"](result["gross_margin_before_channel_fee"], 0.6)
+    make _ := self["assertEqual"](result["projected_revenue"], 500.0)
+    make _ := self["assertEqual"](result["projected_variable_cost"], 200.0)
+    make _ := self["assertEqual"](result["projected_channel_fees"], 50.0)
+    make _ := self["assertEqual"](result["projected_contribution_before_fixed_costs"], 250.0)
+    make _ := self["assertEqual"](result["projected_operating_result_before_tax"], 150.0)
+    make _ := self["assertEqual"](result["break_even_units_exact"], 8.0)
+    make _ := self["assertFalse"](result["market_demand_validated"])
+    make _ := self["assertFalse"](result["taxes_included"])
+}
+
+craft ProductPortfolioBackendTests__test_unit_economics_rejects_invalid_inputs_and_unprofitable_contribution(self) {
+    make invalid := [[(-1), 100, 10, 25, 0.1], [10, (-1), 10, 25, 0.1], [10, 100, 0, 25, 0.1], [10, 100, 10.5, 25, 0.1], [10, 100, 10, 0, 0.1], [10, 100, 10, 25, 0.95], [math["nan"], 100, 10, 25, 0.1], [(10 ** 1000), 100, 10, 25, 0.1]]
+    each values in invalid {
+        # py-with: self.subTest(values=values)
+        # py-with: self.assertRaises(PortfolioError)
+        make _ := calculate_unit_economics()
+    }
+    make loss := calculate_unit_economics(30, 100, 10, 25, 0.1)
+    make _ := self["assertFalse"](loss["break_even_possible"])
+    make _ := self["assertIsNone"](loss["break_even_units_exact"])
+    make _ := self["assertLess"](loss["projected_operating_result_before_tax"], 0)
+}
+
+craft ProductPortfolioBackendTests__test_loopback_binding_rejects_public_interfaces(self) {
+    make _ := self["assertTrue"](_loopback_host("127.0.0.1"))
+    make _ := self["assertTrue"](_loopback_host("::1"))
+    make _ := self["assertFalse"](_loopback_host("0.0.0.0"))
+    make _ := self["assertFalse"](_loopback_host("192.0.2.1"))
+}
+
+craft ProductPortfolioBackendTests__test_manifest_size_limit_is_enforced(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / "quality-commercial.v1.json")["write_text"]((" " * (((2 * 1024) * 1024) + 1)), "utf-8")
+    # py-with: self.assertRaises(PortfolioError)
+    make _ := build_report(root)
+}
+
+craft ProductPortfolioBackendTests__test_cli_report_emits_json(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := self["create_workspace"](Path(temporary))
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make result := main(["report", "--workspace", str(workspace)])
+    make _ := self["assertEqual"](result, 0)
+    make parsed := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](parsed["projects"][0]["id"], "sample")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

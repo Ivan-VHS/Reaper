@@ -1,0 +1,53 @@
+# OPlague / Reaper: fail-closed admission for AI skills and tool manifests.
+# This is a policy evaluator, not an execution host or sandbox.
+# Manifest:
+# [schema, id, version, source_ref, digest, signature_valid, publisher_trusted,
+#  requested_capabilities, max_steps, max_memory_bytes, network, shell,
+#  operator_approved]
+
+export craft capability_known(capability) {
+    yield kind(capability) == "text" and contains([
+        "context.read", "memory.read", "model.local", "artifact.read",
+        "artifact.write", "tool.read", "tool.write"
+    ], capability)
+}
+
+export craft capability_mutates(capability) {
+    yield capability == "artifact.write" or capability == "tool.write"
+}
+
+export craft manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 13 { yield false }
+    when kind(manifest[0]) != "text" or manifest[0] != "oplage.agent-tool.v1" { yield false }
+    when kind(manifest[1]) != "text" or size(manifest[1]) == 0 or size(manifest[1]) > 96 { yield false }
+    when kind(manifest[2]) != "text" or size(manifest[2]) == 0 or size(manifest[2]) > 32 { yield false }
+    when kind(manifest[3]) != "text" or size(manifest[3]) == 0 or size(manifest[3]) > 512 { yield false }
+    when kind(manifest[4]) != "text" or size(manifest[4]) != 64 { yield false }
+    when kind(manifest[5]) != "boolean" or kind(manifest[6]) != "boolean" { yield false }
+    when kind(manifest[7]) != "list" or size(manifest[7]) == 0 or size(manifest[7]) > 8 { yield false }
+    when kind(manifest[8]) != "number" or manifest[8] % 1 != 0 or manifest[8] < 1 or manifest[8] > 100000 { yield false }
+    when kind(manifest[9]) != "number" or manifest[9] % 1 != 0 or manifest[9] < 1 or manifest[9] > 1073741824 { yield false }
+    when kind(manifest[10]) != "boolean" or kind(manifest[11]) != "boolean" or kind(manifest[12]) != "boolean" { yield false }
+
+    vary seen := []
+    each capability in manifest[7] {
+        when not capability_known(capability) or contains(seen, capability) { yield false }
+        change seen := push(seen, capability)
+    }
+    yield true
+}
+
+export craft admission_decision(manifest) {
+    when not manifest_valid(manifest) { yield "deny-invalid-manifest" }
+    when manifest[5] != true { yield "deny-invalid-signature" }
+    when manifest[6] != true { yield "deny-untrusted-publisher" }
+    when manifest[10] == true { yield "deny-network-capability-not-supported" }
+    when manifest[11] == true { yield "deny-shell-execution-not-supported" }
+
+    each capability in manifest[7] {
+        when capability_mutates(capability) and manifest[12] != true {
+            yield "deny-human-approval-required"
+        }
+    }
+    yield "admit-policy-only-host-must-recheck"
+}

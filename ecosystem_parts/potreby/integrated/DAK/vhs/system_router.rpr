@@ -1,0 +1,77 @@
+# DAK system capability router v1.
+# Reaper-owned application/service policy over Pytyliki native mechanisms.
+# Every result is a plan. This module does not execute syscalls or touch devices.
+
+make dak_service_routes := [
+    ["application_policy", "Reaper", "application"],
+    ["service_orchestration", "Reaper", "application"],
+    ["package_and_module_policy", "Reaper", "application"],
+    ["boot_runtime", "Pytyliki", "native"],
+    ["kernel_memory", "Pytyliki", "native"],
+    ["processor_and_registers", "Pytyliki", "native"],
+    ["device_and_driver", "Pytyliki", "capability_gated"],
+    ["interrupt_and_dma", "Pytyliki", "capability_gated"],
+    ["process_scheduler", "DAK", "kernel"],
+    ["filesystem", "DAK", "kernel"],
+    ["system_clock", "DAK", "kernel"],
+    ["read_only_inventory", "OPlague", "inspection"]
+]
+
+make dak_read_only_operations := ["inspect", "query", "status", "read_metadata"]
+make dak_mutating_operations := ["start", "stop", "write", "load", "install", "flash", "reset", "probe", "map_mmio", "submit_dma", "register_irq", "execute"]
+
+export craft dak_service_catalog() {
+    yield dak_service_routes
+}
+
+export craft dak_service_resolve(capability) {
+    each route in dak_service_routes {
+        when route[0] == capability {
+            yield ["OK", route]
+        }
+    }
+    yield ["ERR", "DAK-VHS-0001", "system capability has no registered owner", capability]
+}
+
+export craft dak_operation_is_mutating(operation) {
+    yield contains(dak_mutating_operations, operation)
+}
+
+export craft dak_request_admit(capability, operation, explicit_grant, adapter_verified) {
+    make route := dak_service_resolve(capability)
+    when route[0] != "OK" {
+        yield route
+    }
+    when contains(dak_read_only_operations, operation) {
+        yield ["DAK_SERVICE_PLAN_V1", route[1][1], route[1][2], operation, "read_only_plan_not_executed"]
+    }
+    when not dak_operation_is_mutating(operation) {
+        yield ["ERR", "DAK-VHS-0002", "unknown service operation fails closed", operation]
+    }
+    when explicit_grant != true {
+        yield ["ERR", "DAK-VHS-0003", "mutating system action requires an explicit capability grant", operation]
+    }
+    when adapter_verified != true {
+        yield ["ERR", "DAK-VHS-0004", "native adapter must be verified before a mutating call is admitted", operation]
+    }
+    yield ["DAK_SERVICE_PLAN_V1", route[1][1], route[1][2], operation, "authorized_plan_not_executed"]
+}
+
+export craft dak_validate_route_ownership() {
+    vary index := 0
+    loop while index < size(dak_service_routes) {
+        make route := dak_service_routes[index]
+        when route[1] != "Reaper" and route[1] != "Pytyliki" and route[1] != "DAK" and route[1] != "OPlague" {
+            yield ["ERR", "DAK-VHS-0005", "route owner is outside the approved platform set", route[1]]
+        }
+        vary previous := 0
+        loop while previous < index {
+            when dak_service_routes[previous][0] == route[0] {
+                yield ["ERR", "DAK-VHS-0006", "duplicate service capability", route[0]]
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield ["OK", size(dak_service_routes), "route_registry_valid"]
+}

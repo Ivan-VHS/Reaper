@@ -1,0 +1,760 @@
+# Reaper-native ELF64 little-endian relocatable object writer.
+# First verified profile: x86-64, one executable .text section, named symbols,
+# no relocation sections. The input text bytes are machine code, not Assembly.
+# No host assembler, C compiler or foreign source generator is invoked.
+
+export craft elf64_writer_error(code, message) {
+    yield ["ERROR", code, message]
+}
+
+export craft elf64_le(value, width) {
+    when kind(value) != "number" or value % 1 != 0 or value < 0 {
+        yield elf64_writer_error("RPR-ELF-0001", "little-endian integer must be non-negative")
+    }
+    when width != 1 and width != 2 and width != 4 and width != 8 {
+        yield elf64_writer_error("RPR-ELF-0002", "integer width must be 1, 2, 4 or 8")
+    }
+    when value >= 256 ** width {
+        yield elf64_writer_error("RPR-ELF-0003", "integer does not fit the selected field width")
+    }
+    vary remaining := value
+    vary output := []
+    vary index := 0
+    loop while index < width {
+        change output := push(output, remaining % 256)
+        change remaining := remaining // 256
+        change index := index + 1
+    }
+    yield ["OK", output]
+}
+
+export craft elf64_join(left, right) {
+    vary output := []
+    each value in left { change output := push(output, value) }
+    each value in right { change output := push(output, value) }
+    yield output
+}
+
+export craft elf64_zeroes(count) {
+    when kind(count) != "number" or count % 1 != 0 or count < 0 or count > 1000000 {
+        yield elf64_writer_error("RPR-ELF-0004", "padding count is outside the bounded range")
+    }
+    vary output := []
+    vary index := 0
+    loop while index < count {
+        change output := push(output, 0)
+        change index := index + 1
+    }
+    yield ["OK", output]
+}
+
+export craft elf64_align(value, alignment) {
+    when kind(value) != "number" or value < 0 or value % 1 != 0 {
+        yield elf64_writer_error("RPR-ELF-0005", "alignment input must be a non-negative integer")
+    }
+    when alignment < 1 or alignment > 4096 or alignment % 1 != 0 {
+        yield elf64_writer_error("RPR-ELF-0006", "alignment must be an integer from 1 through 4096")
+    }
+    vary power := 1
+    loop while power < alignment { change power := power * 2 }
+    when power != alignment { yield elf64_writer_error("RPR-ELF-0007", "alignment must be a power of two") }
+    yield ((value + alignment - 1) // alignment) * alignment
+}
+
+export craft elf64_bytes_valid(bytes) {
+    when kind(bytes) != "list" or size(bytes) == 0 or size(bytes) > 16000000 {
+        yield false
+    }
+    each value in bytes {
+        when kind(value) != "number" or value % 1 != 0 or value < 0 or value > 255 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft elf64_name_bytes_valid(name_bytes) {
+    when kind(name_bytes) != "list" or size(name_bytes) == 0 or size(name_bytes) > 255 {
+        yield false
+    }
+    each value in name_bytes {
+        when kind(value) != "number" or value % 1 != 0 or value < 33 or value > 126 {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft elf64_section_header(name_offset, section_type, flags, offset, byte_size, link, info, alignment, entry_size) {
+    make fields := [
+        [name_offset, 4], [section_type, 4], [flags, 8], [0, 8],
+        [offset, 8], [byte_size, 8], [link, 4], [info, 4],
+        [alignment, 8], [entry_size, 8]
+    ]
+    vary output := []
+    each field in fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change output := elf64_join(output, encoded[1])
+    }
+    yield ["OK", output]
+}
+
+craft elf64_symbol_record(name_offset, info, visibility, section_index, value, symbol_size) {
+    make fields := [
+        [name_offset, 4], [info, 1], [visibility, 1],
+        [section_index, 2], [value, 8], [symbol_size, 8]
+    ]
+    vary output := []
+    each field in fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change output := elf64_join(output, encoded[1])
+    }
+    yield ["OK", output]
+}
+
+export craft elf64_read_le(bytes, offset, width) {
+    when kind(bytes) != "list" or offset < 0 or width < 1 or width > 8 or offset + width > size(bytes) {
+        yield ["ERROR", "RPR-ELF-0010", "little-endian read lies outside the byte array"]
+    }
+    vary value := 0
+    vary multiplier := 1
+    vary index := 0
+    loop while index < width {
+        change value := value + bytes[offset + index] * multiplier
+        change multiplier := multiplier * 256
+        change index := index + 1
+    }
+    yield ["OK", value]
+}
+
+export craft elf64_write_x86_64_rel(text_bytes, symbols) {
+    when not elf64_bytes_valid(text_bytes) {
+        yield elf64_writer_error("RPR-ELF-0011", ".text must be a non-empty list of bytes")
+    }
+    when kind(symbols) != "list" or size(symbols) > 65535 {
+        yield elf64_writer_error("RPR-ELF-0012", "symbol list is malformed or exceeds the ELF64 limit")
+    }
+
+    # ELF string tables start with the mandatory empty string.
+    make section_names := [
+        0, 46, 116, 101, 120, 116, 0,
+        46, 115, 104, 115, 116, 114, 116, 97, 98, 0,
+        46, 115, 116, 114, 116, 97, 98, 0,
+        46, 115, 121, 109, 116, 97, 98, 0
+    ]
+    make text_name_offset := 1
+    make section_names_offset := 7
+    make string_names_offset := 17
+    make symbol_table_name_offset := 25
+
+    # .strtab holds symbol names; index zero is always the empty string.
+    vary string_table := [0]
+    vary symbol_table := elf64_zeroes(24)[1]
+    vary first_global_symbol := 1
+    vary symbol_index := 0
+    vary seen_global := false
+    loop while symbol_index < size(symbols) {
+        make symbol := symbols[symbol_index]
+        when kind(symbol) != "list" or size(symbol) != 7 {
+            yield elf64_writer_error("RPR-ELF-0013", "symbol record must have seven fields")
+        }
+        when not elf64_name_bytes_valid(symbol[0]) {
+            yield elf64_writer_error("RPR-ELF-0014", "symbol name must be non-empty printable ASCII bytes")
+        }
+        when symbol[1] != 0 {
+            yield elf64_writer_error("RPR-ELF-0015", "first writer profile supports symbols in .text only")
+        }
+        when kind(symbol[2]) != "number" or symbol[2] < 0 or symbol[2] > size(text_bytes) or symbol[2] % 1 != 0 {
+            yield elf64_writer_error("RPR-ELF-0016", "symbol value lies outside .text")
+        }
+        when kind(symbol[3]) != "number" or symbol[3] < 0 or symbol[3] > size(text_bytes) - symbol[2] or symbol[3] % 1 != 0 {
+            yield elf64_writer_error("RPR-ELF-0017", "symbol size lies outside .text")
+        }
+        when symbol[4] != 0 and symbol[4] != 1 and symbol[4] != 2 {
+            yield elf64_writer_error("RPR-ELF-0018", "symbol binding must be local, global or weak")
+        }
+        when symbol[5] != 0 and symbol[5] != 1 and symbol[5] != 2 {
+            yield elf64_writer_error("RPR-ELF-0019", "symbol type must be notype, object or function")
+        }
+        when symbol[6] < 0 or symbol[6] > 3 or symbol[6] % 1 != 0 {
+            yield elf64_writer_error("RPR-ELF-0020", "symbol visibility must be in the ELF visibility range")
+        }
+
+        make name_offset := size(string_table)
+        change string_table := elf64_join(string_table, symbol[0])
+        change string_table := push(string_table, 0)
+        make info := symbol[4] * 16 + symbol[5]
+        make encoded_symbol := elf64_symbol_record(
+            name_offset, info, symbol[6], 1, symbol[2], symbol[3]
+        )
+        when encoded_symbol[0] != "OK" { yield encoded_symbol }
+        change symbol_table := elf64_join(symbol_table, encoded_symbol[1])
+        when symbol[4] == 0 {
+            when seen_global { yield elf64_writer_error("RPR-ELF-0025", "local symbols must precede global and weak symbols") }
+            change first_global_symbol := first_global_symbol + 1
+        } otherwise {
+            change seen_global := true
+        }
+        change symbol_index := symbol_index + 1
+    }
+
+    make text_offset := 64
+    make section_names_offset_file := text_offset + size(text_bytes)
+    make string_names_offset_file := section_names_offset_file + size(section_names)
+    make symbol_table_offset_raw := string_names_offset_file + size(string_table)
+    make symbol_table_offset := elf64_align(symbol_table_offset_raw, 8)
+    when kind(symbol_table_offset) == "list" { yield symbol_table_offset }
+    make symbol_table_size := size(symbol_table)
+    make section_header_offset_raw := symbol_table_offset + symbol_table_size
+    make section_header_offset := elf64_align(section_header_offset_raw, 8)
+    when kind(section_header_offset) == "list" { yield section_header_offset }
+    make file_size := section_header_offset + 5 * 64
+    when file_size > 16000000 { yield elf64_writer_error("RPR-ELF-0021", "ELF output exceeds the 16 MiB profile limit") }
+
+    make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    make header_fields := [
+        [1, 2], [62, 2], [1, 4], [0, 8], [0, 8],
+        [section_header_offset, 8], [0, 4], [64, 2],
+        [0, 2], [0, 2], [64, 2], [5, 2], [2, 2]
+    ]
+    vary header := ident
+    each field in header_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change header := elf64_join(header, encoded[1])
+    }
+    when size(header) != 64 { yield elf64_writer_error("RPR-ELF-0022", "internal ELF64 header size mismatch") }
+
+    make null_header := elf64_zeroes(64)[1]
+    make text_header := elf64_section_header(
+        text_name_offset, 1, 6, text_offset, size(text_bytes), 0, 0, 16, 0
+    )
+    make section_names_header := elf64_section_header(
+        section_names_offset, 3, 0, section_names_offset_file, size(section_names), 0, 0, 1, 0
+    )
+    make string_names_header := elf64_section_header(
+        string_names_offset, 3, 0, string_names_offset_file, size(string_table), 0, 0, 1, 0
+    )
+    make symbol_header := elf64_section_header(
+        symbol_table_name_offset, 2, 0, symbol_table_offset, symbol_table_size, 3,
+        first_global_symbol, 8, 24
+    )
+    when text_header[0] != "OK" or section_names_header[0] != "OK" or
+         string_names_header[0] != "OK" or symbol_header[0] != "OK" {
+        yield elf64_writer_error("RPR-ELF-0023", "failed to encode ELF64 section headers")
+    }
+
+    vary output := header
+    change output := elf64_join(output, text_bytes)
+    change output := elf64_join(output, section_names)
+    change output := elf64_join(output, string_table)
+    make before_symbols_padding := elf64_zeroes(symbol_table_offset - size(output))
+    when before_symbols_padding[0] != "OK" { yield before_symbols_padding }
+    change output := elf64_join(output, before_symbols_padding[1])
+    change output := elf64_join(output, symbol_table)
+    make before_headers_padding := elf64_zeroes(section_header_offset - size(output))
+    when before_headers_padding[0] != "OK" { yield before_headers_padding }
+    change output := elf64_join(output, before_headers_padding[1])
+    change output := elf64_join(output, null_header)
+    change output := elf64_join(output, text_header[1])
+    change output := elf64_join(output, section_names_header[1])
+    change output := elf64_join(output, string_names_header[1])
+    change output := elf64_join(output, symbol_header[1])
+
+    when size(output) != file_size {
+        yield elf64_writer_error("RPR-ELF-0024", "internal ELF64 file-size calculation mismatch")
+    }
+    yield ["OK", [
+        "REAPER_ELF64_REL_V1",
+        62,
+        output,
+        ["ET_REL", 5, 2, section_header_offset, text_offset, size(text_bytes), symbol_table_offset]
+    ]]
+}
+
+craft elf64_section_field(bytes, section_header_offset, section_index, field_offset, width) {
+    yield elf64_read_le(bytes, section_header_offset + section_index * 64 + field_offset, width)
+}
+
+export craft elf64_verify_x86_64_rel(bytes) {
+    when not elf64_bytes_valid(bytes) {
+        yield ["ERROR", "RPR-ELF-0100", "ELF input must be a bounded list of bytes"]
+    }
+    when size(bytes) < 64 + 1 + 34 + 1 + 24 + 5 * 64 {
+        yield ["ERROR", "RPR-ELF-0101", "ELF file is smaller than the minimum v1 object"]
+    }
+    when bytes[0] != 127 or bytes[1] != 69 or bytes[2] != 76 or bytes[3] != 70 {
+        yield ["ERROR", "RPR-ELF-0102", "ELF magic is invalid"]
+    }
+    when bytes[4] != 2 or bytes[5] != 1 or bytes[6] != 1 {
+        yield ["ERROR", "RPR-ELF-0103", "ELF class, byte order or version is unsupported"]
+    }
+
+    make object_type := elf64_read_le(bytes, 16, 2)
+    make machine := elf64_read_le(bytes, 18, 2)
+    make version := elf64_read_le(bytes, 20, 4)
+    make program_offset := elf64_read_le(bytes, 32, 8)
+    make section_offset := elf64_read_le(bytes, 40, 8)
+    make header_size := elf64_read_le(bytes, 52, 2)
+    make program_entry_size := elf64_read_le(bytes, 54, 2)
+    make program_count := elf64_read_le(bytes, 56, 2)
+    make section_entry_size := elf64_read_le(bytes, 58, 2)
+    make section_count := elf64_read_le(bytes, 60, 2)
+    make section_names_index := elf64_read_le(bytes, 62, 2)
+    when object_type[0] != "OK" or machine[0] != "OK" or version[0] != "OK" or
+         program_offset[0] != "OK" or section_offset[0] != "OK" or
+         header_size[0] != "OK" or program_entry_size[0] != "OK" or
+         program_count[0] != "OK" or section_entry_size[0] != "OK" or
+         section_count[0] != "OK" or section_names_index[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0104", "ELF header contains an out-of-bounds field"]
+    }
+    when object_type[1] != 1 or machine[1] != 62 or version[1] != 1 {
+        yield ["ERROR", "RPR-ELF-0105", "ELF header must be x86-64 ET_REL version 1"]
+    }
+    when program_offset[1] != 0 or program_entry_size[1] != 0 or program_count[1] != 0 {
+        yield ["ERROR", "RPR-ELF-0106", "ET_REL v1 must not contain program headers"]
+    }
+    when header_size[1] != 64 or section_entry_size[1] != 64 or
+         section_count[1] != 5 or section_names_index[1] != 2 {
+        yield ["ERROR", "RPR-ELF-0107", "ELF header sizes or section table shape are invalid"]
+    }
+    when section_offset[1] % 8 != 0 or section_offset[1] + 5 * 64 != size(bytes) {
+        yield ["ERROR", "RPR-ELF-0108", "ELF section header table lies outside the file or is misaligned"]
+    }
+
+    make null_name := elf64_section_field(bytes, section_offset[1], 0, 0, 4)
+    make null_type := elf64_section_field(bytes, section_offset[1], 0, 4, 4)
+    make text_name := elf64_section_field(bytes, section_offset[1], 1, 0, 4)
+    make text_type := elf64_section_field(bytes, section_offset[1], 1, 4, 4)
+    make text_flags := elf64_section_field(bytes, section_offset[1], 1, 8, 8)
+    make text_address := elf64_section_field(bytes, section_offset[1], 1, 16, 8)
+    make text_offset := elf64_section_field(bytes, section_offset[1], 1, 24, 8)
+    make text_size := elf64_section_field(bytes, section_offset[1], 1, 32, 8)
+    make text_alignment := elf64_section_field(bytes, section_offset[1], 1, 48, 8)
+    make names_name := elf64_section_field(bytes, section_offset[1], 2, 0, 4)
+    make names_type := elf64_section_field(bytes, section_offset[1], 2, 4, 4)
+    make names_offset := elf64_section_field(bytes, section_offset[1], 2, 24, 8)
+    make names_size := elf64_section_field(bytes, section_offset[1], 2, 32, 8)
+    make names_alignment := elf64_section_field(bytes, section_offset[1], 2, 48, 8)
+    make strings_name := elf64_section_field(bytes, section_offset[1], 3, 0, 4)
+    make strings_type := elf64_section_field(bytes, section_offset[1], 3, 4, 4)
+    make strings_offset := elf64_section_field(bytes, section_offset[1], 3, 24, 8)
+    make strings_size := elf64_section_field(bytes, section_offset[1], 3, 32, 8)
+    make strings_alignment := elf64_section_field(bytes, section_offset[1], 3, 48, 8)
+    make symbols_name := elf64_section_field(bytes, section_offset[1], 4, 0, 4)
+    make symbols_type := elf64_section_field(bytes, section_offset[1], 4, 4, 4)
+    make symbols_offset := elf64_section_field(bytes, section_offset[1], 4, 24, 8)
+    make symbols_size := elf64_section_field(bytes, section_offset[1], 4, 32, 8)
+    make symbols_link := elf64_section_field(bytes, section_offset[1], 4, 40, 4)
+    make symbols_info := elf64_section_field(bytes, section_offset[1], 4, 44, 4)
+    make symbols_alignment := elf64_section_field(bytes, section_offset[1], 4, 48, 8)
+    make symbols_entry_size := elf64_section_field(bytes, section_offset[1], 4, 56, 8)
+
+    when null_name[1] != 0 or null_type[1] != 0 or
+         text_name[1] != 1 or text_type[1] != 1 or text_flags[1] != 6 or
+         text_address[1] != 0 or text_alignment[1] != 16 or
+         names_name[1] != 7 or names_type[1] != 3 or names_alignment[1] != 1 or
+         strings_name[1] != 17 or strings_type[1] != 3 or strings_alignment[1] != 1 or
+         symbols_name[1] != 25 or symbols_type[1] != 2 or symbols_link[1] != 3 or
+         symbols_alignment[1] != 8 or symbols_entry_size[1] != 24 {
+        yield ["ERROR", "RPR-ELF-0109", "ELF section type, flags, alignment or link metadata is invalid"]
+    }
+
+    when text_offset[1] != 64 or text_size[1] == 0 or
+         text_offset[1] + text_size[1] > size(bytes) {
+        yield ["ERROR", "RPR-ELF-0110", "ELF .text range is invalid"]
+    }
+    when names_size[1] != 34 or names_offset[1] != text_offset[1] + text_size[1] or
+         strings_offset[1] != names_offset[1] + names_size[1] or
+         strings_size[1] < 1 or
+         symbols_offset[1] % 8 != 0 or
+         symbols_offset[1] < strings_offset[1] + strings_size[1] or
+         symbols_offset[1] + symbols_size[1] > section_offset[1] {
+        yield ["ERROR", "RPR-ELF-0111", "ELF section data offsets or ranges are inconsistent"]
+    }
+    when symbols_size[1] < 24 or symbols_size[1] % 24 != 0 {
+        yield ["ERROR", "RPR-ELF-0112", "ELF symbol table size is not a whole number of 24-byte records"]
+    }
+    when symbols_size[1] > 24 * 65536 {
+        yield ["ERROR", "RPR-ELF-0125", "ELF symbol table exceeds the bounded 65535-symbol writer profile"]
+    }
+    when symbols_info[1] < 1 or symbols_info[1] > symbols_size[1] // 24 {
+        yield ["ERROR", "RPR-ELF-0113", "ELF first-global symbol index is out of range"]
+    }
+
+    # Independently check the static section-name table and leading NUL bytes.
+    when bytes[names_offset[1]] != 0 or
+         bytes[names_offset[1] + 1] != 46 or
+         bytes[names_offset[1] + 2] != 116 or
+         bytes[names_offset[1] + 3] != 101 or
+         bytes[names_offset[1] + 4] != 120 or
+         bytes[names_offset[1] + 5] != 116 or
+         bytes[names_offset[1] + 6] != 0 or
+         bytes[names_offset[1] + 7] != 46 or
+         bytes[names_offset[1] + 17] != 46 or
+         bytes[names_offset[1] + 25] != 46 {
+        yield ["ERROR", "RPR-ELF-0114", "ELF section-name table contents are invalid"]
+    }
+    when bytes[strings_offset[1]] != 0 {
+        yield ["ERROR", "RPR-ELF-0115", "ELF symbol string table must begin with an empty string"]
+    }
+
+    vary null_symbol_index := 0
+    loop while null_symbol_index < 24 {
+        when bytes[symbols_offset[1] + null_symbol_index] != 0 {
+            yield ["ERROR", "RPR-ELF-0116", "ELF null symbol record is not all zero"]
+        }
+        change null_symbol_index := null_symbol_index + 1
+    }
+
+    vary local_count := 0
+    vary seen_global := false
+    vary symbol_index := 1
+    make symbol_count := symbols_size[1] // 24
+    loop while symbol_index < symbol_count {
+        make record_offset := symbols_offset[1] + symbol_index * 24
+        make name_offset := elf64_read_le(bytes, record_offset, 4)
+        make symbol_info := bytes[record_offset + 4]
+        make symbol_other := bytes[record_offset + 5]
+        make symbol_section := elf64_read_le(bytes, record_offset + 6, 2)
+        make symbol_value := elf64_read_le(bytes, record_offset + 8, 8)
+        make symbol_length := elf64_read_le(bytes, record_offset + 16, 8)
+        when name_offset[0] != "OK" or symbol_section[0] != "OK" or
+             symbol_value[0] != "OK" or symbol_length[0] != "OK" {
+            yield ["ERROR", "RPR-ELF-0117", "ELF symbol record is truncated"]
+        }
+        when name_offset[1] == 0 or name_offset[1] >= strings_size[1] or
+             symbol_section[1] != 1 or symbol_other > 3 {
+            yield ["ERROR", "RPR-ELF-0118", "ELF symbol name, visibility or section reference is invalid"]
+        }
+        make binding := symbol_info // 16
+        make symbol_kind := symbol_info % 16
+        when binding > 2 or symbol_kind > 2 {
+            yield ["ERROR", "RPR-ELF-0119", "ELF symbol binding or type is unsupported"]
+        }
+        when binding == 0 {
+            when seen_global {
+                yield ["ERROR", "RPR-ELF-0120", "ELF local symbols appear after global symbols"]
+            }
+            change local_count := local_count + 1
+        } otherwise {
+            change seen_global := true
+        }
+        when symbol_value[1] > text_size[1] or
+             symbol_length[1] > text_size[1] - symbol_value[1] {
+            yield ["ERROR", "RPR-ELF-0121", "ELF symbol extends beyond .text"]
+        }
+
+        # Every named symbol must be non-empty, printable ASCII and NUL-terminated.
+        vary name_cursor := name_offset[1]
+        vary name_length := 0
+        vary name_terminated := false
+        loop while name_cursor < strings_size[1] and name_length <= 255 and not name_terminated {
+            make character := bytes[strings_offset[1] + name_cursor]
+            when character == 0 {
+                change name_terminated := true
+            } otherwise {
+                when character < 33 or character > 126 {
+                    yield ["ERROR", "RPR-ELF-0122", "ELF symbol name contains a non-printable byte"]
+                }
+                change name_cursor := name_cursor + 1
+                change name_length := name_length + 1
+            }
+        }
+        when not name_terminated or name_length == 0 or name_length > 255 {
+            yield ["ERROR", "RPR-ELF-0123", "ELF symbol name is empty, oversized or unterminated"]
+        }
+        change symbol_index := symbol_index + 1
+    }
+    when symbols_info[1] != local_count + 1 {
+        yield ["ERROR", "RPR-ELF-0124", "ELF symtab sh_info does not match the first global symbol"]
+    }
+    yield ["OK", [
+        "ELF64_X86_64_REL_V1",
+        text_size[1],
+        symbol_count - 1,
+        section_offset[1],
+        size(bytes)
+    ]]
+}
+
+
+export craft elf64_write_x86_64_exit_exec(exit_code) {
+    when kind(exit_code) != "number" or exit_code % 1 != 0 or
+         exit_code < 0 or exit_code > 255 {
+        yield ["ERROR", "RPR-ELF-0200", "Linux process exit code must be an integer in 0..255"]
+    }
+    make text_offset := 120
+    make text := [184, 60, 0, 0, 0, 191, exit_code, 0, 0, 0, 15, 5]
+    make file_size := text_offset + size(text)
+    make image_base := 4194304
+    make entry_point := image_base + text_offset
+
+    make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    make header_fields := [
+        [2, 2], [62, 2], [1, 4], [entry_point, 8],
+        [64, 8], [0, 8], [0, 4],
+        [64, 2], [56, 2], [1, 2], [0, 2], [0, 2], [0, 2]
+    ]
+    vary header := ident
+    each field in header_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change header := elf64_join(header, encoded[1])
+    }
+    when size(header) != 64 {
+        yield ["ERROR", "RPR-ELF-0201", "internal ET_EXEC header size mismatch"]
+    }
+
+    make program_fields := [
+        [1, 4], [5, 4], [0, 8],
+        [image_base, 8], [image_base, 8],
+        [file_size, 8], [file_size, 8], [4096, 8]
+    ]
+    vary program_header := []
+    each field in program_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change program_header := elf64_join(program_header, encoded[1])
+    }
+    when size(program_header) != 56 {
+        yield ["ERROR", "RPR-ELF-0202", "internal program header size mismatch"]
+    }
+    make output := elf64_join(header, program_header)
+    change output := elf64_join(output, text)
+    when size(output) != file_size {
+        yield ["ERROR", "RPR-ELF-0203", "internal ET_EXEC file-size mismatch"]
+    }
+    yield ["OK", [
+        "REAPER_ELF64_EXEC_V1",
+        62,
+        entry_point,
+        exit_code,
+        output,
+        ["PT_LOAD", image_base, text_offset, size(text), 5, 4096]
+    ]]
+}
+
+export craft elf64_verify_x86_64_exit_exec(bytes) {
+    when not elf64_bytes_valid(bytes) or size(bytes) != 132 {
+        yield ["ERROR", "RPR-ELF-0210", "Linux exit executable must be exactly 132 bounded bytes"]
+    }
+    when bytes[0] != 127 or bytes[1] != 69 or bytes[2] != 76 or bytes[3] != 70 or
+         bytes[4] != 2 or bytes[5] != 1 or bytes[6] != 1 {
+        yield ["ERROR", "RPR-ELF-0211", "ELF64 executable identification is invalid"]
+    }
+    make object_type := elf64_read_le(bytes, 16, 2)
+    make machine := elf64_read_le(bytes, 18, 2)
+    make version := elf64_read_le(bytes, 20, 4)
+    make entry := elf64_read_le(bytes, 24, 8)
+    make program_offset := elf64_read_le(bytes, 32, 8)
+    make section_offset := elf64_read_le(bytes, 40, 8)
+    make header_size := elf64_read_le(bytes, 52, 2)
+    make program_entry_size := elf64_read_le(bytes, 54, 2)
+    make program_count := elf64_read_le(bytes, 56, 2)
+    make section_entry_size := elf64_read_le(bytes, 58, 2)
+    make section_count := elf64_read_le(bytes, 60, 2)
+    make section_names_index := elf64_read_le(bytes, 62, 2)
+    when object_type[0] != "OK" or machine[0] != "OK" or version[0] != "OK" or
+         entry[0] != "OK" or program_offset[0] != "OK" or section_offset[0] != "OK" or
+         header_size[0] != "OK" or program_entry_size[0] != "OK" or
+         program_count[0] != "OK" or section_entry_size[0] != "OK" or
+         section_count[0] != "OK" or section_names_index[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0212", "ELF64 executable header is truncated"]
+    }
+    when object_type[1] != 2 or machine[1] != 62 or version[1] != 1 or
+         program_offset[1] != 64 or section_offset[1] != 0 or
+         header_size[1] != 64 or program_entry_size[1] != 56 or
+         program_count[1] != 1 or section_entry_size[1] != 0 or
+         section_count[1] != 0 or section_names_index[1] != 0 {
+        yield ["ERROR", "RPR-ELF-0213", "ELF64 ET_EXEC header shape is invalid"]
+    }
+    when entry[1] != 4194424 {
+        yield ["ERROR", "RPR-ELF-0214", "ELF64 executable entry point is invalid"]
+    }
+    make segment_type := elf64_read_le(bytes, 64, 4)
+    make segment_flags := elf64_read_le(bytes, 68, 4)
+    make segment_offset := elf64_read_le(bytes, 72, 8)
+    make segment_vaddr := elf64_read_le(bytes, 80, 8)
+    make segment_paddr := elf64_read_le(bytes, 88, 8)
+    make segment_file_size := elf64_read_le(bytes, 96, 8)
+    make segment_memory_size := elf64_read_le(bytes, 104, 8)
+    make segment_alignment := elf64_read_le(bytes, 112, 8)
+    when segment_type[0] != "OK" or segment_flags[0] != "OK" or
+         segment_offset[0] != "OK" or segment_vaddr[0] != "OK" or
+         segment_paddr[0] != "OK" or segment_file_size[0] != "OK" or
+         segment_memory_size[0] != "OK" or segment_alignment[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0215", "ELF64 load program header is truncated"]
+    }
+    when segment_type[1] != 1 or segment_flags[1] != 5 or
+         segment_offset[1] != 0 or segment_vaddr[1] != 4194304 or
+         segment_paddr[1] != 4194304 or segment_file_size[1] != 132 or
+         segment_memory_size[1] != 132 or segment_alignment[1] != 4096 {
+        yield ["ERROR", "RPR-ELF-0216", "ELF64 PT_LOAD segment metadata is invalid"]
+    }
+    when segment_offset[1] % segment_alignment[1] != segment_vaddr[1] % segment_alignment[1] {
+        yield ["ERROR", "RPR-ELF-0217", "ELF64 load segment offset and virtual address are incongruent"]
+    }
+    when bytes[120] != 184 or bytes[121] != 60 or bytes[122] != 0 or
+         bytes[123] != 0 or bytes[124] != 0 or bytes[125] != 191 or
+         bytes[127] != 0 or bytes[128] != 0 or bytes[129] != 0 or
+         bytes[130] != 15 or bytes[131] != 5 {
+        yield ["ERROR", "RPR-ELF-0218", "ELF64 exit syscall instruction sequence is invalid"]
+    }
+    yield ["OK", [
+        "ELF64_X86_64_EXEC_EXIT_V1",
+        entry[1],
+        bytes[126],
+        segment_vaddr[1],
+        segment_file_size[1]
+    ]]
+}
+
+export craft elf64_write_x86_64_print_exit_exec(message_bytes, exit_code) {
+    when kind(message_bytes) != "list" or size(message_bytes) == 0 or size(message_bytes) > 1048576 {
+        yield ["ERROR", "RPR-ELF-0220", "print message must contain 1..1048576 bytes"]
+    }
+    each byte in message_bytes {
+        when kind(byte) != "number" or byte % 1 != 0 or byte < 0 or byte > 255 {
+            yield ["ERROR", "RPR-ELF-0221", "print message contains an invalid byte"]
+        }
+    }
+    when kind(exit_code) != "number" or exit_code % 1 != 0 or
+         exit_code < 0 or exit_code > 255 {
+        yield ["ERROR", "RPR-ELF-0222", "Linux process exit code must be an integer in 0..255"]
+    }
+
+    make text_offset := 120
+    make code_size := 39
+    make message_address := 4194304 + text_offset + code_size
+    make message_length := size(message_bytes)
+    make code := [
+        184, 1, 0, 0, 0,
+        191, 1, 0, 0, 0,
+        72, 190
+    ]
+    make address_bytes := elf64_le(message_address, 8)
+    make length_bytes := elf64_le(message_length, 4)
+    when address_bytes[0] != "OK" or length_bytes[0] != "OK" {
+        yield ["ERROR", "RPR-ELF-0223", "failed to encode Linux write syscall arguments"]
+    }
+    change code := elf64_join(code, address_bytes[1])
+    change code := push(code, 186)
+    change code := elf64_join(code, length_bytes[1])
+    change code := elf64_join(code, [
+        15, 5,
+        184, 60, 0, 0, 0,
+        191, exit_code, 0, 0, 0,
+        15, 5
+    ])
+    when size(code) != code_size {
+        yield ["ERROR", "RPR-ELF-0224", "internal write/exit machine-code size mismatch"]
+    }
+
+    make text := elf64_join(code, message_bytes)
+    make file_size := text_offset + size(text)
+    make image_base := 4194304
+    make entry_point := image_base + text_offset
+    make ident := [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    make header_fields := [
+        [2, 2], [62, 2], [1, 4], [entry_point, 8],
+        [64, 8], [0, 8], [0, 4],
+        [64, 2], [56, 2], [1, 2], [0, 2], [0, 2], [0, 2]
+    ]
+    vary header := ident
+    each field in header_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change header := elf64_join(header, encoded[1])
+    }
+    make program_fields := [
+        [1, 4], [5, 4], [0, 8],
+        [image_base, 8], [image_base, 8],
+        [file_size, 8], [file_size, 8], [4096, 8]
+    ]
+    vary program_header := []
+    each field in program_fields {
+        make encoded := elf64_le(field[0], field[1])
+        when encoded[0] != "OK" { yield encoded }
+        change program_header := elf64_join(program_header, encoded[1])
+    }
+    when size(header) != 64 or size(program_header) != 56 {
+        yield ["ERROR", "RPR-ELF-0225", "internal Linux ET_EXEC structure size mismatch"]
+    }
+    vary output := elf64_join(header, program_header)
+    change output := elf64_join(output, text)
+    when size(output) != file_size {
+        yield ["ERROR", "RPR-ELF-0226", "internal Linux ET_EXEC file-size mismatch"]
+    }
+    yield ["OK", [
+        "REAPER_ELF64_PRINT_EXEC_V1",
+        62,
+        entry_point,
+        message_length,
+        exit_code,
+        output,
+        ["PT_LOAD", image_base, text_offset, size(text), 5, 4096]
+    ]]
+}
+
+export craft elf64_verify_x86_64_print_exit_exec(bytes) {
+    when not elf64_bytes_valid(bytes) or size(bytes) < 159 or size(bytes) > 1048735 {
+        yield ["ERROR", "RPR-ELF-0230", "print executable is outside the bounded ELF size"]
+    }
+    when bytes[0] != 127 or bytes[1] != 69 or bytes[2] != 76 or bytes[3] != 70 or
+         bytes[4] != 2 or bytes[5] != 1 or bytes[6] != 1 {
+        yield ["ERROR", "RPR-ELF-0231", "print executable ELF64 identification is invalid"]
+    }
+    make object_type := elf64_read_le(bytes, 16, 2)
+    make machine := elf64_read_le(bytes, 18, 2)
+    make entry := elf64_read_le(bytes, 24, 8)
+    make program_offset := elf64_read_le(bytes, 32, 8)
+    make section_offset := elf64_read_le(bytes, 40, 8)
+    make program_count := elf64_read_le(bytes, 56, 2)
+    make section_count := elf64_read_le(bytes, 60, 2)
+    when object_type[1] != 2 or machine[1] != 62 or entry[1] != 4194424 or
+         program_offset[1] != 64 or section_offset[1] != 0 or
+         program_count[1] != 1 or section_count[1] != 0 {
+        yield ["ERROR", "RPR-ELF-0232", "print executable ELF header is invalid"]
+    }
+    make segment_type := elf64_read_le(bytes, 64, 4)
+    make segment_flags := elf64_read_le(bytes, 68, 4)
+    make segment_vaddr := elf64_read_le(bytes, 80, 8)
+    make segment_file_size := elf64_read_le(bytes, 96, 8)
+    make segment_memory_size := elf64_read_le(bytes, 104, 8)
+    make segment_alignment := elf64_read_le(bytes, 112, 8)
+    when segment_type[1] != 1 or segment_flags[1] != 5 or
+         segment_vaddr[1] != 4194304 or segment_file_size[1] != size(bytes) or
+         segment_memory_size[1] != size(bytes) or segment_alignment[1] != 4096 {
+        yield ["ERROR", "RPR-ELF-0233", "print executable PT_LOAD segment is invalid"]
+    }
+
+    # Verify: write(1, message, length); exit(code).
+    when bytes[120] != 184 or bytes[121] != 1 or bytes[125] != 191 or bytes[126] != 1 or
+         bytes[130] != 72 or bytes[131] != 190 or bytes[145] != 15 or bytes[146] != 5 or
+         bytes[147] != 184 or bytes[148] != 60 or bytes[152] != 191 or
+         bytes[157] != 15 or bytes[158] != 5 {
+        yield ["ERROR", "RPR-ELF-0234", "print/exit syscall machine-code sequence is invalid"]
+    }
+    make message_address := elf64_read_le(bytes, 132, 8)
+    when bytes[140] != 186 {
+        yield ["ERROR", "RPR-ELF-0237", "print syscall is missing the MOV EDX immediate opcode"]
+    }
+    make message_length := elf64_read_le(bytes, 141, 4)
+    when message_address[1] != 4194463 or message_length[1] != size(bytes) - 159 or
+         message_length[1] == 0 or message_length[1] > 1048576 {
+        yield ["ERROR", "RPR-ELF-0235", "print syscall does not reference the bounded embedded message"]
+    }
+    when bytes[156] != 0 or bytes[155] != 0 or bytes[154] != 0 {
+        yield ["ERROR", "RPR-ELF-0236", "exit status immediate has invalid high bytes"]
+    }
+    yield ["OK", [
+        "ELF64_X86_64_PRINT_EXEC_V1",
+        message_address[1],
+        message_length[1],
+        bytes[153],
+        size(bytes)
+    ]]
+}

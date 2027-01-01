@@ -1,0 +1,76 @@
+# China hardware readiness profile v1.
+# Reaper policy only: no CPU probing, driver writes, package installation or network access.
+export craft py_cn_profile() {
+    yield {"locale":"zh-CN","timezone":"Asia/Shanghai","encoding":"UTF-8","units":"SI","execution":"local-first","hardware_claim":"profile-only"}
+}
+export craft py_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft py_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft py_cn_text_policy(utf8, lossless, cjk_safe) { yield utf8 == true and lossless == true and cjk_safe == true }
+export craft py_cn_path_policy(utf8, nul_free, traversal_free, root_confined) { yield utf8 == true and nul_free == true and traversal_free == true and root_confined == true }
+export craft py_cn_target_catalog() { yield ["x86_64","aarch64","loongarch64","riscv64"] }
+export craft py_cn_target_maturity(target) {
+    when target == "x86_64" or target == "aarch64" { yield "inspect-current-backend-matrix" }
+    when target == "loongarch64" or target == "riscv64" { yield "candidate-no-backend-claim" }
+    yield "unsupported-target"
+}
+export craft py_cn_isa_fallback(avx2, neon, lsx, lasx) {
+    when avx2 == true { yield "avx2" }
+    when neon == true { yield "neon" }
+    when lasx == true { yield "lasx" }
+    when lsx == true { yield "lsx" }
+    yield "scalar"
+}
+export craft py_cn_isa_claim_allowed(feature_probed, target_qualified, conformance_passed) {
+    yield feature_probed == true and target_qualified == true and conformance_passed == true
+}
+export craft py_cn_memory_budget(total_bytes, requested_bytes, maximum_fraction) {
+    when kind(total_bytes) != "number" or kind(requested_bytes) != "number" or kind(maximum_fraction) != "number" { yield false }
+    when total_bytes <= 0 or requested_bytes < 0 or maximum_fraction <= 0 or maximum_fraction > 0.8 { yield false }
+    yield requested_bytes <= total_bytes * maximum_fraction
+}
+export craft py_cn_benchmark_admission(approved, seconds, max_seconds, iterations, max_iterations) {
+    yield approved == true and seconds > 0 and seconds <= max_seconds and iterations > 0 and iterations <= max_iterations
+}
+export craft py_cn_inventory_scope(scope) { yield scope == "read-only-local-device-metadata" }
+export craft py_cn_privileged_write_allowed(requested, target_bound, user_confirmed, recovery_plan) {
+    yield false
+}
+export craft py_cn_driver_evidence_allowed(read_only, source_present, signature_checked, target_matched) {
+    yield read_only == true and source_present == true and signature_checked == true and target_matched == true
+}
+export craft py_cn_toolchain_profile() {
+    yield ["clang","gcc","cmake","ninja","make","cargo"]
+}
+export craft py_cn_mirror_policy(configured, tls_verified, host_allowlisted, explicit_selection) {
+    yield configured == true and tls_verified == true and host_allowlisted == true and explicit_selection == true
+}
+export craft py_cn_package_trust(source_allowlisted, digest_verified, signature_verified, version_pinned) {
+    yield source_allowlisted == true and digest_verified == true and signature_verified == true and version_pinned == true
+}
+export craft py_cn_cache_key_valid(source_digest, toolchain_digest, target, locale_neutral) {
+    yield kind(source_digest) == "text" and size(source_digest) >= 32 and kind(toolchain_digest) == "text" and size(toolchain_digest) >= 32 and kind(target) == "text" and locale_neutral == true
+}
+export craft py_cn_build_reproducible(source_pinned, toolchain_pinned, environment_pinned, output_digest_present) {
+    yield source_pinned == true and toolchain_pinned == true and environment_pinned == true and output_digest_present == true
+}
+export craft py_cn_diagnostic_locale(locale, translated_available) {
+    when locale == "zh-CN" and translated_available == true { yield "zh-CN" }
+    yield "en-US"
+}
+export craft py_cn_diagnostic_severity(severity) {
+    when severity == "error" or severity == "warning" or severity == "info" { yield severity }
+    yield "unknown"
+}
+export craft py_cn_numeric_storage_allowed(locale_dependent_number) { yield locale_dependent_number == false }
+export craft py_cn_serialization_policy(encoding, decimal_point, stable_field_order) {
+    yield encoding == "UTF-8" and decimal_point == "." and stable_field_order == true
+}
+export craft py_cn_measurement_admission(units, source_known, precision_known, environment_known) {
+    yield units == "SI" and source_known == true and precision_known == true and environment_known == true
+}
+export craft py_cn_telemetry_policy(consent, aggregate, local_only, retention_days) {
+    yield consent == true and aggregate == true and local_only == true and retention_days > 0 and retention_days <= 30
+}
+export craft py_cn_release_qualification(build_passed, tests_passed, abi_passed, target_evidence) {
+    yield build_passed == true and tests_passed == true and abi_passed == true and target_evidence == true
+}

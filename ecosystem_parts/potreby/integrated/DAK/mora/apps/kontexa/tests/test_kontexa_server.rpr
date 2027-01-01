@@ -1,0 +1,137 @@
+# Converted from Python: integrated/DAK/mora/apps/kontexa/tests/test_kontexa_server.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from http.server import ThreadingHTTPServer
+# py-import: from types import SimpleNamespace
+# py-import: import threading
+# py-import: import unittest
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from unittest.mock import patch
+# py-import: from kontexa.server import DEFAULT_CONFIG, Handler, KontexaServer, _parse_alternatives
+# py-import: from kontexa.provider import ProviderError
+# class LocalServerTests(unittest.TestCase)
+craft LocalServerTests__test_alternative_response_schema_is_validated(self) {
+    make payload := json["dumps"]({"alternatives": [{"text": "Bank (financial institution)", "nuance": "A monetary institution", "when_to_use": "When the source refers to money"}, {"text": "River bank", "nuance": "A river edge", "when_to_use": "When the surrounding topic is geography"}]})
+    make result := _parse_alternatives(payload)
+    make _ := self["assertEqual"](len(result), 2)
+    # py-with: self.assertRaises(ProviderError)
+    make _ := _parse_alternatives("{\"alternatives\": []}")
+}
+
+# @classmethod
+craft LocalServerTests__setUpClass(cls) {
+    # py-assign: cls.server = KontexaServer(('127.0.0.1', 0), Handler)
+    vary _tmp_assign := KontexaServer(["127.0.0.1", 0], Handler)
+    # py-assign: cls.server.jobs = SimpleNamespace()
+    change _tmp_assign := SimpleNamespace()
+    # py-assign: cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+    change _tmp_assign := threading["Thread"](cls["server"]["serve_forever"], true)
+    make _ := cls["thread"]["start"]()
+    # py-assign: cls.base = f'http://127.0.0.1:{cls.server.server_port}'
+    change _tmp_assign := "http://127.0.0.1:" ++ text(cls["server"]["server_port"])
+}
+
+# @classmethod
+craft LocalServerTests__tearDownClass(cls) {
+    make _ := cls["server"]["shutdown"]()
+    make _ := cls["server"]["server_close"]()
+    make _ := cls["thread"]["join"](2)
+}
+
+craft LocalServerTests__test_health_and_workspace_are_served(self) {
+    # py-with: urllib.request.urlopen(self.base + '/api/health', timeout=2)
+    make health := json["load"](response)
+    make _ := self["assertEqual"](health["app"], "Kontexa")
+    make _ := self["assertEqual"](health["max_chars"], 60000)
+    # py-with: urllib.request.urlopen(self.base + '/', timeout=2)
+    make page := response["read"]()["decode"]("utf-8")
+    make _ := self["assertEqual"](response["headers"]["get"]("X-Frame-Options"), "DENY")
+    make _ := self["assertIn"]("default-src 'self'", response["headers"]["get"]("Content-Security-Policy", ""))
+    make _ := self["assertEqual"](response["headers"]["get"]("X-Content-Type-Options"), "nosniff")
+    make _ := self["assertIn"]("Context Translation Workspace", page)
+}
+
+craft LocalServerTests__test_document_preflight_api(self) {
+    make request := urllib["request"]["Request"]((self["base"] + "/api/analyze"), json["dumps"]({"text": "# Kontexa\n\nA protected `code` value."})["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+    # py-with: urllib.request.urlopen(request, timeout=2)
+    make payload := json["load"](response)
+    make _ := self["assertEqual"](payload["source_chars"], len("# Kontexa\n\nA protected `code` value."))
+    make _ := self["assertGreater"](payload["protected_count"], 0)
+}
+
+craft LocalServerTests__test_ambiguity_alternatives_endpoint_uses_configured_provider(self) {
+    # class FakeProvider
+    craft FakeProvider____init__(self) {
+        # py-assign: self.model = kwargs['model']
+        vary _tmp_assign := kwargs["model"]
+    }
+
+    craft FakeProvider__translate(self, messages) {
+        yield json["dumps"]({"alternatives": [{"text": "банк", "nuance": "Финансовое учреждение", "when_to_use": "В финансовом контексте"}, {"text": "берег", "nuance": "Край водоёма", "when_to_use": "В географическом контексте"}]}, false)
+    }
+
+    make payload := {"term": "bank", "snippet": "The bank was closed.", "context": "The character needed to withdraw cash.", "source_lang": "English", "target_lang": "Russian", "style": "Neutral", "domain": "General"}
+    make request := urllib["request"]["Request"]((self["base"] + "/api/alternatives"), json["dumps"](payload)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+    # py-with: patch('kontexa.server.load_config', return_value={'base_url': 'http://127.0.0.1:11434/v1', 'model': 'test-model', 'api_key': '', 'timeout': 15}), patch('kontexa.server.OpenAICompatibleProvider', FakeProvider)
+    # py-with: urllib.request.urlopen(request, timeout=2)
+    make result := json["load"](response)
+    make _ := self["assertEqual"](result["model"], "test-model")
+    make _ := self["assertEqual"]("[item['text'] for item in result['alternatives']]", ["банк", "берег"])
+}
+
+craft LocalServerTests__test_translation_job_rejects_invalid_language_and_chunk_settings_before_queueing(self) {
+    make invalid_payloads := [{"text": "Document", "source_lang": ["English"], "target_lang": "Russian"}, {"text": "Document", "source_lang": "English", "target_lang": "English"}, {"text": "Document", "source_lang": "English", "target_lang": "Russian", "chunk_chars": true}, {"text": "Document", "source_lang": "English", "target_lang": "Russian", "semantic_audit": "yes"}, {"text": "Document", "source_lang": "English", "target_lang": "Russian", "glossary": [{"source": "API", "target": [], "mode": "hard_lock"}]}]
+    each payload in invalid_payloads {
+        make request := urllib["request"]["Request"]((self["base"] + "/api/jobs"), json["dumps"](payload)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+        # py-with: self.subTest(payload=payload), self.assertRaises(urllib.error.HTTPError)
+        make _ := urllib["request"]["urlopen"](request, 2)
+        make _ := self["assertEqual"](error["exception"]["code"], 400)
+    }
+}
+
+craft LocalServerTests__test_config_read_api_never_exposes_api_key(self) {
+    make secret := "kontexa-test-secret"
+    make config := {"api_key": secret, "model": "test-model"}
+    # py-with: patch('kontexa.server.load_config', return_value=config)
+    # py-with: urllib.request.urlopen(self.base + '/api/config', timeout=2)
+    make body := response["read"]()
+    make payload := json["loads"](body["decode"]("utf-8"))
+    make _ := self["assertTrue"](payload["has_api_key"])
+    make _ := self["assertNotIn"](secret["encode"]("utf-8"), body)
+}
+
+craft LocalServerTests__test_process_only_api_key_is_not_written_to_configuration(self) {
+    make persisted := {}
+    make payload := {"base_url": "http://127.0.0.1:11434/v1", "model": "local-model", "api_key": "session-secret", "remember_api_key": false, "cache_enabled": true, "timeout": 150}
+    make request := urllib["request"]["Request"]((self["base"] + "/api/config"), json["dumps"](payload)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+    # py-with: patch('kontexa.server.load_config', return_value=dict(DEFAULT_CONFIG)), patch('kontexa.server.save_config', side_effect=lambda value: persisted.update(value))
+    # py-with: urllib.request.urlopen(request, timeout=2)
+    make result := json["load"](response)
+    make _ := self["assertTrue"](result["has_api_key"])
+    make _ := self["assertEqual"](self["server"]["session_api_key"], "session-secret")
+    make _ := self["assertEqual"](persisted["api_key"], "")
+}
+
+craft LocalServerTests__test_provider_settings_reject_invalid_types_and_plain_remote_http(self) {
+    make invalid_settings := [{"base_url": "http://example.com/v1", "model": "test", "api_key": ""}, {"base_url": "http://127.0.0.1:11434/v1", "model": ["test"], "api_key": ""}, {"base_url": "http://127.0.0.1:11434/v1", "model": "test", "api_key": {"secret": "x"}}, {"base_url": "http://127.0.0.1:11434/v1", "model": "test", "timeout": true}]
+    each payload in invalid_settings {
+        make request := urllib["request"]["Request"]((self["base"] + "/api/config"), json["dumps"](payload)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+        # py-with: self.subTest(payload=payload), self.assertRaises(urllib.error.HTTPError)
+        make _ := urllib["request"]["urlopen"](request, 2)
+        make _ := self["assertEqual"](error["exception"]["code"], 400)
+    }
+}
+
+craft LocalServerTests__test_cross_origin_requests_are_rejected(self) {
+    make request := urllib["request"]["Request"]((self["base"] + "/api/health"), {"Origin": "https://evil.example"})
+    # py-with: self.assertRaises(urllib.error.HTTPError)
+    make _ := urllib["request"]["urlopen"](request, 2)
+    make _ := self["assertEqual"](error["exception"]["code"], 403)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

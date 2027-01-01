@@ -1,0 +1,6 @@
+# Converted from Python: security/beelzebul/__init__.py
+# Target language: Reaper (.rpr)
+
+# Beelzebul security modules for the OPlague ecosystem.
+# py-import: from .polyglot import MODULES, MODULE_PACK, Finding, ScanLimits, ScanReport, module_catalog, scan_repository
+make __all__ := ["MODULES", "MODULE_PACK", "Finding", "ScanLimits", "ScanReport", "module_catalog", "scan_repository"]

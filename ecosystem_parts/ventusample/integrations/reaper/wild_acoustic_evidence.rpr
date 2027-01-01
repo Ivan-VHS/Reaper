@@ -1,0 +1,67 @@
+# VentuSample Wild Infrastructure acoustic evidence contract v1.
+# The existing engine is an offline audio/DSP workstation. This contract
+# describes signal measurements only; it does not perform ultrasound-based
+# structural inspection or provide a structural safety verdict.
+
+export make WILD_ACOUSTIC_SCHEMA := "ventusample.wild-acoustic-evidence.v1"
+
+export craft wild_audio_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+export craft wild_audio_digest_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    each character in lower(value) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Record:
+# [schema, source_sha256, sample_rate, channels, layout, frame_count,
+#  window_start, window_frames, peak, rms, measurement_state, mode, provenance_ref]
+export craft wild_acoustic_evidence_valid(record) {
+    when kind(record) != "list" or size(record) != 13 { yield false }
+    when record[0] != WILD_ACOUSTIC_SCHEMA or
+         not wild_audio_digest_valid(record[1]) {
+        yield false
+    }
+    when not wild_audio_integer(record[2], 8000, 192000) or
+         not wild_audio_integer(record[3], 1, 8) {
+        yield false
+    }
+    when record[3] == 1 and record[4] != "mono" { yield false }
+    when record[3] == 2 and record[4] != "stereo" { yield false }
+    when record[3] > 2 and record[4] != "multichannel" { yield false }
+    when not wild_audio_integer(record[5], 1, 20000000) or
+         not wild_audio_integer(record[6], 0, record[5]) or
+         not wild_audio_integer(record[7], 1, record[5]) or
+         record[7] > record[5] - record[6] {
+        yield false
+    }
+    when kind(record[8]) != "number" or kind(record[9]) != "number" or
+         record[8] < 0 or record[8] > 1 or
+         record[9] < 0 or record[9] > record[8] {
+        yield false
+    }
+    when record[10] != "measured" and record[10] != "estimated" {
+        yield false
+    }
+    when record[11] != "offline_worker" or
+         kind(record[12]) != "text" or size(record[12]) == 0 or size(record[12]) > 128 {
+        yield false
+    }
+    yield true
+}
+
+export craft wild_acoustic_disposition(record) {
+    when not wild_acoustic_evidence_valid(record) {
+        yield "reject-invalid-audio-evidence"
+    }
+    yield "accept-offline-signal-metrics-only"
+}
+
+export craft wild_structural_verdict() {
+    yield "not-provided"
+}

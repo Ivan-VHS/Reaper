@@ -1,0 +1,348 @@
+# Digital Necropolis service orchestration v1.
+# All privileged effects are emitted as bounded requests for a trusted DAK host.
+
+import "capsules.rpr" as capsules
+import "../../../policy/specs/security/capability_broker.rpr" as capabilities
+import "../../../policy/specs/storage/journal.rpr" as journal
+import "../../../policy/specs/storage/path.rpr" as path_policy
+import "../../../policy/specs/storage/vfs.rpr" as vfs
+import "../../../policy/specs/services/dispatch.rpr" as dispatch
+
+export craft service_identity() {
+    yield ["dak.digital-necropolis", 1, "Reaper", "user-space-control-plane"]
+}
+
+export craft service_descriptor_valid(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 7 {
+        yield false
+    }
+    when descriptor[0] != "dak.digital-necropolis" or descriptor[1] != 1 {
+        yield false
+    }
+    when descriptor[2] != "enabled" and descriptor[2] != "disabled" {
+        yield false
+    }
+    when descriptor[3] <= 0 or descriptor[3] > 4096 {
+        yield false
+    }
+    when descriptor[4] <= 0 or descriptor[4] > 64 {
+        yield false
+    }
+    when descriptor[5] <= 0 or descriptor[5] > 4294967296 {
+        yield false
+    }
+    yield descriptor[6] > 0 and descriptor[6] <= 300000
+}
+
+export craft operation_known(operation) {
+    yield operation == "archive.read" or operation == "archive.index" or operation == "archive.export" or operation == "archive.stage" or operation == "archive.stage.validate" or operation == "archive.verify" or
+        operation == "archive.seal" or operation == "archive.replicate" or operation == "archive.replicate.commit" or
+        operation == "archive.restore" or operation == "archive.restore.activate" or
+        operation == "archive.index" or operation == "archive.scrub" or
+        operation == "archive.expire" or operation == "archive.delete" or
+        operation == "archive.quarantine" or operation == "archive.retention.manage" or operation == "archive.journal.write" or operation == "archive.journal.audit" or
+        operation == "archive.worker.create" or operation == "archive.worker.activate" or operation == "archive.worker.revoke"
+}
+
+export craft operation_capability(operation) {
+    when operation == "archive.read" { yield "archive.read" }
+    when operation == "archive.index" { yield "archive.index" }
+    when operation == "archive.export" { yield "archive.export" }
+    when operation == "archive.stage" or operation == "archive.stage.validate" { yield "archive.stage" }
+    when operation == "archive.verify" or operation == "archive.scrub" { yield "archive.verify" }
+    when operation == "archive.seal" { yield "archive.seal" }
+    when operation == "archive.replicate" or operation == "archive.replicate.commit" { yield "archive.replicate" }
+    when operation == "archive.restore" or operation == "archive.restore.activate" { yield "archive.restore" }
+    when operation == "archive.index" { yield "archive.index" }
+    when operation == "archive.expire" { yield "archive.expire" }
+    when operation == "archive.delete" { yield "archive.delete" }
+    when operation == "archive.quarantine" { yield "archive.quarantine" }
+    when operation == "archive.retention.manage" { yield "archive.retention.manage" }
+    when operation == "archive.journal.write" { yield "archive.journal.write" }
+    when operation == "archive.journal.audit" { yield "archive.verify" }
+    when operation == "archive.worker.create" or operation == "archive.worker.activate" or operation == "archive.worker.revoke" { yield "archive.worker.manage" }
+    yield ""
+}
+
+# Typed operation request carries the complete Reaper plan.
+# Host-side kernel authorization and provider-specific schema validation remain mandatory.
+# Typed request v1:
+# [schema, version, request_id, sequence, operation, archive_id, principal,
+#  confirmed, plan].
+# The native provider persists sequence by principal and rejects replays/gaps.
+export craft typed_request_valid(request) {
+    when kind(request) != "list" or size(request) != 9 {
+        yield false
+    }
+    when request[0] != "dak.archive-service.typed-request.v1" or request[1] != 1 {
+        yield false
+    }
+    when kind(request[2]) != "text" or kind(request[3]) != "number" or
+        kind(request[4]) != "text" or kind(request[5]) != "text" or
+        kind(request[6]) != "text" or kind(request[7]) != "boolean" or
+        kind(request[8]) != "list" {
+        yield false
+    }
+    when not capsules["safe_text"](request[2], 128) or
+        request[3] <= 0 or request[3] % 1 != 0 {
+        yield false
+    }
+    when not operation_known(request[4]) or
+        not capsules["safe_text"](request[5], 128) or
+        not capsules["safe_text"](request[6], 128) {
+        yield false
+    }
+    when size(request[8]) < 3 or request[8][0] != "PLAN_ONLY" or request[8][1] != request[4] {
+        yield false
+    }
+    when explicit_confirmation_required(request[4]) and request[7] != true {
+        yield false
+    }
+    yield true
+}
+
+export craft typed_sequence_valid(previous_sequence, next_sequence) {
+    when kind(previous_sequence) != "number" or kind(next_sequence) != "number" {
+        yield false
+    }
+    when previous_sequence < 0 or next_sequence <= 0 or
+        previous_sequence % 1 != 0 or next_sequence % 1 != 0 {
+        yield false
+    }
+    yield next_sequence == previous_sequence + 1
+}
+
+export craft typed_request_admission(request, grants) {
+    when not typed_request_valid(request) {
+        yield ["DENY", "invalid-typed-provider-request"]
+    }
+    make required := operation_capability(request[4])
+    when required == "" {
+        yield ["DENY", "unsupported-provider-operation"]
+    }
+    when not capabilities["authorize"](grants, request[6], "archive:" ++ request[5], required) {
+        yield ["DENY", "capability-required", required]
+    }
+    yield ["HOST_RECHECK_REQUIRED", request[4], request[5], request[6], request[8], request[2], request[3], request[7]]
+}
+
+# Request: [version, sequence, request_id, principal, operation,
+#           archive_id, generation, payload_bytes, confirmed].
+export craft host_request_valid(request) {
+    when kind(request) != "list" or size(request) != 9 {
+        yield false
+    }
+    when request[0] != 1 or kind(request[1]) != "number" or
+        kind(request[2]) != "text" or kind(request[3]) != "text" or
+        kind(request[4]) != "text" or kind(request[5]) != "text" {
+        yield false
+    }
+    when request[1] <= 0 or request[1] % 1 != 0 {
+        yield false
+    }
+    when not capsules["safe_text"](request[2], 128) or
+        not capsules["safe_text"](request[3], 128) {
+        yield false
+    }
+    when not operation_known(request[4]) or size(request[5]) == 0 or size(request[5]) > 128 {
+        yield false
+    }
+    when kind(request[6]) != "number" or request[6] < 1 or request[6] % 1 != 0 {
+        yield false
+    }
+    when kind(request[7]) != "number" or request[7] < 0 or
+        request[7] > 4294967296 or request[7] % 1 != 0 {
+        yield false
+    }
+    yield kind(request[8]) == "boolean"
+}
+
+export craft explicit_confirmation_required(operation) {
+    yield operation == "archive.stage" or operation == "archive.seal" or
+        operation == "archive.replicate" or operation == "archive.replicate.commit" or operation == "archive.restore" or
+        operation == "archive.restore.activate" or operation == "archive.expire" or operation == "archive.retention.manage" or
+        operation == "archive.delete" or operation == "archive.quarantine" or
+        operation == "archive.worker.create" or operation == "archive.worker.activate" or operation == "archive.worker.revoke"
+}
+
+export craft dispatch_decision(request, grants) {
+    when not host_request_valid(request) {
+        yield ["DENY", "invalid-host-request"]
+    }
+    make required := operation_capability(request[4])
+    when required == "" {
+        yield ["DENY", "unsupported-operation"]
+    }
+    when explicit_confirmation_required(request[4]) and request[8] != true {
+        yield ["DENY", "explicit-confirmation-required"]
+    }
+    when not capabilities["authorize"](
+        grants, request[3], "archive:" ++ request[5], required
+    ) {
+        yield ["DENY", "capability-required", required]
+    }
+    yield ["DISPATCH_TO_DAK_HOST", request[4], request]
+}
+
+# The host supplies a mount descriptor and a capability set; this function
+# only validates the requested namespace operation.
+export craft storage_path_decision(components, operation, mount, grants) {
+    when operation != "read" and operation != "write" and operation != "snapshot" {
+        yield ["DENY", "unsupported-storage-operation"]
+    }
+    make path_decision := path_policy["path_policy"](components, "read")
+    when path_decision != "resolve-under-authorized-root" {
+        yield ["DENY", path_decision]
+    }
+    make access_decision := vfs["access_policy"](mount, operation, grants)
+    when access_decision != "allow-policy-only" {
+        yield ["DENY", access_decision]
+    }
+    yield ["PLAN_ONLY", "resolve-authorized-storage-root", components, operation]
+}
+
+# Journal entries use the shared four-field DAK storage journal:
+# [sequence, operation_key, digest, prepared_or_committed].
+# Digest calculation, ordered flush and durable commit are native provider work.
+export craft journal_prepare_decision(entries, archive_id, operation, digest, grants, principal) {
+    when kind(archive_id) != "text" or size(archive_id) == 0 or
+        not operation_known(operation) or kind(digest) != "text" or size(digest) != 64 {
+        yield ["DENY", "invalid-journal-request"]
+    }
+    when not capabilities["authorize"](
+        grants, principal, "archive:" ++ archive_id, "archive.journal.write"
+    ) {
+        yield ["DENY", "capability-required", "archive.journal.write"]
+    }
+    make append := journal["append_decision"](entries, archive_id ++ ":" ++ operation, digest)
+    when append[0] == "deny" {
+        yield ["DENY", "journal-rejected"]
+    }
+    yield ["DISPATCH_TO_DAK_HOST", append[0], append[1], archive_id, operation, digest]
+}
+
+export craft journal_commit_decision(entry, payload_flushed, metadata_flushed) {
+    when kind(payload_flushed) != "boolean" or kind(metadata_flushed) != "boolean" {
+        yield ["DENY", "invalid-flush-evidence"]
+    }
+    yield journal["commit_decision"](entry, payload_flushed, metadata_flushed)
+}
+
+export craft stage_validation_request(candidate, grants, principal) {
+    when not capsules["capsule_valid"](candidate) or candidate[10] != "staged" {
+        yield ["DENY", "invalid-source-capsule-descriptor"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:" ++ candidate[1], "archive.stage") {
+        yield ["DENY", "capability-required", "archive.stage"]
+    }
+    yield ["PLAN_ONLY", "archive.stage.validate", candidate]
+}
+
+export craft scrub_request(capsule, grants, principal) {
+    when not capsules["capsule_valid"](capsule) or
+        (capsule[10] != "sealed" and capsule[10] != "replicated" and capsule[10] != "degraded") {
+        yield ["DENY", "capsule-not-scrubbable"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:" ++ capsule[1], "archive.verify") {
+        yield ["DENY", "capability-required", "archive.verify"]
+    }
+    yield ["PLAN_ONLY", "archive.scrub", [
+        capsule[1], capsule[2], capsule[6], capsule[8], capsule[9], "read_only"
+    ]]
+}
+
+export craft journal_audit_request(entries) {
+    when kind(entries) != "list" or not journal["journal_valid"](entries) {
+        yield ["DENY", "journal-chain-invalid"]
+    }
+    yield ["PLAN_ONLY", "archive.journal.audit", [
+        "journal_audit", size(entries), journal["recovery_index"](entries)
+    ]]
+}
+
+export craft stage_request(capsule_collection, candidate, grants, principal) {
+    yield capsules["stage_decision"](capsule_collection, candidate, grants, principal)
+}
+
+export craft verify_request(capsule, provider_result, grants, principal) {
+    yield capsules["verify_decision"](capsule, provider_result, grants, principal)
+}
+
+export craft transition_request(capsule, next_state, grants, principal, confirmed) {
+    yield capsules["transition_decision"](capsule, next_state, grants, principal, confirmed)
+}
+
+export craft restore_request(
+    capsule, new_archive_id, new_locator, new_generation,
+    grants, principal, confirmed
+) {
+    yield capsules["restore_decision"](
+        capsule, new_archive_id, new_locator, new_generation,
+        grants, principal, confirmed
+    )
+}
+
+export craft remove_request(capsule, current_day_utc, grants, principal, confirmed) {
+    yield capsules["delete_decision"](capsule, current_day_utc, grants, principal, confirmed)
+}
+
+export craft expire_request(capsule, current_day_utc, grants, principal, confirmed) {
+    yield capsules["expire_decision"](capsule, current_day_utc, grants, principal, confirmed)
+}
+
+export craft retention_hold_request(capsule, hold, grants, principal, confirmed) {
+    yield capsules["retention_hold_decision"](capsule, hold, grants, principal, confirmed)
+}
+
+export craft restore_activate_request(capsule, provider_result, grants, principal, confirmed) {
+    yield capsules["restore_activation_decision"](capsule, provider_result, grants, principal, confirmed)
+}
+
+export craft replication_request(
+    capsule, replica_id, destination_locator, destination_storage_class,
+    grants, principal, confirmed
+) {
+    yield capsules["replication_decision"](
+        capsule, replica_id, destination_locator, destination_storage_class,
+        grants, principal, confirmed
+    )
+}
+
+export craft replication_commit_request(capsule, replica, provider_result, grants, principal, confirmed) {
+    yield capsules["replication_commit_decision"](
+        capsule, replica, provider_result, grants, principal, confirmed
+    )
+}
+
+export craft quarantine_request(capsule, reason, grants, principal, confirmed) {
+    yield capsules["quarantine_decision"](capsule, reason, grants, principal, confirmed)
+}
+
+# Bounded host job: [id, qos, deadline, payload_bytes, capability, state].
+export craft submit_provider_job(queue, job) {
+    yield dispatch["submit"](queue, 64, job, 65536)
+}
+
+export craft provider_job_valid(job) {
+    yield dispatch["job_valid"](job, 65536)
+}
+
+# Native host must re-check the process-owned kernel capability handle,
+# object generation, expiry, byte quota and operation quota at execution time.
+export craft host_result_admissible(result) {
+    when kind(result) != "list" or size(result) != 5 {
+        yield false
+    }
+    when result[0] != "dak.archive-service.result.v1" {
+        yield false
+    }
+    when kind(result[1]) != "text" or size(result[1]) == 0 or
+        kind(result[2]) != "boolean" or kind(result[3]) != "number" or
+        kind(result[4]) != "text" {
+        yield false
+    }
+    when result[2] != true or result[3] < 0 or result[3] > 4294967296 {
+        yield false
+    }
+    yield result[4] == "committed" or result[4] == "rejected" or result[4] == "quarantined"
+}

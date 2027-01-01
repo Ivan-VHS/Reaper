@@ -1,0 +1,350 @@
+# Converted from Python: integrated/Reaper/reaper/source.py
+# Target language: Reaper (.rpr)
+
+# Canonical source coordinates and diagnostic rendering for Reaper.
+# py-import: from __future__ import annotations
+# py-import: from bisect import bisect_right
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Iterable
+# class SourceSpan
+# A half-open source range with code-point and UTF-8 byte coordinates.
+# py-ann: start: int
+# py-ann: end: int
+# py-ann: line: int
+# py-ann: column: int
+# py-ann: end_line: int
+# py-ann: end_column: int
+make byte_start := 0
+make byte_end := 0
+make source_id := "<memory>"
+make syntax_mode := "classic"
+craft SourceSpan____post_init__(self) {
+    make values := [self["start"], self["end"], self["line"], self["column"], self["end_line"], self["end_column"], self["byte_start"], self["byte_end"]]
+    if any("(type(value) is not int for value in values)") {
+        # py-stmt: raise TypeError('source span coordinates must be integers')
+    }
+    if ((not isinstance(self["source_id"], str)) or (not self["source_id"])) {
+        # py-stmt: raise ValueError('source_id must be non-empty text')
+    }
+    if ((not isinstance(self["syntax_mode"], str)) or (not self["syntax_mode"])) {
+        # py-stmt: raise ValueError('syntax_mode must be non-empty text')
+    }
+    if ((self["start"] < 0) or (self["end"] < self["start"])) {
+        # py-stmt: raise ValueError('source span character offsets must be a valid half-open range')
+    }
+    if ((self["byte_start"] < 0) or (self["byte_end"] < self["byte_start"])) {
+        # py-stmt: raise ValueError('source span byte offsets must be a valid half-open range')
+    }
+    if ((self["line"] < 1) or (self["end_line"] < self["line"])) {
+        # py-stmt: raise ValueError('source span lines must be one-based and ordered')
+    }
+    if ((self["column"] < 1) or (self["end_column"] < 1)) {
+        # py-stmt: raise ValueError('source span columns must be one-based')
+    }
+    if ((self["end_line"] == self["line"]) and (self["end_column"] < self["column"])) {
+        # py-stmt: raise ValueError('source span end column precedes its start column')
+    }
+}
+
+# @classmethod
+craft SourceSpan__cover(cls) {
+    # Return the smallest source range containing all supplied spans.
+    make present := "[span for span in spans if span is not None]"
+    if (not present) {
+        yield nothing
+    }
+    make source_ids := "{span.source_id for span in present}"
+    if (len(source_ids) != 1) {
+        # py-stmt: raise ValueError('cannot cover spans from different source files')
+    }
+    make first := min(present, "lambda span: span.start")
+    make last := max(present, "lambda span: span.end")
+    yield cls(first["start"], last["end"], first["line"], first["column"], last["end_line"], last["end_column"], first["byte_start"], last["byte_end"], first["source_id"])
+}
+
+# @property
+craft SourceSpan__start_offset(self) {
+    # UTF-8 byte offset of the start of this half-open span.
+    yield self["byte_start"]
+}
+
+# @property
+craft SourceSpan__end_offset(self) {
+    # UTF-8 byte offset of the end of this half-open span.
+    yield self["byte_end"]
+}
+
+# @property
+craft SourceSpan__length_bytes(self) {
+    yield (self["byte_end"] - self["byte_start"])
+}
+
+craft SourceSpan__to_dict(self) {
+    yield {"start": self["start"], "end": self["end"], "line": self["line"], "column": self["column"], "end_line": self["end_line"], "end_column": self["end_column"], "byte_start": self["byte_start"], "byte_end": self["byte_end"]}
+}
+
+make Span := SourceSpan
+# class LineIndex
+# Index source text in code points, UTF-8 bytes and LSP UTF-16 units.
+make __slots__ := ["source", "_lines", "_line_start_chars", "_line_start_bytes"]
+craft LineIndex____init__(self, source) {
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    # py-assign: self.source = source
+    vary _tmp_assign := source
+    # py-assign: self._lines = source.split('\n')
+    change _tmp_assign := source["split"]("\n")
+    # py-assign: self._line_start_chars = [0]
+    change _tmp_assign := [0]
+    # py-assign: self._line_start_bytes = [0]
+    change _tmp_assign := [0]
+    vary byte_offset := 0
+    each _item in enumerate(source) {
+        change byte_offset := (byte_offset + len(char["encode"]("utf-8", "surrogatepass")))
+        if (char == "\n") {
+            make _ := self["_line_start_chars"]["append"]((char_index + 1))
+            make _ := self["_line_start_bytes"]["append"](byte_offset)
+        }
+    }
+}
+
+# @property
+craft LineIndex__line_starts(self) {
+    # Zero-based Python code-point offsets of each line start.
+    yield tuple(self["_line_start_chars"])
+}
+
+# @property
+craft LineIndex__byte_length(self) {
+    # Length of the source when encoded as UTF-8 with surrogate preservation.
+    yield len(self["source"]["encode"]("utf-8", "surrogatepass"))
+}
+
+craft LineIndex__line_text(self, line) {
+    if ((line < 1) or (line > len(self["_lines"]))) {
+        yield ""
+    }
+    make text := self["_lines"][(line - 1)]
+    yield pick(text["endswith"]("\r"), text[slice_range(0, (-1))], text)
+}
+
+craft LineIndex___line_content_end(self, line_index) {
+    # Return the code-point offset before the line ending, excluding CRLF.
+    make line_start := self["_line_start_chars"][line_index]
+    make line_end := self["source"]["find"]("\n", line_start)
+    if (line_end < 0) {
+        yield len(self["source"])
+    }
+    if ((line_end > line_start) and (self["source"][(line_end - 1)] == "\r")) {
+        yield (line_end - 1)
+    }
+    yield line_end
+}
+
+craft LineIndex__codepoint_position(self, offset) {
+    # Map a Python code-point offset to one-based line/column coordinates.
+    if (isinstance(offset, bool) or (not isinstance(offset, int)) or (not ((0 <= offset) and (offset <= len(self["source"]))))) {
+        # py-stmt: raise ValueError('code-point offset is outside the source')
+    }
+    make line_index := (bisect_right(self["_line_start_chars"], offset) - 1)
+    make line_start := self["_line_start_chars"][line_index]
+    make line_end := self["_line_content_end"](line_index)
+    make clamped := min(offset, line_end)
+    yield [(line_index + 1), ((clamped - line_start) + 1)]
+}
+
+craft LineIndex__byte_position(self, offset) {
+    # Map a UTF-8 byte offset to one-based line/code-point coordinates.
+    #
+    #         Offsets inside a multi-byte sequence resolve to the preceding complete
+    #         code point. This keeps malformed or partially received editor ranges safe.
+    #
+    if (isinstance(offset, bool) or (not isinstance(offset, int)) or (offset < 0)) {
+        # py-stmt: raise ValueError('byte offset must be a non-negative integer')
+    }
+    if (offset > self["byte_length"]) {
+        # py-stmt: raise ValueError('byte offset lies beyond the source')
+    }
+    make line_index := (bisect_right(self["_line_start_bytes"], offset) - 1)
+    make line_start := self["_line_start_chars"][line_index]
+    make byte_start := self["_line_start_bytes"][line_index]
+    vary consumed := 0
+    vary column := 1
+    each char in self["source"][slice_range(line_start, nothing)] {
+        if (char == "\n") {
+            break
+        }
+        make width := len(char["encode"]("utf-8", "surrogatepass"))
+        if ((consumed + width) > (offset - byte_start)) {
+            break
+        }
+        change consumed := (consumed + width)
+        change column := (column + 1)
+    }
+    yield [(line_index + 1), column]
+}
+
+craft LineIndex__lsp_position(self, offset) {
+    # Project a UTF-8 byte offset to a zero-based LSP UTF-16 position.
+    # py-assign: line, column = self.byte_position(offset)
+    vary _tmp_assign := self["byte_position"](offset)
+    make line := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    make line_text := self["line_text"](line)
+    make prefix := line_text[slice_range(0, max(0, (column - 1)))]
+    make character := (len(prefix["encode"]("utf-16-le", "surrogatepass")) // 2)
+    yield [(line - 1), character]
+}
+
+# class SourceBuffer
+# Immutable source snapshot shared by parser, module loader and language services.
+# py-ann: source_id: str
+# py-ann: text: str
+# py-ann: line_index: LineIndex
+make syntax_mode := "classic"
+# @classmethod
+craft SourceBuffer__from_text(cls, text, source_id, syntax_mode) {
+    if (not isinstance(text, str)) {
+        # py-stmt: raise TypeError('source buffer text must be text')
+    }
+    if ((not isinstance(source_id, str)) or (not source_id)) {
+        # py-stmt: raise ValueError('source buffer identity must be non-empty text')
+    }
+    if ((not isinstance(syntax_mode, str)) or (not syntax_mode)) {
+        # py-stmt: raise ValueError('source buffer syntax mode must be non-empty text')
+    }
+    yield cls(source_id, text, LineIndex(text), syntax_mode)
+}
+
+# @property
+craft SourceBuffer__filename(self) {
+    # Compatibility alias used by diagnostics and editor adapters.
+    yield self["source_id"]
+}
+
+craft SourceBuffer__span(self, start, end) {
+    # Create a half-open span from zero-based Python code-point offsets.
+    if (isinstance(start, bool) or (not isinstance(start, int)) or isinstance(end, bool) or (not isinstance(end, int))) {
+        # py-stmt: raise TypeError('source span offsets must be integers')
+    }
+    if ((start < 0) or (end < start) or (end > len(self["text"]))) {
+        # py-stmt: raise ValueError('source span offsets lie outside the source buffer')
+    }
+    # py-assign: line, column = self.line_index.codepoint_position(start)
+    vary _tmp_assign := self["line_index"]["codepoint_position"](start)
+    make line := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    # py-assign: end_line, end_column = self.line_index.codepoint_position(end)
+    change _tmp_assign := self["line_index"]["codepoint_position"](end)
+    make end_line := _tmp_assign[0]
+    make end_column := _tmp_assign[1]
+    make byte_start := len(self["text"][slice_range(0, start)]["encode"]("utf-8", "surrogatepass"))
+    make byte_end := len(self["text"][slice_range(0, end)]["encode"]("utf-8", "surrogatepass"))
+    yield SourceSpan(start, end, line, column, end_line, end_column, byte_start, byte_end, self["source_id"], self["syntax_mode"])
+}
+
+craft SourceBuffer__excerpt(self, span) {
+    # Return the complete source line range covered by a span.
+    if (not isinstance(span, SourceSpan)) {
+        # py-stmt: raise TypeError('excerpt requires a SourceSpan')
+    }
+    if (span["source_id"] != self["source_id"]) {
+        # py-stmt: raise ValueError('source span belongs to a different source buffer')
+    }
+    if ((span["line"] < 1) or (span["end_line"] < span["line"]) or (span["end_line"] > len(self["line_index"]["_lines"]))) {
+        # py-stmt: raise ValueError('source span line range lies outside the source buffer')
+    }
+    yield "\n"["join"]("(self.line_index.line_text(line) for line in range(span.line, span.end_line + 1))")
+}
+
+# @property
+craft SourceBuffer__byte_length(self) {
+    yield self["line_index"]["byte_length"]
+}
+
+# class SourceMap
+# Source-identity registry for root files and imported module snapshots.
+make __slots__ := ["_buffers"]
+craft SourceMap____init__(self, buffers) {
+    # py-ann: self._buffers: dict[str, SourceBuffer] = {}
+    each buffer in buffers {
+        make _ := self["add"](buffer)
+    }
+}
+
+# @classmethod
+craft SourceMap__from_buffers(cls, buffers) {
+    yield cls(buffers)
+}
+
+craft SourceMap__add(self, buffer) {
+    # Add a new identity; reject silent replacement with different text.
+    if (not isinstance(buffer, SourceBuffer)) {
+        # py-stmt: raise TypeError('source map entries must be SourceBuffer values')
+    }
+    make previous := self["_buffers"]["get"](buffer["source_id"])
+    if ((previous != nothing) and (previous["text"] != buffer["text"])) {
+        # py-stmt: raise ValueError(f'source identity {buffer.source_id!r} already maps to different text; use replace() for an intentional snapshot update')
+    }
+    # py-assign: self._buffers[buffer.source_id] = buffer
+    vary _tmp_assign := buffer
+}
+
+craft SourceMap__replace(self, buffer) {
+    # Explicitly replace the current snapshot for an existing source identity.
+    if (not isinstance(buffer, SourceBuffer)) {
+        # py-stmt: raise TypeError('source map entries must be SourceBuffer values')
+    }
+    # py-assign: self._buffers[buffer.source_id] = buffer
+    vary _tmp_assign := buffer
+}
+
+craft SourceMap__get(self, source_id) {
+    yield self["_buffers"]["get"](source_id)
+}
+
+craft SourceMap__resolve(self, span) {
+    # Resolve a span to its owning buffer and canonical one-based position.
+    if (not isinstance(span, SourceSpan)) {
+        # py-stmt: raise TypeError('source map resolution requires a SourceSpan')
+    }
+    make buffer := self["_buffers"]["get"](span["source_id"])
+    if (buffer == nothing) {
+        # py-stmt: raise KeyError(span.source_id)
+    }
+    make resolved := buffer["span"](span["start"], span["end"])
+    yield [buffer, resolved["line"], resolved["column"]]
+}
+
+craft SourceMap____len__(self) {
+    yield len(self["_buffers"])
+}
+
+craft span_to_data(span) {
+    # Return the stable numeric JSON representation used by AST/IR source maps.
+    yield pick((span == nothing), nothing, span["to_dict"]())
+}
+
+craft format_source_diagnostic(code, message, span, source_text) {
+    # Render a caret diagnostic against the original source text.
+    if (not isinstance(span, SourceSpan)) {
+        # py-stmt: raise TypeError('diagnostic span must be a SourceSpan')
+    }
+    make index := LineIndex(source_text)
+    make line_text := index["line_text"](span["line"])
+    make start_column := min(max(span["column"], 1), (len(line_text) + 1))
+    if (span["end_line"] == span["line"]) {
+        vary width := max(1, (min(span["end_column"], (len(line_text) + 1)) - start_column))
+    } else {
+        vary width := max(1, ((len(line_text) - start_column) + 1))
+    }
+    make prefix := line_text[slice_range(0, (start_column - 1))]
+    make caret_prefix := ""["join"]("('\\t' if char == '\\t' else ' ' for char in prefix)")
+    make output := ["error[" ++ text(code) ++ "]: " ++ text(message), "  --> " ++ text(span["source_id"]) ++ ":" ++ text(span["line"]) ++ ":" ++ text(span["column"]), "   |", text(span["line"]) ++ " | " ++ text(line_text), "   | " ++ text(caret_prefix) ++ text(("^" * width)), "   = syntax_mode: " ++ text(syntax_mode)]
+    if node_kind {
+        make _ := output["append"]("   = ir_node: " ++ text(node_kind))
+    }
+    make _ := output["extend"]("(f'   = note: {note}' for note in notes)")
+    yield "\n"["join"](output)
+}

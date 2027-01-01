@@ -1,0 +1,48 @@
+# Converted from Python: oplague/__main__.py
+# Target language: Reaper (.rpr)
+
+# Canonical OPlague command router.
+#
+# The read-only product tools, OPL language frontend, CLife and impact-profile
+# commands keep their own implementations but share one discoverable entrypoint.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from collections.abc import Sequence
+# py-import: from .impact import main as impact_main
+make _HELP := "OPlague — read-only device and driver evidence workbench\n\nUsage:\n  python -m oplague inspect <registry|snapshot|dry-run|compatibility|inf> ...\n  python -m oplague opl <check|run> FILE.opl\n  python -m oplague clife ...\n  python -m oplague impact ...\n\nThe inspect path reads explicit local files and metadata. It never installs,\nloads, enables, disables or modifies drivers or devices.\n"
+craft main(argv) {
+    make arguments := list(pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    if ((not arguments) or (arguments[0] == "impact")) {
+        yield impact_main(pick(arguments, arguments[slice_range(1, nothing)], []))
+    }
+    # py-assign: command, rest = (arguments[0], arguments[1:])
+    vary _tmp_assign := [arguments[0], arguments[slice_range(1, nothing)]]
+    make command := _tmp_assign[0]
+    make rest := _tmp_assign[1]
+    if (command in ["-h", "--help", "help"]) {
+        emit _HELP
+        yield 0
+    }
+    if (command == "inspect") {
+        # py-import: from tools.oplague_cli import main as inspect_main
+        yield inspect_main(rest)
+    }
+    if (command in ["opl", "lang"]) {
+        # py-import: from .lang.cli import main as language_main
+        yield language_main(rest)
+    }
+    if (command == "clife") {
+        # py-import: from .clife import main as clife_main
+        yield clife_main(rest)
+    }
+    if (command == "impact") {
+        yield impact_main(rest)
+    }
+    emit "oplague: unknown command '" ++ text(command) ++ "'"
+    emit "Use 'python -m oplague --help' to list supported entrypoints."
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

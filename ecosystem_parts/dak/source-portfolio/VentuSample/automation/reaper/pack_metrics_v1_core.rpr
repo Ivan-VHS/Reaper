@@ -1,0 +1,51 @@
+# VentuSample pack comparison — pure metric-distance core.
+# Complements pack_audit.rpr; does not open, write, upload or play WAV files.
+# Manifest parsing, SHA-256 canonicalization and metadata validation remain
+# separate parity obligations and are not claimed as complete by this slice.
+
+export craft ventusample_metric_distance(reference, candidate) {
+    when kind(reference) != "list" or kind(candidate) != "list" or
+         size(reference) == 0 or size(reference) != size(candidate) {
+        yield nothing
+    }
+    vary squared_distance := 0
+    each index in range(0, size(reference)) {
+        when kind(reference[index]) != "number" or kind(candidate[index]) != "number" or
+             not is_finite(reference[index]) or not is_finite(candidate[index]) {
+            yield nothing
+        }
+        make difference := candidate[index] - reference[index]
+        change squared_distance := squared_distance + difference * difference
+    }
+    when not is_finite(squared_distance) {
+        yield nothing
+    }
+    yield sqrt(squared_distance)
+}
+
+export craft ventusample_metric_differences(reference, candidate) {
+    when kind(reference) != "list" or kind(candidate) != "list" or
+         size(reference) == 0 or size(reference) != size(candidate) {
+        yield nothing
+    }
+    vary differences := []
+    each index in range(0, size(reference)) {
+        when kind(reference[index]) != "number" or kind(candidate[index]) != "number" or
+             not is_finite(reference[index]) or not is_finite(candidate[index]) {
+            yield nothing
+        }
+        change differences := push(differences, candidate[index] - reference[index])
+    }
+    yield differences
+}
+
+assert(ventusample_metric_distance([0, 0], [3, 4]) == 5,
+    "Euclidean metric distance must match 3-4-5 vector")
+assert(ventusample_metric_distance([0.1, 0.3], [0.4, 0.7]) > 0.49,
+    "metric comparison must include every normalized dimension")
+assert(ventusample_metric_differences([1, 2], [3, 1]) == [2, -1],
+    "signed component deltas must preserve direction")
+assert(ventusample_metric_distance([1], [1, 2]) == nothing,
+    "metric dimension mismatch must not be silently aligned")
+
+emit "VENTUSAMPLE_PACK_METRICS_V1_CORE:PASS"

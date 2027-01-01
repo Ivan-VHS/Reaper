@@ -1,0 +1,91 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_compare_suite_runs.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: from pathlib import Path
+# py-import: import unittest
+make SCRIPT := ((Path(__file__)["resolve"]()["parents"][1] / "tools") / "compare_suite_runs.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("compare_suite_runs", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make module := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](module)
+craft make_report(values) {
+    make profile := (profile or {"architecture": "x86_64", "cpu": "Example CPU", "vendor": "Example Vendor", "logical_processors": 8})
+    make workload := (workload or {"iterations": 12000000, "memory_mib": 8, "passes": 4})
+    make runs := []
+    if (warmup != nothing) {
+        make _ := runs["append"]({"warmup": true, "integrity_ok": true, "integer_ms": warmup, "memory_ms": warmup, "matrix_ms": warmup})
+    }
+    each _item in enumerate(values) {
+        make _ := runs["append"]({"warmup": false, "integrity_ok": integrity, "integer_ms": value, "memory_ms": (value * 2), "matrix_ms": (value * 3)})
+    }
+    yield {"schema": "pytyliki.report.v1", "profile": profile, "suite": {"schema": "pytyliki.suite.v1", "repeat": len(runs), "measured_runs": len(values), "runs": runs}}
+}
+
+# class SuiteComparisonTests(unittest.TestCase)
+craft SuiteComparisonTests__test_detects_improvement_beyond_noise(self) {
+    make result := module["compare_reports"](make_report([99, 100, 101, 102]), make_report([89, 90, 91, 92]))
+    make _ := self["assertEqual"](result["outcome"], "improvement")
+    make _ := self["assertEqual"](result["metrics"]["integer_ms"]["status"], "improved")
+    make _ := self["assertAlmostEqual"](result["metrics"]["integer_ms"]["baseline"]["median_ms"], 100.5)
+}
+
+craft SuiteComparisonTests__test_marks_small_change_within_noise(self) {
+    make result := module["compare_reports"](make_report([99, 100, 101]), make_report([99.8, 100.3, 100.8]))
+    make _ := self["assertEqual"](result["metrics"]["integer_ms"]["status"], "within_noise")
+}
+
+craft SuiteComparisonTests__test_excludes_warmup_runs(self) {
+    make result := module["compare_reports"](make_report([99, 100, 101], 9999), make_report([89, 90, 91], 1))
+    make _ := self["assertEqual"](result["metrics"]["integer_ms"]["baseline"]["median_ms"], 100)
+    make _ := self["assertEqual"](result["metrics"]["integer_ms"]["baseline"]["samples"], 3)
+}
+
+craft SuiteComparisonTests__test_reports_host_mismatch_as_not_comparable(self) {
+    make other := {"architecture": "arm64", "cpu": "Other CPU", "vendor": "Other", "logical_processors": 8}
+    make result := module["compare_reports"](make_report([1, 2]), make_report([1, 2], other))
+    make _ := self["assertFalse"](result["comparable"])
+    make _ := self["assertEqual"](result["outcome"], "not_comparable")
+}
+
+craft SuiteComparisonTests__test_reports_workload_mismatch_as_not_comparable(self) {
+    make other := {"iterations": 100, "memory_mib": 8, "passes": 4}
+    make result := module["compare_reports"](make_report([1, 2]), make_report([1, 2], other))
+    make _ := self["assertFalse"](result["comparable"])
+}
+
+craft SuiteComparisonTests__test_formats_host_mismatch_without_crashing(self) {
+    make other := {"architecture": "arm64", "cpu": "Other CPU", "vendor": "Other", "logical_processors": 8}
+    make result := module["compare_reports"](make_report([1, 2]), make_report([1, 2], other))
+    make summary := module["format_summary"](result)
+    make _ := self["assertIn"]("not_comparable", summary)
+    make _ := self["assertIn"]("processor identity differs", summary)
+}
+
+craft SuiteComparisonTests__test_rejects_failed_integrity_check(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := module["compare_reports"](make_report([1, 2]), make_report([1, 2], false))
+}
+
+craft SuiteComparisonTests__test_requires_two_measured_runs(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := module["compare_reports"](make_report([1]), make_report([1, 2]))
+}
+
+craft SuiteComparisonTests__test_rejects_non_finite_measurement(self) {
+    make report := make_report([1, 2])
+    # py-assign: report['suite']['runs'][0]['integer_ms'] = float('nan')
+    vary _tmp_assign := float("nan")
+    # py-with: self.assertRaises(ValueError)
+    make _ := module["compare_reports"](report, make_report([1, 2]))
+}
+
+craft SuiteComparisonTests__test_rejects_invalid_noise_band(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := module["compare_reports"](make_report([1, 2]), make_report([1, 2]), 101)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

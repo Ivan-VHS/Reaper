@@ -1,0 +1,102 @@
+# Converted from C#: host/resource-orchestrator/Planning.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Dak.ResourceOrchestrator;
+
+# cs: public static class LadderChoicePreprocessor
+# cs: {
+    # cs: public static IReadOnlyList<ChoiceCandidate> Prepare(
+        # cs: IEnumerable<ChoiceCandidate> candidates, ResourceBudget budget)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(candidates);
+        # cs: ArgumentNullException.ThrowIfNull(budget);
+        # cs: budget.Validate();
+        vary items := candidates.ToArray()
+        # cs: if (items.Any(x => x is null || string.IsNullOrWhiteSpace(x.Id) ||
+            # cs: x.CpuUnits == 0 || x.MemoryBytes <= 0 || !Enum.IsDefined(x.Priority) || x.Sequence <= 0))
+            # cs: throw new ArgumentException("Every candidate needs an ID and positive, valid estimates.", nameof(candidates));
+
+        yield items.Where(x => x.CpuUnits <= budget.CpuUnits && x.MemoryBytes <= budget.MemoryBytes)
+            # cs: .OrderByDescending(x => x.Priority)
+            # cs: .ThenBy(x => x.DeadlineUtc ?? DateTimeOffset.MaxValue)
+            # cs: .ThenBy(x => x.MemoryBytes)
+            # cs: .ThenBy(x => x.CpuUnits)
+            # cs: .ThenBy(x => x.Sequence)
+            # cs: .ThenBy(x => x.Id, StringComparer.Ordinal)
+            # cs: .ToArray();
+    }
+}
+
+# cs: public static class TaskConcretizer
+# cs: {
+    craft Concretize(request) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(request);
+        # cs: RequireText(request.Id, nameof(request.Id));
+        # cs: RequireText(request.Goal, nameof(request.Goal));
+        # cs: RequireText(request.Target, nameof(request.Target));
+        # cs: RequireText(request.AcceptanceCriterion, nameof(request.AcceptanceCriterion));
+        # cs: if (request.EstimatedCpuUnits == 0 || request.EstimatedMemoryBytes <= 0 ||
+            # cs: !Enum.IsDefined(request.Priority))
+            # cs: throw new ArgumentOutOfRangeException(nameof(request), "Task estimates and priority must be valid.");
+
+        yield new ConcreteTask(request.Id.Trim(), request.Goal.Trim(), request.Target.Trim(),
+            # cs: request.AcceptanceCriterion.Trim(), request.Priority, request.EstimatedCpuUnits,
+            # cs: request.EstimatedMemoryBytes, request.DeadlineUtc, new[] { "prepare", "execute", "verify" });
+    }
+
+    craft RequireText(value, field) {
+    # cs: {
+        # cs: if (string.IsNullOrWhiteSpace(value) || value.Length > 512)
+            # cs: throw new ArgumentException("Task fields must contain 1..512 non-whitespace characters.", field);
+    }
+}
+
+# cs: public static class MoveUnifier
+# cs: {
+    craft Unify(intents) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(intents);
+        vary unique := new Dictionary<string, OperationIntent>(StringComparer.Ordinal)
+        # cs: foreach (var intent in intents)
+        # cs: {
+            # cs: if (intent is null || string.IsNullOrWhiteSpace(intent.TaskId) ||
+                # cs: string.IsNullOrWhiteSpace(intent.Target) || string.IsNullOrWhiteSpace(intent.IdempotencyKey) ||
+                # cs: !Enum.IsDefined(intent.Kind) || !Enum.IsDefined(intent.Priority) || intent.Sequence <= 0)
+                # cs: throw new ArgumentException("Operation intents require valid identity, key, kind and sequence.", nameof(intents));
+
+            vary key := intent.IdempotencyKey.Trim()
+            # cs: if (unique.TryGetValue(key, out var previous))
+            # cs: {
+                # cs: if (previous.TaskId != intent.TaskId || previous.Kind != intent.Kind || previous.Target != intent.Target)
+                    # cs: throw new InvalidOperationException("An idempotency key was reused for a different operation.");
+                # cs: continue;
+            }
+            # cs: unique.Add(key, intent with { IdempotencyKey = key });
+        }
+
+        yield unique.Values.OrderByDescending(x => x.Priority)
+            # cs: .ThenBy(x => x.DeadlineUtc ?? DateTimeOffset.MaxValue)
+            # cs: .ThenBy(x => x.Sequence)
+            # cs: .ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal)
+            # cs: .ToArray();
+    }
+}
+
+# cs: public static class EnhancedWorkBalancer
+# cs: {
+    craft Choose(workers) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(workers);
+        vary items := workers.ToArray()
+        # cs: if (items.Length == 0 || items.Any(x => x is null || string.IsNullOrWhiteSpace(x.WorkerId)))
+            # cs: throw new ArgumentException("A non-empty worker set with stable IDs is required.", nameof(workers));
+
+        yield items.Select(x => new { Worker = x, Score = NativeResourcePolicy.WorkerLoad(x) })
+            # cs: .OrderBy(x => x.Score)
+            # cs: .ThenBy(x => x.Worker.ActiveTasks)
+            # cs: .ThenBy(x => x.Worker.WorkerId, StringComparer.Ordinal)
+            # cs: .First().Worker;
+    }
+}
+}}}}

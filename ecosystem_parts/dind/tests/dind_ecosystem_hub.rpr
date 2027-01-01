@@ -1,0 +1,79 @@
+# DIND Ecosystem Hub v1 — Reaper reference-runtime conformance.
+import "../integrations/dind_ecosystem_hub.rpr" as hub
+
+assert(hub["dind_ecosystem_registry_valid"](), "the nine-repository ecosystem registry must validate")
+make summary := hub["dind_ecosystem_summary"]()
+assert(summary[0] == "OK", "ecosystem inventory must return an OK summary")
+assert(summary[1] == 9, "the linked GitHub inventory contains nine peer repositories")
+assert(summary[2] == 0, "no peer runtime adapter is claimed as connected by this contract layer")
+assert(summary[3] == 9, "all peer operations are blocked by default until adapters are bound")
+
+assert(hub["dind_ecosystem_has_capability"]("ventusample", "offline_dsp_66"),
+    "VentuSample's 66-effect offline DSP capability must be catalogued")
+assert(hub["dind_ecosystem_has_capability"]("potreby", "skeletal_motion_profiles"),
+    "Potreby's deterministic motion profiles must be catalogued")
+assert(hub["dind_ecosystem_has_capability"]("kaskad", "cascade_h_oklch_harmony"),
+    "Kaskad's CASCADE-H colour model must be catalogued")
+assert(hub["dind_ecosystem_has_capability"]("sam", "safe_merge_gate"),
+    "SAM's policy gate must be catalogued")
+assert(not hub["dind_ecosystem_has_capability"]("ventusample", "neural_music_weights"),
+    "a capability without bundled model weights must not be invented")
+
+make missing_adapter := hub["dind_ecosystem_admit"]({
+    repository_id: "ventusample",
+    capability_id: "offline_dsp_66",
+    adapter_bound: false,
+    artifact_verified: true,
+    user_approved: true,
+    local_only: true
+})
+assert(missing_adapter[0] == "BLOCKED",
+    "a peer with no bound host adapter must remain blocked")
+
+make missing_provenance := hub["dind_ecosystem_admit"]({
+    repository_id: "reaper",
+    capability_id: "generative_glyphloom",
+    adapter_bound: true,
+    artifact_verified: false,
+    user_approved: true,
+    local_only: true
+})
+assert(missing_provenance[0] == "BLOCKED",
+    "an unverified peer module must not pass admission")
+
+make no_approval := hub["dind_ecosystem_admit"]({
+    repository_id: "duck",
+    capability_id: "gpu_render_graph_contract",
+    adapter_bound: true,
+    artifact_verified: true,
+    user_approved: false,
+    local_only: false
+})
+assert(no_approval[0] == "DENY",
+    "external transfer or host action without explicit approval must fail closed")
+
+make eligible_but_not_executed := hub["dind_ecosystem_admit"]({
+    repository_id: "ventusample",
+    capability_id: "offline_dsp_66",
+    adapter_bound: true,
+    artifact_verified: true,
+    user_approved: true,
+    local_only: true
+})
+assert(eligible_but_not_executed[0] == "ELIGIBLE_NOT_EXECUTED",
+    "passing preflight must never be reported as an executed audio render")
+assert(eligible_but_not_executed[1] != "EXECUTED",
+    "the admission layer may not fabricate a peer runtime result")
+
+make unknown_repo := hub["dind_ecosystem_admit"]({
+    repository_id: "not-in-linked-inventory",
+    capability_id: "render",
+    adapter_bound: true,
+    artifact_verified: true,
+    user_approved: true,
+    local_only: true
+})
+assert(unknown_repo[0] == "DENY",
+    "unknown repositories must be rejected rather than inferred")
+
+emit "DIND_ECOSYSTEM_HUB_V1:PASS"

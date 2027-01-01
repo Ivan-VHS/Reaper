@@ -1,0 +1,62 @@
+# Converted from Python: integrated/Reaper/tests/test_selfhost_compiler_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make C_COMPILER := (shutil["which"]("cc") or shutil["which"]("clang") or shutil["which"]("gcc"))
+# class SelfHostedCompilerCliTests(unittest.TestCase)
+craft SelfHostedCompilerCliTests___source(self, directory, contents) {
+    make source := (directory / "program.rpr")
+    make _ := source["write_text"](contents, "utf-8")
+    yield source
+}
+
+craft SelfHostedCompilerCliTests___run_cli(self, source) {
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", "compile", str(source), arguments], ROOT, true, true, false, 180)
+}
+
+craft SelfHostedCompilerCliTests__test_emits_c_from_the_reaper_authored_compiler(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-compile-cli-')
+    make directory := Path(folder)
+    make source := self["_source"](directory, "vary total := 0\nloop while total < 5 {\n change total := total + 1\n}\nemit total\n")
+    make generated := (directory / "program.c")
+    make result := self["_run_cli"](source, "--emit-c", str(generated))
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make c_source := generated["read_text"]("utf-8")
+    make _ := self["assertIn"]("#include \"reaper/compiler_runtime.h\"", c_source)
+    make _ := self["assertIn"]("rpr_add_i64", c_source)
+    make _ := self["assertNotIn"]("static inline int rpr_add_i64", c_source)
+}
+
+# @unittest.skipUnless(C_COMPILER, 'a GCC-compatible C17 compiler is required')
+craft SelfHostedCompilerCliTests__test_builds_and_executes_native_cfg_program(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-compile-cli-')
+    make directory := Path(folder)
+    make source := self["_source"](directory, "vary total := 0\nloop while total < 5 {\n change total := total + 1\n}\nemit total\n")
+    make executable := (directory / pick((os["name"] == "nt"), "program.exe", "program"))
+    make result := self["_run_cli"](source, "--native", str(executable), "--cc", C_COMPILER, "--json")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stderr"] or result["stdout"]))
+    make _ := self["assertTrue"](executable["is_file"]())
+    make executed := subprocess["run"]([str(executable)], true, true, false, 10)
+    make _ := self["assertEqual"](executed["returncode"], 0, executed["stderr"])
+    make _ := self["assertEqual"](executed["stdout"], "5\n")
+}
+
+craft SelfHostedCompilerCliTests__test_unsupported_native_value_fails_with_source_diagnostic(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-compile-cli-')
+    make source := self["_source"](Path(folder), "emit \"not native yet\"\n")
+    make result := self["_run_cli"](source, "--emit-c", str((Path(folder) / "program.c")))
+    make _ := self["assertNotEqual"](result["returncode"], 0)
+    make _ := self["assertIn"]("RPR-E5003", result["stderr"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

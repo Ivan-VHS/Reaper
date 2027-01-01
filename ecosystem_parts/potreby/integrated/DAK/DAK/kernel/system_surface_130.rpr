@@ -1,0 +1,394 @@
+# DAK System Surface 130 — Reaper kernel policy mirror.
+#
+# Stable IDs cover the complete desktop/system surface inventory. This is a
+# policy and admission contract, not a claim that every provider is shipped.
+# Native state for windows, workspaces, session lock and notifications is in
+# kernel/core/desktop_core.c. Device, VFS, process, crypto and recovery effects
+# must still be implemented by their owning native providers.
+
+import "../../policy/specs/ui/window_manager.rpr" as windows
+import "../../policy/specs/ui/session.rpr" as sessions
+
+export craft surface_id_valid(surface_id) {
+    when kind(surface_id) != "number" {
+        yield false
+    }
+    yield surface_id >= 1 and surface_id <= 130
+}
+
+
+# Canonical 130-surface inventory. The maturity column describes only a
+# low-level kernel state primitive; it never means a complete user-facing UI.
+# [stable_id, display_name, domain, maturity].
+export craft surface_catalog() {
+    yield [
+        [1, "Desktop", "desktop-navigation", "provider-pending"],
+        [2, "Start / app menu", "desktop-navigation", "provider-pending"],
+        [3, "Taskbar / dock", "desktop-navigation", "kernel-state-primitive"],
+        [4, "Top bar / menu bar", "desktop-navigation", "provider-pending"],
+        [5, "Clock and calendar", "desktop-navigation", "provider-pending"],
+        [6, "System tray", "desktop-navigation", "provider-pending"],
+        [7, "Notification centre", "desktop-navigation", "kernel-state-primitive"],
+        [8, "Quick controls", "desktop-navigation", "provider-pending"],
+        [9, "Global search", "desktop-navigation", "provider-pending"],
+        [10, "Task view", "desktop-navigation", "kernel-state-primitive"],
+        [11, "Virtual desktops", "desktop-navigation", "kernel-state-primitive"],
+        [12, "Application and file shortcuts", "desktop-navigation", "provider-pending"],
+        [13, "Trash", "desktop-navigation", "provider-pending"],
+        [14, "Context menu", "desktop-navigation", "provider-pending"],
+        [15, "Status bar", "desktop-navigation", "provider-pending"],
+        [16, "Keyboard layout indicator", "desktop-navigation", "provider-pending"],
+        [17, "Battery / power indicator", "desktop-navigation", "provider-pending"],
+        [18, "Show desktop", "desktop-navigation", "provider-pending"],
+        [19, "Widget panel", "desktop-navigation", "provider-pending"],
+        [20, "Lock screen", "desktop-navigation", "kernel-state-primitive"],
+        [21, "Application window", "window-management", "kernel-state-primitive"],
+        [22, "Window title bar", "window-management", "kernel-state-primitive"],
+        [23, "Minimize window", "window-management", "kernel-state-primitive"],
+        [24, "Maximize / fullscreen", "window-management", "kernel-state-primitive"],
+        [25, "Close window", "window-management", "kernel-state-primitive"],
+        [26, "Window resize borders", "window-management", "kernel-state-primitive"],
+        [27, "Scrollbars", "window-management", "provider-pending"],
+        [28, "Window tabs", "window-management", "provider-pending"],
+        [29, "Window menu bar", "window-management", "provider-pending"],
+        [30, "Window toolbar", "window-management", "provider-pending"],
+        [31, "Modal / system dialog", "window-management", "provider-pending"],
+        [32, "Tooltip", "window-management", "provider-pending"],
+        [33, "Dropdown menu", "window-management", "provider-pending"],
+        [34, "Tiled / cascaded windows", "window-management", "provider-pending"],
+        [35, "Window switcher (Alt+Tab)", "window-management", "kernel-state-primitive"],
+        [36, "File manager", "filesystem", "provider-pending"],
+        [37, "Directory", "filesystem", "provider-pending"],
+        [38, "Subdirectory", "filesystem", "provider-pending"],
+        [39, "File object", "filesystem", "provider-pending"],
+        [40, "File extension", "filesystem", "provider-pending"],
+        [41, "Hidden files and directories", "filesystem", "provider-pending"],
+        [42, "User folders", "filesystem", "provider-pending"],
+        [43, "Filesystem root", "filesystem", "provider-pending"],
+        [44, "Path address bar", "filesystem", "provider-pending"],
+        [45, "Directory tree / navigation sidebar", "filesystem", "provider-pending"],
+        [46, "Favorites / quick access", "filesystem", "provider-pending"],
+        [47, "Network shares", "filesystem", "provider-pending"],
+        [48, "Mounted disks and partitions", "filesystem", "provider-pending"],
+        [49, "File and folder properties", "filesystem", "provider-pending"],
+        [50, "Filesystem permissions", "filesystem", "provider-pending"],
+        [51, "Clipboard", "filesystem", "provider-pending"],
+        [52, "Clipboard history", "filesystem", "provider-pending"],
+        [53, "Open-file dialog", "filesystem", "provider-pending"],
+        [54, "Save-as dialog", "filesystem", "provider-pending"],
+        [55, "File associations", "filesystem", "provider-pending"],
+        [56, "Settings application", "settings-identity", "provider-pending"],
+        [57, "System settings", "settings-identity", "provider-pending"],
+        [58, "Personalization / appearance", "settings-identity", "provider-pending"],
+        [59, "Desktop wallpaper", "settings-identity", "provider-pending"],
+        [60, "Light and dark themes", "settings-identity", "provider-pending"],
+        [61, "Accent color", "settings-identity", "provider-pending"],
+        [62, "Display scale and resolution", "settings-identity", "provider-pending"],
+        [63, "Night light / blue-light filter", "settings-identity", "provider-pending"],
+        [64, "Audio device settings", "settings-identity", "provider-pending"],
+        [65, "Volume mixer", "settings-identity", "provider-pending"],
+        [66, "Network and internet settings", "settings-identity", "provider-pending"],
+        [67, "Power and sleep settings", "settings-identity", "provider-pending"],
+        [68, "User account", "settings-identity", "provider-pending"],
+        [69, "Local and cloud accounts", "settings-identity", "provider-pending"],
+        [70, "Administrator / root account", "settings-identity", "provider-pending"],
+        [71, "Guest and additional profiles", "settings-identity", "provider-pending"],
+        [72, "Sign-in methods", "settings-identity", "provider-pending"],
+        [73, "Language packs and locale", "settings-identity", "provider-pending"],
+        [74, "Accessibility services", "settings-identity", "provider-pending"],
+        [75, "Privacy and app permissions", "settings-identity", "provider-pending"],
+        [76, "OS update centre", "security-recovery", "provider-pending"],
+        [77, "Antivirus / threat protection", "security-recovery", "provider-pending"],
+        [78, "Firewall", "security-recovery", "provider-pending"],
+        [79, "Administrator elevation prompt", "security-recovery", "provider-pending"],
+        [80, "Disk encryption", "security-recovery", "provider-pending"],
+        [81, "System restore points", "security-recovery", "provider-pending"],
+        [82, "Backup and restore", "security-recovery", "provider-pending"],
+        [83, "Recovery environment", "security-recovery", "provider-pending"],
+        [84, "Safe mode", "security-recovery", "provider-pending"],
+        [85, "Boot menu / bootloader", "security-recovery", "provider-pending"],
+        [86, "Password manager / keychain", "security-recovery", "provider-pending"],
+        [87, "Security and sign-in logs", "security-recovery", "provider-pending"],
+        [88, "System-file integrity", "security-recovery", "provider-pending"],
+        [89, "OS reset", "security-recovery", "provider-pending"],
+        [90, "Certificate manager", "security-recovery", "provider-pending"],
+        [91, "Task manager / system monitor", "process-administration", "provider-pending"],
+        [92, "Running processes", "process-administration", "provider-pending"],
+        [93, "Services / daemons", "process-administration", "provider-pending"],
+        [94, "Task scheduler / cron", "process-administration", "provider-pending"],
+        [95, "Startup applications", "process-administration", "provider-pending"],
+        [96, "CPU, memory, disk and network monitor", "process-administration", "provider-pending"],
+        [97, "System event viewer", "process-administration", "provider-pending"],
+        [98, "Device manager", "process-administration", "provider-pending"],
+        [99, "Device drivers", "process-administration", "provider-pending"],
+        [100, "Disk and partition manager", "process-administration", "provider-pending"],
+        [101, "Command-line terminal", "process-administration", "provider-pending"],
+        [102, "Command shell", "process-administration", "provider-pending"],
+        [103, "Environment variables", "process-administration", "provider-pending"],
+        [104, "System configuration database", "process-administration", "provider-pending"],
+        [105, "Local security policies", "process-administration", "provider-pending"],
+        [106, "Software installer and uninstaller", "process-administration", "provider-pending"],
+        [107, "Package manager / app store", "process-administration", "provider-pending"],
+        [108, "Disk and temporary-file cleanup", "process-administration", "provider-pending"],
+        [109, "Memory and hardware diagnostics", "process-administration", "provider-pending"],
+        [110, "System error reporting", "process-administration", "provider-pending"],
+        [111, "Mouse pointer / cursor", "device-io", "provider-pending"],
+        [112, "Mouse and touchpad settings", "device-io", "provider-pending"],
+        [113, "On-screen keyboard", "device-io", "provider-pending"],
+        [114, "USB device manager", "device-io", "provider-pending"],
+        [115, "Print spooler and queue", "device-io", "provider-pending"],
+        [116, "Scanner and image acquisition", "device-io", "provider-pending"],
+        [117, "Webcam and access settings", "device-io", "provider-pending"],
+        [118, "Microphone and noise suppression", "device-io", "provider-pending"],
+        [119, "Multiple display configuration", "device-io", "provider-pending"],
+        [120, "Bluetooth manager", "device-io", "provider-pending"],
+        [121, "Wi-Fi and Ethernet adapters", "device-io", "provider-pending"],
+        [122, "Airplane mode", "device-io", "provider-pending"],
+        [123, "Wired and wireless audio devices", "device-io", "provider-pending"],
+        [124, "Screenshot capture", "media-tools", "provider-pending"],
+        [125, "Screen recording", "media-tools", "provider-pending"],
+        [126, "Image viewer", "media-tools", "provider-pending"],
+        [127, "Text editor", "media-tools", "provider-pending"],
+        [128, "Media player", "media-tools", "provider-pending"],
+        [129, "Archive manager", "media-tools", "provider-pending"],
+        [130, "Shutdown / restart / sleep menu", "power", "provider-pending"]
+    ]
+}
+
+export craft surface_catalog_entry(surface_id) {
+    when not surface_id_valid(surface_id) { yield [] }
+    each entry in surface_catalog() {
+        when entry[0] == surface_id { yield entry }
+    }
+    yield []
+}
+
+export craft surface_group(surface_id) {
+    when not surface_id_valid(surface_id) {
+        yield "invalid"
+    }
+    when surface_id <= 20 { yield "desktop-navigation" }
+    when surface_id <= 35 { yield "window-management" }
+    when surface_id <= 55 { yield "filesystem" }
+    when surface_id <= 75 { yield "settings-identity" }
+    when surface_id <= 90 { yield "security-recovery" }
+    when surface_id <= 110 { yield "process-administration" }
+    when surface_id <= 123 { yield "device-io" }
+    when surface_id <= 129 { yield "media-tools" }
+    yield "power"
+}
+
+export craft surface_capability(surface_id, action) {
+    when not surface_id_valid(surface_id) {
+        yield "deny-invalid-surface"
+    }
+    when kind(action) != "text" {
+        yield "deny-invalid-action"
+    }
+    when action == "read" {
+        when surface_id <= 35 { yield "ui.observe" }
+        when surface_id <= 55 { yield "fs.read" }
+        when surface_id <= 75 { yield "settings.read" }
+        when surface_id <= 90 { yield "security.audit" }
+        when surface_id <= 110 { yield "system.observe" }
+        when surface_id <= 123 { yield "device.observe" }
+        when surface_id <= 129 { yield "media.read" }
+        yield "power.observe"
+    }
+    when action == "mutate" {
+        when surface_id <= 20 { yield "ui.session.control" }
+        when surface_id <= 35 { yield "ui.window.manage" }
+        when surface_id <= 55 { yield "fs.write" }
+        when surface_id <= 75 { yield "settings.write" }
+        when surface_id <= 90 { yield "security.manage" }
+        when surface_id <= 110 { yield "system.manage" }
+        when surface_id <= 123 { yield "device.control" }
+        when surface_id <= 129 { yield "media.control" }
+        yield "power.control"
+    }
+    when action == "unlock" {\n        yield "ui.session.unlock"\n    }\n    when action == "admin" {
+        yield "system.admin"
+    }
+    yield "deny-unknown-action"
+}
+
+# Only the state primitives currently implemented in desktop_core.c return
+# true. Compositor rendering, shell panels and hardware adapters are separate.
+export craft surface_has_kernel_state(surface_id) {
+    when not surface_id_valid(surface_id) { yield false }
+    when surface_id == 3 or surface_id == 7 or surface_id == 10 or
+         surface_id == 11 or surface_id == 20 {
+        yield true
+    }
+    when surface_id >= 21 and surface_id <= 26 {
+        yield true
+    }
+    when surface_id == 35 {
+        yield true
+    }
+    yield false
+}
+
+export craft surface_backend_class(surface_id) {
+    when not surface_id_valid(surface_id) { yield "invalid" }
+    when surface_has_kernel_state(surface_id) {
+        yield "native-kernel-state-core"
+    }
+    when surface_id <= 35 {
+        yield "kernel-provider-and-compositor-required"
+    }
+    yield "native-provider-required"
+}
+
+# Request: [abi_version, surface_id, principal_id, principal_generation,
+#           sequence, action, session_state, workspace_id].
+export craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 8 {
+        yield false
+    }
+    when request[0] != 1 or not surface_id_valid(request[1]) {
+        yield false
+    }
+    when kind(request[2]) != "number" or request[2] <= 0 or
+         kind(request[3]) != "number" or request[3] <= 0 or
+         kind(request[4]) != "number" or request[4] <= 0 {
+        yield false
+    }
+    when kind(request[5]) != "text" or
+         kind(request[6]) != "text" or
+         kind(request[7]) != "number" {
+        yield false
+    }
+    when request[5] != "read" and request[5] != "mutate" and
+         request[5] != "admin" and request[5] != "unlock" {
+        yield false
+    }
+    when request[6] != "starting" and request[6] != "active" and
+         request[6] != "locked" and request[6] != "ending" and
+         request[6] != "ended" and request[6] != "failed" {
+        yield false
+    }
+    when request[7] < 0 or request[7] > 15 {
+        yield false
+    }
+    yield true
+}
+
+export craft surface_admission_decision(request, granted_capabilities, previous_sequence) {
+    when not request_valid(request) {
+        yield "deny-malformed-request"
+    }
+    when kind(granted_capabilities) != "list" {
+        yield "deny-malformed-capabilities"
+    }
+    when request[4] != previous_sequence + 1 {
+        yield "deny-replay-or-sequence-gap"
+    }
+    when request[6] != "active" and
+         request[5] != "read" and
+         request[1] != 20 and
+         request[5] != "unlock" {
+        yield "deny-session-not-active"
+    }
+    when request[6] == "locked" and
+         request[1] != 20 and
+         request[5] != "unlock" and
+         request[5] != "read" {
+        yield "deny-session-locked"
+    }
+
+    make required := surface_capability(request[1], request[5])
+    when required == "deny-invalid-surface" or
+         required == "deny-invalid-action" or
+         required == "deny-unknown-action" {
+        yield required
+    }
+
+    vary granted := false
+    each capability in granted_capabilities {
+        when capability == required {
+            change granted := true
+        }
+    }
+    when request[5] == "unlock" {
+        vary unlock_granted := false
+        each capability in granted_capabilities {
+            when capability == "ui.session.unlock" {
+                change unlock_granted := true
+            }
+        }
+        when unlock_granted != true {
+            yield "deny-missing-capability"
+        }
+        yield "admit-to-authentication-provider"
+    }
+    when granted != true {
+        yield "deny-missing-capability"
+    }
+    yield "admit-to-native-provider"
+}
+
+export craft desktop_session_transition(current_state, next_state, locked) {
+    when kind(locked) != "boolean" {
+        yield "deny-invalid-lock-state"
+    }
+    when not sessions["transition_valid"](current_state, next_state) {
+        yield "deny-illegal-session-transition"
+    }
+    when next_state == "active" and locked == true {
+        yield "deny-active-while-locked"
+    }
+    when next_state == "locked" and locked != true {
+        yield "deny-locked-state-mismatch"
+    }
+    yield "allow-session-transition"
+}
+
+# The native ABI uses the same 12-field window descriptor as the existing DAK
+# Window Manager contract. Geometry and focus policy remain canonical there.
+export craft desktop_window_admission(window, bounds, caller_pid, modal_id, sender_is_system, capabilities) {
+    when not windows["descriptor_valid"](window) {
+        yield ["ERR", "invalid-window-descriptor"]
+    }
+    when not windows["geometry_within_bounds"](window, bounds) {
+        yield ["ERR", "window-outside-output"]
+    }
+    when caller_pid <= 0 or window[1] != caller_pid {
+        when sender_is_system != true {
+            yield ["ERR", "owner-mismatch"]
+        }
+    }
+    make focus := windows["focus_decision"](window, modal_id, sender_is_system)
+    when focus != "allow-policy-only" {
+        yield ["ERR", focus]
+    }
+    vary has_manage := false
+    each capability in capabilities {
+        when capability == "ui.window.manage" {
+            change has_manage := true
+        }
+    }
+    when has_manage != true and sender_is_system != true {
+        yield ["ERR", "missing-window-management-capability"]
+    }
+    yield ["OK", "admit-to-desktop-core"]
+}
+
+export craft workspace_switch_decision(session, target_workspace, capabilities) {
+    vary authorized := false
+    each capability in capabilities {
+        when capability == "ui.session.control" {
+            change authorized := true
+        }
+    }
+    make decision := sessions["switch_workspace_decision"](
+        session, target_workspace, authorized
+    )
+    when decision == "switch-policy-only" {
+        yield ["OK", "admit-to-desktop-core"]
+    }
+    when decision == "already-active" {
+        yield ["OK", "no-op"]
+    }
+    yield ["ERR", decision]
+}

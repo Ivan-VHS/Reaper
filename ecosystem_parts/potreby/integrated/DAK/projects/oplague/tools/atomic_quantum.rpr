@@ -1,0 +1,140 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/atomic_quantum.py
+# Target language: Reaper (.rpr)
+
+# Read-only validator for atomic-quantum simulation evidence.
+#
+# OPlague accepts explicitly supplied reports; this module never reads or mutates host devices.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make CATALOGUE_PATH := ((Path(__file__)["resolve"]()["parents"][1] / "schemas") / "atomic-quantum-functions.v1.json")
+make REPORT_SCHEMA := "ivan-vhs.atomic-quantum-report.v1"
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+# class AtomicQuantumEvidenceError(ValueError)
+# Invalid catalogue or simulation evidence.
+craft load_catalogue() {
+    # py-try
+    make data := json["loads"](CATALOGUE_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise AtomicQuantumEvidenceError(f'cannot read the atomic quantum catalogue: {error}') from error
+    make items := data["get"]("functions")
+    if ((data["get"]("function_count") != 133) or (not isinstance(items, list)) or (len(items) != 133)) {
+        # py-stmt: raise AtomicQuantumEvidenceError('catalogue must contain exactly 133 function records')
+    }
+    make ids := "[item.get('id') for item in items if isinstance(item, dict)]"
+    if ((len(ids) != 133) or (len(set(ids)) != 133)) {
+        # py-stmt: raise AtomicQuantumEvidenceError('catalogue IDs must be 133 unique strings')
+    }
+    yield data
+}
+
+craft known_function(function_id) {
+    if (not isinstance(function_id, str)) {
+        yield false
+    }
+    yield any("(item['id'] == function_id for item in load_catalogue()['functions'])")
+}
+
+craft _finite_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise AtomicQuantumEvidenceError(f'{label} must be numeric')
+    }
+    make result := float(value)
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise AtomicQuantumEvidenceError(f'{label} must be finite')
+    }
+    yield result
+}
+
+craft validate_report(report) {
+    # Validate a detached report without promoting simulated data to observed evidence.
+    if ((not isinstance(report, dict)) or (report["get"]("schema") != REPORT_SCHEMA)) {
+        # py-stmt: raise AtomicQuantumEvidenceError(f'report schema must be {REPORT_SCHEMA}')
+    }
+    make function_id := report["get"]("function_id")
+    if (not known_function(function_id)) {
+        # py-stmt: raise AtomicQuantumEvidenceError(f'unknown function_id: {function_id!r}')
+    }
+    make quality := report["get"]("quality")
+    if (not (quality in ["simulated", "estimated", "observed"])) {
+        # py-stmt: raise AtomicQuantumEvidenceError('quality must be simulated, estimated, or observed')
+    }
+    make source_hash := report["get"]("source_sha256")
+    if ((not isinstance(source_hash, str)) or (not _SHA256["fullmatch"](source_hash))) {
+        # py-stmt: raise AtomicQuantumEvidenceError('source_sha256 must be a 64-character lowercase SHA-256 digest')
+    }
+    make start := report["get"]("window_start_epoch")
+    make end := report["get"]("window_end_epoch")
+    if (isinstance(start, bool) or (not isinstance(start, int)) or isinstance(end, bool) or (not isinstance(end, int))) {
+        # py-stmt: raise AtomicQuantumEvidenceError('time window endpoints must be integer Unix timestamps')
+    }
+    if ((start < 0) or (end < start)) {
+        # py-stmt: raise AtomicQuantumEvidenceError('time window must be non-negative and ordered')
+    }
+    make sample_count := report["get"]("sample_count")
+    if (isinstance(sample_count, bool) or (not isinstance(sample_count, int)) or (sample_count < 1)) {
+        # py-stmt: raise AtomicQuantumEvidenceError('sample_count must be a positive integer')
+    }
+    make metrics := report["get"]("metrics")
+    if ((not isinstance(metrics, dict)) or (not metrics)) {
+        # py-stmt: raise AtomicQuantumEvidenceError('metrics must be a non-empty object')
+    }
+    make normalized := {}
+    each _item in metrics["items"]() {
+        if ((not isinstance(name, str)) or (not name["strip"]()) or (not isinstance(item, dict))) {
+            # py-stmt: raise AtomicQuantumEvidenceError('each metric needs a non-empty name and object value')
+        }
+        make unit := item["get"]("unit")
+        if ((not isinstance(unit, str)) or (not unit["strip"]())) {
+            # py-stmt: raise AtomicQuantumEvidenceError(f'metric {name!r} requires a unit')
+        }
+        make value := _finite_number(item["get"]("value"), text(name) ++ ".value")
+        make uncertainty := _finite_number(item["get"]("absolute_uncertainty"), text(name) ++ ".absolute_uncertainty")
+        if (uncertainty < 0) {
+            # py-stmt: raise AtomicQuantumEvidenceError(f'{name}.absolute_uncertainty cannot be negative')
+        }
+        # py-assign: normalized[name] = {'value': value, 'unit': unit, 'absolute_uncertainty': uncertainty}
+        vary _tmp_assign := {"value": value, "unit": unit, "absolute_uncertainty": uncertainty}
+    }
+    yield {"schema": REPORT_SCHEMA, "function_id": function_id, "quality": quality, "source_sha256": source_hash, "window_start_epoch": start, "window_end_epoch": end, "sample_count": sample_count, "metrics": normalized, "read_only": true, "evidence_class": quality}
+}
+
+craft summarize_report(report) {
+    make clean := validate_report(report)
+    make values := "[row['value'] for row in clean['metrics'].values()]"
+    make uncertainties := "[row['absolute_uncertainty'] for row in clean['metrics'].values()]"
+    yield {"function_id": clean["function_id"], "quality": clean["quality"], "metric_count": len(values), "mean_value": (math["fsum"](values) / len(values)), "max_absolute_uncertainty": max(uncertainties), "sample_count": clean["sample_count"], "read_only": true, "advisory_only": true}
+}
+
+craft compare_metric_records(left, right, metric) {
+    # Compare equivalent, disjoint-source evidence records; never compares unlike windows.
+    # py-assign: a, b = (validate_report(left), validate_report(right))
+    vary _tmp_assign := [validate_report(left), validate_report(right)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (a["source_sha256"] == b["source_sha256"]) {
+        # py-stmt: raise AtomicQuantumEvidenceError('comparison requires distinct source digests')
+    }
+    make keys := ["quality", "window_start_epoch", "window_end_epoch"]
+    if any("(a[key] != b[key] for key in keys)") {
+        # py-stmt: raise AtomicQuantumEvidenceError('reports must have equal quality and exact time windows')
+    }
+    # py-try
+    # py-assign: x, y = (a['metrics'][metric], b['metrics'][metric])
+    change _tmp_assign := [a["metrics"][metric], b["metrics"][metric]]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    # py-except KeyError
+    # py-stmt: raise AtomicQuantumEvidenceError(f'metric not present in both reports: {metric}') from error
+    if (x["unit"] != y["unit"]) {
+        # py-stmt: raise AtomicQuantumEvidenceError('metric units must match')
+    }
+    make delta := (y["value"] - x["value"])
+    make combined := (x["absolute_uncertainty"] + y["absolute_uncertainty"])
+    yield {"metric": metric, "unit": x["unit"], "delta": delta, "combined_absolute_uncertainty": combined, "uncertainty_envelopes_disjoint": (abs(delta) > combined), "quality": a["quality"], "advisory_only": true}
+}
+
+make __all__ := ["AtomicQuantumEvidenceError", "load_catalogue", "known_function", "validate_report", "summarize_report", "compare_metric_records"]

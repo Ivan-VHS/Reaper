@@ -1,0 +1,56 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-hardware.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make catalog := JSON.parse(await readFile(new URL("../catalogs/hardware-performance-suite.v1.json", import.meta.url), "utf8"))
+make html := await readFile(new URL("../mora/hardware/index.html", import.meta.url), "utf8")
+make js := await readFile(new URL("../mora/hardware/hardware.js", import.meta.url), "utf8")
+make serviceWorker := await readFile(new URL("../mora/service-worker.js", import.meta.url), "utf8")
+make shell := await readFile(new URL("../mora/index.html", import.meta.url), "utf8")
+make app := await readFile(new URL("../mora/app.js", import.meta.url), "utf8")
+
+# mjs: test("Hardware Studio has exactly fifteen uniquely identified modules", () => {
+  make modules := catalog.applications
+  # mjs: assert.equal(modules.length, 15);
+  # mjs: assert.equal(new Set(modules.map((module) => module.id)).size, 15);
+  # mjs: for (const module of modules) {
+    # mjs: assert.ok(js.includes('id:"' + module.id + '"'), module.id + " is missing from the UI registry");
+    # mjs: assert.ok(module.entrypoint.startsWith("mora/hardware/index.html#"), module.id);
+  }
+# mjs: });
+
+# mjs: test("Hardware Studio is reachable from the current Mora shell", () => {
+  # mjs: assert.ok(shell.includes('data-app="hardware-studio"'));
+  # mjs: assert.ok(app.includes('entryPoint: "./hardware/index.html"'));
+  # mjs: assert.ok(html.includes('href="../index.html"'));
+  # mjs: assert.ok(html.includes('href="../styles.css"'));
+# mjs: });
+
+# mjs: test("the Mora service worker precaches the hardware workspace", () => {
+  # mjs: for (const asset of [
+    # mjs: "./hardware/index.html",
+    # mjs: "./hardware/hardware.css",
+    # mjs: "./hardware/hardware.js"
+  # mjs: ]) {
+    # mjs: assert.ok(serviceWorker.includes(asset), asset + " is not precached");
+  }
+# mjs: });
+
+# mjs: test("the browser UI does not present its frame probe as a game benchmark", () => {
+  # mjs: assert.ok(js.includes("не FPS игры"));
+  # mjs: assert.ok(js.includes("requestAnimationFrame"));
+  # mjs: assert.ok(js.includes("ETW/PresentMon"));
+# mjs: });
+
+# mjs: test("the driver installer requires explicit approval and never flashes firmware", async () => {
+  make agent := await readFile(new URL("../agent/duckos_hardware_agent.py", import.meta.url), "utf8")
+  # mjs: assert.ok(agent.includes("INSTALL "));
+  # mjs: assert.ok(agent.includes("export_windows_driver_store"));
+  # mjs: assert.ok(agent.includes("Checkpoint-Computer"));
+  # mjs: assert.ok(agent.includes("EulaAccepted"));
+  # mjs: assert.ok(!agent.includes("AcceptEula"));
+  # mjs: assert.ok(!agent.toLowerCase().includes("flash firmware"));
+# mjs: });

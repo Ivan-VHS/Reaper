@@ -1,0 +1,15 @@
+export craft export_profile(profile_id) {
+    when profile_id == "anime-preview-1080p" { yield [1920, 1080, "mp4", "rec709", "preview"] }
+    when profile_id == "anime-master-4k" { yield [3840, 2160, "mov", "acescg", "master"] }
+    when profile_id == "anime-sequence-4k" { yield [3840, 2160, "image-sequence", "acescg", "master"] }
+    when profile_id == "cinema-master-8k" { yield [7680, 4320, "mov", "acescg", "master"] }
+    yield []
+}
+
+export craft export_profile_known(profile_id) {
+    yield len(export_profile(profile_id)) == 5
+}
+
+export craft export_execution_state() {
+    yield ["backend-required", "Container, encoder, muxer, color transform and atomic destination writer."]
+}

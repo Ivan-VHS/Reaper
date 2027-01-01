@@ -1,0 +1,31 @@
+import "../research/wild_infrastructure_observation.rpr" as wild
+
+make observation := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-001", "sensor-01", "revision-a",
+    "temperature", 21.5, "celsius", 0.2, "observation", 1796428800000, "not-a-proof"
+]
+make estimate := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-002", "model-01", "revision-b",
+    "slope_displacement", 1.25, "mm", 0.5, "derived_estimate", 1796428800000, "not-a-proof"
+]
+make hypothesis := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-003", "research-model", "revision-c",
+    "corrosion_rate", 0.01, "mm_per_year", 0.005, "hypothesis", 1796428800000, "not-a-proof"
+]
+make forged_proof := [
+    wild.WILD_OBSERVATION_SCHEMA, "obs-004", "sensor-02", "revision-a",
+    "temperature", 21.5, "celsius", 0.2, "observation", 1796428800000, "proven"
+]
+
+assert(wild["wild_observation_record_valid"](observation), "observation record accepted")
+assert(wild["wild_observation_record_valid"](estimate), "derived estimate record accepted")
+assert(wild["wild_observation_record_valid"](hypothesis), "hypothesis record accepted")
+assert(wild["wild_evidence_classification"](observation) == "empirical-observation", "observation keeps empirical status")
+assert(wild["wild_evidence_classification"](estimate) == "model-derived-estimate", "estimate keeps derived status")
+assert(wild["wild_evidence_classification"](hypothesis) == "research-hypothesis", "hypothesis remains hypothesis")
+assert(not wild["wild_observation_record_valid"](forged_proof), "evidence envelope cannot claim proof")
+assert(not wild["wild_claim_promotion_allowed"](observation), "sensor observation cannot promote a mathematical claim")
+assert(not wild["wild_claim_promotion_allowed"](estimate), "derived estimate cannot promote a mathematical claim")
+assert(not wild["wild_claim_promotion_allowed"](hypothesis), "hypothesis cannot promote itself")
+
+emit "KASKAD_WILD_INFRASTRUCTURE_EVIDENCE:PASS"

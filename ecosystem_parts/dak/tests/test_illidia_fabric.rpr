@@ -1,0 +1,161 @@
+# Converted from Python: tests/test_illidia_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from dak import illidia_fabric as fabric
+# class IllidiaFabricTests(unittest.TestCase)
+craft IllidiaFabricTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.executable = self.root / 'sample-game'
+    change _tmp_assign := (self["root"] / "sample-game")
+    make _ := self["executable"]["write_bytes"]("b'ELF-placeholder-for-header-stub'")
+    # py-assign: self.pact = self.root / 'game.rpr'
+    change _tmp_assign := (self["root"] / "game.rpr")
+    make _ := self["pact"]["write_text"]("export make GAME_PACT_SCHEMA := \"dak.illidia-behavioral-pact.v1\"\n", "utf-8")
+    # py-assign: self.graph = self.root / 'sample-game.igg'
+    change _tmp_assign := (self["root"] / "sample-game.igg")
+}
+
+craft IllidiaFabricTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+# @staticmethod
+craft IllidiaFabricTests__fake_inspector(path) {
+    make candidate := Path(path)
+    yield {"format": "ELF64", "architecture": "x86_64", "machine": "62", "path": str(candidate["resolve"]()), "file_size_bytes": candidate["stat"]()["st_size"], "executable_bit": false}
+}
+
+# @staticmethod
+craft IllidiaFabricTests__deterministic_digest(data) {
+    yield hashlib["sha256"](data)["digest"]()
+}
+
+craft IllidiaFabricTests__compile_graph(self) {
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    yield fabric["compile_graph"](self["executable"], self["graph"], self["pact"], self["fake_inspector"])
+}
+
+craft IllidiaFabricTests__test_compiles_and_verifies_igg1_without_execution(self) {
+    make result := self["compile_graph"]()
+    make _ := self["assertEqual"](result["status"], "compiled-and-structurally-verified")
+    make _ := self["assertEqual"](result["hash_algorithm"], "BLAKE3-256")
+    make _ := self["assertFalse"](result["execution_performed"])
+    make _ := self["assertFalse"](result["launch_eligible"])
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    make report := fabric["inspect_graph"](self["graph"])
+    make _ := self["assertEqual"](report["status"], "verified")
+    make _ := self["assertTrue"](report["dag_acyclic"])
+    make _ := self["assertEqual"](report["embedded_pact_bytes"], self["pact"]["stat"]()["st_size"])
+    make _ := self["assertFalse"](report["signature_verified"])
+    make _ := self["assertFalse"](report["reaper_pact_evaluated"])
+    make _ := self["assertFalse"](report["sandbox_enforced"])
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertFalse"](report["launch_eligible"])
+    make _ := self["assertEqual"]("{node['kind'] for node in report['nodes']}", ["binary", "sysroot", "sandbox", "pact-gate"])
+}
+
+craft IllidiaFabricTests__test_rejects_modified_body_when_digest_does_not_match(self) {
+    make _ := self["compile_graph"]()
+    make payload := bytearray(self["graph"]["read_bytes"]())
+    # py-aug: payload[-1] ^= 1
+    make _ := self["graph"]["write_bytes"](payload)
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'hash mismatch')
+    make _ := fabric["inspect_graph"](self["graph"])
+}
+
+craft IllidiaFabricTests__test_rejects_cycle_even_when_graph_hash_is_valid(self) {
+    make _ := self["compile_graph"]()
+    make payload := bytearray(self["graph"]["read_bytes"]())
+    make fields := fabric["_HEADER"]["unpack"](payload[slice_range(0, fabric["_HEADER"]["size"])])
+    make edge_offset := fields[5]
+    make edge_count := fields[3]
+    make _ := self["assertGreaterEqual"](edge_count, 3)
+    make cycle_edge_offset := (edge_offset + fabric["_EDGE"]["size"])
+    make _ := struct["pack_into"]("<II", payload, cycle_edge_offset, 2, 1)
+    make valid_body := bytes(payload[slice_range(fabric["_HEADER"]["size"], nothing)])
+    make digest := self["deterministic_digest"](valid_body)
+    make _ := struct["pack_into"]("32s", payload, 32, digest)
+    make _ := self["graph"]["write_bytes"](payload)
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'contains a cycle')
+    make _ := fabric["inspect_graph"](self["graph"])
+}
+
+craft IllidiaFabricTests__test_rejects_truncated_header(self) {
+    make _ := self["graph"]["write_bytes"]("b'IGG1'")
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'shorter than its fixed header')
+    make _ := fabric["inspect_graph"](self["graph"])
+}
+
+craft IllidiaFabricTests__test_rejects_duplicate_or_unknown_dependency_edges(self) {
+    make _ := self["compile_graph"]()
+    make payload := bytearray(self["graph"]["read_bytes"]())
+    make fields := fabric["_HEADER"]["unpack"](payload[slice_range(0, fabric["_HEADER"]["size"])])
+    make edge_offset := fields[5]
+    make last_edge_offset := (edge_offset + ((fields[3] - 1) * fabric["_EDGE"]["size"]))
+    make _ := struct["pack_into"]("<II", payload, last_edge_offset, 1, 999)
+    make digest := self["deterministic_digest"](bytes(payload[slice_range(fabric["_HEADER"]["size"], nothing)]))
+    make _ := struct["pack_into"]("32s", payload, 32, digest)
+    make _ := self["graph"]["write_bytes"](payload)
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'unknown node')
+    make _ := fabric["inspect_graph"](self["graph"])
+}
+
+craft IllidiaFabricTests__test_requires_regular_non_symlink_inputs(self) {
+    make link := (self["root"] / "game-link")
+    # py-try
+    make _ := link["symlink_to"](self["executable"])
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable in this environment")
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'symbolic link')
+    make _ := fabric["compile_graph"](link, self["graph"], self["pact"], self["fake_inspector"])
+}
+
+craft IllidiaFabricTests__test_refuses_to_overwrite_the_source_executable(self) {
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'must not overwrite')
+    make _ := fabric["compile_graph"](self["executable"], self["executable"], self["pact"], self["fake_inspector"])
+    make _ := self["assertEqual"](self["executable"]["read_bytes"](), "b'ELF-placeholder-for-header-stub'")
+}
+
+craft IllidiaFabricTests__test_rejects_empty_or_non_utf8_pact(self) {
+    make _ := self["pact"]["write_bytes"]("b'\\xff\\xfe'")
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'UTF-8')
+    make _ := fabric["compile_graph"](self["executable"], self["graph"], self["pact"], self["fake_inspector"])
+    make _ := self["pact"]["write_text"]("  \n", "utf-8")
+    # py-with: self.assertRaisesRegex(fabric.IllidiaFabricError, 'must not be empty')
+    make _ := fabric["compile_graph"](self["executable"], self["graph"], self["pact"], self["fake_inspector"])
+}
+
+craft IllidiaFabricTests__test_pe_graph_declares_provider_and_sysroot_as_unresolved(self) {
+    craft inspect_pe(path) {
+        make candidate := Path(path)
+        yield {"format": "PE32+", "architecture": "x86_64", "machine": "0x8664", "path": str(candidate["resolve"]()), "file_size_bytes": candidate["stat"]()["st_size"]}
+    }
+
+    # py-with: patch.object(fabric, '_digest', side_effect=self.deterministic_digest)
+    make _ := fabric["compile_graph"](self["executable"], self["graph"], self["pact"], inspect_pe)
+    make report := fabric["inspect_graph"](self["graph"])
+    make by_kind := "{node['kind']: node for node in report['nodes']}"
+    make _ := self["assertEqual"](by_kind["shim"]["metadata"]["state"], "plan-only")
+    make _ := self["assertEqual"](by_kind["sysroot"]["metadata"]["state"], "external-runtime-required")
+    make _ := self["assertFalse"](by_kind["shim"]["metadata"]["thunk_resolution_performed"])
+    make _ := self["assertFalse"](by_kind["sysroot"]["metadata"]["libraries_verified"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

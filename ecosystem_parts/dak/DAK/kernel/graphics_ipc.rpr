@@ -1,0 +1,38 @@
+# DABI64 surface/session IPC message contract.
+# Transport, caller identity and capability lookup are kernel-owned effects.
+
+export craft message_valid(message) {
+    when kind(message) != "list" or size(message) != 10 { yield false }
+    when kind(message[0]) != "number" or kind(message[1]) != "text" or
+         kind(message[2]) != "text" or kind(message[3]) != "text" or
+         kind(message[4]) != "number" or kind(message[5]) != "number" or
+         kind(message[6]) != "number" or kind(message[7]) != "number" or
+         kind(message[8]) != "number" or kind(message[9]) != "number" { yield false }
+    when message[0] % 1 != 0 or message[4] % 1 != 0 or message[5] % 1 != 0 or
+         message[6] % 1 != 0 or message[7] % 1 != 0 or message[8] % 1 != 0 or
+         message[9] % 1 != 0 { yield false }
+    when message[0] != 1 or (message[1] != "surface" and message[1] != "session") { yield false }
+    when kind(message[2]) != "text" or size(message[2]) == 0 { yield false }
+    when size(message[3]) == 0 or message[4] < 1 or message[5] < 1 { yield false }
+    when message[6] < 0 or message[6] > 15 or message[7] < 1 { yield false }
+    when message[8] < 0 or message[8] > 65536 or message[9] < 1 { yield false }
+    when message[1] == "surface" and not contains(
+        ["create", "destroy", "map", "unmap", "submit-frame", "acquire-buffer", "release-buffer", "get-state"],
+        message[2]
+    ) { yield false }
+    when message[1] == "session" and not contains(
+        ["register-mora", "activate", "lock", "unlock", "terminate", "get-state"],
+        message[2]
+    ) { yield false }
+    yield true
+}
+
+export craft ipc_admission(message, capability_granted, target_live, same_session) {
+    when not message_valid(message) { yield "deny-invalid-message" }
+    when kind(capability_granted) != "boolean" or kind(target_live) != "boolean" or
+         kind(same_session) != "boolean" { yield "deny-invalid-evidence" }
+    when capability_granted != true { yield "deny-capability" }
+    when target_live != true { yield "deny-target-unavailable" }
+    when same_session != true { yield "deny-session-boundary" }
+    yield "admit-ipc-message"
+}

@@ -1,0 +1,62 @@
+# Layer/effect graph contract with deterministic topological ordering.
+export make DIND_COMPOSITOR_SCHEMA := "dind.compositor-graph/v1"
+
+export craft graph_node_id_valid(value) {
+    when kind(value) != "text" or size(value) < 1 or size(value) > 96 { yield false }
+    yield true
+}
+
+export craft graph_nodes_valid(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > 65536 { yield false }
+    each node in nodes {
+        when not graph_node_id_valid(node) { yield false }
+    }
+    yield size(unique(nodes)) == size(nodes)
+}
+
+export craft graph_edges_valid(nodes, edges) {
+    when not graph_nodes_valid(nodes) or kind(edges) != "list" or size(edges) > 262144 { yield false }
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 { yield false }
+        when not contains(nodes, edge[0]) or not contains(nodes, edge[1]) or edge[0] == edge[1] { yield false }
+    }
+    yield true
+}
+
+export craft topological_order(nodes, edges) {
+    when not graph_edges_valid(nodes, edges) { yield ["ERR", "DIND-FX-0001", []] }
+    vary remaining := nodes
+    vary ordered := []
+    vary passes := 0
+    loop while size(remaining) > 0 and passes <= size(nodes) {
+        vary next_remaining := []
+        vary progressed := false
+        each node in remaining {
+            vary blocked := false
+            each edge in edges {
+                when edge[1] == node and contains(remaining, edge[0]) {
+                    change blocked := true
+                }
+            }
+            when blocked { change next_remaining := push(next_remaining, node) }
+            when not blocked {
+                change ordered := push(ordered, node)
+                change progressed := true
+            }
+        }
+        when not progressed { yield ["ERR", "DIND-FX-0002", []] }
+        change remaining := next_remaining
+        change passes := passes + 1
+    }
+    when size(ordered) != size(nodes) { yield ["ERR", "DIND-FX-0002", []] }
+    yield ["OK", ordered]
+}
+
+export craft compositor_admission(nodes, edges, host_capabilities) {
+    make order := topological_order(nodes, edges)
+    when order[0] != "OK" { yield ["DENY", order[1]] }
+    when kind(host_capabilities) != "list" or not contains(host_capabilities, "compositor.execute") {
+        yield ["DENY", "native-compositor-capability-required"]
+    }
+    yield ["DISPATCH_HOST_COMPOSITOR", order[1]]
+}

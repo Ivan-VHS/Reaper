@@ -1,0 +1,150 @@
+# Converted from Python: integrated/DAK/tools/open_migration_receipts.py
+# Target language: Reaper (.rpr)
+
+# Open draft, metadata-only migration receipt PRs in declared target repositories.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import base64
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from validate_migration_flow import GRAPH_PATH, MigrationFlowError, read_json, validate_graph, validate_package
+make API := "https://api.github.com"
+make RECEIPT_ROOT := ".migration/inbox"
+# class GitHubAPIError(RuntimeError)
+# pass
+craft request(token, method, path, payload) {
+    make body := pick((payload == nothing), nothing, json["dumps"](payload, [",", ":"])["encode"]("utf-8"))
+    make request_object := urllib["request"]["Request"]((API + path), body, method, {"Authorization": ("Bearer " + token), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json", "User-Agent": "Ivan-VHS-Unified-Flow"})
+    # py-try
+    # py-with: urllib.request.urlopen(request_object, timeout=30)
+    make raw := response["read"]((((2 * 1024) * 1024) + 1))
+    if (len(raw) > ((2 * 1024) * 1024)) {
+        # py-stmt: raise GitHubAPIError('GitHub API response exceeds 2 MiB')
+    }
+    yield pick(raw, json["loads"](raw["decode"]("utf-8")), nothing)
+    # py-except urllib.error.HTTPError
+    make detail := error["read"](4096)["decode"]("utf-8", "replace")
+    if (error["code"] == 404) {
+        yield nothing
+    }
+    # py-stmt: raise GitHubAPIError(f'{method} {path} returned HTTP {error.code}: {detail[:1200]}') from error
+    # py-except urllib.error.URLError
+    # py-stmt: raise GitHubAPIError(f'GitHub API request failed: {error}') from error
+}
+
+craft api_repo(repository, path) {
+    yield (("/repos/" + repository) + path)
+}
+
+craft encoded_path(path) {
+    yield "/"["join"]("(urllib.parse.quote(part, safe='') for part in path.split('/'))")
+}
+
+craft read_branch_file(token, repository, path, branch) {
+    make query := urllib["parse"]["urlencode"]({"ref": branch})
+    make result := request(token, "GET", api_repo(repository, ((("/contents/" + encoded_path(path)) + "?") + query)))
+    if (not result) {
+        yield nothing
+    }
+    if ((result["get"]("type") != "file") or (result["get"]("encoding") != "base64")) {
+        # py-stmt: raise GitHubAPIError(f'unsupported contents response for {repository}:{path}')
+    }
+    make content := base64["b64decode"](result["content"]["replace"]("\n", ""))["decode"]("utf-8")
+    yield {"sha": result["sha"], "content": content}
+}
+
+craft ensure_branch(token, repository, base, branch) {
+    make encoded_ref := urllib["parse"]["quote"](("heads/" + branch), "/")
+    make existing := request(token, "GET", api_repo(repository, ("/git/ref/" + encoded_ref)))
+    if existing {
+        yield nothing
+    }
+    make base_ref := request(token, "GET", api_repo(repository, ("/git/ref/heads/" + urllib["parse"]["quote"](base, "/"))))
+    if (not base_ref) {
+        # py-stmt: raise GitHubAPIError(f'cannot resolve {repository}:{base}')
+    }
+    make _ := request(token, "POST", api_repo(repository, "/git/refs"), {"ref": ("refs/heads/" + branch), "sha": base_ref["object"]["sha"]})
+}
+
+craft write_branch_file(token, repository, path, branch, content, current) {
+    make payload := {"message": ("docs(migration): record incoming package " + Path(path)["stem"]), "content": base64["b64encode"](content["encode"]("utf-8"))["decode"]("ascii"), "branch": branch}
+    if current {
+        # py-assign: payload['sha'] = current['sha']
+        vary _tmp_assign := current["sha"]
+    }
+    make _ := request(token, "PUT", api_repo(repository, ("/contents/" + encoded_path(path))), payload)
+}
+
+craft ensure_draft_pr(token, repository, base, branch, package_id, package) {
+    make owner := repository["split"]("/", 1)[0]
+    make query := urllib["parse"]["urlencode"]({"state": "open", "head": ((owner + ":") + branch), "base": base})
+    make matches := (request(token, "GET", api_repo(repository, ("/pulls?" + query))) or [])
+    if matches {
+        yield {"number": matches[0]["number"], "url": matches[0]["get"]("html_url"), "status": "existing-open-draft"}
+    }
+    make body := "## Unified Flow migration receipt\n\nPackage: `" ++ text(package_id) ++ "` (version `" ++ text(package["version"]) ++ "`)\n\nSource: `" ++ text(package["source"]["repository"]) ++ "@" ++ text(package["source"]["commit"]) ++ "`\n\nContract: `" ++ text(package["artifact"]["contract"]) ++ "`\n\nThis PR contains the versioned migration-package envelope and evidence references only. It does not copy or execute source code, introduce a runtime dependency, or change an API. Review the target acceptance criteria and run this repository's native checks before merge.\n\nGenerated by the Ivan-VHS Unified Flow coordinator. Critical contracts require architect review."
+    make result := request(token, "POST", api_repo(repository, "/pulls"), {"title": ("[MIGRATION] Receive " + package_id), "head": branch, "base": base, "draft": true, "maintainer_can_modify": true, "body": body})
+    yield {"number": result["number"], "url": result["get"]("html_url"), "status": "draft-pr-created"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--package", Path, true)
+    make _ := parser["add_argument"]("--token-env", "IVAN_VHS_SYNC_TOKEN")
+    make _ := parser["add_argument"]("--expected-source-repository")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make graph := read_json(GRAPH_PATH)
+    make graph_errors := validate_graph(graph)
+    if graph_errors {
+        # py-stmt: raise MigrationFlowError('\n'.join(graph_errors))
+    }
+    make package := read_json(args["package"])
+    make errors := validate_package(package, graph)
+    if errors {
+        # py-stmt: raise MigrationFlowError('\n'.join(errors))
+    }
+    if (args["expected_source_repository"] and (package["source"]["repository"] != args["expected_source_repository"])) {
+        # py-stmt: raise MigrationFlowError('package source repository does not match dispatch payload')
+    }
+    make token := os["environ"]["get"](args["token_env"], "")
+    if (not token) {
+        emit json["dumps"]({"status": "validated-no-write", "reason": text(args["token_env"]) ++ " is not configured", "package_id": package["package_id"], "targets": "[target['repository'] for target in package['targets']]"}, 2)
+        yield 0
+    }
+    make serialized := (json["dumps"](package, false, 2) + "\n")
+    make package_id := package["package_id"]
+    make branch := ("migration/inbox-" + package_id)
+    make results := []
+    each target in package["targets"] {
+        make repository := target["repository"]
+        make metadata := request(token, "GET", api_repo(repository, ""))
+        if (not metadata) {
+            # py-stmt: raise GitHubAPIError(f'target repository is not accessible: {repository}')
+        }
+        make base := (metadata["get"]("default_branch") or "main")
+        make _ := ensure_branch(token, repository, base, branch)
+        make receipt_path := (((RECEIPT_ROOT + "/") + package_id) + ".json")
+        make current := read_branch_file(token, repository, receipt_path, branch)
+        if ((current == nothing) or (current["content"] != serialized)) {
+            make _ := write_branch_file(token, repository, receipt_path, branch, serialized, current)
+        }
+        make pr := ensure_draft_pr(token, repository, base, branch, package_id, package)
+        make _ := results["append"]({"repository": repository, "receipt_path": receipt_path})
+    }
+    emit json["dumps"]({"status": "draft-receipts-ready", "package_id": package_id, "results": results}, 2)
+    yield 0
+    # py-except (MigrationFlowError, GitHubAPIError, KeyError, OSError, ValueError)
+    emit ("ERROR: " + str(error))
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

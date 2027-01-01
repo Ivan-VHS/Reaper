@@ -1,0 +1,120 @@
+# Converted from Python: integrated/Reaper/reaper/apps/dag_runner.py
+# Target language: Reaper (.rpr)
+
+# Resolve dependency graphs and optionally execute registered Reaper app handlers.
+# py-import: from __future__ import annotations
+# py-import: import heapq
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_array, require_object, require_text
+make _MAX_TASKS := 256
+make _RECURSIVE_HANDLERS := ["dag_runner", "api_gateway"]
+craft run(payload) {
+    make raw_tasks := require_array(payload, "tasks")
+    make tasks := {}
+    make dependencies := {}
+    each _item in enumerate(raw_tasks) {
+        vary task := require_object(item, "tasks[" ++ text(index) ++ "]")
+        make task_id := require_text(task["get"]("id"), "tasks[" ++ text(index) ++ "].id")
+        if (len(task_id) > 100) {
+            # py-stmt: raise ApplicationInputError(f'tasks[{index}].id exceeds 100 characters')
+        }
+        if (task_id in tasks) {
+            # py-stmt: raise ApplicationInputError(f'duplicate_task_id: {task_id}')
+        }
+        make raw_deps := task["get"]("deps", [])
+        if (not isinstance(raw_deps, list)) {
+            # py-stmt: raise ApplicationInputError(f'tasks[{index}].deps must be an array')
+        }
+        make deps := "[require_text(dep, f'tasks[{index}].deps[]') for dep in raw_deps]"
+        if (len(set(deps)) != len(deps)) {
+            # py-stmt: raise ApplicationInputError(f'tasks[{index}].deps contains duplicates')
+        }
+        # py-assign: tasks[task_id] = task
+        vary _tmp_assign := task
+        # py-assign: dependencies[task_id] = deps
+        change _tmp_assign := deps
+    }
+    each _item in dependencies["items"]() {
+        make missing := sorted((set(deps) - tasks["keys"]()))
+        if missing {
+            # py-stmt: raise ApplicationInputError(f"task {task_id} depends on unknown task(s): {', '.join(missing)}")
+        }
+    }
+    make indegree := "{task_id: len(deps) for task_id, deps in dependencies.items()}"
+    make dependents := "{task_id: [] for task_id in tasks}"
+    each _item in dependencies["items"]() {
+        each dependency in deps {
+            make _ := dependents[dependency]["append"](task_id)
+        }
+    }
+    vary ready := "[task_id for task_id, degree in indegree.items() if degree == 0]"
+    make _ := heapq["heapify"](ready)
+    make order := []
+    make levels := []
+    make completed := set()
+    while ready {
+        make current_level := sorted(ready)
+        change ready := []
+        make _ := levels["append"](current_level)
+        each task_id in current_level {
+            make _ := order["append"](task_id)
+            make _ := completed["add"](task_id)
+        }
+        each task_id in current_level {
+            each dependent in sorted(dependents[task_id]) {
+                # py-aug: indegree[dependent] -= 1
+                if (indegree[dependent] == 0) {
+                    make _ := heapq["heappush"](ready, dependent)
+                }
+            }
+        }
+    }
+    if (len(order) != len(tasks)) {
+        make cycle_nodes := sorted((set(tasks) - completed))
+        # py-stmt: raise ApplicationInputError('dependency_cycle: ' + ', '.join(cycle_nodes))
+    }
+    make execute := payload["get"]("execute", false)
+    if (not isinstance(execute, bool)) {
+        # py-stmt: raise ApplicationInputError('execute must be a boolean')
+    }
+    make result := {"order": order, "parallel_levels": levels, "task_count": len(tasks), "execution_requested": execute, "execution_performed": false}
+    if (not execute) {
+        yield result
+    }
+    if (len(raw_tasks) > _MAX_TASKS) {
+        # py-stmt: raise ApplicationInputError(f'execution exceeds the {_MAX_TASKS}-task limit')
+    }
+    make approval := require_object(payload["get"]("approval"), "approval")
+    if (set(approval) != ["approved", "scope", "acknowledged_risks"]) {
+        # py-stmt: raise ApplicationInputError('approval must contain exactly approved, scope and acknowledged_risks')
+    }
+    if ((approval["get"]("approved") != true) or (approval["get"]("acknowledged_risks") != true)) {
+        # py-stmt: raise ApplicationInputError('explicit approval and risk acknowledgement are required')
+    }
+    if (approval["get"]("scope") != "registered-app-handlers") {
+        # py-stmt: raise ApplicationInputError('approval.scope must be registered-app-handlers')
+    }
+    # py-import: from . import run_app
+    make results := {}
+    make steps := []
+    each _item in enumerate(order) {
+        vary task := tasks[task_id]
+        make app_id := require_text(task["get"]("app_id"), "tasks[" ++ text(task_id) ++ "].app_id")
+        if (app_id in _RECURSIVE_HANDLERS) {
+            # py-stmt: raise ApplicationInputError(f'recursive app dispatch is not supported: {app_id}')
+        }
+        make task_payload := require_object(task["get"]("payload"), "tasks[" ++ text(task_id) ++ "].payload")
+        # py-try
+        make app_result := run_app(app_id, task_payload)
+        # py-except Exception
+        make _ := steps["append"]({"task_id": task_id, "app_id": app_id, "status": "failed", "error_type": type(error)["__name__"], "error": str(error)[slice_range(0, 1024)]})
+        make _ := steps["extend"]("({'task_id': pending, 'status': 'skipped', 'reason': 'prior_task_failed'} for pending in order[position + 1:])")
+        make _ := result["update"]({"status": "failed", "execution_performed": true, "completed_count": len(results), "steps": steps, "results": results})
+        yield result
+        # py-assign: results[task_id] = app_result
+        vary _tmp_assign := app_result
+        make _ := steps["append"]({"task_id": task_id, "app_id": app_id, "status": "passed", "result": app_result})
+    }
+    make _ := result["update"]({"status": "passed", "execution_performed": true, "completed_count": len(results), "steps": steps, "results": results, "execution_policy": {"dispatch": "registered-first-party-app-handlers-only", "arbitrary_shell_commands": false, "recursive_gateway_or_dag_calls": false, "individual_side_effects": "must satisfy each app handler's own approval contract"}})
+    yield result
+}

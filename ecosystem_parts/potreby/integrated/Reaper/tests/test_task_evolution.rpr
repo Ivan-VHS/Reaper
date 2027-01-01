@@ -1,0 +1,93 @@
+# Converted from Python: integrated/Reaper/tests/test_task_evolution.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.task_evolution import JOURNAL_SCHEMA, TaskEvolutionError, load_summary, record_task, verify_journal
+# class TaskEvolutionTests(unittest.TestCase)
+craft TaskEvolutionTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.manifest = self.root / 'task.json'
+    change _tmp_assign := (self["root"] / "task.json")
+    # py-assign: self.result = self.root / 'result.json'
+    change _tmp_assign := (self["root"] / "result.json")
+    # py-assign: self.journal = self.root / 'journal.json'
+    change _tmp_assign := (self["root"] / "journal.json")
+    make _ := self["manifest"]["write_text"](json["dumps"]({"schema": "vhs.task-language-plan.v1", "task_id": "society-task-v1", "repository": "Ivan-VHS/Reaper", "task_kind": "code", "primary_workstream": "language-engineering", "primary_language": "reaper", "selected_languages": ["c", "python", "reaper"], "rationale": "Reaper coordinates policy while C provides a tested native evidence boundary."}), "utf-8")
+}
+
+craft TaskEvolutionTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft TaskEvolutionTests__write_result(self, outcome, status) {
+    make _ := self["result"]["write_text"](json["dumps"]({"schema": "reaper.task-result.v1", "outcome": outcome, "revision": "abc123", "checks": [{"id": "native-tests", "status": status, "command": "ctest --output-on-failure"}], "observations": ["Regression suite completed."]}), "utf-8")
+}
+
+craft TaskEvolutionTests__test_records_append_to_verified_hash_chain(self) {
+    make _ := self["write_result"]()
+    make first := record_task(self["manifest"], self["result"], self["journal"])
+    make second := record_task(self["manifest"], self["result"], self["journal"])
+    make _ := self["assertEqual"](first["event"]["sequence"], 1)
+    make _ := self["assertEqual"](second["event"]["sequence"], 2)
+    make _ := self["assertEqual"](second["event"]["previous_hash"], first["event"]["event_hash"])
+    make _ := self["assertEqual"](verify_journal(self["journal"])["events"], 2)
+    make _ := self["assertEqual"](load_summary(self["journal"])["languages"]["reaper"]["runs"], 2)
+}
+
+craft TaskEvolutionTests__test_repeated_failures_create_a_review_suggestion(self) {
+    make _ := self["write_result"]("failed", "failed")
+    make _ := record_task(self["manifest"], self["result"], self["journal"])
+    make record := record_task(self["manifest"], self["result"], self["journal"])
+    make _ := self["assertTrue"](any("('Recurring failure' in item for item in record['event']['insights'])"))
+}
+
+craft TaskEvolutionTests__test_tampering_is_detected(self) {
+    make _ := self["write_result"]()
+    make _ := record_task(self["manifest"], self["result"], self["journal"])
+    make data := json["loads"](self["journal"]["read_text"]("utf-8"))
+    # py-assign: data['events'][0]['outcome'] = 'failed'
+    vary _tmp_assign := "failed"
+    make _ := self["journal"]["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaises(TaskEvolutionError)
+    make _ := verify_journal(self["journal"])
+}
+
+craft TaskEvolutionTests__test_code_manifest_requires_c_anchor(self) {
+    make data := json["loads"](self["manifest"]["read_text"]("utf-8"))
+    # py-assign: data['selected_languages'] = ['python', 'reaper']
+    vary _tmp_assign := ["python", "reaper"]
+    make _ := self["manifest"]["write_text"](json["dumps"](data), "utf-8")
+    make _ := self["write_result"]()
+    # py-with: self.assertRaises(TaskEvolutionError)
+    make _ := record_task(self["manifest"], self["result"], self["journal"])
+}
+
+craft TaskEvolutionTests__test_passed_task_cannot_contain_failed_check(self) {
+    make _ := self["write_result"]("passed", "failed")
+    # py-with: self.assertRaises(TaskEvolutionError)
+    make _ := record_task(self["manifest"], self["result"], self["journal"])
+}
+
+craft TaskEvolutionTests__test_journal_cannot_overwrite_inputs(self) {
+    make _ := self["write_result"]()
+    # py-with: self.assertRaises(TaskEvolutionError)
+    make _ := record_task(self["manifest"], self["result"], self["manifest"])
+}
+
+craft TaskEvolutionTests__test_empty_summary_has_valid_schema(self) {
+    make summary := load_summary(self["journal"])
+    make _ := self["assertEqual"](summary["events"], 0)
+    make _ := self["assertEqual"](summary["promotion"], "review-only; no automatic source or language-profile changes")
+    make _ := self["assertEqual"](JOURNAL_SCHEMA, "reaper.language-society-journal.v1")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

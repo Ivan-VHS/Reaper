@@ -1,0 +1,117 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/validate_project_contract.py
+# Target language: Reaper (.rpr)
+
+# Validate VentuSample capability evidence and federation metadata.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make STATUSES := ["implemented", "partial", "planned", "not_applicable"]
+make PEERS := ["reaper", "pytyliki", "oplague"]
+craft load_json(relative) {
+    # py-with: (ROOT / relative).open('r', encoding='utf-8')
+    make value := json["load"](handle)
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{relative} must contain a JSON object')
+    }
+    yield value
+}
+
+craft validate_contract() {
+    make data := load_json("project-contract.json")
+    make required := ["schema", "project", "implementation", "capabilities", "interfaces", "integrations", "safety_boundaries", "extension_points"]
+    if (set(data) != required) {
+        # py-stmt: raise ValueError(f'project-contract.json root keys differ: {sorted(set(data) ^ required)}')
+    }
+    if (data["schema"] != "ivan-vhs.project-contract.v1") {
+        # py-stmt: raise ValueError('unknown project contract schema')
+    }
+    make capability_ids := set()
+    each item in data["capabilities"] {
+        make identifier := item["get"]("id")
+        if ((not identifier) or (identifier in capability_ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate capability id: {identifier!r}')
+        }
+        make _ := capability_ids["add"](identifier)
+        if (not (item["get"]("status") in STATUSES)) {
+            # py-stmt: raise ValueError(f'invalid status on capability {identifier}')
+        }
+        each evidence in item["get"]("evidence", []) {
+            make candidate := (ROOT / evidence)["resolve"]()
+            if ((not (ROOT in candidate["parents"])) or (not candidate["is_file"]())) {
+                # py-stmt: raise ValueError(f'missing or unsafe evidence path: {evidence}')
+            }
+        }
+    }
+    each interface in data["interfaces"] {
+        if (not (ROOT / interface["schema"])["is_file"]()) {
+            # py-stmt: raise ValueError(f"missing interface schema: {interface['schema']}")
+        }
+    }
+    each integration in data["integrations"] {
+        if ((not (integration["get"]("peer") in PEERS)) or (not (integration["get"]("status") in STATUSES))) {
+            # py-stmt: raise ValueError(f'invalid integration entry: {integration}')
+        }
+    }
+    make _ := load_json("schemas/ventusample.pack.v1.schema.json")
+    make _ := load_json("schemas/ventusample.pack.v2.schema.json")
+    make plugin_schema := load_json("schemas/ivan-vhs.plugin.v1.schema.json")
+    if (plugin_schema["get"]("properties", {})["get"]("schema", {})["get"]("const") != "ivan-vhs.plugin.v1") {
+        # py-stmt: raise ValueError('shared plugin manifest schema is missing or invalid')
+    }
+    make plugin_manifest := load_json("examples/plugins/metadata-example/plugin.json")
+    if ((plugin_manifest["get"]("schema") != "ivan-vhs.plugin.v1") or (plugin_manifest["get"]("host", {})["get"]("id") != "ventu") or (plugin_manifest["get"]("api_version") != 1)) {
+        # py-stmt: raise ValueError('Ventu metadata-only plugin fixture violates the shared manifest contract')
+    }
+    if (not ("quality_monolith_rhythm_pipeline" in capability_ids)) {
+        # py-stmt: raise ValueError('QMR-20 quality/cohesion/rhythm capability is missing')
+    }
+    if (not ("tonal_export_metadata" in capability_ids)) {
+        # py-stmt: raise ValueError('per-file tonal export metadata capability is missing')
+    }
+    if (not (ROOT / "docs/QUALITY_MONOLITH_RHYTHM.md")["is_file"]()) {
+        # py-stmt: raise ValueError('QMR-20 framework documentation is missing')
+    }
+}
+
+craft validate_federation() {
+    make data := load_json("federation/octa-pyramid.v1.json")
+    make projects := data["base_mesh"]["project_ids"]
+    make expected := "{(source, target) for source in projects for target in projects if source != target}"
+    make links := data["peer_links"]
+    make actual := "{(link['from'], link['to']) for link in links}"
+    if ((len(projects) != 4) or (len(actual) != len(links)) or (actual != expected)) {
+        # py-stmt: raise ValueError('federation must contain the complete directed four-project peer mesh')
+    }
+    if ((data["base_mesh"]["directed_peer_links"] != 12) or (data["base_mesh"]["self_loops"] != 4)) {
+        # py-stmt: raise ValueError('incorrect four-project mesh counts')
+    }
+    if (len(data["self_loops"]) != len(projects)) {
+        # py-stmt: raise ValueError('every project must retain one independent self-loop')
+    }
+    if (data["apex"]["executable"] or data["apex"]["single_point_of_failure"]) {
+        # py-stmt: raise ValueError('octa-hub must remain non-executable and non-critical')
+    }
+    if ((len(data["facets"]) != 8) or ("{facet['side'] for facet in data['facets']}" != set(range(1, 9)))) {
+        # py-stmt: raise ValueError('OCTA-8 must declare eight independently numbered facets')
+    }
+    if (data["get"]("semantics", {})["get"]("reaper_pack_consumer_implemented") != true) {
+        # py-stmt: raise ValueError('Reaper pack manifest consumer must be declared implemented')
+    }
+}
+
+craft main() {
+    # py-try
+    make _ := validate_contract()
+    make _ := validate_federation()
+    # py-except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError)
+    emit "VentuSample contract validation failed: " ++ text(error)
+    yield 1
+    emit "VentuSample project contract and four-peer OCTA mesh are valid."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,71 @@
+# Semantic DIND studio shell; the native host owns actual rendering.
+export make DIND_STUDIO_PAGES := [
+    "home", "media", "storyboard", "timeline", "animation",
+    "compositor", "ai-generation", "prompt-lab", "sprite-atlas",
+    "color", "audio", "render", "settings"
+]
+
+export make DIND_STUDIO_REGIONS := [
+    "project-browser", "viewer", "asset-bin", "storyboard-board",
+    "timeline-editor", "animation-editor", "node-graph",
+    "inspector", "color-panel", "render-queue",
+    "prompt-editor", "generation-queue", "sprite-atlas-viewer"
+]
+
+export craft dind_studio_shell_model() {
+    yield {
+        "schema": "dind.studio-shell.v1",
+        "theme": ["#000000", "#ffffff", "#f2c500"],
+        "default_page": "home",
+        "pages": DIND_STUDIO_PAGES,
+        "regions": DIND_STUDIO_REGIONS,
+        "layout": "viewer-center-timeline-bottom-inspector-right",
+        "interaction_policy": "preview-first-explicit-commit"
+    }
+}
+
+export craft dind_studio_shell_valid(model) {
+    when kind(model) != "map" or size(model) != 7 { yield false }
+    when not ("schema" in model) or model.schema != "dind.studio-shell.v1" { yield false }
+    when not ("theme" in model) or model.theme != ["#000000", "#ffffff", "#f2c500"] { yield false }
+    when not ("default_page" in model) or not contains(DIND_STUDIO_PAGES, model.default_page) { yield false }
+    when not ("pages" in model) or model.pages != DIND_STUDIO_PAGES { yield false }
+    when not ("regions" in model) or model.regions != DIND_STUDIO_REGIONS { yield false }
+    when not ("layout" in model) or model.layout != "viewer-center-timeline-bottom-inspector-right" { yield false }
+    when not ("interaction_policy" in model) or model.interaction_policy != "preview-first-explicit-commit" { yield false }
+    yield true
+}
+
+export craft dind_studio_page_valid(page) {
+    yield kind(page) == "text" and contains(DIND_STUDIO_PAGES, page)
+}
+
+export craft dind_studio_action_decision(page, action, granted_capabilities, confirmed) {
+    when not dind_studio_page_valid(page) or kind(action) != "text" { yield "deny-unknown-action" }
+    when kind(granted_capabilities) != "list" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when action == "inspect" or action == "validate" or action == "render-plan" { yield "allow-pure-operation" }
+    when action == "preview" {
+        when contains(granted_capabilities, "viewer.preview") { yield "allow-preview" }
+        yield "deny-capability"
+    }
+    when action == "save-project" {
+        when not contains(granted_capabilities, "filesystem.write") { yield "deny-capability" }
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-host-write"
+    }
+    when action == "submit-render" {
+        when not contains(granted_capabilities, "render.submit") { yield "deny-capability" }
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-render-host"
+    }
+    when action == "cancel-render" {
+        when not contains(granted_capabilities, "render.cancel") { yield "deny-capability" }
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-render-cancellation"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft dind_native_ui_status() {
+    yield "semantic-shell-defined-native-gui-host-required"
+}

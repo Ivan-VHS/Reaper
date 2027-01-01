@@ -1,0 +1,83 @@
+# Converted from Python: tests/test_iron_core_evidence.py
+# Target language: Reaper (.rpr)
+
+# py-import: import copy
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from tools.iron_core_evidence import IronCoreEvidenceError, validate_iron_core_ast
+make FIXTURE := (((Path(__file__)["parent"]["parent"] / "examples") / "iron_core") / "inspection.ast.json")
+# class IronCoreEvidenceTests(unittest.TestCase)
+craft IronCoreEvidenceTests__setUp(self) {
+    # py-assign: self.payload = json.loads(FIXTURE.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](FIXTURE["read_text"]("utf-8"))
+}
+
+craft IronCoreEvidenceTests__test_accepts_bounded_structural_evidence(self) {
+    make result := validate_iron_core_ast(self["payload"])
+    make _ := self["assertEqual"](result["version"], "PYTYLIKI_IRON_CORE_DEMO_V1")
+    make _ := self["assertEqual"](result["block_count"], 2)
+    make _ := self["assertEqual"](result["semantic_ids"], ["core.context", "selection.filter"])
+    make _ := self["assertFalse"](result["ci_verified"])
+    make _ := self["assertFalse"](result["hardware_effects_performed"])
+    make _ := self["assertEqual"](result["provenance"], "caller-supplied-untrusted-json")
+}
+
+craft IronCoreEvidenceTests__test_rejects_source_claim_promoted_to_ci(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['verification_claims_are_ci_evidence'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'CI evidence')
+    make _ := validate_iron_core_ast(payload)
+}
+
+craft IronCoreEvidenceTests__test_rejects_hardware_execution_flags(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['hardware_access_performed'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'hardware_access_performed')
+    make _ := validate_iron_core_ast(payload)
+}
+
+craft IronCoreEvidenceTests__test_rejects_unknown_semantic_id(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['blocks'][0]['semantic_id'] = 'privilege.grant'
+    vary _tmp_assign := "privilege.grant"
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'unknown marker')
+    make _ := validate_iron_core_ast(payload)
+}
+
+craft IronCoreEvidenceTests__test_rejects_inconsistent_source_range(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-aug: payload['blocks'][1]['body_length'] += 1
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'body length')
+    make _ := validate_iron_core_ast(payload)
+}
+
+craft IronCoreEvidenceTests__test_rejects_unclosed_block(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['blocks'][0]['closed'] = False
+    vary _tmp_assign := false
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'not closed')
+    make _ := validate_iron_core_ast(payload)
+}
+
+craft IronCoreEvidenceTests__test_rejects_oversized_source(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['source_bytes'] = 1024 * 1024 + 1
+    vary _tmp_assign := ((1024 * 1024) + 1)
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'one-megabyte')
+    make _ := validate_iron_core_ast(payload)
+}
+
+craft IronCoreEvidenceTests__test_rejects_mismatched_catalog_count(self) {
+    make payload := copy["deepcopy"](self["payload"])
+    # py-assign: payload['marker_counts']['block.end'] = 1
+    vary _tmp_assign := 1
+    # py-with: self.assertRaisesRegex(IronCoreEvidenceError, 'closing marker')
+    make _ := validate_iron_core_ast(payload)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

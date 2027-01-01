@@ -1,0 +1,40 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_systems.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.systems import TRACKS, format_tracks, validate_registry
+# class SystemRegistryTests(unittest.TestCase)
+craft SystemRegistryTests__test_registry_has_twenty_unique_sequential_tracks(self) {
+    make _ := validate_registry()
+    make _ := self["assertEqual"](len(TRACKS), 20)
+    make _ := self["assertEqual"]("[track.id for track in TRACKS]", list(range(1, 21)))
+    make _ := self["assertEqual"](len("{track.name for track in TRACKS}"), 20)
+}
+
+craft SystemRegistryTests__test_each_track_has_an_acceptance_contract(self) {
+    each track in TRACKS {
+        # py-with: self.subTest(track=track.name)
+        make _ := self["assertTrue"](track["focus"])
+        make _ := self["assertTrue"](track["runtime_contract"])
+        make _ := self["assertTrue"](track["acceptance"])
+    }
+}
+
+craft SystemRegistryTests__test_registry_is_immutable(self) {
+    # py-with: self.assertRaises((AttributeError, TypeError))
+    # py-assign: TRACKS[0].name = 'changed'
+    vary _tmp_assign := "changed"
+}
+
+craft SystemRegistryTests__test_terminal_report_is_stable_and_complete(self) {
+    make report := format_tracks()
+    make _ := self["assertIn"]("Chrome Ironclad", report)
+    make _ := self["assertIn"]("Reactor Afterglow", report)
+    make _ := self["assertEqual"](report["count"]("Contract:"), 20)
+    make _ := self["assertEqual"](report["count"]("Accept:"), 20)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

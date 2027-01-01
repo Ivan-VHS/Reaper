@@ -1,0 +1,10 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["control-center/index.html", "web-surfaces/control-center-index.rpr", "web.kaskad.control-center-index", "91c2f41f892d702b204ffa9419970d478d2dd638", "Ivan-VHS · System Control Center"],
+    ["mini-apps/index.html", "web-surfaces/mini-apps-index.rpr", "web.kaskad.mini-apps-index", "4249454caea5153f9303dee218e7b091c9135344", "Kaskad Research Desk"],
+    ["site/index.html", "web-surfaces/site-index.rpr", "web.kaskad.site-index", "634030977fec1e83a242bc3e15185984534355b8", "Kaskad — MATHEMATICAL RESEARCH · STRUCTURES · EVIDENCE"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() { vary seen := [] each row in SOURCES { when contains(seen, row[0]) { yield false } change seen := push(seen, row[0]) } yield size(seen) == size(SOURCES) }

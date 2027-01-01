@@ -1,0 +1,98 @@
+# DAK kernel runtime and IPC contracts on the Reaper reference semantics.
+# These tests validate admission policy only; they do not execute privileged work.
+
+import "../../kernel/reaper-heritage/kernel_runtime.rpr" as runtime
+import "../../kernel/reaper-heritage/kernel_ipc.rpr" as ipc
+import "../../kernel/reaper-heritage/processor_kernel.rpr" as processor
+
+make valid_image := [
+    "dak.kernel.elf-image.v1", "ELF64", "x86_64", "DABI64",
+    4096, 4096, 4096, 8192, 4096, 12288, 8192, "ring3"
+]
+assert(runtime["kernel_runtime_image_valid"](valid_image, 1048576), "valid DABI64 user image is admitted")
+assert(runtime["kernel_runtime_image_decision"](valid_image, 1048576)[0] == "ADMIT_POLICY_ONLY", "image admission is explicitly policy-only")
+assert(processor["processor_kernel_service_profile"]()[0] == "reaper.kernel.service-profile.v1", "processor kernel publishes the runtime service profile")
+assert(processor["processor_kernel_image_admit"](valid_image, 1048576)[0] == "ADMIT_POLICY_ONLY", "processor kernel routes image admission through Reaper")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "ELF64", "x86_64", "DABI64",
+    4096, 4096, 4096, 8192, 4096, 12288, "ring0"
+], 1048576), "user image cannot request ring 0")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "ELF64", "x86_64", "DABI64",
+    4096, 4096, 8192, 8192, 4096, 16384, "ring3"
+], 1048576), "overlapping executable and data ranges are rejected")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "PE", "x86_64", "DABI64",
+    4096, 4096, 4096, 8192, 4096, 12288, "ring3"
+], 1048576), "non-ELF image format is rejected")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "ELF64", "aarch64", "DABI64",
+    4096, 4096, 4096, 8192, 4096, 12288, "ring3"
+], 1048576), "wrong processor architecture is rejected")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "ELF64", "x86_64", "DABI64",
+    20480, 4096, 4096, 8192, 4096, 12288, "ring3"
+], 1048576), "entry point outside executable range is rejected")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "ELF64", "x86_64", "DABI64",
+    4096, 4097, 4096, 8192, 4096, 12288, "ring3"
+], 1048576), "unaligned executable segment is rejected")
+assert(not runtime["kernel_runtime_image_valid"]("not-a-descriptor", 1048576), "non-list image descriptor is rejected")
+assert(not runtime["kernel_runtime_image_valid"](valid_image, "1048576"), "string trusted user limit is rejected")
+assert(not runtime["kernel_runtime_image_valid"]([
+    "dak.kernel.elf-image.v1", "ELF64", "x86_64", "DABI64",
+    4096, "4096", 4096, 8192, 4096, 12288, "ring3"
+], 1048576), "string-valued image address is rejected")
+
+make write_request := [1, 7, 4096, 32, 1]
+make write_grants := [[7, "vfs.write"]]
+assert(runtime["kernel_runtime_syscall_admit"](write_request, write_grants, false, 0, 1048576)[0] == "ALLOW_POLICY_ONLY", "authorized write request passes admission")
+assert(runtime["kernel_runtime_syscall_admit"](write_request, [], false, 0, 1048576)[0] == "DENY", "syscall without capability is denied")
+assert(runtime["kernel_runtime_syscall_admit"]([1, "7", 4096, 32, 1], write_grants, false, 0, 1048576)[0] == "DENY", "string process ID is rejected")
+assert(runtime["kernel_runtime_syscall_admit"](write_request, [["7", "vfs.write"]], false, 0, 1048576)[0] == "DENY", "malformed kernel capability snapshot is rejected")
+assert(runtime["kernel_runtime_syscall_admit"](write_request, write_grants, false, 1, 1048576)[1] == "replay-or-sequence-gap", "replayed syscall sequence is rejected")
+assert(runtime["kernel_runtime_syscall_admit"]([99, 7, 0, 0, 1], [], false, 0, 1048576)[1] == "unknown-syscall-or-caller", "unknown syscall number is rejected")
+assert(runtime["kernel_runtime_syscall_admit"]([1, 7, 1048560, 32, 1], write_grants, false, 0, 1048576)[1] == "user-transfer-crosses-address-limit", "user transfer cannot cross address-space limit")
+assert(runtime["kernel_runtime_syscall_admit"](write_request, write_grants, true, 0, 1048576)[1] == "blocking-syscall-from-interrupt-context", "blocking syscall is rejected in interrupt context")
+assert(runtime["kernel_runtime_syscall_admit"]([3, 7, 4096, 256, 1], [[7, "vfs.open"]], false, 0, 1048576)[1] == "invalid-open-path-length", "open path length is bounded")
+assert(runtime["kernel_runtime_syscall_admit"]([5, 7, 0, 0, 1], [[7, "scheduler.yield"]], true, 0, 1048576)[0] == "DENY", "scheduler yield is rejected from interrupt context")
+
+make grants := [
+    [10, "ipc.send"], [20, "ipc.receive"], [10, "ipc.close"]
+]
+make created := ipc["kernel_ipc_channel_make"](4, 10, 20, 2)
+assert(not ipc["kernel_ipc_message_valid"]([1, "text", []]), "text message kind is rejected")
+assert(ipc["kernel_ipc_channel_make"]("4", 10, 20, 2)[0] == "ERR", "string channel ID is rejected")
+assert(created[0] == "OK", "bounded channel is created")
+make channel := created[1]
+assert(ipc["kernel_ipc_channel_valid"](channel), "empty channel validates")
+assert(ipc["kernel_ipc_send"](channel, [1, 3, [1, 2, 255]], grants)[0] == "OK", "first ordered message is enqueued")
+make sent1 := ipc["kernel_ipc_send"](channel, [1, 3, [1, 2, 255]], grants)
+make after_first := sent1[1]
+assert(ipc["kernel_ipc_send"](after_first, [2, 3, []], grants)[0] == "OK", "second ordered message is enqueued")
+make sent2 := ipc["kernel_ipc_send"](after_first, [2, 3, []], grants)
+make full_channel := sent2[1]
+assert(ipc["kernel_ipc_send"](full_channel, [3, 3, []], grants)[0] == "FULL", "bounded queue reports full without overwriting")
+assert(ipc["kernel_ipc_send"](full_channel, [3, 3, []], [])[0] == "ERR", "sender capability is required")
+assert(ipc["kernel_ipc_send"](full_channel, [3, 3, []], [["10", "ipc.send"]])[0] == "ERR", "malformed sender capability snapshot is rejected")
+assert(ipc["kernel_ipc_send"](full_channel, [4, 3, []], grants)[1] == "message-sequence-mismatch", "sequence gaps are rejected")
+assert(ipc["kernel_ipc_send"](full_channel, [3, 3, [256]], grants)[1] == "message-shape-or-payload-invalid", "payload octets are range checked")
+assert(ipc["kernel_ipc_receive"](full_channel, 21, grants)[0] == "ERR", "wrong receiver is rejected")
+assert(ipc["kernel_ipc_receive"](full_channel, 20, [])[0] == "ERR", "receiver capability is required")
+make closing := ipc["kernel_ipc_close"](full_channel, 10, grants)
+assert(closing[0] == "OK" and closing[1][7] == "draining", "close drains queued messages")
+assert(ipc["kernel_ipc_send"](closing[1], [3, 3, []], grants)[0] == "ERR", "draining channel rejects new messages")
+make received1 := ipc["kernel_ipc_receive"](closing[1], 20, grants)
+assert(received1[0] == "OK" and received1[1][1][0] == 1, "receiver observes FIFO order")
+assert(received1[1][0][7] == "draining", "channel remains draining while messages remain")
+make received2 := ipc["kernel_ipc_receive"](received1[1][0], 20, grants)
+assert(received2[0] == "OK" and received2[1][1][0] == 2, "second FIFO message is delivered")
+assert(received2[1][0][7] == "closed", "draining channel closes after its last message")
+assert(ipc["kernel_ipc_receive"](received2[1][0], 20, grants)[0] == "CLOSED", "closed channel stays terminal")
+assert(ipc["kernel_ipc_close"](received2[1][0], 10, grants)[0] == "ERR", "terminal channel cannot be closed twice")
+assert(ipc["kernel_ipc_channel_make"](1, 5, 5, 2)[0] == "ERR", "self-connected endpoints are rejected")
+assert(ipc["kernel_ipc_channel_make"](1, 5, 6, 1)[0] == "ERR", "one-slot channel capacity is rejected")
+assert(ipc["kernel_ipc_channel_make"](1, 5, 6, 3)[0] == "ERR", "non-power-of-two channel capacity is rejected")
+assert(ipc["kernel_ipc_channel_make"](1, 5, 6, 65)[0] == "ERR", "channel capacity is bounded")
+
+emit "DAK_REAPER_KERNEL_RUNTIME_IPC_V1:PASS"

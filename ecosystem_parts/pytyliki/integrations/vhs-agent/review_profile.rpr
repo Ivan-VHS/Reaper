@@ -1,0 +1,22 @@
+# Pytyliki: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Integer overflow, pointer lifetime, bounds checks and ownership transfer.",
+        "ABI layout, alignment, target feature detection and calling convention.",
+        "Concurrency, cancellation, timeouts and bounded resource use.",
+        "Fuzzing, malformed descriptors, invalid state transitions and deterministic replay.",
+        "Cross-target build behavior and host/native separation."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "c_standard",
+        "target",
+        "abi_fixture",
+        "fuzz_seed",
+        "sanitizer_result",
+        "test_result"
+    ]
+}

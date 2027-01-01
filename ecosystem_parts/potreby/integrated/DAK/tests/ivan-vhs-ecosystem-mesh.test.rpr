@@ -1,0 +1,90 @@
+# Converted from JavaScript Module: integrated/DAK/tests/ivan-vhs-ecosystem-mesh.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+# mjs: import { PROJECTS, validateMesh } from "../tools/validate_ivan_vhs_mesh.mjs";
+
+make registry := JSON.parse(readFileSync(
+  # mjs: resolve(process.cwd(), "federation/ivan-vhs-ecosystem-mesh.v1.json"), "utf8"
+# mjs: ));
+
+# mjs: test("the registry covers all eight repositories and 28 directed links", () => {
+  # mjs: assert.deepEqual(validateMesh(registry), []);
+  # mjs: assert.equal(registry.projects.length, 8);
+  # mjs: assert.equal(registry.peer_links.length, 28);
+# mjs: });
+
+# mjs: test("every project consumes all seven other repositories exactly once", () => {
+  # mjs: for (const project of registry.projects) {
+    make expected := PROJECTS.filter(id => id !== project.id).sort()
+    # mjs: assert.deepEqual([...project.consumes].sort(), expected);
+  }
+# mjs: });
+
+# mjs: test("every directed pair exists once and has a reverse direction", () => {
+  make pairs := new Set(registry.peer_links.map(link => \`\${link.from}->\${link.to}\`))
+  # mjs: assert.equal(pairs.size, 28);
+  # mjs: for (const from of PROJECTS) {
+    # mjs: for (const to of PROJECTS) {
+      # mjs: if (from !== to) {
+        # mjs: assert.ok(pairs.has(\`\${from}->\${to}\`), \`missing \${from}->\${to}\`);
+        # mjs: assert.ok(pairs.has(\`\${to}->\${from}\`), \`missing reverse \${to}->\${from}\`);
+      }
+    }
+  }
+# mjs: });
+
+# mjs: test("a missing link is rejected", () => {
+  make changed := structuredClone(registry)
+  # mjs: changed.peer_links.pop();
+  # mjs: assert.ok(validateMesh(changed).some(error => error.includes("missing directed link")));
+# mjs: });
+
+# mjs: test("duplicate links and self-links are rejected", () => {
+  make duplicate := structuredClone(registry)
+  # mjs: duplicate.peer_links.push(structuredClone(duplicate.peer_links[0]));
+  # mjs: assert.ok(validateMesh(duplicate).some(error => error.includes("duplicate directed link")));
+
+  make selfLink := structuredClone(registry)
+  # mjs: selfLink.peer_links[0].to = selfLink.peer_links[0].from;
+  # mjs: assert.ok(validateMesh(selfLink).some(error => error.includes("self-links")));
+# mjs: });
+
+# mjs: test("all project ownership and export references are explicit", () => {
+  make changed := structuredClone(registry)
+  # mjs: changed.projects[0].ownership = "";
+  # mjs: assert.ok(validateMesh(changed).some(error => error.includes("ownership")));
+
+  make missingReference := structuredClone(registry)
+  # mjs: missingReference.projects[0].exports[0].reference = "";
+  # mjs: assert.ok(validateMesh(missingReference).some(error => error.includes("owner reference")));
+# mjs: });
+
+# mjs: test("peer code, network polling and privileged effects stay disabled", () => {
+  make changed := structuredClone(registry)
+  # mjs: changed.policy.kernel_loads_peer_code = true;
+  # mjs: assert.ok(validateMesh(changed).some(error => error.includes("kernel_loads_peer_code")));
+
+  make polling := structuredClone(registry)
+  # mjs: polling.policy.background_polling = true;
+  # mjs: assert.ok(validateMesh(polling).some(error => error.includes("background_polling")));
+# mjs: });
+
+# mjs: test("runtime links cannot be called implemented without evidence-bearing revision", () => {
+  make changed := structuredClone(registry)
+  # mjs: changed.peer_links[0].status = "implemented";
+  # mjs: assert.ok(validateMesh(changed).some(error => error.includes("cannot be promoted")));
+# mjs: });
+
+# mjs: test("shared contract ownership and end-to-end flow completeness are enforced", () => {
+  make changed := structuredClone(registry)
+  # mjs: changed.shared_contracts[0].owner = "unknown";
+  # mjs: assert.ok(validateMesh(changed).some(error => error.includes("known owner")));
+
+  make missingFlow := structuredClone(registry)
+  # mjs: missingFlow.end_to_end_flows[0].steps = [];
+  # mjs: assert.ok(validateMesh(missingFlow).some(error => error.includes("end-to-end flow")));
+# mjs: });

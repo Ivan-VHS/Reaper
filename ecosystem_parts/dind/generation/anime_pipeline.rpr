@@ -1,0 +1,240 @@
+# DIND Anime Production Pipeline.
+# This is the Reaper application-logic layer for a real, adapter-executed
+# short-anime production. It compiles the feature pipeline and binds peer
+# repositories through contracts; it never fabricates provider or render evidence.
+
+import "brief.rpr" as brief
+import "feature_pipeline.rpr" as feature
+import "finishing_profile.rpr" as finishing
+import "../integrations/production_mesh.rpr" as mesh
+
+export craft append_unique(values, additions) {
+    vary result := values
+    each item in additions {
+        when not contains(result, item) {
+            change result := push(result, item)
+        }
+    }
+    yield result
+}
+
+export craft anime_short_profile_valid(video_brief, finishing_profile, output_format) {
+    when not brief.video_brief_valid(video_brief) { yield false }
+    when not finishing.cinema_master_profile_valid(finishing_profile) { yield false }
+    when video_brief[4] != "anime" { yield false }
+    when video_brief[5] != "text-to-video" and video_brief[5] != "script-to-video" { yield false }
+    when video_brief[6] < 240 or video_brief[6] > 4320 { yield false }
+    when video_brief[7] != 24 or video_brief[8] != 1 { yield false }
+    when video_brief[9] < 1280 or video_brief[10] < 720 { yield false }
+    when video_brief[9] > 3840 or video_brief[10] > 2160 { yield false }
+    when output_format != "mp4" or finishing_profile[2] != "mp4" { yield false }
+    when finishing_profile[4] != video_brief[9] or finishing_profile[5] != video_brief[10] { yield false }
+    when finishing_profile[6] != video_brief[7] or finishing_profile[7] != video_brief[8] { yield false }
+    yield true
+}
+
+export craft anime_package_valid(video_brief, story_plan_value, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile, audio_plan, output_format) {
+    when not anime_short_profile_valid(video_brief, finishing_profile, output_format) { yield false }
+    when not feature.feature_package_valid(video_brief, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile) { yield false }
+    when kind(audio_plan) != "list" or size(audio_plan) != 7 { yield false }
+    when audio_plan[0] != video_brief[13] { yield false }
+    yield true
+}
+
+export craft compile_short_anime(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile, request_id, output_path, output_format, motion_library_ref) {
+    when not anime_package_valid(video_brief, story_plan_value, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile, audio_plan, output_format) {
+        yield ["error", "DIND-ANIME-0101", "The anime brief, storyboard, bibles, audio plan or MP4 finishing profile failed validation.", []]
+    }
+    when kind(request_id) != "text" or size(trim(request_id)) == 0 {
+        yield ["error", "DIND-ANIME-0102", "A stable request id is required.", []]
+    }
+    when kind(output_path) != "text" or size(trim(output_path)) == 0 or not contains(output_path, ".mp4") {
+        yield ["error", "DIND-ANIME-0103", "The delivery path must be a project-relative .mp4 path.", []]
+    }
+    when kind(motion_library_ref) != "text" {
+        yield ["error", "DIND-ANIME-0104", "Potreby motion-library reference must be text; use an empty string when not requested.", []]
+    }
+
+    make base_result := feature.compile_feature_film(
+        video_brief,
+        story_plan_value,
+        shots,
+        models,
+        providers,
+        audio_plan,
+        preferred_model_id,
+        character_bibles,
+        world_bibles,
+        creative_direction,
+        storyboard_panels,
+        finishing_profile,
+        request_id,
+        output_path,
+        output_format
+    )
+    when base_result[0] != "ok" { yield base_result }
+
+    make manifest := base_result[1]
+    when manifest["schema"] != "dind.host_dispatch.v1" or len(manifest["jobs"]) < 3 {
+        yield ["error", "DIND-ANIME-0105", "The feature compiler returned an incomplete host manifest.", []]
+    }
+
+    make preflight_job := manifest["jobs"][0]
+    make feature_job := manifest["jobs"][1]
+    make mesh_job := mesh.production_mesh_preflight_job(
+        video_brief[1],
+        request_id,
+        preflight_job["job_id"],
+        video_brief[13],
+        motion_library_ref
+    )
+    make has_motion_library := size(trim(motion_library_ref)) > 0
+    make motion_job := mesh.motion_import_job(
+        video_brief[1],
+        request_id,
+        motion_library_ref,
+        mesh_job["job_id"]
+    )
+
+    change feature_job["depends_on_job_ids"] := push(feature_job["depends_on_job_ids"], mesh_job["job_id"])
+    change feature_job["inputs"]["production_mesh_job_id"] := mesh_job["job_id"]
+    change feature_job["inputs"]["production_mesh_contract"] := mesh.production_mesh_contract()
+    change feature_job["inputs"]["motion_library_source"] := "Ivan-VHS/Potreby"
+    when has_motion_library {
+        change feature_job["depends_on_job_ids"] := push(feature_job["depends_on_job_ids"], motion_job["job_id"])
+        change feature_job["inputs"]["motion_library_job_id"] := motion_job["job_id"]
+        change feature_job["inputs"]["motion_library_schema"] := "dind.motion-library.v1"
+    }
+
+    vary ordered_jobs := [preflight_job, mesh_job]
+    when has_motion_library {
+        change ordered_jobs := push(ordered_jobs, motion_job)
+    }
+    change ordered_jobs := push(ordered_jobs, feature_job)
+
+    each index in range(2, len(manifest["jobs"])) {
+        make job := manifest["jobs"][index]
+
+        when job["operation"] == "compositing.render_graph" {
+            change job["inputs"]["execution_owner"] := "Ivan-VHS/DAK"
+            change job["inputs"]["gpu_backend_policy"] := "qualified_DAK_host_GPU"
+            change job["required_capabilities"] := append_unique(job["required_capabilities"], ["render.gpu_compute"])
+        }
+
+        when job["operation"] == "audio.generate_for_video" {
+            change job["provider_hint"] := "VentuSample"
+            change job["inputs"]["owner_repository"] := "Ivan-VHS/VentuSample"
+            change job["inputs"]["audio_exchange_contract"] := "integrations/ventusample/audio-exchange.v1.json"
+            change job["inputs"]["audio_engine_owner"] := "VentuSample_only"
+            change job["inputs"]["requested_stems"] := ["dry", "wet", "attack", "body", "tail"]
+            change job["inputs"]["preserve_sample_rate"] := 48000
+            change job["outputs"]["stems"] := ["dry", "wet", "attack", "body", "tail"]
+            change job["required_capabilities"] := append_unique(job["required_capabilities"], ["audio.ventusample.wav_stems"])
+        }
+
+        when job["operation"] == "audio.mix_and_master" {
+            change job["provider_hint"] := "VentuSample"
+            change job["inputs"]["owner_repository"] := "Ivan-VHS/VentuSample"
+            change job["inputs"]["audio_exchange_contract"] := "integrations/ventusample/audio-exchange.v1.json"
+            change job["inputs"]["audio_engine_owner"] := "VentuSample_only"
+            change job["inputs"]["deliver_stems"] := true
+            change job["required_capabilities"] := append_unique(job["required_capabilities"], ["audio.ventusample.mix_master"])
+        }
+
+        when job["operation"] == "render.timeline_master" {
+            change job["inputs"]["platform_owner"] := "Ivan-VHS/DAK"
+            change job["inputs"]["codec_execution"] := "qualified_DAK_media_host"
+            change job["inputs"]["mux_audio_owner"] := "Ivan-VHS/VentuSample"
+            change job["inputs"]["require_mp4_container_probe"] := true
+            change job["inputs"]["require_independent_playback_check"] := true
+            change job["required_capabilities"] := append_unique(job["required_capabilities"], ["media.codec_encode", "render.gpu_compute"])
+            when video_brief[13] != "none" {
+                change job["required_capabilities"] := append_unique(job["required_capabilities"], ["audio.ventusample.wav_stems", "audio.ventusample.mix_master"])
+            }
+        }
+
+        change ordered_jobs := push(ordered_jobs, job)
+    }
+
+    make original_qc_job := ordered_jobs[len(ordered_jobs) - 1]
+    when original_qc_job["operation"] != "render.validate_master" {
+        yield ["error", "DIND-ANIME-0107", "The base feature pipeline did not end with master QC.", []]
+    }
+
+    make kaskad_job := mesh.kaskad_evidence_job(
+        manifest["plan_id"],
+        original_qc_job["job_id"],
+        output_path,
+        video_brief[9],
+        video_brief[10],
+        video_brief[7],
+        video_brief[8],
+        video_brief[6]
+    )
+    make sam_job := mesh.sam_release_gate_job(manifest["plan_id"], kaskad_job["job_id"], output_path)
+    make kungen_job := mesh.kungen_production_record_job(manifest["plan_id"], sam_job["job_id"], output_path)
+
+    change ordered_jobs := push(ordered_jobs, kaskad_job)
+    change ordered_jobs := push(ordered_jobs, sam_job)
+    change ordered_jobs := push(ordered_jobs, kungen_job)
+
+    change manifest["jobs"] := ordered_jobs
+    change manifest["job_count"] := len(ordered_jobs)
+    change manifest["required_host_capabilities"] := append_unique(
+        manifest["required_host_capabilities"],
+        mesh.production_mesh_required_capabilities(video_brief[13], motion_library_ref)
+    )
+    change manifest["required_host_capabilities"] := append_unique(manifest["required_host_capabilities"], kaskad_job["required_capabilities"])
+    change manifest["required_host_capabilities"] := append_unique(manifest["required_host_capabilities"], sam_job["required_capabilities"])
+    change manifest["optional_post_release_capabilities"] := kungen_job["required_capabilities"]
+    change manifest["optional_documentation_job_ids"] := [kungen_job["job_id"]]
+    change manifest["production_mesh"] := mesh.production_mesh_contract()
+    change manifest["required_peer_repositories"] := mesh.production_mesh_repositories()
+    change manifest["source_language"] := "Reaper"
+    change manifest["source_extension"] := ".rpr"
+    change manifest["application_logic_policy"] := "Reaper_only"
+    change manifest["delivery_contract"] := "dind.anime-short-mp4.v1"
+    change manifest["delivery_path"] := output_path
+    change manifest["delivery_container"] := "mp4"
+    change manifest["delivery_acceptance"] := "awaiting_host_execution_and_evidence"
+    change manifest["plan_is_not_execution"] := true
+    change manifest["generated_media_exists"] := false
+
+    yield ["ok", manifest]
+}
+
+export craft anime_pipeline_state() {
+    yield [
+        ["prompt_and_story_compilation", "Reaper", "implemented"],
+        ["character_world_storyboard_and_keyframe_preparation", "DIND feature pipeline", "contract_and_host_required"],
+        ["platform_gpu_and_codec_execution", "DAK", "adapter_required"],
+        ["hardware_profile_and_benchmark_evidence", "Pytyliki", "adapter_required"],
+        ["frame_indexed_motion_clip_import", "Potreby", "optional_adapter_required_when_requested"],
+        ["dialogue_music_effects_wav_stems_and_mix", "VentuSample", "adapter_required_when_audio_enabled"],
+        ["device_inventory_evidence", "OPlague", "read_only_adapter_required"],
+        ["temporal_numeric_and_render_evidence", "Kaskad", "adapter_required"],
+        ["release_policy_and_ci_evidence", "SAM", "adapter_required"],
+        ["production_record_and_handbook", "Kungen", "adapter_required"],
+        ["actual_model_inference_and_video_encoding", "qualified provider and host", "not_claimed_until_evidence"]
+    ]
+}
+
+export craft anime_execution_boundary() {
+    yield {
+        "source_language": "Reaper",
+        "source_extension": ".rpr",
+        "control_plane": "DIND Reaper modules",
+        "render_host": "permissioned DAK/DIND host adapter",
+        "video_inference": "qualified local or remote provider adapter",
+        "audio_owner": "VentuSample",
+        "motion_library_owner": "Potreby",
+        "hardware_evidence_owner": "Pytyliki",
+        "device_evidence_owner": "OPlague",
+        "numeric_evidence_owner": "Kaskad",
+        "release_policy_owner": "SAM",
+        "production_documentation_owner": "Kungen",
+        "credentials_in_source": false,
+        "plan_is_execution": false,
+        "mp4_claim_requires": ["provider provenance", "output checksum", "container probe", "independent playback", "master QC"]
+    }
+}

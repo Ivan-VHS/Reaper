@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/cli.py
+# Target language: Reaper (.rpr)
+
+# Canonical DAK entry point; implementation remains in the legacy module during migration.
+# py-import: from duckos_services.cli import main
+make __all__ := ["main"]

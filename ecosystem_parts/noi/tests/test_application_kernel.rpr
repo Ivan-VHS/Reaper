@@ -1,0 +1,186 @@
+# Converted from Python: tests/test_application_kernel.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import threading
+# py-import: import time
+# py-import: import pytest
+# py-import: from noi.application_kernel import ApplicationKernel, DuplicateServiceError, KernelClosedError, KernelError, ServiceNotFoundError
+craft _wait_for_completion(kernel) {
+    make deadline := (time["monotonic"]() + timeout)
+    while (time["monotonic"]() < deadline) {
+        make completed := kernel["drain_completions"]()
+        if completed {
+            yield completed
+        }
+        make _ := time["sleep"](0.005)
+    }
+    # py-stmt: raise AssertionError('worker completion was not delivered')
+}
+
+craft test_service_registry_enforces_identity_and_explicit_replacement() {
+    make kernel := ApplicationKernel()
+    make service := object()
+    make replacement := object()
+    make _ := kernel["register_service"]("settings", service)
+    # py-stmt: assert kernel.resolve_service('settings') is service
+    # py-stmt: assert kernel.services.names() == ('settings',)
+    # py-with: pytest.raises(DuplicateServiceError)
+    make _ := kernel["register_service"]("settings", replacement)
+    make _ := kernel["register_service"]("settings", replacement, true)
+    # py-stmt: assert kernel.resolve_service('settings') is replacement
+    # py-stmt: assert kernel.unregister_service('settings') is True
+    # py-with: pytest.raises(ServiceNotFoundError)
+    make _ := kernel["resolve_service"]("settings")
+    make _ := kernel["close"]()
+}
+
+craft test_worker_completion_is_returned_as_data_not_ui_callback() {
+    make kernel := ApplicationKernel(1)
+    make _ := kernel["submit"]("sample", "lambda token: {'value': 42}", "sample")
+    make results := _wait_for_completion(kernel)
+    # py-stmt: assert results[0].name == 'sample'
+    # py-stmt: assert results[0].result == {'value': 42}
+    # py-stmt: assert results[0].succeeded
+    make _ := kernel["close"]()
+}
+
+craft test_key_replacement_cooperatively_cancels_obsolete_work() {
+    make kernel := ApplicationKernel(1)
+    make started := threading["Event"]()
+    make release := threading["Event"]()
+    craft slow(token) {
+        make _ := started["set"]()
+        make _ := release["wait"](1)
+        yield "obsolete"
+    }
+
+    make first := kernel["submit"]("probe", slow, "active-probe")
+    # py-stmt: assert started.wait(timeout=1)
+    make second := kernel["submit"]("probe", "lambda token: 'current'", "active-probe", true)
+    # py-stmt: assert first.token.cancelled
+    make _ := release["set"]()
+    make completions := _wait_for_completion(kernel)
+    while (len(completions) < 2) {
+        make _ := completions["extend"](_wait_for_completion(kernel))
+    }
+    make by_id := "{item.task_id: item for item in completions}"
+    # py-stmt: assert by_id[first.task_id].cancelled
+    # py-stmt: assert by_id[second.task_id].succeeded
+    # py-stmt: assert by_id[second.task_id].result == 'current'
+    make _ := kernel["close"]()
+}
+
+craft test_worker_exceptions_are_reported_as_failed_completions() {
+    make kernel := ApplicationKernel()
+    craft fail(token) {
+        # py-stmt: raise RuntimeError('decode failed')
+    }
+
+    make _ := kernel["submit"]("decode", fail)
+    make completion := _wait_for_completion(kernel)[0]
+    # py-stmt: assert not completion.succeeded
+    # py-stmt: assert isinstance(completion.error, RuntimeError)
+    # py-stmt: assert str(completion.error) == 'decode failed'
+    make _ := kernel["close"]()
+}
+
+craft test_cancelled_worker_does_not_publish_a_stale_result() {
+    make kernel := ApplicationKernel(1)
+    make started := threading["Event"]()
+    make release := threading["Event"]()
+    craft work(token) {
+        make _ := started["set"]()
+        make _ := release["wait"](1)
+        make _ := token["raise_if_cancelled"]()
+        yield "must not surface"
+    }
+
+    make task := kernel["submit"]("media-probe", work, "media-probe")
+    # py-stmt: assert started.wait(timeout=1)
+    # py-stmt: assert kernel.cancel('media-probe')
+    make _ := release["set"]()
+    make completion := _wait_for_completion(kernel)[0]
+    # py-stmt: assert completion.task_id == task.task_id
+    # py-stmt: assert completion.cancelled
+    # py-stmt: assert completion.result is None
+    make _ := kernel["close"]()
+}
+
+craft test_shutdown_cancels_tasks_and_rejects_new_work() {
+    make kernel := ApplicationKernel(1)
+    make started := threading["Event"]()
+    make release := threading["Event"]()
+    craft work(token) {
+        make _ := started["set"]()
+        make _ := release["wait"](1)
+        make _ := token["raise_if_cancelled"]()
+    }
+
+    make task := kernel["submit"]("pending", work)
+    # py-stmt: assert started.wait(timeout=1)
+    make _ := kernel["close"](false)
+    # py-stmt: assert kernel.closed
+    # py-stmt: assert task.token.cancelled
+    # py-with: pytest.raises(KernelClosedError)
+    make _ := kernel["submit"]("late", "lambda token: None")
+    make _ := release["set"]()
+}
+
+craft test_invalid_limits_and_duplicate_active_keys_are_rejected() {
+    # py-with: pytest.raises(ValueError)
+    make _ := ApplicationKernel(0)
+    make kernel := ApplicationKernel()
+    make started := threading["Event"]()
+    make release := threading["Event"]()
+    craft held(token) {
+        make _ := started["set"]()
+        make _ := release["wait"](1)
+        yield 1
+    }
+
+    make _ := kernel["submit"]("first", held, "same")
+    # py-stmt: assert started.wait(timeout=1)
+    # py-with: pytest.raises(KernelError)
+    make _ := kernel["submit"]("second", "lambda token: 2", "same")
+    # py-with: pytest.raises(ValueError)
+    make _ := kernel["drain_completions"](0)
+    make _ := release["set"]()
+    make _ := kernel["close"](true)
+}
+
+craft test_worker_pool_respects_its_concurrency_bound() {
+    make kernel := ApplicationKernel(2)
+    make lock := threading["Lock"]()
+    make release := threading["Event"]()
+    make started := threading["Event"]()
+    make active := 0
+    make peak := 0
+    craft work(token) {
+        # py-stmt: nonlocal active, peak
+        # py-with: lock
+        change active := (active + 1)
+        make peak := max(peak, active)
+        if (active == 2) {
+            make _ := started["set"]()
+        }
+        make _ := release["wait"](1)
+        # py-with: lock
+        change active := (active - 1)
+        yield "done"
+    }
+
+    each index in range(4) {
+        make _ := kernel["submit"]("job-" ++ text(index), work)
+    }
+    # py-stmt: assert started.wait(timeout=1)
+    # py-with: lock
+    # py-stmt: assert peak == 2
+    make _ := release["set"]()
+    make completions := []
+    while (len(completions) < 4) {
+        make _ := completions["extend"](_wait_for_completion(kernel))
+    }
+    # py-stmt: assert len(completions) == 4
+    make _ := kernel["close"](true)
+}

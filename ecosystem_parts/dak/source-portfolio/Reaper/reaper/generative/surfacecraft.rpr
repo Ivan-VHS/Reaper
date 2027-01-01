@@ -1,0 +1,230 @@
+# Surfacecraft — deterministic procedural surfaces, repeat patterns and material maps.
+# Contract: reaper.visual.surfacecraft.v1
+# Raster/PBR binaries and fabrication machine drivers are separate adapters.
+
+export craft surfacecraft_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft surfacecraft_color_valid(color) {
+    yield contains(["#000000", "#ffffff", "#202020", "#f5f5f5", "#3157d5", "#d54231", "#16865b", "#e6b84b", "#8b5cf6", "#64748b"], color)
+}
+
+export craft surfacecraft_noise_field(width, height, seed) {
+    when not surfacecraft_integer(width, 1, 64) or not surfacecraft_integer(height, 1, 64) or not surfacecraft_integer(seed, 0, 2147483646) {
+        yield ["ERR", "SURF-0001", "noise field dimensions or seed are outside bounds"]
+    }
+    vary state := seed + 1
+    vary rows := []
+    vary y := 0
+    loop while y < height {
+        vary row := []
+        vary x := 0
+        loop while x < width {
+            change state := (state * 48271 + 1) % 2147483647
+            change row := push(row, state % 256)
+            change x := x + 1
+        }
+        change rows := push(rows, row)
+        change y := y + 1
+    }
+    yield ["OK", ["reaper.surfacecraft.noise.v1", width, height, seed, rows]]
+}
+
+export craft surfacecraft_pattern_svg(style, columns, rows, cell_size, seed, foreground, background) {
+    when not contains(["dots", "checker", "diagonal", "diamond", "weave"], style) {
+        yield ["ERR", "SURF-0002", "pattern style is unsupported"]
+    }
+    when not surfacecraft_integer(columns, 1, 32) or not surfacecraft_integer(rows, 1, 32) or not surfacecraft_integer(cell_size, 2, 128) or not surfacecraft_integer(seed, 0, 2147483646) {
+        yield ["ERR", "SURF-0003", "pattern dimensions are outside bounds"]
+    }
+    when not surfacecraft_color_valid(foreground) or not surfacecraft_color_valid(background) {
+        yield ["ERR", "SURF-0004", "pattern palette is outside the safe color set"]
+    }
+    when (style == "checker" or style == "dots" or style == "diamond") and (columns % 2 != 0 or rows % 2 != 0) {
+        yield ["ERR", "SURF-0025", "checker, dot and diamond repeat periods must be even on both axes"]
+    }
+    when style == "diagonal" and (columns % 3 != 0 or rows % 3 != 0) {
+        yield ["ERR", "SURF-0026", "diagonal repeat periods must be multiples of three"]
+    }
+    when style == "weave" and columns % 2 != 0 {
+        yield ["ERR", "SURF-0027", "weave repeat width must be even"]
+    }
+    make width := columns * cell_size
+    make height := rows * cell_size
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\"><rect width=\"100%\" height=\"100%\" fill=\"" ++ background ++ "\"/>"
+    vary y := 0
+    loop while y < rows {
+        vary x := 0
+        loop while x < columns {
+            make px := x * cell_size
+            make py := y * cell_size
+            when style == "dots" {
+                when (x + y + seed) % 2 == 0 {
+                    change svg := svg ++ "<circle cx=\"" ++ text(px + cell_size // 2) ++ "\" cy=\"" ++ text(py + cell_size // 2) ++ "\" r=\"" ++ text(cell_size // 5) ++ "\" fill=\"" ++ foreground ++ "\"/>"
+                }
+            }
+            when style == "checker" {
+                when (x + y + seed) % 2 == 0 {
+                    change svg := svg ++ "<rect x=\"" ++ text(px) ++ "\" y=\"" ++ text(py) ++ "\" width=\"" ++ text(cell_size) ++ "\" height=\"" ++ text(cell_size) ++ "\" fill=\"" ++ foreground ++ "\"/>"
+                }
+            }
+            when style == "diagonal" {
+                when (x - y + seed) % 3 == 0 {
+                    change svg := svg ++ "<path d=\"M" ++ text(px) ++ " " ++ text(py + cell_size) ++ "L" ++ text(px + cell_size) ++ " " ++ text(py) ++ "\" stroke=\"" ++ foreground ++ "\" stroke-width=\"2\"/>"
+                }
+            }
+            when style == "diamond" {
+                when (x + y + seed) % 2 == 0 {
+                    change svg := svg ++ "<path d=\"M" ++ text(px + cell_size // 2) ++ " " ++ text(py) ++ "L" ++ text(px + cell_size) ++ " " ++ text(py + cell_size // 2) ++ "L" ++ text(px + cell_size // 2) ++ " " ++ text(py + cell_size) ++ "L" ++ text(px) ++ " " ++ text(py + cell_size // 2) ++ "Z\" fill=\"" ++ foreground ++ "\"/>"
+                }
+            }
+            when style == "weave" {
+                when (x + seed) % 2 == 0 {
+                    change svg := svg ++ "<path d=\"M" ++ text(px) ++ " " ++ text(py) ++ "v" ++ text(cell_size) ++ "\" stroke=\"" ++ foreground ++ "\" stroke-width=\"2\"/>"
+                } otherwise {
+                    change svg := svg ++ "<path d=\"M" ++ text(px) ++ " " ++ text(py) ++ "h" ++ text(cell_size) ++ "\" stroke=\"" ++ foreground ++ "\" stroke-width=\"2\"/>"
+                }
+            }
+            change x := x + 1
+        }
+        change y := y + 1
+    }
+    change svg := svg ++ "</svg>"
+    yield ["OK", ["reaper.surfacecraft.pattern.v1", style, columns, rows, cell_size, svg]]
+}
+
+export craft surfacecraft_heightmap_validate(values) {
+    when kind(values) != "list" or size(values) < 1 or size(values) > 64 {
+        yield ["ERR", "SURF-0005", "heightmap must contain 1..64 rows"]
+    }
+    when kind(values[0]) != "list" or size(values[0]) < 1 or size(values[0]) > 64 {
+        yield ["ERR", "SURF-0006", "heightmap width must be 1..64"]
+    }
+    make width := size(values[0])
+    each row in values {
+        when kind(row) != "list" or size(row) != width {
+            yield ["ERR", "SURF-0007", "heightmap must be rectangular"]
+        }
+        each value in row {
+            when not surfacecraft_integer(value, 0, 255) {
+                yield ["ERR", "SURF-0008", "height values must be integers in 0..255"]
+            }
+        }
+    }
+    yield ["OK", [width, size(values)]]
+}
+
+export craft surfacecraft_heightmap_preview(values, cell_size) {
+    make checked := surfacecraft_heightmap_validate(values)
+    when checked[0] != "OK" { yield checked }
+    when not surfacecraft_integer(cell_size, 2, 32) {
+        yield ["ERR", "SURF-0009", "heightmap preview cell size must be 2..32"]
+    }
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(checked[1][0] * cell_size) ++ " " ++ text(checked[1][1] * cell_size) ++ "\" shape-rendering=\"crispEdges\">"
+    vary y := 0
+    each row in values {
+        vary x := 0
+        each value in row {
+            vary color := "#000000"
+            when value >= 64 { change color := "#202020" }
+            when value >= 128 { change color := "#64748b" }
+            when value >= 192 { change color := "#f5f5f5" }
+            change svg := svg ++ "<rect x=\"" ++ text(x * cell_size) ++ "\" y=\"" ++ text(y * cell_size) ++ "\" width=\"" ++ text(cell_size) ++ "\" height=\"" ++ text(cell_size) ++ "\" fill=\"" ++ color ++ "\"/>"
+            change x := x + 1
+        }
+        change y := y + 1
+    }
+    change svg := svg ++ "</svg>"
+    yield ["OK", svg]
+}
+
+export craft surfacecraft_halftone_svg(matrix, cell_size, color) {
+    when kind(matrix) != "list" or size(matrix) < 1 or size(matrix) > 64 or not surfacecraft_integer(cell_size, 2, 64) or not surfacecraft_color_valid(color) {
+        yield ["ERR", "SURF-0010", "halftone matrix or cell size is invalid"]
+    }
+    when kind(matrix[0]) != "list" or size(matrix[0]) < 1 or size(matrix[0]) > 64 {
+        yield ["ERR", "SURF-0011", "halftone width must be 1..64"]
+    }
+    make width := size(matrix[0])
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width * cell_size) ++ " " ++ text(size(matrix) * cell_size) ++ "\">"
+    vary y := 0
+    each row in matrix {
+        when kind(row) != "list" or size(row) != width {
+            yield ["ERR", "SURF-0012", "halftone matrix must be rectangular"]
+        }
+        vary x := 0
+        each value in row {
+            when not surfacecraft_integer(value, 0, 100) {
+                yield ["ERR", "SURF-0013", "halftone intensity must be 0..100"]
+            }
+            when value > 0 {
+                vary radius := value * cell_size // 200
+                when radius < 1 { change radius := 1 }
+                change svg := svg ++ "<circle cx=\"" ++ text(x * cell_size + cell_size // 2) ++ "\" cy=\"" ++ text(y * cell_size + cell_size // 2) ++ "\" r=\"" ++ text(radius) ++ "\" fill=\"" ++ color ++ "\"/>"
+            }
+            change x := x + 1
+        }
+        change y := y + 1
+    }
+    change svg := svg ++ "</svg>"
+    yield ["OK", svg]
+}
+
+export craft surfacecraft_material_contract(name, width, height, channels, bit_depth) {
+    when kind(name) != "text" or size(trim(name)) == 0 or size(name) > 64 {
+        yield ["ERR", "SURF-0014", "material name must contain 1..64 characters"]
+    }
+    when not surfacecraft_integer(width, 1, 8192) or not surfacecraft_integer(height, 1, 8192) or not contains([8, 16, 32], bit_depth) {
+        yield ["ERR", "SURF-0015", "material dimensions or bit depth are invalid"]
+    }
+    when kind(channels) != "list" or size(channels) != 5 {
+        yield ["ERR", "SURF-0016", "PBR channel set must contain five maps"]
+    }
+    each channel in channels {
+        when kind(channel) != "text" or not contains(["albedo", "normal", "roughness", "metallic", "ambient_occlusion"], channel) {
+            yield ["ERR", "SURF-0017", "unknown PBR channel"]
+        }
+    }
+    when size(unique(channels)) != 5 {
+        yield ["ERR", "SURF-0018", "PBR channel identifiers must be unique"]
+    }
+    yield ["OK", ["reaper.surfacecraft.pbr.v1", name, width, height, channels, bit_depth, "metadata_only_until_raster_backend"]]
+}
+
+export craft surfacecraft_damage_profile(seed, crack_density, wear, edge_chipping) {
+    when not surfacecraft_integer(seed, 0, 2147483646) or not surfacecraft_integer(crack_density, 0, 100) or not surfacecraft_integer(wear, 0, 100) or not surfacecraft_integer(edge_chipping, 0, 100) {
+        yield ["ERR", "SURF-0019", "damage profile values must be integer percentages"]
+    }
+    yield ["OK", ["reaper.surfacecraft.damage.v1", seed, crack_density, wear, edge_chipping]]
+}
+
+export craft surfacecraft_wave_profile(period, amplitude, phase, layers) {
+    when not surfacecraft_integer(period, 1, 4096) or not surfacecraft_integer(amplitude, 0, 2048) or not surfacecraft_integer(phase, 0, 4095) or not surfacecraft_integer(layers, 1, 32) {
+        yield ["ERR", "SURF-0020", "wave profile is outside bounds"]
+    }
+    yield ["OK", ["reaper.surfacecraft.wave.v1", period, amplitude, phase, layers, "periodic-fixed-point-preview"]]
+}
+
+export craft surfacecraft_frame_svg(width, height, border, color, background) {
+    when not surfacecraft_integer(width, 16, 4096) or not surfacecraft_integer(height, 16, 4096) or not surfacecraft_integer(border, 1, 128) or border * 2 >= width or border * 2 >= height or not surfacecraft_color_valid(color) or not surfacecraft_color_valid(background) {
+        yield ["ERR", "SURF-0021", "frame dimensions, border or palette are invalid"]
+    }
+    make svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\"><rect width=\"100%\" height=\"100%\" fill=\"" ++ background ++ "\"/><rect x=\"" ++ text(border // 2) ++ "\" y=\"" ++ text(border // 2) ++ "\" width=\"" ++ text(width - border) ++ "\" height=\"" ++ text(height - border) ++ "\" fill=\"none\" stroke=\"" ++ color ++ "\" stroke-width=\"" ++ text(border) ++ "\"/></svg>"
+    yield ["OK", svg]
+}
+
+export craft surfacecraft_laser_path_validate(points, closed) {
+    when kind(points) != "list" or size(points) < 2 or size(points) > 2048 or kind(closed) != "boolean" {
+        yield ["ERR", "SURF-0022", "laser path needs 2..2048 points and a boolean closure flag"]
+    }
+    each point in points {
+        when kind(point) != "list" or size(point) != 2 {
+            yield ["ERR", "SURF-0023", "laser path point must have x and y"]
+        }
+        when kind(point[0]) != "number" or kind(point[1]) != "number" or point[0] != point[0] or point[1] != point[1] or point[0] < 0 or point[0] > 100000 or point[1] < 0 or point[1] > 100000 {
+            yield ["ERR", "SURF-0024", "laser path coordinates must be bounded nonnegative numbers"]
+        }
+    }
+    yield ["OK", ["reaper.surfacecraft.fabrication-path.v1", points, closed, "vector-only-no-device-dispatch"]]
+}

@@ -1,0 +1,33 @@
+# Converted from Python: integrated/Reaper/tests/test_cli_operators.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from reaper.cli import main
+# class OperatorCatalogueCliTests(unittest.TestCase)
+craft OperatorCatalogueCliTests__test_text_catalogue_entry_point(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["--operators"])
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertIn"]("ID", output["getvalue"]())
+    make _ := self["assertIn"]("NAME", output["getvalue"]())
+}
+
+craft OperatorCatalogueCliTests__test_json_catalogue_entry_point(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["--operators-json"])
+    make _ := self["assertEqual"](code, 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertIsInstance"](payload, list)
+    make _ := self["assertTrue"](payload)
+    make _ := self["assertTrue"](all("(isinstance(item, dict) for item in payload)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

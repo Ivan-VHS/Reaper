@@ -1,0 +1,98 @@
+# DIND Render Dispatch Governor v1
+# Selects a provider from declared capacity evidence; it does not execute inference.
+# A submitted job is not complete until media, checksums and QC evidence are reconciled.
+
+export craft dind_local_queue_pulse_ms() {
+    yield 730
+}
+
+export craft dind_provider_poll_floor_ms() {
+    yield 5000
+}
+
+# Provider: [provider_id, state, queued_jobs, capacity, latency_ms,
+#            failure_percent, workflow_supported].
+export craft dind_provider_valid(provider) {
+    when kind(provider) != "list" or size(provider) != 7 { yield false }
+    when kind(provider[0]) != "text" or size(provider[0]) == 0 { yield false }
+    when provider[1] != "ready" and provider[1] != "busy" and provider[1] != "offline" { yield false }
+    when kind(provider[2]) != "number" or provider[2] < 0 { yield false }
+    when kind(provider[3]) != "number" or provider[3] < 1 or provider[2] > provider[3] { yield false }
+    when kind(provider[4]) != "number" or provider[4] < 0 { yield false }
+    when kind(provider[5]) != "number" or provider[5] < 0 or provider[5] > 100 { yield false }
+    when kind(provider[6]) != "boolean" { yield false }
+    yield true
+}
+
+# Lowest queue/capacity ratio wins; latency and original order are deterministic tie-breaks.
+export craft dind_select_provider(providers, failure_limit_percent) {
+    when kind(providers) != "list" or kind(failure_limit_percent) != "number" or
+         failure_limit_percent < 0 or failure_limit_percent > 100 {
+        yield ["invalid", -1]
+    }
+    vary selected := -1
+    vary selected_latency := 0
+    vary selected_load := 0
+    vary selected_capacity := 1
+    vary index := 0
+    each provider in providers {
+        when not dind_provider_valid(provider) { yield ["invalid", -1] }
+        when provider[1] == "ready" and provider[6] and
+             provider[2] < provider[3] and provider[5] <= failure_limit_percent {
+            when selected < 0 or
+                 provider[2] * selected_capacity < selected_load * provider[3] or
+                 (provider[2] * selected_capacity == selected_load * provider[3] and
+                  provider[4] < selected_latency) {
+                change selected := index
+                change selected_latency := provider[4]
+                change selected_load := provider[2]
+                change selected_capacity := provider[3]
+            }
+        }
+        change index := index + 1
+    }
+    when selected < 0 { yield ["backpressure", -1] }
+    yield ["provider-selected", selected]
+}
+
+# A remote timeout with uncertain state must be polled/reconciled, not re-submitted.
+export craft dind_dispatch_retry_disposition(idempotency_key, remote_state_uncertain,
+                                             status, attempt, max_attempts) {
+    when kind(idempotency_key) != "text" or kind(remote_state_uncertain) != "boolean" or
+         kind(status) != "number" or kind(attempt) != "number" or
+         kind(max_attempts) != "number" or attempt < 1 or max_attempts < 1 {
+        yield "deny-invalid-dispatch-descriptor"
+    }
+    when remote_state_uncertain { yield "reconcile-existing-job-first" }
+    when size(idempotency_key) == 0 { yield "deny-missing-idempotency-key" }
+    when attempt >= max_attempts { yield "stop-attempt-budget" }
+    when status == 408 or status == 429 or status >= 500 {
+        yield "retry-idempotent-dispatch"
+    }
+    yield "stop-permanent-response"
+}
+
+export craft dind_retry_delay_ms(attempt) {
+    when kind(attempt) != "number" or attempt < 1 or attempt % 1 != 0 { yield 0 }
+    vary delay := 500
+    vary index := 1
+    loop while index < attempt and delay < 30000 {
+        change delay := delay * 2
+        when delay > 30000 { change delay := 30000 }
+        change index := index + 1
+    }
+    yield delay
+}
+
+assert(dind_local_queue_pulse_ms() == 730, "local queue pulse")
+assert(dind_provider_poll_floor_ms() == 5000, "remote provider poll floor")
+assert(dind_select_provider([
+    ["cloud-a", "ready", 7, 10, 120, 2, true],
+    ["local-b", "ready", 2, 10, 300, 1, true],
+    ["offline-c", "offline", 0, 10, 10, 0, true]
+], 10) == ["provider-selected", 1], "least-loaded eligible provider chosen")
+assert(dind_dispatch_retry_disposition("job-123", true, 503, 1, 4) ==
+       "reconcile-existing-job-first", "uncertain remote job is reconciled")
+assert(dind_dispatch_retry_disposition("", false, 503, 1, 4) ==
+       "deny-missing-idempotency-key", "dispatch requires idempotency key")
+assert(dind_retry_delay_ms(8) == 30000, "retry delay is bounded")

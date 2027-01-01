@@ -1,0 +1,137 @@
+# Converted from Python: integrated/Reaper/reaper/compass/system.py
+# Target language: Reaper (.rpr)
+
+# Composable compass assembly exposing all 45 named component models.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from .common import CompassError, HeadingReading, finite_number, normalize_degrees
+# py-import: from .electronics import AdjustmentScrew, Backlight, Binnacle, DeviationMagnets, DisplayController, Inclinometer, Magnetometer
+# py-import: from .housing import CompassCase, CompassCover, CompassMirror, CompassPlatform, CoverGlass, GimbalMount, Lanyard, LanyardLoop, SealRing, WristStrap
+# py-import: from .magnetic import CompassCard, Counterweight, DampingFluid, ExpansionMembrane, JewelBearing, LiquidCapsule, MagneticNeedle, NeedleArrestor, PivotAxis, ReleaseButton
+# py-import: from .scales import BezelRing, CoordinateRuler, CourseLine, DeclinationScale, KnurledRim, LuminousMarks, MapScale, OrientingArrow, OrientingLines, RhumbGrid
+# py-import: from .sighting import BubbleLevel, Diopter, FrontSight, Magnifier, Prism, RearSight, Sight, SightingThread
+# class CompassSystem
+make case_py := field(CompassCase)
+make platform := field(CompassPlatform)
+make cover := field(CompassCover)
+make mirror := field(CompassMirror)
+make seal_ring := field(SealRing)
+make cover_glass := field(CoverGlass)
+make lanyard_loop := field(LanyardLoop)
+make lanyard := field(Lanyard)
+make wrist_strap := field(WristStrap)
+make gimbal_mount := field(GimbalMount)
+make needle := field(MagneticNeedle)
+make card := field(CompassCard)
+make pivot_axis := field(PivotAxis)
+make jewel_bearing := field(JewelBearing)
+make liquid_capsule := field(LiquidCapsule)
+make damping_fluid := field(DampingFluid)
+make expansion_membrane := field(ExpansionMembrane)
+make counterweight := field(Counterweight)
+make arrestor := field(NeedleArrestor)
+make release_button := field(ReleaseButton)
+make bezel := field(BezelRing)
+make knurled_rim := field(KnurledRim)
+make course_line := field(CourseLine)
+make orienting_lines := field(OrientingLines)
+make orienting_arrow := field(OrientingArrow)
+make rhumb_grid := field(RhumbGrid)
+make luminous_marks := field(LuminousMarks)
+make declination_scale := field(DeclinationScale)
+make coordinate_ruler := field(CoordinateRuler)
+make map_scale := field(MapScale)
+make sight := field(Sight)
+make front_sight := field(FrontSight)
+make rear_sight := field(RearSight)
+make sighting_thread := field(SightingThread)
+make magnifier := field(Magnifier)
+make prism := field(Prism)
+make diopter := field(Diopter)
+make bubble_level := field(BubbleLevel)
+make deviation_magnets := field(DeviationMagnets)
+make adjustment_screw := field(AdjustmentScrew)
+make binnacle := field(Binnacle)
+make backlight := field(Backlight)
+make magnetometer := field(Magnetometer)
+make inclinometer := field(Inclinometer)
+make display := field(DisplayController)
+make _last_reading := field(nothing, false, false)
+make _target_course := field(nothing, false, false)
+craft CompassSystem__components(self) {
+    # Return the complete stable component-name to instance mapping.
+    yield {"case": self["case"], "platform": self["platform"], "cover": self["cover"], "mirror": self["mirror"], "seal-ring": self["seal_ring"], "cover-glass": self["cover_glass"], "lanyard-loop": self["lanyard_loop"], "lanyard": self["lanyard"], "wrist-strap": self["wrist_strap"], "gimbal-mount": self["gimbal_mount"], "magnetic-needle": self["needle"], "compass-card": self["card"], "pivot-axis": self["pivot_axis"], "jewel-bearing": self["jewel_bearing"], "liquid-capsule": self["liquid_capsule"], "damping-fluid": self["damping_fluid"], "expansion-membrane": self["expansion_membrane"], "counterweight": self["counterweight"], "needle-arrestor": self["arrestor"], "release-button": self["release_button"], "bezel-ring": self["bezel"], "knurled-rim": self["knurled_rim"], "course-line": self["course_line"], "orienting-lines": self["orienting_lines"], "orienting-arrow": self["orienting_arrow"], "rhumb-grid": self["rhumb_grid"], "luminous-marks": self["luminous_marks"], "declination-scale": self["declination_scale"], "coordinate-ruler": self["coordinate_ruler"], "map-scale": self["map_scale"], "sight": self["sight"], "front-sight": self["front_sight"], "rear-sight": self["rear_sight"], "sighting-thread": self["sighting_thread"], "magnifier": self["magnifier"], "prism": self["prism"], "diopter": self["diopter"], "bubble-level": self["bubble_level"], "deviation-magnets": self["deviation_magnets"], "adjustment-screw": self["adjustment_screw"], "binnacle": self["binnacle"], "backlight": self["backlight"], "magnetometer": self["magnetometer"], "inclinometer": self["inclinometer"], "display-controller": self["display"]}
+}
+
+craft CompassSystem__accepts_environment(self, depth_m, temperature_c, dusty) {
+    yield (self["case"]["accepts_environment"](depth_m, temperature_c, dusty) and self["seal_ring"]["seals"](depth_m, dusty) and self["liquid_capsule"]["within_limits"](depth_m, temperature_c))
+}
+
+craft CompassSystem__measure(self, east_field, north_field, up_field, pitch_degrees, roll_degrees, elapsed_seconds) {
+    make elapsed := finite_number(elapsed_seconds, "elapsed time", 0.0, 3600.0)
+    if self["arrestor"]["locked"] {
+        if (self["_last_reading"] == nothing) {
+            # py-stmt: raise CompassError('cannot read a locked needle before the first measurement')
+        }
+        yield self["_last_reading"]
+    }
+    make corrected_pitch := self["counterweight"]["correct_inclination"](pitch_degrees)
+    make calibrated := self["magnetometer"]["calibrate"](east_field, north_field, up_field)
+    # py-assign: east_horizontal, north_horizontal = self.inclinometer.horizontal_components(*calibrated, pitch_degrees=corrected_pitch, roll_degrees=roll_degrees)
+    vary _tmp_assign := self["inclinometer"]["horizontal_components"](corrected_pitch, roll_degrees)
+    make east_horizontal := _tmp_assign[0]
+    make north_horizontal := _tmp_assign[1]
+    make magnetic := self["needle"]["heading"](east_horizontal, north_horizontal)
+    make corrected := self["binnacle"]["correct_mounting"](self["deviation_magnets"]["correct"](magnetic))
+    vary true_bearing := self["declination_scale"]["true_from_magnetic"](corrected)
+    if (self["_last_reading"] != nothing) {
+        change true_bearing := self["damping_fluid"]["smooth"](self["_last_reading"]["true_bearing"], true_bearing, elapsed)
+    }
+    change true_bearing := self["arrestor"]["apply"](true_bearing)
+    make corrected_smoothed := normalize_degrees((true_bearing - self["declination_scale"]["declination_degrees"]))
+    make reading := HeadingReading(magnetic, corrected_smoothed, true_bearing, self["card"]["direction_for"](true_bearing), finite_number(pitch_degrees, "pitch", (-90.0), 90.0), finite_number(roll_degrees, "roll", (-90.0), 90.0), true)
+    # py-assign: self._last_reading = reading
+    change _tmp_assign := reading
+    yield reading
+}
+
+craft CompassSystem__lock_needle(self) {
+    make _ := self["arrestor"]["lock"](pick((self["_last_reading"] == nothing), nothing, self["_last_reading"]["true_bearing"]))
+}
+
+craft CompassSystem__release_needle(self) {
+    make _ := self["release_button"]["press"](self["arrestor"])
+}
+
+craft CompassSystem__set_course(self, course_degrees) {
+    # py-assign: self._target_course = normalize_degrees(course_degrees)
+    vary _tmp_assign := normalize_degrees(course_degrees)
+    yield self["_target_course"]
+}
+
+craft CompassSystem__course_error(self, current_bearing) {
+    make target := pick((self["_target_course"] == nothing), self["course_line"]["course_degrees"], self["_target_course"])
+    if (current_bearing == nothing) {
+        if (self["_last_reading"] == nothing) {
+            # py-stmt: raise CompassError('course error requires a measurement or explicit bearing')
+        }
+        change current_bearing := self["_last_reading"]["true_bearing"]
+    }
+    yield self["course_line"]["error_from"](current_bearing, target)
+}
+
+craft CompassSystem__map_distance_meters(self, map_distance_mm) {
+    yield self["map_scale"]["map_to_ground_meters"](map_distance_mm)
+}
+
+craft CompassSystem__display_state(self) {
+    if (self["_last_reading"] == nothing) {
+        # py-stmt: raise CompassError('display state requires an initial compass measurement')
+    }
+    yield self["display"]["render"](self["_last_reading"])
+}
+
+# @property
+craft CompassSystem__last_reading(self) {
+    yield self["_last_reading"]
+}

@@ -1,0 +1,10 @@
+# Pytyliki VHS Agent/GitHub policy conformance.
+import "../integrations/vhs-agent_github_fabric.rpr" as fabric
+assert(fabric["vagf_module_known"]("abi_compatibility_guard"), "ABI guard is registered")
+assert(fabric["vagf_module_known"]("memory_safety_auditor"), "memory safety module is registered")
+assert(fabric["vagf_action_allowed"]("read.pull_request_files"), "diff reads are allowed")
+assert(not fabric["vagf_action_allowed"]("write.firmware"), "firmware writes are denied")
+assert(not fabric["vagf_action_allowed"]("load.driver"), "driver loading is denied")
+assert(not fabric["vagf_action_allowed"]("push.branch"), "code pushes are denied")
+assert(fabric["vagf_action_requires_human"]("write.device"), "device writes need a human gate")
+emit "VHS_AGENT_GITHUB_FABRIC_PYTYLIKI:PASS"

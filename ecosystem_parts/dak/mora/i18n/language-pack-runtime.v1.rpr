@@ -1,0 +1,91 @@
+# Converted from JavaScript: mora/i18n/language-pack-runtime.v1.js
+# Target language: Reaper (.rpr)
+
+craft validateLanguagePack(pack, sourceCatalogs) {
+  # js: if (!pack || typeof pack !== "object" || Array.isArray(pack)) {
+    # js: throw new Error("The language pack must contain a JSON object.");
+  }
+  make allowedProperties := new Set([
+    # js: "schema", "locale", "name", "direction", "reviewStatus", "coverage", "messages"
+  # js: ]);
+  # js: for (const key of Object.keys(pack)) {
+    # js: if (!allowedProperties.has(key)) throw new Error("Unknown language pack property: " + key);
+  }
+  # js: if (pack.schema !== "duck.language-pack/v1") throw new Error("Unsupported language pack schema.");
+  # js: if (typeof pack.locale !== "string") throw new Error("The language tag is missing.");
+
+  # js: let locale;
+  # js: try {
+    # js: locale = Intl.getCanonicalLocales(pack.locale)[0];
+  # js: } catch {
+    # js: throw new Error("The language tag is not valid BCP-47.");
+  }
+  # js: if (locale.length > 63) throw new Error("The language tag exceeds the 63-character pack limit.");
+  # js: if (locale !== pack.locale) throw new Error("Use the canonical BCP-47 tag: " + locale);
+  # js: if (locale === "en") throw new Error("The English source catalog cannot be replaced by an imported pack.");
+  # js: if (!["ltr", "rtl"].includes(pack.direction)) throw new Error("Text direction must be ltr or rtl.");
+  # js: if (typeof pack.name !== "string" || !pack.name.trim() || pack.name.length > 100) {
+    # js: throw new Error("A language display name (up to 100 characters) is required.");
+  }
+  # js: if (pack.reviewStatus !== "human-reviewed") {
+    # js: throw new Error("The pack must declare reviewStatus: human-reviewed and be confirmed by the user.");
+  }
+  # js: if (!["partial", "complete"].includes(pack.coverage)) {
+    # js: throw new Error("Coverage must be partial or complete.");
+  }
+  # js: if (!pack.messages || typeof pack.messages !== "object" || Array.isArray(pack.messages)) {
+    # js: throw new Error("The messages section is missing.");
+  }
+  # js: if (!sourceCatalogs || typeof sourceCatalogs !== "object") {
+    # js: throw new Error("Source catalogs are not available.");
+  }
+
+  make messageSurfaces := Object.keys(pack.messages)
+  # js: if (!Object.hasOwn(pack.messages, "common") || !Object.hasOwn(pack.messages, "mora") ||
+      # js: messageSurfaces.some((key) => key !== "common" && key !== "mora")) {
+    # js: throw new Error("Language packs must contain only the common and mora message surfaces.");
+  }
+  make sourceCommon := sourceCatalogs.common || {}
+  make sourceMora := sourceCatalogs.mora || {}
+  make common := pack.messages.common
+  make mora := pack.messages.mora
+  # js: if (typeof common !== "object" || common === null || Array.isArray(common) ||
+      # js: typeof mora !== "object" || mora === null || Array.isArray(mora)) {
+    # js: throw new Error("Common and Mora message catalogs must be JSON objects.");
+  }
+
+  make validateMessages := (messages, source, surface) => {
+    # js: for (const [key, value] of Object.entries(messages)) {
+      # js: if (!Object.hasOwn(source, key)) throw new Error("Unknown " + surface + " message id: " + key);
+      # js: if (typeof value !== "string" || !value.trim() || value.includes("\uFFFD")) {
+        # js: throw new Error("Invalid or empty translation: " + surface + ":" + key);
+      }
+    }
+  }
+  # js: validateMessages(common, sourceCommon, "common");
+  # js: validateMessages(mora, sourceMora, "mora");
+
+  # js: if (Object.keys(common).length + Object.keys(mora).length === 0) {
+    # js: throw new Error("The language pack contains no translated messages.");
+  }
+  # js: if (pack.coverage === "complete") {
+    make commonComplete := Object.keys(sourceCommon).every((key) => Object.hasOwn(common, key))
+    make moraComplete := Object.keys(sourceMora).every((key) => Object.hasOwn(mora, key))
+    # js: if (!commonComplete || !moraComplete) {
+      # js: throw new Error("A complete pack must translate every common and Mora source message.");
+    }
+  }
+
+  yield {
+    # js: schema: pack.schema,
+    # js: locale,
+    # js: name: pack.name.trim(),
+    # js: direction: pack.direction,
+    # js: reviewStatus: "human-reviewed",
+    # js: coverage: pack.coverage,
+    # js: messages: {
+      # js: common: { ...common },
+      # js: mora: { ...mora }
+    }
+  }
+}

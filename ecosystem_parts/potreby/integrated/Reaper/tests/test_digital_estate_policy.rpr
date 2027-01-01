@@ -1,0 +1,52 @@
+# Converted from Python: integrated/Reaper/tests/test_digital_estate_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.digital_estate import DigitalDirective, EstatePolicy, EstatePolicyError, PersonaManifest
+# class DigitalEstatePolicyTests(unittest.TestCase)
+craft DigitalEstatePolicyTests__setUp(self) {
+    # py-assign: self.directive = DigitalDirective('directive-v1', frozenset({'preservation', 'persona_approximation'}), allowed_modalities=frozenset({'file_archive', 'derivative_agent'}), persona_approximation_authorized=True, third_party_data_authorized=False)
+    vary _tmp_assign := DigitalDirective("directive-v1", frozenset(["preservation", "persona_approximation"]), frozenset(["file_archive", "derivative_agent"]), true, false)
+    # py-assign: self.persona = PersonaManifest('persona-1', 'estate-1', 'model-1', frozenset({'archive.read_metadata', 'response.draft'}))
+    change _tmp_assign := PersonaManifest("persona-1", "estate-1", "model-1", frozenset(["archive.read_metadata", "response.draft"]))
+    # py-assign: self.policy = EstatePolicy()
+    change _tmp_assign := EstatePolicy()
+}
+
+craft DigitalEstatePolicyTests__test_explicit_archive_read_allowed(self) {
+    make result := self["policy"]["evaluate"](self["directive"], "preservation", "file_archive", "archive.read_metadata", "2026-12-05T10:00:00Z")
+    make _ := self["assertTrue"](result["allowed"])
+}
+
+craft DigitalEstatePolicyTests__test_persona_action_requires_manifest_capability(self) {
+    make good := self["policy"]["evaluate"](self["directive"], "persona_approximation", "derivative_agent", "response.draft", "2026-12-05T10:00:00Z", self["persona"], "estate-1")
+    make bad := self["policy"]["evaluate"](self["directive"], "persona_approximation", "derivative_agent", "archive.read_content", "2026-12-05T10:00:00Z", self["persona"], "estate-1")
+    make _ := self["assertTrue"](good["allowed"])
+    make _ := self["assertEqual"](bad["reason"], "persona_capability_not_granted")
+}
+
+craft DigitalEstatePolicyTests__test_persona_requires_manifest_and_matching_estate(self) {
+    make missing := self["policy"]["evaluate"](self["directive"], "persona_approximation", "derivative_agent", "response.draft", "2026-12-05T10:00:00Z")
+    make mismatch := self["policy"]["evaluate"](self["directive"], "persona_approximation", "derivative_agent", "response.draft", "2026-12-05T10:00:00Z", self["persona"], "estate-other")
+    make _ := self["assertEqual"](missing["reason"], "persona_manifest_required")
+    make _ := self["assertEqual"](mismatch["reason"], "persona_estate_mismatch")
+}
+
+craft DigitalEstatePolicyTests__test_denies_expired_revoked_and_third_party(self) {
+    make expired := DigitalDirective("expired", frozenset(["preservation"]), frozenset(["file_archive"]), "2026-12-01T00:00:00Z")
+    vary result := self["policy"]["evaluate"](expired, "preservation", "file_archive", "archive.read_metadata", "2026-12-05T00:00:00Z")
+    make _ := self["assertEqual"](result["reason"], "directive_expired")
+    change result := self["policy"]["evaluate"](self["directive"], "preservation", "file_archive", "archive.read_metadata", "2026-12-05T00:00:00Z", true)
+    make _ := self["assertEqual"](result["reason"], "third_party_data_not_authorized")
+}
+
+craft DigitalEstatePolicyTests__test_denies_external_and_root_capabilities(self) {
+    make result := self["policy"]["evaluate"](self["directive"], "preservation", "file_archive", "network.egress", "2026-12-05T00:00:00Z")
+    make _ := self["assertFalse"](result["allowed"])
+    # py-with: self.assertRaises(EstatePolicyError)
+    make _ := PersonaManifest("persona-2", "estate-1", "model-1", frozenset(["response.draft"]), true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

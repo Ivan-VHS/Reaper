@@ -1,0 +1,60 @@
+# Converted from Python: integrated/Reaper/tests/test_checkpoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.checkpoint import SnapshotError, SnapshotStore, TransactionalStore
+# class CheckpointTests(unittest.TestCase)
+craft CheckpointTests__test_snapshot_round_trip_and_revision(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make snapshot := SnapshotStore((Path(directory) / "state.json"))
+    make _ := self["assertEqual"](snapshot["save"]({"count": 4, "items": [1, 2]}), 1)
+    make restored := SnapshotStore(snapshot["path"])
+    make _ := self["assertEqual"](restored["load"](), {"count": 4, "items": [1, 2]})
+    make _ := self["assertEqual"](restored["revision"], 1)
+}
+
+craft CheckpointTests__test_corrupt_snapshot_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "state.json")
+    make snapshot := SnapshotStore(path)
+    make _ := snapshot["save"]({"safe": true})
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: data['state']['safe'] = False
+    vary _tmp_assign := false
+    make _ := path["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaisesRegex(SnapshotError, 'checksum')
+    make _ := snapshot["load"]()
+}
+
+craft CheckpointTests__test_transaction_commits_atomically_and_rolls_back_on_error(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make snapshot := SnapshotStore((Path(directory) / "store.json"))
+    make store := TransactionalStore(snapshot, {"counter": 1})
+    # py-with: store.transaction()
+    # py-assign: state['counter'] = 2
+    vary _tmp_assign := 2
+    make _ := self["assertEqual"](store["get"]("counter"), 2)
+    # py-with: self.assertRaises(RuntimeError)
+    # py-with: store.transaction()
+    # py-assign: state['counter'] = 3
+    change _tmp_assign := 3
+    # py-stmt: raise RuntimeError('abort')
+    make _ := self["assertEqual"](store["get"]("counter"), 2)
+    make restored := TransactionalStore(SnapshotStore(snapshot["path"]))
+    make _ := self["assertEqual"](restored["get"]("counter"), 2)
+}
+
+craft CheckpointTests__test_non_json_values_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make snapshot := SnapshotStore((Path(directory) / "state.json"))
+    # py-with: self.assertRaises(SnapshotError)
+    make _ := snapshot["save"]({"not-json": object()})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

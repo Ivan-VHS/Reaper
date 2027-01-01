@@ -1,0 +1,17 @@
+# DAK / process_model / process_limit
+# Pure Reaper reference contract for experimental kernel, memory, driver and MORA host-shell reference contracts.
+# Accepted integer range: 1..100000. Host adapters must supply verified values.
+export craft validate_process_limit(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 100000 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_process_limit(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_process_limit(100000) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_process_limit(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_process_limit(100001) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_process_limit("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_process_limit(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "DAK_PROCESS_MODEL_PROCESS_LIMIT:PASS"

@@ -1,0 +1,26 @@
+# Conformance checks for the native Mora host's Reaper-owned policy.
+import "../shell_contract.rpr" as session
+import "../experience_shell.rpr" as experience
+
+assert(experience["page_valid"]("desktop"), "desktop route")
+assert(experience["page_valid"]("applications"), "applications route")
+assert(experience["page_valid"]("workspaces"), "workspaces route")
+assert(not experience["page_valid"]("kernel-memory-write"), "unknown and privileged pages rejected")
+
+assert(experience["app_open_decision"]("cockos", false, true) == "open-mora-panel", "built-in panel route")
+assert(experience["app_open_decision"]("not-a-real-app", false, true) == "deny-unknown-application", "unknown panel rejected")
+assert(experience["workbench_action_decision"]("reaper-workbench", "overview", "inspect", false, false, true) == "allow-read-only", "workbench inspection is read-only")
+assert(experience["workbench_open_decision"]("reaper-workbench", true, true, true) == "deny-auto-execution", "automatic workbench launch rejected")
+assert(experience["workbench_open_decision"]("reaper-workbench", false, false, true) == "deny-confirmation-required", "workbench launch requires confirmation")
+assert(experience["workbench_open_decision"]("reaper-workbench", false, true, true) == "request-native-host-launch", "confirmed allowlisted launch is delegated")
+
+assert(session["command_decision"]("files", "browse-local", "mora_desktop_session", true, false) == "dispatch-approved-session-service", "selected-folder browsing is approved")
+assert(session["command_decision"]("files", "delete-local", "mora_desktop_session", true, false) == "deny-confirmation", "destructive file operation requires confirmation")
+assert(session["command_decision"]("files", "browse-local", "kernel", true, true) == "deny-scope", "kernel scope is rejected")
+
+assert(session["command_decision"]("games", "launch-local-game", "mora_desktop_session", true, false) == "deny-confirmation", "game launch requires explicit confirmation")
+assert(session["command_decision"]("games", "launch-local-game", "mora_desktop_session", true, true) == "dispatch-approved-session-service", "confirmed local game launch is admitted")
+assert(session["command_decision"]("games", "launch-local-game", "kernel", true, true) == "deny-scope", "game launch cannot use kernel scope")
+assert(session["command_decision"]("games", "arbitrary-command", "mora_desktop_session", true, true) == "deny-unknown-action", "arbitrary game commands remain denied")
+
+emit "DAK_MORA_REAPER_POLICY:PASS"

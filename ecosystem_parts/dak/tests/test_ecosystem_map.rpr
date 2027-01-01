@@ -1,0 +1,38 @@
+# Converted from Python: tests/test_ecosystem_map.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_ecosystem_map import load_object, validate_data, validate_files
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class EcosystemMapTests(unittest.TestCase)
+craft EcosystemMapTests__test_repository_map_matches_federation_registry(self) {
+    make errors := validate_files(ROOT)
+    make _ := self["assertEqual"](errors, [])
+}
+
+craft EcosystemMapTests__test_unknown_group_member_is_rejected(self) {
+    make ecosystem := load_object((ROOT / "federation/ecosystem-map.v1.json"))
+    make federation := load_object((ROOT / "federation/repositories.v4.json"))
+    make broken := copy["deepcopy"](ecosystem)
+    make _ := broken["groups"][0]["members"]["append"]("missing-project")
+    make errors := validate_data(broken, federation)
+    make _ := self["assertTrue"](any("('unknown repository' in error for error in errors)"))
+}
+
+craft EcosystemMapTests__test_federation_path_mismatch_is_rejected(self) {
+    make ecosystem := load_object((ROOT / "federation/ecosystem-map.v1.json"))
+    make federation := load_object((ROOT / "federation/repositories.v4.json"))
+    make broken := copy["deepcopy"](ecosystem)
+    make pytyliki := next("(item for item in broken['repositories'] if item['id'] == 'pytyliki')")
+    # py-assign: pytyliki['federation_path'] = 'source-portfolio/wrong-path'
+    vary _tmp_assign := "source-portfolio/wrong-path"
+    make errors := validate_data(broken, federation)
+    make _ := self["assertTrue"](any("('federation_path does not match' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

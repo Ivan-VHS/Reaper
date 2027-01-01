@@ -1,0 +1,89 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_multisyntax_source_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.multisyntax_source_audit import SyntaxAuditError, audit_validation_report
+# class MultiSyntaxSourceAuditTests(unittest.TestCase)
+craft MultiSyntaxSourceAuditTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.source = self.root / 'sample.py'
+    change _tmp_assign := (self["root"] / "sample.py")
+    make _ := self["source"]["write_text"]("print(42)\n", "utf-8")
+    # py-assign: self.digest = hashlib.sha256(self.source.read_bytes()).hexdigest()
+    change _tmp_assign := hashlib["sha256"](self["source"]["read_bytes"]())["hexdigest"]()
+}
+
+craft MultiSyntaxSourceAuditTests__report(self, syntax) {
+    yield {"schema": "reaper.syntax-validation.v1", "syntax": syntax, "source_sha256": self["digest"], "valid": true, "execution_performed": false, "analysis": {}}
+}
+
+craft MultiSyntaxSourceAuditTests__test_accepts_matching_syntax_validation_evidence(self) {
+    make result := audit_validation_report(self["source"], self["report"](), ["pure", "console_output"])
+    make _ := self["assertEqual"](result["status"], "reviewed")
+    make _ := self["assertEqual"](result["validated_syntaxes"], ["python"])
+    make _ := self["assertFalse"](result["source_execution_performed"])
+}
+
+craft MultiSyntaxSourceAuditTests__test_rejects_changed_source_and_execution_evidence(self) {
+    # py-with: self.assertRaisesRegex(SyntaxAuditError, 'SHA-256')
+    make _ := audit_validation_report(self["source"], {"source_sha256": ("0" * 64)})
+    make report := self["report"]()
+    # py-assign: report['execution_performed'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(SyntaxAuditError, 'non-executing')
+    make _ := audit_validation_report(self["source"], report)
+}
+
+craft MultiSyntaxSourceAuditTests__test_rejects_report_for_a_different_source_extension(self) {
+    # py-with: self.assertRaisesRegex(SyntaxAuditError, 'extension does not match')
+    make _ := audit_validation_report(self["source"], self["report"]("brainfuck"))
+}
+
+craft MultiSyntaxSourceAuditTests__test_blocks_capabilities_not_provided_by_safe_python_frontend(self) {
+    make result := audit_validation_report(self["source"], self["report"](), ["pure", "network", "filesystem_io"])
+    make _ := self["assertEqual"](result["status"], "blocked")
+    make _ := self["assertEqual"](result["unsupported_capabilities"], ["filesystem_io", "network"])
+}
+
+craft MultiSyntaxSourceAuditTests__test_polyglot_capabilities_use_the_intersection_of_frontends(self) {
+    make polyglot_source := (self["root"] / "project.polyglot")
+    make _ := polyglot_source["write_text"]("%% python\\nprint(42)\\n%% brainfuck\\n+.", "utf-8")
+    make polyglot_digest := hashlib["sha256"](polyglot_source["read_bytes"]())["hexdigest"]()
+    make report := {"schema": "reaper.polyglot-validation.v1", "source_sha256": polyglot_digest, "valid": true, "execution_performed": false, "block_count": 2, "blocks": [{"syntax": "python", "valid": true, "execution_performed": false, "analysis": {}}, {"syntax": "brainfuck", "valid": true, "execution_performed": false, "analysis": {}}]}
+    make result := audit_validation_report(polyglot_source, report, ["pure", "filesystem_io"])
+    make _ := self["assertEqual"](result["status"], "blocked")
+    make _ := self["assertEqual"](result["validated_syntaxes"], ["python", "brainfuck"])
+}
+
+craft MultiSyntaxSourceAuditTests__test_surfaces_brainfuck_pointer_diagnostics(self) {
+    make brainfuck_source := (self["root"] / "sample.bf")
+    make _ := brainfuck_source["write_text"]("[>+]", "utf-8")
+    make report := {"source_sha256": hashlib["sha256"](brainfuck_source["read_bytes"]())["hexdigest"]()}
+    # py-assign: report['analysis'] = {'pointer_balance_warnings': [{'code': 'BF-W001', 'message': 'loop has non-zero pointer displacement'}]}
+    vary _tmp_assign := {"pointer_balance_warnings": [{"code": "BF-W001", "message": "loop has non-zero pointer displacement"}]}
+    make result := audit_validation_report(brainfuck_source, report)
+    make _ := self["assertEqual"](result["status"], "attention_required")
+    make _ := self["assertEqual"](result["findings"][0]["code"], "BF-W001")
+}
+
+craft MultiSyntaxSourceAuditTests__test_rejects_unrecognized_syntax_and_malformed_polyglot_block(self) {
+    # py-with: self.assertRaisesRegex(SyntaxAuditError, 'unknown syntax')
+    make _ := audit_validation_report(self["source"], self["report"]("powershell"))
+    make polyglot_source := (self["root"] / "malformed.polyglot")
+    make _ := polyglot_source["write_text"]("%% python\\nprint(42)", "utf-8")
+    make report := {"schema": "reaper.polyglot-validation.v1", "source_sha256": hashlib["sha256"](polyglot_source["read_bytes"]())["hexdigest"](), "valid": true, "execution_performed": false, "block_count": 1, "blocks": [{"syntax": "python", "valid": true}]}
+    # py-with: self.assertRaisesRegex(SyntaxAuditError, 'non-executing')
+    make _ := audit_validation_report(polyglot_source, report)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

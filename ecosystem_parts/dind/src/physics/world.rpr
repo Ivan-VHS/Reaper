@@ -1,0 +1,153 @@
+# Bounded deterministic mass-spring world with gravity and a ground-plane collision.
+# This CPU solver supports particle/spring and cloth-like networks; it is not a fluid or rigid-body solver.
+
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_PHYSICS_WORLD_SCHEMA := "dind.physics-world.v1"
+
+export craft dind_physics_sqrt(value) {
+    when kind(value) != "number" or value < 0 { yield nothing }
+    when value == 0 { yield 0 }
+    vary guess := value
+    when guess < 1 { change guess := 1 }
+    vary iteration := 0
+    loop while iteration < 64 {
+        change guess := (guess + value / guess) / 2
+        change iteration := iteration + 1
+    }
+    yield guess
+}
+
+export craft dind_physics_particle_valid(particle) {
+    when kind(particle) != "list" or size(particle) != 9 { yield false }
+    when not core["dind_identifier"](particle[0], 96) { yield false }
+    each value in [particle[1], particle[2], particle[3], particle[4], particle[5], particle[6]] {
+        when not core["dind_number"](value, -1000000000, 1000000000) { yield false }
+    }
+    when not core["dind_number"](particle[7], 0.000001, 1000000000) { yield false }
+    yield core["dind_number"](particle[8], 0, 1)
+}
+
+export craft dind_physics_spring_valid(spring, particle_count) {
+    when kind(spring) != "list" or size(spring) != 6 { yield false }
+    when not core["dind_identifier"](spring[0], 96) { yield false }
+    when not core["dind_integer"](spring[1], 0, particle_count - 1) or not core["dind_integer"](spring[2], 0, particle_count - 1) { yield false }
+    when spring[1] == spring[2] { yield false }
+    when not core["dind_number"](spring[3], 0.000001, 1000000000) { yield false }
+    when not core["dind_number"](spring[4], 0, 1000000000) or not core["dind_number"](spring[5], 0, 1000000000) { yield false }
+    yield true
+}
+
+export craft dind_physics_world_new(gravity, damping, ground_y, particles, springs) {
+    yield [DIND_PHYSICS_WORLD_SCHEMA, gravity, damping, ground_y, particles, springs]
+}
+
+export craft dind_physics_world_valid(world) {
+    when kind(world) != "list" or size(world) != 6 or world[0] != DIND_PHYSICS_WORLD_SCHEMA { yield false }
+    when kind(world[1]) != "list" or size(world[1]) != 3 { yield false }
+    each component in world[1] {
+        when not core["dind_number"](component, -100000, 100000) { yield false }
+    }
+    when not core["dind_number"](world[2], 0, 1) or not core["dind_number"](world[3], -1000000000, 1000000000) { yield false }
+    when kind(world[4]) != "list" or size(world[4]) < 1 or size(world[4]) > 256 { yield false }
+    when kind(world[5]) != "list" or size(world[5]) > 1024 { yield false }
+    vary particle_ids := []
+    each particle in world[4] {
+        when not dind_physics_particle_valid(particle) { yield false }
+        when contains(particle_ids, particle[0]) { yield false }
+        change particle_ids := push(particle_ids, particle[0])
+    }
+    vary spring_ids := []
+    each spring in world[5] {
+        when not dind_physics_spring_valid(spring, size(world[4])) { yield false }
+        when contains(spring_ids, spring[0]) { yield false }
+        change spring_ids := push(spring_ids, spring[0])
+    }
+    yield true
+}
+
+export craft dind_physics_replace(values, target_index, replacement) {
+    vary result := []
+    vary index := 0
+    each value in values {
+        when index == target_index { change result := push(result, replacement) }
+        otherwise { change result := push(result, value) }
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft dind_physics_add3(left, right) {
+    yield [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
+}
+
+export craft dind_physics_sub3(left, right) {
+    yield [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
+}
+
+export craft dind_physics_scale3(value, scale) {
+    yield [value[0] * scale, value[1] * scale, value[2] * scale]
+}
+
+export craft dind_physics_dot3(left, right) {
+    yield left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
+}
+
+export craft dind_physics_world_step(world, delta_seconds) {
+    when not dind_physics_world_valid(world) { yield ["ERR", "DIND-PHYS-0001", "physics world is invalid"] }
+    when not core["dind_number"](delta_seconds, 0.000001, 0.05) { yield ["ERR", "DIND-PHYS-0002", "fixed step must be between one microsecond and 50 milliseconds"] }
+
+    vary forces := []
+    each particle in world[4] {
+        change forces := push(forces, dind_physics_scale3(world[1], particle[7]))
+    }
+
+    each spring in world[5] {
+        make particle_a := world[4][spring[1]]
+        make particle_b := world[4][spring[2]]
+        make position_a := [particle_a[1], particle_a[2], particle_a[3]]
+        make position_b := [particle_b[1], particle_b[2], particle_b[3]]
+        make velocity_a := [particle_a[4], particle_a[5], particle_a[6]]
+        make velocity_b := [particle_b[4], particle_b[5], particle_b[6]]
+        make delta := dind_physics_sub3(position_b, position_a)
+        make length := dind_physics_sqrt(dind_physics_dot3(delta, delta))
+        when length > 0.000001 {
+            make direction := dind_physics_scale3(delta, 1 / length)
+            make relative_velocity := dind_physics_sub3(velocity_b, velocity_a)
+            make speed := dind_physics_dot3(relative_velocity, direction)
+            make magnitude := spring[4] * (length - spring[3]) + spring[5] * speed
+            make spring_force := dind_physics_scale3(direction, magnitude)
+            change forces := dind_physics_replace(forces, spring[1], dind_physics_add3(forces[spring[1]], spring_force))
+            change forces := dind_physics_replace(forces, spring[2], dind_physics_sub3(forces[spring[2]], spring_force))
+        }
+    }
+
+    vary next_particles := []
+    each particle in world[4] {
+        make particle_index := size(next_particles)
+        make force := forces[particle_index]
+        make mass := particle[7]
+        make velocity_x := (particle[4] + force[0] / mass * delta_seconds) * world[2]
+        make velocity_y := (particle[5] + force[1] / mass * delta_seconds) * world[2]
+        make velocity_z := (particle[6] + force[2] / mass * delta_seconds) * world[2]
+        make position_x := particle[1] + velocity_x * delta_seconds
+        make position_y := particle[2] + velocity_y * delta_seconds
+        make position_z := particle[3] + velocity_z * delta_seconds
+        when position_y < world[3] {
+            change position_y := world[3]
+            when velocity_y < 0 { change velocity_y := -velocity_y * particle[8] }
+        }
+        change next_particles := push(next_particles, [
+            particle[0], position_x, position_y, position_z,
+            velocity_x, velocity_y, velocity_z, particle[7], particle[8]
+        ])
+    }
+
+    yield ["OK", [world[0], world[1], world[2], world[3], next_particles, world[5]]]
+}
+
+export craft dind_physics_provider_preflight(provider, solver_kind) {
+    when not contains(["rigid", "cloth", "fluid"], solver_kind) { yield ["DENY", "DIND-PHYS-0003", "advanced solver kind is unknown"] }
+    yield host["dind_host_admit"](provider, ["physics." ++ solver_kind])
+}

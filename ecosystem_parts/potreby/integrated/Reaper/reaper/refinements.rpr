@@ -1,0 +1,157 @@
+# Converted from Python: integrated/Reaper/reaper/refinements.py
+# Target language: Reaper (.rpr)
+
+# Checked dependent/refinement witnesses for boundary and native layouts.
+#
+# A witness is issued only after validating actual values. This is useful at FFI
+# and resource boundaries; it is not a theorem prover for arbitrary programs.
+# py-import: from __future__ import annotations
+# py-import: import ast
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Mapping
+make MAX_USIZE := sys["maxsize"]
+make _PROOF := object()
+# class RefinementError(ValueError)
+# A dependent/refinement contract could not be established.
+# class RefinementWitness
+# py-ann: contract_id: str
+# py-ann: contract_digest: str
+# py-ann: values_digest: str
+# py-ann: _proof: object
+craft RefinementWitness____post_init__(self) {
+    if (self["_proof"] != _PROOF) {
+        # py-stmt: raise TypeError('refinement witnesses are issued by a contract validator')
+    }
+}
+
+# class RefinementContract
+# py-ann: contract_id: str
+# py-ann: predicate: str
+make max_expression_bytes := 1024
+make max_depth := 32
+craft RefinementContract____post_init__(self) {
+    if ((not isinstance(self["contract_id"], str)) or (not self["contract_id"]) or (len(self["contract_id"]) > 128)) {
+        # py-stmt: raise RefinementError('contract ID must be non-empty and bounded')
+    }
+    if ((not isinstance(self["predicate"], str)) or (not self["predicate"]) or (len(self["predicate"]["encode"]("utf-8")) > self["max_expression_bytes"])) {
+        # py-stmt: raise RefinementError('refinement predicate must be non-empty and bounded')
+    }
+    make tree := ast["parse"](self["predicate"], "eval")
+    make _ := _validate_ast(tree, self["max_depth"])
+}
+
+# @property
+craft RefinementContract__digest(self) {
+    make payload := json["dumps"]({"id": self["contract_id"], "predicate": self["predicate"]}, true, [",", ":"])["encode"]("utf-8")
+    yield hashlib["sha256"](payload)["hexdigest"]()
+}
+
+craft RefinementContract__prove(self, values) {
+    if ((not isinstance(values, Mapping)) or (len(values) > 64)) {
+        # py-stmt: raise RefinementError('refinement values must be a bounded mapping')
+    }
+    if any("(not isinstance(key, str) or not key.isidentifier() for key in values)") {
+        # py-stmt: raise RefinementError('refinement variable names must be identifiers')
+    }
+    make tree := ast["parse"](self["predicate"], "eval")
+    # py-try
+    make result := _evaluate(tree["body"], values)
+    # py-except (ArithmeticError, KeyError, TypeError, ValueError)
+    # py-stmt: raise RefinementError(f'{self.contract_id} proof could not be evaluated') from error
+    if (result != true) {
+        # py-stmt: raise RefinementError(f'{self.contract_id} refinement is not satisfied')
+    }
+    make encoded := json["dumps"](values, true, [",", ":"], repr)["encode"]("utf-8")
+    yield RefinementWitness(self["contract_id"], self["digest"], hashlib["sha256"](encoded)["hexdigest"](), _PROOF)
+}
+
+craft _validate_ast(node, max_depth, depth) {
+    if (depth > max_depth) {
+        # py-stmt: raise RefinementError('refinement expression nesting limit exceeded')
+    }
+    make allowed := [ast["Expression"], ast["BoolOp"], ast["And"], ast["Or"], ast["UnaryOp"], ast["Not"], ast["USub"], ast["UAdd"], ast["BinOp"], ast["Add"], ast["Sub"], ast["Mult"], ast["Mod"], ast["Compare"], ast["Eq"], ast["NotEq"], ast["Lt"], ast["LtE"], ast["Gt"], ast["GtE"], ast["Name"], ast["Load"], ast["Constant"], ast["Call"]]
+    if (not isinstance(node, allowed)) {
+        # py-stmt: raise RefinementError(f'unsupported refinement expression node: {type(node).__name__}')
+    }
+    if isinstance(node, ast["Call"]) {
+        if ((not isinstance(node["func"], ast["Name"])) or (node["func"]["id"] != "len") or (len(node["args"]) != 1) or node["keywords"]) {
+            # py-stmt: raise RefinementError('only len(value) is permitted in a refinement')
+        }
+    }
+    each child in ast["iter_child_nodes"](node) {
+        make _ := _validate_ast(child, max_depth, (depth + 1))
+    }
+}
+
+craft _evaluate(node, values) {
+    if isinstance(node, ast["Constant"]) {
+        if (isinstance(node["value"], bool) or (not isinstance(node["value"], [int, str]))) {
+            # py-stmt: raise RefinementError('only integer and text constants are permitted')
+        }
+        yield node["value"]
+    }
+    if isinstance(node, ast["Name"]) {
+        if (not (node["id"] in values)) {
+            # py-stmt: raise KeyError(node.id)
+        }
+        yield values[node["id"]]
+    }
+    if isinstance(node, ast["BoolOp"]) {
+        make results := "[_evaluate(value, values) for value in node.values]"
+        yield pick(isinstance(node["op"], ast["And"]), all(results), any(results))
+    }
+    if isinstance(node, ast["UnaryOp"]) {
+        make value := _evaluate(node["operand"], values)
+        if isinstance(node["op"], ast["Not"]) {
+            yield (not value)
+        }
+        yield pick(isinstance(node["op"], ast["USub"]), (-value), value)
+    }
+    if isinstance(node, ast["BinOp"]) {
+        # py-assign: left, right = (_evaluate(node.left, values), _evaluate(node.right, values))
+        vary _tmp_assign := [_evaluate(node["left"], values), _evaluate(node["right"], values)]
+        vary left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        if isinstance(node["op"], ast["Add"]) {
+            yield (left + right)
+        }
+        if isinstance(node["op"], ast["Sub"]) {
+            yield (left - right)
+        }
+        if isinstance(node["op"], ast["Mult"]) {
+            yield (left * right)
+        }
+        if isinstance(node["op"], ast["Mod"]) {
+            yield (left % right)
+        }
+    }
+    if isinstance(node, ast["Compare"]) {
+        vary left := _evaluate(node["left"], values)
+        each _item in zip(node["ops"], node["comparators"]) {
+            make right := _evaluate(comparator, values)
+            make accepted := pick(isinstance(operation, ast["Eq"]), (left == right), pick(isinstance(operation, ast["NotEq"]), (left != right), pick(isinstance(operation, ast["Lt"]), (left < right), pick(isinstance(operation, ast["LtE"]), (left <= right), pick(isinstance(operation, ast["Gt"]), (left > right), pick(isinstance(operation, ast["GtE"]), (left >= right), false))))))
+            if (not accepted) {
+                yield false
+            }
+            vary left := right
+        }
+        yield true
+    }
+    if isinstance(node, ast["Call"]) {
+        yield len(_evaluate(node["args"][0], values))
+    }
+    # py-stmt: raise RefinementError('unsupported refinement expression')
+}
+
+make SLICE_CONTRACT := RefinementContract("memory.slice.v1", "0 <= offset and 0 <= length and offset <= " ++ text(MAX_USIZE) ++ " and length <= " ++ text(MAX_USIZE) ++ " and offset + length <= " ++ text(MAX_USIZE) ++ " and offset + length <= extent")
+craft prove_slice(offset, length, extent) {
+    each _item in [["offset", offset], ["length", length], ["extent", extent]] {
+        if (isinstance(value, bool) or (not isinstance(value, int))) {
+            # py-stmt: raise RefinementError(f'{name} must be an integer')
+        }
+    }
+    yield SLICE_CONTRACT["prove"]({"offset": offset, "length": length, "extent": extent})
+}

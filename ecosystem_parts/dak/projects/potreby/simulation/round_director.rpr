@@ -1,0 +1,46 @@
+# Potreby round director: policy-only rules shared by Ivan and Mora.
+# Combat results remain owned by the deterministic simulation.
+
+craft phrase_length_is_valid(length) {
+    yield length >= 3 and length <= 8
+}
+
+craft normal_base_length_is_valid(length) {
+    yield length >= 3 and length <= 5
+}
+
+craft completed_phrase_has_breath(length, contains_breath) {
+    yield length < 6 or contains_breath
+}
+
+craft bonus_tail_is_valid(current_length, tail_length) {
+    yield tail_length >= 1 and tail_length <= 3 and current_length >= 3 and current_length + tail_length <= 8
+}
+
+craft bonus_tail_is_unlocked(current_length, tail_length, confirmed_hit, legal_cancel, edge_contact, axis_shifted, meter_ready) {
+    yield bonus_tail_is_valid(current_length, tail_length) and confirmed_hit and legal_cancel and (edge_contact or axis_shifted) and meter_ready
+}
+
+craft opening_event_is_eligible(counter_confirmed, defender_recovery_ticks, attacker_recovery_ticks, distance_q16, max_distance_q16) {
+    yield counter_confirmed and defender_recovery_ticks > 0 and attacker_recovery_ticks == 0 and distance_q16 >= 0 and max_distance_q16 >= 0 and distance_q16 <= max_distance_q16
+}
+
+craft telegraph_is_readable(startup_ticks, minimum_ticks, fighter_silhouette_visible, hit_effect_occludes_startup) {
+    yield startup_ticks >= 0 and minimum_ticks >= 0 and startup_ticks >= minimum_ticks and fighter_silhouette_visible and not hit_effect_occludes_startup
+}
+
+craft environment_action_is_legal(object_registered, object_exists, object_available, within_interaction_range, phrase_item_budget_available) {
+    yield object_registered and object_exists and object_available and within_interaction_range and phrase_item_budget_available
+}
+
+craft motif_is_allowed(candidate_motif_id, last_motif_id, second_last_motif_id, legal_candidate_count) {
+    yield legal_candidate_count > 0 and (legal_candidate_count == 1 or (candidate_motif_id != last_motif_id and candidate_motif_id != second_last_motif_id))
+}
+
+craft candidate_weight(base_weight, zone_factor_permille, distance_factor_permille, resource_factor_permille) {
+    when base_weight >= 0 and base_weight <= 1000000 and zone_factor_permille >= 0 and zone_factor_permille <= 1000 and distance_factor_permille >= 0 and distance_factor_permille <= 1000 and resource_factor_permille >= 0 and resource_factor_permille <= 1000 {
+        yield quotient(base_weight * zone_factor_permille * distance_factor_permille * resource_factor_permille, 1000000000)
+    } otherwise {
+        yield 0
+    }
+}

@@ -1,0 +1,110 @@
+# Converted from Python: integrated/Reaper/tests/test_octa8_v2.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from datetime import date, datetime, timedelta, timezone
+# py-import: from decimal import Decimal
+# py-import: from uuid import UUID
+# py-import: from reaper import Interpreter
+# py-import: from reaper.octa8_v2 import Octa8Set, Octa8Typed, Octa8V2Error, octa8_annotate, octa8_ref, octa8_typed, octa8_v2_digest, octa8_v2_from_json, octa8_v2_pack, octa8_v2_to_json, octa8_v2_unpack, octa8_v2_validate
+# class Octa8V2Tests(unittest.TestCase)
+craft Octa8V2Tests__test_v1_style_primitives_and_semantic_scalars_round_trip(self) {
+    make values := [nothing, true, (-7), (2 ** 60), (2 ** 63), 1.25, "Reaper", "b'octa'", [1, "x"], {"b": 2, "a": false}, Decimal("19.9900"), date(2026, 12, 9), datetime(2026, 12, 9, 10, 15, timezone["utc"]), timedelta(500), UUID("550e8400-e29b-41d4-a716-446655440000"), ["reader", "writer"]]
+    each value in values {
+        # py-with: self.subTest(value=value)
+        make envelope := octa8_v2_pack(value)
+        make _ := self["assertTrue"](octa8_v2_validate(envelope))
+        make restored := octa8_v2_unpack(envelope)
+        if isinstance(value, [Decimal, date, datetime, timedelta, UUID]) {
+            make _ := self["assertIsInstance"](restored, Octa8Typed)
+            make _ := self["assertEqual"](restored["type_name"], envelope["root"]["kind"])
+        } else {
+            if isinstance(value, set) {
+                make _ := self["assertEqual"](restored, Octa8Set(["reader", "writer"]))
+            } else {
+                if ((type(value) == int) and (not (((-((2 ** 53) - 1)) <= value) and (value <= ((2 ** 53) - 1))))) {
+                    make _ := self["assertEqual"](restored, Octa8Typed(pick((value > ((2 ** 63) - 1)), "u64", "i64"), value))
+                } else {
+                    make _ := self["assertEqual"](restored, value)
+                }
+            }
+        }
+    }
+}
+
+craft Octa8V2Tests__test_fixed_width_integer_and_decimal_precision(self) {
+    make envelope := octa8_v2_pack({"count": octa8_typed("u32", 4000000000, {"unit": "items"}), "price": octa8_typed("decimal", Decimal("199.9900"), {"unit": "USD", "scale": 4})})
+    make root := envelope["root"]["value"]
+    make _ := self["assertEqual"](root["count"]["type"], "u32")
+    make _ := self["assertEqual"](root["price"]["value"], "199.9900")
+    make _ := self["assertEqual"](root["price"]["meta"]["unit"], "USD")
+    make _ := self["assertEqual"](octa8_v2_unpack(envelope)["price"]["value"], Decimal("199.9900"))
+    # py-with: self.assertRaises(Octa8V2Error)
+    make _ := octa8_v2_pack(octa8_typed("i8", 128))
+}
+
+craft Octa8V2Tests__test_annotations_ids_and_internal_references(self) {
+    make value := {"user": octa8_annotate({"id": "u-1"}, {"desc": "profile"}, "user"), "user_ref": octa8_ref("@user"), "direct_ref": octa8_ref("#/user/id")}
+    make envelope := octa8_v2_pack(value, {"id": "profile-1", "source": "test"})
+    make _ := self["assertEqual"](envelope["doc"]["id"], "profile-1")
+    make _ := self["assertTrue"](octa8_v2_validate(envelope))
+    # py-with: self.assertRaises(Octa8V2Error)
+    make _ := octa8_v2_pack({"missing": octa8_ref("#/not-here")})
+    # py-with: self.assertRaises(Octa8V2Error)
+    make _ := octa8_v2_pack({"a": octa8_annotate(1, {}, "same"), "b": octa8_annotate(2, {}, "same")})
+}
+
+craft Octa8V2Tests__test_set_is_unique_and_canonically_sorted(self) {
+    make first := octa8_v2_pack({"roles": ["writer", "reader"]})
+    make second := octa8_v2_pack({"roles": ["reader", "writer"]})
+    make _ := self["assertEqual"](octa8_v2_digest(first), octa8_v2_digest(second))
+    make _ := self["assertEqual"](octa8_v2_unpack(first)["roles"], Octa8Set(["reader", "writer"]))
+    # py-with: self.assertRaises(Octa8V2Error)
+    make _ := octa8_v2_pack(octa8_typed("set", [1, 1]))
+    make annotated_duplicates := [octa8_annotate("same", {"source": "left"}, "left"), octa8_annotate("same", {"source": "right"}, "right")]
+    # py-with: self.assertRaises(Octa8V2Error)
+    make _ := octa8_v2_pack(octa8_typed("set", annotated_duplicates))
+}
+
+craft Octa8V2Tests__test_json_sidecar_round_trip_preserves_types_annotations_and_ids(self) {
+    make envelope := octa8_v2_pack({"balance": octa8_typed("decimal", Decimal("1250.75"), {"unit": "EUR"}, "balance"), "last_login": datetime(2026, 12, 9, 9, 42, timezone["utc"]), "token": "b'abc'", "large_counter": (2 ** 60)})
+    make projected := octa8_v2_to_json(envelope)
+    make restored := octa8_v2_from_json(projected)
+    make _ := self["assertEqual"](octa8_v2_digest(envelope), octa8_v2_digest(restored))
+    make _ := self["assertEqual"](projected["$octa8"]["types"]["/balance"], "decimal")
+    make _ := self["assertEqual"](projected["$octa8"]["annotations"]["/balance"]["unit"], "EUR")
+    make _ := self["assertEqual"](projected["data"]["large_counter"], str((2 ** 60)))
+    make _ := self["assertEqual"](projected["$octa8"]["types"]["/large_counter"], "i64")
+}
+
+craft Octa8V2Tests__test_invalid_shapes_ranges_dates_timezones_and_nonfinite_values_fail_closed(self) {
+    make invalid := [{"schema": "wrong", "root": {"kind": "text", "value": "x"}}, {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "boolean", "value": 1}}, {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "datetime", "value": "2026-12-09T10:00:00"}}, {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "uuid", "value": "not-a-uuid"}}, {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "date", "value": "20261209"}}, {"schema": "ivan-vhs.octa8.v2", "root": {"kind": "datetime", "value": "2026-12-09T10:00:00+00:00"}}]
+    each item in invalid {
+        make _ := self["assertFalse"](octa8_v2_validate(item))
+    }
+    each value in [float("nan"), float("inf"), octa8_typed("i16", 40000), datetime(2026, 1, 1)] {
+        # py-with: self.assertRaises(Octa8V2Error)
+        make _ := octa8_v2_pack(value)
+    }
+}
+
+craft Octa8V2Tests__test_cycles_are_rejected_with_explicit_reference_guidance(self) {
+    make value := []
+    make _ := value["append"](value)
+    # py-with: self.assertRaisesRegex(Octa8V2Error, 'cyclic')
+    make _ := octa8_v2_pack(value)
+}
+
+craft Octa8V2Tests__test_reaper_language_builtins_work_in_treewalk_and_vm(self) {
+    make source := "make amount := octa8_typed(\"decimal\", \"199.99\", {\"unit\": \"USD\"})\nmake packed := amount :: octa8_v2_pack()\nassert(octa8_v2_validate(packed), \"invalid OCTA-8 v2\")\nmake projected := packed :: octa8_v2_to_json()\nmake restored := octa8_v2_from_json(projected)\nassert(octa8_v2_digest(packed) == octa8_v2_digest(restored), \"sidecar digest changed\")\nemit \"ok\""
+    each engine in ["treewalk", "vm"] {
+        make lines := []
+        make _ := Interpreter(lines["append"])["run"](source, engine)
+        make _ := self["assertEqual"](lines, ["ok"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

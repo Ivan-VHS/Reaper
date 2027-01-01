@@ -1,0 +1,114 @@
+# Converted from Python: tools/generate_duck_subsystem_catalog.py
+# Target language: Reaper (.rpr)
+
+# Generate the C11 Duck subsystem descriptor table from the canonical JSON matrix.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+make MATURITY := {"specified": "DUCK_MATURITY_SPECIFIED", "implemented": "DUCK_MATURITY_IMPLEMENTED", "tested": "DUCK_MATURITY_TESTED", "integrated": "DUCK_MATURITY_INTEGRATED", "release_verified": "DUCK_MATURITY_RELEASE_VERIFIED"}
+make EVIDENCE := {"none": "DUCK_EVIDENCE_NONE", "source": "DUCK_EVIDENCE_SOURCE", "host_tests": "DUCK_EVIDENCE_HOST_TESTS", "qemu": "DUCK_EVIDENCE_QEMU", "hardware": "DUCK_EVIDENCE_HARDWARE", "release": "DUCK_EVIDENCE_RELEASE"}
+make FLAGS := {"privileged": "DUCK_SUBSYSTEM_FLAG_PRIVILEGED", "hardware_bound": "DUCK_SUBSYSTEM_FLAG_HARDWARE_BOUND", "user_space": "DUCK_SUBSYSTEM_FLAG_USER_SPACE", "host_tooling": "DUCK_SUBSYSTEM_FLAG_HOST_TOOLING"}
+make ID_RE := re["compile"]("^[a-z][a-z0-9_]*$")
+craft load_and_validate(path) {
+    make data := json["loads"](path["read_text"]("utf-8"))
+    if ((data["get"]("schema") != "duck.subsystem-matrix.v1") or (data["get"]("version") != 1)) {
+        # py-stmt: raise ValueError('unsupported subsystem matrix schema/version')
+    }
+    make records := data["get"]("subsystems")
+    if ((not isinstance(records, list)) or (not ((1 <= len(records)) and (len(records) <= 64)))) {
+        # py-stmt: raise ValueError('subsystems must contain between 1 and 64 records')
+    }
+    make ids := "[item.get('id') for item in records]"
+    if any("(not isinstance(item, str) or not ID_RE.fullmatch(item) for item in ids)") {
+        # py-stmt: raise ValueError('every subsystem id must be lowercase snake_case')
+    }
+    if (len(set(ids)) != len(ids)) {
+        # py-stmt: raise ValueError('subsystem IDs must be unique')
+    }
+    make index := "{item_id: position for position, item_id in enumerate(ids)}"
+    each record in records {
+        if ((not (record["get"]("maturity") in MATURITY)) or (not (record["get"]("evidence") in EVIDENCE))) {
+            # py-stmt: raise ValueError(f"{record.get('id')}: unknown maturity/evidence")
+        }
+        make primary := record["get"]("primary_languages")
+        make additional := record["get"]("additional_languages", [])
+        if ((not isinstance(primary, list)) or (not primary) or (len(set(primary)) != len(primary))) {
+            # py-stmt: raise ValueError(f"{record.get('id')}: invalid primary language list")
+        }
+        if ((not isinstance(additional, list)) or (len(set(additional)) != len(additional))) {
+            # py-stmt: raise ValueError(f"{record.get('id')}: invalid additional language list")
+        }
+        if (set(record["get"]("flags", [])) - FLAGS["keys"]()) {
+            # py-stmt: raise ValueError(f"{record.get('id')}: unknown flags")
+        }
+        make deps := record["get"]("depends_on", [])
+        if ((len(set(deps)) != len(deps)) or any("(dep not in index for dep in deps)")) {
+            # py-stmt: raise ValueError(f"{record.get('id')}: duplicate or unknown dependency")
+        }
+        if (record["id"] in deps) {
+            # py-stmt: raise ValueError(f"{record['id']}: self-dependency")
+        }
+    }
+    make indegree := "{item_id: 0 for item_id in ids}"
+    make consumers := "{item_id: [] for item_id in ids}"
+    each record in records {
+        each dep in record["depends_on"] {
+            # py-aug: indegree[record['id']] += 1
+            make _ := consumers[dep]["append"](record["id"])
+        }
+    }
+    make queue := "[item_id for item_id in ids if indegree[item_id] == 0]"
+    vary visited := 0
+    while queue {
+        make node := queue["pop"]()
+        change visited := (visited + 1)
+        each consumer in consumers[node] {
+            # py-aug: indegree[consumer] -= 1
+            if (indegree[consumer] == 0) {
+                make _ := queue["append"](consumer)
+            }
+        }
+    }
+    if (visited != len(ids)) {
+        # py-stmt: raise ValueError('subsystem dependency graph contains a cycle')
+    }
+    yield data
+}
+
+craft generate(data) {
+    make records := data["subsystems"]
+    make index := "{item['id']: position for position, item in enumerate(records)}"
+    make lines := ["/* Generated from catalogs/duck-subsystem-matrix.v1.json; do not edit. */", "#include \"duck/subsystem_registry.h\"", "", "const duck_subsystem_descriptor duck_subsystem_catalog[] = {"]
+    each record in records {
+        make mask := sum("(1 << index[dep] for dep in record['depends_on'])")
+        make flags := "[FLAGS[value] for value in record['flags']]"
+        make flag_expr := pick(flags, " | "["join"](flags), "0u")
+        make _ := lines["append"]((((((((("    { " + json["dumps"](record["id"])) + ", ") + json["dumps"](record["name"])) + ", UINT64_C(0x" ++ text(mask) ++ "), " ++ text(flag_expr) ++ ", ") + MATURITY[record["maturity"]]) + ", ") + EVIDENCE[record["evidence"]]) + ", 0u },"))
+    }
+    make _ := lines["extend"](["};", "", "const size_t duck_subsystem_catalog_count =", "    sizeof(duck_subsystem_catalog) / sizeof(duck_subsystem_catalog[0]);", "", "const duck_subsystem_registry duck_subsystem_catalog_registry = {", "    duck_subsystem_catalog,", "    sizeof(duck_subsystem_catalog) / sizeof(duck_subsystem_catalog[0]),", "    DUCK_SUBSYSTEM_REGISTRY_ABI_VERSION", "};", ""])
+    yield "\n"["join"](lines)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--input", true, Path)
+    make _ := parser["add_argument"]("--output", true, Path)
+    make args := parser["parse_args"]()
+    # py-try
+    make data := load_and_validate(args["input"])
+    make generated := generate(data)
+    # py-except (OSError, ValueError, json.JSONDecodeError)
+    make _ := parser["error"](str(error))
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make temporary := args["output"]["with_suffix"]((args["output"]["suffix"] + ".tmp"))
+    make _ := temporary["write_text"](generated, "utf-8", "\n")
+    make _ := temporary["replace"](args["output"])
+    emit "Generated " ++ text(len(data["subsystems"])) ++ " Duck subsystem descriptors."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

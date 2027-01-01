@@ -1,0 +1,61 @@
+# Converted from JavaScript Module: integrated/DAK/tests/dak-anthem-blackline.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make read := (path) => readFile(new URL(path, import.meta.url), "utf8")
+
+# mjs: test("installed DAK ANTHEM opens BLACKLINE and shares one local theme layer", async () => {
+  # mjs: const [manifest, blackline, index] = await Promise.all([
+    # mjs: read("../mobile-dak/manifest.webmanifest"),
+    # mjs: read("../mobile-dak/blackline.html"),
+    # mjs: read("../mobile-dak/index.html"),
+  # mjs: ]);
+  # mjs: assert.equal(JSON.parse(manifest).start_url, "./blackline.html");
+  # mjs: for (const page of [blackline, index]) {
+    # mjs: assert.match(page, /\.\.\/mobile\/anthem\.tokens\.css/);
+    # mjs: assert.match(page, /\.\/blackline-theme\.css/);
+  }
+# mjs: });
+
+# mjs: test("BLACKLINE uses the graphite, ivory, red and olive token palette", async () => {
+  make tokens := await read("../mobile/anthem.tokens.css")
+  # mjs: for (const value of ["#08090A", "#101112", "#191A1B", "#E12C28", "#A0A672", "#F0ECE4"]) {
+    # mjs: assert.ok(tokens.includes(value), `missing visual token ${value}`);
+  }
+  # mjs: assert.match(tokens, /prefers-reduced-motion/);
+  # mjs: assert.match(tokens, /:focus-visible/);
+  # mjs: assert.match(tokens, /--anthem-target-min:\s*44px/);
+# mjs: });
+
+# mjs: test("BLACKLINE theme remains local and available offline", async () => {
+  # mjs: const [theme, worker, baseStyles, nativeHeader] = await Promise.all([
+    # mjs: read("../mobile-dak/blackline-theme.css"),
+    # mjs: read("../mobile-dak/sw.js"),
+    # mjs: read("../mobile-dak/styles.css"),
+    # mjs: read("../mobile-dak/native/include/dak/anthem_visual.h"),
+  # mjs: ]);
+  # mjs: assert.match(theme, /\.phone, \.device/);
+  # mjs: assert.match(theme, /\.display-title/);
+  # mjs: assert.match(theme, /prefers-contrast/);
+  # mjs: assert.doesNotMatch(theme, /fonts\.googleapis\.com|https?:\/\//);
+  # mjs: assert.doesNotMatch(baseStyles, /fonts\.googleapis\.com/);
+  # mjs: assert.match(nativeHeader, /DAK_ANTHEM_BLACKLINE_DARK_RED_RGB UINT32_C\(0xE12C28\)/);
+  # mjs: assert.match(nativeHeader, /DAK_ANTHEM_BLACKLINE_DARK_OLIVE_RGB UINT32_C\(0xA0A672\)/);
+  # mjs: assert.match(worker, /\.\/blackline-theme\.css/);
+  # mjs: assert.match(worker, /\.\.\/mobile\/anthem\.tokens\.css/);
+# mjs: });
+
+# mjs: test("primary BLACKLINE modules preserve explicit provider boundaries", async () => {
+  make page := await read("../mobile-dak/blackline.html")
+  # mjs: for (const moduleId of ['id:"command"', 'id:"archive"', 'id:"evidence"', 'id:"terminal"']) {
+    # mjs: assert.ok(page.includes(moduleId), `missing module ${moduleId}`);
+  }
+  # mjs: assert.match(page, /PROVIDER REQUIRED/);
+  # mjs: assert.match(page, /NO EVENTS/);
+  # mjs: assert.match(page, /Command execution: disabled/);
+  # mjs: assert.match(page, /No command was executed/);
+  # mjs: assert.match(page, /LOCAL PREVIEW/);
+# mjs: });

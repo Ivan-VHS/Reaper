@@ -1,0 +1,23 @@
+# Converted from Python: tests/test_unified_application_entrypoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from noi.application import main
+# class NoiApplicationEntrypointTests(unittest.TestCase)
+craft NoiApplicationEntrypointTests__test_argument_sequence_is_forwarded_to_main_runtime(self) {
+    # py-with: patch('noi.application._run_application', return_value=3)
+    make _ := self["assertEqual"](main(["--self-check"]), 3)
+    make _ := run["assert_called_once_with"](["--self-check"])
+}
+
+craft NoiApplicationEntrypointTests__test_default_startup_preserves_runtime_default(self) {
+    # py-with: patch('noi.application._run_application', return_value=0)
+    make _ := self["assertEqual"](main(), 0)
+    make _ := run["assert_called_once_with"](nothing)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

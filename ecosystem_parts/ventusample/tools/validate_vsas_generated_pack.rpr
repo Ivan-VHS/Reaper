@@ -1,0 +1,112 @@
+# Converted from Python: tools/validate_vsas_generated_pack.py
+# Target language: Reaper (.rpr)
+
+# Validate a real generated Creative Pack against VSAS and its final file bytes.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+craft fail(message) {
+    emit "VSAS VALIDATION FAILED: " ++ text(message)
+    yield 1
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--pack-root", true, Path)
+    make _ := parser["add_argument"]("--schema", Path, Path("schemas/ventusample.industry-assurance.v1.schema.json"))
+    make args := parser["parse_args"]()
+    make pack_root := args["pack_root"]["resolve"]()
+    make schema_path := args["schema"]["resolve"]()
+    if (not pack_root["is_dir"]()) {
+        yield fail("pack directory does not exist: " ++ text(pack_root))
+    }
+    if (not schema_path["is_file"]()) {
+        yield fail("VSAS schema does not exist: " ++ text(schema_path))
+    }
+    make manifests := sorted(pack_root["rglob"]("creative_pack.json"))
+    if (len(manifests) != 1) {
+        yield fail("expected exactly one creative_pack.json, found " ++ text(len(manifests)))
+    }
+    # py-try
+    make manifest := json["loads"](manifests[0]["read_text"]("utf-8"))
+    make schema := json["loads"](schema_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield fail("cannot read JSON manifest/schema: " ++ text(exc))
+    make assurance := manifest["get"]("industry_assurance")
+    if (not isinstance(assurance, dict)) {
+        yield fail("creative_pack.json is missing industry_assurance")
+    }
+    make validator := Draft202012Validator(schema)
+    make errors := sorted(validator["iter_errors"](assurance), "lambda error: list(error.absolute_path)")
+    if errors {
+        each error in errors[slice_range(0, 20)] {
+            make location := ("/"["join"]("(str(part) for part in error.absolute_path)") or "<root>")
+            emit "schema error at " ++ text(location) ++ ": " ++ text(error["message"])
+        }
+        yield fail(text(len(errors)) ++ " schema validation error(s)")
+    }
+    if (assurance["automatic_best_mode"] != true) {
+        yield fail("automatic_best_mode must be true")
+    }
+    if (assurance["human_approval_required"] != false) {
+        yield fail("human_approval_required must be false")
+    }
+    make assets := assurance["assets"]
+    make root := manifests[0]["parent"]["resolve"]()
+    make listed := set()
+    vary total_bytes := 0
+    each asset in assets {
+        make relative := Path(asset["path"])
+        if (relative["is_absolute"]() or (".." in relative["parts"])) {
+            yield fail("unsafe asset path: " ++ text(asset["path"]))
+        }
+        make final_path := (root / relative)["resolve"]()
+        if ((not (root in final_path["parents"])) or (not final_path["is_file"]())) {
+            yield fail("asset is missing or escapes the package: " ++ text(asset["path"]))
+        }
+        if (final_path in listed) {
+            yield fail("duplicate asset evidence: " ++ text(asset["path"]))
+        }
+        make _ := listed["add"](final_path)
+        make size := final_path["stat"]()["st_size"]
+        if (size != asset["file_bytes"]) {
+            yield fail("file size mismatch for " ++ text(asset["path"]))
+        }
+        make hasher := hashlib["sha256"]()
+        # py-with: final_path.open('rb')
+        each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+            make _ := hasher["update"](chunk)
+        }
+        make digest := hasher["hexdigest"]()
+        if (digest != asset["sha256"]) {
+            yield fail("SHA-256 mismatch for " ++ text(asset["path"]))
+        }
+        change total_bytes := (total_bytes + size)
+    }
+    make actual_wavs := "{path.resolve() for path in root.rglob('*') if path.is_file() and path.suffix.lower() == '.wav'}"
+    if (actual_wavs != listed) {
+        make missing := sorted("(str(path.relative_to(root)) for path in actual_wavs - listed)")
+        make extra := sorted("(str(path.relative_to(root)) for path in listed - actual_wavs)")
+        yield fail("WAV evidence set differs from package; missing=" ++ text(missing) ++ ", extra=" ++ text(extra))
+    }
+    make summary := assurance["summary"]
+    if (summary["audio_assets_total"] != len(actual_wavs)) {
+        yield fail("summary audio_assets_total does not match actual WAV count")
+    }
+    if (summary["post_export_verified_assets"] != len(actual_wavs)) {
+        yield fail("summary verified count does not match actual WAV count")
+    }
+    if ((summary["failed_assets"] != 0) or (summary["sha256_failures"] != 0)) {
+        yield fail("manifest records failed assets or digest failures")
+    }
+    emit "VENTUSAMPLE_VSAS_MANIFEST:PASS assets=" ++ text(len(actual_wavs)) ++ " bytes=" ++ text(total_bytes) ++ " release=" ++ text(assurance["distribution_disposition"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

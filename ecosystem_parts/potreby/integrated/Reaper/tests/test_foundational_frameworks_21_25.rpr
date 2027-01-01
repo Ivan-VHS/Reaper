@@ -1,0 +1,75 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks_21_25.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworksTwentyOneToTwentyFiveTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation_21_25.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation_21_25.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as tools\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__test_catalog_extends_to_twenty_five_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"foundation_validate_catalog_25\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("size(tools[\"foundation_all_frameworks_25\"]())"), ["25"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"foundation_all_frameworks_25\"]()[24][1]"), ["Stack"])
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__test_toolset_inventory_and_selection(self) {
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolset_validate_catalog\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolset_validate_selection\"]([\"reaper.cli\", \"reaper.formatter\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolset_validate_selection\"]([\"reaper.cli\", \"unknown.tool\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolset_validate_selection\"]([\"reaper.cli\", \"reaper.cli\"])"), ["false"])
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__test_tool_discovery_report_is_validated_without_execution(self) {
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"tooling_validate_probe\"]([\"gcc\", \"/usr/bin/gcc\", \"available\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"tooling_validate_probe\"]([\"gcc\", \"\", \"missing\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"tooling_validate_probe\"]([\"gcc\", \"\", \"not-probed\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"tooling_validate_probe\"]([\"unknown-compiler\", \"/usr/bin/unknown\", \"available\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"tooling_validate_probe\"]([\"gcc\", \"\", \"available\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"tooling_validate_probe\"]([\"gcc\", \"\", \"installed\"])"), ["false"])
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__test_toolkit_bundles_resolve_deterministically(self) {
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolkit_validate_selection\"]([\"language\", \"native-build\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolkit_validate_selection\"]([\"language\", \"missing\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolkit_validate_selection\"]([\"language\", \"language\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"toolkit_resolve_tools\"]([\"language\", \"native-build\"])"), ["[reaper.cli, reaper.formatter, reaper.typecheck, reaper.native_compiler, reaper.systems_architectures]"])
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__test_package_graph_requires_unique_dependency_first_order(self) {
+    make valid := "[[\"math\", 1, 0, \"math.rpr\", []], [\"app\", 1, 0, \"main.rpr\", [\"math\"]]]"
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"package_validate_registry\"](" ++ text(valid) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"package_resolve_order\"](" ++ text(valid) ++ ")"), ["[math, app]"])
+    make forward := "[[\"app\", 1, 0, \"main.rpr\", [\"math\"]], [\"math\", 1, 0, \"math.rpr\", []]]"
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"package_validate_registry\"](" ++ text(forward) ++ ")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"package_validate_manifest\"]([\"math\", 1.5, 0, \"math.rpr\", []])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"package_validate_manifest\"]([\"math\", 1, 0, \"main.txt\", []])"), ["false"])
+}
+
+craft FoundationalFrameworksTwentyOneToTwentyFiveTests__test_stack_profiles_preserve_layer_order_and_maturity(self) {
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"stack_validate_selection\"](\"canonical-vm\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"stack_validate_selection\"](\"freestanding\")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"stack_validate_selection\"](\"unknown-stack\")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"stack_validate_layers\"]([\"source\", \"lexer\", \"parser\", \"semantic-analysis\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("tools[\"stack_validate_layers\"]([\"source\", \"lexer\", \"lexer\", \"parser\"])"), ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

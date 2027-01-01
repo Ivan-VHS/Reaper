@@ -1,0 +1,270 @@
+# Converted from JavaScript Module: scripts/validate-integer-multiplicity-evidence.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync, existsSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+
+make root := process.cwd()
+make failures := []
+make fail := (message) => failures.push(message)
+make readText := (relativePath) => {
+  make absolutePath := resolve(root, relativePath)
+  # mjs: if (!existsSync(absolutePath)) {
+    # mjs: fail("Missing required file: " + relativePath);
+    yield ""
+  }
+  yield readFileSync(absolutePath, "utf8")
+}
+make readJson := (relativePath) => {
+  # mjs: try {
+    yield JSON.parse(readText(relativePath))
+  # mjs: } catch (error) {
+    # mjs: fail("Invalid JSON in " + relativePath + ": " + error.message);
+    yield nothing
+  }
+}
+make registerPath := "docs/K3_INTEGER_MULTIPLICITY_EVIDENCE.v1.json"
+make standardPath := "docs/K3_INTEGER_MULTIPLICITY_EVIDENCE_STANDARD.md"
+make auditPath := "docs/K3_INTEGER_MULTIPLICITY_AUDIT.md"
+make claimRegistryPath := "docs/K3_CLAIM_REGISTRY.json"
+make claimSchemaPath := "schemas/k3-claim-registry.v1.schema.json"
+make schemaPath := "schemas/k3-integer-multiplicity-evidence.v1.schema.json"
+make register := readJson(registerPath)
+make schema := readJson(schemaPath)
+make claimRegistry := readJson(claimRegistryPath)
+make standard := readText(standardPath)
+# mjs: readText(auditPath);
+# mjs: readText(claimSchemaPath);
+
+make requiredIds := Array.from({ length: 20 }, (_, index) => "IME-" + String(index + 1).padStart(2, "0"))
+make B := 1000n
+
+craft depthBase(value) {
+  vary n := value < 0n ? -value : value
+  # mjs: if (n === 0n) return Infinity;
+  vary depth := 0
+  # mjs: while (n % B === 0n) {
+    # mjs: n /= B;
+    # mjs: depth += 1;
+  }
+  yield depth
+}
+
+craft gcd(a, b) {
+  vary x := a < 0n ? -a : a
+  vary y := b < 0n ? -b : b
+  # mjs: while (y !== 0n) {
+    make t := x % y
+    # mjs: x = y;
+    # mjs: y = t;
+  }
+  yield x
+}
+
+craft valueOf(coefficients) {
+  yield coefficients.reduce(
+    # mjs: (sum, coefficient, index) => sum + BigInt(coefficient) * (B ** BigInt(index)),
+    # mjs: 0n
+  # mjs: );
+}
+
+craft factorExponent(value, prime) {
+  vary n := value < 0n ? -value : value
+  make p := BigInt(prime)
+  # mjs: if (n === 0n || p < 2n) return null;
+  vary exponent := 0
+  # mjs: while (n % p === 0n) {
+    # mjs: n /= p;
+    # mjs: exponent += 1;
+  }
+  yield exponent
+}
+
+# mjs: if (register) {
+  # mjs: if (register.schema_version !== "1.0.0" || register.standard_id !== "K3-IME-1.0.0") {
+    # mjs: fail("Evidence register version or identifier is inconsistent");
+  }
+  # mjs: if (register.project !== "Kaskad" || register.theory_id !== "K3" || register.radix !== 1000) {
+    # mjs: fail("Evidence register project, theory or radix is inconsistent");
+  }
+  # mjs: if (register.radix_factorization?.["2"] !== 3 || register.radix_factorization?.["5"] !== 3) {
+    # mjs: fail("Radix must retain the factorization 2^3 * 5^3");
+  }
+  # mjs: if (JSON.stringify(register.coefficient_range) !== JSON.stringify([0, 999])) {
+    # mjs: fail("Canonical K3 coefficient range must be 0..999");
+  }
+  # mjs: if (register.coefficient_order !== "least_significant_to_most_significant") {
+    # mjs: fail("K3 coefficient order must start with the least significant group");
+  }
+  # mjs: if (JSON.stringify(register.status_vocabulary) !== JSON.stringify(["met", "partial", "not_met", "not_applicable", "not_audited"])) {
+    # mjs: fail("Evidence status vocabulary is inconsistent");
+  }
+
+  # mjs: if (register.claim_registry?.path !== claimRegistryPath || register.claim_registry?.schema !== claimSchemaPath) {
+    # mjs: fail("IME must extend, not replace, the canonical K3 claim registry");
+  }
+  make canonicalIds := new Set((claimRegistry?.claims ?? []).map((claim) => claim.id))
+  # mjs: for (const id of register.claim_registry?.related_claim_ids ?? []) {
+    # mjs: if (!canonicalIds.has(id)) fail("Referenced canonical claim is missing: " + id);
+  }
+  # mjs: for (const id of ["K3-BP-THM-001", "K3-BP-THM-002", "K3-CTR-001", "K3-CTR-002"]) {
+    # mjs: if (!canonicalIds.has(id)) fail("Required canonical multiplicity/counterexample claim is missing: " + id);
+  }
+
+  make criteria := register.criteria ?? []
+  make actualIds := criteria.map((criterion) => criterion.id)
+  # mjs: if (JSON.stringify(actualIds) !== JSON.stringify(requiredIds)) {
+    # mjs: fail("Evidence register must contain IME-01 through IME-20 exactly once and in order");
+  }
+  # mjs: if (new Set(actualIds).size !== actualIds.length) {
+    # mjs: fail("Evidence criterion identifiers must be unique");
+  }
+  # mjs: for (const criterion of criteria) {
+    # mjs: for (const field of ["label", "test", "evidence"]) {
+      # mjs: if (typeof criterion[field] !== "string" || criterion[field].trim().length < 5) {
+        # mjs: fail("Criterion " + criterion.id + " has no usable " + field);
+      }
+    }
+    # mjs: if (criterion.mandatory !== true) fail("Every core IME criterion must be mandatory: " + criterion.id);
+  }
+
+  make known := new Set(requiredIds)
+  # mjs: for (const [profileName, ids] of Object.entries(register.profiles ?? {})) {
+    # mjs: if (!Array.isArray(ids) || ids.length === 0) fail("Empty evidence profile: " + profileName);
+    # mjs: if (new Set(ids).size !== ids.length) fail("Duplicate criterion in profile: " + profileName);
+    # mjs: for (const id of ids) if (!known.has(id)) fail("Unknown criterion " + id + " in profile " + profileName);
+  }
+  # mjs: if (Object.keys(register.profiles ?? {}).length < 5) fail("At least five typed multiplicity profiles are required");
+
+  # mjs: for (const path of register.source_documents ?? []) {
+    # mjs: if (!existsSync(resolve(root, path))) fail("Evidence source document is missing: " + path);
+  }
+
+  make cases := register.reference_cases ?? []
+  # mjs: if (cases.length < 15) fail("At least 15 exact arithmetic reference cases are required");
+  make caseIds := new Set()
+  # mjs: for (const vector of cases) {
+    # mjs: if (caseIds.has(vector.id)) fail("Duplicate reference case: " + vector.id);
+    # mjs: caseIds.add(vector.id);
+    # mjs: try {
+      # mjs: let actual;
+      # mjs: switch (vector.type) {
+        # mjs: case "exact_divisibility": {
+          make d := BigInt(vector.divisor)
+          make n := BigInt(vector.dividend)
+          # mjs: if (d === 0n) throw new Error("zero divisor must use the degenerate-case record");
+          make q := n / d
+          make r := n % d
+          # mjs: actual = (r === 0n);
+          # mjs: if (q.toString() !== vector.quotient || r.toString() !== vector.remainder) {
+            # mjs: fail("Incorrect quotient/remainder in " + vector.id);
+          }
+          # mjs: if (actual !== vector.expected_divisible) fail("Incorrect divisibility expectation in " + vector.id);
+          # mjs: break;
+        }
+        # mjs: case "zero_divisor":
+          # mjs: if (vector.divisor !== "0" || vector.dividend !== "0" || vector.status !== "degenerate_no_unique_quotient") {
+            # mjs: fail("Zero-divisor case must remain explicitly degenerate: " + vector.id);
+          }
+          # mjs: break;
+        # mjs: case "radix_divisibility": {
+          make n := BigInt(vector.number)
+          make modulus := B ** BigInt(vector.power)
+          # mjs: actual = n % modulus === 0n;
+          # mjs: if (actual !== vector.expected_divisible) fail("Radix divisibility case failed: " + vector.id);
+          # mjs: break;
+        }
+        # mjs: case "positional_divisibility": {
+          make coefficients := vector.coefficients_le
+          # mjs: if (!Array.isArray(coefficients) || coefficients.length === 0 ||
+              # mjs: coefficients.some((x) => !Number.isInteger(x) || x < 0 || x > 999)) {
+            # mjs: fail("Invalid canonical coefficient vector in " + vector.id);
+            # mjs: break;
+          }
+          make value := valueOf(coefficients)
+          make modulus := B ** BigInt(vector.power)
+          # mjs: actual = value % modulus === 0n;
+          # mjs: if (actual !== vector.expected_divisible || value.toString() !== vector.expected_value) {
+            # mjs: fail("Positional divisibility case failed: " + vector.id);
+          }
+          # mjs: if (vector.power > coefficients.length && value !== 0n) {
+            # mjs: fail("Positive finite vector cannot contain more trailing radix zeros than its depth: " + vector.id);
+          }
+          # mjs: break;
+        }
+        # mjs: case "valuation_product": {
+          make left := BigInt(vector.left)
+          make right := BigInt(vector.right)
+          make productDepth := depthBase(left * right)
+          # mjs: if (depthBase(left) !== vector.expected_left_depth ||
+              # mjs: depthBase(right) !== vector.expected_right_depth ||
+              # mjs: productDepth !== vector.expected_product_depth) {
+            # mjs: fail("Composite-base product counterexample failed: " + vector.id);
+          }
+          # mjs: break;
+        }
+        # mjs: case "prime_factor_multiplicity": {
+          make exponent := factorExponent(BigInt(vector.number), vector.prime)
+          # mjs: if (exponent !== vector.expected_exponent) fail("Prime factor multiplicity failed: " + vector.id);
+          # mjs: break;
+        }
+        # mjs: case "multiset_repetition": {
+          make count := vector.sequence.filter((item) => item === vector.element).length
+          # mjs: if (count !== vector.expected_count) fail("Multiset repetition count failed: " + vector.id);
+          # mjs: break;
+        }
+        # mjs: case "positional_scale": {
+          make coefficients := vector.coefficients_le
+          make shifted := Array(Number(vector.positions)).fill(0).concat(coefficients)
+          make value := valueOf(shifted)
+          # mjs: if (JSON.stringify(shifted) !== JSON.stringify(vector.expected_coefficients_le) ||
+              # mjs: value.toString() !== vector.expected_value ||
+              # mjs: value !== valueOf(coefficients) * (B ** BigInt(vector.positions))) {
+            # mjs: fail("Positional scale identity failed: " + vector.id);
+          }
+          # mjs: break;
+        }
+        # mjs: case "unit_mod_radix": {
+          make n := BigInt(vector.number)
+          make actualUnit := gcd(n, B) === 1n
+          # mjs: if (actualUnit !== vector.expected_unit) fail("Modular unit criterion failed: " + vector.id);
+          # mjs: break;
+        }
+        # mjs: default:
+          # mjs: fail("Unknown reference case type: " + vector.type);
+      }
+    # mjs: } catch (error) {
+      # mjs: fail("Reference case " + vector.id + " could not be checked: " + error.message);
+    }
+  }
+}
+
+# mjs: if (schema) {
+  # mjs: if (schema.$schema !== "https://json-schema.org/draft/2020-12/schema" ||
+      # mjs: schema.title !== "Kaskad K3 integer multiplicity evidence register") {
+    # mjs: fail("JSON Schema metadata is inconsistent");
+  }
+  # mjs: if (!schema.properties?.criteria?.items?.required?.includes("id") ||
+      # mjs: schema.properties?.criteria?.minItems !== 20 ||
+      # mjs: schema.properties?.criteria?.maxItems !== 20) {
+    # mjs: fail("JSON Schema must require exactly twenty identified IME criteria");
+  }
+}
+
+# mjs: for (const requiredText of [
+  # mjs: "IME-01", "IME-20", "1000=2^3", "chi_B", "n=qd",
+  # mjs: "not_audited", "K3-PAD", "K3-RAW"
+# mjs: ]) {
+  # mjs: if (!standard.includes(requiredText)) fail("Normative standard is missing required concept: " + requiredText);
+}
+
+# mjs: if (failures.length > 0) {
+  # mjs: for (const failure of failures) process.stderr.write("FAIL: " + failure + "\n");
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  # mjs: process.stdout.write(
+    # mjs: "K3-IME structure, 20 criteria, source links and " +
+    # mjs: (register.reference_cases?.length ?? 0) +
+    # mjs: " exact reference cases: OK. This is contract validation, not proof-assistant verification.\n"
+  # mjs: );
+}

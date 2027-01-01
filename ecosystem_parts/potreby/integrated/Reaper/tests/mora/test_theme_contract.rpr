@@ -1,0 +1,46 @@
+# Converted from Python: integrated/Reaper/tests/mora/test_theme_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(((Path(__file__)["resolve"]()["parents"][2] / "scripts") / "mora")))
+# py-import: from validate_theme import validate_theme
+make THEME := ((Path(__file__)["resolve"]()["parents"][2] / "mora") / "theme.json")
+# class MoraThemeContractTests(unittest.TestCase)
+craft MoraThemeContractTests__test_repository_theme_conforms_to_mora_v3_contract(self) {
+    make payload := json["loads"](THEME["read_text"]("utf-8"))
+    make _ := self["assertEqual"](validate_theme(payload), [])
+}
+
+craft MoraThemeContractTests__test_missing_light_palette_is_rejected(self) {
+    make payload := json["loads"](THEME["read_text"]("utf-8"))
+    make _ := payload["palettes"]["pop"]("light")
+    make _ := self["assertTrue"](any("('light' in error for error in validate_theme(payload))"))
+}
+
+craft MoraThemeContractTests__test_small_touch_target_is_rejected(self) {
+    make payload := json["loads"](THEME["read_text"]("utf-8"))
+    # py-assign: payload['interaction']['minimumTargetPx'] = 32
+    vary _tmp_assign := 32
+    make _ := self["assertTrue"](any("('44 px' in error for error in validate_theme(payload))"))
+}
+
+craft MoraThemeContractTests__test_reduced_motion_must_be_disabled(self) {
+    make payload := json["loads"](THEME["read_text"]("utf-8"))
+    # py-assign: payload['motion']['reducedMotionMs'] = 100
+    vary _tmp_assign := 100
+    make _ := self["assertTrue"](any("('reduced motion' in error for error in validate_theme(payload))"))
+}
+
+craft MoraThemeContractTests__test_low_contrast_brand_pair_is_rejected(self) {
+    make payload := json["loads"](THEME["read_text"]("utf-8"))
+    # py-assign: payload['palettes']['dark']['onBrand'] = payload['palettes']['dark']['brand']
+    vary _tmp_assign := payload["palettes"]["dark"]["brand"]
+    make _ := self["assertTrue"](any("('onBrand/brand' in error for error in validate_theme(payload))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

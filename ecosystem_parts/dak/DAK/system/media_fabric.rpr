@@ -1,0 +1,79 @@
+# DAK direct-media admission policy.
+# Decode, DMA mapping, HDR conversion and presentation are native backend work.
+# This layer validates ownership and asks existing capability/DMA/compositor contracts.
+
+import "../drivers/dma.rpr" as dma
+import "../graphics/compositor.rpr" as compositor
+import "../security/capability_broker.rpr" as broker
+import "../audio/pipeline.rpr" as audio_pipeline
+
+# HDR record: [profile, mastering_peak_nits, mastering_min_nits,
+#              max_content_light_nits, max_frame_average_nits, dynamic_metadata].
+export craft hdr_metadata_valid(metadata) {
+    when kind(metadata) != "list" or size(metadata) != 6 { yield false }
+    when metadata[0] != "sdr" and metadata[0] != "hdr10" and
+         metadata[0] != "hdr10+" and metadata[0] != "hlg" and
+         metadata[0] != "dolby-vision" { yield false }
+    when kind(metadata[1]) != "number" or metadata[1] < 1 or metadata[1] > 10000 { yield false }
+    when kind(metadata[2]) != "number" or metadata[2] < 0 or metadata[2] > 10 { yield false }
+    when kind(metadata[3]) != "number" or metadata[3] < 1 or metadata[3] > 10000 { yield false }
+    when kind(metadata[4]) != "number" or metadata[4] < 1 or metadata[4] > metadata[3] { yield false }
+    when kind(metadata[5]) != "boolean" { yield false }
+    when metadata[0] == "sdr" and metadata[5] { yield false }
+    when (metadata[0] == "hdr10+" or metadata[0] == "dolby-vision") and not metadata[5] { yield false }
+    yield true
+}
+
+# Frame record uses the existing compositor shape:
+# [width, height, pitch_bytes, bits_per_pixel, allocation_bytes].
+export craft frame_buffer_valid(frame, buffer) {
+    when kind(frame) != "list" or not compositor["framebuffer_valid"](frame) { yield false }
+    when frame[0] > 16384 or frame[1] > 16384 or frame[2] > 262144 or frame[4] > 536870912 { yield false }
+    when kind(buffer) != "list" or not dma["buffer_valid"](buffer) { yield false }
+    when buffer[2] < frame[4] { yield false }
+    when buffer[4] != "to-device" and buffer[4] != "bidirectional" { yield false }
+    yield true
+}
+
+export craft tone_map_decision(metadata, target_hdr, target_peak_nits) {
+    when not hdr_metadata_valid(metadata) or kind(target_hdr) != "boolean" or
+         kind(target_peak_nits) != "number" or target_peak_nits < 1 or target_peak_nits > 10000 {
+        yield "reject-invalid-colour-contract"
+    }
+    when metadata[0] == "sdr" { yield "sdr-pass-through" }
+    when metadata[0] == "hdr10+" or metadata[0] == "dolby-vision" {
+        yield "dynamic-metadata-native-adapter-required"
+    }
+    when target_hdr and target_peak_nits >= metadata[1] { yield "hdr-pass-through-policy" }
+    yield "tone-map-native-backend-required"
+}
+
+export craft frame_submit_decision(grants, principal, caller_pid, frame, buffer,
+                                   metadata, target_hdr, target_peak_nits, iommu_available) {
+    when not frame_buffer_valid(frame, buffer) or not hdr_metadata_valid(metadata) {
+        yield "deny-invalid-frame-or-metadata"
+    }
+    when buffer[5] != caller_pid { yield "deny-dma-owner-mismatch" }
+    when not broker["authorize"](grants, principal, "display.compositor", "submit_frame") {
+        yield "deny-display-capability"
+    }
+    when not broker["authorize"](grants, principal, "dma.engine", "map") {
+        yield "deny-dma-capability"
+    }
+    when dma["map_decision"](buffer, caller_pid, iommu_available) != "map-through-iommu" {
+        yield "deny-dma-mapping-policy"
+    }
+    make colour_path := tone_map_decision(metadata, target_hdr, target_peak_nits)
+    when colour_path == "reject-invalid-colour-contract" { yield "deny-invalid-colour-contract" }
+    yield ["zero-copy-submit-policy-only", colour_path]
+}
+
+# The existing audio pipeline remains the format/admission contract.
+# A sub-millisecond budget is a target, not an asserted hardware latency.
+export craft audio_realtime_decision(pipeline, latency_budget_us) {
+    when not audio_pipeline["pipeline_valid"](pipeline) or
+         kind(latency_budget_us) != "number" or latency_budget_us <= 0 or latency_budget_us > 1000 {
+        yield "reject-invalid-audio-profile"
+    }
+    yield "realtime-audio-native-backend-evidence-required"
+}

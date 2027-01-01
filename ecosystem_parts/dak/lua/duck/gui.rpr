@@ -1,0 +1,219 @@
+# Converted from Lua: lua/duck/gui.lua
+# Target language: Reaper (.rpr)
+
+# Sandboxed GUI scripting API for Duck/Mora.
+# Scripts get semantic actions, never filesystem, shell, network or process APIs.
+vary M := {}
+
+craft readonly(source) {
+    yield setmetatable({}, {
+        # lua: __index = source,
+        # lua: __newindex = function()
+            # lua: error("read-only library", 2)
+        # lua: end,
+        # lua: __metatable = false,
+    # lua: })
+}
+
+craft valid_id(value) {
+    yield type(value) == "string"
+        # lua: and #value > 0
+        # lua: and #value <= 96
+        # lua: and value:match("^[%w_.:%-]+$") ~= nil
+}
+
+craft contains(grants, capability) {
+    yield grants[capability] == true
+}
+
+craft with_budget(runtime, callback, ___) {
+    # lua: if runtime.closed then
+        yield false, "runtime-closed"
+    }
+    vary spent := 0
+    vary quantum := runtime.instruction_quantum
+    vary limit := runtime.instruction_limit
+    # lua: local old_hook, old_mask, old_count = debug.gethook()
+    # lua: debug.sethook(function()
+        # lua: spent = spent + quantum
+        # lua: if spent > limit then
+            # lua: error("instruction-budget-exceeded", 0)
+        }
+    # lua: end, "", quantum)
+    vary result := table.pack(pcall(callback, ...))
+    # lua: debug.sethook(old_hook, old_mask, old_count)
+    # lua: if not result[1] then
+        yield false, tostring(result[2])
+    }
+    yield true, table.unpack(result, 2, result.n)
+}
+
+craft M_new(host, grants, options) {
+    # lua: assert(type(host) == "table", "host adapter is required")
+    # lua: assert(type(host.invoke) == "function", "host.invoke is required")
+    # lua: assert(type(grants) == "table", "grants table is required")
+    # lua: options = options or {}
+
+    vary runtime := {
+        # lua: host = host,
+        # lua: grants = grants,
+        # lua: actions = {},
+        # lua: closed = false,
+        # lua: max_actions = options.max_actions or 32,
+        # lua: max_source_bytes = options.max_source_bytes or 32768,
+        # lua: max_payload_bytes = options.max_payload_bytes or 4096,
+        # lua: instruction_limit = options.instruction_limit or 100000,
+        # lua: instruction_quantum = options.instruction_quantum or 1000,
+    }
+    # lua: assert(runtime.max_actions >= 1 and runtime.max_actions <= 128, "invalid action limit")
+    # lua: assert(runtime.max_source_bytes >= 1 and runtime.max_source_bytes <= 65536, "invalid source limit")
+    # lua: assert(runtime.max_payload_bytes >= 1 and runtime.max_payload_bytes <= 16384, "invalid payload limit")
+    # lua: assert(runtime.instruction_limit >= 1000 and runtime.instruction_limit <= 10000000, "invalid instruction limit")
+    # lua: assert(runtime.instruction_quantum >= 100 and runtime.instruction_quantum <= 10000, "invalid instruction quantum")
+
+    vary ui := {}
+
+    craft ui_on(action_id, callback) {
+        # lua: if not contains(runtime.grants, "ui.register") then
+            # lua: error("capability-denied:ui.register", 2)
+        }
+        # lua: if not valid_id(action_id) or type(callback) ~= "function" then
+            # lua: error("invalid-action-registration", 2)
+        }
+        # lua: if runtime.actions[action_id] ~= nil then
+            # lua: error("duplicate-action-id", 2)
+        }
+        vary count := 0
+        # lua: for _ in pairs(runtime.actions) do count = count + 1 end
+        # lua: if count >= runtime.max_actions then
+            # lua: error("action-limit-exceeded", 2)
+        }
+        # lua: runtime.actions[action_id] = callback
+        yield true
+    }
+
+    craft ui_invoke(operation, payload) {
+        # lua: if not valid_id(operation) then
+            # lua: error("invalid-operation-id", 2)
+        }
+        # lua: if not contains(runtime.grants, "operation:" .. operation) then
+            # lua: error("capability-denied:operation:" .. operation, 2)
+        }
+        # lua: if type(payload) ~= "table" and type(payload) ~= "string"
+            # lua: and type(payload) ~= "number" and type(payload) ~= "boolean"
+            # lua: and payload ~= nil then
+            # lua: error("unsupported-payload-type", 2)
+        }
+        # lua: if type(payload) == "string" and #payload > runtime.max_payload_bytes then
+            # lua: error("payload-limit-exceeded", 2)
+        }
+        yield runtime.host.invoke(operation, payload)
+    }
+
+    craft ui_notify(message) {
+        # lua: if not contains(runtime.grants, "ui.notify") then
+            # lua: error("capability-denied:ui.notify", 2)
+        }
+        # lua: if type(message) ~= "string" or #message > runtime.max_payload_bytes then
+            # lua: error("invalid-notification", 2)
+        }
+        # lua: if type(runtime.host.notify) ~= "function" then
+            yield false, "notification-service-unavailable"
+        }
+        yield runtime.host.notify(message)
+    }
+
+    vary safe_math := {}
+    # lua: for key, value in pairs(math) do
+        # lua: if type(value) == "function" or type(value) == "number" then
+            # lua: safe_math[key] = value
+        }
+    }
+
+    vary safe_string := {
+        # lua: byte = string.byte,
+        # lua: char = string.char,
+        # lua: find = string.find,
+        # lua: format = string.format,
+        # lua: len = string.len,
+        # lua: lower = string.lower,
+        # lua: match = string.match,
+        # lua: rep = string.rep,
+        # lua: sub = string.sub,
+        # lua: upper = string.upper,
+    }
+    vary safe_table := {
+        # lua: concat = table.concat,
+        # lua: insert = table.insert,
+        # lua: remove = table.remove,
+        # lua: sort = table.sort,
+    }
+
+    # lua: runtime.environment = {
+        # lua: assert = assert,
+        # lua: error = error,
+        # lua: ipairs = ipairs,
+        # lua: pairs = pairs,
+        # lua: next = next,
+        # lua: pcall = pcall,
+        # lua: select = select,
+        # lua: tonumber = tonumber,
+        # lua: tostring = tostring,
+        # lua: type = type,
+        # lua: math = readonly(safe_math),
+        # lua: string = readonly(safe_string),
+        # lua: table = readonly(safe_table),
+        # lua: ui = readonly(ui),
+    }
+    # lua: setmetatable(runtime.environment, {
+        # lua: __index = function(_, key)
+            # lua: error("global-not-available:" .. tostring(key), 2)
+        # lua: end,
+        # lua: __newindex = function(_, key)
+            # lua: error("global-write-denied:" .. tostring(key), 2)
+        # lua: end,
+        # lua: __metatable = false,
+    # lua: })
+    yield runtime
+}
+
+craft M_load(runtime, source, chunk_name) {
+    # lua: if type(runtime) ~= "table" or runtime.closed then
+        yield false, "runtime-closed"
+    }
+    # lua: if type(source) ~= "string" or #source > runtime.max_source_bytes then
+        yield false, "source-limit-exceeded"
+    }
+    # lua: local chunk, compile_error = load(source, chunk_name or "duck-gui-script", "t",
+        # lua: runtime.environment)
+    # lua: if chunk == nil then
+        yield false, tostring(compile_error)
+    }
+    yield with_budget(runtime, chunk)
+}
+
+craft M_dispatch(runtime, action_id, payload) {
+    # lua: if type(runtime) ~= "table" or runtime.closed then
+        yield false, "runtime-closed"
+    }
+    # lua: if not valid_id(action_id) then
+        yield false, "invalid-action-id"
+    }
+    vary callback := runtime.actions[action_id]
+    # lua: if callback == nil then
+        yield false, "action-not-registered"
+    }
+    yield with_budget(runtime, callback, payload)
+}
+
+craft M_close(runtime) {
+    # lua: if type(runtime) ~= "table" then
+        yield false
+    }
+    # lua: runtime.closed = true
+    # lua: runtime.actions = {}
+    # lua: runtime.environment = {}
+    yield true
+}
+
+yield M

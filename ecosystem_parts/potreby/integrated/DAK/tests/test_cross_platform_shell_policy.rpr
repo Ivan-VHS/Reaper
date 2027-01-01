@@ -1,0 +1,79 @@
+# Converted from Python: integrated/DAK/tests/test_cross_platform_shell_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := (((ROOT / "policy") / "tests") / "cross_platform_shell_v1.rpr")
+make MODULES := [((((ROOT / "policy") / "specs") / "ui") / "cross_platform_contract_v1.rpr"), ((((ROOT / "policy") / "specs") / "ui") / "desktop_platform_v1.rpr"), ((((ROOT / "policy") / "specs") / "ui") / "mobile_platform_v1.rpr"), ((((ROOT / "policy") / "specs") / "ui") / "mora_adaptive_layout_v1.rpr"), ((((ROOT / "policy") / "specs") / "ui") / "shell_ux_v1.rpr")]
+make EXPECTED := "dak-cross-platform-shell=OK\n"
+craft find_reaper_root() {
+    make configured := os["environ"]["get"]("REAPER_SOURCE_DIR")
+    make candidates := []
+    if configured {
+        make _ := candidates["append"](Path(configured)["expanduser"]()["resolve"]())
+    }
+    make _ := candidates["extend"]("(ROOT / relative for relative in ('ecosystem/Reaper', 'federation/Reaper', 'projects/reaper'))")
+    each candidate in candidates {
+        if ((candidate / "reaper") / "__main__.py")["is_file"]() {
+            yield candidate["resolve"]()
+        }
+    }
+    yield nothing
+}
+
+# class CrossPlatformShellPolicyTests(unittest.TestCase)
+# @classmethod
+craft CrossPlatformShellPolicyTests__setUpClass(cls) {
+    # py-assign: cls.reaper_root = find_reaper_root()
+    vary _tmp_assign := find_reaper_root()
+    if (cls["reaper_root"] == nothing) {
+        # py-stmt: raise unittest.SkipTest('Pinned Reaper source is unavailable; initialize the DAK Reaper submodule or set REAPER_SOURCE_DIR.')
+    }
+}
+
+craft CrossPlatformShellPolicyTests__run_reaper(self) {
+    make environment := os["environ"]["copy"]()
+    # py-assign: environment['PYTHONPATH'] = str(self.reaper_root)
+    vary _tmp_assign := str(self["reaper_root"])
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments], self["reaper_root"], environment, true, true, "utf-8", 60, false)
+}
+
+craft CrossPlatformShellPolicyTests__test_each_policy_module_and_integration_fixture_parse(self) {
+    each source in [MODULES, FIXTURE] {
+        # py-with: self.subTest(source=source.relative_to(ROOT))
+        make result := self["run_reaper"]("--check", "--syntax-only", str(source))
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    }
+}
+
+craft CrossPlatformShellPolicyTests__test_reference_runtime_and_vm_agree(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make result := self["run_reaper"]("--engine", engine, str(FIXTURE))
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+        make _ := self["assertEqual"](result["stdout"], EXPECTED)
+    }
+}
+
+# class ShellPreviewJavaScriptTests(unittest.TestCase)
+craft ShellPreviewJavaScriptTests__test_shell_preview_javascript_syntax(self) {
+    make node := shutil["which"]("node")
+    if (node == nothing) {
+        make _ := self["skipTest"]("Node.js is not installed; browser asset syntax check skipped.")
+    }
+    each source in [((ROOT / "desktop") / "shell-ux.js"), ((ROOT / "mobile-dak") / "shell-ux.js")] {
+        # py-with: self.subTest(source=source.relative_to(ROOT))
+        make result := subprocess["run"]([node, "--check", str(source)], ROOT, true, true, "utf-8", 30, false)
+        make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

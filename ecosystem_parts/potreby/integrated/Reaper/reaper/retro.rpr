@@ -1,0 +1,249 @@
+# Converted from Python: integrated/Reaper/reaper/retro.py
+# Target language: Reaper (.rpr)
+
+# Typed Python host adapter for the native Reaper Retro ABI.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import ctypes.util
+# py-import: import os
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+make ABI_VERSION := 1
+make CHIP8_WIDTH := 64
+make CHIP8_HEIGHT := 32
+make CHIP8_PIXELS := (CHIP8_WIDTH * CHIP8_HEIGHT)
+make CHIP8_MAX_ROM_SIZE := (4096 - 512)
+# class RetroError(RuntimeError)
+# A native Retro ABI call failed or rejected input.
+# class _RunReport(ctypes.Structure)
+make _fields_ := [["abi_version", ctypes["c_uint32"]], ["instructions_executed", ctypes["c_uint32"]], ["last_opcode", ctypes["c_uint16"]], ["waiting_for_key", ctypes["c_uint8"]], ["halted", ctypes["c_uint8"]], ["fault", ctypes["c_uint8"]], ["reserved", (ctypes["c_uint8"] * 3)]]
+# class _DebugInfo(ctypes.Structure)
+make _fields_ := [["abi_version", ctypes["c_uint32"]], ["registers", (ctypes["c_uint8"] * 16)], ["index_register", ctypes["c_uint16"]], ["program_counter", ctypes["c_uint16"]], ["stack_depth", ctypes["c_uint16"]], ["last_opcode", ctypes["c_uint16"]], ["delay_timer", ctypes["c_uint8"]], ["sound_timer", ctypes["c_uint8"]], ["waiting_for_key", ctypes["c_uint8"]], ["halted", ctypes["c_uint8"]], ["fault", ctypes["c_uint8"]], ["reserved", (ctypes["c_uint8"] * 3)], ["total_instructions", ctypes["c_uint64"]]]
+# class RetroRun
+# py-ann: instructions: int
+# py-ann: opcode: int
+# py-ann: waiting_for_key: bool
+# py-ann: halted: bool
+# py-ann: fault: int
+# class RetroDebug
+# py-ann: registers: tuple[int, ...]
+# py-ann: index: int
+# py-ann: pc: int
+# py-ann: stack_depth: int
+# py-ann: opcode: int
+# py-ann: delay_timer: int
+# py-ann: sound_timer: int
+# py-ann: waiting_for_key: bool
+# py-ann: halted: bool
+# py-ann: fault: int
+# py-ann: total_instructions: int
+make SYSTEMS := [{"id": "chip8", "name": "CHIP-8", "state": "ready", "detail": "Native C17 core · 64×32 · 16-key keypad"}, {"id": "gameboy-dmg", "name": "Nintendo Game Boy / DMG", "state": "planned", "detail": "LR35902 CPU, bus, timer, PPU, input and APU"}, {"id": "gameboy-color", "name": "Nintendo Game Boy Color", "state": "planned", "detail": "CGB banks, color video and double-speed profile"}, {"id": "nes", "name": "Nintendo Entertainment System / Famicom", "state": "planned", "detail": "2A03 CPU, PPU, APU and cartridge mappers"}, {"id": "snes", "name": "Super Nintendo / Super Famicom", "state": "planned", "detail": "65C816, PPU, SPC700/APU and coprocessors"}, {"id": "sms", "name": "Sega Master System", "state": "planned", "detail": "Z80, VDP, PSG and mapper profiles"}, {"id": "megadrive", "name": "Sega Mega Drive / Genesis", "state": "planned", "detail": "68000, Z80, VDP, YM2612 and PSG"}, {"id": "atari2600", "name": "Atari 2600", "state": "planned", "detail": "6507, TIA, RIOT and timed display"}, {"id": "gba", "name": "Nintendo Game Boy Advance", "state": "planned", "detail": "ARM7TDMI, memory bus, video, DMA and sound"}, {"id": "arcade", "name": "Arcade systems", "state": "planned", "detail": "Per-board CPU, video, sound, input and ROM manifests"}, {"id": "dos", "name": "MS-DOS / early PC games", "state": "external", "detail": "Explicit host runtime profile, not an in-process core"}]
+craft _candidates() {
+    make override := os["environ"]["get"]("REAPER_RETRO_LIBRARY", "")["strip"]()
+    make found := pick(override, [Path(override)["expanduser"]()], [])
+    make root := Path(__file__)["resolve"]()["parent"]["parent"]
+    if (sys["platform"] == "win32") {
+        vary names := ["reaper_retro.dll", "libreaper_retro.dll"]
+    } else {
+        if (sys["platform"] == "darwin") {
+            vary names := ["libreaper_retro.dylib", "reaper_retro.dylib"]
+        } else {
+            vary names := ["libreaper_retro.so"]
+        }
+    }
+    each folder in [(root / "build"), ((root / "build") / "Release"), ((root / "build") / "Debug"), (root / "lib"), (Path(sys["prefix"]) / "lib")] {
+        make _ := found["extend"]("(folder / name for name in names)")
+    }
+    make located := ctypes["util"]["find_library"]("reaper_retro")
+    if located {
+        make _ := found["append"](Path(located))
+    }
+    yield found
+}
+
+# class RetroLibrary
+# Loads the C ABI and rejects incompatible library versions.
+craft RetroLibrary____init__(self, library_path) {
+    make candidates := pick(library_path, [Path(library_path)["expanduser"]()], _candidates())
+    make errors := []
+    # py-ann: self._library: ctypes.CDLL | None = None
+    each candidate in candidates {
+        # py-try
+        make lib := ctypes["CDLL"](str(candidate))
+        make _ := self["_bind"](lib)
+        make version := int(lib["reaper_retro_abi_version"]())
+        if (version != ABI_VERSION) {
+            # py-stmt: raise RetroError(f'ABI mismatch: expected {ABI_VERSION}, got {version}')
+        }
+        # py-assign: self._library, self.path = (lib, str(candidate))
+        vary _tmp_assign := [lib, str(candidate)]
+        break
+        # py-except (OSError, AttributeError, RetroError)
+        make _ := errors["append"](text(candidate) ++ ": " ++ text(error))
+    }
+    if (self["_library"] == nothing) {
+        make detail := pick(errors, "; "["join"](errors[slice_range((-3), nothing)]), "no native library candidate was found")
+        # py-stmt: raise RetroError(f'Reaper Retro native library unavailable. Build reaper_retro first. {detail}')
+    }
+}
+
+# @staticmethod
+craft RetroLibrary___bind(lib) {
+    make signatures := {"reaper_retro_abi_version": [[], ctypes["c_uint32"]], "reaper_retro_create": [[ctypes["c_uint32"]], ctypes["c_void_p"]], "reaper_retro_destroy": [[ctypes["c_void_p"]], nothing], "reaper_retro_reset": [[ctypes["c_void_p"], ctypes["c_uint32"]], ctypes["c_int"]], "reaper_retro_load_chip8": [[ctypes["c_void_p"], ctypes["POINTER"](ctypes["c_uint8"]), ctypes["c_size_t"]], ctypes["c_int"]], "reaper_retro_run_cycles": [[ctypes["c_void_p"], ctypes["c_uint32"], ctypes["POINTER"](_RunReport)], ctypes["c_int"]], "reaper_retro_step": [[ctypes["c_void_p"], ctypes["POINTER"](_RunReport)], ctypes["c_int"]], "reaper_retro_advance_timers": [[ctypes["c_void_p"], ctypes["c_uint32"]], ctypes["c_int"]], "reaper_retro_set_key": [[ctypes["c_void_p"], ctypes["c_uint8"], ctypes["c_uint8"]], ctypes["c_int"]], "reaper_retro_copy_framebuffer": [[ctypes["c_void_p"], ctypes["POINTER"](ctypes["c_uint8"]), ctypes["c_size_t"], ctypes["POINTER"](ctypes["c_size_t"])], ctypes["c_int"]], "reaper_retro_copy_debug_info": [[ctypes["c_void_p"], ctypes["POINTER"](_DebugInfo)], ctypes["c_int"]], "reaper_retro_read_memory": [[ctypes["c_void_p"], ctypes["c_uint16"], ctypes["POINTER"](ctypes["c_uint8"]), ctypes["c_size_t"], ctypes["c_size_t"], ctypes["POINTER"](ctypes["c_size_t"])], ctypes["c_int"]], "reaper_retro_status_name": [[ctypes["c_int"]], ctypes["c_char_p"]]}
+    each _item in signatures["items"]() {
+        make function := getattr(lib, name)
+        # py-assign: function.argtypes, function.restype = (arguments, result)
+        vary _tmp_assign := [arguments, result]
+    }
+}
+
+# @property
+craft RetroLibrary__native(self) {
+    # py-stmt: assert self._library is not None
+    yield self["_library"]
+}
+
+craft RetroLibrary__error_text(self, status) {
+    make raw := self["native"]["reaper_retro_status_name"](int(status))
+    yield pick(raw, raw["decode"]("utf-8", "replace"), "native status " ++ text(status))
+}
+
+craft RetroLibrary__create_session(self, seed) {
+    make pointer := self["native"]["reaper_retro_create"](ctypes["c_uint32"](bin_op("BitAnd", seed, 4294967295)))
+    if (not pointer) {
+        # py-stmt: raise RetroError('native machine allocation failed')
+    }
+    yield RetroSession(self, pointer)
+}
+
+# class RetroSession
+# One deterministic CHIP-8 machine instance.
+craft RetroSession____init__(self, library, pointer) {
+    # py-assign: self._library, self._machine = (library, ctypes.c_void_p(pointer))
+    vary _tmp_assign := [library, ctypes["c_void_p"](pointer)]
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+    # py-ann: self.rom_name: str | None = None
+}
+
+craft RetroSession___open(self) {
+    if self["_closed"] {
+        # py-stmt: raise RetroError('Retro session is closed')
+    }
+}
+
+craft RetroSession___check(self, status) {
+    if (int(status) != 0) {
+        # py-stmt: raise RetroError(self._library.error_text(int(status)))
+    }
+}
+
+craft RetroSession__load_bytes(self, payload, name) {
+    make _ := self["_open"]()
+    if (not isinstance(payload, bytes)) {
+        # py-stmt: raise TypeError('ROM payload must be bytes')
+    }
+    if ((not payload) or (len(payload) > CHIP8_MAX_ROM_SIZE) or bin_op("BitAnd", len(payload), 1)) {
+        # py-stmt: raise RetroError(f'CHIP-8 ROM must be even and 1..{CHIP8_MAX_ROM_SIZE} bytes')
+    }
+    make data := (ctypes["c_uint8"] * len(payload))["from_buffer_copy"](payload)
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_load_chip8"](self["_machine"], data, len(payload)))
+    # py-assign: self.rom_name = name
+    vary _tmp_assign := name
+}
+
+craft RetroSession__load_file(self, path) {
+    make source := Path(path)["expanduser"]()
+    if (not (source["suffix"]["casefold"]() in [".ch8", ".c8"])) {
+        # py-stmt: raise RetroError('This build runs CHIP-8 .ch8/.c8 images only')
+    }
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise RetroError('ROM path must be a regular, non-symlink file')
+    }
+    make size := source["stat"]()["st_size"]
+    if ((size <= 0) or (size > CHIP8_MAX_ROM_SIZE)) {
+        # py-stmt: raise RetroError(f'ROM must be 1..{CHIP8_MAX_ROM_SIZE} bytes')
+    }
+    make _ := self["load_bytes"](source["read_bytes"](), source["name"])
+}
+
+craft RetroSession__run_cycles(self, cycles) {
+    make _ := self["_open"]()
+    make report := _RunReport()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_run_cycles"](self["_machine"], int(cycles), ctypes["byref"](report)))
+    yield RetroRun(report["instructions_executed"], report["last_opcode"], bool(report["waiting_for_key"]), bool(report["halted"]), report["fault"])
+}
+
+craft RetroSession__step(self) {
+    make _ := self["_open"]()
+    make report := _RunReport()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_step"](self["_machine"], ctypes["byref"](report)))
+    yield RetroRun(report["instructions_executed"], report["last_opcode"], bool(report["waiting_for_key"]), bool(report["halted"]), report["fault"])
+}
+
+craft RetroSession__advance_timers(self, ticks) {
+    make _ := self["_open"]()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_advance_timers"](self["_machine"], int(ticks)))
+}
+
+craft RetroSession__set_key(self, key, pressed) {
+    make _ := self["_open"]()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_set_key"](self["_machine"], int(key), int(bool(pressed))))
+}
+
+craft RetroSession__framebuffer(self) {
+    make _ := self["_open"]()
+    make pixels := (ctypes["c_uint8"] * CHIP8_PIXELS)()
+    make written := ctypes["c_size_t"]()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_copy_framebuffer"](self["_machine"], pixels, CHIP8_PIXELS, ctypes["byref"](written)))
+    if (written["value"] != CHIP8_PIXELS) {
+        # py-stmt: raise RetroError('Framebuffer does not match the ABI dimension contract')
+    }
+    yield bytes(pixels)
+}
+
+craft RetroSession__debug_info(self) {
+    make _ := self["_open"]()
+    make info := _DebugInfo()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_copy_debug_info"](self["_machine"], ctypes["byref"](info)))
+    if (info["abi_version"] != ABI_VERSION) {
+        # py-stmt: raise RetroError('Debug structure ABI mismatch')
+    }
+    yield RetroDebug(tuple(info["registers"]), info["index_register"], info["program_counter"], info["stack_depth"], info["last_opcode"], info["delay_timer"], info["sound_timer"], bool(info["waiting_for_key"]), bool(info["halted"]), info["fault"], info["total_instructions"])
+}
+
+craft RetroSession__read_memory(self, address, size) {
+    make _ := self["_open"]()
+    if ((address < 0) or (address > 65535) or (size < 0) or (size > 4096)) {
+        # py-stmt: raise ValueError('Memory range outside inspection bounds')
+    }
+    make buffer := (ctypes["c_uint8"] * max(size, 1))()
+    make written := ctypes["c_size_t"]()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_read_memory"](self["_machine"], address, buffer, max(size, 1), size, ctypes["byref"](written)))
+    yield bytes(buffer[slice_range(0, written["value"])])
+}
+
+craft RetroSession__reset(self, seed) {
+    make _ := self["_open"]()
+    make _ := self["_check"](self["_library"]["native"]["reaper_retro_reset"](self["_machine"], ctypes["c_uint32"](bin_op("BitAnd", seed, 4294967295))))
+    # py-assign: self.rom_name = None
+    vary _tmp_assign := nothing
+}
+
+craft RetroSession__close(self) {
+    if (not self["_closed"]) {
+        make _ := self["_library"]["native"]["reaper_retro_destroy"](self["_machine"])
+        # py-assign: self._machine, self._closed = (ctypes.c_void_p(), True)
+        vary _tmp_assign := [ctypes["c_void_p"](), true]
+    }
+}
+
+craft RetroSession____enter__(self) {
+    make _ := self["_open"]()
+    yield self
+}
+
+craft RetroSession____exit__(self, exc_type, exc, traceback) {
+    make _ := self["close"]()
+}

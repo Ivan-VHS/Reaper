@@ -1,0 +1,90 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/kabon.py
+# Target language: Reaper (.rpr)
+
+# Ka-bon: context-aware keyboard chord routing with an explicit action allow-list.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping
+# py-import: from .common import ServiceError
+make _MODIFIER_ORDER := ["Ctrl", "Alt", "Shift", "Super"]
+make _MODIFIER_ALIASES := {"control": "Ctrl", "ctrl": "Ctrl", "alt": "Alt", "option": "Alt", "shift": "Shift", "super": "Super", "meta": "Super", "cmd": "Super", "command": "Super"}
+make _RESERVED_CHORDS := ["Ctrl+Alt+Delete", "Alt+F4"]
+make _ALLOWED_ACTIONS := ["po.open", "kavun.focus.next", "kavun.workspace.1", "kavun.workspace.2", "illidia.snapshot.create", "gloverty.theme.cycle"]
+craft normalize_chord(value) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ServiceError('keyboard chord must be non-empty text')
+    }
+    make parts := "[part.strip() for part in value.split('+')]"
+    if any("(not part for part in parts)") {
+        # py-stmt: raise ServiceError(f'invalid keyboard chord: {value!r}')
+    }
+    make modifiers := set()
+    vary key := nothing
+    each part in parts {
+        make modifier := _MODIFIER_ALIASES["get"](part["casefold"]())
+        if modifier {
+            make _ := modifiers["add"](modifier)
+        } else {
+            if (key == nothing) {
+                change key := pick((len(part) == 1), part["upper"](), part)
+            } else {
+                # py-stmt: raise ServiceError('a chord may contain only one non-modifier key')
+            }
+        }
+    }
+    if (key == nothing) {
+        # py-stmt: raise ServiceError('keyboard chord is missing its key')
+    }
+    make ordered := "[name for name in _MODIFIER_ORDER if name in modifiers]"
+    make _ := ordered["append"](key)
+    yield "+"["join"](ordered)
+}
+
+# class InputRouter
+# Resolve a chord in the active context, then fall back to global bindings.
+craft InputRouter____init__(self, bindings) {
+    # py-ann: self._bindings: dict[str, dict[str, str]] = {}
+    make source := pick((bindings != nothing), bindings, {"global": {"Ctrl+K": "po.open", "Alt+Tab": "kavun.focus.next", "Super+1": "kavun.workspace.1", "Super+2": "kavun.workspace.2", "Ctrl+Shift+S": "illidia.snapshot.create", "Ctrl+Alt+T": "gloverty.theme.cycle"}})
+    if (not isinstance(source, Mapping)) {
+        # py-stmt: raise ServiceError('keyboard bindings must be an object')
+    }
+    each _item in source["items"]() {
+        if (not isinstance(context_bindings, Mapping)) {
+            # py-stmt: raise ServiceError(f'bindings for context {context!r} must be an object')
+        }
+        each _item in context_bindings["items"]() {
+            if ((not isinstance(chord, str)) or (not isinstance(action, str))) {
+                # py-stmt: raise ServiceError('keyboard binding keys and actions must be text')
+            }
+            make _ := self["bind"](context, chord, action)
+        }
+    }
+}
+
+craft InputRouter__bind(self, context, chord, action) {
+    if ((not isinstance(context, str)) or (not context["strip"]()) or (len(context) > 64)) {
+        # py-stmt: raise ServiceError('input context must be non-empty text under 64 characters')
+    }
+    make normalized := normalize_chord(chord)
+    if (normalized in _RESERVED_CHORDS) {
+        # py-stmt: raise ServiceError(f'system-reserved chord cannot be rebound: {normalized}')
+    }
+    if ((not isinstance(action, str)) or (not (action in _ALLOWED_ACTIONS))) {
+        # py-stmt: raise ServiceError(f'action is not in the Ka-bon allow-list: {action!r}')
+    }
+    # py-assign: self._bindings.setdefault(context, {})[normalized] = action
+    vary _tmp_assign := action
+}
+
+craft InputRouter__unbind(self, context, chord) {
+    make normalized := normalize_chord(chord)
+    yield (self["_bindings"]["get"](context, {})["pop"](normalized, nothing) != nothing)
+}
+
+craft InputRouter__dispatch(self, chord, context) {
+    make normalized := normalize_chord(chord)
+    yield self["_bindings"]["get"](context, {})["get"](normalized, self["_bindings"]["get"]("global", {})["get"](normalized))
+}
+
+craft InputRouter__export(self) {
+    yield "{context: dict(bindings) for context, bindings in self._bindings.items()}"
+}

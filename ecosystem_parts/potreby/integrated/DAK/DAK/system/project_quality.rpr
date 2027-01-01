@@ -1,0 +1,132 @@
+# DAK project quality policy v1.
+# Reaper reference-policy layer only. It does not claim kernel enforcement.
+# The C17/C11 cores validate implementation-specific numerical boundaries;
+# this module defines the shared human-facing and product-facing policy.
+
+export craft quality_catalogue() {
+    yield [
+        ["specialization", "Специализация", [
+            "Профилизация", "Профильная направленность", "Профессиональная специализация",
+            "Предметная специализация", "Отраслевая специализация", "Профессиональное профилирование",
+            "Узкопрофильная ориентация", "Экспертная направленность", "Функциональная специализация",
+            "Тематическая специализация", "Профильная дифференциация", "Предметная концентрация",
+            "Профессиональная профилизация", "Специализированная направленность",
+            "Компетентностная специализация", "Отраслевое профилирование", "Целевая специализация",
+            "Углублённая профильная подготовка", "Экспертная специализация", "Системная профилизация"
+        ]],
+        ["tactfulness", "Тактичность", [
+            "Деликатность", "Дипломатичность", "Корректность", "Учтивость", "Вежливость",
+            "Обходительность", "Предупредительность", "Сдержанность", "Чуткость", "Уважительность",
+            "Этичность", "Тактичное поведение", "Корректность взаимодействия", "Деликатность общения",
+            "Чувство меры", "Коммуникативная гибкость", "Доброжелательность", "Ненавязчивость",
+            "Внимательность к собеседнику", "Культура взаимодействия"
+        ]],
+        ["formula_technicality", "Техничность формул и расчётов", [
+            "Математическая строгость формул и расчётов", "Вычислительная точность",
+            "Формальная корректность математических выражений", "Расчётная обоснованность",
+            "Алгоритмическая определённость", "Математическая выверенность",
+            "Точность вычислительных операций", "Строгость математического аппарата",
+            "Корректность расчётных зависимостей", "Формальная непротиворечивость",
+            "Вычислительная надёжность", "Однозначность математической формализации",
+            "Аналитическая точность", "Размерная согласованность формул", "Воспроизводимость расчётов",
+            "Корректность вычислительных процедур", "Точность математического моделирования",
+            "Методологическая строгость вычислений", "Проверяемость математических выражений",
+            "Согласованность формул и расчётных моделей"
+        ]],
+        ["naming", "Нейминг", [
+            "Разработка названий", "Создание названий", "Формирование брендов", "Бренд-нейминг",
+            "Создание брендовых имён", "Разработка фирменных наименований", "Проектирование названий",
+            "Генерация названий", "Брендовая номинация", "Коммерческая номинация",
+            "Разработка товарных знаков", "Формирование бренд-идентичности",
+            "Создание вербальной идентичности", "Лингвистическое проектирование бренда",
+            "Марочная номинация", "Разработка корпоративных имён", "Концептуализация названия",
+            "Формирование имиджевого имени", "Создание рыночного наименования", "Стратегический нейминг"
+        ]],
+        ["marketing", "Маркетинг", [
+            "Продвижение", "Рыночное позиционирование", "Коммерческое продвижение", "Бренд-менеджмент",
+            "Рыночная коммуникация", "Рекламная деятельность", "Марочная стратегия", "Коммерческая стратегия",
+            "Рыночное развитие", "Продвижение продукции", "Управление спросом", "Продвижение бренда",
+            "Маркетинговое управление", "Рыночная аналитика", "Стратегическое продвижение",
+            "Коммуникационный менеджмент", "Клиентское взаимодействие", "Формирование спроса",
+            "Рыночная дифференциация", "Комплекс маркетинговых мероприятий"
+        ]],
+        ["recognition", "Узнаваемость", [
+            "Известность", "Распознаваемость", "Идентифицируемость", "Узнаваемость бренда",
+            "Брендовая заметность", "Рыночная известность", "Потребительская узнаваемость",
+            "Визуальная идентифицируемость", "Марочная узнаваемость", "Информационная заметность",
+            "Репутационная известность", "Устойчивое распознавание", "Брендовая идентификация",
+            "Потребительское распознавание", "Медийная заметность", "Общественная известность",
+            "Ассоциативная узнаваемость", "Визуальная запоминаемость", "Сила брендового присутствия",
+            "Уровень распознавания бренда"
+        ]]
+    ]
+}
+
+export craft finite_number(value) {
+    when kind(value) != "number" { yield false }
+    yield value == value and value - value == 0.0
+}
+
+export craft specialization_valid(scope_count, exclusion_count) {
+    yield finite_number(scope_count) and finite_number(exclusion_count) and
+        scope_count > 0 and exclusion_count > 0
+}
+
+export craft interaction_valid(consent_required, uncertainty_explicit) {
+    yield kind(consent_required) == "boolean" and kind(uncertainty_explicit) == "boolean" and
+        consent_required and uncertainty_explicit
+}
+
+export craft formula_valid(absolute_error, absolute_tolerance, relative_tolerance, scale, deterministic) {
+    when not finite_number(absolute_error) or not finite_number(absolute_tolerance) or
+         not finite_number(relative_tolerance) or not finite_number(scale) or
+         kind(deterministic) != "boolean" {
+        yield false
+    }
+    when absolute_error < 0 or absolute_tolerance < 0 or relative_tolerance < 0 or scale < 0 {
+        yield false
+    }
+    yield deterministic and absolute_error <= absolute_tolerance + relative_tolerance * scale
+}
+
+export craft name_valid(canonical_name, slug, slug_is_canonical, uniqueness_confirmed) {
+    yield kind(canonical_name) == "text" and canonical_name != "" and
+        kind(slug) == "text" and slug != "" and
+        kind(slug_is_canonical) == "boolean" and slug_is_canonical and
+        kind(uniqueness_confirmed) == "boolean" and uniqueness_confirmed
+}
+
+export craft marketing_claim_valid(statement, evidence_refs) {
+    when kind(statement) != "text" or statement == "" or kind(evidence_refs) != "list" or
+         size(evidence_refs) == 0 {
+        yield false
+    }
+    vary valid := true
+    each reference in evidence_refs {
+        when kind(reference) != "text" or reference == "" {
+            change valid := false
+        }
+    }
+    yield valid
+}
+
+export craft recognition_valid(is_measured, sample_count, window_days, source_present, recognition_rate) {
+    when kind(is_measured) != "boolean" or not finite_number(sample_count) or
+         not finite_number(window_days) or kind(source_present) != "boolean" or
+         not finite_number(recognition_rate) {
+        yield false
+    }
+    when is_measured {
+        yield sample_count > 0 and window_days > 0 and source_present and
+            recognition_rate >= 0 and recognition_rate <= 1
+    }
+    yield sample_count == 0 and window_days == 0 and not source_present and recognition_rate == 0
+}
+
+export craft profile_policy_valid(scope_count, exclusion_count, consent_required,
+                                  uncertainty_explicit, formula_contract_valid,
+                                  name_contract_valid, marketing_contract_valid) {
+    yield specialization_valid(scope_count, exclusion_count) and
+        interaction_valid(consent_required, uncertainty_explicit) and
+        formula_contract_valid and name_contract_valid and marketing_contract_valid
+}

@@ -1,0 +1,65 @@
+# Converted from Python: integrated/Reaper/tests/test_hardware_workspace.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib
+# py-import: import dataclasses
+# py-import: import importlib.machinery
+# py-import: import sys
+# py-import: import types
+# py-import: import unittest
+# py-import: from pathlib import Path
+craft run_reference_runtime(root, source, output) {
+    make previous := "{name: module for name, module in tuple(sys.modules.items()) if name == 'reaper' or name.startswith('reaper.')}"
+    each name in previous {
+        make _ := sys["modules"]["pop"](name, nothing)
+    }
+    make package := types["ModuleType"]("reaper")
+    make package_loader := importlib["machinery"]["SourceFileLoader"]("reaper", str(((root / "reaper") / "__init__.py")))
+    make package_spec := importlib["util"]["spec_from_loader"]("reaper", package_loader, true)
+    # py-assign: package.__spec__ = package_spec
+    vary _tmp_assign := package_spec
+    # py-assign: package.__loader__ = package_loader
+    change _tmp_assign := package_loader
+    # py-assign: package.__file__ = str(root / 'reaper' / '__init__.py')
+    change _tmp_assign := str(((root / "reaper") / "__init__.py"))
+    # py-assign: package.__path__ = package_spec.submodule_search_locations
+    change _tmp_assign := package_spec["submodule_search_locations"]
+    # py-assign: package.__package__ = 'reaper'
+    change _tmp_assign := "reaper"
+    # py-assign: sys.modules['reaper'] = package
+    change _tmp_assign := package
+    # py-try
+    make runtime_spec := importlib["util"]["spec_from_file_location"]("reaper.runtime", ((root / "reaper") / "runtime.py"))
+    if ((runtime_spec == nothing) or (runtime_spec["loader"] == nothing)) {
+        # py-stmt: raise RuntimeError('cannot construct the Reaper reference-runtime loader')
+    }
+    make runtime := importlib["util"]["module_from_spec"](runtime_spec)
+    # py-assign: runtime.field = dataclasses.field
+    change _tmp_assign := dataclasses["field"]
+    # py-assign: sys.modules['reaper.runtime'] = runtime
+    change _tmp_assign := runtime
+    make _ := runtime_spec["loader"]["exec_module"](runtime)
+    make _ := runtime["Interpreter"](output["append"], 250000)["run"](source, "hardware_workspace_conformance.rpr")
+    # py-finally
+    each name in tuple(sys["modules"]) {
+        if ((name == "reaper") or name["startswith"]("reaper.")) {
+            make _ := sys["modules"]["pop"](name, nothing)
+        }
+    }
+    make _ := sys["modules"]["update"](previous)
+}
+
+# class HardwareWorkspaceContractTests(unittest.TestCase)
+craft HardwareWorkspaceContractTests__test_reaper_native_contract_suite(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((root / "selfhost") / "hardware_workspace.rpr")["read_text"]("utf-8")
+    make fixtures := ((root / "tests") / "hardware_workspace_conformance.rpr")["read_text"]("utf-8")
+    make output := []
+    make _ := run_reference_runtime(root, ((module + "\n\n") + fixtures), output)
+    make _ := self["assertEqual"](output, ["REAPER_HARDWARE_WORKSPACE_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

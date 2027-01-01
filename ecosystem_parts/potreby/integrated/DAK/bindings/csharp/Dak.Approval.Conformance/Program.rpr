@@ -1,0 +1,133 @@
+# Converted from C#: integrated/DAK/bindings/csharp/Dak.Approval.Conformance/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text.Json;
+# cs: using Dak.Approval.Interop;
+
+# cs: if (args.Length != 1)
+# cs: {
+    # cs: Console.Error.WriteLine("usage: Dak.Approval.Conformance <approval-money-v1.json>");
+    yield 2
+}
+
+# cs: using JsonDocument document = JsonDocument.Parse(File.ReadAllText(args[0]));
+# cs: JsonElement vectors = document.RootElement.GetProperty("vectors");
+# cs: int executed = 0;
+
+# cs: foreach (JsonElement vector in vectors.EnumerateArray())
+# cs: {
+    # cs: string id = vector.GetProperty("id").GetString() ?? throw new InvalidDataException("vector id is missing");
+    # cs: string operation = vector.GetProperty("operation").GetString() ?? throw new InvalidDataException("operation is missing");
+
+    # cs: switch (operation)
+    # cs: {
+        # cs: case "rescale":
+        # cs: {
+            vary value := new MoneyAmount(
+                # cs: vector.GetProperty("amount_minor").GetInt64(),
+                # cs: vector.GetProperty("from_scale").GetInt32(),
+                # cs: vector.GetProperty("currency").GetString()!);
+            # cs: long actual = value.RescaleTo(vector.GetProperty("to_scale").GetInt32()).MinorUnits;
+            # cs: Check(id, actual, vector.GetProperty("expected_minor").GetInt64());
+            # cs: break;
+        }
+        # cs: case "rescale-error":
+        # cs: {
+            vary value := new MoneyAmount(
+                # cs: vector.GetProperty("amount_minor").GetInt64(),
+                # cs: vector.GetProperty("from_scale").GetInt32(),
+                # cs: vector.GetProperty("currency").GetString()!);
+            # cs: try
+            # cs: {
+                # cs: _ = value.RescaleTo(vector.GetProperty("to_scale").GetInt32());
+                # cs: throw new InvalidOperationException($"{id}: expected native failure but the operation succeeded");
+            }
+            # cs: catch (ApprovalMoneyException error)
+            # cs: {
+                # cs: Check(id, (int)error.Status, vector.GetProperty("expected_status").GetInt32());
+            }
+            # cs: break;
+        }
+        # cs: case "add":
+        # cs: {
+            vary left := new MoneyAmount(
+                # cs: vector.GetProperty("left_minor").GetInt64(),
+                # cs: vector.GetProperty("left_scale").GetInt32(),
+                # cs: vector.GetProperty("left_currency").GetString()!);
+            vary right := new MoneyAmount(
+                # cs: vector.GetProperty("right_minor").GetInt64(),
+                # cs: vector.GetProperty("right_scale").GetInt32(),
+                # cs: vector.GetProperty("right_currency").GetString()!);
+            # cs: MoneyAmount result = left + right;
+            # cs: Check(id, result.MinorUnits, vector.GetProperty("expected_minor").GetInt64());
+            # cs: Check(id + "/scale", result.Scale, vector.GetProperty("expected_scale").GetInt32());
+            # cs: break;
+        }
+        # cs: case "compare":
+        # cs: {
+            vary left := new MoneyAmount(
+                # cs: vector.GetProperty("left_minor").GetInt64(),
+                # cs: vector.GetProperty("left_scale").GetInt32(),
+                # cs: vector.GetProperty("left_currency").GetString()!);
+            vary right := new MoneyAmount(
+                # cs: vector.GetProperty("right_minor").GetInt64(),
+                # cs: vector.GetProperty("right_scale").GetInt32(),
+                # cs: vector.GetProperty("right_currency").GetString()!);
+            # cs: Check(id, left.CompareTo(right), vector.GetProperty("expected_ordering").GetInt32());
+            # cs: break;
+        }
+        # cs: case "compare-error":
+        # cs: {
+            vary left := new MoneyAmount(
+                # cs: vector.GetProperty("left_minor").GetInt64(),
+                # cs: vector.GetProperty("left_scale").GetInt32(),
+                # cs: vector.GetProperty("left_currency").GetString()!);
+            vary right := new MoneyAmount(
+                # cs: vector.GetProperty("right_minor").GetInt64(),
+                # cs: vector.GetProperty("right_scale").GetInt32(),
+                # cs: vector.GetProperty("right_currency").GetString()!);
+            # cs: try
+            # cs: {
+                # cs: _ = left.CompareTo(right);
+                # cs: throw new InvalidOperationException($"{id}: expected native failure but the operation succeeded");
+            }
+            # cs: catch (ApprovalMoneyException error)
+            # cs: {
+                # cs: Check(id, (int)error.Status, vector.GetProperty("expected_status").GetInt32());
+            }
+            # cs: break;
+        }
+        # cs: case "ratio":
+        # cs: {
+            vary amount := new MoneyAmount(
+                # cs: vector.GetProperty("amount_minor").GetInt64(),
+                # cs: 2,
+                # cs: "USD");
+            # cs: long actual = amount.ApplyRatio(
+                # cs: vector.GetProperty("numerator").GetInt64(),
+                # cs: vector.GetProperty("denominator").GetInt64()).MinorUnits;
+            # cs: Check(id, actual, vector.GetProperty("expected_minor").GetInt64());
+            # cs: break;
+        }
+        # cs: default:
+            # cs: throw new InvalidDataException($"unsupported vector operation: {operation}");
+    }
+
+    # cs: executed++;
+}
+
+# cs: if (executed != vectors.GetArrayLength())
+# cs: {
+    # cs: throw new InvalidOperationException("not all conformance vectors were executed");
+}
+
+emit $"DAK approval C#/.NET 8 conformance passed: {executed} vectors"
+yield 0
+
+# cs: static void Check<T>(string id, T actual, T expected) where T : IEquatable<T>
+# cs: {
+    # cs: if (!actual.Equals(expected))
+    # cs: {
+        # cs: throw new InvalidOperationException($"{id}: expected {expected}, got {actual}");
+    }
+}

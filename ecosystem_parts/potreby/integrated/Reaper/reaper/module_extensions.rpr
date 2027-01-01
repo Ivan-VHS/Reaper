@@ -1,0 +1,648 @@
+# Converted from Python: integrated/Reaper/reaper/module_extensions.py
+# Target language: Reaper (.rpr)
+
+# Semantic multi-level extensions and neurofunction bundle synthesis for Reaper.
+#
+# The extension marker selects a build role; source remains ordinary Reaper syntax.
+# Neural stages are declared with comments such as:
+#
+#     # @neuro function=normalize stage=1 input=Number output=Number
+#
+# Cascade links and compute merge policy use:
+#
+#     # @link normalize -> stabilize
+#     # @merge sum
+#
+# Each named stage must be an exported, single-argument ``craft`` function. The
+# builder emits a regular Reaper module that imports those modules under isolated
+# aliases and calls their exports in a deterministic order.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shlex
+# py-import: import tempfile
+# py-import: from dataclasses import asdict, dataclass, field
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+# py-import: from .ir import lower, verify
+# py-import: from .parser import Node, parse
+# py-import: from .runtime import Interpreter
+make DEFAULT_NEURO_THRESHOLD := 0.6
+make MAX_MODULE_BYTES := 2000000
+make KNOWN_PARTS := frozenset(["ne", "ka", "cp"])
+make ACTIVATION_NAMES := frozenset(["relu", "tanh", "sigmoid", "gelu", "softmax", "leaky_relu"])
+make NEURO_SYMBOLS := frozenset(["neuro", "neurofunction", "axon", "synapse", "weight", "weights", "bias", "activation", "threshold", "feedback", "neuron", "tensor", "вес", "веса", "активация", "нейро", "нейрон", "синапс", "порог"])
+# class ExtensionError(ValueError)
+# An extension name, module contract, or composition graph is invalid.
+# class ParsedExtensionName
+# py-ann: path: Path
+# py-ann: base_name: str
+# py-ann: is_rpr: bool
+make parts := []
+make composite := nothing
+# @property
+craft ParsedExtensionName__has_neuro(self) {
+    yield ("ne" in self["parts"])
+}
+
+# @property
+craft ParsedExtensionName__has_cascade(self) {
+    yield ("ka" in self["parts"])
+}
+
+# @property
+craft ParsedExtensionName__has_compose(self) {
+    yield ("cp" in self["parts"])
+}
+
+# class NeuroDeclaration
+# py-ann: name: str
+# py-ann: module_path: str
+# py-ann: function_name: str
+# py-ann: stage: int
+make input_type := "Any"
+make output_type := "Any"
+make metadata := []
+make neuro_score := 0.0
+# class ExtensionDiagnostic
+# py-ann: code: str
+# py-ann: severity: str
+# py-ann: message: str
+make path := nothing
+# class BundleArtifact
+# py-ann: target_path: str
+# py-ann: extension: str
+# py-ann: mode: str
+# py-ann: entry_function: str
+# py-ann: source_files: tuple[str, ...]
+# py-ann: stages: tuple[NeuroDeclaration, ...]
+# py-ann: links: tuple[tuple[str, str], ...]
+# py-ann: merge_policy: str
+# py-ann: diagnostics: tuple[ExtensionDiagnostic, ...]
+# py-ann: generated_source: str
+# py-ann: source_digest: str
+craft BundleArtifact__report(self) {
+    yield {"target": self["target_path"], "extension": ("." + self["extension"]), "mode": self["mode"], "entry_function": self["entry_function"], "source_files": list(self["source_files"]), "neuro_units": "[asdict(item) for item in self.stages]", "links": "[list(item) for item in self.links]", "merge_policy": self["merge_policy"], "diagnostics": "[asdict(item) for item in self.diagnostics]", "source_digest": self["source_digest"]}
+}
+
+# class _ParsedModule
+# py-ann: path: Path
+# py-ann: name: ParsedExtensionName
+# py-ann: source: str
+# py-ann: tree: Node
+# py-ann: exported_functions: dict[str, Node]
+# py-ann: directives: list[tuple[str, str]]
+# py-ann: score: float
+make diagnostics := field(list)
+craft parse_extension_filename(path) {
+    # Parse ``name.rpr``, ``name.ne.rpr`` and ``name.neka.rpr``.
+    #
+    #     A composite suffix is exactly two registered two-character tokens. Their
+    #     order is preserved: ``neka`` and ``kane`` are intentionally distinct.
+    #
+    make source_path := Path(path)
+    if (source_path["suffix"]["casefold"]() != ".rpr") {
+        yield ParsedExtensionName(source_path, source_path["stem"], false)
+    }
+    make stem := source_path["stem"]
+    # py-assign: head, separator, tag = stem.rpartition('.')
+    vary _tmp_assign := stem["rpartition"](".")
+    make head := _tmp_assign[0]
+    make separator := _tmp_assign[1]
+    make tag := _tmp_assign[2]
+    if (not separator) {
+        yield ParsedExtensionName(source_path, stem, true)
+    }
+    make normalized := tag["casefold"]()
+    if ((len(normalized) == 2) and (normalized in KNOWN_PARTS)) {
+        yield ParsedExtensionName(source_path, head, true, [normalized])
+    }
+    if (len(normalized) == 4) {
+        # py-assign: left, right = (normalized[:2], normalized[2:])
+        change _tmp_assign := [normalized[slice_range(0, 2)], normalized[slice_range(2, nothing)]]
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        if ((left in KNOWN_PARTS) and (right in KNOWN_PARTS)) {
+            yield ParsedExtensionName(source_path, head, true, [left, right], normalized)
+        }
+    }
+    yield ParsedExtensionName(source_path, stem, true)
+}
+
+craft compose_extension(first, second) {
+    make left := first["strip"]()["lstrip"](".")["casefold"]()
+    make right := second["strip"]()["lstrip"](".")["casefold"]()
+    if ((not (left in KNOWN_PARTS)) or (not (right in KNOWN_PARTS))) {
+        # py-stmt: raise ExtensionError(f'expected registered two-letter parts from {sorted(KNOWN_PARTS)}, got {first!r} and {second!r}')
+    }
+    yield (left + right)
+}
+
+craft _walk(node) {
+    make _ := "(yield node)"
+    each child in (node["children"] or []) {
+        make _ := "(yield from _walk(child))"
+    }
+}
+
+craft _subtree_ids(node) {
+    yield "{id(item) for item in _walk(node)}"
+}
+
+craft _extract_directives(source) {
+    make found := []
+    each line in source["splitlines"]() {
+        make match_py := re["match"]("^\\s*#\\s*@(?P<name>neuro|link|merge)\\b(?P<body>.*)$", line, re["I"])
+        if match_py {
+            make _ := found["append"]([match_py["group"]("name")["casefold"](), match_py["group"]("body")["strip"]()])
+        }
+    }
+    yield found
+}
+
+craft _exported_functions(tree) {
+    make exported := {}
+    each statement in (tree["children"] or []) {
+        if ((statement["kind"] != "export") or (not statement["children"])) {
+            continue
+        }
+        make declaration := statement["children"][0]
+        if (declaration["kind"] != "function") {
+            continue
+        }
+        # py-assign: name, _parameters = declaration.value
+        vary _tmp_assign := declaration["value"]
+        make name := _tmp_assign[0]
+        make _parameters := _tmp_assign[1]
+        if (name in exported) {
+            # py-stmt: raise ExtensionError(f'duplicate exported function {name!r}')
+        }
+        # py-assign: exported[name] = declaration
+        change _tmp_assign := declaration
+    }
+    yield exported
+}
+
+craft _neuro_score(tree, directives) {
+    make nodes := list(_walk(tree))
+    make total := max(1, len(nodes))
+    make marked := set()
+    make explicit_names := set()
+    each _item in directives {
+        if (kind != "neuro") {
+            continue
+        }
+        make attributes := _parse_attributes(body)
+        make function_name := (attributes["get"]("function") or attributes["get"]("name"))
+        if function_name {
+            make _ := explicit_names["add"](function_name)
+        }
+    }
+    each node in nodes {
+        if (node["kind"] == "function") {
+            make name := str(node["value"][0])["casefold"]()
+            if ((name in explicit_names) or any("(marker in name for marker in ('neuro', 'neuron', 'axon', 'synapse'))")) {
+                make _ := marked["update"](_subtree_ids(node))
+            }
+        } else {
+            if ((node["kind"] == "call") and node["children"]) {
+                make callee := node["children"][0]
+                if ((callee["kind"] == "name") and (str(callee["value"])["casefold"]() in ACTIVATION_NAMES)) {
+                    make _ := marked["update"](_subtree_ids(node))
+                }
+            } else {
+                if (node["kind"] == "declare") {
+                    make declared_name := str(node["value"][0])["casefold"]()
+                    if (declared_name in NEURO_SYMBOLS) {
+                        make _ := marked["update"](_subtree_ids(node))
+                    }
+                } else {
+                    if ((node["kind"] == "name") and (str(node["value"])["casefold"]() in NEURO_SYMBOLS)) {
+                        make _ := marked["add"](id(node))
+                    }
+                }
+            }
+        }
+    }
+    yield round(min(1.0, (len(marked) / total)), 4)
+}
+
+craft _parse_attributes(body) {
+    # py-try
+    make words := shlex["split"](body)
+    # py-except ValueError
+    # py-stmt: raise ExtensionError(f'invalid extension directive: {error}') from error
+    make attributes := {}
+    each word in words {
+        if (not ("=" in word)) {
+            # py-stmt: raise ExtensionError(f'expected key=value in extension directive, got {word!r}')
+        }
+        # py-assign: key, value = word.split('=', 1)
+        vary _tmp_assign := word["split"]("=", 1)
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        make normalized_key := key["casefold"]()
+        if ((not normalized_key) or (not value)) {
+            # py-stmt: raise ExtensionError(f'empty key or value in extension directive: {word!r}')
+        }
+        if (normalized_key in attributes) {
+            # py-stmt: raise ExtensionError(f'duplicate directive attribute {normalized_key!r}')
+        }
+        # py-assign: attributes[normalized_key] = value
+        change _tmp_assign := value
+    }
+    yield attributes
+}
+
+craft _read_module(path) {
+    make metadata := parse_extension_filename(path)
+    if (not metadata["is_rpr"]) {
+        # py-stmt: raise ExtensionError(f'not a Reaper .rpr source file: {path}')
+    }
+    # py-try
+    make raw := path["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise ExtensionError(f'cannot read {path}: {error}') from error
+    if (len(raw) > MAX_MODULE_BYTES) {
+        # py-stmt: raise ExtensionError(f'module exceeds {MAX_MODULE_BYTES} bytes: {path}')
+    }
+    # py-try
+    make source := raw["decode"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise ExtensionError(f'module is not valid UTF-8: {path}') from error
+    # py-try
+    make tree := parse(source, str(path["resolve"]()))
+    make _ := verify(lower(tree, str(path["resolve"]())))
+    # py-except Exception
+    # py-stmt: raise ExtensionError(f'Reaper parse/IR validation failed for {path}: {error}') from error
+    make directives := _extract_directives(source)
+    yield _ParsedModule(path["resolve"](), metadata, source, tree, _exported_functions(tree), directives, _neuro_score(tree, directives))
+}
+
+craft analyze_module(path, threshold) {
+    if (not ((0.0 <= threshold) and (threshold <= 1.0))) {
+        # py-stmt: raise ValueError('threshold must be between 0 and 1')
+    }
+    make module := _read_module(Path(path))
+    make declarations := []
+    each _item in module["directives"] {
+        if (kind == "neuro") {
+            make _ := declarations["append"](_parse_attributes(body))
+        }
+    }
+    make tagged := module["name"]["has_neuro"]
+    yield {"path": str(module["path"]), "base_name": module["name"]["base_name"], "extension_parts": list(module["name"]["parts"]), "composite_extension": module["name"]["composite"], "neuro_score": module["score"], "threshold": threshold, "is_neuro_dominant": (module["score"] >= threshold), "has_neuro_extension": tagged, "exported_functions": sorted(module["exported_functions"]), "neuro_declarations": declarations, "diagnostics": pick((tagged and (module["score"] < threshold)), [asdict(ExtensionDiagnostic("W_NE_LOW_DENSITY", "warning", text(module["path"]["name"]) ++ " is tagged as neuro but its AST score is below " ++ text(threshold), str(module["path"])))], [])}
+}
+
+craft _parse_neuro_declarations(module, threshold) {
+    make declarations := []
+    each _item in module["directives"] {
+        if (kind != "neuro") {
+            continue
+        }
+        make attrs := _parse_attributes(body)
+        make function_name := (attrs["get"]("function") or attrs["get"]("name"))
+        if (not function_name) {
+            # py-stmt: raise ExtensionError(f'{module.path}: @neuro needs function=<exported-craft-name>')
+        }
+        if (not (function_name in module["exported_functions"])) {
+            # py-stmt: raise ExtensionError(f'{module.path}: @neuro references {function_name!r}, which is not an exported craft function')
+        }
+        make function := module["exported_functions"][function_name]
+        if (len(function["value"][1]) != 1) {
+            # py-stmt: raise ExtensionError(f'{module.path}: neuro stage {function_name!r} must accept exactly one argument')
+        }
+        # py-try
+        make stage := int(attrs["get"]("stage", str((len(declarations) + 1))))
+        # py-except ValueError
+        # py-stmt: raise ExtensionError(f'{module.path}: stage must be an integer') from error
+        if (stage < 0) {
+            # py-stmt: raise ExtensionError(f'{module.path}: stage cannot be negative')
+        }
+        make _ := declarations["append"](NeuroDeclaration(function_name, str(module["path"]), function_name, stage, attrs["get"]("input", "Any"), attrs["get"]("output", "Any"), tuple(sorted("((key, value) for key, value in attrs.items() if key not in {'function', 'name', 'stage', 'input', 'output'})")), module["score"]))
+    }
+    if declarations {
+        yield declarations
+    }
+    if ((not module["name"]["has_neuro"]) and (module["score"] < threshold)) {
+        yield []
+    }
+    if (len(module["exported_functions"]) != 1) {
+        # py-stmt: raise ExtensionError(f'{module.path}: automatic neuro classification requires exactly one exported craft; add # @neuro function=<name> for explicit mapping')
+    }
+    # py-assign: function_name, function = next(iter(module.exported_functions.items()))
+    vary _tmp_assign := next(iter(module["exported_functions"]["items"]()))
+    make function_name := _tmp_assign[0]
+    make function := _tmp_assign[1]
+    if (len(function["value"][1]) != 1) {
+        # py-stmt: raise ExtensionError(f'{module.path}: neuro function {function_name!r} must accept exactly one argument')
+    }
+    yield [NeuroDeclaration(function_name, str(module["path"]), function_name, 0, module["score"])]
+}
+
+craft _parse_links(modules) {
+    make links := []
+    vary merge_policy := "sum"
+    vary merge_declared := false
+    each module in modules {
+        each _item in module["directives"] {
+            if (kind == "link") {
+                make match_py := re["fullmatch"]("([\\w]+)\\s*->\\s*([\\w]+)", body)
+                if (not match_py) {
+                    # py-stmt: raise ExtensionError(f"{module.path}: @link syntax is '# @link source_name -> target_name'")
+                }
+                make _ := links["append"]([match_py["group"](1), match_py["group"](2)])
+            } else {
+                if (kind == "merge") {
+                    if merge_declared {
+                        # py-stmt: raise ExtensionError('only one @merge policy may be declared in a composite bundle')
+                    }
+                    make attrs := pick(("=" in body), _parse_attributes(body), {"policy": body})
+                    change merge_policy := attrs["get"]("policy", "sum")["casefold"]()
+                    change merge_declared := true
+                }
+            }
+        }
+    }
+    if (not (merge_policy in ["sum", "mean", "last"])) {
+        # py-stmt: raise ExtensionError(f'unsupported @merge policy {merge_policy!r}; use sum, mean or last')
+    }
+    if (len(set(links)) != len(links)) {
+        # py-stmt: raise ExtensionError('duplicate @link edge')
+    }
+    yield [links, merge_policy]
+}
+
+craft _order_cascade(stages, links) {
+    make by_name := "{stage.name: stage for stage in stages}"
+    if (len(by_name) != len(stages)) {
+        # py-stmt: raise ExtensionError('neuro stage names must be unique across the bundle')
+    }
+    if (not links) {
+        yield sorted(stages, "lambda item: (item.stage, item.name, item.module_path)")
+    }
+    make incoming := "{name: 0 for name in by_name}"
+    make outgoing := "{name: 0 for name in by_name}"
+    make adjacency := "{name: [] for name in by_name}"
+    each _item in links {
+        if ((not (source in by_name)) or (not (target in by_name))) {
+            # py-stmt: raise ExtensionError(f'@link references unknown neuro stage: {source!r} -> {target!r}')
+        }
+        if (source == target) {
+            # py-stmt: raise ExtensionError(f'neuro cascade contains a self-cycle at {source!r}')
+        }
+        make _ := adjacency[source]["append"](target)
+        # py-aug: outgoing[source] += 1
+        # py-aug: incoming[target] += 1
+    }
+    if (any("(value > 1 for value in incoming.values())") or any("(value > 1 for value in outgoing.values())")) {
+        # py-stmt: raise ExtensionError('v1 .neka cascade is a single chain; use .necp for fan-out/fan-in composition')
+    }
+    make root_count := sum("(1 for degree in incoming.values() if degree == 0)")
+    make ready := sorted("(name for name, degree in incoming.items() if degree == 0)", "lambda name: (by_name[name].stage, name)")
+    make ordered := []
+    while ready {
+        make name := ready["pop"](0)
+        make _ := ordered["append"](by_name[name])
+        each target in sorted(adjacency[name]) {
+            # py-aug: incoming[target] -= 1
+            if (incoming[target] == 0) {
+                make _ := ready["append"](target)
+                make _ := ready["sort"]("lambda item: (by_name[item].stage, item)")
+            }
+        }
+    }
+    if (len(ordered) != len(stages)) {
+        # py-stmt: raise ExtensionError('neuro cascade contains a cycle; only explicit delayed state may form feedback')
+    }
+    if (root_count > 1) {
+        # py-stmt: raise ExtensionError('.neka requires one connected cascade; add explicit @link edges')
+    }
+    each _item in zip(ordered, ordered[slice_range(1, nothing)]) {
+        if ((left["output_type"] != "Any") and (right["input_type"] != "Any") and (left["output_type"] != right["input_type"])) {
+            # py-stmt: raise ExtensionError(f'contract mismatch {left.name} ({left.output_type}) -> {right.name} ({right.input_type})')
+        }
+    }
+    yield ordered
+}
+
+craft _module_alias(path, root) {
+    # py-try
+    vary relative := path["relative_to"](root)["as_posix"]()
+    # py-except ValueError
+    change relative := os["path"]["relpath"](path, root)["replace"](os["sep"], "/")
+    make digest := hashlib["sha256"](relative["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 10)]
+    yield ("__ext_" + digest)
+}
+
+craft _generate_source(target, extension, stages, merge_policy) {
+    make root := target["parent"]["resolve"]()
+    make aliases := {}
+    make imports := []
+    each stage in stages {
+        make path := Path(stage["module_path"])
+        make key := str(path)
+        if (not (key in aliases)) {
+            vary alias := _module_alias(path, root)
+            # py-assign: aliases[key] = alias
+            vary _tmp_assign := alias
+            make relative := os["path"]["relpath"](path, root)["replace"](os["sep"], "/")
+            make _ := imports["append"]("import " ++ text(json["dumps"](relative, false)) ++ " as " ++ text(alias))
+        }
+    }
+    make parsed_target := parse_extension_filename(target)
+    vary safe_base := re["sub"]("[^A-Za-z0-9_]", "_", parsed_target["base_name"])
+    if ((not safe_base) or safe_base[0]["isdigit"]()) {
+        change safe_base := ("bundle_" + safe_base)
+    }
+    make entry_function := text(safe_base) ++ "_" ++ text(extension)
+    make lines := ["# Generated by Reaper multi-level extension synthesis v1.", "# Composite extension: ." ++ text(extension) ++ " = ." ++ text(extension[slice_range(0, 2)]) ++ " + ." ++ text(extension[slice_range(2, nothing)]), "# Source modules are imported in isolated namespaces; edit the source modules, not this file."]
+    make _ := lines["extend"](imports)
+    make _ := lines["append"]("")
+    make _ := lines["append"]("export craft " ++ text(entry_function) ++ "(input) {")
+    if (extension in ["neka", "kane"]) {
+        make _ := lines["append"]("    vary __ne_current := input")
+        each stage in stages {
+            vary alias := aliases[stage["module_path"]]
+            make _ := lines["append"]("    change __ne_current := " ++ text(alias) ++ "[" ++ text(json["dumps"](stage["function_name"])) ++ "](__ne_current)")
+        }
+        make _ := lines["append"]("    yield __ne_current")
+    } else {
+        if (extension == "necp") {
+            make outputs := []
+            each _item in enumerate(stages) {
+                make variable := "__ne_branch_" ++ text(index)
+                vary alias := aliases[stage["module_path"]]
+                make _ := lines["append"]("    make " ++ text(variable) ++ " := " ++ text(alias) ++ "[" ++ text(json["dumps"](stage["function_name"])) ++ "](input)")
+                make _ := outputs["append"](variable)
+            }
+            make list_literal := (("[" + ", "["join"](outputs)) + "]")
+            if (merge_policy == "sum") {
+                make _ := lines["append"]("    yield sum(" ++ text(list_literal) ++ ")")
+            } else {
+                if (merge_policy == "mean") {
+                    make _ := lines["append"]("    yield sum(" ++ text(list_literal) ++ ") / size(" ++ text(list_literal) ++ ")")
+                } else {
+                    make _ := lines["append"]("    yield " ++ text(outputs[(-1)]))
+                }
+            }
+        } else {
+            # py-stmt: raise ExtensionError(f'unsupported composite extension .{extension}')
+        }
+    }
+    make _ := lines["append"]("}")
+    make source := ("\n"["join"](lines) + "\n")
+    # py-try
+    make tree := parse(source, str(target))
+    make _ := verify(lower(tree, str(target)))
+    # py-except Exception
+    # py-stmt: raise ExtensionError(f'generated bundle did not pass Reaper parser/IR validation: {error}') from error
+    yield [entry_function, source]
+}
+
+craft build_bundle(target_path, module_paths) {
+    # Build a valid Reaper source module that composes exported neuro stages.
+    if (not ((0.0 <= threshold) and (threshold <= 1.0))) {
+        # py-stmt: raise ValueError('threshold must be between 0 and 1')
+    }
+    make target := Path(target_path)["resolve"]()
+    make parsed_target := parse_extension_filename(target)
+    if ((not parsed_target["is_rpr"]) or (not (parsed_target["composite"] in ["neka", "necp", "kane"]))) {
+        # py-stmt: raise ExtensionError('target must use one of the supported composite suffixes: .neka.rpr, .necp.rpr, .kane.rpr')
+    }
+    make extension := parsed_target["composite"]
+    make mode := pick((extension in ["neka", "kane"]), "cascade", "parallel-compose")
+    if (module_paths == nothing) {
+        vary paths := sorted("(path for path in target.parent.iterdir() if path.is_file() and path.suffix.casefold() == '.rpr' and (path.resolve() != target))", "lambda path: path.name.casefold()")
+    } else {
+        vary paths := sorted("(Path(path).resolve() for path in module_paths if Path(path).resolve() != target)", "lambda path: str(path).casefold()")
+    }
+    make modules := []
+    each path in paths {
+        if (path["suffix"]["casefold"]() != ".rpr") {
+            continue
+        }
+        # py-try
+        make _ := modules["append"](_read_module(path))
+        # py-except ExtensionError
+        make tagged := parse_extension_filename(path)
+        # py-try
+        vary has_directive := any("(re.match('^\\\\s*#\\\\s*@(neuro|link|merge)\\\\b', line, re.I) for line in path.read_text(encoding='utf-8').splitlines())")
+        # py-except (OSError, UnicodeError)
+        change has_directive := true
+        if ((module_paths != nothing) or tagged["parts"] or has_directive) {
+            # py-stmt: raise
+        }
+    }
+    make diagnostics := []
+    make stages := []
+    make orchestration := []
+    each module in modules {
+        if (module["name"]["has_cascade"] or module["name"]["has_compose"]) {
+            if (((mode == "cascade") and module["name"]["has_cascade"]) or ((mode == "parallel-compose") and module["name"]["has_compose"])) {
+                make _ := orchestration["append"](module)
+            }
+            continue
+        }
+        if (module["name"]["has_neuro"] or (module["score"] >= threshold)) {
+            if (module["name"]["has_neuro"] and (module["score"] < threshold)) {
+                make _ := diagnostics["append"](ExtensionDiagnostic("W_NE_LOW_DENSITY", "warning", text(module["path"]["name"]) ++ " is tagged .ne but AST neuro score " ++ text(module["score"]) ++ " is below " ++ text(threshold), str(module["path"])))
+            }
+            make declarations := _parse_neuro_declarations(module, threshold)
+            if (not declarations) {
+                # py-stmt: raise ExtensionError(f"{module.path}: classified as neuro but contains no exported neuro stage; declare '# @neuro function=<name>' above an exported craft")
+            }
+            make _ := stages["extend"](declarations)
+        }
+    }
+    if (not stages) {
+        # py-stmt: raise ExtensionError('no neuro modules found; add .ne.rpr sources or explicit @neuro declarations')
+    }
+    if (len("{stage.name for stage in stages}") != len(stages)) {
+        # py-stmt: raise ExtensionError('neuro stage names must be unique across all selected modules')
+    }
+    # py-assign: links, merge_policy = _parse_links(orchestration)
+    vary _tmp_assign := _parse_links(orchestration)
+    make links := _tmp_assign[0]
+    make merge_policy := _tmp_assign[1]
+    if (extension in ["neka", "kane"]) {
+        vary ordered_stages := _order_cascade(stages, links)
+        each _item in zip(ordered_stages, ordered_stages[slice_range(1, nothing)]) {
+            if ((left["output_type"] != "Any") and (right["input_type"] != "Any") and (left["output_type"] != right["input_type"])) {
+                # py-stmt: raise ExtensionError(f'contract mismatch {left.name} ({left.output_type}) -> {right.name} ({right.input_type})')
+            }
+        }
+    } else {
+        if links {
+            # py-stmt: raise ExtensionError('.necp composes parallel branches; move # @link directives to a .neka cascade')
+        }
+        vary ordered_stages := sorted(stages, "lambda item: (item.stage, item.name, item.module_path)")
+        make expected_input := ordered_stages[0]["input_type"]
+        each stage in ordered_stages[slice_range(1, nothing)] {
+            if ((expected_input != "Any") and (stage["input_type"] != "Any") and (expected_input != stage["input_type"])) {
+                # py-stmt: raise ExtensionError(f'parallel input contract mismatch: expected {expected_input}, got {stage.input_type} for {stage.name}')
+            }
+        }
+    }
+    if ((extension == "neka") and links) {
+        # pass
+    }
+    # py-assign: entry_function, generated_source = _generate_source(target, extension, ordered_stages, merge_policy)
+    change _tmp_assign := _generate_source(target, extension, ordered_stages, merge_policy)
+    make entry_function := _tmp_assign[0]
+    make generated_source := _tmp_assign[1]
+    make fingerprint := hashlib["sha256"]()
+    make _ := fingerprint["update"](generated_source["encode"]("utf-8"))
+    make input_paths := "{stage.module_path for stage in ordered_stages}"
+    make _ := input_paths["update"]("(str(module.path) for module in orchestration)")
+    each module in sorted("(item for item in modules if str(item.path) in input_paths)", "lambda item: str(item.path).casefold()") {
+        make _ := fingerprint["update"](str(module["path"])["encode"]("utf-8"))
+        make _ := fingerprint["update"]("b'\\x00'")
+        make _ := fingerprint["update"](module["source"]["encode"]("utf-8"))
+        make _ := fingerprint["update"]("b'\\x00'")
+    }
+    make digest := fingerprint["hexdigest"]()
+    make source_files := tuple(dict["fromkeys"](("[stage.module_path for stage in ordered_stages]" + "[str(module.path) for module in orchestration]")))
+    make artifact := BundleArtifact(str(target), extension, mode, entry_function, source_files, tuple(ordered_stages), tuple(links), merge_policy, tuple(diagnostics), generated_source, digest)
+    if write {
+        make _ := target["parent"]["mkdir"](true, true)
+        vary temporary_name := nothing
+        # py-try
+        # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=target.parent, prefix=target.name + '.', suffix='.tmp', delete=False)
+        make _ := temporary["write"](generated_source)
+        make _ := temporary["flush"]()
+        make _ := os["fsync"](temporary["fileno"]())
+        vary temporary_name := temporary["name"]
+        make _ := os["replace"](temporary_name, target)
+        # py-except OSError
+        if (temporary_name != nothing) {
+            # py-try
+            make _ := os["unlink"](temporary_name)
+            # py-except OSError
+            # pass
+        }
+        # py-stmt: raise
+    }
+    yield artifact
+}
+
+craft execute_bundle(bundle_path, input_value) {
+    # Execute the exported entry function of a previously synthesized bundle.
+    make path := Path(bundle_path)["resolve"]()
+    make source := path["read_text"]("utf-8")
+    make tree := parse(source, str(path))
+    make functions := _exported_functions(tree)
+    if (len(functions) != 1) {
+        # py-stmt: raise ExtensionError(f'{path}: expected exactly one exported bundle entry function')
+    }
+    # py-assign: function_name, function_node = next(iter(functions.items()))
+    vary _tmp_assign := next(iter(functions["items"]()))
+    make function_name := _tmp_assign[0]
+    make function_node := _tmp_assign[1]
+    make interpreter := Interpreter("lambda _message: None", max_steps)
+    make _ := interpreter["run"](source, str(path))
+    make function_value := interpreter["globals"]["get"](function_name)
+    yield interpreter["_call"](function_value, [input_value], function_node["token"])
+}

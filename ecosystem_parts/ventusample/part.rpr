@@ -1,0 +1,16 @@
+# Embedded Reaper Ecosystem Part: Ivan-VHS/VentuSample
+# Imported directly into Ivan-VHS/Reaper under ecosystem_parts/ventusample/
+
+make PART_SCHEMA := "reaper.ecosystem-part.v1"
+make PART_SLUG := "ventusample"
+make SOURCE_REPO := "Ivan-VHS/VentuSample"
+make EMBEDDED_FILE_COUNT := 412
+
+craft part_info() {
+    yield {
+        "schema": PART_SCHEMA,
+        "slug": PART_SLUG,
+        "source_repo": SOURCE_REPO,
+        "embedded_files": EMBEDDED_FILE_COUNT
+    }
+}

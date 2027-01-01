@@ -1,0 +1,75 @@
+# DAK system composition root.
+# This is a declarative composition plan: it does not start services, grant
+# capabilities or claim that every provider has a native implementation.
+
+import "kernel/reaper-heritage/desktop_service_runtime.rpr" as kernel_runtime
+import "DAK/services/init.rpr" as init_service
+import "DAK/services/dispatch.rpr" as dispatch_service
+import "DAK/services/supervisor.rpr" as supervisor_service
+import "applications/runtime.rpr" as application_runtime
+import "applications/workflows.rpr" as application_workflows
+
+export craft composition_plan() {
+    yield [
+        ["platform.boot", "platform", []],
+        ["kernel.admission", "kernel", ["platform.boot"]],
+        ["services.supervisor", "services", ["kernel.admission"]],
+        ["services.dispatch", "services", ["services.supervisor"]],
+        ["applications.registry", "applications", ["services.dispatch"]],
+        ["applications.workflows", "applications", ["applications.registry"]],
+        ["session.mora", "session", ["applications.registry", "applications.workflows"]]
+    ]
+}
+
+export craft phase_rank(phase) {
+    when phase == "platform" { yield 0 }
+    when phase == "kernel" { yield 1 }
+    when phase == "services" { yield 2 }
+    when phase == "applications" { yield 3 }
+    when phase == "session" { yield 4 }
+    yield -1
+}
+
+export craft composition_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 7 { yield false }
+    vary completed := []
+    vary previous_rank := -1
+    each component in plan {
+        when kind(component) != "list" or size(component) != 3 { yield false }
+        when kind(component[0]) != "text" or component[0] == "" { yield false }
+        when kind(component[2]) != "list" { yield false }
+        make rank := phase_rank(component[1])
+        when rank < 0 or rank < previous_rank { yield false }
+        each existing in completed {
+            when existing == component[0] { yield false }
+        }
+        each dependency in component[2] {
+            vary found := false
+            each prior in completed {
+                when prior == dependency { change found := true }
+            }
+            when not found { yield false }
+        }
+        change completed := push(completed, component[0])
+        change previous_rank := rank
+    }
+    yield true
+}
+
+export craft owned_contracts_valid() {
+    make sample_unit := ["mora", "session", "desktop", 0, 1000]
+    make sample_job := ["mora-start", 2, 100, 128, "desktop.session", "pending"]
+    when not init_service["unit_valid"](sample_unit) { yield false }
+    when not dispatch_service["job_valid"](sample_job, 4096) { yield false }
+    when supervisor_service["decide"](0, 0, 3) != ["stopped", 0] { yield false }
+    when not kernel_runtime["service_state_valid"]("ready") { yield false }
+    when size(application_runtime["app_catalog"]()) == 0 { yield false }
+    when not application_workflows["workflow_catalog_valid"]() { yield false }
+    yield true
+}
+
+export craft composition_status() {
+    when not composition_plan_valid(composition_plan()) { yield "invalid-composition-plan" }
+    when not owned_contracts_valid() { yield "owned-contract-failure" }
+    yield "validated-plan-native-provider-evidence-required"
+}

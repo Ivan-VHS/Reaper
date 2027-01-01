@@ -1,0 +1,256 @@
+# Converted from Python: integrated/Reaper/tools/validate_clife_resynthesis.py
+# Target language: Reaper (.rpr)
+
+# CLife catalytic resynthesis: validate policy, audit Git state, and create reversible recovery points.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY := ((ROOT / ".clife") / "resynthesis-policy.v1.json")
+make SCHEMA := ((ROOT / "schemas") / "clife-resynthesis.v1.schema.json")
+make SCHEMA_ID := "clife.catalytic-resynthesis.v1"
+make STAGES := ["inventory", "baseline", "checkpoint", "isolate", "transform", "validate", "compare", "accept_or_recover"]
+make CHECKPOINT_RE := re["compile"]("^clife/checkpoint-[a-z0-9][a-z0-9-]{0,39}-[0-9]{8}T[0-9]{6}Z$")
+make LABEL_RE := re["compile"]("^[a-z0-9][a-z0-9-]{0,39}$")
+craft _git(root) {
+    yield subprocess["run"](["git", "-C", str(root), args], true, subprocess["PIPE"], subprocess["PIPE"], false)
+}
+
+craft validate_policy(data, root) {
+    # Return policy/schema/evidence violations; this function never changes files.
+    make errors := []
+    if (data["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        make _ := errors["append"]("policy must declare JSON Schema draft 2020-12")
+    }
+    if (data["get"]("schema") != SCHEMA_ID) {
+        make _ := errors["append"]("unsupported CLife schema identifier")
+    }
+    if (data["get"]("version") != 1) {
+        make _ := errors["append"]("CLife policy version must be 1")
+    }
+    make project := data["get"]("project")
+    if ((not isinstance(project, dict)) or (not all("(isinstance(project.get(k), str) and project[k].strip() for k in ('name', 'repository', 'stack'))"))) {
+        make _ := errors["append"]("project name, repository and stack are required")
+    }
+    vary model := data["get"]("catalytic_model")
+    if (not isinstance(model, dict)) {
+        make _ := errors["append"]("catalytic_model is required")
+        change model := {}
+    }
+    each key in ["substrate", "washcoat", "active_sites", "oxygen_buffer"] {
+        if (not isinstance(model["get"](key), dict)) {
+            make _ := errors["append"]("catalytic_model." ++ text(key) ++ " must be an object")
+        }
+    }
+    make substrate := model["get"]("substrate", {})
+    make washcoat := model["get"]("washcoat", {})
+    make active := model["get"]("active_sites", {})
+    make oxygen := model["get"]("oxygen_buffer", {})
+    each _item in [["substrate", substrate, "protected_paths"], ["washcoat", washcoat, "extension_points"], ["active_sites", active, "quality_gates"]] {
+        make values := pick(isinstance(obj, dict), obj["get"](field, []), [])
+        if ((not isinstance(values, list)) or (not values)) {
+            make _ := errors["append"](text(key) ++ "." ++ text(field) ++ " must be a non-empty list")
+        } else {
+            each relative in values {
+                if ((not isinstance(relative, str)) or (not relative)) {
+                    make _ := errors["append"](text(key) ++ "." ++ text(field) ++ " contains an invalid path")
+                } else {
+                    if (not (root / relative)["exists"]()) {
+                        make _ := errors["append"](text(key) ++ "." ++ text(field) ++ " references missing path: " ++ text(relative))
+                    }
+                }
+            }
+        }
+    }
+    if isinstance(oxygen, dict) {
+        make expected := {"checkpoint_mode": "annotated_git_tag", "recovery_mode": "new_branch_only", "checkpoint_requires_clean_worktree": true, "automatic_remote_push": false}
+        each _item in expected["items"]() {
+            if (oxygen["get"](key) != value) {
+                make _ := errors["append"]("oxygen_buffer." ++ text(key) ++ " must be " ++ text(value))
+            }
+        }
+    }
+    make window := data["get"]("lambda_window")
+    if (not isinstance(window, dict)) {
+        make _ := errors["append"]("lambda_window is required")
+    } else {
+        each key in ["baseline_required", "tests_required", "compatibility_required", "security_review_required"] {
+            if (window["get"](key) != true) {
+                make _ := errors["append"]("lambda_window." ++ text(key) ++ " must be true")
+            }
+        }
+    }
+    make diagnostics := data["get"]("diagnostics")
+    if ((not isinstance(diagnostics, dict)) or (not isinstance(diagnostics["get"]("signals"), list)) or (not diagnostics["signals"])) {
+        make _ := errors["append"]("diagnostics.signals must be a non-empty list")
+    }
+    make projection := data["get"]("mega_projection")
+    if (not isinstance(projection, dict)) {
+        make _ := errors["append"]("mega_projection is required")
+    } else {
+        if (projection["get"]("horizons_days") != [30, 90, 180, 365]) {
+            make _ := errors["append"]("mega_projection.horizons_days must be [30, 90, 180, 365]")
+        }
+        if (projection["get"]("forecast_policy") != "measured_evidence_only") {
+            make _ := errors["append"]("mega_projection.forecast_policy must be measured_evidence_only")
+        }
+        if (projection["get"]("baseline_status") != "pending_initial_measurement") {
+            make _ := errors["append"]("baseline must remain pending until real measurements are collected")
+        }
+        if ((not isinstance(projection["get"]("indicators"), list)) or (not projection["indicators"])) {
+            make _ := errors["append"]("mega_projection.indicators must be a non-empty list")
+        }
+    }
+    make safety := data["get"]("safety")
+    make required_safety := {"automatic_source_rewrite": false, "force_push": false, "automatic_merge": false, "destructive_rollback": false, "manual_review_required_for_acceptance": true, "telemetry": "local_only"}
+    if (not isinstance(safety, dict)) {
+        make _ := errors["append"]("safety is required")
+    } else {
+        each _item in required_safety["items"]() {
+            if (safety["get"](key) != expected) {
+                make _ := errors["append"]("safety." ++ text(key) ++ " must be " ++ text(expected))
+            }
+        }
+    }
+    make adoption := data["get"]("adoption")
+    if ((not isinstance(adoption, dict)) or (adoption["get"]("stages") != STAGES)) {
+        make _ := errors["append"]("adoption.stages do not match the canonical reversible lifecycle")
+    }
+    make evidence := data["get"]("evidence_paths")
+    if ((not isinstance(evidence, list)) or (not evidence)) {
+        make _ := errors["append"]("evidence_paths must be a non-empty list")
+    } else {
+        each relative in evidence {
+            if ((not isinstance(relative, str)) or (not (root / relative)["exists"]())) {
+                make _ := errors["append"]("missing evidence path: " ++ text(relative))
+            }
+        }
+    }
+    # py-try
+    make schema_data := json["loads"](SCHEMA["read_text"]("utf-8"))
+    if (schema_data["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        make _ := errors["append"]("CLife schema must use JSON Schema draft 2020-12")
+    }
+    if (schema_data["get"]("properties", {})["get"]("schema", {})["get"]("const") != SCHEMA_ID) {
+        make _ := errors["append"]("CLife policy and JSON Schema identifiers differ")
+    }
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := errors["append"]("cannot read CLife JSON Schema: " ++ text(exc))
+    yield errors
+}
+
+craft inspect_git(root) {
+    # Collect metadata only; no file contents, secrets, or external telemetry are read.
+    make inside := _git(root, "rev-parse", "--is-inside-work-tree")
+    if (inside["returncode"] != 0) {
+        # py-stmt: raise RuntimeError('current directory is not a Git working tree')
+    }
+    make branch := (_git(root, "branch", "--show-current")["stdout"]["strip"]() or "detached")
+    make commit := _git(root, "rev-parse", "HEAD")["stdout"]["strip"]()
+    make status := _git(root, "status", "--porcelain", "--untracked-files=normal")
+    if (status["returncode"] != 0) {
+        # py-stmt: raise RuntimeError(status.stderr.strip() or 'git status failed')
+    }
+    make tracked := _git(root, "ls-files", "-z")
+    make tracked_count := len("[item for item in tracked.stdout.split('\\x00') if item]")
+    make changed := "[line for line in status.stdout.splitlines() if line]"
+    yield {"branch": branch, "commit": commit, "worktree_clean": (not changed), "changed_entries": len(changed), "tracked_files": tracked_count}
+}
+
+craft create_checkpoint(root, label) {
+    # Create an annotated local tag only when the complete worktree is clean.
+    if (not LABEL_RE["fullmatch"](label)) {
+        # py-stmt: raise ValueError('label must contain 1-40 lowercase letters, digits or hyphens')
+    }
+    make state := inspect_git(root)
+    if (not state["worktree_clean"]) {
+        # py-stmt: raise RuntimeError('checkpoint refused: clean worktree required; commit or safely set aside all tracked and untracked changes first')
+    }
+    make stamp := datetime["now"](timezone["utc"])["strftime"]("%Y%m%dT%H%M%SZ")
+    make tag := "clife/checkpoint-" ++ text(label) ++ "-" ++ text(stamp)
+    if (_git(root, "rev-parse", "--verify", "refs/tags/" ++ text(tag))["returncode"] == 0) {
+        # py-stmt: raise RuntimeError(f'checkpoint tag already exists: {tag}')
+    }
+    make result := _git(root, "tag", "-a", tag, "-m", "CLife recovery checkpoint: " ++ text(label), "HEAD")
+    if (result["returncode"] != 0) {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'could not create checkpoint tag')
+    }
+    yield tag
+}
+
+craft create_recovery_branch(root, tag, branch) {
+    # Create a new branch from a CLife tag; never reset or overwrite an existing branch.
+    if (not CHECKPOINT_RE["fullmatch"](tag)) {
+        # py-stmt: raise ValueError('recovery requires a correctly named CLife checkpoint tag')
+    }
+    if (_git(root, "check-ref-format", "--branch", branch)["returncode"] != 0) {
+        # py-stmt: raise ValueError('invalid Git branch name')
+    }
+    if (_git(root, "rev-parse", "--verify", "refs/tags/" ++ text(tag))["returncode"] != 0) {
+        # py-stmt: raise ValueError(f'checkpoint tag not found: {tag}')
+    }
+    if (_git(root, "show-ref", "--verify", "--quiet", "refs/heads/" ++ text(branch))["returncode"] == 0) {
+        # py-stmt: raise RuntimeError(f'recovery branch already exists: {branch}')
+    }
+    make result := _git(root, "branch", branch, tag)
+    if (result["returncode"] != 0) {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'could not create recovery branch')
+    }
+    yield branch
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--strict", "store_true", "fail when the CLife contract or evidence is incomplete")
+    make _ := parser["add_argument"]("--audit", "store_true", "report repository metadata without changing files")
+    make _ := parser["add_argument"]("--checkpoint", "LABEL", "create a local annotated tag from a clean worktree")
+    make _ := parser["add_argument"]("--resurrect", 2, ["CHECKPOINT_TAG", "NEW_BRANCH"], "create a new recovery branch from an existing CLife checkpoint")
+    make args := parser["parse_args"]()
+    if (not (args["audit"] or args["checkpoint"] or args["resurrect"])) {
+        make _ := parser["error"]("choose --audit, --checkpoint LABEL, or --resurrect TAG NEW_BRANCH")
+    }
+    if args["strict"] {
+        # py-try
+        vary data := json["loads"](POLICY["read_text"]("utf-8"))
+        # py-except (OSError, json.JSONDecodeError)
+        emit "ERROR: cannot read " ++ text(POLICY["relative_to"](ROOT)) ++ ": " ++ text(exc)
+        yield 1
+        vary errors := validate_policy(data, ROOT)
+        if errors {
+            each error in errors {
+                emit "ERROR: " ++ text(error)
+            }
+            yield 1
+        }
+    }
+    # py-try
+    if args["audit"] {
+        vary data := json["loads"](POLICY["read_text"]("utf-8"))
+        vary errors := validate_policy(data, ROOT)
+        make report := {"schema": SCHEMA_ID, "policy_valid": (not errors), "git": inspect_git(ROOT), "errors": errors}
+        emit json["dumps"](report, 2, false)
+        if (args["strict"] and errors) {
+            yield 1
+        }
+    }
+    if args["checkpoint"] {
+        emit create_checkpoint(ROOT, args["checkpoint"])
+    }
+    if args["resurrect"] {
+        emit create_recovery_branch(ROOT, args["resurrect"][0], args["resurrect"][1])
+    }
+    # py-except (OSError, RuntimeError, ValueError, json.JSONDecodeError)
+    emit "ERROR: " ++ text(exc)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

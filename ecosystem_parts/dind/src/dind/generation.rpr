@@ -1,0 +1,381 @@
+# DIND Generative Animation v1 — model-independent planning and host capability gates.
+import "core.rpr" as core
+import "timebase.rpr" as timebase
+import "prompt.rpr" as prompt
+
+export craft dind_number_between(value, minimum, maximum) {
+    when kind(value) != "number" or value != value {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft dind_optional_uri_valid(value) {
+    when kind(value) != "text" {
+        yield false
+    }
+    when value == "" {
+        yield true
+    }
+    yield core["dind_nonempty_text"](value, 4096)
+}
+
+export craft dind_generation_profile_valid(profile) {
+    when not core["dind_has_fields"](profile, [
+        "model_family", "solver", "step_budget", "distilled",
+        "seed", "seed_policy", "guidance_scale"
+    ]) {
+        yield false
+    }
+    when not contains(["diffusion", "flow_matching"], profile.model_family) {
+        yield false
+    }
+    when not contains(["euler", "flow_matching"], profile.solver) {
+        yield false
+    }
+    when not core["dind_boolean"](profile.distilled) {
+        yield false
+    }
+    when profile.distilled {
+        when not core["dind_integer_between"](profile.step_budget, 1, 1) {
+            yield false
+        }
+    } otherwise {
+        when not core["dind_integer_between"](profile.step_budget, 20, 35) {
+            yield false
+        }
+    }
+    when not core["dind_integer_between"](profile.seed, 0, 2147483646) {
+        yield false
+    }
+    when not contains(["locked_anchor", "controlled_jitter"], profile.seed_policy) {
+        yield false
+    }
+    when not dind_number_between(profile.guidance_scale, 0, 30) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_control_set_valid(controls) {
+    when not core["dind_has_fields"](controls, [
+        "pose_uri", "depth_uri", "canny_uri", "reference_atlas_uri", "lora_uri",
+        "pose_weight", "depth_weight", "canny_weight", "reference_weight", "lora_weight"
+    ]) {
+        yield false
+    }
+    each uri_field in ["pose_uri", "depth_uri", "canny_uri", "reference_atlas_uri", "lora_uri"] {
+        when not dind_optional_uri_valid(get(controls, uri_field, nothing)) {
+            yield false
+        }
+    }
+    each weight_field in ["pose_weight", "depth_weight", "canny_weight", "reference_weight", "lora_weight"] {
+        when not dind_number_between(get(controls, weight_field, nothing), 0, 1) {
+            yield false
+        }
+    }
+    when controls.pose_uri == "" and controls.pose_weight > 0 {
+        yield false
+    }
+    when controls.depth_uri == "" and controls.depth_weight > 0 {
+        yield false
+    }
+    when controls.canny_uri == "" and controls.canny_weight > 0 {
+        yield false
+    }
+    when controls.reference_atlas_uri == "" and controls.reference_weight > 0 {
+        yield false
+    }
+    when controls.lora_uri == "" and controls.lora_weight > 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_anchor_list_valid(anchors, frame_start, frame_count, seed, seed_policy) {
+    when kind(anchors) != "list" or size(anchors) > 4096 {
+        yield false
+    }
+    vary previous_frame := -1
+    each anchor in anchors {
+        when not core["dind_has_fields"](anchor, ["frame", "image_uri", "seed", "locked"]) {
+            yield false
+        }
+        when not core["dind_integer_between"](anchor.frame, frame_start, frame_start + frame_count - 1) {
+            yield false
+        }
+        when anchor.frame <= previous_frame {
+            yield false
+        }
+        when not core["dind_nonempty_text"](anchor.image_uri, 4096) {
+            yield false
+        }
+        when not core["dind_integer_between"](anchor.seed, 0, 2147483646) or
+             not core["dind_boolean"](anchor.locked) {
+            yield false
+        }
+        when seed_policy == "locked_anchor" and (not anchor.locked or anchor.seed != seed) {
+            yield false
+        }
+        change previous_frame := anchor.frame
+    }
+    yield true
+}
+
+export craft dind_phase_track_valid(phases, frame_start, frame_count) {
+    when kind(phases) != "list" or size(phases) > 8192 {
+        yield false
+    }
+    vary previous_frame := -1
+    each phase in phases {
+        when not core["dind_has_fields"](phase, ["frame", "phase", "pose_uri", "interpolation"]) {
+            yield false
+        }
+        when not core["dind_integer_between"](phase.frame, frame_start, frame_start + frame_count - 1) {
+            yield false
+        }
+        when phase.frame <= previous_frame {
+            yield false
+        }
+        when not contains([
+            "anticipation", "key_pose", "contact", "follow_through",
+            "recovery", "settle", "inbetween", "hold"
+        ], phase.phase) {
+            yield false
+        }
+        when not dind_optional_uri_valid(phase.pose_uri) {
+            yield false
+        }
+        when not contains(["hold", "linear", "bezier", "optical_flow", "morph"], phase.interpolation) {
+            yield false
+        }
+        change previous_frame := phase.frame
+    }
+    yield true
+}
+
+export craft dind_temporal_window_valid(window) {
+    when not core["dind_has_fields"](window, [
+        "window_size", "overlap", "crossfade_frames", "use_optical_flow"
+    ]) {
+        yield false
+    }
+    when not core["dind_integer_between"](window.window_size, 2, 4096) {
+        yield false
+    }
+    when not core["dind_integer_between"](window.overlap, 1, window.window_size - 1) {
+        yield false
+    }
+    when not core["dind_integer_between"](window.crossfade_frames, 0, window.overlap) {
+        yield false
+    }
+    when not core["dind_boolean"](window.use_optical_flow) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_window_count(frame_count, window_size, overlap) {
+    when not core["dind_integer_between"](frame_count, 1, 1000000000) or
+         not core["dind_integer_between"](window_size, 2, 4096) or
+         not core["dind_integer_between"](overlap, 1, window_size - 1) {
+        yield 0
+    }
+    when frame_count <= window_size {
+        yield 1
+    }
+    make stride := window_size - overlap
+    yield 1 + ((frame_count - window_size + stride - 1) // stride)
+}
+
+export craft dind_window_plan(frame_count, window_size, overlap, window_index) {
+    make count := dind_window_count(frame_count, window_size, overlap)
+    when count < 1 or not core["dind_integer_between"](window_index, 0, count - 1) {
+        yield {valid: false, code: "DIND_WINDOW_INDEX_INVALID"}
+    }
+    make stride := window_size - overlap
+    make frame_in := window_index * stride
+    vary frame_out := frame_in + window_size
+    when frame_out > frame_count {
+        change frame_out := frame_count
+    }
+    vary overlap_in := overlap
+    vary overlap_out := overlap
+    when window_index == 0 {
+        change overlap_in := 0
+    }
+    when window_index == count - 1 {
+        change overlap_out := 0
+    }
+    yield {
+        valid: true,
+        index: window_index,
+        frame_in: frame_in,
+        frame_out: frame_out,
+        overlap_in: overlap_in,
+        overlap_out: overlap_out,
+        window_count: count
+    }
+}
+
+export craft dind_window_seed(seed, window_index, seed_policy) {
+    when not core["dind_integer_between"](seed, 0, 2147483646) or
+         not core["dind_integer_between"](window_index, 0, 1000000) {
+        yield -1
+    }
+    when seed_policy == "locked_anchor" {
+        yield seed
+    }
+    when seed_policy == "controlled_jitter" {
+        yield (seed + window_index * 104729) % 2147483647
+    }
+    yield -1
+}
+
+export craft dind_generation_job_valid(job) {
+    when not core["dind_has_fields"](job, [
+        "schema", "version", "id", "scene_id", "frame_start", "frame_count",
+        "total_frames", "fps_num", "fps_den", "width", "height", "alpha_output",
+        "prompt", "profile", "controls", "anchors", "phases", "window"
+    ]) {
+        yield false
+    }
+    when job.schema != "dind.generation-job.v1" or job.version != 1 {
+        yield false
+    }
+    when not core["dind_identifier_valid"](job.id) or
+         not core["dind_identifier_valid"](job.scene_id) {
+        yield false
+    }
+    when not timebase["dind_frame_span_valid"](job.frame_start, job.frame_count, job.total_frames) {
+        yield false
+    }
+    when not timebase["dind_frame_rate_valid"](job.fps_num, job.fps_den) {
+        yield false
+    }
+    when not core["dind_integer_between"](job.width, 16, 8192) or
+         not core["dind_integer_between"](job.height, 16, 8192) {
+        yield false
+    }
+    when not core["dind_boolean"](job.alpha_output) {
+        yield false
+    }
+    when not prompt["dind_prompt_blueprint_valid"](job.prompt) or
+         not dind_generation_profile_valid(job.profile) or
+         not dind_control_set_valid(job.controls) or
+         not dind_temporal_window_valid(job.window) {
+        yield false
+    }
+    when not dind_anchor_list_valid(job.anchors, job.frame_start, job.frame_count, job.profile.seed, job.profile.seed_policy) {
+        yield false
+    }
+    when not dind_phase_track_valid(job.phases, job.frame_start, job.frame_count) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_generation_backend_missing(job, backend) {
+    vary missing := []
+    when kind(backend) != "map" {
+        yield ["model_inference_backend", "temporal_window_cache", "png_sequence_writer"]
+    }
+    when job.profile.model_family == "diffusion" and get(backend, "diffusion_inference", false) != true {
+        change missing := push(missing, "diffusion_inference")
+    }
+    when job.profile.model_family == "flow_matching" and get(backend, "flow_matching_inference", false) != true {
+        change missing := push(missing, "flow_matching_inference")
+    }
+    when get(backend, "temporal_window_cache", false) != true {
+        change missing := push(missing, "temporal_window_cache")
+    }
+    when get(backend, "png_sequence_writer", false) != true {
+        change missing := push(missing, "png_sequence_writer")
+    }
+    when get(backend, "deterministic_seed_control", false) != true {
+        change missing := push(missing, "deterministic_seed_control")
+    }
+    when job.alpha_output and get(backend, "alpha_output", false) != true {
+        change missing := push(missing, "alpha_output")
+    }
+    when job.controls.pose_uri != "" and get(backend, "controlnet_pose", false) != true {
+        change missing := push(missing, "controlnet_pose")
+    }
+    when job.controls.depth_uri != "" and get(backend, "controlnet_depth", false) != true {
+        change missing := push(missing, "controlnet_depth")
+    }
+    when job.controls.canny_uri != "" and get(backend, "controlnet_canny", false) != true {
+        change missing := push(missing, "controlnet_canny")
+    }
+    when job.controls.reference_atlas_uri != "" and get(backend, "reference_atlas_conditioning", false) != true {
+        change missing := push(missing, "reference_atlas_conditioning")
+    }
+    when job.controls.lora_uri != "" and get(backend, "lora_loader", false) != true {
+        change missing := push(missing, "lora_loader")
+    }
+    when job.window.use_optical_flow and get(backend, "optical_flow", false) != true {
+        change missing := push(missing, "optical_flow")
+    }
+    each phase in job.phases {
+        when phase.interpolation == "optical_flow" and get(backend, "frame_interpolator", false) != true {
+            when not contains(missing, "frame_interpolator") {
+                change missing := push(missing, "frame_interpolator")
+            }
+        }
+        when phase.interpolation == "morph" and get(backend, "latent_morphing", false) != true {
+            when not contains(missing, "latent_morphing") {
+                change missing := push(missing, "latent_morphing")
+            }
+        }
+    }
+    yield missing
+}
+
+export craft dind_generation_plan(job, backend, confirmed) {
+    when not dind_generation_job_valid(job) {
+        yield {accepted: false, status: "blocked_invalid_generation_job", executed: false}
+    }
+    make missing := dind_generation_backend_missing(job, backend)
+    when size(missing) > 0 {
+        yield {
+            accepted: false,
+            status: "blocked_generation_backend_unavailable",
+            missing_capabilities: missing,
+            executed: false
+        }
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield {
+            accepted: false,
+            status: "awaiting_confirmation",
+            job_id: job.id,
+            frames: job.frame_count,
+            windows: dind_window_count(job.frame_count, job.window.window_size, job.window.overlap),
+            executed: false
+        }
+    }
+    yield {
+        accepted: true,
+        status: "ready_for_model_dispatch",
+        job_id: job.id,
+        scene_id: job.scene_id,
+        frame_start: job.frame_start,
+        frames: job.frame_count,
+        fps_num: job.fps_num,
+        fps_den: job.fps_den,
+        width: job.width,
+        height: job.height,
+        model_family: job.profile.model_family,
+        solver: job.profile.solver,
+        step_budget: job.profile.step_budget,
+        seed: job.profile.seed,
+        seed_policy: job.profile.seed_policy,
+        windows: dind_window_count(job.frame_count, job.window.window_size, job.window.overlap),
+        window_size: job.window.window_size,
+        overlap: job.window.overlap,
+        output: "png_sequence",
+        alpha: job.alpha_output,
+        executed: false,
+        note: "Validated dispatch plan only; the model host must return frame artifacts."
+    }
+}

@@ -1,0 +1,173 @@
+# Converted from Python: source-portfolio/OPlague/tools/inf_catalog.py
+# Target language: Reaper (.rpr)
+
+# Conservative, bounded extraction of device-ID evidence from Windows INF files.
+#
+# This parser deliberately implements a documented subset of INF syntax. It does
+# not evaluate directives, expand arbitrary strings, follow Include/Needs, or
+# claim that a parsed model section is installable on the current Windows build.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import io
+# py-import: import re
+# py-import: from collections.abc import Iterable
+# py-import: from typing import Any
+make MAX_INF_CHARS := ((2 * 1024) * 1024)
+make MAX_SECTIONS := 20000
+make MAX_MODELS := 50000
+make _DEVICE_ID_RE := re["compile"]("^[A-Za-z0-9_.&-]+\\\\[A-Za-z0-9_.&\\\\-]+$", re["IGNORECASE"])
+craft _strip_comment(line) {
+    vary quoted := false
+    make result := []
+    vary index := 0
+    while (index < len(line)) {
+        make char := line[index]
+        if (char == "\"") {
+            change quoted := (not quoted)
+        } else {
+            if ((char in [";", "#"]) and (not quoted)) {
+                break
+            }
+        }
+        make _ := result["append"](char)
+        change index := (index + 1)
+    }
+    yield ""["join"](result)["strip"]()
+}
+
+craft _logical_lines(text) {
+    vary pending := ""
+    each raw in text["lstrip"]("﻿")["splitlines"]() {
+        make line := _strip_comment(raw)
+        if ((not line) and (not pending)) {
+            continue
+        }
+        if line["endswith"]("\\") {
+            change pending := (pending + (line[slice_range(0, (-1))]["rstrip"]() + " "))
+            continue
+        }
+        make _ := "(yield (pending + line).strip())"
+        change pending := ""
+    }
+    if pending["strip"]() {
+        make _ := "(yield pending.strip())"
+    }
+}
+
+craft _csv_fields(value) {
+    # py-try
+    yield "[field.strip().strip('\"') for field in next(csv.reader(io.StringIO(value), skipinitialspace=True))]"
+    # py-except (csv.Error, StopIteration)
+    yield "[part.strip().strip('\"') for part in value.split(',')]"
+}
+
+craft _parse_sections(text) {
+    if (not isinstance(text, str)) {
+        # py-stmt: raise TypeError('INF content must be text')
+    }
+    if (len(text) > MAX_INF_CHARS) {
+        # py-stmt: raise ValueError(f'INF content exceeds the {MAX_INF_CHARS}-character limit')
+    }
+    make sections := {}
+    vary active := nothing
+    each line in _logical_lines(text) {
+        if (not line) {
+            continue
+        }
+        if (line["startswith"]("[") and line["endswith"]("]")) {
+            change active := line[slice_range(1, (-1))]["strip"]()["casefold"]()
+            if (not active) {
+                change active := nothing
+            } else {
+                if (not (active in sections)) {
+                    # py-assign: sections[active] = []
+                    vary _tmp_assign := []
+                    if (len(sections) > MAX_SECTIONS) {
+                        # py-stmt: raise ValueError('INF contains too many sections')
+                    }
+                }
+            }
+            continue
+        }
+        if ((active != nothing) and ("=" in line)) {
+            make _ := sections[active]["append"](line)
+        }
+    }
+    yield sections
+}
+
+craft _parse_version(sections) {
+    make result := {}
+    make wanted := ["provider", "class", "classguid", "driverver", "catalogfile", "catalogfile.nt"]
+    each line in sections["get"]("version", []) {
+        # py-assign: key, value = line.split('=', 1)
+        vary _tmp_assign := line["split"]("=", 1)
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        make normalized := key["strip"]()["casefold"]()
+        if ((normalized in wanted) and (not (normalized in result))) {
+            # py-assign: result[normalized] = value.strip().strip('"')
+            change _tmp_assign := value["strip"]()["strip"]("\"")
+        }
+    }
+    yield result
+}
+
+craft _models_section_names(sections) {
+    make names := []
+    each line in sections["get"]("manufacturer", []) {
+        # py-assign: _, value = line.split('=', 1)
+        vary _tmp_assign := line["split"]("=", 1)
+        make _ := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        make fields := _csv_fields(value)
+        if ((not fields) or (not fields[0])) {
+            continue
+        }
+        make base := fields[0]["casefold"]()
+        make _ := names["append"](base)
+        make _ := names["extend"]("(f'{base}.{decoration.casefold()}' for decoration in fields[1:] if decoration)")
+    }
+    if ((not names) and ("models" in sections)) {
+        make _ := names["append"]("models")
+    }
+    yield list(dict["fromkeys"](names))
+}
+
+craft parse_inf_document(text) {
+    # Extract Version metadata and model IDs without executing INF directives.
+    make sections := _parse_sections(text)
+    make version := _parse_version(sections)
+    make models := []
+    make warnings := []
+    make model_sections := _models_section_names(sections)
+    if (not model_sections) {
+        make _ := warnings["append"]("No [Manufacturer] model-section mapping was found; compatibility is unknown")
+    }
+    each section_name in model_sections {
+        each line in sections["get"](section_name, []) {
+            # py-assign: description, value = line.split('=', 1)
+            vary _tmp_assign := line["split"]("=", 1)
+            make description := _tmp_assign[0]
+            make value := _tmp_assign[1]
+            make fields := _csv_fields(value)
+            if (not fields) {
+                continue
+            }
+            make install_section := fields[0]
+            make identifiers := "[item for item in fields[1:] if _DEVICE_ID_RE.fullmatch(item)]"
+            if (not identifiers) {
+                continue
+            }
+            make _ := models["append"]({"description_token": description["strip"](), "install_section": install_section, "model_section": section_name, "device_ids": identifiers})
+            if (len(models) > MAX_MODELS) {
+                # py-stmt: raise ValueError('INF contains too many model entries')
+            }
+        }
+    }
+    if (model_sections and (not models)) {
+        make _ := warnings["append"]("Model sections were found but no directly parseable device IDs were extracted")
+    }
+    make all_ids := list(dict["fromkeys"]("(identifier for model in models for identifier in model['device_ids'])"))
+    yield {"schema": "oplage.inf-evidence.v1", "version": version, "model_sections": model_sections, "models": models, "device_ids": all_ids, "warnings": warnings, "parser_scope": "Direct Manufacturer/Models declarations only; no Include/Needs, decorated OS evaluation, string expansion, or install validation"}
+}

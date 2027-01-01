@@ -1,0 +1,19 @@
+# Reaper contract checks for Duck's 4,563 individually callable system programs.
+import "system/programs/reaper/system_programs_4563.rpr" as system_programs
+assert(system_programs["system_program_count"]() == 4563, "catalogue count is exact")
+assert(system_programs["system_program_catalog_valid"](), "IDs are sequential and records are valid")
+assert(system_programs["system_program_domain_count"]("boot") == 198, "boot domain count")
+assert(system_programs["system_program_domain_count"]("compatibility") == 179, "compatibility domain count")
+make first := system_programs["system_program_find"]("DKSYS-0001")
+make old_boundary := system_programs["system_program_find"]("DKSYS-0563")
+make first_added := system_programs["system_program_find"]("DKSYS-0564")
+make final := system_programs["system_program_find"]("DKSYS-4563")
+assert(first[0] == "OK" and old_boundary[0] == "OK" and first_added[0] == "OK" and final[0] == "OK", "range boundaries resolve")
+assert(final[1][1] == "compatibility-runtime-observation-forecast", "last generated name is stable")
+make first_call := system_programs["duck_sys_0001_boot_handoff_inspect"](["system.boot.read"], 1, 1, 0)
+make added_call := system_programs["duck_sys_0564_boot_telemetry_stream_compare"](["system.boot.read"], 2, 2, 0)
+make last_call := system_programs["duck_sys_4563_compatibility_runtime_observation_forecast"](["system.compatibility.read"], 3, 3, 0)
+assert(first_call[0] == "native-adapter-required" and added_call[0] == "native-adapter-required" and last_call[0] == "native-adapter-required", "entrypoints return typed provider requests")
+make denied := system_programs["duck_sys_0001_boot_handoff_inspect"](["system.memory.read"], 4, 4, 0)
+assert(denied[0] == "DENY", "capability mismatch fails closed")
+emit "DUCK_SYSTEM_PROGRAMS_4563:PASS"

@@ -1,0 +1,4 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/__init__.py
+# Target language: Reaper (.rpr)
+
+# REAPER test package for Python 3.14 unittest discovery.

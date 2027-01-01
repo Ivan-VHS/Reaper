@@ -1,0 +1,45 @@
+# Anime exposure sheet: genga, breakdowns, douga, cleanup and paint timing.
+export craft dind_exposure_new(first_frame, end_frame, drawing_id, role) { yield [first_frame, end_frame, drawing_id, role] }
+export craft dind_exposure_valid(exposure, sheet_start, sheet_end) {
+    when kind(exposure) != "list" or size(exposure) != 4 { yield false }
+    when kind(exposure[0]) != "number" or kind(exposure[1]) != "number" { yield false }
+    when exposure[0] % 1 != 0 or exposure[1] % 1 != 0 or exposure[0] < sheet_start or exposure[1] > sheet_end { yield false }
+    when exposure[1] <= exposure[0] { yield false }
+    when kind(exposure[2]) != "text" or size(exposure[2]) == 0 { yield false }
+    yield contains(["key", "breakdown", "inbetween", "hold", "cleanup", "paint"], exposure[3])
+}
+export craft dind_exposure_layer_new(identifier, name, kind_name, exposures) { yield [identifier, name, kind_name, exposures] }
+export craft dind_exposure_layer_valid(layer, sheet_start, sheet_end) {
+    when kind(layer) != "list" or size(layer) != 4 { yield false }
+    when kind(layer[0]) != "text" or size(layer[0]) == 0 or kind(layer[1]) != "text" { yield false }
+    when not contains(["genga", "douga", "cleanup", "color", "background"], layer[2]) { yield false }
+    when kind(layer[3]) != "list" { yield false }
+    vary previous_end := sheet_start
+    each exposure in layer[3] {
+        when not dind_exposure_valid(exposure, sheet_start, sheet_end) { yield false }
+        when exposure[0] < previous_end { yield false }
+        change previous_end := exposure[1]
+    }
+    yield true
+}
+export craft dind_exposure_sheet_new(fps_num, fps_den, first_frame, end_frame, layers) {
+    yield ["dind.exposure-sheet.v1", fps_num, fps_den, first_frame, end_frame, layers]
+}
+export craft dind_exposure_sheet_valid(sheet) {
+    when kind(sheet) != "list" or size(sheet) != 6 or sheet[0] != "dind.exposure-sheet.v1" { yield false }
+    when kind(sheet[1]) != "number" or kind(sheet[2]) != "number" or sheet[1] <= 0 or sheet[2] <= 0 { yield false }
+    when sheet[1] > 240 * sheet[2] { yield false }
+    when kind(sheet[3]) != "number" or kind(sheet[4]) != "number" or sheet[3] < 0 or sheet[4] <= sheet[3] { yield false }
+    when sheet[3] % 1 != 0 or sheet[4] % 1 != 0 or kind(sheet[5]) != "list" { yield false }
+    vary identifiers := []
+    each layer in sheet[5] {
+        when not dind_exposure_layer_valid(layer, sheet[3], sheet[4]) { yield false }
+        change identifiers := push(identifiers, layer[0])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+export craft dind_exposure_drawing_at(layer, frame) {
+    when kind(layer) != "list" or size(layer) != 4 or kind(frame) != "number" { yield nothing }
+    each exposure in layer[3] { when frame >= exposure[0] and frame < exposure[1] { yield exposure[2] } }
+    yield nothing
+}

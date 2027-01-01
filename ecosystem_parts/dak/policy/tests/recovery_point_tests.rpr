@@ -1,0 +1,60 @@
+# Recovery-point policy contract tests.
+# These assertions validate admission and ordering only; they perform no I/O.
+
+import "policy/specs/storage/recovery_point.rpr" as recovery_point
+
+make request := ["request-1", "session-7", 11, "user-session-state", 65536, true]
+assert(recovery_point["request_valid"](request, 1048576), "valid bounded request is accepted")
+assert(not recovery_point["request_valid"](["request-1", "session-7", 11, "kernel-memory-image", 65536, true], 1048576), "kernel memory images are outside V1 scope")
+assert(not recovery_point["request_valid"](["request-1", "session-7", 11, "user-session-state", 1048577, true], 1048576), "request over the configured payload ceiling is rejected")
+assert(not recovery_point["request_valid"](["request-1", "session-7", 0, "user-session-state", 65536, true], 1048576), "zero source generation is rejected")
+
+make no_consent := ["request-2", "session-7", 11, "application-state", 4096, false]
+assert(recovery_point["capture_decision"](no_consent, 1048576, true, true, true) == "deny-no-user-consent", "capture requires explicit user consent")
+assert(recovery_point["capture_decision"](request, 1048576, false, true, true) == "quiescence-required", "capture cannot race a live session")
+assert(recovery_point["capture_decision"](request, 1048576, true, false, true) == "deny-capability", "capture requires the recovery capability")
+assert(recovery_point["capture_decision"](request, 1048576, true, true, false) == "deny-storage-unavailable", "capture requires an available store")
+assert(recovery_point["capture_decision"](request, 1048576, true, true, true) == "admit-recovery-point-plan-only", "valid capture request is admitted as policy only")
+
+make prepared_point := [1, 2, 1, 11, 100, 4096, 1, "x86_64", "sha256:payload-a", "prepared"]
+make committed_point := [1, 2, 1, 11, 100, 4096, 1, "x86_64", "sha256:payload-a", "committed"]
+assert(recovery_point["descriptor_valid"](prepared_point), "prepared recovery-point descriptor is valid")
+assert(recovery_point["descriptor_valid"](committed_point), "committed recovery-point descriptor is valid")
+assert(not recovery_point["descriptor_valid"]([1, 2, 2, 11, 100, 4096, 1, "x86_64", "sha256:bad", "prepared"]), "future or self parent is rejected")
+assert(not recovery_point["descriptor_valid"]([1, 2, 1, 0, 100, 4096, 1, "x86_64", "sha256:bad", "prepared"]), "zero source generation is rejected")
+assert(not recovery_point["descriptor_valid"]([1, 2, 1, 11, 100, 4096, 1, "x86_64", "sha256:bad", "unknown"]), "unknown lifecycle state is rejected")
+assert(not recovery_point["descriptor_valid"]([1.5, 2, 1, 11, 100, 4096, 1, "x86_64", "sha256:bad", "prepared"]), "fractional schema versions are rejected")
+assert(not recovery_point["descriptor_valid"]([1, 2, 1, 11, 100.5, 4096, 1, "x86_64", "sha256:bad", "prepared"]), "fractional timestamps are rejected")
+assert(not recovery_point["descriptor_valid"]([1, 2, 1, 11, 100, 4096.5, 1, "x86_64", "sha256:bad", "prepared"]), "fractional payload sizes are rejected")
+
+assert(recovery_point["transition_valid"]("requested", "validated"), "request may enter validation")
+assert(recovery_point["transition_valid"]("prepared", "committed"), "prepared point may commit")
+assert(not recovery_point["transition_valid"]("requested", "committed"), "commit cannot skip required phases")
+assert(not recovery_point["transition_valid"]("committed", "prepared"), "committed point is immutable")
+assert(recovery_point["abort_decision"]("captured", true) == "abort-policy-only", "verified cleanup permits abort")
+assert(recovery_point["abort_decision"]("prepared", false) == "quarantine-unverified-partial-write", "unverified partial write is quarantined")
+assert(recovery_point["abort_decision"]("committed", true) == "deny-committed-immutable", "committed points cannot be aborted")
+
+assert(recovery_point["publication_decision"](prepared_point, false, true, true, true, true) == "retry-payload-flush", "payload must be durable first")
+assert(recovery_point["publication_decision"](prepared_point, true, false, true, true, true) == "retry-prepare-record-flush", "prepare record must be durable after payload")
+assert(recovery_point["publication_decision"](prepared_point, true, true, false, true, true) == "persist-commit-marker", "commit marker must be persisted before publication")
+assert(recovery_point["publication_decision"](prepared_point, true, true, true, false, true) == "quarantine-integrity-failure", "unverified payload is quarantined")
+assert(recovery_point["publication_decision"](prepared_point, true, true, true, true, false) == "deny-stale-source-generation", "stale source generation cannot commit")
+assert(recovery_point["publication_decision"](prepared_point, true, true, true, true, true) == "publish-index-entry-policy-only", "volatile index publication follows durable commit")
+
+assert(recovery_point["migration_decision"](1, 1, true, true) == "no-migration-required", "matching schema needs no migration")
+assert(recovery_point["migration_decision"](1, 2, true, true) == "migration-required", "older schema requires explicit migration")
+assert(recovery_point["migration_decision"](2, 1, true, true) == "deny-newer-source-schema", "newer source schema is not downgraded")
+assert(recovery_point["migration_decision"](1, 2, false, true) == "quarantine-integrity-failure", "invalid payload is not migrated")
+
+assert(recovery_point["restore_decision"](committed_point, 12, "x86_64", true, true, true, true) == "admit-restore-plan-only", "compatible committed point passes policy admission")
+assert(recovery_point["restore_decision"](committed_point, 12.5, "x86_64", true, true, true, true) == "deny-invalid-target-generation", "fractional restore generations are rejected")
+assert(recovery_point["restore_decision"](prepared_point, 12, "x86_64", true, true, true, true) == "quarantine-incomplete-point", "prepared point is never restored")
+assert(recovery_point["restore_decision"](committed_point, 12, "x86_64", true, false, true, true) == "quarantine-integrity-failure", "integrity failure blocks restore")
+assert(recovery_point["restore_decision"](committed_point, 12, "x86_64", false, true, true, true) == "migration-required", "unsupported schema requires migration")
+assert(recovery_point["restore_decision"](committed_point, 12, "aarch64", true, true, true, true) == "deny-incompatible-architecture", "cross-architecture restore needs a qualified adapter")
+assert(recovery_point["restore_decision"](committed_point, 12, "x86_64", true, true, false, true) == "deny-capability", "restore requires explicit capability")
+assert(recovery_point["restore_decision"](committed_point, 12, "x86_64", true, true, true, false) == "deny-storage-unavailable", "restore requires available storage")
+assert(recovery_point["restore_decision"](committed_point, 0, "x86_64", true, true, true, true) == "deny-invalid-target-generation", "restore requires a new target generation")
+
+emit "DAK recovery-point policy contracts passed"

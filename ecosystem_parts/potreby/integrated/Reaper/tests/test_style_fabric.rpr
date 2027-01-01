@@ -1,0 +1,116 @@
+# Converted from Python: integrated/Reaper/tests/test_style_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.style_fabric import StyleFabricError, analyze_style_source, available_styles, get_style, validate_style_selection
+# class StyleCatalogueTests(unittest.TestCase)
+craft StyleCatalogueTests__test_manifest_registers_eleven_styles_and_common_flow_ir(self) {
+    make styles := available_styles()
+    make _ := self["assertEqual"](len(styles), 11)
+    make _ := self["assertEqual"](len("{item.style_id for item in styles}"), 11)
+    make _ := self["assertEqual"](get_style("morph")["style_id"], "MORPH")
+    make _ := self["assertTrue"](all("(item.ir_target.startswith('FlowIR.') for item in styles)"))
+}
+
+craft StyleCatalogueTests__test_manifest_contract_is_versioned_and_bounded(self) {
+    make path := ((Path(__file__)["parents"][1] / "reaper") / "style_fabric.v1.json")
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](payload["schema"], "reaper.style-fabric.v1")
+    make _ := self["assertEqual"](payload["default_style"], "RAIL")
+    make _ := self["assertEqual"](payload["compiler_contract"]["canonical_ir"], "FlowIR")
+    make _ := self["assertEqual"](payload["limits"]["max_enabled_styles"], 11)
+}
+
+# class StyleSelectionTests(unittest.TestCase)
+craft StyleSelectionTests__test_selection_preserves_order_and_validates_default(self) {
+    make selected := validate_style_selection(["MORPH", "RAIL", "PULSE"], "RAIL")
+    make _ := self["assertEqual"](selected["enabled"], ["MORPH", "RAIL", "PULSE"])
+    make _ := self["assertEqual"](selected["default_style"], "RAIL")
+}
+
+craft StyleSelectionTests__test_selection_rejects_duplicate_unknown_and_missing_default(self) {
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0302')
+    make _ := validate_style_selection(["RAIL", "RAIL"], "RAIL")
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0301')
+    make _ := validate_style_selection(["MORPH", "UNKNOWN"], "MORPH")
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0304')
+    make _ := validate_style_selection(["MORPH"], "RAIL")
+}
+
+craft StyleSelectionTests__test_selection_rejects_empty_and_string_inputs(self) {
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0303')
+    make _ := validate_style_selection([])
+    # py-with: self.assertRaises(TypeError)
+    make _ := validate_style_selection("MORPH", "MORPH")
+}
+
+# class StyleScopeTests(unittest.TestCase)
+craft StyleScopeTests__test_nested_regions_are_bounded_and_source_mapped(self) {
+    make source := "styles enable [MORPH, RAIL, THEATRE]\nstyle default THEATRE\nusing THEATRE:\n    scene Battle:\n        using MORPH:\n            armor! player\n        using RAIL:\n            enemies :: filter(alive) :: update\n    finish()\n"
+    make plan := analyze_style_source(source, "battle.rpr")
+    make _ := self["assertEqual"](plan["selection"]["default_style"], "THEATRE")
+    make _ := self["assertEqual"]("[(item.style_id, item.parent_style) for item in plan.regions]", [["THEATRE", nothing], ["MORPH", "THEATRE"], ["RAIL", "THEATRE"]])
+    make _ := self["assertEqual"](plan["regions"][1]["start_line"], 5)
+    make _ := self["assertGreaterEqual"](plan["regions"][0]["end_line"], plan["regions"][2]["end_line"])
+}
+
+craft StyleScopeTests__test_rail_adapter_lowers_legacy_flow_source_to_verified_canonical_ir(self) {
+    # py-import: from reaper.ir import CanonicalIR
+    # py-import: from reaper.style_fabric import lower_style_source
+    make module := lower_style_source("emit 40 + 2\n", "sample.rpr")
+    make _ := self["assertIsInstance"](module, CanonicalIR)
+    make _ := self["assertTrue"](module["code"])
+    make _ := self["assertEqual"](module["source_name"], "sample.rpr")
+}
+
+craft StyleScopeTests__test_rail_adapter_lowers_an_explicit_rail_region(self) {
+    # py-import: from reaper.ir import CanonicalIR
+    # py-import: from reaper.style_fabric import lower_style_source
+    make source := "styles enable [RAIL]\nstyle default RAIL\nusing RAIL:\n    emit 40 + 2\n"
+    make _ := self["assertIsInstance"](lower_style_source(source, "rail.rpr"), CanonicalIR)
+    make module := lower_style_source(source, "rail.rpr")
+    make _ := self["assertEqual"](module["code"][0]["token"]["line"], 4)
+}
+
+craft StyleScopeTests__test_unimplemented_style_adapter_is_rejected_before_lowering(self) {
+    # py-import: from reaper.style_fabric import lower_style_source
+    make source := "styles enable [MORPH]\nstyle default MORPH\nusing MORPH:\n    armor! player\n"
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0311')
+    make _ := lower_style_source(source, "morph.rpr")
+}
+
+craft StyleScopeTests__test_legacy_source_defaults_to_rail_without_rewriting_source(self) {
+    make source := "make answer := 40 + 2\nemit answer\n"
+    make plan := analyze_style_source(source, "legacy.rpr")
+    make _ := self["assertEqual"](plan["selection"]["enabled"], ["RAIL"])
+    make _ := self["assertEqual"](plan["regions"], [])
+}
+
+craft StyleScopeTests__test_disabled_and_unknown_style_regions_fail(self) {
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0305')
+    make _ := analyze_style_source("styles enable [RAIL]\nusing MORPH:\n    body\n")
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0301')
+    make _ := analyze_style_source("styles enable [RAIL]\nusing UNKNOWN:\n    body\n")
+}
+
+craft StyleScopeTests__test_default_must_be_enabled_and_declarations_unique(self) {
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0304')
+    make _ := analyze_style_source("styles enable [MORPH]\nstyle default RAIL\n")
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0306')
+    make _ := analyze_style_source("styles enable [MORPH]\nstyles enable [RAIL]\n")
+}
+
+craft StyleScopeTests__test_empty_and_too_many_regions_fail(self) {
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0307')
+    make _ := analyze_style_source("styles enable [MORPH]\nusing MORPH:\n")
+    # py-with: self.assertRaisesRegex(StyleFabricError, 'RPR-E0308')
+    make source := ("styles enable [RAIL]\n" + ""["join"]("(f'using RAIL:\\n    body_{index}\\n' for index in range(257))"))
+    make _ := analyze_style_source(source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

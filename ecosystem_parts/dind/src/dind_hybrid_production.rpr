@@ -1,0 +1,510 @@
+# DIND Image-First Hybrid Production Compiler.
+# All creative planning, character locks, shot cards, keyframe phases,
+# provider routing, edit timing, QC policy and delivery intent live in Reaper.
+# The host is restricted to approved model/provider and media side effects.
+
+import "ai_video_v4/dind_main.rpr" as video
+import "ai_video_v4/dind_animation.rpr" as animation
+import "ai_video_v4/dind_temporal.rpr" as temporal
+import "ai_video_v4/dind_quality.rpr" as quality
+import "ai_video_v4/dind_anatomy.rpr" as anatomy
+import "ai_video_v4/dind_compositing.rpr" as compositing
+import "ai_video_v4/dind_nle.rpr" as nle
+import "ai_image_v1/dind_imageforge.rpr" as imageforge
+
+make DIND_HYBRID_SCHEMA := "dind.hybrid_production_plan.v1"
+make DIND_HYBRID_APPROVAL := "approval.pending.host_confirmation"
+
+export craft validate_hybrid_request(request) {
+    when request["schema"] != "dind.hybrid_anime_request.v1" {
+        yield ["ERR", "DIND-HYBRID-001: unsupported hybrid anime request schema"]
+    }
+    when len(request["project"]["project_id"]) == 0 or len(request["project"]["title"]) == 0 {
+        yield ["ERR", "DIND-HYBRID-002: project id and title are required"]
+    }
+    when request["project"]["fps"] != 12 and request["project"]["fps"] != 15 and request["project"]["fps"] != 24 and request["project"]["fps"] != 25 and request["project"]["fps"] != 30 and request["project"]["fps"] != 48 and request["project"]["fps"] != 50 and request["project"]["fps"] != 60 {
+        yield ["ERR", "DIND-HYBRID-003: unsupported project frame rate"]
+    }
+    when request["project"]["width"] < 256 or request["project"]["height"] < 256 {
+        yield ["ERR", "DIND-HYBRID-004: project resolution is too small"]
+    }
+    when request["project"]["width"] % 8 != 0 or request["project"]["height"] % 8 != 0 {
+        yield ["ERR", "DIND-HYBRID-005: project dimensions must be divisible by eight"]
+    }
+    when len(request["characters"]) == 0 or len(request["shots"]) == 0 {
+        yield ["ERR", "DIND-HYBRID-006: at least one character and one shot are required"]
+    }
+    each character in request["characters"] {
+        when len(character["id"]) == 0 or len(character["identity_prompt"]) < 12 {
+            yield ["ERR", "DIND-HYBRID-007: every character needs a stable id and canonical identity prompt"]
+        }
+        when len(character["invariants"]) == 0 {
+            yield ["ERR", "DIND-HYBRID-008: character invariants cannot be empty"]
+        }
+        when len(character["name"]) == 0 or len(character["face"]) == 0 or len(character["body"]) == 0 or len(character["silhouette"]) == 0 or len(character["costume"]) == 0 or len(character["palette"]) == 0 {
+            yield ["ERR", "DIND-HYBRID-022: character identity lock requires name, face, body, silhouette, costume and palette"]
+        }
+        when character["seed"] < 0 or len(character["revision"]) == 0 {
+            yield ["ERR", "DIND-HYBRID-023: character revision and deterministic non-negative seed are required"]
+        }
+    }
+    each shot in request["shots"] {
+        when len(shot["id"]) == 0 or len(shot["character_ids"]) == 0 {
+            yield ["ERR", "DIND-HYBRID-009: every shot needs an id and at least one character"]
+        }
+        when len(shot["character_ids"]) != 1 {
+            yield ["ERR", "DIND-HYBRID-024: v1 host conditioning supports one canonical character reference per shot"]
+        }
+        when shot["seed"] < 0 or len(shot["prompt"]) < 3 or len(shot["scene_prompt"]) == 0 or len(shot["camera_prompt"]) == 0 or len(shot["lighting_prompt"]) == 0 or len(shot["motion_prompt"]) == 0 {
+            yield ["ERR", "DIND-HYBRID-025: shot seed and all four production prompt layers are required"]
+        }
+        make referenced_character := find_character(request["characters"], shot["character_ids"][0])
+        when referenced_character == nothing {
+            yield ["ERR", "DIND-HYBRID-026: shot references an unknown canonical character id"]
+        }
+        when shot["render_mode"] != "cinema_video" and shot["render_mode"] != "handdrawn_keyframes" {
+            yield ["ERR", "DIND-HYBRID-010: unsupported hybrid render mode"]
+        }
+        when shot["duration_frames"] < 2 {
+            yield ["ERR", "DIND-HYBRID-011: shot frame count must be at least two"]
+        }
+        when len(shot["keyframes"]) < 2 {
+            yield ["ERR", "DIND-HYBRID-012: first and last keyframes are mandatory"]
+        }
+        when shot["keyframes"][0]["id"] != "first" {
+            yield ["ERR", "DIND-HYBRID-013: keyframe sequence must start with first"]
+        }
+        when shot["keyframes"][len(shot["keyframes"]) - 1]["id"] != "last" {
+            yield ["ERR", "DIND-HYBRID-014: keyframe sequence must end with last"]
+        }
+        when shot["keyframes"][0]["frame"] != 0 {
+            yield ["ERR", "DIND-HYBRID-015: first keyframe must be at frame zero"]
+        }
+        when shot["keyframes"][len(shot["keyframes"]) - 1]["frame"] != shot["duration_frames"] - 1 {
+            yield ["ERR", "DIND-HYBRID-016: last keyframe must match the final frame"]
+        }
+        vary prior_frame := -1
+        vary prior_keyframe_ids := []
+        each keyframe in shot["keyframes"] {
+            when keyframe["frame"] <= prior_frame {
+                yield ["ERR", "DIND-HYBRID-017: keyframes must be strictly ordered"]
+            }
+            when keyframe["frame"] < 0 or keyframe["frame"] >= shot["duration_frames"] {
+                yield ["ERR", "DIND-HYBRID-018: keyframe is outside the shot frame range"]
+            }
+            when contains(prior_keyframe_ids, keyframe["id"]) {
+                yield ["ERR", "DIND-HYBRID-027: keyframe ids must be unique within a shot"]
+            }
+            when len(keyframe["prompt"]) < 3 {
+                yield ["ERR", "DIND-HYBRID-028: every keyframe requires a concrete pose/action prompt"]
+            }
+            change prior_frame := keyframe["frame"]
+            change prior_keyframe_ids := push(prior_keyframe_ids, keyframe["id"])
+        }
+    }
+    when len(request["audio"]["tracks"]) == 0 {
+        yield ["ERR", "DIND-HYBRID-029: a mastered VentuSample audio input is required"]
+    }
+    yield ["OK", {
+        "schema": "dind.hybrid_validation.v1",
+        "project_id": request["project"]["project_id"],
+        "character_count": len(request["characters"]),
+        "shot_count": len(request["shots"]),
+        "execution_status": "VALIDATED_NOT_SUBMITTED"
+    }]
+}
+
+export craft build_character_lock(character) {
+    yield {
+        "schema": "dind.character_identity_lock.v1",
+        "character_id": character["id"],
+        "lock_id": character["id"] ++ ":" ++ character["revision"],
+        "revision": 1,
+        "name": character["name"],
+        "canonical_design": character["identity_prompt"],
+        "face": character["face"],
+        "body": character["body"],
+        "silhouette": character["silhouette"],
+        "costume": character["costume"],
+        "palette": character["palette"],
+        "invariants": character["invariants"],
+        "seed": character["seed"],
+        "source_of_truth": "Reaper .rpr",
+        "reference_policy": "canonical_model_sheet_per_shot_not_previous_shot_last_frame"
+    }
+}
+
+export craft find_character(characters, character_id) {
+    vary found := nothing
+    each character in characters {
+        when character["id"] == character_id {
+            change found := character
+        }
+    }
+    yield found
+}
+
+export craft build_identity_stage(request, image_model_id) {
+    vary locks := []
+    vary jobs := []
+    each character in request["characters"] {
+        make lock := build_character_lock(character)
+        make job_result := imageforge["compile_character_model_sheet_job"](
+            request["project"]["project_id"],
+            lock,
+            image_model_id,
+            DIND_HYBRID_APPROVAL ++ ":" ++ character["id"]
+        )
+        when job_result[0] != "PLAN_READY" {
+            yield job_result
+        }
+        change locks := push(locks, lock)
+        change jobs := push(jobs, {
+            "character_id": character["id"],
+            "identity_lock": lock,
+            "imageforge_job": job_result[1],
+            "provider_prompt": job_result[1]["job"]["request"]["body"]["prompt"],
+            "provider_negative_prompt": job_result[1]["job"]["request"]["body"]["negative_prompt"],
+            "provider_seed": job_result[1]["job"]["request"]["body"]["seed"],
+            "required_outputs": ["front", "three_quarter", "profile", "back", "expression_strip"],
+            "review_gate": "HUMAN_IDENTITY_APPROVAL_REQUIRED",
+            "automatic_reference_promotion": false
+        })
+    }
+    yield ["PLAN_READY", {
+        "stage_id": "identity_bible",
+        "stage_order": 10,
+        "depends_on": [],
+        "status": "HOST_ACTION_REQUIRED",
+        "locks": locks,
+        "jobs": jobs,
+        "acceptance": [
+            "same face geometry across turnaround views",
+            "same costume seams, palette and signature props",
+            "front, three-quarter, profile and back views are readable",
+            "human approval before model-sheet becomes canonical"
+        ]
+    }]
+}
+
+export craft build_prompt_layers(request, shot, character_lock) {
+    vary fps_mode := "CINEMA_VIDEO_24FPS"
+    when shot["render_mode"] == "handdrawn_keyframes" {
+        change fps_mode := "HANDDRAWN_KEYFRAMES_12FPS_ON_TWOS"
+    }
+    yield {
+        "A_identity_style_lock": {
+            "character_id": character_lock["character_id"],
+            "character_revision": character_lock["revision"],
+            "face": character_lock["face"],
+            "body": character_lock["body"],
+            "silhouette": character_lock["silhouette"],
+            "costume": character_lock["costume"],
+            "palette": character_lock["palette"],
+            "visual_bible": request["project"]["visual_bible"],
+            "negative_prompt": request["negative_prompt"]
+        },
+        "B_scene_environment": {
+            "location": shot["scene_prompt"],
+            "lighting": shot["lighting_prompt"]
+        },
+        "C_shot_cinematography": {
+            "framing_camera": shot["camera_prompt"],
+            "lens_profile": "virtual_35mm_anime_cinema",
+            "fps_mode": fps_mode
+        },
+        "D_motion_phase_performance": {
+            "action": shot["motion_prompt"],
+            "phase_keys": shot["keyframes"]
+        }
+    }
+}
+
+export craft build_keyframe_image_jobs(request, shot, character_lock, image_model_id) {
+    vary jobs := []
+    each keyframe in shot["keyframes"] {
+        make shot_for_imageforge := {
+            "id": shot["id"],
+            "shot_id": shot["id"],
+            "prompt": shot["prompt"] ++ ". Visual bible: " ++ request["project"]["visual_bible"] ++ ". Scene: " ++ shot["scene_prompt"] ++ ". Camera: " ++ shot["camera_prompt"] ++ ". Lighting: " ++ shot["lighting_prompt"],
+            "negative_prompt": shot["negative_prompt"] ++ ", identity drift, changed costume, inconsistent anatomy, extra fingers, missing limbs, unstable perspective, watermark",
+            "seed": shot["seed"]
+        }
+        make keyframe_for_imageforge := {
+            "frame": keyframe["frame"],
+            "pose": keyframe["prompt"],
+            "expression": "preserve the acting intent and canonical facial construction",
+            "frame_intent": keyframe["id"]
+        }
+        make job_result := video["build_shot_keyframe_image_job"](
+            request["project"]["project_id"],
+            request["project"],
+            shot_for_imageforge,
+            keyframe_for_imageforge,
+            character_lock,
+            image_model_id,
+            DIND_HYBRID_APPROVAL ++ ":" ++ shot["id"] ++ ":" ++ keyframe["id"]
+        )
+        when job_result[0] != "PLAN_READY" {
+            yield job_result
+        }
+        change jobs := push(jobs, {
+            "keyframe_id": keyframe["id"],
+            "frame": keyframe["frame"],
+            "phase": keyframe["id"],
+            "prompt_layers": build_prompt_layers(request, shot, character_lock),
+            "generation_job": job_result[1],
+            "provider_prompt": job_result[1]["job"]["request"]["body"]["prompt"],
+            "provider_negative_prompt": job_result[1]["job"]["request"]["body"]["negative_prompt"],
+            "provider_seed": job_result[1]["job"]["request"]["body"]["seed"],
+            "approval_required": true,
+            "approval_status": "PENDING"
+        })
+    }
+    yield jobs
+}
+
+export craft build_shot_production_card(request, shot, previous_shot_id, image_model_id) {
+    make character := find_character(request["characters"], shot["character_ids"][0])
+    when character == nothing {
+        yield ["ERR", "DIND-HYBRID-020: shot references an unknown character id"]
+    }
+    make character_lock := build_character_lock(character)
+    make fps := request["project"]["fps"]
+    make duration_seconds := shot["duration_frames"] / fps
+    make legacy_project := {
+        "project_id": request["project"]["project_id"],
+        "title": request["project"]["title"],
+        "kind": "anime",
+        "style_id": "anime",
+        "global_look": request["project"]["visual_bible"],
+        "fps": fps,
+        "width": request["project"]["width"],
+        "height": request["project"]["height"],
+        "duration_seconds": duration_seconds,
+        "color_space": request["project"]["color_space"],
+        "hdr": false,
+        "seed": request["project"]["seed"]
+    }
+    make legacy_shot := {
+        "id": shot["id"],
+        "shot_id": shot["id"],
+        "prompt": shot["prompt"],
+        "duration_seconds": duration_seconds,
+        "style_id": "anime",
+        "seed": shot["seed"],
+        "camera_id": "tracking",
+        "lighting": shot["lighting_prompt"],
+        "composition": shot["camera_prompt"],
+        "motion": shot["motion_prompt"],
+        "lens_profile": "virtual_35mm_anime_cinema",
+        "negative_prompt": shot["negative_prompt"],
+        "character_lock": character_lock["lock_id"],
+        "reference_images": ["planned://identity/" ++ character["id"] ++ "/character_model_sheet"],
+        "guidance": 6.5,
+        "keyframes": [[0, "first_pose"], [shot["duration_frames"] - 1, "last_pose"]],
+        "inbetween_mode": shot["render_mode"],
+        "timing_curve": "smoothstep",
+        "exposure_mode": "on_twos",
+        "model_id": "operator-selected-video-model",
+        "sampler": "provider_default",
+        "steps": 28,
+        "denoise": 0.72,
+        "simulate_cloth": true,
+        "simulate_hair": true,
+        "simulate_particles": true,
+        "simulate_fluid": false,
+        "simulate_destruction": false
+    }
+    make chunks := animation["build_chunk_plan"](legacy_project, legacy_shot, 48)
+    when chunks[0] != "OK" {
+        yield chunks
+    }
+    make constraints := temporal["build_frame_constraints"](legacy_project, legacy_shot)
+    make continuity := temporal["build_continuity_context"](
+        legacy_project,
+        legacy_shot,
+        previous_shot_id,
+        "planned://shots/" ++ previous_shot_id ++ "/last_frame"
+    )
+    make gate := quality["build_quality_gate"](legacy_project, legacy_shot)
+    make anatomy_gate := anatomy["build_anatomy_review_request"](legacy_shot)
+    make composite := compositing["build_composite_plan"](legacy_shot)
+    make vfx := compositing["build_vfx_simulation_request"](legacy_shot)
+    make prompt := video["preview_shot_prompt"](legacy_project, legacy_shot)
+    make motion_positive_prompt := request["project"]["visual_bible"] ++ ". Canonical character design: " ++ character_lock["canonical_design"] ++ ". Face: " ++ character_lock["face"] ++ ". Body: " ++ character_lock["body"] ++ ". Silhouette: " ++ character_lock["silhouette"] ++ ". Costume: " ++ character_lock["costume"] ++ ". Palette: " ++ character_lock["palette"] ++ ". Scene: " ++ shot["scene_prompt"] ++ ". Action: " ++ shot["prompt"] ++ ". Camera: " ++ shot["camera_prompt"] ++ ". Lighting: " ++ shot["lighting_prompt"] ++ ". Motion: " ++ shot["motion_prompt"] ++ ". Preserve exact identity, props, costume, screen direction, first pose and last pose."
+    make motion_negative_prompt := request["negative_prompt"] ++ ", " ++ shot["negative_prompt"] ++ ", face morphing, identity drift, altered costume, temporal flicker, extra limbs, broken anatomy, unstable camera axis"
+    make keyframe_jobs := build_keyframe_image_jobs(request, shot, character_lock, image_model_id)
+    when len(keyframe_jobs) > 0 and keyframe_jobs[0] == "ERR" {
+        yield keyframe_jobs
+    }
+    vary provider_operation := "video_i2v"
+    vary animation_exposure := "24fps"
+    when shot["render_mode"] == "handdrawn_keyframes" {
+        change provider_operation := "animation"
+        change animation_exposure := "12fps_on_twos"
+    }
+    yield ["PLAN_READY", {
+        "schema": "dind.hybrid_shot_card.v1",
+        "shot_id": shot["id"],
+        "character_ids": shot["character_ids"],
+        "identity_lock": character_lock,
+        "prompt_layers": build_prompt_layers(request, shot, character_lock),
+        "compiled_prompt": prompt,
+        "keyframe_jobs": keyframe_jobs,
+        "motion_route": {
+            "mode": shot["render_mode"],
+            "provider_operation": provider_operation,
+            "positive_prompt": motion_positive_prompt,
+            "negative_prompt": motion_negative_prompt,
+            "provider_id": "comfyui.local.server.v1",
+            "first_frame_required": true,
+            "last_frame_required": true,
+            "identity_reference_required": true,
+            "intermediate_phase_keys_required": shot["render_mode"] == "handdrawn_keyframes",
+            "fps": fps,
+            "animation_exposure": animation_exposure,
+            "frame_count": shot["duration_frames"],
+            "chunk_plan": chunks[1],
+            "dependency_policy": "short_chunks_with_canonical_identity_reference"
+        },
+        "continuity": continuity,
+        "frame_constraints": constraints,
+        "vfx_plan": vfx,
+        "composite_plan": composite,
+        "anatomy_review": anatomy_gate,
+        "quality_gate": gate,
+        "repair_policy": {
+            "maximum_attempts": 2,
+            "repair_scope": "only_failed_shot_or_frame_range",
+            "reuse_canonical_identity": true,
+            "reuse_approved_neighbor_frames": false,
+            "require_re_qc_after_repair": true
+        }
+    }]
+}
+
+export craft compile_hybrid_production(request, image_model_id) {
+    make validation := validate_hybrid_request(request)
+    when validation[0] != "OK" {
+        yield validation
+    }
+    when len(image_model_id) == 0 {
+        yield ["ERR", "DIND-HYBRID-021: local image model id must be supplied by host configuration"]
+    }
+    make identity_stage := build_identity_stage(request, image_model_id)
+    when identity_stage[0] != "PLAN_READY" {
+        yield identity_stage
+    }
+    vary shot_cards := []
+    vary previous_shot_id := ""
+    each shot in request["shots"] {
+        make card := build_shot_production_card(request, shot, previous_shot_id, image_model_id)
+        when card[0] != "PLAN_READY" {
+            yield card
+        }
+        change shot_cards := push(shot_cards, card[1])
+        change previous_shot_id := shot["id"]
+    }
+
+    vary edit_shots := []
+    each shot in request["shots"] {
+        change edit_shots := push(edit_shots, {
+            "id": shot["id"],
+            "duration_seconds": shot["duration_frames"] / request["project"]["fps"]
+        })
+    }
+    make timeline_project := {
+        "project_id": request["project"]["project_id"],
+        "title": request["project"]["title"],
+        "fps": request["project"]["fps"],
+        "width": request["project"]["width"],
+        "height": request["project"]["height"],
+        "color_space": request["project"]["color_space"],
+        "hdr": false
+    }
+    make edit_plan := nle["build_edit_plan"](timeline_project, edit_shots)
+    make delivery_plan := nle["build_delivery_plan"](timeline_project, "h264")
+
+    make production_plan := {
+        "schema": DIND_HYBRID_SCHEMA,
+        "version": "1.0.0",
+        "source_language": "Reaper",
+        "source_request_file": "src/dind_hybrid_anime.rpr",
+        "source_compiler_file": "src/dind_hybrid_production.rpr",
+        "execution_status": "PLAN_READY_HOST_APPROVAL_REQUIRED",
+        "approval": {
+            "required": true,
+            "state": "PENDING",
+            "approval_scope": ["reference_generation", "keyframe_generation", "video_generation", "finishing", "audio_mix", "master_encode"]
+        },
+        "stage_order": [
+            "identity_bible",
+            "image_first_keyframes",
+            "hybrid_motion",
+            "temporal_stabilization",
+            "compositing",
+            "sound",
+            "master_delivery_and_qc"
+        ],
+        "identity_stage": identity_stage[1],
+        "shot_cards": shot_cards,
+        "edit_plan": edit_plan,
+        "delivery_plan": delivery_plan,
+        "audio_plan": {
+            "owner": "VentuSample",
+            "tracks": request["audio"]["tracks"],
+            "sample_rate": 48000,
+            "channels": 2,
+            "missing_source_policy": "FAIL_CLOSED",
+            "mp3_sidecar": "320k"
+        },
+        "global_glue_layer": {
+            "same_lut_for_every_shot": true,
+            "same_grain_profile_for_every_shot": true,
+            "same_vignette_profile_for_every_shot": true,
+            "same_display_transform_for_every_shot": true,
+            "color_space": request["project"]["color_space"]
+        },
+        "quality_policy": {
+            "technical_qc": ["frame_count", "fps", "resolution", "decode", "audio_stream", "sha256", "provenance"],
+            "perceptual_qc": ["identity", "anatomy", "costume", "silhouette", "flicker", "camera_axis", "acting"],
+            "perceptual_review_required": true,
+            "no_auto_publish_on_review": true,
+            "bounded_repair_attempts": 2
+        }
+    }
+    vary host_request := request
+    change host_request["production_plan"] := production_plan
+    change host_request["schema"] := "dind.hybrid_anime_request.v1"
+    yield ["PLAN_READY", {
+        "schema": DIND_HYBRID_SCHEMA,
+        "production_plan": production_plan,
+        "host_request": host_request,
+        "execution_status": "NOT_SUBMITTED_HOST_ADAPTER_REQUIRED"
+    }]
+}
+
+export craft hybrid_pipeline_capabilities() {
+    yield [
+        "reaper_native_identity_bible",
+        "reaper_native_four_layer_prompt_compiler",
+        "reaper_native_shot_cards",
+        "image_first_first_and_last_keyframes",
+        "imageforge_reference_job_contracts",
+        "wan_image_to_video_route",
+        "pose_conditioned_handdrawn_animation_route",
+        "anticipation_impact_recovery_phase_keys",
+        "bounded_chunk_planning",
+        "canonical_identity_references_between_chunks",
+        "temporal_continuity_constraints",
+        "anatomy_review_contracts",
+        "vfx_aov_and_compositing_plans",
+        "shared_color_grain_vignette_glue_layer",
+        "ventusample_owned_audio_plan",
+        "mp4_mp3_delivery_contract",
+        "technical_and_perceptual_qc_gates",
+        "bounded_targeted_repair_policy",
+        "provenance_and_human_approval_gates"
+    ]
+}

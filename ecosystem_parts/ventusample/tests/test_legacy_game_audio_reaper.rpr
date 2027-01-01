@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_legacy_game_audio_reaper.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.legacy_game_audio import plan_legacy_game_audio
+# py-import: from tools.legacy_game_audio_reaper import plan_legacy_game_audio_reaper
+# class ReaperLegacyGameAudioParityTests(unittest.TestCase)
+craft ReaperLegacyGameAudioParityTests__assert_reaper_matches_reference(self, request, host) {
+    make expected := plan_legacy_game_audio(request, host)
+    make actual := plan_legacy_game_audio_reaper(request, host)
+    make _ := self["assertEqual"](actual, expected)
+}
+
+craft ReaperLegacyGameAudioParityTests__test_directsound_format_plan_matches_python_reference(self) {
+    make _ := self["assert_reaper_matches_reference"]({"api": "directsound", "sample_rate": 44100, "bits_per_sample": 16, "channels": 2}, {"sample_rates": [44100, 48000], "max_channels": 2})
+}
+
+craft ReaperLegacyGameAudioParityTests__test_winmm_resampling_and_downmix_match_python_reference(self) {
+    make _ := self["assert_reaper_matches_reference"]({"api": "winmm", "sample_rate": 22050, "bits_per_sample": 8, "channels": 6}, {"sample_rates": [44100, 48000], "max_channels": 2})
+}
+
+craft ReaperLegacyGameAudioParityTests__test_eax_capability_match_python_reference(self) {
+    each host in [{"sample_rates": [44100], "max_channels": 2}, {"sample_rates": [44100], "max_channels": 2, "eax_available": true}] {
+        make _ := self["assert_reaper_matches_reference"]({"api": "eax", "eax_enabled": true}, host)
+    }
+}
+
+craft ReaperLegacyGameAudioParityTests__test_tie_breaking_and_openal_warning_match_python_reference(self) {
+    make _ := self["assert_reaper_matches_reference"]({"api": "openal", "sample_rate": 32000, "bits_per_sample": 24, "channels": 2}, {"sample_rates": [48000, 16000], "max_channels": 2, "eax_available": true})
+}
+
+craft ReaperLegacyGameAudioParityTests__test_invalid_inputs_are_rejected_before_reaper_execution(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := plan_legacy_game_audio_reaper({"api": "unknown"})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

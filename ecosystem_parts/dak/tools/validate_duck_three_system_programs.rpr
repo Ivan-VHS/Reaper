@@ -1,0 +1,146 @@
+# Converted from Python: tools/validate_duck_three_system_programs.py
+# Target language: Reaper (.rpr)
+
+# Validate the canonical 563-record Duck catalogue against its three owners.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE_PATH := ((ROOT / "catalogs") / "pytyliki-system-programs.v1.json")
+make MANIFEST_PATH := ((ROOT / "catalogs") / "duck-three-system-programs.v1.json")
+make EXPECTED_TOTAL := 563
+make EXPECTED_COUNTS := {"DUCK-CORE": 361, "DUCK-STORAGE": 132, "DUCK-NET": 70}
+craft fail(message) {
+    # py-stmt: raise SystemExit(f'duck-three-system-catalogue: FAIL: {message}')
+}
+
+craft load_json(path) {
+    # py-try
+    # py-with: path.open('r', encoding='utf-8')
+    make value := json["load"](stream)
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read " ++ text(path["relative_to"](ROOT)) ++ ": " ++ text(exc))
+    if (not isinstance(value, dict)) {
+        make _ := fail(text(path["relative_to"](ROOT)) ++ " must contain a JSON object")
+    }
+    yield value
+}
+
+craft main() {
+    make source := load_json(SOURCE_PATH)
+    make manifest := load_json(MANIFEST_PATH)
+    make source_entries := source["get"]("programs")
+    make assignments := manifest["get"]("assignments")
+    make programs := manifest["get"]("programs")
+    if ((not isinstance(source_entries, list)) or (not isinstance(assignments, list))) {
+        make _ := fail("source programs and manifest assignments must be arrays")
+    }
+    if ((not isinstance(programs, list)) or (len(programs) != 3)) {
+        make _ := fail("manifest must declare exactly three owner programs")
+    }
+    if (source["get"]("catalogue", {})["get"]("registered_program_count") != EXPECTED_TOTAL) {
+        make _ := fail("source catalogue registered count is not 563")
+    }
+    if (manifest["get"]("source_catalogue", {})["get"]("declared_count") != EXPECTED_TOTAL) {
+        make _ := fail("manifest declared source count is not 563")
+    }
+    if ((len(source_entries) != EXPECTED_TOTAL) or (len(assignments) != EXPECTED_TOTAL)) {
+        make _ := fail("source and owner map must each contain exactly 563 records")
+    }
+    make category_owner := {}
+    make program_ids := set()
+    each program in programs {
+        vary program_id := program["get"]("id")
+        if (program_id in program_ids) {
+            make _ := fail("duplicate owner program ID: " ++ text(program_id))
+        }
+        make _ := program_ids["add"](program_id)
+        make categories := program["get"]("categories")
+        if ((not isinstance(categories, list)) or (not categories)) {
+            make _ := fail(text(program_id) ++ " has no category list")
+        }
+        each category in categories {
+            if (category in category_owner) {
+                make _ := fail("category is assigned to multiple owners: " ++ text(category))
+            }
+            # py-assign: category_owner[category] = program_id
+            vary _tmp_assign := program_id
+        }
+    }
+    make source_by_id := {}
+    each entry in source_entries {
+        vary program_id := entry["get"]("id")
+        if ((not isinstance(program_id, str)) or (not program_id["startswith"]("duck.sys."))) {
+            make _ := fail("invalid canonical source ID: " ++ text(program_id))
+        }
+        if (program_id in source_by_id) {
+            make _ := fail("duplicate canonical source ID: " ++ text(program_id))
+        }
+        # py-assign: source_by_id[program_id] = entry
+        vary _tmp_assign := entry
+    }
+    make assignment_by_id := {}
+    make owner_counts := Counter()
+    make category_counts := Counter()
+    make required_metadata := ["name", "display_name", "purpose", "required_capabilities", "requested_effects", "pytyliki_primitives", "maturity", "runtime_adapter", "native_emission", "execution_policy"]
+    each assignment in assignments {
+        vary program_id := assignment["get"]("id")
+        if ((not isinstance(program_id, str)) or (program_id in assignment_by_id)) {
+            make _ := fail("invalid or duplicate assignment ID: " ++ text(program_id))
+        }
+        # py-assign: assignment_by_id[program_id] = assignment
+        vary _tmp_assign := assignment
+        make source_entry := source_by_id["get"](program_id)
+        if (source_entry == nothing) {
+            make _ := fail("assignment has no source record: " ++ text(program_id))
+        }
+        make category := source_entry["get"]("category")
+        make owner := category_owner["get"](category)
+        if (owner == nothing) {
+            make _ := fail("source category has no owner: " ++ text(category))
+        }
+        if (assignment["get"]("category") != category) {
+            make _ := fail("category mismatch for " ++ text(program_id))
+        }
+        if (assignment["get"]("owner_program") != owner) {
+            make _ := fail("wrong owner for " ++ text(program_id) ++ ": expected " ++ text(owner))
+        }
+        vary missing := required_metadata["difference"](assignment)
+        if missing {
+            make _ := fail(text(program_id) ++ " lost source metadata fields: " ++ text(sorted(missing)))
+        }
+        if (assignment["get"]("required_capabilities") == nothing) {
+            make _ := fail(text(program_id) ++ " has no capability declaration")
+        }
+        if (assignment["get"]("requested_effects") == nothing) {
+            make _ := fail(text(program_id) ++ " has no effect declaration")
+        }
+        # py-aug: owner_counts[owner] += 1
+        # py-aug: category_counts[category] += 1
+    }
+    if (set(source_by_id) != set(assignment_by_id)) {
+        vary missing := sorted((set(source_by_id) - set(assignment_by_id)))[slice_range(0, 5)]
+        make extra := sorted((set(assignment_by_id) - set(source_by_id)))[slice_range(0, 5)]
+        make _ := fail("source/assignment ID sets differ; missing=" ++ text(missing) ++ ", extra=" ++ text(extra))
+    }
+    if (dict(owner_counts) != EXPECTED_COUNTS) {
+        make _ := fail("owner counts differ: " ++ text(dict(owner_counts)))
+    }
+    if (manifest["get"]("consolidation", {})["get"]("owner_counts") != EXPECTED_COUNTS) {
+        make _ := fail("manifest summary owner counts do not match the assigned records")
+    }
+    if ((len(category_owner) != 20) or (len(category_counts) != 20)) {
+        make _ := fail("the 20 canonical categories are not completely and uniquely mapped")
+    }
+    if (sum(owner_counts["values"]()) != EXPECTED_TOTAL) {
+        make _ := fail("owner counts do not add up to 563")
+    }
+    emit "duck-three-system-catalogue: PASS (records=" ++ text(EXPECTED_TOTAL) ++ ", core=" ++ text(owner_counts["DUCK-CORE"]) ++ ", storage=" ++ text(owner_counts["DUCK-STORAGE"]) ++ ", net=" ++ text(owner_counts["DUCK-NET"]) ++ ", categories=" ++ text(len(category_owner)) ++ ", unique_ids=" ++ text(len(assignment_by_id)) ++ ")"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

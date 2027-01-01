@@ -1,0 +1,7 @@
+# Static Linux x86_64 executable smoke program.
+module native.executable_smoke;
+target x86_64;
+
+fn main() -> u64 effects(pure) {
+    return add.wrap(0, 0);
+}

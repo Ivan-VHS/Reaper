@@ -1,0 +1,76 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tests/test_markdown_inventory.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for repository-wide Markdown integrity validation.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_markdown_inventory import markdown_anchors, slugify_heading, validate_repository, validate_target
+# class MarkdownInventoryTests(unittest.TestCase)
+craft MarkdownInventoryTests__test_heading_slugs_support_unicode_and_duplicates(self) {
+    make anchors := markdown_anchors("# Українська документація\n\n## Start Here\n\n## Start Here\n")
+    make _ := self["assertIn"]("українська-документація", anchors)
+    make _ := self["assertIn"]("start-here", anchors)
+    make _ := self["assertIn"]("start-here-1", anchors)
+}
+
+craft MarkdownInventoryTests__test_code_fences_are_not_treated_as_links(self) {
+    make fence := (chr(96) * 3)
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "README.md")["write_text"]((((("# Home\n\n" + fence) + "md\n[example](missing.md)\n") + fence) + "\n\n[real](target.md)\n"), "utf-8")
+    make _ := (root / "target.md")["write_text"]("# Target\n", "utf-8")
+    # py-assign: files, links, errors = validate_repository(root)
+    vary _tmp_assign := validate_repository(root)
+    make files := _tmp_assign[0]
+    make links := _tmp_assign[1]
+    make errors := _tmp_assign[2]
+    make _ := self["assertEqual"]([files, links, errors], [2, 1, []])
+}
+
+craft MarkdownInventoryTests__test_detects_missing_targets_and_fragments(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "README.md")["write_text"]("# Home\n[missing](absent.md)\n[bad](target.md#not-here)\n", "utf-8")
+    make _ := (root / "target.md")["write_text"]("# Present\n", "utf-8")
+    # py-assign: _, _, errors = validate_repository(root)
+    vary _tmp_assign := validate_repository(root)
+    make _ := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make errors := _tmp_assign[2]
+    make _ := self["assertEqual"](len(errors), 2)
+    make _ := self["assertTrue"](any("('broken local target' in e for e in errors)"))
+    make _ := self["assertTrue"](any("('unknown Markdown fragment' in e for e in errors)"))
+}
+
+craft MarkdownInventoryTests__test_rejects_links_that_escape_repository(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "repo")
+    make _ := root["mkdir"]()
+    make _ := (Path(temp) / "secret.md")["write_text"]("# Outside\n", "utf-8")
+    make source := (root / "README.md")
+    make _ := source["write_text"]("# Home\n[escape](../secret.md)\n", "utf-8")
+    make _ := self["assertIn"]("escapes repository root", validate_target(root, source, "../secret.md"))
+}
+
+craft MarkdownInventoryTests__test_directory_links_require_an_index_document(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "README.md")["write_text"]("# Home\n[docs](docs/)\n", "utf-8")
+    make _ := (root / "docs")["mkdir"]()
+    make _ := self["assertTrue"](any("('directory link has no' in e for e in validate_repository(root)[2])"))
+    make _ := ((root / "docs") / "README.md")["write_text"]("# Docs\n", "utf-8")
+    make _ := self["assertEqual"](validate_repository(root)[2], [])
+}
+
+craft MarkdownInventoryTests__test_heading_slug_removes_markup(self) {
+    make _ := self["assertEqual"](slugify_heading("**API**: [overview](api.md)"), "api-overview")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

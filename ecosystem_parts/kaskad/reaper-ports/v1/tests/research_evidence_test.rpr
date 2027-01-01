@@ -1,0 +1,14 @@
+import "../research_evidence.rpr" as evidence
+
+assert(evidence["evidence_record_reproducible"]("a1", "b2", "tool-1", "env-1"), "complete provenance rejected")
+assert(not evidence["evidence_record_reproducible"]("", "b2", "tool-1", "env-1"), "missing source hash accepted")
+assert(evidence["claim_status"](1, 0, true, true) == "proven-with-evidence", "proof status mismatch")
+assert(evidence["claim_status"](0, 0, true, true) == "finite-support", "finite support cannot be called proof")
+assert(evidence["claim_status"](0, 0, true, false) == "conjecture", "unreproduced claim must remain conjecture")
+assert(evidence["claim_status"](1, 1, true, true) == "counterexample-found", "counterexample must dominate proof status")
+assert(evidence["proof_transition_allowed"]("supported", "proven", true, true, true), "complete proof promotion rejected")
+assert(not evidence["proof_transition_allowed"]("supported", "proven", false, true, true), "proof promotion without artifact accepted")
+assert(not evidence["proof_transition_allowed"]("proven", "draft", true, true, true), "proof cannot silently downgrade")
+assert(evidence["computation_claim_allowed"](true, true, true, true), "reproducibility evidence rejected")
+assert(not evidence["claim_label_is_proof"]("finite-support"), "finite computation is not formal proof")
+emit "RESEARCH_EVIDENCE_V1:PASS"

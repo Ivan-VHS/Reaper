@@ -1,0 +1,8 @@
+# Converted from JavaScript: source-portfolio/Potreby/src/index.js
+# Target language: Reaper (.rpr)
+
+# js: export { SpriteAtlas, validateAtlasManifest } from "./atlas.js";
+# js: export { AnimationPlayer } from "./animation-player.js";
+# js: export { ComboRecognizer } from "./combo-recognizer.js";
+# js: export { FighterRuntime } from "./fighter-runtime.js";
+# js: export { PotrebyAssetError, PotrebyStateError } from "./errors.js";

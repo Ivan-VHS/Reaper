@@ -1,0 +1,82 @@
+# Converted from Python: integrated/Reaper/tests/test_saas_common.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make LIBRARY := ((ROOT / "stdlib") / "saas_common.rpr")
+make MANIFEST := ((ROOT / "stdlib") / "saas_common.v1.json")
+# class SaaSCommonLibraryTests(unittest.TestCase)
+craft SaaSCommonLibraryTests__run_case(self, body, engine, data) {
+    # py-with: tempfile.TemporaryDirectory()
+    make fixture := (Path(directory) / "fixtures.json")
+    make _ := fixture["write_text"](json["dumps"]((data or {}), false), "utf-8")
+    make entry := (Path(directory) / "case.rpr")
+    make source := (("import \"" ++ text(LIBRARY["as_posix"]()) ++ "\" as common\nmake data := read_json(\"" ++ text(fixture["as_posix"]()) ++ "\")\n" + body["strip"]()) + "\n")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry), engine)
+    yield output
+}
+
+craft SaaSCommonLibraryTests__assert_both(self, body, expected, data) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["run_case"](body, engine, data), expected)
+    }
+}
+
+craft SaaSCommonLibraryTests__test_manifest_and_public_api(self) {
+    make manifest := json["loads"](MANIFEST["read_text"]("utf-8"))
+    make source := LIBRARY["read_text"]("utf-8")
+    make names := re["findall"]("^export craft ([A-Za-z_][A-Za-z0-9_]*)\\(", source, re["MULTILINE"])
+    make declared := "[name for group in manifest['groups'] for name in group['exports']]"
+    make _ := self["assertEqual"](manifest["schema"], "reaper.saas-common-library/v1")
+    make _ := self["assertEqual"](len(names), 50)
+    make _ := self["assertEqual"](len(set(names)), 50)
+    make _ := self["assertEqual"](names, declared)
+    make _ := self["assertEqual"](len(manifest["groups"]), 7)
+    make _ := self["assertEqual"](manifest["host_capabilities"], [])
+    make _ := self["assertNotRegex"](source, "\\?\\?|\\?\\.")
+    make _ := self["assertNotRegex"](source, "yield\\s*\\{|make\\s+\\w+\\s*:=\\s*\\{")
+}
+
+craft SaaSCommonLibraryTests__test_validation_and_sanitization(self) {
+    make _ := self["assert_both"]("\n            emit result_is_ok(common[\"normalize_email\"](\" Alice@Example.COM \"))\n            emit result_value(common[\"normalize_email\"](\" Alice@Example.COM \"))\n            emit result_error(common[\"normalize_email\"](\"not-an-email\"))\n            emit common[\"is_valid_slug\"](\"workspace-01\")\n            emit common[\"is_valid_slug\"](\"unsafe_slug\")\n            emit common[\"is_valid_slug\"](\"-bad\")\n            emit common[\"sanitize_text\"](\"<b>&hi</b>\")\n            emit common[\"is_strong_password\"](\"MixedCasePass123\")\n            emit result_is_err(common[\"validate_required_fields\"](data[\"required_payload\"], [\"name\", \"email\"]))\n            emit common[\"clamp_number\"](12, 0, 10)\n            emit common[\"normalize_phone\"](\"+1 (234)-567.8900\")\n            emit common[\"is_valid_uuid_shape\"](\"550e8400-e29b-41d4-a716-446655440000\")\n            emit common[\"is_valid_uuid_shape\"](\"zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz\")\n            ", ["true", "alice@example.com", "invalid_email_at_count", "true", "false", "false", "&lt;b&gt;&amp;hi&lt;/b&gt;", "true", "true", "10", "+12345678900", "true", "true"], {"required_payload": {"name": "x", "email": ""}})
+}
+
+craft SaaSCommonLibraryTests__test_authorization_sessions_and_tenant_isolation(self) {
+    make _ := self["assert_both"]("\n            emit common[\"has_permission\"]([\"member\"], data[\"role_permissions\"], \"read\")\n            emit common[\"has_permission\"]([\"member\"], data[\"role_permissions\"], \"admin\")\n            emit result_is_ok(common[\"require_tenant_access\"](\"tenant-a\", \"tenant-a\", false))\n            emit result_error(common[\"require_tenant_access\"](\"tenant-a\", \"tenant-b\", false))\n            emit common[\"is_session_active\"](data[\"session\"], 100)\n            emit common[\"build_session_record\"](\"s1\", \"u1\", \"t1\", 100, 60)[\"expires_at\"]\n            emit common[\"mask_api_key\"](\"abcdef123456\")\n            emit common[\"is_ip_allowed\"](\"127.0.0.1\", [])\n            emit common[\"is_ip_allowed\"](\"10.0.0.1\", [\"127.0.0.1\"])\n            emit contains(common[\"merge_user_permissions\"]([\"a\", \"b\"], data[\"permissions\"]), \"admin\")\n            emit common[\"can_impersonate\"](data[\"actor\"], data[\"target\"])\n            ", ["true", "false", "true", "tenant_access_denied", "true", "160", "abcd****3456", "true", "false", "true", "true"], {"role_permissions": {"member": ["read"]}, "session": {"expires_at": 200, "revoked": false}, "permissions": {"a": ["read", "write"], "b": ["write", "admin"]}, "actor": {"id": "support", "is_support_admin": true}, "target": {"id": "user", "impersonation_locked": false}})
+}
+
+craft SaaSCommonLibraryTests__test_billing_proration_and_integer_money(self) {
+    make _ := self["assert_both"]("\n            emit common[\"calculate_prorated_amount\"](3100, 15, 30)\n            emit common[\"apply_discount_cents\"](10000, 10)\n            emit common[\"calculate_tax_cents\"](9000, 2000)\n            emit common[\"calculate_invoice_totals\"](data[\"line_items\"], 10, 2000)[\"total_cents\"]\n            emit common[\"is_subscription_billable\"](data[\"subscription\"])\n            emit common[\"check_quota_usage\"](12, 10)[\"overage\"]\n            emit common[\"calculate_seat_upgrade_cost\"](3, 5, 1000, 15, 30)\n            emit common[\"split_revenue_share\"](100, [1, 2, 3])[0]\n            emit common[\"split_revenue_share\"](100, [1, 2, 3])[2]\n            emit common[\"format_currency_cents\"](-105, \"usd\")\n            emit common[\"format_currency_cents\"](5, \"eur\")\n            ", ["1550", "9000", "1800", "5400", "true", "2", "1000", "17", "50", "-1.05 USD", "0.05 EUR"], {"line_items": [{"qty": 2, "unit_cents": 2500}], "subscription": {"status": "active", "cancel_at_period_end": false}})
+}
+
+craft SaaSCommonLibraryTests__test_rate_limits_retries_queues_and_idempotency(self) {
+    make _ := self["assert_both"]("\n            make rate := common[\"check_rate_limit\"](nothing, 100, 3, 60)\n            emit rate[\"allowed\"]\n            emit rate[\"remaining\"]\n            emit rate[\"next_bucket\"][\"count\"]\n            emit common[\"compute_backoff_ms\"](3, 100, 700)\n            emit common[\"should_retry_status\"](503, 1, 3)\n            emit common[\"should_retry_status\"](503, 3, 3)\n            emit size(common[\"enqueue_job\"]([], \"j1\", \"email\", nothing, 5, 100))\n            make dequeued := common[\"dequeue_next_job\"](data[\"queue\"])\n            emit dequeued[\"job\"][\"id\"]\n            emit size(dequeued[\"remaining_queue\"])\n            make failed := common[\"mark_job_failed\"](data[\"failed_job\"], \"timeout\", 125, 3)\n            emit failed[\"attempts\"]\n            emit failed[\"status\"]\n            emit failed[\"last_error\"]\n            make deduped := common[\"deduplicate_events\"](data[\"events\"], [\"known\"])\n            emit size(deduped[\"events\"])\n            emit size(deduped[\"seen_ids\"])\n            ", ["true", "2", "1", "700", "true", "false", "1", "high", "2", "1", "retrying", "timeout", "2", "3"], {"queue": [{"id": "low", "priority": 1, "status": "pending"}, {"id": "high", "priority": 9, "status": "pending"}, {"id": "done", "priority": 99, "status": "completed"}], "failed_job": {"id": "j1", "attempts": 0}, "events": [{"id": "a"}, {"id": "a"}, {"id": "b"}, {"id": ""}]})
+}
+
+craft SaaSCommonLibraryTests__test_pagination_filtering_search_and_projection(self) {
+    make _ := self["assert_both"]("\n            emit common[\"paginate_items\"]([1, 2, 3, 4], 2, 2)[\"items\"][0]\n            emit common[\"build_cursor_page\"]([1, 2, 3, 4, 5], 2, 2)[\"next_cursor\"]\n            emit size(common[\"filter_active_records\"](data[\"records\"]))\n            emit common[\"search_records_by_query\"](data[\"named_records\"], \"name\", \"b\")[0][\"name\"]\n            make counts := common[\"count_records_by_status\"](data[\"status_records\"])\n            emit counts[\"active\"]\n            emit counts[\"paused\"]\n            make public := common[\"pick_public_fields\"](data[\"private_record\"], [\"id\"])\n            emit public[\"id\"]\n            emit has_key(public, \"secret\")\n            emit common[\"sort_records_by_field\"](data[\"sort_records\"], \"n\", false)[0][\"n\"]\n            emit common[\"sort_records_by_field\"](data[\"sort_records\"], \"n\", true)[0][\"n\"]\n            ", ["3", "4", "1", "Beta", "2", "1", "7", "false", "1", "3"], {"records": [{"id": "a"}, {"id": "b", "deleted_at": 12}, {"id": "c", "archived": true}], "named_records": [{"name": "Alpha"}, {"name": "Beta"}], "status_records": [{"status": "active"}, {"status": "active"}, {"status": "paused"}], "private_record": {"id": 7, "secret": "hidden"}, "sort_records": [{"n": 3}, {"n": 1}, {"n": 2}]})
+}
+
+craft SaaSCommonLibraryTests__test_feature_flags_config_and_experiments(self) {
+    make _ := self["assert_both"]("\n            emit common[\"is_feature_enabled\"](data[\"both_allowlists\"], \"t1\", \"pro\")\n            emit common[\"is_feature_enabled\"](data[\"both_allowlists\"], \"t2\", \"pro\")\n            emit common[\"is_feature_enabled\"](data[\"plan_allowlist\"], \"t1\", \"free\")\n            emit common[\"assign_experiment_bucket\"](5, [\"A\", \"B\"])\n            make merged := common[\"merge_tenant_config\"](data[\"default_config\"], data[\"overrides\"], [\"limit\"])\n            emit merged[\"limit\"]\n            emit merged[\"region\"]\n            emit common[\"get_config_int\"](data[\"config\"], \"retries\", 3)\n            emit common[\"get_config_int\"](data[\"config\"], \"broken\", 3)\n            emit common[\"is_maintenance_active\"](data[\"maintenance\"], 150)\n            ", ["true", "false", "false", "B", "10", "us", "4", "3", "true"], {"both_allowlists": {"enabled": true, "allowed_tenants": ["t1"], "allowed_plans": ["pro"]}, "plan_allowlist": {"enabled": true, "allowed_plans": ["pro"]}, "default_config": {"region": "us", "limit": 5}, "overrides": {"limit": 10, "ignored": true}, "config": {"retries": "4", "broken": "bad"}, "maintenance": {"enabled": true, "start_at": 100, "end_at": 200}})
+}
+
+craft SaaSCommonLibraryTests__test_audit_webhooks_sla_and_telemetry(self) {
+    make _ := self["assert_both"]("\n            make audit := common[\"build_audit_entry\"](\"u1\", \"t1\", \"update\", \"invoice\", \"i9\", 123)\n            emit audit[\"action\"]\n            emit common[\"format_audit_summary\"](audit)\n            make envelope := common[\"build_webhook_envelope\"](\"evt1\", \"invoice.created\", \"t1\", data[\"webhook_payload\"], 123)\n            emit envelope[\"api_version\"]\n            emit size(common[\"filter_webhook_subscriptions\"](data[\"subscriptions\"], \"invoice.created\"))\n            emit common[\"compute_sla_bps\"](1000, 2)\n            make health := common[\"summarize_tenant_health\"](data[\"health_snapshots\"])\n            emit health[\"services_count\"]\n            emit health[\"total_requests\"]\n            emit health[\"total_errors\"]\n            emit health[\"error_rate_bps\"]\n            emit health[\"healthy\"]\n            ", ["update", "[123] u1 -> update (invoice:i9)", "2026-01", "2", "9980", "2", "2000", "15", "75", "true"], {"webhook_payload": {"id": "i9"}, "subscriptions": [{"active": true, "events": ["invoice.created"]}, {"active": false, "events": ["invoice.created"]}, {"active": true, "events": ["*"]}], "health_snapshots": [{"requests": 1000, "errors": 5}, {"requests": 1000, "errors": 10}]})
+}
+
+craft SaaSCommonLibraryTests__test_security_and_boundary_regressions(self) {
+    make _ := self["assert_both"]("\n            emit common[\"is_feature_enabled\"](data[\"tenant_blocked\"], \"tenant-x\", \"pro\")\n            emit common[\"dequeue_next_job\"](data[\"completed_queue\"])[\"job\"] == nothing\n            emit common[\"format_currency_cents\"](-1, \"usd\")\n            emit common[\"sanitize_text\"](\"&lt;script&gt;\")\n            emit common[\"get_config_int\"](data[\"config\"], \"huge\", 3)\n            ", ["false", "true", "-0.01 USD", "&amp;lt;script&amp;gt;", "3"], {"tenant_blocked": {"enabled": true, "blocked_tenants": ["tenant-x"]}, "completed_queue": [{"id": "done", "priority": 100, "status": "completed"}], "config": {"huge": "bad"}})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

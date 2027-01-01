@@ -1,0 +1,24 @@
+# Pytyliki function-first reference profile for generic host measurements.
+# This is not an audio DSP module, an audio driver, or a generated native backend.
+# The current Pytyliki frontend parses and type/effect-checks this subset only.
+module ventu.render_host.profile;
+target x86_64;
+
+fn render_profile_valid(
+    sample_rate: u32,
+    block_frames: u32,
+    warmup_runs: u32,
+    measured_runs: u32,
+    working_set_bytes: u64
+) -> bool effects(pure) {
+    return sample_rate >= 8000 && sample_rate <= 192000 &&
+           block_frames >= 64 && block_frames <= 8192 &&
+           warmup_runs >= 1 && warmup_runs <= 64 &&
+           measured_runs >= 5 && measured_runs <= 100 &&
+           working_set_bytes >= 4096 && working_set_bytes <= 1073741824;
+}
+
+fn measurement_repetition_valid(repetitions: u32, sample_count: u32) -> bool effects(pure) {
+    return repetitions >= 5 && repetitions <= 100 &&
+           sample_count >= repetitions && sample_count <= 1000000;
+}

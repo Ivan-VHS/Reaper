@@ -1,0 +1,164 @@
+# SAM bit/byte accounting conformance.
+import "sam_accounting.rpr" as sam
+
+make zero_bytes := sam["bytes_to_bits"](0)
+assert(zero_bytes == ["ok", 0], "zero bytes convert exactly")
+assert(sam["bytes_to_bits"](4096) == ["ok", 32768], "4096 bytes are 32768 bits")
+assert(sam["bits_view"](13) == ["ok", [13, 1, 5, 2]], "partial byte remains exact")
+assert(sam["bits_view"](16) == ["ok", [16, 2, 0, 2]], "whole bytes have no bit remainder")
+assert(sam["bytes_to_bits"](-1)[0] == "err", "negative byte counts are rejected")
+assert(sam["bytes_to_bits"](sam["SAM_MAX_BITS"] // 8 + 1)[0] == "err",
+       "byte-to-bit overflow is rejected")
+assert(sam["pages_for_bytes"](0, 4096) == ["ok", 0], "empty region needs no pages")
+assert(sam["pages_for_bytes"](4096, 4096) == ["ok", 1], "one page is counted exactly")
+assert(sam["pages_for_bytes"](4097, 4096) == ["ok", 2], "partial final page is counted")
+assert(sam["pages_for_bytes"](1, 0)[0] == "err", "zero page size is rejected")
+
+assert(sam["domain_valid"]("kernel-memory"), "kernel memory is a tracked domain")
+assert(sam["domain_valid"]("network"), "network is a tracked domain")
+assert(not sam["domain_valid"]("money"), "financial domains do not exist")
+assert(sam["operation_valid"]("network", "rx"), "network receive is measured")
+assert(not sam["operation_valid"]("network", "resident-add"), "invalid domain operation is rejected")
+assert(not sam["operation_valid"]("storage", "rx"), "network traffic cannot be attributed to storage")
+
+make created := sam["ledger_create"](32)
+assert(created[0] == "ok", "bounded ledger is created")
+
+make kernel_alloc := sam["ledger_append_bytes"](
+    created[1], 1, "kernel-memory", "boot-heap", "resident-add", 4096, "allocator"
+)
+assert(kernel_alloc[0] == "ok", "kernel heap allocation is recorded")
+
+make user_alloc := sam["ledger_append_bits"](
+    kernel_alloc[1], 1, "user-memory", "process-7", "resident-add", 13, "vmm"
+)
+assert(user_alloc[0] == "ok", "sub-byte user allocation remains exact")
+
+make user_map := sam["ledger_append_bits"](
+    user_alloc[1], 2, "user-memory", "process-7", "map", 13, "vmm"
+)
+assert(user_map[0] == "ok", "virtual mapping is counted separately")
+
+make storage_read := sam["ledger_append_bytes"](
+    user_map[1], 3, "storage", "disk0", "read", 1024, "block-layer"
+)
+assert(storage_read[0] == "ok", "storage read bytes are recorded")
+
+make storage_write := sam["ledger_append_bytes"](
+    storage_read[1], 4, "storage", "disk0", "write", 512, "block-layer"
+)
+assert(storage_write[0] == "ok", "storage write bytes are recorded")
+
+make network_rx := sam["ledger_append_bytes"](
+    storage_write[1], 5, "network", "net0", "rx", 1500, "network-stack"
+)
+assert(network_rx[0] == "ok", "network ingress is recorded")
+
+make network_tx := sam["ledger_append_bytes"](
+    network_rx[1], 6, "network", "net0", "tx", 1000, "network-stack"
+)
+assert(network_tx[0] == "ok", "network egress is recorded")
+
+make copied := sam["ledger_append_bits"](
+    network_tx[1], 7, "user-memory", "process-7", "copy", 13, "copy-engine"
+)
+assert(copied[0] == "ok", "memory-copy volume is measured")
+
+make compressed := sam["ledger_append_bits"](
+    copied[1], 8, "storage", "disk0", "compress", 7, "codec"
+)
+assert(compressed[0] == "ok", "compressed bit volume is measured")
+
+make decompressed := sam["ledger_append_bits"](
+    compressed[1], 9, "storage", "disk0", "decompress", 9, "codec"
+)
+assert(decompressed[0] == "ok", "decompressed bit volume is measured")
+
+make user_free := sam["ledger_append_bits"](
+    decompressed[1], 10, "user-memory", "process-7", "resident-remove", 5, "allocator"
+)
+assert(user_free[0] == "ok", "partial release updates resident bytes")
+
+make user_unmap := sam["ledger_append_bits"](
+    user_free[1], 11, "user-memory", "process-7", "unmap", 5, "vmm"
+)
+assert(user_unmap[0] == "ok", "partial unmap updates mapped bytes")
+
+make kernel_totals := sam["rollup"](user_unmap[1][3], "kernel-memory")
+assert(kernel_totals[0] == "ok", "kernel memory rollup is valid")
+assert(kernel_totals[1][2] == 32768, "kernel allocation total is exact")
+assert(kernel_totals[1][4] == 32768, "kernel resident total is exact")
+
+make user_totals := sam["rollup"](user_unmap[1][3], "user-memory")
+assert(user_totals[0] == "ok", "user memory rollup is valid")
+assert(user_totals[1][2] == 13 and user_totals[1][3] == 5,
+       "user allocation and release totals are distinct")
+assert(user_totals[1][4] == 8 and user_totals[1][5] == 13,
+       "resident and peak values are accurate")
+assert(user_totals[1][6] == 13 and user_totals[1][7] == 5 and user_totals[1][8] == 8,
+       "mapped and unmapped values are accurate")
+assert(user_totals[1][13] == 13, "copy volume is tracked independently")
+
+make storage_totals := sam["rollup"](user_unmap[1][3], "storage")
+assert(storage_totals[1][9] == 8192, "storage read total is exact")
+assert(storage_totals[1][10] == 4096, "storage write total is exact")
+assert(storage_totals[1][13] == 0, "storage copy counter starts at zero")
+assert(storage_totals[1][14] == 7 and storage_totals[1][15] == 9,
+       "compression and decompression remain separate")
+
+make network_totals := sam["rollup"](user_unmap[1][3], "network")
+assert(network_totals[1][11] == 12000 and network_totals[1][12] == 8000,
+       "network rx and tx bit totals are exact")
+
+make overall := sam["rollup"](user_unmap[1][3], "all")
+assert(overall[0] == "ok" and overall[1][1] == 12, "all twelve events are accounted")
+assert(overall[1][2] == 32781 and overall[1][4] == 32776,
+       "global resident totals reconcile across domains")
+
+make owner_totals := sam["object_rollup"](user_unmap[1][3], "user-memory", "process-7")
+assert(owner_totals[0] == "ok", "object-scoped accounting report is available")
+assert(owner_totals[1][2][4] == 8, "object-scoped resident total is exact")
+
+make separate_objects := sam["ledger_create"](8)
+make object_a := sam["ledger_append_bits"](
+    separate_objects[1], 1, "user-memory", "process-A", "resident-add", 8, "vmm"
+)
+make object_b := sam["ledger_append_bits"](
+    object_a[1], 2, "user-memory", "process-B", "resident-add", 8, "vmm"
+)
+make cross_free := sam["ledger_append_bits"](
+    object_b[1], 3, "user-memory", "process-A", "resident-remove", 12, "vmm"
+)
+assert(cross_free[0] == "err", "one object cannot free another object's resident bits")
+
+make rejected_release := sam["ledger_append_bits"](
+    user_unmap[1], 12, "user-memory", "process-7", "resident-remove", 9, "allocator"
+)
+assert(rejected_release[0] == "err", "release larger than live bytes is rejected")
+
+make rejected_unmap := sam["ledger_append_bits"](
+    user_unmap[1], 12, "user-memory", "process-7", "unmap", 9, "vmm"
+)
+assert(rejected_unmap[0] == "err", "unmap larger than live mapping is rejected")
+
+make rejected_time := sam["ledger_append_bits"](
+    user_unmap[1], 10, "network", "net0", "rx", 8, "network-stack"
+)
+assert(rejected_time[0] == "err", "monotonic tick regression is rejected")
+
+make report := sam["accounting_report"](user_unmap[1])
+assert(report[0] == "ok", "system accounting report is generated")
+assert(report[1][0] == "dak.sam.report.v1", "report schema is stable")
+assert(size(report[1][4]) == 16, "all declared byte/bit domains are present")
+
+make tiny := sam["ledger_create"](1)
+make tiny_first := sam["ledger_append_bits"](
+    tiny[1], 1, "network", "net0", "rx", 8, "network-stack"
+)
+make tiny_full := sam["ledger_append_bits"](
+    tiny_first[1], 2, "network", "net0", "rx", 8, "network-stack"
+)
+assert(tiny_full[0] == "err", "event capacity is bounded")
+
+assert(sam["contracts_valid"](), "SAM self-contract passes")
+emit "DAK_SAM_BIT_BYTE_ACCOUNTING_V1:PASS"

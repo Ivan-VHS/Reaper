@@ -1,0 +1,6 @@
+# DIND/Reaper rendering and finishing conformance entrypoint.
+import "../src/engines/studio.rpr" as studio
+
+export craft run_dind_rendering_conformance() {
+    yield ["DIND_REAPER_CONFORMANCE", studio.dind_engine_version(), studio.dind_capability_report(), studio.dind_self_test(), studio.dind_host_requirements()]
+}

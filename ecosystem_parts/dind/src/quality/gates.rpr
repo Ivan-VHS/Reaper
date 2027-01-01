@@ -1,0 +1,99 @@
+# DIND feature evidence and production-promotion gates.
+export craft dind_required_release_evidence() {
+    yield [
+        "reaper_parse_check", "reaper_typecheck", "conformance_suite",
+        "native_gui_host", "media_decode", "media_encode", "gpu_renderer",
+        "vfx_simulation", "aces_color_pipeline", "hdr_output",
+        "reproducible_build", "security_review", "performance_budget",
+        "crash_recovery", "human_release_review",
+        "ai_model_host", "controlnet_reference_validation", "temporal_consistency",
+        "frame_sequence_export", "sprite_atlas_export"
+    ]
+}
+
+export craft dind_release_gate(evidence) {
+    when kind(evidence) != "map" or size(evidence) != 20 {
+        yield ["BLOCKED", ["evidence-map-must-contain-exactly-20-gates"]]
+    }
+    vary missing := []
+    each requirement in dind_required_release_evidence() {
+        when not (requirement in evidence) { change missing := push(missing, requirement) }
+        otherwise {
+            when kind(evidence[requirement]) != "boolean" or evidence[requirement] != true {
+                change missing := push(missing, requirement)
+            }
+        }
+    }
+    when size(missing) > 0 { yield ["BLOCKED", missing] }
+    yield ["READY_FOR_HUMAN_RELEASE_REVIEW", []]
+}
+
+export craft dind_feature_matrix() {
+    yield [
+        ["project-document-contracts", "implemented-in-rpr"],
+        ["frame-based-timeline-validation", "implemented-in-rpr"],
+        ["timeline-overlap-analysis", "implemented-in-rpr"],
+        ["scalar-keyframe-evaluation", "implemented-in-rpr"],
+        ["storyboard-and-lens-metadata", "implemented-in-rpr"],
+        ["optical-preset-metadata", "implemented-in-rpr"],
+        ["editorial-audio-cue-contracts", "implemented-in-rpr"],
+        ["point-particle-kinematics", "implemented-in-rpr"],
+        ["compositor-graph-validation", "implemented-in-rpr"],
+        ["render-preflight-and-capability-gates", "implemented-in-rpr"],
+        ["video-decode-request-contract", "implemented-in-rpr"],
+        ["rational-frame-playback-scheduler", "implemented-in-rpr"],
+        ["semantic-gui-tree-and-named-actions", "implemented-in-rpr-host-renderer-required"],
+        ["native-window-lifecycle-contract", "implemented-in-rpr-host-renderer-required"],
+        ["focused-input-state-and-event-validation", "implemented-in-rpr"],
+        ["linear-light-blend-reference-math", "implemented-in-rpr"],
+        ["gpu-device-resource-command-and-fence-contracts", "implemented-in-rpr"],
+        ["gpu-command-and-surface-provider", "host-not-bound"],
+        ["cgi-mesh-and-camera-projection-math", "implemented-in-rpr"],
+        ["cgi-rasterizer-and-path-tracer", "host-not-bound"],
+        ["mass-spring-cpu-simulation", "implemented-in-rpr"],
+        ["fixed-point-obb-rigid-body-solver", "implemented-in-rpr"],
+        ["fluid-rigid-body-and-destruction-solvers", "host-not-bound"],
+        ["aces-ap0-ap1-acescct-reference", "implemented-in-rpr"],
+        ["aces-rrt-odt-and-hdr-display-output", "host-not-bound"],
+        ["ventusample-offline-pcm16-peer-contract", "implemented-in-rpr-host-renderer-required"],
+        ["video-encode-and-artifact-contract", "implemented-in-rpr"],
+        ["native-video-codec-and-muxer", "host-not-bound"],
+        ["native-windowing-and-realtime-viewer", "host-not-bound"],
+        ["media-demux-and-decode", "host-not-bound"],
+        ["video-and-image-encode", "host-not-bound"],
+        ["gpu-raster-and-path-tracing", "host-not-bound"],
+        ["physical-vfx-simulation", "host-not-bound"],
+        ["aces-transform-and-hdr-display-output", "host-not-bound"],
+        ["prompt-blueprint-and-negative-conditioning", "implemented-in-rpr"],
+        ["diffusion-flow-generation-job-validation", "implemented-in-rpr"],
+        ["temporal-window-and-seed-planning", "implemented-in-rpr"],
+        ["temporal-quality-policy-and-result-validation", "implemented-in-rpr"],
+        ["sequence-and-sprite-atlas-contracts", "implemented-in-rpr"],
+        ["anime-finishing-operator-contracts", "implemented-in-rpr-host-renderer-required"],
+        ["ai-model-inference-host", "host-not-bound"],
+        ["controlnet-and-lora-model-loading", "host-not-bound"],
+        ["temporal-identity-and-flicker-qa", "host-not-bound"],
+        ["frame-sequence-and-atlas-writers", "host-not-bound"],
+        ["crash-safe-render-queue", "not-implemented"]
+    ]
+}
+
+export craft dind_readiness_summary() {
+    vary implemented := 0
+    vary host_required := 0
+    vary not_implemented := 0
+    each feature in dind_feature_matrix() {
+        when feature[1] == "implemented-in-rpr" or feature[1] == "implemented-in-rpr-host-renderer-required" {
+            change implemented := implemented + 1
+        }
+        when feature[1] == "host-not-bound" { change host_required := host_required + 1 }
+        when feature[1] == "not-implemented" { change not_implemented := not_implemented + 1 }
+    }
+    yield {
+        "schema": "dind.readiness-summary.v1",
+        "rpr_contract_features": implemented,
+        "host_integrations_missing": host_required,
+        "features_not_implemented": not_implemented,
+        "production_ready": false
+    }
+}

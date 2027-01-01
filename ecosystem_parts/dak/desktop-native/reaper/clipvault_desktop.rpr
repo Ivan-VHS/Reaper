@@ -1,0 +1,80 @@
+# MORA / Reaper ClipVault desktop client contract.
+# This describes the native desktop view-model and DABI64 requests. The current
+# Reaper runtime does not yet render Qt windows or deliver kernel IPC itself.
+
+import "kernel/reaper-heritage/clipvault_ipc.rpr" as ipc
+
+export craft clipvault_desktop_limits() {
+    yield [16384, 512, 160, "Ctrl+Shift+V"]
+}
+
+export craft clipvault_shortcut_action(key, control_down, shift_down) {
+    when key == "V" and control_down and shift_down { yield "OPEN_CLIPVAULT" }
+    yield "NO_ACTION"
+}
+
+export craft clipvault_explicit_import_decision(selected_text, user_confirmed, source_is_clipboard) {
+    when not user_confirmed { yield ["IGNORE", "explicit-save-confirmation-required"] }
+    when not source_is_clipboard { yield ["IGNORE", "unsupported-import-source"] }
+    when size(selected_text) == 0 { yield ["DENY", "empty-selection"] }
+    when size(selected_text) > 16384 { yield ["DENY", "selection-limit"] }
+    yield ["REQUEST_SAVE", selected_text]
+}
+
+export craft clipvault_clipboard_change_action(automatic_capture_enabled) {
+    when automatic_capture_enabled { yield "REJECT_UNSAFE_AUTOMATIC_CAPTURE" }
+    yield "IGNORE_CLIPBOARD_CHANGE"
+}
+
+export craft clipvault_desktop_operation(action) {
+    when action == "save" { yield 6201 }
+    when action == "list" { yield 6202 }
+    when action == "read" { yield 6203 }
+    when action == "update" { yield 6204 }
+    when action == "pin" { yield 6205 }
+    when action == "unpin" { yield 6206 }
+    when action == "delete" { yield 6207 }
+    when action == "search" { yield 6208 }
+    when action == "checkpoint" { yield 6209 }
+    yield -1
+}
+
+export craft clipvault_desktop_request(frame, context) {
+    yield ipc["clipvault_request_authorize"](frame, context)
+}
+
+export craft clipvault_view_entry(entry, profile_id, query) {
+    when size(entry) != 11 or entry[10] != "active" { yield false }
+    when entry[1] != profile_id { yield false }
+    when size(query) == 0 { yield true }
+    yield contains(entry[3], query)
+}
+
+export craft clipvault_desktop_status(status_code) {
+    when status_code == 0 { yield "Saved" }
+    when status_code == 1 { yield "Copied to clipboard" }
+    when status_code == 2 { yield "Search complete" }
+    when status_code == 3 { yield "Conflict: reload the newest revision" }
+    when status_code == 4 { yield "Storage busy: retry without losing your draft" }
+    when status_code == 5 { yield "Storage is read-only; saved data remains available" }
+    when status_code == 6 { yield "Access denied" }
+    when status_code == 7 { yield "Recovered from durable journal" }
+    yield "Operation failed"
+}
+
+export craft clipvault_unsaved_draft_action(connection_lost, draft_nonempty) {
+    when not draft_nonempty { yield "NO_DRAFT" }
+    when connection_lost { yield "KEEP_DRAFT_LOCALLY_AND_SHOW_NOT_SAVED" }
+    yield "RETRY_ONLY_AFTER_USER_CONFIRMATION"
+}
+
+export craft clipvault_desktop_contract_boundary() {
+    yield [
+        "REAPER_SOURCE_ONLY",
+        "EXPLICIT_USER_SAVE",
+        "NO_AUTOMATIC_CLIPBOARD_CAPTURE",
+        "LOCAL_PROFILE_SCOPE",
+        "DABI64_AND_KERNEL_IPC_REQUIRED",
+        "HOST_NATIVE_RENDERER_REQUIRED"
+    ]
+}

@@ -1,0 +1,58 @@
+# DAK-to-Reaper native UI scene adapter.
+# Reaper owns component semantics, scene validation and authorization.
+# DAK owns native windows, input and the eventual Qt/Wayland rendering host.
+import "../../ecosystem/Reaper/frameworks/native_ui_scene_v1.rpr" as reaper_ui
+import "../../ecosystem/Reaper/frameworks/web_surface_migration_v1.rpr" as reaper_migration
+
+export make DAK_REAPER_UI_BINDING_SCHEMA := "dak.reaper.native-ui.binding.v1"
+export make DAK_REAPER_UI_BINDING_VERSION := 1
+
+export craft dak_ui_binding_valid() {
+    make report := reaper_migration["ui_migration_report"]()
+    when report[0] != "OK" { yield false }
+    when report[1][2][1] != 21 { yield false }
+    when report[1][3][1] != 14 { yield false }
+    yield true
+}
+
+export craft dak_ui_scene_ids() {
+    yield reaper_migration["ui_scene_ids"]()
+}
+
+export craft dak_ui_scene(scene_id) {
+    yield reaper_migration["ui_scene_for"](scene_id)
+}
+
+export craft dak_ui_scene_for_html(repository, path) {
+    yield reaper_migration["ui_migration_route"](repository, path)
+}
+
+export craft dak_ui_resolve_layout(scene_id, viewport_width, viewport_height,
+    scale_milli, reduce_motion) {
+    make scene := dak_ui_scene(scene_id)
+    when scene == nothing { yield ["ERR", "unknown Reaper UI scene"] }
+    yield reaper_ui["ui_scene_resolve_layout"](
+        scene, viewport_width, viewport_height, scale_milli, reduce_motion
+    )
+}
+
+export craft dak_ui_action_gate(scene_id, action_id, granted_capabilities,
+    user_confirmed) {
+    make scene := dak_ui_scene(scene_id)
+    when scene == nothing { yield ["ERR", "unknown Reaper UI scene"] }
+    yield reaper_ui["ui_scene_action_authorized"](
+        scene, action_id, granted_capabilities, user_confirmed
+    )
+}
+
+export craft dak_ui_host_contract() {
+    yield [
+        DAK_REAPER_UI_BINDING_SCHEMA,
+        DAK_REAPER_UI_BINDING_VERSION,
+        "Reaper: scene semantics, layout policy, action gate",
+        "DAK: native window lifecycle, Wayland/Qt host, input and pixel rendering",
+        "DABI64: versioned host boundary",
+        "renderer_status: adapter_required",
+        "html_compatibility: retained_until_native_parity"
+    ]
+}

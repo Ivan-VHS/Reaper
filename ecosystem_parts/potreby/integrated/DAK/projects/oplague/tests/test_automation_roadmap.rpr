@@ -1,0 +1,60 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_automation_roadmap.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for explicit not-applicable automation roadmap workstreams.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from scripts.validate_automation_roadmap import validate_task_status
+# class RoadmapStatusTests(unittest.TestCase)
+craft RoadmapStatusTests__test_active_extend_and_planned_remain_valid(self) {
+    each status in ["active", "extend", "planned"] {
+        # py-with: self.subTest(status=status)
+        make _ := self["assertEqual"](validate_task_status({"id": "sample", "status": status}), [])
+    }
+}
+
+craft RoadmapStatusTests__test_not_applicable_requires_a_reason(self) {
+    make errors := validate_task_status({"id": "14-coordinate-deployment", "status": "not_applicable"})
+    make _ := self["assertEqual"](len(errors), 1)
+    make _ := self["assertIn"]("explain why", errors[0])
+}
+
+craft RoadmapStatusTests__test_not_applicable_accepts_a_specific_reason(self) {
+    make task := {"id": "14-coordinate-deployment", "status": "not_applicable", "not_applicable_reason": "This product is a local desktop tool with no hosted service or production runtime. Desktop archive distribution is not service deployment."}
+    make _ := self["assertEqual"](validate_task_status(task), [])
+}
+
+craft RoadmapStatusTests__test_short_not_applicable_reason_is_rejected(self) {
+    make task := {"id": "14-coordinate-deployment", "status": "not_applicable", "not_applicable_reason": "Out of scope"}
+    make _ := self["assertEqual"](len(validate_task_status(task)), 1)
+}
+
+craft RoadmapStatusTests__test_unknown_status_is_rejected(self) {
+    make _ := self["assertEqual"](len(validate_task_status({"id": "sample", "status": "done"})), 1)
+}
+
+craft RoadmapStatusTests__test_committed_schema_requires_reason_for_not_applicable(self) {
+    make schema := json["loads"]((ROOT / "automation-roadmap.v1.schema.json")["read_text"]("utf-8"))
+    make task_schema := schema["properties"]["tasks"]["items"]
+    make _ := self["assertIn"]("not_applicable", task_schema["properties"]["status"]["enum"])
+    make _ := self["assertIn"]("not_applicable_reason", task_schema["properties"])
+    make condition := task_schema["allOf"][0]
+    make _ := self["assertEqual"](condition["if"]["properties"]["status"]["const"], "not_applicable")
+    make _ := self["assertIn"]("not_applicable_reason", condition["then"]["required"])
+}
+
+craft RoadmapStatusTests__test_current_local_deployment_workstream_has_explicit_rationale(self) {
+    make roadmap := json["loads"]((ROOT / "automation-roadmap.v1.json")["read_text"]("utf-8"))
+    make task := next("(item for item in roadmap['tasks'] if item['id'] == '14-coordinate-deployment')")
+    make _ := self["assertEqual"](task["status"], "not_applicable")
+    make _ := self["assertEqual"](validate_task_status(task), [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

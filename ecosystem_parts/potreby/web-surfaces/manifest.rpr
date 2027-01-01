@@ -1,0 +1,18 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["Potreby_Combo_Arena.html", "web-surfaces/potreby-combo-arena.rpr", "web.potreby.combo-arena", "c80422db844214a13a3add8d3334aa02532b147ed8d22b1e11d66ac676cd9e9f"],
+    ["product-site/index.html", "web-surfaces/product-site-index.rpr", "web.potreby.product-site-index", "42e8ea52793f875d97c750f52fabccfa9245c64f46db969798a539d36ccc7ddf"],
+    ["ui/2027/index.html", "web-surfaces/ui-2027-index.rpr", "web.potreby.ui-2027-index", "cc96f2e86d0816abc2349db4cd14a8473f5a65e56e846a3bdbbf35dc8b7415f3"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() {
+    when size(SOURCES) != 3 { yield false }
+    vary seen := []
+    each row in SOURCES {
+        when contains(seen, row[0]) { yield false }
+        change seen := push(seen, row[0])
+    }
+    yield true
+}

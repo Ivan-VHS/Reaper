@@ -1,0 +1,242 @@
+# Converted from Python: integrated/Reaper/reaper/concurrency.py
+# Target language: Reaper (.rpr)
+
+# Bounded typed channels and a structured single-process actor supervisor.
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import inspect
+# py-import: from collections import deque
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any, Callable
+# class ChannelClosed(RuntimeError)
+# pass
+# class ActorError(RuntimeError)
+# pass
+# class TypedChannel
+# An MPMC channel with runtime type checks, bounded capacity and backpressure.
+craft TypedChannel____init__(self, message_type, capacity) {
+    if (capacity < 1) {
+        # py-stmt: raise ValueError('channel capacity must be positive')
+    }
+    if (not isinstance(message_type, [type, tuple])) {
+        # py-stmt: raise TypeError('message_type must be a type or tuple of types')
+    }
+    # py-assign: self.message_type = message_type
+    vary _tmp_assign := message_type
+    # py-assign: self.capacity = capacity
+    change _tmp_assign := capacity
+    # py-ann: self._items: deque[Any] = deque()
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+    # py-assign: self._condition = asyncio.Condition()
+    change _tmp_assign := asyncio["Condition"]()
+}
+
+# async function
+craft TypedChannel__send(self, message) {
+    if (not isinstance(message, self["message_type"])) {
+        make expected := getattr(self["message_type"], "__name__", repr(self["message_type"]))
+        # py-stmt: raise TypeError(f'channel expects {expected}, got {type(message).__name__}')
+    }
+    # py-with: self._condition
+    while ((len(self["_items"]) >= self["capacity"]) and (not self["_closed"])) {
+        make _ := self["_condition"]["wait"]()
+    }
+    if self["_closed"] {
+        # py-stmt: raise ChannelClosed('cannot send to a closed channel')
+    }
+    make _ := self["_items"]["append"](message)
+    make _ := self["_condition"]["notify_all"]()
+}
+
+# async function
+craft TypedChannel__receive(self) {
+    # py-with: self._condition
+    while ((not self["_items"]) and (not self["_closed"])) {
+        make _ := self["_condition"]["wait"]()
+    }
+    if (not self["_items"]) {
+        # py-stmt: raise ChannelClosed('channel is closed and empty')
+    }
+    make message := self["_items"]["popleft"]()
+    make _ := self["_condition"]["notify_all"]()
+    yield message
+}
+
+# async function
+craft TypedChannel__close(self) {
+    # py-with: self._condition
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+    make _ := self["_condition"]["notify_all"]()
+}
+
+# @property
+craft TypedChannel__closed(self) {
+    yield self["_closed"]
+}
+
+# class _Actor
+# py-ann: name: str
+# py-ann: factory: Callable[[], Callable[[Any], Any]]
+# py-ann: channel: TypedChannel
+# py-ann: max_restarts: int
+make task := nothing
+make restarts := 0
+make failures := field(list)
+make failure := nothing
+# class ActorRef
+craft ActorRef____init__(self, actor) {
+    # py-assign: self._actor = actor
+    vary _tmp_assign := actor
+}
+
+# async function
+craft ActorRef__tell(self, message) {
+    if (self["_actor"]["failure"] != nothing) {
+        # py-stmt: raise ActorError(f"actor '{self._actor.name}' failed: {self._actor.failure}")
+    }
+    make _ := self["_actor"]["channel"]["send"](message)
+}
+
+# async function
+craft ActorRef__stop(self) {
+    make _ := self["_actor"]["channel"]["close"]()
+    if (self["_actor"]["task"] != nothing) {
+        make _ := self["_actor"]["task"]
+    }
+}
+
+# async function
+craft ActorRef__wait(self) {
+    if (self["_actor"]["task"] != nothing) {
+        make _ := self["_actor"]["task"]
+    }
+}
+
+# @property
+craft ActorRef__failures(self) {
+    yield tuple(self["_actor"]["failures"])
+}
+
+# @property
+craft ActorRef__restarts(self) {
+    yield self["_actor"]["restarts"]
+}
+
+# @property
+craft ActorRef__failed(self) {
+    yield (self["_actor"]["failure"] != nothing)
+}
+
+# class ActorSystem
+# Owns all child actor tasks; leaving the scope closes and joins them.
+craft ActorSystem____init__(self) {
+    # py-ann: self._actors: dict[str, _Actor] = {}
+    # py-assign: self._closed = False
+    vary _tmp_assign := false
+}
+
+# async function
+craft ActorSystem____aenter__(self) {
+    if self["_closed"] {
+        # py-stmt: raise ActorError('actor system has been closed')
+    }
+    yield self
+}
+
+# async function
+craft ActorSystem____aexit__(self, exc_type, exc, traceback) {
+    make _ := self["close"]()
+}
+
+# async function
+craft ActorSystem__spawn(self, name, handler_factory, message_type) {
+    if self["_closed"] {
+        # py-stmt: raise ActorError('actor system has been closed')
+    }
+    if ((not name) or (name in self["_actors"])) {
+        # py-stmt: raise ActorError('actor name must be non-empty and unique')
+    }
+    if (not callable(handler_factory)) {
+        # py-stmt: raise TypeError('handler_factory must be callable')
+    }
+    if (max_restarts < 0) {
+        # py-stmt: raise ValueError('max_restarts cannot be negative')
+    }
+    make actor := _Actor(name, handler_factory, TypedChannel(message_type, mailbox_capacity), max_restarts)
+    # py-assign: self._actors[name] = actor
+    vary _tmp_assign := actor
+    # py-assign: actor.task = asyncio.create_task(self._serve(actor), name=f'reaper-actor:{name}')
+    change _tmp_assign := asyncio["create_task"](self["_serve"](actor), "reaper-actor:" ++ text(name))
+    yield ActorRef(actor)
+}
+
+# async function
+craft ActorSystem___serve(self, actor) {
+    # py-try
+    vary handler := actor["factory"]()
+    if (not callable(handler)) {
+        # py-stmt: raise TypeError('handler_factory must return a callable')
+    }
+    while true {
+        # py-try
+        make message := actor["channel"]["receive"]()
+        # py-except ChannelClosed
+        yield nothing
+        # py-try
+        make result := handler(message)
+        if inspect["isawaitable"](result) {
+            make _ := result
+        }
+        # py-except Exception
+        make _ := actor["failures"]["append"](text(type(error)["__name__"]) ++ ": " ++ text(error))
+        if (actor["restarts"] >= actor["max_restarts"]) {
+            # py-assign: actor.failure = actor.failures[-1]
+            vary _tmp_assign := actor["failures"][(-1)]
+            make _ := actor["channel"]["close"]()
+            yield nothing
+        }
+        # py-aug: actor.restarts += 1
+        change handler := actor["factory"]()
+        if (not callable(handler)) {
+            # py-stmt: raise TypeError('handler_factory must return a callable')
+        }
+    }
+    # py-except asyncio.CancelledError
+    # py-stmt: raise
+    # py-except Exception
+    # py-assign: actor.failure = f'{type(error).__name__}: {error}'
+    vary _tmp_assign := text(type(error)["__name__"]) ++ ": " ++ text(error)
+    make _ := actor["channel"]["close"]()
+}
+
+# async function
+craft ActorSystem__close(self, timeout) {
+    if self["_closed"] {
+        yield nothing
+    }
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+    make actors := tuple(self["_actors"]["values"]())
+    each actor in actors {
+        make _ := actor["channel"]["close"]()
+    }
+    make tasks := "[actor.task for actor in actors if actor.task is not None]"
+    if tasks {
+        # py-assign: done, pending = await asyncio.wait(tasks, timeout=timeout)
+        change _tmp_assign := asyncio["wait"](tasks, timeout)
+        make done := _tmp_assign[0]
+        make pending := _tmp_assign[1]
+        each task in pending {
+            make _ := task["cancel"]()
+        }
+        if pending {
+            make _ := asyncio["gather"](true)
+        }
+    }
+}
+
+craft ActorSystem__status(self) {
+    yield tuple("({'name': actor.name, 'restarts': actor.restarts, 'failures': tuple(actor.failures), 'failed': actor.failure is not None, 'done': actor.task.done() if actor.task is not None else True} for actor in self._actors.values())")
+}

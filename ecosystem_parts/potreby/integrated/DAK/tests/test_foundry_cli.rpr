@@ -1,0 +1,68 @@
+# Converted from Python: integrated/DAK/tests/test_foundry_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.cli import main
+# class FoundryCliTests(unittest.TestCase)
+craft FoundryCliTests__invoke(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(list(arguments))
+    yield [status, output["getvalue"]()]
+}
+
+# @patch('duckos.foundry.collect_foundry_snapshot')
+craft FoundryCliTests__test_audit_prints_a_machine_readable_report(self, collect) {
+    # py-assign: collect.return_value = {'schema': 'duckos.foundry.snapshot.v1', 'state': 'nominal', 'execution_policy': {'read_only': True}}
+    vary _tmp_assign := {"schema": "duckos.foundry.snapshot.v1", "state": "nominal", "execution_policy": {"read_only": true}}
+    # py-assign: status, output = self.invoke('foundry', 'audit', '--skip-devices', '--skip-runtimes')
+    change _tmp_assign := self["invoke"]("foundry", "audit", "--skip-devices", "--skip-runtimes")
+    make status := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](json["loads"](output)["schema"], "duckos.foundry.snapshot.v1")
+    make _ := collect["assert_called_once_with"](false, false)
+}
+
+# @patch('duckos.foundry.build_runbook')
+# @patch('duckos.foundry.collect_foundry_snapshot')
+craft FoundryCliTests__test_plan_returns_a_reviewable_runbook(self, collect, build) {
+    # py-assign: collect.return_value = {'schema': 'duckos.foundry.snapshot.v1'}
+    vary _tmp_assign := {"schema": "duckos.foundry.snapshot.v1"}
+    # py-assign: build.return_value = {'schema': 'duckos.foundry.runbook.v1', 'steps': []}
+    change _tmp_assign := {"schema": "duckos.foundry.runbook.v1", "steps": []}
+    # py-assign: status, output = self.invoke('foundry', 'plan', '--profile', 'incident')
+    change _tmp_assign := self["invoke"]("foundry", "plan", "--profile", "incident")
+    make status := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](json["loads"](output)["schema"], "duckos.foundry.runbook.v1")
+    make _ := build["assert_called_once_with"]("incident", collect["return_value"])
+}
+
+# @patch('duckos.foundry.collect_foundry_snapshot')
+craft FoundryCliTests__test_audit_can_export_to_a_new_file(self, collect) {
+    # py-assign: collect.return_value = {'schema': 'duckos.foundry.snapshot.v1'}
+    vary _tmp_assign := {"schema": "duckos.foundry.snapshot.v1"}
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temporary) / "foundry.json")
+    # py-assign: status, output = self.invoke('foundry', 'audit', '--output', str(target))
+    change _tmp_assign := self["invoke"]("foundry", "audit", "--output", str(target))
+    make status := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 0)
+    make payload := json["loads"](output)
+    make _ := self["assertEqual"](payload["written"], str(target))
+    make _ := self["assertEqual"](json["loads"](target["read_text"]("utf-8")), collect["return_value"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

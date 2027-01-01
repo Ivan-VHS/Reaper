@@ -1,0 +1,37 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/validate_clife.py
+# Target language: Reaper (.rpr)
+
+# Small CTest smoke test for the shared CLife v1 savepoint tool.
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import tempfile
+# py-import: from pathlib import Path
+make SPEC := importlib["util"]["spec_from_file_location"]("clife_under_test", Path(__file__)["with_name"]("clife.py"))
+if ((SPEC == nothing) or (SPEC["loader"] == nothing)) {
+    # py-stmt: raise RuntimeError('cannot load tools/clife.py')
+}
+make CLIFE := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](CLIFE)
+craft main() {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(folder)
+    make source := (base / "source")
+    make _ := source["mkdir"]()
+    make _ := (source / "state.json")["write_text"]("{\"ok\":true}", "utf-8")
+    make archive := (base / "state.clife")
+    make _ := CLIFE["snapshot"](source, archive)
+    # py-stmt: assert CLIFE.verify(archive)['verified'] is True
+    make target := (base / "recovered")
+    make _ := CLIFE["restore"](archive, target)
+    # py-stmt: assert (target / 'state.json').read_text(encoding='utf-8') == '{"ok":true}'
+    # py-try
+    make _ := CLIFE["restore"](archive, target)
+    # py-except CLIFE.ClifeError
+    # pass
+    emit "CLife savepoint contract passed"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

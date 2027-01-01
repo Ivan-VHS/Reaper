@@ -1,0 +1,407 @@
+# Converted from Python: integrated/Reaper/reaper/functionalitet.py
+# Target language: Reaper (.rpr)
+
+# First-class, declarative functionality extensions for the Reaper language.
+#
+# Functionalitet descriptors model language capabilities without executing plugin
+# code or mutating the parser at runtime. A host/compiler adapter remains the
+# explicit boundary for installing executable syntax, semantic, type or backend
+# extensions.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from threading import RLock
+# py-import: from typing import Any, Mapping
+make FUNCTIONALITET_SCHEMA := "reaper.functionalitet/v1"
+make _MAX_NAME_CHARS := 128
+make _MAX_DESCRIPTION_CHARS := 2000
+make _MAX_PARAMETER_DEPTH := 8
+make _MAX_PARAMETER_NODES := 4096
+make _MAX_PARAMETER_ITEMS := 1024
+make _MAX_PARAMETER_TEXT := 4096
+make _NAME_RE := re["compile"]("^[a-z][a-z0-9_.-]{0,127}$")
+make _VERSION_RE := re["compile"]("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$")
+# class FunctionalitetKind
+# A stable category and its Russian-language meaning.
+# py-ann: identifier: str
+# py-ann: title: str
+# py-ann: meaning: str
+# py-ann: stage: str
+make _FUNCTIONALITET_KINDS := [FunctionalitetKind("language_extension", "Изменитель функционалитета", "Языковое расширение", "integration"), FunctionalitetKind("capability_modifier", "Преобразователь функционалитета", "Модификатор возможностей языка", "capabilities"), FunctionalitetKind("functionality_extender", "Корректор функционалитета", "Расширитель функциональности языка", "capabilities"), FunctionalitetKind("language_mechanism", "Регулятор функционалитета", "Языковой функциональный механизм", "runtime"), FunctionalitetKind("syntax_extension", "Настройщик функционалитета", "Синтаксическое расширение", "syntax"), FunctionalitetKind("semantic_extension", "Уточнитель функционалитета", "Семантическое расширение", "semantics"), FunctionalitetKind("language_model_extension", "Модифицирующий элемент функционалитета", "Расширение языковой модели", "model"), FunctionalitetKind("language_system_modifier", "Преобразующий компонент функционалитета", "Модификатор языковой системы", "system"), FunctionalitetKind("expressive_extension", "Корректирующий элемент функционалитета", "Расширение выразительных средств", "syntax"), FunctionalitetKind("language_operator", "Регулирующий механизм функционалитета", "Языковой оператор", "syntax"), FunctionalitetKind("language_construct", "Настроечный параметр функционалитета", "Языковая конструкция", "syntax"), FunctionalitetKind("functional_extension", "Корректирующий параметр функционалитета", "Функциональное расширение языка", "compiler"), FunctionalitetKind("type_system_extension", "Трансформатор функционалитета", "Расширение системы типов", "types"), FunctionalitetKind("grammar_extension", "Преобразующий модуль функционалитета", "Расширение грамматики языка", "syntax"), FunctionalitetKind("language_transformation", "Расширитель функционалитета", "Механизм языковой трансформации", "compiler"), FunctionalitetKind("language_adapter", "Дополнение функционалитета", "Языковой адаптер", "interop"), FunctionalitetKind("semantic_modifier", "Надстройка функционалитета", "Модификатор семантики", "semantics"), FunctionalitetKind("compiler_capability_extension", "Настройка функционалитета", "Расширение компиляционных возможностей", "compiler"), FunctionalitetKind("language_core_extension", "Видоизменитель функционалитета", "Расширение языкового ядра", "core"), FunctionalitetKind("language_capability_overlay", "Адаптирующий компонент функционалитета", "Надстройка языковых возможностей", "capabilities")]
+make _KIND_BY_ALIAS := {}
+each _kind in _FUNCTIONALITET_KINDS {
+    each _alias in [_kind["identifier"], _kind["title"], _kind["meaning"]] {
+        # py-assign: _KIND_BY_ALIAS[_alias.casefold()] = _kind.identifier
+        vary _tmp_assign := _kind["identifier"]
+    }
+}
+make _ALLOWED_FIELDS := frozenset(["schema", "name", "id", "kind", "category", "version", "description", "requires", "provides", "parameters", "enabled"])
+# class FunctionalitetError(ValueError)
+# Invalid functionalitet descriptor or registry transition.
+craft _checked_name(value, label) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise FunctionalitetError(f'{label} must be text')
+    }
+    change value := value["strip"]()
+    if ((len(value) > _MAX_NAME_CHARS) or (not _NAME_RE["fullmatch"](value))) {
+        # py-stmt: raise FunctionalitetError(f'{label} must match ^[a-z][a-z0-9_.-]{{0,127}}$')
+    }
+    yield value
+}
+
+craft normalize_functionalitet_kind(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise FunctionalitetError('kind must be text')
+    }
+    make normalized := _KIND_BY_ALIAS["get"](value["strip"]()["casefold"]())
+    if (normalized == nothing) {
+        make allowed := ", "["join"]("(item.identifier for item in _FUNCTIONALITET_KINDS)")
+        # py-stmt: raise FunctionalitetError(f'unknown functionalitet kind {value!r}; expected one of: {allowed}')
+    }
+    yield normalized
+}
+
+craft _copy_parameter_value(value) {
+    # py-aug: counter[0] += 1
+    if (counter[0] > _MAX_PARAMETER_NODES) {
+        # py-stmt: raise FunctionalitetError('parameters exceed the node limit')
+    }
+    if (depth > _MAX_PARAMETER_DEPTH) {
+        # py-stmt: raise FunctionalitetError('parameters exceed the nesting limit')
+    }
+    if ((value == nothing) or isinstance(value, bool)) {
+        yield value
+    }
+    if isinstance(value, int) {
+        yield value
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise FunctionalitetError('parameters cannot contain non-finite numbers')
+        }
+        yield value
+    }
+    if isinstance(value, str) {
+        if (len(value) > _MAX_PARAMETER_TEXT) {
+            # py-stmt: raise FunctionalitetError('parameter text exceeds the length limit')
+        }
+        yield value
+    }
+    if isinstance(value, [list, tuple]) {
+        if (len(value) > _MAX_PARAMETER_ITEMS) {
+            # py-stmt: raise FunctionalitetError('parameter list exceeds the item limit')
+        }
+        yield "[_copy_parameter_value(item, depth=depth + 1, counter=counter) for item in value]"
+    }
+    if isinstance(value, Mapping) {
+        if (len(value) > _MAX_PARAMETER_ITEMS) {
+            # py-stmt: raise FunctionalitetError('parameter map exceeds the item limit')
+        }
+        make copied := {}
+        each _item in value["items"]() {
+            if ((not isinstance(key, str)) or (not key) or (len(key) > _MAX_PARAMETER_TEXT)) {
+                # py-stmt: raise FunctionalitetError('parameter map keys must be non-empty text')
+            }
+            # py-assign: copied[key] = _copy_parameter_value(item, depth=depth + 1, counter=counter)
+            vary _tmp_assign := _copy_parameter_value(item, (depth + 1), counter)
+        }
+        yield copied
+    }
+    # py-stmt: raise FunctionalitetError(f'parameters must contain only JSON-compatible values, not {type(value).__name__}')
+}
+
+craft _string_list(value, label) {
+    if (value == nothing) {
+        yield []
+    }
+    if (not isinstance(value, [list, tuple])) {
+        # py-stmt: raise FunctionalitetError(f'{label} must be a list of text values')
+    }
+    if (len(value) > _MAX_PARAMETER_ITEMS) {
+        # py-stmt: raise FunctionalitetError(f'{label} exceeds the item limit')
+    }
+    make result := []
+    make seen := set()
+    each item in value {
+        make checked := _checked_name(item, text(label) ++ " entry")
+        if (checked in seen) {
+            # py-stmt: raise FunctionalitetError(f'{label} contains duplicate value {checked!r}')
+        }
+        make _ := seen["add"](checked)
+        make _ := result["append"](checked)
+    }
+    yield tuple(result)
+}
+
+# class FunctionalitetSpec
+# py-ann: name: str
+# py-ann: kind: str
+# py-ann: version: str
+# py-ann: description: str
+# py-ann: requires: tuple[str, ...]
+# py-ann: provides: tuple[str, ...]
+# py-ann: parameters: Mapping[str, Any]
+make requested_enabled := false
+# @classmethod
+craft FunctionalitetSpec__from_mapping(cls, value) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise FunctionalitetError('functionalitet() expects a map descriptor')
+    }
+    make unknown := sorted((set(value) - _ALLOWED_FIELDS))
+    if unknown {
+        # py-stmt: raise FunctionalitetError('unknown descriptor field(s): ' + ', '.join((str(item) for item in unknown)))
+    }
+    make schema := value["get"]("schema", FUNCTIONALITET_SCHEMA)
+    if (schema != FUNCTIONALITET_SCHEMA) {
+        # py-stmt: raise FunctionalitetError(f'unsupported schema {schema!r}; expected {FUNCTIONALITET_SCHEMA!r}')
+    }
+    if (("name" in value) and ("id" in value) and (value["name"] != value["id"])) {
+        # py-stmt: raise FunctionalitetError("descriptor 'name' and 'id' must match when both are supplied")
+    }
+    make name := _checked_name(value["get"]("name", value["get"]("id")), "name")
+    if (("kind" in value) and ("category" in value)) {
+        if (normalize_functionalitet_kind(value["kind"]) != normalize_functionalitet_kind(value["category"])) {
+            # py-stmt: raise FunctionalitetError("descriptor 'kind' and 'category' disagree")
+        }
+    }
+    make kind := normalize_functionalitet_kind(value["get"]("kind", value["get"]("category")))
+    make version := value["get"]("version", "1.0.0")
+    if ((not isinstance(version, str)) or (not _VERSION_RE["fullmatch"](version))) {
+        # py-stmt: raise FunctionalitetError('version must be semantic version text (for example, 1.0.0)')
+    }
+    make description := value["get"]("description", "")
+    if ((not isinstance(description, str)) or (len(description) > _MAX_DESCRIPTION_CHARS)) {
+        # py-stmt: raise FunctionalitetError('description must be text within the configured length limit')
+    }
+    make requested_enabled := value["get"]("enabled", false)
+    if (not isinstance(requested_enabled, bool)) {
+        # py-stmt: raise FunctionalitetError('enabled must be true or false')
+    }
+    make requires := _string_list(value["get"]("requires", []), "requires")
+    make provides := _string_list(value["get"]("provides", []), "provides")
+    if (name in requires) {
+        # py-stmt: raise FunctionalitetError('a functionalitet cannot require itself')
+    }
+    make parameters := value["get"]("parameters", {})
+    if (not isinstance(parameters, Mapping)) {
+        # py-stmt: raise FunctionalitetError('parameters must be a map')
+    }
+    make copied_parameters := _copy_parameter_value(parameters, 0, [0])
+    # py-try
+    make _ := json["dumps"](copied_parameters, false, false)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise FunctionalitetError(f'parameters are not valid JSON data: {error}') from error
+    yield cls(name, kind, version, description, requires, provides, copied_parameters, requested_enabled)
+}
+
+craft FunctionalitetSpec__as_dict(self) {
+    make parameters := json["loads"](json["dumps"](self["parameters"], false, false))
+    yield {"schema": FUNCTIONALITET_SCHEMA, "name": self["name"], "kind": self["kind"], "version": self["version"], "description": self["description"], "requires": list(self["requires"]), "provides": list(self["provides"]), "parameters": parameters, "enabled": pick((enabled == nothing), self["requested_enabled"], enabled)}
+}
+
+craft build_functionalitet(value) {
+    # Validate and normalize a descriptor for use as an ordinary Reaper map.
+    yield FunctionalitetSpec["from_mapping"](value)["as_dict"]()
+}
+
+craft functionalitet_kinds() {
+    # Return the canonical, stable category catalogue.
+    yield "[{'id': item.identifier, 'title': item.title, 'meaning': item.meaning, 'stage': item.stage} for item in _FUNCTIONALITET_KINDS]"
+}
+
+# class FunctionalitetRegistry
+# Per-interpreter registry with deterministic dependency activation.
+craft FunctionalitetRegistry____init__(self) {
+    if (isinstance(max_entries, bool) or (not isinstance(max_entries, int)) or (max_entries < 1)) {
+        # py-stmt: raise ValueError('max_entries must be a positive integer')
+    }
+    # py-assign: self.max_entries = min(max_entries, 4096)
+    vary _tmp_assign := min(max_entries, 4096)
+    # py-ann: self._items: dict[str, FunctionalitetSpec] = {}
+    # py-ann: self._enabled: set[str] = set()
+    # py-assign: self._lock = RLock()
+    change _tmp_assign := RLock()
+}
+
+craft FunctionalitetRegistry__register(self, value) {
+    make spec := FunctionalitetSpec["from_mapping"](value)
+    # py-with: self._lock
+    if (spec["name"] in self["_items"]) {
+        # py-stmt: raise FunctionalitetError(f'functionalitet already registered: {spec.name}')
+    }
+    if (len(self["_items"]) >= self["max_entries"]) {
+        # py-stmt: raise FunctionalitetError(f'functionalitet registry limit ({self.max_entries}) exceeded')
+    }
+    # py-assign: self._items[spec.name] = spec
+    vary _tmp_assign := spec
+    # py-try
+    make _ := self["_check_cycles"]()
+    if spec["requested_enabled"] {
+        make _ := self["_enable_locked"](spec["name"])
+    }
+    # py-except Exception
+    make _ := self["_items"]["pop"](spec["name"], nothing)
+    make _ := self["_enabled"]["discard"](spec["name"])
+    # py-stmt: raise
+    yield true
+}
+
+craft FunctionalitetRegistry__enable(self, name) {
+    make checked := _checked_name(name, "name")
+    # py-with: self._lock
+    make _ := self["_enable_locked"](checked)
+    yield true
+}
+
+craft FunctionalitetRegistry___enable_locked(self, name) {
+    make activation_order := []
+    make visiting := set()
+    make visited := set()
+    craft collect(current) {
+        if ((current in self["_enabled"]) or (current in visited)) {
+            yield nothing
+        }
+        if (current in visiting) {
+            # py-stmt: raise FunctionalitetError(f'functionalitet dependency cycle includes {current!r}')
+        }
+        make spec := self["_items"]["get"](current)
+        if (spec == nothing) {
+            # py-stmt: raise FunctionalitetError(f'required functionalitet is not registered: {current}')
+        }
+        make _ := visiting["add"](current)
+        each dependency in spec["requires"] {
+            make _ := collect(dependency)
+        }
+        make _ := visiting["remove"](current)
+        make _ := visited["add"](current)
+        make _ := activation_order["append"](current)
+    }
+
+    make _ := collect(name)
+    make _ := self["_enabled"]["update"](activation_order)
+}
+
+craft FunctionalitetRegistry__disable(self, name) {
+    make checked := _checked_name(name, "name")
+    # py-with: self._lock
+    if (not (checked in self["_items"])) {
+        # py-stmt: raise FunctionalitetError(f'unknown functionalitet: {checked}')
+    }
+    if (not (checked in self["_enabled"])) {
+        yield false
+    }
+    make dependents := "[candidate for candidate in sorted(self._enabled) if candidate != checked and self._depends_on(candidate, checked, set())]"
+    if dependents {
+        # py-stmt: raise FunctionalitetError(f'cannot disable {checked!r}; enabled dependents require it: ' + ', '.join(dependents))
+    }
+    make _ := self["_enabled"]["remove"](checked)
+    yield true
+}
+
+craft FunctionalitetRegistry___depends_on(self, candidate, target, visited) {
+    if (candidate in visited) {
+        yield false
+    }
+    make _ := visited["add"](candidate)
+    make spec := self["_items"]["get"](candidate)
+    if (spec == nothing) {
+        yield false
+    }
+    if (target in spec["requires"]) {
+        yield true
+    }
+    yield any("(self._depends_on(dependency, target, visited) for dependency in spec.requires)")
+}
+
+craft FunctionalitetRegistry___check_cycles(self) {
+    make visiting := set()
+    make visited := set()
+    craft visit(name) {
+        if (name in visiting) {
+            # py-stmt: raise FunctionalitetError(f'functionalitet dependency cycle includes {name!r}')
+        }
+        if (name in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](name)
+        make spec := self["_items"][name]
+        each dependency in spec["requires"] {
+            if (dependency in self["_items"]) {
+                make _ := visit(dependency)
+            }
+        }
+        make _ := visiting["remove"](name)
+        make _ := visited["add"](name)
+    }
+
+    each name in sorted(self["_items"]) {
+        make _ := visit(name)
+    }
+}
+
+craft FunctionalitetRegistry__get(self, name) {
+    make checked := _checked_name(name, "name")
+    # py-with: self._lock
+    make spec := self["_items"]["get"](checked)
+    if (spec == nothing) {
+        yield nothing
+    }
+    yield spec["as_dict"]((checked in self["_enabled"]))
+}
+
+craft FunctionalitetRegistry__list(self) {
+    # py-with: self._lock
+    yield "[self._items[name].as_dict(enabled=name in self._enabled) for name in sorted(self._items)]"
+}
+
+craft FunctionalitetRegistry__supports(self, name, capability) {
+    make checked := _checked_name(name, "name")
+    make provided := _checked_name(capability, "capability")
+    # py-with: self._lock
+    make spec := self["_items"]["get"](checked)
+    yield ((spec != nothing) and (checked in self["_enabled"]) and (provided in spec["provides"]))
+}
+
+craft FunctionalitetRegistry__extend(self, base_name, patch) {
+    make checked := _checked_name(base_name, "base name")
+    if (not isinstance(patch, Mapping)) {
+        # py-stmt: raise FunctionalitetError('functionalitet_extend() expects a map patch')
+    }
+    make allowed_patch_fields := ["name", "id", "kind", "category", "version", "description", "requires", "provides", "parameters", "enabled"]
+    make unknown_patch_fields := sorted((set(patch) - allowed_patch_fields))
+    if unknown_patch_fields {
+        # py-stmt: raise FunctionalitetError('unknown extension patch field(s): ' + ', '.join((str(item) for item in unknown_patch_fields)))
+    }
+    if (("name" in patch) and ("id" in patch) and (patch["name"] != patch["id"])) {
+        # py-stmt: raise FunctionalitetError("extension patch 'name' and 'id' must match")
+    }
+    if (("kind" in patch) and ("category" in patch)) {
+        if (normalize_functionalitet_kind(patch["kind"]) != normalize_functionalitet_kind(patch["category"])) {
+            # py-stmt: raise FunctionalitetError("extension patch 'kind' and 'category' disagree")
+        }
+    }
+    # py-with: self._lock
+    make base := self["_items"]["get"](checked)
+    if (base == nothing) {
+        # py-stmt: raise FunctionalitetError(f'unknown base functionalitet: {checked}')
+    }
+    make inherited_parameters := json["loads"](json["dumps"](base["parameters"], false, false))
+    make patch_parameters := patch["get"]("parameters", {})
+    if (not isinstance(patch_parameters, Mapping)) {
+        # py-stmt: raise FunctionalitetError('parameters patch must be a map')
+    }
+    make _ := inherited_parameters["update"](_copy_parameter_value(patch_parameters, 0, [0]))
+    make requires := list(base["requires"])
+    if (not (checked in requires)) {
+        make _ := requires["append"](checked)
+    }
+    make _ := requires["extend"]("(item for item in _string_list(patch.get('requires', []), 'requires') if item not in requires)")
+    make provides := list(base["provides"])
+    make _ := provides["extend"]("(item for item in _string_list(patch.get('provides', []), 'provides') if item not in provides)")
+    make descriptor := {"name": patch["get"]("name", patch["get"]("id")), "kind": patch["get"]("kind", patch["get"]("category", base["kind"])), "version": patch["get"]("version", base["version"]), "description": patch["get"]("description", base["description"]), "requires": requires, "provides": provides, "parameters": inherited_parameters, "enabled": patch["get"]("enabled", false)}
+    yield build_functionalitet(descriptor)
+}
+
+make __all__ := ["FUNCTIONALITET_SCHEMA", "FunctionalitetError", "FunctionalitetKind", "FunctionalitetRegistry", "FunctionalitetSpec", "build_functionalitet", "functionalitet_kinds", "normalize_functionalitet_kind"]

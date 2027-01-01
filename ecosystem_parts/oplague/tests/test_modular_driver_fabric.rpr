@@ -1,0 +1,56 @@
+# Converted from Python: tests/test_modular_driver_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from tools.modular_driver_fabric import CompositionError, compose_bundle
+craft component(name, role) {
+    yield {"component_id": name, "role": role, "abi": abi, "architecture": arch, "bus": bus, "digest": (name["encode"]()["hex"]() * 32)[slice_range(0, 64)]["ljust"](64, "0"), "trust": trust, "provides": list(provides), "requires": list(requires)}
+}
+
+# class ModularDriverFabricTests(unittest.TestCase)
+craft ModularDriverFabricTests__test_retains_compatible_parts_and_replaces_only_mismatched_bus(self) {
+    make parts := [component("core", "core", "any", ["driver-core"]), component("pci-old", "bus", "pci"), component("usb-new", "bus", "usb"), component("kbd", "device", "usb", ["driver-core"])]
+    make result := compose_bundle(parts, {"abi": "dak-driver-v1", "architecture": "x86_64", "bus": "usb"}, ["core", "bus", "device"], ["core", "pci-old"])
+    make _ := self["assertEqual"](result["retained"], ["core"])
+    make _ := self["assertEqual"](result["replaced"], ["pci-old"])
+    make _ := self["assertEqual"](result["added"], ["kbd", "usb-new"])
+    make _ := self["assertEqual"](result["status"], "composition-ready")
+}
+
+craft ModularDriverFabricTests__test_unverified_component_is_not_selected(self) {
+    make result := compose_bundle([component("core", "core", "unknown")], {"abi": "dak-driver-v1", "architecture": "x86_64", "bus": "pci"}, ["core"])
+    make _ := self["assertEqual"](result["status"], "review-required")
+    make _ := self["assertEqual"](result["unresolved"], ["core"])
+}
+
+craft ModularDriverFabricTests__test_abi_mismatch_is_rejected(self) {
+    make result := compose_bundle([component("core", "core", "old-abi")], {"abi": "dak-driver-v1", "architecture": "x86_64", "bus": "pci"}, ["core"])
+    make _ := self["assertEqual"](result["rejected"][0]["reason"], "abi-mismatch")
+}
+
+craft ModularDriverFabricTests__test_dependency_cycle_blocks_bundle(self) {
+    make parts := [component("a", "core", ["a"], ["b"]), component("b", "feature", ["b"], ["a"])]
+    make result := compose_bundle(parts, {"abi": "dak-driver-v1", "architecture": "x86_64", "bus": "pci"}, ["core", "feature"])
+    make _ := self["assertIn"]("dependency-cycle", result["unresolved"])
+}
+
+craft ModularDriverFabricTests__test_duplicate_ids_and_bad_digest_are_rejected(self) {
+    make target := {"abi": "dak-driver-v1", "architecture": "x86_64", "bus": "pci"}
+    # py-with: self.assertRaises(CompositionError)
+    make _ := compose_bundle([component("x", "core"), component("x", "feature")], target, ["core"])
+    make bad := component("bad", "core")
+    # py-assign: bad['digest'] = 'not-a-digest'
+    vary _tmp_assign := "not-a-digest"
+    # py-with: self.assertRaises(CompositionError)
+    make _ := compose_bundle([bad], target, ["core"])
+}
+
+craft ModularDriverFabricTests__test_composition_has_no_side_effects(self) {
+    make result := compose_bundle([component("core", "core")], {"abi": "dak-driver-v1", "architecture": "x86_64", "bus": "pci"}, ["core"])
+    make _ := self["assertFalse"](result["side_effects"]["driver_installed"])
+    make _ := self["assertFalse"](result["side_effects"]["system_modified"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

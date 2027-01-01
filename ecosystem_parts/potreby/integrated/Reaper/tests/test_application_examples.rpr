@@ -1,0 +1,128 @@
+# Converted from Python: integrated/Reaper/tests/test_application_examples.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make APP_DIR := ((ROOT / "examples") / "applications")
+make APPLICATIONS := ["telemetry_guard", "log_sieve", "game_tuner", "table_cleaner", "api_gateway", "secret_patrol", "latency_probe", "dag_runner", "span_indexer", "ledger_reconcile", "driver_manifest", "most_build", "text_shield", "physics_bench", "bf_vm", "covenant_core"]
+craft run_application(name) {
+    make path := (APP_DIR / text(name) ++ ".rpr")
+    make output := []
+    make source := path["read_text"]("utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(path))
+    yield output
+}
+
+# class ApplicationSmokeTests(unittest.TestCase)
+craft ApplicationSmokeTests__test_all_sixteen_applications_execute(self) {
+    make _ := self["assertEqual"]((len(tuple(APP_DIR["glob"]("*.rpr"))) - 1), 16)
+    each name in APPLICATIONS {
+        # py-with: self.subTest(application=name)
+        make _ := self["assertTrue"](run_application(name), text(name) ++ " produced no output")
+    }
+}
+
+craft ApplicationSmokeTests__test_telemetry_splits_valid_and_invalid_readings(self) {
+    make output := run_application("telemetry_guard")
+    make _ := self["assertEqual"](output[slice_range(0, 2)], ["accepted = 2", "rejected = 2"])
+    make _ := self["assertIn"]("sensor-01", output[2])
+    make _ := self["assertIn"]("temp_out_of_range", output[3])
+}
+
+craft ApplicationSmokeTests__test_log_sieve_counts_server_errors(self) {
+    make output := run_application("log_sieve")
+    make _ := self["assertEqual"](output[0], "[[auth, 2]]")
+    make _ := self["assertEqual"](output[slice_range(1, nothing)], ["malformed = 1", "5xx = 2"])
+}
+
+craft ApplicationSmokeTests__test_game_tuner_selects_thermal_and_memory_profiles(self) {
+    make output := run_application("game_tuner")
+    make _ := self["assertIn"]("thermal_safe", output[0])
+    make _ := self["assertIn"]("balanced_low_vram", output[1])
+    make _ := self["assertIn"]("low_latency", output[2])
+}
+
+craft ApplicationSmokeTests__test_table_cleaner_normalizes_and_deduplicates_skus(self) {
+    make output := run_application("table_cleaner")
+    make _ := self["assertIn"]("A-1", output[0])
+    make _ := self["assertIn"]("12.5", output[0])
+    make _ := self["assertIn"]("C-3", output[0])
+    make _ := self["assertNotIn"]("bad", output[0])
+}
+
+craft ApplicationSmokeTests__test_gateway_reuses_cached_response_for_duplicate_request_id(self) {
+    make output := run_application("api_gateway")
+    make _ := self["assertEqual"](output[0], "[[ok, alive], [ok, hello], [ok, alive]]")
+    make _ := self["assertEqual"](output[1], "cached responses = 2")
+}
+
+craft ApplicationSmokeTests__test_secret_patrol_redacts_matching_lines(self) {
+    make output := run_application("secret_patrol")
+    make _ := self["assertIn"]("password_assignment", output[0])
+    make _ := self["assertIn"]("private_key_block", output[0])
+    make _ := self["assertNotIn"]("placeholder-value", output[0])
+}
+
+craft ApplicationSmokeTests__test_latency_probe_uses_nearest_rank_percentiles(self) {
+    make output := run_application("latency_probe")
+    make _ := self["assertEqual"](output, ["[ok, 7, 27, 51, 51, 51]"])
+}
+
+craft ApplicationSmokeTests__test_dag_runner_returns_dependency_safe_order(self) {
+    make output := run_application("dag_runner")
+    make _ := self["assertEqual"](output, ["[ok, [prepare, docs, compile, test, package, release]]"])
+}
+
+craft ApplicationSmokeTests__test_span_indexer_preserves_one_based_positions(self) {
+    make output := run_application("span_indexer")
+    make _ := self["assertEqual"](output, ["[[alpha, 1, 7], [beta, 5, 11]]"])
+}
+
+craft ApplicationSmokeTests__test_ledger_uses_integer_cents(self) {
+    make output := run_application("ledger_reconcile")
+    make _ := self["assertEqual"](output, ["[[TX-1, matched, 0], [TX-2, mismatch, -400], [TX-3, orphan_payment, 3000]]"])
+}
+
+craft ApplicationSmokeTests__test_driver_manifest_filters_disabled_and_current_devices(self) {
+    make output := run_application("driver_manifest")
+    make _ := self["assertEqual"](len(output), 1)
+    make _ := self["assertIn"]("Storage controller", output[0])
+    make _ := self["assertIn"]("Network adapter", output[0])
+    make _ := self["assertNotIn"]("Disabled device", output[0])
+}
+
+craft ApplicationSmokeTests__test_most_uses_executable_russian_aliases(self) {
+    make output := run_application("most_build")
+    make _ := self["assertEqual"](output, ["[true, reaper-cli, ready_for_release, sha256:example-digest]"])
+}
+
+craft ApplicationSmokeTests__test_text_shield_returns_three_moderation_levels(self) {
+    make output := run_application("text_shield")
+    make _ := self["assertEqual"](output, ["[allow, 0]", "[review, 65]", "[block, 80]"])
+}
+
+craft ApplicationSmokeTests__test_physics_bench_checks_energy_bounds(self) {
+    make output := run_application("physics_bench")
+    make _ := self["assertEqual"](output, ["[ok, 80.0, [true, 80.0]]", "[ok, 2000.0, [false, invalid_output_energy]]"])
+}
+
+craft ApplicationSmokeTests__test_brainfuck_vm_executes_nested_loop_semantics(self) {
+    make output := run_application("bf_vm")
+    make _ := self["assertEqual"](output, ["[ok, [45]]"])
+}
+
+craft ApplicationSmokeTests__test_covenant_core_reports_snapshot_and_preserves_graph_evidence(self) {
+    make output := run_application("covenant_core")
+    make _ := self["assertEqual"](output[0], "COVENANT_CORE_STAGE1:READ_ONLY_SNAPSHOT")
+    make _ := self["assertEqual"](output[1], "repositories = 1")
+    make _ := self["assertEqual"](output[2], "entities = 4")
+    make _ := self["assertEqual"](output[3], "observed_edges = 3")
+    make _ := self["assertIn"]("diagnostics = ", output[4])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

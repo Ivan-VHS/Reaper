@@ -1,0 +1,65 @@
+# Converted from Python: integrated/Reaper/reaper/apps/table_cleaner.py
+# Target language: Reaper (.rpr)
+
+# Normalize catalog rows with exact decimal handling and stable SKU deduplication.
+# py-import: from __future__ import annotations
+# py-import: from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_array, require_object, require_text
+craft _price(value, label) {
+    if (isinstance(value, bool) or (value == nothing)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be a decimal amount')
+    }
+    make raw := str(value)["strip"]()["replace"](",", ".")
+    # py-try
+    make amount := Decimal(raw)
+    # py-except InvalidOperation
+    # py-stmt: raise ApplicationInputError(f'{label} is not a valid decimal amount') from error
+    if ((not amount["is_finite"]()) or (amount <= 0)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be finite and greater than zero')
+    }
+    if (amount > Decimal("1000000000000")) {
+        # py-stmt: raise ApplicationInputError(f'{label} exceeds the supported 1e12 limit')
+    }
+    # py-try
+    yield format(amount["quantize"](Decimal("0.01"), ROUND_HALF_UP), "f")
+    # py-except InvalidOperation
+    # py-stmt: raise ApplicationInputError(f'{label} cannot be represented with two decimal places') from error
+}
+
+craft run(payload) {
+    make rows := require_array(payload, "rows")
+    make result := []
+    make seen := set()
+    make rejected := []
+    vary duplicates := 0
+    each _item in enumerate(rows) {
+        # py-try
+        make row := require_object(item, "rows[" ++ text(index) ++ "]")
+        make sku := require_text(row["get"]("sku"), "rows[" ++ text(index) ++ "].sku")["strip"]()["upper"]()
+        make price := _price(row["get"]("price"), "rows[" ++ text(index) ++ "].price")
+        vary quantity_raw := row["get"]("qty")
+        if (isinstance(quantity_raw, str) and re["fullmatch"]("[+-]?\\d+", quantity_raw["strip"]())) {
+            change quantity_raw := int(quantity_raw["strip"]())
+        }
+        if (isinstance(quantity_raw, bool) or (not isinstance(quantity_raw, int))) {
+            # py-stmt: raise ApplicationInputError(f'rows[{index}].qty must be a whole number')
+        }
+        make quantity := max(0, quantity_raw)
+        make currency := require_text(row["get"]("currency", "USD"), "rows[" ++ text(index) ++ "].currency")["strip"]()["upper"]()
+        if ((len(currency) != 3) or (not currency["isalpha"]())) {
+            # py-stmt: raise ApplicationInputError(f'rows[{index}].currency must be a 3-letter code')
+        }
+        if (sku in seen) {
+            change duplicates := (duplicates + 1)
+            continue
+        }
+        make _ := seen["add"](sku)
+        make _ := result["append"]({"sku": sku, "price": price, "qty": quantity, "currency": currency})
+        # py-except (TypeError, ValueError)
+        make _ := rejected["append"]({"index": index, "reason": str(error)})
+    }
+    make _ := result["sort"]("lambda row: row['sku']")
+    yield {"rows": result, "rejected": rejected, "counts": {"received": len(rows), "accepted": len(result), "duplicates": duplicates, "rejected": len(rejected)}, "price_representation": "decimal_string_2dp"}
+}

@@ -1,0 +1,87 @@
+# Potreby eight-slot round controller v2 — Reaper reference-runtime tests.
+import "../source/potreby_round_8slots_v2.rpr" as round
+import "../source/potreby.rpr" as public_api
+
+make blank := round["empty_plan"]()
+make eight := [0, 1, 2, 0, 1, 2, 0, 1]
+make seven := [0, 1, 2, 0, 1, 2, 0]
+make accepted := round["fill_eight_slots"](blank, eight)
+make rejected := round["fill_eight_slots"](blank, seven)
+assert(accepted[0], "exactly eight valid actions must be accepted")
+assert((accepted[1][0] :: size()) == 8, "a plan must contain eight slots")
+assert(accepted[1][1] == 0 and accepted[1][2], "a new plan starts at slot zero and is locked")
+assert(not rejected[0], "a seven-slot plan must be rejected")
+assert(not round["slot_action_valid"](9), "unknown slot actions must be rejected")
+
+make p1 := round["make_fighter"](1, 100, 100.0, 1, 10.0, 20.0, 30.0)
+make p2 := round["make_fighter"](2, 100, 120.0, -1, 10.0, 20.0, 30.0)
+make plan := accepted[1]
+make fresh := round["new_round"](plan, plan, p1, p2, 2.0)
+assert(fresh[1] == 2700, "45 seconds at 60 Hz must start at 2700 ticks")
+assert(fresh[2] == "hop_move", "two locked eight-slot plans start the round")
+make first_tick := round["step_round"](fresh, 0.016666667)
+assert(first_tick[0] == 1 and first_tick[1] == 2699, "the round clock decrements once per simulation tick")
+
+# Third clean touch receives +2; streak and best streak advance together.
+make streak_fighter := round["fighter_rewrite"](p1, 100, 2, 2, 100.0, 1, 0.0, 0.0, false)
+make target := round["fighter_rewrite"](p2, 100, 0, 0, 120.0, -1, 0.0, 0.0, false)
+make third_touch := round["resolve_touch_exchange"](streak_fighter, target, 1, 0, true, true)
+assert(third_touch[0][2] == 3, "a clean third touch advances the streak to three")
+assert(third_touch[0][3] == 3, "best streak records the new high-water mark")
+assert(third_touch[1][1] == 83, "the third kick receives the +2 streak bonus")
+
+# Receiving clean damage breaks the streak; a blocked hit is chip-only.
+make guarded_streak := round["fighter_rewrite"](p1, 100, 4, 4, 100.0, 1, 0.0, 0.0, false)
+make kick_counter := round["resolve_touch_exchange"](guarded_streak, target, 0, 1, true, true)
+assert(kick_counter[0][2] == 0, "clean damage resets the damaged fighter's streak")
+make guard_result := round["resolve_touch_exchange"](p1, p2, 2, 1, true, true)
+assert(guard_result[0][1] == 98, "guard receives two points of chip damage")
+assert(guard_result[1][1] == 100, "a blocked kick does not damage the attacker")
+
+# Timeout compares HP; exact equality is a draw, including double KO.
+assert(round["resolve_outcome"](90, 90, false, true) == "draw", "timeout HP equality is a draw")
+assert(round["resolve_outcome"](0, 0, false, false) == "draw", "double KO is a draw")
+assert(round["resolve_outcome"](0, 90, false, false) == "p2_win", "P1 KO awards the round to P2")
+assert(round["resolve_outcome"](90, 0, false, false) == "p1_win", "P2 KO awards the round to P1")
+assert(round["resolve_outcome"](91, 90, true, false) == "p1_win", "slot exhaustion compares remaining HP")
+assert(round["resolve_outcome"](90, 91, false, true) == "p2_win", "timeout awards the higher-HP fighter")
+
+# Exhausting slot eight ends immediately; the cursor never gets clamped back to slot seven.
+make last_slot_plan := [eight, 7, true]
+make last_slot_round := round["new_round"](last_slot_plan, last_slot_plan, p1, p2, 2.0)
+make last_slot_state := round["step_round"](last_slot_round, 0.0)
+assert(last_slot_state[5][1] == 8 and last_slot_state[6][1] == 8,
+    "the eighth contact advances both cursors to the exhausted sentinel 8")
+assert(last_slot_state[2] == "round_end", "the eighth contact ends the round")
+assert(last_slot_state[3] == "draw", "equal HP after the eighth contact is a draw")
+
+# Unlocked plans pause both the logical tick counter and round timer.
+make draft_plan := [eight, 0, false]
+make drafting := round["new_round"](draft_plan, plan, p1, p2, 2.0)
+assert(round["round_valid"](drafting), "an unlocked plan is a valid drafting state")
+make paused := round["step_round"](drafting, 0.016666667)
+assert(paused[0] == drafting[0] and paused[1] == drafting[1],
+    "the timer must not run until both plans are locked")
+
+# One-tick timeout resolves even when no fighter reaches contact.
+make far_p1 := round["make_fighter"](1, 100, 100.0, 1, 10.0, 10.0, 15.0)
+make far_p2 := round["make_fighter"](2, 80, 900.0, -1, 10.0, 10.0, 15.0)
+make timeout_base := round["new_round"](plan, plan, far_p1, far_p2, 2.0)
+make one_tick_left := [timeout_base[0], 1, timeout_base[2], timeout_base[3],
+                       timeout_base[4], timeout_base[5], timeout_base[6],
+                       timeout_base[7], timeout_base[8], timeout_base[9]]
+make timeout_result := round["step_round"](one_tick_left, 0.0)
+assert(timeout_result[1] == 0 and timeout_result[2] == "round_end",
+    "the final timer tick must terminate the round")
+assert(timeout_result[3] == "p1_win", "timeout winner is selected by remaining HP")
+
+# Public API adapter exposes the mode without replacing the legacy match API.
+make public_plan := public_api["make_eight_slot_plan"](eight)
+make public_round := public_api["new_eight_slot_round"](
+    public_plan[1], public_plan[1], p1, p2, 2.0
+)
+make public_tick := public_api["tick_eight_slot_round"](public_round, 0.0)
+assert(public_plan[0] and public_round[1] == 2700 and public_tick[0] == 1,
+    "the public Potreby API exposes plan, round creation and fixed-step tick")
+
+emit "POTREBY_ROUND_8SLOTS_V2: PASS"

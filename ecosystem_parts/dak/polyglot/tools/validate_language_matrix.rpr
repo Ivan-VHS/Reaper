@@ -1,0 +1,107 @@
+# Converted from Python: polyglot/tools/validate_language_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck's language ownership matrix without implying runtime support.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+make VALID_STATES := ["not_assessed", "specified", "implemented", "tested", "integrated", "release_verified"]
+craft validate(path) {
+    make errors := []
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield ["cannot read JSON: " ++ text(exc)]
+    if (data["get"]("schema") != "ivan-vhs.duck-language-matrix.v1") {
+        make _ := errors["append"]("unexpected schema identifier")
+    }
+    make components := data["get"]("components")
+    if (not isinstance(components, list)) {
+        yield (errors + ["components must be an array"])
+    }
+    if (data["get"]("component_count") != len(components)) {
+        make _ := errors["append"]("component_count does not match components length")
+    }
+    if (len(components) != 44) {
+        make _ := errors["append"]("expected 44 rows from the approved language map, found " ++ text(len(components)))
+    }
+    make ids := set()
+    make names := set()
+    each _item in enumerate(components) {
+        make prefix := "components[" ++ text(index) ++ "]"
+        if (not isinstance(component, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make component_id := component["get"]("id")
+        if ((not isinstance(component_id, str)) or (not component_id)) {
+            make _ := errors["append"](text(prefix) ++ ".id is required")
+        } else {
+            if (component_id in ids) {
+                make _ := errors["append"]("duplicate component id: " ++ text(component_id))
+            } else {
+                make _ := ids["add"](component_id)
+            }
+        }
+        # py-assign: name, group = (component.get('component'), component.get('group'))
+        vary _tmp_assign := [component["get"]("component"), component["get"]("group")]
+        make name := _tmp_assign[0]
+        make group := _tmp_assign[1]
+        if ((not isinstance(name, str)) or (not name)) {
+            make _ := errors["append"](text(prefix) ++ ".component is required")
+        } else {
+            if isinstance(group, str) {
+                make key := [group, name]
+                if (key in names) {
+                    make _ := errors["append"]("duplicate component name: " ++ text(group) ++ "/" ++ text(name))
+                }
+                make _ := names["add"](key)
+            }
+        }
+        if ((not isinstance(component["get"]("primary_language"), str)) or (not component["primary_language"])) {
+            make _ := errors["append"](text(prefix) ++ ".primary_language is required")
+        }
+        make additional := component["get"]("additional_languages")
+        if ((not isinstance(additional, list)) or any("(not isinstance(item, str) or not item for item in additional)")) {
+            make _ := errors["append"](text(prefix) ++ ".additional_languages must be a string array")
+        } else {
+            if (component["get"]("primary_language") in additional) {
+                make _ := errors["append"](text(prefix) ++ " repeats its primary language in additional_languages")
+            }
+        }
+        make state := component["get"]("implementation_state")
+        if (not (state in VALID_STATES)) {
+            make _ := errors["append"](text(prefix) ++ ".implementation_state is unknown: " ++ text(state))
+        }
+        make targets := component["get"]("verified_targets")
+        if ((not isinstance(targets, list)) or any("(not isinstance(item, str) for item in targets)")) {
+            make _ := errors["append"](text(prefix) ++ ".verified_targets must be a string array")
+        }
+        if ((state in ["tested", "integrated", "release_verified"]) and (not targets)) {
+            make _ := errors["append"](text(prefix) ++ " cannot be " ++ text(state) ++ " without verified_targets")
+        }
+    }
+    if (data["get"]("product") != "Duck") {
+        make _ := errors["append"]("product identity must be Duck")
+    }
+    yield errors
+}
+
+craft main() {
+    make default_path := (Path(__file__)["resolve"]()["parents"][1] / "duck-language-matrix.v1.json")
+    make path := pick((len(sys["argv"]) > 1), Path(sys["argv"][1]), default_path)
+    make errors := validate(path)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Duck language matrix: 44 components, schema valid; no runtime-support claim made."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

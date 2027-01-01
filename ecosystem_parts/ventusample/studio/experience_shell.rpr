@@ -1,0 +1,80 @@
+# VentuSample Studio shell contract.
+# Reaper owns creative workflow policy; the DSP engine remains offline and deterministic.
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "studio" or page == "generator" or page == "sampler" or page == "patterns" or page == "session" or page == "presets" or page == "effects" or page == "offline_render" or page == "analysis" or page == "exports" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "studio" or page == "session" { yield "ventu.session.read" }
+    when page == "generator" or page == "patterns" { yield "ventu.generate.offline" }
+    when page == "sampler" { yield "ventu.sample.inspect" }
+    when page == "presets" { yield "ventu.preset.manage" }
+    when page == "effects" { yield "ventu.offline.effects" }
+    when page == "offline_render" or page == "exports" { yield "ventu.render.offline" }
+    when page == "analysis" { yield "ventu.audio.analyze" }
+    yield "ventu.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "studio" { yield action == "open-session" or action == "inspect-session" or action == "save-session" }
+    when page == "generator" { yield action == "configure-seed" or action == "generate-variation" }
+    when page == "sampler" { yield action == "import-wav" or action == "inspect-sample" or action == "slice-sample" or action == "resample-slice" }
+    when page == "patterns" { yield action == "inspect-pattern" or action == "edit-pattern" or action == "humanize-pattern" }
+    when page == "session" { yield action == "inspect-session" or action == "save-session" or action == "restore-session" }
+    when page == "presets" { yield action == "save-preset" or action == "load-preset" or action == "compare-presets" }
+    when page == "effects" { yield action == "configure-offline-effect" or action == "preview-offline-chain" }
+    when page == "offline_render" { yield action == "render-offline" or action == "cancel-render" }
+    when page == "analysis" { yield action == "analyze-peak" or action == "analyze-rms" or action == "analyze-loudness" or action == "inspect-spectrum" }
+    when page == "exports" { yield action == "preview-export" or action == "export-wav" or action == "export-midi" or action == "export-pack" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft dispatch_decision(page, action, scope, capability_granted, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "ventu_audio_workspace" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "generate-variation" or action == "import-wav" or action == "render-offline" or action == "export-wav" or action == "export-midi" or action == "export-pack") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-offline-audio-workflow"
+}
+
+export craft forbidden_audio_action(action) {
+    when kind(action) != "text" { yield true }
+    yield action == "start-realtime-engine" or action == "open-audio-device" or action == "install-audio-driver" or action == "stream-live-input" or action == "host-vst-plugin"
+}
+
+export craft render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "boolean" { yield false }
+    when profile[0] < 1 or profile[0] > 384000 or profile[1] < 1 or profile[1] > 32 or profile[2] < 1 or profile[2] > 600 or profile[3] < 1 or profile[3] > 64 { yield false }
+    yield true
+}
+
+export craft shell_component_valid(component) {
+    when kind(component) != "text" { yield false }
+    yield component == "transport-strip" or component == "pattern-grid" or component == "sample-browser" or component == "preset-shelf" or component == "effect-rack" or component == "waveform-view" or component == "render-queue" or component == "loudness-meter" or component == "session-inspector" or component == "notification-center"
+}
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "VentuSample Studio",
+        "layout": "offline-audio-workstation",
+        "navigation": ["studio", "generator", "sampler", "patterns", "session", "presets", "effects", "offline_render", "analysis", "exports", "settings"],
+        "chrome": ["title-bar", "project-switcher", "transport-strip", "command-palette", "notification-center", "status-bar"],
+        "panels": [
+            {"id": "arrangement", "dock": "center", "role": "pattern-and-session-timeline"},
+            {"id": "sample-browser", "dock": "left", "role": "local-sample-library"},
+            {"id": "effect-rack", "dock": "right", "role": "offline-effect-chain"},
+            {"id": "render-queue", "dock": "bottom", "role": "offline-render-jobs"},
+            {"id": "audio-analysis", "dock": "bottom", "role": "waveform-spectrum-loudness"}
+        ],
+        "interaction": {"minimum_target_px": 44, "audio_mode": "offline", "device_hosting": false},
+        "accessibility": {"reduced_motion": true, "keyboard_transport": true, "accessible_meters": true}
+    }
+}

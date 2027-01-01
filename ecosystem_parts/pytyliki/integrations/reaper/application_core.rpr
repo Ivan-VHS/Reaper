@@ -1,0 +1,47 @@
+# Pytyliki Workbench application core.
+# Reaper owns admission and workflow policy; native measurement stays in Pytyliki.
+import "native_workstation_app.rpr" as workstation
+
+export craft application_identity() {
+    yield {
+        "schema": "pytyliki.application-core.v1",
+        "application": "pytyliki.workbench",
+        "domain_owner": "Pytyliki native services",
+        "policy_owner": "Reaper",
+        "default_effect": "read_only",
+        "hardware_mutation": "separately_authorized_native_boundary"
+    }
+}
+
+export craft startup_decision(workspace_id, host_profile_valid, services_ready) {
+    when kind(workspace_id) != "text" or workspace_id == "" {
+        yield "deny-invalid-workspace"
+    }
+    when kind(host_profile_valid) != "boolean" or kind(services_ready) != "boolean" {
+        yield "deny-invalid-host-state"
+    }
+    when not host_profile_valid { yield "blocked-host-profile" }
+    when not services_ready { yield "blocked-native-services" }
+    yield "allow-workbench-session"
+}
+
+export craft command_decision(request) {
+    when not workstation["native_workstation_request_valid"](request) {
+        yield "deny-invalid-or-unbounded-request"
+    }
+    yield workstation["native_workstation_request_decision"](request)
+}
+
+export craft hardware_mutation_decision(operation) {
+    yield workstation["mutation_boundary"](operation)
+}
+
+export craft shutdown_decision(active_jobs, receipts_flushed) {
+    when kind(active_jobs) != "number" or active_jobs < 0 or active_jobs % 1 != 0 {
+        yield "deny-invalid-job-count"
+    }
+    when kind(receipts_flushed) != "boolean" { yield "deny-invalid-receipt-state" }
+    when active_jobs > 0 { yield "wait-for-cancellable-jobs" }
+    when not receipts_flushed { yield "wait-for-operation-receipts" }
+    yield "allow-clean-shutdown"
+}

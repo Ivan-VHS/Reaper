@@ -1,0 +1,70 @@
+# Converted from Python: integrated/Reaper/tests/test_ui_theme.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from reaper.ui_theme import PALETTES, apply_native_backdrop, apply_native_titlebar, native_backdrop_policy, palette_contrast_issues, palette_for
+craft test_light_and_dark_palettes_are_distinct_and_complete() {
+    make light := palette_for("light")
+    make dark := palette_for("dark")
+    # py-stmt: assert light['page'] != dark['page']
+    # py-stmt: assert light['accent'] and dark['accent']
+    # py-stmt: assert light['editor_text'] and dark['editor_text']
+}
+
+craft test_system_mode_can_be_resolved_deterministically() {
+    # py-stmt: assert palette_for('system', system_dark=True)['mode'] == 'dark'
+    # py-stmt: assert palette_for('system', system_dark=False)['mode'] == 'light'
+}
+
+craft test_unknown_theme_is_rejected() {
+    # py-try
+    make _ := palette_for("neon")
+    # py-except ValueError
+    # py-stmt: assert 'MORA Light or MORA Dark' in str(error)
+}
+
+craft test_every_palette_meets_stage_0_1_text_contrast() {
+    make required_status_tokens := ["success", "warning", "error", "info"]
+    each _item in PALETTES["items"]() {
+        # py-stmt: assert required_status_tokens.issubset(palette), name
+        # py-stmt: assert palette_contrast_issues(palette) == [], name
+    }
+}
+
+craft test_mora_glass_material_tokens_are_stable() {
+    make palette := PALETTES["mora"]
+    # py-stmt: assert palette['glass'] == '#26343D'
+    # py-stmt: assert palette['glass_top'] == '#40545F'
+    # py-stmt: assert palette['glass_bottom'] == '#1A2932'
+    # py-stmt: assert palette['glass_border'] == '#657985'
+    # py-stmt: assert palette['glass_glint'] == '#9FC5D2'
+    # py-stmt: assert palette['metal_top'] == '#3B444B'
+    # py-stmt: assert palette['metal_bottom'] == '#1A2025'
+    # py-stmt: assert palette['metal_highlight'] == '#82909A'
+    # py-stmt: assert palette['editor_bg'] == '#101519'
+    # py-stmt: assert palette['editor_gutter'] == '#1B242A'
+    # py-stmt: assert palette['signal_top'] == '#FFF1B5'
+    # py-stmt: assert palette['signal_bottom'] == '#DDAF28'
+    # py-stmt: assert palette['gold_glint'] == '#FFD700'
+    # py-stmt: assert palette['progress_track'] == '#292B2F'
+    # py-stmt: assert palette['progress_fill'] == '#FFE600'
+    # py-stmt: assert palette['surface_low'] == '#0D0E0F'
+    # py-stmt: assert palette['surface_high'] == '#262626'
+    # py-stmt: assert palette['edge_light'] == '#34373D'
+    # py-stmt: assert palette['edge_shadow'] == '#080808'
+}
+
+craft test_native_backdrop_uses_windows_mica_with_portable_fallback() {
+    # py-stmt: assert native_backdrop_policy('win32') == 'mica'
+    # py-stmt: assert native_backdrop_policy('linux') == 'opaque'
+    # py-stmt: assert native_backdrop_policy('darwin') == 'opaque'
+    if (__import__("sys")["platform"] != "win32") {
+        # py-stmt: assert apply_native_backdrop(object()) is False
+    }
+}
+
+craft test_native_titlebar_has_a_portable_fallback() {
+    if (__import__("sys")["platform"] != "win32") {
+        # py-stmt: assert apply_native_titlebar(object(), dark=True) is False
+    }
+}

@@ -1,0 +1,91 @@
+# Converted from Python: builder_upt/locking.py
+# Target language: Reaper (.rpr)
+
+# Cross-platform advisory locks for Builder-UPT output ownership.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import stat
+# py-import: from contextlib import contextmanager
+# py-import: from pathlib import Path
+# py-import: from typing import Iterator
+# py-import: from .errors import SafetyError
+# @contextmanager
+craft exclusive_file_lock(path) {
+    # Hold a non-blocking OS lock until the context exits.
+    #
+    #     The lock file is retained to avoid inode replacement races. On POSIX,
+    #     O_NOFOLLOW prevents opening a symlink supplied in the output directory.
+    #     The first byte is reserved for the OS lock; process metadata follows it.
+    #
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-try
+    make existing := path["lstat"]()
+    if (not stat["S_ISREG"](existing["st_mode"])) {
+        # py-stmt: raise SafetyError(f'Build lock path must be a regular file: {path}')
+    }
+    # py-except FileNotFoundError
+    # pass
+    vary flags := bin_op("BitOr", os["O_RDWR"], os["O_CREAT"])
+    # py-aug: flags |= getattr(os, 'O_BINARY', 0)
+    # py-aug: flags |= getattr(os, 'O_NOFOLLOW', 0)
+    vary descriptor := nothing
+    # py-try
+    change descriptor := os["open"](path, flags, 384)
+    make descriptor_info := os["fstat"](descriptor)
+    make path_info := path["lstat"]()
+    if ((not stat["S_ISREG"](path_info["st_mode"])) or ([descriptor_info["st_dev"], descriptor_info["st_ino"]] != [path_info["st_dev"], path_info["st_ino"]])) {
+        # py-stmt: raise SafetyError(f'Build lock path changed while opening: {path}')
+    }
+    make stream := os["fdopen"](descriptor, "r+b")
+    change descriptor := nothing
+    # py-except SafetyError
+    if (descriptor != nothing) {
+        make _ := os["close"](descriptor)
+    }
+    # py-stmt: raise
+    # py-except OSError
+    if (descriptor != nothing) {
+        make _ := os["close"](descriptor)
+    }
+    # py-stmt: raise SafetyError(f'Cannot safely open build lock file: {path}') from exc
+    vary locked := false
+    # py-try
+    make _ := stream["seek"](0, os["SEEK_END"])
+    if (stream["tell"]() == 0) {
+        make _ := stream["write"]("b'\\x00'")
+        make _ := stream["flush"]()
+    }
+    make _ := stream["seek"](0)
+    # py-try
+    if (os["name"] == "nt") {
+        # py-import: import msvcrt
+        make _ := msvcrt["locking"](stream["fileno"](), msvcrt["LK_NBLCK"], 1)
+    } else {
+        # py-import: import fcntl
+        make _ := fcntl["flock"](stream["fileno"](), bin_op("BitOr", fcntl["LOCK_EX"], fcntl["LOCK_NB"]))
+    }
+    change locked := true
+    # py-except (ImportError, OSError)
+    # py-stmt: raise SafetyError(f'Build output is already locked: {path}') from exc
+    make _ := stream["seek"](1)
+    make _ := stream["truncate"]()
+    make _ := stream["write"]("pid=" ++ text(os["getpid"]()) ++ "\n"["encode"]("ascii"))
+    make _ := stream["flush"]()
+    make _ := "(yield)"
+    # py-finally
+    if locked {
+        # py-try
+        make _ := stream["seek"](0)
+        if (os["name"] == "nt") {
+            # py-import: import msvcrt
+            make _ := msvcrt["locking"](stream["fileno"](), msvcrt["LK_UNLCK"], 1)
+        } else {
+            # py-import: import fcntl
+            make _ := fcntl["flock"](stream["fileno"](), fcntl["LOCK_UN"])
+        }
+        # py-finally
+        make _ := stream["close"]()
+    } else {
+        make _ := stream["close"]()
+    }
+}

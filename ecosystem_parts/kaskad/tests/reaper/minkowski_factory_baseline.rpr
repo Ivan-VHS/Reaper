@@ -1,0 +1,9 @@
+# Reaper owns the canonical (+---) interval built-in.
+# Kaskad's v2 layer adds exact uncertainty/sign-family analysis around it.
+assert(minkowski_interval(10, [3, 4, 0]) == 75,
+    "timelike baseline must be positive under signature (+---)")
+assert(minkowski_interval(5, [3, 4, 0]) == 0,
+    "null baseline must be zero under signature (+---)")
+assert(minkowski_interval(3, [4, 0, 0]) == -7,
+    "spacelike baseline must be negative under signature (+---)")
+emit "KASKAD_MINKOWSKI_FACTORY_REAPER_BASELINE:PASS"

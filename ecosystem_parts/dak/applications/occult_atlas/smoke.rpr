@@ -1,0 +1,28 @@
+# Deterministic smoke test for the Reaper reference runtime.
+import "catalogue.rpr" as atlas
+
+when not atlas["catalogue_valid"]() {
+    throw "ATLAS-E001: catalogue validation failed"
+}
+when atlas["category_count"]() < 10 {
+    throw "ATLAS-E002: expected at least ten categories"
+}
+when atlas["term_count"]() < 150 {
+    throw "ATLAS-E003: vocabulary unexpectedly small"
+}
+make lucifer := atlas["find_exact"]("Люцифер")
+when not lucifer[0] {
+    throw "ATLAS-E004: exact search must normalize case"
+}
+make search_hits := atlas["search"]("люцифер", 10)
+when size(search_hits) == 0 {
+    throw "ATLAS-E005: substring search returned no matches"
+}
+make hazardous_note := atlas["safety_note"]("hazard-reference-no-use-instructions")
+when not contains(hazardous_note, "опасности") {
+    throw "ATLAS-E006: hazardous-material safety note missing"
+}
+emit "OCCULT ATLAS SMOKE: PASS"
+emit "categories=" ++ text(atlas["category_count"]())
+emit "terms=" ++ text(atlas["term_count"]())
+emit "search_hits=" ++ text(size(search_hits))

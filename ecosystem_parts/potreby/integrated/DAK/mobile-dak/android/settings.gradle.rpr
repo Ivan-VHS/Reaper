@@ -1,0 +1,7 @@
+# Converted from Kotlin Script: integrated/DAK/mobile-dak/android/settings.gradle.kts
+# Target language: Reaper (.rpr)
+
+# kts: pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+# kts: dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+# kts: rootProject.name = "DAKAnthemMobile"
+# kts: include(":app")

@@ -1,0 +1,49 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_budget_planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from budget_planner import BudgetError, calculate_budget
+# class OPlagueBudgetTests(unittest.TestCase)
+craft OPlagueBudgetTests__test_weekly_plan_equals_500(self) {
+    make result := calculate_budget()
+    make _ := self["assertEqual"](result["planned_uah"], 500)
+    make _ := self["assertEqual"](result["remaining_uah"], 0)
+    make _ := self["assertTrue"](result["within_budget"])
+}
+
+craft OPlagueBudgetTests__test_over_budget_is_reported_without_clamping(self) {
+    make result := calculate_budget(500, {"food": 350, "transport": 200})
+    make _ := self["assertEqual"](result["planned_uah"], 650)
+    make _ := self["assertEqual"](result["over_budget_uah"], 150)
+    make _ := self["assertFalse"](result["within_budget"])
+}
+
+craft OPlagueBudgetTests__test_coffee_scenario_uses_460_and_keeps_40_reserve(self) {
+    make result := calculate_budget("coffee")
+    make by_id := "{row['id']: row['amount_uah'] for row in result['allocations']}"
+    make _ := self["assertEqual"](by_id["leisure"], 460)
+    make _ := self["assertEqual"](by_id["reserve"], 40)
+}
+
+craft OPlagueBudgetTests__test_invalid_inputs_are_rejected(self) {
+    each amount in [(-1), true, 1000001] {
+        # py-with: self.subTest(amount=amount), self.assertRaises(BudgetError)
+        make _ := calculate_budget(amount)
+    }
+    # py-with: self.assertRaises(BudgetError)
+    make _ := calculate_budget({"unknown": 1})
+    # py-with: self.assertRaises(BudgetError)
+    make _ := calculate_budget({"food": (-1)})
+}
+
+craft OPlagueBudgetTests__test_user_supplied_price_ranges_are_preserved(self) {
+    make result := calculate_budget()
+    make item := next("(x for x in result['reference_prices'] if x['item'] == 'Гречка')")
+    make _ := self["assertEqual"]([item["min_uah"], item["max_uah"]], [75, 88])
+    make _ := self["assertIn"]("не являются", result["price_basis"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

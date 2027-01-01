@@ -1,0 +1,59 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_ui_theme_constitution.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.ui_theme import PALETTES, contrast_ratio, palette_for
+# class UiThemeConstitutionTests(unittest.TestCase)
+craft UiThemeConstitutionTests__test_semantic_tokens_exist_in_both_palettes(self) {
+    make required := ["bg", "surface", "elevated", "fg", "secondary", "muted", "blue", "blue_hover", "on_blue", "red", "red_hover", "on_red", "border", "focus", "selection", "selection_fg", "disabled"]
+    each palette in PALETTES["values"]() {
+        make _ := self["assertTrue"](required["issubset"](palette))
+    }
+}
+
+craft UiThemeConstitutionTests__test_primary_text_and_actions_have_readable_contrast(self) {
+    each palette in PALETTES["values"]() {
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["fg"], palette["bg"]), 7.0)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_blue"], palette["blue"]), 4.5)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_red"], palette["red"]), 4.5)
+    }
+}
+
+craft UiThemeConstitutionTests__test_mora_amber_palette_is_canonical_and_accessible(self) {
+    make palette := palette_for("mora")
+    make _ := self["assertEqual"](palette["bg"], "#211913")
+    make _ := self["assertEqual"](palette["blue"], "#D58B3D")
+    make _ := self["assertEqual"](palette["brand"], "#D58B3D")
+    make _ := self["assertEqual"](palette["red"], "#B64A40")
+    make _ := self["assertGreaterEqual"](contrast_ratio(palette["fg"], palette["bg"]), 7.0)
+    make _ := self["assertGreaterEqual"](contrast_ratio(palette["muted"], palette["bg"]), 4.5)
+    make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_brand"], palette["brand"]), 4.5)
+    make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_brand_secondary"], palette["brand_secondary"]), 4.5)
+}
+
+craft UiThemeConstitutionTests__test_atmospheric_profiles_are_resolved(self) {
+    make _ := self["assertEqual"](palette_for("dawn")["bg"], "#F3F6FA")
+    make _ := self["assertEqual"](palette_for("sunset")["bg"], "#F5EFE8")
+    make _ := self["assertEqual"](palette_for("night")["bg"], "#081522")
+}
+
+craft UiThemeConstitutionTests__test_invalid_color_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := contrast_ratio("blue", "#FFFFFF")
+}
+
+craft UiThemeConstitutionTests__test_legacy_theme_resolution_remains_supported(self) {
+    make _ := self["assertEqual"](palette_for("system", true)["mode"], "dark")
+    make _ := self["assertEqual"](palette_for("system", false)["mode"], "light")
+}
+
+craft UiThemeConstitutionTests__test_focus_and_supporting_text_have_semantic_contrast(self) {
+    each palette in PALETTES["values"]() {
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["focus"], palette["bg"]), 3.0)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["muted"], palette["bg"]), 4.5)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

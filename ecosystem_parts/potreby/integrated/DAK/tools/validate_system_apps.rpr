@@ -1,0 +1,52 @@
+# Converted from Python: integrated/DAK/tools/validate_system_apps.py
+# Target language: Reaper (.rpr)
+
+# Validate the separate 15-app DuckOS system utility catalogue.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXPECTED := ["sys-settings", "pkg-center", "web-browser", "mail-client", "contacts-dir", "file-manager", "quick-notes", "todo-tasks", "os-calendar", "clocks-timers", "os-calc", "text-doc-view", "media-gallery", "av-player", "term-sysmon"]
+craft read_json(path) {
+    # py-with: path.open(encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft main() {
+    make catalogue_path := (ROOT / "catalogs/system-applications.v1.json")
+    make package_catalogue_path := (ROOT / "duckos/desktop/system-applications.v1.json")
+    make schema_path := (ROOT / "schemas/system-applications.v1.schema.json")
+    make catalogue := read_json(catalogue_path)
+    make schema := read_json(schema_path)
+    make bench_schema := read_json((ROOT / "schemas/bench-profile.v1.schema.json"))
+    make packaged := read_json(package_catalogue_path)
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := Draft202012Validator["check_schema"](bench_schema)
+    make _ := Draft202012Validator(schema, FormatChecker())["validate"](catalogue)
+    if (catalogue != packaged) {
+        # py-stmt: raise SystemExit('Packaged and repository system-app catalogues differ')
+    }
+    make ids := "[app['id'] for app in catalogue['applications']]"
+    if ((len(ids) != 15) or (set(ids) != EXPECTED)) {
+        # py-stmt: raise SystemExit(f'Expected exactly 15 stable system app IDs, received: {ids}')
+    }
+    if any("(app['maturity_status'] != 'specified' for app in catalogue['applications'])") {
+        # py-stmt: raise SystemExit('Catalogue maturity must remain specified until native app packages ship')
+    }
+    make mora_apps := read_json((ROOT / "mora/apps.json"))
+    if (not any("(app.get('id') == 'system-apps' for app in mora_apps.get('built_in_apps', []))")) {
+        # py-stmt: raise SystemExit('Mora does not expose the System Apps launcher entry')
+    }
+    make shell_source := (ROOT / "mora/app.js")["read_text"]("utf-8")
+    make missing_ui := "[app_id for app_id in ids if app_id not in shell_source]"
+    if missing_ui {
+        # py-stmt: raise SystemExit(f'Mora is missing utility identities: {missing_ui}')
+    }
+    emit "Validated " ++ text(len(ids)) ++ " system utility apps, Mora entry points and both JSON Schemas."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

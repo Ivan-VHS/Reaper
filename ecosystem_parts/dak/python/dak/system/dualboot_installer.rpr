@@ -1,0 +1,136 @@
+# Safe second-OS installation policy. This mode is add-only and deliberately
+# separate from the legacy destructive disk-install transaction.
+# Target tuple:
+# [stable_id, capacity_bytes, logical_sector_bytes, firmware, table,
+#  partition_map_generation, installer_source, read_only, removable,
+#  legacy_bios_embedding_ready, has_efi_system_partition].
+export craft dualboot_target_valid(target) {
+    when kind(target) != "list" or size(target) != 11 {
+        yield false
+    }
+    when kind(target[0]) != "text" or target[0] == "" or
+         kind(target[1]) != "number" or target[1] <= 0 or target[1] % 1 != 0 or
+         kind(target[2]) != "number" or
+         (target[2] != 512 and target[2] != 4096) or
+         target[1] % target[2] != 0 {
+        yield false
+    }
+    when kind(target[3]) != "text" or
+         (target[3] != "uefi" and target[3] != "bios") or
+         kind(target[4]) != "text" or
+         (target[4] != "gpt" and target[4] != "mbr") {
+        yield false
+    }
+    when kind(target[5]) != "number" or target[5] <= 0 or target[5] % 1 != 0 {
+        yield false
+    }
+    each index in [6, 7, 8, 9, 10] {
+        when kind(target[index]) != "boolean" {
+            yield false
+        }
+    }
+    when target[6] or target[7] or target[8] {
+        yield false
+    }
+    when target[3] == "uefi" and (target[4] != "gpt" or not target[10]) {
+        yield false
+    }
+    when target[3] == "bios" and target[4] == "gpt" and not target[9] {
+        yield false
+    }
+    yield true
+}
+
+# Extent tuple: [stable_extent_id, first_lba, sector_count]. Reserved ranges
+# contain [first_lba, sector_count] pairs from the read-only partition scan.
+export craft dualboot_extent_valid(target, extent, reserved_ranges) {
+    when not dualboot_target_valid(target) or
+         kind(extent) != "list" or size(extent) != 3 or
+         kind(reserved_ranges) != "list" {
+        yield false
+    }
+    when kind(extent[0]) != "text" or extent[0] == "" or
+         kind(extent[1]) != "number" or extent[1] < 0 or extent[1] % 1 != 0 or
+         kind(extent[2]) != "number" or extent[2] <= 0 or extent[2] % 1 != 0 {
+        yield false
+    }
+    vary alignment_lbas := 1048576 / target[2]
+    when extent[1] % alignment_lbas != 0 or
+         extent[2] % alignment_lbas != 0 or
+         extent[2] * target[2] < 8589934592 or
+         extent[1] >= target[1] / target[2] or
+         extent[2] > (target[1] / target[2]) - extent[1] {
+        yield false
+    }
+    each blocked in reserved_ranges {
+        when kind(blocked) != "list" or size(blocked) != 2 or
+             kind(blocked[0]) != "number" or kind(blocked[1]) != "number" or
+             blocked[0] < 0 or blocked[1] <= 0 {
+            yield false
+        }
+        when extent[1] < blocked[0] + blocked[1] and
+             blocked[0] < extent[1] + extent[2] {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Confirmation tuple: ["INSTALL", disk_stable_id, free_extent_stable_id].
+# Existing OS count must come from the same inventory generation.
+export craft dualboot_commit_admission(target, extent, reserved_ranges,
+    installer_source_id, backup_destination_id, existing_os_count,
+    source_verified, partition_map_backup_verified, bootloader_backup_verified,
+    layout_reviewed, explicit_consent, typed_confirmation) {
+    when not dualboot_target_valid(target) or
+         not dualboot_extent_valid(target, extent, reserved_ranges) {
+        yield "reject-target-or-free-extent"
+    }
+    when kind(installer_source_id) != "text" or installer_source_id == "" or
+         kind(backup_destination_id) != "text" or backup_destination_id == "" or
+         target[0] == installer_source_id or target[0] == backup_destination_id or
+         installer_source_id == backup_destination_id {
+        yield "reject-source-or-backup-device"
+    }
+    when kind(existing_os_count) != "number" or existing_os_count < 1 or
+         existing_os_count % 1 != 0 {
+        yield "reject-existing-os-inventory"
+    }
+    when kind(source_verified) != "boolean" or not source_verified {
+        yield "reject-untrusted-image"
+    }
+    when kind(partition_map_backup_verified) != "boolean" or
+         not partition_map_backup_verified or
+         kind(bootloader_backup_verified) != "boolean" or
+         not bootloader_backup_verified {
+        yield "reject-unverified-backup"
+    }
+    when kind(layout_reviewed) != "boolean" or not layout_reviewed {
+        yield "reject-unreviewed-plan"
+    }
+    when kind(explicit_consent) != "boolean" or not explicit_consent {
+        yield "reject-consent"
+    }
+    when kind(typed_confirmation) != "list" or size(typed_confirmation) != 3 or
+         typed_confirmation[0] != "INSTALL" or
+         typed_confirmation[1] != target[0] or
+         typed_confirmation[2] != extent[0] {
+        yield "reject-confirmation-mismatch"
+    }
+    yield "ready-for-native-add-only-backend"
+}
+
+export craft dualboot_operation_allowed(operation) {
+    when operation == "backup-partition-map" or
+         operation == "backup-bootloader" or
+         operation == "create-one-partition-in-free-extent" or
+         operation == "format-new-partition-only" or
+         operation == "copy-duck-os" or
+         operation == "add-duck-boot-entry-preserving-existing" or
+         operation == "verify-existing-os-entries" {
+        yield true
+    }
+    # Whole-disk format, existing-partition delete/resize/move, ESP replacement
+    # and Windows Boot Manager overwrite have no permitted transition here.
+    yield false
+}

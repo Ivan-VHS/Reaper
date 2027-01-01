@@ -1,0 +1,51 @@
+# Converted from Python: integrated/DAK/tests/test_potreby_sprite_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TOOL := ((((ROOT / "apps") / "potreby") / "tools") / "build_sprite_assets.py")
+make MANIFEST := ((((ROOT / "apps") / "potreby") / "visual") / "sprite-source.v1.json")
+make spec := importlib["util"]["spec_from_file_location"]("potreby_sprite_pipeline", TOOL)
+make pipeline := importlib["util"]["module_from_spec"](spec)
+# py-stmt: assert spec.loader is not None
+# py-assign: sys.modules[spec.name] = pipeline
+vary _tmp_assign := pipeline
+make _ := spec["loader"]["exec_module"](pipeline)
+# class PotrebySpritePipelineTests(unittest.TestCase)
+craft PotrebySpritePipelineTests__test_missing_approved_art_is_a_blocked_state_not_a_placeholder(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(temporary) / "output")
+    make report := pipeline["run"](MANIFEST, ROOT, output)
+    make _ := self["assertEqual"](report["status"], "blocked")
+    make _ := self["assertEqual"](report["exported_frames"], 0)
+    make _ := self["assertEqual"](report["atlas_pages"], 0)
+    make _ := self["assertFalse"](report["release_ready"])
+    make _ := self["assertTrue"]((output / "pipeline-report.v1.json")["is_file"]())
+}
+
+craft PotrebySpritePipelineTests__test_retired_or_unregistered_fighter_cannot_be_bound(self) {
+    make data := pipeline["read_json"](MANIFEST)
+    # py-assign: data['fighter_roster'][0]['id'] = 'retired-character'
+    vary _tmp_assign := "retired-character"
+    # py-with: tempfile.TemporaryDirectory()
+    make temp_manifest := (Path(temporary) / "manifest.json")
+    make _ := temp_manifest["write_text"](json["dumps"](data), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'active roster mismatch')
+    make _ := pipeline["run"](temp_manifest, ROOT, (Path(temporary) / "output"))
+}
+
+craft PotrebySpritePipelineTests__test_required_states_are_exact_and_stable(self) {
+    make data := pipeline["read_json"](MANIFEST)
+    make _ := self["assertEqual"](data["required_animation_states"], list(pipeline["STATES"]))
+    make _ := self["assertEqual"]("[(entry['id'], entry['fighter_id']) for entry in data['fighter_roster']]", list(pipeline["FIGHTERS"]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

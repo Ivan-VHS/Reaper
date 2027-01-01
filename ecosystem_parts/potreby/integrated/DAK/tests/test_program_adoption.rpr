@@ -1,0 +1,62 @@
+# Converted from Python: integrated/DAK/tests/test_program_adoption.py
+# Target language: Reaper (.rpr)
+
+# Tests for the program adoption manifest validator.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from tools.validate_program_adoption import validate_manifest
+# class ProgramAdoptionTests(unittest.TestCase)
+# @classmethod
+craft ProgramAdoptionTests__setUpClass(cls) {
+    make manifest_path := ((ROOT / "manifests") / "ivan-vhs-program-adoption.v1.json")
+    # py-assign: cls.manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](manifest_path["read_text"]("utf-8"))
+}
+
+craft ProgramAdoptionTests__test_repository_manifest_is_valid(self) {
+    make _ := self["assertEqual"](validate_manifest(self["manifest"]), [])
+}
+
+craft ProgramAdoptionTests__test_duplicate_catalogue_assignment_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['projects'][2]['catalogue_ranges'] = [[501, 701]]
+    vary _tmp_assign := [[501, 701]]
+    make errors := validate_manifest(altered)
+    make _ := self["assertTrue"](any("('assigned to both' in error for error in errors)"))
+}
+
+craft ProgramAdoptionTests__test_missing_range_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['projects'][0]['catalogue_ranges'] = [[1, 119], [171, 250]]
+    vary _tmp_assign := [[1, 119], [171, 250]]
+    make errors := validate_manifest(altered)
+    make _ := self["assertTrue"](any("('unassigned catalogue IDs: 120' in error for error in errors)"))
+}
+
+craft ProgramAdoptionTests__test_wrong_entry_count_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['projects'][1]['entry_count'] = 249
+    vary _tmp_assign := 249
+    make errors := validate_manifest(altered)
+    make _ := self["assertTrue"](any("('entry_count should be 250' in error for error in errors)"))
+}
+
+craft ProgramAdoptionTests__test_DAK_cannot_claim_catalogue_ids(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['projects'][4]['catalogue_ranges'] = [[1, 1]]
+    vary _tmp_assign := [[1, 1]]
+    # py-assign: altered['projects'][4]['entry_count'] = 1
+    change _tmp_assign := 1
+    make errors := validate_manifest(altered)
+    make _ := self["assertTrue"](any("('integration host must not own catalogue IDs' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

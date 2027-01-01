@@ -1,0 +1,75 @@
+# Duck OS production-readiness policy v1.
+# Reaper owns the policy decision; the C11 host tool validates the 222-row catalog
+# and records profile-specific evidence. This module never claims kernel enforcement.
+
+export craft profile_valid(profile) {
+    yield profile == "os" or profile == "app"
+}
+
+export craft item_applies(scope, profile) {
+    when not profile_valid(profile) {
+        yield false
+    }
+    yield scope == "BOTH" or
+        (scope == "OS" and profile == "os") or
+        (scope == "APP" and profile == "app")
+}
+
+export craft status_valid(status) {
+    yield status == "planned" or status == "partial" or
+        status == "verified" or status == "blocked"
+}
+
+export craft evidence_complete(status, command, artifact, target, revision) {
+    when not status_valid(status) {
+        yield false
+    }
+    when status != "verified" {
+        yield true
+    }
+    yield kind(command) == "text" and command != "" and
+        kind(artifact) == "text" and artifact != "" and
+        kind(target) == "text" and target != "" and
+        kind(revision) == "text" and revision != ""
+}
+
+export craft finite_count(value) {
+    when kind(value) != "number" {
+        yield false
+    }
+    yield value == value and value - value == 0.0 and value >= 0 and value % 1 == 0
+}
+
+export craft summary_consistent(total, unknown, planned, partial, verified, blocked) {
+    when not finite_count(total) or not finite_count(unknown) or
+         not finite_count(planned) or not finite_count(partial) or
+         not finite_count(verified) or not finite_count(blocked) {
+        yield false
+    }
+    when total < 1 {
+        yield false
+    }
+    yield unknown + planned + partial + verified + blocked == total
+}
+
+export craft review_decision(profile, total, unknown, planned, partial,
+                             verified, blocked, signoff_verified) {
+    when not profile_valid(profile) or
+         not summary_consistent(total, unknown, planned, partial, verified, blocked) or
+         kind(signoff_verified) != "boolean" {
+        yield "deny-invalid-summary"
+    }
+    when blocked > 0 {
+        yield "blocked-by-unresolved-items"
+    }
+    when unknown > 0 or planned > 0 or partial > 0 {
+        yield "evidence-incomplete"
+    }
+    when verified != total {
+        yield "deny-count-mismatch"
+    }
+    when not signoff_verified {
+        yield "awaiting-human-go-no-go-signoff"
+    }
+    yield "candidate-for-human-release-review"
+}

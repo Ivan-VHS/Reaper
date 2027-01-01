@@ -1,0 +1,470 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/MementoPocket.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import androidx.compose.foundation.layout.Arrangement
+# kt: import androidx.compose.foundation.layout.Column
+# kt: import androidx.compose.foundation.layout.Row
+# kt: import androidx.compose.foundation.layout.Spacer
+# kt: import androidx.compose.foundation.layout.fillMaxWidth
+# kt: import androidx.compose.foundation.layout.padding
+# kt: import androidx.compose.foundation.lazy.LazyColumn
+# kt: import androidx.compose.foundation.lazy.items
+# kt: import androidx.compose.material3.AlertDialog
+# kt: import androidx.compose.material3.Button
+# kt: import androidx.compose.material3.Card
+# kt: import androidx.compose.material3.CardDefaults
+# kt: import androidx.compose.material3.FilterChip
+# kt: import androidx.compose.material3.MaterialTheme
+# kt: import androidx.compose.material3.OutlinedButton
+# kt: import androidx.compose.material3.OutlinedTextField
+# kt: import androidx.compose.material3.Slider
+# kt: import androidx.compose.material3.Text
+# kt: import androidx.compose.material3.TextButton
+# kt: import androidx.compose.runtime.Composable
+# kt: import androidx.compose.runtime.LaunchedEffect
+# kt: import androidx.compose.runtime.getValue
+# kt: import androidx.compose.runtime.mutableStateOf
+# kt: import androidx.compose.runtime.remember
+# kt: import androidx.compose.runtime.rememberCoroutineScope
+# kt: import androidx.compose.runtime.setValue
+# kt: import androidx.compose.ui.Modifier
+# kt: import androidx.compose.ui.graphics.Color
+# kt: import androidx.compose.ui.unit.dp
+# kt: import androidx.compose.ui.unit.sp
+# kt: import kotlinx.coroutines.Dispatchers
+# kt: import kotlinx.coroutines.launch
+# kt: import kotlinx.coroutines.withContext
+# kt: import org.json.JSONObject
+# kt: import java.util.UUID
+
+# kt: internal data class MementoRecord(
+    # kt: val id: String,
+    # kt: val title: String,
+    # kt: val body: String,
+    # kt: val type: Int,
+    # kt: val status: Int,
+    # kt: val priority: Int,
+    # kt: val createdMs: Long,
+    # kt: val updatedMs: Long,
+    # kt: val dueEpochMs: Long
+# kt: ) {
+    craft typeLabel() {
+        # kt: 0 -> "TASK"
+        # kt: 1 -> "MEMO"
+        # kt: 2 -> "ALERT"
+        # kt: else -> "UNKNOWN"
+    }
+
+    craft statusLabel() {
+        # kt: 0 -> "ACTIVE"
+        # kt: 1 -> "ARCHIVED"
+        # kt: 2 -> "CRYSTALLIZED"
+        # kt: else -> "UNKNOWN"
+    }
+}
+
+# kt: internal data class MementoPocketSnapshot(
+    # kt: val revision: Long,
+    # kt: val records: List<MementoRecord>
+# kt: )
+
+# kt: internal object MementoDraftValidation {
+    craft error(title, body, dueHours) {
+        make cleanTitle := title.trim()
+        # kt: if (cleanTitle.isEmpty()) return "A title is required."
+        # kt: if (cleanTitle.toByteArray(Charsets.UTF_8).size > 240) {
+            yield "Title exceeds the 240-byte RIFT limit."
+        }
+        # kt: if (body.toByteArray(Charsets.UTF_8).size > 2048) {
+            yield "Body exceeds the 2,048-byte RIFT limit."
+        }
+        # kt: if (containsForbiddenControl(cleanTitle) || containsForbiddenControl(body)) {
+            yield "Text contains an unsupported control character."
+        }
+        # kt: if (dueHours.isNotBlank()) {
+            make hours := dueHours.toIntOrNull()
+                # kt: ?: return "Deadline must be a whole number of hours."
+            # kt: if (hours !in 1..8760) return "Deadline must be between 1 hour and 1 year."
+        }
+        yield nothing
+    }
+
+    craft containsForbiddenControl(value) {
+        # kt: value.any { it.code < 0x20 && it != '\t' && it != '\n' && it != '\r' }
+}
+
+# kt: internal object NativeMementoPocket {
+    # kt: init {
+        # kt: System.loadLibrary("dak_anthem_native")
+    }
+
+    # kt: @Synchronized
+    craft list(storagePath) {
+        make root := JSONObject(nativeList(storagePath))
+        make array := root.getJSONArray("items")
+        make records := buildList(array.length()) {
+            # kt: for (index in 0 until array.length()) {
+                make item := array.getJSONObject(index)
+                # kt: add(
+                    # kt: MementoRecord(
+                        # kt: id = item.getString("id"),
+                        # kt: title = item.getString("title"),
+                        # kt: body = item.getString("body"),
+                        # kt: type = item.getInt("type"),
+                        # kt: status = item.getInt("status"),
+                        # kt: priority = item.getInt("priority"),
+                        # kt: createdMs = item.getLong("createdMs"),
+                        # kt: updatedMs = item.getLong("updatedMs"),
+                        # kt: dueEpochMs = item.getLong("dueEpochMs")
+                    # kt: )
+                # kt: )
+            }
+        }
+        yield MementoPocketSnapshot(root.getLong("revision"), records)
+    }
+
+    # kt: @Synchronized
+    # kt: fun create(
+        # kt: storagePath: String,
+        # kt: title: String,
+        # kt: body: String,
+        # kt: type: Int,
+        # kt: priority: Int,
+        # kt: dueEpochMs: Long
+    # kt: ) {
+        make result := nativeCreate(
+            # kt: storagePath,
+            # kt: UUID.randomUUID().toString(),
+            # kt: title.trim(),
+            # kt: body,
+            # kt: type,
+            # kt: priority,
+            # kt: dueEpochMs,
+            # kt: System.currentTimeMillis()
+        # kt: )
+        # kt: check(result == 0) { "MEMENTO_CREATE_\${resultName(result)}" }
+    }
+
+    # kt: @Synchronized
+    craft transition(storagePath, id, targetStatus) {
+        make result := nativeTransition(
+            # kt: storagePath,
+            # kt: id,
+            # kt: targetStatus,
+            # kt: System.currentTimeMillis()
+        # kt: )
+        # kt: check(result == 0) { "MEMENTO_TRANSITION_\${resultName(result)}" }
+    }
+
+    craft resultName(code) {
+        # kt: 1 -> "INVALID_ARGUMENT"
+        # kt: 2 -> "INVALID_RECORD"
+        # kt: 3 -> "DUPLICATE_ID"
+        # kt: 4 -> "NOT_FOUND"
+        # kt: 5 -> "LIMIT_REACHED"
+        # kt: 6 -> "INVALID_TRANSITION"
+        # kt: 7 -> "BUFFER_TOO_SMALL"
+        # kt: 8 -> "IO_ERROR"
+        # kt: 9 -> "CORRUPT_STORE"
+        # kt: else -> "ERROR_\$code"
+    }
+
+    # kt: private external fun nativeList(storagePath: String): String
+    # kt: private external fun nativeCreate(
+        # kt: storagePath: String,
+        # kt: id: String,
+        # kt: title: String,
+        # kt: body: String,
+        # kt: type: Int,
+        # kt: priority: Int,
+        # kt: dueEpochMs: Long,
+        # kt: nowMs: Long
+    # kt: ): Int
+    # kt: private external fun nativeTransition(
+        # kt: storagePath: String,
+        # kt: id: String,
+        # kt: targetStatus: Int,
+        # kt: nowMs: Long
+    # kt: ): Int
+}
+
+# kt: @Composable
+# kt: internal fun MementoPocketScreen(
+    # kt: storagePath: String,
+    # kt: modifier: Modifier = Modifier
+# kt: ) {
+    # kt: var snapshot by remember { mutableStateOf(MementoPocketSnapshot(0L, emptyList())) }
+    # kt: var title by remember { mutableStateOf("") }
+    # kt: var body by remember { mutableStateOf("") }
+    # kt: var dueHours by remember { mutableStateOf("") }
+    # kt: var type by remember { mutableStateOf(0) }
+    # kt: var priority by remember { mutableStateOf(5f) }
+    # kt: var filter by remember { mutableStateOf(0) }
+    # kt: var loading by remember { mutableStateOf(true) }
+    # kt: var error by remember { mutableStateOf<String?>(null) }
+    # kt: var refreshToken by remember { mutableStateOf(0) }
+    # kt: var crystallizeTarget by remember { mutableStateOf<MementoRecord?>(null) }
+    make scope := rememberCoroutineScope()
+
+    # kt: LaunchedEffect(storagePath, refreshToken) {
+        # kt: loading = true
+        make result := runCatching {
+            # kt: withContext(Dispatchers.IO) { NativeMementoPocket.list(storagePath) }
+        }
+        # kt: result.onSuccess {
+            # kt: snapshot = it
+            # kt: error = null
+        # kt: }.onFailure {
+            # kt: error = it.message ?: "MEMENTO_STORE_UNAVAILABLE"
+        }
+        # kt: loading = false
+    }
+
+    craft refresh() {
+        # kt: refreshToken += 1
+    }
+
+    craft createRecord() {
+        make validation := MementoDraftValidation.error(title, body, dueHours)
+        # kt: if (validation != null) {
+            # kt: error = validation
+            yield nothing
+        }
+        make deadline := dueHours.toIntOrNull()?.let { hours ->
+            # kt: System.currentTimeMillis() + hours.toLong() * 3_600_000L
+        # kt: } ?: 0L
+        # kt: scope.launch {
+            # kt: loading = true
+            make result := runCatching {
+                # kt: withContext(Dispatchers.IO) {
+                    # kt: NativeMementoPocket.create(
+                        # kt: storagePath = storagePath,
+                        # kt: title = title,
+                        # kt: body = body,
+                        # kt: type = type,
+                        # kt: priority = priority.toInt(),
+                        # kt: dueEpochMs = deadline
+                    # kt: )
+                }
+            }
+            # kt: result.onSuccess {
+                # kt: title = ""
+                # kt: body = ""
+                # kt: dueHours = ""
+                # kt: priority = 5f
+                # kt: error = null
+                # kt: refresh()
+            # kt: }.onFailure {
+                # kt: error = it.message ?: "MEMENTO_CREATE_FAILED"
+            }
+            # kt: loading = false
+        }
+    }
+
+    craft transition(record, target) {
+        # kt: scope.launch {
+            # kt: loading = true
+            make result := runCatching {
+                # kt: withContext(Dispatchers.IO) {
+                    # kt: NativeMementoPocket.transition(storagePath, record.id, target)
+                }
+            }
+            # kt: result.onSuccess {
+                # kt: error = null
+                # kt: refresh()
+            # kt: }.onFailure {
+                # kt: error = it.message ?: "MEMENTO_TRANSITION_FAILED"
+            }
+            # kt: loading = false
+        }
+    }
+
+    make visibleRecords := snapshot.records
+        # kt: .filter { filter == 0 || it.status == filter - 1 }
+        # kt: .sortedWith(compareByDescending<MementoRecord> { it.status == 0 }
+            # kt: .thenByDescending { it.priority }
+            # kt: .thenByDescending { it.updatedMs })
+
+    # kt: Column(
+        # kt: modifier = modifier.fillMaxWidth(),
+        # kt: verticalArrangement = Arrangement.spacedBy(8.dp)
+    # kt: ) {
+        # kt: Text(
+            # kt: "MEMENTO POCKET · LOCAL RIFT / CAPSULE",
+            # kt: color = Color(0xFFD3A45E),
+            # kt: fontSize = 10.sp
+        # kt: )
+        # kt: Text(
+            # kt: "\${snapshot.records.size} RECORDS · REVISION \${snapshot.revision} · PRIVATE APP STORAGE",
+            # kt: color = Color(0xFF9A9DA5),
+            # kt: fontSize = 9.sp
+        # kt: )
+        # kt: Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            # kt: listOf("TASK", "MEMO", "ALERT").forEachIndexed { index, label ->
+                # kt: FilterChip(
+                    # kt: selected = type == index,
+                    # kt: onClick = { type = index },
+                    # kt: label = { Text(label, fontSize = 10.sp) }
+                # kt: )
+            }
+        }
+        # kt: OutlinedTextField(
+            # kt: value = title,
+            # kt: onValueChange = { title = it },
+            # kt: label = { Text("Title") },
+            # kt: singleLine = true,
+            # kt: modifier = Modifier.fillMaxWidth()
+        # kt: )
+        # kt: OutlinedTextField(
+            # kt: value = body,
+            # kt: onValueChange = { body = it },
+            # kt: label = { Text("Details / context") },
+            # kt: minLines = 2,
+            # kt: maxLines = 3,
+            # kt: modifier = Modifier.fillMaxWidth()
+        # kt: )
+        # kt: Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            # kt: OutlinedTextField(
+                # kt: value = dueHours,
+                # kt: onValueChange = { value -> dueHours = value.filter(Char::isDigit).take(4) },
+                # kt: label = { Text("Due in hours") },
+                # kt: placeholder = { Text("Optional") },
+                # kt: singleLine = true,
+                # kt: modifier = Modifier.weight(1f)
+            # kt: )
+            # kt: Column(modifier = Modifier.weight(1.3f)) {
+                # kt: Text("PRIORITY \${priority.toInt()}/10", color = Color(0xFF9A9DA5), fontSize = 9.sp)
+                # kt: Slider(
+                    # kt: value = priority,
+                    # kt: onValueChange = { priority = it },
+                    # kt: valueRange = 0f..10f,
+                    # kt: steps = 9
+                # kt: )
+            }
+        }
+        # kt: Button(
+            # kt: onClick = { createRecord() },
+            # kt: enabled = !loading,
+            # kt: modifier = Modifier.fillMaxWidth()
+        # kt: ) {
+            # kt: Text(if (loading) "SAVING / LOADING…" else "SAVE TO LOCAL CAPSULE")
+        }
+        # kt: error?.let {
+            # kt: Text(it, color = Color(0xFFD75B50), fontSize = 10.sp)
+        }
+        # kt: Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            # kt: listOf("ALL", "ACTIVE", "ARCHIVED", "CRYSTALLIZED").forEachIndexed { index, label ->
+                # kt: FilterChip(
+                    # kt: selected = filter == index,
+                    # kt: onClick = { filter = index },
+                    # kt: label = { Text(label, fontSize = 9.sp) }
+                # kt: )
+            }
+            # kt: Spacer(Modifier.weight(1f))
+            # kt: TextButton(onClick = { refresh() }, enabled = !loading) {
+                # kt: Text("REFRESH")
+            }
+        }
+        # kt: LazyColumn(
+            # kt: modifier = Modifier.weight(1f),
+            # kt: verticalArrangement = Arrangement.spacedBy(7.dp)
+        # kt: ) {
+            # kt: items(visibleRecords, key = { it.id }) { record ->
+                # kt: Card(
+                    # kt: colors = CardDefaults.cardColors(
+                        # kt: containerColor = MaterialTheme.colorScheme.surface
+                    # kt: ),
+                    # kt: modifier = Modifier.fillMaxWidth()
+                # kt: ) {
+                    # kt: Column(
+                        # kt: modifier = Modifier.padding(11.dp),
+                        # kt: verticalArrangement = Arrangement.spacedBy(5.dp)
+                    # kt: ) {
+                        # kt: Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            # kt: Text(
+                                # kt: record.typeLabel(),
+                                # kt: color = Color(0xFFD3A45E),
+                                # kt: fontSize = 9.sp
+                            # kt: )
+                            # kt: Text(
+                                # kt: "P\${record.priority}",
+                                # kt: color = Color(0xFF9A9DA5),
+                                # kt: fontSize = 9.sp
+                            # kt: )
+                            # kt: Text(
+                                # kt: record.statusLabel(),
+                                # kt: color = Color(0xFF9A9DA5),
+                                # kt: fontSize = 9.sp
+                            # kt: )
+                        }
+                        # kt: Text(record.title, color = Color.White, fontSize = 13.sp)
+                        # kt: if (record.body.isNotBlank()) {
+                            # kt: Text(record.body, color = Color(0xFFB7B9BF), fontSize = 11.sp)
+                        }
+                        # kt: if (record.dueEpochMs > 0L) {
+                            # kt: Text(
+                                # kt: "DUE · \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.dueEpochMs))}",
+                                # kt: color = Color(0xFFD3A45E),
+                                # kt: fontSize = 9.sp
+                            # kt: )
+                        }
+                        # kt: if (record.status != 2) {
+                            # kt: Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                # kt: if (record.status == 0) {
+                                    # kt: OutlinedButton(
+                                        # kt: onClick = { transition(record, 1) },
+                                        # kt: enabled = !loading
+                                    # kt: ) { Text("ARCHIVE", fontSize = 9.sp) }
+                                # kt: } else {
+                                    # kt: OutlinedButton(
+                                        # kt: onClick = { transition(record, 0) },
+                                        # kt: enabled = !loading
+                                    # kt: ) { Text("RESTORE", fontSize = 9.sp) }
+                                }
+                                # kt: TextButton(
+                                    # kt: onClick = { crystallizeTarget = record },
+                                    # kt: enabled = !loading
+                                # kt: ) { Text("CRYSTALLIZE", fontSize = 9.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+            # kt: if (visibleRecords.isEmpty()) {
+                # kt: item {
+                    # kt: Text(
+                        # kt: if (loading) "Loading local Capsule…" else "Nothing here yet. Create the first record.",
+                        # kt: color = Color(0xFF9A9DA5),
+                        # kt: fontSize = 11.sp,
+                        # kt: modifier = Modifier.padding(12.dp)
+                    # kt: )
+                }
+            }
+        }
+        # kt: Text(
+            # kt: "OFFLINE · NO CLOUD SYNC · NO PUSH DELIVERY · CRYSTALLIZED RECORDS ARE TERMINAL",
+            # kt: color = Color(0xFF777E89),
+            # kt: fontSize = 8.sp
+        # kt: )
+    }
+
+    # kt: crystallizeTarget?.let { record ->
+        # kt: AlertDialog(
+            # kt: onDismissRequest = { crystallizeTarget = null },
+            # kt: title = { Text("Crystallize record?") },
+            # kt: text = { Text("“\${record.title}” becomes read-only and cannot be restored through the normal lifecycle.") },
+            # kt: confirmButton = {
+                # kt: TextButton(onClick = {
+                    # kt: crystallizeTarget = null
+                    # kt: transition(record, 2)
+                # kt: }) { Text("CRYSTALLIZE") }
+            # kt: },
+            # kt: dismissButton = {
+                # kt: TextButton(onClick = { crystallizeTarget = null }) { Text("CANCEL") }
+            }
+        # kt: )
+    }
+}
+}

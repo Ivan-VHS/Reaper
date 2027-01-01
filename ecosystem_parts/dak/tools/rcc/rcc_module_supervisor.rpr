@@ -1,0 +1,535 @@
+# Converted from Python (syntax fallback): tools/rcc/rcc_module_supervisor.py
+# Original SyntaxError: expected an indented block after 'try' statement on line 19 (line 20)
+
+# #!/usr/bin/env python3
+# """Generation-based RCC module supervisor for isolated Linux workers.
+#
+# A module is a shared object loaded only inside a bubblewrap child process.
+# This supervisor verifies artifact identity, asks a trusted receipt verifier,
+# health-checks a candidate, atomically publishes its generation and retains the
+# previous worker until its outstanding leases have drained. It never auto-loads
+# modules from a persisted manifest after reboot.
+# """
+# from __future__ import annotations
+#
+# import hashlib
+# import json
+# import os
+# import pathlib
+# import platform
+# import re
+# try:
+#     try:
+#     import resource
+# except ImportError:  # This backend is Linux-only.
+#     resource = None  # type: ignore[assignment]
+# except ImportError:  # This backend is Linux-only.
+#     resource = None  # type: ignore[assignment]
+# import select
+# import shutil
+# import signal
+# import struct
+# import subprocess
+# import tempfile
+# import threading
+# import time
+# from dataclasses import dataclass
+# from typing import Callable
+#
+#
+# MAX_FRAME_BYTES = 1024 * 1024
+# MAX_MODULE_BYTES = 64 * 1024 * 1024
+# FEATURE_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$")
+#
+#
+# class ModuleSupervisorError(RuntimeError):
+#     pass
+#
+#
+# def _safe_feature(feature_id: str) -> str:
+#     if not isinstance(feature_id, str) or len(feature_id) > 128:
+#         raise ModuleSupervisorError("invalid-feature-id")
+#     if not FEATURE_PATTERN.fullmatch(feature_id):
+#         raise ModuleSupervisorError("invalid-feature-id")
+#     return feature_id
+#
+#
+# def _inside(root: pathlib.Path, candidate: pathlib.Path) -> bool:
+#     try:
+#         candidate.relative_to(root)
+#         return True
+#     except ValueError:
+#         return False
+#
+#
+# def _sha256(path: pathlib.Path) -> str:
+#     digest = hashlib.sha256()
+#     with path.open("rb") as stream:
+#         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+#             digest.update(chunk)
+#     return digest.hexdigest()
+#
+#
+# def _mount_readonly(command: list[str], path: pathlib.Path) -> None:
+#     if not path.exists() and not path.is_symlink():
+#         return
+#     target = str(path)
+#     if path.is_symlink():
+#         command.extend(["--symlink", os.readlink(path), target])
+#     elif path.is_dir() or path.is_file():
+#         command.extend(["--ro-bind", target, target])
+#
+#
+# def build_worker_command(
+#     *,
+#     bwrap: str,
+#     worker_path: pathlib.Path,
+#     module_path: pathlib.Path,
+#     feature_id: str,
+#     generation: int,
+# ) -> list[str]:
+#     if platform.system() != "Linux":
+#         raise ModuleSupervisorError("worker-sandbox-unavailable: linux-bubblewrap-only")
+#     if not bwrap:
+#         raise ModuleSupervisorError("worker-sandbox-unavailable: bubblewrap-required")
+#     command = [
+#         bwrap,
+#         "--unshare-all",
+#         "--die-with-parent",
+#         "--new-session",
+#         "--proc", "/proc",
+#         "--dev", "/dev",
+#         "--tmpfs", "/tmp",
+#         "--dir", "/etc",
+#     ]
+#     for host_path in (
+#         pathlib.Path("/usr"),
+#         pathlib.Path("/bin"),
+#         pathlib.Path("/sbin"),
+#         pathlib.Path("/lib"),
+#         pathlib.Path("/lib64"),
+#         pathlib.Path("/lib32"),
+#         pathlib.Path("/etc/ld.so.cache"),
+#         pathlib.Path("/etc/ld.so.conf"),
+#     ):
+#         _mount_readonly(command, host_path)
+#     command.extend([
+#         "--ro-bind", str(worker_path), "/rcc-worker",
+#         "--ro-bind", str(module_path), "/module.so",
+#         "--clearenv",
+#         "--chdir", "/tmp",
+#         "--setenv", "HOME", "/tmp",
+#         "--setenv", "TMPDIR", "/tmp",
+#         "--setenv", "PATH", "/usr/bin:/bin",
+#         "--",
+#         "/rcc-worker",
+#         "--module", "/module.so",
+#         "--feature-id", feature_id,
+#         "--generation", str(generation),
+#     ])
+#     return command
+#
+#
+# def _apply_worker_limits(
+#     cpu_seconds: int,
+#     memory_bytes: int,
+#     output_bytes: int,
+# ) -> None:
+#     if resource is None:
+#         raise ModuleSupervisorError("worker-resource-limits-unavailable")
+#     if resource is None:
+#         raise ModuleSupervisorError("worker-resource-limits-unavailable")
+#     resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
+#     resource.setrlimit(resource.RLIMIT_AS, (memory_bytes, memory_bytes))
+#     resource.setrlimit(resource.RLIMIT_FSIZE, (output_bytes, output_bytes))
+#     resource.setrlimit(resource.RLIMIT_NOFILE, (16, 16))
+#     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+#     if hasattr(resource, "RLIMIT_NPROC"):
+#         resource.setrlimit(resource.RLIMIT_NPROC, (8, 8))
+#
+#
+# def _read_exact(fd: int, size: int, timeout: float, process: subprocess.Popen[bytes]) -> bytes:
+#     result = bytearray()
+#     deadline = time.monotonic() + timeout
+#     while len(result) < size:
+#         remaining = deadline - time.monotonic()
+#         if remaining <= 0:
+#             raise ModuleSupervisorError("module-response-timeout")
+#         readable, _, _ = select.select([fd], [], [], remaining)
+#         if not readable:
+#             raise ModuleSupervisorError("module-response-timeout")
+#         chunk = os.read(fd, size - len(result))
+#         if not chunk:
+#             code = process.poll()
+#             raise ModuleSupervisorError(f"module-worker-exited:{code}")
+#         result.extend(chunk)
+#     return bytes(result)
+#
+#
+# def _write_all(fd: int, payload: bytes, timeout: float) -> None:
+#     view = memoryview(payload)
+#     offset = 0
+#     deadline = time.monotonic() + timeout
+#     while offset < len(view):
+#         remaining = deadline - time.monotonic()
+#         if remaining <= 0:
+#             raise ModuleSupervisorError("module-request-write-timeout")
+#         _, writable, _ = select.select([], [fd], [], remaining)
+#         if not writable:
+#             raise ModuleSupervisorError("module-request-write-timeout")
+#         try:
+#             written = os.write(fd, view[offset:])
+#         except BrokenPipeError as exc:
+#             raise ModuleSupervisorError("module-worker-closed-input") from exc
+#         if written <= 0:
+#             raise ModuleSupervisorError("module-worker-closed-input")
+#         offset += written
+#
+#
+# class SandboxedWorker:
+#     def __init__(
+#         self,
+#         *,
+#         workspace: str,
+#         artifact_relative: str,
+#         expected_sha256: str,
+#         worker_executable: str,
+#         feature_id: str,
+#         generation: int,
+#         memory_mib: int = 192,
+#         cpu_seconds: int = 30,
+#     ) -> None:
+#         if platform.system() != "Linux":
+#             raise ModuleSupervisorError("worker-sandbox-unavailable: linux-bubblewrap-only")
+#         self._process: subprocess.Popen[bytes] | None = None
+#         self._stderr_file = tempfile.TemporaryFile()
+#         self._feature_id = _safe_feature(feature_id)
+#         self._generation = generation
+#         if generation <= 0:
+#             raise ModuleSupervisorError("invalid-module-generation")
+#         if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256.lower()):
+#             raise ModuleSupervisorError("invalid-artifact-digest")
+#         if not (64 <= memory_mib <= 1024 and 1 <= cpu_seconds <= 120):
+#             raise ModuleSupervisorError("worker-resource-budget-out-of-range")
+#
+#         raw_workspace = pathlib.Path(workspace)
+#         if raw_workspace.is_symlink() or not raw_workspace.is_dir():
+#             raise ModuleSupervisorError("workspace-must-be-real-directory")
+#         workspace_path = raw_workspace.resolve(strict=True)
+#
+#         relative = pathlib.PurePosixPath(artifact_relative.replace("\\", "/"))
+#         if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+#             raise ModuleSupervisorError("artifact-path-traversal-denied")
+#         raw_artifact = workspace_path.joinpath(*relative.parts)
+#         if raw_artifact.is_symlink() or not raw_artifact.is_file():
+#             raise ModuleSupervisorError("artifact-must-be-regular-file")
+#         artifact = raw_artifact.resolve(strict=True)
+#         if not _inside(workspace_path, artifact):
+#             raise ModuleSupervisorError("artifact-outside-workspace")
+#         artifact_info = artifact.stat()
+#         if artifact_info.st_size <= 0 or artifact_info.st_size > MAX_MODULE_BYTES:
+#             raise ModuleSupervisorError("artifact-size-invalid")
+#         with artifact.open("rb") as stream:
+#             if stream.read(4) != b"\x7fELF":
+#                 raise ModuleSupervisorError("artifact-not-elf")
+#         actual_digest = _sha256(artifact)
+#         if actual_digest != expected_sha256.lower():
+#             raise ModuleSupervisorError("artifact-digest-mismatch")
+#
+#         raw_worker = pathlib.Path(worker_executable)
+#         if raw_worker.is_symlink() or not raw_worker.is_file():
+#             raise ModuleSupervisorError("worker-executable-not-regular")
+#         worker = raw_worker.resolve(strict=True)
+#         if not os.access(worker, os.X_OK):
+#             raise ModuleSupervisorError("worker-executable-not-executable")
+#         bwrap = shutil.which("bwrap")
+#         if not bwrap:
+#             raise ModuleSupervisorError("worker-sandbox-unavailable: bubblewrap-required")
+#         command = build_worker_command(
+#             bwrap=bwrap,
+#             worker_path=worker,
+#             module_path=artifact,
+#             feature_id=self._feature_id,
+#             generation=generation,
+#         )
+#         self._process = subprocess.Popen(
+#             command,
+#             stdin=subprocess.PIPE,
+#             stdout=subprocess.PIPE,
+#             stderr=self._stderr_file,
+#             close_fds=True,
+#             bufsize=0,
+#             start_new_session=True,
+#             preexec_fn=lambda: _apply_worker_limits(
+#                 cpu_seconds=cpu_seconds,
+#                 memory_bytes=memory_mib * 1024 * 1024,
+#                 output_bytes=MAX_FRAME_BYTES,
+#             ),
+#         )
+#
+#     @property
+#     def pid(self) -> int:
+#         if self._process is None:
+#             return 0
+#         return self._process.pid
+#
+#     def request(self, payload: bytes, timeout: float = 3.0) -> bytes:
+#         process = self._process
+#         if process is None or process.poll() is not None:
+#             raise ModuleSupervisorError("module-worker-not-running")
+#         if not isinstance(payload, bytes) or not payload or len(payload) > MAX_FRAME_BYTES:
+#             raise ModuleSupervisorError("module-request-size-invalid")
+#         if process.stdin is None or process.stdout is None:
+#             raise ModuleSupervisorError("module-worker-pipes-unavailable")
+#         _write_all(process.stdin.fileno(), struct.pack("!I", len(payload)) + payload, timeout)
+#         header = _read_exact(process.stdout.fileno(), 8, timeout, process)
+#         status, response_bytes = struct.unpack("!II", header)
+#         if response_bytes > MAX_FRAME_BYTES:
+#             raise ModuleSupervisorError("module-response-size-invalid")
+#         if status != 0:
+#             raise ModuleSupervisorError(f"module-call-failed:{status}")
+#         return _read_exact(process.stdout.fileno(), response_bytes, timeout, process) if response_bytes else b""
+#
+#     def close(self, grace_seconds: float = 1.0) -> None:
+#         process = self._process
+#         self._process = None
+#         if process is not None:
+#             if process.stdin is not None:
+#                 try:
+#                     process.stdin.close()
+#                 except OSError:
+#                     pass
+#             try:
+#                 process.wait(timeout=grace_seconds)
+#             except subprocess.TimeoutExpired:
+#                 try:
+#                     os.killpg(process.pid, signal.SIGKILL)
+#                 except ProcessLookupError:
+#                     pass
+#                 process.wait()
+#             for pipe in (process.stdin, process.stdout, process.stderr):
+#                 if pipe is not None:
+#                     try:
+#                         pipe.close()
+#                     except OSError:
+#                         pass
+#         self._stderr_file.close()
+#
+#
+# @dataclass
+# class _Generation:
+#     worker: SandboxedWorker
+#     generation: int
+#     digest: str
+#     module_id: str
+#     leases: int = 0
+#
+#
+# class RccModuleSupervisor:
+#     """In-process coordinator for generation-safe sandbox worker activation."""
+#
+#     def __init__(
+#         self,
+#         state_directory: str,
+#         receipt_verifier: Callable[[dict[str, object]], bool] | None = None,
+#         worker_factory: Callable[..., SandboxedWorker] = SandboxedWorker,
+#     ) -> None:
+#         self._raw_state = pathlib.Path(state_directory)
+#         if self._raw_state.is_symlink():
+#             raise ModuleSupervisorError("state-directory-symlink-denied")
+#         self._raw_state.mkdir(parents=True, exist_ok=True)
+#         self._state_directory = self._raw_state.resolve(strict=True)
+#         self._receipt_verifier = receipt_verifier
+#         self._worker_factory = worker_factory
+#         self._active: dict[str, _Generation] = {}
+#         self._previous: dict[str, _Generation] = {}
+#         self._lock = threading.RLock()
+#
+#     def _manifest_path(self, feature_id: str) -> pathlib.Path:
+#         safe = _safe_feature(feature_id)
+#         key = hashlib.sha256(safe.encode("ascii")).hexdigest()
+#         return self._state_directory / f"{key}.active.json"
+#
+#     def _write_manifest(self, feature_id: str, generation: _Generation) -> None:
+#         path = self._manifest_path(feature_id)
+#         document = {
+#             "schema": "duck.rcc.active-generation.v1",
+#             "feature_id": feature_id,
+#             "generation": generation.generation,
+#             "module_id": generation.module_id,
+#             "sha256": generation.digest,
+#             "worker_pid": generation.worker.pid,
+#             "status": "active-in-current-session",
+#             "reload_after_reboot": False,
+#         }
+#         descriptor, temporary_name = tempfile.mkstemp(
+#             prefix=path.name + ".tmp.", dir=self._state_directory
+#         )
+#         try:
+#             with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+#                 json.dump(document, stream, sort_keys=True, separators=(",", ":"))
+#                 stream.write("\n")
+#                 stream.flush()
+#                 os.fsync(stream.fileno())
+#             os.replace(temporary_name, path)
+#             directory_fd = os.open(self._state_directory, os.O_RDONLY)
+#             try:
+#                 os.fsync(directory_fd)
+#             finally:
+#                 os.close(directory_fd)
+#         except Exception:
+#             try:
+#                 os.unlink(temporary_name)
+#             except OSError:
+#                 pass
+#             raise
+#
+#     def activate(
+#         self,
+#         *,
+#         feature_id: str,
+#         module_id: str,
+#         generation: int,
+#         workspace: str,
+#         artifact_relative: str,
+#         expected_sha256: str,
+#         worker_executable: str,
+#         verification_receipt: dict[str, object],
+#         health_request: bytes = b'{"type":"health"}',
+#     ) -> dict[str, object]:
+#         feature = _safe_feature(feature_id)
+#         if not isinstance(module_id, str) or not module_id or len(module_id) > 96:
+#             raise ModuleSupervisorError("invalid-module-id")
+#         if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+#             raise ModuleSupervisorError("invalid-artifact-digest")
+#         if self._receipt_verifier is None:
+#             raise ModuleSupervisorError("trusted-receipt-verifier-required")
+#         required_true = (
+#             "userland_only",
+#             "contract_verified",
+#             "provenance_verified",
+#             "sandbox_verified",
+#             "network_disabled",
+#             "tests_passed",
+#             "capability_grants_verified",
+#             "user_approved",
+#             "rollback_ready",
+#         )
+#         if not isinstance(verification_receipt, dict):
+#             raise ModuleSupervisorError("verification-receipt-required")
+#         if (
+#             verification_receipt.get("feature_id") != feature or
+#             verification_receipt.get("module_id") != module_id or
+#             verification_receipt.get("generation") != generation or
+#             verification_receipt.get("artifact_sha256") != expected_sha256.lower() or
+#             verification_receipt.get("sandbox_profile") !=
+#                 "bubblewrap.user-namespace.network-isolated.v1" or
+#             not isinstance(verification_receipt.get("capabilities"), list) or
+#             not verification_receipt.get("capabilities")
+#         ):
+#             raise ModuleSupervisorError("verification-receipt-binding-invalid")
+#         if any(verification_receipt.get(key) is not True for key in required_true):
+#             raise ModuleSupervisorError("verification-receipt-gate-missing")
+#         if not self._receipt_verifier(dict(verification_receipt)):
+#             raise ModuleSupervisorError("trusted-receipt-verification-failed")
+#
+#         with self._lock:
+#             current = self._active.get(feature)
+#             if current is not None and generation <= current.generation:
+#                 raise ModuleSupervisorError("module-generation-not-monotonic")
+#             previous = self._previous.get(feature)
+#             if previous is not None and previous.leases != 0:
+#                 raise ModuleSupervisorError("previous-generation-still-in-use")
+#             if previous is not None:
+#                 previous.worker.close()
+#                 self._previous.pop(feature, None)
+#
+#         candidate = self._worker_factory(
+#             workspace=workspace,
+#             artifact_relative=artifact_relative,
+#             expected_sha256=expected_sha256,
+#             worker_executable=worker_executable,
+#             feature_id=feature,
+#             generation=generation,
+#         )
+#         try:
+#             health_bytes = candidate.request(health_request, timeout=3.0)
+#             health = json.loads(health_bytes.decode("utf-8"))
+#             if not isinstance(health, dict) or health.get("status") != "ok":
+#                 raise ModuleSupervisorError("module-health-check-failed")
+#         except Exception:
+#             candidate.close()
+#             raise
+#
+#         staged = _Generation(candidate, generation, expected_sha256.lower(), module_id, 0)
+#         with self._lock:
+#             latest = self._active.get(feature)
+#             if latest is not current:
+#                 candidate.close()
+#                 raise ModuleSupervisorError("active-generation-changed-during-staging")
+#             self._write_manifest(feature, staged)
+#             if current is not None:
+#                 self._previous[feature] = current
+#             self._active[feature] = staged
+#         return {
+#             "status": "active",
+#             "feature_id": feature,
+#             "generation": generation,
+#             "module_id": module_id,
+#             "sha256": expected_sha256.lower(),
+#             "worker_pid": candidate.pid,
+#             "previous_generation_retained": current is not None,
+#         }
+#
+#     def invoke(self, feature_id: str, payload: bytes, timeout: float = 3.0) -> bytes:
+#         feature = _safe_feature(feature_id)
+#         with self._lock:
+#             generation = self._active.get(feature)
+#             if generation is None:
+#                 raise ModuleSupervisorError("active-module-not-found")
+#             generation.leases += 1
+#         try:
+#             return generation.worker.request(payload, timeout=timeout)
+#         finally:
+#             with self._lock:
+#                 generation.leases -= 1
+#
+#     def rollback(self, feature_id: str) -> dict[str, object]:
+#         feature = _safe_feature(feature_id)
+#         with self._lock:
+#             current = self._active.get(feature)
+#             previous = self._previous.get(feature)
+#             if current is None or previous is None:
+#                 raise ModuleSupervisorError("rollback-generation-not-found")
+#             # The failed worker remains in the previous slot until its leases drain.
+#             self._write_manifest(feature, previous)
+#             self._active[feature] = previous
+#             self._previous[feature] = current
+#             return {
+#                 "status": "rolled-back",
+#                 "feature_id": feature,
+#                 "active_generation": previous.generation,
+#                 "failed_generation": current.generation,
+#                 "failed_generation_leases": current.leases,
+#             }
+#
+#     def retire_previous(self, feature_id: str) -> int:
+#         feature = _safe_feature(feature_id)
+#         with self._lock:
+#             previous = self._previous.get(feature)
+#             if previous is None:
+#                 return 0
+#             if previous.leases != 0:
+#                 raise ModuleSupervisorError("previous-generation-still-in-use")
+#             self._previous.pop(feature, None)
+#             pid = previous.worker.pid
+#             previous.worker.close()
+#             return pid
+#
+#     def shutdown(self) -> None:
+#         with self._lock:
+#             generations = list(self._active.values()) + list(self._previous.values())
+#             self._active.clear()
+#             self._previous.clear()
+#         for generation in generations:
+#             generation.worker.close()

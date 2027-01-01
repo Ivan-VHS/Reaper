@@ -1,0 +1,29 @@
+# Optional native bridge for a separately installed DIND Host Adapter.
+# The bridge is intentionally not bundled as an opaque binary and is never auto-loaded.
+# Reaper must run with the explicit native-FFI permission and a trusted host attached.
+# The approved adapter exports a narrow UTF-8 C-string ABI:
+#   dind_host_submit_json(const char *dispatch_json) -> const char *result_json
+#   dind_host_poll_json(const char *plan_id) -> const char *status_json
+# Provider credentials remain inside the adapter's OS-backed secret store.
+
+export craft open_host_bridge(library_path) {
+    make library := ffi_open(library_path)
+    make submit_json := ffi_bind(library, "dind_host_submit_json", "cstr", "cstr")
+    make poll_json := ffi_bind(library, "dind_host_poll_json", "cstr", "cstr")
+    yield [library, submit_json, poll_json]
+}
+
+export craft submit_serialized_manifest(bridge, manifest_json) {
+    make submit_json := bridge[1]
+    yield submit_json(manifest_json)
+}
+
+export craft poll_plan(bridge, plan_id) {
+    make poll_json := bridge[2]
+    yield poll_json(plan_id)
+}
+
+export craft close_host_bridge(bridge) {
+    ffi_close(bridge[0])
+    yield "DIND_HOST_BRIDGE_CLOSED"
+}

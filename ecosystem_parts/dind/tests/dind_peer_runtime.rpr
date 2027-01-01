@@ -1,0 +1,46 @@
+# DIND peer runtime bridge v1 — cross-repository Reaper conformance.
+import "../integrations/peer_runtime.rpr" as peers
+
+assert(peers["dind_peer_mora_profile_valid"](), "DAK Mora profile must validate")
+assert(peers["dind_peer_framebuffer_valid"](1920, 1080, 7680, 32, 8294400),
+    "DAK framebuffer geometry must validate")
+assert(peers["dind_peer_backend_select"](["vulkan", "framebuffer"]) == "vulkan",
+    "DAK backend preference must select Vulkan when declared")
+make title := peers["dind_peer_title_bitmap_svg"]()
+assert(title[0] == "OK", "Reaper Glyphloom must generate deterministic SVG")
+make mark := peers["dind_peer_mark_identicon"](42)
+assert(mark[0] == "OK", "Reaper Markforge must generate an identicon")
+make surface := peers["dind_peer_surface_pattern"](42)
+assert(surface[0] == "OK", "Reaper Surfacecraft must generate a repeat pattern")
+assert(peers["dind_peer_storyboard_graph_valid"](), "Reaper Diagramica graph validation must pass")
+make particles := peers["dind_peer_motion_particles"](42, 1920, 1080)
+assert(particles[0] == "OK", "Reaper Kinetica must create a bounded particle plan")
+
+assert(peers["dind_peer_cpu_profile_valid"](16), "Pytyliki processor contract must accept a valid core count")
+assert(not peers["dind_peer_cpu_profile_valid"](513), "Pytyliki processor contract must reject an out-of-range core count")
+assert(peers["dind_peer_audio_profile_valid"]([48000, 2, "s24le", 512, 40, 60]),
+    "VentuSample offline audio profile must validate")
+assert(peers["dind_peer_audio_callback_policy"]() == "admit-realtime-safe-callback",
+    "VentuSample real-time callback policy must remain explicit")
+make audio_plan := peers["dind_peer_audio_render_plan"](true, true)
+assert(audio_plan[0] == "dispatch-native-dsp-engine" and size(audio_plan[1]) == 5,
+    "VentuSample must return an offline-worker DSP execution plan")
+make external_audio_plan := peers["dind_peer_audio_render_plan"](false, true)
+assert(external_audio_plan[0] == "deny-external-destination",
+    "VentuSample must reject an external output destination")
+make unapproved_audio_plan := peers["dind_peer_audio_render_plan"](true, false)
+assert(unapproved_audio_plan[0] == "deny-user-approval",
+    "VentuSample must reject an offline render without explicit approval")
+assert(peers["dind_peer_oplague_read_limit_valid"](8), "OPlague read-only capability bound must validate")
+assert(peers["dind_peer_colour_engine_test"](), "Kaskad CASCADE-H 53-model self-test must pass")
+make palette := peers["dind_peer_colour_palette"](0.72, 0.08, 0.4)
+assert(palette[0] == true, "Kaskad must produce a model-bounded triadic palette")
+assert(peers["dind_peer_potreby_visual_profile_valid"](), "Potreby presentation profile must validate")
+assert(peers["dind_peer_sam_approval_threshold_valid"](2), "SAM merge approval contract must validate")
+assert(not peers["dind_peer_sam_approval_threshold_valid"](0), "SAM must reject a zero-approval threshold")
+assert(peers["dind_peer_kungen_source_count_valid"](4), "Kungen learning-source contract must validate")
+
+make smoke := peers["dind_peer_runtime_smoke"]()
+assert(smoke[0] == "OK", "all nine peer source modules and bounded contracts must pass the integrated smoke")
+assert(smoke[2] == 9, "integrated peer runtime must report exactly nine owners")
+emit "DIND_PEER_RUNTIME_V1:PASS"

@@ -1,0 +1,113 @@
+# Converted from Python: tools/validate_dak_system_app.py
+# Target language: Reaper (.rpr)
+
+# Validate the single DAK System application and its 22-section ownership contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXPECTED_CORES := ["DAK_SYSTEM_CORE_PLATFORM", "DAK_SYSTEM_CORE_EXECUTION_TRUST", "DAK_SYSTEM_CORE_DEVICE_IO"]
+make EXPECTED_COUNT := 22
+make REQUIRED_FIELDS := ["id", "slug", "title", "core_id", "core_slug", "core_name", "maturity", "required_capability", "description", "readiness", "evidence", "next_gate"]
+craft load_json(path) {
+    # py-with: path.open(encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft main() {
+    make manifest_path := (ROOT / "mora/dak-system-app.v1.json")
+    make manifest := load_json(manifest_path)
+    if (manifest["get"]("schema") != "dak.system-application.v1") {
+        # py-stmt: raise SystemExit('Unexpected DAK System manifest schema')
+    }
+    make app := manifest["get"]("application", {})
+    if ((app["get"]("id") != "dak-system") or (app["get"]("single_instance") != true)) {
+        # py-stmt: raise SystemExit('DAK System must be one single-instance application')
+    }
+    make sections := manifest["get"]("sections")
+    if ((not isinstance(sections, list)) or (len(sections) != EXPECTED_COUNT)) {
+        # py-stmt: raise SystemExit(f'Expected exactly {EXPECTED_COUNT} sections')
+    }
+    make ids := "[section.get('id') for section in sections]"
+    make slugs := "[section.get('slug') for section in sections]"
+    if ((len(set(ids)) != EXPECTED_COUNT) or (len(set(slugs)) != EXPECTED_COUNT)) {
+        # py-stmt: raise SystemExit('Section IDs and slugs must be unique')
+    }
+    make repo_paths := set()
+    each section in sections {
+        make missing := (REQUIRED_FIELDS - section["keys"]())
+        if missing {
+            # py-stmt: raise SystemExit(f"{section.get('id')}: missing fields {sorted(missing)}")
+        }
+        if (not (section["core_id"] in EXPECTED_CORES)) {
+            # py-stmt: raise SystemExit(f"{section['id']}: unknown or missing kernel core owner")
+        }
+        if ((not isinstance(section["evidence"], list)) or (not section["evidence"])) {
+            # py-stmt: raise SystemExit(f"{section['id']}: evidence list must be non-empty")
+        }
+        each relative in section["evidence"] {
+            make candidate := (ROOT / relative)
+            if (not candidate["is_file"]()) {
+                # py-stmt: raise SystemExit(f"{section['id']}: evidence path does not exist: {relative}")
+            }
+            make _ := repo_paths["add"](relative)
+        }
+    }
+    make owners := "{core: 0 for core in EXPECTED_CORES}"
+    each section in sections {
+        # py-aug: owners[section['core_id']] += 1
+    }
+    if (sum(owners["values"]()) != EXPECTED_COUNT) {
+        # py-stmt: raise SystemExit('Every section must have exactly one owner')
+    }
+    make boundaries := manifest["get"]("boundaries", {})
+    if (boundaries["get"]("audio_dsp_owner") != "VentuSample") {
+        # py-stmt: raise SystemExit('Audio/DSP ownership must remain with VentuSample')
+    }
+    make graphics := next("(item for item in sections if item['slug'] == 'graphics-media')")
+    if ((not ("VentuSample" in graphics["readiness"])) and (not ("VentuSample" in graphics["description"]))) {
+        # py-stmt: raise SystemExit('Graphics section must preserve the VentuSample audio boundary')
+    }
+    make mora_apps := load_json((ROOT / "mora/apps.json"))
+    make system_apps := "[item for item in mora_apps.get('built_in_apps', []) if item.get('category') == 'system' and item.get('id') == 'dak-system']"
+    if (len(system_apps) != 1) {
+        # py-stmt: raise SystemExit('Mora must expose exactly one canonical dak-system app entry')
+    }
+    if any("(item.get('id') == 'system-tools' for item in mora_apps.get('built_in_apps', []))") {
+        # py-stmt: raise SystemExit('Legacy system-tools entry must be absorbed into dak-system')
+    }
+    make policy := (ROOT / "mora/system_app_policy.rpr")["read_text"]("utf-8")
+    make native := (ROOT / "mora/native/main.cpp")["read_text"]("utf-8")
+    make browser := (ROOT / "mora/app.js")["read_text"]("utf-8")
+    make host_policy := (ROOT / "mora/native/mora_host_policy.rpr")["read_text"]("utf-8")
+    make cmake := (ROOT / "CMakeLists.txt")["read_text"]("utf-8")
+    each slug in slugs {
+        if (not ("\"" ++ text(slug) ++ "\"" in policy)) {
+            # py-stmt: raise SystemExit(f'Reaper policy is missing section {slug}')
+        }
+    }
+    each required in ["buildSystemCenter", "dak-system-modules", "DAK_MORA_SYSTEM_APP_PATH"] {
+        if (not (required in native)) {
+            # py-stmt: raise SystemExit(f'Native Qt application is missing {required}')
+        }
+    }
+    each required in ["dak-system", "initializeDakSystemPanel", "dak-system-app.v1.json"] {
+        if (not (required in browser)) {
+            # py-stmt: raise SystemExit(f'Mora browser panel is missing {required}')
+        }
+    }
+    if (not ("system_app_action_decision" in host_policy)) {
+        # py-stmt: raise SystemExit('Native Mora host does not route DAK System section access through Reaper')
+    }
+    each required in ["mora/dak-system-app.v1.json", "mora/system_app_policy.rpr", "dak-system-app.v1.json"] {
+        if (not (required in cmake)) {
+            # py-stmt: raise SystemExit(f'Native install graph is missing {required}')
+        }
+    }
+    emit "Validated one DAK System app, " ++ text(EXPECTED_COUNT) ++ " sections, " ++ text(len(repo_paths)) ++ " evidence paths and " ++ text(len(owners)) ++ " kernel-core owners."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

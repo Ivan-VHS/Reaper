@@ -1,0 +1,279 @@
+# Reaper Pattern Workbench
+# Deterministic Idea Matrix Engine + structural classification.
+# Run with the Python reference tree-walk runtime.
+
+craft integer_gcd(left, right) {
+    vary a := left
+    vary b := right
+    loop while b != 0 {
+        make remainder := a % b
+        change a := b
+        change b := remainder
+    }
+    yield a
+}
+
+craft normalize_seed(seed) {
+    make modulus := 2147483647
+    make normalized := ((seed % modulus) + modulus) % modulus
+    when normalized == 0 {
+        yield 1
+    }
+    yield normalized
+}
+
+craft next_seed(seed) {
+    make modulus := 2147483647
+    yield (normalize_seed(seed) * 48271) % modulus
+}
+
+craft matrix_size(axes) {
+    vary total := 1
+    each axis in axes {
+        when size(axis) == 0 {
+            yield 0
+        }
+        change total := total * size(axis)
+    }
+    yield total
+}
+
+craft expand_axis(rows, axis) {
+    vary expanded := []
+    each prefix in rows {
+        each option in axis {
+            change expanded := push(expanded, concat(prefix, [option]))
+        }
+    }
+    yield expanded
+}
+
+craft cartesian_matrix(axes) {
+    vary rows := [[]]
+    each axis in axes {
+        change rows := expand_axis(rows, axis)
+    }
+    yield rows
+}
+
+craft deterministic_indices(total, requested, seed) {
+    when total <= 0 or requested <= 0 {
+        yield []
+    }
+
+    when requested >= total {
+        vary all_indices := []
+        each index in range(0, total) {
+            change all_indices := push(all_indices, index)
+        }
+        yield all_indices
+    }
+
+    make first_roll := next_seed(seed)
+    make second_roll := next_seed(first_roll)
+    make start := first_roll % total
+    vary stride := 1 + (second_roll % total)
+
+    loop while integer_gcd(stride, total) != 1 {
+        change stride := (stride % total) + 1
+    }
+
+    vary selected := []
+    each offset in range(0, requested) {
+        make index := (start + offset * stride) % total
+        change selected := push(selected, index)
+    }
+    yield selected
+}
+
+craft sample_matrix(axes, requested, seed) {
+    make complete := cartesian_matrix(axes)
+    make indexes := deterministic_indices(size(complete), requested, seed)
+    vary sample := []
+    each index in indexes {
+        change sample := push(sample, complete[index])
+    }
+    yield sample
+}
+
+craft score_band(score) {
+    match score {
+        case value if value >= 95 { yield "S+" }
+        case value if value >= 85 { yield "S" }
+        case value if value >= 70 { yield "A" }
+        case value if value >= 50 { yield "B" }
+        case value if value >= 0 { yield "C" }
+        case _ { yield "unrated" }
+    }
+}
+
+craft option_label(value) {
+    match value {
+        case Some(item) if item > 0 { yield "present-positive" }
+        case Some(item) { yield "present-nonpositive" }
+        case None { yield "vacant" }
+    }
+}
+
+craft result_label(value) {
+    match value {
+        case Ok(item) { yield "success: " ++ text(item) }
+        case Err(problem) { yield "failure: " ++ text(problem) }
+    }
+}
+
+craft idea_priority(idea) {
+    match idea {
+        case {"kind": "feature", "impact": impact, "cost": cost}
+            if impact >= 9 and cost <= 3 {
+            yield "must-build"
+        }
+        case {"kind": "feature", "impact": impact, "cost": cost}
+            if impact >= 7 and cost <= 6 {
+            yield "strong-candidate"
+        }
+        case {"kind": "repair", "severity": severity}
+            if severity >= 8 {
+            yield "critical-repair"
+        }
+        case {"kind": "experiment", "confidence": confidence}
+            if confidence >= 80 {
+            yield "validated-experiment"
+        }
+        case _ {
+            yield "backlog"
+        }
+    }
+}
+
+craft describe_axis(axis) {
+    match axis {
+        case [] { yield "empty-axis" }
+        case [first] { yield "single-choice: " ++ text(first) }
+        case [first, second] { yield "two-choices" }
+        case _ { yield "multi-choice" }
+    }
+}
+
+craft classify_record(record) {
+    match record {
+        case {"type": "score", "value": value} {
+            yield score_band(value)
+        }
+        case {"type": "idea", "payload": idea} {
+            yield idea_priority(idea)
+        }
+        case {"type": "option", "payload": value} {
+            yield option_label(value)
+        }
+        case {"type": "result", "payload": value} {
+            yield result_label(value)
+        }
+        case _ {
+            yield "unknown-record"
+        }
+    }
+}
+
+craft classify_records(records) {
+    vary labels := []
+    each record in records {
+        change labels := push(labels, classify_record(record))
+    }
+    yield labels
+}
+
+craft matrix_report(axes, requested, seed) {
+    make total := matrix_size(axes)
+    make sample := sample_matrix(axes, requested, seed)
+    make axis_labels := []
+    each axis in axes {
+        change axis_labels := push(axis_labels, describe_axis(axis))
+    }
+    yield {
+        "seed": normalize_seed(seed),
+        "axis_count": size(axes),
+        "total_combinations": total,
+        "sample_count": size(sample),
+        "axis_profiles": axis_labels,
+        "sample": sample
+    }
+}
+
+craft idea_report(ideas) {
+    vary rows := []
+    each idea in ideas {
+        make priority := idea_priority(idea)
+        change rows := push(rows, {
+            "id": idea["id"],
+            "title": idea["title"],
+            "priority": priority,
+            "score_band": score_band(idea["score"])
+        })
+    }
+    yield rows
+}
+
+craft run_workbench() {
+    make axes := [
+        ["lexer", "parser", "runtime"],
+        ["strict", "balanced"],
+        ["fast", "safe", "portable"]
+    ]
+
+    make ideas := [
+        {
+            "id": "RPR-101",
+            "title": "Typed pattern dispatch",
+            "kind": "feature",
+            "impact": 10,
+            "cost": 3,
+            "score": 98
+        },
+        {
+            "id": "RPR-102",
+            "title": "Incremental parser repair",
+            "kind": "feature",
+            "impact": 8,
+            "cost": 5,
+            "score": 87
+        },
+        {
+            "id": "RPR-103",
+            "title": "Runtime ownership leak",
+            "kind": "repair",
+            "severity": 9,
+            "score": 96
+        },
+        {
+            "id": "RPR-104",
+            "title": "Experimental optimizer",
+            "kind": "experiment",
+            "confidence": 83,
+            "score": 76
+        }
+    ]
+
+    make records := [
+        {"type": "score", "value": 97},
+        {"type": "idea", "payload": ideas[1]},
+        {"type": "option", "payload": some(12)},
+        {"type": "option", "payload": none()},
+        {"type": "result", "payload": ok("compiled")},
+        {"type": "result", "payload": err("contract mismatch")}
+    ]
+
+    make report := matrix_report(axes, 7, 20261223)
+    emit "=== REAPER IDEA MATRIX ==="
+    emit "seed: " ++ text(report["seed"])
+    emit "combinations: " ++ text(report["total_combinations"])
+    emit "sampled: " ++ text(report["sample_count"])
+    emit report["axis_profiles"]
+    emit report["sample"]
+    emit "=== IDEA PRIORITIES ==="
+    emit idea_report(ideas)
+    emit "=== PATTERN CLASSIFICATION ==="
+    emit classify_records(records)
+}
+
+run_workbench()

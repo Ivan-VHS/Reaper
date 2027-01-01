@@ -1,0 +1,24 @@
+# Declarative language capability registration in Reaper.
+
+make core := functionalitet({
+    name: "reaper.core",
+    kind: "language_core_extension",
+    version: "1.0.0",
+    provides: ["core.contracts"],
+    parameters: { abi: "dabi64" }
+})
+functionalitet_register(core)
+
+make sql := functionalitet_extend("reaper.core", {
+    name: "reaper.sql",
+    kind: "Настройщик функционалитета",
+    version: "1.0.0",
+    provides: ["syntax.sql", "query.plan"],
+    parameters: { dialect: "ansi", max_depth: 64 }
+})
+functionalitet_register(sql)
+functionalitet_enable("reaper.sql")
+
+emit functionalitet_supports("reaper.core", "core.contracts")
+emit functionalitet_supports("reaper.sql", "syntax.sql")
+emit size(functionalitet_kinds())

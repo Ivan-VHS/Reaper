@@ -1,0 +1,827 @@
+# Converted from Python: src/kaskad_core/predicates.py
+# Target language: Reaper (.rpr)
+
+# Predicate DAG, finite-domain contracts, and bounded cascade evaluation.
+#
+# K3 arithmetic remains a separate package. This module owns predicate graphs and
+# their deterministic execution contract.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import heapq
+# py-import: import json
+# py-import: import math
+# py-import: from collections import defaultdict, deque
+# py-import: from dataclasses import dataclass
+# py-import: from enum import Enum
+# py-import: from types import MappingProxyType
+# py-import: from typing import Any, Callable, Mapping
+# class KaskadError(ValueError)
+# Base error for the predicate engine.
+# class GraphValidationError(KaskadError)
+craft GraphValidationError____init__(self, errors) {
+    # py-assign: self.errors = errors
+    vary _tmp_assign := errors
+    make _ := super()["__init__"]("; "["join"](errors))
+}
+
+# class CascadeConvergenceError(KaskadError)
+# A bounded cyclic component did not reach a fixed point.
+# class DomainError(KaskadError)
+# An algebraic domain or value is incompatible with an operation.
+# class EdgeKind(str, Enum)
+make DATA := "DATA"
+make GUARD := "GUARD"
+make INVALIDATE := "INVALIDATE"
+make MOD_RESIDUE := "MOD_RESIDUE"
+make FALLBACK := "FALLBACK"
+# class DomainKind(str, Enum)
+make RING_ZM := "ring_zm"
+make FIELD_GF := "field_gf"
+make CUSTOM_NT := "custom_nt"
+craft _integer(value) {
+    yield (isinstance(value, int) and (not isinstance(value, bool)))
+}
+
+craft _prime_64(value) {
+    # Deterministic Miller-Rabin primality test for unsigned 64-bit integers.
+    if ((value < 2) or (value >= bin_op("LShift", 1, 64))) {
+        yield false
+    }
+    make small := [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+    each prime in small {
+        if (value == prime) {
+            yield true
+        }
+        if ((value % prime) == 0) {
+            yield false
+        }
+    }
+    vary odd := (value - 1)
+    vary shifts := 0
+    while ((odd % 2) == 0) {
+        change odd := (odd // 2)
+        change shifts := (shifts + 1)
+    }
+    each base in [2, 325, 9375, 28178, 450775, 9780504, 1795265022] {
+        if ((base % value) == 0) {
+            continue
+        }
+        vary witness := pow(base, odd, value)
+        if (witness in [1, (value - 1)]) {
+            continue
+        }
+        each _ in range((shifts - 1)) {
+            change witness := ((witness * witness) % value)
+            if (witness == (value - 1)) {
+                break
+            }
+        }
+    }
+    yield true
+}
+
+craft _trim_poly(values) {
+    while ((len(values) > 1) and (values[(-1)] == 0)) {
+        make _ := values["pop"]()
+    }
+    yield values
+}
+
+craft _poly_sub(left, right, prime) {
+    make size := max(len(left), len(right))
+    make result := ([0] * size)
+    each index in range(size) {
+        make a := pick((index < len(left)), left[index], 0)
+        make b := pick((index < len(right)), right[index], 0)
+        # py-assign: result[index] = (a - b) % prime
+        vary _tmp_assign := ((a - b) % prime)
+    }
+    yield _trim_poly(result)
+}
+
+craft _poly_divmod(left, right, prime) {
+    make dividend := _trim_poly(left[slice_range(0, nothing)])
+    make divisor := _trim_poly(right[slice_range(0, nothing)])
+    if (divisor == [0]) {
+        # py-stmt: raise DomainError('polynomial divisor must be non-zero')
+    }
+    make quotient := ([0] * max(1, ((len(dividend) - len(divisor)) + 1)))
+    make inverse := pow(divisor[(-1)], (prime - 2), prime)
+    while ((dividend != [0]) and (len(dividend) >= len(divisor))) {
+        make shift := (len(dividend) - len(divisor))
+        make factor := ((dividend[(-1)] * inverse) % prime)
+        # py-assign: quotient[shift] = factor
+        vary _tmp_assign := factor
+        each _item in enumerate(divisor) {
+            # py-assign: dividend[index + shift] = (dividend[index + shift] - factor * coefficient) % prime
+            vary _tmp_assign := ((dividend[(index + shift)] - (factor * coefficient)) % prime)
+        }
+        make _ := _trim_poly(dividend)
+    }
+    yield [_trim_poly(quotient), dividend]
+}
+
+craft _poly_gcd(left, right, prime) {
+    # py-assign: a, b = (_trim_poly(left[:]), _trim_poly(right[:]))
+    vary _tmp_assign := [_trim_poly(left[slice_range(0, nothing)]), _trim_poly(right[slice_range(0, nothing)])]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    while (b != [0]) {
+        # py-assign: _, remainder = _poly_divmod(a, b, prime)
+        change _tmp_assign := _poly_divmod(a, b, prime)
+        make _ := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        # py-assign: a, b = (b, remainder)
+        change _tmp_assign := [b, remainder]
+        change a := _tmp_assign[0]
+        change b := _tmp_assign[1]
+    }
+    if (a == [0]) {
+        yield a
+    }
+    make scale := pow(a[(-1)], (prime - 2), prime)
+    yield _trim_poly("[item * scale % prime for item in a]")
+}
+
+craft _poly_mul_mod(left, right, modulus_poly, prime) {
+    make product := ([0] * ((len(left) + len(right)) - 1))
+    each _item in enumerate(left) {
+        each _item in enumerate(right) {
+            # py-assign: product[i + j] = (product[i + j] + a * b) % prime
+            vary _tmp_assign := ((product[(i + j)] + (a * b)) % prime)
+        }
+    }
+    yield _poly_divmod(product, modulus_poly, prime)[1]
+}
+
+craft _poly_pow_mod(base, exponent, modulus_poly, prime) {
+    vary result := [1]
+    vary factor := _poly_divmod(base, modulus_poly, prime)[1]
+    vary power := exponent
+    while power {
+        if bin_op("BitAnd", power, 1) {
+            change result := _poly_mul_mod(result, factor, modulus_poly, prime)
+        }
+        # py-aug: power >>= 1
+        if power {
+            change factor := _poly_mul_mod(factor, factor, modulus_poly, prime)
+        }
+    }
+    yield result
+}
+
+craft _prime_divisors(value) {
+    make factors := []
+    vary divisor := 2
+    vary remaining := value
+    while ((divisor * divisor) <= remaining) {
+        if ((remaining % divisor) == 0) {
+            make _ := factors["append"](divisor)
+            while ((remaining % divisor) == 0) {
+                change remaining := (remaining // divisor)
+            }
+        }
+        change divisor := pick((divisor == 2), 3, (divisor + 2))
+    }
+    if (remaining > 1) {
+        make _ := factors["append"](remaining)
+    }
+    yield tuple(factors)
+}
+
+craft _irreducible_poly(poly, prime, degree) {
+    # Rabin irreducibility test for a monic polynomial over GF(prime).
+    make modulus_poly := list(poly)
+    make x := [0, 1]
+    each factor in _prime_divisors(degree) {
+        vary power := x
+        each _ in range((degree // factor)) {
+            change power := _poly_pow_mod(power, prime, modulus_poly, prime)
+        }
+        if (_poly_gcd(_poly_sub(power, x, prime), modulus_poly, prime) != [1]) {
+            yield false
+        }
+    }
+    vary power := x
+    each _ in range(degree) {
+        change power := _poly_pow_mod(power, prime, modulus_poly, prime)
+    }
+    yield (power == _poly_divmod(x, modulus_poly, prime)[1])
+}
+
+craft _json_value(value, path) {
+    if ((value == nothing) or isinstance(value, [str, bool])) {
+        yield nothing
+    }
+    if _integer(value) {
+        yield nothing
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise KaskadError(f'{path} must not contain a non-finite number')
+        }
+        yield nothing
+    }
+    if isinstance(value, [list, tuple]) {
+        each _item in enumerate(value) {
+            make _ := _json_value(item, text(path) ++ "[" ++ text(index) ++ "]")
+        }
+        yield nothing
+    }
+    if isinstance(value, dict) {
+        each _item in value["items"]() {
+            if (not isinstance(key, str)) {
+                # py-stmt: raise KaskadError(f'{path} contains a non-text object key')
+            }
+            make _ := _json_value(item, text(path) ++ "." ++ text(key))
+        }
+        yield nothing
+    }
+    # py-stmt: raise KaskadError(f'{path} is not a JSON-compatible value')
+}
+
+craft _canonical_json(value) {
+    make _ := _json_value(value)
+    yield json["dumps"](value, false, false, true, [",", ":"])["encode"]("utf-8")
+}
+
+# class DomainDescriptor
+# py-ann: domain_id: str
+# py-ann: kind: DomainKind | str
+# py-ann: modulus: int
+make degree := 1
+make axiom_hash := ""
+make max_cascade_iter := 64
+make extension_polynomial := []
+craft DomainDescriptor__validate(self) {
+    make errors := []
+    # py-try
+    make kind := DomainKind(self["kind"])
+    # py-except (TypeError, ValueError)
+    yield ["unsupported algebraic domain kind"]
+    if ((not isinstance(self["domain_id"], str)) or (not self["domain_id"]["strip"]())) {
+        make _ := errors["append"]("domain_id must be non-empty text")
+    }
+    if ((not _integer(self["modulus"])) or (not ((2 <= self["modulus"]) and (self["modulus"] < bin_op("LShift", 1, 64))))) {
+        make _ := errors["append"]("modulus must be an unsigned 64-bit integer greater than one")
+    }
+    if ((not _integer(self["degree"])) or (not ((1 <= self["degree"]) and (self["degree"] <= 16)))) {
+        make _ := errors["append"]("degree must be an integer in [1, 16]")
+    }
+    if ((not _integer(self["max_cascade_iter"])) or (not ((1 <= self["max_cascade_iter"]) and (self["max_cascade_iter"] <= 4096)))) {
+        make _ := errors["append"]("max_cascade_iter must be an integer in [1, 4096]")
+    }
+    if errors {
+        yield tuple(errors)
+    }
+    if (kind == DomainKind["RING_ZM"]) {
+        if ((self["degree"] != 1) or self["extension_polynomial"]) {
+            make _ := errors["append"]("Z/mZ requires degree 1 and no extension polynomial")
+        }
+    } else {
+        if (kind == DomainKind["FIELD_GF"]) {
+            if (not _prime_64(self["modulus"])) {
+                make _ := errors["append"]("GF domain characteristic must be prime")
+            }
+            if (self["degree"] == 1) {
+                if self["extension_polynomial"] {
+                    make _ := errors["append"]("GF(p) does not accept an extension polynomial")
+                }
+            } else {
+                make poly := self["extension_polynomial"]
+                if ((len(poly) != (self["degree"] + 1)) or any("(not _integer(item) or not 0 <= item < self.modulus for item in poly)") or (poly[(-1)] != 1)) {
+                    make _ := errors["append"]("GF(p^k) requires a monic degree-k polynomial over GF(p)")
+                } else {
+                    if (not _irreducible_poly(poly, self["modulus"], self["degree"])) {
+                        make _ := errors["append"]("GF(p^k) extension polynomial must be irreducible")
+                    }
+                }
+            }
+        } else {
+            if (kind == DomainKind["CUSTOM_NT"]) {
+                if ((not isinstance(self["axiom_hash"], str)) or (not self["axiom_hash"])) {
+                    make _ := errors["append"]("custom number theory domain requires axiom_hash")
+                }
+            }
+        }
+    }
+    yield tuple(errors)
+}
+
+craft DomainDescriptor___field_coefficients(self, value) {
+    make capacity := (self["modulus"] ** self["degree"])
+    if ((not _integer(value)) or (not ((0 <= value) and (value < capacity)))) {
+        # py-stmt: raise DomainError(f'value must be an integer in [0, {capacity})')
+    }
+    make coefficients := []
+    vary remaining := value
+    each _ in range(self["degree"]) {
+        make _ := coefficients["append"]((remaining % self["modulus"]))
+        change remaining := (remaining // self["modulus"])
+    }
+    yield coefficients
+}
+
+craft DomainDescriptor___pack_field(self, coefficients) {
+    vary result := 0
+    vary multiplier := 1
+    each index in range(self["degree"]) {
+        make coefficient := pick((index < len(coefficients)), coefficients[index], 0)
+        change result := (result + ((coefficient % self["modulus"]) * multiplier))
+        change multiplier := (multiplier * self["modulus"])
+    }
+    yield result
+}
+
+craft DomainDescriptor__add(self, left, right) {
+    make errors := self["validate"]()
+    if errors {
+        # py-stmt: raise DomainError('; '.join(errors))
+    }
+    make kind := DomainKind(self["kind"])
+    if (kind == DomainKind["CUSTOM_NT"]) {
+        # py-stmt: raise DomainError('custom number theory domains do not expose built-in arithmetic')
+    }
+    if (kind == DomainKind["RING_ZM"]) {
+        if ((not _integer(left)) or (not _integer(right))) {
+            # py-stmt: raise DomainError('ring operands must be integers')
+        }
+        yield ((left + right) % self["modulus"])
+    }
+    make a := self["_field_coefficients"](left)
+    make b := self["_field_coefficients"](right)
+    yield self["_pack_field"]("[(x + y) % self.modulus for x, y in zip(a, b)]")
+}
+
+craft DomainDescriptor__multiply(self, left, right) {
+    make errors := self["validate"]()
+    if errors {
+        # py-stmt: raise DomainError('; '.join(errors))
+    }
+    make kind := DomainKind(self["kind"])
+    if (kind == DomainKind["CUSTOM_NT"]) {
+        # py-stmt: raise DomainError('custom number theory domains do not expose built-in arithmetic')
+    }
+    if (kind == DomainKind["RING_ZM"]) {
+        if ((not _integer(left)) or (not _integer(right))) {
+            # py-stmt: raise DomainError('ring operands must be integers')
+        }
+        yield ((left * right) % self["modulus"])
+    }
+    make a := self["_field_coefficients"](left)
+    make b := self["_field_coefficients"](right)
+    if (self["degree"] == 1) {
+        yield ((a[0] * b[0]) % self["modulus"])
+    }
+    make product := ([0] * ((2 * self["degree"]) - 1))
+    each _item in enumerate(a) {
+        each _item in enumerate(b) {
+            # py-assign: product[i + j] = (product[i + j] + x * y) % self.modulus
+            vary _tmp_assign := ((product[(i + j)] + (x * y)) % self["modulus"])
+        }
+    }
+    make reduced := _poly_divmod(product, list(self["extension_polynomial"]), self["modulus"])[1]
+    yield self["_pack_field"](reduced)
+}
+
+craft DomainDescriptor__to_dict(self) {
+    yield {"domain_id": self["domain_id"], "kind": DomainKind(self["kind"])["value"], "modulus": self["modulus"], "degree": self["degree"], "axiom_hash": self["axiom_hash"], "max_cascade_iter": self["max_cascade_iter"], "extension_polynomial": list(self["extension_polynomial"])}
+}
+
+# class GraphNode
+# py-ann: uid: str
+make label := ""
+make step_budget := nothing
+craft GraphNode__to_dict(self) {
+    yield {"uid": self["uid"], "label": self["label"], "step_budget": self["step_budget"]}
+}
+
+# class GraphEdge
+# py-ann: source: str
+# py-ann: target: str
+make kind := EdgeKind["DATA"]
+make domain_id := nothing
+make residue := nothing
+craft GraphEdge__to_dict(self) {
+    yield {"source": self["source"], "target": self["target"], "kind": EdgeKind(self["kind"])["value"], "domain_id": self["domain_id"], "residue": self["residue"]}
+}
+
+# class PredicateGraph
+# py-ann: nodes: tuple[GraphNode, ...]
+# py-ann: edges: tuple[GraphEdge, ...]
+make domains := []
+craft PredicateGraph__to_dict(self) {
+    yield {"schema": "kaskad.predicate-graph.v1", "domains": "[item.to_dict() for item in sorted(self.domains, key=lambda item: item.domain_id)]", "nodes": "[item.to_dict() for item in sorted(self.nodes, key=lambda item: item.uid)]", "edges": "[item.to_dict() for item in sorted(self.edges, key=lambda item: (item.source, item.target, EdgeKind(item.kind).value, item.domain_id or '', -1 if item.residue is None else item.residue))]"}
+}
+
+# @property
+craft PredicateGraph__graph_hash(self) {
+    yield hashlib["sha256"](_canonical_json(self["to_dict"]()))["hexdigest"]()
+}
+
+# class GraphLimits
+make max_nodes := 512
+make max_edges := 4096
+make max_in_degree := 64
+make max_out_degree := 64
+make max_scc_iterations := 256
+# class CompiledPlan
+# py-ann: graph: PredicateGraph
+# py-ann: components: tuple[tuple[str, ...], ...]
+# py-ann: iteration_budgets: tuple[tuple[tuple[str, ...], int], ...]
+# @property
+craft CompiledPlan__graph_hash(self) {
+    yield self["graph"]["graph_hash"]
+}
+
+craft CompiledPlan__to_dict(self) {
+    make graph := self["graph"]["to_dict"]()
+    yield {"schema": "kaskad.predicate-plan.v1", "graph_schema": graph["schema"], "graph_hash": self["graph_hash"], "domains": graph["domains"], "nodes": graph["nodes"], "edges": graph["edges"], "components": "[list(component) for component in self.components]", "iteration_budgets": "[{'component': list(component), 'max_iterations': budget} for component, budget in self.iteration_budgets]"}
+}
+
+# class CascadeResult
+# py-ann: epoch: int
+# py-ann: graph_hash: str
+# py-ann: state_hash: str
+# py-ann: values: Mapping[str, Any]
+# py-ann: executed: tuple[str, ...]
+# py-ann: skipped: tuple[str, ...]
+# py-ann: invalidated: tuple[str, ...]
+# py-ann: iterations: int
+make Evaluator := Callable[[[GraphNode, Mapping[[str, Any]], Mapping[[str, Any]]], Any]]
+craft _components(graph) {
+    make nodes := "{node.uid for node in graph.nodes}"
+    make adjacency := "{uid: [] for uid in nodes}"
+    each edge in graph["edges"] {
+        if ((edge["target"] in nodes) and (edge["source"] in nodes)) {
+            make _ := adjacency[edge["source"]]["append"](edge["target"])
+        }
+    }
+    each values in adjacency["values"]() {
+        make _ := values["sort"]()
+    }
+    make index := 0
+    make indices := {}
+    make lowlink := {}
+    make stack := []
+    make on_stack := set()
+    make found := []
+    craft visit(uid) {
+        # py-stmt: nonlocal index
+        # py-assign: indices[uid] = index
+        vary _tmp_assign := index
+        # py-assign: lowlink[uid] = index
+        change _tmp_assign := index
+        change index := (index + 1)
+        make _ := stack["append"](uid)
+        make _ := on_stack["add"](uid)
+        each target in adjacency[uid] {
+            if (not (target in indices)) {
+                make _ := visit(target)
+                # py-assign: lowlink[uid] = min(lowlink[uid], lowlink[target])
+                change _tmp_assign := min(lowlink[uid], lowlink[target])
+            } else {
+                if (target in on_stack) {
+                    # py-assign: lowlink[uid] = min(lowlink[uid], indices[target])
+                    change _tmp_assign := min(lowlink[uid], indices[target])
+                }
+            }
+        }
+        if (lowlink[uid] == indices[uid]) {
+            make members := []
+            while true {
+                make current := stack["pop"]()
+                make _ := on_stack["remove"](current)
+                make _ := members["append"](current)
+                if (current == uid) {
+                    break
+                }
+            }
+            make _ := found["append"](tuple(sorted(members)))
+        }
+    }
+
+    each uid in sorted(nodes) {
+        if (not (uid in indices)) {
+            make _ := visit(uid)
+        }
+    }
+    make component_of := "{uid: number for number, group in enumerate(found) for uid in group}"
+    make outgoing := "{number: set() for number in range(len(found))}"
+    make indegree := "{number: 0 for number in range(len(found))}"
+    each edge in graph["edges"] {
+        make left := component_of[edge["source"]]
+        make right := component_of[edge["target"]]
+        if ((left != right) and (not (right in outgoing[left]))) {
+            make _ := outgoing[left]["add"](right)
+            # py-aug: indegree[right] += 1
+        }
+    }
+    make ready := []
+    each _item in indegree["items"]() {
+        if (degree == 0) {
+            make _ := heapq["heappush"](ready, [found[number][0], number])
+        }
+    }
+    make ordered := []
+    while ready {
+        # py-assign: _, number = heapq.heappop(ready)
+        vary _tmp_assign := heapq["heappop"](ready)
+        make _ := _tmp_assign[0]
+        make number := _tmp_assign[1]
+        make _ := ordered["append"](found[number])
+        each target in sorted(outgoing[number], "lambda item: found[item][0]") {
+            # py-aug: indegree[target] -= 1
+            if (indegree[target] == 0) {
+                make _ := heapq["heappush"](ready, [found[target][0], target])
+            }
+        }
+    }
+    yield tuple(ordered)
+}
+
+craft validate_graph(graph, limits) {
+    make errors := []
+    if (not isinstance(graph, PredicateGraph)) {
+        yield ["graph must be a PredicateGraph instance"]
+    }
+    each name in ["max_nodes", "max_edges", "max_in_degree", "max_out_degree", "max_scc_iterations"] {
+        make value := getattr(limits, name)
+        if ((not _integer(value)) or (value < 1)) {
+            make _ := errors["append"]("limits." ++ text(name) ++ " must be a positive integer")
+        }
+    }
+    if errors {
+        yield tuple(errors)
+    }
+    if (limits["max_nodes"] > 800) {
+        yield ["limits.max_nodes must not exceed the Python reference recursion bound (800)"]
+    }
+    if (len(graph["nodes"]) > limits["max_nodes"]) {
+        make _ := errors["append"]("node budget exceeded")
+    }
+    if (len(graph["edges"]) > limits["max_edges"]) {
+        make _ := errors["append"]("edge budget exceeded")
+    }
+    if (not graph["nodes"]) {
+        make _ := errors["append"]("graph must contain at least one node")
+    }
+    make node_ids := set()
+    each node in graph["nodes"] {
+        if ((not isinstance(node["uid"], str)) or (not node["uid"]["strip"]())) {
+            make _ := errors["append"]("node uid must be non-empty text")
+            continue
+        }
+        if (node["uid"] in node_ids) {
+            make _ := errors["append"]("duplicate node uid: " ++ text(node["uid"]))
+        }
+        make _ := node_ids["add"](node["uid"])
+        if (not isinstance(node["label"], str)) {
+            make _ := errors["append"]("invalid node label: " ++ text(node["uid"]))
+        }
+        if ((node["step_budget"] != nothing) and ((not _integer(node["step_budget"])) or (not ((1 <= node["step_budget"]) and (node["step_budget"] <= limits["max_scc_iterations"]))))) {
+            make _ := errors["append"]("invalid step_budget: " ++ text(node["uid"]))
+        }
+    }
+    make domain_map := {}
+    each domain in graph["domains"] {
+        if (not isinstance(domain, DomainDescriptor)) {
+            make _ := errors["append"]("domain entry must be a DomainDescriptor")
+            continue
+        }
+        each issue in domain["validate"]() {
+            make _ := errors["append"]("domain " ++ text(domain["domain_id"]) ++ ": " ++ text(issue))
+        }
+        if (domain["domain_id"] in domain_map) {
+            make _ := errors["append"]("duplicate domain_id: " ++ text(domain["domain_id"]))
+        }
+        # py-assign: domain_map[domain.domain_id] = domain
+        vary _tmp_assign := domain
+    }
+    make seen_edges := set()
+    make indegree := defaultdict(int)
+    make outdegree := defaultdict(int)
+    each edge in graph["edges"] {
+        if (not isinstance(edge, GraphEdge)) {
+            make _ := errors["append"]("edge entry must be a GraphEdge")
+            continue
+        }
+        if ((not (edge["source"] in node_ids)) or (not (edge["target"] in node_ids))) {
+            make _ := errors["append"]("dangling edge: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+            continue
+        }
+        # py-try
+        make kind := EdgeKind(edge["kind"])
+        # py-except (TypeError, ValueError)
+        make _ := errors["append"]("unsupported edge kind: " ++ text(edge["kind"]))
+        continue
+        make key := [edge["source"], edge["target"], kind["value"]]
+        if (key in seen_edges) {
+            make _ := errors["append"]("duplicate edge: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]) ++ ":" ++ text(kind["value"]))
+        }
+        make _ := seen_edges["add"](key)
+        # py-aug: indegree[edge.target] += 1
+        # py-aug: outdegree[edge.source] += 1
+        if (kind == EdgeKind["MOD_RESIDUE"]) {
+            make domain := domain_map["get"]((edge["domain_id"] or ""))
+            if (domain == nothing) {
+                make _ := errors["append"]("MOD_RESIDUE edge requires a known domain: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+            } else {
+                if ((not (DomainKind(domain["kind"]) in [DomainKind["RING_ZM"], DomainKind["FIELD_GF"]])) or (domain["degree"] != 1)) {
+                    make _ := errors["append"]("MOD_RESIDUE edge requires a ring or prime field: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+                }
+            }
+            if ((domain != nothing) and ((not _integer(edge["residue"])) or (not ((0 <= edge["residue"]) and (edge["residue"] < domain["modulus"]))))) {
+                make _ := errors["append"]("MOD_RESIDUE edge has an invalid residue: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+            }
+        } else {
+            if ((edge["domain_id"] != nothing) or (edge["residue"] != nothing)) {
+                make _ := errors["append"]("non-residue edge carries modular metadata: " ++ text(edge["source"]) ++ "->" ++ text(edge["target"]))
+            }
+        }
+    }
+    each uid in sorted(node_ids) {
+        if (indegree[uid] > limits["max_in_degree"]) {
+            make _ := errors["append"]("in-degree budget exceeded: " ++ text(uid))
+        }
+        if (outdegree[uid] > limits["max_out_degree"]) {
+            make _ := errors["append"]("out-degree budget exceeded: " ++ text(uid))
+        }
+    }
+    if errors {
+        yield tuple(errors)
+    }
+    make self_edges := "{(edge.source, edge.target) for edge in graph.edges if edge.source == edge.target}"
+    each component in _components(graph) {
+        make cyclic := ((len(component) > 1) or ([component[0], component[0]] in self_edges))
+        if cyclic {
+            each uid in component {
+                make node := next("(item for item in graph.nodes if item.uid == uid)")
+                if (node["step_budget"] == nothing) {
+                    make _ := errors["append"]("cyclic SCC node lacks step_budget: " ++ text(uid))
+                }
+            }
+        }
+    }
+    yield tuple(errors)
+}
+
+craft compile_graph(graph, limits) {
+    make errors := validate_graph(graph, limits)
+    if errors {
+        # py-stmt: raise GraphValidationError(errors)
+    }
+    make self_edges := "{(edge.source, edge.target) for edge in graph.edges if edge.source == edge.target}"
+    make budgets := []
+    make node_map := "{node.uid: node for node in graph.nodes}"
+    each component in _components(graph) {
+        make cyclic := ((len(component) > 1) or ([component[0], component[0]] in self_edges))
+        if cyclic {
+            make budget := min("(node_map[uid].step_budget for uid in component if node_map[uid].step_budget is not None)")
+            make _ := budgets["append"]([component, budget])
+        }
+    }
+    yield CompiledPlan(graph, _components(graph), tuple(budgets))
+}
+
+craft _changed(left, right) {
+    yield (_canonical_json(left) != _canonical_json(right))
+}
+
+# class CascadeEngine
+# Transactional cascade runner; failed rounds never replace the last snapshot.
+craft CascadeEngine____init__(self) {
+    # py-assign: self._epoch = 0
+    vary _tmp_assign := 0
+    # py-ann: self._snapshot: dict[str, Any] = {}
+}
+
+# @property
+craft CascadeEngine__snapshot(self) {
+    yield MappingProxyType(copy["deepcopy"](self["_snapshot"]))
+}
+
+# @property
+craft CascadeEngine__epoch(self) {
+    yield self["_epoch"]
+}
+
+# @staticmethod
+craft CascadeEngine___active(uid, edges, values, domains) {
+    each edge in edges {
+        if (edge["target"] != uid) {
+            continue
+        }
+        make kind := EdgeKind(edge["kind"])
+        make source_value := values["get"](edge["source"])
+        if ((kind == EdgeKind["GUARD"]) and (source_value != true)) {
+            yield false
+        }
+        if ((kind == EdgeKind["FALLBACK"]) and (source_value != false)) {
+            yield false
+        }
+        if (kind == EdgeKind["MOD_RESIDUE"]) {
+            if (not _integer(source_value)) {
+                yield false
+            }
+            make domain := domains[(edge["domain_id"] or "")]
+            if ((source_value % domain["modulus"]) != edge["residue"]) {
+                yield false
+            }
+        }
+    }
+    yield true
+}
+
+craft CascadeEngine__run(self, plan, evaluator) {
+    if (not isinstance(plan, CompiledPlan)) {
+        # py-stmt: raise TypeError('plan must be a CompiledPlan')
+    }
+    if (not callable(evaluator)) {
+        # py-stmt: raise TypeError('evaluator must be callable')
+    }
+    make supplied := dict((external_inputs or {}))
+    make _ := _json_value(supplied, "$external_inputs")
+    make node_map := "{node.uid: node for node in plan.graph.nodes}"
+    make domains := "{domain.domain_id: domain for domain in plan.graph.domains}"
+    make previous := copy["deepcopy"](self["_snapshot"])
+    vary values := copy["deepcopy"](self["_snapshot"])
+    make executed := []
+    make skipped := set()
+    vary iterations_total := 0
+    make budget_map := dict(plan["iteration_budgets"])
+    make incoming_data := defaultdict(list)
+    each edge in plan["graph"]["edges"] {
+        if (EdgeKind(edge["kind"]) == EdgeKind["DATA"]) {
+            make _ := incoming_data[edge["target"]]["append"](edge)
+        }
+    }
+    each incoming in incoming_data["values"]() {
+        make _ := incoming["sort"]("lambda item: item.source")
+    }
+    each component in plan["components"] {
+        make cyclic := (component in budget_map)
+        make budget := budget_map["get"](component, 1)
+        vary converged := (not cyclic)
+        each _iteration in range(budget) {
+            change iterations_total := (iterations_total + 1)
+            make before := "{uid: copy.deepcopy(values.get(uid)) for uid in component}"
+            make candidate := copy["deepcopy"](values)
+            each uid in component {
+                make node := node_map[uid]
+                if (not self["_active"](uid, plan["graph"]["edges"], values, domains)) {
+                    make _ := skipped["add"](uid)
+                    make _ := candidate["setdefault"](uid, nothing)
+                    continue
+                }
+                make inputs := "{edge.source: copy.deepcopy(values.get(edge.source)) for edge in incoming_data.get(uid, ())}"
+                make result := evaluator(node, MappingProxyType(inputs), MappingProxyType(copy["deepcopy"](supplied)))
+                make _ := _json_value(result, "$.values." ++ text(uid))
+                # py-assign: candidate[uid] = copy.deepcopy(result)
+                vary _tmp_assign := copy["deepcopy"](result)
+                if (not (uid in executed)) {
+                    make _ := executed["append"](uid)
+                }
+            }
+            change values := candidate
+            make after := "{uid: values.get(uid) for uid in component}"
+            if ((not cyclic) or (not _changed(before, after))) {
+                change converged := true
+                break
+            }
+        }
+        if (not converged) {
+            # py-stmt: raise CascadeConvergenceError(f"SCC {','.join(component)} did not converge within {budget} iterations")
+        }
+    }
+    make invalidated := set()
+    make invalidate_edges := defaultdict(list)
+    each edge in plan["graph"]["edges"] {
+        if (EdgeKind(edge["kind"]) == EdgeKind["INVALIDATE"]) {
+            make _ := invalidate_edges[edge["source"]]["append"](edge["target"])
+        }
+    }
+    make queue := deque()
+    each source in sorted(invalidate_edges) {
+        if ((source in previous) and _changed(previous[source], values["get"](source))) {
+            make _ := queue["extend"](sorted(invalidate_edges[source]))
+        }
+    }
+    while queue {
+        make target := queue["popleft"]()
+        if (target in invalidated) {
+            continue
+        }
+        make _ := invalidated["add"](target)
+        make _ := queue["extend"](sorted(invalidate_edges["get"](target, [])))
+    }
+    make state_hash := hashlib["sha256"](_canonical_json(values))["hexdigest"]()
+    make next_epoch := (self["_epoch"] + 1)
+    make committed := copy["deepcopy"](values)
+    # py-assign: self._snapshot = committed
+    vary _tmp_assign := committed
+    # py-assign: self._epoch = next_epoch
+    change _tmp_assign := next_epoch
+    yield CascadeResult(next_epoch, plan["graph_hash"], state_hash, MappingProxyType(copy["deepcopy"](committed)), tuple(executed), tuple(sorted(skipped)), tuple(sorted(invalidated)), iterations_total)
+}

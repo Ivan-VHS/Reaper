@@ -1,0 +1,66 @@
+# Converted from JavaScript Module: tests/mora-cursor-theme.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make read := (path) => readFile(new URL(path, import.meta.url), "utf8")
+
+# mjs: test("DAK Alive defines exactly twenty distinct Russian cursor states", async () => {
+  make manifest := JSON.parse(await read("../mora/cursors/manifest.json"))
+  # mjs: assert.equal(manifest.schema, "dak.cursor-theme.v1");
+  # mjs: assert.equal(manifest.cursors.length, 20);
+  # mjs: assert.equal(manifest.theme.frames, 4);
+  # mjs: assert.equal(manifest.theme.size, 32);
+  # mjs: assert.equal(new Set(manifest.cursors.map((cursor) => cursor.id)).size, 20);
+  # mjs: assert.equal(new Set(manifest.cursors.map((cursor) => cursor.file)).size, 20);
+  # mjs: for (const cursor of manifest.cursors) {
+    # mjs: assert.match(cursor.name, /[А-Яа-яЁё]/, cursor.id + " has a Russian name");
+    # mjs: assert.match(cursor.description, /[А-Яа-яЁё]/, cursor.id + " has a Russian description");
+    # mjs: assert.ok(Array.isArray(cursor.hotspot) && cursor.hotspot.length === 2);
+    # mjs: for (const coordinate of cursor.hotspot) assert.ok(Number.isInteger(coordinate) && coordinate >= 0 && coordinate < 32);
+    # mjs: assert.ok(cursor.duration_ms >= 50 && cursor.duration_ms <= 1000);
+  }
+# mjs: });
+
+# mjs: test("SVG sprite contains one editable animated symbol for every manifest entry", async () => {
+  make manifest := JSON.parse(await read("../mora/cursors/manifest.json"))
+  make sprite := await read("../mora/cursors/cursors.svg")
+  make ids := [...sprite.matchAll(/<symbol\s+id="([^"]+)"/g)].map((match) => match[1])
+  # mjs: assert.equal(ids.length, 20);
+  # mjs: assert.deepEqual(new Set(ids), new Set(manifest.cursors.map((cursor) => cursor.id)));
+  # mjs: assert.equal((sprite.match(/id="motion"/g) || []).length, 20);
+  # mjs: assert.equal((sprite.match(/id="accent"/g) || []).length, 20);
+# mjs: });
+
+# mjs: test("theme builder validates aliases and offers a dependency-free source check", async () => {
+  # mjs: const [builder, docs, readme] = await Promise.all([
+    # mjs: read("../tools/build_mora_cursor_theme.py"),
+    # mjs: read("../docs/desktop/CURSOR_THEME.md"),
+    # mjs: read("../mora/cursors/README.md")
+  # mjs: ]);
+  # mjs: assert.match(builder, /def check_sources/);
+  # mjs: assert.match(builder, /ANIMATION_TRANSFORMS/);
+  # mjs: assert.match(builder, /component_pattern\.fullmatch/);
+  # mjs: assert.match(builder, /refusing to write through a symlinked cursor directory/);
+  # mjs: assert.match(builder, /xcursorgen/);
+  # mjs: assert.match(builder, /python3-cairosvg/);
+  # mjs: assert.match(docs, /XCURSOR_THEME=DAK-Alive/);
+  # mjs: assert.match(readme, /четыре кадра/);
+# mjs: });
+
+# mjs: test("live image installs the cursor generator and selects DAK Alive before starting Mora", async () => {
+  # mjs: const [hook, packages, session] = await Promise.all([
+    # mjs: read("../packaging/live-build/0500-install-dak.hook.chroot"),
+    # mjs: read("../packaging/live-build/dak.list.chroot"),
+    # mjs: read("../packaging/live-build/dak-session")
+  # mjs: ]);
+  # mjs: assert.match(packages, /^xcursorgen$/m);
+  # mjs: assert.match(packages, /^python3-cairosvg$/m);
+  # mjs: assert.match(hook, /build_mora_cursor_theme\.py/);
+  # mjs: assert.match(hook, /\/usr\/share\/icons\/DAK-Alive/);
+  # mjs: assert.match(session, /XCURSOR_THEME=DAK-Alive/);
+  # mjs: assert.match(session, /XCURSOR_SIZE=32/);
+  # mjs: assert.ok(session.indexOf("XCURSOR_THEME=DAK-Alive") < session.indexOf('"$COMPOSITOR" &'));
+# mjs: });

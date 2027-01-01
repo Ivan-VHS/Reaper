@@ -1,0 +1,44 @@
+# Potreby gameplay RPR pack v1.
+# HopeYouRise supplies local decisions; Potreby remains the sole combat authority.
+import "hyr_technology_adapter.rpr" as hyr
+import "../policy/combat_policy.rpr" as combat
+import "../simulation/round_director.rpr" as director
+
+export make POTREBY_GAMEPLAY_PACK_SCHEMA := "potreby.gameplay-rpr-pack/v1"
+export craft potreby_gameplay_pack_profile_valid(rate, players, offline, network_required) {
+    yield rate == 60 and players == 2 and offline == true and network_required == false
+}
+export craft potreby_gameplay_pack_action_mapping(action) {
+    when not hyr["potreby_hyr_action_valid"](action) { yield "unsupported" }
+    when action == "wait" { yield "no-input" }
+    when action == "approach" or action == "strafe_left" or action == "strafe_right" or
+         action == "backstep" or action == "dodge_left" or action == "dodge_right" {
+        yield "directional-input"
+    }
+    when action == "block" { yield "guard-input" }
+    when action == "attack_light" { yield "light-input" }
+    when action == "attack_heavy" { yield "heavy-input" }
+    when action == "ability" { yield "special-input" }
+    when action == "slide" { yield "disabled-no-slide-state" }
+    when action == "feint" { yield "no-op-no-feint-state" }
+    yield "unsupported"
+}
+export craft potreby_gameplay_pack_action_admissible(action, buttons) {
+    when not hyr["potreby_hyr_button_mask_valid"](buttons) { yield false }
+    make mapping := potreby_gameplay_pack_action_mapping(action)
+    yield mapping != "unsupported" and mapping != "disabled-no-slide-state"
+}
+export craft potreby_gameplay_pack_move_valid(move) {
+    yield combat["potreby_move_definition_valid"](move)
+}
+export craft potreby_gameplay_pack_phrase_valid(length, contains_breath) {
+    yield director["phrase_length_is_valid"](length) and
+        director["completed_phrase_has_breath"](length, contains_breath)
+}
+export craft potreby_gameplay_pack_contract_valid() {
+    yield potreby_gameplay_pack_profile_valid(60, 2, true, false) and
+        potreby_gameplay_pack_action_admissible("attack_light", 4) and
+        not potreby_gameplay_pack_action_admissible("slide", 1) and
+        potreby_gameplay_pack_move_valid([4, 2, 11, 60, 17, 10, 3, 10, 8]) and
+        potreby_gameplay_pack_phrase_valid(6, true)
+}

@@ -1,0 +1,25 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.oplague.examples.web.public.index", "OPL Web", "web", 360, 560, "imperial-noir", "document",
+        [
+            ["p.examples.web.public.index.root", "", "window", "root", "OPL Web", "", "visible", 0, "p.examples.web.public.index.session"],
+            ["p.examples.web.public.index.header", "p.examples.web.public.index.root", "header", "topbar", "OPL Web", "", "visible", 0, ""],
+            ["p.examples.web.public.index.main", "p.examples.web.public.index.root", "workspace_grid", "content", "Content area for OPL Web", "", "visible", 0, ""],
+            ["p.examples.web.public.index.heading.1", "p.examples.web.public.index.main", "article", "primary", "One language. One application model.", "", "visible", 0, ""],
+            ["p.examples.web.public.index.control.1", "p.examples.web.public.index.main", "button", "toolbar", "Call the OPL API", "p.examples.web.public.index.action.1", "visible", 1, ""]
+        ],
+        [
+            ["p.examples.web.public.index.action.1", "command", "ui.write", false, "", "p.examples.web.public.index.control.1"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/OPlague", "examples/web/public/index.html", "dbe59069207b098352c6e1fbc52df78c8cfd8954", "OPL Web"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

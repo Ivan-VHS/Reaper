@@ -1,0 +1,36 @@
+# Pytyliki Core v1 — Duck low-level system primitives.
+# Parsed and type/effect checked by pytyliki-source-check; not emitted or executed.
+module duck.system.primitives;
+target x86_64;
+
+fn compare_memory(left: bytes, right: bytes, count: usize) -> u64 effects(memory_read) {
+    return memory.compare(left, right, count);
+}
+
+fn slice_memory(source: bytes, offset: usize, count: usize) -> result_bytes effects(memory_read) {
+    return memory.slice(source, offset, count);
+}
+
+fn load_system_counter(counter: atomic_u32, order: memory_order) -> u32 effects(concurrency) {
+    return atomic.load_u32(counter, order);
+}
+
+fn add_system_counter(counter: atomic_u32, delta: u32, order: memory_order) -> u32 effects(concurrency) {
+    return atomic.fetch_add_u32(counter, delta, order);
+}
+
+fn flush_system_log(writer: io_writer) -> result_void effects(io_write) {
+    return io.flush(writer);
+}
+
+fn system_type_size(type_name: str) -> usize effects(comptime) {
+    return comptime.sizeof(type_name);
+}
+
+fn system_type_alignment(type_name: str) -> usize effects(comptime) {
+    return comptime.alignof(type_name);
+}
+
+fn repeat_system_byte(value: u8, count: usize) -> const_bytes effects(comptime) {
+    return comptime.repeat_u8(value, count);
+}

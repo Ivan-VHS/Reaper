@@ -1,0 +1,14 @@
+import "37_supervised_session_admission.rpr" as safety
+
+make supervised_partner_work := [true, true, true, "controlled", false]
+make unsupervised_partner_work := [true, false, true, "controlled", false]
+make withdrawn_consent := [true, true, false, "controlled", false]
+make home_contact_drill := [true, true, true, "contact", true]
+make individual_non_contact := [false, false, true, "none", true]
+
+assert(safety["practice_session_admission"](supervised_partner_work)[0] == "ACCEPT-PLAN", "consenting supervised partner session may be planned")
+assert(safety["practice_session_admission"](unsupervised_partner_work)[0] == "DENY", "partner contact must require supervision")
+assert(safety["practice_session_admission"](withdrawn_consent)[0] == "DENY", "withdrawn partner consent must deny the plan")
+assert(safety["practice_session_admission"](home_contact_drill)[0] == "DENY", "contact drills at home must be denied")
+assert(safety["practice_session_admission"](individual_non_contact)[0] == "ACCEPT-PLAN", "individual non-contact practice may be planned")
+emit "KUNGEN_REAPER_HOME_SAFETY_CONTRACT_V1:PASS"

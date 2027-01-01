@@ -1,0 +1,83 @@
+# Converted from Python: tests/tools/test_rcc_contract_codegen.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import pathlib
+# py-import: import tempfile
+# py-import: import unittest
+make SCRIPT := (((pathlib["Path"](__file__)["resolve"]()["parents"][2] / "tools") / "rcc") / "rcc_contract_codegen.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("rcc_contract_codegen", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make codegen := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](codegen)
+craft manifest() {
+    yield {"schema": "duck.rcc.capability-module.v1", "module_id": "headphone-descriptor-v1", "feature_id": "settings.audio.headphones.advanced", "device_id": "audio-headphone-endpoint", "device_generation": 3, "abi_version": "DABI64/v1", "target_layer": "userland", "operations": ["audio.endpoint.inspect", "audio.endpoint.pcm_output"]}
+}
+
+# class RccContractCodegenTests(unittest.TestCase)
+craft RccContractCodegenTests__test_generates_deterministic_descriptor_module(self) {
+    make data := manifest()
+    make first := codegen["generate_source"](data)
+    make second := codegen["generate_source"](data)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertIn"]("duck_rcc_module_v1_entry", first)
+    make _ := self["assertIn"]("audio.endpoint.pcm_output", first)
+    make _ := self["assertIn"]("descriptor-only-module-has-no-device-side-effects", first)
+    make _ := self["assertIn"]("health_request[] = \"{\\\"type\\\":\\\"health\\\"}\"", first)
+}
+
+craft RccContractCodegenTests__test_rejects_kernel_target_and_privileged_operations(self) {
+    vary data := manifest()
+    # py-assign: data['target_layer'] = 'kernel'
+    vary _tmp_assign := "kernel"
+    # py-with: self.assertRaisesRegex(codegen.CodegenError, 'privileged-target-layer')
+    make _ := codegen["validate_manifest"](data)
+    change data := manifest()
+    make _ := data["operations"]["append"]("driver.load")
+    # py-with: self.assertRaisesRegex(codegen.CodegenError, 'privileged-operation')
+    make _ := codegen["validate_manifest"](data)
+}
+
+craft RccContractCodegenTests__test_rejects_missing_hardware_evidence_for_audio_settings(self) {
+    make data := manifest()
+    # py-assign: data['operations'] = ['audio.endpoint.pcm_output']
+    vary _tmp_assign := ["audio.endpoint.pcm_output"]
+    # py-with: self.assertRaisesRegex(codegen.CodegenError, 'audio-inventory-evidence')
+    make _ := codegen["validate_manifest"](data)
+}
+
+craft RccContractCodegenTests__test_rejects_duplicate_wildcard_and_unknown_fields(self) {
+    vary data := manifest()
+    make _ := data["operations"]["append"]("audio.endpoint.inspect")
+    # py-with: self.assertRaisesRegex(codegen.CodegenError, 'duplicate-or-wildcard')
+    make _ := codegen["validate_manifest"](data)
+    change data := manifest()
+    # py-assign: data['unexpected'] = 'ignored?'
+    vary _tmp_assign := "ignored?"
+    # py-with: self.assertRaisesRegex(codegen.CodegenError, 'manifest-fields')
+    make _ := codegen["validate_manifest"](data)
+}
+
+craft RccContractCodegenTests__test_writes_atomically_inside_workspace(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := pathlib["Path"](temporary)
+    make _ := (workspace / "manifest.json")["write_text"](json["dumps"](manifest()), "utf-8")
+    make receipt := codegen["generate_to_workspace"](str(workspace), "manifest.json", "generated/module.c")
+    make generated := ((workspace / "generated") / "module.c")
+    make _ := self["assertTrue"](generated["is_file"]())
+    make _ := self["assertEqual"](receipt["status"], "generated")
+    make _ := self["assertIn"]("device_generation", generated["read_text"]("utf-8"))
+}
+
+craft RccContractCodegenTests__test_rejects_output_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := pathlib["Path"](temporary)
+    make _ := (workspace / "manifest.json")["write_text"](json["dumps"](manifest()), "utf-8")
+    # py-with: self.assertRaisesRegex(codegen.CodegenError, 'path-traversal')
+    make _ := codegen["generate_to_workspace"](str(workspace), "manifest.json", "../module.c")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

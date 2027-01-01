@@ -1,0 +1,6 @@
+# Sysmon Pulse command-line entrypoint.
+# Example:
+# reaper tools/sysmon_pulse.rpr --program-args-json '["--json"]'
+import "../automation/reaper/sysmon_pulse_core.rpr" as sysmon
+
+sysmon.sysmon_pulse_main()

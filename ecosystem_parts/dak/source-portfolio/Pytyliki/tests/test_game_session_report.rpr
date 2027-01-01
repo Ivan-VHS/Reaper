@@ -1,0 +1,59 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_game_session_report.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: import json
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from tools.game_session_report import analyze_file, build_game_session_report
+# class GameSessionReportTests(unittest.TestCase)
+craft GameSessionReportTests__test_summarizes_host_load_and_pagefile_pressure(self) {
+    make report := build_game_session_report("quake-era-title", [{"timestamp": 1, "cpu_percent": 20, "memory_percent": 55, "swap_percent": 0, "memory_total_bytes": 1000, "memory_available_bytes": 450}, {"timestamp": 2, "cpu_percent": 96, "memory_percent": 93, "swap_percent": 35, "memory_total_bytes": 1000, "memory_available_bytes": 70}, {"timestamp": 3, "cpu_percent": 84, "memory_percent": 88, "swap_percent": 12, "memory_total_bytes": 1000, "memory_available_bytes": 120}])
+    make _ := self["assertEqual"](report["schema"], "pytyliki.game-session-report.v1")
+    make _ := self["assertEqual"](report["metrics"]["cpu_percent"]["maximum"], 96.0)
+    make _ := self["assertEqual"](report["minimum_available_memory_bytes"], 70)
+    make _ := self["assertEqual"](report["duration_seconds"], 2.0)
+    make _ := self["assertEqual"](report["scope"], "whole_host")
+    make _ := self["assertFalse"](report["per_process_attribution"])
+    make _ := self["assertEqual"](report["alert_count"], 3)
+}
+
+craft GameSessionReportTests__test_accepts_missing_first_cpu_sample(self) {
+    make report := build_game_session_report("sample", [{"timestamp": 1, "cpu_percent": nothing, "memory_percent": 20, "swap_percent": 0}, {"timestamp": 2, "cpu_percent": 45, "memory_percent": 25, "swap_percent": 0}])
+    make _ := self["assertEqual"](report["metrics"]["cpu_percent"]["sample_count"], 1)
+    make _ := self["assertEqual"](report["metrics"]["cpu_percent"]["maximum"], 45.0)
+}
+
+craft GameSessionReportTests__test_custom_threshold_changes_alerts(self) {
+    make report := build_game_session_report("sample", [{"cpu_percent": 65, "memory_percent": 40, "swap_percent": 0}], {"cpu_percent": 60})
+    make _ := self["assertEqual"](report["alert_count"], 1)
+    make _ := self["assertEqual"](report["alerts"][0]["metric"], "cpu_percent")
+}
+
+craft GameSessionReportTests__test_reads_pytyliki_watch_jsonl_output(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(temporary) / "session.jsonl")
+    make rows := [{"timestamp": 1, "cpu_percent": 20, "memory_percent": 40, "swap_percent": 0}, {"timestamp": 2, "cpu_percent": 80, "memory_percent": 70, "swap_percent": 10}]
+    make _ := source["write_text"](("\n"["join"]("(json.dumps(row) for row in rows)") + "\n"), "utf-8")
+    make report := analyze_file(source, "sample-game")
+    make single := (Path(temporary) / "single.jsonl")
+    make _ := single["write_text"]((json["dumps"](rows[0]) + "\n"), "utf-8")
+    make single_report := analyze_file(single, "single-sample")
+    make _ := self["assertEqual"](report["sample_count"], 2)
+    make _ := self["assertEqual"](report["duration_seconds"], 1.0)
+    make _ := self["assertEqual"](single_report["sample_count"], 1)
+}
+
+craft GameSessionReportTests__test_rejects_unbounded_or_invalid_samples(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_game_session_report("sample", [])
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_game_session_report("sample", [{"cpu_percent": 120, "memory_percent": 10, "swap_percent": 0}])
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_game_session_report("sample", [{"cpu_percent": 20, "memory_percent": 10, "swap_percent": 0, "memory_total_bytes": 4, "memory_available_bytes": 5}])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

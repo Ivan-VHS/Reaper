@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_dimension_constructors.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class StudioDimensionConstructorTests(unittest.TestCase)
+craft StudioDimensionConstructorTests__test_all_twenty_dimension_constructors_and_boundaries(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((repository / "frameworks") / "studio_dimension_constructors.rpr")
+    make fixtures := ((repository / "tests") / "studio_dimension_constructors_conformance.rpr")
+    make output := []
+    make program := ((module["read_text"]("utf-8") + "\n\n") + fixtures["read_text"]("utf-8"))
+    make _ := Interpreter(output["append"], 250000)["run"](program, str(fixtures))
+    make _ := self["assertEqual"](output, ["REAPER_STUDIO_DIMENSION_CONSTRUCTORS_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

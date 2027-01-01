@@ -1,0 +1,30 @@
+# Converted from Python: tests/test_potreby_arsenal.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROJECT := ((ROOT / "projects") / "potreby")
+# class PotrebyArsenalTests(unittest.TestCase)
+craft PotrebyArsenalTests__test_forty_technique_catalogue_is_shared_by_fifteen(self) {
+    make roster := json["loads"]((PROJECT / "data/fighters.v1.json")["read_text"]("utf-8"))
+    make arsenal := json["loads"]((PROJECT / "data/arsenal.v1.json")["read_text"]("utf-8"))
+    make ids := "{item['id'] for item in arsenal['techniques']}"
+    make source_ids := "{item['id'] for item in arsenal['sources']}"
+    make _ := self["assertEqual"](len(ids), 40)
+    make _ := self["assertEqual"](len(source_ids), 40)
+    make _ := self["assertEqual"](ids, source_ids)
+    make _ := self["assertEqual"](len(roster["fighters"]), 15)
+    each fighter in roster["fighters"] {
+        # py-with: self.subTest(fighter=fighter['id'])
+        make _ := self["assertEqual"]("{x['technique_id'] for x in fighter['technique_inheritance']['techniques']}", ids)
+    }
+    make _ := self["assertFalse"](arsenal["policy"]["pairings_or_duos"])
+    make _ := self["assertTrue"](arsenal["policy"]["source_profiles_are_not_selectable_slots"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

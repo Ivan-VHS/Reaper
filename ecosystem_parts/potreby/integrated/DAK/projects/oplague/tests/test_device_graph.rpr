@@ -1,0 +1,92 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_device_graph.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.device_graph import build_compatibility_graph, build_dry_run_plan, extract_inf_compatibility, normalize_hardware_id, summarize_candidate_coverage
+# class DeviceGraphTests(unittest.TestCase)
+craft DeviceGraphTests__test_extracts_only_model_ids_and_architecture(self) {
+    make inf := "\n[Version]\nClass=Net\n[Manufacturer]\n%Vendor%=Models,NTamd64\n[Models.NTamd64]\n%Adapter%=Install, PCI\\VEN_1234&DEV_ABCD\n%USB%=Install, USB\\VID_1234&PID_ABCD\n[Install]\nCopyFiles=Payload\n"
+    make result := extract_inf_compatibility(inf)
+    make _ := self["assertEqual"](result["architectures"], ["x64"])
+    make _ := self["assertEqual"](result["hardware_ids"], ["PCI\\VEN_1234&DEV_ABCD", "USB\\VID_1234&PID_ABCD"])
+}
+
+craft DeviceGraphTests__test_exact_identifier_match_builds_candidate_edge(self) {
+    make devices := [{"pnp_id": "PCI\\VEN_1234&DEV_ABCD", "name": "Network adapter"}]
+    make drivers := [{"driver_id": "network-package", "hardware_ids": ["pci\\ven_1234&dev_abcd"], "architectures": ["amd64"]}]
+    make graph := build_compatibility_graph(devices, drivers, "AMD64")
+    make _ := self["assertEqual"](len(graph["edges"]), 1)
+    make _ := self["assertEqual"]("{node['kind'] for node in graph['nodes']}", ["device", "driver"])
+    make _ := self["assertEqual"](graph["edges"][0]["status"], "exact_identifier_candidate")
+    make _ := self["assertEqual"](graph["edges"][0]["architecture_check"], "passed")
+}
+
+craft DeviceGraphTests__test_near_match_is_not_treated_as_compatible(self) {
+    make graph := build_compatibility_graph([{"pnp_id": "PCI\\VEN_1234&DEV_ABCD"}], [{"hardware_ids": ["PCI\\VEN_1234"]}])
+    make _ := self["assertEqual"](graph["edges"], [])
+}
+
+craft DeviceGraphTests__test_architecture_mismatch_is_explicit(self) {
+    make graph := build_compatibility_graph([{"pnp_id": "USB\\VID_1234&PID_ABCD"}], [{"hardware_ids": ["USB\\VID_1234&PID_ABCD"], "architectures": ["arm64"]}], "x64")
+    make _ := self["assertEqual"](graph["edges"][0]["status"], "architecture_mismatch")
+}
+
+craft DeviceGraphTests__test_dry_run_never_proposes_side_effect(self) {
+    make plan := build_dry_run_plan([{"pnp_id": "USB\\VID_1234&PID_ABCD"}], [{"hardware_ids": ["USB\\VID_1234&PID_ABCD"]}])
+    make _ := self["assertEqual"](plan["mode"], "dry_run")
+    make _ := self["assertFalse"](plan["install_attempted"])
+    make _ := self["assertFalse"](plan["system_modified"])
+    make _ := self["assertEqual"](plan["devices"][0]["proposed_operation"], "none")
+    make _ := self["assertEqual"](plan["summary"]["candidate_edges"], 1)
+    make _ := self["assertEqual"](plan["candidate_coverage"]["devices_with_candidates"], 1)
+}
+
+craft DeviceGraphTests__test_candidate_graph_uses_exact_id_index_and_stable_driver_order(self) {
+    make devices := [{"device_id": "device-1", "hardware_ids": ["USB\\VID_0001", "PCI\\VEN_1234&DEV_ABCD"]}]
+    make drivers := [{"driver_id": "z-driver", "hardware_ids": ["PCI\\VEN_1234&DEV_ABCD"]}, {"driver_id": "a-driver", "hardware_ids": ["USB\\VID_0001"]}]
+    make graph := build_compatibility_graph(devices, drivers)
+    make _ := self["assertEqual"]("[edge['driver_id'] for edge in graph['edges']]", ["a-driver", "z-driver"])
+    make _ := self["assertEqual"]("[edge['matched_ids'][0] for edge in graph['edges']]", ["USB\\VID_0001", "PCI\\VEN_1234&DEV_ABCD"])
+}
+
+craft DeviceGraphTests__test_candidate_graph_rejects_edge_explosion(self) {
+    make devices := "[{'device_id': f'device-{index}', 'pnp_id': 'USB\\\\VID_1234&PID_ABCD'} for index in range(1001)]"
+    make drivers := "[{'driver_id': f'driver-{index:03d}', 'hardware_ids': ['USB\\\\VID_1234&PID_ABCD']} for index in range(100)]"
+    # py-with: self.assertRaisesRegex(ValueError, '100000-edge limit')
+    make _ := build_compatibility_graph(devices, drivers)
+}
+
+craft DeviceGraphTests__test_candidate_coverage_is_aggregated_without_ranking(self) {
+    make graph := build_compatibility_graph([{"device_id": "net-1", "pnp_id": "PCI\\\\VEN_1234&DEV_ABCD"}, {"device_id": "net-2", "pnp_id": "PCI\\\\VEN_1234&DEV_ABCD"}], [{"driver_id": "driver-a", "hardware_ids": ["PCI\\\\VEN_1234&DEV_ABCD"]}])
+    make coverage := summarize_candidate_coverage(graph)
+    make _ := self["assertEqual"](coverage["candidate_edge_count"], 2)
+    make _ := self["assertEqual"](coverage["devices_with_candidates"], 2)
+    make _ := self["assertEqual"](coverage["drivers"][0]["candidate_device_count"], 2)
+    make _ := self["assertIn"]("do not rank drivers", coverage["semantics"])
+}
+
+craft DeviceGraphTests__test_hardware_id_lists_over_limit_are_rejected_not_silently_dropped(self) {
+    make oversized := "[f'USB\\\\VID_{index:04X}' for index in range(257)]"
+    # py-with: self.assertRaisesRegex(ValueError, '256-item limit')
+    make _ := build_compatibility_graph([{"device_id": "device-overflow", "hardware_ids": oversized}], [])
+    # py-with: self.assertRaisesRegex(ValueError, '256-item limit')
+    make _ := build_compatibility_graph([], [{"driver_id": "driver-overflow", "hardware_ids": oversized}])
+}
+
+craft DeviceGraphTests__test_inf_model_identifier_overflow_is_reported(self) {
+    make lines := ["[Models.NTamd64]"]
+    make _ := lines["extend"]("(f'%Device{index}%=Install, USB\\\\VID_{index:04X}' for index in range(257))")
+    # py-with: self.assertRaisesRegex(ValueError, '256-identifier limit')
+    make _ := extract_inf_compatibility("\n"["join"](lines))
+}
+
+craft DeviceGraphTests__test_normalization_rejects_bad_ids(self) {
+    make _ := self["assertEqual"](normalize_hardware_id(" pci/ven_1234 "), "PCI\\VEN_1234")
+    make _ := self["assertEqual"](normalize_hardware_id("../escape"), "")
+    make _ := self["assertEqual"](normalize_hardware_id(""), "")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

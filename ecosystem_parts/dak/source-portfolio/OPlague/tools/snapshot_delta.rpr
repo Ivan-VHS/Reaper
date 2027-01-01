@@ -1,0 +1,66 @@
+# Converted from Python: source-portfolio/OPlague/tools/snapshot_delta.py
+# Target language: Reaper (.rpr)
+
+# Read-only metric deltas between validated OPlague device snapshots.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping
+# py-import: from datetime import datetime, timedelta
+# py-import: from typing import Any
+# py-import: from tools.federation import SNAPSHOT_SCHEMA, _validated_metrics, _validated_snapshot
+craft _capture_time(snapshot, label) {
+    make value := snapshot["get"]("captured_utc")
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError(f'{label}.captured_utc must be date-time text')
+    }
+    # py-try
+    make captured := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'{label}.captured_utc must be ISO 8601') from error
+    if ((captured["tzinfo"] == nothing) or (captured["utcoffset"]() == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must include a timezone')
+    }
+    if (captured["utcoffset"]() != timedelta(0)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must be normalized to UTC')
+    }
+    yield captured
+}
+
+craft build_snapshot_delta(before, after) {
+    # Compare two integrity-checked snapshots without exposing device identities.
+    #
+    #     Metric deltas are descriptive only. A positive delta is not inherently
+    #     good or bad: the meaning depends on the metric and its collection context.
+    #
+    make _ := _validated_snapshot(before, "before")
+    make _ := _validated_snapshot(after, "after")
+    make before_metrics := _validated_metrics(before, "before")
+    make after_metrics := _validated_metrics(after, "after")
+    make before_time := _capture_time(before, "before")
+    make after_time := _capture_time(after, "after")
+    if (after_time <= before_time) {
+        # py-stmt: raise ValueError('after snapshot must be captured later than before snapshot')
+    }
+    make before_sha := before["get"]("snapshot_sha256")
+    make after_sha := after["get"]("snapshot_sha256")
+    if ((not isinstance(before_sha, str)) or (not isinstance(after_sha, str))) {
+        # py-stmt: raise ValueError('snapshots must carry validated SHA-256 digests')
+    }
+    if (set(before_metrics) != set(after_metrics)) {
+        # py-stmt: raise ValueError('snapshot metric dimensions must match')
+    }
+    make metrics := {}
+    make changed := []
+    each name in sorted(before_metrics) {
+        make previous := before_metrics[name]
+        make current := after_metrics[name]
+        make delta := (current - previous)
+        make relative := pick((previous != 0.0), ((delta / previous) * 100.0), nothing)
+        make direction := pick((delta == 0.0), "unchanged", pick((delta > 0.0), "increased", "decreased"))
+        # py-assign: metrics[name] = {'before': previous, 'after': current, 'delta': delta, 'relative_change_percent': relative, 'direction': direction}
+        vary _tmp_assign := {"before": previous, "after": current, "delta": delta, "relative_change_percent": relative, "direction": direction}
+        if (delta != 0.0) {
+            make _ := changed["append"](name)
+        }
+    }
+    yield {"schema": "oplage.snapshot-delta.v1", "mode": "read_only", "before": {"captured_utc": before_time["isoformat"]()["replace"]("+00:00", "Z"), "snapshot_sha256": before_sha}, "after": {"captured_utc": after_time["isoformat"]()["replace"]("+00:00", "Z"), "snapshot_sha256": after_sha}, "metrics": metrics, "changed_metrics": changed, "semantics": "Metric deltas are descriptive. They do not establish device health, driver authenticity, compatibility, safety or a recommended action."}
+}

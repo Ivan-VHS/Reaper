@@ -1,0 +1,229 @@
+# Converted from JavaScript: portal/downloads/app.js
+# Target language: Reaper (.rpr)
+
+# js: "use strict";
+
+make OWNER := "Ivan-VHS"
+make REPOSITORY := "DAK"
+make RELEASES_URL := "https://api.github.com/repos/" + OWNER + "/" + REPOSITORY + "/releases?per_page=100"
+make _ := (id) => document.getElementById(id)
+make deviceSelect := $("device")
+make archSelect := $("architecture")
+vary releases := []
+
+craft setStatus(id, message, kind) {
+  make node := $(id)
+  # js: node.textContent = message;
+  # js: node.className = "status" + (kind ? " " + kind : "");
+}
+
+craft lockLink(id, message) {
+  make node := $(id)
+  # js: node.textContent = message;
+  # js: node.href = "#";
+  # js: node.setAttribute("aria-disabled", "true");
+  # js: node.removeAttribute("download");
+}
+
+craft allowLink(id, asset) {
+  make node := $(id)
+  # js: node.textContent = "Download " + asset.name;
+  # js: node.href = asset.browser_download_url;
+  # js: node.target = "_self";
+  # js: node.rel = "noopener noreferrer";
+  # js: node.removeAttribute("aria-disabled");
+  # js: node.setAttribute("download", "");
+}
+
+craft sidecarFor(asset, assets) {
+  yield assets.find((candidate) =>
+    # js: candidate.name === asset.name + ".sha256" ||
+    # js: candidate.name === asset.name + ".sha256sum"
+  # js: );
+}
+
+craft hasPublishedChecksum(asset, assets) {
+  make digest := typeof asset.digest === "string" && /^sha256:[a-f0-9]{64}$/i.test(asset.digest)
+  yield Boolean(digest || sidecarFor(asset, assets))
+}
+
+craft latestAsset(predicate) {
+  make candidates := []
+  # js: for (const release of releases) {
+    # js: if (release.draft || !Array.isArray(release.assets)) continue;
+    # js: for (const asset of release.assets) {
+      # js: if (predicate(asset, release) && hasPublishedChecksum(asset, release.assets)) {
+        # js: candidates.push({ asset, release });
+      }
+    }
+  }
+  # js: candidates.sort((left, right) =>
+    # js: String(right.release.published_at || right.release.created_at)
+      # js: .localeCompare(String(left.release.published_at || left.release.created_at))
+  # js: );
+  yield candidates[0] || nothing
+}
+
+craft showChecksum(id, asset, release) {
+  make node := $(id)
+  make sidecar := sidecarFor(asset, release.assets)
+  # js: if (sidecar && (sidecar.name === asset.name + ".sha256" ||
+                  # js: sidecar.name === asset.name + ".sha256sum")) {
+    # js: allowLink(id, sidecar);
+    yield nothing
+  }
+  make digest := String(asset.digest || "")
+  # js: node.textContent = digest ? "SHA-256 " + digest.slice(7, 19) + "…" : "Checksum in release";
+  # js: node.href = release.html_url;
+  # js: node.target = "_blank";
+  # js: node.rel = "noopener noreferrer";
+  # js: node.removeAttribute("aria-disabled");
+  # js: node.title = digest || "Open the release and its SHA256SUMS file.";
+}
+
+craft currentProfile() {
+  yield { device: deviceSelect.value, architecture: archSelect.value }
+}
+
+craft renderDownloads() {
+  make profile := currentProfile()
+  # js: lockLink("dak-download", "Not available for this device");
+  # js: lockLink("dak-checksum", "SHA-256");
+  # js: lockLink("apk-download", "Not available for this device");
+  # js: lockLink("apk-checksum", "SHA-256");
+  # js: setStatus("dak-status", "Only published x86_64 images with a checksum are eligible.");
+  # js: setStatus("apk-status", "Only signed DAK ANTHEM release APK files are eligible.");
+
+  # js: if (profile.device === "desktop" && profile.architecture === "x86_64") {
+    make found := latestAsset((asset) => {
+      make name := String(asset.name || "").toLowerCase()
+      yield (name.endsWith(".iso") || name.endsWith(".iso.zst")) &&
+        # js: (name.startsWith("dak") || name.startsWith("duckos"));
+    # js: });
+    # js: if (found) {
+      # js: allowLink("dak-download", found.asset);
+      # js: showChecksum("dak-checksum", found.asset, found.release);
+      make legacy := found.release.tag_name === "duckos-4gib-2026-11-25"
+      # js: setStatus("dak-status",
+        # js: (legacy ? "Earlier experimental preview" : "Published image") +
+        # js: " · " + found.release.tag_name +
+        # js: " · x86_64 BIOS/UEFI. Read release notes; not a complete production OS.",
+        # js: "warn");
+    # js: } else {
+      # js: setStatus("dak-status", "No checksum-backed DAK ISO is currently published.", "error");
+    }
+  # js: } else if (profile.device === "desktop") {
+    # js: setStatus("dak-status", "DAK native image is currently x86_64 only; select x86_64 to see that release.", "warn");
+  # js: } else {
+    # js: setStatus("dak-status", "DAK ISO is a PC boot image and is not offered to phones or tablets.", "warn");
+  }
+
+  # js: if (profile.device === "android" &&
+      # js: (profile.architecture === "arm64" || profile.architecture === "x86_64")) {
+    make found := latestAsset((asset, release) =>
+      # js: String(asset.name || "").toLowerCase().endsWith(".apk") &&
+      # js: String(release.tag_name || "").startsWith("dak-anthem-v"));
+    # js: if (found) {
+      # js: allowLink("apk-download", found.asset);
+      # js: showChecksum("apk-checksum", found.asset, found.release);
+      # js: setStatus("apk-status",
+        # js: "Published signed-release workflow tag " + found.release.tag_name +
+        # js: " · companion app only, not an OS image.", "good");
+    # js: } else {
+      # js: setStatus("apk-status",
+        # js: "No signed DAK ANTHEM APK with a published checksum is available yet. CI debug APKs are not public releases.",
+        # js: "warn");
+    }
+  # js: } else if (profile.device === "android") {
+    # js: setStatus("apk-status",
+      # js: "Choose ARM64 or x86_64 only when you know your device ABI. 32-bit and unknown Android targets are not qualified.",
+      # js: "warn");
+  # js: } else if (profile.device === "ios") {
+    # js: setStatus("apk-status",
+      # js: "Android APK is not compatible with iPhone/iPad. Use the DAK ANTHEM PWA; no iOS OS replacement or IPA is published.",
+      # js: "warn");
+  # js: } else {
+    # js: setStatus("apk-status", "The native companion is an Android package, not a desktop application.", "warn");
+  }
+}
+
+craft detectProfile() {
+  make ua := navigator.userAgent || ""
+  make platform := (navigator.userAgentData && navigator.userAgentData.platform) ||
+    # js: navigator.platform || "";
+  make hint := (platform + " " + ua).toLowerCase()
+  make ipad := /macintosh/.test(hint) && Number(navigator.maxTouchPoints || 0) > 1
+
+  # js: if (/iphone|ipad|ipod/.test(hint) || ipad) {
+    # js: deviceSelect.value = "ios";
+    # js: archSelect.value = "arm64";
+  # js: } else if (/android/.test(hint)) {
+    # js: deviceSelect.value = "android";
+    # js: archSelect.value = "unknown";
+  # js: } else {
+    # js: deviceSelect.value = "desktop";
+    # js: archSelect.value = /arm64|aarch64/.test(hint) ? "arm64" :
+      # js: (/x86_64|win64|x64|amd64/.test(hint) ? "x86_64" : "unknown");
+  }
+  # js: $("detected").textContent = "Detected: " + deviceSelect.value + " · confirm architecture";
+}
+
+craft renderReleaseHistory() {
+  make container := $("releases")
+  make list := releases.filter((release) => !release.draft).slice(0, 8)
+  # js: container.replaceChildren();
+  # js: if (!list.length) {
+    # js: container.textContent = "No public releases were returned by GitHub.";
+    yield nothing
+  }
+
+  # js: for (const release of list) {
+    make row := document.createElement("a")
+    # js: row.className = "release";
+    # js: row.href = release.html_url;
+    # js: row.target = "_blank";
+    # js: row.rel = "noopener noreferrer";
+    make left := document.createElement("span")
+    make title := document.createElement("strong")
+    # js: title.textContent = release.name || release.tag_name;
+    make meta := document.createElement("small")
+    make count := Array.isArray(release.assets) ? release.assets.length : 0
+    # js: meta.textContent = release.tag_name + " · " + count + " attached asset(s) · " +
+      # js: (release.published_at || release.created_at || "date unavailable");
+    # js: left.append(title, meta);
+    make right := document.createElement("span")
+    # js: right.className = "tag";
+    # js: right.textContent = count ? "ASSETS" : "SOURCE ONLY";
+    # js: row.append(left, right);
+    # js: container.append(row);
+  }
+}
+
+craft loadReleases() {
+  # js: $("catalog-state").textContent = "Reading published GitHub releases…";
+  # js: try {
+    make response := await fetch(RELEASES_URL, {
+      # js: headers: { Accept: "application/vnd.github+json" },
+      # js: cache: "no-store"
+    # js: });
+    # js: if (!response.ok) throw new Error("GitHub returned HTTP " + response.status);
+    make value := await response.json()
+    # js: if (!Array.isArray(value)) throw new Error("Invalid release response");
+    # js: releases = value;
+    # js: renderReleaseHistory();
+    # js: $("catalog-state").textContent = releases.length + " public release record(s)";
+    # js: renderDownloads();
+  # js: } catch (error) {
+    # js: $("catalog-state").textContent = "Release lookup unavailable";
+    # js: setStatus("dak-status", "Could not verify published release metadata: " + error.message, "error");
+    # js: setStatus("apk-status", "Could not verify published release metadata. No binary is offered without a fresh lookup.", "error");
+    # js: lockLink("dak-download", "Release lookup unavailable");
+    # js: lockLink("apk-download", "Release lookup unavailable");
+    # js: $("releases").textContent = "GitHub release metadata could not be loaded. Try the repository Releases page directly.";
+  }
+}
+
+# js: deviceSelect.addEventListener("change", renderDownloads);
+# js: archSelect.addEventListener("change", renderDownloads);
+# js: detectProfile();
+# js: loadReleases();

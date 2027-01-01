@@ -1,0 +1,44 @@
+# DIND project persistence through Reaper's bounded JSON file API.
+# Project documents are data; all validation and I/O policy remain in .rpr.
+import "core.rpr" as core
+import "project.rpr" as project
+
+export craft dind_project_path_valid(path) {
+    when not core["dind_text_valid"](path, 1, 2048) {
+        yield false
+    }
+    when not ends_with(lower(path), ".dind") {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_project_save(project_data, path) {
+    make checked := project["dind_project_validate"](project_data)
+    when checked[0] != true {
+        yield core["dind_result"]("error", "DIND-IO-0001",
+            "Project validation failed; no file was written.", checked[1])
+    }
+    when not dind_project_path_valid(path) {
+        yield core["dind_result"]("error", "DIND-IO-0002",
+            "Project path must be a non-empty .dind path.", [])
+    }
+    make saved_path := write_json(path, project_data)
+    yield core["dind_result"]("ok", "DIND-OK",
+        "Project document was written by the Reaper host.", saved_path)
+}
+
+export craft dind_project_load(path) {
+    when not dind_project_path_valid(path) {
+        yield core["dind_result"]("error", "DIND-IO-0003",
+            "Project path must be a non-empty .dind path.", [])
+    }
+    make loaded := read_json(path)
+    make checked := project["dind_project_validate"](loaded)
+    when checked[0] != true {
+        yield core["dind_result"]("error", "DIND-IO-0004",
+            "Project file was read but its document contract is invalid.", checked[1])
+    }
+    yield core["dind_result"]("ok", "DIND-OK",
+        "Project document loaded and validated.", loaded)
+}

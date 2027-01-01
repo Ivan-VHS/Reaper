@@ -1,0 +1,40 @@
+# Bounded block-layer request and merge policy.
+# Native block-device code owns DMA, queue submission and completion interrupts.
+# Request: [id, operation, lba, sectors, sector_bytes, flags, state].
+
+export craft request_valid(request) {
+    when size(request) != 7 or request[0] == "" { yield false }
+    when request[1] != "read" and request[1] != "write" and request[1] != "flush" and request[1] != "discard" { yield false }
+    when request[2] < 0 or (request[4] != 512 and request[4] != 4096) { yield false }
+    when request[1] == "flush" {
+        when request[3] != 0 or request[2] != 0 { yield false }
+    } otherwise {
+        when request[3] <= 0 or request[3] > 1048576 / request[4] { yield false }
+        when request[3] > 9223372036854775807 - request[2] { yield false }
+    }
+    when request[5] != "normal" and request[5] != "ordered" and request[5] != "metadata" { yield false }
+    yield request[6] == "queued" or request[6] == "inflight" or request[6] == "completed" or request[6] == "failed"
+}
+
+export craft merge_decision(left, right) {
+    when not request_valid(left) or not request_valid(right) { yield ["reject", []] }
+    when left[0] == right[0] or left[1] != right[1] or (left[1] != "read" and left[1] != "write") { yield ["reject", []] }
+    when left[4] != right[4] or left[5] != right[5] or left[6] != "queued" or right[6] != "queued" { yield ["reject", []] }
+    when left[3] > 9223372036854775807 - left[2] { yield ["reject", []] }
+    when left[2] + left[3] != right[2] { yield ["reject", []] }
+    when right[3] > 1048576 / right[4] - left[3] { yield ["reject", []] }
+    yield ["merge-policy-only", [left[0] ++ "+" ++ right[0], left[1], left[2], left[3] + right[3], left[4], left[5], "queued"]]
+}
+
+export craft dispatch_decision(request) {
+    when not request_valid(request) or request[6] != "queued" { yield "deny-invalid-request-state" }
+    when request[1] == "flush" { yield "submit-flush-to-trusted-backend" }
+    when request[1] == "write" and (request[5] == "ordered" or request[5] == "metadata") { yield "flush-before-write-policy-only" }
+    yield "submit-to-trusted-backend-policy-only"
+}
+
+export craft completion_state(current, success) {
+    when current != "inflight" { yield "reject-invalid-transition" }
+    when success { yield "completed" }
+    yield "failed"
+}

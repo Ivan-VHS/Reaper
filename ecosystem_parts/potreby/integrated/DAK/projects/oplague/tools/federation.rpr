@@ -1,0 +1,436 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/federation.py
+# Target language: Reaper (.rpr)
+
+# Read-only OPlague snapshot and comparison interchange for Reaper.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import secrets
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from dataclasses import asdict
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+# py-import: from tools.metric_analysis import analyze_device_profiles
+# py-import: from tools.udrv_inspector import PackageError, inspect_package
+make SNAPSHOT_SCHEMA := "oplage.device-snapshot.v1"
+make COMPARISON_SCHEMA := "oplage.device-audit.v1"
+make MAX_DEVICES := 10000
+make MAX_JSON_BYTES := ((16 * 1024) * 1024)
+# class InventoryError(RuntimeError)
+# Raised when a safe read-only PnP inventory cannot be collected.
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _read_json(path) {
+    make source := Path(path)
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise ValueError('JSON input must be a regular, non-symlink file')
+    }
+    if (source["stat"]()["st_size"] > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON file exceeds {MAX_JSON_BYTES} bytes')
+    }
+    make raw := source["read_bytes"]()
+    if (len(raw) > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON file exceeds {MAX_JSON_BYTES} bytes')
+    }
+    # py-try
+    yield json["loads"](raw["decode"]("utf-8"), _unique_object, "lambda value: (_ for _ in ()).throw(ValueError(f'non-finite JSON number: {value}'))")
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'invalid UTF-8 JSON: {error}') from error
+}
+
+craft capture_pnp_devices() {
+    # Run a fixed, non-mutating Get-PnpDevice query on Windows.
+    if (os["name"] != "nt") {
+        # py-stmt: raise InventoryError('PnP inventory is available only on Windows')
+    }
+    make executable := (shutil["which"]("pwsh") or shutil["which"]("powershell"))
+    if (not executable) {
+        # py-stmt: raise InventoryError('PowerShell was not found; no device scan was run')
+    }
+    make command := "$ErrorActionPreference = 'Stop'; Import-Module PnpDevice -ErrorAction Stop; $rows = @(Get-PnpDevice -PresentOnly | Select-Object Status, Class, FriendlyName, InstanceId, Problem); ConvertTo-Json -InputObject $rows -Depth 3 -Compress"
+    make kwargs := {"capture_output": true, "text": true, "encoding": "utf-8", "errors": "replace", "timeout": timeout_seconds, "check": false}
+    if hasattr(subprocess, "CREATE_NO_WINDOW") {
+        # py-assign: kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
+        vary _tmp_assign := subprocess["CREATE_NO_WINDOW"]
+    }
+    # py-try
+    make completed := subprocess["run"]([executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command])
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise InventoryError(f'PowerShell PnP query could not complete: {error}') from error
+    if (completed["returncode"] != 0) {
+        make detail := (completed["stderr"]["strip"]()[slice_range(0, 1000)] or "PowerShell returned a failure code")
+        # py-stmt: raise InventoryError(f'read-only PnP query failed: {detail}')
+    }
+    if (len(completed["stdout"]["encode"]("utf-8")) > MAX_JSON_BYTES) {
+        # py-stmt: raise InventoryError('PnP response exceeds the 16 MiB safety limit')
+    }
+    # py-try
+    vary records := json["loads"]((completed["stdout"] or "[]"))
+    # py-except json.JSONDecodeError
+    # py-stmt: raise InventoryError(f'PowerShell returned invalid JSON: {error}') from error
+    if isinstance(records, dict) {
+        change records := [records]
+    }
+    if ((not isinstance(records, list)) or (len(records) > MAX_DEVICES)) {
+        # py-stmt: raise InventoryError(f'PnP response must contain at most {MAX_DEVICES} devices')
+    }
+    if any("(not isinstance(item, dict) for item in records)") {
+        # py-stmt: raise InventoryError('PnP response contains a non-object device record')
+    }
+    yield records
+}
+
+craft _safe_text(value, limit) {
+    if (value == nothing) {
+        yield ""
+    }
+    yield str(value)["strip"]()[slice_range(0, limit)]
+}
+
+craft _problem_code(value) {
+    if ((value == nothing) or (value == "")) {
+        yield [nothing, false]
+    }
+    if isinstance(value, bool) {
+        yield [nothing, value]
+    }
+    if isinstance(value, int) {
+        yield [value, (value != 0)]
+    }
+    if isinstance(value, str) {
+        make text := value["strip"]()
+        if text["isdecimal"]() {
+            make number := int(text)
+            yield [number, (number != 0)]
+        }
+        yield [nothing, true]
+    }
+    yield [nothing, true]
+}
+
+craft _normalize_devices(devices) {
+    if ((not isinstance(identity_key, bytes)) or (len(identity_key) < 32)) {
+        # py-stmt: raise ValueError('device identity key must contain at least 32 bytes')
+    }
+    if ((not isinstance(devices, [list, tuple])) or (len(devices) > MAX_DEVICES)) {
+        # py-stmt: raise ValueError(f'devices must be a list of at most {MAX_DEVICES} records')
+    }
+    make normalized := []
+    make seen_ids := set()
+    each _item in enumerate(devices) {
+        if (not isinstance(raw, Mapping)) {
+            # py-stmt: raise TypeError(f'devices[{index}] must be an object')
+        }
+        make instance_id := _safe_text(raw["get"]("InstanceId", raw["get"]("instance_id")), 2048)
+        make fingerprint := pick(instance_id, hmac["new"](identity_key, ("b'oplage-device-id-v1\\\\0'" + instance_id["encode"]("utf-8")), hashlib["sha256"])["hexdigest"](), "")
+        if (fingerprint and (fingerprint in seen_ids)) {
+            # py-stmt: raise ValueError(f'duplicate PnP identity at devices[{index}]')
+        }
+        if fingerprint {
+            make _ := seen_ids["add"](fingerprint)
+        }
+        make status := (_safe_text(raw["get"]("Status", raw["get"]("status")), 64) or "Unknown")
+        make device_class := _safe_text(raw["get"]("Class", raw["get"]("class")), 128)
+        make friendly_name := _safe_text(raw["get"]("FriendlyName", raw["get"]("friendly_name")), 256)
+        # py-assign: code, problem_reported = _problem_code(raw.get('Problem', raw.get('problem')))
+        vary _tmp_assign := _problem_code(raw["get"]("Problem", raw["get"]("problem")))
+        make code := _tmp_assign[0]
+        make problem_reported := _tmp_assign[1]
+        make _ := normalized["append"]({"identity_sha256": fingerprint, "friendly_name": friendly_name, "class": device_class, "status": status, "problem_code": code, "problem_reported": problem_reported})
+    }
+    yield normalized
+}
+
+craft build_device_snapshot(devices) {
+    # Build a normalized snapshot; IDs are HMAC-pseudonymized, not plain hashes.
+    #
+    #     Without a caller-managed key, each export gets a fresh ephemeral key so
+    #     identifiers cannot be correlated across snapshots. Supplying the same
+    #     protected key deliberately enables pseudonymous cross-snapshot matching.
+    #
+    make key_scope := pick((identity_key != nothing), "caller_managed", "snapshot_ephemeral")
+    if (identity_key == nothing) {
+        make identity_key := secrets["token_bytes"](32)
+    }
+    if ((not isinstance(identity_key, bytes)) or (len(identity_key) < 32)) {
+        # py-stmt: raise ValueError('identity_key must contain at least 32 bytes')
+    }
+    make normalized := _normalize_devices(devices, identity_key)
+    if ((not isinstance(packages, [list, tuple])) or (len(packages) > 256)) {
+        # py-stmt: raise ValueError('packages must contain at most 256 object records')
+    }
+    if any("(not isinstance(item, Mapping) for item in packages)") {
+        # py-stmt: raise TypeError('package records must be objects')
+    }
+    make total := len(normalized)
+    make ok_count := sum("(item['status'].casefold() == 'ok' and (not item['problem_reported']) for item in normalized)")
+    make problem_count := sum("(item['problem_reported'] for item in normalized)")
+    make class_count := sum("(bool(item['class']) for item in normalized)")
+    make identity_count := sum("(bool(item['identity_sha256']) for item in normalized)")
+    make package_count := len(packages)
+    make valid_packages := sum("(item.get('valid') is True for item in packages)")
+    make denominator := pick(total, float(total), 1.0)
+    make package_denominator := pick(package_count, float(package_count), 1.0)
+    make snapshot := {"schema": SNAPSHOT_SCHEMA, "captured_utc": (captured_utc or datetime["now"](timezone["utc"])["replace"](0)["isoformat"]()["replace"]("+00:00", "Z")), "source": {"provider": provider, "mode": "read_only"}, "identity_protection": {"algorithm": "HMAC-SHA-256", "key_scope": key_scope}, "summary": {"total_devices": total, "ok_devices": ok_count, "problem_devices": problem_count, "other_status_devices": ((total - ok_count) - problem_count), "devices_with_class": class_count, "devices_with_identity": identity_count, "audited_packages": package_count, "valid_packages": valid_packages}, "metrics": {"device_ok_ratio": pick(total, (ok_count / denominator), 0.0), "device_problem_free_ratio": pick(total, ((total - problem_count) / denominator), 0.0), "device_class_coverage_ratio": pick(total, (class_count / denominator), 0.0), "device_identity_coverage_ratio": pick(total, (identity_count / denominator), 0.0), "package_integrity_ratio": pick(package_count, (valid_packages / package_denominator), 0.0), "package_audit_coverage_ratio": pick(package_count, 1.0, 0.0)}, "devices": normalized, "packages": "[dict(item) for item in packages]"}
+    make canonical := json["dumps"](snapshot, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-assign: snapshot['snapshot_sha256'] = hashlib.sha256(canonical).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical)["hexdigest"]()
+    yield snapshot
+}
+
+craft load_identity_key(path) {
+    # Read a caller-managed pseudonymization key without following symlinks.
+    make source := Path(path)
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise ValueError('identity key must be a regular, non-symlink file')
+    }
+    if (source["stat"]()["st_size"] > 4096) {
+        # py-stmt: raise ValueError('identity key file exceeds 4096 bytes')
+    }
+    make key := source["read_bytes"]()
+    if (len(key) < 32) {
+        # py-stmt: raise ValueError('identity key file must contain at least 32 bytes')
+    }
+    yield key
+}
+
+craft export_device_snapshot(devices) {
+    # Export a snapshot only after an explicit operator confirmation.
+    if (user_confirmed != true) {
+        # py-stmt: raise PermissionError('device inventory export requires explicit user confirmation')
+    }
+    yield build_device_snapshot(devices, packages, captured_utc, provider, identity_key)
+}
+
+make _SNAPSHOT_REQUIRED_FIELDS := ["schema", "captured_utc", "source", "summary", "metrics", "devices", "packages", "snapshot_sha256"]
+make _SNAPSHOT_SUMMARY_FIELDS := ["total_devices", "ok_devices", "problem_devices", "other_status_devices", "devices_with_class", "devices_with_identity", "audited_packages", "valid_packages"]
+make _SHA256_PATTERN := re["compile"]("^[0-9a-f]{64}$")
+craft _validated_metrics(snapshot, label) {
+    # Validate the complete v1 envelope, derived summary and canonical digest.
+    if (not isinstance(snapshot, Mapping)) {
+        # py-stmt: raise TypeError(f'{label} must be a JSON object')
+    }
+    if (snapshot["get"]("schema") != SNAPSHOT_SCHEMA) {
+        # py-stmt: raise ValueError(f'{label} must use schema {SNAPSHOT_SCHEMA}')
+    }
+    make keys := set(snapshot)
+    make allowed := bin_op("BitOr", _SNAPSHOT_REQUIRED_FIELDS, ["identity_protection"])
+    make missing := (_SNAPSHOT_REQUIRED_FIELDS - keys)
+    make extra := (keys - allowed)
+    if (missing or extra) {
+        # py-stmt: raise ValueError(f'{label} fields are invalid; missing={sorted(missing)}, extra={sorted(extra)}')
+    }
+    make captured := snapshot["get"]("captured_utc")
+    if (not isinstance(captured, str)) {
+        # py-stmt: raise TypeError(f'{label}.captured_utc must be date-time text')
+    }
+    # py-try
+    make captured_at := datetime["fromisoformat"](captured["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'{label}.captured_utc must be an ISO 8601 date-time') from error
+    if ((captured_at["tzinfo"] == nothing) or (captured_at["utcoffset"]() == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must include a timezone')
+    }
+    make source := snapshot["get"]("source")
+    if ((not isinstance(source, Mapping)) or (set(source) != ["provider", "mode"])) {
+        # py-stmt: raise ValueError(f'{label}.source must contain provider and mode only')
+    }
+    if ((not isinstance(source["get"]("provider"), str)) or (source["get"]("mode") != "read_only")) {
+        # py-stmt: raise ValueError(f'{label}.source must declare a provider and read_only mode')
+    }
+    if ("identity_protection" in snapshot) {
+        make identity := snapshot["identity_protection"]
+        if ((not isinstance(identity, Mapping)) or (set(identity) != ["algorithm", "key_scope"])) {
+            # py-stmt: raise ValueError(f'{label}.identity_protection has an invalid shape')
+        }
+        if ((identity["get"]("algorithm") != "HMAC-SHA-256") or (not (identity["get"]("key_scope") in ["snapshot_ephemeral", "caller_managed"]))) {
+            # py-stmt: raise ValueError(f'{label}.identity_protection is unsupported')
+        }
+    }
+    make summary := snapshot["get"]("summary")
+    if ((not isinstance(summary, Mapping)) or (set(summary) != _SNAPSHOT_SUMMARY_FIELDS)) {
+        # py-stmt: raise ValueError(f'{label}.summary must contain the eight v1 counters')
+    }
+    each _item in summary["items"]() {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 0)) {
+            # py-stmt: raise ValueError(f'{label}.summary.{name} must be a non-negative integer')
+        }
+    }
+    make metrics := snapshot["get"]("metrics")
+    if ((not isinstance(metrics, Mapping)) or (not ((6 <= len(metrics)) and (len(metrics) <= 128)))) {
+        # py-stmt: raise ValueError(f'{label}.metrics must contain 6..128 normalized metrics')
+    }
+    make normalized := {}
+    each _item in metrics["items"]() {
+        if ((not isinstance(name, str)) or (not name["strip"]()) or (len(name) > 128)) {
+            # py-stmt: raise ValueError(f'{label}.metrics contains an invalid name')
+        }
+        if (isinstance(raw, bool) or (not isinstance(raw, [int, float]))) {
+            # py-stmt: raise TypeError(f'{label}.metrics.{name} must be a real number')
+        }
+        # py-try
+        vary value := float(raw)
+        # py-except OverflowError
+        # py-stmt: raise ValueError(f'{label}.metrics.{name} exceeds the float64 range') from error
+        if ((not math["isfinite"](value)) or (not ((0.0 <= value) and (value <= 1.0)))) {
+            # py-stmt: raise ValueError(f'{label}.metrics.{name} must be finite and within [0, 1]')
+        }
+        # py-assign: normalized[name] = value
+        vary _tmp_assign := value
+    }
+    make devices := snapshot["get"]("devices")
+    if ((not isinstance(devices, list)) or (len(devices) > MAX_DEVICES)) {
+        # py-stmt: raise ValueError(f'{label}.devices must contain at most {MAX_DEVICES} records')
+    }
+    each _item in enumerate(devices) {
+        make required := ["identity_sha256", "friendly_name", "class", "status", "problem_code", "problem_reported"]
+        if ((not isinstance(device, Mapping)) or (set(device) != required)) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}] has an invalid shape')
+        }
+        make identity_value := device["get"]("identity_sha256")
+        if ((not isinstance(identity_value, str)) or (identity_value and (_SHA256_PATTERN["fullmatch"](identity_value) == nothing))) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}].identity_sha256 is invalid')
+        }
+        each _item in [["friendly_name", 256], ["class", 128], ["status", 64]] {
+            vary value := device["get"](field)
+            if ((not isinstance(value, str)) or (len(value) > maximum)) {
+                # py-stmt: raise ValueError(f'{label}.devices[{index}].{field} is invalid')
+            }
+        }
+        make problem_code := device["get"]("problem_code")
+        if ((problem_code != nothing) and (isinstance(problem_code, bool) or (not isinstance(problem_code, int)))) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}].problem_code is invalid')
+        }
+        if (not isinstance(device["get"]("problem_reported"), bool)) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}].problem_reported must be boolean')
+        }
+    }
+    make packages := snapshot["get"]("packages")
+    if ((not isinstance(packages, list)) or (len(packages) > 256)) {
+        # py-stmt: raise ValueError(f'{label}.packages must contain at most 256 records')
+    }
+    if any("(not isinstance(package, Mapping) for package in packages)") {
+        # py-stmt: raise ValueError(f'{label}.packages entries must be objects')
+    }
+    make total := len(devices)
+    make ok_count := sum("(device['status'].casefold() == 'ok' and (not device['problem_reported']) for device in devices)")
+    make problem_count := sum("(device['problem_reported'] for device in devices)")
+    make derived := {"total_devices": total, "ok_devices": ok_count, "problem_devices": problem_count, "other_status_devices": ((total - ok_count) - problem_count), "devices_with_class": sum("(bool(device['class']) for device in devices)"), "devices_with_identity": sum("(bool(device['identity_sha256']) for device in devices)"), "audited_packages": len(packages), "valid_packages": sum("(package.get('valid') is True for package in packages)")}
+    if (dict(summary) != derived) {
+        # py-stmt: raise ValueError(f'{label}.summary does not match its device/package records')
+    }
+    make declared_digest := snapshot["get"]("snapshot_sha256")
+    if ((not isinstance(declared_digest, str)) or (_SHA256_PATTERN["fullmatch"](declared_digest) == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_sha256 must be a lowercase SHA-256 digest')
+    }
+    make payload := dict(snapshot)
+    make _ := payload["pop"]("snapshot_sha256")
+    # py-try
+    make canonical := json["dumps"](payload, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ValueError(f'{label} is not canonical JSON data: {error}') from error
+    make actual_digest := hashlib["sha256"](canonical)["hexdigest"]()
+    if (not hmac["compare_digest"](declared_digest, actual_digest)) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_sha256 fingerprint mismatch')
+    }
+    yield dict(sorted(normalized["items"]()))
+}
+
+craft compare_device_snapshots(reference, candidate, pytyliki_library) {
+    # Compare snapshots and optionally cross-check distance through Pytyliki ABI v1.
+    make reference_metrics := _validated_metrics(reference, "reference")
+    make candidate_metrics := _validated_metrics(candidate, "candidate")
+    make comparison := analyze_device_profiles(reference_metrics, candidate_metrics)
+    make result := {"schema": COMPARISON_SCHEMA, "mode": "read_only", "reference_snapshot_sha256": reference["get"]("snapshot_sha256"), "candidate_snapshot_sha256": candidate["get"]("snapshot_sha256"), "comparison": comparison}
+    if (pytyliki_library != nothing) {
+        # py-import: from tools.pytyliki_ffi import euclidean_distance
+        make names := sorted(reference_metrics)
+        make native_distance := euclidean_distance("[reference_metrics[name] for name in names]", "[candidate_metrics[name] for name in names]", pytyliki_library)
+        make python_distance := float(comparison["euclidean_distance"])
+        # py-assign: result['native_cross_check'] = {'backend': 'pytyliki-c-abi-v1', 'library': str(Path(pytyliki_library).expanduser().resolve()), 'euclidean_distance': native_distance, 'python_euclidean_distance': python_distance, 'absolute_error': abs(native_distance - python_distance), 'within_tolerance': math.isclose(native_distance, python_distance, rel_tol=1e-10, abs_tol=1e-12)}
+        vary _tmp_assign := {"backend": "pytyliki-c-abi-v1", "library": str(Path(pytyliki_library)["expanduser"]()["resolve"]()), "euclidean_distance": native_distance, "python_euclidean_distance": python_distance, "absolute_error": abs((native_distance - python_distance)), "within_tolerance": math["isclose"](native_distance, python_distance, 1e-10, 1e-12)}
+    }
+    yield result
+}
+
+craft _package_reports(paths) {
+    make reports := []
+    each package_path in paths {
+        make source := Path(package_path)
+        # py-try
+        make report := inspect_package(source)
+        # py-except (PackageError, OSError, ValueError)
+        make _ := reports["append"]({"file_name": source["name"], "format": "UDRV", "valid": false})
+    }
+    yield reports
+}
+
+craft _emit(value, output) {
+    make text := (json["dumps"](value, false, 2, false) + "\n")
+    if output {
+        make destination := Path(output)
+        if (not destination["parent"]["exists"]()) {
+            # py-stmt: raise ValueError(f'output directory does not exist: {destination.parent}')
+        }
+        make _ := destination["write_text"](text, "utf-8", "\n")
+    }
+    make _ := sys["stdout"]["write"](text)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("OPlague federated, read-only device snapshot and metric comparison")
+    make commands := parser["add_subparsers"]("command", true)
+    make snapshot := commands["add_parser"]("snapshot", "capture current Windows PnP state and optional UDRV checks")
+    make _ := snapshot["add_argument"]("--output", "also write the JSON snapshot to this path")
+    make _ := snapshot["add_argument"]("--confirm-inventory-export", "store_true", "explicitly acknowledge exporting this local device inventory")
+    make _ := snapshot["add_argument"]("--identity-key-file", "optional protected 32-byte-or-longer key for pseudonymous matching across exports")
+    make _ := snapshot["add_argument"]("--package", "append", [], "UDRV directory or ZIP to inspect (repeatable)")
+    make compare := commands["add_parser"]("compare", "compare two saved oplage.device-snapshot.v1 files")
+    make _ := compare["add_argument"]("--reference", true)
+    make _ := compare["add_argument"]("--candidate", true)
+    make _ := compare["add_argument"]("--output", "also write the JSON comparison to this path")
+    make _ := compare["add_argument"]("--pytyliki-library", "explicit absolute path to a trusted Pytyliki ABI v1 shared library")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "snapshot") {
+        if (not args["confirm_inventory_export"]) {
+            # py-stmt: raise PermissionError('snapshot export requires --confirm-inventory-export')
+        }
+        make identity_key := pick(args["identity_key_file"], load_identity_key(args["identity_key_file"]), nothing)
+        vary result := export_device_snapshot(capture_pnp_devices(), _package_reports(args["package"]), args["confirm_inventory_export"], identity_key)
+    } else {
+        vary result := compare_device_snapshots(_read_json(args["reference"]), _read_json(args["candidate"]), args["pytyliki_library"])
+    }
+    make _ := _emit(result, args["output"])
+    # py-except (InventoryError, OSError, ValueError, TypeError, PackageError, PermissionError)
+    emit "OPlague federation: " ++ text(error)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

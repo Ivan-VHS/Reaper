@@ -1,0 +1,156 @@
+# Converted from JavaScript Module: integrated/DAK/tests/aether-win03.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: ARCHETYPES,
+  # mjs: createAetherWin03Markup,
+  # mjs: normalizeAetherState
+# mjs: } from "../ecosystem/mora/aether-win03.js";
+
+make root := new URL("../", import.meta.url)
+make read := (path) => readFile(new URL(path, root), "utf8")
+
+# mjs: test("AETHER-WIN03 creates bounded default task and manual route records", () => {
+  make state := normalizeAetherState(nothing)
+  # mjs: assert.equal(state.version, 1);
+  # mjs: assert.equal(state.theme, "dark");
+  # mjs: assert.equal(state.archetype, "cable");
+  # mjs: assert.equal(state.compact, false);
+  # mjs: assert.equal(state.tasks.length, 3);
+  # mjs: assert.equal(state.routes.length, 3);
+  # mjs: assert.equal(state.selectedRoute, 0);
+  # mjs: assert.ok(state.routes.every((route) => typeof route.note === "string"));
+# mjs: });
+
+# mjs: test("AETHER-WIN03 preserves intentionally empty task and route lists", () => {
+  make state := normalizeAetherState({
+    # mjs: tasks: [],
+    # mjs: routes: [],
+    # mjs: selectedRoute: 8
+  # mjs: });
+  # mjs: assert.deepEqual(state.tasks, []);
+  # mjs: assert.deepEqual(state.routes, []);
+  # mjs: assert.equal(state.selectedRoute, 0);
+# mjs: });
+
+# mjs: test("AETHER-WIN03 normalizes invalid themes, profiles, ids and selected route", () => {
+  make state := normalizeAetherState({
+    # mjs: theme: "system",
+    # mjs: archetype: "__proto__",
+    # mjs: compact: true,
+    # mjs: selectedRoute: 99,
+    # mjs: tasks: [
+      # mjs: { id: "bad id", text: "  <img src=x onerror=alert(1)>  ", done: "true" },
+      # mjs: { id: "bad id", text: "Second task", done: true },
+      # mjs: { id: "ignored", text: "   ", done: false }
+    # mjs: ],
+    # mjs: routes: [
+      # mjs: { id: "node:1", name: "Node 1", note: "  note  " },
+      # mjs: { id: "node:2", text: "Node 2", note: 42 }
+    # mjs: ]
+  # mjs: });
+
+  # mjs: assert.equal(state.theme, "dark");
+  # mjs: assert.equal(state.archetype, "cable");
+  # mjs: assert.equal(state.compact, true);
+  # mjs: assert.equal(state.selectedRoute, 1);
+  # mjs: assert.equal(state.tasks.length, 2);
+  # mjs: assert.equal(state.tasks[0].text, "<img src=x onerror=alert(1)>");
+  # mjs: assert.equal(state.tasks[0].done, false);
+  # mjs: assert.equal(state.tasks[1].done, true);
+  # mjs: assert.notEqual(state.tasks[0].id, state.tasks[1].id);
+  # mjs: assert.equal(state.routes[0].note, "note");
+  # mjs: assert.equal(state.routes[1].note, "");
+# mjs: });
+
+# mjs: test("AETHER-WIN03 enforces record and text limits", () => {
+  make state := normalizeAetherState({
+    # mjs: tasks: Array.from({ length: 120 }, (_, i) => ({
+      # mjs: id: "task-" + i,
+      # mjs: text: "T".repeat(220),
+      # mjs: done: i % 2 === 0
+    # mjs: })),
+    # mjs: routes: Array.from({ length: 50 }, (_, i) => ({
+      # mjs: id: "route-" + i,
+      # mjs: name: "R".repeat(140),
+      # mjs: note: "N".repeat(600)
+    # mjs: }))
+  # mjs: });
+
+  # mjs: assert.equal(state.tasks.length, 100);
+  # mjs: assert.equal(state.routes.length, 32);
+  # mjs: assert.equal(state.tasks[0].text.length, 180);
+  # mjs: assert.equal(state.routes[0].text.length, 100);
+  # mjs: assert.equal(state.routes[0].note.length, 500);
+# mjs: });
+
+# mjs: test("all four archetypes are available and carry distinct semantic accents", () => {
+  # mjs: assert.deepEqual(Object.keys(ARCHETYPES), ["cable", "spectre", "ging", "shanks"]);
+  # mjs: assert.equal(new Set(Object.values(ARCHETYPES).map((profile) => profile.accent)).size, 4);
+  # mjs: assert.ok(Object.values(ARCHETYPES).every((profile) => profile.code && profile.summary));
+# mjs: });
+
+# mjs: test("AETHER-WIN03 markup exposes keyboard and assistive-technology affordances", () => {
+  make markup := createAetherWin03Markup()
+  # mjs: for (const marker of [
+    # mjs: 'data-aether-root',
+    # mjs: 'data-aether-action="theme-toggle"',
+    # mjs: 'data-aether-action="compact-toggle"',
+    # mjs: 'data-aether-archetype="cable"',
+    # mjs: 'data-aether-archetype="spectre"',
+    # mjs: 'data-aether-archetype="ging"',
+    # mjs: 'data-aether-archetype="shanks"',
+    # mjs: 'data-aether-task-form',
+    # mjs: 'data-aether-route-form',
+    # mjs: 'aria-live="polite"',
+    # mjs: 'role="status"',
+    # mjs: 'data-progress-segments'
+  # mjs: ]) {
+    # mjs: assert.ok(markup.includes(marker), "missing markup contract: " + marker);
+  }
+# mjs: });
+
+# mjs: test("MORA exposes AETHER-WIN03 through both its app registry and direct entry", async () => {
+  make app := await read("ecosystem/mora/app.js")
+  make index := await read("ecosystem/mora/index.html")
+  make styles := await read("ecosystem/mora/styles.css")
+  make aetherCss := await read("ecosystem/mora/aether-win03.css")
+  make serviceWorker := await read("ecosystem/mora/service-worker.js")
+  make aetherModule := await read("ecosystem/mora/aether-win03.js")
+
+  # mjs: assert.ok(app.includes('import { createAetherWin03Markup, initializeAetherWin03Panel } from "./aether-win03.js";'));
+  # mjs: assert.ok(app.includes('"aether-win03": { name: "AETHER-WIN03"'));
+  # mjs: assert.ok(app.includes('case "aether-win03":'));
+  # mjs: assert.ok(app.includes("initializeAetherWin03Panel(appWindow)"));
+  # mjs: assert.ok(app.includes('const DUCK_ACCENT = "#FFD700";'));
+  # mjs: assert.equal(app.includes("const DAK_ACCENT ="), false);
+
+  # mjs: assert.ok(index.includes('href="aether-win03.css"'));
+  # mjs: assert.ok(index.includes('href="aether-win03.html"'));
+  # mjs: assert.ok(index.includes("aether-launch-tile"));
+  # mjs: assert.ok(aetherCss.includes('.app-window[data-window="aether-win03"]'));
+  # mjs: assert.ok(aetherCss.includes('@media (max-width: 640px)'));
+  # mjs: assert.ok(aetherCss.includes("@media (prefers-reduced-motion: reduce)"));
+  # mjs: assert.ok(aetherCss.includes("--aether-data: #00d9ff"));
+  # mjs: assert.ok(aetherCss.includes("#f5c518"));
+  # mjs: assert.ok(aetherCss.includes("min-height: 44px"));
+  # mjs: assert.ok(aetherCss.includes(".aether-segment.is-current"));
+  # mjs: assert.ok(aetherModule.includes('classes.push("is-current")'));
+  # mjs: assert.ok(styles.includes(".status-control"));
+  # mjs: assert.ok(serviceWorker.includes('const CACHE = "mora-shell-v11-aether-win03"'));
+  # mjs: for (const asset of ["aether-win03.html", "aether-win03.css", "aether-win03.js"]) {
+    # mjs: assert.ok(serviceWorker.includes('"./' + asset + '"'), "service worker missing " + asset);
+  }
+# mjs: });
+
+# mjs: test("the standalone AETHER entry uses only local assets", async () => {
+  make html := await read("ecosystem/mora/aether-win03.html")
+  # mjs: assert.ok(html.includes('href="aether-win03.css"'));
+  # mjs: assert.ok(html.includes('from "./aether-win03.js"'));
+  # mjs: assert.ok(html.includes('href="./index.html"'));
+  # mjs: assert.equal(/https?:\/\//.test(html), false);
+# mjs: });
+}

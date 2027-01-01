@@ -1,0 +1,167 @@
+# Potreby asset-manifest validation fixtures.
+import "../tools/validate_asset_manifests.rpr" as assets
+
+make move := {
+    "id": "basic_attack",
+    "startup_frames": 5,
+    "active_frames": 2,
+    "recovery_frames": 10,
+    "damage": 80,
+    "hitstun_frames": 12,
+    "blockstun_frames": 7,
+    "range_units": 180,
+    "pushback_units": 45,
+    "hitstop_frames": 4,
+    "hitbox": {
+        "forward_offset_units": 0,
+        "vertical_offset_units": 0,
+        "width_units": 180,
+        "height_units": 120,
+        "active_offset_frames": 0
+    }
+}
+make moveset := {
+    "schema": "potreby.moveset.v1",
+    "version": 1,
+    "moves": [move]
+}
+assert(assets["potreby_validate_moveset_manifest"](moveset)[0],
+    "valid canonical moveset")
+make duplicate_move := {
+    "schema": "potreby.moveset.v1",
+    "version": 1,
+    "moves": [move, move]
+}
+assert(not assets["potreby_validate_moveset_manifest"](duplicate_move)[0],
+    "duplicate move IDs are rejected")
+make bad_hitbox := {
+    "schema": "potreby.moveset.v1",
+    "version": 1,
+    "moves": [{
+        "id": "bad",
+        "startup_frames": 5,
+        "active_frames": 2,
+        "recovery_frames": 10,
+        "damage": 80,
+        "hitstun_frames": 12,
+        "blockstun_frames": 7,
+        "range_units": 180,
+        "pushback_units": 45,
+        "hitstop_frames": 4,
+        "hitbox": {
+            "forward_offset_units": 0,
+            "vertical_offset_units": 0,
+            "width_units": 180,
+            "height_units": 120,
+            "active_offset_frames": 2
+        }
+    }]
+}
+assert(not assets["potreby_validate_moveset_manifest"](bad_hitbox)[0],
+    "active hitbox offset outside the active window is rejected")
+
+make sprite := {
+    "schema": "potreby.sprite-atlas-manifest.v1",
+    "atlases": [{
+        "atlas": "test.png",
+        "atlas_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "grid": [1, 1],
+        "cell_size": [64, 64],
+        "atlas_dimensions": [64, 64],
+        "fighters": [{
+            "id": 1,
+            "atlas_rect": {"x": 0, "y": 0, "width": 64, "height": 64},
+            "sprite_rect": {"x": 4, "y": 4, "width": 56, "height": 56}
+        }]
+    }]
+}
+make sprite_evidence := {
+    "atlases/test.png": {
+        "exists": true,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "format": "PNG",
+        "width": 64,
+        "height": 64
+    }
+}
+make valid_sprites := assets["potreby_validate_sprite_manifest"](
+    sprite, sprite_evidence, true
+)
+assert(valid_sprites[0] and valid_sprites[1] == 1 and valid_sprites[2] == 1,
+    "valid sprite atlas geometry and payload evidence")
+make missing_sprites := assets["potreby_validate_sprite_manifest"](
+    sprite, {}, false
+)
+assert(missing_sprites[0] and missing_sprites[3] == 1,
+    "non-strict mode reports missing sprite payload")
+assert(not assets["potreby_validate_sprite_manifest"](
+    sprite, {}, true
+)[0], "strict mode rejects missing sprite payload")
+
+make audio := {
+    "schema": "potreby.audio-source-library.v1",
+    "wav_count": 1,
+    "records": [{
+        "path": "Audio/WAV/hit.wav",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "format": "WAV PCM",
+        "channels": 2,
+        "sample_rate_hz": 48000,
+        "bits_per_sample": 16,
+        "duration_seconds": 1.0
+    }]
+}
+make audio_evidence := {
+    "Audio/WAV/hit.wav": {
+        "exists": true,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "channels": 2,
+        "sample_rate_hz": 48000,
+        "bits_per_sample": 16,
+        "duration_seconds": 1.01
+    }
+}
+assert(assets["potreby_validate_audio_manifest"](
+    audio, audio_evidence, true
+)[0], "matching WAV evidence within duration tolerance")
+make bad_audio := {
+    "schema": "potreby.audio-source-library.v1",
+    "wav_count": 1,
+    "records": [{
+        "path": "../escape.wav",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "format": "WAV PCM",
+        "channels": 2,
+        "sample_rate_hz": 48000,
+        "bits_per_sample": 16,
+        "duration_seconds": 1.0
+    }]
+}
+assert(not assets["potreby_validate_audio_manifest"](
+    bad_audio, audio_evidence, true
+)[0], "audio path traversal is rejected")
+
+make layers := {
+    "schema": "potreby.presentation-layers.v1",
+    "version": 1,
+    "optical_pass": {"enabled_by_default": false},
+    "layers": [
+        {"id": "helios_44m"},
+        {"id": "industar_50"}
+    ]
+}
+assert(assets["potreby_validate_presentation_layers"](layers)[0],
+    "exact optional presentation layer pair")
+make enabled_layers := {
+    "schema": "potreby.presentation-layers.v1",
+    "version": 1,
+    "optical_pass": {"enabled_by_default": true},
+    "layers": [
+        {"id": "helios_44m"},
+        {"id": "industar_50"}
+    ]
+}
+assert(not assets["potreby_validate_presentation_layers"](enabled_layers)[0],
+    "optical pass must remain off by default")
+
+emit "POTREBY_REAPER_ASSET_MANIFESTS_V1:PASS"

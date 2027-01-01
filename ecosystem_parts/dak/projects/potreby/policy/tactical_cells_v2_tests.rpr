@@ -1,0 +1,59 @@
+import "tactical_cells_v2.rpr" as tactical
+
+make hands := [0, 0, 0, 0, 0, 0, 0, 0]
+make legs := [1, 1, 1, 1, 1, 1, 1, 1]
+make guards := [2, 2, 2, 2, 2, 2, 2, 2]
+make hand_leg_hand := [0, 1, 0, 0, 0, 0, 0, 0]
+make schedule := [300, 300, 300, 300, 300, 300, 300, 300]
+
+assert(tactical["potreby_tactical_plan_valid"](hands), "eight hand cells are valid")
+assert(tactical["potreby_tactical_plan_valid"](legs), "eight leg cells are valid")
+assert(tactical["potreby_tactical_plan_valid"](guards), "eight defense cells are valid")
+assert(not tactical["potreby_tactical_plan_valid"]([0, 0, 0, 0, 0, 0, 0]), "seven cells are rejected")
+assert(not tactical["potreby_tactical_plan_valid"]([0, 0, 0, 0, 0, 0, 3]), "unknown action is rejected")
+
+make generated_a := tactical["potreby_tactical_schedule"](12345, 99 * 60)
+make generated_b := tactical["potreby_tactical_schedule"](12345, 99 * 60)
+assert(generated_a == generated_b, "same seed yields the same schedule")
+assert(tactical["potreby_tactical_schedule_valid"](generated_a, 99 * 60), "schedule fits a 99-second round")
+make too_short := tactical["potreby_tactical_schedule"](12345, 39 * 60)
+assert(size(too_short) == 0, "rounds shorter than 40 seconds are rejected")
+
+make first_cell := tactical["potreby_tactical_locate"](0, schedule)
+assert(first_cell[0] == 0 and first_cell[1] == 0 and first_cell[2] == 0, "first tick is cell 0 beat 0")
+make last_beat := tactical["potreby_tactical_locate"](299, schedule)
+assert(last_beat[0] == 0 and last_beat[1] == 14, "last tick is beat 14")
+make second_cell := tactical["potreby_tactical_locate"](300, schedule)
+assert(second_cell[0] == 1 and second_cell[1] == 0, "cell 1 starts after cell 0")
+
+assert(tactical["potreby_tactical_combo_id"](hand_leg_hand, 1, 1, 30) == 1,
+    "hand-leg-hand unlocks after confirmed hit")
+assert(tactical["potreby_tactical_combo_id"](hand_leg_hand, 1, 0, 30) == 0,
+    "whiff cannot unlock a combo")
+assert(tactical["potreby_tactical_combo_id"](hand_leg_hand, 1, 1, 0) == 0,
+    "expired timer cannot unlock a combo")
+
+make hand_input := tactical["potreby_tactical_build_input"](
+    hands, schedule, 0, 100, 150, 0, 0, 0, 1, 0, 0
+)
+assert(hand_input == 4, "hand cell emits Light on beat boundary")
+make defense_plan := [0, 0, 0, 2, 0, 0, 0, 0]
+make defense_input := tactical["potreby_tactical_build_input"](
+    defense_plan, schedule, 900, 100, 150, 0, 0, 0, 1, 0, 0
+)
+assert(defense_input == 32, "close defense cell holds guard")
+
+make combo_input := tactical["potreby_tactical_build_input"](
+    hand_leg_hand, schedule, 580, 100, 150, 0, 0, 0, 1, 1, 30
+)
+assert(combo_input == 16, "confirmed neighbour pattern emits one Special pulse")
+
+make jump_input := tactical["potreby_tactical_build_input"](
+    hands, schedule, 0, 100, 500, 0, 0, 0, 1, 0, 1
+)
+assert(jump_input == 70, "long HAND approach emits direction, Light and Jump")
+
+make busy_input := tactical["potreby_tactical_build_input"](
+    hands, schedule, 0, 100, 150, 0, 1, 0, 1, 0, 0
+)
+assert(busy_input == 0, "busy fighter does not queue an extra attack")

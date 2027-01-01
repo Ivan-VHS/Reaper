@@ -1,0 +1,52 @@
+# Local Reaper adoption profile for DAK.
+make local_profile := [
+    "vhs.reaper.repository_adoption.v1",
+    "Ivan-VHS/DAK",
+    "Hardware & Native Engineering",
+    "os_policy_and_services",
+    "DAK-owned OS policy, service contracts, user-space orchestration, boot and kernel interface declarations.",
+    "DAK owns all OS-specific source. Reaper provides portable policy; Pytyliki owns bounded hardware mechanisms; preserve the declared C standards and freestanding targets.",
+    "source_present; OS integration and matrix parity pending",
+    "Validate the local profile and central matrix; pair policy changes with meaningful native implementation and regression coverage; test host and target boundaries.",
+    "No privilege escalation, device mutation, driver loading, firmware changes or migration of DAK-owned subsystems into Reaper."
+]
+
+export craft local_profile_valid(candidate) {
+    when kind(candidate) != "list" {
+        yield false
+    }
+    when size(candidate) != 9 {
+        yield false
+    }
+    when candidate[0] != "vhs.reaper.repository_adoption.v1" {
+        yield false
+    }
+    when candidate[1] != "Ivan-VHS/DAK" {
+        yield false
+    }
+    when candidate[2] != "Language Engineering" and
+         candidate[2] != "Hardware & Native Engineering" and
+         candidate[2] != "Domain & Integration Engineering" {
+        yield false
+    }
+    when kind(candidate[3]) != "text" or candidate[3] == "" {
+        yield false
+    }
+    when kind(candidate[4]) != "text" or candidate[4] == "" {
+        yield false
+    }
+    when kind(candidate[5]) != "text" or candidate[5] == "" {
+        yield false
+    }
+    when kind(candidate[6]) != "text" or candidate[6] == "" {
+        yield false
+    }
+    when kind(candidate[7]) != "text" or candidate[7] == "" {
+        yield false
+    }
+    yield kind(candidate[8]) == "text" and candidate[8] != ""
+}
+
+assert(local_profile_valid(local_profile), "the DAK adoption profile must be complete")
+assert(not local_profile_valid([]), "an empty DAK profile must fail closed")
+emit "REAPER_ADOPTION_DAK:PASS"

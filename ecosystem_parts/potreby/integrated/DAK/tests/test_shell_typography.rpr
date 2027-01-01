@@ -1,0 +1,87 @@
+# Converted from Python: integrated/DAK/tests/test_shell_typography.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SHELL_STYLES := ["desktop/styles.css", "desktop/shell-ux.css", "desktop/newsroom/newsroom.css", "ecosystem/mora/styles.css", "mobile-dak/styles.css", "mobile-dak/shell-ux.css", "mobile-dak/blackline.html", "ecosystem/desktop-demo/mora-home.html", "portal/assets/portal.css"]
+make VIEWPORT_DOCUMENTS := ["desktop/index.html", "mobile-dak/index.html", "ecosystem/mora/index.html", "mobile-dak/blackline.html", "ecosystem/desktop-demo/mora-home.html"]
+make FONT_SIZE := re["compile"]("(?:font-size\\s*:\\s*|font\\s*:\\s*(?:(?:normal|italic|oblique|bold|bolder|lighter|\\d{3,4})\\s+)*)(\\d+(?:\\.\\d*)?|\\.\\d+)(px|rem)\\b", re["IGNORECASE"])
+# class ShellTypographyTests(unittest.TestCase)
+craft ShellTypographyTests__test_shell_text_never_uses_sub_readable_fixed_sizes(self) {
+    each relative in SHELL_STYLES {
+        make source := (ROOT / relative)["read_text"]("utf-8")
+        # py-with: self.subTest(file=relative)
+        make _ := self["assertNotIn"]("NaNrem", source)
+        each match_py in FONT_SIZE["finditer"](source) {
+            make value := float(match_py["group"](1))
+            make unit := match_py["group"](2)["lower"]()
+            make pixels := pick((unit == "px"), value, (value * 16.0))
+            make _ := self["assertGreaterEqual"](pixels, 12.0, text(relative) ++ " has a fixed text size below 12 CSS px: " ++ text(match_py["group"](0)))
+        }
+    }
+}
+
+craft ShellTypographyTests__test_shell_styles_do_not_require_remote_google_fonts(self) {
+    each relative in SHELL_STYLES {
+        make source := (ROOT / relative)["read_text"]("utf-8")
+        # py-with: self.subTest(file=relative)
+        make _ := self["assertNotIn"]("fonts.googleapis.com", source)
+    }
+}
+
+craft ShellTypographyTests__test_all_shell_entry_points_declare_device_viewport(self) {
+    each relative in VIEWPORT_DOCUMENTS {
+        make source := (ROOT / relative)["read_text"]("utf-8")
+        # py-with: self.subTest(file=relative)
+        make _ := self["assertIn"]("name=\"viewport\"", source)
+        make _ := self["assertIn"]("width=device-width", source)
+    }
+}
+
+craft ShellTypographyTests__test_user_scale_cannot_shrink_shell_below_normal_size(self) {
+    make desktop := (ROOT / "desktop/shell-ux.js")["read_text"]("utf-8")
+    make mobile := (ROOT / "mobile-dak/shell-ux.js")["read_text"]("utf-8")
+    make _ := self["assertIn"]("Math.max(1,Math.min(1.6,state.zoom))", desktop)
+    make _ := self["assertIn"]("Math.max(1,Math.min(1.6,state.fontScale))", mobile)
+    make _ := self["assertIn"]("p.zoom<1||p.zoom>1.6", desktop)
+    make _ := self["assertIn"]("Math.max(1,Math.min(1.6,state.fontScale))", mobile)
+    make _ := self["assertIn"]("range.min=\"100\";range.max=\"160\";", mobile)
+    make _ := self["assertIn"]("p.fontScale<1||p.fontScale>1.6", mobile)
+}
+
+craft ShellTypographyTests__test_native_qt_fonts_are_bounded_and_readable(self) {
+    make main := (ROOT / "desktop-native/src/main.cpp")["read_text"]("utf-8")
+    make panels := (ROOT / "desktop-native/src/native_hardware_panels.cpp")["read_text"]("utf-8")
+    make apps := (ROOT / "desktop-native/src/native_apps.cpp")["read_text"]("utf-8")
+    make _ := self["assertIn"]("qMax(10.5, interfaceFont.pointSizeF())", main)
+    make _ := self["assertIn"]("font.setPointSize(20)", panels)
+    make _ := self["assertIn"]("button->setMinimumHeight(44)", panels)
+    make _ := self["assertIn"]("clockFont.setPixelSize(64)", apps)
+    make _ := self["assertIn"]("resultFont.setPixelSize(48)", apps)
+    make _ := self["assertNotIn"]("setPointSize(85)", panels)
+    make _ := self["assertNotIn"]("font-size:210px", apps)
+    make _ := self["assertNotIn"]("font-size:130px", apps)
+    make host := (ROOT / "tools/desktop-host/src/main.cpp")["read_text"]("utf-8")
+    make mora := (ROOT / "mora/native/main.cpp")["read_text"]("utf-8")
+    make _ := self["assertIn"]("font-size: 9pt", host)
+    make _ := self["assertNotIn"]("font-size: 8pt", host)
+    make _ := self["assertIn"]("pointSizeF() < 10.5", host)
+    make _ := self["assertIn"]("pointSizeF() < 10.5", mora)
+    make _ := self["assertNotIn"]("font-size: 8pt", host)
+}
+
+craft ShellTypographyTests__test_theme_has_one_canonical_shape_block(self) {
+    make path := (ROOT / "tools/desktop-host/data/theme.json")
+    make source := path["read_text"]("utf-8")
+    make theme := json["loads"](source)
+    make _ := self["assertEqual"](source["count"]("\"shape\":"), 1)
+    make _ := self["assertEqual"](theme["shape"], {"windowRadius": 8, "cardRadius": 8, "controlRadius": 6, "tightRadius": 6})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

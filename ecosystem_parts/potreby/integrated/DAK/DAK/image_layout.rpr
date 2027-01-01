@@ -1,0 +1,108 @@
+# Converted from Python: integrated/DAK/DAK/image_layout.py
+# Target language: Reaper (.rpr)
+
+# Dry-run image layout planner. It calculates offsets but never writes disk images.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import re
+# py-import: from typing import Any
+make SCHEMA := "dak.image-layout.v1"
+make MAX_PARTITIONS := 64
+make MAX_IMAGE_BYTES := (((64 * 1024) * 1024) * 1024)
+# class LayoutError(ValueError)
+# Raised when a proposed disk image layout is invalid.
+craft _positive_int(value, name, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= maximum)))) {
+        # py-stmt: raise LayoutError(f'{name} must be an integer from 1 to {maximum}')
+    }
+    yield value
+}
+
+craft _align(value, alignment) {
+    yield ((((value + alignment) - 1) // alignment) * alignment)
+}
+
+craft plan_image(components) {
+    if ((not isinstance(components, list)) or (not ((1 <= len(components)) and (len(components) <= MAX_PARTITIONS)))) {
+        # py-stmt: raise LayoutError(f'image must contain 1..{MAX_PARTITIONS} partitions')
+    }
+    make sector_size := _positive_int(sector_size, "sector_size", 4096)
+    make alignment_bytes := _positive_int(alignment_bytes, "alignment_bytes", ((16 * 1024) * 1024))
+    make first_usable_byte := _positive_int(first_usable_byte, "first_usable_byte", MAX_IMAGE_BYTES)
+    if (not (sector_size in [512, 1024, 2048, 4096])) {
+        # py-stmt: raise LayoutError('sector_size must be 512, 1024, 2048 or 4096')
+    }
+    if ((alignment_bytes % sector_size) or bin_op("BitAnd", alignment_bytes, (alignment_bytes - 1))) {
+        # py-stmt: raise LayoutError('alignment_bytes must be a power of two and a multiple of sector_size')
+    }
+    if (first_usable_byte % sector_size) {
+        # py-stmt: raise LayoutError('first_usable_byte must be sector aligned')
+    }
+    make names := set()
+    vary cursor := _align(first_usable_byte, alignment_bytes)
+    make partitions := []
+    each _item in enumerate(components) {
+        if ((not isinstance(component, dict)) or (set(component) - ["name", "size_bytes", "type"])) {
+            # py-stmt: raise LayoutError('each partition may contain only name, size_bytes and type')
+        }
+        make name := component["get"]("name")
+        if ((not isinstance(name, str)) or (not re["fullmatch"]("[a-z][a-z0-9_-]{0,31}", name))) {
+            # py-stmt: raise LayoutError('partition names must be lowercase identifiers')
+        }
+        if (name in names) {
+            # py-stmt: raise LayoutError(f'duplicate partition name: {name}')
+        }
+        make _ := names["add"](name)
+        make size := _positive_int(component["get"]("size_bytes"), text(name) ++ ".size_bytes", MAX_IMAGE_BYTES)
+        make part_type := component["get"]("type", "data")
+        if ((not isinstance(part_type, str)) or (not re["fullmatch"]("[a-z][a-z0-9_-]{0,31}", part_type))) {
+            # py-stmt: raise LayoutError(f'{name}.type must be a lowercase identifier')
+        }
+        make start := _align(cursor, alignment_bytes)
+        make end := (start + _align(size, sector_size))
+        if (end > MAX_IMAGE_BYTES) {
+            # py-stmt: raise LayoutError('planned image exceeds the 64 GiB limit')
+        }
+        make _ := partitions["append"]({"index": (index + 1), "name": name, "type": part_type, "start_byte": start, "end_byte_exclusive": end, "start_sector": (start // sector_size), "sector_count": ((end - start) // sector_size), "size_bytes": (end - start), "alignment_bytes": alignment_bytes})
+        change cursor := end
+    }
+    yield {"schema": SCHEMA, "sector_size": sector_size, "alignment_bytes": alignment_bytes, "image_size_bytes": _align(cursor, alignment_bytes), "partitions": partitions, "write_performed": false, "bootability_verified": false}
+}
+
+craft validate_layout(plan) {
+    if ((not isinstance(plan, dict)) or (plan["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise LayoutError(f'layout must use {SCHEMA}')
+    }
+    make parts := plan["get"]("partitions")
+    if ((not isinstance(parts, list)) or (not ((1 <= len(parts)) and (len(parts) <= MAX_PARTITIONS)))) {
+        # py-stmt: raise LayoutError('layout partitions are malformed')
+    }
+    vary previous_end := nothing
+    make names := set()
+    each part in parts {
+        if (not isinstance(part, dict)) {
+            # py-stmt: raise LayoutError('partition record must be an object')
+        }
+        make name := part["get"]("name")
+        make start := part["get"]("start_byte")
+        make end := part["get"]("end_byte_exclusive")
+        if ((name in names) or (not isinstance(name, str))) {
+            # py-stmt: raise LayoutError('partition names must be unique')
+        }
+        make _ := names["add"](name)
+        if any("(isinstance(value, bool) or not isinstance(value, int) for value in (start, end))") {
+            # py-stmt: raise LayoutError('partition offsets must be integers')
+        }
+        if ((start < 0) or (end <= start) or ((previous_end != nothing) and (start < previous_end))) {
+            # py-stmt: raise LayoutError('partition ranges overlap or are reversed')
+        }
+        change previous_end := end
+    }
+    if ((previous_end == nothing) or (plan["get"]("image_size_bytes", 0) < previous_end)) {
+        # py-stmt: raise LayoutError('image size does not cover all partitions')
+    }
+    if (plan["get"]("write_performed") != false) {
+        # py-stmt: raise LayoutError('layout planning must not write an image')
+    }
+    yield true
+}

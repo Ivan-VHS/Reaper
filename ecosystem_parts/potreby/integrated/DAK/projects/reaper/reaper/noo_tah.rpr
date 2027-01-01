@@ -1,0 +1,180 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/noo_tah.py
+# Target language: Reaper (.rpr)
+
+# NOO TAH: cross-platform Node.js integration for Reaper.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, os, shutil, subprocess, sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Mapping, Sequence
+# class Runtime
+# py-ann: node: str
+# py-ann: npm_cli: str | None
+# py-ann: npx_cli: str | None
+# @classmethod
+craft Runtime__discover(cls, explicit_node) {
+    make candidate := (explicit_node or os["environ"]["get"]("NOO_TAH_NODE") or shutil["which"]("node"))
+    if (not candidate) {
+        # py-stmt: raise RuntimeError('Node.js not found. Install Node.js LTS or set NOO_TAH_NODE.')
+    }
+    make path := Path(candidate)["expanduser"]()
+    make node := pick(path["is_file"](), str(path["resolve"]()), shutil["which"](candidate))
+    if (not node) {
+        # py-stmt: raise RuntimeError(f'Node.js executable does not exist: {candidate}')
+    }
+    make base := Path(node)["parent"]
+    craft locate(override, names) {
+        make choices := (pick(os["environ"]["get"](override), [Path(os["environ"][override])["expanduser"]()], []) + names)
+        yield next("(str(p.resolve()) for p in choices if p.is_file())", nothing)
+    }
+
+    make npm := locate("NOO_TAH_NPM_CLI", [(base / "node_modules/npm/bin/npm-cli.js"), (base["parent"] / "lib/node_modules/npm/bin/npm-cli.js"), (base["parent"] / "node_modules/npm/bin/npm-cli.js")])
+    make npx := locate("NOO_TAH_NPX_CLI", [(base / "node_modules/npm/bin/npx-cli.js"), (base["parent"] / "lib/node_modules/npm/bin/npx-cli.js"), (base["parent"] / "node_modules/npm/bin/npx-cli.js")])
+    yield cls(node, npm, npx)
+}
+
+craft Runtime__command(self, args) {
+    yield subprocess["run"]([self["node"], map(str, args)], pick(cwd, str(cwd), nothing), pick((env != nothing), dict(env), nothing), true, "utf-8", "replace", capture, timeout, false)
+}
+
+craft Runtime__npm_command(self, args) {
+    if (not self["npm_cli"]) {
+        # py-stmt: raise RuntimeError('npm-cli.js not found; set NOO_TAH_NPM_CLI.')
+    }
+    yield self["command"]([self["npm_cli"], args], cwd, capture)
+}
+
+craft Runtime__npx_command(self, args) {
+    if (not self["npx_cli"]) {
+        # py-stmt: raise RuntimeError('npx-cli.js not found; set NOO_TAH_NPX_CLI.')
+    }
+    yield self["command"]([self["npx_cli"], args], cwd, capture)
+}
+
+craft Runtime__versions(self) {
+    craft value(expr) {
+        make result := self["command"](["-p", expr])
+        yield pick((result["returncode"] == 0), result["stdout"]["strip"](), nothing)
+    }
+
+    make node := self["command"](["--version"])
+    if node["returncode"] {
+        # py-stmt: raise RuntimeError(node.stderr.strip() or 'Node version query failed')
+    }
+    make npm := pick(self["npm_cli"], self["npm_command"](["--version"]), nothing)
+    yield {"node": node["stdout"]["strip"](), "npm": pick((npm and (npm["returncode"] == 0)), npm["stdout"]["strip"](), nothing), "v8": value("process.versions.v8"), "uv": value("process.versions.uv"), "platform": value("process.platform"), "architecture": value("process.arch"), "modules_abi": value("process.versions.modules"), "napi": value("process.versions.napi")}
+}
+
+craft Runtime__doctor(self) {
+    make probes := {"core_modules": "for(const m of ['node:fs','node:http','node:https','node:net','node:tls','node:stream','node:buffer','node:crypto','node:path','node:os','node:events','node:worker_threads','node:child_process','node:dns','node:zlib'])require(m);console.log('ok')", "esm": "import('node:fs').then(()=>console.log('ok'))", "worker_threads": "const {Worker}=require('node:worker_threads');const w=new Worker(String.fromCharCode(99,111,110,115,116,32,123,112,97,114,101,110,116,80,111,114,116,125,61,114,101,113,117,105,114,101,40,39,110,111,100,101,58,119,111,114,107,101,114,95,116,104,114,101,97,100,115,39,41,59,112,97,114,101,110,116,80,111,114,116,46,112,111,115,116,77,101,115,115,97,103,101,40,49,41),{eval:true});w.once('message',v=>console.log(v))", "streams": "const {Readable,Writable}=require('node:stream');Readable.from(['ok']).pipe(new Writable({write(c,e,cb){cb()}}))"}
+    make caps := {}
+    each _item in probes["items"]() {
+        make r := self["command"](["-e", source], 10)
+        # py-assign: caps[name] = {'ok': r.returncode == 0, 'stdout': r.stdout.strip(), 'stderr': r.stderr.strip()}
+        vary _tmp_assign := {"ok": (r["returncode"] == 0), "stdout": r["stdout"]["strip"](), "stderr": r["stderr"]["strip"]()}
+    }
+    yield {"runtime": asdict(self), "versions": self["versions"](), "capabilities": caps}
+}
+
+craft report(result) {
+    if result["stdout"] {
+        emit result["stdout"]
+    }
+    if result["stderr"] {
+        emit result["stderr"]
+    }
+    yield result["returncode"]
+}
+
+craft build_parser() {
+    make p := argparse["ArgumentParser"]("reaper-noo-tah", "Node.js runtime and ecosystem for Reaper")
+    make _ := p["add_argument"]("--node", "Explicit Node.js executable")
+    make s := p["add_subparsers"]("action", true)
+    make _ := s["add_parser"]("version")
+    make _ := s["add_parser"]("doctor")
+    vary x := s["add_parser"]("run")
+    make _ := x["add_argument"]("file")
+    make _ := x["add_argument"]("args", argparse["REMAINDER"])
+    change x := s["add_parser"]("check")
+    make _ := x["add_argument"]("file")
+    change x := s["add_parser"]("eval")
+    make _ := x["add_argument"]("source")
+    change x := s["add_parser"]("repl")
+    make _ := x["add_argument"]("args", argparse["REMAINDER"])
+    change x := s["add_parser"]("npm")
+    make _ := x["add_argument"]("args", argparse["REMAINDER"])
+    change x := s["add_parser"]("npx")
+    make _ := x["add_argument"]("args", argparse["REMAINDER"])
+    change x := s["add_parser"]("install")
+    make _ := x["add_argument"]("--cwd", ".")
+    make _ := x["add_argument"]("--ci", "store_true")
+    change x := s["add_parser"]("inspect")
+    make _ := x["add_argument"]("file")
+    make _ := x["add_argument"]("--host", "127.0.0.1")
+    make _ := x["add_argument"]("--port", "9229")
+    make _ := x["add_argument"]("--brk", "store_true")
+    make _ := x["add_argument"]("args", argparse["REMAINDER"])
+    change x := s["add_parser"]("project")
+    make _ := x["add_argument"]("--cwd", ".")
+    yield p
+}
+
+craft main(argv) {
+    make p := build_parser()
+    make a := p["parse_args"](argv)
+    # py-try
+    make rt := Runtime["discover"](a["node"])
+    if (a["action"] == "version") {
+        emit json["dumps"](rt["versions"](), 2)
+        yield 0
+    }
+    if (a["action"] == "doctor") {
+        make result := rt["doctor"]()
+        emit json["dumps"](result, 2)
+        yield pick(all("(v['ok'] for v in result['capabilities'].values())"), 0, 1)
+    }
+    if (a["action"] == "run") {
+        yield report(rt["command"]([a["file"], a["args"]], false))
+    }
+    if (a["action"] == "check") {
+        yield report(rt["command"](["--check", a["file"]], false))
+    }
+    if (a["action"] == "eval") {
+        yield report(rt["command"](["-e", a["source"]], false))
+    }
+    if (a["action"] == "repl") {
+        yield report(rt["command"](a["args"], false))
+    }
+    if (a["action"] == "npm") {
+        yield report(rt["npm_command"]((a["args"] or ["--help"]), false))
+    }
+    if (a["action"] == "npx") {
+        yield report(rt["npx_command"](a["args"], false))
+    }
+    if (a["action"] == "install") {
+        yield report(rt["npm_command"](pick(a["ci"], ["ci"], ["install"]), Path(a["cwd"])["resolve"](), false))
+    }
+    if (a["action"] == "inspect") {
+        make flag := pick(a["brk"], "--inspect-brk", "--inspect")
+        yield report(rt["command"]([text(flag) ++ "=" ++ text(a["host"]) ++ ":" ++ text(a["port"]), a["file"], a["args"]], false))
+    }
+    if (a["action"] == "project") {
+        make root := Path(a["cwd"])["resolve"]()
+        make file := (root / "package.json")
+        if (not file["is_file"]()) {
+            # py-stmt: raise RuntimeError(f'No package.json found in {root}')
+        }
+        make d := json["loads"](file["read_text"]("utf-8"))
+        emit json["dumps"]({"root": str(root), "name": d["get"]("name"), "version": d["get"]("version"), "type": d["get"]("type", "commonjs"), "main": d["get"]("main"), "scripts": d["get"]("scripts", {}), "dependencies": len(d["get"]("dependencies", {})), "devDependencies": len(d["get"]("devDependencies", {})), "lockfiles": "[n for n in ('package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml') if (root / n).exists()]"}, 2)
+        yield 0
+    }
+    # py-except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired)
+    emit "NOO TAH: " ++ text(e)
+    yield 2
+    make _ := p["error"]("unsupported action")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

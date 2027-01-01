@@ -1,0 +1,77 @@
+import "studio_production_quality_v1.rpr" as studio
+
+make generation := [
+    "ventu.generation-spec.v1", "east_coast_hiphop",
+    93, 0.59, 16, 8, 40918, [0.82, 0.76, 0.18, 0.86]
+]
+make bad_generation := [
+    "ventu.generation-spec.v1", "east_coast_hiphop",
+    401, 0.59, 16, 8, 40918, [0.82, 0.76, 0.18, 0.86]
+]
+make audio_profile := [48000, 2, "s24le", 512, 35, 65]
+make enhancement := ["ventu.living-enhancer-profile.v1", true, 4, 68, 24, 18, 28, 150]
+make mastering := ["ventu.mastering-profile.v1", -1.0, 5, 80, 4, false]
+make mastering_with_unavailable_lufs := ["ventu.mastering-profile.v1", -1.0, 5, 80, 4, true]
+make job := ["heavyweight-render-1", 48000, 2, 60000, true, false]
+make quality := ["ventu.signal-quality-report.v1", 48000, 2, -1800, -1200, -18000, 1, 720, 88, 0]
+make hot_quality := ["ventu.signal-quality-report.v1", 48000, 2, -100, -400, -12000, 1, 720, 90, 0]
+make weak_quality := ["ventu.signal-quality-report.v1", 48000, 2, -1800, -1200, -18000, 1, 720, 60, 0]
+make callback_ai_profile := [
+    "ventusample.neural-audio-profile.v1", 48000, 2, "f32le", 512,
+    40918, "audio_callback", "inference", false, true
+]
+make offline_ai_profile := [
+    "ventusample.neural-audio-profile.v1", 48000, 2, "f32le", 512,
+    40918, "offline_worker", "inference", false, false
+]
+make heuristic_ai := ["ventu.ai-assistance-request.v1", "local_signal_analysis", "deterministic_rules", false, false]
+make cloud_ai := ["ventu.ai-assistance-request.v1", "local_signal_analysis", "cloud_provider", false, true]
+make neural_model := [
+    "reaper.neural-network.v1",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "inference", "offline_worker", "user_cpu",
+    32, 8, 1048576, 8192, false, false, true
+]
+make neural_model_with_network := [
+    "reaper.neural-network.v1",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "inference", "offline_worker", "user_cpu",
+    32, 8, 1048576, 8192, true, false, true
+]
+make trusted_vst3 := ["ventu.vst3-effect-descriptor.v1", "vendor.effect", "vst3", "audio_effect", "f32", "mono_stereo_main_bus", true, true]
+make untrusted_vst3 := ["ventu.vst3-effect-descriptor.v1", "unknown.effect", "vst3", "audio_effect", "f32", "mono_stereo_main_bus", false, false]
+make export := ["ventu.export-request.v1", "wav_pcm24", "local_destination", true, true, true]
+make external_export := ["ventu.export-request.v1", "wav_pcm24", "network_destination", true, true, true]
+
+assert(studio.generation_spec_valid(generation), "valid local generation specification")
+assert(not studio.generation_spec_valid(bad_generation), "out-of-range tempo rejected")
+assert(studio.variation_seed(40918, 0)[1] == 40918, "variation zero retains base seed")
+assert(studio.variation_seed(40918, 1)[1] == studio.variation_seed(40918, 1)[1], "variation seed is reproducible")
+assert(studio.enhancement_profile_valid(enhancement), "valid Living Audio Enhancer profile")
+assert(studio.mastering_profile_valid(mastering), "valid linked true-peak mastering profile")
+assert(not studio.mastering_profile_valid(mastering_with_unavailable_lufs), "unimplemented LUFS normalization remains disabled")
+assert(studio.signal_quality_disposition(quality) == "ACCEPT_TECHNICAL_QUALITY", "quality gate passes good report")
+assert(studio.signal_quality_disposition(hot_quality) == "REQUIRES_TRUE_PEAK_MASTERING", "hot report requires true-peak control")
+assert(studio.signal_quality_disposition(weak_quality) == "NEEDS_QUALITY_REWORK", "weak signal needs rework")
+assert(studio.automatic_remediation_plan(hot_quality)[0] == "AUTOMATIC_REMEDIATION_PLAN", "local quality policy emits an automatic correction plan")
+assert(studio.automatic_remediation_plan(hot_quality)[1][0] == "remove_dc_offset_per_channel", "DC correction is an executable remediation action")
+assert(studio.automatic_remediation_plan(hot_quality)[1][1] == "apply_linked_true_peak_limiter_8x", "true-peak remediation is an executable limiter action")
+assert(studio.ai_assistance_disposition(heuristic_ai, offline_ai_profile) == "ADMIT_LOCAL_SIGNAL_ASSISTANCE", "local deterministic assistant admitted")
+assert(studio.ai_assistance_disposition(heuristic_ai, callback_ai_profile) == "REJECT_NEURAL_AUDIO_PROFILE", "AI cannot run in audio callback")
+assert(studio.ai_assistance_disposition(cloud_ai, offline_ai_profile) == "REJECT_AI_PRIVACY_OR_BACKEND", "cloud AI is rejected by local-only policy")
+assert(studio.local_neural_model_valid(neural_model), "SAM / DAK bounded local neural descriptor passes")
+assert(studio.local_neural_model_admission(neural_model, offline_ai_profile) == "MODEL_POLICY_VALID_RUNTIME_NOT_ENABLED", "verified model contract does not imply runtime availability")
+assert(not studio.local_neural_model_valid(neural_model_with_network), "network-capable neural model is rejected")
+assert(studio.vst3_effect_disposition(trusted_vst3) == "ELIGIBLE_FOR_EXPLICIT_USER_SELECTED_IN_PROCESS_LOAD", "trusted effect may be explicitly selected")
+assert(studio.vst3_effect_disposition(untrusted_vst3) == "QUARANTINE_UNTRUSTED_PLUGIN", "untrusted VST3 is quarantined")
+assert(studio.self_improvement_disposition(weak_quality, quality)[0] == "SAVE_AS_NEW_VERSIONED_PROFILE", "passing improvements are versioned automatically without human review")
+assert(studio.self_improvement_disposition(quality, weak_quality) == "REJECT_CANDIDATE_QUALITY", "failed candidates are never promoted")
+assert(studio.export_admission(export, quality) == "ADMIT_LOCAL_ATOMIC_EXPORT", "quality-approved PCM24 export admitted")
+assert(studio.export_admission(external_export, quality) == "REJECT_EXPORT_REQUEST_OR_PROVENANCE", "network destination rejected")
+
+make plan := studio.production_render_plan(generation, job, audio_profile, enhancement, mastering, true, true)
+assert(plan[0] == "DISPATCH_NATIVE_OFFLINE_AUDIO", "full offline render plan admitted")
+assert(size(plan[1]) == 10, "render plan contains generation, DSP, analysis and provenance stages")
+assert(studio.production_render_plan(bad_generation, job, audio_profile, enhancement, mastering, true, true)[0] == "REJECT", "invalid generation cannot be dispatched")
+
+emit "VENTUSAMPLE_REAPER_PRODUCTION_QUALITY_FABRIC:PASS"

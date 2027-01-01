@@ -1,0 +1,82 @@
+import "brand.rpr" as brand
+
+# Editorial Noir design system: typography, rhythm, shape and motion.
+# Color authority stays in brand.rpr so Mora/Duck and DIND remain coherent.
+export craft color_tokens() {
+    yield brand.theme_tokens()
+}
+
+export craft typography_tokens() {
+    yield [
+        ["display", "Inter Display", 32, 700, "tight"],
+        ["heading", "Inter Display", 20, 650, "tight"],
+        ["subheading", "Inter", 14, 600, "normal"],
+        ["body", "Inter", 13, 400, "normal"],
+        ["caption", "Inter", 11, 450, "normal"],
+        ["micro", "IBM Plex Mono", 10, 500, "normal"],
+        ["numeric", "IBM Plex Mono", 12, 500, "tabular"]
+    ]
+}
+
+export craft spacing_tokens() {
+    yield [["unit", 4], ["xs", 4], ["sm", 8], ["md", 12], ["lg", 16], ["xl", 24], ["2xl", 32], ["3xl", 48]]
+}
+
+export craft shape_tokens() {
+    yield [["panel", 10], ["card", 8], ["control", 6], ["pill", 999], ["hairline", 1]]
+}
+
+export craft motion_tokens() {
+    yield [
+        ["instant", 0],
+        ["micro", 90],
+        ["standard", 160],
+        ["panel", 220],
+        ["easing", "standard-decelerate"],
+        ["reduced-motion", "disable-nonessential"]
+    ]
+}
+
+
+
+# Linear material presets consumed by the optional Reaper spatial renderer.
+# These are material descriptions, not a claim that the current native host is 3D.
+export craft spatial_material_tokens() {
+    yield [
+        ["dind-graphite", [0.012, 0.014, 0.017], 0.08, 0.82, 1, [0, 0, 0]],
+        ["dind-sovereign-gold", [0.546, 0.352, 0.100], 0.94, 0.24, 1, [0, 0, 0]],
+        ["dind-ceramic", [0.78, 0.80, 0.82], 0.02, 0.46, 1, [0, 0, 0]],
+        ["dind-active-signal", [0.78, 0.58, 0.12], 0.18, 0.36, 1, [0.01, 0.006, 0]]
+    ]
+}
+
+export craft spatial_materials_valid() {
+    make materials := spatial_material_tokens()
+    when len(materials) != 4 { yield false }
+    vary material_ids := []
+    each material in materials {
+        when kind(material) != "list" or len(material) != 6 or
+             kind(material[0]) != "text" or kind(material[1]) != "list" or len(material[1]) != 3 or
+             kind(material[5]) != "list" or len(material[5]) != 3 { yield false }
+        each channel in material[1] {
+            when kind(channel) != "number" or channel < 0 or channel > 1 { yield false }
+        }
+        each glow in material[5] {
+            when kind(glow) != "number" or glow < 0 or glow > 16 { yield false }
+        }
+        when kind(material[2]) != "number" or material[2] < 0 or material[2] > 1 or
+             kind(material[3]) != "number" or material[3] < 0.04 or material[3] > 1 or
+             kind(material[4]) != "number" or material[4] < 0 or material[4] > 1 { yield false }
+        change material_ids := push(material_ids, material[0])
+    }
+    each index in range(0, len(material_ids)) {
+        each other in range(index + 1, len(material_ids)) {
+            when material_ids[index] == material_ids[other] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft design_system_valid() {
+    yield brand.brand_contract_valid() and len(color_tokens()) == 8 and len(typography_tokens()) == 7 and len(spacing_tokens()) == 8 and len(shape_tokens()) == 5 and len(motion_tokens()) == 6 and spatial_materials_valid()
+}

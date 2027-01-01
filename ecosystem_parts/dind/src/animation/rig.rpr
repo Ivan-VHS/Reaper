@@ -1,0 +1,75 @@
+# Character rig and pose validation using per-rig authored bone constraints.
+# This is a geometric consistency check, not an automatic anatomy generator.
+import "../core/contracts.rpr" as core
+
+export make DIND_RIG_SCHEMA := "dind.rig.v1"
+
+export craft dind_rig_valid(rig) {
+    when kind(rig) != "map" or size(rig) != 4 { yield false }
+    when not ("schema" in rig) or rig.schema != DIND_RIG_SCHEMA { yield false }
+    when not ("rig_id" in rig) or not core["dind_identifier"](rig.rig_id, 96) { yield false }
+    when not ("joints" in rig) or not core["dind_unique_text_list"](rig.joints, 128, 96) or size(rig.joints) < 2 { yield false }
+    when not ("bones" in rig) or kind(rig.bones) != "list" or size(rig.bones) < 1 or size(rig.bones) > 256 { yield false }
+    vary seen_bones := []
+    each bone in rig.bones {
+        when kind(bone) != "list" or size(bone) != 4 { yield false }
+        when not contains(rig.joints, bone[0]) or not contains(rig.joints, bone[1]) or bone[0] == bone[1] { yield false }
+        when not core["dind_integer"](bone[2], 1, 10000000) or not core["dind_integer"](bone[3], 0, 2500) { yield false }
+        make key := bone[0] ++ ":" ++ bone[1]
+        when contains(seen_bones, key) { yield false }
+        change seen_bones := push(seen_bones, key)
+    }
+    yield true
+}
+
+export craft dind_pose_valid(rig, pose) {
+    when not dind_rig_valid(rig) or kind(pose) != "map" or size(pose) != size(rig.joints) {
+        yield false
+    }
+    each joint_id in rig.joints {
+        when not (joint_id in pose) { yield false }
+        make point := pose[joint_id]
+        when kind(point) != "list" or size(point) != 3 { yield false }
+        each coordinate in point {
+            when not core["dind_integer"](coordinate, -100000000, 100000000) { yield false }
+        }
+    }
+    each bone in rig.bones {
+        make parent := pose[bone[0]]
+        make child := pose[bone[1]]
+        make dx := child[0] - parent[0]
+        make dy := child[1] - parent[1]
+        make dz := child[2] - parent[2]
+        make distance_squared := dx * dx + dy * dy + dz * dz
+        make lower := bone[2] * (10000 - bone[3]) // 10000
+        make upper := bone[2] * (10000 + bone[3]) // 10000
+        when distance_squared < lower * lower or distance_squared > upper * upper {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dind_pose_temporal_check(rig, previous_pose, next_pose, maximum_joint_delta) {
+    when not dind_rig_valid(rig) or not dind_pose_valid(rig, previous_pose) or not dind_pose_valid(rig, next_pose) {
+        yield ["ERR", "DIND-RIG-001", "rig or pose snapshot is invalid"]
+    }
+    when not core["dind_integer"](maximum_joint_delta, 1, 100000000) {
+        yield ["ERR", "DIND-RIG-002", "maximum joint displacement is invalid"]
+    }
+    each joint_id in rig.joints {
+        when not (joint_id in next_pose) { yield ["ERR", "DIND-RIG-003", "joint is missing from next pose"] }
+        make before := previous_pose[joint_id]
+        make after := next_pose[joint_id]
+        when kind(before) != "list" or size(before) != 3 or kind(after) != "list" or size(after) != 3 {
+            yield ["ERR", "DIND-RIG-004", "joint coordinate record is malformed"]
+        }
+        make dx := after[0] - before[0]
+        make dy := after[1] - before[1]
+        make dz := after[2] - before[2]
+        when dx * dx + dy * dy + dz * dz > maximum_joint_delta * maximum_joint_delta {
+            yield ["ERR", "DIND-RIG-005", "joint displacement exceeds the authored continuity threshold"]
+        }
+    }
+    yield ["OK", true]
+}

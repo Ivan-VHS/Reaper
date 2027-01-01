@@ -1,0 +1,93 @@
+# Converted from Python: tests/test_runtime_governor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import pytest
+# py-import: from builder_upt.runtime_governor import MAX_RETRY_DELAY_MS, POLL_INTERVAL_MS, RuntimeSnapshot, heat_band, retry_delay_ms, retry_disposition, should_emit_snapshot, worker_budget
+craft test_runtime_snapshot_requires_bounded_finite_values() {
+    # py-with: pytest.raises(ValueError)
+    make _ := RuntimeSnapshot(float("nan"), 20.0, 0.0)
+    # py-with: pytest.raises(ValueError)
+    make _ := RuntimeSnapshot(20.0, 101.0, 0.0)
+    # py-with: pytest.raises(ValueError)
+    make _ := RuntimeSnapshot(20.0, 20.0, 0.0, 1.5)
+}
+
+craft test_heat_bands_and_worker_budget_are_deterministic() {
+    make cool := RuntimeSnapshot(25.0, 40.0, 10.0)
+    make warm := RuntimeSnapshot(25.0, 70.0, 10.0)
+    make hot := RuntimeSnapshot(90.0, 40.0, 10.0)
+    make critical := RuntimeSnapshot(97.0, 40.0, 10.0)
+    # py-stmt: assert heat_band(cool) == 'cool'
+    # py-stmt: assert heat_band(warm) == 'warm'
+    # py-stmt: assert heat_band(hot) == 'hot'
+    # py-stmt: assert heat_band(critical) == 'critical'
+    # py-stmt: assert worker_budget(cool, cpu_count=8, configured_limit=6) == 6
+    # py-stmt: assert worker_budget(warm, cpu_count=8, configured_limit=6) == 4
+    # py-stmt: assert worker_budget(hot, cpu_count=8, configured_limit=6) == 3
+    make gpu_hot := RuntimeSnapshot(20.0, 35.0, 10.0, 90.0, 88.0, "nvidia")
+    # py-stmt: assert heat_band(gpu_hot) == 'hot'
+    # py-stmt: assert worker_budget(gpu_hot, cpu_count=8, configured_limit=6) == 3
+    # py-stmt: assert worker_budget(critical, cpu_count=8, configured_limit=6) == 1
+}
+
+craft test_retry_delay_is_exponential_and_capped() {
+    # py-stmt: assert retry_delay_ms(1) == 250
+    # py-stmt: assert retry_delay_ms(5) == 4000
+    # py-stmt: assert retry_delay_ms(99) == MAX_RETRY_DELAY_MS
+    # py-with: pytest.raises(ValueError)
+    make _ := retry_delay_ms(0)
+}
+
+craft test_retry_requires_idempotency_and_reconciliation_for_ambiguity() {
+    # py-stmt: assert retry_disposition(operation='build-command', idempotent=False, attempt=1, max_attempts=3, transient_failure=True) == 'stop'
+    # py-stmt: assert retry_disposition(operation='toolchain-query', idempotent=True, attempt=1, max_attempts=3, transient_failure=True) == 'retry'
+    # py-stmt: assert retry_disposition(operation='publish-artifact', idempotent=True, attempt=1, max_attempts=3, transient_failure=True, ambiguous_side_effect=True) == 'reconcile-first'
+}
+
+craft test_telemetry_uses_monotonic_730_ms_gate() {
+    # py-stmt: assert POLL_INTERVAL_MS == 730
+    # py-stmt: assert should_emit_snapshot(730, 0)
+    # py-stmt: assert not should_emit_snapshot(729, 0)
+}
+
+craft test_runtime_policy_cli_reports_budget_without_execution(capsys) {
+    # py-import: from builder_upt.cli import build_parser
+    make parser := build_parser()
+    make args := parser["parse_args"](["runtime", "--cpu-percent", "90", "--memory-percent", "50", "--io-wait-percent", "10", "--cpu-count", "8", "--limit", "6"])
+    # py-stmt: assert args.func(args) == 0
+    make output := capsys["readouterr"]()["out"]
+    # py-stmt: assert '"heat_band": "hot"' in output
+    # py-stmt: assert '"worker_budget": 3' in output
+    # py-stmt: assert '"execution_started": false' in output
+}
+
+craft test_runtime_cli_rejects_invalid_snapshot_as_builder_error() {
+    # py-import: from builder_upt.cli import build_parser
+    # py-import: from builder_upt.errors import BuilderError
+    make args := build_parser()["parse_args"](["runtime", "--cpu-percent", "101"])
+    # py-with: pytest.raises(BuilderError)
+    make _ := args["func"](args)
+}
+
+craft test_gpu_metrics_are_optional_bounded_and_vendor_neutral() {
+    make snapshot := RuntimeSnapshot(10.0, 20.0, 5.0, 99.0, 96.0, "amd")
+    # py-stmt: assert heat_band(snapshot) == 'critical'
+    each kwargs in [{"gpu_utilization_percent": 101.0}, {"gpu_memory_percent": float("nan")}, {"gpu_vendor": "unknown"}] {
+        # py-with: pytest.raises(ValueError)
+        make _ := RuntimeSnapshot(10.0, 20.0, 5.0)
+    }
+}
+
+craft test_runtime_cli_accepts_amd_telemetry_and_reports_throttle(capsys) {
+    # py-import: from builder_upt.cli import build_parser
+    make parser := build_parser()
+    make args := parser["parse_args"](["runtime", "--cpu-percent", "20", "--memory-percent", "30", "--io-wait-percent", "5", "--gpu-percent", "97", "--gpu-memory-percent", "95", "--gpu-vendor", "amd", "--cpu-count", "12", "--limit", "8"])
+    # py-stmt: assert args.func(args) == 0
+    make report := json["loads"](capsys["readouterr"]()["out"])
+    # py-stmt: assert report['heat_band'] == 'critical'
+    # py-stmt: assert report['worker_budget'] == 1
+    # py-stmt: assert report['snapshot']['gpu_vendor'] == 'amd'
+    # py-stmt: assert report['execution_started'] is False
+}

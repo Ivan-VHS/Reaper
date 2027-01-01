@@ -1,0 +1,642 @@
+# Converted from Python: integrated/Reaper/reaper/semantic_ir.py
+# Target language: Reaper (.rpr)
+
+# Versioned semantic graph IR for Reaper expressions and flow pipelines.
+#
+# This module is intentionally separate from the existing stack instruction IR
+# consumed by the VM. It preserves typed expression structure and source
+# provenance; a later backend can lower it without losing source diagnostics.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field, replace
+# py-import: from typing import Any, ClassVar, Mapping
+# py-import: from .parser import Node, parse
+# py-import: from .source import SourceSpan, format_source_diagnostic
+make SEMANTIC_IR_VERSION := 1
+# class NodeOrigin
+# py-ann: primary: SourceSpan
+make related := []
+make transformation := nothing
+# class IRNode
+# py-ann: node_id: int
+# py-ann: span: SourceSpan
+# py-ann: origin: NodeOrigin
+make inferred_type := field(nothing, true)
+make kind := "IRNode"
+# class IRVar(IRNode)
+# py-ann: name: str
+make kind := "IRVar"
+# class IRLiteral(IRNode)
+# py-ann: value: Any
+make kind := "IRLiteral"
+# class IRIntrinsic(IRNode)
+# py-ann: name: str
+make kind := "IRIntrinsic"
+# class IRList(IRNode)
+# py-ann: items: tuple[IRNode, ...]
+make kind := "IRList"
+# class IRIndex(IRNode)
+# py-ann: collection: IRNode
+# py-ann: index: IRNode
+make kind := "IRIndex"
+# class IRCall(IRNode)
+# py-ann: callee: IRNode
+# py-ann: arguments: tuple[IRNode, ...]
+make from_pipe := false
+make kind := "IRCall"
+# class SemanticIR
+# py-ann: version: int
+# py-ann: source_name: str
+# py-ann: root: IRNode
+# class IRLoweringError(ValueError)
+# pass
+# class SemanticIRVerificationError(ValueError)
+# pass
+make _OPERATOR_INTRINSICS := {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge", "+": "add", "-": "sub", "*": "mul", "/": "div", "//": "floor_div", "%": "mod", "**": "pow", "AND": "and", "OR": "or", "++": "concat"}
+# class _Lowerer
+craft _Lowerer____init__(self) {
+    # py-assign: self._next_id = 1
+    vary _tmp_assign := 1
+}
+
+craft _Lowerer___id(self) {
+    make value := self["_next_id"]
+    # py-aug: self._next_id += 1
+    yield value
+}
+
+# @staticmethod
+craft _Lowerer___origin(span) {
+    yield NodeOrigin(span, related, transformation)
+}
+
+craft _Lowerer__expression(self, node, depth) {
+    if (depth > 4096) {
+        # py-stmt: raise IRLoweringError('semantic IR lowering exceeded the 4096-node depth limit')
+    }
+    make children := (node["children"] or [])
+    make span := node["token"]["span"]
+    if (node["kind"] == "name") {
+        yield IRVar(self["_id"](), span, self["_origin"](span), str(node["value"]))
+    }
+    if (node["kind"] == "literal") {
+        yield IRLiteral(self["_id"](), span, self["_origin"](span), node["value"])
+    }
+    if (node["kind"] == "list") {
+        yield IRList(self["_id"](), span, self["_origin"](span), tuple("(self.expression(child, depth + 1) for child in children)"))
+    }
+    if (node["kind"] == "index") {
+        if (len(children) != 2) {
+            # py-stmt: raise IRLoweringError('index AST node must contain collection and index')
+        }
+        yield IRIndex(self["_id"](), span, self["_origin"](span), self["expression"](children[0], (depth + 1)), self["expression"](children[1], (depth + 1)))
+    }
+    if (node["kind"] == "unary") {
+        if (len(children) != 1) {
+            # py-stmt: raise IRLoweringError('unary AST node must contain exactly one operand')
+        }
+        make name := pick((node["value"] in ["-", "MINUS"]), "neg", pick((node["value"] in ["NOT", "not"]), "not", str(node["value"])))
+        vary callee := IRIntrinsic(self["_id"](), span, self["_origin"](span), name)
+        make argument := self["expression"](children[0], (depth + 1))
+        yield IRCall(self["_id"](), span, self["_origin"](span), callee, [argument])
+    }
+    if (node["kind"] == "call") {
+        if (not children) {
+            # py-stmt: raise IRLoweringError('call AST node has no callee')
+        }
+        vary callee := self["expression"](children[0], (depth + 1))
+        make arguments := tuple("(self.expression(child, depth + 1) for child in children[1:])")
+        make primary := callee["span"]
+        make origin := self["_origin"](primary, [span], "call-normalization")
+        yield IRCall(self["_id"](), primary, origin, callee, arguments)
+    }
+    if (node["kind"] == "binary") {
+        if (len(children) != 2) {
+            # py-stmt: raise IRLoweringError('binary AST node must contain exactly two operands')
+        }
+        make operator := str(node["value"])
+        if (operator in ["::", "->"]) {
+            yield self["_pipe"](children[0], children[1], span, depth)
+        }
+        make intrinsic_name := _OPERATOR_INTRINSICS["get"](operator)
+        if (intrinsic_name == nothing) {
+            # py-stmt: raise IRLoweringError(f'unsupported binary operator in semantic IR: {operator!r}')
+        }
+        make left := self["expression"](children[0], (depth + 1))
+        make right := self["expression"](children[1], (depth + 1))
+        vary callee := IRIntrinsic(self["_id"](), span, self["_origin"](span), intrinsic_name)
+        yield IRCall(self["_id"](), span, self["_origin"](span), callee, [left, right])
+    }
+    # py-stmt: raise IRLoweringError(f'unsupported AST expression kind: {node.kind}')
+}
+
+craft _Lowerer___pipe(self, left_node, right_node, pipe_span, depth) {
+    # Lower a pipeline step into a call with the piped value first.
+    make left := self["expression"](left_node, (depth + 1))
+    if (right_node["kind"] == "call") {
+        make right_children := (right_node["children"] or [])
+        if (not right_children) {
+            # py-stmt: raise IRLoweringError('pipeline stage call has no callee')
+        }
+        vary callee := self["expression"](right_children[0], (depth + 1))
+        vary extra_arguments := tuple("(self.expression(item, depth + 1) for item in right_children[1:])")
+        vary call_site := right_children[0]["token"]["span"]
+        vary related := [pipe_span, right_node["token"]["span"]]
+    } else {
+        vary callee := self["expression"](right_node, (depth + 1))
+        vary extra_arguments := []
+        vary call_site := right_node["token"]["span"]
+        vary related := [pipe_span]
+    }
+    make origin := self["_origin"](call_site, related, "pipe-lowering")
+    yield IRCall(self["_id"](), call_site, origin, callee, [left, extra_arguments], true)
+}
+
+craft lower_expression(node, source_name) {
+    # Lower one expression (or one expression-bearing statement) to semantic IR.
+    if ((node["kind"] == "program") and (len((node["children"] or [])) == 1)) {
+        change node := (node["children"] or [])[0]
+    }
+    if (node["kind"] in ["emit", "expression", "yield", "declare", "change"]) {
+        if (not node["children"]) {
+            # py-stmt: raise IRLoweringError(f'{node.kind} statement has no expression')
+        }
+        change node := node["children"][0]
+    }
+    if (node["kind"] in ["program", "block", "declare", "emit", "expression", "yield", "change"]) {
+        # py-stmt: raise IRLoweringError('lower_expression expects one Reaper expression')
+    }
+    make lowerer := _Lowerer()
+    make module := SemanticIR(SEMANTIC_IR_VERSION, (source_name or node["token"]["source_id"]), lowerer["expression"](node))
+    make _ := verify_semantic_ir(module)
+    yield module
+}
+
+craft verify_semantic_ir(module) {
+    # Validate node identity, structure, and provenance before later passes consume IR.
+    if (not isinstance(module, SemanticIR)) {
+        # py-stmt: raise SemanticIRVerificationError('expected a SemanticIR module')
+    }
+    if (module["version"] != SEMANTIC_IR_VERSION) {
+        # py-stmt: raise SemanticIRVerificationError(f'unsupported semantic IR version: {module.version}')
+    }
+    if (not module["source_name"]) {
+        # py-stmt: raise SemanticIRVerificationError('semantic IR source_name must be non-empty')
+    }
+    if (not isinstance(module["root"], IRNode)) {
+        # py-stmt: raise SemanticIRVerificationError('semantic IR root must be an IR node')
+    }
+    make seen_ids := set()
+    make active_ids := set()
+    craft visit(node) {
+        if (not isinstance(node, IRNode)) {
+            # py-stmt: raise SemanticIRVerificationError('IR child must be an IRNode')
+        }
+        if ((type(node["node_id"]) != int) or (node["node_id"] <= 0)) {
+            # py-stmt: raise SemanticIRVerificationError('IR node id must be a positive integer')
+        }
+        if (node["node_id"] in active_ids) {
+            # py-stmt: raise SemanticIRVerificationError('semantic IR graph contains a cycle')
+        }
+        if (node["node_id"] in seen_ids) {
+            # py-stmt: raise SemanticIRVerificationError('semantic IR node ids must be unique')
+        }
+        if ((not isinstance(node["span"], SourceSpan)) or (not isinstance(node["origin"], NodeOrigin))) {
+            # py-stmt: raise SemanticIRVerificationError('every IR node must carry a source span and origin')
+        }
+        if (node["origin"]["primary"] != node["span"]) {
+            # py-stmt: raise SemanticIRVerificationError('node origin primary span must match the node span')
+        }
+        make _ := seen_ids["add"](node["node_id"])
+        make _ := active_ids["add"](node["node_id"])
+        if isinstance(node, IRVar) {
+            if ((not isinstance(node["name"], str)) or (not node["name"])) {
+                # py-stmt: raise SemanticIRVerificationError('IRVar requires a non-empty name')
+            }
+        } else {
+            if isinstance(node, IRLiteral) {
+                # pass
+            } else {
+                if isinstance(node, IRIntrinsic) {
+                    if (not node["name"]) {
+                        # py-stmt: raise SemanticIRVerificationError('IRIntrinsic requires a name')
+                    }
+                } else {
+                    if isinstance(node, IRList) {
+                        each item in node["items"] {
+                            make _ := visit(item)
+                        }
+                    } else {
+                        if isinstance(node, IRIndex) {
+                            make _ := visit(node["collection"])
+                            make _ := visit(node["index"])
+                        } else {
+                            if isinstance(node, IRCall) {
+                                if (not isinstance(node["arguments"], tuple)) {
+                                    # py-stmt: raise SemanticIRVerificationError('IRCall arguments must be an immutable tuple')
+                                }
+                                if (node["from_pipe"] and (not node["arguments"])) {
+                                    # py-stmt: raise SemanticIRVerificationError('a lowered pipeline call must receive the piped value')
+                                }
+                                if isinstance(node["callee"], IRIntrinsic) {
+                                    make expected_arity := pick((node["callee"]["name"] in ["neg", "not"]), 1, 2)
+                                    if (len(node["arguments"]) != expected_arity) {
+                                        # py-stmt: raise SemanticIRVerificationError(f"intrinsic '{node.callee.name}' requires {expected_arity} operand(s)")
+                                    }
+                                }
+                                make _ := visit(node["callee"])
+                                each argument in node["arguments"] {
+                                    make _ := visit(argument)
+                                }
+                            } else {
+                                # py-stmt: raise SemanticIRVerificationError(f'unknown semantic IR node kind: {type(node).__name__}')
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        make _ := active_ids["remove"](node["node_id"])
+    }
+
+    make _ := visit(module["root"])
+}
+
+# class FunctionSignature
+# py-ann: parameter_types: tuple[str, ...]
+# py-ann: return_type: str
+# class IRDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: span: SourceSpan
+# py-ann: node_id: int
+# py-ann: node_kind: str
+make stage := "type_check"
+craft IRDiagnostic__format(self, source_text) {
+    yield format_source_diagnostic(self["code"], self["message"], self["span"], source_text, syntax_mode, self["node_kind"])
+}
+
+# class IRTypeCheckResult
+# py-ann: return_type: str
+# py-ann: diagnostics: tuple[IRDiagnostic, ...]
+# py-ann: typed_module: SemanticIR
+# @property
+craft IRTypeCheckResult__ok(self) {
+    yield (not self["diagnostics"])
+}
+
+# class IRTypeChecker
+# Conservative IR checker driven by explicit variable and function contracts.
+craft IRTypeChecker____init__(self, variables, functions) {
+    # py-assign: self.variables = dict(variables or {})
+    vary _tmp_assign := dict((variables or {}))
+    # py-assign: self.functions = dict(functions or {})
+    change _tmp_assign := dict((functions or {}))
+    # py-ann: self.diagnostics: list[IRDiagnostic] = []
+    # py-ann: self._inferred_types: dict[int, str] = {}
+}
+
+craft IRTypeChecker__check(self, module) {
+    make _ := self["diagnostics"]["clear"]()
+    make _ := self["_inferred_types"]["clear"]()
+    make _ := verify_semantic_ir(module)
+    make inferred := self["_infer"](module["root"])
+    make typed_root := self["_annotate_types"](module["root"])
+    make typed_module := SemanticIR(module["version"], module["source_name"], typed_root)
+    make _ := verify_semantic_ir(typed_module)
+    yield IRTypeCheckResult(inferred, tuple(self["diagnostics"]), typed_module)
+}
+
+craft IRTypeChecker___infer(self, node) {
+    make cached := self["_inferred_types"]["get"](node["node_id"])
+    if (cached != nothing) {
+        yield cached
+    }
+    make inferred := self["_infer_node"](node)
+    # py-assign: self._inferred_types[node.node_id] = inferred
+    vary _tmp_assign := inferred
+    yield inferred
+}
+
+craft IRTypeChecker___annotate_types(self, node) {
+    make inferred := self["_inferred_types"]["get"](node["node_id"], "Any")
+    if isinstance(node, IRVar) {
+        yield replace(node, inferred)
+    }
+    if isinstance(node, IRLiteral) {
+        yield replace(node, inferred)
+    }
+    if isinstance(node, IRIntrinsic) {
+        yield replace(node, inferred)
+    }
+    if isinstance(node, IRList) {
+        yield replace(node, inferred, tuple("(self._annotate_types(item) for item in node.items)"))
+    }
+    if isinstance(node, IRIndex) {
+        yield replace(node, inferred, self["_annotate_types"](node["collection"]), self["_annotate_types"](node["index"]))
+    }
+    if isinstance(node, IRCall) {
+        yield replace(node, inferred, self["_annotate_types"](node["callee"]), tuple("(self._annotate_types(item) for item in node.arguments)"))
+    }
+    # py-stmt: raise SemanticIRVerificationError(f'cannot attach inferred type to {node.kind}')
+}
+
+craft IRTypeChecker___report(self, node, code, message) {
+    make _ := self["diagnostics"]["append"](IRDiagnostic(code, message, node["span"], node["node_id"], node["kind"]))
+}
+
+# @staticmethod
+craft IRTypeChecker___list_element(type_name) {
+    each _item in [["List[", "]"], ["List<", ">"]] {
+        if (type_name["startswith"](opening) and type_name["endswith"](closing)) {
+            yield type_name[slice_range(len(opening), (-1))]
+        }
+    }
+    yield nothing
+}
+
+# @classmethod
+craft IRTypeChecker___canonical_type(cls, type_name) {
+    make aliases := {"Str": "Text", "String": "Text", "Integer": "Int", "Boolean": "Bool"}
+    if (type_name in aliases) {
+        yield aliases[type_name]
+    }
+    make element := cls["_list_element"](type_name)
+    if (element != nothing) {
+        yield "List[" ++ text(cls["_canonical_type"](element)) ++ "]"
+    }
+    yield type_name
+}
+
+# @classmethod
+craft IRTypeChecker___assignable(cls, expected, actual) {
+    change expected := cls["_canonical_type"](expected)
+    change actual := cls["_canonical_type"](actual)
+    if ((expected == "Any") or (actual == "Any") or (expected == actual)) {
+        yield true
+    }
+    if ((expected == "Number") and (actual in ["Int", "Float", "Number"])) {
+        yield true
+    }
+    if ((expected == "Float") and (actual == "Int")) {
+        yield true
+    }
+    make expected_item := cls["_list_element"](expected)
+    make actual_item := cls["_list_element"](actual)
+    if ((expected_item != nothing) and (actual_item != nothing)) {
+        yield ((expected_item == "Any") or cls["_assignable"](expected_item, actual_item))
+    }
+    yield false
+}
+
+# @staticmethod
+craft IRTypeChecker___unify(left, right) {
+    if (left == right) {
+        yield left
+    }
+    if ("Any" in [left, right]) {
+        yield "Any"
+    }
+    if ((left in ["Int", "Float", "Number"]) and (right in ["Int", "Float", "Number"])) {
+        yield "Number"
+    }
+    yield "Union[" ++ text(left) ++ "," ++ text(right) ++ "]"
+}
+
+craft IRTypeChecker___infer_node(self, node) {
+    if isinstance(node, IRLiteral) {
+        if (node["value"] == nothing) {
+            yield "Nothing"
+        }
+        if isinstance(node["value"], bool) {
+            yield "Bool"
+        }
+        if isinstance(node["value"], int) {
+            yield "Int"
+        }
+        if isinstance(node["value"], float) {
+            yield "Float"
+        }
+        if isinstance(node["value"], str) {
+            yield "Text"
+        }
+        yield "Any"
+    }
+    if isinstance(node, IRVar) {
+        if (node["name"] in self["variables"]) {
+            yield self["_canonical_type"](self["variables"][node["name"]])
+        }
+        if (node["name"] in self["functions"]) {
+            yield "Function"
+        }
+        make _ := self["_report"](node, "RPR-I0001", "unknown variable or function '" ++ text(node["name"]) ++ "'")
+        yield "Any"
+    }
+    if isinstance(node, IRList) {
+        if (not node["items"]) {
+            yield "List[Any]"
+        }
+        vary element_type := self["_infer"](node["items"][0])
+        each item in node["items"][slice_range(1, nothing)] {
+            vary element_type := self["_unify"](element_type, self["_infer"](item))
+        }
+        yield "List[" ++ text(element_type) ++ "]"
+    }
+    if isinstance(node, IRIndex) {
+        make collection_type := self["_infer"](node["collection"])
+        make index_type := self["_infer"](node["index"])
+        if (not self["_assignable"]("Int", index_type)) {
+            make _ := self["_report"](node["index"], "RPR-I0002", "sequence index must be Int, got " ++ text(index_type))
+        }
+        vary element_type := self["_list_element"](collection_type)
+        if (element_type != nothing) {
+            yield element_type
+        }
+        if (collection_type == "Text") {
+            yield "Text"
+        }
+        make _ := self["_report"](node, "RPR-I0003", "cannot index a value of type " ++ text(collection_type))
+        yield "Any"
+    }
+    if isinstance(node, IRCall) {
+        if isinstance(node["callee"], IRIntrinsic) {
+            # py-assign: self._inferred_types[node.callee.node_id] = 'Function'
+            vary _tmp_assign := "Function"
+            yield self["_infer_intrinsic"](node)
+        }
+        if isinstance(node["callee"], IRVar) {
+            # py-assign: self._inferred_types[node.callee.node_id] = self.variables.get(node.callee.name, 'Function') if node.callee.name in self.variables else 'Function'
+            vary _tmp_assign := pick((node["callee"]["name"] in self["variables"]), self["variables"]["get"](node["callee"]["name"], "Function"), "Function")
+            yield self["_infer_named_call"](node, node["callee"]["name"])
+        }
+        make _ := self["_infer"](node["callee"])
+        each argument in node["arguments"] {
+            make _ := self["_infer"](argument)
+        }
+        make _ := self["_report"](node, "RPR-I0004", "indirect calls require an explicit callable contract")
+        yield "Any"
+    }
+    if isinstance(node, IRIntrinsic) {
+        yield "Function"
+    }
+    make _ := self["_report"](node, "RPR-I0005", "unsupported IR node for type inference: " ++ text(node["kind"]))
+    yield "Any"
+}
+
+craft IRTypeChecker___infer_named_call(self, node, name) {
+    make argument_types := "[self._infer(argument) for argument in node.arguments]"
+    make signature := self["functions"]["get"](name)
+    if (signature != nothing) {
+        if (len(argument_types) != len(signature["parameter_types"])) {
+            make _ := self["_report"](node, "RPR-I0006", text(name) ++ "() expects " ++ text(len(signature["parameter_types"])) ++ " arguments, got " ++ text(len(argument_types)))
+        }
+        each _item in enumerate(zip(argument_types, signature["parameter_types"]), 1) {
+            if (not self["_assignable"](expected, actual)) {
+                make _ := self["_report"](node, "RPR-I0002", "argument " ++ text(index) ++ " of '" ++ text(name) ++ "' expects " ++ text(self["_canonical_type"](expected)) ++ ", got " ++ text(actual))
+            }
+        }
+        yield self["_canonical_type"](signature["return_type"])
+    }
+    if (name == "size") {
+        if (len(argument_types) != 1) {
+            make _ := self["_report"](node, "RPR-I0006", "size() expects 1 argument, got " ++ text(len(argument_types)))
+        } else {
+            if (not (argument_types[0]["startswith"]("List[") or (argument_types[0] in ["Text", "Map", "Any"]))) {
+                make _ := self["_report"](node, "RPR-I0002", "size() expects a collection or Text, got " ++ text(argument_types[0]))
+            }
+        }
+        yield "Int"
+    }
+    if (name == "sum") {
+        if (len(argument_types) != 1) {
+            make _ := self["_report"](node, "RPR-I0006", "sum() expects 1 argument, got " ++ text(len(argument_types)))
+            yield "Number"
+        }
+        make element := self["_list_element"](argument_types[0])
+        if ((element == nothing) or (not (element in ["Int", "Float", "Number", "Any"]))) {
+            make _ := self["_report"](node, "RPR-I0002", "sum() expects a numeric list, got " ++ text(argument_types[0]))
+        }
+        yield pick((element in ["Float", "Number", "Any"]), "Number", "Int")
+    }
+    if (name in ["filter", "keep", "map"]) {
+        yield self["_infer_higher_order"](node, name, argument_types)
+    }
+    if (name in self["variables"]) {
+        make _ := self["_report"](node, "RPR-I0004", "'" ++ text(name) ++ "' is a value, not a callable function")
+    } else {
+        make _ := self["_report"](node, "RPR-I0001", "unknown function '" ++ text(name) ++ "'")
+    }
+    yield "Any"
+}
+
+craft IRTypeChecker___infer_higher_order(self, node, name, argument_types) {
+    if (len(argument_types) != 2) {
+        make _ := self["_report"](node, "RPR-I0006", text(name) ++ "() expects 2 arguments, got " ++ text(len(argument_types)))
+        yield "List[Any]"
+    }
+    make source_type := argument_types[0]
+    make element_type := self["_list_element"](source_type)
+    if (element_type == nothing) {
+        make _ := self["_report"](node["arguments"][0], "RPR-I0002", text(name) ++ "() expects List[T], got " ++ text(source_type))
+        yield "List[Any]"
+    }
+    make callback_node := node["arguments"][1]
+    make callback_name := pick(isinstance(callback_node, IRVar), callback_node["name"], nothing)
+    make callback := pick(callback_name, self["functions"]["get"](callback_name), nothing)
+    if (callback == nothing) {
+        make _ := self["_report"](callback_node, "RPR-I0004", text(name) ++ "() requires a named function with a known signature")
+        yield "List[Any]"
+    }
+    if (len(callback["parameter_types"]) != 1) {
+        make _ := self["_report"](callback_node, "RPR-I0006", "callback '" ++ text(callback_name) ++ "' must accept exactly one argument")
+        yield "List[Any]"
+    }
+    if (not self["_assignable"](callback["parameter_types"][0], element_type)) {
+        make _ := self["_report"](callback_node, "RPR-I0002", "callback '" ++ text(callback_name) ++ "' expects " ++ text(callback["parameter_types"][0]) ++ ", got " ++ text(element_type))
+    }
+    make callback_result := self["_canonical_type"](callback["return_type"])
+    if (name in ["filter", "keep"]) {
+        if (not (callback_result in ["Bool", "Any"])) {
+            make _ := self["_report"](callback_node, "RPR-I0002", text(name) ++ "() predicate must return Bool, got " ++ text(callback_result))
+        }
+        yield source_type
+    }
+    yield "List[" ++ text(callback_result) ++ "]"
+}
+
+craft IRTypeChecker___infer_intrinsic(self, node) {
+    make intrinsic := node["callee"]
+    # py-stmt: assert isinstance(intrinsic, IRIntrinsic)
+    make operand_types := "[self._infer(argument) for argument in node.arguments]"
+    make name := intrinsic["name"]
+    make expected_arity := pick((name in ["neg", "not"]), 1, 2)
+    if (len(operand_types) != expected_arity) {
+        make _ := self["_report"](node, "RPR-I0006", "operator '" ++ text(name) ++ "' expects " ++ text(expected_arity) ++ " operand(s)")
+        yield pick((name in ["ge", "gt", "le", "lt", "eq", "ne", "and", "or", "not"]), "Bool", "Any")
+    }
+    if (name in ["ge", "gt", "le", "lt"]) {
+        # py-assign: left, right = operand_types
+        vary _tmp_assign := operand_types
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        make compatible := (((left in ["Int", "Float", "Number", "Any"]) and (right in ["Int", "Float", "Number", "Any"])) or ((left == right) and (right == "Text")) or ("Any" in [left, right]))
+        if (not compatible) {
+            make _ := self["_report"](node, "RPR-I0002", "operator '" ++ text(name) ++ "' cannot compare " ++ text(left) ++ " with " ++ text(right))
+        }
+        yield "Bool"
+    }
+    if (name in ["eq", "ne"]) {
+        # py-assign: left, right = operand_types
+        vary _tmp_assign := operand_types
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        if (not (self["_assignable"](left, right) or self["_assignable"](right, left) or ("Any" in [left, right]))) {
+            make _ := self["_report"](node, "RPR-I0002", "operator '" ++ text(name) ++ "' cannot compare " ++ text(left) ++ " with " ++ text(right))
+        }
+        yield "Bool"
+    }
+    if (name in ["add", "sub", "mul", "div", "floor_div", "mod", "pow", "neg"]) {
+        if ((not operand_types) or any("(item not in {'Int', 'Float', 'Number', 'Any'} for item in operand_types)")) {
+            make _ := self["_report"](node, "RPR-I0002", "operator '" ++ text(name) ++ "' requires numeric operands, got " ++ text(", "["join"](operand_types)))
+            yield "Any"
+        }
+        yield pick((("Float" in operand_types) or (name == "div")), "Float", "Int")
+    }
+    if (name in ["and", "or", "not"]) {
+        if any("(item not in {'Bool', 'Int', 'Any'} for item in operand_types)") {
+            make _ := self["_report"](node, "RPR-I0002", "operator '" ++ text(name) ++ "' requires boolean-compatible operands")
+        }
+        yield "Bool"
+    }
+    if (name == "concat") {
+        if ((len(operand_types) != 2) or any("(item not in {'Text', 'Any'} for item in operand_types)")) {
+            make _ := self["_report"](node, "RPR-I0002", "operator '++' requires Text operands")
+        }
+        yield "Text"
+    }
+    make _ := self["_report"](node, "RPR-I0005", "unknown intrinsic '" ++ text(name) ++ "'")
+    yield "Any"
+}
+
+craft typecheck_ir(module) {
+    yield IRTypeChecker(variables, functions)["check"](module)
+}
+
+# class SemanticAnalysisResult
+# py-ann: module: SemanticIR
+# py-ann: type_check: IRTypeCheckResult
+# @property
+craft SemanticAnalysisResult__ok(self) {
+    yield self["type_check"]["ok"]
+}
+
+craft analyze_expression_source(source_text, source_name) {
+    # Run parse -> semantic lowering -> contract-aware type checking for one expression.
+    make tree := parse(source_text, source_name)
+    make module := lower_expression(tree, source_name)
+    make result := typecheck_ir(module, variables, functions)
+    yield SemanticAnalysisResult(module, result)
+}
+
+craft format_diagnostic(diagnostic, source_text) {
+    yield diagnostic["format"](source_text, syntax_mode)
+}

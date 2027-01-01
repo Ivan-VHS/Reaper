@@ -1,0 +1,72 @@
+# Converted from Python: integrated/Reaper/tests/test_flow_toolkit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import ExecutionLimitError, Interpreter, ReaperRuntimeError
+# class FlowToolkitTests(unittest.TestCase)
+craft FlowToolkitTests__execute(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft FlowToolkitTests__test_predicate_combinators_and_search_work_in_both_engines(self) {
+    make source := "\n        craft positive(value) { yield value > 0 }\n        emit [2, 4] :: all(positive)\n        emit [0, 1] :: any(positive)\n        emit [0] :: none(positive)\n        emit [0, 1, 2] :: count(positive)\n        emit [0, 4, 7] :: find(positive)\n        emit [0, 4, 7] :: find_index(positive)\n        "
+    make expected := ["true", "true", "true", "2", "4", "1"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["execute"](source, engine), expected)
+    }
+}
+
+craft FlowToolkitTests__test_sequence_flow_combinators_work_in_both_engines(self) {
+    make source := "\n        craft positive(value) { yield value > 0 }\n        craft add(left, right) { yield left + right }\n        emit [1, 2, 3, 0, 4] :: take_while(positive)\n        emit [1, 2, 3, 0, 4] :: drop_while(positive)\n        emit enumerate([\"a\", \"b\"], 5)\n        emit zip([1, 2, 3], [\"a\", \"b\"])\n        emit [1, 2, 3] :: scan(0, add)\n        emit window([1, 2, 3, 4], 2)\n        emit window([1, 2, 3, 4, 5], 2, 2)\n        "
+    make expected := ["[1, 2, 3]", "[0, 4]", "[[5, a], [6, b]]", "[[1, a], [2, b]]", "[1, 3, 6]", "[[1, 2], [2, 3], [3, 4]]", "[[1, 2], [3, 4]]"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["execute"](source, engine), expected)
+    }
+}
+
+craft FlowToolkitTests__test_predicates_short_circuit(self) {
+    make source := "\n        craft positive(value) {\n            when value == 0 { yield false }\n            yield true\n        }\n        emit [0, 1, 2] :: any(positive)\n        emit [1, 0, 2] :: all(positive)\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["execute"](source, engine), ["true", "false"])
+    }
+}
+
+craft FlowToolkitTests__test_empty_sequence_semantics(self) {
+    make source := "\n        craft positive(value) { yield value > 0 }\n        emit [] :: all(positive)\n        emit [] :: any(positive)\n        emit [] :: none(positive)\n        emit [] :: count(positive)\n        emit [] :: find(positive)\n        emit [] :: find_index(positive)\n        emit [] :: take_while(positive)\n        emit [] :: drop_while(positive)\n        "
+    make expected := ["true", "false", "true", "0", "nothing", "nothing", "[]", "[]"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["execute"](source, engine), expected)
+    }
+}
+
+craft FlowToolkitTests__test_generated_items_are_charged_to_the_step_budget(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaises(ExecutionLimitError)
+        make _ := Interpreter("lambda _line: None", 8)["run"]("emit enumerate(range(0, 20))", engine)
+    }
+}
+
+craft FlowToolkitTests__test_argument_and_collection_limits_are_enforced(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'window width must be positive')
+    make _ := Interpreter("lambda _line: None")["run"]("emit window([1, 2], 0)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'enumerate start must be a whole number')
+    make _ := Interpreter("lambda _line: None")["run"]("emit enumerate([1], \"zero\")")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'expected a Reaper function')
+    make _ := Interpreter("lambda _line: None")["run"]("emit [1] :: all(1)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := Interpreter("lambda _line: None", 5)["run"]("emit window([1, 2, 3, 4], 3)")
+    # py-with: self.assertRaises(ExecutionLimitError)
+    make _ := Interpreter("lambda _line: None", 8)["run"]("craft yes(value) { yield true }\nemit [1, 2, 3, 4] :: all(yes)")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

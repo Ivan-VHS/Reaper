@@ -1,0 +1,155 @@
+# VentuSample Creative Quality Engine v1.
+# Reaper owns creative policy, bounded recommendations and render orchestration.
+# Audio generation/DSP remains in VentuSample's native offline engines.
+import "audio_shell.rpr" as audio
+
+make CREATIVE_ASSIST_SCHEMA := "ventusample.creative-assist-profile.v1"
+
+export craft integer_in_range(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft generation_brief_valid(brief) {
+    when kind(brief) != "list" or size(brief) != 8 { yield false }
+    when kind(brief[0]) != "text" or kind(brief[6]) != "text" or kind(brief[7]) != "boolean" { yield false }
+    when not integer_in_range(brief[1], 60, 190) { yield false }
+    when not integer_in_range(brief[2], 1, 16) { yield false }
+    when not integer_in_range(brief[3], 1, 48) { yield false }
+    when not integer_in_range(brief[4], 0, 4294967295) { yield false }
+    when not contains([44100, 48000, 96000], brief[5]) { yield false }
+    when brief[0] != "harlem_dip_trap" and brief[0] != "g_unit" and brief[0] != "east_coast" and brief[0] != "boom_bap" and brief[0] != "trap" { yield false }
+    when brief[6] != "pcm24" and brief[6] != "float32" { yield false }
+    yield true
+}
+
+# bpm, swing, density, grit, saturation, stereo, warmth, transient punch,
+# width and de-harsh. Recommendations are advisory, never silent preset writes.
+export craft generation_recommendation(genre) {
+    when genre == "harlem_dip_trap" { yield [93, 58, 72, 28, 34, 58, 56, 38, 44, 32] }
+    when genre == "g_unit" { yield [93, 56, 74, 30, 36, 55, 52, 44, 40, 30] }
+    when genre == "east_coast" { yield [90, 56, 68, 24, 28, 62, 50, 34, 48, 34] }
+    when genre == "boom_bap" { yield [88, 55, 64, 18, 22, 56, 46, 28, 38, 42] }
+    when genre == "trap" { yield [147, 56, 78, 35, 38, 62, 54, 48, 45, 26] }
+    yield []
+}
+
+export craft quality_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 9 { yield false }
+    when not contains([44100, 48000, 96000], profile[0]) { yield false }
+    when profile[1] != "pcm24" and profile[1] != "float32" { yield false }
+    when not integer_in_range(profile[2], 64, 8192) or profile[2] % 16 != 0 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < -6 or profile[3] > -0.1 { yield false }
+    when not contains([2, 4, 8], profile[4]) { yield false }
+    when kind(profile[5]) != "boolean" or kind(profile[6]) != "boolean" or kind(profile[7]) != "boolean" or kind(profile[8]) != "boolean" { yield false }
+    when profile[1] == "float32" and profile[8] == true { yield false }
+    yield true
+}
+
+# The native Beat Quality Control report is supplied after offline rendering.
+# Preview permission cannot bypass structural, timing or signal-quality failures.
+export craft beat_quality_report_valid(report) {
+    when kind(report) != "list" or size(report) != 9 { yield false }
+    when report[0] != "ventusample.beat-quality.v1" { yield false }
+    when kind(report[1]) != "boolean" or kind(report[2]) != "boolean" or
+         kind(report[3]) != "boolean" or kind(report[4]) != "boolean" or
+         kind(report[5]) != "boolean" or kind(report[6]) != "boolean" or
+         kind(report[7]) != "boolean" or kind(report[8]) != "boolean" { yield false }
+    yield true
+}
+
+export craft beat_quality_admission(report, allow_preview) {
+    when kind(allow_preview) != "boolean" { yield "deny-invalid-preview-policy" }
+    when not beat_quality_report_valid(report) { yield "deny-invalid-beat-quality-report" }
+    when report[1] != true { yield "reject-beat-quality-gate" }
+    when report[2] != true { yield "reject-arrangement-coverage" }
+    when report[3] != true { yield "reject-required-musical-content" }
+    when report[4] != true { yield "reject-stem-timeline-alignment" }
+    when report[5] != true { yield "reject-event-duration-bounds" }
+    when report[6] != true { yield "reject-per-sound-pcm-region-quality" }
+    when report[7] != true { yield "reject-stem-or-master-signal-quality" }
+    when report[8] != true and allow_preview != true { yield "review-hi-fi-export-required" }
+    when report[8] != true { yield "admit-preview-with-warning" }
+    yield "admit-hi-fi-production-release"
+}
+
+# Admission contract only: no model is bundled, loaded or executed here.
+export craft ai_assist_admission(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield "deny-invalid-ai-profile" }
+    when profile[0] != CREATIVE_ASSIST_SCHEMA { yield "deny-ai-schema" }
+    when profile[1] != "offline_worker" { yield "deny-ai-context" }
+    when profile[2] != "deterministic_guidance" and profile[2] != "local_model" { yield "deny-ai-mode" }
+    when not integer_in_range(profile[3], 0, 4294967295) { yield "deny-ai-seed" }
+    when kind(profile[4]) != "boolean" or kind(profile[5]) != "boolean" or kind(profile[6]) != "boolean" { yield "deny-invalid-ai-flags" }
+    when profile[5] == true { yield "deny-external-audio-upload" }
+    when profile[6] == true { yield "deny-ai-audio-callback" }
+    when profile[2] == "deterministic_guidance" { yield "allow-deterministic-creative-guidance" }
+    # No local neural runtime is currently shipped; a policy descriptor alone
+    # cannot create an inference engine or installed model.
+    yield "deny-local-model-unavailable"
+}
+
+export craft plugin_chain_admission(plugins) {
+    when kind(plugins) != "list" or size(plugins) > 32 { yield "deny-invalid-plugin-list" }
+    each plugin in plugins {
+        when audio["plugin_admission"](plugin) != "admit-verified-local-plugin" {
+            yield "deny-unverified-or-unsafe-plugin"
+        }
+    }
+    yield "admit-verified-local-plugin-chain"
+}
+
+export craft vst3_plugin_admission(plugin, callback_profile) {
+    make plugin_result := audio["plugin_admission"](plugin)
+    when plugin_result != "admit-verified-local-plugin" { yield plugin_result }
+    yield audio["audio_callback_admission"](callback_profile)
+}
+
+export craft render_pipeline_plan(brief, quality, ai_profile, plugins) {
+    when not generation_brief_valid(brief) { yield ["deny-invalid-generation-brief", [], [], [], ""] }
+    when not quality_profile_valid(quality) { yield ["deny-invalid-quality-profile", [], [], [], ""] }
+    when brief[5] != quality[0] or brief[6] != quality[1] {
+        yield ["deny-brief-quality-format-mismatch", [], [], [], ""]
+    }
+    make ai_result := ai_assist_admission(ai_profile)
+    when ai_result != "allow-deterministic-creative-guidance" and ai_result != "admit-local-model-adapter" {
+        yield [ai_result, [], [], [], ""]
+    }
+
+    make plugin_result := plugin_chain_admission(plugins)
+    when plugin_result != "admit-verified-local-plugin-chain" {
+        yield [plugin_result, [], [], [], ai_result]
+    }
+
+    make callback_result := audio["audio_callback_admission"]([false, false, false, false, quality[2], 5000])
+    when callback_result != "admit-realtime-safe-callback" {
+        yield [callback_result, [], [], [], ai_result]
+    }
+
+    make stages := [
+        "freeze-generation-inputs",
+        "derive-domain-separated-seeds",
+        "apply-genre-recommendation",
+        "compile-ventu-audio-script",
+        "generate-native-arrangement-and-stems",
+        "process-verified-local-plugin-rack",
+        "optional-stochastic-router",
+        "optional-living-audio-enhancer",
+        "linked-true-peak-master",
+        "measure-master-loudness-crest-and-stereo-phase",
+        "admit-hi-fi-export-or-mark-preview",
+        "export-audio-and-midi",
+        "verify-local-render-receipt"
+    ]
+    make recommendation := generation_recommendation(brief[0])
+    make export_profile := [quality[0], quality[1], quality[3], quality[4], quality[8]]
+    make processing_flags := [quality[5], quality[6], quality[7]]
+
+    yield [
+        "dispatch-offline-render-worker",
+        stages,
+        recommendation,
+        export_profile,
+        ai_result,
+        processing_flags
+    ]
+}

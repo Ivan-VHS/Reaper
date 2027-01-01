@@ -1,0 +1,60 @@
+# Converted from Python: tests/test_nexus_manifest.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the Mora Nexus federation manifest.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_nexus import load_manifest, validate
+# class MoraNexusManifestTests(unittest.TestCase)
+craft MoraNexusManifestTests__setUp(self) {
+    # py-assign: self.manifest = load_manifest()
+    vary _tmp_assign := load_manifest()
+}
+
+craft MoraNexusManifestTests__test_repository_manifest_is_valid(self) {
+    make _ := self["assertEqual"](validate(self["manifest"]), [])
+}
+
+craft MoraNexusManifestTests__test_duplicate_project_id_is_rejected(self) {
+    make data := copy["deepcopy"](self["manifest"])
+    # py-assign: data['projects'][1]['id'] = data['projects'][0]['id']
+    vary _tmp_assign := data["projects"][0]["id"]
+    make _ := self["assertTrue"](any("('duplicate project id' in error for error in validate(data))"))
+}
+
+craft MoraNexusManifestTests__test_unknown_connection_target_is_rejected(self) {
+    make data := copy["deepcopy"](self["manifest"])
+    # py-assign: data['connections'][0]['to'] = 'missing-project'
+    vary _tmp_assign := "missing-project"
+    make _ := self["assertTrue"](any("('unknown project' in error for error in validate(data))"))
+}
+
+craft MoraNexusManifestTests__test_duplicate_layout_cell_is_rejected(self) {
+    make data := copy["deepcopy"](self["manifest"])
+    # py-assign: data['projects'][1]['layout'] = copy.deepcopy(data['projects'][0]['layout'])
+    vary _tmp_assign := copy["deepcopy"](data["projects"][0]["layout"])
+    make _ := self["assertTrue"](any("('duplicate graph layout cell' in error for error in validate(data))"))
+}
+
+craft MoraNexusManifestTests__test_unknown_state_is_rejected(self) {
+    make data := copy["deepcopy"](self["manifest"])
+    # py-assign: data['connections'][0]['state'] = 'live'
+    vary _tmp_assign := "live"
+    make _ := self["assertTrue"](any("('.state is unsupported' in error for error in validate(data))"))
+}
+
+craft MoraNexusManifestTests__test_duplicate_repository_is_rejected(self) {
+    make data := copy["deepcopy"](self["manifest"])
+    # py-assign: data['projects'][1]['repository'] = data['projects'][0]['repository']
+    vary _tmp_assign := data["projects"][0]["repository"]
+    make _ := self["assertTrue"](any("('duplicate repository entry' in error for error in validate(data))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

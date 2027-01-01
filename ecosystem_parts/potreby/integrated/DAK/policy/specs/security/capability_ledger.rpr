@@ -1,0 +1,158 @@
+# DAK Capability Ledger v1 — Reaper reference policy.
+# Native enforcement and transactional accounting are owned by
+# kernel/core/capability_ledger.c. This module mirrors admission invariants only.
+
+export craft known_resource(resource_type) {
+    when resource_type == "memory" or resource_type == "mmio" or
+         resource_type == "port_io" or resource_type == "dma" or
+         resource_type == "irq" or resource_type == "cpu_set" or
+         resource_type == "process" or resource_type == "thread" or
+         resource_type == "ipc_endpoint" or resource_type == "storage" or
+         resource_type == "device" or resource_type == "graphics" or
+         resource_type == "audio" or resource_type == "network" or
+         resource_type == "power" or resource_type == "event_stream" {
+        yield true
+    }
+    yield false
+}
+
+export craft known_right(right) {
+    when right == "read" or right == "write" or right == "execute" or
+         right == "delegate" or right == "manage" or right == "observe" or
+         right == "submit" or right == "interrupt" or right == "control" {
+        yield true
+    }
+    yield false
+}
+
+export craft has_right(rights, requested) {
+    each right in rights {
+        when right == requested {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft rights_valid(rights) {
+    when size(rights) == 0 {
+        yield false
+    }
+    each right in rights {
+        when not known_right(right) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft rights_subset(parent_rights, child_rights) {
+    when not rights_valid(parent_rights) or not rights_valid(child_rights) {
+        yield false
+    }
+    each right in child_rights {
+        when not has_right(parent_rights, right) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Grant tuple:
+# [resource_type, object_id, object_generation, rights,
+#  range_begin, range_end, byte_quota, operation_quota, expires_at]
+export craft grant_shape_valid(grant) {
+    when size(grant) != 9 {
+        yield false
+    }
+    when not known_resource(grant[0]) or grant[1] <= 0 or grant[2] <= 0 {
+        yield false
+    }
+    when not rights_valid(grant[3]) {
+        yield false
+    }
+    when grant[4] < 0 or grant[5] <= grant[4] or grant[6] < 0 {
+        yield false
+    }
+    when grant[7] <= 0 or grant[8] <= 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft grant_valid(grant, now) {
+    when not grant_shape_valid(grant) or grant[8] <= now {
+        yield false
+    }
+    yield true
+}
+
+export craft delegation_decision(parent, child, parent_bytes, parent_operations, now) {
+    when not grant_shape_valid(parent) or not grant_shape_valid(child) {
+        yield "deny-invalid-grant"
+    }
+    when now >= parent[8] or now >= child[8] {
+        yield "deny-expired"
+    }
+    when child[0] != parent[0] or child[1] != parent[1] or child[2] != parent[2] {
+        yield "deny-resource-mismatch"
+    }
+    when not rights_subset(parent[3], child[3]) {
+        yield "deny-rights-escalation"
+    }
+    when child[4] < parent[4] or child[5] > parent[5] or child[5] <= child[4] or
+         child[8] > parent[8] {
+        yield "deny-scope-escalation"
+    }
+    # One parent operation is consumed by delegation itself.
+    when child[6] > parent_bytes or child[7] >= parent_operations {
+        yield "deny-quota"
+    }
+    yield "admit-delegation"
+}
+
+# Reservation policy receives caller ownership as a fact derived by the
+# kernel from its current task object, never from an IPC or syscall payload.
+export craft reservation_decision(
+    grant,
+    owner_matches,
+    required_rights,
+    resource_type,
+    object_id,
+    object_generation,
+    range_begin,
+    range_bytes,
+    sequence,
+    expected_sequence,
+    now,
+    bytes_remaining,
+    operations_remaining
+) {
+    when not grant_shape_valid(grant) {
+        yield "deny-invalid-grant"
+    }
+    when not owner_matches {
+        yield "deny-owner"
+    }
+    when now >= grant[8] {
+        yield "deny-expired"
+    }
+    when grant[0] != resource_type or grant[1] != object_id or
+         grant[2] != object_generation {
+        yield "deny-resource-mismatch"
+    }
+    when not rights_subset(grant[3], required_rights) {
+        yield "deny-rights"
+    }
+    when range_begin < grant[4] or range_begin >= grant[5] or
+         (range_bytes > 0 and range_bytes > grant[5] - range_begin) {
+        yield "deny-range"
+    }
+    when sequence <= 0 or expected_sequence <= 0 or sequence != expected_sequence {
+        yield "deny-sequence"
+    }
+    when range_bytes > bytes_remaining or operations_remaining <= 0 {
+        yield "deny-quota"
+    }
+    yield "admit-reservation"
+}

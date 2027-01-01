@@ -1,0 +1,130 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_pytyliki_ffi.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from tools import pytyliki_ffi
+# class FakeFunction
+craft FakeFunction____init__(self, callback) {
+    # py-assign: self.callback = callback
+    vary _tmp_assign := callback
+    # py-assign: self.argtypes = None
+    change _tmp_assign := nothing
+    # py-assign: self.restype = None
+    change _tmp_assign := nothing
+}
+
+craft FakeFunction____call__(self) {
+    yield self["callback"]()
+}
+
+# class FakeLibrary
+craft FakeLibrary____init__(self, version) {
+    # py-assign: self.pytyliki_abi_version = FakeFunction(lambda: version)
+    vary _tmp_assign := FakeFunction("lambda: version")
+    # py-assign: self.pytyliki_v1_distance_f64 = FakeFunction(self.distance)
+    change _tmp_assign := FakeFunction(self["distance"])
+    # py-assign: self.pytyliki_v1_metric_registry_search = FakeFunction(self.metric_search)
+    change _tmp_assign := FakeFunction(self["metric_search"])
+}
+
+# @staticmethod
+craft FakeLibrary__distance(left, right, count, output) {
+    # py-assign: output._obj.value = sum(((left[index] - right[index]) ** 2 for index in range(count))) ** 0.5
+    vary _tmp_assign := (sum("((left[index] - right[index]) ** 2 for index in range(count))") ** 0.5)
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__metric_search(query, results, capacity, output) {
+    make request := query["_obj"]
+    # py-assign: output._obj.total_matches = 4
+    vary _tmp_assign := 4
+    make count := min(int(capacity), int(request["limit"]))
+    # py-assign: output._obj.written = count
+    change _tmp_assign := count
+    make names := ["b'vector.norm.l2'", "b'vector.norm.l1'", "b'vector.norm.linf'", "b'vector.dot'"]
+    each index in range(count) {
+        # py-assign: results[index].id = 1002 + index
+        change _tmp_assign := (1002 + index)
+        # py-assign: results[index].name = names[index]
+        change _tmp_assign := names[index]
+        # py-assign: results[index].category = b'vector-algebra'
+        change _tmp_assign := "b'vector-algebra'"
+        # py-assign: results[index].description = b'bounded native metric'
+        change _tmp_assign := "b'bounded native metric'"
+        # py-assign: results[index].complexity = b'O(n) time, O(1) extra'
+        change _tmp_assign := "b'O(n) time, O(1) extra'"
+        # py-assign: results[index].type_mask = 1
+        change _tmp_assign := 1
+        # py-assign: results[index].capabilities = 5
+        change _tmp_assign := 5
+    }
+    yield 0
+}
+
+# class PytylikiFfiTests(unittest.TestCase)
+craft PytylikiFfiTests__setUp(self) {
+    make _ := pytyliki_ffi["_library"]["cache_clear"]()
+}
+
+craft PytylikiFfiTests__tearDown(self) {
+    make _ := pytyliki_ffi["_library"]["cache_clear"]()
+}
+
+craft PytylikiFfiTests__test_explicit_native_distance(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('tools.pytyliki_ffi.ctypes.CDLL', return_value=FakeLibrary())
+    make result := pytyliki_ffi["euclidean_distance"]([3, 4], [0, 0], str(path))
+    make _ := self["assertEqual"](result, 5.0)
+    make _ := self["assertEqual"](loader["call_count"], 1)
+}
+
+craft PytylikiFfiTests__test_rejects_implicit_path_and_abi_mismatch(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'absolute')
+    make _ := pytyliki_ffi["euclidean_distance"]([1], [0], "pytyliki_ffi.dll")
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported Pytyliki ABI')
+    # py-with: patch('tools.pytyliki_ffi.ctypes.CDLL', return_value=FakeLibrary(2))
+    make _ := pytyliki_ffi["euclidean_distance"]([1], [0], str(path))
+}
+
+craft PytylikiFfiTests__test_rejects_nonfinite_and_mismatched_vectors(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'finite')
+    make _ := pytyliki_ffi["_vector"]([float("nan")], "vector")
+    # py-with: self.assertRaisesRegex(ValueError, 'same dimension')
+    make _ := pytyliki_ffi["euclidean_distance"]([1, 2], [1], "/no/such/library")
+}
+
+craft PytylikiFfiTests__test_explicit_native_metric_registry_search(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('tools.pytyliki_ffi.ctypes.CDLL', return_value=FakeLibrary())
+    make result := pytyliki_ffi["metric_registry_search"]("vector", "vector-algebra", str(path), 1, 8, 1, 1, 2)
+    make _ := self["assertEqual"](result["schema"], "pytyliki.metric-search.v1")
+    make _ := self["assertEqual"](result["total_matches"], 4)
+    make _ := self["assertEqual"](result["written"], 2)
+    make _ := self["assertEqual"](result["entries"][0]["name"], "vector.norm.l2")
+    make _ := self["assertFalse"](result["executed"])
+}
+
+craft PytylikiFfiTests__test_metric_registry_search_validates_all_query_parameters(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'UTF-8 bytes')
+    make _ := pytyliki_ffi["_query_text"](("x" * 257), "query")
+    # py-with: self.assertRaisesRegex(ValueError, 'overlap')
+    make _ := pytyliki_ffi["metric_registry_search"]("vector", nothing, "/not/loaded", 1, 1)
+    # py-with: self.assertRaisesRegex(ValueError, 'limit')
+    make _ := pytyliki_ffi["metric_registry_search"]("vector", nothing, "/not/loaded", 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

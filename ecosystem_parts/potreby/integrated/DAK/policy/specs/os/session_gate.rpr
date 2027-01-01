@@ -1,0 +1,36 @@
+# DAK user-session admission model v1.
+# A successful result is a readiness policy result, not a launched process or desktop.
+
+export make DAK_OS_SESSION_SCHEMA := "dak.os.session-readiness.v1"
+export make DAK_OS_SESSION_VERSION := 1
+export make DAK_OS_SESSION_REQUIRED_PROVIDERS := ["process", "dabi64", "vfs", "ipc", "service-supervisor", "authentication", "input", "compositor"]
+
+craft dak_os_provider_state(providers, provider_id) {
+    vary state := "missing"
+    each row in providers {
+        when size(row) >= 2 and row[0] == provider_id {
+            change state := row[1]
+        }
+    }
+    yield state
+}
+
+export craft dak_os_session_requirements() {
+    yield DAK_OS_SESSION_REQUIRED_PROVIDERS
+}
+
+export craft dak_os_session_readiness(providers) {
+    when kind(providers) != "list" {
+        yield ["deny", "invalid-provider-registry"]
+    }
+    vary missing := []
+    each required in DAK_OS_SESSION_REQUIRED_PROVIDERS {
+        when dak_os_provider_state(providers, required) != "ready" {
+            change missing := push(missing, required)
+        }
+    }
+    when size(missing) > 0 {
+        yield ["blocked", missing]
+    }
+    yield ["policy-ready-only", "native-session-launch-not-performed"]
+}

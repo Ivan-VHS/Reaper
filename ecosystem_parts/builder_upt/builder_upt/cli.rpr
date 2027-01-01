@@ -1,0 +1,236 @@
+# Converted from Python: builder_upt/cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import sys
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from . import __version__
+# py-import: from .detect import detect_project, inventory
+# py-import: from .doctor import diagnostics
+# py-import: from .errors import BuilderError
+# py-import: from .executor import run_plan, project_cache_path, default_cache_root
+# py-import: from .manifest import load_manifest
+# py-import: from .packaging import create_portable_zip, write_checksums
+# py-import: from .planner import build_plan
+# py-import: from .runtime_governor import RuntimeSnapshot, heat_band, worker_budget, retry_delay_ms, POLL_INTERVAL_MS
+craft _steps(raw) {
+    yield raw
+}
+
+craft _load_plan(project_root, target_id) {
+    make config_path := (project_root / "builder-upt.json")
+    if (not config_path["is_file"]()) {
+        # py-stmt: raise BuilderError('Project manifest builder-upt.json not found; run `builder-upt init`')
+    }
+    make data := load_manifest(config_path)
+    make chosen := next("(t for t in data['targets'] if target_id is None or t['target_id'] == target_id)", nothing)
+    if (chosen == nothing) {
+        # py-stmt: raise BuilderError(f'Target not found: {target_id}')
+    }
+    make plan := build_plan(data["project_id"], chosen, _steps(chosen["steps"]))
+    yield [data, plan]
+}
+
+craft create_manifest(path) {
+    # Create the starter project manifest without executing any build steps.
+    make root := Path(path)["expanduser"]()["resolve"]()
+    make project := detect_project(root)
+    make project_id := (re["sub"]("[^a-z0-9._-]+", "-", project["name"]["lower"]())["strip"](".-_") or "project")
+    make template := {"schema": "builder-upt.project.v1", "project_id": project_id, "name": project["name"], "version": "0.1.0", "description": "", "targets": [{"target_id": text(platform["system"]()["lower"]()) ++ "-" ++ text(platform["machine"]()["lower"]()), "maturity": "partial", "steps": _default_steps(project["kind"])}]}
+    make destination := (root / "builder-upt.json")
+    if (destination["exists"]() and (not force)) {
+        # py-stmt: raise BuilderError('builder-upt.json already exists; pass --force to replace it')
+    }
+    make _ := destination["write_text"]((json["dumps"](template, 2, false) + "\n"), "utf-8")
+    yield destination
+}
+
+craft _cmd_init(args) {
+    make destination := create_manifest(args["path"], args["force"])
+    emit "Created " ++ text(destination)
+    emit "Review every argv and target maturity before using `builder-upt build`."
+    yield 0
+}
+
+craft _cmd_inspect(args) {
+    make project := detect_project(Path(args["path"]))
+    make output := {"project": {"name": project["name"], "root": str(project["root"]), "kind": project["kind"], "manifest": str(project["manifest"]), "metadata": project["metadata"]}, "toolchains": "[t.__dict__ for t in inventory()]"}
+    emit json["dumps"](output, 2, false)
+    yield 0
+}
+
+craft _cmd_plan(args) {
+    # py-assign: data, plan = _load_plan(Path(args.path).expanduser().resolve(), args.target)
+    vary _tmp_assign := _load_plan(Path(args["path"])["expanduser"]()["resolve"](), args["target"])
+    make data := _tmp_assign[0]
+    make plan := _tmp_assign[1]
+    emit json["dumps"](plan["as_dict"](), 2, false)
+    yield 0
+}
+
+craft _cmd_build(args) {
+    make root := Path(args["path"])["expanduser"]()["resolve"]()
+    # py-assign: data, plan = _load_plan(root, args.target)
+    vary _tmp_assign := _load_plan(root, args["target"])
+    make data := _tmp_assign[0]
+    make plan := _tmp_assign[1]
+    if (not args["yes"]) {
+        # py-stmt: raise BuilderError('Build not started. Use --yes after reviewing `builder-upt plan`.')
+    }
+    make output := pick(args["output"], Path(args["output"])["expanduser"](), nothing)
+    make receipt := run_plan(plan, root, output, true, print)
+    emit json["dumps"](receipt, 2, false)
+    yield 0
+}
+
+craft _cmd_package(args) {
+    make source := Path(args["source"])["expanduser"]()
+    if source["is_symlink"]() {
+        # py-stmt: raise BuilderError('Package source must not be a symbolic link')
+    }
+    make output_dir := pick(args["output"], Path(args["output"])["expanduser"](), ((default_cache_root() / "Builder-UPT") / "packages"))
+    if output_dir["is_symlink"]() {
+        # py-stmt: raise BuilderError('Package output directory must not be a symbolic link')
+    }
+    craft safe_label(value, fallback) {
+        make label := re["sub"]("[^A-Za-z0-9._-]+", "-", value["strip"]())["strip"](".-_")
+        if ((not label) or (label in [".", ".."])) {
+            yield fallback
+        }
+        yield label
+    }
+
+    make package_name := safe_label((args["name"] or source["name"]), source["name"])
+    make version := safe_label(args["version"], __version__)
+    make target_platform := safe_label(args["platform"], platform["system"]()["lower"]())
+    make target_arch := safe_label(args["arch"], platform["machine"]()["lower"]())
+    make target := (output_dir / text(package_name) ++ "-" ++ text(version) ++ "-" ++ text(target_platform) ++ "-" ++ text(target_arch) ++ ".zip")
+    make result := create_portable_zip(source, target, package_name, version, target_platform, target_arch, args["reproducible"])
+    make _ := write_checksums(output_dir)
+    emit json["dumps"](result, 2, false)
+    yield 0
+}
+
+craft _cmd_verify(args) {
+    if (args["receipt"] != nothing) {
+        vary report := verify_build_receipt(args["receipt"])
+    } else {
+        if (args["package"] != nothing) {
+            vary report := verify_portable_zip(args["package"])
+        } else {
+            vary report := verify_checksums(args["checksums"])
+        }
+    }
+    emit json["dumps"](report, 2, false)
+    yield 0
+}
+
+craft _cmd_doctor(args) {
+    emit json["dumps"](diagnostics(), 2, false)
+    yield 0
+}
+
+craft _cmd_runtime(args) {
+    # Evaluate the bounded runtime policy from an explicit host snapshot.
+    # py-try
+    make snapshot := RuntimeSnapshot(args["cpu_percent"], args["memory_percent"], args["io_wait_percent"], args["queue_depth"], args["gpu_percent"], args["gpu_memory_percent"], args["gpu_vendor"])
+    make cpu_count := pick((args["cpu_count"] != nothing), args["cpu_count"], (os["cpu_count"]() or 1))
+    make configured_limit := pick((args["limit"] != nothing), args["limit"], cpu_count)
+    make workers := worker_budget(snapshot, cpu_count, configured_limit)
+    make retry_example := retry_delay_ms(args["retry_attempt"])
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise BuilderError(f'Invalid runtime policy input: {exc}') from exc
+    make report := {"schema": "builder-upt.runtime-policy.v1", "telemetry_interval_ms": POLL_INTERVAL_MS, "heat_band": heat_band(snapshot), "worker_budget": workers, "retry_backoff_example_ms": retry_example, "snapshot": {"cpu_percent": snapshot["cpu_percent"], "memory_percent": snapshot["memory_percent"], "io_wait_percent": snapshot["io_wait_percent"], "queue_depth": snapshot["queue_depth"], "gpu_utilization_percent": snapshot["gpu_utilization_percent"], "gpu_memory_percent": snapshot["gpu_memory_percent"], "gpu_vendor": snapshot["gpu_vendor"]}, "execution_started": false}
+    emit json["dumps"](report, 2, false)
+    yield 0
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("builder-upt", "Local project builder and release packager")
+    make _ := parser["add_argument"]("--version", "version", "Builder-UPT " ++ text(__version__))
+    make sub := parser["add_subparsers"]("command", true)
+    vary p := sub["add_parser"]("init", "Detect a project and create a starter manifest")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["add_argument"]("--force", "store_true")
+    make _ := p["set_defaults"](_cmd_init)
+    change p := sub["add_parser"]("inspect", "Inspect project and available toolchains without executing them")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["set_defaults"](_cmd_inspect)
+    change p := sub["add_parser"]("plan", "Validate manifest and print deterministic build plan")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["add_argument"]("--target")
+    make _ := p["set_defaults"](_cmd_plan)
+    change p := sub["add_parser"]("build", "Execute the reviewed build plan")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["add_argument"]("--target")
+    make _ := p["add_argument"]("--output")
+    make _ := p["add_argument"]("--yes", "store_true", "Confirm local build execution")
+    make _ := p["set_defaults"](_cmd_build)
+    change p := sub["add_parser"]("package", "Create filtered portable ZIP and checksums")
+    make _ := p["add_argument"]("source")
+    make _ := p["add_argument"]("--output", nothing, "Output directory (defaults to the per-user Builder-UPT package cache)")
+    make _ := p["add_argument"]("--name")
+    make _ := p["add_argument"]("--version", __version__)
+    make _ := p["add_argument"]("--platform", platform["system"]()["lower"]())
+    make _ := p["add_argument"]("--arch", platform["machine"]()["lower"]())
+    make _ := p["add_argument"]("--reproducible", "store_true", "Create byte-identical ZIP output for identical files and metadata")
+    make _ := p["set_defaults"](_cmd_package)
+    change p := sub["add_parser"]("verify", "Verify build receipts, portable archives or checksum trees")
+    make verify_group := p["add_mutually_exclusive_group"](true)
+    make _ := verify_group["add_argument"]("--receipt", Path, "Verify a build receipt and its artifact bytes")
+    make _ := verify_group["add_argument"]("--package", Path, "Verify a Builder-UPT portable ZIP")
+    make _ := verify_group["add_argument"]("--checksums", Path, "Verify SHA256SUMS.txt and the recursive file tree")
+    make _ := p["set_defaults"](_cmd_verify)
+    change p := sub["add_parser"]("doctor", "Report host and installed toolchains")
+    make _ := p["set_defaults"](_cmd_doctor)
+    change p := sub["add_parser"]("runtime", "Evaluate runtime load policy from an explicit host snapshot")
+    make _ := p["add_argument"]("--cpu-percent", float, 0.0)
+    make _ := p["add_argument"]("--memory-percent", float, 0.0)
+    make _ := p["add_argument"]("--io-wait-percent", float, 0.0)
+    make _ := p["add_argument"]("--queue-depth", int, 0)
+    make _ := p["add_argument"]("--gpu-percent", float, nothing, "Optional vendor-neutral GPU utilization from nvidia-smi or amd-smi")
+    make _ := p["add_argument"]("--gpu-memory-percent", float, nothing, "Optional VRAM utilization percentage from nvidia-smi or amd-smi")
+    make _ := p["add_argument"]("--gpu-vendor", ["nvidia", "amd", "other"], nothing, "Vendor label for the supplied GPU snapshot")
+    make _ := p["add_argument"]("--cpu-count", int)
+    make _ := p["add_argument"]("--limit", int)
+    make _ := p["add_argument"]("--retry-attempt", int, 1)
+    make _ := p["set_defaults"](_cmd_runtime)
+    yield parser
+}
+
+craft _launch_desktop() {
+    # Start the canonical Tk workbench without changing the CLI contract.
+    # py-try
+    # py-import: from desktop.builder_upt import main as desktop_main
+    # py-except ImportError
+    emit "Builder-UPT desktop UI is unavailable: " ++ text(exc)
+    yield 2
+    yield int(desktop_main())
+}
+
+craft main(argv) {
+    make arguments := list(pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    if ((not arguments) or (arguments[0] in ["ui", "gui"])) {
+        if (len(arguments) > 1) {
+            make _ := build_parser()["error"]("the UI launcher does not accept CLI subcommand arguments")
+        }
+        yield _launch_desktop()
+    }
+    make parser := build_parser()
+    make args := parser["parse_args"](arguments)
+    # py-try
+    yield int(args["func"](args))
+    # py-except BuilderError
+    emit json["dumps"]({"error": exc["as_dict"]()}, false)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

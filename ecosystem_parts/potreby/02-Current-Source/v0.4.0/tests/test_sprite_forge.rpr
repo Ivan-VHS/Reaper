@@ -1,0 +1,81 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tests/test_sprite_forge.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make TOOLS := (Path(__file__)["resolve"]()["parents"][1] / "tools")
+make _ := sys["path"]["insert"](0, str(TOOLS))
+# py-import: from build_directional_fighter_atlases import encode_png_rgba
+# py-import: import sprite_forge
+craft rgba_frame(red, green, blue) {
+    make pixels := bytearray(((128 * 128) * 4))
+    each y in range(16, 112) {
+        each x in range(24, 104) {
+            make offset := (((y * 128) + x) * 4)
+            # py-assign: pixels[offset:offset + 4] = bytes((red, green, blue, 255))
+            vary _tmp_assign := bytes([red, green, blue, 255])
+        }
+    }
+    yield bytes(pixels)
+}
+
+# class SpriteForgeTests(unittest.TestCase)
+craft SpriteForgeTests__test_builds_directional_atlas_and_animation_catalog_binding(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source_root := (root / "animation-source")
+    make output_dir := (root / "output")
+    make generated_cpp := ((root / "generated") / "authored.cpp")
+    make page_list := ((root / "generated") / "atlas-pages.txt")
+    make roster_path := (root / "roster.json")
+    make contract_path := (root / "contract.json")
+    make roster := {"original_fighters": "[{'slot': index + 1, 'id': f'fighter-{index + 1:02d}'} for index in range(14)]", "added_fighters": "[{'slot': index + 15, 'id': f'fighter-{index + 15:02d}'} for index in range(15)]"}
+    make _ := roster_path["write_text"](json["dumps"](roster), "utf-8")
+    make _ := contract_path["write_text"](json["dumps"]({"clip_contract": {"idle": 2, "guard": 2}}), "utf-8")
+    make clip_root := ((source_root / "fighter-01") / "idle")
+    make _ := (clip_root / "right")["mkdir"](true)
+    make _ := (clip_root / "left")["mkdir"](true)
+    make _ := (clip_root / "clip.json")["write_text"](json["dumps"]({"source": "test fixture", "license": "MIT", "loop": true, "duration_ticks": 4}), "utf-8")
+    each _item in {"right": [[255, 0, 0], [220, 20, 20]], "left": [[0, 0, 255], [20, 20, 220]]}["items"]() {
+        each _item in enumerate(values) {
+            make path := ((clip_root / name) / text(frame_index) ++ ".png")
+            make _ := path["write_bytes"](encode_png_rgba(128, 128, rgba_frame()))
+        }
+    }
+    make result := sprite_forge["build"](source_root, roster_path, contract_path, output_dir, generated_cpp, page_list)
+    make _ := self["assertEqual"](result["fighter_count"], 29)
+    make _ := self["assertEqual"](result["status"]["complete_clip_count"], 1)
+    make _ := self["assertEqual"](result["fighters"][0]["complete_clips"], ["idle"])
+    make _ := self["assertEqual"](result["fighters"][0]["atlas_page"], 1)
+    make _ := self["assertFalse"](result["fighters"][0]["production_ready"])
+    make _ := self["assertEqual"](len(page_list["read_text"]("utf-8")["splitlines"]()), 29)
+    make generated := generated_cpp["read_text"]("utf-8")
+    make _ := self["assertIn"]("AnimationClip::Idle", generated)
+    make _ := self["assertIn"]("SpriteFrame{0, 0, 128, 128, 4, 1, 128, 0}", generated)
+    make _ := self["assertIn"]("register_potreby_authored_animation_content", generated)
+    make _ := self["assertTrue"]((output_dir / "fighter-01-fighter-01.png")["is_file"]())
+    make _ := self["assertTrue"]((output_dir / "sprite-forge-build.v1.json")["is_file"]())
+}
+
+craft SpriteForgeTests__test_unlicensed_or_incomplete_clip_stays_out_of_runtime(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make clip_root := ((root / "fighter") / "idle")
+    make _ := (clip_root / "right")["mkdir"](true)
+    make _ := (clip_root / "left")["mkdir"](true)
+    make _ := (clip_root / "clip.json")["write_text"](json["dumps"]({"source": "fixture", "loop": true, "duration_ticks": 6}), "utf-8")
+    # py-assign: clip, status = sprite_forge.load_clip('fighter', 'idle', clip_root, required_frames=1, require_opencv=False)
+    vary _tmp_assign := sprite_forge["load_clip"]("fighter", "idle", clip_root, 1, false)
+    make clip := _tmp_assign[0]
+    make status := _tmp_assign[1]
+    make _ := self["assertIsNone"](clip)
+    make _ := self["assertEqual"](status, "missing_license_provenance")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

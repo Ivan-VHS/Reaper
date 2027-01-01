@@ -1,0 +1,93 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_ui_builder.py
+# Target language: Reaper (.rpr)
+
+# Tests for the native Reaper Studio component-tree document model.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.studio_ui_builder import COMPONENT_TYPES, UI_DOCUMENT_FORMAT, add_ui_component, default_ui_document, load_ui_document, move_ui_component, remove_ui_component, save_ui_document, validate_ui_document
+# class UIDocumentTests(unittest.TestCase)
+craft UIDocumentTests__test_default_document_is_valid_and_contains_native_components(self) {
+    make document := validate_ui_document(default_ui_document())
+    make _ := self["assertEqual"](document["format"], UI_DOCUMENT_FORMAT)
+    make _ := self["assertEqual"](len(document["widgets"]), 7)
+    make _ := self["assertTrue"](set("(item['type'] for item in document['widgets'])")["issubset"](COMPONENT_TYPES))
+}
+
+craft UIDocumentTests__test_add_move_and_remove_preserve_component_identity(self) {
+    make document := default_ui_document()
+    make created := add_ui_component(document, "input.text")
+    make _ := self["assertIn"](created["id"], "[item['id'] for item in document['widgets']]")
+    make original_first := document["widgets"][0]["id"]
+    make original_index := next("(i for i, item in enumerate(document['widgets']) if item['id'] == created['id'])")
+    make _ := self["assertTrue"](move_ui_component(document, created["id"], (-1)))
+    make moved_index := next("(i for i, item in enumerate(document['widgets']) if item['id'] == created['id'])")
+    make _ := self["assertEqual"](moved_index, (original_index - 1))
+    make _ := self["assertEqual"](document["widgets"][0]["id"], original_first)
+    make _ := self["assertTrue"](remove_ui_component(document, created["id"]))
+    make _ := self["assertEqual"](document["widgets"][0]["id"], original_first)
+    make _ := self["assertFalse"](remove_ui_component(document, "missing"))
+}
+
+craft UIDocumentTests__test_rejects_duplicate_ids_and_unknown_component_types(self) {
+    vary document := default_ui_document()
+    # py-assign: document['widgets'][1]['id'] = document['widgets'][0]['id']
+    vary _tmp_assign := document["widgets"][0]["id"]
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate widget id')
+    make _ := validate_ui_document(document)
+    change document := default_ui_document()
+    # py-assign: document['widgets'][0]['type'] = 'webview'
+    change _tmp_assign := "webview"
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported native component')
+    make _ := validate_ui_document(document)
+}
+
+craft UIDocumentTests__test_rejects_invalid_slider_range_and_out_of_bounds_component_count(self) {
+    vary document := default_ui_document()
+    make slider := next("(item for item in document['widgets'] if item['type'] == 'slider.number')")
+    # py-assign: slider['min'], slider['max'] = (12, -24)
+    vary _tmp_assign := [12, (-24)]
+    # py-with: self.assertRaisesRegex(ValueError, 'minimum must be below')
+    make _ := validate_ui_document(document)
+    change document := default_ui_document()
+    # py-assign: document['widgets'] = document['widgets'] * 40
+    change _tmp_assign := (document["widgets"] * 40)
+    # py-with: self.assertRaisesRegex(ValueError, 'at most')
+    make _ := validate_ui_document(document)
+}
+
+craft UIDocumentTests__test_rejects_unreasonable_touch_target_dimensions(self) {
+    make document := default_ui_document()
+    # py-assign: document['widgets'][0]['min_width'] = 513
+    vary _tmp_assign := 513
+    # py-with: self.assertRaisesRegex(ValueError, 'min_width')
+    make _ := validate_ui_document(document)
+}
+
+craft UIDocumentTests__test_save_and_load_round_trip(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "studio.reaper-ui.json")
+    make document := default_ui_document()
+    make _ := save_ui_document(path, document)
+    make loaded := load_ui_document(path)
+    make _ := self["assertEqual"](loaded, document)
+}
+
+craft UIDocumentTests__test_load_rejects_symlink(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := (root / "real.json")
+    make _ := save_ui_document(source, default_ui_document())
+    make alias := (root / "alias.json")
+    # py-try
+    make _ := alias["symlink_to"](source)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are not available on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'non-symlink')
+    make _ := load_ui_document(alias)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

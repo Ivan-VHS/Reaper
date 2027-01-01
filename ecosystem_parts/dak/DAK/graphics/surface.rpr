@@ -1,0 +1,88 @@
+# Reaper-owned surface object contract for DAK.
+# Native enforcement is supplied only by the Reaper DAK target provider.
+
+make SURFACE_MAX_SLOTS := 256
+make SURFACE_MAX_BYTES := 67108864
+make SURFACE_MAX_DIMENSION := 16384
+
+export craft surface_bytes_per_pixel(format) {
+    when format == "XRGB8888" or format == "ARGB8888" { yield 4 }
+    when format == "RGB888" { yield 3 }
+    when format == "RGB565" { yield 2 }
+    yield 0
+}
+
+export craft surface_descriptor_valid(surface) {
+    when kind(surface) != "list" or size(surface) != 11 { yield false }
+    when kind(surface[0]) != "number" or kind(surface[1]) != "number" or
+         kind(surface[2]) != "number" or kind(surface[3]) != "number" or
+         kind(surface[4]) != "number" or kind(surface[5]) != "number" or
+         kind(surface[6]) != "number" or kind(surface[7]) != "number" or
+         kind(surface[8]) != "text" or kind(surface[9]) != "list" or
+         kind(surface[10]) != "text" { yield false }
+    when surface[0] % 1 != 0 or surface[1] % 1 != 0 or surface[2] % 1 != 0 or
+         surface[3] % 1 != 0 or surface[4] % 1 != 0 or surface[5] % 1 != 0 or
+         surface[6] % 1 != 0 or surface[7] % 1 != 0 { yield false }
+    when surface[0] < 1 or surface[0] > SURFACE_MAX_SLOTS or
+         surface[1] < 1 or surface[2] < 1 { yield false }
+    when surface[3] < 0 or surface[3] > 15 { yield false }
+    when surface[4] < 1 or surface[4] > SURFACE_MAX_DIMENSION or
+         surface[5] < 1 or surface[5] > SURFACE_MAX_DIMENSION { yield false }
+    make bpp := surface_bytes_per_pixel(surface[8])
+    when bpp == 0 or surface[6] < surface[4] * bpp or surface[6] > 65536 { yield false }
+    when surface[5] > SURFACE_MAX_BYTES // surface[6] { yield false }
+    when surface[7] < surface[6] * surface[5] or surface[7] > SURFACE_MAX_BYTES { yield false }
+    when kind(surface[9]) != "list" or size(surface[9]) == 0 or size(surface[9]) > 4 { yield false }
+    each right in surface[9] {
+        when kind(right) != "text" { yield false }
+        when right != "read" and right != "write" and right != "present" and right != "destroy" {
+            yield false
+        }
+    }
+    when surface[10] != "allocated" and surface[10] != "mapped" and
+         surface[10] != "published" and surface[10] != "retiring" { yield false }
+    yield true
+}
+
+export craft surface_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 2 { yield false }
+    when kind(handle[0]) != "number" or kind(handle[1]) != "number" { yield false }
+    when handle[0] % 1 != 0 or handle[1] % 1 != 0 { yield false }
+    when handle[0] < 1 or handle[0] > SURFACE_MAX_SLOTS or handle[1] < 1 { yield false }
+    yield true
+}
+
+export craft surface_handle_matches(surface, handle) {
+    when not surface_descriptor_valid(surface) or not surface_handle_valid(handle) { yield false }
+    yield surface[0] == handle[0] and surface[1] == handle[1]
+}
+
+export craft surface_access_decision(surface, handle, caller_pid, workspace_id, requested_right) {
+    when not surface_descriptor_valid(surface) or not surface_handle_valid(handle) {
+        yield "deny-invalid-surface"
+    }
+    when kind(caller_pid) != "number" or kind(workspace_id) != "number" or
+         kind(requested_right) != "text" { yield "deny-invalid-request" }
+    when not surface_handle_matches(surface, handle) { yield "deny-stale-generation" }
+    when caller_pid != surface[2] { yield "deny-owner-mismatch" }
+    when workspace_id != surface[3] { yield "deny-workspace-mismatch" }
+    when surface[10] == "retiring" or surface[10] == "allocated" { yield "deny-surface-state" }
+    when not contains(surface[9], requested_right) { yield "deny-surface-right" }
+    when requested_right == "present" and surface[10] != "published" { yield "deny-surface-state" }
+    yield "allow-surface-access"
+}
+
+export craft surface_state_transition(current_state, next_state) {
+    when current_state == "allocated" and next_state == "mapped" { yield "mapped" }
+    when current_state == "mapped" and next_state == "published" { yield "published" }
+    when current_state == "mapped" and next_state == "retiring" { yield "retiring" }
+    when current_state == "published" and next_state == "retiring" { yield "retiring" }
+    when current_state == "retiring" and next_state == "closed" { yield "closed" }
+    yield "reject"
+}
+
+export craft surface_next_generation(generation) {
+    when generation < 1 or generation > 9223372036854775807 { yield ["ERR", "invalid-generation"] }
+    when generation == 9223372036854775807 { yield ["retire-slot"] }
+    yield ["OK", generation + 1]
+}

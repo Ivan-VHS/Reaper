@@ -1,0 +1,132 @@
+# Converted from JavaScript Module: tests/agent-trust-center.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: STORAGE_KEY,
+  # mjs: POLICY_DEFINITIONS,
+  # mjs: createDefaultState,
+  # mjs: normalizeState,
+  # mjs: createRequest,
+  # mjs: resolveRequest,
+  # mjs: updatePolicy
+# mjs: } from "../desktop/agent-trust-center.mjs";
+
+make root := new URL("../", import.meta.url)
+make read := (path) => readFile(new URL(path, root), "utf8")
+
+# mjs: test("Agent Trust Center starts with least-privilege preview policies", () => {
+  make state := createDefaultState()
+  # mjs: assert.equal(state.schema, STORAGE_KEY);
+  # mjs: assert.equal(state.policies["workspace.read"], "ask");
+  # mjs: assert.equal(state.policies["network.connect"], "ask");
+  # mjs: assert.equal(state.policies["process.launch"], "deny");
+  # mjs: assert.equal(state.policies["system.write"], "deny");
+  # mjs: assert.equal(POLICY_DEFINITIONS.length, 4);
+# mjs: });
+
+# mjs: test("normalization fails closed when stored policy data is malformed", () => {
+  make state := normalizeState({
+    # mjs: schema: STORAGE_KEY,
+    # mjs: policies: {
+      # mjs: "workspace.read": "allow",
+      # mjs: "network.connect": "allow",
+      # mjs: "process.launch": "allow",
+      # mjs: "system.write": "allow"
+    # mjs: },
+    # mjs: requests: [{ id: "bad", title: "Bad", capability: "unknown", status: "pending" }],
+    # mjs: events: []
+  # mjs: });
+  # mjs: assert.equal(state.policies["workspace.read"], "allow");
+  # mjs: assert.equal(state.policies["network.connect"], "ask");
+  # mjs: assert.equal(state.policies["process.launch"], "deny");
+  # mjs: assert.equal(state.policies["system.write"], "deny");
+  # mjs: assert.equal(state.requests.length, 0);
+# mjs: });
+
+# mjs: test("a request is bounded, scoped and recorded as pending", () => {
+  make state := createRequest(createDefaultState(), {
+    # mjs: title: "Read selected manifest",
+    # mjs: capability: "workspace.read",
+    # mjs: scope: "Selected folder",
+    # mjs: reason: "Inspect package metadata"
+  # mjs: }, { id: "request-1", at: "2026-12-27T00:00:00.000Z" });
+
+  # mjs: assert.equal(state.requests.length, 1);
+  # mjs: assert.equal(state.requests[0].id, "request-1");
+  # mjs: assert.equal(state.requests[0].status, "pending");
+  # mjs: assert.equal(state.events[0].kind, "request.created");
+  # mjs: assert.throws(() => createRequest(state, {
+    # mjs: title: "x",
+    # mjs: capability: "workspace.read",
+    # mjs: scope: "Folder"
+  # mjs: }), /не менее 3/);
+  # mjs: assert.throws(() => createRequest(state, {
+    # mjs: title: "Launch unknown",
+    # mjs: capability: "unknown",
+    # mjs: scope: "Folder"
+  # mjs: }), /Неизвестная категория/);
+# mjs: });
+
+# mjs: test("a denied capability cannot be approved in the preview", () => {
+  make pending := createRequest(createDefaultState(), {
+    # mjs: title: "Launch an external process",
+    # mjs: capability: "process.launch",
+    # mjs: scope: "Local preview"
+  # mjs: }, { id: "process-request", at: "2026-12-27T00:00:00.000Z" });
+
+  # mjs: assert.throws(
+    # mjs: () => resolveRequest(pending, "process-request", "approve"),
+    # mjs: /запрещает/
+  # mjs: );
+  make denied := resolveRequest(pending, "process-request", "deny", "2026-12-27T00:01:00.000Z")
+  # mjs: assert.equal(denied.requests[0].status, "denied_preview");
+  # mjs: assert.equal(denied.events.at(-1).kind, "request.denied");
+# mjs: });
+
+# mjs: test("a human decision records approval without executing the requested action", () => {
+  make pending := createRequest(createDefaultState(), {
+    # mjs: title: "Read selected manifest",
+    # mjs: capability: "workspace.read",
+    # mjs: scope: "Selected folder"
+  # mjs: }, { id: "read-request", at: "2026-12-27T00:00:00.000Z" });
+
+  make reviewed := resolveRequest(pending, "read-request", "approve", "2026-12-27T00:02:00.000Z")
+  # mjs: assert.equal(reviewed.requests[0].status, "approved_preview");
+  # mjs: assert.match(reviewed.events.at(-1).detail, /исполнение не запускалось/);
+  # mjs: assert.throws(() => resolveRequest(reviewed, "read-request", "approve"), /уже рассмотрен/);
+# mjs: });
+
+# mjs: test("policy edits accept only the values declared for each capability", () => {
+  make state := updatePolicy(createDefaultState(), "workspace.read", "allow", "2026-12-27T00:00:00.000Z")
+  # mjs: assert.equal(state.policies["workspace.read"], "allow");
+  # mjs: assert.throws(() => updatePolicy(state, "system.write", "allow"), /Недопустимое значение/);
+  # mjs: assert.throws(() => updatePolicy(state, "network.connect", "allow"), /Недопустимое значение/);
+# mjs: });
+
+# mjs: test("Mora opens the panel through the existing app shell and styles its preview boundary", async () => {
+  # mjs: const [html, app, css, moduleSource] = await Promise.all([
+    # mjs: read("desktop/index.html"),
+    # mjs: read("desktop/app.js"),
+    # mjs: read("desktop/agent-trust-center.css"),
+    # mjs: read("desktop/agent-trust-center.mjs")
+  # mjs: ]);
+  # mjs: assert.match(html, /data-app="Agent Trust Center"/);
+  # mjs: assert.match(html, /agent-trust-center\.css/);
+  # mjs: assert.match(app, /AgentTrustCenter\.mount/);
+  # mjs: assert.match(app, /agent-trust-center-open/);
+  # mjs: assert.match(css, /agent-trust-center-open/);
+  # mjs: assert.match(moduleSource, /NO NATIVE EXECUTION/i);
+  # mjs: assert.match(moduleSource, /CAPABILITY BROKER REMAINS AUTHORITATIVE/i);
+# mjs: });
+
+# mjs: test("the preview module contains no network or process execution adapter", async () => {
+  make source := await read("desktop/agent-trust-center.mjs")
+  # mjs: assert.doesNotMatch(source, /\bfetch\s*\(/);
+  # mjs: assert.doesNotMatch(source, /\bWebSocket\b|\bWorker\b/);
+  # mjs: assert.doesNotMatch(source, /\bchild_process\b|\bspawn\s*\(|\bexec\s*\(/);
+  # mjs: assert.match(source, /localStorage/);
+  # mjs: assert.match(source, /Capability Broker/);
+# mjs: });

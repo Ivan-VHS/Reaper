@@ -1,0 +1,204 @@
+# Converted from Python: integrated/Reaper/reaper/diptera_runtime.py
+# Target language: Reaper (.rpr)
+
+# Bounded dipteral communication primitives for the Reaper reference runtime.
+#
+# The names are inspired by dipteran sensory and flight behavior. The operations
+# are deterministic data transforms; they do not create threads or host effects.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any
+make _UINT32_MAX := (bin_op("LShift", 1, 32) - 1)
+make _DEFAULT_MAX_ITEMS := 100000
+make _DEFAULT_MAX_TEXT := 1000000
+craft _whole_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{label} must be a whole number')
+    }
+    if (value < minimum) {
+        # py-stmt: raise ValueError(f'{label} must be at least {minimum}')
+    }
+    if ((maximum != nothing) and (value > maximum)) {
+        # py-stmt: raise ValueError(f'{label} exceeds the maximum value ({maximum})')
+    }
+    yield value
+}
+
+craft _text(value, label, maximum) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError(f'{label} must be text')
+    }
+    if (len(value) > maximum) {
+        # py-stmt: raise ValueError(f'{label} exceeds the text length limit ({maximum})')
+    }
+    yield value
+}
+
+craft _balanced_ranges(item_count, group_count) {
+    # py-assign: base, extra = divmod(item_count, group_count)
+    vary _tmp_assign := divmod(item_count, group_count)
+    make base := _tmp_assign[0]
+    make extra := _tmp_assign[1]
+    make ranges := []
+    vary offset := 0
+    each index in range(group_count) {
+        make width := (base + pick((index < extra), 1, 0))
+        make _ := ranges["append"]([offset, width])
+        change offset := (offset + width)
+    }
+    yield ranges
+}
+
+craft ommatidator(value, facet_count, max_items) {
+    # Split a list or string-keyed mapping into stable, balanced facets.
+    change facet_count := _whole_number(facet_count, "facet_count", 1, max_items)
+    if isinstance(value, Mapping) {
+        if (len(value) > max_items) {
+            # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+        }
+        make entries := list(value["items"]())
+        if any("(not isinstance(key, str) or not key for key, _ in entries)") {
+            # py-stmt: raise TypeError('ommatidator mapping keys must be non-empty text')
+        }
+        vary source := entries
+        vary is_mapping := true
+    } else {
+        if isinstance(value, [list, tuple]) {
+            if (len(value) > max_items) {
+                # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+            }
+            vary source := list(value)
+            vary is_mapping := false
+        } else {
+            # py-stmt: raise TypeError('ommatidator expects a list, tuple, or mapping')
+        }
+    }
+    make result := []
+    each _item in enumerate(_balanced_ranges(len(source), facet_count)) {
+        make segment := source[slice_range(offset, (offset + count))]
+        make _ := result["append"]({"facet": index, "offset": offset, "count": count, "value": pick(is_mapping, dict(segment), segment)})
+    }
+    yield result
+}
+
+craft saccadator(current, candidate, reason, max_text_length) {
+    # Record one explicit hypothesis/context transition without losing its cause.
+    change current := _text(current, "current hypothesis", max_text_length)
+    change candidate := _text(candidate, "candidate hypothesis", max_text_length)
+    change reason := tarsator(reason, max_text_length)
+    if ((not current["strip"]()) or (not candidate["strip"]())) {
+        # py-stmt: raise ValueError('hypotheses must not be empty')
+    }
+    if (not reason["strip"]()) {
+        # py-stmt: raise ValueError('saccadator reason must not be empty')
+    }
+    yield {"changed": (current != candidate), "from": current, "to": candidate, "reason": reason}
+}
+
+craft tarsator(value, max_text_length) {
+    # Normalize line endings and remove ASCII controls and line-end padding.
+    change value := _text(value, "tarsator input", max_text_length)
+    make normalized := value["replace"]("\r\n", "\n")["replace"]("\r", "\n")
+    make lines := []
+    each line in normalized["split"]("\n") {
+        make clean := ""["join"]("(character for character in line if character == '\\t' or (ord(character) >= 32 and ord(character) != 127))")
+        make _ := lines["append"](clean["rstrip"](" \t"))
+    }
+    make result := "\n"["join"](lines)
+    if (len(result) > max_text_length) {
+        # py-stmt: raise ValueError(f'text length limit ({max_text_length}) exceeded')
+    }
+    yield result
+}
+
+craft _finite_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a finite number')
+    }
+    # py-try
+    make number := float(value)
+    # py-except (OverflowError, ValueError)
+    # py-stmt: raise ValueError(f'{label} must be a finite number') from error
+    if (not math["isfinite"](number)) {
+        # py-stmt: raise ValueError(f'{label} must be a finite number')
+    }
+    yield number
+}
+
+craft halterator(goal, observed, tolerance) {
+    # Measure numeric deviation from a goal and report whether it is in tolerance.
+    make goal_value := _finite_number(goal, "goal")
+    make observed_value := _finite_number(observed, "observed value")
+    make tolerance_value := _finite_number(tolerance, "tolerance")
+    if (tolerance_value < 0.0) {
+        # py-stmt: raise ValueError('tolerance must be non-negative')
+    }
+    make drift := abs((goal_value - observed_value))
+    if (not math["isfinite"](drift)) {
+        # py-stmt: raise ValueError('numeric drift exceeds the finite range')
+    }
+    yield {"goal": goal_value, "observed": observed_value, "drift": drift, "tolerance": tolerance_value, "stable": (drift <= tolerance_value)}
+}
+
+craft proboscidator(value, path, default) {
+    # Read an exact dotted path through mappings and numeric list indexes.
+    change path := _text(path, "path", _DEFAULT_MAX_TEXT)
+    if (not path) {
+        # py-stmt: raise ValueError('path must not be empty')
+    }
+    make segments := path["split"](".")
+    if any("(not segment for segment in segments)") {
+        # py-stmt: raise ValueError('path segments must not be empty')
+    }
+    vary current := value
+    each segment in segments {
+        if isinstance(current, Mapping) {
+            if (not (segment in current)) {
+                yield default
+            }
+            change current := current[segment]
+            continue
+        }
+        if isinstance(current, [list, tuple]) {
+            if ((not segment["isascii"]()) or (not segment["isdigit"]())) {
+                yield default
+            }
+            make index := int(segment, 10)
+            if (index >= len(current)) {
+                yield default
+            }
+            change current := current[index]
+            continue
+        }
+        yield default
+    }
+    yield current
+}
+
+craft refluxator(attempt, base_delay_ms, max_delay_ms) {
+    # Return a capped, deterministic exponential retry delay (attempt is zero-based).
+    change attempt := _whole_number(attempt, "attempt", 0, _UINT32_MAX)
+    change base_delay_ms := _whole_number(base_delay_ms, "base_delay_ms", 1, _UINT32_MAX)
+    change max_delay_ms := _whole_number(max_delay_ms, "max_delay_ms", base_delay_ms, _UINT32_MAX)
+    if (attempt >= max_delay_ms["bit_length"]()) {
+        yield max_delay_ms
+    }
+    yield min(max_delay_ms, bin_op("LShift", base_delay_ms, attempt))
+}
+
+craft dipteral_pool(values, worker_count, max_items) {
+    # Build a stable contiguous worker-dispatch plan; it does not start threads.
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError('dipteral_pool expects a list or tuple')
+    }
+    if (len(values) > max_items) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    change worker_count := _whole_number(worker_count, "worker_count", 1, max_items)
+    make plan := []
+    each _item in enumerate(_balanced_ranges(len(values), worker_count)) {
+        make _ := plan["append"]({"worker": worker, "offset": offset, "count": count, "items": list(values[slice_range(offset, (offset + count))])})
+    }
+    yield plan
+}

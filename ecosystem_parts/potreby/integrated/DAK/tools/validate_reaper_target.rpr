@@ -1,0 +1,177 @@
+# Converted from Python: integrated/DAK/tools/validate_reaper_target.py
+# Target language: Reaper (.rpr)
+
+# Validate DuckOS's versioned Reaper migration and exact source inventory.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class MigrationContractError(ValueError)
+# pass
+craft _read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise MigrationContractError(f'cannot read {path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise MigrationContractError(f'invalid JSON in {path}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise MigrationContractError(f'{path} must contain a JSON object')
+    }
+    yield value
+}
+
+craft _validate_shape(data) {
+    if ((data["get"]("schema") != "duckos.reaper-migration.v1") or (data["get"]("version") != 1)) {
+        # py-stmt: raise MigrationContractError('unsupported Reaper migration schema or version')
+    }
+    if (data["get"]("project") != "DuckOS") {
+        # py-stmt: raise MigrationContractError('migration contract project must be DuckOS')
+    }
+    make target_profile := data["get"]("reaper_target_profile")
+    if (not isinstance(target_profile, dict)) {
+        # py-stmt: raise MigrationContractError('reaper_target_profile must be an object')
+    }
+    if ((target_profile["get"]("repository") != "Ivan-VHS/Reaper") or (target_profile["get"]("path") != "language/targets/duckos-kernel.v1.json") or (target_profile["get"]("target_id") != "duckos-kernel") or (not (target_profile["get"]("availability") in ["not-in-pinned-checkout", "present-in-pinned-checkout"])) or (type(target_profile["get"]("upstream_pull_request")) != int) or (target_profile["upstream_pull_request"] < 1)) {
+        # py-stmt: raise MigrationContractError('Reaper target profile dependency metadata is invalid')
+    }
+    make dependency := data["get"]("reaper_dependency")
+    if (not isinstance(dependency, dict)) {
+        # py-stmt: raise MigrationContractError('reaper_dependency must be an object')
+    }
+    make pin := dependency["get"]("pinned_commit")
+    if ((not isinstance(pin, str)) or (not re["fullmatch"]("[0-9a-f]{40}", pin))) {
+        # py-stmt: raise MigrationContractError('Reaper pinned_commit must be a 40-character lowercase Git SHA')
+    }
+    if (dependency["get"]("repository") != "Ivan-VHS/Reaper") {
+        # py-stmt: raise MigrationContractError('unexpected Reaper repository')
+    }
+    if (dependency["get"]("submodule_path") != "projects/reaper") {
+        # py-stmt: raise MigrationContractError('Reaper submodule path must remain projects/reaper')
+    }
+    make target := data["get"]("boot_target")
+    if (not isinstance(target, dict)) {
+        # py-stmt: raise MigrationContractError('boot_target must be an object')
+    }
+    if (target["get"]("decision_status") != "approved") {
+        if any("(target.get(key) is not None for key in ('architecture', 'boot_protocol', 'kernel_abi'))") {
+            # py-stmt: raise MigrationContractError('unapproved architecture, boot protocol or kernel ABI must remain unset')
+        }
+        if (target["get"]("bootable_image") != false) {
+            # py-stmt: raise MigrationContractError('DuckOS cannot claim a bootable image before target approval')
+        }
+    }
+    make profiles := data["get"]("execution_profiles")
+    make profile := pick(isinstance(profiles, dict), profiles["get"]("reaper_native_kernel"), nothing)
+    if (not isinstance(profile, dict)) {
+        # py-stmt: raise MigrationContractError('reaper_native_kernel execution profile is required')
+    }
+    if ((profile["get"]("status") != "implemented") and (profile["get"]("bootable") == true)) {
+        # py-stmt: raise MigrationContractError('an incomplete native kernel profile cannot claim bootability')
+    }
+    if ((profile["get"]("freestanding") == false) and (profile["get"]("bootable") == true)) {
+        # py-stmt: raise MigrationContractError('a hosted runtime cannot claim a freestanding bootable kernel')
+    }
+    make paths := set()
+    each entry in data["get"]("source_inventory", []) {
+        if (not isinstance(entry, dict)) {
+            # py-stmt: raise MigrationContractError('source_inventory entries must be objects')
+        }
+        make path := entry["get"]("path")
+        if ((not isinstance(path, str)) or (not path["startswith"]("duckos/")) or (not path["endswith"](".rpr"))) {
+            # py-stmt: raise MigrationContractError(f'invalid Reaper source inventory path: {path!r}')
+        }
+        if (path in paths) {
+            # py-stmt: raise MigrationContractError(f'duplicate Reaper source inventory path: {path}')
+        }
+        make _ := paths["add"](path)
+    }
+    make gate_ids := "[entry.get('id') for entry in data.get('gates', []) if isinstance(entry, dict)]"
+    if (len(gate_ids) != len(set(gate_ids))) {
+        # py-stmt: raise MigrationContractError('migration gate identifiers must be unique')
+    }
+}
+
+craft _validate_repository(root, data) {
+    make expected := "{entry['path'] for entry in data['source_inventory']}"
+    make actual := "{path.relative_to(root).as_posix() for path in (root / 'duckos').rglob('*.rpr') if path.is_file()}"
+    make missing := sorted((expected - actual))
+    make unregistered := sorted((actual - expected))
+    if (missing or unregistered) {
+        make parts := []
+        if missing {
+            make _ := parts["append"](("missing inventory files: " + ", "["join"](missing)))
+        }
+        if unregistered {
+            make _ := parts["append"](("unregistered Reaper sources: " + ", "["join"](unregistered)))
+        }
+        # py-stmt: raise MigrationContractError('; '.join(parts))
+    }
+    make federation := _read_json(((root / "federation") / "repositories.v1.json"))
+    make records := federation["get"]("repositories")
+    if (not isinstance(records, list)) {
+        # py-stmt: raise MigrationContractError('federation repository registry is malformed')
+    }
+    make reaper := next("(item for item in records if isinstance(item, dict) and item.get('id') == 'reaper')", nothing)
+    if (reaper == nothing) {
+        # py-stmt: raise MigrationContractError('Reaper is missing from the repository federation registry')
+    }
+    if (reaper["get"]("pinned_commit") != data["reaper_dependency"]["pinned_commit"]) {
+        # py-stmt: raise MigrationContractError('migration manifest and federation registry disagree about the Reaper pin')
+    }
+    if (reaper["get"]("path") != data["reaper_dependency"]["submodule_path"]) {
+        # py-stmt: raise MigrationContractError('federation registry and migration manifest disagree about submodule path')
+    }
+    if verify_git {
+        make command := ["git", "ls-tree", "HEAD", data["reaper_dependency"]["submodule_path"]]
+        # py-try
+        make result := subprocess["run"](command, root, true, true, false, 10)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # py-stmt: raise MigrationContractError(f'cannot verify Reaper gitlink: {error}') from error
+        if (result["returncode"] != 0) {
+            # py-stmt: raise MigrationContractError('cannot inspect the DuckOS Git tree for the Reaper submodule')
+        }
+        make match_py := re["fullmatch"]("160000 commit ([0-9a-f]{40})\\tprojects/reaper\\s*", result["stdout"])
+        if (match_py == nothing) {
+            # py-stmt: raise MigrationContractError('projects/reaper is not an exact Git submodule entry')
+        }
+        if (match_py["group"](1) != data["reaper_dependency"]["pinned_commit"]) {
+            # py-stmt: raise MigrationContractError('Reaper submodule gitlink does not match the declared exact pin')
+        }
+    }
+}
+
+craft validate(root) {
+    make repository := Path(root)["expanduser"]()["resolve"]()
+    make data := _read_json(((repository / "duckos") / "reaper-migration.v1.json"))
+    make schema := _read_json(((repository / "schemas") / "reaper-migration.v1.schema.json"))
+    make _ := _validate_shape(data)
+    # py-try
+    # py-import: import jsonschema
+    # py-except ImportError
+    # pass
+    make _ := _validate_repository(repository, data, verify_git)
+    yield {"schema": "duckos.reaper-migration-validation.v1", "ok": true, "repository": str(repository), "reaper_commit": data["reaper_dependency"]["pinned_commit"], "reaper_sources": len(data["source_inventory"]), "migration_gates": len(data["gates"]), "bootable_image": data["boot_target"]["bootable_image"], "native_kernel_status": data["execution_profiles"]["reaper_native_kernel"]["status"]}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Check DuckOS/Reaper migration manifest, submodule pin and exact .rpr inventory.")
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--allow-no-git", "store_true", "validate files and federation metadata without checking the Git submodule gitlink")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := validate(args["root"], (not args["allow_no_git"]))
+    # py-except (MigrationContractError, OSError, ValueError)
+    emit "DuckOS Reaper migration contract: FAIL: " ++ text(error)
+    yield 1
+    emit json["dumps"](report, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,36 @@
+# DIND consumes stable public contracts; peer private source is never imported.
+# Duck is the operating-system/platform name; DAK is the owning repository.
+export craft integration_catalog() {
+    yield [
+        ["Reaper", "language-and-application-logic", "Canonical .rpr source, prompt orchestration and versioned module contracts"],
+        ["DAK", "desktop-and-session-host", "Mora application discovery, platform capabilities and launch boundary"],
+        ["Noi", "media-review-and-look-development", "Offline playback, frame review, optics, looks and bounded scale/temporal-quality planning"],
+        ["Pytyliki", "native-compute", "Read-only processor profile, bounded performance evidence and diagnostics through public ABI"],
+        ["VentuSample", "audio-assets", "Audio asset generation, WAV stems and deterministic export provenance; audio DSP remains here"],
+        ["OPlague", "device-diagnostics", "Read-only device inventory and driver-package evidence"],
+        ["Kaskad", "numeric-validation", "Independent exact-computation and reproducible evidence"],
+        ["Potreby", "motion-assets", "Source-attributed motion clips, pose metadata and sprite validation patterns; game rules stay in Potreby"],
+        ["Kungen", "learning-content", "Curriculum progression and handbook publishing patterns; curriculum authority stays in Kungen"],
+        ["SAM", "delivery-policy", "Fail-closed pull-request and release eligibility policy"],
+        ["AI Provider Host", "external-media-execution", "Separately approved local or remote provider execution; no provider is assumed to be installed"]
+    ]
+}
+
+export craft integration_known(repository_name) {
+    each item in integration_catalog() {
+        when item[0] == repository_name { yield true }
+    }
+    yield false
+}
+
+export craft integration_catalog_valid() {
+    make items := integration_catalog()
+    when len(items) != 10 { yield false }
+    each index in range(0, len(items)) {
+        when kind(items[index]) != "list" or len(items[index]) != 3 { yield false }
+        each other_index in range(index + 1, len(items)) {
+            when items[index][0] == items[other_index][0] { yield false }
+        }
+    }
+    yield true
+}

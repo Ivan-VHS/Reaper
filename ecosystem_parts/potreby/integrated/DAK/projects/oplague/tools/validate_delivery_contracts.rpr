@@ -1,0 +1,314 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/validate_delivery_contracts.py
+# Target language: Reaper (.rpr)
+
+# Validate roadmap governance and bounded CI-scale contracts (stdlib only).
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make GOVERNANCE := ((ROOT / ".architecture") / "roadmap-governance.v1.json")
+make GOVERNANCE_SCHEMA := ((ROOT / ".architecture") / "roadmap-governance.v1.schema.json")
+make SCALE := ((ROOT / ".architecture") / "ci-scale-policy.v1.json")
+make SCALE_SCHEMA := ((ROOT / ".architecture") / "ci-scale-policy.v1.schema.json")
+craft load_json(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft validate_governance(policy, repository) {
+    make errors := []
+    if (not isinstance(policy, dict)) {
+        yield ["governance policy must be an object"]
+    }
+    if ((policy["get"]("schema") != "anatidae.roadmap-governance.v1") or (policy["get"]("version") != 1)) {
+        make _ := errors["append"]("unsupported roadmap governance schema/version")
+    }
+    if (policy["get"]("repository") != repository) {
+        make _ := errors["append"]("governance repository does not match project contract")
+    }
+    if ((not isinstance(policy["get"]("owner"), str)) or (not policy["owner"]["strip"]())) {
+        make _ := errors["append"]("governance owner is required")
+    }
+    each section in ["change_control", "status_rules", "release_controls"] {
+        make value := policy["get"](section)
+        if ((not isinstance(value, dict)) or (not value)) {
+            make _ := errors["append"](text(section) ++ " must be a non-empty object")
+        } else {
+            if any("(item is not True for item in value.values())") {
+                make _ := errors["append"]("all " ++ text(section) ++ " controls must remain enabled")
+            }
+        }
+    }
+    make priorities := policy["get"]("priorities")
+    if ((not isinstance(priorities, dict)) or (set(priorities) != ["P0", "P1", "P2"])) {
+        make _ := errors["append"]("priorities must define P0, P1 and P2")
+    } else {
+        each _item in priorities["items"]() {
+            if ((not isinstance(detail, dict)) or (not all("(isinstance(detail.get(key), str) and detail[key].strip() for key in ('meaning', 'review'))"))) {
+                make _ := errors["append"](text(level) ++ " must define a meaning and review rule")
+            }
+        }
+    }
+    yield errors
+}
+
+craft _extract_workflow_jobs(text) {
+    make lines := text["splitlines"]()
+    # py-try
+    make jobs_index := next("(i for i, line in enumerate(lines) if line.strip() == 'jobs:')")
+    # py-except StopIteration
+    yield []
+    make jobs := []
+    vary current_name := nothing
+    vary current_lines := []
+    each line in lines[slice_range((jobs_index + 1), nothing)] {
+        if (line and (not line["startswith"](" "))) {
+            break
+        }
+        make match_py := re["match"]("^  ([A-Za-z0-9_-]+):\\s*$", line)
+        if match_py {
+            if (current_name != nothing) {
+                make _ := jobs["append"]([current_name, "\n"["join"](current_lines)])
+            }
+            change current_name := match_py["group"](1)
+            change current_lines := [line]
+        } else {
+            if (current_name != nothing) {
+                make _ := current_lines["append"](line)
+            }
+        }
+    }
+    if (current_name != nothing) {
+        make _ := jobs["append"]([current_name, "\n"["join"](current_lines)])
+    }
+    yield jobs
+}
+
+craft _workflow_concurrency_errors(text, label) {
+    make lines := text["splitlines"]()
+    make jobs_index := next("(i for i, line in enumerate(lines) if line.strip() == 'jobs:')", len(lines))
+    make before_jobs := lines[slice_range(0, jobs_index)]
+    make index := next("(i for i, line in enumerate(before_jobs) if line.strip() == 'concurrency:')", nothing)
+    if (index == nothing) {
+        yield [text(label) ++ ": workflow-level concurrency is required"]
+    }
+    make block := []
+    each line in before_jobs[slice_range((index + 1), nothing)] {
+        if (line and (not line["startswith"](" "))) {
+            break
+        }
+        make _ := block["append"](line)
+    }
+    make content := "\n"["join"](block)
+    make errors := []
+    if (not re["search"]("(?m)^\\s+group:\\s*\\S", content)) {
+        make _ := errors["append"](text(label) ++ ": concurrency group is missing")
+    }
+    if (not re["search"]("(?m)^\\s+cancel-in-progress:\\s*(true|false)\\s*$", content)) {
+        make _ := errors["append"](text(label) ++ ": cancel-in-progress must be explicit")
+    }
+    yield errors
+}
+
+craft validate_workflow_scale(text, label, limits) {
+    make errors := _workflow_concurrency_errors(text, label)
+    make jobs := _extract_workflow_jobs(text)
+    if (not jobs) {
+        yield (errors + [text(label) ++ ": jobs section is missing or empty"])
+    }
+    if (len(jobs) > limits["max_jobs"]) {
+        make _ := errors["append"](text(label) ++ ": " ++ text(len(jobs)) ++ " jobs exceeds limit " ++ text(limits["max_jobs"]))
+    }
+    each _item in jobs {
+        if (not re["search"]("(?m)^\\s+runs-on:\\s*\\S", block)) {
+            continue
+        }
+        make timeout_match := re["search"]("(?m)^\\s+timeout-minutes:\\s*(\\d+)\\s*$", block)
+        if (timeout_match == nothing) {
+            make _ := errors["append"](text(label) ++ ":" ++ text(name) ++ ": runner job has no timeout-minutes")
+        } else {
+            if (int(timeout_match["group"](1)) > limits["max_job_timeout_minutes"]) {
+                make _ := errors["append"](text(label) ++ ":" ++ text(name) ++ ": timeout " ++ text(timeout_match["group"](1)) ++ " exceeds " ++ text(limits["max_job_timeout_minutes"]) ++ " minutes")
+            }
+        }
+        if re["search"]("(?m)^\\s+matrix:\\s*$", block) {
+            make parallel_match := re["search"]("(?m)^\\s+max-parallel:\\s*(\\d+)\\s*$", block)
+            if (parallel_match == nothing) {
+                make _ := errors["append"](text(label) ++ ":" ++ text(name) ++ ": matrix has no explicit max-parallel")
+            } else {
+                if (int(parallel_match["group"](1)) > limits["max_parallel_matrix"]) {
+                    make _ := errors["append"](text(label) ++ ":" ++ text(name) ++ ": matrix parallelism " ++ text(parallel_match["group"](1)) ++ " exceeds " ++ text(limits["max_parallel_matrix"]))
+                }
+            }
+        }
+    }
+    yield errors
+}
+
+craft validate_scale(policy, repository, root) {
+    make errors := []
+    if (not isinstance(policy, dict)) {
+        yield ["CI scale policy must be an object"]
+    }
+    if ((policy["get"]("schema") != "anatidae.ci-scale-policy.v1") or (policy["get"]("version") != 1)) {
+        make _ := errors["append"]("unsupported CI scale policy schema/version")
+    }
+    if (policy["get"]("repository") != repository) {
+        make _ := errors["append"]("CI scale policy repository does not match project contract")
+    }
+    make global_limits := policy["get"]("global_limits")
+    if (not isinstance(global_limits, dict)) {
+        yield (errors + ["global_limits must be an object"])
+    }
+    make keys := ["max_jobs_per_workflow", "max_job_timeout_minutes", "max_parallel_matrix"]
+    vary global_limits_valid := true
+    each key in keys {
+        vary value := global_limits["get"](key)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value <= 0)) {
+            make _ := errors["append"]("global_limits." ++ text(key) ++ " must be a positive integer")
+            change global_limits_valid := false
+        }
+    }
+    if (not global_limits_valid) {
+        yield errors
+    }
+    make workflows := policy["get"]("workflows")
+    if ((not isinstance(workflows, dict)) or (not workflows)) {
+        yield (errors + ["workflows must be a non-empty path-to-budget object"])
+    }
+    each _item in workflows["items"]() {
+        if ((not isinstance(relative, str)) or relative["startswith"]("/") or (".." in Path(relative)["parts"])) {
+            make _ := errors["append"]("unsafe workflow path: " ++ text(relative))
+            continue
+        }
+        if (not isinstance(limits, dict)) {
+            make _ := errors["append"](text(relative) ++ ": limits must be an object")
+            continue
+        }
+        each key in ["max_jobs", "max_job_timeout_minutes", "max_parallel_matrix"] {
+            vary value := limits["get"](key)
+            if (isinstance(value, bool) or (not isinstance(value, int)) or (value <= 0)) {
+                make _ := errors["append"](text(relative) ++ ": " ++ text(key) ++ " must be a positive integer")
+            }
+        }
+        if any("(isinstance(limits.get(key), bool) or not isinstance(limits.get(key), int) for key in ('max_jobs', 'max_job_timeout_minutes', 'max_parallel_matrix'))") {
+            continue
+        }
+        if (limits["max_jobs"] > global_limits["max_jobs_per_workflow"]) {
+            make _ := errors["append"](text(relative) ++ ": workflow budget exceeds global job limit")
+        }
+        if (limits["max_job_timeout_minutes"] > global_limits["max_job_timeout_minutes"]) {
+            make _ := errors["append"](text(relative) ++ ": workflow timeout budget exceeds global limit")
+        }
+        if (limits["max_parallel_matrix"] > global_limits["max_parallel_matrix"]) {
+            make _ := errors["append"](text(relative) ++ ": workflow matrix budget exceeds global limit")
+        }
+        make path := (root / relative)
+        if (not path["is_file"]()) {
+            make _ := errors["append"]("workflow evidence is missing: " ++ text(relative))
+            continue
+        }
+        # py-try
+        make text := path["read_text"]("utf-8")
+        # py-except OSError
+        make _ := errors["append"]("cannot read " ++ text(relative) ++ ": " ++ text(exc))
+        continue
+        make _ := errors["extend"](validate_workflow_scale(text, relative, limits))
+    }
+    make rules := policy["get"]("rules")
+    if ((not isinstance(rules, dict)) or (not rules) or any("(value is not True for value in rules.values())")) {
+        make _ := errors["append"]("all CI scale safety rules must remain enabled")
+    }
+    yield errors
+}
+
+craft validate_documentation(root) {
+    make path := ((root / "docs") / "ROADMAP_GOVERNANCE_CI_SCALE.md")
+    if (not path["is_file"]()) {
+        yield ["roadmap governance and CI scale documentation is missing"]
+    }
+    make content := path["read_text"]("utf-8")
+    make required := ["Capability maturity", "Priority and change control", "CI execution budget", "Safe recovery and release boundaries", "Toolchain optimization", "`active`", "`extend`", "`planned`", "timeout-minutes", "max-parallel"]
+    yield "[f'roadmap governance documentation is missing required section or term: {term}' for term in required if term not in content]"
+}
+
+craft validate_contracts(repository, root) {
+    make errors := []
+    make pairs := [[GOVERNANCE, GOVERNANCE_SCHEMA, validate_governance], [SCALE, SCALE_SCHEMA, nothing]]
+    each _item in pairs {
+        # py-try
+        make policy := load_json((root / policy_path["relative_to"](ROOT)))
+        make schema := load_json((root / schema_path["relative_to"](ROOT)))
+        # py-except (OSError, json.JSONDecodeError)
+        make _ := errors["append"]("cannot load " ++ text(policy_path["name"]) ++ " or schema: " ++ text(exc))
+        continue
+        if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+            make _ := errors["append"](text(schema_path["name"]) ++ " must use JSON Schema Draft 2020-12")
+        }
+        make required := set(schema["get"]("required", []))
+        if (not required["issubset"](policy)) {
+            make _ := errors["append"](text(policy_path["name"]) ++ " is missing schema-required fields")
+        }
+        if (validator != nothing) {
+            make _ := errors["extend"](validator(policy, repository))
+        } else {
+            make _ := errors["extend"](validate_scale(policy, repository, root))
+        }
+    }
+    make _ := errors["extend"](validate_documentation(root))
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true", "run validator negative-case checks")
+    make args := parser["parse_args"]()
+    # py-try
+    make project_contract := load_json((ROOT / "project-contract.json"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "delivery contracts: cannot load project contract: " ++ text(exc)
+    yield 2
+    make project := project_contract["get"]("project")
+    make repository := pick(isinstance(project, dict), project["get"]("repository"), nothing)
+    if ((not isinstance(repository, str)) or (not repository["strip"]())) {
+        emit "delivery contracts: project-contract.json has no project.repository"
+        yield 2
+    }
+    make errors := validate_contracts(repository)
+    if args["self_test"] {
+        make governance := load_json(GOVERNANCE)
+        make scale := load_json(SCALE)
+        make broken_governance := dict(governance)
+        # py-assign: broken_governance['status_rules'] = {'active_requires_existing_evidence': False}
+        vary _tmp_assign := {"active_requires_existing_evidence": false}
+        if (not validate_governance(broken_governance, repository)) {
+            make _ := errors["append"]("self-test failed: disabled governance rule was accepted")
+        }
+        make broken_scale := dict(scale)
+        # py-assign: broken_scale['repository'] = 'other/project'
+        vary _tmp_assign := "other/project"
+        if (not validate_scale(broken_scale, repository)) {
+            make _ := errors["append"]("self-test failed: wrong repository scale policy was accepted")
+        }
+        make sample := "jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps: []\n"
+        if (not validate_workflow_scale(sample, "self-test", {"max_jobs": 1, "max_job_timeout_minutes": 10, "max_parallel_matrix": 1})) {
+            make _ := errors["append"]("self-test failed: workflow without concurrency/timeout was accepted")
+        }
+    }
+    if errors {
+        each error in errors {
+            emit "delivery contracts: FAIL: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "delivery contracts: PASS (roadmap governance, workflow timeouts and bounded CI scale)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

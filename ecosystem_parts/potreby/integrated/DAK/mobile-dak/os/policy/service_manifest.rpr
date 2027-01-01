@@ -1,0 +1,210 @@
+# DAK ANTHEM service manifest v1.
+# Pure policy: plans startup order and lifecycle decisions; never spawns processes.
+import "kernel/reaper-heritage/kernel_graph.rpr" as dependency_graph
+import "policy/specs/services/init.rpr" as init_policy
+import "policy/specs/services/supervisor.rpr" as supervisor_policy
+
+# Descriptor:
+# [id, executable_path, enabled, importance, restart_limit,
+#  restart_window_ms, shutdown_timeout_ms, readiness_timeout_ms,
+#  memory_limit_bytes, queue_capacity, dependency_ids].
+export craft service_descriptor_valid(service) {
+    when kind(service) != "list" or size(service) != 11 {
+        yield false
+    }
+    when kind(service[0]) != "text" or kind(service[1]) != "text" {
+        yield false
+    }
+    when kind(service[2]) != "text" or kind(service[3]) != "text" {
+        yield false
+    }
+    when kind(service[4]) != "number" or kind(service[5]) != "number" or
+         kind(service[6]) != "number" or kind(service[7]) != "number" or
+         kind(service[8]) != "number" or kind(service[9]) != "number" {
+        yield false
+    }
+    when kind(service[10]) != "list" {
+        yield false
+    }
+    when size(service[0]) < 9 or size(service[0]) > 56 or
+         size(service[1]) < 2 or size(service[1]) > 192 {
+        yield false
+    }
+    when service[2] != "enabled" and service[2] != "disabled" {
+        yield false
+    }
+    when service[3] != "required" and service[3] != "optional" {
+        yield false
+    }
+    when service[3] == "required" and service[2] != "enabled" {
+        yield false
+    }
+    when service[4] % 1 != 0 or service[4] < 0 or service[4] > 10 {
+        yield false
+    }
+    when service[5] % 1 != 0 or service[5] < 1000 or service[5] > 300000 {
+        yield false
+    }
+    when service[6] % 1 != 0 or service[6] < 1 or service[6] > 30000 {
+        yield false
+    }
+    when service[7] % 1 != 0 or service[7] < 1 or service[7] > 30000 {
+        yield false
+    }
+    when service[8] % 1 != 0 or service[8] < 1048576 or service[8] > 1073741824 {
+        yield false
+    }
+    when service[9] % 1 != 0 or service[9] < 1 or service[9] > 256 {
+        yield false
+    }
+    when size(service[10]) > 16 {
+        yield false
+    }
+
+    vary dependency_index := 0
+    loop while dependency_index < size(service[10]) {
+        make dependency := service[10][dependency_index]
+        when kind(dependency) != "text" or size(dependency) < 9 or size(dependency) > 56 {
+            yield false
+        }
+        when dependency == service[0] {
+            yield false
+        }
+        vary previous_index := 0
+        loop while previous_index < dependency_index {
+            when service[10][previous_index] == dependency {
+                yield false
+            }
+            change previous_index := previous_index + 1
+        }
+        change dependency_index := dependency_index + 1
+    }
+    yield true
+}
+
+craft service_manifest_contains_id(services, requested_id) {
+    each service in services {
+        when service[0] == requested_id {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft service_manifest_valid(services) {
+    when kind(services) != "list" or size(services) == 0 or size(services) > 64 {
+        yield false
+    }
+
+    vary index := 0
+    loop while index < size(services) {
+        when not service_descriptor_valid(services[index]) {
+            yield false
+        }
+        change index := index + 1
+    }
+
+    vary edge_count := 0
+    change index := 0
+    loop while index < size(services) {
+        make service := services[index]
+        vary previous_index := 0
+        loop while previous_index < index {
+            when services[previous_index][0] == service[0] {
+                yield false
+            }
+            change previous_index := previous_index + 1
+        }
+
+        vary dependency_index := 0
+        loop while dependency_index < size(service[10]) {
+            when not service_manifest_contains_id(services, service[10][dependency_index]) {
+                yield false
+            }
+            change edge_count := edge_count + 1
+            when edge_count > 256 {
+                yield false
+            }
+            change dependency_index := dependency_index + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft service_manifest_graph(services) {
+    when not service_manifest_valid(services) {
+        yield ["ERR", "invalid-service-manifest"]
+    }
+
+    vary node_names := []
+    vary edges := []
+    each service in services {
+        change node_names := push(node_names, service[0])
+    }
+    each service in services {
+        each dependency in service[10] {
+            # A dependency is ordered before the service that consumes it.
+            change edges := push(edges, [dependency, service[0]])
+        }
+    }
+
+    make graph := ["reaper.kernel.graph.v1", node_names, edges]
+    when not dependency_graph["kernel_graph_valid"](graph) {
+        yield ["ERR", "invalid-service-dependency-graph"]
+    }
+    yield ["OK", graph]
+}
+
+export craft service_startup_order(services) {
+    make result := service_manifest_graph(services)
+    when result[0] != "OK" {
+        yield result
+    }
+    yield dependency_graph["kernel_graph_topological_order"](result[1])
+}
+
+export craft service_start_decision(service, dependencies_ready, active, failed) {
+    when not service_descriptor_valid(service) {
+        yield "reject-invalid-service"
+    }
+    yield init_policy["start_decision"](
+        service[2] == "enabled",
+        dependencies_ready,
+        active,
+        failed
+    )
+}
+
+export craft service_restart_decision(service, exit_code, retries) {
+    when not service_descriptor_valid(service) {
+        yield ["invalid-service", retries]
+    }
+    yield supervisor_policy["decide"](exit_code, retries, service[4])
+}
+
+export craft service_readiness_decision(service, state, probe_succeeded, deadline_reached) {
+    when not service_descriptor_valid(service) {
+        yield "reject-invalid-service"
+    }
+    when state != "starting" {
+        yield "reject-invalid-state"
+    }
+    when probe_succeeded {
+        yield "ready-policy-only"
+    }
+    when not deadline_reached {
+        yield "wait-for-readiness"
+    }
+    when service[3] == "required" {
+        yield "fail-required-service"
+    }
+    yield "degrade-optional-service"
+}
+
+export craft service_shutdown_decision(service, state, deadline_reached) {
+    when not service_descriptor_valid(service) {
+        yield "reject-invalid-service"
+    }
+    yield init_policy["shutdown_decision"](state, deadline_reached)
+}

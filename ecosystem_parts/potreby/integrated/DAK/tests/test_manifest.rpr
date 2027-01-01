@@ -1,0 +1,102 @@
+# Converted from Python: integrated/DAK/tests/test_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from dakos.manifest import ManifestError, SCHEMA, _hash_file, validate_manifest
+# class SystemManifestTests(unittest.TestCase)
+craft SystemManifestTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.files = {}
+    change _tmp_assign := {}
+    each name in ["bootloader", "kernel", "initramfs", "rootfs"] {
+        make path := (self["root"] / text(name) ++ ".bin")
+        make payload := (name + "-fixture")["encode"]("ascii")
+        make _ := path["write_bytes"](payload)
+        # py-assign: self.files[name] = {'name': name, 'path': path.name, 'size_bytes': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}
+        change _tmp_assign := {"name": name, "path": path["name"], "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()}
+    }
+}
+
+craft SystemManifestTests__make_manifest(self) {
+    yield {"schema": SCHEMA, "name": "Dak", "version": "0.1.0", "architecture": "x86_64", "kernel_abi": "dakos-kernel-abi-1", "components": list(self["files"]["values"]())}
+}
+
+craft SystemManifestTests__test_component_hasher_rejects_symlinks_and_special_files(self) {
+    make target := (self["root"] / "regular.bin")
+    make _ := target["write_bytes"]("b'safe component'")
+    make link := (self["root"] / "linked.bin")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are not available on this host")
+    # py-with: self.assertRaisesRegex(ManifestError, 'symbolic link')
+    make _ := _hash_file(link)
+}
+
+# @unittest.skipUnless(hasattr(os, 'mkfifo'), 'named pipes are POSIX-only')
+craft SystemManifestTests__test_component_hasher_rejects_fifo_without_blocking(self) {
+    make fifo := (self["root"] / "component.pipe")
+    make _ := os["mkfifo"](fifo)
+    # py-with: self.assertRaisesRegex(ManifestError, 'regular file')
+    make _ := _hash_file(fifo)
+}
+
+craft SystemManifestTests__test_component_hasher_enforces_actual_byte_limit(self) {
+    make candidate := (self["root"] / "bounded.bin")
+    make _ := candidate["write_bytes"]("b'12345'")
+    # py-import: import dakos.manifest as manifest_module
+    make previous := manifest_module["MAX_COMPONENT_BYTES"]
+    # py-assign: manifest_module.MAX_COMPONENT_BYTES = 4
+    vary _tmp_assign := 4
+    # py-try
+    # py-with: self.assertRaisesRegex(ManifestError, '4-byte component limit')
+    make _ := _hash_file(candidate)
+    # py-finally
+    # py-assign: manifest_module.MAX_COMPONENT_BYTES = previous
+    change _tmp_assign := previous
+}
+
+craft SystemManifestTests__test_validates_real_component_hashes(self) {
+    make report := validate_manifest(self["make_manifest"](), self["root"])
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["component_count"], 4)
+    make _ := self["assertFalse"](report["disk_writes_performed"])
+}
+
+craft SystemManifestTests__test_rejects_hash_mismatch_and_path_traversal(self) {
+    vary manifest := self["make_manifest"]()
+    # py-assign: manifest['components'][0]['sha256'] = '0' * 64
+    vary _tmp_assign := ("0" * 64)
+    # py-with: self.assertRaisesRegex(ManifestError, 'SHA-256 mismatch')
+    make _ := validate_manifest(manifest, self["root"])
+    change manifest := self["make_manifest"]()
+    # py-assign: manifest['components'][0]['path'] = '../escape'
+    change _tmp_assign := "../escape"
+    # py-with: self.assertRaises(ManifestError)
+    make _ := validate_manifest(manifest, self["root"])
+}
+
+craft SystemManifestTests__test_requires_all_boot_components_and_rejects_malformed_component_names(self) {
+    vary manifest := self["make_manifest"]()
+    make _ := manifest["components"]["pop"]()
+    # py-with: self.assertRaises(ManifestError)
+    make _ := validate_manifest(manifest, self["root"])
+    change manifest := self["make_manifest"]()
+    # py-assign: manifest['components'][0]['name'] = []
+    vary _tmp_assign := []
+    # py-with: self.assertRaises(ManifestError)
+    make _ := validate_manifest(manifest, self["root"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

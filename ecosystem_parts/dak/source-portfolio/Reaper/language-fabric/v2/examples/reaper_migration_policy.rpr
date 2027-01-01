@@ -1,0 +1,18 @@
+# Reaper migration admission policy v1.
+# Foreign source is never executable because of its extension or catalog entry.
+# Every independent proof and authority gate must be present.
+
+craft migration_is_admissible(frontend, semantic_bridge, ir_verifier, backend, conformance, capability, budget) {
+    yield frontend and semantic_bridge and ir_verifier and backend and conformance and capability and budget
+}
+
+assert(migration_is_admissible(true, true, true, true, true, true, true), "complete evidence and authority must admit a bounded adapter")
+assert(not migration_is_admissible(false, true, true, true, true, true, true), "missing frontend must deny execution")
+assert(not migration_is_admissible(true, false, true, true, true, true, true), "missing semantic bridge must deny execution")
+assert(not migration_is_admissible(true, true, false, true, true, true, true), "unverified IR must deny execution")
+assert(not migration_is_admissible(true, true, true, false, true, true, true), "missing backend must deny execution")
+assert(not migration_is_admissible(true, true, true, true, false, true, true), "missing conformance must deny execution")
+assert(not migration_is_admissible(true, true, true, true, true, false, true), "missing capability grant must deny execution")
+assert(not migration_is_admissible(true, true, true, true, true, true, false), "unbounded execution must deny execution")
+
+emit "REAPER_ECOSYSTEM_MIGRATION_V1:PASS"

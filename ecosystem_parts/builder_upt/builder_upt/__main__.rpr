@@ -1,0 +1,8 @@
+# Converted from Python: builder_upt/__main__.py
+# Target language: Reaper (.rpr)
+
+# Run Builder-UPT through its single application entry point.
+# py-import: from .application import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

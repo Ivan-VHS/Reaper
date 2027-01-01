@@ -1,0 +1,252 @@
+# DIND AI Anime/Video Generation v1 — Reaper-native conformance fixture.
+import "../src/dind/studio.rpr" as dind
+import "../src/dind/prompt.rpr" as prompt
+import "../src/dind/generation.rpr" as generation
+import "../src/dind/sequence.rpr" as sequence
+import "../src/dind/compositor.rpr" as compositor
+
+make blueprint := {
+    schema: "dind.prompt-blueprint.v1",
+    version: 1,
+    subject_silhouette: "clear heroic silhouette, stable anatomy, consistent proportions, readable stance and action line",
+    keyframe_phase: "anticipation, key pose, contact, follow-through, recovery, controlled arcs and secondary motion",
+    camera_framing: "three-quarter medium shot, stable framing, controlled parallax and consistent lens",
+    lighting_material: "directional key light, rim light, material response and restrained microtexture",
+    medium_palette: "2D anime key animation, clean line art, stable palette, cel shading, no temporal noise",
+    negative: "flicker, temporal drift, anatomy mutation, extra limbs, frame crop shift, compression artifacts, inconsistent camera angle"
+}
+assert(prompt["dind_prompt_blueprint_valid"](blueprint), "complete prompt blueprint is valid")
+make compiled_prompt := dind["compile_prompt"](blueprint)
+assert(compiled_prompt.valid and contains(compiled_prompt.positive, "[subject & silhouette]"), "prompt compiler preserves section labels")
+assert(compiled_prompt.negative == blueprint.negative, "negative prompt remains a separate conditioning field")
+make broken_blueprint := {
+    schema: "dind.prompt-blueprint.v1",
+    version: 1,
+    subject_silhouette: "",
+    keyframe_phase: "contact",
+    camera_framing: "three-quarter",
+    lighting_material: "rim light",
+    medium_palette: "anime",
+    negative: "flicker"
+}
+assert(not prompt["dind_prompt_blueprint_valid"](broken_blueprint), "empty prompt sections are rejected")
+
+# Diffusion profile: standard 28-step run; distilled profiles use exactly one step.
+make profile := {
+    model_family: "diffusion",
+    solver: "euler",
+    step_budget: 28,
+    distilled: false,
+    seed: 424242,
+    seed_policy: "locked_anchor",
+    guidance_scale: 7.5
+}
+assert(generation["dind_generation_profile_valid"](profile), "standard diffusion profile accepts the requested 20-35 step range")
+make distilled_profile := {
+    model_family: "flow_matching",
+    solver: "flow_matching",
+    step_budget: 1,
+    distilled: true,
+    seed: 424242,
+    seed_policy: "locked_anchor",
+    guidance_scale: 1
+}
+assert(generation["dind_generation_profile_valid"](distilled_profile), "one-step distilled profile is accepted")
+make invalid_profile := {
+    model_family: "diffusion",
+    solver: "euler",
+    step_budget: 36,
+    distilled: false,
+    seed: 424242,
+    seed_policy: "locked_anchor",
+    guidance_scale: 7.5
+}
+assert(not generation["dind_generation_profile_valid"](invalid_profile), "out-of-policy step budget is rejected")
+
+make controls := {
+    pose_uri: "controls/pose/frame_000000.png",
+    depth_uri: "controls/depth/frame_000000.png",
+    canny_uri: "controls/canny/frame_000000.png",
+    reference_atlas_uri: "references/character_atlas.png",
+    lora_uri: "adapters/anime_style.safetensors",
+    pose_weight: 1,
+    depth_weight: 0.7,
+    canny_weight: 0.65,
+    reference_weight: 0.9,
+    lora_weight: 0.8
+}
+assert(generation["dind_control_set_valid"](controls), "pose/depth/canny/reference/LoRA conditioning is valid")
+
+make anchors := [
+    {frame: 0, image_uri: "anchors/anchor_000000.png", seed: 424242, locked: true},
+    {frame: 24, image_uri: "anchors/anchor_000024.png", seed: 424242, locked: true}
+]
+make phases := [
+    {frame: 0, phase: "anticipation", pose_uri: "poses/anticipation.png", interpolation: "bezier"},
+    {frame: 6, phase: "key_pose", pose_uri: "poses/key_01.png", interpolation: "linear"},
+    {frame: 12, phase: "contact", pose_uri: "poses/contact.png", interpolation: "optical_flow"},
+    {frame: 24, phase: "follow_through", pose_uri: "poses/follow.png", interpolation: "bezier"},
+    {frame: 36, phase: "recovery", pose_uri: "poses/recovery.png", interpolation: "linear"}
+]
+make window := {
+    window_size: 24,
+    overlap: 6,
+    crossfade_frames: 4,
+    use_optical_flow: true
+}
+make job := {
+    schema: "dind.generation-job.v1",
+    version: 1,
+    id: "anime-shot-001",
+    scene_id: "scene-001",
+    frame_start: 0,
+    frame_count: 48,
+    total_frames: 48,
+    fps_num: 24,
+    fps_den: 1,
+    width: 1920,
+    height: 1080,
+    alpha_output: true,
+    prompt: blueprint,
+    profile: profile,
+    controls: controls,
+    anchors: anchors,
+    phases: phases,
+    window: window
+}
+assert(generation["dind_generation_job_valid"](job), "complete anime generation job is valid")
+assert(dind["validate_generation_job"](job), "studio facade exposes generation validation")
+
+# Sliding-window plan has overlap, deterministic ordering and a stable anchor seed.
+assert(generation["dind_window_count"](48, 24, 6) == 3, "48 frames split into three overlapping temporal windows")
+make first_window := dind["plan_generation_window"](48, 24, 6, 0)
+assert(first_window.valid and first_window.frame_in == 0 and first_window.frame_out == 24, "first window starts at frame zero")
+assert(first_window.overlap_in == 0 and first_window.overlap_out == 6, "first window has only trailing overlap")
+make last_window := dind["plan_generation_window"](48, 24, 6, 2)
+assert(last_window.valid and last_window.frame_in == 36 and last_window.frame_out == 48, "last window is clipped to the sequence end")
+assert(last_window.overlap_in == 6 and last_window.overlap_out == 0, "last window has only leading overlap")
+assert(generation["dind_window_seed"](424242, 2, "locked_anchor") == 424242, "locked-anchor seed stays identical between windows")
+assert(generation["dind_window_seed"](424242, 2, "controlled_jitter") != 424242, "controlled jitter changes a segment seed deterministically")
+
+# An explicitly supplied model host is required before dispatch can be planned.
+make model_backend := {
+    diffusion_inference: true,
+    flow_matching_inference: true,
+    temporal_window_cache: true,
+    png_sequence_writer: true,
+    deterministic_seed_control: true,
+    alpha_output: true,
+    controlnet_pose: true,
+    controlnet_depth: true,
+    controlnet_canny: true,
+    reference_atlas_conditioning: true,
+    lora_loader: true,
+    optical_flow: true,
+    frame_interpolator: true,
+    latent_morphing: true
+}
+make no_model_backend := dind["plan_generation"](job, {}, true)
+assert(not no_model_backend.accepted and no_model_backend.status == "blocked_generation_backend_unavailable", "missing inference services block generation")
+make awaiting_generation := dind["plan_generation"](job, model_backend, false)
+assert(awaiting_generation.status == "awaiting_confirmation" and not awaiting_generation.executed, "model dispatch requires explicit confirmation")
+make generation_plan := dind["plan_generation"](job, model_backend, true)
+assert(generation_plan.accepted and generation_plan.status == "ready_for_model_dispatch", "available generation host produces a dispatch plan")
+assert(generation_plan.windows == 3 and not generation_plan.executed, "dispatch plan reports temporal windows without claiming inference")
+
+# Sequence and atlas package: PNG + alpha + JSON manifest + EXR/WebP variants.
+make manifest := {
+    schema: "dind.frame-sequence.v1",
+    version: 1,
+    id: "sequence-scene-001",
+    frame_start: 0,
+    frame_count: 48,
+    total_frames: 48,
+    fps_num: 24,
+    fps_den: 1,
+    width: 1920,
+    height: 1080,
+    image_format: "png",
+    color_space: "rec709",
+    bit_depth: 8,
+    alpha: true,
+    sequence_uri: "renders/scene001/frame_%06d.png",
+    manifest_uri: "renders/scene001/manifest.json"
+}
+assert(dind["validate_sequence_manifest"](manifest), "frame sequence manifest is valid")
+make atlas := {
+    schema: "dind.spritesheet-profile.v1",
+    version: 1,
+    frame_count: 48,
+    columns: 8,
+    rows: 6,
+    cell_width: 320,
+    cell_height: 180,
+    padding: 4,
+    max_texture_size: 8192,
+    image_format: "png",
+    alpha: true
+}
+assert(sequence["dind_spritesheet_profile_valid"](atlas), "sprite atlas layout fits within the texture budget")
+make atlas_dimensions := dind["spritesheet_dimensions"](atlas)
+assert(atlas_dimensions.valid and atlas_dimensions.width == 2596 and atlas_dimensions.height == 1108, "atlas dimensions include inter-cell padding")
+make export_profile := {
+    id: "anime-review-package",
+    sequence_format: "png",
+    include_alpha: true,
+    include_manifest: true,
+    include_spritesheet: true,
+    include_exr: true,
+    include_webp: true,
+    include_audio: false,
+    color_space: "rec709",
+    bit_depth: 8
+}
+assert(dind["validate_export_profile"](export_profile), "multi-artifact export profile is valid")
+make export_backend := {
+    png_sequence_writer: true,
+    exr_sequence_writer: true,
+    webp_sequence_writer: true,
+    alpha_writer: true,
+    json_manifest_writer: true,
+    spritesheet_packer: true,
+    audio_muxer: false,
+    color_management: false
+}
+make blocked_export := dind["plan_export"](manifest, export_profile, atlas, {}, true)
+assert(not blocked_export.accepted, "export is blocked without concrete writers and packer")
+make export_plan := dind["plan_export"](manifest, export_profile, atlas, export_backend, true)
+assert(export_plan.accepted and export_plan.status == "ready_for_export_dispatch", "available writers produce an export package plan")
+assert(contains(export_plan.artifacts, "spritesheet") and contains(export_plan.artifacts, "json_manifest"), "package contains atlas and JSON manifest outputs")
+assert(not export_plan.executed, "export plan does not claim that files were written")
+
+# Anime/VFX compositing graph: line art and cel shading are explicit host operators.
+make anime_graph := {
+    schema: "dind.composite-graph.v1",
+    version: 1,
+    nodes: [
+        {id: "source", kind: "source", params: {}},
+        {id: "line", kind: "line_art", params: {ink: "clean"}},
+        {id: "cel", kind: "cel_shading", params: {steps: 3}},
+        {id: "output", kind: "output", params: {}}
+    ],
+    edges: [["source", "line"], ["line", "cel"], ["cel", "output"]]
+}
+assert(dind["validate_composite_graph"](anime_graph), "anime line-art/cel-shading graph is valid")
+make anime_backend := {
+    compositor: true,
+    color_management: true,
+    optical_flow: true,
+    vector_warp: true,
+    motion_blur: true,
+    shadow_pass: true,
+    particle_simulation: true,
+    matte_and_keying: true,
+    line_art_renderer: true,
+    anime_cel_shading: true,
+    depth_normal_compositing: true,
+    grain_renderer: true
+}
+make comp_plan := dind["plan_compositing"](anime_graph, anime_backend, true)
+assert(comp_plan.accepted and not comp_plan.executed, "compositing plan is capability-checked and honest about execution")
+
+emit "DIND_AI_ANIME_GENERATION_V1:PASS"

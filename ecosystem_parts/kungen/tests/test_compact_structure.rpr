@@ -1,0 +1,44 @@
+# Converted from Python: tests/test_compact_structure.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_compact_lists import oversized_list_blocks, oversized_table_blocks, validate, visible_lines
+# class CompactStructureTests(unittest.TestCase)
+craft CompactStructureTests__test_ten_list_items_are_allowed(self) {
+    make lines := "[f'{i}. item' for i in range(1, 11)]"
+    make _ := self["assertEqual"](oversized_list_blocks(lines), [])
+}
+
+craft CompactStructureTests__test_eleven_list_items_are_rejected(self) {
+    make lines := "[f'- item {i}' for i in range(11)]"
+    make _ := self["assertEqual"](oversized_list_blocks(lines), [[1, 11]])
+}
+
+craft CompactStructureTests__test_fenced_examples_do_not_count(self) {
+    make fence := "```"
+    make content := (((((("# Example\n\n" + fence) + "md\n") + "\n"["join"]("(f'- item {i}' for i in range(12))")) + "\n") + fence) + "\n")
+    make _ := self["assertEqual"](oversized_list_blocks(visible_lines(content)), [])
+}
+
+craft CompactStructureTests__test_table_allows_ten_data_rows(self) {
+    make lines := ["| A | B |", "|---|---|", "[f'| {i} | x |' for i in range(10)]"]
+    make _ := self["assertEqual"](oversized_table_blocks(lines), [])
+}
+
+craft CompactStructureTests__test_table_rejects_eleven_data_rows(self) {
+    make lines := ["| A | B |", "|---|---|", "[f'| {i} | x |' for i in range(11)]"]
+    make _ := self["assertEqual"](oversized_table_blocks(lines), [[1, 11]])
+}
+
+craft CompactStructureTests__test_validate_reports_missing_target(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := self["assertTrue"](validate(root, ["docs/missing.md"]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

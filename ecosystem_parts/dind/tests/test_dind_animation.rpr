@@ -1,0 +1,105 @@
+# DIND 5.1 deterministic animation-core acceptance tests.
+import "../animation/timing.rpr" as timing
+import "../animation/keyframes.rpr" as keyframes
+import "../animation/timesheet.rpr" as timesheet
+import "../animation/camera_motion.rpr" as camera
+import "../animation/lipsync.rpr" as lipsync
+import "../story/animatic.rpr" as animatic
+import "../compositing/layer_stack.rpr" as layers
+import "../compositing/pixel.rpr" as pixel
+import "../dind_studio.rpr" as dind
+
+# Timing curves and scalar interpolation.
+assert(timing.timing_curve_valid("smoothstep"), "smoothstep must be registered")
+assert(not timing.timing_curve_valid("spring_magic"), "unknown curves must be rejected")
+assert(timing.evaluate_timing_curve(0.5, "smoothstep")[1] == 0.5, "smoothstep midpoint must be deterministic")
+assert(timing.evaluate_timing_curve(0.5, "ease_in_out")[1] == 0.5, "ease-in-out midpoint must be centered")
+assert(timing.interpolate_number(0, 10, 0.5, "cubic")[1] == 5, "cubic interpolation must execute numerically")
+assert(timing.interpolate_number(10, 20, 0.5, "hold")[1] == 10, "hold interpolation must preserve the left value")
+
+# Keyframes and actual in-between samples.
+make track := [[0, "position_x", 0, "linear"], [10, "position_x", 10, "linear"]]
+assert(keyframes.keyframe_track_valid(track, "position_x"), "ordered numeric keys must validate")
+assert(keyframes.evaluate_keyframe_track(track, 5)[1] == 5, "keyframe evaluation must interpolate the midpoint")
+make tweens := keyframes.build_inbetween_samples(track)
+assert(tweens[0] == "ok" and len(tweens[1]) == 9, "nine interior frames must be generated between frames 0 and 10")
+assert(tweens[1][4][0] == 5 and tweens[1][4][1] == 5, "middle in-between must preserve frame and value")
+make full_samples := keyframes.sample_keyframe_range(track, 0, 10)
+assert(full_samples[0] == "ok" and len(full_samples[1]) == 11, "inclusive frame sampling must include both key anchors")
+assert(not keyframes.keyframe_track_valid([[10, "x", 10, "linear"], [2, "x", 2, "linear"]], "x"), "unsorted keyframes must fail")
+
+# Exposure sheet and 2s/3s cadence generation.
+make drawing_cells := timesheet.exposures_from_drawings(["A", "B", "C"], 0, 5, 2, "line")
+assert(drawing_cells[0] == "ok" and len(drawing_cells[1]) == 3, "2s cadence must produce 3 exposures over 5 frames")
+assert(drawing_cells[1][2][1] == 4 and drawing_cells[1][2][2] == 5, "last exposure must be clipped to the exclusive timeline end")
+make exposure_tracks := [["line", drawing_cells[1]]]
+make sheet_result := timesheet.build_exposure_sheet(24, 1, 0, 5, exposure_tracks)
+assert(sheet_result[0] == "ok", "valid timesheet must build")
+make sheet := sheet_result[1]
+assert(timesheet.validate_timesheet(0, 5, exposure_tracks)[0], "valid exposure layers must pass validation")
+assert(timesheet.timesheet_row_at_frame(sheet, 3)[1]["layers"][0][1][0] == "B", "frame lookup must resolve the active drawing")
+assert(not timesheet.validate_timesheet(0, 5, [["line", [["A", 0, 3, "line"], ["B", 2, 5, "line"]]]])[0], "overlapping exposures on one layer must fail")
+make onion := timesheet.onion_skin_frame_window(2, 0, 5, 2, 2, 1)
+assert(onion[0] == "ok" and onion[1][0]["frame"] == 1 and onion[1][1]["frame"] == 0, "previous onion frames must be nearest-first")
+assert(onion[1][2]["frame"] == 3 and onion[1][3]["frame"] == 4, "next onion frames must be nearest-first")
+make onion_refs := timesheet.onion_skin_exposure_refs(sheet, "line", 2, 1, 1, 1)
+assert(onion_refs[0] == "ok" and len(onion_refs[1]) == 2, "onion-skin exposure references must resolve both neighbor drawings")
+
+# Camera tracking: position, zoom and rotation are sampled from four real tracks.
+make camera_tracks := [
+    ["x", [[0, "x", 0, "linear"], [10, "x", 10, "linear"]]],
+    ["y", [[0, "y", 10, "linear"], [10, "y", 20, "linear"]]],
+    ["zoom", [[0, "zoom", 1, "linear"], [10, "zoom", 2, "linear"]]],
+    ["rotation", [[0, "rotation", 0, "linear"], [10, "rotation", 90, "linear"]]]
+]
+assert(camera.camera_track_set_valid(camera_tracks), "complete camera channels must validate")
+make camera_mid := camera.camera_transform_at_frame(camera_tracks, 5)
+assert(camera_mid[0] == "ok" and camera_mid[1]["x"] == 5 and camera_mid[1]["y"] == 15, "camera pan must interpolate")
+assert(camera_mid[1]["zoom"] == 1.5 and camera_mid[1]["rotation"] == 45, "camera zoom and rotation must interpolate")
+
+# Supplied phoneme timestamps become viseme exposures in frame space.
+assert(lipsync.phoneme_to_viseme("P") == "closed", "bilabial phonemes must map to closed mouth")
+assert(lipsync.phoneme_to_viseme("AA") == "open", "open vowels must map to open mouth")
+make lip := lipsync.build_lipsync_sheet([["P", 0, 100], ["AA", 100, 250], ["M", 250, 500]], 24, 1, "mouth")
+assert(lip[0] == "ok" and len(lip[1]["exposures"]) == 3, "phoneme cues must build a lip-sync exposure sheet")
+assert(lip[1]["exposures"][0][0] == "closed" and lip[1]["exposures"][1][0] == "open", "viseme mapping must be preserved")
+
+# Storyboard shot timing to a real edit-decision timeline.
+make animatic_result := animatic.build_animatic_timeline([
+    ["shot_a", 48, "dissolve", 6, 0, 12],
+    ["shot_b", 24, "cut", 0, 6, 0]
+], 24, 1)
+assert(animatic_result[0] == "ok", "valid shots must compile to an animatic timeline")
+assert(animatic_result[1]["shots"][1]["start_frame"] == 42, "dissolve must create a six-frame overlap")
+assert(animatic_result[1]["shots"][0]["audio_end_frame_exclusive"] == 60, "L-cut audio tail must extend beyond picture")
+assert(animatic_result[1]["shots"][1]["audio_start_frame"] == 36, "J-cut audio pre-roll must begin before picture")
+assert(animatic_result[1]["total_frames"] == 66, "overlap must reduce total picture duration deterministically")
+
+# Layer operations create changed stacks without mutating the source.
+make stack := [
+    ["background", "raster", true, 1, "normal", "asset:bg"],
+    ["character", "raster", true, 0.8, "normal", "asset:character"]
+]
+assert(layers.layer_stack_valid(stack), "well-formed layer stack must validate")
+make moved := layers.move_layer(stack, 0, 1)
+assert(moved[0] == "ok" and moved[1][1][0] == "background", "move_layer must reorder the selected layer")
+make hidden := layers.set_layer_visibility(stack, "character", false)
+assert(hidden[0] == "ok" and hidden[1][1][2] == false and stack[1][2] == true, "visibility edit must return a new stack")
+make faded := layers.set_layer_opacity(stack, "character", 0.25)
+assert(faded[0] == "ok" and faded[1][1][3] == 0.25, "opacity edit must update the selected layer")
+assert(layers.visible_layer_ids(hidden[1])[1][0] == "background", "visible layer query must preserve stack order")
+
+# Straight-alpha pixel compositing.
+make rgba := pixel.composite_rgba_pixel([0, 0, 1, 1], [1, 0, 0, 0.5], 1, "normal")
+assert(rgba[0] == "ok", "valid RGBA input must composite")
+assert(rgba[1][0] == 0.5 and rgba[1][1] == 0 and rgba[1][2] == 0.5 and rgba[1][3] == 1, "source-over blend must produce the expected purple pixel")
+make blended_stack := pixel.composite_pixel_stack([
+    [[0, 0, 1, 1], 1, "normal", true],
+    [[1, 0, 0, 0.5], 0.5, "normal", true]
+])
+assert(blended_stack[0] == "ok" and blended_stack[1][0] == 0.25 and blended_stack[1][2] == 0.75, "layer stack must composite from bottom to top")
+assert(pixel.composite_rgba_pixel([0, 0, 0, 0], [1, 1, 1, 1], 2, "normal")[0] == "error", "invalid opacity must fail closed")
+
+# The stable DIND entry point exposes the working core.
+assert(dind.evaluate_animation_curve(0.5, "smoothstep")[1] == 0.5, "public DIND API must export animation timing")
+assert(dind.evaluate_animation_keyframes(track, 5)[1] == 5, "public DIND API must export keyframe sampling")

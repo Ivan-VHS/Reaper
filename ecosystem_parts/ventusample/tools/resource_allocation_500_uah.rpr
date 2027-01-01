@@ -1,0 +1,84 @@
+# Converted from Python: tools/resource_allocation_500_uah.py
+# Target language: Reaper (.rpr)
+
+# Offline 500 UAH allocation calculator. No network, persistence or price lookup.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+make CAP := 500
+make STEP := 10
+make CATEGORIES := {"groceries_core": ["Groceries", 280], "transit_pool": ["Transit", 120], "caffeine_ping": ["Coffee and snack", 50], "household_health": ["Household and first aid", 0], "knowledge_or_leisure": ["Learning and leisure", 0], "spare_buffer": ["Reserve", 50]}
+make PRESETS := {"balanced": [280, 120, 50, 0, 0, 50], "survival-batch": [370, 50, 0, 30, 0, 50], "transit-buffer": [260, 160, 0, 30, 0, 50], "context-reset": [250, 80, 70, 50, 0, 50], "household-buffer": [260, 80, 0, 110, 0, 50], "learning-upgrade": [260, 80, 0, 30, 80, 50]}
+craft calculate(preset, overrides, cap) {
+    if (cap < 0) {
+        # py-stmt: raise ValueError('Budget cap cannot be negative')
+    }
+    if (not (preset in PRESETS)) {
+        # py-stmt: raise ValueError(f'Unknown preset: {preset}')
+    }
+    make values := dict(zip(CATEGORIES, PRESETS[preset], true))
+    each entry in (overrides or []) {
+        if (not ("=" in entry)) {
+            # py-stmt: raise ValueError(f'Expected category=value, got: {entry}')
+        }
+        # py-assign: key, raw_value = entry.split('=', 1)
+        vary _tmp_assign := entry["split"]("=", 1)
+        make key := _tmp_assign[0]
+        make raw_value := _tmp_assign[1]
+        if (not (key in CATEGORIES)) {
+            # py-stmt: raise ValueError(f'Unknown category: {key}')
+        }
+        # py-try
+        make value := int(raw_value)
+        # py-except ValueError
+        # py-stmt: raise ValueError(f'Allocation for {key} must be an integer') from exc
+        if (value < 0) {
+            # py-stmt: raise ValueError(f'Allocation for {key} cannot be negative')
+        }
+        if (value % STEP) {
+            # py-stmt: raise ValueError(f'Allocation for {key} must use {STEP} UAH increments')
+        }
+        # py-assign: values[key] = value
+        change _tmp_assign := value
+    }
+    make total := sum(values["values"]())
+    make remaining := (cap - total)
+    yield {"cap": cap, "preset": preset, "allocations": "{key: {'label': CATEGORIES[key][0], 'amount': amount} for key, amount in values.items()}", "total": total, "remaining": max(0, remaining), "overage": max(0, (-remaining)), "within_budget": (remaining >= 0)}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--preset", sorted(PRESETS), "balanced")
+    make _ := parser["add_argument"]("--set", "overrides", "append", [], "CATEGORY=UAH", "override a category in 10 UAH increments")
+    make _ := parser["add_argument"]("--cap", int, CAP, "budget cap in UAH")
+    make _ := parser["add_argument"]("--json", "store_true", "print a JSON report")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make result := calculate(args["preset"], args["overrides"], args["cap"])
+    # py-except ValueError
+    emit "Allocation error: " ++ text(exc)
+    yield 2
+    if args["json"] {
+        emit json["dumps"](result, false, 2)
+        yield pick(result["within_budget"], 0, 1)
+    }
+    emit "Budget: " ++ text(result["cap"]) ++ " UAH · preset: " ++ text(result["preset"])
+    each item in result["allocations"]["values"]() {
+        emit "  " ++ text(item["label"]) ++ " " ++ text(item["amount"]) ++ " UAH"
+    }
+    emit ("-" * 36)
+    emit "  " ++ text("Total") ++ " " ++ text(result["total"]) ++ " UAH"
+    if result["within_budget"] {
+        emit "  " ++ text("Remaining") ++ " " ++ text(result["remaining"]) ++ " UAH"
+        emit "Status: within budget"
+    } else {
+        emit "  " ++ text("Over budget") ++ " " ++ text(result["overage"]) ++ " UAH"
+        emit "Status: exceeds budget"
+    }
+    yield pick(result["within_budget"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

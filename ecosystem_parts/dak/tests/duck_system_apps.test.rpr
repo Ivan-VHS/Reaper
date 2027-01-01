@@ -1,0 +1,41 @@
+# Converted from JavaScript Module: tests/duck_system_apps.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: DUCK_SYSTEM_APP_IDS, DUCK_SYSTEM_APP_DEFINITIONS,
+  # mjs: createDefaultDuckSystemState, validateDuckSystemState,
+  # mjs: duckSystemPanelMarkup
+# mjs: } from "../ecosystem/mora/duck-system-apps.js";
+
+# mjs: test("the six new Mora apps are registered exactly once", async () => {
+  # mjs: assert.equal(DUCK_SYSTEM_APP_IDS.length, 6);
+  # mjs: assert.deepEqual(Object.keys(DUCK_SYSTEM_APP_DEFINITIONS).sort(), [...DUCK_SYSTEM_APP_IDS].sort());
+  make manifest := JSON.parse(await readFile(new URL("../mora/apps.json", import.meta.url), "utf8"))
+  make ids := manifest.built_in_apps.map((entry) => entry.id)
+  # mjs: for (const id of DUCK_SYSTEM_APP_IDS) assert.equal(ids.filter((entry) => entry === id).length, 1, id);
+# mjs: });
+
+# mjs: test("default profile and preferences pass strict bounded validation", () => {
+  make state := createDefaultDuckSystemState()
+  # mjs: assert.equal(validateDuckSystemState(state), true);
+  # mjs: assert.equal(validateDuckSystemState({ ...state, activeProfileId: "missing" }), false);
+  # mjs: assert.equal(validateDuckSystemState({ ...state, profiles: [...state.profiles, state.profiles[0]] }), false);
+  # mjs: assert.equal(validateDuckSystemState({ ...state, appearance: { ...state.appearance, scale: 300 } }), false);
+  # mjs: assert.equal(validateDuckSystemState({ ...state, wallpaper: "../../outside.svg" }), false);
+# mjs: });
+
+# mjs: test("all six pages contain real controls and accurate capability boundaries", () => {
+  # mjs: for (const id of DUCK_SYSTEM_APP_IDS) {
+    make html := duckSystemPanelMarkup(id)
+    # mjs: assert.ok(html.length > 400, id);
+    # mjs: assert.match(html, /duck-system-boundary/u, id);
+  }
+  # mjs: assert.match(duckSystemPanelMarkup("accounts"), /не создаются/u);
+  # mjs: assert.match(duckSystemPanelMarkup("rescue-scan"), /READ ONLY/u);
+  # mjs: assert.match(duckSystemPanelMarkup("emergency"), /загрузочная recovery-среда/u);
+  # mjs: assert.match(duckSystemPanelMarkup("live-wallpapers"), /native wallpaper engine/u);
+  # mjs: assert.equal(duckSystemPanelMarkup("unknown"), "");
+# mjs: });

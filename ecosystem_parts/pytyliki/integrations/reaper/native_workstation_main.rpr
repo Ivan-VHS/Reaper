@@ -1,0 +1,9 @@
+# Reaper CLI entry point for Pytyliki native workstation requests.
+import "native_workstation_app.rpr" as workstation
+
+make request := ["benchmarks", "run-bounded", true, "user_session", 67108864, 30000, true]
+make decision := workstation["native_workstation_request_decision"](request)
+emit "PYTYLIKI REAPER NATIVE WORKSTATION"
+emit decision
+emit workstation["mutation_boundary"]("firmware.write")
+emit "PYTYLIKI_REAPER_WORKSTATION_APP:READY"

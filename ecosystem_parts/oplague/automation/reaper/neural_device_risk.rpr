@@ -1,0 +1,42 @@
+# OPlague Neural Device Risk v1.
+# Read-only classifier for supplied inventory evidence. Scores prioritize review;
+# they do not authorize driver install/removal, firmware writes or device blocking.
+
+make DEVICE_EVIDENCE_SCHEMA := "oplague.neural-device-evidence.v1"
+make DEVICE_ADVISORY_SCHEMA := "oplague.neural-device-advisory.v1"
+
+export craft evidence_valid(record) {
+    when kind(record) != "list" or size(record) != 9 { yield false }
+    when record[0] != DEVICE_EVIDENCE_SCHEMA { yield false }
+    when kind(record[1]) != "text" or size(trim(record[1])) == 0 { yield false }
+    when kind(record[2]) != "text" or size(trim(record[2])) == 0 { yield false }
+    when kind(record[3]) != "boolean" or kind(record[4]) != "boolean" or kind(record[5]) != "boolean" { yield false }
+    when kind(record[6]) != "boolean" or kind(record[7]) != "boolean" { yield false }
+    when kind(record[8]) != "text" or size(record[8]) != 64 { yield false }
+    yield true
+}
+
+export craft classify_device_risk(record) {
+    when not evidence_valid(record) { yield ["REJECT", "OPL-NN-0301", 0, "invalid-evidence"] }
+    vary score := 0
+    when record[3] == false { change score := score + 35 }
+    when record[4] == false { change score := score + 30 }
+    when record[5] == false { change score := score + 20 }
+    when record[6] == true { change score := score + 10 }
+    when record[7] == true { change score := score + 15 }
+    when score >= 70 { yield ["PRIORITY_REVIEW", "multiple-trust-invariants-failed", score, "advisory-only"] }
+    when score >= 35 { yield ["REVIEW", "one-or-more-trust-invariants-failed", score, "advisory-only"] }
+    yield ["OBSERVE", "supplied-evidence-passed-basic-checks", score, "advisory-only"]
+}
+
+export craft make_device_advisory(record, decision) {
+    yield [DEVICE_ADVISORY_SCHEMA, record[1], record[2], decision[0], decision[1], decision[2], "no-device-action", record[8]]
+}
+
+make trusted_device := [DEVICE_EVIDENCE_SCHEMA, "device-001", "pci:0000:01:00.0", true, true, true, false, false, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+make suspicious_device := [DEVICE_EVIDENCE_SCHEMA, "device-002", "pci:0000:02:00.0", false, false, true, true, true, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+assert(evidence_valid(trusted_device), "trusted evidence fixture must validate")
+assert(classify_device_risk(trusted_device)[0] == "OBSERVE", "trusted evidence should not trigger review")
+assert(classify_device_risk(suspicious_device)[0] == "PRIORITY_REVIEW", "multiple trust failures must prioritize review")
+assert(make_device_advisory(suspicious_device, classify_device_risk(suspicious_device))[6] == "no-device-action", "advisory cannot mutate device state")
+emit "OPLAGUE_NEURAL_DEVICE_RISK:PASS"

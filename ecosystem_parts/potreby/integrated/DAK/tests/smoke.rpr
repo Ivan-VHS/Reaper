@@ -1,0 +1,89 @@
+# Executable contracts for the DuckOS Reaper modules.
+
+import "../kernel/process.rpr" as process
+import "../kernel/memory.rpr" as memory
+import "../kernel/security.rpr" as security
+import "../kernel/vfs.rpr" as vfs
+import "../kernel/devices.rpr" as devices
+import "../kernel/monitor.rpr" as monitor
+import "../kernel/services.rpr" as services
+import "../kernel/catalog.rpr" as catalog
+import "../kernel/scheduler.rpr" as scheduler
+import "../kernel/storage.rpr" as storage
+import "../kernel/shell.rpr" as shell
+import "../kernel/clock.rpr" as clock
+import "../kernel/system.rpr" as system
+
+assert(system["name"]() == "DAK")
+assert(system["cycle_sentinel_report"]()[0] == "dak.cycle-sentinel.v1")
+
+make jobs := [
+    process["create"](10, "worker-a", 10, "ready", 1024),
+    process["create"](11, "worker-b", 20, "ready", 2048),
+    process["create"](12, "worker-c", 5, "sleeping", 512)
+]
+assert(process["all_valid"](jobs))
+assert(process["count_state"](jobs, "ready") == 2)
+assert(process["next_process"](jobs)[0] == 11)
+assert(process["total_memory"](jobs) == 3584)
+
+make pool := memory["create_pool"](8192, 4096)
+assert(memory["available"](pool) == 4096)
+assert(memory["available"](memory["allocate"](pool, 1024)) == 3072)
+assert(memory["used"](memory["release"](pool, 512)) == 3584)
+assert(memory["pressure"](pool) == "normal")
+
+assert(security["allows_all"](["fs.read", "proc.list"], ["fs.read"]))
+assert(not security["allows_all"](["fs.read"], ["fs.read", "fs.write"]))
+assert(security["missing"](["fs.read"], ["fs.read", "fs.write"]) == ["fs.write"])
+
+assert(vfs["is_safe"]("/system/config.json"))
+assert(not vfs["is_safe"]("/system/../secret"))
+assert(vfs["join"]("/system", "logs/boot.txt") == "/system/logs/boot.txt")
+assert(vfs["extension"]("/system/logs/boot.txt") == "txt")
+assert(vfs["stays_under"]("/system", "/system/logs/boot.txt"))
+assert(not vfs["stays_under"]("/system", "/system-old/file.txt"))
+
+make table := [
+    devices["create"](1, "console", "terminal", "online", "1.0"),
+    devices["create"](2, "network", "adapter", "offline", "1.0")
+]
+assert(devices["all_valid"](table))
+assert(devices["online_count"](table) == 1)
+assert(not devices["all_online"](table))
+
+assert(monitor["system_health"](25, 44, 61) == "healthy")
+assert(monitor["system_health"](25, 84, 61) == "warning")
+assert(monitor["system_health"](25, 84, 96) == "critical")
+
+make service := services["start"](services["create_service"]("logger", "stopped", 0))
+assert(services["is_running"](service))
+assert(services["restart"](service)[2] == 1)
+assert(services["event_count"](services["push_event"]([], "test", "payload", 1)) == 1)
+
+make run_queue := scheduler["create_queue"](jobs, 8)
+assert(scheduler["current"](run_queue)[0] == 11)
+assert(scheduler["remaining"](scheduler["advance"](run_queue, 3)) == 5)
+assert(scheduler["expired"](scheduler["advance"](run_queue, 8)))
+assert(scheduler["current"](scheduler["rotate"](run_queue))[0] == 10)
+
+make volume := storage["create_volume"](16384, 4096, 1024)
+assert(storage["free_bytes"](volume) == 12288)
+assert(storage["free_bytes"](storage["write"](volume, 2048)) == 10240)
+assert(storage["used_blocks"](storage["remove"](volume, 1024)) == 3)
+assert(storage["pressure"](volume) == "normal")
+
+make tokens := shell["parse_line"]("ps  --all")
+assert(tokens == ["ps", "--all"])
+assert(shell["command_record"]("mem --brief")[0] == "mem")
+assert(shell["is_builtin"](tokens))
+assert(not shell["is_builtin"](shell["parse_line"]("format /dev/sda")))
+
+assert(clock["milliseconds_to_ticks"](150, 100) == 15)
+assert(clock["ticks_to_milliseconds"](12, 100) == 120)
+assert(clock["ticks_remaining"](12, 30) == 18)
+assert(clock["deadline_reached"](30, 30))
+assert(clock["elapsed_ticks"](10, 25) == 15)
+
+assert(catalog["target_count"]() == 87965)
+emit "DAK Reaper smoke tests passed."

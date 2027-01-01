@@ -1,0 +1,35 @@
+# DIND Reaper-native render observability regression checks.
+import "../pipeline/observability.rpr" as render
+
+assert(render["frame_loss_basis_points"](1, 10000) == 1, "missing frame loss must be basis-point normalized")
+assert(render["frame_loss_basis_points"](0, 100) == 0, "complete frame delivery has zero loss")
+assert(render["frame_loss_basis_points"](1, 0) == -1, "empty render must fail")
+assert(render["frame_loss_basis_points"](101, 100) == -1, "invalid frame loss count must fail")
+
+assert(render["render_state_transition_allowed"]("planned", "submitted"), "planned job may be submitted")
+assert(render["render_state_transition_allowed"]("submitted", "running"), "submitted job may start")
+assert(render["render_state_transition_allowed"]("running", "completed"), "running job may complete")
+assert(render["render_state_transition_allowed"]("running", "failed"), "running job may fail")
+assert(render["render_state_transition_allowed"]("failed", "retry_pending"), "failed job may enter retry")
+assert(not render["render_state_transition_allowed"]("planned", "completed"), "a planned render cannot be marked complete")
+assert(not render["render_state_transition_allowed"]("completed", "submitted"), "completed job cannot be silently resubmitted")
+
+assert(render["render_delivery_verified"](true, true, true, true, true, true, true), "inspected licensed render may be verified")
+assert(not render["render_delivery_verified"](true, true, true, false, true, true, true), "uninspected output is not delivered")
+assert(not render["render_delivery_verified"](true, true, true, true, true, false, true), "checksum mismatch blocks delivery")
+assert(not render["render_delivery_verified"](true, false, true, true, true, true, true), "submission evidence is required")
+
+assert(render["render_health_gate"](1, 10000, 2, 4, 10, true), "healthy render may pass")
+assert(not render["render_health_gate"](5, 10000, 2, 4, 10, true), "loss above budget must fail")
+assert(not render["render_health_gate"](1, 10000, 2, 11, 10, true), "invalid queue capacity must fail")
+assert(not render["render_health_gate"](0, 100, 10001, 0, 10, true), "invalid frame-loss budget must fail")
+
+assert(render["diagnostic_export_permitted"](true, true, false, false, false, 512, 4096), "sanitized user-requested diagnostic may pass")
+assert(not render["diagnostic_export_permitted"](false, true, false, false, false, 512, 4096), "diagnostic export requires an explicit action")
+assert(not render["diagnostic_export_permitted"](true, false, false, false, false, 512, 4096), "unsanitized diagnostic must fail")
+assert(not render["diagnostic_export_permitted"](true, true, true, false, false, 512, 4096), "raw prompts are excluded")
+assert(not render["diagnostic_export_permitted"](true, true, false, true, false, 512, 4096), "provider secrets are excluded")
+assert(not render["diagnostic_export_permitted"](true, true, false, false, true, 512, 4096), "private asset paths are excluded")
+assert(not render["diagnostic_export_permitted"](true, true, false, false, false, 4097, 4096), "diagnostic size must be bounded")
+
+emit "DIND_RENDER_OBSERVABILITY_V1:PASS"

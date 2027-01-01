@@ -1,0 +1,105 @@
+# Converted from Python: tools/pnp_inventory.py
+# Target language: Reaper (.rpr)
+
+# Read-only Windows Plug and Play inventory adapter with normalized properties.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: from typing import Any
+make MAX_DEVICES := 100000
+make MAX_IDS_PER_DEVICE := 512
+make _POWERSHELL_QUERY := "\n$ErrorActionPreference = 'Stop'\n$keys = @(\n  'DEVPKEY_Device_HardwareIds', 'DEVPKEY_Device_CompatibleIds',\n  'DEVPKEY_Device_Manufacturer', 'DEVPKEY_Device_ClassGuid',\n  'DEVPKEY_Device_Parent', 'DEVPKEY_Device_Service',\n  'DEVPKEY_Device_DriverVersion', 'DEVPKEY_Device_DriverDate',\n  'DEVPKEY_Device_DriverProvider', 'DEVPKEY_Device_DriverInfPath'\n)\n$devices = @(Get-PnpDevice | ForEach-Object {\n  $device = $_\n  $properties = @{}\n  foreach ($key in $keys) {\n    try {\n      $property = Get-PnpDeviceProperty -InstanceId $device.InstanceId -KeyName $key -ErrorAction Stop\n      $properties[$key] = $property.Data\n    } catch { }\n  }\n  [pscustomobject]@{\n    name = [string]$device.FriendlyName\n    status = [string]$device.Status\n    class = [string]$device.Class\n    class_guid = [string]$properties['DEVPKEY_Device_ClassGuid']\n    manufacturer = [string]$properties['DEVPKEY_Device_Manufacturer']\n    instance_id = [string]$device.InstanceId\n    problem_code = $device.Problem\n    present = [bool]$device.Present\n    hardware_ids = @($properties['DEVPKEY_Device_HardwareIds'])\n    compatible_ids = @($properties['DEVPKEY_Device_CompatibleIds'])\n    parent_instance_id = [string]$properties['DEVPKEY_Device_Parent']\n    service = [string]$properties['DEVPKEY_Device_Service']\n    driver_version = [string]$properties['DEVPKEY_Device_DriverVersion']\n    driver_date = [string]$properties['DEVPKEY_Device_DriverDate']\n    driver_provider = [string]$properties['DEVPKEY_Device_DriverProvider']\n    driver_inf_name = [string]$properties['DEVPKEY_Device_DriverInfPath']\n  }\n})\nConvertTo-Json -InputObject $devices -Depth 6 -Compress\n"
+craft _as_strings(value, field) {
+    if (value == nothing) {
+        yield []
+    }
+    make values := pick(isinstance(value, [list, tuple]), value, [value])
+    if (len(values) > MAX_IDS_PER_DEVICE) {
+        # py-stmt: raise ValueError(f'{field} contains too many values')
+    }
+    make result := []
+    each item in values {
+        if (item == nothing) {
+            continue
+        }
+        make text := str(item)["strip"]()
+        if text {
+            if (len(text) > 4096) {
+                # py-stmt: raise ValueError(f'{field} contains an overlong value')
+            }
+            make _ := result["append"](text)
+        }
+    }
+    yield result
+}
+
+craft normalize_pnp_devices(payload) {
+    # Normalize PowerShell JSON output; safe for synthetic fixtures on any OS.
+    if isinstance(payload, dict) {
+        vary rows := [payload]
+    } else {
+        if isinstance(payload, list) {
+            vary rows := payload
+        } else {
+            # py-stmt: raise ValueError('PnP inventory response must be an object or array')
+        }
+    }
+    if (len(rows) > MAX_DEVICES) {
+        # py-stmt: raise ValueError('PnP inventory exceeds the device limit')
+    }
+    make result := []
+    make seen := set()
+    each _item in enumerate(rows) {
+        if (not isinstance(row, dict)) {
+            # py-stmt: raise ValueError(f'PnP inventory entry {index} is not an object')
+        }
+        vary instance_id := str((row["get"]("instance_id") or row["get"]("pnp_id") or ""))["strip"]()
+        if (not instance_id) {
+            change instance_id := ""
+        }
+        make key := instance_id["casefold"]()
+        if (key and (key in seen)) {
+            # py-stmt: raise ValueError(f'duplicate PnP instance ID: {instance_id}')
+        }
+        if key {
+            make _ := seen["add"](key)
+        }
+        vary problem := row["get"]("problem_code")
+        if isinstance(problem, bool) {
+            change problem := nothing
+        } else {
+            if (problem != nothing) {
+                # py-try
+                change problem := int(problem)
+                # py-except (TypeError, ValueError)
+                change problem := nothing
+            }
+        }
+        make _ := result["append"]({"name": str((row["get"]("name") or "Unknown device"))[slice_range(0, 1024)], "status": str((row["get"]("status") or "Unknown"))[slice_range(0, 128)], "manufacturer": str((row["get"]("manufacturer") or ""))[slice_range(0, 512)], "class": str((row["get"]("class") or ""))[slice_range(0, 256)], "class_guid": str((row["get"]("class_guid") or ""))[slice_range(0, 128)], "instance_id": instance_id[slice_range(0, 2048)], "pnp_id": instance_id[slice_range(0, 2048)], "problem_code": problem, "present": bool(row["get"]("present", true)), "hardware_ids": _as_strings(row["get"]("hardware_ids"), "hardware_ids"), "compatible_ids": _as_strings(row["get"]("compatible_ids"), "compatible_ids"), "parent_instance_id": str((row["get"]("parent_instance_id") or ""))[slice_range(0, 2048)], "service": str((row["get"]("service") or ""))[slice_range(0, 512)], "driver_version": str((row["get"]("driver_version") or ""))[slice_range(0, 128)], "driver_date": str((row["get"]("driver_date") or ""))[slice_range(0, 128)], "driver_provider": str((row["get"]("driver_provider") or ""))[slice_range(0, 512)], "driver_inf_name": str((row["get"]("driver_inf_name") or ""))[slice_range(0, 128)]})
+    }
+    yield result
+}
+
+craft query_windows_pnp_devices(timeout_seconds) {
+    # Query local PnP properties using a fixed, read-only PowerShell command.
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Hardware inventory is currently available only on Windows')
+    }
+    if (isinstance(timeout_seconds, bool) or (not isinstance(timeout_seconds, int)) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 300)))) {
+        # py-stmt: raise ValueError('timeout_seconds must be an integer in 1..300')
+    }
+    make result := subprocess["run"](["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _POWERSHELL_QUERY], true, true, "utf-8", "replace", timeout_seconds, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'Windows PnP query failed')
+    }
+    make output := result["stdout"]["strip"]()["lstrip"]("﻿")
+    if (not output) {
+        yield []
+    }
+    # py-try
+    make payload := json["loads"](output)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RuntimeError(f'Windows PnP query returned invalid JSON: {error}') from error
+    yield normalize_pnp_devices(payload)
+}

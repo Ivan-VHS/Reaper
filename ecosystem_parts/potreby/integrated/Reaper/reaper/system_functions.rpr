@@ -1,0 +1,596 @@
+# Converted from Python: integrated/Reaper/reaper/system_functions.py
+# Target language: Reaper (.rpr)
+
+# Bounded, explicit system functions exposed to Reaper source programs.
+#
+# These functions extend the Python reference runtime. They do not claim native-C17
+# compiler parity or operating-system isolation.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import heapq
+# py-import: import hmac
+# py-import: import json
+# py-import: import secrets
+# py-import: import threading
+# py-import: import time
+# py-import: from collections import defaultdict, deque
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any
+# py-import: from .errors import ReaperRuntimeError
+# py-import: from .lexer import Token
+# class SystemFunctionError(ReaperRuntimeError)
+# Invalid input or violated system-function contract.
+# class WorkerBudgetExceeded(SystemFunctionError)
+# A cooperative Reaper worker crossed its time budget.
+# class OverrideAuthority
+# Host-owned, scoped, single-use override tokens.
+#
+#     The authority is deliberately injected by the embedding host. Reaper source
+#     cannot mint its own approval tokens.
+#
+craft OverrideAuthority____init__(self) {
+    # py-assign: self._lock = threading.Lock()
+    vary _tmp_assign := threading["Lock"]()
+    # py-ann: self._tokens: dict[str, tuple[str, int]] = {}
+}
+
+craft OverrideAuthority__issue(self, scope, ttl_ms) {
+    if ((not isinstance(scope, str)) or (not scope) or (len(scope) > 128)) {
+        # py-stmt: raise ValueError('override scope must contain 1..128 characters')
+    }
+    if (isinstance(ttl_ms, bool) or (not isinstance(ttl_ms, int)) or (not ((1 <= ttl_ms) and (ttl_ms <= 300000)))) {
+        # py-stmt: raise ValueError('override ttl_ms must be between 1 and 300000')
+    }
+    make now := time["monotonic_ns"]()
+    make token := secrets["token_urlsafe"](32)
+    make digest := hashlib["sha256"](token["encode"]("utf-8"))["hexdigest"]()
+    # py-with: self._lock
+    make expired := "[key for key, (_, deadline) in self._tokens.items() if deadline <= now]"
+    each key in expired {
+        make _ := self["_tokens"]["pop"](key, nothing)
+    }
+    if (len(self["_tokens"]) >= 4096) {
+        # py-stmt: raise ValueError('override authority token limit (4096) exceeded')
+    }
+    # py-assign: self._tokens[digest] = (scope, now + ttl_ms * 1000000)
+    vary _tmp_assign := [scope, (now + (ttl_ms * 1000000))]
+    yield token
+}
+
+craft OverrideAuthority__consume(self, token, scope) {
+    if ((not isinstance(token, str)) or (not token)) {
+        yield false
+    }
+    make digest := hashlib["sha256"](token["encode"]("utf-8"))["hexdigest"]()
+    # py-with: self._lock
+    make grant := self["_tokens"]["pop"](digest, nothing)
+    if (grant == nothing) {
+        yield false
+    }
+    # py-assign: granted_scope, expires_at = grant
+    vary _tmp_assign := grant
+    make granted_scope := _tmp_assign[0]
+    make expires_at := _tmp_assign[1]
+    yield (hmac["compare_digest"](granted_scope, scope) and (time["monotonic_ns"]() <= expires_at))
+}
+
+craft _integer(value, label, minimum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value < minimum)) {
+        # py-stmt: raise SystemFunctionError(f'{label} must be a whole number >= {minimum}')
+    }
+    yield value
+}
+
+craft _json_copy(value) {
+    # py-try
+    make rendered := json["dumps"](value, false, true, [",", ":"], false)
+    make encoded := rendered["encode"]("utf-8")
+    if (len(encoded) > max_bytes) {
+        # py-stmt: raise SystemFunctionError(f'payload exceeds {max_bytes} bytes')
+    }
+    yield json["loads"](rendered)
+    # py-except SystemFunctionError
+    # py-stmt: raise
+    # py-except (TypeError, ValueError, RecursionError, UnicodeError)
+    # py-stmt: raise SystemFunctionError(f'expected finite JSON-compatible data: {error}') from error
+}
+
+craft _list(value, label, maximum) {
+    if (not isinstance(value, [list, tuple])) {
+        # py-stmt: raise SystemFunctionError(f'{label} must be a list')
+    }
+    if (len(value) > maximum) {
+        # py-stmt: raise SystemFunctionError(f'{label} exceeds the item limit ({maximum})')
+    }
+    yield list(value)
+}
+
+craft _mapping(value, label) {
+    if ((not isinstance(value, Mapping)) or (not all("(isinstance(key, str) for key in value)"))) {
+        # py-stmt: raise SystemFunctionError(f'{label} must be a mapping with text keys')
+    }
+    yield value
+}
+
+craft _key_order(value) {
+    yield [type(value)["__name__"], repr(value)]
+}
+
+# class ReaperSystemFunctions
+# Implementation backing the public functions in stdlib/system.rpr.
+craft ReaperSystemFunctions____init__(self, interpreter, override_authority) {
+    # py-assign: self.interpreter = interpreter
+    vary _tmp_assign := interpreter
+    # py-assign: self.override_authority = override_authority
+    change _tmp_assign := override_authority
+    # py-assign: self._revision = 0
+    change _tmp_assign := 0
+    # py-ann: self._journal: deque[dict[str, Any]] = deque(maxlen=512)
+    # py-ann: self._latencies: dict[str, deque[float]] = defaultdict(lambda: deque(maxlen=4096))
+}
+
+craft ReaperSystemFunctions___items(self, value, label) {
+    yield _list(value, label, self["interpreter"]["max_collection_items"])
+}
+
+craft ReaperSystemFunctions___invoke(self, function, arguments, name) {
+    make token := Token("BUILTIN", name, 1, 1)
+    yield self["interpreter"]["_call"](function, arguments, token)
+}
+
+craft ReaperSystemFunctions__contract_graph_check(self, contracts) {
+    # Validate ids, references, cycles and inherited field compatibility.
+    make records := self["_items"](contracts, "contracts")
+    if (len(records) > self["interpreter"]["max_collection_items"]) {
+        # py-stmt: raise SystemFunctionError('contract count exceeds the interpreter collection limit')
+    }
+    make by_id := {}
+    make errors := []
+    each _item in enumerate(records) {
+        make record := _mapping(raw, "contracts[" ++ text(index) ++ "]")
+        vary contract_id := record["get"]("id")
+        if ((not isinstance(contract_id, str)) or (not contract_id["strip"]())) {
+            make _ := errors["append"]("contracts[" ++ text(index) ++ "]: id must be non-empty text")
+            continue
+        }
+        if (contract_id in by_id) {
+            make _ := errors["append"]("duplicate contract id: " ++ text(contract_id))
+            continue
+        }
+        vary dependencies := record["get"]("depends_on", [])
+        make fields := record["get"]("fields", {})
+        make valid_dependencies := (isinstance(dependencies, [list, tuple]) and all("(isinstance(item, str) and item for item in dependencies)"))
+        if (not valid_dependencies) {
+            make _ := errors["append"](text(contract_id) ++ ": depends_on must be a list of contract ids")
+        }
+        if (not isinstance(fields, Mapping)) {
+            make _ := errors["append"](text(contract_id) ++ ": fields must be a mapping")
+        } else {
+            if any("(not isinstance(field_name, str) or not field_name or (not isinstance(field_type, str)) or (not field_type) for field_name, field_type in fields.items())") {
+                make _ := errors["append"](text(contract_id) ++ ": fields must map non-empty names to non-empty type names")
+            }
+        }
+        # py-assign: by_id[contract_id] = record
+        vary _tmp_assign := record
+    }
+    make graph := {}
+    each _item in by_id["items"]() {
+        vary dependencies := record["get"]("depends_on", [])
+        if ((not isinstance(dependencies, [list, tuple])) or (not all("(isinstance(item, str) and item for item in dependencies)"))) {
+            # py-assign: graph[contract_id] = []
+            vary _tmp_assign := []
+            continue
+        }
+        # py-assign: graph[contract_id] = sorted(set(dependencies))
+        vary _tmp_assign := sorted(set(dependencies))
+        each dependency in graph[contract_id] {
+            if (not (dependency in by_id)) {
+                make _ := errors["append"](text(contract_id) ++ ": unknown dependency '" ++ text(dependency) ++ "'")
+            }
+        }
+    }
+    make pending := "{contract_id: {dependency for dependency in dependencies if dependency in by_id} for contract_id, dependencies in graph.items()}"
+    make dependents := defaultdict(list)
+    each _item in pending["items"]() {
+        each dependency in dependencies {
+            make _ := dependents[dependency]["append"](contract_id)
+        }
+    }
+    make ready := "[contract_id for contract_id, dependencies in pending.items() if not dependencies]"
+    make _ := heapq["heapify"](ready)
+    make order := []
+    while ready {
+        vary contract_id := heapq["heappop"](ready)
+        make _ := order["append"](contract_id)
+        each dependent in sorted(dependents["get"](contract_id, [])) {
+            make _ := pending[dependent]["discard"](contract_id)
+            if (not pending[dependent]) {
+                make _ := heapq["heappush"](ready, dependent)
+            }
+        }
+    }
+    make cyclic := sorted("(contract_id for contract_id, dependencies in pending.items() if dependencies)")
+    if cyclic {
+        make _ := errors["append"](("dependency cycle involving: " + ", "["join"](cyclic[slice_range(0, 32)])))
+    }
+    make effective_fields := {}
+    each contract_id in order {
+        make inherited := {}
+        make origins := {}
+        each dependency in graph["get"](contract_id, []) {
+            each _item in effective_fields["get"](dependency, {})["items"]() {
+                if ((field_name in inherited) and (inherited[field_name] != field_type)) {
+                    make _ := errors["append"](text(contract_id) ++ ": inherited field '" ++ text(field_name) ++ "' conflicts between '" ++ text(origins[field_name]) ++ "' and '" ++ text(dependency) ++ "'")
+                } else {
+                    # py-assign: inherited[field_name] = field_type
+                    vary _tmp_assign := field_type
+                    # py-assign: origins[field_name] = dependency
+                    vary _tmp_assign := dependency
+                }
+            }
+        }
+        make own_fields := by_id[contract_id]["get"]("fields", {})
+        if isinstance(own_fields, Mapping) {
+            each _item in own_fields["items"]() {
+                if ((field_name in inherited) and (inherited[field_name] != field_type)) {
+                    make _ := errors["append"](text(contract_id) ++ ": field '" ++ text(field_name) ++ "' conflicts with inherited type from '" ++ text(origins[field_name]) ++ "'")
+                }
+                # py-assign: inherited[field_name] = field_type
+                vary _tmp_assign := field_type
+                # py-assign: origins[field_name] = contract_id
+                change _tmp_assign := contract_id
+            }
+        }
+        # py-assign: effective_fields[contract_id] = inherited
+        vary _tmp_assign := inherited
+    }
+    yield {"ok": (not errors), "order": pick((not errors), order, []), "errors": errors, "contract_count": len(by_id), "phase": "runtime_preflight"}
+}
+
+craft ReaperSystemFunctions__arena_slot(self, function, capacity_bytes) {
+    # Run a callback in a bounded tracked region and detach its result.
+    make capacity := _integer(capacity_bytes, "capacity_bytes", 1)
+    make memory := self["interpreter"]["memory"]
+    make region := memory["begin_region"](capacity)
+    make previous_environment := self["interpreter"]["_current_environment"]
+    # py-try
+    make value := self["_invoke"](function, [], "arena_slot")
+    make detached := _json_copy(value, capacity)
+    # py-except Exception
+    # py-assign: self.interpreter._current_environment = previous_environment
+    vary _tmp_assign := previous_environment
+    # py-try
+    make _ := memory["end_region"](region, self["interpreter"]["_memory_roots"]())
+    # py-except Exception
+    make _ := memory["promote_region"](region)
+    # py-stmt: raise
+    # py-assign: self.interpreter._current_environment = previous_environment
+    vary _tmp_assign := previous_environment
+    # py-try
+    make reclaimed := memory["end_region"](region, self["interpreter"]["_memory_roots"]())
+    # py-except Exception
+    make escaped := memory["promote_region"](region)
+    # py-stmt: raise SystemFunctionError(f'arena_slot cannot close: {escaped} allocation(s) escaped the slot') from error
+    yield {"value": detached, "reclaimed_objects": reclaimed, "capacity_bytes": capacity}
+}
+
+craft ReaperSystemFunctions__worker_budget(self, budget_ms, memory_bytes, function, arguments, state) {
+    # Run a cooperative callback under deadline and tracked-region limits.
+    #
+    #         This is not a process sandbox: blocking host calls and untracked Python
+    #         allocations cannot be pre-empted or accounted as hard OS resources.
+    #
+    make milliseconds := _integer(budget_ms, "budget_ms", 1)
+    make memory_limit := _integer(memory_bytes, "memory_bytes", 1)
+    make args := self["_items"](arguments, "worker arguments")
+    if (len(args) > 256) {
+        # py-stmt: raise SystemFunctionError('worker argument count exceeds 256')
+    }
+    make started := time["monotonic_ns"]()
+    make deadline := (started + (milliseconds * 1000000))
+    make start_steps := self["interpreter"]["steps"]
+    make frame := {"deadline_ns": deadline, "start_steps": start_steps, "budget_ms": milliseconds}
+    make region := self["interpreter"]["memory"]["begin_region"](memory_limit)
+    make previous_environment := self["interpreter"]["_current_environment"]
+    make _ := self["interpreter"]["_worker_budgets"]["append"](frame)
+    vary value := nothing
+    vary failure := nothing
+    # py-try
+    change value := self["_invoke"](function, args, "worker_budget")
+    if (time["monotonic_ns"]() > deadline) {
+        # py-stmt: raise WorkerBudgetExceeded(f'worker exceeded {milliseconds} ms')
+    }
+    change value := copy["deepcopy"](value)
+    # py-except Exception
+    change failure := text(type(error)["__name__"]) ++ ": " ++ text(error)
+    # py-finally
+    make _ := self["interpreter"]["_worker_budgets"]["pop"]()
+    # py-assign: self.interpreter._current_environment = previous_environment
+    vary _tmp_assign := previous_environment
+    # py-try
+    make _ := self["interpreter"]["memory"]["end_region"](region, self["interpreter"]["_memory_roots"]())
+    # py-except Exception
+    make _ := self["interpreter"]["memory"]["promote_region"](region)
+    if (failure == nothing) {
+        change failure := "worker state escaped its budget region: " ++ text(error)
+    }
+    make elapsed_ms := ((time["monotonic_ns"]() - started) / 1000000)
+    # py-try
+    vary state_dump := _json_copy(state, (64 * 1024))
+    # py-except SystemFunctionError
+    change state_dump := {"snapshot": repr(state)[slice_range(0, 4096)], "truncated": (len(repr(state)) > 4096)}
+    yield {"status": pick((failure == nothing), "completed", "halted"), "value": pick((failure == nothing), value, nothing), "reason": failure, "elapsed_ms": elapsed_ms, "steps": (self["interpreter"]["steps"] - start_steps), "memory_budget_bytes": memory_limit, "state_dump": state_dump, "isolation": "cooperative_reference_runtime"}
+}
+
+craft ReaperSystemFunctions__diff_reconcile(self, before, after, key_field) {
+    make old_rows := self["_items"](before, "before snapshot")
+    make new_rows := self["_items"](after, "after snapshot")
+    if ((not isinstance(key_field, str)) or (not key_field)) {
+        # py-stmt: raise SystemFunctionError('key_field must be non-empty text')
+    }
+    craft index_rows(rows, label) {
+        make indexed := {}
+        each _item in enumerate(rows) {
+            make row := dict(_mapping(raw, text(label) ++ "[" ++ text(position) ++ "]"))
+            make key := row["get"](key_field)
+            if (isinstance(key, bool) or (not isinstance(key, [str, int]))) {
+                # py-stmt: raise SystemFunctionError(f"{label}[{position}] has an invalid '{key_field}'")
+            }
+            if (key in indexed) {
+                # py-stmt: raise SystemFunctionError(f'{label} contains duplicate key {key!r}')
+            }
+            # py-assign: indexed[key] = row
+            vary _tmp_assign := row
+        }
+        yield indexed
+    }
+
+    make old := index_rows(old_rows, "before")
+    make new := index_rows(new_rows, "after")
+    make operations := []
+    each key in sorted(bin_op("BitOr", set(old), set(new)), _key_order) {
+        if (not (key in old)) {
+            make _ := operations["append"]({"action": "upsert", "key": key, "value": new[key]})
+        } else {
+            if (not (key in new)) {
+                make _ := operations["append"]({"action": "drop", "key": key})
+            } else {
+                if (old[key] != new[key]) {
+                    make _ := operations["append"]({"action": "upsert", "key": key, "value": new[key]})
+                } else {
+                    make _ := operations["append"]({"action": "noop", "key": key, "value": old[key]})
+                }
+            }
+        }
+    }
+    make target := "[new[key] for key in sorted(new, key=_key_order)]"
+    make rendered := json["dumps"](target, false, true, [",", ":"], false)
+    make checksum := hashlib["sha256"](rendered["encode"]("utf-8"))["hexdigest"]()
+    yield {"schema": "reaper.reconcile-plan.v1", "key_field": key_field, "operations": operations, "target_checksum": checksum, "operation_count": len(operations)}
+}
+
+craft ReaperSystemFunctions__reconcile_apply(self, current, plan, invariant) {
+    make base := self["_items"](current, "current snapshot")
+    make descriptor := _mapping(plan, "reconcile plan")
+    if (descriptor["get"]("schema") != "reaper.reconcile-plan.v1") {
+        # py-stmt: raise SystemFunctionError('unsupported reconcile plan schema')
+    }
+    make key_field := descriptor["get"]("key_field")
+    if ((not isinstance(key_field, str)) or (not key_field)) {
+        # py-stmt: raise SystemFunctionError('reconcile plan has no key field')
+    }
+    make rows := {}
+    each _item in enumerate(base) {
+        make row := dict(_mapping(raw, "current[" ++ text(index) ++ "]"))
+        vary key := row["get"](key_field)
+        if (isinstance(key, bool) or (not isinstance(key, [str, int]))) {
+            # py-stmt: raise SystemFunctionError(f"current[{index}] has an invalid '{key_field}'")
+        }
+        if (key in rows) {
+            # py-stmt: raise SystemFunctionError(f'current snapshot has duplicate key {key!r}')
+        }
+        # py-assign: rows[key] = row
+        vary _tmp_assign := row
+    }
+    make seen := set()
+    each _item in enumerate(self["_items"](descriptor["get"]("operations"), "operations")) {
+        make operation := _mapping(raw, "operations[" ++ text(index) ++ "]")
+        make action := operation["get"]("action")
+        vary key := operation["get"]("key")
+        if (isinstance(key, bool) or (not isinstance(key, [str, int]))) {
+            # py-stmt: raise SystemFunctionError(f'operations[{index}] has an invalid key')
+        }
+        if (key in seen) {
+            # py-stmt: raise SystemFunctionError(f'reconcile plan repeats key {key!r}')
+        }
+        make _ := seen["add"](key)
+        if (action == "drop") {
+            make _ := rows["pop"](key, nothing)
+        } else {
+            if (action == "upsert") {
+                make value := dict(_mapping(operation["get"]("value"), "upsert value"))
+                if (value["get"](key_field) != key) {
+                    # py-stmt: raise SystemFunctionError(f'upsert key mismatch for {key!r}')
+                }
+                # py-assign: rows[key] = value
+                vary _tmp_assign := value
+            } else {
+                if (action == "noop") {
+                    if (not (key in rows)) {
+                        # py-stmt: raise SystemFunctionError(f'noop references missing current key {key!r}')
+                    }
+                } else {
+                    # py-stmt: raise SystemFunctionError(f'unknown reconcile action: {action!r}')
+                }
+            }
+        }
+    }
+    vary candidate := "[rows[key] for key in sorted(rows, key=_key_order)]"
+    change candidate := _json_copy(candidate)
+    if (self["_invoke"](invariant, [base, candidate], "reconcile_apply") != true) {
+        # py-stmt: raise SystemFunctionError('reconcile invariant rejected the candidate; no state was committed')
+    }
+    make rendered := json["dumps"](candidate, false, true, [",", ":"], false)
+    make digest := hashlib["sha256"](rendered["encode"]("utf-8"))["hexdigest"]()
+    if (descriptor["get"]("target_checksum") != digest) {
+        # py-stmt: raise SystemFunctionError('reconcile candidate checksum does not match the plan')
+    }
+    yield {"applied": true, "snapshot": candidate, "checksum": digest}
+}
+
+# @staticmethod
+craft ReaperSystemFunctions__ephemeral_match(left, right) {
+    # Compare temporary SHA-256 digests and wipe the owned working copies.
+    craft temporary(value) {
+        if isinstance(value, str) {
+            yield bytearray(value["encode"]("utf-8"))
+        }
+        if isinstance(value, [bytes, bytearray, memoryview]) {
+            yield bytearray(value)
+        }
+        # py-stmt: raise SystemFunctionError('ephemeral_match accepts text or byte sequences')
+    }
+
+    vary left_buffer := nothing
+    vary right_buffer := nothing
+    vary left_digest := nothing
+    vary right_digest := nothing
+    # py-try
+    change left_buffer := temporary(left)
+    change right_buffer := temporary(right)
+    change left_digest := hashlib["sha256"](left_buffer)["digest"]()
+    change right_digest := hashlib["sha256"](right_buffer)["digest"]()
+    yield hmac["compare_digest"](left_digest, right_digest)
+    # py-finally
+    each buffer in [left_buffer, right_buffer] {
+        if (buffer != nothing) {
+            # py-assign: buffer[:] = b'\x00' * len(buffer)
+            vary _tmp_assign := ("b'\\x00'" * len(buffer))
+        }
+    }
+    change left_digest := nothing
+    change right_digest := nothing
+}
+
+craft ReaperSystemFunctions__guarded_mutation(self, current, candidate, mode, validator, token) {
+    make before := _json_copy(current)
+    make after := _json_copy(candidate)
+    if (mode == "auto") {
+        if (self["_invoke"](validator, [before, after], "guarded_mutation") != true) {
+            # py-stmt: raise SystemFunctionError('automatic mutation rejected by the strict validator')
+        }
+    } else {
+        if (mode == "override") {
+            if ((self["override_authority"] == nothing) or (not self["override_authority"]["consume"](token, "mutation:override"))) {
+                # py-stmt: raise SystemFunctionError('manual mutation requires a valid, unexpired, single-use override token')
+            }
+        } else {
+            # py-stmt: raise SystemFunctionError("mutation mode must be 'auto' or 'override'")
+        }
+    }
+    make rendered := json["dumps"](after, false, true, [",", ":"], false)
+    make digest := hashlib["sha256"](rendered["encode"]("utf-8"))["hexdigest"]()
+    # py-aug: self._revision += 1
+    make audit_id := "rev-" ++ text(self["_revision"])
+    make _ := self["_journal"]["append"]({"revision": self["_revision"], "audit_id": audit_id, "mode": mode, "digest": digest, "recorded_monotonic_ns": time["monotonic_ns"]()})
+    yield {"state": after, "revision": self["_revision"], "audit_id": audit_id, "digest": digest, "mode": mode}
+}
+
+craft ReaperSystemFunctions__revision_log(self) {
+    yield "[dict(event) for event in self._journal]"
+}
+
+# @staticmethod
+craft ReaperSystemFunctions__lease_window(start_ms, days, now_ms) {
+    make start := _integer(start_ms, "start_ms")
+    make duration_days := _integer(days, "days", 1)
+    make now := _integer(now_ms, "now_ms")
+    make expires := (start + (duration_days * 86400000))
+    yield {"active": ((now < expires) and (now >= start)), "starts_at_ms": start, "expires_at_ms": expires, "remaining_ms": max(0, (expires - now)), "days": duration_days}
+}
+
+craft ReaperSystemFunctions__latency_measure(self, label, function, arguments) {
+    if ((not isinstance(label, str)) or (not label) or (len(label) > 128)) {
+        # py-stmt: raise SystemFunctionError('latency label must contain 1..128 characters')
+    }
+    make args := self["_items"](arguments, "latency arguments")
+    if ((not (label in self["_latencies"])) and (len(self["_latencies"]) >= 128)) {
+        # py-stmt: raise SystemFunctionError('latency profiler series limit (128) exceeded')
+    }
+    make started := time["perf_counter_ns"]()
+    # py-try
+    yield self["_invoke"](function, args, "latency_measure")
+    # py-finally
+    make elapsed_ms := ((time["perf_counter_ns"]() - started) / 1000000)
+    make _ := self["_latencies"][label]["append"](elapsed_ms)
+}
+
+craft ReaperSystemFunctions__latency_report(self) {
+    craft percentile(values, quantile) {
+        make index := max(0, min((len(values) - 1), (int(((len(values) * quantile) + 0.999999)) - 1)))
+        yield values[index]
+    }
+
+    make rows := []
+    each label in sorted(self["_latencies"]) {
+        make values := sorted(self["_latencies"][label])
+        if (not values) {
+            continue
+        }
+        make _ := rows["append"]({"label": label, "count": len(values), "min_ms": values[0], "p95_ms": percentile(values, 0.95), "p99_ms": percentile(values, 0.99), "max_ms": values[(-1)]})
+    }
+    yield {"schema": "reaper.latency-profile.v1", "scope": "local_memory", "series": rows}
+}
+
+craft ReaperSystemFunctions__latency_reset(self) {
+    make count := sum("(len(values) for values in self._latencies.values())")
+    make _ := self["_latencies"]["clear"]()
+    yield count
+}
+
+craft ReaperSystemFunctions__local_only_check(self, enabled, effects, imports) {
+    if (not isinstance(enabled, bool)) {
+        # py-stmt: raise SystemFunctionError('local_only flag must be boolean')
+    }
+    make effect_items := self["_items"](effects, "declared effects")
+    make import_items := self["_items"](imports, "declared imports")
+    make denied_prefixes := ["network", "http", "https", "socket", "tcp", "udp", "dns", "web", "remote", "cloud", "grpc", "quic", "ws", "wss"]
+    make violations := []
+    if enabled {
+        each _item in [["effect", effect_items], ["import", import_items]] {
+            each raw in items {
+                if (not isinstance(raw, str)) {
+                    # py-stmt: raise SystemFunctionError(f'{category} declarations must be text')
+                }
+                make normalized := raw["strip"]()["lower"]()
+                make denied := (normalized["startswith"]("net.") or any("(normalized == prefix or normalized.startswith(prefix + '.') or normalized.startswith(prefix + ':') or normalized.startswith(prefix + '/') for prefix in denied_prefixes)"))
+                if denied {
+                    make _ := violations["append"](text(category) ++ ":" ++ text(raw))
+                }
+            }
+        }
+    }
+    yield {"ok": (not violations), "local_only": enabled, "violations": violations}
+}
+
+craft ReaperSystemFunctions__rollback_plan_check(self, migration, rollback, fixtures) {
+    make cases := self["_items"](fixtures, "rollback fixtures")
+    make failures := []
+    each _item in enumerate(cases) {
+        make fixture := _mapping(raw, "fixtures[" ++ text(index) ++ "]")
+        make before := _json_copy(fixture["get"]("before"))
+        make expected := fixture["get"]("expected_after", nothing)
+        vary after := self["_invoke"](migration, [copy["deepcopy"](before)], "rollback_plan")
+        change after := _json_copy(after)
+        if (("expected_after" in fixture) and (after != _json_copy(expected))) {
+            make _ := failures["append"]("fixture " ++ text(index) ++ ": migration output differs from expected_after")
+            continue
+        }
+        make restored := self["_invoke"](rollback, [copy["deepcopy"](after)], "rollback_plan")
+        if (_json_copy(restored) != before) {
+            make _ := failures["append"]("fixture " ++ text(index) ++ ": rollback did not restore the original state")
+        }
+    }
+    yield {"ok": (not failures), "fixture_count": len(cases), "failures": failures, "phase": "pre_deployment_validation"}
+}

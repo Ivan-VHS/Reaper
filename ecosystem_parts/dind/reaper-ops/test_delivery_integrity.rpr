@@ -1,0 +1,29 @@
+import "delivery_integrity.rpr" as delivery
+
+make shots := [
+    ["shot-01", 0, 47, "start-frame", "handoff-a"],
+    ["shot-02", 48, 95, "handoff-a", "handoff-b"]
+]
+make timeline := delivery["validate_timeline"](shots, 24)
+assert(timeline["status"] == true, "ordered continuity handoff accepted")
+
+make broken_timeline := delivery["validate_timeline"]([
+    ["shot-01", 0, 47, "start", "handoff-a"],
+    ["shot-02", 40, 95, "wrong-handoff", "end"]
+], 24)
+assert(size(broken_timeline["findings"]) == 2, "overlap and handoff drift detected")
+
+make receipts := delivery["validate_delivery_receipts"](
+    ["picture-master", "sound-master"],
+    [
+        ["picture-master", "sha256:picture", "verified", "host.video.v1", "approval-1"],
+        ["sound-master", "", "pending", "host.audio.v1", ""]
+    ]
+)
+assert(size(receipts["unverified_artifacts"]) == 1, "incomplete artifact receipt rejected")
+
+make gate := delivery["build_delivery_gate"](timeline, receipts, "VentuSample")
+assert(gate["status"] == "awaiting_host_artifacts_or_repairs", "no master acceptance without receipts")
+
+make wrong_owner := delivery["build_delivery_gate"](timeline, receipts, "DIND")
+assert(wrong_owner[0] == "blocked", "DIND does not own audio DSP")

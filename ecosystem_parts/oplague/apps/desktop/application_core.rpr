@@ -1,0 +1,45 @@
+# OPlague Device Workbench application core.
+# Reaper handles workflow admission only; Rust services own host inspection.
+import "shell_contract.rpr" as shell
+import "experience_shell.rpr" as experience
+
+export craft application_identity() {
+    yield {
+        "schema": "oplague.application-core.v1",
+        "application": "oplague.device-workbench",
+        "native_host": "Rust and compiled Slint",
+        "inspection_default": "read_only",
+        "device_mutation_from_reaper": false
+    }
+}
+
+export craft startup_decision(workspace_valid, inventory_provider_ready, evidence_store_ready) {
+    when kind(workspace_valid) != "boolean" or kind(inventory_provider_ready) != "boolean" or kind(evidence_store_ready) != "boolean" {
+        yield "deny-invalid-startup-state"
+    }
+    when not workspace_valid { yield "deny-invalid-inspection-workspace" }
+    when not evidence_store_ready { yield "blocked-evidence-store" }
+    when not inventory_provider_ready { yield "degraded-inventory-unavailable" }
+    yield "allow-read-only-workbench"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when experience["driver_mutation_allowed"](action) != false {
+        yield "deny-device-mutation"
+    }
+    when shell["forbidden_device_action"](action) {
+        yield "deny-device-mutation"
+    }
+    yield shell["dispatch_decision"](
+        page, action, "opl_inspection_workspace", capability_granted, confirmed
+    )
+}
+
+export craft lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "closed" and next_state == "starting" { yield true }
+    when current_state == "starting" and (next_state == "ready" or next_state == "degraded" or next_state == "failed") { yield true }
+    when current_state == "ready" and (next_state == "degraded" or next_state == "closing") { yield true }
+    when current_state == "degraded" and (next_state == "ready" or next_state == "closing") { yield true }
+    when current_state == "closing" and next_state == "closed" { yield true }
+    yield false
+}

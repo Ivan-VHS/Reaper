@@ -1,0 +1,245 @@
+# Converted from Python: integrated/DAK/tools/validate_backend_engineering.py
+# Target language: Reaper (.rpr)
+
+# Validate an evidence-based backend engineering profile using only the standard library.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE_PATH := ((ROOT / ".architecture") / "backend-engineering.v1.json")
+make SCHEMA_PATH := ((ROOT / ".architecture") / "backend-engineering.v1.schema.json")
+make CONTROL_IDS := ["boundaries-contracts", "input-validation-idempotency", "io-transport", "concurrency-backpressure", "memory-resource-lifecycle", "data-integrity-transactions", "failure-recovery-lifecycle", "security-privilege-secrets", "observability-diagnostics", "performance-capacity", "configuration-extensibility", "verification-delivery"]
+make STATUSES := ["implemented", "partial", "planned", "not_applicable", "not_assessed"]
+craft _non_empty_text(value) {
+    yield (isinstance(value, str) and bool(value["strip"]()))
+}
+
+craft _check_repo_paths(values, field_name, control_index, root, errors) {
+    make prefix := "controls[" ++ text(control_index) ++ "]." ++ text(field_name)
+    if ((not isinstance(values, list)) or any("(not _non_empty_text(item) for item in values)")) {
+        make _ := errors["append"](text(prefix) ++ " must be an array of non-empty repository-relative paths")
+        yield []
+    }
+    make valid := []
+    make seen := set()
+    make root_resolved := root["resolve"]()
+    each raw_path in values {
+        if (raw_path in seen) {
+            make _ := errors["append"](text(prefix) ++ " contains a duplicate path: " ++ text(raw_path))
+            continue
+        }
+        make _ := seen["add"](raw_path)
+        make relative := PurePosixPath(raw_path)
+        if (relative["is_absolute"]() or (".." in relative["parts"]) or (not relative["parts"])) {
+            make _ := errors["append"](text(prefix) ++ " contains an unsafe path: " ++ text(raw_path))
+            continue
+        }
+        make target := root["joinpath"]()["resolve"]()
+        # py-try
+        make _ := target["relative_to"](root_resolved)
+        # py-except ValueError
+        make _ := errors["append"](text(prefix) ++ " escapes the repository: " ++ text(raw_path))
+        continue
+        if (not target["exists"]()) {
+            make _ := errors["append"](text(prefix) ++ " path does not exist: " ++ text(raw_path))
+            continue
+        }
+        make _ := valid["append"](raw_path)
+    }
+    yield valid
+}
+
+craft validate_profile(profile, root) {
+    make errors := []
+    if (not isinstance(profile, dict)) {
+        yield ["profile must be a JSON object"]
+    }
+    if (profile["get"]("schema") != "ivan-vhs.backend-engineering.v1") {
+        make _ := errors["append"]("unsupported or missing profile schema")
+    }
+    if (profile["get"]("version") != 1) {
+        make _ := errors["append"]("profile version must be 1")
+    }
+    each field in ["project", "scope"] {
+        if (not _non_empty_text(profile["get"](field))) {
+            make _ := errors["append"](text(field) ++ " must be a non-empty string")
+        }
+    }
+    if (profile["get"]("standard") != "docs/BACKEND_ENGINEERING_STANDARD.md") {
+        make _ := errors["append"]("standard must point to docs/BACKEND_ENGINEERING_STANDARD.md")
+    }
+    if (profile["get"]("schema_file") != ".architecture/backend-engineering.v1.schema.json") {
+        make _ := errors["append"]("schema_file must point to the committed JSON Schema")
+    }
+    make policy := profile["get"]("status_policy")
+    if (not isinstance(policy, dict)) {
+        make _ := errors["append"]("status_policy must be an object")
+    } else {
+        make allowed := policy["get"]("allowed_statuses")
+        if ((not isinstance(allowed, list)) or (set(allowed) != STATUSES)) {
+            make _ := errors["append"]("status_policy must enumerate every supported maturity status")
+        }
+        if (not _non_empty_text(policy["get"]("rule"))) {
+            make _ := errors["append"]("status_policy.rule must explain evidence-based status assignment")
+        }
+    }
+    make controls := profile["get"]("controls")
+    if ((not isinstance(controls, list)) or (len(controls) != len(CONTROL_IDS))) {
+        make _ := errors["append"]("controls must contain exactly twelve engineering domains")
+        yield errors
+    }
+    make found_ids := []
+    each _item in enumerate(controls) {
+        make prefix := "controls[" ++ text(index) ++ "]"
+        if (not isinstance(control, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make control_id := control["get"]("id")
+        make _ := found_ids["append"](pick(isinstance(control_id, str), control_id, ""))
+        if (not _non_empty_text(control_id)) {
+            make _ := errors["append"](text(prefix) ++ ".id must be a non-empty string")
+        }
+        if (not _non_empty_text(control["get"]("title"))) {
+            make _ := errors["append"](text(prefix) ++ ".title must be a non-empty string")
+        }
+        make status := control["get"]("status")
+        if (not (status in STATUSES)) {
+            make _ := errors["append"](text(prefix) ++ ".status is not supported")
+        }
+        if (not _non_empty_text(control["get"]("assessment"))) {
+            make _ := errors["append"](text(prefix) ++ ".assessment must describe the repository-specific state")
+        }
+        make limitations := control["get"]("limitations")
+        if ((not isinstance(limitations, list)) or (not limitations) or any("(not _non_empty_text(item) for item in limitations)")) {
+            make _ := errors["append"](text(prefix) ++ ".limitations must contain at least one explicit boundary")
+        }
+        make evidence := _check_repo_paths(control["get"]("evidence"), "evidence", index, root, errors)
+        make verification := _check_repo_paths(control["get"]("verification"), "verification", index, root, errors)
+        if (status in ["implemented", "partial"]) {
+            if (not evidence) {
+                make _ := errors["append"](text(prefix) ++ " claims implementation without valid evidence")
+            }
+            if (not verification) {
+                make _ := errors["append"](text(prefix) ++ " claims implementation without a verification path")
+            }
+        }
+    }
+    if (tuple(found_ids) != CONTROL_IDS) {
+        make _ := errors["append"]("controls must list all twelve canonical domains exactly once and in order")
+    }
+    make standard_path := ((root / "docs") / "BACKEND_ENGINEERING_STANDARD.md")["resolve"]()
+    make schema_path := ((root / ".architecture") / "backend-engineering.v1.schema.json")["resolve"]()
+    each _item in [["standard", standard_path], ["schema", schema_path]] {
+        # py-try
+        make _ := path["relative_to"](root["resolve"]())
+        # py-except ValueError
+        make _ := errors["append"](text(label) ++ " path escapes the repository")
+        continue
+        if (not path["is_file"]()) {
+            make _ := errors["append"](text(label) ++ " file is missing")
+        }
+    }
+    yield errors
+}
+
+craft validate_schema_document(schema) {
+    if (not isinstance(schema, dict)) {
+        yield ["JSON Schema must be an object"]
+    }
+    make errors := []
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        make _ := errors["append"]("JSON Schema draft must be 2020-12")
+    }
+    if (schema["get"]("title") != "Backend Engineering Profile v1") {
+        make _ := errors["append"]("JSON Schema title is missing or unsupported")
+    }
+    make properties := schema["get"]("properties")
+    if ((not isinstance(properties, dict)) or (properties["get"]("controls", {})["get"]("type") != "array")) {
+        make _ := errors["append"]("JSON Schema must define the controls array")
+    }
+    yield errors
+}
+
+craft run_self_tests(profile, root) {
+    if validate_profile(profile, root) {
+        # py-stmt: raise AssertionError('the committed profile must pass before negative tests')
+    }
+    vary broken := copy["deepcopy"](profile)
+    make _ := broken["controls"]["pop"]()
+    if (not validate_profile(broken, root)) {
+        # py-stmt: raise AssertionError('missing control was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['status'] = 'implemented_without_evidence'
+    vary _tmp_assign := "implemented_without_evidence"
+    if (not validate_profile(broken, root)) {
+        # py-stmt: raise AssertionError('unknown maturity status was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['evidence'] = []
+    change _tmp_assign := []
+    if (not validate_profile(broken, root)) {
+        # py-stmt: raise AssertionError('an implementation claim without evidence was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['evidence'] = ['../outside-repository']
+    change _tmp_assign := ["../outside-repository"]
+    if (not validate_profile(broken, root)) {
+        # py-stmt: raise AssertionError('repository path traversal was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['verification'] = ['tests/does-not-exist.test']
+    change _tmp_assign := ["tests/does-not-exist.test"]
+    if (not validate_profile(broken, root)) {
+        # py-stmt: raise AssertionError('a missing verification path was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][1]['id'] = broken['controls'][0]['id']
+    change _tmp_assign := broken["controls"][0]["id"]
+    if (not validate_profile(broken, root)) {
+        # py-stmt: raise AssertionError('duplicate or missing domains were not rejected')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true", "run validator negative-case checks")
+    make args := parser["parse_args"]()
+    # py-try
+    # py-with: PROFILE_PATH.open('r', encoding='utf-8')
+    make profile := json["load"](stream)
+    # py-with: SCHEMA_PATH.open('r', encoding='utf-8')
+    make schema := json["load"](stream)
+    # py-except (OSError, json.JSONDecodeError)
+    emit "Backend engineering profile: cannot load profile or schema: " ++ text(error)
+    yield 2
+    make errors := (validate_schema_document(schema) + validate_profile(profile))
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make counts := Counter("(control['status'] for control in profile['controls'])")
+    make summary := ", "["join"]("(f'{status}={counts[status]}' for status in sorted(counts))")
+    emit "Backend engineering profile: " ++ text(profile["project"]) ++ " — 12 domains (" ++ text(summary) ++ ")"
+    if args["self_test"] {
+        # py-try
+        make _ := run_self_tests(profile, ROOT)
+        # py-except AssertionError
+        emit "SELF-TEST FAILED: " ++ text(error)
+        yield 1
+        emit "Backend engineering profile validator self-tests: passed"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

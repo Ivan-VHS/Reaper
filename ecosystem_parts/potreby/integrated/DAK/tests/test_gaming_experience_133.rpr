@@ -1,0 +1,85 @@
+# Converted from Python: integrated/DAK/tests/test_gaming_experience_133.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DOC := ((ROOT / "docs") / "DAK_GAMING_EXPERIENCE_133.md")
+make SCHEMA := ((ROOT / "schemas") / "dak.gaming-profile.v1.schema.json")
+make SAMPLE := ((ROOT / "contracts") / "dak.gaming-profile.v1.json")
+# class DakGamingExperienceContractTests(unittest.TestCase)
+# @classmethod
+craft DakGamingExperienceContractTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](SCHEMA["read_text"]("utf-8"))
+    # py-assign: cls.sample = json.loads(SAMPLE.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SAMPLE["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](cls["schema"])
+    # py-assign: cls.validator = Draft202012Validator(cls.schema)
+    change _tmp_assign := Draft202012Validator(cls["schema"])
+}
+
+craft DakGamingExperienceContractTests__test_catalogue_has_exactly_133_sequential_unique_functions(self) {
+    make numbers := []
+    each line in DOC["read_text"]("utf-8")["splitlines"]() {
+        if (not line["startswith"]("|")) {
+            continue
+        }
+        make cells := line["strip"]("|")["split"]("|")
+        if (cells and cells[0]["strip"]()["isdigit"]()) {
+            make _ := numbers["append"](int(cells[0]["strip"]()))
+        }
+    }
+    make _ := self["assertEqual"](numbers, list(range(1, 134)))
+    make _ := self["assertEqual"](len(set(numbers)), 133)
+}
+
+craft DakGamingExperienceContractTests__test_default_profile_is_valid_and_provider_effects_are_off(self) {
+    make _ := self["validator"]["validate"](self["sample"])
+    make _ := self["assertFalse"](self["sample"]["provider_effects_enabled"])
+    make _ := self["assertFalse"](self["sample"]["telemetry_opt_in"])
+    make _ := self["assertFalse"](self["sample"]["overlay_enabled"])
+    make _ := self["assertEqual"](self["sample"]["schema_version"], "dak.gaming-profile.v1")
+}
+
+craft DakGamingExperienceContractTests__test_unknown_fields_are_rejected(self) {
+    make invalid := dict(self["sample"])
+    # py-assign: invalid['kernel_tdp_override'] = 35
+    vary _tmp_assign := 35
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft DakGamingExperienceContractTests__test_provider_effects_cannot_be_enabled_in_v1(self) {
+    make invalid := dict(self["sample"])
+    # py-assign: invalid['provider_effects_enabled'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft DakGamingExperienceContractTests__test_unknown_modes_and_out_of_range_values_are_rejected(self) {
+    vary invalid := dict(self["sample"])
+    # py-assign: invalid['mode'] = 'turbo-unlimited'
+    vary _tmp_assign := "turbo-unlimited"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+    change invalid := dict(self["sample"])
+    # py-assign: invalid['fps_cap_hz'] = 1201
+    change _tmp_assign := 1201
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+    change invalid := dict(self["sample"])
+    # py-assign: invalid['render_scale_permille'] = 2500
+    change _tmp_assign := 2500
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft DakGamingExperienceContractTests__test_schema_disallows_missing_required_preferences(self) {
+    make invalid := dict(self["sample"])
+    # py-stmt: del invalid['telemetry_opt_in']
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,24 @@
+# NOi CINECORE ENGINE — normative playback/transport owner
+# Owns the FFplay/FFmpeg execution contract; renderer capabilities remain negotiated.
+
+export craft cinecore_function(media, preferences, host) {
+    yield {
+        "schema": "noi.cinecore-function.v1",
+        "owner": "Reaper",
+        "backend": "FFplay + FFmpeg",
+        "clock": "source_frame_rate_rational",
+        "transport": ["play", "pause", "seek", "frame_step", "A_B_loop", "queue", "stream_select"],
+        "media_probe": ["container", "codec", "profile", "resolution", "display_aspect", "fps", "pixel_format", "bit_depth", "interlaced", "HDR_metadata"],
+        "metadata_failure_policy": "malformed_non_finite_or_invalid_values_remain_unknown",
+        "timing": ["SMPTE_timecode", "frame_accurate_review", "rational_frame_duration"],
+        "capabilities": "runtime_negotiated_and_evidence_backed",
+        "capability_evidence_required": ["local_FFmpeg_build_inventory", "successful_local_media_probe"],
+        "unknown_gpu_metrics": null,
+        "network_required": false,
+        "frame_contract": "reaper.video-engine/v1",
+        "frame_storage": "borrowed-until-next-decode-or-session-close",
+        "color_metadata": ["primaries", "transfer", "matrix", "range", "max_cll", "max_fall"],
+        "gpu_timing": "verified-provider-only",
+        "present_receipt": "desktop-host-only"
+    }
+}

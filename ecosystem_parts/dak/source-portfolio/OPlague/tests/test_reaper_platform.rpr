@@ -1,0 +1,36 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_reaper_platform.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.reaper_platform import ReaperPlatformPolicy, ReaperPlatformPolicyError
+# class ReaperPlatformPolicyTests(unittest.TestCase)
+craft ReaperPlatformPolicyTests__test_inspection_grants_are_narrow(self) {
+    make policy_path := (((Path(__file__)["resolve"]()["parents"][1] / "integrations") / "reaper") / "platform-runtime.v1.json")
+    make policy := ReaperPlatformPolicy["from_file"](policy_path)
+    make _ := self["assertEqual"](policy["authorize"]("device.enumerate"), "device.discovery")
+    make _ := self["assertEqual"](policy["authorize"]("clock.monotonic"), "clock")
+}
+
+craft ReaperPlatformPolicyTests__test_driver_write_and_process_launch_are_denied(self) {
+    make policy_path := (((Path(__file__)["resolve"]()["parents"][1] / "integrations") / "reaper") / "platform-runtime.v1.json")
+    make policy := ReaperPlatformPolicy["from_file"](policy_path)
+    each operation in ["driver.bind", "device.mmio_write", "kernel.syscall", "process.spawn"] {
+        # py-with: self.subTest(operation=operation), self.assertRaises(ReaperPlatformPolicyError)
+        make _ := policy["authorize"](operation)
+    }
+}
+
+craft ReaperPlatformPolicyTests__test_unknown_contract_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "bad.json")
+    make _ := path["write_text"]("{\"contract\":\"reaper.platform-runtime/v9\"}", "utf-8")
+    # py-with: self.assertRaises(ReaperPlatformPolicyError)
+    make _ := ReaperPlatformPolicy["from_file"](path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

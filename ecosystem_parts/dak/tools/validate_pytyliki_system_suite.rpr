@@ -1,0 +1,116 @@
+# Converted from Python: tools/validate_pytyliki_system_suite.py
+# Target language: Reaper (.rpr)
+
+# Validate the versioned Pytyliki system-suite catalogue consumed by Duck.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOGUE := ((ROOT / "catalogs") / "pytyliki-system-suite.v1.json")
+make SCHEMA := ((ROOT / "schemas") / "pytyliki-system-suite.v1.schema.json")
+make EXPECTED := {"implemented": 17, "delegated": 17, "specified": 529}
+make PERMISSIONS := ["system.inspect", "process.metadata_read", "filesystem.metadata_read", "filesystem.content_read", "filesystem.write.user", "network.interface_read", "system.kernel_info_read", "storage.metadata_read", "desktop.display_read", "bench.run.bounded", "process.execute.selected", "clock.monotonic"]
+craft read_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'{path}: {error}') from error
+}
+
+craft validate(catalogue, source) {
+    make errors := []
+    if (catalogue["get"]("schema") != "pytyliki.duck-system-suite.v1") {
+        make _ := errors["append"]("unknown catalogue schema")
+    }
+    if ((catalogue["get"]("target_os") != "Duck") or (catalogue["get"]("default_policy") != "deny")) {
+        make _ := errors["append"]("target must be Duck and default policy must remain deny")
+    }
+    make programs := catalogue["get"]("programs")
+    if ((not isinstance(programs, list)) or (len(programs) != 563)) {
+        make _ := errors["append"]("programs must contain exactly 563 records")
+        yield errors
+    }
+    make ids := "[item.get('id') for item in programs if isinstance(item, dict)]"
+    if ((len(ids) != len(programs)) or (len(set(ids)) != 563)) {
+        make _ := errors["append"]("every program must have a unique stable ID")
+    }
+    make categories := "{item.get('id') for item in catalogue.get('categories', []) if isinstance(item, dict)}"
+    make counts := Counter()
+    each item in programs {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("program entries must be objects")
+            continue
+        }
+        make maturity := item["get"]("maturity")
+        # py-aug: counts[maturity] += 1
+        if (not (item["get"]("category") in categories)) {
+            make _ := errors["append"](text(item["get"]("id")) ++ ": unknown category")
+        }
+        if (not (item["get"]("permission") in PERMISSIONS)) {
+            make _ := errors["append"](text(item["get"]("id")) ++ ": capability is outside the reviewed allowlist")
+        }
+        if (maturity == "implemented") {
+            vary valid := ((item["get"]("executor") == "native") and bool(item["get"]("handler")) and (item["get"]("dak_command") == nothing))
+        } else {
+            if (maturity == "delegated") {
+                vary valid := ((item["get"]("executor") == "dak-tools") and bool(item["get"]("dak_command")) and (item["get"]("handler") == nothing))
+            } else {
+                if (maturity == "specified") {
+                    vary valid := ((item["get"]("executor") == "not-shipped") and (item["get"]("handler") == nothing) and (item["get"]("dak_command") == nothing))
+                } else {
+                    vary valid := false
+                }
+            }
+        }
+        if (not valid) {
+            make _ := errors["append"](text(item["get"]("id")) ++ ": maturity, executor, handler and delegated command do not agree")
+        }
+    }
+    if (dict(counts) != EXPECTED) {
+        make _ := errors["append"]("maturity totals differ: " ++ text(dict(counts)))
+    }
+    if ((catalogue["get"]("program_count") != 563) or (catalogue["get"]("maturity_summary") != EXPECTED)) {
+        make _ := errors["append"]("catalogue summary differs from the reviewed 563-program baseline")
+    }
+    make required := ["stable-program-ids", "read-only-by-default", "argv-only-no-shell", "bounded-input-and-output", "explicit-capability-checks", "no-implicit-device-or-firmware-writes", "maturity-is-evidence-backed", "delegated-tools-remain-owned-by-duck"]
+    if (not required["issubset"](set(catalogue["get"]("shared_contracts", [])))) {
+        make _ := errors["append"]("one or more mandatory safety contracts are missing")
+    }
+    if ((source != nothing) and (catalogue != source)) {
+        make _ := errors["append"]("DAK catalogue differs from the Pytyliki source catalogue")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--source", Path, "optional canonical Pytyliki catalogue for parity checking")
+    make args := parser["parse_args"]()
+    # py-try
+    make catalogue := read_json(CATALOGUE)
+    make schema := read_json(SCHEMA)
+    make source := pick(args["source"], read_json(args["source"]), nothing)
+    # py-except ValueError
+    emit error
+    yield 2
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        emit "schema must use JSON Schema draft 2020-12"
+        yield 2
+    }
+    make errors := validate(catalogue, source)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Validated Duck System Suite: 563 stable IDs; 17 native, 17 delegated, 529 specified."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

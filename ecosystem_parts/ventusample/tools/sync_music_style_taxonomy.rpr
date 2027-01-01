@@ -1,0 +1,154 @@
+# Converted from Python: tools/sync_music_style_taxonomy.py
+# Target language: Reaper (.rpr)
+
+# Refresh VentuSample's three-column, open-world music style index.
+#
+# The MusicBrainz genre list is a mutable community tag index, not a universal
+# or culturally exhaustive ontology. This script preserves source labels and
+# marks inferred classifications so they can be curated without losing data.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import datetime as dt
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: import unicodedata
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_OUTPUT := ((ROOT / "data") / "music-style-taxonomy.v1.json")
+make SOURCE_URL := "https://musicbrainz.org/ws/2/genre/all?fmt=txt"
+make USER_AGENT := "VentuSample-MusicStyleTaxonomy/1.0 (https://github.com/Ivan-VHS/VentuSample)"
+make GENERATOR_PROFILES := [["boom_bap", "Boom Bap", ["boom bap"]], ["east_coast", "East Coast", ["east coast", "east coast hip hop"]], ["harlem_dip_trap", "Harlem Dip-Trap", ["harlem dip-trap", "harlem dip trap"]], ["g_unit", "G-Unit", ["g-unit", "g unit"]], ["modern_trap", "Modern Trap", ["modern trap"]], ["atlanta_trap", "Atlanta Trap", ["atlanta trap"]], ["uk_drill", "UK Drill", ["uk drill"]], ["uk_grime", "UK Grime", ["uk grime"]], ["memphis", "Memphis", ["memphis"]], ["jazz_rap", "Jazz Rap", ["jazz rap"]], ["g_funk", "G-Funk", ["g-funk", "g funk"]], ["boom_trap", "Boom Trap", ["boom trap"]], ["cripple_trill", "Cripple Trill", ["cripple trill"]], ["billionaire_golden_era", "Billionaire Golden Era", ["billionaire golden era"]]]
+make FAMILY_RULES := [["Hip-Hop & Rap", "\\b(hip[\\s-]?hop|rap|trap|drill|grime|phonk|plugg|boom bap|gangsta|chopper|battle rap|jerk rap|memphis rap|cloud rap|g-funk|hyphy|dirty south|turntablism|beatbox|beatboxing)\\b"], ["Reggae & Ska", "\\b(reggae|ska|dancehall|rocksteady|ragga|dub poetry|dubwise|lovers rock|mento|riddim|soca)\\b"], ["Latin & Caribbean", "\\b(latin|cumbia|salsa|bachata|merengue|reggaeton|tango|flamenco|bossa nova|samba|forr[oó]|forro|mpb|sertanejo|mariachi|ranchera|bolero|calypso|kompa|compas|zouk|son cubano|mambo|cha[\\s-]?cha|bachat[oó]n|vallenato|joropo|cueca|huayno|fado)\\b"], ["African & Diasporic", "\\b(afro|african|highlife|ju[jú]|juju|mbalax|sou[kc]ous|mbaqanga|kwaito|gqom|amapiano|bikutsi|makossa|chimurenga|mbube|isicathamiya|gnawa|raï|rai|ethio|benga|fuji|apala|agbadza|agbekor|kwassa|ziglibithy)\\b"], ["Asian & Middle Eastern Traditions", "\\b(indian|hindustani|carnatic|raga|rag[aá]|chinese|japanese|korean|gamelan|gugak|gagaku|k-pop|j-pop|c-pop|mandopop|cantopop|arab|persian|iranian|turkish|maqam|mugham|qawwali|bhajan|kirtan|bhangra|ghazal|qaraami|oud|klezmer|mizrahit|baul|bhojpuri|yakshagana|kulintang|pansori|kunqu|noh|kabuki|taiko|enka|kay[oō]|kayōkyoku|keroncong|kwela)\\b"], ["Classical & Art Music", "\\b(classical|baroque|medieval|renaissance|opera|operetta|oratorio|cantata|motet|madrigal|symphony|concerto|sonata|fugue|plainchant|ars nova|ars antiqua|ars subtilior|neoclassic|neoclassicism|serialism|chamber music|art song|ballet|suite|étude|etude|nocturne|prelude|overture|minimalism|expressionism|impressionism|neoromantic|post-classical)\\b"], ["Religious & Devotional", "\\b(gospel|worship|hymn|chant|psalm|church music|religious music|nasheed|adhan|bhajan|kirtan|piyyut|zemirot|qawwali|spiritual|spirituals|mass|kontakion|nigun|praise & worship)\\b"], ["Jazz", "\\b(jazz|bebop|hard bop|cool jazz|free jazz|swing|dixieland|big band|ragtime|gypsy jazz|jazz-funk|nu jazz|acid jazz|afro-cuban jazz|ethio-jazz)\\b"], ["Blues", "\\b(blues|boogie-woogie|jump blues|delta blues|chicago blues|country blues|piedmont blues|hill country blues|electric blues|texas blues)\\b"], ["Country & Americana", "\\b(country|americana|bluegrass|honky tonk|old-time|bakersfield|outlaw country|western swing|cowboy|appalachian|western music|yodeling|yodel)\\b"], ["Soul, Funk & R&B", "\\b(r&b|rhythm and blues|soul|funk|motown|new jack swing|quiet storm|neo[\\s-]?soul|hip house|boogie|disco|p-funk|go-go|minneapolis sound|blue-eyed soul)\\b"], ["Metal", "\\bmetal\\b|metalcore|deathcore|grindcore|blackgaze|djent|nwobhm"], ["Punk & Hardcore", "\\b(punk|hardcore|crust|powerviolence|emocore|emoviolence|oi|d-beat|queercore|screamo|post-hardcore)\\b"], ["Rock", "\\b(rock|grunge|shoegaze|britpop|krautrock|psychobilly|rockabilly|garage|post-rock|post-punk|new wave|surf rock|math rock|prog rock|progressive rock|psychedelic rock)\\b"], ["Pop", "\\bpop\\b|pop music|city pop|hyperpop|synthpop|electropop|idol kay[oō]|kay[oō]kyoku"], ["Electronic & Dance", "\\b(electronic|electronica|edm|house|techno|trance|breakbeat|breaks|drum and bass|drum & bass|dnb|jungle|dubstep|hardstyle|gabber|rave|dance|club|electro|synthwave|synth|idm|intelligent dance|ambient|downtempo|trip[\\s-]?hop|footwork|juke|garage|bass music|future bass|glitch|chiptune|chillsynth|nightcore|algorave|disco polo|balearic)\\b"], ["Experimental & Sound Art", "\\b(experimental|avant[\\s-]?garde|noise|drone|musique concrète|acousmatic|microsound|lowercase|field recording|sound art|sound collage|plunderphonics|free improvisation|indeterminacy|process music|sonification|sound poetry|black midi|extratone|cut-up|acoustic ecology)\\b"], ["Folk & Traditional", "\\bfolk\\b|traditional|old[- ]time|regional|ballad|lullaby|work song|sea shanty|griot|bard|polka|marching band|fiddle|world music"]]
+make GENRE_RULES := [["\\bhouse\\b", "House"], ["\\btechno\\b", "Techno"], ["\\btrance\\b", "Trance"], ["\\bdrum\\s*(?:and|&)\\s*bass\\b|\\bdnb\\b", "Drum and Bass"], ["\\bjungle\\b", "Jungle"], ["\\bdubstep\\b", "Dubstep"], ["\\bbreakbeat|\\bbreaks\\b", "Breakbeat"], ["\\bhip[\\s-]?hop\\b", "Hip-Hop"], ["\\bboom bap\\b", "Boom Bap"], ["\\btrap\\b", "Trap"], ["\\bdrill\\b", "Drill"], ["\\bgrime\\b", "Grime"], ["\\brap\\b", "Rap"], ["\\bphonk\\b", "Phonk"], ["\\bplugg\\b", "Plugg"], ["\\brock\\b", "Rock"], ["\\bmetal\\b", "Metal"], ["\\bpunk\\b", "Punk"], ["\\bjazz\\b", "Jazz"], ["\\bblues\\b", "Blues"], ["\\bfunk\\b", "Funk"], ["\\bsoul\\b", "Soul"], ["\\br&b|rhythm and blues", "R&B"], ["\\bpop\\b", "Pop"], ["\\bcountry\\b", "Country"], ["\\bfolk\\b", "Folk"], ["\\breggae\\b", "Reggae"], ["\\bska\\b", "Ska"], ["\\bdancehall\\b", "Dancehall"], ["\\bdub\\b", "Dub"], ["\\bcumbia\\b", "Cumbia"], ["\\bsalsa\\b", "Salsa"], ["\\bbachata\\b", "Bachata"], ["\\bmerengue\\b", "Merengue"], ["\\btango\\b", "Tango"], ["\\bflamenco\\b", "Flamenco"], ["\\bclassical\\b", "Classical"], ["\\bopera\\b", "Opera"], ["\\bchant\\b", "Chant"], ["\\bambient\\b", "Ambient"], ["\\bdisco\\b", "Disco"], ["\\bbluegrass\\b", "Bluegrass"], ["\\bgospel\\b", "Gospel"], ["\\bpolka\\b", "Polka"], ["\\bgamelan\\b", "Gamelan"]]
+craft normalize(value) {
+    yield " "["join"](unicodedata["normalize"]("NFKC", value)["casefold"]()["split"]())
+}
+
+craft slug(value) {
+    make folded := unicodedata["normalize"]("NFKD", value)["encode"]("ascii", "ignore")["decode"]("ascii")["lower"]()
+    yield (re["sub"]("[^a-z0-9]+", "-", folded)["strip"]("-") or "style")
+}
+
+craft title_label(value) {
+    vary titled := " "["join"]("(part[:1].upper() + part[1:] for part in value.split())")
+    each _item in [["Uk", "UK"], ["Us", "US"], ["R&b", "R&B"], ["G-funk", "G-Funk"], ["Hip-hop", "Hip-Hop"], ["Dnb", "DnB"], ["Edm", "EDM"]] {
+        change titled := titled["replace"](old, new)
+    }
+    yield titled
+}
+
+craft classify_family(name) {
+    each _item in FAMILY_RULES {
+        if re["search"](pattern, name, re["IGNORECASE"]) {
+            yield [family, "high"]
+        }
+    }
+    yield ["Global & Regional Traditions", "low"]
+}
+
+craft classify_style(name) {
+    # py-assign: family, confidence = classify_family(name)
+    vary _tmp_assign := classify_family(name)
+    make family := _tmp_assign[0]
+    make confidence := _tmp_assign[1]
+    vary genre := title_label(name)
+    each _item in GENRE_RULES {
+        if re["search"](pattern, name, re["IGNORECASE"]) {
+            change genre := candidate
+            break
+        }
+    }
+    yield [family, genre, confidence]
+}
+
+craft fetch_genres() {
+    make request := urllib["request"]["Request"](SOURCE_URL, {"User-Agent": USER_AGENT})
+    # py-with: urllib.request.urlopen(request, timeout=45)
+    make text := response["read"]()["decode"]("utf-8")
+    make names := sorted("{line.strip() for line in text.splitlines() if line.strip()}", str["casefold"])
+    if (not names) {
+        # py-stmt: raise RuntimeError('MusicBrainz returned an empty genre index.')
+    }
+    yield names
+}
+
+craft build_catalog(names) {
+    make aliases := "{normalize(alias): profile_id for profile_id, _, values in GENERATOR_PROFILES for alias in values}"
+    make used_profiles := set()
+    make entries := []
+    make used_ids := set()
+    each name in names {
+        # py-assign: family, genre, confidence = classify_style(name)
+        vary _tmp_assign := classify_style(name)
+        make family := _tmp_assign[0]
+        make genre := _tmp_assign[1]
+        make confidence := _tmp_assign[2]
+        make profile_id := aliases["get"](normalize(name))
+        make identifier := "mb-" ++ text(slug(name)) ++ "-" ++ text(hashlib["sha1"](name["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 8)])
+        if (identifier in used_ids) {
+            continue
+        }
+        make _ := used_ids["add"](identifier)
+        if profile_id {
+            make _ := used_profiles["add"](profile_id)
+        }
+        make entry := {"id": identifier, "family": family, "genre": genre, "style": title_label(name), "source_genre_name": name, "source": "musicbrainz", "classification_confidence": confidence, "support_status": pick(profile_id, "implemented", "catalog_only")}
+        if profile_id {
+            # py-assign: entry['generator_profile_id'] = profile_id
+            change _tmp_assign := profile_id
+        }
+        make _ := entries["append"](entry)
+    }
+    each _item in GENERATOR_PROFILES {
+        if (profile_id in used_profiles) {
+            continue
+        }
+        # py-assign: family, _, _ = classify_style(label)
+        vary _tmp_assign := classify_style(label)
+        make family := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        change _ := _tmp_assign[2]
+        change family := pick((family != "Global & Regional Traditions"), family, "Hip-Hop & Rap")
+        make _ := entries["append"]({"id": "ventu-" ++ text(slug(label)) ++ "-" ++ text(hashlib["sha1"](profile_id["encode"]())["hexdigest"]()[slice_range(0, 8)]), "family": family, "genre": classify_style(label)[1], "style": label, "source_genre_name": nothing, "source": "ventusample_local", "classification_confidence": "curated", "support_status": "implemented", "generator_profile_id": profile_id})
+    }
+    make _ := entries["sort"]("lambda item: (item['family'].casefold(), item['genre'].casefold(), item['style'].casefold())")
+    make today := dt["date"]["today"]()["isoformat"]()
+    yield {"catalog_id": "ventusample.music-style-taxonomy", "version": 1, "generated_at": today, "update_policy": "open_world_snapshot", "description": "A three-column, editable, source-traceable index of music traditions, genres and named styles. It is not a closed list of every musical practice.", "columns": ["family", "genre", "style"], "source_snapshot_count": len(names), "entry_count": len(entries), "generator_profile_count": len(GENERATOR_PROFILES), "sources": [{"name": "MusicBrainz Genre index", "url": SOURCE_URL, "retrieved_at": today, "record_count": len(names)}, {"name": "VentuSample built-in generator profiles", "url": "https://github.com/Ivan-VHS/VentuSample", "retrieved_at": today, "record_count": len(GENERATOR_PROFILES)}], "generator_profiles": "[{'profile_id': profile_id, 'label': label} for profile_id, label, _ in GENERATOR_PROFILES]", "entries": entries}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--output", Path, DEFAULT_OUTPUT)
+    make _ := parser["add_argument"]("--check", "store_true", "compare the current online source snapshot without writing")
+    make args := parser["parse_args"]()
+    # py-try
+    make catalog := build_catalog(fetch_genres())
+    make payload := (json["dumps"](catalog, false, 2) + "\n")
+    if args["check"] {
+        if (not args["output"]["exists"]()) {
+            emit "Missing catalog: " ++ text(args["output"])
+            yield 1
+        }
+        make current := args["output"]["read_text"]("utf-8")
+        if (current != payload) {
+            emit "Music style catalog is out of date; run the sync tool to refresh it."
+            yield 1
+        }
+        emit "PASS: " ++ text(catalog["source_snapshot_count"]) ++ " source styles; " ++ text(catalog["entry_count"]) ++ " catalog rows."
+        yield 0
+    }
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make _ := args["output"]["write_text"](payload, "utf-8", "\n")
+    emit "Updated " ++ text(args["output"]) ++ ": " ++ text(catalog["source_snapshot_count"]) ++ " source styles, " ++ text(catalog["entry_count"]) ++ " rows."
+    yield 0
+    # py-except (OSError, UnicodeError, RuntimeError)
+    emit "Music style sync failed: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

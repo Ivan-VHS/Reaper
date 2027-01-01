@@ -1,0 +1,34 @@
+# DIND federated subsystem registry tests.
+import "../src/dind_federation.rpr" as federation
+
+make registry := federation["subsystem_registry"]()
+assert(registry["schema"] == "dind.subsystem_registry.v1", "registry schema must be versioned")
+assert(registry["application"]["logic_language"] == "Reaper", "Reaper must remain the only DIND application logic language")
+assert(registry["application"]["source_extension"] == ".rpr", "DIND application source must remain Reaper .rpr")
+assert(length(registry["repositories"]) == 9, "all nine non-DIND ecosystem repositories must be represented")
+
+vary saw_reaper := false
+vary saw_dak := false
+vary saw_pytyliki := false
+vary saw_potreby := false
+vary saw_kungen := false
+vary saw_kaskad := false
+vary saw_ventusample := false
+vary saw_oplague := false
+vary saw_sam := false
+
+each item in registry["repositories"] {
+    when item["repository"] == "Ivan-VHS/Reaper" { change saw_reaper := true }
+    when item["repository"] == "Ivan-VHS/DAK" { change saw_dak := true }
+    when item["repository"] == "Ivan-VHS/Pytyliki" { change saw_pytyliki := true }
+    when item["repository"] == "Ivan-VHS/Potreby" { change saw_potreby := true }
+    when item["repository"] == "Ivan-VHS/Kungen" { change saw_kungen := true }
+    when item["repository"] == "Ivan-VHS/Kaskad" { change saw_kaskad := true }
+    when item["repository"] == "Ivan-VHS/VentuSample" { change saw_ventusample := true }
+    when item["repository"] == "Ivan-VHS/OPlague" { change saw_oplague := true }
+    when item["repository"] == "Ivan-VHS/SAM" { change saw_sam := true }
+}
+
+assert(saw_reaper and saw_dak and saw_pytyliki and saw_potreby and saw_kungen and saw_kaskad and saw_ventusample and saw_oplague and saw_sam, "every connected ecosystem repository must have an explicit role and boundary")
+assert(registry["no_implicit_capabilities"] == true, "no subsystem may receive ambient host privileges")
+emit "DIND federated subsystem registry tests passed"

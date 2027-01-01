@@ -1,0 +1,32 @@
+import "global_hive.rpr" as hive
+
+make peer_a := ["peer-a", 1, 900, 700, 1048576, ["compute", "storage"], "ready", 90]
+make peer_b := ["peer-b", 1, 950, 800, 2097152, ["compute", "storage", "gpu"], "ready", 95]
+make peer_c := ["peer-c", 1, 700, 900, 4194304, ["compute"], "ready", 99]
+make required := ["compute", "storage"]
+
+assert(hive["peer_valid"](peer_a), "bounded peer descriptor is valid")
+assert(not hive["peer_valid"](["peer-x", 1, 1001, 1, 0, [], "ready", 1]), "trust score is bounded")
+assert(not hive["peer_capabilities_valid"](["compute", "compute"]), "duplicate capabilities are rejected")
+assert(hive["peer_registry_valid"]([peer_a, peer_b, peer_c], 8), "unique peer registry is valid")
+assert(not hive["peer_registry_valid"]([peer_a, peer_a], 8), "duplicate peer identity is rejected")
+assert(hive["has_all_capabilities"](peer_a[5], required), "required capability set is a subset")
+
+assert(hive["peer_admission"](peer_b, required, 100, 20, 800, 500, 1048576, true, true) == "admit-route-policy-only", "eligible peer passes policy")
+assert(hive["peer_admission"](peer_b, required, 100, 20, 800, 500, 1048576, false, true) == "deny-remote-consent", "remote task transfer requires consent")
+assert(hive["peer_admission"](peer_b, required, 100, 20, 800, 500, 1048576, true, false) == "deny-unverified-peer-identity", "peer identity must be verified")
+assert(hive["peer_admission"](peer_c, required, 100, 20, 800, 500, 1048576, true, true) == "deny-insufficient-trust", "low trust peer is rejected")
+assert(hive["peer_admission"](peer_a, required, 200, 20, 800, 500, 1048576, true, true) == "deny-stale-peer", "stale peer is rejected")
+assert(hive["peer_admission"](peer_b, ["compute", "unknown"], 100, 20, 800, 500, 1048576, true, true) == "deny-missing-capability", "missing capability blocks placement")
+
+make selected := hive["select_peer"]([peer_a, peer_b, peer_c], 8, required, 100, 20, 800, 500, 1048576, true, true)
+assert(selected[0] == "selected-policy-candidate", "eligible peers produce a placement candidate")
+assert(selected[1][0] == "peer-b", "selection prefers highest trust then available CPU")
+assert(hive["select_peer"]([peer_a], 8, required, 100, 20, 800, 500, 1048576, false, true)[0] == "no-eligible-peer", "no peer is selected without consent")
+
+assert(hive["knowledge_merge_decision"]("v1", "v1", 1024, 4096, true, true) == "delegate-to-versioned-crdt-provider", "verified bounded data may reach the CRDT provider")
+assert(hive["knowledge_merge_decision"]("v1", "v2", 1024, 4096, true, true) == "migration-required", "schema mismatch requires migration")
+assert(hive["knowledge_merge_decision"]("v1", "v1", 8192, 4096, true, true) == "deny-payload-limit", "federated payload is bounded")
+assert(hive["knowledge_merge_decision"]("v1", "v1", 1024, 4096, true, false) == "quarantine-unverified-data", "unverified knowledge is quarantined")
+
+emit "DAK_TIER13_GLOBAL_HIVE:PASS"

@@ -1,0 +1,97 @@
+# Duck OneCore integration and regression contracts.
+# Reaper policy is composed by the single system application; native code owns
+# lifecycle, dependency enforcement and all privileged/hardware operations.
+
+import "DAK/system/onecore.rpr" as onecore
+import "DAK/kernel/vm.rpr" as vm
+import "DAK/kernel/ipc.rpr" as ipc
+import "DAK/kernel/arch/x86_64.rpr" as x86
+import "DAK/kernel/console.rpr" as console
+import "DAK/storage/block.rpr" as block
+import "DAK/drivers/firmware.rpr" as firmware
+import "DAK/ui/font.rpr" as font
+import "DAK/kernel/watchdog.rpr" as watchdog
+
+make identity := onecore["identity"]()
+assert(identity[0] == "dak.onecore", "OneCore application ID is stable")
+assert(identity[1] == "Duck OneCore", "system application name has no numeric suffix")
+
+make ids := onecore["subsystem_ids"]()
+assert(size(ids) == 55, "OneCore maps the existing native subsystem IDs")
+assert(ids[0] == 1 and ids[54] == 55, "native subsystem IDs remain stable")
+assert(onecore["subsystem_selection_valid"]([1, 2, 3]),
+       "valid IDs can be prepared for review")
+assert(not onecore["subsystem_selection_valid"]([1, 1]),
+       "duplicate selections fail closed")
+assert(not onecore["subsystem_selection_valid"]([56]),
+       "unknown IDs fail closed")
+
+make ownership := onecore["ownership_contract"]()
+assert(onecore["ownership_contract_valid"](ownership),
+       "manifest and native lifecycle sources are the sole ownership authorities")
+make plan := onecore["integration_plan"]([1, 2, 3])
+assert(plan[0] == "review-required-plan-only" and size(plan[1]) == 3 and plan[2] == false,
+       "integration planning does not execute privileged work")
+
+make probes := onecore["policy_probe"]()
+assert(size(probes) == 30, "all OneCore policy boundaries are composed")
+each probe in probes {
+    assert(probe[1], "composed policy contract failed: " ++ probe[0])
+}
+
+# COW is admitted only for a real user write fault on a valid COW mapping.
+assert(vm["cow_fault_decision"](true, true, true, true, 2, false) == "copy-shared-page-policy-only", "shared COW page requires a private copy")
+assert(vm["cow_fault_decision"](true, true, true, true, 1, false) == "promote-exclusive-page-policy-only", "exclusive COW page can be promoted")
+assert(vm["cow_fault_decision"](true, true, true, true, 0, false) == "deny-invalid-reference-count", "zero COW references are invalid")
+assert(vm["cow_fault_decision"](true, true, true, true, 2, true) == "deny-pinned-page", "DMA-pinned pages need an ownership handoff")
+
+# Async signals cannot target arbitrary processes without authority.
+assert(ipc["notification_decision"](7, 7, 2, "running", 64, false) == "enqueue-notification-policy-only", "self-notification is permitted")
+assert(ipc["notification_decision"](7, 8, 2, "blocked", 64, true) == "enqueue-notification-policy-only", "authorized cross-process notification is admitted")
+assert(ipc["notification_decision"](7, 8, 2, "blocked", 64, false) == "deny-signal-capability", "cross-process notification requires authority")
+assert(ipc["notification_decision"](7, 8, 40, "blocked", 64, false) == "deny-reserved-signal", "reserved signals require authority")
+assert(ipc["notification_decision"](7, 8, 2, "zombie", 64, true) == "deny-target-state", "terminated tasks cannot receive notifications")
+
+# IPI routing validates vector, privilege, online-target mask and bounded queue.
+assert(x86["ipi_route_decision"](3, 7, 64, 0, 0, 32) == "queue-ipi-policy-only", "valid kernel IPI request is admitted")
+assert(x86["ipi_route_decision"](8, 7, 64, 0, 0, 32) == "deny-offline-target", "offline IPI targets are rejected")
+assert(x86["ipi_route_decision"](1, 7, 14, 0, 0, 32) == "deny-vector-range", "exception vectors are not ordinary IPI vectors")
+assert(x86["ipi_route_decision"](1, 7, 64, 3, 0, 32) == "deny-privilege", "user mode cannot route an IPI")
+
+# Early logging is bounded and interrupt-context framebuffer writes are deferred.
+assert(console["sink_decision"]("serial", 3, "boot", 128, true, true) == "bounded-early-serial-policy-only", "early serial path stays bounded")
+assert(console["sink_decision"]("framebuffer", 3, "boot", 128, true, true) == "defer-to-ring", "framebuffer work is deferred out of interrupt context")
+assert(console["sink_decision"]("ring", 3, "boot", 128, false, false) == "drop-and-count", "unavailable sinks do not block boot")
+assert(console["ring_admission"](7, 8, 128, 900, 1024) == "backpressure", "diagnostic ring applies byte and entry bounds")
+
+# Block merging requires adjacent, compatible, queued requests and a strict byte cap.
+make read_a := ["a", "read", 100, 4, 512, "normal", "queued"]
+make read_b := ["b", "read", 104, 4, 512, "normal", "queued"]
+make write_b := ["c", "write", 104, 4, 512, "normal", "queued"]
+assert(block["request_valid"](read_a), "well-formed block request is accepted")
+assert(block["merge_decision"](read_a, read_b)[0] == "merge-policy-only", "adjacent compatible requests can be coalesced")
+assert(block["merge_decision"](read_a, write_b)[0] == "reject", "read and write requests are never merged")
+assert(block["completion_state"]("inflight", true) == "completed", "successful I/O completes")
+assert(block["completion_state"]("queued", true) == "reject-invalid-transition", "queued I/O cannot skip submission")
+
+# Firmware admission never flashes a device and requires every trust/recovery gate.
+make firmware_image := ["pci:0000:00:01.0", "sha256:abc", 65536, "x86_64", 2, true, true, true, true, true]
+assert(firmware["descriptor_valid"](firmware_image), "firmware descriptor is bounded")
+assert(firmware["admission_decision"](firmware_image) == "eligible-for-reviewed-trusted-backend-only", "verified firmware reaches a reviewed backend gate")
+assert(firmware["backend_mutation_allowed"]("eligible-for-reviewed-trusted-backend-only", true, true), "firmware mutation needs a reviewed backend and maintenance window")
+assert(firmware["admission_decision"](["pci:0", "bad", 65536, "x86_64", 2, false, true, true, true, true]) == "reject-signature", "unsigned firmware is rejected")
+
+# Glyph atlas coordinates and total storage are checked before native rasterization.
+make font_descriptor := ["DAK Sans", 1024, 1200, 4096, 2048, 2048, 4, 67108864]
+assert(font["font_descriptor_valid"](font_descriptor), "valid font atlas descriptor is accepted")
+assert(font["glyph_admission"](font_descriptor, [65, 0, 0, 32, 48]) == "admit-to-native-rasterizer", "in-bounds glyph reaches native rasterizer")
+assert(font["glyph_admission"](font_descriptor, [66, 2040, 0, 32, 48]) == "deny-glyph-out-of-bounds", "glyph rectangles cannot overflow the atlas")
+assert(not font["font_descriptor_valid"](["bad", 1024, 1200, 4096, 2048, 2048, 4, 100]), "undersized atlas budget is rejected")
+
+# Watchdog actions consume trusted monitor observations and remain policy-only.
+assert(watchdog["heartbeat_decision"](100, 150, 100, false, false, true) == "heartbeat-current-policy-only", "fresh heartbeat remains healthy")
+assert(watchdog["heartbeat_decision"](100, 250, 100, false, false, true) == "request-watchdog-recovery", "expired heartbeat requests bounded recovery")
+assert(watchdog["heartbeat_decision"](100, 150, 100, false, true, true) == "request-bounded-deadlock-recovery", "reported lock cycle takes priority")
+assert(watchdog["heartbeat_decision"](100, 250, 100, false, false, false) == "safe-stop-required", "missing recovery path fails safely")
+
+emit "DUCK_ONECORE_INTEGRATION:PASS"

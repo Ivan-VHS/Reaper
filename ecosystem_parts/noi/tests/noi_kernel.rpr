@@ -1,0 +1,55 @@
+# Noi Application Kernel v2 — Reaper conformance fixture.
+import "../reaper/noi_kernel.rpr" as kernel
+import "../reaper/noi_kernel_state.rpr" as state
+import "../reaper/noi_kernel_frame.rpr" as frame
+
+make media := {
+    "has_video": true,
+    "has_audio": true,
+    "width": 1920,
+    "height": 1080,
+    "fps_num": 24000,
+    "fps_den": 1001,
+    "sample_rate": 48000,
+    "channels": 2
+}
+make preferences := {
+    "hdr_enabled": true,
+    "upscale_mode": "neural",
+    "sync_master": "audio"
+}
+make host := {
+    "vulkan_available": true,
+    "vulkan_surface_ready": true,
+    "vulkan_renderer_ready": true,
+    "hdr_output": false,
+    "hdr_metadata": false,
+    "hdr_renderer_ready": false,
+    "spatial_scaler_ready": true,
+    "neural_upscaler_ready": false,
+    "shader_assets_present": true,
+    "shader_executor_ready": false,
+    "gpu_budget_mb": 1024,
+    "gpu_queue_depth": 3,
+    "audio_output_ready": true
+}
+
+make plan := kernel["build_kernel_plan"](media, preferences, host)
+assert(plan[0] == "READY", "valid media must produce a kernel plan")
+assert(plan[1]["render"]["renderer"] == "vulkan", "verified Vulkan must be selected")
+assert(plan[1]["render"]["hdr_enabled"] == false, "HDR must not activate without output proof")
+assert(plan[1]["render"]["upscale_mode"] == "spatial", "unavailable neural backend must use verified spatial fallback")
+assert(plan[1]["audio"][0] == "READY", "audio plan must be present")
+assert(plan[1]["scheduler"][0] == "READY", "video scheduler must be bounded")
+
+make rejected := state["validate_transition"]("empty", "playing", 1)
+assert(rejected[0] == "REJECTED", "illegal lifecycle transitions must be rejected")
+
+make stale_frame := frame["validate_frame_lease"]({
+    "frame_id": "frame-1",
+    "generation": 4,
+    "owner": "decoder"
+}, 5)
+assert(stale_frame[0] == "STALE", "cross-generation frames must be discarded")
+
+emit "Noi Reaper kernel v2 conformance OK"

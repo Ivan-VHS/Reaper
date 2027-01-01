@@ -1,0 +1,95 @@
+# DAK Sovereign Kernel — canonical composition of Reaper policy contracts.
+# This is the single Reaper source manifest for the submitted kernel specification.
+# Hardware effects remain owned by the native kernel providers until Reaper has
+# a qualified freestanding code-generation and privileged-runtime backend.
+
+import "../kernel/boot.rpr" as boot
+import "../kernel/boot_info.rpr" as boot_info
+import "../kernel/hal_x86_64.rpr" as hal
+import "../kernel/memory.rpr" as memory
+import "../kernel/physical_allocator.rpr" as physical
+import "../kernel/vm.rpr" as vm
+import "../kernel/threads.rpr" as threads
+import "../kernel/scheduler.rpr" as scheduler
+import "../kernel/ipc.rpr" as ipc
+import "../kernel/process.rpr" as process
+import "../kernel/syscall.rpr" as syscall
+import "../storage/block.rpr" as block
+import "../storage/journal.rpr" as journal
+import "../storage/dakfs.rpr" as dakfs
+import "../drivers/nvme.rpr" as nvme
+import "../runtime/userland.rpr" as userland
+import "kernel_build.rpr" as kernel_build
+
+export craft kernel_source_manifest() {
+    yield [
+        ["boot", "DAK/kernel/boot.rpr", "existing-contract", "Limine/DAKBoot sequence and boot-state policy"],
+        ["boot-info", "DAK/kernel/boot_info.rpr", "existing-contract", "decoded handoff and memory-map validation"],
+        ["hal-x86_64", "DAK/kernel/hal_x86_64.rpr", "new-policy-contract", "privileged-operation admission"],
+        ["physical-memory", "DAK/kernel/memory.rpr", "existing-contract", "checked memory arithmetic"],
+        ["physical-allocator", "DAK/kernel/physical_allocator.rpr", "new-policy-contract", "frame ownership and bitmap transitions"],
+        ["virtual-memory", "DAK/kernel/vm.rpr", "existing-contract", "mapping, page-fault and COW decisions"],
+        ["thread-context", "DAK/kernel/threads.rpr", "existing-contract", "thread state, stacks and affinity"],
+        ["scheduler", "DAK/kernel/scheduler.rpr", "existing-contract", "deterministic ready-task selection"],
+        ["ipc", "DAK/kernel/ipc.rpr", "existing-contract", "bounded FIFO and notification admission"],
+        ["process", "DAK/kernel/process.rpr", "existing-contract", "process lifecycle and capability inheritance"],
+        ["syscall", "DAK/kernel/syscall.rpr", "existing-contract", "DABI64 syscall admission"],
+        ["block-io", "DAK/storage/block.rpr", "existing-contract", "bounded block request validation"],
+        ["journal", "DAK/storage/journal.rpr", "existing-contract", "transaction and recovery admission"],
+        ["dakfs", "DAK/storage/dakfs.rpr", "new-policy-contract", "DAKFS superblock, inode and extent validation"],
+        ["nvme", "DAK/drivers/nvme.rpr", "new-policy-contract", "NVMe queue and command admission"],
+        ["userland", "DAK/runtime/userland.rpr", "new-policy-contract", "minimal userland I/O and capability policy"],
+        ["build", "DAK/system/kernel_build.rpr", "new-policy-contract", "freestanding build-profile and artifact gates"]
+    ]
+}
+
+export craft kernel_manifest_valid(manifest) {
+    when size(manifest) != 17 { yield false }
+    vary index := 0
+    each entry in manifest {
+        when size(entry) != 4 or entry[0] == "" or entry[1] == "" or
+            entry[2] == "" or entry[3] == "" {
+            yield false
+        }
+        vary previous := 0
+        loop while previous < index {
+            when manifest[previous][0] == entry[0] or manifest[previous][1] == entry[1] {
+                yield false
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft boot_path_decision(loader, handoff_valid, memory_map_valid, cpu_profile_valid) {
+    when loader != "limine" and loader != "dakboot" {
+        yield "deny-unqualified-bootloader"
+    }
+    when not handoff_valid { yield "deny-invalid-boot-handoff" }
+    when not memory_map_valid { yield "deny-invalid-memory-map" }
+    when not cpu_profile_valid { yield "deny-unsupported-cpu-profile" }
+    yield "admit-existing-dak-stage1-path"
+}
+
+export craft core_contracts_consistent() {
+    make phases := boot["expected_phases"]()
+    make manifest := kernel_source_manifest()
+    yield boot["sequence_valid"](phases)
+        and kernel_manifest_valid(manifest)
+        and size(manifest) == 17
+}
+
+export craft kernel_policy_snapshot() {
+    yield {
+        "schema": "dak.sovereign-kernel.reaper.v1",
+        "source_manifest": kernel_source_manifest(),
+        "manifest_valid": kernel_manifest_valid(kernel_source_manifest()),
+        "core_contracts_consistent": core_contracts_consistent(),
+        "runtime_boundary": "reaper-policy-plus-native-mechanisms",
+        "native_codegen": "not-yet-qualified",
+        "boot_paths": ["limine-bios", "dakboot-uefi"],
+        "excluded_boot_path": "multiboot2-unqualified"
+    }
+}

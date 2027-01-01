@@ -1,0 +1,227 @@
+# DIND frame-accurate timeline and numeric keyframe operations.
+import "core.rpr" as core
+
+export craft dind_seconds_to_frames(seconds, fps) {
+    when not core["dind_number_valid"](seconds, 0, 86400) or
+         not contains([12, 24, 25, 30, 48, 50, 60], fps) {
+        yield [false, "seconds or fps is invalid"]
+    }
+    yield [true, to_int(seconds * fps + 0.5)]
+}
+
+export craft dind_frames_to_seconds(frames, fps) {
+    when not core["dind_integer_valid"](frames, 0, 2592000) or
+         not contains([12, 24, 25, 30, 48, 50, 60], fps) {
+        yield [false, "frame count or fps is invalid"]
+    }
+    yield [true, frames / fps]
+}
+
+export craft dind_keyframe_create(frame, value, interpolation) {
+    when not core["dind_integer_valid"](frame, 0, 2592000) or
+         not core["dind_number_valid"](value, -1000000000, 1000000000) {
+        yield [false, "keyframe frame or value is invalid"]
+    }
+    when not contains(["linear", "hold", "ease_in", "ease_out", "ease_in_out"], interpolation) {
+        yield [false, "unsupported interpolation mode"]
+    }
+    vary keyframe := map_new()
+    change keyframe := map_alter(keyframe, "frame", frame)
+    change keyframe := map_alter(keyframe, "value", value)
+    change keyframe := map_alter(keyframe, "interpolation", interpolation)
+    yield [true, keyframe]
+}
+
+export craft dind_keyframes_valid(keyframes) {
+    when kind(keyframes) != "list" or len(keyframes) < 1 or len(keyframes) > 65536 {
+        yield false
+    }
+    vary previous_frame := -1
+    each keyframe in keyframes {
+        when kind(keyframe) != "map" or
+             not core["dind_integer_valid"](get(keyframe, "frame", -1), 0, 2592000) or
+             not core["dind_number_valid"](get(keyframe, "value", nothing), -1000000000, 1000000000) or
+             not contains(["linear", "hold", "ease_in", "ease_out", "ease_in_out"],
+                 get(keyframe, "interpolation", "linear")) {
+            yield false
+        }
+        when get(keyframe, "frame", -1) <= previous_frame {
+            yield false
+        }
+        change previous_frame := get(keyframe, "frame", -1)
+    }
+    yield true
+}
+
+export craft dind_interpolate(left_value, right_value, progress, mode) {
+    when not core["dind_number_valid"](left_value, -1000000000, 1000000000) or
+         not core["dind_number_valid"](right_value, -1000000000, 1000000000) or
+         not core["dind_number_valid"](progress, 0, 1) {
+        yield [false, "interpolation inputs are invalid"]
+    }
+    when mode == "hold" {
+        yield [true, left_value]
+    }
+    vary t := progress
+    when mode == "ease_in" {
+        change t := progress * progress
+    }
+    when mode == "ease_out" {
+        change t := 1 - ((1 - progress) * (1 - progress))
+    }
+    when mode == "ease_in_out" {
+        change t := (3 * progress * progress) - (2 * progress * progress * progress)
+    }
+    when mode != "linear" and mode != "ease_in" and mode != "ease_out" and mode != "ease_in_out" {
+        yield [false, "unsupported interpolation mode"]
+    }
+    yield [true, left_value + ((right_value - left_value) * t)]
+}
+
+export craft dind_evaluate_keyframes(keyframes, frame) {
+    when not dind_keyframes_valid(keyframes) or
+         not core["dind_integer_valid"](frame, 0, 2592000) {
+        yield [false, "keyframe sequence or evaluation frame is invalid"]
+    }
+    when frame <= get(keyframes[0], "frame", 0) {
+        yield [true, get(keyframes[0], "value", 0)]
+    }
+    make last_index := len(keyframes) - 1
+    when frame >= get(keyframes[last_index], "frame", 0) {
+        yield [true, get(keyframes[last_index], "value", 0)]
+    }
+
+    vary left := keyframes[0]
+    vary right := keyframes[last_index]
+    vary right_found := false
+    each keyframe in keyframes {
+        make keyframe_frame := get(keyframe, "frame", 0)
+        when keyframe_frame == frame {
+            yield [true, get(keyframe, "value", 0)]
+        }
+        when keyframe_frame < frame {
+            change left := keyframe
+        }
+        when keyframe_frame > frame and right_found == false {
+            change right := keyframe
+            change right_found := true
+        }
+    }
+    make left_frame := get(left, "frame", 0)
+    make right_frame := get(right, "frame", 0)
+    make progress := (frame - left_frame) / (right_frame - left_frame)
+    yield dind_interpolate(
+        get(left, "value", 0),
+        get(right, "value", 0),
+        progress,
+        get(left, "interpolation", "linear")
+    )
+}
+
+export craft dind_clip_create(clip_id, track_id, start_frame, source_in_frame,
+    source_out_frame, duration_frames, speed_ratio, media_kind) {
+    when not core["dind_text_valid"](clip_id, 1, 96) or
+         not core["dind_text_valid"](track_id, 1, 96) or
+         not core["dind_integer_valid"](start_frame, 0, 2592000) or
+         not core["dind_integer_valid"](source_in_frame, 0, 2592000) or
+         not core["dind_integer_valid"](source_out_frame, 1, 2592000) or
+         not core["dind_integer_valid"](duration_frames, 1, 2592000) or
+         not core["dind_number_valid"](speed_ratio, 0.01, 100) {
+        yield [false, "clip identity, frame range or speed is invalid"]
+    }
+    when source_out_frame <= source_in_frame {
+        yield [false, "source out must be greater than source in"]
+    }
+    when not contains(["video", "image", "animation", "text", "vfx", "audio_reference"], media_kind) {
+        yield [false, "unsupported clip media kind"]
+    }
+    vary clip := map_new()
+    change clip := map_alter(clip, "id", clip_id)
+    change clip := map_alter(clip, "track_id", track_id)
+    change clip := map_alter(clip, "start_frame", start_frame)
+    change clip := map_alter(clip, "source_in_frame", source_in_frame)
+    change clip := map_alter(clip, "source_out_frame", source_out_frame)
+    change clip := map_alter(clip, "duration_frames", duration_frames)
+    change clip := map_alter(clip, "speed_ratio", speed_ratio)
+    change clip := map_alter(clip, "media_kind", media_kind)
+    change clip := map_alter(clip, "enabled", true)
+    yield [true, clip]
+}
+
+export craft dind_clip_valid(clip, sequence_duration) {
+    when kind(clip) != "map" or
+         not core["dind_text_valid"](get(clip, "id", nothing), 1, 96) or
+         not core["dind_text_valid"](get(clip, "track_id", nothing), 1, 96) {
+        yield false
+    }
+    when not core["dind_integer_valid"](sequence_duration, 1, 2592000) or
+         not core["dind_integer_valid"](get(clip, "start_frame", -1), 0, 2592000) or
+         not core["dind_integer_valid"](get(clip, "duration_frames", -1), 1, 2592000) {
+        yield false
+    }
+    when get(clip, "start_frame", 0) + get(clip, "duration_frames", 0) > sequence_duration {
+        yield false
+    }
+    when not core["dind_integer_valid"](get(clip, "source_in_frame", -1), 0, 2592000) or
+         not core["dind_integer_valid"](get(clip, "source_out_frame", -1), 1, 2592000) or
+         get(clip, "source_out_frame", 0) <= get(clip, "source_in_frame", -1) {
+        yield false
+    }
+    when not core["dind_number_valid"](get(clip, "speed_ratio", 0), 0.01, 100) {
+        yield false
+    }
+    yield contains(["video", "image", "animation", "text", "vfx", "audio_reference"],
+        get(clip, "media_kind", ""))
+}
+
+export craft dind_timeline_track_valid(track) {
+    when kind(track) != "map" or
+         not core["dind_text_valid"](get(track, "id", nothing), 1, 96) or
+         not core["dind_text_valid"](get(track, "label", nothing), 1, 120) {
+        yield false
+    }
+    when not contains([
+        "video", "animation_2d", "animation_3d", "vfx", "text",
+        "matte", "guide", "camera", "light", "audio_reference"
+    ], get(track, "kind", "")) {
+        yield false
+    }
+    yield kind(get(track, "enabled", nothing)) == "boolean" and
+        kind(get(track, "muted", nothing)) == "boolean"
+}
+
+export craft dind_timeline_snapshot_valid(tracks, clips, sequence_duration) {
+    when kind(tracks) != "list" or kind(clips) != "list" or
+         len(tracks) > 256 or len(clips) > 20000 or
+         not core["dind_integer_valid"](sequence_duration, 1, 2592000) {
+        yield false
+    }
+
+    vary track_ids := []
+    each track in tracks {
+        when not dind_timeline_track_valid(track) {
+            yield false
+        }
+        make track_id := get(track, "id", "")
+        when contains(track_ids, track_id) {
+            yield false
+        }
+        change track_ids := push(track_ids, track_id)
+    }
+
+    vary clip_ids := []
+    each clip in clips {
+        when not dind_clip_valid(clip, sequence_duration) {
+            yield false
+        }
+        make clip_id := get(clip, "id", "")
+        when contains(clip_ids, clip_id) {
+            yield false
+        }
+        change clip_ids := push(clip_ids, clip_id)
+        when not contains(track_ids, get(clip, "track_id", "")) {
+            yield false
+        }
+    }
+    yield true
+}

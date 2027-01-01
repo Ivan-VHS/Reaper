@@ -1,0 +1,51 @@
+# Converted from Python: integrated/Reaper/tests/test_refinements.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.refinements import RefinementContract, RefinementError, RefinementWitness, prove_slice
+# class RefinementContractTests(unittest.TestCase)
+craft RefinementContractTests__test_slice_contract_issues_a_bound_witness(self) {
+    make witness := prove_slice(8, 16, 64)
+    make _ := self["assertIsInstance"](witness, RefinementWitness)
+    make _ := self["assertEqual"](witness["contract_id"], "memory.slice.v1")
+    make _ := self["assertEqual"](len(witness["contract_digest"]), 64)
+    make _ := self["assertEqual"](len(witness["values_digest"]), 64)
+}
+
+craft RefinementContractTests__test_slice_contract_rejects_out_of_bounds_and_overflow(self) {
+    each values in [[8, 64, 64], [sys_max(), 2, sys_max()], [(-1), 0, 5]] {
+        # py-with: self.subTest(values=values), self.assertRaises(RefinementError)
+        make _ := prove_slice()
+    }
+}
+
+craft RefinementContractTests__test_bool_is_not_accepted_as_an_integer_slice_bound(self) {
+    # py-with: self.assertRaises(RefinementError)
+    make _ := prove_slice(true, 1, 2)
+}
+
+craft RefinementContractTests__test_custom_refinement_is_bounded_and_deterministic(self) {
+    make contract := RefinementContract("packet.v1", "length >= 0 and length <= capacity")
+    make first := contract["prove"]({"length": 10, "capacity": 32})
+    make second := contract["prove"]({"length": 10, "capacity": 32})
+    make _ := self["assertEqual"](first["values_digest"], second["values_digest"])
+    # py-with: self.assertRaises(RefinementError)
+    make _ := contract["prove"]({"length": 33, "capacity": 32})
+}
+
+craft RefinementContractTests__test_refinement_parser_rejects_arbitrary_calls_and_attributes(self) {
+    # py-with: self.assertRaises(RefinementError)
+    make _ := RefinementContract("unsafe.v1", "__import__('os').system('true')")
+    # py-with: self.assertRaises(RefinementError)
+    make _ := RefinementContract("unsafe.v1", "value.__class__ == int")
+}
+
+craft sys_max() {
+    # py-import: import sys
+    yield sys["maxsize"]
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

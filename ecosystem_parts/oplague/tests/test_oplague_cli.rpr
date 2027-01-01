@@ -1,0 +1,134 @@
+# Converted from Python: tests/test_oplague_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.device_registry import create_snapshot
+# py-import: from tools.dry_run import build_dry_run_plan
+# py-import: from tools.oplague_cli import main
+# class OPlagueCliTests(unittest.TestCase)
+craft OPlagueCliTests___write(self, path, value) {
+    make _ := path["write_text"](json["dumps"](value), "utf-8")
+}
+
+craft OPlagueCliTests__test_snapshot_diff_command_emits_json(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make left := create_snapshot([{"instance_id": "PCI\\A"}], "left")
+    make right := create_snapshot([{"instance_id": "PCI\\A"}, {"instance_id": "USB\\B"}], "right")
+    # py-assign: before, after = (Path(directory) / 'before.json', Path(directory) / 'after.json')
+    vary _tmp_assign := [(Path(directory) / "before.json"), (Path(directory) / "after.json")]
+    make before := _tmp_assign[0]
+    make after := _tmp_assign[1]
+    make _ := self["_write"](before, left)
+    make _ := self["_write"](after, right)
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["snapshot", "diff", str(before), str(after)])
+    make _ := self["assertEqual"](code, 0)
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](payload["totals"]["devices_added"], 1)
+}
+
+craft OPlagueCliTests__test_registry_init_and_snapshot_create_commands(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make registry := (Path(directory) / "registry.json")
+    make source := (Path(directory) / "snapshot.json")
+    make _ := self["assertEqual"](main(["registry", "init", str(registry)]), 0)
+    make _ := self["_write"](source, {"devices": [{"instance_id": "PCI\\A"}], "packages": [], "metrics": {"health": 0.9}})
+    make _ := self["assertEqual"](main(["snapshot", "create", str(registry), str(source), "--label", "baseline"]), 0)
+    make payload := json["loads"](registry["read_text"]("utf-8"))
+    make _ := self["assertEqual"](payload["revision"], 1)
+    make _ := self["assertEqual"](payload["snapshots"][0]["label"], "baseline")
+}
+
+craft OPlagueCliTests__test_registry_init_refuses_to_overwrite_existing_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make registry := (Path(directory) / "registry.json")
+    make _ := registry["write_text"]("keep me", "utf-8")
+    # py-with: contextlib.redirect_stderr(io.StringIO())
+    make code := main(["registry", "init", str(registry)])
+    make _ := self["assertEqual"](code, 1)
+    make _ := self["assertEqual"](registry["read_text"]("utf-8"), "keep me")
+}
+
+craft OPlagueCliTests__test_dry_run_plan_and_freshness_commands(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make device := {"instance_id": "PCI\\A", "hardware_ids": ["PCI\\A"]}
+    make package := {"package_id": "example", "sha256": ("a" * 64), "device_ids": ["PCI\\A"]}
+    make match_py := {"matched": true, "match_type": "hardware-id", "matched_device_id": "PCI\\A", "matched_inf_id": "PCI\\A"}
+    make plan := build_dry_run_plan(device, package, match_py, "passed", "trusted", 3)
+    make source := (Path(directory) / "plan.json")
+    make _ := self["_write"](source, plan)
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["dry-run", "freshness", str(source), "--current-digest", ("a" * 64), "--current-device", "PCI\\A", "--current-revision", "3"])
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](json["loads"](output["getvalue"]())["fresh"])
+}
+
+craft OPlagueCliTests__test_dry_run_plan_binds_selected_inf_digest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make hardware_id := "PCI\\VEN_1234&DEV_5678"
+    make inf := (Path(directory) / "network.inf")
+    make _ := inf["write_text"]("[Version]\nSignature=\"$Windows NT$\"\n[Manufacturer]\n%Vendor%=Models,NTamd64\n[Models.NTamd64]\n%Device%=Install," ++ text(hardware_id) ++ "\n", "utf-8")
+    make payload := {"device": {"instance_id": hardware_id, "hardware_ids": [hardware_id]}, "package": {"package_id": "example", "sha256": ("a" * 64), "device_ids": [hardware_id]}, "match": {"matched": true, "match_type": "hardware-id", "matched_device_id": hardware_id, "matched_inf_id": hardware_id}, "audit_status": "passed", "signature_status": "trusted"}
+    make source := (Path(directory) / "plan-input.json")
+    make _ := self["_write"](source, payload)
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["dry-run", "plan", str(source), "--inf", str(inf)])
+    make result := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertFalse"](result["execution_supported"])
+    make _ := self["assertEqual"](result["preconditions"]["inf_sha256"], hashlib["sha256"](inf["read_bytes"]())["hexdigest"]())
+}
+
+craft OPlagueCliTests__test_cli_rejects_all_device_and_driver_mutation_commands(self) {
+    make unsupported := [["apply", "driver-plan.json"], ["driver", "apply", "driver-plan.json", "--backup-dir", "backups", "--confirm", "phrase"], ["driver", "device", "restart", "PCI\\\\DEVICE", "--confirm", "phrase"]]
+    each arguments in unsupported {
+        # py-with: self.subTest(arguments=arguments)
+        # py-with: contextlib.redirect_stderr(io.StringIO())
+        # py-with: self.assertRaises(SystemExit)
+        make _ := main(arguments)
+    }
+}
+
+craft OPlagueCliTests__test_dry_run_plan_returns_blocked_exit_code_for_unknown_signature(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make payload := {"device": {"instance_id": "PCI\\A", "hardware_ids": ["PCI\\A"]}, "package": {"package_id": "example", "sha256": ("a" * 64), "device_ids": ["PCI\\A"]}, "match": {"matched": true, "match_type": "hardware-id", "matched_device_id": "PCI\\A", "matched_inf_id": "PCI\\A"}, "audit_status": "passed", "signature_status": "unknown"}
+    make source := (Path(directory) / "plan-input.json")
+    make _ := self["_write"](source, payload)
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["dry-run", "plan", str(source)])
+    make _ := self["assertEqual"](code, 2)
+    make _ := self["assertEqual"](json["loads"](output["getvalue"]())["status"], "blocked")
+}
+
+craft OPlagueCliTests__test_compatibility_rank_command(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make device := {"hardware_ids": ["PCI\\A"], "compatible_ids": ["PCI\\B"]}
+    make packages := [{"package_id": "compatible", "inf_evidence": {"device_ids": ["PCI\\B"]}}, {"package_id": "exact", "inf_evidence": {"device_ids": ["PCI\\A"]}}]
+    # py-assign: device_path, package_path = (Path(directory) / 'device.json', Path(directory) / 'packages.json')
+    vary _tmp_assign := [(Path(directory) / "device.json"), (Path(directory) / "packages.json")]
+    make device_path := _tmp_assign[0]
+    make package_path := _tmp_assign[1]
+    make _ := self["_write"](device_path, device)
+    make _ := self["_write"](package_path, packages)
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(["compatibility", str(device_path), str(package_path)])
+    make _ := self["assertEqual"](code, 0)
+    make result := json["loads"](output["getvalue"]())["results"]
+    make _ := self["assertEqual"](result[0]["package"]["package_id"], "exact")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

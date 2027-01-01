@@ -1,0 +1,55 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_pytyliki_native_theme.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the native Pytyliki appearance adapter.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "desktop")))
+# py-import: from native_theme import PALETTES, contrast_ratio, palette_contrast_issues, palette_for
+# class NativeThemeTests(unittest.TestCase)
+# @classmethod
+craft NativeThemeTests__setUpClass(cls) {
+    make token_path := ((ROOT / "design-system") / "ivhs-color-system-v1.json")
+    # py-assign: cls.tokens = json.loads(token_path.read_text(encoding='utf-8'))['semantic']
+    vary _tmp_assign := json["loads"](token_path["read_text"]("utf-8"))["semantic"]
+}
+
+craft NativeThemeTests__test_native_palettes_match_the_canonical_semantic_tokens(self) {
+    make token_names := {"page": "page", "surface": "surface", "raised": "surfaceRaised", "active": "surfaceActive", "text": "text", "secondary": "textSecondary", "muted": "textMuted", "border": "border", "accent": "accent", "hover": "accentHover", "focus": "focus", "selection": "selection", "warning": "warning"}
+    each _item in token_names["items"]() {
+        make _ := self["assertEqual"](PALETTES["dark"][native_name], self["tokens"]["dark"][source_name])
+        make _ := self["assertEqual"](PALETTES["paper"][native_name], self["tokens"]["light"][source_name])
+    }
+}
+
+craft NativeThemeTests__test_both_palettes_pass_accessible_contrast_checks(self) {
+    each palette in PALETTES["values"]() {
+        make _ := self["assertEqual"](palette_contrast_issues(palette), [])
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["accent_ink"], palette["accent"]), 4.5)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["selection_text"], palette["selection"]), 4.5)
+    }
+}
+
+craft NativeThemeTests__test_palette_selection_is_normalized_and_rejects_unknown_modes(self) {
+    make _ := self["assertEqual"](palette_for("DARK"), palette_for("dark"))
+    make _ := self["assertEqual"](palette_for("PAPER"), palette_for("paper"))
+    # py-with: self.assertRaises(ValueError)
+    make _ := palette_for("neon")
+}
+
+craft NativeThemeTests__test_workbench_loads_preferences_before_applying_native_styles(self) {
+    make source := ((ROOT / "desktop") / "pytyliki_desktop.py")["read_text"]("utf-8")
+    make _ := self["assertIn"]("self._ui_preferences = _load_ui_preferences()", source)
+    make _ := self["assertIn"]("self._font_size = int(self._ui_preferences.get(\"font_size\", 10))", source)
+    make _ := self["assertIn"]("palette = palette_for(str(self._ui_preferences.get(\"theme\", \"dark\")))", source)
+    make _ := self["assertIn"]("\"*Text.background\": palette[\"surface\"]", source)
+    make _ := self["assertIn"]("rowheight=44", source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

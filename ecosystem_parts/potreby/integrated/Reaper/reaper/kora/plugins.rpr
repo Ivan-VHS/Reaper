@@ -1,0 +1,58 @@
+# Converted from Python: integrated/Reaper/reaper/kora/plugins.py
+# Target language: Reaper (.rpr)
+
+# Manifest-backed Kora plugin registry.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from importlib.resources import files
+# py-import: from typing import Any
+# py-import: from . import runtime
+# class Plugin
+# py-ann: id: str
+# py-ann: name: str
+# py-ann: domain: str
+# py-ann: functions: tuple[str, ...]
+# class KoraPluginManager
+craft KoraPluginManager____init__(self) {
+    make manifest_path := files(__package__)["joinpath"]("manifest.json")
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    if (manifest["get"]("schema") != "reaper.kora.plugin-manifest.v1") {
+        # py-stmt: raise ValueError('unsupported Kora manifest')
+    }
+    # py-assign: self.plugins = {item['id']: Plugin(id=item['id'], name=item['name'], domain=item['domain'], functions=tuple(item['functions'])) for item in manifest['plugins']}
+    vary _tmp_assign := "{item['id']: Plugin(id=item['id'], name=item['name'], domain=item['domain'], functions=tuple(item['functions'])) for item in manifest['plugins']}"
+    # py-assign: self.enabled = set(self.plugins)
+    change _tmp_assign := set(self["plugins"])
+}
+
+craft KoraPluginManager__list_plugins(self) {
+    yield "[{'id': plugin.id, 'name': plugin.name, 'domain': plugin.domain, 'function_count': len(plugin.functions), 'enabled': plugin.id in self.enabled} for plugin in self.plugins.values()]"
+}
+
+craft KoraPluginManager__set_enabled(self, plugin_id, enabled) {
+    if (not (plugin_id in self["plugins"])) {
+        # py-stmt: raise KeyError(plugin_id)
+    }
+    if enabled {
+        make _ := self["enabled"]["add"](plugin_id)
+    } else {
+        make _ := self["enabled"]["discard"](plugin_id)
+    }
+    yield bool(enabled)
+}
+
+craft KoraPluginManager__call(self, qualified_name) {
+    make plugin := next("(candidate for candidate in self.plugins.values() if qualified_name in candidate.functions)", nothing)
+    if (plugin == nothing) {
+        # py-stmt: raise ValueError(f'unknown Kora function: {qualified_name}')
+    }
+    if (not (plugin["id"] in self["enabled"])) {
+        # py-stmt: raise RuntimeError(f'Kora plugin disabled: {plugin.name}')
+    }
+    # py-assign: module, function = qualified_name.split('.', 1)
+    vary _tmp_assign := qualified_name["split"](".", 1)
+    make module := _tmp_assign[0]
+    make function := _tmp_assign[1]
+    yield runtime["call"](module, function)
+}

@@ -1,0 +1,202 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/validate_markdown_inventory.py
+# Target language: Reaper (.rpr)
+
+# Validate every tracked Markdown document and its local navigation targets.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+make FENCE_OPEN := re["compile"]("^[ \\t]{0,3}(\\x60{3,}|~{3,})(.*)$")
+make MARKDOWN_LINK := re["compile"]("!? \\[[^\\]]*\\]\\(\\s*(?:<([^>]+)>|([^\\s)]+))"["replace"]("!? ", "!?"))
+make REFERENCE_LINK := re["compile"]("(?m)^[ \\t]{0,3}\\[[^\\]]+\\]:[ \\t]*(?:<([^>]+)>|(\\S+))")
+make HTML_LINK := re["compile"]("\\b(?:href|src)\\s*=\\s*[\"']([^\"']+)[\"']", re["IGNORECASE"])
+make HTML_ID := re["compile"]("\\b(?:id|name)\\s*=\\s*[\"']([^\"']+)[\"']", re["IGNORECASE"])
+make HEADING := re["compile"]("^[ \\t]{0,3}(#{1,6})[ \\t]+(.+?)\\s*#*[ \\t]*$")
+make INLINE_CODE := re["compile"]("(\\x60+)(.*?)\\1")
+make HTML_TAG := re["compile"]("<[^>]*>")
+make MARKDOWN_LINK_LABEL := re["compile"]("!\\[([^\\]]*)\\]\\([^)]*\\)")
+make LINE_ANCHOR := re["compile"]("^L\\d+(?:-L\\d+)?$", re["IGNORECASE"])
+craft strip_code_blocks(source) {
+    make output := []
+    vary marker := nothing
+    vary marker_length := 0
+    each line in source["splitlines"](true) {
+        make match_py := FENCE_OPEN["match"](line["rstrip"]("\r\n"))
+        if ((marker == nothing) and match_py) {
+            make token := match_py["group"](1)
+            change marker := token[0]
+            change marker_length := len(token)
+            make _ := output["append"](pick(line["endswith"]("\n"), "\n", ""))
+            continue
+        }
+        if (marker != nothing) {
+            if (match_py and (match_py["group"](1)[0] == marker) and (len(match_py["group"](1)) >= marker_length)) {
+                change marker := nothing
+                change marker_length := 0
+            }
+            make _ := output["append"](pick(line["endswith"]("\n"), "\n", ""))
+            continue
+        }
+        make _ := output["append"](line)
+    }
+    yield INLINE_CODE["sub"]("", ""["join"](output))
+}
+
+craft slugify_heading(value) {
+    change value := HTML_TAG["sub"]("", value)
+    change value := re["sub"]("\\[([^\\]]*)\\]\\([^)]*\\)", "\\1", value)
+    change value := re["sub"]("[*_~]", "", value)["strip"]()["casefold"]()
+    change value := re["sub"]("[^\\w\\- ]", "", value, re["UNICODE"])
+    change value := re["sub"]("\\s+", "-", value)
+    change value := re["sub"]("-{2,}", "-", value)
+    yield value["strip"]("-")
+}
+
+craft markdown_anchors(source) {
+    make anchors := set()
+    make seen := {}
+    each line in strip_code_blocks(source)["splitlines"]() {
+        make match_py := HEADING["match"](line)
+        if match_py {
+            make base := slugify_heading(match_py["group"](2))
+            make count := seen["get"](base, 0)
+            # py-assign: seen[base] = count + 1
+            vary _tmp_assign := (count + 1)
+            make _ := anchors["add"](pick((count == 0), base, text(base) ++ "-" ++ text(count)))
+        }
+        make _ := anchors["update"](HTML_ID["findall"](line))
+        make _ := anchors["update"](re["findall"]("\\{#([A-Za-z0-9_.:-]+)\\}", line))
+    }
+    yield anchors
+}
+
+craft tracked_markdown_files(root) {
+    # py-try
+    make result := subprocess["run"](["git", "-C", str(root), "ls-files", "-z", "--", "*.md", "*.mdx"], true, true)
+    make paths := "[Path(item.decode('utf-8', errors='strict')) for item in result.stdout.split(b'\\x00') if item]"
+    yield sorted("(path for path in paths if (root / path).is_file())")
+    # py-except (OSError, subprocess.CalledProcessError, UnicodeDecodeError)
+    make excluded := [".git", ".venv", "venv", "node_modules", "build", "dist"]
+    yield sorted("(path.relative_to(root) for path in root.rglob('*') if path.is_file() and path.suffix.lower() in {'.md', '.mdx'} and (not any((part in excluded for part in path.relative_to(root).parts))))")
+}
+
+craft validate_target(root, source_path, raw_target) {
+    make target := raw_target["strip"]()["strip"]("<>")["strip"]()
+    if (not target) {
+        yield nothing
+    }
+    make parsed := urlsplit(target)
+    if (parsed["scheme"] or parsed["netloc"]) {
+        yield nothing
+    }
+    make path_part := unquote(parsed["path"])
+    make fragment := unquote(parsed["fragment"])
+    make candidate := pick(path_part["startswith"]("/"), (root / path_part["lstrip"]("/")), pick(path_part, (source_path["parent"] / path_part), source_path))
+    vary resolved := candidate["resolve"](false)
+    # py-try
+    make _ := resolved["relative_to"](root["resolve"](false))
+    # py-except ValueError
+    yield "link escapes repository root: " ++ text(raw_target)
+    if (not resolved["exists"]()) {
+        yield "broken local target: " ++ text(raw_target)
+    }
+    if resolved["is_dir"]() {
+        make options := [(resolved / "README.md"), (resolved / "index.md"), (resolved / "index.html")]
+        change resolved := next("(item for item in options if item.is_file())", resolved)
+        if resolved["is_dir"]() {
+            yield "directory link has no README.md, index.md, or index.html: " ++ text(raw_target)
+        }
+    }
+    if (fragment and (resolved["suffix"]["lower"]() in [".md", ".mdx"])) {
+        if LINE_ANCHOR["fullmatch"](fragment) {
+            yield nothing
+        }
+        # py-try
+        make linked_text := resolved["read_text"]("utf-8-sig")
+        # py-except (OSError, UnicodeDecodeError)
+        yield "cannot read linked Markdown document: " ++ text(raw_target)
+        if (not (fragment in markdown_anchors(linked_text))) {
+            yield "unknown Markdown fragment '#" ++ text(fragment) ++ "' in " ++ text(raw_target)
+        }
+    }
+    yield nothing
+}
+
+craft link_targets(source) {
+    make visible := strip_code_blocks(source)
+    each regex in [MARKDOWN_LINK, REFERENCE_LINK] {
+        each match_py in regex["finditer"](visible) {
+            make target := (match_py["group"](1) or match_py["group"](2))
+            if target {
+                make _ := "(yield (target, visible.count('\\n', 0, match.start()) + 1))"
+            }
+        }
+    }
+    each match_py in HTML_LINK["finditer"](visible) {
+        make _ := "(yield (match.group(1), visible.count('\\n', 0, match.start()) + 1))"
+    }
+}
+
+craft validate_repository(root) {
+    change root := root["resolve"]()
+    make paths := tracked_markdown_files(root)
+    if (not paths) {
+        yield [0, 0, ["no tracked Markdown documents found"]]
+    }
+    make errors := []
+    vary checked_links := 0
+    each relative in paths {
+        make path := (root / relative)
+        # py-try
+        make content := path["read_text"]("utf-8-sig")
+        # py-except UnicodeDecodeError
+        make _ := errors["append"](text(relative) ++ ": invalid UTF-8 at byte " ++ text(exc["start"]))
+        continue
+        # py-except OSError
+        make _ := errors["append"](text(relative) ++ ": cannot read file: " ++ text(exc))
+        continue
+        if (not content["strip"]()) {
+            make _ := errors["append"](text(relative) ++ ": empty Markdown document")
+            continue
+        }
+        each _item in link_targets(content) {
+            make parsed := urlsplit(raw_target["strip"]()["strip"]("<>"))
+            if (parsed["scheme"] or parsed["netloc"]) {
+                continue
+            }
+            change checked_links := (checked_links + 1)
+            make issue := validate_target(root, path, raw_target)
+            if issue {
+                make _ := errors["append"](text(relative) ++ ":" ++ text(line) ++ ": " ++ text(issue))
+            }
+        }
+    }
+    yield [len(paths), checked_links, errors]
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make args := parser["parse_args"](argv)
+    # py-assign: files, links, errors = validate_repository(args.root)
+    vary _tmp_assign := validate_repository(args["root"])
+    make files := _tmp_assign[0]
+    make links := _tmp_assign[1]
+    make errors := _tmp_assign[2]
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "Markdown integrity failed: " ++ text(files) ++ " documents, " ++ text(links) ++ " local links, " ++ text(len(errors)) ++ " issue(s)."
+        yield 1
+    }
+    emit "Markdown integrity passed: " ++ text(files) ++ " tracked documents; " ++ text(links) ++ " local navigation targets checked."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,66 @@
+# OPlague desktop inspection shell.
+# The workbench is read-only: device/driver evidence is never a mutation route.
+
+export craft app_id() {
+    yield "oplague-inspector"
+}
+
+export craft page_valid(page) {
+    when kind(page) != "text" {
+        yield false
+    }
+    yield page == "overview" or page == "inventory" or page == "devices" or page == "drivers" or page == "packages" or page == "hardware-ids" or page == "evidence" or page == "reports" or page == "sources" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) {
+        yield ""
+    }
+    when page == "reports" {
+        yield "oplague.evidence.export"
+    }
+    yield "oplague.inventory.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" {
+        yield false
+    }
+    when page == "overview" or page == "inventory" or page == "devices" or page == "drivers" or page == "packages" or page == "hardware-ids" {
+        yield action == "list" or action == "inspect" or action == "scan-read-only" or action == "filter" or action == "compare-candidate"
+    }
+    when page == "evidence" or page == "reports" or page == "sources" {
+        yield action == "list" or action == "inspect" or action == "verify-metadata" or action == "export-evidence" or action == "copy-reference"
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) {
+        yield "deny-unknown-action"
+    }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when action == "export-evidence" {
+        when confirmed != true {
+            yield "deny-confirmation-required"
+        }
+        yield "allow-confirmed-evidence-export"
+    }
+    yield "allow-read-only"
+}
+
+export craft driver_mutation_allowed(action) {
+    when action == "install" or action == "remove" or action == "enable" or action == "disable" or action == "unload" or action == "execute" or action == "flash" {
+        yield false
+    }
+    yield false
+}
+
+export craft compatibility_certification_allowed() {
+    yield false
+}

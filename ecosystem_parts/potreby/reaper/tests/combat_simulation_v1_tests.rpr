@@ -1,0 +1,95 @@
+# Potreby C++20 CombatSimulation v1 — Reaper differential fixtures.
+import "../combat_simulation_v1.rpr" as combat
+
+make move := [5, 2, 10, 80, 12, 7, 180, 45]
+make neutral := [false, false, false, false]
+
+# Baseline: a successful attack deals 80 damage and enters hitstun.
+vary match := combat["potreby_make_world"](
+    ["A", 400, 1000], ["B", 540, 1000], move)
+change match := combat["potreby_step"](match, [false, false, true, false], neutral)
+vary index := 0
+loop while index < 6 {
+    change match := combat["potreby_step"](match, neutral, neutral)
+    change index := index + 1
+}
+assert(combat["potreby_player_view"](match[1])[1] == 920,
+    "successful attack deals exactly 80 damage")
+assert(match[1][5] == "Hitstun", "successful hit enters hitstun")
+assert(match[1][3] == 585, "successful hit applies 45 units of pushback")
+
+# Blocking prevents health damage and applies the blockstun state.
+vary blocked := combat["potreby_make_world"](
+    ["A", 400, 1000], ["B", 540, 1000], move)
+change blocked := combat["potreby_step"](
+    blocked, [false, false, true, false], [false, false, false, true])
+vary index := 0
+loop while index < 6 {
+    change blocked := combat["potreby_step"](
+        blocked, neutral, [false, false, false, true])
+    change index := index + 1
+}
+assert(blocked[1][1] == 1000, "block prevents health damage")
+assert(blocked[1][5] == "Blockstun", "blocked hit enters blockstun")
+
+# Out-of-range attacks miss without damaging the defender.
+vary missed := combat["potreby_make_world"](
+    ["A", 100, 1000], ["B", 800, 1000], move)
+change missed := combat["potreby_step"](
+    missed, [false, false, true, false], neutral)
+vary index := 0
+loop while index < 6 {
+    change missed := combat["potreby_step"](missed, neutral, neutral)
+    change index := index + 1
+}
+assert(missed[1][1] == 1000, "out-of-range attack does not connect")
+
+# A lethal attack ends the round and subsequent steps do not advance it.
+make lethal_move := [5, 2, 10, 1000, 12, 7, 180, 45]
+vary lethal := combat["potreby_make_world"](
+    ["A", 400, 1000], ["B", 540, 1000], lethal_move)
+change lethal := combat["potreby_step"](
+    lethal, [false, false, true, false], neutral)
+vary index := 0
+loop while index < 6 {
+    change lethal := combat["potreby_step"](lethal, neutral, neutral)
+    change index := index + 1
+}
+assert(combat["potreby_round_over"](lethal), "zero health ends the round")
+make final_frame := lethal[2]
+change lethal := combat["potreby_step"](lethal, neutral, neutral)
+assert(lethal[2] == final_frame, "finished round does not advance")
+
+# Opposing attacks that become active in the same frame must trade.
+vary trade := combat["potreby_make_world"](
+    ["A", 400, 1000], ["B", 540, 1000], move)
+change trade := combat["potreby_step"](
+    trade, [false, false, true, false], [false, false, true, false])
+vary index := 0
+loop while index < 6 {
+    change trade := combat["potreby_step"](trade, neutral, neutral)
+    change index := index + 1
+}
+assert(trade[0][1] == 920 and trade[1][1] == 920,
+    "both contacts are collected before either impact is applied")
+
+# Movement is deterministic and bounded by the abstract arena.
+vary movement := combat["potreby_make_world"](
+    ["A", 0, 1000], ["B", 1000, 1000], move)
+change movement := combat["potreby_step"](
+    movement, [true, false, false, false], [false, true, false, false])
+assert(movement[0][3] == 0 and movement[1][3] == 1000,
+    "movement clamps at both arena edges")
+change movement := combat["potreby_step"](
+    movement, [false, true, false, false], [true, false, false, false])
+assert(movement[0][3] == 12 and movement[1][3] == 988,
+    "one movement input advances exactly 12 abstract units")
+
+# C++ Frame is uint32_t; increment wraps modulo 2^32.
+vary wrapped := combat["potreby_make_world"](
+    ["A", 100, 1000], ["B", 900, 1000], move)
+change wrapped := [wrapped[0], wrapped[1], 4294967295, wrapped[3]]
+change wrapped := combat["potreby_step"](wrapped, neutral, neutral)
+assert(wrapped[2] == 0, "unsigned simulation frame wraps modulo 2^32")
+
+emit "POTREBY_REAPER_COMBAT_SIMULATION_V1:PASS"

@@ -1,0 +1,268 @@
+# Converted from C#: host/resource-orchestrator/StorageAndRecovery.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Security.Cryptography;
+# cs: using System.Text.Json;
+
+# cs: namespace Dak.ResourceOrchestrator;
+
+# cs: public interface IStorageBackend : IDisposable
+# cs: {
+    # cs: StorageProfile Profile { get; }
+    # cs: ValueTask<ReadOnlyMemory<byte>?> ReadAsync(string relativePath, CancellationToken cancellationToken = default);
+    # cs: ValueTask WriteAtomicAsync(string relativePath, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default);
+}
+
+# cs: public sealed class FileSystemStorageBackend : IStorageBackend
+# cs: {
+    # cs: public const int MaximumFileBytes = 64 * 1024 * 1024;
+    # cs: private readonly string _root;
+    # cs: private readonly StringComparison _pathComparison;
+    # cs: private readonly StorageTransferPlan _transferPlan;
+    # cs: private readonly SemaphoreSlim _readSlots;
+
+    # cs: public FileSystemStorageBackend(string rootPath, StorageProfile profile)
+    # cs: {
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+        # cs: Profile = profile?.Validate() ?? throw new ArgumentNullException(nameof(profile));
+        # cs: _transferPlan = StoragePlanner.Create(Profile);
+        # cs: _readSlots = new SemaphoreSlim(_transferPlan.MaxConcurrentReads, _transferPlan.MaxConcurrentReads);
+        # cs: _root = Path.GetFullPath(rootPath);
+        # cs: Directory.CreateDirectory(_root);
+        # cs: _pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        # cs: if ((File.GetAttributes(_root) & FileAttributes.ReparsePoint) != 0)
+            # cs: throw new UnauthorizedAccessException("The configured storage root cannot be a symbolic link or reparse point.");
+    }
+
+    # cs: public StorageProfile Profile { get; }
+    craft Dispose() {
+
+    craft ReadAsync(relativePath, cancellationToken) {
+    # cs: {
+        # cs: await _readSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        # cs: try
+        # cs: {
+            vary path := ResolvePath(relativePath, createParents: false)
+            # cs: if (!File.Exists(path)) return null;
+            # cs: RejectReparsePoint(path);
+            # cs: await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                # cs: bufferSize: Math.Min(_transferPlan.ChunkBytes, 81920),
+                # cs: FileOptions.Asynchronous | FileOptions.SequentialScan);
+            # cs: if (stream.Length > MaximumFileBytes)
+                # cs: throw new InvalidDataException("Stored object exceeds the configured file-size limit.");
+            vary bytes := new byte[checked((int)stream.Length)]
+            vary offset := 0
+            # cs: while (offset < bytes.Length)
+            # cs: {
+                vary count := Math.Min(_transferPlan.ChunkBytes, bytes.Length - offset)
+                vary read := await stream.ReadAsync(bytes.AsMemory(offset, count), cancellationToken).ConfigureAwait(false)
+                # cs: if (read == 0) throw new EndOfStreamException("Stored object ended before its declared length.");
+                # cs: offset += read;
+            }
+            yield new ReadOnlyMemory<byte>(bytes)
+        }
+        # cs: finally { _readSlots.Release(); }
+    }
+
+    craft WriteAtomicAsync(relativePath, content, cancellationToken) {
+    # cs: {
+        # cs: if (content.Length > MaximumFileBytes)
+            # cs: throw new ArgumentOutOfRangeException(nameof(content), "Stored object exceeds the configured file-size limit.");
+        vary path := ResolvePath(relativePath, createParents: true)
+        # cs: if (File.Exists(path)) RejectReparsePoint(path);
+        vary directory := Path.GetDirectoryName(path) ?? _root
+        vary temporaryPath := Path.Combine(directory, $".dak-{Guid.NewGuid():N}.tmp")
+        # cs: try
+        # cs: {
+            # cs: await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                # cs: bufferSize: 81920, FileOptions.Asynchronous | FileOptions.WriteThrough))
+            # cs: {
+                vary offset := 0
+                # cs: while (offset < content.Length)
+                # cs: {
+                    vary count := Math.Min(_transferPlan.ChunkBytes, content.Length - offset)
+                    # cs: await stream.WriteAsync(content.Slice(offset, count), cancellationToken).ConfigureAwait(false);
+                    # cs: offset += count;
+                }
+                # cs: await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                # cs: stream.Flush(flushToDisk: true);
+            }
+            # cs: File.Move(temporaryPath, path, overwrite: true);
+        }
+        # cs: finally { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }
+    }
+
+    craft ResolvePath(relativePath, createParents) {
+    # cs: {
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        # cs: if (Path.IsPathRooted(relativePath))
+            # cs: throw new UnauthorizedAccessException("Absolute storage paths are not accepted.");
+        vary normalized := relativePath.Replace('\\', '/')
+        vary segments := normalized.Split('/', StringSplitOptions.None)
+        # cs: if (segments.Length == 0 || segments.Any(segment => segment.Length == 0 ||
+            # cs: segment is "." or ".." || segment.Contains(':') || segment.EndsWith(' ') || segment.EndsWith('.')))
+            # cs: throw new UnauthorizedAccessException("Storage path contains an invalid or traversing component.");
+        # cs: foreach (var segment in segments)
+            # cs: if (segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || segment.Any(char.IsControl))
+                # cs: throw new UnauthorizedAccessException("Storage path contains an invalid filename character.");
+
+        vary path := Path.GetFullPath(Path.Combine(_root, Path.Combine(segments)))
+        vary rootPrefix := _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar
+        # cs: if (!path.StartsWith(rootPrefix, _pathComparison))
+            # cs: throw new UnauthorizedAccessException("Storage path escapes the configured root.");
+
+        vary current := _root
+        # cs: for (var index = 0; index < segments.Length - 1; index++)
+        # cs: {
+            # cs: current = Path.Combine(current, segments[index]);
+            # cs: if (Directory.Exists(current)) RejectReparsePoint(current);
+            # cs: else if (createParents) Directory.CreateDirectory(current);
+        }
+        yield path
+    }
+
+    craft RejectReparsePoint(path) {
+    # cs: {
+        # cs: if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            # cs: throw new UnauthorizedAccessException("Storage operations through symbolic links or reparse points are denied.");
+    }
+}
+
+# cs: public sealed record SnapshotReceipt(string RelativePath, string Subsystem, string SnapshotId,
+    # cs: long Sequence, string ArchiveToken, string Sha256);
+# cs: public sealed record SnapshotData(string Subsystem, string SnapshotId, long Sequence, byte[] State);
+# cs: internal sealed record SnapshotEnvelope(int Version, string Subsystem, string SnapshotId, long Sequence,
+    # cs: string ArchiveToken, DateTimeOffset CreatedUtc, string Sha256, string StateBase64);
+
+# cs: public sealed class SubsystemSnapshotArchivist
+# cs: {
+    # cs: public const int MaximumStateBytes = 8 * 1024 * 1024;
+    # cs: private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    # cs: private readonly IStorageBackend _storage;
+    # cs: private long _sequence;
+
+    # cs: public SubsystemSnapshotArchivist(IStorageBackend storage) =>
+        # cs: _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+
+    # cs: public async ValueTask<SnapshotReceipt> ArchiveAsync(string subsystem, string snapshotId,
+        # cs: ReadOnlyMemory<byte> state, CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: ValidateLabel(subsystem, nameof(subsystem));
+        # cs: ValidateLabel(snapshotId, nameof(snapshotId));
+        # cs: if (state.Length > MaximumStateBytes)
+            # cs: throw new ArgumentOutOfRangeException(nameof(state), "A substate snapshot cannot exceed 8 MiB.");
+
+        vary sequence := Interlocked.Increment(ref _sequence)
+        vary bytes := state.ToArray()
+        vary digest := Convert.ToHexString(SHA256.HashData(bytes))
+        vary token := Guid.NewGuid().ToString("N")
+        vary envelope := new SnapshotEnvelope(1, subsystem, snapshotId, sequence, token,
+            # cs: DateTimeOffset.UtcNow, digest, Convert.ToBase64String(bytes));
+        vary serialized := JsonSerializer.SerializeToUtf8Bytes(envelope, JsonOptions)
+        vary idHash := Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(snapshotId))).ToLowerInvariant()
+        vary relativePath := $"archive/v1/{subsystem}/{idHash}-{token}-{sequence:D12}.json"
+        # cs: await _storage.WriteAtomicAsync(relativePath, serialized, cancellationToken).ConfigureAwait(false);
+        yield new SnapshotReceipt(relativePath, subsystem, snapshotId, sequence, token, digest)
+    }
+
+    craft RestoreAsync(receipt, cancellationToken) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(receipt);
+        # cs: ValidateLabel(receipt.Subsystem, nameof(receipt.Subsystem));
+        # cs: ValidateLabel(receipt.SnapshotId, nameof(receipt.SnapshotId));
+        # cs: if (receipt.Sequence <= 0 || string.IsNullOrEmpty(receipt.ArchiveToken) ||
+            # cs: receipt.ArchiveToken.Length != 32 || !receipt.ArchiveToken.All(Uri.IsHexDigit))
+            # cs: throw new UnauthorizedAccessException("Snapshot receipt has an invalid sequence or archive token.");
+
+        vary idHash := Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(receipt.SnapshotId))).ToLowerInvariant()
+        vary expectedPath := $"archive/v1/{receipt.Subsystem}/{idHash}-{receipt.ArchiveToken}-{receipt.Sequence:D12}.json"
+        # cs: if (!string.Equals(receipt.RelativePath, expectedPath, StringComparison.Ordinal))
+            # cs: throw new UnauthorizedAccessException("Snapshot receipt does not resolve to its declared archive identity.");
+
+        vary stored := await _storage.ReadAsync(receipt.RelativePath, cancellationToken).ConfigureAwait(false)
+            # cs: ?? throw new FileNotFoundException("Snapshot archive entry was not found.");
+        # cs: SnapshotEnvelope envelope;
+        # cs: try
+        # cs: {
+            # cs: envelope = JsonSerializer.Deserialize<SnapshotEnvelope>(stored.Value.Span, JsonOptions)
+                # cs: ?? throw new InvalidDataException("Snapshot envelope is empty or malformed.");
+        }
+        # cs: catch (JsonException exception) { throw new InvalidDataException("Snapshot envelope is not valid JSON.", exception); }
+
+        # cs: if (envelope.Version != 1 || envelope.Sequence != receipt.Sequence || envelope.ArchiveToken != receipt.ArchiveToken ||
+            # cs: envelope.Subsystem != receipt.Subsystem || envelope.SnapshotId != receipt.SnapshotId)
+            # cs: throw new InvalidDataException("Snapshot envelope does not match its receipt.");
+
+        # cs: byte[] state;
+        # cs: try { state = Convert.FromBase64String(envelope.StateBase64); }
+        # cs: catch (Exception exception) when (exception is FormatException or ArgumentNullException)
+        # cs: { throw new InvalidDataException("Snapshot payload is not valid base64.", exception); }
+        # cs: if (state.Length > MaximumStateBytes)
+            # cs: throw new InvalidDataException("Snapshot payload exceeds the configured state limit.");
+
+        vary digest := Convert.ToHexString(SHA256.HashData(state))
+        # cs: byte[] archivedDigest;
+        # cs: try { archivedDigest = Convert.FromHexString(envelope.Sha256); }
+        # cs: catch (FormatException exception)
+        # cs: { throw new InvalidDataException("Snapshot digest is not a valid hexadecimal SHA-256 value.", exception); }
+        # cs: if (archivedDigest.Length != 32 ||
+            # cs: !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(digest), archivedDigest) ||
+            # cs: !string.Equals(digest, receipt.Sha256, StringComparison.OrdinalIgnoreCase))
+            # cs: throw new InvalidDataException("Snapshot SHA-256 integrity check failed.");
+
+        yield new SnapshotData(envelope.Subsystem, envelope.SnapshotId, envelope.Sequence, state)
+    }
+
+    craft ValidateLabel(value, fieldName) {
+    # cs: {
+        # cs: if (string.IsNullOrWhiteSpace(value) || value.Length > 64 ||
+            # cs: value.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.')))
+            # cs: throw new ArgumentException("Archive labels may use only ASCII letters, digits, dot, underscore and hyphen.", fieldName);
+    }
+}
+
+# cs: public sealed class FileRegenerator
+# cs: {
+    # cs: private readonly SubsystemSnapshotArchivist _archivist;
+    # cs: private readonly IStorageBackend _storage;
+
+    # cs: public FileRegenerator(SubsystemSnapshotArchivist archivist, IStorageBackend storage)
+    # cs: {
+        # cs: _archivist = archivist ?? throw new ArgumentNullException(nameof(archivist));
+        # cs: _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+    }
+
+    # cs: public async ValueTask RegenerateAsync(SnapshotReceipt receipt, string destinationRelativePath,
+        # cs: CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(destinationRelativePath);
+        vary firstSegment := destinationRelativePath.Replace('\\', '/').Split('/', 2)[0]
+        # cs: if (string.Equals(firstSegment, "archive", StringComparison.OrdinalIgnoreCase))
+            # cs: throw new UnauthorizedAccessException("Regeneration cannot overwrite the snapshot archive namespace.");
+        vary snapshot := await _archivist.RestoreAsync(receipt, cancellationToken).ConfigureAwait(false)
+        # cs: await _storage.WriteAtomicAsync(destinationRelativePath, snapshot.State, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+# cs: public sealed class StreamRegenerator
+# cs: {
+    # cs: private readonly SubsystemSnapshotArchivist _archivist;
+    # cs: public StreamRegenerator(SubsystemSnapshotArchivist archivist) =>
+        # cs: _archivist = archivist ?? throw new ArgumentNullException(nameof(archivist));
+
+    # cs: public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReplayAsync(SnapshotReceipt receipt, int chunkBytes,
+        # cs: [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+    # cs: {
+        # cs: if (chunkBytes is < 1 or > 1024 * 1024)
+            # cs: throw new ArgumentOutOfRangeException(nameof(chunkBytes), "Stream replay chunks must be between 1 byte and 1 MiB.");
+        vary snapshot := await _archivist.RestoreAsync(receipt, cancellationToken).ConfigureAwait(false)
+        # cs: for (var offset = 0; offset < snapshot.State.Length; offset += chunkBytes)
+        # cs: {
+            # cs: cancellationToken.ThrowIfCancellationRequested();
+            vary count := Math.Min(chunkBytes, snapshot.State.Length - offset)
+            # cs: yield return new ReadOnlyMemory<byte>(snapshot.State, offset, count);
+            # cs: await Task.Yield();
+        }
+    }
+}
+}}}}}}}

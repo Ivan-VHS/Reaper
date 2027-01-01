@@ -1,0 +1,314 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/parser.py
+# Target language: Reaper (.rpr)
+
+# Recursive-descent statements and Pratt expressions for Reaper.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+# py-import: from .errors import ParseError
+# py-import: from .lexer import Token, tokenize
+# class Node
+# py-ann: kind: str
+# py-ann: token: Token
+make value := nothing
+make children := nothing
+make _PRECEDENCE := {"::": 1, "OR": 2, "AND": 3, "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4, "++": 5, "+": 6, "-": 6, "*": 7, "/": 7, "//": 7, "%": 7, "**": 8}
+# class Parser
+craft Parser____init__(self, tokens, filename) {
+    # py-assign: self.tokens = tokens
+    vary _tmp_assign := tokens
+    # py-assign: self.filename = filename
+    change _tmp_assign := filename
+    # py-assign: self.current = 0
+    change _tmp_assign := 0
+}
+
+craft Parser__parse(self) {
+    make statements := []
+    make _ := self["_skip_newlines"]()
+    while (not self["_check"]("EOF")) {
+        make _ := statements["append"](self["_statement"]())
+        make _ := self["_statement_end"]()
+    }
+    yield Node("program", self["_peek"](), statements)
+}
+
+craft Parser___statement(self) {
+    if self["_match"]("IMPORT") {
+        vary token := self["_previous"]()
+        make specifier := self["_consume"]("STRING", "expected a quoted .rpr path after 'import'")
+        vary alias := nothing
+        if self["_match"]("AS") {
+            vary alias := self["_consume"]("IDENT", "expected an import alias after 'as'")["value"]
+        }
+        yield Node("import", token, [specifier["value"], alias])
+    }
+    if self["_match"]("EXPORT") {
+        vary token := self["_previous"]()
+        if (self["_check"]("MAKE") or self["_check"]("VARY") or self["_check"]("CRAFT")) {
+            vary declaration := self["_statement"]()
+            if (not (declaration["kind"] in ["declare", "function"])) {
+                # py-stmt: raise self._error(token, 'inline export must declare a name or craft')
+            }
+            yield Node("export", token, [declaration])
+        }
+        vary name := self["_consume"]("IDENT", "expected a name after 'export'")
+        yield Node("export", token, name["value"])
+    }
+    if self["_match"]("MAKE", "VARY") {
+        vary declaration := self["_previous"]()
+        vary name := self["_consume"]("IDENT", "expected a name after declaration")
+        make _ := self["_consume"](":=", "expected ':=' after the name")
+        make value := self["_expression"]()
+        yield Node("declare", declaration, [name["value"], (declaration["kind"] == "VARY")], [value])
+    }
+    if self["_match"]("CHANGE") {
+        vary token := self["_previous"]()
+        vary name := self["_consume"]("IDENT", "expected a mutable name after 'change'")
+        make _ := self["_consume"](":=", "expected ':=' after the name")
+        yield Node("change", token, name["value"], [self["_expression"]()])
+    }
+    if self["_match"]("EMIT") {
+        vary token := self["_previous"]()
+        yield Node("emit", token, [self["_expression"]()])
+    }
+    if self["_match"]("YIELD") {
+        vary token := self["_previous"]()
+        if (self["_check"]("NEWLINE") or self["_check"]("}") or self["_check"]("EOF")) {
+            yield Node("yield", token)
+        }
+        yield Node("yield", token, [self["_expression"]()])
+    }
+    if self["_match"]("CRAFT") {
+        yield self["_function_declaration"](self["_previous"]())
+    }
+    if self["_match"]("WHEN") {
+        yield self["_when"](self["_previous"]())
+    }
+    if self["_match"]("EACH") {
+        yield self["_each"](self["_previous"]())
+    }
+    if self["_match"]("LOOP") {
+        vary token := self["_previous"]()
+        make _ := self["_consume"]("WHILE", "expected 'while' after 'loop'")
+        make condition := self["_expression"]()
+        make body := self["_block"]()
+        yield Node("while", token, [condition, body])
+    }
+    make expression := self["_expression"]()
+    yield Node("expression", expression["token"], [expression])
+}
+
+craft Parser___function_declaration(self, token) {
+    make name := self["_consume"]("IDENT", "expected a function name after 'craft'")
+    make _ := self["_consume"]("(", "expected '(' after function name")
+    make params := []
+    make _ := self["_skip_newlines"]()
+    if (not self["_check"](")")) {
+        while true {
+            make _ := params["append"](self["_consume"]("IDENT", "expected a parameter name")["value"])
+            make _ := self["_skip_newlines"]()
+            if (not self["_match"](",")) {
+                break
+            }
+            make _ := self["_skip_newlines"]()
+        }
+    }
+    make _ := self["_consume"](")", "expected ')' after parameters")
+    make body := self["_block"]()
+    yield Node("function", token, [name["value"], params], [body])
+}
+
+craft Parser___when(self, token) {
+    make condition := self["_expression"]()
+    make yes := self["_block"]()
+    make newline_position := self["current"]
+    make _ := self["_skip_newlines"]()
+    vary no := nothing
+    if self["_match"]("OTHERWISE") {
+        change no := self["_block"]()
+    } else {
+        # py-assign: self.current = newline_position
+        vary _tmp_assign := newline_position
+    }
+    yield Node("when", token, pick(no, [condition, yes, no], [condition, yes]))
+}
+
+craft Parser___each(self, token) {
+    make name := self["_consume"]("IDENT", "expected an iteration variable after 'each'")
+    make _ := self["_consume"]("IN", "expected 'in' after iteration variable")
+    make iterable := self["_expression"]()
+    make body := self["_block"]()
+    yield Node("each", token, name["value"], [iterable, body])
+}
+
+craft Parser___block(self) {
+    make _ := self["_consume"]("{", "expected '{' to start a block")
+    make statements := []
+    make _ := self["_skip_newlines"]()
+    while ((not self["_check"]("}")) and (not self["_check"]("EOF"))) {
+        make _ := statements["append"](self["_statement"]())
+        make _ := self["_statement_end"]()
+    }
+    make _ := self["_consume"]("}", "expected '}' after block")
+    yield Node("block", self["_previous"](), statements)
+}
+
+craft Parser___expression(self, minimum) {
+    vary left := self["_prefix"]()
+    while true {
+        if self["_match"]("(") {
+            change left := self["_call"](left, self["_previous"]())
+            continue
+        }
+        if self["_match"]("[") {
+            vary token := self["_previous"]()
+            make index := self["_expression"]()
+            make _ := self["_consume"]("]", "expected ']' after index")
+            change left := Node("index", token, [left, index])
+            continue
+        }
+        if self["_check"]("CATALOG_OPERATOR") {
+            # py-stmt: raise self._error(self._peek(), 'catalogue operator is reserved; executable semantics are not registered')
+        }
+        make operator := self["_peek"]()["kind"]
+        make precedence := _PRECEDENCE["get"](operator, 0)
+        if (precedence < minimum) {
+            break
+        }
+        vary token := self["_advance"]()
+        make _ := self["_skip_newlines"]()
+        make next_minimum := pick((operator == "**"), precedence, (precedence + 1))
+        make right := self["_expression"](next_minimum)
+        change left := Node("binary", token, operator, [left, right])
+    }
+    yield left
+}
+
+craft Parser___call(self, callee, token) {
+    make arguments := []
+    make _ := self["_skip_newlines"]()
+    if (not self["_check"](")")) {
+        while true {
+            make _ := arguments["append"](self["_expression"]())
+            make _ := self["_skip_newlines"]()
+            if (not self["_match"](",")) {
+                break
+            }
+            make _ := self["_skip_newlines"]()
+        }
+    }
+    make _ := self["_consume"](")", "expected ')' after arguments")
+    yield Node("call", token, [callee, arguments])
+}
+
+craft Parser___prefix(self) {
+    if self["_check"]("CATALOG_OPERATOR") {
+        # py-stmt: raise self._error(self._peek(), 'catalogue operator is reserved; executable semantics are not registered')
+    }
+    if self["_match"]("NUMBER") {
+        vary token := self["_previous"]()
+        yield Node("literal", token, pick(("." in token["value"]), float(token["value"]), int(token["value"])))
+    }
+    if self["_match"]("STRING") {
+        vary token := self["_previous"]()
+        yield Node("literal", token, token["value"])
+    }
+    if self["_match"]("TRUE", "FALSE", "NOT", "-", "(") {
+        vary token := self["_previous"]()
+        if (token["kind"] == "(") {
+            make expression := self["_expression"]()
+            make _ := self["_consume"](")", "expected ')' after expression")
+            yield expression
+        }
+        if (token["kind"] in ["TRUE", "FALSE"]) {
+            yield Node("literal", token, (token["kind"] == "TRUE"))
+        }
+        yield Node("unary", token, token["kind"], [self["_expression"](9)])
+    }
+    if self["_match"]("NOTHING") {
+        vary token := self["_previous"]()
+        yield Node("literal", token, nothing)
+    }
+    if self["_match"]("IDENT") {
+        vary token := self["_previous"]()
+        yield Node("name", token, token["value"])
+    }
+    if self["_match"]("[") {
+        vary token := self["_previous"]()
+        make items := []
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"]("]")) {
+            while true {
+                make _ := items["append"](self["_expression"]())
+                make _ := self["_skip_newlines"]()
+                if (not self["_match"](",")) {
+                    break
+                }
+                make _ := self["_skip_newlines"]()
+            }
+        }
+        make _ := self["_consume"]("]", "expected ']' after list")
+        yield Node("list", token, items)
+    }
+    # py-stmt: raise self._error(self._peek(), 'expected an expression')
+}
+
+craft Parser___statement_end(self) {
+    if self["_match"]("NEWLINE") {
+        make _ := self["_skip_newlines"]()
+        yield nothing
+    }
+    if (self["_check"]("}") or self["_check"]("EOF")) {
+        yield nothing
+    }
+    # py-stmt: raise self._error(self._peek(), 'expected a new line after this statement')
+}
+
+craft Parser___skip_newlines(self) {
+    while self["_match"]("NEWLINE") {
+        # pass
+    }
+}
+
+craft Parser___match(self) {
+    if (self["_peek"]()["kind"] in kinds) {
+        make _ := self["_advance"]()
+        yield true
+    }
+    yield false
+}
+
+craft Parser___consume(self, kind, message) {
+    if self["_check"](kind) {
+        yield self["_advance"]()
+    }
+    # py-stmt: raise self._error(self._peek(), message)
+}
+
+craft Parser___check(self, kind) {
+    yield (self["_peek"]()["kind"] == kind)
+}
+
+craft Parser___advance(self) {
+    if (not self["_check"]("EOF")) {
+        # py-aug: self.current += 1
+    }
+    yield self["_previous"]()
+}
+
+craft Parser___peek(self) {
+    yield self["tokens"][self["current"]]
+}
+
+craft Parser___previous(self) {
+    yield self["tokens"][(self["current"] - 1)]
+}
+
+craft Parser___error(self, token, message) {
+    yield ParseError(text(self["filename"]) ++ ":" ++ text(token["line"]) ++ ":" ++ text(token["column"]) ++ ": " ++ text(message) ++ " (found " ++ text((token["value"] or token["kind"])) ++ ")")
+}
+
+craft parse(source, filename) {
+    yield Parser(tokenize(source, filename), filename)["parse"]()
+}

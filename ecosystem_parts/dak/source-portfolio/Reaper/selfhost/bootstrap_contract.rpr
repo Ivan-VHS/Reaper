@@ -1,0 +1,236 @@
+# Reaper-only bootstrap and build admission contract v1.
+# A target requires one prebuilt Reaper executable as its seed artifact.
+# Host CPU, binary format and operating-system ABI are platform contracts,
+# not additional source languages or compiler toolchains.
+
+export craft bootstrap_required_components() {
+    yield [
+        "compiler",
+        "runtime",
+        "standard-library",
+        "cli",
+        "test-runner",
+        "package-manager",
+        "lexer",
+        "parser",
+        "typed-ir-verifier",
+        "bytecode-vm",
+        "native-codegen",
+        "object-writer",
+        "linker",
+        "loader",
+        "platform-abi",
+        "sha256-digest-primitive",
+        "hmac-sha256-primitive",
+        "artifact-digest-verifier",
+        "artifact-signature-verifier",
+        "build-provenance-verifier",
+        "reproducible-bootstrap"
+    ]
+}
+
+export craft bootstrap_required_stages() {
+    yield [
+        "stage0-reaper-seed",
+        "stage1-self-compile",
+        "stage2-reproducible-rebuild",
+        "stage3-no-foreign-toolchains",
+        "stage4-native-reaper-tests",
+        "stage5-release-from-reaper"
+    ]
+}
+
+craft bootstrap_contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+craft bootstrap_digest_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    each character in value {
+        when not (
+            (character >= "0" and character <= "9") or
+            (character >= "a" and character <= "f")
+        ) {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft bootstrap_digest_is_zero(value) {
+    each character in value {
+        when character != "0" { yield false }
+    }
+    yield true
+}
+
+export craft bootstrap_missing_components(components) {
+    vary missing := []
+    each required in bootstrap_required_components() {
+        when not bootstrap_contains(components, required) {
+            change missing := push(missing, required)
+        }
+    }
+    yield missing
+}
+
+export craft bootstrap_stage_prefix_valid(stages) {
+    make required := bootstrap_required_stages()
+    when kind(stages) != "list" or size(stages) != size(required) {
+        yield [false, "stage list must contain the six ordered bootstrap stages"]
+    }
+    vary prior_incomplete := false
+    vary index := 0
+    loop while index < size(required) {
+        make stage := stages[index]
+        when kind(stage) != "list" or size(stage) != 2 or stage[0] != required[index] {
+            yield [false, "bootstrap stage identity or order is invalid", index]
+        }
+        when kind(stage[1]) != "boolean" {
+            yield [false, "bootstrap stage status must be boolean", index]
+        }
+        when stage[1] and prior_incomplete {
+            yield [false, "a later bootstrap stage cannot pass before an earlier stage", index]
+        }
+        when not stage[1] {
+            change prior_incomplete := true
+        }
+        change index := index + 1
+    }
+    yield [true, "ordered"]
+}
+
+export craft bootstrap_contract_make(
+    target_id,
+    instruction_set,
+    platform_abi,
+    stage0_digest,
+    compiler_source_digest,
+    stage0_binary_available,
+    stage0_signature_verified,
+    components,
+    foreign_languages,
+    foreign_toolchains,
+    stages
+) {
+    yield [
+        "REAPER_BOOTSTRAP_V1",
+        "Reaper",
+        ".rpr",
+        target_id,
+        instruction_set,
+        platform_abi,
+        stage0_digest,
+        compiler_source_digest,
+        components,
+        foreign_languages,
+        foreign_toolchains,
+        stages,
+        stage0_binary_available,
+        stage0_signature_verified
+    ]
+}
+
+export craft bootstrap_contract_validate(contract) {
+    when kind(contract) != "list" or size(contract) != 14 or contract[0] != "REAPER_BOOTSTRAP_V1" {
+        yield [false, "RPR-BOOT-0001", "expected REAPER_BOOTSTRAP_V1"]
+    }
+    when contract[1] != "Reaper" or contract[2] != ".rpr" {
+        yield [false, "RPR-BOOT-0002", "the compiler source of truth must be Reaper .rpr"]
+    }
+    when kind(contract[3]) != "text" or size(contract[3]) == 0 or
+         kind(contract[4]) != "text" or size(contract[4]) == 0 or
+         kind(contract[5]) != "text" or size(contract[5]) == 0 {
+        yield [false, "RPR-BOOT-0003", "target, instruction set and platform ABI are mandatory"]
+    }
+    when not bootstrap_digest_valid(contract[6]) {
+        yield [false, "RPR-BOOT-0004", "stage-0 compiler artifact requires a lowercase SHA-256 digest"]
+    }
+    when not bootstrap_digest_valid(contract[7]) {
+        yield [false, "RPR-BOOT-0005", "compiler source requires a lowercase SHA-256 digest"]
+    }
+    when kind(contract[8]) != "list" or kind(contract[9]) != "list" or
+         kind(contract[10]) != "list" {
+        yield [false, "RPR-BOOT-0006", "component and foreign-dependency inventories must be lists"]
+    }
+    when kind(contract[12]) != "boolean" or kind(contract[13]) != "boolean" {
+        yield [false, "RPR-BOOT-0010", "stage-0 availability and signature status must be boolean evidence"]
+    }
+    when contract[13] and not contract[12] {
+        yield [false, "RPR-BOOT-0011", "a stage-0 signature cannot be verified when the seed binary is absent"]
+    }
+    when contract[12] and bootstrap_digest_is_zero(contract[6]) {
+        yield [false, "RPR-BOOT-0012", "an available stage-0 binary cannot use the all-zero placeholder digest"]
+    }
+    when size(contract[9]) != 0 {
+        yield [false, "RPR-BOOT-0007", "foreign programming languages are forbidden in the final build graph"]
+    }
+    when size(contract[10]) != 0 {
+        yield [false, "RPR-BOOT-0008", "foreign compiler and interpreter toolchains are forbidden in the final build graph"]
+    }
+    make stage_check := bootstrap_stage_prefix_valid(contract[11])
+    when not stage_check[0] {
+        yield [false, "RPR-BOOT-0009", stage_check[1]]
+    }
+    yield [true, "contract-valid"]
+}
+
+export craft bootstrap_contract_evaluate(contract) {
+    make checked := bootstrap_contract_validate(contract)
+    when not checked[0] { yield ["BLOCKED", checked[1], checked[2]] }
+    make missing := bootstrap_missing_components(contract[8])
+    make all_stages := bootstrap_stage_prefix_valid(contract[11])
+    when not contract[12] {
+        change missing := push(missing, "stage0-reaper-binary-not-available")
+    }
+    when not contract[13] {
+        change missing := push(missing, "stage0-signature-not-verified")
+    }
+    vary stage_pass_count := 0
+    each stage in contract[11] {
+        when stage[1] { change stage_pass_count := stage_pass_count + 1 }
+    }
+    when size(missing) == 0 and stage_pass_count == size(bootstrap_required_stages()) {
+        yield ["SELF_CONTAINED", contract[3], contract[4], contract[5], stage_pass_count]
+    }
+    yield ["PARTIAL", missing, stage_pass_count, all_stages[1]]
+}
+
+make current_components := [
+    "lexer.partial",
+    "parser.partial",
+    "typed-ir-verifier.partial",
+    "bytecode-vm.scalar",
+    "x86-64-backend.checked-scalar-and-exit-stub",
+    "elf64-object-writer.single-text-no-relocations",
+    "elf64-object-verifier.single-text-profile",
+    "elf64-executable-writer.linux-exit-stub",
+    "native-expression-test-runner.bootstrap-hosted",
+    "sha256.digest-primitive-tested",
+    "hmac-sha256.rfc4231-vector-tested",
+    "cli.python-hosted",
+    "runtime.python-hosted",
+    "native-linker.not-implemented",
+    "native-loader.not-implemented"
+]
+make current_stages := [
+    ["stage0-reaper-seed", false],
+    ["stage1-self-compile", false],
+    ["stage2-reproducible-rebuild", false],
+    ["stage3-no-foreign-toolchains", false],
+    ["stage4-native-reaper-tests", false],
+    ["stage5-release-from-reaper", false]
+]
+make current_contract := bootstrap_contract_make(
+    "x86_64-unknown-linux-gnu",
+    "x86_64",
+    "reaper-platform-abi-v1",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "1111111111111111111111111111111111111111111111111111111111111111",
+    false, false, current_components, [], [], current_stages
+)
+make current_status := bootstrap_contract_evaluate(current_contract)
+assert(current_status[0] == "PARTIAL", "incomplete bootstrap must remain partial")

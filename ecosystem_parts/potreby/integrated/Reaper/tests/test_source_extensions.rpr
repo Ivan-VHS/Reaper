@@ -1,0 +1,108 @@
+# Converted from Python: integrated/Reaper/tests/test_source_extensions.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.source_extensions import EssenceRule, SourceExtensionError, assign_two_letter_by_essence, build_merged_rpr_name, compose_extension_codes, get_composition_extension, get_extension_pairs, get_two_letter_ext, infer_two_letter_by_essence, merge_reaper_sources, sum_two_exts_into_four, tag_reaper_source_file
+# class SourceExtensionTests(unittest.TestCase)
+craft SourceExtensionTests__test_names_and_ordered_pair_composition(self) {
+    make _ := self["assertEqual"](get_two_letter_ext("a.NE.rpr"), "ne")
+    make _ := self["assertIsNone"](get_two_letter_ext("code.neka.rpr"))
+    make _ := self["assertEqual"](get_composition_extension("code.NEKA.RPR"), "neka")
+    make _ := self["assertEqual"](get_extension_pairs("code.nekacp.rpr"), ["ne", "ka", "cp"])
+    make _ := self["assertIsNone"](get_composition_extension("code.abc.rpr"))
+    make _ := self["assertEqual"](sum_two_exts_into_four("NE", "ka"), "neka")
+    make _ := self["assertEqual"](build_merged_rpr_name("code", "ne", "ka"), "code.neka.rpr")
+    make _ := self["assertEqual"](compose_extension_codes("neka", "CP"), "nekacp")
+    each pair in ["n", "a3", "abc", "éa"] {
+        # py-with: self.subTest(pair=pair), self.assertRaises(SourceExtensionError)
+        make _ := assign_two_letter_by_essence(pair)
+    }
+}
+
+craft SourceExtensionTests__test_role_chain_length_and_source_size_bounds(self) {
+    # py-import: from reaper.source_extensions import compose_extension_codes
+    make maximum := ("ne" * 32)
+    make _ := self["assertEqual"](get_composition_extension("code." ++ text(maximum) ++ ".rpr"), maximum)
+    make _ := self["assertIsNone"](get_composition_extension("code." ++ text(maximum) ++ "ne.rpr"))
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'exceeds 64')
+    make _ := compose_extension_codes(maximum, "ne")
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "bounded.rpr")
+    make _ := source["write_text"]("# reaper-role: ne\nemit 1\n", "utf-8")
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'exceeds the 1-byte limit')
+    make _ := tag_reaper_source_file(source, 1)
+    make _ := self["assertTrue"](source["exists"]())
+}
+
+craft SourceExtensionTests__test_marker_classifier_and_rules_support_open_code_space(self) {
+    make _ := self["assertEqual"](infer_two_letter_by_essence("# reaper-role: qz\nemit 1"), "qz")
+    make _ := self["assertEqual"](infer_two_letter_by_essence("neural tensor inference"), "ne")
+    make _ := self["assertEqual"](infer_two_letter_by_essence("нехай число := 2"), "ka")
+    make _ := self["assertEqual"](infer_two_letter_by_essence("compiler parser canonical IR"), "cp")
+    make _ := self["assertEqual"](infer_two_letter_by_essence("whatever", "lambda _text: 'QX'"), "qx")
+    make _ := self["assertEqual"](infer_two_letter_by_essence("quartz", [EssenceRule("zz", ["quartz"])]), "zz")
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'ambiguous')
+    make _ := infer_two_letter_by_essence("neural inference compiler parser")
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'unknown')
+    make _ := infer_two_letter_by_essence("emit 42")
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'conflicting')
+    make _ := infer_two_letter_by_essence("# reaper-role: ne\n# reaper-role: ka")
+}
+
+craft SourceExtensionTests__test_tagging_preserves_content_and_never_overwrites(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "module.rpr")
+    make contents := "# reaper-role: qz\nemit 42\n"
+    make _ := source["write_text"](contents, "utf-8")
+    make tagged := tag_reaper_source_file(source)
+    make _ := self["assertEqual"](tagged["name"], "module.qz.rpr")
+    make _ := self["assertEqual"](tagged["read_text"]("utf-8"), contents)
+    make _ := self["assertFalse"](source["exists"]())
+    make collision := (Path(directory) / "duplicate.rpr")
+    make _ := collision["write_text"]("emit 1\n", "utf-8")
+    make _ := (Path(directory) / "duplicate.ne.rpr")["write_text"]("emit 2\n", "utf-8")
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'already exists')
+    make _ := tag_reaper_source_file(collision, "ne")
+    make _ := self["assertTrue"](collision["exists"]())
+}
+
+craft SourceExtensionTests__test_merge_writes_ordered_four_letter_result_without_execution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make first := (Path(directory) / "a.ne.rpr")
+    make second := (Path(directory) / "b.ka.rpr")
+    make _ := first["write_text"]("emit 1\n", "utf-8")
+    make _ := second["write_text"]("emit 2\n", "utf-8")
+    # py-with: patch('reaper.source_extensions.parse')
+    make artifact := merge_reaper_sources(first, second, "code")
+    make result := artifact["output_path"]["read_text"]("utf-8")
+    make _ := self["assertEqual"](artifact["output_path"]["name"], "code.neka.rpr")
+    make _ := self["assertEqual"](artifact["extension_code"], "neka")
+    make _ := self["assertLess"](result["index"]("emit 1"), result["index"]("emit 2"))
+    make _ := self["assertIn"]("sha256=", result)
+    make _ := self["assertEqual"](parser["call_count"], 3)
+    make _ := self["assertTrue"]((first["exists"]() and second["exists"]()))
+}
+
+craft SourceExtensionTests__test_merge_rejects_collision_self_input_and_external_output_dir(self) {
+    # py-with: tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+    make first := (Path(directory) / "a.ne.rpr")
+    make second := (Path(directory) / "b.ka.rpr")
+    make _ := first["write_text"]("emit 1\n", "utf-8")
+    make _ := second["write_text"]("emit 2\n", "utf-8")
+    # py-with: patch('reaper.source_extensions.parse')
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'distinct')
+    make _ := merge_reaper_sources(first, first)
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'output directory')
+    make _ := merge_reaper_sources(first, second, other)
+    make _ := (Path(directory) / "code.neka.rpr")["write_text"]("emit 3\n", "utf-8")
+    # py-with: self.assertRaisesRegex(SourceExtensionError, 'already exists')
+    make _ := merge_reaper_sources(first, second)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

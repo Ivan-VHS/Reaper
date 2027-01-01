@@ -1,0 +1,9 @@
+import "settings.rpr" as settings
+
+export craft validate_render_request(project_is_valid, settings_value, disk_space_bytes, estimated_bytes) {
+    when not project_is_valid { yield ["error", "DIND-RN-0001", "Project model is invalid.", []] }
+    when not settings.render_settings_valid(settings_value) { yield ["error", "DIND-RN-0002", "Render settings are invalid.", []] }
+    when disk_space_bytes < 0 or estimated_bytes < 0 { yield ["error", "DIND-RN-0003", "Storage estimate is invalid.", []] }
+    when disk_space_bytes < estimated_bytes { yield ["error", "DIND-RN-0004", "Insufficient free space.", [disk_space_bytes, estimated_bytes]] }
+    yield ["backend-required", "A qualified frame renderer and encoder are required before export."]
+}

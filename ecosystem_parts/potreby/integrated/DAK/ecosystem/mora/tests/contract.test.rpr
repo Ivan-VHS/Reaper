@@ -1,0 +1,283 @@
+# Converted from JavaScript Module: integrated/DAK/ecosystem/mora/tests/contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make html := await readFile(new URL("../mora/index.html", import.meta.url), "utf8")
+make css := await readFile(new URL("../mora/styles.css", import.meta.url), "utf8")
+make js := await readFile(new URL("../mora/app.js", import.meta.url), "utf8")
+make jora := await readFile(new URL("../mora/jora.js", import.meta.url), "utf8")
+make registry := JSON.parse(await readFile(new URL("../mora/apps.json", import.meta.url), "utf8"))
+make policy := JSON.parse(await readFile(new URL("../mora/system-policy.json", import.meta.url), "utf8"))
+
+make coreAppIds := ["cockos", "kavun", "kabon", "gloverty", "po", "news", "illidia", "potreby", "unify"]
+make extensionAppIds := [
+  # mjs: "sestem", "setupup", "orriganize", "abriganza", "olaab", "concrete-thump",
+  # mjs: "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe", "red-sparrow"
+# mjs: ];
+make systemAppIds := [
+  # mjs: "mora-ai", "security", "updates", "runtime", "workspace", "provenance", "mora-boost", "desktop", "mora-commons", "jora"
+# mjs: ];
+make nativeShellAppIds := [
+  # mjs: "ai-copilot", "spatial-tiler", "terminal", "clipboard-vault", "audio-matrix",
+  # mjs: "games-hub", "game-hud", "gamepad-profiles", "quick-macros", "notifications"
+# mjs: ];
+make appIds := [...coreAppIds, ...extensionAppIds, ...systemAppIds]
+
+# mjs: test("desktop exposes 30 applications and nine system tools through the app registry", () => {
+  # mjs: for (const id of appIds) {
+    make matches := html.match(new RegExp('data-app="' + id + '"', "g")) || []
+    make appKey := id.includes("-") ? '"' + id + '"' : id
+    # mjs: assert.ok(js.includes(appKey + ": { name:"), id + " must have an app definition");
+    # mjs: assert.ok(matches.length >= 1 || js.includes("card.dataset.app = appId"), id + " must be reachable from the desktop launcher");
+  }
+  # mjs: for (const id of coreAppIds) {
+    # mjs: assert.ok(html.includes('data-app="' + id + '"'), id + " must remain available from the dock");
+  }
+  # mjs: assert.deepEqual(registry.built_in_apps.map((app) => app.id), appIds);
+  # mjs: assert.equal(registry.system_services.length, 13);
+  # mjs: assert.ok(html.includes('id="blade-launcher"'));
+  # mjs: assert.ok(html.includes('id="blade-strip"'));
+  # mjs: assert.ok(html.includes('id="blade-details"'));
+  # mjs: assert.ok(js.includes("const BLADE_CHANNELS ="));
+  # mjs: for (const id of extensionAppIds) {
+    # mjs: assert.ok(js.includes('"' + id + '"'), id + " is missing from the launcher or panel registry");
+    # mjs: assert.ok(js.includes('case "' + id + '"'), id + " is missing an extension panel");
+    # mjs: assert.ok(registry.built_in_apps.some((app) => app.id === id), id + " is missing from the registry");
+  }
+  # mjs: for (const name of ["Sestem", "SetupUP", "ORGze", "Abriganza", "Olaab",
+    # mjs: "Concrete Thump", "Seu-Beu", "Love-IL", "Poi", "Poi-2", "Po-2", "GameCharager", "EXEdotEXE"]) {
+    # mjs: assert.ok(html.includes(name) || js.includes(name), name + " label is missing");
+  }
+# mjs: });
+
+# mjs: test("host-native shell panels are registered separately from the browser prototype", () => {
+  # mjs: assert.deepEqual(registry.native_shell_apps.map((app) => app.id), nativeShellAppIds);
+  # mjs: for (const app of registry.native_shell_apps) {
+    # mjs: assert.equal(app.maturity, "implemented_native_backend_v1", app.id + " must declare its native backend maturity");
+    # mjs: assert.ok(app.panel.includes(app.id), app.id + " must retain a stable panel identifier");
+  }
+# mjs: });
+
+# mjs: test("required dashboard surfaces and launch affordances are present", () => {
+  # mjs: for (const id of ["hero-clock", "hero-date", "active-app", "blade-launcher", "blade-strip", "blade-counter", "blade-status", "window-layer", "toast"]) {
+    # mjs: assert.ok(html.includes('id="' + id + '"'), id + " is missing");
+  }
+  # mjs: assert.ok(html.includes('aria-label="Панель приложений"'));
+  # mjs: assert.ok(html.includes('data-app="workspace"'));
+  # mjs: assert.ok(html.includes('data-app="foundry"'));
+  # mjs: assert.ok(html.includes("30 ПРИЛОЖЕНИЙ И ИНСТРУМЕНТОВ"));
+  # mjs: assert.ok(js.includes('case "foundry":'));
+  # mjs: assert.ok(js.includes("duckos foundry gui"));
+  # mjs: assert.ok(js.includes("duckos foundry plan --profile preventive"));
+  # mjs: assert.ok(html.includes("status-control"));
+  # mjs: assert.ok(js.includes('"desktop": { name:'));
+  # mjs: assert.ok(js.includes('case "desktop":'));
+  # mjs: assert.equal(policy.capabilities.desktop_optimizer.maturity, "partial");
+  # mjs: assert.equal(policy.capabilities.foundry_operations.maturity, "partial");
+# mjs: });
+
+
+
+# mjs: test("Mora layout scales across 8K, 5K, 4K, standard desktop, tablets and phones", () => {
+  # mjs: for (const marker of [
+    # mjs: "@media (min-width:1151px)",
+    # mjs: "@media (min-width:1920px)",
+    # mjs: "@media (min-width:2560px)",
+    # mjs: "@media (min-width:3840px)",
+    # mjs: "@media (min-width:5120px)",
+    # mjs: "@media (max-width:1150px)",
+    # mjs: "@media (max-width:760px)",
+    # mjs: "@media (max-width:480px)",
+    # mjs: "@media (max-width:360px)",
+    # mjs: "and (max-height:900px)",
+    # mjs: "max-aspect-ratio:16/10",
+    # mjs: "env(safe-area-inset-bottom)",
+    # mjs: "100svh",
+    # mjs: "100dvh"
+  # mjs: ]) {
+    # mjs: assert.ok(css.includes(marker), "missing responsive rule: " + marker);
+  }
+  # mjs: assert.ok(html.includes("viewport-fit=cover"));
+  # mjs: assert.ok(css.includes("width:min(82vw,4200px)"));
+  # mjs: assert.ok(css.includes("width:min(86vw,3600px)"));
+  # mjs: assert.ok(css.includes("scroll-snap-type:x mandatory"));
+  # mjs: assert.ok(css.includes("min-height:44px"));
+  # mjs: assert.ok(css.includes(".window-close { width:44px; height:44px; min-width:44px; min-height:44px; }"));
+  # mjs: assert.ok(css.includes("flex:0 0 44px"));
+  # mjs: assert.ok(css.includes("max-height:calc(100dvh - 76px - env(safe-area-inset-bottom))"));
+# mjs: });
+
+# mjs: test("blade launcher filters real apps, supports local favorites and keyboard navigation", () => {
+  # mjs: for (const marker of [
+    # mjs: 'data-launch-channel="all"', 'data-launch-channel="favorites"',
+    # mjs: 'data-launch-channel="creation"', 'data-launch-channel="games"',
+    # mjs: 'data-launch-channel="media"', 'data-launch-channel="tools"',
+    # mjs: 'data-launch-channel="system"', 'data-blade-action="open"',
+    # mjs: 'data-blade-action="favorite"', 'data-blade-action="details"',
+    # mjs: 'id="blade-running-count"', 'id="blade-details-open"'
+  # mjs: ]) {
+    # mjs: assert.ok(html.includes(marker), "missing blade launcher affordance: " + marker);
+  }
+  # mjs: for (const marker of [
+    # mjs: "function getBladeAppIds()", "function renderBladeStrip(",
+    # mjs: "function toggleBladeFavorite(", "function openBladeDetails(",
+    # mjs: "function updateBladeRunningIndicators()", "BLADE_FAVORITES_KEY",
+    # mjs: 'event.key === "ArrowRight"', 'event.key === "ArrowLeft"',
+    # mjs: 'event.key.toLowerCase() === "a"', 'event.key.toLowerCase() === "x"',
+    # mjs: 'event.key.toLowerCase() === "y"', "selectedCard.scrollIntoView"
+  # mjs: ]) {
+    # mjs: assert.ok(js.includes(marker), "missing launcher behavior: " + marker);
+  }
+  # mjs: assert.ok(css.includes(".blade-card.is-selected"));
+  # mjs: assert.ok(css.includes(".blade-channel[aria-pressed=\"true\"]"));
+  # mjs: assert.ok(css.includes(".blade-dialog::backdrop"));
+  # mjs: assert.ok(css.includes("@media (max-width:390px)"));
+  # mjs: assert.ok(css.includes("@media (prefers-reduced-motion:reduce)"));
+# mjs: });
+
+# mjs: test("system panels expose approvals, permissions, recovery and local file inspection", () => {
+  # mjs: for (const marker of [
+    # mjs: "data-intent-form", "data-intent-preview", "approve-intent", "deny-intent",
+    # mjs: "data-capability", "save-recovery", "restore-recovery", "preview-update",
+    # mjs: "data-executable-file", "data-provenance-file", "data-power-profile",
+    # mjs: "data-setting", "data-extension-form", "data-archive-file", "data-beat-range",
+    # mjs: "Единая палитра DAK", "data-share-check"
+  # mjs: ]) {
+    # mjs: assert.ok(js.includes(marker), "missing system control: " + marker);
+  }
+  # mjs: assert.ok(js.includes('event.key.toLowerCase() === "k"'));
+  # mjs: assert.ok(js.includes("Ctrl+K") === false);
+# mjs: });
+
+# mjs: test("newspaper print colors stay inside the news window", () => {
+  make newspaperColors := [
+    # mjs: "#E5D7B7", "#F2E8D4", "#2C261D", "#6C5B43",
+    # mjs: "#A8997C", "#7E3428", "#FAF7EF", "#584C3A"
+  # mjs: ];
+  # mjs: for (const color of newspaperColors) {
+    make matches := [...css.matchAll(new RegExp(color, "gi"))]
+    # mjs: assert.ok(matches.length > 0, color + " is missing from the newspaper surface");
+    # mjs: for (const match of matches) {
+      make preceding := css.slice(0, match.index)
+      make selector := preceding.slice(preceding.lastIndexOf("}") + 1, preceding.lastIndexOf("{")).trim()
+      # mjs: assert.ok(
+        # mjs: selector.includes("newspaper") || selector.includes('[data-window="news"]'),
+        # mjs: color + " escaped the scoped newspaper surface in " + selector
+      # mjs: );
+    }
+  }
+# mjs: });
+
+# mjs: test("shell policy keeps prototype and native-service maturity separate", () => {
+  # mjs: assert.equal(policy.desktop, "Mora");
+  # mjs: assert.equal(policy.product, "DAK");
+  # mjs: assert.equal(policy.capabilities.local_ai_and_npu.maturity, "planned");
+  # mjs: assert.equal(policy.capabilities.immutable_updates.maturity, "planned");
+  # mjs: assert.equal(policy.capabilities.compatibility.maturity, "partial");
+  # mjs: assert.ok(policy.capabilities.zero_trust_permissions.scope.includes("no kernel enforcement"));
+# mjs: });
+
+# mjs: test("the desktop remains self-contained and responsive", () => {
+  # mjs: assert.ok(!/<script[^>]+src=["']https?:/i.test(html));
+  # mjs: assert.ok(!/<link[^>]+href=["']https?:/i.test(html));
+  # mjs: assert.ok(css.includes("@media (max-width:760px)"));
+  # mjs: assert.ok(css.includes("backdrop-filter"));
+  # mjs: assert.ok(css.includes("prefers-reduced-motion"));
+  # mjs: assert.ok(css.includes(".reduce-motion"));
+  # mjs: assert.ok(css.includes("@media(prefers-reduced-transparency:reduce)"));
+  # mjs: assert.ok(css.includes(".reduce-transparency"));
+  # mjs: assert.ok(css.includes("@keyframes duck-window-in"));
+  # mjs: assert.ok(css.includes("@keyframes duck-window-out"));
+  # mjs: assert.ok(css.includes(".app-window.is-closing"));
+  # mjs: assert.ok(js.includes("reducedTransparency"));
+  # mjs: assert.ok(js.includes("loadThemeDocument"));
+  # mjs: assert.ok(js.includes("prefersReducedMotion"));
+# mjs: });
+
+
+make theme := JSON.parse(await readFile(new URL("../mora/theme.json", import.meta.url), "utf8"))
+make manifest := JSON.parse(await readFile(new URL("../mora/manifest.webmanifest", import.meta.url), "utf8"))
+make serviceWorker := await readFile(new URL("../mora/service-worker.js", import.meta.url), "utf8")
+make native := await readFile(new URL("../mora/native/main.cpp", import.meta.url), "utf8")
+
+craft relativeLuminance(hex) {
+  make channels := hex.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16) / 255)
+  make linear := channels.map((value) =>
+    # mjs: value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  # mjs: );
+  yield 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+}
+
+craft contrastRatio(foreground, background) {
+  make values := [relativeLuminance(foreground), relativeLuminance(background)].sort((a, b) => b - a)
+  yield (values[0] + 0.05) / (values[1] + 0.05)
+}
+
+# mjs: test("Mora uses one accessible black, white and yellow DAK palette", () => {
+  # mjs: assert.equal(theme.schema, "mora.theme.v1");
+  # mjs: assert.equal(theme.defaultPalette, "dak");
+  # mjs: assert.deepEqual(Object.keys(theme.palettes), ["dak"]);
+  make palette := theme.palettes.dak
+  # mjs: assert.equal(palette.page, "#050505");
+  # mjs: assert.equal(palette.surface, "#101010");
+  # mjs: assert.equal(palette.text, "#FFFFFF");
+  # mjs: assert.equal(palette.brand, "#FFD700");
+  # mjs: assert.equal(palette.danger, "#E35D5B");
+  # mjs: assert.ok(contrastRatio(palette.text, palette.page) >= 7);
+  # mjs: assert.ok(contrastRatio(palette.text, palette.surface) >= 7);
+  # mjs: assert.ok(contrastRatio(palette.muted, palette.page) >= 4.5);
+  # mjs: assert.ok(contrastRatio(palette.onBrand, palette.brand) >= 4.5);
+  # mjs: assert.ok(contrastRatio(palette.onDanger, palette.danger) >= 4.5);
+  # mjs: for (const key of ["statusSuccess", "statusWarning", "statusError", "statusInfo"]) {
+    # mjs: assert.ok(contrastRatio(palette[key], palette.page) >= 4.5, key + " must remain legible");
+  }
+  # mjs: assert.ok(contrastRatio(palette.onSecondaryAccent, palette.secondaryAccent) >= 4.5);
+  # mjs: assert.equal(manifest.name, "Mora — DAK Desktop");
+  # mjs: assert.equal(manifest.theme_color, "#FFD400");
+  # mjs: assert.equal(manifest.background_color, "#080808");
+  # mjs: assert.ok(html.includes('name="theme-color" content="#FFD400"'));
+  # mjs: assert.ok(html.includes('id="mora-folds"'));
+  # mjs: assert.ok(html.includes('id="mora-fold-pattern"'));
+  # mjs: assert.ok(html.includes('Единая палитра DAK'));
+  # mjs: assert.ok(html.includes('data-app="mora-commons"'));
+  # mjs: assert.ok(css.includes(':root[data-theme="dak"]'));
+  # mjs: assert.ok(!/data-theme="(amber|dark|light)"/.test(css));
+  # mjs: assert.ok(css.includes("#FFD700"));
+  # mjs: assert.ok(css.includes(".commons-grid"));
+  make allowedColors := new Set(
+    # mjs: Object.values(palette)
+      # mjs: .filter((color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))
+      # mjs: .map((color) => color.toLowerCase())
+  # mjs: );
+  make cssColors := [...css.matchAll(/#[0-9a-f]{6}/gi)].map((match) => match[0].toLowerCase())
+  # mjs: assert.ok(cssColors.every((color) => allowedColors.has(color)), "CSS uses only DAK palette colors");
+  make inlineColors := [...html.matchAll(/#[0-9a-f]{6}/gi)].map((match) => match[0].toLowerCase())
+  # mjs: assert.ok(inlineColors.every((color) => allowedColors.has(color)), "HTML and SVG use only DAK palette colors");
+  # mjs: assert.ok(js.includes('document.documentElement.dataset.theme = "dak"'));
+  # mjs: assert.ok(!js.includes("nextTheme"));
+  # mjs: assert.ok(!js.includes("data-setup-theme"));
+  # mjs: assert.ok(!html.includes('data-action="toggle-theme"'));
+  # mjs: assert.ok(serviceWorker.includes("mora-shell-v10-dak"));
+  # mjs: assert.ok(serviceWorker.includes("./local-store.js"));
+  # mjs: assert.ok(serviceWorker.includes("./commons-catalog.js"));
+  # mjs: assert.ok(serviceWorker.includes("./core.js"));
+  # mjs: assert.ok(serviceWorker.includes("self.location.origin"));
+# mjs: });
+
+
+# mjs: test("glass materials preserve readable layering and accessibility fallbacks", () => {
+  # mjs: assert.equal(theme.materials.backgroundGlass.fill, "#070707");
+  # mjs: assert.equal(theme.materials.interactiveSurface.blurPx, 0);
+  # mjs: assert.equal(theme.materials.maxNestedLayers, 2);
+  # mjs: assert.ok(theme.materials.backgroundGlass.blurPx >= theme.materials.contentGlass.blurPx);
+  # mjs: assert.equal(theme.powerProfiles.saver.maxBlurPx, 0);
+  # mjs: assert.equal(theme.accessibility.reducedTransparencySupported, true);
+  # mjs: assert.equal(theme.accessibility.reducedMotionSupported, true);
+  # mjs: assert.ok(contrastRatio(palette.text, palette.page) >= 7);
+  # mjs: assert.ok(contrastRatio(palette.onBrand, palette.brand) >= 4.5);
+  # mjs: assert.ok(contrastRatio(palette.onDanger, palette.danger) >= 4.5);
+# mjs: });
+}}

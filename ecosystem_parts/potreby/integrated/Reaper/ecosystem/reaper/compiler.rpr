@@ -1,0 +1,28 @@
+# Reaper compiler/build contract. This validates build evidence; it does not
+# claim that a declared backend has emitted or executed a native artifact.
+
+export craft valid_compiler_target(target) {
+    yield contains(["host-x86_64-linux", "host-x86_64-windows", "host-aarch64-linux", "e2k-linux", "wasm32-wasi"], target)
+}
+
+export craft valid_compiler_artifact(artifact) {
+    when kind(artifact) != "list" or size(artifact) != 5 {
+        yield false
+    }
+    when kind(artifact[0]) != "text" or kind(artifact[1]) != "text" or kind(artifact[2]) != "text" or kind(artifact[3]) != "text" or kind(artifact[4]) != "text" {
+        yield false
+    }
+    when not contains(["python-reference", "native-c17-subset", "dabi64-object", "volt15-intrinsic"], artifact[0]) {
+        yield false
+    }
+    when size(artifact[2]) != 64 or size(artifact[3]) != 64 or size(trim(artifact[4])) == 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft valid_build_request(target, backend, optimization) {
+    yield valid_compiler_target(target)
+        and contains(["python-reference", "native-c17-subset", "dabi64-object", "volt15-intrinsic"], backend)
+        and contains(["O0", "O1", "O2", "O3", "Os"], optimization)
+}

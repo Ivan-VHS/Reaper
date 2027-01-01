@@ -1,0 +1,48 @@
+import "../core/capabilities.rpr" as capabilities
+
+# Stable action registry. Backend gates stop unavailable controls from pretending to work.
+export craft action_catalog() {
+    yield [
+        ["project.new", "project-model", "Create an in-memory project model"],
+        ["project.open", "project-persistence", "Open a stored project"],
+        ["project.save", "project-persistence", "Persist project atomically"],
+        ["edit.undo", "contract", "Undo the latest edit operation"],
+        ["edit.redo", "contract", "Redo the latest edit operation"],
+        ["playback.toggle", "codec-decode", "Start or stop the native viewer playback"],
+        ["timeline.split", "timeline-policy", "Split selected clip at playhead"],
+        ["timeline.zoom_fit", "contract", "Fit the timeline range to the viewer width"],
+        ["animation.add_keyframe", "keyframe-policy", "Add a keyframe record"],
+        ["generation.focus_prompt", "contract", "Focus the generation prompt editor"],
+        ["generation.analyze_prompt", "contract", "Validate prompt and infer content profile requirements"],
+        ["generation.plan_sequence", "story-plan-contract", "Build and validate scenes and shots"],
+        ["generation.compile_shots", "shot-director", "Compile shot prompts and continuity packets"],
+        ["generation.build_host_manifest", "provider-adapter-abi", "Build a credential-free DIND host job manifest"],
+        ["generation.review_output", "generated-output-validation", "Validate generated media metadata and provenance"],
+        ["generation.submit", "generation-inference", "Run a qualified AI generation provider"],
+        ["render.enqueue", "render-engine", "Submit a render job"],
+        ["delivery.validate", "contract", "Validate delivery manifest"]
+    ]
+}
+
+export craft action_registered(action_id) {
+    each action in action_catalog() {
+        when action[0] == action_id { yield true }
+    }
+    yield false
+}
+
+export craft action_state(action_id) {
+    each action in action_catalog() {
+        when action[0] == action_id {
+            when action[1] == "contract" { yield ["available", action[2]] }
+            when capabilities.capability_state(action[1]) == "contract" { yield ["available", action[2]] }
+            when capabilities.capability_state(action[1]) == "implemented" { yield ["available", action[2]] }
+            yield ["disabled", action[2] ++ " — required backend is not qualified."]
+        }
+    }
+    yield ["unknown", "Action is not registered."]
+}
+
+export craft action_requires_confirmation(action_id) {
+    yield action_id == "project.open" or action_id == "project.save" or action_id == "render.enqueue" or action_id == "generation.submit"
+}

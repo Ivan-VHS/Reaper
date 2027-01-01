@@ -1,0 +1,83 @@
+# Converted from Python: integrated/Reaper/tests/test_ui_builder.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.ui_builder import UIBuilderError, UIComponent, UIDesign, default_design, load_design_from_source, serialize_ui_declaration, upsert_ui_source, validate_design
+# class ReaperUIBuilderModelTests(unittest.TestCase)
+craft ReaperUIBuilderModelTests__test_default_design_round_trips_through_reaper_source(self) {
+    make design := default_design()
+    make source := serialize_ui_declaration(design)
+    make loaded := load_design_from_source(source)
+    make _ := self["assertEqual"](loaded, design)
+    make _ := self["assertIn"]("make ui :=", source)
+    make _ := self["assertIn"]("reaper.studio-ui.v1", source)
+}
+
+craft ReaperUIBuilderModelTests__test_nested_components_and_unicode_round_trip(self) {
+    make design := UIDesign("Студийный профиль", UIComponent("column", "screen", {"gap": 10, "padding": 18, "tone": "surface"}, [UIComponent("text", "heading", {"text": "Налаштування профілю", "size": "title"}), UIComponent("card", "audio_card", {"gap": 6, "padding": 12, "tone": "raised"}, [UIComponent("input", "profile_name", {"text": "Studio Master", "placeholder": "Назва профілю"}), UIComponent("checkbox", "limiter", {"text": "Peak limiter", "checked": true}), UIComponent("slider", "gain", {"text": "Gain", "minimum": (-24), "maximum": 12, "value": (-3.5)})]), UIComponent("button", "save", {"text": "Зберегти профіль", "variant": "primary"})]))
+    make loaded := load_design_from_source(serialize_ui_declaration(design))
+    make _ := self["assertEqual"](loaded, design)
+}
+
+craft ReaperUIBuilderModelTests__test_ui_declaration_executes_in_reference_runtime(self) {
+    vary source := serialize_ui_declaration(default_design())
+    change source := (source + "\nemit ui.schema\nemit ui.version\nemit ui.root.type\n")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "<ui-builder-test>")
+    make _ := self["assertEqual"](output, ["reaper.studio-ui.v1", "1", "column"])
+}
+
+craft ReaperUIBuilderModelTests__test_upsert_preserves_other_source_and_replaces_only_ui_declaration(self) {
+    make first := default_design()
+    make source := (("# keep this comment\nmake title := \"Existing program\"\n" + serialize_ui_declaration(first)) + "\nemit title\n")
+    make changed := UIDesign("Updated screen", UIComponent("column", "root", {"gap": 8, "padding": 12, "tone": "surface"}, [UIComponent("text", "headline", {"text": "Updated"})]))
+    make updated := upsert_ui_source(source, changed, "main.rpr")
+    make _ := self["assertTrue"](updated["startswith"]("# keep this comment\nmake title := \"Existing program\""))
+    make _ := self["assertTrue"](updated["endswith"]("\nemit title\n"))
+    make _ := self["assertEqual"](updated["count"]("make ui :="), 1)
+    make _ := self["assertEqual"](load_design_from_source(updated, "main.rpr"), changed)
+    make _ := self["assertIn"]("make title := \"Existing program\"", updated)
+}
+
+craft ReaperUIBuilderModelTests__test_upsert_appends_ui_declaration_without_rewriting_program(self) {
+    make source := "make answer := 42\nemit answer\n"
+    make updated := upsert_ui_source(source, default_design(), "main.rpr")
+    make _ := self["assertTrue"](updated["startswith"](source))
+    make _ := self["assertEqual"](load_design_from_source(updated), default_design())
+}
+
+craft ReaperUIBuilderModelTests__test_duplicate_ui_declarations_are_rejected(self) {
+    make declaration := serialize_ui_declaration(default_design())
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'more than one')
+    make _ := load_design_from_source(((declaration + "\n") + declaration))
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'more than one')
+    make _ := upsert_ui_source(((declaration + "\n") + declaration), default_design())
+}
+
+craft ReaperUIBuilderModelTests__test_duplicate_component_ids_and_invalid_properties_are_rejected(self) {
+    make duplicate := UIDesign("Duplicate IDs", UIComponent("column", "root", {}, [UIComponent("text", "same", {"text": "One"}), UIComponent("button", "same", {"text": "Two"})]))
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'duplicate component id')
+    make _ := validate_design(duplicate)
+    make invalid := UIDesign("Invalid slider", UIComponent("column", "root", {}, [UIComponent("slider", "gain", {"minimum": 10, "maximum": 0, "value": 5})]))
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'minimum <')
+    make _ := validate_design(invalid)
+}
+
+craft ReaperUIBuilderModelTests__test_leaf_components_cannot_have_children(self) {
+    make design := UIDesign("Invalid tree", UIComponent("column", "root", {}, [UIComponent("button", "save", {"text": "Save"}, [UIComponent("text", "child", {"text": "Not allowed"})])]))
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'leaf component')
+    make _ := validate_design(design)
+}
+
+craft ReaperUIBuilderModelTests__test_source_errors_are_reported_as_builder_errors(self) {
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'could not be parsed')
+    make _ := load_design_from_source("make ui := { broken: ")
+    # py-with: self.assertRaisesRegex(UIBuilderError, 'could not be parsed')
+    make _ := upsert_ui_source("make value := }", default_design())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

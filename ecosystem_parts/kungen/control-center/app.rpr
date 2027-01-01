@@ -1,0 +1,314 @@
+# Converted from JavaScript: control-center/app.js
+# Target language: Reaper (.rpr)
+
+# /* Ivan-VHS Control Center shell v1.1.0.
+ # * Keep catalog.json and product entry points repository-local.
+ # */
+make _ := (selector) => document.querySelector(selector)
+
+make STATUS_LABELS := Object.freeze({
+  # js: primary: "ОСНОВНАЯ",
+  # js: host: "HOST-ПРИЛОЖЕНИЕ",
+  # js: partial: "ЧАСТИЧНО / ПРОТОТИП",
+  # js: docs: "КОНТРАКТ / ДОКУМЕНТАЦИЯ",
+  # js: tool: "ИНСТРУМЕНТ"
+# js: });
+make ALLOWED_STATUSES := new Set(Object.keys(STATUS_LABELS))
+make REQUIRED_LINKS := ["repo", "readme", "architecture", "actions", "releases", "security"]
+# js: let catalog;
+vary activeFilter := "all"
+vary searchQuery := ""
+
+craft requireText(value, label) {
+  # js: if (typeof value !== "string" || value.trim() === "") {
+    # js: throw new Error(label + " must be a non-empty string");
+  }
+  yield value
+}
+
+craft validateRelativePath(value, label) {
+  # js: requireText(value, label);
+  # js: if (value.includes("\\") || value.includes("\0") || value.startsWith("/")) {
+    # js: throw new Error(label + " must be a repository-relative path");
+  }
+  make segments := value.split("/")
+  # js: if (segments.some((part) => !part || part === "." || part === ".." || part.includes(":"))) {
+    # js: throw new Error(label + " contains an unsafe path segment");
+  }
+  yield value
+}
+
+craft trustedRepositoryUrl(value, repository, label) {
+  # js: let url;
+  # js: try {
+    # js: url = new URL(requireText(value, label));
+  # js: } catch {
+    # js: throw new Error(label + " is not a valid absolute URL");
+  }
+
+  make repositoryRoot := "/" + repository
+  make path := url.pathname.replace(/\/+$/, "")
+  # js: let decodedPath;
+  # js: try {
+    # js: decodedPath = decodeURIComponent(url.pathname);
+  # js: } catch {
+    # js: throw new Error(label + " contains an invalid escaped path");
+  }
+  # js: if (decodedPath.split("/").some((part) =>
+    # js: part === "." || part === ".." || part.includes("\\") || part.includes("\0")
+  # js: )) {
+    # js: throw new Error(label + " contains an unsafe URL path segment");
+  }
+  # js: if (
+    # js: url.protocol !== "https:" ||
+    # js: !url.href.startsWith("https://github.com/") ||
+    # js: url.hostname !== "github.com" ||
+    # js: url.username ||
+    # js: url.password ||
+    # js: url.port ||
+    # js: url.search ||
+    # js: url.hash ||
+    # js: (path !== repositoryRoot && !path.startsWith(repositoryRoot + "/"))
+  # js: ) {
+    # js: throw new Error(label + " must be an HTTPS link inside " + repository);
+  }
+  yield url.href
+}
+
+craft validateCatalog(value) {
+  # js: if (!value || typeof value !== "object" || Array.isArray(value)) {
+    # js: throw new Error("catalog root must be an object");
+  }
+
+  make product := requireText(value.product, "product")
+  make repository := requireText(value.repo, "repo")
+  # js: if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    # js: throw new Error("repo must use owner/name form");
+  }
+  # js: requireText(value.center, "center");
+  # js: requireText(value.tagline, "tagline");
+  # js: requireText(value.description, "description");
+
+  # js: if (!value.links || typeof value.links !== "object" || Array.isArray(value.links)) {
+    # js: throw new Error("links must be an object");
+  }
+  # js: for (const key of REQUIRED_LINKS) {
+    # js: trustedRepositoryUrl(value.links[key], repository, "links." + key);
+  }
+  make repoUrl := new URL(value.links.repo)
+  # js: if (repoUrl.pathname.replace(/\/+$/, "") !== "/" + repository) {
+    # js: throw new Error("links.repo must point to the exact repository root");
+  }
+
+  make main := value.mainApplication
+  # js: if (!main || typeof main !== "object" || Array.isArray(main)) {
+    # js: throw new Error("mainApplication must be an object");
+  }
+  # js: requireText(main.name, "mainApplication.name");
+  # js: requireText(main.role, "mainApplication.role");
+  # js: validateRelativePath(main.path, "mainApplication.path");
+  # js: if (!ALLOWED_STATUSES.has(main.status)) {
+    # js: throw new Error("mainApplication.status is not recognized");
+  }
+
+  # js: if (!Array.isArray(value.groups) || value.groups.length === 0) {
+    # js: throw new Error("groups must be a non-empty array");
+  }
+  make seenIds := new Set()
+  # js: for (const group of value.groups) {
+    # js: if (!group || typeof group !== "object" || Array.isArray(group)) {
+      # js: throw new Error("each group must be an object");
+    }
+    make id := requireText(group.id, "group.id")
+    # js: requireText(group.title, "group.title");
+    # js: if (!/^[a-z][a-z0-9_-]*$/.test(id) || seenIds.has(id)) {
+      # js: throw new Error("group ids must be unique lowercase identifiers");
+    }
+    # js: seenIds.add(id);
+    # js: if (!Array.isArray(group.items)) {
+      # js: throw new Error("group.items must be an array");
+    }
+    # js: for (const item of group.items) {
+      # js: if (!item || typeof item !== "object" || Array.isArray(item)) {
+        # js: throw new Error("each catalog item must be an object");
+      }
+      # js: requireText(item.name, "item.name");
+      # js: requireText(item.detail, "item.detail");
+      # js: validateRelativePath(item.path, "item.path");
+      # js: if (!ALLOWED_STATUSES.has(item.status)) {
+        # js: throw new Error("item.status is not recognized");
+      }
+    }
+  }
+  yield value
+}
+
+craft pathUrl(path) {
+  # js: validateRelativePath(path, "catalog path");
+  make file := /\.[\w-]+$/.test(path) || path === "CMakeLists.txt" || path === "Makefile"
+  make kind := file ? "blob" : "tree"
+  make encodedPath := path.split("/").map(encodeURIComponent).join("/")
+  yield catalog.links.repo + "/" + kind + "/main/" + encodedPath
+}
+
+craft addLink(root, url, label) {
+  make link := document.createElement("a")
+  # js: link.textContent = label;
+  # js: link.href = url;
+  # js: link.target = "_blank";
+  # js: link.rel = "noopener noreferrer";
+  # js: root.append(link);
+}
+
+craft renderFilters() {
+  make root := $("#filters")
+  # js: root.replaceChildren();
+  make groups := [{ id: "all", title: "ВСЕ СЛОИ" }, ...catalog.groups]
+
+  # js: for (const group of groups) {
+    make button := document.createElement("button")
+    # js: button.className = "filter" + (activeFilter === group.id ? " active" : "");
+    # js: button.textContent = group.title.toUpperCase();
+    # js: button.type = "button";
+    # js: button.setAttribute("aria-pressed", String(activeFilter === group.id));
+    # js: button.addEventListener("click", () => {
+      # js: activeFilter = group.id;
+      # js: renderFilters();
+      # js: renderCards();
+    # js: });
+    # js: root.append(button);
+  }
+}
+
+craft renderCards() {
+  make root := $("#cards")
+  # js: root.replaceChildren();
+  vary visibleCount := 0
+
+  # js: for (const group of catalog.groups) {
+    # js: if (activeFilter !== "all" && activeFilter !== group.id) continue;
+
+    # js: for (const item of group.items) {
+      make searchable := (group.title + " " + item.name + " " + item.detail + " " + item.path).toLowerCase()
+      # js: if (searchQuery && !searchable.includes(searchQuery)) continue;
+
+      make card := document.createElement("article")
+      # js: card.className = "card";
+      make top := document.createElement("div")
+      # js: top.className = "cardTop";
+
+      make category := document.createElement("span")
+      # js: category.className = "category";
+      # js: category.textContent = group.title.toUpperCase();
+
+      make status := document.createElement("span")
+      # js: status.className = "pill";
+      # js: status.textContent = STATUS_LABELS[item.status];
+      # js: top.append(category, status);
+
+      make title := document.createElement("h3")
+      # js: title.textContent = item.name;
+      make detail := document.createElement("p")
+      # js: detail.textContent = item.detail;
+      # js: card.append(top, title, detail);
+
+      make bottom := document.createElement("div")
+      # js: bottom.className = "cardBottom";
+      make path := document.createElement("code")
+      # js: path.textContent = item.path;
+      # js: bottom.append(path);
+      # js: addLink(bottom, pathUrl(item.path), "ОТКРЫТЬ ↗");
+      # js: card.append(bottom);
+      # js: root.append(card);
+      # js: visibleCount += 1;
+    }
+  }
+
+  make totalCount := catalog.groups.reduce((sum, group) => sum + group.items.length, 0)
+  # js: $("#count").textContent = visibleCount + " / " + totalCount + " COMPONENTS";
+  # js: $("#empty").hidden = visibleCount !== 0;
+}
+
+craft renderCatalog() {
+  # js: document.title = catalog.center + " · " + catalog.product;
+  # js: $("#product").textContent = catalog.product.toUpperCase();
+  # js: $("#title").textContent = catalog.center;
+  # js: $("#tag").textContent = catalog.tagline;
+  # js: $("#desc").textContent = catalog.description;
+  # js: $("#repoName").textContent = catalog.repo + " / MAIN";
+
+  # js: $("#mainName").textContent = catalog.mainApplication.name;
+  # js: $("#mainRole").textContent = catalog.mainApplication.role;
+  # js: $("#mainPath").textContent = catalog.mainApplication.path;
+  # js: $("#mainStatus").textContent = STATUS_LABELS[catalog.mainApplication.status];
+  # js: $("#mainLink").href = pathUrl(catalog.mainApplication.path);
+
+  # js: $("#repo").href = catalog.links.repo;
+  # js: $("#actions").href = catalog.links.actions;
+  # js: $("#releases").href = catalog.links.releases;
+  # js: $("#footRepo").textContent = catalog.repo;
+
+  make total := catalog.groups.reduce((sum, group) => sum + group.items.length, 0)
+  make apps := catalog.groups.find((group) => group.id === "apps")?.items.length || 0
+  # js: for (const [value, label] of [
+    # js: [catalog.groups.length, "PROGRAM LAYERS"],
+    # js: [total, "CATALOGUE ENTRIES"],
+    # js: [apps + 1, "APP ENTRY POINTS"]
+  # js: ]) {
+    make stat := document.createElement("div")
+    # js: stat.className = "stat";
+    make number := document.createElement("b")
+    # js: number.textContent = String(value);
+    make caption := document.createElement("span")
+    # js: caption.textContent = label;
+    # js: stat.append(number, caption);
+    # js: $("#stats").append(stat);
+  }
+
+  # js: renderFilters();
+  # js: renderCards();
+  # js: for (const [label, url] of [
+    # js: ["README", catalog.links.readme],
+    # js: ["ARCHITECTURE", catalog.links.architecture],
+    # js: ["SECURITY", catalog.links.security]
+  # js: ]) {
+    # js: addLink($("#quickLinks"), url, label + " ↗");
+  }
+
+  # js: $("#q").addEventListener("input", (event) => {
+    # js: searchQuery = event.target.value.trim().toLowerCase();
+    # js: renderCards();
+  # js: });
+  # js: document.addEventListener("keydown", (event) => {
+    # js: if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      # js: event.preventDefault();
+      # js: $("#q").focus();
+    }
+    # js: if (event.key === "/" && document.activeElement !== $("#q")) {
+      # js: event.preventDefault();
+      # js: $("#q").focus();
+    }
+    # js: if (event.key === "Escape") {
+      # js: $("#q").value = "";
+      # js: searchQuery = "";
+      # js: renderCards();
+    }
+  # js: });
+}
+
+craft start() {
+  # js: try {
+    make response := await fetch("./catalog.json", {
+      # js: cache: "no-store",
+      # js: headers: { Accept: "application/json" }
+    # js: });
+    # js: if (!response.ok) throw new Error("HTTP " + response.status);
+    # js: catalog = validateCatalog(await response.json());
+    # js: renderCatalog();
+  # js: } catch (error) {
+    # js: $("#title").textContent = "Каталог не загружен";
+    # js: $("#desc").textContent = "Проверь control-center/catalog.json и пути приложений. " + error.message;
+  }
+}
+
+# js: start();

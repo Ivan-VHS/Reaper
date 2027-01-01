@@ -1,0 +1,63 @@
+# Feature-film scene plan. Replace the workflow payload with a real Comfy API v2 workflow.
+import "../../src/ai_video_v4/dind_main.rpr" as dind
+
+make project := {
+    "project_id": "film-scene-001",
+    "title": "Blue Hour Crossing",
+    "kind": "film",
+    "style_id": "film",
+    "global_look": "naturalistic production design, blue-hour ambience, controlled highlight rolloff",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "duration_seconds": 5,
+    "color_space": "ACEScg",
+    "hdr": false,
+    "seed": 33017
+}
+
+make shot := {
+    "id": "bridge-wide-001",
+    "prompt": "A commuter train moves across a steel bridge above a river at blue hour, city lights beginning to appear",
+    "duration_seconds": 5,
+    "style_id": "film",
+    "seed": 33017,
+    "camera_id": "tracking",
+    "lighting": "motivated blue-hour ambient light and practical city lights",
+    "composition": "wide establishing frame with strong leading lines and layered depth",
+    "motion": "steady lateral camera track, natural train motion and water movement",
+    "lens_profile": "helios_44_2",
+    "negative_prompt": "no geometry warping, no duplicated train cars, no artificial flicker",
+    "character_lock": "",
+    "reference_images": [],
+    "guidance": 5.5,
+    "keyframes": [[0, "train_enters_frame"], [60, "mid_bridge"], [119, "train_exits_frame"]],
+    "inbetween_mode": "provider_temporal_interpolation",
+    "timing_curve": "smoothstep",
+    "exposure_mode": "continuous",
+    "model_id": "select-in-host-workflow",
+    "sampler": "provider_default",
+    "steps": 32,
+    "denoise": 0.70,
+    "simulate_cloth": false,
+    "simulate_hair": false,
+    "simulate_particles": false,
+    "simulate_fluid": true,
+    "simulate_destruction": false
+}
+
+make provider := {
+    "provider_id": "comfy.api.v2",
+    "capabilities": ["text_to_video", "temporal_consistency"],
+    "max_frames_per_job": 48
+}
+
+make workflow := {
+    "workflow_id": "select-feature-film-workflow",
+    "format": "comfy_api_v2_workflow",
+    "workflow_payload": {}
+}
+
+make plan := dind["prepare_video_generation"](project, [shot], provider, workflow)
+emit "Feature-film plan status: " ++ plan[0]
+emit plan[1]

@@ -1,0 +1,127 @@
+# Converted from Python: integrated/DAK/tests/test_app_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft load_json(relative_path) {
+    # py-with: (ROOT / relative_path).open(encoding='utf-8')
+    yield json["load"](stream)
+}
+
+# class ApplicationCatalogTests(unittest.TestCase)
+# @classmethod
+craft ApplicationCatalogTests__setUpClass(cls) {
+    # py-assign: cls.catalog = load_json('catalogs/preinstalled-applications.v1.json')
+    vary _tmp_assign := load_json("catalogs/preinstalled-applications.v1.json")
+    # py-assign: cls.schema = load_json('schemas/preinstalled-applications.v1.schema.json')
+    change _tmp_assign := load_json("schemas/preinstalled-applications.v1.schema.json")
+}
+
+craft ApplicationCatalogTests__test_catalog_matches_its_schema(self) {
+    make _ := Draft202012Validator["check_schema"](self["schema"])
+    make _ := Draft202012Validator(self["schema"], FormatChecker())["validate"](self["catalog"])
+}
+
+craft ApplicationCatalogTests__test_all_twenty_two_first_party_applications_are_present(self) {
+    make expected := ["cockos", "kavun", "ka-bon", "gloverty", "po", "illidia", "unify", "sestem", "setupup", "orriganize", "abriganza", "olaab", "concrete-thump", "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe", "jora", "beelzebub-av"]
+    make actual := "{item['id'] for item in self.catalog['applications']}"
+    make _ := self["assertEqual"](actual, expected)
+    make _ := self["assertEqual"](len(self["catalog"]["applications"]), 22)
+}
+
+craft ApplicationCatalogTests__test_jora_is_a_user_space_factory_with_explicit_boundaries(self) {
+    make app := next("(item for item in self.catalog['applications'] if item['id'] == 'jora')")
+    make _ := self["assertIn"]("component_formula_parser", app["capabilities"])
+    make _ := self["assertTrue"](any("('No public store backend' in item for item in app['boundaries'])"))
+    make _ := self["assertEqual"](app["prototype_status"], "partial")
+}
+
+craft ApplicationCatalogTests__test_native_shell_and_application_maturity_are_not_conflated(self) {
+    make _ := self["assertEqual"](self["catalog"]["maturity_status"], "specified")
+    make native_shell := self["catalog"]["native_shell"]
+    make _ := self["assertEqual"](native_shell["maturity_status"], "implemented")
+    make _ := self["assertEqual"](native_shell["runtime"], "tkinter")
+    make _ := self["assertIn"]("not the DAK compositor", native_shell["scope"])
+    each app in self["catalog"]["applications"] {
+        make expected_maturity := pick((app["id"] in ["jora", "beelzebub-av"]), "partial", "specified")
+        make _ := self["assertEqual"](app["maturity_status"], expected_maturity)
+        make _ := self["assertEqual"](app["prototype_status"], "partial")
+    }
+}
+
+craft ApplicationCatalogTests__test_every_workflow_has_valid_endpoints_and_user_consent(self) {
+    make app_ids := "{item['id'] for item in self.catalog['applications']}"
+    make _ := self["assertEqual"](len(self["catalog"]["workflows"]), 10)
+    each workflow in self["catalog"]["workflows"] {
+        make _ := self["assertIn"](workflow["source"], app_ids)
+        make _ := self["assertIn"](workflow["target"], app_ids)
+        make _ := self["assertTrue"](workflow["user_consent_required"])
+    }
+}
+
+craft ApplicationCatalogTests__test_unify_transfer_schema_and_bounds_are_registered(self) {
+    make transfer_schema := load_json("schemas/unify.transfer.v1.schema.json")
+    make _ := Draft202012Validator["check_schema"](transfer_schema)
+    make contract := next("(item for item in self.catalog['interfaces'] if item['id'] == 'unify.transfer.v1')")
+    make _ := self["assertEqual"](contract["schema"], "schemas/unify.transfer.v1.schema.json")
+    make _ := self["assertEqual"](contract["max_package_bytes"], ((20 * 1024) * 1024))
+    make _ := self["assertEqual"](contract["max_clip_bytes"], ((12 * 1024) * 1024))
+}
+
+craft ApplicationCatalogTests__test_native_shell_files_and_documentation_targets_exist(self) {
+    make expected_paths := ["tools/compat/duckos/desktop/native_ui.py", "ecosystem/mora/index.html", "ecosystem/mora/app.js", "tools/desktop-host/data/apps.json", "ecosystem/mora/commons-catalog.js", "ecosystem/mora/styles.css", "docs/PREINSTALLED_APPLICATIONS.md", "docs/UNIFY_TRANSFER_FORMAT_V1.md", "schemas/unify.transfer.v1.schema.json", "catalogs/dak-base-applications.v1.yaml", "docs/BEELZEBUB_AV.md", "schemas/beelzebub.scan-report.v1.schema.json"]
+    each relative in expected_paths {
+        # py-with: self.subTest(path=relative)
+        make _ := self["assertTrue"]((ROOT / relative)["is_file"](), relative)
+    }
+}
+
+craft ApplicationCatalogTests__test_native_launcher_registry_mentions_all_application_names(self) {
+    make registry := load_json("mora/apps.json")
+    make expected := "{'kabon' if item['id'] == 'ka-bon' else item['id'] for item in self.catalog['applications']}"
+    make actual := "{item['id'] for item in registry['built_in_apps']}"
+    make _ := self["assertTrue"](expected["issubset"](actual))
+    make _ := self["assertTrue"](all("(item.get('execution_surface') == 'mora-panel' for item in registry['built_in_apps'])"))
+    make native_source := (ROOT / "tools/compat/duckos/desktop/native_ui.py")["read_text"]("utf-8")
+    make _ := self["assertIn"]("import tkinter", native_source)
+    make _ := self["assertIn"]("class DesktopWindow", native_source)
+    make desktop := (ROOT / "ecosystem/mora/index.html")["read_text"]("utf-8")
+    make app_source := (ROOT / "ecosystem/mora/app.js")["read_text"]("utf-8")
+    each name in ["Cockos", "Kavun", "Ka-bon", "Gloverty", "Po", "Illidia", "Unify", "Sestem", "SetupUP", "Orriganize", "Abriganza", "Olaab", "Concrete Thump", "Seu-Beu", "Love-IL", "Poi", "Poi-2", "Po-2", "GameCharager", "EXEdotEXE", "Beelzebub AV"] {
+        # py-with: self.subTest(app=name)
+        make _ := self["assertIn"](name, (desktop + app_source))
+    }
+    make _ := self["assertIn"]("id=\"extension-app-grid\"", desktop)
+    make _ := self["assertIn"]("EXTENSION_STORAGE_PREFIX", app_source)
+    make _ := self["assertIn"]("case \"news\":", app_source)
+    make _ := self["assertIn"]("initializeNewsPanel", app_source)
+    make _ := self["assertIn"]("GDELT DOC 2.0", (ROOT / "ecosystem/mora/app.js")["read_text"]("utf-8"))
+}
+
+craft ApplicationCatalogTests__test_beelzebub_report_schema_and_native_security_boundaries(self) {
+    make report_schema := load_json("schemas/beelzebub.scan-report.v1.schema.json")
+    make _ := Draft202012Validator["check_schema"](report_schema)
+    make app := next("(item for item in self.catalog['applications'] if item['id'] == 'beelzebub-av')")
+    make _ := self["assertEqual"](app["maturity_status"], "partial")
+    make _ := self["assertIn"]("user_approved_file_quarantine", app["capabilities"])
+    make _ := self["assertTrue"](any("('kernel minifilter' in value for value in app['boundaries'])"))
+    make _ := self["assertIn"]("security.executable-to-beelzebub-av.v1", "{item['id'] for item in self.catalog['workflows']}")
+}
+
+craft ApplicationCatalogTests__test_dak_catalog_is_present_and_remains_design_only(self) {
+    make catalog := (ROOT / "catalogs/dak-base-applications.v1.yaml")["read_text"]("utf-8")
+    make _ := self["assertIn"]("status: design", catalog)
+    make _ := self["assertIn"]("id: dak.settings", catalog)
+    each app_id in ["sestem", "setupup", "orriganize", "abriganza", "olaab", "concrete-thump", "seu-beu", "love-il", "poi", "poi-2", "po-2", "gamecharager", "exedotexe", "beelzebub-av"] {
+        # py-with: self.subTest(app=app_id)
+        make _ := self["assertIn"](("id: dak." + app_id), catalog)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

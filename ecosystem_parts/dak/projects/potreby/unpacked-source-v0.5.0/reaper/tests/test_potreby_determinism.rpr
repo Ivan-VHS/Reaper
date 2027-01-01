@@ -1,0 +1,106 @@
+# Deterministic Reaper acceptance tests for Potreby 0.6.x.
+import "../source/potreby_determinism.rpr" as deterministic
+import "../source/potreby_netcode.rpr" as netcode
+import "../source/potreby_timeline.rpr" as timeline
+import "../source/potreby_mods.rpr" as mods
+import "../source/potreby_engine.rpr" as engine
+import "../source/potreby_ai.rpr" as ai
+
+assert(deterministic["q16_mul"](32768, 32768) == ["ok", 16384], "Q16.16 multiply")
+assert(deterministic["q16_div"](32768, 65536) == ["ok", 32768], "Q16.16 divide")
+assert(deterministic["q24_8_mul"](512, 256) == ["ok", 512], "Q24.8 multiply")
+assert(deterministic["q16_mul"](2147483647, 2147483647)[0] == "overflow", "fixed-point overflow")
+assert(deterministic["q16_div"](1, 0)[0] == "invalid", "division by zero")
+assert(deterministic["rng_next"](1) == [270369, 270369], "xorshift32 known vector")
+assert(deterministic["rng_next"](0) == [], "zero PRNG state rejected")
+assert(deterministic["seed_for_match"](1, 2, 1, 0) == 66211, "match seed known vector")
+
+make world := engine["make_world"](1, 2, 1)
+assert(size(world) == 12, "world carries deterministic PRNG state")
+assert(netcode["world_record_valid"](world), "world state validates")
+assert(world[11] == 66211, "initial match seed is stable")
+make first_tick := engine["step_world"](world, [1, false, 0], [0, false, 0])
+assert(first_tick[2] == world[2] + 1, "one step advances one simulation tick")
+assert(first_tick[11] != world[11], "PRNG advances once per simulation tick")
+assert(deterministic["world_hash"](world) == deterministic["world_hash"](world), "state hash repeats")
+assert(deterministic["world_hash"](world) != deterministic["world_hash"](first_tick), "changed state changes hash")
+
+# Hitstop is simulation-tick state: decrement one frame, freeze fighters and round timer.
+make frozen_world := [
+    world[0], world[1], world[2], world[3], world[4], world[5],
+    2, world[7], world[8], world[9], world[10], world[11]
+]
+make frozen_tick := engine["step_world"](frozen_world, [1, false, 1], [0, false, 0])
+assert(frozen_tick[6] == 1 and frozen_tick[2] == frozen_world[2] + 1, "hitstop counts down per tick")
+assert(frozen_tick[3] == frozen_world[3] and frozen_tick[0] == frozen_world[0], "hitstop freezes combat and timer")
+
+# Raw samples and resolved input packets are separate schemas.
+make raw := [1000, 7, 1, true, 2, 2]
+assert(netcode["raw_input_valid"](raw), "raw HID sample validates")
+assert(netcode["resolve_raw_input"](raw) == ["ok", [1, true, 0]], "cancel bit masks a button")
+make raw_clear := [1016, 7, -1, false, 2, 0]
+assert(netcode["resolve_raw_input"](raw_clear) == ["ok", [-1, false, 2]], "uncancelled command resolves")
+assert(not netcode["input_packet_valid"]([0, false, 9]), "invalid command button rejected")
+
+# RTT + jitter sizing and bounded state ring.
+assert(netcode["rollback_window_for_rtt"](90, 22) == ["ok", 9], "rollback window includes RTT/jitter")
+assert(netcode["rollback_window_for_rtt"](2000, 1000)[0] == "over-budget", "large RTT is not silently under-sized")
+make ring := netcode["snapshot_ring_create"](2)[1]
+change ring := netcode["snapshot_ring_append"](ring, world)[1]
+change ring := netcode["snapshot_ring_append"](ring, first_tick)[1]
+make second_tick := engine["step_world"](first_tick, [0, false, 0], [0, false, 0])
+change ring := netcode["snapshot_ring_append"](ring, second_tick)[1]
+assert(size(ring[2]) == 2 and ring[2][0][0] == first_tick[2], "snapshot ring remains bounded")
+assert(netcode["snapshot_ring_find"](ring, first_tick[2])[0] == "found", "snapshot can be found by tick")
+
+# Replay is versioned input+seed+state-hash data, never framebuffer pixels.
+make replay := netcode["replay_create"](world[11], 60)[1]
+change replay := netcode["replay_append"](replay, [
+    first_tick[2], [0, false, 0], [0, false, 0], deterministic["world_hash"](first_tick)
+])[1]
+assert(netcode["replay_valid"](replay), "replay header and input log validate")
+assert(netcode["replay_append"](replay, [
+    first_tick[2], [0, false, 0], [0, false, 0], deterministic["world_hash"](first_tick)
+])[0] == "tick-regression", "duplicate replay tick rejected")
+
+make delta := netcode["snapshot_delta"](world, first_tick)[1]
+make applied := netcode["snapshot_delta_apply"](
+    deterministic["world_snapshot_vector"](world), delta
+)
+assert(applied[0] == "ok", "state delta applies to correct base hash")
+assert(applied[1] == deterministic["world_snapshot_vector"](first_tick), "delta reconstructs exact flat state")
+assert(netcode["snapshot_delta_apply"](
+    deterministic["world_snapshot_vector"](second_tick), delta
+)[0] == "invalid", "wrong delta base rejected")
+
+# Audio/render timecodes derive from the 60 Hz simulation tick.
+assert(timeline["tick_to_sample_index"](60, 48000) == ["ok", 48000], "tick-to-sample mapping")
+assert(timeline["sample_index_to_tick"](48000, 48000) == ["ok", 60], "sample-to-tick mapping")
+assert(timeline["interpolate_q16"](0, 65536, 32768) == ["ok", 32768], "fixed-point presentation interpolation")
+assert(timeline["audio_cue_valid"]([60, 48000, 1, 1, 65536, 0, "impact"], 48000), "sample aligned audio cue")
+
+# Mod manifests are ABI pinned; composition is deterministic and training-only reload is allowed.
+make manifest := [
+    "potreby.mod-kit.v1", "example.mod", [1, 0, 0], 10,
+    deterministic["SIM_ABI"], 1024, 2, "example.mod",
+    ["fighter.ivan.palette"], [],
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", true
+]
+assert(mods["mod_manifest_valid"](manifest, deterministic["SIM_ABI"], [], []), "signed mod manifest validates")
+assert(not mods["mod_manifest_valid"](manifest, "wrong-abi", [], []), "ABI mismatch rejected")
+assert(not mods["hot_reload_allowed"]("arcade_mode"), "live match hot reload disabled")
+assert(mods["hot_reload_allowed"]("training_mode"), "training hot reload enabled")
+make compiled := mods["compile_runtime_tables"](
+    [["fighter.ivan", 1000]], [manifest], deterministic["SIM_ABI"], [], [], "training_mode"
+)
+assert(compiled[0] == "compiled", "validated mod tables compile immutably")
+assert(mods["compile_runtime_tables"](
+    [["fighter.ivan", 1000]], [manifest], deterministic["SIM_ABI"], [], [], "arcade_mode"
+)[0] == "denied", "live match mod reload denied")
+
+# CPU decision consumes the match-seeded generator and returns a bounded command.
+make cpu_command := ai["choose_cpu_input_at_tick"](
+    world[1], world[0], 3, world[2], world[11]
+)
+assert(netcode["input_packet_valid"](cpu_command), "CPU command validates")
+emit "POTREBY_DETERMINISM_ROLLBACK_V1:PASS"

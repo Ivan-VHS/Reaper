@@ -1,0 +1,98 @@
+# DIND virtual camera, camera moves and Soviet lens character profiles.
+import "core.rpr" as core
+
+export craft dind_lens_catalog() {
+    yield [
+        ["Helios-44", 58, 2.0, "Biotar-style swirl", "M42"],
+        ["Helios-44-2", 58, 2.0, "swirl bokeh and gentle veiling", "M42"],
+        ["Helios-44M", 58, 2.0, "swirl bokeh with multi-coating variants", "M42"],
+        ["Helios-40", 85, 1.5, "portrait compression and pronounced swirl", "M42"],
+        ["Helios-81N", 50, 2.0, "Nikon F vintage rendering", "Nikon F"],
+        ["Industar-50-2", 50, 3.5, "compact Tessar character", "M42"],
+        ["Industar-61", 52, 2.8, "Tessar micro-contrast", "M42"],
+        ["Industar-61 L/Z", 50, 2.8, "close-focus and restrained flare", "M42"],
+        ["Industar-69", 28, 2.8, "compact wide-angle rendering", "M39"]
+    ]
+}
+
+export craft dind_lens_profile(name) {
+    when not core["dind_text_valid"](name, 1, 96) {
+        yield [false, "lens name is invalid"]
+    }
+    vary found := nothing
+    each lens in dind_lens_catalog() {
+        when lens[0] == name {
+            change found := lens
+        }
+    }
+    when found == nothing {
+        yield [false, "lens profile is not in the DIND optical catalogue"]
+    }
+    yield [true, found]
+}
+
+export craft dind_camera_valid(camera) {
+    when kind(camera) != "map" {
+        yield false
+    }
+    when not core["dind_text_valid"](get(camera, "lens", nothing), 1, 96) or
+         not core["dind_number_valid"](get(camera, "focal_length_mm", 0), 10, 300) or
+         not core["dind_number_valid"](get(camera, "f_stop", 0), 0.7, 32) or
+         not core["dind_number_valid"](get(camera, "focus_distance_m", 0), 0.05, 10000) {
+        yield false
+    }
+    when not core["dind_number_valid"](get(camera, "sensor_width_mm", 0), 8, 70) or
+         not core["dind_number_valid"](get(camera, "sensor_height_mm", 0), 4, 50) {
+        yield false
+    }
+    when not contains(["manual", "continuous", "rack"], get(camera, "focus_mode", "manual")) {
+        yield false
+    }
+    yield dind_lens_profile(get(camera, "lens", ""))[0]
+}
+
+export craft dind_camera_move_valid(move) {
+    when kind(move) != "map" or
+         not contains(["static", "dolly", "crane", "pan", "tilt", "orbit", "tracking", "handheld"],
+            get(move, "kind", "")) {
+        yield false
+    }
+    make keys := get(move, "keyframes", nothing)
+    when kind(keys) != "list" or len(keys) < 2 or len(keys) > 65536 {
+        yield false
+    }
+    vary previous_frame := -1
+    each keyframe in keys {
+        when kind(keyframe) != "map" or
+             not core["dind_integer_valid"](get(keyframe, "frame", -1), 0, 2592000) or
+             not core["dind_number_valid"](get(keyframe, "x", nothing), -1000000, 1000000) or
+             not core["dind_number_valid"](get(keyframe, "y", nothing), -1000000, 1000000) or
+             not core["dind_number_valid"](get(keyframe, "z", nothing), -1000000, 1000000) or
+             not core["dind_number_valid"](get(keyframe, "pan", 0), -360, 360) or
+             not core["dind_number_valid"](get(keyframe, "tilt", 0), -180, 180) or
+             not core["dind_number_valid"](get(keyframe, "roll", 0), -180, 180) {
+            yield false
+        }
+        when get(keyframe, "frame", -1) <= previous_frame {
+            yield false
+        }
+        change previous_frame := get(keyframe, "frame", -1)
+    }
+    yield true
+}
+
+export craft dind_virtual_camera_profile(camera, move, stabilization, depth_of_field) {
+    when not dind_camera_valid(camera) or
+         not dind_camera_move_valid(move) or
+         kind(stabilization) != "boolean" or kind(depth_of_field) != "boolean" {
+        yield [false, "camera, move or optical switches are invalid"]
+    }
+    vary profile := map_new()
+    change profile := map_alter(profile, "schema", "dind.virtual-camera.v1")
+    change profile := map_alter(profile, "camera", camera)
+    change profile := map_alter(profile, "move", move)
+    change profile := map_alter(profile, "stabilization_requested", stabilization)
+    change profile := map_alter(profile, "depth_of_field_requested", depth_of_field)
+    change profile := map_alter(profile, "optical_simulation_state", "descriptor_only")
+    yield [true, profile]
+}

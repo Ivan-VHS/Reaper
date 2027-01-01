@@ -1,0 +1,188 @@
+# Converted from Python: tools/validate_assets.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby move, atlas, presentation-layer and WAV source manifests.
+# py-import: from __future__ import annotations
+# py-import: import argparse, hashlib, json, math, struct, sys, wave
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+craft load_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'{path}: cannot read JSON: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path}: root must be a JSON object')
+    }
+    yield value
+}
+
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ValueError(message)
+    }
+}
+
+craft validate_moveset(path) {
+    make data := load_json(path)
+    make _ := require((data["get"]("schema") == "potreby.moveset.v1"), "moveset: invalid schema identifier")
+    make _ := require((data["get"]("version") == 1), "moveset: unsupported version")
+    make moves := data["get"]("moves")
+    make _ := require((isinstance(moves, list) and moves), "moveset: moves must be a non-empty array")
+    make seen := set()
+    make required := ["id", "startup_frames", "active_frames", "recovery_frames", "damage", "hitstun_frames", "blockstun_frames", "range_units", "pushback_units", "hitstop_frames", "hitbox"]
+    each _item in enumerate(moves) {
+        make _ := require(isinstance(move, dict), "moveset: moves[" ++ text(index) ++ "] must be an object")
+        make _ := require((required <= move["keys"]()), "moveset: moves[" ++ text(index) ++ "] is missing required fields")
+        make move_id := move["id"]
+        make _ := require((isinstance(move_id, str) and move_id), "moveset: moves[" ++ text(index) ++ "].id is empty")
+        make _ := require((not (move_id in seen)), "moveset: duplicate move id " ++ text(move_id))
+        make _ := seen["add"](move_id)
+        each field in ["startup_frames", "active_frames", "recovery_frames", "hitstun_frames", "blockstun_frames"] {
+            make _ := require((isinstance(move[field], int) and (move[field] > 0)), "moveset: moves[" ++ text(index) ++ "]." ++ text(field) ++ " must be a positive integer")
+        }
+        make _ := require((isinstance(move["damage"], int) and (move["damage"] >= 0)), "moveset: moves[" ++ text(index) ++ "].damage must be non-negative")
+        make _ := require((isinstance(move["hitstop_frames"], int) and (move["hitstop_frames"] >= 0)), "moveset: moves[" ++ text(index) ++ "].hitstop_frames must be non-negative")
+        make _ := require((isinstance(move["range_units"], [int, float]) and (move["range_units"] > 0)), "moveset: moves[" ++ text(index) ++ "].range_units must be positive")
+        make _ := require((isinstance(move["pushback_units"], [int, float]) and (move["pushback_units"] >= 0)), "moveset: moves[" ++ text(index) ++ "].pushback_units must be non-negative")
+        make hitbox := move["hitbox"]
+        make _ := require(isinstance(hitbox, dict), "moveset: moves[" ++ text(index) ++ "].hitbox must be an object")
+        each field in ["forward_offset_units", "vertical_offset_units", "width_units", "height_units", "active_offset_frames"] {
+            make _ := require((field in hitbox), "moveset: moves[" ++ text(index) ++ "].hitbox." ++ text(field) ++ " is missing")
+        }
+        make _ := require(((hitbox["forward_offset_units"] >= 0) and (hitbox["width_units"] > 0) and (hitbox["height_units"] > 0)), "moveset: moves[" ++ text(index) ++ "] has invalid hitbox dimensions")
+        make _ := require(((0 <= hitbox["active_offset_frames"]) and (hitbox["active_offset_frames"] < move["active_frames"])), "moveset: moves[" ++ text(index) ++ "] active offset is outside active frames")
+    }
+    emit "moveset: " ++ text(len(moves)) ++ " move(s) valid"
+    yield len(moves)
+}
+
+craft validate_sprite_manifest(path, asset_root, strict_files) {
+    make data := load_json(path)
+    make _ := require((data["get"]("schema") == "potreby.sprite-atlas-manifest.v1"), "sprite manifest: invalid schema")
+    make atlases := data["get"]("atlases")
+    make _ := require((isinstance(atlases, list) and atlases), "sprite manifest: atlases must be non-empty")
+    make fighter_ids := set()
+    vary missing := 0
+    each _item in enumerate(atlases) {
+        # py-assign: grid, cell, dimensions, fighters = (atlas.get('grid'), atlas.get('cell_size'), atlas.get('atlas_dimensions'), atlas.get('fighters'))
+        vary _tmp_assign := [atlas["get"]("grid"), atlas["get"]("cell_size"), atlas["get"]("atlas_dimensions"), atlas["get"]("fighters")]
+        make grid := _tmp_assign[0]
+        make cell := _tmp_assign[1]
+        make dimensions := _tmp_assign[2]
+        make fighters := _tmp_assign[3]
+        make _ := require((isinstance(grid, list) and (len(grid) == 2) and all("(isinstance(x, int) and x > 0 for x in grid)")), "sprite manifest: atlas " ++ text(atlas_index) ++ " has invalid grid")
+        make _ := require((isinstance(cell, list) and (len(cell) == 2) and all("(isinstance(x, int) and x > 0 for x in cell)")), "sprite manifest: atlas " ++ text(atlas_index) ++ " has invalid cell_size")
+        make _ := require((isinstance(dimensions, list) and (len(dimensions) == 2)), "sprite manifest: atlas " ++ text(atlas_index) ++ " has invalid atlas_dimensions")
+        make _ := require((dimensions == [(grid[0] * cell[0]), (grid[1] * cell[1])]), "sprite manifest: atlas " ++ text(atlas_index) ++ " dimensions do not match grid x cell_size")
+        make _ := require((isinstance(fighters, list) and (len(fighters) == (grid[0] * grid[1]))), "sprite manifest: atlas " ++ text(atlas_index) ++ " fighter count does not fill the grid")
+        each fighter in fighters {
+            make fighter_id := fighter["get"]("id")
+            make _ := require((isinstance(fighter_id, int) and (fighter_id > 0)), "sprite manifest: invalid fighter id")
+            make _ := require((not (fighter_id in fighter_ids)), "sprite manifest: duplicate fighter id " ++ text(fighter_id))
+            make _ := fighter_ids["add"](fighter_id)
+            # py-assign: rect, sprite = (fighter.get('atlas_rect', {}), fighter.get('sprite_rect', {}))
+            change _tmp_assign := [fighter["get"]("atlas_rect", {}), fighter["get"]("sprite_rect", {})]
+            make rect := _tmp_assign[0]
+            make sprite := _tmp_assign[1]
+            make _ := require(((rect["get"]("width") == cell[0]) and (rect["get"]("height") == cell[1])), "sprite manifest: fighter " ++ text(fighter_id) ++ " cell size mismatch")
+            make _ := require((((0 <= rect["get"]("x", (-1))) and (rect["get"]("x", (-1)) <= (dimensions[0] - cell[0]))) and ((0 <= rect["get"]("y", (-1))) and (rect["get"]("y", (-1)) <= (dimensions[1] - cell[1])))), "sprite manifest: fighter " ++ text(fighter_id) ++ " cell is outside atlas")
+            make _ := require(((sprite["get"]("width", 0) > 0) and (sprite["get"]("height", 0) > 0) and (rect["get"]("x", 0) <= sprite["get"]("x", (-1))) and (rect["get"]("y", 0) <= sprite["get"]("y", (-1))) and ((sprite["get"]("x", 0) + sprite["get"]("width", 0)) <= (rect["get"]("x", 0) + rect["get"]("width", 0))) and ((sprite["get"]("y", 0) + sprite["get"]("height", 0)) <= (rect["get"]("y", 0) + rect["get"]("height", 0)))), "sprite manifest: fighter " ++ text(fighter_id) ++ " sprite rect escapes its cell")
+        }
+        make atlas_path := ((asset_root / "atlases") / str(atlas["get"]("atlas", "")))
+        if (not atlas_path["is_file"]()) {
+            change missing := (missing + 1)
+            if strict_files {
+                # py-stmt: raise ValueError(f'sprite atlas payload is missing: {atlas_path}')
+            }
+            continue
+        }
+        make payload := atlas_path["read_bytes"]()
+        make expected_hash := atlas["get"]("atlas_sha256")
+        if expected_hash {
+            make _ := require((hashlib["sha256"](payload)["hexdigest"]() == expected_hash), "sprite atlas hash mismatch: " ++ text(atlas_path))
+        }
+        make _ := require((payload[slice_range(0, 8)] == "b'\\x89PNG\\r\\n\\x1a\\n'"), "sprite atlas is not PNG: " ++ text(atlas_path))
+        # py-assign: png_width, png_height = struct.unpack('>II', payload[16:24])
+        change _tmp_assign := struct["unpack"](">II", payload[slice_range(16, 24)])
+        make png_width := _tmp_assign[0]
+        make png_height := _tmp_assign[1]
+        make _ := require(([png_width, png_height] == dimensions), "sprite atlas dimensions mismatch: " ++ text(atlas_path))
+    }
+    emit "sprite manifest: " ++ text(len(atlases)) ++ " atlas(es), " ++ text(len(fighter_ids)) ++ " fighter IDs valid; " ++ text(missing) ++ " payload(s) not present"
+    yield [len(atlases), len(fighter_ids)]
+}
+
+craft validate_audio_manifest(path, asset_root, strict_files) {
+    make data := load_json(path)
+    make _ := require((data["get"]("schema") == "potreby.audio-source-library.v1"), "audio manifest: invalid schema")
+    make records := data["get"]("records")
+    make _ := require(isinstance(records, list), "audio manifest: records must be an array")
+    make wav_records := "[r for r in records if str(r.get('format', '')).upper().startswith('WAV')]"
+    make _ := require((data["get"]("wav_count") == len(wav_records)), "audio manifest: wav_count does not match WAV records")
+    vary missing := 0
+    each _item in enumerate(records) {
+        make relative := Path(str(record["get"]("path", "")))
+        make _ := require((relative["parts"] and (not (".." in relative["parts"]))), "audio manifest: unsafe path at record " ++ text(index))
+        make digest := record["get"]("sha256", "")
+        make _ := require((isinstance(digest, str) and (len(digest) == 64) and all("(c in '0123456789abcdef' for c in digest.lower())")), "audio manifest: invalid SHA-256 at record " ++ text(index))
+        make _ := require(((record["get"]("channels", 0) > 0) and (record["get"]("sample_rate_hz", 0) > 0)), "audio manifest: invalid audio format metadata at record " ++ text(index))
+        make media_path := (asset_root / relative)
+        if (not media_path["is_file"]()) {
+            change missing := (missing + 1)
+            if strict_files {
+                # py-stmt: raise ValueError(f'audio payload is missing: {media_path}')
+            }
+            continue
+        }
+        make payload := media_path["read_bytes"]()
+        make _ := require((hashlib["sha256"](payload)["hexdigest"]() == digest), "audio SHA-256 mismatch: " ++ text(media_path))
+        if (relative["suffix"]["lower"]() == ".wav") {
+            # py-with: wave.open(str(media_path), 'rb')
+            make _ := require((wav_file["getnchannels"]() == record["channels"]), "WAV channel mismatch: " ++ text(media_path))
+            make _ := require((wav_file["getframerate"]() == record["sample_rate_hz"]), "WAV sample rate mismatch: " ++ text(media_path))
+            make _ := require(((wav_file["getsampwidth"]() * 8) == record["bits_per_sample"]), "WAV bit-depth mismatch: " ++ text(media_path))
+            make duration := (wav_file["getnframes"]() / wav_file["getframerate"]())
+            make _ := require(math["isclose"](duration, record["duration_seconds"], 0.02), "WAV duration mismatch: " ++ text(media_path))
+        }
+    }
+    emit "audio manifest: " ++ text(len(records)) ++ " source record(s), " ++ text(len(wav_records)) ++ " WAV; " ++ text(missing) ++ " payload(s) not present"
+    yield [len(records), missing]
+}
+
+craft validate_layers(path) {
+    make data := load_json(path)
+    make _ := require(((data["get"]("schema") == "potreby.presentation-layers.v1") and (data["get"]("version") == 1)), "presentation layers: unsupported schema/version")
+    make _ := require((data["get"]("optical_pass", {})["get"]("enabled_by_default") == false), "presentation layers: optical pass must remain disabled by default")
+    make layers := data["get"]("layers")
+    make _ := require(isinstance(layers, list), "presentation layers: layers must be an array")
+    make ids := "{layer.get('id') for layer in layers}"
+    make _ := require((ids == ["helios_44m", "industar_50"]), "presentation layers: expected helios_44m and industar_50")
+    emit "presentation layers: Helios 44M and Industar 50 valid; optical pass off by default"
+    yield len(layers)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--sprite-manifest", Path, true)
+    make _ := parser["add_argument"]("--audio-manifest", Path, true)
+    make _ := parser["add_argument"]("--layer-manifest", Path, true)
+    make _ := parser["add_argument"]("--moveset", Path, true)
+    make _ := parser["add_argument"]("--asset-root", Path, Path["cwd"]())
+    make _ := parser["add_argument"]("--strict-files", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    make _ := validate_moveset(args["moveset"])
+    make _ := validate_sprite_manifest(args["sprite_manifest"], args["asset_root"], args["strict_files"])
+    make _ := validate_audio_manifest(args["audio_manifest"], args["asset_root"], args["strict_files"])
+    make _ := validate_layers(args["layer_manifest"])
+    # py-except (OSError, ValueError, KeyError, TypeError)
+    emit "asset validation failed: " ++ text(exc)
+    yield 1
+    emit "Potreby resource validation passed."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

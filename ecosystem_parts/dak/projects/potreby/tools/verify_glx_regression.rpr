@@ -1,0 +1,95 @@
+# Converted from Python: projects/potreby/tools/verify_glx_regression.py
+# Target language: Reaper (.rpr)
+
+# Independent pixel and frame-pacing assertions for the Xvfb GLX smoke frame.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: from pathlib import Path
+craft parse_ppm(data) {
+    vary cursor := 0
+    make tokens := []
+    while (len(tokens) < 4) {
+        while ((cursor < len(data)) and (data[cursor] in "b' \\t\\r\\n'")) {
+            change cursor := (cursor + 1)
+        }
+        if ((cursor < len(data)) and (data[cursor] == ord("#"))) {
+            vary end := data["find"]("b'\\n'", cursor)
+            if (end < 0) {
+                # py-stmt: raise ValueError('unterminated PPM comment')
+            }
+            change cursor := (end + 1)
+            continue
+        }
+        vary end := cursor
+        while ((end < len(data)) and (not (data[end] in "b' \\t\\r\\n'"))) {
+            change end := (end + 1)
+        }
+        if (end == cursor) {
+            # py-stmt: raise ValueError('truncated PPM header')
+        }
+        make _ := tokens["append"](data[slice_range(cursor, end)])
+        change cursor := end
+    }
+    if ((cursor >= len(data)) or (not (data[cursor] in "b' \\t\\r\\n'"))) {
+        # py-stmt: raise ValueError('PPM header lacks pixel separator')
+    }
+    change cursor := (cursor + pick((data[slice_range(cursor, (cursor + 2))] == "b'\\r\\n'"), 2, 1))
+    yield [tokens, cursor]
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("ppm", Path)
+    make _ := parser["add_argument"]("metrics", Path)
+    make args := parser["parse_args"]()
+    make data := args["ppm"]["read_bytes"]()
+    # py-assign: tokens, offset = parse_ppm(data)
+    vary _tmp_assign := parse_ppm(data)
+    make tokens := _tmp_assign[0]
+    make offset := _tmp_assign[1]
+    if (tokens[0] != "b'P6'") {
+        # py-stmt: raise SystemExit('expected binary P6 PPM')
+    }
+    # py-assign: width, height, maximum = (int(value) for value in tokens[1:])
+    change _tmp_assign := "(int(value) for value in tokens[1:])"
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make maximum := _tmp_assign[2]
+    if ([width, height, maximum] != [64, 64, 255]) {
+        # py-stmt: raise SystemExit(f'unexpected screenshot geometry: {width}x{height}, max={maximum}')
+    }
+    make pixels := data[slice_range(offset, nothing)]
+    if (len(pixels) != ((width * height) * 3)) {
+        # py-stmt: raise SystemExit('PPM payload does not match width*height*3')
+    }
+    craft rgb(x, y) {
+        make offset := (((y * width) + x) * 3)
+        yield tuple(pixels[slice_range(offset, (offset + 3))])
+    }
+
+    make center := rgb(32, 32)
+    make corner := rgb(1, 1)
+    if any("(abs(a - b) > 3 for a, b in zip(center, (127, 128, 0)))") {
+        # py-stmt: raise SystemExit(f'premultiplied overlay mismatch at center: {center}')
+    }
+    if any("(abs(a - b) > 3 for a, b in zip(corner, (255, 0, 0)))") {
+        # py-stmt: raise SystemExit(f'stage corner was unexpectedly covered: {corner}')
+    }
+    make metrics := json["loads"](args["metrics"]["read_text"]("utf-8"))
+    if (metrics["get"]("schema") != "potreby.x11-frame-pacing.v1") {
+        # py-stmt: raise SystemExit('unknown frame-pacing metrics schema')
+    }
+    make frames := int(metrics["get"]("frames_rendered", 0))
+    make percentiles := "[float(metrics.get(key, 0.0)) for key in ('p50_frame_ms', 'p95_frame_ms', 'p99_frame_ms')]"
+    if ((frames < 120) or (not all("(math.isfinite(value) and value > 0.0 for value in percentiles)"))) {
+        # py-stmt: raise SystemExit(f'invalid frame-pacing sample: frames={frames}, percentiles={percentiles}')
+    }
+    emit json["dumps"]({"schema": "potreby.glx-visual-regression.v1", "status": "PASS", "center_rgb": center, "corner_rgb": corner, "frames_rendered": frames, "p50_frame_ms": percentiles[0], "p95_frame_ms": percentiles[1], "p99_frame_ms": percentiles[2]}, false)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

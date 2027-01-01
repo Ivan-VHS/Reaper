@@ -1,0 +1,531 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/desktop/service.py
+# Target language: Reaper (.rpr)
+
+# Read-only desktop diagnostics and reversible per-user startup management.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from urllib.parse import quote, unquote
+make MAX_DESKTOP_ITEMS := 500
+make DEFAULT_DESKTOP_LIMIT := 10
+make TEMP_NAME_PARTS := ["untitled", "new document", "new folder", "screenshot", "screen shot", "скриншот", "новый документ", "новая папка", "безымянный"]
+craft user_home(home) {
+    yield pick((home != nothing), Path(home)["expanduser"](), Path["home"]())
+}
+
+craft desktop_path(home) {
+    make root := user_home(home)
+    each path in [(root / "Desktop"), (root / "Рабочий стол")] {
+        if path["is_dir"]() {
+            yield path
+        }
+    }
+    yield (root / "Desktop")
+}
+
+craft list_desktop_items(home) {
+    if (isinstance(max_items, bool) or (not isinstance(max_items, int)) or (not ((1 <= max_items) and (max_items <= MAX_DESKTOP_ITEMS)))) {
+        # py-stmt: raise ValueError(f'max_items must be between 1 and {MAX_DESKTOP_ITEMS}')
+    }
+    make root := desktop_path(home)
+    if (not root["exists"]()) {
+        yield {"path": str(root), "exists": false, "count": 0, "items": [], "truncated": false}
+    }
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise ValueError('Desktop path must be a regular directory')
+    }
+    make children := sorted(root["iterdir"](), "lambda item: item.name.casefold()")
+    make rows := []
+    each item in children[slice_range(0, max_items)] {
+        make kind := pick(item["is_symlink"](), "symlink", pick(item["is_dir"](), "folder", pick(item["is_file"](), "file", "other")))
+        # py-try
+        vary size := item["lstat"]()["st_size"]
+        # py-except OSError
+        change size := nothing
+        make lowered := item["name"]["casefold"]()
+        make _ := rows["append"]({"name": item["name"], "kind": kind, "size_bytes": size, "looks_temporary": any("(part in lowered for part in TEMP_NAME_PARTS)"), "safe_to_move": (kind == "file")})
+    }
+    yield {"path": str(root), "exists": true, "count": len(children), "items": rows, "truncated": (len(children) > max_items)}
+}
+
+craft _unique_destination(folder, name) {
+    vary target := (folder / name)
+    if ((not target["exists"]()) and (not target["is_symlink"]())) {
+        yield target
+    }
+    make source := Path(name)
+    vary index := 2
+    while true {
+        change target := (folder / text(source["stem"]) ++ " (" ++ text(index) ++ ")" ++ text(source["suffix"]))
+        if ((not target["exists"]()) and (not target["is_symlink"]())) {
+            yield target
+        }
+        change index := (index + 1)
+    }
+}
+
+craft move_desktop_items_to_inbox(names, home) {
+    # Move selected regular files to ~/Inbox, without deleting or overwriting.
+    if ((not isinstance(names, list)) or (not names) or (len(names) > MAX_DESKTOP_ITEMS)) {
+        # py-stmt: raise ValueError('Select between 1 and 500 desktop files')
+    }
+    # py-assign: root, source_root = (user_home(home), desktop_path(home))
+    vary _tmp_assign := [user_home(home), desktop_path(home)]
+    make root := _tmp_assign[0]
+    make source_root := _tmp_assign[1]
+    make inbox := (root / "Inbox")
+    if (source_root["is_symlink"]() or (not source_root["is_dir"]())) {
+        # py-stmt: raise ValueError('Desktop directory is not available')
+    }
+    make _ := inbox["mkdir"](true, true)
+    if (inbox["is_symlink"]() or (not inbox["is_dir"]())) {
+        # py-stmt: raise ValueError('Inbox must be a regular directory')
+    }
+    # py-assign: moved, rejected, seen = ([], [], set())
+    change _tmp_assign := [[], [], set()]
+    make moved := _tmp_assign[0]
+    make rejected := _tmp_assign[1]
+    make seen := _tmp_assign[2]
+    each name in names {
+        if ((not isinstance(name, str)) or (not name) or (name in [".", ".."])) {
+            make _ := rejected["append"]({"name": str(name), "reason": "invalid file name"})
+            continue
+        }
+        if ((Path(name)["name"] != name) or ("/" in name) or ("\\" in name)) {
+            make _ := rejected["append"]({"name": name, "reason": "path components are not allowed"})
+            continue
+        }
+        if (name in seen) {
+            continue
+        }
+        make _ := seen["add"](name)
+        make source := (source_root / name)
+        if (source["is_symlink"]() or (not source["is_file"]())) {
+            make _ := rejected["append"]({"name": name, "reason": "only regular files can be moved"})
+            continue
+        }
+        make destination := _unique_destination(inbox, name)
+        # py-try
+        make _ := source["rename"](destination)
+        # py-except OSError
+        # py-try
+        make _ := shutil["move"](str(source), str(destination))
+        # py-except OSError
+        make _ := rejected["append"]({"name": name, "reason": str(error)})
+        continue
+        make _ := moved["append"]({"name": name, "destination": str(destination)})
+    }
+    yield {"schema": "dakos.desktop-move.v1", "moved": moved, "rejected": rejected, "deleted": 0, "overwritten": 0}
+}
+
+craft _linux_memory() {
+    make values := {}
+    # py-try
+    each line in Path("/proc/meminfo")["read_text"]("ascii")["splitlines"]() {
+        # py-assign: key, separator, rest = line.partition(':')
+        vary _tmp_assign := line["partition"](":")
+        make key := _tmp_assign[0]
+        make separator := _tmp_assign[1]
+        make rest := _tmp_assign[2]
+        make match_py := pick(separator, re["match"]("\\s*(\\d+)", rest), nothing)
+        if match_py {
+            # py-assign: values[key] = int(match.group(1)) * 1024
+            change _tmp_assign := (int(match_py["group"](1)) * 1024)
+        }
+    }
+    # py-except OSError
+    yield [nothing, nothing]
+    yield [values["get"]("MemTotal"), values["get"]("MemAvailable")]
+}
+
+craft _linux_processes(limit) {
+    make rows := []
+    # py-try
+    make entries := Path("/proc")["iterdir"]()
+    each entry in entries {
+        if (not entry["name"]["isdigit"]()) {
+            continue
+        }
+        # py-try
+        make name := (entry / "comm")["read_text"]("utf-8", "replace")["strip"]()
+        make status := (entry / "status")["read_text"]("ascii", "replace")
+        # py-except OSError
+        continue
+        make match_py := re["search"]("^VmRSS:\\s+(\\d+)\\s+kB", status, re["MULTILINE"])
+        if match_py {
+            make _ := rows["append"]({"pid": int(entry["name"]), "name": name[slice_range(0, 100)], "memory_bytes": (int(match_py["group"](1)) * 1024), "cpu_percent": nothing})
+        }
+    }
+    # py-except OSError
+    yield []
+    yield sorted(rows, "lambda item: item['memory_bytes']", true)[slice_range(0, limit)]
+}
+
+craft _windows_memory() {
+    # py-try
+    # py-import: import ctypes
+    # py-import: from ctypes import wintypes
+    # class MemoryStatus(ctypes.Structure)
+    make _fields_ := [["dwLength", wintypes["DWORD"]], ["dwMemoryLoad", wintypes["DWORD"]], ["ullTotalPhys", ctypes["c_ulonglong"]], ["ullAvailPhys", ctypes["c_ulonglong"]], ["ullTotalPageFile", ctypes["c_ulonglong"]], ["ullAvailPageFile", ctypes["c_ulonglong"]], ["ullTotalVirtual", ctypes["c_ulonglong"]], ["ullAvailVirtual", ctypes["c_ulonglong"]], ["ullAvailExtendedVirtual", ctypes["c_ulonglong"]]]
+    make status := MemoryStatus()
+    # py-assign: status.dwLength = ctypes.sizeof(status)
+    vary _tmp_assign := ctypes["sizeof"](status)
+    if (not ctypes["windll"]["kernel32"]["GlobalMemoryStatusEx"](ctypes["byref"](status))) {
+        yield [nothing, nothing]
+    }
+    yield [int(status["ullTotalPhys"]), int(status["ullAvailPhys"])]
+    # py-except (AttributeError, ImportError, OSError, TypeError)
+    yield [nothing, nothing]
+}
+
+craft _windows_processes(limit) {
+    # py-try
+    make result := subprocess["run"](["tasklist", "/FO", "CSV", "/NH"], true, true, "utf-8", "replace", 4, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield []
+    if result["returncode"] {
+        yield []
+    }
+    make rows := []
+    each record in csv["reader"](result["stdout"]["splitlines"]()) {
+        if (len(record) < 5) {
+            continue
+        }
+        # py-try
+        make pid := int(record[1]["replace"](",", ""))
+        make memory := (int(re["sub"]("[^0-9]", "", record[4])) * 1024)
+        # py-except ValueError
+        continue
+        make _ := rows["append"]({"pid": pid, "name": record[0][slice_range(0, 100)], "memory_bytes": memory, "cpu_percent": nothing})
+    }
+    yield sorted(rows, "lambda item: item['memory_bytes']", true)[slice_range(0, limit)]
+}
+
+craft host_snapshot() {
+    # Read host memory and a bounded process list; psutil is optional.
+    make system := (platform_name or platform["system"]())
+    # py-assign: total = available = None
+    vary _tmp_assign := nothing
+    make total := _tmp_assign
+    make available := _tmp_assign
+    vary cpu := nothing
+    vary processes := []
+    # py-try
+    # py-import: import psutil
+    make memory := psutil["virtual_memory"]()
+    # py-assign: total, available = (int(memory.total), int(memory.available))
+    change _tmp_assign := [int(memory["total"]), int(memory["available"])]
+    change total := _tmp_assign[0]
+    change available := _tmp_assign[1]
+    change cpu := float(psutil["cpu_percent"](0.05))
+    each process in psutil["process_iter"](["pid", "name", "memory_info", "cpu_percent"]) {
+        # py-try
+        make info := process["info"]
+        make rss := info["get"]("memory_info")
+        make _ := processes["append"]({"pid": int((info["get"]("pid") or 0)), "name": str((info["get"]("name") or "Unknown"))[slice_range(0, 100)], "memory_bytes": pick(rss, int(rss["rss"]), 0), "cpu_percent": float((info["get"]("cpu_percent") or 0.0))})
+        # py-except (OSError, ValueError, TypeError)
+        continue
+    }
+    make _ := processes["sort"]("lambda item: item['memory_bytes']", true)
+    change processes := processes[slice_range(0, 8)]
+    # py-except ImportError
+    if (system == "Linux") {
+        # py-assign: total, available = _linux_memory()
+        change _tmp_assign := _linux_memory()
+        change total := _tmp_assign[0]
+        change available := _tmp_assign[1]
+        change processes := _linux_processes()
+    } else {
+        if (system == "Windows") {
+            # py-assign: total, available = _windows_memory()
+            change _tmp_assign := _windows_memory()
+            change total := _tmp_assign[0]
+            change available := _tmp_assign[1]
+            change processes := _windows_processes()
+        }
+    }
+    make used := pick(((total != nothing) and (available != nothing)), max(0, (total - available)), nothing)
+    yield {"platform": system, "architecture": (platform["machine"]() or "unknown"), "cpu_percent": pick((cpu != nothing), round(cpu, 1), nothing), "memory_total_bytes": total, "memory_available_bytes": available, "memory_used_percent": pick((total and (used != nothing)), round(((used / total) * 100), 1), nothing), "top_processes": processes, "collection": "local_read_only"}
+}
+
+craft _atomic_json(path, value) {
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-assign: fd, temporary = tempfile.mkstemp(prefix='.dakos-', suffix='.tmp', dir=path.parent)
+    vary _tmp_assign := tempfile["mkstemp"](".dakos-", ".tmp", path["parent"])
+    make fd := _tmp_assign[0]
+    make temporary := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(fd, 'w', encoding='utf-8', newline='\n')
+    make _ := json["dump"](value, stream, false, 2)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    # py-try
+    make _ := path["chmod"](384)
+    # py-except OSError
+    # pass
+    # py-except Exception
+    # py-try
+    make _ := os["unlink"](temporary)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+# class StartupManager
+# Reversible controls for this user's startup folder and Windows HKCU Run.
+craft StartupManager____init__(self, home) {
+    # py-assign: self.home = user_home(home)
+    vary _tmp_assign := user_home(home)
+    # py-assign: self.platform = platform_name or platform.system()
+    change _tmp_assign := (platform_name or platform["system"]())
+    if (startup_dir != nothing) {
+        # py-assign: self.startup_dir = Path(startup_dir)
+        change _tmp_assign := Path(startup_dir)
+    } else {
+        if (self["platform"] == "Windows") {
+            make appdata := Path(os["environ"]["get"]("APPDATA", ((self["home"] / "AppData") / "Roaming")))
+            # py-assign: self.startup_dir = appdata / 'Microsoft' / 'Windows' / 'Start Menu' / 'Programs' / 'Startup'
+            change _tmp_assign := (((((appdata / "Microsoft") / "Windows") / "Start Menu") / "Programs") / "Startup")
+        } else {
+            # py-assign: self.startup_dir = self.home / '.config' / 'autostart'
+            change _tmp_assign := ((self["home"] / ".config") / "autostart")
+        }
+    }
+    # py-assign: self.disabled_dir = Path(disabled_dir) if disabled_dir is not None else self.home / '.config' / 'dakos' / 'disabled-autostart'
+    change _tmp_assign := pick((disabled_dir != nothing), Path(disabled_dir), (((self["home"] / ".config") / "dakos") / "disabled-autostart"))
+    # py-assign: self.backup_dir = Path(backup_dir) if backup_dir is not None else self.home / '.config' / 'dakos' / 'startup-backups'
+    change _tmp_assign := pick((backup_dir != nothing), Path(backup_dir), (((self["home"] / ".config") / "dakos") / "startup-backups"))
+}
+
+# @staticmethod
+craft StartupManager___id(kind, name) {
+    yield ((kind + ":") + quote(name, ""))
+}
+
+# @staticmethod
+craft StartupManager___parse_id(value) {
+    if ((not isinstance(value, str)) or (not (":" in value))) {
+        # py-stmt: raise ValueError('Invalid startup entry identifier')
+    }
+    # py-assign: kind, encoded = value.split(':', 1)
+    vary _tmp_assign := value["split"](":", 1)
+    make kind := _tmp_assign[0]
+    make encoded := _tmp_assign[1]
+    make name := unquote(encoded)
+    if ((not (kind in ["folder", "registry"])) or (not name) or (Path(name)["name"] != name) or (name in [".", ".."])) {
+        # py-stmt: raise ValueError('Invalid startup entry identifier')
+    }
+    if (("/" in name) or ("\\" in name) or (" " in name)) {
+        # py-stmt: raise ValueError('Invalid startup entry name')
+    }
+    yield [kind, name]
+}
+
+craft StartupManager___folder_entries(self, folder, enabled) {
+    if (folder["is_symlink"]() or (not folder["is_dir"]())) {
+        yield []
+    }
+    make result := []
+    each item in sorted(folder["iterdir"](), "lambda path: path.name.casefold()") {
+        if (item["is_symlink"]() or (not item["is_file"]())) {
+            continue
+        }
+        make _ := result["append"]({"id": self["_id"]("folder", item["name"]), "name": item["name"], "source": "startup_folder", "enabled": enabled, "path": str(item), "scope": "current_user", "reversible": true})
+    }
+    yield result
+}
+
+craft StartupManager___registry_entries(self) {
+    if (self["platform"] != "Windows") {
+        yield []
+    }
+    # py-try
+    # py-import: import winreg
+    # py-except ImportError
+    yield []
+    make key_path := "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    make rows := []
+    # py-try
+    # py-with: winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_READ)
+    vary index := 0
+    while true {
+        # py-try
+        # py-assign: name, _value, value_type = winreg.EnumValue(key, index)
+        vary _tmp_assign := winreg["EnumValue"](key, index)
+        make name := _tmp_assign[0]
+        make _value := _tmp_assign[1]
+        make value_type := _tmp_assign[2]
+        # py-except OSError
+        break
+        make _ := rows["append"]({"id": self["_id"]("registry", name), "name": name, "source": "user_registry_run", "enabled": true, "path": ("HKCU\\" + key_path), "value_type": int(value_type), "scope": "current_user", "reversible": true})
+        change index := (index + 1)
+    }
+    # py-except OSError
+    # pass
+    if (self["backup_dir"]["is_dir"]() and (not self["backup_dir"]["is_symlink"]())) {
+        each backup in sorted(self["backup_dir"]["glob"]("registry-*.json")) {
+            # py-try
+            make entry := json["loads"](backup["read_text"]("utf-8"))
+            make name := entry["get"]("name")
+            if (isinstance(name, str) and name) {
+                make _ := rows["append"]({"id": self["_id"]("registry", name), "name": name, "source": "user_registry_run", "enabled": false, "path": ("HKCU\\" + key_path), "scope": "current_user", "reversible": true})
+            }
+            # py-except (OSError, ValueError, AttributeError)
+            continue
+        }
+    }
+    yield rows
+}
+
+craft StartupManager__list_entries(self) {
+    make rows := self["_folder_entries"](self["startup_dir"], true)
+    make _ := rows["extend"](self["_folder_entries"](self["disabled_dir"], false))
+    make _ := rows["extend"](self["_registry_entries"]())
+    yield sorted(rows, "lambda row: (not row['enabled'], row['name'].casefold(), row['source'])")
+}
+
+craft StartupManager__set_enabled(self, entry_id, enabled) {
+    if (not isinstance(enabled, bool)) {
+        # py-stmt: raise ValueError('enabled must be a boolean')
+    }
+    # py-assign: kind, name = self._parse_id(entry_id)
+    vary _tmp_assign := self["_parse_id"](entry_id)
+    make kind := _tmp_assign[0]
+    make name := _tmp_assign[1]
+    yield pick((kind == "folder"), self["_set_folder"](name, enabled), self["_set_registry"](name, enabled))
+}
+
+craft StartupManager___set_folder(self, name, enabled) {
+    make source_dir := pick(enabled, self["disabled_dir"], self["startup_dir"])
+    make target_dir := pick(enabled, self["startup_dir"], self["disabled_dir"])
+    each folder in [source_dir, target_dir] {
+        vary current := folder
+        while ((current != self["home"]) and (current != current["parent"])) {
+            if (current["exists"]() and current["is_symlink"]()) {
+                # py-stmt: raise ValueError('Startup folder path contains a symbolic link')
+            }
+            change current := current["parent"]
+        }
+    }
+    if (source_dir["is_symlink"]() or target_dir["is_symlink"]()) {
+        # py-stmt: raise ValueError('Startup folders cannot be symbolic links')
+    }
+    # py-assign: source, target = (source_dir / name, target_dir / name)
+    vary _tmp_assign := [(source_dir / name), (target_dir / name)]
+    make source := _tmp_assign[0]
+    make target := _tmp_assign[1]
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise ValueError('Startup entry is not available in the expected user folder')
+    }
+    if (target["exists"]() or target["is_symlink"]()) {
+        # py-stmt: raise FileExistsError(f'A startup entry named {name!r} already exists')
+    }
+    make _ := target_dir["mkdir"](true, true)
+    if (target_dir["is_symlink"]() or (not target_dir["is_dir"]())) {
+        # py-stmt: raise ValueError('Startup destination must be a regular directory')
+    }
+    make _ := source["rename"](target)
+    yield {"schema": "dakos.startup-change.v1", "id": self["_id"]("folder", name), "enabled": enabled, "scope": "current_user", "reversible": true, "path": str(target)}
+}
+
+craft StartupManager___set_registry(self, name, enabled) {
+    if (self["platform"] != "Windows") {
+        # py-stmt: raise ValueError('Registry startup entries are available only on Windows')
+    }
+    # py-try
+    # py-import: import winreg
+    # py-except ImportError
+    # py-stmt: raise RuntimeError('Windows registry support is unavailable') from error
+    make key_path := "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    make backup := (self["backup_dir"] / (("registry-" + quote(name, "")) + ".json"))
+    make _ := self["backup_dir"]["mkdir"](true, true)
+    if (self["backup_dir"]["is_symlink"]() or (not self["backup_dir"]["is_dir"]())) {
+        # py-stmt: raise ValueError('Startup backup folder must be a regular directory')
+    }
+    if enabled {
+        if (backup["is_symlink"]() or (not backup["is_file"]())) {
+            # py-stmt: raise ValueError('No reversible backup exists for this startup entry')
+        }
+        make record := json["loads"](backup["read_text"]("utf-8"))
+        if ((record["get"]("name") != name) or (not isinstance(record["get"]("value"), str))) {
+            # py-stmt: raise ValueError('Startup backup identity or value is invalid')
+        }
+        # py-try
+        # py-with: winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_READ)
+        make _ := winreg["QueryValueEx"](key, name)
+        # py-except FileNotFoundError
+        # pass
+        # py-with: winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE)
+        make _ := winreg["SetValueEx"](key, name, 0, int(record["value_type"]), record["value"])
+        make _ := backup["unlink"]()
+        yield {"schema": "dakos.startup-change.v1", "id": self["_id"]("registry", name), "enabled": true, "scope": "current_user", "reversible": true}
+    }
+    if (backup["exists"]() or backup["is_symlink"]()) {
+        # py-stmt: raise FileExistsError('A startup backup already exists; inspect or restore it first')
+    }
+    # py-try
+    # py-with: winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
+    # py-assign: value, value_type = winreg.QueryValueEx(key, name)
+    vary _tmp_assign := winreg["QueryValueEx"](key, name)
+    make value := _tmp_assign[0]
+    make value_type := _tmp_assign[1]
+    if ((not (value_type in [winreg["REG_SZ"], winreg["REG_EXPAND_SZ"]])) or (not isinstance(value, str))) {
+        # py-stmt: raise ValueError('Only string registry Run values can be backed up safely')
+    }
+    make _ := _atomic_json(backup, {"name": name, "value": value, "value_type": int(value_type)})
+    # py-try
+    make _ := winreg["DeleteValue"](key, name)
+    # py-except OSError
+    make _ := backup["unlink"](true)
+    # py-stmt: raise
+    # py-except FileNotFoundError
+    # py-stmt: raise ValueError('Startup registry value was not found') from error
+    yield {"schema": "dakos.startup-change.v1", "id": self["_id"]("registry", name), "enabled": false, "scope": "current_user", "reversible": true}
+}
+
+# class DesktopService
+craft DesktopService____init__(self, home) {
+    # py-assign: self.home = user_home(home)
+    vary _tmp_assign := user_home(home)
+    # py-assign: self.startup = StartupManager(self.home)
+    change _tmp_assign := StartupManager(self["home"])
+}
+
+craft DesktopService__audit(self) {
+    make desktop := list_desktop_items(self["home"])
+    make startup := self["startup"]["list_entries"]()
+    make resources := host_snapshot()
+    make recommendations := []
+    if (desktop["count"] > item_limit) {
+        make _ := recommendations["append"]({"id": "desktop-clutter", "severity": "suggestion", "title": "Сократите количество элементов на рабочем столе", "detail": "Сейчас " ++ text(desktop["count"]) ++ "; ориентир — не более " ++ text(item_limit) ++ ". Ненужные файлы можно перенести в Inbox."})
+    }
+    make temporary := "[item['name'] for item in desktop['items'] if item['looks_temporary']]"
+    if temporary {
+        make _ := recommendations["append"]({"id": "temporary-names", "severity": "suggestion", "title": "Проверьте временные имена файлов", "detail": ("Найдены элементы: " + ", "["join"](temporary[slice_range(0, 5)]))})
+    }
+    if desktop["truncated"] {
+        make _ := recommendations["append"]({"id": "audit-truncated", "severity": "info", "title": "Список рабочего стола сокращён", "detail": "В отчёт включены первые " ++ text(MAX_DESKTOP_ITEMS) ++ " элементов."})
+    }
+    if (not startup) {
+        make _ := recommendations["append"]({"id": "startup-empty", "severity": "info", "title": "Нет доступных пользовательских записей автозагрузки", "detail": "Другие системные механизмы запуска могут не отображаться в этом списке."})
+    }
+    yield {"schema": "dakos.desktop-audit.v1", "generated_at_unix": int(time["time"]()), "scope": "current_user_read_only", "desktop": desktop, "startup": {"count": sum("(1 for item in startup if item['enabled'])"), "entries": startup}, "resources": resources, "recommendations": recommendations, "operations_performed": {"files_moved": 0, "files_deleted": 0, "startup_changed": 0, "processes_terminated": 0}}
+}
+
+craft audit_desktop(home) {
+    if (isinstance(item_limit, bool) or (not isinstance(item_limit, int)) or (not ((1 <= item_limit) and (item_limit <= 100)))) {
+        # py-stmt: raise ValueError('item_limit must be between 1 and 100')
+    }
+    yield DesktopService(home)["audit"](item_limit)
+}

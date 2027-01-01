@@ -1,0 +1,32 @@
+# Editorial audio cue and track metadata. No PCM playback or DSP is implemented.
+export craft dind_audio_track_new(identifier, role, sample_rate, channels, muted, solo, clips) {
+    yield [identifier, role, sample_rate, channels, muted, solo, clips]
+}
+export craft dind_audio_clip_new(identifier, timeline_start, source_in, source_out, gain, pan, enabled) {
+    yield [identifier, timeline_start, source_in, source_out, gain, pan, enabled]
+}
+export craft dind_audio_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 7 { yield false }
+    when kind(clip[0]) != "text" or size(clip[0]) == 0 { yield false }
+    each value in [clip[1], clip[2], clip[3]] {
+        when kind(value) != "number" or value < 0 or value % 1 != 0 { yield false }
+    }
+    when clip[3] <= clip[2] { yield false }
+    when kind(clip[4]) != "number" or clip[4] < 0 or clip[4] > 8 { yield false }
+    when kind(clip[5]) != "number" or clip[5] < -1 or clip[5] > 1 { yield false }
+    yield kind(clip[6]) == "boolean"
+}
+export craft dind_audio_track_valid(track) {
+    when kind(track) != "list" or size(track) != 7 { yield false }
+    when kind(track[0]) != "text" or size(track[0]) == 0 { yield false }
+    when not contains(["dialogue", "foley", "score", "ambience", "effects"], track[1]) { yield false }
+    when not contains([44100, 48000, 88200, 96000, 176400, 192000], track[2]) { yield false }
+    when kind(track[3]) != "number" or track[3] < 1 or track[3] > 16 { yield false }
+    when kind(track[4]) != "boolean" or kind(track[5]) != "boolean" or kind(track[6]) != "list" { yield false }
+    vary clip_ids := []
+    each clip in track[6] {
+        when not dind_audio_clip_valid(clip) { yield false }
+        change clip_ids := push(clip_ids, clip[0])
+    }
+    yield size(unique(clip_ids)) == size(clip_ids)
+}

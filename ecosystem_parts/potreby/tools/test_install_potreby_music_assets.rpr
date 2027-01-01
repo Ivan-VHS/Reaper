@@ -1,0 +1,106 @@
+# Converted from Python: tools/test_install_potreby_music_assets.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make SCRIPT := Path(__file__)["with_name"]("install_potreby_music_assets.py")
+make TRACK_NAMES := ["Boss Stage Protocol (Remastered)(1).mp3", "Boss Stage Protocol 2(1).mp3", "SAMBO — Arcade Fighting Anthem (Remastered)(1).mp3", "Slavic Raijin (Remastered).mp3", "Terminal Knockout (Remastered)(1).mp3", "Terminal Knockout 2 (Remastered) (1)(1).mp3"]
+# class MusicAssetImportTests(unittest.TestCase)
+craft MusicAssetImportTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory(prefix='potreby-music-import-')
+    vary _tmp_assign := tempfile["TemporaryDirectory"]("potreby-music-import-")
+    # py-assign: self.root = Path(self.temp.name) / 'repo'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "repo")
+    # py-assign: self.source = Path(self.temp.name) / 'source'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "source")
+    make _ := (self["root"] / "Manifests")["mkdir"](true)
+    make _ := (self["root"] / "02-Current-Source/v0.4.0")["mkdir"](true)
+    make _ := self["source"]["mkdir"]()
+    make records := []
+    each _item in enumerate(TRACK_NAMES) {
+        make payload := ("unit-test-mp3-payload-" ++ text(index) ++ "\n" * (index + 1))["encode"]()
+        make _ := (self["source"] / name)["write_bytes"](payload)
+        make _ := records["append"]({"path": "Audio/MP3/" ++ text(name), "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"](), "role": "runtime-game-music-source"})
+    }
+    make _ := (self["root"] / "Manifests/audio-source-library.v1.json")["write_text"](json["dumps"]({"schema": "potreby.audio-source-library.v1", "records": records}), "utf-8")
+    make project := {"id": "potreby", "source_of_truth": {"music_playback": "source/music_player.cpp"}, "content_policy": {"runtime_audio_claimed": true}, "runtime_music": {"asset_root": "Audio/MP3"}}
+    make _ := (self["root"] / "02-Current-Source/v0.4.0/project.json")["write_text"](json["dumps"](project), "utf-8")
+}
+
+craft MusicAssetImportTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft MusicAssetImportTests__run_importer(self) {
+    yield subprocess["run"]([sys["executable"], str(SCRIPT), "--repo-root", str(self["root"]), "--source-dir", str(self["source"])], true, true, false, 10)
+}
+
+craft MusicAssetImportTests__test_import_and_idempotent_repeat(self) {
+    make first := self["run_importer"]()
+    make _ := self["assertEqual"](first["returncode"], 0, first["stderr"])
+    make _ := self["assertIn"]("6 copied, 0 already present", first["stdout"])
+    make second := self["run_importer"]()
+    make _ := self["assertEqual"](second["returncode"], 0, second["stderr"])
+    make _ := self["assertIn"]("0 copied, 6 already present", second["stdout"])
+    each name in TRACK_NAMES {
+        make _ := self["assertEqual"](((self["root"] / "Audio/MP3") / name)["read_bytes"](), (self["source"] / name)["read_bytes"]())
+    }
+}
+
+craft MusicAssetImportTests__test_tampered_source_fails_before_copying(self) {
+    make _ := (self["source"] / TRACK_NAMES[2])["write_bytes"]("b'tampered'")
+    make result := self["run_importer"]()
+    make _ := self["assertEqual"](result["returncode"], 2)
+    make _ := self["assertIn"]("SHA-256 mismatch", result["stderr"])
+    make _ := self["assertFalse"](((self["root"] / "Audio/MP3") / TRACK_NAMES[0])["exists"]())
+}
+
+craft MusicAssetImportTests__test_conflicting_destination_is_not_overwritten(self) {
+    make destination := ((self["root"] / "Audio/MP3") / TRACK_NAMES[0])
+    make _ := destination["parent"]["mkdir"](true)
+    make _ := destination["write_bytes"]("b'keep the existing file'")
+    make result := self["run_importer"]()
+    make _ := self["assertEqual"](result["returncode"], 2)
+    make _ := self["assertIn"]("refusing to overwrite", result["stderr"])
+    make _ := self["assertEqual"](destination["read_bytes"](), "b'keep the existing file'")
+}
+
+craft MusicAssetImportTests__test_manifest_path_traversal_is_rejected(self) {
+    make manifest_path := (self["root"] / "Manifests/audio-source-library.v1.json")
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-assign: manifest['records'][0]['path'] = 'Audio/MP3/../../outside.mp3'
+    vary _tmp_assign := "Audio/MP3/../../outside.mp3"
+    make _ := manifest_path["write_text"](json["dumps"](manifest), "utf-8")
+    make result := self["run_importer"]()
+    make _ := self["assertEqual"](result["returncode"], 2)
+    make _ := self["assertIn"]("unsafe runtime music path", result["stderr"])
+    make _ := self["assertFalse"]((self["root"]["parent"] / "outside.mp3")["exists"]())
+}
+
+craft MusicAssetImportTests__test_symlinked_audio_parent_is_rejected(self) {
+    make outside := (self["root"]["parent"] / "outside-audio")
+    make _ := outside["mkdir"]()
+    make _ := (self["root"] / "Audio")["symlink_to"](outside, true)
+    make result := self["run_importer"]()
+    make _ := self["assertEqual"](result["returncode"], 2)
+    make _ := self["assertIn"]("parent is a symlink", result["stderr"])
+    make _ := self["assertFalse"]((outside / "MP3")["exists"]())
+}
+
+craft MusicAssetImportTests__test_missing_source_is_rejected(self) {
+    make _ := (self["source"] / TRACK_NAMES[(-1)])["unlink"]()
+    make result := self["run_importer"]()
+    make _ := self["assertEqual"](result["returncode"], 2)
+    make _ := self["assertIn"]("missing or unsafe", result["stderr"])
+    make _ := self["assertFalse"]((self["root"] / "Audio/MP3")["exists"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"](2)
+}

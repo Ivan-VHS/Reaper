@@ -1,0 +1,52 @@
+# Converted from JavaScript Module: tests/mora-system-tools.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {readFileSync,existsSync} from "node:fs";
+# mjs: import {fileURLToPath} from "node:url";
+# mjs: import path from "node:path";
+# mjs: import {summarizeDuckSystemTools,filterDuckSystemTools,duckSystemToolEvidence,duckSystemToolMaturityLabel} from "../mora/system-tools.js";
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..")
+make catalog := JSON.parse(readFileSync(path.join(root,"catalogs/duck-system-programs-3.v1.json"),"utf8"))
+make evidence := JSON.parse(readFileSync(path.join(root,"catalogs/duck-system-tools-native-evidence.v1.json"),"utf8"))
+make apps := JSON.parse(readFileSync(path.join(root,"mora/apps.json"),"utf8"))
+make index := readFileSync(path.join(root,"mora/index.html"),"utf8"),app=readFileSync(path.join(root,"mora/app.js"),"utf8")
+# mjs: test("the focused catalogue contains exactly three unique stable IDs",()=>{
+ # mjs: assert.equal(catalog.count,3);assert.equal(catalog.programs.length,3);
+ # mjs: assert.deepEqual(catalog.programs.map(x=>x.id),["DKSYS-0018","DKSYS-0083","DKSYS-0215"]);
+ # mjs: assert.equal(new Set(catalog.programs.map(x=>x.id)).size,3);
+# mjs: });
+# mjs: test("Mora does not report policy entries as live DABI64 tools",()=>{
+ make s := summarizeDuckSystemTools(catalog,evidence)
+ # mjs: assert.equal(s.total,3);assert.equal(s.liveToolCount,0);assert.equal(s.policyOnlyCount,3);
+ # mjs: assert.equal(s.providerEvidenceCount,3);assert.equal(evidence.dispatcher.state,"not-connected");
+# mjs: });
+# mjs: test("native evidence maps each program to an existing source and test",()=>{
+ make ids := new Set(catalog.programs.map(x=>x.id)),seen=new Set()
+ # mjs: for(const p of evidence.providers){
+  # mjs: assert.ok(p.id&&p.title&&p.catalog_ids.length);
+  # mjs: for(const id of p.catalog_ids){assert.ok(ids.has(id));assert.ok(!seen.has(id));seen.add(id);}
+  # mjs: for(const file of [...p.sources,...p.tests])assert.ok(existsSync(path.join(root,file)),"missing evidence: "+file);
+ }
+ # mjs: assert.equal(seen.size,3);
+# mjs: });
+# mjs: test("domain and text filters return only the matching program",()=>{
+ # mjs: assert.equal(filterDuckSystemTools(catalog.programs,{domain:"boot"}).length,1);
+ # mjs: assert.equal(filterDuckSystemTools(catalog.programs,{domain:"memory"}).length,1);
+ # mjs: assert.equal(filterDuckSystemTools(catalog.programs,{domain:"network"}).length,1);
+ make found := filterDuckSystemTools(catalog.programs,{query:"DKSYS-0215"})
+ # mjs: assert.equal(found.length,1);assert.equal(found[0].name,"network-firewall-rules-verify");
+ # mjs: assert.equal(filterDuckSystemTools(catalog.programs,{query:"not-a-tool"}).length,0);
+# mjs: });
+# mjs: test("provider evidence is separate from execution maturity",()=>{
+ make boot := duckSystemToolEvidence(evidence,"DKSYS-0018")
+ # mjs: assert.equal(boot.id,"boot.initramfs-validator");
+ # mjs: assert.equal(duckSystemToolEvidence(evidence,"DKSYS-0563"),null);
+ # mjs: assert.match(duckSystemToolMaturityLabel(boot.maturity),/Native CI/);
+# mjs: });
+# mjs: test("the three-program registry is directly openable in Mora",()=>{
+ # mjs: assert.ok(apps.built_in_apps.some(x=>x.id==="system-tools"));
+ # mjs: assert.match(index,/data-app="system-tools"/);
+ # mjs: assert.match(app,/case "system-tools"/);
+# mjs: });

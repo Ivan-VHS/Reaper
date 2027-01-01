@@ -1,0 +1,569 @@
+# Converted from Python: desktop/workbench_studio.py
+# Target language: Reaper (.rpr)
+
+# Native Kaskad K3 research workbench.
+#
+# The visual laboratory plots canonical radix-1000 coefficients returned by the
+# reference implementation. It does not synthesize unrelated scientific data.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from tkinter import messagebox, ttk
+# py-import: import tkinter as tk
+make _SOURCE_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((_SOURCE_ROOT / "src")))
+make _ := sys["path"]["insert"](0, str((_SOURCE_ROOT / "design-system")))
+# py-import: from concept_tk import apply_concept_tk
+# py-import: from kaskad_k3 import RADIX, add, compare, format_k3, k3_depth, multiply, parse_k3, subtract, to_groups, valuation_1000
+make _MAX_OPERAND_LENGTH := 120
+make _PREFERENCES_VERSION := 2
+make _TOKEN_FILE := ((_SOURCE_ROOT / "design-system") / "ivhs-color-system-v1.json")
+# class K3WorkbenchResult
+# py-ann: operation: str
+# py-ann: left_text: str
+# py-ann: right_text: str
+# py-ann: left_value: int
+# py-ann: right_value: int
+# py-ann: result_text: str
+# py-ann: result_value: int
+# py-ann: groups: tuple[int, ...]
+# py-ann: depth: int
+# py-ann: valuation: int | float
+make comparison := nothing
+craft evaluate_k3_operation(left, right, operation) {
+    # Evaluate one supported exact operation through the canonical K3 API.
+    if ((not isinstance(left, str)) or (not isinstance(right, str))) {
+        # py-stmt: raise TypeError('K3 operands must be text.')
+    }
+    if ((len(left) > _MAX_OPERAND_LENGTH) or (len(right) > _MAX_OPERAND_LENGTH)) {
+        # py-stmt: raise ValueError(f'Each K3 operand is limited to {_MAX_OPERAND_LENGTH} characters.')
+    }
+    make left_value := parse_k3(left)
+    make right_value := parse_k3(right)
+    if (operation == "add") {
+        vary result_text := add(left, right)
+    } else {
+        if (operation == "subtract") {
+            vary result_text := subtract(left, right)
+        } else {
+            if (operation == "multiply") {
+                vary result_text := multiply(left, right)
+            } else {
+                if (operation == "compare") {
+                    vary relation := compare(left, right)
+                    make difference := (left_value - right_value)
+                    vary result_text := {text((-1)): text(left) ++ " < " ++ text(right), text(0): text(left) ++ " = " ++ text(right), text(1): text(left) ++ " > " ++ text(right)}[relation]
+                    make groups_value := difference
+                } else {
+                    # py-stmt: raise ValueError(f'Unsupported K3 operation: {operation!r}')
+                }
+            }
+        }
+    }
+    if (operation != "compare") {
+        vary result_value := parse_k3(result_text)
+        vary relation := nothing
+    } else {
+        vary result_value := groups_value
+    }
+    make groups := tuple(to_groups(result_value))
+    yield K3WorkbenchResult(operation, left, right, left_value, right_value, result_text, result_value, groups, k3_depth(result_value), valuation_1000(result_value), relation)
+}
+
+craft _set_windows_dpi_awareness() {
+    # Request per-monitor DPI awareness before Tk creates native windows.
+    if (os["name"] != "nt") {
+        yield nothing
+    }
+    # py-try
+    make _ := ctypes["windll"]["shcore"]["SetProcessDpiAwareness"](2)
+    # py-except (AttributeError, OSError)
+    # py-try
+    make _ := ctypes["windll"]["user32"]["SetProcessDPIAware"]()
+    # py-except (AttributeError, OSError)
+    # pass
+}
+
+craft _ui_preferences_path() {
+    if (os["name"] == "nt") {
+        vary base := Path(os["environ"]["get"]("APPDATA", ((Path["home"]() / "AppData") / "Roaming")))
+    } else {
+        if (sys["platform"] == "darwin") {
+            vary base := ((Path["home"]() / "Library") / "Application Support")
+        } else {
+            vary base := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+        }
+    }
+    yield (((base / "Ivan-VHS") / "Kaskad") / "ui-preferences.json")
+}
+
+craft _load_preferences() {
+    make defaults := {"version": _PREFERENCES_VERSION, "theme": "dark", "font_size": 10}
+    # py-try
+    make data := json["loads"](_ui_preferences_path()["read_text"]("utf-8"))
+    if (not isinstance(data, dict)) {
+        yield defaults
+    }
+    if (data["get"]("theme") in ["dark", "light"]) {
+        # py-assign: defaults['theme'] = data['theme']
+        vary _tmp_assign := data["theme"]
+    }
+    make font_size := data["get"]("font_size")
+    if (isinstance(font_size, int) and (not isinstance(font_size, bool)) and ((9 <= font_size) and (font_size <= 16))) {
+        # py-assign: defaults['font_size'] = font_size
+        vary _tmp_assign := font_size
+    }
+    # py-except (OSError, json.JSONDecodeError, TypeError, ValueError)
+    # pass
+    yield defaults
+}
+
+craft _save_preferences(preferences) {
+    make path := _ui_preferences_path()
+    vary temporary := nothing
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', prefix='.kaskad-ui-', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := json["dump"](preferences, stream, false, 2, true)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    yield true
+    # py-except OSError
+    yield false
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _palette_for(theme) {
+    make fallback := {"dark": {"page": "#050505", "surface": "#141414", "surfaceRaised": "#1F1F1F", "surfaceActive": "#2E2E2E", "text": "#FFFFFF", "textSecondary": "#E4E4E4", "textMuted": "#B8B8B8", "border": "#3A3A3A", "accent": "#FFD600", "accentHover": "#FFE66E", "selection": "#514400", "input": "#141414"}, "light": {"page": "#F6F5F2", "surface": "#FFFFFF", "surfaceRaised": "#EEEDE9", "surfaceActive": "#F4E28A", "text": "#080808", "textSecondary": "#303030", "textMuted": "#555555", "border": "#D0CFCA", "accent": "#D6A900", "accentHover": "#F0C900", "selection": "#F4E28A", "input": "#FFFFFF"}}
+    # py-try
+    make tokens := json["loads"](_TOKEN_FILE["read_text"]("utf-8"))
+    make semantic := tokens["semantic"][theme]
+    make required := set(fallback[theme])
+    if required["issubset"](semantic) {
+        yield "{key: str(semantic[key]) for key in required}"
+    }
+    # py-except (OSError, json.JSONDecodeError, KeyError, TypeError)
+    # pass
+    yield fallback[theme]
+}
+
+# class KaskadWorkbench(tk.Tk)
+# Three-pane desktop workbench for exact finite K3 operations.
+craft KaskadWorkbench____init__(self) {
+    make _ := _set_windows_dpi_awareness()
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Kaskad · K3 Research Workbench")
+    make _ := self["minsize"](1120, 630)
+    make screen_width := self["winfo_screenwidth"]()
+    make screen_height := self["winfo_screenheight"]()
+    vary target_width := min(int((screen_width * 0.94)), int((((screen_height * 0.9) * 16) / 9)))
+    change target_width := max(1120, target_width)
+    make target_height := round(((target_width * 9) / 16))
+    make left := max(0, ((screen_width - target_width) // 2))
+    make top := max(0, ((screen_height - target_height) // 2))
+    make _ := self["geometry"](text(target_width) ++ "x" ++ text(target_height) ++ "+" ++ text(left) ++ "+" ++ text(top))
+    # py-try
+    make _ := self["aspect"](16, 9, 16, 9)
+    # py-except tk.TclError
+    # pass
+    # py-try
+    make dpi := float(self["winfo_fpixels"]("1i"))
+    make _ := self["tk"]["call"]("tk", "scaling", max(1.0, (dpi / 72.0)))
+    # py-except (tk.TclError, ValueError)
+    # pass
+    # py-assign: self._preferences = _load_preferences()
+    vary _tmp_assign := _load_preferences()
+    # py-assign: self._theme_mode = str(self._preferences['theme'])
+    change _tmp_assign := str(self["_preferences"]["theme"])
+    # py-assign: self._font_size = int(self._preferences['font_size'])
+    change _tmp_assign := int(self["_preferences"]["font_size"])
+    # py-assign: self._palette = _palette_for(self._theme_mode)
+    change _tmp_assign := _palette_for(self["_theme_mode"])
+    # py-assign: self.left_value = tk.StringVar(value='1k1')
+    change _tmp_assign := tk["StringVar"]("1k1")
+    # py-assign: self.right_value = tk.StringVar(value='999')
+    change _tmp_assign := tk["StringVar"]("999")
+    # py-assign: self.operation = tk.StringVar(value='add')
+    change _tmp_assign := tk["StringVar"]("add")
+    # py-assign: self.result_text = tk.StringVar(value='Введите два канонических числа K3 и выполните операцию.')
+    change _tmp_assign := tk["StringVar"]("Введите два канонических числа K3 и выполните операцию.")
+    # py-assign: self.status_text = tk.StringVar(value='Готово · точная конечная арифметика · локальная сессия')
+    change _tmp_assign := tk["StringVar"]("Готово · точная конечная арифметика · локальная сессия")
+    # py-ann: self.last_result: K3WorkbenchResult | None = None
+    # py-ann: self.history: list[K3WorkbenchResult] = []
+    make _ := self["_build"]()
+    make _ := self["bind"]("<Control-Return>", self["_calculate_shortcut"])
+    make _ := self["bind"]("<Control-l>", self["_clear_shortcut"])
+    make _ := self["bind"]("<Control-Shift-c>", self["_copy_shortcut"])
+    make _ := self["bind"]("<Escape>", self["_escape_shortcut"])
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["_close"])
+}
+
+craft KaskadWorkbench___apply_theme(self) {
+    make p := self["_palette"]
+    make _ := self["configure"](p["page"])
+    make _ := self["option_add"]("*Font", ["Segoe UI", self["_font_size"]])
+    make style := ttk["Style"](self)
+    # py-try
+    make _ := style["theme_use"]("clam")
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"](".", p["surface"], p["text"], ["Segoe UI", self["_font_size"]])
+    make _ := style["configure"]("TFrame", p["page"])
+    make _ := style["configure"]("Panel.TFrame", p["surface"], "flat", 1)
+    make _ := style["configure"]("Raised.TFrame", p["surfaceRaised"])
+    make _ := style["configure"]("Page.TFrame", p["page"])
+    make _ := style["configure"]("TLabel", p["surface"], p["text"])
+    make _ := style["configure"]("Page.TLabel", p["page"], p["text"])
+    make _ := style["configure"]("Muted.TLabel", p["surface"], p["textMuted"])
+    make _ := style["configure"]("Eyebrow.TLabel", p["surface"], p["accent"], ["Segoe UI", max(8, (self["_font_size"] - 1)), "bold"])
+    make _ := style["configure"]("Hero.TLabel", p["page"], p["text"], ["Segoe UI Semibold", (self["_font_size"] + 12)])
+    make _ := style["configure"]("PanelTitle.TLabel", p["surface"], p["text"], ["Segoe UI Semibold", (self["_font_size"] + 1)])
+    make _ := style["configure"]("Result.TLabel", p["surfaceRaised"], p["accent"], ["Cascadia Mono", (self["_font_size"] + 8), "bold"])
+    make _ := style["configure"]("TButton", p["surfaceRaised"], p["text"], p["border"], [13, 13], 2, p["accent"])
+    make _ := style["map"]("TButton", [["disabled", p["surface"]], ["pressed", p["accentHover"]], ["active", p["surfaceActive"]]], [["disabled", p["textMuted"]], ["active", p["text"]]])
+    make _ := style["configure"]("Accent.TButton", p["accent"], "#080808", p["accent"], ["Segoe UI Semibold", self["_font_size"]], [15, 14])
+    make _ := style["map"]("Accent.TButton", [["pressed", p["accentHover"]], ["active", p["accentHover"]]], [["disabled", p["textMuted"]]])
+    make _ := style["configure"]("TEntry", p["input"], p["text"], p["accent"], p["border"], [12, 12])
+    make _ := style["configure"]("TCombobox", p["input"], p["surfaceRaised"], p["text"], p["accent"], [11, 11])
+    make _ := style["map"]("TCombobox", [["readonly", p["input"]]], [["readonly", p["text"]]])
+    make _ := style["configure"]("Treeview", p["surface"], p["surface"], p["text"], p["border"], 40, ["Cascadia Mono", max(9, (self["_font_size"] - 1))])
+    make _ := style["configure"]("Treeview.Heading", p["surfaceRaised"], p["textSecondary"], "flat", [9, 8], ["Segoe UI Semibold", max(8, (self["_font_size"] - 1))])
+    make _ := style["map"]("Treeview", [["selected", p["selection"]]], [["selected", p["accent"]]])
+    make _ := style["configure"]("TScrollbar", p["surfaceRaised"], p["surface"])
+    make _ := style["configure"]("TSeparator", p["border"])
+    make _ := apply_concept_tk(self, style, "chronos")
+}
+
+craft KaskadWorkbench___build(self) {
+    # py-assign: self._palette = _palette_for(self._theme_mode)
+    vary _tmp_assign := _palette_for(self["_theme_mode"])
+    make _ := self["_apply_theme"]()
+    make p := self["_palette"]
+    make page := ttk["Frame"](self, "Page.TFrame", [22, 18, 22, 14])
+    make _ := page["pack"]("both", true)
+    make _ := page["columnconfigure"](0, 1)
+    make _ := page["rowconfigure"](1, 1)
+    make header := ttk["Frame"](page, "Page.TFrame")
+    make _ := header["grid"](0, 0, "ew", [0, 16])
+    make _ := header["columnconfigure"](0, 1)
+    make title_stack := ttk["Frame"](header, "Page.TFrame")
+    make _ := title_stack["grid"](0, 0, "w")
+    make _ := ttk["Label"](title_stack, "KASKAD", "Hero.TLabel")["pack"]("w")
+    make _ := ttk["Label"](title_stack, "K3 RESEARCH  /  EXACT FINITE ARITHMETIC", "Eyebrow.TLabel")["pack"]("w", [2, 0])
+    make header_actions := ttk["Frame"](header, "Page.TFrame")
+    make _ := header_actions["grid"](0, 1, "e")
+    make _ := ttk["Label"](header_actions, "RADIX 1000  ·  EXACT INTEGER MODEL", "Eyebrow.TLabel")["pack"]("left", [0, 14])
+    make theme_label := pick((self["_theme_mode"] == "dark"), "Светлая тема", "Тёмная тема")
+    make _ := ttk["Button"](header_actions, theme_label, self["_toggle_theme"])["pack"]("left")
+    make workspace := ttk["Frame"](page, "Page.TFrame")
+    make _ := workspace["grid"](1, 0, "nsew")
+    make _ := workspace["columnconfigure"](0, 3, 270)
+    make _ := workspace["columnconfigure"](1, 6, 420)
+    make _ := workspace["columnconfigure"](2, 3, 245)
+    make _ := workspace["rowconfigure"](0, 1)
+    make inputs := ttk["Frame"](workspace, "Panel.TFrame", 17)
+    make _ := inputs["grid"](0, 0, "nsew", [0, 10])
+    make _ := ttk["Label"](inputs, "CALCULATION INPUT", "Eyebrow.TLabel")["pack"]("w")
+    make _ := ttk["Label"](inputs, "Точная операция K3", "PanelTitle.TLabel")["pack"]("w", [4, 6])
+    make _ := ttk["Label"](inputs, "Используйте каноническую запись. Разделитель k отделяет группы основания 1000.", "Muted.TLabel", 290)["pack"]("w", [0, 16])
+    make _ := ttk["Label"](inputs, "ЛЕВЫЙ ОПЕРАНД", "Eyebrow.TLabel")["pack"]("w")
+    # py-assign: self.left_entry = ttk.Entry(inputs, textvariable=self.left_value)
+    change _tmp_assign := ttk["Entry"](inputs, self["left_value"])
+    make _ := self["left_entry"]["pack"]("x", [5, 13])
+    make _ := ttk["Label"](inputs, "ПРАВЫЙ ОПЕРАНД", "Eyebrow.TLabel")["pack"]("w")
+    # py-assign: self.right_entry = ttk.Entry(inputs, textvariable=self.right_value)
+    change _tmp_assign := ttk["Entry"](inputs, self["right_value"])
+    make _ := self["right_entry"]["pack"]("x", [5, 13])
+    make _ := ttk["Label"](inputs, "ОПЕРАЦИЯ", "Eyebrow.TLabel")["pack"]("w")
+    # py-assign: self.operation_box = ttk.Combobox(inputs, textvariable=self.operation, state='readonly', values=('add', 'subtract', 'multiply', 'compare'))
+    change _tmp_assign := ttk["Combobox"](inputs, self["operation"], "readonly", ["add", "subtract", "multiply", "compare"])
+    make _ := self["operation_box"]["pack"]("x", [5, 15])
+    make _ := ttk["Button"](inputs, "Вычислить точно", "Accent.TButton", self["calculate"])["pack"]("x")
+    make action_row := ttk["Frame"](inputs, "Panel.TFrame")
+    make _ := action_row["pack"]("x", [8, 0])
+    make _ := ttk["Button"](action_row, "Очистить", self["clear_inputs"])["pack"]("left", "x", true)
+    make _ := ttk["Button"](action_row, "Пример", self["load_example"])["pack"]("left", "x", true, [7, 0])
+    make _ := ttk["Separator"](inputs)["pack"]("x", 18)
+    make _ := ttk["Label"](inputs, "УПРАВЛЕНИЕ", "Eyebrow.TLabel")["pack"]("w")
+    make _ := ttk["Label"](inputs, "Ctrl + Enter  ·  вычислить\nCtrl + L  ·  очистить ввод\nCtrl + Shift + C  ·  копировать результат", "Muted.TLabel", "left")["pack"]("w", [6, 0])
+    make _ := ttk["Label"](inputs, "Вычислительная проверка не является математическим доказательством.", "Muted.TLabel", 290)["pack"]("w", "bottom", [12, 0])
+    make center := ttk["Frame"](workspace, "Panel.TFrame", 16)
+    make _ := center["grid"](0, 1, "nsew", [0, 10])
+    make _ := center["columnconfigure"](0, 1)
+    make _ := center["rowconfigure"](3, 1)
+    make result_header := ttk["Frame"](center, "Panel.TFrame")
+    make _ := result_header["grid"](0, 0, "ew", [0, 9])
+    make _ := ttk["Label"](result_header, "RESULT INSPECTOR", "Eyebrow.TLabel")["pack"]("left")
+    make _ := ttk["Label"](result_header, "EXACT RESULT  /  GROUP PROFILE", "Muted.TLabel")["pack"]("right")
+    make result_card := ttk["Frame"](center, "Raised.TFrame", [14, 12])
+    make _ := result_card["grid"](1, 0, "ew", [0, 12])
+    make _ := ttk["Label"](result_card, self["result_text"], "Result.TLabel", 820)["pack"]("w", "x")
+    # py-assign: self.result_note = ttk.Label(result_card, text='Группы будут показаны после вычисления.', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](result_card, "Группы будут показаны после вычисления.", "Muted.TLabel")
+    make _ := self["result_note"]["pack"]("w", [5, 0])
+    make chart_header := ttk["Frame"](center, "Panel.TFrame")
+    make _ := chart_header["grid"](2, 0, "ew", [0, 6])
+    make _ := ttk["Label"](chart_header, "K3 COEFFICIENT MAP", "Eyebrow.TLabel")["pack"]("left")
+    make _ := ttk["Label"](chart_header, "LSG ←  ·  коэффициенты 0–999", "Muted.TLabel")["pack"]("right")
+    make chart_frame := ttk["Frame"](center, "Panel.TFrame")
+    make _ := chart_frame["grid"](3, 0, "nsew")
+    make _ := chart_frame["columnconfigure"](0, 1)
+    make _ := chart_frame["rowconfigure"](0, 1)
+    # py-assign: self.group_canvas = tk.Canvas(chart_frame, height=205, highlightthickness=0, background=p['surface'])
+    change _tmp_assign := tk["Canvas"](chart_frame, 205, 0, p["surface"])
+    make _ := self["group_canvas"]["grid"](0, 0, "nsew")
+    make chart_xscroll := ttk["Scrollbar"](chart_frame, "horizontal", self["group_canvas"]["xview"])
+    make _ := chart_xscroll["grid"](1, 0, "ew")
+    make _ := self["group_canvas"]["configure"](chart_xscroll["set"])
+    make _ := self["group_canvas"]["bind"]("<Configure>", "lambda _event: self._draw_group_chart()")
+    make table_header := ttk["Frame"](center, "Panel.TFrame")
+    make _ := table_header["grid"](4, 0, "ew", [12, 5])
+    make _ := ttk["Label"](table_header, "POSITIONAL DECOMPOSITION", "Eyebrow.TLabel")["pack"]("left")
+    # py-assign: self.group_count_label = ttk.Label(table_header, text='0 групп', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](table_header, "0 групп", "Muted.TLabel")
+    make _ := self["group_count_label"]["pack"]("right")
+    make table_frame := ttk["Frame"](center, "Panel.TFrame")
+    make _ := table_frame["grid"](5, 0, "ew")
+    make _ := table_frame["columnconfigure"](0, 1)
+    # py-assign: self.group_table = ttk.Treeview(table_frame, columns=('position', 'coefficient', 'contribution'), show='headings', height=5)
+    change _tmp_assign := ttk["Treeview"](table_frame, ["position", "coefficient", "contribution"], "headings", 5)
+    make _ := self["group_table"]["heading"]("position", "ПОЗИЦИЯ")
+    make _ := self["group_table"]["heading"]("coefficient", "КОЭФФИЦИЕНТ")
+    make _ := self["group_table"]["heading"]("contribution", "ВКЛАД В ЧИСЛО")
+    make _ := self["group_table"]["column"]("position", 82, "center", false)
+    make _ := self["group_table"]["column"]("coefficient", 90, "e", false)
+    make _ := self["group_table"]["column"]("contribution", 180, "e", true)
+    make _ := self["group_table"]["grid"](0, 0, "ew")
+    make table_scroll := ttk["Scrollbar"](table_frame, "vertical", self["group_table"]["yview"])
+    make _ := table_scroll["grid"](0, 1, "ns")
+    make _ := self["group_table"]["configure"](table_scroll["set"])
+    make inspector := ttk["Frame"](workspace, "Panel.TFrame", 15)
+    make _ := inspector["grid"](0, 2, "nsew")
+    make _ := ttk["Label"](inspector, "VARIABLE & PARAMETER INSPECTOR", "Eyebrow.TLabel", 220)["pack"]("w")
+    make _ := ttk["Label"](inspector, "Свойства числа", "PanelTitle.TLabel")["pack"]("w", [4, 13])
+    # py-ann: self.metric_vars: dict[str, tk.StringVar] = {}
+    each _item in [["radix", "Основание системы"], ["depth", "Глубина записи"], ["valuation", "Нулевые группы справа"], ["sign", "Знак результата"]] {
+        make block := ttk["Frame"](inspector, "Raised.TFrame", [10, 8])
+        make _ := block["pack"]("x", [0, 7])
+        make _ := ttk["Label"](block, caption["upper"](), "Eyebrow.TLabel")["pack"]("w")
+        make variable := tk["StringVar"]("—")
+        # py-assign: self.metric_vars[key] = variable
+        change _tmp_assign := variable
+        make _ := ttk["Label"](block, variable, "PanelTitle.TLabel")["pack"]("w", [3, 0])
+    }
+    make _ := ttk["Separator"](inspector)["pack"]("x", 12)
+    make _ := ttk["Label"](inspector, "SESSION HISTORY", "Eyebrow.TLabel")["pack"]("w")
+    make history_frame := ttk["Frame"](inspector, "Panel.TFrame")
+    make _ := history_frame["pack"]("both", true, [7, 0])
+    # py-assign: self.history_list = tk.Listbox(history_frame, height=7, activestyle='none', background=p['surfaceRaised'], foreground=p['text'], selectbackground=p['selection'], selectforeground=p['text'], highlightthickness=1, highlightbackground=p['border'], relief='flat', borderwidth=0, font=('Cascadia Mono', max(8, self._font_size - 2)))
+    change _tmp_assign := tk["Listbox"](history_frame, 7, "none", p["surfaceRaised"], p["text"], p["selection"], p["text"], 1, p["border"], "flat", 0, ["Cascadia Mono", max(8, (self["_font_size"] - 2))])
+    make _ := self["history_list"]["pack"]("both", true)
+    make _ := self["history_list"]["bind"]("<<ListboxSelect>>", self["_restore_history"])
+    make _ := ttk["Button"](inspector, "Копировать результат", self["copy_result"])["pack"]("x", [9, 0])
+    make footer := ttk["Frame"](page, "Page.TFrame")
+    make _ := footer["grid"](2, 0, "ew", [10, 0])
+    make _ := ttk["Label"](footer, "KASKAD  ·  K3 FINITE MODEL  ·  CANONICAL API", "Eyebrow.TLabel")["pack"]("left")
+    make _ := ttk["Label"](footer, self["status_text"], "Muted.TLabel")["pack"]("right")
+    make _ := self["_refresh_history"]()
+    make _ := self["_draw_group_chart"]()
+    if (self["last_result"] != nothing) {
+        make _ := self["_render_result"](self["last_result"])
+    }
+}
+
+craft KaskadWorkbench___toggle_theme(self) {
+    # py-assign: self._theme_mode = 'light' if self._theme_mode == 'dark' else 'dark'
+    vary _tmp_assign := pick((self["_theme_mode"] == "dark"), "light", "dark")
+    make _ := self["_preferences"]["update"]({"theme": self["_theme_mode"], "font_size": self["_font_size"]})
+    make _ := _save_preferences(self["_preferences"])
+    each child in self["winfo_children"]() {
+        make _ := child["destroy"]()
+    }
+    make _ := self["_build"]()
+}
+
+craft KaskadWorkbench___close(self) {
+    make _ := self["_preferences"]["update"]({"theme": self["_theme_mode"], "font_size": self["_font_size"]})
+    make _ := _save_preferences(self["_preferences"])
+    make _ := self["destroy"]()
+}
+
+craft KaskadWorkbench__calculate(self) {
+    # py-try
+    make record := evaluate_k3_operation(self["left_value"]["get"]()["strip"](), self["right_value"]["get"]()["strip"](), self["operation"]["get"]())
+    # py-except (TypeError, ValueError, ArithmeticError)
+    make _ := messagebox["showerror"]("Некорректная операция K3", str(exc), self)
+    make _ := self["status_text"]["set"]("Ввод отклонён · " ++ text(exc))
+    yield nothing
+    # py-assign: self.last_result = record
+    vary _tmp_assign := record
+    make _ := self["history"]["insert"](0, record)
+    # py-stmt: del self.history[20:]
+    make _ := self["result_text"]["set"](record["result_text"])
+    make _ := self["_render_result"](record)
+    make _ := self["_refresh_history"]()
+    make _ := self["status_text"]["set"]("Вычисление завершено · точный результат")
+}
+
+craft KaskadWorkbench___render_result(self, record) {
+    make p := self["_palette"]
+    if (record["operation"] == "compare") {
+        vary note := "Сравнение канонических целых · Δ = " ++ text(format_k3(record["result_value"]))
+    } else {
+        vary note := text(record["operation"]["upper"]()) ++ " · " ++ text(len(record["groups"])) ++ " позиционных групп"
+    }
+    make _ := self["result_note"]["configure"](note)
+    make valuation := pick(math["isinf"](record["valuation"]), "∞ (ноль)", str(record["valuation"]))
+    make _ := self["metric_vars"]["radix"]["set"]("B = " ++ text(RADIX))
+    make _ := self["metric_vars"]["depth"]["set"](text(record["depth"]) ++ " поз.")
+    make _ := self["metric_vars"]["valuation"]["set"](valuation)
+    make _ := self["metric_vars"]["sign"]["set"](pick((record["result_value"] < 0), "Отрицательный", pick((record["result_value"] == 0), "Ноль", "Положительный")))
+    make _ := self["group_count_label"]["configure"](text(len(record["groups"])) ++ " групп · LSG слева")
+    each row in self["group_table"]["get_children"]() {
+        make _ := self["group_table"]["delete"](row)
+    }
+    each _item in enumerate(record["groups"][slice_range(0, 256)]) {
+        make contribution := (coefficient * (RADIX ** position))
+        make _ := self["group_table"]["insert"]("", "end", ["k^" ++ text(position), coefficient, text(contribution)["replace"](",", " ")])
+    }
+    if (len(record["groups"]) > 256) {
+        make _ := self["group_table"]["insert"]("", "end", ["…", "…", "Показаны первые 256 групп"])
+    }
+    make _ := self["_draw_group_chart"]()
+}
+
+craft KaskadWorkbench___draw_group_chart(self) {
+    make canvas := getattr(self, "group_canvas", nothing)
+    if (canvas == nothing) {
+        yield nothing
+    }
+    make p := self["_palette"]
+    make _ := canvas["delete"]("all")
+    make _ := canvas["configure"](p["surface"])
+    make record := self["last_result"]
+    if (record == nothing) {
+        make width := max(480, canvas["winfo_width"]())
+        make _ := canvas["create_text"]((width / 2), 95, "K3 COEFFICIENT PROFILE", p["textMuted"], ["Segoe UI", 10, "bold"])
+        make _ := canvas["create_text"]((width / 2), 120, "Выполните операцию, чтобы увидеть реальные позиционные коэффициенты.", p["textMuted"], ["Segoe UI", 9])
+        make _ := canvas["configure"]([0, 0, width, 205])
+        yield nothing
+    }
+    make groups := record["groups"]
+    make step := 54
+    make left := 52
+    make chart_width := max(canvas["winfo_width"](), ((left + (len(groups) * step)) + 28))
+    # py-assign: top, bottom = (24, 158)
+    vary _tmp_assign := [24, 158]
+    make top := _tmp_assign[0]
+    make bottom := _tmp_assign[1]
+    make _ := canvas["create_text"](13, top, "999", p["textMuted"], "w", ["Cascadia Mono", 8])
+    make _ := canvas["create_text"](20, bottom, "0", p["textMuted"], "w", ["Cascadia Mono", 8])
+    each value in [0, 250, 500, 750, 999] {
+        make y := (bottom - ((value / 999.0) * (bottom - top)))
+        make _ := canvas["create_line"](left, y, (chart_width - 12), y, p["border"], [2, 4])
+    }
+    each _item in enumerate(groups) {
+        make x := ((left + (index * step)) + 11)
+        make bar_height := ((coefficient / 999.0) * (bottom - top))
+        make color := pick(coefficient, p["accent"], p["surfaceActive"])
+        make _ := canvas["create_rectangle"](x, (bottom - bar_height), (x + 27), bottom, color, "")
+        make _ := canvas["create_text"]((x + 13), (bottom + 12), "k^" ++ text(index), p["textMuted"], ["Cascadia Mono", 8])
+        make _ := canvas["create_text"]((x + 13), max((top - 1), ((bottom - bar_height) - 12)), str(coefficient), p["textSecondary"], ["Cascadia Mono", 8])
+    }
+    make _ := canvas["create_text"](left, 9, "КОЭФФИЦИЕНТЫ K3  ·  0–999", p["textMuted"], "w", ["Segoe UI", 8, "bold"])
+    make _ := canvas["configure"]([0, 0, chart_width, 205])
+}
+
+craft KaskadWorkbench___refresh_history(self) {
+    make _ := self["history_list"]["delete"](0, "end")
+    each item in self["history"] {
+        make label := text(item["operation"]) ++ " " ++ text(item["result_text"])
+        make _ := self["history_list"]["insert"]("end", label)
+    }
+}
+
+craft KaskadWorkbench___restore_history(self, _event) {
+    make selection := self["history_list"]["curselection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make index := selection[0]
+    if (index >= len(self["history"])) {
+        yield nothing
+    }
+    make record := self["history"][index]
+    make _ := self["left_value"]["set"](record["left_text"])
+    make _ := self["right_value"]["set"](record["right_text"])
+    make _ := self["operation"]["set"](record["operation"])
+    # py-assign: self.last_result = record
+    vary _tmp_assign := record
+    make _ := self["result_text"]["set"](record["result_text"])
+    make _ := self["_render_result"](record)
+    make _ := self["status_text"]["set"]("Запись восстановлена из локальной истории")
+}
+
+craft KaskadWorkbench__load_example(self) {
+    make _ := self["left_value"]["set"]("1k1")
+    make _ := self["right_value"]["set"]("999")
+    make _ := self["operation"]["set"]("add")
+    make _ := self["calculate"]()
+}
+
+craft KaskadWorkbench__clear_inputs(self) {
+    make _ := self["left_value"]["set"]("")
+    make _ := self["right_value"]["set"]("")
+    make _ := self["left_entry"]["focus_set"]()
+    make _ := self["status_text"]["set"]("Поля ввода очищены")
+}
+
+craft KaskadWorkbench__copy_result(self) {
+    if (self["last_result"] == nothing) {
+        make _ := self["status_text"]["set"]("Нет результата для копирования")
+        yield nothing
+    }
+    make _ := self["clipboard_clear"]()
+    make _ := self["clipboard_append"](self["last_result"]["result_text"])
+    make _ := self["status_text"]["set"]("Результат скопирован")
+}
+
+craft KaskadWorkbench___calculate_shortcut(self, _event) {
+    make _ := self["calculate"]()
+    yield "break"
+}
+
+craft KaskadWorkbench___clear_shortcut(self, _event) {
+    make _ := self["clear_inputs"]()
+    yield "break"
+}
+
+craft KaskadWorkbench___copy_shortcut(self, _event) {
+    make _ := self["copy_result"]()
+    yield "break"
+}
+
+craft KaskadWorkbench___escape_shortcut(self, _event) {
+    # py-try
+    make _ := self["focus_set"]()
+    # py-except tk.TclError
+    # pass
+    yield "break"
+}
+
+make __all__ := ["K3WorkbenchResult", "KaskadWorkbench", "evaluate_k3_operation"]

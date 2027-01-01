@@ -1,0 +1,91 @@
+# Converted from Python: tests/test_site_visual_system.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CSS := ((ROOT / "site") / "styles.css")["read_text"]("utf-8")
+make HTML := ((ROOT / "site") / "index.html")["read_text"]("utf-8")
+make CONTRACT := ((ROOT / "docs") / "visual-system.v1.json")["read_text"]("utf-8")
+craft test_kaskad_uses_modern_css_as_progressive_enhancement() {
+    each feature in ["@layer reset, legacy, tokens, base, components, utilities;", "@container kaskad-page", "@supports selector(.site-header:has(.mobile-menu[open]))", "color-mix(in oklch", "oklch(from var(--jade)", "grid-template-columns: subgrid", "position-anchor: --kaskad-trigger", "[popover].kaskad-popover", "animation-timeline: scroll(root block)", "@view-transition", "prefers-reduced-motion: reduce", ":focus-visible"] {
+        # py-stmt: assert feature in CSS, f'missing progressive CSS feature: {feature}'
+    }
+}
+
+craft test_reading_progress_is_nonsemantic_decoration() {
+    # py-stmt: assert '<div class="scroll-progress" aria-hidden="true"></div>' in HTML
+    # py-stmt: assert '.scroll-progress' in CSS
+    # py-stmt: assert 'animation-timeline: scroll(root block)' in CSS
+}
+
+craft test_kaskad_preserves_its_mathematical_editorial_palette() {
+    # py-stmt: assert '--jade: #91A4FF' in CSS
+    # py-stmt: assert '--violet: #66C9D7' in CSS
+    # py-stmt: assert '"Kaskad": "semantic-html-css"' in CONTRACT
+}
+
+craft test_shared_geometry_and_accessibility_contract_exists() {
+    # py-stmt: assert '"spacingScalePx": [\n      4,\n      8,\n      12,\n      16,\n      24,\n      32,\n      48\n    ]' in CONTRACT
+    # py-stmt: assert '"minimumInteractiveTargetPx": 44' in CONTRACT
+    # py-stmt: assert '"wcagTextContrastNormal": 4.5' in CONTRACT
+}
+
+craft test_kaskad_mora_revival_accent_preserves_jade_identity() {
+    # py-stmt: assert '--gold: #E7C17A' in CSS
+    # py-stmt: assert '--earth: #28324F' in CSS
+    # py-stmt: assert '--jade: #91A4FF' in CSS
+    # py-stmt: assert '--violet: #66C9D7' in CSS
+    # py-stmt: assert '.button-primary { color: #11162A; background: linear-gradient(110deg, #B9C5FF, #91A4FF);' in CSS
+    # py-stmt: assert '.mobile-menu > summary { width: 44px; height: 44px; }' in CSS
+    # py-stmt: assert '.atlas-number { width: 28px; height: 28px; border-color: rgba(145,164,255,.56); }' in CSS
+    # py-stmt: assert '@media (prefers-reduced-motion: reduce)' in CSS
+}
+
+craft test_retro_future_atlas_layer_preserves_jade_and_imperial_gold_identity() {
+    each token in ["--atlas-frame: #1A2340", "--atlas-metal-edge:", "--atlas-focus: #B9C5FF", ".site-header", ".mobile-menu > summary", "min-width:44px", "min-height:44px", "prefers-reduced-motion:reduce"] {
+        # py-stmt: assert token in CSS, f'missing retro-future visual contract: {token}'
+    }
+    # py-stmt: assert '--jade: #91A4FF' in CSS
+    # py-stmt: assert '--violet: #66C9D7' in CSS
+    # py-stmt: assert '--gold: #E7C17A' in CSS
+}
+
+craft test_mobile_reader_has_viewport_and_small_screen_reflow_contract() {
+    # py-stmt: assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in HTML
+    # py-stmt: assert '@media (max-width: 820px)' in CSS
+    # py-stmt: assert '@media (max-width: 560px)' in CSS
+    # py-stmt: assert '.mobile-menu > summary' in CSS
+    # py-stmt: assert 'min-width:44px' in CSS
+    # py-stmt: assert 'min-height:44px' in CSS
+}
+
+craft test_mobile_reader_preserves_reduced_motion_and_high_contrast_modes() {
+    # py-stmt: assert 'prefers-reduced-motion:reduce' in CSS or 'prefers-reduced-motion: reduce' in CSS
+    # py-stmt: assert '@media (forced-colors: active)' in CSS
+}
+
+craft test_body_type_scale_and_reading_hierarchy_are_bounded() {
+    # py-stmt: assert 'font: 16px/1.65 Inter' in CSS
+    # py-stmt: assert '.hero-summary' in CSS and 'font-size:18px' in CSS
+    # py-stmt: assert '.section-copy { font-size:16px' in CSS
+    # py-stmt: assert '.desktop-nav a, .footer-links a' in CSS
+    # py-stmt: assert '.principle p' in CSS and 'font-size:16px' in CSS
+    # py-stmt: assert '.evidence-block p' in CSS and 'font-size:16px' in CSS
+}
+
+craft test_mobile_navigation_and_content_targets_remain_reachable() {
+    # py-stmt: assert '<summary aria-label="Toggle navigation"' in HTML
+    # py-stmt: assert '.mobile-menu > summary { width:44px; height:44px;' in CSS
+    # py-stmt: assert '.mobile-menu nav a { min-height:44px;' in CSS
+    # py-stmt: assert '@media (max-width:420px)' in CSS
+    # py-stmt: assert 'min-width:320px' in CSS
+    # py-stmt: assert 'overflow-x: clip' in CSS
+}
+
+craft test_mora_common_accessibility_baseline_does_not_recolor_kaskad_identity() {
+    # py-stmt: assert 'prefers-reduced-motion:reduce' in CSS
+    # py-stmt: assert ':focus-visible' in CSS
+    # py-stmt: assert '--jade: #91A4FF' in CSS
+    # py-stmt: assert '--violet: #66C9D7' in CSS
+    # py-stmt: assert '--gold: #E7C17A' in CSS
+}

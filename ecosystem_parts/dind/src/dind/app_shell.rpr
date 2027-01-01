@@ -1,0 +1,75 @@
+# DIND semantic application shell. A native host is still required to draw the UI.
+export make DIND_APP_ID := "dind.film-studio"
+export make DIND_APP_SCHEMA := "dind.application-shell/v1"
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield contains([
+        "home", "project", "media", "edit", "animation", "camera",
+        "compositing", "vfx", "color", "audio", "render", "review",
+        "assets", "history", "settings"
+    ], page)
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "home" or page == "project" or page == "media" or page == "assets" or page == "history" or page == "review" { yield "dind.project.read" }
+    when page == "settings" { yield "dind.preferences.write" }
+    when page == "render" { yield "dind.render.submit" }
+    when page == "audio" { yield "dind.audio.offline" }
+    yield "dind.timeline.edit"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "home" or page == "project" or page == "assets" or page == "history" or page == "review" {
+        yield contains(["inspect", "refresh", "compare", "export-report"], action)
+    }
+    when page == "media" {
+        yield contains(["inspect", "probe", "preview-import", "import-media", "create-proxy"], action)
+    }
+    when page == "edit" {
+        yield contains(["inspect", "trim", "split", "move-clip", "add-track", "add-transition", "undo", "redo"], action)
+    }
+    when page == "animation" {
+        yield contains(["inspect", "add-keyframe", "delete-keyframe", "preview-motion", "validate-clip"], action)
+    }
+    when page == "camera" {
+        yield contains(["inspect", "set-lens-profile", "preview-camera", "track-camera", "stabilize"], action)
+    }
+    when page == "compositing" or page == "vfx" {
+        yield contains(["inspect", "add-node", "connect-node", "preview", "validate-graph"], action)
+    }
+    when page == "color" {
+        yield contains(["inspect", "set-working-space", "preview-grade", "validate-master"], action)
+    }
+    when page == "audio" {
+        yield contains(["inspect", "preview-mix", "submit-offline-mix", "export-stems"], action)
+    }
+    when page == "render" {
+        yield contains(["inspect", "preview-render", "render-range", "render-master", "cancel-render", "verify-output"], action)
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when capability_granted != true { yield "deny-capability" }
+    when action == "inspect" or action == "refresh" or action == "compare" or action == "preview-import" or action == "preview-motion" or action == "preview-camera" or action == "preview" or action == "preview-grade" or action == "preview-mix" or action == "preview-render" or action == "validate-clip" or action == "validate-graph" or action == "validate-master" {
+        yield "allow-pure-preview-or-validation"
+    }
+    when action == "import-media" or action == "create-proxy" or action == "track-camera" or action == "stabilize" or action == "submit-offline-mix" or action == "export-stems" or action == "render-range" or action == "render-master" or action == "cancel-render" or action == "export-report" or action == "save-preferences" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-bounded-host-operation"
+    }
+    yield "allow-local-project-edit"
+}
+
+export craft shell_render_state() {
+    yield "native-window-and-widget-host-required"
+}
+
+export craft ambient_side_effects_allowed() {
+    yield false
+}

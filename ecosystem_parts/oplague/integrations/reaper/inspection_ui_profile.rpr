@@ -1,0 +1,65 @@
+# OPlague inspection UI profile v1.
+# The shell presents evidence only; driver and device mutation is not a feature.
+
+export craft ui_profile() {
+    yield {
+        "schema": "ivan-vhs.ui-profile.v1",
+        "id": "oplague.inspection",
+        "title": "OPlague Inspection Workbench",
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "shared_shell": "https://github.com/Ivan-VHS/Reaper/blob/main/studio/shell_component_catalog.rpr",
+        "navigation": ["inventory", "device_detail", "driver_packages", "signatures", "hardware_ids", "evidence", "reports"],
+        "panels": [
+            {"id": "device_inventory", "purpose": "read_only_host_inventory"},
+            {"id": "device_detail", "purpose": "hardware_id_and_source_metadata"},
+            {"id": "package_inspector", "purpose": "offline_inf_pe_and_package_metadata"},
+            {"id": "signature_inspector", "purpose": "signature_chain_evidence"},
+            {"id": "evidence_timeline", "purpose": "source_timestamp_and_confidence"}
+        ],
+        "capabilities": ["device.inventory.read", "device.inspect", "package.inspect", "signature.inspect", "evidence.export"],
+        "restrictions": ["no_driver_install", "no_driver_unload", "no_device_write", "no_payload_execution", "unknown_compatibility_remains_unknown"],
+        "visualization": {"primary": "device_evidence_graph", "secondary": "package_manifest_table", "match_semantics": "candidate_not_certification"},
+        "host_boundary": {"inventory": "read_only", "package_parser": "bounded", "unknown_adapter": "deny"}
+    }
+}
+
+export craft profile_valid(profile) {
+    when profile["schema"] != "ivan-vhs.ui-profile.v1" or profile["id"] != "oplague.inspection" {
+        yield false
+    }
+    when size(profile["panels"]) != 5 or size(profile["navigation"]) < 6 {
+        yield false
+    }
+    yield profile["host_boundary"]["inventory"] == "read_only"
+}
+
+export craft action_decision(action, capability_granted, confirmed) {
+    when kind(action) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action == "driver.install" or action == "driver.remove" or action == "driver.enable" or action == "driver.unload" or action == "device.write" or action == "payload.execute" {
+        yield "deny-inspection-only"
+    }
+    when action != "device.inventory.read" and action != "device.inspect" and action != "package.inspect" and action != "signature.inspect" and action != "evidence.export" {
+        yield "deny-unknown-action"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    yield "dispatch-read-only-inspection-service"
+}

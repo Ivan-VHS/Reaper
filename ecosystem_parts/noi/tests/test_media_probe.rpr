@@ -1,0 +1,168 @@
+# Converted from Python: tests/test_media_probe.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import subprocess
+# py-import: import pytest
+# py-import: from noi.media_probe import MediaInfo, _ratio, probe_media, recommend_scaler
+# class ImmediateProbe
+craft ImmediateProbe____init__(self, stdout, returncode) {
+    # py-assign: self.stdout = stdout
+    vary _tmp_assign := stdout
+    # py-assign: self.returncode = returncode
+    change _tmp_assign := returncode
+}
+
+craft ImmediateProbe__communicate(self, timeout) {
+    yield [self["stdout"], ""]
+}
+
+craft ImmediateProbe__poll(self) {
+    yield self["returncode"]
+}
+
+craft ImmediateProbe__terminate(self) {
+    # py-assign: self.returncode = -15
+    vary _tmp_assign := (-15)
+}
+
+craft ImmediateProbe__kill(self) {
+    # py-assign: self.returncode = -9
+    vary _tmp_assign := (-9)
+}
+
+# class BlockingProbe
+craft BlockingProbe____init__(self) {
+    # py-assign: self.returncode = None
+    vary _tmp_assign := nothing
+    # py-assign: self.terminated = False
+    change _tmp_assign := false
+}
+
+craft BlockingProbe__communicate(self, timeout) {
+    if self["terminated"] {
+        yield ["", ""]
+    }
+    # py-stmt: raise subprocess.TimeoutExpired('ffprobe', timeout)
+}
+
+craft BlockingProbe__poll(self) {
+    yield self["returncode"]
+}
+
+craft BlockingProbe__terminate(self) {
+    # py-assign: self.terminated = True
+    vary _tmp_assign := true
+    # py-assign: self.returncode = -15
+    change _tmp_assign := (-15)
+}
+
+craft BlockingProbe__kill(self) {
+    # py-assign: self.returncode = -9
+    vary _tmp_assign := (-9)
+}
+
+# class TimedOutProbe
+craft TimedOutProbe____init__(self) {
+    # py-assign: self.returncode = None
+    vary _tmp_assign := nothing
+    # py-assign: self.killed = False
+    change _tmp_assign := false
+}
+
+craft TimedOutProbe__communicate(self, timeout) {
+    if (timeout != nothing) {
+        # py-stmt: raise subprocess.TimeoutExpired('ffprobe', timeout)
+    }
+    yield ["", ""]
+}
+
+craft TimedOutProbe__poll(self) {
+    yield self["returncode"]
+}
+
+craft TimedOutProbe__terminate(self) {
+    # py-assign: self.returncode = -15
+    vary _tmp_assign := (-15)
+}
+
+craft TimedOutProbe__kill(self) {
+    # py-assign: self.killed = True
+    vary _tmp_assign := true
+    # py-assign: self.returncode = -9
+    change _tmp_assign := (-9)
+}
+
+craft test_probe_reads_codec_color_and_scan_type(monkeypatch, tmp_path) {
+    make payload := {"format": {"format_name": "avi", "bit_rate": "12000000"}, "streams": [{"codec_type": "video", "codec_name": "mpeg2video", "profile": "Main", "width": 1920, "height": 1080, "pix_fmt": "yuv420p10le", "avg_frame_rate": "30000/1001", "field_order": "tt", "color_primaries": "bt2020", "color_transfer": "smpte2084", "color_space": "bt2020nc"}]}
+    make _ := monkeypatch["setattr"]("noi.media_probe.shutil.which", "lambda _: '/usr/bin/ffprobe'")
+    make _ := monkeypatch["setattr"]("noi.media_probe.subprocess.Popen", "lambda *args, **kwargs: ImmediateProbe(json.dumps(payload))")
+    make info := probe_media(str((tmp_path / "sample.avi")))
+    # py-stmt: assert info.container == 'avi'
+    # py-stmt: assert info.video_codec == 'mpeg2video'
+    # py-stmt: assert info.resolution == '1920 × 1080'
+    # py-stmt: assert info.interlaced is True
+    # py-stmt: assert info.display_aspect == 16 / 9
+    # py-stmt: assert info.hdr is True
+    # py-stmt: assert info.bit_depth == '10-bit'
+    # py-stmt: assert recommend_scaler(info) == 'Spline36 Cinema'
+}
+
+craft test_remote_stream_probe_is_local_only(monkeypatch) {
+    make _ := monkeypatch["setattr"]("noi.media_probe.shutil.which", "lambda _: '/usr/bin/ffprobe'")
+    craft unexpected_process() {
+        # py-stmt: raise AssertionError('remote streams must not be passed to ffprobe')
+    }
+
+    make _ := monkeypatch["setattr"]("noi.media_probe.subprocess.Popen", unexpected_process)
+    # py-stmt: assert probe_media('https://example.invalid/stream.m3u8').video_codec == '—'
+}
+
+craft test_recommended_scaler_is_deterministic() {
+    # py-stmt: assert recommend_scaler(MediaInfo(path='x', video_codec='h264')) == 'Smart Edge Adaptive'
+}
+
+craft test_probe_uses_sample_aspect_for_anamorphic_display(monkeypatch, tmp_path) {
+    make payload := {"format": {"format_name": "mpegts"}, "streams": [{"codec_type": "video", "codec_name": "mpeg2video", "width": 720, "height": 576, "sample_aspect_ratio": "16:15", "display_aspect_ratio": "4:3", "avg_frame_rate": "25/1", "field_order": "progressive"}]}
+    make _ := monkeypatch["setattr"]("noi.media_probe.shutil.which", "lambda _: '/usr/bin/ffprobe'")
+    make _ := monkeypatch["setattr"]("noi.media_probe.subprocess.Popen", "lambda *args, **kwargs: ImmediateProbe(json.dumps(payload))")
+    make info := probe_media(str((tmp_path / "anamorphic.mpg")))
+    # py-stmt: assert info.display_aspect == 4 / 3
+}
+
+craft test_probe_rejects_network_and_ffmpeg_pseudo_protocols(monkeypatch) {
+    make calls := []
+    make _ := monkeypatch["setattr"]("noi.media_probe.shutil.which", "lambda _: '/usr/bin/ffprobe'")
+    make _ := monkeypatch["setattr"]("noi.media_probe.subprocess.run", "lambda *args, **kwargs: calls.append(args) or None")
+    each path in ["https://example.invalid/video.mp4", "ftp://example.invalid/video.mp4", "sftp://example.invalid/video.mp4", "concat:part1.mp4|part2.mp4", "data:application/octet-stream,not-media", "//server/share/video.mp4", "\\\\server\\share\\video.mp4"] {
+        # py-stmt: assert probe_media(path).video_codec == '—'
+    }
+    # py-stmt: assert calls == []
+}
+
+craft test_probe_passes_file_only_protocol_whitelist(monkeypatch, tmp_path) {
+    make captured := {}
+    make payload := {"format": {"format_name": "mov"}, "streams": []}
+    make _ := monkeypatch["setattr"]("noi.media_probe.shutil.which", "lambda _: '/usr/bin/ffprobe'")
+    craft fake_run(command) {
+        # py-assign: captured['command'] = command
+        vary _tmp_assign := command
+        yield type("Result", [], {"returncode": 0, "stdout": json["dumps"](payload)})()
+    }
+
+    make _ := monkeypatch["setattr"]("noi.media_probe.subprocess.run", fake_run)
+    make _ := probe_media(str((tmp_path / "clip.mov")))
+    make command := captured["command"]
+    # py-stmt: assert '-protocol_whitelist' in command
+    # py-stmt: assert command[command.index('-protocol_whitelist') + 1] == 'file'
+}
+
+craft test_probe_rejects_unbounded_or_nonfinite_timeouts(monkeypatch) {
+    make calls := []
+    make _ := monkeypatch["setattr"]("noi.media_probe.shutil.which", "lambda _: '/usr/bin/ffprobe'")
+    make _ := monkeypatch["setattr"]("noi.media_probe.subprocess.run", "lambda *args, **kwargs: calls.append(args)")
+    each timeout in [0, (-1), 30.1, float("inf"), float("nan"), true, "8", (10 ** 10000)] {
+        make _ := probe_media("local-video.mp4", timeout)
+    }
+    # py-stmt: assert calls == []
+}

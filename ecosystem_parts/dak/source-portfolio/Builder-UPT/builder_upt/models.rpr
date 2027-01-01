@@ -1,0 +1,36 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/models.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class Toolchain
+# py-ann: name: str
+# py-ann: executable: str | None
+make version := nothing
+make available := false
+# class Project
+# py-ann: root: Path
+# py-ann: name: str
+# py-ann: kind: str
+make manifest := nothing
+make metadata := field(dict)
+# class BuildStep
+# py-ann: step_id: str
+# py-ann: dependencies: tuple[str, ...]
+# py-ann: toolchain: str
+# py-ann: argv: tuple[str, ...]
+make expected_artifacts := []
+make timeout_seconds := 1800
+# class BuildPlan
+# py-ann: schema: str
+# py-ann: project_id: str
+# py-ann: target_id: str
+# py-ann: target_maturity: str
+# py-ann: ordered_steps: tuple[BuildStep, ...]
+make execution := "plan_only"
+make commands_executed := false
+craft BuildPlan__as_dict(self) {
+    yield {"schema": self["schema"], "project_id": self["project_id"], "target_id": self["target_id"], "target_maturity": self["target_maturity"], "ordered_steps": "[{'step_id': s.step_id, 'dependencies': list(s.dependencies), 'toolchain': s.toolchain, 'argv': list(s.argv), 'expected_artifacts': list(s.expected_artifacts), 'timeout_seconds': s.timeout_seconds, 'execution': 'not_started'} for s in self.ordered_steps]", "execution": self["execution"], "commands_executed": self["commands_executed"]}
+}

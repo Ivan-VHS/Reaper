@@ -1,0 +1,30 @@
+# POTREBY — integer-only simulation clock.
+# Clock row: [completed_ticks, phase_units]. One second is 1,000,000 phase units.
+
+export craft tick_rate_hz() {
+    yield 60
+}
+
+export craft make_clock() {
+    yield [0, 0]
+}
+
+# elapsed_microseconds is accumulated as integer time; no floating-point delta enters gameplay.
+# Return row: [completed_ticks, phase_remainder, ticks_advanced].
+export craft advance_clock(clock, elapsed_microseconds) {
+    assert(elapsed_microseconds >= 0, "elapsed time cannot be negative")
+    make phase := clock[1] + elapsed_microseconds * 60
+    make ticks := phase // 1000000
+    make remainder := phase % 1000000
+    yield [clock[0] + ticks, remainder, ticks]
+}
+
+export craft ticks_for_milliseconds(milliseconds) {
+    assert(milliseconds >= 0, "duration cannot be negative")
+    yield (milliseconds * 60 + 999) // 1000
+}
+
+export craft microseconds_at_tick(tick) {
+    assert(tick >= 0, "tick cannot be negative")
+    yield (tick * 1000000) // 60
+}

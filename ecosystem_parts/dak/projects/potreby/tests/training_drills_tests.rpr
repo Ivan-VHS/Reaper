@@ -1,0 +1,51 @@
+# Potreby offline training-drill conformance.
+import "../reaper/training_drills.rpr" as training
+
+assert(training["potreby_training_profile_valid"](60, 2, true, false))
+assert(not training["potreby_training_profile_valid"](59, 2, true, false))
+assert(not training["potreby_training_profile_valid"](60, 2, true, true))
+assert(not training["potreby_training_profile_valid"](60, 3, true, false))
+
+make canonical_roster := [
+    "ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech",
+    "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"
+]
+each fighter_id in canonical_roster {
+    assert(training["potreby_training_fighter_id_valid"](fighter_id))
+}
+assert(not training["potreby_training_fighter_id_valid"]("unknown"))
+
+make double_light := ["potreby.training-drill/v1", "double-light", 4, 2, 24]
+assert(training["potreby_training_drill_valid"](double_light))
+assert(not training["potreby_training_drill_valid"](["potreby.training-drill/v1", "bad-mask", 3, 2, 24]))
+assert(not training["potreby_training_drill_valid"](["potreby.training-drill/v1", "bad-count", 4, 0, 24]))
+
+make first_press := ["potreby.combat-input.v1", 81, 1, 10, "ivan", 4]
+make release := ["potreby.combat-input.v1", 81, 2, 11, "ivan", 0]
+make second_press := ["potreby.combat-input.v1", 81, 3, 12, "ivan", 4]
+make successful_sequence := [first_press, release, second_press]
+assert(training["potreby_training_input_stream_valid"](successful_sequence, 81, "ivan", 0, 0))
+assert(training["potreby_training_evaluate"](double_light, successful_sequence, 81, "ivan", 0, 0) == [true, 2, 2])
+
+make one_guard := ["potreby.training-drill/v1", "guard-once", 32, 1, 12]
+make guard_input := ["potreby.combat-input.v1", 81, 1, 20, "shcherbaty", 32]
+assert(training["potreby_training_evaluate"](one_guard, [guard_input], 81, "shcherbaty", 0, 0) == [true, 1, 0])
+
+make repeated_hold := [
+    ["potreby.combat-input.v1", 81, 1, 10, "ivan", 4],
+    ["potreby.combat-input.v1", 81, 2, 11, "ivan", 4],
+    ["potreby.combat-input.v1", 81, 3, 12, "ivan", 4]
+]
+assert(training["potreby_training_evaluate"](double_light, repeated_hold, 81, "ivan", 0, 0) == [false, 1, 2])
+
+make expired_drill := ["potreby.training-drill/v1", "expired-light", 4, 2, 1]
+make too_slow := [
+    ["potreby.combat-input.v1", 81, 1, 10, "ivan", 4],
+    ["potreby.combat-input.v1", 81, 2, 12, "ivan", 0],
+    ["potreby.combat-input.v1", 81, 3, 13, "ivan", 4]
+]
+assert(training["potreby_training_evaluate"](expired_drill, too_slow, 81, "ivan", 0, 0) == [false, 1, 2])
+assert(not training["potreby_training_input_stream_valid"]([second_press, first_press], 81, "ivan", 0, 0))
+assert(not training["potreby_training_input_valid"](["potreby.combat-input.v1", 82, 1, 10, "ivan", 4], 81, "ivan"))
+
+emit "POTREBY_OFFLINE_TRAINING_RPR_V1:PASS"

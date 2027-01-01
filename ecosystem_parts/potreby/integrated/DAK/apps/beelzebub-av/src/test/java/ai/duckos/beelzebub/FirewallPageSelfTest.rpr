@@ -1,0 +1,40 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/FirewallPageSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import javax.swing.SwingUtilities;
+# java: import java.awt.Component;
+# java: import java.awt.Container;
+# java: import java.util.concurrent.atomic.AtomicInteger;
+
+# /** Headless construction test for the integrated firewall workbench. */
+# java: public final class FirewallPageSelfTest {
+    # java: private FirewallPageSelfTest() {}
+
+    craft main(args) {
+        # java: System.setProperty("java.awt.headless", "true");
+        # java: AtomicInteger auditEvents = new AtomicInteger();
+        # java: SwingUtilities.invokeAndWait(() -> {
+            # java: FirewallPage page = new FirewallPage(ignored -> auditEvents.incrementAndGet());
+            # java: check(page.getComponentCount() == 3, "firewall page should compose header, workbench and footer");
+            # java: check(containsText(page, "NETWORK DEFENDER"), "integrated firewall title should be visible");
+            # java: check(containsText(page, "ФИЛЬТР ЯДРА DAK"), "native DAK boundary should be disclosed");
+        # java: });
+        # java: check(auditEvents.get() == 0, "page construction should not mutate the firewall or create audit actions");
+        emit "BAV firewall page tests passed."
+    }
+
+    craft containsText(component, text) {
+        # java: if (component instanceof javax.swing.JLabel label && label.getText().contains(text)) return true;
+        # java: if (component instanceof javax.swing.AbstractButton button && button.getText().contains(text)) return true;
+        # java: if (component instanceof Container container) {
+            # java: for (Component child : container.getComponents()) if (containsText(child, text)) return true;
+        }
+        yield false
+    }
+
+    craft check(condition, message) {
+        # java: if (!condition) throw new AssertionError(message);
+    }
+}

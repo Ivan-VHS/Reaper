@@ -1,0 +1,45 @@
+# Converted from Python: zig/tests/python_abi_smoke.py
+# Target language: Reaper (.rpr)
+
+# py-import: import ctypes
+# py-import: import sys
+# py-import: from pathlib import Path
+make root := Path(__file__)["resolve"]()["parents"][1]
+make libdir := ((root / "zig-out") / "lib")
+if (sys["platform"] == "win32") {
+    vary library_path := (libdir / "ivhs_kungen_zig.dll")
+} else {
+    if (sys["platform"] == "darwin") {
+        vary library_path := (libdir / "libivhs_kungen_zig.dylib")
+    } else {
+        vary library_path := (libdir / "libivhs_kungen_zig.so")
+    }
+}
+if (not library_path["exists"]()) {
+    # py-stmt: raise SystemExit(f'Zig shared library was not built: {library_path}')
+}
+make library := ctypes["CDLL"](str(library_path))
+# py-assign: library.ivhs_kungen_zig_abi_version.argtypes = []
+vary _tmp_assign := []
+# py-assign: library.ivhs_kungen_zig_abi_version.restype = ctypes.c_uint32
+change _tmp_assign := ctypes["c_uint32"]
+# py-assign: library.ivhs_kungen_validate_lesson_span.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+change _tmp_assign := [ctypes["c_uint64"], ctypes["c_uint64"], ctypes["c_uint64"], ctypes["POINTER"](ctypes["c_uint64"])]
+# py-assign: library.ivhs_kungen_validate_lesson_span.restype = ctypes.c_uint8
+change _tmp_assign := ctypes["c_uint8"]
+# py-stmt: assert library.ivhs_kungen_zig_abi_version() == 1
+make end := ctypes["c_uint64"]()
+# py-stmt: assert library.ivhs_kungen_validate_lesson_span(4, 6, 12, ctypes.byref(end)) == 0
+# py-stmt: assert end.value == 10
+# py-stmt: assert library.ivhs_kungen_validate_lesson_span(9, 2, 10, ctypes.byref(end)) == 2
+# py-stmt: assert library.ivhs_kungen_validate_lesson_span(0, 0, 10, ctypes.byref(end)) == 2
+# py-import: import os
+# py-assign: os.environ['KUNGEN_USE_ZIG_CATALOG_ABI'] = '1'
+change _tmp_assign := "1"
+make _ := sys["path"]["insert"](0, str(root["parent"]))
+# py-import: import kungen_app
+make pages := kungen_app["all_markdown_pages"]()
+# py-stmt: assert pages
+# py-stmt: assert kungen_app._zig_validate_catalog_span(0, 1, len(pages))
+# py-stmt: assert not kungen_app._zig_validate_catalog_span(len(pages), 1, len(pages))
+emit "Kungen Zig ctypes + offline reader catalog integration: OK"

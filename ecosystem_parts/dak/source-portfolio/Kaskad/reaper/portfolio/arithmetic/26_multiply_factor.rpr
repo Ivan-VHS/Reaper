@@ -1,0 +1,17 @@
+# Kaskad / arithmetic / multiply_factor
+# Pure Reaper reference contract for finite exact K3 arithmetic, research and evidence contracts.
+# Accepted integer range: 0..999. Host adapters must supply verified values.
+export craft validate_multiply_factor(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 999 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_multiply_factor(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_multiply_factor(999) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_multiply_factor(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_multiply_factor(1000) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_multiply_factor("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_multiply_factor(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "KASKAD_ARITHMETIC_MULTIPLY_FACTOR:PASS"

@@ -1,0 +1,195 @@
+# Converted from Python: integrated/DAK/tests/test_digital_necropolis_api.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from urllib.error import HTTPError
+# py-import: from urllib.request import Request, urlopen
+# py-import: from dak.digital_necropolis.http_api import ApiConfigurationError, create_server
+# py-import: from dak.digital_necropolis.service import DigitalNecropolisService
+# class DigitalNecropolisApiTests(unittest.TestCase)
+craft DigitalNecropolisApiTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.service = DigitalNecropolisService(Path(self.temp.name) / 'archive')
+    change _tmp_assign := DigitalNecropolisService((Path(self["temp"]["name"]) / "archive"))
+    # py-assign: self.token = 'x' * 48
+    change _tmp_assign := ("x" * 48)
+    # py-assign: self.server = create_server(self.service, port=0, token=self.token, allowed_origins=('http://127.0.0.1:4173',))
+    change _tmp_assign := create_server(self["service"], 0, self["token"], ["http://127.0.0.1:4173"])
+    # py-assign: self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+    change _tmp_assign := threading["Thread"](self["server"]["serve_forever"], true)
+    make _ := self["thread"]["start"]()
+    # py-assign: self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
+    change _tmp_assign := "http://127.0.0.1:" ++ text(self["server"]["server_address"][1])
+}
+
+craft DigitalNecropolisApiTests__tearDown(self) {
+    make _ := self["server"]["shutdown"]()
+    make _ := self["server"]["server_close"]()
+    make _ := self["thread"]["join"](2)
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft DigitalNecropolisApiTests__request(self, path) {
+    make headers := {}
+    vary data := nothing
+    if token {
+        # py-assign: headers['Authorization'] = 'Bearer ' + self.token
+        vary _tmp_assign := ("Bearer " + self["token"])
+    }
+    if (body != nothing) {
+        change data := json["dumps"](body)["encode"]()
+        # py-assign: headers['Content-Type'] = 'application/json'
+        vary _tmp_assign := "application/json"
+    }
+    make req := Request((self["base"] + path), data, headers, method)
+    # py-with: urlopen(req, timeout=3)
+    yield [response["status"], json["loads"](response["read"]())]
+}
+
+craft DigitalNecropolisApiTests__test_cors_requires_exact_explicit_local_origin(self) {
+    make request := Request((self["base"] + "/health"), {"Origin": "http://127.0.0.1:4173"})
+    # py-with: urlopen(request, timeout=3)
+    make _ := self["assertEqual"](response["headers"]["get"]("Access-Control-Allow-Origin"), "http://127.0.0.1:4173")
+    make options := Request((self["base"] + "/v1/lco/summary"), "OPTIONS", {"Origin": "http://127.0.0.1:4173", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization"})
+    # py-with: urlopen(options, timeout=3)
+    make _ := self["assertEqual"](response["status"], 204)
+    make _ := self["assertEqual"](response["headers"]["get"]("Access-Control-Allow-Headers"), "Authorization, Content-Type")
+    make blocked := Request((self["base"] + "/health"), {"Origin": "http://evil.example"})
+    # py-with: urlopen(blocked, timeout=3)
+    make _ := self["assertIsNone"](response["headers"]["get"]("Access-Control-Allow-Origin"))
+    # py-with: self.assertRaises(ApiConfigurationError)
+    make _ := create_server(self["service"], 0, self["token"], ["https://127.0.0.1:4173"])
+}
+
+craft DigitalNecropolisApiTests__test_health_is_public_and_other_routes_require_bearer(self) {
+    # py-assign: status, body = self.request('/health', token=False)
+    vary _tmp_assign := self["request"]("/health", false)
+    make status := _tmp_assign[0]
+    make body := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](body["status"], "ok")
+    # py-with: self.assertRaises(HTTPError)
+    make _ := self["request"]("/v1/estates/not-yet/assets", false)
+    make _ := self["assertEqual"](caught["exception"]["code"], 401)
+}
+
+craft DigitalNecropolisApiTests__test_estate_ingest_list_and_fixity(self) {
+    make directive := {"directive_id": "directive-v1", "permitted_purposes": ["preservation"], "allowed_modalities": ["file_archive"]}
+    make _ := self["assertEqual"](self["request"]("/v1/estates", "POST", {"estate_id": "estate-api", "directive": directive})[0], 201)
+    make record := self["request"]("/v1/estates/estate-api/assets", "POST", {"label": "master", "media_type": "application/octet-stream", "content_base64": base64["b64encode"]("b'api bytes'")["decode"]()})[1]
+    make asset_id := record["asset_id"]
+    # py-assign: status, listing = self.request('/v1/estates/estate-api/assets')
+    vary _tmp_assign := self["request"]("/v1/estates/estate-api/assets")
+    make status := _tmp_assign[0]
+    make listing := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](listing["assets"][0]["asset_id"], asset_id)
+    # py-assign: status, fixity = self.request(f'/v1/assets/{asset_id}/fixity')
+    change _tmp_assign := self["request"]("/v1/assets/" ++ text(asset_id) ++ "/fixity")
+    change status := _tmp_assign[0]
+    make fixity := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertTrue"](fixity["matches"])
+}
+
+craft DigitalNecropolisApiTests__test_only_loopback_and_strong_tokens_are_accepted(self) {
+    # py-with: self.assertRaises(ApiConfigurationError)
+    make _ := create_server(self["service"], "0.0.0.0", 0, self["token"])
+    # py-with: self.assertRaises(ApiConfigurationError)
+    make _ := create_server(self["service"], "127.0.0.1", 0, "weak")
+}
+
+craft DigitalNecropolisApiTests__test_persona_registration_lookup_and_revocation_are_explicit(self) {
+    make directive := {"directive_id": "directive-persona", "permitted_purposes": ["preservation", "persona_approximation"], "allowed_modalities": ["file_archive", "derivative_agent"], "allow_persona_approximation": true}
+    make _ := self["request"]("/v1/estates", "POST", {"estate_id": "estate-persona", "directive": directive})
+    # py-assign: status, manifest = self.request('/v1/estates/estate-persona/personas', method='POST', body={'persona_id': 'persona-api', 'model_source_ref': 'model-opaque-v1', 'capabilities': ['archive.read_metadata', 'response.draft']})
+    vary _tmp_assign := self["request"]("/v1/estates/estate-persona/personas", "POST", {"persona_id": "persona-api", "model_source_ref": "model-opaque-v1", "capabilities": ["archive.read_metadata", "response.draft"]})
+    make status := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 201)
+    make _ := self["assertEqual"](manifest["continuity_claim"], "not_claimed")
+    make _ := self["assertFalse"](manifest["runtime_executed"])
+    make _ := self["assertEqual"](manifest["network_egress"], "deny")
+    # py-assign: status, registered = self.request('/v1/personas/persona-api')
+    change _tmp_assign := self["request"]("/v1/personas/persona-api")
+    change status := _tmp_assign[0]
+    make registered := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](registered["registration_status"], "registered")
+    # py-assign: status, revoked = self.request('/v1/personas/persona-api/revoke', method='POST', body={})
+    change _tmp_assign := self["request"]("/v1/personas/persona-api/revoke", "POST", {})
+    change status := _tmp_assign[0]
+    make revoked := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertTrue"](revoked["revoked"])
+    # py-assign: status, manifest = self.request('/v1/personas/persona-api')
+    change _tmp_assign := self["request"]("/v1/personas/persona-api")
+    change status := _tmp_assign[0]
+    change manifest := _tmp_assign[1]
+    make _ := self["assertEqual"](manifest["registration_status"], "revoked")
+}
+
+craft DigitalNecropolisApiTests__test_cross_repository_evidence_is_stored_as_unverified(self) {
+    make envelope := {"schema": "ivhs.evidence-envelope.v1", "event_id": "kaskad-api-event-001", "producer_id": "kaskad", "repository": "Ivan-VHS/Kaskad", "contract_id": "kaskad.research-ledger.v1", "commit_sha": ("a" * 40), "artifact": {"path": "research/ledger.json", "sha256": ("b" * 64)}, "evidence_kind": "research-evidence", "created_at_utc": "2026-12-05T12:00:00Z", "payload": {"schema": "kaskad.research-ledger.v1", "hypothesis_count": 2}}
+    # py-assign: status, stored = self.request('/v1/ecosystem/evidence', method='POST', body=envelope)
+    vary _tmp_assign := self["request"]("/v1/ecosystem/evidence", "POST", envelope)
+    make status := _tmp_assign[0]
+    make stored := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 201)
+    make _ := self["assertEqual"](stored["trust_level"], "producer_asserted_unverified")
+    make _ := self["assertEqual"](stored["signature_status"], "not_verified")
+    make _ := self["assertFalse"](stored["authorizes_actions"])
+    # py-assign: status, found = self.request('/v1/ecosystem/evidence/kaskad-api-event-001')
+    change _tmp_assign := self["request"]("/v1/ecosystem/evidence/kaskad-api-event-001")
+    change status := _tmp_assign[0]
+    make found := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](found["event"]["producer_id"], "kaskad")
+    # py-assign: status, listing = self.request('/v1/ecosystem/evidence?producer_id=kaskad&limit=10')
+    change _tmp_assign := self["request"]("/v1/ecosystem/evidence?producer_id=kaskad&limit=10")
+    change status := _tmp_assign[0]
+    make listing := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](len(listing["events"]), 1)
+}
+
+craft DigitalNecropolisApiTests__test_lco_observation_and_summary_are_served_by_same_backend(self) {
+    make observation := {"schema_version": "lco-observation.v1", "observation_id": "api-observation-1", "observed_at": "2026-12-05T10:00:00Z", "domain": "climate", "source": {"source_id": "meteo-1", "source_type": "sensor", "method": "station observation"}, "metric": {"name": "temperature", "unit": "degC", "subject_class": "environment"}, "measurement": {"value": 4.5, "kind": "measured"}, "quality": {"status": "valid", "flags": []}, "provenance": {"recorded_by": "operator-1", "input_record_ids": [], "model_version": "lco-v1"}}
+    # py-assign: status, result = self.request('/v1/lco/observations', method='POST', body=observation)
+    vary _tmp_assign := self["request"]("/v1/lco/observations", "POST", observation)
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 201)
+    make _ := self["assertEqual"](result["observation"]["observation_id"], "api-observation-1")
+    # py-assign: status, summary = self.request('/v1/lco/summary')
+    change _tmp_assign := self["request"]("/v1/lco/summary")
+    change status := _tmp_assign[0]
+    make summary := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertTrue"](summary["unknown_telemetry_is_not_healthy"])
+    # py-assign: status, items = self.request('/v1/lco/observations?domain=climate&limit=10')
+    change _tmp_assign := self["request"]("/v1/lco/observations?domain=climate&limit=10")
+    change status := _tmp_assign[0]
+    make items := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](len(items["observations"]), 1)
+}
+
+craft DigitalNecropolisApiTests__test_upload_rejects_invalid_base64(self) {
+    make directive := {"directive_id": "directive-v1", "permitted_purposes": ["preservation"]}
+    make _ := self["request"]("/v1/estates", "POST", {"estate_id": "estate-api", "directive": directive})
+    # py-with: self.assertRaises(HTTPError)
+    make _ := self["request"]("/v1/estates/estate-api/assets", "POST", {"label": "bad", "media_type": "application/octet-stream", "content_base64": "***"})
+    make _ := self["assertEqual"](caught["exception"]["code"], 400)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

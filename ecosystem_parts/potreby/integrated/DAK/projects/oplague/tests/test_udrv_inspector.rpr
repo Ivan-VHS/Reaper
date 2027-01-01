@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_udrv_inspector.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from tools.udrv_inspector import PackageError, inspect_package
+craft make_manifest(payload, path) {
+    yield json["dumps"]({"format": "udrv", "format_version": 1, "id": "example.vendor.driver", "version": "1.2.3", "payload": [{"path": path, "size": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()}]})["encode"]("utf-8")
+}
+
+# class UdrvInspectorTests(unittest.TestCase)
+craft UdrvInspectorTests__test_valid_directory_package(self) {
+    make payload := "b'[Version]\\nSignature=$Windows NT$\\n'"
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "payload")["mkdir"]()
+    make _ := ((root / "payload") / "sample.inf")["write_bytes"](payload)
+    make _ := (root / "manifest.json")["write_bytes"](make_manifest(payload))
+    make report := inspect_package(root)
+    make _ := self["assertEqual"](report["package_id"], "example.vendor.driver")
+    make _ := self["assertEqual"](report["version"], "1.2.3")
+    make _ := self["assertEqual"](report["files_verified"], 1)
+    make _ := self["assertEqual"](report["total_bytes"], len(payload))
+    make _ := self["assertEqual"](report["container"], "directory")
+}
+
+craft UdrvInspectorTests__test_oversized_directory_manifest_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make manifest := (root / "manifest.json")
+    make _ := manifest["write_bytes"](("b'x'" * (((4 * 1024) * 1024) + 1)))
+    # py-with: self.assertRaisesRegex(PackageError, 'manifest exceeds the 4 MiB limit')
+    make _ := inspect_package(root)
+}
+
+craft UdrvInspectorTests__test_valid_zip_package(self) {
+    make payload := "b'driver payload'"
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(directory) / "sample.udrv")
+    # py-with: zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED)
+    make _ := archive["writestr"]("manifest.json", make_manifest(payload))
+    make _ := archive["writestr"]("payload/sample.inf", payload)
+    make report := inspect_package(archive_path)
+    make _ := self["assertEqual"](report["container"], "zip")
+    make _ := self["assertEqual"](report["files_verified"], 1)
+}
+
+craft UdrvInspectorTests__test_hash_mismatch_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "payload")["mkdir"]()
+    make _ := ((root / "payload") / "sample.inf")["write_bytes"]("b'ORIGINAL'")
+    make _ := (root / "manifest.json")["write_bytes"](make_manifest("b'original'"))
+    # py-with: self.assertRaisesRegex(PackageError, 'SHA-256 mismatch')
+    make _ := inspect_package(root)
+}
+
+craft UdrvInspectorTests__test_undeclared_archive_file_is_rejected(self) {
+    make payload := "b'declared'"
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(directory) / "extra.udrv")
+    # py-with: zipfile.ZipFile(archive_path, 'w')
+    make _ := archive["writestr"]("manifest.json", make_manifest(payload))
+    make _ := archive["writestr"]("payload/sample.inf", payload)
+    make _ := archive["writestr"]("payload/extra.sys", "b'not declared'")
+    # py-with: self.assertRaisesRegex(PackageError, 'undeclared files')
+    make _ := inspect_package(archive_path)
+}
+
+craft UdrvInspectorTests__test_traversal_path_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "payload")["mkdir"]()
+    make _ := (root / "manifest.json")["write_text"](json["dumps"]({"format": "udrv", "format_version": 1, "id": "example.driver", "version": "1", "payload": [{"path": "payload/../../outside.sys", "size": 0, "sha256": hashlib["sha256"]("b''")["hexdigest"]()}]}), "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'unsafe payload path')
+    make _ := inspect_package(root)
+}
+
+craft UdrvInspectorTests__test_duplicate_json_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "manifest.json")["write_text"]("{\"format\":\"udrv\",\"format\":\"other\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'duplicate JSON key')
+    make _ := inspect_package(root)
+}
+
+craft UdrvInspectorTests__test_symbolic_link_payload_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "payload")["mkdir"]()
+    make target := ((root / "payload") / "target.inf")
+    make _ := target["write_bytes"]("b'driver'")
+    make link := ((root / "payload") / "link.inf")
+    # py-try
+    make _ := link["symlink_to"](target["name"])
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this platform")
+    make _ := (root / "manifest.json")["write_bytes"](make_manifest("b'driver'", "payload/target.inf"))
+    # py-with: self.assertRaisesRegex(PackageError, 'symbolic links')
+    make _ := inspect_package(root)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

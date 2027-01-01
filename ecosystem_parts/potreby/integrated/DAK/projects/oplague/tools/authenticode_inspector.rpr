@@ -1,0 +1,91 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/authenticode_inspector.py
+# Target language: Reaper (.rpr)
+
+# Read-only Windows Authenticode inspection for local driver-related files.
+#
+# The helper asks Windows PowerShell for the platform's signature verdict. It
+# never installs, loads, extracts, modifies, or sends the inspected file anywhere.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import platform
+# py-import: import subprocess
+# py-import: from typing import Any, Iterable
+make SCHEMA := "oplague.authenticode-report.v1"
+make SUPPORTED_SUFFIXES := [".cat", ".sys", ".dll", ".exe"]
+make MAX_FILES := 100
+make MAX_PATH_LENGTH := 4096
+make _POWERSHELL_SCRIPT := "\n$utf8 = New-Object System.Text.UTF8Encoding($false)\n[Console]::InputEncoding = $utf8\n[Console]::OutputEncoding = $utf8\n$ErrorActionPreference = 'Stop'\n$paths = [Console]::In.ReadToEnd() | ConvertFrom-Json\n$results = @(\n    foreach ($path in $paths) {\n        try {\n            $signature = Get-AuthenticodeSignature -LiteralPath ([string]$path)\n            $signer = $signature.SignerCertificate\n            $timestamp = $signature.TimeStamperCertificate\n            [pscustomobject]@{\n                path = [string]$path\n                status = [string]$signature.Status\n                status_message = [string]$signature.StatusMessage\n                signer_subject = if ($signer) { [string]$signer.Subject } else { $null }\n                signer_issuer = if ($signer) { [string]$signer.Issuer } else { $null }\n                signer_thumbprint = if ($signer) { [string]$signer.Thumbprint } else { $null }\n                signer_not_before = if ($signer) { $signer.NotBefore.ToUniversalTime().ToString('o') } else { $null }\n                signer_not_after = if ($signer) { $signer.NotAfter.ToUniversalTime().ToString('o') } else { $null }\n                timestamp_subject = if ($timestamp) { [string]$timestamp.Subject } else { $null }\n            }\n        }\n        catch {\n            [pscustomobject]@{\n                path = [string]$path\n                status = 'InspectionError'\n                status_message = [string]$_.Exception.Message\n                signer_subject = $null\n                signer_issuer = $null\n                signer_thumbprint = $null\n                signer_not_before = $null\n                signer_not_after = $null\n                timestamp_subject = $null\n            }\n        }\n    }\n)\nConvertTo-Json -InputObject $results -Depth 4 -Compress\n"
+# class AuthenticodeError(ValueError)
+# Raised when local signature inspection cannot be completed.
+craft _validated_paths(paths) {
+    if isinstance(paths, [str, bytes, Path]) {
+        # py-stmt: raise AuthenticodeError('provide a sequence of file paths, not one path string')
+    }
+    # py-try
+    make supplied := list(paths)
+    # py-except TypeError
+    # py-stmt: raise AuthenticodeError('file paths must be supplied as a sequence') from error
+    if ((not supplied) or (len(supplied) > MAX_FILES)) {
+        # py-stmt: raise AuthenticodeError(f'select between 1 and {MAX_FILES} files')
+    }
+    make validated := []
+    each item in supplied {
+        if (not isinstance(item, [str, Path])) {
+            # py-stmt: raise AuthenticodeError('each file path must be text or a Path')
+        }
+        make path := Path(item)["expanduser"]()
+        if (len(str(path)) > MAX_PATH_LENGTH) {
+            # py-stmt: raise AuthenticodeError('a file path exceeds the supported length')
+        }
+        if (not (path["suffix"]["casefold"]() in SUPPORTED_SUFFIXES)) {
+            # py-stmt: raise AuthenticodeError(f"unsupported file type {path.suffix or '(no extension)'}: {path.name}")
+        }
+        if (not path["is_file"]()) {
+            # py-stmt: raise AuthenticodeError(f'file does not exist or is not a regular file: {path}')
+        }
+        make _ := validated["append"](str(path["resolve"]()))
+    }
+    yield validated
+}
+
+craft inspect_signatures(paths, timeout_seconds) {
+    # Return local Authenticode signature metadata for selected Windows files.
+    make validated := _validated_paths(paths)
+    if (isinstance(timeout_seconds, bool) or (not isinstance(timeout_seconds, int)) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 300)))) {
+        # py-stmt: raise AuthenticodeError('timeout must be an integer between 1 and 300 seconds')
+    }
+    if (platform["system"]() != "Windows") {
+        # py-stmt: raise NotImplementedError('Authenticode inspection is available only on Windows')
+    }
+    # py-try
+    make completed := subprocess["run"](["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-Command", _POWERSHELL_SCRIPT], json["dumps"](validated, false), true, true, "utf-8", "replace", timeout_seconds, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise AuthenticodeError(f'Windows signature query failed: {error}') from error
+    if (completed["returncode"] != 0) {
+        make detail := (completed["stderr"] or completed["stdout"])["strip"]()
+        # py-stmt: raise AuthenticodeError(detail or 'Windows PowerShell could not inspect signatures')
+    }
+    # py-try
+    make decoded := json["loads"](completed["stdout"]["lstrip"]("﻿"))
+    # py-except json.JSONDecodeError
+    # py-stmt: raise AuthenticodeError('PowerShell returned invalid JSON for signature results') from error
+    if isinstance(decoded, dict) {
+        vary records := [decoded]
+    } else {
+        if isinstance(decoded, list) {
+            vary records := decoded
+        } else {
+            # py-stmt: raise AuthenticodeError('PowerShell returned an unexpected signature result')
+        }
+    }
+    if ((len(records) != len(validated)) or (not all("(isinstance(item, dict) for item in records)"))) {
+        # py-stmt: raise AuthenticodeError('PowerShell returned an incomplete signature result')
+    }
+    make normalized := []
+    each item in records {
+        make status := str((item["get"]("status") or "Unknown"))
+        make _ := normalized["append"]({"path": str((item["get"]("path") or "")), "status": status, "status_message": str((item["get"]("status_message") or "")), "signer_subject": item["get"]("signer_subject"), "signer_issuer": item["get"]("signer_issuer"), "signer_thumbprint": item["get"]("signer_thumbprint"), "signer_not_before": item["get"]("signer_not_before"), "signer_not_after": item["get"]("signer_not_after"), "timestamp_subject": item["get"]("timestamp_subject")})
+    }
+    yield {"schema": SCHEMA, "read_only": true, "source": "Windows Get-AuthenticodeSignature", "files_inspected": len(normalized), "results": normalized, "interpretation": "The status is Windows' Authenticode result for each selected file. It is not a driver safety, compatibility, publisher trust, or package-catalog verdict."}
+}

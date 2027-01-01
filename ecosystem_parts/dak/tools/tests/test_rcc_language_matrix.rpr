@@ -1,0 +1,36 @@
+# Converted from Python: tools/tests/test_rcc_language_matrix.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]))
+# py-import: from validate_rcc_language_matrix import validate_matrix
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make MATRIX_PATH := (((ROOT / "mora") / "rcc") / "language_matrix.v1.json")
+# class RccLanguageMatrixTests(unittest.TestCase)
+craft RccLanguageMatrixTests__test_checked_in_matrix_is_valid(self) {
+    make matrix := json["loads"](MATRIX_PATH["read_text"]("utf-8"))
+    make _ := self["assertEqual"](validate_matrix(matrix), [])
+}
+
+craft RccLanguageMatrixTests__test_missing_toolchain_rule_is_reported(self) {
+    make matrix := json["loads"](MATRIX_PATH["read_text"]("utf-8"))
+    make _ := matrix["toolchains"]["pop"]("Assembly")
+    make errors := validate_matrix(matrix)
+    make _ := self["assertTrue"](any("('Assembly' in item for item in errors)"))
+}
+
+craft RccLanguageMatrixTests__test_duplicate_layer_id_is_reported(self) {
+    make matrix := json["loads"](MATRIX_PATH["read_text"]("utf-8"))
+    # py-assign: matrix['system_layers'][1]['id'] = matrix['system_layers'][0]['id']
+    vary _tmp_assign := matrix["system_layers"][0]["id"]
+    make errors := validate_matrix(matrix)
+    make _ := self["assertTrue"](any("('duplicated' in item for item in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

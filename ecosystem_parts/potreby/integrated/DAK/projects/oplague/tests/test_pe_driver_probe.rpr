@@ -1,0 +1,95 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_pe_driver_probe.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pe_driver_probe import PEFormatError, build_inventory_report, inspect_pe, scan_directory
+craft make_pe(path, machine, subsystem, section_data) {
+    make data := bytearray(768)
+    # py-assign: data[0:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    make _ := struct["pack_into"]("<I", data, 60, 128)
+    # py-assign: data[128:132] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    make _ := struct["pack_into"]("<HHIIIHH", data, 132, machine, 1, 123456, 0, 0, 112, 8226)
+    make optional := 152
+    make _ := struct["pack_into"]("<H", data, optional, 523)
+    make _ := struct["pack_into"]("<H", data, (optional + 68), subsystem)
+    make section := (optional + 112)
+    # py-assign: data[section:section + 8] = b'.text\x00\x00\x00'
+    change _tmp_assign := "b'.text\\x00\\x00\\x00'"
+    make raw_size := min(len(section_data), 128)
+    make _ := struct["pack_into"]("<IIII", data, (section + 8), raw_size, 4096, raw_size, 512)
+    make _ := struct["pack_into"]("<I", data, (section + 36), 1610612768)
+    if raw_size {
+        # py-assign: data[512:512 + raw_size] = section_data[:raw_size]
+        change _tmp_assign := section_data[slice_range(0, raw_size)]
+    }
+    make _ := path["write_bytes"](data)
+}
+
+# class PEDriverProbeTests(unittest.TestCase)
+craft PEDriverProbeTests__test_detects_architecture_section_and_unverified_signature_state(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.sys")
+    make _ := make_pe(path, ("b'A'" * 80))
+    make report := inspect_pe(path)
+    make _ := self["assertEqual"](report["machine"], "x86_64")
+    make _ := self["assertEqual"](report["subsystem"], "native")
+    make _ := self["assertTrue"](report["driver_candidate"])
+    make _ := self["assertEqual"](report["sections"][0]["name"], ".text")
+    make _ := self["assertTrue"](report["sections"][0]["executable"])
+    make _ := self["assertEqual"](report["authenticode"]["trust"], "not_verified")
+    make _ := self["assertEqual"](report["warnings"], ["no_authenticode_certificate_table"])
+    make _ := self["assertRegex"](report["sha256"], "^[0-9a-f]{64}$")
+}
+
+craft PEDriverProbeTests__test_rejects_non_pe_files_and_header_offsets_outside_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "readme.txt")
+    make _ := path["write_text"]("not a binary", "utf-8")
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe(path)
+    make _ := path["write_bytes"](("b'MZ'" + ("b'\\x00'" * 60)))
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe(path)
+}
+
+craft PEDriverProbeTests__test_directory_scan_is_sorted_and_skips_unrelated_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := make_pe((root / "b.dll"), 332, 3)
+    make _ := make_pe((root / "a.sys"), 43620, 1)
+    make _ := (root / "ignore.txt")["write_text"]("ignored", "utf-8")
+    make reports := scan_directory(root)
+    make _ := self["assertEqual"]("[item['path'] for item in reports]", ["a.sys", "b.dll"])
+    make _ := self["assertEqual"](reports[0]["machine"], "arm64")
+}
+
+craft PEDriverProbeTests__test_inventory_report_groups_duplicate_hashes_and_architectures(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := make_pe((root / "a.sys"), 34404)
+    make _ := (root / "b.sys")["write_bytes"]((root / "a.sys")["read_bytes"]())
+    make report := build_inventory_report(scan_directory(root), str(root))
+    make _ := self["assertEqual"](report["schema"], "oplague.pe-inventory.v1")
+    make _ := self["assertEqual"](report["summary"]["valid_pe_files"], 2)
+    make _ := self["assertEqual"](report["summary"]["driver_candidates"], 2)
+    make _ := self["assertEqual"](report["summary"]["duplicate_groups"], 1)
+    make _ := self["assertEqual"](report["architectures"]["x86_64"], 2)
+    make _ := self["assertEqual"](report["trust_boundary"]["signature_verification"], "not_performed")
+}
+
+craft PEDriverProbeTests__test_scan_limit_is_validated_and_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(ValueError)
+    make _ := scan_directory(directory, 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

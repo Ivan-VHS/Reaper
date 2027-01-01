@@ -1,0 +1,679 @@
+# Converted from Python: integrated/Reaper/reaper/studio_backend.py
+# Target language: Reaper (.rpr)
+
+# Local, capability-bounded host adapter for Reaper Studio.
+#
+# Reaper-owned workflow policy lives in applications/studio_experience/backend.rpr.
+# This module supplies only bounded local project/document effects and delegates
+# language analysis/execution to the existing reference BackendService.
+# It is not an OS sandbox, a remote API, or the native DABI64 desktop host.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import stat
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import uuid
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path, PurePosixPath, PureWindowsPath
+# py-import: from typing import Any
+# py-import: from .backend_service import API_VERSION, BackendService
+# py-import: from .errors import ReaperError
+# py-import: from .runtime import Interpreter
+# py-import: from .parser import parse
+make _REAPER_SOURCE_EXTENSIONS := frozenset([".rpr", ".most", ".most-uk", ".rclass", ".rflow"])
+make PROJECT_SCHEMA := "reaper.studio-project.v1"
+make DOCUMENT_SCHEMA := "reaper.studio-document.v1"
+make PROJECT_MANIFEST := "reaper.project.json"
+make STARTER_SOURCE := "make answer := 42\nsay(answer)\n"
+make _PROJECT_ID := re["compile"]("^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make _MAX_MANIFEST_BYTES := (64 * 1024)
+make _DEFAULT_MAX_DOCUMENT_BYTES := ((2 * 1024) * 1024)
+make _DEFAULT_MAX_PROJECTS := 256
+# class StudioBackendError(RuntimeError)
+# Stable, user-facing Studio service error.
+craft StudioBackendError____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+}
+
+craft StudioBackendError__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"]}
+}
+
+# class ProjectInfo
+# py-ann: project_id: str
+# py-ann: name: str
+# py-ann: revision: int
+# py-ann: entrypoint: str
+# py-ann: root: Path
+craft ProjectInfo__as_manifest(self) {
+    yield {"schema": PROJECT_SCHEMA, "project_id": self["project_id"], "name": self["name"], "revision": self["revision"], "entrypoint": self["entrypoint"]}
+}
+
+# class DocumentSnapshot
+# py-ann: project_id: str
+# py-ann: document_id: str
+# py-ann: relative_path: str
+# py-ann: text: str
+# py-ann: revision: int
+# py-ann: sha256: str
+# py-ann: byte_length: int
+make read_only := false
+craft DocumentSnapshot__as_contract(self) {
+    yield {"schema": DOCUMENT_SCHEMA, "document_id": self["document_id"], "project_id": self["project_id"], "path": self["relative_path"], "revision": self["revision"], "sha256": self["sha256"], "byte_length": self["byte_length"], "read_only": self["read_only"]}
+}
+
+# class StudioBackend
+# Single-process local Studio project/document service.
+#
+#     The selected workspace root is the authority boundary. Project paths are
+#     relative to that root, document paths are relative to a project, symlink
+#     components are rejected, and writes use same-directory temporary files
+#     followed by atomic replacement. An in-process lock serializes mutations;
+#     this adapter does not claim cross-process locking or an OS sandbox.
+#
+craft StudioBackend____init__(self, workspace_root) {
+    each _item in [["max_document_bytes", max_document_bytes], ["max_projects", max_projects], ["max_steps", max_steps], ["max_call_depth", max_call_depth], ["max_collection_items", max_collection_items], ["max_text_length", max_text_length], ["max_heap_bytes", max_heap_bytes], ["max_output_chars", max_output_chars]] {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 1)) {
+            # py-stmt: raise ValueError(f'{label} must be a positive integer')
+        }
+    }
+    if (not isinstance(allow_execution, bool)) {
+        # py-stmt: raise ValueError('allow_execution must be a boolean')
+    }
+    make requested_root := Path(workspace_root)["expanduser"]()
+    if requested_root["is_symlink"]() {
+        # py-stmt: raise StudioBackendError('invalid_workspace', 'workspace root must not be a symbolic link')
+    }
+    # py-try
+    make _ := requested_root["mkdir"](true, true)
+    # py-assign: self.workspace_root = requested_root.resolve(strict=True)
+    vary _tmp_assign := requested_root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('workspace_io', f'cannot initialize workspace root: {error}') from error
+    if (not self["workspace_root"]["is_dir"]()) {
+        # py-stmt: raise StudioBackendError('invalid_workspace', 'workspace root is not a directory')
+    }
+    # py-assign: self.max_document_bytes = max_document_bytes
+    change _tmp_assign := max_document_bytes
+    # py-assign: self.max_projects = max_projects
+    change _tmp_assign := max_projects
+    # py-assign: self.allow_execution = allow_execution
+    change _tmp_assign := allow_execution
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make source_policy_root := ((repository_root / "applications") / "studio_experience")
+    make source_shell_policy := ((repository_root / "studio") / "experience_shell.rpr")
+    make package_policy_root := (((Path(__file__)["resolve"]()["parent"] / "studio_policy") / "applications") / "studio_experience")
+    make package_shell_policy := (((Path(__file__)["resolve"]()["parent"] / "studio_policy") / "studio") / "experience_shell.rpr")
+    if ((source_policy_root / "backend.rpr")["is_file"]() and source_shell_policy["is_file"]()) {
+        # py-assign: self._policy_root = source_policy_root
+        change _tmp_assign := source_policy_root
+        # py-assign: self._policy_file = self._policy_root / 'backend.rpr'
+        change _tmp_assign := (self["_policy_root"] / "backend.rpr")
+        # py-assign: self._shell_policy_file = source_shell_policy
+        change _tmp_assign := source_shell_policy
+    } else {
+        if ((package_policy_root / "backend.rpr")["is_file"]() and package_shell_policy["is_file"]()) {
+            # py-assign: self._policy_root = package_policy_root
+            change _tmp_assign := package_policy_root
+            # py-assign: self._policy_file = package_policy_root / 'backend.rpr'
+            change _tmp_assign := (package_policy_root / "backend.rpr")
+            # py-assign: self._shell_policy_file = package_shell_policy
+            change _tmp_assign := package_shell_policy
+        } else {
+            # py-stmt: raise StudioBackendError('studio_policy_unavailable', 'Reaper Studio .rpr policy modules are missing from source and package resources')
+        }
+    }
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-ann: self._studio_runtime_builtin_allowlist: frozenset[str] | None = None
+    # py-assign: self._language = BackendService(max_steps=max_steps, max_call_depth=max_call_depth, max_collection_items=max_collection_items, max_text_length=max_text_length, max_heap_bytes=max_heap_bytes, max_output_chars=max_output_chars)
+    change _tmp_assign := BackendService(max_steps, max_call_depth, max_collection_items, max_text_length, max_heap_bytes, max_output_chars)
+}
+
+craft StudioBackend__authorize_operation(self, page, action, capability) {
+    # Evaluate the canonical Reaper .rpr shell and Studio policy before host effects.
+    if ((not isinstance(capability, str)) or (not capability["strip"]())) {
+        # py-stmt: raise StudioBackendError('invalid_capability', 'a non-empty service capability is required')
+    }
+    if (not isinstance(confirmed, bool)) {
+        # py-stmt: raise StudioBackendError('invalid_confirmation', 'confirmed must be a boolean')
+    }
+    if (isinstance(expected_revision, bool) or (not isinstance(expected_revision, int)) or (expected_revision < 0) or (expected_revision > 2147483647)) {
+        # py-stmt: raise StudioBackendError('invalid_revision', 'expected_revision must be a non-negative integer')
+    }
+    if ((not isinstance(relative_path, str)) or (len(relative_path) > 512)) {
+        # py-stmt: raise StudioBackendError('invalid_path', 'relative_path must be text within the 512-character bound')
+    }
+    make request := {"schema": "reaper.studio-operation.v1", "operation_id": "studio-" ++ text(uuid["uuid4"]()["hex"]), "page": page, "action": action, "scope": "studio_session", "confirmed": confirmed, "expected_revision": expected_revision, "relative_path": relative_path}
+    make output := []
+    make interpreter := Interpreter(output["append"], 20000, 64, 1024, 8192, false, ((4 * 1024) * 1024), 4)
+    make _ := interpreter["globals"]["define"]("studio_operation_request", request)
+    make _ := interpreter["globals"]["define"]("studio_granted_capabilities", [capability])
+    make dispatch_source := "import \"backend.rpr\" as studio_policy\nmake studio_runtime_builtin_names := studio_policy[\"studio_runtime_builtin_allowlist\"]()\nemit(studio_policy[\"studio_operation_decision\"](studio_operation_request, studio_granted_capabilities))\n"
+    make dispatch_file := (self["_policy_root"] / "_host_dispatch.rpr")
+    # py-try
+    make _ := interpreter["run"](dispatch_source, str(dispatch_file))
+    # py-except (ReaperError, OSError, ValueError, RecursionError)
+    # py-stmt: raise StudioBackendError('studio_policy_error', f'Reaper Studio policy evaluation failed closed: {error}') from error
+    if (len(output) != 1) {
+        # py-stmt: raise StudioBackendError('studio_policy_error', 'Reaper Studio policy returned an invalid decision envelope')
+    }
+    make runtime_builtin_names := interpreter["globals"]["get"]("studio_runtime_builtin_names")
+    if ((not isinstance(runtime_builtin_names, list)) or (not runtime_builtin_names) or (len(runtime_builtin_names) > 128) or any("(not isinstance(name, str) or not name for name in runtime_builtin_names)") or (len(set(runtime_builtin_names)) != len(runtime_builtin_names))) {
+        # py-stmt: raise StudioBackendError('studio_policy_error', 'Reaper Studio runtime allowlist is missing, duplicated or malformed')
+    }
+    # py-assign: self._studio_runtime_builtin_allowlist = frozenset(runtime_builtin_names)
+    vary _tmp_assign := frozenset(runtime_builtin_names)
+    make decision := output[0]
+    if (decision != "dispatch-studio-service") {
+        make code := {"deny-capability": "capability_denied", "deny-confirmation": "confirmation_required", "deny-scope": "scope_denied", "deny-invalid-operation": "invalid_operation", "deny-invalid-path": "invalid_path", "deny-invalid-capability-set": "invalid_capability_set"}["get"](decision, "operation_denied")
+        # py-stmt: raise StudioBackendError(code, f'Reaper Studio denied {page}.{action}: {decision}')
+    }
+    yield decision
+}
+
+# @staticmethod
+craft StudioBackend___validate_project_id(project_id) {
+    if ((not isinstance(project_id, str)) or (not _PROJECT_ID["fullmatch"](project_id))) {
+        # py-stmt: raise StudioBackendError('invalid_project_id', 'project id must be 1..64 lowercase ASCII letters, digits, dots, underscores or hyphens')
+    }
+    if (project_id in [".", ".."]) {
+        # py-stmt: raise StudioBackendError('invalid_project_id', 'project id is reserved')
+    }
+    yield project_id
+}
+
+# @staticmethod
+craft StudioBackend___validate_project_name(name) {
+    if (not isinstance(name, str)) {
+        # py-stmt: raise StudioBackendError('invalid_project_name', 'project name must be text')
+    }
+    make normalized := name["strip"]()
+    if ((not normalized) or (len(normalized) > 96) or any("(ord(char) < 32 or ord(char) == 127 for char in normalized)")) {
+        # py-stmt: raise StudioBackendError('invalid_project_name', 'project name must contain 1..96 printable characters')
+    }
+    yield normalized
+}
+
+# @staticmethod
+craft StudioBackend___validate_revision(revision) {
+    if (isinstance(revision, bool) or (not isinstance(revision, int)) or (revision < 1) or (revision > 2147483647)) {
+        # py-stmt: raise StudioBackendError('invalid_revision', 'document revision must be a positive 32-bit integer')
+    }
+    yield revision
+}
+
+# @staticmethod
+craft StudioBackend___validate_relative_path(relative_path) {
+    if ((not isinstance(relative_path, str)) or (not relative_path) or (len(relative_path) > 512)) {
+        # py-stmt: raise StudioBackendError('invalid_path', 'document path must contain 1..512 characters')
+    }
+    if ((" " in relative_path) or ("\\" in relative_path)) {
+        # py-stmt: raise StudioBackendError('invalid_path', 'document path must use normalized relative POSIX separators')
+    }
+    if (relative_path["startswith"]("/") or PureWindowsPath(relative_path)["is_absolute"]() or PureWindowsPath(relative_path)["drive"]) {
+        # py-stmt: raise StudioBackendError('invalid_path', 'absolute paths are not allowed')
+    }
+    make parts := relative_path["split"]("/")
+    if any("(part in {'', '.', '..'} for part in parts)") {
+        # py-stmt: raise StudioBackendError('invalid_path', 'document path contains an empty, dot or parent component')
+    }
+    if (PurePosixPath(relative_path)["as_posix"]() != relative_path) {
+        # py-stmt: raise StudioBackendError('invalid_path', 'document path is not normalized')
+    }
+    yield tuple(parts)
+}
+
+craft StudioBackend___project_directory(self, project_id) {
+    change project_id := self["_validate_project_id"](project_id)
+    make project_dir := (self["workspace_root"] / project_id)
+    # py-try
+    make metadata := project_dir["lstat"]()
+    # py-except FileNotFoundError
+    if must_exist {
+        # py-stmt: raise StudioBackendError('project_not_found', f"project '{project_id}' does not exist") from None
+    }
+    yield project_dir
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('project_io', f"cannot inspect project '{project_id}': {error}") from error
+    if (stat["S_ISLNK"](metadata["st_mode"]) or (not stat["S_ISDIR"](metadata["st_mode"]))) {
+        # py-stmt: raise StudioBackendError('unsafe_project_path', 'project root must be a real directory, not a link')
+    }
+    # py-try
+    make resolved := project_dir["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('project_io', f'cannot resolve project path: {error}') from error
+    if (resolved["parent"] != self["workspace_root"]) {
+        # py-stmt: raise StudioBackendError('unsafe_project_path', 'project path escapes the selected workspace root')
+    }
+    yield resolved
+}
+
+craft StudioBackend___resolve_document_path(self, project_dir, relative_path) {
+    make parts := self["_validate_relative_path"](relative_path)
+    vary current := project_dir
+    each part in parts[slice_range(0, (-1))] {
+        make candidate := (current / part)
+        # py-try
+        make _ := candidate["lstat"]()
+        # py-except FileNotFoundError
+        if (not create_parents) {
+            # py-stmt: raise StudioBackendError('document_not_found', f"document directory '{part}' does not exist") from None
+        }
+        # py-try
+        make _ := candidate["mkdir"]()
+        # py-except FileExistsError
+        # pass
+        # py-except OSError
+        # py-stmt: raise StudioBackendError('document_io', f'cannot create document directory: {error}') from error
+        # py-try
+        vary metadata := candidate["lstat"]()
+        # py-except OSError
+        # py-stmt: raise StudioBackendError('document_io', f'cannot inspect document directory: {error}') from error
+        if (stat["S_ISLNK"](metadata["st_mode"]) or (not stat["S_ISDIR"](metadata["st_mode"]))) {
+            # py-stmt: raise StudioBackendError('unsafe_document_path', 'document path contains a symlink or non-directory component')
+        }
+        change current := candidate
+    }
+    make target := (current / parts[(-1)])
+    # py-try
+    vary metadata := target["lstat"]()
+    # py-except FileNotFoundError
+    yield target
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('document_io', f'cannot inspect document: {error}') from error
+    if (stat["S_ISLNK"](metadata["st_mode"]) or (not stat["S_ISREG"](metadata["st_mode"]))) {
+        # py-stmt: raise StudioBackendError('unsafe_document_path', 'document must be a regular file, not a link or special file')
+    }
+    # py-try
+    make resolved := target["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('document_io', f'cannot resolve document path: {error}') from error
+    if (resolved["parent"] != current["resolve"](true)) {
+        # py-stmt: raise StudioBackendError('unsafe_document_path', 'document path escapes its project directory')
+    }
+    yield resolved
+}
+
+# @staticmethod
+craft StudioBackend___read_regular_file(path, maximum_bytes) {
+    vary flags := os["O_RDONLY"]
+    if hasattr(os, "O_BINARY") {
+        # py-aug: flags |= os.O_BINARY
+    }
+    if hasattr(os, "O_NOFOLLOW") {
+        # py-aug: flags |= os.O_NOFOLLOW
+    }
+    # py-try
+    make descriptor := os["open"](path, flags)
+    # py-except FileNotFoundError
+    # py-stmt: raise StudioBackendError('document_not_found', f'file not found: {path.name}') from None
+    # py-except OSError
+    # py-stmt: raise StudioBackendError(error_code, f"cannot open file '{path.name}': {error}") from error
+    # py-try
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise StudioBackendError('unsafe_document_path', 'only regular files may be read')
+    }
+    if (metadata["st_size"] > maximum_bytes) {
+        # py-stmt: raise StudioBackendError('size_limit', f'file exceeds the {maximum_bytes}-byte limit')
+    }
+    make chunks := []
+    vary remaining := (maximum_bytes + 1)
+    while (remaining > 0) {
+        make chunk := os["read"](descriptor, min((64 * 1024), remaining))
+        if (not chunk) {
+            break
+        }
+        make _ := chunks["append"](chunk)
+        change remaining := (remaining - len(chunk))
+    }
+    make rendered := "b''"["join"](chunks)
+    if (len(rendered) > maximum_bytes) {
+        # py-stmt: raise StudioBackendError('size_limit', f'file exceeds the {maximum_bytes}-byte limit')
+    }
+    yield rendered
+    # py-finally
+    make _ := os["close"](descriptor)
+}
+
+# @staticmethod
+craft StudioBackend___json_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate object key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+# @staticmethod
+craft StudioBackend___reject_json_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON number is not allowed: {value}')
+}
+
+# @staticmethod
+craft StudioBackend___sync_directory(directory) {
+    if (os["name"] == "nt") {
+        yield nothing
+    }
+    # py-try
+    make descriptor := os["open"](directory, os["O_RDONLY"])
+    # py-except OSError
+    yield nothing
+    # py-try
+    # py-try
+    make _ := os["fsync"](descriptor)
+    # py-except OSError
+    # pass
+    # py-finally
+    make _ := os["close"](descriptor)
+}
+
+# @classmethod
+craft StudioBackend___atomic_write(cls, path, content) {
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{path.name}.', suffix='.tmp', dir=str(path.parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(path["name"]) ++ ".", ".tmp", str(path["parent"]))
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    make temporary := Path(temporary_name)
+    # py-try
+    # py-with: os.fdopen(descriptor, 'wb')
+    make _ := stream["write"](content)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    make _ := cls["_sync_directory"](path["parent"])
+    # py-except OSError
+    # py-try
+    make _ := temporary["unlink"]()
+    # py-except OSError
+    # pass
+    # py-stmt: raise StudioBackendError('document_io', f'atomic write failed: {error}') from error
+    # py-finally
+    # py-try
+    make _ := temporary["unlink"]()
+    # py-except FileNotFoundError
+    # pass
+    # py-except OSError
+    # pass
+}
+
+# @staticmethod
+craft StudioBackend___sha256(content) {
+    yield hashlib["sha256"](content)["hexdigest"]()
+}
+
+craft StudioBackend___load_manifest(self, project_dir, expected_project_id) {
+    make manifest_path := (project_dir / PROJECT_MANIFEST)
+    # py-try
+    make metadata := manifest_path["lstat"]()
+    # py-except FileNotFoundError
+    # py-stmt: raise StudioBackendError('invalid_project', 'project manifest is missing') from None
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('project_io', f'cannot inspect project manifest: {error}') from error
+    if (stat["S_ISLNK"](metadata["st_mode"]) or (not stat["S_ISREG"](metadata["st_mode"]))) {
+        # py-stmt: raise StudioBackendError('invalid_project', 'project manifest must be a regular file')
+    }
+    make rendered := self["_read_regular_file"](manifest_path, _MAX_MANIFEST_BYTES, "project_io")
+    # py-try
+    make manifest := json["loads"](rendered["decode"]("utf-8"), self["_json_object"], self["_reject_json_constant"])
+    # py-except (UnicodeError, ValueError, json.JSONDecodeError, RecursionError)
+    # py-stmt: raise StudioBackendError('invalid_project', f'project manifest is invalid JSON: {error}') from error
+    if ((not isinstance(manifest, dict)) or (set(manifest) != ["schema", "project_id", "name", "revision", "entrypoint"])) {
+        # py-stmt: raise StudioBackendError('invalid_project', 'project manifest has an unsupported shape')
+    }
+    if (manifest["get"]("schema") != PROJECT_SCHEMA) {
+        # py-stmt: raise StudioBackendError('unsupported_project_schema', 'project manifest schema is not supported')
+    }
+    make project_id := self["_validate_project_id"](manifest["get"]("project_id"))
+    if (project_id != expected_project_id) {
+        # py-stmt: raise StudioBackendError('invalid_project', 'manifest project id does not match its directory')
+    }
+    make name := self["_validate_project_name"](manifest["get"]("name"))
+    make revision := manifest["get"]("revision")
+    if (isinstance(revision, bool) or (not isinstance(revision, int)) or (not ((1 <= revision) and (revision <= 2147483647)))) {
+        # py-stmt: raise StudioBackendError('invalid_project', 'manifest revision must be a positive 32-bit integer')
+    }
+    make entrypoint := manifest["get"]("entrypoint")
+    make parts := self["_validate_relative_path"](entrypoint)
+    if (not (Path(parts[(-1)])["suffix"]["lower"]() in _REAPER_SOURCE_EXTENSIONS)) {
+        # py-stmt: raise StudioBackendError('invalid_project', 'project entrypoint must use a supported source extension')
+    }
+    # py-try
+    make entrypoint_path := self["_resolve_document_path"](project_dir, entrypoint)
+    if (not entrypoint_path["is_file"]()) {
+        # py-stmt: raise StudioBackendError('invalid_project', 'project entrypoint does not exist as a regular file')
+    }
+    # py-except StudioBackendError
+    # py-stmt: raise StudioBackendError('invalid_project', f'project entrypoint is unsafe or missing: {error.message}') from error
+    yield ProjectInfo(project_id, name, revision, entrypoint, project_dir)
+}
+
+craft StudioBackend__create_project(self, project_id, name) {
+    make _ := self["authorize_operation"]("projects", "create-local", "studio.project.read", true)
+    change project_id := self["_validate_project_id"](project_id)
+    change name := self["_validate_project_name"](name)
+    # py-with: self._lock
+    make target := self["_project_directory"](project_id, false)
+    # py-try
+    make _ := target["mkdir"](448)
+    # py-except FileExistsError
+    # py-stmt: raise StudioBackendError('project_exists', f"project '{project_id}' already exists") from None
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('project_io', f'cannot create project directory: {error}') from error
+    # py-try
+    make source_directory := (target / "src")
+    make _ := source_directory["mkdir"]()
+    make manifest := {"schema": PROJECT_SCHEMA, "project_id": project_id, "name": name, "revision": 1, "entrypoint": "src/main.rpr"}
+    make _ := self["_atomic_write"]((target / PROJECT_MANIFEST), (json["dumps"](manifest, false, true, 2)["encode"]("utf-8") + "b'\\n'"))
+    make _ := self["_atomic_write"]((source_directory / "main.rpr"), STARTER_SOURCE["encode"]("utf-8"))
+    # py-except Exception
+    # py-try
+    make _ := shutil["rmtree"](target)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield self["open_project"](project_id)
+}
+
+craft StudioBackend__open_project(self, project_id) {
+    make _ := self["authorize_operation"]("projects", "open-local", "studio.project.read")
+    # py-with: self._lock
+    make project_dir := self["_project_directory"](project_id)
+    yield self["_load_manifest"](project_dir, project_id)
+}
+
+craft StudioBackend__list_projects(self) {
+    make _ := self["authorize_operation"]("projects", "list", "studio.project.read")
+    # py-with: self._lock
+    # py-try
+    make entries := sorted(self["workspace_root"]["iterdir"](), "lambda item: item.name.casefold()")
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('workspace_io', f'cannot list workspace: {error}') from error
+    make projects := []
+    each entry in entries {
+        if (entry["is_symlink"]() or (not entry["is_dir"]())) {
+            continue
+        }
+        if (not _PROJECT_ID["fullmatch"](entry["name"])) {
+            continue
+        }
+        if (len(projects) >= self["max_projects"]) {
+            # py-stmt: raise StudioBackendError('project_limit', f'workspace exceeds the {self.max_projects}-project listing limit')
+        }
+        make _ := projects["append"](self["_load_manifest"](entry, entry["name"]))
+    }
+    yield tuple(projects)
+}
+
+craft StudioBackend__read_document(self, project_id, relative_path) {
+    make revision := self["_validate_revision"](revision)
+    make _ := self["_validate_relative_path"](relative_path)
+    make _ := self["authorize_operation"]("editor", "edit", "studio.source.edit", revision, relative_path)
+    if (not isinstance(read_only, bool)) {
+        # py-stmt: raise StudioBackendError('invalid_document_state', 'read_only must be a boolean')
+    }
+    # py-with: self._lock
+    make project := self["open_project"](project_id)
+    make path := self["_resolve_document_path"](project["root"], relative_path)
+    make rendered := self["_read_regular_file"](path, self["max_document_bytes"], "document_io")
+    # py-try
+    make text := rendered["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise StudioBackendError('invalid_encoding', f'document is not valid UTF-8: {error}') from error
+    yield DocumentSnapshot(project["project_id"], relative_path, relative_path, text, revision, self["_sha256"](rendered), len(rendered), read_only)
+}
+
+craft StudioBackend__save_document(self, project_id, relative_path, text) {
+    make revision := self["_validate_revision"](revision)
+    make _ := self["_validate_relative_path"](relative_path)
+    make _ := self["authorize_operation"]("editor", "save", "studio.source.edit", revision, relative_path)
+    if read_only {
+        # py-stmt: raise StudioBackendError('read_only_document', 'read-only documents cannot be saved')
+    }
+    if ((not isinstance(text, str)) or (" " in text)) {
+        # py-stmt: raise StudioBackendError('invalid_document', 'document content must be UTF-8 text without NUL characters')
+    }
+    # py-try
+    make rendered := text["encode"]("utf-8")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise StudioBackendError('invalid_encoding', f'document cannot be encoded as UTF-8: {error}') from error
+    if (len(rendered) > self["max_document_bytes"]) {
+        # py-stmt: raise StudioBackendError('size_limit', f'document exceeds the {self.max_document_bytes}-byte limit')
+    }
+    if (revision >= 2147483647) {
+        # py-stmt: raise StudioBackendError('revision_exhausted', 'document revision reached the supported 32-bit limit')
+    }
+    if ((expected_sha256 != nothing) and ((not isinstance(expected_sha256, str)) or (not _SHA256["fullmatch"](expected_sha256)))) {
+        # py-stmt: raise StudioBackendError('invalid_revision_token', 'expected_sha256 must be a lowercase SHA-256 digest')
+    }
+    # py-with: self._lock
+    make project := self["open_project"](project_id)
+    make path := self["_resolve_document_path"](project["root"], relative_path, true)
+    # py-try
+    vary metadata := path["lstat"]()
+    # py-except FileNotFoundError
+    change metadata := nothing
+    # py-except OSError
+    # py-stmt: raise StudioBackendError('document_io', f'cannot inspect document before save: {error}') from error
+    if (metadata != nothing) {
+        if (stat["S_ISLNK"](metadata["st_mode"]) or (not stat["S_ISREG"](metadata["st_mode"]))) {
+            # py-stmt: raise StudioBackendError('unsafe_document_path', 'document must be a regular file')
+        }
+        make current := self["_read_regular_file"](path, self["max_document_bytes"], "document_io")
+        make current_hash := self["_sha256"](current)
+        if ((expected_sha256 == nothing) or (not hmac["compare_digest"](current_hash, expected_sha256))) {
+            # py-stmt: raise StudioBackendError('write_conflict', 'document changed since it was opened; reload before saving')
+        }
+    } else {
+        if (expected_sha256 != nothing) {
+            # py-stmt: raise StudioBackendError('write_conflict', 'document no longer exists; reload before saving')
+        }
+    }
+    make _ := self["_atomic_write"](path, rendered)
+    yield DocumentSnapshot(project["project_id"], relative_path, relative_path, text, (revision + 1), self["_sha256"](rendered), len(rendered), false)
+}
+
+craft StudioBackend___require_reaper_source(self, relative_path) {
+    make parts := self["_validate_relative_path"](relative_path)
+    if (not (Path(parts[(-1)])["suffix"]["lower"]() in _REAPER_SOURCE_EXTENSIONS)) {
+        # py-stmt: raise StudioBackendError('unsupported_source_type', 'language services accept .rpr, .most and .most-uk source files only')
+    }
+}
+
+craft StudioBackend__check_source_text(self, project_id, relative_path, source) {
+    # Check the current editor buffer without requiring a prior disk save.
+    make _ := self["_require_reaper_source"](relative_path)
+    make revision := self["_validate_revision"](revision)
+    make _ := self["authorize_operation"]("editor", "check", "studio.source.edit", revision, relative_path)
+    make project := self["open_project"](project_id)
+    if ((not isinstance(source, str)) or (" " in source)) {
+        # py-stmt: raise StudioBackendError('invalid_document', 'source must be UTF-8 text without NUL characters')
+    }
+    # py-try
+    make rendered := source["encode"]("utf-8")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise StudioBackendError('invalid_encoding', f'source cannot be encoded as UTF-8: {error}') from error
+    if (len(rendered) > self["max_document_bytes"]) {
+        # py-stmt: raise StudioBackendError('size_limit', f'source exceeds the {self.max_document_bytes}-byte limit')
+    }
+    # py-assign: status, result = self._language.check_source(source)
+    vary _tmp_assign := self["_language"]["check_source"](source)
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    yield [status, {"api_version": API_VERSION, "operation": "language.check", "project_id": project["project_id"], "document_id": relative_path, "document_sha256": self["_sha256"](rendered), "document_revision": revision, "ok": bool(result["get"]("ok", false)), "result": result}]
+}
+
+craft StudioBackend__check_document(self, project_id, relative_path) {
+    make snapshot := self["read_document"](project_id, relative_path)
+    yield self["check_source_text"](snapshot["project_id"], snapshot["relative_path"], snapshot["text"], snapshot["revision"])
+}
+
+# @staticmethod
+craft StudioBackend___contains_maza_directive(source) {
+    # Detect MAZA imports, which must not bypass the restricted backend.
+    # py-try
+    make tree := parse(source, "<studio-restricted-run>")
+    # py-except ReaperError
+    yield false
+    make pending := [tree]
+    while pending {
+        make node := pending["pop"]()
+        if (node["kind"] == "maza") {
+            yield true
+        }
+        make _ := pending["extend"]((node["children"] or []))
+    }
+    yield false
+}
+
+craft StudioBackend__run_document(self, project_id, relative_path) {
+    if (not self["allow_execution"]) {
+        # py-stmt: raise StudioBackendError('execution_disabled', 'Studio source execution is disabled by configuration')
+    }
+    if (confirmed != true) {
+        # py-stmt: raise StudioBackendError('confirmation_required', 'source execution requires per-operation confirmation')
+    }
+    if (not (engine in ["treewalk", "vm"])) {
+        # py-stmt: raise StudioBackendError('invalid_engine', 'engine must be treewalk or vm')
+    }
+    make _ := self["_require_reaper_source"](relative_path)
+    make revision := self["_validate_revision"](revision)
+    make _ := self["authorize_operation"]("editor", "run", "reaper.runtime.execute", true, revision, relative_path)
+    make snapshot := self["read_document"](project_id, relative_path, revision)
+    if self["_contains_maza_directive"](snapshot["text"]) {
+        # py-assign: status, result = (422, {'api_version': API_VERSION, 'ok': False, 'error': {'code': 'restricted_effect', 'message': 'MAZA links are disabled in Studio restricted execution'}})
+        vary _tmp_assign := [422, {"api_version": API_VERSION, "ok": false, "error": {"code": "restricted_effect", "message": "MAZA links are disabled in Studio restricted execution"}}]
+        make status := _tmp_assign[0]
+        make result := _tmp_assign[1]
+    } else {
+        make allowed_builtins := self["_studio_runtime_builtin_allowlist"]
+        if (allowed_builtins == nothing) {
+            # py-stmt: raise StudioBackendError('studio_policy_error', 'Reaper Studio runtime allowlist was not initialized')
+        }
+        # py-assign: status, result = self._language.run_source(snapshot.text, engine, allowed_builtins=allowed_builtins)
+        vary _tmp_assign := self["_language"]["run_source"](snapshot["text"], engine, allowed_builtins)
+        make status := _tmp_assign[0]
+        make result := _tmp_assign[1]
+    }
+    yield [status, {"api_version": API_VERSION, "operation": "language.run", "project_id": snapshot["project_id"], "document_id": snapshot["document_id"], "document_sha256": snapshot["sha256"], "document_revision": snapshot["revision"], "result": result}]
+}
+
+craft StudioBackend__capability_report(self) {
+    # Return real service maturity; unbound Studio surfaces stay unbound.
+    yield [{"id": "projects.list", "status": "implemented", "boundary": "Selected local workspace root"}, {"id": "projects.create", "status": "implemented", "boundary": "Explicit local creation; no remote sync"}, {"id": "projects.open", "status": "implemented", "boundary": "Versioned manifest validation"}, {"id": "documents.read", "status": "implemented", "boundary": "Project-relative bounded UTF-8 reads"}, {"id": "documents.save", "status": "implemented", "boundary": "Atomic replacement and optimistic SHA-256 checks"}, {"id": "language.check", "status": "implemented", "boundary": "Existing Reaper parser and conservative type checker"}, {"id": "language.run", "status": "opt_in", "boundary": "Restricted reference runtime; configuration and per-call confirmation required"}, {"id": "compiler.build", "status": "not_bound", "boundary": "No qualified Studio build service in this adapter"}, {"id": "debug.session", "status": "not_bound", "boundary": "Existing DAP subset is separate"}, {"id": "tests.explorer", "status": "not_bound", "boundary": "No Studio test-discovery service is connected"}, {"id": "desktop.windowing", "status": "not_bound", "boundary": "Native DABI64 host service is not connected"}, {"id": "desktop.session", "status": "not_bound", "boundary": "No crash-safe native desktop session adapter is connected"}]
+}

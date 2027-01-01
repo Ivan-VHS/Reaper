@@ -1,0 +1,205 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_release_artifacts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.release_artifacts import ArtifactError, ArtifactPolicy, collect_artifacts, load_manifest, main, verify_artifacts, write_manifest
+# class ReleaseArtifactTests(unittest.TestCase)
+craft ReleaseArtifactTests__project(self, root) {
+    make _ := (root / "bin")["mkdir"](true)
+    make _ := (root / "docs")["mkdir"]()
+    make _ := ((root / "bin") / "pytyliki.exe")["write_bytes"]("b'PE\\x00\\x00test executable'")
+    make _ := ((root / "docs") / "readme.txt")["write_text"]("Release notes\n", "utf-8")
+}
+
+craft ReleaseArtifactTests__collect(self, root, policy) {
+    yield collect_artifacts(root, "Pytyliki", "deadbeef", "windows-x86_64", {"compiler": "clang 19", "cmake": "3.31"}, policy)
+}
+
+craft ReleaseArtifactTests__test_inventory_hashes_and_sorts_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make manifest := self["collect"](root)
+    make paths := "[item.path for item in manifest.artifacts]"
+    make _ := self["assertEqual"](paths, ["bin/pytyliki.exe", "docs/readme.txt"])
+    make _ := self["assertEqual"](manifest["total_bytes"], sum("(item.byte_size for item in manifest.artifacts)"))
+    make _ := self["assertEqual"](len(manifest["artifact_set_sha256"]), 64)
+}
+
+craft ReleaseArtifactTests__test_manifest_is_reproducible_across_filesystem_timestamps(self) {
+    # py-with: tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+    make left := Path(first)
+    make right := Path(second)
+    make _ := self["project"](left)
+    make _ := self["project"](right)
+    make _ := os["utime"](((right / "docs") / "readme.txt"), [1000000000, 1000000000])
+    make _ := self["assertEqual"](self["collect"](left)["to_dict"](), self["collect"](right)["to_dict"]())
+}
+
+craft ReleaseArtifactTests__test_manifest_write_and_read(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make manifest := self["collect"](root)
+    make target := ((root / "evidence") / "release.json")
+    make _ := write_manifest(target, manifest)
+    make loaded := load_manifest(target)
+    make _ := self["assertEqual"](loaded["artifact_set_sha256"], manifest["artifact_set_sha256"])
+    make _ := self["assertIn"]("\n", target["read_text"]("utf-8"))
+}
+
+craft ReleaseArtifactTests__test_verification_accepts_unchanged_artifact_set(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make manifest := self["collect"](root)
+    make report := verify_artifacts(root, manifest["to_dict"]())
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["changed"], [])
+}
+
+craft ReleaseArtifactTests__test_verification_detects_modified_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make manifest := self["collect"](root)
+    make _ := ((root / "docs") / "readme.txt")["write_text"]("changed\n", "utf-8")
+    make report := verify_artifacts(root, manifest["to_dict"]())
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertEqual"](report["changed"], ["docs/readme.txt"])
+}
+
+craft ReleaseArtifactTests__test_verification_reports_missing_and_unexpected_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make manifest := self["collect"](root)
+    make _ := ((root / "docs") / "readme.txt")["unlink"]()
+    make _ := ((root / "bin") / "extra.dat")["write_bytes"]("b'new'")
+    make report := verify_artifacts(root, manifest["to_dict"]())
+    make _ := self["assertEqual"](report["missing"], ["docs/readme.txt"])
+    make _ := self["assertEqual"](report["unexpected"], ["bin/extra.dat"])
+}
+
+craft ReleaseArtifactTests__test_symlink_is_rejected_by_default(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make source := ((root / "docs") / "readme.txt")
+    make link := ((root / "docs") / "readme-link.txt")
+    # py-try
+    make _ := link["symlink_to"](source)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this test runner")
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := self["collect"](root)
+}
+
+craft ReleaseArtifactTests__test_symlink_can_be_skipped_when_policy_explicitly_allows_it(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make link := ((root / "docs") / "readme-link.txt")
+    # py-try
+    make _ := link["symlink_to"](((root / "docs") / "readme.txt"))
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this test runner")
+    make manifest := self["collect"](root, ArtifactPolicy(false))
+    make _ := self["assertNotIn"]("docs/readme-link.txt", "[item.path for item in manifest.artifacts]")
+}
+
+craft ReleaseArtifactTests__test_hidden_files_are_excluded_by_default(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make _ := (root / ".secret")["write_text"]("not an artifact", "utf-8")
+    make manifest := self["collect"](root)
+    make _ := self["assertNotIn"](".secret", "[item.path for item in manifest.artifacts]")
+}
+
+craft ReleaseArtifactTests__test_hidden_files_can_be_included_explicitly(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make _ := (root / ".release-marker")["write_text"]("signed-off", "utf-8")
+    make manifest := self["collect"](root, ArtifactPolicy(true))
+    make _ := self["assertIn"](".release-marker", "[item.path for item in manifest.artifacts]")
+}
+
+craft ReleaseArtifactTests__test_file_count_limit_is_enforced(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := self["collect"](root, ArtifactPolicy(1))
+}
+
+craft ReleaseArtifactTests__test_file_size_limit_is_enforced(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := self["collect"](root, ArtifactPolicy(2))
+}
+
+craft ReleaseArtifactTests__test_total_size_limit_is_enforced(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := self["collect"](root, ArtifactPolicy(4))
+}
+
+craft ReleaseArtifactTests__test_empty_release_tree_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := self["collect"](Path(temporary))
+}
+
+craft ReleaseArtifactTests__test_non_directory_root_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make file_path := (Path(temporary) / "file")
+    make _ := file_path["write_text"]("x", "utf-8")
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := self["collect"](file_path)
+}
+
+craft ReleaseArtifactTests__test_manifest_path_traversal_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["project"](root)
+    make manifest := self["collect"](root)["to_dict"]()
+    # py-assign: manifest['artifacts'][0]['path'] = '../escape'
+    vary _tmp_assign := "../escape"
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := verify_artifacts(root, manifest)
+}
+
+craft ReleaseArtifactTests__test_invalid_manifest_schema_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "bad.json")
+    make _ := path["write_text"](json["dumps"]({"schema": "unknown"}), "utf-8")
+    # py-with: self.assertRaises(ArtifactError)
+    make _ := load_manifest(path)
+}
+
+craft ReleaseArtifactTests__test_cli_creates_and_verifies_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "release")
+    make _ := root["mkdir"]()
+    make _ := (root / "artifact.bin")["write_bytes"]("b'payload'")
+    make manifest := (Path(temporary) / "manifest.json")
+    make code := main(["--root", str(root), "--revision", "deadbeef", "--target", "linux-x86_64", "--output", str(manifest), "--toolchain", "compiler=clang"])
+    make _ := self["assertEqual"](code, 0)
+    make verify_code := main(["--root", str(root), "--revision", "deadbeef", "--target", "linux-x86_64", "--output", str(manifest), "--verify"])
+    make _ := self["assertEqual"](verify_code, 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

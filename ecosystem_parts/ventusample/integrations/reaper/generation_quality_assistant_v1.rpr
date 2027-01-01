@@ -1,0 +1,67 @@
+# Cross-repository Reaper -> VentuSample contract fixture.
+# Uses synthetic measurements and never processes PCM or performs an export.
+
+import "generation_quality_assistant_adapter_v1.rpr" as adapter
+
+make admitted := adapter["ventu_generation_profile"](
+    93, 0.61, 0.82, 0.38, 0.94
+)
+assert(admitted[0] == "OK", "valid bounded controls automatically enter the generator profile")
+assert(admitted[1].schema == "ventusample.generator-controls.v1", "the generator interchange schema must be stable")
+assert(admitted[1].bpm == 93, "the requested tempo must survive mapping")
+assert(admitted[1].vas_chain == "examples/audio-scripts/neo-dipset-heavyweight.vas", "the profile must name its VAS rack")
+assert(admitted[2] == "automatic_bounded_generation_profile", "the profile is admitted by deterministic bounds, not a human review")
+assert(admitted[3] == "offline_generation_only", "the adapter must retain offline ownership")
+
+make wrong_tempo := adapter["ventu_generation_profile"](
+    30, 0.61, 0.82, 0.38, 0.94
+)
+assert(wrong_tempo[0] == "ERR", "invalid tempo must be rejected before generator admission")
+
+make loudness_report := {
+    "schema": "pytyliki.audio-loudness.v1",
+    "algorithm": "itu-r.bs.1770-5",
+    "mode": "ebu-r128",
+    "sample_rate": 48000,
+    "channels": 2,
+    "frames": 240000,
+    "momentary_valid": true,
+    "momentary_lufs_milli": -16000,
+    "short_term_valid": true,
+    "short_term_lufs_milli": -16000,
+    "integrated_valid": true,
+    "integrated_lufs_milli": -16000,
+    "integrated_blocks_total": 47,
+    "integrated_blocks_used": 47
+}
+make measured := {
+    "schema": "ventusample.audio-quality-summary.v1",
+    "sample_rate": 48000,
+    "channels": 2,
+    "frames": 240000,
+    "sample_peak": 0.88,
+    "crest_db": 10.5,
+    "dc_offset": 0.0004,
+    "clipped_samples": 0,
+    "true_peak_dbtp": -2.0,
+    "stereo_correlation_valid": true,
+    "stereo_correlation": 0.25,
+    "loudness_report": loudness_report
+}
+make policy := {
+    "schema": "ventusample.audio-quality-policy.v1",
+    "maximum_peak": 0.98,
+    "maximum_abs_dc_offset": 0.005,
+    "maximum_clipped_samples": 0,
+    "true_peak_ceiling_dbtp": -1.0,
+    "target_lufs_milli": -14000,
+    "minimum_crest_db": 7.0,
+    "maximum_crest_db": 14.0,
+    "minimum_stereo_correlation": -0.15
+}
+make assessment := adapter["ventu_quality_gate"](measured, policy)
+assert(assessment[0] == "OK" and assessment[1] == true, "measured in-policy output must pass the selected hard gates")
+assert(assessment[3][1] == "HEADROOM_LIMITED_REMEASURE_REQUIRED", "gain advice must respect true-peak headroom")
+assert(assessment[4] == "ADVISORY_ONLY", "quality advice must not mutate the audio")
+
+emit "VENTUSAMPLE_REAPER_ADAPTER_V1:PASS"

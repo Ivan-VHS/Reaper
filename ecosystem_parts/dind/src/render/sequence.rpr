@@ -1,0 +1,228 @@
+# DIND frame-sequence, sprite-atlas and export package contracts.
+import "../core/contracts.rpr" as core
+
+export make DIND_SEQUENCE_SCHEMA := "dind.frame-sequence.v1"
+export make DIND_SPRITESHEET_SCHEMA := "dind.spritesheet-profile.v1"
+
+export craft dind_sequence_manifest_valid(manifest) {
+    when kind(manifest) != "map" or size(manifest) != 16 { yield false }
+    when not ("schema" in manifest) or manifest.schema != DIND_SEQUENCE_SCHEMA { yield false }
+    when not ("version" in manifest) or manifest.version != 1 { yield false }
+    when not ("id" in manifest) or not core["dind_identifier"](manifest.id, 96) { yield false }
+    when not core["dind_integer"](manifest.frame_start, 0, 9999999) { yield false }
+    when not core["dind_integer"](manifest.frame_count, 1, 10000000) { yield false }
+    when not core["dind_integer"](manifest.total_frames, 1, 10000000) { yield false }
+    when manifest.frame_start + manifest.frame_count > manifest.total_frames { yield false }
+    when not core["dind_integer"](manifest.fps_num, 1, 120000) or not core["dind_integer"](manifest.fps_den, 1, 1001) { yield false }
+    when manifest.fps_num < 12 * manifest.fps_den or manifest.fps_num > 120 * manifest.fps_den { yield false }
+    when not core["dind_integer"](manifest.width, 16, 8192) or not core["dind_integer"](manifest.height, 16, 8192) { yield false }
+    when not contains(["png", "exr", "webp"], manifest.image_format) { yield false }
+    when not contains(["ACES2065-1", "ACEScg", "Rec.709", "Rec.2020", "DCI-P3"], manifest.color_space) { yield false }
+    when not contains([8, 10, 12, 16], manifest.bit_depth) or kind(manifest.alpha) != "boolean" { yield false }
+    when not core["dind_relative_path"](manifest.sequence_uri, 4096) or not core["dind_relative_path"](manifest.manifest_uri, 4096) { yield false }
+    yield true
+}
+
+export craft dind_spritesheet_profile_valid(profile) {
+    when kind(profile) != "map" or size(profile) != 11 { yield false }
+    when not ("schema" in profile) or profile.schema != DIND_SPRITESHEET_SCHEMA { yield false }
+    when not ("version" in profile) or profile.version != 1 { yield false }
+    when not core["dind_integer"](profile.frame_count, 1, 65536) { yield false }
+    when not core["dind_integer"](profile.columns, 1, 256) or not core["dind_integer"](profile.rows, 1, 256) { yield false }
+    when profile.columns * profile.rows < profile.frame_count { yield false }
+    when not core["dind_integer"](profile.cell_width, 1, 8192) or not core["dind_integer"](profile.cell_height, 1, 8192) { yield false }
+    when not core["dind_integer"](profile.padding, 0, 256) { yield false }
+    when not core["dind_integer"](profile.max_texture_size, 256, 32768) { yield false }
+    when not contains(["png", "webp"], profile.image_format) or kind(profile.alpha) != "boolean" { yield false }
+    make atlas_width := profile.columns * profile.cell_width + (profile.columns + 1) * profile.padding
+    make atlas_height := profile.rows * profile.cell_height + (profile.rows + 1) * profile.padding
+    when atlas_width > profile.max_texture_size or atlas_height > profile.max_texture_size { yield false }
+    yield true
+}
+
+export craft dind_spritesheet_dimensions(profile) {
+    when not dind_spritesheet_profile_valid(profile) {
+        yield ["ERR", "DIND-SEQ-001", "sprite atlas profile is invalid"]
+    }
+    yield ["OK", {
+        "width": profile.columns * profile.cell_width + (profile.columns + 1) * profile.padding,
+        "height": profile.rows * profile.cell_height + (profile.rows + 1) * profile.padding,
+        "frame_slots": profile.columns * profile.rows,
+        "frame_count": profile.frame_count,
+        "padding": profile.padding,
+        "image_format": profile.image_format,
+        "alpha": profile.alpha
+    }]
+}
+
+export craft dind_export_profile_valid(profile) {
+    when kind(profile) != "map" or size(profile) != 10 { yield false }
+    when not core["dind_identifier"](profile.id, 96) { yield false }
+    when not contains(["png", "exr", "webp"], profile.sequence_format) { yield false }
+    when not contains(["ACES2065-1", "ACEScg", "Rec.709", "Rec.2020", "DCI-P3"], profile.color_space) { yield false }
+    when not contains([8, 10, 12, 16], profile.bit_depth) { yield false }
+    each flag in ["include_alpha", "include_manifest", "include_spritesheet", "include_exr", "include_webp", "include_audio"] {
+        when not (flag in profile) or kind(profile[flag]) != "boolean" { yield false }
+    }
+    when profile.color_space == "Rec.2020" and profile.bit_depth < 10 { yield false }
+    yield true
+}
+
+export craft dind_export_required_capabilities(manifest, profile, atlas) {
+    when not dind_sequence_manifest_valid(manifest) or not dind_export_profile_valid(profile) {
+        yield ["export.valid_contracts"]
+    }
+    vary required := []
+    when profile.sequence_format == "png" { change required := push(required, "image.png_sequence") }
+    when profile.sequence_format == "exr" { change required := push(required, "image.exr_sequence") }
+    when profile.sequence_format == "webp" { change required := push(required, "image.webp_sequence") }
+    when profile.include_alpha { change required := push(required, "image.alpha") }
+    when profile.include_manifest { change required := push(required, "manifest.json") }
+    when profile.include_spritesheet {
+        change required := push(required, "atlas.packer")
+        when atlas.image_format == "png" and not contains(required, "image.png_sequence") {
+            change required := push(required, "image.png_sequence")
+        }
+        when atlas.image_format == "webp" and not contains(required, "image.webp_sequence") {
+            change required := push(required, "image.webp_sequence")
+        }
+        when atlas.alpha { change required := push(required, "image.alpha") }
+    }
+    when profile.include_exr and not contains(required, "image.exr_sequence") {
+        change required := push(required, "image.exr_sequence")
+    }
+    when profile.include_webp and not contains(required, "image.webp_sequence") {
+        change required := push(required, "image.webp_sequence")
+    }
+    when profile.include_audio { change required := push(required, "audio.mux") }
+    when profile.color_space != "Rec.709" { change required := push(required, "color.management") }
+    yield unique(required)
+}
+
+export craft dind_export_missing_capabilities(manifest, profile, atlas, granted_capabilities) {
+    when not core["dind_unique_text_list"](granted_capabilities, 256, 128) {
+        yield ["ERR", "DIND-SEQ-002", "export host grant list is malformed"]
+    }
+    make required := dind_export_required_capabilities(manifest, profile, atlas)
+    vary missing := []
+    each capability in required {
+        when not contains(granted_capabilities, capability) { change missing := push(missing, capability) }
+    }
+    yield ["OK", missing]
+}
+
+export craft dind_export_plan(manifest, profile, atlas, granted_capabilities, confirmed) {
+    when not dind_sequence_manifest_valid(manifest) {
+        yield ["ERR", "DIND-SEQ-003", "frame sequence manifest failed validation"]
+    }
+    when not dind_export_profile_valid(profile) {
+        yield ["ERR", "DIND-SEQ-004", "export profile failed validation"]
+    }
+    when profile.sequence_format != manifest.image_format or profile.color_space != manifest.color_space {
+        yield ["ERR", "DIND-SEQ-005", "export profile and frame sequence metadata do not match"]
+    }
+    when profile.bit_depth > manifest.bit_depth {
+        yield ["ERR", "DIND-SEQ-006", "requested export precision exceeds the sequence precision"]
+    }
+    when profile.include_alpha == true and manifest.alpha != true {
+        yield ["ERR", "DIND-SEQ-007", "alpha output was requested but the frame sequence has no alpha"]
+    }
+    when profile.include_spritesheet {
+        when not dind_spritesheet_profile_valid(atlas) or atlas.frame_count != manifest.frame_count {
+            yield ["ERR", "DIND-SEQ-008", "sprite atlas profile does not match the frame sequence"]
+        }
+        when atlas.alpha == true and manifest.alpha != true {
+            yield ["ERR", "DIND-SEQ-009", "sprite atlas requests alpha which is absent from source frames"]
+        }
+    }
+    when kind(confirmed) != "boolean" {
+        yield ["ERR", "DIND-SEQ-010", "export confirmation must be boolean"]
+    }
+    make missing_result := dind_export_missing_capabilities(manifest, profile, atlas, granted_capabilities)
+    when missing_result[0] != "OK" { yield missing_result }
+    vary admission_status := "BLOCKED"
+    when size(missing_result[1]) == 0 {
+        change admission_status := "AWAITING_CONFIRMATION"
+        when confirmed == true { change admission_status := "READY_TO_SUBMIT" }
+    }
+    vary artifacts := ["frame_sequence"]
+    when profile.include_manifest { change artifacts := push(artifacts, "json_manifest") }
+    when profile.include_spritesheet { change artifacts := push(artifacts, "sprite_atlas") }
+    when profile.include_exr { change artifacts := push(artifacts, "exr_sequence") }
+    when profile.include_webp { change artifacts := push(artifacts, "webp_sequence") }
+    when profile.include_audio { change artifacts := push(artifacts, "audio_mux") }
+    make plan := {
+        "schema": "dind.export-plan.v1",
+        "sequence_id": manifest.id,
+        "frame_count": manifest.frame_count,
+        "fps_num": manifest.fps_num,
+        "fps_den": manifest.fps_den,
+        "width": manifest.width,
+        "height": manifest.height,
+        "artifacts": artifacts,
+        "required_capabilities": required,
+        "state": "plan-only",
+        "admission_status": admission_status,
+        "export_started": false
+    }
+    when size(missing_result[1]) > 0 { yield ["BLOCKED", missing_result[1], plan] }
+    when confirmed != true { yield ["AWAITING_CONFIRMATION", [], plan] }
+    yield ["READY_TO_SUBMIT", [], plan]
+}
+
+
+export craft dind_export_execution_result(plan, host_result) {
+    when kind(plan) != "map" or plan.schema != "dind.export-plan.v1" or
+         plan.state != "plan-only" or plan.admission_status != "READY_TO_SUBMIT" {
+        yield ["ERR", "DIND-SEQ-011", "export plan is invalid or was not admitted"]
+    }
+    when kind(host_result) != "map" or not ("state" in host_result) or not ("sequence_id" in host_result) {
+        yield ["ERR", "DIND-SEQ-012", "export host result is malformed"]
+    }
+    when host_result.sequence_id != plan.sequence_id {
+        yield ["ERR", "DIND-SEQ-013", "export host result belongs to a different sequence"]
+    }
+    when host_result.state == "failed" or host_result.state == "cancelled" {
+        yield ["OK", {
+            "sequence_id": plan.sequence_id,
+            "status": host_result.state,
+            "round_trip_verified": false
+        }]
+    }
+    when host_result.state != "completed" {
+        yield ["ERR", "DIND-SEQ-014", "export host state must be completed, failed or cancelled"]
+    }
+    when size(host_result) != 10 {
+        yield ["ERR", "DIND-SEQ-015", "completed export result has an unexpected field set"]
+    }
+    each required_field in ["frame_count", "fps_num", "fps_den", "width", "height", "artifact_refs", "round_trip_verified", "integrity_verified"] {
+        when not (required_field in host_result) {
+            yield ["ERR", "DIND-SEQ-016", "completed export result is missing a required field"]
+        }
+    }
+    when host_result.frame_count != plan.frame_count or
+         host_result.fps_num != plan.fps_num or host_result.fps_den != plan.fps_den or
+         host_result.width != plan.width or host_result.height != plan.height {
+        yield ["ERR", "DIND-SEQ-017", "export metadata does not match the requested sequence"]
+    }
+    when kind(host_result.artifact_refs) != "map" or size(host_result.artifact_refs) != size(plan.artifacts) {
+        yield ["ERR", "DIND-SEQ-018", "export host did not return every planned artifact reference"]
+    }
+    each artifact_name in plan.artifacts {
+        when not (artifact_name in host_result.artifact_refs) or
+             not core["dind_relative_path"](host_result.artifact_refs[artifact_name], 4096) {
+            yield ["ERR", "DIND-SEQ-019", "an export artifact reference is missing or unsafe"]
+        }
+    }
+    when host_result.round_trip_verified != true or host_result.integrity_verified != true {
+        yield ["ERR", "DIND-SEQ-020", "export artifacts must pass host round-trip and integrity verification"]
+    }
+    yield ["OK", {
+        "sequence_id": plan.sequence_id,
+        "status": "completed_verified",
+        "artifact_count": size(plan.artifacts),
+        "artifact_refs": host_result.artifact_refs,
+        "round_trip_verified": true,
+        "integrity_verified": true
+    }]
+}

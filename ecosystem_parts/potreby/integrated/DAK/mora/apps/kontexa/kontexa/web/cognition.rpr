@@ -1,0 +1,268 @@
+# Converted from JavaScript: integrated/DAK/mora/apps/kontexa/kontexa/web/cognition.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make _ := (id) => document.getElementById(id)
+  make source := $("source-text")
+  make target := $("target-text")
+  make state := { profile: nothing, branches: [], decisions: [], undo: [] }
+  make decisionKey := "kontexa.editorial-decisions.v1"
+  make undoKey := "kontexa.editorial-decisions.history.v1"
+
+  craft escapeHtml(value) {
+    yield String(value == nothing ? "" : value).replace(/[&<>"']/g, (ch) => ({
+      # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+    # js: })[ch]);
+  }
+  craft toast(message) {
+    make node := $("toast")
+    # js: if (!node) return;
+    # js: node.textContent = message;
+    # js: node.classList.add("visible");
+    # js: window.setTimeout(() => node.classList.remove("visible"), 2600);
+  }
+  craft api(path, payload) {
+    make response := await fetch(path, {
+      # js: method: "POST",
+      # js: headers: { "Content-Type": "application/json" },
+      # js: body: JSON.stringify(payload)
+    # js: });
+    make body := await response.json().catch(() => ({}))
+    # js: if (!response.ok) throw new Error(body.error || ("Request failed: " + response.status));
+    yield body
+  }
+  craft readDecisions() {
+    # js: try {
+      make value := JSON.parse(localStorage.getItem(decisionKey) || "[]")
+      # js: state.decisions = Array.isArray(value) ? value : [];
+    # js: } catch (_) { state.decisions = []; }
+    # js: renderDecisions();
+  }
+  craft persistDecisions(next) {
+    # js: try {
+      make current := localStorage.getItem(decisionKey) || "[]"
+      make history := JSON.parse(localStorage.getItem(undoKey) || "[]")
+      # js: history.push(current);
+      # js: localStorage.setItem(undoKey, JSON.stringify(history.slice(-30)));
+      # js: state.decisions = next;
+      # js: localStorage.setItem(decisionKey, JSON.stringify(next));
+      # js: renderDecisions();
+      # js: toast("Резонанс-контракт сохранён локально");
+    # js: } catch (error) {
+      # js: toast("Не удалось сохранить решение: " + error.message);
+    }
+  }
+  craft addDecision(decision) {
+    # js: if (state.decisions.length >= 100) return toast("Резонанс-контракт ограничен 100 решениями");
+    make next := state.decisions.concat([Object.assign({ approved: true }, decision)])
+    # js: persistDecisions(next);
+  }
+  craft renderDecisions() {
+    make host := $("decision-log")
+    # js: if (!host) return;
+    # js: if (!state.decisions.length) {
+      # js: host.innerHTML = '<div class="cognitive-empty">Пока нет утверждённых редакторских решений.</div>';
+      yield nothing
+    }
+    # js: host.innerHTML = state.decisions.map((item, index) =>
+      # js: '<div class="decision-row"><div><span class="cognitive-kicker">' +
+      # js: escapeHtml(item.scope) + '</span><strong>' + escapeHtml(item.source_anchor || "Общий голос") +
+      # js: '</strong><p>' + escapeHtml(item.rule) + '</p>' +
+      # js: (item.target_anchor ? '<small>Опора перевода: ' + escapeHtml(item.target_anchor) + '</small>' : '') +
+      # js: '</div><button type="button" class="cognitive-quiet" data-remove-decision="' + index + '">Отозвать</button></div>'
+    # js: ).join("");
+  }
+  craft renderProfile(profile) {
+    # js: state.profile = profile;
+    make pulse := profile.pulse || {}
+    # js: $("cognition-status").textContent =
+      # js: "Синхро-якорь " + String(profile.sync_anchor || "").slice(0, 16) +
+      # js: " · " + (pulse.sections || 0) + " структурных зон · " +
+      # js: (pulse.motifs || 0) + " повторяющихся мотивов · " +
+      # js: (pulse.tension_points || 0) + " точек решения";
+    make motifs := (profile.meaning_timeline && profile.meaning_timeline.motifs) || []
+    # js: $("motif-timeline").innerHTML = motifs.length ? motifs.map((item, index) =>
+      # js: '<article class="motif-row"><div class="motif-meta"><span class="cognitive-kicker">' +
+      # js: escapeHtml(item.trajectory) + '</span><span>' + item.section_count + ' зон / ' +
+      # js: item.occurrences + ' появлений</span></div><strong>' + escapeHtml(item.motif) +
+      # js: '</strong><div class="motif-events">' + (item.events || []).slice(0, 4).map((event) =>
+      # js: '<div><small>' + escapeHtml(event.section) + '</small><p>' +
+      # js: escapeHtml(event.excerpt) + '</p></div>').join("") +
+      # js: '</div><div class="motif-contract"><input type="text" maxlength="180" placeholder="Опорная форма на целевом языке" data-motif-target="' + index + '">' +
+      # js: '<button type="button" data-remember-motif="' + index + '">Зафиксировать связь</button></div>' +
+      # js: '<small class="cognitive-disclaimer">Лексический возврат — наблюдаемый сигнал, не доказательство символического значения.</small></article>'
+    # js: ).join("") : '<div class="cognitive-empty">Повторяющиеся многословные мотивы между разделами не обнаружены.</div>';
+
+    make score := profile.score_layer || {}
+    make metrics := [
+      # js: ["Слов", score.word_count], ["Строк", score.line_count], ["Слогов, оценка", score.syllables_estimate],
+      # js: ["Слов в предложении", score.mean_words_per_sentence],
+      # js: ["Разброс длины фраз", score.sentence_length_variation],
+      # js: ["Пауз на 100 слов", score.pause_marks_per_100_words],
+      # js: ["Доля абстрактной лексики", score.abstract_lexicon_ratio]
+    # js: ];
+    # js: $("score-layer").innerHTML = '<div class="score-grid">' + metrics.map((row) =>
+      # js: '<div class="score-metric"><strong>' + escapeHtml(row[1] == null ? "—" : row[1]) +
+      # js: '</strong><small>' + escapeHtml(row[0]) + '</small></div>').join("") + '</div>' +
+      # js: '<div class="cognitive-subline">Аллитерационные кандидаты: ' +
+      # js: escapeHtml((score.alliteration_candidates || []).map(x => x.sound + " ×" + x.count).join(" · ") || "нет устойчивого сигнала") +
+      # js: '</div><div class="cognitive-disclaimer">' + escapeHtml(score.method || "") +
+      # js: '. Ударение и фонемный состав не восстанавливаются этим приближённым анализом.</div>';
+
+    make tensions := profile.tension_map || []
+    # js: $("tension-map").innerHTML = tensions.length ? tensions.slice(0, 24).map((item, index) =>
+      # js: '<article class="tension-row"><div><span class="cognitive-kicker">' + escapeHtml(item.kind) +
+      # js: '</span><strong>' + escapeHtml(item.anchor) + '</strong><p>' + escapeHtml(item.excerpt) +
+      # js: '</p><small>' + escapeHtml(item.note) + '</small></div><button type="button" data-save-gap="' +
+      # js: index + '">Зафиксировать решение</button></article>'
+    # js: ).join("") : '<div class="cognitive-empty">Явные зоны многозначности и контраста не найдены.</div>';
+  }
+  craft analyze() {
+    # js: if (!source || !source.value.trim()) return toast("Добавьте исходный документ");
+    # js: $("cognition-analyze").disabled = true;
+    # js: $("cognition-status").textContent = "Считываем мотивы, структуру, ритм и смысловые напряжения…";
+    # js: try {
+      make profile := await api("/api/cognition", { text: source.value })
+      # js: renderProfile(profile);
+    # js: } catch (error) {
+      # js: $("cognition-status").textContent = error.message;
+      # js: toast(error.message);
+    # js: } finally {
+      # js: $("cognition-analyze").disabled = false;
+    }
+  }
+  craft selectionContext(textarea) {
+    make start := textarea.selectionStart || 0
+    make end := textarea.selectionEnd || 0
+    yield { start, end, selected: textarea.value.slice(start, end) }
+  }
+  craft generateBranches() {
+    make selection := selectionContext(source)
+    # js: if (!selection.selected.trim()) {
+      # js: toast("Выделите спорный фрагмент в оригинале");
+      # js: source.focus();
+      yield nothing
+    }
+    make context := source.value.slice(Math.max(0, selection.start - 900), Math.min(source.value.length, selection.end + 1800))
+    # js: $("generate-branches").disabled = true;
+    # js: $("branch-status").textContent = "Строим четыре контрфактические ветви…";
+    # js: $("branch-output").innerHTML = "";
+    # js: try {
+      make result := await api("/api/branches", {
+        # js: snippet: selection.selected,
+        # js: context,
+        # js: source_lang: $("source-language").value,
+        # js: target_lang: $("target-language").value,
+        # js: style: $("translation-style").value,
+        # js: domain: $("translation-domain").value
+      # js: });
+      # js: state.branches = result.branches || [];
+      # js: renderBranches(state.branches, selection.selected);
+      # js: $("branch-status").textContent = "Варианты готовы. Выбор не применяется автоматически.";
+    # js: } catch (error) {
+      # js: $("branch-status").textContent = error.message;
+    # js: } finally {
+      # js: $("generate-branches").disabled = false;
+    }
+  }
+  craft renderBranches(branches, original) {
+    # js: $("branch-output").innerHTML = branches.map((item, index) =>
+      # js: '<article class="branch-card"><div class="branch-title"><span class="cognitive-kicker">ВЕТВЬ 0' +
+      # js: (index + 1) + '</span><strong>' + escapeHtml(item.strategy) + '</strong></div><p class="branch-translation">' +
+      # js: escapeHtml(item.text) + '</p><div class="branch-trade"><div><small>Что приобретает</small><p>' +
+      # js: escapeHtml(item.meaning_gain) + '</p></div><div><small>Чем жертвует</small><p>' +
+      # js: escapeHtml(item.meaning_loss) + '</p></div><div><small>Эффект рядом</small><p>' +
+      # js: escapeHtml(item.adjacent_effect) + '</p></div></div><div class="branch-actions">' +
+      # js: '<button type="button" data-branch-apply="' + index + '">Заменить выделение в переводе</button>' +
+      # js: '<button type="button" class="cognitive-quiet" data-branch-remember="' + index + '">Закрепить как правило</button>' +
+      # js: '</div></article>'
+    # js: ).join("");
+    # js: $("branch-output").dataset.original = original;
+  }
+  craft applyBranch(index) {
+    make branch := state.branches[index]
+    # js: if (!branch) return;
+    make selection := selectionContext(target)
+    # js: if (!selection.selected) {
+      # js: toast("Выделите участок перевода, который нужно заменить");
+      # js: target.focus();
+      yield nothing
+    }
+    # js: if (!window.confirm("Заменить только выделенный участок перевода выбранной ветвью?")) return;
+    # js: target.setRangeText(branch.text, selection.start, selection.end, "select");
+    # js: target.dispatchEvent(new Event("input", { bubbles: true }));
+    # js: toast("Ветка применена к выделенному участку");
+  }
+  craft rememberBranch(index) {
+    make branch := state.branches[index]
+    # js: if (!branch) return;
+    # js: addDecision({
+      # js: scope: "compensation",
+      # js: source_anchor: $("branch-output").dataset.original || "",
+      # js: target_anchor: branch.text,
+      # js: rule: (branch.strategy + ": " + branch.meaning_gain + " Loss: " +
+        # js: branch.meaning_loss + " Adjacent effect: " + branch.adjacent_effect).slice(0, 1990)
+    # js: });
+  }
+  # js: $("cognition-analyze").addEventListener("click", analyze);
+  # js: $("generate-branches").addEventListener("click", generateBranches);
+  # js: $("save-editorial-contract").addEventListener("click", () => {
+    make rule := $("editorial-contract").value.trim()
+    # js: if (!rule) return toast("Опишите голос или ритмическое правило");
+    # js: addDecision({ scope: "voice", source_anchor: "document voice", target_anchor: "", rule });
+  # js: });
+  # js: $("decision-log").addEventListener("click", (event) => {
+    make remove := event.target.closest("[data-remove-decision]")
+    # js: if (remove) {
+      make index := Number(remove.dataset.removeDecision)
+      # js: persistDecisions(state.decisions.filter((_, itemIndex) => itemIndex !== index));
+      yield nothing
+    }
+  # js: });
+  # js: $("undo-editorial").addEventListener("click", () => {
+    # js: try {
+      make history := JSON.parse(localStorage.getItem(undoKey) || "[]")
+      # js: if (!history.length) return toast("Нет предыдущего состояния для отката");
+      make previous := history.pop()
+      # js: localStorage.setItem(undoKey, JSON.stringify(history));
+      # js: state.decisions = JSON.parse(previous);
+      # js: localStorage.setItem(decisionKey, JSON.stringify(state.decisions));
+      # js: renderDecisions();
+      # js: toast("Предыдущее состояние восстановлено; история решений сохранена");
+    # js: } catch (error) { toast(error.message); }
+  # js: });
+  # js: $("motif-timeline").addEventListener("click", (event) => {
+    make button := event.target.closest("[data-remember-motif]")
+    # js: if (!button || !state.profile) return;
+    make motif := (state.profile.meaning_timeline.motifs || [])[Number(button.dataset.rememberMotif)]
+    # js: if (!motif) return;
+    make input := button.parentElement.querySelector("[data-motif-target]")
+    make targetAnchor := input.value.trim()
+    # js: if (!targetAnchor) return toast("Введите устойчивую форму мотива на целевом языке");
+    # js: addDecision({
+      # js: scope: "motif",
+      # js: source_anchor: motif.motif,
+      # js: target_anchor: targetAnchor,
+      # js: rule: "Preserve this recurring image as a linked motif across the document; track its changing local function without flattening its trajectory."
+    # js: });
+  # js: });
+  # js: $("tension-map").addEventListener("click", (event) => {
+    make button := event.target.closest("[data-save-gap]")
+    # js: if (!button || !state.profile) return;
+    make item := (state.profile.tension_map || [])[Number(button.dataset.saveGap)]
+    # js: if (!item) return;
+    make rule := window.prompt("Как компенсировать смысловой зазор или сохранить двусмысленность?", item.note)
+    # js: if (!rule || !rule.trim()) return;
+    # js: if (rule.trim().length > 2000) return toast("Решение ограничено 2000 символами");
+    # js: addDecision({ scope: "gap", source_anchor: item.anchor, target_anchor: "", rule: rule.trim() });
+  # js: });
+  # js: $("branch-output").addEventListener("click", (event) => {
+    make apply := event.target.closest("[data-branch-apply]")
+    # js: if (apply) return applyBranch(Number(apply.dataset.branchApply));
+    make remember := event.target.closest("[data-branch-remember]")
+    # js: if (remember) rememberBranch(Number(remember.dataset.branchRemember));
+  # js: });
+
+  # js: readDecisions();
+# js: })();

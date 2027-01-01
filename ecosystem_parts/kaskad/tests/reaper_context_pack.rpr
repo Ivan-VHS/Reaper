@@ -1,0 +1,23 @@
+# Context packing preserves the type and scope of every evidence record.
+import "../research/reaper_context_pack.rpr" as context_pack
+import "../research/reaper_evidence_workflow.rpr" as workflow
+
+make records := [
+    ["proof-1", "KASKAD-C001", "formal-proof", "docs/proof-1.md#sha256:aa", 8, 700, true, true],
+    ["counter-1", "KASKAD-C001", "counterexample", "tests/counter-1.rpr#sha256:bb", 3, 1000, true, true],
+    ["compute-1", "KASKAD-C001", "computational-observation", "runs/compute-1.json#sha256:cc", 5, 1000, true, true],
+    ["other-claim", "KASKAD-C002", "formal-proof", "docs/proof-2.md#sha256:dd", 2, 1000, true, true]
+]
+make plan := context_pack["plan_research_context"](records, "KASKAD-C001", 11, 3)
+assert(plan[0] == "ok", "valid reviewed evidence should be accepted")
+assert(size(plan[1]) == 2, "context selection must obey the exact token budget")
+assert(plan[1][0][2] == "formal-proof", "formal proof evidence should be ranked first")
+assert(plan[1][1][2] == "counterexample", "counterexamples must remain prominent in review context")
+assert(size(plan[2]) == 2, "non-selected and out-of-scope records remain visible")
+assert(plan[3] == 0, "remaining token budget must be exact")
+assert(workflow["claim_status"]("computational-observation", true, true, false) == "computationally-supported-not-proven", "retrieval must not upgrade computation to proof")
+
+make unreviewed := [["unreviewed", "KASKAD-C001", "formal-proof", "docs/unreviewed.md", 1, 1000, false, true]]
+assert(context_pack["plan_research_context"](unreviewed, "KASKAD-C001", 10, 1)[0] == "invalid", "unreviewed evidence must not enter trusted context")
+
+emit "KASKAD_REAPER_CONTEXT_PACK:PASS"

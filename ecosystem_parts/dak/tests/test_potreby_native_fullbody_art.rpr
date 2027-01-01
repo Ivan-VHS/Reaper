@@ -1,0 +1,102 @@
+# Converted from Python: tests/test_potreby_native_fullbody_art.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from PIL import Image
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROJECT := (ROOT / "projects/potreby")
+make NATIVE := (PROJECT / "unpacked-source-v0.5.0")
+make SVG_DIR := (PROJECT / "assets/fighters")
+make SCRIPT := (ROOT / "tools/potreby/rasterize_fighter_atlas.py")
+make PLAYABLE := ["ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech", "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"]
+# class PotrebyNativeFullbodyArtTests(unittest.TestCase)
+# @classmethod
+craft PotrebyNativeFullbodyArtTests__setUpClass(cls) {
+    # py-assign: cls.roster = json.loads((NATIVE / 'data/fighters.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((NATIVE / "data/fighters.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.source = (NATIVE / 'source/main.cpp').read_text(encoding='utf-8')
+    change _tmp_assign := (NATIVE / "source/main.cpp")["read_text"]("utf-8")
+    # py-assign: cls.cmake = (NATIVE / 'CMakeLists.txt').read_text(encoding='utf-8')
+    change _tmp_assign := (NATIVE / "CMakeLists.txt")["read_text"]("utf-8")
+    # py-assign: cls.package = (PROJECT / 'cmake/package.cmake').read_text(encoding='utf-8')
+    change _tmp_assign := (PROJECT / "cmake/package.cmake")["read_text"]("utf-8")
+    # py-assign: cls.index = json.loads((NATIVE / 'assets/fighters/fighter-fullbody-index.v1.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"]((NATIVE / "assets/fighters/fighter-fullbody-index.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.temp = tempfile.TemporaryDirectory(prefix='potreby-fighter-art-')
+    change _tmp_assign := tempfile["TemporaryDirectory"]("potreby-fighter-art-")
+    # py-assign: cls.atlas = Path(cls.temp.name) / 'fighter-sprite-atlas-1.png'
+    change _tmp_assign := (Path(cls["temp"]["name"]) / "fighter-sprite-atlas-1.png")
+    make result := subprocess["run"]([sys["executable"], str(SCRIPT), "--svg-dir", str(SVG_DIR), "--roster", str((NATIVE / "data/fighters.v1.json")), "--output", str(cls["atlas"])], true, true, false)
+    if (result["returncode"] != 0) {
+        # py-stmt: raise RuntimeError(f'fighter atlas generation failed: {result.stdout}\n{result.stderr}')
+    }
+}
+
+# @classmethod
+craft PotrebyNativeFullbodyArtTests__tearDownClass(cls) {
+    make _ := cls["temp"]["cleanup"]()
+}
+
+craft PotrebyNativeFullbodyArtTests__test_exact_fifteen_unique_playable_ids(self) {
+    make _ := self["assertEqual"]("[fighter['id'] for fighter in self.roster['fighters']]", PLAYABLE)
+    make _ := self["assertEqual"](self["index"]["schema"], "potreby.native-fullbody-atlas.v1")
+    make _ := self["assertTrue"](self["index"]["atlas"]["selectable"])
+    make _ := self["assertEqual"]("[x['fighter_id'] for x in self.index['atlas']['fighters']]", PLAYABLE)
+    make _ := self["assertEqual"]("[x['slot'] for x in self.index['atlas']['fighters']]", list(range(15)))
+    make _ := self["assertEqual"](self["index"]["roster_policy"]["selectable_fighter_count"], 15)
+}
+
+craft PotrebyNativeFullbodyArtTests__test_every_fighter_cell_is_transparent_and_visually_unique(self) {
+    make _ := self["assertTrue"](self["atlas"]["is_file"]())
+    # py-with: Image.open(self.atlas)
+    make _ := self["assertEqual"](opened["size"], [1280, 864])
+    make sheet := opened["convert"]("RGBA")
+    make hashes := set()
+    each slot in range(15) {
+        # py-with: self.subTest(fighter=PLAYABLE[slot])
+        # py-assign: x, y = (slot % 5 * 256, slot // 5 * 288)
+        vary _tmp_assign := [((slot % 5) * 256), ((slot // 5) * 288)]
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        make tile := sheet["crop"]([x, y, (x + 256), (y + 288)])
+        make alpha := tile["getchannel"]("A")
+        make _ := self["assertEqual"](alpha["getextrema"](), [0, 255])
+        make bounds := alpha["getbbox"]()
+        make _ := self["assertIsNotNone"](bounds)
+        make _ := self["assertGreater"]((bounds[3] - bounds[1]), 100)
+        make _ := self["assertGreater"](sum("(1 for value in alpha.getdata() if value)"), 4000)
+        make digest := hashlib["sha256"](tile["tobytes"]())["hexdigest"]()
+        make _ := self["assertNotIn"](digest, hashes)
+        make _ := hashes["add"](digest)
+    }
+    make _ := self["assertEqual"](len(hashes), 15)
+}
+
+craft PotrebyNativeFullbodyArtTests__test_native_renderer_never_falls_back_to_geometric_figures(self) {
+    make renderer := self["source"]["split"]("void drawFighterArt(", 1)[1]["split"]("\n void drawFight()", 1)[0]
+    make _ := self["assertIn"]("XPutImage", renderer)
+    make _ := self["assertIn"]("XSetClipMask", renderer)
+    make _ := self["assertNotIn"]("const Fighter&f=FIGHTERS[idx]", renderer)
+    make _ := self["assertIn"]("Missing or invalid full-body fighter atlas", self["source"])
+    make _ := self["assertIn"]("std::string(argv[1])==\"--asset-audit\"", self["source"])
+    make _ := self["assertIn"]("idx>=PLAYABLE_FIGHTER_COUNT", renderer)
+}
+
+craft PotrebyNativeFullbodyArtTests__test_build_and_package_generate_the_native_atlas_from_svg_assets(self) {
+    each text in [self["cmake"], self["package"]] {
+        make _ := self["assertIn"]("rasterize_fighter_atlas.py", text)
+        make _ := self["assertIn"]("fighter-sprite-atlas-1.png", text)
+    }
+    make _ := self["assertIn"]("potreby_fighter_art", self["cmake"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

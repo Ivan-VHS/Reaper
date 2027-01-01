@@ -1,0 +1,8 @@
+# Converted from Python: integrated/Reaper/scripts/ivhs_installer_entry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from ivhs_installer.cli import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

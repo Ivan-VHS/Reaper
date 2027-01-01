@@ -1,0 +1,161 @@
+# Converted from JavaScript Module: tests/i18n-350.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: normalizeLocaleTag,
+  # mjs: localeFallbackChain,
+  # mjs: resolveLocaleMessages,
+  # mjs: resolveLocaleDirection
+# mjs: } from "../i18n/locale-runtime.v1.js";
+
+make registry := JSON.parse(await readFile(new URL("../i18n/languages.v1.json", import.meta.url), "utf8"))
+make catalogSet := JSON.parse(await readFile(new URL("../i18n/catalogs.v1.json", import.meta.url), "utf8"))
+make moraCatalogSet := JSON.parse(await readFile(new URL("../i18n/mora.v1.json", import.meta.url), "utf8"))
+make nativeCatalog := JSON.parse(await readFile(new URL("../i18n/native-mora.v1.json", import.meta.url), "utf8"))
+make moraSource := await readFile(new URL("../mora/native/main.cpp", import.meta.url), "utf8")
+make moraApps := JSON.parse(await readFile(new URL("../mora/apps.json", import.meta.url), "utf8"))
+make nativeLocaleHeader := await readFile(new URL("../include/dak/i18n/locale.h", import.meta.url), "utf8")
+make cmakeSource := await readFile(new URL("../CMakeLists.txt", import.meta.url), "utf8")
+
+# mjs: test("registry contains 350 unique, valid BCP-47 language tags", () => {
+  # mjs: assert.equal(registry.count, 350);
+  # mjs: assert.equal(registry.languages.length, 350);
+  # mjs: assert.equal(new Set(registry.languages).size, 350);
+  # mjs: for (const tag of registry.languages) assert.equal(Intl.getCanonicalLocales(tag)[0], tag);
+# mjs: });
+
+# mjs: test("translation coverage is reported separately from registered languages", () => {
+  # mjs: assert.equal(registry.coverage.completeTranslation, false);
+  # mjs: assert.equal(registry.coverage.translatedLocaleCount, 5);
+  # mjs: assert.equal(registry.translationLocales.length, 5);
+  # mjs: assert.ok(registry.languages.length > registry.translationLocales.length);
+# mjs: });
+
+# mjs: test("legacy Mora locale values normalize to the catalog identifiers", () => {
+  # mjs: assert.equal(normalizeLocaleTag("ru-RU", registry.languages), "ru");
+  # mjs: assert.equal(normalizeLocaleTag("zh-CN", registry.languages), "zh-Hans");
+  # mjs: assert.equal(normalizeLocaleTag("zh-cn", registry.languages), "zh-Hans");
+  # mjs: assert.equal(normalizeLocaleTag("zh-Hans-CN", registry.languages), "zh-Hans");
+  # mjs: assert.equal(normalizeLocaleTag("uk-UA", registry.languages), "uk");
+  # mjs: assert.equal(normalizeLocaleTag("fr-CA", registry.languages), "fr");
+# mjs: });
+
+# mjs: test("invalid or unregistered tags are rejected", () => {
+  # mjs: assert.equal(normalizeLocaleTag("not_a_locale", registry.languages), null);
+  # mjs: assert.equal(normalizeLocaleTag("zz-ZZ", registry.languages), null);
+  # mjs: assert.equal(normalizeLocaleTag("zz-ZZ", registry.languages, true), "zz-ZZ");
+  # mjs: assert.equal(normalizeLocaleTag("", registry.languages), null);
+# mjs: });
+
+# mjs: test("fallback chain prefers exact tag, then parents, then source", () => {
+  # mjs: assert.deepEqual(localeFallbackChain("zh-Hans-CN"), ["zh-Hans-CN", "zh-Hans", "zh", "en"]);
+  # mjs: assert.deepEqual(localeFallbackChain("en"), ["en"]);
+# mjs: });
+
+
+# mjs: test("private-use-only locale tags do not produce invalid parent candidates", () => {
+  # mjs: assert.deepEqual(localeFallbackChain("x-project"), ["x-project", "en"]);
+# mjs: });
+
+# mjs: test("message resolution overlays the requested locale on source messages", () => {
+  make messages := resolveLocaleMessages(catalogSet.locales, "uk", "en")
+  # mjs: assert.equal(messages["common.action.cancel"], "Скасувати");
+  # mjs: assert.equal(messages["common.action.close"], "Закрити");
+  make fallback := resolveLocaleMessages(catalogSet.locales, "fr", "en")
+  # mjs: assert.equal(fallback["common.action.cancel"], "Cancel");
+# mjs: });
+
+# mjs: test("direction metadata handles RTL and defaults to LTR", () => {
+  # mjs: assert.equal(resolveLocaleDirection(registry, "ar", catalogSet.locales), "rtl");
+  # mjs: assert.equal(resolveLocaleDirection(registry, "fa", catalogSet.locales), "rtl");
+  # mjs: assert.equal(resolveLocaleDirection(registry, "en", catalogSet.locales), "ltr");
+# mjs: });
+
+# mjs: test("native Mora has a reviewed-key surface catalog without false completeness", () => {
+  # mjs: assert.equal(nativeCatalog.schema, "duck.native-mora-catalog/v1");
+  make sourceKeys := Object.keys(nativeCatalog.locales.en.messages).sort()
+  # mjs: assert.equal(sourceKeys.length, 118);
+  # mjs: for (const [tag, bundle] of Object.entries(nativeCatalog.locales)) {
+    # mjs: assert.equal(registry.languages.includes(tag), true);
+    # mjs: assert.equal(bundle.status, "partial");
+    # mjs: assert.deepEqual(Object.keys(bundle.messages).sort(), sourceKeys);
+  }
+  # mjs: assert.equal(registry.nativeTranslationLocales.length, 5);
+# mjs: });
+
+# mjs: test("native Mora exposes the shared 350-locale service and Qt selector", () => {
+  # mjs: assert.match(moraSource, /dak_i18n_translate/);
+  # mjs: assert.match(moraSource, /dak_i18n_locale_direction/);
+  # mjs: assert.match(moraSource, /native-locale-selector/);
+  # mjs: assert.match(moraSource, /DAK_I18N_LOCALE_TAG_MAX/);
+  # mjs: assert.match(nativeLocaleHeader, /dak_i18n_locale_fallback_chain/);
+  # mjs: assert.match(cmakeSource, /add_library\(dak_i18n_locale STATIC/);
+  # mjs: assert.match(cmakeSource, /dak-i18n-locale-contract/);
+# mjs: });
+
+# mjs: test("locale fallback drops a Unicode extension as a unit", () => {
+  # mjs: assert.deepEqual(localeFallbackChain("en-US-u-ca-gregory"), ["en-US-u-ca-gregory", "en-US", "en"]);
+# mjs: });
+
+# mjs: test("web Mora catalog keys are complete for the five bundled locale packs", () => {
+  # mjs: assert.equal(moraCatalogSet.schema, "duck.mora-catalog/v1");
+  make keys := Object.keys(moraCatalogSet.locales.en.messages).sort()
+  # mjs: assert.equal(keys.length, 45);
+  # mjs: for (const [tag, bundle] of Object.entries(moraCatalogSet.locales)) {
+    # mjs: assert.equal(registry.languages.includes(tag), true);
+    # mjs: assert.deepEqual(Object.keys(bundle.messages).sort(), keys);
+    # mjs: assert.equal(bundle.status, tag === "en" ? "source" : "complete");
+  }
+# mjs: });
+
+# mjs: test("native Mora application windows use stable translated message IDs", () => {
+  make requiredIds := [
+    # mjs: "app.poi.placeholder",
+    # mjs: "app.poi.savedSettings",
+    # mjs: "app.poi.save",
+    # mjs: "app.files.description",
+    # mjs: "app.files.name",
+    # mjs: "app.files.chooseFolder",
+    # mjs: "app.audio.sessionTitle",
+    # mjs: "app.audio.unavailable",
+    # mjs: "app.workbench.reaper",
+    # mjs: "app.workbench.pytyliki",
+    # mjs: "app.workbench.oplague",
+    # mjs: "app.workbench.ventusample",
+    # mjs: "app.catalog.notConnected",
+    # mjs: "home.tile.files",
+    # mjs: "home.tile.notes",
+    # mjs: "home.tile.language",
+    # mjs: "home.tile.audio",
+    # mjs: "workspace.technicalBoundary",
+    # mjs: "workspace.localeInvalid"
+  # mjs: ];
+  # mjs: for (const [locale, bundle] of Object.entries(nativeCatalog.locales)) {
+    # mjs: for (const key of requiredIds) {
+      # mjs: assert.equal(typeof bundle.messages[key], "string", locale + " is missing " + key);
+    }
+  }
+  # mjs: assert.match(moraSource, /void setLocale\(const QJsonObject& localeCatalogs, const QString& localeTag\)/);
+  # mjs: assert.match(moraSource, /it.value\(\)->setText\(nativeText/);
+# mjs: });
+
+# mjs: test("native application categories have translated labels in every core locale", () => {
+  make apps := [
+    # mjs: ...(moraApps.built_in_apps || []),
+    # mjs: ...(moraApps.ecosystem_workbenches || [])
+  # mjs: ];
+  make categories := [...new Set(apps.map((app) => app.category).filter(Boolean))]
+  # mjs: assert.ok(categories.length > 0);
+  # mjs: for (const [locale, bundle] of Object.entries(nativeCatalog.locales)) {
+    # mjs: for (const category of categories) {
+      # mjs: assert.equal(
+        # mjs: typeof bundle.messages["category." + category],
+        # mjs: "string",
+        # mjs: locale + " is missing native category translation for " + category
+      # mjs: );
+    }
+  }
+# mjs: });

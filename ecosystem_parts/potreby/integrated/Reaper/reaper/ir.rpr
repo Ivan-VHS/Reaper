@@ -1,0 +1,710 @@
+# Converted from Python: integrated/Reaper/reaper/ir.py
+# Target language: Reaper (.rpr)
+
+# Canonical stack IR lowering for the Reaper AST.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any
+# py-import: from .lexer import Span
+# py-import: from .fixed_width import is_fixed_integer_type
+# py-import: from .parser import Node
+# py-import: from .source import SourceSpan, span_to_data
+# py-import: from .mood import build_mood_profile
+# class IRInstruction
+# py-ann: op: str
+# py-ann: argument: Any
+# py-ann: token: Any
+make span := field(nothing)
+make origin_span := field(nothing)
+make expanded_from := field([])
+make syntax_mode := "classic"
+make locale := "en"
+# class SourceMapEntry
+# Stable source location for one instruction in a module or nested function.
+# py-ann: scope: str
+# py-ann: instruction_index: int
+# py-ann: operation: str
+# py-ann: line: int
+# py-ann: column: int
+# class IRFunction
+# py-ann: name: str
+# py-ann: parameters: tuple[str, ...]
+# py-ann: code: tuple[IRInstruction, ...]
+make span := field(nothing)
+make mood_modifiers := []
+# class CanonicalIR
+# py-ann: code: tuple[IRInstruction, ...]
+make source_name := "<memory>"
+make schema_version := 1
+make source_map := []
+make syntax_mode := "classic"
+craft CanonicalIR__as_dict(self) {
+    # Return a deterministic, versioned IR projection with its source map.
+    make _ := verify(self)
+    yield {"schema": "reaper.canonical-ir/v1", "version": self["schema_version"], "source_name": self["source_name"], "code": "[_instruction_data(item, index) for index, item in enumerate(self.code)]", "source_map": _source_map(self["code"])}
+}
+
+craft CanonicalIR__to_json(self) {
+    # Serialize the IR and source map without timestamps or host-dependent data.
+    yield json["dumps"](self["as_dict"](), false, true, indent, false, pick((indent != nothing), nothing, [",", ":"]))
+}
+
+# class IRVerificationError(ValueError)
+# pass
+# class _Lowerer
+craft _Lowerer____init__(self, source_name) {
+    # py-assign: self.source_name = source_name
+    vary _tmp_assign := source_name
+    # py-ann: self.code: list[IRInstruction] = []
+    # py-assign: self.scope_depth = 0
+    change _tmp_assign := 0
+    # py-ann: self.loop_stack: list[tuple[int, int, list[int]]] = []
+}
+
+craft _Lowerer__emit(self, op, argument, token) {
+    make span := getattr(token, "span", nothing)
+    make _ := self["code"]["append"](IRInstruction(op, argument, token, span, span, getattr(token, "syntax_mode", "classic"), getattr(token, "locale", "en")))
+    yield (len(self["code"]) - 1)
+}
+
+craft _Lowerer__patch(self, index, argument) {
+    make old := self["code"][index]
+    # py-assign: self.code[index] = IRInstruction(old.op, argument, old.token, old.span, old.origin_span, old.expanded_from, old.syntax_mode, old.locale)
+    vary _tmp_assign := IRInstruction(old["op"], argument, old["token"], old["span"], old["origin_span"], old["expanded_from"], old["syntax_mode"], old["locale"])
+}
+
+craft _Lowerer__statements(self, nodes) {
+    each node in (nodes or []) {
+        make _ := self["statement"](node)
+    }
+}
+
+craft _Lowerer__scoped_block(self, block) {
+    make _ := self["emit"]("ENTER_SCOPE", nothing, block["token"])
+    # py-aug: self.scope_depth += 1
+    make _ := self["statements"](block["children"])
+    # py-aug: self.scope_depth -= 1
+    make _ := self["emit"]("EXIT_SCOPE", nothing, block["token"])
+}
+
+craft _Lowerer__statement(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] in ["match", "let_else", "coalesce_change", "attempt", "throw"]) {
+        make _ := self["emit"]("EXEC_AST", node, node["token"])
+    } else {
+        if (node["kind"] == "declare") {
+            make _ := self["expression"](children[0])
+            make _ := self["emit"]("DEFINE", node["value"], node["token"])
+        } else {
+            if (node["kind"] == "register") {
+                make _ := self["expression"](children[0])
+                make _ := self["emit"]("DEFINE_REGISTER", node["value"], node["token"])
+            } else {
+                if (node["kind"] == "change") {
+                    make _ := self["expression"](children[0])
+                    make _ := self["emit"]("ASSIGN", node["value"], node)
+                } else {
+                    if (node["kind"] == "emit") {
+                        make _ := self["expression"](children[0])
+                        make _ := self["emit"]("EMIT", nothing, node)
+                    } else {
+                        if (node["kind"] == "yield") {
+                            if children {
+                                make _ := self["expression"](children[0])
+                            } else {
+                                make _ := self["emit"]("CONST", nothing, node)
+                            }
+                            make _ := self["emit"]("RETURN", nothing, node)
+                        } else {
+                            if (node["kind"] == "throw") {
+                                make _ := self["expression"](children[0])
+                                make _ := self["emit"]("THROW", nothing, node)
+                            } else {
+                                if (node["kind"] == "function") {
+                                    # py-assign: name, parameters = node.value
+                                    vary _tmp_assign := node["value"]
+                                    vary name := _tmp_assign[0]
+                                    make parameters := _tmp_assign[1]
+                                    make nested := _Lowerer(self["source_name"])
+                                    make _ := nested["statements"](children[0]["children"])
+                                    make _ := nested["emit"]("CONST", nothing, node["token"])
+                                    make _ := nested["emit"]("RETURN", nothing, node["token"])
+                                    make metadata := (node["metadata"] or {})
+                                    make mood_modifiers := tuple((metadata["get"]("mood_modifiers") or []))
+                                    make function := IRFunction(name, tuple(parameters), tuple(nested["code"]), getattr(node["token"], "span", nothing), mood_modifiers)
+                                    make _ := self["emit"]("MAKE_FUNCTION", function, node["token"])
+                                    make _ := self["emit"]("DEFINE", [name, false], node["token"])
+                                } else {
+                                    if (node["kind"] == "attempt") {
+                                        # py-assign: handler_specs, has_final = node.value
+                                        vary _tmp_assign := node["value"]
+                                        make handler_specs := _tmp_assign[0]
+                                        make has_final := _tmp_assign[1]
+                                        craft lower_block(block, name) {
+                                            make nested := _Lowerer(self["source_name"])
+                                            make _ := nested["scoped_block"](block)
+                                            yield IRFunction(name, [], tuple(nested["code"]), block["span"])
+                                        }
+
+                                        make body_code := lower_block(children[0], "__attempt_body__")
+                                        vary cursor := 1
+                                        make handler_code := []
+                                        each _item in enumerate(handler_specs) {
+                                            make handler_block := lower_block(children[cursor], "__recover_" ++ text((kind or "all")) ++ "_" ++ text(index) ++ "__")
+                                            make _ := handler_code["append"]([kind, name, handler_block])
+                                            change cursor := (cursor + 1)
+                                        }
+                                        make final_code := pick(has_final, lower_block(children[cursor], "__attempt_finally__"), nothing)
+                                        make _ := self["emit"]("ATTEMPT", [body_code, tuple(handler_code), final_code], node)
+                                    } else {
+                                        if (node["kind"] == "when") {
+                                            make _ := self["expression"](children[0])
+                                            make no_jump := self["emit"]("JUMP_IF_FALSE", nothing, node)
+                                            make _ := self["scoped_block"](children[1])
+                                            if (len(children) == 3) {
+                                                make end_jump := self["emit"]("JUMP", nothing, node)
+                                                make _ := self["patch"](no_jump, len(self["code"]))
+                                                make _ := self["scoped_block"](children[2])
+                                                make _ := self["patch"](end_jump, len(self["code"]))
+                                            } else {
+                                                make _ := self["patch"](no_jump, len(self["code"]))
+                                            }
+                                        } else {
+                                            if (node["kind"] == "each") {
+                                                make _ := self["expression"](children[0])
+                                                make _ := self["emit"]("ITER_INIT", node["value"], node)
+                                                vary loop_start := len(self["code"])
+                                                make next_index := self["emit"]("ITER_NEXT", [node["value"], nothing], node["token"])
+                                                make base_scope_depth := self["scope_depth"]
+                                                vary break_jumps := []
+                                                # py-aug: self.scope_depth += 1
+                                                make _ := self["loop_stack"]["append"]([loop_start, base_scope_depth, break_jumps])
+                                                make _ := self["statements"](children[1]["children"])
+                                                make _ := self["loop_stack"]["pop"]()
+                                                # py-aug: self.scope_depth -= 1
+                                                make _ := self["emit"]("EXIT_SCOPE", nothing, node["token"])
+                                                make _ := self["emit"]("JUMP", loop_start, node["token"])
+                                                make _ := self["patch"](next_index, [node["value"], len(self["code"])])
+                                                vary break_target := len(self["code"])
+                                                each jump_index in break_jumps {
+                                                    make _ := self["patch"](jump_index, break_target)
+                                                }
+                                                make _ := self["emit"]("ITER_END", nothing, node)
+                                            } else {
+                                                if (node["kind"] == "while") {
+                                                    vary loop_start := len(self["code"])
+                                                    make _ := self["expression"](children[0])
+                                                    make exit_jump := self["emit"]("JUMP_IF_FALSE", nothing, node["token"])
+                                                    vary break_jumps := []
+                                                    make _ := self["loop_stack"]["append"]([loop_start, self["scope_depth"], break_jumps])
+                                                    make _ := self["scoped_block"](children[1])
+                                                    make _ := self["loop_stack"]["pop"]()
+                                                    make _ := self["emit"]("JUMP", loop_start, node["token"])
+                                                    make _ := self["patch"](exit_jump, len(self["code"]))
+                                                    vary break_target := len(self["code"])
+                                                    each jump_index in break_jumps {
+                                                        make _ := self["patch"](jump_index, break_target)
+                                                    }
+                                                } else {
+                                                    if (node["kind"] == "continue") {
+                                                        if (not self["loop_stack"]) {
+                                                            # py-stmt: raise IRVerificationError("'continue' has no enclosing loop")
+                                                        }
+                                                        # py-assign: target, base_scope_depth, _break_jumps = self.loop_stack[-1]
+                                                        vary _tmp_assign := self["loop_stack"][(-1)]
+                                                        make target := _tmp_assign[0]
+                                                        make base_scope_depth := _tmp_assign[1]
+                                                        make _break_jumps := _tmp_assign[2]
+                                                        each _ in range((self["scope_depth"] - base_scope_depth)) {
+                                                            make _ := self["emit"]("EXIT_SCOPE", nothing, node["token"])
+                                                        }
+                                                        make _ := self["emit"]("JUMP", target, node["token"])
+                                                    } else {
+                                                        if (node["kind"] == "break") {
+                                                            if (not self["loop_stack"]) {
+                                                                # py-stmt: raise IRVerificationError("'break' has no enclosing loop")
+                                                            }
+                                                            # py-assign: _continue_target, base_scope_depth, break_jumps = self.loop_stack[-1]
+                                                            vary _tmp_assign := self["loop_stack"][(-1)]
+                                                            make _continue_target := _tmp_assign[0]
+                                                            make base_scope_depth := _tmp_assign[1]
+                                                            vary break_jumps := _tmp_assign[2]
+                                                            each _ in range((self["scope_depth"] - base_scope_depth)) {
+                                                                make _ := self["emit"]("EXIT_SCOPE", nothing, node["token"])
+                                                            }
+                                                            make _ := break_jumps["append"](self["emit"]("JUMP", nothing, node["token"]))
+                                                        } else {
+                                                            if (node["kind"] == "expression") {
+                                                                make _ := self["expression"](children[0])
+                                                                make _ := self["emit"]("POP", nothing, node)
+                                                            } else {
+                                                                if (node["kind"] == "block") {
+                                                                    make _ := self["scoped_block"](node)
+                                                                } else {
+                                                                    if (node["kind"] == "import") {
+                                                                        make _ := self["emit"]("IMPORT", node["value"], node["token"])
+                                                                    } else {
+                                                                        if (node["kind"] == "maza") {
+                                                                            make _ := self["emit"]("MAZA", node["value"], node["token"])
+                                                                        } else {
+                                                                            if (node["kind"] == "export") {
+                                                                                if children {
+                                                                                    make child := children[0]
+                                                                                    make _ := self["statement"](child)
+                                                                                    if (child["kind"] == "declare") {
+                                                                                        vary name := child["value"][0]
+                                                                                    } else {
+                                                                                        if (child["kind"] == "function") {
+                                                                                            vary name := child["value"][0]
+                                                                                        } else {
+                                                                                            # py-stmt: raise IRVerificationError('only declarations and functions can be exported inline')
+                                                                                        }
+                                                                                    }
+                                                                                } else {
+                                                                                    vary name := node["value"]
+                                                                                }
+                                                                                make _ := self["emit"]("EXPORT", name, node)
+                                                                            } else {
+                                                                                # py-stmt: raise IRVerificationError(f'cannot lower statement kind: {node.kind}')
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft _Lowerer__expression(self, node) {
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        make _ := self["emit"]("CONST", node["value"], node)
+    } else {
+        if (node["kind"] == "name") {
+            make _ := self["emit"]("LOAD", node["value"], node)
+        } else {
+            if (node["kind"] == "list") {
+                each item in children {
+                    make _ := self["expression"](item)
+                }
+                make _ := self["emit"]("BUILD_LIST", len(children), node)
+            } else {
+                if (node["kind"] == "map") {
+                    if (len(children) % 2) {
+                        # py-stmt: raise IRVerificationError('map AST must contain key/value pairs')
+                    }
+                    each item in children {
+                        make _ := self["expression"](item)
+                    }
+                    make _ := self["emit"]("BUILD_MAP", (len(children) // 2), node)
+                } else {
+                    if (node["kind"] == "index") {
+                        make _ := self["expression"](children[0])
+                        make _ := self["expression"](children[1])
+                        make _ := self["emit"]("INDEX", nothing, node)
+                    } else {
+                        if (node["kind"] == "member") {
+                            make _ := self["expression"](children[0])
+                            make _ := self["emit"]("MEMBER", node["value"], node)
+                        } else {
+                            if (node["kind"] == "unary") {
+                                make _ := self["expression"](children[0])
+                                make _ := self["emit"]("UNARY", node["value"], node)
+                            } else {
+                                if (node["kind"] == "call") {
+                                    make _ := self["expression"](children[0])
+                                    each argument in children[slice_range(1, nothing)] {
+                                        make _ := self["expression"](argument)
+                                    }
+                                    make _ := self["emit"]("CALL", (len(children) - 1), node)
+                                } else {
+                                    if (node["kind"] == "binary") {
+                                        make operator := node["value"]
+                                        if (operator == "AND") {
+                                            make _ := self["expression"](children[0])
+                                            vary index := self["emit"]("AND_JUMP", nothing, node)
+                                            make _ := self["expression"](children[1])
+                                            make _ := self["patch"](index, len(self["code"]))
+                                        } else {
+                                            if (operator == "OR") {
+                                                make _ := self["expression"](children[0])
+                                                vary index := self["emit"]("OR_JUMP", nothing, node)
+                                                make _ := self["expression"](children[1])
+                                                make _ := self["patch"](index, len(self["code"]))
+                                            } else {
+                                                if (operator == "::") {
+                                                    make _ := self["expression"](children[0])
+                                                    make right := children[1]
+                                                    if (right["kind"] == "call") {
+                                                        make _ := self["expression"](right["children"][0])
+                                                        each argument in right["children"][slice_range(1, nothing)] {
+                                                            make _ := self["expression"](argument)
+                                                        }
+                                                        make _ := self["emit"]("PIPE_CALL", (len(right["children"]) - 1), node)
+                                                    } else {
+                                                        make _ := self["expression"](right)
+                                                        make _ := self["emit"]("PIPE_CALL", 0, node)
+                                                    }
+                                                } else {
+                                                    make _ := self["expression"](children[0])
+                                                    make _ := self["expression"](children[1])
+                                                    make _ := self["emit"]("BINARY", operator, node)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        # py-stmt: raise IRVerificationError(f'cannot lower expression kind: {node.kind}')
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft _argument_data(value) {
+    # Convert IR operands to JSON data without repr()-based unstable fallbacks.
+    if isinstance(value, Node) {
+        make token := value["token"]
+        yield {"kind": "ast", "node_kind": value["kind"], "value": _argument_data(value["value"]), "metadata": _argument_data((value["metadata"] or {})), "children": "[_argument_data(child) for child in value.children or []]", "token": {"kind": token["kind"], "value": token["value"], "line": token["line"], "column": token["column"], "locale": token["locale"], "syntax_mode": token["syntax_mode"], "span": span_to_data(getattr(token, "span", nothing))}, "end_span": span_to_data(getattr(value["end_token"], "span", nothing))}
+    }
+    if isinstance(value, IRFunction) {
+        yield {"kind": "function", "name": value["name"], "parameters": list(value["parameters"]), "span": span_to_data(value["span"]), "mood_modifiers": list(value["mood_modifiers"]), "code": "[_instruction_data(item, index) for index, item in enumerate(value.code)]"}
+    }
+    if ((value == nothing) or (type(value) in [str, bool, int])) {
+        yield value
+    }
+    if (type(value) == float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise IRVerificationError('IR cannot serialize a non-finite floating-point operand')
+        }
+        yield value
+    }
+    if isinstance(value, tuple) {
+        yield "[_argument_data(item) for item in value]"
+    }
+    if isinstance(value, list) {
+        yield "[_argument_data(item) for item in value]"
+    }
+    if isinstance(value, dict) {
+        if any("(not isinstance(key, str) for key in value)") {
+            # py-stmt: raise IRVerificationError('IR JSON object keys must be strings')
+        }
+        yield "{key: _argument_data(item) for key, item in value.items()}"
+    }
+    # py-stmt: raise IRVerificationError(f'IR operand is not JSON-serializable: {type(value).__name__}')
+}
+
+craft _instruction_data(instruction, index) {
+    yield {"index": index, "op": instruction["op"], "argument": _argument_data(instruction["argument"]), "span": span_to_data(instruction["span"]), "origin_span": span_to_data(instruction["origin_span"]), "expanded_from": "[item.to_dict() for item in instruction.expanded_from]"}
+}
+
+craft _source_map(code) {
+    make entries := []
+    each _item in enumerate(code) {
+        if ((instruction["span"] == nothing) and (instruction["origin_span"] == nothing) and (not instruction["expanded_from"])) {
+            continue
+        }
+        make _ := entries["append"]({"instruction": index, "span": span_to_data(instruction["span"]), "origin_span": span_to_data(instruction["origin_span"]), "expanded_from": "[item.to_dict() for item in instruction.expanded_from]"})
+    }
+    yield entries
+}
+
+make _ALLOWED := ["CONST", "LOAD", "DEFINE", "DEFINE_REGISTER", "ASSIGN", "EMIT", "RETURN", "MAKE_FUNCTION", "JUMP_IF_FALSE", "JUMP", "ENTER_SCOPE", "EXIT_SCOPE", "ITER_INIT", "ITER_NEXT", "ITER_END", "POP", "BUILD_LIST", "INDEX", "UNARY", "CALL", "PIPE_CALL", "BINARY", "AND_JUMP", "OR_JUMP", "IMPORT", "MAZA", "EXPORT", "ATTEMPT", "THROW", "EXEC_AST"]
+craft lower(tree, source_name) {
+    make compiler := _Lowerer(source_name)
+    make _ := compiler["statements"](tree["children"])
+    make code := tuple(compiler["code"])
+    make source_map := []
+    craft map_code(instructions, scope) {
+        each _item in enumerate(instructions) {
+            make token := instruction["token"]
+            make source_line := getattr(token, "line", 1)
+            make source_column := getattr(token, "column", 1)
+            make _ := source_map["append"](SourceMapEntry(scope, index, instruction["op"], source_line, source_column))
+            if (instruction["op"] == "MAKE_FUNCTION") {
+                make function := instruction["argument"]
+                make _ := map_code(function["code"], function["name"])
+            } else {
+                if (instruction["op"] == "ATTEMPT") {
+                    # py-assign: body_code, handlers, final_code = instruction.argument
+                    vary _tmp_assign := instruction["argument"]
+                    make body_code := _tmp_assign[0]
+                    make handlers := _tmp_assign[1]
+                    make final_code := _tmp_assign[2]
+                    make _ := map_code(body_code["code"], text(scope) ++ "::<attempt-body>")
+                    each _item in handlers {
+                        make _ := map_code(handler_code["code"], text(scope) ++ "::<recover:" ++ text((kind or "all")) ++ ":" ++ text(name) ++ ">")
+                    }
+                    if (final_code != nothing) {
+                        make _ := map_code(final_code["code"], text(scope) ++ "::<attempt-finally>")
+                    }
+                }
+            }
+        }
+    }
+
+    make _ := map_code(code, "<module>")
+    make module := CanonicalIR(code, source_name, tuple(source_map), getattr(tree["token"], "syntax_mode", "classic"))
+    make _ := verify(module)
+    yield module
+}
+
+craft verify(module) {
+    if (not isinstance(module, CanonicalIR)) {
+        # py-stmt: raise IRVerificationError('expected a CanonicalIR module')
+    }
+    if (not isinstance(module["code"], tuple)) {
+        # py-stmt: raise IRVerificationError('module code must be an immutable instruction tuple')
+    }
+    if ((not isinstance(module["source_name"], str)) or (not module["source_name"])) {
+        # py-stmt: raise IRVerificationError('module source_name must be non-empty text')
+    }
+    if (not (module["syntax_mode"] in ["classic", "flow"])) {
+        # py-stmt: raise IRVerificationError('unsupported module syntax profile metadata')
+    }
+    if ((type(module["schema_version"]) != int) or (module["schema_version"] != 1)) {
+        # py-stmt: raise IRVerificationError('unsupported canonical IR schema version')
+    }
+    craft validate_span(span, where) {
+        if ((span != nothing) and (not isinstance(span, SourceSpan))) {
+            # py-stmt: raise IRVerificationError(f'{where}: source coordinates must use SourceSpan')
+        }
+    }
+
+    make binary_operators := ["==", "!=", "<", "<=", ">", ">=", "++", "+", "-", "*", "/", "//", "%", "**", "..", "+-", "--", "=+", "=$="]
+    craft require_name(value, label) {
+        if ((not isinstance(value, str)) or (not value)) {
+            # py-stmt: raise IRVerificationError(f'{label}: expected a non-empty name')
+        }
+    }
+
+    craft check(code, label) {
+        each _item in enumerate(code) {
+            make where := text(label) ++ ": instruction " ++ text(index)
+            if (not isinstance(instruction, IRInstruction)) {
+                # py-stmt: raise IRVerificationError(f'{where}: expected an IRInstruction')
+            }
+            if ((not isinstance(instruction["op"], str)) or (not (instruction["op"] in _ALLOWED))) {
+                # py-stmt: raise IRVerificationError(f'{where}: unknown IR operation: {instruction.op!r}')
+            }
+            make _ := validate_span(instruction["span"], where)
+            make _ := validate_span(instruction["origin_span"], where)
+            if (not isinstance(instruction["expanded_from"], tuple)) {
+                # py-stmt: raise IRVerificationError(f'{where}: expanded_from must be an immutable span tuple')
+            }
+            each provenance in instruction["expanded_from"] {
+                make _ := validate_span(provenance, where)
+            }
+            make token_span := getattr(instruction["token"], "span", nothing)
+            if ((token_span != nothing) and (instruction["span"] != token_span)) {
+                # py-stmt: raise IRVerificationError(f'{where}: instruction span differs from its source token')
+            }
+            make op := instruction["op"]
+            make argument := instruction["argument"]
+            if (instruction["span"] != nothing) {
+                if (not isinstance(instruction["span"], SourceSpan)) {
+                    # py-stmt: raise IRVerificationError(f'{where}: invalid source span metadata')
+                }
+                make span := instruction["span"]
+                if ((not isinstance(span["source_id"], str)) or (not span["source_id"]) or (type(span["line"]) != int) or (type(span["column"]) != int) or (type(span["start"]) != int) or (type(span["end"]) != int) or (span["line"] < 1) or (span["column"] < 1) or (span["start"] < 0) or (span["end"] < span["start"])) {
+                    # py-stmt: raise IRVerificationError(f'{where}: malformed source span metadata')
+                }
+                if ((not isinstance(instruction["syntax_mode"], str)) or (not (instruction["syntax_mode"] in ["classic", "flow"]))) {
+                    # py-stmt: raise IRVerificationError(f'{where}: unsupported syntax profile metadata')
+                }
+                if ((not isinstance(instruction["locale"], str)) or (not (instruction["locale"] in ["en", "ru", "uk", "most"]))) {
+                    # py-stmt: raise IRVerificationError(f'{where}: unsupported locale metadata')
+                }
+            }
+            if (op in ["JUMP", "JUMP_IF_FALSE", "AND_JUMP", "OR_JUMP"]) {
+                if ((type(argument) != int) or (argument < 0) or (argument > len(code))) {
+                    # py-stmt: raise IRVerificationError(f'{where}: invalid jump target')
+                }
+            } else {
+                if (op in ["CALL", "PIPE_CALL", "BUILD_LIST", "BUILD_MAP"]) {
+                    if ((type(argument) != int) or (argument < 0)) {
+                        # py-stmt: raise IRVerificationError(f'{where}: argument count must be a non-negative integer')
+                    }
+                } else {
+                    if (op == "DEFINE") {
+                        if ((not isinstance(argument, tuple)) or (not (len(argument) in [2, 3]))) {
+                            # py-stmt: raise IRVerificationError(f'{where}: DEFINE requires (name, mutable[, fixed_type])')
+                        }
+                        make _ := require_name(argument[0], where)
+                        if (type(argument[1]) != bool) {
+                            # py-stmt: raise IRVerificationError(f'{where}: DEFINE mutable flag must be boolean')
+                        }
+                        if ((len(argument) == 3) and (argument[2] != nothing) and (not is_fixed_integer_type(argument[2]))) {
+                            # py-stmt: raise IRVerificationError(f'{where}: DEFINE fixed type must be a supported integer type')
+                        }
+                    } else {
+                        if (op == "DEFINE_REGISTER") {
+                            make _ := require_name(argument, where)
+                        } else {
+                            if (op in ["LOAD", "ASSIGN", "EXPORT", "ITER_INIT", "MEMBER"]) {
+                                make _ := require_name(argument, where)
+                            } else {
+                                if (op == "ITER_NEXT") {
+                                    if ((not isinstance(argument, tuple)) or (len(argument) != 2)) {
+                                        # py-stmt: raise IRVerificationError(f'{where}: ITER_NEXT requires (name, target)')
+                                    }
+                                    make _ := require_name(argument[0], where)
+                                    make target := argument[1]
+                                    if ((type(target) != int) or (target < 0) or (target > len(code))) {
+                                        # py-stmt: raise IRVerificationError(f'{where}: invalid iterator exit target')
+                                    }
+                                } else {
+                                    if (op == "MAKE_FUNCTION") {
+                                        make function := argument
+                                        if (not isinstance(function, IRFunction)) {
+                                            # py-stmt: raise IRVerificationError(f'{where}: MAKE_FUNCTION requires an IRFunction')
+                                        }
+                                        make _ := validate_span(function["span"], where)
+                                        make _ := require_name(function["name"], where)
+                                        if (not isinstance(function["mood_modifiers"], tuple)) {
+                                            # py-stmt: raise IRVerificationError(f'{where}: mood modifiers must be an immutable tuple')
+                                        }
+                                        # py-try
+                                        make _ := build_mood_profile(function["mood_modifiers"])
+                                        # py-except ValueError
+                                        # py-stmt: raise IRVerificationError(f'{where}: invalid mood modifiers: {error}') from error
+                                        if (not isinstance(function["parameters"], tuple)) {
+                                            # py-stmt: raise IRVerificationError(f'{where}: function parameters must be a tuple')
+                                        }
+                                        each parameter in function["parameters"] {
+                                            make _ := require_name(parameter, where)
+                                        }
+                                        if (len(set(function["parameters"])) != len(function["parameters"])) {
+                                            # py-stmt: raise IRVerificationError(f'{where}: function parameter names must be unique')
+                                        }
+                                        make _ := check(function["code"], function["name"])
+                                    } else {
+                                        if (op == "ATTEMPT") {
+                                            if ((not isinstance(argument, tuple)) or (len(argument) != 3)) {
+                                                # py-stmt: raise IRVerificationError(f'{where}: ATTEMPT requires (body, handlers, finally)')
+                                            }
+                                            # py-assign: body_code, handlers, final_code = argument
+                                            vary _tmp_assign := argument
+                                            make body_code := _tmp_assign[0]
+                                            make handlers := _tmp_assign[1]
+                                            make final_code := _tmp_assign[2]
+                                            craft check_attempt_block(block, block_label) {
+                                                if (not isinstance(block, IRFunction)) {
+                                                    # py-stmt: raise IRVerificationError(f'{where}: {block_label} must be an IRFunction block')
+                                                }
+                                                if block["parameters"] {
+                                                    # py-stmt: raise IRVerificationError(f'{where}: {block_label} cannot have parameters')
+                                                }
+                                                make _ := validate_span(block["span"], where)
+                                                make _ := check(block["code"], block_label)
+                                            }
+
+                                            make _ := check_attempt_block(body_code, text(label) ++ "::<attempt-body>")
+                                            if (not isinstance(handlers, tuple)) {
+                                                # py-stmt: raise IRVerificationError(f'{where}: recovery handlers must be an immutable tuple')
+                                            }
+                                            each _item in enumerate(handlers) {
+                                                if ((not isinstance(handler, tuple)) or (len(handler) != 3)) {
+                                                    # py-stmt: raise IRVerificationError(f'{where}: recovery handler {handler_index} is malformed')
+                                                }
+                                                # py-assign: kind, name, handler_block = handler
+                                                vary _tmp_assign := handler
+                                                make kind := _tmp_assign[0]
+                                                make name := _tmp_assign[1]
+                                                make handler_block := _tmp_assign[2]
+                                                if ((kind != nothing) and ((not isinstance(kind, str)) or (not kind))) {
+                                                    # py-stmt: raise IRVerificationError(f'{where}: recovery kind must be text or null')
+                                                }
+                                                make _ := require_name(name, where)
+                                                make _ := check_attempt_block(handler_block, text(label) ++ "::<recover:" ++ text((kind or "all")) ++ ":" ++ text(name) ++ ">")
+                                            }
+                                            if (final_code != nothing) {
+                                                make _ := check_attempt_block(final_code, text(label) ++ "::<attempt-finally>")
+                                            }
+                                        } else {
+                                            if (op == "EXEC_AST") {
+                                                if ((not isinstance(argument, Node)) or (not (argument["kind"] in ["match", "let_else", "coalesce_change", "attempt", "throw"]))) {
+                                                    # py-stmt: raise IRVerificationError(f'{where}: EXEC_AST requires a supported reference AST statement')
+                                                }
+                                            } else {
+                                                if (op == "IMPORT") {
+                                                    if ((not isinstance(argument, tuple)) or (len(argument) != 2)) {
+                                                        # py-stmt: raise IRVerificationError(f'{where}: IMPORT requires (specifier, alias)')
+                                                    }
+                                                    make _ := require_name(argument[0], where)
+                                                    if (argument[1] != nothing) {
+                                                        make _ := require_name(argument[1], where)
+                                                    }
+                                                } else {
+                                                    if (op == "MAZA") {
+                                                        if ((not isinstance(argument, tuple)) or (len(argument) != 2)) {
+                                                            # py-stmt: raise IRVerificationError(f'{where}: MAZA requires (specifier, alias)')
+                                                        }
+                                                        make _ := require_name(argument[0], where)
+                                                        make _ := require_name(argument[1], where)
+                                                    } else {
+                                                        if (op == "UNARY") {
+                                                            if ((not isinstance(argument, str)) or (not (argument in ["NOT", "-"]))) {
+                                                                # py-stmt: raise IRVerificationError(f'{where}: unsupported unary operator {argument!r}')
+                                                            }
+                                                        } else {
+                                                            if (op == "BINARY") {
+                                                                if ((not isinstance(argument, str)) or (not (argument in binary_operators))) {
+                                                                    # py-stmt: raise IRVerificationError(f'{where}: unsupported binary operator {argument!r}')
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    make _ := check(module["code"], module["source_name"])
+    if (not isinstance(module["source_map"], tuple)) {
+        # py-stmt: raise IRVerificationError('source map must be an immutable tuple')
+    }
+    each entry in module["source_map"] {
+        if (not isinstance(entry, SourceMapEntry)) {
+            # py-stmt: raise IRVerificationError('source map entries must be SourceMapEntry records')
+        }
+        if ((not isinstance(entry["scope"], str)) or (not entry["scope"])) {
+            # py-stmt: raise IRVerificationError('source map scope must be non-empty text')
+        }
+        if ((type(entry["instruction_index"]) != int) or (entry["instruction_index"] < 0)) {
+            # py-stmt: raise IRVerificationError('source map instruction index must be non-negative')
+        }
+        if ((not isinstance(entry["operation"], str)) or (not entry["operation"])) {
+            # py-stmt: raise IRVerificationError('source map operation must be non-empty text')
+        }
+        if ((type(entry["line"]) != int) or (entry["line"] < 1) or (type(entry["column"]) != int) or (entry["column"] < 1)) {
+            # py-stmt: raise IRVerificationError('source map locations must be one-based positive integers')
+        }
+    }
+}

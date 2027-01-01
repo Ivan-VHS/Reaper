@@ -1,0 +1,254 @@
+# Adapter between DIND's original 16-field video brief / 12-field shot model
+# and the expanded AI cinema contract suite.
+# Existing DIND project timebase and shot ranges remain authoritative.
+
+import "brief.rpr" as brief
+import "director.rpr" as director
+import "audio_plan.rpr" as audio
+import "orchestrator.rpr" as orchestrator
+import "../reaper/dind_ai_studio.rpr" as ai
+import "../reaper/dind_ai/ai_policy.rpr" as policy
+
+export craft validate_source_project(video_brief, shots, audio_plan) {
+    when not brief["video_brief_valid"](video_brief) {
+        yield ["ERR", "DIND-AI-BRIDGE-0001", "The original DIND video brief is invalid."]
+    }
+    when not director["shot_plan_valid"](video_brief, shots) {
+        yield ["ERR", "DIND-AI-BRIDGE-0002", "The original DIND shot plan is invalid."]
+    }
+    when not audio["audio_plan_valid"](video_brief, audio_plan) {
+        yield ["ERR", "DIND-AI-BRIDGE-0003", "The original DIND audio plan is invalid."]
+    }
+    when video_brief[8] != 1 {
+        yield ["ERR", "DIND-AI-BRIDGE-0004", "This AI provider contract currently requires an integer FPS timebase; fractional project timebases must be conformed by the media host."]
+    }
+    when video_brief[7] < 1 or video_brief[7] > policy["DIND_AI_MAX_FPS"] {
+        yield ["ERR", "DIND-AI-BRIDGE-0005", "Project frame rate exceeds the AI provider contract."]
+    }
+    yield ["OK", [video_brief[1], size(shots), video_brief[7], video_brief[9], video_brief[10]]]
+}
+
+export craft map_source_mode(input_mode) {
+    when input_mode == "text-to-video" or input_mode == "script-to-video" { yield "text_to_video" }
+    when input_mode == "image-to-video" or input_mode == "reference-guided" { yield "image_to_video" }
+    when input_mode == "video-to-video" { yield "video_to_video" }
+    yield ""
+}
+
+export craft build_shot_request(project_id, sequence_id, video_brief, shot, priority, budget_seconds) {
+    when kind(project_id) != "text" or size(trim(project_id)) == 0 or kind(sequence_id) != "text" or size(trim(sequence_id)) == 0 {
+        yield ["ERR", "DIND-AI-BRIDGE-0010", "Project and sequence identifiers are required."]
+    }
+    when not brief["video_brief_valid"](video_brief) or not director["shot_spec_valid"](shot) {
+        yield ["ERR", "DIND-AI-BRIDGE-0010", "Source brief or shot descriptor is invalid."]
+    }
+    when video_brief[8] != 1 {
+        yield ["ERR", "DIND-AI-BRIDGE-0011", "Fractional FPS timebases require host-side frame-rate conformance."]
+    }
+    when shot[3] - shot[2] < 2 {
+        yield ["ERR", "DIND-AI-BRIDGE-0012", "A video shot must contain at least two frames; use keyframe_generation for a single still."]
+    }
+    when shot[3] - shot[2] > policy["DIND_AI_MAX_FRAMES"] {
+        yield ["ERR", "DIND-AI-BRIDGE-0013", "Shot exceeds the AI frame planning limit."]
+    }
+    make task := map_source_mode(video_brief[5])
+    when task == "" {
+        yield ["ERR", "DIND-AI-BRIDGE-0014", "Source input mode has no AI task mapping."]
+    }
+    vary references := shot[11]
+    when size(references) == 0 { change references := video_brief[15] }
+    vary seed := shot[10]
+    when seed == 0 { change seed := video_brief[14] }
+    when seed > 2147483646 {
+        yield ["ERR", "DIND-AI-BRIDGE-0015", "Seed exceeds the AI request contract range."]
+    }
+    make combined_prompt := video_brief[2] ++ "\nSHOT: " ++ shot[1] ++ "\nVISUAL: " ++ shot[4] ++ "\nCAMERA: " ++ shot[8] ++ "\nMOTION: " ++ shot[9] ++ "\nCONTINUITY: " ++ shot[7]
+    make combined_negative := video_brief[3] ++ " " ++ shot[5]
+    make request_id := "dind-" ++ video_brief[1] ++ "-" ++ shot[0]
+    yield ai["build_video_request"](
+        request_id,
+        project_id,
+        sequence_id,
+        shot[0],
+        task,
+        combined_prompt,
+        combined_negative,
+        references,
+        video_brief[9],
+        video_brief[10],
+        video_brief[7],
+        shot[3] - shot[2],
+        seed,
+        7.5,
+        30,
+        "MP4",
+        shot[7],
+        "none",
+        priority,
+        budget_seconds
+    )
+}
+
+export craft build_project_shot_requests(project_id, sequence_id, video_brief, shots, priority, budget_seconds) {
+    when not brief["video_brief_valid"](video_brief) or not director["shot_plan_valid"](video_brief, shots) {
+        yield ["ERR", "DIND-AI-BRIDGE-0020", "Source project or shot plan failed validation."]
+    }
+    vary requests := []
+    each shot in shots {
+        make request := build_shot_request(project_id, sequence_id, video_brief, shot, priority, budget_seconds)
+        when request[0] != "OK" { yield request }
+        change requests := push(requests, request[1])
+    }
+    yield ["OK", ["dind.ai.shot-request-package.v1", project_id, sequence_id, requests, "provider-routing-required"]]
+}
+
+export craft route_project_shots(project_id, sequence_id, video_brief, shots, provider_registry, allow_remote, priority, budget_seconds) {
+    when kind(allow_remote) != "boolean" {
+        yield ["ERR", "DIND-AI-BRIDGE-0030", "Remote inference consent must be explicit."]
+    }
+    make package := build_project_shot_requests(project_id, sequence_id, video_brief, shots, priority, budget_seconds)
+    when package[0] != "OK" { yield package }
+    vary routed := []
+    each request in package[1][3] {
+        make route := ai["route_request"](request, provider_registry, allow_remote)
+        when route[0] != "OK" { yield ["ERR", "DIND-AI-BRIDGE-0031", route[1], route[2]] }
+        change routed := push(routed, [request, route[1], route[2]])
+    }
+    yield ["OK", ["dind.ai.routed-shot-package.v1", project_id, sequence_id, routed, "job-creation-ready-host-execution-required"]]
+}
+
+
+export craft build_audio_generation_requests(project_id, sequence_id, video_brief, audio_plan, shots, priority, budget_seconds) {
+    when kind(project_id) != "text" or size(trim(project_id)) == 0 or kind(sequence_id) != "text" or size(trim(sequence_id)) == 0 {
+        yield ["ERR", "DIND-AI-BRIDGE-0060", "Project and sequence identifiers are required for audio generation."]
+    }
+    when not brief["video_brief_valid"](video_brief) or not audio["audio_plan_valid"](video_brief, audio_plan) or not director["shot_plan_valid"](video_brief, shots) {
+        yield ["ERR", "DIND-AI-BRIDGE-0061", "Audio generation inputs do not match the DIND project."]
+    }
+    vary requests := []
+    when audio_plan[1] {
+        make voice_request := ai["build_audio_request"](
+            "dind-" ++ project_id ++ "-" ++ sequence_id ++ "-voice",
+            project_id,
+            sequence_id,
+            "audio-voiceover",
+            "voice_generation",
+            "Create a performed narration or dialogue track that follows this film brief. " ++ video_brief[2],
+            "",
+            [],
+            "WAV",
+            priority,
+            budget_seconds
+        )
+        when voice_request[0] != "OK" { yield voice_request }
+        change requests := push(requests, voice_request[1])
+    }
+    when audio_plan[2] {
+        make music_request := ai["build_audio_request"](
+            "dind-" ++ project_id ++ "-" ++ sequence_id ++ "-music",
+            project_id,
+            sequence_id,
+            "audio-score",
+            "music_generation",
+            "Create an original cinematic score for this film brief. " ++ video_brief[2] ++ " Content profile: " ++ video_brief[4],
+            "",
+            [],
+            "WAV",
+            priority,
+            budget_seconds
+        )
+        when music_request[0] != "OK" { yield music_request }
+        change requests := push(requests, music_request[1])
+    }
+    when audio_plan[3] {
+        vary foley_prompt := "Create synchronized Foley and environmental sound effects for the following ordered shots: "
+        each shot in shots {
+            change foley_prompt := foley_prompt ++ shot[1] ++ "; action: " ++ shot[4] ++ "; "
+        }
+        make foley_request := ai["build_audio_request"](
+            "dind-" ++ project_id ++ "-" ++ sequence_id ++ "-foley",
+            project_id,
+            sequence_id,
+            "audio-foley",
+            "foley_generation",
+            foley_prompt,
+            "",
+            [],
+            "WAV",
+            priority,
+            budget_seconds
+        )
+        when foley_request[0] != "OK" { yield foley_request }
+        change requests := push(requests, foley_request[1])
+    }
+    yield ["OK", ["dind.ai.audio-request-package.v1", project_id, sequence_id, requests, audio_plan[4], audio_plan[5], audio_plan[6]]]
+}
+
+export craft route_project_audio(project_id, sequence_id, video_brief, shots, audio_plan, provider_registry, allow_remote, priority, budget_seconds) {
+    make package := build_audio_generation_requests(project_id, sequence_id, video_brief, audio_plan, shots, priority, budget_seconds)
+    when package[0] != "OK" { yield package }
+    vary routed := []
+    each request in package[1][3] {
+        make route := ai["route_request"](request, provider_registry, allow_remote)
+        when route[0] != "OK" { yield ["ERR", "DIND-AI-BRIDGE-0062", route[1], route[2]] }
+        change routed := push(routed, [request, route[1], route[2]])
+    }
+    yield ["OK", ["dind.ai.routed-audio-package.v1", project_id, sequence_id, routed, package[1][4], package[1][5], package[1][6]]]
+}
+
+export craft project_generation_preflight(project_id, sequence_id, video_brief, shots, models, providers, audio_plan, preferred_model_id, provider_registry, allow_remote, priority, budget_seconds) {
+    make source_check := validate_source_project(video_brief, shots, audio_plan)
+    when source_check[0] != "OK" { yield source_check }
+    make original_preflight := orchestrator["generation_preflight"](video_brief, shots, models, providers, audio_plan, preferred_model_id)
+    when original_preflight[0] != "ok" { yield ["ERR", "DIND-AI-BRIDGE-0040", original_preflight] }
+    make routed_package := route_project_shots(project_id, sequence_id, video_brief, shots, provider_registry, allow_remote, priority, budget_seconds)
+    when routed_package[0] != "OK" { yield routed_package }
+    make routed_audio := route_project_audio(project_id, sequence_id, video_brief, shots, audio_plan, provider_registry, allow_remote, priority, budget_seconds)
+    when routed_audio[0] != "OK" { yield routed_audio }
+    yield ["OK", ["dind.ai.project-generation-plan.v1", project_id, sequence_id, original_preflight[1], routed_package[1], routed_audio[1], "plan-ready-backend-required"]]
+}
+
+export craft build_single_frame_request(project_id, sequence_id, video_brief, shot, frame_number, prompt_text, reference_ids, priority, budget_seconds) {
+    when kind(project_id) != "text" or size(trim(project_id)) == 0 or kind(sequence_id) != "text" or size(trim(sequence_id)) == 0 {
+        yield ["ERR", "DIND-AI-BRIDGE-0050", "Project and sequence identifiers are required."]
+    }
+    when not brief["video_brief_valid"](video_brief) or not director["shot_spec_valid"](shot) {
+        yield ["ERR", "DIND-AI-BRIDGE-0051", "Source brief or shot descriptor is invalid."]
+    }
+    when not policy["valid_integer"](frame_number, 0, policy["DIND_AI_MAX_FRAMES"]) or frame_number < shot[2] or frame_number >= shot[3] {
+        yield ["ERR", "DIND-AI-BRIDGE-0053", "Requested frame is outside the shot range or is not a bounded integer."]
+    }
+    when kind(reference_ids) != "list" {
+        yield ["ERR", "DIND-AI-BRIDGE-0052", "Reference asset list is invalid."]
+    }
+    make final_prompt := video_brief[2] ++ "\nSHOT: " ++ shot[1] ++ "\nFRAME " ++ text(frame_number) ++ ": " ++ prompt_text ++ "\nCONTINUITY: " ++ shot[7]
+    vary seed := shot[10]
+    when seed == 0 { change seed := video_brief[14] }
+    yield ai["build_image_request"](
+        "dind-" ++ video_brief[1] ++ "-" ++ shot[0] ++ "-frame-" ++ text(frame_number),
+        project_id,
+        sequence_id,
+        shot[0],
+        "keyframe_generation",
+        final_prompt,
+        video_brief[3] ++ " " ++ shot[5],
+        reference_ids,
+        video_brief[9],
+        video_brief[10],
+        seed,
+        7.5,
+        30,
+        "PNG",
+        shot[7],
+        priority,
+        budget_seconds
+    )
+}
+
+export craft legacy_pipeline_status() {
+    yield orchestrator["generation_runtime_state"]()
+}
+
+export craft bridge_contract() {
+    yield ["dind.ai.legacy-generation-bridge.v1", "generation/brief.rpr", "generation/director.rpr", "generation/orchestrator.rpr", "reaper/dind_ai_studio.rpr", "Reaper-only"]
+}

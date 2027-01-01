@@ -1,0 +1,15 @@
+# Converted from Swift: integrated/Reaper/native/embedded/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 5.9
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "ReaperNativeBridge",
+    # swift: products: [.library(name: "ReaperNativeBridge", targets: ["ReaperNativeBridge"])],
+    # swift: targets: [
+        # swift: .target(name: "RepoBridgeC", path: "Sources/RepoBridgeC", publicHeadersPath: "include"),
+        # swift: .target(name: "ReaperNativeBridge", dependencies: ["RepoBridgeC"], path: "Sources/RepoBridgeSwift"),
+        # swift: .testTarget(name: "RepoBridgeTests", dependencies: ["ReaperNativeBridge"], path: "Tests/RepoBridgeTests")
+    # swift: ]
+# swift: )

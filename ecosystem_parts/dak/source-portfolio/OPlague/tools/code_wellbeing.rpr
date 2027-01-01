@@ -1,0 +1,166 @@
+# Converted from Python: source-portfolio/OPlague/tools/code_wellbeing.py
+# Target language: Reaper (.rpr)
+
+# Codebase wellbeing inventory for OPlague.
+#
+# This is an explicitly non-clinical, read-only engineering metaphor. It is
+# separate from device inspection, driver analytics and contributor telemetry.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make CHARTER_PATH := (((Path(__file__)["resolve"]()["parents"][1] / "data") / "code-wellbeing") / "codebase-wellbeing.v1.json")
+make MAX_FILES := 5000
+make MAX_DEPTH := 16
+make MAX_FILE_BYTES := (1024 * 1024)
+make MAX_TOTAL_SOURCE_BYTES := ((32 * 1024) * 1024)
+make SKIP_DIRS := [".git", "build", "dist", "target", "vendor", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache"]
+make SOURCE_EXTENSIONS := [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".py", ".js", ".jsx", ".ts", ".tsx", ".rs", ".go", ".java", ".cs", ".rpr", ".qcs", ".lua"]
+make DOC_EXTENSIONS := [".md", ".mdx", ".rst", ".adoc"]
+make DEPENDENCY_FILES := ["pyproject.toml", "requirements.txt", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum", "poetry.lock", "Pipfile", "Pipfile.lock", "vcpkg.json", "conanfile.py", "conanfile.txt"]
+make MARKERS := ["TODO", "FIXME", "HACK", "XXX"]
+# class CodeWellbeingError(ValueError)
+# Invalid scan root or code-wellbeing charter.
+craft load_charter(path) {
+    # py-try
+    if (path["stat"]()["st_size"] > (256 * 1024)) {
+        # py-stmt: raise CodeWellbeingError('charter exceeds 256 KiB')
+    }
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise CodeWellbeingError(f'cannot read charter: {error}') from error
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise CodeWellbeingError(f'invalid charter JSON: {error}') from error
+    make concept := pick(isinstance(value, dict), value["get"]("concept"), nothing)
+    if ((not isinstance(concept, dict)) or (concept["get"]("id") != "code-mental-health") or (concept["get"]("is_engineering_metaphor") != true) or (concept["get"]("clinical_equivalence") != false)) {
+        # py-stmt: raise CodeWellbeingError('charter must remain a non-clinical engineering metaphor')
+    }
+    yield value
+}
+
+craft _is_test_file(path) {
+    make parts := "{x.casefold() for x in path.parts}"
+    make name := path["name"]["casefold"]()
+    yield (bool(bin_op("BitAnd", parts, ["test", "tests", "testing", "spec", "specs"])) or name["startswith"](["test_", "test."]) or name["endswith"](["_test.py", ".spec.js", ".test.js", ".spec.ts", ".test.ts"]))
+}
+
+craft scan_project(root) {
+    make charter := load_charter()
+    make requested_root := Path(root)["expanduser"]()
+    if requested_root["is_symlink"]() {
+        # py-stmt: raise CodeWellbeingError('project root must not be a symbolic link')
+    }
+    make project := requested_root["resolve"]()
+    if (not project["is_dir"]()) {
+        # py-stmt: raise CodeWellbeingError(f'project root is not a directory: {project}')
+    }
+    make files := []
+    vary truncated := false
+    each _item in os["walk"](project, true, false) {
+        make here := Path(current)
+        make depth := len(here["relative_to"](project)["parts"])
+        # py-assign: dirs[:] = sorted((name for name in dirs if name.casefold() not in SKIP_DIRS and (not (here / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in dirs if name.casefold() not in SKIP_DIRS and (not (here / name).is_symlink()))")
+        if (depth >= MAX_DEPTH) {
+            if dirs {
+                change truncated := true
+            }
+            # py-assign: dirs[:] = []
+            change _tmp_assign := []
+        }
+        each filename in sorted(filenames) {
+            make path := (here / filename)
+            # py-try
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                continue
+            }
+            make _ := files["append"](path)
+            # py-except OSError
+            continue
+            if (len(files) >= MAX_FILES) {
+                change truncated := true
+                break
+            }
+        }
+        if truncated {
+            break
+        }
+    }
+    make relative := "[path.relative_to(project) for path in files]"
+    make source := "[p for p in relative if p.suffix.casefold() in SOURCE_EXTENSIONS]"
+    make tests := "[p for p in source if _is_test_file(p)]"
+    make docs := "[p for p in relative if p.suffix.casefold() in DOC_EXTENSIONS]"
+    make readmes := "[p for p in relative if p.name.casefold().startswith('readme')]"
+    make workflows := "[p for p in relative if '.github/workflows' in p.as_posix().casefold() or p.name.casefold() in {'.gitlab-ci.yml', 'azure-pipelines.yml', 'bitbucket-pipelines.yml'}]"
+    make owners := "[p for p in relative if p.name.casefold() == 'codeowners']"
+    make dependencies := "[p for p in relative if p.name in DEPENDENCY_FILES]"
+    make recovery := "[p for p in relative if any((k in p.name.casefold() for k in ('rollback', 'runbook', 'recovery', 'release-process')))]"
+    make learning := "[p for p in relative if any((k in p.name.casefold() for k in ('postmortem', 'post-mortem', 'incident', 'adr')))]"
+    make markers := "{marker: 0 for marker in MARKERS}"
+    make large := []
+    vary scanned := 0
+    vary source_bytes_scanned := 0
+    vary source_scan_truncated := false
+    each item in source {
+        make absolute := (project / item)
+        # py-try
+        make file_size := absolute["stat"]()["st_size"]
+        if (file_size > MAX_FILE_BYTES) {
+            change source_scan_truncated := true
+            continue
+        }
+        if ((source_bytes_scanned + file_size) > MAX_TOTAL_SOURCE_BYTES) {
+            change source_scan_truncated := true
+            continue
+        }
+        make lines := absolute["read_text"]("utf-8", "replace")["splitlines"]()
+        # py-except OSError
+        continue
+        change source_bytes_scanned := (source_bytes_scanned + file_size)
+        change scanned := (scanned + 1)
+        if ((len(lines) > 1000) and (len(large) < 100)) {
+            make _ := large["append"](item["as_posix"]())
+        }
+        each line in lines {
+            each marker in MARKERS {
+                if (marker in line) {
+                    # py-aug: markers[marker] += 1
+                }
+            }
+        }
+    }
+    make signals := [{"id": "verification", "status": pick((tests and workflows), "observed", "missing"), "evidence": "[p.as_posix() for p in tests[:5] + workflows[:5]]", "note": "Test and CI file presence does not prove coverage, test quality or passing status."}, {"id": "documentation", "status": pick(readmes, "observed", "missing"), "evidence": "[p.as_posix() for p in readmes[:5]]", "note": "README presence does not prove accuracy or freshness."}, {"id": "ownership-and-support", "status": pick(owners, "observed", "unknown"), "evidence": "[p.as_posix() for p in owners[:5]]", "note": "No ownership file is not proof that maintainers are unavailable."}, {"id": "dependency-care", "status": pick(dependencies, "observed", "unknown"), "evidence": "[p.as_posix() for p in dependencies[:10]]", "note": "Manifest presence does not prove dependency freshness or safety."}, {"id": "change-safety", "status": pick(recovery, "observed", "unknown"), "evidence": "[p.as_posix() for p in recovery[:10]]", "note": "A runbook name does not prove recovery has been rehearsed."}, {"id": "incident-learning", "status": pick(learning, "observed", "unknown"), "evidence": "[p.as_posix() for p in learning[:10]]", "note": "Record presence does not prove that lessons have been applied."}, {"id": "maintainability-review-cues", "status": "observed", "evidence": ("[f'{k}={v}' for k, v in markers.items()]" + ["large_source_units_over_1000_lines=" ++ text(len(large))]), "note": "Maintenance markers and large files are review prompts, not automatic defects."}]
+    yield {"schema_version": 1, "concept": charter["concept"]["name"], "project": project["name"], "scan": {"read_only": true, "truncated_at_file_limit": truncated, "file_limit": MAX_FILES, "depth_limit": MAX_DEPTH, "max_source_file_bytes_scanned": MAX_FILE_BYTES, "max_total_source_bytes": MAX_TOTAL_SOURCE_BYTES, "source_text_scan_truncated": source_scan_truncated}, "inventory": {"total_files": len(files), "source_files": len(source), "test_files": len(tests), "documentation_files": len(docs), "readme_files": len(readmes), "ci_workflow_files": len(workflows), "ownership_files": len(owners), "dependency_manifest_files": len(dependencies), "source_bytes_scanned": source_bytes_scanned, "recovery_guides": len(recovery), "incident_or_decision_records": len(learning), "source_files_text_scanned": scanned, "maintenance_markers": markers, "large_source_units_over_1000_lines": large}, "signals": signals, "reporting_note": "No overall mental-health or code-quality score is computed. Signals describe visible repository evidence only.", "privacy_note": "No contributor activity, commit timing, device, hardware, audio or external-service telemetry is inspected."}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only Code Mental Health / Codebase Wellbeing inventory.")
+    make _ := parser["add_argument"]("path", "?", ".", "repository root (default: current directory)")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := scan_project(args["path"])
+    # py-except CodeWellbeingError
+    make _ := parser["exit"](2, "code-wellbeing: " ++ text(error) ++ "\n")
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        make inv := report["inventory"]
+        emit "Code Mental Health / Codebase Wellbeing v1"
+        emit "Project: " ++ text(report["project"]) ++ " | files: " ++ text(inv["total_files"]) ++ " | source: " ++ text(inv["source_files"]) ++ " | tests: " ++ text(inv["test_files"])
+        emit "Docs: " ++ text(inv["documentation_files"]) ++ " | CI workflows: " ++ text(inv["ci_workflow_files"]) ++ " | source text inspected: " ++ text(inv["source_files_text_scanned"])
+        each signal in report["signals"] {
+            emit "- " ++ text(signal["id"]) ++ ": " ++ text(signal["status"]) ++ " — " ++ text(signal["note"])
+        }
+        emit "Review markers: " ++ text(inv["maintenance_markers"])
+        emit report["reporting_note"]
+        emit report["privacy_note"]
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

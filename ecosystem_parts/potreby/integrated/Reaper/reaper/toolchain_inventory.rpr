@@ -1,0 +1,180 @@
+# Converted from Python: integrated/Reaper/reaper/toolchain_inventory.py
+# Target language: Reaper (.rpr)
+
+# Read-only inventory and hash-pinned locks for local compiler toolchains.
+#
+# No compiler, formatter, debugger or package manager is executed by this module.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import shutil
+# py-import: from typing import Any
+make INVENTORY_SCHEMA := "reaper.toolchain-inventory.v1"
+make LOCK_SCHEMA := "reaper.toolchain-lock.v1"
+make MAX_EXECUTABLE_BYTES := ((512 * 1024) * 1024)
+make TOOLS := [["cmake", "build", ["cmake"]], ["ninja", "build", ["ninja"]], ["make", "build", ["make", "gmake"]], ["cc", "native", ["cc", "clang", "gcc", "cl"]], ["cxx", "native", ["c++", "clang++", "g++", "cl"]], ["rustc", "native", ["rustc"]], ["cargo", "native", ["cargo"]], ["python", "runtime", ["python3", "python"]], ["node", "runtime", ["node"]], ["npm", "packages", ["npm"]], ["wasmtime", "sandbox", ["wasmtime"]], ["wasmer", "sandbox", ["wasmer"]], ["clang-format", "format", ["clang-format"]], ["ruff", "format", ["ruff"]], ["black", "format", ["black"]], ["rustfmt", "format", ["rustfmt"]], ["prettier", "format", ["prettier"]], ["gdb", "debug", ["gdb"]], ["lldb", "debug", ["lldb"]], ["bison", "parser", ["bison"]], ["flex", "parser", ["flex"]], ["antlr", "parser", ["antlr4", "antlr"]]]
+# class ToolchainError(ValueError)
+# Raised when a toolchain inventory or lock violates its schema.
+craft _find_tool(candidates, search_path) {
+    each candidate in candidates {
+        make located := shutil["which"](candidate, search_path)
+        if (not located) {
+            continue
+        }
+        make path := Path(located)["resolve"](false)
+        # py-try
+        if (path["is_file"]() and os["access"](path, os["X_OK"])) {
+            yield path
+        }
+        # py-except OSError
+        continue
+    }
+    yield nothing
+}
+
+craft discover_toolchain(search_path) {
+    # Inspect PATH entries without invoking discovered programs.
+    make entries := []
+    each _item in TOOLS {
+        make path := _find_tool(candidates, search_path)
+        make _ := entries["append"]({"id": name, "category": category, "available": (path != nothing), "path": pick(path, str(path), nothing), "version": "not-probed"})
+    }
+    yield {"schema": INVENTORY_SCHEMA, "probe": "filesystem-path-lookup-only", "tools": entries}
+}
+
+craft _sha256(path) {
+    # py-try
+    make size := path["stat"]()["st_size"]
+    if (size > MAX_EXECUTABLE_BYTES) {
+        # py-stmt: raise ToolchainError(f'{path.name} exceeds the executable hash limit')
+    }
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+    # py-except OSError
+    # py-stmt: raise ToolchainError(f'cannot hash {path}: {error}') from error
+}
+
+craft create_lock(inventory) {
+    if ((not isinstance(inventory, dict)) or (inventory["get"]("schema") != INVENTORY_SCHEMA)) {
+        # py-stmt: raise ToolchainError(f'inventory must use {INVENTORY_SCHEMA}')
+    }
+    make tools := inventory["get"]("tools")
+    if ((not isinstance(tools, list)) or (len(tools) != len(TOOLS))) {
+        # py-stmt: raise ToolchainError('inventory tool table is incomplete')
+    }
+    make locked := []
+    make seen := set()
+    each item in tools {
+        if ((not isinstance(item, dict)) or (not (item["get"]("id") in "{tool[0] for tool in TOOLS}"))) {
+            # py-stmt: raise ToolchainError('inventory contains an unknown tool')
+        }
+        if (item["id"] in seen) {
+            # py-stmt: raise ToolchainError('inventory contains duplicate tools')
+        }
+        make _ := seen["add"](item["id"])
+        make path_text := item["get"]("path")
+        if (not item["get"]("available")) {
+            make _ := locked["append"]({"id": item["id"], "available": false, "path": nothing, "sha256": nothing})
+            continue
+        }
+        if ((not isinstance(path_text, str)) or (not path_text)) {
+            # py-stmt: raise ToolchainError(f"{item['id']} has no resolved path")
+        }
+        make path := Path(path_text)
+        if (path["is_symlink"]() or (not path["is_file"]())) {
+            # py-stmt: raise ToolchainError(f"{item['id']} path must be a regular, non-symlink file")
+        }
+        make _ := locked["append"]({"id": item["id"], "available": true, "path": str(path["resolve"]()), "sha256": _sha256(path)})
+    }
+    yield {"schema": LOCK_SCHEMA, "hash": "sha256", "tools": locked}
+}
+
+craft verify_lock(lock, search_path) {
+    if ((not isinstance(lock, dict)) or (lock["get"]("schema") != LOCK_SCHEMA) or (lock["get"]("hash") != "sha256")) {
+        # py-stmt: raise ToolchainError(f'lock must use {LOCK_SCHEMA} and sha256')
+    }
+    make items := lock["get"]("tools")
+    if ((not isinstance(items, list)) or (len(items) != len(TOOLS))) {
+        # py-stmt: raise ToolchainError('lock tool table is incomplete')
+    }
+    make current := discover_toolchain(search_path)
+    make found := "{item['id']: item for item in current['tools']}"
+    make results := []
+    each item in items {
+        if ((not isinstance(item, dict)) or (not (item["get"]("id") in found))) {
+            # py-stmt: raise ToolchainError('lock contains an unknown tool')
+        }
+        make actual := found[item["id"]]
+        make expected_available := item["get"]("available")
+        vary match_py := (bool(expected_available) == bool(actual["available"]))
+        vary reason := "availability matches"
+        if (expected_available and actual["available"]) {
+            if (actual["path"] != item["get"]("path")) {
+                # py-assign: match, reason = (False, 'resolved path changed')
+                vary _tmp_assign := [false, "resolved path changed"]
+                change match_py := _tmp_assign[0]
+                change reason := _tmp_assign[1]
+            } else {
+                # py-try
+                change match_py := (_sha256(Path(actual["path"])) == item["get"]("sha256"))
+                # py-except ToolchainError
+                change match_py := false
+                change reason := pick(match_py, "content hash matches", "content hash changed")
+            }
+        }
+        make _ := results["append"]({"id": item["id"], "matches": match_py, "reason": reason})
+    }
+    yield {"schema": "reaper.toolchain-verification.v1", "valid": all("(item['matches'] for item in results)"), "tools": results}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Inspect and pin local compiler and IDE toolchains without running them.")
+    make _ := parser["add_argument"]("--output", Path, "Write inventory or verification report to this path")
+    make _ := parser["add_argument"]("--path", "Explicit PATH string for a reproducible inventory")
+    make _ := parser["add_argument"]("--lock", Path, "Create a SHA-256 lock at this path")
+    make _ := parser["add_argument"]("--verify-lock", Path, "Verify a previously created toolchain lock")
+    make args := parser["parse_args"](argv)
+    if ((args["lock"] != nothing) and (args["verify_lock"] != nothing)) {
+        make _ := parser["error"]("--lock and --verify-lock cannot be used together")
+    }
+    # py-try
+    make inventory := discover_toolchain(args["path"])
+    vary destination := args["output"]
+    if (args["lock"] != nothing) {
+        if (args["output"] != nothing) {
+            make _ := parser["error"]("--output cannot be used together with --lock; --lock is the output path")
+        }
+        vary result := create_lock(inventory)
+        change destination := args["lock"]
+    } else {
+        if (args["verify_lock"] != nothing) {
+            # py-try
+            make lock := json["loads"](args["verify_lock"]["read_text"]("utf-8"))
+            # py-except (OSError, json.JSONDecodeError)
+            # py-stmt: raise ToolchainError(f'cannot read a valid toolchain lock: {error}') from error
+            vary result := verify_lock(lock, args["path"])
+        } else {
+            vary result := inventory
+        }
+    }
+    make encoded := (json["dumps"](result, false, 2, false) + "\n")
+    if destination {
+        make _ := destination["write_text"](encoded, "utf-8", "\n")
+    } else {
+        emit encoded
+    }
+    yield pick(result["get"]("valid", true), 0, 1)
+    # py-except (OSError, ToolchainError, TypeError, ValueError)
+    make _ := parser["exit"](2, "toolchain inspection failed: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

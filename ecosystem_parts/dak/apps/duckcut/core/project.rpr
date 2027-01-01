@@ -1,0 +1,268 @@
+# DuckCut project and timeline contract v1.
+# Reaper owns the editable project model; host media I/O remains capability-gated.
+make PROJECT_SCHEMA := "duckcut.project.v1"
+make MAX_TRACKS := 8
+make MAX_CLIPS := 256
+make MAX_SECONDS := 86400
+
+craft bounded_number(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value or value < minimum or value > maximum { yield false }
+    yield true
+}
+
+craft whole_number(value, minimum, maximum) {
+    when not bounded_number(value, minimum, maximum) { yield false }
+    yield value == value // 1
+}
+
+craft valid_clip(clip, track_kind) {
+    when kind(clip) != "list" or size(clip) != 13 { yield false }
+    when kind(clip[0]) != "text" or size(clip[0]) < 1 or size(clip[0]) > 64 { yield false }
+    when kind(clip[2]) != "text" or size(clip[2]) < 1 or size(clip[2]) > 4096 { yield false }
+    when not bounded_number(clip[3], 0, MAX_SECONDS) { yield false }
+    when not bounded_number(clip[4], 0, MAX_SECONDS) { yield false }
+    when not bounded_number(clip[5], 0, MAX_SECONDS) { yield false }
+    when clip[5] <= clip[4] or clip[3] + clip[5] - clip[4] > MAX_SECONDS { yield false }
+    when not bounded_number(clip[6], -60, 12) { yield false }
+    when not bounded_number(clip[7], 0, clip[5] - clip[4]) { yield false }
+    when not bounded_number(clip[8], 0, clip[5] - clip[4]) { yield false }
+    when clip[7] + clip[8] > clip[5] - clip[4] { yield false }
+    when kind(clip[9]) != "text" or size(clip[9]) > 500 { yield false }
+    when kind(clip[10]) != "list" or size(clip[10]) > 8 { yield false }
+    when kind(clip[11]) != "boolean" or kind(clip[12]) != "boolean" { yield false }
+    when track_kind == "video" and (clip[1] != "video" and clip[1] != "image") { yield false }
+    when track_kind == "audio" and clip[1] != "audio" { yield false }
+    when clip[1] != "video" and clip[1] != "image" and clip[1] != "audio" { yield false }
+    each effect in clip[10] {
+        when kind(effect) != "list" or size(effect) != 2 { yield false }
+        when effect[0] != "brightness" and effect[0] != "contrast" and effect[0] != "saturation" and effect[0] != "blur" and effect[0] != "sharpen" and effect[0] != "grayscale" and effect[0] != "vignette" { yield false }
+        when effect[0] == "brightness" and not bounded_number(effect[1], -1, 1) { yield false }
+        when effect[0] == "contrast" and not bounded_number(effect[1], 0, 2) { yield false }
+        when effect[0] == "saturation" and not bounded_number(effect[1], 0, 3) { yield false }
+        when effect[0] == "blur" and not bounded_number(effect[1], 0, 20) { yield false }
+        when effect[0] == "sharpen" and not bounded_number(effect[1], 0, 5) { yield false }
+        when effect[0] == "grayscale" and not bounded_number(effect[1], 0, 1) { yield false }
+        when effect[0] == "vignette" and not bounded_number(effect[1], 0, 1) { yield false }
+    }
+    when clip[1] == "video" and clip[12] != true { yield false }
+    when clip[1] == "image" and clip[12] != true { yield false }
+    when clip[1] == "audio" and clip[11] != true { yield false }
+    yield true
+}
+
+export craft render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when profile[0] != "mp4" and profile[0] != "mkv" and profile[0] != "mov" { yield false }
+    when profile[1] != "h264" and profile[1] != "h265" and profile[1] != "av1" { yield false }
+    when profile[2] != "aac" and profile[2] != "opus" and profile[2] != "pcm_s16le" { yield false }
+    when profile[0] != "mkv" and profile[2] == "opus" { yield false }
+    when not whole_number(profile[3], 0, 51) { yield false }
+    when profile[4] != "ultrafast" and profile[4] != "superfast" and profile[4] != "veryfast" and profile[4] != "faster" and profile[4] != "fast" and profile[4] != "medium" and profile[4] != "slow" { yield false }
+    yield true
+}
+
+export craft project_valid(project) {
+    when kind(project) != "list" or size(project) != 7 { yield false }
+    when project[0] != PROJECT_SCHEMA { yield false }
+    when kind(project[1]) != "text" or size(project[1]) < 1 or size(project[1]) > 80 { yield false }
+    when not whole_number(project[2], 320, 7680) or not whole_number(project[3], 240, 4320) { yield false }
+    when project[2] != (project[2] // 2) * 2 or project[3] != (project[3] // 2) * 2 { yield false }
+    when project[2] * project[3] > 33177600 { yield false }
+    when not whole_number(project[4], 24, 60) { yield false }
+    when project[4] != 24 and project[4] != 25 and project[4] != 30 and project[4] != 48 and project[4] != 50 and project[4] != 60 { yield false }
+    when kind(project[5]) != "list" or size(project[5]) < 1 or size(project[5]) > MAX_TRACKS { yield false }
+    when not render_profile_valid(project[6]) { yield false }
+
+    vary track_ids := []
+    vary clip_ids := []
+    vary total_clips := 0
+    each track in project[5] {
+        when kind(track) != "list" or size(track) != 4 { yield false }
+        when kind(track[0]) != "text" or size(track[0]) < 1 or size(track[0]) > 64 { yield false }
+        when contains(track_ids, track[0]) { yield false }
+        when track[1] != "video" and track[1] != "audio" { yield false }
+        when kind(track[2]) != "text" or size(track[2]) < 1 or size(track[2]) > 64 { yield false }
+        when kind(track[3]) != "list" or size(track[3]) > MAX_CLIPS { yield false }
+        change track_ids := push(track_ids, track[0])
+        each clip in track[3] {
+            when not valid_clip(clip, track[1]) { yield false }
+            when contains(clip_ids, clip[0]) { yield false }
+            change clip_ids := push(clip_ids, clip[0])
+            change total_clips := total_clips + 1
+            when total_clips > MAX_TRACKS * MAX_CLIPS { yield false }
+        }
+    }
+    yield true
+}
+
+export craft project_add_track(project, track_id, track_kind, track_name) {
+    when not project_valid(project) { yield ["err", "DC-Project-0005", "invalid project"] }
+    when size(project[5]) >= MAX_TRACKS { yield ["err", "DC-Project-0006", "track limit reached"] }
+    when kind(track_id) != "text" or size(track_id) < 1 or size(track_id) > 64 { yield ["err", "DC-Project-0007", "invalid track id"] }
+    when kind(track_name) != "text" or size(track_name) < 1 or size(track_name) > 64 { yield ["err", "DC-Project-0008", "invalid track name"] }
+    when track_kind != "video" and track_kind != "audio" { yield ["err", "DC-Project-0009", "invalid track kind"] }
+    each track in project[5] {
+        when track[0] == track_id { yield ["err", "DC-Project-000A", "duplicate track id"] }
+    }
+    make tracks := push(project[5], [track_id, track_kind, track_name, []])
+    make result := [project[0], project[1], project[2], project[3], project[4], tracks, project[6]]
+    when not project_valid(result) { yield ["err", "DC-Project-000B", "track result violates project contract"] }
+    yield ["ok", result]
+}
+
+export craft project_add_clip(project, track_id, clip) {
+    when not project_valid(project) { yield ["err", "DC-Project-0001", "invalid project"] }
+    vary found := false
+    vary tracks := []
+    each track in project[5] {
+        when track[0] == track_id {
+            when not valid_clip(clip, track[1]) { yield ["err", "DC-Project-0002", "clip does not match track"] }
+            each existing in project[5] {
+                each item in existing[3] {
+                    when item[0] == clip[0] { yield ["err", "DC-Project-0003", "duplicate clip id"] }
+                }
+            }
+            change tracks := push(tracks, [track[0], track[1], track[2], push(track[3], clip)])
+            change found := true
+        } otherwise {
+            change tracks := push(tracks, track)
+        }
+    }
+    when not found { yield ["err", "DC-Project-0004", "track not found"] }
+    yield ["ok", [project[0], project[1], project[2], project[3], project[4], tracks, project[6]]]
+}
+
+export craft project_split_clip(project, track_id, clip_id, timeline_time) {
+    when not project_valid(project) { yield ["err", "DC-Project-0010", "invalid project"] }
+    when not bounded_number(timeline_time, 0, MAX_SECONDS) { yield ["err", "DC-Project-0011", "invalid split position"] }
+    vary found_track := false
+    vary found_clip := false
+    vary tracks := []
+    each track in project[5] {
+        when track[0] == track_id {
+            change found_track := true
+            vary clips := []
+            each clip in track[3] {
+                when clip[0] == clip_id {
+                    change found_clip := true
+                    make relative := timeline_time - clip[3]
+                    make duration := clip[5] - clip[4]
+                    when relative <= 0 or relative >= duration {
+                        yield ["err", "DC-Project-0012", "split must be inside the selected clip"]
+                    }
+                    make second_id := clip[0] ++ "-part-2"
+                    each other_track in project[5] {
+                        each other_clip in other_track[3] {
+                            when other_clip[0] == second_id {
+                                yield ["err", "DC-Project-0013", "split clip id already exists"]
+                            }
+                        }
+                    }
+                    make source_split := clip[4] + relative
+                    vary first_fade_out := clip[8]
+                    when first_fade_out > relative { change first_fade_out := relative }
+                    vary second_fade_in := clip[7]
+                    when second_fade_in > duration - relative { change second_fade_in := duration - relative }
+                    make first := [clip[0], clip[1], clip[2], clip[3], clip[4], source_split, clip[6], clip[7], first_fade_out, clip[9], clip[10], clip[11], clip[12]]
+                    make second := [second_id, clip[1], clip[2], timeline_time, source_split, clip[5], clip[6], second_fade_in, clip[8], clip[9], clip[10], clip[11], clip[12]]
+                    change clips := push(clips, first)
+                    change clips := push(clips, second)
+                } otherwise {
+                    change clips := push(clips, clip)
+                }
+            }
+            change tracks := push(tracks, [track[0], track[1], track[2], clips])
+        } otherwise {
+            change tracks := push(tracks, track)
+        }
+    }
+    when not found_track { yield ["err", "DC-Project-0014", "track not found"] }
+    when not found_clip { yield ["err", "DC-Project-0015", "clip not found"] }
+    make result := [project[0], project[1], project[2], project[3], project[4], tracks, project[6]]
+    when not project_valid(result) { yield ["err", "DC-Project-0016", "split result violates project contract"] }
+    yield ["ok", result]
+}
+
+export craft project_remove_clip(project, track_id, clip_id) {
+    when not project_valid(project) { yield ["err", "DC-Project-0020", "invalid project"] }
+    vary found_track := false
+    vary found_clip := false
+    vary tracks := []
+    each track in project[5] {
+        when track[0] == track_id {
+            change found_track := true
+            vary clips := []
+            each clip in track[3] {
+                when clip[0] == clip_id { change found_clip := true }
+                otherwise { change clips := push(clips, clip) }
+            }
+            change tracks := push(tracks, [track[0], track[1], track[2], clips])
+        } otherwise { change tracks := push(tracks, track) }
+    }
+    when not found_track { yield ["err", "DC-Project-0021", "track not found"] }
+    when not found_clip { yield ["err", "DC-Project-0022", "clip not found"] }
+    yield ["ok", [project[0], project[1], project[2], project[3], project[4], tracks, project[6]]]
+}
+
+export craft project_move_clip(project, track_id, clip_id, new_position) {
+    when not project_valid(project) { yield ["err", "DC-Project-0030", "invalid project"] }
+    when not bounded_number(new_position, 0, MAX_SECONDS) { yield ["err", "DC-Project-0031", "invalid timeline position"] }
+    vary found_track := false
+    vary found_clip := false
+    vary tracks := []
+    each track in project[5] {
+        when track[0] == track_id {
+            change found_track := true
+            vary clips := []
+            each clip in track[3] {
+                when clip[0] == clip_id {
+                    change found_clip := true
+                    change clips := push(clips, [clip[0], clip[1], clip[2], new_position, clip[4], clip[5], clip[6], clip[7], clip[8], clip[9], clip[10], clip[11], clip[12]])
+                } otherwise { change clips := push(clips, clip) }
+            }
+            change tracks := push(tracks, [track[0], track[1], track[2], clips])
+        } otherwise { change tracks := push(tracks, track) }
+    }
+    when not found_track { yield ["err", "DC-Project-0032", "track not found"] }
+    when not found_clip { yield ["err", "DC-Project-0033", "clip not found"] }
+    make result := [project[0], project[1], project[2], project[3], project[4], tracks, project[6]]
+    when not project_valid(result) { yield ["err", "DC-Project-0034", "move result violates project contract"] }
+    yield ["ok", result]
+}
+
+export craft project_trim_clip(project, track_id, clip_id, source_in, source_out) {
+    when not project_valid(project) { yield ["err", "DC-Project-0040", "invalid project"] }
+    when not bounded_number(source_in, 0, MAX_SECONDS) or not bounded_number(source_out, 0, MAX_SECONDS) or source_out <= source_in {
+        yield ["err", "DC-Project-0041", "invalid source range"]
+    }
+    vary found_track := false
+    vary found_clip := false
+    vary tracks := []
+    each track in project[5] {
+        when track[0] == track_id {
+            change found_track := true
+            vary clips := []
+            each clip in track[3] {
+                when clip[0] == clip_id {
+                    change found_clip := true
+                    make duration := source_out - source_in
+                    vary fade_in := clip[7]
+                    vary fade_out := clip[8]
+                    when fade_in > duration { change fade_in := duration }
+                    when fade_out > duration { change fade_out := duration }
+                    when fade_in + fade_out > duration { change fade_out := duration - fade_in }
+                    change clips := push(clips, [clip[0], clip[1], clip[2], clip[3], source_in, source_out, clip[6], fade_in, fade_out, clip[9], clip[10], clip[11], clip[12]])
+                } otherwise { change clips := push(clips, clip) }
+            }
+            change tracks := push(tracks, [track[0], track[1], track[2], clips])
+        } otherwise { change tracks := push(tracks, track) }
+    }
+    when not found_track { yield ["err", "DC-Project-0042", "track not found"] }
+    when not found_clip { yield ["err", "DC-Project-0043", "clip not found"] }
+    make result := [project[0], project[1], project[2], project[3], project[4], tracks, project[6]]
+    when not project_valid(result) { yield ["err", "DC-Project-0044", "trim result violates project contract"] }
+    yield ["ok", result]
+}
+
+export PROJECT_SCHEMA

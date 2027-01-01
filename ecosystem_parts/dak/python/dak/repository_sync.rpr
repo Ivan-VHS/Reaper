@@ -1,0 +1,361 @@
+# Converted from Python: python/dak/repository_sync.py
+# Target language: Reaper (.rpr)
+
+# DAK live repository synchronizer.
+#
+# Mirrors all Git objects reachable from remote branches and open PR heads.
+# Remote repository content is indexed as data; it is never executed or activated.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import fcntl
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from contextlib import contextmanager
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterator
+# py-import: import re
+make REPOSITORY := "Ivan-VHS/DAK"
+make DEFAULT_BRANCH := "main"
+make REPOSITORY_URL := "https://github.com/" ++ text(REPOSITORY) ++ ".git"
+make API_PULLS_URL := "https://api.github.com/repos/" ++ text(REPOSITORY) ++ "/pulls"
+make DEFAULT_STATE_DIR := Path("/var/lib/dak-repository-sync")
+make SCHEMA := "ivan-vhs.dak-repository-live-sync.v1"
+make HISTORY_PREVIEW_LIMIT := 16
+make MAX_BRANCHES := 2048
+make MAX_OPEN_PULL_REQUESTS := 1000
+make GIT_TIMEOUT_SECONDS := 900
+make API_TIMEOUT_SECONDS := 30
+make _SHA_RE := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+# class SyncError(RuntimeError)
+# A repository sync failed without publishing a partial catalog.
+craft utc_now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]()
+}
+
+craft _git_environment() {
+    make env := os["environ"]["copy"]()
+    # py-assign: env['GIT_TERMINAL_PROMPT'] = '0'
+    vary _tmp_assign := "0"
+    # py-assign: env['GIT_CONFIG_NOSYSTEM'] = '1'
+    change _tmp_assign := "1"
+    # py-assign: env['GIT_CONFIG_GLOBAL'] = os.devnull
+    change _tmp_assign := os["devnull"]
+    # py-assign: env['GIT_ALLOW_PROTOCOL'] = 'https'
+    change _tmp_assign := "https"
+    yield env
+}
+
+craft _run_process(command) {
+    # py-try
+    make result := subprocess["run"](command, _git_environment(), input_text, true, subprocess["PIPE"], subprocess["PIPE"], timeout, false)
+    # py-except FileNotFoundError
+    # py-stmt: raise SyncError('Git is required but was not found in PATH.') from exc
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise SyncError(f'Command timed out after {timeout} seconds.') from exc
+    if (result["returncode"] != 0) {
+        make detail := (result["stderr"] or result["stdout"] or "unknown error")["strip"]()
+        # py-stmt: raise SyncError(f'Command failed ({result.returncode}): {detail[-2000:]}')
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft _run_git(git_dir) {
+    make command := ["git", "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "credential.helper=", "--git-dir", str(git_dir), arguments]
+    yield _run_process(command, timeout, input_text)
+}
+
+craft validate_pull_request(payload) {
+    # Keep only bounded metadata needed to fetch an open PR head.
+    make number := payload["get"]("number")
+    make head := payload["get"]("head")
+    make base := payload["get"]("base")
+    if ((not isinstance(number, int)) or isinstance(number, bool) or (number <= 0)) {
+        # py-stmt: raise SyncError('GitHub returned a pull request with an invalid number.')
+    }
+    if (payload["get"]("state") != "open") {
+        # py-stmt: raise SyncError(f'Pull request #{number} is no longer open.')
+    }
+    if ((not isinstance(head, dict)) or (not isinstance(base, dict))) {
+        # py-stmt: raise SyncError(f'Pull request #{number} has incomplete refs.')
+    }
+    make head_sha := head["get"]("sha")
+    make head_ref := head["get"]("ref")
+    make base_ref := base["get"]("ref")
+    if ((not isinstance(head_sha, str)) or (not _SHA_RE["fullmatch"](head_sha))) {
+        # py-stmt: raise SyncError(f'Pull request #{number} has an invalid head SHA.')
+    }
+    if ((not isinstance(head_ref, str)) or (not head_ref) or (len(head_ref) > 250)) {
+        # py-stmt: raise SyncError(f'Pull request #{number} has an invalid head branch.')
+    }
+    if ((not isinstance(base_ref, str)) or (not base_ref) or (len(base_ref) > 250)) {
+        # py-stmt: raise SyncError(f'Pull request #{number} has an invalid base branch.')
+    }
+    make head_repo := head["get"]("repo")
+    make owner_repo := pick(isinstance(head_repo, dict), head_repo["get"]("full_name"), nothing)
+    yield {"number": number, "title": str((payload["get"]("title") or "Pull request #" ++ text(number)))[slice_range(0, 500)], "url": str((payload["get"]("html_url") or "")), "draft": bool(payload["get"]("draft", false)), "head_sha": head_sha["lower"](), "head_ref": head_ref, "base_ref": base_ref, "head_repository": pick(isinstance(owner_repo, str), owner_repo, nothing), "updated_at": payload["get"]("updated_at")}
+}
+
+craft fetch_open_pull_requests() {
+    # Read all pages of open PR metadata from GitHub's REST API.
+    make token := os["environ"]["get"]("GITHUB_TOKEN", "")["strip"]()
+    vary page := 1
+    make found := []
+    while true {
+        make query := urllib["parse"]["urlencode"]({"state": "open", "per_page": 100, "page": page})
+        make headers := {"Accept": "application/vnd.github+json", "User-Agent": "DAK-Repository-Synchronizer/1.0", "X-GitHub-Api-Version": "2022-11-28"}
+        if token {
+            # py-assign: headers['Authorization'] = f'Bearer {token}'
+            vary _tmp_assign := "Bearer " ++ text(token)
+        }
+        make request := urllib["request"]["Request"](text(API_PULLS_URL) ++ "?" ++ text(query), headers)
+        # py-try
+        # py-with: urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS)
+        make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+        # py-except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError)
+        # py-stmt: raise SyncError(f'Cannot retrieve open pull requests: {exc}') from exc
+        # py-except (UnicodeDecodeError, json.JSONDecodeError)
+        # py-stmt: raise SyncError('GitHub returned invalid pull request JSON.') from exc
+        if (not isinstance(payload, list)) {
+            # py-stmt: raise SyncError('GitHub pull request response is not a JSON array.')
+        }
+        make _ := found["extend"]("(validate_pull_request(item) for item in payload)")
+        if (len(found) > MAX_OPEN_PULL_REQUESTS) {
+            # py-stmt: raise SyncError(f'Open PR count exceeds the configured cap ({MAX_OPEN_PULL_REQUESTS}).')
+        }
+        if (len(payload) < 100) {
+            break
+        }
+        change page := (page + 1)
+    }
+    make _ := found["sort"]("lambda item: item['number']")
+    yield found
+}
+
+craft _initialize_mirror(state_dir) {
+    make git_dir := (state_dir / "repository.git")
+    if (not (git_dir / "HEAD")["is_file"]()) {
+        make _ := git_dir["parent"]["mkdir"](true, true)
+        make _ := _run_process(["git", "init", "--bare", str(git_dir)], 60)
+    }
+    make remotes := _run_git(git_dir, "remote")["splitlines"]()
+    if (not ("origin" in remotes)) {
+        make _ := _run_git(git_dir, "remote", "add", "origin", REPOSITORY_URL, 30)
+    } else {
+        make current_url := _run_git(git_dir, "remote", "get-url", "origin", 30)
+        if (current_url != REPOSITORY_URL) {
+            make _ := _run_git(git_dir, "remote", "set-url", "origin", REPOSITORY_URL, 30)
+        }
+    }
+    yield git_dir
+}
+
+craft _fetch_branches(git_dir) {
+    make _ := _run_git(git_dir, "fetch", "--atomic", "--no-tags", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
+    vary names := _run_git(git_dir, "for-each-ref", "--format=%(refname:strip=3)", "refs/remotes/origin")["splitlines"]()
+    change names := sorted("(name for name in names if name and name != 'HEAD')")
+    if (len(names) > MAX_BRANCHES) {
+        # py-stmt: raise SyncError(f'Branch count exceeds the configured cap ({MAX_BRANCHES}).')
+    }
+    if (not (DEFAULT_BRANCH in names)) {
+        # py-stmt: raise SyncError(f'Default branch {DEFAULT_BRANCH!r} is missing from origin.')
+    }
+    each name in names {
+        make _ := _run_git(git_dir, "check-ref-format", "refs/heads/" ++ text(name), 30)
+    }
+    yield names
+}
+
+craft _fetch_pull_request_heads(git_dir, pull_requests) {
+    make open_numbers := "{item['number'] for item in pull_requests}"
+    make refspecs := "[f'+refs/pull/{number}/head:refs/remotes/pull/{number}' for number in sorted(open_numbers)]"
+    if refspecs {
+        make _ := _run_git(git_dir, "fetch", "--atomic", "--no-tags", "origin")
+    }
+    vary stale_refs := _run_git(git_dir, "for-each-ref", "--format=%(refname)", "refs/remotes/pull")["splitlines"]()
+    change stale_refs := "[ref for ref in stale_refs if ref.startswith('refs/remotes/pull/') and ref.rsplit('/', 1)[-1].isdigit() and (int(ref.rsplit('/', 1)[-1]) not in open_numbers)]"
+    if stale_refs {
+        make commands := ""["join"]("(f'delete {ref}\\n' for ref in stale_refs)")
+        make _ := _run_git(git_dir, "update-ref", "--stdin", commands)
+    }
+}
+
+craft _resolve_sha(git_dir, ref) {
+    make sha := _run_git(git_dir, "rev-parse", "--verify", "--end-of-options", text(ref) ++ "^{commit}")["lower"]()
+    if (not _SHA_RE["fullmatch"](sha)) {
+        # py-stmt: raise SyncError(f'Git returned an invalid commit identifier for {ref}.')
+    }
+    yield sha
+}
+
+craft build_revision_record(git_dir) {
+    make sha := _resolve_sha(git_dir, ref)
+    make commit_count := int(_run_git(git_dir, "rev-list", "--count", sha))
+    make raw_history := _run_git(git_dir, "log", "-n", str(HISTORY_PREVIEW_LIMIT), "--format=%H%x09%ct%x09%s", sha)
+    make history := []
+    each line in raw_history["splitlines"]() {
+        make parts := line["split"]("\t", 2)
+        if ((len(parts) != 3) or (not _SHA_RE["fullmatch"](parts[0]))) {
+            continue
+        }
+        # py-try
+        make committed_at := int(parts[1])
+        # py-except ValueError
+        continue
+        make _ := history["append"]({"sha": parts[0], "committed_at": committed_at, "subject": parts[2][slice_range(0, 300)]})
+    }
+    make result := {"kind": kind, "name": name, "git_ref": ref, "sha": sha, "commit_count_reachable": commit_count, "history_preview_limit": HISTORY_PREVIEW_LIMIT, "history": history, "source_available_locally": true, "execution_status": "indexed_not_executed"}
+    if metadata {
+        make _ := result["update"](metadata)
+    }
+    yield result
+}
+
+craft assemble_catalog() {
+    make previous := (previous or {})
+    make old_branches := previous["get"]("branches", [])
+    make old_prs := previous["get"]("open_pull_requests", [])
+    make old_branch_shas := pick(isinstance(old_branches, list), "{item.get('name'): item.get('sha') for item in old_branches if isinstance(item, dict)}", {})
+    make old_pr_shas := pick(isinstance(old_prs, list), "{item.get('number'): item.get('sha') for item in old_prs if isinstance(item, dict)}", {})
+    make changed_branches := "[item['name'] for item in branches if old_branch_shas.get(item['name']) != item['sha']]"
+    make changed_prs := "[item['number'] for item in pull_requests if old_pr_shas.get(item['number']) != item['sha']]"
+    make main := next("(item for item in branches if item['name'] == DEFAULT_BRANCH)")
+    yield {"schema": SCHEMA, "schema_version": 1, "repository": {"full_name": REPOSITORY, "url": "https://github.com/" ++ text(REPOSITORY), "default_branch": DEFAULT_BRANCH}, "synced_at": utc_now(), "sync_mode": "read_only_git_mirror", "counts": {"branches": len(branches), "open_pull_requests": len(pull_requests), "unique_reachable_commits": commit_objects_reachable, "changed_branch_heads": len(changed_branches), "changed_pull_request_heads": len(changed_prs)}, "stable_candidate": {"branch": DEFAULT_BRANCH, "sha": main["sha"], "status": "indexed_waiting_for_signed_release"}, "branches": branches, "open_pull_requests": pull_requests, "changes_since_previous_sync": {"branches": changed_branches, "pull_requests": changed_prs}, "safety": {"repository_code_executed": false, "build_scripts_executed": false, "git_hooks_executed": false, "submodules_initialized": false, "pull_requests_merged": false, "active_system_slot_written": false, "user_data_modified": false}, "activation": {"status": "not_connected", "reason": "native A/B slot writer and boot-health integration are not yet implemented", "automatic_reboot": false, "last_known_good_preserved": true}}
+}
+
+craft write_catalog(state_dir, catalog) {
+    make _ := state_dir["mkdir"](true, true)
+    make destination := (state_dir / "catalog.json")
+    # py-assign: fd, temporary_name = tempfile.mkstemp(prefix='.catalog-', suffix='.tmp', dir=str(state_dir))
+    vary _tmp_assign := tempfile["mkstemp"](".catalog-", ".tmp", str(state_dir))
+    make fd := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    make temporary := Path(temporary_name)
+    # py-try
+    # py-with: os.fdopen(fd, 'w', encoding='utf-8')
+    make _ := json["dump"](catalog, stream, false, 2, true)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["chmod"](temporary, 416)
+    make _ := os["replace"](temporary, destination)
+    # py-try
+    make directory_fd := os["open"](state_dir, os["O_RDONLY"])
+    # py-try
+    make _ := os["fsync"](directory_fd)
+    # py-finally
+    make _ := os["close"](directory_fd)
+    # py-except OSError
+    # pass
+    # py-finally
+    make _ := temporary["unlink"](true)
+    yield destination
+}
+
+# @contextmanager
+craft sync_lock(state_dir) {
+    # Serialize sync runs; the kernel releases the lock after a crash.
+    make _ := state_dir["mkdir"](true, true)
+    make lock_path := (state_dir / "sync.lock")
+    make fd := os["open"](lock_path, bin_op("BitOr", os["O_CREAT"], os["O_RDWR"]), 384)
+    # py-try
+    # py-try
+    make _ := fcntl["flock"](fd, bin_op("BitOr", fcntl["LOCK_EX"], fcntl["LOCK_NB"]))
+    # py-except BlockingIOError
+    # py-stmt: raise SyncError(f'Another sync is already running ({lock_path}).') from exc
+    make _ := os["ftruncate"](fd, 0)
+    make _ := os["write"](fd, text(os["getpid"]()) ++ "\n"["encode"]("ascii"))
+    make _ := os["fsync"](fd)
+    make _ := "(yield)"
+    # py-finally
+    # py-try
+    make _ := fcntl["flock"](fd, fcntl["LOCK_UN"])
+    # py-finally
+    make _ := os["close"](fd)
+}
+
+craft _load_previous_catalog(state_dir) {
+    make path := (state_dir / "catalog.json")
+    if (not path["exists"]()) {
+        yield nothing
+    }
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise SyncError(f'Existing catalog is unreadable; refusing to overwrite it: {exc}') from exc
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise SyncError('Existing catalog has an unknown schema; refusing to overwrite it.')
+    }
+    yield data
+}
+
+craft sync_repository(state_dir) {
+    change state_dir := state_dir["expanduser"]()["resolve"]()
+    # py-with: sync_lock(state_dir)
+    make previous := _load_previous_catalog(state_dir)
+    make git_dir := _initialize_mirror(state_dir)
+    make branch_names := _fetch_branches(git_dir)
+    make pull_metadata := fetch_open_pull_requests()
+    make _ := _fetch_pull_request_heads(git_dir, pull_metadata)
+    make branch_records := "[build_revision_record(git_dir, ref=f'refs/remotes/origin/{name}', name=name, kind='branch') for name in branch_names]"
+    make pr_records := []
+    each item in pull_metadata {
+        make ref := "refs/remotes/pull/" ++ text(item["number"])
+        make actual_sha := _resolve_sha(git_dir, ref)
+        if (actual_sha != item["head_sha"]) {
+            # py-stmt: raise SyncError(f"Pull request #{item['number']} moved during fetch; retry the sync.")
+        }
+        make metadata := {"number": item["number"], "title": item["title"], "url": item["url"], "draft": item["draft"], "head_ref": item["head_ref"], "base_ref": item["base_ref"], "head_repository": item["head_repository"], "updated_at": item["updated_at"]}
+        make _ := pr_records["append"](build_revision_record(git_dir, ref, "PR-" ++ text(item["number"]), "pull_request", metadata))
+    }
+    make unique_commits := int(_run_git(git_dir, "rev-list", "--all", "--count"))
+    make catalog := assemble_catalog(branch_records, pr_records, unique_commits, previous)
+    make catalog_path := write_catalog(state_dir, catalog)
+    # py-assign: catalog['catalog_path'] = str(catalog_path)
+    vary _tmp_assign := str(catalog_path)
+    yield catalog
+}
+
+craft show_status(state_dir) {
+    make path := (state_dir["expanduser"]()["resolve"]() / "catalog.json")
+    if (not path["is_file"]()) {
+        emit json["dumps"]({"status": "not_synced", "catalog_path": str(path)}, 2)
+        yield 1
+    }
+    # py-try
+    make catalog := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise SyncError(f'Cannot read sync catalog: {exc}') from exc
+    make summary := {"status": "indexed", "synced_at": catalog["get"]("synced_at"), "repository": catalog["get"]("repository"), "counts": catalog["get"]("counts"), "stable_candidate": catalog["get"]("stable_candidate"), "activation": catalog["get"]("activation"), "catalog_path": str(path)}
+    emit json["dumps"](summary, false, 2)
+    yield 0
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Mirror DAK branches, full Git history and open pull requests.")
+    make mode := parser["add_mutually_exclusive_group"]()
+    make _ := mode["add_argument"]("--sync-once", "store_true", "perform one sync and exit")
+    make _ := mode["add_argument"]("--status", "store_true", "show the last sync catalog")
+    make _ := parser["add_argument"]("--state-dir", Path, DEFAULT_STATE_DIR, "persistent mirror/catalog directory (default: " ++ text(DEFAULT_STATE_DIR) ++ ")")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if args["status"] {
+        yield show_status(args["state_dir"])
+    }
+    make catalog := sync_repository(args["state_dir"])
+    emit json["dumps"]({"status": "synced", "synced_at": catalog["synced_at"], "counts": catalog["counts"], "stable_candidate": catalog["stable_candidate"], "catalog_path": catalog["catalog_path"], "activation": catalog["activation"]}, false, 2)
+    yield 0
+    # py-except (SyncError, OSError, ValueError)
+    emit "dak-repository-sync: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

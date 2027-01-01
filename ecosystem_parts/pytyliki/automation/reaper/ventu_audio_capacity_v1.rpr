@@ -1,0 +1,186 @@
+# Ventu offline-worker capacity adapter — Reaper policy over Pytyliki native evidence.
+# Telemetry fields are populated from pl_arena_get_stats() and the processor snapshot.
+# No DSP, audio file I/O, device access, or inference is performed in this module.
+
+make VENTU_JOB_SCHEMA := "ventu.audio-job.v1"
+make VENTU_TELEMETRY_SCHEMA := "pytyliki.arena-telemetry.v1"
+make VENTU_CAPACITY_SCHEMA := "ventu.audio-capacity.v1"
+make VENTU_MAX_FRAMES := 20000000
+make VENTU_MAX_MEMORY_BYTES := 268435456
+make VENTU_MAX_STEPS := 100000000
+make VENTU_MAX_RENDER_US := 120000000
+make VENTU_MAX_ALLOCATIONS := 1000000
+
+craft ventu_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# [schema, request_id, sample_rate, channels, frames, seed, step_budget,
+#  memory_budget_bytes, buffer_copies, mode, external_upload, realtime_callback]
+craft ventu_validate_audio_job(job) {
+    when kind(job) != "list" or size(job) != 12 {
+        yield "PYT-VNTU-E0001: audio job must contain 12 fields"
+    }
+    when job[0] != VENTU_JOB_SCHEMA {
+        yield "PYT-VNTU-E0002: unsupported audio job schema"
+    }
+    when kind(job[1]) != "text" or size(job[1]) == 0 {
+        yield "PYT-VNTU-E0003: request identity is required"
+    }
+    when not ventu_integer_between(job[2], 8000, 192000) {
+        yield "PYT-VNTU-E0004: sample rate outside 8000..192000 Hz"
+    }
+    when not contains([1, 2], job[3]) {
+        yield "PYT-VNTU-E0005: only mono/stereo offline work is admitted"
+    }
+    when not ventu_integer_between(job[4], 1, VENTU_MAX_FRAMES) {
+        yield "PYT-VNTU-E0006: frame count exceeds the 20-million-frame limit"
+    }
+    when not ventu_integer_between(job[5], 0, 4294967295) {
+        yield "PYT-VNTU-E0007: generation seed must be a u32"
+    }
+    when not ventu_integer_between(job[6], 1, VENTU_MAX_STEPS) {
+        yield "PYT-VNTU-E0008: operation budget outside the supported range"
+    }
+    when not ventu_integer_between(job[7], 16777216, VENTU_MAX_MEMORY_BYTES) {
+        yield "PYT-VNTU-E0009: memory budget must be 16..256 MiB"
+    }
+    when not ventu_integer_between(job[8], 2, 4) {
+        yield "PYT-VNTU-E0010: buffer-copy count must be 2..4"
+    }
+    when not contains(["offline_worker", "offline_batch"], job[9]) {
+        yield "PYT-VNTU-E0011: only offline worker/batch mode is supported"
+    }
+    when job[10] != false or job[11] != false {
+        yield "PYT-VNTU-E0012: external upload and real-time callbacks are denied"
+    }
+    yield ""
+}
+
+# [schema, request_id, cpu_load_permille, arena_capacity_bytes, arena_used_bytes,
+#  arena_peak_used_bytes, elapsed_us, operation_count, allocation_count]
+craft ventu_validate_arena_telemetry(telemetry) {
+    when kind(telemetry) != "list" or size(telemetry) != 9 {
+        yield "PYT-VNTU-E0020: Pytyliki arena telemetry must contain 9 fields"
+    }
+    when telemetry[0] != VENTU_TELEMETRY_SCHEMA {
+        yield "PYT-VNTU-E0021: unsupported Pytyliki arena telemetry schema"
+    }
+    when kind(telemetry[1]) != "text" or size(telemetry[1]) == 0 {
+        yield "PYT-VNTU-E0022: telemetry request identity is required"
+    }
+    when not ventu_integer_between(telemetry[2], 0, 1000) {
+        yield "PYT-VNTU-E0023: CPU load must be 0..1000 permille"
+    }
+    when not ventu_integer_between(telemetry[3], 1, VENTU_MAX_MEMORY_BYTES) {
+        yield "PYT-VNTU-E0024: arena capacity must be 1..256 MiB"
+    }
+    when not ventu_integer_between(telemetry[4], 0, telemetry[3]) or
+         not ventu_integer_between(telemetry[5], telemetry[4], telemetry[3]) {
+        yield "PYT-VNTU-E0025: arena used/peak statistics are inconsistent"
+    }
+    when not ventu_integer_between(telemetry[6], 0, VENTU_MAX_RENDER_US) {
+        yield "PYT-VNTU-E0026: elapsed time exceeds the two-minute render observation budget"
+    }
+    when not ventu_integer_between(telemetry[7], 0, VENTU_MAX_STEPS) {
+        yield "PYT-VNTU-E0027: observed operation count is outside the supported range"
+    }
+    when not ventu_integer_between(telemetry[8], 0, VENTU_MAX_ALLOCATIONS) {
+        yield "PYT-VNTU-E0028: arena allocation count is outside the supported range"
+    }
+    yield ""
+}
+
+# Return [decision, explanation, required_bytes, versioned_capacity_record].
+craft ventu_audio_capacity_plan(job, telemetry) {
+    make job_error := ventu_validate_audio_job(job)
+    make telemetry_error := ventu_validate_arena_telemetry(telemetry)
+    when job_error != "" { yield ["REJECT", job_error, 0, []] }
+    when telemetry_error != "" { yield ["REJECT", telemetry_error, 0, []] }
+    when telemetry[1] != job[1] {
+        yield ["REJECT", "PYT-VNTU-E0030: telemetry belongs to a different request", 0, []]
+    }
+
+    make required_bytes := job[4] * job[3] * 4 * job[8]
+    when required_bytes > job[7] or required_bytes > telemetry[3] {
+        yield ["DEFER", "PYT-VNTU-E0031: estimated audio working set exceeds the declared Pytyliki arena budget",
+               required_bytes,
+               [VENTU_CAPACITY_SCHEMA, job[1], "DEFER", job[9],
+                telemetry[5], job[7], false, false]]
+    }
+    when telemetry[5] > job[7] {
+        yield ["DEFER", "PYT-VNTU-E0032: observed arena high-water mark exceeds the request budget",
+               required_bytes,
+               [VENTU_CAPACITY_SCHEMA, job[1], "DEFER", job[9],
+                telemetry[5], job[7], false, false]]
+    }
+    when telemetry[2] > 850 {
+        yield ["DEFER", "PYT-VNTU-E0033: processor load exceeds the 850 permille admission threshold",
+               required_bytes,
+               [VENTU_CAPACITY_SCHEMA, job[1], "DEFER", job[9],
+                telemetry[5], job[7], false, false]]
+    }
+    when telemetry[7] > job[6] {
+        yield ["DEFER", "PYT-VNTU-E0034: measured work exceeds the declared step budget",
+               required_bytes,
+               [VENTU_CAPACITY_SCHEMA, job[1], "DEFER", job[9],
+                telemetry[5], job[7], false, false]]
+    }
+    when telemetry[6] > VENTU_MAX_RENDER_US {
+        yield ["DEFER", "PYT-VNTU-E0035: observed offline render exceeds the two-minute budget",
+               required_bytes,
+               [VENTU_CAPACITY_SCHEMA, job[1], "DEFER", job[9],
+                telemetry[5], job[7], false, false]]
+    }
+    yield ["ALLOW", "PYTYLIKI_ARENA_WITHIN_BUDGET", required_bytes,
+           [VENTU_CAPACITY_SCHEMA, job[1], "ALLOW", job[9],
+            telemetry[5], job[7], false, false]]
+}
+
+make valid_job := [
+    VENTU_JOB_SCHEMA, "ventu-render-001", 48000, 2, 512000,
+    1337, 5000000, 134217728, 3, "offline_worker", false, false
+]
+make oversize_job := [
+    VENTU_JOB_SCHEMA, "ventu-render-002", 48000, 2, 20000000,
+    1337, 5000000, 134217728, 3, "offline_worker", false, false
+]
+make realtime_job := [
+    VENTU_JOB_SCHEMA, "ventu-render-003", 48000, 2, 512000,
+    1337, 5000000, 134217728, 3, "offline_worker", false, true
+]
+make valid_telemetry := [
+    VENTU_TELEMETRY_SCHEMA, "ventu-render-001", 420, 134217728,
+    12000000, 24000000, 1200000, 1000000, 128
+]
+make saturated_telemetry := [
+    VENTU_TELEMETRY_SCHEMA, "ventu-render-001", 910, 134217728,
+    12000000, 24000000, 1200000, 1000000, 128
+]
+make mismatched_telemetry := [
+    VENTU_TELEMETRY_SCHEMA, "other-render", 420, 134217728,
+    12000000, 24000000, 1200000, 1000000, 128
+]
+make corrupt_telemetry := [
+    VENTU_TELEMETRY_SCHEMA, "ventu-render-001", 420, 134217728,
+    140000000, 150000000, 1200000, 1000000, 128
+]
+
+make allowed := ventu_audio_capacity_plan(valid_job, valid_telemetry)
+make oversize := ventu_audio_capacity_plan(oversize_job, valid_telemetry)
+make saturated := ventu_audio_capacity_plan(valid_job, saturated_telemetry)
+make mismatched := ventu_audio_capacity_plan(valid_job, mismatched_telemetry)
+
+assert(allowed[0] == "ALLOW", "valid offline job should fit measured arena capacity")
+assert(allowed[3][0] == VENTU_CAPACITY_SCHEMA, "capacity handoff schema must be stable")
+assert(allowed[3][2] == "ALLOW", "allowed capacity record must carry ALLOW")
+assert(oversize[0] == "DEFER", "oversized audio working set must be deferred")
+assert(saturated[0] == "DEFER", "high processor load must defer an offline render")
+assert(mismatched[0] == "REJECT", "telemetry for another render must be rejected")
+assert(ventu_validate_audio_job(realtime_job) == "PYT-VNTU-E0012: external upload and real-time callbacks are denied",
+       "real-time work must be denied")
+assert(ventu_validate_arena_telemetry(corrupt_telemetry) == "PYT-VNTU-E0025: arena used/peak statistics are inconsistent",
+       "corrupt arena evidence must be rejected")
+
+emit "PYTYLIKI_VENTU_AUDIO_CAPACITY_V1:PASS"

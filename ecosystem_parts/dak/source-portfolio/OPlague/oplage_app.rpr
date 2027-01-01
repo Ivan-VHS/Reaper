@@ -1,0 +1,811 @@
+# Converted from Python: source-portfolio/OPlague/oplage_app.py
+# Target language: Reaper (.rpr)
+
+# OPlague Windows device and driver management workbench.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import subprocess
+# py-import: import tkinter as tk
+# py-import: from tkinter import font as tkfont
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from tools.authenticode_inspector import inspect_signatures
+# py-import: import importlib.util as _importlib_util
+make _theme_path := Path(__file__)["with_name"]("ui_theme.py")
+make _theme_spec := _importlib_util["spec_from_file_location"]("_oplague_root_ui_theme", _theme_path)
+if ((_theme_spec == nothing) or (_theme_spec["loader"] == nothing)) {
+    # py-stmt: raise ImportError(f'cannot load OPlague root UI theme from {_theme_path}')
+}
+make _root_ui_theme := _importlib_util["module_from_spec"](_theme_spec)
+make _ := _theme_spec["loader"]["exec_module"](_root_ui_theme)
+make apply_ui_theme := _root_ui_theme["apply_ui_theme"]
+make set_dpi_awareness := _root_ui_theme["set_dpi_awareness"]
+# py-import: from tools.i18n import LocaleContext
+# py-import: from ui_motion import MotionController, MotionPreferences, fade_in_window
+# py-import: from budget_planner import open_budget_planner
+# py-import: from typing import Any
+# py-import: from tools.ui_theme import apply_theme as apply_anatidae_theme, toggle_theme
+# py-import: import oplague as package_inspection
+make MAX_PACKAGE_BYTES := package_inspection["MAX_PACKAGE_BYTES"]
+make MAX_ARCHIVE_ENTRIES := package_inspection["MAX_ARCHIVE_ENTRIES"]
+make MAX_EXPANDED_BYTES := package_inspection["MAX_EXPANDED_BYTES"]
+make MAX_INF_BYTES := package_inspection["MAX_INF_BYTES"]
+make MAX_COMPRESSION_RATIO := package_inspection["MAX_COMPRESSION_RATIO"]
+make inspect_package := package_inspection["inspect_package"]
+make parse_inf_text := package_inspection["parse_inf_text"]
+# py-import: from tools.report_composer import compose_inspection_reports
+# py-import: from tools.inspection_batch import inspect_batch
+# py-import: from tools.metric_analysis import analyze_device_profiles
+# py-import: from tools.device_graph import build_dry_run_plan
+# py-import: from tools.report_export import render_report
+# py-import: from tools.authenticode import inspect_authenticode_files
+# py-import: from oplague.device_management_ui import DeviceManagementPanel
+make TEXT_SIZE_MIN := 9
+make TEXT_SIZE_MAX := 18
+make NATURAL_THEME_OPTIONS := {"01 · Вулканический янтарь": "triad-1-volcanic-amber", "02 · Фьорд и медь": "triad-2-fjord-copper", "03 · Хвоя и шафран": "triad-3-pine-saffron", "04 · Альпийский кобальт": "triad-4-alpine-cobalt", "05 · Дюна и терракота": "triad-5-dune-terracotta", "06 · Эвкалипт и коралл": "triad-6-eucalyptus-coral", "07 · Океанская биолюминесценция": "triad-7-ocean-bioluminescence", "08 · Инжир и нектар": "triad-8-fig-nectar", "09 · Базальт и мох": "triad-9-basalt-moss"}
+craft bounded_text_size(current, delta) {
+    yield max(TEXT_SIZE_MIN, min(TEXT_SIZE_MAX, (int(current) + int(delta))))
+}
+
+craft list_pnp_devices(timeout_seconds) {
+    # Read local Plug and Play data through a fixed Windows CIM query.
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Hardware inventory is currently available only on Windows')
+    }
+    make command := "$ErrorActionPreference = 'Stop'; $devices = @(Get-CimInstance -ClassName Win32_PnPEntity | Select-Object Name, Status, Manufacturer, PNPDeviceID); ConvertTo-Json -InputObject $devices -Depth 3 -Compress"
+    make result := subprocess["run"](["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command], true, true, "utf-8", "replace", timeout_seconds, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'Windows device query failed')
+    }
+    make output := result["stdout"]["strip"]()["lstrip"]("﻿")
+    if (not output) {
+        yield []
+    }
+    vary payload := json["loads"](output)
+    if isinstance(payload, dict) {
+        change payload := [payload]
+    }
+    if (not isinstance(payload, list)) {
+        # py-stmt: raise RuntimeError('Unexpected device inventory response')
+    }
+    yield "[{'name': str(row.get('Name') or 'Unknown device'), 'status': str(row.get('Status') or 'Unknown'), 'manufacturer': str(row.get('Manufacturer') or ''), 'pnp_id': str(row.get('PNPDeviceID') or '')} for row in payload if isinstance(row, dict)]"
+}
+
+craft _driver_records_from_report(report) {
+    # Turn inspected INF model declarations into candidate-only driver records.
+    make items := []
+    if (report["get"]("format") == "INF") {
+        make _ := items["append"]([report["get"]("file_name", "driver.inf"), report["get"]("compatibility", {})])
+    } else {
+        each inf in report["get"]("inf_files", []) {
+            if isinstance(inf, dict) {
+                make _ := items["append"]([inf["get"]("file", "driver.inf"), inf["get"]("compatibility", {})])
+            }
+        }
+    }
+    make records := []
+    each _item in items {
+        if (not isinstance(compatibility, dict)) {
+            continue
+        }
+        make ids := compatibility["get"]("hardware_ids", [])
+        if (not ids) {
+            continue
+        }
+        make digest := str(report["get"]("sha256", "unknown"))
+        make _ := records["append"]({"driver_id": text(digest[slice_range(0, 16)]) ++ ":" ++ text(filename), "package_name": str(report["get"]("file_name", filename)), "package_sha256": digest, "hardware_ids": ids, "architectures": compatibility["get"]("architectures", ["unspecified"])})
+    }
+    yield records
+}
+
+craft _fit_window_16_9(window) {
+    # Center a 16:9 workspace inside the monitor work area, not behind the taskbar.
+    make _ := window["update_idletasks"]()
+    # py-assign: left = top = 0
+    vary _tmp_assign := 0
+    make left := _tmp_assign
+    make top := _tmp_assign
+    make screen_width := max(640, int(window["winfo_screenwidth"]()))
+    make screen_height := max(480, int(window["winfo_screenheight"]()))
+    # py-assign: work_width, work_height = (screen_width, screen_height)
+    change _tmp_assign := [screen_width, screen_height]
+    make work_width := _tmp_assign[0]
+    make work_height := _tmp_assign[1]
+    if (os["name"] == "nt") {
+        # class _Rect(ctypes.Structure)
+        make _fields_ := [["left", ctypes["c_long"]], ["top", ctypes["c_long"]], ["right", ctypes["c_long"]], ["bottom", ctypes["c_long"]]]
+        make rect := _Rect()
+        # py-try
+        make get_work_area := ctypes["windll"]["user32"]["SystemParametersInfoW"]
+        if get_work_area(48, 0, ctypes["byref"](rect), 0) {
+            # py-assign: left, top = (int(rect.left), int(rect.top))
+            change _tmp_assign := [int(rect["left"]), int(rect["top"])]
+            change left := _tmp_assign[0]
+            change top := _tmp_assign[1]
+            change work_width := max(640, int((rect["right"] - rect["left"])))
+            change work_height := max(480, int((rect["bottom"] - rect["top"])))
+        }
+        # py-except (AttributeError, OSError, TypeError)
+        # pass
+    }
+    make max_width := min(int((work_width * 0.94)), 2560)
+    make max_height := min(int((work_height * 0.92)), 1440)
+    make units := max(40, min((max_width // 16), (max_height // 9)))
+    # py-assign: width, height = (16 * units, 9 * units)
+    change _tmp_assign := [(16 * units), (9 * units)]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make x := (left + max(0, ((work_width - width) // 2)))
+    make y := (top + max(0, ((work_height - height) // 2)))
+    make _ := window["geometry"](text(width) ++ "x" ++ text(height) ++ "+" ++ text(x) ++ "+" ++ text(y))
+}
+
+# class OPlagueApp(tk.Tk)
+craft OPlagueApp____init__(self) {
+    make _ := set_dpi_awareness()
+    make _ := super()["__init__"]()
+    # py-assign: self.locale = LocaleContext.load()
+    vary _tmp_assign := LocaleContext["load"]()
+    make _ := self["title"]((self["locale"]["message"]("oplague.window.title") + " · Ivan-VHS"))
+    make _ := self["minsize"](760, 520)
+    # py-assign: self._theme_mode = os.environ.get('MORA_THEME_MODE', 'dark').strip().casefold()
+    change _tmp_assign := os["environ"]["get"]("MORA_THEME_MODE", "dark")["strip"]()["casefold"]()
+    if (not (self["_theme_mode"] in ["light", "dark"])) {
+        # py-assign: self._theme_mode = 'dark'
+        change _tmp_assign := "dark"
+    }
+    # py-assign: self._text_size = 10
+    change _tmp_assign := 10
+    # py-assign: self._mono_font = tkfont.Font(self, family='Consolas', size=self._text_size)
+    change _tmp_assign := tkfont["Font"](self, "Consolas", self["_text_size"])
+    # py-ann: self._device_sort_state: dict[str, bool] = {}
+    make header := ttk["Frame"](self, "Hero.TFrame", [20, 14])
+    make _ := header["pack"]("x", 14, [12, 8])
+    make _ := ttk["Label"](header, "OPLAGUE", "HeroTitle.TLabel")["pack"]("left")
+    make _ := ttk["Label"](header, self["locale"]["message"]("oplague.header.subtitle"), "Eyebrow.TLabel")["pack"]("left", 16)
+    make _ := ttk["Label"](header, "DUCK", "Brand.TLabel")["pack"]("right")
+    # py-assign: self.theme_button = ttk.Button(header, text=f'MORA {self._theme_mode.title()}', command=self.toggle_visual_theme)
+    change _tmp_assign := ttk["Button"](header, "MORA " ++ text(self["_theme_mode"]["title"]()), self["toggle_visual_theme"])
+    make _ := self["theme_button"]["pack"]("right", [0, 8])
+    # py-assign: self.motion_button = ttk.Button(header, text='Движение · Ctrl+,', command=self.show_motion_settings)
+    change _tmp_assign := ttk["Button"](header, "Движение · Ctrl+,", self["show_motion_settings"])
+    make _ := ttk["Button"](header, "Профиль качества", self["show_project_quality"])["pack"]("right", [0, 8])
+    make _ := self["motion_button"]["pack"]("right", [0, 8])
+    # py-assign: self.budget_button = ttk.Button(header, text='Бюджет 500 грн', command=lambda: open_budget_planner(self))
+    change _tmp_assign := ttk["Button"](header, "Бюджет 500 грн", "lambda: open_budget_planner(self)")
+    make _ := self["budget_button"]["pack"]("right", [0, 8])
+    # py-assign: self.drapery_accent = DraperyAccent(self, app_key='oplague', height=36)
+    change _tmp_assign := DraperyAccent(self, "oplague", 36)
+    make _ := self["drapery_accent"]["pack"]("x", 14, [0, 8])
+    # py-assign: self.tabs = ttk.Notebook(self)
+    change _tmp_assign := ttk["Notebook"](self)
+    make _ := self["tabs"]["pack"]("both", true, 14, [0, 10])
+    make inventory := ttk["Frame"](self["tabs"], 12)
+    make packages := ttk["Frame"](self["tabs"], 12)
+    make _ := self["tabs"]["add"](inventory, "Устройства")
+    make _ := self["tabs"]["add"](packages, "Проверка пакетов")
+    make management := DeviceManagementPanel(self["tabs"])
+    make _ := self["tabs"]["add"](management, "Управление устройствами и драйверами")
+    # py-ann: self.device_rows: list[dict[str, str]] = []
+    # py-ann: self.inspected_drivers: list[dict[str, Any]] = []
+    make metrics := ttk["Frame"](self["tabs"], 12)
+    make _ := self["tabs"]["add"](metrics, "Лаборатория метрик")
+    make compatibility := ttk["Frame"](self["tabs"], 12)
+    make _ := self["tabs"]["add"](compatibility, "Проверка совместимости")
+    make hardware_stack := ttk["Frame"](self["tabs"], 12)
+    make _ := self["tabs"]["add"](hardware_stack, "Железо / Игры")
+    make _ := ttk["Label"](compatibility, "Сопоставление выполняется только по точным аппаратным идентификаторам INF. Кандидат не является заключением о совместимости или безопасности; операции с драйверами не выполняются.", "Muted.TLabel", 1000)["pack"]("w", [0, 8])
+    make _ := ttk["Button"](compatibility, "Сформировать пробный план по текущему списку устройств", self["build_compatibility_plan"], "Primary.TButton")["pack"]("w", [0, 8])
+    make _ := ttk["Button"](compatibility, "Build security-gated plan from JSON…", self["build_policy_plan_from_file"])["pack"]("w", [0, 8])
+    # py-assign: self.compatibility_result = ScrolledText(compatibility, wrap='word', font=('Consolas', 10), height=20, state='disabled')
+    change _tmp_assign := ScrolledText(compatibility, "word", ["Consolas", 10], 20, "disabled")
+    make _ := self["compatibility_result"]["pack"]("both", true)
+    make _ := ttk["Label"](hardware_stack, "15 подсистем: UEFI/SMBIOS, CPU, RAM, GPU, PnP/PCI/USB/ACPI, драйверы, поиск обновлений, температуры и игровой benchmark. Только чтение — без перепрошивки, установки драйверов и разгона.", "Muted.TLabel", 1000)["pack"]("w", [0, 10])
+    make hardware_options := ttk["Frame"](hardware_stack)
+    make _ := hardware_options["pack"]("x", [0, 8])
+    # py-assign: self.hardware_update_search = tk.BooleanVar(value=False)
+    change _tmp_assign := tk["BooleanVar"](false)
+    make _ := ttk["Checkbutton"](hardware_options, "Искать обновления драйверов через Windows Update (сетевой поиск, без загрузки)", self["hardware_update_search"])["pack"]("w")
+    make game_row := ttk["Frame"](hardware_stack)
+    make _ := game_row["pack"]("x", [4, 8])
+    make _ := ttk["Label"](game_row, "Имена игровых процессов:")["pack"]("left")
+    # py-assign: self.hardware_game_names = ttk.Entry(game_row)
+    change _tmp_assign := ttk["Entry"](game_row)
+    make _ := self["hardware_game_names"]["pack"]("left", "x", true, [8, 0])
+    make _ := self["hardware_game_names"]["insert"](0, "Cyberpunk2077, cs2, r5apex")
+    make hardware_actions := ttk["Frame"](hardware_stack, "Toolbar.TFrame")
+    make _ := hardware_actions["pack"]("x", [0, 8])
+    # py-assign: self.hardware_collect_button = ttk.Button(hardware_actions, text='Снять аппаратный профиль', command=self.collect_hardware_stack, style='Primary.TButton')
+    change _tmp_assign := ttk["Button"](hardware_actions, "Снять аппаратный профиль", self["collect_hardware_stack"], "Primary.TButton")
+    make _ := self["hardware_collect_button"]["pack"]("left")
+    make _ := ttk["Button"](hardware_actions, "Загрузить benchmark JSON…", self["choose_hardware_benchmark"])["pack"]("left", [8, 0])
+    make _ := ttk["Button"](hardware_actions, "Экспорт отчёта…", self["export_hardware_stack_report"])["pack"]("left", [8, 0])
+    # py-ann: self.hardware_benchmark_data: dict[str, Any] | None = None
+    # py-assign: self.hardware_benchmark_label = tk.StringVar(value='Benchmark: не загружен')
+    change _tmp_assign := tk["StringVar"]("Benchmark: не загружен")
+    make _ := ttk["Label"](hardware_stack, self["hardware_benchmark_label"], "Muted.TLabel")["pack"]("w", [0, 6])
+    # py-ann: self.hardware_stack_report: dict[str, Any] | None = None
+    # py-assign: self._hardware_stack_running = False
+    change _tmp_assign := false
+    # py-assign: self.hardware_stack_result = ScrolledText(hardware_stack, wrap='word', font=('Consolas', 9), height=20, state='disabled')
+    change _tmp_assign := ScrolledText(hardware_stack, "word", ["Consolas", 9], 20, "disabled")
+    make _ := self["hardware_stack_result"]["pack"]("both", true)
+    make _ := ttk["Label"](metrics, "Сравнение нормализованных аппаратных и тестовых профилей по многомерным метрикам и взвешенному квадратичному расстоянию.", "Muted.TLabel")["pack"]("w", [0, 8])
+    make metric_inputs := ttk["Frame"](metrics)
+    make _ := metric_inputs["pack"]("x", false)
+    make profile_defaults := [["reference", "Эталонный профиль", "{\"cpu_score\": 0.82, \"memory_score\": 0.71, \"thermal_headroom\": 0.68}"], ["candidate", "Проверяемый профиль", "{\"cpu_score\": 0.88, \"memory_score\": 0.66, \"thermal_headroom\": 0.74}"], ["weights", "Веса метрик (необязательно)", "{\"cpu_score\": 1.0, \"memory_score\": 1.5, \"thermal_headroom\": 1.0}"]]
+    # py-ann: self.metric_input_panels: list[ttk.LabelFrame] = []
+    each _item in enumerate(profile_defaults) {
+        make panel := ttk["LabelFrame"](metric_inputs, label, 6)
+        make _ := panel["grid"](0, column, "nsew", [pick((column == 0), 0, 6), 0])
+        make _ := self["metric_input_panels"]["append"](panel)
+        make editor := ScrolledText(panel, 6, 34, "word", ["Consolas", 9])
+        make _ := editor["insert"]("1.0", default_value)
+        make _ := editor["pack"]("both", true)
+        make _ := setattr(self, "metric_" ++ text(key), editor)
+        make _ := metric_inputs["columnconfigure"](column, 1)
+    }
+    make _ := metric_inputs["bind"]("<Configure>", self["_layout_metric_inputs"], "+")
+    make metric_actions := ttk["Frame"](metrics)
+    make _ := metric_actions["pack"]("x", 8)
+    make _ := ttk["Button"](metric_actions, "Сравнить профили", self["compare_profiles"], "Primary.TButton")["pack"]("left")
+    make _ := ttk["Label"](metric_actions, "Только JSON · значения должны быть нормированы к диапазону [0, 1] · большее значение означает лучший результат", "Muted.TLabel")["pack"]("left", 12)
+    # py-assign: self.metric_result = ScrolledText(metrics, wrap='word', font=('Consolas', 10), height=14, state='disabled')
+    change _tmp_assign := ScrolledText(metrics, "word", ["Consolas", 10], 14, "disabled")
+    make _ := self["metric_result"]["pack"]("both", true)
+    make bar := ttk["Frame"](inventory, "Toolbar.TFrame")
+    make _ := bar["pack"]("x", [0, 10])
+    make _ := ttk["Button"](bar, "Обновить список устройств", self["refresh_devices"], "Primary.TButton")["pack"]("left")
+    make _ := ttk["Label"](bar, "Сведения Windows Plug and Play · действия доступны во вкладке «Управление устройствами и драйверами»", "Muted.TLabel")["pack"]("left", 12)
+    make filter_row := ttk["Frame"](inventory)
+    make _ := filter_row["pack"]("x", [0, 8])
+    make _ := ttk["Label"](filter_row, "Быстрый поиск по устройствам", "Muted.TLabel")["pack"]("left", [0, 10])
+    # py-assign: self.device_filter_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.device_filter_entry = ttk.Entry(filter_row, textvariable=self.device_filter_var)
+    change _tmp_assign := ttk["Entry"](filter_row, self["device_filter_var"])
+    make _ := self["device_filter_entry"]["pack"]("left", "x", true)
+    make _ := self["device_filter_entry"]["configure"](28)
+    make _ := self["device_filter_entry"]["configure"](true)
+    make _ := self["device_filter_entry"]["bind"]("<Escape>", "lambda _event: self.device_filter_var.set('')")
+    make columns := ["name", "status", "manufacturer", "pnp_id"]
+    # py-assign: self.devices = ttk.Treeview(inventory, columns=columns, show='headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](inventory, columns, "headings", "browse")
+    make _ := self["devices"]["configure"](true)
+    make _ := self["devices"]["configure"](16)
+    each _item in [["name", "Устройство", 280], ["status", "Состояние", 90], ["manufacturer", "Производитель", 170], ["pnp_id", "Аппаратный ID", 410]] {
+        make _ := self["devices"]["heading"](col, label, "lambda key=col: self._sort_devices_by(key)")
+        make _ := self["devices"]["column"](col, width, 90, true)
+    }
+    make _ := self["devices"]["bind"]("<<TreeviewSelect>>", self["_on_device_selected"], "+")
+    make ybar := ttk["Scrollbar"](inventory, "vertical", self["devices"]["yview"])
+    make _ := self["devices"]["configure"](ybar["set"])
+    make _ := self["devices"]["pack"]("both", true)
+    make _ := ybar["pack"]("right", "y")
+    # py-assign: self.device_empty_state = ttk.Label(inventory, text='', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](inventory, "", "Muted.TLabel")
+    make _ := self["device_empty_state"]["pack"]("x", [6, 0])
+    make _ := self["device_filter_var"]["trace_add"]("write", "lambda *_: self._render_devices()")
+    make tools := ttk["Frame"](packages, "Toolbar.TFrame")
+    make _ := tools["pack"]("x", [0, 10])
+    make _ := ttk["Button"](tools, "Проверить INF / ZIP…", self["choose_package"], "Primary.TButton")["pack"]("left")
+    make _ := ttk["Button"](tools, "Пакетная проверка…", self["choose_packages"])["pack"]("left", [8, 0])
+    make _ := ttk["Label"](tools, "Только метаданные и хеши — без распаковки и запуска содержимого", "Muted.TLabel")["pack"]("left", 12)
+    # py-assign: self.report = ScrolledText(packages, wrap='word', font=('Consolas', 10), state='disabled')
+    change _tmp_assign := ScrolledText(packages, "word", ["Consolas", 10], "disabled")
+    make _ := self["report"]["pack"]("both", true)
+    make footer := ttk["Frame"](self, [14, 4, 14, 10])
+    make _ := footer["pack"]("x")
+    # py-assign: self.status = tk.StringVar(value='OPlague готов к управлению устройствами и драйверами.')
+    change _tmp_assign := tk["StringVar"]("OPlague готов к управлению устройствами и драйверами.")
+    make _ := ttk["Label"](footer, self["status"], "Muted.TLabel")["pack"]("left")
+    make _ := ttk["Label"](footer, "Разработчик: Ivan-VHS", "Muted.TLabel")["pack"]("right")
+    make _ := self["apply_visual_theme"]()
+    # py-assign: self._motion = MotionController(self, app_key='oplague')
+    change _tmp_assign := MotionController(self, "oplague")
+    make _ := self["drapery_accent"]["set_preferences"](self["_motion"]["preferences"])
+    make _ := self["_bind_shortcuts"]()
+    make _ := self["_motion"]["fade_in"]()
+}
+
+craft OPlagueApp___bind_shortcuts(self) {
+    # Expose the existing core workflows without stealing text-editor keys.
+    make _ := self["bind"]("<Control-f>", self["_shortcut_focus_device_filter"], "+")
+    make _ := self["bind"]("<Control-r>", self["_shortcut_refresh_devices"], "+")
+    make _ := self["bind"]("<Control-o>", self["_shortcut_choose_package"], "+")
+    make _ := self["bind"]("<Control-Shift-O>", self["_shortcut_choose_packages"], "+")
+    make _ := self["bind"]("<Control-Key-comma>", self["_shortcut_motion_settings"], "+")
+}
+
+craft OPlagueApp___shortcut_focus_device_filter(self, _event) {
+    make _ := self["tabs"]["select"](0)
+    make _ := self["device_filter_entry"]["focus_set"]()
+    make _ := self["device_filter_entry"]["select_range"](0, "end")
+    yield "break"
+}
+
+craft OPlagueApp___shortcut_refresh_devices(self, _event) {
+    make _ := self["tabs"]["select"](0)
+    make _ := self["refresh_devices"]()
+    yield "break"
+}
+
+craft OPlagueApp___shortcut_choose_package(self, _event) {
+    make _ := self["choose_package"]()
+    yield "break"
+}
+
+craft OPlagueApp___shortcut_choose_packages(self, _event) {
+    make _ := self["choose_packages"]()
+    yield "break"
+}
+
+craft OPlagueApp___shortcut_motion_settings(self, _event) {
+    make _ := self["show_motion_settings"]()
+    yield "break"
+}
+
+craft OPlagueApp___sort_devices_by(self, column) {
+    # Sort the cached, read-only inventory without rerunning host discovery.
+    if (not (column in ["name", "status", "manufacturer", "pnp_id"])) {
+        yield nothing
+    }
+    make reverse := self["_device_sort_state"]["get"](column, false)
+    # py-assign: self._device_sort_state[column] = not reverse
+    vary _tmp_assign := (not reverse)
+    make _ := self["device_rows"]["sort"]("lambda row: str(row.get(column, '')).casefold()", reverse)
+    make _ := self["_render_devices"]()
+    make direction := pick(reverse, "descending", "ascending")
+    make _ := self["status"]["set"]("Локальный список отсортирован: " ++ text(column) ++ " · " ++ text(direction))
+}
+
+craft OPlagueApp___on_device_selected(self, _event) {
+    make selection := self["devices"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make values := self["devices"]["item"](selection[0], "values")
+    if (len(values) >= 4) {
+        make _ := self["status"]["set"]("Выбрано устройство: " ++ text(values[0]) ++ " · " ++ text(values[1]) ++ " · " ++ text(values[2]) ++ " · источник: локальный PnP")
+    }
+}
+
+craft OPlagueApp__show_project_quality(self) {
+    make snapshot := profile_as_dict(DEFAULT_PROFILE)
+    make _ := messagebox["showinfo"]("Профиль качества OPlague", json["dumps"](snapshot, false, 2), self)
+}
+
+craft OPlagueApp__show_motion_settings(self) {
+    # Configure persisted motion and visual-performance preferences.
+    make window := tk["Toplevel"](self)
+    make _ := window["title"]("Настройки движения интерфейса")
+    make _ := window["resizable"](false, false)
+    make _ := window["transient"](self)
+    make current := self["_motion"]["preferences"]
+    make _ := fade_in_window(window, current, "oplague")
+    make reduce_var := tk["BooleanVar"](current["reduce_motion"])
+    make eco_var := tk["BooleanVar"](current["eco_visuals"])
+    make expressive_var := tk["BooleanVar"](current["expressive_motion"])
+    make frame := ttk["Frame"](window, 16)
+    make _ := frame["pack"]("both", true)
+    make _ := ttk["Label"](frame, "Кинетика интерфейса", "Title.TLabel")["pack"]("w", [0, 8])
+    make _ := ttk["Checkbutton"](frame, "Reduce Motion — убрать пространственное движение", reduce_var)["pack"]("w", 4)
+    make _ := ttk["Checkbutton"](frame, "Eco / Low-CPU Visuals — отключить необязательные эффекты", eco_var)["pack"]("w", 4)
+    make _ := ttk["Checkbutton"](frame, "Expressive Motion — усиленная пружинная кинетика", expressive_var)["pack"]("w", 4)
+    make _ := ttk["Checkbutton"](frame, "Sync to Transport / BPM", "disabled")["pack"]("w", 4)
+    make _ := ttk["Label"](frame, "OPlague не содержит аудиотранспорта или мастер-BPM. Синхронизация недоступна для этой программы.", 440)["pack"]("w", [4, 12])
+    make buttons := ttk["Frame"](frame)
+    make _ := buttons["pack"]("x")
+    craft apply() {
+        make preferences := MotionPreferences(reduce_var["get"](), eco_var["get"](), expressive_var["get"]())
+        make _ := self["_motion"]["update_preferences"](preferences)
+        make _ := self["drapery_accent"]["set_preferences"](preferences)
+        make _ := window["destroy"]()
+    }
+
+    make _ := ttk["Button"](buttons, "Сохранить", "Primary.TButton", apply)["pack"]("right")
+    make _ := ttk["Button"](buttons, "Отмена", window["destroy"])["pack"]("right", [0, 8])
+    make _ := window["grab_set"]()
+    make _ := window["update_idletasks"]()
+    make _ := window["geometry"]("+" ++ text((self["winfo_rootx"]() + 120)) ++ "+" ++ text((self["winfo_rooty"]() + 100)))
+}
+
+craft OPlagueApp__apply_visual_theme(self) {
+    # Apply the selected MORA Light/Dark mode to all OPlague surfaces.
+    make colors := apply_ui_theme(self, self["_theme_mode"])
+    # py-assign: self._theme_mode = colors['mode']
+    vary _tmp_assign := colors["mode"]
+    if hasattr(self, "theme_button") {
+        make _ := self["theme_button"]["configure"]("MORA " ++ text(self["_theme_mode"]["title"]()))
+    }
+}
+
+craft OPlagueApp__toggle_visual_theme(self) {
+    # Toggle only between MORA Light and MORA Dark, preserving the choice.
+    # py-assign: self._theme_mode = 'light' if self._theme_mode == 'dark' else 'dark'
+    vary _tmp_assign := pick((self["_theme_mode"] == "dark"), "light", "dark")
+    make colors := apply_ui_theme(self, self["_theme_mode"])
+    # py-assign: self._theme_mode = colors['mode']
+    change _tmp_assign := colors["mode"]
+    if hasattr(self, "theme_button") {
+        make _ := self["theme_button"]["configure"]("MORA " ++ text(self["_theme_mode"]["title"]()))
+    }
+}
+
+craft OPlagueApp___layout_metric_inputs(self, event) {
+    make width := int((getattr(event, "width", 0) or self["winfo_width"]()))
+    make columns := pick((width >= 1080), 3, pick((width >= 700), 2, 1))
+    each _item in enumerate(self["metric_input_panels"]) {
+        make _ := panel["grid_configure"]((index // columns), (index % columns), [pick(((index % columns) == 0), 0, 6), 0], 4, "nsew")
+    }
+    each column in range(3) {
+        make _ := self["metric_input_panels"][0]["master"]["columnconfigure"](column, pick((column < columns), 1, 0))
+    }
+}
+
+craft OPlagueApp___render_devices(self) {
+    # Filter the locally cached inventory without repeating the hardware query.
+    if (not hasattr(self, "devices")) {
+        yield nothing
+    }
+    make query := pick(hasattr(self, "device_filter_var"), self["device_filter_var"]["get"]()["strip"]()["casefold"](), "")
+    make _ := self["devices"]["delete"]()
+    vary shown := 0
+    each row in getattr(self, "device_rows", []) {
+        make searchable := " "["join"]("(str(row.get(key, '')) for key in ('name', 'status', 'manufacturer', 'pnp_id'))")["casefold"]()
+        if (query and (not (query in searchable))) {
+            continue
+        }
+        make _ := self["devices"]["insert"]("", "end", [row["name"], row["status"], row["manufacturer"], row["pnp_id"]])
+        change shown := (shown + 1)
+    }
+    if hasattr(self, "device_empty_state") {
+        if (not self["device_rows"]) {
+            vary message := "Здесь появится локальный список после обновления устройств."
+        } else {
+            if (shown == 0) {
+                vary message := "По этому запросу ничего не найдено. Очистите строку поиска, чтобы показать все устройства."
+            } else {
+                vary message := ""
+            }
+        }
+        make _ := self["device_empty_state"]["configure"](message)
+    }
+}
+
+craft OPlagueApp__choose_hardware_benchmark(self) {
+    make filename := filedialog["askopenfilename"](self, "Выберите игровой benchmark JSON", [["JSON benchmark", "*.json"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make data := json["loads"](Path(filename)["read_text"]("utf-8"))
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('Benchmark должен содержать JSON-объект.')
+    }
+    # py-assign: self.hardware_benchmark_data = data
+    vary _tmp_assign := data
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, ValueError)
+    make _ := messagebox["showerror"]("Benchmark", str(error), self)
+    yield nothing
+    make _ := self["hardware_benchmark_label"]["set"]("Benchmark: " ++ text(Path(filename)["name"]))
+}
+
+craft OPlagueApp__collect_hardware_stack(self) {
+    if self["_hardware_stack_running"] {
+        yield nothing
+    }
+    if (os["name"] != "nt") {
+        make _ := messagebox["showinfo"]("Аппаратный профиль", "Сбор live-данных доступен в Windows. На других системах используйте сохранённый JSON-снимок через CLI.", self)
+        yield nothing
+    }
+    # py-assign: self._hardware_stack_running = True
+    vary _tmp_assign := true
+    make _ := self["hardware_collect_button"]["configure"]("disabled")
+    make _ := self["status"]["set"]("Сбор 15 подсистем OPlague…")
+    make include_updates := self["hardware_update_search"]["get"]()
+    make game_names := "[item.strip() for item in self.hardware_game_names.get().split(',') if item.strip()]"
+    make benchmark := pick(self["hardware_benchmark_data"], dict(self["hardware_benchmark_data"]), nothing)
+    make driver_catalog := "[dict(item) for item in self.inspected_drivers]"
+    craft worker() {
+        # py-try
+        make snapshot := collect_hardware_snapshot(include_updates, 120)
+        vary report := build_hardware_report(snapshot, benchmark, driver_catalog, game_names)
+        change report := redact_hardware_report(report)
+        # py-except Exception
+        make message := str(error)
+        # py-try
+        make _ := self["after"](0, "lambda message=message: self._finish_hardware_stack_error(message)")
+        # py-except RuntimeError
+        # pass
+        yield nothing
+        # py-try
+        make _ := self["after"](0, "lambda report=report: self._finish_hardware_stack_report(report)")
+        # py-except RuntimeError
+        # pass
+    }
+
+    make _ := threading["Thread"](worker, "oplague-hardware-probe", true)["start"]()
+}
+
+craft OPlagueApp___finish_hardware_stack_error(self, message) {
+    # py-assign: self._hardware_stack_running = False
+    vary _tmp_assign := false
+    make _ := self["hardware_collect_button"]["configure"]("normal")
+    make _ := self["status"]["set"]("Сбор аппаратного профиля завершился ошибкой")
+    make _ := messagebox["showerror"]("Аппаратный профиль", message, self)
+}
+
+craft OPlagueApp___finish_hardware_stack_report(self, report) {
+    # py-assign: self._hardware_stack_running = False
+    vary _tmp_assign := false
+    make _ := self["hardware_collect_button"]["configure"]("normal")
+    # py-assign: self.hardware_stack_report = report
+    change _tmp_assign := report
+    make _ := self["hardware_stack_result"]["configure"]("normal")
+    make _ := self["hardware_stack_result"]["delete"]("1.0", "end")
+    make _ := self["hardware_stack_result"]["insert"]("1.0", json["dumps"](report, 2, false))
+    make _ := self["hardware_stack_result"]["configure"]("disabled")
+    make _ := self["tabs"]["select"](4)
+    make warnings := sum("(1 for item in report['subsystems'].values() if item.get('status') == 'warning')")
+    make _ := self["status"]["set"]("Hardware/Game Stack: " ++ text(report["subsystem_count"]) ++ " подсистем; предупреждений: " ++ text(warnings) ++ "; система не изменена")
+}
+
+craft OPlagueApp__export_hardware_stack_report(self) {
+    if (self["hardware_stack_report"] == nothing) {
+        make _ := messagebox["showinfo"]("Экспорт отчёта", "Сначала снимите аппаратный профиль.", self)
+        yield nothing
+    }
+    make destination := filedialog["asksaveasfilename"](self, "Экспортировать Hardware/Game Stack", ".json", [["JSON report", "*.json"]])
+    if (not destination) {
+        yield nothing
+    }
+    # py-try
+    make _ := Path(destination)["write_text"]((json["dumps"](self["hardware_stack_report"], 2, false) + "\n"), "utf-8")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Экспорт отчёта", str(error), self)
+    yield nothing
+    make _ := self["status"]["set"]("Hardware/Game Stack экспортирован: " ++ text(Path(destination)["name"]))
+}
+
+craft OPlagueApp__refresh_devices(self) {
+    make _ := self["status"]["set"]("Получение локального списка устройств Windows…")
+    make _ := self["update_idletasks"]()
+    # py-try
+    make _ := self["_device_queue"]["put"]([list_pnp_devices(), nothing])
+    # py-except Exception
+    make _ := self["status"]["set"]("Не удалось получить список устройств")
+    make _ := messagebox["showerror"]("Список устройств", str(error), self)
+    yield nothing
+    # py-assign: self.device_rows = devices
+    vary _tmp_assign := devices
+    each _item in enumerate(devices) {
+        make tags := pick((index % 2), ["alternate"], [])
+        make _ := self["devices"]["insert"]("", "end", [row["name"], row["status"], row["manufacturer"], row["pnp_id"]], tags)
+    }
+    make _ := self["status"]["set"]("Найдено устройств Plug and Play: " ++ text(len(devices)))
+}
+
+craft OPlagueApp__compare_profiles(self) {
+    # py-try
+    make reference := json["loads"](self["metric_reference"]["get"]("1.0", "end")["strip"]())
+    make candidate := json["loads"](self["metric_candidate"]["get"]("1.0", "end")["strip"]())
+    make raw_weights := self["metric_weights"]["get"]("1.0", "end")["strip"]()
+    make weights := pick(raw_weights, json["loads"](raw_weights), nothing)
+    make result := analyze_device_profiles(reference, candidate, weights)
+    # py-except (ValueError, TypeError, OverflowError, json.JSONDecodeError)
+    make _ := self["status"]["set"]("Не удалось сравнить профили метрик")
+    make _ := messagebox["showerror"]("Анализ метрик", str(error), self)
+    yield nothing
+    make _ := self["metric_result"]["configure"]("normal")
+    make _ := self["metric_result"]["delete"]("1.0", "end")
+    make _ := self["metric_result"]["insert"]("1.0", json["dumps"](result, 2, false))
+    make _ := self["metric_result"]["configure"]("disabled")
+    make _ := self["tabs"]["select"](2)
+    make _ := self["status"]["set"]("Compared " ++ text(result["dimension_count"]) ++ " normalized metrics — distance " ++ text(result["euclidean_distance"]))
+}
+
+craft OPlagueApp__choose_package(self) {
+    make filename := filedialog["askopenfilename"](self, "Выберите пакет драйвера", [["Поддерживаемые пакеты", "*.inf *.zip"], ["Файлы INF", "*.inf"], ["Архивы ZIP", "*.zip"], ["Все файлы", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make data := inspect_package(filename)
+    # py-except Exception
+    make _ := self["status"]["set"]("Не удалось проверить пакет")
+    make _ := messagebox["showerror"]("Не удалось проверить пакет", str(error), self)
+    yield nothing
+    make _ := self["_remember_driver_records"](data)
+    make _ := self["report"]["configure"]("normal")
+    make _ := self["report"]["delete"]("1.0", "end")
+    make _ := self["report"]["insert"]("1.0", json["dumps"](data, 2, false))
+    make _ := self["report"]["configure"]("disabled")
+    make _ := self["tabs"]["select"](1)
+    make _ := self["status"]["set"]("Проверен файл " ++ text(data["file_name"]) ++ " — SHA-256 рассчитан локально")
+}
+
+craft OPlagueApp___remember_driver_records(self, report) {
+    make existing := "{item['driver_id'] for item in self.inspected_drivers}"
+    each item in _driver_records_from_report(report) {
+        if (not (item["driver_id"] in existing)) {
+            make _ := self["inspected_drivers"]["append"](item)
+            make _ := existing["add"](item["driver_id"])
+        }
+    }
+}
+
+craft OPlagueApp__build_compatibility_plan(self) {
+    if (not self["device_rows"]) {
+        make _ := messagebox["showinfo"]("План совместимости", "Сначала обновите список устройств в режиме чтения.", self)
+        yield nothing
+    }
+    if (not self["inspected_drivers"]) {
+        make _ := messagebox["showinfo"]("План совместимости", "Сначала проверьте хотя бы один пакет INF или ZIP с разделом Models.", self)
+        yield nothing
+    }
+    # py-try
+    make plan := build_candidate_dry_run_plan(self["device_rows"], self["inspected_drivers"], platform["machine"]())
+    # py-except (TypeError, ValueError, OverflowError)
+    make _ := self["status"]["set"]("Не удалось сформировать план совместимости")
+    make _ := messagebox["showerror"]("План совместимости", str(error), self)
+    yield nothing
+    make _ := self["compatibility_result"]["configure"]("normal")
+    make _ := self["compatibility_result"]["delete"]("1.0", "end")
+    make _ := self["compatibility_result"]["insert"]("1.0", json["dumps"](plan, 2, false))
+    make _ := self["compatibility_result"]["configure"]("disabled")
+    make summary := plan["summary"]
+    make _ := self["tabs"]["select"](3)
+    make _ := self["status"]["set"]("Пробный расчёт: кандидатов с точным ID — " ++ text(summary["candidate_edges"]) ++ "; система не изменена")
+}
+
+craft OPlagueApp__choose_signature_files(self) {
+    make filenames := filedialog["askopenfilenames"](self, "Выберите файлы для проверки Authenticode", [["Подписываемые файлы драйверов", "*.cat *.sys *.dll *.exe *.efi"], ["Каталоги подписей", "*.cat"], ["Драйверы", "*.sys"], ["Все файлы", "*.*"]])
+    if (not filenames) {
+        yield nothing
+    }
+    make _ := self["status"]["set"]("Проверка Authenticode в Windows…")
+    make _ := self["update_idletasks"]()
+    # py-try
+    make report := inspect_authenticode_files(filenames)
+    # py-except Exception
+    make _ := self["status"]["set"]("Не удалось проверить цифровые подписи")
+    make _ := messagebox["showerror"]("Проверка Authenticode", str(error), self)
+    yield nothing
+    make _ := self["signature_result"]["configure"]("normal")
+    make _ := self["signature_result"]["delete"]("1.0", "end")
+    make _ := self["signature_result"]["insert"]("1.0", json["dumps"](report, 2, false))
+    make _ := self["signature_result"]["configure"]("disabled")
+    make _ := self["tabs"]["select"](4)
+    make statuses := report["summary"]["statuses"]
+    make _ := self["status"]["set"](("Проверено подписей: " ++ text(report["summary"]["files"]) ++ " — " + ", "["join"]("(f'{name}: {count}' for name, count in statuses.items())")))
+}
+
+craft OPlagueApp__export_report(self) {
+    if (self["current_report"] == nothing) {
+        make _ := messagebox["showinfo"]("Экспорт отчёта", "Сначала проверьте INF или ZIP-пакет.", self)
+        yield nothing
+    }
+    make filename := filedialog["asksaveasfilename"](self, "Save OPlague registry snapshot", ".json", [["JSON registry", "*.json"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make path := Path(filename)
+    make registry := pick(path["exists"](), load_registry(path), new_registry())
+    make packages_by_digest := {}
+    each item in self["inspected_drivers"] {
+        make digest := item["get"]("package_sha256")
+        if ((not isinstance(digest, str)) or (len(digest) != 64)) {
+            continue
+        }
+        make _ := packages_by_digest["setdefault"](digest, {"sha256": digest, "package_id": item["get"]("package_name", item["get"]("driver_id", digest[slice_range(0, 16)])), "drivers": []})["drivers"]["append"]({"driver_id": item["get"]("driver_id"), "hardware_ids": item["get"]("hardware_ids", []), "architectures": item["get"]("architectures", [])})
+    }
+    make snapshot := create_snapshot(list(self["device_rows"]), list(packages_by_digest["values"]()), {}, "OPlague desktop snapshot")
+    make updated := append_snapshot(registry, snapshot)
+    make _ := save_registry(path, updated)
+    # py-except Exception
+    make _ := self["status"]["set"]("Snapshot save failed")
+    make _ := messagebox["showerror"]("Registry snapshot", str(error), self)
+    yield nothing
+    make _ := self["_show_registry_output"]({"status": "saved", "registry": str(path), "revision": updated["revision"], "snapshot": snapshot})
+    make _ := self["status"]["set"]("Saved snapshot " ++ text(snapshot["snapshot_id"][slice_range(0, 16)]) ++ "…")
+}
+
+craft OPlagueApp__validate_registry_file(self) {
+    make filename := filedialog["askopenfilename"](self, "Select OPlague JSON registry", [["JSON registry", "*.json"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make registry := load_registry(filename)
+    # py-except Exception
+    make _ := messagebox["showerror"]("Registry validation", str(error), self)
+    yield nothing
+    make _ := self["_show_registry_output"]({"status": "valid", "registry": str(filename), "schema": registry["schema"], "schema_version": registry["schema_version"], "revision": registry["revision"], "devices": len(registry["devices"]), "packages": len(registry["packages"]), "snapshots": len(registry["snapshots"])})
+    make _ := self["status"]["set"]("JSON registry validated")
+}
+
+craft OPlagueApp__compare_registry_files(self) {
+    make filenames := filedialog["askopenfilenames"](self, "Select before/after registry JSON files", [["JSON registry", "*.json"], ["All files", "*.*"]])
+    if (len(filenames) != 2) {
+        if filenames {
+            make _ := messagebox["showinfo"]("Snapshot diff", "Select exactly two registry files.", self)
+        }
+        yield nothing
+    }
+    # py-try
+    # py-assign: before_registry, after_registry = (load_registry(name) for name in filenames)
+    vary _tmp_assign := "(load_registry(name) for name in filenames)"
+    make before_registry := _tmp_assign[0]
+    make after_registry := _tmp_assign[1]
+    if ((not before_registry["snapshots"]) or (not after_registry["snapshots"])) {
+        # py-stmt: raise ValueError('Both registries must contain at least one snapshot')
+    }
+    make diff := snapshot_diff(before_registry["snapshots"][(-1)], after_registry["snapshots"][(-1)])
+    # py-except Exception
+    make _ := messagebox["showerror"]("Snapshot diff", str(error), self)
+    yield nothing
+    make _ := self["_show_registry_output"](diff)
+    make _ := self["status"]["set"]("Compared the latest snapshots from both registries")
+}
+
+craft OPlagueApp__build_policy_plan_from_file(self) {
+    make filename := filedialog["askopenfilename"](self, "Open policy-gated dry-run JSON", [["JSON plan input", "*.json"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make payload := json["loads"](Path(filename)["read_text"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError('Policy plan input must be a JSON object')
+    }
+    make plan := build_policy_dry_run_plan()
+    # py-except (OSError, UnicodeError, ValueError, TypeError, json.JSONDecodeError)
+    make _ := messagebox["showerror"]("Policy-gated dry-run", str(error), self)
+    make _ := self["status"]["set"]("Policy-gated dry-run failed")
+    yield nothing
+    make _ := self["compatibility_result"]["configure"]("normal")
+    make _ := self["compatibility_result"]["delete"]("1.0", "end")
+    make _ := self["compatibility_result"]["insert"]("1.0", json["dumps"](plan, 2, false))
+    make _ := self["compatibility_result"]["configure"]("disabled")
+    make _ := self["tabs"]["select"](3)
+    make _ := self["status"]["set"]("Policy-gated dry-run: " ++ text(plan["status"]) ++ " — no system changes were made")
+}
+
+craft OPlagueApp__choose_packages(self) {
+    make filenames := filedialog["askopenfilenames"](self, "Выберите пакеты драйверов", [["Supported packages", "*.inf *.zip"], ["INF files", "*.inf"], ["ZIP files", "*.zip"], ["All files", "*.*"]])
+    if (not filenames) {
+        yield nothing
+    }
+    # py-try
+    make reports := inspect_batch(filenames, inspect_package)
+    make data := compose_inspection_reports(reports)
+    # py-except Exception
+    make _ := self["status"]["set"]("Не удалось выполнить пакетную проверку")
+    make _ := messagebox["showerror"]("Не удалось выполнить пакетную проверку", str(error), self)
+    yield nothing
+    each report in reports {
+        make _ := self["_remember_driver_records"](report)
+    }
+    make _ := self["report"]["configure"]("normal")
+    make _ := self["report"]["delete"]("1.0", "end")
+    make _ := self["report"]["insert"]("1.0", json["dumps"](data, 2, false))
+    make _ := self["report"]["configure"]("disabled")
+    make _ := self["tabs"]["select"](1)
+    make totals := data["totals"]
+    make _ := self["status"]["set"]("Сформировано отчётов о пакетах: " ++ text(totals["packages"]) ++ " — SHA-256 набора " ++ text(data["bundle_sha256"][slice_range(0, 16)]) ++ "…")
+}
+
+craft main() {
+    make _ := OPlagueApp()["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

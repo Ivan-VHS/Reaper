@@ -1,0 +1,82 @@
+# Converted from Python: integrated/DAK/tests/test_potreby_visual_profile.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class PotrebyVisualProfileTests(unittest.TestCase)
+# @classmethod
+craft PotrebyVisualProfileTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads((ROOT / 'schemas/dak.potreby-visual-profile.v1.schema.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / "schemas/dak.potreby-visual-profile.v1.schema.json")["read_text"]("utf-8"))
+    # py-assign: cls.profile = json.loads((ROOT / 'apps/potreby/visual/profile.v1.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"]((ROOT / "apps/potreby/visual/profile.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.roster = json.loads((ROOT / 'apps/potreby/data/roster.v1.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"]((ROOT / "apps/potreby/data/roster.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.manifest = json.loads((ROOT / 'apps/potreby/manifest.v1.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"]((ROOT / "apps/potreby/manifest.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.validator = Draft202012Validator(cls.schema)
+    change _tmp_assign := Draft202012Validator(cls["schema"])
+}
+
+craft PotrebyVisualProfileTests__test_visual_profile_matches_schema(self) {
+    make _ := self["assertEqual"]([], list(self["validator"]["iter_errors"](self["profile"])))
+}
+
+craft PotrebyVisualProfileTests__test_profile_rejects_bilinear_filter(self) {
+    make invalid := json["loads"](json["dumps"](self["profile"]))
+    # py-assign: invalid['rendering']['filter'] = 'bilinear'
+    vary _tmp_assign := "bilinear"
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft PotrebyVisualProfileTests__test_profile_rejects_vfx_occlusion_over_three_frames(self) {
+    make invalid := json["loads"](json["dumps"](self["profile"]))
+    # py-assign: invalid['vfx']['max_fighter_occlusion_frames'] = 4
+    vary _tmp_assign := 4
+    make _ := self["assertTrue"](list(self["validator"]["iter_errors"](invalid)))
+}
+
+craft PotrebyVisualProfileTests__test_roster_keeps_only_canonical_fighter_records(self) {
+    make _ := self["assertEqual"](["ivan", "mora"], "[fighter['id'] for fighter in self.roster['fighters']]")
+    make _ := self["assertEqual"]([1, 2], "[fighter['fighter_id'] for fighter in self.roster['fighters']]")
+    make _ := self["assertTrue"](all("(fighter['asset_state'] == 'production-art-pending' for fighter in self.roster['fighters'])"))
+    each fighter in self["roster"]["fighters"] {
+        make _ := self["assertNotIn"]("public_callsign", fighter)
+        make _ := self["assertNotIn"]("sprite_svg", fighter)
+    }
+}
+
+craft PotrebyVisualProfileTests__test_manifest_has_no_orphaned_art_bindings(self) {
+    make _ := self["assertEqual"](self["manifest"]["fighters"], "[fighter['id'] for fighter in self.roster['fighters']]")
+    make _ := self["assertNotIn"]("vector_art_sources", self["manifest"])
+    make _ := self["assertEqual"](self["manifest"]["asset_pipeline_status"], "production-fighter-art-pending")
+}
+
+craft PotrebyVisualProfileTests__test_art_registry_is_empty_until_production_assets_are_approved(self) {
+    make _ := self["assertFalse"]((ROOT / "apps/potreby/art")["exists"]())
+    make _ := self["assertIsNone"](self["roster"]["fighters"][0]["sprite_atlas"])
+    make _ := self["assertIsNone"](self["roster"]["fighters"][1]["sprite_atlas"])
+}
+
+craft PotrebyVisualProfileTests__test_source_standard_preserves_all_one_hundred_rules(self) {
+    make standard := (ROOT / "apps/potreby/visual/standard.v1.ru.md")["read_text"]("utf-8")
+    make numbers := []
+    each line in standard["splitlines"]() {
+        make stripped := line["lstrip"]()
+        if (stripped[slice_range(0, 1)]["isdigit"]() and (". " in stripped)) {
+            make candidate := stripped["split"](". ", 1)[0]
+            if candidate["isdigit"]() {
+                make _ := numbers["append"](int(candidate))
+            }
+        }
+    }
+    make _ := self["assertEqual"](list(range(1, 101)), numbers)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

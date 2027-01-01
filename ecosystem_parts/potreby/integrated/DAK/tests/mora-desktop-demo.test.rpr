@@ -1,0 +1,81 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-desktop-demo.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import test from "node:test";
+# mjs: import vm from "node:vm";
+# mjs: import { createMoraDemoServer } from "../scripts/mora-demo-server.mjs";
+
+make root := new URL("../", import.meta.url)
+make read := file => readFile(new URL(file, root), "utf8")
+
+# mjs: const [html, css, js] = await Promise.all([
+  # mjs: read("mora/demo.html"),
+  # mjs: read("mora/demo.css"),
+  # mjs: read("mora/demo.js")
+# mjs: ]);
+
+# mjs: test("desktop demo references its local styles and script", () => {
+  # mjs: assert.match(html, /href="demo\.css"/);
+  # mjs: assert.match(html, /src="demo\.js"/);
+  # mjs: assert.doesNotMatch(html, /https?:\/\//i);
+  # mjs: assert.doesNotMatch(css, /@import\s+url\(/i);
+# mjs: });
+
+# mjs: test("desktop demo JavaScript parses without browser globals at load time", () => {
+  # mjs: assert.doesNotThrow(() => new vm.Script(js, { filename: "mora/demo.js" }));
+# mjs: });
+
+# mjs: test("desktop demo exposes all 34 catalogue entries", () => {
+  make tick := String.fromCharCode(96)
+  make catalogueStart := js.indexOf("const apps=")
+  make contentStart := catalogueStart >= 0 ? js.indexOf(tick, catalogueStart) + 1 : -1
+  make catalogueEnd := contentStart > 0 ? js.indexOf(tick + ".split", contentStart) : -1
+  make recordsStart := js.indexOf("const records = [")
+  make recordsEnd := recordsStart >= 0 ? js.indexOf("].map", recordsStart) : -1
+  make ids := contentStart > 0 && catalogueEnd > contentStart
+    # mjs: ? js.slice(contentStart, catalogueEnd).split("\n").filter(Boolean).map(line => line.split("|")[0])
+    # mjs: : [...js.slice(recordsStart, recordsEnd).matchAll(/\["([^"]+)","[^"]+","[^"]+","[^"]+"\]/g)].map(match => match[1]);
+  # mjs: assert.equal(ids.length, 34);
+  # mjs: for (const id of ["cockos", "orriganize", "reaper", "pytyliki", "oplague", "ventusample"]) {
+    # mjs: assert.ok(ids.includes(id), "missing catalogue entry: " + id);
+  }
+# mjs: });
+
+# mjs: test("desktop demo contains the expected window, launcher and tray controls", () => {
+  # mjs: for (const id of ["launcherPanel", "launcherGrid", "launcherSearch", "appWindow", "windowContent", "quickPanel", "notificationPanel", "searchPanel", "dockApps"]) {
+    # mjs: assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  # mjs: assert.match(css, /prefers-reduced-motion/);
+  # mjs: assert.match(css, /@media\s*\(max-width:\s*640px\)/);
+  # mjs: assert.match(js, /function minimizeWindow\(\)/);
+  # mjs: assert.match(js, /windowMin.*minimizeWindow/s);
+# mjs: });
+
+# mjs: test("local server serves the demo and rejects paths outside the allow-list", async t => {
+  make server := createMoraDemoServer()
+  # mjs: await new Promise((resolve, reject) => {
+    # mjs: server.once("error", reject);
+    # mjs: server.listen(0, "127.0.0.1", resolve);
+  # mjs: });
+  # mjs: t.after(() => new Promise(resolve => server.close(resolve)));
+
+  make address := server.address()
+  make origin := "http://127.0.0.1:" + address.port
+  # mjs: const [page, stylesheet, missing, method] = await Promise.all([
+    # mjs: fetch(origin + "/"),
+    # mjs: fetch(origin + "/mora/demo.css"),
+    # mjs: fetch(origin + "/package.json"),
+    # mjs: fetch(origin + "/", { method: "POST" })
+  # mjs: ]);
+
+  # mjs: assert.equal(page.status, 200);
+  # mjs: assert.equal(page.url, origin + "/mora/demo.html");
+  # mjs: assert.match(page.headers.get("content-type"), /text\/html/);
+  # mjs: assert.match(page.headers.get("content-security-policy"), /connect-src 'none'/);
+  # mjs: assert.equal(stylesheet.status, 200);
+  # mjs: assert.match(stylesheet.headers.get("content-type"), /text\/css/);
+  # mjs: assert.equal(missing.status, 404);
+  # mjs: assert.equal(method.status, 405);
+# mjs: });

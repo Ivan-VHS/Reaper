@@ -1,0 +1,303 @@
+# DAK Sovereign Kernel policy conformance v1.
+# Reference/VM tests only. No privileged instruction or device effect is invoked.
+
+import "policy/specs/kernel/sovereign_core.rpr" as core
+import "policy/specs/kernel/boot_info.rpr" as boot_info
+import "policy/specs/kernel/memory.rpr" as memory
+import "policy/specs/kernel/vm.rpr" as vm
+import "policy/specs/kernel/scheduler.rpr" as scheduler
+import "policy/specs/kernel/process.rpr" as process
+import "policy/specs/kernel/ipc.rpr" as ipc
+import "policy/specs/kernel/syscall.rpr" as syscall
+import "policy/specs/drivers/mmio.rpr" as mmio
+import "policy/specs/drivers/dma.rpr" as dma
+import "policy/specs/storage/journal.rpr" as journal
+import "policy/specs/system/build.rpr" as build
+
+assert(core["identity"]() == ["DAK", "sovereign-kernel-rpr", 1],
+       "the policy facade has one stable identity")
+
+# Bootstrap: decoded handoff and memory map must be valid before later admission.
+make regions := [
+    [4096, 651264, 1, 0],
+    [1048576, 7340032, 2, 0],
+    [3758096384, 65536, 5, 0]
+]
+make info := [
+    88, 1, 0,
+    1048576, 1048576,
+    3145728, 2097152,
+    0, 0, 0, 0, 0, 0,
+    3, 0
+]
+assert(core["boot_handoff_admission"](info, regions) ==
+       ["admit-policy-only", "boot-info-v1"],
+       "valid boot handoff is admitted as policy only")
+assert(core["boot_handoff_admission"](
+           [87, 1, 0, 1048576, 1048576, 3145728, 2097152,
+            0, 0, 0, 0, 0, 0, 3, 0],
+           regions
+       ) == ["deny", "unsupported-version"],
+       "short boot handoff is rejected")
+assert(core["boot_transition_admission"]("reset", "firmware")[0] ==
+       "admit-policy-only",
+       "the first boot edge is accepted")
+assert(core["boot_transition_admission"]("reset", "scheduler")[0] ==
+       "deny",
+       "boot cannot skip required phases")
+
+# Physical memory: only page-aligned, available regions may be considered.
+assert(core["physical_page_admission"](regions, 4096, 4) ==
+       ["admit-policy-only", 4096, 20480],
+       "available physical pages are admitted")
+assert(core["physical_page_admission"](regions, 1048576, 2) ==
+       ["deny", "page-range-not-available"],
+       "reserved kernel memory is not reallocated")
+assert(core["physical_page_admission"](regions, 4097, 1) ==
+       ["deny", "invalid-page-range"],
+       "unaligned physical page range is rejected")
+assert(memory["page_range_end"](18446744073709551600, 2) == -1,
+       "physical range arithmetic rejects overflow")
+make arena := core["arena_descriptor_admission"](4096, 8192)
+assert(arena[0] == "admit-policy-only",
+       "valid bounded arena descriptor is admitted")
+assert(core["arena_descriptor_admission"](4097, 8192)[0] == "deny",
+       "unaligned arena base is rejected")
+assert(core["arena_reservation_admission"](4096, 128, 8192, 64) ==
+       ["admit-policy-only", 4224],
+       "arena reservation respects alignment and limit")
+assert(core["arena_reservation_admission"](8192, 1, 8192, 64)[0] == "deny",
+       "arena exhaustion is explicit")
+
+# Virtual memory: policy admits W^X permissions, not page-table writes.
+assert(core["virtual_mapping_admission"](65536, 8192, 4096, "rx")[0] ==
+       "admit-policy-only",
+       "read-execute page mapping is admitted")
+assert(core["virtual_mapping_admission"](65536, 8192, 4096, "rwx")[0] ==
+       "deny",
+       "writable-executable mapping is rejected")
+assert(not vm["mapping_valid"](65536, 8192, 4097, "rw"),
+       "non-page-multiple mapping size is rejected")
+
+# Process and scheduler: policy selection remains separate from CPU switching.
+make parent := [1, 0, 10, 100, 90, "running", ["process.spawn", "fs.read"]]
+make child := [2, 1, 5, 50, 40, "created", ["fs.read"]]
+assert(core["process_spawn_admission"](parent, child)[0] ==
+       "admit-policy-only",
+       "child capabilities cannot exceed the parent grants")
+make amplified_child := [3, 1, 5, 50, 40, "created", ["process.spawn", "device.mmio"]]
+assert(core["process_spawn_admission"](parent, amplified_child)[0] ==
+       "deny",
+       "capability amplification is rejected")
+assert(core["process_transition_admission"]("running", "waiting")[0] ==
+       "admit-policy-only",
+       "running task may block")
+assert(core["process_transition_admission"]("created", "running")[0] ==
+       "deny",
+       "process lifecycle cannot skip ready")
+make tasks := [
+    ["idle", 0, 10, "ready"],
+    ["batch", 4, 30, "ready"],
+    ["interactive", 8, 40, "ready"],
+    ["expired", 10, 1, "blocked"]
+]
+assert(core["scheduler_selection"](tasks) ==
+       ["selected-policy-only", "interactive"],
+       "scheduler chooses the highest ready priority")
+assert(scheduler["pick_ready"]([["blocked", 50, 1, "blocked"]]) == "",
+       "no ready task selects idle")
+
+# IPC: bounded FIFO and backpressure, without pretending to block/wake a thread.
+make message := [7, "kernel.log.v1", 32, "sha256:0123456789abcdef"]
+make sent := core["ipc_send_admission"]([], 1, message)
+assert(sent[0] == "admit-policy-only",
+       "bounded IPC message is admitted")
+make full := core["ipc_send_admission"](sent[1], 1, message)
+assert(full == ["deny", "backpressure"],
+       "full IPC queue applies backpressure")
+assert(core["ipc_send_admission"]([], 1, [7, "oversize", 4097, "sha256:x"]) ==
+       ["deny", "message-size-limit"],
+       "oversized IPC message is rejected")
+make received := core["ipc_receive_admission"](sent[1])
+assert(received[0] == "admit-policy-only" and received[1] == message,
+       "FIFO receive returns the oldest message")
+assert(core["ipc_receive_admission"]([]) == ["deny", "empty"],
+       "empty IPC queue is explicit")
+
+# Filesystem and DAKFS journal: access/commit policy, not durable block I/O.
+assert(core["filesystem_path_admission"](["home", "user", "init"]) ==
+       ["admit-policy-only", "vfs-path"],
+       "safe path components pass")
+assert(core["filesystem_path_admission"](["home", "..", "etc"])[0] ==
+       "deny",
+       "path traversal is rejected")
+make mount := [1, "fat32", "ram0", true, 1]
+assert(core["filesystem_access_admission"](mount, "read", ["fs.read"])[0] ==
+       "admit-policy-only",
+       "authorized filesystem read is admitted")
+assert(core["filesystem_access_admission"](mount, "write", [])[0] ==
+       "deny",
+       "filesystem write without capability is denied")
+make empty_journal := []
+assert(core["dakfs_journal_prepare_admission"](
+           empty_journal, "file-write", "sha256:payload"
+       ) == ["write-payload-then-prepare-record", 1],
+       "journal preparation requires ordered payload then record")
+make prepared_entry := [1, "file-write", "sha256:payload", "prepared"]
+assert(core["dakfs_journal_commit_admission"](
+           prepared_entry, true, true
+       ) == "persist-commit-marker",
+       "commit marker follows successful flushes")
+assert(core["dakfs_journal_commit_admission"](
+           prepared_entry, false, true
+       ) == "retry-payload-flush",
+       "journal cannot commit before payload flush")
+
+# Driver ABI, MMIO and DMA: capability checks are distinct from hardware effects.
+make driver := ["nvme-driver", 1, "pci", ["nvme.mmio"]]
+assert(core["driver_descriptor_admission"](driver, 1, ["pci"], ["nvme.mmio"])[0] ==
+       "admit-policy-only",
+       "driver ABI and capabilities are admitted")
+assert(core["driver_descriptor_admission"](driver, 1, ["pci"], [])[0] ==
+       "deny",
+       "driver cannot load without required capability")
+make register_window := [1048576, 4096, 4, "rw", "little", "nvme.mmio", true]
+assert(core["mmio_operation_admission"](
+           register_window, 0, 4, "read", ["nvme.mmio"]
+       )[0] == "admit-policy-only",
+       "aligned MMIO read is admitted")
+assert(core["mmio_operation_admission"](
+           register_window, 4096, 4, "read", ["nvme.mmio"]
+       )[0] == "deny",
+       "MMIO access outside BAR bounds is rejected")
+assert(core["mmio_operation_admission"](
+           register_window, 0, 4, "write", []
+       )[0] == "deny",
+       "MMIO write without capability is denied")
+
+make allocated_dma := [1, 8192, 4096, 4096, "to-device", 42, "allocated"]
+assert(core["dma_mapping_admission"](allocated_dma, 42, true)[0] ==
+       "admit-policy-only",
+       "DMA mapping requires owned buffer and IOMMU availability")
+assert(core["dma_mapping_admission"](allocated_dma, 43, true)[0] ==
+       "deny",
+       "DMA buffer cannot be mapped by a foreign process")
+make mapped_dma := [1, 8192, 4096, 4096, "to-device", 42, "mapped"]
+make submitted_dma := core["dma_submit_admission"](mapped_dma)
+assert(submitted_dma[0] == "admit-policy-only" and
+       submitted_dma[1][6] == "device-owned",
+       "DMA submit transfers ownership to the device")
+make device_dma := [1, 8192, 4096, 4096, "to-device", 42, "device-owned"]
+make completed_dma := core["dma_completion_admission"](device_dma)
+assert(completed_dma[0] == "admit-policy-only" and
+       completed_dma[1][6] == "cpu-owned",
+       "DMA completion returns ownership to CPU")
+assert(core["dma_completion_admission"](mapped_dma)[0] == "deny",
+       "DMA completion without device ownership is rejected")
+assert(core["dma_release_admission"](completed_dma[1])[0] ==
+       "admit-policy-only",
+       "CPU-owned DMA buffer can be released")
+
+# NVMe: typed controller and command validation only; no queue or doorbell I/O.
+make pci_nvme := [1, 8, 2, 32902, 123, 66304]
+make nvme_register_window := [1048576, 8192, 8, "rw", "little", "nvme.mmio", false]
+assert(core["nvme_controller_admission"](
+           pci_nvme, driver, 1, ["pci"], ["nvme.mmio"], nvme_register_window
+       )[0] == "admit-policy-only",
+       "NVMe identity, ABI, capability and BAR descriptor pass")
+make wrong_pci := [1, 6, 2, 32902, 123, 66304]
+assert(core["nvme_controller_admission"](
+           wrong_pci, driver, 1, ["pci"], ["nvme.mmio"], nvme_register_window
+       )[0] == "deny",
+       "non-NVMe PCI class is rejected")
+make read_command := [2, 1, 100, 2, 512, 8192, 0]
+assert(core["nvme_command_admission"](read_command, 1000)[0] ==
+       "admit-policy-only",
+       "bounded NVMe read command shape is admitted")
+make out_of_range_command := [2, 1, 999, 2, 512, 8192, 0]
+assert(core["nvme_command_admission"](out_of_range_command, 1000)[0] ==
+       "deny",
+       "NVMe LBA range cannot cross namespace end")
+make bad_prp_command := [2, 1, 0, 16, 512, 8192, 0]
+assert(core["nvme_command_admission"](bad_prp_command, 1000)[0] ==
+       "deny",
+       "multi-page NVMe transfer requires a valid PRP2")
+
+# Syscalls and minimal userland operations remain capability mediated.
+make read_call := [0, "fs.read", 3, 3, "fs.read", 4096, true]
+assert(core["syscall_dispatch_admission"](
+           read_call, [3, 65536, 512], 512, "running", ["fs.read"]
+       )[0] == "admit-policy-only",
+       "syscall descriptor enters the trusted handler boundary")
+assert(core["syscall_dispatch_admission"](
+           read_call, [3, 65536, 512], 512, "running", []
+       )[0] == "deny",
+       "syscall requires its declared capability")
+assert(syscall["request_decision"](
+           read_call, [3, 65536, 8192], 8192, "running", ["fs.read"]
+       ) == "deny-payload-limit",
+       "oversized syscall payload is rejected")
+assert(core["userland_stdio_write_admission"](
+           1, 32, "running", ["stdio.write"]
+       ) == ["admit-policy-only", 1, 32],
+       "stdout write passes its explicit syscall capability")
+assert(core["userland_stdio_write_admission"](
+           1, 32, "running", []
+       )[0] == "deny",
+       "userland cannot write without stdio capability")
+assert(core["userland_stdio_write_admission"](
+           9, 32, "running", ["stdio.write"]
+       )[0] == "deny",
+       "userland cannot write to an unknown descriptor")
+
+# Build/release policy validates a graph, but does not produce an ELF image.
+make kernel_target := ["x86_64", "DABI64-v1", 8, 4096, "little", "kernel"]
+make kernel_components := [
+    ["kernel-core", "x86_64", [], "dak-kernel.o", true],
+    ["kernel-image", "x86_64", ["kernel-core"], "dak-kernel.elf", true]
+]
+assert(build["target_valid"](kernel_target),
+       "declared x86_64 kernel build profile has valid shape")
+assert(core["kernel_build_graph_admission"](
+           kernel_target, kernel_components
+       ) == ["admit-policy-only", 2],
+       "ordered kernel artifact graph is admitted")
+assert(core["kernel_build_graph_admission"](
+           kernel_target,
+           [["kernel-image", "x86_64", ["missing"], "dak-kernel.elf", true]]
+       )[0] == "deny",
+       "build graph rejects missing prerequisites")
+assert(core["kernel_artifact_admission"](
+           "sha256:artifact", true, true, true
+       ) == "admit-verified-artifact",
+       "reproducible verified artifact passes admission policy")
+assert(core["kernel_artifact_admission"](
+           "", false, true, true
+       ) == "reject-untrusted-artifact",
+       "unsigned artifact is rejected")
+
+# Current promotion gate remains blocked until every native/compiler gate has evidence.
+assert(core["kernel_target_promotion_decision"](
+           false, true, true, true, true, true
+       ) == "blocked-target-and-abi-undecided",
+       "target and ABI decision is the first promotion gate")
+assert(core["kernel_target_promotion_decision"](
+           true, false, true, true, true, true
+       ) == "blocked-freestanding-compiler",
+       "hosted Reaper compiler cannot be promoted to freestanding")
+assert(core["kernel_target_promotion_decision"](
+           true, true, true, true, true, false
+       ) == "blocked-qemu-boot-evidence",
+       "a native target needs QEMU boot evidence")
+
+make maturity := core["maturity_boundary"]()
+assert(maturity[0] == ["boot", "decoded-handoff-policy-only"],
+       "boot policy boundary is explicit")
+assert(maturity[3] == ["scheduler", "task-selection-policy-only-no-context-switch"],
+       "scheduler does not claim native switching")
+assert(maturity[6] == ["nvme", "controller-and-command-admission-only-no-queue-io"],
+       "NVMe does not claim device I/O")
+assert(maturity[10] == ["kernel-target", "blocked-until-reaper-native-and-qemu-gates"],
+       "kernel target is not falsely marked complete")
+
+emit "DAK_SOVEREIGN_KERNEL_RPR_V1:PASS"

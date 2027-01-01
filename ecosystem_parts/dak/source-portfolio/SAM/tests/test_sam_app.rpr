@@ -1,0 +1,25 @@
+# Converted from Python: source-portfolio/SAM/tests/test_sam_app.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from sam_app import validate_loopback_host
+# class SamLauncherTests(unittest.TestCase)
+craft SamLauncherTests__test_accepts_loopback_addresses(self) {
+    each host in ["127.0.0.1", "::1", "localhost"] {
+        # py-with: self.subTest(host=host)
+        make _ := self["assertEqual"](host, validate_loopback_host(host))
+    }
+}
+
+craft SamLauncherTests__test_rejects_public_interfaces_and_invalid_hosts(self) {
+    each host in ["0.0.0.0", "192.0.2.1", "example.com", "not an address"] {
+        # py-with: self.subTest(host=host)
+        # py-with: self.assertRaises(ValueError)
+        make _ := validate_loopback_host(host)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

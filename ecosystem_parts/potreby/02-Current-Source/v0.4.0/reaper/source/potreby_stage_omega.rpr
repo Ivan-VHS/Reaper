@@ -1,0 +1,559 @@
+# POTREBY — Stage Omega contract kernel for Reaper.
+# This module validates and journals the native 0.4.0 host state. It does not
+# reimplement the C++ combat resolver or replace the active native executable.
+#
+# Config row:
+# [schema, tick_hz, cells, action_count, phases_per_cell,
+#  min_cell_seconds, max_cell_seconds, signal_capacity, max_catchup_ticks]
+#
+# Fighter snapshot row:
+# [fighter_id, selected_action, motion, attack_phase, health, max_health,
+#  x, jump_height, facing, attack_elapsed, startup, active, recovery,
+#  guard_pressure, guard_pressure_limit, guarding, attacking, hit_applied,
+#  special_attack, ultimate_attack, hitbox_active,
+#  hitbox[left,right,bottom,top], hurtbox[left,right,bottom,top],
+#  pushbox[left,right,bottom,top]]
+#
+# Snapshot row:
+# [schema, tick, tick_hz, cell, procedure, procedures_per_cell,
+#  cell_elapsed_ticks, cell_duration_ticks, hitstop_ticks, active, finished,
+#  fighters[2], last_event_sequence]
+#
+# Typed event row:
+# [sequence, tick, event_type, cell, procedure, actor, damage]
+# Event types: 0 CellStarted, 1 ProcedureStarted, 2 ComboActivated,
+# 3 AttackStarted, 4 HitConnected, 5 AttackBlocked, 6 CounterConnected,
+# 7 GuardBreak, 8 CellCompleted, 9 RoundCompleted.
+
+import "potreby_time.rpr" as chrono
+
+export make POTREBY_OMEGA_SCHEMA := 1
+export make POTREBY_OMEGA_TICK_HZ := 60
+export make POTREBY_OMEGA_CELL_COUNT := 8
+export make POTREBY_OMEGA_ACTION_COUNT := 3
+export make POTREBY_OMEGA_PHASES_PER_CELL := 15
+export make POTREBY_OMEGA_MIN_CELL_SECONDS := 5
+export make POTREBY_OMEGA_MAX_CELL_SECONDS := 15
+export make POTREBY_OMEGA_DEFAULT_SIGNAL_CAPACITY := 1024
+export make POTREBY_OMEGA_MAX_CATCHUP_TICKS := 15
+
+export craft omega_integer(value) {
+    when kind(value) != "number" { yield false }
+    yield value == (value // 1)
+}
+
+export craft default_config() {
+    yield [
+        POTREBY_OMEGA_SCHEMA,
+        POTREBY_OMEGA_TICK_HZ,
+        POTREBY_OMEGA_CELL_COUNT,
+        POTREBY_OMEGA_ACTION_COUNT,
+        POTREBY_OMEGA_PHASES_PER_CELL,
+        POTREBY_OMEGA_MIN_CELL_SECONDS,
+        POTREBY_OMEGA_MAX_CELL_SECONDS,
+        POTREBY_OMEGA_DEFAULT_SIGNAL_CAPACITY,
+        POTREBY_OMEGA_MAX_CATCHUP_TICKS
+    ]
+}
+
+export craft config_valid(config) {
+    when kind(config) != "list" or size(config) != 9 { yield false }
+    each value in config {
+        when not omega_integer(value) { yield false }
+    }
+    when config[0] != POTREBY_OMEGA_SCHEMA { yield false }
+    when config[1] != POTREBY_OMEGA_TICK_HZ { yield false }
+    when config[2] != POTREBY_OMEGA_CELL_COUNT { yield false }
+    when config[3] != POTREBY_OMEGA_ACTION_COUNT { yield false }
+    when config[4] != POTREBY_OMEGA_PHASES_PER_CELL { yield false }
+    when config[5] != POTREBY_OMEGA_MIN_CELL_SECONDS { yield false }
+    when config[6] != POTREBY_OMEGA_MAX_CELL_SECONDS { yield false }
+    when config[7] < 1 or config[7] > 4096 { yield false }
+    when config[8] < 1 or config[8] > 60 { yield false }
+    yield true
+}
+
+# Do not silently substitute defaults for invalid project configuration.
+export craft load_config(candidate) {
+    when not config_valid(candidate) { yield [false, []] }
+    yield [true, candidate]
+}
+
+export craft action_valid(action) {
+    when not omega_integer(action) { yield false }
+    yield action >= 0 and action < POTREBY_OMEGA_ACTION_COUNT
+}
+
+export craft plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != POTREBY_OMEGA_CELL_COUNT {
+        yield false
+    }
+    each action in plan {
+        when not action_valid(action) { yield false }
+    }
+    yield true
+}
+
+export craft fighter_snapshot_valid(fighter) {
+    when kind(fighter) != "list" or size(fighter) != 33 { yield false }
+    when not omega_integer(fighter[0]) or fighter[0] < 1 or fighter[0] > 29 {
+        yield false
+    }
+    when not action_valid(fighter[1]) { yield false }
+    when not omega_integer(fighter[2]) or fighter[2] < 0 or fighter[2] > 7 {
+        yield false
+    }
+    when not omega_integer(fighter[3]) or fighter[3] < 0 or fighter[3] > 3 {
+        yield false
+    }
+    when not omega_integer(fighter[4]) or not omega_integer(fighter[5]) {
+        yield false
+    }
+    when fighter[4] < 0 or fighter[5] < 1 or fighter[4] > fighter[5] {
+        yield false
+    }
+    when not omega_integer(fighter[6]) or fighter[6] < 0 { yield false }
+    when not omega_integer(fighter[7]) or fighter[7] < 0 { yield false }
+    when not omega_integer(fighter[8]) or
+         (fighter[8] != -1 and fighter[8] != 1) { yield false }
+    when not omega_integer(fighter[9]) or fighter[9] < -1 { yield false }
+    when not omega_integer(fighter[10]) or fighter[10] < 0 { yield false }
+    when not omega_integer(fighter[11]) or fighter[11] < 0 { yield false }
+    when not omega_integer(fighter[12]) or fighter[12] < 0 { yield false }
+    when not omega_integer(fighter[13]) or fighter[13] < 0 { yield false }
+    when not omega_integer(fighter[14]) or fighter[14] < 1 { yield false }
+    when fighter[13] > fighter[14] { yield false }
+    when fighter[15] != true and fighter[15] != false { yield false }
+    when fighter[16] != true and fighter[16] != false { yield false }
+    when fighter[17] != true and fighter[17] != false { yield false }
+    when fighter[18] != true and fighter[18] != false { yield false }
+    when fighter[19] != true and fighter[19] != false { yield false }
+    when fighter[20] != true and fighter[20] != false { yield false }
+    when fighter[20] and
+         (fighter[16] != true or fighter[3] != 2 or fighter[17]) {
+        yield false
+    }
+    when fighter[3] != 0 and fighter[16] != true { yield false }
+    each index in [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] {
+        when not omega_integer(fighter[index]) { yield false }
+    }
+    each start in [21, 25, 29] {
+        when fighter[start] > fighter[start + 1] or
+             fighter[start + 2] > fighter[start + 3] { yield false }
+    }
+    yield true
+}
+
+export craft snapshot_valid(snapshot, config) {
+    when not config_valid(config) { yield false }
+    when kind(snapshot) != "list" or size(snapshot) != 13 { yield false }
+    when snapshot[0] != POTREBY_OMEGA_SCHEMA { yield false }
+    when not omega_integer(snapshot[1]) or snapshot[1] < 0 { yield false }
+    when snapshot[2] != config[1] { yield false }
+    when not omega_integer(snapshot[3]) or snapshot[3] < 0 or snapshot[3] > config[2] {
+        yield false
+    }
+    when not omega_integer(snapshot[4]) { yield false }
+    when snapshot[5] != config[4] { yield false }
+    when not omega_integer(snapshot[6]) or snapshot[6] < 0 { yield false }
+    when not omega_integer(snapshot[7]) { yield false }
+    when snapshot[9] != true and snapshot[9] != false { yield false }
+    when snapshot[10] != true and snapshot[10] != false { yield false }
+    when snapshot[3] == config[2] {
+        # The native resolver sets cell_index=8, procedure=-1 and duration=0
+        # after all eight cells complete; elapsed retains the final cell total.
+        when not snapshot[10] or snapshot[9] or snapshot[4] != -1 or snapshot[7] != 0 {
+            yield false
+        }
+        when snapshot[6] < config[5] * config[1] or
+             snapshot[6] > config[6] * config[1] { yield false }
+    } otherwise {
+        when snapshot[4] < -1 or snapshot[4] >= config[4] { yield false }
+        when snapshot[7] < config[5] * config[1] or
+             snapshot[7] > config[6] * config[1] { yield false }
+        when snapshot[6] > snapshot[7] { yield false }
+    }
+    when not omega_integer(snapshot[8]) or snapshot[8] < 0 { yield false }
+    when snapshot[9] and snapshot[10] { yield false }
+    when not snapshot[9] and not snapshot[10] { yield false }
+    when snapshot[1] < snapshot[3] * config[5] * config[1] { yield false }
+    when kind(snapshot[11]) != "list" or size(snapshot[11]) != 2 {
+        yield false
+    }
+    when not fighter_snapshot_valid(snapshot[11][0]) or
+         not fighter_snapshot_valid(snapshot[11][1]) { yield false }
+    when snapshot[11][0][0] == snapshot[11][1][0] { yield false }
+    when not omega_integer(snapshot[12]) or snapshot[12] < 0 { yield false }
+    yield true
+}
+
+# A bounded deterministic digest for replay agreement, not cryptographic integrity.
+export craft checksum_fold(checksum, value) {
+    make normalized := ((value % 1000003) + 1000003) % 1000003
+    yield ((checksum * 31 + normalized + 1) % 1000003)
+}
+
+export craft bool_code(value) {
+    when value { yield 1 }
+    yield 0
+}
+
+export craft fighter_checksum(fighter, checksum) {
+    vary result := checksum
+    each index in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] {
+        change result := checksum_fold(result, fighter[index])
+    }
+    each index in [15, 16, 17, 18, 19, 20] {
+        change result := checksum_fold(result, bool_code(fighter[index]))
+    }
+    each index in [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] {
+        change result := checksum_fold(result, fighter[index])
+    }
+    yield result
+}
+
+export craft snapshot_checksum(snapshot) {
+    vary result := 5381
+    each value in [
+        snapshot[0], snapshot[1], snapshot[2], snapshot[3], snapshot[4],
+        snapshot[5], snapshot[6], snapshot[7], snapshot[8],
+        snapshot[12]
+    ] {
+        change result := checksum_fold(result, value)
+    }
+    change result := checksum_fold(result, bool_code(snapshot[9]))
+    change result := checksum_fold(result, bool_code(snapshot[10]))
+    change result := fighter_checksum(snapshot[11][0], result)
+    change result := fighter_checksum(snapshot[11][1], result)
+    yield result
+}
+
+
+export craft state_vault_checksum(snapshot, config) {
+    vary result := snapshot_checksum(snapshot)
+    each value in config {
+        change result := checksum_fold(result, value)
+    }
+    yield result
+}
+
+# State Vault: [schema, config, revision, checksum, immutable_snapshot].
+export craft make_state_vault(snapshot, config) {
+    assert(config_valid(config), "POTREBY_OMEGA_E001: invalid configuration")
+    assert(snapshot_valid(snapshot, config), "POTREBY_OMEGA_E002: invalid initial snapshot")
+    yield [
+        POTREBY_OMEGA_SCHEMA, config, 0,
+        state_vault_checksum(snapshot, config), snapshot
+    ]
+}
+
+export craft state_vault_valid(vault) {
+    when kind(vault) != "list" or size(vault) != 5 { yield false }
+    when vault[0] != POTREBY_OMEGA_SCHEMA { yield false }
+    when not config_valid(vault[1]) { yield false }
+    when not omega_integer(vault[2]) or vault[2] < 0 { yield false }
+    when not snapshot_valid(vault[4], vault[1]) { yield false }
+    when vault[3] != state_vault_checksum(vault[4], vault[1]) { yield false }
+    yield true
+}
+
+export craft state_vault_read(vault) {
+    assert(state_vault_valid(vault), "POTREBY_OMEGA_E003: corrupt State Vault")
+    yield vault[4]
+}
+
+# A new snapshot is accepted only for the next logical tick and the same fighters.
+export craft state_vault_commit(vault, next_snapshot) {
+    when not state_vault_valid(vault) { yield [false, vault] }
+    when not snapshot_valid(next_snapshot, vault[1]) { yield [false, vault] }
+    when next_snapshot[1] != vault[4][1] + 1 { yield [false, vault] }
+    when next_snapshot[11][0][0] != vault[4][11][0][0] or
+         next_snapshot[11][1][0] != vault[4][11][1][0] {
+        yield [false, vault]
+    }
+    when next_snapshot[12] < vault[4][12] { yield [false, vault] }
+    yield [
+        true,
+        [vault[0], vault[1], vault[2] + 1,
+         state_vault_checksum(next_snapshot, vault[1]), next_snapshot]
+    ]
+}
+
+# Typed Signal Vault: [schema, capacity, next_sequence, sealed, dispatch_cursor, events].
+export craft event_valid(event) {
+    when kind(event) != "list" or size(event) != 7 { yield false }
+    each index in [0, 1, 2, 3, 4, 5, 6] {
+        when not omega_integer(event[index]) { yield false }
+    }
+    when event[0] < 1 or event[1] < 0 { yield false }
+    when event[2] < 0 or event[2] > 9 { yield false }
+    when event[3] < -1 or event[3] > POTREBY_OMEGA_CELL_COUNT { yield false }
+    when event[4] < -1 or event[4] >= POTREBY_OMEGA_PHASES_PER_CELL { yield false }
+    when event[5] < -1 or event[5] > 1 { yield false }
+    when event[6] < 0 { yield false }
+    when event[3] == POTREBY_OMEGA_CELL_COUNT and event[2] != 9 {
+        yield false
+    }
+    when event[2] == 9 and event[3] != POTREBY_OMEGA_CELL_COUNT {
+        yield false
+    }
+    yield true
+}
+
+export craft make_signal_vault(capacity) {
+    assert(omega_integer(capacity) and capacity >= 1 and capacity <= 4096,
+        "POTREBY_OMEGA_E004: signal capacity must be in 1..4096")
+    yield [POTREBY_OMEGA_SCHEMA, capacity, 1, false, 0, []]
+}
+
+export craft signal_vault_valid(vault) {
+    when kind(vault) != "list" or size(vault) != 6 { yield false }
+    when vault[0] != POTREBY_OMEGA_SCHEMA { yield false }
+    when not omega_integer(vault[1]) or vault[1] < 1 or vault[1] > 4096 {
+        yield false
+    }
+    when not omega_integer(vault[2]) or vault[2] < 1 { yield false }
+    when vault[3] != true and vault[3] != false { yield false }
+    when not omega_integer(vault[4]) or vault[4] < 0 { yield false }
+    when kind(vault[5]) != "list" or size(vault[5]) > vault[1] { yield false }
+    when vault[4] > size(vault[5]) { yield false }
+    when not vault[3] and vault[4] != 0 { yield false }
+    when size(vault[5]) > 0 and
+         vault[5][size(vault[5]) - 1][0] + 1 != vault[2] { yield false }
+    vary previous_sequence := 0
+    vary previous_tick := 0
+    vary first_event := true
+    each event in vault[5] {
+        when not event_valid(event) { yield false }
+        when event[0] >= vault[2] { yield false }
+        when first_event {
+            when event[0] < 1 { yield false }
+            change first_event := false
+        } otherwise {
+            when event[0] != previous_sequence + 1 { yield false }
+        }
+        when event[1] < previous_tick { yield false }
+        change previous_sequence := event[0]
+        change previous_tick := event[1]
+    }
+    yield true
+}
+
+export craft signal_vault_append(vault, event) {
+    when not signal_vault_valid(vault) { yield [false, vault] }
+    when vault[3] or vault[4] != 0 { yield [false, vault] }
+    when not event_valid(event) { yield [false, vault] }
+    when event[0] != vault[2] { yield [false, vault] }
+    when size(vault[5]) > 0 and event[1] < vault[5][size(vault[5]) - 1][1] {
+        yield [false, vault]
+    }
+
+    vary next_events := []
+    when size(vault[5]) < vault[1] {
+        each existing in vault[5] {
+            change next_events := push(next_events, existing)
+        }
+    } otherwise {
+        vary index := 1
+        loop while index < size(vault[5]) {
+            change next_events := push(next_events, vault[5][index])
+            change index := index + 1
+        }
+    }
+    change next_events := push(next_events, event)
+    yield [
+        true,
+        [vault[0], vault[1], vault[2] + 1, false, 0, next_events]
+    ]
+}
+
+export craft signal_vault_seal(vault) {
+    assert(signal_vault_valid(vault), "POTREBY_OMEGA_E005: invalid Signal Vault")
+    assert(not vault[3], "POTREBY_OMEGA_E006: Signal Vault is already sealed")
+    yield [vault[0], vault[1], vault[2], true, 0, vault[5]]
+}
+
+export craft signal_dispatch_next(vault) {
+    assert(signal_vault_valid(vault) and vault[3],
+        "POTREBY_OMEGA_E007: dispatch requires a sealed Signal Vault")
+    when vault[4] >= size(vault[5]) { yield [false, [], vault] }
+    yield [
+        true,
+        vault[5][vault[4]],
+        [vault[0], vault[1], vault[2], true, vault[4] + 1, vault[5]]
+    ]
+}
+
+export craft signal_vault_finish_dispatch(vault) {
+    assert(signal_vault_valid(vault) and vault[3],
+        "POTREBY_OMEGA_E009: dispatch requires a sealed Signal Vault")
+    assert(vault[4] == size(vault[5]),
+        "POTREBY_OMEGA_E010: every signal must be dispatched exactly once")
+    yield [vault[0], vault[1], vault[2], false, 0, []]
+}
+
+# Execution Frame: [schema, tick, revision, state_checksum,
+#                   last_event_sequence, queued_event_count, signal_sealed].
+export craft make_execution_frame(state_vault, signal_vault) {
+    assert(state_vault_valid(state_vault), "POTREBY_OMEGA_E011: invalid State Vault")
+    assert(signal_vault_valid(signal_vault), "POTREBY_OMEGA_E012: invalid Signal Vault")
+    yield [
+        POTREBY_OMEGA_SCHEMA,
+        state_vault[4][1],
+        state_vault[2],
+        state_vault[3],
+        signal_vault[2] - 1,
+        size(signal_vault[5]),
+        signal_vault[3]
+    ]
+}
+
+export craft execution_frame_valid(frame) {
+    when kind(frame) != "list" or size(frame) != 7 { yield false }
+    when frame[0] != POTREBY_OMEGA_SCHEMA { yield false }
+    when not omega_integer(frame[1]) or frame[1] < 0 { yield false }
+    when not omega_integer(frame[2]) or frame[2] < 0 { yield false }
+    when not omega_integer(frame[3]) or frame[3] < 0 { yield false }
+    when not omega_integer(frame[4]) or frame[4] < 0 { yield false }
+    when not omega_integer(frame[5]) or frame[5] < 0 { yield false }
+    when frame[6] != true and frame[6] != false { yield false }
+    yield true
+}
+
+# Wall-clock input is used only to calculate how many fixed logical ticks to run.
+# Each call returns at most config[8] due ticks and preserves the remaining backlog.
+# It never enters state transitions or combat arithmetic.
+export craft make_execution_clock() {
+    # [completed_simulation_ticks, phase_remainder, pending_fixed_ticks]
+    yield [0, 0, 0]
+}
+
+export craft advance_host_clock(clock, elapsed_microseconds, config) {
+    when not config_valid(config) { yield ["invalid-config", clock, 0] }
+    when kind(clock) != "list" or size(clock) != 3 { yield ["invalid-clock", clock, 0] }
+    when not omega_integer(clock[0]) or clock[0] < 0 or
+         not omega_integer(clock[1]) or clock[1] < 0 or clock[1] >= 1000000 or
+         not omega_integer(clock[2]) or clock[2] < 0 {
+        yield ["invalid-clock", clock, 0]
+    }
+    when not omega_integer(elapsed_microseconds) or
+         elapsed_microseconds < 0 or elapsed_microseconds > 60000000 {
+        yield ["invalid-elapsed-time", clock, 0]
+    }
+    # The existing integer clock converts elapsed host time to due ticks.
+    # Older pending ticks are included before applying the configured batch cap.
+    make advanced := chrono["advance_clock"](
+        [clock[0] + clock[2], clock[1]], elapsed_microseconds
+    )
+    make due_ticks := clock[2] + advanced[2]
+    vary run_ticks := due_ticks
+    when run_ticks > config[8] { change run_ticks := config[8] }
+    make pending_ticks := due_ticks - run_ticks
+    yield ["ok", [clock[0] + run_ticks, advanced[1], pending_ticks], run_ticks]
+}
+
+# Deterministic LCG for Reaper-side reference fixtures and replay seed derivation.
+# It is deliberately not advertised as the C++ combat RNG implementation.
+export craft rng_next(state) {
+    assert(omega_integer(state) and state >= 0 and state < 4294967296,
+        "POTREBY_OMEGA_E013: RNG state must be a u32")
+    vary seed := state
+    when seed == 0 { change seed := 1348031042 }
+    yield (seed * 1664525 + 1013904223) % 4294967296
+}
+
+export craft rng_range(state, minimum, maximum) {
+    assert(omega_integer(minimum) and omega_integer(maximum) and minimum <= maximum,
+        "POTREBY_OMEGA_E014: invalid RNG range")
+    make next_state := rng_next(state)
+    yield [next_state, minimum + (next_state % (maximum - minimum + 1))]
+}
+
+# Replay header: [schema, tick_hz, seed, stage_id, p1_id, p2_id, p1_plan, p2_plan].
+export craft make_replay_header(seed, stage_id, player_one_id, player_two_id,
+                                player_one_plan, player_two_plan) {
+    assert(omega_integer(seed) and seed >= 0 and seed < 4294967296,
+        "POTREBY_OMEGA_E015: replay seed must be a u32")
+    assert(omega_integer(stage_id) and stage_id >= 1 and stage_id <= 9,
+        "POTREBY_OMEGA_E016: unknown stage")
+    assert(omega_integer(player_one_id) and player_one_id >= 1 and player_one_id <= 29,
+        "POTREBY_OMEGA_E017: unknown player one")
+    assert(omega_integer(player_two_id) and player_two_id >= 1 and player_two_id <= 29,
+        "POTREBY_OMEGA_E018: unknown player two")
+    assert(player_one_id != player_two_id, "replay fighters must be distinct")
+    assert(plan_valid(player_one_plan) and plan_valid(player_two_plan),
+        "POTREBY_OMEGA_E019: replay plans must contain eight Hand/Foot/Guard cells")
+    yield [
+        POTREBY_OMEGA_SCHEMA, POTREBY_OMEGA_TICK_HZ, seed, stage_id,
+        player_one_id, player_two_id, player_one_plan, player_two_plan
+    ]
+}
+
+export craft replay_header_valid(header) {
+    when kind(header) != "list" or size(header) != 8 { yield false }
+    when header[0] != POTREBY_OMEGA_SCHEMA or header[1] != POTREBY_OMEGA_TICK_HZ {
+        yield false
+    }
+    when not omega_integer(header[2]) or header[2] < 0 or header[2] >= 4294967296 {
+        yield false
+    }
+    when not omega_integer(header[3]) or header[3] < 1 or header[3] > 9 {
+        yield false
+    }
+    when not omega_integer(header[4]) or header[4] < 1 or header[4] > 29 {
+        yield false
+    }
+    when not omega_integer(header[5]) or header[5] < 1 or header[5] > 29 {
+        yield false
+    }
+    when header[4] == header[5] { yield false }
+    yield plan_valid(header[6]) and plan_valid(header[7])
+}
+
+# Replay frame: [tick, cell, procedure, snapshot_checksum, event_sequence].
+export craft make_replay_frame(snapshot, config, state_vault) {
+    assert(snapshot_valid(snapshot, config), "POTREBY_OMEGA_E020: invalid replay snapshot")
+    assert(state_vault_valid(state_vault), "POTREBY_OMEGA_E021: invalid replay state")
+    assert(state_vault_checksum(snapshot, config) == state_vault[3],
+        "POTREBY_OMEGA_E022: snapshot/config is not the current State Vault value")
+    yield [
+        snapshot[1], snapshot[3], snapshot[4],
+        state_vault[3], snapshot[12]
+    ]
+}
+
+export craft replay_frame_valid(frame, previous_tick) {
+    when kind(frame) != "list" or size(frame) != 5 { yield false }
+    when not omega_integer(previous_tick) or previous_tick < 0 { yield false }
+    when not omega_integer(frame[0]) or frame[0] != previous_tick + 1 {
+        yield false
+    }
+    when not omega_integer(frame[1]) or frame[1] < 0 or frame[1] > 8 {
+        yield false
+    }
+    when not omega_integer(frame[2]) or frame[2] < -1 or frame[2] >= 15 {
+        yield false
+    }
+    when frame[1] == 8 and frame[2] != -1 { yield false }
+    when frame[1] == 8 and frame[0] < 2400 { yield false }
+    when not omega_integer(frame[3]) or frame[3] < 0 { yield false }
+    when not omega_integer(frame[4]) or frame[4] < 0 { yield false }
+    yield true
+}
+
+export craft replay_checkpoint_decision(expected_tick, actual_tick,
+                                        expected_checksum, actual_checksum) {
+    when not omega_integer(expected_tick) or not omega_integer(actual_tick) or
+         not omega_integer(expected_checksum) or not omega_integer(actual_checksum) {
+        yield "invalid-replay-checkpoint"
+    }
+    when expected_tick != actual_tick { yield "replay-tick-diverged" }
+    when expected_checksum != actual_checksum { yield "replay-state-diverged" }
+    yield "replay-state-match"
+}
+
+assert(config_valid(default_config()), "Stage Omega default config must be valid")
+assert(POTREBY_OMEGA_TICK_HZ == 60, "Potreby fixed tick contract")
+assert(POTREBY_OMEGA_CELL_COUNT == 8, "Potreby eight-cell contract")
+assert(POTREBY_OMEGA_ACTION_COUNT == 3, "Potreby three-action contract")
+assert(POTREBY_OMEGA_PHASES_PER_CELL == 15, "Potreby procedure contract")

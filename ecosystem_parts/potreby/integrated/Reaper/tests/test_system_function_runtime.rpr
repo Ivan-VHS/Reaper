@@ -1,0 +1,24 @@
+# Converted from Python: integrated/Reaper/tests/test_system_function_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+# class SystemFunctionRuntimeTests(unittest.TestCase)
+craft SystemFunctionRuntimeTests__test_contract_graph_builtin_is_registered(self) {
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"]("make report := _contract_graph_check([])\nemit report[\"ok\"]")
+    make _ := self["assertEqual"](output, ["True"])
+}
+
+craft SystemFunctionRuntimeTests__test_list_and_fused_stream_fold_share_runtime_step_budget(self) {
+    make output := []
+    make interpreter := Interpreter(output["append"], 200)
+    make _ := interpreter["run"]("\ncraft add(accumulator, value) {\n    yield accumulator + value\n}\nmake total := [1, 2, 3, 4] :: stream() :: fold(0, add)\nemit total\n")
+    make _ := self["assertEqual"](output, ["10"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

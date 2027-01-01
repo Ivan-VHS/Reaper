@@ -1,0 +1,61 @@
+# Pure Reaper conformance checks for DIND contracts.
+import "../src/dind/domain/project.rpr" as project
+import "../src/dind/domain/timeline.rpr" as timeline
+import "../src/dind/domain/media.rpr" as media
+import "../src/dind/domain/animation.rpr" as animation
+import "../src/dind/domain/camera.rpr" as camera
+import "../src/dind/domain/color.rpr" as color
+import "../src/dind/domain/compositor.rpr" as compositor
+import "../src/dind/domain/render.rpr" as render
+import "../src/dind/integrations/audio_bridge.rpr" as audio
+import "../src/dind/integrations/gpu_bridge.rpr" as gpu
+import "../src/dind/integrations/performance.rpr" as performance
+import "../src/dind/app_shell.rpr" as shell
+
+make valid_project := ["dind.project/v1", "test-project", 7680, 4320, 24, 1, 48000, 2, "acescg", 16, 2400]
+make invalid_project := ["dind.project/v1", "bad-project", 16384, 16384, 24, 1, 48000, 2, "acescg", 16, 2400]
+assert(project["project_valid"](valid_project), "valid 8K project must pass")
+assert(not project["project_valid"](invalid_project), "oversized canvas must fail")
+assert(project["frame_rate_valid"](24000, 1001), "rational film frame rate must pass")
+assert(not project["frame_rate_valid"](27, 1), "unsupported frame rate must fail")
+
+make tracks := [["V1", "video", true, false, 0], ["A1", "audio", true, false, 1]]
+make clips := [["C1", "V1", "asset-1", 0, 100, 0, 1, 1, true]]
+assert(timeline["timeline_valid"](tracks, clips, 2400), "valid timeline must pass")
+assert(not timeline["timeline_valid"](tracks, [["C1", "MISSING", "asset-1", 0, 100, 0, 1, 1, true]], 2400), "unknown track must fail")
+
+make valid_media := ["dind.media-asset/v1", "asset-1", "mov", "prores422", 3840, 2160, 2400, true, false, "rec709"]
+assert(media["media_descriptor_valid"](valid_media), "valid media descriptor must pass")
+assert(not media["media_descriptor_valid"](["wrong-schema"]), "bad media descriptor must fail")
+
+assert(animation["keyframe_track_valid"]([[0, 0, "linear"], [24, 1, "ease-in-out"]], 48), "ordered keyframes must pass")
+assert(not animation["keyframe_track_valid"]([[24, 1, "linear"], [0, 0, "linear"]], 48), "unordered keyframes must fail")
+assert(animation["deterministic_frame_index"](25, 24, true) == ["OK", 1], "loop frame must wrap deterministically")
+
+make valid_camera := ["dind.camera-profile/v1", "cam-a", "helios-44-2", 58, 20, 1000, 400, 1000, true]
+assert(camera["camera_profile_valid"](valid_camera), "valid vintage lens profile must pass")
+
+make valid_color := ["dind.color-pipeline/v1", "acescg", "rec2020-pq", "pq", 12, 1000, 7]
+assert(color["color_pipeline_valid"](valid_color), "valid ACES HDR profile must pass")
+assert(not color["color_pipeline_valid"](["bad"]), "invalid color profile must fail")
+
+make graph_nodes := ["source", "grade", "blur", "output"]
+make graph_edges := [["source", "grade"], ["grade", "blur"], ["blur", "output"]]
+make graph_cycle := [["source", "grade"], ["grade", "source"]]
+assert(compositor["topological_order"](graph_nodes, graph_edges)[0] == "OK", "valid compositor DAG must pass")
+assert(compositor["topological_order"](["source", "grade"], graph_cycle)[0] == "ERR", "compositor cycle must fail")
+
+make valid_audio := [48000, 2, "s24", 512, 35, 65]
+assert(audio["ventu_audio_profile_valid"](valid_audio), "VentuSample audio profile must pass")
+assert(not audio["ventu_audio_profile_valid"]([48000, 2, "s24", 33, 35, 65]), "invalid audio buffer must fail")
+
+make valid_gpu := ["dind.gpu-device/v1", "gpu-0", "vulkan", "ready", 8192, 8192, 536870912, ["graphics", "compute", "present"]]
+assert(gpu["gpu_device_admission"](valid_gpu, "gpu"), "advertised GPU capabilities must pass")
+assert(not gpu["gpu_device_admission"](["bad"], "gpu"), "malformed GPU capabilities must fail")
+
+make render_request := ["dind.render-request/v1", 0, 100, "mov", "prores422", 90, 16, "gpu", "master.mov", 32768]
+assert(render["render_request_valid"](render_request, valid_project), "valid render request must pass")
+assert(shell["command_decision"]("render", "render-master", true, false) == "deny-confirmation-required", "render action must require confirmation")
+assert(performance["frame_budget_state"](16667, 60) == "within-frame-budget", "60 fps budget must be evaluated in microseconds")
+
+emit "DIND_CONTRACTS_CHECKS_DEFINED"

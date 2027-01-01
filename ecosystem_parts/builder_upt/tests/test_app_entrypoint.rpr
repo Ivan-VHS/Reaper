@@ -1,0 +1,9 @@
+# Converted from Python: tests/test_app_entrypoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from builder_upt.app import main as legacy_main
+# py-import: from builder_upt.application import main as canonical_main
+craft test_legacy_app_entrypoint_reexports_the_canonical_router() {
+    # py-stmt: assert legacy_main is canonical_main
+}

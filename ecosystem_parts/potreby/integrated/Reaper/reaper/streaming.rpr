@@ -1,0 +1,194 @@
+# Converted from Python: integrated/Reaper/reaper/streaming.py
+# Target language: Reaper (.rpr)
+
+# Typed result values and bounded, fused single-pass streams for Reaper.
+#
+# The stream adapter is deliberately single-use. map/filter append stages to one
+# shared source state; iter_fused executes every stage in one source loop without
+# building intermediate lists.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Callable, Iterable, Iterator
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Generic, TypeVar
+make T := TypeVar("T")
+make E := TypeVar("E")
+# class ResultValue(Generic[T, E])
+# Runtime representation of Result<T, E>.
+#
+#     The generic parameters document the host-side contract. Reaper's current
+#     reference interpreter does not yet perform compile-time generic checking.
+#
+# py-ann: _success: bool
+# py-ann: _payload: Any
+# @classmethod
+craft ResultValue__ok(cls, value) {
+    yield cls(true, value)
+}
+
+# @classmethod
+craft ResultValue__err(cls, error) {
+    yield cls(false, error)
+}
+
+# @property
+craft ResultValue__is_ok(self) {
+    yield self["_success"]
+}
+
+# @property
+craft ResultValue__is_err(self) {
+    yield (not self["_success"])
+}
+
+# @property
+craft ResultValue__value(self) {
+    if (not self["_success"]) {
+        # py-stmt: raise ValueError('cannot read value from an Err result')
+    }
+    yield self["_payload"]
+}
+
+# @property
+craft ResultValue__error(self) {
+    if self["_success"] {
+        # py-stmt: raise ValueError('cannot read error from an Ok result')
+    }
+    yield self["_payload"]
+}
+
+# class _StreamState
+# py-ann: iterator: Iterator[Any]
+# py-ann: max_items: int
+# py-ann: on_step: Callable[[], None] | None
+make consumed := false
+make closed := false
+make source_items := 0
+# class StreamValue
+# A bounded, single-use stream with an interpreter-fused transform plan.
+make __slots__ := ["_state", "_stages"]
+craft StreamValue____init__(self, source) {
+    if (isinstance(max_items, bool) or (not isinstance(max_items, int)) or (max_items < 1)) {
+        # py-stmt: raise ValueError('stream max_items must be a positive whole number')
+    }
+    if (_state != nothing) {
+        # py-assign: self._state = _state
+        vary _tmp_assign := _state
+        # py-assign: self._stages = _stages
+        vary _tmp_assign := _stages
+        yield nothing
+    }
+    if isinstance(source, dict) {
+        # py-stmt: raise TypeError('stream() does not accept a map; stream its values explicitly')
+    }
+    if isinstance(source, [bytes, bytearray]) {
+        # py-stmt: raise TypeError('stream() expects an iterable of Reaper values, not bytes')
+    }
+    # py-try
+    make iterator := iter(source)
+    # py-except TypeError
+    # py-stmt: raise TypeError('stream() expects an iterable value') from error
+    # py-try
+    vary source_size := len(source)
+    # py-except (TypeError, OverflowError)
+    change source_size := nothing
+    if ((source_size != nothing) and (source_size > max_items)) {
+        # py-stmt: raise ValueError(f'stream item limit ({max_items}) exceeded')
+    }
+    # py-assign: self._state = _StreamState(iterator=iterator, max_items=max_items, on_step=on_step)
+    vary _tmp_assign := _StreamState(iterator, max_items, on_step)
+    # py-assign: self._stages = _stages
+    change _tmp_assign := _stages
+}
+
+craft StreamValue__map(self, function) {
+    if (not callable(function)) {
+        # py-stmt: raise TypeError('stream map stage must be callable')
+    }
+    yield StreamValue([], self["_state"]["max_items"], self["_state"], [self["_stages"], ["map", function]])
+}
+
+craft StreamValue__filter(self, predicate) {
+    if (not callable(predicate)) {
+        # py-stmt: raise TypeError('stream filter stage must be callable')
+    }
+    yield StreamValue([], self["_state"]["max_items"], self["_state"], [self["_stages"], ["filter", predicate]])
+}
+
+craft StreamValue__iter_fused(self) {
+    make state := self["_state"]
+    if state["closed"] {
+        # py-stmt: raise ValueError('stream is closed')
+    }
+    if state["consumed"] {
+        # py-stmt: raise ValueError('stream has already been consumed')
+    }
+    # py-assign: state.consumed = True
+    vary _tmp_assign := true
+    # py-try
+    each source_value in state["iterator"] {
+        # py-aug: state.source_items += 1
+        if (state["source_items"] > state["max_items"]) {
+            # py-stmt: raise ValueError(f'stream item limit ({state.max_items}) exceeded')
+        }
+        if (state["on_step"] != nothing) {
+            make _ := state["on_step"]()
+        }
+        vary value := source_value
+        vary accepted := true
+        each _item in self["_stages"] {
+            if (stage_kind == "map") {
+                change value := function(value)
+            } else {
+                if (stage_kind == "filter") {
+                    if (not function(value)) {
+                        change accepted := false
+                        break
+                    }
+                } else {
+                    # py-stmt: raise RuntimeError(f'unknown stream stage: {stage_kind}')
+                }
+            }
+        }
+        if accepted {
+            make _ := "(yield value)"
+        }
+    }
+    # py-finally
+    make _ := self["close"]()
+}
+
+craft StreamValue__close(self) {
+    if self["_state"]["closed"] {
+        yield nothing
+    }
+    # py-assign: self._state.closed = True
+    vary _tmp_assign := true
+    make close := getattr(self["_state"]["iterator"], "close", nothing)
+    if callable(close) {
+        make _ := close()
+    }
+}
+
+# @property
+craft StreamValue__consumed(self) {
+    yield self["_state"]["consumed"]
+}
+
+# @property
+craft StreamValue__source_items(self) {
+    yield self["_state"]["source_items"]
+}
+
+# @property
+craft StreamValue__stage_count(self) {
+    yield len(self["_stages"])
+}
+
+craft StreamValue____iter__(self) {
+    yield self["iter_fused"]()
+}
+
+craft StreamValue____repr__(self) {
+    make status := pick(self["consumed"], "consumed", "ready")
+    yield "Stream<" ++ text(status) ++ ", stages=" ++ text(len(self["_stages"])) ++ ">"
+}

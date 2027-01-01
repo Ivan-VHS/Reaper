@@ -1,0 +1,268 @@
+# Converted from Python: src/kaskad_k3/syntax.py
+# Target language: Reaper (.rpr)
+
+# Canonical syntax, coefficient representation and normalization for K3.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Iterable
+# py-import: import re
+make RADIX := 1000
+make GROUP_MIN := 0
+make GROUP_MAX := (RADIX - 1)
+make _GROUP_PATTERN := re["compile"]("(?:0|[1-9][0-9]{0,2})\\Z")
+# class K3SyntaxError(ValueError)
+# Raised when text is not a canonical K3 integer.
+craft _require_int(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{name} must be an integer, not {type(value).__name__}')
+    }
+    yield value
+}
+
+craft _coerce_coefficients(values) {
+    if isinstance(values, [str, bytes]) {
+        # py-stmt: raise TypeError('coefficients must be an iterable of integers')
+    }
+    # py-try
+    make result := tuple(values)
+    # py-except TypeError
+    # py-stmt: raise TypeError('coefficients must be an iterable of integers') from exc
+    each _item in enumerate(result) {
+        make _ := _require_int(coefficient, "coefficients[" ++ text(index) ++ "]")
+    }
+    yield result
+}
+
+craft evaluate_coefficients(coefficients) {
+    # Evaluate a finite coefficient vector in least-significant-first order.
+    make values := _coerce_coefficients(coefficients)
+    yield sum("(coefficient * RADIX ** index for index, coefficient in enumerate(values))")
+}
+
+craft to_groups(value) {
+    # Return canonical coefficients of abs(value), least-significant group first.
+    make number := abs(_require_int(value, "value"))
+    if (number == 0) {
+        yield [0]
+    }
+    make groups := []
+    while number {
+        # py-assign: number, group = divmod(number, RADIX)
+        vary _tmp_assign := divmod(number, RADIX)
+        change number := _tmp_assign[0]
+        make group := _tmp_assign[1]
+        make _ := groups["append"](group)
+    }
+    yield tuple(groups)
+}
+
+craft _format_magnitude_groups(groups) {
+    make digits := list(groups)
+    if (not digits) {
+        yield "0"
+    }
+    each _item in enumerate(digits) {
+        if (isinstance(digit, bool) or (not isinstance(digit, int))) {
+            # py-stmt: raise TypeError(f'groups[{index}] must be an integer')
+        }
+        if (not ((GROUP_MIN <= digit) and (digit <= GROUP_MAX))) {
+            # py-stmt: raise ValueError(f'groups[{index}] must be between 0 and 999')
+        }
+    }
+    while ((len(digits) > 1) and (digits[(-1)] == 0)) {
+        make _ := digits["pop"]()
+    }
+    if all("(digit == 0 for digit in digits)") {
+        yield "0"
+    }
+    make high_to_low := "[str(digit) for digit in reversed(digits)]"
+    if (digits[0] == 0) {
+        make _ := high_to_low["pop"]()
+        yield ("k"["join"](high_to_low) + "k")
+    }
+    yield "k"["join"](high_to_low)
+}
+
+craft format_k3(value) {
+    # Encode any integer as its unique canonical K3 word.
+    make number := _require_int(value, "value")
+    make sign := pick((number < 0), "-", "")
+    yield (sign + _format_magnitude_groups(to_groups(number)))
+}
+
+craft parse_k3(word) {
+    # Parse a canonical K3 word and return its exact integer value.
+    #
+    #     Groups are written most-significant first. A terminal separator contributes
+    #     one additional zero group at the least-significant end.
+    #
+    if (not isinstance(word, str)) {
+        # py-stmt: raise TypeError('word must be a string')
+    }
+    if (not word) {
+        # py-stmt: raise K3SyntaxError('an empty string is not a K3 word')
+    }
+    make negative := word["startswith"]("-")
+    make body := pick(negative, word[slice_range(1, nothing)], word)
+    if (not body) {
+        # py-stmt: raise K3SyntaxError('a sign must be followed by a positive K3 word')
+    }
+    if (body == "0") {
+        if negative {
+            # py-stmt: raise K3SyntaxError('negative zero is not canonical; use 0')
+        }
+        yield 0
+    }
+    make has_implicit_zero := body["endswith"]("k")
+    make explicit := pick(has_implicit_zero, body[slice_range(0, (-1))], body)
+    make parts := explicit["split"]("k")
+    if ((not parts) or any("(not part for part in parts)")) {
+        # py-stmt: raise K3SyntaxError('empty groups and repeated separators are forbidden')
+    }
+    make groups_high_to_low := []
+    each _item in enumerate(parts) {
+        if (not _GROUP_PATTERN["fullmatch"](part)) {
+            # py-stmt: raise K3SyntaxError(f'invalid group at position {index}: {part!r}')
+        }
+        make group := int(part)
+        if ((index == 0) and (group == 0)) {
+            # py-stmt: raise K3SyntaxError('the most-significant group must be nonzero')
+        }
+        make _ := groups_high_to_low["append"](group)
+    }
+    if ((not has_implicit_zero) and (groups_high_to_low[(-1)] == 0)) {
+        # py-stmt: raise K3SyntaxError('a zero least-significant group must be represented by a terminal k')
+    }
+    if has_implicit_zero {
+        make _ := groups_high_to_low["append"](0)
+    }
+    make value := sum("(group * RADIX ** index for index, group in enumerate(reversed(groups_high_to_low)))")
+    yield pick(negative, (-value), value)
+}
+
+craft parse_k3_pad(word) {
+    # Parse an explicitly selected K3-PAD import word.
+    #
+    #     K3-PAD accepts one-to-three digit group tokens, including leading zeroes.
+    #     It retains the strict structural rules: no empty groups, a nonzero most
+    #     significant group, and an explicit terminal k for a zero low group.
+    #     The returned integer is exact; format_k3 returns its strict canonical word.
+    #
+    if (not isinstance(word, str)) {
+        # py-stmt: raise TypeError('word must be a string')
+    }
+    if (not word) {
+        # py-stmt: raise K3SyntaxError('an empty string is not a K3-PAD word')
+    }
+    make negative := word["startswith"]("-")
+    make body := pick(negative, word[slice_range(1, nothing)], word)
+    if (not body) {
+        # py-stmt: raise K3SyntaxError('a sign must be followed by a positive K3-PAD word')
+    }
+    if (body == "0") {
+        if negative {
+            # py-stmt: raise K3SyntaxError('negative zero is not canonical; use 0')
+        }
+        yield 0
+    }
+    make has_implicit_zero := body["endswith"]("k")
+    make explicit := pick(has_implicit_zero, body[slice_range(0, (-1))], body)
+    make parts := explicit["split"]("k")
+    if ((not parts) or any("(not part for part in parts)")) {
+        # py-stmt: raise K3SyntaxError('empty groups and repeated separators are forbidden')
+    }
+    make groups_high_to_low := []
+    each _item in enumerate(parts) {
+        if (not re["fullmatch"]("[0-9]{1,3}", part)) {
+            # py-stmt: raise K3SyntaxError(f'invalid padded group at position {index}: {part!r}')
+        }
+        make group := int(part)
+        if ((index == 0) and (group == 0)) {
+            # py-stmt: raise K3SyntaxError('the most-significant group must be nonzero')
+        }
+        make _ := groups_high_to_low["append"](group)
+    }
+    if has_implicit_zero {
+        make _ := groups_high_to_low["append"](0)
+    }
+    make value := sum("(group * RADIX ** index for index, group in enumerate(reversed(groups_high_to_low)))")
+    yield pick(negative, (-value), value)
+}
+
+craft parse_k3_raw(word) {
+    # Parse a typed K3-RAW operand into high-to-low explicit group values.
+    #
+    #     Unlike a canonical word or K3-PAD import, K3-RAW may retain an explicitly
+    #     written final zero group (for example, 5k0). It is a structural operand,
+    #     not a canonical textual number. A terminal separator is not accepted:
+    #     every raw group must be explicit.
+    #
+    if (not isinstance(word, str)) {
+        # py-stmt: raise TypeError('word must be a string')
+    }
+    if (not word) {
+        # py-stmt: raise K3SyntaxError('an empty string is not a K3-RAW operand')
+    }
+    if word["startswith"]("-") {
+        # py-stmt: raise K3SyntaxError('K3-RAW operands are nonnegative group sequences')
+    }
+    make parts := word["split"]("k")
+    if any("(not part for part in parts)") {
+        # py-stmt: raise K3SyntaxError('K3-RAW requires nonempty explicit groups')
+    }
+    make groups := []
+    each _item in enumerate(parts) {
+        if (not _GROUP_PATTERN["fullmatch"](part)) {
+            # py-stmt: raise K3SyntaxError(f'invalid raw group at position {index}: {part!r}')
+        }
+        make group := int(part)
+        if ((index == 0) and (group == 0) and (len(parts) > 1)) {
+            # py-stmt: raise K3SyntaxError('the most-significant raw group must be nonzero')
+        }
+        make _ := groups["append"](group)
+    }
+    yield tuple(groups)
+}
+
+craft _normalize_nonnegative(coefficients) {
+    # Run the Euclidean carry recurrence for a nonnegative total value.
+    make digits := []
+    make carry := 0
+    each coefficient in coefficients {
+        # py-assign: carry, digit = divmod(coefficient + carry, RADIX)
+        vary _tmp_assign := divmod((coefficient + carry), RADIX)
+        change carry := _tmp_assign[0]
+        make digit := _tmp_assign[1]
+        make _ := digits["append"](digit)
+    }
+    while (carry > 0) {
+        # py-assign: carry, digit = divmod(carry, RADIX)
+        vary _tmp_assign := divmod(carry, RADIX)
+        change carry := _tmp_assign[0]
+        make digit := _tmp_assign[1]
+        make _ := digits["append"](digit)
+    }
+    if (carry < 0) {
+        # py-stmt: raise ArithmeticError('normalization ended with a negative carry')
+    }
+    if (not digits) {
+        make _ := digits["append"](0)
+    }
+    while ((len(digits) > 1) and (digits[(-1)] == 0)) {
+        make _ := digits["pop"]()
+    }
+    yield tuple(digits)
+}
+
+craft normalize(coefficients) {
+    # Normalize an arbitrary finite signed coefficient vector to K3 text.
+    #
+    #     Input coefficients are ordered from the least-significant position up.
+    #     The resulting word represents their exact weighted sum.
+    #
+    make values := _coerce_coefficients(coefficients)
+    make total := evaluate_coefficients(values)
+    make sign := pick((total < 0), "-", "")
+    make magnitude_coefficients := pick((total < 0), tuple("(-item for item in values)"), values)
+    make normalized := _normalize_nonnegative(magnitude_coefficients)
+    yield (sign + _format_magnitude_groups(normalized))
+}

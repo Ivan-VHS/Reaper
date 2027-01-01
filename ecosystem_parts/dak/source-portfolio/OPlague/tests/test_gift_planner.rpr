@@ -1,0 +1,66 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_gift_planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from dataclasses import replace
+# py-import: from oplague.gift_planner import Candy, allocate_equal, allocate_weighted, build_candy_basket, build_greeting_graph, combination_count, percent_of, plan_gift
+# class DiscreteGiftPlannerTests(unittest.TestCase)
+craft DiscreteGiftPlannerTests__setUp(self) {
+    # py-assign: self.catalog = (Candy('Praline', 'chocolate', 18, 30, 5, 14), Candy('Truffle', 'truffle', 24, 20, 5, 16), Candy('Wafer', 'wafer', 12, 25, 3, 18))
+    vary _tmp_assign := [Candy("Praline", "chocolate", 18, 30, 5, 14), Candy("Truffle", "truffle", 24, 20, 5, 16), Candy("Wafer", "wafer", 12, 25, 3, 18)]
+}
+
+craft DiscreteGiftPlannerTests__test_equal_and_weighted_allocation_conserve_budget(self) {
+    make _ := self["assertEqual"](allocate_equal(500, 5), [100, 100, 100, 100, 100])
+    make _ := self["assertEqual"](allocate_equal(10, 3), [4, 3, 3])
+    make _ := self["assertEqual"](allocate_weighted(500, [2, 1, 1]), [250, 125, 125])
+    make _ := self["assertEqual"](allocate_weighted(10, [1, 1, 1]), [4, 3, 3])
+}
+
+craft DiscreteGiftPlannerTests__test_percentage_and_combination_arithmetic(self) {
+    make _ := self["assertEqual"](percent_of(500, 25), 125)
+    make _ := self["assertEqual"](percent_of(500, 1), 5)
+    make _ := self["assertEqual"](combination_count(5, 2), 10)
+    make _ := self["assertEqual"](combination_count(5, 3), 10)
+    make _ := self["assertEqual"](combination_count(5, 0), 1)
+}
+
+craft DiscreteGiftPlannerTests__test_candy_basket_is_stock_and_budget_bounded(self) {
+    # py-assign: lines, spent = build_candy_basket(100, self.catalog)
+    vary _tmp_assign := build_candy_basket(100, self["catalog"])
+    make lines := _tmp_assign[0]
+    make spent := _tmp_assign[1]
+    make _ := self["assertEqual"](spent, sum("(line.line_total for line in lines)"))
+    make _ := self["assertLessEqual"](spent, 100)
+    make _ := self["assertTrue"](all("(line.quantity <= self.catalog[line.catalog_index].stock for line in lines)"))
+}
+
+craft DiscreteGiftPlannerTests__test_complete_greeting_graph_and_rotation(self) {
+    make edges := build_greeting_graph(2, 5, 3)
+    make _ := self["assertEqual"](len(edges), 10)
+    make _ := self["assertEqual"](edges[(-1)]["template_index"], 2)
+}
+
+craft DiscreteGiftPlannerTests__test_composite_report_keeps_budget_invariant_and_consumes_stock(self) {
+    make plan := plan_gift(500, 5, self["catalog"], ["greeting a", "greeting b", "greeting c"], 2)
+    make _ := self["assertTrue"](plan["verify"]())
+    make _ := self["assertEqual"](sum(plan["allocations"]), 500)
+    make _ := self["assertEqual"]((plan["spent"] + plan["remaining"]), 500)
+    make _ := self["assertEqual"](len(plan["greeting_edges"]), 10)
+    make _ := self["assertEqual"](len(plan["baskets"]), 5)
+    make _ := self["assertFalse"](replace(plan, (plan["spent"] + 1))["verify"]())
+}
+
+craft DiscreteGiftPlannerTests__test_rejects_invalid_and_oversized_inputs(self) {
+    make calls := ["lambda: allocate_equal(500, 0)", "lambda: allocate_weighted(500, (0, 0))", "lambda: percent_of(500, 101)", "lambda: combination_count(5, 6)", "lambda: build_candy_basket(100, (Candy('bad', 'candy', 0, 1),))", "lambda: build_greeting_graph(1, 1, 0)", "lambda: plan_gift(500, 2, self.catalog, ('hello',), weights=(1,))"]
+    each call in calls {
+        # py-with: self.subTest(call=call)
+        # py-with: self.assertRaises((TypeError, ValueError))
+        make _ := call()
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

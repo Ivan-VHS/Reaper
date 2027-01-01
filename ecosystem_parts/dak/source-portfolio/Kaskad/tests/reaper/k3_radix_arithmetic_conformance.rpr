@@ -1,0 +1,24 @@
+import "../../platform/reaper/k3_radix_arithmetic.rpr" as k3
+
+assert(k3.k3_format(k3.k3_parse("12k0k")) == "12k0k",
+    "canonical parser/formatter round trip")
+assert(k3.k3_compare("-1", "0") == -1 and k3.k3_compare("1", "1") == 0,
+    "K3 lexical numeric compare")
+assert(k3.k3_divmod_radix(-1) == [-1, 999],
+    "Euclidean division for negative values")
+assert(k3.k3_low_groups(1002003, 5) == [3, 2, 0, 1, 0],
+    "low-order group extraction")
+assert(k3.k3_shift_coefficients([4, 5], 2) == [0, 0, 4, 5],
+    "positional coefficient shift")
+each value in [7, 13, 999, -7, 1001] {
+    make inverse := k3.k3_modular_inverse_radix_power(value, 3)
+    assert(remainder(value * inverse, 1000000000) == 1,
+        "inverse identity modulo radix cubed")
+}
+assert(is_err(try_call(k3.k3_modular_inverse_radix_power, 10, 3)),
+    "non-unit is rejected")
+assert(is_err(try_call(k3.k3_modular_inverse_radix_power, 7, 0)),
+    "zero depth is rejected")
+assert(is_err(try_call(k3.k3_parse, "-0")),
+    "negative zero is not canonical")
+emit "KASKAD_K3_ARITHMETIC_CONFORMANCE:PASS"

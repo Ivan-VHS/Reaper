@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/dakos/cli.py
+# Target language: Reaper (.rpr)
+
+# Installed DAK console-script entry point.
+# py-import: from dak.cli import main
+make __all__ := ["main"]

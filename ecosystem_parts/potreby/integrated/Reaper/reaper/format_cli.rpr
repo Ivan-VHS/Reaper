@@ -1,0 +1,59 @@
+# Converted from Python: integrated/Reaper/reaper/format_cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line entry point for Reaper source formatting.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from .formatter import format_document
+# py-import: from .style_profiles import list_style_profiles
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-format", "Format Reaper source with a named, semantics-preserving style profile.")
+    make _ := parser["add_argument"]("source", "?", Path, "Reaper source file (.rpr or .ka)")
+    make _ := parser["add_argument"]("--style", tuple("(profile.profile_id for profile in list_style_profiles())"), "neo-modern", "visual style profile (default: neo-modern)")
+    make _ := parser["add_argument"]("--indent-width", int, "override profile indentation width (1-8 spaces)")
+    make mode := parser["add_mutually_exclusive_group"]()
+    make _ := mode["add_argument"]("--write", "store_true", "write formatted output back to source")
+    make _ := mode["add_argument"]("--check", "store_true", "exit 1 when the source is not formatted")
+    make _ := parser["add_argument"]("--list-styles", "store_true", "list available style profiles")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make arguments := parser["parse_args"](argv)
+    if arguments["list_styles"] {
+        each profile in list_style_profiles() {
+            emit text(profile["profile_id"]) ++ " " ++ text(profile["title"]) ++ ": " ++ text(profile["description"])
+            emit text("") ++ " traits: " ++ text(", "["join"](profile["characteristics"]))
+        }
+        yield 0
+    }
+    if (arguments["source"] == nothing) {
+        make _ := parser["error"]("source is required unless --list-styles is used")
+    }
+    # py-try
+    make source := arguments["source"]["read_text"]("utf-8")
+    make formatted := format_document(source, arguments["indent_width"], arguments["style"])
+    if arguments["check"] {
+        if (formatted != source) {
+            emit "reaper-format: " ++ text(arguments["source"]) ++ " needs formatting"
+            yield 1
+        }
+        yield 0
+    }
+    if arguments["write"] {
+        make _ := arguments["source"]["write_text"](formatted, "utf-8", "\n")
+        yield 0
+    }
+    make _ := sys["stdout"]["write"](formatted)
+    yield 0
+    # py-except (OSError, UnicodeError, ValueError)
+    emit "reaper-format: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

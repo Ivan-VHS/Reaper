@@ -1,0 +1,220 @@
+# Converted from Python: integrated/Reaper/tools/validate_engineering_evolution.py
+# Target language: Reaper (.rpr)
+
+# Validate the shared Engineering Evolution Framework without third-party dependencies.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY_PATH := (ROOT / "engineering-evolution.v1.json")
+make SCHEMA_PATH := ((ROOT / "schemas") / "engineering-evolution.v1.schema.json")
+make CAPABILITY_STANDARD_PATH := ((ROOT / "docs") / "ENGINEERING_EVOLUTION_FRAMEWORK.md")
+make EXPECTED_CAPABILITY_TRIPLES := [["Расширяемость", "Полноценность", "Полнофункциональность"], ["Масштабируемость", "Завершённость", "Всефункциональность"], ["Модульность", "Целостность", "Функциональная полнота"], ["Гибкость", "Комплексность", "Комплексная функциональность"], ["Адаптивность", "Всеохватность", "Абсолютная функциональность"], ["Универсальность", "Исчерпываемость", "Исчерпывающая функциональность"], ["Модифицируемость", "Совершенность", "Всеобъемлющая функциональность"], ["Настраиваемость", "Самодостаточность", "Целостная функциональность"], ["Дополняемость", "Функциональность", "Системная функциональность"], ["Развиваемость", "Укомплектованность", "Полная оснащённость"], ["Совместимость", "Оснащённость", "Полная реализованность"], ["Интегрируемость", "Развитость", "Всесторонняя реализация"], ["Преобразуемость", "Зрелость", "Комплексная реализация"], ["Вариативность", "Полнота", "Полная интеграция"], ["Многофункциональность", "Всесторонность", "Всеохватная реализация"], ["Перестраиваемость", "Универсальность", "Функциональная завершённость"], ["Обновляемость", "Состоятельность", "Максимальная оснащённость"], ["Реконфигурируемость", "Законченность", "Полная укомплектованность"], ["Трансформируемость", "Совершенство", "Самодостаточность системы"], ["Перспективность", "Всеобъемлемость", "Полная готовность системы"]]
+craft validate_capability_standard(document) {
+    # Check that the shared capability-completeness standard stays intact.
+    make errors := []
+    if (not isinstance(document, str)) {
+        yield ["capability standard document must be text"]
+    }
+    make required_headings := ["## Capability completeness standard", "### Canonical vocabulary", "### Capability lifecycle and maturity", "### Measurable acceptance gate", "### Architecture, extension and integration rules", "### Project-specific application", "### Release gate"]
+    each heading in required_headings {
+        if (not (heading in document)) {
+            make _ := errors["append"]("capability standard is missing heading: " ++ text(heading))
+        }
+    }
+    each _item in enumerate(EXPECTED_CAPABILITY_TRIPLES, 1) {
+        make row := (("| " ++ text(index) ++ " | " + " | "["join"](terms)) + " |")
+        if (not (row in document)) {
+            make _ := errors["append"]("capability standard is missing canonical capability triple #" ++ text(index))
+        }
+    }
+    each control in ["Requirement → design → source → tests → CI → documentation → versioned contract", "invalid settings must fail clearly and safely", "treat imported files", "rollback or recovery path", "partial or planned", "keep planned and not_applicable items in the roadmap or implementation-status ledger"] {
+        if (not (control["casefold"]() in document["casefold"]())) {
+            make _ := errors["append"]("capability standard is missing control: " ++ text(control))
+        }
+    }
+    yield errors
+}
+
+make EXPECTED_TERMS := [["Архитектура", "Квантование", "Телеметрия"], ["Импульс", "Модернизация", "Калибровка"], ["Кристалл", "Векторизация", "Дискретизация"], ["Преобразование", "Автоматизация", "Инкапсуляция"], ["Орбита", "Трансформация", "Параметризация"], ["Интеграция", "Оптимизация", "Дедупликация"], ["Алгоритм", "Компиляция", "Контейнеризация"], ["Механизм", "Моделирование", "Репликация"], ["Эволюция", "Конфигурация", "Маршрутизация"], ["Резонанс", "Декомпозиция", "Декомпрессия"], ["Горизонт", "Масштабирование", "Трансляция"], ["Молекула", "Оркестрация", "Сегментация"], ["Навигация", "Интерпретация", "Агрегация"], ["Синхронизация", "Адаптация", "Фрагментация"], ["Гравитация", "Стабилизация", "Деплоймент"], ["Протокол", "Реконструкция", "Рефакторинг"], ["Геометрия", "Верификация", "Абстракция"], ["Генерация", "Декомпиляция", "Индексация"], ["Траектория", "Синтезирование", "Сериализация"], ["Перспектива", "Прогнозирование", "Десериализация"]]
+make EXPECTED_DIRECTIVES := [["feature-development", "Разработать Функционал Единовременно", ["architecture", "protocol", "geometry"]], ["parallel-capability-design", "Спроектировать Возможности Одновременно", ["architecture", "impulse", "mechanism"]], ["comprehensive-tooling", "Реализовать Инструментарий Комплексно", ["transformation", "algorithm", "generation"]], ["complete-enablement", "Создать Оснащение Целиком", ["molecule", "orbit", "gravity"]], ["full-integration", "Внедрить Оснащённость Полностью", ["orbit", "integration", "geometry"]], ["competency-integration", "Интегрировать Компетенции Разом", ["integration", "protocol", "synchronization"]], ["integration-modernization", "Модернизировать Интеграции Сразу", ["integration", "algorithm", "protocol"]], ["subsystem-optimization", "Оптимизировать Подсистемы Моментально", ["crystal", "resonance", "geometry"]], ["parallel-automation", "Автоматизировать Механизмы Параллельно", ["transformation", "evolution", "gravity"]], ["collective-tool-improvement", "Усовершенствовать Инструменты Совокупно", ["algorithm", "navigation", "generation"]], ["systematic-component-rework", "Переработать Компоненты Системно", ["resonance", "geometry", "protocol"]], ["module-scaling", "Масштабировать Модули Массово", ["horizon", "molecule", "algorithm"]], ["batch-adaptation", "Адаптировать Реализация Пакетно", ["orbit", "synchronization", "protocol"]], ["centralized-automation", "Унифицировать Автоматизация Централизованно", ["evolution", "transformation", "molecule"]], ["synchronized-optimization", "Синхронизировать Оптимизация Комплексно", ["synchronization", "gravity", "crystal"]], ["automatic-compatibility", "Имплементировать Совместимость Автоматически", ["protocol", "integration", "generation"]], ["synchronized-performance", "Расширить Производительность Синхронно", ["geometry", "crystal", "horizon"]], ["sequential-scalability", "Ускорить Масштабируемость Последовательно", ["trajectory", "horizon", "gravity"]], ["continuous-universality", "Комплексно усовершенствовать Универсальность Безостановочно", ["perspective", "trajectory", "architecture"]], ["atomic-extensibility-refactor", "Рефакторить Расширяемость Одномоментно", ["architecture", "resonance", "protocol"]]]
+craft validate_policy(policy, schema) {
+    make errors := []
+    if (not isinstance(schema, dict)) {
+        yield ["schema file must contain a JSON object"]
+    }
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        make _ := errors["append"]("schema must declare JSON Schema Draft 2020-12")
+    }
+    if ((schema["get"]("type") != "object") or (schema["get"]("additionalProperties") != false)) {
+        make _ := errors["append"]("schema must define a closed top-level object")
+    }
+    if (not isinstance(policy, dict)) {
+        yield (errors + ["policy must contain a JSON object"])
+    }
+    make required := ["schema", "version", "title", "purpose", "adoption", "pillars", "execution_directives", "guardrails"]
+    make missing := sorted((required - policy["keys"]()))
+    if missing {
+        make _ := errors["append"](("missing top-level fields: " + ", "["join"](missing)))
+    }
+    if (policy["get"]("schema") != "engineering-evolution.v1") {
+        make _ := errors["append"]("unsupported policy schema identifier")
+    }
+    if (policy["get"]("version") != 1) {
+        make _ := errors["append"]("version must be 1")
+    }
+    if (policy["get"]("title") != "Engineering Evolution Framework") {
+        make _ := errors["append"]("unexpected framework title")
+    }
+    make adoption := policy["get"]("adoption")
+    if (not isinstance(adoption, dict)) {
+        make _ := errors["append"]("adoption must be an object")
+    } else {
+        if (adoption["get"]("sequence") != ["Inventory", "Model", "Pilot", "Verify", "Adopt", "Measure"]) {
+            make _ := errors["append"]("adoption sequence must preserve the six controlled stages")
+        }
+        if (adoption["get"]("statuses") != ["not_assessed", "planned", "implemented", "not_applicable"]) {
+            make _ := errors["append"]("adoption statuses are incomplete or out of order")
+        }
+        if ((not isinstance(adoption["get"]("rule"), str)) or (len(adoption["rule"]) < 80)) {
+            make _ := errors["append"]("adoption rule must explain evidence-based status claims")
+        }
+    }
+    vary pillars := policy["get"]("pillars")
+    if ((not isinstance(pillars, list)) or (len(pillars) != 20)) {
+        make _ := errors["append"]("policy must contain exactly 20 pillars")
+        change pillars := pick(isinstance(pillars, list), pillars, [])
+    }
+    make seen_ids := set()
+    each _item in enumerate(EXPECTED_TERMS) {
+        if (i >= len(pillars)) {
+            break
+        }
+        vary item := pillars[i]
+        vary where := "pillars[" ++ text(i) ++ "]"
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"](text(where) ++ " must be an object")
+            continue
+        }
+        vary item_id := item["get"]("id")
+        if ((not isinstance(item_id, str)) or (not item_id)) {
+            make _ := errors["append"](text(where) ++ ".id must be a non-empty string")
+        } else {
+            if (item_id in seen_ids) {
+                make _ := errors["append"]("duplicate pillar id: " ++ text(item_id))
+            } else {
+                make _ := seen_ids["add"](item_id)
+            }
+        }
+        if (item["get"]("terms") != list(expected)) {
+            make _ := errors["append"](text(where) ++ ".terms must exactly match the canonical ordered triple")
+        }
+        make practices := item["get"]("practices")
+        if ((not isinstance(practices, list)) or (len(practices) != 2)) {
+            make _ := errors["append"](text(where) ++ ".practices must contain exactly two practice records")
+        } else {
+            each _item in enumerate(expected[slice_range(1, nothing)]) {
+                make practice := practices[j]
+                if ((not isinstance(practice, dict)) or (practice["get"]("term") != method)) {
+                    make _ := errors["append"](text(where) ++ ".practices[" ++ text(j) ++ "] must implement " ++ text(method))
+                } else {
+                    if ((not isinstance(practice["get"]("guidance"), str)) or (len(practice["guidance"]) < 20)) {
+                        make _ := errors["append"](text(where) ++ ".practices[" ++ text(j) ++ "].guidance is too short")
+                    }
+                }
+            }
+        }
+        if ((not isinstance(item["get"]("intent"), str)) or (len(item["intent"]) < 40)) {
+            make _ := errors["append"](text(where) ++ ".intent must explain the domain")
+        }
+        vary acceptance := item["get"]("acceptance")
+        if ((not isinstance(acceptance, list)) or (len(acceptance) < 2) or any("(not isinstance(x, str) or len(x) < 20 for x in acceptance)")) {
+            make _ := errors["append"](text(where) ++ ".acceptance needs at least two testable checks")
+        }
+    }
+    vary directives := policy["get"]("execution_directives")
+    if ((not isinstance(directives, list)) or (len(directives) != 20)) {
+        make _ := errors["append"]("policy must contain exactly 20 execution directives")
+        change directives := pick(isinstance(directives, list), directives, [])
+    }
+    make seen_directive_ids := set()
+    each _item in enumerate(EXPECTED_DIRECTIVES) {
+        if (i >= len(directives)) {
+            break
+        }
+        vary item := directives[i]
+        vary where := "execution_directives[" ++ text(i) ++ "]"
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"](text(where) ++ " must be an object")
+            continue
+        }
+        vary item_id := item["get"]("id")
+        if (item_id != expected_id) {
+            make _ := errors["append"](text(where) ++ ".id must be " ++ text(expected_id))
+        }
+        if ((not isinstance(item_id, str)) or (not item_id)) {
+            make _ := errors["append"](text(where) ++ ".id must be a non-empty string")
+        } else {
+            if (item_id in seen_directive_ids) {
+                make _ := errors["append"]("duplicate execution directive id: " ++ text(item_id))
+            } else {
+                make _ := seen_directive_ids["add"](item_id)
+            }
+        }
+        if (item["get"]("source_text") != expected_text) {
+            make _ := errors["append"](text(where) ++ ".source_text must preserve the canonical wording and order")
+        }
+        if (item["get"]("domains") != expected_domains) {
+            make _ := errors["append"](text(where) ++ ".domains must preserve the canonical domain mapping")
+        }
+        if ((not isinstance(item["get"]("intent"), str)) or (len(item["intent"]) < 40)) {
+            make _ := errors["append"](text(where) ++ ".intent must explain the operational meaning")
+        }
+        vary acceptance := item["get"]("acceptance")
+        if ((not isinstance(acceptance, list)) or (len(acceptance) < 2) or (len(acceptance) > 3) or any("(not isinstance(x, str) or len(x) < 20 for x in acceptance)")) {
+            make _ := errors["append"](text(where) ++ ".acceptance needs two or three testable checks")
+        }
+    }
+    make guardrails := policy["get"]("guardrails")
+    if ((not isinstance(guardrails, list)) or (len(guardrails) < 8) or any("(not isinstance(x, str) or len(x) < 30 for x in guardrails)")) {
+        make _ := errors["append"]("guardrails must contain at least eight substantive rules")
+    }
+    yield errors
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable validation output")
+    make args := parser["parse_args"](argv)
+    # py-try
+    vary policy := json["loads"](POLICY_PATH["read_text"]("utf-8"))
+    make schema := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    vary errors := ["cannot load policy or schema: " ++ text(exc)]
+    change policy := {}
+    # py-try
+    make standard_document := CAPABILITY_STANDARD_PATH["read_text"]("utf-8")
+    # py-except OSError
+    make _ := errors["append"]("cannot load capability completeness standard: " ++ text(exc))
+    make result := {"ok": (not errors), "capability_triples": len(EXPECTED_CAPABILITY_TRIPLES), "policy": "engineering-evolution.v1", "pillars": pick(isinstance(policy, dict), len(policy["get"]("pillars", [])), 0), "practices": pick(isinstance(policy, dict), sum("(len(x.get('practices', [])) for x in policy.get('pillars', []) if isinstance(x, dict))"), 0), "directives": pick(isinstance(policy, dict), len(policy["get"]("execution_directives", [])), 0), "errors": errors}
+    if args["json"] {
+        emit json["dumps"](result, false, 2)
+    } else {
+        if errors {
+            emit "Engineering Evolution contract: FAIL"
+            each error in errors {
+                emit "- " ++ text(error)
+            }
+        } else {
+            emit "Engineering Evolution contract: PASS (20 domains, 40 practices, 20 execution directives, 20 capability triples)"
+        }
+    }
+    yield pick(errors, 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

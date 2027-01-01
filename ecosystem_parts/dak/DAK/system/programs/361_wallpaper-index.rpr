@@ -1,0 +1,11 @@
+# 361 wallpaper-index — Reaper policy entrypoint.
+# Native effects remain unavailable until the owning DAK provider is qualified.
+import "DAK/system/program_runtime.rpr" as runtime
+
+export craft manifest() {
+    yield [361, "wallpaper-index", "desktop-and-input", "ui.observe", "ui.manage", "read-only", "policy-only"]
+}
+
+export craft admission_decision(request, capabilities, previous_sequence) {
+    yield runtime["admission_decision"](request, manifest(), capabilities, previous_sequence)
+}

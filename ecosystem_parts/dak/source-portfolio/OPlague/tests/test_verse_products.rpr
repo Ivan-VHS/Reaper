@@ -1,0 +1,52 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_verse_products.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.verse_products import ProductRegistryError, find_product, load_product_catalog, products_for_source_line
+# class VerseProductRegistryTests(unittest.TestCase)
+craft VerseProductRegistryTests__test_repository_catalog_contains_all_44_lines(self) {
+    make products := load_product_catalog()
+    make _ := self["assertEqual"](len(products), 44)
+    make source_line_ids := "[item.source_line_id for item in products]"
+    make expected_source_line_ids := "[f'L{i:02d}' for i in range(1, 45)]"
+    make _ := self["assertEqual"](source_line_ids, expected_source_line_ids)
+    make _ := self["assertEqual"](products[0]["product_id"], "OPlague-L01")
+    make _ := self["assertEqual"](products[(-1)]["product_id"], "OPlague-L44")
+}
+
+craft VerseProductRegistryTests__test_find_product_uses_stable_identity(self) {
+    make product := find_product("OPlague-L26")
+    make _ := self["assertIsNotNone"](product)
+    # py-stmt: assert product is not None
+    make _ := self["assertEqual"](product["source_line_id"], "L26")
+    make _ := self["assertIn"]("read-only", product["safety_boundary"]["lower"]())
+    make _ := self["assertIsNone"](find_product("OPlague-L99"))
+}
+
+craft VerseProductRegistryTests__test_repeated_chorus_is_one_product_with_a_second_pass(self) {
+    make products := products_for_source_line("L21")
+    make _ := self["assertEqual"](len(products), 1)
+    make _ := self["assertEqual"](products[0]["product_id"], "OPlague-L21")
+}
+
+craft VerseProductRegistryTests__test_duplicate_source_line_is_rejected(self) {
+    make original_path := ((Path(__file__)["resolve"]()["parents"][1] / "data") / "verse-product-registry.v1.json")
+    make document := json["loads"](original_path["read_text"]("utf-8"))
+    # py-assign: document['products'][1]['source_line_id'] = 'L01'
+    vary _tmp_assign := "L01"
+    # py-assign: document['products'][1]['product_id'] = 'OPlague-L01'
+    change _tmp_assign := "OPlague-L01"
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "registry.json")
+    make _ := path["write_text"](json["dumps"](document), "utf-8")
+    # py-with: self.assertRaisesRegex(ProductRegistryError, 'duplicate product')
+    make _ := load_product_catalog(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,105 @@
+# Deterministic conformance tests for Duck's Reaper desktop-suite control plane.
+# All host effects are represented as decisions; these tests do not launch apps,
+# load plugins, modify files, install packages or control hardware.
+
+import "../../kernel/reaper-heritage/desktop_suite.rpr" as suite
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+assert(suite["DESKTOP_SUITE_SCHEMA"] == "duckos.reaper.desktop-suite.v1", "suite schema is versioned")
+assert(suite["widget_catalog_valid"](), "the built-in widget catalog is valid")
+assert(size(suite["WIDGET_CATALOG"]) == 24, "Duck exposes exactly 24 built-in widget contracts")
+assert(suite["widget_mount_decision"]("clock", "ready", true) == "mount-from-live-provider", "ready widgets use a live provider")
+assert(suite["widget_mount_decision"]("cpu-monitor", "unavailable", true) == "show-provider-unavailable", "missing telemetry is not fabricated")
+assert(suite["widget_mount_decision"]("unknown-widget", "ready", true) == "deny-unknown-widget", "unregistered widgets are rejected")
+assert(suite["common_surface_palette"]("antivirus") == suite["BAV_PALETTE"], "BAV retains its green and graphite palette")
+assert(suite["common_surface_palette"]("file-manager") == suite["COMMON_PALETTE"], "the desktop uses the shared black white yellow palette")
+
+make clean_bav_report := ["NO_LOCAL_MATCH", true, "complete", true, "audit-01", "signed-feed-current", "/home/user/Downloads/file.bin"]
+make malicious_bav_report := ["MALICIOUS", true, "complete", true, "audit-02", "signed-feed-current", "/home/user/Downloads/bad.bin"]
+make incomplete_bav_report := ["INDETERMINATE", false, "incomplete", false, "audit-03", "feed-unavailable", "/home/user/Downloads/unknown.bin"]
+assert(suite["bav_report_valid"](clean_bav_report), "BAV accepts a bounded no-local-match report")
+assert(suite["bav_action_decision"]("quarantine", clean_bav_report, true, true) == "deny-quarantine-without-fresh-complete-malicious-evidence", "no-match is never quarantine authority")
+assert(suite["bav_action_decision"]("quarantine", incomplete_bav_report, true, true) == "deny-quarantine-without-fresh-complete-malicious-evidence", "incomplete scans never authorize quarantine")
+assert(suite["bav_action_decision"]("quarantine", malicious_bav_report, true, false) == "deny-explicit-approval-required", "quarantine requires explicit approval")
+assert(suite["bav_action_decision"]("quarantine", malicious_bav_report, true, true) == "dispatch-to-bav-quarantine-broker", "fresh complete malicious evidence can request the BAV broker")
+
+assert(suite["file_manager_view_valid"]("columns", false, true), "file manager accepts a supported view")
+assert(not suite["file_manager_view_valid"]("canvas", false, true), "unsupported file views are rejected")
+assert(suite["file_manager_action_decision"]("delete", false, true) == "deny-filesystem-capability", "file mutation requires filesystem authority")
+assert(suite["file_manager_action_decision"]("delete", true, false) == "deny-explicit-confirmation", "file mutation requires confirmation")
+assert(suite["file_manager_action_decision"]("delete", true, true) == "dispatch-filesystem-mutation-provider", "approved file mutation is delegated to the native provider")
+
+make failed_boot_stage := ["kernel", "failed", "kernel image validation failed"]
+assert(suite["boot_stage_valid"](failed_boot_stage), "boot stages carry explicit state and detail")
+assert(suite["boot_action_decision"]("retry", failed_boot_stage, true, true) == "dispatch-boot-recovery-provider", "boot retry delegates to the boot manager")
+make duck_option := ["duck-main", "1.0.0", "x86_64", true, true]
+assert(suite["os_option_valid"](duck_option), "an OS option has a complete validation record")
+assert(suite["os_selection_decision"](duck_option, true, true) == "dispatch-os-selection-to-duck-boot-manager", "verified OS selection reaches the boot manager")
+assert(suite["os_selection_decision"](["unsigned", "1.0", "x86_64", true, false], true, true) == "deny-unverified-os-signature", "unsigned OS images cannot be selected")
+
+make ventu_plugin := ["ventu.eq", "1.2.0", "VentuSample", "ventu-plugin.v1", "verified", "compatible", ["audio.process"], false]
+assert(suite["ventu_plugin_record_valid"](ventu_plugin), "Ventu plugin metadata is valid")
+assert(suite["ventu_plugin_action_decision"]("enable", ventu_plugin, true, false) == "deny-explicit-plugin-approval", "plugin enablement requires approval")
+assert(suite["ventu_plugin_action_decision"]("enable", ventu_plugin, true, true) == "dispatch-to-ventu-plugin-service", "verified compatible plugins are delegated to Ventu")
+assert(suite["ventu_plugin_action_decision"]("enable", ["bad", "1", "vendor", "abi", "unsigned", "compatible", [], false], true, true) == "deny-plugin-signature-not-verified", "unsigned plugins are denied")
+
+assert(size(suite["ide_profile"]("Reaper")) == 5, "Reaper has a dedicated language IDE profile")
+assert(size(suite["ide_profile"]("OPlague")) == 5, "OPlague has a dedicated device-evidence IDE profile")
+assert(size(suite["ide_profile"]("Pytyliki")) == 5, "Pytyliki has a dedicated processor IDE profile")
+assert(suite["ide_action_decision"]("OPlague", "device-write", true, true, true) == "deny-hardware-effect-outside-ide", "OPlague IDE cannot write to devices")
+assert(suite["ide_action_decision"]("Pytyliki", "measure", true, true, true) == "dispatch-to-ide-worker", "Pytyliki measurements use its worker boundary")
+
+assert(suite["repository_mode_plan"]("DAK", "simplified")[0], "DAK simplified mode exists")
+assert(suite["repository_mode_plan"]("Reaper", "developer")[0], "Reaper developer mode exists")
+assert(suite["repository_mode_plan"]("OPlague", "simplified")[0], "OPlague simplified mode exists")
+assert(suite["repository_mode_plan"]("Pytyliki", "developer")[0], "Pytyliki developer mode exists")
+assert(suite["repository_mode_plan"]("VentuSample", "developer")[0], "VentuSample developer mode exists")
+assert(suite["repository_mode_plan"]("Potreby", "simplified")[0], "Potreby simplified mode exists")
+assert(suite["repository_mode_plan"]("Kaskad", "developer")[0], "Kaskad developer mode exists")
+assert(suite["repository_mode_plan"]("SAM", "simplified")[0], "SAM simplified mode exists")
+assert(suite["repository_mode_plan"]("Kungen", "developer")[0], "Kungen developer mode exists")
+assert(suite["repository_mode_plan"]("DIND", "developer")[0], "DIND developer mode exists")
+assert(suite["repository_action_decision"]("Reaper", "simplified", "edit", true, true) == "deny-developer-mode-required", "simplified mode does not expose source editing")
+assert(suite["repository_action_decision"]("Reaper", "developer", "test", true, true) == "dispatch-to-repository-workbench", "developer mode can dispatch tests")
+assert(suite["repository_action_decision"]("DAK", "developer", "merge", true, true) == "require-protected-release-workflow", "repository modes cannot bypass protected release policy")
+
+assert(suite["jora_manager_action_decision"]("generate", true, true, true, true) == "dispatch-to-jora-generator", "valid Jora composition uses the existing generator")
+assert(suite["jora_manager_action_decision"]("generate", false, true, true, true) == "deny-invalid-jora-composition-request", "invalid composition is rejected")
+assert(suite["jora_manager_action_decision"]("install", true, true, true, true) == "delegate-to-duck-package-manager-and-trust-policy", "Jora does not install generated projects itself")
+
+make package := ["demo.app", "1.0.0", "duck-x86_64-dabi64-v1", digest, "verified", ["process.spawn"], false]
+assert(suite["package_record_valid"](package), "package metadata has a bounded digest and typed fields")
+assert(suite["package_manager_action_decision"]("install", package, true, true, false) == "deny-explicit-package-approval", "package installation requires approval")
+assert(suite["package_manager_action_decision"]("install", package, true, true, true) == "dispatch-to-duck-package-transaction", "verified package install is delegated to Duck")
+assert(suite["installed_app_action_decision"]("remove", true, true, true) == "deny-protected-system-application", "system applications cannot be removed from the user app manager")
+
+make app_manifest := ["demo.app", "Demo app", "/apps/demo/demo.elf", digest, "x86_64", "dabi64.v1", ["process.spawn"], true, true]
+assert(suite["application_manifest_valid"](app_manifest), "a bounded signed app manifest is valid")
+assert(suite["application_launch_decision"](app_manifest, ["process.spawn"], true, true) == "dispatch-to-duck-system-manager", "signed apps are launched only through Duck's system manager")
+assert(suite["application_launch_decision"](app_manifest, ["process.spawn", "fs.read"], true, true) == "dispatch-to-duck-system-manager", "extra caller grants do not alter manifest admission")
+
+make calendar_event := ["event-01", "Build review", 1000, 2000, "Europe/Kyiv", false, "weekly", 15]
+assert(suite["calendar_event_valid"](calendar_event), "calendar event has valid time and recurrence")
+assert(not suite["calendar_event_valid"](["bad", "Bad event", 2000, 1000, "Europe/Kyiv", false, "weekly", 15]), "calendar end must follow start")
+assert(suite["calendar_action_decision"]("delete", true, false) == "deny-explicit-calendar-confirmation", "calendar deletion requires confirmation")
+
+assert(suite["potreby_transition_valid"]("title", "fighter-select"), "Potreby can enter fighter selection")
+assert(suite["potreby_transition_valid"]("fight-hud", "pause"), "Potreby can pause a fight")
+assert(not suite["potreby_transition_valid"]("results", "fight-hud"), "Potreby cannot jump from results into a live round")
+make local_match := ["ivan", "mora", "training-arena", false, true]
+assert(suite["potreby_match_valid"](local_match), "Potreby local match is offline and uses the registered roster")
+assert(suite["potreby_action_decision"]("online-play", true, true) == "deny-potreby-offline-only", "Potreby does not expose online play")
+assert(suite["potreby_action_decision"]("start-match", true, true) == "dispatch-to-local-potreby-runtime", "approved offline match is delegated to the local game runtime")
+
+make checks := ["reaper-source", "native-tests", "package-policy"]
+make results := [["reaper-source", "success"], ["native-tests", "success"], ["package-policy", "success"]]
+make evidence := ["DAK", "0123456789abcdef0123456789abcdef01234567", checks, results, true, "main"]
+assert(suite["repository_evidence_valid"](evidence), "repository validator accepts a complete evidence envelope")
+assert(suite["dak_validator_report"](evidence) == [true, "verified", 3, 0, 0, 3], "DAK validator reports PASS only for attested successful checks")
+make pending_evidence := ["DAK", "0123456789abcdef0123456789abcdef01234567", checks, [["reaper-source", "success"], ["native-tests", "pending"], ["package-policy", "success"]], true, "main"]
+assert(suite["dak_validator_report"](pending_evidence)[1] == "checks-incomplete", "pending checks never become PASS")
+make untrusted_evidence := ["DAK", "0123456789abcdef0123456789abcdef01234567", checks, results, false, "main"]
+assert(suite["dak_validator_report"](untrusted_evidence)[1] == "attestation-unverified", "unverified source evidence never becomes PASS")
+
+emit("DUCK_REAPER_DESKTOP_SUITE_V1:PASS")

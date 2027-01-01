@@ -1,0 +1,48 @@
+# Converted from Python: integrated/Reaper/tests/test_ecosystem_portfolio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from pathlib import Path
+# py-import: from reaper.cli import main
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXPECTED_REPOSITORIES := ["Ivan-VHS/Reaper", "Ivan-VHS/DAK", "Ivan-VHS/Pytyliki", "Ivan-VHS/OPlague", "Ivan-VHS/VentuSample", "Ivan-VHS/Kaskad", "Ivan-VHS/Ynifed", "Ivan-VHS/MEMENTO", "Ivan-VHS/SAM", "Ivan-VHS/Kungen"]
+# class EcosystemPortfolioTests(unittest.TestCase)
+craft EcosystemPortfolioTests__test_inventory_is_internally_consistent(self) {
+    make inventory := json["loads"](((ROOT / "reaper_ecosystem") / "source_inventory.v1.json")["read_text"]("utf-8"))
+    make rows := inventory["repositories"]
+    make _ := self["assertEqual"](len(rows), 10)
+    make _ := self["assertEqual"]("{row['repository'] for row in rows}", EXPECTED_REPOSITORIES)
+    make _ := self["assertEqual"](len("{row['repository'] for row in rows}"), len(rows))
+    make _ := self["assertEqual"](inventory["totals"]["tracked_files"], 17219)
+    make _ := self["assertEqual"](inventory["totals"]["recognized_source_files"], 8307)
+    make _ := self["assertEqual"](inventory["totals"]["reaper_source_files"], 3125)
+    make _ := self["assertEqual"](inventory["totals"]["non_reaper_source_files"], 5182)
+    make _ := self["assertEqual"](sum("(row['tracked_files'] for row in rows)"), 17219)
+    make _ := self["assertEqual"](sum("(row['source_files'] for row in rows)"), 8307)
+    make _ := self["assertEqual"](sum("(row['reaper_files'] for row in rows)"), 3125)
+    make _ := self["assertEqual"](sum("(row['non_reaper_source_files'] for row in rows)"), 5182)
+    make kungen := next("(row for row in rows if row['repository'] == 'Ivan-VHS/Kungen')")
+    make _ := self["assertEqual"](kungen, {"repository": "Ivan-VHS/Kungen", "tracked_files": 534, "source_files": 102, "reaper_files": 73, "non_reaper_source_files": 29, "languages": {"Shell": 3, "Python": 25, "Reaper": 73, "JavaScript": 1}})
+    each row in rows {
+        make _ := self["assertEqual"](sum(row["languages"]["values"]()), row["source_files"], row["repository"])
+        make _ := self["assertEqual"](row["languages"]["get"]("Reaper", 0), row["reaper_files"], row["repository"])
+        make _ := self["assertEqual"](row["non_reaper_source_files"], (row["source_files"] - row["reaper_files"]), row["repository"])
+    }
+}
+
+craft EcosystemPortfolioTests__test_portfolio_executes_through_reference_runtime(self) {
+    make source := ((ROOT / "examples") / "ecosystem_portfolio_smoke.rpr")
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    make status := main([str(source)])
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertIn"]("REAPER_ECOSYSTEM_PORTFOLIO_V1:PASS", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

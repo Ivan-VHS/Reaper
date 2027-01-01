@@ -1,0 +1,91 @@
+# Story, script, scene and shot breakdown contracts for AI-assisted film creation.
+
+import "ai_policy.rpr" as policy
+import "ai_prompt.rpr" as prompt
+
+export make DIND_AI_STORYBOARD_SCHEMA := "dind.ai.storyboard.v1"
+
+craft _story_text(value, maximum, allow_empty) {
+    when kind(value) != "text" or size(value) > maximum { yield false }
+    when not allow_empty and size(trim(value)) == 0 { yield false }
+    yield true
+}
+
+export craft build_story_request(request_id, project_id, idea, genre, tone, target_rating, reference_ids, budget_seconds) {
+    when not _story_text(idea, 8000, false) or not _story_text(genre, 128, false) or not _story_text(tone, 512, false) or not contains(["G", "PG", "PG-13", "R", "TV-14", "TV-MA", "unrated"], target_rating) {
+        yield ["ERR", "DIND-AI-STORY-0001", "Story idea, genre, tone or rating profile is invalid."]
+    }
+    make full_prompt := "Create a structured film concept. Return story beats, character motivations, world rules and a concise synopsis. Do not invent asset IDs.\nGENRE: " ++ genre ++ "\nTONE: " ++ tone ++ "\nRATING: " ++ target_rating ++ "\nIDEA: " ++ idea
+    yield policy["build_request"](request_id, "story", full_prompt, "", reference_ids, project_id, "", "", 0, 0, 0, 0, -1, 0, 1, "JSON", "", "none", 5, budget_seconds)
+}
+
+export craft build_script_request(request_id, project_id, sequence_id, story_context, genre, target_rating, reference_ids, budget_seconds) {
+    when not _story_text(story_context, 10000, false) or not _story_text(genre, 128, false) or not contains(["G", "PG", "PG-13", "R", "TV-14", "TV-MA", "unrated"], target_rating) {
+        yield ["ERR", "DIND-AI-STORY-0002", "Script context or content profile is invalid."]
+    }
+    make full_prompt := "Write a screenplay draft with scene headings, concise action, playable dialogue and clear visual beats. Keep character names stable.\nGENRE: " ++ genre ++ "\nRATING: " ++ target_rating ++ "\nSTORY CONTEXT: " ++ story_context
+    yield policy["build_request"](request_id, "script", full_prompt, "", reference_ids, project_id, sequence_id, "", 0, 0, 0, 0, -1, 0, 1, "JSON", "", "none", 5, budget_seconds)
+}
+
+export craft build_shot_breakdown_request(request_id, project_id, sequence_id, script_context, style_bible_ref, target_fps, target_width, target_height, budget_seconds) {
+    when not _story_text(script_context, 12000, false) or not _story_text(style_bible_ref, 128, true) {
+        yield ["ERR", "DIND-AI-STORY-0003", "Script context or style-bible reference is invalid."]
+    }
+    when not policy["valid_integer"](target_fps, 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](target_width, 16, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](target_height, 16, policy["DIND_AI_MAX_SIDE"]) {
+        yield ["ERR", "DIND-AI-STORY-0004", "Shot breakdown target profile is invalid."]
+    }
+    make full_prompt := "Break the screenplay into ordered scenes and shots. For every shot return id, duration_frames, action, camera, lens, lighting, motion, performance, dialogue_context, continuity_note and reference_asset_ids. Include no overlapping shot ranges. Target profile: " ++ text(target_width) ++ "x" ++ text(target_height) ++ " at " ++ text(target_fps) ++ " fps. Style bible: " ++ style_bible_ref ++ "\nSCRIPT: " ++ script_context
+    yield policy["build_request"](request_id, "shot_breakdown", full_prompt, "", [], project_id, sequence_id, "", 0, 0, 0, 0, -1, 0, 1, "JSON", style_bible_ref, "none", 5, budget_seconds)
+}
+
+export craft validate_storyboard(board) {
+    when kind(board) != "list" or size(board) != 7 { yield [false, "DIND-AI-STORY-0010: storyboard must contain 7 fields"] }
+    when board[0] != DIND_AI_STORYBOARD_SCHEMA { yield [false, "DIND-AI-STORY-0011: storyboard schema is unsupported"] }
+    when not _story_text(board[1], 128, false) or not _story_text(board[2], 128, false) { yield [false, "DIND-AI-STORY-0012: project and sequence identifiers are required"] }
+    when not policy["valid_integer"](board[3], 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](board[4], 16, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](board[5], 16, policy["DIND_AI_MAX_SIDE"]) {
+        yield [false, "DIND-AI-STORY-0013: storyboard target profile is invalid"]
+    }
+    when kind(board[6]) != "list" or size(board[6]) < 1 or size(board[6]) > 100 { yield [false, "DIND-AI-STORY-0014: storyboard must contain 1..100 scenes"] }
+    vary scene_ids := []
+    vary shot_ids := []
+    vary total_frames := 0
+    each scene in board[6] {
+        when kind(scene) != "list" or size(scene) != 4 { yield [false, "DIND-AI-STORY-0015: scene record must contain 4 fields"] }
+        when not _story_text(scene[0], 128, false) or not _story_text(scene[1], 256, false) or not _story_text(scene[2], 512, true) or kind(scene[3]) != "list" or size(scene[3]) < 1 or size(scene[3]) > 128 {
+            yield [false, "DIND-AI-STORY-0016: scene identity or shot list is invalid"]
+        }
+        when contains(scene_ids, scene[0]) { yield [false, "DIND-AI-STORY-0017: scene identifiers must be unique"] }
+        change scene_ids := push(scene_ids, scene[0])
+        vary previous_end := -1
+        each shot in scene[3] {
+            when kind(shot) != "list" or size(shot) != 10 { yield [false, "DIND-AI-STORY-0018: shot record must contain 10 fields"] }
+            when not _story_text(shot[0], 128, false) or not policy["valid_integer"](shot[1], 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](shot[2], 1, policy["DIND_AI_MAX_FRAMES"]) {
+                yield [false, "DIND-AI-STORY-0019: shot id or frame range is invalid"]
+            }
+            when not _story_text(shot[3], 2000, false) or not _story_text(shot[4], 512, true) or not _story_text(shot[5], 512, true) or not _story_text(shot[6], 512, true) or not _story_text(shot[7], 512, true) or not _story_text(shot[8], 1000, true) or kind(shot[9]) != "list" {
+                yield [false, "DIND-AI-STORY-0020: shot description, camera or reference list is invalid"]
+            }
+            when contains(shot_ids, shot[0]) { yield [false, "DIND-AI-STORY-0021: shot identifiers must be unique across the storyboard"] }
+            when shot[1] < previous_end { yield [false, "DIND-AI-STORY-0022: shot ranges overlap or are out of order"] }
+            when size(shot[9]) > policy["DIND_AI_MAX_REFERENCES"] or size(unique(shot[9])) != size(shot[9]) { yield [false, "DIND-AI-STORY-0023: shot reference list is invalid"] }
+            change shot_ids := push(shot_ids, shot[0])
+            change previous_end := shot[1] + shot[2]
+            change total_frames := total_frames + shot[2]
+            when total_frames > policy["DIND_AI_MAX_FRAMES"] { yield [false, "DIND-AI-STORY-0024: storyboard duration exceeds the project planning bound"] }
+        }
+    }
+    yield [true, [size(scene_ids), size(shot_ids), total_frames]]
+}
+
+export craft storyboard_summary(board) {
+    make check := validate_storyboard(board)
+    when not check[0] { yield ["ERR", check[1]] }
+    yield ["OK", [board[1], board[2], check[1][0], check[1][1], check[1][2], board[3], board[4], board[5]]]
+}
+
+export craft shot_prompt_descriptor(scene, shot) {
+    when kind(scene) != "list" or size(scene) != 4 or kind(shot) != "list" or size(shot) != 10 {
+        yield ["ERR", "DIND-AI-STORY-0030", "Scene or shot descriptor is malformed."]
+    }
+    yield [shot[0], scene[2], shot[3], shot[4], shot[5], shot[6], shot[7], "", "", shot[8], "cinematic continuity and temporal stability"]
+}

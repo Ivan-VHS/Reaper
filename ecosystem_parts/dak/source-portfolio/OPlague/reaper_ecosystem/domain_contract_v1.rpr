@@ -1,0 +1,55 @@
+# OPlague read-only device evidence contract, Reaper v1.
+# Hashes identify bytes; they do not establish signer identity or trust.
+
+export make OPLAGUE_REAPER_CONTRACT_SCHEMA := "oplague.reaper-device-evidence.v1"
+export make OPLAGUE_MAX_EVIDENCE_RECORDS := 256
+
+export craft evidence_digest_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each character in lower(digest) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Evidence: [schema, source_id, vendor_id, device_id, observed_at_ms, sha256, read_only].
+export craft device_evidence_valid(record) {
+    when kind(record) != "list" or size(record) != 7 { yield false }
+    when record[0] != "oplague.device-evidence.v1" { yield false }
+    when kind(record[1]) != "text" or size(record[1]) == 0 { yield false }
+    when kind(record[2]) != "number" or record[2] % 1 != 0 or
+         record[2] < 0 or record[2] > 65535 { yield false }
+    when kind(record[3]) != "number" or record[3] % 1 != 0 or
+         record[3] < 0 or record[3] > 65535 { yield false }
+    when kind(record[4]) != "number" or record[4] % 1 != 0 or record[4] < 0 { yield false }
+    when not evidence_digest_valid(record[5]) { yield false }
+    when record[6] != true { yield false }
+    yield true
+}
+
+export craft evidence_record_fresh(record, now_ms, max_age_ms) {
+    when not device_evidence_valid(record) { yield false }
+    when kind(now_ms) != "number" or now_ms % 1 != 0 or now_ms < 0 { yield false }
+    when kind(max_age_ms) != "number" or max_age_ms % 1 != 0 or max_age_ms < 0 { yield false }
+    when record[4] > now_ms { yield false }
+    when now_ms - record[4] > max_age_ms { yield false }
+    yield true
+}
+
+export craft evidence_batch_valid(records) {
+    when kind(records) != "list" or size(records) == 0 or
+         size(records) > OPLAGUE_MAX_EVIDENCE_RECORDS { yield false }
+    vary identities := []
+    each record in records {
+        when not device_evidence_valid(record) { yield false }
+        make identity := record[1] ++ ":" ++ text(record[2]) ++ ":" ++ text(record[3])
+        when contains(identities, identity) { yield false }
+        change identities := push(identities, identity)
+    }
+    yield true
+}
+
+export craft inspection_disposition(records) {
+    when not evidence_batch_valid(records) { yield ["DENY", "invalid-evidence"] }
+    yield ["REVIEW", "read-only-evidence-collected-no-compatibility-verdict"]
+}

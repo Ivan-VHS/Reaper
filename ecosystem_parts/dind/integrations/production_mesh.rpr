@@ -1,0 +1,272 @@
+# DIND Production Mesh — versioned peer boundaries for anime production.
+# Reaper owns all DIND application logic. Peer repositories are invoked only
+# through explicit, permissioned adapters and versioned data contracts.
+
+export craft production_mesh_catalog() {
+    yield [
+        ["DAK", "Duck platform, GPU/session and codec host", "integrations/mora-app.json", "manifest_prepared", false, ["host.platform.duck", "render.gpu_compute", "media.codec_encode"]],
+        ["Reaper", "Only application-logic language and DIND control plane", "canonical .rpr source", "source_authority", false, ["source.reaper.compile", "source.reaper.runtime"]],
+        ["Pytyliki", "Read-only hardware profile and bounded performance evidence", "integrations/pytyliki/host-profile.v1.json", "contract_defined", false, ["host.hardware.pytyliki.profile", "host.hardware.pytyliki.benchmark"]],
+        ["Potreby", "Deterministic frame-indexed motion clips and pose library", "integrations/potreby/motion-library.v1.json", "mapping_defined", false, ["animation.potreby.motion_import"]],
+        ["VentuSample", "Sole owner of audio synthesis, DSP, WAV stems and mixing", "integrations/ventusample/audio-exchange.v1.json", "exchange_contract_defined", false, ["audio.ventusample.wav_stems", "audio.ventusample.mix_master"]],
+        ["OPlague", "Read-only capture/display/audio device and driver evidence", "integrations/oplag/device-evidence.v1.json", "contract_defined", false, ["host.device.oplage.snapshot"]],
+        ["Kaskad", "Reproducible render/timebase evidence and numeric regression reports", "integrations/kaskad/render-evidence.v1.json", "evidence_contract_defined", false, ["quality.kaskad.computational_evidence"]],
+        ["SAM", "Fail-closed CI/release eligibility policy; no protection bypass", "integrations/sam/release-gate.v1.json", "policy_mapping_defined", false, ["release.sam.policy_gate"]],
+        ["Kungen", "Production record, shot-design handbook and learning artifacts", "integrations/kungen/studio-academy.v1.json", "content_model_defined", false, ["docs.kungen.production_record"]]
+    ]
+}
+
+export craft production_mesh_repositories() {
+    yield ["DAK", "Reaper", "Pytyliki", "Potreby", "VentuSample", "OPlague", "Kaskad", "SAM", "Kungen"]
+}
+
+export craft production_mesh_contract() {
+    yield {
+        "schema": "dind.production-mesh.v1",
+        "version": "1.0.0",
+        "source_language": "Reaper",
+        "source_extension": ".rpr",
+        "policy": "versioned-public-contracts-only; no-peer-source-vendoring",
+        "credential_policy": "host-secret-store-only",
+        "device_policy": "read-only-evidence",
+        "runtime_connected": false,
+        "runtime_connection_rule": "a repository is connected only after a qualified adapter returns a matching, versioned evidence receipt",
+        "repositories": production_mesh_catalog()
+    }
+}
+
+export craft production_mesh_required_capabilities(audio_mode, motion_library_ref) {
+    make capabilities := [
+        "host.production_mesh_preflight",
+        "host.platform.duck",
+        "host.hardware.pytyliki.profile",
+        "host.device.oplage.snapshot"
+    ]
+    when audio_mode != "none" {
+        change capabilities := push(capabilities, "audio.ventusample.wav_stems")
+        change capabilities := push(capabilities, "audio.ventusample.mix_master")
+    }
+    when kind(motion_library_ref) == "text" and size(trim(motion_library_ref)) > 0 {
+        change capabilities := push(capabilities, "animation.potreby.motion_import")
+    }
+    yield capabilities
+}
+
+export craft production_mesh_advisory_capabilities() {
+    yield [
+        "host.hardware.pytyliki.benchmark",
+        "quality.kaskad.computational_evidence",
+        "release.sam.policy_gate",
+        "docs.kungen.production_record"
+    ]
+}
+
+export craft production_mesh_preflight_job(project_id, request_id, preflight_job_id, audio_mode, motion_library_ref) {
+    when kind(project_id) != "text" or size(trim(project_id)) == 0 { yield [] }
+    when kind(request_id) != "text" or size(trim(request_id)) == 0 { yield [] }
+    when kind(preflight_job_id) != "text" or size(trim(preflight_job_id)) == 0 { yield [] }
+    when audio_mode != "none" and audio_mode != "voiceover" and audio_mode != "music" and audio_mode != "full" { yield [] }
+    make stable_id := project_id ++ "::" ++ request_id ++ "::production_mesh"
+    make required_capabilities := production_mesh_required_capabilities(audio_mode, motion_library_ref)
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::ecosystem.validate_production_mesh",
+        "operation": "ecosystem.validate_production_mesh",
+        "inputs": {
+            "mesh_contract": production_mesh_contract(),
+            "repositories": production_mesh_catalog(),
+            "required_repositories": ["DAK", "Reaper", "Pytyliki", "OPlague"],
+            "conditional_repositories": {
+                "VentuSample": audio_mode != "none",
+                "Potreby": kind(motion_library_ref) == "text" and size(trim(motion_library_ref)) > 0
+            },
+            "motion_library_ref": motion_library_ref,
+            "audio_mode": audio_mode,
+            "read_only_device_evidence": true,
+            "hardware_profile_max_bytes": 1048576,
+            "credential_source": "host_secret_store",
+            "reject_unknown_contract_versions": true,
+            "do_not_import_peer_private_source": true
+        },
+        "outputs": {"report": "dind.production-mesh-report.v1"},
+        "priority": 90,
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": 1,
+        "depends_on_job_ids": [preflight_job_id],
+        "required_capabilities": required_capabilities,
+        "provider_hint": "auto",
+        "model_hint": "auto",
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}
+
+export craft production_mesh_report_valid(report) {
+    when report["schema"] != "dind.production-mesh-report.v1" { yield false }
+    when kind(report["integrations"]) != "list" { yield false }
+    when kind(report["source_language"]) != "text" or report["source_language"] != "Reaper" { yield false }
+    each integration in report["integrations"] {
+        when kind(integration["repository"]) != "text" or size(trim(integration["repository"])) == 0 { yield false }
+        when integration["state"] != "connected" and integration["state"] != "missing" and integration["state"] != "degraded" { yield false }
+        when kind(integration["contract_version"]) != "text" { yield false }
+        when kind(integration["evidence_ref"]) != "text" { yield false }
+    }
+    yield true
+}
+
+export craft production_mesh_ready(report, required_repositories) {
+    when not production_mesh_report_valid(report) or kind(required_repositories) != "list" { yield false }
+    each required_repository in required_repositories {
+        vary found := false
+        each integration in report["integrations"] {
+            when integration["repository"] == required_repository and integration["state"] == "connected" and size(trim(integration["contract_version"])) > 0 and size(trim(integration["evidence_ref"])) > 0 {
+                change found := true
+            }
+        }
+        when not found { yield false }
+    }
+    yield true
+}
+
+export craft motion_import_job(project_id, request_id, motion_library_ref, mesh_job_id) {
+    when kind(motion_library_ref) != "text" or size(trim(motion_library_ref)) == 0 { yield [] }
+    make stable_id := project_id ++ "::" ++ request_id ++ "::potreby_motion_import"
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::animation.import_potreby_motion_library",
+        "operation": "animation.import_potreby_motion_library",
+        "inputs": {
+            "source_repository": "Ivan-VHS/Potreby",
+            "source_manifest": motion_library_ref,
+            "expected_upstream_schema": "potreby.fighter-motion-library.v1",
+            "expected_runtime": "deterministic-60hz-skeletal-pose-frames",
+            "native_render_rate_fps": 12,
+            "native_tick_rate_hz": 60,
+            "coordinate_space": "character-local",
+            "exchange_schema": "dind.motion-clip.v1",
+            "require_character_rig_compatibility": true,
+            "fail_when_subject_rig_unmatched": true,
+            "retime_to_project_fps_only_with_explicit_adapter": true,
+            "vector_pose_data_is_not_a_png_sprite_sheet": true,
+            "preserve_source_ids": true,
+            "preserve_frame_order": true,
+            "preserve_source_timebase": true,
+            "raster_assets_require_provenance": true,
+            "vector_or_skeletal_clips_must_not_be_mislabeled_as_raster_sprites": true
+        },
+        "outputs": {"motion_library": "dind.motion-library.v1", "clips": "dind.motion-clip.v1"},
+        "priority": 55,
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": 1,
+        "depends_on_job_ids": [mesh_job_id],
+        "required_capabilities": ["animation.potreby.motion_import"],
+        "provider_hint": "Potreby",
+        "model_hint": "none",
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}
+
+export craft kaskad_evidence_job(plan_id, qc_job_id, output_path, width, height, fps_num, fps_den, duration_frames) {
+    make stable_id := plan_id ++ "::kaskad_evidence"
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::quality.capture_kaskad_evidence",
+        "operation": "quality.capture_kaskad_evidence",
+        "inputs": {
+            "source_repository": "Ivan-VHS/Kaskad",
+            "contract": "integrations/kaskad/render-evidence.v1.json",
+            "master_qc_job_id": qc_job_id,
+            "output_path": output_path,
+            "width": width,
+            "height": height,
+            "fps_num": fps_num,
+            "fps_den": fps_den,
+            "duration_frames": duration_frames,
+            "required_provenance": ["model.id", "model.version", "model.source_revision", "precision", "provenance"],
+            "record_only_measured_evidence": true,
+            "finite_test_is_not_a_visual_quality_proof": true
+        },
+        "outputs": {"evidence": "kaskad.computational-evidence-envelope.v1"},
+        "priority": 30,
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": 1,
+        "depends_on_job_ids": [qc_job_id],
+        "required_capabilities": ["quality.kaskad.computational_evidence"],
+        "provider_hint": "Kaskad",
+        "model_hint": "none",
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}
+
+export craft sam_release_gate_job(plan_id, kaskad_job_id, output_path) {
+    make stable_id := plan_id ++ "::sam_release_gate"
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::release.evaluate_sam_policy",
+        "operation": "release.evaluate_sam_policy",
+        "inputs": {
+            "source_repository": "Ivan-VHS/SAM",
+            "contract": "integrations/sam/release-gate.v1.json",
+            "kaskad_evidence_job_id": kaskad_job_id,
+            "artifact_path": output_path,
+            "required_evidence": ["DIND Reaper tests", "host contract validation", "master QC passed", "Kaskad evidence", "asset rights review", "license review"],
+            "unknown_evidence": "deny_with_reason",
+            "merge_actuation": "forbidden",
+            "branch_protection_bypass": false,
+            "immediate_merge": false
+        },
+        "outputs": {"decision": "dind.release-decision.v1"},
+        "priority": 20,
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": 1,
+        "depends_on_job_ids": [kaskad_job_id],
+        "required_capabilities": ["release.sam.policy_gate"],
+        "provider_hint": "SAM",
+        "model_hint": "none",
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}
+
+export craft kungen_production_record_job(plan_id, sam_job_id, output_path) {
+    make stable_id := plan_id ++ "::kungen_production_record"
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::docs.publish_kungen_production_record",
+        "operation": "docs.publish_kungen_production_record",
+        "inputs": {
+            "source_repository": "Ivan-VHS/Kungen",
+            "adapter_maturity": "documentation_only",
+            "execution_class": "post_release_documentation_projection",
+            "required_for_mp4_delivery": false,
+            "contract": "integrations/kungen/studio-academy.v1.json",
+            "release_decision_job_id": sam_job_id,
+            "artifact_path": output_path,
+            "include": ["story_outline", "shot_design", "character_and_world_bibles", "generation_provenance", "continuity_repairs", "finishing_profile", "quality_evidence"],
+            "publish_only_after_release_approval": true,
+            "no_unrelated_curriculum_content": true
+        },
+        "outputs": {"record": "dind.production-record.v1"},
+        "priority": 10,
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": 1,
+        "depends_on_job_ids": [sam_job_id],
+        "required_capabilities": ["docs.kungen.production_record"],
+        "provider_hint": "Kungen",
+        "model_hint": "none",
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}

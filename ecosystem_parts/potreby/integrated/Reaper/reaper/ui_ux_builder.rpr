@@ -1,0 +1,971 @@
+# Converted from Python: integrated/Reaper/reaper/ui_ux_builder.py
+# Target language: Reaper (.rpr)
+
+# Visual UI/UX builder desktop host for Reaper's .rpr semantic engine.
+#
+# The Reaper domain owns document validity, component identity, layout policy,
+# accessibility checks and source validation. This module is only the Tk host:
+# it paints the canvas and forwards edits to the Reaper reference runtime.
+# py-import: from __future__ import annotations
+# py-import: from copy import deepcopy
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import tempfile
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from typing import Any
+# py-import: from reaper import Interpreter
+make PACKAGE_DIR := Path(__file__)["resolve"]()["with_name"]("ui_ux_builder")
+make DOMAIN_PATH := (PACKAGE_DIR / "domain.rpr")
+make REGISTRY_PATH := (PACKAGE_DIR / "registry.rpr")
+make PROJECT_SCHEMA := "reaper.uiux.project.v1"
+make GRID_SIZE := 8
+make MAX_HISTORY := 64
+make COMPONENTS := [["container", "Container", 480, 280], ["card", "Card", 320, 180], ["text", "Text", 240, 48], ["button", "Button", 144, 44], ["input", "Input", 260, 44], ["toggle", "Toggle", 64, 44], ["slider", "Slider", 240, 44], ["badge", "Badge", 96, 32], ["divider", "Divider", 240, 2], ["table", "Data table", 420, 220], ["chart", "Chart", 420, 240], ["image", "Image", 320, 200]]
+make PALETTES := {"dark": {"canvas": "#10151D", "surface": "#1B2430", "elevated": "#263242", "text": "#F3F6FA", "muted": "#9BA9B8", "accent": "#F3C969", "border": "#354355", "danger": "#E77B78", "on_accent": "#17202A"}, "light": {"canvas": "#F2F5F8", "surface": "#FFFFFF", "elevated": "#E6EDF3", "text": "#172536", "muted": "#607286", "accent": "#315F89", "border": "#CBD5DF", "danger": "#A83B46", "on_accent": "#FFFFFF"}, "mora": {"canvas": "#050505", "surface": "#111111", "elevated": "#1B1B1B", "text": "#FFFFFF", "muted": "#B6B6B6", "accent": "#FFD700", "border": "#3A3A3A", "danger": "#FF7777", "on_accent": "#090909"}}
+craft _rpr_literal(value) {
+    # Serialize the bounded JSON-compatible values accepted by the Reaper UI schema.
+    if (value == nothing) {
+        yield "nothing"
+    }
+    if (value == true) {
+        yield "true"
+    }
+    if (value == false) {
+        yield "false"
+    }
+    if isinstance(value, str) {
+        yield json["dumps"](value, false)
+    }
+    if (isinstance(value, int) and (not isinstance(value, bool))) {
+        yield str(value)
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise ValueError('UI project values must be finite numbers')
+        }
+        yield repr(value)
+    }
+    if isinstance(value, [list, tuple]) {
+        yield (("[" + ", "["join"]("(_rpr_literal(item) for item in value)")) + "]")
+    }
+    # py-stmt: raise TypeError(f'Unsupported Reaper UI value: {type(value).__name__}')
+}
+
+craft _wire_document(document) {
+    make nodes := []
+    each node in document["nodes"] {
+        make properties := "[[key, value] for key, value in sorted(node.get('properties', {}).items())]"
+        make binding := node["get"]("binding")
+        make binding_value := pick((binding == nothing), nothing, [binding["path"], binding["mode"]])
+        make _ := nodes["append"]([node["id"], node["get"]("parent", pick((node["id"] != "root"), "root", "")), node["type"], node["label"], node["x"], node["y"], node["width"], node["height"], properties, binding_value, bool(node["get"]("enabled", true))])
+    }
+    make tokens := "[[key, value] for key, value in sorted(document['tokens'].items())]"
+    yield [PROJECT_SCHEMA, document["id"], document["title"], document["width"], document["height"], document["revision"], nodes, tokens, document["theme"]]
+}
+
+craft _default_document(project_id, title) {
+    make document := {"schema": PROJECT_SCHEMA, "version": 1, "id": project_id, "title": title, "width": 1280, "height": 800, "revision": 1, "theme": "dark", "tokens": dict(PALETTES["dark"]), "nodes": [{"id": "root", "parent": "", "type": "canvas", "label": title, "x": 0, "y": 0, "width": 1280, "height": 800, "properties": {}, "binding": nothing, "enabled": true}]}
+    yield document
+}
+
+craft _read_module_catalog() {
+    # Read the simple literal registry rows for display; Reaper validates the registry.
+    make rows := []
+    # py-try
+    make source := REGISTRY_PATH["read_text"]("utf-8")
+    # py-except OSError
+    yield rows
+    each line in source["splitlines"]() {
+        make stripped := line["strip"]()
+        if (not stripped["startswith"]("[\"Reaper")) {
+            continue
+        }
+        # py-try
+        make row := json["loads"](stripped["rstrip"](","))
+        # py-except (json.JSONDecodeError, TypeError)
+        continue
+        if (isinstance(row, list) and (len(row) == 4) and all("(isinstance(item, str) for item in row)")) {
+            make _ := rows["append"]([row[0], row[1], row[2], row[3]])
+        }
+    }
+    yield rows
+}
+
+craft _validate_with_reaper(document) {
+    # Ask Reaper to validate the project, module registry and layout/a11y reports.
+    make output := []
+    # py-try
+    make source_file := (PACKAGE_DIR / "__uiux_builder_host_check__.rpr")
+    make wire := _rpr_literal(_wire_document(document))
+    make width := int(document["width"])
+    make height := int(document["height"])
+    make source := "import \"domain.rpr\" as builder\nassert(builder[\"uiux_builder_contract_valid\"](), \"UI/UX module registry rejected\")\nmake project := " ++ text(wire) ++ "\nassert(builder[\"uiux_document_valid\"](project), \"invalid UI/UX project\")\nmake layout := builder[\"uiux_layout_plan\"](project, " ++ text(width) ++ ", " ++ text(height) ++ ", 1, " ++ text(GRID_SIZE) ++ ")\nassert(layout[0] == \"OK\", \"layout plan failed\")\nmake accessibility := builder[\"uiux_accessibility_lint\"](project)\nassert(accessibility[0] == \"OK\", \"accessibility analysis failed\")\nemit \"UIUX_REAPER_VALID\"\nemit \"UIUX_LAYOUT:\" ++ layout[1][0]\nemit \"UIUX_A11Y_ISSUES:\" ++ text(accessibility[1][0])\n"
+    make _ := Interpreter(output["append"], 500000, 50000)["run"](source, str(source_file))
+    # py-except Exception
+    yield [false, (str(error) or error["__class__"]["__name__"])]
+    yield [true, "\n"["join"](output)]
+}
+
+craft _domain_import_for(target_path) {
+    vary relative := os["path"]["relpath"](DOMAIN_PATH, target_path["parent"])
+    change relative := relative["replace"]("\\", "/")
+    if (not relative["startswith"](".")) {
+        change relative := ("./" + relative)
+    }
+    yield relative
+}
+
+craft _generate_reaper_source(document, target_path) {
+    make wire := _rpr_literal(_wire_document(document))
+    make import_path := json["dumps"](_domain_import_for(target_path), false)
+    make width := int(document["width"])
+    make height := int(document["height"])
+    yield "# Generated by Reaper UI/UX Builder. Edit the project in the visual builder,\n# or keep this .rpr file as a checked declarative UI project.\nimport " ++ text(import_path) ++ " as builder\nassert(builder[\"uiux_builder_contract_valid\"](), \"UI/UX module registry rejected\")\nmake ui_project := " ++ text(wire) ++ "\nassert(builder[\"uiux_document_valid\"](ui_project), \"UI project schema rejected\")\nmake layout_plan := builder[\"uiux_layout_plan\"](ui_project, " ++ text(width) ++ ", " ++ text(height) ++ ", 1, " ++ text(GRID_SIZE) ++ ")\nassert(layout_plan[0] == \"OK\", \"UI layout plan rejected\")\nmake a11y_report := builder[\"uiux_accessibility_lint\"](ui_project)\nassert(a11y_report[0] == \"OK\", \"UI accessibility report unavailable\")\nemit \"REAPER_UIUX_BUILD_OK\"\nemit \"project = \" ++ ui_project[2]\nemit \"components = \" ++ text(size(ui_project[6]) - 1)\nemit \"responsive = \" ++ layout_plan[1][0]\nemit \"accessibility_issues = \" ++ text(a11y_report[1][0])\n"
+}
+
+# class UIUXBuilderWindow(tk.Toplevel)
+# Canvas, component tree and inspector backed by the Reaper UI/UX domain.
+craft UIUXBuilderWindow____init__(self, master) {
+    make _ := super()["__init__"](master)
+    # py-assign: self.master = master
+    vary _tmp_assign := master
+    # py-assign: self.document = _default_document()
+    change _tmp_assign := _default_document()
+    # py-ann: self.current_path: Path | None = None
+    # py-assign: self.selected_id = 'root'
+    change _tmp_assign := "root"
+    # py-assign: self.zoom = 1.0
+    change _tmp_assign := 1.0
+    # py-ann: self._undo: list[dict[str, Any]] = []
+    # py-ann: self._redo: list[dict[str, Any]] = []
+    # py-ann: self._drag_id: str | None = None
+    # py-ann: self._drag_origin: tuple[float, float, dict[str, Any]] | None = None
+    # py-ann: self._inspector_after: str | None = None
+    make inherited := dict(getattr(master, "_dak_palette", {}))
+    make selected_theme := getattr(master, "_dak_theme", "dark")
+    # py-assign: self.palette = dict(PALETTES.get(selected_theme, PALETTES['dark']))
+    change _tmp_assign := dict(PALETTES["get"](selected_theme, PALETTES["dark"]))
+    make _ := self["palette"]["update"]({"canvas": inherited["get"]("bg", self["palette"]["canvas"]), "surface": inherited["get"]("surface", self["palette"]["surface"]), "elevated": inherited["get"]("elevated", self["palette"]["elevated"]), "text": inherited["get"]("fg", inherited["get"]("text", self["palette"]["text"])), "muted": inherited["get"]("muted", self["palette"]["muted"]), "accent": inherited["get"]("brand", inherited["get"]("blue", self["palette"]["accent"])), "border": inherited["get"]("border", self["palette"]["border"]), "danger": inherited["get"]("danger", inherited["get"]("red", self["palette"]["danger"])), "on_accent": inherited["get"]("on_brand", self["palette"]["on_accent"])})
+    # py-assign: self._module_rows = _read_module_catalog()
+    change _tmp_assign := _read_module_catalog()
+    make _ := self["title"]("Reaper UI/UX Builder")
+    make _ := self["geometry"]("1440x920")
+    make _ := self["minsize"](1080, 700)
+    make _ := self["configure"](self["palette"]["get"]("bg", self["palette"]["canvas"]))
+    make _ := self["_build_styles"]()
+    make _ := self["_build_toolbar"]()
+    make _ := self["_build_workspace"]()
+    make _ := self["_build_statusbar"]()
+    make _ := self["_refresh_everything"]()
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["_close"])
+}
+
+craft UIUXBuilderWindow___build_styles(self) {
+    make style := ttk["Style"](self)
+    make _ := style["configure"]("UIUX.TButton", [9, 6])
+    make _ := style["configure"]("UIUX.TLabel", ["Segoe UI", 9])
+    make _ := style["configure"]("UIUX.Heading.TLabel", ["Segoe UI Semibold", 10])
+    make _ := style["configure"]("UIUX.Treeview", 25)
+    # py-try
+    make _ := style["configure"]("UIUX.TNotebook", [3, 3, 3, 0])
+    # py-except tk.TclError
+    # pass
+}
+
+craft UIUXBuilderWindow___build_toolbar(self) {
+    make bar := ttk["Frame"](self, [10, 8])
+    make _ := bar["pack"]("x")
+    each _item in [["New", self["new_project"]], ["Open", self["open_project"]], ["Save", self["save_project"]], ["Export .rpr", self["export_reaper"]], ["Validate", self["validate_project"]], ["Undo", self["undo"]], ["Redo", self["redo"]]] {
+        make _ := ttk["Button"](bar, label, action, "UIUX.TButton")["pack"]("left", [0, 5])
+    }
+    make _ := ttk["Separator"](bar, "vertical")["pack"]("left", "y", 8)
+    make _ := ttk["Label"](bar, "Theme")["pack"]("left", [0, 5])
+    # py-assign: self.theme_var = tk.StringVar(value=self.document['theme'])
+    vary _tmp_assign := tk["StringVar"](self["document"]["theme"])
+    make theme_box := ttk["Combobox"](bar, self["theme_var"], ["dark", "light", "mora"], 9, "readonly")
+    make _ := theme_box["pack"]("left")
+    make _ := theme_box["bind"]("<<ComboboxSelected>>", self["_change_theme"])
+    make _ := ttk["Label"](bar, "Zoom")["pack"]("left", [14, 5])
+    # py-assign: self.zoom_var = tk.DoubleVar(value=1.0)
+    change _tmp_assign := tk["DoubleVar"](1.0)
+    make zoom := ttk["Scale"](bar, 0.5, 2.0, self["zoom_var"], self["_change_zoom"], 130)
+    make _ := zoom["pack"]("left")
+    # py-assign: self.zoom_label = ttk.Label(bar, text='100%')
+    change _tmp_assign := ttk["Label"](bar, "100%")
+    make _ := self["zoom_label"]["pack"]("left", [5, 0])
+}
+
+craft UIUXBuilderWindow___build_workspace(self) {
+    make panes := ttk["Panedwindow"](self, "horizontal")
+    make _ := panes["pack"]("both", true, 8, [0, 8])
+    make left := ttk["Frame"](panes, 6)
+    make center := ttk["Frame"](panes, 4)
+    make right := ttk["Frame"](panes, 8)
+    make _ := panes["add"](left, 1)
+    make _ := panes["add"](center, 5)
+    make _ := panes["add"](right, 2)
+    make _ := ttk["Label"](left, "Builder", "UIUX.Heading.TLabel")["pack"]("w", [0, 6])
+    # py-assign: self.left_tabs = ttk.Notebook(left, style='UIUX.TNotebook')
+    vary _tmp_assign := ttk["Notebook"](left, "UIUX.TNotebook")
+    make _ := self["left_tabs"]["pack"]("both", true)
+    make components_page := ttk["Frame"](self["left_tabs"], 4)
+    make layers_page := ttk["Frame"](self["left_tabs"], 4)
+    make modules_page := ttk["Frame"](self["left_tabs"], 4)
+    make _ := self["left_tabs"]["add"](components_page, "Components")
+    make _ := self["left_tabs"]["add"](layers_page, "Layers")
+    make _ := self["left_tabs"]["add"](modules_page, "50 modules")
+    # py-assign: self.component_filter = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    make filter_entry := ttk["Entry"](components_page, self["component_filter"])
+    make _ := filter_entry["pack"]("x", [0, 6])
+    make _ := filter_entry["insert"](0, "")
+    # py-assign: self.component_list = tk.Listbox(components_page, height=16, activestyle='none', exportselection=False, borderwidth=0, highlightthickness=1)
+    change _tmp_assign := tk["Listbox"](components_page, 16, "none", false, 0, 1)
+    make _ := self["component_list"]["pack"]("both", true)
+    make _ := self["component_list"]["configure"](self["palette"]["surface"], self["palette"]["text"], self["palette"]["accent"], self["palette"]["on_accent"], self["palette"]["border"], self["palette"]["accent"])
+    make _ := self["component_list"]["bind"]("<Double-Button-1>", "lambda _event: self.add_component()")
+    make _ := self["component_filter"]["trace_add"]("write", "lambda *_: self._refresh_component_list()")
+    make _ := ttk["Button"](components_page, "Add component", self["add_component"])["pack"]("x", [6, 0])
+    # py-assign: self.layers_tree = ttk.Treeview(layers_page, columns=('kind',), show='tree headings', height=18)
+    change _tmp_assign := ttk["Treeview"](layers_page, ["kind"], "tree headings", 18)
+    make _ := self["layers_tree"]["heading"]("#0", "Component")
+    make _ := self["layers_tree"]["heading"]("kind", "Type")
+    make _ := self["layers_tree"]["column"]("kind", 75, false)
+    make _ := self["layers_tree"]["pack"]("both", true)
+    make _ := self["layers_tree"]["bind"]("<<TreeviewSelect>>", self["_select_from_tree"])
+    make layer_actions := ttk["Frame"](layers_page)
+    make _ := layer_actions["pack"]("x", [6, 0])
+    make _ := ttk["Button"](layer_actions, "Duplicate", self["duplicate_component"])["pack"]("left", true, "x")
+    make _ := ttk["Button"](layer_actions, "Delete", self["delete_component"])["pack"]("left", true, "x", [5, 0])
+    # py-assign: self.modules_tree = ttk.Treeview(modules_page, columns=('group', 'maturity'), show='tree headings', height=18)
+    change _tmp_assign := ttk["Treeview"](modules_page, ["group", "maturity"], "tree headings", 18)
+    make _ := self["modules_tree"]["heading"]("#0", "Framework")
+    make _ := self["modules_tree"]["heading"]("group", "Group")
+    make _ := self["modules_tree"]["heading"]("maturity", "Maturity")
+    make _ := self["modules_tree"]["column"]("group", 70, false)
+    make _ := self["modules_tree"]["column"]("maturity", 135, false)
+    make _ := self["modules_tree"]["pack"]("both", true)
+    make _ := self["modules_tree"]["bind"]("<<TreeviewSelect>>", self["_show_module_details"])
+    make _ := ttk["Label"](modules_page, "Registry status is evidence-based. Planned and host-required modules are not presented as complete.", 190)["pack"]("w", [6, 0])
+    make _ := ttk["Label"](center, "Canvas · logical pixels", "UIUX.Heading.TLabel")["pack"]("w", [0, 5])
+    make canvas_frame := ttk["Frame"](center)
+    make _ := canvas_frame["pack"]("both", true)
+    # py-assign: self.canvas = tk.Canvas(canvas_frame, background=self.palette['canvas'], highlightthickness=1, highlightbackground=self.palette['border'], relief='flat')
+    change _tmp_assign := tk["Canvas"](canvas_frame, self["palette"]["canvas"], 1, self["palette"]["border"], "flat")
+    make x_scroll := ttk["Scrollbar"](canvas_frame, "horizontal", self["canvas"]["xview"])
+    make y_scroll := ttk["Scrollbar"](canvas_frame, "vertical", self["canvas"]["yview"])
+    make _ := self["canvas"]["configure"](x_scroll["set"], y_scroll["set"])
+    make _ := self["canvas"]["grid"](0, 0, "nsew")
+    make _ := y_scroll["grid"](0, 1, "ns")
+    make _ := x_scroll["grid"](1, 0, "ew")
+    make _ := canvas_frame["rowconfigure"](0, 1)
+    make _ := canvas_frame["columnconfigure"](0, 1)
+    make _ := self["canvas"]["bind"]("<ButtonPress-1>", self["_canvas_press"])
+    make _ := self["canvas"]["bind"]("<B1-Motion>", self["_canvas_drag"])
+    make _ := self["canvas"]["bind"]("<ButtonRelease-1>", self["_canvas_release"])
+    make _ := self["canvas"]["bind"]("<MouseWheel>", self["_canvas_wheel"])
+    # py-assign: self.right_tabs = ttk.Notebook(right, style='UIUX.TNotebook')
+    change _tmp_assign := ttk["Notebook"](right, "UIUX.TNotebook")
+    make _ := self["right_tabs"]["pack"]("both", true)
+    make inspector_page := ttk["Frame"](self["right_tabs"], 8)
+    make source_page := ttk["Frame"](self["right_tabs"], 6)
+    make validation_page := ttk["Frame"](self["right_tabs"], 6)
+    make _ := self["right_tabs"]["add"](inspector_page, "Inspector")
+    make _ := self["right_tabs"]["add"](source_page, "Reaper source")
+    make _ := self["right_tabs"]["add"](validation_page, "Checks")
+    make _ := ttk["Label"](inspector_page, "Selected component", "UIUX.Heading.TLabel")["pack"]("w", [0, 8])
+    # py-ann: self.inspector_vars: dict[str, tk.StringVar] = {}
+    each _item in [["id", "Stable ID"], ["label", "Accessible name"], ["alt", "Image alt text"], ["x", "X"], ["y", "Y"], ["width", "Width"], ["height", "Height"]] {
+        make _ := ttk["Label"](inspector_page, label)["pack"]("w", [5, 2])
+        make value := tk["StringVar"]()
+        # py-assign: self.inspector_vars[key] = value
+        change _tmp_assign := value
+        make entry := ttk["Entry"](inspector_page, value, pick((key == "id"), "readonly", "normal"))
+        make _ := entry["pack"]("x")
+        make _ := entry["bind"]("<Return>", self["_apply_inspector"])
+        make _ := entry["bind"]("<FocusOut>", self["_apply_inspector"])
+    }
+    make _ := ttk["Label"](inspector_page, "Binding", "UIUX.Heading.TLabel")["pack"]("w", [14, 3])
+    # py-assign: self.binding_label = ttk.Label(inspector_page, text='No data binding', wraplength=230)
+    change _tmp_assign := ttk["Label"](inspector_page, "No data binding", 230)
+    make _ := self["binding_label"]["pack"]("w")
+    make _ := ttk["Label"](inspector_page, "Edits are accepted only when the Reaper project validator approves the new tree.", 230)["pack"]("w", [12, 0])
+    make _ := ttk["Button"](inspector_page, "Apply properties", self["_apply_inspector"])["pack"]("x", [12, 0])
+    # py-assign: self.source_view = ScrolledText(source_page, wrap='none', height=24, font=('Cascadia Code', 9))
+    change _tmp_assign := ScrolledText(source_page, "none", 24, ["Cascadia Code", 9])
+    make _ := self["source_view"]["pack"]("both", true)
+    make _ := self["source_view"]["configure"]("disabled")
+    # py-assign: self.validation_view = ScrolledText(validation_page, wrap='word', height=24, font=('Cascadia Code', 9))
+    change _tmp_assign := ScrolledText(validation_page, "word", 24, ["Cascadia Code", 9])
+    make _ := self["validation_view"]["pack"]("both", true)
+    make _ := self["validation_view"]["configure"]("disabled")
+    each view in [self["source_view"], self["validation_view"]] {
+        make _ := view["configure"](self["palette"]["surface"], self["palette"]["text"], self["palette"]["text"], self["palette"]["accent"], self["palette"]["on_accent"], self["palette"]["border"])
+    }
+    make _ := self["_populate_module_tree"]()
+}
+
+craft UIUXBuilderWindow___build_statusbar(self) {
+    make bar := ttk["Frame"](self, [10, 5])
+    make _ := bar["pack"]("x")
+    # py-assign: self.status_var = tk.StringVar(value='Ready · Reaper semantic engine')
+    vary _tmp_assign := tk["StringVar"]("Ready · Reaper semantic engine")
+    make _ := ttk["Label"](bar, self["status_var"])["pack"]("left", "x", true)
+    # py-assign: self.revision_var = tk.StringVar(value='Revision 1')
+    change _tmp_assign := tk["StringVar"]("Revision 1")
+    make _ := ttk["Label"](bar, self["revision_var"])["pack"]("right")
+}
+
+craft UIUXBuilderWindow___populate_module_tree(self) {
+    each item in self["modules_tree"]["get_children"]("") {
+        make _ := self["modules_tree"]["delete"](item)
+    }
+    each _item in self["_module_rows"] {
+        make _ := self["modules_tree"]["insert"]("", "end", name, name, [group, maturity])
+    }
+}
+
+craft UIUXBuilderWindow___show_module_details(self, _event) {
+    make selection := self["modules_tree"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make row := next("(item for item in self._module_rows if item[0] == selection[0])", nothing)
+    if row {
+        make _ := self["status_var"]["set"](text(row[0]) ++ " · " ++ text(row[1]) ++ " · " ++ text(row[2]) ++ " — " ++ text(row[3]))
+    }
+}
+
+craft UIUXBuilderWindow___refresh_component_list(self) {
+    make query := self["component_filter"]["get"]()["strip"]()["casefold"]()
+    make _ := self["component_list"]["delete"](0, "end")
+    # py-ann: self._visible_components: list[str] = []
+    each _item in COMPONENTS {
+        if ((not query) or (query in kind["casefold"]()) or (query in label["casefold"]())) {
+            make _ := self["_visible_components"]["append"](kind)
+            make _ := self["component_list"]["insert"]("end", text(label) ++ "  ·  " ++ text(kind))
+        }
+    }
+}
+
+craft UIUXBuilderWindow___refresh_everything(self) {
+    make _ := self["_refresh_component_list"]()
+    make _ := self["_refresh_layers"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_canvas"]()
+    make _ := self["_refresh_source"]()
+    make _ := self["theme_var"]["set"](self["document"]["theme"])
+    make _ := self["revision_var"]["set"]("Revision " ++ text(self["document"]["revision"]))
+    make _ := self["title"]("Reaper UI/UX Builder — " ++ text(self["document"]["title"]))
+}
+
+craft UIUXBuilderWindow___refresh_layers(self) {
+    each item in self["layers_tree"]["get_children"]("") {
+        make _ := self["layers_tree"]["delete"](item)
+    }
+    each node in self["document"]["nodes"] {
+        make parent := pick((node["id"] == "root"), "", node["get"]("parent", "root"))
+        make _ := self["layers_tree"]["insert"](parent, "end", node["id"], node["label"], [node["type"]], true)
+    }
+    if self["layers_tree"]["exists"](self["selected_id"]) {
+        make _ := self["layers_tree"]["selection_set"](self["selected_id"])
+        make _ := self["layers_tree"]["see"](self["selected_id"])
+    }
+}
+
+craft UIUXBuilderWindow___refresh_inspector(self) {
+    make node := self["_selected_node"]()
+    each _item in self["inspector_vars"]["items"]() {
+        make value := node["get"](key, "")
+        make _ := variable["set"](str(value))
+    }
+    make _ := self["inspector_vars"]["alt"]["set"](node["get"]("properties", {})["get"]("alt", ""))
+    make binding := node["get"]("binding")
+    if binding {
+        make _ := self["binding_label"]["configure"](text(binding["mode"]) ++ " · " ++ text(binding["path"]))
+    } else {
+        make _ := self["binding_label"]["configure"]("No data binding")
+    }
+    make root_selected := (node["id"] == "root")
+    each key in ["id"] {
+        make _ := self["inspector_vars"][key]["set"](node[key])
+    }
+}
+
+craft UIUXBuilderWindow___selected_node(self) {
+    yield next("(node for node in self.document['nodes'] if node['id'] == self.selected_id)", self["document"]["nodes"][0])
+}
+
+craft UIUXBuilderWindow___draw_canvas(self) {
+    make _ := self["canvas"]["delete"]("all")
+    make scale := self["zoom"]
+    make padding := 32
+    make canvas_width := int((self["document"]["width"] * scale))
+    make canvas_height := int((self["document"]["height"] * scale))
+    make _ := self["canvas"]["configure"]([0, 0, (canvas_width + (padding * 2)), (canvas_height + (padding * 2))])
+    make _ := self["canvas"]["create_rectangle"](padding, padding, (padding + canvas_width), (padding + canvas_height), self["palette"]["surface"], self["palette"]["border"], 1, ["artboard"])
+    make grid_step := max(4, int((GRID_SIZE * scale)))
+    if (grid_step >= 4) {
+        each x in range(padding, ((padding + canvas_width) + 1), grid_step) {
+            make _ := self["canvas"]["create_line"](x, padding, x, (padding + canvas_height), self["palette"]["border"], "gray25", ["grid"])
+        }
+        each y in range(padding, ((padding + canvas_height) + 1), grid_step) {
+            make _ := self["canvas"]["create_line"](padding, y, (padding + canvas_width), y, self["palette"]["border"], "gray25", ["grid"])
+        }
+    }
+    each node in self["document"]["nodes"][slice_range(1, nothing)] {
+        make _ := self["_draw_node"](node, padding, scale)
+    }
+    make _ := self["canvas"]["configure"]([0, 0, (canvas_width + (padding * 2)), (canvas_height + (padding * 2))])
+}
+
+craft UIUXBuilderWindow___draw_node(self, node, padding, scale) {
+    make x1 := (padding + (node["x"] * scale))
+    make y1 := (padding + (node["y"] * scale))
+    make x2 := (x1 + (node["width"] * scale))
+    make y2 := (y1 + (node["height"] * scale))
+    make kind := node["type"]
+    make selected := (node["id"] == self["selected_id"])
+    vary fill := self["palette"]["elevated"]
+    make outline := pick(selected, self["palette"]["accent"], self["palette"]["border"])
+    if (kind == "button") {
+        change fill := self["palette"]["accent"]
+    } else {
+        if (kind == "badge") {
+            change fill := self["palette"]["accent"]
+        } else {
+            if (kind in ["container", "card", "input", "table", "chart", "image"]) {
+                change fill := self["palette"]["surface"]
+            }
+        }
+    }
+    make dash := pick((kind == "image"), [4, 3], [])
+    make tags := ["node", "node:" ++ text(node["id"])]
+    if (kind == "divider") {
+        make _ := self["canvas"]["create_line"](x1, (y1 + max(1, ((y2 - y1) / 2))), x2, (y1 + max(1, ((y2 - y1) / 2))), outline, max(1, (2 * scale)), tags)
+    } else {
+        make _ := self["canvas"]["create_rectangle"](x1, y1, x2, y2, fill, outline, pick(selected, 2, 1), dash, tags)
+        make text_color := pick((kind in ["button", "badge"]), self["palette"]["on_accent"], self["palette"]["text"])
+        if (kind == "slider") {
+            make track_y := ((y1 + y2) / 2)
+            make _ := self["canvas"]["create_line"]((x1 + 12), track_y, (x2 - 12), track_y, self["palette"]["muted"], 3, tags)
+            make _ := self["canvas"]["create_oval"]((((x1 + x2) / 2) - 5), (track_y - 5), (((x1 + x2) / 2) + 5), (track_y + 5), self["palette"]["accent"], "", tags)
+        }
+        if (kind == "toggle") {
+            make _ := self["canvas"]["create_oval"]((x1 + 5), (y1 + 6), (x1 + 34), (y2 - 6), self["palette"]["accent"], "", tags)
+        }
+        if (kind == "chart") {
+            make points := [(x1 + 12), (y2 - 18), (x1 + ((x2 - x1) * 0.36)), (y1 + ((y2 - y1) * 0.52)), (x1 + ((x2 - x1) * 0.58)), (y1 + ((y2 - y1) * 0.67)), (x2 - 12), (y1 + 18)]
+            make _ := self["canvas"]["create_line"](self["palette"]["accent"], 2, true, tags)
+        }
+        if (kind == "table") {
+            each row in range(1, 4) {
+                make yy := (y1 + (((y2 - y1) * row) / 4))
+                make _ := self["canvas"]["create_line"](x1, yy, x2, yy, self["palette"]["border"], tags)
+            }
+        }
+        if (kind == "image") {
+            make _ := self["canvas"]["create_text"](((x1 + x2) / 2), ((y1 + y2) / 2), "IMAGE", self["palette"]["muted"], ["Segoe UI", 9, "bold"], tags)
+        }
+        make _ := self["canvas"]["create_text"]((x1 + 10), (y1 + min(20, max(13, (18 * scale)))), "w", node["label"], text_color, max(30, ((x2 - x1) - 20)), ["Segoe UI", max(8, int((9 * scale)))], tags)
+    }
+}
+
+craft UIUXBuilderWindow___select_node(self, node_id) {
+    if (not any("(node['id'] == node_id for node in self.document['nodes'])")) {
+        yield nothing
+    }
+    # py-assign: self.selected_id = node_id
+    vary _tmp_assign := node_id
+    make _ := self["_refresh_layers"]()
+    make _ := self["_refresh_inspector"]()
+    make _ := self["_draw_canvas"]()
+}
+
+craft UIUXBuilderWindow___select_from_tree(self, _event) {
+    make selection := self["layers_tree"]["selection"]()
+    if selection {
+        make _ := self["_select_node"](selection[0])
+    }
+}
+
+craft UIUXBuilderWindow___canvas_node_at(self, event) {
+    make x := self["canvas"]["canvasx"](event["x"])
+    make y := self["canvas"]["canvasy"](event["y"])
+    make items := self["canvas"]["find_overlapping"]((x - 1), (y - 1), (x + 1), (y + 1))
+    each item in reversed(items) {
+        each tag in self["canvas"]["gettags"](item) {
+            if tag["startswith"]("node:") {
+                yield tag["split"](":", 1)[1]
+            }
+        }
+    }
+    yield nothing
+}
+
+craft UIUXBuilderWindow___canvas_press(self, event) {
+    make node_id := self["_canvas_node_at"](event)
+    if (node_id == nothing) {
+        yield nothing
+    }
+    make _ := self["_select_node"](node_id)
+    if (node_id == "root") {
+        yield nothing
+    }
+    make node := self["_selected_node"]()
+    make px := self["canvas"]["canvasx"](event["x"])
+    make py := self["canvas"]["canvasy"](event["y"])
+    # py-assign: self._drag_id = node_id
+    vary _tmp_assign := node_id
+    # py-assign: self._drag_origin = (px, py, deepcopy(self.document))
+    change _tmp_assign := [px, py, deepcopy(self["document"])]
+}
+
+craft UIUXBuilderWindow___canvas_drag(self, event) {
+    if ((not self["_drag_id"]) or (not self["_drag_origin"])) {
+        yield nothing
+    }
+    make node := next("(item for item in self.document['nodes'] if item['id'] == self._drag_id)", nothing)
+    if (node == nothing) {
+        yield nothing
+    }
+    # py-assign: start_x, start_y, original = self._drag_origin
+    vary _tmp_assign := self["_drag_origin"]
+    make start_x := _tmp_assign[0]
+    make start_y := _tmp_assign[1]
+    make original := _tmp_assign[2]
+    make delta_x := ((self["canvas"]["canvasx"](event["x"]) - start_x) / self["zoom"])
+    make delta_y := ((self["canvas"]["canvasy"](event["y"]) - start_y) / self["zoom"])
+    make origin_node := next("(item for item in original['nodes'] if item['id'] == self._drag_id)")
+    # py-assign: node['x'] = max(0, int(round((origin_node['x'] + delta_x) / GRID_SIZE) * GRID_SIZE))
+    change _tmp_assign := max(0, int((round(((origin_node["x"] + delta_x) / GRID_SIZE)) * GRID_SIZE)))
+    # py-assign: node['y'] = max(0, int(round((origin_node['y'] + delta_y) / GRID_SIZE) * GRID_SIZE))
+    change _tmp_assign := max(0, int((round(((origin_node["y"] + delta_y) / GRID_SIZE)) * GRID_SIZE)))
+    make _ := self["_draw_canvas"]()
+}
+
+craft UIUXBuilderWindow___canvas_release(self, _event) {
+    if ((not self["_drag_id"]) or (not self["_drag_origin"])) {
+        yield nothing
+    }
+    make before := self["_drag_origin"][2]
+    # py-assign: self._drag_id = None
+    vary _tmp_assign := nothing
+    # py-assign: self._drag_origin = None
+    change _tmp_assign := nothing
+    make candidate := deepcopy(self["document"])
+    if (candidate["nodes"] == before["nodes"]) {
+        yield nothing
+    }
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    change _tmp_assign := (before["revision"] + 1)
+    make _ := self["_commit_candidate"](before, candidate, "Moved component")
+}
+
+craft UIUXBuilderWindow___canvas_wheel(self, event) {
+    if bin_op("BitAnd", event["state"], 4) {
+        make step := pick((event["delta"] > 0), 0.1, (-0.1))
+        # py-assign: self.zoom = max(0.5, min(2.0, round(self.zoom + step, 2)))
+        vary _tmp_assign := max(0.5, min(2.0, round((self["zoom"] + step), 2)))
+        make _ := self["zoom_var"]["set"](self["zoom"])
+        make _ := self["zoom_label"]["configure"](text(int((self["zoom"] * 100))) ++ "%")
+        make _ := self["_draw_canvas"]()
+    }
+    yield "break"
+}
+
+craft UIUXBuilderWindow___change_zoom(self, value) {
+    # py-assign: self.zoom = max(0.5, min(2.0, float(value)))
+    vary _tmp_assign := max(0.5, min(2.0, float(value)))
+    make _ := self["zoom_label"]["configure"](text(int((self["zoom"] * 100))) ++ "%")
+    make _ := self["_draw_canvas"]()
+}
+
+craft UIUXBuilderWindow___change_theme(self, _event) {
+    make theme := self["theme_var"]["get"]()
+    if (not (theme in PALETTES)) {
+        yield nothing
+    }
+    make before := deepcopy(self["document"])
+    make candidate := deepcopy(self["document"])
+    # py-assign: candidate['theme'] = theme
+    vary _tmp_assign := theme
+    # py-assign: candidate['tokens'] = dict(PALETTES[theme])
+    change _tmp_assign := dict(PALETTES[theme])
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    change _tmp_assign := (before["revision"] + 1)
+    # py-assign: self.palette = dict(PALETTES[theme])
+    change _tmp_assign := dict(PALETTES[theme])
+    make _ := self["_commit_candidate"](before, candidate, "Changed theme")
+    make _ := self["configure"](self["palette"]["canvas"])
+}
+
+craft UIUXBuilderWindow___apply_inspector(self, _event) {
+    if self["_inspector_after"] {
+        # py-try
+        make _ := self["after_cancel"](self["_inspector_after"])
+        # py-except tk.TclError
+        # pass
+        # py-assign: self._inspector_after = None
+        vary _tmp_assign := nothing
+    }
+    make current := self["_selected_node"]()
+    if (current["id"] == "root") {
+        yield nothing
+    }
+    make before := deepcopy(self["document"])
+    make candidate := deepcopy(self["document"])
+    make node := next("(item for item in candidate['nodes'] if item['id'] == self.selected_id)")
+    # py-try
+    # py-assign: node['label'] = self.inspector_vars['label'].get().strip()
+    vary _tmp_assign := self["inspector_vars"]["label"]["get"]()["strip"]()
+    make alt_text := self["inspector_vars"]["alt"]["get"]()["strip"]()
+    if alt_text {
+        # py-assign: node.setdefault('properties', {})['alt'] = alt_text
+        change _tmp_assign := alt_text
+    } else {
+        make _ := node["setdefault"]("properties", {})["pop"]("alt", nothing)
+    }
+    each key in ["x", "y", "width", "height"] {
+        make raw := self["inspector_vars"][key]["get"]()["strip"]()
+        if (not re["fullmatch"]("\\d{1,5}", raw)) {
+            # py-stmt: raise ValueError(f'{key} must be a non-negative integer')
+        }
+        # py-assign: node[key] = int(raw)
+        change _tmp_assign := int(raw)
+    }
+    if (not node["label"]) {
+        # py-stmt: raise ValueError('Accessible name cannot be empty')
+    }
+    # py-except ValueError
+    make _ := self["status_var"]["set"](str(error))
+    make _ := self["_refresh_inspector"]()
+    yield nothing
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    change _tmp_assign := (before["revision"] + 1)
+    make _ := self["_commit_candidate"](before, candidate, "Updated component properties")
+}
+
+craft UIUXBuilderWindow___commit_candidate(self, before, candidate, success_message) {
+    # py-assign: valid, report = _validate_with_reaper(candidate)
+    vary _tmp_assign := _validate_with_reaper(candidate)
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        # py-assign: self.document = before
+        change _tmp_assign := before
+        # py-assign: self.palette = dict(PALETTES.get(before.get('theme', 'dark'), PALETTES['dark']))
+        change _tmp_assign := dict(PALETTES["get"](before["get"]("theme", "dark"), PALETTES["dark"]))
+        make _ := self["_refresh_everything"]()
+        make detail := pick(report["splitlines"](), report["splitlines"]()[(-1)], "validation failed")
+        make _ := self["status_var"]["set"](("Rejected by Reaper: " + detail[slice_range(0, 180)]))
+        make _ := self["_show_validation"](report, true)
+        yield false
+    }
+    make _ := self["_undo"]["append"](before)
+    if (len(self["_undo"]) > MAX_HISTORY) {
+        make _ := self["_undo"]["pop"](0)
+    }
+    make _ := self["_redo"]["clear"]()
+    # py-assign: self.document = candidate
+    change _tmp_assign := candidate
+    make _ := self["_refresh_everything"]()
+    make _ := self["status_var"]["set"](((success_message + " · ") + report["replace"]("\n", " · ")))
+    make _ := self["_show_validation"](report)
+    yield true
+}
+
+craft UIUXBuilderWindow__add_component(self) {
+    make selection := self["component_list"]["curselection"]()
+    if (not selection) {
+        make _ := self["status_var"]["set"]("Select a component in the Components panel")
+        yield nothing
+    }
+    make component_type := self["_visible_components"][selection[0]]
+    # py-assign: label, width, height = next(((label, width, height) for kind, label, width, height in COMPONENTS if kind == component_type))
+    vary _tmp_assign := next("((label, width, height) for kind, label, width, height in COMPONENTS if kind == component_type)")
+    make label := _tmp_assign[0]
+    make width := _tmp_assign[1]
+    make height := _tmp_assign[2]
+    make before := deepcopy(self["document"])
+    vary number := 1
+    make existing_ids := "{node['id'] for node in self.document['nodes']}"
+    while (text(component_type) ++ "." ++ text(number) in existing_ids) {
+        change number := (number + 1)
+    }
+    make offset := (24 + ((len(self["document"]["nodes"]) - 1) * 18))
+    make node := {"id": text(component_type) ++ "." ++ text(number), "parent": "root", "type": component_type, "label": label, "x": offset, "y": offset, "width": width, "height": height, "properties": {}, "binding": nothing, "enabled": true}
+    make candidate := deepcopy(self["document"])
+    make _ := candidate["nodes"]["append"](node)
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    change _tmp_assign := (before["revision"] + 1)
+    if self["_commit_candidate"](before, candidate, "Added " ++ text(component_type)) {
+        make _ := self["_select_node"](node["id"])
+    }
+}
+
+craft UIUXBuilderWindow__duplicate_component(self) {
+    make node := self["_selected_node"]()
+    if (node["id"] == "root") {
+        make _ := self["status_var"]["set"]("The project root cannot be duplicated")
+        yield nothing
+    }
+    make before := deepcopy(self["document"])
+    make candidate := deepcopy(self["document"])
+    make copy_node := deepcopy(node)
+    make base := copy_node["id"]["split"](".", 1)[0]
+    vary number := 1
+    make existing_ids := "{item['id'] for item in candidate['nodes']}"
+    while (text(base) ++ "." ++ text(number) in existing_ids) {
+        change number := (number + 1)
+    }
+    # py-assign: copy_node['id'] = f'{base}.{number:03d}'
+    vary _tmp_assign := text(base) ++ "." ++ text(number)
+    # py-assign: copy_node['x'] = min(100000, copy_node['x'] + GRID_SIZE * 2)
+    change _tmp_assign := min(100000, (copy_node["x"] + (GRID_SIZE * 2)))
+    # py-assign: copy_node['y'] = min(100000, copy_node['y'] + GRID_SIZE * 2)
+    change _tmp_assign := min(100000, (copy_node["y"] + (GRID_SIZE * 2)))
+    make _ := candidate["nodes"]["append"](copy_node)
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    change _tmp_assign := (before["revision"] + 1)
+    if self["_commit_candidate"](before, candidate, "Duplicated component") {
+        make _ := self["_select_node"](copy_node["id"])
+    }
+}
+
+craft UIUXBuilderWindow__delete_component(self) {
+    if (self["selected_id"] == "root") {
+        make _ := self["status_var"]["set"]("The project root cannot be deleted")
+        yield nothing
+    }
+    make before := deepcopy(self["document"])
+    make candidate := deepcopy(self["document"])
+    # py-assign: candidate['nodes'] = [node for node in candidate['nodes'] if node['id'] != self.selected_id]
+    vary _tmp_assign := "[node for node in candidate['nodes'] if node['id'] != self.selected_id]"
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    change _tmp_assign := (before["revision"] + 1)
+    if self["_commit_candidate"](before, candidate, "Deleted component") {
+        # py-assign: self.selected_id = 'root'
+        change _tmp_assign := "root"
+        make _ := self["_refresh_everything"]()
+    }
+}
+
+craft UIUXBuilderWindow__undo(self) {
+    if (not self["_undo"]) {
+        make _ := self["status_var"]["set"]("Nothing to undo")
+        yield nothing
+    }
+    make snapshot := self["_undo"]["pop"]()
+    make before := deepcopy(self["document"])
+    make candidate := deepcopy(snapshot)
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    vary _tmp_assign := (before["revision"] + 1)
+    # py-assign: valid, report = _validate_with_reaper(candidate)
+    change _tmp_assign := _validate_with_reaper(candidate)
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        make _ := self["_undo"]["append"](snapshot)
+        make detail := pick(report["splitlines"](), report["splitlines"]()[(-1)], "validation failed")
+        make _ := self["status_var"]["set"](("Undo rejected by Reaper: " + detail[slice_range(0, 160)]))
+        yield nothing
+    }
+    make _ := self["_redo"]["append"](before)
+    # py-assign: self.document = candidate
+    change _tmp_assign := candidate
+    # py-assign: self.selected_id = 'root' if not any((n['id'] == self.selected_id for n in candidate['nodes'])) else self.selected_id
+    change _tmp_assign := pick((not any("(n['id'] == self.selected_id for n in candidate['nodes'])")), "root", self["selected_id"])
+    make _ := self["_refresh_everything"]()
+    make _ := self["status_var"]["set"]("Undo · Reaper accepted restored snapshot")
+    make _ := self["_show_validation"](report)
+}
+
+craft UIUXBuilderWindow__redo(self) {
+    if (not self["_redo"]) {
+        make _ := self["status_var"]["set"]("Nothing to redo")
+        yield nothing
+    }
+    make snapshot := self["_redo"]["pop"]()
+    make before := deepcopy(self["document"])
+    make candidate := deepcopy(snapshot)
+    # py-assign: candidate['revision'] = before['revision'] + 1
+    vary _tmp_assign := (before["revision"] + 1)
+    # py-assign: valid, report = _validate_with_reaper(candidate)
+    change _tmp_assign := _validate_with_reaper(candidate)
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        make _ := self["_redo"]["append"](snapshot)
+        make detail := pick(report["splitlines"](), report["splitlines"]()[(-1)], "validation failed")
+        make _ := self["status_var"]["set"](("Redo rejected by Reaper: " + detail[slice_range(0, 160)]))
+        yield nothing
+    }
+    make _ := self["_undo"]["append"](before)
+    # py-assign: self.document = candidate
+    change _tmp_assign := candidate
+    make _ := self["_refresh_everything"]()
+    make _ := self["status_var"]["set"]("Redo · Reaper accepted restored snapshot")
+    make _ := self["_show_validation"](report)
+}
+
+craft UIUXBuilderWindow__new_project(self) {
+    if (self["_undo"] and (not messagebox["askyesno"]("New project", "Create a new project and discard the current unsaved history?", self))) {
+        yield nothing
+    }
+    # py-assign: self.document = _default_document()
+    vary _tmp_assign := _default_document()
+    # py-assign: self.current_path = None
+    change _tmp_assign := nothing
+    # py-assign: self.selected_id = 'root'
+    change _tmp_assign := "root"
+    make _ := self["_undo"]["clear"]()
+    make _ := self["_redo"]["clear"]()
+    # py-assign: valid, report = _validate_with_reaper(self.document)
+    change _tmp_assign := _validate_with_reaper(self["document"])
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        make _ := messagebox["showerror"]("Reaper UI/UX Builder", report, self)
+        yield nothing
+    }
+    make _ := self["_refresh_everything"]()
+    make _ := self["_show_validation"](report)
+    make _ := self["status_var"]["set"]("New project created")
+}
+
+craft UIUXBuilderWindow__open_project(self) {
+    make filename := filedialog["askopenfilename"](self, "Open UI/UX project", [["Reaper UI project", "*.uix.json"], ["JSON files", "*.json"], ["All files", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    make path := Path(filename)
+    # py-try
+    make candidate := json["loads"](path["read_text"]("utf-8"))
+    if ((not isinstance(candidate, dict)) or (candidate["get"]("schema") != PROJECT_SCHEMA) or (candidate["get"]("version") != 1)) {
+        # py-stmt: raise ValueError('Unknown UI/UX project schema')
+    }
+    # py-assign: valid, report = _validate_with_reaper(candidate)
+    vary _tmp_assign := _validate_with_reaper(candidate)
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        # py-stmt: raise ValueError(report)
+    }
+    # py-except (OSError, ValueError, TypeError, KeyError)
+    make _ := messagebox["showerror"]("Cannot open project", str(error), self)
+    yield nothing
+    # py-assign: self.document = candidate
+    change _tmp_assign := candidate
+    # py-assign: self.current_path = path
+    change _tmp_assign := path
+    # py-assign: self.selected_id = 'root'
+    change _tmp_assign := "root"
+    make _ := self["_undo"]["clear"]()
+    make _ := self["_redo"]["clear"]()
+    # py-assign: self.palette = dict(PALETTES.get(candidate.get('theme', 'dark'), PALETTES['dark']))
+    change _tmp_assign := dict(PALETTES["get"](candidate["get"]("theme", "dark"), PALETTES["dark"]))
+    make _ := self["_refresh_everything"]()
+    make _ := self["_show_validation"](report)
+    make _ := self["status_var"]["set"]("Opened " ++ text(path["name"]) ++ " · Reaper validated")
+}
+
+craft UIUXBuilderWindow__save_project(self) {
+    if (self["current_path"] == nothing) {
+        make filename := filedialog["asksaveasfilename"](self, "Save UI/UX project", ".uix.json", [["Reaper UI project", "*.uix.json"], ["JSON files", "*.json"]])
+        if (not filename) {
+            yield nothing
+        }
+        # py-assign: self.current_path = Path(filename)
+        vary _tmp_assign := Path(filename)
+    }
+    # py-assign: valid, report = _validate_with_reaper(self.document)
+    vary _tmp_assign := _validate_with_reaper(self["document"])
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        make _ := messagebox["showerror"]("Project rejected by Reaper", report, self)
+        yield nothing
+    }
+    make target := self["current_path"]
+    make payload := (json["dumps"](self["document"], false, 2) + "\n")
+    vary temporary := nothing
+    # py-try
+    make _ := target["parent"]["mkdir"](true, true)
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=target.parent, prefix=target.name + '.', suffix='.tmp', delete=False)
+    make _ := stream["write"](payload)
+    change temporary := Path(stream["name"])
+    make _ := os["replace"](temporary, target)
+    # py-except OSError
+    if (temporary != nothing) {
+        make _ := temporary["unlink"](true)
+    }
+    make _ := messagebox["showerror"]("Cannot save project", str(error), self)
+    yield nothing
+    make _ := self["status_var"]["set"]("Saved " ++ text(target["name"]) ++ " · Reaper validated")
+    make _ := self["_show_validation"](report)
+}
+
+craft UIUXBuilderWindow__export_reaper(self) {
+    make filename := filedialog["asksaveasfilename"](self, "Export declarative Reaper source", ".rpr", [["Reaper source", "*.rpr"]], (pick(self["current_path"], self["current_path"]["stem"], "interface") + ".rpr"))
+    if (not filename) {
+        yield nothing
+    }
+    make target := Path(filename)
+    # py-assign: valid, report = _validate_with_reaper(self.document)
+    vary _tmp_assign := _validate_with_reaper(self["document"])
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    if (not valid) {
+        make _ := messagebox["showerror"]("Project rejected by Reaper", report, self)
+        yield nothing
+    }
+    make source := _generate_reaper_source(self["document"], target)
+    # py-try
+    make _ := target["parent"]["mkdir"](true, true)
+    make _ := target["write_text"](source, "utf-8", "\n")
+    # py-except OSError
+    make _ := messagebox["showerror"]("Cannot export Reaper source", str(error), self)
+    yield nothing
+    make _ := self["_refresh_source"](target)
+    make _ := self["status_var"]["set"]("Exported " ++ text(target["name"]) ++ " · run with reaper " ++ text(target))
+    make _ := messagebox["showinfo"]("Reaper source exported", "The .rpr file contains the validated project data and calls the Reaper UI/UX domain.\n\nRun it with the Reaper CLI from an environment that can resolve the imported domain file.", self)
+}
+
+craft UIUXBuilderWindow__validate_project(self) {
+    # py-assign: valid, report = _validate_with_reaper(self.document)
+    vary _tmp_assign := _validate_with_reaper(self["document"])
+    make valid := _tmp_assign[0]
+    make report := _tmp_assign[1]
+    make _ := self["_show_validation"](report, (not valid))
+    make _ := self["status_var"]["set"](pick(valid, "Reaper validation passed", "Reaper validation failed"))
+    make _ := self["right_tabs"]["select"](2)
+}
+
+craft UIUXBuilderWindow___refresh_source(self, target) {
+    make preview_path := (target or pick(self["current_path"], self["current_path"]["with_suffix"](".rpr"), (PACKAGE_DIR / "preview.rpr")))
+    # py-try
+    vary source := _generate_reaper_source(self["document"], preview_path)
+    # py-except (ValueError, TypeError, KeyError)
+    change source := "# Source preview unavailable: " ++ text(error) ++ "\n"
+    make _ := self["source_view"]["configure"]("normal")
+    make _ := self["source_view"]["delete"]("1.0", "end")
+    make _ := self["source_view"]["insert"]("1.0", source)
+    make _ := self["source_view"]["configure"]("disabled")
+}
+
+craft UIUXBuilderWindow___show_validation(self, report, failed) {
+    make _ := self["validation_view"]["configure"]("normal")
+    make _ := self["validation_view"]["delete"]("1.0", "end")
+    make _ := self["validation_view"]["insert"]("1.0", (pick(failed, "FAILED\n", "PASSED\n") + report))
+    make _ := self["validation_view"]["configure"]("disabled")
+}
+
+craft UIUXBuilderWindow___close(self) {
+    make _ := self["destroy"]()
+}

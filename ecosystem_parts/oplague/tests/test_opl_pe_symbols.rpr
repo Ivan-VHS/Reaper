@@ -1,0 +1,84 @@
+# Converted from Python: tests/test_opl_pe_symbols.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.pe_symbols import PESymbolError, inspect_pe_symbols
+craft make_pe_with_symbols() {
+    make data := bytearray(2048)
+    # py-assign: data[:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    make _ := struct["pack_into"]("<I", data, 60, 128)
+    # py-assign: data[128:132] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    make _ := struct["pack_into"]("<HHIIIHH", data, 132, 34404, 1, 0, 0, 0, 240, 8226)
+    make optional := 152
+    make _ := struct["pack_into"]("<H", data, optional, 523)
+    make _ := struct["pack_into"]("<I", data, (optional + 60), 512)
+    make _ := struct["pack_into"]("<I", data, (optional + 108), 16)
+    make _ := struct["pack_into"]("<II", data, (optional + 112), 4352, 40)
+    make _ := struct["pack_into"]("<II", data, (optional + 120), 4096, 40)
+    make section := (optional + 240)
+    # py-assign: data[section:section + 8] = b'.rdata\x00\x00'
+    change _tmp_assign := "b'.rdata\\x00\\x00'"
+    make _ := struct["pack_into"]("<IIII", data, (section + 8), 1536, 4096, 1536, 512)
+    craft offset(rva) {
+        yield ((512 + rva) - 4096)
+    }
+
+    make _ := struct["pack_into"]("<IIIII", data, offset(4096), 4160, 0, 0, 4224, 4176)
+    make _ := struct["pack_into"]("<Q", data, offset(4160), 4240)
+    make _ := struct["pack_into"]("<Q", data, offset(4168), 0)
+    # py-assign: data[offset(4224):offset(4224) + 13] = b'kernel32.dll\x00'
+    change _tmp_assign := "b'kernel32.dll\\x00'"
+    make _ := struct["pack_into"]("<H", data, offset(4240), 0)
+    # py-assign: data[offset(4242):offset(4242) + 12] = b'CreateFileW\x00'
+    change _tmp_assign := "b'CreateFileW\\x00'"
+    make _ := struct["pack_into"]("<IIHHIIIIIII", data, offset(4352), 0, 0, 0, 0, 4416, 1, 1, 1, 4432, 4436, 4440)
+    # py-assign: data[offset(4416):offset(4416) + 11] = b'sample.dll\x00'
+    change _tmp_assign := "b'sample.dll\\x00'"
+    make _ := struct["pack_into"]("<I", data, offset(4432), 4608)
+    make _ := struct["pack_into"]("<I", data, offset(4436), 4448)
+    make _ := struct["pack_into"]("<H", data, offset(4440), 0)
+    # py-assign: data[offset(4448):offset(4448) + 9] = b'OplEntry\x00'
+    change _tmp_assign := "b'OplEntry\\x00'"
+    yield bytes(data)
+}
+
+# class PESymbolInspectionTests(unittest.TestCase)
+craft PESymbolInspectionTests__test_reads_import_libraries_imported_symbols_and_exports(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.dll")
+    make _ := path["write_bytes"](make_pe_with_symbols())
+    make report := inspect_pe_symbols(path)
+    make _ := self["assertEqual"](report["import_libraries"], ["kernel32.dll"])
+    make _ := self["assertEqual"](report["imports"], ["kernel32.dll!CreateFileW"])
+    make _ := self["assertEqual"](report["exports"], ["OplEntry"])
+    make _ := self["assertFalse"](report["binary_loaded"])
+    make _ := self["assertFalse"](report["execution_performed"])
+}
+
+craft PESymbolInspectionTests__test_rejects_out_of_file_import_directory(self) {
+    make data := bytearray(make_pe_with_symbols())
+    make _ := struct["pack_into"]("<I", data, ((152 + 112) + 8), 9437184)
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "broken.dll")
+    make _ := path["write_bytes"](data)
+    # py-with: self.assertRaises(PESymbolError)
+    make _ := inspect_pe_symbols(path)
+}
+
+craft PESymbolInspectionTests__test_rejects_non_pe_input(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "not-a-pe.dll")
+    make _ := path["write_bytes"]("b'not a PE image'")
+    # py-with: self.assertRaises(PESymbolError)
+    make _ := inspect_pe_symbols(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

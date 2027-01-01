@@ -1,0 +1,524 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/duckos/beelzebub/FirewallService.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.io.ByteArrayOutputStream;
+# java: import java.io.IOException;
+# java: import java.io.InputStream;
+# java: import java.net.Inet6Address;
+# java: import java.net.InetAddress;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.LinkOption;
+# java: import java.nio.file.Path;
+# java: import java.nio.file.StandardCopyOption;
+# java: import java.nio.file.attribute.PosixFilePermission;
+# java: import java.time.Duration;
+# java: import java.util.ArrayList;
+# java: import java.util.List;
+# java: import java.util.Locale;
+# java: import java.util.Properties;
+# java: import java.util.Set;
+# java: import java.util.TreeSet;
+# java: import java.util.concurrent.CompletableFuture;
+# java: import java.util.concurrent.TimeUnit;
+# java: import java.util.concurrent.TimeoutException;
+
+# /**
+ # * BAV's optional Linux host-firewall adapter.
+ # *
+ # * It owns exactly one nftables table, keeps its base-chain policy at ACCEPT,
+ # * and adds only explicit drop rules requested by the user. It is not the
+ # * native DAK kernel firewall; that enforcement boundary is still pending.
+ # */
+# java: final class FirewallService {
+    # java: static final String TABLE = "dak_bav_guard";
+    # java: static final String OWNER_MARKER = "dak-bav-firewall-v1";
+    # java: private static final String POLICY_SCHEMA = "dak.bav.firewall-policy.v1";
+    # java: private static final int MAX_RULES = 512;
+    # java: private static final long MAX_POLICY_BYTES = 64 * 1024;
+    # java: private static final int MAX_OUTPUT_BYTES = 32 * 1024;
+    # java: private static final Duration COMMAND_TIMEOUT = Duration.ofSeconds(90);
+
+    # java: enum State { ACTIVE, INACTIVE, NEEDS_AUTH, UNSUPPORTED, CONFLICT, ERROR }
+
+    # java: record Status(State state, String detail) {}
+
+    # java: record Rule(String type, String value) implements Comparable<Rule> {
+        # java: Rule {
+            # java: if (type == null || value == null) throw new IllegalArgumentException("Rule fields cannot be null.");
+        }
+
+        # java: String display() {
+            yield switch (type) {
+                # java: case "ip4", "ip6" -> "IP-АДРЕС  ·  " + value;
+                # java: case "tcp" -> "TCP-ПОРТ  ·  " + value;
+                # java: case "udp" -> "UDP-ПОРТ  ·  " + value;
+                # java: default -> type + "  ·  " + value;
+            # java: };
+        }
+
+        # java: @Override public String toString() { return display(); }
+
+        # java: @Override public int compareTo(Rule other) {
+            # java: int byType = type.compareTo(other.type);
+            yield byType != 0 ? byType : value.compareTo(other.value)
+        }
+    }
+
+    craft ProcessResult(exitCode, output) {
+
+    # java: private final Path dataDirectory;
+    # java: private final Path policyFile;
+    # java: private final TreeSet<Rule> rules = new TreeSet<>();
+
+    # java: FirewallService() {
+        # java: dataDirectory = resolveDataDirectory();
+        # java: policyFile = dataDirectory.resolve("firewall-policy.v1");
+    }
+
+    # java: synchronized void loadPolicy() throws IOException {
+        # java: ensurePrivateDirectory();
+        # java: rules.clear();
+        # java: if (!Files.exists(policyFile, LinkOption.NOFOLLOW_LINKS)) return;
+        # java: if (Files.isSymbolicLink(policyFile)
+                # java: || !Files.isRegularFile(policyFile, LinkOption.NOFOLLOW_LINKS)
+                # java: || Files.size(policyFile) > MAX_POLICY_BYTES) {
+            # java: throw new IOException("Файл политики firewall повреждён или имеет недопустимый тип/размер.");
+        }
+
+        # java: Properties properties = new Properties();
+        # java: try (InputStream input = Files.newInputStream(policyFile)) {
+            # java: properties.load(input);
+        }
+        # java: if (!POLICY_SCHEMA.equals(properties.getProperty("schema"))) {
+            # java: throw new IOException("Неизвестная версия локальной политики firewall.");
+        }
+        # java: int count;
+        # java: try { count = Integer.parseInt(properties.getProperty("count", "-1")); }
+        # java: catch (NumberFormatException error) { throw new IOException("Некорректное число правил firewall.", error); }
+        # java: if (count < 0 || count > MAX_RULES) throw new IOException("Число правил firewall превышает лимит.");
+
+        # java: for (int index = 0; index < count; index++) {
+            # java: String encoded = properties.getProperty("rule." + index, "");
+            # java: String[] parts = encoded.split("\\|", 2);
+            # java: if (parts.length != 2) throw new IOException("Некорректная запись firewall rule #" + index + ".");
+            # java: Rule parsed = validateStoredRule(parts[0], parts[1]);
+            # java: if (!rules.add(parsed)) throw new IOException("В политике обнаружено повторяющееся правило.");
+        }
+    }
+
+    # java: synchronized List<Rule> rules() { return List.copyOf(rules); }
+
+    # java: synchronized Rule addAddress(String input) throws IOException {
+        # java: String address = normalizeAddress(input);
+        # java: Rule rule = new Rule(address.contains(":") ? "ip6" : "ip4", address);
+        # java: addRule(rule);
+        yield rule
+    }
+
+    # java: synchronized Rule addPort(String protocol, String input) throws IOException {
+        # java: String kind = protocol == null ? "" : protocol.toLowerCase(Locale.ROOT);
+        # java: if (!kind.equals("tcp") && !kind.equals("udp")) throw new IOException("Выберите TCP или UDP.");
+        # java: int port = parsePort(input);
+        # java: Rule rule = new Rule(kind, Integer.toString(port));
+        # java: addRule(rule);
+        yield rule
+    }
+
+    # java: synchronized void remove(Rule rule) throws IOException {
+        # java: if (rule == null || !rules.contains(rule)) return;
+        # java: TreeSet<Rule> next = new TreeSet<>(rules);
+        # java: next.remove(rule);
+        # java: persist(next);
+        # java: rules.clear();
+        # java: rules.addAll(next);
+    }
+
+    craft addRule(rule) {
+        # java: if (rules.contains(rule)) throw new IOException("Такое правило уже добавлено.");
+        # java: if (rules.size() >= MAX_RULES) throw new IOException("Достигнут лимит в " + MAX_RULES + " правил.");
+        # java: TreeSet<Rule> next = new TreeSet<>(rules);
+        # java: next.add(rule);
+        # java: persist(next);
+        # java: rules.clear();
+        # java: rules.addAll(next);
+    }
+
+    # java: synchronized Status inspect(boolean requestAuthorization) {
+        # java: if (!isLinux()) return new Status(State.UNSUPPORTED, "Адаптер nftables работает только в Linux. Нативный фильтр ДАК ещё не подключён.");
+        # java: Path nft = findExecutable("nft", "/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft");
+        # java: if (nft == null) return new Status(State.UNSUPPORTED, "Команда nft не найдена. Установите nftables в системном окружении.");
+
+        # java: try {
+            # java: ProcessResult result = requestAuthorization
+                    # java: ? runPrivileged(nft, List.of("list", "table", "inet", TABLE))
+                    # java: : runCommand(List.of(nft.toString(), "list", "table", "inet", TABLE));
+            yield statusFromProbe(result)
+        # java: } catch (IOException error) {
+            yield new Status(State.ERROR, safeMessage(error))
+        }
+    }
+
+    # java: synchronized Status apply() throws IOException {
+        # java: ensureLinuxSupport();
+        # java: if (rules.isEmpty()) throw new IOException("Список пуст. Добавьте IP-адрес или порт перед применением.");
+        # java: Path nft = requireExecutable("nft", "/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft");
+        # java: ProcessResult probe = runPrivileged(nft, List.of("list", "table", "inet", TABLE));
+        # java: boolean exists = probe.exitCode() == 0;
+        # java: if (exists && !isOwnedTable(probe.output())) {
+            # java: throw new IOException("Таблица inet " + TABLE + " уже существует и не принадлежит BAV. Она не будет изменена.");
+        }
+        # java: if (!exists && !isMissingTable(probe.output())) {
+            # java: throw new IOException("Не удалось безопасно проверить таблицу firewall: " + safeOutput(probe.output()));
+        }
+
+        # java: String script = renderNftScript(rules, exists);
+        # java: Path rulesFile = writePrivateRulesFile(script);
+        # java: try {
+            # java: ProcessResult applied = runPrivileged(nft, List.of("-f", rulesFile.toString()));
+            # java: if (applied.exitCode() != 0) {
+                # java: throw new IOException("nftables отклонил набор правил: " + safeOutput(applied.output()));
+            }
+        # java: } finally {
+            # java: Files.deleteIfExists(rulesFile);
+        }
+        yield new Status(State.ACTIVE, "Таблица inet " + TABLE + " применена. Правил: " + rules.size() + ". Политика цепочек остаётся ACCEPT.")
+    }
+
+    # java: synchronized Status disable() throws IOException {
+        # java: ensureLinuxSupport();
+        # java: Path nft = requireExecutable("nft", "/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft");
+        # java: ProcessResult probe = runPrivileged(nft, List.of("list", "table", "inet", TABLE));
+        # java: if (probe.exitCode() != 0) {
+            # java: if (isMissingTable(probe.output())) return new Status(State.INACTIVE, "Таблица BAV уже отсутствует. Другие правила не затронуты.");
+            # java: throw new IOException("Не удалось безопасно проверить таблицу firewall: " + safeOutput(probe.output()));
+        }
+        # java: if (!isOwnedTable(probe.output())) {
+            # java: throw new IOException("Таблица inet " + TABLE + " не содержит маркер владельца BAV. Удаление запрещено.");
+        }
+        # java: ProcessResult removed = runPrivileged(nft, List.of("delete", "table", "inet", TABLE));
+        # java: if (removed.exitCode() != 0) throw new IOException("Не удалось удалить таблицу BAV: " + safeOutput(removed.output()));
+        yield new Status(State.INACTIVE, "Удалена только таблица inet " + TABLE + ". Остальные таблицы и правила не изменены.")
+    }
+
+    # java: static String normalizeAddress(String input) throws IOException {
+        # java: if (input == null) throw new IOException("Введите IP-адрес.");
+        # java: String value = input.trim();
+        # java: if (value.isEmpty() || value.length() > 64) throw new IOException("Введите корректный IPv4- или IPv6-адрес.");
+
+        # java: try {
+            # java: InetAddress address;
+            # java: if (value.matches("[0-9.]+")) {
+                # java: String[] octets = value.split("\\.", -1);
+                # java: if (octets.length != 4) throw new IOException("IPv4 должен содержать четыре октета.");
+                # java: StringBuilder canonical = new StringBuilder();
+                # java: for (int index = 0; index < octets.length; index++) {
+                    # java: String octet = octets[index];
+                    # java: if (octet.isEmpty() || (octet.length() > 1 && octet.charAt(0) == '0'))
+                        # java: throw new IOException("IPv4-октеты должны быть записаны без ведущих нулей.");
+                    # java: int number;
+                    # java: try { number = Integer.parseInt(octet); }
+                    # java: catch (NumberFormatException error) { throw new IOException("Некорректный IPv4-октет.", error); }
+                    # java: if (number < 0 || number > 255) throw new IOException("IPv4-октет должен быть в диапазоне 0–255.");
+                    # java: if (index > 0) canonical.append('.');
+                    # java: canonical.append(number);
+                }
+                # java: String normalized = canonical.toString();
+                # java: int firstOctet = Integer.parseInt(octets[0]);
+                # java: if (normalized.equals("0.0.0.0") || normalized.equals("255.255.255.255")
+                        # java: || firstOctet == 127 || (firstOctet >= 224 && firstOctet <= 239)
+                        # java: || normalized.startsWith("169.254.")) {
+                    # java: throw new IOException("Этот специальный IPv4-адрес нельзя блокировать через BAV.");
+                }
+                yield normalized
+            }
+
+            # java: if (!value.contains(":") || !value.matches("[0-9a-fA-F:]+"))
+                # java: throw new IOException("Разрешены только числовые IP-адреса, без DNS-имён и зональных суффиксов.");
+            # java: address = InetAddress.getByName(value);
+            # java: if (!(address instanceof Inet6Address)
+                    # java: || address.isAnyLocalAddress() || address.isLoopbackAddress()
+                    # java: || address.isMulticastAddress() || address.isLinkLocalAddress()) {
+                # java: throw new IOException("Этот IPv6-адрес нельзя блокировать через BAV.");
+            }
+            yield address.getHostAddress()
+        # java: } catch (IOException error) {
+            # java: throw error;
+        # java: } catch (Exception error) {
+            # java: throw new IOException("Некорректный IP-адрес.", error);
+        }
+    }
+
+    # java: static int parsePort(String input) throws IOException {
+        # java: if (input == null || !input.matches("[0-9]{1,5}")) throw new IOException("Порт должен быть числом от 1 до 65535.");
+        # java: try {
+            # java: int port = Integer.parseInt(input);
+            # java: if (port < 1 || port > 65535) throw new IOException("Порт должен быть в диапазоне 1–65535.");
+            yield port
+        # java: } catch (NumberFormatException error) {
+            # java: throw new IOException("Некорректный номер порта.", error);
+        }
+    }
+
+    # java: static String renderNftScript(Set<Rule> inputRules, boolean replaceExisting) {
+        # java: TreeSet<Rule> sorted = new TreeSet<>(inputRules);
+        # java: List<String> ipv4 = valuesFor(sorted, "ip4");
+        # java: List<String> ipv6 = valuesFor(sorted, "ip6");
+        # java: List<String> tcp = valuesFor(sorted, "tcp");
+        # java: List<String> udp = valuesFor(sorted, "udp");
+
+        # java: StringBuilder script = new StringBuilder(2048);
+        # java: if (replaceExisting) script.append("delete table inet ").append(TABLE).append('\n');
+        # java: script.append("table inet ").append(TABLE).append(" {\n")
+                # java: .append("    comment \"").append(OWNER_MARKER).append("\"\n")
+                # java: .append("    set blocked_v4 { type ipv4_addr; }\n")
+                # java: .append("    set blocked_v6 { type ipv6_addr; }\n")
+                # java: .append("    set blocked_tcp_ports { type inet_service; }\n")
+                # java: .append("    set blocked_udp_ports { type inet_service; }\n")
+                # java: .append("    chain input {\n")
+                # java: .append("        type filter hook input priority filter; policy accept;\n")
+                # java: .append("        ip saddr @blocked_v4 counter drop comment \"BAV inbound IPv4 block\"\n")
+                # java: .append("        ip6 saddr @blocked_v6 counter drop comment \"BAV inbound IPv6 block\"\n")
+                # java: .append("        tcp dport @blocked_tcp_ports counter drop comment \"BAV inbound TCP port block\"\n")
+                # java: .append("        udp dport @blocked_udp_ports counter drop comment \"BAV inbound UDP port block\"\n")
+                # java: .append("    }\n")
+                # java: .append("    chain output {\n")
+                # java: .append("        type filter hook output priority filter; policy accept;\n")
+                # java: .append("        ip daddr @blocked_v4 counter drop comment \"BAV outbound IPv4 block\"\n")
+                # java: .append("        ip6 daddr @blocked_v6 counter drop comment \"BAV outbound IPv6 block\"\n")
+                # java: .append("        tcp dport @blocked_tcp_ports counter drop comment \"BAV outbound TCP port block\"\n")
+                # java: .append("        udp dport @blocked_udp_ports counter drop comment \"BAV outbound UDP port block\"\n")
+                # java: .append("    }\n")
+                # java: .append("}\n");
+        # java: appendElements(script, "blocked_v4", ipv4);
+        # java: appendElements(script, "blocked_v6", ipv6);
+        # java: appendElements(script, "blocked_tcp_ports", tcp);
+        # java: appendElements(script, "blocked_udp_ports", udp);
+        yield script.toString()
+    }
+
+    craft valuesFor(rules, kind) {
+        # java: List<String> values = new ArrayList<>();
+        # java: for (Rule rule : rules) if (kind.equals(rule.type())) values.add(rule.value());
+        yield values
+    }
+
+    craft appendElements(script, set, values) {
+        # java: if (values.isEmpty()) return;
+        # java: script.append("add element inet ").append(TABLE).append(' ').append(set).append(" { ")
+                # java: .append(String.join(", ", values)).append(" }\n");
+    }
+
+    craft validateStoredRule(type, value) {
+        yield switch (type) {
+            # java: case "ip4", "ip6" -> {
+                # java: String normalized = normalizeAddress(value);
+                # java: if ((type.equals("ip4") && normalized.contains(":")) || (type.equals("ip6") && !normalized.contains(":")))
+                    # java: throw new IOException("Тип IP-правила не совпадает с адресом.");
+                # java: yield new Rule(type, normalized);
+            }
+            # java: case "tcp", "udp" -> new Rule(type, Integer.toString(parsePort(value)));
+            # java: default -> throw new IOException("Неизвестный тип firewall-правила.");
+        # java: };
+    }
+
+    craft persist(next) {
+        # java: ensurePrivateDirectory();
+        # java: Properties properties = new Properties();
+        # java: properties.setProperty("schema", POLICY_SCHEMA);
+        # java: properties.setProperty("count", Integer.toString(next.size()));
+        # java: int index = 0;
+        # java: for (Rule rule : next) properties.setProperty("rule." + index++, rule.type() + "|" + rule.value());
+
+        # java: Path temporary = Files.createTempFile(dataDirectory, "firewall-policy-", ".tmp");
+        # java: try {
+            # java: setPrivatePermissions(temporary, false);
+            # java: try (var output = Files.newOutputStream(temporary)) {
+                # java: properties.store(output, "DAK BAV firewall policy; local-only user-selected rules");
+            }
+            # java: try {
+                # java: Files.move(temporary, policyFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            # java: } catch (IOException noAtomicMove) {
+                # java: Files.move(temporary, policyFile, StandardCopyOption.REPLACE_EXISTING);
+            }
+            # java: setPrivatePermissions(policyFile, false);
+        # java: } finally {
+            # java: Files.deleteIfExists(temporary);
+        }
+    }
+
+    craft writePrivateRulesFile(script) {
+        # java: ensurePrivateDirectory();
+        # java: Path file = Files.createTempFile(dataDirectory, "dak-bav-nft-", ".rules");
+        # java: try {
+            # java: setPrivatePermissions(file, false);
+            # java: Files.writeString(file, script, StandardCharsets.UTF_8);
+            yield file
+        # java: } catch (IOException error) {
+            # java: Files.deleteIfExists(file);
+            # java: throw error;
+        }
+    }
+
+    craft ensurePrivateDirectory() {
+        # java: if (Files.exists(dataDirectory, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(dataDirectory))
+            # java: throw new IOException("Каталог данных BAV не может быть символической ссылкой.");
+        # java: Files.createDirectories(dataDirectory);
+        # java: if (!Files.isDirectory(dataDirectory, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(dataDirectory))
+            # java: throw new IOException("Каталог данных BAV должен быть обычной директорией.");
+        # java: setPrivatePermissions(dataDirectory, true);
+    }
+
+    craft setPrivatePermissions(path, directory) {
+        # java: try {
+            # java: Set<PosixFilePermission> permissions = directory
+                    # java: ? Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+                    # java: : Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+            # java: Files.setPosixFilePermissions(path, permissions);
+        # java: } catch (UnsupportedOperationException | IOException ignored) {
+            # Non-POSIX hosts still retain normal per-user application-data permissions.
+        }
+    }
+
+    craft resolveDataDirectory() {
+        # java: String override = System.getProperty("dak.bav.data");
+        # java: if (override == null || override.isBlank()) override = System.getenv("BAV_DATA_DIR");
+        # java: if (override != null && !override.isBlank()) return Path.of(override).toAbsolutePath().normalize();
+        # java: String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        # java: if (os.contains("win")) {
+            # java: String local = System.getenv("LOCALAPPDATA");
+            # java: if (local != null && !local.isBlank()) return Path.of(local, "DAK", "BAV");
+        }
+        # java: String xdg = System.getenv("XDG_DATA_HOME");
+        # java: if (xdg != null && !xdg.isBlank()) return Path.of(xdg, "dak", "bav");
+        yield Path.of(System.getProperty("user.home", "."), ".local", "share", "dak", "bav")
+    }
+
+    craft isLinux() {
+        yield System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("linux")
+    }
+
+    craft ensureLinuxSupport() {
+        # java: if (!isLinux()) throw new IOException("Адаптер nftables доступен только в Linux. Нативный фильтр ДАК ещё не подключён.");
+    }
+
+    craft requireExecutable(name, candidates) {
+        # java: Path executable = findExecutable(name, candidates);
+        # java: if (executable == null) throw new IOException("Не найдена команда " + name + ".");
+        yield executable
+    }
+
+    craft findExecutable(name, candidates) {
+        # java: for (String candidate : candidates) {
+            # java: Path path = Path.of(candidate);
+            # java: if (Files.isRegularFile(path) && Files.isExecutable(path)) return path;
+        }
+        # java: String pathValue = System.getenv("PATH");
+        # java: if (pathValue != null) {
+            # java: for (String directory : pathValue.split(java.io.File.pathSeparator)) {
+                # java: if (directory.isBlank()) continue;
+                # java: Path path = Path.of(directory).resolve(name);
+                # java: if (Files.isRegularFile(path) && Files.isExecutable(path)) return path;
+            }
+        }
+        yield nothing
+    }
+
+    craft runPrivileged(executable, arguments) {
+        # java: List<String> command = new ArrayList<>();
+        # java: if ("root".equals(System.getProperty("user.name", ""))) {
+            # java: command.add(executable.toString());
+        # java: } else {
+            # java: Path pkexec = findExecutable("pkexec", "/usr/bin/pkexec", "/bin/pkexec");
+            # java: if (pkexec == null) throw new IOException("pkexec не найден. Изменение firewall требует явного повышения привилегий.");
+            # java: command.add(pkexec.toString());
+            # java: command.add(executable.toString());
+        }
+        # java: command.addAll(arguments);
+        yield runCommand(command)
+    }
+
+    craft runCommand(command) {
+        # java: Process process;
+        # java: try {
+            # java: process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        # java: } catch (IOException error) {
+            # java: throw new IOException("Не удалось запустить системную команду: " + command.get(0), error);
+        }
+        # java: CompletableFuture<byte[]> output = CompletableFuture.supplyAsync(() -> readBounded(process.getInputStream()));
+        # java: try {
+            # java: if (!process.waitFor(COMMAND_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+                # java: process.descendants().forEach(ProcessHandle::destroyForcibly);
+                # java: process.destroyForcibly();
+                # java: throw new IOException("Команда firewall превысила лимит времени.");
+            }
+            # java: byte[] bytes = output.get(3, TimeUnit.SECONDS);
+            yield new ProcessResult(process.exitValue(), new String(bytes, StandardCharsets.UTF_8))
+        # java: } catch (InterruptedException error) {
+            # java: Thread.currentThread().interrupt();
+            # java: process.destroyForcibly();
+            # java: throw new IOException("Операция firewall прервана.", error);
+        # java: } catch (TimeoutException error) {
+            # java: process.destroyForcibly();
+            # java: throw new IOException("Не удалось получить ответ от команды firewall.", error);
+        # java: } catch (java.util.concurrent.ExecutionException error) {
+            # java: process.destroyForcibly();
+            # java: throw new IOException("Не удалось прочитать ответ команды firewall.", error.getCause());
+        }
+    }
+
+    craft readBounded(input) {
+        # java: try (input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            # java: byte[] buffer = new byte[4096];
+            # java: int read;
+            # java: int retained = 0;
+            # java: while ((read = input.read(buffer)) != -1) {
+                # java: int keep = Math.min(read, Math.max(0, MAX_OUTPUT_BYTES - retained));
+                # java: if (keep > 0) output.write(buffer, 0, keep);
+                # java: retained += keep;
+            }
+            yield output.toByteArray()
+        # java: } catch (IOException error) {
+            yield ("Output read failed: " + error.getMessage()).getBytes(StandardCharsets.UTF_8)
+        }
+    }
+
+    craft statusFromProbe(result) {
+        # java: if (result.exitCode() == 0) {
+            # java: if (isOwnedTable(result.output())) return new Status(State.ACTIVE, "Таблица BAV активна. Правила применяются ядром Linux nftables.");
+            yield new Status(State.CONFLICT, "Таблица с именем " + TABLE + " существует, но не содержит маркер владельца BAV. Управление отключено.")
+        }
+        # java: if (isMissingTable(result.output())) return new Status(State.INACTIVE, "Таблица BAV не установлена. Системные правила не затронуты.");
+        # java: String output = result.output().toLowerCase(Locale.ROOT);
+        # java: if (output.contains("operation not permitted") || output.contains("permission denied")
+                # java: || output.contains("not authorized") || output.contains("authentication")) {
+            yield new Status(State.NEEDS_AUTH, "Для чтения состояния нужны права CAP_NET_ADMIN. Используйте явную проверку с авторизацией.")
+        }
+        yield new Status(State.ERROR, safeOutput(result.output()))
+    }
+
+    craft isOwnedTable(output) {
+        yield output != nothing && output.contains(OWNER_MARKER)
+    }
+
+    craft isMissingTable(output) {
+        # java: if (output == null) return false;
+        # java: String value = output.toLowerCase(Locale.ROOT);
+        yield value.contains("no such file or directory") || value.contains("does not exist")
+                # java: || value.contains("object not found");
+    }
+
+    craft safeMessage(error) {
+        # java: String message = error.getMessage();
+        yield message == nothing || message.isBlank() ? "Не удалось выполнить операцию firewall." : message
+    }
+
+    craft safeOutput(output) {
+        # java: if (output == null || output.isBlank()) return "Системная команда вернула ошибку без описания.";
+        # java: String cleaned = output.strip().replace('\n', ' ');
+        yield cleaned.length() > 300 ? cleaned.substring(0, 300) + "…" : cleaned
+    }
+}
+}

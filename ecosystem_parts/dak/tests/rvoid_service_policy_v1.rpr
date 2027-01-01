@@ -1,0 +1,76 @@
+import "../DAK/ai/neural_service.rpr" as neural
+
+make binding := [
+    "dak.neural-model-binding.v1",
+    "rvoid-code-local",
+    "modelstore://local/rvoid-code-local",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "reaper.rvoid.native.v1",
+    "rvoid.checkpoint.v1",
+    "bound",
+    4096,
+    2147483648
+]
+
+make valid_request := [
+    "dak.neural-inference-request.v2",
+    "req-001",
+    "rvoid-code-local",
+    "storyboard_planning",
+    "user_cpu",
+    "Create a five-shot storyboard for a rainy city anime scene.",
+    512,
+    1073741824,
+    120000,
+    "local_only",
+    ["compute"]
+]
+
+export craft run_rvoid_service_policy_smoke() {
+    assert(neural["validate_rvoid_binding"](binding) == "", "trusted local model binding must pass")
+    assert(neural["validate_rvoid_request"](valid_request) == "", "bounded local inference request must pass")
+
+    make admitted := neural["admit_rvoid_request"](valid_request, binding)
+    assert(admitted[0] == "ALLOW_HOST_ADAPTER_REQUIRED", "valid request must reach the host enforcement boundary")
+    assert(admitted[1]["service_id"] == "svc.neural.inference", "canonical service id must be selected")
+    assert(admitted[1]["placement"] == "user_cpu", "v1 execution must remain unprivileged user-space CPU")
+    assert(admitted[1]["execution_status"] == "HOST_ENFORCEMENT_REQUIRED", "policy admission must not claim execution")
+    assert(admitted[1]["model_output_is_advisory"] == true, "model output must remain advisory")
+
+    make network_request := valid_request
+    change network_request[10] := ["compute", "network"]
+    assert(neural["admit_rvoid_request"](network_request, binding)[0] == "DENY", "network effect must be denied")
+
+    make kernel_request := valid_request
+    change kernel_request[4] := "kernel"
+    assert(neural["admit_rvoid_request"](kernel_request, binding)[0] == "DENY", "kernel placement must be denied")
+
+    make wrong_model := valid_request
+    change wrong_model[2] := "unbound-model"
+    assert(neural["admit_rvoid_request"](wrong_model, binding)[0] == "DENY", "unbound model ID must be denied")
+
+    make oversized := valid_request
+    change oversized[7] := 8589934593
+    assert(neural["admit_rvoid_request"](oversized, binding)[0] == "DENY", "oversized memory budget must be denied")
+
+    make missing_weights := binding
+    change missing_weights[3] := "not-a-digest"
+    assert(neural["admit_rvoid_request"](valid_request, missing_weights)[0] == "DENY", "malformed weights digest must be denied")
+
+    make response := [
+        "dak.neural-inference-result.v2",
+        "req-001",
+        "rvoid-code-local",
+        "Scene 1: establish the city; scene 2: reveal the pilot.",
+        64,
+        18,
+        binding[3],
+        "not_evaluated"
+    ]
+    make checked := neural["validate_rvoid_result"](valid_request, response, binding)
+    assert(checked[0] == "OK" and checked[1]["review_required"] == true, "result envelope must retain provenance and review requirement")
+
+    emit "DAK_RVOID_SERVICE_POLICY:PASS"
+}
+run_rvoid_service_policy_smoke()

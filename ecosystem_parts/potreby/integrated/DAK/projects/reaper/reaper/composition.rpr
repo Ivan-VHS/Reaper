@@ -1,0 +1,131 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/composition.py
+# Target language: Reaper (.rpr)
+
+# Bounded, deterministic concatenation and explicit function composition.
+#
+# These are library primitives; they are not implicit language built-ins and do
+# not grant host I/O, network, subprocess, or filesystem effects.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Callable, Iterable, Mapping
+# py-import: from typing import Any, TypeVar
+make T := TypeVar("T")
+make U := TypeVar("U")
+make V := TypeVar("V")
+make DEFAULT_MAX_ITEMS := 100000
+make DEFAULT_MAX_TEXT_LENGTH := 1000000
+make DEFAULT_MAX_KEYS := 100000
+craft _positive_limit(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{name} must be an integer')
+    }
+    if (value <= 0) {
+        # py-stmt: raise ValueError(f'{name} must be positive')
+    }
+}
+
+craft concat() {
+    # Concatenate iterable parts in their supplied order into an immutable tuple.
+    #
+    #     The operation is eager and bounded. It never changes the input collections.
+    #
+    make _ := _positive_limit(max_items, "max_items")
+    make result := []
+    each part in parts {
+        # py-try
+        make iterator := iter(part)
+        # py-except TypeError
+        # py-stmt: raise TypeError('each concatenation part must be iterable') from error
+        each item in iterator {
+            if (len(result) >= max_items) {
+                # py-stmt: raise ValueError(f'concatenation exceeds max_items={max_items}')
+            }
+            make _ := result["append"](item)
+        }
+    }
+    yield tuple(result)
+}
+
+craft concat_text() {
+    # Join text fragments in order after validating the complete output size.
+    make _ := _positive_limit(max_length, "max_length")
+    if (not isinstance(separator, str)) {
+        # py-stmt: raise TypeError('separator must be a string')
+    }
+    vary total := (max(0, (len(parts) - 1)) * len(separator))
+    each part in parts {
+        if (not isinstance(part, str)) {
+            # py-stmt: raise TypeError('all text fragments must be strings')
+        }
+        change total := (total + len(part))
+        if (total > max_length) {
+            # py-stmt: raise ValueError(f'text concatenation exceeds max_length={max_length}')
+        }
+    }
+    if (total > max_length) {
+        # py-stmt: raise ValueError(f'text concatenation exceeds max_length={max_length}')
+    }
+    yield separator["join"](parts)
+}
+
+craft merge_mappings() {
+    # Merge mappings in order with an explicit key-conflict policy.
+    #
+    #     on_conflict is one of: "error", "first", or "last". Insertion order follows
+    #     first appearance of each key; "last" replaces only the associated value.
+    #
+    make _ := _positive_limit(max_keys, "max_keys")
+    if (not (on_conflict in ["error", "first", "last"])) {
+        # py-stmt: raise ValueError("on_conflict must be 'error', 'first', or 'last'")
+    }
+    make result := {}
+    each mapping in mappings {
+        if (not isinstance(mapping, Mapping)) {
+            # py-stmt: raise TypeError('each mapping part must implement Mapping')
+        }
+        each _item in mapping["items"]() {
+            if (key in result) {
+                if (on_conflict == "error") {
+                    # py-stmt: raise ValueError(f'mapping key conflict: {key!r}')
+                }
+                if (on_conflict == "first") {
+                    continue
+                }
+                # py-assign: result[key] = value
+                vary _tmp_assign := value
+                continue
+            }
+            if (len(result) >= max_keys) {
+                # py-stmt: raise ValueError(f'mapping merge exceeds max_keys={max_keys}')
+            }
+            # py-assign: result[key] = value
+            vary _tmp_assign := value
+        }
+    }
+    yield result
+}
+
+craft compose() {
+    # Compose functions right-to-left: compose(f, g)(x) equals f(g(x)).
+    if any("(not callable(function) for function in functions)") {
+        # py-stmt: raise TypeError('all composition members must be callable')
+    }
+    craft composed(value) {
+        each function in reversed(functions) {
+            change value := function(value)
+        }
+        yield value
+    }
+
+    yield composed
+}
+
+craft pipe(value) {
+    # Apply functions left-to-right, matching Reaper's data-flow direction.
+    if any("(not callable(function) for function in functions)") {
+        # py-stmt: raise TypeError('all pipeline members must be callable')
+    }
+    each function in functions {
+        change value := function(value)
+    }
+    yield value
+}

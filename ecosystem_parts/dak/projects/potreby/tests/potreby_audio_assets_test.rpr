@@ -1,0 +1,56 @@
+# Converted from Python: projects/potreby/tests/potreby_audio_assets_test.py
+# Target language: Reaper (.rpr)
+
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import wave
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make AUDIO := ((ROOT / "assets") / "audio")
+make manifest := json["loads"]((AUDIO / "audio-runtime.v1.json")["read_text"]("utf-8"))
+make roster := ["ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech", "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"]
+craft require(ok, message) {
+    if (not ok) {
+        # py-stmt: raise AssertionError(message)
+    }
+}
+
+craft check_wav(path, rate) {
+    # py-with: wave.open(str(path), 'rb')
+    make _ := require((wav["getcomptype"]() == "NONE"), text(path["name"]) ++ ": compressed")
+    make _ := require(((wav["getsampwidth"]() == 2) and (wav["getnchannels"]() == 1)), text(path["name"]) ++ ": expected mono PCM16")
+    make _ := require(((wav["getframerate"]() == rate) and (wav["getnframes"]() > 100)), text(path["name"]) ++ ": invalid sample rate/frame count")
+}
+
+make tracks := manifest["music"]["tracks"]
+make _ := require(((len(tracks) == 22) and (len(manifest["music"]["playlists"]["battle"]) == 22)), "battle playlist must contain all 22 OST tracks")
+each item in tracks {
+    vary path := ((AUDIO / "music") / item["file"])
+    make _ := require(path["is_file"](), "missing OST " ++ text(item["file"]))
+    make _ := check_wav(path, 22050)
+    make _ := require((hashlib["sha256"](path["read_bytes"]())["hexdigest"]() == item["sha256"]), "OST hash mismatch " ++ text(item["file"]))
+}
+make voice := json["loads"](((AUDIO / "banks") / "voice-bank.v1.json")["read_text"]("utf-8"))
+make _ := require((voice["get"]("schema") == "potreby.voice-bank.v1"), "voice bank schema mismatch")
+make _ := require(("[x['fighter_id'] for x in voice['clips']]" == roster), "voice roster/order mismatch")
+make _ := require(((voice["format"]["sample_rate_hz"] == 48000) and (voice["format"]["encoding"] == "PCM_S16LE")), "voice bank format mismatch")
+each clip in voice["clips"] {
+    vary pcm := base64["b64decode"](clip["pcm16le_base64"], true)
+    make _ := require((len(pcm) == (clip["frame_count"] * 2)), "voice frame count mismatch: " ++ text(clip["fighter_id"]))
+}
+make impact := json["loads"](((AUDIO / "banks") / "effect-bank.v1.json")["read_text"]("utf-8"))
+make _ := require(((impact["get"]("schema") == "potreby.effect-bank.v1") and (len(impact["clips"]) == 3)), "impact bank mismatch")
+each clip in impact["clips"] {
+    vary pcm := base64["b64decode"](clip["pcm16le_base64"], true)
+    make _ := require((len(pcm) == (clip["frame_count"] * 2)), "impact frame count mismatch: " ++ text(clip["clip_key"]))
+}
+each item in manifest["sfx"]["events"] {
+    vary path := ((AUDIO / "sfx") / item["file"])
+    make _ := require(path["is_file"](), "missing SFX " ++ text(item["file"]))
+    make _ := check_wav(path, 48000)
+}
+each name in manifest["ambience"]["assets"] {
+    make _ := require(((AUDIO / "ambience") / name)["is_file"](), "missing ambience " ++ text(name))
+}
+emit "PASS: " ++ text(len(tracks)) ++ " OST, " ++ text(len(voice["clips"])) ++ " fighter voices, 3 impact variants, " ++ text(len(manifest["sfx"]["events"])) ++ " SFX, " ++ text(len(manifest["ambience"]["assets"])) ++ " ambience/arena WAV."

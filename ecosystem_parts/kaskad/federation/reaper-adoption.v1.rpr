@@ -1,0 +1,32 @@
+# Local Reaper adoption profile for Kaskad.
+make local_profile := [
+    "vhs.reaper.repository_adoption.v1",
+    "Ivan-VHS/Kaskad",
+    "Domain & Integration Engineering",
+    "mathematical_research",
+    "Mathematical record validation, source indexing, symbolic research workflow and reproducible evidence reports.",
+    "Kaskad owns definitions, axioms, conjectures, theorems, proofs, citations, reference vectors and epistemic status. Pytyliki may provide bounded exact arithmetic and independent numeric verification.",
+    "source_present; optional Reaper runtime binding remains separately qualified",
+    "Validate the local profile and central matrix; preserve exact reference vectors, source revision and algorithm provenance; distinguish computation from proof.",
+    "Never modify mathematical claims or citations as a migration side effect; finite computation and passing tests are not proof."
+]
+
+export craft local_profile_valid(candidate) {
+    when kind(candidate) != "list" { yield false }
+    when size(candidate) != 9 { yield false }
+    when candidate[0] != "vhs.reaper.repository_adoption.v1" { yield false }
+    when candidate[1] != "Ivan-VHS/Kaskad" { yield false }
+    when candidate[2] != "Language Engineering" and
+         candidate[2] != "Hardware & Native Engineering" and
+         candidate[2] != "Domain & Integration Engineering" { yield false }
+    when kind(candidate[3]) != "text" or candidate[3] == "" { yield false }
+    when kind(candidate[4]) != "text" or candidate[4] == "" { yield false }
+    when kind(candidate[5]) != "text" or candidate[5] == "" { yield false }
+    when kind(candidate[6]) != "text" or candidate[6] == "" { yield false }
+    when kind(candidate[7]) != "text" or candidate[7] == "" { yield false }
+    yield kind(candidate[8]) == "text" and candidate[8] != ""
+}
+
+assert(local_profile_valid(local_profile), "the Kaskad adoption profile must be complete")
+assert(not local_profile_valid([]), "an empty Kaskad profile must fail closed")
+emit "REAPER_ADOPTION_KASKAD:PASS"

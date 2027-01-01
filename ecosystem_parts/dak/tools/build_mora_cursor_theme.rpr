@@ -1,0 +1,235 @@
+# Converted from Python: tools/build_mora_cursor_theme.py
+# Target language: Reaper (.rpr)
+
+# Build the DAK Alive animated Xcursor theme from its editable SVG sprite.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import json
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SVG_NS := "http://www.w3.org/2000/svg"
+make _ := ET["register_namespace"]("", SVG_NS)
+make ANIMATION_TRANSFORMS := {"breathe": ["scale(0.96 0.96) translate(0.67 0.67)", "scale(1 1)", "scale(1.04 1.04) translate(-0.62 -0.62)", "scale(1 1)"], "rise": ["translate(0 1.1)", "translate(0 0)", "translate(0 -1.1)", "translate(0 0)"], "pulse": ["scale(0.96 0.96) translate(0.67 0.67)", "scale(1 1)", "scale(1.05 1.05) translate(-0.76 -0.76)", "scale(1 1)"], "rock": ["rotate(-3 16 16)", "rotate(-1 16 16)", "rotate(3 16 16)", "rotate(1 16 16)"], "orbit": ["rotate(0 16 16)", "rotate(90 16 16)", "rotate(180 16 16)", "rotate(270 16 16)"], "sway": ["rotate(-2 16 16)", "rotate(0 16 16)", "rotate(2 16 16)", "rotate(0 16 16)"], "grip": ["scale(0.97 0.97) translate(0.5 0.5)", "scale(1 1)", "scale(1.03 1.03) translate(-0.46 -0.46)", "scale(1 1)"], "spark": ["translate(0 0)", "translate(0 -0.7)", "translate(0 0)", "translate(0 0.7)"], "sweep": ["translate(-0.8 0)", "translate(0 0)", "translate(0.8 0)", "translate(0 0)"], "zoom": ["scale(0.97 0.97) translate(0.5 0.5)", "scale(1 1)", "scale(1.04 1.04) translate(-0.6 -0.6)", "scale(1 1)"]}
+make ACCENT_OPACITY := {"breathe": [0.72, 0.9, 1.0, 0.9], "rise": [0.72, 0.92, 1.0, 0.9], "pulse": [0.62, 0.84, 1.0, 0.84], "rock": [0.84, 1.0, 0.84, 1.0], "orbit": [1.0, 1.0, 1.0, 1.0], "sway": [0.75, 1.0, 0.75, 1.0], "grip": [0.72, 0.95, 1.0, 0.9], "spark": [0.55, 0.9, 1.0, 0.65], "sweep": [0.72, 0.92, 1.0, 0.82], "zoom": [0.68, 0.9, 1.0, 0.84]}
+craft local_name(tag) {
+    yield tag["rsplit"]("}", 1)[(-1)]
+}
+
+craft load_sources(source) {
+    make manifest := json["loads"]((source / "manifest.json")["read_text"]("utf-8"))
+    if (manifest["get"]("schema") != "dak.cursor-theme.v1") {
+        # py-stmt: raise ValueError('unsupported cursor manifest schema')
+    }
+    make rows := manifest["get"]("cursors")
+    if ((not isinstance(rows, list)) or (len(rows) != 20)) {
+        # py-stmt: raise ValueError('DAK Alive must define exactly 20 cursors')
+    }
+    make theme := manifest["get"]("theme")
+    if ((not isinstance(theme, dict)) or (theme["get"]("size") != 32) or (theme["get"]("frames") != 4)) {
+        # py-stmt: raise ValueError('DAK Alive requires a 32 px theme with four frames')
+    }
+    make component_pattern := re["compile"]("[a-z0-9][a-z0-9_-]{0,63}\\Z")
+    make ids := set()
+    make files := set()
+    each row in rows {
+        if (not isinstance(row, dict)) {
+            # py-stmt: raise ValueError('each cursor manifest entry must be an object')
+        }
+        # py-assign: cursor_id, filename = (row.get('id'), row.get('file'))
+        vary _tmp_assign := [row["get"]("id"), row["get"]("file")]
+        make cursor_id := _tmp_assign[0]
+        make filename := _tmp_assign[1]
+        if (not all("(isinstance(value, str) and value.strip() for value in (cursor_id, filename, row.get('name'), row.get('description')))")) {
+            # py-stmt: raise ValueError('each cursor needs an id, filename, Russian name and description')
+        }
+        if ((not component_pattern["fullmatch"](cursor_id)) or (not component_pattern["fullmatch"](filename))) {
+            # py-stmt: raise ValueError(f'unsafe cursor id or filename: {cursor_id!r}, {filename!r}')
+        }
+        if ((not re["search"]("[А-Яа-яЁё]", row["name"])) or (not re["search"]("[А-Яа-яЁё]", row["description"]))) {
+            # py-stmt: raise ValueError(f'cursor {cursor_id} must have Russian name and description')
+        }
+        if ((cursor_id in ids) or (filename in files)) {
+            # py-stmt: raise ValueError(f'duplicate cursor id or filename: {cursor_id}')
+        }
+        make _ := ids["add"](cursor_id)
+        make _ := files["add"](filename)
+        make hotspot := row["get"]("hotspot")
+        if ((not isinstance(hotspot, list)) or (len(hotspot) != 2) or any("(isinstance(value, bool) or not isinstance(value, int) or value < 0 or (value > 31) for value in hotspot)")) {
+            # py-stmt: raise ValueError(f'invalid hotspot for {cursor_id}')
+        }
+        # py-assign: motion, duration = (row.get('motion'), row.get('duration_ms'))
+        change _tmp_assign := [row["get"]("motion"), row["get"]("duration_ms")]
+        make motion := _tmp_assign[0]
+        make duration := _tmp_assign[1]
+        if (not (motion in ANIMATION_TRANSFORMS)) {
+            # py-stmt: raise ValueError(f'unknown animation profile for {cursor_id}: {motion}')
+        }
+        if (isinstance(duration, bool) or (not isinstance(duration, int)) or (not ((50 <= duration) and (duration <= 1000)))) {
+            # py-stmt: raise ValueError(f'invalid frame delay for {cursor_id}')
+        }
+    }
+    make aliases := set()
+    each row in rows {
+        make row_aliases := row["get"]("aliases", [])
+        if (not isinstance(row_aliases, list)) {
+            # py-stmt: raise ValueError(f"aliases must be a list for {row['id']}")
+        }
+        each alias in row_aliases {
+            if ((not isinstance(alias, str)) or (not component_pattern["fullmatch"](alias))) {
+                # py-stmt: raise ValueError(f'unsafe Xcursor alias: {alias!r}')
+            }
+            if ((alias in aliases) or (alias in files)) {
+                # py-stmt: raise ValueError(f'duplicate or conflicting Xcursor alias: {alias}')
+            }
+            make _ := aliases["add"](alias)
+        }
+    }
+    make sprite := ET["parse"]((source / "cursors.svg"))["getroot"]()
+    make symbols := "{item.get('id'): item for item in sprite.iter() if local_name(item.tag) == 'symbol' and item.get('id')}"
+    if (ids != set(symbols)) {
+        # py-stmt: raise ValueError(f'sprite/manifest mismatch; missing={sorted(ids - set(symbols))}, extra={sorted(set(symbols) - ids)}')
+    }
+    each _item in symbols["items"]() {
+        if (not any("(item.get('id') == 'motion' for item in symbol.iter())")) {
+            # py-stmt: raise ValueError(f'{cursor_id} has no motion group')
+        }
+        if (not any("(item.get('id') == 'accent' for item in symbol.iter())")) {
+            # py-stmt: raise ValueError(f'{cursor_id} has no animated accent')
+        }
+    }
+    yield [manifest, sprite, symbols]
+}
+
+craft check_sources(source) {
+    # py-assign: manifest, _, symbols = load_sources(source)
+    vary _tmp_assign := load_sources(source)
+    make manifest := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make symbols := _tmp_assign[2]
+    emit "DAK Alive: validated " ++ text(len(symbols)) ++ " animated cursor definitions"
+    emit "Theme: " ++ text(manifest["theme"]["name"]) ++ " · " ++ text(manifest["theme"]["size"]) ++ " px · " ++ text(manifest["theme"]["frames"]) ++ " frames"
+    yield len(symbols)
+}
+
+craft make_frame_svg(sprite, symbol, animation, frame) {
+    make root := ET["Element"]("{" ++ text(SVG_NS) ++ "}svg", {"width": "32", "height": "32", "viewBox": "0 0 32 32"})
+    each item in sprite {
+        if (local_name(item["tag"]) == "defs") {
+            make _ := root["append"](copy["deepcopy"](item))
+        }
+    }
+    make clone := copy["deepcopy"](symbol)
+    make motion := next("(item for item in clone.iter() if item.get('id') == 'motion')")
+    make accent := next("(item for item in clone.iter() if item.get('id') == 'accent')")
+    make _ := motion["set"]("transform", ANIMATION_TRANSFORMS[animation][frame])
+    make _ := accent["set"]("opacity", str(ACCENT_OPACITY[animation][frame]))
+    each child in clone {
+        make _ := root["append"](copy["deepcopy"](child))
+    }
+    yield ET["tostring"](root, "utf-8", true)
+}
+
+craft build_theme(source, output) {
+    # py-assign: manifest, sprite, symbols = load_sources(source)
+    vary _tmp_assign := load_sources(source)
+    make manifest := _tmp_assign[0]
+    make sprite := _tmp_assign[1]
+    make symbols := _tmp_assign[2]
+    # py-try
+    # py-import: import cairosvg
+    # py-except ImportError
+    # py-stmt: raise RuntimeError('install python3-cairosvg before building the DAK Alive theme') from error
+    make generator := shutil["which"]("xcursorgen")
+    if (not generator) {
+        # py-stmt: raise RuntimeError('xcursorgen is missing; install the xcursorgen package')
+    }
+    change output := output["expanduser"]()
+    if output["is_symlink"]() {
+        # py-stmt: raise RuntimeError('refusing to replace a symlink as the cursor theme destination')
+    }
+    change output := output["resolve"]()
+    if (output["exists"]() and (not output["is_dir"]())) {
+        # py-stmt: raise RuntimeError('cursor theme destination is not a directory')
+    }
+    make cursor_dir := (output / "cursors")
+    if cursor_dir["is_symlink"]() {
+        # py-stmt: raise RuntimeError('refusing to write through a symlinked cursor directory')
+    }
+    make _ := cursor_dir["mkdir"](true, true)
+    make frame_count := int(manifest["theme"]["get"]("frames", 4))
+    if (frame_count != 4) {
+        # py-stmt: raise ValueError('DAK Alive currently requires exactly four animation frames')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-alive-cursors-')
+    make temp := Path(temporary)
+    each row in manifest["cursors"] {
+        make config_lines := []
+        each frame in range(frame_count) {
+            make png := (temp / text(row["id"]) ++ "-" ++ text(frame) ++ ".png")
+            make _ := cairosvg["svg2png"](make_frame_svg(sprite, symbols[row["id"]], row["motion"], frame), str(png), 32, 32)
+            # py-assign: xhot, yhot = row['hotspot']
+            change _tmp_assign := row["hotspot"]
+            make xhot := _tmp_assign[0]
+            make yhot := _tmp_assign[1]
+            make _ := config_lines["append"]("32 " ++ text(xhot) ++ " " ++ text(yhot) ++ " " ++ text(png) ++ " " ++ text(row["duration_ms"]))
+        }
+        make config := (temp / text(row["id"]) ++ ".conf")
+        make _ := config["write_text"](("\n"["join"](config_lines) + "\n"), "utf-8")
+        make destination := (cursor_dir / row["file"])
+        if destination["is_symlink"]() {
+            # py-stmt: raise RuntimeError(f'refusing to overwrite symlinked cursor file: {destination.name}')
+        }
+        if (destination["exists"]() and (not destination["is_file"]())) {
+            # py-stmt: raise RuntimeError(f'cursor output is not a regular file: {destination.name}')
+        }
+        make result := subprocess["run"]([generator, str(config), str(destination)], false, true, true, 20)
+        if result["returncode"] {
+            # py-stmt: raise RuntimeError(f"xcursorgen failed for {row['id']}: {result.stderr.strip() or result.stdout.strip()}")
+        }
+        make _ := destination["chmod"](420)
+    }
+    each row in manifest["cursors"] {
+        each alias in row["get"]("aliases", []) {
+            make alias_path := (cursor_dir / alias)
+            if (alias_path["exists"]() or alias_path["is_symlink"]()) {
+                make _ := alias_path["unlink"]()
+            }
+            make _ := alias_path["symlink_to"](row["file"])
+        }
+    }
+    make theme := manifest["theme"]
+    make _ := (output / "index.theme")["write_text"]("[Icon Theme]\nName=" ++ text(theme["name"]) ++ "\nComment=" ++ text(theme["description"]) ++ "\nInherits=Adwaita\nDirectories=cursors\n\n[cursors]\nSize=" ++ text(theme["size"]) ++ "\nType=Threshold\nThreshold=0\n", "utf-8")
+    emit "Installed " ++ text(len(manifest["cursors"])) ++ " animated cursors to " ++ text(output)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Build the DAK Alive animated Xcursor theme")
+    make _ := parser["add_argument"]("--source", Path, ((Path(__file__)["resolve"]()["parents"][1] / "mora") / "cursors"))
+    make _ := parser["add_argument"]("--output", Path, "Xcursor theme output, normally /usr/share/icons/DAK-Alive")
+    make _ := parser["add_argument"]("--check", "store_true", "validate manifest and SVG without building")
+    make args := parser["parse_args"]()
+    # py-try
+    if args["check"] {
+        make _ := check_sources(args["source"])
+        yield 0
+    }
+    if (args["output"] == nothing) {
+        make _ := parser["error"]("--output is required unless --check is used")
+    }
+    make _ := build_theme(args["source"], args["output"])
+    yield 0
+    # py-except (OSError, ValueError, json.JSONDecodeError, ET.ParseError, RuntimeError, subprocess.TimeoutExpired)
+    emit "DAK Alive cursor build failed: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,11 @@
+# 389 config-schema-check — Reaper policy entrypoint.
+# Native effects remain unavailable until the owning DAK provider is qualified.
+import "DAK/system/program_runtime.rpr" as runtime
+
+export craft manifest() {
+    yield [389, "config-schema-check", "system-configuration", "system.observe", "system.manage", "read-only", "policy-only"]
+}
+
+export craft admission_decision(request, capabilities, previous_sequence) {
+    yield runtime["admission_decision"](request, manifest(), capabilities, previous_sequence)
+}

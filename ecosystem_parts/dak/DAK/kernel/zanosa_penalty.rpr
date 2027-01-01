@@ -1,0 +1,51 @@
+# Zanosa Penalty System (ZPS): deterministic CPU-budget penalty policy.
+# Task: [id, base_priority, deadline, state, budget_us, consumed_us, penalty_cap].
+# Selection delegates to the canonical scheduler; this module does not switch contexts.
+
+import "./scheduler.rpr" as scheduler
+
+export craft task_valid(task) {
+    when kind(task) != "list" or size(task) != 7 { yield false }
+    when kind(task[0]) != "text" or size(task[0]) == 0 { yield false }
+    when kind(task[1]) != "number" or task[1] < 0 or task[1] > 1000 or task[1] % 1 != 0 { yield false }
+    when kind(task[2]) != "number" or task[2] < 0 { yield false }
+    when task[3] != "ready" and task[3] != "blocked" and task[3] != "running" { yield false }
+    when kind(task[4]) != "number" or task[4] <= 0 or task[4] > 1000000 { yield false }
+    when kind(task[5]) != "number" or task[5] < 0 or task[5] > 1000000000 { yield false }
+    when kind(task[6]) != "number" or task[6] < 0 or task[6] > 100 { yield false }
+    yield true
+}
+
+export craft budget_penalty(task) {
+    when not task_valid(task) { yield -1 }
+    when task[5] <= task[4] { yield 0 }
+    make overrun := task[5] - task[4]
+    vary steps := 0
+    vary remaining := overrun
+    loop while remaining > 0 and steps < task[6] {
+        change steps := steps + 1
+        change remaining := remaining - task[4]
+    }
+    yield steps
+}
+
+export craft scheduled_record(task) {
+    when not task_valid(task) { yield [] }
+    make penalty := budget_penalty(task)
+    make effective_priority := task[1] - penalty
+    when effective_priority < 0 { change effective_priority := 0 }
+    yield [task[0], effective_priority, task[2], task[3]]
+}
+
+export craft pick_next(tasks) {
+    when kind(tasks) != "list" or size(tasks) > 64 { yield "" }
+    vary ready_tasks := []
+    each task in tasks {
+        when not task_valid(task) { yield "" }
+        when task[3] == "ready" {
+            make scheduled := scheduled_record(task)
+            change ready_tasks := push(ready_tasks, scheduled)
+        }
+    }
+    yield scheduler["pick_ready"](ready_tasks)
+}

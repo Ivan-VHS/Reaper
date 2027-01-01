@@ -1,0 +1,26 @@
+// DAK ANTHEM Mobile Bring-Up contract.
+// Runtime execution and byte-level verification live in bringup.py.
+// This Reaper module describes the orchestration and the non-writing invariant.
+
+make mobile_launch_contract := [
+  ["identity_gate", "exact vendor/model/codename/board/SoC revision", true],
+  ["profile_gate", "explicit allowlist match only", true],
+  ["manifest_gate", "strict schema and target profile match", true],
+  ["image_gate", "partition allowlist, capacity, size and SHA-256", true],
+  ["boot_gate", "bootloader, recovery, battery and anti-rollback facts", true],
+  ["dry_run", "simulate declared partition order without device I/O", true],
+  ["audit", "host-side append-only event without device identifiers", true],
+  ["abort", "stop on first failed invariant; preserve device state", true]
+]
+
+make mobile_write_policy := [
+  ["device_write", false],
+  ["protected_partition_write", false],
+  ["bootloader_unlock", false],
+  ["generic_phone_fallback", false],
+  ["unlisted_target_fallback", false],
+  ["flash_command_generation", false]
+]
+
+emit mobile_launch_contract
+emit mobile_write_policy

@@ -1,0 +1,12 @@
+import "native_workstation_app.rpr" as app
+
+make bounded := ["benchmarks", "run-bounded", true, "user_session", 67108864, 30000, true]
+assert(app["native_resource_budget_valid"](67108864, 30000), "bounded native request budget")
+assert(not app["native_resource_budget_valid"](536870912, 30000), "oversized native allocation rejected")
+assert(app["native_workstation_request_valid"](bounded), "read-only native request accepted")
+assert(app["native_workstation_request_decision"](bounded) == "dispatch-pytyliki-native-service", "policy request dispatches to native owner")
+assert(app["native_workstation_request_decision"](["benchmarks", "run-bounded", true, "kernel", 67108864, 30000, true]) == "deny-scope", "workstation cannot claim kernel scope")
+assert(app["native_workstation_request_decision"](["benchmarks", "run-bounded", true, "user_session", 67108864, 30000, false]) == "deny-invalid-or-unbounded-request", "non-read-only request rejected")
+assert(app["mutation_boundary"]("firmware.write") == "deny-read-only-boundary", "firmware mutation remains denied")
+assert(app["mutation_boundary"]("driver.install") == "deny-read-only-boundary", "driver installation remains denied")
+emit "PYTYLIKI_REAPER_NATIVE_APP:PASS"

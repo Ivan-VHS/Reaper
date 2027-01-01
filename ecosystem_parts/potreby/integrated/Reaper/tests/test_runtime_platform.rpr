@@ -1,0 +1,186 @@
+# Converted from Python: integrated/Reaper/tests/test_runtime_platform.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, ModuleCycleError, MemoryManager, RegionError, RuntimeDebugger
+# py-import: from reaper.errors import ReaperRuntimeError
+# py-import: from reaper.modules import ModuleLoader
+# py-import: from reaper.cli import main
+# class ModuleRuntimeTests(unittest.TestCase)
+craft ModuleRuntimeTests__test_import_alias_and_exports(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "math.rpr")["write_text"]("export craft add(a, b) {\n    yield a + b\n}\n", "utf-8")
+    make main := (root / "main.rpr")
+    make source := "import \"math.rpr\" as math\nemit math[\"add\"](20, 22)\n"
+    make _ := main["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(main))
+    make _ := self["assertEqual"](output, ["42"])
+}
+
+craft ModuleRuntimeTests__test_import_without_alias_exports_names_into_scope(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "values.rpr")["write_text"]("export make answer := 42\n", "utf-8")
+    make main := (root / "main.rpr")
+    make source := "import \"values.rpr\"\nemit answer\n"
+    make _ := main["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(main))
+    make _ := self["assertEqual"](output, ["42"])
+}
+
+craft ModuleRuntimeTests__test_cyclic_import_is_reported_with_chain(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make a := (root / "a.rpr")
+    make b := (root / "b.rpr")
+    make _ := a["write_text"]("import \"b.rpr\" as b\n", "utf-8")
+    make _ := b["write_text"]("import \"a.rpr\" as a\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ModuleCycleError, 'cyclic .rpr import')
+    make _ := Interpreter("lambda _line: None")["run"](a["read_text"]("utf-8"), str(a))
+}
+
+craft ModuleRuntimeTests__test_dependency_graph_scans_transitive_imports_without_execution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "c.rpr")["write_text"]("export make value := 1\n", "utf-8")
+    make _ := (root / "b.rpr")["write_text"]("import \"c.rpr\"\n", "utf-8")
+    make _ := (root / "a.rpr")["write_text"]("import \"b.rpr\"\n", "utf-8")
+    make graph := ModuleLoader(Interpreter())["scan"](str((root / "a.rpr")))
+    make a := str((root / "a.rpr")["resolve"]())
+    make b := str((root / "b.rpr")["resolve"]())
+    make c := str((root / "c.rpr")["resolve"]())
+    make _ := self["assertEqual"](graph[a], [b])
+    make _ := self["assertEqual"](graph[b], [c])
+    make _ := self["assertEqual"](graph[c], [])
+}
+
+# class ModuleCliTests(unittest.TestCase)
+craft ModuleCliTests__test_module_graph_cli_emits_json_without_execution(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make dependency := (root / "dependency.rpr")
+    make entry := (root / "entry.rpr")
+    make _ := dependency["write_text"]("export make value := 5\n", "utf-8")
+    make _ := entry["write_text"]("import \"dependency.rpr\"\nemit 99\n", "utf-8")
+    make stdout := io["StringIO"]()
+    # py-with: redirect_stdout(stdout)
+    make code := main(["--module-graph", str(entry)])
+    make graph := json["loads"](stdout["getvalue"]())
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](graph[str(entry["resolve"]())], [str(dependency["resolve"]())])
+}
+
+craft ModuleCliTests__test_vm_engine_cli_executes_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "main.rpr")
+    make _ := source["write_text"]("emit 6 * 7\n", "utf-8")
+    make stdout := io["StringIO"]()
+    # py-with: redirect_stdout(stdout)
+    make code := main(["--engine", "vm", str(source)])
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](stdout["getvalue"]()["strip"](), "42")
+}
+
+# class ManagedRuntimeTests(unittest.TestCase)
+craft ManagedRuntimeTests__test_heap_tracks_reachable_and_collects_unreachable_allocations(self) {
+    make heap := MemoryManager()
+    make live := heap["track"]([1, 2, 3])
+    make _ := heap["track"]({"nested": [4, 5]})
+    make _ := self["assertEqual"](heap["stats"]()["objects"], 3)
+    make _ := self["assertEqual"](heap["collect"]([live]), 2)
+    make _ := self["assertEqual"](heap["stats"]()["objects"], 1)
+}
+
+craft ManagedRuntimeTests__test_region_closes_only_when_its_allocations_are_unreachable(self) {
+    make heap := MemoryManager()
+    make region := heap["begin_region"]()
+    make value := heap["track"]([1])
+    # py-with: self.assertRaisesRegex(RegionError, 'still reachable')
+    make _ := heap["end_region"](region, [value])
+    make _ := self["assertEqual"](heap["end_region"](region, []), 1)
+    make _ := self["assertEqual"](heap["stats"]()["regions"], 0)
+}
+
+craft ManagedRuntimeTests__test_files_are_closed_deterministically_after_success_and_failure(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "resource.txt")
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make source := "make handle := file_open(\"resource.txt\", \"w\")\nfile_write(handle, \"reaper\")\nfile_close(handle)\nemit resource_stats()[\"open_files\"]\n"
+    make _ := interpreter["run"](source, str((Path(directory) / "main.rpr")))
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "reaper")
+    make _ := self["assertEqual"](output, ["0"])
+    make failing := Interpreter("lambda _line: None")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'division by zero')
+    make _ := failing["run"]("make handle := file_open(\"failed.txt\", \"w\")\nemit 1 / 0\n", str((Path(directory) / "main.rpr")))
+    make _ := self["assertEqual"](failing["resources"]["stats"]()["open_files"], 0)
+}
+
+craft ManagedRuntimeTests__test_with_file_closes_resource_even_when_callback_returns(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "with.txt")
+    make source := "craft write(handle) {\n    file_write(handle, \"scoped\")\n}\nwith_file(\"with.txt\", \"w\", write)\nemit resource_stats()[\"open_files\"]\n"
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str((Path(directory) / "main.rpr")))
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "scoped")
+    make _ := self["assertEqual"](output, ["0"])
+}
+
+craft ManagedRuntimeTests__test_native_ffi_requires_explicit_opt_in(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'native FFI is disabled')
+    make _ := Interpreter("lambda _line: None")["run"]("ffi_open(\"missing.so\")")
+}
+
+# class RuntimeSessionTests(unittest.TestCase)
+craft RuntimeSessionTests__test_step_budget_resets_between_runs_and_preserves_globals(self) {
+    make output := []
+    make interpreter := Interpreter(output["append"], 4)
+    make _ := interpreter["run"]("make stable := 41")
+    make _ := interpreter["run"]("emit stable + 1")
+    make _ := self["assertEqual"](output, ["42"])
+    make _ := self["assertEqual"](interpreter["steps"], 4)
+}
+
+# class VirtualMachineTests(unittest.TestCase)
+make SOURCE := "\ncraft double(value) { yield value * 2 }\ncraft even(value) { yield value % 2 == 0 }\nvary total := 0\neach value in [1, 2, 3, 4] {\n    change total := total + value\n}\nloop while total < 12 {\n    change total := total + 1\n}\nwhen total == 12 {\n    emit [1, 2, 3, 4] :: map(double) :: filter(even)\n} otherwise {\n    emit \"wrong\"\n}\nemit total\n"
+craft VirtualMachineTests__test_vm_matches_treewalk_for_functions_pipelines_and_control_flow(self) {
+    make outputs := {}
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make _ := Interpreter(output["append"])["run"](self["SOURCE"], engine)
+        # py-assign: outputs[engine] = output
+        vary _tmp_assign := output
+    }
+    make _ := self["assertEqual"](outputs["vm"], outputs["treewalk"])
+    make _ := self["assertEqual"](outputs["vm"], ["[2, 4, 6, 8]", "12"])
+}
+
+craft VirtualMachineTests__test_vm_rejects_top_level_yield(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'inside a craft')
+    make _ := Interpreter("lambda _line: None")["run"]("yield 1", "vm")
+}
+
+# class DebuggerTests(unittest.TestCase)
+craft DebuggerTests__test_breakpoint_snapshot_contains_variables_and_call_stack(self) {
+    make snapshots := []
+    make debugger := RuntimeDebugger([2], snapshots["append"])
+    make source := "craft double(value) {\n    yield value * 2\n}\nmake start := 10\nemit double(start)\n"
+    make _ := Interpreter("lambda _line: None", debugger)["run"](source)
+    make _ := self["assertEqual"](len(snapshots), 1)
+    make _ := self["assertEqual"](snapshots[0]["line"], 2)
+    make _ := self["assertEqual"](snapshots[0]["variables"]["start"], 10)
+    make _ := self["assertEqual"](snapshots[0]["call_stack"], ["double"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

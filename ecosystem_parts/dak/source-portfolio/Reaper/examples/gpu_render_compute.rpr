@@ -1,0 +1,66 @@
+# Reaper GPU render/compute v1 contract fixture.
+import "../stdlib/gpu_render_compute.rpr" as gpu
+
+make base_features := [
+    "tensor_operations", "matrix_multiply", "fp16", "int8", "fp8",
+    "temporal_accumulation", "motion_vectors", "depth_buffer",
+    "hardware_ray_tracing", "bvh_top_level", "bvh_bottom_level",
+    "intersection_shaders", "closest_hit_shaders", "miss_shaders",
+    "shader_binding_tables", "raytracing_pipeline_state",
+    "swap_chain", "vsync", "hdr", "rec2020_pq"
+]
+
+assert(gpu["capability_set_valid"](base_features), "known unique features are accepted")
+assert(not gpu["capability_set_valid"](["hardware_ray_tracing", "mystery_feature"]),
+       "unknown capabilities are rejected")
+assert(gpu["supports_all"](base_features, ["tensor_operations", "matrix_multiply"]),
+       "required tensor features are admitted")
+assert(not gpu["supports_all"](base_features, ["multi_gpu"]),
+       "missing capabilities fail closed")
+
+make tensor_fp16 := [gpu["GPU_RENDER_SCHEMA"], "fp16", [128, 64], ["fp16", 0.5, 0]]
+assert(gpu["valid_tensor_descriptor"](tensor_fp16), "FP16 tensor descriptor is valid")
+make tensor_int8 := [gpu["GPU_RENDER_SCHEMA"], "int8", [64, 64], ["int8", 0.125, 0]]
+assert(gpu["valid_tensor_descriptor"](tensor_int8), "symmetric INT8 tensor descriptor is valid")
+make bad_tensor := [gpu["GPU_RENDER_SCHEMA"], "int8", [64, 64], ["int8", 0.0, 0]]
+assert(not gpu["valid_tensor_descriptor"](bad_tensor), "zero quantization scale is rejected")
+
+make render_target := [1920, 1080, "rgba16f", 4, "d32f"]
+assert(gpu["valid_render_target"](render_target), "render target and depth format are validated")
+assert(not gpu["valid_render_target"]([65536, 1080, "rgba8", 1, "d24s8"]),
+       "oversized render targets are rejected")
+
+make temporal_frame := [9001, 1920, 1080, "color", "motion_vectors", "depth"]
+assert(gpu["valid_temporal_frame"](temporal_frame), "temporal accumulation inputs are explicit")
+
+make shader := ["spirv", "main", 4096, true, true]
+assert(gpu["valid_shader_module"](shader), "validated SPIR-V bytecode metadata is accepted")
+assert(not gpu["valid_shader_module"](["spirv", "", 4096, true, true]),
+       "shader entry point is required")
+
+make rt_pipeline := [
+    gpu["GPU_RENDER_SCHEMA"], "vulkan", "spirv", 1, 2, 1, 1, [1, 2, 2]
+]
+assert(gpu["valid_raytracing_pipeline"](rt_pipeline, base_features),
+       "complete ray pipeline and shader binding table are accepted")
+assert(not gpu["valid_raytracing_pipeline"](rt_pipeline, ["hardware_ray_tracing"]),
+       "ray tracing is denied when required stages or BVH features are absent")
+
+make swap_chain := [1920, 1080, "rgb10a2", "fifo", true, false]
+assert(gpu["valid_swap_chain"](swap_chain, base_features),
+       "HDR swap chain with V-Sync is accepted")
+assert(not gpu["valid_swap_chain"]([1920, 1080, "rgba8", "fifo", true, true],
+                                   ["swap_chain", "vsync"]),
+       "VRR cannot be assumed when the backend did not advertise it")
+
+assert(gpu["valid_inference_window"]([65536, 16667, 8000, 1]),
+       "inference fits a bounded frame deadline")
+assert(not gpu["valid_inference_window"]([65536, 8000, 16000, 1]),
+       "inference that exceeds the frame budget is rejected")
+
+assert(gpu["valid_power_profile"](["oem_safe", 60, 85]),
+       "power profiles remain inside an explicit OEM temperature envelope")
+assert(not gpu["valid_power_profile"](["force_voltage", 60, 85]),
+       "raw voltage control is not part of the GPU policy")
+
+emit "REAPER_GPU_RENDER_COMPUTE:PASS"

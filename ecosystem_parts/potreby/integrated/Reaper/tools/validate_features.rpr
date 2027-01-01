@@ -1,0 +1,191 @@
+# Converted from Python: integrated/Reaper/tools/validate_features.py
+# Target language: Reaper (.rpr)
+
+# Validate Reaper's unified feature registry and 300-item language surface.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from collections import Counter
+# py-import: import json
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import sys
+# py-import: from typing import Any
+make ALLOWED_STATUSES := ["planned", "specified", "partial", "implemented", "verified", "deprecated", "missing"]
+make EXPECTED_SECTIONS := {"syntax": 50, "types": 30, "execution": 45, "frontend": 35, "backend": 40, "stdlib": 35, "ecosystem": 35, "verification": 30}
+craft _validate_evidence_paths(feature, repo_root) {
+    make evidence := feature["get"]("evidence", {})
+    if (not isinstance(evidence, dict)) {
+        # py-stmt: raise ValueError(f"{feature['id']} evidence must be an object")
+    }
+    each key in ["source_files", "test_files", "spec_files"] {
+        make paths := evidence["get"](key, [])
+        if ((not isinstance(paths, list)) or any("(not isinstance(item, str) or not item for item in paths)")) {
+            # py-stmt: raise ValueError(f"{feature['id']} evidence.{key} must be an array of non-empty paths")
+        }
+        each value in paths {
+            make path := PurePosixPath(value)
+            if (path["is_absolute"]() or (".." in path["parts"])) {
+                # py-stmt: raise ValueError(f"{feature['id']} contains an unsafe evidence path: {value}")
+            }
+            if (repo_root != nothing) {
+                make candidate := (repo_root / Path())["resolve"]()
+                # py-try
+                make _ := candidate["relative_to"](repo_root["resolve"]())
+                # py-except ValueError
+                # py-stmt: raise ValueError(f"{feature['id']} evidence path escapes the repository: {value}") from error
+                if (not candidate["is_file"]()) {
+                    # py-stmt: raise ValueError(f"{feature['id']} evidence file does not exist: {value}")
+                }
+            }
+        }
+    }
+    make status := feature["status"]
+    if ((status == "implemented") and ((not evidence["get"]("source_files")) or (not evidence["get"]("test_files")))) {
+        # py-stmt: raise ValueError(f"{feature['id']} is implemented but has no source and test evidence")
+    }
+    if ((status == "partial") and (not evidence["get"]("source_files"))) {
+        # py-stmt: raise ValueError(f"{feature['id']} is partial but has no source evidence")
+    }
+    if ((status == "specified") and (not evidence["get"]("spec_files"))) {
+        # py-stmt: raise ValueError(f"{feature['id']} is specified but has no specification evidence")
+    }
+    if ((status != "implemented") and (not feature["get"]("next_gate"))) {
+        # py-stmt: raise ValueError(f"{feature['id']} needs a next_gate while it is not implemented")
+    }
+}
+
+craft validate(data, repo_root) {
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('feature registry root must be an object')
+    }
+    make features := data["get"]("features", [])
+    if (not isinstance(features, list)) {
+        # py-stmt: raise ValueError('features must be an array')
+    }
+    make by_id := {}
+    each feature in features {
+        if (not isinstance(feature, dict)) {
+            # py-stmt: raise ValueError('every feature must be an object')
+        }
+        make feature_id := feature["get"]("id")
+        if ((not isinstance(feature_id, str)) or (not feature_id) or (feature_id in by_id)) {
+            # py-stmt: raise ValueError(f'missing or duplicate feature id: {feature_id!r}')
+        }
+        if (not (feature["get"]("status") in ALLOWED_STATUSES)) {
+            # py-stmt: raise ValueError(f'invalid status for {feature_id}')
+        }
+        make dependencies := feature["get"]("depends_on", [])
+        if ((not isinstance(dependencies, list)) or any("(not isinstance(item, str) for item in dependencies)")) {
+            # py-stmt: raise ValueError(f'{feature_id} depends_on must be an array of ids')
+        }
+        # py-assign: by_id[feature_id] = feature
+        vary _tmp_assign := feature
+    }
+    make surface := "[feature for feature in features if feature.get('kind') == 'language-surface']"
+    make metadata := data["get"]("language_surface")
+    if (metadata != nothing) {
+        if ((not isinstance(metadata, dict)) or (metadata["get"]("schema") != "reaper.language-surface/v1")) {
+            # py-stmt: raise ValueError('language_surface metadata must use reaper.language-surface/v1')
+        }
+        if ((metadata["get"]("count") != 300) or (len(surface) != 300)) {
+            # py-stmt: raise ValueError(f'language surface must contain exactly 300 entries; found {len(surface)}')
+        }
+        make ordinals := "[feature.get('ordinal') for feature in surface]"
+        if (sorted(ordinals) != list(range(1, 301))) {
+            # py-stmt: raise ValueError('language surface ordinals must cover exactly 1..300')
+        }
+        if (len(set(ordinals)) != len(ordinals)) {
+            # py-stmt: raise ValueError('language surface contains duplicate ordinals')
+        }
+        make expected := "{f'REAPER-LANG-{ordinal:03d}' for ordinal in range(1, 301)}"
+        make actual := "{feature['id'] for feature in surface}"
+        if (actual != expected) {
+            # py-stmt: raise ValueError('language surface IDs must be REAPER-LANG-001..REAPER-LANG-300')
+        }
+        make sections := metadata["get"]("sections")
+        if (not isinstance(sections, list)) {
+            # py-stmt: raise ValueError('language_surface.sections must be an array')
+        }
+        make declared := "{item.get('id'): item.get('count') for item in sections if isinstance(item, dict)}"
+        if (declared != EXPECTED_SECTIONS) {
+            # py-stmt: raise ValueError('language surface section counts do not match the canonical 50/30/45/35/40/35/35/30 split')
+        }
+        make counts := Counter("(feature.get('section') for feature in surface)")
+        if (dict(counts) != EXPECTED_SECTIONS) {
+            # py-stmt: raise ValueError(f'language surface section distribution is invalid: {dict(counts)}')
+        }
+        each feature in surface {
+            if ((feature["get"]("owner") != "Reaper") or (not isinstance(feature["get"]("name"), str)) or (not feature["name"]["strip"]())) {
+                # py-stmt: raise ValueError(f"{feature['id']} has an invalid owner or name")
+            }
+            if (feature["get"]("ordinal") != int(feature["id"][slice_range((-3), nothing)])) {
+                # py-stmt: raise ValueError(f"{feature['id']} ordinal and id do not match")
+            }
+            if ((not isinstance(feature["get"]("acceptance"), list)) or (not feature["acceptance"])) {
+                # py-stmt: raise ValueError(f"{feature['id']} needs acceptance criteria")
+            }
+            make _ := _validate_evidence_paths(feature, repo_root)
+        }
+    }
+    each feature in features {
+        each dependency in feature["get"]("depends_on", []) {
+            if (not (dependency in by_id)) {
+                # py-stmt: raise ValueError(f"{feature['id']} depends on unknown {dependency}")
+            }
+        }
+    }
+    make visiting := set()
+    make visited := set()
+    craft visit(feature_id) {
+        if (feature_id in visiting) {
+            # py-stmt: raise ValueError(f'dependency cycle at {feature_id}')
+        }
+        if (feature_id in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](feature_id)
+        each dependency in by_id[feature_id]["get"]("depends_on", []) {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](feature_id)
+        make _ := visited["add"](feature_id)
+    }
+
+    each feature_id in by_id {
+        make _ := visit(feature_id)
+    }
+    yield len(by_id)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate Reaper's feature registry and 300-item language surface.")
+    make _ := parser["add_argument"]("path", "?", "language/features.json", "Feature registry JSON path")
+    make _ := parser["add_argument"]("--repo-root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--summary", "store_true", "Print per-section and maturity counts")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := json["loads"](Path(args["path"])["read_text"]("utf-8"))
+    make count := validate(data, args["repo_root"])
+    # py-except (OSError, ValueError, KeyError, TypeError)
+    emit "Reaper feature registry: FAIL: " ++ text(error)
+    yield 1
+    make surface := "[feature for feature in data['features'] if feature.get('kind') == 'language-surface']"
+    if surface {
+        make status_counts := Counter("(feature['status'] for feature in surface)")
+        emit "REAPER_LANGUAGE_SURFACE_V1:PASS (" ++ text(len(surface)) ++ " components; evidence paths valid)"
+        if args["summary"] {
+            each section in EXPECTED_SECTIONS {
+                make entries := "[feature for feature in surface if feature['section'] == section]"
+                make counts := Counter("(feature['status'] for feature in entries)")
+                make parts := ", "["join"]("(f'{status}={counts.get(status, 0)}' for status in ('implemented', 'partial', 'specified', 'planned'))")
+                emit "  " ++ text(section) ++ ": " ++ text(len(entries)) ++ " [" ++ text(parts) ++ "]"
+            }
+            emit ("  maturity: " + ", "["join"]("(f'{status}={status_counts.get(status, 0)}' for status in ('implemented', 'partial', 'specified', 'planned'))"))
+        }
+    }
+    emit "Reaper feature registry: PASS (" ++ text(count) ++ " unique features; dependency graph is acyclic)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

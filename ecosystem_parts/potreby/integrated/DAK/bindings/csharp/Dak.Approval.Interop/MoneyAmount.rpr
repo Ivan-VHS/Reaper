@@ -1,0 +1,216 @@
+# Converted from C#: integrated/DAK/bindings/csharp/Dak.Approval.Interop/MoneyAmount.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Reflection;
+# cs: using System.Runtime.InteropServices;
+
+# cs: namespace Dak.Approval.Interop;
+
+# cs: public enum ApprovalMoneyStatus
+# cs: {
+    # cs: Ok = 0,
+    # cs: InvalidArgument = 1,
+    # cs: InvalidCurrency = 2,
+    # cs: InvalidScale = 3,
+    # cs: CurrencyMismatch = 4,
+    # cs: Overflow = 5
+}
+
+# cs: public sealed class ApprovalMoneyException : InvalidOperationException
+# cs: {
+    # cs: public ApprovalMoneyStatus Status { get; }
+
+    # cs: public ApprovalMoneyException(ApprovalMoneyStatus status, string operation)
+        # cs: : base($"DAK approval money {operation} failed: {status}")
+    # cs: {
+        # cs: Status = status;
+    }
+}
+
+# cs: internal static class NativeMoney
+# cs: {
+    # cs: private const string LibraryName = "dak_approval_money";
+    # cs: private static readonly object VersionLock = new();
+    # cs: private static bool _versionChecked;
+
+    # cs: static NativeMoney()
+    # cs: {
+        # cs: NativeLibrary.SetDllImportResolver(typeof(NativeMoney).Assembly, ResolveLibrary);
+    }
+
+    # cs: private static IntPtr ResolveLibrary(
+        # cs: string libraryName,
+        # cs: Assembly assembly,
+        # cs: DllImportSearchPath? searchPath)
+    # cs: {
+        # cs: _ = assembly;
+        # cs: _ = searchPath;
+        # cs: if (!string.Equals(libraryName, LibraryName, StringComparison.Ordinal))
+        # cs: {
+            yield IntPtr.Zero
+        }
+
+        # cs: string? configuredPath = Environment.GetEnvironmentVariable("DAK_APPROVAL_MONEY_LIBRARY");
+        # cs: if (string.IsNullOrWhiteSpace(configuredPath) || !Path.IsPathFullyQualified(configuredPath))
+        # cs: {
+            # cs: throw new DllNotFoundException(
+                # cs: "Set DAK_APPROVAL_MONEY_LIBRARY to the absolute path of the trusted DAK native library.");
+        }
+        # cs: if (!File.Exists(configuredPath))
+        # cs: {
+            # cs: throw new DllNotFoundException($"DAK approval native library does not exist: {configuredPath}");
+        }
+        yield NativeLibrary.Load(configuredPath)
+    }
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_approval_abi_version", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern uint AbiVersion();
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_approval_money_validate", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern int ValidateNative(
+        # cs: long amountMinor,
+        # cs: int scale,
+        # cs: [MarshalAs(UnmanagedType.LPUTF8Str)] string currency);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_approval_money_rescale", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern int RescaleNative(long amountMinor, int fromScale, int toScale, out long result);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_approval_money_compare", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern int CompareNative(
+        # cs: long leftMinor,
+        # cs: int leftScale,
+        # cs: [MarshalAs(UnmanagedType.LPUTF8Str)] string leftCurrency,
+        # cs: long rightMinor,
+        # cs: int rightScale,
+        # cs: [MarshalAs(UnmanagedType.LPUTF8Str)] string rightCurrency,
+        # cs: out int ordering);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_approval_money_add", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern int AddNative(
+        # cs: long leftMinor,
+        # cs: int leftScale,
+        # cs: [MarshalAs(UnmanagedType.LPUTF8Str)] string leftCurrency,
+        # cs: long rightMinor,
+        # cs: int rightScale,
+        # cs: [MarshalAs(UnmanagedType.LPUTF8Str)] string rightCurrency,
+        # cs: out long resultMinor,
+        # cs: out int resultScale);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_approval_money_apply_ratio", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern int ApplyRatioNative(long amountMinor, long numerator, long denominator, out long result);
+
+    craft EnsureCompatibleAbi() {
+    # cs: {
+        # cs: lock (VersionLock)
+        # cs: {
+            # cs: if (_versionChecked)
+            # cs: {
+                yield nothing
+            }
+            # cs: uint version = AbiVersion();
+            # cs: if (version != 1)
+            # cs: {
+                # cs: throw new BadImageFormatException($"Unsupported DAK approval money ABI {version}; expected 1.");
+            }
+            # cs: _versionChecked = true;
+        }
+    }
+
+    craft Validate(amountMinor, scale, currency) {
+    # cs: {
+        # cs: EnsureCompatibleAbi();
+        # cs: ThrowIfFailed(ValidateNative(amountMinor, scale, currency), "validate");
+    }
+
+    craft Rescale(amountMinor, fromScale, toScale) {
+    # cs: {
+        # cs: EnsureCompatibleAbi();
+        # cs: ThrowIfFailed(RescaleNative(amountMinor, fromScale, toScale, out long result), "rescale");
+        yield result
+    }
+
+    craft Compare(left, right) {
+    # cs: {
+        # cs: EnsureCompatibleAbi();
+        # cs: ThrowIfFailed(CompareNative(
+            # cs: left.MinorUnits, left.Scale, left.Currency,
+            # cs: right.MinorUnits, right.Scale, right.Currency,
+            # cs: out int ordering), "compare");
+        yield ordering
+    }
+
+    craft Add(left, right) {
+    # cs: {
+        # cs: EnsureCompatibleAbi();
+        # cs: ThrowIfFailed(AddNative(
+            # cs: left.MinorUnits, left.Scale, left.Currency,
+            # cs: right.MinorUnits, right.Scale, right.Currency,
+            # cs: out long resultMinor, out int resultScale), "add");
+        yield new MoneyAmount(resultMinor, resultScale, left.Currency, validateNative: false)
+    }
+
+    craft ApplyRatio(amountMinor, numerator, denominator) {
+    # cs: {
+        # cs: EnsureCompatibleAbi();
+        # cs: ThrowIfFailed(ApplyRatioNative(amountMinor, numerator, denominator, out long result), "apply ratio");
+        yield result
+    }
+
+    craft ThrowIfFailed(status, operation) {
+    # cs: {
+        # cs: if (status != (int)ApprovalMoneyStatus.Ok)
+        # cs: {
+            # cs: throw new ApprovalMoneyException((ApprovalMoneyStatus)status, operation);
+        }
+    }
+}
+
+# cs: public sealed class MoneyAmount
+# cs: {
+    # cs: public long MinorUnits { get; }
+    # cs: public int Scale { get; }
+    # cs: public string Currency { get; }
+
+    # cs: public MoneyAmount(long minorUnits, int scale, string currency)
+        # cs: : this(minorUnits, scale, currency, validateNative: true)
+    # cs: {
+    }
+
+    # cs: internal MoneyAmount(long minorUnits, int scale, string currency, bool validateNative)
+    # cs: {
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(currency);
+        # cs: MinorUnits = minorUnits;
+        # cs: Scale = scale;
+        # cs: Currency = currency;
+        # cs: if (validateNative)
+        # cs: {
+            # cs: NativeMoney.Validate(minorUnits, scale, currency);
+        }
+    }
+
+    craft RescaleTo(targetScale) {
+    # cs: {
+        # cs: long result = NativeMoney.Rescale(MinorUnits, Scale, targetScale);
+        yield new MoneyAmount(result, targetScale, Currency, validateNative: false)
+    }
+
+    craft ApplyRatio(numerator, denominator) {
+    # cs: {
+        # cs: long result = NativeMoney.ApplyRatio(MinorUnits, numerator, denominator);
+        yield new MoneyAmount(result, Scale, Currency, validateNative: false)
+    }
+
+    craft CompareTo(other) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(other);
+        yield NativeMoney.Compare(this, other)
+    }
+
+    # cs: public static MoneyAmount operator +(MoneyAmount left, MoneyAmount right)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(left);
+        # cs: ArgumentNullException.ThrowIfNull(right);
+        yield NativeMoney.Add(left, right)
+    }
+}
+}}}}}}}}}}

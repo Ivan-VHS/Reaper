@@ -1,0 +1,50 @@
+# Positive and negative Reaper conformance scenarios for Seamvault v1.
+import "../core/pact_core.rpr" as core
+import "../core/vault_ledger.rpr" as ledger
+import "../shell/desktop_shell.rpr" as desktop
+import "../shell/mobile_shell.rpr" as mobile
+
+make invalid_title := core["forge_pact"]("bad", "", 50, 4, 77, [])
+when invalid_title[0] == "err" { emit "PASS seamvault.empty_title_rejected" } otherwise { emit "FAIL seamvault.empty_title_rejected" }
+
+make invalid_weight := core["forge_pact"]("bad-weight", "Bad weight", 101, 4, 77, [])
+when invalid_weight[0] == "err" { emit "PASS seamvault.weight_boundary" } otherwise { emit "FAIL seamvault.weight_boundary" }
+
+make ledger_result := ledger["ledger_make"](77)
+make vault := ledger_result[1]
+make draft_result := core["forge_pact"]("root", "Root pact", 30, 4, 77, [])
+make draft := draft_result[1]
+make unsealed := core["fulfill_pact"](draft, 1, "not permitted")
+when unsealed[0] == "err" { emit "PASS seamvault.unsealed_rejected" } otherwise { emit "FAIL seamvault.unsealed_rejected" }
+
+make registered := ledger["ledger_register_pact"](vault, draft)
+make sealed := ledger["ledger_seal_pact"](registered[1], "root")
+make duplicate_seal := ledger["ledger_seal_pact"](sealed[1], "root")
+when duplicate_seal[0] == "err" { emit "PASS seamvault.double_seal_rejected" } otherwise { emit "FAIL seamvault.double_seal_rejected" }
+
+make child_result := core["forge_pact"]("child", "Child pact", 20, 4, 77, ["root"])
+make child_registered := ledger["ledger_register_pact"](sealed[1], child_result[1])
+make child_sealed := ledger["ledger_seal_pact"](child_registered[1], "child")
+when child_sealed[0] == "ok" { emit "PASS seamvault.causal_edge_admitted" } otherwise { emit "FAIL seamvault.causal_edge_admitted" }
+
+make advanced := ledger["ledger_advance_tick"](child_sealed[1])
+make fulfilled := ledger["ledger_fulfill_pact"](advanced[1], "root", "verified evidence")
+make score := ledger["ledger_score"](fulfilled[1])
+when fulfilled[0] == "ok" and score[1] == 30 { emit "PASS seamvault.result_and_score" } otherwise { emit "FAIL seamvault.result_and_score" }
+
+make late_ledger := ledger["ledger_advance_tick"](fulfilled[1])
+make late_ledger := ledger["ledger_advance_tick"](late_ledger[1])
+make late_ledger := ledger["ledger_advance_tick"](late_ledger[1])
+make late_ledger := ledger["ledger_advance_tick"](late_ledger[1])
+make late_result := ledger["ledger_fulfill_pact"](late_ledger[1], "child", "too late")
+when late_result[0] == "err" { emit "PASS seamvault.expired_rejected" } otherwise { emit "FAIL seamvault.expired_rejected" }
+
+make desktop_result := desktop["desktop_layout"](1920)
+make mobile_result := mobile["mobile_layout"](390)
+when desktop_result[1][0] == "wide" and mobile_result[1][0] == "compact" {
+    emit "PASS seamvault.desktop_mobile_policy"
+} otherwise {
+    emit "FAIL seamvault.desktop_mobile_policy"
+}
+
+emit "SEAMVAULT_V1:PASS"

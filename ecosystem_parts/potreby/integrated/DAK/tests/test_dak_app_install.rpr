@@ -1,0 +1,166 @@
+# Converted from Python: integrated/DAK/tests/test_dak_app_install.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from dak.packages import app_install as broker
+# class StubPolicy
+craft StubPolicy__validate(self, request) {
+    if (request["target"] != expected_target) {
+        # py-stmt: raise broker.AppInstallError('wrong target')
+    }
+    if (request["release_sequence"] <= installed_sequence) {
+        # py-stmt: raise broker.AppInstallError('sequence rollback')
+    }
+    if (request["security_epoch"] < minimum_security_epoch) {
+        # py-stmt: raise broker.AppInstallError('security epoch downgrade')
+    }
+    if (request["_archive_size"] > maximum_payload_size) {
+        # py-stmt: raise broker.AppInstallError('package too large')
+    }
+}
+
+# class AppBrokerTests(unittest.TestCase)
+craft AppBrokerTests__make_archive(self, path) {
+    make info := zipfile["ZipInfo"]("bin/sample")
+    # py-assign: info.create_system = 3
+    vary _tmp_assign := 3
+    # py-assign: info.external_attr = 33261 << 16
+    change _tmp_assign := bin_op("LShift", 33261, 16)
+    # py-with: zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED)
+    make _ := package["writestr"](info, "b'#!/bin/sh\\nexit 0\\n'")
+    make _ := package["writestr"]("README.txt", "b'DAK test package'")
+}
+
+craft AppBrokerTests__request(self, archive) {
+    yield {"schema": broker["REQUEST_SCHEMA"], "package_id": "sample-app", "name": "Sample App", "version": version, "repository": "Ivan-VHS/Reaper", "target": broker["host_target"](), "sha256": broker["sha256_file"](archive), "release_sequence": sequence, "security_epoch": 1, "archive_format": "zip", "entrypoint": "bin/sample", "arguments": ["--help"]}
+}
+
+craft AppBrokerTests__install(self, archive, root, version, sequence) {
+    yield broker["install_archive"](self["request"](archive, version, sequence), archive, root, StubPolicy(), "lambda path, repo: None", "lambda request: True")
+}
+
+craft AppBrokerTests__test_request_is_strict(self) {
+    make value := self["request_value"]()
+    # py-assign: value['post_install_command'] = 'must-not-exist'
+    vary _tmp_assign := "must-not-exist"
+    # py-with: self.assertRaises(broker.AppInstallError)
+    make _ := broker["validate_request"](value)
+}
+
+craft AppBrokerTests__request_value(self) {
+    yield {"schema": broker["REQUEST_SCHEMA"], "package_id": "sample-app", "name": "Sample", "version": "1.0.0", "repository": "Ivan-VHS/Reaper", "target": broker["host_target"](), "sha256": ("a" * 64), "release_sequence": 1, "security_epoch": 1, "archive_format": "zip", "entrypoint": "bin/sample", "arguments": []}
+}
+
+craft AppBrokerTests__test_attestation_precedes_consent_and_install(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make archive := (base / "sample.zip")
+    make _ := self["make_archive"](archive)
+    make calls := []
+    make result := broker["install_archive"](self["request"](archive, "1.0.0", 1), archive, (base / "apps"), StubPolicy(), "lambda path, repo: calls.append(('attestation', repo))", "lambda request: calls.append(('approval', request['package_id'])) or True")
+    make _ := self["assertEqual"](result["status"], "installed")
+    make _ := self["assertEqual"]("[row[0] for row in calls]", ["attestation", "approval"])
+}
+
+craft AppBrokerTests__test_missing_attestation_blocks_before_approval(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make archive := (base / "sample.zip")
+    make _ := self["make_archive"](archive)
+    make approved := []
+    craft reject(_path, _repo) {
+        # py-stmt: raise broker.AppInstallError('attestation missing')
+    }
+
+    # py-with: self.assertRaises(broker.AppInstallError)
+    make _ := broker["install_archive"](self["request"](archive, "1.0.0", 1), archive, (base / "apps"), StubPolicy(), reject, "lambda value: approved.append(value) or True")
+    make _ := self["assertEqual"](approved, [])
+}
+
+craft AppBrokerTests__test_digest_mismatch_blocks_before_attestation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make archive := (base / "sample.zip")
+    make _ := self["make_archive"](archive)
+    make request := self["request"](archive, "1.0.0", 1)
+    # py-assign: request['sha256'] = '0' * 64
+    vary _tmp_assign := ("0" * 64)
+    make called := []
+    # py-with: self.assertRaises(broker.AppInstallError)
+    make _ := broker["install_archive"](request, archive, (base / "apps"), StubPolicy(), "lambda *args: called.append(args)", "lambda value: True")
+    make _ := self["assertEqual"](called, [])
+}
+
+craft AppBrokerTests__test_archive_traversal_and_only_internal_symlinks_are_allowed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make traversal := (base / "unsafe.zip")
+    # py-with: zipfile.ZipFile(traversal, 'w')
+    make _ := archive["writestr"]("../outside.txt", "b'unsafe'")
+    # py-with: self.assertRaises(broker.AppInstallError)
+    make _ := broker["extract_archive"](traversal, (base / "unpacked"), "zip")
+    make _ := self["assertFalse"]((base / "outside.txt")["exists"]())
+    make bundle := (base / "framework.zip")
+    make link := zipfile["ZipInfo"]("Contents/Frameworks/QtCore.framework/Versions/Current")
+    # py-assign: link.create_system = 3
+    vary _tmp_assign := 3
+    # py-assign: link.external_attr = 41471 << 16
+    change _tmp_assign := bin_op("LShift", 41471, 16)
+    # py-with: zipfile.ZipFile(bundle, 'w')
+    make _ := archive["writestr"]("Contents/Frameworks/QtCore.framework/Versions/A/QtCore", "b'framework-binary'")
+    make _ := archive["writestr"](link, "A")
+    make unpacked := (base / "framework")
+    make extracted := broker["extract_archive"](bundle, unpacked, "zip")
+    make _ := self["assertIn"]("Contents/Frameworks/QtCore.framework/Versions/Current", extracted["symlinks"])
+    make _ := self["assertEqual"]((unpacked / "Contents/Frameworks/QtCore.framework/Versions/Current/QtCore")["read_bytes"](), "b'framework-binary'")
+    make escape_archive := (base / "escape.zip")
+    make escape := zipfile["ZipInfo"]("Contents/Frameworks/escape")
+    # py-assign: escape.create_system = 3
+    change _tmp_assign := 3
+    # py-assign: escape.external_attr = 41471 << 16
+    change _tmp_assign := bin_op("LShift", 41471, 16)
+    # py-with: zipfile.ZipFile(escape_archive, 'w')
+    make _ := archive["writestr"]("Contents/Frameworks/QtCore", "b'framework-binary'")
+    make _ := archive["writestr"](escape, "../../../../../../outside")
+    # py-with: self.assertRaises(broker.AppInstallError)
+    make _ := broker["extract_archive"](escape_archive, (base / "escape-unpacked"), "zip")
+    make _ := self["assertFalse"]((base / "outside")["exists"]())
+}
+
+craft AppBrokerTests__test_install_upgrade_verify_list_and_rollback(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make root := (base / "apps")
+    make v1 := (base / "v1.zip")
+    make v2 := (base / "v2.zip")
+    make _ := self["make_archive"](v1)
+    make _ := self["make_archive"](v2)
+    make _ := self["install"](v1, root, "1.0.0", 1)
+    make _ := self["install"](v2, root, "2.0.0", 2)
+    make _ := self["assertEqual"](broker["list_installed"](root)[0]["current_version"], "2.0.0")
+    make _ := self["assertEqual"](broker["verify_package"]("sample-app", root)["status"], "verified")
+    make result := broker["rollback_package"]("sample-app", root, "lambda phrase: phrase == 'rollback sample-app to 1.0.0'")
+    make _ := self["assertEqual"](result["current"], "1.0.0")
+    make _ := self["assertEqual"](broker["list_installed"](root)[0]["current_version"], "1.0.0")
+}
+
+craft AppBrokerTests__test_release_sequence_must_increase(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make v1 := (base / "v1.zip")
+    make v2 := (base / "v2.zip")
+    make _ := self["make_archive"](v1)
+    make _ := self["make_archive"](v2)
+    make _ := self["install"](v1, (base / "apps"), "1.0.0", 1)
+    make request := self["request"](v2, "1.0.1", 1)
+    # py-with: self.assertRaises(broker.AppInstallError)
+    make _ := broker["install_archive"](request, v2, (base / "apps"), StubPolicy(), "lambda *_: None", "lambda _: True")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,88 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_pulse_driver_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.pulse_driver_policy import MAX_ENTRIES, MAX_FILE_BYTES, MAX_MANIFEST_BYTES, MAX_TOTAL_BYTES, POLICY_SCHEMA, PulsePolicyError, validate_policy
+craft policy() {
+    yield {"schema": POLICY_SCHEMA, "profile_id": "local-inspection", "target": "inspection_only", "capabilities": ["device.identity.read", "device.status.read", "driver.package.inspect", "driver.package.hash"], "device_ids": ["PCI\\VEN_1234&DEV_5678"], "budgets": {"max_manifest_bytes": MAX_MANIFEST_BYTES, "max_entries": MAX_ENTRIES, "max_file_bytes": MAX_FILE_BYTES, "max_total_bytes": MAX_TOTAL_BYTES}, "network": false, "side_effects": {"install": false, "remove": false, "load": false, "unload": false, "extract": false, "firmware_write": false, "network": false}}
+}
+
+# class PulseDriverPolicyTests(unittest.TestCase)
+craft PulseDriverPolicyTests__test_read_only_capability_and_exact_device_are_allowed(self) {
+    make admitted := validate_policy(policy())
+    make _ := admitted["authorize"]("device.identity.read", "PCI\\VEN_1234&DEV_5678")
+    make _ := admitted["authorize"]("driver.package.hash")
+    make _ := self["assertEqual"](admitted["max_entries"], MAX_ENTRIES)
+}
+
+craft PulseDriverPolicyTests__test_device_wildcard_is_rejected(self) {
+    make raw := policy()
+    # py-assign: raw['device_ids'] = ['*']
+    vary _tmp_assign := ["*"]
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'wildcards')
+    make _ := validate_policy(raw)
+}
+
+craft PulseDriverPolicyTests__test_unlisted_device_is_rejected(self) {
+    make admitted := validate_policy(policy())
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'exact allowlisted')
+    make _ := admitted["authorize"]("device.identity.read", "PCI\\VEN_9999&DEV_0001")
+}
+
+craft PulseDriverPolicyTests__test_privileged_and_unknown_capabilities_are_rejected(self) {
+    make raw := policy()
+    # py-assign: raw['capabilities'] = ['device.identity.read', 'driver.write']
+    vary _tmp_assign := ["device.identity.read", "driver.write"]
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'privileged')
+    make _ := validate_policy(raw)
+}
+
+craft PulseDriverPolicyTests__test_physical_target_and_network_are_rejected(self) {
+    vary raw := policy()
+    # py-assign: raw['target'] = 'physical'
+    vary _tmp_assign := "physical"
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'inspection_only')
+    make _ := validate_policy(raw)
+    change raw := policy()
+    # py-assign: raw['network'] = True
+    change _tmp_assign := true
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'network access')
+    make _ := validate_policy(raw)
+}
+
+craft PulseDriverPolicyTests__test_all_side_effects_must_be_explicitly_denied(self) {
+    make raw := policy()
+    # py-assign: raw['side_effects']['load'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'effects are denied')
+    make _ := validate_policy(raw)
+}
+
+craft PulseDriverPolicyTests__test_resource_limits_cannot_exceed_udrv_contract(self) {
+    make raw := policy()
+    # py-assign: raw['budgets']['max_file_bytes'] = MAX_FILE_BYTES + 1
+    vary _tmp_assign := (MAX_FILE_BYTES + 1)
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'max_file_bytes')
+    make _ := validate_policy(raw)
+}
+
+craft PulseDriverPolicyTests__test_bool_is_not_an_integer_budget(self) {
+    make raw := policy()
+    # py-assign: raw['budgets']['max_entries'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'must be an integer')
+    make _ := validate_policy(raw)
+}
+
+craft PulseDriverPolicyTests__test_unknown_keys_fail_closed(self) {
+    make raw := policy()
+    # py-assign: raw['execute'] = False
+    vary _tmp_assign := false
+    # py-with: self.assertRaisesRegex(PulsePolicyError, 'keys mismatch')
+    make _ := validate_policy(raw)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

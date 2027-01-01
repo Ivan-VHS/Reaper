@@ -1,0 +1,22 @@
+# Converted from Python: integrated/Reaper/tests/test_parser_block_spans.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.parser import parse
+# py-import: from reaper.source_profile import span_for_node
+# class ParserBlockSpanTests(unittest.TestCase)
+craft ParserBlockSpanTests__test_function_block_span_includes_both_braces(self) {
+    make source := "craft double(value) { yield value * 2 }"
+    make tree := parse(source)
+    make function := tree["children"][0]
+    make block := function["children"][0]
+    make span := span_for_node(block)
+    make _ := self["assertEqual"](span["start"], source["index"]("{"))
+    make _ := self["assertEqual"](span["end"], (source["rindex"]("}") + 1))
+    make _ := self["assertEqual"](source[slice_range(span["start"], span["end"])], "{ yield value * 2 }")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

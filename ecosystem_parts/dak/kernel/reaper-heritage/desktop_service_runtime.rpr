@@ -1,0 +1,89 @@
+# DAK kernel service runtime contracts for the 130-entry Reaper feature catalogue.
+# Principal: [schema, process_id, generation, granted_capabilities, session_active, kernel_task].
+# Request:   [schema, feature_id, process_id, generation, request_id, payload_bytes, flags].
+# This module performs admission only; native provider dispatch is owned by
+# native/kernel/src/desktop_services.c and its registered service adapters.
+
+import "kernel/reaper-heritage/desktop_feature_catalog.rpr" as catalogue
+
+export craft principal_valid(principal) {
+    when kind(principal) != "list" or size(principal) != 6 { yield false }
+    when principal[0] != "reaper.dak.principal.v1" { yield false }
+    when kind(principal[1]) != "number" or principal[1] <= 0 { yield false }
+    when kind(principal[2]) != "number" or principal[2] <= 0 { yield false }
+    when kind(principal[3]) != "list" or size(principal[3]) > 64 { yield false }
+    when kind(principal[4]) != "boolean" or kind(principal[5]) != "boolean" { yield false }
+    yield true
+}
+
+export craft principal_has(principal, capability) {
+    when not principal_valid(principal) or kind(capability) != "text" or size(capability) == 0 {
+        yield false
+    }
+    yield contains(principal[3], capability)
+}
+
+export craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 7 { yield false }
+    when request[0] != "reaper.dak.desktop.request.v1" { yield false }
+    when kind(request[1]) != "number" or request[1] < 1 or request[1] > catalogue["feature_count"]() { yield false }
+    when kind(request[2]) != "number" or request[2] <= 0 { yield false }
+    when kind(request[3]) != "number" or request[3] <= 0 { yield false }
+    when kind(request[4]) != "number" or request[4] <= 0 { yield false }
+    when kind(request[5]) != "number" or request[5] < 0 or request[5] > 4096 { yield false }
+    yield kind(request[6]) == "number" and request[6] == 0
+}
+
+export craft feature_admission(feature_id, principal, provider_ready) {
+    when not catalogue["feature_catalog_valid"]() { yield "deny-invalid-feature-catalogue" }
+    when not principal_valid(principal) { yield "deny-invalid-principal" }
+    when kind(provider_ready) != "boolean" { yield "deny-invalid-provider-state" }
+    make feature := catalogue["feature_lookup"](feature_id)
+    when size(feature) != 6 { yield "deny-unknown-feature" }
+    when principal[4] != true and feature_id != 20 and feature_id != 72 and feature_id != 130 {
+        yield "deny-inactive-session"
+    }
+    when not principal_has(principal, feature[3]) { yield "deny-capability" }
+    when provider_ready != true { yield "deny-provider-unavailable" }
+    yield "admit-policy-only"
+}
+
+export craft service_state_valid(state) {
+    yield state == "offline" or state == "registered" or state == "ready" or
+        state == "draining" or state == "failed"
+}
+
+export craft service_transition_valid(current_state, next_state) {
+    when not service_state_valid(current_state) or not service_state_valid(next_state) { yield false }
+    yield (current_state == "offline" and next_state == "registered") or
+        (current_state == "registered" and (next_state == "ready" or next_state == "failed" or next_state == "offline")) or
+        (current_state == "ready" and (next_state == "draining" or next_state == "failed")) or
+        (current_state == "draining" and (next_state == "offline" or next_state == "failed")) or
+        (current_state == "failed" and (next_state == "registered" or next_state == "offline"))
+}
+
+export craft event_valid(event) {
+    when kind(event) != "list" or size(event) != 6 { yield false }
+    when event[0] != "reaper.dak.desktop.event.v1" { yield false }
+    when kind(event[1]) != "text" or size(event[1]) == 0 or size(event[1]) > 96 { yield false }
+    when kind(event[2]) != "number" or event[2] <= 0 { yield false }
+    when kind(event[3]) != "number" or event[3] <= 0 { yield false }
+    when kind(event[4]) != "number" or event[4] <= 0 { yield false }
+    yield kind(event[5]) == "number" and event[5] >= 0 and event[5] <= 4096
+}
+
+export craft event_sequence_valid(previous_sequence, next_sequence) {
+    when kind(previous_sequence) != "number" or kind(next_sequence) != "number" { yield false }
+    when previous_sequence < 0 or next_sequence <= 0 or previous_sequence >= 9007199254740990 { yield false }
+    yield next_sequence == previous_sequence + 1
+}
+
+export craft provider_status_decision(service, state) {
+    make bounds := catalogue["service_bounds"](service)
+    when size(bounds) != 2 or not service_state_valid(state) { yield "deny-invalid-provider-record" }
+    when state == "ready" { yield "provider-dispatch-eligible" }
+    when state == "registered" { yield "provider-initializing" }
+    when state == "draining" { yield "provider-draining" }
+    when state == "failed" { yield "provider-failed-closed" }
+    yield "provider-offline"
+}

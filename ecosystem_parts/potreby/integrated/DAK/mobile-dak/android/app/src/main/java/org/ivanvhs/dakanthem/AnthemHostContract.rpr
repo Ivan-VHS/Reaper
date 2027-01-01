@@ -1,0 +1,7 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/AnthemHostContract.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+# kt: data class AnthemCapability(val id:String,val granted:Boolean)
+# kt: data class AnthemHostStatus(val connected:Boolean,val version:String?,val capabilities:List<AnthemCapability>)
+# kt: object AnthemHostContract { const val CONTRACT="dak-anthem.mobile.v1"; val allowlisted=setOf("system.identity.read","system.session.status","pytyliki.processor.snapshot","oplague.evidence.inspect","ventusample.asset.render","kaskad.expression.evaluate","reaper.policy.evaluate"); fun validateCapability(id:String)=id in allowlisted }

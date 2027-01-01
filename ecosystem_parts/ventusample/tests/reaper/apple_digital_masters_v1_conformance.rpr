@@ -1,0 +1,163 @@
+import "../../automation/reaper/apple_digital_masters_v1.rpr" as adm
+
+make metadata := {
+    "isrc": "USAAA2600001",
+    "upc": "012345678905",
+    "composer": "Composer Name",
+    "producer": "Producer Name"
+}
+
+make valid_report := {
+    "schema": "ventusample.apple-digital-masters-readiness.v1",
+    "file_stem": "Artist_Title_Master",
+    "container": "wav",
+    "delivery_codec": "pcm",
+    "source_bit_depth": 24,
+    "delivery_bit_depth": 24,
+    "source_sample_rate": 96000,
+    "sample_rate": 96000,
+    "source_codec": "pcm",
+    "resampling_mode": "none",
+    "dither_applied": false,
+    "dither_type": "none",
+    "noise_shaping": false,
+    "true_peak_measured": true,
+    "true_peak_dbtp": -1.2,
+    "integrated_lufs_measured": true,
+    "integrated_lufs": -15.2,
+    "phase_correlation_measured": true,
+    "phase_correlation": 0.55,
+    "mono_compatibility_checked": true,
+    "mono_compatible": true,
+    "low_end_mono_checked": true,
+    "spectral_balance_checked": true,
+    "reference_ab_checked": true,
+    "levels_checked": true,
+    "systems_checked": true,
+    "gapless_checked": true,
+    "aac_roundtrip_checked": true,
+    "apple_devices_checked": true,
+    "human_approval": true,
+    "apple_studio_approved": false,
+    "adaptive_master_present": false,
+    "metadata": metadata
+}
+
+assert(adm["apple_adm_guideline_catalog_valid"](),
+       "the readiness module must retain all 77 checklist identifiers")
+assert(adm["apple_adm_report_shape_valid"](valid_report),
+       "complete report shape must pass")
+assert(adm["apple_adm_sample_rate_supported"](44100),
+       "44.1 kHz is supported")
+assert(adm["apple_adm_sample_rate_supported"](192000),
+       "192 kHz is supported")
+assert(not adm["apple_adm_sample_rate_supported"](88201),
+       "arbitrary sample rates are rejected")
+assert(adm["apple_adm_delivery_gate"](valid_report),
+       "native PCM24 WAV delivery with measured safe true peak must pass")
+assert(adm["apple_adm_mix_review_complete"](valid_report),
+       "completed listening evidence must pass the Ventu review gate")
+
+make lufs_outside_profile := map_alter(valid_report, "integrated_lufs", -20.0)
+assert(adm["apple_adm_delivery_gate"](lufs_outside_profile),
+       "LUFS outside the recommended band is advisory, not a delivery blocker")
+assert(not adm["apple_adm_lufs_in_recommended_band"](lufs_outside_profile),
+       "the recommended LUFS profile should still report a warning")
+
+make sixteen_bit := map_alter(valid_report, "delivery_bit_depth", 16)
+assert(not adm["apple_adm_delivery_gate"](sixteen_bit),
+       "16-bit delivery is rejected by this 24-bit readiness profile")
+
+make mp3_source := map_alter(valid_report, "source_codec", "mp3")
+assert(not adm["apple_adm_delivery_gate"](mp3_source),
+       "lossy MP3 source is rejected")
+
+make aac_source := map_alter(valid_report, "source_codec", "aac")
+assert(not adm["apple_adm_delivery_gate"](aac_source),
+       "lossy AAC source is rejected")
+
+make compressed_delivery := map_alter(valid_report, "delivery_codec", "aac")
+assert(not adm["apple_adm_delivery_gate"](compressed_delivery),
+       "WAV/AIFF container names cannot hide a lossy delivery codec")
+
+make unsupported_rate := map_alter(valid_report, "sample_rate", 88201)
+assert(not adm["apple_adm_delivery_gate"](unsupported_rate),
+       "unsupported delivery rate is rejected")
+
+make hot_master := map_alter(valid_report, "true_peak_dbtp", -0.4)
+assert(not adm["apple_adm_delivery_gate"](hot_master),
+       "Ventu's -1 dBTP ceiling is enforced as a local quality policy")
+
+make unsafe_stem := map_alter(valid_report, "file_stem", "../Artist_Title_Master")
+assert(not adm["apple_adm_delivery_gate"](unsafe_stem),
+       "path traversal and unsafe file naming are rejected")
+
+make missing_metadata := map_alter(valid_report, "metadata", {"isrc": "USAAA2600001"})
+assert(not adm["apple_adm_delivery_gate"](missing_metadata),
+       "required release metadata fields are enforced")
+
+assert(not adm["apple_adm_dither_policy_valid"](24, 24, true, "tpdf", false),
+       "TPDF must not be applied when bit depth is unchanged")
+assert(adm["apple_adm_dither_policy_valid"](32, 24, true, "tpdf", false),
+       "TPDF is accepted when reducing bit depth to PCM24")
+assert(not adm["apple_adm_dither_policy_valid"](32, 24, true, "tpdf", true),
+       "noise shaping is rejected for 24-bit delivery")
+assert(adm["apple_adm_dither_policy_valid"](24, 16, true, "tpdf", false),
+       "TPDF policy remains valid for a separate 16-bit compatibility derivative")
+
+make bad_dither := map_alter(valid_report, "dither_applied", true)
+assert(not adm["apple_adm_delivery_gate"](bad_dither),
+       "dither must not be applied when bit depth is unchanged")
+
+make downsample_without_sinc := map_alter(valid_report, "sample_rate", 44100)
+assert(not adm["apple_adm_delivery_gate"](downsample_without_sinc),
+       "downsampling without the production sinc path is rejected")
+
+make downsample_with_sinc_rate := map_alter(valid_report, "sample_rate", 44100)
+make downsample_with_sinc := map_alter(downsample_with_sinc_rate, "resampling_mode", "production_sinc")
+assert(adm["apple_adm_delivery_gate"](downsample_with_sinc),
+       "qualified production sinc downsampling is accepted")
+
+make inverted_phase := map_alter(valid_report, "phase_correlation", -0.8)
+assert(adm["apple_adm_report_shape_valid"](inverted_phase),
+       "phase correlation must be measured as data, not hidden behind a universal 0.3-0.7 rule")
+assert(adm["apple_adm_delivery_gate"](inverted_phase),
+       "phase warnings are handled by the separate mono compatibility review")
+
+make missing_mono_review := map_alter(valid_report, "mono_compatibility_checked", false)
+assert(not adm["apple_adm_mix_review_complete"](missing_mono_review),
+       "mono compatibility requires explicit evidence")
+
+make waiting_aac := map_alter(valid_report, "aac_roundtrip_checked", false)
+make waiting_result := adm["apple_adm_evaluate"](waiting_aac)
+assert(waiting_result.status == "needs_aac_or_device_roundtrip",
+       "AAC/device audition must be reported as an external review step")
+assert(waiting_result.apple_adm_certified == false,
+       "the local validator must never claim Apple certification")
+
+make external_review_ready := adm["apple_adm_evaluate"](valid_report)
+assert(external_review_ready.status == "ready_for_apple_review_not_certified",
+       "completed local and AAC checks only prepare the external Apple review")
+assert(external_review_ready.apple_adm_certified == false,
+       "readiness is not certification")
+
+make malformed_report := adm["apple_adm_evaluate"]({"schema": "unsupported"})
+assert(malformed_report.status == "blocked_invalid_report",
+       "invalid input must return a structured blocked result")
+assert(malformed_report.apple_adm_certified == false and
+       malformed_report.integrated_lufs_is_advisory == true,
+       "invalid report response must preserve the public schema guarantees")
+
+make lufs_missing := map_alter(valid_report, "integrated_lufs_measured", false)
+assert(adm["apple_adm_delivery_gate"](lufs_missing),
+       "a missing LUFS reading is not a fabricated failure or Apple delivery blocker")
+
+make studio_approved := map_alter(valid_report, "apple_studio_approved", true)
+make approved_evidence := map_alter(studio_approved, "adaptive_master_present", true)
+make approved_result := adm["apple_adm_evaluate"](approved_evidence)
+assert(approved_result.status == "external_approval_recorded_pending_apple_confirmation",
+       "even external approval evidence remains subject to Apple confirmation")
+assert(approved_result.apple_adm_certified == false,
+       "no local boolean may assert Apple certification")
+
+emit "VENTUSAMPLE_APPLE_DIGITAL_MASTERS_V1:PASS"

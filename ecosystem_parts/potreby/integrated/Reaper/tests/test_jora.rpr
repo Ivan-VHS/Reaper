@@ -1,0 +1,357 @@
+# Converted from Python: integrated/Reaper/tests/test_jora.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.jora import APPLICATION_NAME_POLICY, JoraError, REQUEST_SCHEMA, build_application, compose_application, list_components
+# class JoraCompositionTests(unittest.TestCase)
+craft JoraCompositionTests__request(self) {
+    make value := {"schema": REQUEST_SCHEMA, "application_name_policy": APPLICATION_NAME_POLICY, "components": ["text.editor", "audio.editor", "translation.workspace"], "locales": ["en", "ru", "uk", "most"], "preferred_locale": "ru"}
+    make _ := value["update"](changes)
+    yield value
+}
+
+craft JoraCompositionTests__test_example_formula_and_dependency_closure(self) {
+    make result := compose_application(self["request"]())
+    make _ := self["assertEqual"](result["formula"]["expression"], "Text Editor + Audio Editor + Translator → Documents, Media & Languages Workspace")
+    make _ := self["assertEqual"](result["formula"]["result"], "Documents, Media & Languages Workspace")
+    make _ := self["assertEqual"](result["name"], "Documents, Media & Languages Workspace")
+    make _ := self["assertEqual"](result["locales"], ["en", "ru", "uk", "most"])
+    make _ := self["assertEqual"](result["preferred_locale"], "ru")
+    make _ := self["assertEqual"](result["implementation"]["canonical_language"], "reaper")
+    make _ := self["assertEqual"](result["implementation"]["targets"][0]["status"], "generated")
+    make _ := self["assertFalse"](result["installable"])
+    make _ := self["assertEqual"](result["executable_capabilities"], [])
+    make _ := self["assertLess"](result["dependency_order"]["index"]("media.model"), result["dependency_order"]["index"]("timeline.model"))
+    make _ := self["assertIn"]("storage.local", result["dependency_order"])
+    make _ := self["assertEqual"]("[item['slug'] for item in result['frameworks']]", ["kapsul", "estromo", "pzero", "zozo"])
+    make _ := self["assertFalse"](result["installable"])
+}
+
+craft JoraCompositionTests__test_composition_is_deterministic_and_order_sensitive(self) {
+    make first := compose_application(self["request"]())
+    make second := compose_application(self["request"]())
+    make reverse := compose_application(self["request"](["translation.workspace", "audio.editor", "text.editor"]))
+    make _ := self["assertEqual"](first["id"], second["id"])
+    make _ := self["assertNotEqual"](first["id"], reverse["id"])
+}
+
+craft JoraCompositionTests__test_single_component_gets_an_independent_default_name(self) {
+    make result := compose_application(self["request"](["text.editor"]))
+    make _ := self["assertEqual"](result["name"], "Documents Workspace")
+}
+
+craft JoraCompositionTests__test_application_names_are_independent_and_platform_name_is_rejected(self) {
+    make legacy_request := self["request"]()
+    make _ := legacy_request["pop"]("application_name_policy")
+    make _ := self["assertEqual"](compose_application(legacy_request)["naming"]["product_name_policy"], APPLICATION_NAME_POLICY)
+    make _ := self["assertEqual"](compose_application(self["request"]("Sonaris"))["name"], "Sonaris")
+    # py-with: self.assertRaisesRegex(JoraError, 'must not contain the platform name')
+    make _ := compose_application(self["request"]("Jora Audio"))
+    # py-with: self.assertRaisesRegex(JoraError, 'must not contain the platform name')
+    make _ := compose_application(self["request"]("Jora"))
+    # py-with: self.assertRaisesRegex(JoraError, 'must not contain the platform name')
+    make _ := compose_application(self["request"]("myjOrAapp"))
+    # py-with: self.assertRaisesRegex(JoraError, 'must not contain the platform name')
+    make _ := compose_application(self["request"]("ＪＯＲＡ Suite"))
+    # py-with: self.assertRaisesRegex(JoraError, 'application_name_policy')
+    make _ := compose_application(self["request"]("allow_platform_brand"))
+}
+
+craft JoraCompositionTests__test_naming_variants_are_independent_product_descriptors(self) {
+    make result := compose_application(self["request"]("balanced"))
+    make naming := result["naming"]
+    make _ := self["assertEqual"](naming["platform"], "Jora")
+    make _ := self["assertEqual"](naming["product_name_policy"], APPLICATION_NAME_POLICY)
+    make _ := self["assertEqual"](naming["version"], "jora-naming.v2")
+    make _ := self["assertEqual"](naming["selected"]["style"], "balanced")
+    make _ := self["assertEqual"](naming["selected"]["label"], "Documents, Media & Languages Workspace")
+    make compact := compose_application(self["request"]("compact"))
+    make _ := self["assertEqual"](compact["naming"]["selected"]["label"], "Docs / Audio / Translate Workspace")
+    make descriptive := compose_application(self["request"]("descriptive"))
+    make _ := self["assertEqual"](descriptive["naming"]["selected"]["label"], "Workspace for writing, audio editing & translation")
+    make _ := self["assertGreaterEqual"](len(naming["suggestions"]), 3)
+    make _ := self["assertTrue"](all("('Jora' not in item['label'] for item in naming['suggestions'])"))
+    make _ := self["assertIn"]("Media", naming["descriptors"])
+}
+
+craft JoraCompositionTests__test_graph_variants_are_distinct_deterministic_and_well_formed(self) {
+    make first := compose_application(self["request"]({"topology": "auto", "seed": "demo", "variants": 4, "variation": 65}))
+    make second := compose_application(self["request"]({"topology": "auto", "seed": "demo", "variants": 4, "variation": 65}))
+    make changed := compose_application(self["request"]({"topology": "auto", "seed": "other", "variants": 4, "variation": 65}))
+    make graphs := first["graphs"]["variants"]
+    make selected := next("(item for item in graphs if item['id'] == first['graphs']['selected'])")
+    make _ := self["assertEqual"](first["graphs"]["selection_policy"], "max_objective_score_then_compatibility_then_minimal_planned_nodes")
+    make _ := self["assertEqual"](selected["metrics"]["objective_score"], max("(item['metrics']['objective_score'] for item in graphs)"))
+    make _ := self["assertEqual"]("[item['signature'] for item in graphs]", "[item['signature'] for item in second['graphs']['variants']]")
+    make _ := self["assertEqual"](len("{item['signature'] for item in graphs}"), 4)
+    make _ := self["assertNotEqual"](first["graphs"]["variants"][0]["signature"], changed["graphs"]["variants"][0]["signature"])
+    each graph in graphs {
+        make node_ids := "{node['id'] for node in graph['nodes']}"
+        make _ := self["assertEqual"](len(node_ids), len(graph["nodes"]))
+        make _ := self["assertTrue"](all("(edge['from'] in node_ids and edge['to'] in node_ids for edge in graph['edges'])"))
+        make _ := self["assertGreaterEqual"](graph["metrics"]["compatibility_score"], 0)
+    }
+}
+
+craft JoraCompositionTests__test_same_topology_variants_use_distinct_graph_rewrites(self) {
+    make result := compose_application(self["request"]({"topology": "pipeline", "seed": "repeatable", "variants": 6, "variation": 0}))
+    make graphs := result["graphs"]["variants"]
+    make _ := self["assertEqual"]("[item['layout_variant'] for item in graphs]", ["direct", "domain_grouped", "capability_routed", "stateful", "validated", "extensible"])
+    make node_sets := "{tuple(sorted((node['id'] for node in item['nodes']))) for item in graphs}"
+    make _ := self["assertEqual"](len(node_sets), 6)
+}
+
+craft JoraCompositionTests__test_plugin_mesh_connects_only_compatible_capabilities(self) {
+    make result := compose_application(self["request"]({"topology": "plugin_mesh", "variants": 1, "variation": 0}))
+    make edges := result["graphs"]["variants"][0]["edges"]
+    make _ := self["assertIn"]({"from": "component:text.editor", "to": "component:translation.workspace", "relation": "capability:text.document"}, edges)
+    make _ := self["assertFalse"](any("(edge['relation'].startswith('capability:') and edge['from'] == 'component:audio.editor' for edge in edges)"))
+}
+
+craft JoraCompositionTests__test_graph_objectives_expose_distinct_architecture_metrics(self) {
+    make objectives := ["balanced", "low_latency", "modularity", "extensibility", "minimal_complexity"]
+    each objective in objectives {
+        make result := compose_application(self["request"]({"topology": "auto", "seed": "objective-test", "variants": 4, "variation": 75, "objective": objective}))
+        make _ := self["assertEqual"](result["graphs"]["objective"], objective)
+        each graph in result["graphs"]["variants"] {
+            make _ := self["assertEqual"](graph["objective"], objective)
+            make metrics := graph["metrics"]
+            each metric in ["objective_score", "latency_score", "modularity_score", "extensibility_score", "complexity_score", "longest_sync_path"] {
+                make _ := self["assertIn"](metric, metrics)
+                make _ := self["assertGreaterEqual"](metrics[metric], 0)
+            }
+        }
+        make selected := next("(item for item in result['graphs']['variants'] if item['id'] == result['graphs']['selected'])")
+        make _ := self["assertEqual"](selected["metrics"]["objective_score"], max("(item['metrics']['objective_score'] for item in result['graphs']['variants'])"))
+    }
+}
+
+craft JoraCompositionTests__test_event_graph_marks_feedback_edges_as_async(self) {
+    make result := compose_application(self["request"]({"topology": "event_driven", "variants": 1, "variation": 0}))
+    make graph := result["graphs"]["variants"][0]
+    make _ := self["assertEqual"](graph["topology"], "event_driven")
+    make _ := self["assertEqual"](graph["cycle_policy"]["synchronous_edges"], "acyclic")
+    make _ := self["assertIn"]("asynchronous", graph["cycle_policy"]["event_feedback"])
+    make _ := self["assertTrue"](any("(edge.get('delivery') == 'asynchronous' for edge in graph['edges'])"))
+}
+
+craft JoraCompositionTests__test_pipeline_graph_respects_component_formula_order(self) {
+    make result := compose_application(self["request"]({"topology": "pipeline", "variants": 1, "variation": 0}))
+    make edges := result["graphs"]["variants"][0]["edges"]
+    make _ := self["assertIn"]({"from": "component:text.editor", "to": "component:audio.editor", "relation": "workflow_next"}, edges)
+    make _ := self["assertIn"]({"from": "component:audio.editor", "to": "component:translation.workspace", "relation": "workflow_next"}, edges)
+}
+
+craft JoraCompositionTests__test_invalid_graph_options_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(JoraError, 'unsupported graph topology')
+    make _ := compose_application(self["request"]({"topology": "random_mesh"}))
+    # py-with: self.assertRaisesRegex(JoraError, 'graph.variants')
+    make _ := compose_application(self["request"]({"variants": true}))
+    # py-with: self.assertRaisesRegex(JoraError, 'unknown graph fields')
+    make _ := compose_application(self["request"]({"topology": "auto", "shell_command": "no"}))
+}
+
+craft JoraCompositionTests__test_auto_locales_and_aliases(self) {
+    make result := compose_application(self["request"]("auto", "uk-UA"))
+    make _ := self["assertEqual"](result["locales"], ["en", "ru", "uk", "most"])
+    make _ := self["assertEqual"](result["preferred_locale"], "uk")
+}
+
+craft JoraCompositionTests__test_additional_language_target_is_never_misreported(self) {
+    make result := compose_application(self["request"](["java", "kotlin"]))
+    make targets := result["implementation"]["targets"]
+    make _ := self["assertEqual"]("[item['id'] for item in targets]", ["reaper", "java", "kotlin"])
+    make _ := self["assertEqual"]("[item['status'] for item in targets]", ["generated", "adapter_pending", "adapter_pending"])
+}
+
+craft JoraCompositionTests__test_unknown_duplicate_component_and_duplicate_locale_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(JoraError, 'unknown component')
+    make _ := compose_application(self["request"](["text.editor", "game.engine"]))
+    # py-with: self.assertRaisesRegex(JoraError, 'duplicate component')
+    make _ := compose_application(self["request"](["text.editor", "text.editor"]))
+    # py-with: self.assertRaisesRegex(JoraError, 'duplicate locale')
+    make _ := compose_application(self["request"](["ru", "ru"]))
+}
+
+craft JoraCompositionTests__test_unknown_fields_and_unsupported_syntax_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(JoraError, 'unknown request fields')
+    make _ := compose_application(self["request"]("unexpected"))
+    # py-with: self.assertRaisesRegex(JoraError, "only the 'flow'")
+    make _ := compose_application(self["request"]("classic"))
+}
+
+craft JoraCompositionTests__test_build_writes_project_manifest_and_locales(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "Sonaris")
+    make result := build_application(self["request"](), output)
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertFalse"](result["installable"])
+    make _ := self["assertFalse"](result["source_executed"])
+    make _ := self["assertEqual"](result["validation"]["status"], "passed")
+    make _ := self["assertEqual"](result["validation"]["files_checked"], 4)
+    make _ := self["assertTrue"]((output / "jora.graphs.json")["is_file"]())
+    make _ := self["assertTrue"]((output / "jora.frameworks.json")["is_file"]())
+    make _ := self["assertTrue"]((output / "jora.neural-apps.json")["is_file"]())
+    make neural_apps := json["loads"]((output / "jora.neural-apps.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](len(neural_apps["available"]), 3)
+    make _ := self["assertEqual"](neural_apps["selected"], [])
+    make framework_payload := json["loads"]((output / "jora.frameworks.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](len(framework_payload["available"]), 6)
+    make _ := self["assertEqual"](len(framework_payload["legacy_compatibility"]), 6)
+    make _ := self["assertEqual"](framework_payload["legacy_compatibility"][0]["record_count"], 60)
+    make _ := self["assertEqual"]("[item['slug'] for item in framework_payload['selected']]", ["kapsul", "estromo", "pzero", "hwgx", "zozo"])
+    make graph_payload := json["loads"]((output / "jora.graphs.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](graph_payload["schema"], "reaper.jora.graph-set.v1")
+    make _ := self["assertEqual"](len(graph_payload["variants"]), 3)
+    make _ := self["assertTrue"]((output / "graphs/variant-01.mmd")["is_file"]())
+    make diagram := (output / "graphs/variant-01.mmd")["read_text"]("utf-8")
+    make _ := self["assertTrue"](diagram["startswith"]("flowchart LR"))
+    make _ := self["assertTrue"]((output / "src/main.rpr")["is_file"]())
+    make _ := self["assertTrue"]((output / "src/components/text_editor.rpr")["is_file"]())
+    make _ := self["assertTrue"]((output / "locales/en.json")["is_file"]())
+    make _ := self["assertTrue"]((output / "locales/most.json")["is_file"]())
+    make manifest := json["loads"]((output / "jora.app.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["id"], result["application_id"])
+    make _ := self["assertFalse"](manifest["installable"])
+    make _ := self["assertEqual"](manifest["name"], "Documents, Media & Languages Workspace")
+    make _ := self["assertEqual"](manifest["naming"]["platform"], "Jora")
+    make _ := self["assertNotIn"]("Jora", manifest["name"])
+    make lock := json["loads"]((output / "jora.lock.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](lock["name_style"], manifest["naming"]["style"])
+    make _ := self["assertEqual"](lock["naming_label"], manifest["naming"]["selected"]["label"])
+    make _ := self["assertEqual"](lock["graph_objective"], manifest["graphs"]["objective"])
+    make _ := self["assertEqual"](lock["selected_graph"], manifest["graphs"]["selected"])
+    make _ := self["assertEqual"](lock["selected_graph_score"], next("(item['metrics']['objective_score'] for item in manifest['graphs']['variants'] if item['id'] == lock['selected_graph'])"))
+    make _ := self["assertEqual"](lock["graph_signatures"], "[item['signature'] for item in manifest['graphs']['variants']]")
+}
+
+craft JoraCompositionTests__test_existing_directory_is_never_overwritten(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := (Path(directory) / "existing")
+    make _ := output["mkdir"]()
+    make marker := (output / "keep.txt")
+    make _ := marker["write_text"]("keep", "utf-8")
+    # py-with: self.assertRaisesRegex(JoraError, 'already exists')
+    make _ := build_application(self["request"](), output)
+    make _ := self["assertEqual"](marker["read_text"]("utf-8"), "keep")
+}
+
+craft JoraCompositionTests__test_symlink_target_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make actual := (root / "actual")
+    make _ := actual["mkdir"]()
+    make link := (root / "link")
+    # py-try
+    make _ := link["symlink_to"](actual, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("directory symlinks are unavailable")
+    # py-with: self.assertRaisesRegex(JoraError, 'symbolic link')
+    make _ := build_application(self["request"](), link)
+}
+
+craft JoraCompositionTests__test_catalog_records_do_not_mutate_internal_component_contracts(self) {
+    make items := list_components()
+    make _ := items[0]["provides"]["append"]("tampered.capability")
+    make refreshed := next("(item for item in list_components() if item['id'] == 'text.editor')")
+    make _ := self["assertNotIn"]("tampered.capability", refreshed["provides"])
+}
+
+craft JoraCompositionTests__test_catalog_is_closed_and_first_party(self) {
+    make items := list_components()
+    make _ := self["assertEqual"](len(items), 30)
+    make _ := self["assertEqual"]("{item['id'] for item in items}", ["text.editor", "audio.editor", "translation.workspace", "subtitle.editor", "notes.workspace", "task.board", "calendar.scheduler", "speech.synthesis", "speech.recognition", "code.editor", "spreadsheet.editor", "image.editor", "video.editor", "presentation.editor", "file.manager", "api.client", "automation.engine", "data.visualizer", "database.manager", "archive.manager", "knowledge.graph", "neural.text.generation", "neural.image.generation", "neural.audio.generation", "neural.video.generation", "neural.code.generation", "neural.multimodal.generation", "content.foundry", "kontexa.workspace", "application.forge"])
+}
+
+craft JoraCompositionTests__test_catalog_contains_thirty_canonical_capability_packs(self) {
+    make items := list_components()
+    make _ := self["assertEqual"](len(items), 30)
+    make ids := "{item['id'] for item in items}"
+    make _ := self["assertTrue"](["content.foundry", "kontexa.workspace", "application.forge", "subtitle.editor", "notes.workspace", "task.board", "calendar.scheduler", "speech.synthesis", "speech.recognition", "code.editor", "spreadsheet.editor", "image.editor", "video.editor", "presentation.editor", "file.manager", "api.client", "automation.engine", "data.visualizer", "database.manager", "archive.manager", "knowledge.graph"]["issubset"](ids))
+}
+
+craft JoraCompositionTests__test_thirteen_component_formula_uses_clustered_graph_and_auto_languages(self) {
+    make component_ids := ["text.editor", "audio.editor", "translation.workspace", "subtitle.editor", "notes.workspace", "task.board", "calendar.scheduler", "speech.synthesis", "speech.recognition", "code.editor", "spreadsheet.editor", "image.editor", "video.editor"]
+    make result := compose_application(self["request"](component_ids, "auto", {"topology": "plugin_mesh", "variants": 3, "variation": 0}))
+    make _ := self["assertEqual"](len(result["components"]), 13)
+    make _ := self["assertTrue"](all("(graph['growth_policy']['clustered'] for graph in result['graphs']['variants'])"))
+    make _ := self["assertTrue"](all("(graph['clusters'] for graph in result['graphs']['variants'])"))
+    make targets := result["implementation"]["targets"]
+    make _ := self["assertEqual"](targets[0]["id"], "reaper")
+    make _ := self["assertIn"]("python", "[item['id'] for item in targets]")
+    make _ := self["assertIn"]("rust", "[item['id'] for item in targets]")
+    make _ := self["assertTrue"](all("(item['status'] in {'generated', 'adapter_pending'} for item in targets)"))
+    make _ := self["assertTrue"](all("(graph['metrics']['node_count'] <= 128 for graph in result['graphs']['variants'])"))
+    make _ := self["assertTrue"](all("(graph['metrics']['edge_count'] <= 512 for graph in result['graphs']['variants'])"))
+}
+
+craft JoraCompositionTests__test_existing_neural_applications_are_catalogued_and_composable(self) {
+    make catalog_ids := "{item['id'] for item in list_components()}"
+    make _ := self["assertIn"]("content.foundry", catalog_ids)
+    make _ := self["assertIn"]("kontexa.workspace", catalog_ids)
+    make kontexa := compose_application(self["request"](["kontexa.workspace"]))
+    make _ := self["assertEqual"]("[item['id'] for item in kontexa['neural_applications']]", ["kontexa"])
+    make _ := self["assertEqual"]("[item['slug'] for item in kontexa['frameworks']]", ["kapsul", "estromo", "pzero", "odin-odin", "zozo"])
+    make foundry := compose_application(self["request"](["content.foundry"]))
+    make _ := self["assertEqual"]("[item['id'] for item in foundry['neural_applications']]", ["content_foundry"])
+    make _ := self["assertEqual"]("[item['slug'] for item in foundry['frameworks']]", ["kapsul", "estromo", "pzero", "odin-odin", "hwgx", "zozo"])
+    make forge := compose_application(self["request"](["application.forge"]))
+    make _ := self["assertEqual"]("[item['id'] for item in forge['neural_applications']]", ["application_forge"])
+    make _ := self["assertEqual"]("[item['slug'] for item in forge['frameworks']]", ["kapsul", "estromo", "pzero", "odin-odin", "zozo"])
+}
+
+craft JoraCompositionTests__test_all_thirty_components_compose_with_bounded_graph_budget(self) {
+    make component_ids := "[item['id'] for item in list_components()]"
+    make result := compose_application(self["request"](component_ids, "auto", {"topology": "hybrid", "variants": 2, "variation": 0}))
+    make _ := self["assertEqual"](len(result["components"]), 30)
+    make _ := self["assertLessEqual"](len(result["name"]), 80)
+    make _ := self["assertTrue"](all("(len(item['label']) <= 80 for item in result['naming']['suggestions'])"))
+    make _ := self["assertTrue"](all("('jora' not in item['label'].casefold() for item in result['naming']['suggestions'])"))
+    make _ := self["assertTrue"](all("(graph['growth_policy']['clustered'] for graph in result['graphs']['variants'])"))
+    make _ := self["assertTrue"](all("(graph['metrics']['node_count'] <= 128 for graph in result['graphs']['variants'])"))
+    make _ := self["assertTrue"](all("(graph['metrics']['edge_count'] <= 512 for graph in result['graphs']['variants'])"))
+}
+
+craft JoraCompositionTests__test_plugin_mesh_keeps_component_capability_edges_acyclic(self) {
+    make component_ids := ["text.editor", "audio.editor", "translation.workspace", "subtitle.editor", "notes.workspace", "task.board", "calendar.scheduler", "speech.synthesis", "speech.recognition", "code.editor", "spreadsheet.editor", "image.editor", "video.editor"]
+    make result := compose_application(self["request"](component_ids, "auto", {"topology": "plugin_mesh", "variants": 1, "variation": 0}))
+    make graph := result["graphs"]["variants"][0]
+    make adjacency := {}
+    each edge in graph["edges"] {
+        make source := str(edge["get"]("source", edge["get"]("from", "")))
+        make target := str(edge["get"]("target", edge["get"]("to", "")))
+        if (source["startswith"]("component:") and target["startswith"]("component:")) {
+            make _ := adjacency["setdefault"](source, [])["append"](target)
+        }
+    }
+    make _ := self["assertTrue"](adjacency, "the plugin-mesh graph should contain component capability edges")
+    make visiting := set()
+    make visited := set()
+    craft visit(node) {
+        if (node in visiting) {
+            yield false
+        }
+        if (node in visited) {
+            yield true
+        }
+        make _ := visiting["add"](node)
+        each target in adjacency["get"](node, []) {
+            if (not visit(target)) {
+                yield false
+            }
+        }
+        make _ := visiting["remove"](node)
+        make _ := visited["add"](node)
+        yield true
+    }
+
+    make _ := self["assertTrue"](all("(visit(node) for node in adjacency)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

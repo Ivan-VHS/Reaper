@@ -1,0 +1,24 @@
+# Digital Necropolis NEXUS service registration conformance v1.
+import "../../policy/specs/nexus/services.rpr" as nexus
+
+assert(nexus["service_known"]("digital_necropolis"), "Digital Necropolis is registered in NEXUS")
+assert(nexus["service_maturity"]("digital_necropolis") == "specified", "service architecture is specified")
+assert(nexus["service_runtime_state"]("digital_necropolis") == "not_implemented", "native daemon is not falsely marked implemented")
+assert(nexus["service_dependency_allowed"]("digital_necropolis", "kernel_core"), "service may depend on kernel contracts")
+assert(nexus["service_dependency_allowed"]("digital_necropolis", "nexus_shell"), "service may depend on native shell integration")
+assert(nexus["service_dependency_allowed"]("digital_necropolis", "security_module"), "service may depend on capability security")
+assert(not nexus["service_dependency_allowed"]("digital_necropolis", "network_stack"), "network stack is not a default dependency")
+
+make descriptor := [
+    "digital_necropolis", "Ivan-VHS/Dak", "specified", "not_implemented",
+    ["kernel_core", "nexus_shell", "security_module"], 65536, 300000
+]
+assert(nexus["service_descriptor_valid"](descriptor), "Digital Necropolis service descriptor validates")
+
+assert(nexus["activation_gate"](false, true, true, true, true) == "blocked-process-model", "service waits for an actual process model")
+assert(nexus["activation_gate"](true, false, true, true, true) == "blocked-service-supervisor", "service waits for supervisor")
+assert(nexus["activation_gate"](true, true, false, true, true) == "blocked-authenticated-ipc", "service waits for authenticated IPC")
+assert(nexus["activation_gate"](true, true, true, false, true) == "blocked-kernel-capabilities", "service waits for native capability enforcement")
+assert(nexus["activation_gate"](true, true, true, true, false) == "blocked-implementation-evidence", "service requires implementation test evidence")
+
+emit "DAK_DIGITAL_NECROPOLIS_NEXUS:PASS"

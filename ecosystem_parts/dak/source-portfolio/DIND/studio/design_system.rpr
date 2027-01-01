@@ -1,0 +1,42 @@
+import "brand.rpr" as brand
+
+# Editorial Noir design system: typography, rhythm, shape and motion.
+# Color authority stays in brand.rpr so Mora/Duck and DIND remain coherent.
+export craft color_tokens() {
+    yield brand.theme_tokens()
+}
+
+export craft typography_tokens() {
+    yield [
+        ["display", "Inter Display", 32, 700, "tight"],
+        ["heading", "Inter Display", 20, 650, "tight"],
+        ["subheading", "Inter", 14, 600, "normal"],
+        ["body", "Inter", 13, 400, "normal"],
+        ["caption", "Inter", 11, 450, "normal"],
+        ["micro", "IBM Plex Mono", 10, 500, "normal"],
+        ["numeric", "IBM Plex Mono", 12, 500, "tabular"]
+    ]
+}
+
+export craft spacing_tokens() {
+    yield [["unit", 4], ["xs", 4], ["sm", 8], ["md", 12], ["lg", 16], ["xl", 24], ["2xl", 32], ["3xl", 48]]
+}
+
+export craft shape_tokens() {
+    yield [["panel", 10], ["card", 8], ["control", 6], ["pill", 999], ["hairline", 1]]
+}
+
+export craft motion_tokens() {
+    yield [
+        ["instant", 0],
+        ["micro", 90],
+        ["standard", 160],
+        ["panel", 220],
+        ["easing", "standard-decelerate"],
+        ["reduced-motion", "disable-nonessential"]
+    ]
+}
+
+export craft design_system_valid() {
+    yield brand.brand_contract_valid() and len(color_tokens()) == 8 and len(typography_tokens()) == 7 and len(spacing_tokens()) == 8 and len(shape_tokens()) == 5 and len(motion_tokens()) == 6
+}

@@ -1,0 +1,54 @@
+# Temporal consistency context between frames, chunks and adjacent shots.
+# This module creates constraints and hand-off metadata; visual verification is provider/host work.
+
+export craft build_continuity_context(project, shot, previous_shot_id, previous_last_frame_ref) {
+    make same_identity := len(shot["character_lock"]) > 0
+    yield {
+        "schema": "dind.temporal_context.v1",
+        "project_seed": project["seed"],
+        "shot_seed": shot["seed"],
+        "style_id": shot["style_id"],
+        "character_lock": shot["character_lock"],
+        "reference_images": shot["reference_images"],
+        "previous_shot_id": previous_shot_id,
+        "previous_last_frame_ref": previous_last_frame_ref,
+        "identity_lock_required": same_identity,
+        "lock_costume": true,
+        "lock_palette": true,
+        "lock_scene_geometry": true,
+        "preserve_camera_axis": true,
+        "temporal_consistency": "high",
+        "chunk_overlap_frames": 8,
+        "transition_reference_policy": "last_frame_and_character_sheet"
+    }
+}
+
+export craft build_frame_constraints(project, shot) {
+    yield {
+        "fps": project["fps"],
+        "same_character_model": true,
+        "same_costume": true,
+        "same_color_script": true,
+        "same_location_layout": true,
+        "joint_kinematics": "plausible",
+        "hand_structure": "five_fingers_when_visible",
+        "motion_continuity": "preserve_velocity_and_direction",
+        "style_id": shot["style_id"]
+    }
+}
+
+export craft validate_temporal_report(expected, report) {
+    when report["identity_consistency"] < expected["minimum_identity_consistency"] {
+        yield ["REVIEW", "DIND-TEMP-001: identity consistency below threshold"]
+    }
+    when report["flicker_score"] > expected["maximum_flicker_score"] {
+        yield ["REVIEW", "DIND-TEMP-002: temporal flicker exceeds threshold"]
+    }
+    when report["missing_frames"] > 0 {
+        yield ["REJECT", "DIND-TEMP-003: output contains missing frames"]
+    }
+    when report["frame_count"] != expected["frame_count"] {
+        yield ["REJECT", "DIND-TEMP-004: frame count mismatch"]
+    }
+    yield ["PASS", {"identity_consistency": report["identity_consistency"], "flicker_score": report["flicker_score"]}]
+}

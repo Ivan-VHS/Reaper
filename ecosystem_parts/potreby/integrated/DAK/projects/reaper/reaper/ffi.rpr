@@ -1,0 +1,177 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/ffi.py
+# Target language: Reaper (.rpr)
+
+# Opt-in C ABI bridge and the Pytyliki memory/core ABI adapter.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import ReaperRuntimeError
+make ABI_TYPES := {"void": nothing, "i8": ctypes["c_int8"], "u8": ctypes["c_uint8"], "i16": ctypes["c_int16"], "u16": ctypes["c_uint16"], "i32": ctypes["c_int32"], "u32": ctypes["c_uint32"], "i64": ctypes["c_int64"], "u64": ctypes["c_uint64"], "f32": ctypes["c_float"], "f64": ctypes["c_double"], "bool": ctypes["c_bool"], "size_t": ctypes["c_size_t"], "cstr": ctypes["c_char_p"]}
+# class FfiError(ReaperRuntimeError)
+# pass
+# class NativeFunction
+make __reaper_native__ := true
+craft NativeFunction____init__(self, library, symbol, result_type, argument_types) {
+    # py-assign: self.library = library
+    vary _tmp_assign := library
+    # py-assign: self.symbol = symbol
+    change _tmp_assign := symbol
+    # py-assign: self.result_type = result_type
+    change _tmp_assign := result_type
+    # py-assign: self.argument_types = argument_types
+    change _tmp_assign := argument_types
+    # py-try
+    # py-assign: self.function = getattr(library.handle, symbol)
+    change _tmp_assign := getattr(library["handle"], symbol)
+    # py-except AttributeError
+    # py-stmt: raise FfiError(f'native symbol not found: {symbol}') from error
+    # py-assign: self.function.restype = ABI_TYPES[result_type]
+    change _tmp_assign := ABI_TYPES[result_type]
+    # py-assign: self.function.argtypes = [ABI_TYPES[item] for item in argument_types]
+    change _tmp_assign := "[ABI_TYPES[item] for item in argument_types]"
+}
+
+craft NativeFunction____call__(self) {
+    if self["library"]["closed"] {
+        # py-stmt: raise FfiError('native library handle is closed')
+    }
+    if (len(arguments) != len(self["argument_types"])) {
+        # py-stmt: raise FfiError(f'{self.symbol} expects {len(self.argument_types)} argument(s)')
+    }
+    make converted := []
+    each _item in zip(arguments, self["argument_types"]) {
+        if (kind == "cstr") {
+            if (not isinstance(value, [str, bytes])) {
+                # py-stmt: raise FfiError('cstr arguments must be text')
+            }
+            make _ := converted["append"](pick(isinstance(value, str), value["encode"]("utf-8"), value))
+        } else {
+            make _ := converted["append"](value)
+        }
+    }
+    # py-try
+    make result := self["function"]()
+    # py-except (TypeError, ValueError, OSError)
+    # py-stmt: raise FfiError(f'native call {self.symbol} failed: {error}') from error
+    if ((self["result_type"] == "cstr") and (result != nothing)) {
+        yield result["decode"]("utf-8", "replace")
+    }
+    yield result
+}
+
+# class CAbiLibrary
+craft CAbiLibrary____init__(self, path) {
+    make target := Path(path)["expanduser"]()["resolve"]()
+    if (not target["is_file"]()) {
+        # py-stmt: raise FfiError(f'native library does not exist: {target}')
+    }
+    # py-try
+    # py-assign: self.handle = ctypes.CDLL(str(target))
+    vary _tmp_assign := ctypes["CDLL"](str(target))
+    # py-except OSError
+    # py-stmt: raise FfiError(f'cannot load native library {target}: {error}') from error
+    # py-assign: self.path = str(target)
+    change _tmp_assign := str(target)
+    # py-assign: self.closed = False
+    change _tmp_assign := false
+}
+
+craft CAbiLibrary__bind(self, symbol, result_type, argument_types) {
+    if self["closed"] {
+        # py-stmt: raise FfiError('native library handle is closed')
+    }
+    change result_type := result_type["strip"]()["lower"]()
+    if (not (result_type in ABI_TYPES)) {
+        # py-stmt: raise FfiError(f'unsupported C ABI return type: {result_type}')
+    }
+    make args := "[part.strip().lower() for part in argument_types.split(',') if part.strip()]"
+    if any("(part not in ABI_TYPES or part == 'void' for part in args)") {
+        # py-stmt: raise FfiError('unsupported C ABI argument type')
+    }
+    if ((not symbol) or (not symbol["isidentifier"]())) {
+        # py-stmt: raise FfiError('native symbol must be a C identifier')
+    }
+    yield NativeFunction(self, symbol, result_type, args)
+}
+
+craft CAbiLibrary__close(self) {
+    # py-assign: self.closed = True
+    vary _tmp_assign := true
+}
+
+# class PytylikiBridge
+# Typed adapter for the current Pytyliki C ABI v1 numerical contract.
+#
+#     The native module owns ABI signatures and finite/bounded vector checks.
+#     This handle only adds lifecycle semantics for Reaper programs.
+#
+craft PytylikiBridge____init__(self, path) {
+    make target := Path(path)["expanduser"]()
+    if (not target["is_absolute"]()) {
+        # py-stmt: raise FfiError('Pytyliki library path must be absolute and explicit')
+    }
+    # py-try
+    make resolved := target["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise FfiError(f'Pytyliki native library does not exist: {target}') from error
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise FfiError(f'Pytyliki native library path is not a file: {resolved}')
+    }
+    # py-try
+    # py-import: from .native import _load_library
+    make _ := _load_library(str(resolved))
+    # py-except (OSError, TypeError, ValueError)
+    # py-stmt: raise FfiError(f'cannot validate Pytyliki C ABI v1 library: {error}') from error
+    # py-assign: self.path = str(resolved)
+    vary _tmp_assign := str(resolved)
+    # py-assign: self.closed = False
+    change _tmp_assign := false
+}
+
+craft PytylikiBridge___ensure_open(self) {
+    if self["closed"] {
+        # py-stmt: raise FfiError('Pytyliki library handle is closed')
+    }
+}
+
+craft PytylikiBridge__norm(self, values) {
+    make _ := self["_ensure_open"]()
+    # py-import: from .native import pytyliki_norm
+    # py-try
+    yield pytyliki_norm(values, self["path"])
+    # py-except (TypeError, ValueError, OSError)
+    # py-stmt: raise FfiError(f'Pytyliki norm failed: {error}') from error
+}
+
+craft PytylikiBridge__dot(self, left, right) {
+    make _ := self["_ensure_open"]()
+    # py-import: from .native import pytyliki_dot
+    # py-try
+    yield pytyliki_dot(left, right, self["path"])
+    # py-except (TypeError, ValueError, OSError)
+    # py-stmt: raise FfiError(f'Pytyliki dot product failed: {error}') from error
+}
+
+craft PytylikiBridge__distance(self, left, right) {
+    make _ := self["_ensure_open"]()
+    # py-import: from .native import pytyliki_distance
+    # py-try
+    yield pytyliki_distance(left, right, self["path"])
+    # py-except (TypeError, ValueError, OSError)
+    # py-stmt: raise FfiError(f'Pytyliki distance failed: {error}') from error
+}
+
+craft PytylikiBridge__orthogonal(self, left, right, tolerance) {
+    make _ := self["_ensure_open"]()
+    # py-import: from .native import pytyliki_orthogonal
+    # py-try
+    yield pytyliki_orthogonal(left, right, tolerance, self["path"])
+    # py-except (TypeError, ValueError, OSError)
+    # py-stmt: raise FfiError(f'Pytyliki orthogonality check failed: {error}') from error
+}
+
+craft PytylikiBridge__close(self) {
+    # py-assign: self.closed = True
+    vary _tmp_assign := true
+}

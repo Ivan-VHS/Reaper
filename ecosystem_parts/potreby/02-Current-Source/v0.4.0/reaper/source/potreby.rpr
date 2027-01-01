@@ -1,0 +1,225 @@
+# ПОТРЕБЫ — public Reaper game API.
+# The timed v2 controller remains available alongside the strict contact/recovery mode.
+
+import "potreby_runtime_governor.rpr" as runtime
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+import "potreby_ai.rpr" as ai
+import "potreby_arcade.rpr" as arcade
+import "potreby_round_8slots_v2.rpr" as round8_timed
+import "potreby_round_8slots.rpr" as round8_contact
+import "potreby_time.rpr" as time
+import "potreby_replay.rpr" as replay
+import "potreby_scene.rpr" as scene
+import "potreby_stage_omega.rpr" as omega
+
+export craft roster() {
+    yield data["fighter_definitions"]()
+}
+
+export craft arenas() {
+    yield data["stage_definitions"]()
+}
+
+export craft campaign() {
+    yield data["arcade_levels"]()
+}
+
+export craft new_local_match(player_id, opponent_id, stage_id) {
+    yield engine["make_world"](player_id, opponent_id, stage_id)
+}
+
+export craft new_cpu_match(player_id, cpu_id, stage_id) {
+    yield engine["make_world"](player_id, cpu_id, stage_id)
+}
+
+export craft tick_local(world, player1_input, player2_input) {
+    yield engine["step_world"](world, player1_input, player2_input)
+}
+
+export craft tick_cpu(world, human_input, difficulty) {
+    yield ai["step_vs_cpu"](world, human_input, difficulty)
+}
+
+export craft launch_arcade(player_id, level_number) {
+    yield arcade["launch_arcade_level"](player_id, level_number)
+}
+
+# Arcade session row: [world, level_record, difficulty, reward, dialogue].
+export craft tick_arcade(session, human_input) {
+    make world := ai["step_vs_cpu"](session[0], human_input, session[2])
+    yield [world, session[1], session[2], session[3], session[4]]
+}
+
+export craft arcade_completion(session) {
+    yield arcade["arcade_result"](session)
+}
+
+export craft start_next_round(world) {
+    yield engine["next_round"](world)
+}
+
+# Backward-compatible timed v2 API.
+export craft make_eight_slot_plan(picks) {
+    yield round8_timed["make_plan"](picks)
+}
+
+export craft new_eight_slot_round(p1_plan, p2_plan, p1, p2, min_touch_gap) {
+    yield round8_timed["new_round"](p1_plan, p2_plan, p1, p2, min_touch_gap)
+}
+
+export craft tick_eight_slot_round(state, dt) {
+    yield round8_timed["step_round"](state, dt)
+}
+
+# Strict eight-slot hop/contact/recovery API matching the contact-first ruleset.
+export craft new_eight_slot_contact_round(p1_body, p2_body, touch_epsilon) {
+    yield round8_contact["make_round_state"](p1_body, p2_body, touch_epsilon)
+}
+
+export craft begin_eight_slot_contact_round(state, p1_picks, p2_picks) {
+    yield round8_contact["start_round"](state, p1_picks, p2_picks)
+}
+
+export craft tick_eight_slot_contact_round(state, dt) {
+    yield round8_contact["step_round"](state, dt)
+}
+
+export craft simulation_rate_hz() {
+    yield time["tick_rate_hz"]()
+}
+
+export craft replay_header(seed, stage_id, player1_id, player2_id) {
+    yield replay["make_replay_header"](seed, stage_id, player1_id, player2_id)
+}
+
+export craft replay_frame(tick, player1_input, player2_input, world) {
+    yield replay["make_replay_frame"](tick, player1_input, player2_input, world)
+}
+
+export craft replay_step(world, replay_record) {
+    yield replay["apply_replay_frame"](world, replay_record)
+}
+
+export craft scene_layers(profile_id) {
+    yield scene["scene_layers"](profile_id)
+}
+
+
+# Public performance/replay diagnostics. The fighting simulation remains fixed
+# at 60 Hz; the 730 ms pulse is only for monitoring and never retimes a match.
+export craft performance_telemetry_interval_ms() {
+    yield runtime["potreby_telemetry_interval_ms"]()
+}
+
+export craft performance_frame_band(sample) {
+    yield runtime["potreby_frame_band"](sample)
+}
+
+export craft replay_checkpoint_decision(expected_tick, actual_tick,
+                                        expected_checksum, actual_checksum) {
+    yield runtime["potreby_replay_guard"](
+        expected_tick, actual_tick, expected_checksum, actual_checksum
+    )
+}
+
+export craft performance_history_append(history, sample, capacity) {
+    yield runtime["potreby_frame_history_push"](history, sample, capacity)
+}
+
+
+# Stage Omega public contract API. The host supplies read-only snapshots;
+# the native C++ combat core remains the source of authoritative match state.
+export craft stage_omega_config() {
+    yield omega["default_config"]()
+}
+
+export craft stage_omega_config_valid(config) {
+    yield omega["config_valid"](config)
+}
+
+export craft stage_omega_plan_valid(plan) {
+    yield omega["plan_valid"](plan)
+}
+
+export craft stage_omega_snapshot_valid(snapshot, config) {
+    yield omega["snapshot_valid"](snapshot, config)
+}
+
+export craft stage_omega_make_state_vault(snapshot, config) {
+    yield omega["make_state_vault"](snapshot, config)
+}
+
+export craft stage_omega_state_vault_valid(vault) {
+    yield omega["state_vault_valid"](vault)
+}
+
+export craft stage_omega_state_vault_read(vault) {
+    yield omega["state_vault_read"](vault)
+}
+
+export craft stage_omega_state_vault_commit(vault, snapshot) {
+    yield omega["state_vault_commit"](vault, snapshot)
+}
+
+export craft stage_omega_make_signal_vault(capacity) {
+    yield omega["make_signal_vault"](capacity)
+}
+
+export craft stage_omega_signal_vault_valid(vault) {
+    yield omega["signal_vault_valid"](vault)
+}
+
+export craft stage_omega_event_valid(event) {
+    yield omega["event_valid"](event)
+}
+
+export craft stage_omega_signal_append(vault, event) {
+    yield omega["signal_vault_append"](vault, event)
+}
+
+export craft stage_omega_signal_seal(vault) {
+    yield omega["signal_vault_seal"](vault)
+}
+
+export craft stage_omega_signal_next(vault) {
+    yield omega["signal_dispatch_next"](vault)
+}
+
+export craft stage_omega_signal_finish_dispatch(vault) {
+    yield omega["signal_vault_finish_dispatch"](vault)
+}
+
+export craft stage_omega_make_execution_frame(state_vault, signal_vault) {
+    yield omega["make_execution_frame"](state_vault, signal_vault)
+}
+
+export craft stage_omega_execution_frame_valid(frame) {
+    yield omega["execution_frame_valid"](frame)
+}
+
+export craft stage_omega_make_execution_clock() {
+    yield omega["make_execution_clock"]()
+}
+
+export craft stage_omega_advance_host_clock(clock, elapsed_microseconds, config) {
+    yield omega["advance_host_clock"](clock, elapsed_microseconds, config)
+}
+
+export craft stage_omega_rng_next(seed) {
+    yield omega["rng_next"](seed)
+}
+
+export craft stage_omega_replay_header(seed, stage_id, player1_id, player2_id,
+                                       player1_plan, player2_plan) {
+    yield omega["make_replay_header"](
+        seed, stage_id, player1_id, player2_id, player1_plan, player2_plan
+    )
+}
+
+export craft stage_omega_replay_checkpoint(expected_tick, actual_tick,
+                                           expected_checksum, actual_checksum) {
+    yield omega["replay_checkpoint_decision"](
+        expected_tick, actual_tick, expected_checksum, actual_checksum
+    )
+}

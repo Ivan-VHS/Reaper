@@ -1,0 +1,8 @@
+# Converted from Python: integrated/Reaper/kontexa/__main__.py
+# Target language: Reaper (.rpr)
+
+# Run Kontexa as a local desktop-first application.
+# py-import: from .server import main
+if (__name__ == "__main__") {
+    make _ := main()
+}

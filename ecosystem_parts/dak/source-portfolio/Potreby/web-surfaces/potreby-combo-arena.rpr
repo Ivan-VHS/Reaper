@@ -1,0 +1,46 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.potreby.combo-arena", "ПОТРЕБЫ — Combo Arena", "web", 1920, 1080, "imperial-noir", "document",
+        [
+            ["potreby.combo.arena.root", "", "window", "root", "ПОТРЕБЫ — Combo Arena", "", "visible", 0, "potreby.match"],
+            ["potreby.combo.arena.header", "potreby.combo.arena.root", "header", "topbar", "Potreby Combo Arena", "", "visible", 0, ""],
+            ["potreby.combo.arena.main", "potreby.combo.arena.root", "workspace_grid", "content", "Combat arena and match interface", "", "visible", 0, "combat.session"],
+            ["potreby.combo.arena.arena", "potreby.combo.arena.main", "canvas", "primary", "Eight-cell combat arena and fighter positions", "", "visible", 0, "combat.board"],
+            ["potreby.combo.arena.player", "potreby.combo.arena.arena", "metric", "primary", "Player fighter health and status", "", "visible", 0, "combat.player"],
+            ["potreby.combo.arena.opponent", "potreby.combo.arena.arena", "metric", "primary", "Opponent fighter health and status", "", "visible", 0, "combat.opponent"],
+            ["potreby.combo.arena.history", "potreby.combo.arena.main", "list", "secondary", "Combat action history and round log", "", "visible", 0, "combat.history"],
+            ["potreby.combo.arena.section.1", "potreby.combo.arena.main", "article", "primary", "ПОТРЕБЫ", "", "visible", 0, ""],
+            ["potreby.combo.arena.section.2", "potreby.combo.arena.main", "article", "secondary", "ПОБЕДА!", "", "visible", 0, ""],
+            ["potreby.combo.arena.section.3", "potreby.combo.arena.main", "article", "secondary", "Твоя комбинация раунда", "", "visible", 0, ""],
+            ["potreby.combo.arena.section.4", "potreby.combo.arena.main", "article", "secondary", "Хроника столкновения", "", "visible", 0, ""],
+            ["potreby.combo.arena.section.5", "potreby.combo.arena.main", "article", "secondary", "Установка Potreby", "", "visible", 0, ""],
+            ["potreby.combo.arena.control.attack", "potreby.combo.arena.main", "button", "toolbar", "Напор и прямое попадание · УДАР", "potreby.combo.arena.action.attack", "visible", 1, "combat.input"],
+            ["potreby.combo.arena.control.feint", "potreby.combo.arena.main", "button", "toolbar", "Обман и обход защиты · ФИНТ", "potreby.combo.arena.action.feint", "visible", 2, "combat.input"],
+            ["potreby.combo.arena.control.block", "potreby.combo.arena.main", "button", "toolbar", "Защита и контратака · БЛОК", "potreby.combo.arena.action.block", "visible", 3, "combat.input"],
+            ["potreby.combo.arena.control.undo", "potreby.combo.arena.main", "button", "toolbar", "Отменить последний шаг", "potreby.combo.arena.action.undo", "visible", 4, "combat.input"],
+            ["potreby.combo.arena.control.clear", "potreby.combo.arena.main", "button", "toolbar", "Очистить последовательность", "potreby.combo.arena.action.clear", "visible", 5, "combat.input"],
+            ["potreby.combo.arena.control.start", "potreby.combo.arena.main", "button", "toolbar", "Запустить раунд", "potreby.combo.arena.action.start", "visible", 6, "combat.input"],
+            ["potreby.combo.arena.control.next", "potreby.combo.arena.main", "button", "toolbar", "Следующий бой", "potreby.combo.arena.action.next", "visible", 7, "combat.input"]
+        ],
+        [
+            ["potreby.combo.arena.action.attack", "command", "ui.write", false, "A", "combat.attack"],
+            ["potreby.combo.arena.action.feint", "command", "ui.write", false, "S", "combat.feint"],
+            ["potreby.combo.arena.action.block", "command", "ui.write", false, "D", "combat.block"],
+            ["potreby.combo.arena.action.undo", "reset", "ui.write", true, "", "combat.undo_step"],
+            ["potreby.combo.arena.action.clear", "reset", "ui.write", true, "", "combat.clear_round"],
+            ["potreby.combo.arena.action.start", "submit", "ui.write", false, "Enter", "combat.start_round"],
+            ["potreby.combo.arena.action.next", "submit", "ui.write", false, "", "combat.next_fight"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/Potreby", "Potreby_Combo_Arena.html", "c80422db844214a13a3add8d3334aa02532b147ed8d22b1e11d66ac676cd9e9f", "ПОТРЕБЫ — Combo Arena"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft combat_action_ids() { yield ["combat.attack", "combat.feint", "combat.block", "combat.undo_step", "combat.clear_round", "combat.start_round", "combat.next_fight"] }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

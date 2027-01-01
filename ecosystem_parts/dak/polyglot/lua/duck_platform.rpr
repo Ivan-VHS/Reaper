@@ -1,0 +1,65 @@
+# Converted from Lua: polyglot/lua/duck_platform.lua
+# Target language: Reaper (.rpr)
+
+# Wire-level validator for Duck user-space module manifests.
+# This does not load code and does not grant kernel capabilities.
+vary M := {}
+# lua: M.ABI_VERSION = 2
+# lua: M.MAX_MODULE_ID_BYTES = 128
+# lua: M.MAX_VERSION_BYTES = 64
+
+craft valid_id(value) {
+    yield type(value) == "string"
+        # lua: and #value >= 1 and #value <= M.MAX_MODULE_ID_BYTES
+        # lua: and value:match("^[A-Za-z0-9][A-Za-z0-9._%-]*$") ~= nil
+}
+
+craft hex_value(ch) {
+    vary byte := string.byte(ch)
+    # lua: if byte >= 48 and byte <= 57 then return byte - 48 end
+    # lua: if byte >= 65 and byte <= 70 then return byte - 55 end
+    # lua: if byte >= 97 and byte <= 102 then return byte - 87 end
+    yield nothing
+}
+
+craft valid_mask(value) {
+    yield type(value) == "string" and #value == 16
+        # lua: and value:match("^[A-Fa-f0-9]+$") ~= nil
+}
+
+craft masks_overlap(left, right) {
+    # lua: for index = 1, 16 do
+        vary a := hex_value(string.sub(left, index, index))
+        vary b := hex_value(string.sub(right, index, index))
+        # lua: for _ = 1, 4 do
+            # lua: if a % 2 == 1 and b % 2 == 1 then return true end
+            # lua: a = math.floor(a / 2)
+            # lua: b = math.floor(b / 2)
+        }
+    }
+    yield false
+}
+
+craft valid_version(value) {
+    yield type(value) == "string"
+        # lua: and #value >= 1 and #value <= M.MAX_VERSION_BYTES
+        # lua: and value:match("^[A-Za-z0-9][A-Za-z0-9.+%-]*$") ~= nil
+}
+
+craft M_validate_module(module) {
+    # lua: if type(module) ~= "table" then return false, "module-not-table" end
+    # lua: if module.abi_version ~= M.ABI_VERSION then return false, "abi-mismatch" end
+    # lua: if not valid_id(module.module_id) then return false, "invalid-module-id" end
+    # lua: if not valid_version(module.module_version) then return false, "invalid-module-version" end
+    vary required := module.required_capabilities or "0000000000000000"
+    vary optional := module.optional_capabilities or "0000000000000000"
+    # lua: if not valid_mask(required) or not valid_mask(optional) then
+        yield false, "invalid-capability-mask"
+    }
+    # lua: if masks_overlap(required, optional) then
+        yield false, "capability-overlap"
+    }
+    yield true, "ok"
+}
+
+yield M

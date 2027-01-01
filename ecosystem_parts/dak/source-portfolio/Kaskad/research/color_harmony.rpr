@@ -1,0 +1,1046 @@
+# CASCADE-H v1 — Reaper-native perceptual color harmony engine.
+# Source language: Reaper (.rpr). Angles are radians unless explicitly documented.
+# Numerical kernels are bounded approximations; see docs/COLOR_HARMONY_THEORY_V1.md.
+
+make ch_pi := 3.141592653589793
+make ch_tau := 6.283185307179586
+make ch_ln2 := 0.6931471805599453
+make ch_epsilon := 0.000000000001
+
+export craft ch_abs(value) {
+    when value < 0 { yield 0 - value }
+    yield value
+}
+
+craft ch_min(left, right) {
+    when left < right { yield left }
+    yield right
+}
+
+craft ch_max(left, right) {
+    when left > right { yield left }
+    yield right
+}
+
+craft ch_clamp(value, lower, upper) {
+    yield ch_min(upper, ch_max(lower, value))
+}
+
+craft ch_wrap_positive(angle) {
+    yield ((angle % ch_tau) + ch_tau) % ch_tau
+}
+
+craft ch_wrap_signed(angle) {
+    make wrapped := ch_wrap_positive(angle)
+    when wrapped > ch_pi { yield wrapped - ch_tau }
+    yield wrapped
+}
+
+craft ch_sqrt(value) {
+    when value < 0 { yield nothing }
+    when value == 0 { yield 0 }
+    vary guess := ch_max(1, value)
+    vary step := 0
+    while step < 48 {
+        change guess := 0.5 * (guess + value / guess)
+        change step := step + 1
+    }
+    yield guess
+}
+
+craft ch_cbrt(value) {
+    when value == 0 { yield 0 }
+    vary sign := 1
+    make magnitude := ch_abs(value)
+    when value < 0 { change sign := -1 }
+    vary guess := ch_max(1, magnitude)
+    vary step := 0
+    while step < 56 {
+        change guess := (2 * guess + magnitude / (guess * guess)) / 3
+        change step := step + 1
+    }
+    yield sign * guess
+}
+
+craft ch_atan_unit(value) {
+    # The half-angle identity bounds the Taylor argument by sqrt(2)-1.
+    make reduced := value / (1 + ch_sqrt(1 + value * value))
+    make square := reduced * reduced
+    vary term := reduced
+    vary total := reduced
+    vary index := 1
+    while index <= 24 {
+        change term := 0 - term * square
+        change total := total + term / (2 * index + 1)
+        change index := index + 1
+    }
+    yield 2 * total
+}
+
+craft ch_atan(value) {
+    when value < 0 { yield 0 - ch_atan(0 - value) }
+    when value > 1 { yield ch_pi / 2 - ch_atan_unit(1 / value) }
+    yield ch_atan_unit(value)
+}
+
+craft ch_atan2(y, x) {
+    when x > 0 { yield ch_atan(y / x) }
+    when x < 0 and y >= 0 { yield ch_atan(y / x) + ch_pi }
+    when x < 0 and y < 0 { yield ch_atan(y / x) - ch_pi }
+    when x == 0 and y > 0 { yield ch_pi / 2 }
+    when x == 0 and y < 0 { yield 0 - ch_pi / 2 }
+    yield 0
+}
+
+craft ch_sin(angle) {
+    make x := ch_wrap_signed(angle)
+    make square := x * x
+    vary term := x
+    vary total := x
+    vary index := 1
+    while index <= 18 {
+        change term := 0 - term * square / ((2 * index) * (2 * index + 1))
+        change total := total + term
+        change index := index + 1
+    }
+    yield total
+}
+
+craft ch_cos(angle) {
+    make x := ch_wrap_signed(angle)
+    make square := x * x
+    vary term := 1
+    vary total := 1
+    vary index := 1
+    while index <= 18 {
+        change term := 0 - term * square / ((2 * index - 1) * (2 * index))
+        change total := total + term
+        change index := index + 1
+    }
+    yield total
+}
+
+craft ch_ln(value) {
+    when value <= 0 { yield nothing }
+    vary reduced := value
+    vary exponent := 0
+    while reduced > 2 {
+        change reduced := reduced / 2
+        change exponent := exponent + 1
+    }
+    while reduced < 1 {
+        change reduced := reduced * 2
+        change exponent := exponent - 1
+    }
+    make z := (reduced - 1) / (reduced + 1)
+    make z2 := z * z
+    vary term := z
+    vary total := z
+    vary index := 1
+    while index <= 36 {
+        change term := term * z2
+        change total := total + term / (2 * index + 1)
+        change index := index + 1
+    }
+    yield 2 * total + exponent * ch_ln2
+}
+
+craft ch_exp(value) {
+    when value > 40 { yield nothing }
+    when value < -40 { yield 0 }
+    vary reduced := value
+    vary exponent := 0
+    while reduced > ch_ln2 {
+        change reduced := reduced - ch_ln2
+        change exponent := exponent + 1
+    }
+    while reduced < (0 - ch_ln2) {
+        change reduced := reduced + ch_ln2
+        change exponent := exponent - 1
+    }
+    vary term := 1
+    vary total := 1
+    vary index := 1
+    while index <= 36 {
+        change term := term * reduced / index
+        change total := total + term
+        change index := index + 1
+    }
+    while exponent > 0 {
+        change total := total * 2
+        change exponent := exponent - 1
+    }
+    while exponent < 0 {
+        change total := total / 2
+        change exponent := exponent + 1
+    }
+    yield total
+}
+
+craft ch_distance3(left, right, weights) {
+    make dl := left[0] - right[0]
+    make dc := left[1] - right[1]
+    make dh := ch_wrap_signed(left[2] - right[2])
+    make chroma := (left[1] + right[1]) / 2
+    make hue_weight := weights[2] * chroma * chroma
+    yield ch_sqrt(weights[0] * dl * dl + weights[1] * dc * dc + hue_weight * dh * dh)
+}
+
+craft ch_dot2(left, right) {
+    yield left[0] * right[0] + left[1] * right[1]
+}
+
+craft ch_edge_exists(edges, left, right) {
+    each edge in edges {
+        when size(edge) == 2 and ((edge[0] == left and edge[1] == right) or (edge[0] == right and edge[1] == left)) {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft ch_apply3(matrix, vector) {
+    yield [
+        matrix[0][0] * vector[0] + matrix[0][1] * vector[1] + matrix[0][2] * vector[2],
+        matrix[1][0] * vector[0] + matrix[1][1] * vector[1] + matrix[1][2] * vector[2],
+        matrix[2][0] * vector[0] + matrix[2][1] * vector[1] + matrix[2][2] * vector[2]
+    ]
+}
+
+# M01 — IEC  sRGB transfer-function decoding.
+export craft m01_srgb_decode(value) {
+    make x := ch_clamp(value, 0, 1)
+    when x <= 0.04045 { yield x / 12.92 }
+    yield ((x + 0.055) / 1.055) ** 2.4
+}
+
+# M02 — linear sRGB to CIE XYZ, D65.
+export craft m02_linear_rgb_to_xyz(rgb) {
+    yield [
+        0.4124564 * rgb[0] + 0.3575761 * rgb[1] + 0.1804375 * rgb[2],
+        0.2126729 * rgb[0] + 0.7151522 * rgb[1] + 0.0721750 * rgb[2],
+        0.0193339 * rgb[0] + 0.1191920 * rgb[1] + 0.9503041 * rgb[2]
+    ]
+}
+
+# M03 — CIE XYZ D65 to OKLab.
+export craft m03_xyz_to_oklab(xyz) {
+    make l := ch_cbrt(0.8189330101 * xyz[0] + 0.3618667424 * xyz[1] - 0.1288597137 * xyz[2])
+    make m := ch_cbrt(0.0329845436 * xyz[0] + 0.9293118715 * xyz[1] + 0.0361456387 * xyz[2])
+    make s := ch_cbrt(0.0482003018 * xyz[0] + 0.2643662691 * xyz[1] + 0.6338517070 * xyz[2])
+    yield [
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    ]
+}
+
+# M04 — OKLab chroma.
+export craft m04_chroma(lab) {
+    yield ch_sqrt(lab[1] * lab[1] + lab[2] * lab[2])
+}
+
+# M05 — OKLab hue angle in radians.
+export craft m05_hue(lab) {
+    yield ch_wrap_positive(ch_atan2(lab[2], lab[1]))
+}
+
+# M06 — signed shortest angular difference in [-pi, pi].
+export craft m06_hue_delta(left, right) {
+    yield ch_wrap_signed(left - right)
+}
+
+# M07 — chroma-dependent hue salience.
+export craft m07_hue_salience(chroma, floor_value) {
+    make c := ch_max(0, chroma)
+    make floor_safe := ch_max(ch_epsilon, floor_value)
+    yield (c * c) / (c * c + floor_safe * floor_safe)
+}
+
+# M08 — normalize non-negative composition weights.
+export craft m08_normalize_weights(weights) {
+    vary total := 0
+    each weight in weights {
+        when weight < 0 { yield nothing }
+        change total := total + weight
+    }
+    when total <= ch_epsilon { yield nothing }
+    vary result := []
+    each weight in weights {
+        change result := result ++: [weight / total]
+    }
+    yield result
+}
+
+# M09 — horizontal component of the salience-weighted hue resultant.
+export craft m09_hue_resultant_x(hues, chromas, weights, chroma_floor) {
+    vary total := 0
+    vary index := 0
+    while index < size(hues) {
+        make salience := m07_hue_salience(chromas[index], chroma_floor)
+        change total := total + weights[index] * salience * ch_cos(hues[index])
+        change index := index + 1
+    }
+    yield total
+}
+
+# M10 — vertical component of the salience-weighted hue resultant.
+export craft m10_hue_resultant_y(hues, chromas, weights, chroma_floor) {
+    vary total := 0
+    vary index := 0
+    while index < size(hues) {
+        make salience := m07_hue_salience(chromas[index], chroma_floor)
+        change total := total + weights[index] * salience * ch_sin(hues[index])
+        change index := index + 1
+    }
+    yield total
+}
+
+# M11 — circular mean hue.
+export craft m11_circular_mean(hues, chromas, weights, chroma_floor) {
+    make x := m09_hue_resultant_x(hues, chromas, weights, chroma_floor)
+    make y := m10_hue_resultant_y(hues, chromas, weights, chroma_floor)
+    when ch_abs(x) <= ch_epsilon and ch_abs(y) <= ch_epsilon { yield nothing }
+    yield ch_wrap_positive(ch_atan2(y, x))
+}
+
+# M12 — normalized hue-resultant concentration.
+export craft m12_hue_concentration(hues, chromas, weights, chroma_floor) {
+    make x := m09_hue_resultant_x(hues, chromas, weights, chroma_floor)
+    make y := m10_hue_resultant_y(hues, chromas, weights, chroma_floor)
+    vary denominator := 0
+    vary index := 0
+    while index < size(hues) {
+        change denominator := denominator + weights[index] * m07_hue_salience(chromas[index], chroma_floor)
+        change index := index + 1
+    }
+    when denominator <= ch_epsilon { yield 0 }
+    yield ch_sqrt(x * x + y * y) / denominator
+}
+
+# M13 — signed distance from a color to a sampled gamut boundary.
+# inside=true means positive interior margin; false means outside margin.
+export craft m13_gamut_margin(color, boundary_samples, metric_weights, inside) {
+    when size(boundary_samples) == 0 { yield nothing }
+    make first_distance := ch_distance3(color, boundary_samples[0], metric_weights)
+    vary best := first_distance
+    vary index := 1
+    while index < size(boundary_samples) {
+        make distance := ch_distance3(color, boundary_samples[index], metric_weights)
+        when distance < best { change best := distance }
+        change index := index + 1
+    }
+    when inside { yield best }
+    yield 0 - best
+}
+
+# M14 — signed lightness difference.
+export craft m14_lightness_delta(left, right) {
+    yield left[0] - right[0]
+}
+
+# M15 — signed chroma difference.
+export craft m15_chroma_delta(left_chroma, right_chroma) {
+    yield left_chroma - right_chroma
+}
+
+# M16 — harmonic mean chroma for a hue-pair comparison.
+export craft m16_pair_chroma(left_chroma, right_chroma) {
+    make denominator := left_chroma + right_chroma
+    when denominator <= ch_epsilon { yield 0 }
+    yield 2 * left_chroma * right_chroma / denominator
+}
+
+# M17 — unit-chord distance on the hue circle.
+export craft m17_hue_chord(left_hue, right_hue) {
+    yield 2 * ch_abs(ch_sin(ch_wrap_signed(left_hue - right_hue) / 2))
+}
+
+# M18 — anisotropic perceptual pair distance in (L, C, h).
+export craft m18_pair_distance(left, right, metric_weights) {
+    make dl := left[0] - right[0]
+    make dc := left[1] - right[1]
+    make pair_chroma := m16_pair_chroma(left[1], right[1])
+    make chord := m17_hue_chord(left[2], right[2])
+    yield ch_sqrt(metric_weights[0] * dl * dl + metric_weights[1] * dc * dc + metric_weights[2] * pair_chroma * pair_chroma * chord * chord)
+}
+
+# M19 — diagonal anisotropic metric tensor in (L, C, h).
+export craft m19_metric_tensor(lightness_weight, chroma_weight, hue_weight, chroma, chroma_floor) {
+    make salience := m07_hue_salience(chroma, chroma_floor)
+    make angular := hue_weight * chroma * chroma * salience
+    yield [
+        [lightness_weight, 0, 0],
+        [0, chroma_weight, 0],
+        [0, 0, angular]
+    ]
+}
+
+# M20 — local line element sqrt(dx^T G dx).
+export craft m20_line_element(delta, metric_tensor) {
+    make q0 := delta[0] * (metric_tensor[0][0] * delta[0] + metric_tensor[0][1] * delta[1] + metric_tensor[0][2] * delta[2])
+    make q1 := delta[1] * (metric_tensor[1][0] * delta[0] + metric_tensor[1][1] * delta[1] + metric_tensor[1][2] * delta[2])
+    make q2 := delta[2] * (metric_tensor[2][0] * delta[0] + metric_tensor[2][1] * delta[1] + metric_tensor[2][2] * delta[2])
+    yield ch_sqrt(ch_max(0, q0 + q1 + q2))
+}
+
+# M21 — polyline approximation to a perceptual geodesic length.
+export craft m21_polyline_geodesic(path, metric_weights) {
+    when size(path) < 2 { yield 0 }
+    vary total := 0
+    vary index := 0
+    while index < size(path) - 1 {
+        change total := total + m18_pair_distance(path[index], path[index + 1], metric_weights)
+        change index := index + 1
+    }
+    yield total
+}
+
+# M22 — symmetric adjacency matrix generated from zero-based edge pairs.
+export craft m22_adjacency_matrix(node_count, edges) {
+    when node_count < 0 or node_count > 512 { yield nothing }
+    vary matrix := []
+    vary row_index := 0
+    while row_index < node_count {
+        vary row := []
+        vary col_index := 0
+        while col_index < node_count {
+            vary connected := ch_edge_exists(edges, row_index, col_index)
+            when row_index == col_index { change connected := false }
+            when connected { change row := row ++: [1] }
+            otherwise { change row := row ++: [0] }
+            change col_index := col_index + 1
+        }
+        change matrix := matrix ++: [row]
+        change row_index := row_index + 1
+    }
+    yield matrix
+}
+
+# M23 — adjacency-weighted mean squared pair distance.
+export craft m23_palette_distance(colors, adjacency, metric_weights) {
+    vary numerator := 0
+    vary denominator := 0
+    vary left_index := 0
+    while left_index < size(colors) {
+        vary right_index := left_index + 1
+        while right_index < size(colors) {
+            when adjacency[left_index][right_index] != 0 {
+                make distance := m18_pair_distance(colors[left_index], colors[right_index], metric_weights)
+                change numerator := numerator + distance * distance
+                change denominator := denominator + 1
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    when denominator == 0 { yield 0 }
+    yield numerator / denominator
+}
+
+# M24 — relative luminance Y from XYZ.
+export craft m24_relative_luminance(xyz) {
+    yield xyz[1]
+}
+
+# M25 — WCAG-style luminance contrast ratio.
+export craft m25_contrast_ratio(left_y, right_y) {
+    make high := ch_max(left_y, right_y)
+    make low := ch_min(left_y, right_y)
+    yield (high + 0.05) / (low + 0.05)
+}
+
+# M26 — minimum pair distance after a supplied family of linear-RGB CVD transforms.
+export craft m26_cvd_min_distance(left_rgb, right_rgb, transform_matrices, metric_weights) {
+    when size(transform_matrices) == 0 { yield nothing }
+    vary best := nothing
+    each matrix in transform_matrices {
+        make left_lab := m03_xyz_to_oklab(m02_linear_rgb_to_xyz(ch_apply3(matrix, left_rgb)))
+        make right_lab := m03_xyz_to_oklab(m02_linear_rgb_to_xyz(ch_apply3(matrix, right_rgb)))
+        make left_color := [left_lab[0], m04_chroma(left_lab), m05_hue(left_lab)]
+        make right_color := [right_lab[0], m04_chroma(right_lab), m05_hue(right_lab)]
+        make distance := m18_pair_distance(left_color, right_color, metric_weights)
+        when best == nothing or distance < best { change best := distance }
+    }
+    yield best
+}
+
+# M27 — regular n-fold cyclic hue scheme.
+export craft m27_regular_scheme(origin, count) {
+    when count < 1 or count > 128 { yield nothing }
+    vary hues := []
+    vary index := 0
+    while index < count {
+        change hues := hues ++: [ch_wrap_positive(origin + ch_tau * index / count)]
+        change index := index + 1
+    }
+    yield hues
+}
+
+# M28 — user-controlled asymmetric angular offsets.
+export craft m28_offset_scheme(origin, offsets) {
+    vary hues := []
+    each offset in offsets {
+        change hues := hues ++: [ch_wrap_positive(origin + offset)]
+    }
+    yield hues
+}
+
+# M29 — complementary pair.
+export craft m29_complement(hue) {
+    yield [ch_wrap_positive(hue), ch_wrap_positive(hue + ch_pi)]
+}
+
+# M30 — equilateral triad.
+export craft m30_triad(hue) {
+    yield [ch_wrap_positive(hue), ch_wrap_positive(hue + ch_tau / 3), ch_wrap_positive(hue + 2 * ch_tau / 3)]
+}
+
+# M31 — quarter-turn tetrad.
+export craft m31_tetrad(hue) {
+    yield [ch_wrap_positive(hue), ch_wrap_positive(hue + ch_pi / 2), ch_wrap_positive(hue + ch_pi), ch_wrap_positive(hue + 3 * ch_pi / 2)]
+}
+
+# M32 — reflection about axis_hue.
+export craft m32_reflect(hue, axis_hue) {
+    yield ch_wrap_positive(2 * axis_hue - hue)
+}
+
+# M33 — orbit under rotations/reflections [sign, offset].
+export craft m33_group_orbit(hue, transformations) {
+    vary orbit := []
+    each transform in transformations {
+        change orbit := orbit ++: [ch_wrap_positive(transform[0] * hue + transform[1])]
+    }
+    yield orbit
+}
+
+# M34 — minimum squared alignment error over a 1-degree phase grid.
+export craft m34_symmetry_error(hues, targets) {
+    when size(hues) != size(targets) or size(hues) == 0 { yield nothing }
+    make phase_step := ch_tau / 360
+    vary best := nothing
+    vary phase_index := 0
+    while phase_index < 360 {
+        make phase := phase_index * phase_step
+        vary error := 0
+        vary index := 0
+        while index < size(hues) {
+            make residual := ch_wrap_signed(hues[index] - phase - targets[index])
+            change error := error + residual * residual
+            change index := index + 1
+        }
+        when best == nothing or error < best { change best := error }
+        change phase_index := phase_index + 1
+    }
+    yield best
+}
+
+# M35 — positive cyclic gaps after sorting the hue positions.
+export craft m35_angular_gaps(hues) {
+    when size(hues) == 0 { yield [] }
+    make ordered := sorted(hues)
+    vary gaps := []
+    vary index := 0
+    while index < size(ordered) {
+        vary next_index := index + 1
+        when next_index == size(ordered) { change next_index := 0 }
+        change gaps := gaps ++: [ch_wrap_positive(ordered[next_index] - ordered[index])]
+        change index := index + 1
+    }
+    yield gaps
+}
+
+# M36 — variance of cyclic gaps from equal spacing.
+export craft m36_gap_variance(hues) {
+    when size(hues) == 0 { yield nothing }
+    make gaps := m35_angular_gaps(hues)
+    make ideal := ch_tau / size(gaps)
+    vary total := 0
+    each gap in gaps {
+        change total := total + (gap - ideal) * (gap - ideal)
+    }
+    yield total / size(gaps)
+}
+
+# M37 — entropy of normalized cyclic gaps.
+export craft m37_gap_entropy(hues) {
+    when size(hues) == 0 { yield nothing }
+    make gaps := m35_angular_gaps(hues)
+    vary entropy := 0
+    each gap in gaps {
+        make probability := gap / ch_tau
+        when probability > 0 {
+            change entropy := entropy - probability * ch_ln(probability)
+        }
+    }
+    yield entropy
+}
+
+# M38 — maximum normalized alignment score over a 1-degree phase grid.
+export craft m38_alignment_score(hues, targets, weights) {
+    when size(hues) != size(targets) or size(hues) != size(weights) or size(hues) == 0 { yield nothing }
+    make phase_step := ch_tau / 360
+    vary best := nothing
+    vary phase_index := 0
+    while phase_index < 360 {
+        make phase := phase_index * phase_step
+        vary score := 0
+        vary weight_total := 0
+        vary index := 0
+        while index < size(hues) {
+            change score := score + weights[index] * ch_cos(hues[index] - phase - targets[index])
+            change weight_total := weight_total + weights[index]
+            change index := index + 1
+        }
+        when weight_total > 0 {
+            make normalized := score / weight_total
+            when best == nothing or normalized > best { change best := normalized }
+        }
+        change phase_index := phase_index + 1
+    }
+    yield best
+}
+
+# M39 — weighted lightness-target energy.
+export craft m39_lightness_energy(values, weights, targets, penalties) {
+    when size(values) != size(weights) or size(values) != size(targets) or size(values) != size(penalties) { yield nothing }
+    vary energy := 0
+    vary index := 0
+    while index < size(values) {
+        make delta := values[index] - targets[index]
+        change energy := energy + weights[index] * penalties[index] * delta * delta
+        change index := index + 1
+    }
+    yield energy
+}
+
+# M40 — weighted chroma-target energy.
+export craft m40_chroma_energy(values, weights, targets, penalties) {
+    when size(values) != size(weights) or size(values) != size(targets) or size(values) != size(penalties) { yield nothing }
+    vary energy := 0
+    vary index := 0
+    while index < size(values) {
+        make delta := values[index] - targets[index]
+        change energy := energy + weights[index] * penalties[index] * delta * delta
+        change index := index + 1
+    }
+    yield energy
+}
+
+# M41 — weighted angular target energy over an adjacency matrix.
+export craft m41_hue_energy(colors, angle_targets, adjacency, pair_weights) {
+    when size(colors) != size(angle_targets) or size(colors) != size(adjacency) or size(colors) != size(pair_weights) { yield nothing }
+    vary energy := 0
+    vary left_index := 0
+    while left_index < size(colors) {
+        vary right_index := left_index + 1
+        while right_index < size(colors) {
+            when adjacency[left_index][right_index] != 0 {
+                make residual := ch_wrap_signed(ch_wrap_signed(colors[left_index][2] - colors[right_index][2]) - angle_targets[left_index][right_index])
+                make salience_left := m07_hue_salience(colors[left_index][1], 0.02)
+                make salience_right := m07_hue_salience(colors[right_index][1], 0.02)
+                change energy := energy + pair_weights[left_index][right_index] * salience_left * salience_right * residual * residual
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield energy
+}
+
+# M42 — one-sided shortfall penalty for contrast constraints.
+export craft m42_contrast_energy(ratios, minimums, penalties) {
+    when size(ratios) != size(minimums) or size(ratios) != size(penalties) { yield nothing }
+    vary energy := 0
+    vary index := 0
+    while index < size(ratios) {
+        make shortfall := ch_max(0, minimums[index] - ratios[index])
+        change energy := energy + penalties[index] * shortfall * shortfall
+        change index := index + 1
+    }
+    yield energy
+}
+
+# M43 — squared chromatic-balance residual.
+export craft m43_balance_energy(colors, weights, target) {
+    when size(colors) != size(weights) or size(target) != 2 { yield nothing }
+    vary x := 0
+    vary y := 0
+    vary index := 0
+    while index < size(colors) {
+        change x := x + weights[index] * colors[index][1] * ch_cos(colors[index][2])
+        change y := y + weights[index] * colors[index][1] * ch_sin(colors[index][2])
+        change index := index + 1
+    }
+    make dx := x - target[0]
+    make dy := y - target[1]
+    yield dx * dx + dy * dy
+}
+
+# M44 — signed gamut-margin violation energy.
+export craft m44_gamut_energy(margins, penalties) {
+    when size(margins) != size(penalties) { yield nothing }
+    vary energy := 0
+    vary index := 0
+    while index < size(margins) {
+        make violation := ch_max(0, 0 - margins[index])
+        change energy := energy + penalties[index] * violation * violation
+        change index := index + 1
+    }
+    yield energy
+}
+
+# M45 — penalty for perceptually over-close neighboring colors.
+export craft m45_redundancy_energy(distances, minimums, penalties) {
+    when size(distances) != size(minimums) or size(distances) != size(penalties) { yield nothing }
+    vary energy := 0
+    vary index := 0
+    while index < size(distances) {
+        make shortfall := ch_max(0, minimums[index] - distances[index])
+        change energy := energy + penalties[index] * shortfall * shortfall
+        change index := index + 1
+    }
+    yield energy
+}
+
+# M46 — semantic/context potential -ln(P), with explicit probability domain.
+export craft m46_semantic_energy(probability) {
+    when probability <= 0 or probability > 1 { yield nothing }
+    yield 0 - ch_ln(probability)
+}
+
+# M47 — weighted sum of named energy components.
+export craft m47_total_energy(components, weights) {
+    when size(components) != size(weights) { yield nothing }
+    vary total := 0
+    vary index := 0
+    while index < size(components) {
+        when weights[index] < 0 { yield nothing }
+        change total := total + components[index] * weights[index]
+        change index := index + 1
+    }
+    yield total
+}
+
+# M48 — bounded exponential harmony index exp(-E/E0).
+export craft m48_harmony_index(energy, scale) {
+    when energy < 0 or scale <= 0 { yield nothing }
+    yield ch_exp(0 - energy / scale)
+}
+
+# M49 — exact argmin over an explicitly supplied finite candidate set.
+# Each candidate is [payload, already_computed_energy].
+export craft m49_finite_argmin(candidates) {
+    when size(candidates) == 0 { yield nothing }
+    make first_candidate := candidates[0]
+    vary best := first_candidate
+    vary index := 1
+    while index < size(candidates) {
+        when candidates[index][1] < best[1] { change best := candidates[index] }
+        change index := index + 1
+    }
+    yield best
+}
+
+# M50 — projected diagonal-metric gradient step.
+export craft m50_projected_step(point, gradient, step_size, metric_diagonal, lower, upper) {
+    when size(point) != size(gradient) or size(point) != size(metric_diagonal) or size(point) != size(lower) or size(point) != size(upper) { yield nothing }
+    when step_size < 0 { yield nothing }
+    vary result := []
+    vary index := 0
+    while index < size(point) {
+        when metric_diagonal[index] <= 0 or lower[index] > upper[index] { yield nothing }
+        make moved := point[index] - step_size * gradient[index] / metric_diagonal[index]
+        change result := result ++: [ch_clamp(moved, lower[index], upper[index])]
+        change index := index + 1
+    }
+    yield result
+}
+
+# M51 — strict local-minimum sufficient condition (Sylvester + stationarity).
+# Hessian must be symmetric within tolerance and positive definite.
+export craft m51_local_minimum_check(gradient, hessian, tolerance) {
+    when size(gradient) != 3 or size(hessian) != 3 or tolerance < 0 { yield false }
+    when size(hessian[0]) != 3 or size(hessian[1]) != 3 or size(hessian[2]) != 3 { yield false }
+    make a := hessian[0][0]
+    make b := hessian[0][1]
+    make c := hessian[0][2]
+    make d := hessian[1][0]
+    make e := hessian[1][1]
+    make f := hessian[1][2]
+    make g := hessian[2][0]
+    make h := hessian[2][1]
+    make i := hessian[2][2]
+    when ch_abs(b - d) > tolerance or ch_abs(c - g) > tolerance or ch_abs(f - h) > tolerance { yield false }
+    make minor_two := a * e - b * d
+    make determinant := a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+    when a <= tolerance or minor_two <= tolerance or determinant <= tolerance { yield false }
+    when ch_abs(gradient[0]) > tolerance or ch_abs(gradient[1]) > tolerance or ch_abs(gradient[2]) > tolerance { yield false }
+    yield true
+}
+
+# M52 — Pareto non-dominance for minimization objectives.
+export craft m52_pareto_candidate(candidate, alternatives, tolerance) {
+    each other in alternatives {
+        when size(other) == size(candidate) {
+            vary dominates := true
+            vary strictly_better := false
+            vary index := 0
+            while index < size(candidate) {
+                when other[index] > candidate[index] + tolerance { change dominates := false }
+                when other[index] < candidate[index] - tolerance { change strictly_better := true }
+                change index := index + 1
+            }
+            when dominates and strictly_better { yield false }
+        }
+    }
+    yield true
+}
+
+# M53 — robust sample objective: mean + mu * population variance.
+export craft m53_robust_objective(samples, variance_weight) {
+    when size(samples) == 0 or variance_weight < 0 { yield nothing }
+    vary mean := 0
+    each sample in samples {
+        change mean := mean + sample
+    }
+    change mean := mean / size(samples)
+    vary variance := 0
+    each sample in samples {
+        change variance := variance + (sample - mean) * (sample - mean)
+    }
+    change variance := variance / size(samples)
+    yield mean + variance_weight * variance
+}
+
+# Four geometric pillars as typed, stable descriptors.
+export craft pillar_01_cyclic_chromatic_manifold() {
+    yield ["CH-PILLAR-01", "cyclic_chromatic_manifold", "polar OKLab space; all zero-chroma hue labels are identified; hue salience depends on chroma", "M01-M13"]
+}
+
+export craft pillar_02_anisotropic_perceptual_metric() {
+    yield ["CH-PILLAR-02", "anisotropic_perceptual_metric", "positive metric weights over lightness, chroma and hue", "M14-M26"]
+}
+
+export craft pillar_03_orbital_symmetry_geometry() {
+    yield ["CH-PILLAR-03", "orbital_symmetry_geometry", "cyclic groups, rotations, reflections and phase-aligned orbits", "M27-M38"]
+}
+
+export craft pillar_04_harmony_potential_geometry() {
+    yield ["CH-PILLAR-04", "harmony_potential_geometry", "constrained energy minimization, local stability and robust trade-offs", "M39-M53"]
+}
+
+# Stable machine-readable model catalogue: [ID, name, scope].
+export craft model_catalog() {
+    yield [
+        ["M01", "srgb_decode", "transfer function"],
+        ["M02", "linear_rgb_to_xyz", "D65 matrix transform"],
+        ["M03", "xyz_to_oklab", "perceptual coordinates"],
+        ["M04", "chroma", "polar coordinate"],
+        ["M05", "hue", "cyclic angle"],
+        ["M06", "hue_delta", "shortest angular difference"],
+        ["M07", "hue_salience", "chroma-dependent salience"],
+        ["M08", "normalize_weights", "composition weights"],
+        ["M09", "hue_resultant_x", "circular statistics"],
+        ["M10", "hue_resultant_y", "circular statistics"],
+        ["M11", "circular_mean", "circular statistics"],
+        ["M12", "hue_concentration", "circular statistics"],
+        ["M13", "gamut_margin", "sampled gamut boundary"],
+        ["M14", "lightness_delta", "pair difference"],
+        ["M15", "chroma_delta", "pair difference"],
+        ["M16", "pair_chroma", "harmonic mean"],
+        ["M17", "hue_chord", "unit-circle chord"],
+        ["M18", "pair_distance", "anisotropic metric"],
+        ["M19", "metric_tensor", "local metric"],
+        ["M20", "line_element", "Riemannian line element"],
+        ["M21", "polyline_geodesic", "discrete path length"],
+        ["M22", "adjacency_matrix", "composition graph"],
+        ["M23", "palette_distance", "graph-weighted dispersion"],
+        ["M24", "relative_luminance", "XYZ luminance"],
+        ["M25", "contrast_ratio", "luminance contrast"],
+        ["M26", "cvd_min_distance", "transformed-pair robustness"],
+        ["M27", "regular_scheme", "cyclic symmetry"],
+        ["M28", "offset_scheme", "asymmetric offsets"],
+        ["M29", "complement", "half-turn orbit"],
+        ["M30", "triad", "third-turn orbit"],
+        ["M31", "tetrad", "quarter-turn orbit"],
+        ["M32", "reflect", "reflection symmetry"],
+        ["M33", "group_orbit", "finite group action"],
+        ["M34", "symmetry_error", "phase-grid fit"],
+        ["M35", "angular_gaps", "sorted circular spacing"],
+        ["M36", "gap_variance", "spacing variance"],
+        ["M37", "gap_entropy", "spacing entropy"],
+        ["M38", "alignment_score", "phase-grid alignment"],
+        ["M39", "lightness_energy", "unary potential"],
+        ["M40", "chroma_energy", "unary potential"],
+        ["M41", "hue_energy", "pair potential"],
+        ["M42", "contrast_energy", "constraint penalty"],
+        ["M43", "balance_energy", "vector balance"],
+        ["M44", "gamut_energy", "gamut penalty"],
+        ["M45", "redundancy_energy", "near-duplicate penalty"],
+        ["M46", "semantic_energy", "context probability potential"],
+        ["M47", "total_energy", "weighted energy"],
+        ["M48", "harmony_index", "normalized energy index"],
+        ["M49", "finite_argmin", "finite candidate optimum"],
+        ["M50", "projected_step", "projected metric descent"],
+        ["M51", "local_minimum_check", "second-order sufficient condition"],
+        ["M52", "pareto_candidate", "multiobjective non-dominance"],
+        ["M53", "robust_objective", "mean-variance robustness"]
+    ]
+}
+
+export craft color_harmony_contract_report() {
+    make models := model_catalog()
+    when size(models) != 53 { yield [false, "model-count", size(models)] }
+    make first_pillar := pillar_01_cyclic_chromatic_manifold()
+    make second_pillar := pillar_02_anisotropic_perceptual_metric()
+    make third_pillar := pillar_03_orbital_symmetry_geometry()
+    make fourth_pillar := pillar_04_harmony_potential_geometry()
+    when first_pillar[0] != "CH-PILLAR-01" or second_pillar[0] != "CH-PILLAR-02" or third_pillar[0] != "CH-PILLAR-03" or fourth_pillar[0] != "CH-PILLAR-04" {
+        yield [false, "pillar-contract", 4]
+    }
+    yield [true, "CASCADE_HARMONY_V1", size(models), 4]
+}
+
+
+# End-to-end color conversion and palette inspection API.
+# Input RGB is encoded sRGB in [0,1]; output colors are [OKLab L, chroma, hue radians].
+export craft color_from_srgb(rgb) {
+    when kind(rgb) != "list" or size(rgb) != 3 { yield nothing }
+    each component in rgb {
+        when kind(component) != "number" or component < 0 or component > 1 { yield nothing }
+    }
+    make linear_rgb := [
+        m01_srgb_decode(rgb[0]),
+        m01_srgb_decode(rgb[1]),
+        m01_srgb_decode(rgb[2])
+    ]
+    make xyz := m02_linear_rgb_to_xyz(linear_rgb)
+    make lab := m03_xyz_to_oklab(xyz)
+    yield [lab[0], m04_chroma(lab), m05_hue(lab)]
+}
+
+export craft palette_from_srgb(rgb_colors) {
+    when kind(rgb_colors) != "list" or size(rgb_colors) == 0 or size(rgb_colors) > 128 { yield nothing }
+    vary palette := []
+    each rgb in rgb_colors {
+        make converted := color_from_srgb(rgb)
+        when converted == nothing { yield nothing }
+        change palette := palette ++: [converted]
+    }
+    yield palette
+}
+
+export craft harmony_scheme(scheme_name, origin) {
+    when scheme_name == "complement" { yield m29_complement(origin) }
+    when scheme_name == "triad" { yield m30_triad(origin) }
+    when scheme_name == "tetrad" { yield m31_tetrad(origin) }
+    when scheme_name == "analogous-3" { yield m28_offset_scheme(origin, [-0.5235987755982988, 0, 0.5235987755982988]) }
+    when scheme_name == "analogous-5" { yield m28_offset_scheme(origin, [-1.0471975511965976, -0.5235987755982988, 0, 0.5235987755982988, 1.0471975511965976]) }
+    when scheme_name == "regular-5" { yield m27_regular_scheme(origin, 5) }
+    when scheme_name == "regular-6" { yield m27_regular_scheme(origin, 6) }
+    yield nothing
+}
+
+# Reports geometry separately; no universal beauty score is inferred from it.
+# Result: [circular_mean, hue_concentration, angular_gap_variance,
+#          graph_mean_squared_distance, chromatic_balance_energy, color_count].
+export craft palette_geometry_report(colors, composition_weights, adjacency, metric_weights, chroma_floor) {
+    when kind(colors) != "list" or size(colors) == 0 or size(colors) > 128 { yield nothing }
+    when size(composition_weights) != size(colors) or size(adjacency) != size(colors) { yield nothing }
+    make normalized_weights := m08_normalize_weights(composition_weights)
+    when normalized_weights == nothing { yield nothing }
+    vary hues := []
+    vary chromas := []
+    each color in colors {
+        when kind(color) != "list" or size(color) != 3 { yield nothing }
+        change hues := hues ++: [color[2]]
+        change chromas := chromas ++: [color[1]]
+    }
+    make mean_hue := m11_circular_mean(hues, chromas, normalized_weights, chroma_floor)
+    make concentration := m12_hue_concentration(hues, chromas, normalized_weights, chroma_floor)
+    make gap_variance := m36_gap_variance(hues)
+    make palette_distance := m23_palette_distance(colors, adjacency, metric_weights)
+    make balance_energy := m43_balance_energy(colors, normalized_weights, [0, 0])
+    yield [mean_hue, concentration, gap_variance, palette_distance, balance_energy, size(colors)]
+}
+
+
+craft ch_srgb_encode(linear_value) {
+    make x := ch_clamp(linear_value, 0, 1)
+    when x <= 0.0031308 { yield 12.92 * x }
+    yield 1.055 * (x ** (1 / 2.4)) - 0.055
+}
+
+# Convert OKLCH-like [L,C,h] into encoded sRGB.
+# Returns nothing instead of silently clipping an out-of-gamut color.
+export craft color_to_srgb(color) {
+    when kind(color) != "list" or size(color) != 3 { yield nothing }
+    make lightness := color[0]
+    make chroma := color[1]
+    make hue := color[2]
+    when kind(lightness) != "number" or kind(chroma) != "number" or kind(hue) != "number" { yield nothing }
+    when lightness < 0 or lightness > 1 or chroma < 0 { yield nothing }
+    make a := chroma * ch_cos(hue)
+    make b := chroma * ch_sin(hue)
+    make l_root := lightness + 0.3963377774 * a + 0.2158037573 * b
+    make m_root := lightness - 0.1055613458 * a - 0.0638541728 * b
+    make s_root := lightness - 0.0894841775 * a - 1.2914855480 * b
+    make l := l_root * l_root * l_root
+    make m := m_root * m_root * m_root
+    make s := s_root * s_root * s_root
+    make x := 1.2270138511 * l - 0.5577999807 * m + 0.2812561490 * s
+    make y := 0 - 0.0405801784 * l + 1.1122568696 * m - 0.0716766787 * s
+    make z := 0 - 0.0763812845 * l - 0.4214819784 * m + 1.5861632204 * s
+    make red := 3.24045484 * x - 1.53713885 * y - 0.49853155 * z
+    make green := 0 - 0.96926639 * x + 1.87601093 * y + 0.04155608 * z
+    make blue := 0.05564342 * x - 0.20402585 * y + 1.05722516 * z
+    make tolerance := 0.000000001
+    when red < (0 - tolerance) or red > 1 + tolerance { yield nothing }
+    when green < (0 - tolerance) or green > 1 + tolerance { yield nothing }
+    when blue < (0 - tolerance) or blue > 1 + tolerance { yield nothing }
+    yield [
+        ch_srgb_encode(red),
+        ch_srgb_encode(green),
+        ch_srgb_encode(blue)
+    ]
+}
+
+# Generate actual sRGB swatches for a hue-wheel scheme.
+# Each row is [L, fitted_C, hue_radians, R_sRGB, G_sRGB, B_sRGB].
+# When fit_chroma=true, a 28-step bisection finds an in-gamut chroma per hue.
+export craft harmony_palette_srgb(scheme_name, origin_hue, lightness, chroma, fit_chroma) {
+    when lightness < 0 or lightness > 1 or chroma < 0 { yield nothing }
+    make hues := harmony_scheme(scheme_name, origin_hue)
+    when hues == nothing or size(hues) == 0 { yield nothing }
+    vary result := []
+    each hue in hues {
+        vary rgb := color_to_srgb([lightness, chroma, hue])
+        vary fitted_chroma := chroma
+        when rgb == nothing {
+            when not fit_chroma { yield nothing }
+            make neutral := color_to_srgb([lightness, 0, hue])
+            when neutral == nothing { yield nothing }
+            vary lower := 0
+            vary upper := chroma
+            vary iteration := 0
+            while iteration < 28 {
+                make middle := (lower + upper) / 2
+                make probe := color_to_srgb([lightness, middle, hue])
+                when probe == nothing {
+                    change upper := middle
+                }
+                otherwise {
+                    change lower := middle
+                }
+                change iteration := iteration + 1
+            }
+            change fitted_chroma := lower
+            change rgb := color_to_srgb([lightness, fitted_chroma, hue])
+        }
+        when rgb == nothing { yield nothing }
+        change result := result ++: [[lightness, fitted_chroma, hue, rgb[0], rgb[1], rgb[2]]]
+    }
+    yield result
+}

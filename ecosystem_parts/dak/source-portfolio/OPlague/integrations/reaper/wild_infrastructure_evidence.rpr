@@ -1,0 +1,82 @@
+# Wild Infrastructure evidence adapter for OPlague v1.
+# This adapter validates imported observations only. It does not inspect,
+# install, load, modify or control drivers, devices or firmware.
+
+export make WILD_OBSERVATION_SCHEMA := "wild.infrastructure.observation.v1"
+export make WILD_SENSOR_KINDS := [
+    "temperature", "humidity", "pressure", "vibration_rms",
+    "acoustic_level", "optical_lux", "corrosion_index",
+    "slope_displacement_mm"
+]
+
+export craft wild_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) >= 1 and size(value) <= maximum
+}
+
+export craft wild_integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+export craft wild_digest_valid(value) {
+    when not wild_text_valid(value, 64) or size(value) != 64 { yield false }
+    each character in lower(value) {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+# Record:
+# [schema, observation_id, sensor_id, sensor_kind, value, unit, lower, upper,
+#  captured_at_ms, max_age_ms, calibration_state, source_mode, provenance_sha256]
+export craft wild_observation_valid(observation) {
+    when kind(observation) != "list" or size(observation) != 13 { yield false }
+    when observation[0] != WILD_OBSERVATION_SCHEMA or
+         not wild_text_valid(observation[1], 128) or
+         not wild_text_valid(observation[2], 128) {
+        yield false
+    }
+    when not contains(WILD_SENSOR_KINDS, observation[3]) or
+         kind(observation[4]) != "number" or
+         not wild_text_valid(observation[5], 32) or
+         kind(observation[6]) != "number" or
+         kind(observation[7]) != "number" or
+         observation[6] > observation[7] {
+        yield false
+    }
+    when not wild_integer_valid(observation[8], 0, 9223372036854775807) or
+         not wild_integer_valid(observation[9], 1, 604800000) {
+        yield false
+    }
+    when observation[10] != "verified" and
+         observation[10] != "unverified" and
+         observation[10] != "failed" {
+        yield false
+    }
+    when observation[11] != "read_only" { yield false }
+    yield wild_digest_valid(observation[12])
+}
+
+export craft wild_observation_disposition(observation, now_ms) {
+    when not wild_observation_valid(observation) {
+        yield "reject-invalid-or-non-read-only-evidence"
+    }
+    when not wild_integer_valid(now_ms, 0, 9223372036854775807) or
+         observation[8] > now_ms {
+        yield "quarantine-invalid-time"
+    }
+    when observation[10] != "verified" {
+        yield "quarantine-calibration"
+    }
+    when now_ms - observation[8] > observation[9] {
+        yield "retain-stale-read-only-evidence"
+    }
+    when observation[4] < observation[6] or observation[4] > observation[7] {
+        yield "retain-anomalous-read-only-evidence"
+    }
+    yield "admit-read-only-evidence"
+}
+
+export craft wild_structural_verdict() {
+    yield "not-provided-by-read-only-observation"
+}

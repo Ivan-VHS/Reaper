@@ -1,0 +1,43 @@
+# Converted from Python: integrated/Reaper/tests/test_operator_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from reaper.cli import main
+# class OperatorCliTests(unittest.TestCase)
+craft OperatorCliTests__invoke(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(list(arguments))
+    yield [result, output["getvalue"]()]
+}
+
+craft OperatorCliTests__test_human_readable_operator_catalogue(self) {
+    # py-assign: result, output = self.invoke('--operators')
+    vary _tmp_assign := self["invoke"]("--operators")
+    make result := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("ID    GLYPH", output)
+    make _ := self["assertIn"]("NAME", output)
+    make _ := self["assertIn"]("666", output)
+}
+
+craft OperatorCliTests__test_json_operator_catalogue(self) {
+    # py-assign: result, output = self.invoke('--operators-json')
+    vary _tmp_assign := self["invoke"]("--operators-json")
+    make result := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make entries := json["loads"](output)
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertEqual"](len(entries), 666)
+    make _ := self["assertEqual"](entries[0]["id"], 1)
+    make _ := self["assertEqual"](entries[(-1)]["id"], 666)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

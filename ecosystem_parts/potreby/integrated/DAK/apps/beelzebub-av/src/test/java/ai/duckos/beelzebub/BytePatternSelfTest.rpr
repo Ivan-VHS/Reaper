@@ -1,0 +1,108 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/BytePatternSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.nio.file.Files;
+# java: import java.nio.file.Path;
+# java: import java.util.Comparator;
+
+# /** Regression coverage for exact byte signatures across input-buffer boundaries. */
+# java: public final class BytePatternSelfTest {
+    # java: private BytePatternSelfTest() { }
+
+    craft main(args) {
+        # java: Path temporary = Files.createTempDirectory("bav-byte-pattern-self-test-");
+        # java: String previousDak = System.getProperty("dak.bav.data");
+        # java: String previousLegacy = System.getProperty("duckos.beelzebub.data");
+        # java: System.setProperty("dak.bav.data", temporary.resolve("data").toString());
+        # java: try {
+            # java: Path feed = temporary.resolve("signatures.txt");
+            # java: Files.writeString(feed,
+                    # java: "# exact local pattern fixture\n"
+                    # java: + "hex:42415621|HIGH|BAV boundary marker\n");
+            # java: SignatureCatalog catalog = new SignatureCatalog();
+            # java: int imported = catalog.importFile(feed);
+            # java: if (imported != 1 || catalog.size() != 1) {
+                # java: throw new AssertionError("byte signature import count mismatch");
+            }
+
+            # java: byte[] content = new byte[70_000];
+            # java: for (int i = 0; i < content.length; i++) content[i] = (byte) (i * 31 + 7);
+            # java: byte[] marker = {0x42, 0x41, 0x56, 0x21};
+            # java: int offset = 65_534;
+            # java: System.arraycopy(marker, 0, content, offset, marker.length);
+            # java: Path file = temporary.resolve("boundary.bin");
+            # java: Files.write(file, content);
+
+            # java: ScanResult.Finding finding = new ScannerEngine(catalog).scanFile(file);
+            # java: if (finding == null || !finding.name().equals("Byte-pattern signature: BAV boundary marker")
+                    # java: || !finding.severity().equals("HIGH")) {
+                # java: throw new AssertionError("byte signature split across the 64 KiB boundary was missed");
+            }
+
+            # java: Path clean = temporary.resolve("clean.bin");
+            # java: Files.write(clean, new byte[32 * 1024]);
+            # java: if (new ScannerEngine(catalog).scanFile(clean) != null) {
+                # java: throw new AssertionError("non-matching byte pattern produced a finding");
+            }
+
+            # java: Path invalidFeed = temporary.resolve("invalid.txt");
+            # java: Files.writeString(invalidFeed, "hex:4G00|HIGH|invalid\n");
+            # java: try {
+                # java: catalog.importFile(invalidFeed);
+                # java: throw new AssertionError("invalid hex pattern was accepted");
+            # java: } catch (java.io.IOException expected) {
+                # The existing verified catalogue must remain usable after a rejected import.
+            }
+            # java: if (new ScannerEngine(catalog).scanFile(file) == null) {
+                # java: throw new AssertionError("failed import damaged the active byte signature catalogue");
+            }
+
+            # java: Path brokenData = temporary.resolve("broken-data");
+            # java: Files.createDirectories(brokenData);
+            # java: Files.writeString(brokenData.resolve("signatures.local"), "this-is-not-a-valid-signature\\n");
+            # java: System.setProperty("dak.bav.data", brokenData.toString());
+            # java: try {
+                # java: new SignatureCatalog();
+                # java: throw new AssertionError("malformed persisted local feed was silently ignored");
+            # java: } catch (java.io.IOException expected) {
+                # A corrupt local feed must stop a scan rather than produce a false clear result.
+            # java: } finally {
+                # java: System.setProperty("dak.bav.data", temporary.resolve("data").toString());
+            }
+
+            # java: Path linkedData = temporary.resolve("linked-data");
+            # java: Files.createDirectories(linkedData);
+            # java: Path externalFeed = temporary.resolve("external-feed.txt");
+            # java: Files.writeString(externalFeed, "hex:42415621|HIGH|external marker\\n");
+            # java: try {
+                # java: Files.createSymbolicLink(linkedData.resolve("signatures.local"), externalFeed);
+                # java: System.setProperty("dak.bav.data", linkedData.toString());
+                # java: try {
+                    # java: new SignatureCatalog();
+                    # java: throw new AssertionError("symbolic-link signature feed was accepted");
+                # java: } catch (java.io.IOException expected) {
+                    # Signature storage must not be redirected through a symlink.
+                }
+            # java: } catch (UnsupportedOperationException | java.nio.file.FileSystemException ignored) {
+                # Some test hosts do not permit symbolic-link creation.
+            # java: } finally {
+                # java: System.setProperty("dak.bav.data", temporary.resolve("data").toString());
+            }
+
+            emit "BAV byte-pattern self-test: PASS (boundary matching, negative, invalid import, corrupt-feed fail-closed, symlink rejection)"
+        # java: } finally {
+            # java: if (previousDak == null) System.clearProperty("dak.bav.data");
+            # java: else System.setProperty("dak.bav.data", previousDak);
+            # java: if (previousLegacy == null) System.clearProperty("duckos.beelzebub.data");
+            # java: else System.setProperty("duckos.beelzebub.data", previousLegacy);
+            # java: try (var paths = Files.walk(temporary)) {
+                # java: paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    # java: try { Files.deleteIfExists(path); }
+                    # java: catch (Exception ignored) { }
+                # java: });
+            }
+        }
+    }
+}

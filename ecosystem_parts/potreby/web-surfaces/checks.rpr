@@ -1,0 +1,16 @@
+import "../vendor/Reaper/frameworks/native_ui_web_adapter_v1.rpr" as adapter
+import "product-site-index.rpr" as scene_1
+import "ui-2027-index.rpr" as scene_2
+
+assert(scene_1["validate"](), "web.potreby.product_site scene validates")
+make plan_1 := adapter["render_scene"](scene_1["scene"]())
+assert(plan_1[0], "web.potreby.product_site compiles to Reaper render plan")
+assert(plan_1[1][0] == "reaper.web.render-plan.v1", "web.potreby.product_site uses canonical render-plan schema")
+assert(scene_2["validate"](), "web.potreby.ui_2027 scene validates")
+make plan_2 := adapter["render_scene"](scene_2["scene"]())
+assert(plan_2[0], "web.potreby.ui_2027 compiles to Reaper render plan")
+assert(plan_2[1][0] == "reaper.web.render-plan.v1", "web.potreby.ui_2027 uses canonical render-plan schema")
+assert(scene_1["component_count"]() == 28, "Potreby product site nodes are complete")
+assert(scene_2["component_count"]() == 37, "Potreby 2027 shell nodes are complete")
+assert(scene_2["action_count"]() == 18, "Potreby 2027 shell actions are mapped")
+emit "POTREBY_REAPER_WEB_SURFACES:PASS"

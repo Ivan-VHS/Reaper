@@ -1,0 +1,75 @@
+# DIND Storyboard Supervisor — panel composition and shot coverage.
+# Panel: [shot_id, panel_id, frame_hint, composition, blocking, eyeline,
+#         camera_move, lighting, action_beat, reference_asset_id].
+
+export craft storyboard_panel_valid(panel) {
+    when kind(panel) != "list" or size(panel) != 10 { yield false }
+    when kind(panel[0]) != "text" or size(trim(panel[0])) == 0 { yield false }
+    when kind(panel[1]) != "text" or size(trim(panel[1])) == 0 { yield false }
+    when kind(panel[2]) != "number" or panel[2] < 0 or panel[2] % 1 != 0 { yield false }
+    each index in range(3, 9) {
+        when kind(panel[index]) != "text" { yield false }
+    }
+    when kind(panel[9]) != "text" { yield false }
+    yield true
+}
+
+export craft storyboard_panels_valid(panels) {
+    when kind(panels) != "list" or len(panels) > 10000 { yield false }
+    each index in range(0, len(panels)) {
+        when not storyboard_panel_valid(panels[index]) { yield false }
+        each other_index in range(index + 1, len(panels)) {
+            when panels[index][1] == panels[other_index][1] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft shot_has_panel(shot_id, panels) {
+    each panel in panels {
+        when panel[0] == shot_id { yield true }
+    }
+    yield false
+}
+
+export craft storyboard_coverage_valid(shots, panels) {
+    when kind(shots) != "list" or not storyboard_panels_valid(panels) { yield false }
+    when len(shots) == 0 { yield len(panels) == 0 }
+    when len(panels) == 0 { yield false }
+    each panel in panels {
+        vary shot_found := false
+        each shot in shots {
+            when panel[0] == shot[0] { change shot_found := true }
+        }
+        when not shot_found { yield false }
+    }
+    each shot in shots {
+        when not shot_has_panel(shot[0], panels) { yield false }
+    }
+    yield true
+}
+
+export craft animatic_panel_schedule(panels) {
+    when not storyboard_panels_valid(panels) { yield [] }
+    vary schedule := []
+    each panel in panels {
+        change schedule := push(schedule, {
+            "shot_id": panel[0],
+            "panel_id": panel[1],
+            "frame": panel[2],
+            "composition": panel[3],
+            "blocking": panel[4],
+            "eyeline": panel[5],
+            "camera_move": panel[6],
+            "lighting": panel[7],
+            "action_beat": panel[8],
+            "reference_asset_id": panel[9],
+            "timing_source": "integer_frame"
+        })
+    }
+    yield schedule
+}
+
+export craft storyboard_state() {
+    yield ["contract", "Panel metadata, composition and coverage are validated here; thumbnail generation and animatic playback require host rendering."]
+}

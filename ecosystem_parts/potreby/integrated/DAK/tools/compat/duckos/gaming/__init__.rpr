@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/gaming/__init__.py
+# Target language: Reaper (.rpr)
+
+# Dak gaming policy, process detection and session lifecycle primitives.
+# py-import: from .detection import GamingDetectionError, detect_game_processes, enumerate_host_processes, load_game_profiles
+# py-import: from .policy import GamingPolicyError, assess_capabilities, assess_capability_document, build_session_profile, load_rule_catalog, plan_session_transition
+make __all__ := ["GamingDetectionError", "GamingPolicyError", "assess_capabilities", "assess_capability_document", "build_session_profile", "detect_game_processes", "enumerate_host_processes", "load_game_profiles", "load_rule_catalog", "plan_session_transition"]

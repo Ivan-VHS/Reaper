@@ -1,0 +1,232 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/effects.py
+# Target language: Reaper (.rpr)
+
+# Call-graph effect inference and capability policy for Reaper Core v2.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Iterable
+# py-import: from ..parser import Node
+make EFFECTS := frozenset(["io", "mmio", "irq", "dma", "clock", "process", "network", "unsafe", "alloc", "panic"])
+make BUILTIN_EFFECTS := {"say": frozenset(["io"]), "ask": frozenset(["io"]), "file_open": frozenset(["io"]), "file_read": frozenset(["io"]), "file_write": frozenset(["io"]), "file_close": frozenset(["io"]), "with_file": frozenset(["io"]), "read_json": frozenset(["io"]), "write_json": frozenset(["io"]), "app_run": frozenset(["process"]), "ffi_open": frozenset(["unsafe"]), "ffi_bind": frozenset(["unsafe"]), "ffi_close": frozenset(["unsafe"]), "pytyliki_open": frozenset(["unsafe"]), "heap_collect": frozenset(["alloc"]), "region_begin": frozenset(["alloc"]), "region_end": frozenset(["alloc"]), "range": frozenset(["alloc"]), "push": frozenset(["alloc"]), "map": frozenset(["alloc"]), "keep": frozenset(["alloc"]), "filter": frozenset(["alloc"]), "partition": frozenset(["alloc"]), "distribute": frozenset(["alloc"]), "proportional_split": frozenset(["alloc"]), "chunk": frozenset(["alloc"]), "take": frozenset(["alloc"]), "drop": frozenset(["alloc"]), "flatten": frozenset(["alloc"]), "reverse": frozenset(["alloc"]), "unique": frozenset(["alloc"]), "sorted": frozenset(["alloc"]), "sort_by": frozenset(["alloc"]), "split": frozenset(["alloc"]), "join": frozenset(["alloc"]), "replace": frozenset(["alloc"]), "trim": frozenset(["alloc"]), "lower": frozenset(["alloc"]), "upper": frozenset(["alloc"]), "maza_status": frozenset(["network"]), "maza_links": frozenset(["network"]), "maza_refresh": frozenset(["network"]), "maza_detach": frozenset(["network"])}
+# class EffectDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: line: int
+# py-ann: column: int
+make severity := "error"
+craft EffectDiagnostic__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "line": self["line"], "column": self["column"], "severity": self["severity"]}
+}
+
+# class EffectReport
+# py-ann: module_effects: frozenset[str]
+# py-ann: function_effects: dict[str, frozenset[str]]
+# py-ann: call_graph: dict[str, tuple[str, ...]]
+# py-ann: diagnostics: tuple[EffectDiagnostic, ...]
+# py-ann: node_effects: dict[int, frozenset[str]]
+# @property
+craft EffectReport__ok(self) {
+    yield (not any("(item.severity == 'error' for item in self.diagnostics)"))
+}
+
+craft EffectReport__as_dict(self) {
+    yield {"module": sorted(self["module_effects"]), "functions": "{name: sorted(effects) for name, effects in sorted(self.function_effects.items())}", "call_graph": "{name: list(callees) for name, callees in sorted(self.call_graph.items())}", "diagnostics": "[item.as_dict() for item in self.diagnostics]"}
+}
+
+craft analyze_effects(tree, allowed_effects) {
+    # Infer direct and transitive effects without executing host operations.
+    make functions := "{statement.value[0]: statement for statement in tree.children or [] if statement.kind == 'function' and isinstance(statement.value, tuple)}"
+    make direct := "{name: set() for name in functions}"
+    make calls := "{name: set() for name in functions}"
+    make module_direct := set()
+    make module_calls := set()
+    make diagnostics := []
+    craft add_effect(owner, effect) {
+        make _ := pick((owner == nothing), module_direct, direct[owner])["add"](effect)
+    }
+
+    craft add_call(owner, callee) {
+        make _ := pick((owner == nothing), module_calls, calls[owner])["add"](callee)
+    }
+
+    craft invoked_name(node) {
+        if (node["kind"] == "call") {
+            vary children := (node["children"] or [])
+            yield pick((children and (children[0]["kind"] == "name")), children[0]["value"], nothing)
+        }
+        if ((node["kind"] == "binary") and (node["value"] == "::")) {
+            vary children := (node["children"] or [])
+            if (len(children) < 2) {
+                yield nothing
+            }
+            make target := children[1]
+            if (target["kind"] == "name") {
+                yield target["value"]
+            }
+            if (target["kind"] == "call") {
+                make target_children := (target["children"] or [])
+                yield pick((target_children and (target_children[0]["kind"] == "name")), target_children[0]["value"], nothing)
+            }
+        }
+        yield nothing
+    }
+
+    craft scan(node, owner) {
+        if (node["kind"] == "function") {
+            yield nothing
+        }
+        if (node["kind"] == "emit") {
+            make _ := add_effect(owner, "io")
+        } else {
+            if (node["kind"] == "throw") {
+                make _ := add_effect(owner, "panic")
+            } else {
+                if (node["kind"] == "list") {
+                    make _ := add_effect(owner, "alloc")
+                } else {
+                    if ((node["kind"] == "binary") and (node["value"] == "++")) {
+                        make _ := add_effect(owner, "alloc")
+                    }
+                }
+            }
+        }
+        make callee := invoked_name(node)
+        if (callee in BUILTIN_EFFECTS) {
+            each effect in BUILTIN_EFFECTS[callee] {
+                make _ := add_effect(owner, effect)
+            }
+        } else {
+            if (callee in functions) {
+                make _ := add_call(owner, callee)
+            }
+        }
+        each child in (node["children"] or []) {
+            make _ := scan(child, owner)
+        }
+    }
+
+    each _item in functions["items"]() {
+        each child in (declaration["children"] or []) {
+            make _ := scan(child, name)
+        }
+    }
+    each statement in (tree["children"] or []) {
+        if (statement["kind"] != "function") {
+            make _ := scan(statement, nothing)
+        }
+    }
+    make inferred := "{name: set(effects) for name, effects in direct.items()}"
+    vary changed := true
+    vary rounds := 0
+    while (changed and (rounds <= (len(functions) + 1))) {
+        change changed := false
+        change rounds := (rounds + 1)
+        each name in sorted(functions) {
+            make combined := set(direct[name])
+            each callee in calls[name] {
+                make _ := combined["update"](inferred["get"](callee, []))
+            }
+            if (combined != inferred[name]) {
+                # py-assign: inferred[name] = combined
+                vary _tmp_assign := combined
+                change changed := true
+            }
+        }
+    }
+    craft report(node, code, message) {
+        make token := node["token"]
+        make _ := diagnostics["append"](EffectDiagnostic(code, message, int(getattr(token, "line", 1)), int(getattr(token, "column", 1))))
+    }
+
+    each _item in functions["items"]() {
+        make declared := (declaration["metadata"] or {})["get"]("effects")
+        if (declared == nothing) {
+            continue
+        }
+        make declared_set := set(declared)
+        each unknown in sorted((declared_set - EFFECTS)) {
+            make _ := report(declaration, "RPR-EFF0001", "unknown effect '" ++ text(unknown) ++ "'")
+        }
+        each missing in sorted((inferred[name] - declared_set)) {
+            make _ := report(declaration, "RPR-EFF0003", "function '" ++ text(name) ++ "' performs undeclared effect '" ++ text(missing) ++ "'")
+        }
+    }
+    make module_effects := set(module_direct)
+    each callee in module_calls {
+        make _ := module_effects["update"](inferred["get"](callee, []))
+    }
+    if (allowed_effects != nothing) {
+        make allowed := set(allowed_effects)
+        each unknown in sorted((allowed - EFFECTS)) {
+            make _ := diagnostics["append"](EffectDiagnostic("RPR-EFF0001", "unknown allowed effect '" ++ text(unknown) ++ "'", 1, 1))
+        }
+        each denied in sorted((module_effects - allowed)) {
+            make _ := diagnostics["append"](EffectDiagnostic("RPR-EFF0004", "module requires effect '" ++ text(denied) ++ "' which is not granted by the environment", 1, 1))
+        }
+    }
+    make node_effects := {}
+    craft annotate(node) {
+        if (node["kind"] == "function") {
+            make name := node["value"][0]
+            vary result := set(inferred["get"](name, []))
+            each child in (node["children"] or []) {
+                make _ := result["update"](annotate(child))
+            }
+        } else {
+            vary result := set()
+            if (node["kind"] == "emit") {
+                make _ := result["add"]("io")
+            } else {
+                if (node["kind"] == "throw") {
+                    make _ := result["add"]("panic")
+                } else {
+                    if (node["kind"] == "list") {
+                        make _ := result["add"]("alloc")
+                    } else {
+                        if ((node["kind"] == "binary") and (node["value"] == "++")) {
+                            make _ := result["add"]("alloc")
+                        } else {
+                            if (node["kind"] == "call") {
+                                vary children := (node["children"] or [])
+                                if (children and (children[0]["kind"] == "name")) {
+                                    vary callee := children[0]["value"]
+                                    make _ := result["update"](BUILTIN_EFFECTS["get"](callee, []))
+                                    make _ := result["update"](inferred["get"](callee, []))
+                                }
+                            } else {
+                                if ((node["kind"] == "binary") and (node["value"] == "::")) {
+                                    vary children := (node["children"] or [])
+                                    if (len(children) > 1) {
+                                        make target := children[1]
+                                        vary callee := pick((target["kind"] == "name"), target["value"], nothing)
+                                        if (target["kind"] == "call") {
+                                            make target_children := (target["children"] or [])
+                                            if (target_children and (target_children[0]["kind"] == "name")) {
+                                                vary callee := target_children[0]["value"]
+                                            }
+                                        }
+                                        if (callee != nothing) {
+                                            make _ := result["update"](BUILTIN_EFFECTS["get"](callee, []))
+                                            make _ := result["update"](inferred["get"](callee, []))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            each child in (node["children"] or []) {
+                make _ := result["update"](annotate(child))
+            }
+        }
+        # py-assign: node_effects[id(node)] = frozenset(result)
+        vary _tmp_assign := frozenset(result)
+        yield result
+    }
+
+    make _ := annotate(tree)
+    # py-assign: node_effects[id(tree)] = frozenset(module_effects)
+    vary _tmp_assign := frozenset(module_effects)
+    yield EffectReport(frozenset(module_effects), "{name: frozenset(values) for name, values in inferred.items()}", "{name: tuple(sorted(values)) for name, values in calls.items()}", tuple(diagnostics), node_effects)
+}

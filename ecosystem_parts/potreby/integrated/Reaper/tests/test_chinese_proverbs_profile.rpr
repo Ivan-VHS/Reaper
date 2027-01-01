@@ -1,0 +1,27 @@
+# Converted from Python: integrated/Reaper/tests/test_chinese_proverbs_profile.py
+# Target language: Reaper (.rpr)
+
+# Conformance checks for the 100-item Chinese-proverbs engineering crosswalk.
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DOC := ((ROOT / "docs") / "CHINESE_PROVERBS_100_ENGINEERING_CROSSWALK.md")
+# class ChineseProverbsProfileTests(unittest.TestCase)
+craft ChineseProverbsProfileTests__test_all_one_hundred_source_items_are_present_in_order(self) {
+    make text := DOC["read_text"]("utf-8")
+    make ids := "[int(value) for value in re.findall('^\\\\|\\\\s*(\\\\d{3})\\\\s*\\\\|', text, re.M)]"
+    make _ := self["assertEqual"](ids, list(range(1, 101)))
+}
+
+craft ChineseProverbsProfileTests__test_profile_preserves_safety_and_evidence_boundaries(self) {
+    make text := DOC["read_text"]("utf-8")["lower"]()
+    each phrase in ["review required", "not as a technical proof", "least privilege", "isolated defensive test environments", "exact ci run and commit sha", "do not claim sandboxing"] {
+        # py-with: self.subTest(phrase=phrase)
+        make _ := self["assertIn"](phrase, text)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,345 @@
+# Converted from C#: integrated/DAK/projects/orbital-breach/Render/ArenaRenderer.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+# cs: using OrbitalBreach.Core;
+# cs: using Raylib_cs;
+
+# cs: namespace OrbitalBreach.Render;
+
+# cs: public sealed class ArenaRenderer
+# cs: {
+    # cs: private static readonly Color Background = new(5, 8, 18, 255);
+    # cs: private static readonly Color Panel = new(14, 21, 37, 245);
+    # cs: private static readonly Color Muted = new(122, 145, 174, 255);
+    # cs: private static readonly Color White = new(231, 240, 248, 255);
+    # cs: private static readonly Color Amber = new(255, 178, 72, 255);
+    # cs: private static readonly Color Lime = new(177, 236, 102, 255);
+    # cs: private static readonly Color Cyan = new(75, 220, 240, 255);
+    # cs: private static readonly Color Red = new(255, 75, 93, 255);
+    # cs: private static readonly string[] DraftLabels = ["A  PULSE LANCE", "K  TETHER / BOOST", "G  PHASE SHIELD"];
+    # cs: private static readonly Color[] DraftColors = [Amber, Lime, Cyan];
+
+    # cs: private readonly Vector2[] _stars = new Vector2[112];
+    # cs: private readonly CameraRig _camera = new();
+    # cs: private float _visualTime;
+
+    # cs: public ArenaRenderer(ulong visualSeed)
+    # cs: {
+        vary rng := new SeedRng(visualSeed ^ 0xD1B54A32D192ED03UL)
+        # cs: for (int i = 0; i < _stars.Length; i++)
+            # cs: _stars[i] = new Vector2(rng.NextFloat(), rng.NextFloat());
+    }
+
+    craft DrawDraft(plan, seed) {
+    # cs: {
+        # cs: int width = Raylib.GetScreenWidth();
+        # cs: int height = Raylib.GetScreenHeight();
+        # cs: DrawBackground(width, height);
+        # cs: Raylib.DrawText("ORBITAL BREACH", 46, 24, 38, White);
+        # cs: Raylib.DrawText("SECTOR LOADOUT // 8 ORBIT CELLS // CHOOSE ONE ACTION PER CELL", 48, 71, 16, Muted);
+        # cs: Raylib.DrawText($"SEED  {seed:X16}", width - 270, 36, 16, Cyan);
+
+        # cs: for (int cell = 0; cell < SlotPlan.Length; cell++)
+        # cs: {
+            # cs: Rectangle card = GetDraftCellRect(width, height, cell);
+            # cs: Raylib.DrawRectangle((int)card.X, (int)card.Y, (int)card.Width, (int)card.Height, Panel);
+            # cs: Raylib.DrawRectangleLines((int)card.X, (int)card.Y, (int)card.Width, (int)card.Height,
+                # cs: new Color(45, 63, 88, 255));
+            # cs: Raylib.DrawText($"ORBIT CELL  {cell + 1:00}", (int)card.X + 15, (int)card.Y + 12, 18, White);
+
+            # cs: for (int choice = 0; choice < DraftLabels.Length; choice++)
+            # cs: {
+                # cs: Rectangle option = GetDraftOptionRect(card, choice);
+                # cs: bool selected = (int)plan.At(cell) == choice;
+                # cs: Color color = DraftColors[choice];
+                # cs: Raylib.DrawRectangle((int)option.X, (int)option.Y, (int)option.Width, (int)option.Height,
+                    # cs: selected ? new Color(color.R, color.G, color.B, 62) : new Color(22, 31, 49, 255));
+                # cs: Raylib.DrawRectangleLines((int)option.X, (int)option.Y, (int)option.Width, (int)option.Height,
+                    # cs: selected ? color : new Color(45, 63, 88, 255));
+                # cs: int labelY = (int)(option.Y + (option.Height - 14f) * 0.5f);
+                # cs: Raylib.DrawText(DraftLabels[choice], (int)option.X + 8, labelY, 14, selected ? color : Muted);
+                # cs: if (selected)
+                    # cs: Raylib.DrawText("OK", (int)(option.X + option.Width - 34f), (int)(option.Y + (option.Height - 10f) * 0.5f),
+                        # cs: 10, White);
+            }
+        }
+
+        # cs: int launchY = Math.Max(650, height - 85);
+        # cs: Raylib.DrawRectangle(width / 2 - 145, launchY, 290, 48, new Color(31, 91, 108, 255));
+        # cs: Raylib.DrawRectangleLines(width / 2 - 145, launchY, 290, 48, Cyan);
+        # cs: Raylib.DrawText("LAUNCH SECTOR", width / 2 - 94, launchY + 14, 18, White);
+        # cs: Raylib.DrawText("Flight control: one button only  //  SPACE or LEFT MOUSE", width / 2 - 255, launchY + 56, 14, Muted);
+    }
+
+    craft HandleDraftClick(plan, mouse, SlotPlan, bool) {
+    # cs: {
+        # cs: updated = plan;
+        # cs: launch = false;
+
+        # cs: int width = Raylib.GetScreenWidth();
+        # cs: int height = Raylib.GetScreenHeight();
+        # cs: int launchY = Math.Max(650, height - 85);
+        vary launchRect := new Rectangle(width / 2f - 145f, launchY, 290f, 48f)
+        # cs: if (Raylib.CheckCollisionPointRec(mouse, launchRect))
+        # cs: {
+            # cs: launch = true;
+            yield true
+        }
+
+        # cs: for (int cell = 0; cell < SlotPlan.Length; cell++)
+        # cs: {
+            # cs: Rectangle card = GetDraftCellRect(width, height, cell);
+            # cs: for (int choice = 0; choice < DraftLabels.Length; choice++)
+            # cs: {
+                # cs: Rectangle option = GetDraftOptionRect(card, choice);
+                # cs: if (!Raylib.CheckCollisionPointRec(mouse, option))
+                    # cs: continue;
+
+                # cs: updated = plan.With(cell, (SlotKind)choice);
+                yield true
+            }
+        }
+
+        yield false
+    }
+
+    craft GetDraftCellRect(width, height, cell) {
+    # cs: {
+        # cs: const float columnGap = 14f;
+        # cs: const float maximumGridWidth = 1480f;
+        # cs: const float minimumCardWidth = 180f;
+        # cs: const float headerBottom = 128f;
+
+        # cs: float sideMargin = Math.Clamp(width * 0.03f, 24f, 48f);
+        # cs: float minimumGridWidth = minimumCardWidth * 4f + columnGap * 3f;
+        # cs: float gridWidth = Math.Min(maximumGridWidth, Math.Max(minimumGridWidth, width - sideMargin * 2f));
+        # cs: float cardWidth = (gridWidth - columnGap * 3f) / 4f;
+        # cs: float cardHeight = Math.Clamp(height * 0.29f, 200f, 244f);
+        # cs: float rowGap = Math.Clamp(height * 0.025f, 14f, 24f);
+
+        # cs: int column = cell % 4;
+        # cs: int row = cell / 4;
+        # cs: float gridX = (width - gridWidth) * 0.5f;
+        yield new Rectangle(
+            # cs: gridX + column * (cardWidth + columnGap),
+            # cs: headerBottom + row * (cardHeight + rowGap),
+            # cs: cardWidth,
+            # cs: cardHeight);
+    }
+
+    craft GetDraftOptionRect(card, choice) {
+    # cs: {
+        # cs: float optionHeight = Math.Clamp((card.Height - 66f) / 3f, 40f, 48f);
+        # cs: const float optionGap = 6f;
+        yield new Rectangle(
+            # cs: card.X + 10f,
+            # cs: card.Y + 48f + choice * (optionHeight + optionGap),
+            # cs: card.Width - 20f,
+            # cs: optionHeight);
+    }
+
+    craft DrawFlight(simulation, frameDt, buttonHeld) {
+    # cs: {
+        # cs: int width = Raylib.GetScreenWidth();
+        # cs: int height = Raylib.GetScreenHeight();
+        # cs: _visualTime += Math.Clamp(frameDt, 0f, 0.1f);
+        # cs: _camera.Update(simulation.Ship, frameDt);
+
+        # cs: DrawBackground(width, height);
+        # cs: Vector2 center = new(width * 0.5f, height * 0.49f);
+
+        # cs: Raylib.DrawCircleLines((int)center.X, (int)center.Y, 350f * _camera.Zoom, new Color(28, 43, 65, 255));
+        # cs: Raylib.DrawCircleLines((int)center.X, (int)center.Y, 300f * _camera.Zoom, new Color(35, 52, 78, 255));
+        # cs: Raylib.DrawCircleLines((int)center.X, (int)center.Y, 220f * _camera.Zoom, new Color(30, 47, 70, 255));
+        # cs: DrawGravityCore(center, simulation.Ship.StallTime);
+        # cs: DrawSlotRing(center, simulation.Plan, simulation.CurrentSlot, simulation.Ship.StallTime);
+
+        # cs: Vector2 gate = _camera.ToScreen(Unit(simulation.Gate.Angle) * simulation.Gate.Radius, center, _visualTime, simulation.Ship.HitStopFrames);
+        # cs: Color gateColor = simulation.Gate.Open ? Lime : Red;
+        # cs: Raylib.DrawCircleV(gate, 10f, gateColor);
+        # cs: Raylib.DrawCircleLines((int)gate.X, (int)gate.Y, 20f, gateColor);
+        # cs: Raylib.DrawLineEx(gate - Unit(simulation.Gate.Angle) * 27f, gate + Unit(simulation.Gate.Angle) * 27f, 3f, gateColor);
+
+        # cs: ReadOnlySpan<CargoState> cargo = simulation.Cargo;
+        # cs: for (int i = 0; i < cargo.Length; i++)
+        # cs: {
+            # cs: if (!cargo[i].Active)
+                # cs: continue;
+            # cs: Vector2 p = _camera.ToScreen(cargo[i].Position, center, _visualTime, 0);
+            # cs: Raylib.DrawCircleV(p, cargo[i].Tethered ? 8f : 6f, Amber);
+            # cs: Raylib.DrawCircleLines((int)p.X, (int)p.Y, 12f, new Color(255, 190, 95, 150));
+        }
+
+        # cs: ReadOnlySpan<EnemyState> enemies = simulation.Enemies;
+        # cs: for (int i = 0; i < enemies.Length; i++)
+        # cs: {
+            # cs: if (!enemies[i].Active)
+                # cs: continue;
+            # cs: Vector2 p = _camera.ToScreen(enemies[i].Position, center, _visualTime, 0);
+            # cs: Vector2 forward = Unit(enemies[i].Angle + MathF.PI * 0.5f);
+            # cs: Vector2 side = new(-forward.Y, forward.X);
+            # cs: Raylib.DrawTriangle(p + forward * 13f, p - forward * 10f + side * 9f, p - forward * 10f - side * 9f, Red);
+        }
+
+        # cs: ReadOnlySpan<Projectile> projectiles = simulation.Projectiles;
+        # cs: for (int i = 0; i < projectiles.Length; i++)
+        # cs: {
+            # cs: if (!projectiles[i].Active)
+                # cs: continue;
+            # cs: Vector2 p = _camera.ToScreen(projectiles[i].Position, center, _visualTime, simulation.Ship.HitStopFrames);
+            # cs: Color color = projectiles[i].Hostile ? Red : Cyan;
+            # cs: Raylib.DrawCircleV(p, projectiles[i].Hostile ? 4.5f : 3.5f, color);
+            # cs: Vector2 tail = _camera.ToScreen(projectiles[i].Position - projectiles[i].Velocity * 0.035f, center, _visualTime, simulation.Ship.HitStopFrames);
+            # cs: Raylib.DrawLineEx(tail, p, 2f, new Color(color.R, color.G, color.B, 150));
+        }
+
+        # cs: Vector2 ship = _camera.ToScreen(simulation.Ship.Position, center, _visualTime, simulation.Ship.HitStopFrames);
+        # cs: DrawShip(ship, simulation.Ship.Angle + MathF.PI * 0.5f, buttonHeld, simulation.Ship.ShieldTimer > 0f);
+        # cs: DrawHud(simulation, width, height, buttonHeld);
+    }
+
+    craft DrawResult(simulation) {
+    # cs: {
+        # cs: int width = Raylib.GetScreenWidth();
+        # cs: int height = Raylib.GetScreenHeight();
+        # cs: DrawBackground(width, height);
+
+        # cs: string title = simulation.Phase == RunPhase.Extracted ? "EXTRACTION COMPLETE" : "ORBITAL BREACH";
+        # cs: Color accent = simulation.Phase == RunPhase.Extracted ? Lime : Red;
+        # cs: int titleWidth = Raylib.MeasureText(title, 40);
+        # cs: Raylib.DrawText(title, (width - titleWidth) / 2, height / 2 - 115, 40, accent);
+        # cs: int messageWidth = Raylib.MeasureText(simulation.ResultMessage, 18);
+        # cs: Raylib.DrawText(simulation.ResultMessage, (width - messageWidth) / 2, height / 2 - 48, 18, White);
+
+        # cs: string score = $"SCORE  {simulation.Ship.Score:N0}     CARGO  {simulation.Ship.DeliveredCargo}     HULL  {simulation.Ship.Hull:0}";
+        # cs: int scoreWidth = Raylib.MeasureText(score, 20);
+        # cs: Raylib.DrawText(score, (width - scoreWidth) / 2, height / 2 + 4, 20, Cyan);
+
+        # cs: string seed = $"SEED  {simulation.Seed:X16}    REPLAY FRAMES  {simulation.Replay.Count}";
+        # cs: int seedWidth = Raylib.MeasureText(seed, 15);
+        # cs: Raylib.DrawText(seed, (width - seedWidth) / 2, height / 2 + 47, 15, Muted);
+        # cs: const string restart = "PRESS ENTER OR CLICK TO RETURN TO LOADOUT";
+        # cs: int restartWidth = Raylib.MeasureText(restart, 16);
+        # cs: Raylib.DrawText(restart, (width - restartWidth) / 2, height / 2 + 105, 16, White);
+    }
+
+    craft DrawHud(simulation, width, height, buttonHeld) {
+    # cs: {
+        # cs: ShipState ship = simulation.Ship;
+        # cs: Raylib.DrawRectangle(22, 18, width - 44, 92, new Color(8, 14, 27, 238));
+        # cs: Raylib.DrawText("ORBITAL BREACH  /  EXTRACTION SECTOR", 40, 28, 17, White);
+        # cs: Raylib.DrawText($"SEED {simulation.Seed:X16}", width - 270, 30, 14, Cyan);
+        # cs: Raylib.DrawText($"HULL {ship.Hull:000}", 42, 63, 16, ship.Hull < 35f ? Red : White);
+        # cs: Raylib.DrawRectangle(132, 66, 180, 12, new Color(41, 51, 68, 255));
+        # cs: Raylib.DrawRectangle(132, 66, (int)(180f * Math.Clamp(ship.Hull / 100f, 0f, 1f)), 12, Lime);
+        # cs: Raylib.DrawText($"HEAT {ship.Heat:00}", 340, 63, 16, ship.Heat > 70f ? Amber : White);
+        # cs: Raylib.DrawRectangle(425, 66, 140, 12, new Color(41, 51, 68, 255));
+        # cs: Raylib.DrawRectangle(425, 66, (int)(140f * Math.Clamp(ship.Heat / 100f, 0f, 1f)), 12, Amber);
+        # cs: Raylib.DrawText($"CARGO {ship.CarriedCargo} / 3  →  DELIVERED {ship.DeliveredCargo}", 600, 63, 16, Cyan);
+        # cs: Raylib.DrawText($"LOOT x{ship.LootMultiplier:0.00}", width - 170, 63, 16, Amber);
+
+        # cs: int barWidth = Math.Min(width - 180, 760);
+        # cs: int barX = (width - barWidth) / 2;
+        # cs: int barY = height - 66;
+        # cs: int cellWidth = barWidth / SlotPlan.Length;
+        # cs: for (int i = 0; i < SlotPlan.Length; i++)
+        # cs: {
+            # cs: Color color = SlotColor(simulation.Plan.At(i));
+            # cs: int x = barX + i * cellWidth;
+            # cs: Raylib.DrawRectangle(x, barY, cellWidth - 3, 25,
+                # cs: i == simulation.CurrentSlot ? new Color(color.R, color.G, color.B, 92) : new Color(19, 28, 44, 255));
+            # cs: Raylib.DrawRectangleLines(x, barY, cellWidth - 3, 25, i == simulation.CurrentSlot ? color : new Color(53, 67, 87, 255));
+            # cs: label = simulation.Plan.At(i) switch
+            # cs: {
+                # cs: SlotKind.A => $"{i + 1}  A",
+                # cs: SlotKind.K => $"{i + 1}  K",
+                # cs: _ => $"{i + 1}  G"
+            }
+            # cs: Raylib.DrawText(label, x + 8, barY + 6, 12, color);
+        }
+
+        # cs: float progressWidth = Math.Clamp(simulation.Progress, 0f, 1f) * (width - 60);
+        # cs: Raylib.DrawRectangle(30, height - 28, width - 60, 5, new Color(39, 48, 64, 255));
+        # cs: Raylib.DrawRectangle(30, height - 28, (int)progressWidth, 5, Cyan);
+
+        # cs: string action = simulation.Plan.At(simulation.CurrentSlot) switch
+        # cs: {
+            # cs: SlotKind.A => "A / PULSE LANCE",
+            # cs: SlotKind.K => "K / TETHER + BOOST",
+            # cs: _ => "G / PHASE SHIELD"
+        }
+        # cs: Raylib.DrawText($"NEXT ACTION  {action}", 34, height - 103, 15, SlotColor(simulation.Plan.At(simulation.CurrentSlot)));
+        # cs: Raylib.DrawText(buttonHeld ? "OVERLOAD // CORE HEATING" : "SPACE / LEFT CLICK  —  TAP OR HOLD TO OVERLOAD", 34, height - 129, 13, buttonHeld ? Amber : Muted);
+        # cs: if (ship.StallTime > 0f)
+            # cs: Raylib.DrawText("GRAVITY DRAG // ORBIT COLLAPSING", width - 330, height - 130, 15, Red);
+    }
+
+    craft DrawBackground(width, height) {
+    # cs: {
+        # cs: Raylib.ClearBackground(Background);
+        # cs: for (int i = 0; i < _stars.Length; i++)
+        # cs: {
+            # cs: int x = (int)(_stars[i].X * width);
+            # cs: int y = (int)((_stars[i].Y * height + _visualTime * (2f + i % 5)) % height);
+            # cs: byte alpha = (byte)(75 + i % 130);
+            # cs: Raylib.DrawPixel(x, y, new Color(125, 162, 205, alpha));
+        }
+    }
+
+    craft DrawGravityCore(center, stallTime) {
+    # cs: {
+        # cs: float danger = Math.Clamp(stallTime / 0.9f, 0f, 1f);
+        # cs: Raylib.DrawCircleV(center, 48f, new Color(9, 13, 26, 255));
+        # cs: Raylib.DrawCircleLines((int)center.X, (int)center.Y, 52f, new Color(74, 92, 128, 255));
+        # cs: Raylib.DrawCircleLines((int)center.X, (int)center.Y, 59f, new Color(125, (byte)(40 + danger * 30), 58, (byte)(75 + danger * 140)));
+        # cs: Raylib.DrawCircleV(center, 24f, new Color(1, 2, 7, 255));
+    }
+
+    craft DrawSlotRing(center, plan, current, stallTime) {
+    # cs: {
+        # cs: float outer = 274f;
+        # cs: for (int i = 0; i < SlotPlan.Length; i++)
+        # cs: {
+            # cs: float angle = i * MathF.Tau / SlotPlan.Length - MathF.PI * 0.5f;
+            # cs: Vector2 start = center + Unit(angle) * (outer - 10f);
+            # cs: Vector2 end = center + Unit(angle) * (outer + 10f);
+            # cs: Color color = SlotColor(plan.At(i));
+            # cs: if (i == current)
+                # cs: color = new Color(color.R, color.G, color.B, 255);
+            # cs: else
+                # cs: color = new Color(color.R, color.G, color.B, 88);
+
+            # cs: Raylib.DrawLineEx(start, end, i == current ? 7f : 3f, color);
+        }
+
+        # cs: if (stallTime > 0f)
+            # cs: Raylib.DrawCircleLines((int)center.X, (int)center.Y, outer + 17f + stallTime * 8f, new Color(255, 54, 72, 150));
+    }
+
+    craft DrawShip(position, heading, held, shielded) {
+    # cs: {
+        # cs: Vector2 forward = Unit(heading);
+        # cs: Vector2 side = new(-forward.Y, forward.X);
+        # cs: Raylib.DrawTriangle(
+            # cs: position + forward * 19f,
+            # cs: position - forward * 13f + side * 11f,
+            # cs: position - forward * 13f - side * 11f,
+            # cs: White);
+        # cs: Raylib.DrawCircleV(position, 4f, Cyan);
+        # cs: if (shielded)
+            # cs: Raylib.DrawCircleLines((int)position.X, (int)position.Y, held ? 31f : 26f, Cyan);
+        # cs: if (held)
+            # cs: Raylib.DrawCircleLines((int)position.X, (int)position.Y, 37f, Amber);
+    }
+
+    craft SlotColor(kind) {
+    # cs: {
+        # cs: SlotKind.A => Amber,
+        # cs: SlotKind.K => Lime,
+        # cs: _ => Cyan
+    }
+
+    # cs: private static Vector2 Unit(float angle) => new(MathF.Cos(angle), MathF.Sin(angle));
+}
+}}}}}}}}}}}}

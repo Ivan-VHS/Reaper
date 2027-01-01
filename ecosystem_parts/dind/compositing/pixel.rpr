@@ -1,0 +1,72 @@
+# Straight-alpha RGBA pixel compositor. Channels are normalized linear-light values in 0..1.
+# Layer arrays are [rgba_pixel, opacity, blend_mode, visible] and ordered bottom-to-top.
+import "layer.rpr" as layer_contract
+
+export craft rgba_pixel_valid(pixel) {
+    when kind(pixel) != "list" or len(pixel) != 4 { yield false }
+    each channel in pixel {
+        when kind(channel) != "number" or channel < 0 or channel > 1 { yield false }
+    }
+    yield true
+}
+
+export craft clamp_channel(value) {
+    when value < 0 { yield 0 }
+    when value > 1 { yield 1 }
+    yield value
+}
+
+export craft blend_channel(backdrop, source, mode) {
+    when mode == "normal" { yield source }
+    when mode == "add" { yield clamp_channel(backdrop + source) }
+    when mode == "multiply" { yield backdrop * source }
+    when mode == "screen" { yield 1 - (1 - backdrop) * (1 - source) }
+    when mode == "difference" {
+        when backdrop >= source { yield backdrop - source }
+        yield source - backdrop
+    }
+    when mode == "overlay" {
+        when backdrop <= 0.5 { yield 2 * backdrop * source }
+        yield 1 - 2 * (1 - backdrop) * (1 - source)
+    }
+    yield source
+}
+
+export craft composite_rgba_pixel(backdrop, source, opacity, mode) {
+    when not rgba_pixel_valid(backdrop) or not rgba_pixel_valid(source) { yield ["error", "DIND-COMP-0001", "RGBA pixels must contain four normalized channels."] }
+    when kind(opacity) != "number" or opacity < 0 or opacity > 1 { yield ["error", "DIND-COMP-0002", "Layer opacity must be in 0..1."] }
+    when not layer_contract.blend_mode_valid(mode) { yield ["error", "DIND-COMP-0003", "Blend mode is not supported."] }
+
+    make source_alpha := source[3] * opacity
+    make backdrop_alpha := backdrop[3]
+    make output_alpha := source_alpha + backdrop_alpha * (1 - source_alpha)
+    vary output := []
+    each channel_index in range(0, 3) {
+        make base_channel := backdrop[channel_index]
+        make source_channel := source[channel_index]
+        make blended := blend_channel(base_channel, source_channel, mode)
+        when output_alpha == 0 {
+            change output := push(output, 0)
+        } otherwise {
+            make premultiplied := (1 - source_alpha) * backdrop_alpha * base_channel + (1 - backdrop_alpha) * source_alpha * source_channel + backdrop_alpha * source_alpha * blended
+            change output := push(output, premultiplied / output_alpha)
+        }
+    }
+    change output := push(output, output_alpha)
+    yield ["ok", output]
+}
+
+export craft composite_pixel_stack(layers) {
+    when kind(layers) != "list" { yield ["error", "DIND-COMP-0004", "Pixel layer stack must be a list."] }
+    vary result := [0, 0, 0, 0]
+    each item in layers {
+        when kind(item) != "list" or len(item) != 4 { yield ["error", "DIND-COMP-0005", "Pixel layer must have pixel, opacity, blend mode and visibility."] }
+        when kind(item[3]) != "boolean" { yield ["error", "DIND-COMP-0006", "Layer visibility must be boolean."] }
+        when item[3] {
+            make blended := composite_rgba_pixel(result, item[0], item[1], item[2])
+            when blended[0] != "ok" { yield blended }
+            change result := blended[1]
+        }
+    }
+    yield ["ok", result]
+}

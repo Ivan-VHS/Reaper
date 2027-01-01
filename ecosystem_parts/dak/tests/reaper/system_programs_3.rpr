@@ -1,0 +1,47 @@
+# Reaper tests for the three focused Duck system programs.
+import "system/programs/reaper/system_programs_3.rpr" as system_programs
+
+assert(system_programs["system_program_count"]() == 3, "exactly three tools remain")
+assert(system_programs["system_program_catalog_valid"](), "catalogue is valid")
+assert(system_programs["system_program_domain_count"]("boot") == 1, "one boot tool")
+assert(system_programs["system_program_domain_count"]("memory") == 1, "one memory tool")
+assert(system_programs["system_program_domain_count"]("network") == 1, "one network tool")
+assert(system_programs["system_program_find"]("DKSYS-0018")[0] == "OK", "initramfs tool exists")
+assert(system_programs["system_program_find"]("DKSYS-0083")[0] == "OK", "frame tool exists")
+assert(system_programs["system_program_find"]("DKSYS-0215")[0] == "OK", "firewall tool exists")
+assert(system_programs["system_program_find"]("DKSYS-0563")[0] == "ERR", "retired catalogue IDs are absent")
+
+make valid_initramfs := [true, 1, 4096]
+make invalid_initramfs := [false, 1, 4096]
+assert(system_programs["initramfs_provider_result_valid"](valid_initramfs), "accept valid native CPIO result")
+assert(not system_programs["initramfs_provider_result_valid"](invalid_initramfs), "reject failed native CPIO result")
+
+make valid_frames := [5, 4, 1, 257, 262, 4096]
+make invalid_frames := [5, 4, 0, 257, 262, 4096]
+assert(system_programs["frame_accounting_snapshot_valid"](valid_frames), "accept consistent physical frame accounting")
+assert(not system_programs["frame_accounting_snapshot_valid"](invalid_frames), "reject inconsistent frame totals")
+
+make valid_rule := [3405803785, 443, 2, 7, 6]
+make valid_firewall := [8, [valid_rule]]
+make invalid_rule := [0, 443, 2, 6, 6]
+make invalid_firewall := [8, [invalid_rule]]
+make duplicate_firewall := [8, [valid_rule, valid_rule]]
+assert(system_programs["firewall_snapshot_valid"](valid_firewall), "accept valid firewall snapshot")
+assert(not system_programs["firewall_snapshot_valid"](invalid_firewall), "reject malformed firewall rule")
+assert(not system_programs["firewall_snapshot_valid"](duplicate_firewall), "reject duplicate firewall rules")
+
+make boot_call := system_programs["duck_sys_0018_boot_initramfs_verify"](["system.boot.read"], 1, 1, 32, valid_initramfs)
+make memory_call := system_programs["duck_sys_0083_memory_physical_frames_verify"](["system.memory.read"], 2, 1, 48, valid_frames)
+make network_call := system_programs["duck_sys_0215_network_firewall_rules_verify"](["system.network.read"], 3, 1, 64, valid_firewall)
+assert(boot_call[0] == "native-result-checked", "boot policy checks native result")
+assert(memory_call[0] == "native-result-checked", "memory policy checks native snapshot")
+assert(network_call[0] == "native-result-checked", "network policy checks native snapshot")
+
+make denied_boot := system_programs["duck_sys_0018_boot_initramfs_verify"]([], 4, 1, 32, valid_initramfs)
+make denied_memory := system_programs["duck_sys_0083_memory_physical_frames_verify"](["system.memory.read"], 5, 0, 48, valid_frames)
+make denied_network := system_programs["duck_sys_0215_network_firewall_rules_verify"](["system.network.read"], 6, 1, 65537, valid_firewall)
+assert(denied_boot[0] == "DENY", "boot tool rejects missing capability")
+assert(denied_memory[0] == "DENY", "memory tool rejects invalid sequence")
+assert(denied_network[0] == "DENY", "network tool rejects oversized argument budget")
+
+emit "DUCK_SYSTEM_PROGRAMS_3:PASS"

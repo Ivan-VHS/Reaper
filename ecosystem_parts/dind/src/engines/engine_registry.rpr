@@ -1,0 +1,46 @@
+# DIND multimedia engine registry. Status labels describe source scope, not host availability.
+import "../core/contracts.rpr" as core
+
+export make DIND_ENGINE_REGISTRY_SCHEMA := "dind.engine-registry.v1"
+
+export craft dind_engine_registry() {
+    yield [
+        ["video-decode", "rpr-request-contract", "external-media-host", "decode requests and frame-handle validation; no demux/decoder is bound"],
+        ["video-playback", "rpr-scheduler", "desktop-and-media-host", "rational frame scheduling and transport state; no presentation loop is bound"],
+        ["interactive-gui", "rpr-semantic-ui-window-input", "reaper-web-or-desktop-host", "semantic tree, window lifecycle and focused input contracts; no native event executor is bound"],
+        ["gpu-compositing", "rpr-blend-and-device-contracts", "gpu-host", "linear-light blend math plus device/resource/command/fence validation; no command executor is bound"],
+        ["cgi-rendering", "rpr-scene-math", "gpu-renderer-host", "mesh validation, vector math and camera projection; no rasterizer/path tracer is bound"],
+        ["physical-simulation", "rpr-mass-spring-and-obb-q16-cpu", "optional-physics-host", "mass-spring step plus fixed-point OBB SAT contacts, angular impulses, restitution and friction; no fluid/3D solver"],
+        ["aces-color", "rpr-ap0-ap1-acescct", "ocio-aces-host", "AP0/AP1 matrices, ACEScg/XYZ-D60 and ACEScct; no RRT/ODT display transform"],
+        ["pcm-audio", "peer-owner-contract", "VentuSample", "offline PCM16 render request/result bridge; DIND owns no PCM buffers or DSP"],
+        ["video-encoding", "rpr-request-contract", "external-codec-host", "encode admission and artifact verification; no codec/muxer is bound"]
+    ]
+}
+
+export craft dind_engine_registry_valid() {
+    vary identifiers := []
+    each engine in dind_engine_registry() {
+        when kind(engine) != "list" or size(engine) != 4 { yield false }
+        when not core["dind_identifier"](engine[0], 96) { yield false }
+        when kind(engine[1]) != "text" or kind(engine[2]) != "text" or kind(engine[3]) != "text" { yield false }
+        change identifiers := push(identifiers, engine[0])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+
+export craft dind_engine_status(engine_id) {
+    vary found := nothing
+    each engine in dind_engine_registry() {
+        when engine[0] == engine_id { change found := engine }
+    }
+    yield found
+}
+
+export craft dind_engine_count() {
+    yield size(dind_engine_registry())
+}
+
+export craft dind_engine_all_production_ready() {
+    # Host engines and device-backed services are intentionally not inferred from descriptors.
+    yield false
+}

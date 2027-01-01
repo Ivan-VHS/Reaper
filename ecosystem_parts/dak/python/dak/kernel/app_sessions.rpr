@@ -1,0 +1,72 @@
+# DAK application-session policy v1.
+# Reaper expresses admission and state-transition policy; C11 owns bounded
+# synchronized state, generation handles and the lossless session event queue.
+
+export craft principal_valid(principal) {
+    when size(principal) != 2 { yield false }
+    yield principal[0] > 0 and principal[1] > 0
+}
+
+export craft session_state_valid(state) {
+    yield state == "active" or state == "closing" or state == "closed"
+}
+
+export craft app_state_valid(state) {
+    yield state == "starting" or state == "running" or
+        state == "background" or state == "suspended" or
+        state == "stopping" or state == "exited" or
+        state == "crashed" or state == "failed"
+}
+
+# Terminal states never transition in-place. Recovery creates a fresh
+# application generation and process identity instead.
+export craft app_transition_allowed(from_state, to_state) {
+    when not app_state_valid(from_state) or not app_state_valid(to_state) {
+        yield false
+    }
+    when from_state == "starting" {
+        yield to_state == "running" or to_state == "background" or
+            to_state == "stopping" or to_state == "failed" or to_state == "crashed"
+    }
+    when from_state == "running" {
+        yield to_state == "background" or to_state == "suspended" or
+            to_state == "stopping" or to_state == "exited" or to_state == "crashed" or
+            to_state == "failed"
+    }
+    when from_state == "background" {
+        yield to_state == "running" or to_state == "suspended" or
+            to_state == "stopping" or to_state == "exited" or to_state == "crashed" or
+            to_state == "failed"
+    }
+    when from_state == "suspended" {
+        yield to_state == "running" or to_state == "background" or
+            to_state == "stopping" or to_state == "exited" or to_state == "crashed" or
+            to_state == "failed"
+    }
+    when from_state == "stopping" {
+        yield to_state == "exited" or to_state == "crashed" or to_state == "failed"
+    }
+    yield false
+}
+
+export craft can_focus(session_state, app_state) {
+    yield session_state == "active" and
+        (app_state == "running" or app_state == "background")
+}
+
+export craft can_suspend(app_state) {
+    yield app_state == "running" or app_state == "background"
+}
+
+export craft can_restart(session_state, app_state, restart_count, restart_limit,
+                         app_generation, process_identity_valid) {
+    yield session_state == "active" and
+        (app_state == "exited" or app_state == "crashed" or app_state == "failed") and
+        restart_count >= 0 and restart_count < restart_limit and
+        restart_limit <= 8 and app_generation > 0 and app_generation < 18446744073709551615 and
+        process_identity_valid
+}
+
+export craft close_requires_wait(active_apps) {
+    yield active_apps > 0
+}

@@ -1,0 +1,24 @@
+# Stable result convention: ["ok", value] or ["error", code, message, details].
+export craft ok(value) {
+    yield ["ok", value]
+}
+
+export craft err(code, message, details) {
+    yield ["error", code, message, details]
+}
+
+export craft result_valid(result) {
+    when kind(result) != "list" { yield false }
+    when size(result) < 2 { yield false }
+    when result[0] == "ok" and size(result) == 2 { yield true }
+    when result[0] == "error" and size(result) == 4 { yield true }
+    yield false
+}
+
+export craft result_is_ok(result) {
+    yield kind(result) == "list" and size(result) == 2 and result[0] == "ok"
+}
+
+export craft result_is_error(result) {
+    yield kind(result) == "list" and size(result) == 4 and result[0] == "error"
+}

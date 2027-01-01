@@ -1,0 +1,77 @@
+# Shared, side-effect-free admission rules for Duck OS system programs.
+# Request: [abi_version, program_id, principal_id, principal_generation,
+#           sequence, action, payload_bytes, dry_run, explicit_operator_consent].
+# This module decides whether policy evaluation may proceed. It never dispatches
+# a host command, touches a device, mounts a volume or changes system state.
+
+export craft descriptor_valid(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 7 { yield false }
+    when kind(descriptor[0]) != "number" or descriptor[0] < 1 or descriptor[0] > 563 { yield false }
+    when kind(descriptor[1]) != "text" or descriptor[1] == "" { yield false }
+    when kind(descriptor[2]) != "text" or descriptor[2] == "" { yield false }
+    when kind(descriptor[3]) != "text" or descriptor[3] == "" { yield false }
+    when kind(descriptor[4]) != "text" or descriptor[4] == "" { yield false }
+    when descriptor[5] != "read-only" and descriptor[5] != "mutation" and
+         descriptor[5] != "privileged" and descriptor[5] != "device" and
+         descriptor[5] != "power" { yield false }
+    yield descriptor[6] == "policy-only"
+}
+
+export craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 9 { yield false }
+    when request[0] != 1 { yield false }
+    when kind(request[1]) != "number" or request[1] < 1 or request[1] > 563 { yield false }
+    when kind(request[2]) != "number" or request[2] <= 0 { yield false }
+    when kind(request[3]) != "number" or request[3] <= 0 { yield false }
+    when kind(request[4]) != "number" or request[4] <= 0 { yield false }
+    when request[5] != "inspect" and request[5] != "validate" and
+         request[5] != "prepare" and request[5] != "apply" { yield false }
+    when kind(request[6]) != "number" or request[6] < 0 or request[6] > 65536 { yield false }
+    when request[7] != true and request[7] != false { yield false }
+    when request[8] != true and request[8] != false { yield false }
+    yield true
+}
+
+export craft admission_decision(request, descriptor, capabilities, previous_sequence) {
+    when not descriptor_valid(descriptor) { yield "deny-invalid-program-descriptor" }
+    when not request_valid(request) { yield "deny-malformed-request" }
+    when request[1] != descriptor[0] { yield "deny-program-id-mismatch" }
+    when kind(previous_sequence) != "number" or previous_sequence < 0 {
+        yield "deny-invalid-sequence-state"
+    }
+    when request[4] != previous_sequence + 1 { yield "deny-replay-or-sequence-gap" }
+    when kind(capabilities) != "list" { yield "deny-malformed-capabilities" }
+
+    vary required_capability := descriptor[3]
+    when request[5] == "prepare" or request[5] == "apply" {
+        change required_capability := descriptor[4]
+    }
+
+    vary granted := false
+    each capability in capabilities {
+        when capability == required_capability { change granted := true }
+    }
+    when granted != true { yield "deny-missing-capability" }
+
+    when request[5] == "inspect" or request[5] == "validate" {
+        yield "policy-admitted"
+    }
+    when request[5] == "prepare" {
+        when request[7] != true { yield "deny-prepare-requires-dry-run" }
+        yield "policy-plan-ready"
+    }
+    when descriptor[5] == "read-only" { yield "deny-read-only-program" }
+    when request[7] != false { yield "deny-apply-must-not-be-dry-run" }
+    when request[8] != true { yield "deny-explicit-operator-consent" }
+
+    when descriptor[5] == "privileged" or descriptor[5] == "device" or descriptor[5] == "power" {
+        vary elevated := false
+        each capability in capabilities {
+            when capability == "system.admin" { change elevated := true }
+        }
+        when elevated != true { yield "deny-elevation-capability" }
+    }
+    # Every mutating request stops here until a versioned native provider and
+    # supervisor are integrated. Reaper policy is not kernel authority.
+    yield "native-provider-required"
+}

@@ -1,0 +1,381 @@
+# Converted from Python: integrated/Reaper/reaper/plugins.py
+# Target language: Reaper (.rpr)
+
+# Versioned plugin host for built-ins and explicitly trusted local extensions.
+#
+# Discovery reads metadata only. External Python code is imported only after the caller
+# makes an explicit trust decision. In-process Python extensions are NOT OS-sandboxed.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import threading
+# py-import: import time
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+# py-import: from .capabilities import CapabilityAuthority, CapabilityDenied, CapabilityError, CapabilityRequest, CapabilityToken
+# py-import: from .products import PRODUCTS, ProductError, run_product
+make PLUGIN_API_VERSION := 1
+# class PluginSpec
+# py-ann: plugin_id: str
+# py-ann: name: str
+# py-ann: domain: str
+# py-ann: version: str
+# py-ann: description: str
+# py-ann: operation: str
+# py-ann: capabilities: tuple[str, ...]
+make api_version := PLUGIN_API_VERSION
+make source := "builtin"
+make manifest_path := ""
+make entrypoint := ""
+# class PluginContext
+# py-ann: host_id: str
+# py-ann: host_version: str
+# py-ann: plugin_id: str
+# class PluginHostAPI
+# Small SDK context; it deliberately grants no implicit host file or network access.
+craft PluginHostAPI____init__(self, context) {
+    # py-assign: self.context = context
+    vary _tmp_assign := context
+    # py-ann: self._messages: list[str] = []
+}
+
+craft PluginHostAPI__log(self, message) {
+    make _ := self["_messages"]["append"](str(message)[slice_range(0, 2000)])
+}
+
+# @property
+craft PluginHostAPI__messages(self) {
+    yield tuple(self["_messages"])
+}
+
+craft _plugin_id(name) {
+    yield re["sub"]("[^a-z0-9]+", "-", name["casefold"]())["strip"]("-")
+}
+
+make PLUGIN_SPECS := tuple("(PluginSpec(_plugin_id(p.name), p.name, p.domain, '1.0.0', p.purpose, p.primary_service, tuple(p.capabilities)) for p in PRODUCTS)")
+make _BY_ID := "{p.plugin_id: p for p in PLUGIN_SPECS}"
+make _BY_NAME := "{p.name.casefold(): p for p in PLUGIN_SPECS}"
+# class PluginError(ValueError)
+# Invalid plugin operation, state transition, manifest, or extension call.
+# class PluginExecutionPolicy
+# Host-owned limits for deterministic, trusted built-in product handlers.
+make max_input_bytes := ((4 * 1024) * 1024)
+make max_output_bytes := ((8 * 1024) * 1024)
+make max_runtime_ms := 30000
+make max_concurrent_per_plugin := 4
+craft PluginExecutionPolicy____post_init__(self) {
+    make bounds := {"max_input_bytes": [self["max_input_bytes"], 1, ((64 * 1024) * 1024)], "max_output_bytes": [self["max_output_bytes"], 1, ((128 * 1024) * 1024)], "max_runtime_ms": [self["max_runtime_ms"], 1, ((10 * 60) * 1000)], "max_concurrent_per_plugin": [self["max_concurrent_per_plugin"], 1, 64]}
+    each _item in bounds["items"]() {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((lower <= value) and (value <= upper)))) {
+            # py-stmt: raise PluginError(f'{name} must be an integer in [{lower}, {upper}]')
+        }
+    }
+}
+
+# class _PluginRunStats
+make invocations := 0
+make successes := 0
+make failures := 0
+make in_flight := 0
+make total_duration_ms := 0.0
+make max_duration_ms := 0.0
+make last_duration_ms := 0.0
+make last_status := "never_run"
+make last_error := nothing
+craft _encoded_size(value) {
+    craft encode_default(item) {
+        if isinstance(item, Path) {
+            yield str(item)
+        }
+        # py-stmt: raise TypeError(f'unsupported plugin boundary value: {type(item).__name__}')
+    }
+
+    # py-try
+    yield len(json["dumps"](value, false, true, [",", ":"], false, encode_default)["encode"]("utf-8"))
+    # py-except (TypeError, ValueError, RecursionError)
+    # py-stmt: raise PluginError(f'plugin boundary data must be finite JSON-compatible data: {error}') from error
+}
+
+# class PluginManager
+# Dispatches built-ins only while a matching scoped capability is active.
+craft PluginManager____init__(self, enabled) {
+    if ((policy != nothing) and (not isinstance(policy, PluginExecutionPolicy))) {
+        # py-stmt: raise PluginError('policy must be a PluginExecutionPolicy')
+    }
+    # py-assign: self.policy = policy or PluginExecutionPolicy()
+    vary _tmp_assign := (policy or PluginExecutionPolicy())
+    if isinstance(enabled, str) {
+        # py-stmt: raise PluginError('enabled plugins must be an iterable of complete names, not a string')
+    }
+    if (isinstance(capability_ttl_seconds, bool) or (not isinstance(capability_ttl_seconds, int))) {
+        # py-stmt: raise PluginError('capability_ttl_seconds must be an integer')
+    }
+    if (not ((1 <= capability_ttl_seconds) and (capability_ttl_seconds <= 86400))) {
+        # py-stmt: raise PluginError('plugin capability TTL must be within 1..86400 seconds')
+    }
+    if ((authority != nothing) and (not isinstance(authority, CapabilityAuthority))) {
+        # py-stmt: raise PluginError('authority must be a CapabilityAuthority')
+    }
+    if ((policy != nothing) and (not isinstance(policy, PluginExecutionPolicy))) {
+        # py-stmt: raise PluginError('policy must be a PluginExecutionPolicy')
+    }
+    # py-assign: self.policy = policy or PluginExecutionPolicy()
+    change _tmp_assign := (policy or PluginExecutionPolicy())
+    # py-assign: self._authority = authority or CapabilityAuthority(max_ttl_seconds=capability_ttl_seconds)
+    change _tmp_assign := (authority or CapabilityAuthority(capability_ttl_seconds))
+    # py-assign: self._owns_authority = authority is None
+    change _tmp_assign := (authority == nothing)
+    if (capability_ttl_seconds > self["_authority"]["max_ttl_seconds"]) {
+        # py-stmt: raise PluginError('plugin capability TTL exceeds authority policy')
+    }
+    # py-assign: self._capability_ttl_seconds = capability_ttl_seconds
+    change _tmp_assign := capability_ttl_seconds
+    # py-ann: self._enabled: set[str] = set()
+    # py-ann: self._grants: dict[str, CapabilityToken] = {}
+    # py-ann: self._external: dict[str, PluginSpec] = {}
+    # py-ann: self._stats: dict[str, _PluginRunStats] = {spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}
+    # py-ann: self._semaphores: dict[str, threading.BoundedSemaphore] = {spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin) for spec in PLUGIN_SPECS}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._stats = {spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}
+    change _tmp_assign := "{spec.plugin_id: _PluginRunStats() for spec in PLUGIN_SPECS}"
+    # py-assign: self._semaphores = {spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin) for spec in PLUGIN_SPECS}
+    change _tmp_assign := "{spec.plugin_id: threading.BoundedSemaphore(self.policy.max_concurrent_per_plugin) for spec in PLUGIN_SPECS}"
+    make names := pick((enabled == nothing), "(spec.name for spec in PLUGIN_SPECS)", enabled)
+    # py-try
+    each name in names {
+        make _ := self["set_enabled"](name, true)
+    }
+    # py-except Exception
+    make _ := self["close"]()
+    # py-stmt: raise
+}
+
+craft PluginManager___resolve(self, name) {
+    if (not isinstance(name, str)) {
+        # py-stmt: raise PluginError(f'plugin name must be text, got {type(name).__name__}')
+    }
+    make key := name["strip"]()["casefold"]()
+    vary spec := (_BY_ID["get"](key) or _BY_NAME["get"](key) or self["_external"]["get"](key))
+    if (spec == nothing) {
+        change spec := next("(p for p in self._external.values() if p.name.casefold() == key)", nothing)
+    }
+    if (spec == nothing) {
+        # py-stmt: raise PluginError(f'unknown Reaper plugin: {name!r}')
+    }
+    yield spec
+}
+
+# @staticmethod
+craft PluginManager___principal(spec) {
+    yield "reaper-plugin:" ++ text(spec["plugin_id"])
+}
+
+# @staticmethod
+craft PluginManager___resource(spec) {
+    yield "plugins/" ++ text(spec["plugin_id"])
+}
+
+craft PluginManager___issue_grant(self, spec) {
+    make request := CapabilityRequest["parse"]({"principal": self["_principal"](spec), "resource": self["_resource"](spec), "actions": ["invoke", spec["operation"], spec["capabilities"]], "ttl_seconds": self["_capability_ttl_seconds"]}, self["_authority"]["max_ttl_seconds"])
+    yield self["_authority"]["issue"](request)
+}
+
+craft PluginManager___grant_is_active(self, spec) {
+    make token := self["_grants"]["get"](spec["plugin_id"])
+    if (token == nothing) {
+        yield false
+    }
+    # py-try
+    make _ := self["_authority"]["verify"](token, self["_principal"](spec), self["_resource"](spec), "invoke")
+    make _ := self["_authority"]["verify"](token, self["_principal"](spec), self["_resource"](spec), spec["operation"])
+    yield true
+    # py-except CapabilityDenied
+    yield false
+}
+
+craft PluginManager__list_plugins(self) {
+    # py-with: self._lock
+    make rows := []
+    each spec in PLUGIN_SPECS {
+        make row := asdict(spec)
+        make active := ((spec["plugin_id"] in self["_enabled"]) and self["_grant_is_active"](spec))
+        make _ := row["update"](active, "reaper-python", pick(active, "enabled", "disabled"), pick(active, "active", "absent_or_revoked"))
+        make _ := rows["append"](row)
+    }
+    yield rows
+}
+
+craft PluginManager__get_plugin(self, name) {
+    yield self["_resolve"](name)
+}
+
+craft PluginManager__is_enabled(self, name) {
+    make spec := self["_resolve"](name)
+    # py-with: self._lock
+    yield ((spec["plugin_id"] in self["_enabled"]) and self["_grant_is_active"](spec))
+}
+
+craft PluginManager__set_enabled(self, name, enabled) {
+    make spec := self["_resolve"](name)
+    if (not isinstance(enabled, bool)) {
+        # py-stmt: raise PluginError('enabled state must be boolean')
+    }
+    # py-with: self._lock
+    if enabled {
+        vary current := self["_grants"]["get"](spec["plugin_id"])
+        if ((current != nothing) and self["_grant_is_active"](spec)) {
+            make _ := self["_enabled"]["add"](spec["plugin_id"])
+            yield true
+        }
+        if (current != nothing) {
+            make _ := self["_authority"]["revoke"](current)
+        }
+        # py-try
+        make token := self["_issue_grant"](spec)
+        # py-except CapabilityError
+        # py-stmt: raise PluginError(f'cannot issue plugin capability for {spec.name}: {error}') from error
+        # py-assign: self._grants[spec.plugin_id] = token
+        vary _tmp_assign := token
+        make _ := self["_enabled"]["add"](spec["plugin_id"])
+    } else {
+        make _ := self["_enabled"]["discard"](spec["plugin_id"])
+        vary current := self["_grants"]["pop"](spec["plugin_id"], nothing)
+        if (current != nothing) {
+            make _ := self["_authority"]["revoke"](current)
+        }
+    }
+    yield enabled
+}
+
+craft PluginManager__revoke_capabilities(self, name) {
+    # Revoke one plugin's grant and disable it atomically from this host.
+    make spec := self["_resolve"](name)
+    # py-with: self._lock
+    make _ := self["_enabled"]["discard"](spec["plugin_id"])
+    make token := self["_grants"]["pop"](spec["plugin_id"], nothing)
+    yield pick((token != nothing), self["_authority"]["revoke"](token), false)
+}
+
+craft PluginManager__health(self) {
+    # Return registry readiness and per-product execution metrics.
+    # py-with: self._lock
+    make plugins := {}
+    each spec in PLUGIN_SPECS {
+        make stats := self["_stats"][spec["plugin_id"]]
+        # py-assign: plugins[spec.plugin_id] = {'name': spec.name, 'enabled': spec.plugin_id in self._enabled, 'handler_attached': spec.name in {item.name for item in PRODUCTS}, 'invocations': stats.invocations, 'successes': stats.successes, 'failures': stats.failures, 'in_flight': stats.in_flight, 'last_status': stats.last_status, 'last_error': stats.last_error, 'last_duration_ms': round(stats.last_duration_ms, 3), 'mean_duration_ms': round(stats.total_duration_ms / stats.invocations, 3) if stats.invocations else 0.0, 'max_duration_ms': round(stats.max_duration_ms, 3)}
+        vary _tmp_assign := {"name": spec["name"], "enabled": (spec["plugin_id"] in self["_enabled"]), "handler_attached": (spec["name"] in "{item.name for item in PRODUCTS}"), "invocations": stats["invocations"], "successes": stats["successes"], "failures": stats["failures"], "in_flight": stats["in_flight"], "last_status": stats["last_status"], "last_error": stats["last_error"], "last_duration_ms": round(stats["last_duration_ms"], 3), "mean_duration_ms": pick(stats["invocations"], round((stats["total_duration_ms"] / stats["invocations"]), 3), 0.0), "max_duration_ms": round(stats["max_duration_ms"], 3)}
+    }
+    make ready := all("(item['handler_attached'] for item in plugins.values())")
+    yield {"schema": "reaper.plugin-health.v1", "status": pick(ready, "ready", "degraded"), "live": true, "ready": ready, "registry_count": len(PLUGIN_SPECS), "enabled_count": len(self["_enabled"]), "active_invocations": sum("(item.in_flight for item in self._stats.values())"), "policy": {"max_input_bytes": self["policy"]["max_input_bytes"], "max_output_bytes": self["policy"]["max_output_bytes"], "max_runtime_ms": self["policy"]["max_runtime_ms"], "max_concurrent_per_plugin": self["policy"]["max_concurrent_per_plugin"], "deadline_mode": "observed-after-return"}, "plugins": plugins}
+}
+
+craft PluginManager__run(self, name) {
+    # Dispatch a bounded built-in operation through its scoped capability.
+    make spec := self["_resolve"](name)
+    make input_size := _encoded_size(arguments)
+    if (input_size > self["policy"]["max_input_bytes"]) {
+        # py-stmt: raise PluginError(f'plugin input exceeds {self.policy.max_input_bytes} byte limit')
+    }
+    # py-with: self._lock
+    if (not (spec["plugin_id"] in self["_enabled"])) {
+        make _ := semaphore["release"]()
+        # py-stmt: raise PluginError(f'plugin {spec.name} is disabled')
+    }
+    make token := self["_grants"]["get"](spec["plugin_id"])
+    if ((token == nothing) or (not self["_grant_is_active"](spec))) {
+        make _ := self["_enabled"]["discard"](spec["plugin_id"])
+        make _ := self["_grants"]["pop"](spec["plugin_id"], nothing)
+        make _ := semaphore["release"]()
+        # py-stmt: raise PluginError(f'plugin {spec.name} has no active capability grant')
+    }
+    make semaphore := self["_semaphores"][spec["plugin_id"]]
+    if (not semaphore["acquire"](false)) {
+        # py-stmt: raise PluginError(f'plugin {spec.name} concurrency limit reached')
+    }
+    vary stats := self["_stats"][spec["plugin_id"]]
+    # py-aug: stats.invocations += 1
+    # py-aug: stats.in_flight += 1
+    # py-assign: stats.last_status = 'running'
+    vary _tmp_assign := "running"
+    # py-assign: stats.last_error = None
+    change _tmp_assign := nothing
+    make started_ns := time["monotonic_ns"]()
+    vary completed := false
+    vary caught_error := nothing
+    # py-try
+    # py-with: self._authority.authorized(token, principal=self._principal(spec), resource=self._resource(spec), action='invoke')
+    make _ := self["_authority"]["verify"](token, self["_principal"](spec), self["_resource"](spec), spec["operation"])
+    make result := run_product(spec["name"], spec["operation"])
+    vary elapsed_ms := ((time["monotonic_ns"]() - started_ns) / 1000000)
+    if (elapsed_ms > self["policy"]["max_runtime_ms"]) {
+        # py-stmt: raise PluginError(f'plugin {spec.name} exceeded observed runtime budget ({elapsed_ms:.1f} ms > {self.policy.max_runtime_ms} ms)')
+    }
+    make output_size := _encoded_size(result)
+    if (output_size > self["policy"]["max_output_bytes"]) {
+        # py-stmt: raise PluginError(f'plugin output exceeds {self.policy.max_output_bytes} byte limit')
+    }
+    change completed := true
+    yield result
+    # py-except CapabilityDenied
+    change caught_error := error
+    # py-with: self._lock
+    make _ := self["_enabled"]["discard"](spec["plugin_id"])
+    make _ := self["_grants"]["pop"](spec["plugin_id"], nothing)
+    # py-stmt: raise PluginError(f'plugin {spec.name} has no active capability grant') from error
+    # py-except ProductError
+    change caught_error := error
+    # py-stmt: raise
+    # py-except TypeError
+    change caught_error := error
+    # py-stmt: raise PluginError(f'invalid arguments for {spec.name}: {error}') from error
+    # py-except Exception
+    change caught_error := error
+    # py-stmt: raise
+    # py-finally
+    change elapsed_ms := ((time["monotonic_ns"]() - started_ns) / 1000000)
+    # py-with: self._lock
+    change stats := self["_stats"][spec["plugin_id"]]
+    # py-aug: stats.in_flight -= 1
+    # py-assign: stats.last_duration_ms = elapsed_ms
+    change _tmp_assign := elapsed_ms
+    # py-aug: stats.total_duration_ms += elapsed_ms
+    # py-assign: stats.max_duration_ms = max(stats.max_duration_ms, elapsed_ms)
+    change _tmp_assign := max(stats["max_duration_ms"], elapsed_ms)
+    if completed {
+        # py-aug: stats.successes += 1
+        # py-assign: stats.last_status = 'success'
+        change _tmp_assign := "success"
+        # py-assign: stats.last_error = None
+        change _tmp_assign := nothing
+    } else {
+        # py-aug: stats.failures += 1
+        # py-assign: stats.last_status = 'failure'
+        change _tmp_assign := "failure"
+        # py-assign: stats.last_error = type(caught_error).__name__ if caught_error else 'PluginError'
+        change _tmp_assign := pick(caught_error, type(caught_error)["__name__"], "PluginError")
+    }
+    make _ := semaphore["release"]()
+}
+
+craft PluginManager__close(self) {
+    # Revoke this manager's grants; close only an authority it owns.
+    # py-with: self._lock
+    each token in tuple(self["_grants"]["values"]()) {
+        make _ := self["_authority"]["revoke"](token)
+    }
+    make _ := self["_grants"]["clear"]()
+    make _ := self["_enabled"]["clear"]()
+    if self["_owns_authority"] {
+        make _ := self["_authority"]["close"]()
+    }
+}
+
+craft list_plugins() {
+    make manager := PluginManager()
+    # py-try
+    yield manager["list_plugins"]()
+    # py-finally
+    make _ := manager["close"]()
+}

@@ -1,0 +1,155 @@
+# Converted from Python: tools/project_atlas.py
+# Target language: Reaper (.rpr)
+
+# Build and validate the Markdown-only Project Atlas using Python's standard library.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := ((ROOT / "project-atlas") / "atlas.json")
+make OUTPUT := (ROOT / "PROJECT_ATLAS.md")
+make SCHEMA := "project-atlas.v1"
+craft load_manifest() {
+    # py-try
+    make data := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-except FileNotFoundError
+    # py-stmt: raise ValueError('project-atlas/atlas.json is missing') from exc
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ValueError(f'Invalid Atlas JSON: {exc}') from exc
+    if ((data["get"]("schema") != SCHEMA) or (data["get"]("version") != 1)) {
+        # py-stmt: raise ValueError(f'Expected {SCHEMA} version 1')
+    }
+    make required := ["repository", "summary", "flow", "modules", "sources", "verification", "boundaries", "ecosystem"]
+    each key in required {
+        if (not (key in data)) {
+            # py-stmt: raise ValueError(f'Missing manifest field: {key}')
+        }
+    }
+    make repo := data["repository"]
+    if (not re["fullmatch"]("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(repo["get"]("full_name", "")))) {
+        # py-stmt: raise ValueError('repository.full_name must use owner/name form')
+    }
+    if ((not repo["get"]("name")) or (not repo["get"]("subtitle")) or (not data["get"]("summary"))) {
+        # py-stmt: raise ValueError('repository.name, subtitle and summary are required')
+    }
+    make ids := "[item.get('id') for item in data['modules']]"
+    if ((not ids) or any("(not item for item in ids)") or (len(ids) != len(set(ids)))) {
+        # py-stmt: raise ValueError('modules must have unique non-empty ids')
+    }
+    each section in ["flow", "modules", "sources", "verification", "boundaries", "ecosystem"] {
+        if (not isinstance(data[section], list)) {
+            # py-stmt: raise ValueError(f'{section} must be an array')
+        }
+    }
+    each section in ["modules", "sources"] {
+        each item in data[section] {
+            make path := item["get"]("path")
+            if (not path) {
+                # py-stmt: raise ValueError(f'Every {section} entry needs a path')
+            }
+            make candidate := Path(path)
+            if (candidate["is_absolute"]() or (".." in candidate["parts"])) {
+                # py-stmt: raise ValueError(f'Unsafe repository path: {path}')
+            }
+            make resolved := (ROOT / candidate)["resolve"]()
+            if ((not (ROOT["resolve"]() in resolved["parents"])) and (resolved != ROOT["resolve"]())) {
+                # py-stmt: raise ValueError(f'Path escapes repository root: {path}')
+            }
+            if (not resolved["exists"]()) {
+                # py-stmt: raise ValueError(f'Referenced path does not exist: {path}')
+            }
+        }
+    }
+    each item in data["verification"] {
+        if ((not item["get"]("label")) or (not item["get"]("command"))) {
+            # py-stmt: raise ValueError('Every verification entry needs label and command')
+        }
+    }
+    each item in data["ecosystem"] {
+        if ((not item["get"]("name")) or (not re["fullmatch"]("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(item["get"]("full_name", ""))))) {
+            # py-stmt: raise ValueError('Every ecosystem edge needs name and owner/repository')
+        }
+    }
+    yield data
+}
+
+craft cell(value) {
+    # Escape values for a Markdown table cell.
+    yield str(value)["replace"]("|", "\\|")["replace"]("\r", " ")["replace"]("\n", " ")
+}
+
+craft render_markdown(data) {
+    make repo := data["repository"]
+    make full_name := repo["full_name"]
+    make lines := ["# " ++ text(repo["name"]) ++ " — Project Atlas", "", "> " ++ text(repo["subtitle"]), "", "**Repository:** [" ++ text(full_name) ++ "](https://github.com/" ++ text(full_name) ++ ")  ", "**Type:** " ++ text(repo["get"]("kind", "Native application")) ++ "  ", "**Mission:** " ++ text(data["summary"]), "", "## System flow", ""]
+    each _item in enumerate(data["flow"], 1) {
+        make _ := lines["append"](text(index) ++ ". **" ++ text(item["label"]) ++ "** — " ++ text(item["detail"]))
+    }
+    make _ := lines["extend"](["", "## Native product modules", "", "| Module | Layer | Responsibility | Source |", "|---|---|---|---|"])
+    each item in data["modules"] {
+        vary path := item["path"]
+        make _ := lines["append"]("| **" ++ text(cell(item["title"])) ++ "** | " ++ text(cell(item["layer"])) ++ " | " ++ text(cell(item["description"])) ++ " | [" ++ text(cell(path)) ++ "](" ++ text(path) ++ ") |")
+    }
+    make _ := lines["extend"](["", "## Source of truth", "", "| Source | Kind | Purpose | Path |", "|---|---|---|---|"])
+    each item in data["sources"] {
+        vary path := item["path"]
+        make _ := lines["append"]("| **" ++ text(cell(item["label"])) ++ "** | " ++ text(cell(item["get"]("kind", "source"))) ++ " | " ++ text(cell(item["get"]("note", ""))) ++ " | [" ++ text(cell(path)) ++ "](" ++ text(path) ++ ") |")
+    }
+    make _ := lines["extend"](["", "## Verification", ""])
+    each item in data["verification"] {
+        make _ := lines["extend"](["### " ++ text(item["label"]), "", "> " ++ text(item["command"]), "", item["get"]("scope", ""), ""])
+    }
+    make _ := lines["extend"](["## Boundaries", ""])
+    each item in data["boundaries"] {
+        make _ := lines["extend"](["### " ++ text(item["title"]), "", item["detail"], ""])
+    }
+    make _ := lines["extend"](["## Ecosystem links", "", "| Repository | Responsibility |", "|---|---|"])
+    each item in data["ecosystem"] {
+        make full := item["full_name"]
+        make _ := lines["append"]("| [" ++ text(cell(item["name"])) ++ "](https://github.com/" ++ text(full) ++ ") | " ++ text(cell(item["role"])) ++ " |")
+    }
+    make _ := lines["extend"](["", "---", "", "Generated from project-atlas/atlas.json by tools/project_atlas.py.", "This is a Markdown-only architecture map. Application interfaces are owned by native product modules.", ""])
+    yield "\n"["join"](lines)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Validate or build the repository's Markdown-only Project Atlas.")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("validate", "Validate the manifest and referenced repository paths.")
+    make _ := commands["add_parser"]("build", "Generate PROJECT_ATLAS.md.")
+    make _ := commands["add_parser"]("check", "Verify the committed Markdown map matches the manifest.")
+    make args := parser["parse_args"]()
+    # py-try
+    make data := load_manifest()
+    make expected := render_markdown(data)
+    if (args["command"] == "validate") {
+        emit "Atlas valid: " ++ text(data["repository"]["full_name"]) ++ " (" ++ text(len(data["modules"])) ++ " modules, " ++ text(len(data["sources"])) ++ " sources)"
+        yield 0
+    }
+    if (args["command"] == "build") {
+        make _ := OUTPUT["write_text"](expected, "utf-8", "\n")
+        emit "Built " ++ text(OUTPUT["relative_to"](ROOT))
+        yield 0
+    }
+    if (not OUTPUT["exists"]()) {
+        emit "Atlas Markdown is missing. Run: python tools/project_atlas.py build"
+        yield 1
+    }
+    make actual := OUTPUT["read_text"]("utf-8")
+    if (actual != expected) {
+        emit "Atlas Markdown differs from the manifest. Run: python tools/project_atlas.py build"
+        yield 1
+    }
+    emit "Atlas manifest and Markdown map are consistent: " ++ text(OUTPUT["relative_to"](ROOT))
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "Project Atlas error: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

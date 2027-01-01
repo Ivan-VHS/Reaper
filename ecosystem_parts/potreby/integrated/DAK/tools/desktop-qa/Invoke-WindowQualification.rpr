@@ -1,0 +1,433 @@
+# Converted from PowerShell: integrated/DAK/tools/desktop-qa/Invoke-WindowQualification.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param(
+    # ps1: [Parameter(Mandatory = $true)]
+    # ps1: [string]$FilePath,
+
+    # ps1: [string[]]$ArgumentList = @(),
+
+    # ps1: [string]$WorkingDirectory = (Get-Location).Path,
+
+    # ps1: [string]$ExpectedRootArgument = "",
+
+    # ps1: [string]$WindowTitlePattern = ".+",
+
+    # ps1: [ValidateRange(5, 120)]
+    # ps1: [int]$StartupSeconds = 25,
+
+    # ps1: [ValidateRange(1, 30)]
+    # ps1: [int]$CloseSeconds = 8,
+
+    # ps1: [switch]$RequireMultipleMonitors,
+
+    # ps1: [switch]$RequireMixedDpi,
+
+    # ps1: [switch]$AllowNonPerMonitorV2
+# ps1: )
+
+# ps1: $ErrorActionPreference = "Stop"
+
+craft Get_DescendantProcessIds() {
+    # ps1: param([Parameter(Mandatory = $true)][int]$RootProcessId)
+
+    # PyInstaller one-file applications create a child process for the GUI.
+    # Include descendants so the probe attaches to the process that owns HWND.
+    # ps1: $records = @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue)
+    # ps1: $ids = [System.Collections.Generic.HashSet[int]]::new()
+    # ps1: [void]$ids.Add($RootProcessId)
+
+    # ps1: $changed = $true
+    # ps1: while ($changed) {
+        # ps1: $changed = $false
+        # ps1: foreach ($record in $records) {
+            # ps1: $childId = [int]$record.ProcessId
+            # ps1: $parentId = [int]$record.ParentProcessId
+            # ps1: if (-not $ids.Contains($childId) -and $ids.Contains($parentId)) {
+                # ps1: [void]$ids.Add($childId)
+                # ps1: $changed = $true
+            }
+        }
+    }
+    yield $ids
+}
+
+# ps1: $nativeSource = @"
+# ps1: using System;
+# ps1: using System.Collections.Generic;
+# ps1: using System.Runtime.InteropServices;
+# ps1: using System.Text;
+
+# ps1: public static class DakWindowProbe
+# ps1: {
+    # ps1: [StructLayout(LayoutKind.Sequential)]
+    # ps1: public struct Rect { public int Left, Top, Right, Bottom; }
+
+    # ps1: [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    # ps1: private struct MonitorInfoEx
+    # ps1: {
+        # ps1: public uint Size;
+        # ps1: public Rect Monitor;
+        # ps1: public Rect Work;
+        # ps1: public uint Flags;
+        # ps1: [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        # ps1: public string Device;
+    }
+
+    # ps1: public sealed class MonitorSnapshot
+    # ps1: {
+        # ps1: public IntPtr Handle { get; set; }
+        # ps1: public string Device { get; set; }
+        # ps1: public int Left { get; set; }
+        # ps1: public int Top { get; set; }
+        # ps1: public int Right { get; set; }
+        # ps1: public int Bottom { get; set; }
+        # ps1: public int Width { get { return Right - Left; } }
+        # ps1: public int Height { get { return Bottom - Top; } }
+    }
+
+    # ps1: public sealed class WindowSnapshot
+    # ps1: {
+        # ps1: public string Title { get; set; }
+        # ps1: public int Left { get; set; }
+        # ps1: public int Top { get; set; }
+        # ps1: public int Right { get; set; }
+        # ps1: public int Bottom { get; set; }
+        # ps1: public int Width { get { return Right - Left; } }
+        # ps1: public int Height { get { return Bottom - Top; } }
+        # ps1: public uint Dpi { get; set; }
+        # ps1: public int DpiAwareness { get; set; }
+        # ps1: public bool PerMonitorV2 { get; set; }
+        # ps1: public IntPtr Monitor { get; set; }
+    }
+
+    # ps1: private delegate bool EnumWindowsCallback(IntPtr hwnd, IntPtr data);
+    # ps1: private delegate bool EnumMonitorsCallback(IntPtr monitor, IntPtr hdc, ref Rect rect, IntPtr data);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr data);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    # ps1: [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    # ps1: private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int maxCount);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern IntPtr GetWindowDpiAwarenessContext(IntPtr hwnd);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern int GetAwarenessFromDpiAwarenessContext(IntPtr value);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern bool AreDpiAwarenessContextsEqual(IntPtr first, IntPtr second);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    # ps1: [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    # ps1: private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfoEx info);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, EnumMonitorsCallback callback, IntPtr data);
+
+    # ps1: [DllImport("user32.dll")]
+    # ps1: private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+    # ps1: [DllImport("user32.dll", SetLastError = true)]
+    # ps1: private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    # ps1: [DllImport("user32.dll", SetLastError = true)]
+    # ps1: private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint message, UIntPtr wParam, IntPtr lParam, uint flags, uint timeout, out UIntPtr result);
+
+    # ps1: [DllImport("user32.dll", SetLastError = true)]
+    # ps1: private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    # ps1: public static IntPtr[] GetVisibleTopLevelWindows(int processId)
+    # ps1: {
+        vary result := new List<IntPtr>()
+        # ps1: EnumWindows(delegate(IntPtr hwnd, IntPtr data)
+        # ps1: {
+            # ps1: uint ownerPid;
+            # ps1: GetWindowThreadProcessId(hwnd, out ownerPid);
+            # ps1: if (ownerPid == (uint)processId && IsWindowVisible(hwnd) && GetWindow(hwnd, 4) == IntPtr.Zero)
+                # ps1: result.Add(hwnd);
+            yield true
+        # ps1: }, IntPtr.Zero);
+        yield result.ToArray()
+    }
+
+    # ps1: public static string GetTitle(IntPtr hwnd)
+    # ps1: {
+        vary text := new StringBuilder(1024)
+        # ps1: GetWindowText(hwnd, text, text.Capacity);
+        yield text.ToString()
+    }
+
+    # ps1: public static WindowSnapshot InspectWindow(IntPtr hwnd)
+    # ps1: {
+        # ps1: Rect rect;
+        # ps1: if (!GetWindowRect(hwnd, out rect)) throw new InvalidOperationException("GetWindowRect failed.");
+        # ps1: IntPtr context = GetWindowDpiAwarenessContext(hwnd);
+        yield new WindowSnapshot {
+            # ps1: Title = GetTitle(hwnd),
+            # ps1: Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom,
+            # ps1: Dpi = GetDpiForWindow(hwnd),
+            # ps1: DpiAwareness = GetAwarenessFromDpiAwarenessContext(context),
+            # ps1: PerMonitorV2 = AreDpiAwarenessContextsEqual(context, new IntPtr(-4)),
+            # ps1: Monitor = MonitorFromWindow(hwnd, 2)
+        # ps1: };
+    }
+
+    # ps1: public static MonitorSnapshot[] GetMonitors()
+    # ps1: {
+        vary result := new List<MonitorSnapshot>()
+        # ps1: EnumMonitorsCallback callback = delegate(IntPtr monitor, IntPtr hdc, ref Rect rect, IntPtr data)
+        # ps1: {
+            vary info := new MonitorInfoEx()
+            # ps1: info.Size = (uint)Marshal.SizeOf(typeof(MonitorInfoEx));
+            # ps1: if (GetMonitorInfo(monitor, ref info)) {
+                # ps1: result.Add(new MonitorSnapshot {
+                    # ps1: Handle = monitor, Device = info.Device ?? "",
+                    # ps1: Left = info.Monitor.Left, Top = info.Monitor.Top,
+                    # ps1: Right = info.Monitor.Right, Bottom = info.Monitor.Bottom
+                # ps1: });
+            }
+            yield true
+        # ps1: };
+        # ps1: EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
+        yield result.ToArray()
+    }
+
+    # ps1: public static bool MoveToMonitor(IntPtr hwnd, MonitorSnapshot monitor)
+    # ps1: {
+        # ps1: ShowWindow(hwnd, 9); // SW_RESTORE
+        vary snapshot := InspectWindow(hwnd)
+        # ps1: int width = Math.Min(Math.Max(snapshot.Width, 420), Math.Max(420, monitor.Width - 48));
+        # ps1: int height = Math.Min(Math.Max(snapshot.Height, 280), Math.Max(280, monitor.Height - 72));
+        # ps1: int x = monitor.Left + Math.Max(16, (monitor.Width - width) / 2);
+        # ps1: int y = monitor.Top + Math.Max(16, (monitor.Height - height) / 2);
+        yield SetWindowPos(hwnd, IntPtr.Zero, x, y, width, height, 0x0014); // NOZORDER | NOACTIVATE
+    }
+
+    # ps1: public static bool IsResponsive(IntPtr hwnd)
+    # ps1: {
+        # ps1: UIntPtr result;
+        yield SendMessageTimeout(hwnd, 0x0000, UIntPtr.Zero, IntPtr.Zero, 0x0002, 1500, out result) != IntPtr.Zero
+    }
+
+    # ps1: public static void CloseWindow(IntPtr hwnd)
+    # ps1: {
+        # ps1: PostMessage(hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+    }
+}
+# ps1: "@
+
+# ps1: Add-Type -TypeDefinition $nativeSource -Language CSharp
+
+# ps1: $resolvedFile = (Resolve-Path -LiteralPath $FilePath).Path
+# ps1: $resolvedWorkingDirectory = (Resolve-Path -LiteralPath $WorkingDirectory).Path
+
+# ps1: if (-not [string]::IsNullOrEmpty($ExpectedRootArgument)) {
+    # ps1: if ($ExpectedRootArgument -ne $resolvedWorkingDirectory) {
+        # ps1: throw "ExpectedRootArgument must match the resolved WorkingDirectory."
+    }
+    # ps1: if ($ArgumentList.Count -ne 2 -or
+        # ps1: $ArgumentList[0] -cne "--root" -or
+        # ps1: $ArgumentList[1] -ne $ExpectedRootArgument) {
+        # ps1: throw "Expected ArgumentList to contain exactly two entries: '--root' and the expected root path."
+    }
+}
+# ps1: $process = $null
+# ps1: $window = [IntPtr]::Zero
+# ps1: $windowProcessId = 0
+# ps1: $launchedProcessIds = [System.Collections.Generic.HashSet[int]]::new()
+# ps1: $report = [ordered]@{
+    # ps1: application = $resolvedFile
+    # ps1: argumentListCount = $ArgumentList.Count
+    # ps1: rootArgumentVerified = (-not [string]::IsNullOrEmpty($ExpectedRootArgument))
+    # ps1: status = "FAIL"
+    # ps1: windowFound = $false
+    # ps1: windowProcessId = $null
+    # ps1: title = $null
+    # ps1: dpi = $null
+    # ps1: dpiAwareness = $null
+    # ps1: perMonitorV2 = $false
+    # ps1: initialBounds = $null
+    # ps1: monitors = @()
+    # ps1: monitorMoveChecks = @()
+    # ps1: multiMonitor = "NOT_RUN"
+    # ps1: mixedDpi = "NOT_RUN"
+    # ps1: responsive = $false
+}
+
+# ps1: try {
+    # ps1: $start = @{
+        # ps1: FilePath = $resolvedFile
+        # ps1: WorkingDirectory = $resolvedWorkingDirectory
+        # ps1: PassThru = $true
+        # ps1: ErrorAction = "Stop"
+    }
+    # ps1: if ($ArgumentList.Count -gt 0) { $start.ArgumentList = $ArgumentList }
+    # ps1: $process = Start-Process @start
+    # ps1: [void]$launchedProcessIds.Add([int]$process.Id)
+
+    # ps1: $deadline = (Get-Date).AddSeconds($StartupSeconds)
+    # ps1: while ((Get-Date) -lt $deadline) {
+        # ps1: $process.Refresh()
+        # ps1: if ($process.HasExited) {
+            # ps1: throw "Application exited before creating a visible window (exit code $($process.ExitCode))."
+        }
+        # ps1: $candidateProcessIds = @(Get-DescendantProcessIds -RootProcessId $process.Id)
+        # ps1: foreach ($candidatePid in $candidateProcessIds) {
+            # ps1: [void]$launchedProcessIds.Add([int]$candidatePid)
+            # ps1: foreach ($handle in [DakWindowProbe]::GetVisibleTopLevelWindows([int]$candidatePid)) {
+                # ps1: $title = [DakWindowProbe]::GetTitle($handle)
+                # ps1: if ($title -match $WindowTitlePattern) {
+                    # ps1: $window = $handle
+                    # ps1: $windowProcessId = [int]$candidatePid
+                    # ps1: break
+                }
+            }
+            # ps1: if ($window -ne [IntPtr]::Zero) { break }
+        }
+        # ps1: if ($window -ne [IntPtr]::Zero) { break }
+        # ps1: Start-Sleep -Milliseconds 200
+    }
+
+    # ps1: if ($window -eq [IntPtr]::Zero) {
+        # ps1: throw "No visible top-level window owned by PID $($process.Id) appeared within $StartupSeconds seconds."
+    }
+
+    # ps1: $snapshot = [DakWindowProbe]::InspectWindow($window)
+    # ps1: if ($snapshot.Width -lt 320 -or $snapshot.Height -lt 200) {
+        # ps1: throw "Window is too small for a usable desktop surface: $($snapshot.Width)x$($snapshot.Height)."
+    }
+    # ps1: if ($snapshot.Dpi -lt 48 -or $snapshot.Dpi -gt 768) {
+        # ps1: throw "GetDpiForWindow returned an implausible value: $($snapshot.Dpi)."
+    }
+    # ps1: if (-not $AllowNonPerMonitorV2 -and -not $snapshot.PerMonitorV2) {
+        # ps1: throw "The real application window is not Per-Monitor-V2 DPI aware (awareness=$($snapshot.DpiAwareness), dpi=$($snapshot.Dpi))."
+    }
+    # ps1: if (-not [DakWindowProbe]::IsResponsive($window)) {
+        # ps1: throw "The main window did not answer WM_NULL within 1500 ms."
+    }
+
+    # ps1: $monitors = @([DakWindowProbe]::GetMonitors())
+    # ps1: if ($monitors.Count -lt 1) { throw "Windows did not report any display monitors." }
+    # ps1: if ($RequireMultipleMonitors -and $monitors.Count -lt 2) {
+        # ps1: throw "At least two active monitors are required, but Windows reports $($monitors.Count)."
+    }
+
+    # ps1: $report.windowFound = $true
+    # ps1: $report.windowProcessId = $windowProcessId
+    # ps1: $report.title = $snapshot.Title
+    # ps1: $report.dpi = $snapshot.Dpi
+    # ps1: $report.dpiAwareness = $snapshot.DpiAwareness
+    # ps1: $report.perMonitorV2 = $snapshot.PerMonitorV2
+    # ps1: $report.initialBounds = [ordered]@{
+        # ps1: left = $snapshot.Left; top = $snapshot.Top; right = $snapshot.Right; bottom = $snapshot.Bottom
+        # ps1: width = $snapshot.Width; height = $snapshot.Height
+    }
+    # ps1: $report.monitors = @($monitors | ForEach-Object {
+        # ps1: [ordered]@{ device = $_.Device; left = $_.Left; top = $_.Top; right = $_.Right; bottom = $_.Bottom; width = $_.Width; height = $_.Height }
+    # ps1: })
+
+    # ps1: if ($monitors.Count -ge 2) {
+        # ps1: $observedDpi = @()
+        # ps1: foreach ($monitor in $monitors) {
+            # ps1: if (-not [DakWindowProbe]::MoveToMonitor($window, $monitor)) {
+                # ps1: throw "Could not move the application window to display $($monitor.Device)."
+            }
+            # ps1: $moveDeadline = (Get-Date).AddSeconds(3)
+            # ps1: $moved = $false
+            # ps1: do {
+                # ps1: Start-Sleep -Milliseconds 150
+                # ps1: $afterMove = [DakWindowProbe]::InspectWindow($window)
+                # ps1: if ($afterMove.Monitor -eq $monitor.Handle) { $moved = $true; break }
+            # ps1: } while ((Get-Date) -lt $moveDeadline)
+
+            # ps1: if (-not $moved) {
+                # ps1: throw "The application window did not transition to display $($monitor.Device)."
+            }
+            # ps1: if ($afterMove.Dpi -lt 48 -or $afterMove.Dpi -gt 768) {
+                # ps1: throw "DPI became invalid after moving to display $($monitor.Device)."
+            }
+            # ps1: if (-not $AllowNonPerMonitorV2 -and -not $afterMove.PerMonitorV2) {
+                # ps1: throw "Per-Monitor-V2 awareness was lost after moving to display $($monitor.Device)."
+            }
+            # ps1: $observedDpi += [int]$afterMove.Dpi
+            # ps1: $report.monitorMoveChecks += [ordered]@{
+                # ps1: device = $monitor.Device
+                # ps1: dpi = $afterMove.Dpi
+                # ps1: width = $afterMove.Width
+                # ps1: height = $afterMove.Height
+                # ps1: passed = $true
+            }
+        }
+        # ps1: $report.multiMonitor = "PASS"
+        # ps1: $distinctDpi = @($observedDpi | Sort-Object -Unique)
+        # ps1: if ($distinctDpi.Count -ge 2) {
+            # ps1: $report.mixedDpi = "PASS"
+        # ps1: } else {
+            # ps1: $report.mixedDpi = "SKIP: all active displays reported the same effective window DPI"
+            # ps1: if ($RequireMixedDpi) {
+                # ps1: throw "Mixed-DPI qualification requires at least two distinct GetDpiForWindow values; observed: $($distinctDpi -join ', ')."
+            }
+        }
+    # ps1: } else {
+        # ps1: $report.multiMonitor = "SKIP: only one active monitor is attached to this runner"
+        # ps1: $report.mixedDpi = "SKIP: fewer than two active monitors"
+        # ps1: if ($RequireMixedDpi) {
+            # ps1: throw "Mixed-DPI qualification requires at least two active monitors."
+        }
+    }
+
+    # ps1: $report.responsive = [DakWindowProbe]::IsResponsive($window)
+    # ps1: if (-not $report.responsive) { throw "The main window stopped responding during the monitor checks." }
+    # ps1: $report.status = "PASS"
+}
+# ps1: catch {
+    # ps1: $report.error = $_.Exception.Message
+}
+# ps1: finally {
+    # ps1: if ($window -ne [IntPtr]::Zero) {
+        # ps1: [DakWindowProbe]::CloseWindow($window)
+    }
+    # ps1: if ($process -ne $null) {
+        # ps1: try {
+            # ps1: if (-not $process.WaitForExit($CloseSeconds * 1000)) {
+                # ps1: foreach ($processId in @($launchedProcessIds)) {
+                    # ps1: Stop-Process -Id ([int]$processId) -Force -ErrorAction SilentlyContinue
+                }
+                # ps1: $report.forcedClose = $true
+                # ps1: $process.Refresh()
+            }
+            # ps1: $report.exitCode = if ($process.HasExited) { $process.ExitCode } else { $null }
+        # ps1: } catch { }
+    }
+}
+
+# ps1: $report.cleanShutdown = ($report.exitCode -eq 0 -and $report.forcedClose -ne $true)
+# ps1: if ($report.status -eq "PASS" -and -not $report.cleanShutdown) {
+    # ps1: $report.status = "FAIL"
+    # ps1: if (-not $report.error) {
+        # ps1: $report.error = "The application did not exit cleanly after WM_CLOSE (exit code: $($report.exitCode); forcedClose: $($report.forcedClose -eq $true))."
+    }
+}
+
+# ps1: $report | ConvertTo-Json -Depth 6 | Write-Output
+# ps1: if ($report.status -ne "PASS") { exit 1 }

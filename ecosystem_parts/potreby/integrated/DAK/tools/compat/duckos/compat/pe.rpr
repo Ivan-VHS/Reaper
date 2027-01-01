@@ -1,0 +1,276 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/compat/pe.py
+# Target language: Reaper (.rpr)
+
+# Bounded, read-only PE32/PE32+ inspection for Dak compatibility tooling.
+#
+# This module parses file metadata only. It does not map executable images into
+# memory, resolve imports, or execute untrusted code.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import stat
+# py-import: import struct
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "dakos.pe-inspection.v1"
+make MAX_FILE_BYTES := ((256 * 1024) * 1024)
+make MAX_SECTIONS := 96
+make MAX_IMPORTS := 4096
+make MAX_IMPORT_NAME_BYTES := 512
+make MACHINES := {text(332): ["x86", "x86 · 32-bit"], text(34404): ["x86_64", "x86-64 · 64-bit"], text(43620): ["aarch64", "ARM64"], text(452): ["arm", "ARM · 32-bit"]}
+make SUBSYSTEMS := {text(1): "native", text(2): "windows_gui", text(3): "windows_console", text(5): "os2_console", text(7): "posix_console", text(9): "windows_ce_gui", text(10): "efi_application", text(11): "efi_boot_service_driver", text(12): "efi_runtime_driver", text(13): "efi_rom", text(14): "xbox", text(16): "windows_boot_application"}
+# class PEFormatError(ValueError)
+# Raised when a PE image is malformed or exceeds inspection limits.
+craft _unpack(fmt, data, offset, label) {
+    make size := struct["calcsize"](fmt)
+    if ((offset < 0) or ((offset + size) > len(data))) {
+        # py-stmt: raise PEFormatError(f'{label} extends beyond the file')
+    }
+    yield struct["unpack_from"](fmt, data, offset)
+}
+
+craft _read_c_string(data, offset) {
+    if ((offset < 0) or (offset >= len(data))) {
+        # py-stmt: raise PEFormatError('import name points outside the file')
+    }
+    make end := data["find"]("b'\\x00'", offset, min(len(data), ((offset + limit) + 1)))
+    if (end < 0) {
+        # py-stmt: raise PEFormatError('import name is not terminated within the size limit')
+    }
+    # py-try
+    yield data[slice_range(offset, end)]["decode"]("ascii")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise PEFormatError('import name is not valid ASCII') from error
+}
+
+craft inspect_pe_bytes(data) {
+    # Inspect PE headers and the import DLL table without executing the file.
+    if (not isinstance(data, bytes)) {
+        # py-stmt: raise TypeError('PE data must be bytes')
+    }
+    if (len(data) > MAX_FILE_BYTES) {
+        # py-stmt: raise PEFormatError(f'file exceeds the {MAX_FILE_BYTES}-byte inspection limit')
+    }
+    if ((len(data) < 64) or (data[slice_range(0, 2)] != "b'MZ'")) {
+        # py-stmt: raise PEFormatError('DOS MZ header is missing or incomplete')
+    }
+    # py-assign: pe_offset, = _unpack('<I', data, 60, 'DOS PE offset')
+    vary _tmp_assign := _unpack("<I", data, 60, "DOS PE offset")
+    make pe_offset := _tmp_assign[0]
+    if (pe_offset < 64) {
+        # py-stmt: raise PEFormatError('PE header overlaps the DOS header')
+    }
+    if (data[slice_range(pe_offset, (pe_offset + 4))] != "b'PE\\x00\\x00'") {
+        # py-stmt: raise PEFormatError('PE signature was not found at e_lfanew')
+    }
+    # py-assign: machine, section_count, timestamp, _symbol_table, _symbol_count, optional_size, characteristics = _unpack('<HHIIIHH', data, pe_offset + 4, 'COFF file header')
+    change _tmp_assign := _unpack("<HHIIIHH", data, (pe_offset + 4), "COFF file header")
+    make machine := _tmp_assign[0]
+    make section_count := _tmp_assign[1]
+    make timestamp := _tmp_assign[2]
+    make _symbol_table := _tmp_assign[3]
+    make _symbol_count := _tmp_assign[4]
+    make optional_size := _tmp_assign[5]
+    make characteristics := _tmp_assign[6]
+    if (not ((1 <= section_count) and (section_count <= MAX_SECTIONS))) {
+        # py-stmt: raise PEFormatError(f'section count must be between 1 and {MAX_SECTIONS}')
+    }
+    make optional_offset := (pe_offset + 24)
+    make optional_end := (optional_offset + optional_size)
+    if ((optional_end > len(data)) or (optional_size < 2)) {
+        # py-stmt: raise PEFormatError('optional header is truncated')
+    }
+    # py-assign: magic, = _unpack('<H', data, optional_offset, 'optional-header magic')
+    change _tmp_assign := _unpack("<H", data, optional_offset, "optional-header magic")
+    make magic := _tmp_assign[0]
+    if (magic == 267) {
+        vary pe_kind := "PE32"
+        vary directory_count_offset := 92
+        vary directory_table_offset := 96
+        # py-assign: image_base, = _unpack('<I', data, optional_offset + 28, 'PE32 image base')
+        change _tmp_assign := _unpack("<I", data, (optional_offset + 28), "PE32 image base")
+        make image_base := _tmp_assign[0]
+    } else {
+        if (magic == 523) {
+            vary pe_kind := "PE32+"
+            vary directory_count_offset := 108
+            vary directory_table_offset := 112
+            # py-assign: image_base, = _unpack('<Q', data, optional_offset + 24, 'PE32+ image base')
+            change _tmp_assign := _unpack("<Q", data, (optional_offset + 24), "PE32+ image base")
+            make image_base := _tmp_assign[0]
+        } else {
+            # py-stmt: raise PEFormatError(f'unsupported optional-header magic 0x{magic:04x}')
+        }
+    }
+    if (optional_size < (directory_count_offset + 4)) {
+        # py-stmt: raise PEFormatError('optional header does not contain a data-directory count')
+    }
+    # py-assign: entry_point, = _unpack('<I', data, optional_offset + 16, 'entry point')
+    change _tmp_assign := _unpack("<I", data, (optional_offset + 16), "entry point")
+    make entry_point := _tmp_assign[0]
+    # py-assign: size_of_image, = _unpack('<I', data, optional_offset + 56, 'image size')
+    change _tmp_assign := _unpack("<I", data, (optional_offset + 56), "image size")
+    make size_of_image := _tmp_assign[0]
+    # py-assign: size_of_headers, = _unpack('<I', data, optional_offset + 60, 'header size')
+    change _tmp_assign := _unpack("<I", data, (optional_offset + 60), "header size")
+    make size_of_headers := _tmp_assign[0]
+    # py-assign: subsystem, = _unpack('<H', data, optional_offset + 68, 'subsystem')
+    change _tmp_assign := _unpack("<H", data, (optional_offset + 68), "subsystem")
+    make subsystem := _tmp_assign[0]
+    # py-assign: dll_characteristics, = _unpack('<H', data, optional_offset + 70, 'DLL characteristics')
+    change _tmp_assign := _unpack("<H", data, (optional_offset + 70), "DLL characteristics")
+    make dll_characteristics := _tmp_assign[0]
+    # py-assign: directory_count, = _unpack('<I', data, optional_offset + directory_count_offset, 'data-directory count')
+    change _tmp_assign := _unpack("<I", data, (optional_offset + directory_count_offset), "data-directory count")
+    make directory_count := _tmp_assign[0]
+    make available_directories := max(0, ((optional_size - directory_table_offset) // 8))
+    change directory_count := min(directory_count, available_directories, 32)
+    make section_table := optional_end
+    make section_table_end := (section_table + (section_count * 40))
+    if (section_table_end > len(data)) {
+        # py-stmt: raise PEFormatError('section table is truncated')
+    }
+    make sections := []
+    each index in range(section_count) {
+        vary offset := (section_table + (index * 40))
+        make raw_name := data[slice_range(offset, (offset + 8))]["split"]("b'\\x00'", 1)[0]
+        # py-try
+        vary name := raw_name["decode"]("ascii")
+        # py-except UnicodeDecodeError
+        change name := raw_name["hex"]()
+        # py-assign: virtual_size, virtual_address, raw_size, raw_pointer = _unpack('<IIII', data, offset + 8, f'section {index + 1} layout')
+        change _tmp_assign := _unpack("<IIII", data, (offset + 8), "section " ++ text((index + 1)) ++ " layout")
+        make virtual_size := _tmp_assign[0]
+        make virtual_address := _tmp_assign[1]
+        make raw_size := _tmp_assign[2]
+        make raw_pointer := _tmp_assign[3]
+        # py-assign: section_flags, = _unpack('<I', data, offset + 36, f'section {index + 1} flags')
+        change _tmp_assign := _unpack("<I", data, (offset + 36), "section " ++ text((index + 1)) ++ " flags")
+        make section_flags := _tmp_assign[0]
+        if (raw_size and ((raw_pointer + raw_size) > len(data))) {
+            # py-stmt: raise PEFormatError(f'section {name!r} raw data extends beyond the file')
+        }
+        make _ := sections["append"]({"name": name, "virtual_address": virtual_address, "virtual_size": virtual_size, "raw_offset": raw_pointer, "raw_size": raw_size, "characteristics": section_flags})
+    }
+    make raw_ranges := sorted("((int(section['raw_offset']), int(section['raw_offset']) + int(section['raw_size']), str(section['name'])) for section in sections if int(section['raw_size']) > 0)")
+    each _item in zip(raw_ranges, raw_ranges[slice_range(1, nothing)]) {
+        if (current[0] < previous[1]) {
+            # py-stmt: raise PEFormatError(f'sections {previous[2]!r} and {current[2]!r} have overlapping raw data')
+        }
+    }
+    craft rva_to_offset(rva, label) {
+        if (rva < 0) {
+            # py-stmt: raise PEFormatError(f'{label} has a negative RVA')
+        }
+        if ((rva < size_of_headers) and (rva < len(data))) {
+            yield rva
+        }
+        each section in sections {
+            make start := int(section["virtual_address"])
+            make raw_size := int(section["raw_size"])
+            make delta := (rva - start)
+            if ((0 <= delta) and (delta < raw_size)) {
+                make result := (int(section["raw_offset"]) + delta)
+                if (result < len(data)) {
+                    yield result
+                }
+                break
+            }
+        }
+        # py-stmt: raise PEFormatError(f'{label} RVA 0x{rva:x} does not map to file-backed data')
+    }
+
+    vary imports := []
+    # py-assign: import_rva = import_size = 0
+    change _tmp_assign := 0
+    make import_rva := _tmp_assign
+    make import_size := _tmp_assign
+    if (directory_count > 1) {
+        # py-assign: import_rva, import_size = _unpack('<II', data, optional_offset + directory_table_offset + 8, 'import data directory')
+        change _tmp_assign := _unpack("<II", data, ((optional_offset + directory_table_offset) + 8), "import data directory")
+        change import_rva := _tmp_assign[0]
+        change import_size := _tmp_assign[1]
+    }
+    if (import_rva or import_size) {
+        if ((not import_rva) or (import_size < 20)) {
+            # py-stmt: raise PEFormatError('import directory has an invalid RVA or size')
+        }
+        make descriptor_offset := rva_to_offset(import_rva, "import directory")
+        make descriptor_limit := min(MAX_IMPORTS, (import_size // 20))
+        vary terminated := false
+        each index in range(descriptor_limit) {
+            vary offset := (descriptor_offset + (index * 20))
+            # py-assign: original_thunk, _date, _chain, name_rva, first_thunk = _unpack('<IIIII', data, offset, 'import descriptor')
+            change _tmp_assign := _unpack("<IIIII", data, offset, "import descriptor")
+            make original_thunk := _tmp_assign[0]
+            make _date := _tmp_assign[1]
+            make _chain := _tmp_assign[2]
+            make name_rva := _tmp_assign[3]
+            make first_thunk := _tmp_assign[4]
+            if (not any([original_thunk, name_rva, first_thunk, _date, _chain])) {
+                vary terminated := true
+                break
+            }
+            if (not name_rva) {
+                # py-stmt: raise PEFormatError('import descriptor has no DLL name RVA')
+            }
+            make name_offset := rva_to_offset(name_rva, "import DLL name")
+            vary name := _read_c_string(data, name_offset)["strip"]()
+            if ((not name) or ("/" in name) or ("\\" in name)) {
+                # py-stmt: raise PEFormatError('import descriptor contains an invalid DLL name')
+            }
+            make _ := imports["append"](name)
+        }
+        if (not terminated) {
+            # py-stmt: raise PEFormatError('import directory has no terminating descriptor within its declared size')
+        }
+    }
+    # py-assign: architecture, architecture_label = MACHINES.get(machine, ('unknown', f'Unknown machine (0x{machine:04x})'))
+    change _tmp_assign := MACHINES["get"](machine, ["unknown", "Unknown machine (0x" ++ text(machine) ++ ")"])
+    make architecture := _tmp_assign[0]
+    make architecture_label := _tmp_assign[1]
+    make normalized_imports := "{item.casefold(): item for item in imports}"
+    change imports := sorted(normalized_imports["values"](), str["casefold"])
+    yield {"schema": SCHEMA, "valid": true, "file_name": file_name, "format": pe_kind, "machine": "0x" ++ text(machine), "architecture": architecture, "architecture_label": architecture_label, "is_dll": bool(bin_op("BitAnd", characteristics, 8192)), "subsystem": SUBSYSTEMS["get"](subsystem, "unknown_" ++ text(subsystem)), "entry_point_rva": entry_point, "image_base": image_base, "size_of_image": size_of_image, "size_of_headers": size_of_headers, "timestamp": timestamp, "aslr_enabled": bool(bin_op("BitAnd", dll_characteristics, 64)), "nx_compatible": bool(bin_op("BitAnd", dll_characteristics, 256)), "high_entropy_va": bool(bin_op("BitAnd", dll_characteristics, 32)), "section_count": section_count, "sections": sections, "imports": imports, "import_count": len(imports), "inspection_only": true, "memory_mapped": false, "execution_performed": false}
+}
+
+craft inspect_pe_file(path) {
+    # Read a regular file through a bounded descriptor without following symlinks.
+    make candidate := Path(path)
+    vary descriptor := nothing
+    # py-try
+    if candidate["is_symlink"]() {
+        # py-stmt: raise PEFormatError('input must be a regular file, not a symbolic link')
+    }
+    vary flags := bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_BINARY", 0))
+    # py-aug: flags |= getattr(os, 'O_NONBLOCK', 0)
+    # py-aug: flags |= getattr(os, 'O_NOFOLLOW', 0)
+    change descriptor := os["open"](candidate, flags)
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise PEFormatError('input must be a regular file, not a device, pipe or directory')
+    }
+    if (metadata["st_size"] > MAX_FILE_BYTES) {
+        # py-stmt: raise PEFormatError(f'file exceeds the {MAX_FILE_BYTES}-byte inspection limit')
+    }
+    # py-with: os.fdopen(descriptor, 'rb')
+    change descriptor := nothing
+    make payload := stream["read"]((MAX_FILE_BYTES + 1))
+    if (len(payload) > MAX_FILE_BYTES) {
+        # py-stmt: raise PEFormatError(f'file exceeds the {MAX_FILE_BYTES}-byte inspection limit')
+    }
+    # py-except FileNotFoundError
+    # py-stmt: raise PEFormatError('input file does not exist') from error
+    # py-except OSError
+    # py-stmt: raise PEFormatError(f'cannot safely read input file: {error}') from error
+    # py-finally
+    if (descriptor != nothing) {
+        make _ := os["close"](descriptor)
+    }
+    make report := inspect_pe_bytes(payload, candidate["name"])
+    # py-assign: report['file_size_bytes'] = len(payload)
+    vary _tmp_assign := len(payload)
+    # py-assign: report['sha256'] = hashlib.sha256(payload).hexdigest()
+    change _tmp_assign := hashlib["sha256"](payload)["hexdigest"]()
+    yield report
+}

@@ -1,0 +1,64 @@
+# Converted from Python: projects/potreby/tests/validate_martial_arts_motion.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby's 100-style assignment and fighter motion profile.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE := ((ROOT / "data") / "martial-arts-motion.v1.json")
+make ROSTER := ((ROOT / "data") / "fighters.v1.json")
+make EXPECTED := ["ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech", "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"]
+craft load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise SystemExit(f'cannot load {path}: {exc}') from exc
+}
+
+craft main() {
+    make profile := load_json(PROFILE)
+    make roster := load_json(ROSTER)
+    make roster_ids := "[fighter['id'] for fighter in roster.get('fighters', [])]"
+    make fighters := profile["get"]("fighters", [])
+    make styles := profile["get"]("styles", [])
+    # py-stmt: assert profile.get('schema') == 'potreby.martial-arts-motion.v1'
+    # py-stmt: assert profile.get('version') == 1
+    # py-stmt: assert roster_ids == EXPECTED, f'canonical roster mismatch: {roster_ids}'
+    # py-stmt: assert [fighter.get('fighter_id') for fighter in fighters] == EXPECTED
+    # py-stmt: assert len(styles) == 100, f'expected 100 styles, got {len(styles)}'
+    # py-stmt: assert [style.get('id') for style in styles] == list(range(1, 101))
+    make by_id := "{style['id']: style for style in styles}"
+    # py-stmt: assert len(by_id) == 100, 'duplicate style IDs'
+    make assigned := []
+    each fighter in fighters {
+        make fighter_id := fighter["fighter_id"]
+        make style_ids := fighter["get"]("style_ids", [])
+        # py-stmt: assert len(style_ids) in (6, 7), f'{fighter_id}: expected 6 or 7 styles'
+        # py-stmt: assert len(set(style_ids)) == len(style_ids), f'{fighter_id}: duplicate style'
+        # py-stmt: assert all((style_id in by_id for style_id in style_ids)), f'{fighter_id}: unknown style'
+        # py-stmt: assert set(fighter.get('primary_style_ids', [])).issubset(style_ids)
+        # py-stmt: assert fighter.get('style_count') == len(style_ids)
+        # py-stmt: assert fighter.get('visual_authoring_status'), f'{fighter_id}: status missing'
+        each style_id in style_ids {
+            # py-stmt: assert by_id[style_id]['assigned_fighter_id'] == fighter_id, f'style {style_id} reverse assignment mismatch'
+        }
+        each _item in fighter["get"]("animation_plan", {})["items"]() {
+            make frames := clip["get"]("target_frames", 0)
+            # py-stmt: assert 1 <= frames <= profile['animation_contract']['max_frames_per_clip'], f'{fighter_id}/{clip_name}: invalid frame budget'
+        }
+        make _ := assigned["extend"](style_ids)
+    }
+    # py-stmt: assert len(assigned) == 100
+    # py-stmt: assert sorted(assigned) == list(range(1, 101)), 'a style is missing or assigned more than once'
+    make counts := "{fighter['fighter_id']: fighter['style_count'] for fighter in fighters}"
+    # py-stmt: assert sum(counts.values()) == 100
+    # py-stmt: assert sum((1 for count in counts.values() if count == 6)) == 5
+    # py-stmt: assert sum((1 for count in counts.values() if count == 7)) == 10
+    emit "Potreby martial profile: PASS — 15 fighters, 100 unique styles, 6–7 styles each."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

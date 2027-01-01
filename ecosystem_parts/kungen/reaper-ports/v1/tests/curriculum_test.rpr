@@ -1,0 +1,14 @@
+import "../curriculum.rpr" as curriculum
+
+assert(curriculum["practice_record_valid"](45, 5, true, true), "complete practice record rejected")
+assert(not curriculum["practice_record_valid"](0, 5, true, true), "zero-minute session accepted")
+assert(curriculum["stage_unlock_allowed"](2, 8, 8, true, true), "complete progression review rejected")
+assert(not curriculum["stage_unlock_allowed"](2, 7, 8, true, true), "insufficient practice must block progression")
+assert(not curriculum["stage_unlock_allowed"](2, 8, 8, true, false), "instructor review must be required")
+assert(curriculum["partner_practice_allowed"](true, true, true, true), "complete safety gate rejected")
+assert(not curriculum["partner_practice_allowed"](false, true, true, true), "unsupervised partner practice must be blocked")
+assert(curriculum["content_source_label"]("primary-source") == "sourced-reference", "source label mismatch")
+assert(curriculum["content_source_label"]("unknown") == "unverified-content", "unknown content must be marked")
+assert(curriculum["curriculum_progress_valid"](3, 4, true), "valid progress rejected")
+assert(not curriculum["curriculum_progress_valid"](5, 4, true), "over-complete progress must fail")
+emit "CURRICULUM_V1:PASS"

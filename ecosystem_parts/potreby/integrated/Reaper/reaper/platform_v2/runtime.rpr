@@ -1,0 +1,76 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/runtime.py
+# Target language: Reaper (.rpr)
+
+# Capability-gated execution adapter over Reaper's compatibility runtime.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Callable
+# py-import: from ..runtime import Interpreter
+# py-import: from .core import CoreCompilation, compile_source
+# py-import: from .effects import EFFECTS
+make DEFAULT_EFFECTS := frozenset(["io", "alloc", "panic"])
+# class RuntimePolicy
+make allowed_effects := DEFAULT_EFFECTS
+make engine := "treewalk"
+make max_steps := 1000000
+make max_call_depth := 256
+make max_collection_items := 100000
+make max_text_length := 1000000
+make max_heap_bytes := ((64 * 1024) * 1024)
+make max_open_resources := 64
+make allow_native_ffi := false
+craft RuntimePolicy____post_init__(self) {
+    make unknown := (set(self["allowed_effects"]) - EFFECTS)
+    if unknown {
+        # py-stmt: raise ValueError('unknown effect grant(s): ' + ', '.join(sorted(unknown)))
+    }
+    if (not (self["engine"] in ["treewalk", "vm"])) {
+        # py-stmt: raise ValueError("engine must be 'treewalk' or 'vm'")
+    }
+    make limits := [self["max_steps"], self["max_call_depth"], self["max_collection_items"], self["max_text_length"], self["max_heap_bytes"], self["max_open_resources"]]
+    if any("(type(value) is not int or value < 1 for value in limits)") {
+        # py-stmt: raise ValueError('runtime limits must be positive integers')
+    }
+    if (self["allow_native_ffi"] and (not ("unsafe" in self["allowed_effects"]))) {
+        # py-stmt: raise ValueError("native FFI requires the explicit 'unsafe' effect grant")
+    }
+}
+
+# class RuntimePolicyError(RuntimeError)
+craft RuntimePolicyError____init__(self, compilation) {
+    # py-assign: self.compilation = compilation
+    vary _tmp_assign := compilation
+    make errors := "[f\"{item.get('code')}: {item.get('message')}\" for item in compilation.diagnostics if item.get('severity') == 'error']"
+    make _ := super()["__init__"](("Reaper Core v2 rejected execution: " + "; "["join"](errors)))
+}
+
+# class ExecutionResult
+# py-ann: value: object
+# py-ann: output: tuple[str, ...]
+# py-ann: compilation: CoreCompilation
+# class RuntimeSession
+# Compile before run and grant only the effects declared by the host policy.
+craft RuntimeSession____init__(self, policy, output) {
+    # py-assign: self.policy = policy or RuntimePolicy()
+    vary _tmp_assign := (policy or RuntimePolicy())
+    # py-assign: self.output = output
+    change _tmp_assign := output
+}
+
+craft RuntimeSession__execute(self, source, source_id) {
+    make compilation := compile_source(source, source_id, self["policy"]["allowed_effects"])
+    if (not compilation["ok"]) {
+        # py-stmt: raise RuntimePolicyError(compilation)
+    }
+    make captured := []
+    craft sink(value) {
+        make _ := captured["append"](value)
+        if (self["output"] != nothing) {
+            make _ := self["output"](value)
+        }
+    }
+
+    make interpreter := Interpreter(sink, self["policy"]["max_steps"], self["policy"]["max_call_depth"], self["policy"]["max_collection_items"], self["policy"]["max_text_length"], self["policy"]["max_heap_bytes"], self["policy"]["max_open_resources"], self["policy"]["allow_native_ffi"])
+    make value := interpreter["run"](source, source_id, self["policy"]["engine"])
+    yield ExecutionResult(value, tuple(captured), compilation)
+}

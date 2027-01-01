@@ -1,0 +1,30 @@
+# VHS Agent x GitHub Fabric v1 - Kaskad research evidence policy.
+# This module audits metadata and evidence labels; it does not prove mathematics.
+export make VAGF_SCHEMA := "vhs.agent-github-profile.v1"
+export make VAGF_REPOSITORY := "Ivan-VHS/Kaskad"
+export make VAGF_DOMAIN := "mathematical_research_evidence_and_exact_computation_support"
+export make VAGF_MODULES := ["repo_sentinel", "pr_reviewer", "issue_triage", "source_citation_checker", "research_evidence_guard", "proof_status_guard", "exactness_and_rounding_auditor", "reproducibility_reviewer", "claim_graph_consistency", "document_structure_steward", "cross_reference_auditor", "release_readiness", "portfolio_digest", "interactive_research_assistant"]
+export make VAGF_TRIGGERS := ["pull_request", "issues", "issue_comment", "workflow_run", "workflow_dispatch", "schedule"]
+export make VAGF_ALLOWED_ACTIONS := ["read.repository", "read.pull_requests", "read.issues", "read.workflow_runs", "read.pull_request_files", "write.issue_comment", "write.step_summary"]
+export make VAGF_DENIED_ACTIONS := ["write.repository_content", "push.branch", "merge.pull_request", "enable.auto_merge", "bypass.branch_protection", "change.repository_settings", "change.actions_secrets", "deploy.release", "delete.branch", "change.theorem", "change.proof", "promote.conjecture", "write.remote_memory"]
+export make VAGF_HUMAN_GATED_ACTIONS := ["write.repository_content", "push.branch", "merge.pull_request", "change.theorem", "change.proof", "promote.conjecture"]
+
+export craft vagf_module_known(module_id) {
+    when kind(module_id) != "text" { yield false }
+    yield contains(VAGF_MODULES, module_id)
+}
+export craft vagf_trigger_allowed(trigger) {
+    when kind(trigger) != "text" { yield false }
+    yield contains(VAGF_TRIGGERS, trigger)
+}
+export craft vagf_action_allowed(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(VAGF_ALLOWED_ACTIONS, action) and not contains(VAGF_DENIED_ACTIONS, action)
+}
+export craft vagf_action_requires_human(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(VAGF_HUMAN_GATED_ACTIONS, action)
+}
+export craft vagf_profile_record() {
+    yield [VAGF_SCHEMA, VAGF_REPOSITORY, VAGF_DOMAIN, VAGF_MODULES, VAGF_TRIGGERS, VAGF_ALLOWED_ACTIONS, VAGF_DENIED_ACTIONS, VAGF_HUMAN_GATED_ACTIONS]
+}

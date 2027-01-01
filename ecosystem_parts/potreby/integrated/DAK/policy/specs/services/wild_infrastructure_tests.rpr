@@ -1,0 +1,21 @@
+import "wild_infrastructure.rpr" as wild
+
+make descriptor := ["wild_infrastructure", "user_service", "local_read_only", 256, 8192, true]
+make invalid_descriptor := ["wild_infrastructure", "kernel", "read_write", 256, 8192, true]
+make valid_event := ["event-001", "site.risk.changed", 256, 1]
+
+assert(wild["wild_service_descriptor_valid"](descriptor), "bounded local read-only service descriptor accepted")
+assert(not wild["wild_service_descriptor_valid"](invalid_descriptor), "kernel or write-capable descriptor rejected")
+assert(wild["wild_access_decision"]("material.observe", "wild.material.read", "user_service", true) == "admit-read-only", "scoped material observation admitted")
+assert(wild["wild_access_decision"]("structure.inspect", "wild.structure.read", "user_service", true) == "admit-read-only", "structure inspection admitted")
+assert(wild["wild_access_decision"]("site.observe", "wild.site.read", "kernel", true) == "deny-scope", "user service cannot request kernel scope")
+assert(wild["wild_access_decision"]("driver.install", "wild.material.read", "user_service", true) == "deny-unknown-or-mutating-operation", "driver mutation denied")
+assert(wild["wild_access_decision"]("site.observe", "wild.site.read", "user_service", false) == "deny-untrusted-source", "untrusted source denied")
+assert(wild["wild_event_queue_admission"](valid_event, 2, 8, 1024) == "admit-bounded-metadata", "bounded event admitted")
+assert(wild["wild_event_queue_admission"](valid_event, 8, 8, 1024) == "backpressure", "full event queue applies backpressure")
+assert(wild["wild_event_queue_admission"](["event-002", "site.risk.changed", 2048, 2], 0, 8, 1024) == "reject-payload-limit", "oversized payload rejected")
+assert(wild["wild_event_queue_admission"](["event-003", "site.risk.changed", 10, 0], 0, 8, 1024) == "reject-invalid-sequence", "zero sequence rejected")
+assert(wild["wild_service_start_decision"](descriptor, true, false) == "deny-user-request-required", "service startup requires explicit user request")
+assert(wild["wild_service_start_decision"](descriptor, true, true) == "admit-supervised-user-space-start-request", "valid descriptor yields only supervised user-space start request")
+
+emit "DAK_WILD_INFRASTRUCTURE_POLICY:PASS"

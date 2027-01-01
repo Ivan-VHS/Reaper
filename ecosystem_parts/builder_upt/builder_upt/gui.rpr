@@ -1,0 +1,11 @@
+# Converted from Python: builder_upt/gui.py
+# Target language: Reaper (.rpr)
+
+# Compatibility import for the canonical Builder-UPT desktop workbench.
+#
+# The single GUI implementation lives in :mod:`builder_upt.desktop`.
+# py-import: from .desktop import BuilderWorkbench, main
+make __all__ := ["BuilderWorkbench", "main"]
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

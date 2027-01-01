@@ -1,0 +1,345 @@
+# Converted from Python: integrated/DAK/mora_host.py
+# Target language: Reaper (.rpr)
+
+# Local launcher and settings host for the Mora desktop workspace.
+#
+# The listener is bound to loopback. It serves one fixed page and starts a
+# small, explicit allowlist of applications. Browser input never becomes a
+# shell command or an executable path.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: import webbrowser
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from urllib.parse import unquote, urlsplit
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make HOST := "127.0.0.1"
+make DEFAULT_PORT := 43860
+make APP_SPECS := [{"id": "reaper", "repo": "Reaper", "fallback": {"name": "Reaper Studio", "summary": "Язык программирования и IDE", "description": "Редактор MOST/Reaper, проверка и запуск программ, отладчик, LSP и локальный toolchain.", "category": "developer", "capabilities": ["Редактор", "Check / Run", "Debugger", "LSP / DAP"], "accent": "#315EE8"}}, {"id": "oplague", "repo": "OPlague", "fallback": {"name": "OPlague", "summary": "Проверка устройств и драйверов", "description": "Локальная read-only инвентаризация PnP, инспекция INF/ZIP и PE/COFF, сравнение идентификаторов и отчёты.", "category": "system", "capabilities": ["PnP inventory", "INF / ZIP", "PE / COFF", "Evidence reports"], "accent": "#C52A45"}}, {"id": "ventusample", "repo": "VentuSample", "fallback": {"name": "VentuSample", "summary": "Процедурная аудиостанция", "description": "Генерация сэмпл-паков, офлайн-DSP, анализ WAV, пресеты A/B и экспорт локальных файлов.", "category": "audio", "capabilities": ["Sample generation", "Offline DSP", "WAV / MIDI tools", "Presets"], "accent": "#266FC7"}}, {"id": "pytyliki", "repo": "Pytyliki", "fallback": {"name": "Pytyliki", "summary": "Рабочая станция процессорных систем", "description": "Инвентаризация CPU, ограниченные измерения, анализ исходников, профилей и системных отчётов.", "category": "compute", "capabilities": ["CPU inventory", "Local measurements", "Source review", "Reports"], "accent": "#386CAA"}}]
+make _processes := {}
+make _process_lock := threading["Lock"]()
+craft config_path() {
+    if ((os["name"] == "nt") and os["environ"]["get"]("APPDATA")) {
+        yield (((Path(os["environ"]["APPDATA"]) / "Ivan-VHS") / "Mora") / "workspace.json")
+    }
+    if (sys["platform"] == "darwin") {
+        yield ((((Path["home"]() / "Library") / "Application Support") / "Mora") / "workspace.json")
+    }
+    make base := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    yield ((base / "mora") / "workspace.json")
+}
+
+craft load_config() {
+    # py-try
+    vary payload := json["loads"](config_path()["read_text"]("utf-8"))
+    # py-except (OSError, ValueError)
+    change payload := {}
+    if (not isinstance(payload, dict)) {
+        change payload := {}
+    }
+    vary repositories := payload["get"]("repositories")
+    if (not isinstance(repositories, dict)) {
+        change repositories := {}
+    }
+    make theme := payload["get"]("theme")
+    yield {"version": 1, "theme": pick((theme in ["dark", "light"]), theme, "dark"), "repositories": repositories}
+}
+
+craft save_config(config) {
+    make path := config_path()
+    make _ := path["parent"]["mkdir"](true, true)
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    make _ := temporary["write_text"]((json["dumps"](config, false, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary, path)
+}
+
+craft normalize_theme(value) {
+    make theme := str((value or ""))["strip"]()["lower"]()
+    if (not (theme in ["dark", "light"])) {
+        # py-stmt: raise ValueError("Тема должна быть 'dark' или 'light'.")
+    }
+    yield theme
+}
+
+craft resolve_repository(app_id, config) {
+    make spec := next("(item for item in APP_SPECS if item['id'] == app_id)", nothing)
+    if (spec == nothing) {
+        yield nothing
+    }
+    make configured := config["repositories"]["get"](app_id)
+    make candidates := []
+    if (isinstance(configured, str) and configured["strip"]()) {
+        make configured_path := Path(configured)["expanduser"]()
+        make _ := candidates["append"](pick(configured_path["is_absolute"](), configured_path, (ROOT / configured_path)))
+    }
+    make _ := candidates["extend"]([(ROOT["parent"] / spec["repo"]), ((ROOT / "workspace") / spec["repo"]), ((Path["home"]() / "Projects") / spec["repo"]), ((Path["home"]() / "projects") / spec["repo"])])
+    each candidate in candidates {
+        if candidate["is_dir"]() {
+            yield candidate["resolve"]()
+        }
+    }
+    yield nothing
+}
+
+craft app_manifest(repo, spec) {
+    vary manifest := {}
+    if (repo != nothing) {
+        # py-try
+        make value := json["loads"]((repo / "mora-app.json")["read_text"]("utf-8"))
+        if (isinstance(value, dict) and (value["get"]("id") == spec["id"])) {
+            change manifest := value
+        }
+        # py-except (OSError, ValueError)
+        # pass
+    }
+    make result := dict(spec["fallback"])
+    make _ := result["update"]("{key: manifest[key] for key in ('name', 'summary', 'description', 'category', 'capabilities', 'accent') if key in manifest}")
+    yield result
+}
+
+craft launch_target(app_id, repo) {
+    # Resolve only known project entry points; manifest text is never executable.
+    if (app_id == "reaper") {
+        vary entry := (repo / "reaper_desktop.py")
+        yield pick(entry["is_file"](), [sys["executable"], str(entry)], nothing)
+    }
+    if (app_id == "oplague") {
+        vary entry := (repo / "oplague_app.py")
+        yield pick(entry["is_file"](), [sys["executable"], str(entry)], nothing)
+    }
+    if (app_id == "ventusample") {
+        vary candidates := [((repo / "build") / "VentuSample.exe"), (((repo / "build") / "Release") / "VentuSample.exe"), ((repo / "build") / "VentuSample"), (((repo / "build") / "Release") / "VentuSample"), (((((repo / "build") / "VentuSample.app") / "Contents") / "MacOS") / "VentuSample")]
+        vary target := next("(item for item in candidates if item.is_file())", nothing)
+        yield pick(target, [str(target)], nothing)
+    }
+    if (app_id == "pytyliki") {
+        if (os["name"] != "nt") {
+            yield nothing
+        }
+        vary candidates := [(((repo / "build") / "Release") / "pytyliki-gui.exe"), ((repo / "build") / "pytyliki-gui.exe")]
+        vary target := next("(item for item in candidates if item.is_file())", nothing)
+        yield pick(target, [str(target)], nothing)
+    }
+    yield nothing
+}
+
+craft describe_apps() {
+    make config := load_config()
+    make rows := []
+    # py-with: _process_lock
+    each spec in APP_SPECS {
+        make process := _processes["get"](spec["id"])
+        make running := ((process != nothing) and (process["poll"]() == nothing))
+        make repo := resolve_repository(spec["id"], config)
+        make command := pick(repo, launch_target(spec["id"], repo), nothing)
+        make info := app_manifest(repo, spec)
+        vary status_message := ""
+        if (repo == nothing) {
+            change status_message := "Репозиторий не найден. Разместите его рядом с DuckOS или задайте путь в workspace.json."
+        } else {
+            if ((spec["id"] == "pytyliki") and (os["name"] != "nt")) {
+                change status_message := "Нативная GUI-сборка Pytyliki сейчас реализована только для Windows."
+            } else {
+                if ((spec["id"] == "ventusample") and (command == nothing)) {
+                    change status_message := "Не найдена GUI-сборка. Соберите CMake target VentuSample с установленным Qt 6 Widgets."
+                } else {
+                    if ((spec["id"] == "pytyliki") and (command == nothing)) {
+                        change status_message := "Не найдена сборка pytyliki-gui.exe. Соберите Windows target через CMake."
+                    } else {
+                        if (command == nothing) {
+                            change status_message := "Не найден заявленный entry point приложения."
+                        }
+                    }
+                }
+            }
+        }
+        make _ := rows["append"]({"id": spec["id"], "available": (command != nothing), "running": running, "status_message": (status_message or pick(command, "Приложение найдено и готово к запуску.", "")), "repository": pick(repo, str(repo), nothing)})
+    }
+    yield {"apps": rows, "theme": config["theme"]}
+}
+
+craft launch_app(app_id) {
+    make config := load_config()
+    make spec := next("(item for item in APP_SPECS if item['id'] == app_id)", nothing)
+    if (spec == nothing) {
+        # py-stmt: raise KeyError('Неизвестное приложение Mora.')
+    }
+    make repo := resolve_repository(app_id, config)
+    if (repo == nothing) {
+        # py-stmt: raise FileNotFoundError('Репозиторий ' + spec['repo'] + ' не найден.')
+    }
+    make command := launch_target(app_id, repo)
+    if (command == nothing) {
+        make rows := describe_apps()["apps"]
+        make index := next("(i for i, item in enumerate(APP_SPECS) if item['id'] == app_id)")
+        # py-stmt: raise FileNotFoundError(rows[index]['status_message'])
+    }
+    # py-with: _process_lock
+    make current := _processes["get"](app_id)
+    if ((current != nothing) and (current["poll"]() == nothing)) {
+        yield {"success": true, "already_running": true, "message": (spec["repo"] + " уже запущен.")}
+    }
+    make environment := os["environ"]["copy"]()
+    # py-assign: environment['MORA_DESKTOP'] = '1'
+    vary _tmp_assign := "1"
+    # py-assign: environment['MORA_THEME_MODE'] = config['theme']
+    change _tmp_assign := config["theme"]
+    vary creationflags := 0
+    if (os["name"] == "nt") {
+        change creationflags := bin_op("BitOr", getattr(subprocess, "DETACHED_PROCESS", 0), getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    }
+    make process := subprocess["Popen"](command, str(repo), environment, subprocess["DEVNULL"], subprocess["DEVNULL"], subprocess["DEVNULL"], (os["name"] != "nt"), creationflags)
+    # py-assign: _processes[app_id] = process
+    change _tmp_assign := process
+    yield {"success": true, "already_running": false, "message": (spec["repo"] + " запускается отдельным окном.")}
+}
+
+make STATIC_ASSETS := {"/mora/": [(((ROOT / "ecosystem") / "mora") / "index.html"), "text/html; charset=utf-8"], "/mora/index.html": [(((ROOT / "ecosystem") / "mora") / "index.html"), "text/html; charset=utf-8"], "/mora/styles.css": [(((ROOT / "ecosystem") / "mora") / "styles.css"), "text/css; charset=utf-8"], "/mora/app.js": [(((ROOT / "ecosystem") / "mora") / "app.js"), "text/javascript; charset=utf-8"], "/mora/core.js": [(((ROOT / "ecosystem") / "mora") / "core.js"), "text/javascript; charset=utf-8"], "/mora/commons-catalog.js": [(((ROOT / "ecosystem") / "mora") / "commons-catalog.js"), "text/javascript; charset=utf-8"], "/mora/local-store.js": [(((ROOT / "ecosystem") / "mora") / "local-store.js"), "text/javascript; charset=utf-8"], "/mora/apps.json": [((ROOT / "mora") / "apps.json"), "application/json; charset=utf-8"], "/mora/system-policy.json": [(((ROOT / "ecosystem") / "mora") / "system-policy.json"), "application/json; charset=utf-8"], "/mora/theme.json": [((ROOT / "mora") / "theme.json"), "application/json; charset=utf-8"], "/mora/jora.js": [((ROOT / "mora") / "jora.js"), "text/javascript; charset=utf-8"], "/mora/service-worker.js": [(((ROOT / "ecosystem") / "mora") / "service-worker.js"), "application/javascript; charset=utf-8"], "/mora/manifest.webmanifest": [(((ROOT / "ecosystem") / "mora") / "manifest.webmanifest"), "application/manifest+json; charset=utf-8"], "/mora/icon.svg": [(((ROOT / "ecosystem") / "mora") / "icon.svg"), "image/svg+xml"], "/prototype/mora-home.html": [((ROOT / "prototype") / "mora-home.html"), "text/html; charset=utf-8"], "/projects": [(ROOT / "index.html"), "text/html; charset=utf-8"], "/projects/": [(ROOT / "index.html"), "text/html; charset=utf-8"], "/MORA_DESIGN_SYSTEM.md": [(ROOT / "MORA_DESIGN_SYSTEM.md"), "text/markdown; charset=utf-8"], "/docs/MORA_DESKTOP.md": [((ROOT / "docs") / "MORA_DESKTOP.md"), "text/markdown; charset=utf-8"]}
+craft resolve_desktop_page(path) {
+    make asset := STATIC_ASSETS["get"](path)
+    yield pick(asset, asset[0], nothing)
+}
+
+craft resolve_static_asset(path) {
+    yield STATIC_ASSETS["get"](path)
+}
+
+# class MoraHandler(BaseHTTPRequestHandler)
+make server_version := "MoraLocal/1.0"
+craft MoraHandler__log_message(self, format) {
+    emit ("[Mora] " + (format % args))
+}
+
+craft MoraHandler___send(self, status, payload, content_type) {
+    make body := pick(isinstance(payload, bytes), payload, json["dumps"](payload, false)["encode"]("utf-8"))
+    make _ := self["send_response"](status)
+    make _ := self["send_header"]("Content-Type", content_type)
+    make _ := self["send_header"]("Content-Length", str(len(body)))
+    make _ := self["send_header"]("Cache-Control", "no-store")
+    make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+    make _ := self["send_header"]("Referrer-Policy", "no-referrer")
+    if content_type["startswith"]("text/html") {
+        make _ := self["send_header"]("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: https://raw.githubusercontent.com; frame-src 'self'; connect-src 'self'; media-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'")
+    }
+    make _ := self["end_headers"]()
+    make _ := self["wfile"]["write"](body)
+}
+
+craft MoraHandler___read_json(self) {
+    make length := int(self["headers"]["get"]("Content-Length", "0"))
+    if ((length < 0) or (length > 8192)) {
+        # py-stmt: raise ValueError('Слишком большой запрос.')
+    }
+    make raw := pick(length, self["rfile"]["read"](length), "b'{}'")
+    make payload := json["loads"](raw["decode"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError('Ожидался JSON-объект.')
+    }
+    yield payload
+}
+
+craft MoraHandler___origin_allowed(self) {
+    make origin := self["headers"]["get"]("Origin")
+    if (not origin) {
+        yield true
+    }
+    make request_host := self["headers"]["get"]("Host", "")
+    make parsed := urlsplit(origin)
+    yield ((parsed["scheme"] == "http") and (parsed["netloc"] == request_host) and (parsed["hostname"] in ["127.0.0.1", "localhost"]))
+}
+
+craft MoraHandler__do_GET(self) {
+    make path := urlsplit(self["path"])["path"]
+    if (path in ["/", "/index.html", "/mora"]) {
+        make _ := self["send_response"](302)
+        make _ := self["send_header"]("Location", "/mora/")
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["end_headers"]()
+        yield nothing
+    }
+    if (path == "/api/health") {
+        make _ := self["_send"](200, {"ok": true, "service": "Mora Local Host"})
+        yield nothing
+    }
+    if (path == "/api/apps") {
+        make _ := self["_send"](200, describe_apps())
+        yield nothing
+    }
+    make asset := resolve_static_asset(path)
+    if (asset == nothing) {
+        make _ := self["_send"](404, {"error": "Страница не найдена."})
+        yield nothing
+    }
+    # py-assign: asset_path, content_type = asset
+    vary _tmp_assign := asset
+    make asset_path := _tmp_assign[0]
+    make content_type := _tmp_assign[1]
+    # py-try
+    make content := asset_path["read_bytes"]()
+    # py-except OSError
+    make _ := self["_send"](500, {"error": ("Не найден файл Mora: " + str(asset_path["relative_to"](ROOT)))})
+    yield nothing
+    make _ := self["_send"](200, content, content_type)
+}
+
+craft MoraHandler__do_POST(self) {
+    if (not self["_origin_allowed"]()) {
+        make _ := self["_send"](403, {"error": "Внешний источник запросов запрещён."})
+        yield nothing
+    }
+    make path := urlsplit(self["path"])["path"]
+    # py-try
+    make payload := self["_read_json"]()
+    if (path == "/api/theme") {
+        make config := load_config()
+        # py-assign: config['theme'] = normalize_theme(payload.get('theme'))
+        vary _tmp_assign := normalize_theme(payload["get"]("theme"))
+        make _ := save_config(config)
+        make _ := self["_send"](200, {"success": true, "theme": config["theme"]})
+        yield nothing
+    }
+    if path["startswith"]("/api/launch/") {
+        make app_id := unquote(path["removeprefix"]("/api/launch/"))
+        make _ := self["_send"](200, launch_app(app_id))
+        yield nothing
+    }
+    make _ := self["_send"](404, {"error": "Команда не найдена."})
+    # py-except KeyError
+    make _ := self["_send"](404, {"error": str(error)})
+    # py-except (ValueError, FileNotFoundError, OSError, subprocess.SubprocessError)
+    make _ := self["_send"](400, {"error": str(error)})
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Start the local Mora desktop workspace.")
+    make _ := parser["add_argument"]("--port", int, DEFAULT_PORT, "loopback HTTP port (default: %(default)s)")
+    make _ := parser["add_argument"]("--no-browser", "store_true", "do not open the desktop page automatically")
+    make args := parser["parse_args"]()
+    if (not ((1024 <= args["port"]) and (args["port"] <= 65535))) {
+        make _ := parser["error"]("--port must be between 1024 and 65535")
+    }
+    make server := ThreadingHTTPServer([HOST, args["port"]], MoraHandler)
+    make address := (((("http://" + HOST) + ":") + str(args["port"])) + "/")
+    emit ("Mora desktop: " + address)
+    emit "Press Ctrl+C to stop the local host."
+    if (not args["no_browser"]) {
+        make _ := threading["Timer"](0.8, "lambda: webbrowser.open(address)")["start"]()
+    }
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    emit "\nMora desktop stopped."
+    # py-finally
+    make _ := server["server_close"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,146 @@
+# Converted from Python: integrated/Reaper/reaper/pure_effect_policy.py
+# Target language: Reaper (.rpr)
+
+# Strict pure-only policy layered over Reaper's existing effect inference.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable, Iterable, Mapping
+make PURE_BUILTINS := frozenset(["ok", "err", "some", "none", "result_is_ok", "result_is_err", "result_value", "result_error", "option_is_some", "option_is_none", "option_value", "option_or", "map_ok", "map_err", "zip_ok", "zip3_ok", "divmod_euclidean", "euclidean_divmod", "quotient", "remainder", "is_divisible", "size", "len", "text", "to_str", "number", "to_int", "kind", "has_key", "get", "first", "rest", "sum", "contains", "starts_with", "ends_with", "token_catalog", "token_info", "token_is_reserved"])
+make EFFECTFUL_BUILTINS := frozenset(["say", "ask", "file_open", "file_read", "file_write", "file_close", "with_file", "read_json", "write_json", "app_run", "ffi_open", "ffi_bind", "ffi_close", "pytyliki_open", "maza_status", "maza_links", "maza_refresh", "maza_detach", "consent_check", "consent_revoke", "heap_collect", "region_begin", "region_end", "emit", "throw"])
+# class PurePolicyDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: line: int
+# py-ann: column: int
+make severity := "error"
+craft PurePolicyDiagnostic__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "line": self["line"], "column": self["column"], "severity": self["severity"]}
+}
+
+# class PurePolicyResult
+# py-ann: ok: bool
+# py-ann: effects: tuple[str, ...]
+# py-ann: unknown_calls: tuple[str, ...]
+# py-ann: diagnostics: tuple[PurePolicyDiagnostic, ...]
+craft PurePolicyResult__as_dict(self) {
+    yield {"schema": "reaper.pure-policy-report.v1", "ok": self["ok"], "effects": list(self["effects"]), "unknown_calls": list(self["unknown_calls"]), "diagnostics": "[x.as_dict() for x in self.diagnostics]"}
+}
+
+craft _called_name(node) {
+    make kind := getattr(node, "kind", nothing)
+    if (kind == "call") {
+        vary children := (getattr(node, "children", nothing) or [])
+        yield pick((children and (getattr(children[0], "kind", nothing) == "name")), getattr(children[0], "value", nothing), nothing)
+    }
+    if ((kind == "binary") and (getattr(node, "value", nothing) == "::")) {
+        vary children := (getattr(node, "children", nothing) or [])
+        if (len(children) > 1) {
+            make target := children[1]
+            if (getattr(target, "kind", nothing) == "name") {
+                yield getattr(target, "value", nothing)
+            }
+            make nested := (getattr(target, "children", nothing) or [])
+            if ((getattr(target, "kind", nothing) == "call") and nested and (getattr(nested[0], "kind", nothing) == "name")) {
+                yield getattr(nested[0], "value", nothing)
+            }
+        }
+    }
+    yield nothing
+}
+
+craft _import_name(node) {
+    make value := getattr(node, "value", nothing)
+    if isinstance(value, str) {
+        yield value
+    }
+    if (isinstance(value, [tuple, list]) and value and isinstance(value[0], str)) {
+        yield value[0]
+    }
+    if isinstance(value, dict) {
+        make candidate := (value["get"]("module") or value["get"]("path") or value["get"]("name"))
+        yield pick(isinstance(candidate, str), candidate, nothing)
+    }
+    yield nothing
+}
+
+craft evaluate_pure_policy(tree) {
+    # Check effect closure without executing source or granting host capabilities.
+    #
+    #     Imports are rejected unless the caller supplies a resolved module-effect
+    #     summary. Missing module resolution therefore fails closed.
+    #
+    if (analyzer == nothing) {
+        # py-import: from .platform_v2.effects import analyze_effects
+        make analyzer := analyze_effects
+    }
+    make report := analyzer(tree, [])
+    make combined_effects := set(getattr(report, "module_effects", []))
+    each function_effects in getattr(report, "function_effects", {})["values"]() {
+        make _ := combined_effects["update"](function_effects)
+    }
+    make functions := "{getattr(item, 'value', (None,))[0] for item in getattr(tree, 'children', None) or [] if getattr(item, 'kind', None) == 'function' and isinstance(getattr(item, 'value', None), tuple)}"
+    # py-assign: known_pure, known_effectful = (set(pure_builtins), set(effectful_builtins))
+    vary _tmp_assign := [set(pure_builtins), set(effectful_builtins)]
+    make known_pure := _tmp_assign[0]
+    make known_effectful := _tmp_assign[1]
+    make import_effect_map := dict((resolved_import_effects or {}))
+    # py-assign: imported_effects, direct_effects, unknown, diagnostics = (set(), set(), set(), [])
+    change _tmp_assign := [set(), set(), set(), []]
+    make imported_effects := _tmp_assign[0]
+    make direct_effects := _tmp_assign[1]
+    make unknown := _tmp_assign[2]
+    make diagnostics := _tmp_assign[3]
+    # py-try
+    # py-import: from .effects import effects_for_builtin
+    # py-except ImportError
+    make effects_for_builtin := "lambda _name: frozenset()"
+    make stack := [tree]
+    while stack {
+        make node := stack["pop"]()
+        make kind := getattr(node, "kind", nothing)
+        if (isinstance(kind, str) and ((kind == "import") or kind["startswith"]("import_"))) {
+            make module_name := _import_name(node)
+            if ((not module_name) or (not (module_name in import_effect_map))) {
+                vary token := getattr(node, "token", nothing)
+                make _ := diagnostics["append"](PurePolicyDiagnostic("RPR-EFF0006", "import effect contract is unresolved in strict pure mode", int(getattr(token, "line", 1)), int(getattr(token, "column", 1))))
+            } else {
+                vary effects := import_effect_map[module_name]
+                if isinstance(effects, str) {
+                    make _ := diagnostics["append"](PurePolicyDiagnostic("RPR-EFF0001", "resolved import effects must be a sequence, not text", 1, 1))
+                } else {
+                    make _ := imported_effects["update"](effects)
+                }
+            }
+        }
+        if (kind in ["call", "binary"]) {
+            make name := _called_name(node)
+            if name {
+                make _ := direct_effects["update"](effects_for_builtin(name))
+            }
+            if ((name == nothing) and (kind == "call") and strict_unknown) {
+                vary token := getattr(node, "token", nothing)
+                make _ := diagnostics["append"](PurePolicyDiagnostic("RPR-EFF0005", "dynamic call target is unresolved in strict pure mode", int(getattr(token, "line", 1)), int(getattr(token, "column", 1))))
+            } else {
+                if (name and (not (name in functions)) and (not (name in known_pure)) and (not (name in known_effectful))) {
+                    make _ := unknown["add"](name)
+                }
+            }
+        }
+        make _ := stack["extend"](reversed((getattr(node, "children", nothing) or [])))
+    }
+    if strict_unknown {
+        each name in sorted(unknown) {
+            make _ := diagnostics["append"](PurePolicyDiagnostic("RPR-EFF0005", "unknown call '" ++ text(name) ++ "' is not admitted by strict pure mode", 1, 1))
+        }
+    }
+    vary effects := tuple(sorted(bin_op("BitOr", bin_op("BitOr", combined_effects, imported_effects), direct_effects)))
+    each item in getattr(report, "diagnostics", []) {
+        if (getattr(item, "severity", "error") == "error") {
+            make _ := diagnostics["append"](PurePolicyDiagnostic(str(getattr(item, "code", "RPR-EFF0004")), str(getattr(item, "message", "effect policy rejected operation")), int(getattr(item, "line", 1)), int(getattr(item, "column", 1)), "error"))
+        }
+    }
+    if (effects and (not any("(item.code == 'RPR-EFF0004' for item in diagnostics)"))) {
+        make _ := diagnostics["append"](PurePolicyDiagnostic("RPR-EFF0004", ("pure module requires host effects: " + ", "["join"](effects)), 1, 1))
+    }
+    yield PurePolicyResult((not any("(x.severity == 'error' for x in diagnostics)")), effects, tuple(sorted(unknown)), tuple(diagnostics))
+}

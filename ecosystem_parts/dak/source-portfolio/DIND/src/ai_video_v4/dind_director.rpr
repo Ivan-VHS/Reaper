@@ -1,0 +1,111 @@
+# Prompt-first director stage.
+# A trusted host model turns free-form intent into a validated storyboard; Reaper then plans shots and jobs.
+import "dind_contracts.rpr" as contracts
+import "dind_storyboard.rpr" as storyboard
+import "dind_styles.rpr" as styles
+import "dind_generation.rpr" as generation
+
+export craft build_prompt_to_storyboard_action(project, prompt_text, negative_prompt, target_duration_seconds, shot_count_hint, reference_assets) {
+    when len(prompt_text) < 3 {
+        yield ["ERR", "DIND-DIRECTOR-001: prompt must contain at least three characters"]
+    }
+    when len(project["project_id"]) == 0 or len(project["title"]) == 0 {
+        yield ["ERR", "DIND-DIRECTOR-002: project_id and title are required"]
+    }
+    when not contracts["project_kind_is_supported"](project["kind"]) {
+        yield ["ERR", "DIND-DIRECTOR-003: unsupported project kind"]
+    }
+    when not contracts["fps_is_supported"](project["fps"]) {
+        yield ["ERR", "DIND-DIRECTOR-004: unsupported project frame rate"]
+    }
+    when not contains(styles["supported_style_ids"](), project["style_id"]) {
+        yield ["ERR", "DIND-DIRECTOR-005: unsupported style profile"]
+    }
+    when project["width"] < 256 or project["width"] > 8192 or project["height"] < 256 or project["height"] > 8192 {
+        yield ["ERR", "DIND-DIRECTOR-006: project dimensions must be inside 256..8192"]
+    }
+    when target_duration_seconds <= 0 or target_duration_seconds > 86400 {
+        yield ["ERR", "DIND-DIRECTOR-007: target duration must be in 1..86400 seconds"]
+    }
+    when shot_count_hint < 1 or shot_count_hint > 5000 {
+        yield ["ERR", "DIND-DIRECTOR-008: shot_count_hint must be in 1..5000"]
+    }
+    yield {
+        "schema": "dind.ai_storyboard_request.v1",
+        "action": "ai_video.plan_storyboard",
+        "project_id": project["project_id"],
+        "prompt": prompt_text,
+        "negative_prompt": negative_prompt,
+        "style_id": project["style_id"],
+        "project_kind": project["kind"],
+        "target_duration_seconds": target_duration_seconds,
+        "shot_count_hint": shot_count_hint,
+        "fps": project["fps"],
+        "resolution": [project["width"], project["height"]],
+        "global_look": project["global_look"],
+        "reference_assets": reference_assets,
+        "planning_rules": [
+            "decompose_prompt_into_scenes_and_shots",
+            "preserve_all_explicit_story_events_and_constraints",
+            "derive_visual_prompt_and_negative_prompt_for_each_shot",
+            "define_camera_lens_lighting_composition_and_motion_per_shot",
+            "preserve_character_identity_costume_palette_and_location_between_shots",
+            "assign_deterministic_seeds_and_reference_handoffs",
+            "place_shots_in_order_without_overlap_or_unplanned_gaps",
+            "use_integer_frame_boundaries_and_exclusive_end_frames",
+            "emit_at_least_one_initial_keyframe_for_each_shot",
+            "emit_additional_keyframes_for_character_or_camera_motion_when_required",
+            "make_total_shot_frame_ranges_match_the_target_duration_exactly"
+        ],
+        "result_schema": "dind.ai_storyboard_result.v1",
+        "result_fields": ["source_prompt", "source_digest", "planner_model_id", "planner_model_revision", "shots"],
+        "required_shot_fields": ["id", "prompt", "duration_seconds", "style_id", "seed", "camera_id", "lighting", "composition", "motion", "lens_profile", "negative_prompt", "character_lock", "reference_images", "guidance", "keyframes", "inbetween_mode", "timing_curve", "exposure_mode", "model_id", "sampler", "steps", "denoise"],
+        "requires_capability": "ai.storyboard.plan",
+        "requires_user_approval": true,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "inference_submitted": false
+    }
+}
+
+export craft validate_storyboard_result(project, storyboard_result) {
+    when storyboard_result["schema"] != "dind.ai_storyboard_result.v1" {
+        yield ["ERR", "DIND-DIRECTOR-004: storyboard result schema is unsupported"]
+    }
+    when len(storyboard_result["source_prompt"]) < 3 or len(storyboard_result["source_digest"]) < 8 {
+        yield ["ERR", "DIND-DIRECTOR-005: source prompt and input digest are required"]
+    }
+    when len(storyboard_result["planner_model_id"]) == 0 or len(storyboard_result["planner_model_revision"]) == 0 {
+        yield ["ERR", "DIND-DIRECTOR-006: storyboard planner provenance is required"]
+    }
+    make project_check := contracts["validate_project"](project, storyboard_result["shots"])
+    when project_check[0] != "OK" { yield project_check }
+    make storyboard_check := storyboard["validate_storyboard"](storyboard_result["shots"])
+    when storyboard_check[0] != "OK" { yield storyboard_check }
+    yield ["OK", {
+        "schema": "dind.ai_storyboard_validation.v1",
+        "source_digest": storyboard_result["source_digest"],
+        "planner_model_id": storyboard_result["planner_model_id"],
+        "planner_model_revision": storyboard_result["planner_model_revision"],
+        "shot_count": len(storyboard_result["shots"]),
+        "frame_total": project_check[1]["frame_total"]
+    }]
+}
+
+export craft prepare_video_from_storyboard_result(project, storyboard_result, provider_settings, workflow_template) {
+    make validation := validate_storyboard_result(project, storyboard_result)
+    when validation[0] != "OK" { yield validation }
+    make plan := generation["prepare_video_generation"](project, storyboard_result["shots"], provider_settings, workflow_template)
+    when plan[0] != "PLAN_READY" { yield plan }
+    yield ["PLAN_READY", {
+        "schema": "dind.prompt_video_plan.v1",
+        "source_prompt": storyboard_result["source_prompt"],
+        "source_digest": storyboard_result["source_digest"],
+        "director_provenance": {
+            "model_id": storyboard_result["planner_model_id"],
+            "model_revision": storyboard_result["planner_model_revision"]
+        },
+        "storyboard_validation": validation[1],
+        "video_generation": plan[1],
+        "execution_status": "NOT_SUBMITTED_HOST_ADAPTER_REQUIRED"
+    }]
+}

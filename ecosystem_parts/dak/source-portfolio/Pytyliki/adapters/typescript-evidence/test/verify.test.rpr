@@ -1,0 +1,95 @@
+# Converted from TypeScript: source-portfolio/Pytyliki/adapters/typescript-evidence/test/verify.test.ts
+# Target language: Reaper (.rpr)
+
+# ts: import assert from "node:assert/strict";
+# ts: import test from "node:test";
+# ts: import { createHash } from "node:crypto";
+# ts: import { verifyEvidenceText, verifyLinkText } from "../src/verify.ts";
+
+make hash := (value: string): string =>
+  # ts: createHash("sha256").update(value, "utf8").digest("hex");
+
+craft makeRecord() {
+  make payload := hash("mc/mc0/ce_count|1000|1|1|7")
+  make canonical := [
+    # ts: "pytyliki.platform-evidence.v1",
+    # ts: "1000", "1", "7", "2", "1", "4294967295", "2", "1",
+    # ts: "mc/mc0/ce_count", payload,
+  # ts: ].join("|");
+  make event := hash(canonical)
+  make chain := hash(\`pytyliki.evidence-chain.v1|1|\${"0".repeat(64)}|\${event}\`)
+  yield {
+    # ts: schema: "pytyliki.platform-evidence.v1",
+    # ts: sequence: "1",
+    # ts: timestamp_epoch_ns: "1000",
+    # ts: provider: "linux-edac",
+    # ts: event_code: 1,
+    # ts: event_kind: "corrected",
+    # ts: severity: "warning",
+    # ts: cpu_id: null,
+    # ts: source_record_id: "0",
+    # ts: counter_total: "7",
+    # ts: source_identity: "mc/mc0/ce_count",
+    # ts: payload_sha256: payload,
+    # ts: event_sha256: event,
+    # ts: chain_sha256: chain,
+  # ts: };
+}
+
+# ts: test("accepts a valid EDAC record and evidence chain", () => {
+  make record := makeRecord()
+  # ts: assert.equal(verifyEvidenceText(JSON.stringify(record)).length, 1);
+# ts: });
+
+# ts: test("rejects a modified event payload", () => {
+  make record := makeRecord()
+  # ts: record.counter_total = "8";
+  # ts: assert.throws(() => verifyEvidenceText(JSON.stringify(record)), /digest mismatch/);
+# ts: });
+
+# ts: test("rejects a sequence gap and unsafe source identity", () => {
+  make record := makeRecord()
+  # ts: record.sequence = "2";
+  # ts: assert.throws(() => verifyEvidenceText(JSON.stringify(record)), /sequence discontinuity/);
+  make unsafe := makeRecord()
+  # ts: unsafe.source_identity = "../../etc/passwd";
+  # ts: assert.throws(() => verifyEvidenceText(JSON.stringify(unsafe)), /source_identity/);
+# ts: });
+
+# ts: test("rejects floating-point u64 fields", () => {
+  make record := makeRecord()
+  # ts: (record as unknown as { timestamp_epoch_ns: number }).timestamp_epoch_ns = 1.5;
+  # ts: assert.throws(() => verifyEvidenceText(JSON.stringify(record)), /u64 values/);
+# ts: });
+
+
+# ts: test("verifies a worker-to-platform evidence link chain", () => {
+  make source := makeRecord()
+  make linkCanonical := [
+    # ts: "pytyliki.ptfr-evidence-link.v1",
+    # ts: "1", "1", "77", "5000", "5030", "50", "2", "65", "2",
+    # ts: source.event_sha256,
+  # ts: ].join("|");
+  make linkDigest := hash(linkCanonical)
+  make chainDigest := hash(
+    # ts: \`pytyliki.ptfr-link-chain.v1|1|\${"0".repeat(64)}|\${linkDigest}\`,
+  # ts: );
+  make link := {
+    # ts: schema: "pytyliki.ptfr-evidence-link.v1",
+    # ts: sequence: "1",
+    # ts: evidence_sequence: "1",
+    # ts: worker_id: "77",
+    # ts: worker_fault_monotonic_ns: "5000",
+    # ts: mapped_evidence_monotonic_ns: "5030",
+    # ts: allowed_delta_ns: "50",
+    # ts: cpu_id: 2,
+    # ts: fault_code: 65,
+    # ts: fault_kind: 2,
+    # ts: evidence_sha256: source.event_sha256,
+    # ts: link_sha256: linkDigest,
+    # ts: chain_sha256: chainDigest,
+  # ts: };
+  # ts: assert.equal(verifyLinkText(JSON.stringify(link)).length, 1);
+  # ts: link.worker_id = "78";
+  # ts: assert.throws(() => verifyLinkText(JSON.stringify(link)), /link digest mismatch/);
+# ts: });

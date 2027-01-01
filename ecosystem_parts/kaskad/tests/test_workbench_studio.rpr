@@ -1,0 +1,98 @@
+# Converted from Python: tests/test_workbench_studio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "src")))
+make _ := sys["path"]["insert"](0, str((ROOT / "desktop")))
+# py-import: from workbench_studio import evaluate_k3_operation
+# py-import: from kaskad_k3 import K3SyntaxError, parse_k3
+# py-import: from kaskad_k3.workbench_studio import load_claim_registry
+# class K3WorkbenchOperationTests(unittest.TestCase)
+craft K3WorkbenchOperationTests__test_addition_carry_is_rendered_as_canonical_k3(self) {
+    make result := evaluate_k3_operation("999", "1", "add")
+    make _ := self["assertEqual"](result["result_text"], "1k")
+    make _ := self["assertEqual"](result["result_value"], 1000)
+    make _ := self["assertEqual"](result["groups"], [0, 1])
+    make _ := self["assertEqual"](result["depth"], 2)
+    make _ := self["assertEqual"](result["valuation"], 1)
+}
+
+craft K3WorkbenchOperationTests__test_subtraction_borrow_and_negative_result(self) {
+    make result := evaluate_k3_operation("1", "2", "subtract")
+    make _ := self["assertEqual"](result["result_text"], "-1")
+    make _ := self["assertEqual"](result["result_value"], (-1))
+    make _ := self["assertEqual"](result["groups"], [1])
+    make _ := self["assertEqual"](result["valuation"], 0)
+}
+
+craft K3WorkbenchOperationTests__test_multiplication_preserves_zero_middle_group(self) {
+    make result := evaluate_k3_operation("1k", "1k", "multiply")
+    make _ := self["assertEqual"](result["result_text"], "1k0k")
+    make _ := self["assertEqual"](result["groups"], [0, 0, 1])
+    make _ := self["assertEqual"](result["depth"], 3)
+}
+
+craft K3WorkbenchOperationTests__test_compare_uses_exact_integer_order_and_profiles_difference(self) {
+    make result := evaluate_k3_operation("999", "1k", "compare")
+    make _ := self["assertEqual"](result["comparison"], (-1))
+    make _ := self["assertEqual"](result["result_text"], "999 < 1k")
+    make _ := self["assertEqual"](result["result_value"], (-1))
+    make _ := self["assertEqual"](result["groups"], [1])
+}
+
+craft K3WorkbenchOperationTests__test_negative_zero_valuation_is_defined_by_core(self) {
+    make result := evaluate_k3_operation("5", "5", "subtract")
+    make _ := self["assertEqual"](result["result_value"], 0)
+    make _ := self["assertEqual"](result["groups"], [0])
+    make _ := self["assertEqual"](result["depth"], 1)
+}
+
+craft K3WorkbenchOperationTests__test_parser_rejects_noncanonical_operands(self) {
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := evaluate_k3_operation("01k2", "1", "add")
+}
+
+craft K3WorkbenchOperationTests__test_unknown_operation_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_k3_operation("1", "1", "divide")
+}
+
+craft K3WorkbenchOperationTests__test_input_length_limit_is_reported(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_k3_operation(("1" * 121), "1", "add")
+}
+
+# class CanonicalClaimRegistryTests(unittest.TestCase)
+craft CanonicalClaimRegistryTests__test_main_workbench_loads_canonical_claims_and_review_frontier(self) {
+    make registry_path := ((ROOT / "docs") / "K3_CLAIM_REGISTRY.json")
+    # py-assign: registry, frontier = load_claim_registry(registry_path)
+    vary _tmp_assign := load_claim_registry(registry_path)
+    make registry := _tmp_assign[0]
+    make frontier := _tmp_assign[1]
+    make claims := registry["claims"]
+    make _ := self["assertEqual"](registry["project"], "Kaskad")
+    make _ := self["assertGreaterEqual"](len(claims), 140)
+    make _ := self["assertEqual"](len("{claim['id'] for claim in claims}"), len(claims))
+    make _ := self["assertEqual"](frontier["claim_count"], len(claims))
+    make _ := self["assertEqual"](frontier["semantics"], "Review ordering aid only. It does not prove claims, validate proof texts, or upgrade any mathematical evidence status.")
+    make _ := self["assertTrue"](all("(claim['evidence_status'] in registry['status_vocabulary'] for claim in claims)"))
+}
+
+craft CanonicalClaimRegistryTests__test_claim_registry_loader_rejects_missing_dependency_targets(self) {
+    make registry := {"schema_version": "1.0.0", "schema": "schemas/k3-claim-registry.v1.schema.json", "project": "Kaskad", "theory": "Vyunenko K3", "status_vocabulary": ["definition"], "claims": [{"id": "K3-DEF-X", "kind": "definition", "statement": "A sufficiently long test statement.", "source": "docs/test.md", "proof_reference": "Test fixture", "dependencies": ["K3-DEF-MISSING"], "evidence_status": "definition", "independent_review": "not_recorded"}]}
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "claims.json")
+    make _ := path["write_text"](json["dumps"](registry), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown claim')
+    make _ := load_claim_registry(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

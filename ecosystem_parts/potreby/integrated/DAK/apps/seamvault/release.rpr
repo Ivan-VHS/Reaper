@@ -1,0 +1,41 @@
+# Converted from Python: integrated/DAK/apps/seamvault/release.py
+# Target language: Reaper (.rpr)
+
+# Stamp the verified Seamvault source release manifest.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+make DIST := (Path(__file__)["resolve"]()["parent"] / "dist")
+make RELEASE_CODE := "SV-100-OMEGA"
+craft main() {
+    make manifest_path := (DIST / "manifest.json")
+    if (not manifest_path["is_file"]()) {
+        # py-stmt: raise SystemExit('Run build.py before release.py.')
+    }
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    if ((manifest["get"]("version") != "1.0.0") or (manifest["get"]("release_code") != RELEASE_CODE)) {
+        # py-stmt: raise SystemExit('Unsupported Seamvault release train.')
+    }
+    if (manifest["get"]("reference_conformance") != "SEAMVAULT_V1:PASS") {
+        # py-stmt: raise SystemExit('Reference runtime conformance is missing.')
+    }
+    if (manifest["get"]("vm_conformance") != "SEAMVAULT_V1:PASS") {
+        # py-stmt: raise SystemExit('VM conformance is missing.')
+    }
+    make payload := ((RELEASE_CODE + ":") + manifest["source_sha256"])
+    make seal := hashlib["sha256"](payload["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 16)]["upper"]()
+    # py-assign: manifest['release_seal'] = seal
+    vary _tmp_assign := seal
+    # py-assign: manifest['release_status'] = 'source-package-verified'
+    change _tmp_assign := "source-package-verified"
+    # py-assign: manifest['release_boundary'] = 'No native binary, publisher signature, capsule author authentication or cloud sync is produced.'
+    change _tmp_assign := "No native binary, publisher signature, capsule author authentication or cloud sync is produced."
+    make _ := manifest_path["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    emit "SEAMVAULT_RELEASE:PASS code=" ++ text(RELEASE_CODE) ++ " seal=" ++ text(seal)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

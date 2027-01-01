@@ -1,0 +1,153 @@
+# Converted from Python: desktop/triad_theme.py
+# Target language: Reaper (.rpr)
+
+# Shared native Tk triad system for compact Ivan-VHS workbenches.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+# py-import: from tkinter import ttk
+# py-import: from typing import Any
+make THEME_OPTIONS := {"01 · Вулкан / янтарь": "triad-1-volcanic-amber", "02 · Фьорд / медь": "triad-2-fjord-copper", "03 · Хвоя / шафран": "triad-3-pine-saffron", "04 · Ледник / кобальт": "triad-4-alpine-cobalt", "05 · Дюна / терракота": "triad-5-dune-terracotta", "06 · Эвкалипт / коралл": "triad-6-eucalyptus-coral", "07 · Океан / биолюминесценция": "triad-7-ocean-bioluminescence", "08 · Инжир / нектар": "triad-8-fig-nectar", "09 · Базальт / мох": "triad-9-basalt-moss", "10 · Графит / сигнальный жёлтый": "triad-10-graphite-signal"}
+make THEME_LABELS := tuple(THEME_OPTIONS)
+make DEFAULT_THEME := "triad-10-graphite-signal"
+make TRIADS := {"triad-1-volcanic-amber": ["#08090B", "#F6F7F4", "#FFE600"], "triad-2-fjord-copper": ["#0D1B2A", "#E0E6ED", "#FF6B35"], "triad-3-pine-saffron": ["#11221B", "#F7F5EE", "#F2A900"], "triad-4-alpine-cobalt": ["#F8FAFC", "#0F172A", "#0066FF"], "triad-5-dune-terracotta": ["#FAF6F0", "#231F20", "#D94E34"], "triad-6-eucalyptus-coral": ["#EEF4F2", "#16262E", "#FF4F5E"], "triad-7-ocean-bioluminescence": ["#06121E", "#E6F4F1", "#00E5A8"], "triad-8-fig-nectar": ["#1B1026", "#F9F6F2", "#F5B700"], "triad-9-basalt-moss": ["#0C0F0D", "#F2F4F3", "#A3E635"], "triad-10-graphite-signal": ["#080808", "#F7F7F3", "#FFE600"]}
+craft _mix(first, second, amount) {
+    make left := "[int(first[i:i + 2], 16) for i in (1, 3, 5)]"
+    make right := "[int(second[i:i + 2], 16) for i in (1, 3, 5)]"
+    yield ("#" + ""["join"]("(f'{round(a + (b - a) * amount):02X}' for a, b in zip(left, right))"))
+}
+
+craft _luminance(value) {
+    make values := "[int(value[i:i + 2], 16) / 255 for i in (1, 3, 5)]"
+    make linear := "[x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in values]"
+    yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+}
+
+craft _contrast_ink(value) {
+    craft ratio(ink) {
+        # py-assign: first, second = sorted((_luminance(ink), _luminance(value)), reverse=True)
+        vary _tmp_assign := sorted([_luminance(ink), _luminance(value)], true)
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        yield ((first + 0.05) / (second + 0.05))
+    }
+
+    yield pick((ratio("#000000") >= ratio("#FFFFFF")), "#000000", "#FFFFFF")
+}
+
+craft _palette(mode) {
+    # py-assign: dominant, structure, cta = TRIADS[mode]
+    vary _tmp_assign := TRIADS[mode]
+    make dominant := _tmp_assign[0]
+    make structure := _tmp_assign[1]
+    make cta := _tmp_assign[2]
+    make dark := (_luminance(dominant) < 0.18)
+    make surface := _mix(dominant, structure, 0.1)
+    make elevated := _mix(dominant, structure, 0.16)
+    make selection := _mix(dominant, cta, 0.25)
+    make ink := _contrast_ink(dominant)
+    yield {"page": dominant, "surface": surface, "elevated": elevated, "text": ink, "muted": _mix(ink, dominant, 0.3), "border": _mix(dominant, structure, 0.16), "cta": cta, "on_cta": _contrast_ink(cta), "focus": pick((mode == "triad-6-eucalyptus-coral"), "#CC3F4B", cta), "hover": _mix(cta, pick(dark, "#FFFFFF", "#000000"), 0.08), "selection": selection, "selection_text": _contrast_ink(selection)}
+}
+
+craft _settings_path(app_key) {
+    if os["environ"]["get"]("APPDATA") {
+        yield (((Path(os["environ"]["APPDATA"]) / "Ivan-VHS") / app_key) / "ui-settings.json")
+    }
+    make root := Path(os["environ"]["get"]("XDG_CONFIG_HOME", (Path["home"]() / ".config")))
+    yield (((root / "ivan-vhs") / app_key["lower"]()) / "ui-settings.json")
+}
+
+craft load_theme(app_key, fallback) {
+    # py-try
+    make data := json["loads"](_settings_path(app_key)["read_text"]("utf-8"))
+    make mode := pick(isinstance(data, dict), data["get"]("mode"), nothing)
+    yield pick((mode in TRIADS), mode, fallback)
+    # py-except (OSError, ValueError, TypeError)
+    yield fallback
+}
+
+craft save_theme(app_key, mode) {
+    make path := _settings_path(app_key)
+    vary temporary := nothing
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-import: import tempfile
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := json["dump"]({"version": 1, "mode": mode}, stream, false)
+    make _ := stream["write"]("\n")
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-except OSError
+    yield nothing
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _walk(root) {
+    each child in root["winfo_children"]() {
+        make _ := "(yield child)"
+        make _ := "(yield from _walk(child))"
+    }
+}
+
+craft apply_theme(root, app_key, mode) {
+    make selected := pick((mode in TRIADS), mode, load_theme(app_key))
+    make colors := _palette(selected)
+    # py-try
+    make _ := root["configure"](colors["page"])
+    make _ := root["option_add"]("*Text.background", colors["surface"])
+    make _ := root["option_add"]("*Text.foreground", colors["text"])
+    make _ := root["option_add"]("*Text.insertBackground", colors["text"])
+    make _ := root["option_add"]("*Text.selectBackground", colors["selection"])
+    make _ := root["option_add"]("*Text.selectForeground", colors["selection_text"])
+    # py-except tk.TclError
+    # pass
+    make style := ttk["Style"](root)
+    # py-try
+    if ("clam" in style["theme_names"]()) {
+        make _ := style["theme_use"]("clam")
+    }
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"](".", colors["page"], colors["text"], ["Segoe UI", 10])
+    make _ := style["configure"]("TFrame", colors["page"])
+    make _ := style["configure"]("TLabel", colors["page"], colors["text"])
+    make _ := style["configure"]("TLabelframe", colors["surface"], colors["border"])
+    make _ := style["configure"]("TLabelframe.Label", colors["surface"], colors["text"])
+    make _ := style["configure"]("TButton", [12, 8], colors["surface"], colors["text"], colors["border"], 2)
+    make _ := style["map"]("TButton", [["pressed", colors["selection"]], ["active", colors["elevated"]]], [["disabled", colors["muted"]], ["active", colors["text"]]])
+    make _ := style["configure"]("Primary.TButton", [14, 9], colors["cta"], colors["on_cta"], colors["cta"])
+    make _ := style["map"]("Primary.TButton", [["pressed", colors["cta"]], ["active", colors["hover"]]], [["disabled", colors["muted"]], ["!disabled", colors["on_cta"]]])
+    make _ := style["configure"]("TEntry", colors["surface"], colors["text"], colors["border"], 7)
+    make _ := style["map"]("TEntry", [["focus", colors["focus"]]])
+    make _ := style["configure"]("TCombobox", colors["surface"], colors["surface"], colors["text"], colors["border"], 6)
+    make _ := style["map"]("TCombobox", [["readonly", colors["surface"]]], [["readonly", colors["selection"]]], [["readonly", colors["selection_text"]]])
+    make _ := style["configure"]("Treeview", 34, colors["surface"], colors["surface"], colors["text"], colors["border"])
+    make _ := style["map"]("Treeview", [["selected", colors["selection"]]], [["selected", colors["selection_text"]]])
+    make _ := style["configure"]("Treeview.Heading", colors["elevated"], colors["text"], [8, 8])
+    each widget in _walk(root) {
+        # py-try
+        if isinstance(widget, tk["Text"]) {
+            make _ := widget["configure"](colors["surface"], colors["text"], colors["text"], colors["selection"], colors["selection_text"], "flat", 1, colors["border"], colors["focus"])
+        } else {
+            if isinstance(widget, tk["Entry"]) {
+                make _ := widget["configure"](colors["surface"], colors["text"], colors["text"], "flat", 1, colors["border"], colors["cta"])
+            }
+        }
+        # py-except tk.TclError
+        continue
+    }
+    make _ := setattr(root, "_natural_theme", selected)
+    make _ := save_theme(app_key, selected)
+    yield selected
+}

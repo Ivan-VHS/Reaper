@@ -1,0 +1,175 @@
+# Converted from Python: integrated/Reaper/tests/test_package_manager.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from reaper.package_manager import LOCK_NAME, MANIFEST_NAME, PackageError, inspect_project, install_archive, lock_project, main, pack_project, verify_archive, verify_project, _tree_digest
+craft write_package(root, name, version) {
+    make _ := (root / "src")["mkdir"](true, true)
+    make _ := ((root / "src") / "main.rpr")["write_text"](source, "utf-8")
+    make _ := (root / "README.md")["write_text"](text(name) ++ "\n", "utf-8")
+    make manifest := {"schema": "reaper.package.v1", "name": name, "version": version, "edition": "1.0", "entry": "src/main.rpr", "files": ["README.md", "src/main.rpr"], "dependencies": "{dep_name: {'path': relative} for dep_name, relative in sorted((dependencies or {}).items())}"}
+    make _ := (root / MANIFEST_NAME)["write_text"](json["dumps"](manifest, false, true, [",", ":"]), "utf-8")
+    yield root
+}
+
+# class ReaperPackageManagerTests(unittest.TestCase)
+craft ReaperPackageManagerTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory(prefix='reaper-package-test-')
+    vary _tmp_assign := tempfile["TemporaryDirectory"]("reaper-package-test-")
+    # py-assign: self.workspace = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.root = write_package(self.workspace / 'app', 'demo-app', '1.0.0', dependencies={'math-kit': '../math-kit'})
+    change _tmp_assign := write_package((self["workspace"] / "app"), "demo-app", "1.0.0", {"math-kit": "../math-kit"})
+    # py-assign: self.math = write_package(self.workspace / 'math-kit', 'math-kit', '2.1.0', dependencies={'text-kit': '../text-kit'}, source='emit 6 * 7\n')
+    change _tmp_assign := write_package((self["workspace"] / "math-kit"), "math-kit", "2.1.0", {"text-kit": "../text-kit"}, "emit 6 * 7\n")
+    # py-assign: self.text = write_package(self.workspace / 'text-kit', 'text-kit', '3.0.0', source='emit "ready"\n')
+    change _tmp_assign := write_package((self["workspace"] / "text-kit"), "text-kit", "3.0.0", "emit \"ready\"\n")
+}
+
+craft ReaperPackageManagerTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft ReaperPackageManagerTests__test_lock_resolves_transitive_local_dependencies_deterministically(self) {
+    make first := lock_project(self["root"])
+    make stored := (self["root"] / LOCK_NAME)["read_bytes"]()
+    make second := lock_project(self["root"])
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](stored, (self["root"] / LOCK_NAME)["read_bytes"]())
+    make _ := self["assertEqual"]("[item['name'] for item in first['packages']]", ["math-kit", "text-kit"])
+    make _ := self["assertEqual"]("[(edge['from'], edge['to']) for edge in first['edges']]", [["demo-app", "math-kit"], ["math-kit", "text-kit"]])
+    # py-assign: project, lock, packages = verify_project(self.root)
+    vary _tmp_assign := verify_project(self["root"])
+    make project := _tmp_assign[0]
+    make lock := _tmp_assign[1]
+    make packages := _tmp_assign[2]
+    make _ := self["assertEqual"](project["manifest"]["name"], "demo-app")
+    make _ := self["assertEqual"](lock, first)
+    make _ := self["assertEqual"](set(packages), ["math-kit", "text-kit"])
+}
+
+craft ReaperPackageManagerTests__test_reproducible_bundle_contains_pinned_transitive_sources(self) {
+    make _ := lock_project(self["root"])
+    make first := (self["workspace"] / "first.rpk")
+    make second := (self["workspace"] / "second.rpk")
+    make result_a := pack_project(self["root"], first)
+    make result_b := pack_project(self["root"], second)
+    make _ := self["assertEqual"](first["read_bytes"](), second["read_bytes"]())
+    make _ := self["assertEqual"](result_a["archive_sha256"], result_b["archive_sha256"])
+    make verified := verify_archive(first)
+    make _ := self["assertEqual"](verified["manifest"]["name"], "demo-app")
+    make _ := self["assertIn"](".reaper/packages/math-kit/2.1.0/src/main.rpr", verified["payload"])
+    make _ := self["assertIn"](".reaper/packages/text-kit/3.0.0/src/main.rpr", verified["payload"])
+}
+
+craft ReaperPackageManagerTests__test_install_is_atomic_content_addressed_and_idempotent(self) {
+    make _ := lock_project(self["root"])
+    make archive := (self["workspace"] / "demo.rpk")
+    make _ := pack_project(self["root"], archive)
+    make cache := (self["workspace"] / "cache")
+    make first := install_archive(archive, cache)
+    make second := install_archive(archive, cache)
+    make _ := self["assertTrue"](first["installed"])
+    make _ := self["assertFalse"](first["reused"])
+    make _ := self["assertFalse"](second["installed"])
+    make _ := self["assertTrue"](second["reused"])
+    make destination := Path(first["path"])
+    make _ := self["assertTrue"](((destination / "src") / "main.rpr")["is_file"]())
+    make _ := self["assertTrue"]((destination / ".reaper/packages/math-kit/2.1.0/src/main.rpr")["is_file"]())
+    make _ := self["assertTrue"]((destination / ".reaper/packages/text-kit/3.0.0/src/main.rpr")["is_file"]())
+    make _ := self["assertEqual"](inspect_project(destination)["tree_sha256"], first["tree_sha256"])
+}
+
+craft ReaperPackageManagerTests__test_package_tree_hash_matches_the_c17_golden_vector(self) {
+    make _ := self["assertEqual"](_tree_digest([["README.md", "a74cd37a09f1e5448ff36545b6456326d30677a982dec9ee346eda3e4bcd82c1"], ["src/main.rpr", "1e8234df7fabdf9c2655443d415f5ee5378774d42c253ecabd901142d581d256"]]), "9ddb1c663588a6b2962a4ca3632d2ca139365662d674e293329f89c3a291845c")
+}
+
+craft ReaperPackageManagerTests__test_source_change_invalidates_existing_lock(self) {
+    make _ := lock_project(self["root"])
+    make _ := (self["root"] / "README.md")["write_text"]("changed\n", "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'lockfile is stale')
+    make _ := verify_project(self["root"])
+}
+
+craft ReaperPackageManagerTests__test_dependency_cycle_is_rejected(self) {
+    make _ := write_package((self["workspace"] / "text-kit"), "text-kit", "3.0.0", {"demo-app": "../app"})
+    # py-with: self.assertRaisesRegex(PackageError, 'dependency cycle')
+    make _ := lock_project(self["root"])
+}
+
+craft ReaperPackageManagerTests__test_missing_dependency_and_name_mismatch_are_rejected(self) {
+    make _ := write_package(self["root"], "demo-app", "1.0.0", {"missing": "../missing"})
+    # py-with: self.assertRaisesRegex(PackageError, 'cannot be resolved')
+    make _ := lock_project(self["root"])
+    make _ := write_package(self["root"], "demo-app", "1.0.0", {"wrong-name": "../math-kit"})
+    # py-with: self.assertRaisesRegex(PackageError, 'name mismatch')
+    make _ := lock_project(self["root"])
+}
+
+craft ReaperPackageManagerTests__test_manifest_rejects_traversal_and_noncanonical_semver(self) {
+    make raw := json["loads"]((self["root"] / MANIFEST_NAME)["read_text"]("utf-8"))
+    # py-assign: raw['files'][0] = '../outside.txt'
+    vary _tmp_assign := "../outside.txt"
+    make _ := (self["root"] / MANIFEST_NAME)["write_text"](json["dumps"](raw), "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'unsafe segment')
+    make _ := inspect_project(self["root"])
+    # py-assign: raw['files'] = ['README.md', 'src/main.rpr']
+    change _tmp_assign := ["README.md", "src/main.rpr"]
+    # py-assign: raw['version'] = '01.0.0'
+    change _tmp_assign := "01.0.0"
+    make _ := (self["root"] / MANIFEST_NAME)["write_text"](json["dumps"](raw), "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'strict numeric SemVer')
+    make _ := inspect_project(self["root"])
+}
+
+craft ReaperPackageManagerTests__test_duplicate_manifest_keys_are_rejected(self) {
+    make _ := (self["root"] / MANIFEST_NAME)["write_text"]("{\"schema\":\"reaper.package.v1\",\"schema\":\"reaper.package.v1\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(PackageError, 'duplicate JSON')
+    make _ := inspect_project(self["root"])
+}
+
+craft ReaperPackageManagerTests__test_archive_rejects_zip_slip_and_content_tampering(self) {
+    make _ := lock_project(self["root"])
+    make archive_path := (self["workspace"] / "good.rpk")
+    make _ := pack_project(self["root"], archive_path)
+    make malicious := (self["workspace"] / "malicious.rpk")
+    # py-with: zipfile.ZipFile(archive_path, 'r'), zipfile.ZipFile(malicious, 'w')
+    each item in original["infolist"]() {
+        make _ := changed["writestr"](item, original["read"](item))
+    }
+    make _ := changed["writestr"]("../outside.txt", "b'not allowed'")
+    # py-with: self.assertRaises(PackageError)
+    make _ := verify_archive(malicious)
+    make tampered := (self["workspace"] / "tampered.rpk")
+    # py-with: zipfile.ZipFile(archive_path, 'r'), zipfile.ZipFile(tampered, 'w')
+    each item in original["infolist"]() {
+        vary body := original["read"](item)
+        if (item["filename"] == "src/main.rpr") {
+            change body := "b'emit 999\\n'"
+        }
+        make _ := changed["writestr"](item, body)
+    }
+    # py-with: self.assertRaisesRegex(PackageError, 'content hash mismatch')
+    make _ := verify_archive(tampered)
+}
+
+craft ReaperPackageManagerTests__test_cli_lock_and_verify_emit_machine_readable_reports(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["lock", str(self["root"])]), 0)
+    make _ := self["assertEqual"](main(["verify", str(self["root"])]), 0)
+    make reports := output["getvalue"]()["strip"]()["split"]("\n}\n")
+    make _ := self["assertIn"]("\"locked\": true", reports[0])
+    make _ := self["assertIn"]("\"verified\": true", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

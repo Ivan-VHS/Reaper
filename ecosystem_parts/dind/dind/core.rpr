@@ -1,0 +1,199 @@
+# DIND core catalogue and UI contract.
+# This module describes capabilities. Host services still enforce real permissions.
+
+export craft dind_non_empty_text(value, maximum) {
+    when kind(value) != "text" or kind(maximum) != "number" {
+        yield false
+    }
+    when maximum < 1 or maximum > 4096 or size(trim(value)) == 0 {
+        yield false
+    }
+    yield size(value) <= maximum
+}
+
+export craft dind_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or kind(minimum) != "number" or kind(maximum) != "number" {
+        yield false
+    }
+    yield value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft dind_workspace_catalog() {
+    yield [
+        ["storyboard", "Story", "Boards, shot design and animatics"],
+        ["edit", "Edit", "Non-linear editorial and finishing"],
+        ["animation", "Animation", "Exposure sheets, keys and inbetweens"],
+        ["layout", "Layout", "Scene staging and camera blocking"],
+        ["compositing", "Composite", "Layer assembly and node-graph planning"],
+        ["color", "Color / DI", "Color decisions and delivery profiles"],
+        ["sound", "Sound", "Dialogue, dubbing and sound handoff"],
+        ["production", "Production", "Departments, tasks and approvals"],
+        ["delivery", "Delivery", "Master specifications and localization"]
+    ]
+}
+
+export craft dind_department_catalog() {
+    yield [
+        ["story", "Story and script", "storyboard", "DIND", "model-contract"],
+        ["boards", "Storyboard", "storyboard", "DIND", "model-contract"],
+        ["animatic", "Animatic", "storyboard", "DIND", "model-contract"],
+        ["layout", "Layout", "layout", "DIND", "model-contract"],
+        ["key-animation", "Key animation / genga", "animation", "DIND", "model-contract"],
+        ["inbetween", "Inbetween / douga", "animation", "DIND", "model-contract"],
+        ["cleanup", "Cleanup and line test", "animation", "DIND", "planned"],
+        ["paint", "Paint and cel shading", "animation", "DIND", "planned"],
+        ["background", "Background art", "layout", "DIND", "planned"],
+        ["2d-animation", "2D animation", "animation", "DIND", "planned"],
+        ["3d-modeling", "Modeling and sculpting", "layout", "DIND", "planned"],
+        ["rigging", "Rigging and skinning", "animation", "DIND", "planned"],
+        ["mocap", "Motion capture", "animation", "DIND host adapter", "adapter-required"],
+        ["stop-motion", "Stop motion and puppets", "animation", "DIND", "planned"],
+        ["camera", "Virtual camera and cinematography", "layout", "DIND host adapter", "adapter-required"],
+        ["vfx", "Visual effects", "compositing", "DIND render backend", "planned"],
+        ["tracking", "2D / 3D tracking", "compositing", "DIND render backend", "planned"],
+        ["keying", "Chroma and master keying", "compositing", "DIND render backend", "planned"],
+        ["roto", "Rotoscoping and masks", "compositing", "DIND render backend", "planned"],
+        ["compositing", "Node compositing", "compositing", "DIND render backend", "model-contract"],
+        ["color", "Color grading and DI", "color", "DIND color backend", "planned"],
+        ["edit", "Editorial and conform", "edit", "DIND", "model-contract"],
+        ["titles", "Titles and motion graphics", "edit", "DIND", "planned"],
+        ["sound", "Sound design and dubbing", "sound", "VentuSample", "adapter-required"],
+        ["mastering", "Mastering and delivery", "delivery", "DIND media backend", "planned"],
+        ["localization", "Subtitles and localization", "delivery", "DIND", "model-contract"],
+        ["archive", "Asset library and archive", "production", "DIND storage backend", "planned"],
+        ["review", "Review and approvals", "production", "DIND", "model-contract"],
+        ["render-farm", "Render farm", "production", "DIND scheduler host", "adapter-required"],
+        ["virtual-production", "Virtual production / LED stage", "layout", "DIND host adapter", "adapter-required"]
+    ]
+}
+
+export craft dind_department_catalog_valid(departments) {
+    when kind(departments) != "list" {
+        yield false
+    }
+    vary ids := []
+    each department in departments {
+        when kind(department) != "list" or size(department) != 5 {
+            yield false
+        }
+        when not dind_non_empty_text(department[0], 64) or not dind_non_empty_text(department[1], 128) or not dind_non_empty_text(department[2], 64) or not dind_non_empty_text(department[3], 128) or not dind_non_empty_text(department[4], 64) {
+            yield false
+        }
+        change ids := push(ids, department[0])
+    }
+    yield size(ids) == size(ids :: unique())
+}
+
+export craft dind_capability_catalog() {
+    yield [
+        ["dind.project.model", "DIND", "implemented", "Versioned project record validation"],
+        ["dind.timeline.model", "DIND", "implemented", "Frame-rate, tracks, assets and clip rules"],
+        ["dind.animation.timing", "DIND", "implemented", "Exposure sheets, shot records and keyframes"],
+        ["dind.production.graph", "DIND", "implemented", "Dependency ordering and bounded job states"],
+        ["dind.composite.graph", "DIND", "implemented", "Node and edge validation with cycle rejection"],
+        ["dind.media.decode", "DIND media backend", "unavailable", "No production decoder is connected"],
+        ["dind.media.encode", "DIND media backend", "unavailable", "No production encoder is connected"],
+        ["dind.gpu.render", "DIND render backend", "unavailable", "No GPU renderer is connected"],
+        ["dind.vfx.execute", "DIND render backend", "unavailable", "Graph policy exists; pixel execution does not"],
+        ["dind.color.aces", "DIND color backend", "unavailable", "ACES processing and validation backend not connected"],
+        ["dind.ui.renderer", "Reaper host / Duck", "unavailable", "GUI contract only; no live DIND surface renderer"],
+        ["dind.asset.store", "DIND storage backend", "unavailable", "No durable content-addressed asset store"],
+        ["dind.autosave", "DIND storage backend", "unavailable", "No crash-safe persistence service"],
+        ["dind.audio.adapter", "VentuSample", "adapter-required", "Audio work must be delegated to VentuSample"],
+        ["dind.render.farm", "DIND scheduler host", "unavailable", "No distributed render scheduler connected"],
+        ["dind.camera.capture", "DIND host adapter", "unavailable", "No camera capture device service connected"]
+    ]
+}
+
+export craft dind_capability_catalog_valid(capabilities) {
+    when kind(capabilities) != "list" {
+        yield false
+    }
+    vary ids := []
+    each capability in capabilities {
+        when kind(capability) != "list" or size(capability) != 4 {
+            yield false
+        }
+        when not dind_non_empty_text(capability[0], 96) or not dind_non_empty_text(capability[1], 128) or not dind_non_empty_text(capability[2], 64) or not dind_non_empty_text(capability[3], 256) {
+            yield false
+        }
+        when capability[2] != "implemented" and capability[2] != "adapter-required" and capability[2] != "unavailable" {
+            yield false
+        }
+        change ids := push(ids, capability[0])
+    }
+    yield size(ids) == size(ids :: unique())
+}
+
+export craft dind_capability_ready(capabilities, capability_id) {
+    when kind(capabilities) != "list" or kind(capability_id) != "text" {
+        yield false
+    }
+    vary ready := false
+    each capability in capabilities {
+        when kind(capability) == "list" and size(capability) == 4 and capability[0] == capability_id and capability[2] == "implemented" {
+            change ready := true
+        }
+    }
+    yield ready
+}
+
+export craft dind_ui_manifest() {
+    yield [
+        "dind.ui-contract.v1",
+        "DIND — Digital Image & Narrative Director",
+        ["black", "white", "signal-yellow"],
+        dind_workspace_catalog(),
+        [
+            ["media-bin", "edit", "asset-browser", "left"],
+            ["viewer", "edit", "preview-surface", "center"],
+            ["timeline", "edit", "multitrack-timeline", "bottom"],
+            ["inspector", "edit", "properties-inspector", "right"],
+            ["storyboard", "storyboard", "storyboard-board", "center"],
+            ["exposure-sheet", "animation", "exposure-sheet", "center"],
+            ["node-graph", "compositing", "node-graph", "center"],
+            ["color-scopes", "color", "scope-panel", "right"],
+            ["task-board", "production", "task-board", "center"],
+            ["render-queue", "delivery", "render-queue", "bottom"]
+        ],
+        true,
+        44
+    ]
+}
+
+export craft dind_ui_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 7 {
+        yield false
+    }
+    when manifest[0] != "dind.ui-contract.v1" or not dind_non_empty_text(manifest[1], 160) {
+        yield false
+    }
+    when kind(manifest[2]) != "list" or size(manifest[2]) != 3 {
+        yield false
+    }
+    when manifest[2][0] != "black" or manifest[2][1] != "white" or manifest[2][2] != "signal-yellow" {
+        yield false
+    }
+    when kind(manifest[3]) != "list" or kind(manifest[4]) != "list" or kind(manifest[5]) != "boolean" or manifest[5] != true {
+        yield false
+    }
+    when not dind_integer_between(manifest[6], 44, 128) {
+        yield false
+    }
+    each workspace in manifest[3] {
+        when kind(workspace) != "list" or size(workspace) != 3 {
+            yield false
+        }
+    }
+    vary panel_ids := []
+    each panel in manifest[4] {
+        when kind(panel) != "list" or size(panel) != 4 {
+            yield false
+        }
+        when not dind_non_empty_text(panel[0], 64) or not dind_non_empty_text(panel[1], 64) or not dind_non_empty_text(panel[2], 64) or not dind_non_empty_text(panel[3], 32) {
+            yield false
+        }
+        change panel_ids := push(panel_ids, panel[0])
+    }
+    yield size(panel_ids) == size(panel_ids :: unique())
+}

@@ -1,0 +1,62 @@
+# Converted from Python: integrated/Reaper/tests/test_octa8.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.octa8 import Octa8Error, KINDS, octa8_assert_kind, octa8_digest, octa8_kind, octa8_map, octa8_pack, octa8_unpack, octa8_validate
+# class Octa8Tests(unittest.TestCase)
+craft Octa8Tests__test_all_kinds_round_trip(self) {
+    make values := [nothing, true, (-7), 1.25, "Reaper", "b'octa'", [1, "x"], {"b": 2, "a": false}]
+    make _ := self["assertEqual"]("[octa8_kind(v) for v in values]", list(KINDS))
+    each value in values {
+        make _ := self["assertEqual"](octa8_unpack(octa8_pack(value)), value)
+    }
+}
+
+craft Octa8Tests__test_nested_values_and_canonical_digest(self) {
+    make _ := self["assertEqual"](octa8_unpack(octa8_pack({"nested": ["b'abc'", {"flag": true}]})), {"nested": ["b'abc'", {"flag": true}]})
+    make _ := self["assertEqual"](octa8_digest(octa8_pack({"a": 1, "b": 2})), octa8_digest(octa8_pack({"b": 2, "a": 1})))
+}
+
+craft Octa8Tests__test_invalid_values_fail_closed(self) {
+    each value in [float("nan"), float("inf"), (2 ** 63), object()] {
+        # py-with: self.assertRaises(Octa8Error)
+        make _ := octa8_pack(value)
+    }
+    make _ := self["assertFalse"](octa8_validate({"schema": "wrong", "kind": "text", "value": "x"}))
+    make _ := self["assertFalse"](octa8_validate({"schema": "ivan-vhs.octa8.v1", "kind": "boolean", "value": 1}))
+}
+
+craft Octa8Tests__test_natural_capacity_exceeds_legacy_depth_item_and_text_ceilings(self) {
+    vary nested := 42
+    each _ in range(70) {
+        change nested := [nested]
+    }
+    make _ := self["assertEqual"](octa8_unpack(octa8_pack(nested)), nested)
+    make large_sequence := list(range(100001))
+    make _ := self["assertEqual"](len(octa8_unpack(octa8_pack(large_sequence))), 100001)
+    make large_text := ("v" * 1000001)
+    make _ := self["assertEqual"](octa8_unpack(octa8_pack(large_text)), large_text)
+}
+
+craft Octa8Tests__test_map_and_kind_assertion(self) {
+    make envelope := octa8_pack(21)
+    make _ := self["assertTrue"](octa8_assert_kind(envelope, "integer"))
+    make _ := self["assertEqual"](octa8_unpack(octa8_map(envelope, "lambda v: v * 2")), 42)
+    # py-with: self.assertRaises(Octa8Error)
+    make _ := octa8_assert_kind(envelope, "text")
+}
+
+craft Octa8Tests__test_language_builtins_treewalk_and_vm(self) {
+    make source := "craft double(value) { yield value * 2 }\nmake value := [1, 2, 3]\nmake packed := value :: octa8_pack()\nassert(octa8_validate(packed), \"invalid OCTA envelope\")\nmake mapped := packed :: octa8_map(double)\nemit text(mapped :: octa8_unpack())"
+    each engine in ["treewalk", "vm"] {
+        make lines := []
+        make _ := Interpreter(lines["append"])["run"](source, engine)
+        make _ := self["assertEqual"](lines, ["[2, 4, 6]"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,60 @@
+# Converted from Python: integrated/DAK/projects/reaper/tools/validate_features.py
+# Target language: Reaper (.rpr)
+
+# Validate the MOST feature registry for unique IDs and acyclic dependencies.
+# py-import: import json, sys
+# py-import: from pathlib import Path
+craft validate(data) {
+    make features := data["get"]("features", [])
+    make by_id := {}
+    each feature in features {
+        make feature_id := feature["get"]("id")
+        if ((not feature_id) or (feature_id in by_id)) {
+            # py-stmt: raise ValueError(f'missing or duplicate feature id: {feature_id!r}')
+        }
+        if (not (feature["get"]("status") in ["planned", "specified", "implemented", "verified", "deprecated"])) {
+            # py-stmt: raise ValueError(f'invalid status for {feature_id}')
+        }
+        # py-assign: by_id[feature_id] = feature
+        vary _tmp_assign := feature
+    }
+    each feature in features {
+        each dependency in feature["get"]("depends_on", []) {
+            if (not (dependency in by_id)) {
+                # py-stmt: raise ValueError(f"{feature['id']} depends on unknown {dependency}")
+            }
+        }
+    }
+    # py-assign: visiting, visited = (set(), set())
+    vary _tmp_assign := [set(), set()]
+    make visiting := _tmp_assign[0]
+    make visited := _tmp_assign[1]
+    craft visit(feature_id) {
+        if (feature_id in visiting) {
+            # py-stmt: raise ValueError(f'dependency cycle at {feature_id}')
+        }
+        if (feature_id in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](feature_id)
+        each dependency in by_id[feature_id]["get"]("depends_on", []) {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](feature_id)
+        make _ := visited["add"](feature_id)
+    }
+
+    each feature_id in by_id {
+        make _ := visit(feature_id)
+    }
+    yield len(by_id)
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    make count := validate(json["loads"](Path(sys["argv"][1])["read_text"]("utf-8")))
+    # py-except (OSError, ValueError, KeyError, IndexError)
+    emit "MOST registry: FAIL: " ++ text(error)
+    # py-stmt: raise SystemExit(1)
+    emit "MOST registry: PASS (" ++ text(count) ++ " unique features; dependency graph is acyclic)"
+}

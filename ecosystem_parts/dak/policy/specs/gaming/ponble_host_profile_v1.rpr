@@ -1,0 +1,38 @@
+# Duck-owned Ponble host launch policy v1.
+# Reaper validates a bounded launch request; it does not create a process.
+
+export make PONBLE_HOST_PROFILE_SCHEMA := "dak.ponble-host-profile.v1"
+export make PONBLE_LAUNCH_REQUEST_SCHEMA := "dak.ponble-launch-request.v1"
+
+export craft ponble_host_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 {
+        yield false
+    }
+    yield profile[0] == PONBLE_HOST_PROFILE_SCHEMA and
+        profile[1] == "ponble" and
+        profile[2] == "0.6.1-alpha" and
+        profile[3] == "linux-x86_64" and
+        profile[4] == "x11" and
+        profile[5] == "host-only"
+}
+
+export craft ponble_launch_request_valid(profile, request, arguments) {
+    when not ponble_host_profile_valid(profile) or
+         kind(request) != "list" or size(request) != 6 or
+         kind(arguments) != "list" {
+        yield false
+    }
+    when request[0] != PONBLE_LAUNCH_REQUEST_SCHEMA or
+         request[1] != "ponble" or
+         request[2] != "ponble" {
+        yield false
+    }
+    when kind(request[3]) != "boolean" or
+         kind(request[4]) != "boolean" or
+         kind(request[5]) != "boolean" {
+        yield false
+    }
+    # A launch is admissible only after explicit consent, without a shell,
+    # without elevation, and with the empty default argv until an allowlist exists.
+    yield request[3] and not request[4] and not request[5] and size(arguments) == 0
+}

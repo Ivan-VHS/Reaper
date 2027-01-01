@@ -1,0 +1,271 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/federation.py
+# Target language: Reaper (.rpr)
+
+# Bounded JSON contracts for read-only OPlague federation.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: from datetime import datetime
+# py-import: from pathlib import Path
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any
+# py-import: from . import metric_space
+# py-import: from .native import pytyliki_distance
+make OPLAGE_SNAPSHOT_SCHEMA := "oplage.device-snapshot.v1"
+make REAPER_COMPARISON_SCHEMA := "reaper.oplage-comparison.v1"
+make MAX_JSON_BYTES := ((16 * 1024) * 1024)
+make MAX_METRICS := 128
+make MAX_DEVICES := 10000
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON number is not permitted: {value}')
+}
+
+craft read_json(path) {
+    # Read bounded UTF-8 JSON; reject duplicate keys and NaN/Infinity.
+    make source := Path(path)
+    if source["is_symlink"]() {
+        # py-stmt: raise ValueError('JSON input cannot be a symbolic link')
+    }
+    if (not source["is_file"]()) {
+        # py-stmt: raise ValueError(f'JSON input is not a regular file: {source}')
+    }
+    make size := source["stat"]()["st_size"]
+    if (size > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON input exceeds {MAX_JSON_BYTES} bytes')
+    }
+    make raw := source["read_bytes"]()
+    if (len(raw) > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON input exceeds {MAX_JSON_BYTES} bytes')
+    }
+    # py-try
+    yield json["loads"](raw["decode"]("utf-8"), _unique_object, _reject_constant)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'invalid UTF-8 JSON: {error}') from error
+}
+
+craft write_json(path, value) {
+    # Atomically write finite JSON to an explicit file path.
+    make destination := Path(path)
+    make parent := destination["parent"]
+    if ((not parent["exists"]()) or (not parent["is_dir"]())) {
+        # py-stmt: raise ValueError(f'JSON output directory does not exist: {parent}')
+    }
+    if destination["is_dir"]() {
+        # py-stmt: raise ValueError(f'JSON output path is a directory: {destination}')
+    }
+    # py-try
+    make encoded := (json["dumps"](value, false, 2, false) + "\n")["encode"]("utf-8")
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ValueError(f'value cannot be represented as finite JSON: {error}') from error
+    if (len(encoded) > MAX_JSON_BYTES) {
+        # py-stmt: raise ValueError(f'JSON output exceeds {MAX_JSON_BYTES} bytes')
+    }
+    # py-assign: file_descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=str(parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", str(parent))
+    make file_descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(file_descriptor, 'wb')
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield str(destination)
+}
+
+make _SNAPSHOT_REQUIRED_FIELDS := ["schema", "captured_utc", "source", "summary", "metrics", "devices", "packages", "snapshot_sha256"]
+make _SNAPSHOT_SUMMARY_FIELDS := ["total_devices", "ok_devices", "problem_devices", "other_status_devices", "devices_with_class", "devices_with_identity", "audited_packages", "valid_packages"]
+make _SHA256_PATTERN := re["compile"]("^[0-9a-f]{64}$")
+craft validate_oplage_snapshot(snapshot) {
+    # Validate OPlague v1 structure, derived counters and canonical fingerprint.
+    make label := "OPlague snapshot"
+    if (not isinstance(snapshot, Mapping)) {
+        # py-stmt: raise TypeError(f'{label} must be a JSON object')
+    }
+    if (snapshot["get"]("schema") != OPLAGE_SNAPSHOT_SCHEMA) {
+        # py-stmt: raise ValueError(f'{label} schema must be {OPLAGE_SNAPSHOT_SCHEMA}')
+    }
+    make keys := set(snapshot)
+    make allowed := bin_op("BitOr", _SNAPSHOT_REQUIRED_FIELDS, ["identity_protection"])
+    make missing := (_SNAPSHOT_REQUIRED_FIELDS - keys)
+    make extra := (keys - allowed)
+    if (missing or extra) {
+        # py-stmt: raise ValueError(f'{label} fields are invalid; missing={sorted(missing)}, extra={sorted(extra)}')
+    }
+    make captured := snapshot["get"]("captured_utc")
+    if (not isinstance(captured, str)) {
+        # py-stmt: raise TypeError(f'{label}.captured_utc must be date-time text')
+    }
+    # py-try
+    make captured_at := datetime["fromisoformat"](captured["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'{label}.captured_utc must be an ISO 8601 date-time') from error
+    if ((captured_at["tzinfo"] == nothing) or (captured_at["utcoffset"]() == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must include a timezone')
+    }
+    make source := snapshot["get"]("source")
+    if ((not isinstance(source, Mapping)) or (set(source) != ["provider", "mode"])) {
+        # py-stmt: raise ValueError(f'{label}.source must contain provider and mode only')
+    }
+    if ((not isinstance(source["get"]("provider"), str)) or (source["get"]("mode") != "read_only")) {
+        # py-stmt: raise ValueError(f'{label}.source must declare a provider and read_only mode')
+    }
+    if ("identity_protection" in snapshot) {
+        make identity := snapshot["identity_protection"]
+        if ((not isinstance(identity, Mapping)) or (set(identity) != ["algorithm", "key_scope"])) {
+            # py-stmt: raise ValueError(f'{label}.identity_protection has an invalid shape')
+        }
+        if ((identity["get"]("algorithm") != "HMAC-SHA-256") or (not (identity["get"]("key_scope") in ["snapshot_ephemeral", "caller_managed"]))) {
+            # py-stmt: raise ValueError(f'{label}.identity_protection is unsupported')
+        }
+    }
+    make summary := snapshot["get"]("summary")
+    if ((not isinstance(summary, Mapping)) or (set(summary) != _SNAPSHOT_SUMMARY_FIELDS)) {
+        # py-stmt: raise ValueError(f'{label}.summary must contain the eight v1 counters')
+    }
+    each _item in summary["items"]() {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 0)) {
+            # py-stmt: raise ValueError(f'{label}.summary.{name} must be a non-negative integer')
+        }
+    }
+    make metrics := snapshot["get"]("metrics")
+    if ((not isinstance(metrics, Mapping)) or (not ((6 <= len(metrics)) and (len(metrics) <= MAX_METRICS)))) {
+        # py-stmt: raise ValueError(f'{label}.metrics must contain 6..{MAX_METRICS} normalized metrics')
+    }
+    make normalized := {}
+    each _item in metrics["items"]() {
+        if ((not isinstance(raw_name, str)) or (not raw_name["strip"]()) or (len(raw_name) > 128)) {
+            # py-stmt: raise ValueError(f'{label}.metrics contains an invalid name')
+        }
+        if (isinstance(raw_value, bool) or (not isinstance(raw_value, [int, float]))) {
+            # py-stmt: raise TypeError(f'{label}.metrics.{raw_name} must be a real number')
+        }
+        # py-try
+        vary value := float(raw_value)
+        # py-except OverflowError
+        # py-stmt: raise ValueError(f'{label}.metrics.{raw_name} exceeds the float64 range') from error
+        if ((not math["isfinite"](value)) or (not ((0.0 <= value) and (value <= 1.0)))) {
+            # py-stmt: raise ValueError(f'{label}.metrics.{raw_name} must be finite and within [0, 1]')
+        }
+        # py-assign: normalized[raw_name] = value
+        vary _tmp_assign := value
+    }
+    make devices := snapshot["get"]("devices")
+    if ((not isinstance(devices, list)) or (len(devices) > MAX_DEVICES)) {
+        # py-stmt: raise ValueError(f'{label}.devices must contain at most {MAX_DEVICES} records')
+    }
+    each _item in enumerate(devices) {
+        make required := ["identity_sha256", "friendly_name", "class", "status", "problem_code", "problem_reported"]
+        if ((not isinstance(device, Mapping)) or (set(device) != required)) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}] has an invalid shape')
+        }
+        make identity_value := device["get"]("identity_sha256")
+        if ((not isinstance(identity_value, str)) or (identity_value and (_SHA256_PATTERN["fullmatch"](identity_value) == nothing))) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}].identity_sha256 is invalid')
+        }
+        each _item in [["friendly_name", 256], ["class", 128], ["status", 64]] {
+            vary value := device["get"](field)
+            if ((not isinstance(value, str)) or (len(value) > maximum)) {
+                # py-stmt: raise ValueError(f'{label}.devices[{index}].{field} is invalid')
+            }
+        }
+        make problem_code := device["get"]("problem_code")
+        if ((problem_code != nothing) and (isinstance(problem_code, bool) or (not isinstance(problem_code, int)))) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}].problem_code is invalid')
+        }
+        if (not isinstance(device["get"]("problem_reported"), bool)) {
+            # py-stmt: raise ValueError(f'{label}.devices[{index}].problem_reported must be boolean')
+        }
+    }
+    make packages := snapshot["get"]("packages")
+    if ((not isinstance(packages, list)) or (len(packages) > 256)) {
+        # py-stmt: raise ValueError(f'{label}.packages must contain at most 256 records')
+    }
+    if any("(not isinstance(package, Mapping) for package in packages)") {
+        # py-stmt: raise ValueError(f'{label}.packages entries must be objects')
+    }
+    make total := len(devices)
+    make ok_count := sum("(device['status'].casefold() == 'ok' and (not device['problem_reported']) for device in devices)")
+    make problem_count := sum("(device['problem_reported'] for device in devices)")
+    make derived := {"total_devices": total, "ok_devices": ok_count, "problem_devices": problem_count, "other_status_devices": ((total - ok_count) - problem_count), "devices_with_class": sum("(bool(device['class']) for device in devices)"), "devices_with_identity": sum("(bool(device['identity_sha256']) for device in devices)"), "audited_packages": len(packages), "valid_packages": sum("(package.get('valid') is True for package in packages)")}
+    if (dict(summary) != derived) {
+        # py-stmt: raise ValueError(f'{label}.summary does not match its device/package records')
+    }
+    make declared_digest := snapshot["get"]("snapshot_sha256")
+    if ((not isinstance(declared_digest, str)) or (_SHA256_PATTERN["fullmatch"](declared_digest) == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_sha256 must be a lowercase SHA-256 digest')
+    }
+    make payload := dict(snapshot)
+    make _ := payload["pop"]("snapshot_sha256")
+    # py-try
+    make canonical := json["dumps"](payload, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ValueError(f'{label} is not canonical JSON data: {error}') from error
+    make actual_digest := hashlib["sha256"](canonical)["hexdigest"]()
+    if (not hmac["compare_digest"](declared_digest, actual_digest)) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_sha256 fingerprint mismatch')
+    }
+    yield dict(sorted(normalized["items"]()))
+}
+
+craft oplage_metrics(snapshot) {
+    # Validate the complete OPlague snapshot v1 and return sorted metrics.
+    yield validate_oplage_snapshot(snapshot)
+}
+
+craft compare_oplage_snapshots(reference, candidate, native_library) {
+    # Compare OPlague snapshot metric maps without changing either input.
+    make left := oplage_metrics(reference)
+    make right := oplage_metrics(candidate)
+    if (left["keys"]() != right["keys"]()) {
+        make missing := sorted((left["keys"]() - right["keys"]()))
+        make extra := sorted((right["keys"]() - left["keys"]()))
+        # py-stmt: raise ValueError(f'profile dimensions differ; candidate missing={missing}, extra={extra}')
+    }
+    make dimensions := list(left)
+    make reference_values := "[left[name] for name in dimensions]"
+    make candidate_values := "[right[name] for name in dimensions]"
+    make python_distance := metric_space["euclidean_distance"](reference_values, candidate_values)
+    vary distance_backend := "reaper-python"
+    vary distance := python_distance
+    vary native_details := nothing
+    if (native_library != nothing) {
+        make native_path := str(native_library)
+        change distance := pytyliki_distance(reference_values, candidate_values, native_path)
+        change distance_backend := "pytyliki-c-abi-v1"
+        change native_details := {"library": str(Path(native_path)["expanduser"]()["resolve"]()), "abi_version": 1}
+    }
+    make components := "{name: {'reference': left[name], 'candidate': right[name], 'difference': right[name] - left[name]} for name in dimensions}"
+    make result := {"schema": REAPER_COMPARISON_SCHEMA, "mode": "read_only", "reference_snapshot_sha256": reference["get"]("snapshot_sha256"), "candidate_snapshot_sha256": candidate["get"]("snapshot_sha256"), "dimensions": dimensions, "dimension_count": len(dimensions), "euclidean_distance": distance, "python_euclidean_distance": python_distance, "distance_backend": distance_backend, "components": components}
+    if (native_details != nothing) {
+        # py-assign: result['native_backend'] = native_details
+        vary _tmp_assign := native_details
+    }
+    make canonical := json["dumps"](result, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-assign: result['report_sha256'] = hashlib.sha256(canonical).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical)["hexdigest"]()
+    yield result
+}

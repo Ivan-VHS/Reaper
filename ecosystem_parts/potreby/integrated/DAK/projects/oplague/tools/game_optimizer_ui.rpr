@@ -1,0 +1,120 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/game_optimizer_ui.py
+# Target language: Reaper (.rpr)
+
+# Tk interface for OPlague's reversible game-session workbench.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import json
+# py-import: import os
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, simpledialog, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from tools.game_optimizer import collect_nvidia_telemetry, collect_windows_devices, collect_windows_reliability_events, compare_benchmarks, create_snapshot, restore_game_session, start_game_session, summarize_frametime_csv
+craft open_game_optimizer(parent) {
+    # Open the gaming lab without blocking the existing device workbench.
+    make window := tk["Toplevel"](parent)
+    make _ := window["title"]("OPlague — игровая лаборатория")
+    make _ := window["geometry"]("900x680")
+    make _ := window["minsize"](680, 480)
+    make _ := window["transient"](parent)
+    make header := ttk["Frame"](window, [16, 12])
+    make _ := header["pack"]("x")
+    make _ := ttk["Label"](header, "Игровая лаборатория", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](header, "Снимки системы · точный отпечаток железа и драйверов · временный план питания · frametime / 1% low / 0.1% low", "Muted.TLabel", 820)["pack"]("w", [6, 0])
+    make actions := ttk["Frame"](window, [16, 0, 16, 10])
+    make _ := actions["pack"]("x")
+    make output := ScrolledText(window, "word", ["Consolas", 10], 24, "disabled")
+    make _ := output["pack"]("both", true, 16, [0, 16])
+    craft show(value) {
+        make _ := output["configure"]("normal")
+        make _ := output["delete"]("1.0", "end")
+        make _ := output["insert"]("1.0", json["dumps"](value, 2, false, str))
+        make _ := output["configure"]("disabled")
+    }
+
+    craft snapshot() {
+        # py-try
+        make devices := pick((os["name"] == "nt"), collect_windows_devices(), [])
+        make telemetry := {"gpu": collect_nvidia_telemetry(), "reliability_events": collect_windows_reliability_events()}
+        make result := create_snapshot(devices, telemetry)
+        # py-except Exception
+        make _ := messagebox["showerror"]("Снимок системы", str(error), window)
+        yield nothing
+        make _ := show(result)
+        make _ := messagebox["showinfo"]("Снимок сохранён", "Снимок записан локально.\nОтпечаток: " ++ text(result["hardware_fingerprint"][slice_range(0, 16)]) ++ "…", window)
+    }
+
+    craft start() {
+        make game_name := simpledialog["askstring"]("Игровая сессия", "Название игры или тестового сценария:", window)
+        if (not game_name) {
+            yield nothing
+        }
+        make confirmed := messagebox["askyesno"]("Подтвердить игровой режим", "OPlague сохранит снимок и временно включит штатный план High Performance Windows. После сессии исходный план будет восстановлен, если он не изменён извне. Драйверы, реестр, BIOS и сетевые параметры не затрагиваются. Продолжить?", window)
+        if (not confirmed) {
+            yield nothing
+        }
+        # py-try
+        make result := start_game_session(game_name, "performance")
+        # py-except Exception
+        make _ := messagebox["showerror"]("Не удалось включить игровой режим", str(error), window)
+        yield nothing
+        make _ := show(result)
+        make _ := messagebox["showinfo"]("Игровой режим включён", "Снимок создан до переключения. Используйте «Завершить и восстановить» после игры.", window)
+    }
+
+    craft restore() {
+        # py-try
+        make result := restore_game_session()
+        # py-except Exception
+        make _ := messagebox["showerror"]("Восстановление", str(error), window)
+        yield nothing
+        make _ := show(result)
+        if result["restored"] {
+            make _ := messagebox["showinfo"]("Восстановление", "Исходный план электропитания восстановлен.", window)
+        } else {
+            make _ := messagebox["showwarning"]("Внешнее изменение обнаружено", "План питания был изменён вне OPlague. Текущий выбор оставлен без изменений.", window)
+        }
+    }
+
+    craft benchmark() {
+        make baseline_file := filedialog["askopenfilename"](window, "Выберите исходный CSV", [["Benchmark CSV", "*.csv"], ["All files", "*.*"]])
+        if (not baseline_file) {
+            yield nothing
+        }
+        make candidate_file := filedialog["askopenfilename"](window, "Выберите CSV после изменения", [["Benchmark CSV", "*.csv"], ["All files", "*.*"]])
+        if (not candidate_file) {
+            yield nothing
+        }
+        # py-try
+        make baseline := summarize_frametime_csv(baseline_file)
+        make candidate := summarize_frametime_csv(candidate_file)
+        make comparison := compare_benchmarks(baseline, candidate)
+        # py-except (OSError, ValueError, csv.Error)
+        make _ := messagebox["showerror"]("Анализ frametime", str(error), window)
+        yield nothing
+        vary rollback := nothing
+        if comparison["regression_detected"] {
+            # py-try
+            change rollback := restore_game_session()
+            # py-except FileNotFoundError
+            change rollback := {"restored": false, "reason": "no_active_session"}
+            # py-except (OSError, RuntimeError, ValueError)
+            change rollback := {"restored": false, "reason": str(error)}
+        }
+        make _ := show({"baseline": baseline, "candidate": candidate, "comparison": comparison, "rollback": rollback})
+        if comparison["regression_detected"] {
+            if (rollback and rollback["get"]("restored")) {
+                vary notice := "Обнаружено ухудшение. OPlague восстановил прежний план питания игрового сеанса."
+            } else {
+                vary notice := "Обнаружено ухудшение. Автооткат не выполнен: нет активной сессии или план менялся извне."
+            }
+            make _ := messagebox["showwarning"]("Обнаружено ухудшение", notice, window)
+        }
+    }
+
+    make _ := ttk["Button"](actions, "Снять состояние", snapshot, "Primary.TButton")["pack"]("left", [0, 8])
+    make _ := ttk["Button"](actions, "Игровой режим", start, "Primary.TButton")["pack"]("left", [0, 8])
+    make _ := ttk["Button"](actions, "Завершить и восстановить", restore)["pack"]("left", [0, 8])
+    make _ := ttk["Button"](actions, "Сравнить frametime CSV…", benchmark)["pack"]("left")
+    make _ := ttk["Label"](window, "Безопасность: драйверы не устанавливаются и не патчатся; разгон, IRQ/MSI, реестр, службы и сеть не меняются. NVIDIA-датчики читаются через nvidia-smi, WHEA/Display — из журнала Windows; недоступные источники остаются неизвестными. Frametime CSV импортируется отдельно.", "Muted.TLabel", 850)["pack"]("x", 16, [0, 12])
+}

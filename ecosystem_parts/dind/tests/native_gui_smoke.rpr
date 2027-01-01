@@ -1,0 +1,59 @@
+import "../native_gui/window.rpr" as window
+import "../native_gui/theme.rpr" as theme
+import "../native_gui/scene.rpr" as scene
+import "../native_gui/host_contract.rpr" as host
+import "../native_gui/events.rpr" as events
+import "../native_gui/validation.rpr" as validation
+import "../native_gui/session.rpr" as session
+import "../native_gui/host_adapter_contract.rpr" as adapter
+import "../native_gui/animation_panel.rpr" as animation
+import "../native_gui/animation_commands.rpr" as animation_commands
+import "../native_gui/actions.rpr" as actions
+import "../studio/shortcuts.rpr" as shortcuts
+
+assert(window.window_spec_valid(window.main_window_spec()), "native window geometry must pass")
+assert(theme.native_theme_valid(theme.native_theme()), "native theme must pass")
+assert(scene.scene_valid(scene.native_scene_nodes()), "native scene tree and action bindings must pass")
+assert(len(scene.native_scene_nodes()) == 49, "the compact native scene must contain 49 nodes")
+assert(scene.native_animation_scene_valid(), "ten primary animation menu controls must be present")
+assert(animation.animation_panel_valid(), "all 50 animation actions must have valid data bindings")
+assert(animation.animation_control_count() == 50, "the catalog must preserve all 50 animation operations")
+assert(len(animation.animation_menu_catalog()) == 10, "the compact panel must expose ten primary menus")
+assert(actions.native_action_catalog_valid(), "the native action registry must include animation menu actions")
+assert(shortcuts.shortcut_catalog_valid(), "all keyboard shortcuts must be unique and valid")
+make routed_count := 0
+each menu in animation.animation_menu_catalog() {
+    each action_id in menu[3] {
+        assert(actions.native_action_known(action_id), "each menu item must resolve to a registered action")
+        change routed_count := routed_count + 1
+    }
+}
+assert(routed_count == 50, "the ten menus must route all 50 actions exactly once")
+make command_request := animation_commands.animation_command_request("tool.brush", "brush-01", "project-01", 0, "")
+assert(command_request[0] == "ok" and animation_commands.animation_command_valid(command_request[1]), "brush command request must pass validation")
+make invalid_command := animation_commands.animation_command_request("exec.shell", "bad-01", "project-01", 0, "")
+assert(invalid_command[0] == "error", "unregistered animation command must fail closed")
+assert(animation_commands.animation_host_reply_valid("{\"schema\":\"dind.animation-result.v1\",\"request_id\":\"brush-01\",\"action_id\":\"tool.brush\",\"status\":\"completed\"}", "brush-01", "tool.brush"), "host acknowledgement must echo request and action IDs")
+assert(not scene.node_valid([9, 999, "button", "absolute", 0, 4, 100, 32, 80, 24, "Broken", "project.new", "Missing parent", true, true, true]), "invalid node data must fail")
+assert(not scene.node_valid([9, 1, "window_titlebar", "absolute", 0, 4, 100, 32, 80, 24, "Bad action", "project.new", "Non-interactive component", true, true, true]), "actions on non-interactive components must fail")
+assert(host.host_request_valid(["dind.native-ui.request.v1", "test-01", "surface.open", window.main_window_spec(), theme.native_theme(), scene.scene_contract(), scene.native_scene_nodes()]), "native host request must pass")
+assert(host.host_open_reply_valid("{\"schema\":\"dind.native-ui.result.v1\",\"request_id\":\"test-01\",\"status\":\"opened\",\"surface_id\":\"surface-01\",\"host_abi\":1}", "test-01"), "native open acknowledgement must pass")
+assert(host.host_close_reply_valid("{\"schema\":\"dind.native-ui.result.v1\",\"request_id\":\"close-01\",\"status\":\"closed\",\"surface_id\":\"surface-01\",\"host_abi\":1}", "close-01", "surface-01"), "native close acknowledgement must pass")
+assert(not host.host_open_reply_valid("{\"schema\":\"dind.native-ui.result.v1\",\"request_id\":\"test-01\",\"status\":\"failed\",\"surface_id\":\"\",\"host_abi\":1}", "test-01"), "failed open must not be treated as visible")
+make click_event := events.native_event_record("{\"schema\":\"dind.native-ui.event.v1\",\"surface_id\":\"surface-01\",\"sequence\":1,\"event\":\"activate\",\"target_id\":6,\"action_id\":\"project.new\",\"message\":\"\",\"width\":0,\"height\":0,\"key_chord\":\"\"}", "surface-01", 0)
+assert(len(click_event) == 10 and events.native_event_decision(click_event)[0] == "action-request", "native click event must resolve to a registered action")
+make press_event := events.native_event_record("{\"schema\":\"dind.native-ui.event.v1\",\"surface_id\":\"surface-01\",\"sequence\":2,\"event\":\"press\",\"target_id\":40,\"action_id\":\"timeline.step_next_frame\",\"message\":\"\",\"width\":0,\"height\":0,\"key_chord\":\"\"}", "surface-01", 1)
+assert(events.native_event_decision(press_event)[0] == "repeat-start" and events.native_event_decision(press_event)[3] == 150, "step-frame hold must start bounded repeat")
+make release_event := events.native_event_record("{\"schema\":\"dind.native-ui.event.v1\",\"surface_id\":\"surface-01\",\"sequence\":3,\"event\":\"release\",\"target_id\":40,\"action_id\":\"timeline.step_next_frame\",\"message\":\"\",\"width\":0,\"height\":0,\"key_chord\":\"\"}", "surface-01", 2)
+assert(events.native_event_decision(release_event)[0] == "repeat-stop", "release must stop bounded repeat")
+make key_event := events.native_event_record("{\"schema\":\"dind.native-ui.event.v1\",\"surface_id\":\"surface-01\",\"sequence\":4,\"event\":\"key\",\"target_id\":0,\"action_id\":\"\",\"message\":\"\",\"width\":0,\"height\":0,\"key_chord\":\"CTRL+S\"}", "surface-01", 3)
+assert(events.native_event_decision(key_event)[1] == "project.save", "native keyboard event must map to Reaper command")
+assert(len(events.native_event_record("{\"schema\":\"dind.native-ui.event.v1\",\"surface_id\":\"other\",\"sequence\":5,\"event\":\"close\",\"target_id\":39,\"action_id\":\"native.window.close\",\"message\":\"\",\"width\":0,\"height\":0,\"key_chord\":\"\"}", "surface-01", 4)) == 0, "cross-surface events must be rejected")
+assert(validation.native_gui_ready_for_host(), "native GUI contract validation must pass")
+assert(adapter.adapter_present_in_repository() == false, "missing native platform adapter must stay explicit")
+make initial := session.session_create("test-01")
+assert(initial[2] == "created", "new session starts in created state")
+make opened := session.session_transition(initial, "open-accepted", true, "surface-01")
+assert(opened[0] == "ok" and session.session_visible(opened[1]), "only acknowledged host open may mark session visible")
+assert(session.session_transition(initial, "open-accepted", false, "")[0] == "error", "unacknowledged host open must not mark session visible")
+emit "DIND Native GUI contract smoke: PASS"

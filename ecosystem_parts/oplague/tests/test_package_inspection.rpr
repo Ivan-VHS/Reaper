@@ -1,0 +1,113 @@
+# Converted from Python: tests/test_package_inspection.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import stat
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from oplague.inspection import inspect_package
+# class PackageInspectionTests(unittest.TestCase)
+craft PackageInspectionTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft PackageInspectionTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PackageInspectionTests__make_zip(self, name, members) {
+    make path := (self["root"] / name)
+    # py-with: zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED)
+    each _item in members {
+        make _ := archive["writestr"](member_name, payload)
+    }
+    yield path
+}
+
+craft PackageInspectionTests__test_inspects_inf_and_catalog_without_extracting_members(self) {
+    make inf := "b'[Version]\\nProvider=Example Vendor\\nClass=Net\\nDriverVer=01/01/2026,1.0.0.0\\n'"
+    make path := self["make_zip"]("driver.zip", [["driver.inf", inf], ["driver.cat", "b'catalog placeholder'"], ["payload.bin", "b'not executed'"]])
+    make report := inspect_package(path)
+    make _ := self["assertEqual"](report["format"], "ZIP")
+    make _ := self["assertEqual"](report["entry_count"], 3)
+    make _ := self["assertEqual"](report["inf_files"][0]["metadata"]["provider"], "Example Vendor")
+    make _ := self["assertEqual"](report["catalog_files"], ["driver.cat"])
+    make _ := self["assertEqual"](report["archive_security"]["disposition"], "no_metadata_flags")
+    make _ := self["assertTrue"](report["archive_security"]["metadata_only"])
+    make _ := self["assertIn"]("not extracted or executed", report["inspection"])
+}
+
+craft PackageInspectionTests__test_duplicate_casefolded_paths_are_reported_and_not_double_counted(self) {
+    make path := self["make_zip"]("duplicate.zip", [["Driver.inf", "b'[Version]\\nProvider=First\\n'"], ["driver.INF", "b'[Version]\\nProvider=Second\\n'"]])
+    make report := inspect_package(path)
+    make _ := self["assertEqual"](len(report["inf_files"]), 1)
+    make _ := self["assertEqual"](report["archive_security"]["duplicate_paths"], ["driver.INF"])
+    make _ := self["assertEqual"](report["archive_security"]["disposition"], "manual_review")
+}
+
+craft PackageInspectionTests__test_traversal_and_absolute_member_paths_are_rejected(self) {
+    each name in ["../escape.inf", "/absolute.inf", "C:/drive.inf", "folder/../../escape.inf"] {
+        # py-with: self.subTest(name=name)
+        make path := self["make_zip"]("unsafe.zip", [[name, "b'payload'"]])
+        # py-with: self.assertRaisesRegex(ValueError, 'Unsafe archive path')
+        make _ := inspect_package(path)
+    }
+}
+
+craft PackageInspectionTests__test_windows_device_names_and_stream_paths_are_rejected(self) {
+    make unsafe_names := ["NUL.txt", "folder/CON.inf", "folder/COM1.cat", "folder/LPT9.sys", "folder/payload:stream.inf", "folder/trailing./driver.inf", "folder/trailing /driver.inf", "folder/bad?.inf"]
+    each name in unsafe_names {
+        # py-with: self.subTest(name=name)
+        make path := self["make_zip"]("unportable.zip", [[name, "b'payload'"]])
+        # py-with: self.assertRaisesRegex(ValueError, 'Unsafe archive path')
+        make _ := inspect_package(path)
+    }
+}
+
+craft PackageInspectionTests__test_symlink_members_are_flagged_but_never_read(self) {
+    make path := (self["root"] / "symlink.zip")
+    make info := zipfile["ZipInfo"]("linked.inf")
+    # py-assign: info.create_system = 3
+    vary _tmp_assign := 3
+    # py-assign: info.external_attr = (stat.S_IFLNK | 511) << 16
+    change _tmp_assign := bin_op("LShift", bin_op("BitOr", stat["S_IFLNK"], 511), 16)
+    # py-with: zipfile.ZipFile(path, 'w')
+    make _ := archive["writestr"](info, "b'../outside.inf'")
+    make report := inspect_package(path)
+    make _ := self["assertEqual"](report["inf_files"], [])
+    make _ := self["assertEqual"](report["archive_security"]["symbolic_links"], ["linked.inf"])
+    make _ := self["assertEqual"](report["archive_security"]["disposition"], "manual_review")
+}
+
+craft PackageInspectionTests__test_extreme_compression_ratio_is_rejected(self) {
+    make path := self["make_zip"]("ratio.zip", [["payload.bin", ("b'A'" * 2000000)]])
+    # py-with: self.assertRaisesRegex(ValueError, 'compression ratio')
+    make _ := inspect_package(path)
+}
+
+craft PackageInspectionTests__test_non_zip_payload_is_rejected(self) {
+    make path := (self["root"] / "driver.exe")
+    make _ := path["write_bytes"]("b'not an inspectable package'")
+    # py-with: self.assertRaisesRegex(ValueError, 'Supported package formats')
+    make _ := inspect_package(path)
+}
+
+craft PackageInspectionTests__test_symlink_package_path_is_rejected(self) {
+    make target := self["make_zip"]("target.zip", [["driver.inf", "b'[Version]\\nProvider=Test\\n'"]])
+    make link := (self["root"] / "linked.zip")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic link')
+    make _ := inspect_package(link)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

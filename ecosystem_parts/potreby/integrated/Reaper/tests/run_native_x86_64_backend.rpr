@@ -1,0 +1,44 @@
+# Converted from Python: integrated/Reaper/tests/run_native_x86_64_backend.py
+# Target language: Reaper (.rpr)
+
+# Link and execute objects emitted by Reaper's direct x86-64 backend.
+# py-import: from __future__ import annotations
+# py-import: import pathlib
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+make HARNESS_TEMPLATE := "\n#include <stdint.h>\n\nextern int32_t reaper_native_entry(uint64_t *result);\n\nint main(void) {\n    const uint64_t sentinel = UINT64_C(0x1122334455667788);\n    uint64_t result = sentinel;\n\n    if (reaper_native_entry(0) == 0) {\n        return 10;\n    }\n\n    int32_t status = reaper_native_entry(&result);\n    if (status != EXPECTED_STATUS) {\n        return 11;\n    }\n    if (result != EXPECTED_RESULT) {\n        return 12;\n    }\n    return 0;\n}\n"
+craft check_case(compiler, fixture_dir, object_name, expected_status, expected_result) {
+    make object_path := (fixture_dir / object_name)
+    if (not object_path["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(f'native object fixture is missing: {object_path}')
+    }
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-x64-')
+    make work := pathlib["Path"](temporary)
+    make source_path := (work / "harness.c")
+    make executable_path := (work / "native-check")
+    make harness := HARNESS_TEMPLATE["replace"]("EXPECTED_STATUS", str(expected_status))["replace"]("EXPECTED_RESULT", expected_result)
+    make _ := source_path["write_text"](harness, "utf-8")
+    make command := [compiler, "-std=c17", "-Wall", "-Wextra", "-Werror", str(source_path), str(object_path), "-Wl,-z,noexecstack", "-o", str(executable_path)]
+    make _ := subprocess["run"](command, true, true, true)
+    make _ := subprocess["run"]([str(executable_path)], true, true, true)
+}
+
+craft main() {
+    if (len(sys["argv"]) != 3) {
+        emit "usage: run_native_x86_64_backend.py <C-compiler> <fixture-directory>"
+        yield 2
+    }
+    make compiler := sys["argv"][1]
+    make fixture_dir := pathlib["Path"](sys["argv"][2])
+    make cases := [["add-i64.o", 0, "UINT64_C(42)"], ["u32-mul-div.o", 0, "UINT64_C(60)"], ["i64-overflow.o", 1, "UINT64_C(0x1122334455667788)"], ["u32-div-zero.o", 1, "UINT64_C(0x1122334455667788)"]]
+    each _item in cases {
+        make _ := check_case(compiler, fixture_dir, object_name, expected_status, expected_result)
+    }
+    emit "native x86-64 execution: " ++ text(len(cases)) ++ " linked objects passed"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

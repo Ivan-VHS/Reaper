@@ -1,0 +1,18 @@
+# Noi offline workstation application-core checks.
+import "../reaper/application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "noi.desktop",
+       "Noi desktop identity is stable")
+assert(app["startup_decision"](true, true, true) == "allow-offline-media-workspace",
+       "valid local media state is admitted")
+assert(app["startup_decision"](false, true, true) == "allow-empty-library-state",
+       "empty media library is a valid state")
+assert(app["action_admission"]("play", true, false) == "allow-local-media-action",
+       "local playback is available through the existing host")
+assert(app["action_admission"]("export", true, false) == "deny-confirmation-required",
+       "export requires explicit confirmation")
+assert(app["backend_state_decision"](false, "upscale") ==
+       "unavailable-no-fake-success",
+       "missing optional backends are not represented as successful")
+
+emit "NOI_APPLICATION_CORE: PASS"

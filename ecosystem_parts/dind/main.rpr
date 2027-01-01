@@ -1,0 +1,27 @@
+# DIND — Reaper source entry point.
+import "studio/boot.rpr" as boot
+import "generation/orchestrator.rpr" as generation
+import "generation/host_bridge.rpr" as host_bridge
+import "generation/anime_pipeline.rpr" as anime
+import "src/dind_main.rpr" as prompt_video
+import "native_gui/boot.rpr" as native_gui
+import "studio/frame_workstation.rpr" as workstation
+
+craft main() {
+    make report := boot.startup_report()
+    make native_report := native_gui.native_gui_startup_report()
+    make anime_summary := prompt_video.anime_short_12s_summary()
+    emit "DIND — Digital Image & Narrative Director"
+    emit "CINEMATIC NOIR / Reaper .rpr"
+    emit "Studio state: " ++ text(report[0])
+    emit "Workspace panels: " ++ text(report[1])
+    emit "Backend gates: " ++ text(report[2])
+    emit "Semantic screens: " ++ text(report[3])
+    emit "UX checks: " ++ text(report[4]) ++ "/" ++ text(report[5])
+    emit "AI cinema state: " ++ text(report[6])
+    emit "AI generation tasks: " ++ text(report[7])
+    emit "Unbound AI host services: " ++ text(report[8]) ++ "/" ++ text(report[9])
+    yield report
+}
+
+main()

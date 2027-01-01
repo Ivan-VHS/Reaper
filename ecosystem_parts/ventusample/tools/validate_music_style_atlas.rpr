@@ -1,0 +1,155 @@
+# Converted from Python: tools/validate_music_style_atlas.py
+# Target language: Reaper (.rpr)
+
+# Validate the versioned VentuSample music-style atlas using only the stdlib.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_CATALOG := ((ROOT / "vocabulary") / "music_style_atlas.v1.json")
+make EXPECTED_NATIVE := ["boom_bap", "east_coast", "harlem_dip_trap", "g_unit", "modern_trap", "atlanta_trap", "uk_drill", "uk_grime", "memphis", "jazz_rap", "g_funk", "boom_trap", "cripple_trill", "billionaire_golden_era"]
+make MBID := re["compile"]("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+craft validate(path) {
+    make errors := []
+    # py-try
+    make catalog := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield ["Cannot read JSON catalogue: " ++ text(exc)]
+    if (catalog["get"]("schema") != "ventusample.music-style-atlas.v1") {
+        make _ := errors["append"]("schema must be ventusample.music-style-atlas.v1")
+    }
+    if (catalog["get"]("hierarchy") != ["family", "genre", "style"]) {
+        make _ := errors["append"]("hierarchy must be exactly family → genre → style")
+    }
+    make entries := catalog["get"]("entries")
+    if (not isinstance(entries, list)) {
+        yield (errors + ["entries must be an array"])
+    }
+    if (catalog["get"]("entry_count") != len(entries)) {
+        make _ := errors["append"]("entry_count does not match entries length")
+    }
+    make imported_expected := catalog["get"]("source_catalog", {})["get"]("imported_entries")
+    make imported_actual := sum("(isinstance(e, dict) and e.get('source') == 'musicbrainz' for e in entries)")
+    if (imported_actual != imported_expected) {
+        make _ := errors["append"]("MusicBrainz imported_entries does not match actual source rows")
+    }
+    if (imported_actual < 2200) {
+        make _ := errors["append"]("catalogue snapshot is unexpectedly incomplete (< 2200 MusicBrainz entries)")
+    }
+    make seen_ids := set()
+    make seen_source_ids := set()
+    make native_ids := set()
+    make statuses := Counter()
+    each _item in enumerate(entries) {
+        make prefix := "entries[" ++ text(index) ++ "]"
+        if (not isinstance(entry, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        each field in ["id", "family", "genre", "style", "source_name", "source", "source_id", "generation_support", "native_profile_id", "classification_status"] {
+            if ((not isinstance(entry["get"](field), str)) or (not entry[field]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be a non-empty string")
+            }
+        }
+        if (not all("(isinstance(entry.get(k), str) for k in ('family', 'genre', 'style'))")) {
+            continue
+        }
+        if ((not entry["family"]["strip"]()) or (not entry["genre"]["strip"]()) or (not entry["style"]["strip"]())) {
+            make _ := errors["append"](text(prefix) ++ " has an empty hierarchy cell")
+        }
+        make entry_id := entry["get"]("id")
+        if (entry_id in seen_ids) {
+            make _ := errors["append"]("duplicate id: " ++ text(entry_id))
+        }
+        make _ := seen_ids["add"](entry_id)
+        make source_key := [str(entry["get"]("source")), str(entry["get"]("source_id"))]
+        if (source_key in seen_source_ids) {
+            make _ := errors["append"]("duplicate source identity: " ++ text(source_key))
+        }
+        make _ := seen_source_ids["add"](source_key)
+        # py-aug: statuses[entry.get('classification_status', '')] += 1
+        make source := entry["get"]("source")
+        make support := entry["get"]("generation_support")
+        make native_id := entry["get"]("native_profile_id")
+        if (source == "musicbrainz") {
+            if (not MBID["fullmatch"](str(entry["get"]("source_id", "")))) {
+                make _ := errors["append"](text(prefix) ++ ".source_id is not a canonical MusicBrainz UUID")
+            }
+            if (entry_id != "mb:" ++ text(entry["get"]("source_id"))) {
+                make _ := errors["append"](text(prefix) ++ ".id must be mb:<source_id>")
+            }
+            if (entry["get"]("source_url") != "https://musicbrainz.org/genre/" ++ text(entry["get"]("source_id"))) {
+                make _ := errors["append"](text(prefix) ++ ".source_url does not match source_id")
+            }
+        } else {
+            if (source == "ventusample-native") {
+                if (entry_id != "ventusample:" ++ text(entry["get"]("native_profile_id"))) {
+                    make _ := errors["append"](text(prefix) ++ ".id must be ventusample:<native_profile_id>")
+                }
+                if (support != "native_profile") {
+                    make _ := errors["append"](text(prefix) ++ " native entry must be native_profile")
+                }
+            } else {
+                make _ := errors["append"](text(prefix) ++ ".source is not recognized")
+            }
+        }
+        if ((support == "catalog_only") and (native_id != "none")) {
+            make _ := errors["append"](text(prefix) ++ " catalog_only rows must use native_profile_id=none")
+        } else {
+            if (support == "native_profile") {
+                if ((not isinstance(native_id, str)) or (native_id == "none")) {
+                    make _ := errors["append"](text(prefix) ++ " native_profile rows require native_profile_id")
+                } else {
+                    if (native_id in native_ids) {
+                        make _ := errors["append"]("duplicate native profile mapping: " ++ text(native_id))
+                    } else {
+                        make _ := native_ids["add"](native_id)
+                    }
+                }
+            } else {
+                make _ := errors["append"](text(prefix) ++ ".generation_support is not recognized")
+            }
+        }
+        if (not (entry["get"]("classification_status") in ["classified_by_rule", "provisional", "review_required", "native_profile_curated"])) {
+            make _ := errors["append"](text(prefix) ++ ".classification_status is not recognized")
+        }
+        if ((not isinstance(entry["get"]("aliases"), list)) or (not all("(isinstance(alias, str) and alias.strip() for alias in entry.get('aliases', []))"))) {
+            make _ := errors["append"](text(prefix) ++ ".aliases must be an array of non-empty strings")
+        }
+        if ((source == "ventusample-native") and (entry["get"]("classification_status") != "native_profile_curated")) {
+            make _ := errors["append"](text(prefix) ++ " custom native rows must be curated")
+        }
+    }
+    if (native_ids != EXPECTED_NATIVE) {
+        make _ := errors["append"](((("native profile set mismatch: missing=" + ","["join"](sorted((EXPECTED_NATIVE - native_ids)))) + "; unexpected=") + ","["join"](sorted((native_ids - EXPECTED_NATIVE)))))
+    }
+    if (catalog["get"]("native_profiles", {})["get"]("total") != len(native_ids)) {
+        make _ := errors["append"]("native_profiles.total does not match native profile rows")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--check", "store_true", "validate the catalogue and exit")
+    make _ := parser["add_argument"]("--catalog", Path, DEFAULT_CATALOG)
+    make args := parser["parse_args"]()
+    make errors := validate(args["catalog"])
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make data := json["loads"](args["catalog"]["read_text"]("utf-8"))
+    emit "VentuSample Music Style Atlas: PASS — " ++ text(data["entry_count"]) ++ " rows; " ++ text(data["source_catalog"]["imported_entries"]) ++ " MusicBrainz terms; " ++ text(data["native_profiles"]["total"]) ++ " native renderer profiles."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

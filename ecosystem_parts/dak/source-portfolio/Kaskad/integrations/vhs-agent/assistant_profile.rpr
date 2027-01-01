@@ -1,0 +1,58 @@
+# Unified assistant profile. Public craft names are preserved; sections remain grouped by responsibility.
+
+# This file is the canonical home for memory, repository context and review policy.
+
+# Kaskad: durable repository evidence; no credentials or private prompts.
+craft assistant_memory_fields() {
+    yield ["repository", "commit_sha", "issue_number", "pull_request_number", "decision", "evidence_status", "source_url", "recorded_at"]
+}
+
+craft assistant_never_store() {
+    yield ["api_keys", "access_tokens", "passwords", "private_keys", "session_cookies", "personal_secrets", "unredacted_private_payloads"]
+}
+
+craft assistant_memory_retention_mode() {
+    yield "explicit_repository_evidence_only"
+}
+
+# Kaskad: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Kaskad"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Kaskad remains a mathematics-first research corpus and computational-support repository.",
+        "Definitions, axioms, claims, theorems, proofs, counterexamples and citations remain authoritative research material.",
+        "Reaper may orchestrate indexing and evidence records; Pytyliki may own bounded exact computation.",
+        "No engineering change may rewrite a mathematical claim or its epistemic status."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}
+
+# Kaskad: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Exact arithmetic, overflow behavior, rounding mode and units.",
+        "Provenance of datasets, algorithms, reference vectors and source revisions.",
+        "Distinguish proof, finite exhaustive verification, computation and numerical approximation.",
+        "Citation integrity, reproducibility and preservation of mathematical notation.",
+        "Tests for boundaries, counterexamples and deterministic replay."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "source_citation",
+        "algorithm_version",
+        "dataset_digest",
+        "seed",
+        "precision",
+        "rounding_mode",
+        "epistemic_status"
+    ]
+}

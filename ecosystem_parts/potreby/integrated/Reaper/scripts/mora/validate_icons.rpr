@@ -1,0 +1,60 @@
+# Converted from Python: integrated/Reaper/scripts/mora/validate_icons.py
+# Target language: Reaper (.rpr)
+
+# Validate the shared MORA SVG sprite without third-party dependencies.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from xml.etree import ElementTree as ET
+make SVG_NS := "{http://www.w3.org/2000/svg}"
+make REQUIRED := ["mora-home", "mora-grid", "mora-search", "mora-settings", "mora-history", "mora-folder", "mora-terminal", "mora-play", "mora-pause", "mora-stop", "mora-refresh", "mora-check", "mora-alert", "mora-info", "mora-device", "mora-audio", "mora-wave", "mora-proof", "mora-command", "mora-lock", "mora-export", "mora-plus", "mora-close", "mora-back", "mora-chevron", "mora-eye"]
+craft validate_sprite(path) {
+    # py-try
+    make root := ET["parse"](path)["getroot"]()
+    # py-except (OSError, ET.ParseError)
+    yield ["cannot parse SVG sprite: " ++ text(exc)]
+    make errors := []
+    if (root["tag"] != (SVG_NS + "svg")) {
+        make _ := errors["append"]("sprite root must be an SVG element")
+    }
+    make symbols := root["findall"]((SVG_NS + "symbol"))
+    make ids := "[symbol.get('id', '') for symbol in symbols]"
+    if (len(ids) != len(set(ids))) {
+        make _ := errors["append"]("symbol ids must be unique")
+    }
+    if (not REQUIRED["issubset"](set(ids))) {
+        make _ := errors["append"]("sprite is missing required MORA v1 symbol ids")
+    }
+    if (len(symbols) < len(REQUIRED)) {
+        make _ := errors["append"]("sprite needs at least " ++ text(len(REQUIRED)) ++ " symbols")
+    }
+    each symbol in symbols {
+        if (symbol["get"]("viewBox") != "0 0 24 24") {
+            make _ := errors["append"](text(symbol["get"]("id")) ++ ": canonical viewBox must be 0 0 24 24")
+        }
+        if (not list(symbol)) {
+            make _ := errors["append"](text(symbol["get"]("id")) ++ ": symbol must contain vector geometry")
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--sprite", true)
+    make args := parser["parse_args"]()
+    make errors := validate_sprite(Path(args["sprite"]))
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "MORA_ICONOGRAPHY_V1:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

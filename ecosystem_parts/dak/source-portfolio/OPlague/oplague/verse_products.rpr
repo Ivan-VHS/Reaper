@@ -1,0 +1,104 @@
+# Converted from Python: source-portfolio/OPlague/oplague/verse_products.py
+# Target language: Reaper (.rpr)
+
+# Read-only access to the verse-derived OPlague product portfolio.
+#
+# The registry is planning metadata, not evidence that every described product ships.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make _REGISTRY_PATH := ((Path(__file__)["resolve"]()["parents"][1] / "data") / "verse-product-registry.v1.json")
+make _SCHEMA_ID := "ivan-vhs.verse-product-registry/v1"
+make _EXPECTED_COUNT := 44
+make _ALLOWED_KINDS := ["application", "framework", "tool"]
+make _ALLOWED_STATUS := "specified-not-implemented"
+# class ProductRegistryError(ValueError)
+# Raised when the product registry violates its versioned contract.
+# class ProductDefinition
+# py-ann: product_id: str
+# py-ann: source_line_id: str
+# py-ann: slug: str
+# py-ann: name: str
+# py-ann: product_kind: str
+# py-ann: source_concept: str
+# py-ann: functional_scope: str
+# py-ann: native_stack: str
+# py-ann: implementation_status: str
+# py-ann: safety_boundary: str
+craft _required_text(record, field, index) {
+    make value := record["get"](field)
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ProductRegistryError(f'product[{index}].{field} must be a non-empty string')
+    }
+    yield value
+}
+
+craft load_product_catalog(path) {
+    # Load and validate the complete 44-entry registry without executing payloads.
+    make registry_path := (path or _REGISTRY_PATH)
+    # py-try
+    # py-with: registry_path.open('r', encoding='utf-8')
+    make document := json["load"](stream)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ProductRegistryError(f'cannot read product registry: {exc}') from exc
+    if (not isinstance(document, dict)) {
+        # py-stmt: raise ProductRegistryError('registry root must be an object')
+    }
+    if ((document["get"]("schema") != _SCHEMA_ID) or (document["get"]("version") != 1)) {
+        # py-stmt: raise ProductRegistryError('unsupported product registry schema or version')
+    }
+    if (document["get"]("repository") != "Ivan-VHS/OPlague") {
+        # py-stmt: raise ProductRegistryError('registry repository identity mismatch')
+    }
+    if (document["get"]("total_products") != _EXPECTED_COUNT) {
+        # py-stmt: raise ProductRegistryError('total_products must equal 44')
+    }
+    make records := document["get"]("products")
+    if ((not isinstance(records, list)) or (len(records) != _EXPECTED_COUNT)) {
+        # py-stmt: raise ProductRegistryError('products must contain exactly 44 entries')
+    }
+    make result := []
+    make seen_ids := set()
+    make seen_lines := set()
+    each _item in enumerate(records) {
+        if (not isinstance(record, dict)) {
+            # py-stmt: raise ProductRegistryError(f'product[{index}] must be an object')
+        }
+        make product_id := _required_text(record, "product_id", index)
+        make source_line_id := _required_text(record, "source_line_id", index)
+        make product_kind := _required_text(record, "product_kind", index)
+        make implementation_status := _required_text(record, "implementation_status", index)
+        if (product_id != "OPlague-" ++ text(source_line_id)) {
+            # py-stmt: raise ProductRegistryError(f'product[{index}] identity does not match its source line')
+        }
+        if ((source_line_id in seen_lines) or (product_id in seen_ids)) {
+            # py-stmt: raise ProductRegistryError(f'duplicate product or source line: {product_id}')
+        }
+        if (not (product_kind in _ALLOWED_KINDS)) {
+            # py-stmt: raise ProductRegistryError(f'unsupported product kind: {product_kind}')
+        }
+        if (implementation_status != _ALLOWED_STATUS) {
+            # py-stmt: raise ProductRegistryError(f'invalid implementation status: {implementation_status}')
+        }
+        make _ := seen_ids["add"](product_id)
+        make _ := seen_lines["add"](source_line_id)
+        make _ := result["append"](ProductDefinition(product_id, source_line_id, _required_text(record, "slug", index), _required_text(record, "name", index), product_kind, _required_text(record, "source_concept", index), _required_text(record, "functional_scope", index), _required_text(record, "native_stack", index), implementation_status, _required_text(record, "safety_boundary", index)))
+    }
+    make expected_lines := "{f'L{i:02d}' for i in range(1, 45)}"
+    if (seen_lines != expected_lines) {
+        # py-stmt: raise ProductRegistryError('source lines must cover L01 through L44 exactly once')
+    }
+    yield tuple(result)
+}
+
+craft find_product(product_id, path) {
+    # Return one product by stable identity; unknown identifiers return None.
+    yield next("(item for item in load_product_catalog(path) if item.product_id == product_id)", nothing)
+}
+
+craft products_for_source_line(source_line_id, path) {
+    # Return all products derived from a source line (one per repository portfolio).
+    yield tuple("(item for item in load_product_catalog(path) if item.source_line_id == source_line_id)")
+}

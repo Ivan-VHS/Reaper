@@ -1,0 +1,46 @@
+# DIND — Reaper source entry point.
+import "studio/boot.rpr" as boot
+import "generation/orchestrator.rpr" as generation
+import "generation/host_bridge.rpr" as host_bridge
+import "src/dind_main.rpr" as prompt_video
+import "native_gui/boot.rpr" as native_gui
+
+craft main() {
+    make report := boot.startup_report()
+    make native_report := native_gui.native_gui_startup_report()
+    emit "DIND — Digital Image & Narrative Director"
+    emit "CINEMATIC NOIR / Reaper .rpr"
+    emit "Studio state: " ++ text(report[0])
+    emit "Workspace panels: " ++ text(report[1])
+    emit "Backend gates: " ++ text(report[2])
+    emit "Semantic screens: " ++ text(report[3])
+    emit "UX checks: " ++ text(report[4]) ++ "/" ++ text(report[5])
+    emit "Prompt-to-video stages: " ++ text(report[6])
+    emit "Video inference state: " ++ text(generation.generation_dispatch_boundary()[0])
+    emit "Host dispatch state: " ++ text(host_bridge.host_dispatch_state()[0])
+    emit "Prompt video engine: " ++ prompt_video.dind_version()
+    emit "Advanced video engine: " ++ prompt_video.advanced_engine_version()
+    emit "Prompt storyboard schema: " ++ prompt_video.health_contract()["prompt_schema"]
+    emit "Video job schema: " ++ prompt_video.health_contract()["job_schema"]
+    emit "Native GUI checks: " ++ text(native_report[1]) ++ "/" ++ text(native_report[2])
+    emit "Native GUI state: " ++ text(native_report[0])
+
+    make launch_choice := lower(trim(ask("Open native DIND Studio window? [yes/no]: ")))
+    when launch_choice == "yes" or launch_choice == "y" {
+        make library_path := trim(ask("Trusted DIND Host Adapter library path (.dll/.so): "))
+        when size(library_path) == 0 {
+            emit "Native launch cancelled: no host library path supplied."
+        } otherwise {
+            make native_result := native_gui.launch_native_studio(library_path, "dind-main-session")
+            when native_result[0] == "host-opened" {
+                emit "Native window confirmed by the host: " ++ text(native_result[2][3])
+                yield ["studio-running", report, native_result]
+            } otherwise {
+                emit "Native window was not confirmed: " ++ text(native_result)
+            }
+        }
+    }
+    yield report
+}
+
+main()

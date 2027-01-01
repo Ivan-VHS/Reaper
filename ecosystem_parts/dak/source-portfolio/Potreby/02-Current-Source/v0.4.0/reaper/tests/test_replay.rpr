@@ -1,0 +1,53 @@
+# POTREBY replay/time/scene contracts — execute with the Reaper v1 reference runtime.
+
+import "../source/potreby_engine.rpr" as engine
+import "../source/potreby_replay.rpr" as replay
+import "../source/potreby_time.rpr" as time
+import "../source/potreby_scene.rpr" as scene
+import "../source/potreby_data.rpr" as data
+
+make clock := time["make_clock"]()
+make advanced := time["advance_clock"](clock, 16667)
+assert(advanced[0] == 1 and advanced[1] == 20 and advanced[2] == 1,
+       "integer clock must retain the fractional 60 Hz remainder")
+assert(time["ticks_for_milliseconds"](1000) == 60,
+       "one thousand milliseconds must map to sixty ticks")
+assert(time["microseconds_at_tick"](60) == 1000000,
+       "tick sixty must land on one second")
+
+make helios := scene["scene_layers"]("helios")
+make industar := scene["scene_layers"]("industar")
+assert(scene["layers_valid"](helios), "Helios layers must have stable increasing depth")
+assert(scene["layers_valid"](industar), "Industar layers must have stable increasing depth")
+assert((scene["scene_layers"]("missing") :: size()) == 0,
+       "unknown scene profiles must not return fabricated layers")
+make offset := scene["layer_offset"](100, 50, helios[2])
+assert(offset[0] == 50 and offset[1] == 12,
+       "parallax offsets must use Q16 integer scaling")
+
+make header := replay["make_replay_header"](7331, 1, 1, 2)
+assert(replay["replay_header_valid"](header), "replay header must validate")
+assert(replay["input_packet_valid"]([0, false, 3]), "valid input packet must pass")
+assert(not replay["input_packet_valid"]([2, false, 0]), "axis outside -1/0/1 must fail")
+assert(not replay["input_packet_valid"]([0, 0, 0]), "non-boolean guard must fail")
+assert(not replay["input_packet_valid"]([0, false, 4]), "unknown button edge must fail")
+
+make p1_input := [1, false, 0]
+make p2_input := [0, false, 0]
+make initial_world := engine["make_world"](1, 2, 1)
+make recorded_world := engine["step_world"](initial_world, p1_input, p2_input)
+make record := replay["make_replay_frame"](recorded_world[2], p1_input, p2_input, recorded_world)
+make replayed_world := replay["apply_replay_frame"](initial_world, record)
+assert(replay["replay_frame_matches"](record, replayed_world),
+       "replayed inputs must reproduce the recorded checksum")
+make corrupted := [record[0], record[1], record[2], record[3] + 1]
+assert(not replay["replay_frame_matches"](corrupted, replayed_world),
+       "checksum corruption must be detected")
+assert(data["move_definition"]("ivan", 1)[5] == 52,
+       "light damage must use integer-only move data")
+assert(data["move_definition"]("ivan", 2)[5] == 87,
+       "heavy damage must use integer-only move data")
+assert(data["fighter_stats"]("kurt")[5] == 48,
+       "existing Kurt special-meter balance must remain unchanged")
+
+emit "POTREBY_REPLAY_SCENE_INTEGER_TESTS: PASS"

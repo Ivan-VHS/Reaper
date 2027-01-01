@@ -1,0 +1,17 @@
+# VentuSample / dsp / cutoff_hz
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 20..96000. Host adapters must supply verified values.
+export craft validate_cutoff_hz(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 20 or value > 96000 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_cutoff_hz(20) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_cutoff_hz(96000) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_cutoff_hz(19) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_cutoff_hz(96001) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_cutoff_hz("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_cutoff_hz(20.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_DSP_CUTOFF_HZ:PASS"

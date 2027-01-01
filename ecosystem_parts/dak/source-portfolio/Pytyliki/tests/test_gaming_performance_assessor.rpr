@@ -1,0 +1,74 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_gaming_performance_assessor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.gaming_performance_assessor import GamingAssessmentError, assess_game_session, to_dakos_capability_evidence
+# class GamingPerformanceAssessorTests(unittest.TestCase)
+craft GamingPerformanceAssessorTests__test_summarizes_measured_host_pressure_without_per_process_claims(self) {
+    make report := assess_game_session([{"cpu_percent": 20, "memory_percent": 55, "swap_percent": 0}, {"cpu_percent": 96, "memory_percent": 93, "swap_percent": 35}, {"cpu_percent": 84, "memory_percent": 88, "swap_percent": 12}], "sample-game")
+    make _ := self["assertEqual"](report["schema"], "pytyliki.gaming-performance-assessment.v1")
+    make _ := self["assertEqual"](report["metrics"]["cpu_percent"]["maximum"], 96.0)
+    make _ := self["assertEqual"](report["metrics"]["memory_percent"]["p95"], 93.0)
+    make _ := self["assertEqual"](report["scope"], "whole_host")
+    make _ := self["assertFalse"](report["per_process_attribution"])
+    make _ := self["assertFalse"](report["host_settings_changed"])
+}
+
+craft GamingPerformanceAssessorTests__test_computes_frame_time_and_low_fps_from_measured_values(self) {
+    make report := assess_game_session([{"cpu_percent": 45, "memory_percent": 60, "swap_percent": 0}], "sample", (([10.0] * 99) + [50.0]))
+    make frame := report["frame_time"]
+    make _ := self["assertEqual"](frame["sample_count"], 100)
+    make _ := self["assertEqual"](frame["average_fps"], 96.15)
+    make _ := self["assertIsNone"](frame["point_one_percent_low_fps"])
+    make _ := self["assertFalse"](frame["point_one_percent_low_available"])
+}
+
+craft GamingPerformanceAssessorTests__test_0_1_low_requires_at_least_one_thousand_frames(self) {
+    make report := assess_game_session([{"cpu_percent": 10, "memory_percent": 20, "swap_percent": 0}], "sample", (([10.0] * 999) + [50.0]))
+    make _ := self["assertEqual"](report["frame_time"]["sample_count"], 1000)
+    make _ := self["assertTrue"](report["frame_time"]["point_one_percent_low_available"])
+}
+
+craft GamingPerformanceAssessorTests__test_exports_only_measured_metrics_to_dakos(self) {
+    make report := assess_game_session([{"cpu_percent": 55, "memory_percent": 60, "swap_percent": 0}], "sample")
+    make document := to_dakos_capability_evidence(report)
+    make _ := self["assertEqual"](document["schema"], "dakos.gaming-provider-evidence.v1")
+    make _ := self["assertTrue"](document["capabilities"]["cpu_telemetry"]["available"])
+    make _ := self["assertTrue"](document["capabilities"]["memory_pressure"]["available"])
+    make _ := self["assertTrue"](document["capabilities"]["swap_metrics"]["available"])
+    make _ := self["assertFalse"](document["capabilities"]["frame_time"]["available"])
+    make _ := self["assertFalse"](document["system_mutations_performed"])
+}
+
+craft GamingPerformanceAssessorTests__test_rejects_mutating_or_malformed_report(self) {
+    make report := assess_game_session([{}], "sample")
+    # py-assign: report['host_settings_changed'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(GamingAssessmentError)
+    make _ := to_dakos_capability_evidence(report)
+}
+
+craft GamingPerformanceAssessorTests__test_missing_metrics_remain_unknown(self) {
+    make report := assess_game_session([{}], "sample")
+    make _ := self["assertIsNone"](report["metrics"]["cpu_percent"]["p95"])
+    make _ := self["assertIsNone"](report["frame_time"])
+    make _ := self["assertTrue"](any("('remain unknown' in item for item in report['recommendations'])"))
+}
+
+craft GamingPerformanceAssessorTests__test_rejects_bad_values_and_unbounded_input(self) {
+    # py-with: self.assertRaises(GamingAssessmentError)
+    make _ := assess_game_session([{"cpu_percent": 101}], "sample")
+    # py-with: self.assertRaises(GamingAssessmentError)
+    make _ := assess_game_session([{"memory_percent": float("nan")}], "sample")
+    # py-with: self.assertRaises(GamingAssessmentError)
+    make _ := assess_game_session([{}], "sample", [0.001])
+    # py-with: self.assertRaises(GamingAssessmentError)
+    make _ := assess_game_session([], "sample")
+    # py-with: self.assertRaises(GamingAssessmentError)
+    make _ := assess_game_session([{}], "sample", {"fan_rpm": 1000})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

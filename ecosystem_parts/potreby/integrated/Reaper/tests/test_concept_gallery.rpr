@@ -1,0 +1,35 @@
+# Converted from Python: integrated/Reaper/tests/test_concept_gallery.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make GALLERY := (((ROOT / "examples") / "advanced") / "concept_gallery")
+make EXPECTED_EXAMPLE_COUNT := 30
+craft run_gallery_example(path) {
+    make output := []
+    make source := path["read_text"]("utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(path))
+    yield output
+}
+
+# class ReaperConceptGalleryTests(unittest.TestCase)
+craft ReaperConceptGalleryTests__test_gallery_contains_the_full_expansion(self) {
+    make examples := sorted(GALLERY["glob"]("*.rpr"))
+    make _ := self["assertEqual"](len(examples), EXPECTED_EXAMPLE_COUNT)
+}
+
+craft ReaperConceptGalleryTests__test_every_gallery_example_executes_and_reports_its_marker(self) {
+    make examples := sorted(GALLERY["glob"]("*.rpr"))
+    each path in examples {
+        # py-with: self.subTest(example=path.stem)
+        make expected := (("REAPER_CONCEPT_" + path["stem"]["upper"]()) + ":PASS")
+        make _ := self["assertEqual"](run_gallery_example(path), [expected])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

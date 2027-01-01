@@ -1,0 +1,67 @@
+# Root-kernel integration bridge for the DAK Sovereign Reaper policy pack.
+# The root kernel keeps its qualified native mechanisms; this bridge composes
+# their admission contracts with the DAK-owned Reaper policy layer.
+
+import "../../DAK/kernel/sovereign_kernel_v1.rpr" as sovereign
+
+export craft contract_version() {
+    yield sovereign["contract_version"]()
+}
+
+export craft component_contracts_valid() {
+    yield sovereign["component_contracts_valid"]()
+}
+
+export craft boot_admission(info, regions, phases, cpu_profile) {
+    yield sovereign["boot_admission"](info, regions, phases, cpu_profile)
+}
+
+export craft dispatch_admission(task, selected_task,
+                                old_address_space, new_address_space) {
+    yield sovereign["dispatch_admission"](
+        task, selected_task, old_address_space, new_address_space
+    )
+}
+
+export craft physical_frame_admission(regions, reservations, base,
+                                      page_bytes, owner_pid) {
+    yield sovereign["physical_frame_admission"](
+        regions, reservations, base, page_bytes, owner_pid
+    )
+}
+
+export craft vm_mapping_admission(virtual_base, physical_base, bytes, permissions) {
+    yield sovereign["vm_mapping_admission"](
+        virtual_base, physical_base, bytes, permissions
+    )
+}
+
+export craft process_spawn_admission(parent, child) {
+    yield sovereign["process_spawn_admission"](parent, child)
+}
+
+export craft ipc_admission(message, queue_items, queue_bytes,
+                           item_limit, byte_limit) {
+    yield sovereign["ipc_admission"](
+        message, queue_items, queue_bytes, item_limit, byte_limit
+    )
+}
+
+export craft syscall_table_admission(table) {
+    yield sovereign["syscall_table_admission"](table)
+}
+
+export craft driver_admission(descriptor, granted, controller) {
+    yield sovereign["driver_admission"](descriptor, granted, controller)
+}
+
+export craft filesystem_mount_admission(superblock, mount_id, read_only,
+                                        grants) {
+    yield sovereign["filesystem_mount_admission"](
+        superblock, mount_id, read_only, grants
+    )
+}
+
+export craft user_image_admission(image) {
+    yield sovereign["user_image_admission"](image)
+}

@@ -1,0 +1,227 @@
+# Reaper-owned deterministic image-layout planner.
+# Component descriptor: [name, requested_size_bytes, optional_type].
+# Plan: [schema, sector_size, alignment, image_size, partitions, write_performed, bootability_verified].
+# Partition: [index, name, type, start, end_exclusive, start_sector, sector_count, size_bytes, alignment].
+# This module calculates metadata only; it never opens or writes an image.
+
+make IMAGE_LAYOUT_SCHEMA := "dak.image-layout.v1"
+make MAX_PARTITIONS := 64
+make MAX_IMAGE_BYTES := 68719476736
+make MAX_ALIGNMENT_BYTES := 16777216
+
+export craft integer_in_range(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft identifier_valid(value) {
+    when kind(value) != "text" or size(value) < 1 or size(value) > 32 {
+        yield false
+    }
+    make first := value[0]
+    when first < "a" or first > "z" {
+        yield false
+    }
+    each char in value {
+        when not ((char >= "a" and char <= "z") or
+                  (char >= "0" and char <= "9") or
+                  char == "_" or char == "-") {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft sector_size_valid(value) {
+    yield integer_in_range(value, 1, 4096) and
+        (value == 512 or value == 1024 or value == 2048 or value == 4096)
+}
+
+export craft power_of_two(value) {
+    when not integer_in_range(value, 1, MAX_ALIGNMENT_BYTES) {
+        yield false
+    }
+    vary remaining := value
+    loop while remaining > 1 {
+        when remaining % 2 != 0 {
+            yield false
+        }
+        change remaining := remaining // 2
+    }
+    yield true
+}
+
+export craft align_up(value, alignment) {
+    when not integer_in_range(value, 0, MAX_IMAGE_BYTES) or
+        not integer_in_range(alignment, 1, MAX_ALIGNMENT_BYTES) or
+        not power_of_two(alignment) {
+        yield -1
+    }
+    make remainder := value % alignment
+    when remainder == 0 {
+        yield value
+    }
+    make delta := alignment - remainder
+    when value > MAX_IMAGE_BYTES - delta {
+        yield -1
+    }
+    yield value + delta
+}
+
+export craft plan_image(components, sector_size, alignment_bytes, first_usable_byte) {
+    when kind(components) != "list" or size(components) < 1 or size(components) > MAX_PARTITIONS {
+        yield ["ERR", "partition-count-invalid"]
+    }
+    when not sector_size_valid(sector_size) {
+        yield ["ERR", "sector-size-invalid"]
+    }
+    when not power_of_two(alignment_bytes) or alignment_bytes % sector_size != 0 {
+        yield ["ERR", "alignment-invalid"]
+    }
+    when not integer_in_range(first_usable_byte, 1, MAX_IMAGE_BYTES) or
+        first_usable_byte % sector_size != 0 {
+        yield ["ERR", "first-usable-offset-invalid"]
+    }
+
+    vary cursor := align_up(first_usable_byte, alignment_bytes)
+    when cursor < 0 {
+        yield ["ERR", "initial-alignment-overflow"]
+    }
+
+    vary names := []
+    vary partitions := []
+    vary index := 0
+    each component in components {
+        when kind(component) != "list" or size(component) < 2 or size(component) > 3 {
+            yield ["ERR", "component-shape-invalid"]
+        }
+        make name := component[0]
+        when not identifier_valid(name) {
+            yield ["ERR", "partition-name-invalid"]
+        }
+        vary duplicate := false
+        each previous_name in names {
+            when previous_name == name {
+                change duplicate := true
+            }
+        }
+        when duplicate {
+            yield ["ERR", "duplicate-partition-name", name]
+        }
+
+        make requested_size := component[1]
+        when not integer_in_range(requested_size, 1, MAX_IMAGE_BYTES) {
+            yield ["ERR", "partition-size-invalid", name]
+        }
+        vary part_type := "data"
+        when size(component) == 3 {
+            change part_type := component[2]
+        }
+        when not identifier_valid(part_type) {
+            yield ["ERR", "partition-type-invalid", name]
+        }
+
+        make start := align_up(cursor, alignment_bytes)
+        make rounded_size := align_up(requested_size, sector_size)
+        when start < 0 or rounded_size < 0 or start > MAX_IMAGE_BYTES - rounded_size {
+            yield ["ERR", "image-size-limit-exceeded"]
+        }
+        make end_exclusive := start + rounded_size
+        when end_exclusive > MAX_IMAGE_BYTES {
+            yield ["ERR", "image-size-limit-exceeded"]
+        }
+
+        change partitions := push(partitions, [
+            index + 1, name, part_type, start, end_exclusive,
+            start // sector_size, rounded_size // sector_size,
+            rounded_size, alignment_bytes
+        ])
+        change names := push(names, name)
+        change cursor := end_exclusive
+        change index := index + 1
+    }
+
+    make image_size := align_up(cursor, alignment_bytes)
+    when image_size < 0 {
+        yield ["ERR", "final-alignment-overflow"]
+    }
+    yield ["OK", [
+        IMAGE_LAYOUT_SCHEMA, sector_size, alignment_bytes, image_size,
+        partitions, false, false
+    ]]
+}
+
+export craft validate_layout(plan) {
+    when kind(plan) != "list" or size(plan) != 7 or plan[0] != IMAGE_LAYOUT_SCHEMA {
+        yield false
+    }
+    make sector_size := plan[1]
+    make alignment_bytes := plan[2]
+    make image_size := plan[3]
+    make partitions := plan[4]
+    when not sector_size_valid(sector_size) or
+        not power_of_two(alignment_bytes) or alignment_bytes % sector_size != 0 {
+        yield false
+    }
+    when not integer_in_range(image_size, 1, MAX_IMAGE_BYTES) or image_size % alignment_bytes != 0 {
+        yield false
+    }
+    when kind(partitions) != "list" or size(partitions) < 1 or size(partitions) > MAX_PARTITIONS {
+        yield false
+    }
+    when plan[5] != false or plan[6] != false {
+        yield false
+    }
+
+    vary names := []
+    vary previous_end := -1
+    vary expected_index := 1
+    each partition in partitions {
+        when kind(partition) != "list" or size(partition) != 9 {
+            yield false
+        }
+        when not integer_in_range(partition[0], 1, MAX_PARTITIONS) or partition[0] != expected_index {
+            yield false
+        }
+        when not identifier_valid(partition[1]) or not identifier_valid(partition[2]) {
+            yield false
+        }
+        vary duplicate := false
+        each previous_name in names {
+            when previous_name == partition[1] {
+                change duplicate := true
+            }
+        }
+        when duplicate {
+            yield false
+        }
+        when not integer_in_range(partition[3], 0, MAX_IMAGE_BYTES) or
+            not integer_in_range(partition[4], 1, MAX_IMAGE_BYTES) or
+            not integer_in_range(partition[5], 0, MAX_IMAGE_BYTES) or
+            not integer_in_range(partition[6], 1, MAX_IMAGE_BYTES) or
+            not integer_in_range(partition[7], 1, MAX_IMAGE_BYTES) or
+            partition[8] != alignment_bytes {
+            yield false
+        }
+        when partition[4] <= partition[3] or
+            (previous_end >= 0 and partition[3] < previous_end) {
+            yield false
+        }
+        when partition[3] % sector_size != 0 or
+            partition[4] % sector_size != 0 or
+            partition[3] % alignment_bytes != 0 {
+            yield false
+        }
+        when partition[5] != partition[3] // sector_size or
+            partition[6] != (partition[4] - partition[3]) // sector_size or
+            partition[7] != partition[4] - partition[3] {
+            yield false
+        }
+        change previous_end := partition[4]
+        change names := push(names, partition[1])
+        change expected_index := expected_index + 1
+    }
+    when previous_end < 0 or image_size < previous_end {
+        yield false
+    }
+    yield true
+}

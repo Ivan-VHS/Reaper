@@ -1,0 +1,202 @@
+# DIND — Digital Image & Narrative Director.
+# Reaper reference-runtime project facade and production-policy core.
+# Pixel decoding, encoding, GPU rendering and a live GUI require real host backends.
+
+import "dind/core.rpr" as core
+import "dind/timeline.rpr" as timeline
+import "dind/animation.rpr" as animation
+import "dind/pipeline.rpr" as pipeline
+
+export craft dind_version() {
+    yield "0.1.0"
+}
+
+export craft dind_starter_project() {
+    make sequence := [
+        "dind.sequence.v1",
+        "sequence.main",
+        1920,
+        1080,
+        24,
+        1,
+        1440,
+        "Rec.709",
+        10,
+        false
+    ]
+    make tracks := [
+        ["dind.track.v1", "track.video.01", "Picture", "video", 0, false, false, false, true, 1.0],
+        ["dind.track.v1", "track.animation.01", "Animation", "animation", 1, false, false, false, true, 1.0],
+        ["dind.track.v1", "track.audio.01", "Dialogue / Sound", "audio", 2, false, false, false, true, 1.0],
+        ["dind.track.v1", "track.matte.01", "Mattes", "matte", 3, false, false, false, true, 1.0],
+        ["dind.track.v1", "track.subtitle.01", "Subtitles", "subtitle", 4, false, false, false, true, 1.0]
+    ]
+    make render_profile := [
+        "dind.render-profile.v1",
+        "master-prores-422",
+        "mov",
+        "ProRes 422",
+        1920,
+        1080,
+        24,
+        1,
+        10,
+        "Rec.709",
+        false,
+        false
+    ]
+    yield [
+        "dind.project.v1",
+        "project.untitled",
+        "Untitled Feature",
+        sequence,
+        tracks,
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        render_profile
+    ]
+}
+
+export craft dind_project_valid(project) {
+    when kind(project) != "list" or size(project) != 13 {
+        yield false
+    }
+    when project[0] != "dind.project.v1" or not core["dind_non_empty_text"](project[1], 96) or not core["dind_non_empty_text"](project[2], 256) {
+        yield false
+    }
+    when not timeline["dind_timeline_valid"](project[3], project[4], project[5], project[6]) {
+        yield false
+    }
+    when not animation["dind_shots_valid"](project[7], project[3]) {
+        yield false
+    }
+    when not animation["dind_storyboard_panels_valid"](project[8], project[7], project[3]) {
+        yield false
+    }
+    when not animation["dind_exposure_sheet_valid"](project[9], project[3][6]) {
+        yield false
+    }
+    when not animation["dind_keyframes_valid"](project[10], project[3]) {
+        yield false
+    }
+    when not pipeline["dind_jobs_valid"](project[11]) {
+        yield false
+    }
+    when not pipeline["dind_render_profile_valid"](project[12]) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_release_readiness(project) {
+    make project_ok := dind_project_valid(project)
+    make capabilities := core["dind_capability_catalog"]()
+    make required := [
+        "dind.media.decode",
+        "dind.media.encode",
+        "dind.gpu.render",
+        "dind.vfx.execute",
+        "dind.color.aces",
+        "dind.ui.renderer",
+        "dind.asset.store",
+        "dind.autosave",
+        "dind.audio.adapter",
+        "dind.render.farm"
+    ]
+    vary gates := []
+    vary blockers := []
+    when project_ok {
+        change gates := push(gates, ["project-model", true, "validated"])
+    } otherwise {
+        change gates := push(gates, ["project-model", false, "invalid"])
+        change blockers := push(blockers, "project-model-invalid")
+    }
+    each requirement in required {
+        make ready := core["dind_capability_ready"](capabilities, requirement)
+        when ready {
+            change gates := push(gates, [requirement, true, "implemented"])
+        } otherwise {
+            change gates := push(gates, [requirement, false, "backend-not-connected"])
+            change blockers := push(blockers, requirement)
+        }
+    }
+    yield [
+        "dind.release-report.v1",
+        project_ok,
+        size(blockers) == 0,
+        gates,
+        blockers
+    ]
+}
+
+export craft dind_studio_manifest() {
+    yield [
+        "dind.studio-manifest.v1",
+        dind_version(),
+        core["dind_ui_manifest"](),
+        core["dind_department_catalog"](),
+        core["dind_capability_catalog"](),
+        pipeline["dind_pipeline_tasks"]()
+    ]
+}
+
+export craft dind_studio_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 6 {
+        yield false
+    }
+    when manifest[0] != "dind.studio-manifest.v1" or manifest[1] != dind_version() {
+        yield false
+    }
+    when not core["dind_ui_manifest_valid"](manifest[2]) or not core["dind_department_catalog_valid"](manifest[3]) or not core["dind_capability_catalog_valid"](manifest[4]) {
+        yield false
+    }
+    make stage_order := pipeline["dind_resolve_order"](manifest[5])
+    yield stage_order[0] == "ok"
+}
+
+export craft dind_project_summary(project) {
+    when not dind_project_valid(project) {
+        yield ["dind.project-summary.v1", false, "invalid-project"]
+    }
+    make sequence := project[3]
+    yield [
+        "dind.project-summary.v1",
+        true,
+        project[1],
+        project[2],
+        sequence[2],
+        sequence[3],
+        sequence[4],
+        sequence[5],
+        sequence[6],
+        size(project[4]),
+        size(project[5]),
+        size(project[6]),
+        size(project[7]),
+        size(project[8]),
+        size(project[9]),
+        size(project[10]),
+        size(project[11])
+    ]
+}
+
+export craft dind_capabilities() {
+    yield core["dind_capability_catalog"]()
+}
+
+export craft dind_departments() {
+    yield core["dind_department_catalog"]()
+}
+
+export craft dind_workspace_manifest() {
+    yield core["dind_ui_manifest"]()
+}
+
+export craft dind_pipeline_order() {
+    yield pipeline["dind_resolve_order"](pipeline["dind_pipeline_tasks"]())
+}

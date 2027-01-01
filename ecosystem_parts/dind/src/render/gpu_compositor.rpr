@@ -1,0 +1,79 @@
+# Linear-light compositing reference math and GPU command-plan contracts.
+# Pixel equations are Reaper reference operations; actual GPU execution is host-owned.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_GPU_COMPOSITE_SCHEMA := "dind.gpu-composite-plan.v1"
+export craft dind_blend_channel(source, destination, mode) {
+    when not core["dind_number"](source, -64, 64) or not core["dind_number"](destination, -64, 64) { yield nothing }
+    when mode == "normal" { yield source }
+    when mode == "multiply" { yield source * destination }
+    when mode == "screen" { yield 1 - (1 - source) * (1 - destination) }
+    when mode == "add" { yield source + destination }
+    when mode == "difference" {
+        when source >= destination { yield source - destination }
+        yield destination - source
+    }
+    when mode == "overlay" {
+        when destination <= 0.5 { yield 2 * source * destination }
+        yield 1 - 2 * (1 - source) * (1 - destination)
+    }
+    yield nothing
+}
+export craft dind_rgba_pixel_valid(pixel) {
+    when kind(pixel) != "list" or size(pixel) != 4 { yield false }
+    each channel in pixel {
+        when not core["dind_number"](channel, -64, 64) { yield false }
+    }
+    yield pixel[3] >= 0 and pixel[3] <= 1
+}
+export craft dind_composite_pixel(source, destination, mode) {
+    when not dind_rgba_pixel_valid(source) or not dind_rgba_pixel_valid(destination) { yield ["ERR", "DIND-COMP-0001", "source or destination pixel is invalid"] }
+    when not contains(["normal", "multiply", "screen", "add", "difference", "overlay"], mode) { yield ["ERR", "DIND-COMP-0002", "blend mode is unsupported"] }
+    make source_alpha := source[3]
+    make destination_alpha := destination[3]
+    make output_alpha := source_alpha + destination_alpha * (1 - source_alpha)
+    when output_alpha == 0 { yield ["OK", [0, 0, 0, 0]] }
+    vary output := []
+    vary channel_index := 0
+    loop while channel_index < 3 {
+        make source_channel := source[channel_index]
+        make destination_channel := destination[channel_index]
+        make blended := dind_blend_channel(source_channel, destination_channel, mode)
+        when blended == nothing { yield ["ERR", "DIND-COMP-0003", "blend calculation failed"] }
+        make source_term := (1 - destination_alpha) * source_alpha * source_channel
+        make destination_term := (1 - source_alpha) * destination_alpha * destination_channel
+        make blend_term := source_alpha * destination_alpha * blended
+        change output := push(output, (source_term + destination_term + blend_term) / output_alpha)
+        change channel_index := channel_index + 1
+    }
+    change output := push(output, output_alpha)
+    yield ["OK", output]
+}
+export craft dind_gpu_composite_plan_new(width, height, pixel_format, pass_count, output_handle) {
+    when not core["dind_integer"](width, 16, 16384) or not core["dind_integer"](height, 16, 16384) { yield ["ERR", "DIND-GPU-0001", "target dimensions are invalid"] }
+    when not contains(["rgba8", "rgba16f", "rgba32f"], pixel_format) or not core["dind_integer"](pass_count, 1, 256) { yield ["ERR", "DIND-GPU-0002", "pixel format or pass count is invalid"] }
+    when not core["dind_identifier"](output_handle, 128) { yield ["ERR", "DIND-GPU-0003", "output handle identity is invalid"] }
+    make bytes_per_pixel := 4
+    when pixel_format == "rgba16f" { change bytes_per_pixel := 8 }
+    when pixel_format == "rgba32f" { change bytes_per_pixel := 16 }
+    make surface_bytes := width * height * bytes_per_pixel
+    yield ["OK", [DIND_GPU_COMPOSITE_SCHEMA, width, height, pixel_format, pass_count, output_handle, surface_bytes, "linear-light-straight-alpha"]]
+}
+export craft dind_gpu_composite_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 8 or plan[0] != DIND_GPU_COMPOSITE_SCHEMA { yield false }
+    when not core["dind_integer"](plan[1], 16, 16384) or not core["dind_integer"](plan[2], 16, 16384) { yield false }
+    when not contains(["rgba8", "rgba16f", "rgba32f"], plan[3]) or not core["dind_integer"](plan[4], 1, 256) { yield false }
+    when not core["dind_identifier"](plan[5], 128) or not core["dind_integer"](plan[6], 1, 4294967296) { yield false }
+    yield plan[7] == "linear-light-straight-alpha"
+}
+export craft dind_gpu_composite_preflight(provider, plan) {
+    when not dind_gpu_composite_plan_valid(plan) { yield ["DENY", "DIND-GPU-0004", "GPU composite plan is invalid"] }
+    yield host["dind_host_admit"](provider, ["gpu.device.enumerate", "gpu.resource.create", "gpu.command.submit", "gpu.fence.wait"])
+}
+export craft dind_gpu_composite_result_valid(plan, result) {
+    when not dind_gpu_composite_plan_valid(plan) or kind(result) != "map" or size(result) != 6 { yield false }
+    when result.schema != "dind.gpu-composite-result.v1" or result.state != "completed" { yield false }
+    when result.output_handle != plan[5] or result.width != plan[1] or result.height != plan[2] { yield false }
+    yield core["dind_integer"](result.fence_generation, 1, 2147483647)
+}

@@ -1,0 +1,129 @@
+# Converted from Python: integrated/DAK/tests/test_repository_mesh_fourfold.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator
+# py-import: from tools.validate_repository_mesh import REGISTRY_PATH, SCHEMA_ID, build_adjacency, collect_four_hop_routes, load_registry, validate_registry
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := ((ROOT / "schemas") / "ivan-vhs-ecosystem-mesh.v1.schema.json")
+craft power_four(matrix) {
+    make size := len(matrix)
+    craft multiply(left, right) {
+        yield "[[sum((left[row][middle] * right[middle][column] for middle in range(size))) for column in range(size)] for row in range(size)]"
+    }
+
+    vary result := "[row[:] for row in matrix]"
+    each _ in range(3) {
+        change result := multiply(result, matrix)
+    }
+    yield result
+}
+
+# class RepositoryMeshFourfoldTests(unittest.TestCase)
+# @classmethod
+craft RepositoryMeshFourfoldTests__setUpClass(cls) {
+    # py-assign: cls.data = load_registry()
+    vary _tmp_assign := load_registry()
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+}
+
+craft RepositoryMeshFourfoldTests__test_registry_matches_json_schema(self) {
+    make errors := sorted(Draft202012Validator(self["schema"])["iter_errors"](self["data"]), "lambda item: list(item.path)")
+    make _ := self["assertEqual"]("[item.message for item in errors]", [])
+    make _ := self["assertEqual"](self["data"]["schema"], SCHEMA_ID)
+}
+
+craft RepositoryMeshFourfoldTests__test_eight_repository_identities_are_preserved(self) {
+    make actual := "{item['id']: item['repository'] for item in self.data['nodes']}"
+    make _ := self["assertEqual"](len(actual), 8)
+    make _ := self["assertEqual"](actual["dak"], "Ivan-VHS/DAK")
+    make _ := self["assertEqual"](actual["reaper"], "Ivan-VHS/Reaper")
+    make _ := self["assertEqual"](actual["kaskad"], "Ivan-VHS/Kaskad")
+    make _ := self["assertEqual"](actual["ynifed"], "Ivan-VHS/Ynifed")
+    make _ := self["assertEqual"](actual["memento"], "Ivan-VHS/MEMENTO")
+}
+
+craft RepositoryMeshFourfoldTests__test_all_edges_have_owners_contracts_and_provenance(self) {
+    make _ := self["assertEqual"](validate_registry(self["data"]), [])
+    make node_ids := "{item['id'] for item in self.data['nodes']}"
+    make edge_ids := "[item['id'] for item in self.data['links']]"
+    make _ := self["assertEqual"](len(edge_ids), len(set(edge_ids)))
+    each edge in self["data"]["links"] {
+        make _ := self["assertIn"](edge["from"], node_ids)
+        make _ := self["assertIn"](edge["to"], node_ids)
+        make _ := self["assertNotEqual"](edge["from"], edge["to"])
+        make _ := self["assertTrue"](edge["contract"])
+        make _ := self["assertTrue"](edge["source_ref"])
+    }
+}
+
+craft RepositoryMeshFourfoldTests__test_kaskad_ynifed_direct_path_is_excluded_by_owner_policy(self) {
+    make pairs := "{(item['from'], item['to']) for item in self.data['links']}"
+    make excluded := "{(item['from'], item['to']) for item in self.data['excluded_links']}"
+    make _ := self["assertNotIn"](["ynifed", "kaskad"], pairs)
+    make _ := self["assertNotIn"](["kaskad", "ynifed"], pairs)
+    make _ := self["assertIn"](["ynifed", "kaskad"], excluded)
+    make _ := self["assertIn"](["kaskad", "ynifed"], excluded)
+}
+
+craft RepositoryMeshFourfoldTests__test_four_recursive_scales_share_the_A4_operator(self) {
+    make recursion := self["data"]["recursion"]
+    make _ := self["assertEqual"](recursion["power"], 4)
+    make _ := self["assertEqual"](recursion["notation"], "A^4")
+    make _ := self["assertEqual"]("[item['scope'] for item in recursion['levels']]", ["component", "subsystem", "repository", "federation-mesh"])
+    make _ := self["assertTrue"](recursion["apply_same_operator_at_each_scope"])
+}
+
+craft RepositoryMeshFourfoldTests__test_reference_composition_counts_exactly_four_edge_walks(self) {
+    make matrix := build_adjacency(self["data"])
+    make result := power_four(matrix)
+    make _ := self["assertEqual"](len(result), 8)
+    make _ := self["assertTrue"](any("(value > 0 for row in result for value in row)"))
+    make _ := self["assertTrue"](all("(len(row) == 8 for row in result)"))
+}
+
+craft RepositoryMeshFourfoldTests__test_four_hop_routes_preserve_weakest_maturity_and_effect_intersection(self) {
+    make summary := collect_four_hop_routes(self["data"])
+    make _ := self["assertGreater"](summary["count"], 0)
+    make _ := self["assertTrue"](summary["count_is_exact"])
+    make _ := self["assertFalse"](summary["truncated"])
+    make edges := "{item['id']: item for item in self.data['links']}"
+    make rank := "{value: index for index, value in enumerate(self.data['recursion']['matrix_rules']['maturity_precedence'])}"
+    each route in summary["examples"] {
+        make _ := self["assertEqual"](len(route["link_ids"]), 4)
+        make _ := self["assertEqual"](len(route["nodes"]), 5)
+        make path_edges := "[edges[item] for item in route['link_ids']]"
+        make weakest := min("(item['maturity'] for item in path_edges)", "lambda value: rank[value]")
+        make allowed := set(path_edges[0]["effects"])
+        each edge in path_edges[slice_range(1, nothing)] {
+            make _ := allowed["intersection_update"](edge["effects"])
+        }
+        make _ := self["assertEqual"](route["maturity"], weakest)
+        make _ := self["assertEqual"](route["effects"], sorted(allowed))
+        make _ := self["assertFalse"](route["runtime_authorized"])
+    }
+}
+
+craft RepositoryMeshFourfoldTests__test_mesh_paths_cannot_enable_side_effects_or_execution(self) {
+    make policy := self["data"]["execution_policy"]
+    make _ := self["assertFalse"](policy["automatic_source_mutation"])
+    make _ := self["assertFalse"](policy["automatic_build"])
+    make _ := self["assertFalse"](policy["automatic_execution"])
+    make _ := self["assertFalse"](policy["runtime_gateway"])
+    make _ := self["assertFalse"](policy["kernel_authority_from_mesh"])
+    make _ := self["assertEqual"](policy["device_access_default"], "read-only")
+    make _ := self["assertEqual"](policy["audio_processing_default"], "offline")
+}
+
+craft RepositoryMeshFourfoldTests__test_expected_registry_file_is_the_source_of_truth(self) {
+    make _ := self["assertTrue"](REGISTRY_PATH["is_file"]())
+    make _ := self["assertEqual"](REGISTRY_PATH["name"], "ivan-vhs-ecosystem-mesh.v1.json")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

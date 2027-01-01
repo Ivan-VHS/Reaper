@@ -1,0 +1,76 @@
+# DIND production mesh v1 — peer contracts, never private-source imports.
+# Reaper owns all DIND application logic. Peer repositories own their domains.
+# This module emits a host hand-off manifest; it does not impersonate live adapters.
+
+export craft production_mesh_catalog() {
+    yield [
+        ["Reaper", "Ivan-VHS/Reaper", "sole_application_logic", "Reaper .rpr", "language/compiler/runtime source", "source-of-truth"],
+        ["Duck", "Ivan-VHS/DAK", "platform_host", "integrations/mora-app.json + DAK/contracts/dak-platform-fabric.v1.json", "OS process, filesystem, GPU and device capability boundary", "contract-only"],
+        ["Pytyliki", "Ivan-VHS/Pytyliki", "host_profile", "integrations/pytyliki/host-profile.v1.json", "read-only CPU, memory, ISA and bounded benchmark evidence", "contract-only"],
+        ["VentuSample", "Ivan-VHS/VentuSample", "audio_production", "integrations/ventusample/audio-exchange.v1.json", "deterministic CINEFORGE sample packs, DSP, multitrack mix and WAV export", "contract-only"],
+        ["OPlague", "Ivan-VHS/OPlague", "device_inventory", "integrations/oplag/device-evidence.v1.json", "read-only display, GPU, audio and capture device evidence", "contract-only"],
+        ["Kaskad", "Ivan-VHS/Kaskad", "render_evidence", "integrations/kaskad/render-evidence.v1.json", "deterministic timebase, frame and render regression evidence", "contract-only"],
+        ["Potreby", "Ivan-VHS/Potreby", "motion_assets", "integrations/potreby/motion-library.v1.json", "source-attributed frame-indexed poses; fighter rig is not the courier model", "contract-only"],
+        ["SAM", "Ivan-VHS/SAM", "release_gate", "integrations/sam/release-gate.v1.json", "fail-closed CI and delivery-release eligibility", "contract-only"],
+        ["Kungen", "Ivan-VHS/Kungen", "production_learning", "integrations/kungen/studio-academy.v1.json", "shot-design training and offline production handbook patterns", "content-model-only"]
+    ]
+}
+
+export craft production_mesh_manifest(project_id, audio_enabled) {
+    when len(trim(project_id)) == 0 { yield ["error", "DIND-MESH-0101", "A project id is required.", []] }
+    yield ["ok", {
+        "schema": "dind.production-mesh-handoff.v1",
+        "project_id": project_id,
+        "application_logic": {
+            "language": "Reaper",
+            "source_extension": ".rpr",
+            "owner": "Ivan-VHS/Reaper",
+            "only_application_logic_language": true
+        },
+        "peer_contracts": [
+            {"repository": "Ivan-VHS/DAK", "role": "Duck platform host", "contract": "integrations/mora-app.json + DAK/contracts/dak-platform-fabric.v1.json", "required_for_execution": true, "runtime_connected": false},
+            {"repository": "Ivan-VHS/Pytyliki", "role": "read-only hardware and performance profile", "contract": "integrations/pytyliki/host-profile.v1.json", "required_for_execution": false, "runtime_connected": false},
+            {"repository": "Ivan-VHS/VentuSample", "role": "CINEFORGE deterministic audio assets and WAV export", "contract": "integrations/ventusample/audio-exchange.v1.json", "required_for_execution": audio_enabled, "runtime_connected": false},
+            {"repository": "Ivan-VHS/OPlague", "role": "read-only device inventory", "contract": "integrations/oplag/device-evidence.v1.json", "required_for_execution": false, "runtime_connected": false},
+            {"repository": "Ivan-VHS/Kaskad", "role": "deterministic render and timebase evidence", "contract": "integrations/kaskad/render-evidence.v1.json", "required_for_execution": false, "runtime_connected": false},
+            {"repository": "Ivan-VHS/Potreby", "role": "source-attributed motion clips and pose manifests", "contract": "integrations/potreby/motion-library.v1.json", "required_for_execution": false, "runtime_connected": false},
+            {"repository": "Ivan-VHS/SAM", "role": "fail-closed release gate", "contract": "integrations/sam/release-gate.v1.json", "required_for_execution": false, "required_for_release": true, "runtime_connected": false},
+            {"repository": "Ivan-VHS/Kungen", "role": "production learning and handbook patterns", "contract": "integrations/kungen/studio-academy.v1.json", "required_for_execution": false, "runtime_connected": false}
+        ],
+        "audio_handoff": {
+            "enabled": audio_enabled,
+            "owner": "Ivan-VHS/VentuSample",
+            "exchange": "WAV stems with explicit sample rate, format, channels, frame start and provenance",
+            "content_roles": ["rain ambience", "distant train accents", "soft transition impacts"],
+            "exchange_stem_variants": ["dry", "wet", "attack", "body", "tail"],
+            "sample_rate_hz": 48000,
+            "sample_format": "pcm_s24le",
+            "channels": 2,
+            "cineforge_prompt_policy": "scene description is metadata; this is deterministic procedural sample generation, not neural text-to-audio",
+            "timeline_owner": "DIND",
+            "dsp_owner": "VentuSample",
+            "expected_project_duration_seconds": 12,
+            "expected_sample_frames_per_channel": 576000
+        },
+        "evidence_handoff": {
+            "kaskad": "attach computational-evidence-envelope.v1 for exact timebase and deterministic regression runs",
+            "pytyliki": "attach pytyliki.report.v1 as read-only host profile",
+            "oplag": "attach oplage.device-snapshot.v1 as read-only device inventory",
+            "sam": "release remains denied until CI, review, provenance and media QC evidence are present"
+        },
+        "policy": [
+            "Do not import private peer source into DIND.",
+            "Only versioned public contracts and permissioned host adapters cross repository boundaries.",
+            "A contract descriptor is not proof of a live runtime connection.",
+            "Unknown or missing evidence blocks final release; it is never silently treated as PASS.",
+            "Peer operations must be read-only unless their own published contract explicitly authorizes the action.",
+            "DAK platform operations are default-deny and require a valid capability reservation."
+        ],
+        "execution_status": "HOST_ADAPTERS_REQUIRED",
+        "plan_is_not_execution": true
+    }]
+}
+
+export craft production_mesh_state() {
+    yield ["contract-defined", "Nine repository roles are described; runtime-connected remains false until each permissioned adapter is installed and passes its conformance suite."]
+}

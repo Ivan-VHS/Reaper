@@ -1,0 +1,188 @@
+import "../../../policy/specs/security/capability_broker.rpr" as capabilities
+import "capsules.rpr" as capsule_model
+
+# Digital Necropolis isolated worker profiles v1.
+# Workers are short-lived service tasks, never copied human identities.
+# The kernel/native supervisor enforces execution, revocation and quotas.
+
+export craft worker_purpose_valid(purpose) {
+    yield purpose == "catalog-index" or purpose == "integrity-scrub" or
+        purpose == "metadata-compare" or purpose == "restore-preflight"
+}
+
+export craft worker_capability_valid(capability) {
+    yield capability == "archive.read" or capability == "archive.index" or
+        capability == "archive.verify" or capability == "archive.derive"
+}
+
+export craft worker_capabilities_valid(requested, parent_capabilities) {
+    when kind(requested) != "list" or kind(parent_capabilities) != "list" {
+        yield false
+    }
+    when size(requested) == 0 or size(requested) > 4 or
+        size(unique(requested)) != size(requested) {
+        yield false
+    }
+    each capability in requested {
+        when not worker_capability_valid(capability) {
+            yield false
+        }
+        when not contains(parent_capabilities, capability) {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Worker tuple:
+# [schema, worker_id, purpose, capabilities, created_day, expires_day,
+#  operation_quota, owner_principal, state].
+export craft worker_valid(worker) {
+    when kind(worker) != "list" or size(worker) != 9 {
+        yield false
+    }
+    when worker[0] != "dak.digital-necropolis.worker.v1" or
+        not capsule_model["safe_text"](worker[1], 128) or not worker_purpose_valid(worker[2]) {
+        yield false
+    }
+    when kind(worker[3]) != "list" or size(worker[3]) == 0 or size(worker[3]) > 4 {
+        yield false
+    }
+    each capability in worker[3] {
+        when not worker_capability_valid(capability) {
+            yield false
+        }
+    }
+    when kind(worker[4]) != "number" or kind(worker[5]) != "number" or
+        worker[4] < 0 or worker[5] <= worker[4] or
+        worker[4] % 1 != 0 or worker[5] % 1 != 0 {
+        yield false
+    }
+    when worker[5] - worker[4] > 30 {
+        yield false
+    }
+    when kind(worker[6]) != "number" or worker[6] < 1 or worker[6] > 1000000 or worker[6] % 1 != 0 {
+        yield false
+    }
+    when not capsule_model["safe_text"](worker[7], 128) {
+        yield false
+    }
+    yield worker[8] == "requested" or worker[8] == "active" or
+        worker[8] == "revoked" or worker[8] == "expired"
+}
+
+export craft worker_request_valid(request, parent_capabilities, current_day_utc) {
+    when kind(request) != "list" or size(request) != 7 {
+        yield false
+    }
+    when request[0] != "dak.digital-necropolis.worker-request.v1" or
+        not capsule_model["safe_text"](request[1], 128) or not worker_purpose_valid(request[2]) {
+        yield false
+    }
+    when not worker_capabilities_valid(request[3], parent_capabilities) {
+        yield false
+    }
+    when kind(request[4]) != "number" or request[4] < 1 or
+        request[4] > 30 or request[4] % 1 != 0 {
+        yield false
+    }
+    when kind(request[5]) != "number" or request[5] < 1 or
+        request[5] > 1000000 or request[5] % 1 != 0 {
+        yield false
+    }
+    when not capsule_model["safe_text"](request[6], 128) or kind(current_day_utc) != "number" or current_day_utc < 0 or current_day_utc % 1 != 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft worker_create_plan(request, parent_capabilities, current_day_utc, grants, principal, confirmed) {
+    when not worker_request_valid(request, parent_capabilities, current_day_utc) {
+        yield ["DENY", "invalid-worker-request"]
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield ["DENY", "explicit-worker-creation-confirmation-required"]
+    }
+    when request[6] != principal {
+        yield ["DENY", "worker-owner-mismatch"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:workers", "archive.worker.manage") {
+        yield ["DENY", "capability-required", "archive.worker.manage"]
+    }
+    make candidate := [
+        "dak.digital-necropolis.worker.v1", request[1], request[2],
+        request[3], current_day_utc, current_day_utc + request[4],
+        request[5], principal, "requested"
+    ]
+    yield ["PLAN_ONLY", "archive.worker.create", candidate]
+}
+
+export craft worker_activate_decision(worker, grants, principal, confirmed) {
+    when not worker_valid(worker) or worker[8] != "requested" {
+        yield ["DENY", "worker-not-requested"]
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield ["DENY", "explicit-worker-activation-confirmation-required"]
+    }
+    when worker[7] != principal {
+        yield ["DENY", "worker-owner-mismatch"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:workers", "archive.worker.manage") {
+        yield ["DENY", "capability-required", "archive.worker.manage"]
+    }
+    yield ["PLAN_ONLY", "archive.worker.activate", [
+        worker[0], worker[1], worker[2], worker[3], worker[4],
+        worker[5], worker[6], worker[7], "active"
+    ]]
+}
+
+export craft worker_operation_decision(worker, operation, current_day_utc, operations_used) {
+    when not worker_valid(worker) or kind(current_day_utc) != "number" or
+        kind(operations_used) != "number" or current_day_utc < 0 or operations_used < 0 or current_day_utc % 1 != 0 or operations_used % 1 != 0 {
+        yield ["DENY", "invalid-worker-state"]
+    }
+    when worker[8] != "active" {
+        yield ["DENY", "worker-not-active"]
+    }
+    when current_day_utc >= worker[5] {
+        yield ["DENY", "worker-expired"]
+    }
+    when operations_used >= worker[6] {
+        yield ["DENY", "worker-quota-exhausted"]
+    }
+    when operation == "read" and contains(worker[3], "archive.read") {
+        yield ["ALLOW", "archive.read"]
+    }
+    when operation == "index" and contains(worker[3], "archive.index") {
+        yield ["ALLOW", "archive.index"]
+    }
+    when operation == "verify" and contains(worker[3], "archive.verify") {
+        yield ["ALLOW", "archive.verify"]
+    }
+    when operation == "derive" and contains(worker[3], "archive.derive") {
+        yield ["ALLOW", "archive.derive"]
+    }
+    yield ["DENY", "worker-capability-not-granted"]
+}
+
+export craft worker_revoke_decision(worker, grants, principal, confirmed) {
+    when not worker_valid(worker) or worker[8] == "revoked" or worker[8] == "expired" {
+        yield ["DENY", "worker-not-revocable"]
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield ["DENY", "explicit-worker-revocation-confirmation-required"]
+    }
+    when worker[7] != principal {
+        yield ["DENY", "worker-owner-mismatch"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:workers", "archive.worker.manage") {
+        yield ["DENY", "capability-required", "archive.worker.manage"]
+    }
+    yield ["PLAN_ONLY", "archive.worker.revoke", [
+        worker[0], worker[1], worker[2], worker[3], worker[4],
+        worker[5], worker[6], worker[7], "revoked"
+    ]]
+}
+
+# This file does not spawn processes. The native DAK service supervisor
+# must authenticate the principal, enforce TTL/quota, and revoke the worker.

@@ -1,0 +1,26 @@
+# VentuSample expression profile adapter.
+# Parameters describe user-selected sound-design intent; they are not mood detection.
+# Native DSP remains in the offline renderer and existing audio callback contracts.
+
+export craft audio_expression_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 or size(profile[0]) > 64 { yield false }
+    when kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "number" { yield false }
+    when profile[1] < 0 or profile[1] > 100 or profile[2] < 0 or profile[2] > 100 or profile[3] < 0 or profile[3] > 100 or profile[4] < 0 or profile[4] > 100 { yield false }
+    yield true
+}
+
+# [profile_id, warmth, intensity, restraint, clarity] — metadata only until renderer mapping is verified.
+export craft audio_expression_admission(profile, selected_explicitly, scope, confirmed) {
+    when not audio_expression_profile_valid(profile) { yield "deny-invalid-profile" }
+    when selected_explicitly != true { yield "deny-implicit-profile-selection" }
+    when scope == "audio_callback" { yield "deny-realtime-callback" }
+    when scope != "offline_worker" { yield "deny-non-offline-scope" }
+    when confirmed != true { yield "deny-user-approval" }
+    yield "admit-offline-expression-metadata"
+}
+
+export craft callback_expression_decision(scope) {
+    when scope == "audio_callback" { yield "deny-expression-work-in-callback" }
+    yield "route-to-offline-owner"
+}

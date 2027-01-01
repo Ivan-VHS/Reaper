@@ -1,0 +1,66 @@
+# Converted from Swift: native/Sources/OPlagueSwift/ArchiveEntryPolicy.swift
+# Target language: Reaper (.rpr)
+
+# swift: import OPlagueCore
+
+# swift: public struct ArchiveLimits: Sendable, Equatable {
+    # swift: public let maxEntries: UInt32
+    # swift: public let maxEntryBytes: UInt64
+    # swift: public let maxTotalBytes: UInt64
+
+    # swift: public init(maxEntries: UInt32, maxEntryBytes: UInt64, maxTotalBytes: UInt64) {
+        # swift: self.maxEntries = maxEntries
+        # swift: self.maxEntryBytes = maxEntryBytes
+        # swift: self.maxTotalBytes = maxTotalBytes
+    }
+}
+
+# swift: public enum ArchiveEntryViolation: Error, Equatable {
+    # swift: case invalidArguments
+    # swift: case pathLength
+    # swift: case absolutePath
+    # swift: case traversalOrEmptyComponent
+    # swift: case unsupportedPathByte
+    # swift: case entryCountExceeded
+    # swift: case entryTooLarge
+    # swift: case totalSizeExceeded
+    # swift: case unknownStatus(Int32)
+}
+
+# / Read-only preflight for archive metadata. It never extracts or executes entries.
+# swift: public enum ArchiveEntryPolicy {
+    # swift: public static func validate(
+        # swift: path: String,
+        # swift: uncompressedBytes: UInt64,
+        # swift: priorTotalBytes: UInt64,
+        # swift: entryIndex: UInt32,
+        # swift: limits: ArchiveLimits
+    # swift: ) throws {
+        vary bytes := Array(path.utf8)
+        vary status := bytes.withUnsafeBufferPointer { buffer in
+            # swift: oplague_archive_entry_check(
+                # swift: buffer.baseAddress.map { UnsafeRawPointer($0).assumingMemoryBound(to: CChar.self) },
+                # swift: buffer.count,
+                # swift: uncompressedBytes,
+                # swift: priorTotalBytes,
+                # swift: limits.maxEntryBytes,
+                # swift: limits.maxTotalBytes,
+                # swift: entryIndex,
+                # swift: limits.maxEntries
+            # swift: )
+        }
+
+        # swift: switch status {
+        # swift: case 0: return
+        # swift: case 1: throw ArchiveEntryViolation.invalidArguments
+        # swift: case 2: throw ArchiveEntryViolation.pathLength
+        # swift: case 3: throw ArchiveEntryViolation.absolutePath
+        # swift: case 4: throw ArchiveEntryViolation.traversalOrEmptyComponent
+        # swift: case 5: throw ArchiveEntryViolation.unsupportedPathByte
+        # swift: case 6: throw ArchiveEntryViolation.entryCountExceeded
+        # swift: case 7: throw ArchiveEntryViolation.entryTooLarge
+        # swift: case 8: throw ArchiveEntryViolation.totalSizeExceeded
+        # swift: default: throw ArchiveEntryViolation.unknownStatus(status)
+        }
+    }
+}

@@ -1,0 +1,306 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/desktop/application_forge.py
+# Target language: Reaper (.rpr)
+
+# Confined, approval-gated materialization of Reaper Application Forge scaffolds.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_FILES := 2048
+make MAX_TOTAL_BYTES := ((8 * 1024) * 1024)
+make MAX_FILE_BYTES := (1024 * 1024)
+make MAX_EVIDENCE_MANIFEST_BYTES := ((4 * 1024) * 1024)
+make MAX_EVIDENCE_FILES := 8192
+make MAX_EVIDENCE_FILE_BYTES := ((64 * 1024) * 1024)
+make MAX_EVIDENCE_TOTAL_BYTES := ((256 * 1024) * 1024)
+make _ALLOWED_ARTIFACT_KINDS := ["contract", "source", "test", "docs", "ci", "build", "package"]
+make _ALLOWED_CHECK_KINDS := ["test", "build", "security", "performance", "accessibility", "offline", "package", "static-analysis"]
+make _ALLOWED_OUTCOMES := ["passed", "failed", "skipped", "unknown"]
+make _COMMIT_RE := re["compile"]("^[0-9a-f]{40}$")
+make _ID_RE := re["compile"]("^[a-z][a-z0-9._-]{0,63}$")
+make _NAME_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+make _DIGEST_RE := re["compile"]("^[0-9a-f]{64}$")
+# class ScaffoldMaterializationError(ValueError)
+# Raised when a scaffold is invalid or explicit write approval is absent.
+craft _validated_relative_path(value) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 512)) {
+        # py-stmt: raise ScaffoldMaterializationError('generated file path must be a non-empty relative POSIX path')
+    }
+    if (value["startswith"](["/", "\\"]) or ("\\" in value) or re["match"]("^[A-Za-z]:", value)) {
+        # py-stmt: raise ScaffoldMaterializationError('generated file path must be a relative POSIX path')
+    }
+    make parts := tuple(value["split"]("/"))
+    if any("(part in {'', '.', '..'} for part in parts)") {
+        # py-stmt: raise ScaffoldMaterializationError('generated file path contains an unsafe path component')
+    }
+    if any("(any((ord(char) < 32 for char in part)) for part in parts)") {
+        # py-stmt: raise ScaffoldMaterializationError('generated file path contains a control character')
+    }
+    yield parts
+}
+
+craft materialize_scaffold(scaffold, workspace_parent) {
+    # Publish a verified scaffold as a new workspace directory.
+    #
+    #     The entire tree is built in a private sibling staging directory. A final
+    #     same-filesystem directory rename publishes it only after all files pass
+    #     validation and have been fsynced. Existing workspaces are never replaced.
+    #
+    if (approved != true) {
+        # py-stmt: raise ScaffoldMaterializationError('explicit --approve-write approval is required')
+    }
+    if ((not isinstance(scaffold, dict)) or (scaffold["get"]("schema") != "reaper.application-forge.scaffold.v1")) {
+        # py-stmt: raise ScaffoldMaterializationError('only a Reaper Application Forge scaffold can be materialized')
+    }
+    if ((not isinstance(workspace_name, str)) or (not _NAME_RE["fullmatch"](workspace_name)) or (workspace_name in [".", ".."])) {
+        # py-stmt: raise ScaffoldMaterializationError('workspace name must be a simple 1-64 character folder name')
+    }
+    # py-try
+    make parent := Path(workspace_parent)["expanduser"]()["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ScaffoldMaterializationError(f'workspace parent does not exist: {error}') from error
+    if (not parent["is_dir"]()) {
+        # py-stmt: raise ScaffoldMaterializationError('workspace parent must be an existing directory')
+    }
+    make files := scaffold["get"]("files")
+    if ((not isinstance(files, list)) or (not ((1 <= len(files)) and (len(files) <= MAX_FILES)))) {
+        # py-stmt: raise ScaffoldMaterializationError(f'scaffold files must contain 1..{MAX_FILES} entries')
+    }
+    make validated := []
+    make seen := set()
+    vary total_bytes := 0
+    each _item in enumerate(files) {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ScaffoldMaterializationError(f'scaffold file {index} must be an object')
+        }
+        make parts := _validated_relative_path(item["get"]("path"))
+        make relative := "/"["join"](parts)
+        if (relative in seen) {
+            # py-stmt: raise ScaffoldMaterializationError(f'duplicate generated file path: {relative}')
+        }
+        make _ := seen["add"](relative)
+        make content := item["get"]("content")
+        make digest := item["get"]("sha256")
+        if (not isinstance(content, str)) {
+            # py-stmt: raise ScaffoldMaterializationError(f'generated file {relative} content must be text')
+        }
+        if ((not isinstance(digest, str)) or (not _DIGEST_RE["fullmatch"](digest))) {
+            # py-stmt: raise ScaffoldMaterializationError(f'generated file {relative} has an invalid SHA-256 digest')
+        }
+        make encoded := content["encode"]("utf-8")
+        if (len(encoded) > MAX_FILE_BYTES) {
+            # py-stmt: raise ScaffoldMaterializationError(f'generated file {relative} exceeds {MAX_FILE_BYTES} bytes')
+        }
+        make actual_digest := hashlib["sha256"](encoded)["hexdigest"]()
+        if (actual_digest != digest) {
+            # py-stmt: raise ScaffoldMaterializationError(f'generated file {relative} failed SHA-256 verification')
+        }
+        change total_bytes := (total_bytes + len(encoded))
+        if (total_bytes > MAX_TOTAL_BYTES) {
+            # py-stmt: raise ScaffoldMaterializationError(f'scaffold exceeds {MAX_TOTAL_BYTES} total bytes')
+        }
+        make _ := validated["append"]([parts, encoded, actual_digest])
+    }
+    vary stage := nothing
+    # py-try
+    change stage := Path(tempfile["mkdtemp"]("." ++ text(workspace_name) ++ ".forge-stage-", parent))
+    each _item in validated {
+        make destination := stage["joinpath"]()
+        make _ := destination["parent"]["mkdir"](true, true)
+        vary flags := bin_op("BitOr", bin_op("BitOr", os["O_WRONLY"], os["O_CREAT"]), os["O_EXCL"])
+        if hasattr(os, "O_NOFOLLOW") {
+            # py-aug: flags |= os.O_NOFOLLOW
+        }
+        make descriptor := os["open"](destination, flags, 384)
+        # py-with: os.fdopen(descriptor, 'wb')
+        make _ := stream["write"](encoded)
+        make _ := stream["flush"]()
+        make _ := os["fsync"](stream["fileno"]())
+    }
+    vary published := nothing
+    each _attempt in range(8) {
+        make candidate := (parent / text(workspace_name) ++ "-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 8)]))
+        if (candidate["exists"]() or candidate["is_symlink"]()) {
+            continue
+        }
+        # py-try
+        make _ := os["rename"](stage, candidate)
+        change published := candidate
+        change stage := nothing
+        break
+        # py-except FileExistsError
+        continue
+    }
+    if (published == nothing) {
+        # py-stmt: raise ScaffoldMaterializationError('could not allocate a unique output workspace name')
+    }
+    yield {"schema": "dakos.application-forge.materialization.v1", "workspace_path": str(published), "file_count": len(validated), "total_bytes": total_bytes, "files": "[{'path': '/'.join(parts), 'sha256': digest, 'bytes': len(encoded)} for parts, encoded, digest in validated]", "publish_mode": "staged-and-atomically-renamed", "approval": "explicit-user-confirmed", "generated_code_executed": false, "existing_workspace_overwritten": false}
+    # py-except OSError
+    # py-stmt: raise ScaffoldMaterializationError(f'could not materialize scaffold: {error}') from error
+    # py-finally
+    if (stage != nothing) {
+        make _ := shutil["rmtree"](stage, true)
+    }
+}
+
+craft scan_workspace(workspace_root) {
+    # Build an inventory from a local Git workspace and its explicit evidence map.
+    #
+    #     File hashes are recomputed from disk. CI/check records are accepted only as
+    #     caller-reported metadata and remain unattested until a trusted verifier is
+    #     integrated. The scanner is read-only and never follows symlinks.
+    #
+    make root_input := Path(workspace_root)["expanduser"]()
+    if root_input["is_symlink"]() {
+        # py-stmt: raise ScaffoldMaterializationError('workspace root must not be a symbolic link')
+    }
+    # py-try
+    make root := root_input["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ScaffoldMaterializationError(f'workspace root does not exist: {error}') from error
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ScaffoldMaterializationError('workspace root must be an existing directory')
+    }
+    # py-try
+    make git := subprocess["run"](["git", "-C", str(root), "rev-parse", "--verify", "HEAD"], true, subprocess["DEVNULL"], true, "utf-8", "replace", 5, false, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise ScaffoldMaterializationError(f'could not inspect local Git HEAD: {error}') from error
+    make head_commit := pick((git["returncode"] == 0), git["stdout"]["strip"]()["lower"](), nothing)
+    if ((head_commit != nothing) and (not _COMMIT_RE["fullmatch"](head_commit))) {
+        # py-stmt: raise ScaffoldMaterializationError('Git returned an invalid HEAD commit identifier')
+    }
+    make manifest_parts := _validated_relative_path(evidence_manifest)
+    make manifest_path := root["joinpath"]()
+    vary current := root
+    each part in manifest_parts {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            # py-stmt: raise ScaffoldMaterializationError('evidence manifest path must not traverse symbolic links')
+        }
+    }
+    if (not manifest_path["exists"]()) {
+        make inventory := {"head_commit": head_commit, "artifacts": [], "checks": []}
+        yield {"schema": "dakos.application-forge.workspace-scan.v1", "workspace_root": str(root), "evidence_manifest": evidence_manifest, "manifest_present": false, "inventory": inventory, "trust_level": "locally-hashed-artifacts-caller-reported-checks", "warnings": ["Evidence map is absent; create .reaper/application-forge-evidence.json and link artifacts to requirement IDs.", "No CI attestation signature or runner identity was verified."]}
+    }
+    if ((not manifest_path["is_file"]()) or (manifest_path["stat"]()["st_size"] > MAX_EVIDENCE_MANIFEST_BYTES)) {
+        # py-stmt: raise ScaffoldMaterializationError('evidence manifest is not a regular file or exceeds 4 MiB')
+    }
+    # py-try
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ScaffoldMaterializationError(f'evidence manifest is invalid: {error}') from error
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != "reaper.application-forge.evidence.v1") or (manifest["get"]("version") != 1) or (set(manifest) - ["schema", "version", "artifacts", "checks"])) {
+        # py-stmt: raise ScaffoldMaterializationError('evidence manifest has an unsupported schema or fields')
+    }
+    make declared_artifacts := manifest["get"]("artifacts", [])
+    make declared_checks := manifest["get"]("checks", [])
+    if ((not isinstance(declared_artifacts, list)) or (len(declared_artifacts) > MAX_EVIDENCE_FILES)) {
+        # py-stmt: raise ScaffoldMaterializationError(f'evidence manifest may contain at most {MAX_EVIDENCE_FILES} artifacts')
+    }
+    if ((not isinstance(declared_checks, list)) or (len(declared_checks) > MAX_EVIDENCE_FILES)) {
+        # py-stmt: raise ScaffoldMaterializationError(f'evidence manifest may contain at most {MAX_EVIDENCE_FILES} checks')
+    }
+    make artifacts := []
+    make seen_paths := set()
+    vary total_bytes := 0
+    each _item in enumerate(declared_artifacts) {
+        if ((not isinstance(entry, dict)) or (set(entry) - ["path", "kind", "requirement_ids"])) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {index} contains invalid fields')
+        }
+        make parts := _validated_relative_path(entry["get"]("path"))
+        make relative := "/"["join"](parts)
+        if ((relative in seen_paths) or (relative == evidence_manifest)) {
+            # py-stmt: raise ScaffoldMaterializationError(f'duplicate or recursive evidence path: {relative}')
+        }
+        make _ := seen_paths["add"](relative)
+        make kind := entry["get"]("kind")
+        if ((not isinstance(kind, str)) or (not (kind in _ALLOWED_ARTIFACT_KINDS))) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {relative} has an unsupported kind')
+        }
+        make requirement_ids := entry["get"]("requirement_ids", [])
+        if ((not isinstance(requirement_ids, list)) or (len(requirement_ids) > 512) or any("(not isinstance(item, str) or not _ID_RE.fullmatch(item) for item in requirement_ids)") or (len(set(requirement_ids)) != len(requirement_ids))) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {relative} has invalid requirement IDs')
+        }
+        make candidate := root["joinpath"]()
+        vary parent := root
+        each part in parts {
+            change parent := (parent / part)
+            if parent["is_symlink"]() {
+                # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {relative} traverses a symbolic link')
+            }
+        }
+        # py-try
+        make resolved := candidate["resolve"](true)
+        make _ := resolved["relative_to"](root)
+        # py-except (OSError, ValueError)
+        # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {relative} escapes or is missing from the workspace') from error
+        if (not resolved["is_file"]()) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {relative} is not a regular file')
+        }
+        make size := resolved["stat"]()["st_size"]
+        if (size > MAX_EVIDENCE_FILE_BYTES) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence artifact {relative} exceeds 64 MiB')
+        }
+        change total_bytes := (total_bytes + size)
+        if (total_bytes > MAX_EVIDENCE_TOTAL_BYTES) {
+            # py-stmt: raise ScaffoldMaterializationError('evidence files exceed the 256 MiB aggregate scan budget')
+        }
+        make digest := hashlib["sha256"]()
+        # py-try
+        vary flags := os["O_RDONLY"]
+        if hasattr(os, "O_NOFOLLOW") {
+            # py-aug: flags |= os.O_NOFOLLOW
+        }
+        make descriptor := os["open"](resolved, flags)
+        # py-with: os.fdopen(descriptor, 'rb')
+        while true {
+            make block := stream["read"]((1024 * 1024))
+            if (not block) {
+                break
+            }
+            make _ := digest["update"](block)
+        }
+        # py-except OSError
+        # py-stmt: raise ScaffoldMaterializationError(f'could not hash evidence artifact {relative}: {error}') from error
+        make _ := artifacts["append"]({"path": relative, "kind": kind, "sha256": digest["hexdigest"](), "requirement_ids": requirement_ids})
+    }
+    make checks := []
+    make seen_checks := set()
+    each _item in enumerate(declared_checks) {
+        make allowed := ["id", "kind", "outcome", "commit_sha", "targets", "requirement_ids"]
+        if ((not isinstance(entry, dict)) or (set(entry) - allowed)) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence check {index} contains invalid fields')
+        }
+        # py-assign: check_id, kind, outcome = (entry.get('id'), entry.get('kind'), entry.get('outcome'))
+        vary _tmp_assign := [entry["get"]("id"), entry["get"]("kind"), entry["get"]("outcome")]
+        make check_id := _tmp_assign[0]
+        make kind := _tmp_assign[1]
+        make outcome := _tmp_assign[2]
+        if ((not isinstance(check_id, str)) or (not check_id) or (len(check_id) > 96) or (check_id in seen_checks) or (not isinstance(kind, str)) or (not (kind in _ALLOWED_CHECK_KINDS)) or (not isinstance(outcome, str)) or (not (outcome in _ALLOWED_OUTCOMES))) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence check {index} has an invalid id, kind or outcome')
+        }
+        make _ := seen_checks["add"](check_id)
+        make commit_sha := entry["get"]("commit_sha")
+        if ((commit_sha != nothing) and ((not isinstance(commit_sha, str)) or (not _COMMIT_RE["fullmatch"](commit_sha)))) {
+            # py-stmt: raise ScaffoldMaterializationError(f'evidence check {check_id} has an invalid commit SHA')
+        }
+        # py-assign: targets, requirement_ids = (entry.get('targets', []), entry.get('requirement_ids', []))
+        change _tmp_assign := [entry["get"]("targets", []), entry["get"]("requirement_ids", [])]
+        make targets := _tmp_assign[0]
+        make requirement_ids := _tmp_assign[1]
+        each _item in [["targets", targets, 32], ["requirement_ids", requirement_ids, 512]] {
+            if ((not isinstance(values, list)) or (len(values) > maximum) or any("(not isinstance(value, str) or not value or len(value) > 128 for value in values)") or (len(set(values)) != len(values))) {
+                # py-stmt: raise ScaffoldMaterializationError(f'evidence check {check_id} has invalid {label}')
+            }
+        }
+        make _ := checks["append"]({"id": check_id, "kind": kind, "outcome": outcome, "commit_sha": commit_sha, "targets": targets, "requirement_ids": requirement_ids})
+    }
+    yield {"schema": "dakos.application-forge.workspace-scan.v1", "workspace_root": str(root), "evidence_manifest": evidence_manifest, "manifest_present": true, "inventory": {"head_commit": head_commit, "artifacts": artifacts, "checks": checks}, "scan_summary": {"artifacts_hashed": len(artifacts), "checks_loaded": len(checks), "bytes_hashed": total_bytes, "git_head_available": (head_commit != nothing)}, "trust_level": "locally-hashed-artifacts-caller-reported-checks", "warnings": ["Artifact hashes were recomputed locally from regular files.", "Check outcomes remain caller-reported; no signed CI attestation or runner identity was verified."]}
+}

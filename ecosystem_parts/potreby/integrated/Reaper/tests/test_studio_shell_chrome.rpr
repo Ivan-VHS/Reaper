@@ -1,0 +1,20 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_shell_chrome.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+# class StudioShellChromeTests(unittest.TestCase)
+craft StudioShellChromeTests__test_reaper_chrome_contract_executes(self) {
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make contract := ((repository_root / "tests") / "studio_shell_chrome.rpr")
+    make result := subprocess["run"]([sys["executable"], "-m", "reaper", str(contract)], repository_root, true, true, false, 20)
+    make _ := self["assertEqual"](result["returncode"], 0, "Reaper shell contract failed.\nstdout:\n" ++ text(result["stdout"]) ++ "\nstderr:\n" ++ text(result["stderr"]))
+    make _ := self["assertIn"]("REAPER_STUDIO_CHROME:PASS", result["stdout"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,44 @@
+# Converted from Python: integrated/Reaper/reaper/apps/text_shield.py
+# Target language: Reaper (.rpr)
+
+# Score incoming text for spam signals and return a review recommendation.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from .application_input import require_array, require_text
+make _URL := re["compile"]("https?://\\S+", re["IGNORECASE"])
+craft run(payload) {
+    make message := require_text(payload["get"]("text"), "text", true)
+    make links_raw := payload["get"]("links")
+    if (links_raw == nothing) {
+        vary links := _URL["findall"](message)
+    } else {
+        vary links := require_array(payload, "links")
+        each _item in enumerate(links) {
+            make _ := require_text(link, "links[" ++ text(index) ++ "]")
+        }
+    }
+    make letters := "[character for character in message if character.isalpha()]"
+    make uppercase_ratio := pick(letters, (sum("(character.isupper() for character in letters)") / len(letters)), 0.0)
+    make banned := payload["get"]("banned_phrases", [])
+    if ((not isinstance(banned, list)) or any("(not isinstance(item, str) for item in banned)")) {
+        # py-stmt: raise ValueError('banned_phrases must be an array of text values')
+    }
+    make matched := "[phrase for phrase in banned if phrase and phrase.casefold() in message.casefold()]"
+    vary score := 0
+    make signals := []
+    if (len(links) > 3) {
+        change score := (score + 40)
+        make _ := signals["append"]("link_count_above_3")
+    }
+    if (uppercase_ratio > 0.75) {
+        change score := (score + 25)
+        make _ := signals["append"]("uppercase_ratio_above_0_75")
+    }
+    if matched {
+        change score := (score + 80)
+        make _ := signals["append"]("banned_phrase_match")
+    }
+    make action := pick((score >= 80), "block", pick((score >= 40), "review", "allow"))
+    yield {"action": action, "score": score, "signals": signals, "matched_phrases": matched, "link_count": len(links), "uppercase_ratio": round(uppercase_ratio, 6)}
+}

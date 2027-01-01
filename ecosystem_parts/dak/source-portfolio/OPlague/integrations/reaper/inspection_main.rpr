@@ -1,0 +1,11 @@
+# Reaper CLI entry point for OPlague's local read-only inspection workflow.
+import "inspection_application.rpr" as inspection
+
+make report := ["case-001", "driver-inventory", "local://snapshot/001", 12, true, true]
+make decision := inspection["inspection_report_decision"](report)
+make export_decision := inspection["local_export_decision"](report)
+emit "OPLAGUE REAPER STATIC INSPECTION"
+emit decision
+emit export_decision
+emit inspection["inspection_operation_decision"]("driver.install")
+emit "OPLAGUE_REAPER_INSPECTION_APP:READY"

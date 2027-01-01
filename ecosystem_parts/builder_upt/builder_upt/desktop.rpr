@@ -1,0 +1,797 @@
+# Converted from Python: builder_upt/desktop.py
+# Target language: Reaper (.rpr)
+
+# Builder-UPT native desktop workbench. Built with Python's Tk toolkit.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import queue
+# py-import: import sys
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from builder_upt.detect import detect_project, inventory
+# py-import: from builder_upt.errors import BuilderError
+# py-import: from builder_upt.executor import run_plan
+# py-import: from builder_upt.manifest import load_manifest
+# py-import: from builder_upt.planner import build_plan
+# py-import: from builder_upt.safety import safe_output_root
+# py-import: from builder_upt.executor import default_cache_root, project_cache_path
+make _SOVEREIGN_UI_DIR := ((Path(__file__)["resolve"]()["parents"][1] / "design-system") / "sovereign")
+if _SOVEREIGN_UI_DIR["is_dir"]() {
+    make _ := sys["path"]["insert"](0, str(_SOVEREIGN_UI_DIR))
+}
+# py-try
+# py-import: from sovereign_tk import apply_sovereign_theme
+# py-except ImportError
+make apply_sovereign_theme := nothing
+make BG := "#08090B"
+make PANEL := "#111417"
+make PANEL_HI := "#171B1F"
+make LINE := "#343A40"
+make TEXT := "#F5F6F4"
+make MUTED := "#A4ACB0"
+make ACCENT := "#F4D34E"
+make GREEN := "#85C99A"
+make RED := "#E17D75"
+# class BuilderWorkbench(tk.Tk)
+craft BuilderWorkbench____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Builder-UPT · Project Foundry")
+    make _ := self["geometry"]("1360x860")
+    make _ := self["minsize"](960, 640)
+    make _ := self["configure"](BG)
+    # py-assign: self.project = None
+    vary _tmp_assign := nothing
+    # py-assign: self.manifest = None
+    change _tmp_assign := nothing
+    # py-assign: self.plan = None
+    change _tmp_assign := nothing
+    # py-assign: self.busy = False
+    change _tmp_assign := false
+    # py-assign: self.cancel_event = threading.Event()
+    change _tmp_assign := threading["Event"]()
+    # py-ann: self.receipt: dict[str, object] | None = None
+    # py-ann: self.events: queue.Queue[tuple[str, object]] = queue.Queue()
+    make _ := self["_style"]()
+    make _ := self["_layout"]()
+    make _ := self["_set_pipeline"]("INSPECT")
+    make _ := self["_create_menu"]()
+    make _ := self["_refresh_toolchains"]()
+    make _ := self["after"](100, self["_poll"])
+    make _ := self["bind"]("<Control-o>", "lambda _event: self.open_project()")
+    make _ := self["bind"]("<Control-r>", "lambda _event: self.prepare_build()")
+    make _ := self["bind"]("<Control-Shift-i>", "lambda _event: self.inspect_project()")
+    make _ := self["bind"]("<Control-Shift-m>", "lambda _event: self.initialize_manifest()")
+    make _ := self["bind"]("<Control-Shift-d>", "lambda _event: self.run_doctor()")
+    make _ := self["bind"]("<Control-Shift-c>", "lambda _event: self.copy_selected_argv()")
+    make _ := self["bind"]("<Configure>", self["_handle_resize"])
+}
+
+craft BuilderWorkbench___style(self) {
+    vary style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    if (apply_sovereign_theme != nothing) {
+        change style := apply_sovereign_theme(self)
+    }
+    make _ := style["configure"](".", BG, TEXT, ["Segoe UI", 10])
+    make _ := style["configure"]("TFrame", BG)
+    make _ := style["configure"]("Panel.TFrame", PANEL, "solid", 1)
+    make _ := style["configure"]("Foundry.Glass.TFrame", PANEL_HI, "solid", 1, [15, 12])
+    make _ := style["configure"]("Foundry.Inset.TFrame", "#080A0C", "sunken", 1, [11, 9])
+    make _ := style["configure"]("Foundry.Metric.TLabel", PANEL, ACCENT, ["Cascadia Mono", 18, "bold"])
+    make _ := style["configure"]("Foundry.Status.TLabel", PANEL_HI, ACCENT, ["Cascadia Mono", 9, "bold"], [10, 7])
+    make _ := style["configure"]("TLabel", PANEL, TEXT)
+    make _ := style["configure"]("Muted.TLabel", PANEL, MUTED)
+    make _ := style["configure"]("Accent.TButton", ACCENT, "#101214", [15, 14], 0, ["Segoe UI Semibold", 10])
+    make _ := style["map"]("Accent.TButton", [["active", "#FFE27A"], ["disabled", "#645A20"]])
+    make _ := style["configure"]("Quiet.TButton", PANEL_HI, TEXT, [12, 13], 0)
+    make _ := style["map"]("Quiet.TButton", [["active", "#29323B"]])
+    make _ := style["configure"]("Treeview", PANEL, PANEL, TEXT, 40, 0, ["Segoe UI", 9])
+    make _ := style["configure"]("Treeview.Heading", PANEL_HI, MUTED, "flat", [10, 8], ["Segoe UI Semibold", 9])
+    make _ := style["map"]("Treeview", [["selected", "#3B3520"]], [["selected", TEXT]])
+    make _ := style["configure"]("TEntry", [11, 11], "#0B0E11", TEXT, ACCENT)
+    make _ := style["configure"]("TCombobox", [11, 11], "#0B0E11", TEXT, ACCENT)
+}
+
+craft BuilderWorkbench___card(self, parent, title) {
+    make frame := ttk["Frame"](parent, "Foundry.Glass.TFrame", 14)
+    make _ := ttk["Label"](frame, title, ACCENT, ["Segoe UI Semibold", 9])["pack"]("w", [0, 10])
+    yield frame
+}
+
+craft BuilderWorkbench___layout(self) {
+    make shell := tk["Frame"](self, BG, 22, 18)
+    make _ := shell["pack"]("both", true)
+    make header := tk["Frame"](shell, BG)
+    make _ := header["pack"]("x", [0, 17])
+    make brand := tk["Frame"](header, BG)
+    make _ := brand["pack"]("left")
+    make _ := tk["Label"](brand, "B", ACCENT, "#111315", ["Segoe UI Black", 19], 2, 1)["pack"]("left", [0, 12])
+    make titles := tk["Frame"](brand, BG)
+    make _ := titles["pack"]("left")
+    make _ := tk["Label"](titles, "BUILDER-UPT", BG, TEXT, ["Segoe UI Semibold", 19])["pack"]("w")
+    make _ := tk["Label"](titles, "PROJECT FOUNDRY   /   BUILD · VERIFY · PACKAGE", BG, MUTED, ["Consolas", 8])["pack"]("w", [3, 0])
+    make _ := ttk["Button"](header, "OPEN PROJECT  ↗", "Accent.TButton", self["open_project"])["pack"]("right")
+    # py-assign: self.status_var = tk.StringVar(value='STANDBY  /  NO PROJECT')
+    vary _tmp_assign := tk["StringVar"]("STANDBY  /  NO PROJECT")
+    make status := tk["Label"](shell, self["status_var"], "#11161A", ACCENT, "w", 12, 8, ["Consolas", 9])
+    make _ := status["pack"]("x", [0, 9])
+    make pipeline := tk["Frame"](shell, BG)
+    make _ := pipeline["pack"]("x", [0, 12])
+    # py-ann: self.pipeline_labels: dict[str, tk.Label] = {}
+    each stage in ["INSPECT", "PLAN", "REVIEW", "BUILD", "VERIFY", "PACKAGE"] {
+        make label := tk["Label"](pipeline, stage, PANEL_HI, MUTED, 8, 7, ["Consolas", 8], "center")
+        make _ := label["pack"]("left", "x", true, [0, 4])
+        # py-assign: self.pipeline_labels[stage] = label
+        change _tmp_assign := label
+    }
+    make module_rail := tk["Frame"](shell, BG)
+    make _ := module_rail["pack"]("x", [0, 12])
+    make module_actions := [["OPEN", self["open_project"]], ["INSPECT", self["inspect_project"]], ["INIT MANIFEST", self["initialize_manifest"]], ["PLAN", self["prepare_build"]], ["BUILD", self["start_build"]], ["PACKAGE", self["package_project"]], ["DOCTOR", self["run_doctor"]], ["RUNTIME POLICY", self["show_runtime_policy"]], ["TOOLCHAINS", self["_refresh_toolchains"]]]
+    each _item in module_actions {
+        make _ := ttk["Button"](module_rail, label, pick((label == "OPEN"), "Accent.TButton", "Quiet.TButton"), callback)["pack"]("left", [0, 6])
+    }
+    make columns := tk["Frame"](shell, BG)
+    make _ := columns["pack"]("both", true)
+    make left := tk["Frame"](columns, BG, 290)
+    make _ := left["pack"]("left", "y")
+    make _ := left["pack_propagate"](false)
+    make centre := tk["Frame"](columns, BG)
+    make _ := centre["pack"]("left", "both", true, 12)
+    make right := tk["Frame"](columns, BG, 250)
+    make _ := right["pack"]("left", "y")
+    make _ := right["pack_propagate"](false)
+    make source := self["_card"](left, "01  /  SOURCE PACKAGE")
+    make _ := source["pack"]("x", [0, 12])
+    # py-assign: self.project_title = tk.Label(source, text='No project selected', bg=PANEL, fg=TEXT, font=('Segoe UI Semibold', 15), anchor='w', justify='left', wraplength=250)
+    change _tmp_assign := tk["Label"](source, "No project selected", PANEL, TEXT, ["Segoe UI Semibold", 15], "w", "left", 250)
+    make _ := self["project_title"]["pack"]("x")
+    # py-assign: self.project_path = tk.Label(source, text='Open a project folder to inspect its build system.', bg=PANEL, fg=MUTED, font=('Segoe UI', 9), anchor='w', justify='left', wraplength=250)
+    change _tmp_assign := tk["Label"](source, "Open a project folder to inspect its build system.", PANEL, MUTED, ["Segoe UI", 9], "w", "left", 250)
+    make _ := self["project_path"]["pack"]("x", [7, 12])
+    # py-assign: self.detected = tk.Label(source, text='BUILD SYSTEM  /  —', bg=PANEL_HI, fg=ACCENT, font=('Consolas', 9), padx=9, pady=8, anchor='w')
+    change _tmp_assign := tk["Label"](source, "BUILD SYSTEM  /  —", PANEL_HI, ACCENT, ["Consolas", 9], 9, 8, "w")
+    make _ := self["detected"]["pack"]("x")
+    # py-assign: self.output_text = tk.Label(source, text='OUTPUT  /  per-user cache', bg=PANEL, fg=MUTED, font=('Consolas', 8), anchor='w', justify='left', wraplength=250)
+    change _tmp_assign := tk["Label"](source, "OUTPUT  /  per-user cache", PANEL, MUTED, ["Consolas", 8], "w", "left", 250)
+    make _ := self["output_text"]["pack"]("x", [12, 3])
+    # py-assign: self.plan_button = ttk.Button(source, text='VALIDATE BUILD PLAN', style='Quiet.TButton', command=self.prepare_build)
+    change _tmp_assign := ttk["Button"](source, "VALIDATE BUILD PLAN", "Quiet.TButton", self["prepare_build"])
+    make _ := self["plan_button"]["pack"]("x", [10, 6])
+    # py-assign: self.build_button = ttk.Button(source, text='CONFIRM + BUILD  →', style='Accent.TButton', command=self.start_build, state='disabled')
+    change _tmp_assign := ttk["Button"](source, "CONFIRM + BUILD  →", "Accent.TButton", self["start_build"], "disabled")
+    make _ := self["build_button"]["pack"]("x")
+    # py-assign: self.cancel_button = ttk.Button(source, text='CANCEL BUILD', style='Quiet.TButton', command=self.cancel_build, state='disabled')
+    change _tmp_assign := ttk["Button"](source, "CANCEL BUILD", "Quiet.TButton", self["cancel_build"], "disabled")
+    make _ := self["cancel_button"]["pack"]("x", [6, 0])
+    # py-assign: self.package_button = ttk.Button(source, text='CREATE PORTABLE ZIP', style='Quiet.TButton', command=self.package_project, state='disabled')
+    change _tmp_assign := ttk["Button"](source, "CREATE PORTABLE ZIP", "Quiet.TButton", self["package_project"], "disabled")
+    make _ := self["package_button"]["pack"]("x", [7, 0])
+    make _ := tk["Label"](source, "Source tree stays untouched. Build output is isolated in the user's cache directory.", PANEL, MUTED, ["Segoe UI", 8], 245, "left")["pack"]("w", [14, 0])
+    make matrix := self["_card"](centre, "02  /  BUILD MATRIX")
+    make _ := matrix["pack"]("x", [0, 12])
+    # py-assign: self.matrix = ttk.Treeview(matrix, columns=('status', 'version', 'path'), show='headings', height=6)
+    change _tmp_assign := ttk["Treeview"](matrix, ["status", "version", "path"], "headings", 6)
+    each _item in [["status", "TOOLCHAIN", 110], ["version", "STATUS / VERSION", 180], ["path", "EXECUTABLE", 320]] {
+        make _ := self["matrix"]["heading"](key, title)
+        make _ := self["matrix"]["column"](key, width, "w")
+    }
+    make _ := self["matrix"]["pack"]("x")
+    make steps_panel := self["_card"](centre, "03  /  STEP GRAPH · DECLARED EXECUTION ORDER")
+    make _ := steps_panel["pack"]("x", [0, 12])
+    # py-assign: self.steps = ttk.Treeview(steps_panel, columns=('step', 'dependencies', 'toolchain', 'timeout'), show='headings', height=4)
+    change _tmp_assign := ttk["Treeview"](steps_panel, ["step", "dependencies", "toolchain", "timeout"], "headings", 4)
+    each _item in [["step", "STEP", 130], ["dependencies", "DEPENDS ON", 150], ["toolchain", "TOOLCHAIN", 105], ["timeout", "TIMEOUT", 85]] {
+        make _ := self["steps"]["heading"](key, title)
+        make _ := self["steps"]["column"](key, width, "w", true)
+    }
+    make _ := self["steps"]["pack"]("x")
+    make _ := self["steps"]["bind"]("<<TreeviewSelect>>", self["_show_step_details"])
+    # py-assign: self.step_details = tk.Text(steps_panel, bg='#0B0E11', fg=TEXT, insertbackground=ACCENT, relief='flat', font=('Consolas', 8), height=5, wrap='word', padx=9, pady=8, state='disabled')
+    change _tmp_assign := tk["Text"](steps_panel, "#0B0E11", TEXT, ACCENT, "flat", ["Consolas", 8], 5, "word", 9, 8, "disabled")
+    make _ := self["step_details"]["pack"]("x", [8, 0])
+    make step_actions := ttk["Frame"](steps_panel)
+    make _ := step_actions["pack"]("x", [6, 0])
+    make _ := ttk["Button"](step_actions, "COPY EXACT ARGV", "Quiet.TButton", self["copy_selected_argv"])["pack"]("left")
+    make log_panel := self["_card"](centre, "04  /  EXECUTION CONSOLE")
+    make _ := log_panel["pack"]("both", true)
+    # py-assign: self.log = tk.Text(log_panel, bg='#080A0C', fg='#D9E0E5', insertbackground=ACCENT, relief='flat', font=('Cascadia Mono', 9), padx=13, pady=12, wrap='word', height=18, selectbackground='#38424A', highlightthickness=1, highlightbackground=LINE)
+    change _tmp_assign := tk["Text"](log_panel, "#080A0C", "#D9E0E5", ACCENT, "flat", ["Cascadia Mono", 9], 13, 12, "word", 18, "#38424A", 1, LINE)
+    make _ := self["log"]["pack"]("both", true)
+    make _ := self["log"]["insert"]("1.0", "Builder-UPT is ready.\n\nOpen a project to inspect supported manifests and installed toolchains.\n")
+    make _ := self["log"]["configure"]("disabled")
+    make detail := self["_card"](right, "04  /  RELEASE CONTROL")
+    make _ := detail["pack"]("x", [0, 12])
+    # py-assign: self.release_status = tk.Label(detail, text='NOT PREPARED', bg=PANEL_HI, fg=MUTED, font=('Consolas', 9), pady=10)
+    change _tmp_assign := tk["Label"](detail, "NOT PREPARED", PANEL_HI, MUTED, ["Consolas", 9], 10)
+    make _ := self["release_status"]["pack"]("x")
+    # py-assign: self.target_var = tk.StringVar(value='Detected target')
+    change _tmp_assign := tk["StringVar"]("Detected target")
+    make _ := tk["Label"](detail, self["target_var"], PANEL, TEXT, ["Segoe UI Semibold", 11], 200, "left")["pack"]("w", [13, 5])
+    make _ := tk["Label"](detail, "TARGET PROFILE", PANEL, MUTED, ["Consolas", 8])["pack"]("w", [7, 3])
+    # py-assign: self.target_select_var = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    # py-assign: self.target_selector = ttk.Combobox(detail, textvariable=self.target_select_var, state='readonly', width=22)
+    change _tmp_assign := ttk["Combobox"](detail, self["target_select_var"], "readonly", 22)
+    make _ := self["target_selector"]["pack"]("x")
+    make _ := self["target_selector"]["bind"]("<<ComboboxSelected>>", self["_target_changed"])
+    make _ := tk["Label"](detail, "PLAN ONLY until you explicitly confirm. No remote execution, no hidden shell, no source rewriting.", PANEL, MUTED, ["Segoe UI", 8], 205, "left")["pack"]("w")
+    make _ := ttk["Button"](detail, "REFRESH TOOLCHAINS", "Quiet.TButton", self["_refresh_toolchains"])["pack"]("x", [14, 0])
+    make safety := self["_card"](right, "06  /  SAFETY SUMMARY")
+    make _ := safety["pack"]("x", [0, 12])
+    # py-assign: self.safety_text = tk.Label(safety, text='Shell: blocked by default\nConfirmation: required\nOutput: external user cache\nTimeout: per-step manifest value', bg=PANEL, fg=MUTED, font=('Consolas', 8), justify='left', anchor='w', wraplength=205)
+    change _tmp_assign := tk["Label"](safety, "Shell: blocked by default\nConfirmation: required\nOutput: external user cache\nTimeout: per-step manifest value", PANEL, MUTED, ["Consolas", 8], "left", "w", 205)
+    make _ := self["safety_text"]["pack"]("x")
+    make artifacts := self["_card"](right, "07  /  ARTIFACT INSPECTOR")
+    make _ := artifacts["pack"]("x", [0, 12])
+    # py-assign: self.artifact_text = tk.Text(artifacts, bg='#0B0E11', fg=TEXT, relief='flat', font=('Consolas', 7), height=8, wrap='word', padx=8, pady=8, state='disabled')
+    change _tmp_assign := tk["Text"](artifacts, "#0B0E11", TEXT, "flat", ["Consolas", 7], 8, "word", 8, 8, "disabled")
+    make _ := self["artifact_text"]["pack"]("x")
+    make about := self["_card"](right, "08  /  SUPPORTED INPUTS")
+    make _ := about["pack"]("x")
+    make _ := tk["Label"](about, "CMake · Cargo · .NET · Go\nPython · Node · Java · Make\n\nNative desktop / CLI\nPortable ZIP + SHA-256", PANEL, MUTED, ["Segoe UI", 9], "left")["pack"]("w")
+}
+
+craft BuilderWorkbench___set_pipeline(self, active, completed) {
+    # Render the real workbench stage without implying unverified progress.
+    change completed := (completed or set())
+    each _item in self["pipeline_labels"]["items"]() {
+        if (stage in completed) {
+            make _ := label["configure"]("✓ " ++ text(stage), "#1D3529", GREEN)
+        } else {
+            if (stage == active) {
+                make _ := label["configure"]("● " ++ text(stage), ACCENT, "#101214")
+            } else {
+                make _ := label["configure"](stage, PANEL_HI, MUTED)
+            }
+        }
+    }
+}
+
+craft BuilderWorkbench___handle_resize(self, event) {
+    if (event["widget"] != self) {
+        yield nothing
+    }
+    make width := max(180, min(290, int((event["width"] * 0.22))))
+    if hasattr(self, "project_title") {
+        make _ := self["project_title"]["configure"](width)
+        make _ := self["project_path"]["configure"](width)
+    }
+}
+
+craft BuilderWorkbench___refresh_target_choices(self) {
+    if (not self["project"]) {
+        make _ := self["target_selector"]["configure"]([], "disabled")
+        make _ := self["target_select_var"]["set"]("")
+        yield nothing
+    }
+    make manifest_path := (self["project"]["root"] / "builder-upt.json")
+    if (not manifest_path["is_file"]()) {
+        # py-assign: self.manifest = None
+        vary _tmp_assign := nothing
+        make _ := self["target_selector"]["configure"]([], "disabled")
+        make _ := self["target_select_var"]["set"]("")
+        yield nothing
+    }
+    # py-try
+    # py-assign: self.manifest = load_manifest(manifest_path)
+    vary _tmp_assign := load_manifest(manifest_path)
+    # py-except BuilderError
+    # py-assign: self.manifest = None
+    change _tmp_assign := nothing
+    make _ := self["target_selector"]["configure"]([], "disabled")
+    make _ := self["target_select_var"]["set"]("")
+    make _ := self["_append"]("Manifest needs attention: " ++ text(error))
+    yield nothing
+    make target_ids := "[target['target_id'] for target in self.manifest['targets']]"
+    make _ := self["target_selector"]["configure"](target_ids, pick(target_ids, "readonly", "disabled"))
+    if (not (self["target_select_var"]["get"]() in target_ids)) {
+        make _ := self["target_select_var"]["set"](pick(target_ids, target_ids[0], ""))
+    }
+}
+
+craft BuilderWorkbench___target_changed(self, _event) {
+    # py-assign: self.plan = None
+    vary _tmp_assign := nothing
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["_clear_steps"]()
+    if self["project"] {
+        make _ := self["prepare_build"]()
+    }
+}
+
+craft BuilderWorkbench___clear_steps(self) {
+    each item in self["steps"]["get_children"]() {
+        make _ := self["steps"]["delete"](item)
+    }
+    make _ := self["step_details"]["configure"]("normal")
+    make _ := self["step_details"]["delete"]("1.0", "end")
+    make _ := self["step_details"]["insert"]("1.0", "Select a step to inspect its exact argv, dependencies, timeout and expected outputs.")
+    make _ := self["step_details"]["configure"]("disabled")
+}
+
+craft BuilderWorkbench__copy_selected_argv(self) {
+    if (not self["plan"]) {
+        yield nothing
+    }
+    make selection := self["steps"]["selection"]()
+    if (not selection) {
+        make _ := messagebox["showinfo"]("No step selected", "Select a step in the Step Graph first.", self)
+        yield nothing
+    }
+    make step := next("(item for item in self.plan.ordered_steps if item.step_id == selection[0])", nothing)
+    if (step == nothing) {
+        yield nothing
+    }
+    make payload := json["dumps"](list(step["argv"]), false, 2)
+    make _ := self["clipboard_clear"]()
+    make _ := self["clipboard_append"](payload)
+    make _ := self["status_var"]["set"]("ARGV COPIED  /  " ++ text(step["step_id"]))
+}
+
+craft BuilderWorkbench___show_step_details(self, _event) {
+    if (not self["plan"]) {
+        yield nothing
+    }
+    make selection := self["steps"]["selection"]()
+    if (not selection) {
+        yield nothing
+    }
+    make selected_id := selection[0]
+    make step := next("(item for item in self.plan.ordered_steps if item.step_id == selected_id)", nothing)
+    if (step == nothing) {
+        yield nothing
+    }
+    make output := pick(self["project"], safe_output_root(default_cache_root(), self["project"]["root"]), nothing)
+    make lines := ["STEP: " ++ text(step["step_id"]), "DEPENDENCIES: " ++ text((", "["join"](step["dependencies"]) or "(none)")), "TOOLCHAIN: " ++ text(step["toolchain"]), "TIMEOUT: " ++ text(step["timeout_seconds"]) ++ "s", "WORKING DIRECTORY: " ++ text(pick(self["project"], self["project"]["root"], "—")), "OUTPUT DIRECTORY: " ++ text((output or "—")), "ARGV (each item is passed as a separate argument):"]
+    make _ := lines["extend"]("(f'  [{index}] {json.dumps(argument, ensure_ascii=False)}' for index, argument in enumerate(step.argv))")
+    make _ := lines["append"]("EXPECTED OUTPUTS: " ++ text((", "["join"](step["expected_artifacts"]) or "(none declared)")))
+    make _ := self["step_details"]["configure"]("normal")
+    make _ := self["step_details"]["delete"]("1.0", "end")
+    make _ := self["step_details"]["insert"]("1.0", "\n"["join"](lines))
+    make _ := self["step_details"]["configure"]("disabled")
+}
+
+craft BuilderWorkbench___populate_artifacts(self, receipt) {
+    make _ := self["artifact_text"]["configure"]("normal")
+    make _ := self["artifact_text"]["delete"]("1.0", "end")
+    make artifacts := receipt["get"]("artifacts", [])
+    if (not artifacts) {
+        make _ := self["artifact_text"]["insert"]("1.0", "No expected artifacts were declared.\nA successful process exit is not artifact verification.")
+    } else {
+        each item in artifacts {
+            make _ := self["artifact_text"]["insert"]("end", text(item["get"]("status", "unknown")["upper"]()) ++ " · " ++ text(item["get"]("artifact_id", "")) ++ "\nPATH  " ++ text(item["get"]("path", "")) ++ "\nSIZE  " ++ text(item["get"]("size", 0)) ++ " bytes\nSHA256 " ++ text(item["get"]("digest", "")) ++ "\n\n")
+        }
+    }
+    make _ := self["artifact_text"]["configure"]("disabled")
+}
+
+craft BuilderWorkbench__cancel_build(self) {
+    if (not self["busy"]) {
+        yield nothing
+    }
+    make _ := self["cancel_event"]["set"]()
+    make _ := self["cancel_button"]["configure"]("disabled")
+    make _ := self["status_var"]["set"]("CANCELLATION REQUESTED  /  STOPPING PROCESS TREE")
+    make _ := self["release_status"]["configure"]("CANCELLING", ACCENT)
+}
+
+craft BuilderWorkbench___create_menu(self) {
+    # Expose the application's complete command surface from one menu bar.
+    make menu := tk["Menu"](self, false, PANEL, TEXT, PANEL_HI, ACCENT)
+    make project_menu := tk["Menu"](menu, false, PANEL, TEXT, PANEL_HI, ACCENT)
+    make _ := project_menu["add_command"]("Open project…", "Ctrl+O", self["open_project"])
+    make _ := project_menu["add_command"]("Inspect selected project", self["inspect_project"])
+    make _ := project_menu["add_command"]("Create project manifest", self["initialize_manifest"])
+    make _ := menu["add_cascade"]("Project", project_menu)
+    make build_menu := tk["Menu"](menu, false, PANEL, TEXT, PANEL_HI, ACCENT)
+    make _ := build_menu["add_command"]("Validate build plan", "Ctrl+R", self["prepare_build"])
+    make _ := build_menu["add_command"]("Run approved build…", self["start_build"])
+    make _ := build_menu["add_command"]("Create portable package…", self["package_project"])
+    make _ := build_menu["add_separator"]()
+    make _ := build_menu["add_command"]("Verify build receipt…", self["verify_receipt"])
+    make _ := build_menu["add_command"]("Verify portable ZIP…", self["verify_package"])
+    make _ := build_menu["add_command"]("Verify checksum tree…", self["verify_checksums"])
+    make _ := menu["add_cascade"]("Build", build_menu)
+    make tools_menu := tk["Menu"](menu, false, PANEL, TEXT, PANEL_HI, ACCENT)
+    make _ := tools_menu["add_command"]("Toolchain inventory", self["_refresh_toolchains"])
+    make _ := tools_menu["add_command"]("Run host diagnostics", self["run_doctor"])
+    make _ := tools_menu["add_separator"]()
+    make _ := tools_menu["add_command"]("Runtime policy calculator…", self["show_runtime_policy"])
+    make _ := menu["add_cascade"]("Tools", tools_menu)
+    make _ := self["configure"](menu)
+}
+
+craft BuilderWorkbench__show_runtime_policy(self) {
+    # Expose the CLI's bounded runtime policy calculator through the native UI.
+    make dialog := tk["Toplevel"](self)
+    make _ := dialog["title"]("Builder-UPT · Runtime Policy")
+    make _ := dialog["transient"](self)
+    make _ := dialog["resizable"](false, false)
+    make _ := dialog["configure"](BG)
+    make _ := dialog["columnconfigure"](1, 1)
+    make _ := ttk["Label"](dialog, "RUNTIME POLICY / EXPLICIT HOST SNAPSHOT", ACCENT, ["Segoe UI Semibold", 10])["grid"](0, 0, 2, "w", 16, [16, 6])
+    make _ := ttk["Label"](dialog, "Введите измеренные или тестовые значения. Это вычисление политики, оно не запускает сборку и не меняет scheduler/priority системы.", 520, "Muted.TLabel")["grid"](1, 0, 2, "w", 16, [0, 12])
+    make fields := [["cpu_percent", "CPU load (%)", "0"], ["memory_percent", "Memory load (%)", "0"], ["io_wait_percent", "I/O wait (%)", "0"], ["queue_depth", "Queue depth", "0"], ["cpu_count", "Available CPU count (optional)", ""], ["limit", "Worker limit (optional)", ""], ["retry_attempt", "Retry attempt", "1"]]
+    make variables := {}
+    each _item in enumerate(fields, 2) {
+        make _ := ttk["Label"](dialog, label)["grid"](row, 0, "w", [16, 12], 5)
+        make variable := tk["StringVar"](initial)
+        # py-assign: variables[key] = variable
+        vary _tmp_assign := variable
+        make _ := ttk["Entry"](dialog, variable, 24)["grid"](row, 1, "ew", [0, 16], 5)
+    }
+    make result := {"submitted": false}
+    craft calculate() {
+        make arguments := ["runtime"]
+        # py-try
+        each key in ["cpu_percent", "memory_percent", "io_wait_percent", "queue_depth", "retry_attempt"] {
+            vary value := variables[key]["get"]()["strip"]()
+            if (not value) {
+                # py-stmt: raise ValueError(f'{key} is required')
+            }
+            vary number := pick(key["endswith"]("_percent"), float(value), int(value))
+            if (number < 0) {
+                # py-stmt: raise ValueError(f'{key} cannot be negative')
+            }
+            make _ := arguments["extend"](["--" ++ text(key["replace"]("_", "-")), str(number)])
+        }
+        each key in ["cpu_count", "limit"] {
+            vary value := variables[key]["get"]()["strip"]()
+            if value {
+                vary number := int(value)
+                if (number < 1) {
+                    # py-stmt: raise ValueError(f'{key} must be at least 1')
+                }
+                make _ := arguments["extend"](["--" ++ text(key["replace"]("_", "-")), str(number)])
+            }
+        }
+        # py-except ValueError
+        make _ := messagebox["showerror"]("Invalid runtime snapshot", str(exc), dialog)
+        yield nothing
+        # py-assign: result['submitted'] = True
+        vary _tmp_assign := true
+        make _ := dialog["destroy"]()
+        make _ := self["_run_cli_action"](arguments, "Runtime policy")
+    }
+
+    make buttons := ttk["Frame"](dialog)
+    make _ := buttons["grid"]((len(fields) + 2), 0, 2, "e", 16, 16)
+    make _ := ttk["Button"](buttons, "Cancel", dialog["destroy"])["pack"]("right")
+    make _ := ttk["Button"](buttons, "Calculate", "Accent.TButton", calculate)["pack"]("right", [0, 8])
+    make _ := dialog["grab_set"]()
+    make _ := dialog["wait_window"]()
+}
+
+craft BuilderWorkbench___run_cli_action(self, arguments, heading) {
+    # Run a canonical read-only/init CLI action and capture its report in the GUI.
+    make output := io["StringIO"]()
+    make error_output := io["StringIO"]()
+    # py-try
+    # py-with: contextlib.redirect_stdout(output), contextlib.redirect_stderr(error_output)
+    make result := cli_main(arguments)
+    vary code := int((result or 0))
+    # py-except SystemExit
+    change code := pick(isinstance(exc["code"], int), int(exc["code"]), 1)
+    # py-except Exception
+    change code := 1
+    make _ := error_output["write"](text(type(exc)["__name__"]) ++ ": " ++ text(exc) ++ "\n")
+    make rendered := output["getvalue"]()["strip"]()
+    make errors := error_output["getvalue"]()["strip"]()
+    make _ := self["_append"]("\n" ++ text(heading) ++ "  /  " ++ text(pick((code == 0), "PASS", "FAILED")))
+    if rendered {
+        make _ := self["_append"](rendered)
+    }
+    if errors {
+        make _ := self["_append"](errors)
+    }
+    make _ := self["status_var"]["set"](text(heading["upper"]()) ++ "  /  " ++ text(pick((code == 0), "COMPLETE", "NEEDS ATTENTION")))
+    yield code
+}
+
+craft BuilderWorkbench__inspect_project(self) {
+    if (not self["project"]) {
+        make _ := messagebox["showinfo"]("No project", "Open a project folder first.", self)
+        yield nothing
+    }
+    make _ := self["_run_cli_action"](["inspect", str(self["project"]["root"])], "PROJECT INSPECTION")
+}
+
+craft BuilderWorkbench__initialize_manifest(self) {
+    if (not self["project"]) {
+        make _ := messagebox["showinfo"]("No project", "Open a project folder first.", self)
+        yield nothing
+    }
+    make destination := (self["project"]["root"] / "builder-upt.json")
+    if destination["exists"]() {
+        make _ := messagebox["showinfo"]("Manifest already exists", "builder-upt.json is already present. Inspect or edit it explicitly; the application will not replace it.", self)
+        yield nothing
+    }
+    if (not messagebox["askyesno"]("Create project manifest", "Create a starter builder-upt.json for:\n" ++ text(self["project"]["root"]) ++ "\n\nNo build command will run.", self)) {
+        yield nothing
+    }
+    if (self["_run_cli_action"](["init", str(self["project"]["root"])], "MANIFEST INITIALIZATION") == 0) {
+        make _ := self["_refresh_target_choices"]()
+        make _ := self["_append"]("Review every declared command before approving a build.")
+        make _ := self["inspect_project"]()
+    }
+}
+
+craft BuilderWorkbench__run_doctor(self) {
+    make _ := self["_run_cli_action"](["doctor"], "HOST DIAGNOSTICS")
+}
+
+craft BuilderWorkbench___append(self, value) {
+    make _ := self["log"]["configure"]("normal")
+    make _ := self["log"]["insert"]("end", (value + pick(value["endswith"]("\n"), "", "\n")))
+    make current_chars := self["log"]["count"]("1.0", "end-1c", "chars")
+    if (current_chars and (current_chars[0] > 200000)) {
+        make _ := self["log"]["delete"]("1.0", "1.0 + " ++ text((current_chars[0] - 150000)) ++ " chars")
+    }
+    make _ := self["log"]["see"]("end")
+    make _ := self["log"]["configure"]("disabled")
+}
+
+craft BuilderWorkbench___refresh_toolchains(self) {
+    each item in self["matrix"]["get_children"]() {
+        make _ := self["matrix"]["delete"](item)
+    }
+    each tool in inventory() {
+        make status := (tool["version"] or pick(tool["available"], "available", "not installed"))
+        make _ := self["matrix"]["insert"]("", "end", [tool["name"], status, (tool["executable"] or "—")])
+    }
+}
+
+craft BuilderWorkbench__open_project(self) {
+    if self["busy"] {
+        make _ := messagebox["showwarning"]("Build running", "Wait for or cancel the active build before switching projects.", self)
+        yield nothing
+    }
+    make selected := filedialog["askdirectory"]("Select project folder")
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    # py-import: from builder_upt.detect import detect_project
+    # py-assign: self.project = detect_project(Path(selected))
+    vary _tmp_assign := detect_project(Path(selected))
+    # py-except BuilderError
+    make _ := messagebox["showwarning"]("Project not recognized", text(error["code"]) ++ ": " ++ text(error["message"]), self)
+    yield nothing
+    make _ := self["project_title"]["configure"](self["project"]["name"])
+    make _ := self["project_path"]["configure"](str(self["project"]["root"]))
+    make _ := self["detected"]["configure"]("BUILD SYSTEM  /  " ++ text(self["project"]["kind"]["upper"]()))
+    make output := safe_output_root(default_cache_root(), self["project"]["root"])
+    make _ := self["output_text"]["configure"]("OUTPUT  /  " ++ text(output))
+    make _ := self["package_button"]["configure"]("normal")
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["cancel_button"]["configure"]("disabled")
+    # py-assign: self.plan = None
+    change _tmp_assign := nothing
+    # py-assign: self.receipt = None
+    change _tmp_assign := nothing
+    make _ := self["_refresh_target_choices"]()
+    make _ := self["_clear_steps"]()
+    make _ := self["_populate_artifacts"]({})
+    make _ := self["safety_text"]["configure"]("Shell: blocked by default\nConfirmation: required\nOutput: " ++ text(output) ++ "\nTimeout: per-step manifest value")
+    make _ := self["_set_pipeline"]("PLAN", ["INSPECT"])
+    make _ := self["_append"]("\nPROJECT  " ++ text(self["project"]["root"]) ++ "\nDETECTED " ++ text(self["project"]["kind"]) ++ "\nCACHE    " ++ text(output))
+    make _ := self["status_var"]["set"]("PROJECT INSPECTED  /  SELECT TARGET AND VALIDATE PLAN")
+    make _ := self["release_status"]["configure"]("INSPECTED", ACCENT)
+    make _ := self["target_var"]["set"]("Detected: " ++ text(self["project"]["kind"]))
+}
+
+craft BuilderWorkbench__prepare_build(self) {
+    if self["busy"] {
+        yield nothing
+    }
+    if (not self["project"]) {
+        make _ := messagebox["showinfo"]("No project", "Open a project folder first.", self)
+        yield nothing
+    }
+    make path := (self["project"]["root"] / "builder-upt.json")
+    if (not path["is_file"]()) {
+        make _ := messagebox["showwarning"]("Manifest required", "Run builder-upt init in this project, then review builder-upt.json.", self)
+        yield nothing
+    }
+    # py-try
+    # py-assign: self.manifest = load_manifest(path)
+    vary _tmp_assign := load_manifest(path)
+    make targets := self["manifest"]["targets"]
+    make selected_id := self["target_select_var"]["get"]()["strip"]()
+    make target := next("(item for item in targets if item['target_id'] == selected_id)", targets[0])
+    make _ := self["target_select_var"]["set"](target["target_id"])
+    # py-assign: self.plan = build_plan(self.manifest['project_id'], target, target['steps'])
+    change _tmp_assign := build_plan(self["manifest"]["project_id"], target, target["steps"])
+    # py-except (BuilderError, KeyError, IndexError, StopIteration)
+    make _ := messagebox["showerror"]("Build plan rejected", str(error), self)
+    # py-assign: self.plan = None
+    change _tmp_assign := nothing
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["_clear_steps"]()
+    yield nothing
+    make _ := self["_clear_steps"]()
+    each step in self["plan"]["ordered_steps"] {
+        make _ := self["steps"]["insert"]("", "end", step["step_id"], [step["step_id"], (", "["join"](step["dependencies"]) or "—"), step["toolchain"], text(step["timeout_seconds"]) ++ "s"])
+    }
+    # py-assign: self.receipt = None
+    change _tmp_assign := nothing
+    make _ := self["_populate_artifacts"]({})
+    make _ := self["build_button"]["configure"]("normal")
+    make _ := self["release_status"]["configure"]("PLAN VALIDATED", GREEN)
+    make _ := self["target_var"]["set"]("Target: " ++ text(self["plan"]["target_id"]) ++ "\nSteps: " ++ text(len(self["plan"]["ordered_steps"])))
+    make _ := self["status_var"]["set"]("PLAN VALIDATED  /  REVIEW EXACT ARGUMENTS BEFORE BUILD")
+    make _ := self["_set_pipeline"]("REVIEW", ["INSPECT", "PLAN"])
+    make _ := self["safety_text"]["configure"]("Shell: blocked by default\nConfirmation: required\nOutput: " ++ text(safe_output_root(default_cache_root(), self["project"]["root"])) ++ "\nTimeout: " ++ text(max("(step.timeout_seconds for step in self.plan.ordered_steps)")) ++ "s max per step")
+    make _ := self["_append"]("\nPLAN VALIDATED — no command has been run. Inspect each step's argv below.")
+    if self["plan"]["ordered_steps"] {
+        make first := self["plan"]["ordered_steps"][0]
+        make _ := self["steps"]["selection_set"](first["step_id"])
+        make _ := self["steps"]["focus"](first["step_id"])
+        make _ := self["_show_step_details"]()
+    }
+}
+
+craft BuilderWorkbench__start_build(self) {
+    if (self["busy"] or (not self["project"]) or (not self["plan"])) {
+        yield nothing
+    }
+    make output := safe_output_root(default_cache_root(), self["project"]["root"])
+    vary command_review := "\n"["join"]("(f'{step.step_id}: argv={json.dumps(list(step.argv), ensure_ascii=False)} · timeout={step.timeout_seconds}s' for step in self.plan.ordered_steps)")
+    if (len(command_review) > 2800) {
+        change command_review := (command_review[slice_range(0, 2800)] + "\n… Full argument vectors remain available in the Step Details panel.")
+    }
+    make confirmation := "Run " ++ text(len(self["plan"]["ordered_steps"])) ++ " declared step(s)?\n\nOutput: " ++ text(output) ++ "\nShell expansion: disabled\nEach step uses a direct argv array and its declared timeout.\nProcess-tree cancellation is available while the build runs.\n\n" ++ text(command_review)
+    if (not messagebox["askyesno"]("Review and confirm build execution", confirmation, self)) {
+        yield nothing
+    }
+    make _ := self["cancel_event"]["clear"]()
+    # py-assign: self.busy = True
+    vary _tmp_assign := true
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["target_selector"]["configure"]("disabled")
+    make _ := self["cancel_button"]["configure"]("normal")
+    make _ := self["status_var"]["set"]("BUILD RUNNING  /  SOURCE TREE UNCHANGED")
+    make _ := self["release_status"]["configure"]("BUILDING", ACCENT)
+    make _ := self["_set_pipeline"]("BUILD", ["INSPECT", "PLAN", "REVIEW"])
+    make _ := threading["Thread"](self["_build_worker"], true)["start"]()
+}
+
+craft BuilderWorkbench___build_worker(self, plan, project_root) {
+    # py-try
+    make receipt := run_plan(self["plan"], self["project"]["root"], true, "lambda line: self.events.put(('line', line))", self["cancel_event"])
+    make _ := self["events"]["put"](["done", receipt])
+    # py-except Exception
+    make _ := self["events"]["put"](["error", str(error)])
+}
+
+craft BuilderWorkbench___poll(self) {
+    # py-try
+    while true {
+        # py-assign: kind, value = self.events.get_nowait()
+        vary _tmp_assign := self["events"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (kind == "line") {
+            make _ := self["_append"](value)
+        } else {
+            if (kind == "done") {
+                # py-assign: self.busy = False
+                vary _tmp_assign := false
+                make _ := self["cancel_button"]["configure"]("disabled")
+                make _ := self["target_selector"]["configure"](pick(self["target_select_var"]["get"](), "readonly", "disabled"))
+                make _ := self["build_button"]["configure"]("normal")
+                # py-assign: self.receipt = value
+                vary _tmp_assign := value
+                make _ := self["_populate_artifacts"](value)
+                make artifacts := value["get"]("artifacts", [])
+                make all_verified := (bool(artifacts) and all("(item.get('status') == 'verified' for item in artifacts)"))
+                if all_verified {
+                    make _ := self["_set_pipeline"]("PACKAGE", ["INSPECT", "PLAN", "REVIEW", "BUILD", "VERIFY"])
+                    make _ := self["status_var"]["set"]("ARTIFACTS VERIFIED  /  RECEIPT WRITTEN")
+                    make _ := self["release_status"]["configure"]("ARTIFACTS VERIFIED", GREEN)
+                } else {
+                    make _ := self["_set_pipeline"]("VERIFY", ["INSPECT", "PLAN", "REVIEW", "BUILD"])
+                    make _ := self["status_var"]["set"]("BUILD SUCCEEDED  /  NO DECLARED ARTIFACTS TO VERIFY")
+                    make _ := self["release_status"]["configure"]("BUILD SUCCEEDED · NO OUTPUT CONTRACT", ACCENT)
+                }
+                make _ := self["_append"](json["dumps"](value, 2, false))
+            } else {
+                # py-assign: self.busy = False
+                vary _tmp_assign := false
+                make _ := self["cancel_button"]["configure"]("disabled")
+                make _ := self["target_selector"]["configure"](pick(self["target_select_var"]["get"](), "readonly", "disabled"))
+                # py-assign: self.plan = None
+                vary _tmp_assign := nothing
+                make _ := self["build_button"]["configure"]("disabled")
+                make cancelled := ("cancelled" in str(value)["casefold"]())
+                if cancelled {
+                    make _ := self["status_var"]["set"]("BUILD CANCELLED  /  REVALIDATE PLAN BEFORE RETRY")
+                    make _ := self["release_status"]["configure"]("CANCELLED", ACCENT)
+                } else {
+                    make _ := self["status_var"]["set"]("BUILD FAILED  /  REVALIDATE PLAN BEFORE RETRY")
+                    make _ := self["release_status"]["configure"]("BUILD FAILED", RED)
+                }
+                make _ := self["_set_pipeline"]("BUILD", ["INSPECT"])
+                if self["project"] {
+                    # py-try
+                    make output := safe_output_root(default_cache_root(), self["project"]["root"])
+                    make receipt_path := (output / "builder-upt-receipt.json")
+                    if receipt_path["is_file"]() {
+                        # py-assign: self.receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
+                        vary _tmp_assign := json["loads"](receipt_path["read_text"]("utf-8"))
+                        make _ := self["_populate_artifacts"](self["receipt"])
+                    }
+                    # py-except (OSError, ValueError)
+                    # pass
+                }
+                make _ := self["_append"](("ERROR  " + str(value)))
+            }
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    make _ := self["after"](100, self["_poll"])
+}
+
+craft BuilderWorkbench__package_project(self) {
+    if self["busy"] {
+        make _ := messagebox["showwarning"]("Build running", "Wait for or cancel the active build before packaging.", self)
+        yield nothing
+    }
+    if (not self["project"]) {
+        yield nothing
+    }
+    make destination := filedialog["asksaveasfilename"](self, "Create portable ZIP", text(self["project"]["name"]) ++ "-portable.zip", ".zip", [["ZIP archive", "*.zip"]])
+    if (not destination) {
+        yield nothing
+    }
+    # py-try
+    # py-import: from builder_upt.packaging import collect_files, create_portable_zip, write_checksums
+    make source_root := self["project"]["root"]["resolve"]()
+    make files := collect_files(source_root)
+    # py-except BuilderError
+    make _ := messagebox["showerror"]("Packaging failed", str(error), self)
+    yield nothing
+    vary preview := "\n"["join"]("(path.relative_to(source_root).as_posix() for path in files[:28])")
+    if (len(files) > 28) {
+        change preview := (preview + "\n… and " ++ text((len(files) - 28)) ++ " more file(s)")
+    }
+    make review := "Create a portable archive from " ++ text(source_root) ++ "?\n\nEligible files: " ++ text(len(files)) ++ "\nDestination: " ++ text(destination) ++ "\nSecrets, credentials, VCS directories, caches and symlinks are excluded.\n\nIncluded-file preview:\n" ++ text(preview)
+    if (not messagebox["askyesno"]("Review package contents", review, self)) {
+        yield nothing
+    }
+    # py-try
+    make result := create_portable_zip(source_root, Path(destination))
+    make checksum_file := write_checksums(Path(destination)["parent"])
+    # py-except BuilderError
+    make _ := messagebox["showerror"]("Packaging failed", str(error), self)
+    yield nothing
+    make completed := ["INSPECT"]
+    if self["plan"] {
+        make _ := completed["update"](["PLAN", "REVIEW"])
+    }
+    if (self["receipt"] and (self["receipt"]["get"]("status") == "succeeded")) {
+        make _ := completed["add"]("BUILD")
+        make artifacts := self["receipt"]["get"]("artifacts", [])
+        if (artifacts and all("(item.get('status') == 'verified' for item in artifacts)")) {
+            make _ := completed["add"]("VERIFY")
+        }
+    }
+    make _ := completed["add"]("PACKAGE")
+    make _ := self["_set_pipeline"]("PACKAGE", completed)
+    make _ := self["_append"]("\nPACKAGE CREATED  " ++ text(result["path"]) ++ "\nSHA-256  " ++ text(result["sha256"]) ++ "\nCHECKSUMS  " ++ text(checksum_file))
+    make _ := messagebox["showinfo"]("Portable package created", text(result["path"]) ++ "\n\nSHA-256: " ++ text(result["sha256"]) ++ "\nChecksums: " ++ text(checksum_file), self)
+}
+
+craft main() {
+    # Launch the packaged Builder-UPT desktop workbench.
+    make app := BuilderWorkbench()
+    make _ := app["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,338 @@
+# Duck Platform Foundations — bounded provider snapshot validators.
+#
+# A valid snapshot is data supplied by an owning native provider. This module
+# validates shape and invariants; it never reads kernel memory or performs I/O.
+
+import "duck_platform_registry.rpr" as registry
+
+export make DUCK_PLATFORM_SNAPSHOT_VERSION := 1
+
+export craft duck_platform_integer_valid(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft duck_platform_snapshot_schema_supported(domain_id) {
+    when kind(domain_id) != "text" { yield false }
+    when domain_id == "boot" or domain_id == "kernel" or domain_id == "memory" or domain_id == "process" or domain_id == "services" or domain_id == "configuration" or domain_id == "filesystem" or domain_id == "device" or domain_id == "network" or domain_id == "security" or domain_id == "graphics" or domain_id == "desktop" or domain_id == "compatibility" or domain_id == "gaming" or domain_id == "rendering" or domain_id == "audio" or domain_id == "input" or domain_id == "power" or domain_id == "observability" or domain_id == "packages" or domain_id == "virtualization" or domain_id == "accessibility" or domain_id == "realtime" or domain_id == "toolchain" {
+        yield true
+    }
+    yield false
+}
+
+export craft duck_platform_boot_snapshot_valid(snapshot) {
+    # [version, architecture, firmware, completed_stage, handoff_ok, initramfs_ok, secure_boot]
+    when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
+    when snapshot[0] != DUCK_PLATFORM_SNAPSHOT_VERSION or snapshot[1] != "x86_64" { yield false }
+    when snapshot[2] != "UEFI" and snapshot[2] != "BIOS" { yield false }
+    when snapshot[3] != "kernel" and snapshot[3] != "userspace" { yield false }
+    when snapshot[4] != true or snapshot[5] != true { yield false }
+    when snapshot[6] != true and snapshot[6] != false { yield false }
+    yield true
+}
+
+export craft duck_platform_kernel_snapshot_valid(snapshot) {
+    # [abi_version, syscall_count, irq_vectors, kernel_ring, user_ring, panic_count]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when snapshot[0] != DUCK_PLATFORM_SNAPSHOT_VERSION { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, 1048576) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, 256) { yield false }
+    when snapshot[3] != 0 or snapshot[4] != 3 { yield false }
+    when not duck_platform_integer_valid(snapshot[5], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    yield true
+}
+
+export craft duck_platform_memory_snapshot_valid(snapshot) {
+    # Mirrors the six-field dakos_frame_allocator accounting contract.
+    # [total_pages, free_pages, allocated_pages, reserved_pages, managed_pages, page_size]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    each value in snapshot {
+        when not duck_platform_integer_valid(value, 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    }
+    when snapshot[0] == 0 { yield false }
+    when snapshot[0] != snapshot[1] + snapshot[2] { yield false }
+    when snapshot[4] != snapshot[0] + snapshot[3] { yield false }
+    when snapshot[1] > snapshot[0] or snapshot[2] > snapshot[0] { yield false }
+    when snapshot[5] != 4096 { yield false }
+    yield true
+}
+
+export craft duck_platform_process_snapshot_valid(snapshot) {
+    # [cpu_count, runnable, blocked, sleeping, running, context_switches]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 1, 4096) { yield false }
+    vary index := 1
+    loop while index < 6 {
+        when not duck_platform_integer_valid(snapshot[index], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+        change index := index + 1
+    }
+    when snapshot[4] > snapshot[0] { yield false }
+    when snapshot[1] + snapshot[2] + snapshot[3] + snapshot[4] > DUCK_PLATFORM_MAX_COUNTER { yield false }
+    yield true
+}
+
+export craft duck_platform_filesystem_snapshot_valid(snapshot) {
+    # [mount_count, root_mounts, open_handles, failed_mounts, readonly_mounts, filesystem_types]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    each value in snapshot {
+        when not duck_platform_integer_valid(value, 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    }
+    when snapshot[0] == 0 or snapshot[1] != 1 { yield false }
+    when snapshot[3] > snapshot[0] or snapshot[4] > snapshot[0] { yield false }
+    when snapshot[5] == 0 or snapshot[5] > snapshot[0] { yield false }
+    yield true
+}
+
+export craft duck_platform_services_snapshot_valid(snapshot) {
+    # [service_count, running, failed, dependency_errors, restart_loops, system_apps]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    each value in snapshot {
+        when not duck_platform_integer_valid(value, 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    }
+    when snapshot[1] + snapshot[2] > snapshot[0] { yield false }
+    when snapshot[3] > snapshot[0] or snapshot[4] > snapshot[0] { yield false }
+    when snapshot[5] > 65536 { yield false }
+    yield true
+}
+
+export craft duck_platform_configuration_snapshot_valid(snapshot) {
+    # [schema_version, profiles, entries, invalid_entries, conflicts, checksums]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when snapshot[0] != DUCK_PLATFORM_SNAPSHOT_VERSION { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 1, 65536) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, snapshot[2]) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], 0, snapshot[2]) { yield false }
+    when not duck_platform_integer_valid(snapshot[5], 0, snapshot[2]) { yield false }
+    yield true
+}
+
+export craft duck_platform_device_snapshot_valid(snapshot) {
+    # [enumerated, driver_bound, bind_failed, irq_registered, dma_mapped, untrusted]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    each value in snapshot {
+        when not duck_platform_integer_valid(value, 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    }
+    when snapshot[1] + snapshot[2] > snapshot[0] { yield false }
+    when snapshot[3] > snapshot[1] or snapshot[4] > snapshot[1] { yield false }
+    when snapshot[5] > snapshot[0] { yield false }
+    yield true
+}
+
+export craft duck_platform_network_snapshot_valid(snapshot) {
+    # [interfaces, routes, sockets, firewall_capacity, firewall_rules, invalid_rules]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, 4096) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, 1048576) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, 64) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], 0, 64) { yield false }
+    when snapshot[4] > snapshot[3] or snapshot[5] != 0 { yield false }
+    yield true
+}
+
+export craft duck_platform_security_snapshot_valid(snapshot) {
+    # [policy_version, audited_requests, denied_requests, unsigned_drivers, sandboxed_processes, default_deny]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when snapshot[0] != DUCK_PLATFORM_SNAPSHOT_VERSION { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, snapshot[1]) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when snapshot[3] != 0 or not duck_platform_integer_valid(snapshot[4], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when snapshot[5] != true { yield false }
+    yield true
+}
+
+export craft duck_platform_graphics_snapshot_valid(snapshot) {
+    # [width, height, refresh_millihz, buffers, frames_presented, dropped_frames]
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 320, 16384) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 200, 16384) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 24000, 1000000) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 2, 4) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[5], 0, snapshot[4]) { yield false }
+    yield true
+}
+
+export craft duck_platform_desktop_snapshot_valid(snapshot) {
+    # [windows, focused_windows, dpi_scale_milli, theme, shell]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, 65536) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, snapshot[0]) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 500, 4000) { yield false }
+    when kind(snapshot[3]) != "text" or size(snapshot[3]) == 0 { yield false }
+    when snapshot[4] != "Mora" { yield false }
+    yield true
+}
+
+export craft duck_platform_compatibility_snapshot_valid(snapshot) {
+    # [wine_enabled, proton_enabled, dxvk_enabled, sandbox_enabled]
+    when kind(snapshot) != "list" or size(snapshot) != 4 { yield false }
+    each value in snapshot {
+        when value != true and value != false { yield false }
+    }
+    when (snapshot[0] == true or snapshot[1] == true or snapshot[2] == true) and snapshot[3] != true {
+        yield false
+    }
+    yield true
+}
+
+export craft duck_platform_gaming_snapshot_valid(snapshot) {
+    # [target_fps, frame_time_us, p99_frame_time_us, input_latency_us, tick_rate]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 1, 1000) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 1, 1000000) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], snapshot[1], 1000000) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, 500000) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], 1, 1000) { yield false }
+    yield true
+}
+
+export craft duck_platform_rendering_snapshot_valid(snapshot) {
+    # [shader_cache_hits, shader_cache_misses, pipeline_objects, cache_bytes, frame_queue_depth]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, 1048576) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], 0, 4) { yield false }
+    yield true
+}
+
+export craft duck_platform_audio_snapshot_valid(snapshot) {
+    # [sample_rate, buffer_frames, output_channels, underruns, max_buffer_frames]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 8000, 384000) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 16, 8192) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 1, 32) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], snapshot[1], 65536) { yield false }
+    yield true
+}
+
+export craft duck_platform_input_snapshot_valid(snapshot) {
+    # [connected_devices, polling_hz, deadzone_milli, profiles, missed_polls]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, 65536) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 1, 8000) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, 1000) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, 65536) { yield false }
+    when not duck_platform_integer_valid(snapshot[4], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    yield true
+}
+
+export craft duck_platform_power_snapshot_valid(snapshot) {
+    # [cpu_count, frequency_mhz, temperature_millic, thermal_limit_millic, throttled]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 1, 4096) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 1, 100000) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, 200000) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 1, 200000) { yield false }
+    when snapshot[2] > snapshot[3] and snapshot[4] != true { yield false }
+    when snapshot[4] != true and snapshot[4] != false { yield false }
+    yield true
+}
+
+export craft duck_platform_observability_snapshot_valid(snapshot) {
+    # [events, dropped_events, crash_dumps, kernel_panics]
+    when kind(snapshot) != "list" or size(snapshot) != 4 { yield false }
+    each value in snapshot {
+        when not duck_platform_integer_valid(value, 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    }
+    when snapshot[1] > snapshot[0] { yield false }
+    yield true
+}
+
+export craft duck_platform_packages_snapshot_valid(snapshot) {
+    # [installed, available, pending_updates, snapshot_slots, rollback_ready]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, 1048576) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, 1048576) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, snapshot[1]) { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, 128) { yield false }
+    when snapshot[4] != true and snapshot[4] != false { yield false }
+    yield true
+}
+
+export craft duck_platform_virtualization_snapshot_valid(snapshot) {
+    # [vm_count, vcpu_count, isolated_vm_count, hypervisor_enabled, isolation_enabled]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, 65536) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, 1048576) { yield false }
+    when not duck_platform_integer_valid(snapshot[2], 0, snapshot[0]) { yield false }
+    when snapshot[1] > snapshot[0] * 1024 { yield false }
+    when snapshot[3] != true and snapshot[3] != false { yield false }
+    when snapshot[4] != true and snapshot[4] != false { yield false }
+    when snapshot[0] > 0 and (snapshot[3] != true or snapshot[4] != true) { yield false }
+    yield true
+}
+
+export craft duck_platform_accessibility_snapshot_valid(snapshot) {
+    # [locale_count, keyboard_layouts, screen_reader, high_contrast, captions]
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 1, 4096) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 1, 4096) { yield false }
+    when snapshot[2] != true and snapshot[2] != false { yield false }
+    when snapshot[3] != true and snapshot[3] != false { yield false }
+    when snapshot[4] != true and snapshot[4] != false { yield false }
+    yield true
+}
+
+export craft duck_platform_realtime_snapshot_valid(snapshot) {
+    # [deadline_misses, max_jitter_ns, watchdog_enabled, watchdog_failures]
+    when kind(snapshot) != "list" or size(snapshot) != 4 { yield false }
+    when not duck_platform_integer_valid(snapshot[0], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    when not duck_platform_integer_valid(snapshot[1], 0, 1000000000) { yield false }
+    when snapshot[2] != true { yield false }
+    when not duck_platform_integer_valid(snapshot[3], 0, DUCK_PLATFORM_MAX_COUNTER) { yield false }
+    yield true
+}
+
+export craft duck_platform_toolchain_snapshot_valid(snapshot) {
+    # [abi_version, object_format, cross_compile_enabled, simd_profile]
+    when kind(snapshot) != "list" or size(snapshot) != 4 { yield false }
+    when snapshot[0] != DUCK_PLATFORM_SNAPSHOT_VERSION { yield false }
+    when snapshot[1] != "ELF64" and snapshot[1] != "PE64" and snapshot[1] != "MACHO64" { yield false }
+    when snapshot[2] != true and snapshot[2] != false { yield false }
+    when kind(snapshot[3]) != "text" or size(snapshot[3]) == 0 { yield false }
+    yield true
+}
+
+export craft duck_platform_snapshot_valid(domain_id, snapshot) {
+    when not duck_platform_snapshot_schema_supported(domain_id) { yield false }
+    when kind(snapshot) != "list" { yield false }
+    when domain_id == "boot" { yield duck_platform_boot_snapshot_valid(snapshot) }
+    when domain_id == "kernel" { yield duck_platform_kernel_snapshot_valid(snapshot) }
+    when domain_id == "memory" { yield duck_platform_memory_snapshot_valid(snapshot) }
+    when domain_id == "process" { yield duck_platform_process_snapshot_valid(snapshot) }
+    when domain_id == "services" { yield duck_platform_services_snapshot_valid(snapshot) }
+    when domain_id == "configuration" { yield duck_platform_configuration_snapshot_valid(snapshot) }
+    when domain_id == "filesystem" { yield duck_platform_filesystem_snapshot_valid(snapshot) }
+    when domain_id == "device" { yield duck_platform_device_snapshot_valid(snapshot) }
+    when domain_id == "network" { yield duck_platform_network_snapshot_valid(snapshot) }
+    when domain_id == "security" { yield duck_platform_security_snapshot_valid(snapshot) }
+    when domain_id == "graphics" { yield duck_platform_graphics_snapshot_valid(snapshot) }
+    when domain_id == "desktop" { yield duck_platform_desktop_snapshot_valid(snapshot) }
+    when domain_id == "compatibility" { yield duck_platform_compatibility_snapshot_valid(snapshot) }
+    when domain_id == "gaming" { yield duck_platform_gaming_snapshot_valid(snapshot) }
+    when domain_id == "rendering" { yield duck_platform_rendering_snapshot_valid(snapshot) }
+    when domain_id == "audio" { yield duck_platform_audio_snapshot_valid(snapshot) }
+    when domain_id == "input" { yield duck_platform_input_snapshot_valid(snapshot) }
+    when domain_id == "power" { yield duck_platform_power_snapshot_valid(snapshot) }
+    when domain_id == "observability" { yield duck_platform_observability_snapshot_valid(snapshot) }
+    when domain_id == "packages" { yield duck_platform_packages_snapshot_valid(snapshot) }
+    when domain_id == "virtualization" { yield duck_platform_virtualization_snapshot_valid(snapshot) }
+    when domain_id == "accessibility" { yield duck_platform_accessibility_snapshot_valid(snapshot) }
+    when domain_id == "realtime" { yield duck_platform_realtime_snapshot_valid(snapshot) }
+    when domain_id == "toolchain" { yield duck_platform_toolchain_snapshot_valid(snapshot) }
+    yield false
+}
+
+export craft duck_platform_snapshot_check(domain_id, caller_grants, request_id, sequence, argument_bytes, snapshot) {
+    make admission := registry["duck_platform_request_admit"](domain_id, caller_grants, request_id, sequence, argument_bytes)
+    when admission[0] != "native-adapter-required" { yield admission }
+    when not duck_platform_snapshot_valid(domain_id, snapshot) { yield ["DENY", "invalid-provider-snapshot"] }
+    yield ["validated-provider-snapshot", admission[1]]
+}

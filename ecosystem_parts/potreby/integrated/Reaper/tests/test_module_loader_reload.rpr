@@ -1,0 +1,42 @@
+# Converted from Python: integrated/Reaper/tests/test_module_loader_reload.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class ModuleLoaderReloadTests(unittest.TestCase)
+craft ModuleLoaderReloadTests__test_packaged_system_standard_library_resolves_outside_source_tree(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make importer := (root / "main.rpr")
+    make source := "\nimport \"stdlib/system.rpr\" as system\nemit size(system[\"revision_log\"]())\n"
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make interpreter := Interpreter(output["append"])
+        make _ := interpreter["run"](source, str(importer), engine)
+        make _ := self["assertEqual"](output, ["0"])
+    }
+}
+
+craft ModuleLoaderReloadTests__test_import_works_and_reload_replaces_cached_exports(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make module_path := (root / "module.rpr")
+    make importer_path := (root / "main.rpr")
+    make interpreter := Interpreter("lambda _line: None")
+    make _ := module_path["write_text"]("export make answer := 1\n", "utf-8")
+    make first := interpreter["module_loader"]["load"]("module.rpr", str(importer_path))
+    make _ := self["assertEqual"](first["answer"], 1)
+    make _ := module_path["write_text"]("export make answer := 2\n", "utf-8")
+    make cached := interpreter["module_loader"]["load"]("module.rpr", str(importer_path))
+    make _ := self["assertEqual"](cached["answer"], 1)
+    make refreshed := interpreter["module_loader"]["load"]("module.rpr", str(importer_path), true)
+    make _ := self["assertEqual"](refreshed["answer"], 2)
+    make _ := self["assertEqual"](interpreter["module_loader"]["load"]("module.rpr", str(importer_path))["answer"], 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,35 @@
+# Converted from C#: integrated/DAK/projects/orbital-breach/Render/CameraRig.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+# cs: using OrbitalBreach.Core;
+
+# cs: namespace OrbitalBreach.Render;
+
+# cs: public sealed class CameraRig
+# cs: {
+    # cs: private float _zoom = 1f;
+    # cs: private Vector2 _offset;
+
+    # cs: public float Zoom => _zoom;
+    # cs: public Vector2 Offset => _offset;
+
+    craft Update(ShipState, frameDt) {
+    # cs: {
+        # cs: float targetZoom = 0.88f + (ship.Radius - 80f) / 1000f;
+        # cs: targetZoom = Math.Clamp(targetZoom, 0.88f, 1.12f);
+        # cs: float blend = 1f - MathF.Exp(-5f * Math.Clamp(frameDt, 0f, 0.1f));
+        # cs: _zoom += (targetZoom - _zoom) * blend;
+
+        # cs: Vector2 targetOffset = -ship.Position * 0.055f;
+        # cs: _offset += (targetOffset - _offset) * blend;
+    }
+
+    # cs: public Vector2 ToScreen(Vector2 world, Vector2 center, float shakePhase, int hitStopFrames)
+    # cs: {
+        # cs: float shake = hitStopFrames > 0 ? 3.5f : 0f;
+        # cs: Vector2 kick = new(MathF.Sin(shakePhase * 31f), MathF.Cos(shakePhase * 27f)) * shake;
+        yield center + (world + _offset) * _zoom + kick
+    }
+}
+}

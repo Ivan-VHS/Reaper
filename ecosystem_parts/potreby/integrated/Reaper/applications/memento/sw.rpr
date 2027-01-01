@@ -1,0 +1,46 @@
+# Converted from JavaScript: integrated/Reaper/applications/memento/sw.js
+# Target language: Reaper (.rpr)
+
+make CACHE_NAME := "memento-static-v2"
+make APP_SHELL := ["./", "./index.html", "./styles.css", "./styles-part-2.css", "./styles-part-3.css", "./styles-part-4.css", "./app.js", "./policy.js", "./manifest.webmanifest", "./assets/memento-mark.svg"]
+
+# js: self.addEventListener("install", (event) => {
+  # js: event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+# js: });
+
+# js: self.addEventListener("activate", (event) => {
+  # js: event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+# js: });
+
+# js: self.addEventListener("fetch", (event) => {
+  # js: if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
+  # js: event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+    # js: if (response.ok && response.type === "basic") {
+      make copy := response.clone()
+      # js: caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+    }
+    yield response
+  # js: }).catch(() => caches.match("./index.html"))));
+# js: });
+
+# js: self.addEventListener("push", (event) => {
+  vary payload := { title: "MEMENTO · время вернуться", body: "У одного из стикеров наступил момент возвращения." }
+  # js: try { if (event.data) payload = { ...payload, ...event.data.json() }; } catch { /* Keep the safe default notification. */ }
+  # js: event.waitUntil(self.registration.showNotification(payload.title, {
+    # js: body: payload.body,
+    # js: icon: "./assets/memento-mark.svg",
+    # js: badge: "./assets/memento-mark.svg",
+    # js: tag: payload.tag || "memento-attention",
+    # js: data: { url: payload.url || "./" },
+  # js: }));
+# js: });
+
+# js: self.addEventListener("notificationclick", (event) => {
+  # js: event.notification.close();
+  make requested := new URL(event.notification.data?.url || "./", self.location.origin)
+  make target := requested.origin === self.location.origin ? requested.href : self.location.href
+  # js: event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    make match := clients.find((client) => client.url.startsWith(self.location.origin))
+    yield match ? match.focus() : self.clients.openWindow(target)
+  # js: }));
+# js: });

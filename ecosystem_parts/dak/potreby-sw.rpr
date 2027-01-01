@@ -1,0 +1,66 @@
+# Converted from JavaScript: potreby-sw.js
+# Target language: Reaper (.rpr)
+
+# js: 'use strict';
+
+make CACHE_NAME := 'dak-potreby-offline-v3'
+make SITE_ROOT := new URL('./', self.location.href)
+make asset := path => new URL(path, SITE_ROOT).href
+make CORE_ASSETS := [
+  # js: asset('apps/potreby/preview/playable-arena.html'),
+  # js: asset('apps/potreby/preview/fighter-lab.html'),
+  # js: asset('apps/potreby/preview/manifest.webmanifest'),
+  # js: asset('apps/potreby/preview/icon.svg'),
+  # js: asset('projects/potreby/data/fighters.v1.json'),
+  # js: asset('projects/potreby/data/arenas.v1.json'),
+  # js: asset('projects/potreby/data/arsenal.v1.json'),
+  # js: asset('projects/potreby/assets/assets.v1.json'),
+  # js: asset('projects/potreby/assets/fighters/ivan.svg'),
+  # js: asset('projects/potreby/assets/fighters/mora.svg'),
+  # js: asset('projects/potreby/assets/fighters/kurt.svg'),
+  # js: asset('projects/potreby/assets/fighters/vita.svg'),
+  # js: asset('projects/potreby/assets/fighters/r01.svg'),
+  # js: asset('projects/potreby/assets/fighters/blop.svg'),
+  # js: asset('projects/potreby/assets/fighters/shadow.svg'),
+  # js: asset('projects/potreby/assets/fighters/skech.svg'),
+  # js: asset('projects/potreby/assets/fighters/vera.svg'),
+  # js: asset('projects/potreby/assets/fighters/leya.svg'),
+  # js: asset('projects/potreby/assets/fighters/marta.svg'),
+  # js: asset('projects/potreby/assets/fighters/nika.svg'),
+  # js: asset('projects/potreby/assets/fighters/boris.svg'),
+  # js: asset('projects/potreby/assets/fighters/max.svg'),
+  # js: asset('projects/potreby/assets/fighters/shcherbaty.svg')
+# js: ];
+make CORE_URLS := new Set(CORE_ASSETS)
+
+# js: self.addEventListener('install', event => {
+  # js: event.waitUntil(
+    # js: caches.open(CACHE_NAME)
+      # js: .then(cache => cache.addAll(CORE_ASSETS))
+      # js: .then(() => self.skipWaiting())
+  # js: );
+# js: });
+
+# js: self.addEventListener('activate', event => {
+  # js: event.waitUntil(
+    # js: caches.keys()
+      # js: .then(keys => Promise.all(keys.filter(key => key.startsWith('dak-potreby-') && key !== CACHE_NAME).map(key => caches.delete(key))))
+      # js: .then(() => self.clients.claim())
+  # js: );
+# js: });
+
+# js: self.addEventListener('fetch', event => {
+  # js: if (event.request.method !== 'GET' || !CORE_URLS.has(event.request.url)) return;
+  # js: event.respondWith((async () => {
+    make cache := await caches.open(CACHE_NAME)
+    make cached := await cache.match(event.request)
+    # js: if (cached) return cached;
+    # js: try {
+      make response := await fetch(event.request)
+      # js: if (response.ok) await cache.put(event.request, response.clone());
+      yield response
+    # js: } catch (error) {
+      yield cached || Response.error()
+    }
+  # js: })());
+# js: });

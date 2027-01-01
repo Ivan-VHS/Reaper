@@ -1,0 +1,148 @@
+# DIND Render Planning v1 — validates delivery intent, never fakes a render.
+import "core.rpr" as core
+import "project.rpr" as project_model
+import "timebase.rpr" as timebase
+
+export craft dind_render_profile_valid(profile) {
+    when not core["dind_has_fields"](profile, [
+        "id", "width", "height", "fps_num", "fps_den", "codec",
+        "container", "color_space", "bit_depth", "alpha",
+        "include_audio", "requires_gpu"
+    ]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](profile.id) {
+        yield false
+    }
+    when not core["dind_integer_between"](profile.width, 16, 8192) or
+         not core["dind_integer_between"](profile.height, 16, 8192) {
+        yield false
+    }
+    when not timebase["dind_frame_rate_valid"](profile.fps_num, profile.fps_den) {
+        yield false
+    }
+    when not contains([
+        "prores_422", "prores_4444", "dnxhr_hq", "dnxhr_hqx",
+        "dnxhr_444", "h264", "h265", "exr_sequence", "png_sequence"
+    ], profile.codec) {
+        yield false
+    }
+    when not contains(["mov", "mxf", "mp4", "image_sequence"], profile.container) {
+        yield false
+    }
+    when not contains(["rec709", "acescct", "acescg", "hdr10"], profile.color_space) {
+        yield false
+    }
+    when not contains([8, 10, 12, 16], profile.bit_depth) {
+        yield false
+    }
+    when not core["dind_boolean"](profile.alpha) or
+         not core["dind_boolean"](profile.include_audio) or
+         not core["dind_boolean"](profile.requires_gpu) {
+        yield false
+    }
+    when profile.codec == "prores_422" or profile.codec == "prores_4444" {
+        when profile.container != "mov" {
+            yield false
+        }
+    }
+    when profile.codec == "dnxhr_hq" or profile.codec == "dnxhr_hqx" or profile.codec == "dnxhr_444" {
+        when profile.container != "mxf" and profile.container != "mov" {
+            yield false
+        }
+    }
+    when profile.codec == "h264" or profile.codec == "h265" {
+        when profile.container != "mp4" and profile.container != "mov" {
+            yield false
+        }
+        when profile.width % 2 != 0 or profile.height % 2 != 0 or profile.bit_depth > 10 or profile.alpha {
+            yield false
+        }
+    }
+    when profile.codec == "exr_sequence" or profile.codec == "png_sequence" {
+        when profile.container != "image_sequence" {
+            yield false
+        }
+    }
+    when profile.alpha and not contains(["prores_4444", "dnxhr_444", "exr_sequence", "png_sequence"], profile.codec) {
+        yield false
+    }
+    when profile.color_space == "hdr10" and profile.bit_depth < 10 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_render_backend_missing(profile, backend) {
+    vary missing := []
+    when kind(backend) != "map" {
+        yield ["backend_capabilities_record"]
+    }
+    when profile.codec == "exr_sequence" or profile.codec == "png_sequence" {
+        when get(backend, "image_sequence_encoder", false) != true {
+            change missing := push(missing, "image_sequence_encoder")
+        }
+    } otherwise {
+        when get(backend, "video_encoder", false) != true {
+            change missing := push(missing, "video_encoder")
+        }
+    }
+    when profile.color_space != "rec709" and get(backend, "color_management", false) != true {
+        change missing := push(missing, "color_management")
+    }
+    when profile.include_audio and get(backend, "audio_mixer", false) != true {
+        change missing := push(missing, "audio_mixer")
+    }
+    when profile.requires_gpu and get(backend, "gpu_compositor", false) != true {
+        change missing := push(missing, "gpu_compositor")
+    }
+    yield missing
+}
+
+export craft dind_render_plan(project, profile, backend, confirmed) {
+    when not project_model["dind_project_valid"](project) {
+        yield {accepted: false, status: "blocked_invalid_project", executed: false}
+    }
+    when not dind_render_profile_valid(profile) {
+        yield {accepted: false, status: "blocked_invalid_profile", executed: false}
+    }
+    when not timebase["dind_same_rate"](
+        project.fps_num, project.fps_den, profile.fps_num, profile.fps_den
+    ) {
+        yield {accepted: false, status: "blocked_frame_rate_mismatch", executed: false}
+    }
+    make missing := dind_render_backend_missing(profile, backend)
+    when size(missing) > 0 {
+        yield {
+            accepted: false,
+            status: "blocked_backend_unavailable",
+            missing_capabilities: missing,
+            executed: false
+        }
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield {
+            accepted: false,
+            status: "awaiting_confirmation",
+            project_id: project.id,
+            frames: project.duration_frames,
+            executed: false
+        }
+    }
+    yield {
+        accepted: true,
+        status: "ready_for_host_dispatch",
+        project_id: project.id,
+        frames: project.duration_frames,
+        fps_num: profile.fps_num,
+        fps_den: profile.fps_den,
+        width: profile.width,
+        height: profile.height,
+        codec: profile.codec,
+        container: profile.container,
+        color_space: profile.color_space,
+        bit_depth: profile.bit_depth,
+        executed: false,
+        note: "Validated plan only; a trusted host renderer must execute it."
+    }
+}

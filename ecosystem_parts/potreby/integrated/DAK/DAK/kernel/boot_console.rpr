@@ -1,0 +1,58 @@
+# DAK boot-console policy mirror.
+# The 80x25 cell model is logical VGA-compatible text; it does not map 0xB8000.
+# The native kernel owns framebuffer access and serial fallback.
+
+export craft vga_width() {
+    yield 80
+}
+
+export craft vga_height() {
+    yield 25
+}
+
+export craft format_cell(ch, fg, bg) {
+    when ch < 0 or ch > 255 or fg < 0 or fg > 15 or bg < 0 or bg > 15 {
+        yield ["ERR", "cell-field-out-of-range"]
+    }
+    make attr := (bg * 16) + fg
+    yield (attr * 256) + ch
+}
+
+export craft next_cursor(row, col, width, height) {
+    when width < 1 or height < 1 or row < 0 or col < 0 or row >= height or col >= width {
+        yield ["ERR", "cursor-out-of-range"]
+    }
+    vary next_col := col + 1
+    vary next_row := row
+    when next_col >= width {
+        change next_col := 0
+        change next_row := row + 1
+    }
+    when next_row >= height {
+        change next_row := height - 1
+    }
+    yield [next_row, next_col]
+}
+
+export craft banner_line(item) {
+    when size(item) != 2 {
+        yield ["ERR", "banner-pair-required"]
+    }
+    yield item[0] ++ ": " ++ text(item[1])
+}
+
+export craft diagnostic_lines(kernel_phys, kernel_bytes, memory_regions, framebuffer_width, framebuffer_height, framebuffer_bpp) {
+    make sample_cell := format_cell(65, 10, 0)
+    make facts := [
+        ["protocol", "limine"],
+        ["boot_info", "v1"],
+        ["kernel_phys", kernel_phys],
+        ["kernel_bytes", kernel_bytes],
+        ["memory_regions", memory_regions],
+        ["framebuffer_width", framebuffer_width],
+        ["framebuffer_height", framebuffer_height],
+        ["framebuffer_bpp", framebuffer_bpp],
+        ["sample_cell", sample_cell]
+    ]
+    yield facts :: map(banner_line)
+}

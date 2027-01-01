@@ -1,0 +1,158 @@
+# Reaper-side rollback, replay and input-boundary contracts.
+# Socket transport and binary serialization are trusted native-host responsibilities.
+import "potreby_determinism.rpr" as deterministic
+
+export make ROLLBACK_SCHEMA := "potreby.rollback.v1"
+export make REPLAY_SCHEMA := "potreby.replay.v1"
+export make DELTA_SCHEMA := "potreby.snapshot-delta.v1"
+export make MAX_ROLLBACK_FRAMES := 32
+export make MAX_REPLAY_FRAMES := 360000
+
+export craft input_packet_valid(packet) {
+    when kind(packet) != "list" or size(packet) != 3 { yield false }
+    yield deterministic["integer_between"](packet[0], -1, 1) and
+          kind(packet[1]) == "boolean" and deterministic["integer_between"](packet[2], 0, 3)
+}
+export craft raw_input_valid(raw) {
+    when kind(raw) != "list" or size(raw) != 6 { yield false }
+    yield deterministic["integer_between"](raw[0], 0, 9007199254740991) and
+          deterministic["integer_between"](raw[1], 0, 65535) and
+          deterministic["integer_between"](raw[2], -1, 1) and
+          kind(raw[3]) == "boolean" and deterministic["integer_between"](raw[4], 0, 3) and
+          deterministic["integer_between"](raw[5], 0, 2147483647)
+}
+export craft cancellation_bit_set(mask,index) {
+    when not deterministic["integer_between"](mask,0,2147483647) or
+         not deterministic["integer_between"](index,0,30) { yield false }
+    yield ((mask//(2**index))%2) == 1
+}
+export craft resolve_raw_input(raw) {
+    when not raw_input_valid(raw) { yield ["invalid",[]] }
+    make button := raw[4]
+    when button > 0 and cancellation_bit_set(raw[5],button-1) { change button := 0 }
+    yield ["ok",[raw[2],raw[3],button]]
+}
+export craft rollback_window_for_rtt(rtt_ms,jitter_ms) {
+    when not deterministic["integer_between"](rtt_ms,0,2000) or
+         not deterministic["integer_between"](jitter_ms,0,1000) { yield ["invalid",0] }
+    make frames := (((rtt_ms+jitter_ms)*60+999)//1000)+2
+    when frames > MAX_ROLLBACK_FRAMES { yield ["over-budget",frames] }
+    yield ["ok",deterministic["clamp_integer"](frames,2,MAX_ROLLBACK_FRAMES)]
+}
+export craft world_record_valid(world) {
+    make snapshot := deterministic["world_snapshot_vector"](world)
+    when size(snapshot) != 38 { yield false }
+    when not deterministic["integer_between"](world[2],0,2147483647) or
+         not deterministic["integer_between"](world[3],0,5940) or
+         not deterministic["integer_between"](world[4],1,999) or
+         not deterministic["integer_between"](world[6],0,120) or
+         not deterministic["integer_between"](world[7],1,65535) or
+         not deterministic["integer_between"](world[8],0,15) or
+         not deterministic["integer_between"](world[9],0,999) or
+         not deterministic["integer_between"](world[10],0,999) or
+         not deterministic["integer_between"](world[11],1,4294967295) { yield false }
+    each value in snapshot {
+        when not deterministic["integer_between"](value,-2147483648,2147483647) { yield false }
+    }
+    yield deterministic["world_hash"](world) >= 0
+}
+export craft snapshot_ring_create(capacity) {
+    when not deterministic["integer_between"](capacity,2,MAX_ROLLBACK_FRAMES) { yield ["invalid",[]] }
+    yield ["ok",[ROLLBACK_SCHEMA,capacity,[]]]
+}
+export craft snapshot_ring_append(ring,world) {
+    when kind(ring) != "list" or size(ring) != 3 or ring[0] != ROLLBACK_SCHEMA or
+         not deterministic["integer_between"](ring[1],2,MAX_ROLLBACK_FRAMES) or
+         kind(ring[2]) != "list" or not world_record_valid(world) { yield ["invalid",ring] }
+    make entries := ring[2]
+    when size(entries)>0 and world[2] <= entries[size(entries)-1][0] { yield ["tick-regression",ring] }
+    vary next := []
+    when size(entries) >= ring[1] {
+        each index in range(1,size(entries)) { change next := push(next,entries[index]) }
+    }
+    otherwise { change next := entries }
+    change next := push(next,[world[2],world,deterministic["world_hash"](world)])
+    yield ["ok",[ROLLBACK_SCHEMA,ring[1],next]]
+}
+export craft snapshot_ring_find(ring,tick) {
+    when kind(ring) != "list" or size(ring) != 3 or ring[0] != ROLLBACK_SCHEMA or
+         not deterministic["integer_between"](tick,0,2147483647) { yield ["invalid",nothing] }
+    each snapshot in ring[2] { when snapshot[0] == tick { yield ["found",snapshot] } }
+    yield ["missing",nothing]
+}
+export craft replay_create(seed,max_frames) {
+    when not deterministic["integer_between"](seed,1,4294967295) or
+         not deterministic["integer_between"](max_frames,1,MAX_REPLAY_FRAMES) { yield ["invalid",[]] }
+    yield ["ok",[REPLAY_SCHEMA,1,0,deterministic["SIM_ABI"],60,seed,max_frames,[]]]
+}
+export craft replay_valid(replay) {
+    when kind(replay) != "list" or size(replay) != 8 or replay[0] != REPLAY_SCHEMA or
+         replay[1] != 1 or replay[2] != 0 or replay[3] != deterministic["SIM_ABI"] or replay[4] != 60 or
+         not deterministic["integer_between"](replay[5],1,4294967295) or
+         not deterministic["integer_between"](replay[6],1,MAX_REPLAY_FRAMES) or
+         kind(replay[7]) != "list" or size(replay[7]) > replay[6] { yield false }
+    vary previous_tick := -1
+    each frame in replay[7] {
+        when kind(frame) != "list" or size(frame) != 4 or
+             not deterministic["integer_between"](frame[0],0,2147483647) or
+             not input_packet_valid(frame[1]) or not input_packet_valid(frame[2]) or
+             not deterministic["integer_between"](frame[3],0,4294967290) or frame[0] <= previous_tick { yield false }
+        change previous_tick := frame[0]
+    }
+    yield true
+}
+export craft replay_append(replay,frame) {
+    when not replay_valid(replay) or kind(frame) != "list" or size(frame) != 4 or
+         not deterministic["integer_between"](frame[0],0,2147483647) or
+         not input_packet_valid(frame[1]) or not input_packet_valid(frame[2]) or
+         not deterministic["integer_between"](frame[3],0,4294967290) { yield ["invalid",replay] }
+    make entries := replay[7]
+    when size(entries) >= replay[6] { yield ["full",replay] }
+    when size(entries)>0 and frame[0] <= entries[size(entries)-1][0] { yield ["tick-regression",replay] }
+    yield ["ok",[replay[0],replay[1],replay[2],replay[3],replay[4],replay[5],replay[6],push(entries,frame)]]
+}
+export craft snapshot_delta(previous_world,current_world) {
+    make a := deterministic["world_snapshot_vector"](previous_world)
+    make b := deterministic["world_snapshot_vector"](current_world)
+    when size(a) != 38 or size(b) != 38 or current_world[2] <= previous_world[2] { yield ["invalid",[]] }
+    vary indexes := []
+    vary values := []
+    vary i := 0
+    loop while i < 38 {
+        when a[i] != b[i] { change indexes := push(indexes,i); change values := push(values,b[i]) }
+        change i := i+1
+    }
+    yield ["ok",[DELTA_SCHEMA,previous_world[2],current_world[2],deterministic["hash_vector"](a),deterministic["hash_vector"](b),indexes,values]]
+}
+export craft snapshot_delta_apply(base,delta) {
+    when kind(base) != "list" or size(base) != 38 or kind(delta) != "list" or size(delta) != 7 or
+         delta[0] != DELTA_SCHEMA or
+         not deterministic["integer_between"](delta[1],0,2147483647) or
+         not deterministic["integer_between"](delta[2],delta[1]+1,2147483647) or
+         not deterministic["integer_between"](delta[3],0,4294967290) or
+         not deterministic["integer_between"](delta[4],0,4294967290) or
+         kind(delta[5]) != "list" or kind(delta[6]) != "list" or
+         size(delta[5]) != size(delta[6]) or size(delta[5]) > 38 or
+         deterministic["hash_vector"](base) != delta[3] { yield ["invalid",[]] }
+    vary last := -1
+    vary j := 0
+    loop while j < size(delta[5]) {
+        when not deterministic["integer_between"](delta[5][j],0,37) or delta[5][j] <= last or
+             not deterministic["integer_between"](delta[6][j],-2147483648,2147483647) { yield ["invalid",[]] }
+        change last := delta[5][j]
+        change j := j+1
+    }
+    vary out := []
+    change j := 0
+    vary i := 0
+    loop while i < 38 {
+        when j < size(delta[5]) and delta[5][j] == i {
+            change out := push(out,delta[6][j])
+            change j := j+1
+        }
+        otherwise { change out := push(out,base[i]) }
+        change i := i+1
+    }
+    when deterministic["hash_vector"](out) != delta[4] { yield ["hash-mismatch",[]] }
+    yield ["ok",out]
+}

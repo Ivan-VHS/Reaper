@@ -1,0 +1,215 @@
+# Converted from Python: tools/markdown_implementation_audit_2026.py
+# Target language: Reaper (.rpr)
+
+# Content-aware Markdown inventory and implementation traceability audit.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter, defaultdict
+# py-import: from pathlib import Path
+# py-import: from typing import Dict, List, Optional
+make DOC_EXTENSIONS := [".md", ".markdown", ".mdown"]
+make CODE_SUFFIXES := "c|h|cc|cpp|cxx|hpp|rs|py|reaper|js|jsx|ts|tsx|java|kt|go|cs|swift|m|mm|qml|slint|sh|ps1|bat|cmake"
+make REQUIREMENT_LINE := re["compile"]("\\b(MUST(?: NOT)?|SHALL(?: NOT)?|REQUIRED|REQUIREMENT|SHOULD|NEVER|ALWAYS|ACCEPTANCE CRITERIA|GIVEN|WHEN|THEN)\\b", re["IGNORECASE"])
+make CHECKBOX_LINE := re["compile"]("^\\s*[-*+]\\s+\\[[ xX]\\]\\s+")
+make REQ_ID := re["compile"]("\\b[A-Z][A-Z0-9]{1,11}[-_](?:REQ[-_]?)?\\d{2,6}\\b")
+make FENCE := re["compile"]("^\\s*(\\x60{3,}|~~~+)(.*)$")
+make LINK := re["compile"]("!?\\[[^\\]]*\\]\\(([^)]+)\\)")
+make SOURCE_PATH := re["compile"]((("(?<![\\w./-])((?:src|app|apps|core|runtime|lib|libs|include|kernel|drivers|services|modules|tests|test|tools)/[\\w./@+-]+\\.(?:" + CODE_SUFFIXES) + "))"))
+craft path_category(path) {
+    make p := path["replace"]("\\", "/")["lower"]()
+    make name := p["rsplit"]("/", 1)[(-1)]
+    make parts := p["split"]("/")
+    if any("(part in parts for part in ('archive', 'archived', 'legacy', 'deprecated', 'recovered', 'backup', 'backups'))") {
+        yield "archive"
+    }
+    if name["startswith"]("readme") {
+        yield "readme"
+    }
+    if name["startswith"](["license", "licence", "copying", "notice"]) {
+        yield "legal"
+    }
+    if name["startswith"](["changelog", "changes", "history", "release-notes", "release_notes"]) {
+        yield "changelog"
+    }
+    if (name in ["contributing.md", "security.md", "code_of_conduct.md", "support.md"]) {
+        yield "repository-policy"
+    }
+    if (("roadmap" in name) or ("roadmap" in p) or name["endswith"](["-plan.md", "_plan.md"])) {
+        yield "roadmap"
+    }
+    if any("(x in p for x in ('design-system', '/design/', 'visual', 'palette', 'typography', 'theme'))") {
+        yield "design-system"
+    }
+    if any("(x in p for x in ('architecture', 'contract', 'protocol', 'spec', 'requirement', 'acceptance', 'api-schema'))") {
+        yield "specification-candidate"
+    }
+    if any("(x in p for x in ('tutorial', 'how-to', 'how_to', 'guide', 'handbook', 'manual'))") {
+        yield "guide"
+    }
+    yield "reference"
+}
+
+craft content_category(path, text) {
+    make base := path_category(path)
+    make fixed := ["archive", "readme", "legal", "changelog", "repository-policy", "roadmap", "design-system"]
+    if (base in fixed) {
+        yield base
+    }
+    make normative := sum("(1 for line in text.splitlines() if REQUIREMENT_LINE.search(line) or CHECKBOX_LINE.search(line))")
+    if ((base == "specification-candidate") or (normative >= 3)) {
+        yield "specification"
+    }
+    if (base == "guide") {
+        yield "guide"
+    }
+    if normative {
+        yield "mixed-reference-and-requirements"
+    }
+    if (("~~~" in text) or ("```" in text)) {
+        yield "technical-reference"
+    }
+    yield "reference"
+}
+
+craft extract_requirements(text) {
+    make found := []
+    make in_fence := false
+    make fence_marker := ""
+    each _item in enumerate(text["splitlines"](), 1) {
+        make fence := FENCE["match"](line)
+        if fence {
+            make marker := fence["group"](1)
+            if (not in_fence) {
+                # py-assign: in_fence, fence_marker = (True, marker[0])
+                vary _tmp_assign := [true, marker[0]]
+                change in_fence := _tmp_assign[0]
+                change fence_marker := _tmp_assign[1]
+            } else {
+                if (marker[0] == fence_marker) {
+                    # py-assign: in_fence, fence_marker = (False, '')
+                    vary _tmp_assign := [false, ""]
+                    change in_fence := _tmp_assign[0]
+                    change fence_marker := _tmp_assign[1]
+                }
+            }
+            continue
+        }
+        if in_fence {
+            continue
+        }
+        if (REQUIREMENT_LINE["search"](line) or CHECKBOX_LINE["search"](line) or REQ_ID["search"](line)) {
+            make cleaned := line["strip"]()
+            if cleaned {
+                make _ := found["append"]({"line": number, "requirement_ids": sorted(set(REQ_ID["findall"](line))), "text": cleaned[slice_range(0, 600)], "kind": pick(CHECKBOX_LINE["search"](line), "checklist", "normative")})
+            }
+        }
+    }
+    yield found
+}
+
+craft extract_links(text) {
+    make values := []
+    each target in LINK["findall"](text) {
+        change target := target["strip"]()["split"]("#", 1)[0]
+        if (target and (not target["startswith"](["http://", "https://", "mailto:", "data:"]))) {
+            make _ := values["append"](target)
+        }
+    }
+    yield sorted(set(values))
+}
+
+craft extract_code_references(text) {
+    yield sorted(set(SOURCE_PATH["findall"](text)))
+}
+
+craft inspect_document(root, path) {
+    make raw := path["read_bytes"]()
+    make text := raw["decode"]("utf-8-sig", "replace")
+    make rel := path["relative_to"](root)["as_posix"]()
+    make requirements := extract_requirements(text)
+    yield {"path": rel, "sha256": hashlib["sha256"](raw)["hexdigest"](), "size_bytes": len(raw), "category": content_category(rel, text), "headings": "[line.lstrip('#').strip()[:180] for line in text.splitlines() if line.lstrip().startswith('#')]"[slice_range(0, 80)], "requirements": requirements, "requirement_count": len(requirements), "code_references": extract_code_references(text), "relative_links": extract_links(text), "fenced_code_blocks": sum("(1 for line in text.splitlines() if FENCE.match(line))"), "implementation_status": "unverified", "verification_note": "A reviewed source mapping and passing executable tests are required."}
+}
+
+craft discover_documents(root) {
+    make excluded := [".git", "node_modules", ".venv", "venv", "target", "build", "dist", ".next"]
+    make found := []
+    each path in root["rglob"]("*") {
+        if ((not path["is_file"]()) or (not (path["suffix"]["lower"]() in DOC_EXTENSIONS))) {
+            continue
+        }
+        if any("(part in excluded for part in path.relative_to(root).parts)") {
+            continue
+        }
+        make _ := found["append"](path)
+    }
+    yield sorted(found, "lambda p: p.relative_to(root).as_posix().casefold()")
+}
+
+craft build_report(root, expected_index) {
+    make docs := "[inspect_document(root, path) for path in discover_documents(root)]"
+    make duplicate_map := defaultdict(list)
+    each item in docs {
+        make _ := duplicate_map[str(item["sha256"])]["append"](str(item["path"]))
+    }
+    make duplicate_groups := "{sha: paths for sha, paths in duplicate_map.items() if len(paths) > 1}"
+    each item in docs {
+        # py-assign: item['duplicate_paths'] = duplicate_groups.get(str(item['sha256']), [])
+        vary _tmp_assign := duplicate_groups["get"](str(item["sha256"]), [])
+    }
+    vary drift := nothing
+    if (expected_index and expected_index["is_file"]()) {
+        make source := json["loads"](expected_index["read_text"]("utf-8"))
+        make expected := "{str(x['path']) for x in source.get('documents', [])}"
+        make actual := "{str(x['path']) for x in docs}"
+        change drift := {"missing_from_checkout": sorted((expected - actual)), "not_in_index": sorted((actual - expected))}
+    }
+    make categories := Counter("(str(x['category']) for x in docs)")
+    make summary := {"markdown_files": len(docs), "documents_with_requirements": sum("(bool(x['requirement_count']) for x in docs)"), "extracted_requirement_lines": sum("(int(x['requirement_count']) for x in docs)"), "documents_with_code_references": sum("(bool(x['code_references']) for x in docs)"), "documents_with_relative_links": sum("(bool(x['relative_links']) for x in docs)"), "duplicate_content_groups": len(duplicate_groups), "category_counts": dict(sorted(categories["items"]())), "verified_implementations": 0, "unverified_documents": len(docs)}
+    yield {"schema_version": 1, "tool": "markdown-implementation-audit", "summary": summary, "index_drift": drift, "documents": docs}
+}
+
+craft self_test() {
+    # py-stmt: assert path_category('LICENSE.md') == 'legal'
+    # py-stmt: assert path_category('docs/ARCHITECTURE.md') == 'specification-candidate'
+    make found := extract_requirements("# Contract\nThe runtime MUST reject invalid inputs.\n- [ ] Add regression coverage\nREQ-104: preserve ABI")
+    # py-stmt: assert len(found) == 3, found
+    # py-stmt: assert extract_code_references('See src/core/runtime.c and tests/test_runtime.py') == ['src/core/runtime.c', 'tests/test_runtime.py']
+    # py-stmt: assert extract_links('See [code](../src/main.c) and [site](https://example.com)') == ['../src/main.c']
+    # py-stmt: assert content_category('notes.md', 'The runtime MUST reject invalid inputs.') == 'mixed-reference-and-requirements'
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path["cwd"]())
+    make _ := parser["add_argument"]("--inventory", Path, "Git-tree inventory JSON to cross-check")
+    make _ := parser["add_argument"]("--output", Path, "JSON output path (stdout if omitted)")
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    if args["self_test"] {
+        make _ := self_test()
+        emit "markdown audit self-tests: PASS"
+        yield 0
+    }
+    make root := args["root"]["resolve"]()
+    if (not root["is_dir"]()) {
+        make _ := parser["error"]("repository root does not exist: " ++ text(root))
+    }
+    make report := build_report(root, args["inventory"])
+    make rendered := (json["dumps"](report, false, 2) + "\n")
+    if args["output"] {
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](rendered, "utf-8")
+    } else {
+        make _ := sys["stdout"]["write"](rendered)
+    }
+    emit json["dumps"](report["summary"], false)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

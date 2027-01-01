@@ -1,0 +1,24 @@
+# Delivery package entry: [path, role, bytes, checksum, required].
+export craft delivery_entry_valid(entry) {
+    when kind(entry) != "list" or size(entry) != 5 { yield false }
+    when kind(entry[0]) != "text" or size(trim(entry[0])) == 0 { yield false }
+    when kind(entry[1]) != "text" or kind(entry[2]) != "number" or entry[2] < 0 { yield false }
+    when kind(entry[3]) != "text" or kind(entry[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft delivery_manifest_valid(entries) {
+    when kind(entries) != "list" { yield false }
+    each entry in entries {
+        when not delivery_entry_valid(entry) { yield false }
+    }
+    yield true
+}
+
+export craft delivery_ready(entries) {
+    when not delivery_manifest_valid(entries) { yield false }
+    each entry in entries {
+        when entry[4] and (entry[2] == 0 or size(entry[3]) == 0) { yield false }
+    }
+    yield true
+}

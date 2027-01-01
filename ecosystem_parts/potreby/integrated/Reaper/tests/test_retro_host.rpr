@@ -1,0 +1,33 @@
+# Converted from Python: integrated/Reaper/tests/test_retro_host.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.retro import CHIP8_HEIGHT, CHIP8_MAX_ROM_SIZE, CHIP8_PIXELS, CHIP8_WIDTH, SYSTEMS, RetroError, RetroLibrary
+# py-import: from reaper.retro_studio import KEY_MAP
+# class RetroHostTests(unittest.TestCase)
+craft RetroHostTests__test_display_limits(self) {
+    make _ := self["assertEqual"]([CHIP8_WIDTH, CHIP8_HEIGHT, CHIP8_PIXELS], [64, 32, 2048])
+    make _ := self["assertEqual"](CHIP8_MAX_ROM_SIZE, 3584)
+}
+
+craft RetroHostTests__test_platform_states_are_explicit(self) {
+    make ids := "[x['id'] for x in SYSTEMS]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertEqual"]("[x['id'] for x in SYSTEMS if x['state'] == 'ready']", ["chip8"])
+    make _ := self["assertTrue"](all("(x['state'] in {'ready', 'planned', 'external'} for x in SYSTEMS)"))
+}
+
+craft RetroHostTests__test_keypad_mapping_is_one_to_one(self) {
+    make _ := self["assertEqual"](len(KEY_MAP), 16)
+    make _ := self["assertEqual"](set(KEY_MAP["values"]()), set(range(16)))
+}
+
+craft RetroHostTests__test_missing_library_fails_closed(self) {
+    # py-with: self.assertRaises(RetroError)
+    make _ := RetroLibrary("/definitely/not/a/reaper-retro-library.so")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

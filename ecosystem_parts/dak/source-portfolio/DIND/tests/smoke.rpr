@@ -1,0 +1,52 @@
+import "../core/result.rpr" as result
+import "../project/project.rpr" as project
+import "../project/shot.rpr" as shot
+import "../timeline/timebase.rpr" as timebase
+import "../timeline/clip.rpr" as clip
+import "../timeline/operations.rpr" as operations
+import "../animation/exposure.rpr" as exposure
+import "../compositing/graph.rpr" as graph
+import "../generation/consistency.rpr" as consistency
+import "../studio/layout.rpr" as layout
+import "../studio/screens.rpr" as screens
+import "../studio/design_system.rpr" as design
+import "../studio/workspaces.rpr" as workspaces
+import "../studio/interactions.rpr" as interactions
+import "../studio/quality.rpr" as quality
+import "../studio/shortcuts.rpr" as shortcuts
+import "../studio/accessibility.rpr" as accessibility
+import "../docs/production_vision.rpr" as vision
+import "../docs/roadmap.rpr" as roadmap
+import "generation_smoke.rpr" as generation_smoke
+
+make valid_project := project.project_create("demo-001", "Anime Short", 24, 1, 1920, 1080)
+assert(project.project_valid(valid_project), "valid project must pass")
+assert(not project.project_valid(["bad"]), "malformed project must fail")
+assert(shot.shot_valid(["shot-01", "Opening", "seq-01", 0, 96]), "valid shot must pass")
+assert(not shot.shot_valid(["shot-02", "Broken", "seq-01", 96, 96]), "zero-duration shot must fail")
+assert(timebase.timebase_valid(24000, 1001), "fractional cinema timebase must pass")
+assert(not timebase.timebase_valid(0, 1), "zero fps must fail")
+make clip_a := ["clip-a", "track-v1", "asset-a", 0, 24, 0, true]
+make clip_b := ["clip-b", "track-v1", "asset-b", 0, 24, 12, true]
+assert(clip.clip_valid(clip_a), "valid clip must pass")
+assert(not operations.can_insert_clip([clip_a], clip_b), "overlapping clips on one track must fail")
+assert(exposure.exposure_valid(["drawing-a", 0, 2, "layer-a"]), "valid exposure must pass")
+assert(not exposure.exposure_valid(["drawing-b", 5, 5, "layer-a"]), "empty exposure must fail")
+assert(graph.graph_valid([[["node-a", "source", []]], []]), "single-node graph must pass")
+assert(not graph.graph_valid([[], [["a", "b", -1]]]), "negative graph input index must fail")
+assert(consistency.continuity_check(["hero", "style-a", "palette-a", [], "fixed"], ["hero", "style-a", "palette-a", [], "fixed"])[0] == "consistent", "stable continuity packet must pass")
+assert(layout.panel_catalog_valid(), "studio panel catalog must pass")
+assert(layout.workspace_valid(), "workspace brand and design system must pass")
+assert(design.design_system_valid(), "design tokens must pass")
+assert(screens.studio_application_valid(), "semantic UI screens must pass")
+assert(workspaces.workspace_exists("animate"), "animation workspace must exist")
+assert(not workspaces.workspace_exists("unknown"), "unknown workspace must be rejected")
+assert(interactions.action_state("timeline.split")[0] == "available", "timeline policy action must be available")
+assert(interactions.action_state("generation.submit")[0] == "disabled", "AI action must remain gated without provider")
+assert(shortcuts.shortcut_catalog_valid(), "keyboard map must pass")
+assert(accessibility.accessibility_contract_valid(), "accessibility contract must pass")
+assert(quality.visual_quality_passed(), "all UX quality checks must pass")
+assert(vision.product_vision_valid(), "production vision catalog must pass")
+assert(roadmap.roadmap_valid(), "implementation roadmap must pass")
+assert(generation_smoke.run_generation_smoke(), "prompt-to-video generation and host bridge contracts must pass")
+emit "DIND Reaper core and Editorial Noir UX contracts: PASS"

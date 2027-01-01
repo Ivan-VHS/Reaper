@@ -1,0 +1,42 @@
+# Converted from Python: integrated/Reaper/tests/test_digital_estate_language_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT := ((ROOT / "backend") / "digital_estate.v1.rpr")["resolve"]()
+# class DigitalEstateLanguageContractTests(unittest.TestCase)
+craft DigitalEstateLanguageContractTests__evaluate(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "policy-check.rpr")
+    make source := "import \"" ++ text(CONTRACT["as_posix"]()) ++ "\" as policy\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft DigitalEstateLanguageContractTests__test_policy_contract_module_executes(self) {
+    make _ := self["assertTrue"](self["evaluate"]("policy[\"DIGITAL_ESTATE_SCHEMA\"]"))
+    make _ := self["assertIn"]("REAPER_DIGITAL_ESTATE_POLICY_V1:PASS", self["evaluate"]("policy[\"DIGITAL_ESTATE_SCHEMA\"]")[(-1)])
+}
+
+craft DigitalEstateLanguageContractTests__test_scope_and_capabilities_fail_closed(self) {
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_scope_valid\"](\"preservation\", \"file_archive\")")[(-1)], "true")
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_scope_valid\"](\"immortality\", \"file_archive\")")[(-1)], "false")
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_action_valid\"](\"network.egress\")")[(-1)], "false")
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_action_valid\"](\"response.draft\")")[(-1)], "true")
+}
+
+craft DigitalEstateLanguageContractTests__test_persona_baseline_rejects_device_and_network_authority(self) {
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_persona_valid\"](\"archive.read_metadata\", false, false, false, \"deny\", \"not_claimed\")")[(-1)], "true")
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_persona_valid\"](\"device.control\", false, false, false, \"deny\", \"not_claimed\")")[(-1)], "false")
+    make _ := self["assertEqual"](self["evaluate"]("policy[\"digital_estate_persona_valid\"](\"response.draft\", true, false, false, \"deny\", \"not_claimed\")")[(-1)], "false")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

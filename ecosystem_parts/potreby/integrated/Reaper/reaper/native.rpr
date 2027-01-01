@@ -1,0 +1,354 @@
+# Converted from Python: integrated/Reaper/reaper/native.py
+# Target language: Reaper (.rpr)
+
+# Explicit-path ctypes bridge to the Pytyliki C ABI v1.
+#
+# Loading a native library executes trusted native code. No PATH search, implicit
+# name lookup, environment-variable discovery or bundled DLL probing is done.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import math
+# py-import: from functools import lru_cache
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ABI_VERSION := 1
+make MAX_VECTOR_DIMENSION := 4096
+make _DOUBLE_POINTER := ctypes["POINTER"](ctypes["c_double"])
+# @lru_cache(maxsize=8)
+craft _load_library(explicit_path) {
+    make path := Path(explicit_path)["expanduser"]()
+    if (not path["is_absolute"]()) {
+        # py-stmt: raise ValueError('Pytyliki library path must be absolute and explicit')
+    }
+    # py-try
+    make resolved := path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ValueError(f'Pytyliki library does not exist: {path}') from error
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise ValueError(f'Pytyliki library path is not a file: {resolved}')
+    }
+    # py-try
+    make library := ctypes["CDLL"](str(resolved))
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot load trusted Pytyliki library {resolved}: {error}') from error
+    # py-try
+    make version := library["pytyliki_abi_version"]
+    # py-assign: version.argtypes = []
+    vary _tmp_assign := []
+    # py-assign: version.restype = ctypes.c_uint32
+    change _tmp_assign := ctypes["c_uint32"]
+    make actual_version := int(version())
+    # py-except (AttributeError, OSError)
+    # py-stmt: raise ValueError('library does not expose the Pytyliki ABI version symbol') from error
+    if (actual_version != ABI_VERSION) {
+        # py-stmt: raise ValueError(f'unsupported Pytyliki ABI version {actual_version}; expected {ABI_VERSION}')
+    }
+    make signatures := {"pytyliki_v1_dot_f64": [[_DOUBLE_POINTER, _DOUBLE_POINTER, ctypes["c_uint64"], _DOUBLE_POINTER], ctypes["c_int32"]], "pytyliki_v1_norm_f64": [[_DOUBLE_POINTER, ctypes["c_uint64"], _DOUBLE_POINTER], ctypes["c_int32"]], "pytyliki_v1_distance_f64": [[_DOUBLE_POINTER, _DOUBLE_POINTER, ctypes["c_uint64"], _DOUBLE_POINTER], ctypes["c_int32"]], "pytyliki_v1_orthogonal_f64": [[_DOUBLE_POINTER, _DOUBLE_POINTER, ctypes["c_uint64"], ctypes["c_double"], ctypes["POINTER"](ctypes["c_int32"])], ctypes["c_int32"]]}
+    each _item in signatures["items"]() {
+        # py-try
+        make function := getattr(library, symbol)
+        # py-except AttributeError
+        # py-stmt: raise ValueError(f'Pytyliki ABI v1 symbol is missing: {symbol}') from error
+        # py-assign: function.argtypes = arguments
+        change _tmp_assign := arguments
+        # py-assign: function.restype = result_type
+        change _tmp_assign := result_type
+    }
+    yield library
+}
+
+craft _vector(values, label) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError(f'{label} must be a list')
+    }
+    if (not ((1 <= len(values)) and (len(values) <= MAX_VECTOR_DIMENSION))) {
+        # py-stmt: raise ValueError(f'{label} must contain 1..{MAX_VECTOR_DIMENSION} values')
+    }
+    make result := []
+    each _item in enumerate(values) {
+        if (isinstance(raw, bool) or (not isinstance(raw, [int, float]))) {
+            # py-stmt: raise TypeError(f'{label}[{index}] must be a real number')
+        }
+        # py-try
+        make value := float(raw)
+        # py-except OverflowError
+        # py-stmt: raise ValueError(f'{label}[{index}] is outside the float64 range') from error
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise ValueError(f'{label}[{index}] must be finite')
+        }
+        make _ := result["append"](value)
+    }
+    yield result
+}
+
+craft _array(values) {
+    yield (ctypes["c_double"] * len(values))()
+}
+
+craft _status(status, operation) {
+    if (status != 0) {
+        # py-stmt: raise ValueError(f'Pytyliki ABI v1 {operation} failed with status {status}')
+    }
+}
+
+craft pytyliki_norm(values, library_path) {
+    make vector := _vector(values)
+    make library := _load_library(library_path)
+    make output := ctypes["c_double"]()
+    make status := library["pytyliki_v1_norm_f64"](_array(vector), len(vector), ctypes["byref"](output))
+    make _ := _status(int(status), "norm")
+    if (not math["isfinite"](output["value"])) {
+        # py-stmt: raise ValueError('Pytyliki ABI returned a non-finite norm')
+    }
+    yield float(output["value"])
+}
+
+craft pytyliki_dot(left, right, library_path) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    make library := _load_library(library_path)
+    make output := ctypes["c_double"]()
+    make status := library["pytyliki_v1_dot_f64"](_array(a), _array(b), len(a), ctypes["byref"](output))
+    make _ := _status(int(status), "dot product")
+    if (not math["isfinite"](output["value"])) {
+        # py-stmt: raise ValueError('Pytyliki ABI returned a non-finite dot product')
+    }
+    yield float(output["value"])
+}
+
+craft pytyliki_distance(left, right, library_path) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    make library := _load_library(library_path)
+    make output := ctypes["c_double"]()
+    make status := library["pytyliki_v1_distance_f64"](_array(a), _array(b), len(a), ctypes["byref"](output))
+    make _ := _status(int(status), "distance")
+    if (not math["isfinite"](output["value"])) {
+        # py-stmt: raise ValueError('Pytyliki ABI returned a non-finite distance')
+    }
+    yield float(output["value"])
+}
+
+craft pytyliki_orthogonal(left, right, tolerance, library_path) {
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    if (isinstance(tolerance, bool) or (not isinstance(tolerance, [int, float]))) {
+        # py-stmt: raise TypeError('tolerance must be a real number')
+    }
+    make tolerance_value := float(tolerance)
+    if ((not math["isfinite"](tolerance_value)) or (not ((0.0 <= tolerance_value) and (tolerance_value <= 1.0)))) {
+        # py-stmt: raise ValueError('tolerance must be finite and between 0 and 1')
+    }
+    make library := _load_library(library_path)
+    make output := ctypes["c_int32"]()
+    make status := library["pytyliki_v1_orthogonal_f64"](_array(a), _array(b), len(a), tolerance_value, ctypes["byref"](output))
+    make _ := _status(int(status), "orthogonality")
+    if (not (output["value"] in [0, 1])) {
+        # py-stmt: raise ValueError('Pytyliki ABI returned an invalid orthogonality flag')
+    }
+    yield bool(output["value"])
+}
+
+# class _PluginDescriptorV1(ctypes.Structure)
+make _fields_ := [["id", (ctypes["c_char"] * 32)], ["name", (ctypes["c_char"] * 64)], ["domain", (ctypes["c_char"] * 64)], ["service", (ctypes["c_char"] * 48)], ["capabilities", (ctypes["c_char"] * 256)]]
+craft _plugin_functions(library) {
+    # py-try
+    make count := library["pytyliki_v1_plugin_count"]
+    make plugin_at := library["pytyliki_v1_plugin_at"]
+    make plugin_find := library["pytyliki_v1_plugin_find"]
+    # py-except AttributeError
+    # py-stmt: raise ValueError('Pytyliki ABI v1 library does not expose the plugin catalogue API') from error
+    # py-assign: count.argtypes = [ctypes.POINTER(ctypes.c_uint64)]
+    vary _tmp_assign := [ctypes["POINTER"](ctypes["c_uint64"])]
+    # py-assign: count.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: plugin_at.argtypes = [ctypes.c_uint64, ctypes.POINTER(_PluginDescriptorV1)]
+    change _tmp_assign := [ctypes["c_uint64"], ctypes["POINTER"](_PluginDescriptorV1)]
+    # py-assign: plugin_at.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: plugin_find.argtypes = [ctypes.c_char_p, ctypes.POINTER(_PluginDescriptorV1)]
+    change _tmp_assign := [ctypes["c_char_p"], ctypes["POINTER"](_PluginDescriptorV1)]
+    # py-assign: plugin_find.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    yield [count, plugin_at, plugin_find]
+}
+
+craft _plugin_dict(value) {
+    make decode := "lambda field: getattr(value, field).decode('utf-8', errors='replace')"
+    make plugin_id := decode("id")
+    make name := decode("name")
+    make domain := decode("domain")
+    make service := decode("service")
+    make capabilities := decode("capabilities")
+    if ((not plugin_id) or (not name) or (not domain) or (not service)) {
+        # py-stmt: raise ValueError('Pytyliki returned an incomplete plugin descriptor')
+    }
+    yield {"id": plugin_id, "name": name, "domain": domain, "service": service, "capabilities": "[item for item in capabilities.split(';') if item]"}
+}
+
+craft pytyliki_plugins(library_path) {
+    # Enumerate metadata-only Pytyliki plugin contracts through ABI v1.
+    make library := _load_library(library_path)
+    # py-assign: count_fn, plugin_at, _ = _plugin_functions(library)
+    vary _tmp_assign := _plugin_functions(library)
+    make count_fn := _tmp_assign[0]
+    make plugin_at := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make count := ctypes["c_uint64"]()
+    make _ := _status(int(count_fn(ctypes["byref"](count))), "plugin catalogue count")
+    if (count["value"] > 256) {
+        # py-stmt: raise ValueError(f'Pytyliki returned an implausible plugin count: {count.value}')
+    }
+    make plugins := []
+    make seen := set()
+    each index in range(int(count["value"])) {
+        make value := _PluginDescriptorV1()
+        make _ := _status(int(plugin_at(index, ctypes["byref"](value))), "plugin descriptor " ++ text(index))
+        make plugin := _plugin_dict(value)
+        make marker := plugin["id"]["casefold"]()
+        if (marker in seen) {
+            # py-stmt: raise ValueError(f"Pytyliki returned a duplicate plugin id: {plugin['id']}")
+        }
+        make _ := seen["add"](marker)
+        make _ := plugins["append"](plugin)
+    }
+    yield plugins
+}
+
+craft pytyliki_plugin_info(query, library_path) {
+    # Resolve one Pytyliki plugin id or display name without loading the plugin.
+    if ((not isinstance(query, str)) or (not query["strip"]()) or (" " in query)) {
+        # py-stmt: raise ValueError('plugin query must be non-empty text without NUL')
+    }
+    if (len(query["encode"]("utf-8")) > 1024) {
+        # py-stmt: raise ValueError('plugin query exceeds 1024 UTF-8 bytes')
+    }
+    make library := _load_library(library_path)
+    # py-assign: _, _, plugin_find = _plugin_functions(library)
+    vary _tmp_assign := _plugin_functions(library)
+    make _ := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make plugin_find := _tmp_assign[2]
+    make value := _PluginDescriptorV1()
+    make status := int(plugin_find(query["encode"]("utf-8"), ctypes["byref"](value)))
+    if (status == (-1)) {
+        # py-stmt: raise KeyError(f'unknown Pytyliki plugin: {query}')
+    }
+    make _ := _status(status, "plugin catalogue lookup")
+    yield _plugin_dict(value)
+}
+
+# class _EmbeddedProfileV1(ctypes.Structure)
+make _fields_ := [["id", (ctypes["c_char"] * 40)], ["architecture", (ctypes["c_char"] * 24)], ["compiler", (ctypes["c_char"] * 48)], ["compiler_flags", (ctypes["c_char"] * 96)], ["clock_hz", ctypes["c_uint64"]], ["flash_base", ctypes["c_uint32"]], ["flash_size_bytes", ctypes["c_uint64"]], ["sram_base", ctypes["c_uint32"]], ["sram_size_bytes", ctypes["c_uint64"]], ["stack_reserve_bytes", ctypes["c_uint64"]], ["is_reference_profile", ctypes["c_int32"]]]
+# class _EmbeddedSectionsV1(ctypes.Structure)
+make _fields_ := [["text_bytes", ctypes["c_uint64"]], ["rodata_bytes", ctypes["c_uint64"]], ["data_bytes", ctypes["c_uint64"]], ["bss_bytes", ctypes["c_uint64"]], ["noinit_bytes", ctypes["c_uint64"]], ["stack_reserve_bytes", ctypes["c_uint64"]]]
+# class _EmbeddedBudgetV1(ctypes.Structure)
+make _fields_ := [["flash_used_bytes", ctypes["c_uint64"]], ["sram_used_bytes", ctypes["c_uint64"]], ["flash_total_bytes", ctypes["c_uint64"]], ["sram_total_bytes", ctypes["c_uint64"]], ["flash_percent", ctypes["c_double"]], ["sram_percent", ctypes["c_double"]], ["flash_fits", ctypes["c_int32"]], ["sram_fits", ctypes["c_int32"]]]
+make _EMBEDDED_SECTION_FIELDS := ["text_bytes", "rodata_bytes", "data_bytes", "bss_bytes", "noinit_bytes", "stack_reserve_bytes"]
+make _UINT64_MAX := (bin_op("LShift", 1, 64) - 1)
+craft _embedded_functions(library) {
+    # py-try
+    make count := library["pytyliki_v1_embedded_profile_count"]
+    make profile_at := library["pytyliki_v1_embedded_profile_at"]
+    make budget := library["pytyliki_v1_embedded_budget_evaluate"]
+    # py-except AttributeError
+    # py-stmt: raise ValueError('Pytyliki ABI v1 library does not expose the Embedded C profile/budget API') from error
+    # py-assign: count.argtypes = [ctypes.POINTER(ctypes.c_uint64)]
+    vary _tmp_assign := [ctypes["POINTER"](ctypes["c_uint64"])]
+    # py-assign: count.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: profile_at.argtypes = [ctypes.c_uint64, ctypes.POINTER(_EmbeddedProfileV1)]
+    change _tmp_assign := [ctypes["c_uint64"], ctypes["POINTER"](_EmbeddedProfileV1)]
+    # py-assign: profile_at.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: budget.argtypes = [ctypes.c_char_p, ctypes.POINTER(_EmbeddedSectionsV1), ctypes.POINTER(_EmbeddedBudgetV1)]
+    change _tmp_assign := [ctypes["c_char_p"], ctypes["POINTER"](_EmbeddedSectionsV1), ctypes["POINTER"](_EmbeddedBudgetV1)]
+    # py-assign: budget.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    yield [count, profile_at, budget]
+}
+
+craft _embedded_text(value) {
+    yield value["decode"]("utf-8", "replace")
+}
+
+craft pytyliki_embedded_profiles(library_path) {
+    # Read MCU profile metadata from an explicitly named Pytyliki ABI v1 library.
+    make library := _load_library(library_path)
+    # py-assign: count_fn, profile_at, _ = _embedded_functions(library)
+    vary _tmp_assign := _embedded_functions(library)
+    make count_fn := _tmp_assign[0]
+    make profile_at := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make count := ctypes["c_uint64"]()
+    make _ := _status(int(count_fn(ctypes["byref"](count))), "embedded profile count")
+    if (count["value"] > 128) {
+        # py-stmt: raise ValueError(f'Pytyliki returned an implausible Embedded C profile count: {count.value}')
+    }
+    make profiles := []
+    each index in range(int(count["value"])) {
+        make value := _EmbeddedProfileV1()
+        make _ := _status(int(profile_at(index, ctypes["byref"](value))), "embedded profile " ++ text(index))
+        if (not (value["is_reference_profile"] in [0, 1])) {
+            # py-stmt: raise ValueError(f'Pytyliki returned an invalid reference-profile flag at index {index}')
+        }
+        make _ := profiles["append"]({"id": _embedded_text(value["id"]), "architecture": _embedded_text(value["architecture"]), "compiler": _embedded_text(value["compiler"]), "compiler_flags": _embedded_text(value["compiler_flags"]), "clock_hz": int(value["clock_hz"]), "flash": {"base": int(value["flash_base"]), "size": int(value["flash_size_bytes"])}, "sram": {"base": int(value["sram_base"]), "size": int(value["sram_size_bytes"])}, "stack_bytes": int(value["stack_reserve_bytes"]), "is_reference_profile": bool(value["is_reference_profile"])})
+    }
+    yield profiles
+}
+
+craft pytyliki_embedded_budget(profile_id, sections, library_path) {
+    # Use Pytyliki's native overflow-checked FLASH/SRAM budget calculation.
+    if ((not isinstance(profile_id, str)) or (not profile_id) or (" " in profile_id)) {
+        # py-stmt: raise ValueError('profile_id must be non-empty text without NUL characters')
+    }
+    if (not isinstance(sections, dict)) {
+        # py-stmt: raise TypeError('sections must be a map')
+    }
+    make missing := "[name for name in _EMBEDDED_SECTION_FIELDS if name not in sections]"
+    if missing {
+        # py-stmt: raise ValueError('sections is missing: ' + ', '.join(missing))
+    }
+    make values := []
+    each name in _EMBEDDED_SECTION_FIELDS {
+        make value := sections[name]
+        if (isinstance(value, bool) or (not isinstance(value, int))) {
+            # py-stmt: raise TypeError(f'sections[{name!r}] must be an integer')
+        }
+        if (not ((0 <= value) and (value <= _UINT64_MAX))) {
+            # py-stmt: raise ValueError(f'sections[{name!r}] must fit in uint64')
+        }
+        make _ := values["append"](value)
+    }
+    make library := _load_library(library_path)
+    # py-assign: _, _, budget_fn = _embedded_functions(library)
+    vary _tmp_assign := _embedded_functions(library)
+    make _ := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make budget_fn := _tmp_assign[2]
+    make native_sections := _EmbeddedSectionsV1()
+    make output := _EmbeddedBudgetV1()
+    make _ := _status(int(budget_fn(profile_id["encode"]("utf-8"), ctypes["byref"](native_sections), ctypes["byref"](output))), "embedded memory budget")
+    if ((not (output["flash_fits"] in [0, 1])) or (not (output["sram_fits"] in [0, 1]))) {
+        # py-stmt: raise ValueError('Pytyliki returned invalid Embedded C budget flags')
+    }
+    if ((not math["isfinite"](output["flash_percent"])) or (not math["isfinite"](output["sram_percent"]))) {
+        # py-stmt: raise ValueError('Pytyliki returned non-finite Embedded C budget percentages')
+    }
+    yield {"profile_id": profile_id, "flash_used_bytes": int(output["flash_used_bytes"]), "sram_used_bytes": int(output["sram_used_bytes"]), "flash_total_bytes": int(output["flash_total_bytes"]), "sram_total_bytes": int(output["sram_total_bytes"]), "flash_percent": float(output["flash_percent"]), "sram_percent": float(output["sram_percent"]), "flash_fits": bool(output["flash_fits"]), "sram_fits": bool(output["sram_fits"])}
+}

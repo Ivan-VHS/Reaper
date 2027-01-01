@@ -1,0 +1,15 @@
+# Explicit project-family contract; each repository retains its own product ownership.
+
+export craft integration_contract() {
+    yield [
+        {"repo": "Noi", "capability": "playback-core"},
+        {"repo": "Pytyliki", "capability": "read-only-hardware-inventory"},
+        {"repo": "Reaper", "capability": "normative-pipeline-source"},
+        {"repo": "OPlague", "capability": "read-only-driver-and-codec-evidence"},
+        {"repo": "VentuSample", "capability": "audio-mastering-and-loudness"},
+        {"repo": "DAK", "capability": "desktop-host-and-distribution"},
+        {"repo": "Kaskad", "capability": "decimal-color-math-validation"},
+        {"repo": "DIND", "capability": "ai-video-vfx-and-temporal-contract"},
+        {"repo": "SAM", "capability": "fail-closed-release-quality-gate"}
+    ]
+}

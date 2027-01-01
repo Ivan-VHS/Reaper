@@ -1,0 +1,162 @@
+# Potreby installer policy conformance fixtures.
+import "../tools/install_release_policy.rpr" as installer
+
+assert(installer["potreby_install_archive_name_valid"](
+    "Potreby-0.4.0-Linux-x86_64.tar.gz"
+), "canonical release asset name")
+assert(installer["potreby_install_archive_name_valid"](
+    "Potreby-1.0.0-rc.2+build-Linux-x86_64.tar.gz"
+), "pre-release and build metadata are accepted")
+assert(not installer["potreby_install_archive_name_valid"](
+    "Potreby-latest-Linux-x86_64.tar.gz"
+), "asset version must begin with a digit")
+assert(not installer["potreby_install_archive_name_valid"](
+    "Potreby-0.4.0-Windows-x86_64.zip"
+), "foreign platform asset rejected")
+assert(installer["potreby_install_platform_supported"]("Linux", "x86_64"),
+    "Linux x86_64 supported")
+assert(installer["potreby_install_platform_supported"]("linux", "AMD64"),
+    "AMD64 alias supported")
+assert(not installer["potreby_install_platform_supported"]("Windows", "x86_64"),
+    "Windows unsupported")
+assert(not installer["potreby_install_platform_supported"]("Linux", "aarch64"),
+    "ARM64 unsupported by this release package")
+
+make stable_release := {
+    "tag_name": "v0.4.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-10T12:00:00Z",
+    "assets": [
+        {"name": "Potreby-0.4.0-Linux-x86_64.tar.gz", "url": "archive"},
+        {"name": "SHA256SUMS", "url": "checksums"}
+    ]
+}
+make preview_release := {
+    "tag_name": "v0.5.0-rc.1",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-12-20T12:00:00Z",
+    "assets": [
+        {"name": "Potreby-0.5.0-rc.1-Linux-x86_64.tar.gz", "url": "preview"},
+        {"name": "SHA256SUMS", "url": "preview-checksums"}
+    ]
+}
+make draft_release := {
+    "tag_name": "v0.6.0",
+    "draft": true,
+    "prerelease": false,
+    "published_at": "2026-12-24T12:00:00Z",
+    "assets": [
+        {"name": "Potreby-0.6.0-Linux-x86_64.tar.gz", "url": "draft"},
+        {"name": "SHA256SUMS", "url": "draft-checksums"}
+    ]
+}
+make stable_choice := installer["potreby_install_select_release"](
+    [stable_release, preview_release, draft_release], nothing, false
+)
+assert(stable_choice[0] and stable_choice[1]["tag_name"] == "v0.4.0",
+    "newest stable release is selected when previews are disabled")
+make preview_choice := installer["potreby_install_select_release"](
+    [stable_release, preview_release], nothing, true
+)
+assert(preview_choice[0] and preview_choice[1]["tag_name"] == "v0.5.0-rc.1",
+    "newest preview may be selected when explicitly enabled")
+make exact_preview := installer["potreby_install_select_release"](
+    [stable_release, preview_release], "v0.5.0-rc.1", false
+)
+assert(exact_preview[0] and exact_preview[1]["tag_name"] == "v0.5.0-rc.1",
+    "exact tag may select a preview release")
+assert(not installer["potreby_install_select_release"](
+    [draft_release], nothing, true
+)[0], "draft releases are never selected")
+
+make checksum := installer["potreby_install_checksum_digest"](
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  archive.tar.gz\n",
+    "archive.tar.gz"
+)
+assert(checksum[0] and checksum[1] ==
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "standard SHA256SUMS line is parsed")
+make checksum_star := installer["potreby_install_checksum_digest"](
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *archive.tar.gz\n",
+    "archive.tar.gz"
+)
+assert(checksum_star[0], "binary-mode filename marker is supported")
+assert(not installer["potreby_install_checksum_digest"](
+    "invalid-digest archive.tar.gz", "archive.tar.gz"
+)[0], "invalid digest is rejected")
+assert(not installer["potreby_install_checksum_digest"](
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa other.tar.gz",
+    "archive.tar.gz"
+)[0], "checksum for another asset is not accepted")
+
+make regular_file := {
+    "name": "bin/potreby",
+    "is_file": true,
+    "is_directory": false
+}
+make safe_directory := {
+    "name": "share/potreby",
+    "is_file": false,
+    "is_directory": true
+}
+make symlink_entry := {
+    "name": "bin/potreby",
+    "is_file": false,
+    "is_directory": false,
+    "is_symlink": true
+}
+assert(installer["potreby_install_archive_entry_valid"](regular_file)[0],
+    "regular archive file accepted")
+assert(installer["potreby_install_archive_entry_valid"](safe_directory)[0],
+    "regular archive directory accepted")
+assert(not installer["potreby_install_archive_entry_valid"]({
+    "name": "../outside", "is_file": true, "is_directory": false
+})[0], "archive traversal rejected")
+assert(not installer["potreby_install_archive_entry_valid"](symlink_entry)[0],
+    "archive symlink rejected")
+
+make evidence := {
+    "payload_is_symlink": false,
+    "payload_is_directory": true,
+    "target_parent_exists": true,
+    "same_filesystem": true,
+    "destination_exists": false,
+    "destination_is_symlink": false,
+    "payload_inside_install_root": true,
+    "executable_exists": true,
+    "executable_is_symlink": false,
+    "launcher_exists": false,
+    "launcher_is_symlink": false
+}
+make activation := installer["potreby_install_activation_plan"](
+    evidence, "bin/potreby"
+)
+assert(activation[0] and activation[1]["filesystem_mutation_performed"] == false,
+    "activation produces a plan without performing filesystem mutations")
+assert(activation[1]["replace_launcher"] == true,
+    "missing launcher is scheduled for atomic replacement")
+make existing_launcher := {
+    "payload_is_symlink": false,
+    "payload_is_directory": true,
+    "target_parent_exists": true,
+    "same_filesystem": true,
+    "destination_exists": false,
+    "destination_is_symlink": false,
+    "payload_inside_install_root": true,
+    "executable_exists": true,
+    "executable_is_symlink": false,
+    "launcher_exists": true,
+    "launcher_is_symlink": false
+}
+make preserve := installer["potreby_install_activation_plan"](
+    existing_launcher, "bin/potreby"
+)
+assert(preserve[0] and preserve[1]["preserve_existing_regular_launcher"],
+    "existing regular launcher is preserved")
+assert(not installer["potreby_install_activation_plan"](
+    evidence, "../outside"
+)[0], "unsafe executable path rejected")
+
+emit "POTREBY_REAPER_INSTALL_RELEASE_POLICY_V1:PASS"

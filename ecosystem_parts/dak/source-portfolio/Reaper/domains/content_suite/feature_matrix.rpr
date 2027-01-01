@@ -1,0 +1,154 @@
+# Complete source-tool to feature-ID mapping for the supplied offline software encyclopedia.
+import "domains/content_suite/contract.rpr" as suite
+import "domains/content_suite/backend_records.rpr" as backend
+
+export make CONTENT_FEATURE_MATRIX_SCHEMA := "reaper.content-suite-feature-matrix/v1"
+export make CONTENT_FEATURE_MATRIX_TOOL_COUNT := 59
+export make CONTENT_FEATURE_MATRIX_EXPECTED_COUNTS := [
+    ["publish", 12], ["visual", 10], ["audio", 7],
+    ["motion", 9], ["foundry", 21]
+]
+
+# Each record is [application_id, exact_source_tool_name, stable_feature_ids].
+export make CONTENT_FEATURE_MATRIX := [
+        ["publish","FontForge",["font-create","font-edit","otf-ttf-svg","kerning","ligatures","hinting","python-automation"]],
+        ["publish","BirdFont",["bezier-outline-editing","image-tracing-to-glyphs","glyph-layers"]],
+        ["publish","Glyphr Studio (Desktop Version)",["icon-font-authoring","simple-typeface-authoring","local-desktop-workflow"]],
+        ["publish","Typeface.js",["programmatic-type-rendering","canvas-rendering","svg-rendering","embedded-font-rendering"]],
+        ["publish","OpenType.js",["opentype-programmatic-rendering","canvas-rendering","svg-rendering","font-embedding"]],
+        ["publish","LibreOffice Writer",["document-layout","table-of-contents","footnotes","document-styles","export-pdf-docx-odt"]],
+        ["publish","Scribus",["desktop-publishing-layout","precise-element-positioning","cmyk-color","bleed-regions","print-ready-output"]],
+        ["publish","LaTeX (TeX Live / MiKTeX)",["scientific-typesetting","mathematical-typography","automatic-numbering","bibliographies"]],
+        ["publish","Obsidian",["local-markdown-vault","knowledge-link-graph","plugin-extension","local-first-storage"]],
+        ["publish","Vim",["terminal-text-editing","modal-workflow","deep-customization","large-file-editing","scripting"]],
+        ["publish","Emacs",["terminal-text-editing","deep-customization","large-file-editing","scripting"]],
+        ["publish","Pandoc",["markdown-to-pdf-html-docx-latex","multi-format-document-conversion","reverse-format-conversion"]],
+        ["visual","GIMP",["raster-editing","layers","masks","filters","retouching","color-correction","python-fu-automation"]],
+        ["visual","Krita",["digital-painting","brush-library","stroke-stabilization","hdr-workflow","frame-animation"]],
+        ["visual","Darktable",["raw-photo-development","non-destructive-editing","color-management","batch-processing","modular-effects"]],
+        ["visual","RawTherapee",["raw-photo-conversion","demosaicing-control","noise-reduction","detail-recovery"]],
+        ["visual","Inkscape",["svg-editing","bezier-paths","cloning","text-layout","png-pdf-export"]],
+        ["visual","Graphviz",["dot-graph-description","automatic-graph-layout","dependency-diagrams"]],
+        ["visual","Dia",["block-diagrams","uml-diagrams","network-diagrams","electrical-diagrams"]],
+        ["visual","Blender",["3d-modeling","sculpting","rigging","animation","physics-simulation","cycles-eevee-rendering","video-editing","compositing"]],
+        ["visual","FreeCAD",["parametric-cad","mechanical-design","architectural-elements","dimensioned-drawings"]],
+        ["visual","OpenSCAD",["code-driven-3d-modeling","parametric-solids","formula-driven-dimensions"]],
+        ["audio","Audacity",["audio-recording","waveform-editing","noise-cleanup","audio-effects","format-conversion"]],
+        ["audio","Ardour",["multitrack-recording","audio-mixing","mastering","vst-lv2-hosting","midi-workflows"]],
+        ["audio","LMMS",["pattern-sequencing","electronic-music-production","synthesizers","sampler","piano-roll"]],
+        ["audio","MuseScore",["score-entry","music-playback","pdf-export","musicxml-export"]],
+        ["audio","Pure Data (Pd)",["visual-audio-patching","custom-synthesizers","custom-effects","interactive-installations"]],
+        ["audio","SuperCollider",["real-time-audio-synthesis","algorithmic-composition","digital-signal-processing"]],
+        ["audio","LADSPA/LV2 plugins",["compressors","equalizers","reverb","distortion","plugin-hosting"]],
+        ["motion","DaVinci Resolve (Free)",["nonlinear-video-editing","multicamera-editing","color-grading","fusion-node-compositing","fairlight-audio-post"]],
+        ["motion","Kdenlive",["multitrack-video-editing","video-effects","transitions","proxy-media"]],
+        ["motion","Shotcut",["cross-format-video-editing","copy-stream-workflows","color-correction"]],
+        ["motion","Olive Video Editor",["node-based-compositing","high-performance-video-editing"]],
+        ["motion","Blender (Animation and Compositing)",["grease-pencil-2d-animation","2d-in-3d-space","3d-animation","motion-design"]],
+        ["motion","Synfig Studio",["2d-vector-animation","skeletal-animation","morphing","deformation"]],
+        ["motion","OpenToonz",["frame-by-frame-animation","drawing-scan-import","animation-coloring"]],
+        ["motion","Natron",["node-compositing","keying","tracking","rotoscoping","color-correction"]],
+        ["motion","FFmpeg",["media-format-conversion","audio-extraction","media-trimming","media-concatenation","resolution-scaling"]],
+        ["foundry","VS Code (Portable)",["portable-code-editor","offline-extension-hosting","debugging","git-integration"]],
+        ["foundry","IntelliJ IDEA Community",["java-ide","code-navigation","refactoring","static-analysis"]],
+        ["foundry","PyCharm Community",["python-ide","code-navigation","refactoring","static-analysis"]],
+        ["foundry","CLion",["cpp-ide","code-navigation","refactoring","static-analysis"]],
+        ["foundry","Sublime Text",["lightweight-text-editor","fast-launch","arbitrary-file-editing"]],
+        ["foundry","XAMPP",["local-apache-server","local-mysql-database","php-perl-python-stack"]],
+        ["foundry","Laragon",["local-web-development-stack","offline-site-development","local-service-management"]],
+        ["foundry","SQLite",["embedded-relational-database","single-file-storage","serverless-database"]],
+        ["foundry","Docker Desktop",["container-runtime","isolated-local-services","offline-image-cache"]],
+        ["foundry","Hugo",["markdown-static-site-generation","templates","blog-publishing"]],
+        ["foundry","Jekyll",["markdown-static-site-generation","templates","blog-publishing"]],
+        ["foundry","Eleventy",["markdown-static-site-generation","templates","blog-publishing"]],
+        ["foundry","Kiwix",["zim-offline-library-reader","offline-encyclopedia","offline-dictionaries-books-media"]],
+        ["foundry","Zeal",["offline-api-documentation","developer-reference-search","python-js-cpp-linux-docsets"]],
+        ["foundry","Dash",["offline-api-documentation","developer-reference-search","python-js-cpp-linux-docsets"]],
+        ["foundry","Anki",["spaced-repetition","text-image-audio-flashcards","local-review-scheduling"]],
+        ["foundry","7-Zip",["archive-creation","archive-extraction","multi-format-archives","high-ratio-compression"]],
+        ["foundry","Total Commander",["two-pane-file-management","batch-renaming","directory-comparison"]],
+        ["foundry","Double Commander",["two-pane-file-management","batch-renaming","directory-comparison"]],
+        ["foundry","VeraCrypt",["encrypted-volumes","encrypted-file-containers","mounted-private-storage"]],
+        ["foundry","KeePassXC",["local-encrypted-password-vault","credential-storage","offline-password-management"]]
+]
+
+export craft content_feature_record_valid(record) {
+    when kind(record) != "list" or size(record) != 3 {
+        yield false
+    }
+    when not contains(suite.CONTENT_SUITE_APP_IDS, record[0]) or
+         not backend.content_text_valid(record[1], 160) or
+         kind(record[2]) != "list" or size(record[2]) < 1 or size(record[2]) > 16 {
+        yield false
+    }
+    each feature_id in record[2] {
+        when not backend.content_text_valid(feature_id, 96) {
+            yield false
+        }
+    }
+    yield size(unique(record[2])) == size(record[2])
+}
+
+export craft content_feature_count_for(records, app_id) {
+    vary count := 0
+    each record in records {
+        when record[0] == app_id {
+            change count := count + 1
+        }
+    }
+    yield count
+}
+
+export craft content_feature_has_tool(records, app_id, tool_name) {
+    each record in records {
+        when record[0] == app_id and record[1] == tool_name {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft content_feature_records_valid(records) {
+    when kind(records) != "list" or size(records) != CONTENT_FEATURE_MATRIX_TOOL_COUNT {
+        yield false
+    }
+    vary tool_keys := []
+    each record in records {
+        when not content_feature_record_valid(record) {
+            yield false
+        }
+        change tool_keys := push(tool_keys, record[1])
+    }
+    when size(unique(tool_keys)) != size(tool_keys) {
+        yield false
+    }
+    each expected in CONTENT_FEATURE_MATRIX_EXPECTED_COUNTS {
+        when content_feature_count_for(records, expected[0]) != expected[1] {
+            yield false
+        }
+    }
+    each app in suite.content_suite_catalog() {
+        when content_feature_count_for(records, app[0]) != size(app[6]) {
+            yield false
+        }
+        each target in app[6] {
+            when not content_feature_has_tool(records, app[0], target) {
+                yield false
+            }
+        }
+    }
+    yield true
+}
+
+export craft content_feature_matrix_valid() {
+    yield content_feature_records_valid(CONTENT_FEATURE_MATRIX)
+}
+
+export craft content_feature_matrix_find(app_id, tool_name) {
+    each record in CONTENT_FEATURE_MATRIX {
+        when record[0] == app_id and record[1] == tool_name {
+            yield record
+        }
+    }
+    yield nothing
+}

@@ -1,0 +1,152 @@
+# Converted from Python: integrated/DAK/native/services/tests/test_kvstore.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import tempfile
+# py-import: import time
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos_services.common import ServiceError
+# py-import: from duckos_services.kvstore import KeyValueStore, encode_resp, parse_size, read_resp_command
+# class KeyValueStoreTests(unittest.TestCase)
+craft KeyValueStoreTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.directory = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.store = KeyValueStore(self.directory)
+    change _tmp_assign := KeyValueStore(self["directory"])
+}
+
+craft KeyValueStoreTests__tearDown(self) {
+    make _ := self["store"]["close"]()
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft KeyValueStoreTests__command(self) {
+    yield self["store"]["execute"](list(parts))
+}
+
+craft KeyValueStoreTests__test_string_ttl_and_integer_commands(self) {
+    make _ := self["assertEqual"](self["command"]("b'SET'", "b'session'", "b'abc'", "b'PX'", "b'5000'"), "b'OK'")
+    make _ := self["assertEqual"](self["command"]("b'GET'", "b'session'"), "b'abc'")
+    make _ := self["assertGreater"](self["command"]("b'PTTL'", "b'session'"), 0)
+    make _ := self["assertEqual"](self["command"]("b'INCRBY'", "b'counter'", "b'4'"), 4)
+    make _ := self["assertEqual"](self["command"]("b'DECR'", "b'counter'"), 3)
+    make _ := self["assertEqual"](self["command"]("b'PERSIST'", "b'session'"), 1)
+    make _ := self["assertEqual"](self["command"]("b'TTL'", "b'session'"), (-1))
+}
+
+craft KeyValueStoreTests__test_expired_values_are_removed_on_read(self) {
+    make _ := self["command"]("b'SET'", "b'short'", "b'lived'", "b'PX'", "b'15'")
+    make _ := time["sleep"](0.03)
+    make _ := self["assertIsNone"](self["command"]("b'GET'", "b'short'"))
+    make _ := self["assertEqual"](self["command"]("b'EXISTS'", "b'short'"), 0)
+}
+
+craft KeyValueStoreTests__test_hash_list_set_and_sorted_set(self) {
+    make _ := self["assertEqual"](self["command"]("b'HSET'", "b'user'", "b'name'", "b'ada'", "b'role'", "b'admin'"), 2)
+    make _ := self["assertEqual"](self["command"]("b'HGET'", "b'user'", "b'name'"), "b'ada'")
+    make _ := self["assertEqual"](self["command"]("b'HLEN'", "b'user'"), 2)
+    make _ := self["assertEqual"](self["command"]("b'RPUSH'", "b'queue'", "b'one'", "b'two'"), 2)
+    make _ := self["assertEqual"](self["command"]("b'LRANGE'", "b'queue'", "b'0'", "b'-1'"), ["b'one'", "b'two'"])
+    make _ := self["assertEqual"](self["command"]("b'LPOP'", "b'queue'"), "b'one'")
+    make _ := self["assertEqual"](self["command"]("b'SADD'", "b'tags'", "b'a'", "b'b'", "b'a'"), 2)
+    make _ := self["assertEqual"](self["command"]("b'SISMEMBER'", "b'tags'", "b'b'"), 1)
+    make _ := self["assertEqual"](self["command"]("b'SCARD'", "b'tags'"), 2)
+    make _ := self["assertEqual"](self["command"]("b'ZADD'", "b'ranking'", "b'2.5'", "b'bob'", "b'1'", "b'ada'"), 2)
+    make _ := self["assertEqual"](self["command"]("b'ZRANGE'", "b'ranking'", "b'0'", "b'-1'", "b'WITHSCORES'"), ["b'ada'", "b'1'", "b'bob'", "b'2.5'"])
+}
+
+craft KeyValueStoreTests__test_wrong_type_is_rejected(self) {
+    make _ := self["command"]("b'SET'", "b'item'", "b'value'")
+    # py-with: self.assertRaises(ServiceError)
+    make _ := self["command"]("b'HGET'", "b'item'", "b'field'")
+}
+
+craft KeyValueStoreTests__test_wal_recovers_committed_mutations(self) {
+    make _ := self["command"]("b'SET'", "b'persisted'", "b'value'")
+    make _ := self["command"]("b'HSET'", "b'record'", "b'field'", "b'data'")
+    make _ := self["store"]["close"]()
+    make recovered := KeyValueStore(self["directory"])
+    # py-try
+    make _ := self["assertEqual"](recovered["execute"](["b'GET'", "b'persisted'"]), "b'value'")
+    make _ := self["assertEqual"](recovered["execute"](["b'HGET'", "b'record'", "b'field'"]), "b'data'")
+    # py-finally
+    make _ := recovered["close"]()
+}
+
+craft KeyValueStoreTests__test_snapshot_then_wal_tail_recovers(self) {
+    make _ := self["command"]("b'SET'", "b'before'", "b'snapshot'")
+    make wal_path := (self["directory"] / "dak-kv.wal")
+    make _ := self["assertGreater"](wal_path["stat"]()["st_size"], 0)
+    make _ := self["store"]["save_snapshot"]()
+    make _ := self["assertEqual"](wal_path["stat"]()["st_size"], 0)
+    make _ := self["command"]("b'SET'", "b'after'", "b'snapshot'")
+    make _ := self["store"]["close"]()
+    make recovered := KeyValueStore(self["directory"])
+    # py-try
+    make _ := self["assertEqual"](recovered["execute"](["b'GET'", "b'before'"]), "b'snapshot'")
+    make _ := self["assertEqual"](recovered["execute"](["b'GET'", "b'after'"]), "b'snapshot'")
+    # py-finally
+    make _ := recovered["close"]()
+}
+
+craft KeyValueStoreTests__test_incomplete_wal_tail_is_truncated(self) {
+    make _ := self["command"]("b'SET'", "b'safe'", "b'entry'")
+    make _ := self["store"]["close"]()
+    # py-with: (self.directory / 'dak-kv.wal').open('ab')
+    make _ := stream["write"]("b'\\x00\\x00'")
+    make recovered := KeyValueStore(self["directory"])
+    # py-try
+    make _ := self["assertTrue"](recovered["status"]()["recovery_truncated_wal_tail"])
+    make _ := self["assertEqual"](recovered["execute"](["b'GET'", "b'safe'"]), "b'entry'")
+    # py-finally
+    make _ := recovered["close"]()
+}
+
+craft KeyValueStoreTests__test_noeviction_rejects_growth_past_memory_budget(self) {
+    make limited := KeyValueStore((self["directory"] / "limited"), 250, "noeviction")
+    # py-try
+    make _ := limited["execute"](["b'SET'", "b'one'", ("b'x'" * 120)])
+    # py-with: self.assertRaises(ServiceError)
+    make _ := limited["execute"](["b'SET'", "b'two'", ("b'y'" * 120)])
+    # py-finally
+    make _ := limited["close"]()
+}
+
+craft KeyValueStoreTests__test_lru_policy_evicts_a_key_to_respect_budget(self) {
+    make limited := KeyValueStore((self["directory"] / "evict"), 250, "allkeys-lru")
+    # py-try
+    make _ := limited["execute"](["b'SET'", "b'one'", ("b'x'" * 120)])
+    make _ := limited["execute"](["b'SET'", "b'two'", ("b'y'" * 120)])
+    make _ := self["assertEqual"](limited["status"]()["keys"], 1)
+    make _ := self["assertEqual"](limited["status"]()["evicted_keys"], 1)
+    # py-finally
+    make _ := limited["close"]()
+}
+
+craft KeyValueStoreTests__test_resp2_parser_and_encoder(self) {
+    make wire := "b'*2\\r\\n$4\\r\\nPING\\r\\n$4\\r\\ntest\\r\\n'"
+    make _ := self["assertEqual"](read_resp_command(io["BytesIO"](wire)), ["b'PING'", "b'test'"])
+    make _ := self["assertEqual"](encode_resp(["b'PONG'", 7, nothing]), "b'*3\\r\\n$4\\r\\nPONG\\r\\n:7\\r\\n$-1\\r\\n'")
+}
+
+craft KeyValueStoreTests__test_size_parser(self) {
+    make _ := self["assertEqual"](parse_size("256MiB"), ((256 * 1024) * 1024))
+    make _ := self["assertEqual"](parse_size("2G"), (((2 * 1024) * 1024) * 1024))
+    # py-with: self.assertRaises(ServiceError)
+    make _ := parse_size("many")
+}
+
+craft KeyValueStoreTests__test_status_exposes_explicit_maturity_boundary(self) {
+    make status := self["store"]["status"]()
+    make _ := self["assertEqual"](status["service"], "DAK-KV")
+    make _ := self["assertEqual"](status["protocol"], "RESP2")
+    make _ := self["assertEqual"](status["replication"], "not-implemented")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

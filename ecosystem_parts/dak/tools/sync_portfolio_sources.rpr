@@ -1,0 +1,280 @@
+# Converted from Python: tools/sync_portfolio_sources.py
+# Target language: Reaper (.rpr)
+
+# Fetch DAK portfolio sources without flattening or executing peer projects.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make DEFAULT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST_PATH := Path("federation/full-portfolio-import.v1.json")
+make ALL_REFS := ["+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"]
+# class PortfolioError(ValueError)
+# Invalid portfolio manifest, source checkout or Git operation.
+craft _git(cwd) {
+    # py-try
+    make result := subprocess["run"](["git", "-C", str(cwd), args], true, true, "utf-8", "replace", timeout, false)
+    # py-except FileNotFoundError
+    # py-stmt: raise PortfolioError('Git is required to synchronize portfolio sources') from error
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise PortfolioError(f"Git command timed out: {' '.join(args)}") from error
+    if (check and result["returncode"]) {
+        make detail := (result["stderr"] or result["stdout"] or "unknown Git error")["strip"]()
+        # py-stmt: raise PortfolioError(f"git {' '.join(args)} failed: {detail[:2000]}")
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft validate_manifest(data) {
+    if (not isinstance(data, dict)) {
+        yield ["portfolio manifest must be a JSON object"]
+    }
+    if ((data["get"]("schema") != "DAK.full-portfolio-source-import.v1") or (data["get"]("version") != 1)) {
+        yield ["unsupported portfolio manifest schema/version"]
+    }
+    make sources := data["get"]("sources")
+    if (not isinstance(sources, list)) {
+        yield ["sources must be an array"]
+    }
+    make expected := ["pytyliki", "reaper", "oplague", "ventusample", "kaskad", "sam", "potreby", "dind"]
+    make seen := set()
+    make errors := []
+    each item in sources {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("each source must be an object")
+            continue
+        }
+        make source_id := item["get"]("id")
+        if ((not (source_id in expected)) or (source_id in seen)) {
+            make _ := errors["append"]("unexpected or duplicate source id: " ++ text(source_id))
+            continue
+        }
+        make _ := seen["add"](source_id)
+        make fmt := item["get"]("git_object_format")
+        make pin := item["get"]("pinned_commit")
+        if (not (fmt in ["sha1", "sha256"])) {
+            make _ := errors["append"](text(source_id) ++ ": unsupported Git object format")
+        }
+        make expected_length := pick((fmt == "sha1"), 40, 64)
+        if ((not isinstance(pin, str)) or (len(pin) != expected_length) or any("(c not in '0123456789abcdef' for c in pin)")) {
+            make _ := errors["append"](text(source_id) ++ ": pinned commit does not match " ++ text(fmt))
+        }
+        make checkout := item["get"]("checkout")
+        if ((not isinstance(checkout, dict)) or (not isinstance(checkout["get"]("path"), str))) {
+            make _ := errors["append"](text(source_id) ++ ": checkout path is required")
+        } else {
+            make strategy := pick((fmt == "sha1"), "git-submodule", "full-git-clone")
+            if (checkout["get"]("strategy") != strategy) {
+                make _ := errors["append"](text(source_id) ++ ": " ++ text(fmt) ++ " must use " ++ text(strategy))
+            }
+        }
+        if ((item["get"]("auto_build") != false) or (item["get"]("auto_execute") != false)) {
+            make _ := errors["append"](text(source_id) ++ ": imported code must never be auto-built or auto-executed")
+        }
+        make license_info := item["get"]("license")
+        if ((not isinstance(license_info, dict)) or (not isinstance(license_info["get"]("status"), str))) {
+            make _ := errors["append"](text(source_id) ++ ": license status must be explicit")
+        }
+    }
+    if (seen != expected) {
+        make _ := errors["append"](("portfolio must include exactly: " + ", "["join"](sorted(expected))))
+    }
+    make expected_excluded := [{"repository": "Ivan-VHS/Kungen", "reason": "Explicitly excluded by the owner request; never clone, import, register or integrate."}]
+    if (data["get"]("excluded") != expected_excluded) {
+        make _ := errors["append"]("Kungen must remain explicitly excluded")
+    }
+    make policy := data["get"]("policy")
+    make required_true := ["preserve_independent_repositories", "fetch_all_branches", "fetch_all_tags", "preserve_full_history", "preserve_git_object_format", "exclude_kungen"]
+    make required_false := ["auto_build", "auto_execute", "auto_merge"]
+    if ((not isinstance(policy, dict)) or any("(policy.get(key) is not True for key in required_true)")) {
+        make _ := errors["append"]("full-history, all-refs and exclusion policy must be enabled")
+    }
+    if ((not isinstance(policy, dict)) or any("(policy.get(key) is not False for key in required_false)")) {
+        make _ := errors["append"]("automatic build, execution and merge must remain disabled")
+    }
+    yield errors
+}
+
+craft load_manifest(root) {
+    make path := (root / MANIFEST_PATH)
+    # py-try
+    if (path["stat"]()["st_size"] > ((2 * 1024) * 1024)) {
+        # py-stmt: raise PortfolioError('portfolio manifest exceeds 2 MiB')
+    }
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise PortfolioError(f'cannot read {path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise PortfolioError(f'invalid JSON in {path}: {error}') from error
+    make errors := validate_manifest(data)
+    if errors {
+        # py-stmt: raise PortfolioError('\n'.join(errors))
+    }
+    yield data
+}
+
+craft _is_dirty(path) {
+    yield bool(_git(path, "status", "--porcelain", "--untracked-files=all"))
+}
+
+craft _check_remote(path, url) {
+    make actual := _git(path, "remote", "get-url", "origin")
+    if (actual["removesuffix"](".git") != url["removesuffix"](".git")) {
+        # py-stmt: raise PortfolioError(f'{path} origin mismatch: expected {url}, found {actual}')
+    }
+}
+
+craft _object_format(path) {
+    yield _git(path, "rev-parse", "--show-object-format")
+}
+
+craft _fetch_all_refs(path) {
+    make _ := _git(path, "fetch", "--prune", "origin")
+}
+
+craft _fetch_lfs_if_available(path, enabled) {
+    if (not enabled) {
+        yield "skipped-by-option"
+    }
+    make probe := subprocess["run"](["git", "lfs", "version"], true, true, false)
+    if probe["returncode"] {
+        yield "git-lfs-not-installed"
+    }
+    make _ := _git(path, "lfs", "fetch", "--all", "origin", 3600)
+    yield "fetched-all"
+}
+
+craft _ref_count(path) {
+    make refs := _git(path, "for-each-ref", "--format=%(refname)", "refs/remotes/origin", "refs/tags")["splitlines"]()
+    yield len(refs)
+}
+
+craft _sync_submodule(root, source, fetch_lfs) {
+    make path := (root / source["checkout"]["path"])
+    if (not path["exists"]()) {
+        # py-stmt: raise PortfolioError(f'{path} was not initialized by Git submodule update')
+    }
+    make _ := _check_remote(path, source["url"])
+    if (_object_format(path) != source["git_object_format"]) {
+        # py-stmt: raise PortfolioError(f"{source['id']}: submodule object format mismatch")
+    }
+    if _is_dirty(path) {
+        # py-stmt: raise PortfolioError(f'{path} has local changes; refusing to modify it')
+    }
+    make _ := _fetch_all_refs(path)
+    make head := _git(path, "rev-parse", "HEAD")
+    if (head != source["pinned_commit"]) {
+        # py-stmt: raise PortfolioError(f"{source['id']}: checked-out gitlink {head} differs from pin {source['pinned_commit']}")
+    }
+    yield {"id": source["id"], "path": source["checkout"]["path"], "commit": head, "object_format": source["git_object_format"], "refs": _ref_count(path), "lfs": _fetch_lfs_if_available(path, fetch_lfs), "state": "ready"}
+}
+
+craft _sync_full_clone(root, source, fetch_lfs) {
+    make path := (root / source["checkout"]["path"])
+    make _ := path["parent"]["mkdir"](true, true)
+    if (path["exists"]() and (not (path / ".git")["exists"]())) {
+        # py-stmt: raise PortfolioError(f'{path} exists but is not a Git repository; move it manually')
+    }
+    if (not path["exists"]()) {
+        make _ := _git(root, "clone", "--no-checkout", source["url"], str(path["relative_to"](root)))
+    }
+    make _ := _check_remote(path, source["url"])
+    make fmt := _object_format(path)
+    if (fmt != source["git_object_format"]) {
+        # py-stmt: raise PortfolioError(f"{source['id']}: expected {source['git_object_format']}, found {fmt}")
+    }
+    if _is_dirty(path) {
+        # py-stmt: raise PortfolioError(f'{path} has local changes; refusing to modify it')
+    }
+    make _ := _fetch_all_refs(path)
+    if (_git(path, "rev-parse", "--is-shallow-repository") == "true") {
+        make _ := _git(path, "fetch", "--unshallow", "origin", 3600)
+    }
+    make _ := _git(path, "cat-file", "-e", (source["pinned_commit"] + "^{commit}"))
+    make head := _git(path, "rev-parse", "HEAD", false)
+    if (head != source["pinned_commit"]) {
+        make _ := _git(path, "checkout", "--detach", source["pinned_commit"])
+    }
+    yield {"id": source["id"], "path": source["checkout"]["path"], "commit": source["pinned_commit"], "object_format": fmt, "refs": _ref_count(path), "lfs": _fetch_lfs_if_available(path, fetch_lfs), "state": "ready"}
+}
+
+craft _source_state(root, source) {
+    make path := (root / source["checkout"]["path"])
+    make state := {"id": source["id"], "repository": source["repository"], "path": source["checkout"]["path"], "expected_commit": source["pinned_commit"], "present": path["exists"](), "object_format_expected": source["git_object_format"], "state": "not-cloned"}
+    if ((not path["exists"]()) or (not (path / ".git")["exists"]())) {
+        yield state
+    }
+    # py-try
+    make fmt := _object_format(path)
+    make head := _git(path, "rev-parse", "HEAD")
+    make shallow := (_git(path, "rev-parse", "--is-shallow-repository") == "true")
+    make _ := state["update"]({"object_format_actual": fmt, "actual_commit": head, "shallow": shallow, "remote_and_tag_ref_count": _ref_count(path), "state": pick(((fmt == source["git_object_format"]) and (head == source["pinned_commit"]) and (not shallow)), "ready", "mismatch")})
+    # py-except PortfolioError
+    make _ := state["update"]({"state": "error", "error": str(error)})
+    yield state
+}
+
+craft run(root, action, jobs, fetch_lfs) {
+    change root := root["expanduser"]()["resolve"]()
+    make manifest := load_manifest(root)
+    make sources := manifest["sources"]
+    if (action == "sync") {
+        if (not ((1 <= jobs) and (jobs <= 16))) {
+            # py-stmt: raise PortfolioError('jobs must be between 1 and 16')
+        }
+        make _ := _git(root, "submodule", "sync", "--recursive")
+        make _ := _git(root, "submodule", "update", "--init", "--recursive", "--jobs", str(jobs), 3600)
+        vary results := []
+        each source in sources {
+            if (source["git_object_format"] == "sha1") {
+                make _ := results["append"](_sync_submodule(root, source, fetch_lfs))
+            } else {
+                make _ := results["append"](_sync_full_clone(root, source, fetch_lfs))
+            }
+        }
+    } else {
+        vary results := "[_source_state(root, source) for source in sources]"
+    }
+    yield {"schema": "DAK.full-portfolio-source-status.v1", "action": action, "root": str(root), "repositories": results, "excluded": ["Ivan-VHS/Kungen"], "all_sources_ready": all("(item['state'] == 'ready' for item in results)"), "builds_or_execution_started": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("action", ["validate", "status", "sync"])
+    make _ := parser["add_argument"]("--root", Path, DEFAULT_ROOT)
+    make _ := parser["add_argument"]("--jobs", int, 4)
+    make _ := parser["add_argument"]("--skip-lfs", "store_true", "do not fetch Git LFS objects")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make manifest := load_manifest(args["root"]["resolve"]())
+    if (args["action"] == "validate") {
+        vary report := {"schema": "DAK.full-portfolio-source-status.v1", "action": "validate", "valid": true, "repositories": "[item['repository'] for item in manifest['sources']]", "excluded": ["Ivan-VHS/Kungen"]}
+    } else {
+        vary report := run(args["root"], args["action"], args["jobs"], (not args["skip_lfs"]))
+    }
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit "Portfolio source sync: " ++ text(args["action"])
+        each item in report["get"]("repositories", []) {
+            emit text(item["state"]) ++ " " ++ text(item["id"]) ++ " " ++ text(item["get"]("actual_commit", item["get"]("commit", "not cloned")))
+        }
+        emit "Excluded: Ivan-VHS/Kungen"
+    }
+    if ((args["action"] == "status") and (not report["all_sources_ready"])) {
+        yield 1
+    }
+    yield 0
+    # py-except (PortfolioError, OSError, ValueError)
+    make payload := {"schema": "DAK.full-portfolio-source-error.v1", "error": str(error)}
+    emit pick(args["json"], json["dumps"](payload, false, 2), str(error))
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

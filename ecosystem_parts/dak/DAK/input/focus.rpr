@@ -1,0 +1,39 @@
+# Kernel-issued focus leases and trusted input-routing policy.
+
+export craft focus_token_valid(token) {
+    when kind(token) != "list" or size(token) != 9 { yield false }
+    when kind(token[0]) != "number" or kind(token[1]) != "number" or
+         kind(token[2]) != "text" or kind(token[3]) != "number" or
+         kind(token[4]) != "number" or kind(token[5]) != "number" or
+         kind(token[6]) != "number" or kind(token[7]) != "number" or
+         kind(token[8]) != "number" { yield false }
+    when token[0] % 1 != 0 or token[1] % 1 != 0 or token[3] % 1 != 0 or
+         token[4] % 1 != 0 or token[5] % 1 != 0 or token[6] % 1 != 0 { yield false }
+    when token[0] < 1 or token[1] < 1 or size(token[2]) == 0 { yield false }
+    when token[3] < 0 or token[3] > 15 or token[4] < 1 { yield false }
+    when token[5] < 1 or token[6] < 1 or token[7] < 0 or token[8] <= token[7] { yield false }
+    yield true
+}
+
+export craft route_decision(token, active_session, active_workspace, now_ns, kernel_focus_enforced, session_locked) {
+    when not focus_token_valid(token) { yield "deny-invalid-focus-token" }
+    when kind(active_session) != "text" or kind(active_workspace) != "number" or
+         kind(now_ns) != "number" or kind(kernel_focus_enforced) != "boolean" or
+         kind(session_locked) != "boolean" { yield "deny-invalid-focus-evidence" }
+    when session_locked == true { yield "deny-session-locked" }
+    when kernel_focus_enforced != true { yield "deny-kernel-focus-unverified" }
+    when token[2] != active_session or token[3] != active_workspace { yield "deny-inactive-focus-context" }
+    when now_ns < token[7] or now_ns >= token[8] { yield "deny-expired-focus" }
+    yield ["route-input", token[4], token[5], token[6]]
+}
+
+export craft sas_event_valid(event, kernel_origin) {
+    when kernel_origin != true or kind(event) != "list" or size(event) != 5 { yield false }
+    when kind(event[0]) != "number" or kind(event[1]) != "text" or
+         kind(event[2]) != "text" or kind(event[3]) != "number" or
+         kind(event[4]) != "number" { yield false }
+    when event[0] % 1 != 0 or event[4] % 1 != 0 { yield false }
+    when event[0] < 1 or size(event[1]) == 0 or event[2] != "secure-attention" { yield false }
+    when event[3] <= 0 or event[4] <= 0 { yield false }
+    yield true
+}

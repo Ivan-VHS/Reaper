@@ -1,0 +1,47 @@
+# IVHS Reaper-native orchestration example.
+# This builds and validates a plan and handoff. It does not dispatch an external model.
+
+import "../selfhost/ivhs_orchestrator.rpr" as ivhs
+
+make preflight := ivhs["ivhs_system_preflight"]()
+assert(preflight[0] == "OK", "IVHS Reaper orchestration preflight failed")
+
+make request := [
+    "ivhs.task-request.v1",
+    "example-pytyliki-diagnostic",
+    "pytyliki",
+    ["performance", "edge_cases"]
+]
+
+make plan_result := ivhs["ivhs_plan_new"](request)
+assert(plan_result[0] == "OK", "IVHS task plan could not be created")
+
+make plan := plan_result[1]
+assert(ivhs["ivhs_plan_validate"](plan)[0] == "OK", "IVHS task plan failed validation")
+
+make route := plan[1][3]
+assert(route[0] == "ivhs.route.v1", "specialist route schema mismatch")
+assert(route[1] == request[1], "specialist route task identity mismatch")
+assert(ivhs["ivhs_repo_action_allowed"]("pytyliki", "native_hardware_measurement"), "Pytyliki native measurement boundary was rejected")
+
+make repository_plan := ivhs["ivhs_plan_repositories"](plan)
+assert(repository_plan[0] == "OK", "repository plan could not be read")
+assert(size(repository_plan[1][4]) == 2, "Pytyliki task must remain within Reaper and Pytyliki repositories")
+
+make handoff := ivhs["ivhs_handoff_make"](
+    plan,
+    3,
+    "Collect read-only CPU and ISA diagnostic evidence through the approved Pytyliki boundary.",
+    ["No device writes", "No implicit privilege", "Preserve source and method provenance"],
+    [],
+    ["Native measurement adapter availability"]
+)
+assert(handoff[0] == "OK", "specialist handoff could not be created")
+assert(ivhs["ivhs_handoff_validate"](handoff[1])[0] == "OK", "specialist handoff failed validation")
+assert(handoff[1][0] == "ivhs.agent-handoff.v2", "detailed runtime contract was not attached")
+assert(handoff[1][7][1][0] == 3, "handoff does not contain the canonical Pytyliki specialist runtime contract")
+
+make snapshot := ivhs["ivhs_plan_snapshot"](plan)
+assert(snapshot[0] == "OK", "task snapshot could not be generated")
+
+emit "IVHS_REAPER_ORCHESTRATOR_EXAMPLE:PASS"

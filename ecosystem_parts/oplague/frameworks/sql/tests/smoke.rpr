@@ -1,0 +1,72 @@
+# Converted from SQL: frameworks/sql/tests/smoke.sql
+# Target language: Reaper (.rpr)
+
+# sql: INSERT INTO oplague_frameworks.evidence_cases (case_id)
+# sql: VALUES ('framework-smoke');
+
+# sql: WITH evidence AS (
+    # sql: SELECT
+      # sql: '{"capturedAt":"2026-12-10T08:00:00.0000000+00:00","hardwareId":null,"kind":"device.snapshot","payloadBytes":64,"provider":"OPlague","schema":"oplague.frameworks.v1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sourceId":"pnp.inventory","subject":"fixture","validationState":"valid"}'::text AS canonical
+# sql: ),
+# sql: hashed AS (
+    # sql: SELECT canonical,
+      # sql: encode(digest(convert_to(
+        # sql: '1' || E'\n' || repeat('0', 64) || E'\n' || canonical,
+        # sql: 'UTF8'), 'sha256'), 'hex') AS entry_hash
+    # sql: FROM evidence
+# sql: )
+# sql: INSERT INTO oplague_frameworks.evidence_entries (
+    # sql: case_id, sequence_no, previous_hash, payload, payload_canonical, entry_hash
+# sql: )
+# sql: SELECT
+    # sql: 'framework-smoke', 1, repeat('0', 64), canonical::jsonb, canonical, entry_hash
+# sql: FROM hashed;
+
+# sql: DO $$
+# sql: BEGIN
+    # sql: IF NOT EXISTS (
+        # sql: SELECT 1
+        # sql: FROM oplague_frameworks.evidence_cases
+        # sql: WHERE case_id = 'framework-smoke'
+          # sql: AND last_sequence = 1
+          # sql: AND head_hash = '836e648c8ce71d641b42e1d2b7093f1e49817fc5feecde04b07ca2dd930a4cbe'
+          # sql: AND head_hash = (
+              # sql: SELECT entry_hash::text
+              # sql: FROM oplague_frameworks.evidence_entries
+              # sql: WHERE case_id = 'framework-smoke' AND sequence_no = 1
+          # sql: )
+    # sql: ) THEN
+        # sql: RAISE EXCEPTION 'GFAR case head did not advance';
+    # sql: END IF;
+# sql: END;
+# sql: $$;
+
+
+# Entry rows reject all destructive mutation paths.
+# sql: DO $$
+# sql: BEGIN
+    # sql: BEGIN
+        # sql: UPDATE oplague_frameworks.evidence_entries
+           # sql: SET payload = payload
+         # sql: WHERE case_id = 'framework-smoke' AND sequence_no = 1;
+        # sql: RAISE EXCEPTION 'evidence UPDATE unexpectedly succeeded';
+    # sql: EXCEPTION WHEN SQLSTATE '25006' THEN
+        # sql: NULL;
+    # sql: END;
+
+    # sql: BEGIN
+        # sql: DELETE FROM oplague_frameworks.evidence_entries
+         # sql: WHERE case_id = 'framework-smoke' AND sequence_no = 1;
+        # sql: RAISE EXCEPTION 'evidence DELETE unexpectedly succeeded';
+    # sql: EXCEPTION WHEN SQLSTATE '25006' THEN
+        # sql: NULL;
+    # sql: END;
+
+    # sql: BEGIN
+        # sql: TRUNCATE TABLE oplague_frameworks.evidence_entries;
+        # sql: RAISE EXCEPTION 'evidence TRUNCATE unexpectedly succeeded';
+    # sql: EXCEPTION WHEN SQLSTATE '25006' THEN
+        # sql: NULL;
+    # sql: END;
+# sql: END;
+# sql: $$;

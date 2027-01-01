@@ -1,0 +1,9 @@
+# Converted from Python: python/dak/system_programs/cli.py
+# Target language: Reaper (.rpr)
+
+# Console entry point for Duck's system applets.
+# py-import: from __future__ import annotations
+# py-import: from dak.system_programs.broker import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

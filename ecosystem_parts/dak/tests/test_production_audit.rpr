@@ -1,0 +1,103 @@
+# Converted from Python: tests/test_production_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.production_audit import Auditor, EXPECTED_ITEMS
+# class ProductionAuditTests(unittest.TestCase)
+craft ProductionAuditTests__make_repo(self, root) {
+    make files := {"README.md": "# Duck OS\n", "AGENTS.md": "Engineering agreement\n", "SECURITY.md": "Duck OS is experimental and not a production OS.\n", "CMakeLists.txt": "set(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\ninclude(CTest)\nadd_subdirectory(native/production_readiness)\nif(BUILD_TESTING)\nadd_test(NAME one COMMAND one)\nendif()\n", "CMakePresets.json": json["dumps"]({"configurePresets": [{"name": "dak-stage1"}], "buildPresets": [{"name": "dak-stage1-host"}, {"name": "dak-stage1-iso"}], "testPresets": [{"name": "dak-stage1-tests"}]}), "Makefile": "check: test-native test-kernel test-python test-browser\ntest-native:\ntest-kernel:\ntest-python:\ntest-browser:\n", "pyproject.toml": "[project]\nname = 'fixture'\n", "package.json": "{}\n", ".gitmodules": "[submodule \"projects/Reaper\"]\npath = projects/Reaper\nurl = https://github.com/example/Reaper.git\n", "federation/repositories.v1.json": "{}\n", "boot/limine-toolchain.lock": "LIMINE_VERSION=v1.2.3\nLIMINE_BINARY_URL=https://example/v1.2.3.tar.xz\nLIMINE_BINARY_SHA256=" ++ text(("a" * 64)) ++ "\nLIMINE_PROTOCOL_COMMIT=" ++ text(("b" * 40)) ++ "\nLIMINE_PROTOCOL_HEADER_BLOB=" ++ text(("c" * 40)) ++ "\n", "boot/build-release-iso.sh": "set -Eeuo pipefail\ngit submodule update --init --recursive\nfederate_repositories.py\" validate\nboot/build-iso.sh\n", "boot/test-qemu.sh": "DAK_BOOT_OK stage=1 capability-ledger-v1 exceptions=0..31 idt=loaded\n", "scripts/verify_release_artifacts.py": "# artifact verifier\n", "tools/realization_gate.c": "IMPLEMENTED VERIFIED \"evidence reference is missing\"\n", ".realization/features.v1.tsv": "header\n", ".github/workflows/realization-audit.yml": "--self-test --audit --queue\n", ".github/workflows/workflow-static-analysis.yml": "actionlint\npermissions:\n  contents: read\n", ".github/workflows/secret-scan.yml": "gitleaks\npermissions:\n  contents: read\n", "native/production_readiness/CMakeLists.txt": "", "native/production_readiness/include/dak/production_readiness.h": "#define DAK_READINESS_EXPECTED_ITEMS " ++ text(EXPECTED_ITEMS) ++ "U\n", "native/production_readiness/src/readiness.c": "", "native/production_readiness/src/main.c": "", "native/production_readiness/tests/test_readiness.c": "", "native/production_readiness/data/evidence.template.tsv": "item_id\tprofile\tstatus\tcommand\tartifact\ttarget\trevision\n"}
+    each _item in files["items"]() {
+        make path := (root / name)
+        make _ := path["parent"]["mkdir"](true, true)
+        make _ := path["write_text"](text, "utf-8")
+    }
+    make catalog := (root / "native/production_readiness/data/catalog.tsv")
+    make _ := catalog["parent"]["mkdir"](true, true)
+    # py-with: catalog.open('w', encoding='utf-8', newline='')
+    make writer := csv["writer"](stream, "\t", "\n")
+    make _ := writer["writerow"](["id", "section_id", "section_title", "scope", "description"])
+    each item_id in range(1, (EXPECTED_ITEMS + 1)) {
+        make _ := writer["writerow"]([item_id, 1, "Core", "BOTH", "Requirement " ++ text(item_id)])
+    }
+}
+
+craft ProductionAuditTests__test_development_profile_reports_missing_evidence_as_warning(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := self["make_repo"](root)
+    make report := Auditor(root, "development", nothing)["run"]()
+    make codes := "{item['code'] for item in report['findings']}"
+    make _ := self["assertEqual"](report["status"], "REVIEW")
+    make _ := self["assertNotIn"]("REPO_FILE_MISSING", codes)
+    make _ := self["assertNotIn"]("READINESS_CATALOG_INVALID", codes)
+    make _ := self["assertIn"]("READINESS_EVIDENCE_MISSING", codes)
+}
+
+craft ProductionAuditTests__test_missing_root_readiness_registration_is_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := self["make_repo"](root)
+    make cmake := (root / "CMakeLists.txt")
+    make _ := cmake["write_text"](cmake["read_text"]("utf-8")["replace"]("add_subdirectory(native/production_readiness)", ""), "utf-8")
+    make report := Auditor(root, "development", nothing)["run"]()
+    make _ := self["assertIn"]("READINESS_TOOL_NOT_IN_ROOT_BUILD", "{item['code'] for item in report['findings']}")
+}
+
+craft ProductionAuditTests__test_security_maturity_disclosure_is_a_required_invariant(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := self["make_repo"](root)
+    make _ := (root / "SECURITY.md")["write_text"]("Ready for production.\n", "utf-8")
+    make report := Auditor(root, "development", nothing)["run"]()
+    make _ := self["assertEqual"](report["status"], "BLOCKED")
+    make _ := self["assertIn"]("SECURITY_MATURITY_DISCLOSURE", "{item['code'] for item in report['findings']}")
+}
+
+craft ProductionAuditTests__test_release_profile_blocks_empty_evidence(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := self["make_repo"](root)
+    make ledger := (root / "evidence.tsv")
+    make _ := ledger["write_text"]("item_id\tprofile\tstatus\tcommand\tartifact\ttarget\trevision\n", "utf-8")
+    make report := Auditor(root, "release", Path("evidence.tsv"))["run"]()
+    make finding := next("(x for x in report['findings'] if x['code'] == 'READINESS_EVIDENCE_INCOMPLETE')")
+    make _ := self["assertEqual"](finding["severity"], "error")
+    make _ := self["assertFalse"](report["metrics"]["readiness_evidence_complete"])
+}
+
+craft ProductionAuditTests__test_release_profile_accepts_complete_222_item_ledger(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := self["make_repo"](root)
+    make ledger := (root / "evidence.tsv")
+    # py-with: ledger.open('w', encoding='utf-8', newline='')
+    make writer := csv["writer"](stream, "\t", "\n")
+    make _ := writer["writerow"](["item_id", "profile", "status", "command", "artifact", "target", "revision"])
+    each item_id in range(1, (EXPECTED_ITEMS + 1)) {
+        each profile in ["os", "app"] {
+            make _ := writer["writerow"]([item_id, profile, "VERIFIED", "ctest", "artifacts/" ++ text(item_id) ++ "-" ++ text(profile) ++ ".log", "qemu-x86_64", ("a" * 40)])
+        }
+    }
+    make report := Auditor(root, "release", Path("evidence.tsv"))["run"]()
+    make _ := self["assertEqual"](report["metrics"]["readiness_evidence_verified_pairs"], 444)
+    make _ := self["assertTrue"](report["metrics"]["readiness_evidence_complete"])
+    make _ := self["assertNotIn"]("READINESS_EVIDENCE_INCOMPLETE", "{item['code'] for item in report['findings']}")
+}
+
+craft ProductionAuditTests__test_invalid_cmake_presets_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := self["make_repo"](root)
+    make _ := (root / "CMakePresets.json")["write_text"]("{invalid", "utf-8")
+    make report := Auditor(root, "development", nothing)["run"]()
+    make _ := self["assertIn"]("BUILD_PRESET_INVALID", "{item['code'] for item in report['findings']}")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,62 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tests/test_pytyliki_watch.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: import unittest
+# py-import: from pytyliki_watch import _linux_cpu_counters, _linux_load_average, _linux_memory, analyze_samples, calculate_cpu_percent, parse_linux_snapshot
+# class PytylikiWatchTests(unittest.TestCase)
+craft PytylikiWatchTests__test_cpu_counters_include_iowait_as_idle(self) {
+    # py-assign: total, idle = _linux_cpu_counters('cpu  100 20 30 400 50 4 5 6 7 8\n')
+    vary _tmp_assign := _linux_cpu_counters("cpu  100 20 30 400 50 4 5 6 7 8\n")
+    make total := _tmp_assign[0]
+    make idle := _tmp_assign[1]
+    make _ := self["assertEqual"](total, 630)
+    make _ := self["assertEqual"](idle, 450)
+}
+
+craft PytylikiWatchTests__test_cpu_percent_uses_counter_deltas(self) {
+    make _ := self["assertEqual"](calculate_cpu_percent([1000, 600], [1100, 650]), 50.0)
+    make _ := self["assertIsNone"](calculate_cpu_percent(nothing, [1100, 650]))
+    make _ := self["assertIsNone"](calculate_cpu_percent([100, 50], [100, 50]))
+}
+
+craft PytylikiWatchTests__test_memory_parser_uses_available_and_swap(self) {
+    make values := "MemTotal: 8192 kB\nMemFree: 1024 kB\nMemAvailable: 2048 kB\nSwapTotal: 4096 kB\nSwapFree: 3072 kB\n"
+    make _ := self["assertEqual"](_linux_memory(values), [((8 * 1024) * 1024), ((2 * 1024) * 1024), ((4 * 1024) * 1024), ((3 * 1024) * 1024)])
+}
+
+craft PytylikiWatchTests__test_snapshot_reports_interrupts_processes_and_load(self) {
+    make stat := "cpu 100 0 20 300 0 0 0 0 0 0\nintr 123456 1 2\n"
+    make memory := "MemTotal: 4096 kB\nMemAvailable: 2048 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n"
+    make sample := parse_linux_snapshot(stat, memory, 12, "1.25 0.80 0.60 2/100 500")
+    make _ := self["assertEqual"](sample["interrupts"], 123456)
+    make _ := self["assertEqual"](sample["process_count"], 12)
+    make _ := self["assertEqual"](sample["memory_available_bytes"], ((2 * 1024) * 1024))
+    make _ := self["assertEqual"](sample["load_average"], [1.25, 0.8, 0.6])
+    make _ := self["assertIsNone"](sample["cpu_percent"])
+}
+
+craft PytylikiWatchTests__test_load_average_rejects_incomplete_input(self) {
+    make _ := self["assertIsNone"](_linux_load_average("broken 1"))
+}
+
+craft PytylikiWatchTests__test_analysis_builds_threshold_alerts_and_percentiles(self) {
+    make rows := [{"timestamp": 1, "cpu_percent": 20, "memory_percent": 50, "swap_percent": 0}, {"timestamp": 2, "cpu_percent": 95, "memory_percent": 92, "swap_percent": 40}, {"timestamp": 3, "cpu_percent": 80, "memory_percent": 70, "swap_percent": 10}]
+    make result := analyze_samples(rows)
+    make _ := self["assertEqual"](result["schema"], "pytyliki.telemetry-analysis.v1")
+    make _ := self["assertEqual"](result["alert_count"], 3)
+    make _ := self["assertEqual"](result["metrics"]["cpu_percent"]["maximum"], 95)
+    make _ := self["assertEqual"](result["metrics"]["cpu_percent"]["p95"], 95)
+}
+
+craft PytylikiWatchTests__test_analysis_accepts_custom_policy(self) {
+    make result := analyze_samples([{"timestamp": 5, "cpu_percent": 55, "memory_percent": 60, "swap_percent": 0}], {"cpu_percent": 50})
+    make _ := self["assertEqual"](result["alert_count"], 1)
+    make _ := self["assertEqual"](result["alerts"][0]["metric"], "cpu_percent")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

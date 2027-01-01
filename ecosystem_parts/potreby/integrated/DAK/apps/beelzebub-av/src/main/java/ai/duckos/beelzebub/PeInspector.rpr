@@ -1,0 +1,284 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/duckos/beelzebub/PeInspector.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.io.IOException;
+# java: import java.nio.ByteBuffer;
+# java: import java.nio.ByteOrder;
+# java: import java.nio.channels.FileChannel;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.LinkOption;
+# java: import java.nio.file.Path;
+# java: import java.nio.file.StandardOpenOption;
+# java: import java.nio.file.attribute.BasicFileAttributes;
+# java: import java.util.ArrayList;
+# java: import java.util.List;
+# java: import java.util.Locale;
+
+# /** Bounded, read-only PE structure and section-entropy inspection. */
+# java: final class PeInspector {
+    # java: private static final int DOS_HEADER_BYTES = 64;
+    # java: private static final int COFF_HEADER_BYTES = 20;
+    # java: private static final int SECTION_HEADER_BYTES = 40;
+    # java: private static final int MAX_SECTIONS = 96;
+    # java: private static final long MAX_PE_HEADER_OFFSET = 16L * 1024L * 1024L;
+    # java: private static final long MAX_SECTION_SAMPLE_BYTES = 32L * 1024L * 1024L;
+    # java: private static final long MAX_TOTAL_SAMPLE_BYTES = 96L * 1024L * 1024L;
+    # java: private static final double HIGH_ENTROPY_BITS = 7.20;
+    # java: private static final int IMAGE_SCN_MEM_EXECUTE = 0x20000000;
+
+    # java: record Finding(String ruleId, String severity, String message, double entropyBits) { }
+    # java: record Inspection(boolean peImage, boolean complete, List<Finding> findings) { }
+
+    # java: private PeInspector() { }
+
+    # java: static Inspection inspect(Path path) throws IOException {
+        # java: BasicFileAttributes before = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (!before.isRegularFile() || before.isSymbolicLink()) {
+            # java: throw new IOException("PE inspection requires a regular file without symbolic links");
+        }
+        # java: long expectedSize = before.size();
+        # java: List<Finding> findings = new ArrayList<>();
+        # java: if (expectedSize < DOS_HEADER_BYTES) return new Inspection(false, true, List.of());
+
+        # java: try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            # java: if (channel.size() != expectedSize) throw new IOException("file changed before PE inspection");
+            # java: ByteBuffer dos = read(channel, 0L, DOS_HEADER_BYTES);
+            # java: if (dos.get(0) != 'M' || dos.get(1) != 'Z') return new Inspection(false, true, List.of());
+
+            # java: long peOffset = Integer.toUnsignedLong(dos.order(ByteOrder.LITTLE_ENDIAN).getInt(0x3c));
+            # java: if (peOffset < DOS_HEADER_BYTES || peOffset > MAX_PE_HEADER_OFFSET
+                    # java: || peOffset > expectedSize - 4L - COFF_HEADER_BYTES) {
+                # java: findings.add(new Finding("BAV-PE-001", "high", "Invalid or out-of-range PE header offset", 0.0));
+                # java: verifyUnchanged(path, before, channel);
+                yield new Inspection(true, false, List.copyOf(findings))
+            }
+
+            # java: ByteBuffer signature = read(channel, peOffset, 4);
+            # java: if (signature.get(0) != 'P' || signature.get(1) != 'E' || signature.get(2) != 0 || signature.get(3) != 0) {
+                yield new Inspection(false, true, List.of())
+            }
+
+            # java: ByteBuffer coff = read(channel, peOffset + 4L, COFF_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+            # java: int sectionCount = Short.toUnsignedInt(coff.getShort(2));
+            # java: int optionalHeaderSize = Short.toUnsignedInt(coff.getShort(16));
+            # java: if (sectionCount < 1 || sectionCount > MAX_SECTIONS || optionalHeaderSize < 2 || optionalHeaderSize > 4096) {
+                # java: findings.add(new Finding("BAV-PE-001", "high", "Invalid PE section count or optional-header size", 0.0));
+                # java: verifyUnchanged(path, before, channel);
+                yield new Inspection(true, false, List.copyOf(findings))
+            }
+
+            # java: long optionalOffset = peOffset + 4L + COFF_HEADER_BYTES;
+            # java: long sectionTableOffset = optionalOffset + optionalHeaderSize;
+            # java: long tableBytes = (long) sectionCount * SECTION_HEADER_BYTES;
+            # java: if (sectionTableOffset > expectedSize || tableBytes > expectedSize - sectionTableOffset) {
+                # java: findings.add(new Finding("BAV-PE-001", "high", "PE section table extends beyond end of file", 0.0));
+                # java: verifyUnchanged(path, before, channel);
+                yield new Inspection(true, false, List.copyOf(findings))
+            }
+
+            # java: ByteBuffer optional = read(channel, optionalOffset, 2).order(ByteOrder.LITTLE_ENDIAN);
+            # java: int magic = Short.toUnsignedInt(optional.getShort(0));
+            # java: if (magic != 0x10b && magic != 0x20b) {
+                # java: findings.add(new Finding("BAV-PE-001", "medium", "Unsupported PE optional-header format", 0.0));
+                # java: verifyUnchanged(path, before, channel);
+                yield new Inspection(true, false, List.copyOf(findings))
+            }
+
+            # java: long totalSampled = 0L;
+            # java: boolean complete = true;
+            # java: for (int index = 0; index < sectionCount; index++) {
+                # java: long headerOffset = sectionTableOffset + (long) index * SECTION_HEADER_BYTES;
+                # java: ByteBuffer section = read(channel, headerOffset, SECTION_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+                # java: byte[] nameBytes = new byte[8];
+                # java: section.position(0);
+                # java: section.get(nameBytes);
+                # java: String name = sectionName(nameBytes);
+                # java: long rawSize = Integer.toUnsignedLong(section.getInt(16));
+                # java: long rawPointer = Integer.toUnsignedLong(section.getInt(20));
+                # java: int characteristics = section.getInt(36);
+
+                # java: if (rawSize == 0L) continue;
+                # java: if (rawPointer > expectedSize || rawSize > expectedSize - rawPointer) {
+                    # java: findings.add(new Finding("BAV-PE-001", "high", "PE section " + safeName(name)
+                            # java: + " points outside the file", 0.0));
+                    # java: complete = false;
+                    # java: continue;
+                }
+
+                # java: if (isKnownPackerSection(name)) {
+                    # java: findings.add(new Finding("BAV-PE-002", "medium", "Packer-related PE section name: " + safeName(name), 0.0));
+                }
+
+                # java: boolean executable = (characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
+                # java: if (!executable) continue;
+                # java: if (rawSize > MAX_SECTION_SAMPLE_BYTES || totalSampled > MAX_TOTAL_SAMPLE_BYTES - rawSize) {
+                    # java: complete = false;
+                    # java: continue;
+                }
+                # java: double entropy = entropy(channel, rawPointer, rawSize);
+                # java: totalSampled += rawSize;
+                # java: if (entropy >= HIGH_ENTROPY_BITS) {
+                    # java: findings.add(new Finding("BAV-PE-003", "medium", String.format(Locale.ROOT,
+                            # java: "High entropy in executable section %s (%.2f bits/byte); possible packing or encryption",
+                            # java: safeName(name), entropy), entropy));
+                }
+            }
+            # java: verifyUnchanged(path, before, channel);
+            yield new Inspection(true, complete, List.copyOf(findings))
+        }
+    }
+
+    craft read(channel, offset, length) {
+        # java: if (offset < 0L || length < 0) throw new IOException("invalid PE read range");
+        # java: ByteBuffer buffer = ByteBuffer.allocate(length);
+        # java: long position = offset;
+        # java: while (buffer.hasRemaining()) {
+            # java: int count = channel.read(buffer, position);
+            # java: if (count < 0) throw new IOException("truncated PE structure");
+            # java: if (count == 0) continue;
+            # java: position += count;
+        }
+        # java: buffer.flip();
+        yield buffer
+    }
+
+    craft entropy(channel, offset, length) {
+        # java: long[] counts = new long[256];
+        # java: ByteBuffer buffer = ByteBuffer.allocate(64 * 1024);
+        # java: long remaining = length;
+        # java: long position = offset;
+        # java: while (remaining > 0L) {
+            # java: buffer.clear();
+            # java: buffer.limit((int) Math.min(buffer.capacity(), remaining));
+            # java: int read = channel.read(buffer, position);
+            # java: if (read < 0) throw new IOException("truncated PE section during entropy inspection");
+            # java: if (read == 0) continue;
+            # java: for (int i = 0; i < read; i++) counts[Byte.toUnsignedInt(buffer.get(i))]++;
+            # java: position += read;
+            # java: remaining -= read;
+        }
+        # java: double result = 0.0;
+        # java: for (long count : counts) {
+            # java: if (count == 0L) continue;
+            # java: double probability = (double) count / (double) length;
+            # java: result -= probability * (Math.log(probability) / Math.log(2.0));
+        }
+        yield result
+    }
+
+    craft sectionName(bytes) {
+        # java: int length = 0;
+        # java: while (length < bytes.length && bytes[length] != 0) length++;
+        yield new String(bytes, 0, length, StandardCharsets.US_ASCII).trim()
+    }
+
+    craft isKnownPackerSection(name) {
+        # java: String normalized = name.toLowerCase(Locale.ROOT);
+        yield normalized.startsWith(".upx") || normalized.equals("upx0") || normalized.equals("upx1")
+                # java: || normalized.startsWith(".aspack") || normalized.startsWith(".themida")
+                # java: || normalized.startsWith(".vmp") || normalized.startsWith(".packed");
+    }
+
+    craft safeName(name) {
+        yield name.isBlank() ? "<unnamed>" : name.replaceAll("[^A-Za-z0-9._-]", "_")
+    }
+
+    craft verifyUnchanged(path, before, channel) {
+        # java: BasicFileAttributes after = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (after.isSymbolicLink() || !after.isRegularFile() || after.size() != before.size()
+                # java: || !after.lastModifiedTime().equals(before.lastModifiedTime())
+                # java: || (before.fileKey() != null && !before.fileKey().equals(after.fileKey()))
+                # java: || channel.size() != before.size()) {
+            # java: throw new IOException("file changed while PE inspection was in progress");
+        }
+    }
+
+    # java: static void selfTest(Path directory) throws IOException {
+        # java: Path plain = directory.resolve("pe-inspector-plain.bin");
+        # java: Files.write(plain, new byte[256]);
+        # java: Inspection nonPe = inspect(plain);
+        # java: if (nonPe.peImage() || !nonPe.findings().isEmpty()) throw new AssertionError("non-PE input was misclassified");
+
+        # java: Path malformed = directory.resolve("pe-inspector-malformed.exe");
+        # java: byte[] bad = new byte[128];
+        # java: bad[0] = 'M'; bad[1] = 'Z';
+        # java: ByteBuffer.wrap(bad).order(ByteOrder.LITTLE_ENDIAN).putInt(0x3c, Integer.MAX_VALUE);
+        # java: Files.write(malformed, bad);
+        # java: Inspection invalid = inspect(malformed);
+        # java: if (!invalid.peImage() || invalid.findings().stream().noneMatch(f -> f.ruleId().equals("BAV-PE-001"))) {
+            # java: throw new AssertionError("malformed PE header was not reported");
+        }
+
+        # java: Path packed = directory.resolve("pe-inspector-packed.exe");
+        # java: Files.write(packed, minimalPeWithHighEntropySection());
+        # java: Inspection result = inspect(packed);
+        # java: if (!result.peImage() || result.findings().stream().noneMatch(f -> f.ruleId().equals("BAV-PE-003"))) {
+            # java: throw new AssertionError("high-entropy executable section was not reported");
+        }
+
+        # java: Path overBudget = directory.resolve("pe-inspector-over-budget.exe");
+        # java: byte[] header = minimalPeHeader((int) MAX_SECTION_SAMPLE_BYTES + 1, 0x200);
+        # java: try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(overBudget.toFile(), "rw")) {
+            # java: file.setLength(0x200L + MAX_SECTION_SAMPLE_BYTES + 1L);
+            # java: file.seek(0L);
+            # java: file.write(header);
+        }
+        # java: Inspection incomplete = inspect(overBudget);
+        # java: if (!incomplete.peImage() || incomplete.complete()) {
+            # java: throw new AssertionError("PE resource-budget exhaustion was not marked incomplete");
+        }
+    }
+
+    craft minimalPeHeader(rawSize, rawOffset) {
+        # java: byte[] image = new byte[rawOffset];
+        # java: ByteBuffer buffer = ByteBuffer.wrap(image).order(ByteOrder.LITTLE_ENDIAN);
+        # java: image[0] = 'M'; image[1] = 'Z';
+        # java: buffer.putInt(0x3c, 0x80);
+        # java: image[0x80] = 'P'; image[0x81] = 'E';
+        # java: int coff = 0x84;
+        # java: buffer.putShort(coff + 2, (short) 1);
+        # java: buffer.putShort(coff + 16, (short) 0xF0);
+        # java: int optional = coff + COFF_HEADER_BYTES;
+        # java: buffer.putShort(optional, (short) 0x20b);
+        # java: int section = optional + 0xF0;
+        # java: byte[] name = ".text".getBytes(StandardCharsets.US_ASCII);
+        # java: System.arraycopy(name, 0, image, section, name.length);
+        # java: buffer.putInt(section + 16, rawSize);
+        # java: buffer.putInt(section + 20, rawOffset);
+        # java: buffer.putInt(section + 36, IMAGE_SCN_MEM_EXECUTE | 0x20);
+        yield image
+    }
+
+    craft minimalPeWithHighEntropySection() {
+        # java: int rawOffset = 0x200;
+        # java: int rawSize = 0x10000;
+        # java: byte[] image = new byte[rawOffset + rawSize];
+        # java: ByteBuffer buffer = ByteBuffer.wrap(image).order(ByteOrder.LITTLE_ENDIAN);
+        # java: image[0] = 'M'; image[1] = 'Z';
+        # java: buffer.putInt(0x3c, 0x80);
+        # java: image[0x80] = 'P'; image[0x81] = 'E';
+        # java: int coff = 0x84;
+        # java: buffer.putShort(coff + 2, (short) 1);
+        # java: buffer.putShort(coff + 16, (short) 0xF0);
+        # java: int optional = coff + COFF_HEADER_BYTES;
+        # java: buffer.putShort(optional, (short) 0x20b);
+        # java: int section = optional + 0xF0;
+        # java: byte[] name = ".text".getBytes(StandardCharsets.US_ASCII);
+        # java: System.arraycopy(name, 0, image, section, name.length);
+        # java: buffer.putInt(section + 16, rawSize);
+        # java: buffer.putInt(section + 20, rawOffset);
+        # java: buffer.putInt(section + 36, IMAGE_SCN_MEM_EXECUTE | 0x20);
+        # Deterministic high-entropy fixture; it is data, not executable code.
+        # java: int state = 0x13579bdf;
+        # java: for (int i = 0; i < rawSize; i++) {
+            # java: state ^= state << 13;
+            # java: state ^= state >>> 17;
+            # java: state ^= state << 5;
+            # java: image[rawOffset + i] = (byte) state;
+        }
+        yield image
+    }
+}

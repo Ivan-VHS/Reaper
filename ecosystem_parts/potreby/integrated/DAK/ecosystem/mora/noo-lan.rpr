@@ -1,0 +1,191 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/noo-lan.js
+# Target language: Reaper (.rpr)
+
+# js: import {
+  # js: NOO_LAN_PROFILE_KEY,
+  # js: normalizeNooLanProfile
+# js: } from "./noo-lan-policy.js";
+
+make button := document.getElementById("noo-lan-toggle")
+make stateLabel := document.getElementById("noo-lan-state")
+
+# js: if (button && stateLabel) {
+  vary profile := readProfile()
+  vary acknowledged := false
+  vary busy := false
+
+  craft readProfile() {
+    # js: try {
+      yield normalizeNooLanProfile(JSON.parse(
+        # js: window.localStorage.getItem(NOO_LAN_PROFILE_KEY) || "{}"
+      # js: ));
+    # js: } catch {
+      yield normalizeNooLanProfile(nothing)
+    }
+  }
+
+  craft saveProfile(nextProfile) {
+    # js: try {
+      # js: window.localStorage.setItem(NOO_LAN_PROFILE_KEY, JSON.stringify(nextProfile));
+      yield true
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft render(message) {
+    # js: button.disabled = busy;
+    # js: button.setAttribute("aria-pressed", String(profile.enabled));
+    # js: button.dataset.nooLanState = profile.enabled ? "active" : "inactive";
+    # js: stateLabel.textContent = message || (profile.enabled
+      # js: ? (acknowledged ? "PWA · ВКЛ" : "ОЖИДАНИЕ")
+      # js: : "ВЫКЛ");
+    # js: button.title = profile.enabled
+      # js: ? "NOO LAN ограничивает запросы только внутри контролируемой MORA PWA. Это не системный firewall DAK."
+      # js: : "Включить офлайн-ограничение запросов MORA PWA. Системная защита ядра пока не подключена.";
+  }
+
+  craft withinShellScope(rawUrl) {
+    # js: try {
+      make target := new URL(rawUrl, window.location.href)
+      make scopePath := new URL("./", window.location.href).pathname
+      yield target.origin === window.location.origin &&
+        # js: (target.pathname === scopePath.slice(0, -1) || target.pathname.startsWith(scopePath));
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft sendProfileToWorker(nextProfile) {
+    # js: if (!("serviceWorker" in navigator) || !("MessageChannel" in window)) {
+      # js: throw new Error("Service Worker или MessageChannel недоступен.");
+    }
+
+    make registration := await navigator.serviceWorker.register("./service-worker.js", {
+      # js: scope: "./",
+      # js: type: "module"
+    # js: });
+    # js: await navigator.serviceWorker.ready;
+
+    make worker := navigator.serviceWorker.controller ||
+      # js: registration.active || registration.waiting;
+    # js: if (!worker) {
+      # js: throw new Error("Активный офлайн-провайдер не найден.");
+    }
+
+    yield new Promise((resolve, reject) => {
+      make channel := new MessageChannel()
+      make timeout := window.setTimeout(() => {
+        # js: channel.port1.close();
+        # js: reject(new Error("Офлайн-провайдер не подтвердил политику."));
+      # js: }, 3000);
+
+      # js: channel.port1.onmessage = (event) => {
+        # js: window.clearTimeout(timeout);
+        # js: channel.port1.close();
+        # js: if (event.data && event.data.ok === true &&
+            # js: event.data.scope === "mora-pwa-only" &&
+            # js: event.data.enabled === nextProfile.enabled) {
+          # js: resolve(event.data);
+        # js: } else {
+          # js: reject(new Error("Офлайн-провайдер отклонил политику."));
+        }
+      }
+
+      # js: try {
+        # js: worker.postMessage({
+          # js: type: "DAK_NOO_LAN_SET_V1",
+          # js: profile: nextProfile
+        # js: }, [channel.port2]);
+      # js: } catch (error) {
+        # js: window.clearTimeout(timeout);
+        # js: channel.port1.close();
+        # js: reject(error);
+      }
+    # js: });
+  }
+
+  craft applyProfile(nextEnabled) {
+    # js: if (busy || nextEnabled === profile.enabled) return;
+
+    make previousProfile := profile
+    make nextProfile := normalizeNooLanProfile({ enabled: nextEnabled })
+    # js: busy = true;
+    # js: acknowledged = false;
+    # js: profile = nextProfile;
+    # js: render(nextEnabled ? "ПРОВЕРКА…" : "ОТКЛЮЧЕНИЕ…");
+
+    # js: if (!saveProfile(profile)) {
+      # js: profile = previousProfile;
+      # js: busy = false;
+      # js: render("НЕТ ХРАНИЛИЩА");
+      yield nothing
+    }
+
+    # js: try {
+      # js: await sendProfileToWorker(profile);
+      # js: acknowledged = true;
+      # js: busy = false;
+      # js: render();
+    # js: } catch (error) {
+      # js: profile = previousProfile;
+      # js: saveProfile(profile);
+      # js: acknowledged = false;
+      # js: busy = false;
+      # js: render("НЕ ПОДТВЕРЖДЕНО");
+      # js: button.title = String(error && error.message
+        # js: ? error.message
+        # js: : "Не удалось подтвердить офлайн-политику.");
+    }
+  }
+
+  # js: button.addEventListener("click", () => {
+    # js: void applyProfile(!profile.enabled);
+  # js: });
+
+  # js: document.addEventListener("click", (event) => {
+    # js: if (!profile.enabled) return;
+    make anchor := event.target && event.target.closest
+      # js: ? event.target.closest("a[href]")
+      # js: : null;
+    # js: if (anchor && !withinShellScope(anchor.href)) {
+      # js: event.preventDefault();
+      # js: event.stopImmediatePropagation();
+      # js: stateLabel.textContent = "ВНЕШНИЙ ПЕРЕХОД ЗАКРЫТ";
+    }
+  # js: }, true);
+
+  # js: document.addEventListener("submit", (event) => {
+    # js: if (!profile.enabled) return;
+    make form := event.target
+    # js: if (form && form.action && !withinShellScope(form.action)) {
+      # js: event.preventDefault();
+      # js: stateLabel.textContent = "ВНЕШНЯЯ ФОРМА ЗАКРЫТА";
+    }
+  # js: }, true);
+
+  # js: if (profile.enabled) {
+    # js: render("ПРОВЕРКА…");
+    # js: void sendProfileToWorker(profile).then(() => {
+      # js: acknowledged = true;
+      # js: render();
+    # js: }).catch(() => {
+      # js: acknowledged = false;
+      # js: render("НЕ ПОДТВЕРЖДЕНО");
+    # js: });
+  # js: } else {
+    # js: render();
+  }
+
+  # js: navigator.serviceWorker?.addEventListener("controllerchange", () => {
+    # js: if (profile.enabled) {
+      # js: void sendProfileToWorker(profile).then(() => {
+        # js: acknowledged = true;
+        # js: render();
+      # js: }).catch(() => {
+        # js: acknowledged = false;
+        # js: render("НЕ ПОДТВЕРЖДЕНО");
+      # js: });
+    }
+  # js: });
+}

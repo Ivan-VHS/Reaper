@@ -1,0 +1,93 @@
+# Pytyliki audio workload evidence contract v1.
+# The native C11 planner computes budgets from caller-supplied hardware facts.
+# Reaper validates the returned plan before an offline renderer can consume it.
+# This file does not query hardware, create worker threads or render audio.
+
+export craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft audio_workload_request_valid(request) {
+    when kind(request) != "list" or size(request) != 11 {
+        yield false
+    }
+    when request[0] != "pytyliki.audio-workload-request.v1" {
+        yield false
+    }
+    when not valid_integer(request[1], 1, 1024) or
+         not valid_integer(request[2], 1, 512) or
+         request[2] > request[1] {
+        yield false
+    }
+    when not valid_integer(request[3], 0, 511) or request[3] >= request[2] {
+        yield false
+    }
+    when not contains([44100, 48000, 88200, 96000, 176400, 192000], request[4]) {
+        yield false
+    }
+    when not valid_integer(request[5], 1, 8) {
+        yield false
+    }
+    when not valid_integer(request[6], 64, 8192) or request[6] % 16 != 0 {
+        yield false
+    }
+    when not valid_integer(request[7], 1, 32) {
+        yield false
+    }
+    when not valid_integer(request[8], 1048576, 9007199254740991) or
+         not valid_integer(request[9], 1048576, request[8]) or
+         not valid_integer(request[10], 0, request[8]) {
+        yield false
+    }
+    yield true
+}
+
+export craft audio_workload_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 15 {
+        yield false
+    }
+    when plan[0] != "pytyliki.audio-workload-plan.v1" {
+        yield false
+    }
+    when not valid_integer(plan[1], 1, 64) or
+         not valid_integer(plan[2], 0, 511) or
+         not valid_integer(plan[3], 44100, 192000) or
+         not valid_integer(plan[4], 1, 8) or
+         not valid_integer(plan[5], 64, 8192) or
+         not valid_integer(plan[6], 1, 32) {
+        yield false
+    }
+    when plan[5] % 16 != 0 or
+         not valid_integer(plan[7], 1, 262144) or
+         not valid_integer(plan[8], plan[7], 9007199254740991) or
+         not valid_integer(plan[9], 1, 9007199254740991) or
+         not valid_integer(plan[10], plan[9], 9007199254740991) or
+         not valid_integer(plan[11], plan[1] * plan[6], plan[1] * plan[6]) {
+        yield false
+    }
+    when plan[9] != plan[1] * plan[8] or
+         plan[10] < plan[9] or
+         plan[12] != false or
+         plan[13] != false or
+         plan[14] != true {
+        yield false
+    }
+    yield true
+}
+
+export craft audio_workload_admission(request, plan) {
+    when not audio_workload_request_valid(request) {
+        yield "REJECT_REQUEST"
+    }
+    when not audio_workload_plan_valid(plan) {
+        yield "REJECT_NATIVE_PLAN"
+    }
+    when plan[3] != request[4] or
+         plan[4] != request[5] or
+         plan[5] != request[6] or
+         plan[6] != request[7] or
+         plan[10] != request[9] {
+        yield "REJECT_REQUEST_PLAN_MISMATCH"
+    }
+    yield "ADMIT_BOUNDED_OFFLINE_WORKERS"
+}

@@ -1,0 +1,85 @@
+# DIND media hub v1 policy fixtures.
+import "../integrations/dind_media_hub.rpr" as hub
+
+make valid_local_request := [
+    "text",
+    "runtime_available_optional_dependency",
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+]
+make admitted := hub["neural_request_admit"](valid_local_request)
+assert(admitted[0] == "ADMIT", "verified, bound local model must be admitted")
+
+make contract_only_request := [
+    "image",
+    "contract_only",
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+]
+assert(hub["neural_request_admit"](contract_only_request)[0] == "DENY",
+       "contract-only model must never be treated as executable")
+
+make missing_weights_request := [
+    "audio",
+    "runtime_available",
+    true,
+    true,
+    false,
+    true,
+    false,
+    false
+]
+assert(hub["neural_request_admit"](missing_weights_request)[0] == "DENY",
+       "unverified model weights must be rejected")
+
+make external_request := [
+    "video",
+    "runtime_available",
+    true,
+    false,
+    true,
+    true,
+    true,
+    false
+]
+assert(hub["neural_request_admit"](external_request)[0] == "DENY",
+       "local-only requests must reject external transfer")
+
+make realtime_request := [
+    "audio",
+    "runtime_available",
+    true,
+    true,
+    true,
+    true,
+    false,
+    true
+]
+assert(hub["neural_request_admit"](realtime_request)[0] == "DENY",
+       "neural work must not enter a real-time audio callback")
+
+assert(hub["route_audio"](false)[0] == "CATALOG_ONLY",
+       "VentuSample must remain catalogued until its host adapter is bound")
+assert(hub["route_audio"](true)[2] == "offline_worker",
+       "bound audio peer must run through an offline worker")
+
+assert(hub["route_visual"](true, false)[0] == "PROCEDURAL",
+       "Reaper visual generators must be routed as procedural engines")
+assert(hub["route_visual"](false, false)[0] == "UNAVAILABLE",
+       "unbound AI image generation must not be advertised as available")
+assert(hub["route_animation"](false)[0] == "CATALOG_ONLY",
+       "Potreby animation must wait for frame metadata and adapter binding")
+assert(hub["route_video"](false, false)[0] == "PREVIEW_ONLY",
+       "video export must be unavailable without a native renderer")
+assert(hub["route_video"](true, false)[0] == "FRAME_RENDER_ONLY",
+       "frame rendering without a codec must not claim video export")
+
+emit "DIND_MEDIA_HUB_V1:PASS"

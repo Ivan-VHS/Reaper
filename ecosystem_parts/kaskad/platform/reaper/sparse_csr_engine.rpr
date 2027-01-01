@@ -1,0 +1,217 @@
+# Kaskad Sparse CSR Engine v1
+# Descriptor: ["kaskad.sparse.csr/v1", rows, columns, row_offsets, column_indices, values, dtype]
+# Row offsets and column indexes are zero-based. Columns are strictly increasing per row.
+# Duplicate coordinates and explicitly stored zero values are forbidden.
+import "typed_array_engine.rpr"
+
+export craft kaskad_sparse_csr_validate(matrix) {
+    assert(size(matrix) == 7, "KAS-SP-E001: invalid CSR descriptor length")
+    assert(matrix[0] == "kaskad.sparse.csr/v1", "KAS-SP-E002: unsupported CSR schema")
+    make rows := matrix[1]
+    make columns := matrix[2]
+    make row_offsets := matrix[3]
+    make column_indices := matrix[4]
+    make values := matrix[5]
+    make dtype := matrix[6]
+    assert(kind(rows) == "integer" and kind(columns) == "integer", "KAS-SP-E003: matrix dimensions must be integers")
+    assert(rows >= 0 and columns >= 0, "KAS-SP-E004: matrix dimensions cannot be negative")
+    assert(dtype == "i64" or dtype == "f64" or dtype == "exact", "KAS-SP-E005: CSR dtype must be numeric")
+    assert(size(row_offsets) == rows + 1, "KAS-SP-E006: row offset count must equal rows plus one")
+    assert(size(column_indices) == size(values), "KAS-SP-E007: column and value counts differ")
+    assert(row_offsets[0] == 0, "KAS-SP-E008: first row offset must be zero")
+    assert(row_offsets[rows] == size(values), "KAS-SP-E009: final row offset must equal nnz")
+    vary row := 0
+    loop while row < rows {
+        make start := row_offsets[row]
+        make stop := row_offsets[row + 1]
+        assert(kind(start) == "integer" and kind(stop) == "integer", "KAS-SP-E010: row offsets must be integers")
+        assert(start >= 0 and start <= stop and stop <= size(values), "KAS-SP-E011: row offsets are not monotonic or are out of range")
+        vary previous_column := -1
+        vary position := start
+        loop while position < stop {
+            make column := column_indices[position]
+            make value := values[position]
+            assert(kind(column) == "integer" and column >= 0 and column < columns, "KAS-SP-E012: column index is out of range")
+            assert(column > previous_column, "KAS-SP-E013: columns must be strictly increasing in each row")
+            assert(value != 0, "KAS-SP-E014: explicit zero values are not canonical")
+            kaskad_array_cast_value(dtype, value)
+            change previous_column := column
+            change position := position + 1
+        }
+        change row := row + 1
+    }
+    yield true
+}
+
+export craft kaskad_sparse_csr_make(rows, columns, dtype, row_offsets, column_indices, values) {
+    vary converted := []
+    each value in values {
+        change converted := push(converted, kaskad_array_cast_value(dtype, value))
+    }
+    make matrix := ["kaskad.sparse.csr/v1", rows, columns, row_offsets, column_indices, converted, dtype]
+    kaskad_sparse_csr_validate(matrix)
+    yield matrix
+}
+
+export craft kaskad_sparse_csr_from_dense(matrix, rows, columns, dtype, zero_tolerance) {
+    kaskad_array_validate(matrix)
+    assert(kaskad_array_rank(matrix) == 2, "KAS-SP-E015: dense source must be rank two")
+    assert(matrix[2][0] == rows and matrix[2][1] == columns, "KAS-SP-E016: dense source shape differs from requested shape")
+    assert(zero_tolerance >= 0 and is_finite(zero_tolerance), "KAS-SP-E017: zero tolerance must be finite and nonnegative")
+    vary row_offsets := [0]
+    vary column_indices := []
+    vary values := []
+    each row in range(0, rows) {
+        each column in range(0, columns) {
+            make value := matrix[3][row * columns + column]
+            when value > zero_tolerance or value < -zero_tolerance {
+                change column_indices := push(column_indices, column)
+                change values := push(values, kaskad_array_cast_value(dtype, value))
+            }
+        }
+        change row_offsets := push(row_offsets, size(values))
+    }
+    yield kaskad_sparse_csr_make(rows, columns, dtype, row_offsets, column_indices, values)
+}
+
+export craft kaskad_sparse_csr_rows(matrix) {
+    kaskad_sparse_csr_validate(matrix)
+    yield matrix[1]
+}
+
+export craft kaskad_sparse_csr_columns(matrix) {
+    kaskad_sparse_csr_validate(matrix)
+    yield matrix[2]
+}
+
+export craft kaskad_sparse_csr_nnz(matrix) {
+    kaskad_sparse_csr_validate(matrix)
+    yield size(matrix[5])
+}
+
+export craft kaskad_sparse_csr_density(matrix) {
+    kaskad_sparse_csr_validate(matrix)
+    make total := matrix[1] * matrix[2]
+    when total == 0 { yield 0 }
+    yield size(matrix[5]) / total
+}
+
+export craft kaskad_sparse_csr_get(matrix, row, column) {
+    kaskad_sparse_csr_validate(matrix)
+    assert(kind(row) == "integer" and kind(column) == "integer", "KAS-SP-E018: matrix coordinates must be integers")
+    assert(row >= 0 and row < matrix[1] and column >= 0 and column < matrix[2], "KAS-SP-E019: matrix coordinate is out of range")
+    make start := matrix[3][row]
+    make stop := matrix[3][row + 1]
+    each position in range(start, stop) {
+        when matrix[4][position] == column {
+            yield matrix[5][position]
+        }
+        when matrix[4][position] > column {
+            yield 0
+        }
+    }
+    yield 0
+}
+
+export craft kaskad_sparse_csr_matvec(matrix, vector) {
+    kaskad_sparse_csr_validate(matrix)
+    kaskad_array_validate(vector)
+    assert(kaskad_array_rank(vector) == 1, "KAS-SP-E020: matrix-vector input must be rank one")
+    assert(size(vector[3]) == matrix[2], "KAS-SP-E021: matrix and vector dimensions do not conform")
+    assert(vector[1] == matrix[6], "KAS-SP-E022: matrix and vector dtypes differ")
+    vary output := []
+    each row in range(0, matrix[1]) {
+        vary total := 0
+        each position in range(matrix[3][row], matrix[3][row + 1]) {
+            change total := total + matrix[5][position] * vector[3][matrix[4][position]]
+        }
+        change output := push(output, total)
+    }
+    yield kaskad_array_make(matrix[6], [matrix[1]], output)
+}
+
+export craft kaskad_sparse_csr_scale(matrix, scalar) {
+    kaskad_sparse_csr_validate(matrix)
+    assert(kind(scalar) == "integer" or kind(scalar) == "number", "KAS-SP-E023: scale factor must be numeric")
+    assert(is_finite(scalar), "KAS-SP-E024: scale factor must be finite")
+    vary row_offsets := [0]
+    vary column_indices := []
+    vary values := []
+    each row in range(0, matrix[1]) {
+        each position in range(matrix[3][row], matrix[3][row + 1]) {
+            make scaled := kaskad_array_cast_value(matrix[6], matrix[5][position] * scalar)
+            when scaled != 0 {
+                change column_indices := push(column_indices, matrix[4][position])
+                change values := push(values, scaled)
+            }
+        }
+        change row_offsets := push(row_offsets, size(values))
+    }
+    yield kaskad_sparse_csr_make(matrix[1], matrix[2], matrix[6], row_offsets, column_indices, values)
+}
+
+export craft kaskad_sparse_csr_add(left, right) {
+    kaskad_sparse_csr_validate(left)
+    kaskad_sparse_csr_validate(right)
+    assert(left[1] == right[1] and left[2] == right[2], "KAS-SP-E025: sparse matrix shapes differ")
+    assert(left[6] == right[6], "KAS-SP-E026: sparse matrix dtypes differ")
+    vary row_offsets := [0]
+    vary column_indices := []
+    vary values := []
+    each row in range(0, left[1]) {
+        vary left_position := left[3][row]
+        vary left_end := left[3][row + 1]
+        vary right_position := right[3][row]
+        vary right_end := right[3][row + 1]
+        loop while left_position < left_end or right_position < right_end {
+            when left_position >= left_end {
+                change column_indices := push(column_indices, right[4][right_position])
+                change values := push(values, right[5][right_position])
+                change right_position := right_position + 1
+            }
+            otherwise {
+                when right_position >= right_end {
+                    change column_indices := push(column_indices, left[4][left_position])
+                    change values := push(values, left[5][left_position])
+                    change left_position := left_position + 1
+                }
+                otherwise {
+                    make left_column := left[4][left_position]
+                    make right_column := right[4][right_position]
+                    when left_column < right_column {
+                        change column_indices := push(column_indices, left_column)
+                        change values := push(values, left[5][left_position])
+                        change left_position := left_position + 1
+                    }
+                    when right_column < left_column {
+                        change column_indices := push(column_indices, right_column)
+                        change values := push(values, right[5][right_position])
+                        change right_position := right_position + 1
+                    }
+                    when left_column == right_column {
+                        make total := left[5][left_position] + right[5][right_position]
+                        when total != 0 {
+                            change column_indices := push(column_indices, left_column)
+                            change values := push(values, total)
+                        }
+                        change left_position := left_position + 1
+                        change right_position := right_position + 1
+                    }
+                }
+            }
+        }
+        change row_offsets := push(row_offsets, size(values))
+    }
+    yield kaskad_sparse_csr_make(left[1], left[2], left[6], row_offsets, column_indices, values)
+}
+
+export craft kaskad_sparse_csr_to_dense(matrix) {
+    kaskad_sparse_csr_validate(matrix)
+    vary flat := []
+    each row in range(0, matrix[1]) {
+        each column in range(0, matrix[2]) {
+            change flat := push(flat, kaskad_sparse_csr_get(matrix, row, column))
+        }
+    }
+    yield kaskad_array_make(matrix[6], [matrix[1], matrix[2]], flat)
+}

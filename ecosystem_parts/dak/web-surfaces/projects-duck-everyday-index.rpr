@@ -1,0 +1,37 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.projects-duck-everyday-index", "Duck Everyday · Local life suite", "web", 360, 560, "dak-noir-yellow", "document",
+        [
+            ["p.projects.duck.everyday.index.root", "", "window", "root", "Duck Everyday · Local life suite", "", "visible", 0, "p.projects.duck.everyday.index.session"],
+            ["p.projects.duck.everyday.index.header", "p.projects.duck.everyday.index.root", "header", "topbar", "Duck Everyday · Local life suite", "", "visible", 0, ""],
+            ["p.projects.duck.everyday.index.main", "p.projects.duck.everyday.index.root", "workspace_grid", "content", "Content area for Duck Everyday · Local life suite", "", "visible", 0, ""],
+            ["p.projects.duck.everyday.index.heading.1", "p.projects.duck.everyday.index.main", "article", "primary", "Duck Everyday — десять локальних інструментів для дому, роботи та повсякденних рішень.", "", "visible", 0, ""],
+            ["p.projects.duck.everyday.index.control.1", "p.projects.duck.everyday.index.main", "link", "navigation", "D + duck everyday LOCAL LIFE SUITE", "p.projects.duck.everyday.index.action.1", "visible", 1, ""],
+            ["p.projects.duck.everyday.index.control.2", "p.projects.duck.everyday.index.main", "text_input", "primary", "input", "p.projects.duck.everyday.index.action.2", "visible", 2, ""],
+            ["p.projects.duck.everyday.index.control.3", "p.projects.duck.everyday.index.main", "button", "toolbar", "◐", "p.projects.duck.everyday.index.action.3", "visible", 3, ""],
+            ["p.projects.duck.everyday.index.control.4", "p.projects.duck.everyday.index.main", "button", "toolbar", "Імпорт", "p.projects.duck.everyday.index.action.4", "visible", 4, ""],
+            ["p.projects.duck.everyday.index.control.5", "p.projects.duck.everyday.index.main", "button", "toolbar", "Резервна копія ↗", "p.projects.duck.everyday.index.action.5", "visible", 5, ""],
+            ["p.projects.duck.everyday.index.control.6", "p.projects.duck.everyday.index.main", "text_input", "primary", "input", "p.projects.duck.everyday.index.action.6", "visible", 6, ""],
+            ["p.projects.duck.everyday.index.control.7", "p.projects.duck.everyday.index.main", "button", "toolbar", "Відновити приклади", "p.projects.duck.everyday.index.action.7", "visible", 7, ""]
+        ],
+        [
+            ["p.projects.duck.everyday.index.action.1", "navigate", "ui.navigate", false, "", "p.projects.duck.everyday.index.control.1"],
+            ["p.projects.duck.everyday.index.action.2", "adjust", "ui.write", false, "", "p.projects.duck.everyday.index.control.2"],
+            ["p.projects.duck.everyday.index.action.3", "command", "ui.write", false, "", "p.projects.duck.everyday.index.control.3"],
+            ["p.projects.duck.everyday.index.action.4", "command", "ui.write", false, "", "p.projects.duck.everyday.index.control.4"],
+            ["p.projects.duck.everyday.index.action.5", "save", "filesystem.write", true, "", "p.projects.duck.everyday.index.control.5"],
+            ["p.projects.duck.everyday.index.action.6", "adjust", "ui.write", false, "", "p.projects.duck.everyday.index.control.6"],
+            ["p.projects.duck.everyday.index.action.7", "command", "ui.write", false, "", "p.projects.duck.everyday.index.control.7"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "projects/duck-everyday/index.html", "9b9a8fa8e5206c4d8163e91736f9ffb5839043a3", "Duck Everyday · Local life suite"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

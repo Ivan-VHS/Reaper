@@ -1,0 +1,55 @@
+# DIND — Cinematic Anime and Feature-Film Pipeline.
+# This document describes the executable contracts added to the Reaper source.
+#
+# 1. DEVELOPMENT / DIRECTION
+# Creative direction is project-scoped: visual language, cinematography, lens,
+# lighting, color, motion and pacing. The same packet is carried into every shot.
+#
+# 2. CHARACTER BIBLE
+# A character has a stable id and revision, silhouette/face/hair/costume/material
+# descriptions, palette, model-sheet/turnaround/expression references and rights
+# status. Identity changes require a new revision and new approved references.
+#
+# 3. WORLD BIBLE
+# Environments carry geography, architecture, materials, lighting, weather,
+# palette, environment references, prop references and atmosphere constraints.
+#
+# 4. STORYBOARD / ANIMATIC
+# Panels carry composition, blocking, eyeline, camera movement, lighting,
+# action beat and frame coordinate. Every supplied shot requires coverage.
+# Automatic storyboard generation is a Host Adapter capability, not a local stub.
+#
+# 5. KEYFRAMES / MOTION
+# The feature-preparation job assembles the approved character/world references,
+# storyboard schedule and keyframe requests before motion/video generation.
+#
+# 6. TEMPORAL QC / REPAIR
+# The host measures identity, anatomy, flicker, motion, camera, style and
+# environment continuity. Reaper applies thresholds and chooses accept,
+# targeted repair or manual review. Automatic repairs are capped at two passes.
+#
+# 7. VFX / COLOR / AUDIO / MASTER
+# The generation graph schedules VFX graph rendering, ACEScg working-space color
+# transforms, dialogue/music/effects generation, audio mix/master, final export
+# and numeric delivery QC. A host must return provenance and output evidence.
+#
+# 8. EXECUTION BOUNDARY
+# Reaper owns deterministic contracts, orchestration and acceptance policy.
+# Providers, model inference, GPU compositing, OCIO transforms, audio DSP,
+# filesystem operations and codec execution are separately qualified host work.
+# A queued job is not a generated frame or a completed film.
+#
+export craft cinematic_pipeline_pillars() {
+    yield [
+        ["direction", "One creative direction packet for all shots."],
+        ["identity", "Versioned character and world bibles with reference conditioning."],
+        ["storyboard", "Panel coverage, staging, camera, action beats and animatic timing."],
+        ["generation", "Approved keyframes and dependency-ordered motion/video jobs."],
+        ["quality", "Measured temporal, identity, anatomy and environment QC."],
+        ["finishing", "VFX, ACES/OCIO, audio mix, cinema master and delivery checks."]
+    ]
+}
+
+export craft cinematic_pipeline_valid() {
+    yield len(cinematic_pipeline_pillars()) == 6
+}

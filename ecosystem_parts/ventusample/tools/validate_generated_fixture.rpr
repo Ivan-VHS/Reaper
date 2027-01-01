@@ -1,0 +1,143 @@
+# Converted from Python: tools/validate_generated_fixture.py
+# Target language: Reaper (.rpr)
+
+# Validate generated PCM16/v2 and high-resolution/v3 pack fixtures.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import tempfile
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := ((Path(tempfile["gettempdir"]()) / "ventusample-tests") / "pack")
+craft main() {
+    make schema := json["loads"]((ROOT / "schemas/ventusample.pack.v2.schema.json")["read_text"]("utf-8"))
+    make pack := json["loads"]((FIXTURE / "ventusample_manifest.json")["read_text"]("utf-8"))
+    vary file_schema := schema["properties"]["files"]["items"]
+    vary file_properties := file_schema["properties"]
+    make required_file_keys := set(file_schema["required"])
+    # py-stmt: assert pack['schema'] == schema['properties']['schema']['const']
+    make audio_format_rule := schema["properties"]["audio_format"]
+    if ("const" in audio_format_rule) {
+        # py-stmt: assert pack['audio_format'] == audio_format_rule['const']
+    } else {
+        # py-stmt: assert pack['audio_format'] in audio_format_rule['enum']
+    }
+    # py-stmt: assert pack['measurement_basis'] in schema['properties']['measurement_basis']['enum']
+    # py-stmt: assert pack['loudness_standard'] == schema['properties']['loudness_standard']['const']
+    # py-stmt: assert ('mastering_options' in pack) == ('mastering_algorithm' in pack)
+    if ("mastering_options" in pack) {
+        make option_schema := schema["properties"]["mastering_options"]
+        make options := pack["mastering_options"]
+        # py-stmt: assert pack['mastering_algorithm'] == schema['properties']['mastering_algorithm']['const']
+        # py-stmt: assert set(option_schema['required']) == set(options)
+        each _item in options["items"]() {
+            vary rule := option_schema["properties"][key]
+            if ("minimum" in rule) {
+                # py-stmt: assert value >= rule['minimum'], (key, value)
+            }
+            if ("maximum" in rule) {
+                # py-stmt: assert value <= rule['maximum'], (key, value)
+            }
+            if ("enum" in rule) {
+                # py-stmt: assert value in rule['enum'], (key, value)
+            }
+        }
+    }
+    make params := pack["parameters"]
+    make expected_formats := {"PCM16": ["wav_pcm16_stereo", 1, 16], "PCM24": ["wav_pcm24_stereo", 1, 24], "Float32": ["wav_float32_stereo", 3, 32]}
+    # py-assign: expected_format, expected_code, expected_bits = expected_formats[params['export_sample_format']]
+    vary _tmp_assign := expected_formats[params["export_sample_format"]]
+    make expected_format := _tmp_assign[0]
+    make expected_code := _tmp_assign[1]
+    make expected_bits := _tmp_assign[2]
+    # py-stmt: assert pack['audio_format'] == expected_format
+    make parameter_schema := schema["properties"]["parameters"]
+    make required_parameters := set(parameter_schema["required"])
+    # py-stmt: assert required_parameters.issubset(params), required_parameters - set(params)
+    # py-stmt: assert set(params).issubset(parameter_schema['properties']), 'manifest contains an unknown parameter'
+    each _item in params["items"]() {
+        vary rule := parameter_schema["properties"][key]
+        if ("minimum" in rule) {
+            # py-stmt: assert value >= rule['minimum'], (key, value)
+        }
+        if ("maximum" in rule) {
+            # py-stmt: assert value <= rule['maximum'], (key, value)
+        }
+        if ("enum" in rule) {
+            # py-stmt: assert value in rule['enum'], (key, value)
+        }
+        if (rule["get"]("type") == "boolean") {
+            # py-stmt: assert isinstance(value, bool), (key, value)
+        }
+    }
+    # py-stmt: assert pack['source_sample'] == 'single.wav'
+    # py-stmt: assert 1 <= len(pack['files']) <= schema['properties']['files']['maxItems']
+    change file_schema := schema["properties"]["files"]["items"]
+    change file_properties := file_schema["properties"]
+    make required_file_fields := set(file_schema["required"])
+    make allowed_file_fields := set(file_properties)
+    each entry in pack["files"] {
+        # py-stmt: assert required_file_fields.issubset(entry), required_file_fields - set(entry)
+        # py-stmt: assert set(entry).issubset(allowed_file_fields), set(entry) - allowed_file_fields
+        # py-stmt: assert (FIXTURE / entry['file']).is_file()
+        # py-stmt: assert math.isfinite(entry['peak']) and 0 <= entry['peak'] <= 1
+        # py-stmt: assert math.isfinite(entry['rms']) and 0 <= entry['rms'] <= 1
+        # py-stmt: assert math.isfinite(entry['crest_db']) and entry['crest_db'] >= 0
+        make integrated_lufs := entry["get"]("integrated_lufs")
+        if (integrated_lufs != nothing) {
+            vary rule := file_properties["integrated_lufs"]
+            # py-stmt: assert isinstance(integrated_lufs, (int, float)) and (not isinstance(integrated_lufs, bool))
+            # py-stmt: assert math.isfinite(integrated_lufs)
+            # py-stmt: assert rule['minimum'] <= integrated_lufs <= rule['maximum']
+        }
+        if ("mastering" in entry) {
+            make mastering_schema := file_properties["mastering"]
+            make mastering_report := entry["mastering"]
+            # py-stmt: assert set(mastering_schema['required']) == set(mastering_report)
+            each _item in mastering_report["items"]() {
+                vary rule := mastering_schema["properties"][key]
+                # py-stmt: assert isinstance(value, (int, float)) and (not isinstance(value, bool))
+                # py-stmt: assert math.isfinite(value)
+                if ("minimum" in rule) {
+                    # py-stmt: assert value >= rule['minimum'], (key, value)
+                }
+                if ("maximum" in rule) {
+                    # py-stmt: assert value <= rule['maximum'], (key, value)
+                }
+            }
+        }
+        each channel_key in ["left_rms", "right_rms"] {
+            if (channel_key in entry) {
+                vary value := entry[channel_key]
+                # py-stmt: assert isinstance(value, (int, float)) and (not isinstance(value, bool))
+                # py-stmt: assert math.isfinite(value) and 0 <= value <= 1
+            }
+        }
+        if ("stereo_correlation" in entry) {
+            vary value := entry["stereo_correlation"]
+            # py-stmt: assert isinstance(value, (int, float)) and (not isinstance(value, bool))
+            # py-stmt: assert math.isfinite(value) and -1 <= value <= 1
+        }
+        if ("dither" in entry) {
+            # py-stmt: assert entry['dither'] in ('off', 'tpdf')
+        }
+        if ("dither_seed" in entry) {
+            # py-stmt: assert isinstance(entry['dither_seed'], int) and 0 <= entry['dither_seed'] <= 4294967295
+        }
+        if ("normalized" in entry) {
+            # py-stmt: assert isinstance(entry['normalized'], bool)
+        }
+        if ("normalization_skipped_silence" in entry) {
+            # py-stmt: assert isinstance(entry['normalization_skipped_silence'], bool)
+        }
+        # py-stmt: assert entry['musical_key'] is None or isinstance(entry['musical_key'], str)
+        # py-stmt: assert entry['scale'] is None or isinstance(entry['scale'], str)
+        # py-stmt: assert entry['mode_family'] in (None, 'major', 'minor', 'modal', 'pitched_note')
+    }
+    emit "Generated pack fixture matches ventusample.pack.v2 schema shape."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

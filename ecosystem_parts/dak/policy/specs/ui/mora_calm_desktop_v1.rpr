@@ -1,0 +1,124 @@
+# DAK Mora calm desktop policy v1.
+# Deterministic layout decisions only; native rendering and persistence stay in DAK services.
+
+export craft resolve(width, height, scale_milli, accessibility_scale_milli) {
+    when kind(width) != "number" or kind(height) != "number" or kind(scale_milli) != "number" or kind(accessibility_scale_milli) != "number" {
+        yield ["ERR", "invalid-type"]
+    }
+    when width < 320 or width > 16384 or height < 240 or height > 16384 {
+        yield ["ERR", "invalid-bounds"]
+    }
+    when scale_milli < 750 or scale_milli > 4000 or accessibility_scale_milli < 750 or accessibility_scale_milli > 3000 {
+        yield ["ERR", "invalid-scale"]
+    }
+
+    vary layout_class := "compact"
+    vary columns := 1
+    vary navigation := "drawer"
+    vary show_context := false
+    vary dock := "scroll"
+    vary margin := 16
+    vary gap := 12
+    vary reduce_effects := true
+
+    when width >= 720 and width < 1280 {
+        change layout_class := "medium"
+        change columns := 2
+        change navigation := "rail"
+        change dock := "compact"
+        change margin := 24
+        change gap := 16
+        change reduce_effects := false
+    }
+    when width >= 1280 and width < 1920 {
+        change layout_class := "wide"
+        change columns := 3
+        change navigation := "rail"
+        change dock := "full"
+        change margin := 32
+        change gap := 18
+        change reduce_effects := false
+    }
+    when width >= 1920 {
+        change layout_class := "ultrawide"
+        change columns := 4
+        change navigation := "full"
+        change dock := "full"
+        change margin := 40
+        change gap := 20
+        change reduce_effects := false
+    }
+
+    when accessibility_scale_milli >= 1500 and columns > 1 {
+        change columns := columns - 1
+        change reduce_effects := true
+    }
+    when accessibility_scale_milli >= 2000 and columns > 1 {
+        change columns := columns - 1
+    }
+
+    when width >= 1280 and height >= 600 {
+        change show_context := true
+    }
+    when height < 600 {
+        when layout_class != "compact" {
+            change dock := "compact"
+        }
+        change reduce_effects := true
+    }
+
+    make content_width := width - (2 * margin)
+    when content_width > 1480 {
+        change content_width := 1480
+    }
+    yield ["OK", ["dak.mora.calm-desktop.v1", layout_class, columns,
+        navigation, show_context, dock, margin, gap, content_width, reduce_effects]]
+}
+
+export craft profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 {
+        yield false
+    }
+    when profile[0] != "dak.mora.calm-desktop.v1" {
+        yield false
+    }
+    when profile[1] != "compact" and profile[1] != "medium" and profile[1] != "wide" and profile[1] != "ultrawide" {
+        yield false
+    }
+    when profile[2] < 1 or profile[2] > 4 {
+        yield false
+    }
+    when profile[3] != "drawer" and profile[3] != "rail" and profile[3] != "full" {
+        yield false
+    }
+    when kind(profile[4]) != "boolean" or kind(profile[9]) != "boolean" {
+        yield false
+    }
+    when profile[5] != "scroll" and profile[5] != "compact" and profile[5] != "full" {
+        yield false
+    }
+    when profile[6] < 16 or profile[6] > 40 or profile[7] < 12 or profile[7] > 20 {
+        yield false
+    }
+    yield profile[8] >= 1 and profile[8] <= 1480
+}
+
+export craft workspace_valid(workspace_id) {
+    yield workspace_id == "home" or workspace_id == "studio" or workspace_id == "play" or workspace_id == "system"
+}
+
+export craft workspace_action_decision(workspace_id, current_user_session, user_confirmed) {
+    when not workspace_valid(workspace_id) {
+        yield "deny-unknown-workspace"
+    }
+    when kind(current_user_session) != "boolean" or kind(user_confirmed) != "boolean" {
+        yield "deny-invalid-session-evidence"
+    }
+    when current_user_session != true {
+        yield "deny-no-user-session"
+    }
+    when user_confirmed != true {
+        yield "deny-no-user-action"
+    }
+    yield "switch-local-workspace-policy-only"
+}

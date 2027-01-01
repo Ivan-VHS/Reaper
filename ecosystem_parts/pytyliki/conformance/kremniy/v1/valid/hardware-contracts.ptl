@@ -1,0 +1,16 @@
+module hardware.contracts
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+region ram: phys<u8> at 0x1000 size 0x1000 align 0x1000 rw;
+region uart: mmio<u32> at 0xfee00000 size 0x1000 align 4 device_rw;
+region kernel_heap: virt<u64> at 0xffff800000100000 size 0x1000 align 0x1000 rw;
+region ports: port<u8> at 0x3f8 size 8 align 1 device_rw;
+region dma_buffer: dma<u64> at 0x800000 size 4096 align 8 rw;
+irq handler uart_irq vector 36 bounded no_block no_alloc;
+barrier memory seq_cst;

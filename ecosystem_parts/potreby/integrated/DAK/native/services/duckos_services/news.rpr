@@ -1,0 +1,505 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/news.py
+# Target language: Reaper (.rpr)
+
+# DuckOS Newsroom: cached, source-attributed RSS/Atom news aggregation.
+#
+# Only the built-in, reviewed HTTPS feeds can be fetched. The API binds to loopback;
+# it does not expose arbitrary URL fetching or command execution.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import html
+# py-import: import json
+# py-import: import re
+# py-import: import threading
+# py-import: import time
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from concurrent.futures import ThreadPoolExecutor, as_completed
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from email.utils import parsedate_to_datetime
+# py-import: from html.parser import HTMLParser
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from .common import ServiceError, atomic_write_json, read_json, utc_now
+make REFRESH_SECONDS := 300
+make MAX_FEED_BYTES := ((2 * 1024) * 1024)
+make MAX_ITEMS := 120
+make REQUEST_TIMEOUT := 8
+make USER_AGENT := "DuckOS-Newsroom/0.1 (+https://github.com/Ivan-VHS/DuckOS)"
+# class NewsSource
+# py-ann: identifier: str
+# py-ann: name: str
+# py-ann: url: str
+# py-ann: language: str
+# py-ann: domains: tuple[str, ...]
+make DEFAULT_SOURCES := [NewsSource("bbc-ukraine", "BBC News Україна", "https://feeds.bbci.co.uk/ukrainian/rss.xml", "uk", ["bbci.co.uk", "bbc.com", "bbc.co.uk"]), NewsSource("kyiv-independent", "The Kyiv Independent", "https://kyivindependent.com/news-archive/rss/", "en", ["kyivindependent.com"]), NewsSource("bbc-world", "BBC News · Мир", "https://feeds.bbci.co.uk/news/world/rss.xml", "en", ["bbci.co.uk", "bbc.com", "bbc.co.uk"])]
+make CATEGORY_LABELS := ["Все", "Украина", "Мир", "Политика", "Экономика", "Технологии", "Наука", "Спорт", "Культура", "Другое"]
+make _CATEGORY_TERMS := [["Спорт", ["спорт", "football", "soccer", "match", "матч", "олімп", "олимп", "теніс", "теннис", "баскет", "marathon", "марафон"]], ["Наука", ["наук", "science", "research", "дослідж", "исслед", "space", "космос", "косміч", "космич", "лаборатор", "scientist"]], ["Технологии", ["технолог", "technology", "tech", "цифров", "digital", "ai ", "штучн", "искусствен", "artificial intelligence", "кібер", "кибер", "смартфон", "software"]], ["Культура", ["культур", "culture", "театр", "кіно", "кино", "film", "музик", "music", "книг", "book", "мистец", "искусств", "вистав", "выстав"]], ["Экономика", ["економ", "эконом", "econom", "ринок", "рынок", "market", "бізнес", "бизнес", "business", "інфляц", "инфляц", "ціни", "цены", "finance", "фінанс", "финанс"]], ["Политика", ["політик", "политик", "politic", "парламент", "уряд", "правительств", "government", "президент", "вибор", "выбор", "election", "санкц", "sanction", "дипломат"]], ["Украина", ["україн", "украин", "ukraine", "russia", "russian", "російськ", "российск", "війна", "война", "war ", "invasion", "київ", "киев", "kyiv", "kharkiv", "харків", "харьков", "одес", "odesa", "львів", "львов", "дніпро", "днепр", "зсу", "armed forces of ukraine", "обстріл", "обстрел", "безпілот", "беспилот", "дрон", "drone"]]]
+craft _tag_name(tag) {
+    yield tag["rsplit"]("}", 1)[(-1)]["split"](":")[(-1)]["casefold"]()
+}
+
+# class _TextExtractor(HTMLParser)
+# Convert feed HTML to plain text without executing or retaining markup.
+craft _TextExtractor____init__(self) {
+    make _ := super()["__init__"](true)
+    # py-ann: self.parts: list[str] = []
+    # py-assign: self._skip = 0
+    vary _tmp_assign := 0
+}
+
+craft _TextExtractor__handle_starttag(self, tag, attrs) {
+    if (tag["casefold"]() in ["script", "style", "noscript"]) {
+        # py-aug: self._skip += 1
+    } else {
+        if ((tag["casefold"]() in ["p", "br", "div", "li"]) and (not self["_skip"])) {
+            make _ := self["parts"]["append"](" ")
+        }
+    }
+}
+
+craft _TextExtractor__handle_endtag(self, tag) {
+    if ((tag["casefold"]() in ["script", "style", "noscript"]) and self["_skip"]) {
+        # py-aug: self._skip -= 1
+    } else {
+        if ((tag["casefold"]() in ["p", "div", "li"]) and (not self["_skip"])) {
+            make _ := self["parts"]["append"](" ")
+        }
+    }
+}
+
+craft _TextExtractor__handle_data(self, data) {
+    if (not self["_skip"]) {
+        make _ := self["parts"]["append"](data)
+    }
+}
+
+craft _plain_text(value, limit) {
+    make parser := _TextExtractor()
+    # py-try
+    make _ := parser["feed"](value)
+    make _ := parser["close"]()
+    # py-except Exception
+    # py-assign: parser.parts = [re.sub('<[^>]*>', ' ', value)]
+    vary _tmp_assign := [re["sub"]("<[^>]*>", " ", value)]
+    make cleaned := re["sub"]("\\s+", " ", html["unescape"](" "["join"](parser["parts"])))["strip"]()
+    yield cleaned[slice_range(0, limit)]
+}
+
+craft _safe_link(value, source) {
+    make candidate := value["strip"]()
+    make parsed := urllib["parse"]["urlsplit"](candidate)
+    if ((parsed["scheme"]["lower"]() != "https") or (not parsed["hostname"])) {
+        yield ""
+    }
+    make host := parsed["hostname"]["casefold"]()["rstrip"](".")
+    if (not any("(host == domain or host.endswith('.' + domain) for domain in source.domains)")) {
+        yield ""
+    }
+    if (parsed["username"] or parsed["password"]) {
+        yield ""
+    }
+    yield urllib["parse"]["urlunsplit"](["https", parsed["netloc"], parsed["path"], parsed["query"], ""])
+}
+
+craft _parse_date(value) {
+    change value := value["strip"]()
+    if (not value) {
+        yield nothing
+    }
+    # py-try
+    vary parsed := parsedate_to_datetime(value)
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-try
+    change parsed := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+    # py-except (TypeError, ValueError, OverflowError)
+    yield nothing
+    if (parsed["tzinfo"] == nothing) {
+        change parsed := parsed["replace"](timezone["utc"])
+    }
+    yield parsed["astimezone"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _element_text(element, names) {
+    each child in list(element) {
+        if (_tag_name(child["tag"]) in names) {
+            if child["attrib"]["get"]("href") {
+                yield child["attrib"]["href"]["strip"]()
+            }
+            yield ""["join"](child["itertext"]())["strip"]()
+        }
+    }
+    yield ""
+}
+
+craft _entry_fields(entry, atom) {
+    make title := _element_text(entry, ["title"])
+    vary link := ""
+    if atom {
+        make links := "[child for child in list(entry) if _tag_name(child.tag) == 'link']"
+        make preferred := next("(item for item in links if item.attrib.get('rel', 'alternate') == 'alternate')", nothing)
+        make selected_link := pick((preferred != nothing), preferred, pick(links, links[0], nothing))
+        change link := pick((selected_link != nothing), selected_link["attrib"]["get"]("href", ""), "")
+    } else {
+        change link := _element_text(entry, ["link"])
+    }
+    make description := _element_text(entry, ["summary", "description", "encoded", "content"])
+    make author := _element_text(entry, ["creator", "author"])
+    make published := _element_text(entry, ["pubdate", "published", "updated", "date"])
+    make identifier := _element_text(entry, ["guid", "id"])
+    yield {"title": title, "link": link, "summary": description, "author": author, "published": published, "identifier": identifier}
+}
+
+craft parse_feed(source, payload) {
+    # Parse RSS 2.0, RDF/RSS 1.0 or Atom XML into safe, plain-text articles.
+    if (len(payload) > MAX_FEED_BYTES) {
+        # py-stmt: raise ServiceError(f'{source.name}: feed exceeds the 2 MiB limit')
+    }
+    if (("b'<!DOCTYPE'" in payload["upper"]()) or ("b'<!ENTITY'" in payload["upper"]())) {
+        # py-stmt: raise ServiceError(f'{source.name}: DTD and entity declarations are not allowed')
+    }
+    # py-try
+    make root := ET["fromstring"](payload)
+    # py-except ET.ParseError
+    # py-stmt: raise ServiceError(f'{source.name}: invalid feed XML ({error})') from error
+    make atom := (_tag_name(root["tag"]) == "feed")
+    make entries := "[node for node in root.iter() if _tag_name(node.tag) in {'item', 'entry'}]"
+    make articles := []
+    each entry in entries {
+        make fields := _entry_fields(entry, atom)
+        make title := _plain_text(fields["title"], 240)
+        make link := _safe_link(fields["link"], source)
+        if ((not title) or (not link)) {
+            continue
+        }
+        make summary := _plain_text(fields["summary"], 1400)
+        make published := _parse_date(fields["published"])
+        make identity := (fields["identifier"]["strip"]() or link or title)
+        make article_id := hashlib["sha256"](text(source["identifier"]) ++ " " ++ text(identity)["encode"]("utf-8", "replace"))["hexdigest"]()[slice_range(0, 24)]
+        make category := classify_category(text(title) ++ " " ++ text(summary))
+        make _ := articles["append"]({"id": article_id, "title": title, "summary": summary, "url": link, "source_id": source["identifier"], "source": source["name"], "category": category, "language": source["language"], "author": _plain_text(fields["author"], 120), "published_at": published})
+    }
+    yield articles
+}
+
+craft classify_category(text) {
+    make normalized := ((" " + re["sub"]("\\s+", " ", text["casefold"]())) + " ")
+    each _item in _CATEGORY_TERMS {
+        if any("(term in normalized for term in terms)") {
+            yield category
+        }
+    }
+    yield "Мир"
+}
+
+# class _AllowedRedirects(urllib.request.HTTPRedirectHandler)
+craft _AllowedRedirects__redirect_request(self, request, response, code, message, headers, new_url) {
+    make parsed := urllib["parse"]["urlsplit"](new_url)
+    make host := (parsed["hostname"] or "")["casefold"]()["rstrip"](".")
+    make allowed := any("(host == domain or host.endswith('.' + domain) for source in DEFAULT_SOURCES for domain in source.domains)")
+    if ((parsed["scheme"]["lower"]() != "https") or (not allowed)) {
+        # py-stmt: raise urllib.error.HTTPError(new_url, code, 'redirect host is not allowed', headers, None)
+    }
+    yield super()["redirect_request"](request, response, code, message, headers, new_url)
+}
+
+craft fetch_feed(source) {
+    # Fetch one preconfigured HTTPS feed with bounded time and response size.
+    make parsed := urllib["parse"]["urlsplit"](source["url"])
+    if ((parsed["scheme"] != "https") or (not parsed["hostname"])) {
+        # py-stmt: raise ServiceError(f'{source.name}: only HTTPS feed URLs are allowed')
+    }
+    if (not any("(parsed.hostname.casefold() == domain or parsed.hostname.casefold().endswith('.' + domain) for domain in source.domains)")) {
+        # py-stmt: raise ServiceError(f'{source.name}: feed host is not on its allow-list')
+    }
+    make request := urllib["request"]["Request"](source["url"], {"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5"})
+    make opener := urllib["request"]["build_opener"](_AllowedRedirects())
+    # py-try
+    # py-with: opener.open(request, timeout=REQUEST_TIMEOUT)
+    make content_type := response["headers"]["get"]("Content-Type", "")["casefold"]()
+    if ("text/html" in content_type) {
+        # py-stmt: raise ServiceError(f'{source.name}: server returned HTML instead of a feed')
+    }
+    make payload := response["read"]((MAX_FEED_BYTES + 1))
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise ServiceError(f'{source.name}: {error}') from error
+    if (len(payload) > MAX_FEED_BYTES) {
+        # py-stmt: raise ServiceError(f'{source.name}: feed exceeds the 2 MiB limit')
+    }
+    yield payload
+}
+
+# class NewsService
+# Refreshes public feeds, keeps a disk cache and serves filtered snapshots.
+craft NewsService____init__(self, state_directory) {
+    # py-assign: self.state_directory = (state_directory or Path.home() / '.local' / 'state' / 'duckos').expanduser()
+    vary _tmp_assign := (state_directory or (((Path["home"]() / ".local") / "state") / "duckos"))["expanduser"]()
+    # py-assign: self.cache_path = self.state_directory / 'news-cache.json'
+    change _tmp_assign := (self["state_directory"] / "news-cache.json")
+    # py-assign: self.sources = sources
+    change _tmp_assign := sources
+    # py-assign: self.fetcher = fetcher
+    change _tmp_assign := fetcher
+    # py-assign: self.refresh_seconds = max(60, min(int(refresh_seconds), 3600))
+    change _tmp_assign := max(60, min(int(refresh_seconds), 3600))
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._refresh_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-assign: self._stop_event = threading.Event()
+    change _tmp_assign := threading["Event"]()
+    # py-ann: self._worker: threading.Thread | None = None
+    make saved := read_json(self["cache_path"], {})
+    make raw_items := pick(isinstance(saved, dict), saved["get"]("items", []), [])
+    # py-assign: self._items = raw_items if isinstance(raw_items, list) else []
+    change _tmp_assign := pick(isinstance(raw_items, list), raw_items, [])
+    # py-assign: self._items = [item for item in self._items if self._valid_cached_item(item)]
+    change _tmp_assign := "[item for item in self._items if self._valid_cached_item(item)]"
+    make saved_updated_at := pick(isinstance(saved, dict), saved["get"]("updated_at"), nothing)
+    # py-assign: self._updated_at = saved_updated_at if isinstance(saved_updated_at, str) else None
+    change _tmp_assign := pick(isinstance(saved_updated_at, str), saved_updated_at, nothing)
+    make raw_sources := pick(isinstance(saved, dict), saved["get"]("sources", []), [])
+    # py-assign: self._source_status = [item for item in raw_sources if isinstance(item, dict)] if isinstance(raw_sources, list) else []
+    change _tmp_assign := pick(isinstance(raw_sources, list), "[item for item in raw_sources if isinstance(item, dict)]", [])
+}
+
+# @staticmethod
+craft NewsService___valid_cached_item(item) {
+    yield (isinstance(item, dict) and isinstance(item["get"]("id"), str) and isinstance(item["get"]("title"), str) and isinstance(item["get"]("url"), str) and item["url"]["startswith"]("https://") and all("(item.get(field) is None or isinstance(item.get(field), str) for field in ('summary', 'source', 'source_id', 'category', 'language', 'author', 'published_at'))"))
+}
+
+craft NewsService__status(self) {
+    # py-with: self._lock
+    yield {"status": pick(self["_items"], "ready", "empty"), "article_count": len(self["_items"]), "updated_at": self["_updated_at"], "refresh_seconds": self["refresh_seconds"], "sources": list(self["_source_status"])}
+}
+
+craft NewsService__snapshot(self, category, query, limit) {
+    if (not (category in CATEGORY_LABELS)) {
+        # py-stmt: raise ServiceError(f'unknown news category: {category}')
+    }
+    if ((not isinstance(query, str)) or (len(query) > 160)) {
+        # py-stmt: raise ServiceError('news search query must be at most 160 characters')
+    }
+    if (isinstance(limit, bool) or (not isinstance(limit, int)) or (not ((1 <= limit) and (limit <= MAX_ITEMS)))) {
+        # py-stmt: raise ServiceError(f'news limit must be between 1 and {MAX_ITEMS}')
+    }
+    make term := query["casefold"]()["strip"]()
+    # py-with: self._lock
+    vary items := list(self["_items"])
+    make sources := list(self["_source_status"])
+    make updated_at := self["_updated_at"]
+    if (category != "Все") {
+        change items := "[item for item in items if item.get('category') == category]"
+    }
+    if term {
+        change items := "[item for item in items if term in ' '.join((item.get('title', ''), item.get('summary', ''), item.get('source', ''), item.get('author', ''))).casefold()]"
+    }
+    make _ := items["sort"]("lambda item: item.get('published_at') or ''", true)
+    yield {"status": pick(items, "ready", pick(self["_updated_at"], "empty", "loading")), "items": items[slice_range(0, limit)], "total": len(items), "updated_at": updated_at, "refresh_seconds": self["refresh_seconds"], "categories": list(CATEGORY_LABELS), "sources": sources}
+}
+
+craft NewsService__refresh(self) {
+    if (not self["_refresh_lock"]["acquire"](false)) {
+        yield {"status": "already-running"}
+    }
+    # py-try
+    make fetched := []
+    make source_states := []
+    # py-with: ThreadPoolExecutor(max_workers=min(4, len(self.sources) or 1))
+    make jobs := "{pool.submit(self.fetcher, source): source for source in self.sources}"
+    each future in as_completed(jobs) {
+        make source := jobs[future]
+        # py-try
+        make articles := parse_feed(source, future["result"]())
+        make _ := fetched["extend"](articles)
+        make _ := source_states["append"]({"id": source["identifier"], "name": source["name"], "status": "ok", "article_count": len(articles), "checked_at": utc_now(), "error": nothing})
+        # py-except Exception
+        make _ := source_states["append"]({"id": source["identifier"], "name": source["name"], "status": "error", "article_count": 0, "checked_at": utc_now(), "error": str(error)[slice_range(0, 180)]})
+    }
+    # py-with: self._lock
+    make successful_ids := "{state['id'] for state in source_states if state['status'] == 'ok'}"
+    make retained := "[item for item in self._items if item.get('source_id') not in successful_ids]"
+    make merged := "{item['id']: item for item in retained}"
+    each item in fetched {
+        # py-assign: merged[item['id']] = item
+        vary _tmp_assign := item
+    }
+    # py-assign: self._items = sorted(merged.values(), key=lambda item: item.get('published_at') or '', reverse=True)[:MAX_ITEMS]
+    vary _tmp_assign := sorted(merged["values"](), "lambda item: item.get('published_at') or ''", true)[slice_range(0, MAX_ITEMS)]
+    # py-assign: self._source_status = sorted(source_states, key=lambda item: item['name'])
+    change _tmp_assign := sorted(source_states, "lambda item: item['name']")
+    if fetched {
+        # py-assign: self._updated_at = utc_now()
+        change _tmp_assign := utc_now()
+    } else {
+        if (self["_updated_at"] == nothing) {
+            # py-assign: self._updated_at = None
+            change _tmp_assign := nothing
+        }
+    }
+    make cache := {"version": 1, "updated_at": self["_updated_at"], "items": self["_items"], "sources": self["_source_status"]}
+    make _ := atomic_write_json(self["cache_path"], cache)
+    yield {"status": pick(fetched, "updated", "no-new-data"), "fetched": len(fetched), "article_count": len(self["_items"]), "updated_at": self["_updated_at"], "sources": list(self["_source_status"])}
+    # py-finally
+    make _ := self["_refresh_lock"]["release"]()
+}
+
+craft NewsService__start_auto_refresh(self) {
+    # py-with: self._lock
+    if (self["_worker"] and self["_worker"]["is_alive"]()) {
+        yield nothing
+    }
+    make _ := self["_stop_event"]["clear"]()
+    craft run() {
+        while (not self["_stop_event"]["is_set"]()) {
+            make _ := self["refresh"]()
+            make _ := self["_stop_event"]["wait"](self["refresh_seconds"])
+        }
+    }
+
+    # py-assign: self._worker = threading.Thread(target=run, name='duckos-news-refresh', daemon=True)
+    vary _tmp_assign := threading["Thread"](run, "duckos-news-refresh", true)
+    make _ := self["_worker"]["start"]()
+}
+
+craft NewsService__stop_auto_refresh(self) {
+    make _ := self["_stop_event"]["set"]()
+    make worker := self["_worker"]
+    if (worker and worker["is_alive"]()) {
+        make _ := worker["join"](2)
+    }
+}
+
+craft _is_local_origin(origin) {
+    # py-try
+    make parsed := urllib["parse"]["urlsplit"](origin)
+    make host := (parsed["hostname"] or "")["casefold"]()
+    yield ((parsed["scheme"] == "http") and (host in ["localhost", "127.0.0.1", "::1"]) and (parsed["username"] == nothing) and (parsed["password"] == nothing))
+    # py-except ValueError
+    yield false
+}
+
+# class NewsAPIHandler(BaseHTTPRequestHandler)
+# Loopback-only JSON API handler; NewsService is attached by the server factory.
+make server_version := "DuckOSNews/0.1"
+make sys_version := ""
+# @property
+craft NewsAPIHandler__news(self) {
+    yield self["server"]["news_service"]
+}
+
+craft NewsAPIHandler__log_message(self, format_string) {
+    emit "duckos-news: " ++ text(self["address_string"]()) ++ " " ++ text((format_string % args))
+}
+
+craft NewsAPIHandler___send_json(self, status, payload) {
+    make body := json["dumps"](payload, false, [",", ":"])["encode"]("utf-8")
+    make origin := self["headers"]["get"]("Origin", "")
+    make _ := self["send_response"](status)
+    make _ := self["send_header"]("Content-Type", "application/json; charset=utf-8")
+    make _ := self["send_header"]("Content-Length", str(len(body)))
+    make _ := self["send_header"]("Cache-Control", "no-store")
+    make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+    if (origin and _is_local_origin(origin)) {
+        make _ := self["send_header"]("Access-Control-Allow-Origin", origin)
+        make _ := self["send_header"]("Vary", "Origin")
+    }
+    make _ := self["end_headers"]()
+    make _ := self["wfile"]["write"](body)
+}
+
+craft NewsAPIHandler___origin_is_allowed(self) {
+    make origin := self["headers"]["get"]("Origin")
+    yield ((not origin) or _is_local_origin(origin))
+}
+
+craft NewsAPIHandler__do_OPTIONS(self) {
+    if (not self["_origin_is_allowed"]()) {
+        make _ := self["_send_json"](403, {"error": "origin is not allowed"})
+        yield nothing
+    }
+    make _ := self["send_response"](204)
+    make _ := self["send_header"]("Access-Control-Allow-Origin", self["headers"]["get"]("Origin", "http://127.0.0.1"))
+    make _ := self["send_header"]("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    make _ := self["send_header"]("Access-Control-Allow-Headers", "Content-Type")
+    make _ := self["send_header"]("Access-Control-Max-Age", "600")
+    make _ := self["send_header"]("Vary", "Origin")
+    make _ := self["end_headers"]()
+}
+
+craft NewsAPIHandler__do_GET(self) {
+    if (not self["_origin_is_allowed"]()) {
+        make _ := self["_send_json"](403, {"error": "origin is not allowed"})
+        yield nothing
+    }
+    make parsed := urllib["parse"]["urlsplit"](self["path"])
+    if (parsed["path"] == "/api/news/health") {
+        make _ := self["_send_json"](200, {"service": "duckos-newsroom"})
+        yield nothing
+    }
+    if (parsed["path"] == "/api/news/sources") {
+        make _ := self["_send_json"](200, {"sources": "[{'id': source.identifier, 'name': source.name, 'url': source.url, 'language': source.language} for source in self.news.sources]"})
+        yield nothing
+    }
+    if (parsed["path"] != "/api/news") {
+        make _ := self["_send_json"](404, {"error": "not found"})
+        yield nothing
+    }
+    make query := urllib["parse"]["parse_qs"](parsed["query"], true)
+    make category := query["get"]("category", ["Все"])[0]
+    make term := query["get"]("q", [""])[0]
+    # py-try
+    make limit := int(query["get"]("limit", ["80"])[0])
+    make payload := self["news"]["snapshot"](category, term, limit)
+    # py-except (ValueError, ServiceError)
+    make _ := self["_send_json"](400, {"error": str(error)})
+    yield nothing
+    make _ := self["_send_json"](200, payload)
+}
+
+craft NewsAPIHandler__do_POST(self) {
+    if (not self["_origin_is_allowed"]()) {
+        make _ := self["_send_json"](403, {"error": "origin is not allowed"})
+        yield nothing
+    }
+    if (urllib["parse"]["urlsplit"](self["path"])["path"] != "/api/news/refresh") {
+        make _ := self["_send_json"](404, {"error": "not found"})
+        yield nothing
+    }
+    make length := self["headers"]["get"]("Content-Length", "0")
+    if (not (length in ["", "0"])) {
+        make _ := self["_send_json"](400, {"error": "request body must be empty"})
+        yield nothing
+    }
+    make result := self["news"]["refresh"]()
+    make _ := self["_send_json"](200, result)
+}
+
+craft serve_api(service, host, port) {
+    # Run the JSON API on loopback only.
+    if (not (host in ["127.0.0.1", "localhost", "::1"])) {
+        # py-stmt: raise ServiceError('DuckOS News API may only bind to a loopback address')
+    }
+    if (isinstance(port, bool) or (not isinstance(port, int)) or (not ((1024 <= port) and (port <= 65535)))) {
+        # py-stmt: raise ServiceError('news API port must be between 1024 and 65535')
+    }
+    # class NewsHTTPServer(ThreadingHTTPServer)
+    make daemon_threads := true
+    make allow_reuse_address := true
+    make server := NewsHTTPServer([host, port], NewsAPIHandler)
+    # py-assign: server.news_service = service
+    vary _tmp_assign := service
+    make _ := service["start_auto_refresh"]()
+    emit "DuckOS Newsroom API listening on http://" ++ text(host) ++ ":" ++ text(port)
+    # py-try
+    make _ := server["serve_forever"](0.5)
+    # py-except KeyboardInterrupt
+    emit "\nDuckOS Newsroom API stopped."
+    # py-finally
+    make _ := service["stop_auto_refresh"]()
+    make _ := server["server_close"]()
+}

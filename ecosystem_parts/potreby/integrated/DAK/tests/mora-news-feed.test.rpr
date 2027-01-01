@@ -1,0 +1,84 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-news-feed.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: NEWS_SOURCES, normalizeNewsItem, normalizeBookmarkRecords, plainText, safeArticleUrl,
+  # mjs: newsPanelMarkup, NEWS_CACHE_TTL_MS, MAX_NEWS_ITEMS
+# mjs: } from "../mora/news-feed.js";
+
+# mjs: test("Gazette has a bounded set of real publisher RSS sources", () => {
+  # mjs: assert.equal(NEWS_SOURCES.length, 6);
+  # mjs: assert.equal(new Set(NEWS_SOURCES.map((source) => source.id)).size, NEWS_SOURCES.length);
+  # mjs: assert.ok(NEWS_SOURCES.some((source) => source.category === "ukraine"));
+  # mjs: assert.ok(NEWS_SOURCES.some((source) => source.category === "world"));
+  # mjs: assert.ok(NEWS_SOURCES.some((source) => source.category === "technology"));
+  # mjs: assert.ok(NEWS_SOURCES.every((source) => safeArticleUrl(source.feed) && safeArticleUrl(source.home)));
+  # mjs: assert.equal(NEWS_CACHE_TTL_MS, 15 * 60 * 1000);
+  # mjs: assert.equal(MAX_NEWS_ITEMS, 60);
+# mjs: });
+
+# mjs: test("publisher URLs accept only credential-free HTTP and HTTPS links", () => {
+  # mjs: assert.equal(safeArticleUrl("https://example.com/story"), "https://example.com/story");
+  # mjs: assert.equal(safeArticleUrl("http://example.com/story"), "http://example.com/story");
+  # mjs: assert.equal(safeArticleUrl("javascript:alert(1)"), null);
+  # mjs: assert.equal(safeArticleUrl("data:text/html,hello"), null);
+  # mjs: assert.equal(safeArticleUrl("https://user:secret@example.com/story"), null);
+  # mjs: assert.equal(safeArticleUrl("not a URL"), null);
+# mjs: });
+
+# mjs: test("RSS markup is reduced to bounded plain text before it reaches the interface", () => {
+  # mjs: assert.equal(plainText("<p>News <strong>and</strong> context</p>"), "News and context");
+  # mjs: assert.equal(plainText("A &amp; B&nbsp;C"), "A & B C");
+  # mjs: assert.equal(plainText("<script>alert(1)</script><b>Safe</b>"), "Safe");
+  # mjs: assert.equal(plainText("Headline", 4), "Head");
+# mjs: });
+
+# mjs: test("news item normalization rejects unsafe links and untrusted markup is only text", () => {
+  make source := NEWS_SOURCES.find((item) => item.id === "pravda")
+  make valid := normalizeNewsItem({
+    # mjs: title: "<b>Важлива</b> новина", link: "https://example.com/news/1",
+    # mjs: description: "<p>Короткий <em>опис</em> матеріалу.</p>", pubDate: "2026-11-24T00:00:00Z"
+  # mjs: }, source);
+  # mjs: assert.ok(valid);
+  # mjs: assert.equal(valid.title, "Важлива новина");
+  # mjs: assert.equal(valid.description, "Короткий опис матеріалу.");
+  # mjs: assert.equal(valid.category, "ukraine");
+  # mjs: assert.equal(valid.url, "https://example.com/news/1");
+  make contentOnly := normalizeNewsItem({
+    # mjs: title: "Headline", link: "https://example.com/news/2", content: "Full article text must not be copied into the feed."
+  # mjs: }, source);
+  # mjs: assert.equal(contentOnly.description, "");
+  make longExcerpt := normalizeNewsItem({
+    # mjs: title: "Long headline", link: "https://example.com/news/3", description: "x".repeat(400)
+  # mjs: }, source);
+  # mjs: assert.equal(longExcerpt.description.length, 280);
+  make normalized := normalizeNewsItem({
+    # mjs: title: "Saved headline", link: "https://example.com/news/saved",
+    # mjs: description: "A short saved excerpt", publishedAt: "2026-11-24T00:00:00Z"
+  # mjs: }, source);
+  # mjs: assert.deepEqual(
+    # mjs: normalizeBookmarkRecords([normalized]).map((item) => item.url),
+    # mjs: ["https://example.com/news/saved"]
+  # mjs: );
+  # mjs: assert.deepEqual(
+    # mjs: normalizeBookmarkRecords(["https://example.com/news/saved"], [normalized]).map((item) => item.url),
+    # mjs: ["https://example.com/news/saved"]
+  # mjs: );
+  # mjs: assert.deepEqual(normalizeBookmarkRecords(["https://example.com/not-in-cache"]), []);
+  # mjs: assert.equal(normalizeNewsItem({ title: "Unsafe", link: "javascript:alert(1)" }, source), null);
+  # mjs: assert.equal(normalizeNewsItem({ title: "<b></b>", link: "https://example.com" }, source), null);
+# mjs: });
+
+# mjs: test("Gazette exposes topic filters, search, refresh and publisher attribution", () => {
+  make markup := newsPanelMarkup()
+  # mjs: for (const marker of [
+    # mjs: 'data-gazette', 'data-news-search', 'data-news-refresh', 'data-news-list',
+    # mjs: 'data-news-feature', 'data-news-category="ukraine"', 'data-news-category="world"',
+    # mjs: 'data-news-category="technology"', "rss2json.com", "Українська правда",
+    # mjs: "Суспільне Новини", "BBC World"
+  # mjs: ]) {
+    # mjs: assert.ok(markup.includes(marker), "Missing Gazette UI contract: " + marker);
+  }
+# mjs: });

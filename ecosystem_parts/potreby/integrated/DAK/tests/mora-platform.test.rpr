@@ -1,0 +1,124 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-platform.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: createAtomicUpdatePlan,
+  # mjs: createDiagnosticRecord,
+  # mjs: createStateBranch,
+  # mjs: createStorageEnvelope,
+  # mjs: validateStateBranch,
+  # mjs: validateStorageEnvelope
+# mjs: } from "../mora/platform-contracts.js";
+# mjs: import { getLocale, setLocale, translate } from "../mora/i18n.js";
+# mjs: import {
+  # mjs: compareChronoStamps,
+  # mjs: createChronoStamp,
+  # mjs: DEEP_TIME_EPOCH_YEARS,
+  # mjs: formatEpochYears,
+  # mjs: parseEpochYears
+# mjs: } from "../mora/chrono.js";
+
+# mjs: test("Russian and Ukrainian locale changes are persistent at the UI contract layer", () => {
+  # mjs: assert.equal(getLocale(), "ru");
+  # mjs: setLocale("uk");
+  # mjs: assert.equal(getLocale(), "uk");
+  # mjs: assert.equal(translate("Приложения"), "Застосунки");
+  # mjs: assert.equal(
+    # mjs: translate("План содержит 2 действие(й). Ничего не изменится до вашего подтверждения."),
+    # mjs: "План містить 2 дію(ї). Нічого не зміниться без вашого підтвердження."
+  # mjs: );
+  # mjs: assert.equal(
+    # mjs: translate("86 452 654 432 564 423 644 лет · отдельная BigInt-шкала, не системные часы"),
+    # mjs: "86 452 654 432 564 423 644 років · окрема шкала BigInt, а не системний годинник"
+  # mjs: );
+  # mjs: assert.equal(
+    # mjs: translate("Создана ветка mora-2 · ревизия 2 · родитель mora-1"),
+    # mjs: "Створено гілку mora-2 · ревізія 2 · батьківська mora-1"
+  # mjs: );
+  make updatePreview := [
+    # mjs: "A/B-план · текущий слот A · целевой слот B",
+    # mjs: "Подпись пакета: не проверено",
+    # mjs: "Совместимость: не проверено",
+    # mjs: "Свободное место: не проверено",
+    # mjs: "Этапы: verify-signed-metadata-and-payload → verify-compatibility-and-capacity → stage-inactive-slot",
+    # mjs: "Не переключайте записи загрузки, пока все условия не подтверждены.",
+    # mjs: " · режим: plan-only."
+  # mjs: ].join("\n");
+  make localizedPreview := translate(updatePreview)
+  # mjs: assert.match(localizedPreview, /поточний слот A · цільовий слот B/);
+  # mjs: assert.match(localizedPreview, /Підпис пакета: не перевірено/);
+  # mjs: assert.match(localizedPreview, /Етапи: перевірити підписані метадані та пакет/);
+  # mjs: assert.match(localizedPreview, /Не перемикайте записи завантаження/);
+  # mjs: setLocale("ru");
+  # mjs: assert.equal(translate("Приложения"), "Приложения");
+# mjs: });
+
+# mjs: test("the deep-time epoch keeps the full integer without Number conversion", () => {
+  make epoch := parseEpochYears(DEEP_TIME_EPOCH_YEARS)
+  # mjs: assert.equal(epoch.toString(), "86452654432564423644");
+  # mjs: assert.equal(formatEpochYears(epoch, "ru").replace(/\s/g, ""), "86452654432564423644лет");
+  # mjs: assert.throws(() => parseEpochYears("86452654432564423644.5"), RangeError);
+  # mjs: assert.throws(() => parseEpochYears("-1"), RangeError);
+# mjs: });
+
+# mjs: test("chrono stamps compare arbitrary-size epochs and reject unsafe cycle data", () => {
+  make early := createChronoStamp({ epochYears: "999999999999999999999999" })
+  make late := createChronoStamp({ epochYears: "1000000000000000000000000" })
+  # mjs: assert.equal(compareChronoStamps(early, late), -1);
+  # mjs: assert.equal(compareChronoStamps(late, late), 0);
+  # mjs: assert.throws(() => createChronoStamp({ epochYears: "1", cycle: Number.MAX_SAFE_INTEGER + 1 }), RangeError);
+# mjs: });
+
+# mjs: test("versioned storage envelope detects accidental payload corruption", () => {
+  make envelope := createStorageEnvelope({ preferences: { language: "uk", reducedMotion: true } })
+  # mjs: assert.equal(validateStorageEnvelope(envelope).payload.preferences.language, "uk");
+  make damaged := structuredClone(envelope)
+  # mjs: damaged.payload.preferences.language = "ru";
+  # mjs: assert.equal(validateStorageEnvelope(damaged), null);
+# mjs: });
+
+# mjs: test("state branches keep parent lineage and validate their payload", () => {
+  make branch := createStateBranch({
+    # mjs: id: "mora-branch-2",
+    # mjs: parentId: "mora-branch-1",
+    # mjs: state: { focusMode: true, permissions: { camera: false } }
+  # mjs: });
+  # mjs: assert.equal(validateStateBranch(branch).parentId, "mora-branch-1");
+  make damaged := structuredClone(branch)
+  # mjs: damaged.state.focusMode = false;
+  # mjs: assert.equal(validateStateBranch(damaged), null);
+# mjs: });
+
+# mjs: test("A/B update plans never claim execution and require all preconditions", () => {
+  make blocked := createAtomicUpdatePlan({ activeSlot: "A" })
+  # mjs: assert.equal(blocked.ready, false);
+  # mjs: assert.equal(blocked.checks.capacityAvailable, false);
+  # mjs: assert.equal(blocked.targetSlot, "B");
+  # mjs: assert.equal(blocked.execution, "plan-only");
+  make ready := createAtomicUpdatePlan({
+    # mjs: activeSlot: "B",
+    # mjs: signatureVerified: true,
+    # mjs: compatible: true,
+    # mjs: availableBytes: 500,
+    # mjs: requiredBytes: 400
+  # mjs: });
+  # mjs: assert.equal(ready.ready, true);
+  # mjs: assert.equal(ready.checks.capacityAvailable, true);
+  # mjs: assert.equal(ready.targetSlot, "A");
+  # mjs: assert.equal(ready.execution, "plan-only");
+# mjs: });
+
+# mjs: test("diagnostic records are bounded and use an explicit language", () => {
+  make diagnostic := createDiagnosticRecord({
+    # mjs: code: "MORA.STORAGE.DAMAGED",
+    # mjs: component: "Restore",
+    # mjs: detail: "x".repeat(2000),
+    # mjs: recoveryAction: "Create a new local snapshot",
+    # mjs: locale: "uk"
+  # mjs: });
+  # mjs: assert.equal(diagnostic.locale, "uk");
+  # mjs: assert.equal(diagnostic.detail.length, 1000);
+  # mjs: assert.throws(() => createDiagnosticRecord({ code: "bad code" }), TypeError);
+# mjs: });

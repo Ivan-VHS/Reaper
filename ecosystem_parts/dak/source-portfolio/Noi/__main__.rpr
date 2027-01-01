@@ -1,0 +1,7 @@
+# Converted from Python: source-portfolio/Noi/__main__.py
+# Target language: Reaper (.rpr)
+
+# py-import: from .app import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,54 @@
+# Converted from Python: integrated/Reaper/tests/test_scientific_continuity_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.parser import parse
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATH := ((ROOT / "schemas") / "reaper.scientific-continuity.v1.schema.json")
+make LANGUAGE_PATH := ((ROOT / "stdlib") / "scientific_continuity.v1.rpr")
+make DOMAIN_DOC_PATH := ((ROOT / "docs") / "SCIENTIFIC_CONTINUITY_DOMAIN_V1.md")
+# class ScientificContinuityLanguageTests(unittest.TestCase)
+# @classmethod
+craft ScientificContinuityLanguageTests__setUpClass(cls) {
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+    # py-assign: cls.language_source = LANGUAGE_PATH.read_text(encoding='utf-8')
+    change _tmp_assign := LANGUAGE_PATH["read_text"]("utf-8")
+    # py-assign: cls.domain_doc = DOMAIN_DOC_PATH.read_text(encoding='utf-8')
+    change _tmp_assign := DOMAIN_DOC_PATH["read_text"]("utf-8")
+}
+
+craft ScientificContinuityLanguageTests__test_language_module_parses_without_new_parser_keywords(self) {
+    make tree := parse(self["language_source"], str(LANGUAGE_PATH["relative_to"](ROOT)))
+    make _ := self["assertIsNotNone"](tree)
+}
+
+craft ScientificContinuityLanguageTests__test_schema_has_all_scientific_record_forms(self) {
+    make forms := self["schema"]["$defs"]
+    make _ := self["assertTrue"](["observation", "evidence", "claim", "protocol", "preservationCase", "digitalRepresentation"]["issubset"](forms))
+    make _ := self["assertEqual"](self["schema"]["$schema"], "https://json-schema.org/draft/2020-12/schema")
+}
+
+craft ScientificContinuityLanguageTests__test_digital_representation_does_not_assert_subjective_continuity(self) {
+    make continuity := self["schema"]["$defs"]["digitalRepresentation"]["properties"]["subjective_continuity_status"]["enum"]
+    make _ := self["assertEqual"](set(continuity), ["not_claimed", "not_assessed", "unresolved"])
+}
+
+craft ScientificContinuityLanguageTests__test_research_records_reference_existing_governance(self) {
+    make digital := self["schema"]["$defs"]["digitalRepresentation"]
+    make _ := self["assertIn"]("governance_ref", digital["required"])
+    make _ := self["assertNotIn"]("consent_status", digital["properties"])
+    make _ := self["assertIn"]("HC-CRG", self["domain_doc"])
+}
+
+craft ScientificContinuityLanguageTests__test_preservation_cases_are_research_only(self) {
+    make preservation := self["schema"]["$defs"]["preservationCase"]
+    make _ := self["assertEqual"](preservation["properties"]["research_intent"]["const"], "research_only")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

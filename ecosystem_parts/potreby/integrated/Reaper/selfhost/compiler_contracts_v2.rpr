@@ -1,0 +1,331 @@
+# Reaper compiler contract v2 — bounded structural validators.
+# These validators check interchange shape only. They do not perform type inference,
+# name resolution, dominance analysis, ownership proof or backend lowering.
+
+craft contract_text(value) {
+    yield kind(value) == "text"
+}
+
+craft contract_number(value) {
+    yield kind(value) == "number"
+}
+
+craft contract_nonempty_text(value) {
+    yield contract_text(value) and size(value) > 0
+}
+
+craft contract_unique_texts(values) {
+    when kind(values) != "list" { yield false }
+    vary index := 0
+    loop while index < size(values) {
+        when not contract_text(values[index]) { yield false }
+        when size(values[index]) == 0 { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when values[previous] == values[index] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft contract_span_valid(span, byte_length) {
+    when kind(span) != "map" { yield false }
+    when not has_key(span, "start_byte") or not has_key(span, "end_byte") { yield false }
+    when not contract_number(span["start_byte"]) or not contract_number(span["end_byte"]) { yield false }
+    when span["start_byte"] < 0 or span["end_byte"] < span["start_byte"] { yield false }
+    when span["end_byte"] > byte_length { yield false }
+    when span["start_byte"] % 1 != 0 or span["end_byte"] % 1 != 0 { yield false }
+    yield true
+}
+
+craft contract_source_map_valid(value) {
+    when kind(value) != "map" { yield false }
+    when not has_key(value, "schema") or value["schema"] != "reaper.source-map.v1" { yield false }
+    when not has_key(value, "coordinate_unit") or value["coordinate_unit"] != "utf8-byte" { yield false }
+    when not has_key(value, "sources") or kind(value["sources"]) != "list" { yield false }
+    vary index := 0
+    loop while index < size(value["sources"]) {
+        make source := value["sources"][index]
+        when kind(source) != "map" { yield false }
+        when not has_key(source, "source_id") or not contract_nonempty_text(source["source_id"]) { yield false }
+        when not has_key(source, "encoding") or source["encoding"] != "utf-8" { yield false }
+        when not has_key(source, "byte_length") or not contract_number(source["byte_length"]) or source["byte_length"] < 0 or source["byte_length"] % 1 != 0 { yield false }
+        when not has_key(source, "sha256") or not contract_text(source["sha256"]) or size(source["sha256"]) != 64 { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when value["sources"][previous]["source_id"] == source["source_id"] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft contract_type_valid(type_value, depth) {
+    when depth > 64 { yield false }
+    when kind(type_value) != "map" or not has_key(type_value, "kind") { yield false }
+    make type_kind := type_value["kind"]
+
+    when type_kind == "primitive" {
+        when not has_key(type_value, "name") { yield false }
+        yield type_value["name"] in ["unit", "never", "bool", "i8", "i16", "i32", "i64", "i128", "u8", "u16", "u32", "u64", "u128", "f32", "f64", "char", "text", "bytes", "nothing"]
+    }
+
+    when type_kind == "named" or type_kind == "generic_parameter" {
+        when not has_key(type_value, "name") or not contract_nonempty_text(type_value["name"]) { yield false }
+        when has_key(type_value, "arguments") {
+            when kind(type_value["arguments"]) != "list" { yield false }
+            vary index := 0
+            loop while index < size(type_value["arguments"]) {
+                when not contract_type_valid(type_value["arguments"][index], depth + 1) { yield false }
+                change index := index + 1
+            }
+        }
+        yield true
+    }
+
+    when type_kind == "tuple" {
+        when not has_key(type_value, "items") or kind(type_value["items"]) != "list" { yield false }
+        vary index := 0
+        loop while index < size(type_value["items"]) {
+            when not contract_type_valid(type_value["items"][index], depth + 1) { yield false }
+            change index := index + 1
+        }
+        yield true
+    }
+
+    when type_kind == "array" {
+        when not has_key(type_value, "element") or not has_key(type_value, "length") { yield false }
+        when not contract_number(type_value["length"]) or type_value["length"] < 0 or type_value["length"] % 1 != 0 { yield false }
+        yield contract_type_valid(type_value["element"], depth + 1)
+    }
+
+    when type_kind == "slice" {
+        when not has_key(type_value, "element") or not has_key(type_value, "mutable") { yield false }
+        when type_value["mutable"] != true and type_value["mutable"] != false { yield false }
+        yield contract_type_valid(type_value["element"], depth + 1)
+    }
+
+    when type_kind == "map" {
+        when not has_key(type_value, "key") or not has_key(type_value, "value") { yield false }
+        yield contract_type_valid(type_value["key"], depth + 1) and contract_type_valid(type_value["value"], depth + 1)
+    }
+
+    when type_kind == "function" {
+        when not has_key(type_value, "parameters") or kind(type_value["parameters"]) != "list" { yield false }
+        when not has_key(type_value, "returns") or not has_key(type_value, "effects") { yield false }
+        when not contract_unique_texts(type_value["effects"]) { yield false }
+        vary index := 0
+        loop while index < size(type_value["parameters"]) {
+            when not contract_type_valid(type_value["parameters"][index], depth + 1) { yield false }
+            change index := index + 1
+        }
+        yield contract_type_valid(type_value["returns"], depth + 1)
+    }
+
+    when type_kind == "option" or type_kind == "hollow" or type_kind == "stream" {
+        when not has_key(type_value, "item") { yield false }
+        when type_kind == "stream" {
+            when not has_key(type_value, "delivery") or type_value["delivery"] != "single_pass" and type_value["delivery"] != "replayable" { yield false }
+        }
+        yield contract_type_valid(type_value["item"], depth + 1)
+    }
+
+    when type_kind == "result" {
+        when not has_key(type_value, "ok") or not has_key(type_value, "error") { yield false }
+        yield contract_type_valid(type_value["ok"], depth + 1) and contract_type_valid(type_value["error"], depth + 1)
+    }
+
+    when type_kind == "task" {
+        when not has_key(type_value, "result") or not has_key(type_value, "effects") { yield false }
+        when not contract_unique_texts(type_value["effects"]) { yield false }
+        yield contract_type_valid(type_value["result"], depth + 1)
+    }
+
+    when type_kind == "reference" {
+        when not has_key(type_value, "target") or not has_key(type_value, "mutability") or not has_key(type_value, "region") { yield false }
+        when type_value["mutability"] != "shared" and type_value["mutability"] != "mutable" { yield false }
+        when not contract_nonempty_text(type_value["region"]) { yield false }
+        yield contract_type_valid(type_value["target"], depth + 1)
+    }
+
+    when type_kind == "union" {
+        when not has_key(type_value, "variants") or kind(type_value["variants"]) != "list" or size(type_value["variants"]) == 0 { yield false }
+        vary index := 0
+        loop while index < size(type_value["variants"]) {
+            make variant := type_value["variants"][index]
+            when kind(variant) != "map" or not has_key(variant, "name") or not has_key(variant, "fields") { yield false }
+            when not contract_nonempty_text(variant["name"]) or kind(variant["fields"]) != "list" { yield false }
+            vary field_index := 0
+            loop while field_index < size(variant["fields"]) {
+                when not contract_type_valid(variant["fields"][field_index], depth + 1) { yield false }
+                change field_index := field_index + 1
+            }
+            change index := index + 1
+        }
+        yield true
+    }
+
+    yield false
+}
+
+craft contract_diagnostic_valid(envelope) {
+    when kind(envelope) != "map" or not has_key(envelope, "schema") or envelope["schema"] != "reaper.diagnostic.v2" { yield false }
+    when not has_key(envelope, "diagnostics") or kind(envelope["diagnostics"]) != "list" { yield false }
+    vary index := 0
+    loop while index < size(envelope["diagnostics"]) {
+        make diagnostic := envelope["diagnostics"][index]
+        when kind(diagnostic) != "map" { yield false }
+        when not has_key(diagnostic, "code") or not starts_with(diagnostic["code"], "RPR-") { yield false }
+        when not has_key(diagnostic, "stage") or not (diagnostic["stage"] in ["lexer", "parser", "resolver", "typecheck", "effectcheck", "ownership", "lowering", "verifier", "optimizer", "runtime", "backend", "formatter", "language-service", "build"]) { yield false }
+        when not has_key(diagnostic, "severity") or not (diagnostic["severity"] in ["error", "warning", "information", "hint"]) { yield false }
+        when not has_key(diagnostic, "message") or not contract_nonempty_text(diagnostic["message"]) { yield false }
+        when not has_key(diagnostic, "source_id") or not contract_nonempty_text(diagnostic["source_id"]) { yield false }
+        when not has_key(diagnostic, "primary_span") or not contract_span_valid(diagnostic["primary_span"], 9223372036854775807) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft contract_typed_node_valid(node, byte_length, depth) {
+    when depth > 128 or kind(node) != "map" { yield false }
+    when not has_key(node, "node_id") or not contract_nonempty_text(node["node_id"]) { yield false }
+    when not has_key(node, "kind") or not (node["kind"] in ["module", "block", "binding", "assignment", "function", "parameter", "call", "pipeline", "emit", "return", "if", "match", "match_arm", "loop", "for_each", "literal", "name", "unary", "binary", "list", "record", "field", "index", "import", "export", "lambda", "type_apply", "await", "spawn", "stream"]) { yield false }
+    when not has_key(node, "span") or not contract_span_valid(node["span"], byte_length) { yield false }
+    when not has_key(node, "effects") or not contract_unique_texts(node["effects"]) { yield false }
+    when not has_key(node, "children") or kind(node["children"]) != "list" { yield false }
+    when has_key(node, "inferred_type") and node["inferred_type"] != nothing {
+        when not contract_type_valid(node["inferred_type"], 0) { yield false }
+    }
+    when has_key(node, "binding_id") and node["binding_id"] != nothing {
+        when not contract_nonempty_text(node["binding_id"]) { yield false }
+    }
+    vary index := 0
+    loop while index < size(node["children"]) {
+        when not contract_typed_node_valid(node["children"][index], byte_length, depth + 1) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft contract_typed_ast_valid(module) {
+    when kind(module) != "map" or not has_key(module, "schema") or module["schema"] != "reaper.typed-ast.v2" { yield false }
+    when not has_key(module, "source_id") or not contract_nonempty_text(module["source_id"]) { yield false }
+    when not has_key(module, "source_map_schema") or module["source_map_schema"] != "reaper.source-map.v1" { yield false }
+    when not has_key(module, "source_length_bytes") or not contract_number(module["source_length_bytes"]) or module["source_length_bytes"] < 0 { yield false }
+    when not has_key(module, "root") { yield false }
+    yield contract_typed_node_valid(module["root"], module["source_length_bytes"], 0)
+}
+
+craft contract_ir_value_valid(value) {
+    when kind(value) != "map" or not has_key(value, "value_id") or not contract_nonempty_text(value["value_id"]) { yield false }
+    when not has_key(value, "type") { yield false }
+    yield contract_type_valid(value["type"], 0)
+}
+
+craft contract_ir_terminator_valid(terminator) {
+    when kind(terminator) != "map" { yield false }
+    when not has_key(terminator, "kind") or not (terminator["kind"] in ["jump", "branch", "return", "raise", "suspend", "unreachable"]) { yield false }
+    when not has_key(terminator, "operands") or kind(terminator["operands"]) != "list" { yield false }
+    when not has_key(terminator, "successors") or kind(terminator["successors"]) != "list" { yield false }
+    when not has_key(terminator, "span") or kind(terminator["span"]) != "map" { yield false }
+    when not has_key(terminator["span"], "source_id") or not contract_nonempty_text(terminator["span"]["source_id"]) { yield false }
+    when not contract_span_valid(terminator["span"], 9223372036854775807) { yield false }
+    when terminator["kind"] == "jump" and size(terminator["successors"]) != 1 { yield false }
+    when terminator["kind"] == "branch" and size(terminator["successors"]) != 2 { yield false }
+    when (terminator["kind"] == "return" or terminator["kind"] == "raise" or terminator["kind"] == "unreachable") and size(terminator["successors"]) != 0 { yield false }
+    yield true
+}
+
+craft contract_ir_block_valid(block) {
+    when kind(block) != "map" { yield false }
+    when not has_key(block, "block_id") or not contract_nonempty_text(block["block_id"]) { yield false }
+    when not has_key(block, "parameters") or kind(block["parameters"]) != "list" { yield false }
+    when not has_key(block, "instructions") or kind(block["instructions"]) != "list" { yield false }
+    when not has_key(block, "terminator") or not contract_ir_terminator_valid(block["terminator"]) { yield false }
+    vary index := 0
+    loop while index < size(block["parameters"]) {
+        when not contract_ir_value_valid(block["parameters"][index]) { yield false }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(block["instructions"]) {
+        make instruction := block["instructions"][index]
+        when kind(instruction) != "map" { yield false }
+        when not has_key(instruction, "instruction_id") or not contract_nonempty_text(instruction["instruction_id"]) { yield false }
+        when not has_key(instruction, "opcode") or not contract_nonempty_text(instruction["opcode"]) { yield false }
+        when not has_key(instruction, "results") or kind(instruction["results"]) != "list" { yield false }
+        when not has_key(instruction, "operands") or kind(instruction["operands"]) != "list" { yield false }
+        when not has_key(instruction, "effects") or not contract_unique_texts(instruction["effects"]) { yield false }
+        when not has_key(instruction, "span") or kind(instruction["span"]) != "map" { yield false }
+        when not has_key(instruction["span"], "source_id") or not contract_nonempty_text(instruction["span"]["source_id"]) { yield false }
+        when not contract_span_valid(instruction["span"], 9223372036854775807) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft contract_ir_function_valid(function) {
+    when kind(function) != "map" { yield false }
+    when not has_key(function, "function_id") or not contract_nonempty_text(function["function_id"]) { yield false }
+    when not has_key(function, "name") or not contract_nonempty_text(function["name"]) { yield false }
+    when not has_key(function, "parameters") or kind(function["parameters"]) != "list" { yield false }
+    when not has_key(function, "returns") or not contract_type_valid(function["returns"], 0) { yield false }
+    when not has_key(function, "effects") or not contract_unique_texts(function["effects"]) { yield false }
+    when not has_key(function, "entry_block") or not contract_nonempty_text(function["entry_block"]) { yield false }
+    when not has_key(function, "blocks") or kind(function["blocks"]) != "list" or size(function["blocks"]) == 0 { yield false }
+    vary found_entry := false
+    vary index := 0
+    loop while index < size(function["parameters"]) {
+        when not contract_ir_value_valid(function["parameters"][index]) { yield false }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(function["blocks"]) {
+        make block := function["blocks"][index]
+        when not contract_ir_block_valid(block) { yield false }
+        when block["block_id"] == function["entry_block"] { change found_entry := true }
+        vary previous := 0
+        loop while previous < index {
+            when function["blocks"][previous]["block_id"] == block["block_id"] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    when not found_entry { yield false }
+    yield true
+}
+
+craft contract_canonical_ir_valid(module) {
+    when kind(module) != "map" or not has_key(module, "schema") or module["schema"] != "reaper.canonical-ir.v2" { yield false }
+    when not has_key(module, "module_id") or not contract_nonempty_text(module["module_id"]) { yield false }
+    when not has_key(module, "source_manifest") or kind(module["source_manifest"]) != "list" or size(module["source_manifest"]) == 0 { yield false }
+    when not has_key(module, "functions") or kind(module["functions"]) != "list" or size(module["functions"]) == 0 { yield false }
+    vary index := 0
+    loop while index < size(module["source_manifest"]) {
+        make source := module["source_manifest"][index]
+        when kind(source) != "map" or not has_key(source, "source_id") or not contract_nonempty_text(source["source_id"]) { yield false }
+        when not has_key(source, "sha256") or not contract_text(source["sha256"]) or size(source["sha256"]) != 64 { yield false }
+        when not has_key(source, "byte_length") or not contract_number(source["byte_length"]) or source["byte_length"] < 0 { yield false }
+        change index := index + 1
+    }
+    change index := 0
+    loop while index < size(module["functions"]) {
+        when not contract_ir_function_valid(module["functions"][index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when module["functions"][previous]["function_id"] == module["functions"][index]["function_id"] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export contract_source_map_valid
+export contract_type_valid
+export contract_diagnostic_valid
+export contract_typed_ast_valid
+export contract_canonical_ir_valid

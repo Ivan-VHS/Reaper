@@ -1,0 +1,14 @@
+# Potreby match contract.
+# Numeric, deterministic constants only; no Python reference runtime is part of the game build.
+
+make simulation_hz := 60
+make player_count := 2
+make starting_health := 100
+make max_moves_per_fighter := 8
+make max_input_buttons := 4
+
+emit simulation_hz
+emit player_count
+emit starting_health
+emit max_moves_per_fighter
+emit max_input_buttons

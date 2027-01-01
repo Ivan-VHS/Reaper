@@ -1,0 +1,8 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/compat/__init__.py
+# Target language: Reaper (.rpr)
+
+# DAK Windows compatibility foundation (inspection and prefix tooling).
+# py-import: from .pe import PEFormatError, inspect_pe_bytes, inspect_pe_file
+# py-import: from .prefix import PrefixError, create_prefix, read_prefix
+# py-import: from .runtime import compatibility_status, diagnose_binary, plan_launch
+make __all__ := ["PEFormatError", "PrefixError", "compatibility_status", "create_prefix", "diagnose_binary", "inspect_pe_bytes", "inspect_pe_file", "plan_launch", "read_prefix"]

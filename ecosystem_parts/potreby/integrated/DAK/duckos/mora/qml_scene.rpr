@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/duckos/mora/qml_scene.py
+# Target language: Reaper (.rpr)
+
+# Native QML reference scene used by the Mora desktop smoke tests.
+make QML_SOURCE := "\nimport QtQuick\nimport QtQuick.Controls\n\nApplicationWindow {\n    id: root\n    width: 720\n    height: 480\n    visible: false\n    title: \"Mora — DuckOS\"\n\n    Rectangle {\n        anchors.fill: parent\n        color: \"#10142A\"\n\n        Column {\n            anchors.centerIn: parent\n            spacing: 16\n\n            Label {\n                text: \"MORA\"\n                color: \"#F5F4FF\"\n                font.pixelSize: 28\n                font.bold: true\n            }\n\n            Label {\n                text: \"Native Qt Quick scene\"\n                color: \"#A8ADC8\"\n            }\n\n            Button {\n                text: \"Ready\"\n                onClicked: root.title = \"Mora — Ready\"\n            }\n        }\n    }\n}\n"

@@ -1,0 +1,40 @@
+# Converted from Python: integrated/Reaper/tests/test_clinical_systems.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util
+# py-import: import pathlib
+# py-import: import unittest
+make MODULE := ((pathlib["Path"](__file__)["resolve"]()["parents"][1] / "tools") / "clinical_systems.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("clinical_systems", MODULE)
+make csr := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](csr)
+# class ClinicalSystemsTests(unittest.TestCase)
+craft ClinicalSystemsTests__test_registry_has_120_unique_ids(self) {
+    make _ := self["assertEqual"](len(csr["CATALOG"]), 120)
+    make _ := self["assertEqual"](len("{x['id'] for x in csr.CATALOG}"), 120)
+}
+
+craft ClinicalSystemsTests__test_healthy_empty_metrics(self) {
+    make _ := self["assertEqual"](csr["assess"]({"metrics": {}})["status"], "healthy")
+}
+
+craft ClinicalSystemsTests__test_detects_critical_resource_failure(self) {
+    make result := csr["assess"]({"metrics": {"available_memory_ratio": 0.02}})
+    make _ := self["assertEqual"](result["status"], "critical")
+    make _ := self["assertEqual"](result["findings"][0]["principle"], "CSR-035")
+}
+
+craft ClinicalSystemsTests__test_threshold_override(self) {
+    make result := csr["assess"]({"metrics": {"cpu_utilization": 0.8}, "thresholds": {"cpu_utilization": 0.7}})
+    make _ := self["assertEqual"](result["status"], "critical")
+}
+
+craft ClinicalSystemsTests__test_rejects_non_finite_metric(self) {
+    make result := csr["assess"]({"metrics": {"cpu_utilization": float("nan")}})
+    make _ := self["assertEqual"](result["status"], "critical")
+    make _ := self["assertEqual"](result["findings"][0]["severity"], "invalid")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

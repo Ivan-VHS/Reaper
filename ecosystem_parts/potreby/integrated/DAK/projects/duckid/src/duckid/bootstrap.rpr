@@ -1,0 +1,189 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/bootstrap.py
+# Target language: Reaper (.rpr)
+
+# One-command, loopback-only GitHub App setup via the GitHub App Manifest flow.
+# py-import: from __future__ import annotations
+# py-import: import html
+# py-import: import json
+# py-import: import secrets
+# py-import: import threading
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: import webbrowser
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from typing import Any
+# py-import: from urllib.parse import parse_qs, quote, urlsplit
+# py-import: from duckid.errors import ProviderError
+# py-import: from duckid.vault import CredentialVault
+make GITHUB_MANIFEST_URL := "https://github.com/settings/apps/new"
+make GITHUB_API_ROOT := "https://api.github.com"
+make GITHUB_APP_HOME := "https://github.com/Ivan-VHS/DAK"
+craft build_manifest(callback_base, state) {
+    # Return a private, webhook-free App manifest for the Duck automation surface.
+    yield {"name": "DuckID - Ivan-VHS", "url": GITHUB_APP_HOME, "description": "Local identity broker for trusted Duck applications and Git operations.", "public": false, "redirect_url": text(callback_base) ++ "/manifest", "setup_url": text(callback_base) ++ "/setup?state=" ++ text(state), "setup_on_update": false, "request_oauth_on_install": false, "default_events": [], "default_permissions": {"metadata": "read", "contents": "write", "pull_requests": "write", "issues": "write", "actions": "read", "checks": "read", "statuses": "read", "workflows": "write"}}
+}
+
+craft exchange_manifest_code(code) {
+    # Exchange the one-time manifest code for the App ID and private key.
+    if ((not code) or (len(code) > 256) or any("(ch not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' for ch in code)")) {
+        # py-stmt: raise ProviderError('GitHub returned an invalid App registration code.')
+    }
+    make request := urllib["request"]["Request"](text(GITHUB_API_ROOT) ++ "/app-manifests/" ++ text(quote(code, "")) ++ "/conversions", "b''", {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10", "User-Agent": "DuckID/0.2"}, "POST")
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=20)
+    make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except urllib.error.HTTPError
+    # py-stmt: raise ProviderError(f'GitHub App registration exchange failed (HTTP {exc.code}).') from exc
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise ProviderError('Could not complete GitHub App registration.') from exc
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ProviderError('GitHub returned an unreadable App registration response.') from exc
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ProviderError('GitHub returned an invalid App registration response.')
+    }
+    make app_id := payload["get"]("id")
+    make private_key := payload["get"]("pem")
+    make slug := payload["get"]("slug")
+    if ((not isinstance(app_id, int)) or (not isinstance(private_key, str)) or (not ("PRIVATE KEY" in private_key))) {
+        # py-stmt: raise ProviderError('GitHub did not return the App ID and private key.')
+    }
+    if ((not isinstance(slug, str)) or (not slug)) {
+        # py-stmt: raise ProviderError('GitHub did not return the App slug.')
+    }
+    yield {"app_id": str(app_id), "private_key": private_key, "slug": slug}
+}
+
+craft run_github_app_bootstrap() {
+    # Create, install, and save a private GitHub App without exposing its PEM.
+    make vault := (vault or CredentialVault())
+    make _ := vault["check_available"]()
+    make state := secrets["token_urlsafe"](32)
+    make completed := threading["Event"]()
+    make state_data := {"app": nothing, "error": nothing}
+    # class Handler(BaseHTTPRequestHandler)
+    craft Handler__log_message(self, _format) {
+        yield nothing
+    }
+
+    craft Handler___respond(self, status, title, message, link) {
+        vary link_html := ""
+        if link {
+            make safe_link := html["escape"](link, true)
+            change link_html := "<p><a href=\"" ++ text(safe_link) ++ "\">Continue to GitHub installation</a></p>"
+        }
+        make page := "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>DuckID setup</title><body style='font:16px system-ui;max-width:720px;margin:10vh auto;padding:24px;background:#101010;color:#eee'><h1>" ++ text(html["escape"](title)) ++ "</h1><p>" ++ text(html["escape"](message)) ++ "</p>" ++ text(link_html) ++ "</body></html>"["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["send_header"]("Content-Type", "text/html; charset=utf-8")
+        make _ := self["send_header"]("Content-Length", str(len(page)))
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](page)
+    }
+
+    craft Handler__do_GET(self) {
+        make parsed := urlsplit(self["path"])
+        make query := parse_qs(parsed["query"])
+        make received_state := query["get"]("state", [""])[0]
+        if (parsed["path"] == "/") {
+            if (received_state != state) {
+                make _ := self["_respond"](400, "Invalid setup state", "Reload DuckID setup from the CLI.")
+                yield nothing
+            }
+            make manifest_json := json["dumps"](build_manifest(callback_base, state), [",", ":"])
+            make action := text(GITHUB_MANIFEST_URL) ++ "?state=" ++ text(state)
+            make safe_manifest := html["escape"](manifest_json, true)
+            make safe_action := html["escape"](action, true)
+            make page := "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Connect DuckID to GitHub</title><body style='font:16px system-ui;max-width:720px;margin:10vh auto;padding:24px;background:#101010;color:#eee'><h1>Connect DuckID to GitHub</h1><p>GitHub will show the requested repository permissions before creation. You will choose which repositories to install it on.</p><form method='post' action='" ++ text(safe_action) ++ "'><input type='hidden' name='manifest' value='" ++ text(safe_manifest) ++ "'><button style='padding:12px 18px'>Continue to GitHub</button></form></body></html>"["encode"]("utf-8")
+            make _ := self["send_response"](200)
+            make _ := self["send_header"]("Content-Type", "text/html; charset=utf-8")
+            make _ := self["send_header"]("Content-Length", str(len(page)))
+            make _ := self["send_header"]("Cache-Control", "no-store")
+            make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+            make _ := self["end_headers"]()
+            make _ := self["wfile"]["write"](page)
+            yield nothing
+        }
+        if (parsed["path"] == "/manifest") {
+            if (received_state != state) {
+                make _ := self["_respond"](400, "Invalid registration state", "The GitHub callback did not match this setup session.")
+                yield nothing
+            }
+            make code := query["get"]("code", [""])[0]
+            # py-try
+            vary app := exchange_manifest_code(code)
+            # py-assign: state_data['app'] = app
+            vary _tmp_assign := app
+            make _ := vault["put"]("github-app", {"app_id": app["app_id"], "private_key": app["private_key"], "app_slug": app["slug"]})
+            make install_url := "https://github.com/apps/" ++ text(quote(app["slug"], "")) ++ "/installations/new"
+            make _ := self["_respond"](200, "GitHub App created", "DuckID has stored the App key in the OS credential manager. Choose the repositories where this App may operate.", install_url)
+            # py-except Exception
+            # py-assign: state_data['error'] = str(exc)
+            change _tmp_assign := str(exc)
+            make _ := self["_respond"](400, "GitHub App setup failed", str(exc))
+            make _ := threading["Thread"](server["shutdown"], true)["start"]()
+            yield nothing
+        }
+        if (parsed["path"] == "/setup") {
+            if (received_state != state) {
+                make _ := self["_respond"](400, "Invalid installation state", "The installation callback did not match this setup session.")
+                yield nothing
+            }
+            make installation_id := query["get"]("installation_id", [""])[0]
+            if (not installation_id["isdigit"]()) {
+                make _ := self["_respond"](400, "Installation not found", "GitHub did not return a valid installation ID.")
+                yield nothing
+            }
+            vary app := state_data["get"]("app")
+            if (app == nothing) {
+                make _ := self["_respond"](400, "App setup incomplete", "Create the GitHub App first, then install it.")
+                yield nothing
+            }
+            make _ := vault["put"]("github-app", {"app_id": app["app_id"], "installation_id": installation_id, "private_key": app["private_key"], "app_slug": app["slug"]})
+            make _ := vault["delete"]("github-installation")
+            # py-assign: state_data['installed'] = True
+            vary _tmp_assign := true
+            make _ := completed["set"]()
+            make _ := self["_respond"](200, "DuckID is connected", "GitHub App installation " ++ text(installation_id) ++ " was saved in the OS credential manager. You can close this page and return to the terminal.")
+            make _ := threading["Thread"](server["shutdown"], true)["start"]()
+            yield nothing
+        }
+        make _ := self["_respond"](404, "Not found", "This DuckID setup route does not exist.")
+    }
+
+    make server := ThreadingHTTPServer(["127.0.0.1", 0], Handler)
+    # py-assign: host, port = server.server_address
+    vary _tmp_assign := server["server_address"]
+    make host := _tmp_assign[0]
+    make port := _tmp_assign[1]
+    make callback_base := "http://" ++ text(host) ++ ":" ++ text(port)
+    make setup_url := text(callback_base) ++ "/?state=" ++ text(state)
+    emit "Opening GitHub to create your private DuckID App."
+    emit "GitHub will ask you to confirm permissions and select repositories."
+    emit "If the browser does not open, visit: " ++ text(setup_url)
+    # py-try
+    vary opened := open_browser(setup_url)
+    # py-except Exception
+    change opened := false
+    if (not opened) {
+        emit "Open this address in your browser: " ++ text(setup_url)
+    }
+    # py-try
+    make _ := server["serve_forever"](0.25)
+    # py-except KeyboardInterrupt
+    emit "\nDuckID setup cancelled."
+    yield 130
+    # py-finally
+    make _ := server["server_close"]()
+    if state_data["get"]("error") {
+        emit "DuckID setup failed: " ++ text(state_data["error"])
+        yield 2
+    }
+    if (not completed["is_set"]()) {
+        emit "DuckID setup ended before the App was installed."
+        yield 2
+    }
+    emit "GitHub App created and installed. Credentials are stored in the OS credential manager."
+    emit "Git can now use: git config --global --replace-all credential.helper duckid"
+    yield 0
+}

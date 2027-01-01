@@ -1,0 +1,155 @@
+# Converted from Python: integrated/Reaper/reaper/decomposition.py
+# Target language: Reaper (.rpr)
+
+# Exact arithmetic, Euclidean division, and deterministic decomposition utilities.
+#
+# These helpers are a library API, not implicit language built-ins. They never
+# mutate input collections and make allocation/distribution decisions explicit.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from fractions import Fraction
+# py-import: from math import isfinite
+# py-import: from typing import Iterable, Sequence, TypeVar
+make T := TypeVar("T")
+# class DivisionResult
+# py-ann: dividend: int
+# py-ann: divisor: int
+# py-ann: quotient: int
+# py-ann: remainder: int
+# @property
+craft DivisionResult__exact(self) {
+    yield (self["remainder"] == 0)
+}
+
+craft DivisionResult__verify(self) {
+    yield (self["dividend"] == ((self["quotient"] * self["divisor"]) + self["remainder"]))
+}
+
+craft euclidean_divmod(dividend, divisor) {
+    # Return q, r with dividend == q*divisor+r and 0 <= r < abs(divisor).
+    if (isinstance(dividend, bool) or (not isinstance(dividend, int))) {
+        # py-stmt: raise TypeError('dividend must be an integer')
+    }
+    if (isinstance(divisor, bool) or (not isinstance(divisor, int))) {
+        # py-stmt: raise TypeError('divisor must be an integer')
+    }
+    if (divisor == 0) {
+        # py-stmt: raise ZeroDivisionError('division by zero')
+    }
+    # py-assign: q_abs, remainder = divmod(dividend, abs(divisor))
+    vary _tmp_assign := divmod(dividend, abs(divisor))
+    make q_abs := _tmp_assign[0]
+    make remainder := _tmp_assign[1]
+    make quotient := pick((divisor > 0), q_abs, (-q_abs))
+    make result := DivisionResult(dividend, divisor, quotient, remainder)
+    # py-stmt: assert result.verify()
+    yield result
+}
+
+craft divide_fraction(dividend, divisor) {
+    # Perform exact rational division without a floating-point conversion.
+    # py-assign: left, right = (Fraction(dividend), Fraction(divisor))
+    vary _tmp_assign := [Fraction(dividend), Fraction(divisor)]
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    if (right == 0) {
+        # py-stmt: raise ZeroDivisionError('division by zero')
+    }
+    yield (left / right)
+}
+
+craft split_evenly(total, parts) {
+    # Split an integer total; earlier buckets receive indivisible remainder.
+    if (isinstance(total, bool) or (not isinstance(total, int))) {
+        # py-stmt: raise TypeError('total must be an integer')
+    }
+    if (isinstance(parts, bool) or (not isinstance(parts, int))) {
+        # py-stmt: raise TypeError('parts must be an integer')
+    }
+    if (parts <= 0) {
+        # py-stmt: raise ValueError('parts must be positive')
+    }
+    make sign := pick((total < 0), (-1), 1)
+    # py-assign: base, remainder = divmod(abs(total), parts)
+    vary _tmp_assign := divmod(abs(total), parts)
+    make base := _tmp_assign[0]
+    make remainder := _tmp_assign[1]
+    yield tuple("(sign * (base + (1 if i < remainder else 0)) for i in range(parts))")
+}
+
+craft distribute_weighted(total, weights) {
+    # Allocate an integer total by non-negative weights using largest remainders.
+    #
+    #     Ties are stable: the lower input index receives the remaining unit first.
+    #
+    if (isinstance(total, bool) or (not isinstance(total, int))) {
+        # py-stmt: raise TypeError('total must be an integer')
+    }
+    if (not weights) {
+        # py-stmt: raise ValueError('at least one weight is required')
+    }
+    make normalized := []
+    each weight in weights {
+        if isinstance(weight, bool) {
+            # py-stmt: raise TypeError('weights must be numeric, not boolean')
+        }
+        if (isinstance(weight, float) and (not isfinite(weight))) {
+            # py-stmt: raise ValueError('weights must be finite')
+        }
+        make value := pick(isinstance(weight, float), Fraction(str(weight)), Fraction(weight))
+        if (value < 0) {
+            # py-stmt: raise ValueError('weights must be non-negative')
+        }
+        make _ := normalized["append"](value)
+    }
+    make weight_sum := sum(normalized, Fraction())
+    if (weight_sum == 0) {
+        # py-stmt: raise ValueError('at least one weight must be positive')
+    }
+    make sign := pick((total < 0), (-1), 1)
+    make magnitude := abs(total)
+    make exact := "[Fraction(magnitude) * weight / weight_sum for weight in normalized]"
+    make allocated := "[value.numerator // value.denominator for value in exact]"
+    make remainder := (magnitude - sum(allocated))
+    make order := sorted(range(len(exact)), "lambda i: (-(exact[i] - allocated[i]), i)")
+    each index in order[slice_range(0, remainder)] {
+        # py-aug: allocated[index] += 1
+    }
+    yield tuple("(sign * value for value in allocated)")
+}
+
+craft decompose_sequence(items, chunk_size) {
+    # Partition an iterable into ordered, bounded, non-empty chunks.
+    if (isinstance(chunk_size, bool) or (not isinstance(chunk_size, int))) {
+        # py-stmt: raise TypeError('chunk_size must be an integer')
+    }
+    if (chunk_size <= 0) {
+        # py-stmt: raise ValueError('chunk_size must be positive')
+    }
+    make values := tuple(items)
+    yield tuple("(values[i:i + chunk_size] for i in range(0, len(values), chunk_size))")
+}
+
+craft recombine(parts) {
+    # Recombine ordered partitions without changing element order.
+    yield tuple("(item for part in parts for item in part)")
+}
+
+craft factor_pairs(number) {
+    # Return positive factor pairs in ascending first-factor order.
+    if (isinstance(number, bool) or (not isinstance(number, int))) {
+        # py-stmt: raise TypeError('number must be an integer')
+    }
+    if (number <= 0) {
+        # py-stmt: raise ValueError('number must be positive')
+    }
+    make pairs := []
+    vary candidate := 1
+    while ((candidate * candidate) <= number) {
+        if ((number % candidate) == 0) {
+            make _ := pairs["append"]([candidate, (number // candidate)])
+        }
+        change candidate := (candidate + 1)
+    }
+    yield tuple(pairs)
+}

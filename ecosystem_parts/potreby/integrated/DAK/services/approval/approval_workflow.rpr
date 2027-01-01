@@ -1,0 +1,459 @@
+# DAK user-space Approval Workflow Engine v1.
+# Tuple contracts are intentionally positional and versioned. This module emits
+# state transitions and audit events only; it never executes payments or external actions.
+import "money.rpr" as money
+
+# Rule:
+# [rule_id, version, priority, currency, scale, min_minor, max_minor,
+#  department_or_empty, category_or_empty, risk_or_empty, stages]
+# Stage:
+# [stage_id, mode(ALL|ANY|QUORUM), quorum, approvers, sla_seconds,
+#  escalation_approvers, timeout_action(NONE|REJECT|ESCALATE)]
+# Request (22 fields):
+# [schema, request_id, requester_id, amount_minor, scale, currency,
+#  department, category, risk, payload_hash, approved_payload_hash, status,
+#  created_at, expires_at, budget, decisions, delegations, rule_id, rule_version,
+#  active_stage_index, stage_started_at, audit]
+# Budget: [] or [spent_minor, limit_minor, scale, currency, period_key]
+# Decision: [actor_id, action, timestamp, comment, payload_hash, delegated_to]
+# Delegation: [from_actor, to_actor, expires_at, payload_hash]
+
+export craft nonempty_text(value, max_length) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= max_length
+}
+
+export craft list_contains(values, value) {
+    when kind(values) != "list" { yield false }
+    each item in values {
+        when item == value { yield true }
+    }
+    yield false
+}
+
+export craft approvers_valid(approvers) {
+    when kind(approvers) != "list" or size(approvers) == 0 or size(approvers) > 16 {
+        yield false
+    }
+    vary index := 0
+    each approver in approvers {
+        when not nonempty_text(approver, 64) { yield false }
+        vary prior := 0
+        loop while prior < index {
+            when approvers[prior] == approver { yield false }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft stage_valid(stage) {
+    when kind(stage) != "list" or size(stage) != 7 { yield false }
+    when not nonempty_text(stage[0], 64) { yield false }
+    when stage[1] != "ALL" and stage[1] != "ANY" and stage[1] != "QUORUM" { yield false }
+    when not money[ "integer" ](stage[2]) or stage[2] < 1 { yield false }
+    when not approvers_valid(stage[3]) { yield false }
+    when not money["valid_i64"](stage[4]) or stage[4] < 0 or stage[4] > 2592000 { yield false }
+    when kind(stage[5]) != "list" or size(stage[5]) > 16 { yield false }
+    each extra in stage[5] {
+        when not nonempty_text(extra, 64) or list_contains(stage[3], extra) { yield false }
+    }
+    when stage[6] != "NONE" and stage[6] != "REJECT" and stage[6] != "ESCALATE" { yield false }
+    when stage[6] == "ESCALATE" and size(stage[5]) == 0 { yield false }
+    when stage[1] == "QUORUM" and stage[2] > size(stage[3]) + size(stage[5]) { yield false }
+    yield true
+}
+
+export craft rule_valid(rule) {
+    when kind(rule) != "list" or size(rule) != 11 { yield false }
+    when not nonempty_text(rule[0], 64) { yield false }
+    when not money["valid_i64"](rule[1]) or rule[1] <= 0 { yield false }
+    when not money["valid_i64"](rule[2]) { yield false }
+    when not money["valid_currency"](rule[3]) or not money["valid_scale"](rule[4]) { yield false }
+    when not money["valid_i64"](rule[5]) or not money["valid_i64"](rule[6]) or rule[5] < 0 or rule[6] < rule[5] { yield false }
+    when (kind(rule[7]) != "text") or (kind(rule[8]) != "text") or (kind(rule[9]) != "text") { yield false }
+    when kind(rule[10]) != "list" or size(rule[10]) == 0 or size(rule[10]) > 8 { yield false }
+    each stage in rule[10] {
+        when not stage_valid(stage) { yield false }
+    }
+    yield true
+}
+
+export craft decision_valid(decision) {
+    when kind(decision) != "list" or size(decision) != 6 { yield false }
+    when not nonempty_text(decision[0], 64) { yield false }
+    when decision[1] != "APPROVE" and decision[1] != "REJECT" and
+         decision[1] != "REQUEST_CHANGES" and decision[1] != "DELEGATE" { yield false }
+    when not money["valid_i64"](decision[2]) or decision[2] < 0 { yield false }
+    when kind(decision[3]) != "text" or size(decision[3]) > 1024 { yield false }
+    when kind(decision[4]) != "text" or size(decision[4]) != 64 { yield false }
+    when kind(decision[5]) != "text" or size(decision[5]) > 64 { yield false }
+    yield true
+}
+
+export craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 22 { yield false }
+    when request[0] != "dak.approval-request.v1" { yield false }
+    when not nonempty_text(request[1], 64) or not nonempty_text(request[2], 64) { yield false }
+    when not money["valid_i64"](request[3]) or request[3] < 0 or not money["valid_scale"](request[4]) { yield false }
+    when not money["valid_currency"](request[5]) { yield false }
+    when kind(request[6]) != "text" or kind(request[7]) != "text" or kind(request[8]) != "text" { yield false }
+    when kind(request[9]) != "text" or size(request[9]) != 64 { yield false }
+    when kind(request[10]) != "text" or (size(request[10]) != 0 and size(request[10]) != 64) { yield false }
+    when request[11] != "DRAFT" and request[11] != "PENDING" and request[11] != "APPROVED" and
+         request[11] != "REJECTED" and request[11] != "CANCELLED" and request[11] != "EXPIRED" { yield false }
+    when not money["valid_i64"](request[12]) or not money["valid_i64"](request[13]) or request[13] <= request[12] { yield false }
+    when kind(request[14]) != "list" or (size(request[14]) != 0 and size(request[14]) != 5) { yield false }
+    when size(request[14]) == 5 {
+        when not money["valid_i64"](request[14][0]) or request[14][0] < 0 or
+             not money["valid_i64"](request[14][1]) or request[14][1] < 0 or
+             not money["valid_scale"](request[14][2]) or
+             not money["valid_currency"](request[14][3]) or
+             not nonempty_text(request[14][4], 32) { yield false }
+    }
+    when kind(request[15]) != "list" or size(request[15]) > 64 or
+         kind(request[16]) != "list" or size(request[16]) > 64 or
+         kind(request[21]) != "list" { yield false }
+    each decision in request[15] {
+        when not decision_valid(decision) { yield false }
+    }
+    each delegation in request[16] {
+        when kind(delegation) != "list" or size(delegation) != 4 or
+             not nonempty_text(delegation[0], 64) or not nonempty_text(delegation[1], 64) or
+             delegation[0] == delegation[1] or not money["valid_i64"](delegation[2]) or
+             kind(delegation[3]) != "text" or size(delegation[3]) != 64 { yield false }
+    }
+    when kind(request[17]) != "text" or not money["valid_i64"](request[18]) or
+         not money["valid_i64"](request[19]) or request[19] < 0 or
+         not money["valid_i64"](request[20]) or request[20] < 0 { yield false }
+    when request[11] == "PENDING" and
+         (size(request[17]) == 0 or not money["valid_i64"](request[18]) or request[18] <= 0) { yield false }
+    yield true
+}
+
+export craft with_state(request, approved_hash, status, decisions, delegations,
+                        rule_id, rule_version, stage_index, stage_started, audit) {
+    yield [
+        request[0], request[1], request[2], request[3], request[4], request[5],
+        request[6], request[7], request[8], request[9], approved_hash, status,
+        request[12], request[13], request[14], decisions, delegations,
+        rule_id, rule_version, stage_index, stage_started, audit
+    ]
+}
+
+export craft append_audit(audit, request, event_type, actor, now, rule_id, rule_version, reason) {
+    make event := [
+        size(audit) + 1, event_type, now, actor, request[3], request[4],
+        request[5], request[9], rule_id, rule_version, reason
+    ]
+    yield push(audit, event)
+}
+
+export craft rule_matches(rule, request) {
+    when rule[3] != request[5] { yield [false, 0] }
+    when rule[7] != "" and rule[7] != request[6] { yield [false, 0] }
+    when rule[8] != "" and rule[8] != request[7] { yield [false, 0] }
+    when rule[9] != "" and rule[9] != request[8] { yield [false, 0] }
+    make amount := money["rescale_minor"](request[3], request[4], rule[4])
+    when amount[0] != "OK" { yield [false, 0] }
+    when amount[1] < rule[5] or amount[1] > rule[6] { yield [false, amount[1]] }
+    yield [true, amount[1]]
+}
+
+export craft select_rule(rules, request) {
+    when kind(rules) != "list" or size(rules) == 0 or size(rules) > 64 {
+        yield ["ERR", "invalid-ruleset"]
+    }
+    vary best := []
+    vary best_amount := 0
+    each rule in rules {
+        when not rule_valid(rule) { yield ["ERR", "invalid-rule"] }
+        make match := rule_matches(rule, request)
+        when match[0] {
+            when size(best) == 0 or rule[2] > best[2] or
+                 (rule[2] == best[2] and rule[1] > best[1]) {
+                change best := rule
+                change best_amount := match[1]
+            }
+        }
+    }
+    when size(best) == 0 { yield ["NO_RULE_MATCHED", "", 0, 0] }
+    yield ["OK", best, best_amount]
+}
+
+export craft find_rule_version(rules, rule_id, version) {
+    each rule in rules {
+        when rule[0] == rule_id and rule[1] == version and rule_valid(rule) { yield rule }
+    }
+    yield []
+}
+
+export craft budget_check(request) {
+    when size(request[14]) == 0 { yield ["OK", "no-period-budget"] }
+    make budget := request[14]
+    when budget[3] != request[5] { yield ["ERR", "budget-currency-mismatch"] }
+    make request_amount := money["rescale_minor"](request[3], request[4], budget[2])
+    when request_amount[0] != "OK" { yield request_amount }
+    make projected := money["add"](
+        [budget[0], budget[2], budget[3]],
+        [request_amount[1], budget[2], budget[3]]
+    )
+    when projected[0] != "OK" { yield projected }
+    when projected[1][0] > budget[1] {
+        yield ["BUDGET_EXCEEDED", budget[4], projected[1][0], budget[1]]
+    }
+    yield ["OK", budget[4], projected[1][0], budget[1]]
+}
+
+export craft submit(request, rules, now) {
+    when not request_valid(request) { yield ["ERR", request, "invalid-request"] }
+    when request[11] != "DRAFT" { yield ["ERR", request, "only-draft-requests-can-be-submitted"] }
+    when not money["valid_i64"](now) or now < request[12] or now >= request[13] {
+        yield ["ERR", request, "invalid-submission-time"]
+    }
+    make budget := budget_check(request)
+    when budget[0] == "ERR" { yield ["ERR", request, budget[1]] }
+    when budget[0] == "BUDGET_EXCEEDED" {
+        make audit := append_audit(request[21], request, "BUDGET_EXCEEDED", request[2], now, "", 0,
+                                   "period " ++ budget[1] ++ " would exceed limit")
+        make rejected := with_state(request, "", "REJECTED", [], [], "", 0, 0, 0, audit)
+        yield ["REJECTED", rejected, "cumulative-budget-exceeded"]
+    }
+    make selected := select_rule(rules, request)
+    when selected[0] == "NO_RULE_MATCHED" { yield ["NO_RULE_MATCHED", request, "no-matching-rule"] }
+    when selected[0] != "OK" { yield ["ERR", request, selected[1]] }
+    make rule := selected[1]
+    make audit := append_audit(request[21], request, "SUBMITTED", request[2], now, rule[0], rule[1],
+                               "request submitted under frozen rule version")
+    make pending := with_state(request, request[9], "PENDING", [], [], rule[0], rule[1], 0, now, audit)
+    yield evaluate(pending, rules, now)
+}
+
+export craft last_decision(decisions, actor, payload_hash) {
+    vary found := false
+    vary selected := ["", -1, "", ""]
+    vary selected_time := -1
+    each decision in decisions {
+        when decision[0] == actor and decision[4] == payload_hash and decision[2] >= selected_time {
+            change found := true
+            change selected_time := decision[2]
+            change selected := [decision[1], decision[2], decision[5], decision[3]]
+        }
+    }
+    yield [found, selected[0], selected[1], selected[2], selected[3]]
+}
+
+export craft delegation_active(delegations, from_actor, to_actor, payload_hash, now) {
+    each delegation in delegations {
+        when delegation[0] == from_actor and delegation[1] == to_actor and
+             delegation[2] > now and delegation[3] == payload_hash { yield true }
+    }
+    yield false
+}
+
+export craft stage_actors(stage, request, now) {
+    vary actors := stage[3]
+    make elapsed := stage[4] > 0 and now >= request[20] and now - request[20] >= stage[4]
+    when elapsed and stage[6] == "ESCALATE" {
+        each extra in stage[5] {
+            when not list_contains(actors, extra) { change actors := push(actors, extra) }
+        }
+    }
+    yield [elapsed, actors]
+}
+
+export craft effective_decision(request, actor, now) {
+    make latest := last_decision(request[15], actor, request[9])
+    when not latest[0] { yield [false, "NONE", "", ""] }
+    when latest[1] == "DELEGATE" {
+        when delegation_active(request[16], actor, latest[3], request[9], now) {
+            make delegated := last_decision(request[15], latest[3], request[9])
+            when delegated[0] and delegated[1] != "DELEGATE" {
+                yield [true, delegated[1], latest[3], delegated[4]]
+            }
+        }
+        yield [false, "NONE", "", ""]
+    }
+    yield [true, latest[1], actor, latest[4]]
+}
+
+export craft stage_evaluate(stage, request, now) {
+    make timing := stage_actors(stage, request, now)
+    make elapsed := timing[0]
+    make actors := timing[1]
+    when elapsed and stage[6] == "REJECT" {
+        yield ["REJECTED", [], 0, 0, "stage-sla-expired"]
+    }
+    vary required := size(actors)
+    when stage[1] == "ANY" { change required := 1 }
+    when stage[1] == "QUORUM" { change required := stage[2] }
+    vary approvals := 0
+    vary pending := []
+    each actor in actors {
+        make decision := effective_decision(request, actor, now)
+        when decision[0] and decision[1] == "REQUEST_CHANGES" {
+            yield ["REQUEST_CHANGES", [], approvals, required, "changes-requested-by-" ++ decision[2]]
+        }
+        when decision[0] and decision[1] == "APPROVE" {
+            change approvals := approvals + 1
+        }
+        when not decision[0] {
+            make delegation := last_decision(request[15], actor, request[9])
+            when delegation[0] and delegation[1] == "DELEGATE" and
+                 delegation_active(request[16], actor, delegation[3], request[9], now) {
+                when not list_contains(pending, delegation[3]) {
+                    change pending := push(pending, delegation[3])
+                }
+            } otherwise {
+                change pending := push(pending, actor)
+            }
+        }
+    }
+    when approvals + size(pending) < required {
+        yield ["REJECTED", pending, approvals, required, "quorum-impossible"]
+    }
+    when approvals >= required {
+        when elapsed { yield ["COMPLETE", pending, approvals, required, "stage-complete-after-sla"] }
+        yield ["COMPLETE", pending, approvals, required, "stage-complete"]
+    }
+    when elapsed and stage[6] == "ESCALATE" {
+        yield ["PENDING", pending, approvals, required, "escalated-after-sla"]
+    }
+    when elapsed { yield ["PENDING", pending, approvals, required, "sla-expired-without-action"] }
+    yield ["PENDING", pending, approvals, required, "awaiting-approvals"]
+}
+
+export craft evaluate(request, rules, now) {
+    when not request_valid(request) { yield ["ERR", request, "", 0, 0, [], 0, 0, "invalid-request"] }
+    when not money["valid_i64"](now) or now < 0 { yield ["ERR", request, "", 0, 0, [], 0, 0, "invalid-clock"] }
+    when request[11] == "DRAFT" or request[11] == "CANCELLED" or
+         request[11] == "REJECTED" or request[11] == "APPROVED" or request[11] == "EXPIRED" {
+        yield [request[11], request, request[17], request[18], request[19], [], 0, 0, "terminal-or-draft-state"]
+    }
+    when now >= request[13] {
+        make audit := append_audit(request[21], request, "EXPIRED", "system", now,
+                                   request[17], request[18], "request TTL elapsed")
+        make expired := with_state(request, request[10], "EXPIRED", request[15], request[16],
+                                   request[17], request[18], request[19], request[20], audit)
+        yield ["EXPIRED", expired, request[17], request[18], request[19], [], 0, 0, "request-ttl-elapsed"]
+    }
+    when request[9] != request[10] {
+        make audit := append_audit(request[21], request, "PAYLOAD_CHANGED", request[2], now,
+                                   request[17], request[18], "payload hash changed after submission; approvals invalidated")
+        make draft := with_state(request, "", "DRAFT", [], [], "", 0, 0, 0, audit)
+        yield ["DRAFT", draft, "", 0, 0, [], 0, 0, "payload-changed-approval-reset"]
+    }
+    make rule := find_rule_version(rules, request[17], request[18])
+    when size(rule) == 0 {
+        yield ["RULE_VERSION_UNAVAILABLE", request, request[17], request[18],
+               request[19], [], 0, 0, "frozen-rule-version-not-found"]
+    }
+    vary index := request[19]
+    vary current := request
+    loop while index < size(rule[10]) {
+        make stage := rule[10][index]
+        make stage_result := stage_evaluate(stage, current, now)
+        when stage_result[0] == "REJECTED" {
+            make audit := append_audit(current[21], current, "REJECTED", "system", now,
+                                       rule[0], rule[1], stage_result[4])
+            make rejected := with_state(current, current[10], "REJECTED", current[15], current[16],
+                                        rule[0], rule[1], index, current[20], audit)
+            yield ["REJECTED", rejected, rule[0], rule[1], index, [], stage_result[2],
+                   stage_result[3], stage_result[4]]
+        }
+        when stage_result[0] == "REQUEST_CHANGES" {
+            make audit := append_audit(current[21], current, "REQUEST_CHANGES", "system", now,
+                                       rule[0], rule[1], stage_result[4])
+            make draft := with_state(current, "", "DRAFT", [], [], "", 0, 0, 0, audit)
+            yield ["DRAFT", draft, "", 0, 0, [], 0, 0, stage_result[4]]
+        }
+        when stage_result[0] == "PENDING" {
+            make updated := with_state(current, current[10], "PENDING", current[15], current[16],
+                                       rule[0], rule[1], index, current[20], current[21])
+            yield ["PENDING", updated, rule[0], rule[1], index, stage_result[1],
+                   stage_result[2], stage_result[3], stage_result[4]]
+        }
+        change index := index + 1
+        change current := with_state(current, current[10], "PENDING", current[15], current[16],
+                                     rule[0], rule[1], index, now, current[21])
+    }
+    make audit := append_audit(current[21], current, "APPROVED", "system", now,
+                               rule[0], rule[1], "all approval stages satisfied")
+    make approved := with_state(current, current[10], "APPROVED", current[15], current[16],
+                                rule[0], rule[1], index, current[20], audit)
+    yield ["APPROVED", approved, rule[0], rule[1], index, [], 0, 0, "all-stages-approved"]
+}
+
+export craft actor_allowed(stage, request, actor, now) {
+    make timing := stage_actors(stage, request, now)
+    when list_contains(timing[1], actor) {
+        make existing := last_decision(request[15], actor, request[9])
+        when not (existing[0] and existing[1] == "DELEGATE" and
+                  delegation_active(request[16], actor, existing[3], request[9], now)) {
+            yield true
+        }
+    }
+    each delegation in request[16] {
+        when delegation[1] == actor and delegation[3] == request[9] and delegation[2] > now and
+             list_contains(timing[1], delegation[0]) { yield true }
+    }
+    yield false
+}
+
+export craft record_decision(request, rules, actor, action, now, comment,
+                             delegate_to, delegation_authorized, delegation_expires_at) {
+    make current := evaluate(request, rules, now)
+    when current[0] != "PENDING" { yield current }
+    when not nonempty_text(actor, 64) or kind(comment) != "text" or size(comment) > 1024 {
+        yield ["ERR", request, "invalid-actor-or-comment"]
+    }
+    when action != "APPROVE" and action != "REJECT" and
+         action != "REQUEST_CHANGES" and action != "DELEGATE" {
+        yield ["ERR", request, "unsupported-decision"]
+    }
+    make rule := find_rule_version(rules, current[2], current[3])
+    make stage := rule[10][current[4]]
+    when not actor_allowed(stage, current[1], actor, now) {
+        yield ["DENY", current[1], "actor-is-not-an-active-approver"]
+    }
+    when action == "DELEGATE" {
+        when not delegation_authorized or not nonempty_text(delegate_to, 64) or delegate_to == actor or
+             not money["valid_i64"](delegation_expires_at) or delegation_expires_at <= now or
+             delegation_expires_at > current[1][13] {
+            yield ["DENY", current[1], "delegation-not-authorized-or-invalid"]
+        }
+        make source_decision := last_decision(current[1][15], actor, current[1][9])
+        when source_decision[0] and source_decision[1] == "DELEGATE" {
+            yield ["DENY", current[1], "approver-already-delegated"]
+        }
+    }
+    make decision := [actor, action, now, comment, current[1][9], delegate_to]
+    make decisions := push(current[1][15], decision)
+    vary delegations := current[1][16]
+    when action == "DELEGATE" {
+        change delegations := push(delegations, [actor, delegate_to, delegation_expires_at, current[1][9]])
+    }
+    make audit_type := action
+    make audit := append_audit(current[1][21], current[1], audit_type, actor, now,
+                               current[2], current[3], comment)
+    when action == "REQUEST_CHANGES" {
+        make draft := with_state(current[1], "", "DRAFT", [], [], "", 0, 0, 0, audit)
+        yield ["DRAFT", draft, "changes-requested"]
+    }
+    make updated := with_state(current[1], current[1][10], "PENDING", decisions, delegations,
+                               current[2], current[3], current[4], current[1][20], audit)
+    yield evaluate(updated, rules, now)
+}
+
+export craft cancel(request, actor, now) {
+    when not request_valid(request) { yield ["ERR", request, "invalid-request"] }
+    when actor != request[2] { yield ["DENY", request, "only-requester-may-cancel"] }
+    when request[11] != "DRAFT" and request[11] != "PENDING" {
+        yield ["DENY", request, "request-is-not-cancellable"]
+    }
+    make audit := append_audit(request[21], request, "CANCELLED", actor, now,
+                               request[17], request[18], "request withdrawn by requester")
+    make cancelled := with_state(request, request[10], "CANCELLED", request[15], request[16],
+                                 request[17], request[18], request[19], request[20], audit)
+    yield ["CANCELLED", cancelled, "request-cancelled"]
+}

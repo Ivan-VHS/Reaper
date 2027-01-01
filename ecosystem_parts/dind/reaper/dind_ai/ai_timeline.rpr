@@ -1,0 +1,88 @@
+# Mapping verified AI artifacts onto DIND's frame-accurate timeline.
+# Timeline mutation is performed only by an explicitly bound host service.
+
+import "ai_policy.rpr" as policy
+
+export make DIND_AI_CLIP_SCHEMA := "dind.ai.generated-clip.v1"
+
+craft _timeline_text(value, maximum, allow_empty) {
+    when kind(value) != "text" or size(value) > maximum { yield false }
+    when not allow_empty and size(trim(value)) == 0 { yield false }
+    yield true
+}
+
+export craft validate_artifact(artifact) {
+    when kind(artifact) != "list" or size(artifact) != 16 or artifact[0] != policy["DIND_AI_ARTIFACT_SCHEMA"] {
+        yield [false, "DIND-AI-TL-0001: AI artifact manifest schema or field count is invalid"]
+    }
+    when not _timeline_text(artifact[1], 128, false) or not contains(["image", "video", "audio", "sequence"], artifact[2]) or not _timeline_text(artifact[3], 2048, false) {
+        yield [false, "DIND-AI-TL-0002: Artifact id, kind or storage reference is invalid"]
+    }
+    when not _timeline_text(artifact[4], 64, false) or size(artifact[4]) != 64 { yield [false, "DIND-AI-TL-0003: Artifact SHA-256 digest must contain 64 characters"] }
+    when not policy["valid_integer"](artifact[5], 0, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](artifact[6], 0, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](artifact[7], 0, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](artifact[8], 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](artifact[9], 0, policy["DIND_AI_MAX_FRAMES"]) {
+        yield [false, "DIND-AI-TL-0004: Artifact dimensions, timebase or frame range is invalid"]
+    }
+    when artifact[9] < artifact[8] { yield [false, "DIND-AI-TL-0005: Artifact frame range is reversed"] }
+    when not _timeline_text(artifact[10], 32, false) or not _timeline_text(artifact[11], 128, false) or not _timeline_text(artifact[12], 128, false) or not _timeline_text(artifact[13], 128, false) {
+        yield [false, "DIND-AI-TL-0006: Artifact codec, model, provider or job provenance is missing"]
+    }
+    when kind(artifact[14]) != "boolean" or kind(artifact[15]) != "text" or not artifact[14] { yield [false, "DIND-AI-TL-0007: Artifact must be cryptographically verified before timeline insertion"] }
+    yield [true, "DIND-AI-ARTIFACT-OK"]
+}
+
+export craft build_generated_clip(clip_id, sequence_id, track_id, timeline_start, artifact, expected_fps, expected_generation) {
+    make artifact_check := validate_artifact(artifact)
+    when not artifact_check[0] { yield ["ERR", artifact_check[1]] }
+    when not _timeline_text(clip_id, 128, false) or not _timeline_text(sequence_id, 128, false) or not _timeline_text(track_id, 128, false) { yield ["ERR", "DIND-AI-TL-0010", "Clip, sequence or track identifier is invalid."] }
+    when not policy["valid_integer"](timeline_start, 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](expected_fps, 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](expected_generation, 1, 2147483646) { yield ["ERR", "DIND-AI-TL-0011", "Timeline start, fps or generation is invalid."] }
+    when artifact[2] != "video" or artifact[7] != expected_fps or artifact[5] < 16 or artifact[6] < 16 { yield ["ERR", "DIND-AI-TL-0012", "A generated video artifact with matching frame rate and dimensions is required."] }
+    make duration := artifact[9] - artifact[8] + 1
+    when timeline_start + duration > policy["DIND_AI_MAX_FRAMES"] { yield ["ERR", "DIND-AI-TL-0013", "Generated clip exceeds the sequence frame bound."] }
+    yield ["OK", [DIND_AI_CLIP_SCHEMA, clip_id, sequence_id, track_id, artifact[1], timeline_start, duration, expected_fps, artifact[5], artifact[6], artifact[3], artifact[4], artifact[13], artifact[15], expected_generation, "ai_generated"]]
+}
+
+export craft build_generated_frame(frame_id, sequence_id, track_id, timeline_frame, artifact, expected_fps, expected_generation) {
+    make artifact_check := validate_artifact(artifact)
+    when not artifact_check[0] { yield ["ERR", artifact_check[1]] }
+    when artifact[2] != "image" or artifact[7] != 0 or artifact[8] != 0 or artifact[9] != 0 {
+        yield ["ERR", "DIND-AI-TL-0015", "A still image artifact must use a zero-fps, single-frame media descriptor."]
+    }
+    when not _timeline_text(frame_id, 128, false) or not _timeline_text(sequence_id, 128, false) or not _timeline_text(track_id, 128, false) {
+        yield ["ERR", "DIND-AI-TL-0016", "Frame, sequence or track identifier is invalid."]
+    }
+    when not policy["valid_integer"](timeline_frame, 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](expected_fps, 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](expected_generation, 1, 2147483646) {
+        yield ["ERR", "DIND-AI-TL-0017", "Timeline frame, fps or generation is invalid."]
+    }
+    when artifact[5] < 16 or artifact[6] < 16 {
+        yield ["ERR", "DIND-AI-TL-0018", "Generated frame dimensions are invalid."]
+    }
+    yield ["OK", [DIND_AI_CLIP_SCHEMA, frame_id, sequence_id, track_id, artifact[1], timeline_frame, 1, expected_fps, artifact[5], artifact[6], artifact[3], artifact[4], artifact[13], artifact[15], expected_generation, "ai_generated_frame"]]
+}
+
+export craft validate_generated_clip(clip) {
+    when kind(clip) != "list" or size(clip) != 16 or clip[0] != DIND_AI_CLIP_SCHEMA { yield [false, "DIND-AI-TL-0020: Generated clip contract is invalid"] }
+    when not _timeline_text(clip[1], 128, false) or not _timeline_text(clip[2], 128, false) or not _timeline_text(clip[3], 128, false) or not _timeline_text(clip[4], 128, false) { yield [false, "DIND-AI-TL-0021: Generated clip identity is missing"] }
+    when not policy["valid_integer"](clip[5], 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](clip[6], 1, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](clip[7], 1, policy["DIND_AI_MAX_FPS"]) { yield [false, "DIND-AI-TL-0022: Clip timing fields are invalid"] }
+    when not _timeline_text(clip[10], 2048, false) or not _timeline_text(clip[11], 64, false) or not _timeline_text(clip[12], 128, false) or not _timeline_text(clip[13], 128, true) { yield [false, "DIND-AI-TL-0023: Artifact provenance is incomplete"] }
+    when not contains(["ai_generated", "ai_generated_frame"], clip[15]) { yield [false, "DIND-AI-TL-0024: Clip provenance marker is invalid"] }
+    yield [true, "DIND-AI-GENERATED-CLIP-OK"]
+}
+
+export craft insert_generated_clip(clip, host_capabilities, expected_generation) {
+    make check := validate_generated_clip(clip)
+    when not check[0] { yield ["ERR", check[1]] }
+    when clip[14] != expected_generation { yield ["ERR", "DIND-AI-TL-0030", "Timeline generation conflict; reload the sequence before insertion."] }
+    when kind(host_capabilities) != "list" or not contains(host_capabilities, "timeline.insert_generated_clip.v1") {
+        yield ["ERR", "DIND-AI-TL-0031", "The DIND timeline host adapter is not bound."]
+    }
+    # Host binding is intentionally explicit; this source does not fake a successful insertion.
+    yield ["HOST_REQUIRED", "dind_host_timeline_insert_generated_clip", clip]
+}
+
+export craft build_sequence_render(sequence_id, fps, width, height, frame_start, frame_end, color_profile, audio_policy, output_format) {
+    when not _timeline_text(sequence_id, 128, false) or not _timeline_text(color_profile, 64, false) or not _timeline_text(output_format, 32, false) { yield ["ERR", "DIND-AI-TL-0040", "Render sequence identity or profile is invalid."] }
+    when not policy["valid_integer"](fps, 1, policy["DIND_AI_MAX_FPS"]) or not policy["valid_integer"](width, 16, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](height, 16, policy["DIND_AI_MAX_SIDE"]) or not policy["valid_integer"](frame_start, 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](frame_end, 1, policy["DIND_AI_MAX_FRAMES"]) or frame_end < frame_start { yield ["ERR", "DIND-AI-TL-0041", "Render sequence timing or dimensions are invalid."] }
+    when not contains(["none", "mix_existing", "generate_score", "generate_full_mix"], audio_policy) { yield ["ERR", "DIND-AI-TL-0042", "Render audio policy is invalid."] }
+    when not contains(["MP4", "MOV", "WEBM", "PNG_SEQUENCE", "EXR_SEQUENCE"], output_format) { yield ["ERR", "DIND-AI-TL-0043", "Render output format is invalid."] }
+    yield ["OK", ["dind.ai.sequence-render.v1", sequence_id, fps, width, height, frame_start, frame_end, color_profile, audio_policy, output_format, "preflight_required", "host_renderer_required"]]
+}

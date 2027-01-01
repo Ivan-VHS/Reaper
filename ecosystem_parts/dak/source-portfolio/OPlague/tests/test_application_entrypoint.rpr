@@ -1,0 +1,52 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_application_entrypoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.__main__ import main
+# class OPlagueApplicationEntrypointTests(unittest.TestCase)
+craft OPlagueApplicationEntrypointTests__test_help_exposes_one_root_command_surface(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(["--help"])
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertIn"]("inspect", output["getvalue"]())
+    make _ := self["assertIn"]("opl", output["getvalue"]())
+    make _ := self["assertIn"]("clife", output["getvalue"]())
+    make _ := self["assertIn"]("impact", output["getvalue"]())
+}
+
+craft OPlagueApplicationEntrypointTests__test_inspection_cli_is_reached_through_root_router(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "registry.json")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(["inspect", "registry", "init", str(target)])
+    make _ := self["assertEqual"](status, 0)
+    make result := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](result["status"], "valid")
+    make _ := self["assertEqual"](result["schema"], "oplague.device-registry.v1")
+    make _ := self["assertTrue"](target["is_file"]())
+}
+
+craft OPlagueApplicationEntrypointTests__test_opl_frontend_is_reached_through_root_router(self) {
+    make program := ((Path(__file__)["resolve"]()["parents"][1] / "examples") / "config-audit.opl")
+    make _ := self["assertEqual"](main(["opl", "check", str(program)]), 0)
+}
+
+craft OPlagueApplicationEntrypointTests__test_unknown_root_command_fails_closed(self) {
+    make errors := io["StringIO"]()
+    # py-with: contextlib.redirect_stderr(errors)
+    make status := main(["mutate-driver", "PCI\\\\A"])
+    make _ := self["assertEqual"](status, 2)
+    make _ := self["assertIn"]("unknown command", errors["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

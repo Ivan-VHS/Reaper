@@ -1,0 +1,139 @@
+# Converted from Python: integrated/Reaper/reaper/apps/workspace_verify.py
+# Target language: Reaper (.rpr)
+
+# Approved workspace verification using fixed toolchain presets.
+#
+# This app executes project build/test code as the current local user. It uses
+# argv lists (never a shell string), a reduced environment and bounded runtime,
+# but it is NOT an OS sandbox: child processes retain the user's filesystem and
+# network permissions. Run only against a workspace the operator trusts.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from .common import ApplicationInputError, require_object, require_text
+make _MAX_RUNTIME_SECONDS := 120
+make _MAX_OUTPUT_BYTES := (32 * 1024)
+make _PRESETS := {"python-unittest": [[sys["executable"], "-m", "unittest", "discover", "-s", "tests", "-v"]], "python-pytest": [[sys["executable"], "-m", "pytest", "-q"]], "cargo-test": [["cargo", "test", "--workspace", "--locked"]], "cmake-build-ctest": [["cmake", "-S", ".", "-B", "build", "-DBUILD_TESTING=ON"], ["cmake", "--build", "build", "--parallel", "2"], ["ctest", "--test-dir", "build", "--output-on-failure"]], "node-npm-test": [["npm", "test"]]}
+make _ENV_KEYS := ["PATH", "HOME", "TMPDIR", "TEMP", "TMP", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL"]
+craft _timestamp(value) {
+    make raw := require_text(value, "approval.approved_at_utc")
+    # py-try
+    make parsed := datetime["fromisoformat"](pick(raw["endswith"]("Z"), (raw[slice_range(0, (-1))] + "+00:00"), raw))
+    # py-except ValueError
+    # py-stmt: raise ApplicationInputError('approval.approved_at_utc must be ISO-8601') from error
+    if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+        # py-stmt: raise ApplicationInputError('approval.approved_at_utc must include a timezone')
+    }
+    yield parsed["astimezone"](timezone["utc"])["isoformat"]()["replace"]("+00:00", "Z")
+}
+
+craft _capture(pipe, state, key) {
+    make kept := bytearray()
+    vary truncated := false
+    while true {
+        make chunk := pipe["read"](8192)
+        if (not chunk) {
+            break
+        }
+        make remaining := (_MAX_OUTPUT_BYTES - len(kept))
+        if (remaining > 0) {
+            make _ := kept["extend"](chunk[slice_range(0, remaining)])
+        }
+        if (len(chunk) > remaining) {
+            change truncated := true
+        }
+    }
+    # py-assign: state[key] = bytes(kept).decode('utf-8', errors='replace')
+    vary _tmp_assign := bytes(kept)["decode"]("utf-8", "replace")
+    # py-assign: state[key + '_truncated'] = truncated
+    change _tmp_assign := truncated
+}
+
+craft _run_one(command, root, process_factory) {
+    make environment := "{key: os.environ[key] for key in _ENV_KEYS if key in os.environ}"
+    make _ := environment["update"]({"CI": "1", "PYTHONNOUSERSITE": "1", "PIP_NO_INPUT": "1"})
+    make started := datetime["now"](timezone["utc"])
+    # py-try
+    make process := process_factory(list(command), str(root), environment, subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], false, true)
+    # py-except OSError
+    yield {"argv": list(command), "status": "launch_error", "return_code": nothing, "stdout": "", "stderr": str(error)[slice_range(0, 2048)], "stdout_truncated": false, "stderr_truncated": false}
+    make capture := {}
+    make stdout_thread := threading["Thread"](_capture, [process["stdout"], capture, "stdout"], true)
+    make stderr_thread := threading["Thread"](_capture, [process["stderr"], capture, "stderr"], true)
+    make _ := stdout_thread["start"]()
+    make _ := stderr_thread["start"]()
+    vary timed_out := false
+    # py-try
+    vary return_code := process["wait"](_MAX_RUNTIME_SECONDS)
+    # py-except subprocess.TimeoutExpired
+    change timed_out := true
+    make _ := process["kill"]()
+    change return_code := process["wait"]()
+    make _ := stdout_thread["join"](5)
+    make _ := stderr_thread["join"](5)
+    make ended := datetime["now"](timezone["utc"])
+    yield {"argv": list(command), "status": pick(timed_out, "timed_out", pick((return_code == 0), "passed", "failed")), "return_code": return_code, "started_at_utc": started["isoformat"]()["replace"]("+00:00", "Z"), "ended_at_utc": ended["isoformat"]()["replace"]("+00:00", "Z"), "stdout": capture["get"]("stdout", ""), "stderr": capture["get"]("stderr", ""), "stdout_truncated": capture["get"]("stdout_truncated", false), "stderr_truncated": capture["get"]("stderr_truncated", false)}
+}
+
+craft run(payload) {
+    # Execute one allow-listed preset after plan-bound, explicit risk approval.
+    make data := require_object(payload)
+    if (set(data) != ["workspace_root", "scaffold", "approval", "preset"]) {
+        # py-stmt: raise ApplicationInputError('workspace_verify requires exactly workspace_root, scaffold, approval and preset')
+    }
+    make raw_root := Path(require_text(data["workspace_root"], "workspace_root"))["expanduser"]()
+    if raw_root["is_symlink"]() {
+        # py-stmt: raise ApplicationInputError('workspace_root must not be a symbolic link')
+    }
+    # py-try
+    make root := raw_root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ApplicationInputError(f'workspace_root cannot be resolved: {error}') from error
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ApplicationInputError('workspace_root must be an existing directory')
+    }
+    make scaffold := require_object(data["scaffold"], "scaffold")
+    if (scaffold["get"]("schema") != "reaper.application-forge.scaffold.v1") {
+        # py-stmt: raise ApplicationInputError('unsupported scaffold schema')
+    }
+    make plan := require_object(scaffold["get"]("plan"), "scaffold.plan")
+    make plan_id := require_text(plan["get"]("plan_id"), "scaffold.plan.plan_id")
+    make approval := require_object(data["approval"], "approval")
+    make required := ["approved", "plan_id", "approved_by", "approved_at_utc", "scope", "acknowledged_execution_risk", "trusted_local_workspace"]
+    if (set(approval) != required) {
+        # py-stmt: raise ApplicationInputError('approval record has missing or unknown fields')
+    }
+    if ((approval["approved"] != true) or (approval["acknowledged_execution_risk"] != true)) {
+        # py-stmt: raise ApplicationInputError('explicit approval and execution-risk acknowledgement are required')
+    }
+    if (approval["trusted_local_workspace"] != true) {
+        # py-stmt: raise ApplicationInputError('operator must explicitly mark this as a trusted local workspace')
+    }
+    if (approval["scope"] != "execute-approved-test-preset") {
+        # py-stmt: raise ApplicationInputError('approval scope must be execute-approved-test-preset')
+    }
+    if (approval["plan_id"] != plan_id) {
+        # py-stmt: raise ApplicationInputError('approval plan_id does not match the scaffold plan')
+    }
+    make approved_by := require_text(approval["approved_by"], "approval.approved_by")
+    make approved_at := _timestamp(approval["approved_at_utc"])
+    make preset := data["preset"]
+    if ((not isinstance(preset, str)) or (not (preset in _PRESETS))) {
+        # py-stmt: raise ApplicationInputError(f"preset must be one of: {', '.join(sorted(_PRESETS))}")
+    }
+    make steps := []
+    each command in _PRESETS[preset] {
+        make result := _run_one(command, root, process_factory)
+        make _ := steps["append"](result)
+        if (result["status"] != "passed") {
+            break
+        }
+    }
+    make status := pick(((len(steps) == len(_PRESETS[preset])) and all("(step['status'] == 'passed' for step in steps)")), "PASS", "FAIL")
+    yield {"schema": "reaper.application-forge.workspace-verification.v1", "plan_id": plan_id, "preset": preset, "status": status, "step_count": len(steps), "steps": steps, "approval": {"approved_by": approved_by, "approved_at_utc": approved_at, "scope": approval["scope"], "identity_cryptographically_verified": false}, "execution_policy": {"shell": false, "command_allowlist_enforced": true, "environment_mode": "reduced-inherited-environment", "runtime_limit_seconds_per_step": _MAX_RUNTIME_SECONDS, "captured_output_limit_bytes_per_stream": _MAX_OUTPUT_BYTES, "network_isolated": false, "filesystem_isolated": false, "runs_as_current_user": true, "project_code_executed": true, "not_a_sandbox": true}}
+}

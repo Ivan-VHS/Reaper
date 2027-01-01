@@ -1,0 +1,161 @@
+# Converted from Python: source-portfolio/OPlague/tools/dry_run.py
+# Target language: Reaper (.rpr)
+
+# Immutable, non-applying driver-operation plans with precondition checks.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: from datetime import datetime, timezone
+# py-import: from typing import Any, Mapping
+make _SHA256_RE := re["compile"]("^[0-9a-f]{64}$", re["IGNORECASE"])
+make _OPERATIONS := ["install", "update", "rollback"]
+make _SIGNATURE_STATES := ["trusted", "unsigned", "invalid", "unknown"]
+make _AUDIT_STATES := ["passed", "warning", "failed", "not-run"]
+# class DryRunError(ValueError)
+# Invalid dry-run input or policy.
+craft _now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _canonical(value) {
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+}
+
+craft _sha(value, label) {
+    if ((not isinstance(value, str)) or (not _SHA256_RE["fullmatch"](value))) {
+        # py-stmt: raise DryRunError(f'{label} must be a 64-character SHA-256 digest')
+    }
+    yield value["lower"]()
+}
+
+craft build_dry_run_plan() {
+    # Build a plan document only. This function never performs system actions.
+    if ((not isinstance(operation, str)) or (not (operation in _OPERATIONS))) {
+        # py-stmt: raise DryRunError(f'operation must be one of {sorted(_OPERATIONS)}')
+    }
+    if ((not isinstance(audit_status, str)) or (not (audit_status in _AUDIT_STATES))) {
+        # py-stmt: raise DryRunError(f'audit_status must be one of {sorted(_AUDIT_STATES)}')
+    }
+    if ((not isinstance(signature_status, str)) or (not (signature_status in _SIGNATURE_STATES))) {
+        # py-stmt: raise DryRunError(f'signature_status must be one of {sorted(_SIGNATURE_STATES)}')
+    }
+    if ((not isinstance(device, Mapping)) or (not isinstance(package, Mapping)) or (not isinstance(match_py, Mapping))) {
+        # py-stmt: raise TypeError('device, package, and match must be JSON objects')
+    }
+    if ((not isinstance(allow_unsigned, bool)) or (not isinstance(require_trusted_signature, bool))) {
+        # py-stmt: raise TypeError('signature policy flags must be booleans')
+    }
+    make instance_id := str((device["get"]("instance_id") or device["get"]("pnp_id") or ""))["strip"]()
+    if ((not instance_id) or (len(instance_id) > 2048)) {
+        # py-stmt: raise DryRunError('device must include a stable instance_id / pnp_id')
+    }
+    make digest := _sha(package["get"]("sha256"), "package.sha256")
+    make inf_digest := pick((inf_sha256 != nothing), _sha(inf_sha256, "inf_sha256"), nothing)
+    make package_name := str((package["get"]("package_id") or package["get"]("file_name") or ""))["strip"]()
+    if (not package_name) {
+        # py-stmt: raise DryRunError('package must include package_id or file_name')
+    }
+    make match_type := match_py["get"]("match_type")
+    if ((not isinstance(match_type, str)) or (not (match_type in ["hardware-id", "compatible-id"])) or (match_py["get"]("matched") != true)) {
+        # py-stmt: raise DryRunError('a confirmed direct Hardware ID or Compatible ID match is required')
+    }
+    make matched_id := match_py["get"]("matched_device_id")
+    make matched_inf_id := match_py["get"]("matched_inf_id")
+    make ids := pick((match_type == "hardware-id"), device["get"]("hardware_ids", []), device["get"]("compatible_ids", []))
+    if ((not isinstance(ids, [list, tuple])) or (not isinstance(matched_id, str)) or (not matched_id["strip"]()) or (not (matched_id["casefold"]() in "{x.casefold() for x in ids if isinstance(x, str)}"))) {
+        # py-stmt: raise DryRunError('match evidence does not belong to the selected device')
+    }
+    make declared_ids := package["get"]("device_ids")
+    if ((not isinstance(declared_ids, [list, tuple])) or (not declared_ids) or (not all("(isinstance(x, str) for x in declared_ids)"))) {
+        # py-stmt: raise DryRunError('package must include device_ids extracted from the selected INF')
+    }
+    if ((not isinstance(matched_inf_id, str)) or (not (matched_inf_id["casefold"]() in "{x.casefold() for x in declared_ids}"))) {
+        # py-stmt: raise DryRunError('matched INF ID is not declared by the selected package')
+    }
+    if (matched_id["casefold"]() != matched_inf_id["casefold"]()) {
+        # py-stmt: raise DryRunError('device and INF match IDs must be exactly equal')
+    }
+    make blockers := []
+    make warnings := []
+    if (audit_status in ["not-run", "failed"]) {
+        make _ := blockers["append"]("package audit state is " ++ text(audit_status))
+    } else {
+        if (audit_status == "warning") {
+            make _ := warnings["append"]("package audit contains warnings and requires operator review")
+        }
+    }
+    if (signature_status == "invalid") {
+        make _ := blockers["append"]("package signature evidence is invalid")
+    } else {
+        if (signature_status == "unsigned") {
+            if (not allow_unsigned) {
+                make _ := blockers["append"]("unsigned package is denied by the active policy")
+            } else {
+                make _ := warnings["append"]("unsigned package explicitly allowed by policy; operator review required")
+            }
+        } else {
+            if (signature_status == "unknown") {
+                if require_trusted_signature {
+                    make _ := blockers["append"]("trusted signature has not been established")
+                } else {
+                    make _ := warnings["append"]("signature status is unknown; authenticity has not been established")
+                }
+            }
+        }
+    }
+    if (match_type == "compatible-id") {
+        make _ := warnings["append"]("candidate matched only a Compatible ID; verify the exact device model and vendor guidance")
+    }
+    if ((inventory_revision != nothing) and (not (isinstance(inventory_revision, str) or (isinstance(inventory_revision, int) and (not isinstance(inventory_revision, bool)) and (inventory_revision >= 0))))) {
+        # py-stmt: raise DryRunError('inventory_revision must be a non-negative integer, string, or null')
+    }
+    make status := pick(blockers, "blocked", "ready-for-review")
+    make execution_supported := ((inf_digest != nothing) and (status == "ready-for-review") and (audit_status == "passed") and (signature_status == "trusted") and (match_type == "hardware-id") and (not warnings))
+    make plan := {"schema": "oplage.driver-operation-plan.v1", "created_at": (created_at or _now()), "operation": operation, "status": status, "will_modify_system": false, "execution_supported": execution_supported, "execution_performed": false, "execution_mode": "explicit-approval-only", "target": {"device_instance_id": instance_id, "device_name": str((device["get"]("name") or ""))[slice_range(0, 1024)], "device_class": str((device["get"]("class") or ""))[slice_range(0, 256)], "package_id": package_name, "package_sha256": digest, "package_version": str((package["get"]("version") or "")), "package_path": str((package["get"]("path") or "")), "inf_path": str((package["get"]("inf_path") or "")), "package_device_ids": list(declared_ids)}, "compatibility_evidence": dict(match_py), "security_evidence": {"audit_status": audit_status, "signature_status": signature_status, "policy": {"allow_unsigned": allow_unsigned, "require_trusted_signature": require_trusted_signature}}, "preconditions": {"package_sha256": digest, "inf_sha256": inf_digest, "device_instance_id": instance_id, "inventory_revision": inventory_revision, "revalidate_before_any_future_apply": true}, "actions": [{"stage": "validate-target", "description": "Verify target device identity and current PnP state", "mutates_system": false}, {"stage": "verify-package", "description": "Recompute SHA-256 and re-check package audit/signature evidence", "mutates_system": false}, {"stage": "review", "description": "Require exact operator confirmation in an elevated session", "mutates_system": false}, {"stage": "backup", "description": "Export the current driver package before changing an existing binding", "mutates_system": true}, {"stage": "apply", "description": "Apply the selected INF through the platform driver-management API", "mutates_system": true}, {"stage": "verify", "description": "Re-query the target device and expected driver state", "mutates_system": false}, {"stage": "rollback", "description": "Restore the exported package when post-apply verification fails", "mutates_system": true}], "warnings": warnings, "blockers": blockers, "limitations": ["This document is a reviewed preview; execution occurs only through the separate managed operation broker", "The Windows backend uses PnPUtil without shell interpolation or force flags", "Physical device reset, firmware flashing, and arbitrary registry editing are not part of this driver workflow", "Direct ID equality is not a Windows SetupAPI rank or compatibility guarantee", "The operating system's driver-signing and installation policy remains the final enforcement gate"]}
+    # py-assign: plan['plan_sha256'] = hashlib.sha256(_canonical(plan)).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](_canonical(plan))["hexdigest"]()
+    yield plan
+}
+
+craft check_plan_freshness(plan) {
+    # Detect stale package/device/inventory evidence before any future apply stage.
+    if ((not isinstance(plan, Mapping)) or (plan["get"]("schema") != "oplage.driver-operation-plan.v1")) {
+        # py-stmt: raise DryRunError('unsupported operation plan')
+    }
+    make preconditions := plan["get"]("preconditions")
+    if (not isinstance(preconditions, Mapping)) {
+        # py-stmt: raise DryRunError('operation plan has no preconditions')
+    }
+    make supplied_plan_digest := plan["get"]("plan_sha256")
+    make unsigned_plan := "{key: value for key, value in plan.items() if key != 'plan_sha256'}"
+    make expected_plan_digest := hashlib["sha256"](_canonical(unsigned_plan))["hexdigest"]()
+    make current_digest := _sha(current_package_sha256, "current_package_sha256")
+    make reasons := []
+    if (supplied_plan_digest != expected_plan_digest) {
+        make _ := reasons["append"]("operation plan content digest is invalid or the plan was modified")
+    }
+    if (plan["get"]("status") != "ready-for-review") {
+        make _ := reasons["append"]("operation plan is blocked or has not passed review gates")
+    }
+    if ((plan["get"]("will_modify_system") != false) or (plan["get"]("execution_performed") != false) or (plan["get"]("execution_mode") != "explicit-approval-only")) {
+        make _ := reasons["append"]("operation plan violates the non-applying preflight contract")
+    }
+    if ((not isinstance(plan["get"]("blockers"), list)) or plan["get"]("blockers")) {
+        make _ := reasons["append"]("operation plan contains blocking policy findings")
+    }
+    if ((not isinstance(current_device_instance_id, str)) or (not current_device_instance_id["strip"]())) {
+        # py-stmt: raise DryRunError('current_device_instance_id must be a non-empty string')
+    }
+    if (current_digest != preconditions["get"]("package_sha256")) {
+        make _ := reasons["append"]("package SHA-256 changed since plan creation")
+    }
+    if (current_device_instance_id["casefold"]() != str(preconditions["get"]("device_instance_id", ""))["casefold"]()) {
+        make _ := reasons["append"]("target device instance ID changed")
+    }
+    make planned_revision := preconditions["get"]("inventory_revision")
+    if ((planned_revision != nothing) and (current_inventory_revision != planned_revision)) {
+        make _ := reasons["append"]("device inventory revision changed")
+    }
+    yield {"schema": "oplage.plan-freshness.v1", "fresh": (not reasons), "status": pick((not reasons), "fresh", "stale"), "reasons": reasons}
+}

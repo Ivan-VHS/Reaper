@@ -1,0 +1,229 @@
+# DAK / Duck OS — RVoid isolated user-space inference service v1.
+# Reaper owns inference and application policy. DAK owns model admission,
+# process isolation, resource limits and capability enforcement.
+# This file plans admission only; it does not spawn a process or execute a model.
+
+make REQUEST_SCHEMA := "dak.neural-inference-request.v2"
+make MODEL_BINDING_SCHEMA := "dak.neural-model-binding.v1"
+make RESULT_SCHEMA := "dak.neural-inference-result.v2"
+make MAX_PROMPT_CHARS := 1048576
+make MAX_OUTPUT_TOKENS := 4096
+make MIN_MEMORY_BYTES := 67108864
+make MAX_MEMORY_BYTES := 8589934592
+make MAX_DEADLINE_MS := 600000
+
+craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+craft valid_digest(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+craft validate_model_binding(binding) {
+    when kind(binding) != "list" or size(binding) != 10 {
+        yield "DAK-NN-BIND-0001: model binding must contain 10 fields"
+    }
+    when binding[0] != MODEL_BINDING_SCHEMA {
+        yield "DAK-NN-BIND-0002: unsupported model binding schema"
+    }
+    when kind(binding[1]) != "text" or size(trim(binding[1])) == 0 or
+        kind(binding[2]) != "text" or size(trim(binding[2])) == 0 {
+        yield "DAK-NN-BIND-0003: model identity and opaque artifact reference are required"
+    }
+    when not valid_digest(binding[3]) or not valid_digest(binding[4]) {
+        yield "DAK-NN-BIND-0004: weights and tokenizer SHA-256 digests are required"
+    }
+    when binding[5] != "reaper.rvoid.native.v1" or binding[6] != "rvoid.checkpoint.v1" {
+        yield "DAK-NN-BIND-0005: model runtime or checkpoint format is unsupported"
+    }
+    when binding[7] != "bound" {
+        yield "DAK-NN-BIND-0006: model is not bound by the trusted artifact service"
+    }
+    when not valid_integer(binding[8], 128, 32768) {
+        yield "DAK-NN-BIND-0007: model context is outside the qualified runtime envelope"
+    }
+    when not valid_integer(binding[9], MIN_MEMORY_BYTES, MAX_MEMORY_BYTES) {
+        yield "DAK-NN-BIND-0008: model memory ceiling is outside the service envelope"
+    }
+    yield ""
+}
+
+craft validate_request(request) {
+    when kind(request) != "list" or size(request) != 11 {
+        yield "DAK-NN-REQ-0101: request must contain 11 fields"
+    }
+    when request[0] != REQUEST_SCHEMA {
+        yield "DAK-NN-REQ-0102: unsupported inference request schema"
+    }
+    when kind(request[1]) != "text" or size(trim(request[1])) == 0 or
+        kind(request[2]) != "text" or size(trim(request[2])) == 0 {
+        yield "DAK-NN-REQ-0103: request and model identifiers are required"
+    }
+    when not contains(["chat", "reasoning", "coding", "summarization", "storyboard_planning", "prompt_enhancement"], request[3]) {
+        yield "DAK-NN-REQ-0104: task is not admitted by the RVoid text service"
+    }
+    when request[4] != "user_cpu" {
+        yield "DAK-NN-REQ-0105: v1 admits unprivileged user CPU execution only"
+    }
+    when kind(request[5]) != "text" or size(trim(request[5])) == 0 or size(request[5]) > MAX_PROMPT_CHARS {
+        yield "DAK-NN-REQ-0106: prompt is empty or exceeds the 1 MiB request bound"
+    }
+    when not valid_integer(request[6], 1, MAX_OUTPUT_TOKENS) {
+        yield "DAK-NN-REQ-0107: output token budget must be in 1..4096"
+    }
+    when not valid_integer(request[7], MIN_MEMORY_BYTES, MAX_MEMORY_BYTES) {
+        yield "DAK-NN-REQ-0108: memory budget must be in 64 MiB..8 GiB"
+    }
+    when not valid_integer(request[8], 100, MAX_DEADLINE_MS) {
+        yield "DAK-NN-REQ-0109: deadline must be in 100..600000 ms"
+    }
+    when request[9] != "local_only" {
+        yield "DAK-NN-REQ-0110: the DAK RVoid service is local-only"
+    }
+    when kind(request[10]) != "list" or len(request[10]) != 1 or request[10][0] != "compute" {
+        yield "DAK-NN-REQ-0111: compute must be the only requested effect"
+    }
+    yield ""
+}
+
+craft validate_result(request, result, binding) {
+    make request_problem := validate_request(request)
+    when request_problem != "" { yield ["ERR", request_problem] }
+    make binding_problem := validate_model_binding(binding)
+    when binding_problem != "" { yield ["ERR", binding_problem] }
+    when kind(result) != "list" or size(result) != 8 or result[0] != RESULT_SCHEMA {
+        yield ["ERR", "DAK-NN-RES-0201: result must use the eight-field v2 result envelope"]
+    }
+    when result[1] != request[1] or result[2] != request[2] {
+        yield ["ERR", "DAK-NN-RES-0202: result request or model identity mismatch"]
+    }
+    when kind(result[3]) != "text" or size(result[3]) > MAX_PROMPT_CHARS {
+        yield ["ERR", "DAK-NN-RES-0203: generated text is invalid or oversized"]
+    }
+    when not valid_integer(result[4], 0, 1048576) or not valid_integer(result[5], 0, request[6]) {
+        yield ["ERR", "DAK-NN-RES-0204: token accounting is invalid"]
+    }
+    when result[6] != binding[3] {
+        yield ["ERR", "DAK-NN-RES-0205: result weights digest does not match the bound artifact"]
+    }
+    when not contains(["not_evaluated", "clear", "needs_review"], result[7]) {
+        yield ["ERR", "DAK-NN-RES-0206: safety state is invalid"]
+    }
+    yield ["OK", {
+        "text": result[3],
+        "model_id": result[2],
+        "weights_sha256": result[6],
+        "safety_state": result[7],
+        "review_required": true,
+        "auto_approval": false
+    }]
+}
+
+craft admit_request(request, binding) {
+    make request_problem := validate_request(request)
+    when request_problem != "" {
+        yield ["DENY", request_problem]
+    }
+    make binding_problem := validate_model_binding(binding)
+    when binding_problem != "" {
+        yield ["DENY", binding_problem]
+    }
+    when request[2] != binding[1] {
+        yield ["DENY", "DAK-NN-REQ-0112: model ID is not present in the trusted model binding"]
+    }
+    when request[6] >= binding[8] {
+        yield ["DENY", "DAK-NN-REQ-0113: output budget leaves no context room for the prompt"]
+    }
+    when request[7] > binding[9] {
+        yield ["DENY", "DAK-NN-REQ-0114: request exceeds the bound model memory ceiling"]
+    }
+    yield ["ALLOW_HOST_ADAPTER_REQUIRED", {
+        "service_id": "svc.neural.inference",
+        "runtime_id": binding[5],
+        "model_id": binding[1],
+        "artifact_ref": binding[2],
+        "weights_sha256": binding[3],
+        "tokenizer_sha256": binding[4],
+        "placement": "user_cpu",
+        "memory_limit_bytes": request[7],
+        "deadline_ms": request[8],
+        "capability_requests": ["process.spawn.userland", "model.store.read", "compute.user_cpu", "ipc.reply"],
+        "denied_effects": ["kernel", "mmio", "dma", "irq", "network", "filesystem.write", "tool_execution", "generated_code_execution"],
+        "execution_status": "HOST_ENFORCEMENT_REQUIRED",
+        "model_output_is_advisory": true,
+        "user_review_required": true
+    }]
+}
+
+export craft service_manifest() {
+    yield {
+        "schema": "dak.system-service-manifest.v1",
+        "service_id": "svc.neural.inference",
+        "display_name": "RVoid Local Neural Inference",
+        "executable_role": "reaper.rvoid.native.v1",
+        "service_class": "isolated_user_space_compute",
+        "transport": "dabi64.ipc",
+        "startup": "on_demand",
+        "model_resolution": "trusted_model_registry_only",
+        "default_privacy": "local_only",
+        "placement": "user_cpu",
+        "requested_capabilities": ["process.spawn.userland", "model.store.read", "compute.user_cpu", "ipc.reply"],
+        "forbidden_capabilities": ["kernel.execute", "device.mmio", "device.dma", "device.irq", "network.connect", "filesystem.write", "tool.execute"],
+        "resource_policy": {
+            "min_memory_bytes": MIN_MEMORY_BYTES,
+            "max_memory_bytes": MAX_MEMORY_BYTES,
+            "max_output_tokens": MAX_OUTPUT_TOKENS,
+            "max_deadline_ms": MAX_DEADLINE_MS,
+            "concurrency": 1
+        },
+        "maturity": "policy_and_service_contract_only"
+    }
+}
+
+export craft neural_backend_catalog() {
+    yield [
+        {
+            "backend_id": "rvoid_native",
+            "runtime_id": "reaper.rvoid.native.v1",
+            "tasks": ["chat", "reasoning", "coding", "summarization", "storyboard_planning", "prompt_enhancement"],
+            "execution": "isolated_user_cpu",
+            "maturity": "runtime_package_and_local_weights_required"
+        },
+        {
+            "backend_id": "imageforge_local",
+            "runtime_id": "reaper.imageforge.diffusers.v1",
+            "tasks": ["image_generation", "image_edit", "inpaint", "outpaint", "upscale", "controlnet"],
+            "execution": "isolated_user_space",
+            "maturity": "separate_media_worker_and_local_models_required"
+        },
+        {
+            "backend_id": "comfyui_local",
+            "runtime_id": "reaper.comfyui.local.v1",
+            "tasks": ["image_generation", "video_generation", "animation"],
+            "execution": "isolated_user_space",
+            "maturity": "workflow_host_adapter_required"
+        },
+        {
+            "backend_id": "whisper_local",
+            "runtime_id": "reaper.whisper.local.v1",
+            "tasks": ["transcription", "speech_recognition"],
+            "execution": "isolated_user_space",
+            "maturity": "adapter_and_local_weights_required"
+        },
+        {
+            "backend_id": "sam_local",
+            "runtime_id": "reaper.sam.local.v1",
+            "tasks": ["segmentation", "object_tracking"],
+            "execution": "isolated_user_space",
+            "maturity": "adapter_and_local_weights_required"
+        },
+        {
+            "backend_id": "onnxruntime_local",
+            "runtime_id": "reaper.onnx.local.v1",
+            "tasks": ["classification", "embeddings", "reranking", "vision"],
+            "execution": "isolated_user_space",
+            "maturity": "separately_qualified_backend_required"
+        }
+    ]
+}

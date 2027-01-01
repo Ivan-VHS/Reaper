@@ -1,0 +1,123 @@
+# Converted from Python: oplague/creative_identity_lexicon.py
+# Target language: Reaper (.rpr)
+
+# Read-only access to the versioned creative identity lexicon.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make LEXICON_SCHEMA := "creative.identity-lexicon/v1"
+make LEXICON_PATH := ((Path(__file__)["resolve"]()["parents"][1] / "federation") / "creative_identity_lexicon.v1.json")
+# class LexiconValidationError(ValueError)
+# Raised when a lexicon document violates its versioned contract.
+# class LexiconGroup
+# py-ann: id: str
+# py-ann: canonical_phrase: str
+# py-ann: domain: str
+# py-ann: relation: str
+# py-ann: entry_count: int
+# class LexiconEntry
+# py-ann: id: str
+# py-ann: group_id: str
+# py-ann: ordinal: int
+# py-ann: label: str
+# py-ann: relation: str
+# class CreativeIdentityLexicon
+# py-ann: groups: tuple[LexiconGroup, ...]
+# py-ann: entries: tuple[LexiconEntry, ...]
+craft CreativeIdentityLexicon__entries_for(self, group_id) {
+    if (not any("(group.id == group_id for group in self.groups)")) {
+        # py-stmt: raise KeyError(group_id)
+    }
+    yield tuple("(entry for entry in self.entries if entry.group_id == group_id)")
+}
+
+craft CreativeIdentityLexicon__entry(self, group_id, ordinal) {
+    each item in self["entries"] {
+        if ((item["group_id"] == group_id) and (item["ordinal"] == ordinal)) {
+            yield item
+        }
+    }
+    # py-stmt: raise KeyError((group_id, ordinal))
+}
+
+craft _required_text(value, field) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise LexiconValidationError(f'{field} must be a non-empty string')
+    }
+    yield value
+}
+
+craft load_lexicon(path) {
+    # Load and validate the local lexicon; no network or write access is used.
+    make source := pick((path != nothing), Path(path), LEXICON_PATH)
+    # py-try
+    make document := json["loads"](source["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise LexiconValidationError(f'cannot read lexicon: {source}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise LexiconValidationError(f'invalid JSON in lexicon: {source}') from error
+    if ((not isinstance(document, dict)) or (document["get"]("schema") != LEXICON_SCHEMA)) {
+        # py-stmt: raise LexiconValidationError('unsupported lexicon schema')
+    }
+    if (document["get"]("version") != "1.0.0") {
+        # py-stmt: raise LexiconValidationError('unsupported lexicon version')
+    }
+    make raw_groups := document["get"]("groups")
+    make raw_entries := document["get"]("entries")
+    if ((not isinstance(raw_groups, list)) or (len(raw_groups) != 5)) {
+        # py-stmt: raise LexiconValidationError('the lexicon must define exactly five groups')
+    }
+    if ((not isinstance(raw_entries, list)) or (len(raw_entries) != 100)) {
+        # py-stmt: raise LexiconValidationError('the lexicon must define exactly one hundred entries')
+    }
+    make groups := []
+    make group_ids := set()
+    each raw in raw_groups {
+        if (not isinstance(raw, dict)) {
+            # py-stmt: raise LexiconValidationError('group records must be objects')
+        }
+        vary group_id := _required_text(raw["get"]("id"), "group.id")
+        if (group_id in group_ids) {
+            # py-stmt: raise LexiconValidationError(f'duplicate group id: {group_id}')
+        }
+        make _ := group_ids["add"](group_id)
+        make count := raw["get"]("entry_count")
+        if ((type(count) != int) or (count != 20)) {
+            # py-stmt: raise LexiconValidationError(f'{group_id} must declare twenty entries')
+        }
+        make _ := groups["append"](LexiconGroup(group_id, _required_text(raw["get"]("canonical_phrase"), "canonical_phrase"), _required_text(raw["get"]("domain"), "domain"), _required_text(raw["get"]("relation"), "relation"), count))
+    }
+    make entries := []
+    make seen_ids := set()
+    make ordinals := "{group_id: set() for group_id in group_ids}"
+    each raw in raw_entries {
+        if (not isinstance(raw, dict)) {
+            # py-stmt: raise LexiconValidationError('entry records must be objects')
+        }
+        make entry_id := _required_text(raw["get"]("id"), "entry.id")
+        vary group_id := _required_text(raw["get"]("group_id"), "entry.group_id")
+        make ordinal := raw["get"]("ordinal")
+        if (not (group_id in group_ids)) {
+            # py-stmt: raise LexiconValidationError(f'unknown group id: {group_id}')
+        }
+        if (entry_id in seen_ids) {
+            # py-stmt: raise LexiconValidationError(f'duplicate entry id: {entry_id}')
+        }
+        if ((type(ordinal) != int) or (not ((1 <= ordinal) and (ordinal <= 20)))) {
+            # py-stmt: raise LexiconValidationError(f'invalid ordinal in {entry_id}')
+        }
+        if (ordinal in ordinals[group_id]) {
+            # py-stmt: raise LexiconValidationError(f'duplicate ordinal {ordinal} in {group_id}')
+        }
+        make _ := seen_ids["add"](entry_id)
+        make _ := ordinals[group_id]["add"](ordinal)
+        make _ := entries["append"](LexiconEntry(entry_id, group_id, ordinal, _required_text(raw["get"]("label"), "entry.label"), _required_text(raw["get"]("relation"), "entry.relation")))
+    }
+    if any("(values != set(range(1, 21)) for values in ordinals.values())") {
+        # py-stmt: raise LexiconValidationError('each group must contain ordinals 1 through 20')
+    }
+    make _ := entries["sort"]("lambda item: (item.group_id, item.ordinal)")
+    yield CreativeIdentityLexicon(tuple(groups), tuple(entries))
+}

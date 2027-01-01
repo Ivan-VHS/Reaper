@@ -1,0 +1,19 @@
+# Sovereign Beat 77 adapter: policy remains canonical in Reaper.
+# VentuSample consumes decisions; this bridge performs no DSP or file I/O.
+import "../../_deps/Reaper/ecosystem/ventusample/sovereign_beat_77_v1.rpr" as policy
+
+export craft sovereign_beat_catalog() {
+    yield policy["sovereign_beat_catalog"]()
+}
+
+export craft sovereign_beat_plan_valid(plan) {
+    yield policy["sovereign_beat_plan_valid"](plan)
+}
+
+export craft sovereign_beat_coverage_count(plan) {
+    yield policy["sovereign_beat_coverage_count"](plan)
+}
+
+export craft sovereign_beat_admission(plan) {
+    yield policy["sovereign_beat_admission"](plan)
+}

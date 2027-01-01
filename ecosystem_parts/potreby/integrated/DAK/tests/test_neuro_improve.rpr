@@ -1,0 +1,136 @@
+# Converted from Python: integrated/DAK/tests/test_neuro_improve.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make REPOSITORY_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((REPOSITORY_ROOT / "agent")))
+# py-import: import neuro_improve
+# class NeuroImproveTests(unittest.TestCase)
+# @classmethod
+craft NeuroImproveTests__setUpClass(cls) {
+    make compiler := (shutil["which"]("cc") or shutil["which"]("clang") or shutil["which"]("gcc"))
+    if (not compiler) {
+        # py-stmt: raise unittest.SkipTest('a C compiler is required for the native-gate integration tests')
+    }
+    # py-assign: cls.temp_root = Path(tempfile.mkdtemp(prefix='dak-neuro-tests-'))
+    vary _tmp_assign := Path(tempfile["mkdtemp"]("dak-neuro-tests-"))
+    if (os["name"] == "nt") {
+        # py-assign: cls.library = cls.temp_root / 'dak_neuro_policy.dll'
+        change _tmp_assign := (cls["temp_root"] / "dak_neuro_policy.dll")
+        vary command := [compiler, "-shared", "-DDAK_NEURO_POLICY_BUILD", "-I", str((REPOSITORY_ROOT / "include")), str(((REPOSITORY_ROOT / "src") / "neuro_policy.c")), "-o", str(cls["library"])]
+    } else {
+        if (sys["platform"] == "darwin") {
+            # py-assign: cls.library = cls.temp_root / 'libdak_neuro_policy.dylib'
+            change _tmp_assign := (cls["temp_root"] / "libdak_neuro_policy.dylib")
+            vary command := [compiler, "-dynamiclib", "-fPIC", "-DDAK_NEURO_POLICY_BUILD", "-I", str((REPOSITORY_ROOT / "include")), str(((REPOSITORY_ROOT / "src") / "neuro_policy.c")), "-o", str(cls["library"])]
+        } else {
+            # py-assign: cls.library = cls.temp_root / 'libdak_neuro_policy.so'
+            change _tmp_assign := (cls["temp_root"] / "libdak_neuro_policy.so")
+            vary command := [compiler, "-shared", "-fPIC", "-DDAK_NEURO_POLICY_BUILD", "-I", str((REPOSITORY_ROOT / "include")), str(((REPOSITORY_ROOT / "src") / "neuro_policy.c")), "-o", str(cls["library"])]
+        }
+    }
+    make built := subprocess["run"](command, true, true, false)
+    if (built["returncode"] != 0) {
+        # py-stmt: raise RuntimeError(f'native policy test library did not build: {built.stderr}')
+    }
+    # py-assign: cls.gate = neuro_improve.NativeGate(cls.library)
+    change _tmp_assign := neuro_improve["NativeGate"](cls["library"])
+}
+
+# @classmethod
+craft NeuroImproveTests__tearDownClass(cls) {
+    make _ := shutil["rmtree"](cls["temp_root"], true)
+}
+
+craft NeuroImproveTests__test_native_gate_distinguishes_safe_and_protected_code(self) {
+    make safe := self["gate"]["check"]("agent/neuro_improve.py", 100, 1)
+    make protected := self["gate"]["check"]("kernel/core/page.c", 100, 1)
+    make rejected := self["gate"]["check"]("../secrets.py", 100, 1)
+    make _ := self["assertEqual"](safe["decision"], 1)
+    make _ := self["assertEqual"](protected["decision"], 2)
+    make _ := self["assertEqual"](rejected["decision"], 0)
+}
+
+craft NeuroImproveTests__test_secret_redaction(self) {
+    make source := "API_KEY = \"sk-example-secret-value\"\nAuthorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz123456\n"
+    make safe := neuro_improve["redact_secrets"](source)
+    make _ := self["assertNotIn"]("sk-example-secret-value", safe)
+    make _ := self["assertNotIn"]("ghp_abcdefghijklmnopqrstuvwxyz123456", safe)
+    make _ := self["assertIn"]("[REDACTED]", safe)
+}
+
+craft NeuroImproveTests__test_endpoint_requires_tls_for_remote_provider(self) {
+    # py-with: self.assertRaises(RuntimeError)
+    make _ := neuro_improve["validate_endpoint"]("http://example.com/v1/chat/completions")
+    make _ := self["assertEqual"](neuro_improve["validate_endpoint"]("http://127.0.0.1:9000/v1/chat/completions"), "http://127.0.0.1:9000/v1/chat/completions")
+}
+
+craft NeuroImproveTests__test_patch_validator_accepts_only_existing_safe_source(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-neuro-repo-')
+    make root := Path(directory)
+    make _ := subprocess["run"](["git", "init", "-q"], root, true)
+    make _ := subprocess["run"](["git", "config", "user.email", "neuro-test@example.invalid"], root, true)
+    make _ := subprocess["run"](["git", "config", "user.name", "DAK Neuro Tests"], root, true)
+    make _ := (root / "src")["mkdir"]()
+    make source := ((root / "src") / "sample.py")
+    make _ := source["write_text"]("value = 1\n", "utf-8")
+    make _ := subprocess["run"](["git", "add", "src/sample.py"], root, true)
+    make _ := subprocess["run"](["git", "commit", "-qm", "baseline"], root, true)
+    vary patch := "diff --git a/src/sample.py b/src/sample.py\nindex 4d8b3b2..2d8b4be 100644\n--- a/src/sample.py\n+++ b/src/sample.py\n@@ -1 +1 @@\n-value = 1\n+value = 2\n"
+    change patch := patch["replace"]("index 4d8b3b2..2d8b4be 100644\n", "")
+    make paths := neuro_improve["validate_patch"](patch, root, self["gate"])
+    make _ := self["assertEqual"](paths, ["src/sample.py"])
+}
+
+craft NeuroImproveTests__test_patch_headers_cannot_redirect_to_another_file(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-neuro-repo-')
+    make root := Path(directory)
+    make _ := subprocess["run"](["git", "init", "-q"], root, true)
+    make patch := "diff --git a/src/safe.py b/src/safe.py\n--- a/kernel/protected.c\n+++ b/kernel/protected.c\n@@ -1 +1 @@\n-old\n+new\n"
+    # py-with: self.assertRaises(RuntimeError)
+    make _ := neuro_improve["validate_patch"](patch, root, self["gate"])
+}
+
+craft NeuroImproveTests__test_patch_validator_rejects_traversal_and_protected_areas(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-neuro-repo-')
+    make root := Path(directory)
+    make _ := subprocess["run"](["git", "init", "-q"], root, true)
+    each path in ["../outside.py", "kernel/secret.c", ".github/workflows/ci.py"] {
+        make patch := "diff --git a/" ++ text(path) ++ " b/" ++ text(path) ++ "\n--- a/" ++ text(path) ++ "\n+++ b/" ++ text(path) ++ "\n@@ -1 +1 @@\n-old\n+new\n"
+        # py-with: self.subTest(path=path), self.assertRaises(RuntimeError)
+        make _ := neuro_improve["validate_patch"](patch, root, self["gate"])
+    }
+}
+
+craft NeuroImproveTests__test_patch_apply_requires_exact_hash_and_unchanged_head(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-neuro-apply-')
+    make root := Path(directory)
+    make _ := subprocess["run"](["git", "init", "-q"], root, true)
+    make _ := subprocess["run"](["git", "config", "user.email", "neuro-test@example.invalid"], root, true)
+    make _ := subprocess["run"](["git", "config", "user.name", "DAK Neuro Tests"], root, true)
+    make _ := (root / "src")["mkdir"]()
+    make _ := ((root / "src") / "sample.py")["write_text"]("value = 1\n", "utf-8")
+    make _ := subprocess["run"](["git", "add", "src/sample.py"], root, true)
+    make _ := subprocess["run"](["git", "commit", "-qm", "baseline"], root, true)
+    make head := subprocess["run"](["git", "rev-parse", "HEAD"], root, true, true, true)["stdout"]["strip"]()
+    make patch := "diff --git a/src/sample.py b/src/sample.py\n--- a/src/sample.py\n+++ b/src/sample.py\n@@ -1 +1 @@\n-value = 1\n+value = 7\n"
+    make digest := hashlib["sha256"](patch["encode"]("utf-8"))["hexdigest"]()
+    make proposal := {"schema": "dak.neuro-proposal.v1", "base_commit": head, "patch": patch, "patch_sha256": digest, "patch_paths": ["src/sample.py"]}
+    # py-with: self.assertRaises(RuntimeError)
+    make _ := neuro_improve["apply_proposal"](root, proposal, ("0" * 64), self["gate"])
+    make changed_paths := neuro_improve["apply_proposal"](root, proposal, digest, self["gate"])
+    make _ := self["assertEqual"](changed_paths, ["src/sample.py"])
+    make _ := self["assertEqual"](((root / "src") / "sample.py")["read_text"]("utf-8"), "value = 7\n")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

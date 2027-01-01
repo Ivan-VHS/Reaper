@@ -1,0 +1,33 @@
+import "policy/specs/kernel/power_management.rpr" as power
+
+assert(power["pressure_index"](600, 400, 300, 500) == 450, "pressure index is deterministic")
+assert(power["pressure_index"](1001, 400, 300, 500) == -1, "pressure range is checked")
+
+assert(power["choose_profile"](300, 300, 700, true, false, false, 850, 100, 850) == "balanced", "balanced profile is default")
+assert(power["choose_profile"](900, 900, 50, true, false, true, 850, 100, 850) == "thermal_guard", "thermal guard has highest priority")
+assert(power["choose_profile"](900, 700, 50, true, false, true, 850, 100, 850) == "performance", "latency-sensitive work precedes battery policy")
+assert(power["choose_profile"](500, 700, 50, true, false, false, 850, 100, 850) == "ultra_survival", "low battery selects survival profile")
+assert(power["choose_profile"](900, 700, 500, true, false, false, 850, 100, 850) == "eco", "high resource pressure selects eco")
+assert(power["choose_profile"](500, -1, -1, false, false, false, 850, 100, 850) == "balanced", "missing metrics do not fabricate pressure")
+
+assert(power["timer_slack_ms"]("performance", false, 250) == 0, "performance has no timer slack")
+assert(power["timer_slack_ms"]("balanced", true, 250) == 0, "deadline bypasses timer coalescing")
+assert(power["timer_slack_ms"]("balanced", false, 1) == 1, "balanced timer slack respects configured ceiling")
+assert(power["timer_slack_ms"]("eco", false, 10) == 10, "timer slack respects configured ceiling")
+assert(power["timer_slack_ms"]("ultra_survival", false, 250) == 100, "survival slack is bounded")
+assert(power["timer_slack_ms"]("invalid", false, 250) == -1, "unknown profile rejected")
+
+assert(power["owned_worker_quantization_allowed"](true, 3, 4096, "power.owned-workers"), "owned worker group requires exact capability")
+assert(not power["owned_worker_quantization_allowed"](true, 3, 4096, "process.freeze"), "foreign process freezing is not supported")
+assert(not power["owned_worker_quantization_allowed"](true, 5000, 4096, "power.owned-workers"), "worker count is bounded")
+
+assert(power["idle_admission"](true, 0, false, 0, 0, 0, 0, 0, false, 100, 200) == "idle-backend-recheck-required", "idle still requires hardware recheck")
+assert(power["idle_admission"](true, 0, false, 0, 1, 0, 0, 0, false, 100, 200) == "deny-idle", "pending interrupt blocks idle")
+assert(power["idle_admission"](true, 1, false, 0, 0, 0, 0, 0, false, 100, 200) == "deny-idle", "runnable work blocks idle")
+
+assert(power["apply_admission"](false, false, "power.policy.apply", true, 1, 1) == "deny-no-consent", "apply defaults to explicit consent")
+assert(power["apply_admission"](true, false, "power.policy.apply", true, 1, 1) == "allow-adapter-validation", "confirmed policy reaches capability adapter")
+assert(power["apply_admission"](true, false, "power.policy.apply", false, 1, 1) == "deny-no-rollback", "non-transactional adapter is denied")
+assert(power["apply_admission"](true, false, "power.policy.apply", true, 2, 1) == "deny-stale-generation", "stale generation is denied")
+
+emit("DAK_AETHER_2X_POWER_POLICY_V1:PASS")

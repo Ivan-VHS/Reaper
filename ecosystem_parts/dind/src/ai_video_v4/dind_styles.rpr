@@ -1,0 +1,94 @@
+# DIND visual profiles and camera language for prompt-driven video creation.
+# Style values condition model requests; the selected provider still determines render output.
+
+export craft style_prompt(style_id) {
+    when style_id == "anime" or style_id == "anime_cinematic" {
+        yield "premium Japanese 2D anime production, coherent character model sheets, clean expressive line art, controlled cel shading, deliberate key animation, accurate facial construction, layered painted backgrounds, cinematic composition"
+    }
+    when style_id == "anime_action" {
+        yield "high-end action anime, readable fight choreography, strong pose silhouettes, clear screen direction, controlled smear frames, impact timing, consistent character model, dynamic but legible camera blocking"
+    }
+    when style_id == "anime_slice_of_life" {
+        yield "polished slice-of-life anime, nuanced facial acting, natural body language, detailed painted environments, restrained camera movement, soft atmospheric light, stable character proportions"
+    }
+    when style_id == "film" or style_id == "live_action_cinema" {
+        yield "cinematic live-action feature-film language, physically plausible materials and lighting, motivated camera movement, controlled depth of field, natural motion blur, coherent production design, filmic highlight rolloff"
+    }
+    when style_id == "cartoon" {
+        yield "high-end animated cartoon, readable silhouettes, appealing shape language, expressive poses, clear staging, consistent character proportions, polished 2D or 3D animation"
+    }
+    when style_id == "hybrid_2d_3d" or style_id == "stylized_3d" {
+        yield "hybrid 2D and 3D animation, hand-authored line work over dimensional forms, coherent lighting, stable material response, graphic composition, deliberate camera language"
+    }
+    when style_id == "photorealistic" {
+        yield "photorealistic cinematic image-making, physically plausible surfaces, restrained lens response, natural motion, believable lighting, coherent exposure and realistic detail"
+    }
+    when style_id == "stop_motion" {
+        yield "premium stop-motion animation, tactile miniature sets, handcrafted puppet surfaces, deliberate pose-to-pose motion, practical shadows, controlled frame cadence, visible material character"
+    }
+    when style_id == "motion_graphics" {
+        yield "premium motion design, precise graphic timing, clean vector geometry, controlled transitions, strong typographic hierarchy, intentional kinetic composition, coherent design system"
+    }
+    when style_id == "documentary" {
+        yield "documentary visual language, observational framing, naturalistic light, credible camera movement, truthful environments, restrained grading, clear visual evidence and continuity"
+    }
+    when style_id == "commercial" {
+        yield "premium commercial cinematography, polished product and talent presentation, controlled highlights, refined art direction, deliberate camera choreography, clean brand-safe composition"
+    }
+    when style_id == "music_video" {
+        yield "music video visual language, rhythmic visual motifs, expressive camera movement, controlled performance blocking, cohesive art direction, synchronized visual energy"
+    }
+    when style_id == "game_cinematic" {
+        yield "AAA game cinematic, high-fidelity real-time or offline rendering aesthetic, readable action, coherent world design, physically based materials, dramatic but legible camera movement"
+    }
+    when style_id == "watercolor_story" {
+        yield "hand-painted watercolor animation, expressive pigment edges, paper texture, controlled color blooms, consistent character design, elegant painted backgrounds and gentle motion"
+    }
+    when style_id == "noir" {
+        yield "cinematic noir, sculpted shadow, motivated practical lighting, atmospheric depth, restrained monochrome or selective color, deliberate negative space and controlled camera movement"
+    }
+    when style_id == "social_video" {
+        yield "mobile-first social video, immediate subject readability, strong first-frame hook, clear visual hierarchy, decisive pacing, safe title areas and platform-aware composition"
+    }
+    when style_id == "tutorial" {
+        yield "instructional video, clear step-by-step visual staging, readable demonstrations, stable framing, unobstructed details, consistent lighting and precise action continuity"
+    }
+    when style_id == "experimental" {
+        yield "experimental audiovisual art direction, intentional material and motion exploration, coherent visual motifs, controlled abstraction, consistent temporal grammar"
+    }
+    otherwise {
+        yield "custom visual direction, preserve the supplied art direction and reference images exactly"
+    }
+}
+
+export craft camera_prompt(camera_id) {
+    when camera_id == "locked" { yield "locked-off camera, no unintended camera drift" }
+    when camera_id == "dolly_in" { yield "smooth controlled dolly in, stable horizon, constant subject identity" }
+    when camera_id == "dolly_out" { yield "smooth controlled dolly out, stable horizon, constant subject identity" }
+    when camera_id == "tracking" { yield "motivated tracking shot, stable subject framing, coherent parallax" }
+    when camera_id == "crane" { yield "controlled crane movement, continuous spatial orientation, stable perspective" }
+    when camera_id == "orbit" { yield "measured camera orbit, preserve subject scale and scene geometry" }
+    when camera_id == "handheld" { yield "restrained handheld camera, intentional operator motion, no random jitter" }
+    when camera_id == "pan" { yield "controlled horizontal pan, consistent horizon and screen direction" }
+    when camera_id == "tilt" { yield "controlled vertical tilt, preserve spatial orientation and lens perspective" }
+    when camera_id == "whip_pan" { yield "motivated whip pan with controlled directional blur and stable landing composition" }
+    when camera_id == "drone" { yield "smooth aerial drone movement, coherent altitude change, stable horizon and parallax" }
+    when camera_id == "first_person" { yield "stable first-person camera, deliberate head movement, consistent spatial landmarks" }
+    when camera_id == "push_in" { yield "subtle optical or physical push-in, stable subject proportions and focus transition" }
+    when camera_id == "rack_focus" { yield "controlled rack focus between motivated focal planes, stable camera and scene geometry" }
+    otherwise { yield "cinematic camera movement following the shot description" }
+}
+
+export craft baseline_negative_prompt() {
+    yield "identity drift, character redesign, costume change, face change, inconsistent proportions, extra limbs, missing limbs, extra fingers, fused fingers, broken joints, unstable anatomy, duplicate subject, temporal flicker, frame-to-frame texture popping, ghosting, unintended morphing, warped geometry, unstable background, random camera shake, inconsistent shadows, compression artifacts, unreadable text, watermark, logo"
+}
+
+export craft supported_style_ids() {
+    yield [
+        "anime", "anime_cinematic", "anime_action", "anime_slice_of_life",
+        "film", "live_action_cinema", "cartoon", "hybrid_2d_3d", "stylized_3d",
+        "photorealistic", "stop_motion", "motion_graphics", "documentary",
+        "commercial", "music_video", "game_cinematic", "watercolor_story",
+        "noir", "social_video", "tutorial", "experimental", "custom"
+    ]
+}

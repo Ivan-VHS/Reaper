@@ -1,0 +1,29 @@
+# Converted from Python: automation/reaper/create_fixtures.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+if (not (str(ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(ROOT))
+}
+# py-import: from tools.federation import build_device_snapshot
+make OUTPUT := ((ROOT / "build") / "reaper-fixtures")
+make KEY := "b'reaper-language-fixture-key-2026-11'"
+craft main() {
+    make _ := OUTPUT["mkdir"](true, true)
+    make baseline_devices := [{"InstanceId": "PCI\\VEN_1234&DEV_5678\\SYNTH-GPU-A", "FriendlyName": "Synthetic GPU A", "Class": "Display", "Status": "OK", "Problem": 0}, {"InstanceId": "USB\\VID_1234&PID_5678\\SYNTH-USB-B", "FriendlyName": "Synthetic USB Device B", "Class": "USB", "Status": "OK", "Problem": 0}]
+    make candidate_devices := [{"InstanceId": "PCI\\VEN_1234&DEV_5678\\SYNTH-GPU-A", "FriendlyName": "Synthetic GPU A", "Class": "Display", "Status": "OK", "Problem": 0}, {"InstanceId": "USB\\VID_1234&PID_5678\\SYNTH-USB-B", "FriendlyName": "Synthetic USB Device B", "Class": "USB", "Status": "Error", "Problem": 28}, {"InstanceId": "PCI\\VEN_4321&DEV_8765\\SYNTH-NET-C", "FriendlyName": "Synthetic Network Device C", "Class": "Net", "Status": "OK", "Problem": 0}]
+    make snapshots := {"baseline": build_device_snapshot(baseline_devices, "2026-11-22T00:00:00Z", "synthetic-ci-fixture", KEY), "candidate": build_device_snapshot(candidate_devices, "2026-11-22T00:01:00Z", "synthetic-ci-fixture", KEY)}
+    each _item in snapshots["items"]() {
+        make destination := (OUTPUT / "oplage-" ++ text(name) ++ ".json")
+        make _ := destination["write_text"]((json["dumps"](snapshot, false, true, 2) + "\n"), "utf-8")
+    }
+    emit "Created two deterministic synthetic OPlague snapshots; no host inventory was queried."
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

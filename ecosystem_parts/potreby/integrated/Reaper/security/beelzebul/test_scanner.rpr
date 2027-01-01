@@ -1,0 +1,120 @@
+# Converted from Python: integrated/Reaper/security/beelzebul/test_scanner.py
+# Target language: Reaper (.rpr)
+
+# Regression, privacy and deterministic fuzz tests for Beelzebul.
+# py-import: from __future__ import annotations
+# py-import: import json, random, unittest
+# py-import: from pathlib import Path
+# py-import: from federation import ADAPTER_FILES, FILES as FEDERATION_FILES
+# py-import: from scanner import correlate, inspect_file, score_findings, validate_policy, workflow_has_unscoped_write, VERSION
+# class ScannerRegressionTests(unittest.TestCase)
+craft ScannerRegressionTests__test_secret_is_detected_but_never_echoed(self) {
+    make fake := ("ghp_" + ("A" * 40))
+    make findings := inspect_file("src/config.py", (("ACCESS_TOKEN = \"" + fake) + "\"\n")["encode"](), 2097152)
+    make encoded := json["dumps"](findings)
+    make _ := self["assertTrue"](any("(x['rule_id'] == 'A01' for x in findings)"))
+    make _ := self["assertNotIn"](fake, encoded)
+    make _ := self["assertTrue"](all("('sample' not in x for x in findings)"))
+}
+
+craft ScannerRegressionTests__test_invisible_controls_and_conflict_markers(self) {
+    make source := (("value = 1\n" + "name = 'x'‮\n") + "<<<<<<< branch\n")
+    make ids := "{x['rule_id'] for x in inspect_file('src/module.py', source.encode('utf-8'), 2097152)}"
+    make _ := self["assertIn"]("A05", ids)
+    make _ := self["assertIn"]("A08", ids)
+}
+
+craft ScannerRegressionTests__test_unsafe_process_sink_is_classified(self) {
+    make findings := inspect_file("src/runner.py", "b'subprocess.run(command, shell=True)\\n'", 2097152)
+    make _ := self["assertIn"]("M02", "{x['rule_id'] for x in findings}")
+}
+
+craft ScannerRegressionTests__test_oversize_guard_is_bounded(self) {
+    make _ := self["assertEqual"](inspect_file("src/blob.py", ("b'x'" * 128), 64)[0]["rule_id"], "A10")
+}
+
+craft ScannerRegressionTests__test_seeded_fuzz_inputs_do_not_crash_parser(self) {
+    make rng := random["Random"](20261121)
+    make alphabet := "b'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789{}[]()\\'\\\\\";:=_+-*/\\\\\\\\ \\t\\n'"
+    each index in range(300) {
+        make payload := bytes("(rng.choice(alphabet) for _ in range(rng.randrange(0, 2048)))")
+        make _ := inspect_file("fuzz/" ++ text(index) ++ ".py", payload, 4096)
+    }
+}
+
+craft ScannerRegressionTests__test_risk_score_is_stable(self) {
+    make findings := [{"severity": "high"}, {"severity": "medium"}, {"severity": "low"}]
+    make _ := self["assertEqual"](score_findings(findings, {}), score_findings(findings, {}))
+    make _ := self["assertEqual"](score_findings(findings, {})["risk_score"], 18)
+}
+
+craft ScannerRegressionTests__test_correlations_ignore_scanner_and_policy_metadata(self) {
+    make findings := []
+    make sources := {"security/beelzebul/scanner.py": "password token sha1 logger.info(value)", ".beelzebul/policy.v1.json": "{\"password\": \"token\", \"sha1\": \"auth\"}"}
+    make _ := correlate(findings, sources, set(sources))
+    make _ := self["assertFalse"]("[item for item in findings if item['rule_id'].startswith('Q')]")
+}
+
+craft ScannerRegressionTests__test_secret_log_correlation_requires_same_line_evidence(self) {
+    make unrelated := []
+    make _ := correlate(unrelated, {"src/module.py": "token = read_token()\nlogger.info('request complete')"})
+    make _ := self["assertFalse"]("[item for item in unrelated if item['rule_id'] == 'Q05']")
+    make direct := []
+    make source := ("logger" + ".info('token=%s', token)")
+    make _ := correlate(direct, {"src/module.py": source})
+    make _ := self["assertTrue"]("[item for item in direct if item['rule_id'] == 'Q05']")
+}
+
+craft ScannerRegressionTests__test_repository_correlation_uses_only_changed_files(self) {
+    make findings := [{"rule_id": "M01", "path": "legacy/a.py", "severity": "high"}, {"rule_id": "M01", "path": "legacy/b.py", "severity": "high"}, {"rule_id": "M01", "path": "legacy/c.py", "severity": "high"}, {"rule_id": "M01", "path": "legacy/d.py", "severity": "high"}]
+    make _ := correlate(findings, {}, set())
+    make _ := self["assertFalse"]("[item for item in findings if item['rule_id'] == 'Q14']")
+}
+
+craft ScannerRegressionTests__test_release_write_permission_is_tag_gated_and_job_scoped(self) {
+    make safe_release := "permissions:\n  contents: read\njobs:\n  build-windows:\n    runs-on: windows-latest\n  publish-release:\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: build-windows\n    permissions:\n      contents: write\n"
+    make broad_release := safe_release["replace"]("if: startsWith(github.ref, 'refs/tags/')", "if: always()")
+    make writable_build := safe_release["replace"]("  build-windows:\n    runs-on: windows-latest", "  build-windows:\n    permissions:\n      contents: write\n    runs-on: windows-latest")
+    make global_write := safe_release["replace"]("  contents: read", "  contents: write")
+    make global_write_all := safe_release["replace"]("  contents: read", "  permissions: write-all")
+    make job_write_all := safe_release["replace"]("  build-windows:\n    runs-on: windows-latest", "  build-windows:\n    permissions:\n      permissions: write-all\n    runs-on: windows-latest")
+    make _ := self["assertFalse"](workflow_has_unscoped_write(safe_release))
+    make _ := self["assertTrue"](workflow_has_unscoped_write(broad_release))
+    make _ := self["assertTrue"](workflow_has_unscoped_write(writable_build))
+    make _ := self["assertTrue"](workflow_has_unscoped_write(global_write))
+    make _ := self["assertTrue"](workflow_has_unscoped_write(global_write_all))
+    make _ := self["assertTrue"](workflow_has_unscoped_write(job_write_all))
+}
+
+craft ScannerRegressionTests__test_auto_merge_write_permission_requires_independent_review(self) {
+    make safe_auto_merge := "permissions:\n  contents: read\njobs:\n  validate:\n    permissions:\n      contents: read\n  sanitizer:\n    permissions:\n      contents: read\n  auto-merge:\n    if: github.event_name != 'workflow_dispatch' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository\n    needs: [validate, sanitizer]\n    permissions:\n      actions: read\n      contents: write\n      pull-requests: write\n    steps:\n      - name: Wait for every pull-request workflow on the validated head\n        env:\n          EXPECTED_HEAD_SHA: sha\n      - name: Confirm validated PR head is unchanged\n      - name: Require independent current-head approval and resolved review threads\n        env:\n          REVIEW_STATE: missing-current-head-human-approval\n        run: |\n          reviewThreads(first: 100) { nodes { isResolved } }\n      - name: Enable squash auto-merge\n"
+    make unsafe_auto_merge := safe_auto_merge["replace"]("Require independent current-head approval and resolved review threads", "Approve without reviewer checks")
+    make _ := self["assertFalse"](workflow_has_unscoped_write(safe_auto_merge))
+    make _ := self["assertTrue"](workflow_has_unscoped_write(unsafe_auto_merge))
+}
+
+craft ScannerRegressionTests__test_policy_contract_has_66_unique_rules(self) {
+    make findings := []
+    make policy := validate_policy(Path(__file__)["resolve"]()["parents"][2], findings)
+    make _ := self["assertEqual"](policy["get"]("codex"), "BEELZEBUL-66")
+    make _ := self["assertFalse"]("[x for x in findings if x['rule_id'] == 'G01']")
+}
+
+craft ScannerRegressionTests__test_shared_scanner_contract_version(self) {
+    make _ := self["assertEqual"](VERSION, "1.1.0")
+}
+
+craft ScannerRegressionTests__test_federation_compares_only_shared_core_artifacts(self) {
+    make _ := self["assertIn"]("security/beelzebul/scanner.py", FEDERATION_FILES)
+    make _ := self["assertIn"]("security/beelzebul/test_scanner.py", FEDERATION_FILES)
+    make _ := self["assertIn"]("security/beelzebul.v1.json", FEDERATION_FILES)
+    make _ := self["assertIn"]("schemas/beelzebul.security.v1.schema.json", FEDERATION_FILES)
+    make _ := self["assertNotIn"]("docs/BEELZEBUL.md", FEDERATION_FILES)
+    make _ := self["assertNotIn"](".github/workflows/beelzebul.yml", FEDERATION_FILES)
+    make _ := self["assertIn"]("docs/BEELZEBUL.md", ADAPTER_FILES)
+    make _ := self["assertIn"](".github/workflows/beelzebul.yml", ADAPTER_FILES)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

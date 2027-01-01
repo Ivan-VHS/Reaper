@@ -1,0 +1,10 @@
+# Converted from Swift: native-autofill/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+vary package := Package(name: "VentuNativeAutoFill", products: [.library(name: "VentuAutoFillSwift", targets: ["VentuAutoFillSwift"])], targets: [
+ # swift: .target(name: "VentuAutoFillCore", path: "Sources/VentuAutoFillCore", publicHeadersPath: "include", cSettings: [.unsafeFlags(["-std=c11"])]),
+ # swift: .target(name: "VentuAutoFillSwift", dependencies: ["VentuAutoFillCore"], path: "Sources/VentuAutoFillSwift"),
+ # swift: .testTarget(name: "VentuAutoFillSwiftTests", dependencies: ["VentuAutoFillSwift"], path: "Tests/VentuAutoFillSwiftTests")
+# swift: ])

@@ -1,0 +1,29 @@
+# Duck OS privacy policy regression tests in Reaper.
+import "../../integrations/reaper/user_session_privacy.rpr" as privacy
+
+assert(privacy["session_analytics_permitted"](true, true, true, true, true, false, false, false, false, 7, 30), "explicit local anonymous aggregate metrics may pass")
+assert(not privacy["session_analytics_permitted"](false, true, true, true, true, false, false, false, false, 7, 30), "no consent denies analytics")
+assert(not privacy["session_analytics_permitted"](true, true, true, true, true, true, false, false, false, 7, 30), "opt-out wins")
+assert(not privacy["session_analytics_permitted"](true, true, true, true, true, false, true, false, false, 7, 30), "keystroke capture is prohibited")
+assert(not privacy["session_analytics_permitted"](true, true, true, true, true, false, false, true, false, 7, 30), "screen recording is prohibited")
+assert(not privacy["session_analytics_permitted"](true, true, true, true, true, false, false, false, true, 7, 30), "content capture is prohibited")
+assert(not privacy["session_analytics_permitted"](true, true, true, true, true, false, false, false, false, 31, 30), "retention must be bounded")
+
+assert(privacy["support_bundle_export_permitted"](true, true, true, false, false, false, 512, 4096), "sanitized user-requested support bundle may pass")
+assert(not privacy["support_bundle_export_permitted"](false, true, true, false, false, false, 512, 4096), "support export requires explicit action")
+assert(not privacy["support_bundle_export_permitted"](true, true, false, false, false, false, 512, 4096), "unsanitized bundle must fail")
+assert(not privacy["support_bundle_export_permitted"](true, true, true, true, false, false, 512, 4096), "auth tokens must not be exported")
+assert(not privacy["support_bundle_export_permitted"](true, true, true, false, false, true, 512, 4096), "memory dumps are not attached")
+assert(not privacy["support_bundle_export_permitted"](true, true, true, false, false, false, 4097, 4096), "support archive size must be bounded")
+
+assert(privacy["local_log_record_permitted"](true, false, false, 128, 1024), "redacted bounded log record may pass")
+assert(not privacy["local_log_record_permitted"](true, true, false, 128, 1024), "secret-bearing log must fail")
+assert(not privacy["local_log_record_permitted"](true, false, true, 128, 1024), "token-bearing log must fail")
+assert(privacy["retention_permitted"](7, 30, false), "data within retention may remain")
+assert(not privacy["retention_permitted"](31, 30, false), "expired data must be deleted")
+assert(not privacy["retention_permitted"](7, 30, true), "deletion request must be honored immediately")
+
+assert(privacy["rollback_ready"](true, true, true, true), "verified recovery path may pass")
+assert(not privacy["rollback_ready"](true, false, true, true), "previous version must be available")
+
+emit "DUCK_SESSION_PRIVACY_V1:PASS"

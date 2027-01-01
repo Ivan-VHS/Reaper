@@ -1,0 +1,133 @@
+module DuckUniversalLoader {
+    const PRODUCT_Duck = "Duck";
+    const PRODUCT_ANTHEM = "Duck_Anthem";
+    const MODES = ["probe_only", "dry_run", "staged_dev"];
+    const MUTATION_POLICY = "NEVER_WRITE_DEVICE_STORAGE";
+
+    type LaunchReport {
+        status: String;
+        product: String;
+        target_id: String;
+        mode: String;
+        verified_artifacts: Array<String>;
+        guard_trace: Array<GuardTrace>;
+        error_code: String;
+        recovery_action: String;
+        timestamp_utc: String;
+        device_mutations: Int;
+        audit_sha256: String;
+    }
+
+    type BundleArtifact {
+        name: String; file: String; platform: String; arch: String;
+        download_url: String; size_bytes: Int; sha256: String;
+        target_id: String; partition: String; slot_policy: String;
+        required_for_dry_run: Bool;
+    }
+
+    type TargetProfile {
+        target_id: String; family: String; soc: String;
+        board_revisions: Array<String>; launch_modes_allowed: Array<String>;
+        partitions: Array<String>; min_battery_pct: Int;
+        anti_rollback_policy: String; recovery_entry: String;
+        device_install_enabled: Bool;
+    }
+
+    let normalize_host = flow(HostFacts)
+        -> normalize_os_name
+        -> normalize_arch_name
+        -> guard_supported_runtime;
+
+    let fetch_bundle = flow(ManifestURL)
+        -> guard_https_without_credentials
+        -> fetch_with_timeout_30s_retry_2
+        -> guard_manifest_size_max_4MiB
+        -> parse_utf8_json_bom_safe
+        -> reject_duplicate_json_keys
+        -> guard_manifest_schema_v1;
+
+    let validate_bundle = flow(BundleManifest, LocalRoot)
+        -> guard_product_is_Duck_or_Duck_Anthem
+        -> guard_relative_paths_no_dotdot_no_absolute
+        -> guard_unique_names_and_files
+        -> guard_size_bounds_1_to_32GiB
+        -> guard_sha256_lowercase_64_hex
+        -> verify_file_sizes_exact
+        -> verify_sha256_streaming_1MiB
+        -> reject_signature_required_without_trust_policy;
+
+    let choose_host_assets = flow(BundleManifest, HostFacts)
+        -> filter_platform_exact_or_any
+        -> filter_arch_exact_or_any
+        -> guard_nonempty_match_or_E_UNLISTED_TARGET;
+
+    let download_assets = flow(VerifiedManifest, HostAssetSet, OutputRoot)
+        -> create_confined_output_directory
+        -> download_https_stream_to_temp
+        -> guard_declared_size_exact
+        -> guard_sha256_exact
+        -> atomic_rename_after_verification
+        -> write_bundle_manifest_copy;
+
+    let match_target_profile = flow(TargetMatrix, TargetID)
+        -> guard_schema_v1
+        -> guard_unique_target_ids
+        -> find_exact_target_id
+        -> guard_profile_allowlist_or_E_UNLISTED_TARGET;
+
+    let enforce_mode_policy = flow(TargetProfile, Mode)
+        -> guard_mode_in_profile.launch_modes_allowed
+        -> reject_staged_dev_without_device_writer
+        -> reject_device_install_disabled
+        -> return_zero_mutation_policy;
+
+    let simulate_stage_order = flow(VerifiedBundle, TargetProfile, Mode)
+        -> stage("host_profile")
+        -> stage("manifest")
+        -> stage("provenance_policy")
+        -> stage("artifact_size")
+        -> stage("sha256")
+        -> stage("target_allowlist")
+        -> stage("mode_policy")
+        -> stage("audit_finalize")
+        -> assert_device_mutations_equals(0);
+
+    let safe_abort_exit = flow(ErrorCode, PartialTrace)
+        -> preserve_downloaded_files_for_inspection
+        -> delete_incomplete_temporary_downloads
+        -> preserve_audit_trace
+        -> set_device_mutations(0)
+        -> emit_recovery_action
+        -> return_exact_error_code;
+
+    pipeline DownloadDuck(product, manifest_url, output_root, allow_unsigned_dev) {
+        let remote = fetch_bundle(manifest_url);
+        let manifest = validate_bundle(remote, output_root);
+        guard manifest.product == product |? on_error -> safe_abort_exit("E_MANIFEST_INVALID", trace);
+        guard manifest.provenance.security_class != "SIGNATURE_REQUIRED"
+            |? on_error -> safe_abort_exit("E_LOCKED_CHAIN", trace);
+        guard manifest.provenance.security_class != "UNSIGNED_DEV_ONLY" || allow_unsigned_dev
+            |? on_error -> safe_abort_exit("E_LOCKED_CHAIN", trace);
+        let host = normalize_host(read_non_identifying_host_facts());
+        let selected = choose_host_assets(manifest, host);
+        let downloaded = download_assets(manifest, selected, output_root);
+        let verified = validate_bundle(downloaded, output_root);
+        emit_audit_bundle(LaunchReport("VERIFIED", product, "download-only", "dry_run", verified, trace,
+            "E_OK", "Record audit digest; this utility does not install to a device.", utc_now(), 0, audit_sha256));
+        |? on_error -> safe_abort_exit(error.code, trace);
+    }
+
+    pipeline LaunchSequence(manifest_path, root, matrix_path, target_id, mode) {
+        guard mode in MODES |? on_error -> safe_abort_exit("E_MANIFEST_INVALID", trace);
+        let manifest = parse_local_manifest(manifest_path);
+        let verified = validate_bundle(manifest, root);
+        let profile = match_target_profile(load_matrix(matrix_path), target_id);
+        let policy = enforce_mode_policy(profile, mode);
+        let report = simulate_stage_order(verified, profile, policy);
+        emit_audit_bundle(report);
+        |? on_error -> safe_abort_exit(error.code, trace);
+    }
+
+    // Device flash, bootloader unlock, NVRAM, modem, calibration, SEP, and partition writes
+    // are intentionally absent until each exact board/SoC profile has a reviewed backend.
+}

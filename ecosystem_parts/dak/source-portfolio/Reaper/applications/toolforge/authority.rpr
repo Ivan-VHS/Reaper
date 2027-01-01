@@ -1,0 +1,87 @@
+import "workflow.rpr" as workflow
+
+# Reaper checks the scope of a host-issued approval. Cryptographic signature and
+# caller identity verification are performed by the trusted host, never by this module.
+export make TOOLFORGE_APPROVAL_SCHEMA := "reaper.toolforge-approval.v1"
+
+export craft toolforge_plan_requires_approval(plan) {
+    when kind(plan) != "list" or size(plan) != 10 {
+        yield false
+    }
+    each node in plan[3] {
+        when contains(node[8], "approval_required") {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft toolforge_required_capabilities(plan) {
+    when kind(plan) != "list" or size(plan) != 10 {
+        yield []
+    }
+    vary required := []
+    each node in plan[3] {
+        each capability in node[4] {
+            when not contains(required, capability) {
+                change required := push(required, capability)
+            }
+        }
+    }
+    yield required
+}
+
+export craft toolforge_approval_check(plan, receipt, trusted_verifier, current_epoch) {
+    make plan_result := workflow["toolforge_plan_check"](plan)
+    when plan_result[0] != "OK" {
+        yield ["ERR", "RPR-TF-0201", "plan must pass validation before approval"]
+    }
+    when not workflow["toolforge_plan_requires_approval"](plan) {
+        yield ["OK", "approval_not_required"]
+    }
+    when trusted_verifier != true {
+        yield ["ERR", "RPR-TF-0202", "approval was not verified by a trusted host verifier"]
+    }
+    when kind(receipt) != "list" or size(receipt) != 9 or receipt[0] != TOOLFORGE_APPROVAL_SCHEMA {
+        yield ["ERR", "RPR-TF-0203", "approval receipt schema or field count is invalid"]
+    }
+    when receipt[1] != plan[1] or kind(receipt[2]) != "text" or size(receipt[2]) != 64 {
+        yield ["ERR", "RPR-TF-0204", "approval plan identity or digest is invalid"]
+    }
+    when kind(receipt[3]) != "text" or size(receipt[3]) == 0 or
+         kind(receipt[4]) != "list" or size(unique(receipt[4])) != size(receipt[4]) {
+        yield ["ERR", "RPR-TF-0205", "approval actor or capability scope is invalid"]
+    }
+    when receipt[5] != true {
+        yield ["ERR", "RPR-TF-0206", "approval receipt is not approved"]
+    }
+    when not workflow["toolforge_integer_between"](receipt[6], 1, 9007199254740991) or
+         not workflow["toolforge_integer_between"](receipt[7], 1, 9007199254740991) or
+         receipt[7] <= receipt[6] or current_epoch < receipt[6] or current_epoch >= receipt[7] {
+        yield ["ERR", "RPR-TF-0207", "approval receipt is outside its validity window"]
+    }
+    when kind(receipt[8]) != "text" or size(receipt[8]) == 0 {
+        yield ["ERR", "RPR-TF-0208", "trusted verifier identity is missing"]
+    }
+
+    make required := workflow["toolforge_required_capabilities"](plan)
+    each capability in required {
+        when not contains(receipt[4], capability) {
+            yield ["ERR", "RPR-TF-0209", "approval scope omits a required capability"]
+        }
+    }
+    each capability in receipt[4] {
+        when not contains(plan[6], capability) {
+            yield ["ERR", "RPR-TF-0210", "approval scope is broader than the plan grant"]
+        }
+    }
+    yield ["OK", receipt[3], size(required), receipt[7]]
+}
+
+export craft toolforge_authority_decision(plan, receipt, verifier_ok, current_epoch) {
+    make result := toolforge_approval_check(plan, receipt, verifier_ok, current_epoch)
+    when result[0] != "OK" {
+        yield result
+    }
+    yield ["ALLOW", "least-authority scope verified", result[1]]
+}

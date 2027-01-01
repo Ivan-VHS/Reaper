@@ -1,0 +1,27 @@
+# Converted from Python: integrated/Reaper/scripts/name_ivhs_installer_binary.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import platform
+# py-import: import sys
+# py-import: from pathlib import Path
+craft main() {
+    make dist := Path("dist")
+    make source := (dist / pick((sys["platform"] == "win32"), "IVHS-Installer.exe", "IVHS-Installer"))
+    if (not source["is_file"]()) {
+        # py-stmt: raise SystemExit(f'PyInstaller output was not found: {source}')
+    }
+    make system := platform["system"]()["lower"]()
+    make os_name := {"windows": "windows", "linux": "linux", "darwin": "macos"}["get"](system, system)
+    make machine := platform["machine"]()["lower"]()
+    make architecture := {"amd64": "x86_64", "x64": "x86_64", "x86_64": "x86_64", "aarch64": "arm64", "arm64": "arm64"}["get"](machine, machine)
+    make suffix := pick((sys["platform"] == "win32"), ".exe", "")
+    make target := (dist / "IVHS-Installer-" ++ text(os_name) ++ "-" ++ text(architecture) ++ text(suffix))
+    make _ := source["replace"](target)
+    emit target
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

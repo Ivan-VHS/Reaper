@@ -1,0 +1,20 @@
+# Advisory policy only. Native adapters own read-only telemetry and any future actuation.
+export craft recommendation(telemetry_valid, temperature_c, battery_percent,
+    deadline_critical) {
+    when not telemetry_valid {
+        yield "unknown"
+    }
+    when temperature_c >= 90 {
+        yield "thermal-hold"
+    }
+    when deadline_critical {
+        yield "critical-work"
+    }
+    when temperature_c >= 80 {
+        yield "defer-background"
+    }
+    when battery_percent <= 10 {
+        yield "conserve"
+    }
+    yield "balanced"
+}

@@ -1,0 +1,15 @@
+# Converted from Swift: integrated/DAK/native/embedded/Sources/RepoBridgeSwift/RepoBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import RepoBridgeC
+
+# / Host-side validation for memory-map and boot metadata. It does not access physical memory.
+# swift: public enum DuckKernelBridge {
+    craft isValidMemoryRange(base, length, limit, pageSize) {
+        # swift: duck_memory_range_valid(base, length, limit, pageSize) != 0
+    }
+
+    craft isValidBootArgument(_) {
+        # swift: argument.withCString { duck_boot_argument_valid($0, argument.utf8.count + 1) != 0 }
+    }
+}

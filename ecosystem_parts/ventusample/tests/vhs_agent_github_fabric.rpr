@@ -1,0 +1,9 @@
+# VentuSample VHS Agent/GitHub policy conformance.
+import "../integrations/vhs_agent_github_fabric.rpr" as fabric
+assert(fabric["vagf_module_known"]("offline_audio_review"), "offline audio review exists")
+assert(fabric["vagf_module_known"]("dsp_regression_radar"), "DSP regression review exists")
+assert(fabric["vagf_action_allowed"]("read.pull_request_files"), "source diffs are readable")
+assert(not fabric["vagf_action_allowed"]("audio_device.control"), "audio devices are never controlled")
+assert(not fabric["vagf_action_allowed"]("realtime_callback_network"), "network calls in realtime callbacks are denied")
+assert(not fabric["vagf_action_allowed"]("write.repository_content"), "assistant source edits are denied")
+emit "VHS_AGENT_GITHUB_FABRIC_VENTUSAMPLE:PASS"

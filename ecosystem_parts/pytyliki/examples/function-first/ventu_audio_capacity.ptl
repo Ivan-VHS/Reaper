@@ -1,0 +1,16 @@
+# Pytyliki Core — checked buffer sizing for Ventu offline render jobs.
+# This is a pure sizing contract, not an audio processor or device driver.
+module ventu.audio_capacity;
+target x86_64;
+
+fn interleaved_frame_stride_bytes(channel_count: u64, bytes_per_sample: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(channel_count, bytes_per_sample);
+}
+
+fn audio_block_payload_bytes(frame_count: u64, frame_stride_bytes: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(frame_count, frame_stride_bytes);
+}
+
+fn audio_ring_storage_bytes(slot_count: u64, slot_payload_bytes: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(slot_count, slot_payload_bytes);
+}

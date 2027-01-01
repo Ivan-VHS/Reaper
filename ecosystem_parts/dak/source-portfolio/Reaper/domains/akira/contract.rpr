@@ -1,0 +1,54 @@
+# Reaper-native policy contract for the Akira World IR domain.
+# Runtime JSON ingestion and cross-reference validation live in the C17 host API.
+
+export make AKIRA_WORLD_SCHEMA := "reaper.akira-world-ir/v1"
+export make AKIRA_WORLD_VERSION := 1
+
+export make AKIRA_CHARACTER_IDS := [
+    "kaneda", "tetsuo", "akira", "kiyoko", "masaru",
+    "takashi", "kei", "ryu", "shikishima"
+]
+
+export make AKIRA_EVENT_IDS := [
+    "esper_research_begins", "tokyo_1988_incident",
+    "third_world_war", "neo_tokyo_reconstruction",
+    "neo_tokyo_2019", "tetsuo_accident",
+    "tetsuo_awakening", "akira_stadium_confrontation"
+]
+
+export craft akira_world_identity_valid(schema, version) {
+    yield schema == AKIRA_WORLD_SCHEMA and version == AKIRA_WORLD_VERSION
+}
+
+export craft akira_references_valid(references, known_ids) {
+    when kind(references) != "list" or kind(known_ids) != "list" {
+        yield false
+    }
+
+    each reference in references {
+        when kind(reference) != "text" or not contains(known_ids, reference) {
+            yield false
+        }
+    }
+
+    yield true
+}
+
+export craft akira_timeline_order_valid(records) {
+    when kind(records) != "list" or size(records) == 0 {
+        yield false
+    }
+
+    vary previous_order := -1
+    each record in records {
+        when kind(record) != "list" or size(record) != 2 {
+            yield false
+        }
+        when kind(record[0]) != "text" or record[1] <= previous_order {
+            yield false
+        }
+        change previous_order := record[1]
+    }
+
+    yield true
+}

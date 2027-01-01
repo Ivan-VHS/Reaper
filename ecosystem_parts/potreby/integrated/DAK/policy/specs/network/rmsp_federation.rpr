@@ -1,0 +1,35 @@
+# RMSP federation admission adapter.
+# Reuse DAK Tier 13 Global Hive for trust, consent, freshness, resource and
+# capability admission. This adapter does not discover peers or open transport.
+
+import "global_hive.rpr" as hive
+import "rmsp.rpr" as rmsp
+
+export craft rmsp_peer_admission(
+    peer, required_capabilities, current_tick, max_age,
+    minimum_trust, minimum_cpu, minimum_memory,
+    remote_consent, signature_verified,
+    auth_id, auth_generation, auth_role, auth_replica_id,
+    frame_id, frame_generation, frame_role, frame_replica_id
+) {
+    when not rmsp["peer_claim_matches"](
+        auth_id, auth_generation, auth_role, auth_replica_id,
+        frame_id, frame_generation, frame_role, frame_replica_id
+    ) {
+        yield "deny-rmsp-peer-identity-mismatch"
+    }
+
+    make federation_decision := hive["peer_admission"](
+        peer, required_capabilities, current_tick, max_age,
+        minimum_trust, minimum_cpu, minimum_memory,
+        remote_consent, signature_verified
+    )
+
+    when federation_decision != "admit-route-policy-only" {
+        yield "deny-federation:" + federation_decision
+    }
+
+    # This is only a peer/federation policy result. The DAK native service must
+    # still authorize the concrete session capability and transport operation.
+    yield "admit-rmsp-peer-policy-only"
+}

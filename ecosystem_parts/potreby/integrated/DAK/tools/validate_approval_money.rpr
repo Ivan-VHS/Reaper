@@ -1,0 +1,129 @@
+# Converted from Python: integrated/DAK/tools/validate_approval_money.py
+# Target language: Reaper (.rpr)
+
+# Run the shared approval-money-v1 vectors against the native C ABI.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ctypes
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make OK := 0
+make CURRENCY_MISMATCH := 4
+make OVERFLOW := 5
+craft load_library(path) {
+    make resolved := path["resolve"](true)
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise ValueError(f'native library is not a file: {resolved}')
+    }
+    make library := ctypes["CDLL"](str(resolved))
+    # py-assign: library.dak_approval_abi_version.argtypes = []
+    vary _tmp_assign := []
+    # py-assign: library.dak_approval_abi_version.restype = ctypes.c_uint32
+    change _tmp_assign := ctypes["c_uint32"]
+    # py-assign: library.dak_approval_money_rescale.argtypes = [ctypes.c_int64, ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_int64)]
+    change _tmp_assign := [ctypes["c_int64"], ctypes["c_int32"], ctypes["c_int32"], ctypes["POINTER"](ctypes["c_int64"])]
+    # py-assign: library.dak_approval_money_rescale.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: library.dak_approval_money_add.argtypes = [ctypes.c_int64, ctypes.c_int32, ctypes.c_char_p, ctypes.c_int64, ctypes.c_int32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_int32)]
+    change _tmp_assign := [ctypes["c_int64"], ctypes["c_int32"], ctypes["c_char_p"], ctypes["c_int64"], ctypes["c_int32"], ctypes["c_char_p"], ctypes["POINTER"](ctypes["c_int64"]), ctypes["POINTER"](ctypes["c_int32"])]
+    # py-assign: library.dak_approval_money_add.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: library.dak_approval_money_compare.argtypes = [ctypes.c_int64, ctypes.c_int32, ctypes.c_char_p, ctypes.c_int64, ctypes.c_int32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int32)]
+    change _tmp_assign := [ctypes["c_int64"], ctypes["c_int32"], ctypes["c_char_p"], ctypes["c_int64"], ctypes["c_int32"], ctypes["c_char_p"], ctypes["POINTER"](ctypes["c_int32"])]
+    # py-assign: library.dak_approval_money_compare.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    # py-assign: library.dak_approval_money_apply_ratio.argtypes = [ctypes.c_int64, ctypes.c_int64, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64)]
+    change _tmp_assign := [ctypes["c_int64"], ctypes["c_int64"], ctypes["c_int64"], ctypes["POINTER"](ctypes["c_int64"])]
+    # py-assign: library.dak_approval_money_apply_ratio.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    make version := int(library["dak_approval_abi_version"]())
+    if (version != 1) {
+        # py-stmt: raise RuntimeError(f'unsupported native approval-money ABI {version}; expected 1')
+    }
+    yield library
+}
+
+craft execute_vector(library, vector) {
+    make operation := vector["get"]("operation")
+    vary actual_status := OK
+    if (operation in ["rescale", "rescale-error"]) {
+        vary result := ctypes["c_int64"]()
+        change actual_status := int(library["dak_approval_money_rescale"](vector["amount_minor"], vector["from_scale"], vector["to_scale"], ctypes["byref"](result)))
+        if (operation == "rescale") {
+            # py-stmt: assert actual_status == OK, f'native status {actual_status}'
+            # py-stmt: assert result.value == vector['expected_minor'], f"expected {vector['expected_minor']}, got {result.value}"
+        } else {
+            # py-stmt: assert actual_status == vector['expected_status'], f"expected status {vector['expected_status']}, got {actual_status}"
+        }
+    } else {
+        if (operation in ["add", "add-error"]) {
+            make result_minor := ctypes["c_int64"]()
+            make result_scale := ctypes["c_int32"]()
+            change actual_status := int(library["dak_approval_money_add"](vector["left_minor"], vector["left_scale"], vector["left_currency"]["encode"]("ascii"), vector["right_minor"], vector["right_scale"], vector["right_currency"]["encode"]("ascii"), ctypes["byref"](result_minor), ctypes["byref"](result_scale)))
+            if (operation == "add") {
+                # py-stmt: assert actual_status == OK, f'native status {actual_status}'
+                # py-stmt: assert result_minor.value == vector['expected_minor'], f"expected {vector['expected_minor']}, got {result_minor.value}"
+                # py-stmt: assert result_scale.value == vector['expected_scale'], f"expected scale {vector['expected_scale']}, got {result_scale.value}"
+            } else {
+                # py-stmt: assert actual_status == vector['expected_status'], f"expected status {vector['expected_status']}, got {actual_status}"
+            }
+        } else {
+            if (operation in ["compare", "compare-error"]) {
+                make ordering := ctypes["c_int32"]()
+                change actual_status := int(library["dak_approval_money_compare"](vector["left_minor"], vector["left_scale"], vector["left_currency"]["encode"]("ascii"), vector["right_minor"], vector["right_scale"], vector["right_currency"]["encode"]("ascii"), ctypes["byref"](ordering)))
+                if (operation == "compare") {
+                    # py-stmt: assert actual_status == OK, f'native status {actual_status}'
+                    # py-stmt: assert ordering.value == vector['expected_ordering'], f"expected ordering {vector['expected_ordering']}, got {ordering.value}"
+                } else {
+                    # py-stmt: assert actual_status == vector['expected_status'], f"expected status {vector['expected_status']}, got {actual_status}"
+                }
+            } else {
+                if (operation == "ratio") {
+                    vary result := ctypes["c_int64"]()
+                    change actual_status := int(library["dak_approval_money_apply_ratio"](vector["amount_minor"], vector["numerator"], vector["denominator"], ctypes["byref"](result)))
+                    # py-stmt: assert actual_status == OK, f'native status {actual_status}'
+                    # py-stmt: assert result.value == vector['expected_minor'], f"expected {vector['expected_minor']}, got {result.value}"
+                } else {
+                    # py-stmt: raise ValueError(f'unsupported vector operation: {operation!r}')
+                }
+            }
+        }
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--library", true, Path, "absolute or relative path to dak_approval_money")
+    make _ := parser["add_argument"]("--vectors", Path, Path("tests/fixtures/approval-money-v1.json"), "shared JSON conformance fixture")
+    make args := parser["parse_args"]()
+    # py-try
+    make fixture := json["loads"](args["vectors"]["read_text"]("utf-8"))
+    if ((fixture["get"]("schema") != "dak.approval-money.v1") or (fixture["get"]("abi_version") != 1)) {
+        # py-stmt: raise ValueError('unsupported approval money fixture schema or ABI version')
+    }
+    if (fixture["get"]("rounding") != "half-to-even") {
+        # py-stmt: raise ValueError('fixture must declare half-to-even rounding')
+    }
+    make library := load_library(args["library"])
+    make vectors := fixture["get"]("vectors")
+    if ((not isinstance(vectors, list)) or (not vectors)) {
+        # py-stmt: raise ValueError('fixture vector list is empty or invalid')
+    }
+    each vector in vectors {
+        # py-try
+        make _ := execute_vector(library, vector)
+        # py-except (AssertionError, KeyError, TypeError, ValueError, OverflowError)
+        # py-stmt: raise RuntimeError(f"{vector.get('id', '<unknown>')}: {error}") from error
+    }
+    emit "DAK approval C11 ABI conformance passed: " ++ text(len(vectors)) ++ " vectors"
+    yield 0
+    # py-except (OSError, ValueError, RuntimeError, json.JSONDecodeError)
+    emit "approval-conformance: error: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,158 @@
+# Reaper-native policy for the legacy game-audio format planner.
+# This program performs metadata planning only: it does not open a device,
+# decode media, resample audio, downmix channels, or emulate legacy APIs.
+
+make LEGACY_AUDIO_SCHEMA := "ventusample.legacy-game-audio-plan.v1"
+make LEGACY_APIS := ["directsound", "winmm", "eax", "openal"]
+make LEGACY_RATES := [8000, 11025, 16000, 22050, 32000, 44100, 48000, 96000]
+make LEGACY_BITS := [8, 16, 24, 32]
+make LEGACY_CHANNELS := [1, 2, 4, 6, 8]
+
+craft legacy_game_audio_plan(api, sample_rate, bits, channels,
+                             eax_enabled, host_rates, host_max_channels,
+                             eax_available) {
+    when kind(api) != "text" or not contains(LEGACY_APIS, api) {
+        yield ["ERR", "RPR-VAS-0001", "unsupported legacy audio API"]
+    }
+    when kind(sample_rate) != "number" or sample_rate % 1 != 0 or
+         not contains(LEGACY_RATES, sample_rate) {
+        yield ["ERR", "RPR-VAS-0002", "unsupported source sample rate"]
+    }
+    when kind(bits) != "number" or bits % 1 != 0 or
+         not contains(LEGACY_BITS, bits) {
+        yield ["ERR", "RPR-VAS-0003", "unsupported source sample format"]
+    }
+    when kind(channels) != "number" or channels % 1 != 0 or
+         not contains(LEGACY_CHANNELS, channels) {
+        yield ["ERR", "RPR-VAS-0004", "unsupported source channel count"]
+    }
+    when kind(eax_enabled) != "boolean" or kind(eax_available) != "boolean" {
+        yield ["ERR", "RPR-VAS-0005", "EAX flags must be boolean"]
+    }
+    when kind(host_rates) != "list" or size(host_rates) == 0 {
+        yield ["ERR", "RPR-VAS-0006", "host sample rates must be a non-empty list"]
+    }
+    when kind(host_max_channels) != "number" or
+         host_max_channels % 1 != 0 or
+         not contains(LEGACY_CHANNELS, host_max_channels) {
+        yield ["ERR", "RPR-VAS-0007", "host channel limit is invalid"]
+    }
+
+    each rate in host_rates {
+        when kind(rate) != "number" or rate % 1 != 0 or
+             not contains(LEGACY_RATES, rate) {
+            yield ["ERR", "RPR-VAS-0008", "host sample rate is invalid"]
+        }
+    }
+
+    vary target_rate := host_rates[0]
+    vary first_delta := target_rate - sample_rate
+    when first_delta < 0 {
+        change first_delta := 0 - first_delta
+    }
+    vary best_delta := first_delta
+    each rate in host_rates {
+        vary signed_delta := rate - sample_rate
+        when signed_delta < 0 {
+            change signed_delta := 0 - signed_delta
+        }
+        when signed_delta < best_delta or
+             (signed_delta == best_delta and rate < target_rate) {
+            change target_rate := rate
+            change best_delta := signed_delta
+        }
+    }
+
+    make resampling_required := target_rate != sample_rate
+    make sample_format_conversion_required := bits != 32
+    make downmix_required := channels > host_max_channels
+    vary target_channels := channels
+    when downmix_required {
+        change target_channels := host_max_channels
+    }
+
+    vary warnings := []
+    when resampling_required {
+        change warnings := push(warnings,
+            "The requested sample rate needs resampling before it reaches the host audio device.")
+    }
+    when downmix_required {
+        change warnings := push(warnings,
+            "The requested channel layout exceeds the declared host channel count; a downmix is required.")
+    }
+    when eax_enabled and not eax_available {
+        change warnings := push(warnings,
+            "EAX hardware effects are unavailable in the declared host capabilities.")
+    }
+    when api == "directsound" {
+        change warnings := push(warnings,
+            "DirectSound calls need a runtime audio bridge; this plan covers format conversion only.")
+    }
+    when api == "winmm" {
+        change warnings := push(warnings,
+            "WinMM waveform output needs a runtime audio bridge; this plan covers format conversion only.")
+    }
+    when api == "openal" {
+        change warnings := push(warnings,
+            "OpenAL device/context creation is outside this format planner.")
+    }
+
+    vary status := "format_compatible"
+    when size(warnings) > 0 {
+        change status := "attention_required"
+    }
+
+    yield [
+        LEGACY_AUDIO_SCHEMA,
+        [api, sample_rate, bits, channels, eax_enabled],
+        ["float32", target_rate, target_channels, host_max_channels, eax_available],
+        [resampling_required, sample_format_conversion_required,
+         downmix_required, eax_enabled and eax_available],
+        warnings,
+        status,
+        false,
+        false,
+        false
+    ]
+}
+
+make directsound_plan := legacy_game_audio_plan(
+    "directsound", 44100, 16, 2, false, [44100, 48000], 2, false)
+make multichannel_plan := legacy_game_audio_plan(
+    "winmm", 22050, 8, 6, false, [44100, 48000], 2, false)
+make eax_plan := legacy_game_audio_plan(
+    "eax", 48000, 16, 2, true, [48000], 2, false)
+make tie_plan := legacy_game_audio_plan(
+    "openal", 32000, 24, 2, false, [48000, 16000], 2, true)
+make invalid_api := legacy_game_audio_plan(
+    "unknown", 44100, 16, 2, false, [44100], 2, false)
+make invalid_rates := legacy_game_audio_plan(
+    "eax", 44100, 16, 2, false, [], 2, false)
+
+assert(directsound_plan[0] == LEGACY_AUDIO_SCHEMA,
+    "DirectSound plan schema mismatch")
+assert(directsound_plan[2][1] == 44100,
+    "matching host sample rate must be retained")
+assert(directsound_plan[3] == [false, true, false, false],
+    "DirectSound conversion flags mismatch")
+assert(directsound_plan[5] == "attention_required",
+    "legacy runtime bridge warning must be visible")
+assert(multichannel_plan[2][1] == 44100,
+    "nearest host rate selection mismatch")
+assert(multichannel_plan[2][2] == 2,
+    "multichannel source must be planned for the host channel limit")
+assert(multichannel_plan[3] == [true, true, true, false],
+    "resample, format conversion and downmix flags mismatch")
+assert(eax_plan[3][3] == false,
+    "EAX must not be claimed when the host lacks the capability")
+assert(contains(eax_plan[4],
+    "EAX hardware effects are unavailable in the declared host capabilities."),
+    "missing EAX capability must be reported")
+assert(tie_plan[2][1] == 16000,
+    "equal-distance sample-rate choice must use the lower rate")
+assert(invalid_api[1] == "RPR-VAS-0001",
+    "unknown legacy audio API must be rejected")
+assert(invalid_rates[1] == "RPR-VAS-0006",
+    "empty host rate list must be rejected")
+
+emit "VENTUSAMPLE_REAPER_LEGACY_GAME_AUDIO:PASS"

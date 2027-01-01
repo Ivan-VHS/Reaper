@@ -1,0 +1,570 @@
+# Converted from Python: integrated/Reaper/tools/clife/clife.py
+# Target language: Reaper (.rpr)
+
+# CLife: verified savepoints, targeted restitching and safe source revival.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import fnmatch
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import uuid
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any, Iterable
+make VERSION := "1.0.0"
+make DEFAULT_EXTENSIONS := [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".py", ".pyi", ".md", ".rst", ".txt", ".json", ".json5", ".jsonl", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".cmake", ".sh", ".bash", ".ps1", ".bat", ".cmd", ".lua", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".css", ".scss", ".xml", ".svg", ".qss", ".properties", ".gradle", ".sql", ".proto", ".def", ".map", ".gitignore", ".gitattributes"]
+make EXCLUDED_DIRS := [".git", ".clife", ".venv", "venv", "env", "node_modules", "vendor", "build", "dist", "out", "target", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".cache", "cmake-build-debug", "cmake-build-release", "coverage", "htmlcov"]
+make SENSITIVE_NAMES := [".env", ".npmrc", ".pypirc", "credentials", "credentials.json", "secrets.json", "id_rsa", "id_ed25519", "known_hosts", "authorized_keys"]
+make SENSITIVE_SUFFIXES := [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".token", ".secret"]
+make SNAPSHOT_ID_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
+# class CLifeError(Exception)
+# Expected, user-facing CLife error.
+craft _utc_now() {
+    yield datetime["now"](timezone["utc"])["replace"](0)["isoformat"]()["replace"]("+00:00", "Z")
+}
+
+craft _sha256(data) {
+    yield hashlib["sha256"](data)["hexdigest"]()
+}
+
+craft _root(path) {
+    make root := Path(path)["expanduser"]()["resolve"]()
+    if (not root["is_dir"]()) {
+        # py-stmt: raise CLifeError(f'Repository root is not a directory: {root}')
+    }
+    yield root
+}
+
+craft _safe_relative(raw) {
+    make normalized := str(raw)["replace"]("\\", "/")
+    make candidate := PurePosixPath(normalized)
+    if ((not normalized) or candidate["is_absolute"]() or (":" in normalized)) {
+        # py-stmt: raise CLifeError(f'Unsafe repository path: {raw!r}')
+    }
+    if any("(part in {'', '.', '..'} for part in candidate.parts)") {
+        # py-stmt: raise CLifeError(f'Unsafe repository path: {raw!r}')
+    }
+    yield candidate["as_posix"]()
+}
+
+craft _inside(root, relative) {
+    make rel := _safe_relative(relative)
+    make target := root["joinpath"]()
+    # py-try
+    make _ := target["resolve"](false)["relative_to"](root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise CLifeError(f'Path escapes repository root: {relative!r}') from exc
+    yield target
+}
+
+craft _has_symlink_component(root, relative) {
+    vary current := root
+    each part in PurePosixPath(relative)["parts"] {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft _load_config(root) {
+    make path := ((root / ".clife") / "config.json")
+    if (not path["is_file"]()) {
+        yield {"schema_version": 1, "repository": root["name"], "max_file_bytes": ((8 * 1024) * 1024)}
+    }
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise CLifeError(f'Cannot read CLife config {path}: {exc}') from exc
+    if ((not isinstance(data, dict)) or (data["get"]("schema_version") != 1)) {
+        # py-stmt: raise CLifeError('Unsupported .clife/config.json schema_version (expected 1).')
+    }
+    yield data
+}
+
+craft _git_file_list(root) {
+    # py-try
+    make result := subprocess["run"](["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"], false, subprocess["PIPE"], subprocess["DEVNULL"])
+    # py-except (OSError, subprocess.SubprocessError)
+    yield nothing
+    if (result["returncode"] != 0) {
+        yield nothing
+    }
+    yield "[os.fsdecode(item) for item in result.stdout.split(b'\\x00') if item]"
+}
+
+craft _walk_file_list(root) {
+    make found := []
+    each _item in os["walk"](root, false) {
+        make current_path := Path(current)
+        # py-assign: dirs[:] = [name for name in dirs if name not in EXCLUDED_DIRS and (not (current_path / name).is_symlink())]
+        vary _tmp_assign := "[name for name in dirs if name not in EXCLUDED_DIRS and (not (current_path / name).is_symlink())]"
+        each name in files {
+            # py-try
+            make _ := found["append"]((current_path / name)["relative_to"](root)["as_posix"]())
+            # py-except ValueError
+            continue
+        }
+    }
+    yield found
+}
+
+craft _eligible_path(relative, config) {
+    # py-try
+    make rel := _safe_relative(relative)
+    # py-except CLifeError
+    yield false
+    make parts := PurePosixPath(rel)["parts"]
+    if any("(part in EXCLUDED_DIRS for part in parts)") {
+        yield false
+    }
+    make name := parts[(-1)]["lower"]()
+    if ((name in SENSITIVE_NAMES) or name["startswith"](".env.")) {
+        yield false
+    }
+    if any("(name.endswith(suffix) for suffix in SENSITIVE_SUFFIXES)") {
+        yield false
+    }
+    make lowered := tuple("(part.lower() for part in parts)")
+    if any("(part in {'secrets', 'credentials', 'private', '.ssh'} for part in lowered)") {
+        yield false
+    }
+    make configured := config["get"]("excluded_paths", [])
+    if (isinstance(configured, list) and any("(fnmatch.fnmatchcase(rel, pattern) for pattern in configured if isinstance(pattern, str))")) {
+        yield false
+    }
+    make extensions := config["get"]("allowed_extensions")
+    make allowed := pick(isinstance(extensions, list), "{str(x).lower() for x in extensions}", DEFAULT_EXTENSIONS)
+    yield ((Path(name)["suffix"]["lower"]() in allowed) or (name in ["cmakelists.txt", "makefile", "dockerfile", ".gitignore", ".gitattributes"]))
+}
+
+craft _candidate_files(root, config) {
+    vary paths := _git_file_list(root)
+    if (paths == nothing) {
+        change paths := _walk_file_list(root)
+    }
+    make max_bytes := config["get"]("max_file_bytes", ((8 * 1024) * 1024))
+    if ((not isinstance(max_bytes, int)) or (max_bytes < 1) or (max_bytes > ((64 * 1024) * 1024))) {
+        # py-stmt: raise CLifeError('max_file_bytes must be an integer between 1 and 67108864.')
+    }
+    make captured := []
+    vary skipped := 0
+    each relative in sorted(set(paths)) {
+        if (not _eligible_path(relative, config)) {
+            change skipped := (skipped + 1)
+            continue
+        }
+        make source := _inside(root, relative)
+        if (_has_symlink_component(root, relative) or (not source["is_file"]())) {
+            change skipped := (skipped + 1)
+            continue
+        }
+        # py-try
+        make stat := source["stat"]()
+        if (stat["st_size"] > max_bytes) {
+            change skipped := (skipped + 1)
+            continue
+        }
+        make data := source["read_bytes"]()
+        if ("b'\\x00'" in data) {
+            change skipped := (skipped + 1)
+            continue
+        }
+        make _ := data["decode"]("utf-8")
+        make _ := captured["append"]([relative, data, bin_op("BitAnd", stat["st_mode"], 511)])
+        # py-except (OSError, UnicodeError)
+        change skipped := (skipped + 1)
+    }
+    yield [captured, skipped]
+}
+
+craft _git_metadata(root) {
+    craft command(args) {
+        # py-try
+        make result := subprocess["run"](["git", "-C", str(root), args], false, subprocess["PIPE"], subprocess["DEVNULL"], true)
+        yield pick((result["returncode"] == 0), result["stdout"]["strip"](), nothing)
+        # py-except (OSError, subprocess.SubprocessError)
+        yield nothing
+    }
+
+    yield {"commit": command(["rev-parse", "HEAD"]), "branch": command(["branch", "--show-current"]), "working_tree_dirty": bool(command(["status", "--porcelain"]))}
+}
+
+craft _snapshot_root(root, create) {
+    # Resolve the local CLife store without following repository-controlled symlinks.
+    make store := (root / ".clife")
+    if (store["is_symlink"]() or (store["exists"]() and (not store["is_dir"]()))) {
+        # py-stmt: raise CLifeError('Refusing to use .clife because it is not a real directory.')
+    }
+    if (not store["exists"]()) {
+        if (not create) {
+            yield (store / "snapshots")
+        }
+        make _ := store["mkdir"]()
+    }
+    make snapshots := (store / "snapshots")
+    if (snapshots["is_symlink"]() or (snapshots["exists"]() and (not snapshots["is_dir"]()))) {
+        # py-stmt: raise CLifeError('Refusing to use .clife/snapshots because it is not a real directory.')
+    }
+    if ((not snapshots["exists"]()) and create) {
+        make _ := snapshots["mkdir"]()
+    }
+    yield snapshots
+}
+
+craft make_snapshot(root, label) {
+    make base := _root(root)
+    make snapshots_root := _snapshot_root(base, true)
+    make config := _load_config(base)
+    # py-assign: files, skipped = _candidate_files(base, config)
+    vary _tmp_assign := _candidate_files(base, config)
+    make files := _tmp_assign[0]
+    make skipped := _tmp_assign[1]
+    make snapshot_id := ((datetime["now"](timezone["utc"])["strftime"]("%Y%m%dT%H%M%SZ") + "-") + uuid["uuid4"]()["hex"][slice_range(0, 8)])
+    make snapshot_dir := (snapshots_root / snapshot_id)
+    make payload_dir := (snapshot_dir / "files")
+    # py-try
+    make _ := payload_dir["mkdir"](true, false)
+    make records := []
+    each _item in files {
+        make destination := _inside(payload_dir, relative)
+        make _ := destination["parent"]["mkdir"](true, true)
+        make _ := destination["write_bytes"](data)
+        make _ := records["append"]({"path": relative, "sha256": _sha256(data), "size": len(data), "mode": mode})
+    }
+    make manifest := {"format": "clife.snapshot.v1", "version": VERSION, "snapshot_id": snapshot_id, "label": str(label)[slice_range(0, 120)], "created_at": _utc_now(), "repository": str((config["get"]("repository") or base["name"])), "git": _git_metadata(base), "file_count": len(records), "skipped_count": skipped, "files": records}
+    make encoded := (json["dumps"](manifest, false, true, 2) + "\n")["encode"]("utf-8")
+    make _ := (snapshot_dir / "manifest.json")["write_bytes"](encoded)
+    make _ := (snapshot_dir / "manifest.sha256")["write_text"]((_sha256(encoded) + "  manifest.json\n"), "ascii")
+    # py-except Exception
+    make _ := shutil["rmtree"](snapshot_dir, true)
+    # py-stmt: raise
+    yield snapshot_id
+}
+
+craft _snapshot_dir(root, snapshot_id) {
+    if (not SNAPSHOT_ID_RE["fullmatch"](snapshot_id)) {
+        # py-stmt: raise CLifeError(f'Invalid snapshot id: {snapshot_id!r}')
+    }
+    make snapshots_root := _snapshot_root(root, false)
+    make directory := (snapshots_root / snapshot_id)
+    if ((not directory["is_dir"]()) or directory["is_symlink"]()) {
+        # py-stmt: raise CLifeError(f'Snapshot not found: {snapshot_id}')
+    }
+    yield directory
+}
+
+craft _load_manifest(root, snapshot_id) {
+    make directory := _snapshot_dir(root, snapshot_id)
+    make manifest_path := (directory / "manifest.json")
+    make checksum_path := (directory / "manifest.sha256")
+    if (manifest_path["is_symlink"]() or checksum_path["is_symlink"]()) {
+        # py-stmt: raise CLifeError('Snapshot manifest and checksum must not be symbolic links.')
+    }
+    # py-try
+    make encoded := manifest_path["read_bytes"]()
+    make expected := checksum_path["read_text"]("ascii")["split"]()[0]
+    # py-except (OSError, UnicodeError, IndexError)
+    # py-stmt: raise CLifeError(f'Snapshot manifest/checksum is unavailable: {exc}') from exc
+    make actual := _sha256(encoded)
+    if ((not re["fullmatch"]("[0-9a-f]{64}", expected)) or (actual != expected)) {
+        # py-stmt: raise CLifeError('Snapshot manifest checksum mismatch; refusing to use a damaged savepoint.')
+    }
+    # py-try
+    make manifest := json["loads"](encoded["decode"]("utf-8"))
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise CLifeError(f'Snapshot manifest is invalid: {exc}') from exc
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("format") != "clife.snapshot.v1") or (manifest["get"]("snapshot_id") != snapshot_id)) {
+        # py-stmt: raise CLifeError('Snapshot manifest format or identity mismatch.')
+    }
+    if (not isinstance(manifest["get"]("files"), list)) {
+        # py-stmt: raise CLifeError('Snapshot manifest has no valid files list.')
+    }
+    make seen := set()
+    each record in manifest["files"] {
+        if ((not isinstance(record, dict)) or (not isinstance(record["get"]("path"), str))) {
+            # py-stmt: raise CLifeError('Snapshot contains a malformed file record.')
+        }
+        make rel := _safe_relative(record["path"])
+        if (rel in seen) {
+            # py-stmt: raise CLifeError(f'Snapshot contains a duplicate path: {rel}')
+        }
+        make _ := seen["add"](rel)
+        if (not re["fullmatch"]("[0-9a-f]{64}", str(record["get"]("sha256", "")))) {
+            # py-stmt: raise CLifeError(f'Snapshot contains an invalid digest for {rel}.')
+        }
+    }
+    yield [directory, manifest]
+}
+
+craft verify_snapshot(root, snapshot_id) {
+    make base := _root(root)
+    # py-assign: directory, manifest = _load_manifest(base, snapshot_id)
+    vary _tmp_assign := _load_manifest(base, snapshot_id)
+    make directory := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    make errors := []
+    vary verified := 0
+    make payload_root := (directory / "files")
+    if (payload_root["is_symlink"]() or (not payload_root["is_dir"]())) {
+        yield [0, ["invalid snapshot payload directory"]]
+    }
+    # py-try
+    make _ := payload_root["resolve"](true)["relative_to"](directory["resolve"](true))
+    # py-except (OSError, ValueError)
+    yield [0, ["snapshot payload directory escapes savepoint"]]
+    each record in manifest["files"] {
+        make relative := _safe_relative(record["path"])
+        make payload := _inside((directory / "files"), relative)
+        if (_has_symlink_component((directory / "files"), relative) or (not payload["is_file"]())) {
+            make _ := errors["append"]("missing: " ++ text(relative))
+            continue
+        }
+        # py-try
+        make data := payload["read_bytes"]()
+        # py-except OSError
+        make _ := errors["append"]("unreadable: " ++ text(relative) ++ ": " ++ text(exc))
+        continue
+        if ((len(data) != record["get"]("size")) or (_sha256(data) != record["sha256"])) {
+            make _ := errors["append"]("hash mismatch: " ++ text(relative))
+        } else {
+            change verified := (verified + 1)
+        }
+    }
+    yield [verified, errors]
+}
+
+craft latest_snapshot(root) {
+    make base := _root(root)
+    make snapshots := _snapshot_root(base, false)
+    if (not snapshots["is_dir"]()) {
+        # py-stmt: raise CLifeError('No savepoints found. Create one with: clife.py savepoint')
+    }
+    make candidates := sorted("(p.name for p in snapshots.iterdir() if p.is_dir() and SNAPSHOT_ID_RE.fullmatch(p.name))")
+    if (not candidates) {
+        # py-stmt: raise CLifeError('No savepoints found. Create one with: clife.py savepoint')
+    }
+    yield candidates[(-1)]
+}
+
+craft compare_snapshot(root, snapshot_id) {
+    make base := _root(root)
+    # py-assign: _, manifest = _load_manifest(base, snapshot_id)
+    vary _tmp_assign := _load_manifest(base, snapshot_id)
+    make _ := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    # py-assign: current_files, _ = _candidate_files(base, _load_config(base))
+    change _tmp_assign := _candidate_files(base, _load_config(base))
+    make current_files := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make current := "{path: _sha256(data) for path, data, _ in current_files}"
+    make saved := "{record['path']: record['sha256'] for record in manifest['files']}"
+    make same := sorted("(path for path, digest in saved.items() if current.get(path) == digest)")
+    make changed := sorted("(path for path, digest in saved.items() if path in current and current[path] != digest)")
+    make missing := sorted("(path for path in saved if path not in current)")
+    make added := sorted("(path for path in current if path not in saved)")
+    yield {"same": same, "changed": changed, "missing": missing, "added": added}
+}
+
+craft restore_snapshot(root, snapshot_id, paths, apply) {
+    make base := _root(root)
+    # py-assign: directory, manifest = _load_manifest(base, snapshot_id)
+    vary _tmp_assign := _load_manifest(base, snapshot_id)
+    make directory := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    # py-assign: _, errors = verify_snapshot(base, snapshot_id)
+    change _tmp_assign := verify_snapshot(base, snapshot_id)
+    make _ := _tmp_assign[0]
+    make errors := _tmp_assign[1]
+    if errors {
+        # py-stmt: raise CLifeError('Savepoint verification failed: ' + '; '.join(errors[:8]))
+    }
+    make records := "{record['path']: record for record in manifest['files']}"
+    make selected := pick((paths == nothing), sorted(records), sorted("{_safe_relative(path) for path in paths}"))
+    if (not selected) {
+        # py-stmt: raise CLifeError('No files selected for restoration.')
+    }
+    make unknown := "[path for path in selected if path not in records]"
+    if unknown {
+        # py-stmt: raise CLifeError('Path not present in this savepoint: ' + ', '.join(unknown))
+    }
+    make actions := []
+    make to_write := []
+    each relative in selected {
+        vary destination := _inside(base, relative)
+        if _has_symlink_component(base, relative) {
+            # py-stmt: raise CLifeError(f'Refusing to restore through a symlink: {relative}')
+        }
+        if (destination["exists"]() and (not destination["is_file"]())) {
+            # py-stmt: raise CLifeError(f'Refusing to replace a non-file target: {relative}')
+        }
+        make payload := _inside((directory / "files"), relative)
+        make data := payload["read_bytes"]()
+        if (_sha256(data) != records[relative]["sha256"]) {
+            # py-stmt: raise CLifeError(f'Snapshot payload changed during restore: {relative}')
+        }
+        if (destination["is_file"]() and (destination["read_bytes"]() == data)) {
+            make _ := actions["append"]("unchanged  " ++ text(relative))
+            continue
+        }
+        make _ := actions["append"](text(pick(destination["exists"](), "restore", "recreate")) ++ "  " ++ text(relative))
+        make _ := to_write["append"]([relative, data, bin_op("BitAnd", int(records[relative]["get"]("mode", 420)), 511)])
+    }
+    if ((not apply) or (not to_write)) {
+        yield [actions, nothing]
+    }
+    make safety_id := make_snapshot(base, "pre-restore:" ++ text(snapshot_id))
+    each _item in to_write {
+        vary destination := _inside(base, relative)
+        if _has_symlink_component(base, relative) {
+            # py-stmt: raise CLifeError(f'Path changed to a symlink during restore; stopped: {relative}')
+        }
+        make _ := destination["parent"]["mkdir"](true, true)
+        if _has_symlink_component(base, relative) {
+            # py-stmt: raise CLifeError(f'Refusing to write through a symlink: {relative}')
+        }
+        # py-assign: fd, temp_name = tempfile.mkstemp(prefix=f'.{destination.name}.clife-', dir=str(destination.parent))
+        change _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".clife-", str(destination["parent"]))
+        make fd := _tmp_assign[0]
+        make temp_name := _tmp_assign[1]
+        # py-try
+        # py-with: os.fdopen(fd, 'wb')
+        make _ := handle["write"](data)
+        make _ := handle["flush"]()
+        make _ := os["fsync"](handle["fileno"]())
+        make _ := os["chmod"](temp_name, mode)
+        make _ := os["replace"](temp_name, destination)
+        # py-except Exception
+        # py-try
+        make _ := os["unlink"](temp_name)
+        # py-except OSError
+        # pass
+        # py-stmt: raise
+    }
+    yield [actions, safety_id]
+}
+
+craft _parser() {
+    make parser := argparse["ArgumentParser"]("CLife — savepoint, verify, restitch and safely revive repository source.")
+    make _ := parser["add_argument"]("--root", str(Path(__file__)["resolve"]()["parents"][2]), "repository root (defaults to this checkout)")
+    make _ := parser["add_argument"]("--version", "version", "CLife " ++ text(VERSION))
+    make sub := parser["add_subparsers"]("command", true)
+    make save := sub["add_parser"]("savepoint", ["snapshot"], "create a content-addressed recovery savepoint")
+    make _ := save["add_argument"]("--label", "savepoint")
+    make _ := sub["add_parser"]("verify", "verify manifest and every saved file hash")["add_argument"]("snapshot", "?", "snapshot id; defaults to latest")
+    make _ := sub["add_parser"]("status", "compare the working tree with a savepoint")["add_argument"]("snapshot", "?", "snapshot id; defaults to latest")
+    make _ := sub["add_parser"]("list", "list available savepoints")
+    make stitch := sub["add_parser"]("stitch", "restitch selected files from a verified savepoint")
+    make _ := stitch["add_argument"]("snapshot", "snapshot id")
+    make _ := stitch["add_argument"]("--path", "append", true, "repository-relative path; may be repeated")
+    make _ := stitch["add_argument"]("--apply", "store_true", "write changes; without this flag, only preview")
+    make revive := sub["add_parser"]("revive", "revive all files from a verified savepoint (never deletes extra files)")
+    make _ := revive["add_argument"]("snapshot", "?", "snapshot id; defaults to latest")
+    make _ := revive["add_argument"]("--apply", "store_true", "write changes; without this flag, only preview")
+    yield parser
+}
+
+craft main(argv) {
+    make args := _parser()["parse_args"](argv)
+    # py-try
+    make root := _root(args["root"])
+    if (args["command"] in ["savepoint", "snapshot"]) {
+        vary snapshot_id := make_snapshot(root, args["label"])
+        # py-assign: directory, manifest = _load_manifest(root, snapshot_id)
+        vary _tmp_assign := _load_manifest(root, snapshot_id)
+        make directory := _tmp_assign[0]
+        make manifest := _tmp_assign[1]
+        emit "CLife savepoint: " ++ text(snapshot_id)
+        emit "Captured: " ++ text(manifest["file_count"]) ++ " text files; skipped: " ++ text(manifest["skipped_count"])
+        emit "Stored: " ++ text(directory)
+    } else {
+        if (args["command"] == "list") {
+            make snapshots := ((root / ".clife") / "snapshots")
+            if (not snapshots["is_dir"]()) {
+                emit "No savepoints yet."
+                yield 0
+            }
+            each item in sorted("(p for p in snapshots.iterdir() if p.is_dir())") {
+                # py-try
+                # py-assign: _, manifest = _load_manifest(root, item.name)
+                vary _tmp_assign := _load_manifest(root, item["name"])
+                make _ := _tmp_assign[0]
+                make manifest := _tmp_assign[1]
+                # py-assign: verified, errors = verify_snapshot(root, item.name)
+                change _tmp_assign := verify_snapshot(root, item["name"])
+                make verified := _tmp_assign[0]
+                make errors := _tmp_assign[1]
+                make state := pick((not errors), "VERIFIED", "DAMAGED")
+                emit text(item["name"]) ++ "  " ++ text(state) ++ "  " ++ text(verified) ++ "/" ++ text(manifest["file_count"]) ++ "  " ++ text(manifest["get"]("label", ""))
+                # py-except CLifeError
+                emit text(item["name"]) ++ "  UNREADABLE  " ++ text(exc)
+            }
+        } else {
+            if (args["command"] == "verify") {
+                vary snapshot_id := (args["snapshot"] or latest_snapshot(root))
+                # py-assign: verified, errors = verify_snapshot(root, snapshot_id)
+                vary _tmp_assign := verify_snapshot(root, snapshot_id)
+                make verified := _tmp_assign[0]
+                make errors := _tmp_assign[1]
+                if errors {
+                    emit "CLife verification FAILED: " ++ text(snapshot_id)
+                    each error in errors {
+                        emit "  " ++ text(error)
+                    }
+                    yield 2
+                }
+                emit "CLife verification OK: " ++ text(snapshot_id) ++ " (" ++ text(verified) ++ " files)"
+            } else {
+                if (args["command"] == "status") {
+                    vary snapshot_id := (args["snapshot"] or latest_snapshot(root))
+                    make changes := compare_snapshot(root, snapshot_id)
+                    emit "CLife status against " ++ text(snapshot_id)
+                    each label in ["changed", "missing", "added", "same"] {
+                        vary paths := changes[label]
+                        emit text(label) ++ ": " ++ text(len(paths))
+                        each path in paths[slice_range(0, 30)] {
+                            emit "  " ++ text(path)
+                        }
+                        if (len(paths) > 30) {
+                            emit "  … and " ++ text((len(paths) - 30)) ++ " more"
+                        }
+                    }
+                } else {
+                    if (args["command"] in ["stitch", "revive"]) {
+                        vary snapshot_id := (args["snapshot"] or latest_snapshot(root))
+                        vary paths := pick((args["command"] == "stitch"), args["path"], nothing)
+                        # py-assign: actions, safety_id = restore_snapshot(root, snapshot_id, paths, apply=args.apply)
+                        vary _tmp_assign := restore_snapshot(root, snapshot_id, paths, args["apply"])
+                        make actions := _tmp_assign[0]
+                        make safety_id := _tmp_assign[1]
+                        emit "CLife " ++ text(args["command"]) ++ ": " ++ text(snapshot_id)
+                        each action in actions {
+                            emit "  " ++ text(action)
+                        }
+                        if args["apply"] {
+                            emit "Safety savepoint: " ++ text((safety_id or "not needed"))
+                            emit "Restoration applied. Extra files were left untouched."
+                        } else {
+                            emit "Preview only. Add --apply to write; a pre-restore savepoint will be created first."
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except CLifeError
+    emit "CLife error: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

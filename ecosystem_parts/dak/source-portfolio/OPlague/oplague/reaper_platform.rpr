@@ -1,0 +1,54 @@
+# Converted from Python: source-portfolio/OPlague/oplague/reaper_platform.py
+# Target language: Reaper (.rpr)
+
+# Read-only Reaper platform policy for OPlague inspection workflows.
+#
+# This module authorizes operation names; it does not load the native ABI, invoke
+# syscalls, bind drivers, or mutate devices. A trusted host adapter remains required.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make CONTRACT := "reaper.platform-runtime/v1"
+make _OPERATION_CAPABILITY := {"clock.monotonic": "clock", "clock.rtc.read": "clock", "device.enumerate": "device.discovery", "driver.query": "device.discovery", "system.config_read": "system.info", "runtime.telemetry_emit": "telemetry", "runtime.profile_mark": "profiling"}
+make _FORBIDDEN_INSPECTION_OPS := ["driver.bind", "device.mmio_write", "device.dma_allocate", "kernel.syscall", "kernel.register_write", "filesystem.mount", "filesystem.unmount", "power.request", "process.spawn", "package.install", "security.biometric_auth"]
+# class ReaperPlatformPolicyError(ValueError)
+# A Reaper platform effect is absent from the OPlague grant.
+# class ReaperPlatformPolicy
+# py-ann: capabilities: frozenset[str]
+# py-ann: operations: frozenset[str]
+make read_only := true
+# @classmethod
+craft ReaperPlatformPolicy__from_file(cls, path) {
+    make document := json["loads"](Path(path)["read_text"]("utf-8"))
+    if ((not isinstance(document, dict)) or (document["get"]("contract") != CONTRACT)) {
+        # py-stmt: raise ReaperPlatformPolicyError('unsupported Reaper platform contract')
+    }
+    make capabilities := document["get"]("granted_capabilities")
+    make operations := document["get"]("granted_operations")
+    if ((not isinstance(capabilities, list)) or (not all("(isinstance(item, str) for item in capabilities)"))) {
+        # py-stmt: raise ReaperPlatformPolicyError('granted_capabilities must be a string list')
+    }
+    if ((not isinstance(operations, list)) or (not all("(isinstance(item, str) for item in operations)"))) {
+        # py-stmt: raise ReaperPlatformPolicyError('granted_operations must be a string list')
+    }
+    yield cls(frozenset(capabilities), frozenset(operations), (document["get"]("read_only") == true))
+}
+
+craft ReaperPlatformPolicy__authorize(self, operation) {
+    if ((not isinstance(operation, str)) or (not operation)) {
+        # py-stmt: raise ReaperPlatformPolicyError('operation must be a non-empty string')
+    }
+    make capability := _OPERATION_CAPABILITY["get"](operation)
+    if (capability == nothing) {
+        # py-stmt: raise ReaperPlatformPolicyError(f'operation is not in the OPlague inspection profile: {operation}')
+    }
+    if (self["read_only"] and (operation in _FORBIDDEN_INSPECTION_OPS)) {
+        # py-stmt: raise ReaperPlatformPolicyError(f'mutating operation is denied: {operation}')
+    }
+    if ((not (operation in self["operations"])) or (not (capability in self["capabilities"]))) {
+        # py-stmt: raise ReaperPlatformPolicyError(f'capability not granted for operation: {operation}')
+    }
+    yield capability
+}

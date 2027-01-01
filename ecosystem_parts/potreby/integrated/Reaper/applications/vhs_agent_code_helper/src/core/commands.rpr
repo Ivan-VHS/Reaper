@@ -1,0 +1,53 @@
+# Slash command parser. Result shape is [command, argument, extra].
+
+export craft quoted_or_plain(value) {
+    make clean := trim(value)
+    when starts_with(clean, "\"") {
+        make parts := split_limit(clean, "\"", 3)
+        when size(parts) < 2 { yield ["", ""] }
+        vary extra := ""
+        when size(parts) > 2 { change extra := trim(parts[2]) }
+        yield [trim(parts[1]), extra]
+    }
+    make parts := split_limit(clean, " ", 2)
+    when size(parts) == 0 { yield ["", ""] }
+    vary extra := ""
+    when size(parts) > 1 { change extra := trim(parts[1]) }
+    yield [trim(parts[0]), extra]
+}
+
+export craft parse_command(raw) {
+    make line := trim(raw)
+    when size(line) == 0 { yield ["empty", "", ""] }
+    when line == "/exit" or line == "/quit" { yield ["exit", "", ""] }
+    when line == "/new" { yield ["new", "", ""] }
+    when line == "/history" { yield ["history", "", ""] }
+    when line == "/runtime" { yield ["runtime", "", ""] }
+    when line == "/help" { yield ["help", "", ""] }
+    when starts_with(line, "/mode ") {
+        yield ["mode", trim(replace(line, "/mode ", "", 1)), ""]
+    }
+    when starts_with(line, "/model ") {
+        yield ["model", trim(replace(line, "/model ", "", 1)), ""]
+    }
+    when starts_with(line, "/file ") {
+        make parsed := quoted_or_plain(replace(line, "/file ", "", 1))
+        when size(parsed[0]) == 0 { yield ["error", "Формат: /file <путь> [вопрос]", ""] }
+        yield ["file", parsed[0], parsed[1]]
+    }
+    when starts_with(line, "/save ") {
+        make parsed := quoted_or_plain(replace(line, "/save ", "", 1))
+        when size(parsed[0]) == 0 { yield ["error", "Формат: /save <путь>", ""] }
+        yield ["save", parsed[0], ""]
+    }
+    when line == "/apply" { yield ["apply", "commit", ""] }
+    when line == "/apply --preview" { yield ["apply", "preview", ""] }
+    when line == "/apply --dry-run" { yield ["apply", "dry-run", ""] }
+    when starts_with(line, "/apply ") {
+        make option := trim(replace(line, "/apply ", "", 1))
+        when option == "--preview" { yield ["apply", "preview", ""] }
+        when option == "--dry-run" { yield ["apply", "dry-run", ""] }
+        yield ["error", "Формат: /apply [--preview|--dry-run]", ""]
+    }
+    yield ["prompt", line, ""]
+}

@@ -1,0 +1,166 @@
+# Converted from Python: tools/installer/tests/test_duck_installer_backend.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import Mock
+# py-import: import subprocess
+# py-import: import sys
+make BACKEND_PATH := (Path(__file__)["resolve"]()["parents"][1] / "duck_installer_backend.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("duck_installer_backend", BACKEND_PATH)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make backend := importlib["util"]["module_from_spec"](SPEC)
+# py-assign: sys.modules[SPEC.name] = backend
+vary _tmp_assign := backend
+make _ := SPEC["loader"]["exec_module"](backend)
+# class PartedInventoryTests(unittest.TestCase)
+craft PartedInventoryTests__test_parses_free_extent_and_partition_rows_in_sector_units(self) {
+    make output := "BYT;\n/dev/vda:50331648s:scsi:512:512:gpt:QEMU;\n1:2048s:1050623s:1048576s:fat32:EFI System Partition:boot, esp;\n2:1050624s:17827839s:16777216s:ext4:Linux root:;\n1:17827840s:50331614s:32503775s:free;\n"
+    # py-assign: free, partitions = backend._parse_parted_free(output)
+    vary _tmp_assign := backend["_parse_parted_free"](output)
+    make free := _tmp_assign[0]
+    make partitions := _tmp_assign[1]
+    make _ := self["assertEqual"](free, [[17827840, 50331614]])
+    make _ := self["assertEqual"](len(partitions), 2)
+    make _ := self["assertEqual"](partitions[0]["number"], "1")
+    make _ := self["assertEqual"](partitions[0]["start"], "2048")
+}
+
+craft PartedInventoryTests__test_rejects_non_sector_parted_units(self) {
+    # py-with: self.assertRaises(backend.InstallerError)
+    make _ := backend["_sector_value"]("1MiB")
+}
+
+# class ReviewAndBootMenuTests(unittest.TestCase)
+craft ReviewAndBootMenuTests__test_grub_menu_preserves_windows_and_linux_efi_loaders(self) {
+    make installer := backend["LinuxInstaller"]()
+    make plan := {"existing_os": [{"id": "windows-esp-1", "name": "Windows Boot Manager", "kind": "windows", "efi_path": "\\EFI\\Microsoft\\Boot\\bootmgfw.efi", "esp_uuid": "ESP-WINDOWS-UUID"}, {"id": "ubuntu-esp-1", "name": "Ubuntu", "kind": "linux", "efi_path": "\\EFI\\ubuntu\\shimx64.efi", "esp_uuid": "ESP-UBUNTU-UUID"}]}
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := installer["_write_grub_config"](plan, root, "DUCK-ROOT-UUID", "DUCK-ESP-UUID")
+    make config := (((root / "boot") / "grub") / "grub.cfg")["read_text"]("utf-8")
+    make _ := self["assertIn"]("menuentry 'Duck OS'", config)
+    make _ := self["assertIn"]("menuentry 'Windows Boot Manager'", config)
+    make _ := self["assertIn"]("ESP-WINDOWS-UUID", config)
+    make _ := self["assertIn"]("menuentry 'Ubuntu'", config)
+    make _ := self["assertIn"]("ESP-UBUNTU-UUID", config)
+    make _ := self["assertIn"]("/EFI/Microsoft/Boot/bootmgfw.efi", config)
+    make _ := self["assertIn"]("/EFI/ubuntu/shimx64.efi", config)
+}
+
+craft ReviewAndBootMenuTests__test_grub_menu_preserves_bios_existing_loader(self) {
+    make installer := backend["LinuxInstaller"]()
+    make plan := {"existing_os": [{"id": "windows-bios-ntfs-1", "name": "Windows", "kind": "windows-bios", "fs_uuid": "WINDOWS-FS-UUID"}, {"id": "linux-bios-root-1", "name": "Debian", "kind": "linux-bios", "fs_uuid": "LINUX-FS-UUID"}]}
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := installer["_write_grub_config"](plan, root, "DUCK-ROOT-UUID", nothing)
+    make config := (((root / "boot") / "grub") / "grub.cfg")["read_text"]("utf-8")
+    make _ := self["assertIn"]("menuentry 'Windows'", config)
+    make _ := self["assertIn"]("menuentry 'Debian'", config)
+    make _ := self["assertIn"]("WINDOWS-FS-UUID", config)
+    make _ := self["assertIn"]("LINUX-FS-UUID", config)
+}
+
+craft ReviewAndBootMenuTests__test_efi_manifest_detects_content_change_and_symlinks(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temp) / "EFI")
+    make vendor := ((root / "Microsoft") / "Boot")
+    make _ := vendor["mkdir"](true)
+    make _ := (vendor / "bootmgfw.efi")["write_bytes"]("b'original'")
+    make _ := (root / "Boot")["mkdir"]()
+    make _ := ((root / "Boot") / "current.efi")["symlink_to"]("../Microsoft/Boot/bootmgfw.efi")
+    make before := backend["_tree_manifest"](root)
+    make _ := self["assertTrue"](any("(item['type'] == 'symlink' for item in before)"))
+    make _ := (vendor / "bootmgfw.efi")["write_bytes"]("b'changed'")
+    make after := backend["_tree_manifest"](root)
+    make _ := self["assertNotEqual"](before, after)
+}
+
+# class SafeAdmissionTests(unittest.TestCase)
+craft SafeAdmissionTests___disk(self) {
+    make partition := backend["Partition"](1, "/dev/vda1", 2048, 1050623, ((512 * 1024) * 1024), "esp-partuuid", "vfat", "ESP-UUID", "EFI", backend["ESP_GUID"], pick(mounted, ["/boot/efi"], []))
+    yield backend["Disk"]("/dev/disk/by-id/virtio-DUCK_TARGET", "/dev/vda", "QEMU test target", (24 * (1024 ** 3)), 512, "gpt", [partition], [backend["FreeExtent"]("free-1", 1050624, 50331646)], [{"id": "windows-test", "name": "Windows Boot Manager", "kind": "windows", "partition": "/dev/vda1", "partuuid": "esp-partuuid", "esp": "/dev/vda1", "esp_uuid": "ESP-UUID", "efi_path": "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"}], "test-generation", "uefi", "/dev/sr0", removable, read_only)
+}
+
+craft SafeAdmissionTests__test_refuses_removable_disk_before_writes(self) {
+    make installer := backend["LinuxInstaller"]()
+    make disk := self["_disk"](true)
+    # py-assign: installer.storage.discover = lambda: [disk]
+    vary _tmp_assign := "lambda: [disk]"
+    # py-with: self.assertRaisesRegex(backend.InstallerError, 'removable')
+    make _ := installer["build_plan"](disk["stable_id"], "free-1", "/mnt/backup", "/image.squashfs")
+}
+
+craft SafeAdmissionTests__test_refuses_read_only_disk_before_writes(self) {
+    make installer := backend["LinuxInstaller"]()
+    make disk := self["_disk"](true)
+    # py-assign: installer.storage.discover = lambda: [disk]
+    vary _tmp_assign := "lambda: [disk]"
+    # py-with: self.assertRaisesRegex(backend.InstallerError, 'read-only')
+    make _ := installer["build_plan"](disk["stable_id"], "free-1", "/mnt/backup", "/image.squashfs")
+}
+
+craft SafeAdmissionTests__test_missing_efi_directory_is_a_valid_empty_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make missing := (Path(temp) / "not-created-yet")
+    make _ := self["assertEqual"](backend["_tree_manifest"](missing), [])
+}
+
+craft SafeAdmissionTests__test_recovery_revalidation_allows_only_the_reviewed_new_extent(self) {
+    make installer := backend["LinuxInstaller"]()
+    make disk := self["_disk"]()
+    make plan := {"disk_id": disk["stable_id"], "disk_path": disk["path"], "disk_size_bytes": disk["size_bytes"], "sector_size": disk["sector_size"], "table": disk["table"], "partition_snapshot": [{"partuuid": "esp-partuuid", "start_lba": 2048, "end_lba": 1050623}], "start_lba": 1050624, "end_lba": 50331646}
+    # py-assign: installer._disk = lambda _stable_id: disk
+    vary _tmp_assign := "lambda _stable_id: disk"
+    make _ := self["assertIs"](installer["_validate_target_identity"](plan, true), disk)
+    make extra := backend["Partition"](2, "/dev/vda2", 1050624, 50331646, (((50331646 - 1050624) + 1) * 512), "duck-new", "ext4", "DUCK-UUID", "DUCK_OS", backend["DUCK_PARTITION_GUID"])
+    make _ := disk["partitions"]["append"](extra)
+    make _ := self["assertIs"](installer["_validate_target_identity"](plan, true), disk)
+    make unexpected := backend["Partition"](3, "/dev/vda3", 50331647, 50340000, (((50340000 - 50331647) + 1) * 512), "foreign-extra", "ext4", "FOREIGN", "FOREIGN", backend["DUCK_PARTITION_GUID"])
+    make _ := disk["partitions"]["append"](unexpected)
+    # py-with: self.assertRaisesRegex(backend.InstallerError, 'unexpected partition')
+    make _ := installer["_validate_target_identity"](plan, true)
+}
+
+craft SafeAdmissionTests__test_backup_device_identity_must_match_the_reviewed_plan(self) {
+    make installer := backend["LinuxInstaller"]()
+    make target := self["_disk"]()
+    # py-assign: installer._disk = lambda _stable_id: target
+    vary _tmp_assign := "lambda _stable_id: target"
+    # py-assign: installer.runner.run = lambda args, check=False: subprocess.CompletedProcess(args, 0, stdout='/dev/vdb1\\n', stderr='')
+    change _tmp_assign := "lambda args, check=False: subprocess.CompletedProcess(args, 0, stdout='/dev/vdb1\\\\n', stderr='')"
+    make original_parent := backend["_parent_disk"]
+    make original_ids := backend["_stable_disk_ids"]
+    # py-assign: backend._parent_disk = lambda _path, _runner: '/dev/vdb'
+    change _tmp_assign := "lambda _path, _runner: '/dev/vdb'"
+    # py-assign: backend._stable_disk_ids = lambda _path: ['virtio-DUCK_BACKUP']
+    change _tmp_assign := "lambda _path: ['virtio-DUCK_BACKUP']"
+    # py-try
+    make plan := {"backup_dir": "/mnt/backup", "backup_disk_id": "virtio-DUCK_BACKUP", "disk_path": "/dev/vda", "installer_source_disk": "/dev/sr0"}
+    make _ := self["assertEqual"](installer["_validate_backup_location"](plan), "/dev/vdb")
+    # py-assign: plan['backup_disk_id'] = 'virtio-OTHER_BACKUP'
+    change _tmp_assign := "virtio-OTHER_BACKUP"
+    # py-with: self.assertRaisesRegex(backend.InstallerError, 'stable identity changed')
+    make _ := installer["_validate_backup_location"](plan)
+    # py-finally
+    # py-assign: backend._parent_disk = original_parent
+    change _tmp_assign := original_parent
+    # py-assign: backend._stable_disk_ids = original_ids
+    change _tmp_assign := original_ids
+}
+
+craft SafeAdmissionTests__test_refuses_mounted_target_partition(self) {
+    make installer := backend["LinuxInstaller"]()
+    make disk := self["_disk"](true)
+    # py-assign: installer.storage.discover = lambda: [disk]
+    vary _tmp_assign := "lambda: [disk]"
+    # py-with: self.assertRaisesRegex(backend.InstallerError, 'unmount')
+    make _ := installer["build_plan"](disk["stable_id"], "free-1", "/mnt/backup", "/image.squashfs")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"](2)
+}

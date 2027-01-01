@@ -1,0 +1,52 @@
+import "../simulation/round_director.rpr" as director
+
+assert(director["phrase_length_is_valid"](3))
+assert(director["phrase_length_is_valid"](8))
+assert(not director["phrase_length_is_valid"](2))
+assert(not director["phrase_length_is_valid"](9))
+assert(director["normal_base_length_is_valid"](3))
+assert(director["normal_base_length_is_valid"](5))
+assert(not director["normal_base_length_is_valid"](6))
+assert(director["completed_phrase_has_breath"](5, false))
+assert(director["completed_phrase_has_breath"](8, true))
+assert(not director["completed_phrase_has_breath"](8, false))
+
+assert(director["bonus_tail_is_valid"](5, 3))
+assert(not director["bonus_tail_is_valid"](6, 3))
+assert(not director["bonus_tail_is_valid"](5, 0))
+assert(director["bonus_tail_is_unlocked"](5, 2, true, true, true, false, true))
+assert(not director["bonus_tail_is_unlocked"](5, 2, true, false, true, false, true))
+assert(not director["bonus_tail_is_unlocked"](5, 2, true, true, false, false, true))
+
+assert(director["opening_event_is_eligible"](true, 5, 0, 1200, 1800))
+assert(not director["opening_event_is_eligible"](false, 5, 0, 1200, 1800))
+assert(not director["opening_event_is_eligible"](true, 0, 0, 1200, 1800))
+assert(not director["opening_event_is_eligible"](true, 5, 1, 1200, 1800))
+assert(not director["opening_event_is_eligible"](true, 5, 0, 1801, 1800))
+
+assert(director["telegraph_is_readable"](10, 8, true, false))
+assert(not director["telegraph_is_readable"](7, 8, true, false))
+assert(not director["telegraph_is_readable"](-1, 0, true, false))
+assert(not director["telegraph_is_readable"](10, 8, false, false))
+assert(not director["telegraph_is_readable"](10, 8, true, true))
+
+assert(director["environment_action_is_legal"](true, true, true, true, true))
+assert(not director["environment_action_is_legal"](false, true, true, true, true))
+assert(not director["environment_action_is_legal"](true, false, true, true, true))
+assert(not director["environment_action_is_legal"](true, true, false, true, true))
+assert(not director["environment_action_is_legal"](true, true, true, false, true))
+assert(not director["environment_action_is_legal"](true, true, true, true, false))
+
+assert(director["motif_is_allowed"](7, 6, 5, 4))
+assert(not director["motif_is_allowed"](6, 6, 5, 4))
+assert(not director["motif_is_allowed"](5, 6, 5, 4))
+assert(director["motif_is_allowed"](6, 6, 5, 1))
+assert(not director["motif_is_allowed"](7, 6, 5, 0))
+
+assert(director["candidate_weight"](1000, 1000, 1000, 1000) == 1000)
+assert(director["candidate_weight"](1000, 500, 1000, 1000) == 500)
+assert(director["candidate_weight"](0, 1000, 1000, 1000) == 0)
+assert(director["candidate_weight"](-1, 1000, 1000, 1000) == 0)
+assert(director["candidate_weight"](1000, 1001, 1000, 1000) == 0)
+
+emit "Potreby Reaper round director contracts passed."

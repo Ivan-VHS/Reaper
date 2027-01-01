@@ -1,0 +1,17 @@
+# Pytyliki / topology / die_id
+# Pure Reaper reference contract for read-only processor profiling and bounded measurement contracts.
+# Accepted integer range: 0..63. Host adapters must supply verified values.
+export craft validate_die_id(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 63 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_die_id(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_die_id(63) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_die_id(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_die_id(64) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_die_id("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_die_id(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "PYTYLIKI_TOPOLOGY_DIE_ID:PASS"

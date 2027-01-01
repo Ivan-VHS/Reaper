@@ -1,0 +1,23 @@
+# Kungen: factual, instructional and media review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Source quality, date, authorship and attribution.",
+        "Separation of documented facts, personal interpretation and experimental notes.",
+        "Clearly identify drills requiring a qualified instructor or training partner.",
+        "Media licensing, consent and provenance of images and videos.",
+        "Avoid unsupported safety, medical or lineage claims."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "source_url",
+        "author",
+        "publication_date",
+        "license",
+        "consent_status",
+        "instructor_requirement",
+        "claim_type",
+        "confidence"
+    ]
+}

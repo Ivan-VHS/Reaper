@@ -1,0 +1,238 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/local-store.js
+# Target language: Reaper (.rpr)
+
+make DB_NAME := "dak.mora.local.v1"
+make DB_VERSION := 1
+make STORE_NAME := "documents"
+make FALLBACK_PREFIX := "dak.mora.localdoc.v1:"
+make LEGACY_DB_NAMES := ["dakos.mora.local.v1", "duckos.mora.local.v1"]
+make LEGACY_FALLBACK_PREFIXES := [
+  # js: "dakos.mora.localdoc.v1:",
+  # js: "duckos.mora.localdoc.v1:"
+# js: ];
+make LEGACY_ID_ALIASES := new Map([
+  # js: ["dak.mora.recovery.v1", ["dakos.mora.recovery.v1", "duckos.mora.recovery.v1"]]
+# js: ]);
+make MAX_DOCUMENT_BYTES := 256 * 1024
+make ID_PATTERN := /^[a-zA-Z0-9:._-]{1,96}$/
+
+craft defaultStorage() {
+  # js: try { return globalThis.localStorage || null; } catch { return null; }
+}
+
+craft requestResult(request) {
+  yield new Promise((resolve, reject) => {
+    # js: request.onsuccess = () => resolve(request.result);
+    # js: request.onerror = () => reject(request.error || new Error("IndexedDB request failed."));
+  # js: });
+}
+
+craft transactionResult(transaction) {
+  yield new Promise((resolve, reject) => {
+    # js: transaction.oncomplete = () => resolve();
+    # js: transaction.onabort = () => reject(transaction.error || new Error("IndexedDB transaction aborted."));
+    # js: transaction.onerror = () => reject(transaction.error || new Error("IndexedDB transaction failed."));
+  # js: });
+}
+
+craft createLocalDocumentStore(options) {
+  make indexedDBApi := Object.hasOwn(options, "indexedDB") ? options.indexedDB : globalThis.indexedDB
+  make storage := Object.hasOwn(options, "storage") ? options.storage : defaultStorage()
+  make now := typeof options.now === "function" ? options.now : () => new Date().toISOString()
+  make databasePromises := new Map()
+
+  craft validateId(id) {
+    # js: if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new TypeError("Invalid local document id.");
+    yield id
+  }
+
+  craft serialize(value) {
+    make json := JSON.stringify(value)
+    # js: if (typeof json !== "string" || new TextEncoder().encode(json).byteLength > MAX_DOCUMENT_BYTES) {
+      # js: throw new RangeError("Local document exceeds the 256 KiB limit.");
+    }
+    yield json
+  }
+
+  craft openDatabase(name) {
+    # js: if (!indexedDBApi) return Promise.resolve(null);
+    # js: if (databasePromises.has(name)) return databasePromises.get(name);
+
+    make pending := new Promise((resolve, reject) => {
+      # js: let request;
+      # js: try { request = indexedDBApi.open(name, DB_VERSION); }
+      # js: catch (error) { reject(error); return; }
+      # js: request.onupgradeneeded = () => {
+        make db := request.result
+        # js: if (!db.objectStoreNames.contains(STORE_NAME)) {
+          make store := db.createObjectStore(STORE_NAME, { keyPath: "id" })
+          # js: store.createIndex("updatedAt", "updatedAt", { unique: false });
+        }
+      }
+      # js: request.onsuccess = () => resolve(request.result);
+      # js: request.onerror = () => reject(request.error || new Error("Unable to open local database."));
+      # js: request.onblocked = () => reject(new Error("Local database upgrade is blocked."));
+    # js: }).catch(() => null);
+
+    # js: databasePromises.set(name, pending);
+    yield pending
+  }
+
+  craft existingLegacyDatabaseNames() {
+    # js: if (!indexedDBApi) return [];
+    # js: if (typeof indexedDBApi.databases !== "function") return LEGACY_DB_NAMES;
+    # js: try {
+      make databases := await indexedDBApi.databases()
+      make names := new Set(databases.map((database) => database.name))
+      yield LEGACY_DB_NAMES.filter((name) => names.has(name))
+    # js: } catch {
+      yield LEGACY_DB_NAMES
+    }
+  }
+
+  craft readDatabase(name, id) {
+    make db := await openDatabase(name)
+    # js: if (!db) return null;
+    # js: try {
+      make tx := db.transaction(STORE_NAME, "readonly")
+      yield await requestResult(tx.objectStore(STORE_NAME).get(id))
+    # js: } catch {
+      yield nothing
+    }
+  }
+
+  craft writeDatabase(name, record) {
+    make db := await openDatabase(name)
+    # js: if (!db) return false;
+    # js: try {
+      make tx := db.transaction(STORE_NAME, "readwrite")
+      make completed := transactionResult(tx)
+      # js: tx.objectStore(STORE_NAME).put(record);
+      # js: await completed;
+      yield true
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft deleteDatabaseRecord(name, id) {
+    make db := await openDatabase(name)
+    # js: if (!db) return false;
+    # js: try {
+      make tx := db.transaction(STORE_NAME, "readwrite")
+      make completed := transactionResult(tx)
+      # js: tx.objectStore(STORE_NAME).delete(id);
+      # js: await completed;
+      yield true
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft fallbackKey(id, prefix) {
+
+  craft fallbackRead(id, prefix) {
+    # js: if (!storage) return null;
+    # js: try {
+      make raw := storage.getItem(fallbackKey(id, prefix))
+      # js: if (!raw || raw.length > MAX_DOCUMENT_BYTES * 1.4) return null;
+      make record := JSON.parse(raw)
+      yield record && record.id === id ? record : nothing
+    # js: } catch {
+      yield nothing
+    }
+  }
+
+  craft migrateFallbackRecord(record, id) {
+    # js: if (!storage || !record) return false;
+    make migrated := { ...record, id }
+    # js: try {
+      # js: storage.setItem(fallbackKey(id), JSON.stringify(migrated));
+      yield true
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft legacyIdsFor(id) {
+    yield LEGACY_ID_ALIASES.get(id) || [id]
+  }
+
+  craft get(id) {
+    # js: id = validateId(id);
+    vary record := await readDatabase(DB_NAME, id)
+    # js: if (record && Object.hasOwn(record, "data")) return record.data;
+
+    make legacyIds := legacyIdsFor(id)
+    make legacyDatabaseNames := await existingLegacyDatabaseNames()
+    # js: for (const databaseName of legacyDatabaseNames) {
+      # js: for (const legacyId of legacyIds) {
+        # js: record = await readDatabase(databaseName, legacyId);
+        # js: if (record && Object.hasOwn(record, "data")) {
+          # js: await writeDatabase(DB_NAME, { ...record, id });
+          yield record.data
+        }
+      }
+    }
+
+    # js: record = fallbackRead(id);
+    # js: if (record && Object.hasOwn(record, "data")) return record.data;
+
+    # js: for (const legacyPrefix of LEGACY_FALLBACK_PREFIXES) {
+      # js: for (const legacyId of legacyIds) {
+        # js: record = fallbackRead(legacyId, legacyPrefix);
+        # js: if (record && Object.hasOwn(record, "data")) {
+          # js: migrateFallbackRecord(record, id);
+          yield record.data
+        }
+      }
+    }
+
+    yield nothing
+  }
+
+  craft put(id, data) {
+    # js: id = validateId(id);
+    make record := { id, data: JSON.parse(serialize(data)), updatedAt: now() }
+    # js: if (await writeDatabase(DB_NAME, record)) {
+      yield { ok: true, backend: "indexeddb", updatedAt: record.updatedAt }
+    }
+    # js: if (!storage) throw new Error("No local document storage is available.");
+    # js: storage.setItem(fallbackKey(id), JSON.stringify(record));
+    yield { ok: true, backend: "localStorage", updatedAt: record.updatedAt }
+  }
+
+  craft remove(id) {
+    # js: id = validateId(id);
+    vary removed := await deleteDatabaseRecord(DB_NAME, id)
+    make legacyIds := legacyIdsFor(id)
+    make legacyDatabaseNames := await existingLegacyDatabaseNames()
+    # js: for (const databaseName of legacyDatabaseNames) {
+      # js: for (const legacyId of legacyIds) {
+        # js: removed = (await deleteDatabaseRecord(databaseName, legacyId)) || removed;
+      }
+    }
+    # js: if (storage) {
+      # js: try {
+        # js: storage.removeItem(fallbackKey(id));
+        # js: for (const legacyPrefix of LEGACY_FALLBACK_PREFIXES) {
+          # js: for (const legacyId of legacyIds) {
+            # js: storage.removeItem(fallbackKey(legacyId, legacyPrefix));
+          }
+        }
+        # js: removed = true;
+      # js: } catch {
+        # /* IndexedDB removal still counts when localStorage is unavailable. */
+      }
+    }
+    yield removed
+  }
+
+  yield Object.freeze({ get, put, remove })
+}
+
+make defaultStore := createLocalDocumentStore()
+make readLocalDocument := (id) => defaultStore.get(id)
+make writeLocalDocument := (id, data) => defaultStore.put(id, data)
+make deleteLocalDocument := (id) => defaultStore.remove(id)
+}

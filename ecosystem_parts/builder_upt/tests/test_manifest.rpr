@@ -1,0 +1,213 @@
+# Converted from Python: tests/test_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: import copy
+# py-import: import json
+# py-import: import re
+# py-import: import tomllib
+# py-import: from pathlib import Path
+# py-import: import pytest
+# py-import: from builder_upt.errors import ManifestError
+# py-import: from builder_upt.manifest import load_manifest, validate_manifest
+craft valid() {
+    yield {"schema": "builder-upt.project.v1", "project_id": "demo", "name": "demo", "version": "1.0.0", "targets": [{"target_id": "linux-x64", "maturity": "partial", "steps": [{"step_id": "build", "toolchain": "cmake", "argv": ["cmake", "--build", "."], "dependencies": []}]}]}
+}
+
+craft test_valid_manifest() {
+    make _ := validate_manifest(valid())
+}
+
+craft test_duplicate_target_rejected() {
+    make value := valid()
+    make _ := value["targets"]["append"](copy["deepcopy"](value["targets"][0]))
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}
+
+craft test_empty_command_rejected() {
+    make value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['argv'] = []
+    vary _tmp_assign := []
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}
+
+craft test_duplicate_dependencies_are_rejected() {
+    make value := valid()
+    make _ := value["targets"][0]["steps"]["append"]({"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"], "dependencies": ["build", "build"]})
+    # py-with: pytest.raises(ManifestError, match='duplicate dependencies')
+    make _ := validate_manifest(value)
+}
+
+craft test_unknown_and_self_dependencies_are_rejected() {
+    vary value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['dependencies'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    # py-with: pytest.raises(ManifestError, match='unknown dependencies')
+    make _ := validate_manifest(value)
+    change value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['dependencies'] = ['build']
+    change _tmp_assign := ["build"]
+    # py-with: pytest.raises(ManifestError, match='cannot depend on itself')
+    make _ := validate_manifest(value)
+}
+
+craft test_duplicate_step_identifiers_are_rejected_once() {
+    make value := valid()
+    make _ := value["targets"][0]["steps"]["append"]({"step_id": "build", "toolchain": "cmake", "argv": ["cmake", "--build", "."], "dependencies": []})
+    # py-with: pytest.raises(ManifestError, match='Step IDs must be unique')
+    make _ := validate_manifest(value)
+}
+
+craft test_multiple_independent_steps_validate_successfully() {
+    make value := valid()
+    make _ := value["targets"][0]["steps"]["append"]({"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"], "dependencies": ["build"]})
+    make _ := validate_manifest(value)
+}
+
+# @pytest.mark.parametrize('maturity', [[], {}, True, 'unknown'])
+craft test_maturity_must_be_a_supported_string(maturity) {
+    make value := valid()
+    # py-assign: value['targets'][0]['maturity'] = maturity
+    vary _tmp_assign := maturity
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}
+
+craft test_timeout_rejects_boolean_values() {
+    make value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['timeout_seconds'] = True
+    vary _tmp_assign := true
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}
+
+craft test_blank_arguments_and_dependency_ids_are_rejected() {
+    vary value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['argv'] = ['cmake', '   ']
+    vary _tmp_assign := ["cmake", "   "]
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+    change value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['dependencies'] = ['  ']
+    change _tmp_assign := ["  "]
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}
+
+craft test_project_id_must_be_present_and_canonical() {
+    vary value := valid()
+    # py-stmt: del value['project_id']
+    # py-with: pytest.raises(ManifestError, match='Project ID')
+    make _ := validate_manifest(value)
+    change value := valid()
+    # py-assign: value['project_id'] = 'Not Canonical'
+    vary _tmp_assign := "Not Canonical"
+    # py-with: pytest.raises(ManifestError, match='Project ID')
+    make _ := validate_manifest(value)
+}
+
+craft test_project_version_is_required() {
+    make value := valid()
+    # py-assign: value['version'] = '   '
+    vary _tmp_assign := "   "
+    # py-with: pytest.raises(ManifestError, match='Project version')
+    make _ := validate_manifest(value)
+}
+
+craft test_build_step_requires_toolchain() {
+    make value := valid()
+    # py-stmt: del value['targets'][0]['steps'][0]['toolchain']
+    # py-with: pytest.raises(ManifestError, match='toolchain')
+    make _ := validate_manifest(value)
+}
+
+craft test_repository_self_build_manifest_is_valid_and_matches_package_version() {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make manifest := load_manifest((root / "builder-upt.json"))
+    make project := tomllib["loads"]((root / "pyproject.toml")["read_text"]("utf-8"))["project"]
+    # py-stmt: assert manifest['project_id'] == 'builder-upt'
+    # py-stmt: assert manifest['version'] == project['version']
+}
+
+craft test_repository_self_build_schema_documents_the_runtime_contract() {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make schema := json["loads"](((root / "schemas") / "builder-upt.project.v1.schema.json")["read_text"]("utf-8"))
+    # py-stmt: assert schema['properties']['schema']['const'] == 'builder-upt.project.v1'
+    # py-stmt: assert schema['properties']['project_id']['pattern'] == '^[a-z0-9][a-z0-9._-]*$'
+    # py-stmt: assert schema['properties']['name']['pattern'] == '\\S'
+    # py-stmt: assert schema['properties']['targets']['items']['properties']['steps']['items']['required'] == ['step_id', 'dependencies', 'toolchain', 'argv']
+}
+
+craft test_unknown_manifest_fields_are_rejected_at_each_level() {
+    vary value := valid()
+    # py-assign: value['mystery'] = True
+    vary _tmp_assign := true
+    # py-with: pytest.raises(ManifestError, match='Unsupported project manifest fields')
+    make _ := validate_manifest(value)
+    change value := valid()
+    # py-assign: value['targets'][0]['mystery'] = True
+    change _tmp_assign := true
+    # py-with: pytest.raises(ManifestError, match='Unsupported target fields')
+    make _ := validate_manifest(value)
+    change value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['mystery'] = True
+    change _tmp_assign := true
+    # py-with: pytest.raises(ManifestError, match='Unsupported fields in step')
+    make _ := validate_manifest(value)
+}
+
+craft test_duplicate_step_ids_are_rejected() {
+    make value := valid()
+    make _ := value["targets"][0]["steps"]["append"]({"step_id": "build", "toolchain": "python", "argv": ["python", "-V"], "dependencies": []})
+    # py-with: pytest.raises(ManifestError, match='Step IDs must be non-empty and unique')
+    make _ := validate_manifest(value)
+}
+
+craft test_unknown_step_dependencies_are_rejected() {
+    make value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['dependencies'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    # py-with: pytest.raises(ManifestError, match='unknown dependencies')
+    make _ := validate_manifest(value)
+}
+
+craft test_step_cannot_depend_on_itself() {
+    make value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['dependencies'] = ['build']
+    vary _tmp_assign := ["build"]
+    # py-with: pytest.raises(ManifestError, match='cannot depend on itself')
+    make _ := validate_manifest(value)
+}
+
+craft test_dependencies_must_be_declared_even_when_empty() {
+    make value := valid()
+    # py-stmt: del value['targets'][0]['steps'][0]['dependencies']
+    # py-with: pytest.raises(ManifestError, match='must declare dependencies')
+    make _ := validate_manifest(value)
+}
+
+craft test_duplicate_step_ids_rejected() {
+    make value := valid()
+    make _ := value["targets"][0]["steps"]["append"]({"step_id": "build", "toolchain": "python", "argv": ["python", "--version"], "dependencies": []})
+    # py-with: pytest.raises(ManifestError, match='Step IDs must be non-empty and unique')
+    make _ := validate_manifest(value)
+}
+
+craft test_duplicate_dependencies_are_rejected() {
+    make value := valid()
+    make _ := value["targets"][0]["steps"]["append"]({"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"], "dependencies": ["build", "build"]})
+    # py-with: pytest.raises(ManifestError, match='duplicate dependencies')
+    make _ := validate_manifest(value)
+}
+
+craft test_forward_dependencies_remain_valid_and_are_ordered_by_planner() {
+    # py-import: from builder_upt.planner import build_plan
+    make value := valid()
+    # py-assign: value['targets'][0]['steps'] = [{'step_id': 'package', 'toolchain': 'python', 'argv': ['python', '-m', 'zipfile'], 'dependencies': ['build']}, {'step_id': 'build', 'toolchain': 'cmake', 'argv': ['cmake', '--build', '.'], 'dependencies': []}]
+    vary _tmp_assign := [{"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"], "dependencies": ["build"]}, {"step_id": "build", "toolchain": "cmake", "argv": ["cmake", "--build", "."], "dependencies": []}]
+    make _ := validate_manifest(value)
+    make target := value["targets"][0]
+    make plan := build_plan(value["project_id"], target, target["steps"])
+    # py-stmt: assert [step.step_id for step in plan.ordered_steps] == ['build', 'package']
+}

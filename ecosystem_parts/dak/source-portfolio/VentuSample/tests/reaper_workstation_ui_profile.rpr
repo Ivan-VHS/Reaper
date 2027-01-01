@@ -1,0 +1,13 @@
+# Reaper integration contract checks for VentuSample.
+import "../integrations/reaper/workstation_ui_profile.rpr" as profile
+
+make model := profile["ui_profile"]()
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(profile["profile_valid"](model), "audio workbench profile is valid")
+assert(model["visualization"]["pack_model"] == "cohesive_pack", "generated assets remain grouped as a pack")
+assert(profile["action_decision"]("audio.render.offline", true, false) == "deny-confirmation", "rendering requires explicit start")
+assert(profile["action_decision"]("audio.render.offline", true, true) == "dispatch-ventu-domain-service", "render dispatches to Ventu")
+assert(profile["action_decision"]("audio.device.realtime", true, true) == "deny-no-realtime-device-path", "this profile does not claim a realtime device engine")
+assert(profile["action_decision"]("audio.export", false, true) == "deny-capability", "pack export requires a grant")
+emit "VENTUSAMPLE_WORKSTATION_UI_PROFILE:PASS"

@@ -1,0 +1,90 @@
+# DIND Visual Creator v1 — Reaper-native contract tests.
+import "../src/dind_studio.rpr" as dind
+
+make brief := {
+    "project_id": "visual_project_01",
+    "target_id": "hero_concept_01",
+    "target_role": "character_concept",
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "subject": "A veteran sky-pirate captain standing on a rain-soaked airship deck",
+    "action": "one hand resting on the rail, coat moving in the wind",
+    "environment": "towering storm clouds above a floating industrial city",
+    "composition": "three-quarter full-body portrait, low angle, clear silhouette",
+    "camera": "35mm anamorphic lens, cinematic depth of field",
+    "lighting": "cold rim light, warm practical lanterns, volumetric rain haze",
+    "color": "charcoal, ivory and muted brass with restrained crimson accents",
+    "medium": "premium digital painting with tactile oil-brush surface",
+    "style": "grounded anime concept art, dramatic graphic shapes, detailed production design",
+    "materials": "weathered leather, brushed brass, wet wool and polished steel",
+    "atmosphere": "rain, sea spray, distant lightning",
+    "quality": "coherent anatomy, expressive face, clean hands, believable fabric folds",
+    "tags": ["character_concept", "cinematic_frame", "high_detail", "strong_silhouette"],
+    "negative_prompt": "extra fingers, malformed hands, duplicate limbs, face drift, plastic skin, text, watermark, logo, blurry",
+    "negative_tags": ["broken_geometry", "unwanted_typography", "anatomy_artifacts"],
+    "identity_lock": "preserve the scar above the left brow, long charcoal coat and ivory shirt",
+    "conditioning_mode": "text_only",
+    "width": 1024,
+    "height": 1024,
+    "steps": 36,
+    "guidance_scale": 6.5,
+    "seed": 772211,
+    "image": "",
+    "mask": "",
+    "control_image": "",
+    "strength": 0.65,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "controlnet_scale": 1.0,
+    "num_images": 2,
+    "approval_id": "approval_visual_01"
+}
+
+make checked := dind["validate_visual_brief"](brief)
+assert(checked[0] == "OK", "complete visual brief must validate")
+
+make composed := dind["compose_visual_prompt"](brief)
+assert(composed[0] == "OK", "visual prompt must compose")
+assert(composed[1]["prompt"] != "", "positive prompt must not be empty")
+assert(composed[1]["negative_prompt"] != "", "negative prompt must preserve exclusions")
+assert(composed[1]["prompt"] == brief["subject"] ++ ", " ++ brief["action"] ++ ", " ++ brief["environment"] ++ ", " ++ brief["composition"] ++ ", " ++ brief["camera"] ++ ", " ++ brief["lighting"] ++ ", " ++ brief["color"] ++ ", " ++ brief["medium"] ++ ", " ++ brief["style"] ++ ", " ++ brief["materials"] ++ ", " ++ brief["atmosphere"] ++ ", " ++ brief["quality"] ++ ", character_concept, cinematic_frame, high_detail, strong_silhouette. Preserve canonical identity and approved design: " ++ brief["identity_lock"], "prompt fields must retain deterministic order")
+
+make plan := dind["build_visual_generation_job"](brief)
+assert(plan[0] == "PLAN_READY", "valid visual brief must compile into a DIND plan")
+assert(plan[1]["schema"] == "dind.visual_generation_plan.v1", "visual plan schema must be versioned")
+assert(plan[1]["job"]["provider_id"] == "reaper.imageforge.local.v1", "generation must use local Reaper ImageForge")
+assert(plan[1]["job"]["execution_status"] == "HOST_ACTION_REQUIRED", "compile must not claim inference ran")
+assert(plan[1]["job"]["request"]["headers"]["Idempotency-Key"] == "visual_project_01:hero_concept_01:character_concept:772211", "request must use a stable idempotency key")
+assert(plan[1]["asset_status"] == "GENERATED_CANDIDATE_REVIEW_REQUIRED", "generated asset must remain a candidate")
+assert(plan[1]["review_contract"]["auto_approve"] == false, "art review must not be bypassed")
+
+make bad_brief := brief
+change bad_brief["subject"] := ""
+assert(dind["validate_visual_brief"](bad_brief)[0] == "ERR", "empty subject must be rejected")
+
+make bad_batch := brief
+change bad_batch["num_images"] := 8
+change bad_batch["width"] := 4096
+change bad_batch["height"] := 2048
+assert(dind["validate_visual_brief"](bad_batch)[0] == "ERR", "aggregate pixel budget must be enforced")
+
+make missing_mask := brief
+change missing_mask["task"] := "inpaint"
+change missing_mask["image"] := "asset://coat.png"
+change missing_mask["mask"] := ""
+assert(dind["validate_visual_brief"](missing_mask)[0] == "ERR", "inpainting without a mask must be rejected")
+
+make review := dind["build_visual_asset_review"]({
+    "generation_id": "generation_001",
+    "image_path": "/output/hero.png",
+    "metadata_path": "/output/hero.json",
+    "model": "cinematic-xl",
+    "seed": 772211
+}, {
+    "style": "grounded anime concept art",
+    "identity_lock": "scar above left brow, charcoal coat"
+})
+assert(review[0] == "REVIEW_REQUIRED", "completed asset must enter art review")
+assert(review[1]["publish_allowed"] == false, "visual assets must not auto-publish")
+
+emit "DIND_VISUAL_CREATOR_V1_OK"

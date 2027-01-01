@@ -1,0 +1,25 @@
+# Converted from Python: integrated/Reaper/tests/test_pytyre_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# class PytyReContractTests(unittest.TestCase)
+craft PytyReContractTests__test_reciprocal_contract_is_complete_and_versioned(self) {
+    make path := ((Path(__file__)["resolve"]()["parents"][1] / "contracts") / "pytyre.reciprocal.v1.json")
+    make contract := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](contract["schema"], "pytyre.reciprocal-development.v1")
+    make _ := self["assertEqual"](contract["system"]["name"], "PytyRe")
+    make _ := self["assertEqual"](contract["system"]["definition"], "Reaper + Pytyliki")
+    make _ := self["assertEqual"]("{item['id'] for item in contract['interfaces']}", ["pytyliki.c-abi.v1", "reaper.c-abi.v1"])
+    make _ := self["assertEqual"]("{item['direction'] for item in contract['interfaces']}", ["pytyliki-to-reaper", "reaper-to-pytyliki"])
+    make _ := self["assertTrue"](contract["development_policy"]["change_rule"])
+    make _ := self["assertTrue"](contract["safety_boundaries"])
+    make _ := self["assertEqual"](contract["repositories"]["reaper"]["baseline_commit"], "c3d89dd91da880e523867bd8d0724a6edc6b3cf6")
+    make _ := self["assertEqual"](contract["repositories"]["pytyliki"]["baseline_commit"], "41edd2bd33fbf554c8a8cbdc1ddd97847e1f9a53")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

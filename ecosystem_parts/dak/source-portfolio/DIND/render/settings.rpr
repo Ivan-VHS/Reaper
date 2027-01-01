@@ -1,0 +1,14 @@
+import "../timeline/timebase.rpr" as timebase
+
+# Render settings: [width, height, fps_num, fps_den, start, end, format, color_space].
+export craft render_settings_valid(settings) {
+    when kind(settings) != "list" or size(settings) != 8 { yield false }
+    when kind(settings[0]) != "number" or kind(settings[1]) != "number" { yield false }
+    when settings[0] < 16 or settings[0] > 16384 or settings[1] < 16 or settings[1] > 16384 { yield false }
+    when not timebase.timebase_valid(settings[2], settings[3]) { yield false }
+    when kind(settings[4]) != "number" or kind(settings[5]) != "number" { yield false }
+    when settings[4] < 0 or settings[5] <= settings[4] { yield false }
+    when kind(settings[6]) != "text" or kind(settings[7]) != "text" { yield false }
+    when settings[6] != "mp4" and settings[6] != "mov" and settings[6] != "image-sequence" and settings[6] != "prores" { yield false }
+    yield true
+}

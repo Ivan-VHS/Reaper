@@ -1,0 +1,91 @@
+# Duck platform federation contracts.
+# No kernel, driver or audio runtime is implemented by this Reaper module.
+# It validates explicit component/target inventories and returns plans only.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft validate_component_registry(components) {
+    vary identifiers := []
+    vary duplicates := []
+    vary violations := []
+    each component in components {
+        when component[0] == "" {
+            change violations := push(violations, ["empty_component_id"])
+        }
+        when contains(identifiers, component[0]) {
+            change duplicates := push(duplicates, component[0])
+        } otherwise {
+            change identifiers := push(identifiers, component[0])
+        }
+        when component[1] == "audio_dsp" or component[1] == "audio_device_runtime" {
+            change violations := push(violations, ["audio_ownership_violation", component[0], "VentuSample"])
+        }
+    }
+    yield {
+        "schema": "duck.subsystem-registry-audit.v1",
+        "component_count": size(components),
+        "duplicate_ids": duplicates,
+        "violations": violations,
+        "status": (size(duplicates) == 0 and size(violations) == 0)
+    }
+}
+
+export craft evaluate_platform_targets(targets) {
+    vary verified := []
+    vary partial := []
+    vary planned := []
+    each target in targets {
+        when target[4] == "verified" {
+            change verified := push(verified, target[0])
+        } otherwise {
+            when target[4] == "partial" {
+                change partial := push(partial, target[0])
+            } otherwise {
+                change planned := push(planned, target[0])
+            }
+        }
+    }
+    yield {
+        "schema": "duck.platform-matrix.v1",
+        "verified": verified,
+        "partial": partial,
+        "planned_or_unverified": planned,
+        "bootable_claim_requires_hardware_evidence": true
+    }
+}
+
+export craft plan_subsystem_integration(components, selected_ids) {
+    make audit := validate_component_registry(components)
+    when size(audit["violations"]) > 0 {
+        yield ["blocked", "component ownership or domain violation", audit]
+    }
+    when size(selected_ids) == 0 {
+        yield ["error", "at least one component must be selected"]
+    }
+
+    vary selected := []
+    each selected_id in selected_ids {
+        vary found := false
+        each component in components {
+            when component[0] == selected_id {
+                change found := true
+                change selected := push(selected, [component[0], component[1], component[2]])
+            }
+        }
+        when not found {
+            yield ["error", "unknown component: " ++ selected_id]
+        }
+    }
+    yield {
+        "schema": "duck.integration-plan.v1",
+        "components": selected,
+        "status": "review_required",
+        "execution": "plan_only",
+        "kernel_or_driver_mutation": false
+    }
+}

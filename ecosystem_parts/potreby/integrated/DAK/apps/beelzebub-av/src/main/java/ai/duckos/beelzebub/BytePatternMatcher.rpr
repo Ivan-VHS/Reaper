@@ -1,0 +1,105 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/duckos/beelzebub/BytePatternMatcher.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.util.ArrayDeque;
+# java: import java.util.ArrayList;
+# java: import java.util.Collection;
+# java: import java.util.LinkedHashMap;
+# java: import java.util.List;
+# java: import java.util.Map;
+
+# /** Immutable Aho-Corasick index for exact byte-pattern signatures. */
+# java: final class BytePatternMatcher {
+    # java: record PatternEntry(String hex, byte[] bytes, String label, String severity) { }
+    # java: record Match(String label, String severity) { }
+
+    # java: private static final class Node {
+        # java: final Map<Integer, Node> next = new LinkedHashMap<>();
+        # java: final List<Match> outputs = new ArrayList<>();
+        # java: Node failure;
+    }
+
+    # java: private final Node root = new Node();
+
+    # java: BytePatternMatcher(Collection<PatternEntry> patterns) {
+        # java: root.failure = root;
+        # java: long states = 1;
+        # java: for (PatternEntry pattern : patterns) {
+            # java: if (pattern.bytes() == null || pattern.bytes().length < 2 || pattern.bytes().length > 128) {
+                # java: throw new IllegalArgumentException("byte-pattern length is outside the supported range");
+            }
+            # java: Node current = root;
+            # java: for (byte value : pattern.bytes()) {
+                # java: int octet = Byte.toUnsignedInt(value);
+                # java: Node next = current.next.get(octet);
+                # java: if (next == null) {
+                    # java: if (++states > 65_536L) {
+                        # java: throw new IllegalArgumentException("byte-pattern automaton exceeds 65,536 states");
+                    }
+                    # java: next = new Node();
+                    # java: current.next.put(octet, next);
+                }
+                # java: current = next;
+            }
+            # java: current.outputs.add(new Match(pattern.label(), pattern.severity()));
+        }
+        # java: buildFailureLinks();
+    }
+
+    # java: Scanner newScanner() { return new Scanner(root); }
+
+    craft buildFailureLinks() {
+        # java: ArrayDeque<Node> queue = new ArrayDeque<>();
+        # java: for (Node child : root.next.values()) {
+            # java: child.failure = root;
+            # java: queue.addLast(child);
+        }
+        # java: while (!queue.isEmpty()) {
+            # java: Node parent = queue.removeFirst();
+            # java: for (Map.Entry<Integer, Node> edge : parent.next.entrySet()) {
+                # java: int octet = edge.getKey();
+                # java: Node child = edge.getValue();
+                # java: Node fallback = parent.failure;
+                # java: while (fallback != root && !fallback.next.containsKey(octet)) {
+                    # java: fallback = fallback.failure;
+                }
+                # java: child.failure = fallback.next.getOrDefault(octet, root);
+                # java: child.outputs.addAll(child.failure.outputs);
+                # java: queue.addLast(child);
+            }
+        }
+    }
+
+    # java: static final class Scanner {
+        # java: private final Node root;
+        # java: private Node state;
+        # java: private Match firstMatch;
+
+        # java: private Scanner(Node root) {
+            # java: this.root = root;
+            # java: this.state = root;
+        }
+
+        # java: void feed(byte[] data, int offset, int length) {
+            # java: if (firstMatch != null) return;
+            # java: if (data == null || offset < 0 || length < 0 || offset > data.length - length) {
+                # java: throw new IllegalArgumentException("invalid byte-pattern input range");
+            }
+            # java: for (int index = offset; index < offset + length; index++) {
+                # java: int octet = Byte.toUnsignedInt(data[index]);
+                # java: while (state != root && !state.next.containsKey(octet)) {
+                    # java: state = state.failure;
+                }
+                # java: state = state.next.getOrDefault(octet, root);
+                # java: if (!state.outputs.isEmpty()) {
+                    # java: firstMatch = state.outputs.get(0);
+                    yield nothing
+                }
+            }
+        }
+
+        # java: Match match() { return firstMatch; }
+    }
+}

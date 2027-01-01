@@ -1,0 +1,139 @@
+# Converted from Python: tools/inspection_batch.py
+# Target language: Reaper (.rpr)
+
+# Bounded, ordered batch preflight for read-only driver package inspection.
+#
+# The batch runner processes one file at a time. It checks source identity again
+# after each injected inspection so a path swap or mutation is not silently
+# reported as a stable read-only snapshot.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Callable, Sequence
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: import stat
+# py-import: from typing import Any
+make MAX_PACKAGES := 64
+make MAX_PACKAGE_BYTES := ((512 * 1024) * 1024)
+make MAX_BATCH_SOURCE_BYTES := (((8 * 1024) * 1024) * 1024)
+# class BatchInspectionBudget
+make max_packages := MAX_PACKAGES
+make max_package_bytes := MAX_PACKAGE_BYTES
+make max_total_source_bytes := MAX_BATCH_SOURCE_BYTES
+craft BatchInspectionBudget__validate(self) {
+    each _item in [["max_packages", self["max_packages"]], ["max_package_bytes", self["max_package_bytes"]], ["max_total_source_bytes", self["max_total_source_bytes"]]] {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value <= 0)) {
+            # py-stmt: raise ValueError(f'{name} must be a positive integer')
+        }
+    }
+}
+
+craft _source_identity(path) {
+    make info := path["lstat"]()
+    if (stat["S_ISLNK"](info["st_mode"]) or (not stat["S_ISREG"](info["st_mode"]))) {
+        # py-stmt: raise ValueError(f'symbolic-link package source is not a regular file: {path}')
+    }
+    yield [int(info["st_dev"]), int(info["st_ino"]), int(info["st_size"]), int(info["st_mtime_ns"]), int(info["st_ctime_ns"])]
+}
+
+craft inspect_batch(sources, inspector) {
+    # Preflight the full batch, then inspect in supplied order, one at a time.
+    #
+    #     No package is inspected until every selected path and aggregate byte budget
+    #     has passed preflight. The injected inspector must itself remain read-only.
+    #     Each source must retain its file identity for the duration of its inspection.
+    #
+    make _ := budget["validate"]()
+    if ((not isinstance(sources, [list, tuple])) or (not sources)) {
+        # py-stmt: raise ValueError('select at least one driver package')
+    }
+    if (len(sources) > budget["max_packages"]) {
+        # py-stmt: raise ValueError(f'batch contains more than {budget.max_packages} packages')
+    }
+    if (not callable(inspector)) {
+        # py-stmt: raise TypeError('inspector must be callable')
+    }
+    make normalized := []
+    vary total_bytes := 0
+    each source in sources {
+        make path := Path(source)["expanduser"]()
+        make identity := _source_identity(path)
+        make size := identity[2]
+        make suffix := path["suffix"]["casefold"]()
+        if (not (suffix in [".inf", ".zip"])) {
+            # py-stmt: raise ValueError(f"unsupported package extension: {path.suffix or '<none>'}")
+        }
+        if (size > budget["max_package_bytes"]) {
+            # py-stmt: raise ValueError(f'package exceeds the {budget.max_package_bytes}-byte batch limit: {path.name}')
+        }
+        change total_bytes := (total_bytes + size)
+        if (total_bytes > budget["max_total_source_bytes"]) {
+            # py-stmt: raise ValueError('selected packages exceed the aggregate batch byte budget')
+        }
+        make _ := normalized["append"]([path, identity])
+    }
+    make reports := []
+    each _item in normalized {
+        make report := inspector(path)
+        make after := _source_identity(path)
+        if (after != before) {
+            # py-stmt: raise RuntimeError(f'package source changed during read-only inspection: {path.name}')
+        }
+        make _ := reports["append"](report)
+    }
+    yield reports
+}
+
+craft discover_package_files(directory) {
+    # Discover INF and ZIP packages deterministically without following links.
+    # py-import: import os
+    if (isinstance(max_packages, bool) or (not isinstance(max_packages, int)) or (max_packages < 1)) {
+        # py-stmt: raise ValueError('max_packages must be a positive integer')
+    }
+    if (isinstance(max_depth, bool) or (not isinstance(max_depth, int)) or (max_depth < 0)) {
+        # py-stmt: raise ValueError('max_depth must be a nonnegative integer')
+    }
+    vary root := Path(directory)["expanduser"]()
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise ValueError('package directory must be a real directory, not a symbolic link')
+    }
+    change root := root["resolve"](true)
+    make selected := []
+    each _item in os["walk"](root, true, false) {
+        make base := Path(current)
+        make depth := len(base["relative_to"](root)["parts"])
+        make safe_directories := []
+        each name in sorted(directories, str["casefold"]) {
+            make child := (base / name)
+            if child["is_symlink"]() {
+                # py-stmt: raise ValueError(f'symbolic-link directory is not allowed: {child}')
+            }
+            if (depth < max_depth) {
+                make _ := safe_directories["append"](name)
+            }
+        }
+        # py-assign: directories[:] = safe_directories
+        vary _tmp_assign := safe_directories
+        each name in sorted(filenames, str["casefold"]) {
+            make candidate := (base / name)
+            if (not (candidate["suffix"]["casefold"]() in [".inf", ".zip"])) {
+                continue
+            }
+            make _ := _source_identity(candidate)
+            make _ := selected["append"](candidate)
+            if (len(selected) > max_packages) {
+                # py-stmt: raise ValueError(f'directory contains more than {max_packages} package files')
+            }
+        }
+    }
+    make _ := selected["sort"]("lambda item: item.relative_to(root).as_posix().casefold()")
+    if (not selected) {
+        # py-stmt: raise ValueError('no .inf or .zip driver packages found')
+    }
+    yield selected
+}
+
+craft inspect_directory(directory, inspector) {
+    # Discover then preflight and inspect a directory using the batch budget.
+    make sources := discover_package_files(directory, budget["max_packages"], max_depth)
+    yield inspect_batch(sources, inspector, budget)
+}

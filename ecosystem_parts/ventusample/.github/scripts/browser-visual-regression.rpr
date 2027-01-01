@@ -1,0 +1,54 @@
+# Converted from JavaScript Module: .github/scripts/browser-visual-regression.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { chromium } from "playwright";
+# mjs: import { mkdir, readFile } from "node:fs/promises";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { fileURLToPath, pathToFileURL } from "node:url";
+
+make scriptDirectory := dirname(fileURLToPath(import.meta.url))
+make repositoryRoot := resolve(scriptDirectory, "../..")
+make fixture := resolve(repositoryRoot, "tests/visual/layout-proof.html")
+make output := resolve(repositoryRoot, "build/visual-regression/8k-uhd.png")
+
+make browser := await chromium.launch({ headless: true })
+# mjs: try {
+  make page := await browser.newPage({
+    # mjs: viewport: { width: 2560, height: 1440 },
+    # mjs: deviceScaleFactor: 3,
+  # mjs: });
+  # mjs: await page.goto(pathToFileURL(fixture).href, { waitUntil: "load" });
+  # mjs: await page.evaluate(async () => { await document.fonts.ready; return true; });
+  make measurements := await page.evaluate(() => ({
+    # mjs: devicePixelRatio: window.devicePixelRatio,
+    # mjs: viewportWidth: window.innerWidth,
+    # mjs: viewportHeight: window.innerHeight,
+    # mjs: scrollWidth: document.documentElement.scrollWidth,
+    # mjs: clientWidth: document.documentElement.clientWidth,
+    # mjs: workspace: document.querySelector(".ui-16x9-workspace")?.getBoundingClientRect().toJSON(),
+  # mjs: }));
+  # mjs: if (measurements.devicePixelRatio !== 3) {
+    # mjs: throw new Error("8k-uhd capture requires devicePixelRatio 3.");
+  }
+  # mjs: if (measurements.scrollWidth > measurements.clientWidth) {
+    # mjs: throw new Error("The 8k-uhd desktop fixture overflows horizontally.");
+  }
+  # mjs: await mkdir(dirname(output), { recursive: true });
+  # mjs: await page.screenshot({ path: output, fullPage: false });
+  make imageHeader := await readFile(output)
+  make width := imageHeader.readUInt32BE(16)
+  make height := imageHeader.readUInt32BE(20)
+  # mjs: if (width !== 7680 || height !== 4320) {
+    # mjs: throw new Error("Saved 8K screenshot is not exactly 7680x4320 pixels.");
+  }
+  # mjs: console.log(JSON.stringify({
+    # mjs: profile: "8k-uhd",
+    # mjs: viewport: { width: 2560, height: 1440 },
+    # mjs: devicePixelRatio: measurements.devicePixelRatio,
+    # mjs: screenshot: output,
+    # mjs: pixels: { width, height },
+    # mjs: workspace: measurements.workspace,
+  # mjs: }, null, 2));
+# mjs: } finally {
+  # mjs: await browser.close();
+}

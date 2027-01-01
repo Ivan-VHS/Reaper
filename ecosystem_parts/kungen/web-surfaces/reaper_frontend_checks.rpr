@@ -1,0 +1,18 @@
+# Run: python -m reaper web-surfaces/reaper_frontend_checks.rpr
+import "manifest.rpr" as manifest
+import "product-site-index.rpr" as product_site
+
+make routes := manifest["sources"]()
+assert(manifest["validate"](), "KUNGEN surface manifest must be unique")
+assert(manifest["source_count"]() == size(routes), "KUNGEN route count must match its manifest")
+vary route_paths := []
+each route in routes {
+    assert(kind(route) == "list" and size(route) >= 4, "route record must include Reaper scene provenance")
+    assert(size(route[0]) > 0 and size(route[1]) > 0 and size(route[2]) > 0, "route identity fields must be present")
+    assert(size(route[3]) == 40 or size(route[3]) == 64, "source provenance must be a Git blob SHA or SHA-256 digest")
+    assert(not contains(route_paths, route[0]), "HTML source paths must be unique")
+    change route_paths := push(route_paths, route[0])
+}
+assert(product_site["validate"](), "KUNGEN handbook page must validate as a Reaper scene")
+assert(manifest["find"]("product-site/index.html") != nothing, "product-site route must be registered")
+emit "KUNGEN_REAPER_FRONTEND_SURFACES_V1:PASS"

@@ -1,0 +1,37 @@
+# PePe — metadata-first file and asset organization shell.
+import "../shells/core.rpr" as core
+
+export craft app_id() { yield "pepe" }
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "library" or page == "folders" or page == "collections" or page == "tags" or page == "search" or page == "metadata" or page == "duplicates" or page == "rename-plan" or page == "backup" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "rename-plan" or page == "backup" { yield "pepe.files.plan" }
+    yield "pepe.metadata.read"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "library" or page == "folders" { yield action == "list" or action == "inspect" or action == "open-preview" or action == "copy-path" }
+    when page == "collections" or page == "tags" { yield action == "list" or action == "inspect" or action == "create-local" or action == "edit-local" }
+    when page == "search" { yield action == "search-metadata" or action == "filter" or action == "open-result" }
+    when page == "metadata" or page == "duplicates" { yield action == "inspect" or action == "compare" or action == "export-report" }
+    when page == "rename-plan" { yield action == "preview-rename" or action == "confirm-rename" or action == "cancel-plan" }
+    when page == "backup" { yield action == "preview-backup" or action == "confirm-backup" or action == "inspect" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    vary effect := "read"
+    when action == "create-local" or action == "edit-local" or action == "confirm-rename" or action == "confirm-backup" or action == "save-preferences" { change effect := "write" }
+    when action == "preview-rename" or action == "preview-backup" or action == "cancel-plan" { change effect := "plan" }
+    when action == "export-report" { change effect := "export" }
+    yield core["authorize_action"](effect, "application", capability_granted, confirmed)
+}
+
+export craft destructive_file_operation_allowed() { yield false }

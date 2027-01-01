@@ -1,0 +1,13 @@
+# Mask: [mask_id, source_layer_id, mode, feather_pixels, inverted].
+export craft mask_valid(mask) {
+    when kind(mask) != "list" or size(mask) != 5 { yield false }
+    when kind(mask[0]) != "text" or kind(mask[1]) != "text" { yield false }
+    when mask[2] != "alpha" and mask[2] != "luma" and mask[2] != "vector" { yield false }
+    when kind(mask[3]) != "number" or mask[3] < 0 { yield false }
+    when kind(mask[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft mask_render_state() {
+    yield ["backend-required", "Raster/vector mask evaluator and feathering kernels."]
+}

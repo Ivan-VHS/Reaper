@@ -1,0 +1,73 @@
+# Converted from JavaScript Module: integrated/Reaper/applications/memento/scripts/build.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+# mjs: import { dirname, join, resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := resolve(dirname(fileURLToPath(import.meta.url)), "..")
+make output := join(root, "dist")
+make version := JSON.parse(readFileSync(join(root, "version.json"), "utf8"))
+make required := ["index.html", "styles.css", "styles-part-2.css", "styles-part-3.css", "styles-part-4.css", "app.js", "policy.js", "policy.rpr", "policy-vectors.v1.json", "sw.js", "manifest.webmanifest", "assets/memento-mark.svg"]
+make supporting := ["README.md", "VERIFICATION.md", "BUILDINFO.md", "application.contract.json", "version.json"]
+
+# mjs: for (const path of [...required, ...supporting]) {
+  # mjs: if (!existsSync(join(root, path)) || !statSync(join(root, path)).isFile()) {
+    # mjs: throw new Error(`Required MEMENTO build input is missing: ${path}`);
+  }
+}
+
+# mjs: if (!/^MEMENTO-REL-1\.0\.0-FINAL$/.test(version.release_code) || !/^MEMENTO-BLD-20261205\.001$/.test(version.build_code)) {
+  # mjs: throw new Error("MEMENTO release/build identifiers do not match the release manifest.");
+}
+
+# mjs: rmSync(output, { recursive: true, force: true });
+# mjs: mkdirSync(output, { recursive: true });
+# mjs: for (const path of [...required, ...supporting]) cpSync(join(root, path), join(output, path), { recursive: true });
+make screenshotsDir := join(root, "screenshots")
+# mjs: if (!existsSync(screenshotsDir) || !statSync(screenshotsDir).isDirectory()) {
+  # mjs: throw new Error("Required MEMENTO screenshot evidence directory is missing.");
+}
+# mjs: cpSync(screenshotsDir, join(output, "screenshots"), { recursive: true });
+
+make buildInfo := {
+  # mjs: product: version.product,
+  # mjs: release: version.release,
+  # mjs: release_code: version.release_code,
+  # mjs: build_code: version.build_code,
+  # mjs: policy_contract: version.policy_contract,
+  # mjs: build_date: version.build_date,
+  # mjs: distribution: version.distribution,
+  # mjs: source: "applications/memento",
+  # mjs: screenshot_evidence: "screenshots/",
+  # mjs: package_scope: "PWA browser shell; not a native DAK application",
+}
+# mjs: writeFileSync(join(output, "build-info.json"), `${JSON.stringify(buildInfo, null, 2)}\n`);
+# mjs: writeFileSync(join(output, "BUILDINFO.md"), [
+  # mjs: `# ${version.product} build ${version.release}`,
+  # mjs: "",
+  # mjs: `- Release: \`${version.release_code}\``,
+  # mjs: `- Build: \`${version.build_code}\``,
+  # mjs: `- Reaper policy: \`${version.policy_contract}\``,
+  # mjs: `- Date: ${version.build_date}`,
+  # mjs: `- Distribution: ${version.distribution}`,
+  # mjs: "",
+  # mjs: "This package contains the installable PWA shell, its Reaper policy source, shared policy vectors, documentation and captured UI evidence.",
+  # mjs: "This is not a native DAK desktop/mobile package and does not include a push delivery service.",
+# mjs: ].join("\n") + "\n");
+
+make index := readFileSync(join(output, "index.html"), "utf8")
+# mjs: if (!index.includes("rel=\"manifest\"") || !index.includes("type=\"module\" src=\"app.js\"") || !index.includes("id=\"note-first-step\"") || !index.includes("id=\"note-after\" multiple") || !index.includes("id=\"waiting-field\"")) {
+  # mjs: throw new Error("MEMENTO build integrity check failed: app shell references are incomplete.");
+}
+make policy := readFileSync(join(output, "policy.rpr"), "utf8")
+# mjs: if (!policy.includes("craft evaluate_memento") || !policy.includes("yield [\"friction\", \"replan\", 0]") || !policy.includes("follow_up_due")) {
+  # mjs: throw new Error("MEMENTO Reaper policy is missing the deferral-reframe contract.");
+}
+make screenshotFiles := readdirSync(join(output, "screenshots")).filter((name) => /\.(?:png|webp)$/.test(name)).length
+make files := required.length + supporting.length + screenshotFiles + 2
+emit `MEMENTO_BUILD:PASS ${version.build_code}`
+emit `MEMENTO_RELEASE:${version.release_code}`
+emit `MEMENTO_BUILD_FILES:${files}`
+emit `MEMENTO_SCREENSHOTS:${screenshotFiles}`
+emit `MEMENTO_OUTPUT:${output}`

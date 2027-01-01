@@ -1,0 +1,1030 @@
+# Converted from Python: integrated/Reaper/reaper/octa8_v2.py
+# Target language: Reaper (.rpr)
+
+# OCTA-8 v2 semantic companion envelopes for the Reaper reference runtime.
+#
+# Version 1 remains wire-compatible and unchanged. Version 2 adds semantic scalar
+# kinds, node annotations, stable node IDs, references, sets and JSON sidecars.
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import struct
+# py-import: from collections.abc import Mapping
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import date, datetime, timedelta
+# py-import: from decimal import Decimal, InvalidOperation
+# py-import: from enum import Enum
+# py-import: from typing import Any
+# py-import: from urllib.parse import urlsplit
+# py-import: from uuid import UUID
+make SCHEMA := "ivan-vhs.octa8.v2"
+make KINDS := ["null", "boolean", "integer", "number", "text", "bytes", "sequence", "record", "decimal", "date", "datetime", "duration", "uuid", "uri", "set", "ref", "enum"]
+make INTEGER_TYPES := {"i8": [(-(2 ** 7)), ((2 ** 7) - 1)], "u8": [0, ((2 ** 8) - 1)], "i16": [(-(2 ** 15)), ((2 ** 15) - 1)], "u16": [0, ((2 ** 16) - 1)], "i32": [(-(2 ** 31)), ((2 ** 31) - 1)], "u32": [0, ((2 ** 32) - 1)], "i64": [(-(2 ** 63)), ((2 ** 63) - 1)], "u64": [0, ((2 ** 64) - 1)]}
+make FLOAT_TYPES := ["f32", "f64"]
+# py-assign: MAX_DEPTH, MAX_NODES = (64, 100000)
+vary _tmp_assign := [64, 100000]
+make MAX_DEPTH := _tmp_assign[0]
+make MAX_NODES := _tmp_assign[1]
+# py-assign: MAX_TEXT_BYTES, MAX_BYTES = (1048576, 16 * 1024 * 1024)
+change _tmp_assign := [1048576, ((16 * 1024) * 1024)]
+make MAX_TEXT_BYTES := _tmp_assign[0]
+make MAX_BYTES := _tmp_assign[1]
+make _ID_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
+make _REF_ID_RE := re["compile"]("^@[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
+make _DURATION_RE := re["compile"]("^-?P(?=\\d|T\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?)?$")
+# class Octa8V2Error(ValueError)
+# Invalid OCTA-8 v2 value, annotation, reference or envelope.
+# class Octa8Typed
+# py-ann: type_name: str | None
+# py-ann: value: Any
+make meta := nothing
+make node_id := nothing
+# class Octa8Reference
+# py-ann: target: str
+# class Octa8Set
+# py-ann: items: tuple[Any, ...]
+craft octa8_typed(type_name, value, meta, node_id) {
+    if ((not isinstance(type_name, str)) or (not (type_name in bin_op("BitOr", bin_op("BitOr", set(INTEGER_TYPES), FLOAT_TYPES), set(KINDS))))) {
+        # py-stmt: raise Octa8V2Error('unknown OCTA-8 v2 type tag')
+    }
+    yield Octa8Typed(type_name, value, meta, node_id)
+}
+
+craft octa8_annotate(value, meta, node_id) {
+    yield Octa8Typed(nothing, value, meta, node_id)
+}
+
+craft octa8_ref(target) {
+    if ((not isinstance(target, str)) or (not target) or (len(target["encode"]("utf-8")) > 4096)) {
+        # py-stmt: raise Octa8V2Error('reference target must be non-empty bounded text')
+    }
+    if target["startswith"]("#") {
+        if ((target != "#") and (not target["startswith"]("#/"))) {
+            # py-stmt: raise Octa8V2Error('internal reference must use a JSON Pointer fragment')
+        }
+    } else {
+        if target["startswith"]("@") {
+            if (not _REF_ID_RE["fullmatch"](target)) {
+                # py-stmt: raise Octa8V2Error('invalid stable node reference')
+            }
+        } else {
+            make _ := _validate_uri(target)
+        }
+    }
+    yield Octa8Reference(target)
+}
+
+craft _text(value, label) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise Octa8V2Error(f'{label} must be text')
+    }
+    # py-try
+    make size := len(value["encode"]("utf-8"))
+    # py-except UnicodeEncodeError
+    # py-stmt: raise Octa8V2Error(f'{label} is not valid UTF-8') from exc
+    if (size > MAX_TEXT_BYTES) {
+        # py-stmt: raise Octa8V2Error(f'{label} exceeds the UTF-8 byte limit')
+    }
+    yield value
+}
+
+craft _validate_uri(value) {
+    change value := _text(value, "URI")
+    if (len(value["encode"]("utf-8")) > 4096) {
+        # py-stmt: raise Octa8V2Error('URI exceeds the 4 KiB limit')
+    }
+    if any("(ord(ch) < 32 or ch.isspace() for ch in value)") {
+        # py-stmt: raise Octa8V2Error('URI must not contain whitespace or control characters')
+    }
+    # py-try
+    make _ := urlsplit(value)
+    # py-except ValueError
+    # py-stmt: raise Octa8V2Error('invalid URI') from exc
+    if (not value) {
+        # py-stmt: raise Octa8V2Error('URI cannot be empty')
+    }
+    yield value
+}
+
+craft _metadata(value, depth, budget) {
+    if (budget == nothing) {
+        change budget := [0]
+    }
+    # py-aug: budget[0] += 1
+    if (depth > 8) {
+        # py-stmt: raise Octa8V2Error('annotation nesting limit exceeded')
+    }
+    if (budget[0] > 10000) {
+        # py-stmt: raise Octa8V2Error('annotation item limit exceeded')
+    }
+    if ((value == nothing) or (type(value) == bool)) {
+        yield value
+    }
+    if (type(value) == int) {
+        if (not (((-((2 ** 53) - 1)) <= value) and (value <= ((2 ** 53) - 1)))) {
+            # py-stmt: raise Octa8V2Error('annotation integers must be JSON-safe')
+        }
+        yield value
+    }
+    if (type(value) == float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise Octa8V2Error('annotations cannot contain non-finite numbers')
+        }
+        yield value
+    }
+    if isinstance(value, str) {
+        yield _text(value, "annotation text")
+    }
+    if isinstance(value, [list, tuple]) {
+        if (len(value) > 1024) {
+            # py-stmt: raise Octa8V2Error('annotation list is too large')
+        }
+        yield "[_metadata(item, depth + 1, budget) for item in value]"
+    }
+    if isinstance(value, Mapping) {
+        if ((len(value) > 1024) or any("(not isinstance(k, str) or len(k) > 128 for k in value)")) {
+            # py-stmt: raise Octa8V2Error('annotations require bounded text keys')
+        }
+        each key in value {
+            make _ := _text(key, "annotation key")
+        }
+        yield "{k: _metadata(value[k], depth + 1, budget) for k in sorted(value)}"
+    }
+    # py-stmt: raise Octa8V2Error('annotations must contain JSON-compatible scalar/container values')
+}
+
+craft _duration_text(value) {
+    make micros := ((((value["days"] * 86400) + value["seconds"]) * 1000000) + value["microseconds"])
+    make sign := pick((micros < 0), "-", "")
+    make seconds := (Decimal(abs(micros)) / Decimal(1000000))
+    vary formatted := format(seconds, "f")
+    if ("." in formatted) {
+        change formatted := formatted["rstrip"]("0")["rstrip"](".")
+    }
+    yield text(sign) ++ "PT" ++ text(formatted) ++ "S"
+}
+
+craft _decimal_text(value) {
+    if (not isinstance(value, [Decimal, str])) {
+        # py-stmt: raise Octa8V2Error('decimal requires Decimal or exact decimal text')
+    }
+    # py-try
+    make number := pick(isinstance(value, Decimal), value, Decimal(value))
+    # py-except (InvalidOperation, ValueError)
+    # py-stmt: raise Octa8V2Error('decimal value is invalid') from exc
+    if (not number["is_finite"]()) {
+        # py-stmt: raise Octa8V2Error('decimal value must be finite')
+    }
+    # py-assign: sign, digits, exponent = number.as_tuple()
+    vary _tmp_assign := number["as_tuple"]()
+    make sign := _tmp_assign[0]
+    make digits := _tmp_assign[1]
+    make exponent := _tmp_assign[2]
+    if (exponent >= 0) {
+        vary estimated := ((len(digits) + exponent) + sign)
+    } else {
+        make integer_digits := max(1, (len(digits) + exponent))
+        vary estimated := (((integer_digits + 1) + (-exponent)) + sign)
+    }
+    if (estimated > MAX_TEXT_BYTES) {
+        # py-stmt: raise Octa8V2Error('decimal value exceeds the text byte limit')
+    }
+    make result := format(number, "f")
+    make _ := _text(result, "decimal")
+    yield result
+}
+
+craft _validate_typed(type_name, value) {
+    make extra_meta := {}
+    if (type_name in INTEGER_TYPES) {
+        if (isinstance(value, str) and re["fullmatch"]("-?(?:0|[1-9][0-9]*)", value)) {
+            change value := int(value)
+        }
+        if (type(value) != int) {
+            # py-stmt: raise Octa8V2Error(f'{type_name} requires an integer (boolean is not an integer)')
+        }
+        # py-assign: lo, hi = INTEGER_TYPES[type_name]
+        vary _tmp_assign := INTEGER_TYPES[type_name]
+        make lo := _tmp_assign[0]
+        make hi := _tmp_assign[1]
+        if (not ((lo <= value) and (value <= hi))) {
+            # py-stmt: raise Octa8V2Error(f'integer is outside the {type_name} range')
+        }
+        yield ["integer", value, {"type": type_name}]
+    }
+    if (type_name in FLOAT_TYPES) {
+        if ((not (type(value) in [int, float])) or isinstance(value, bool) or (not math["isfinite"](float(value)))) {
+            # py-stmt: raise Octa8V2Error(f'{type_name} requires a finite number')
+        }
+        vary number := float(value)
+        if (type_name == "f32") {
+            # py-try
+            vary number := struct["unpack"]("!f", struct["pack"]("!f", number))[0]
+            # py-except OverflowError
+            # py-stmt: raise Octa8V2Error('number is outside the f32 range') from exc
+        }
+        yield ["number", number, {"type": type_name}]
+    }
+    if (type_name == "decimal") {
+        yield ["decimal", _decimal_text(value), extra_meta]
+    }
+    if (type_name == "date") {
+        if isinstance(value, datetime) {
+            # py-stmt: raise Octa8V2Error('date must not be a datetime')
+        }
+        if isinstance(value, date) {
+            change value := value["isoformat"]()
+        }
+        # py-try
+        yield ["date", date["fromisoformat"](_text(value, "date"))["isoformat"](), extra_meta]
+        # py-except ValueError
+        # py-stmt: raise Octa8V2Error('date must use YYYY-MM-DD') from exc
+    }
+    if (type_name == "datetime") {
+        if isinstance(value, datetime) {
+            if ((value["tzinfo"] == nothing) or (value["utcoffset"]() == nothing)) {
+                # py-stmt: raise Octa8V2Error('datetime requires an explicit timezone offset')
+            }
+            change value := value["isoformat"]()
+        }
+        change value := _text(value, "datetime")
+        # py-try
+        vary parsed := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+        # py-except ValueError
+        # py-stmt: raise Octa8V2Error('datetime must be ISO-8601/RFC-3339') from exc
+        if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+            # py-stmt: raise Octa8V2Error('datetime requires an explicit timezone offset')
+        }
+        yield ["datetime", parsed["isoformat"]()["replace"]("+00:00", "Z"), extra_meta]
+    }
+    if (type_name == "duration") {
+        if isinstance(value, timedelta) {
+            change value := _duration_text(value)
+        }
+        change value := _text(value, "duration")
+        if (not _DURATION_RE["fullmatch"](value)) {
+            # py-stmt: raise Octa8V2Error('duration must use the ISO-8601 duration form')
+        }
+        yield ["duration", value, extra_meta]
+    }
+    if (type_name == "uuid") {
+        # py-try
+        vary parsed := pick(isinstance(value, UUID), value, UUID(_text(value, "UUID")))
+        # py-except (ValueError, TypeError, AttributeError)
+        # py-stmt: raise Octa8V2Error('UUID value is invalid') from exc
+        yield ["uuid", str(parsed), extra_meta]
+    }
+    if (type_name == "uri") {
+        yield ["uri", _validate_uri(value), extra_meta]
+    }
+    if (type_name == "ref") {
+        make target := pick(isinstance(value, Octa8Reference), value["target"], value)
+        yield ["ref", octa8_ref(target)["target"], extra_meta]
+    }
+    if (type_name == "bytes") {
+        if isinstance(value, [bytes, bytearray, memoryview]) {
+            if (len(value) > MAX_BYTES) {
+                # py-stmt: raise Octa8V2Error('byte sequence exceeds the OCTA-8 size limit')
+            }
+            yield ["bytes", base64["b64encode"](bytes(value))["decode"]("ascii"), extra_meta]
+        }
+        if isinstance(value, str) {
+            if (len(value) > (((MAX_BYTES + 2) // 3) * 4)) {
+                # py-stmt: raise Octa8V2Error('base64 text exceeds the OCTA-8 byte limit')
+            }
+            # py-try
+            make raw_bytes := base64["b64decode"](value["encode"]("ascii"), true)
+            # py-except (UnicodeEncodeError, ValueError)
+            # py-stmt: raise Octa8V2Error('bytes kind contains invalid base64') from exc
+            if ((len(raw_bytes) > MAX_BYTES) or (base64["b64encode"](raw_bytes)["decode"]("ascii") != value)) {
+                # py-stmt: raise Octa8V2Error('bytes kind contains non-canonical base64')
+            }
+            yield ["bytes", value, extra_meta]
+        }
+        # py-stmt: raise Octa8V2Error('bytes requires byte data or canonical base64 text')
+    }
+    if (type_name == "enum") {
+        if isinstance(value, Enum) {
+            # py-assign: extra_meta['enum_type'] = f'{type(value).__module__}.{type(value).__qualname__}'
+            vary _tmp_assign := text(type(value)["__module__"]) ++ "." ++ text(type(value)["__qualname__"])
+            change value := value["name"]
+        }
+        make member := _text(value, "enum member")
+        if (not member) {
+            # py-stmt: raise Octa8V2Error('enum member cannot be empty')
+        }
+        yield ["enum", member, extra_meta]
+    }
+    if (type_name == "set") {
+        if (not isinstance(value, [set, frozenset, list, tuple])) {
+            # py-stmt: raise Octa8V2Error('set requires a collection')
+        }
+        yield ["set", value, extra_meta]
+    }
+    if (type_name in KINDS) {
+        if (type_name == "ref") {
+            yield _validate_typed("ref", value)
+        }
+        if (type_name == "set") {
+            yield _validate_typed("set", value)
+        }
+        yield [type_name, value, extra_meta]
+    }
+    # py-stmt: raise Octa8V2Error('unsupported semantic type')
+}
+
+craft _infer(value) {
+    if (value == nothing) {
+        yield ["null", nothing, {}]
+    }
+    if (type(value) == bool) {
+        yield ["boolean", value, {}]
+    }
+    if (type(value) == int) {
+        if (not (((-(2 ** 63)) <= value) and (value <= ((2 ** 64) - 1)))) {
+            # py-stmt: raise Octa8V2Error('integer is outside the OCTA-8 v2 i64/u64 range')
+        }
+        if ((value < (-((2 ** 53) - 1))) or (value > ((2 ** 53) - 1))) {
+            yield ["integer", value, {"type": pick((value <= ((2 ** 63) - 1)), "i64", "u64")}]
+        }
+        yield ["integer", value, {}]
+    }
+    if (type(value) == float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise Octa8V2Error('numbers must be finite')
+        }
+        yield ["number", value, {}]
+    }
+    if isinstance(value, str) {
+        yield ["text", _text(value), {}]
+    }
+    if isinstance(value, [bytes, bytearray, memoryview]) {
+        if (len(value) > MAX_BYTES) {
+            # py-stmt: raise Octa8V2Error('byte sequence exceeds the OCTA-8 size limit')
+        }
+        yield ["bytes", base64["b64encode"](bytes(value))["decode"]("ascii"), {}]
+    }
+    if isinstance(value, Decimal) {
+        yield _validate_typed("decimal", value)
+    }
+    if isinstance(value, datetime) {
+        yield _validate_typed("datetime", value)
+    }
+    if isinstance(value, date) {
+        yield _validate_typed("date", value)
+    }
+    if isinstance(value, timedelta) {
+        yield _validate_typed("duration", value)
+    }
+    if isinstance(value, UUID) {
+        yield _validate_typed("uuid", value)
+    }
+    if isinstance(value, Octa8Reference) {
+        yield _validate_typed("ref", value)
+    }
+    if isinstance(value, Enum) {
+        yield _validate_typed("enum", value)
+    }
+    if isinstance(value, Octa8Set) {
+        yield ["set", value["items"], {}]
+    }
+    if isinstance(value, [set, frozenset]) {
+        yield ["set", value, {}]
+    }
+    if isinstance(value, [list, tuple]) {
+        yield ["sequence", value, {}]
+    }
+    if isinstance(value, Mapping) {
+        if any("(not isinstance(key, str) for key in value)") {
+            # py-stmt: raise Octa8V2Error('record keys must be UTF-8 text')
+        }
+        each key in value {
+            make _ := _text(key, "record key")
+        }
+        yield ["record", value, {}]
+    }
+    # py-stmt: raise Octa8V2Error(f'unsupported OCTA-8 v2 value type: {type(value).__name__}')
+}
+
+craft _set_member_key(node) {
+    make identity := "{key: node[key] for key in ('kind', 'type', 'value') if key in node}"
+    yield json["dumps"](identity, false, true, [",", ":"], false)
+}
+
+craft _encode(value, depth, budget, stack) {
+    if (depth > MAX_DEPTH) {
+        # py-stmt: raise Octa8V2Error('OCTA-8 v2 nesting depth limit exceeded')
+    }
+    make wrapper := pick(isinstance(value, Octa8Typed), value, nothing)
+    if (wrapper != nothing) {
+        # py-assign: kind, raw, implied = _infer(wrapper.value) if wrapper.type_name is None else _validate_typed(wrapper.type_name, wrapper.value)
+        vary _tmp_assign := pick((wrapper["type_name"] == nothing), _infer(wrapper["value"]), _validate_typed(wrapper["type_name"], wrapper["value"]))
+        make kind := _tmp_assign[0]
+        make raw := _tmp_assign[1]
+        make implied := _tmp_assign[2]
+        make meta := dict(implied)
+        if (wrapper["meta"] != nothing) {
+            if (not isinstance(wrapper["meta"], Mapping)) {
+                # py-stmt: raise Octa8V2Error('node metadata must be a mapping')
+            }
+            make safe_meta := _metadata(wrapper["meta"])
+            if (len(json["dumps"](safe_meta, false, true, [",", ":"])["encode"]("utf-8")) > 65536) {
+                # py-stmt: raise Octa8V2Error('node metadata exceeds the 64 KiB limit')
+            }
+            make _ := meta["update"](safe_meta)
+        }
+        vary node_id := wrapper["node_id"]
+    } else {
+        # py-assign: kind, raw, meta = _infer(value)
+        vary _tmp_assign := _infer(value)
+        make kind := _tmp_assign[0]
+        make raw := _tmp_assign[1]
+        make meta := _tmp_assign[2]
+        vary node_id := nothing
+    }
+    if ((node_id != nothing) and ((not isinstance(node_id, str)) or (not _ID_RE["fullmatch"](node_id)))) {
+        # py-stmt: raise Octa8V2Error('node id has an invalid format')
+    }
+    # py-aug: budget[0] += 1
+    if (budget[0] > MAX_NODES) {
+        # py-stmt: raise Octa8V2Error('OCTA-8 v2 aggregate node limit exceeded')
+    }
+    make node := {"kind": kind}
+    if ("type" in meta) {
+        # py-assign: node['type'] = meta.pop('type')
+        vary _tmp_assign := meta["pop"]("type")
+    }
+    if (node_id != nothing) {
+        # py-assign: node['id'] = node_id
+        vary _tmp_assign := node_id
+    }
+    if ((wrapper != nothing) and (wrapper["meta"] != nothing)) {
+        make user_meta := _metadata(wrapper["meta"])
+        if (("enum_type" in meta) and (not ("enum_type" in user_meta))) {
+            # py-assign: user_meta['enum_type'] = meta['enum_type']
+            vary _tmp_assign := meta["enum_type"]
+        }
+        if user_meta {
+            # py-assign: node['meta'] = user_meta
+            vary _tmp_assign := user_meta
+        }
+    } else {
+        if meta {
+            # py-assign: node['meta'] = meta
+            vary _tmp_assign := meta
+        }
+    }
+    if (kind in ["sequence", "set", "record"]) {
+        make marker := id(raw)
+        if (marker in stack) {
+            # py-stmt: raise Octa8V2Error('cyclic containers are not supported; use explicit references')
+        }
+        make _ := stack["add"](marker)
+        # py-try
+        if (kind == "record") {
+            if (len(raw) > MAX_NODES) {
+                # py-stmt: raise Octa8V2Error('record exceeds the item limit')
+            }
+            vary encoded := "{key: _encode(raw[key], depth + 1, budget, stack) for key in sorted(raw)}"
+        } else {
+            if (len(raw) > MAX_NODES) {
+                # py-stmt: raise Octa8V2Error('collection exceeds the item limit')
+            }
+            vary values := "[_encode(item, depth + 1, budget, stack) for item in raw]"
+            if (kind == "set") {
+                if any("(item['kind'] in ('sequence', 'record', 'set') for item in values)") {
+                    # py-stmt: raise Octa8V2Error('set members must be scalar values')
+                }
+                make keys := "[_set_member_key(item) for item in values]"
+                if (len(set(keys)) != len(keys)) {
+                    # py-stmt: raise Octa8V2Error('set values must be unique')
+                }
+                vary values := "[item for _, item in sorted(zip(keys, values), key=lambda pair: pair[0])]"
+            }
+            vary encoded := values
+        }
+        # py-finally
+        make _ := stack["remove"](marker)
+        # py-assign: node['value'] = encoded
+        vary _tmp_assign := encoded
+    } else {
+        if ((kind == "bytes") and (len(base64["b64decode"](raw)) > MAX_BYTES)) {
+            # py-stmt: raise Octa8V2Error('byte sequence exceeds the OCTA-8 size limit')
+        }
+        if (kind == "text") {
+            make _ := _text(raw)
+        }
+        # py-assign: node['value'] = raw
+        vary _tmp_assign := raw
+    }
+    yield node
+}
+
+craft _validate_doc(doc) {
+    if (doc == nothing) {
+        yield {}
+    }
+    if (not isinstance(doc, Mapping)) {
+        # py-stmt: raise Octa8V2Error('document metadata must be a mapping')
+    }
+    make result := _metadata(doc)
+    each key in result {
+        if (not (key in ["id", "created_at", "source", "schema", "producer", "version", "comment"])) {
+            # py-stmt: raise Octa8V2Error(f'unknown document metadata field: {key}')
+        }
+    }
+    if (("id" in result) and ((not isinstance(result["id"], str)) or (not _ID_RE["fullmatch"](result["id"])))) {
+        # py-stmt: raise Octa8V2Error('document id has an invalid format')
+    }
+    if ("created_at" in result) {
+        # py-assign: _, canonical_created_at, _ = _validate_typed('datetime', result['created_at'])
+        vary _tmp_assign := _validate_typed("datetime", result["created_at"])
+        make _ := _tmp_assign[0]
+        make canonical_created_at := _tmp_assign[1]
+        change _ := _tmp_assign[2]
+        # py-assign: result['created_at'] = canonical_created_at
+        vary _tmp_assign := canonical_created_at
+    }
+    make field_limits := {"source": 4096, "schema": 4096, "producer": 4096, "version": 128, "comment": 16384}
+    each _item in field_limits["items"]() {
+        if ((field in result) and ((not isinstance(result[field], str)) or (len(result[field]["encode"]("utf-8")) > limit))) {
+            # py-stmt: raise Octa8V2Error(f'document metadata field {field!r} exceeds its text limit')
+        }
+    }
+    if (len(json["dumps"](result, false, true, [",", ":"])["encode"]("utf-8")) > 65536) {
+        # py-stmt: raise Octa8V2Error('document metadata exceeds the 64 KiB limit')
+    }
+    yield result
+}
+
+craft _pointer_parts(pointer) {
+    if (pointer == "#") {
+        yield []
+    }
+    if (not pointer["startswith"]("#/")) {
+        # py-stmt: raise Octa8V2Error('invalid JSON Pointer reference')
+    }
+    make parts := pointer[slice_range(2, nothing)]["split"]("/")
+    make decoded := []
+    each part in parts {
+        if re["search"]("~(?![01])", part) {
+            # py-stmt: raise Octa8V2Error('invalid JSON Pointer escape')
+        }
+        make _ := decoded["append"](part["replace"]("~1", "/")["replace"]("~0", "~"))
+    }
+    yield decoded
+}
+
+craft _verify_references(root) {
+    make ids := {}
+    make refs := []
+    craft walk(node) {
+        make node_id := node["get"]("id")
+        if (node_id != nothing) {
+            if (node_id in ids) {
+                # py-stmt: raise Octa8V2Error(f'duplicate node id: {node_id}')
+            }
+            # py-assign: ids[node_id] = node
+            vary _tmp_assign := node
+        }
+        if (node["kind"] == "ref") {
+            make _ := refs["append"](node["value"])
+        } else {
+            if (node["kind"] == "record") {
+                each child in node["value"]["values"]() {
+                    make _ := walk(child)
+                }
+            } else {
+                if (node["kind"] in ["sequence", "set"]) {
+                    each child in node["value"] {
+                        make _ := walk(child)
+                    }
+                }
+            }
+        }
+    }
+
+    make _ := walk(root)
+    each target in refs {
+        if target["startswith"]("@") {
+            if (not (target[slice_range(1, nothing)] in ids)) {
+                # py-stmt: raise Octa8V2Error(f'unresolved node reference: {target}')
+            }
+        } else {
+            if target["startswith"]("#") {
+                vary current := root
+                each part in _pointer_parts(target) {
+                    if ((current["kind"] == "record") and (part in current["value"])) {
+                        vary current := current["value"][part]
+                    } else {
+                        if ((current["kind"] == "sequence") and part["isdigit"]() and (int(part) < len(current["value"]))) {
+                            vary current := current["value"][int(part)]
+                        } else {
+                            # py-stmt: raise Octa8V2Error(f'unresolved JSON Pointer reference: {target}')
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft octa8_v2_pack(value, doc) {
+    make root := _encode(value, 0, [0], set())
+    make envelope := {"schema": SCHEMA}
+    make metadata := _validate_doc(doc)
+    if metadata {
+        # py-assign: envelope['doc'] = metadata
+        vary _tmp_assign := metadata
+    }
+    # py-assign: envelope['root'] = root
+    vary _tmp_assign := root
+    make _ := _validate_node(root, 0, [0], set())
+    make _ := _verify_references(root)
+    yield envelope
+}
+
+craft _validate_node(node, depth, budget, ids) {
+    if ((depth > MAX_DEPTH) or (not isinstance(node, dict))) {
+        # py-stmt: raise Octa8V2Error('invalid node or nesting depth')
+    }
+    make allowed := ["kind", "value", "type", "meta", "id"]
+    if ((set(node) - allowed) or (not ["kind", "value"]["issubset"](node))) {
+        # py-stmt: raise Octa8V2Error('invalid OCTA-8 v2 node shape')
+    }
+    make kind := node["kind"]
+    if ((not isinstance(kind, str)) or (not (kind in KINDS))) {
+        # py-stmt: raise Octa8V2Error(f'unknown OCTA-8 v2 kind: {kind!r}')
+    }
+    # py-aug: budget[0] += 1
+    if (budget[0] > MAX_NODES) {
+        # py-stmt: raise Octa8V2Error('OCTA-8 v2 aggregate node limit exceeded')
+    }
+    if ("id" in node) {
+        make node_id := node["id"]
+        if ((not isinstance(node_id, str)) or (not _ID_RE["fullmatch"](node_id)) or (node_id in ids)) {
+            # py-stmt: raise Octa8V2Error('invalid or duplicate node id')
+        }
+        make _ := ids["add"](node_id)
+    }
+    if ("meta" in node) {
+        if (not isinstance(node["meta"], dict)) {
+            # py-stmt: raise Octa8V2Error('node metadata must be an object')
+        }
+        make safe_meta := _metadata(node["meta"])
+        if (len(json["dumps"](safe_meta, false, true, [",", ":"])["encode"]("utf-8")) > 65536) {
+            # py-stmt: raise Octa8V2Error('node metadata exceeds the 64 KiB limit')
+        }
+    }
+    # py-assign: value, type_name = (node['value'], node.get('type'))
+    vary _tmp_assign := [node["value"], node["get"]("type")]
+    make value := _tmp_assign[0]
+    make type_name := _tmp_assign[1]
+    if ((kind == "null") and (value != nothing)) {
+        # py-stmt: raise Octa8V2Error('null kind must carry null')
+    }
+    if ((kind == "boolean") and (type(value) != bool)) {
+        # py-stmt: raise Octa8V2Error('boolean kind must carry boolean')
+    }
+    if (kind == "integer") {
+        vary tag := (type_name or "i64")
+        if ((not (tag in INTEGER_TYPES)) or (type(value) != int) or (not ((INTEGER_TYPES[tag][0] <= value) and (value <= INTEGER_TYPES[tag][1])))) {
+            # py-stmt: raise Octa8V2Error('integer value does not match its declared width')
+        }
+    } else {
+        if (kind == "number") {
+            vary tag := (type_name or "f64")
+            if ((not (tag in FLOAT_TYPES)) or (not (type(value) in [int, float])) or isinstance(value, bool) or (not math["isfinite"](float(value)))) {
+                # py-stmt: raise Octa8V2Error('number value must be finite f32/f64')
+            }
+        } else {
+            if (kind == "text") {
+                make _ := _text(value)
+            } else {
+                if (kind == "bytes") {
+                    if ((not isinstance(value, str)) or (len(value) > (((MAX_BYTES + 2) // 3) * 4))) {
+                        # py-stmt: raise Octa8V2Error('invalid bytes payload')
+                    }
+                    # py-try
+                    make decoded := base64["b64decode"](value["encode"]("ascii"), true)
+                    # py-except (UnicodeEncodeError, ValueError)
+                    # py-stmt: raise Octa8V2Error('invalid base64 bytes payload') from exc
+                    if ((len(decoded) > MAX_BYTES) or (base64["b64encode"](decoded)["decode"]("ascii") != value)) {
+                        # py-stmt: raise Octa8V2Error('non-canonical base64')
+                    }
+                } else {
+                    if (kind == "decimal") {
+                        make canonical := _decimal_text(value)
+                        if (canonical != value) {
+                            # py-stmt: raise Octa8V2Error('decimal must use finite canonical fixed-point text')
+                        }
+                    } else {
+                        if (kind == "date") {
+                            # py-assign: _, canonical_value, _ = _validate_typed('date', value)
+                            change _tmp_assign := _validate_typed("date", value)
+                            make _ := _tmp_assign[0]
+                            make canonical_value := _tmp_assign[1]
+                            change _ := _tmp_assign[2]
+                            if (canonical_value != value) {
+                                # py-stmt: raise Octa8V2Error('date must use canonical YYYY-MM-DD text')
+                            }
+                        } else {
+                            if (kind == "datetime") {
+                                # py-assign: _, canonical_value, _ = _validate_typed('datetime', value)
+                                change _tmp_assign := _validate_typed("datetime", value)
+                                make _ := _tmp_assign[0]
+                                make canonical_value := _tmp_assign[1]
+                                change _ := _tmp_assign[2]
+                                if (canonical_value != value) {
+                                    # py-stmt: raise Octa8V2Error('datetime must use canonical ISO-8601 text')
+                                }
+                            } else {
+                                if (kind == "duration") {
+                                    make _ := _validate_typed("duration", value)
+                                } else {
+                                    if (kind == "uuid") {
+                                        # py-try
+                                        make canonical_uuid := str(UUID(_text(value, "UUID")))
+                                        # py-except (ValueError, TypeError, AttributeError)
+                                        # py-stmt: raise Octa8V2Error('UUID value is invalid') from exc
+                                        if (canonical_uuid != value) {
+                                            # py-stmt: raise Octa8V2Error('UUID must be canonical lowercase text')
+                                        }
+                                    } else {
+                                        if (kind == "uri") {
+                                            make _ := _validate_uri(value)
+                                        } else {
+                                            if (kind == "ref") {
+                                                make _ := octa8_ref(value)
+                                            } else {
+                                                if (kind == "enum") {
+                                                    make _ := _text(value, "enum member")
+                                                } else {
+                                                    if (kind in ["sequence", "set"]) {
+                                                        if ((not isinstance(value, list)) or (len(value) > MAX_NODES)) {
+                                                            # py-stmt: raise Octa8V2Error('collection value must be a bounded array')
+                                                        }
+                                                        make keys := []
+                                                        each child in value {
+                                                            make _ := _validate_node(child, (depth + 1), budget, ids)
+                                                            if (kind == "set") {
+                                                                make _ := keys["append"](_set_member_key(child))
+                                                            }
+                                                        }
+                                                        if ((kind == "set") and ((len(keys) != len(set(keys))) or (keys != sorted(keys)))) {
+                                                            # py-stmt: raise Octa8V2Error('set values must be unique and canonically sorted')
+                                                        }
+                                                    } else {
+                                                        if (kind == "record") {
+                                                            if ((not isinstance(value, dict)) or (len(value) > MAX_NODES) or any("(not isinstance(k, str) for k in value)")) {
+                                                                # py-stmt: raise Octa8V2Error('record value must be a bounded object with text keys')
+                                                            }
+                                                            each key in sorted(value) {
+                                                                make _ := _text(key, "record key")
+                                                                make _ := _validate_node(value[key], (depth + 1), budget, ids)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if ((not (kind in ["integer", "number"])) and (type_name != nothing)) {
+        # py-stmt: raise Octa8V2Error('type refinement is only valid for integer and number nodes')
+    }
+}
+
+craft octa8_v2_unpack(envelope) {
+    if ((not isinstance(envelope, dict)) or (set(envelope) - ["schema", "doc", "root"]) or (not ["schema", "root"]["issubset"](envelope))) {
+        # py-stmt: raise Octa8V2Error('invalid OCTA-8 v2 envelope shape')
+    }
+    if (envelope["schema"] != SCHEMA) {
+        # py-stmt: raise Octa8V2Error('unsupported OCTA-8 v2 schema')
+    }
+    if (("doc" in envelope) and (not isinstance(envelope["doc"], Mapping))) {
+        # py-stmt: raise Octa8V2Error('document metadata must be an object')
+    }
+    make _ := _validate_doc(envelope["get"]("doc"))
+    make ids := set()
+    make _ := _validate_node(envelope["root"], 0, [0], ids)
+    make _ := _verify_references(envelope["root"])
+    craft decode(node) {
+        # py-assign: kind, value = (node['kind'], node['value'])
+        vary _tmp_assign := [node["kind"], node["value"]]
+        make kind := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (kind == "bytes") {
+            vary result := base64["b64decode"](value)
+        } else {
+            if (kind == "decimal") {
+                vary result := Decimal(value)
+            } else {
+                if (kind == "date") {
+                    vary result := date["fromisoformat"](value)
+                } else {
+                    if (kind == "datetime") {
+                        vary result := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+                    } else {
+                        if (kind == "duration") {
+                            vary result := value
+                        } else {
+                            if (kind == "uuid") {
+                                vary result := UUID(value)
+                            } else {
+                                if (kind == "ref") {
+                                    vary result := Octa8Reference(value)
+                                } else {
+                                    if (kind == "sequence") {
+                                        vary result := "[decode(item) for item in value]"
+                                    } else {
+                                        if (kind == "set") {
+                                            vary result := Octa8Set(tuple("(decode(item) for item in value)"))
+                                        } else {
+                                            if (kind == "record") {
+                                                vary result := "{key: decode(value[key]) for key in sorted(value)}"
+                                            } else {
+                                                if (kind == "enum") {
+                                                    vary result := value
+                                                } else {
+                                                    vary result := value
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if ((kind in ["decimal", "date", "datetime", "duration", "uuid", "uri", "enum", "ref"]) or any("(key in node for key in ('type', 'meta', 'id'))")) {
+            yield Octa8Typed((node["get"]("type") or kind), result, node["get"]("meta"), node["get"]("id"))
+        }
+        yield result
+    }
+
+    yield decode(envelope["root"])
+}
+
+craft octa8_v2_validate(envelope) {
+    # py-try
+    make _ := octa8_v2_unpack(envelope)
+    yield true
+    # py-except (Octa8V2Error, TypeError, ValueError, OverflowError, InvalidOperation)
+    yield false
+}
+
+craft octa8_v2_digest(envelope) {
+    make _ := octa8_v2_unpack(envelope)
+    make wire := json["dumps"](envelope, false, true, [",", ":"], false)
+    yield hashlib["sha256"](wire["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft _pointer(path, key) {
+    make token := str(key)["replace"]("~", "~0")["replace"]("/", "~1")
+    yield ((path + "/") + token)
+}
+
+craft octa8_v2_to_json(envelope) {
+    make _ := octa8_v2_unpack(envelope)
+    make types := {}
+    make annotations := {}
+    make ids := {}
+    craft project(node, path) {
+        # py-assign: kind, value = (node['kind'], node['value'])
+        vary _tmp_assign := [node["kind"], node["value"]]
+        make kind := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (kind in ["sequence", "set"]) {
+            vary result := "[project(child, _pointer(path, i)) for i, child in enumerate(value)]"
+        } else {
+            if (kind == "record") {
+                vary result := "{key: project(value[key], _pointer(path, key)) for key in sorted(value)}"
+            } else {
+                if (kind == "bytes") {
+                    vary result := value
+                } else {
+                    if (kind == "ref") {
+                        vary result := value
+                    } else {
+                        if (kind == "enum") {
+                            vary result := value
+                        } else {
+                            if ((kind == "integer") and (not (((-((2 ** 53) - 1)) <= value) and (value <= ((2 ** 53) - 1))))) {
+                                vary result := str(value)
+                                # py-assign: types[path or '#'] = node.get('type') or 'i64'
+                                change _tmp_assign := (node["get"]("type") or "i64")
+                            } else {
+                                vary result := value
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        make semantic := (node["get"]("type") or pick((not (kind in ["null", "boolean", "integer", "number", "text", "sequence", "record"])), kind, nothing))
+        if semantic {
+            # py-assign: types[path or '#'] = semantic
+            change _tmp_assign := semantic
+        }
+        if ("meta" in node) {
+            # py-assign: annotations[path or '#'] = node['meta']
+            change _tmp_assign := node["meta"]
+        }
+        if ("id" in node) {
+            # py-assign: ids[path or '#'] = node['id']
+            change _tmp_assign := node["id"]
+        }
+        yield result
+    }
+
+    make companion := {"schema": SCHEMA, "doc": envelope["get"]("doc", {}), "types": types, "annotations": annotations, "ids": ids}
+    yield {"data": project(envelope["root"], ""), "$octa8": companion}
+}
+
+craft octa8_v2_from_json(document, companion) {
+    if (not isinstance(document, [Mapping, list, str, int, float, bool, type(nothing)])) {
+        # py-stmt: raise Octa8V2Error('JSON document contains an unsupported host value')
+    }
+    if ((companion == nothing) and isinstance(document, Mapping) and ("$octa8" in document)) {
+        change companion := document["$octa8"]
+        if (set(document) != ["data", "$octa8"]) {
+            # py-stmt: raise Octa8V2Error('wrapped JSON document must contain only data and $octa8')
+        }
+        change document := document["data"]
+    }
+    if (companion != nothing) {
+        if ((not isinstance(companion, Mapping)) or (companion["get"]("schema") != SCHEMA)) {
+            # py-stmt: raise Octa8V2Error('invalid OCTA-8 JSON companion')
+        }
+        # py-assign: types, annotations, ids = (companion.get(k, {}) for k in ('types', 'annotations', 'ids'))
+        vary _tmp_assign := "(companion.get(k, {}) for k in ('types', 'annotations', 'ids'))"
+        make types := _tmp_assign[0]
+        make annotations := _tmp_assign[1]
+        make ids := _tmp_assign[2]
+        if any("(not isinstance(x, Mapping) or len(x) > MAX_NODES for x in (types, annotations, ids))") {
+            # py-stmt: raise Octa8V2Error('companion maps must be bounded objects')
+        }
+        make allowed := ["schema", "doc", "types", "annotations", "ids"]
+        if (set(companion) - allowed) {
+            # py-stmt: raise Octa8V2Error('unknown companion fields')
+        }
+        make doc := _validate_doc(companion["get"]("doc"))
+    } else {
+        # py-assign: types, annotations, ids, doc = ({}, {}, {}, {})
+        vary _tmp_assign := [{}, {}, {}, {}]
+        make types := _tmp_assign[0]
+        make annotations := _tmp_assign[1]
+        make ids := _tmp_assign[2]
+        make doc := _tmp_assign[3]
+    }
+    make consumed := set()
+    craft build(value, path) {
+        make key := (path or "#")
+        make type_name := types["get"](key)
+        make meta := annotations["get"](key)
+        make node_id := ids["get"](key)
+        make _ := consumed["add"](key)
+        if isinstance(value, Mapping) {
+            vary raw := "{k: build(v, _pointer(path, k)) for k, v in value.items()}"
+        } else {
+            if isinstance(value, list) {
+                vary raw := "[build(v, _pointer(path, i)) for i, v in enumerate(value)]"
+            } else {
+                vary raw := value
+            }
+        }
+        if ((type_name != nothing) or (meta != nothing) or (node_id != nothing)) {
+            yield Octa8Typed(type_name, raw, meta, node_id)
+        }
+        yield raw
+    }
+
+    make wrapped := octa8_v2_pack(build(document, ""), doc)
+    make expected := bin_op("BitOr", bin_op("BitOr", set(types), set(annotations)), set(ids))
+    if (expected - consumed) {
+        # py-stmt: raise Octa8V2Error('companion contains paths not present in the JSON payload')
+    }
+    yield wrapped
+}
+
+craft octa8_v2_map(envelope, transform) {
+    if (not callable(transform)) {
+        # py-stmt: raise Octa8V2Error('OCTA-8 v2 map requires a callable')
+    }
+    make value := octa8_v2_unpack(envelope)
+    make doc := envelope["get"]("doc")
+    yield octa8_v2_pack(transform(value), doc)
+}

@@ -1,0 +1,43 @@
+# Converted from Python: integrated/Reaper/tests/test_memento_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MEMENTO_DIR := ((ROOT / "applications") / "memento")
+make POLICY_SOURCE := (MEMENTO_DIR / "policy.rpr")
+make POLICY_VECTORS := (MEMENTO_DIR / "policy-vectors.v1.json")
+craft render_expected(value) {
+    if isinstance(value, bool) {
+        yield pick(value, "true", "false")
+    }
+    if isinstance(value, list) {
+        yield (("[" + ", "["join"]("(render_expected(item) for item in value)")) + "]")
+    }
+    yield str(value)
+}
+
+# class MementoPolicyConformanceTests(unittest.TestCase)
+craft MementoPolicyConformanceTests__test_reaper_policy_matches_every_shared_vector(self) {
+    make vectors := json["loads"](POLICY_VECTORS["read_text"]("utf-8"))
+    make output := []
+    make source := POLICY_SOURCE["read_text"]("utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(POLICY_SOURCE))
+    make expected := "[render_expected(case['expected']) for case in vectors['cases']]"
+    make _ := self["assertEqual"](output, expected)
+}
+
+craft MementoPolicyConformanceTests__test_policy_and_vectors_are_versioned_together(self) {
+    make vectors := json["loads"](POLICY_VECTORS["read_text"]("utf-8"))
+    make _ := self["assertEqual"](vectors["schema"], "memento.policy-vectors/v1")
+    make _ := self["assertEqual"](vectors["record"], ["state", "minutes_until_due", "base_priority", "snooze_count", "notification_consent", "quiet_hours"])
+    make _ := self["assertGreaterEqual"](len(vectors["cases"]), 14)
+    make _ := self["assertIn"]("follow_up_due", POLICY_SOURCE["read_text"]("utf-8"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

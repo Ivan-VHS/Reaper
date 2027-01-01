@@ -1,0 +1,48 @@
+# Optical profile metadata translated from the supplied DIND studio archive.
+# These are lens descriptors, not ray-traced or image-space optical effects.
+import "../core/contracts.rpr" as core
+
+export make DIND_OPTICS_SCHEMA := "dind.optics.v1"
+
+export craft dind_optical_profiles() {
+    yield [
+        ["helios-44-2", "Helios-44-2", 58, 2.0, "M42", "swirl-biotar", "warm vintage rendering"],
+        ["helios-40", "Helios-40", 85, 1.5, "M39", "heavy-swirl", "strong background swirl"],
+        ["industar-50-2", "Industar-50-2", 50, 3.5, "M42", "tessar-microcontrast", "compact Tessar-derived character"],
+        ["industar-61-lz", "Industar-61 L/Z", 52, 2.8, "M39", "six-point-star", "star-shaped stopped-down highlights"]
+    ]
+}
+
+export craft dind_optical_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when not core["dind_identifier"](profile[0], 96) or not core["dind_text"](profile[1], 96) { yield false }
+    when not core["dind_number"](profile[2], 1, 1000) or not core["dind_number"](profile[3], 0.1, 64) { yield false }
+    when not contains(["M42", "M39"], profile[4]) { yield false }
+    when not contains(["swirl-biotar", "heavy-swirl", "tessar-microcontrast", "six-point-star"], profile[5]) { yield false }
+    when not core["dind_text"](profile[6], 256) { yield false }
+    yield true
+}
+
+export craft dind_optical_catalogue_valid() {
+    make profiles := dind_optical_profiles()
+    vary identifiers := []
+    each profile in profiles {
+        when not dind_optical_profile_valid(profile) { yield false }
+        change identifiers := push(identifiers, profile[0])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+
+export craft dind_optical_profile_find(identifier) {
+    vary found := nothing
+    each profile in dind_optical_profiles() {
+        when profile[0] == identifier { change found := profile }
+    }
+    yield found
+}
+
+export craft dind_optical_profile_summary(identifier) {
+    make profile := dind_optical_profile_find(identifier)
+    when profile == nothing { yield ["ERR", "DIND-OPT-001", "lens profile not found"] }
+    yield ["OK", [profile[1], profile[2], profile[3], profile[4], profile[5]]]
+}

@@ -1,0 +1,45 @@
+# Typed profile tuple and its field order are documented in the schema guide.
+# JSON decoding is an outer contract adapter; no filesystem or JSON I/O occurs here.
+export craft critical_threads_valid(threads) {
+    when kind(threads) != "list" or size(threads) == 0 or size(threads) > 4 { yield false }
+    vary index := 0
+    loop while index < size(threads) {
+        make role := threads[index]
+        when kind(role) != "text" or (role != "render" and role != "physics" and role != "input" and role != "audio") { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when threads[previous] == role { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+export craft profile_valid(p) {
+    when kind(p) != "list" or size(p) != 20 { yield false }
+    when kind(p[0]) != "text" or p[0] != "dak.game-profile.v1" { yield false }
+    when kind(p[1]) != "text" or size(p[1]) == 0 or size(p[1]) > 128 { yield false }
+    when kind(p[2]) != "text" or size(p[2]) == 0 or size(p[2]) > 128 { yield false }
+    when kind(p[3]) != "text" or (p[3] != "native" and p[3] != "compatibility") { yield false }
+    when kind(p[4]) != "number" or p[4] < 30 or p[4] > 1000 { yield false }
+    when kind(p[5]) != "number" or p[5] != quotient(1000000, p[4]) { yield false }
+    when kind(p[6]) != "number" or p[6] < p[5] or p[6] > 1000000 { yield false }
+    when kind(p[7]) != "number" or p[7] < p[6] or p[7] > 1000000 { yield false }
+    when not critical_threads_valid(p[8]) or kind(p[9]) != "boolean" { yield false }
+    when kind(p[10]) != "text" or (p[10] != "allow" and p[10] != "cap-cpu" and p[10] != "defer" and p[10] != "idle-only") { yield false }
+    when kind(p[11]) != "number" or p[11] < 0 or p[11] > 100 { yield false }
+    when p[10] == "cap-cpu" and p[11] == 0 { yield false }
+    when kind(p[12]) != "number" or p[12] < 0 or p[12] > 65536 { yield false }
+    when kind(p[13]) != "number" or p[13] < 0 or p[13] > 64 { yield false }
+    when kind(p[14]) != "number" or p[14] < 0 or p[14] > 10000 { yield false }
+    when kind(p[15]) != "number" or p[15] < 0 or p[15] > 10000 { yield false }
+    when kind(p[16]) != "text" or (p[16] != "default" and p[16] != "interactive" and p[16] != "realtime-game") { yield false }
+    when kind(p[17]) != "boolean" or p[17] != true { yield false }
+    when kind(p[18]) != "boolean" or p[18] != true { yield false }
+    when kind(p[19]) != "text" or p[19] != "workstation" { yield false }
+    yield true
+}
+export craft load_profile(p) {
+    when not profile_valid(p) { yield ["ERR", "invalid-dak.game-profile.v1"] }
+    yield ["OK", p, [] ]
+}

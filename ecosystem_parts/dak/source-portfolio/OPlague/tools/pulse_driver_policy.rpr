@@ -1,0 +1,129 @@
+# Converted from Python: source-portfolio/OPlague/tools/pulse_driver_policy.py
+# Target language: Reaper (.rpr)
+
+# Pulse policy admission for OPlague's read-only inspection boundary.
+#
+# This module validates declarations only. It never opens a device, executes a
+# driver action, extracts a package, changes host state, or grants hardware access.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Mapping
+make POLICY_SCHEMA := "oplage.pulse-inspection-policy.v1"
+make MAX_MANIFEST_BYTES := ((4 * 1024) * 1024)
+make MAX_ENTRIES := 10000
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make MAX_TOTAL_BYTES := (((2 * 1024) * 1024) * 1024)
+make MAX_DEVICE_IDS := 64
+make _READ_ONLY_CAPABILITIES := frozenset(["device.identity.read", "device.status.read", "device.telemetry.read", "driver.package.inspect", "driver.package.hash", "driver.signature.verify"])
+make _DEVICE_CAPABILITIES := frozenset(["device.identity.read", "device.status.read", "device.telemetry.read"])
+make _SIDE_EFFECT_KEYS := frozenset(["install", "remove", "load", "unload", "extract", "firmware_write", "network"])
+make _DEVICE_ID := re["compile"]("^[A-Za-z0-9_&.+\\\\-]{1,256}$")
+make _BUDGET_KEYS := frozenset(["max_manifest_bytes", "max_entries", "max_file_bytes", "max_total_bytes"])
+# class PulsePolicyError(ValueError)
+# Raised when a Pulse inspection policy is malformed or overbroad.
+# class PulseInspectionPolicy
+# py-ann: profile_id: str
+# py-ann: capabilities: frozenset[str]
+# py-ann: device_ids: frozenset[str]
+# py-ann: max_manifest_bytes: int
+# py-ann: max_entries: int
+# py-ann: max_file_bytes: int
+# py-ann: max_total_bytes: int
+craft PulseInspectionPolicy__authorize(self, capability) {
+    # Check an already validated read-only capability declaration.
+    if (not (capability in self["capabilities"])) {
+        # py-stmt: raise PulsePolicyError(f'capability is not granted: {capability}')
+    }
+    if (capability in _DEVICE_CAPABILITIES) {
+        if ((device_id == nothing) or (not (device_id in self["device_ids"]))) {
+            # py-stmt: raise PulsePolicyError('device action requires an exact allowlisted device ID')
+        }
+    }
+}
+
+craft _bounded_int(value, field, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise PulsePolicyError(f'{field} must be an integer')
+    }
+    if (not ((minimum <= value) and (value <= maximum))) {
+        # py-stmt: raise PulsePolicyError(f'{field} must be within {minimum}..{maximum}')
+    }
+    yield value
+}
+
+craft validate_policy(raw) {
+    # Validate a bounded, inspection-only Pulse policy.
+    #
+    #     The schema is fail-closed: unknown keys, capabilities, target kinds, enabled
+    #     side effects, wildcards, network access and inflated UDRV limits are rejected.
+    #
+    if (not isinstance(raw, Mapping)) {
+        # py-stmt: raise TypeError('policy must be a mapping')
+    }
+    make expected_keys := ["schema", "profile_id", "target", "capabilities", "device_ids", "budgets", "network", "side_effects"]
+    if (set(raw) != expected_keys) {
+        make missing := sorted((expected_keys - set(raw)))
+        make extra := sorted((set(raw) - expected_keys))
+        # py-stmt: raise PulsePolicyError(f'policy keys mismatch; missing={missing}, extra={extra}')
+    }
+    if (raw["get"]("schema") != POLICY_SCHEMA) {
+        # py-stmt: raise PulsePolicyError('unsupported Pulse inspection policy schema')
+    }
+    make profile_id := raw["get"]("profile_id")
+    if ((not isinstance(profile_id, str)) or (not profile_id["strip"]()) or (len(profile_id) > 96)) {
+        # py-stmt: raise PulsePolicyError('profile_id must be non-empty text up to 96 characters')
+    }
+    if (raw["get"]("target") != "inspection_only") {
+        # py-stmt: raise PulsePolicyError('OPlague accepts inspection_only targets only')
+    }
+    if (raw["get"]("network") != false) {
+        # py-stmt: raise PulsePolicyError('network access must remain disabled')
+    }
+    make capabilities_raw := raw["get"]("capabilities")
+    if ((not isinstance(capabilities_raw, list)) or (not capabilities_raw)) {
+        # py-stmt: raise PulsePolicyError('capabilities must be a non-empty list')
+    }
+    if any("(not isinstance(item, str) for item in capabilities_raw)") {
+        # py-stmt: raise PulsePolicyError('capabilities must contain text values')
+    }
+    if (len(capabilities_raw) != len(set(capabilities_raw))) {
+        # py-stmt: raise PulsePolicyError('duplicate capabilities are not allowed')
+    }
+    make unknown := (set(capabilities_raw) - _READ_ONLY_CAPABILITIES)
+    if unknown {
+        # py-stmt: raise PulsePolicyError(f'unknown or privileged capabilities: {sorted(unknown)}')
+    }
+    make device_ids_raw := raw["get"]("device_ids")
+    if ((not isinstance(device_ids_raw, list)) or (len(device_ids_raw) > MAX_DEVICE_IDS)) {
+        # py-stmt: raise PulsePolicyError(f'device_ids must be a list of at most {MAX_DEVICE_IDS} entries')
+    }
+    if any("(not isinstance(item, str) for item in device_ids_raw)") {
+        # py-stmt: raise PulsePolicyError('device_ids must contain text values')
+    }
+    if (len(device_ids_raw) != len(set(device_ids_raw))) {
+        # py-stmt: raise PulsePolicyError('duplicate device IDs are not allowed')
+    }
+    if any("(not _DEVICE_ID.fullmatch(item) or item == '*' for item in device_ids_raw)") {
+        # py-stmt: raise PulsePolicyError('device IDs must be exact normalized identifiers; wildcards are denied')
+    }
+    if (bin_op("BitAnd", set(capabilities_raw), _DEVICE_CAPABILITIES) and (not device_ids_raw)) {
+        # py-stmt: raise PulsePolicyError('device-reading capabilities require an exact device allowlist')
+    }
+    make budgets := raw["get"]("budgets")
+    if ((not isinstance(budgets, Mapping)) or (set(budgets) != _BUDGET_KEYS)) {
+        # py-stmt: raise PulsePolicyError('budgets must contain exactly the four UDRV inspection limits')
+    }
+    make max_manifest_bytes := _bounded_int(budgets["max_manifest_bytes"], "max_manifest_bytes", 1, MAX_MANIFEST_BYTES)
+    make max_entries := _bounded_int(budgets["max_entries"], "max_entries", 1, MAX_ENTRIES)
+    make max_file_bytes := _bounded_int(budgets["max_file_bytes"], "max_file_bytes", 1, MAX_FILE_BYTES)
+    make max_total_bytes := _bounded_int(budgets["max_total_bytes"], "max_total_bytes", 1, MAX_TOTAL_BYTES)
+    make side_effects := raw["get"]("side_effects")
+    if ((not isinstance(side_effects, Mapping)) or (set(side_effects) != _SIDE_EFFECT_KEYS)) {
+        # py-stmt: raise PulsePolicyError('side_effects must explicitly declare every prohibited effect')
+    }
+    if any("(value is not False for value in side_effects.values())") {
+        # py-stmt: raise PulsePolicyError('install, remove, load, unload, extract, firmware and network effects are denied')
+    }
+    yield PulseInspectionPolicy(profile_id["strip"](), frozenset(capabilities_raw), frozenset(device_ids_raw), max_manifest_bytes, max_entries, max_file_bytes, max_total_bytes)
+}

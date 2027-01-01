@@ -1,0 +1,92 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_ui_motion.py
+# Target language: Reaper (.rpr)
+
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from reaper.ui_motion import DURATIONS_MS, MotionPreferences, Spring1D, PADDLE_EASING, WATER_EASING, duration_for, ease_out, load_preferences, reduced_motion_enabled, save_preferences
+# class MotionTests(unittest.TestCase)
+craft MotionTests__test_easing_is_clamped_and_monotonic(self) {
+    make _ := self["assertEqual"](ease_out((-1)), 0.0)
+    make _ := self["assertEqual"](ease_out(0), 0.0)
+    make _ := self["assertEqual"](ease_out(1), 1.0)
+    make _ := self["assertEqual"](ease_out(2), 1.0)
+    make values := "[ease_out(i / 20) for i in range(21)]"
+    make _ := self["assertEqual"](values, sorted(values))
+}
+
+craft MotionTests__test_shared_paddle_and_water_motion_tokens_are_stable(self) {
+    make _ := self["assertEqual"](PADDLE_EASING, "cubic-bezier(0.22, 1.18, 0.36, 1)")
+    make _ := self["assertEqual"](WATER_EASING, "cubic-bezier(0.37, 0, 0.63, 1)")
+}
+
+craft MotionTests__test_duration_tokens_follow_motion_budget(self) {
+    # py-with: patch('reaper.ui_motion.reduced_motion_enabled', return_value=False)
+    make _ := self["assertEqual"](DURATIONS_MS["instant"], 0)
+    make _ := self["assertEqual"](DURATIONS_MS["micro"], 100)
+    make _ := self["assertLessEqual"](duration_for("spatial", MotionPreferences(true)), 80)
+    make _ := self["assertLessEqual"](duration_for("emphasis", MotionPreferences(true)), 80)
+}
+
+craft MotionTests__test_expressive_mode_scales_but_bounds_motion(self) {
+    # py-with: patch('reaper.ui_motion.reduced_motion_enabled', return_value=False)
+    make normal := duration_for("spatial", MotionPreferences())
+    make expressive := duration_for("spatial", MotionPreferences(true))
+    make reduced := duration_for("spatial", MotionPreferences(true, false, false, true))
+    make _ := self["assertGreater"](expressive, normal)
+    make _ := self["assertLessEqual"](expressive, 380)
+    make _ := self["assertLessEqual"](reduced, 80)
+}
+
+craft MotionTests__test_spring_converges_and_rejects_non_finite_targets(self) {
+    make spring := Spring1D(0.0, 240.0, 22.0, 1.0)
+    make _ := spring["set_target"](1.0)
+    each _ in range(240) {
+        make _ := spring["step"]((1 / 60))
+    }
+    make _ := self["assertTrue"](spring["settled"])
+    make _ := self["assertAlmostEqual"](spring["value"], 1.0, 3)
+    # py-with: self.assertRaises(ValueError)
+    make _ := spring["set_target"](float("nan"))
+}
+
+craft MotionTests__test_explicit_reduced_motion_override(self) {
+    make previous := os["environ"]["get"]("UI_REDUCED_MOTION")
+    # py-try
+    # py-assign: os.environ['UI_REDUCED_MOTION'] = '1'
+    vary _tmp_assign := "1"
+    make _ := self["assertTrue"](reduced_motion_enabled())
+    # py-assign: os.environ['UI_REDUCED_MOTION'] = 'true'
+    change _tmp_assign := "true"
+    make _ := self["assertTrue"](reduced_motion_enabled())
+    # py-finally
+    if (previous == nothing) {
+        make _ := os["environ"]["pop"]("UI_REDUCED_MOTION", nothing)
+    } else {
+        # py-assign: os.environ['UI_REDUCED_MOTION'] = previous
+        change _tmp_assign := previous
+    }
+}
+
+craft MotionTests__test_preferences_are_persisted_without_losing_modes(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make old_appdata := os["environ"]["get"]("APPDATA")
+    # py-assign: os.environ['APPDATA'] = folder
+    vary _tmp_assign := folder
+    # py-try
+    make expected := MotionPreferences(true, true, false, true)
+    make _ := save_preferences("motion-tests", expected)
+    make _ := self["assertEqual"](load_preferences("motion-tests"), expected)
+    # py-finally
+    if (old_appdata == nothing) {
+        make _ := os["environ"]["pop"]("APPDATA", nothing)
+    } else {
+        # py-assign: os.environ['APPDATA'] = old_appdata
+        change _tmp_assign := old_appdata
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

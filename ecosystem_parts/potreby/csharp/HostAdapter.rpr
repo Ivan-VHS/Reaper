@@ -1,0 +1,40 @@
+# Converted from C#: csharp/HostAdapter.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Potreby.Presentation;
+
+# / <summary>Implemented by the renderer/audio/input host that consumes presentation cues.</summary>
+# cs: public interface IPotrebyPresentationSink
+# cs: {
+    # cs: void Submit(PotrebyPresentationCue cue);
+}
+
+# / <summary>
+# / Narrow boundary between Potreby's confirmed combat events and managed presentation.
+# / The host must call this only after the authoritative combat resolver confirms contact.
+# / </summary>
+# cs: public sealed class PotrebyPresentationHostAdapter
+# cs: {
+    # cs: private readonly PotrebyPresentationRuntime _runtime;
+    # cs: private readonly IPotrebyPresentationSink _sink;
+
+    # cs: public PotrebyPresentationHostAdapter(
+        # cs: PotrebyPresentationRuntime runtime,
+        # cs: IPotrebyPresentationSink sink)
+    # cs: {
+        # cs: _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        # cs: _sink = sink ?? throw new ArgumentNullException(nameof(sink));
+    }
+
+    craft BeginMatch(matchId, matchSeed) {
+    # cs: {
+        # cs: _runtime.BeginMatch(matchId, matchSeed);
+    }
+
+    craft OnConfirmedImpact(PotrebyConfirmedImpact) {
+    # cs: {
+        # cs: PotrebyPresentationCue cue = _runtime.Consume(impact);
+        # cs: _sink.Submit(cue);
+    }
+}
+}}

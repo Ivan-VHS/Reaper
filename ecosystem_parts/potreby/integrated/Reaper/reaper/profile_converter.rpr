@@ -1,0 +1,98 @@
+# Converted from Python: integrated/Reaper/reaper/profile_converter.py
+# Target language: Reaper (.rpr)
+
+# Source-preserving, bidirectional converter for Reaper keyword profiles.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: import hashlib
+# py-import: import json
+# class ProfileConversionError(ValueError)
+# Conversion would alter semantics or cannot be parsed by the target profile.
+# class ConversionResult
+# py-ann: source_profile: str
+# py-ann: target_profile: str
+# py-ann: source: str
+# py-ann: converted: str
+# py-ann: semantic_sha256: str
+# py-ann: changed_tokens: int
+craft _json_value(value) {
+    if ((value == nothing) or isinstance(value, [str, int, float, bool])) {
+        yield value
+    }
+    if isinstance(value, [tuple, list]) {
+        yield "[_json_value(x) for x in value]"
+    }
+    if isinstance(value, dict) {
+        yield "{str(key): _json_value(value[key]) for key in sorted(value, key=str)}"
+    }
+    yield {"type": type(value)["__name__"]}
+}
+
+craft _ast_shape(node) {
+    yield {"kind": getattr(node, "kind", nothing), "value": _json_value(getattr(node, "value", nothing)), "metadata": _json_value(getattr(node, "metadata", nothing)), "children": "[_ast_shape(child) for child in getattr(node, 'children', None) or []]"}
+}
+
+craft ast_fingerprint(tree) {
+    make payload := json["dumps"](_ast_shape(tree), false, true, [",", ":"])
+    yield hashlib["sha256"](payload["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft convert_source(source, filename, target_profile_id) {
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    if (tokenizer == nothing) {
+        # py-import: from .lexer import tokenize as tokenizer
+    }
+    if (parser == nothing) {
+        # py-import: from .parser import parse as parser
+    }
+    if (profile_resolver == nothing) {
+        # py-import: from .syntax_profiles import resolve_syntax_profile as profile_resolver
+    }
+    make source_profile := profile_resolver(source_profile_id, filename)
+    make target_profile := profile_resolver(target_profile_id, nothing)
+    if (getattr(target_profile, "profile_id", nothing) != target_profile_id) {
+        # py-stmt: raise ProfileConversionError(f'target profile did not resolve exactly: {target_profile_id}')
+    }
+    make source_ast := parser(source, filename, source_profile["profile_id"])
+    make tokens := tokenizer(source, filename, source_profile["profile_id"])
+    make aliases := dict(getattr(target_profile, "keyword_aliases", {}))
+    make reverse := {}
+    each _item in sorted(aliases["items"]()) {
+        make _ := reverse["setdefault"](canonical, spelling)
+    }
+    if (target_profile_id == "ka") {
+        make _ := reverse["update"]({"make": "нехай", "vary": "змінна", "change": "змінити", "craft": "функція", "yield": "повернути", "emit": "вивести", "when": "якщо", "otherwise": "інакше", "each": "для", "in": "у", "loop": "цикл", "while": "поки", "continue": "продовжити", "true": "істина", "false": "хиба", "nothing": "нічого", "and": "і", "or": "або", "not": "не", "import": "імпорт", "export": "експорт", "as": "як"})
+    }
+    make keyword_kinds := "{value.upper() for value in aliases.values()}"
+    make _ := keyword_kinds["update"](["MAKE", "VARY", "CHANGE", "CRAFT", "YIELD", "EMIT", "WHEN", "OTHERWISE", "EACH", "IN", "LOOP", "WHILE", "CONTINUE", "TRUE", "FALSE", "NOTHING", "AND", "OR", "NOT", "IMPORT", "EXPORT", "AS", "ATTEMPT", "RECOVER", "FINALLY", "THROW"])
+    make edits := []
+    each token in tokens {
+        if ((not (getattr(token, "kind", "") in keyword_kinds)) or (getattr(token, "span", nothing) == nothing)) {
+            continue
+        }
+        make canonical := token["kind"]["lower"]()
+        make replacement := pick((target_profile_id in ["reaper", "reaper-flow", "classic"]), canonical, reverse["get"](canonical, canonical))
+        if (source[slice_range(token["span"]["start"], token["span"]["end"])] != replacement) {
+            make _ := edits["append"]([token["span"]["start"], token["span"]["end"], replacement])
+        }
+    }
+    vary converted := source
+    each _item in reversed(edits) {
+        change converted := ((converted[slice_range(0, start)] + replacement) + converted[slice_range(end, nothing)])
+    }
+    # py-import: from pathlib import Path
+    make suffix := {"reaper": ".rpr", "reaper-flow": ".rflow", "ka": ".ka", "most-ru": ".most", "most-uk": ".most-uk", "classic": ".rclass"}["get"](target_profile_id)
+    make output_name := pick(suffix, str(Path(filename)["with_suffix"](suffix)), filename)
+    make destination_ast := parser(converted, output_name, target_profile_id)
+    # py-assign: source_hash, target_hash = (ast_fingerprint(source_ast), ast_fingerprint(destination_ast))
+    vary _tmp_assign := [ast_fingerprint(source_ast), ast_fingerprint(destination_ast)]
+    make source_hash := _tmp_assign[0]
+    make target_hash := _tmp_assign[1]
+    if (source_hash != target_hash) {
+        # py-stmt: raise ProfileConversionError('canonical AST fingerprint changed during profile conversion')
+    }
+    yield ConversionResult(source_profile["profile_id"], target_profile_id, source, converted, source_hash, len(edits))
+}

@@ -1,0 +1,321 @@
+# Converted from JavaScript Module: integrated/DAK/tools/ui-foundry/app.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import {
+  # mjs: buildCssVariables,
+  # mjs: buildQtStyleSheet,
+  # mjs: contrastRatio,
+  # mjs: createMaterialSvg,
+  # mjs: createStressFixtures,
+  # mjs: springSamples,
+  # mjs: validateCopyLabels
+# mjs: } from './engine.mjs';
+
+make _ := selector => document.querySelector(selector)
+# mjs: const $$ = selector => Array.from(document.querySelectorAll(selector));
+vary sourceTokens := nothing
+vary activeMaterial := 'graphite'
+vary stressEnabled := false
+vary gestureRecording := false
+vary gestureEvents := []
+
+craft downloadFile(filename, content, mime) {
+  make blob := new Blob([content], { type: mime })
+  make url := URL.createObjectURL(blob)
+  make anchor := document.createElement('a')
+  # mjs: anchor.href = url;
+  # mjs: anchor.download = filename;
+  # mjs: anchor.click();
+  # mjs: setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+craft setStatus(message) {
+  # mjs: $('#statusLine').textContent = message;
+}
+
+craft applyMaterials() {
+  make accent := $('#accentColor').value
+  make depth := Number($('#surfaceDepth').value)
+  make radius := Number($('#cornerRadius').value)
+  make grain := Number($('#grainAmount').value)
+  # mjs: sourceTokens.colors.accent = accent;
+  make stage := $('#previewWindow')
+  # mjs: stage.dataset.material = activeMaterial;
+  # mjs: stage.style.setProperty('--foundry-accent', accent);
+  # mjs: stage.style.setProperty('--foundry-depth', String(depth / 100));
+  # mjs: stage.style.setProperty('--foundry-radius', radius + 'px');
+  # mjs: stage.style.setProperty('--foundry-grain', String(grain / 100));
+  # mjs: $('#depthValue').textContent = depth + '%';
+  # mjs: $('#radiusValue').textContent = radius + ' px';
+  # mjs: $('#grainValue').textContent = grain + '%';
+  # mjs: $('#previewMaterialName').textContent = activeMaterial.toUpperCase();
+  # mjs: $('#accentName').textContent = accent.toUpperCase();
+  # mjs: $$('[data-material]').forEach(button => {
+    make selected := button.dataset.material === activeMaterial
+    # mjs: button.classList.toggle('is-active', selected);
+    # mjs: button.setAttribute('aria-pressed', String(selected));
+  # mjs: });
+  # mjs: runAudit();
+}
+
+craft setTab(name) {
+  # mjs: $$('[data-tab]').forEach(button => {
+    make selected := button.dataset.tab === name
+    # mjs: button.classList.toggle('is-active', selected);
+    # mjs: button.setAttribute('aria-pressed', String(selected));
+  # mjs: });
+  # mjs: $$('.tool-panel').forEach(panel => {
+    # mjs: panel.hidden = panel.dataset.panel !== name;
+  # mjs: });
+}
+
+craft renderMotion() {
+  make mass := Number($('#springMass').value)
+  make stiffness := Number($('#springStiffness').value)
+  make damping := Number($('#springDamping').value)
+  make result := springSamples({ mass, stiffness, damping, durationMs: 900, fps: 60 })
+  make width := 520
+  make height := 150
+  make pad := 16
+  make points := result.samples.map(sample => {
+    make x := pad + sample.timeMs / 900 * (width - pad * 2)
+    make y := height - pad - sample.value * (height - pad * 2)
+    yield x.toFixed(1) + ',' + y.toFixed(1)
+  # mjs: });
+  # mjs: $('#springPath').setAttribute('d', 'M ' + points.join(' L '));
+  # mjs: $('#settleMetric').textContent = result.settlingTimeMs == null
+    # mjs: ? 'Not settled in 900 ms'
+    # mjs: : result.settlingTimeMs + ' ms';
+  # mjs: $('#springSummary').textContent =
+    # mjs: 'm ' + mass.toFixed(1) + ' · k ' + stiffness + ' · c ' + damping;
+  # mjs: $('#massValue').textContent = mass.toFixed(1);
+  # mjs: $('#stiffnessValue').textContent = String(stiffness);
+  # mjs: $('#dampingValue').textContent = String(damping);
+  make preview := $('#springPreview')
+  # mjs: preview.style.setProperty('--spring-duration', '900ms');
+  # mjs: preview.classList.remove('is-running');
+  # mjs: void preview.offsetWidth;
+  # mjs: if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    # mjs: preview.classList.add('is-running');
+  }
+}
+
+craft renderStress() {
+  make grid := $('#stressGrid')
+  # mjs: grid.replaceChildren();
+  # mjs: if (stressEnabled) {
+    # mjs: for (const fixture of createStressFixtures(20261221, 12)) {
+      make card := document.createElement('article')
+      # mjs: card.className = 'stress-card';
+      make title := document.createElement('strong')
+      # mjs: title.textContent = fixture.title;
+      make path := document.createElement('code')
+      # mjs: path.textContent = fixture.subtitle;
+      make state := document.createElement('span')
+      # mjs: state.className = 'stress-state';
+      # mjs: state.textContent = fixture.state;
+      make progress := document.createElement('div')
+      # mjs: progress.className = 'stress-progress';
+      make fill := document.createElement('i')
+      # mjs: fill.style.width = fixture.progress + '%';
+      # mjs: progress.append(fill);
+      # mjs: card.append(title, path, state, progress);
+      # mjs: grid.append(card);
+    }
+  }
+  # mjs: grid.hidden = !stressEnabled;
+  # mjs: $('#stressToggle').textContent = stressEnabled ? 'Hide stress data' : 'Generate stress data';
+  # mjs: $('#stressToggle').setAttribute('aria-pressed', String(stressEnabled));
+}
+
+craft runAudit() {
+  # mjs: if (!sourceTokens) return;
+  make background := sourceTokens.colors.canvas
+  make textRatio := contrastRatio(sourceTokens.colors.text, background)
+  make accentRatio := contrastRatio(sourceTokens.colors.accent, background)
+  make controls := $$('#previewWindow button, #previewWindow a, #previewWindow input')
+  make smallTargets := controls.filter(element => {
+    make box := element.getBoundingClientRect()
+    yield box.width < 44 || box.height < 44
+  # mjs: });
+  make effects := $$('#previewWindow *').reduce((count, element) => {
+    make style := getComputedStyle(element)
+    yield count + Number(
+      # mjs: (style.backdropFilter !== 'none' && style.backdropFilter !== '') ||
+      # mjs: (style.transform !== 'none') ||
+      # mjs: (style.boxShadow !== 'none')
+    # mjs: );
+  # mjs: }, 0);
+  # mjs: $('#contrastAudit').textContent =
+    # mjs: 'Text ' + textRatio.toFixed(2) + ':1 · accent ' + accentRatio.toFixed(2) + ':1';
+  # mjs: $('#targetAudit').textContent = smallTargets.length
+    # mjs: ? smallTargets.length + ' targets below 44 px'
+    # mjs: : 'No undersized native targets in preview';
+  # mjs: $('#layerAudit').textContent = effects + ' effect-bearing DOM elements';
+  # mjs: $('#targetAudit').classList.toggle('warning', smallTargets.length > 0);
+  # mjs: $('#contrastAudit').classList.toggle('warning', textRatio < 4.5);
+}
+
+craft recordPointerEvent(event) {
+  # mjs: if (!gestureRecording) return;
+  make rect := $('#previewWindow').getBoundingClientRect()
+  # mjs: gestureEvents.push({
+    # mjs: type: event.type,
+    # mjs: x: Number(((event.clientX - rect.left) / rect.width).toFixed(4)),
+    # mjs: y: Number(((event.clientY - rect.top) / rect.height).toFixed(4)),
+    # mjs: pressure: Number(event.pressure || 0),
+    # mjs: pointerType: event.pointerType || 'unknown',
+    # mjs: timeMs: Math.round(performance.now())
+  # mjs: });
+  # mjs: $('#gestureCount').textContent = gestureEvents.length + ' events';
+}
+
+craft initialize() {
+  # mjs: $$('[data-tab]').forEach(button => button.addEventListener('click', () => setTab(button.dataset.tab)));
+  # mjs: $$('[data-material]').forEach(button => button.addEventListener('click', () => {
+    # mjs: activeMaterial = button.dataset.material;
+    # mjs: applyMaterials();
+    # mjs: setStatus('Material profile: ' + button.textContent.trim());
+  # mjs: }));
+
+  # mjs: ['surfaceDepth', 'cornerRadius', 'grainAmount', 'accentColor'].forEach(id => {
+    # mjs: $('#' + id).addEventListener('input', applyMaterials);
+  # mjs: });
+  # mjs: ['springMass', 'springStiffness', 'springDamping'].forEach(id => {
+    # mjs: $('#' + id).addEventListener('input', renderMotion);
+  # mjs: });
+
+  # mjs: $('#profilePreset').addEventListener('change', event => {
+    make profile := event.target.value
+    # mjs: if (profile === 'daylight') {
+      # mjs: $('#surfaceDepth').value = '42';
+      # mjs: $('#grainAmount').value = '8';
+      # mjs: $('#accentColor').value = '#FFD700';
+    # mjs: } else if (profile === 'low-power') {
+      # mjs: $('#surfaceDepth').value = '22';
+      # mjs: $('#grainAmount').value = '3';
+      # mjs: $('#accentColor').value = '#FFD700';
+    # mjs: } else {
+      # mjs: $('#surfaceDepth').value = '68';
+      # mjs: $('#grainAmount').value = '16';
+      # mjs: $('#accentColor').value = '#FFD700';
+    }
+    # mjs: $('#previewWindow').dataset.lighting = profile;
+    # mjs: applyMaterials();
+    # mjs: setStatus('Adaptive profile loaded: ' + profile);
+  # mjs: });
+
+  # mjs: $('#viewportPreset').addEventListener('change', event => {
+    make sizes := {
+      # mjs: studio: [1180, 620],
+      # mjs: laptop: [980, 620],
+      # mjs: compact: [760, 620],
+      # mjs: mobile: [390, 680]
+    }
+    # mjs: const [width, height] = sizes[event.target.value];
+    # mjs: $('#previewWindow').style.width = 'min(100%, ' + width + 'px)';
+    # mjs: $('#previewWindow').style.minHeight = height + 'px';
+    # mjs: $('#previewWindow').classList.toggle('is-mobile', event.target.value === 'mobile');
+    # mjs: setStatus('Viewport profile: ' + width + ' × ' + height);
+  # mjs: });
+
+  # mjs: $('#stressToggle').addEventListener('click', () => {
+    # mjs: stressEnabled = !stressEnabled;
+    # mjs: renderStress();
+    # mjs: setStatus(stressEnabled ? 'Deterministic stress fixtures enabled' : 'Stress fixtures cleared');
+  # mjs: });
+
+  # mjs: $('#exportCss').addEventListener('click', () => {
+    # mjs: downloadFile('dak-ui-foundry.tokens.css', buildCssVariables(sourceTokens), 'text/css');
+    # mjs: setStatus('CSS token sheet exported');
+  # mjs: });
+  # mjs: $('#exportQss').addEventListener('click', () => {
+    # mjs: downloadFile('dak-ui-foundry.qss', buildQtStyleSheet(sourceTokens), 'text/plain');
+    # mjs: setStatus('Qt Style Sheet exported');
+  # mjs: });
+  # mjs: $('#exportJson').addEventListener('click', () => {
+    # mjs: downloadFile('dak-ui-foundry.tokens.json', JSON.stringify(sourceTokens, null, 2) + '\n', 'application/json');
+    # mjs: setStatus('Token JSON exported');
+  # mjs: });
+  # mjs: $('#exportMaterial').addEventListener('click', () => {
+    make grain := Number($('#grainAmount').value) / 100
+    make svg := createMaterialSvg(activeMaterial, 20261221, grain)
+    # mjs: downloadFile('dak-material-' + activeMaterial + '.svg', svg, 'image/svg+xml');
+    # mjs: setStatus('Deterministic SVG material tile exported');
+  # mjs: });
+
+  # mjs: $('#resetFoundry').addEventListener('click', () => {
+    # mjs: $('#accentColor').value = '#FFD700';
+    # mjs: $('#surfaceDepth').value = '68';
+    # mjs: $('#cornerRadius').value = '20';
+    # mjs: $('#grainAmount').value = '16';
+    # mjs: $('#springMass').value = '1';
+    # mjs: $('#springStiffness').value = '260';
+    # mjs: $('#springDamping').value = '25';
+    # mjs: $('#profilePreset').value = 'studio';
+    # mjs: $('#viewportPreset').value = 'studio';
+    # mjs: $('#previewWindow').style.width = '';
+    # mjs: $('#previewWindow').style.minHeight = '';
+    # mjs: $('#previewWindow').classList.remove('is-mobile');
+    # mjs: $('#previewWindow').dataset.lighting = 'studio';
+    # mjs: activeMaterial = 'graphite';
+    # mjs: stressEnabled = false;
+    # mjs: renderStress();
+    # mjs: applyMaterials();
+    # mjs: renderMotion();
+    # mjs: setStatus('Foundry defaults restored');
+  # mjs: });
+
+  # mjs: $('#gestureRecord').addEventListener('click', () => {
+    # mjs: gestureRecording = !gestureRecording;
+    # mjs: if (gestureRecording) gestureEvents = [];
+    # mjs: $('#gestureRecord').textContent = gestureRecording ? 'Stop recording' : 'Record gesture';
+    # mjs: $('#gestureRecord').classList.toggle('is-recording', gestureRecording);
+    # mjs: setStatus(gestureRecording ? 'Recording pointer trajectory locally' : 'Gesture recording stopped');
+  # mjs: });
+  # mjs: $('#gestureExport').addEventListener('click', () => {
+    # mjs: downloadFile('dak-gesture-trace.json', JSON.stringify({
+      # mjs: schema: 'dak.ui-foundry.gesture.v1',
+      # mjs: events: gestureEvents
+    # mjs: }, null, 2) + '\n', 'application/json');
+    # mjs: setStatus('Gesture trajectory exported');
+  # mjs: });
+  # mjs: $('#previewWindow').addEventListener('pointerdown', recordPointerEvent);
+  # mjs: $('#previewWindow').addEventListener('pointermove', recordPointerEvent);
+  # mjs: $('#previewWindow').addEventListener('pointerup', recordPointerEvent);
+
+  # mjs: $('#copyLint').addEventListener('click', () => {
+    make labels := $$('#previewWindow button, #previewWindow h2, #previewWindow h3')
+      # mjs: .map(element => element.textContent.trim())
+      # mjs: .filter(Boolean);
+    make issues := validateCopyLabels(labels, 28).filter(item => !item.passed)
+    # mjs: $('#copyAudit').textContent = issues.length
+      # mjs: ? issues.length + ' labels exceed 28 characters'
+      # mjs: : 'Labels fit the 28-character microcopy budget';
+    # mjs: $('#copyAudit').classList.toggle('warning', issues.length > 0);
+  # mjs: });
+
+  # mjs: $('#runQualityAudit').addEventListener('click', () => {
+    # mjs: runAudit();
+    # mjs: setStatus('Contrast and interaction geometry audit completed');
+  # mjs: });
+
+  # mjs: applyMaterials();
+  # mjs: renderMotion();
+  # mjs: renderStress();
+  # mjs: setTab('materials');
+}
+
+craft bootstrap() {
+  # mjs: try {
+    make response := await fetch('./dak.tokens.json', { cache: 'no-store' })
+    # mjs: if (!response.ok) throw new Error('Token preset could not be loaded (' + response.status + ').');
+    # mjs: sourceTokens = await response.json();
+    # mjs: initialize();
+    # mjs: setStatus('Foundry ready · local-only session');
+  # mjs: } catch (error) {
+    # mjs: setStatus('Foundry startup failed: ' + error.message);
+  }
+}
+
+# mjs: bootstrap();

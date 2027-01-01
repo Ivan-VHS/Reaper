@@ -1,0 +1,168 @@
+# Converted from Python: python/dak/ui_automation.py
+# Target language: Reaper (.rpr)
+
+# Bounded, capability-scoped UI automation for Mora test and assistive clients.
+#
+# This module deliberately exposes semantic node IDs rather than shell commands,
+# window coordinates, arbitrary keystrokes, or process execution.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Protocol, Sequence
+# py-import: import re
+make _SELECTOR := re["compile"]("^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$")
+make _ACTIONS := frozenset(["click", "focus", "set_value", "toggle", "scroll"])
+# class AccessibleNode
+# py-ann: node_id: str
+# py-ann: generation: int
+# py-ann: role: str
+# py-ann: enabled: bool
+# py-ann: actions: frozenset[str]
+# class AutomationStep
+# py-ann: action: str
+# py-ann: selector: str
+make value := nothing
+# class AutomationPolicy
+# py-ann: granted_capabilities: frozenset[str]
+make max_steps := 32
+make max_text_bytes := 2048
+make max_scroll_delta := 1200
+craft AutomationPolicy__validate(self) {
+    if (not ((1 <= self["max_steps"]) and (self["max_steps"] <= 128))) {
+        # py-stmt: raise ValueError('max_steps must be within 1..128')
+    }
+    if (not ((1 <= self["max_text_bytes"]) and (self["max_text_bytes"] <= 8192))) {
+        # py-stmt: raise ValueError('max_text_bytes must be within 1..8192')
+    }
+    if (not ((1 <= self["max_scroll_delta"]) and (self["max_scroll_delta"] <= 10000))) {
+        # py-stmt: raise ValueError('max_scroll_delta must be within 1..10000')
+    }
+}
+
+# class AutomationPort(Protocol)
+# @property
+craft AutomationPort__generation(self) {
+    make _ := nothing
+}
+
+craft AutomationPort__resolve(self, selector) {
+    make _ := nothing
+}
+
+craft AutomationPort__perform(self, node, action, value) {
+    make _ := nothing
+}
+
+# class AutomationResult
+# py-ann: completed: int
+# py-ann: failed_index: int | None
+# py-ann: reason: str | None
+# @property
+craft AutomationResult__succeeded(self) {
+    yield (self["failed_index"] == nothing)
+}
+
+# class AutomationError(ValueError)
+# Raised when a plan is malformed or exceeds its authority.
+# class AutomationSession
+craft AutomationSession____init__(self, port, policy) {
+    make _ := policy["validate"]()
+    # py-assign: self._port = port
+    vary _tmp_assign := port
+    # py-assign: self._policy = policy
+    change _tmp_assign := policy
+}
+
+craft AutomationSession___validate_step(self, step) {
+    if (not (step["action"] in _ACTIONS)) {
+        # py-stmt: raise AutomationError(f'unsupported UI action: {step.action}')
+    }
+    if ((not isinstance(step["selector"], str)) or (not _SELECTOR["fullmatch"](step["selector"]))) {
+        # py-stmt: raise AutomationError('selector must be a stable semantic node ID')
+    }
+    make capability := "ui." ++ text(step["action"])
+    if (not (capability in self["_policy"]["granted_capabilities"])) {
+        # py-stmt: raise AutomationError(f'missing capability: {capability}')
+    }
+    if (step["action"] == "set_value") {
+        if (not isinstance(step["value"], str)) {
+            # py-stmt: raise AutomationError('set_value requires text')
+        }
+        # py-try
+        make encoded := step["value"]["encode"]("utf-8", "strict")
+        # py-except UnicodeError
+        # py-stmt: raise AutomationError('set_value contains invalid Unicode') from error
+        if (len(encoded) > self["_policy"]["max_text_bytes"]) {
+            # py-stmt: raise AutomationError('text value exceeds policy limit')
+        }
+    } else {
+        if (step["action"] == "toggle") {
+            if (not isinstance(step["value"], bool)) {
+                # py-stmt: raise AutomationError('toggle requires a boolean value')
+            }
+        } else {
+            if (step["action"] == "scroll") {
+                if ((not isinstance(step["value"], int)) or isinstance(step["value"], bool)) {
+                    # py-stmt: raise AutomationError('scroll requires an integer delta')
+                }
+                if (abs(step["value"]) > self["_policy"]["max_scroll_delta"]) {
+                    # py-stmt: raise AutomationError('scroll delta exceeds policy limit')
+                }
+            } else {
+                if (step["value"] != nothing) {
+                    # py-stmt: raise AutomationError(f'{step.action} does not accept a value')
+                }
+            }
+        }
+    }
+}
+
+craft AutomationSession__run(self, steps) {
+    if ((not isinstance(steps, Sequence)) or isinstance(steps, [str, bytes])) {
+        # py-stmt: raise AutomationError('steps must be a sequence of AutomationStep values')
+    }
+    if (len(steps) > self["_policy"]["max_steps"]) {
+        # py-stmt: raise AutomationError('automation plan exceeds step limit')
+    }
+    if (expected_generation != self["_port"]["generation"]) {
+        yield AutomationResult(0, 0, "stale UI tree generation")
+    }
+    make resolved := []
+    each _item in enumerate(steps) {
+        if (not isinstance(step, AutomationStep)) {
+            # py-stmt: raise AutomationError(f'step {index} is not an AutomationStep')
+        }
+        make _ := self["_validate_step"](step)
+        make node := self["_port"]["resolve"](step["selector"])
+        if (node == nothing) {
+            yield AutomationResult(0, index, "semantic node was not found")
+        }
+        if (node["generation"] != expected_generation) {
+            yield AutomationResult(0, index, "semantic node generation is stale")
+        }
+        if (not node["enabled"]) {
+            yield AutomationResult(0, index, "semantic node is disabled")
+        }
+        if (not (step["action"] in node["actions"])) {
+            yield AutomationResult(0, index, "action is not exposed by this node")
+        }
+        make _ := resolved["append"]([step, node])
+    }
+    if dry_run {
+        yield AutomationResult(len(resolved), nothing, nothing)
+    }
+    vary completed := 0
+    each _item in enumerate(resolved) {
+        if (self["_port"]["generation"] != expected_generation) {
+            yield AutomationResult(completed, index, "UI tree changed during automation")
+        }
+        # py-try
+        make success := self["_port"]["perform"](node, step["action"], step["value"])
+        # py-except Exception
+        yield AutomationResult(completed, index, "host adapter failed: " ++ text(type(error)["__name__"]))
+        if (not success) {
+            yield AutomationResult(completed, index, "host rejected the UI action")
+        }
+        change completed := (completed + 1)
+    }
+    yield AutomationResult(completed, nothing, nothing)
+}

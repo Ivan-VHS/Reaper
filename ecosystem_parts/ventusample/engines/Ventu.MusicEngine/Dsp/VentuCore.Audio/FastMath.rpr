@@ -1,0 +1,52 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/FastMath.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System;
+# cs: using System.Numerics;
+# cs: using System.Runtime.CompilerServices;
+
+# cs: namespace VentuCore.Audio;
+
+# / <summary>Small deterministic math helpers used by the offline DSP stages.</summary>
+# cs: public static class FastMath
+# cs: {
+    # cs: [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    craft Tanh(value) {
+    # cs: {
+        # cs: if (!float.IsFinite(value))
+            yield float.NaN
+
+        vary absolute := MathF.Abs(value)
+        # cs: if (absolute >= 4.97f)
+            yield MathF.CopySign(1.0f, value)
+
+        vary squared := value * value
+        vary numerator := value * (135135.0f +
+            # cs: squared * (17325.0f + squared * (378.0f + squared)));
+        vary denominator := 135135.0f +
+            # cs: squared * (62370.0f + squared * (3150.0f + squared * 28.0f));
+        yield numerator / denominator
+    }
+
+    # cs: [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    craft MultiplyInPlace(samples, scalar) {
+    # cs: {
+        # cs: if (!float.IsFinite(scalar))
+            # cs: throw new ArgumentOutOfRangeException(nameof(scalar));
+
+        vary index := 0
+        # cs: if (Vector.IsHardwareAccelerated && samples.Length >= Vector<float>.Count)
+        # cs: {
+            vary multiplier := new Vector<float>(scalar)
+            # cs: for (; index <= samples.Length - Vector<float>.Count; index += Vector<float>.Count)
+            # cs: {
+                vary values := new Vector<float>(samples.Slice(index))
+                # cs: (values * multiplier).CopyTo(samples.Slice(index));
+            }
+        }
+
+        # cs: for (; index < samples.Length; index++)
+            # cs: samples[index] *= scalar;
+    }
+}
+}}

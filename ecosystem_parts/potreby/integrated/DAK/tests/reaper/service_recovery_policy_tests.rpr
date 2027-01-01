@@ -1,0 +1,59 @@
+# DAK service recovery policy v1.
+# Reaper validates decisions; the native C11 contract has separate CTest coverage.
+import "../../policy/specs/services/supervisor.rpr" as supervisor
+
+assert(supervisor["decide"](1, 0, 3) == ["restart", 1], "legacy supervisor restart contract remains compatible")
+assert(supervisor["decide"](0, 2, 3) == ["stopped", 2], "legacy clean stop remains compatible")
+assert(supervisor["decide"](1, 3, 3) == ["failed", 3], "legacy retry limit remains terminal")
+make created := supervisor["create_policy"](5, 3, 5000, 100, 350)
+assert(created[0] == "OK", "valid recovery policy is accepted")
+make initial := created[1]
+assert(supervisor["valid_policy"](initial), "initial policy state validates")
+assert(supervisor["backoff_delay"](1, 100, 350) == 100, "first retry uses base delay")
+assert(supervisor["backoff_delay"](2, 100, 350) == 200, "second retry doubles delay")
+assert(supervisor["backoff_delay"](3, 100, 350) == 350, "backoff is capped")
+assert(supervisor["backoff_delay"](8, 100, 350) == 350, "cap remains stable")
+
+make failure_one := supervisor["note_failure"](initial, 1000)
+assert(failure_one[0] == "OK", "first failure is recorded")
+make wait_one := supervisor["retry_decision"](failure_one[1], 1, 1099)
+assert(wait_one == ["wait", 1], "retry waits for the remaining backoff")
+assert(supervisor["retry_decision"](failure_one[1], 1, 1100) == ["restart", 0], "retry opens at its deadline")
+assert(supervisor["retry_decision"](failure_one[1], 0, 1001) == ["stopped", 0], "clean exit never restarts")
+
+make failure_two := supervisor["note_failure"](failure_one[1], 2000)
+assert(failure_two[0] == "OK", "second failure is recorded")
+assert(supervisor["retry_decision"](failure_two[1], 1, 2199) == ["wait", 1], "second retry uses doubled delay")
+assert(supervisor["retry_decision"](failure_two[1], 1, 2200) == ["restart", 0], "second retry opens at deadline")
+
+make failure_three := supervisor["note_failure"](failure_two[1], 2300)
+assert(failure_three[0] == "QUARANTINED", "failure threshold enters quarantine")
+assert(failure_three[1][9], "failure threshold enters quarantine")
+assert(supervisor["retry_decision"](failure_three[1], 1, 10000) == ["quarantined", 0], "quarantine blocks all automatic retries")
+assert(supervisor["record_success"](failure_three[1])[0] == "QUARANTINED", "health reset cannot bypass quarantine")
+assert(supervisor["note_failure"](failure_three[1], 10000)[0] == "QUARANTINED", "quarantine cannot be cleared by a later timestamp")
+assert(supervisor["clear_quarantine"](failure_three[1], false)[0] == "ERR", "operator approval is mandatory")
+make cleared := supervisor["clear_quarantine"](failure_three[1], true)
+assert(cleared[0] == "OK" and not cleared[1][9], "approved quarantine clear resets recovery history")
+
+make expired_window := supervisor["note_failure"](failure_two[1], 7000)
+assert(expired_window[0] == "OK", "an expired non-quarantined window can start afresh")
+assert(expired_window[1][0] == 1 and expired_window[1][2] == 1, "expired window resets retry and failure counts")
+
+make succeeded := supervisor["record_success"](failure_two[1])
+assert(succeeded[0] == "OK" and succeeded[1][0] == 0 and succeeded[1][2] == 0, "healthy service resets recovery counters")
+
+make limited := supervisor["create_policy"](2, 8, 5000, 100, 500)
+make limited_one := supervisor["note_failure"](limited[1], 100)
+make limited_two := supervisor["note_failure"](limited_one[1], 300)
+make limited_three := supervisor["note_failure"](limited_two[1], 700)
+assert(supervisor["retry_decision"](limited_three[1], 1, 2000) == ["exhausted", 0], "retry budget cannot be exceeded")
+assert(supervisor["note_failure"](limited_three[1], 800)[0] == "EXHAUSTED", "exhausted budget cannot be extended")
+
+assert(supervisor["create_policy"](0, 3, 5000, 100, 350)[0] == "ERR", "zero retry budget is rejected")
+assert(supervisor["create_policy"](9, 3, 5000, 100, 350)[0] == "ERR", "unbounded retry budget is rejected")
+assert(supervisor["create_policy"](5, 3, 0, 100, 350)[0] == "ERR", "empty failure window is rejected")
+assert(supervisor["note_failure"](initial, -1)[0] == "ERR", "negative monotonic time is rejected")
+assert(supervisor["retry_decision"](failure_one[1], 1, 999)[0] == "invalid-time", "time reversal is rejected")
+
+emit "DAK_SERVICE_RECOVERY_POLICY_V1:PASS"

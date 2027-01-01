@@ -1,0 +1,120 @@
+# Converted from JavaScript Module: integrated/Reaper/applications/memento/tests/policy.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { buildNotificationDigest, dependenciesComplete, dependencyIds, evaluateMementoRecord, isWithinQuietHours, wouldCreateDependencyCycle } from "../policy.js";
+
+make here := dirname(fileURLToPath(import.meta.url))
+make vectors := JSON.parse(readFileSync(resolve(here, "../policy-vectors.v1.json"), "utf8"))
+
+# mjs: for (const vector of vectors.cases) {
+  # mjs: test(`Reaper policy vector: ${vector.id}`, () => {
+    # mjs: assert.deepEqual(evaluateMementoRecord(vector.record), vector.expected);
+  # mjs: });
+}
+
+# mjs: test("quiet hours support a window that crosses midnight", () => {
+  make atNight := new Date("2026-12-05T23:15:00").getTime()
+  make beforeEnd := new Date("2026-12-06T07:59:00").getTime()
+  make afterEnd := new Date("2026-12-06T08:01:00").getTime()
+  make quietHours := { enabled: true, start: "22:00", end: "08:00" }
+  # mjs: assert.equal(isWithinQuietHours(atNight, quietHours), true);
+  # mjs: assert.equal(isWithinQuietHours(beforeEnd, quietHours), true);
+  # mjs: assert.equal(isWithinQuietHours(afterEnd, quietHours), false);
+# mjs: });
+
+# mjs: test("digest bundles eligible notes and ranks them without waking waiting cards", () => {
+  make now := new Date("2026-12-05T10:00:00").getTime()
+  make notes := [
+    # mjs: { id: "a", title: "A", state: "active", dueAt: new Date(now + 4 * 60_000).toISOString(), priority: 80, snoozeCount: 0 },
+    # mjs: { id: "b", title: "B", state: "active", dueAt: new Date(now - 2 * 60_000).toISOString(), priority: 50, snoozeCount: 0 },
+    # mjs: { id: "c", title: "C", state: "waiting", dueAt: new Date(now - 1 * 60_000).toISOString(), priority: 100, snoozeCount: 0 },
+    # mjs: { id: "d", title: "D", state: "done", dueAt: new Date(now - 1 * 60_000).toISOString(), priority: 100, snoozeCount: 0 },
+  # mjs: ];
+  make digest := buildNotificationDigest(notes, now, { notificationsEnabled: true, quietHours: { enabled: false }, lastDigestAt: nothing })
+  # mjs: assert.equal(digest.status, "ready");
+  # mjs: assert.deepEqual(digest.items.map((item) => item.id), ["a", "b"]);
+  # mjs: assert.equal(digest.remaining, 0);
+# mjs: });
+
+# mjs: test("digest cooldown prevents repeated attention bursts", () => {
+  make now := Date.now()
+  make digest := buildNotificationDigest([
+    # mjs: { id: "a", title: "A", state: "active", dueAt: new Date(now - 60_000).toISOString(), priority: 90, snoozeCount: 0 },
+  # mjs: ], now, { notificationsEnabled: true, quietHours: { enabled: false }, lastDigestAt: now - 1_000 });
+  # mjs: assert.equal(digest.status, "throttled");
+  # mjs: assert.deepEqual(digest.items, []);
+# mjs: });
+
+# mjs: test("invalid due dates and recently notified notes do not enter a digest", () => {
+  make now := Date.now()
+  make digest := buildNotificationDigest([
+    # mjs: { id: "bad", title: "Bad", state: "active", dueAt: "not-a-date", priority: 50, snoozeCount: 0 },
+    # mjs: { id: "recent", title: "Recent", state: "active", dueAt: new Date(now - 60_000).toISOString(), priority: 50, snoozeCount: 0, lastNotifiedAt: now - 2_000 },
+  # mjs: ], now, { notificationsEnabled: true, quietHours: { enabled: false }, lastDigestAt: null });
+  # mjs: assert.equal(digest.status, "empty");
+# mjs: });
+
+# mjs: test("multiple prerequisites remain blocked until every linked sticker is done", () => {
+  make notes := [
+    # mjs: { id: "a", state: "done" },
+    # mjs: { id: "b", state: "active" },
+    # mjs: { id: "c", state: "blocked", dependsOnIds: ["a", "b"] },
+  # mjs: ];
+  # mjs: assert.deepEqual(dependencyIds(notes[2]), ["a", "b"]);
+  # mjs: assert.equal(dependenciesComplete(notes[2], notes), false);
+  # mjs: notes[1].state = "done";
+  # mjs: assert.equal(dependenciesComplete(notes[2], notes), true);
+# mjs: });
+
+# mjs: test("legacy single dependency migrates to the normalized dependency list", () => {
+  # mjs: assert.deepEqual(dependencyIds({ id: "x", afterNoteId: "parent" }), ["parent"]);
+# mjs: });
+
+# mjs: test("dependency cycles are rejected before committing the graph", () => {
+  make notes := [
+    # mjs: { id: "a", dependsOnIds: ["b"] },
+    # mjs: { id: "b", dependsOnIds: ["c"] },
+    # mjs: { id: "c", dependsOnIds: [] },
+    # mjs: { id: "d", dependsOnIds: [] },
+  # mjs: ];
+  # mjs: assert.equal(wouldCreateDependencyCycle("c", ["a"], notes), true);
+  # mjs: assert.equal(wouldCreateDependencyCycle("c", ["b"], notes), true);
+  # mjs: assert.equal(wouldCreateDependencyCycle("c", ["d"], notes), false);
+  # mjs: assert.equal(wouldCreateDependencyCycle("c", ["c"], notes), true);
+# mjs: });
+
+# mjs: test("three postponements trigger a reframe instead of another notification", () => {
+  make now := new Date("2026-12-05T10:00:00").getTime()
+  make digest := buildNotificationDigest([
+    # mjs: { id: "stuck", title: "Stuck", state: "active", dueAt: new Date(now - 60_000).toISOString(), priority: 95, snoozeCount: 3 },
+    # mjs: { id: "ready", title: "Ready", state: "active", dueAt: new Date(now - 60_000).toISOString(), priority: 70, snoozeCount: 0 },
+  # mjs: ], now, { notificationsEnabled: true, digestEnabled: true, quietHours: { enabled: false } });
+  # mjs: assert.deepEqual(digest.items.map((item) => item.id), ["ready"]);
+# mjs: });
+
+# mjs: test("disabled digest is a hard stop even when system notification permission exists", () => {
+  make digest := buildNotificationDigest([], Date.now(), { notificationsEnabled: true, digestEnabled: false })
+  # mjs: assert.equal(digest.status, "digest_disabled");
+# mjs: });
+
+# mjs: test("external waiting wakes only when its explicit checkpoint is due", () => {
+  # mjs: assert.deepEqual(evaluateMementoRecord(["waiting", 1, 70, 0, true, false]), ["waiting", "dependency_hold", 0]);
+  # mjs: assert.deepEqual(evaluateMementoRecord(["waiting", 0, 70, 0, true, false]), ["waiting", "follow_up_due", 80]);
+  # mjs: assert.deepEqual(evaluateMementoRecord(["waiting", -30, 70, 0, false, true]), ["waiting", "follow_up_due", 80]);
+# mjs: });
+
+# mjs: test("missing or excessive dependency identifiers remain bounded", () => {
+  make twelve := Array.from({ length: 12 }, (_, index) => `n${index}`)
+  # mjs: assert.equal(dependencyIds({ dependsOnIds: [...twelve, "n13"] }).length, 12);
+  # mjs: assert.equal(dependenciesComplete({ dependsOnIds: ["missing"] }, []), false);
+# mjs: });
+
+# mjs: test("dependency blocks do not behave like timed external waits", () => {
+  # mjs: assert.deepEqual(evaluateMementoRecord(["blocked", -1, 90, 0, true, false]), ["waiting", "dependency_hold", 0]);
+  # mjs: assert.deepEqual(evaluateMementoRecord(["waiting", -1, 90, 0, true, false]), ["waiting", "follow_up_due", 100]);
+# mjs: });

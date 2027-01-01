@@ -1,0 +1,99 @@
+# Converted from Python: source-portfolio/DIND/tests/test_dind_hybrid_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.dind_hybrid_pipeline import ComfyClient, PipelineError, _video_filter, build_audio_sources, image_outputs, safe_child, validate_manifest
+craft sample_manifest() {
+    yield {"schema": "dind.hybrid_anime_request.v1", "project": {"project_id": "test-project", "title": "Test Hybrid Anime", "fps": 24, "width": 1280, "height": 720, "seed": 1, "visual_bible": "hand-drawn anime"}, "characters": [{"id": "hero", "identity_prompt": "fixed face, hair and costume", "invariants": ["red scarf"]}], "shots": [{"id": "shot-01", "render_mode": "handdrawn_keyframes", "duration_frames": 48, "character_ids": ["hero"], "keyframes": [{"id": "first", "prompt": "neutral pose"}, {"id": "last", "prompt": "jump pose"}]}], "audio": {"tracks": [{"path": "audio/master.wav"}]}}
+}
+
+# class HybridPipelineTests(unittest.TestCase)
+craft HybridPipelineTests__test_valid_manifest_accepts_hybrid_animation_route(self) {
+    make _ := validate_manifest(sample_manifest())
+}
+
+craft HybridPipelineTests__test_manifest_rejects_unknown_character_reference(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['character_ids'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    # py-with: self.assertRaisesRegex(PipelineError, 'unknown character')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_missing_first_or_last_keyframe(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['keyframes'][0]['id'] = 'opening'
+    vary _tmp_assign := "opening"
+    # py-with: self.assertRaisesRegex(PipelineError, 'first and last')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_manifest_rejects_invalid_motion_mode(self) {
+    make manifest := sample_manifest()
+    # py-assign: manifest['shots'][0]['render_mode'] = 'text_to_video_only'
+    vary _tmp_assign := "text_to_video_only"
+    # py-with: self.assertRaisesRegex(PipelineError, 'render_mode')
+    make _ := validate_manifest(manifest)
+}
+
+craft HybridPipelineTests__test_safe_child_rejects_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-with: self.assertRaises(PipelineError)
+    make _ := safe_child(root, "../outside.wav")
+}
+
+craft HybridPipelineTests__test_audio_paths_are_resolved_inside_project_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make audio := ((root / "audio") / "master.wav")
+    make _ := audio["parent"]["mkdir"]()
+    make _ := audio["write_bytes"]("b'wav'")
+    make sources := build_audio_sources(sample_manifest(), {}, root)
+    make _ := self["assertEqual"](sources[0][0], audio["resolve"]())
+    make _ := self["assertEqual"](sources[0][slice_range(1, nothing)], [1.0, 0])
+}
+
+craft HybridPipelineTests__test_audio_path_must_exist(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(PipelineError, 'does not exist')
+    make _ := build_audio_sources(sample_manifest(), {}, Path(directory))
+}
+
+craft HybridPipelineTests__test_comfy_binding_writes_only_declared_node_input(self) {
+    make client := ComfyClient["__new__"](ComfyClient)
+    make graph := {"6": {"inputs": {"text": "old", "clip": ["1", 0]}}}
+    make operation := {"file": "test.json", "bindings": {"positive_prompt": {"node": "6", "input": "text", "source": "prompt"}}}
+    make bound := client["_bind"](graph, operation, {"prompt": "new prompt"})
+    make _ := self["assertEqual"](bound["6"]["inputs"]["text"], "new prompt")
+    make _ := self["assertEqual"](graph["6"]["inputs"]["text"], "old")
+    make _ := self["assertEqual"](bound["6"]["inputs"]["clip"], ["1", 0])
+}
+
+craft HybridPipelineTests__test_comfy_binding_fails_closed_for_missing_context(self) {
+    make client := ComfyClient["__new__"](ComfyClient)
+    make graph := {"6": {"inputs": {"text": "old"}}}
+    make operation := {"file": "test.json", "bindings": {"prompt": {"node": "6", "input": "text", "source": "prompt"}}}
+    # py-with: self.assertRaisesRegex(PipelineError, 'missing context')
+    make _ := client["_bind"](graph, operation, {})
+}
+
+craft HybridPipelineTests__test_video_filter_includes_temporal_and_glue_layers(self) {
+    make chain := _video_filter({"finishing": {"deflicker": true, "minterpolate": false, "eq": {"contrast": 1.04, "saturation": 1.08, "brightness": (-0.01)}, "vignette": true, "grain": true}}, nothing, 24, 1280, 720)
+    make _ := self["assertIn"]("deflicker", chain)
+    make _ := self["assertIn"]("fps=24", chain)
+    make _ := self["assertIn"]("vignette", chain)
+    make _ := self["assertIn"]("noise=alls=2", chain)
+}
+
+craft HybridPipelineTests__test_image_outputs_filter_only_still_images(self) {
+    make values := [Path("a.png"), Path("b.mp4"), Path("c.webp")]
+    make _ := self["assertEqual"](image_outputs(values), [Path("a.png"), Path("c.webp")])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

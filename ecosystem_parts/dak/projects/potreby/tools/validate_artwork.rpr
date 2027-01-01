@@ -1,0 +1,131 @@
+# Converted from Python: projects/potreby/tools/validate_artwork.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby artwork inputs without mistaking procedural/interpolated art for final cels.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import struct
+# py-import: from pathlib import Path
+make ACTIONS := ["idle", "punch", "kick", "guard"]
+make ARENA_LAYERS := ["background", "parallax_far", "parallax_mid", "foreground", "lighting"]
+craft read_json(path) {
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+craft png_dimensions(path) {
+    make data := path["read_bytes"]()[slice_range(0, 24)]
+    if ((len(data) != 24) or (data[slice_range(0, 8)] != "b'\\x89PNG\\r\\n\\x1a\\n'") or (data[slice_range(12, 16)] != "b'IHDR'")) {
+        # py-stmt: raise ValueError(f'invalid PNG/IHDR: {path}')
+    }
+    yield struct["unpack"](">II", data[slice_range(16, 24)])
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("package_root", Path)
+    make _ := parser["add_argument"]("--report", Path)
+    make _ := parser["add_argument"]("--strict-release", "store_true")
+    make args := parser["parse_args"]()
+    make root := args["package_root"]["resolve"]()
+    make report := {"schema": "potreby.artwork-validation.v1", "package_root": str(root), "fighter_count": 0, "character_png_count": 0, "action_atlas_count": 0, "arena_count": 0, "arena_layer_asset_count": 0, "hand_authored_cels": false, "checks": [], "missing": [], "warnings": [], "release_ready": false}
+    # py-try
+    make fighters := read_json((root / "data/fighters.v1.json"))["fighters"]
+    make arenas := read_json((root / "data/arenas.v1.json"))["arenas"]
+    make animation := read_json((root / "assets/fighters/animation-atlas.v1.json"))
+    make roster := "[fighter['id'] for fighter in fighters]"
+    make animation_roster := animation["get"]("roster", [])
+    # py-assign: report['fighter_count'] = len(fighters)
+    vary _tmp_assign := len(fighters)
+    # py-assign: report['arena_count'] = len(arenas)
+    change _tmp_assign := len(arenas)
+    if ((len(roster) != 15) or (len(set(roster)) != 15)) {
+        make _ := report["missing"]["append"]("canonical fighter roster must contain 15 unique IDs")
+    }
+    if (roster != animation_roster) {
+        make _ := report["missing"]["append"]("animation atlas roster/order differs from fighters.v1.json")
+    } else {
+        make _ := report["checks"]["append"]("15-fighter roster and animation order match")
+    }
+    make character_dir := (root / "assets/fighters/characters")
+    make characters := pick(character_dir["exists"](), "{path.stem for path in character_dir.glob('*.png')}", set())
+    # py-assign: report['character_png_count'] = len(characters)
+    change _tmp_assign := len(characters)
+    each missing in sorted((set(roster) - characters)) {
+        make _ := report["missing"]["append"]("character art PNG missing: " ++ text(missing) ++ ".png")
+    }
+    if (characters == set(roster)) {
+        make _ := report["checks"]["append"]("all 15 standalone character PNGs are present")
+    }
+    make layout := animation["get"]("layout", {})
+    make columns := int(layout["get"]("columns", 0))
+    make rows := int(layout["get"]("rows", 0))
+    make cell := layout["get"]("cell", [0, 0])
+    each action in ACTIONS {
+        make relative := animation["get"]("actions", {})["get"](action)
+        if (not relative) {
+            make _ := report["missing"]["append"]("animation manifest has no " ++ text(action) ++ " atlas")
+            continue
+        }
+        make path := ((root / "assets/fighters") / relative)
+        if (not path["is_file"]()) {
+            make _ := report["missing"]["append"]("action atlas missing: " ++ text(path["relative_to"](root)))
+            continue
+        }
+        # py-assign: width, height = png_dimensions(path)
+        change _tmp_assign := png_dimensions(path)
+        make width := _tmp_assign[0]
+        make height := _tmp_assign[1]
+        if ((width != (columns * int(cell[0]))) or (height != (rows * int(cell[1])))) {
+            make _ := report["missing"]["append"](text(action) ++ " atlas dimensions differ from declared " ++ text(columns) ++ "x" ++ text(rows) ++ " layout")
+            continue
+        }
+        # py-aug: report['action_atlas_count'] += 1
+    }
+    if (report["action_atlas_count"] == 4) {
+        make _ := report["checks"]["append"]("four 5x3 full-body action atlases have correct dimensions")
+    }
+    make render_contract := animation["get"]("rendering", {})
+    # py-assign: report['hand_authored_cels'] = bool(render_contract.get('hand_authored_cels', False))
+    change _tmp_assign := bool(render_contract["get"]("hand_authored_cels", false))
+    make generation := str(render_contract["get"]("generated_sequences", ""))["lower"]()
+    if ((not report["hand_authored_cels"]) or ("interpolation" in generation)) {
+        make _ := report["warnings"]["append"]("15 presentation steps are runtime interpolation over four action poses, not 15 individually hand-authored cels per move")
+    }
+    each arena in arenas {
+        make name := str((arena["get"]("name_en") or arena["get"]("name") or arena["get"]("id")))
+        make slug := name["lower"]()["replace"](" ", "-")["replace"]("_", "-")
+        make directory := ((root / "assets/arenas") / slug)
+        each layer in ARENA_LAYERS {
+            if any("((directory / f'{layer}{suffix}').is_file() for suffix in ('.png', '.webp'))") {
+                # py-aug: report['arena_layer_asset_count'] += 1
+            } else {
+                make _ := report["missing"]["append"]("arena art layer missing: " ++ text(slug) ++ "/" ++ text(layer))
+            }
+        }
+    }
+    make required_layers := (len(arenas) * len(ARENA_LAYERS))
+    if (report["arena_layer_asset_count"] == required_layers) {
+        make _ := report["checks"]["append"]("all arenas contain background/parallax/foreground/lighting layers")
+    } else {
+        make _ := report["warnings"]["append"]("the nine stages still use the procedural X11 drawScene path; layered stage artwork is incomplete")
+    }
+    # py-assign: report['release_ready'] = report['fighter_count'] == 15 and report['character_png_count'] == 15 and (report['action_atlas_count'] == 4) and (report['arena_count'] == 9) and (report['arena_layer_asset_count'] == required_layers) and report['hand_authored_cels'] and (not report['missing'])
+    change _tmp_assign := ((report["fighter_count"] == 15) and (report["character_png_count"] == 15) and (report["action_atlas_count"] == 4) and (report["arena_count"] == 9) and (report["arena_layer_asset_count"] == required_layers) and report["hand_authored_cels"] and (not report["missing"]))
+    # py-except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError)
+    make _ := report["missing"]["append"]("validation input error: " ++ text(error))
+    make output := (json["dumps"](report, false, 2) + "\n")
+    if args["report"] {
+        make _ := args["report"]["parent"]["mkdir"](true, true)
+        make _ := args["report"]["write_text"](output, "utf-8")
+    }
+    emit output
+    if (args["strict_release"] and (not report["release_ready"])) {
+        yield 1
+    }
+    yield pick((not any("(item.startswith('validation input error:') for item in report['missing'])")), 0, 2)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

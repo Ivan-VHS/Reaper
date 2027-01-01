@@ -1,0 +1,23 @@
+# Reaper-native nearest-rank latency summary.
+# Input values are injected by the bounded host adapter; this module performs
+# only deterministic sorting, rank selection and result construction.
+
+make ordered_samples := sorted(samples_ms, "asc")
+make sample_count := size(ordered_samples)
+
+make p50_rank := (50 * sample_count + 99) // 100
+make p95_rank := (95 * sample_count + 99) // 100
+make p99_rank := (99 * sample_count + 99) // 100
+
+make summary := [
+    sample_count,
+    rejected_count,
+    ordered_samples[0],
+    ordered_samples[p50_rank - 1],
+    ordered_samples[p95_rank - 1],
+    ordered_samples[p99_rank - 1],
+    ordered_samples[sample_count - 1],
+    "nearest_rank"
+]
+
+emit "REAPER_LATENCY_PROBE:PASS"

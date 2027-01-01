@@ -1,0 +1,182 @@
+# DAK system-build manifest — pure Reaper contract validator.
+# Component JSON and host file evidence must be supplied by a trusted adapter.
+# Reaper validates declared paths/sizes/digests; it does not open files or hash bytes.
+
+export make DAK_MANIFEST_SCHEMA := "DAK.system-manifest.v1"
+export make DAK_MANIFEST_MAX_COMPONENTS := 64
+export make DAK_MANIFEST_MAX_COMPONENT_BYTES := 8589934592
+export make DAK_MANIFEST_MAX_TOTAL_BYTES := 34359738368
+export make DAK_MANIFEST_ARCHITECTURES := [
+    "x86_64", "aarch64", "riscv64", "i686"
+]
+export make DAK_MANIFEST_REQUIRED_COMPONENTS := [
+    "bootloader", "kernel", "initramfs", "rootfs"
+]
+export make DAK_MANIFEST_TOP_FIELDS := [
+    "schema", "name", "version", "architecture", "kernel_abi", "components"
+]
+export make DAK_MANIFEST_COMPONENT_FIELDS := [
+    "name", "path", "size_bytes", "sha256"
+]
+
+export craft dak_manifest_exact_fields(value, expected) {
+    when kind(value) != "map" or size(keys(value)) != size(expected) {
+        yield false
+    }
+    each field in expected {
+        when not has_key(value, field) { yield false }
+    }
+    yield true
+}
+
+export craft dak_manifest_relative_path_valid(value) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > 1024 {
+        yield false
+    }
+    when starts_with(value, "/") or contains(value, "\\") or
+         contains(value, ":") {
+        yield false
+    }
+    make parts := split(value, "/")
+    when size(parts) == 0 { yield false }
+    each part in parts {
+        when part == "" or part == "." or part == ".." { yield false }
+    }
+    yield true
+}
+
+export craft dak_manifest_component_name_valid(value) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > 32 {
+        yield false
+    }
+    make first := "abcdefghijklmnopqrstuvwxyz"
+    make rest_chars := first ++ "0123456789_-"
+    when not contains(first, value[0]) { yield false }
+    vary index := 1
+    loop while index < size(value) {
+        when not contains(rest_chars, value[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft dak_manifest_sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 { yield false }
+    make digits := "0123456789abcdef"
+    vary index := 0
+    loop while index < size(value) {
+        when not contains(digits, value[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft dak_manifest_positive_size(value, maximum) {
+    yield kind(value) == "number" and is_finite(value) and
+        value % 1 == 0 and value >= 1 and value <= maximum
+}
+
+export craft dak_manifest_validate(manifest, verify_files, evidence) {
+    when not dak_manifest_exact_fields(manifest, DAK_MANIFEST_TOP_FIELDS) {
+        yield [false, "DAK-MANIFEST-E001: top-level manifest fields are missing or unexpected"]
+    }
+    when get(manifest, "schema") != DAK_MANIFEST_SCHEMA {
+        yield [false, "DAK-MANIFEST-E002: system manifest schema is invalid"]
+    }
+    each field in ["name", "version", "kernel_abi"] {
+        make value := get(manifest, field)
+        make maximum := 128
+        when field == "name" { change maximum := 80 }
+        when field == "version" { change maximum := 64 }
+        when kind(value) != "text" or trim(value) == "" or size(value) > maximum {
+            yield [false, "DAK-MANIFEST-E003: " ++ field ++ " text length is invalid"]
+        }
+    }
+    when not contains(DAK_MANIFEST_ARCHITECTURES, get(manifest, "architecture")) {
+        yield [false, "DAK-MANIFEST-E004: architecture is unsupported"]
+    }
+    when kind(verify_files) != "boolean" {
+        yield [false, "DAK-MANIFEST-E005: verify_files must be boolean"]
+    }
+    when verify_files and kind(evidence) != "map" {
+        yield [false, "DAK-MANIFEST-E006: file evidence map is required"]
+    }
+
+    make components := get(manifest, "components")
+    when kind(components) != "list" or size(components) < 1 or
+         size(components) > DAK_MANIFEST_MAX_COMPONENTS {
+        yield [false, "DAK-MANIFEST-E007: components must contain 1..64 records"]
+    }
+
+    vary names := []
+    vary total := 0
+    vary verified := 0
+    each component in components {
+        when not dak_manifest_exact_fields(component, DAK_MANIFEST_COMPONENT_FIELDS) {
+            yield [false, "DAK-MANIFEST-E008: component fields are missing or unexpected"]
+        }
+        make name := get(component, "name")
+        when not dak_manifest_component_name_valid(name) {
+            yield [false, "DAK-MANIFEST-E009: component name must be a lowercase identifier"]
+        }
+        when contains(names, name) {
+            yield [false, "DAK-MANIFEST-E010: duplicate component " ++ name]
+        }
+        change names := push(names, name)
+
+        make path := get(component, "path")
+        when not dak_manifest_relative_path_valid(path) {
+            yield [false, "DAK-MANIFEST-E011: unsafe or non-canonical component path"]
+        }
+        make bytes := get(component, "size_bytes")
+        when not dak_manifest_positive_size(bytes, DAK_MANIFEST_MAX_COMPONENT_BYTES) {
+            yield [false, "DAK-MANIFEST-E012: component size must be 1 byte..8 GiB"]
+        }
+        make digest := get(component, "sha256")
+        when not dak_manifest_sha256_valid(digest) {
+            yield [false, "DAK-MANIFEST-E013: component SHA-256 must be 64 lowercase hex characters"]
+        }
+        change total := total + bytes
+        when total > DAK_MANIFEST_MAX_TOTAL_BYTES {
+            yield [false, "DAK-MANIFEST-E014: aggregate components exceed 32 GiB"]
+        }
+
+        when verify_files {
+            make file := get(evidence, path)
+            when kind(file) != "map" or get(file, "exists") != true {
+                yield [false, "DAK-MANIFEST-E015: component file is missing"]
+            }
+            when get(file, "regular") != true or
+                 get(file, "inside_root") != true or
+                 get(file, "symlink_path") != false {
+                yield [false, "DAK-MANIFEST-E016: component file is not a safe regular file inside root"]
+            }
+            when get(file, "size_bytes") != bytes {
+                yield [false, "DAK-MANIFEST-E017: component size mismatch"]
+            }
+            when get(file, "sha256") != digest {
+                yield [false, "DAK-MANIFEST-E018: component SHA-256 mismatch"]
+            }
+            change verified := verified + 1
+        }
+    }
+
+    each required in DAK_MANIFEST_REQUIRED_COMPONENTS {
+        when not contains(names, required) {
+            yield [false, "DAK-MANIFEST-E019: required boot component is missing: " ++ required]
+        }
+    }
+
+    yield [true, {
+        "schema": "DAK.manifest-validation.v1",
+        "valid": true,
+        "architecture": get(manifest, "architecture"),
+        "kernel_abi": get(manifest, "kernel_abi"),
+        "component_count": size(components),
+        "total_bytes": total,
+        "files_verified": verified,
+        "components": components,
+        "execution_performed": false,
+        "disk_writes_performed": false
+    }]
+}

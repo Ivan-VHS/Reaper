@@ -1,0 +1,74 @@
+# Kaskad tenant-scoped research workspace policy.
+# Mathematical sources and proof statuses remain authoritative and unchanged.
+export craft kaskad_research_workspace_valid(workspace) {
+    when kind(workspace) != "list" or size(workspace) != 6 { yield false }
+    when kind(workspace[0]) != "text" or kind(workspace[1]) != "text" or kind(workspace[2]) != "text" { yield false }
+    when size(trim(workspace[0])) == 0 or size(trim(workspace[1])) == 0 or size(trim(workspace[2])) == 0 { yield false }
+    when kind(workspace[3]) != "number" or workspace[3] % 1 != 0 or workspace[3] < 1 { yield false }
+    when workspace[4] != "owner" and workspace[4] != "researcher" and workspace[4] != "reviewer" and workspace[4] != "viewer" { yield false }
+    yield workspace[5] == "active"
+}
+
+export craft kaskad_research_access_decision(workspace, tenant_id, workspace_id, action) {
+    when not kaskad_research_workspace_valid(workspace) { yield "deny-invalid-workspace" }
+    when workspace[0] != tenant_id or workspace[1] != workspace_id { yield "deny-tenant-workspace-scope" }
+    when action == "inspect" or action == "read_evidence" { yield "admit-research-read" }
+    when action == "run_computation" and (workspace[4] == "owner" or workspace[4] == "researcher") { yield "admit-computation-policy-check" }
+    when action == "review_evidence" and (workspace[4] == "owner" or workspace[4] == "reviewer") { yield "admit-evidence-review" }
+    yield "deny-role-action"
+}
+
+export craft kaskad_computation_record_valid(record) {
+    when kind(record) != "list" or size(record) != 10 { yield false }
+    when kind(record[0]) != "text" or kind(record[1]) != "text" or kind(record[2]) != "text" { yield false }
+    when kind(record[3]) != "text" or kind(record[4]) != "text" or kind(record[5]) != "number" { yield false }
+    when kind(record[6]) != "number" or kind(record[7]) != "number" or kind(record[8]) != "text" or kind(record[9]) != "boolean" { yield false }
+    when size(trim(record[0])) == 0 or size(trim(record[1])) == 0 or size(trim(record[2])) == 0 { yield false }
+    when size(trim(record[3])) < 7 or size(trim(record[4])) != 64 { yield false }
+    when record[5] % 1 != 0 or record[5] < 1 or record[6] % 1 != 0 or record[6] < 1 or record[7] % 1 != 0 or record[7] < 1 { yield false }
+    yield record[8] == "deterministic" and record[9] == false
+}
+
+export craft kaskad_computation_admission(workspace, record, tenant_id, workspace_id, max_steps, max_memory_bytes) {
+    when not kaskad_research_workspace_valid(workspace) { yield "deny-invalid-workspace" }
+    when not kaskad_computation_record_valid(record) { yield "deny-unreproducible-computation" }
+    when record[0] != tenant_id or record[1] != workspace_id or workspace[0] != tenant_id or workspace[1] != workspace_id { yield "deny-tenant-workspace-scope" }
+    when kind(max_steps) != "number" or kind(max_memory_bytes) != "number" { yield "deny-computation-budget" }
+    when max_steps % 1 != 0 or max_memory_bytes % 1 != 0 or max_steps < 1 or max_memory_bytes < 1 { yield "deny-computation-budget" }
+    when record[6] > max_steps or record[7] > max_memory_bytes { yield "deny-computation-budget" }
+    when workspace[4] != "owner" and workspace[4] != "researcher" { yield "deny-role-action" }
+    yield "admit-computation-only-not-proof"
+}
+
+export craft kaskad_evidence_kind_decision(evidence_kind) {
+    when evidence_kind == "formal-proof" { yield "proof-review-required" }
+    when evidence_kind == "computation" { yield "computational-evidence-only" }
+    when evidence_kind == "empirical-observation" { yield "empirical-evidence-only" }
+    yield "deny-unknown-evidence-kind"
+}
+
+export craft kaskad_external_transfer_decision(destination, consent) {
+    when kind(destination) != "text" or kind(consent) != "boolean" { yield "deny-invalid-transfer-request" }
+    when destination == "local" { yield "admit-local-research-artifact" }
+    yield "deny-external-transfer-by-default"
+}
+
+# Pure cumulative compute-quota arithmetic. Negative limits mean unlimited,
+# matching the research-workspace policy's explicit unlimited convention.
+export craft kaskad_computation_quota_decision(used, requested, limit) {
+    when kind(used) != "number" or kind(requested) != "number" or kind(limit) != "number" {
+        yield ["ERR", "KASKAD-WORKSPACE-0001", "quota values must be numeric integers"]
+    }
+    when used % 1 != 0 or requested % 1 != 0 or limit % 1 != 0 or used < 0 or requested < 0 {
+        yield ["ERR", "KASKAD-WORKSPACE-0001", "used and requested usage must be nonnegative integers; limit must be an integer"]
+    }
+
+    make projected := used + requested
+    when limit < 0 {
+        yield ["OK", true, true, -1, 0, projected]
+    }
+    when projected <= limit {
+        yield ["OK", true, false, limit - projected, 0, projected]
+    }
+    yield ["OK", false, false, 0, projected - limit, projected]
+}

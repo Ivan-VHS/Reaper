@@ -1,0 +1,114 @@
+# DIND character skeleton, IK chain and animation-principle contracts.
+import "core.rpr" as core
+
+export craft dind_rig_bone_valid(bone) {
+    when kind(bone) != "map" or
+         not core["dind_text_valid"](get(bone, "id", nothing), 1, 64) or
+         not core["dind_text_valid"](get(bone, "parent_id", nothing), 0, 64) or
+         not core["dind_number_valid"](get(bone, "length", nothing), 0, 100000) or
+         not core["dind_number_valid"](get(bone, "rest_angle", nothing), -3600, 3600) or
+         not core["dind_number_valid"](get(bone, "pivot_x", nothing), -100000, 100000) or
+         not core["dind_number_valid"](get(bone, "pivot_y", nothing), -100000, 100000) or
+         not core["dind_number_valid"](get(bone, "weight", nothing), 0, 1) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_rig_validate(bones) {
+    when kind(bones) != "list" or len(bones) < 1 or len(bones) > 128 {
+        yield [false, "skeleton must contain 1..128 bones"]
+    }
+    vary ids := []
+    vary roots := []
+    each bone in bones {
+        when not dind_rig_bone_valid(bone) or contains(ids, get(bone, "id", "")) {
+            yield [false, "bone record is invalid or has a duplicate id"]
+        }
+        change ids := push(ids, get(bone, "id", ""))
+        when get(bone, "parent_id", "") == "" {
+            change roots := push(roots, get(bone, "id", ""))
+        }
+    }
+    when len(roots) < 1 {
+        yield [false, "skeleton must have at least one root bone"]
+    }
+    each bone in bones {
+        make parent_id := get(bone, "parent_id", "")
+        when parent_id != "" and not contains(ids, parent_id) {
+            yield [false, "bone parent does not exist"]
+        }
+        when parent_id == get(bone, "id", "") {
+            yield [false, "bone cannot parent itself"]
+        }
+    }
+    vary resolved := roots
+    vary progress := true
+    loop while len(resolved) < len(bones) and progress == true {
+        change progress := false
+        each bone in bones {
+            make bone_id := get(bone, "id", "")
+            make parent_id := get(bone, "parent_id", "")
+            when not contains(resolved, bone_id) and contains(resolved, parent_id) {
+                change resolved := push(resolved, bone_id)
+                change progress := true
+            }
+        }
+    }
+    when len(resolved) != len(bones) {
+        yield [false, "skeleton contains a parent cycle or disconnected hierarchy"]
+    }
+    yield [true, resolved]
+}
+
+export craft dind_rig_chain_valid(bones, chain_ids) {
+    make rig_check := dind_rig_validate(bones)
+    when rig_check[0] != true or kind(chain_ids) != "list" or
+         len(chain_ids) < 2 or len(chain_ids) > 8 {
+        yield false
+    }
+    vary chain_index := 0
+    each bone_id in chain_ids {
+        make found := false
+        each bone in bones {
+            when get(bone, "id", "") == bone_id {
+                change found := true
+                when chain_index > 0 and
+                     get(bone, "parent_id", "") != chain_ids[chain_index - 1] {
+                    yield false
+                }
+            }
+        }
+        when not found { yield false }
+        change chain_index := chain_index + 1
+    }
+    yield true
+}
+
+export craft dind_ik_request_valid(bones, request) {
+    when kind(request) != "map" or
+         not dind_rig_chain_valid(bones, get(request, "chain", [])) or
+         not contains(["two_bone", "ccd", "fabrik"], get(request, "solver", "")) or
+         not core["dind_number_valid"](get(request, "target_x", nothing), -1000000, 1000000) or
+         not core["dind_number_valid"](get(request, "target_y", nothing), -1000000, 1000000) or
+         not core["dind_integer_valid"](get(request, "iterations", 0), 1, 256) or
+         not core["dind_number_valid"](get(request, "tolerance", 0), 0.0001, 100) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_motion_principles_valid(profile) {
+    when kind(profile) != "map" or
+         not core["dind_number_valid"](get(profile, "anticipation", -1), 0, 2) or
+         not core["dind_number_valid"](get(profile, "squash", -1), 0, 1) or
+         not core["dind_number_valid"](get(profile, "stretch", -1), 0, 2) or
+         not core["dind_number_valid"](get(profile, "arc", -1), 0, 1000) or
+         not core["dind_number_valid"](get(profile, "inertia", -1), 0, 1) or
+         not core["dind_number_valid"](get(profile, "follow_through", -1), 0, 2) or
+         not core["dind_integer_valid"](get(profile, "hitstop_frames", -1), 0, 120) or
+         not contains(["linear", "ease_in", "ease_out", "ease_in_out", "spring"], get(profile, "timing_curve", "")) {
+        yield false
+    }
+    yield true
+}

@@ -1,0 +1,30 @@
+# Converted from Python: source-portfolio/VentuSample/automation/reaper/prepare_fixture.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make SOURCE := (((Path(tempfile["gettempdir"]()) / "ventusample-tests") / "pack") / "ventusample_manifest.json")
+make DESTINATION := (((ROOT / "build") / "reaper-fixtures") / "ventusample.pack.v2.json")
+craft main() {
+    if (SOURCE["is_symlink"]() or (not SOURCE["is_file"]())) {
+        # py-stmt: raise SystemExit(f'VentuSample generator fixture is missing or unsafe: {SOURCE}')
+    }
+    if (SOURCE["stat"]()["st_size"] > ((4 * 1024) * 1024)) {
+        # py-stmt: raise SystemExit('VentuSample manifest fixture exceeds the 4 MiB validation limit')
+    }
+    make payload := json["loads"](SOURCE["read_text"]("utf-8"))
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema") != "ventusample.pack.v2")) {
+        # py-stmt: raise SystemExit('VentuSample generator did not produce the expected v2 pack schema')
+    }
+    make _ := DESTINATION["parent"]["mkdir"](true, true)
+    make _ := shutil["copyfile"](SOURCE, DESTINATION)
+    emit "Prepared generated VentuSample v2 manifest for Reaper: " ++ text(DESTINATION)
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

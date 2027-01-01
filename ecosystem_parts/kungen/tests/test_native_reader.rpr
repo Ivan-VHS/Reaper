@@ -1,0 +1,69 @@
+# Converted from Python: tests/test_native_reader.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from kungen_app import DOCS_ROOT, ROOT, _inside_docs, all_markdown_pages, load_navigation, load_state
+craft _walk(nodes) {
+    each node in nodes {
+        if node["get"]("path") {
+            make _ := "(yield node['path'])"
+        }
+        make _ := "(yield from _walk(node.get('children', [])))"
+    }
+}
+
+craft test_navigation_is_loaded_from_the_canonical_mkdocs_config() {
+    make navigation := load_navigation()
+    make paths := set(_walk(navigation))
+    # py-stmt: assert 'index.md' in paths
+    # py-stmt: assert 'method/technique-library.md' in paths
+    # py-stmt: assert 'safety/safeguarding.md' in paths
+}
+
+craft test_every_navigation_path_resolves_inside_the_docs_root() {
+    each relative in _walk(load_navigation()) {
+        make resolved := _inside_docs(relative)
+        # py-stmt: assert resolved is not None
+        # py-stmt: assert resolved.is_relative_to(DOCS_ROOT)
+        # py-stmt: assert resolved.suffix == '.md'
+    }
+}
+
+craft test_reader_search_index_covers_the_full_markdown_corpus() {
+    make pages := all_markdown_pages()
+    # py-stmt: assert len(pages) >= 80
+    # py-stmt: assert all((path.is_relative_to(DOCS_ROOT) for path in pages))
+}
+
+craft test_reader_rejects_paths_outside_docs() {
+    # py-stmt: assert _inside_docs('../README.md') is None
+    # py-stmt: assert _inside_docs('../../etc/passwd') is None
+    # py-stmt: assert _inside_docs('missing-page.md') is None
+}
+
+craft test_native_reader_is_not_a_webview_or_html_runtime() {
+    make source := (ROOT / "kungen_app.py")["read_text"]("utf-8")
+    # py-stmt: assert 'tkinter' in source
+    # py-stmt: assert 'Treeview' in source
+    # py-stmt: assert 'Text(' in source
+    # py-stmt: assert 'QWebEngine' not in source
+    # py-stmt: assert 'WebView' not in source
+    # py-stmt: assert 'http.server' not in source
+}
+
+craft test_reader_state_discards_unsafe_missing_and_duplicate_pages(monkeypatch, tmp_path) {
+    make state_path := (tmp_path / "reader-state.v1.json")
+    make _ := state_path["write_text"](json["dumps"]({"bookmarks": ["index.md", "../README.md", "index.md", "missing.md", 42], "recent": ["method/technique-library.md", "../../etc/passwd"], "unexpected": {"remote_sync": true}}), "utf-8")
+    make _ := monkeypatch["setattr"]("kungen_app.STATE_PATH", state_path)
+    make state := load_state()
+    # py-stmt: assert state == {'bookmarks': ['index.md'], 'recent': ['method/technique-library.md']}
+}
+
+craft test_reader_state_rejects_oversized_files(monkeypatch, tmp_path) {
+    make state_path := (tmp_path / "reader-state.v1.json")
+    make _ := state_path["write_text"]((" " * ((64 * 1024) + 1)), "utf-8")
+    make _ := monkeypatch["setattr"]("kungen_app.STATE_PATH", state_path)
+    # py-stmt: assert load_state() == {'bookmarks': [], 'recent': []}
+}

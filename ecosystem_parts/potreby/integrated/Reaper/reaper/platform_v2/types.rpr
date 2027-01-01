@@ -1,0 +1,279 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/types.py
+# Target language: Reaper (.rpr)
+
+# Structured type expressions and compatibility rules for Reaper Core v2.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import re
+# py-import: from typing import Iterable
+# class TypeParseError(ValueError)
+# A malformed Reaper type expression.
+# class TypeRef
+# py-ann: name: str
+make arguments := []
+make reference := false
+make mutable := false
+craft TypeRef____post_init__(self) {
+    if ((not self["name"]) or (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*", self["name"]))) {
+        # py-stmt: raise TypeParseError(f'invalid type name: {self.name!r}')
+    }
+    if (self["mutable"] and (not self["reference"])) {
+        # py-stmt: raise TypeParseError('a mutable type must also be a reference')
+    }
+}
+
+# @property
+craft TypeRef__is_generic(self) {
+    yield bool(self["arguments"])
+}
+
+# @property
+craft TypeRef__form(self) {
+    if self["reference"] {
+        yield "reference"
+    }
+    yield pick(self["arguments"], "generic", "primitive")
+}
+
+craft TypeRef__as_dict(self) {
+    yield {"form": self["form"], "name": self["name"], "arguments": "[item.as_dict() for item in self.arguments]", "mutable": self["mutable"]}
+}
+
+craft TypeRef____str__(self) {
+    if self["reference"] {
+        make prefix := pick(self["mutable"], "&mut ", "&")
+        yield (prefix + str(TypeRef(self["name"], self["arguments"])))
+    }
+    if self["arguments"] {
+        yield (((self["name"] + "<") + ", "["join"](map(str, self["arguments"]))) + ">")
+    }
+    yield self["name"]
+}
+
+# class _TypeParser
+craft _TypeParser____init__(self, source) {
+    # py-assign: self.source = source
+    vary _tmp_assign := source
+    # py-assign: self.index = 0
+    change _tmp_assign := 0
+}
+
+craft _TypeParser___skip_space(self) {
+    while ((self["index"] < len(self["source"])) and self["source"][self["index"]]["isspace"]()) {
+        # py-aug: self.index += 1
+    }
+}
+
+craft _TypeParser___take(self, value) {
+    make _ := self["_skip_space"]()
+    if self["source"]["startswith"](value, self["index"]) {
+        # py-aug: self.index += len(value)
+        yield true
+    }
+    yield false
+}
+
+craft _TypeParser___name(self) {
+    make _ := self["_skip_space"]()
+    make match_py := re["match"]("[A-Za-z_][A-Za-z0-9_]*", self["source"][slice_range(self["index"], nothing)])
+    if (match_py == nothing) {
+        # py-stmt: raise TypeParseError(f'expected a type name at offset {self.index}')
+    }
+    # py-aug: self.index += len(match.group(0))
+    yield match_py["group"](0)
+}
+
+craft _TypeParser__parse_one(self) {
+    make borrowed := self["_take"]("&")
+    vary mutable := false
+    if borrowed {
+        make _ := self["_skip_space"]()
+        if self["source"]["startswith"]("mut", self["index"]) {
+            make boundary := (self["index"] + 3)
+            if ((boundary == len(self["source"])) or self["source"][boundary]["isspace"]()) {
+                # py-assign: self.index = boundary
+                vary _tmp_assign := boundary
+                change mutable := true
+            }
+        }
+    }
+    make name := self["_name"]()
+    make arguments := []
+    make opening := pick(self["_take"]("<"), "<", pick(self["_take"]("["), "[", ""))
+    if opening {
+        make closing := pick((opening == "<"), ">", "]")
+        if self["_take"](closing) {
+            # py-stmt: raise TypeParseError('generic type arguments cannot be empty')
+        }
+        while true {
+            make _ := arguments["append"](self["parse_one"]())
+            if self["_take"](",") {
+                continue
+            }
+            if (not self["_take"](closing)) {
+                # py-stmt: raise TypeParseError(f'expected {closing!r} after generic arguments')
+            }
+            break
+        }
+    }
+    yield TypeRef(name, tuple(arguments), borrowed, mutable)
+}
+
+craft _TypeParser__parse(self) {
+    make value := self["parse_one"]()
+    make _ := self["_skip_space"]()
+    if (self["index"] != len(self["source"])) {
+        # py-stmt: raise TypeParseError(f'unexpected type syntax at offset {self.index}')
+    }
+    yield value
+}
+
+craft parse_type(source) {
+    # Parse both Reaper's angle-bracket and legacy square-bracket type forms.
+    if isinstance(source, TypeRef) {
+        yield source
+    }
+    if ((not isinstance(source, str)) or (not source["strip"]())) {
+        # py-stmt: raise TypeParseError('type expression must be non-empty text')
+    }
+    yield _TypeParser(source)["parse"]()
+}
+
+make PRIMITIVES := frozenset(["Any", "Nothing", "Unit", "Bool", "Int", "Float", "Number", "Text", "Bytes", "Resource", "Library", "Bridge", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"])
+make CONSTRUCTORS := {"List": 1, "Map": 2, "Option": 1, "Result": 2, "Stream": 1, "Range": 1, "Union": 2, "Function": nothing}
+make NUMERIC := frozenset(["Int", "Float", "Number", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "isize", "usize"])
+make TRAITS := frozenset(["Numeric", "Copy", "Clone", "Eq", "Ord", "Display"])
+# class TypeSystem
+# Deterministic type validation, assignability, unification and trait checks.
+craft TypeSystem____init__(self, declared_types, trait_impls) {
+    # py-assign: self.declared_types = frozenset(declared_types)
+    vary _tmp_assign := frozenset(declared_types)
+    # py-assign: self.trait_impls = {name: frozenset(traits) for name, traits in (trait_impls or {}).items()}
+    change _tmp_assign := "{name: frozenset(traits) for name, traits in (trait_impls or {}).items()}"
+}
+
+craft TypeSystem__validate(self, expression, type_parameters) {
+    make root := parse_type(expression)
+    make parameters := frozenset(type_parameters)
+    make errors := []
+    craft visit(item) {
+        if item["reference"] {
+            make _ := visit(TypeRef(item["name"], item["arguments"]))
+            yield nothing
+        }
+        if (item["name"] in parameters) {
+            if item["arguments"] {
+                make _ := errors["append"]("type parameter " ++ text(item["name"]) ++ " cannot have type arguments")
+            }
+            yield nothing
+        }
+        make arity := CONSTRUCTORS["get"](item["name"], "unknown")
+        if (arity == "unknown") {
+            if ((not (item["name"] in PRIMITIVES)) and (not (item["name"] in self["declared_types"]))) {
+                make _ := errors["append"]("unknown type " ++ text(item["name"]))
+            }
+        } else {
+            if ((arity != nothing) and (len(item["arguments"]) != arity)) {
+                make _ := errors["append"](text(item["name"]) ++ " expects " ++ text(arity) ++ " type argument(s), got " ++ text(len(item["arguments"])))
+            } else {
+                if ((item["name"] == "Function") and (len(item["arguments"]) < 1)) {
+                    make _ := errors["append"]("Function expects at least a return type argument")
+                }
+            }
+        }
+        each argument in item["arguments"] {
+            make _ := visit(argument)
+        }
+    }
+
+    make _ := visit(root)
+    yield tuple(errors)
+}
+
+craft TypeSystem__supports(self, type_name, trait) {
+    make item := parse_type(type_name)
+    if (not (trait in TRAITS)) {
+        yield false
+    }
+    if item["reference"] {
+        yield ((trait in ["Copy", "Clone"]) and self["supports"](TypeRef(item["name"], item["arguments"]), trait))
+    }
+    if (trait == "Numeric") {
+        yield ((item["name"] in NUMERIC) and (not item["arguments"]))
+    }
+    if (trait == "Display") {
+        yield ((item["name"] in PRIMITIVES) and (not item["arguments"]))
+    }
+    if (trait in ["Copy", "Clone", "Eq", "Ord"]) {
+        make primitive := ((item["name"] in PRIMITIVES) and (not item["arguments"]))
+        if primitive {
+            yield true
+        }
+        yield (trait in self["trait_impls"]["get"](str(item), frozenset()))
+    }
+    yield false
+}
+
+craft TypeSystem__assignable(self, expected, actual) {
+    make target := parse_type(expected)
+    make source := parse_type(actual)
+    if ((target["name"] == "Any") or (source["name"] == "Any")) {
+        yield true
+    }
+    if (target == source) {
+        yield true
+    }
+    if (target["reference"] or source["reference"]) {
+        if (target["reference"] and source["reference"]) {
+            make same_value := self["assignable"](TypeRef(target["name"], target["arguments"]), TypeRef(source["name"], source["arguments"]))
+            yield (same_value and ((not target["mutable"]) or source["mutable"]))
+        }
+        yield false
+    }
+    if ((target["name"] == "Number") and (source["name"] in NUMERIC)) {
+        yield (not source["arguments"])
+    }
+    if ((target["name"] == "Float") and (source["name"] == "Int")) {
+        yield true
+    }
+    if ((target["name"] == "Option") and (source["name"] == "Nothing")) {
+        yield true
+    }
+    if (target["name"] == "Union") {
+        yield any("(self.assignable(choice, source) for choice in target.arguments)")
+    }
+    if (source["name"] == "Union") {
+        yield all("(self.assignable(target, choice) for choice in source.arguments)")
+    }
+    if ((target["name"] != source["name"]) or (len(target["arguments"]) != len(source["arguments"]))) {
+        yield false
+    }
+    if (target["name"] in ["List", "Map", "Stream"]) {
+        yield all("(expected_arg.name == 'Any' or expected_arg == actual_arg for expected_arg, actual_arg in zip(target.arguments, source.arguments))")
+    }
+    yield all("(self.assignable(expected_arg, actual_arg) for expected_arg, actual_arg in zip(target.arguments, source.arguments))")
+}
+
+craft TypeSystem__unify(self, left, right) {
+    make first := parse_type(left)
+    make second := parse_type(right)
+    if (first == second) {
+        yield first
+    }
+    if ((first["name"] == "Any") or (second["name"] == "Any")) {
+        yield TypeRef("Any")
+    }
+    if ((first["name"] in NUMERIC) and (second["name"] in NUMERIC)) {
+        yield TypeRef(pick(("Float" in [first["name"], second["name"]]), "Float", "Number"))
+    }
+    if (first["name"] == "Nothing") {
+        yield TypeRef("Option", [second])
+    }
+    if (second["name"] == "Nothing") {
+        yield TypeRef("Option", [first])
+    }
+    if ((first["name"] == second["name"]) and (len(first["arguments"]) == len(second["arguments"]))) {
+        yield TypeRef(first["name"], tuple("(self.unify(a, b) for a, b in zip(first.arguments, second.arguments))"))
+    }
+    yield TypeRef("Union", tuple(sorted([first, second], str)))
+}

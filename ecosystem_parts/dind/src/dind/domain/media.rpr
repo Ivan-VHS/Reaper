@@ -1,0 +1,21 @@
+import "../common.rpr" as common
+# Media descriptors are metadata only. Decoding and file IO belong to a trusted host.
+export make DIND_MEDIA_SCHEMA := "dind.media-asset/v1"
+
+export craft media_descriptor_valid(media) {
+    when kind(media) != "list" or size(media) != 10 { yield false }
+    when media[0] != DIND_MEDIA_SCHEMA or not common["identifier_valid"](media[1], 128) { yield false }
+    when not contains(["mov", "mp4", "mxf", "mkv", "webm", "png-sequence", "exr-sequence", "tiff-sequence"], media[2]) { yield false }
+    when not contains(["prores422", "prores4444", "dnxhr", "h264", "hevc", "av1", "ffv1", "png", "openexr", "tiff"], media[3]) { yield false }
+    when not common["integer_between"](media[4], 1, 16384) or not common["integer_between"](media[5], 1, 16384) { yield false }
+    when not common["integer_between"](media[6], 1, 50000000) { yield false }
+    when kind(media[7]) != "boolean" or kind(media[8]) != "boolean" { yield false }
+    yield contains(["acescg", "aces2065-1", "rec709", "rec2020-pq", "rec2020-hlg", "unknown"], media[9])
+}
+
+export craft media_ingest_plan(media, source_path, user_approved) {
+    when not media_descriptor_valid(media) { yield ["ERR", "DIND-MEDIA-0001", []] }
+    when not common["identifier_valid"](source_path, 4096) { yield ["ERR", "DIND-MEDIA-0002", []] }
+    when kind(user_approved) != "boolean" or user_approved != true { yield ["DENY", "confirmation-required", []] }
+    yield ["DISPATCH_HOST_INGEST", "decode-and-probe", ["verify-source", "probe-container", "validate-streams", "decode-first-frame", "build-proxy", "cache-thumbnail", "register-asset"]]
+}

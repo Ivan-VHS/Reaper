@@ -1,0 +1,265 @@
+# Converted from Python: integrated/Reaper/reaper/bav.py
+# Target language: Reaper (.rpr)
+
+# Unified Java/Reaper BAV (Beelzebul Antivirus) orchestration.
+#
+# The Java guard performs deterministic Java-specific SAST and safe text inspection.
+# The existing 66-rule Python engine remains the canonical policy evaluator.
+# Both scanners are read-only and never execute the inspected project.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make PROJECT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make JAVA_SOURCE := ((((((((Path(__file__)["resolve"]()["parent"] / "java") / "src") / "main") / "java") / "org") / "ivanvhs") / "bav") / "Bav.java")
+make PYTHON_SCANNER := ((Path(__file__)["resolve"]()["parent"] / "security") / "beelzebul.py")
+make JAVA_MAIN := "org.ivanvhs.bav.Bav"
+make SEVERITY_WEIGHT := {"critical": 25, "high": 12, "medium": 5, "low": 2, "info": 1}
+# class BAVError(RuntimeError)
+# A required security scanner or its policy could not be executed safely.
+craft evaluate_reaper_policy(report) {
+    # Run the versioned Reaper-language policy core against a sanitized BAV report.
+    make core_path := ((Path(__file__)["resolve"]()["parent"] / "security") / "bav_policy_core.rpr")
+    if (not core_path["is_file"]()) {
+        # py-stmt: raise BAVError('Reaper BAV policy core is missing; refusing a Python-only verdict')
+    }
+    # py-try
+    # py-import: from .runtime import Interpreter
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-bav-policy-')
+    make evidence_path := (Path(temporary) / "report.json")
+    make _ := evidence_path["write_text"]((json["dumps"](report, false, [",", ":"]) + "\n"), "utf-8")
+    make runner_source := "import " ++ text(json["dumps"](str(core_path))) ++ " as bav_core\nmake evidence := read_json(" ++ text(json["dumps"](str(evidence_path))) ++ ")\nmake decision := bav_core[\"evaluate\"](evidence)\n"
+    make interpreter := Interpreter("lambda _line: None", 50000, 100000, 2000000)
+    make _ := interpreter["run"](runner_source, str(((PROJECT_ROOT / "security") / "_bav_policy_runner.rpr")))
+    make decision := interpreter["globals"]["get"]("decision")
+    # py-except Exception
+    # py-stmt: raise BAVError(f'Reaper policy evaluation failed safely: {str(exc)[:240]}') from exc
+    if ((not isinstance(decision, list)) or (len(decision) != 4)) {
+        # py-stmt: raise BAVError('Reaper policy core returned an invalid decision record')
+    }
+    if (decision[0] != true) {
+        make code := pick((len(decision) > 1), str(decision[1])[slice_range(0, 32)], "BAV-RUNTIME")
+        # py-stmt: raise BAVError(f'Reaper policy rejected the unified report ({code})')
+    }
+    # py-assign: verdict, risk_score, findings_count = (decision[1], decision[2], decision[3])
+    vary _tmp_assign := [decision[1], decision[2], decision[3]]
+    make verdict := _tmp_assign[0]
+    make risk_score := _tmp_assign[1]
+    make findings_count := _tmp_assign[2]
+    if (not (verdict in ["clear", "review", "blocked"])) {
+        # py-stmt: raise BAVError('Reaper policy returned an unsupported verdict')
+    }
+    if ((type(risk_score) != int) or (not ((0 <= risk_score) and (risk_score <= 100)))) {
+        # py-stmt: raise BAVError('Reaper policy returned an invalid risk score')
+    }
+    if ((type(findings_count) != int) or (findings_count < 0)) {
+        # py-stmt: raise BAVError('Reaper policy returned an invalid findings count')
+    }
+    yield [verdict, risk_score, findings_count]
+}
+
+craft _clean_environment() {
+    make env := os["environ"]["copy"]()
+    each key in ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH", "PYTHONPATH", "PYTHONHOME"] {
+        make _ := env["pop"](key, nothing)
+    }
+    # py-assign: env['PYTHONUTF8'] = '1'
+    vary _tmp_assign := "1"
+    yield env
+}
+
+craft _run_json(command) {
+    # py-try
+    make completed := subprocess["run"](command, cwd, env, subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, "utf-8", "replace", timeout, false, false)
+    # py-except FileNotFoundError
+    # py-stmt: raise BAVError(f'required executable is unavailable: {command[0]}') from exc
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise BAVError(f'scanner exceeded its {timeout}-second execution limit') from exc
+    # py-try
+    make report := json["loads"](completed["stdout"])
+    # py-except json.JSONDecodeError
+    make detail := completed["stderr"]["strip"]()["splitlines"]()
+    make reason := pick(detail, detail[(-1)], "scanner did not produce a valid JSON report")
+    # py-stmt: raise BAVError(f'scanner failed safely: {reason[:240]}') from exc
+    if (not isinstance(report, dict)) {
+        # py-stmt: raise BAVError('scanner returned a non-object report')
+    }
+    if (not (completed["returncode"] in [0, 1, 2])) {
+        # py-stmt: raise BAVError(f'scanner exited with unexpected status {completed.returncode}')
+    }
+    yield report
+}
+
+craft merge_reports(beelzebul, java_guard, root) {
+    # Merge component reports without suppressing or reclassifying findings.
+    make merged := {}
+    each _item in [["beelzebul", beelzebul], ["java_guard", java_guard]] {
+        vary findings := report["get"]("findings", [])
+        if (not isinstance(findings, list)) {
+            # py-stmt: raise BAVError(f'{component} returned an invalid findings collection')
+        }
+        each finding in findings {
+            if (not isinstance(finding, dict)) {
+                # py-stmt: raise BAVError(f'{component} returned an invalid finding')
+            }
+            make rule_id := str(finding["get"]("rule_id", ""))
+            make path := str(finding["get"]("path", ""))
+            make line := finding["get"]("line")
+            make message := str(finding["get"]("message", ""))
+            make key := [rule_id, path, pick(isinstance(line, int), line, nothing), message]
+            make item := dict(finding)
+            # py-assign: item['component'] = component
+            vary _tmp_assign := component
+            make _ := merged["setdefault"](key, item)
+        }
+    }
+    vary findings := sorted(merged["values"](), "lambda item: (str(item.get('path', '')), item.get('line') if isinstance(item.get('line'), int) else 0, str(item.get('rule_id', '')), str(item.get('message', '')))")
+    make component_verdicts := [beelzebul["get"]("verdict"), java_guard["get"]("verdict")]
+    if ("blocked" in component_verdicts) {
+        vary verdict := "blocked"
+    } else {
+        if (("review" in component_verdicts) or findings or (component_verdicts != ["clear"])) {
+            vary verdict := "review"
+        } else {
+            vary verdict := "clear"
+        }
+    }
+    make component_risks := "[value for value in (beelzebul.get('risk_score'), java_guard.get('risk_score')) if isinstance(value, (int, float))]"
+    make risk_score := min(100, max(component_risks, 0))
+    make beelzebul_scan := beelzebul["get"]("scan", {})
+    make java_scan := java_guard["get"]("scan", {})
+    make scan := {"root": str(root), "tracked_paths": max(int((beelzebul_scan["get"]("tracked_paths", 0) or 0)), int((java_scan["get"]("tracked_paths", 0) or 0))), "text_files_scanned": max(int((beelzebul_scan["get"]("text_files_scanned", 0) or 0)), int((java_scan["get"]("text_files_scanned", 0) or 0))), "bytes_scanned": max(int((beelzebul_scan["get"]("total_bytes_scanned", 0) or 0)), int((java_scan["get"]("bytes_scanned", 0) or 0))), "read_only": true, "project_code_executed": false}
+    yield {"schema": "bav.security.report.v1", "scanner": {"name": "BAV — Beelzebul Antivirus for Reaper", "version": "1.1.0"}, "repository": str(root), "verdict": verdict, "risk_score": risk_score, "findings_count": len(findings), "findings": findings, "components": {"beelzebul": {"verdict": beelzebul["get"]("verdict", "unknown"), "risk_score": beelzebul["get"]("risk_score", 0), "findings_count": beelzebul["get"]("findings_count", len(beelzebul["get"]("findings", []))), "rules_total": beelzebul["get"]("policy", {})["get"]("rules_total", 66)}, "java_guard": {"verdict": java_guard["get"]("verdict", "unknown"), "risk_score": java_guard["get"]("risk_score", 0), "findings_count": java_guard["get"]("findings_count", len(java_guard["get"]("findings", []))), "rules_total": java_guard["get"]("policy", {})["get"]("rules_total", 14)}}, "policy": {"canonical": "security/beelzebul.v1.json", "beelzebul_rules": beelzebul["get"]("policy", {})["get"]("rules_total", 66), "java_guard_rules": java_guard["get"]("policy", {})["get"]("rules_total", 14), "secret_values_in_reports": false}, "scan": scan}
+}
+
+craft _write_report(path, report) {
+    change path := path["expanduser"]()["resolve"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    make encoded := (json["dumps"](report, false, 2) + "\n")
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=path.parent, prefix=f'.{path.name}.', suffix='.tmp', delete=False)
+    change temporary := Path(stream["name"])
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, path)
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := temporary["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft _format_text(report) {
+    make lines := ["BAV " ++ text(report["scanner"]["version"]) ++ " — " ++ text(report["repository"]), "Verdict: " ++ text(report["verdict"]["upper"]()) ++ " | risk: " ++ text(report["risk_score"]) ++ "/100", "Engines: Beelzebul " ++ text(report["components"]["beelzebul"]["verdict"]) ++ " (" ++ text(report["components"]["beelzebul"]["findings_count"]) ++ " findings), Java Guard " ++ text(report["components"]["java_guard"]["verdict"]) ++ " (" ++ text(report["components"]["java_guard"]["findings_count"]) ++ " findings)", "Mode: read-only; inspected project code is never executed."]
+    if (not report["findings"]) {
+        make _ := lines["append"]("No automated findings.")
+    }
+    each finding in report["findings"] {
+        vary location := finding["get"]("path", "<unknown>")
+        if finding["get"]("line") {
+            change location := (location + ":" ++ text(finding["line"]))
+        }
+        make _ := lines["append"]("[" ++ text(str(finding["get"]("severity", "info"))["upper"]()) ++ " / " ++ text(str(finding["get"]("enforcement", "observe"))["upper"]()) ++ "] " ++ text(finding["get"]("rule_id", "UNKNOWN")) ++ " " ++ text(location) ++ ": " ++ text(finding["get"]("message", "")))
+        if finding["get"]("remediation") {
+            make _ := lines["append"]("  Fix: " ++ text(finding["remediation"]))
+        }
+    }
+    make _ := lines["append"]("A clear repository scan is not a malware-free or security certification.")
+    yield "\n"["join"](lines)
+}
+
+craft scan(root, policy, base_ref) {
+    change root := root["expanduser"]()["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise BAVError('scan root must be an existing directory')
+    }
+    make policy_path := (policy or ((Path(__file__)["resolve"]()["parent"] / "security") / "beelzebul.v1.json"))["expanduser"]()["resolve"](true)
+    if (not policy_path["is_file"]()) {
+        # py-stmt: raise BAVError('canonical Beelzebul policy is not a regular file')
+    }
+    if ((not JAVA_SOURCE["is_file"]()) or (not PYTHON_SCANNER["is_file"]())) {
+        # py-stmt: raise BAVError('BAV engine sources are incomplete; refusing a partial scan')
+    }
+    make env := _clean_environment()
+    make javac := "javac"
+    make java := "java"
+    make python := sys["executable"]
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-bav-')
+    make classes := (Path(temporary) / "classes")
+    make _ := classes["mkdir"]()
+    # py-try
+    make compile_result := subprocess["run"]([javac, "--release", "17", "-proc:none", "-encoding", "UTF-8", "-d", str(classes), str(JAVA_SOURCE)], PROJECT_ROOT, env, subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, "utf-8", "replace", 60, false, false)
+    # py-except FileNotFoundError
+    # py-stmt: raise BAVError('JDK 17 compiler (javac) is required for the Java Guard') from exc
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise BAVError('Java Guard compilation exceeded its 60-second limit') from exc
+    if (compile_result["returncode"] != 0) {
+        make details := compile_result["stderr"]["strip"]()["splitlines"]()
+        make reason := pick(details, details[(-1)], "javac compilation failed")
+        # py-stmt: raise BAVError(f'Java Guard compilation failed: {reason[:240]}')
+    }
+    make java_report := _run_json([java, "-Xms16m", "-Xmx256m", "-Dfile.encoding=UTF-8", "-cp", str(classes), JAVA_MAIN, "scan", "--root", str(root), "--json"], PROJECT_ROOT, env, 90)
+    make legacy_command := [python, "-I", str(PYTHON_SCANNER), "--root", str(root), "--policy", str(policy_path), "--json"]
+    if base_ref {
+        make _ := legacy_command["extend"](["--base-ref", base_ref])
+    }
+    make beelzebul_report := _run_json(legacy_command, PROJECT_ROOT, env, 120)
+    if (not (beelzebul_report["get"]("schema") in [nothing, "beelzebul.report.v1"])) {
+        # py-stmt: raise BAVError('canonical Beelzebul engine returned an unexpected report schema')
+    }
+    make report := merge_reports(beelzebul_report, java_report, root)
+    # py-assign: verdict, risk_score, findings_count = evaluate_reaper_policy(report)
+    vary _tmp_assign := evaluate_reaper_policy(report)
+    make verdict := _tmp_assign[0]
+    make risk_score := _tmp_assign[1]
+    make findings_count := _tmp_assign[2]
+    if ((verdict != report["verdict"]) or (risk_score != report["risk_score"]) or (findings_count != report["findings_count"])) {
+        # py-stmt: raise BAVError('Python/Java aggregate diverges from the Reaper-language policy decision')
+    }
+    yield report
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper security scan", "Run the unified, read-only Java/Reaper BAV security pipeline.")
+    make _ := parser["add_argument"]("--root", Path, Path["cwd"](), "repository root to inspect")
+    make _ := parser["add_argument"]("--policy", Path, "canonical Beelzebul JSON policy")
+    make _ := parser["add_argument"]("--base-ref", "Git base ref for change-correlation checks")
+    make _ := parser["add_argument"]("--json", "store_true", "emit the unified machine-readable report")
+    make _ := parser["add_argument"]("--output", Path, "atomically write the unified JSON report")
+    make _ := parser["add_argument"]("--strict-review", "store_true", "return 1 when review findings exist")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := scan(args["root"], args["policy"], args["base_ref"])
+    # py-except (BAVError, OSError, ValueError)
+    emit "BAV ERROR: " ++ text(exc)
+    yield 2
+    make encoded := json["dumps"](report, false, 2)
+    if args["output"] {
+        # py-try
+        make _ := _write_report(args["output"], report)
+        # py-except OSError
+        emit "BAV ERROR: cannot write report: " ++ text(exc)
+        yield 2
+    }
+    emit pick(args["json"], encoded, _format_text(report))
+    if (report["verdict"] == "blocked") {
+        yield 2
+    }
+    if (args["strict_review"] and (report["verdict"] == "review")) {
+        yield 1
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

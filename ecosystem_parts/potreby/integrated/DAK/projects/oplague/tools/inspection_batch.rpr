@@ -1,0 +1,70 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/inspection_batch.py
+# Target language: Reaper (.rpr)
+
+# Bounded, ordered batch preflight for read-only driver package inspection.
+#
+# The batch runner intentionally processes one file at a time. This keeps the
+# memory/IO footprint predictable and gives slow consumers natural backpressure.
+# It does not extract, execute, load, install, or modify package contents.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Callable, Sequence
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_PACKAGES := 64
+make MAX_PACKAGE_BYTES := ((512 * 1024) * 1024)
+make MAX_BATCH_SOURCE_BYTES := (((8 * 1024) * 1024) * 1024)
+# class BatchInspectionBudget
+make max_packages := MAX_PACKAGES
+make max_package_bytes := MAX_PACKAGE_BYTES
+make max_total_source_bytes := MAX_BATCH_SOURCE_BYTES
+craft BatchInspectionBudget__validate(self) {
+    each _item in [["max_packages", self["max_packages"]], ["max_package_bytes", self["max_package_bytes"]], ["max_total_source_bytes", self["max_total_source_bytes"]]] {
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value <= 0)) {
+            # py-stmt: raise ValueError(f'{name} must be a positive integer')
+        }
+    }
+}
+
+craft inspect_batch(sources, inspector) {
+    # Preflight the full batch, then inspect in supplied order, one at a time.
+    #
+    #     No package is inspected until every selected path and aggregate byte budget
+    #     has passed preflight. The injected inspector must itself remain read-only.
+    #
+    make _ := budget["validate"]()
+    if ((not isinstance(sources, [list, tuple])) or (not sources)) {
+        # py-stmt: raise ValueError('select at least one driver package')
+    }
+    if (len(sources) > budget["max_packages"]) {
+        # py-stmt: raise ValueError(f'batch contains more than {budget.max_packages} packages')
+    }
+    if (not callable(inspector)) {
+        # py-stmt: raise TypeError('inspector must be callable')
+    }
+    make normalized := []
+    vary total_bytes := 0
+    each source in sources {
+        make path := Path(source)["expanduser"]()
+        if path["is_symlink"]() {
+            # py-stmt: raise ValueError(f'symbolic-link package paths are not allowed: {path}')
+        }
+        if (not path["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'package is not a regular file: {path}')
+        }
+        make suffix := path["suffix"]["casefold"]()
+        if (not (suffix in [".inf", ".zip"])) {
+            # py-stmt: raise ValueError(f"unsupported package extension: {path.suffix or '<none>'}")
+        }
+        make size := path["stat"]()["st_size"]
+        if (size > budget["max_package_bytes"]) {
+            # py-stmt: raise ValueError(f'package exceeds the {budget.max_package_bytes}-byte batch limit: {path.name}')
+        }
+        change total_bytes := (total_bytes + size)
+        if (total_bytes > budget["max_total_source_bytes"]) {
+            # py-stmt: raise ValueError('selected packages exceed the aggregate batch byte budget')
+        }
+        make _ := normalized["append"](path)
+    }
+    yield "[inspector(path) for path in normalized]"
+}

@@ -1,0 +1,22 @@
+import "../../policy/specs/network/phantom_mesh.rpr" as phantom
+import "../../policy/specs/storage/crypto_fabric.rpr" as crypto
+import "../../policy/specs/services/splinter.rpr" as splinter
+import "../../policy/specs/system/power_governor.rpr" as power
+
+assert(phantom["resolve_source"](true, true, true, false, false, true) == "local-fresh",
+    "local verified data should be selected offline")
+assert(phantom["resolve_source"](true, false, false, true, false, false) == "unavailable",
+    "missing data must remain unavailable")
+assert(crypto["seal_admission"](true, true, true, true) == "verified",
+    "all cryptographic provider gates are required")
+assert(crypto["seal_admission"](false, true, true, true) == "provider-unavailable",
+    "no verifier must fail closed")
+assert(splinter["module_gate"](3, false) == "blocked",
+    "high severity debt blocks the module")
+assert(splinter["resolution_admitted"](true, true, true),
+    "resolution requires full evidence")
+assert(power["recommendation"](false, 0, 0, false) == "unknown",
+    "unknown telemetry is not zero")
+assert(power["recommendation"](true, 91, 80, false) == "thermal-hold",
+    "thermal hold has highest priority")
+emit "DAK infernal foundation policy checks passed"

@@ -1,0 +1,126 @@
+# Converted from Python: integrated/DAK/ops/sovereign-git/scripts/check-config.py
+# Target language: Reaper (.rpr)
+
+# Validate deployment inputs before Docker Compose receives them.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import urlsplit
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ENV_FILE := (ROOT / ".env")
+make DIGEST_IMAGE := re["compile"]("^[^\\s@]+@sha256:[0-9a-f]{64}$")
+make HOST := re["compile"]("^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
+make IDENTIFIER := re["compile"]("^[A-Za-z_][A-Za-z0-9_]*$")
+craft fail(message) {
+    # py-stmt: raise ValueError(message)
+}
+
+craft read_env(path) {
+    # py-try
+    make lines := path["read_text"]("utf-8")["splitlines"]()
+    # py-except OSError
+    make _ := fail("missing .env; copy .env.example and protect it with chmod 600")
+    make values := {}
+    each _item in enumerate(lines, 1) {
+        make line := raw["strip"]()
+        if ((not line) or line["startswith"]("#")) {
+            continue
+        }
+        if (not ("=" in line)) {
+            make _ := fail(".env line " ++ text(number) ++ " is not KEY=VALUE")
+        }
+        # py-assign: key, value = line.split('=', 1)
+        vary _tmp_assign := line["split"]("=", 1)
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if ((not IDENTIFIER["fullmatch"](key)) or (not value) or (value != value["strip"]())) {
+            make _ := fail(".env line " ++ text(number) ++ " has an invalid key or empty/padded value")
+        }
+        if (key in values) {
+            make _ := fail(".env contains duplicate key " ++ text(key))
+        }
+        if any("(ord(char) < 32 for char in value)") {
+            make _ := fail(".env value for " ++ text(key) ++ " contains a control character")
+        }
+        # py-assign: values[key] = value
+        change _tmp_assign := value
+    }
+    yield values
+}
+
+craft validate(values, env_file) {
+    make required := ["FORGEJO_IMAGE", "POSTGRES_IMAGE", "CADDY_IMAGE", "FORGEJO_DOMAIN", "FORGEJO_ROOT_URL", "FORGEJO_ACTIONS_URL", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "FORGEJO_ADMIN_USER", "FORGEJO_ADMIN_EMAIL", "FORGEJO_ADMIN_PASSWORD"]
+    make missing := sorted((required - values["keys"]()))
+    if missing {
+        make _ := fail(("missing required .env keys: " + ", "["join"](missing)))
+    }
+    each name in ["FORGEJO_IMAGE", "POSTGRES_IMAGE", "CADDY_IMAGE"] {
+        if (not DIGEST_IMAGE["fullmatch"](values[name])) {
+            make _ := fail(text(name) ++ " must be a full image reference pinned by sha256 digest")
+        }
+    }
+    each name in ["POSTGRES_PASSWORD", "FORGEJO_ADMIN_PASSWORD"] {
+        make value := values[name]
+        if ((len(value) < 64) or ("REPLACE" in value["upper"]())) {
+            make _ := fail(text(name) ++ " must be a separately generated secret of at least 64 characters")
+        }
+    }
+    if (values["POSTGRES_PASSWORD"] == values["FORGEJO_ADMIN_PASSWORD"]) {
+        make _ := fail("database and administrator passwords must be different")
+    }
+    make domain := values["FORGEJO_DOMAIN"]["lower"]()
+    if (not HOST["fullmatch"](domain)) {
+        make _ := fail("FORGEJO_DOMAIN must be a fully qualified DNS hostname")
+    }
+    make root_url := urlsplit(values["FORGEJO_ROOT_URL"])
+    make actions_url := urlsplit(values["FORGEJO_ACTIONS_URL"])
+    each _item in [["FORGEJO_ROOT_URL", root_url], ["FORGEJO_ACTIONS_URL", actions_url]] {
+        if ((parsed["scheme"] != "https") or (parsed["hostname"] == nothing)) {
+            make _ := fail(text(name) ++ " must be an absolute HTTPS URL")
+        }
+        if (parsed["username"] or parsed["password"] or parsed["query"] or parsed["fragment"]) {
+            make _ := fail(text(name) ++ " must not contain credentials, query parameters or fragments")
+        }
+        if ((parsed["hostname"]["lower"]() != domain) or (not (parsed["path"] in ["", "/"]))) {
+            make _ := fail(text(name) ++ " must use FORGEJO_DOMAIN and the root path")
+        }
+    }
+    if ([root_url["hostname"], root_url["port"]] != [actions_url["hostname"], actions_url["port"]]) {
+        make _ := fail("FORGEJO_ACTIONS_URL must use the same origin as FORGEJO_ROOT_URL")
+    }
+    each name in ["POSTGRES_DB", "POSTGRES_USER", "FORGEJO_ADMIN_USER"] {
+        if (not IDENTIFIER["fullmatch"](values[name])) {
+            make _ := fail(text(name) ++ " contains unsupported characters")
+        }
+    }
+    if (not ("@" in values["FORGEJO_ADMIN_EMAIL"])) {
+        make _ := fail("FORGEJO_ADMIN_EMAIL must be a valid email address")
+    }
+    if (("FORGEJO_SSH_PORT" in values) and ((not values["FORGEJO_SSH_PORT"]["isdigit"]()) or (not ((1 <= int(values["FORGEJO_SSH_PORT"])) and (int(values["FORGEJO_SSH_PORT"]) <= 65535))))) {
+        make _ := fail("FORGEJO_SSH_PORT must be a TCP port from 1 through 65535")
+    }
+    if (os["name"] != "nt") {
+        make mode := stat["S_IMODE"](env_file["stat"]()["st_mode"])
+        if bin_op("BitAnd", mode, 63) {
+            make _ := fail(".env must not be accessible to group or other users; run chmod 600 .env")
+        }
+    }
+}
+
+craft main() {
+    # py-try
+    make values := read_env(ENV_FILE)
+    make _ := validate(values)
+    emit "sovereign-git config: valid"
+    yield 0
+    # py-except (ValueError, OSError)
+    emit "sovereign-git config: invalid: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

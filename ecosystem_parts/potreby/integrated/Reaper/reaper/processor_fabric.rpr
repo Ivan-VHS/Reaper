@@ -1,0 +1,420 @@
+# Converted from Python: integrated/Reaper/reaper/processor_fabric.py
+# Target language: Reaper (.rpr)
+
+# Reaper-owned typed adapter for imported Pytyliki Processor Fabric data.
+#
+# The adapter consumes a validated import report and Reaper-owned semantic/resource
+# bindings. It emits a typed semantic graph sidecar; it does not emit the legacy
+# stack-machine bytecode IR or execute hardware effects.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Mapping, Sequence
+# py-import: from .semantic_graph import SemanticGraph, SemanticNode
+# py-import: from .semantic_store import SemanticGraphStore, SemanticSnapshot
+# class ProcessorFabricTypedIRError(ValueError)
+# Stable diagnostic for a rejected processor typed-IR import.
+# class ProcessorInputBinding
+# Connect a typed resource/process value to one operation input port.
+# py-ann: source_kind: str
+# py-ann: source_id: int
+# py-ann: target_port: int
+# class ProcessorSemanticBinding
+# Reaper-resolved operation signature for one Hardware AST semantic ID.
+# py-ann: semantic_id: str
+# py-ann: operation: str
+# py-ann: input_types: tuple[str, ...]
+# py-ann: output_type: str
+# py-ann: effects: tuple[str, ...]
+# py-ann: inputs: tuple[ProcessorInputBinding, ...]
+# class ProcessorResourceBinding
+# Reaper-owned type/effect/ownership interpretation of one PPF resource node.
+# py-ann: ppf_node_id: int
+# py-ann: semantic_ref: str
+# py-ann: kind: str
+# py-ann: value_type: str
+# py-ann: effects: tuple[str, ...]
+# py-ann: owner: str
+# py-ann: generation: int
+make dma_state := nothing
+make coherency := nothing
+craft _fail(code, message) {
+    # py-stmt: raise ProcessorFabricTypedIRError(f'{code}: {message}')
+}
+
+craft _record(value, label) {
+    if (not isinstance(value, Mapping)) {
+        make _ := _fail("RPR-PFT-0001", text(label) ++ " must be an object")
+    }
+    yield value
+}
+
+craft _bounded_int(value, label, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value < minimum) or (value > maximum)) {
+        make _ := _fail("RPR-PFT-0002", text(label) ++ " is outside the integer bounds")
+    }
+    yield value
+}
+
+craft _text(value, label, maximum) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > maximum)) {
+        make _ := _fail("RPR-PFT-0003", text(label) ++ " must be non-empty bounded text")
+    }
+    yield value
+}
+
+craft _acyclic(adjacency, label) {
+    make marks := {}
+    craft visit(node_id) {
+        make mark := marks["get"](node_id, 0)
+        if (mark == 1) {
+            make _ := _fail("RPR-PFT-0004", text(label) ++ " contains a cycle")
+        }
+        if (mark == 2) {
+            yield nothing
+        }
+        # py-assign: marks[node_id] = 1
+        vary _tmp_assign := 1
+        each dependency in adjacency["get"](node_id, []) {
+            make _ := visit(dependency)
+        }
+        # py-assign: marks[node_id] = 2
+        change _tmp_assign := 2
+    }
+
+    each node_id in sorted(adjacency) {
+        make _ := visit(node_id)
+    }
+}
+
+craft lower_processor_fabric(import_report, source_bytes) {
+    # Verify producer evidence and lower resolved constructs to Reaper SemanticGraph.
+    #
+    #     Bindings are deliberately supplied by Reaper's own resolver/Typed Registry.
+    #     Producer metadata can identify nodes and source spans, but cannot declare
+    #     their types, effects, capabilities or ownership as verified.
+    #
+    make report := _record(import_report, "processor fabric import report")
+    make source := _record(report["get"]("source"), "source")
+    make host := _record(report["get"]("host_evidence"), "host_evidence")
+    make fabric := _record(report["get"]("fabric"), "fabric")
+    make source_digest := _text(source["get"]("sha256"), "source.sha256", 64)
+    if ((len(source_digest) != 64) or any("(c not in '0123456789abcdef' for c in source_digest)")) {
+        make _ := _fail("RPR-PFT-0005", "source.sha256 must be lowercase SHA-256")
+    }
+    # py-import: import hashlib
+    make actual_digest := hashlib["sha256"](source_bytes)["hexdigest"]()
+    if (actual_digest != source_digest) {
+        make _ := _fail("RPR-PFT-0006", "source bytes do not match the imported digest")
+    }
+    make source_length := _bounded_int(source["get"]("byte_length"), "source.byte_length", 1, 1048576)
+    if (len(source_bytes) != source_length) {
+        make _ := _fail("RPR-PFT-0007", "source byte length changed after import")
+    }
+    # py-try
+    make _ := source_bytes["decode"]("utf-8", "strict")
+    # py-except UnicodeDecodeError
+    make _ := _fail("RPR-PFT-0008", "source is not valid UTF-8: " ++ text(error))
+    make generation := _bounded_int(fabric["get"]("generation"), "fabric.generation", 1)
+    make topology_generation := _bounded_int(host["get"]("generation"), "host_evidence.generation", 1)
+    if (generation != topology_generation) {
+        make _ := _fail("RPR-PFT-0009", "fabric and topology generations are stale or inconsistent")
+    }
+    if (report["get"]("semantic_admission", {})["get"]("canonical_ir_emitted") != false) {
+        make _ := _fail("RPR-PFT-0010", "the producer must not claim to have emitted Reaper typed IR")
+    }
+    if ((report["get"]("execution_performed") != false) or (report["get"]("hardware_access_performed") != false)) {
+        make _ := _fail("RPR-PFT-0011", "import report contains an execution or hardware-access claim")
+    }
+    make nodes_list := fabric["get"]("nodes")
+    make edges_list := fabric["get"]("edges")
+    if ((not isinstance(nodes_list, list)) or (not isinstance(edges_list, list))) {
+        make _ := _fail("RPR-PFT-0012", "full PPF nodes and edges are required for semantic lowering")
+    }
+    if (len(nodes_list) != _bounded_int(fabric["get"]("node_count"), "fabric.node_count", 1, 4096)) {
+        make _ := _fail("RPR-PFT-0013", "fabric node count is inconsistent")
+    }
+    if (len(edges_list) != _bounded_int(fabric["get"]("edge_count"), "fabric.edge_count", 0, 16384)) {
+        make _ := _fail("RPR-PFT-0014", "fabric edge count is inconsistent")
+    }
+    make nodes := {}
+    make process_ids := set()
+    make parent_adjacency := {}
+    each _item in enumerate(nodes_list) {
+        vary node := _record(value, "fabric.nodes[" ++ text(index) ++ "]")
+        make node_id := _bounded_int(node["get"]("id"), "PPF node id", 1)
+        if (node_id in nodes) {
+            make _ := _fail("RPR-PFT-0015", "duplicate PPF node id " ++ text(node_id))
+        }
+        if (node["get"]("generation", generation) != generation) {
+            make _ := _fail("RPR-PFT-0016", "PPF node " ++ text(node_id) ++ " has a stale generation")
+        }
+        vary kind := _text(node["get"]("kind"), "PPF node kind", 48)
+        # py-assign: nodes[node_id] = node
+        vary _tmp_assign := node
+        if (kind == "process") {
+            make _ := process_ids["add"](node_id)
+        }
+        vary parent_id := node["get"]("parent_id")
+        if (parent_id != nothing) {
+            change parent_id := _bounded_int(parent_id, "PPF parent id", 1)
+            make _ := parent_adjacency["setdefault"](node_id, [])["append"](parent_id)
+        }
+    }
+    each _item in parent_adjacency["items"]() {
+        each dependency in dependencies {
+            if (not (dependency in nodes)) {
+                make _ := _fail("RPR-PFT-0017", "PPF parent " ++ text(dependency) ++ " for node " ++ text(node_id) ++ " is missing")
+            }
+        }
+    }
+    make _ := _acyclic(parent_adjacency, "PPF parent graph")
+    make dependency_adjacency := "{process_id: [] for process_id in process_ids}"
+    make edge_seen := set()
+    each _item in enumerate(edges_list) {
+        make edge := _record(value, "fabric.edges[" ++ text(index) ++ "]")
+        make from_id := _bounded_int(edge["get"]("from_id"), "edge from_id", 1)
+        make to_id := _bounded_int(edge["get"]("to_id"), "edge to_id", 1)
+        vary kind := _text(edge["get"]("kind"), "edge kind", 48)
+        if ((not (from_id in nodes)) or (not (to_id in nodes))) {
+            make _ := _fail("RPR-PFT-0018", "PPF edge references a missing node")
+        }
+        make edge_key := [from_id, to_id, kind]
+        if (edge_key in edge_seen) {
+            make _ := _fail("RPR-PFT-0019", "duplicate PPF edge")
+        }
+        make _ := edge_seen["add"](edge_key)
+        if (kind == "depends-on") {
+            if ((not (from_id in process_ids)) or (not (to_id in process_ids))) {
+                make _ := _fail("RPR-PFT-0020", "process dependency must connect two process nodes")
+            }
+            make _ := dependency_adjacency[from_id]["append"](to_id)
+        } else {
+            if (kind == "uses") {
+                if (nodes[from_id]["get"]("kind") != "process") {
+                    make _ := _fail("RPR-PFT-0021", "uses edge must originate at a process")
+                }
+            } else {
+                if (not (kind in ["maps-to", "produces"])) {
+                    make _ := _fail("RPR-PFT-0022", "unsupported PPF edge kind " ++ text(kind))
+                }
+            }
+        }
+    }
+    make _ := _acyclic(dependency_adjacency, "PPF process dependency graph")
+    make resources := _record(report["get"]("resource_contract"), "resource_contract")
+    make resource_generation := _bounded_int(resources["get"]("generation"), "resource generation", 1)
+    if (resource_generation != generation) {
+        make _ := _fail("RPR-PFT-0023", "resource contract generation is stale")
+    }
+    make resource_descriptors := {}
+    each collection in ["devices", "address_spaces", "memory_regions", "register_banks", "dma_buffers"] {
+        make values := resources["get"](collection, [])
+        if (not isinstance(values, list)) {
+            make _ := _fail("RPR-PFT-0024", "resource collection " ++ text(collection) ++ " must be an array")
+        }
+        each item in values {
+            vary descriptor := _record(item, (collection + " item"))
+            make resource_id := _text(descriptor["get"]("id"), (collection + ".id"), 96)
+            if (resource_id in resource_descriptors) {
+                make _ := _fail("RPR-PFT-0025", "duplicate resource contract id " ++ text(resource_id))
+            }
+            # py-assign: resource_descriptors[resource_id] = descriptor
+            vary _tmp_assign := descriptor
+        }
+    }
+    make grants := set(granted_effects)
+    if any("(not isinstance(effect, str) or not effect for effect in grants)") {
+        make _ := _fail("RPR-PFT-0026", "granted_effects must contain non-empty effect names")
+    }
+    make resource_nodes := {}
+    each _item in resource_bindings["items"]() {
+        make _ := _bounded_int(ppf_id, "resource PPF node id", 1)
+        if (not isinstance(binding, ProcessorResourceBinding)) {
+            make _ := _fail("RPR-PFT-0027", "resource binding for node " ++ text(ppf_id) ++ " is not Reaper-owned")
+        }
+        vary node := nodes["get"](ppf_id)
+        if ((node == nothing) or (not (node["get"]("kind") in ["address-space", "memory-region", "register-bank", "device", "register", "dma-buffer"]))) {
+            make _ := _fail("RPR-PFT-0028", "resource binding points to a non-resource PPF node " ++ text(ppf_id))
+        }
+        make semantic_ref := _text(binding["semantic_ref"], "resource semantic_ref", 96)
+        vary descriptor := resource_descriptors["get"](semantic_ref)
+        if ((node["get"]("semantic_ref") != semantic_ref) or (descriptor == nothing)) {
+            make _ := _fail("RPR-PFT-0029", "resource binding does not match the validated resource contract for node " ++ text(ppf_id))
+        }
+        if (node["get"]("kind") != binding["kind"]) {
+            make _ := _fail("RPR-PFT-0029", "resource binding kind disagrees with the PPF node " ++ text(ppf_id))
+        }
+        if ((binding["kind"] == "device") and (descriptor["get"]("id") != semantic_ref)) {
+            make _ := _fail("RPR-PFT-0029", "device resource binding is inconsistent for node " ++ text(ppf_id))
+        }
+        if (binding["generation"] != generation) {
+            make _ := _fail("RPR-PFT-0030", "resource binding for node " ++ text(ppf_id) ++ " has a stale generation")
+        }
+        if (not (binding["owner"] in ["cpu", "device", "shared", "unowned"])) {
+            make _ := _fail("RPR-PFT-0031", "resource ownership for node " ++ text(ppf_id) ++ " is invalid")
+        }
+        if (binding["kind"] == "dma-buffer") {
+            if (not (binding["dma_state"] in ["cpu_owned", "prepared_for_device", "device_owned", "completed_for_cpu", "released"])) {
+                make _ := _fail("RPR-PFT-0032", "DMA ownership state is missing or invalid")
+            }
+            if (binding["dma_state"] in ["prepared_for_device", "device_owned", "released"]) {
+                make _ := _fail("RPR-PFT-0033", "DMA resource " ++ text(ppf_id) ++ " is not CPU-readable in state " ++ text(binding["dma_state"]))
+            }
+            if (binding["owner"] == "device") {
+                make _ := _fail("RPR-PFT-0034", "DMA resource " ++ text(ppf_id) ++ " is device-owned")
+            }
+            if (not (binding["coherency"] in ["coherent", "non-coherent-explicit-sync"])) {
+                make _ := _fail("RPR-PFT-0035", "DMA resource " ++ text(ppf_id) ++ " has unknown coherency")
+            }
+        }
+        vary effects := tuple(binding["effects"])
+        if (set(effects) - grants) {
+            make _ := _fail("RPR-PFT-0036", "resource " ++ text(ppf_id) ++ " requires ungranted effects: " ++ text(sorted((set(effects) - grants))))
+        }
+        # py-assign: resource_nodes[ppf_id] = SemanticNode.create('hardware-resource:' + binding.kind, (), binding.value_type, effects=effects, literal=f'{ppf_id}:{semantic_ref}', label=semantic_ref)
+        vary _tmp_assign := SemanticNode["create"](("hardware-resource:" + binding["kind"]), [], binding["value_type"], effects, text(ppf_id) ++ ":" ++ text(semantic_ref), semantic_ref)
+    }
+    make constructs := report["get"]("constructs")
+    if ((not isinstance(constructs, list)) or (not constructs)) {
+        make _ := _fail("RPR-PFT-0037", "import report has no Hardware AST constructs")
+    }
+    make process_nodes := {}
+    make construct_output := []
+    make process_bindings := {}
+    each _item in enumerate(constructs) {
+        make construct := _record(value, "constructs[" ++ text(index) ++ "]")
+        make process_id := _bounded_int(construct["get"]("processId"), "construct processId", 1)
+        if (not (process_id in process_ids)) {
+            make _ := _fail("RPR-PFT-0038", "construct process " ++ text(process_id) ++ " is absent from the PPF graph")
+        }
+        make semantic_id := _text(construct["get"]("semanticId"), "construct semanticId", 128)
+        make binding := semantic_bindings["get"](semantic_id)
+        if (not isinstance(binding, ProcessorSemanticBinding)) {
+            make _ := _fail("RPR-PFT-0039", "no Reaper semantic binding is available for " ++ text(semantic_id))
+        }
+        if (binding["semantic_id"] != semantic_id) {
+            make _ := _fail("RPR-PFT-0040", "semantic binding key and semantic ID disagree")
+        }
+        vary effects := tuple(binding["effects"])
+        make missing := (set(effects) - grants)
+        if missing {
+            make _ := _fail("RPR-PFT-0041", "construct " ++ text(semantic_id) ++ " requires ungranted effects: " ++ text(sorted(missing)))
+        }
+        if (process_id in process_nodes) {
+            make _ := _fail("RPR-PFT-0042", "multiple constructs lower to one process id " ++ text(process_id))
+        }
+        if ((not isinstance(construct["get"]("resourceRefs"), list)) or (not isinstance(construct["get"]("dependencyRefs"), list))) {
+            make _ := _fail("RPR-PFT-0042", "construct " ++ text(process_id) ++ " is missing validated PPF references")
+        }
+        make construct_resource_refs := "{_bounded_int(value, 'construct resource ref', 1) for value in construct['resourceRefs']}"
+        make construct_dependency_refs := "{_bounded_int(value, 'construct dependency ref', 1) for value in construct['dependencyRefs']}"
+        if (not construct_dependency_refs["issubset"](set(dependency_adjacency["get"](process_id, [])))) {
+            make _ := _fail("RPR-PFT-0042", "construct " ++ text(process_id) ++ " dependencies disagree with the PPF graph")
+        }
+        make process_node := SemanticNode["create"](binding["operation"], binding["input_types"], binding["output_type"], effects, process_id, "ppf-process:" ++ text(process_id) ++ ":" ++ text(semantic_id))
+        # py-assign: process_nodes[process_id] = process_node
+        vary _tmp_assign := process_node
+        # py-assign: process_bindings[process_id] = binding
+        change _tmp_assign := binding
+        make source_span := _record(construct["get"]("sourceSpan"), "construct.sourceSpan")
+        make body_span := _record(construct["get"]("bodySpan"), "construct.bodySpan")
+        make source_start := _bounded_int(source_span["get"]("start"), "source span start", 0, len(source_bytes))
+        make source_size := _bounded_int(source_span["get"]("length"), "source span length", 0, len(source_bytes))
+        make body_start := _bounded_int(body_span["get"]("start"), "body span start", source_start, len(source_bytes))
+        make body_size := _bounded_int(body_span["get"]("length"), "body span length", 0, len(source_bytes))
+        if ((source_size > (len(source_bytes) - source_start)) or (body_size > (len(source_bytes) - body_start))) {
+            make _ := _fail("RPR-PFT-0043", "source/body span exceeds source bytes")
+        }
+        if ((body_start + body_size) > (source_start + source_size)) {
+            make _ := _fail("RPR-PFT-0044", "body span is not contained by its source span")
+        }
+        make _ := construct_output["append"]({"process_id": process_id, "semantic_id": semantic_id, "semantic_node_id": process_node["content_id"], "source_span": {"start": source_start, "length": source_size}, "body_span": {"start": body_start, "length": body_size}, "output_type": binding["output_type"], "effects": list(effects)})
+    }
+    vary semantic_graph := SemanticGraph()
+    each node in sorted([resource_nodes["values"](), process_nodes["values"]()], "lambda item: item.content_id") {
+        change semantic_graph := semantic_graph["add_node"](node)
+    }
+    each _item in sorted(process_bindings["items"]()) {
+        make target := process_nodes[process_id]
+        make claimed_ports := set()
+        each input_binding in binding["inputs"] {
+            if (not isinstance(input_binding, ProcessorInputBinding)) {
+                make _ := _fail("RPR-PFT-0045", "process input binding is not a Reaper-owned binding")
+            }
+            make port := _bounded_int(input_binding["target_port"], "input target port", 0)
+            if ((port >= len(binding["input_types"])) or (port in claimed_ports)) {
+                make _ := _fail("RPR-PFT-0046", "invalid or duplicate semantic input port " ++ text(port))
+            }
+            make _ := claimed_ports["add"](port)
+            if (input_binding["source_kind"] == "resource") {
+                if (not (input_binding["source_id"] in construct_resource_refs)) {
+                    make _ := _fail("RPR-PFT-0048", "resource " ++ text(input_binding["source_id"]) ++ " is not referenced by this Hardware AST construct")
+                }
+                vary source_node := resource_nodes["get"](input_binding["source_id"])
+            } else {
+                if (input_binding["source_kind"] == "process") {
+                    if (not (input_binding["source_id"] in construct_dependency_refs)) {
+                        make _ := _fail("RPR-PFT-0048", "process " ++ text(input_binding["source_id"]) ++ " is not a declared dependency of this construct")
+                    }
+                    vary source_node := process_nodes["get"](input_binding["source_id"])
+                } else {
+                    make _ := _fail("RPR-PFT-0047", "unsupported semantic input source kind " ++ text(input_binding["source_kind"]))
+                }
+            }
+            if (source_node == nothing) {
+                make _ := _fail("RPR-PFT-0048", "semantic input source " ++ text(input_binding["source_id"]) ++ " is missing")
+            }
+            if (source_node["output_type"] != binding["input_types"][port]) {
+                make _ := _fail("RPR-PFT-0049", "semantic input type mismatch at process " ++ text(process_id) ++ " port " ++ text(port))
+            }
+            change semantic_graph := semantic_graph["connect"](source_node["content_id"], target["content_id"], port)
+        }
+        if (len(claimed_ports) != len(binding["input_types"])) {
+            make _ := _fail("RPR-PFT-0050", "process " ++ text(process_id) ++ " has unbound typed input ports")
+        }
+    }
+    # py-try
+    make _ := semantic_graph["validate"](true)
+    # py-except (TypeError, ValueError)
+    make _ := _fail("RPR-PFT-0051", "Reaper SemanticGraph verification failed: " ++ text(error))
+    make control_dependencies := []
+    each process_id in sorted(process_ids) {
+        each dependency_id in sorted(dependency_adjacency["get"](process_id, [])) {
+            make _ := control_dependencies["append"]({"process_id": process_id, "requires_process_id": dependency_id})
+        }
+    }
+    make ownership := []
+    each _item in sorted(resource_bindings["items"]()) {
+        make _ := ownership["append"]({"ppf_node_id": ppf_id, "semantic_ref": binding["semantic_ref"], "kind": binding["kind"], "owner": binding["owner"], "dma_state": binding["dma_state"], "coherency": binding["coherency"], "generation": binding["generation"]})
+    }
+    yield {"schema": "reaper.processor-fabric-typed-ir.v1", "version": 1, "source": {"sha256": source_digest, "byte_length": len(source_bytes), "offset_unit": "utf8-byte"}, "generation": generation, "semantic_graph": semantic_graph["to_dict"](), "constructs": sorted(construct_output, "lambda item: item['process_id']"), "control_dependencies": control_dependencies, "resource_ownership": ownership, "verification": {"source_digest_verified": true, "topology_generation_verified": true, "fabric_graph_verified": true, "types_verified": true, "effects_verified": true, "ownership_verified": true, "semantic_graph_verified": true, "typed_semantic_graph_emitted": true, "canonical_typed_ir_emitted": false, "stack_vm_bytecode_emitted": false, "execution_performed": false, "hardware_access_performed": false}}
+}
+
+craft lower_and_persist_processor_fabric(import_report, source_bytes) {
+    # Validate a Pytyliki PPF import, then explicitly persist its Reaper graph.
+    #
+    #     No storage write occurs until the ordinary lowering path has verified the
+    #     source digest, topology generation, resource bindings, effect grants,
+    #     typed input ports and final SemanticGraph. Revision conflicts propagate to
+    #     the caller so it can reload the current head instead of overwriting it.
+    #
+    if (not isinstance(snapshot_store, SemanticGraphStore)) {
+        # py-stmt: raise TypeError('snapshot_store must be a SemanticGraphStore')
+    }
+    make lowered := lower_processor_fabric(import_report, source_bytes, semantic_bindings, resource_bindings, granted_effects)
+    make verification := lowered["verification"]
+    make required_evidence := ["source_digest_verified", "topology_generation_verified", "fabric_graph_verified", "types_verified", "effects_verified", "ownership_verified", "semantic_graph_verified", "typed_semantic_graph_emitted"]
+    make missing := "[name for name in required_evidence if verification.get(name) is not True]"
+    if missing {
+        make _ := _fail("RPR-PFT-0052", ("snapshot admission requires verified lowering evidence: " + ", "["join"](missing)))
+    }
+    if ((verification["get"]("execution_performed") != false) or (verification["get"]("hardware_access_performed") != false)) {
+        make _ := _fail("RPR-PFT-0053", "snapshot admission cannot follow execution or hardware access")
+    }
+    # py-try
+    make graph := SemanticGraph["from_dict"](lowered["semantic_graph"])
+    # py-except (TypeError, ValueError)
+    make _ := _fail("RPR-PFT-0054", "lowered graph failed snapshot revalidation: " ++ text(error))
+    make snapshot := snapshot_store["commit"](source_id, lowered["source"]["sha256"], graph, expected_revision)
+    yield [lowered, snapshot]
+}

@@ -1,0 +1,138 @@
+# Converted from Python: integrated/Reaper/reaper/recovery.py
+# Target language: Reaper (.rpr)
+
+# Local crash-recovery snapshots for Reaper Studio.
+#
+# Snapshots never modify the source document. A host may offer the saved buffer
+# for recovery; the user decides whether to continue editing or discard it.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from typing import Any
+# py-import: from datetime import datetime, timezone
+make CONTRACT := "reaper.studio.recovery.v1"
+make MAX_SNAPSHOT_BYTES := ((8 * 1024) * 1024)
+craft default_recovery_path() {
+    # Return a per-user application-data path without creating it.
+    if (os["name"] == "nt") {
+        vary root := Path((os["environ"]["get"]("LOCALAPPDATA") or ((Path["home"]() / "AppData") / "Local")))
+    } else {
+        if (os["name"] == "darwin") {
+            vary root := ((Path["home"]() / "Library") / "Application Support")
+        } else {
+            vary root := Path((os["environ"]["get"]("XDG_DATA_HOME") or ((Path["home"]() / ".local") / "share")))
+        }
+    }
+    yield ((root / "ReaperStudio") / "recovery.json")
+}
+
+craft text_digest(content) {
+    # Hash the exact text held by the editor or written to disk.
+    yield hashlib["sha256"](content["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft file_digest(path) {
+    # Hash a file incrementally; return None when it cannot be read.
+    make digest := hashlib["sha256"]()
+    # py-try
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    # py-except OSError
+    yield nothing
+    yield digest["hexdigest"]()
+}
+
+# class RecoverySnapshot
+# py-ann: content: str
+# py-ann: source_path: str | None
+# py-ann: baseline_digest: str | None
+# py-ann: saved_at: str
+# class RecoveryStore
+# Atomic, bounded JSON storage for one local editor recovery snapshot.
+craft RecoveryStore____init__(self, path) {
+    # py-assign: self.path = Path(path) if path is not None else default_recovery_path()
+    vary _tmp_assign := pick((path != nothing), Path(path), default_recovery_path())
+}
+
+craft RecoveryStore__save(self, content, source_path, baseline_digest) {
+    # py-try
+    make encoded := content["encode"]("utf-8")
+    # py-except UnicodeError
+    yield false
+    if (len(encoded) > MAX_SNAPSHOT_BYTES) {
+        make _ := self["clear"]()
+        yield false
+    }
+    if ((baseline_digest != nothing) and ((len(baseline_digest) != 64) or any("(character not in '0123456789abcdef' for character in baseline_digest.lower())"))) {
+        yield false
+    }
+    make payload := {"contract": CONTRACT, "content": content, "source_path": pick((source_path != nothing), str(source_path), nothing), "baseline_digest": pick(baseline_digest, baseline_digest["lower"](), nothing), "saved_at": datetime["now"](timezone["utc"])["isoformat"]()}
+    vary temporary_path := nothing
+    # py-try
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=self.path.parent, prefix=self.path.name + '.', suffix='.tmp', delete=False)
+    change temporary_path := Path(stream["name"])
+    make _ := json["dump"](payload, stream, false, [",", ":"])
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    # py-try
+    make _ := os["chmod"](temporary_path, 384)
+    # py-except OSError
+    # pass
+    make _ := os["replace"](temporary_path, self["path"])
+    change temporary_path := nothing
+    yield true
+    # py-except (OSError, UnicodeError, TypeError, ValueError)
+    yield false
+    # py-finally
+    if (temporary_path != nothing) {
+        # py-try
+        make _ := temporary_path["unlink"](true)
+        # py-except OSError
+        # pass
+    }
+}
+
+craft RecoveryStore__load(self) {
+    # py-try
+    make raw := self["path"]["read_text"]("utf-8")
+    if (len(raw["encode"]("utf-8")) > (MAX_SNAPSHOT_BYTES + (64 * 1024))) {
+        yield nothing
+    }
+    make payload := json["loads"](raw)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield nothing
+    if ((not isinstance(payload, dict)) or (payload["get"]("contract") != CONTRACT)) {
+        yield nothing
+    }
+    make content := payload["get"]("content")
+    make source_path := payload["get"]("source_path")
+    make baseline_digest := payload["get"]("baseline_digest")
+    make saved_at := payload["get"]("saved_at")
+    if ((not isinstance(content, str)) or (len(content["encode"]("utf-8")) > MAX_SNAPSHOT_BYTES)) {
+        yield nothing
+    }
+    if ((source_path != nothing) and (not isinstance(source_path, str))) {
+        yield nothing
+    }
+    if ((baseline_digest != nothing) and ((not isinstance(baseline_digest, str)) or (len(baseline_digest) != 64) or any("(character not in '0123456789abcdef' for character in baseline_digest.lower())"))) {
+        yield nothing
+    }
+    if (not isinstance(saved_at, str)) {
+        yield nothing
+    }
+    yield RecoverySnapshot(content, source_path, baseline_digest, saved_at)
+}
+
+craft RecoveryStore__clear(self) {
+    # py-try
+    make _ := self["path"]["unlink"](true)
+    # py-except OSError
+    # pass
+}

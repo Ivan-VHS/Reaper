@@ -1,0 +1,470 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/aether-win03.js
+# Target language: Reaper (.rpr)
+
+make STORAGE_KEY := "dakos.mora.aether-win03.v1"
+make MAX_TASKS := 100
+make MAX_ROUTES := 32
+vary generatedId := 0
+
+make ARCHETYPES := Object.freeze({
+  # js: cable: {
+    # js: code: "CABLE-26",
+    # js: label: "Кейбл",
+    # js: accent: "#f5c518",
+    # js: summary: "Собираем задачу в чёткий список, удерживаем контрольные точки и не даём важному затеряться."
+  # js: },
+  # js: spectre: {
+    # js: code: "SPECTRE-07",
+    # js: label: "Призрак",
+    # js: accent: "#00d9ff",
+    # js: summary: "Прозрачный статус каждого этапа: данные читаются быстро, неопределённость остаётся обозначенной."
+  # js: },
+  # js: ging: {
+    # js: code: "GING-MAP",
+    # js: label: "Джинг",
+    # js: accent: "#4caf50",
+    # js: summary: "Связываем точки в гибкую карту и оставляем место для изменения маршрута по ходу работы."
+  # js: },
+  # js: shanks: {
+    # js: code: "SHANKS-01",
+    # js: label: "Шанкс",
+    # js: accent: "#d32f2f",
+    # js: summary: "Выделяем главный шаг, принимаем решение и двигаемся дальше без лишнего шума."
+  }
+# js: });
+
+make DEFAULT_TASKS := [
+  # js: { id: "task-seed-1", text: "Проверить маршрут между узлами А и Б", done: false },
+  # js: { id: "task-seed-2", text: "Обновить приоритеты задач на день", done: false },
+  # js: { id: "task-seed-3", text: "Сверить рабочее пространство на desktop и mobile", done: false }
+# js: ];
+
+make DEFAULT_ROUTES := [
+  # js: {
+    # js: id: "route-seed-a",
+    # js: name: "Узел А · Стартовый терминал",
+    # js: note: "Проверка исходных данных, подготовка контрольного списка и фиксация точки старта."
+  # js: },
+  # js: {
+    # js: id: "route-seed-b",
+    # js: name: "Узел Б · Обходной маршрут",
+    # js: note: "Промежуточная точка. Здесь можно пересмотреть порядок остановок и заметки."
+  # js: },
+  # js: {
+    # js: id: "route-seed-c",
+    # js: name: "Узел В · Финальный рубеж",
+    # js: note: "Сверка результата, закрытие контрольных пунктов и сохранение итоговой заметки."
+  }
+# js: ];
+
+craft makeId(prefix) {
+  # js: generatedId += 1;
+  yield prefix + "-" + Date.now().toString(36) + "-" + generatedId.toString(36)
+}
+
+craft cleanText(value, limit) {
+  yield typeof value === "string" ? value.trim().slice(0, limit) : ""
+}
+
+craft normalizeItems(items, prefix, limit, textLimit, withNote) {
+  # js: if (!Array.isArray(items)) return [];
+  make seen := new Set()
+  make normalized := []
+  # js: for (const item of items.slice(0, limit)) {
+    # js: if (!item || typeof item !== "object") continue;
+    make text := cleanText(item.text ?? item.name, textLimit)
+    # js: if (!text) continue;
+    vary id := cleanText(item.id, 80)
+    # js: if (!/^[a-zA-Z0-9:_-]{1,80}$/.test(id) || seen.has(id)) id = makeId(prefix);
+    # js: seen.add(id);
+    make record := { id, text }
+    # js: if (withNote) record.note = cleanText(item.note, 500);
+    # js: else record.done = item.done === true;
+    # js: normalized.push(record);
+  }
+  yield normalized
+}
+
+craft normalizeAetherState(candidate) {
+  make source := candidate && typeof candidate === "object" ? candidate : {}
+  make tasks := normalizeItems(source.tasks, "task", MAX_TASKS, 180, false)
+  make routes := normalizeItems(source.routes, "route", MAX_ROUTES, 100, true)
+  make safeTasks := Array.isArray(source.tasks)
+    # js: ? tasks
+    # js: : DEFAULT_TASKS.map(item => ({ ...item }));
+  make safeRoutes := Array.isArray(source.routes)
+    # js: ? routes
+    # js: : DEFAULT_ROUTES.map(item => ({
+      # js: id: item.id,
+      # js: text: item.name,
+      # js: note: item.note
+    # js: }));
+  make selectedRoute := Number.isInteger(source.selectedRoute) ? source.selectedRoute : 0
+
+  yield {
+    # js: version: 1,
+    # js: theme: source.theme === "light" ? "light" : "dark",
+    # js: archetype: Object.prototype.hasOwnProperty.call(ARCHETYPES, source.archetype)
+      # js: ? source.archetype
+      # js: : "cable",
+    # js: compact: source.compact === true,
+    # js: selectedRoute: Math.min(Math.max(selectedRoute, 0), Math.max(0, safeRoutes.length - 1)),
+    # js: tasks: safeTasks,
+    # js: routes: safeRoutes
+  }
+}
+
+craft defaultState() {
+  yield normalizeAetherState(nothing)
+}
+
+craft loadState() {
+  # js: try {
+    make raw := window.localStorage.getItem(STORAGE_KEY)
+    yield raw ? normalizeAetherState(JSON.parse(raw)) : defaultState()
+  # js: } catch {
+    yield defaultState()
+  }
+}
+
+craft saveState(state) {
+  # js: try {
+    # js: window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    yield true
+  # js: } catch {
+    yield false
+  }
+}
+
+craft makeElement(tag, className, text) {
+  make element := document.createElement(tag)
+  # js: if (className) element.className = className;
+  # js: if (text !== undefined) element.textContent = text;
+  yield element
+}
+
+craft createAetherWin03Markup() {
+  yield [
+    # js: '<section class="aether-win03" data-aether-root data-theme="dark" data-archetype="cable" data-layout="desktop">',
+    # js: '  <header class="aether-header">',
+    # js: '    <div class="aether-heading-copy">',
+    # js: '      <p class="aether-kicker">SPECTRE-K / FIELD CONSOLE · 2026</p>',
+    # js: '      <h2 class="aether-title">TRACKER <span>&amp;</span> ROUTES</h2>',
+    # js: '      <p class="aether-subtitle">Рабочая карта задач и контрольных точек</p>',
+    # js: '    </div>',
+    # js: '    <div class="aether-header-controls">',
+    # js: '      <button class="aether-control" type="button" data-aether-action="theme-toggle" aria-label="Переключить тему">MORA LIGHT</button>',
+    # js: '      <button class="aether-control" type="button" data-aether-action="compact-toggle" aria-pressed="false">КПК / COMPACT</button>',
+    # js: '    </div>',
+    # js: '  </header>',
+    # js: '  <nav class="aether-archetypes" aria-label="Профиль рабочего режима">',
+    # js: '    <button type="button" class="aether-archetype is-active" data-aether-archetype="cable" aria-pressed="true"><span class="aether-arch-mark">01</span><span>Кейбл</span></button>',
+    # js: '    <button type="button" class="aether-archetype" data-aether-archetype="spectre" aria-pressed="false"><span class="aether-arch-mark">02</span><span>Призрак</span></button>',
+    # js: '    <button type="button" class="aether-archetype" data-aether-archetype="ging" aria-pressed="false"><span class="aether-arch-mark">03</span><span>Джинг</span></button>',
+    # js: '    <button type="button" class="aether-archetype" data-aether-archetype="shanks" aria-pressed="false"><span class="aether-arch-mark">04</span><span>Шанкс</span></button>',
+    # js: '  </nav>',
+    # js: '  <div class="aether-layout">',
+    # js: '    <section class="aether-panel aether-route-panel" aria-labelledby="aether-routes-title">',
+    # js: '      <div class="aether-panel-head"><div><p class="aether-overline">NAVIGATION / 01</p><h3 id="aether-routes-title">Маршрутные узлы</h3></div><span class="aether-counter" data-route-count>03 NODES</span></div>',
+    # js: '      <div class="aether-route-list" data-route-list></div>',
+    # js: '      <div class="aether-route-detail"><span class="aether-detail-label">SELECTED NODE / NOTE</span><p data-route-note aria-live="polite">Выберите узел маршрута.</p></div>',
+    # js: '      <form class="aether-add-form aether-route-form" data-aether-route-form>',
+    # js: '        <label class="aether-field-label" for="aether-route-name">Новая точка</label>',
+    # js: '        <input id="aether-route-name" name="route" type="text" maxlength="100" placeholder="Название узла" autocomplete="off" data-route-name required>',
+    # js: '        <input name="note" type="text" maxlength="500" placeholder="Короткая заметка (необязательно)" data-route-note-input>',
+    # js: '        <button class="aether-button aether-button-secondary" type="submit">Добавить узел <span>+</span></button>',
+    # js: '      </form>',
+    # js: '    </section>',
+    # js: '    <section class="aether-panel aether-task-panel" aria-labelledby="aether-tasks-title">',
+    # js: '      <div class="aether-panel-head"><div><p class="aether-overline">MISSION LIST / 02</p><h3 id="aether-tasks-title">Задачи</h3></div><span class="aether-counter" data-task-count>00 / 00</span></div>',
+    # js: '      <form class="aether-add-form aether-task-form" data-aether-task-form>',
+    # js: '        <label class="aether-field-label" for="aether-task-name">Добавить задачу</label>',
+    # js: '        <div class="aether-input-row"><input id="aether-task-name" name="task" type="text" maxlength="180" placeholder="Новая задача..." autocomplete="off" data-task-name required><button class="aether-button aether-button-primary" type="submit">Добавить</button></div>',
+    # js: '      </form>',
+    # js: '      <div class="aether-task-list" data-task-list aria-live="polite"></div>',
+    # js: '      <div class="aether-task-actions"><button type="button" class="aether-text-button" data-aether-action="complete-next">Отметить следующую</button><button type="button" class="aether-text-button" data-aether-action="clear-completed">Убрать выполненные</button></div>',
+    # js: '    </section>',
+    # js: '    <section class="aether-panel aether-summary-panel" aria-labelledby="aether-summary-title">',
+    # js: '      <div class="aether-panel-head"><div><p class="aether-overline">STATUS / 03</p><h3 id="aether-summary-title">Сводка состояния</h3></div><span class="aether-counter" data-arch-code>CABLE-26</span></div>',
+    # js: '      <div class="aether-progress-card">',
+    # js: '        <div class="aether-progress-heading"><span>Выполнение задач</span><strong data-progress-pct>0%</strong></div>',
+    # js: '        <div class="aether-segments" data-progress-segments role="img" aria-label="Прогресс выполнения задач"></div>',
+    # js: '        <div class="aether-progress-foot"><span data-progress-count>0 из 3</span><span>LOCAL TRACKER</span></div>',
+    # js: '      </div>',
+    # js: '      <p class="aether-archetype-summary" data-arch-summary></p>',
+    # js: '      <div class="aether-status-grid"><div><span>PROFILE</span><strong data-profile-name>CABLE</strong></div><div><span>STORAGE</span><strong>LOCAL</strong></div></div>',
+    # js: '      <div class="aether-system-note"><span class="aether-status-dot"></span><span>GPS, телеметрия устройств и системные действия не подключены.</span></div>',
+    # js: '    </section>',
+    # js: '  </div>',
+    # js: '  <footer class="aether-footer"><span data-aether-status role="status" aria-live="polite">Готово к работе · данные хранятся локально</span><span>AETHER-WIN03 / BUILD 1.0</span></footer>',
+    # js: '</section>'
+  # js: ].join("");
+}
+
+craft initializeAetherWin03Panel(owner) {
+  # js: if (!owner || typeof owner.querySelector !== "function") return false;
+  make root := owner.matches && owner.matches("[data-aether-root]")
+    # js: ? owner
+    # js: : owner.querySelector("[data-aether-root]");
+  # js: if (!root || root.dataset.aetherInitialized === "true") return false;
+
+  # js: root.dataset.aetherInitialized = "true";
+  vary state := loadState()
+
+  make status := root.querySelector("[data-aether-status]")
+  make taskList := root.querySelector("[data-task-list]")
+  make routeList := root.querySelector("[data-route-list]")
+  make routeNote := root.querySelector("[data-route-note]")
+  make progressSegments := root.querySelector("[data-progress-segments]")
+
+  craft announce(message) {
+    # js: if (status) status.textContent = message;
+  }
+
+  craft persist(message) {
+    # js: if (saveState(state)) announce(message);
+    # js: else announce("Изменения видны, но локальное хранилище недоступно.");
+  }
+
+  craft renderThemeAndProfile() {
+    make profile := ARCHETYPES[state.archetype]
+    # js: root.dataset.theme = state.theme;
+    # js: root.dataset.archetype = state.archetype;
+    # js: root.dataset.layout = state.compact ? "compact" : "desktop";
+
+    make themeButton := root.querySelector('[data-aether-action="theme-toggle"]')
+    # js: if (themeButton) {
+      # js: themeButton.textContent = state.theme === "dark" ? "MORA LIGHT" : "MORA DARK";
+      # js: themeButton.setAttribute("aria-label", state.theme === "dark"
+        # js: ? "Включить MORA Light · Luna"
+        # js: : "Включить MORA Dark · Spectre-K");
+    }
+
+    make compactButton := root.querySelector('[data-aether-action="compact-toggle"]')
+    # js: if (compactButton) {
+      # js: compactButton.textContent = state.compact ? "DESKTOP VIEW" : "КПК / COMPACT";
+      # js: compactButton.setAttribute("aria-pressed", String(state.compact));
+    }
+
+    # js: root.querySelectorAll("[data-aether-archetype]").forEach((button) => {
+      make active := button.dataset.aetherArchetype === state.archetype
+      # js: button.classList.toggle("is-active", active);
+      # js: button.setAttribute("aria-pressed", String(active));
+    # js: });
+
+    make code := root.querySelector("[data-arch-code]")
+    make summary := root.querySelector("[data-arch-summary]")
+    make profileName := root.querySelector("[data-profile-name]")
+    # js: if (code) code.textContent = profile.code;
+    # js: if (summary) summary.textContent = profile.summary;
+    # js: if (profileName) profileName.textContent = state.archetype.toUpperCase();
+  }
+
+  craft renderRoutes() {
+    # js: routeList.replaceChildren();
+    make count := root.querySelector("[data-route-count]")
+    # js: if (count) count.textContent = String(state.routes.length).padStart(2, "0") + " NODES";
+
+    # js: state.routes.forEach((route, index) => {
+      make button := makeElement("button", "aether-route-item")
+      # js: button.type = "button";
+      # js: button.dataset.routeIndex = String(index);
+      # js: button.setAttribute("aria-pressed", String(index === state.selectedRoute));
+
+      make number := makeElement("span", "aether-route-number", String(index + 1).padStart(2, "0"))
+      make copy := makeElement("span", "aether-route-copy")
+      make name := makeElement("strong", "", route.text)
+      make meta := makeElement("small", "", "MANUAL NODE")
+      # js: copy.append(name, meta);
+      make marker := makeElement("span", "aether-route-marker", index === state.selectedRoute ? "●" : "○")
+      # js: button.append(number, copy, marker);
+      # js: routeList.append(button);
+    # js: });
+
+    make selected := state.routes[state.selectedRoute]
+    # js: routeNote.textContent = selected
+      # js: ? selected.note || "Для этой точки пока нет заметки."
+      # js: : "Добавьте первый маршрутный узел.";
+  }
+
+  craft renderTasks() {
+    # js: taskList.replaceChildren();
+    # js: state.tasks.forEach((task) => {
+      make row := makeElement("div", "aether-task-item" + (task.done ? " is-done" : ""))
+      make toggle := makeElement("button", "aether-task-toggle", task.done ? "✓" : "○")
+      # js: toggle.type = "button";
+      # js: toggle.dataset.taskToggle = task.id;
+      # js: toggle.setAttribute("role", "checkbox");
+      # js: toggle.setAttribute("aria-checked", String(task.done));
+      # js: toggle.setAttribute("aria-label", (task.done ? "Вернуть задачу: " : "Выполнить задачу: ") + task.text);
+
+      make text := makeElement("span", "aether-task-text", task.text)
+      make remove := makeElement("button", "aether-task-remove", "×")
+      # js: remove.type = "button";
+      # js: remove.dataset.taskRemove = task.id;
+      # js: remove.setAttribute("aria-label", "Удалить задачу: " + task.text);
+      # js: row.append(toggle, text, remove);
+      # js: taskList.append(row);
+    # js: });
+
+    make completed := state.tasks.filter((task) => task.done).length
+    make total := state.tasks.length
+    make percent := total ? Math.round((completed / total) * 100) : 0
+    make count := root.querySelector("[data-task-count]")
+    make pct := root.querySelector("[data-progress-pct]")
+    make progressCount := root.querySelector("[data-progress-count]")
+    # js: if (count) count.textContent = String(completed).padStart(2, "0") + " / " + String(total).padStart(2, "0");
+    # js: if (pct) pct.textContent = percent + "%";
+    # js: if (progressCount) progressCount.textContent = completed + " из " + total;
+
+    # js: progressSegments.replaceChildren();
+    make filledSegments := Math.ceil(percent / 10)
+    # js: for (let index = 0; index < 10; index += 1) {
+      make classes := ["aether-segment"]
+      # js: if (index < filledSegments) classes.push("is-filled");
+      # js: if (filledSegments > 0 && index === filledSegments - 1) classes.push("is-current");
+      make segment := makeElement("span", classes.join(" "))
+      # js: segment.setAttribute("aria-hidden", "true");
+      # js: progressSegments.append(segment);
+    }
+    # js: progressSegments.setAttribute("aria-label", "Выполнено задач: " + completed + " из " + total + " (" + percent + "%)");
+  }
+
+  craft renderAll() {
+    # js: renderThemeAndProfile();
+    # js: renderRoutes();
+    # js: renderTasks();
+  }
+
+  # js: root.addEventListener("click", (event) => {
+    make target := event.target
+    # js: if (!target || typeof target.closest !== "function") return;
+
+    make archetypeButton := target.closest("[data-aether-archetype]")
+    # js: if (archetypeButton && root.contains(archetypeButton)) {
+      make key := archetypeButton.dataset.aetherArchetype
+      # js: if (!Object.prototype.hasOwnProperty.call(ARCHETYPES, key)) return;
+      # js: state.archetype = key;
+      # js: renderAll();
+      # js: persist("Профиль: " + ARCHETYPES[key].code);
+      yield nothing
+    }
+
+    make routeButton := target.closest("[data-route-index]")
+    # js: if (routeButton && root.contains(routeButton)) {
+      make index := Number(routeButton.dataset.routeIndex)
+      # js: if (!Number.isInteger(index) || index < 0 || index >= state.routes.length) return;
+      # js: state.selectedRoute = index;
+      # js: renderRoutes();
+      # js: persist("Выбрана точка: " + state.routes[index].text);
+      yield nothing
+    }
+
+    make removeTaskButton := target.closest("[data-task-remove]")
+    # js: if (removeTaskButton && root.contains(removeTaskButton)) {
+      make id := removeTaskButton.dataset.taskRemove
+      make task := state.tasks.find((item) => item.id === id)
+      # js: if (!task) return;
+      # js: state.tasks = state.tasks.filter((item) => item.id !== id);
+      # js: renderTasks();
+      # js: persist("Задача удалена: " + task.text);
+      yield nothing
+    }
+
+    make taskButton := target.closest("[data-task-toggle]")
+    # js: if (taskButton && root.contains(taskButton)) {
+      make task := state.tasks.find((item) => item.id === taskButton.dataset.taskToggle)
+      # js: if (!task) return;
+      # js: task.done = !task.done;
+      # js: renderTasks();
+      # js: persist(task.done ? "Выполнено: " + task.text : "Снова открыта: " + task.text);
+      yield nothing
+    }
+
+    make actionButton := target.closest("[data-aether-action]")
+    # js: if (!actionButton || !root.contains(actionButton)) return;
+    # js: switch (actionButton.dataset.aetherAction) {
+      # js: case "theme-toggle":
+        # js: state.theme = state.theme === "dark" ? "light" : "dark";
+        # js: renderThemeAndProfile();
+        # js: persist(state.theme === "light" ? "Включена MORA Light · Luna" : "Включена MORA Dark · Spectre-K");
+        # js: break;
+      # js: case "compact-toggle":
+        # js: state.compact = !state.compact;
+        # js: renderThemeAndProfile();
+        # js: persist(state.compact ? "Компактная раскладка КПК включена" : "Раскладка Desktop включена");
+        # js: break;
+      # js: case "complete-next": {
+        make next := state.tasks.find((task) => !task.done)
+        # js: if (!next) {
+          # js: announce("Нет незавершённых задач.");
+          # js: break;
+        }
+        # js: next.done = true;
+        # js: renderTasks();
+        # js: persist("Отмечено: " + next.text);
+        # js: break;
+      }
+      # js: case "clear-completed": {
+        make before := state.tasks.length
+        # js: state.tasks = state.tasks.filter((task) => !task.done);
+        # js: renderTasks();
+        # js: persist(before === state.tasks.length ? "Нет выполненных задач для удаления." : "Выполненные задачи удалены.");
+        # js: break;
+      }
+      # js: default:
+        # js: break;
+    }
+  # js: });
+
+  # js: root.addEventListener("submit", (event) => {
+    make form := event.target
+    # js: if (!form || typeof form.matches !== "function") return;
+    # js: event.preventDefault();
+
+    # js: if (form.matches("[data-aether-task-form]")) {
+      make input := form.querySelector("[data-task-name]")
+      make value := cleanText(input ? input.value : "", 180)
+      # js: if (!value) {
+        # js: announce("Введите название задачи.");
+        yield nothing
+      }
+      # js: if (state.tasks.length >= MAX_TASKS) {
+        # js: announce("Достигнут предел: 100 задач.");
+        yield nothing
+      }
+      # js: state.tasks.unshift({ id: makeId("task"), text: value, done: false });
+      # js: input.value = "";
+      # js: renderTasks();
+      # js: persist("Добавлена задача: " + value);
+      # js: input.focus();
+      yield nothing
+    }
+
+    # js: if (form.matches("[data-aether-route-form]")) {
+      make nameInput := form.querySelector("[data-route-name]")
+      make noteInput := form.querySelector("[data-route-note-input]")
+      make name := cleanText(nameInput ? nameInput.value : "", 100)
+      make note := cleanText(noteInput ? noteInput.value : "", 500)
+      # js: if (!name) {
+        # js: announce("Введите название маршрутного узла.");
+        yield nothing
+      }
+      # js: if (state.routes.length >= MAX_ROUTES) {
+        # js: announce("Достигнут предел: 32 маршрутных узла.");
+        yield nothing
+      }
+      # js: state.routes.push({ id: makeId("route"), text: name, note });
+      # js: state.selectedRoute = state.routes.length - 1;
+      # js: nameInput.value = "";
+      # js: if (noteInput) noteInput.value = "";
+      # js: renderRoutes();
+      # js: persist("Добавлен узел: " + name);
+      # js: nameInput.focus();
+    }
+  # js: });
+
+  # js: renderAll();
+  # js: announce("Готово к работе · данные хранятся локально");
+  yield true
+}

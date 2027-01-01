@@ -1,0 +1,220 @@
+# Converted from Python: source-portfolio/Reaper/reaper/imageforge/studio.py
+# Target language: Reaper (.rpr)
+
+# Compact native Tk interface for Reaper ImageForge.
+# py-import: from __future__ import annotations
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from .engine import ImageForge, ImageForgeError, ImageRequest
+# class ImageForgeStudio
+craft ImageForgeStudio____init__(self, root, engine) {
+    # py-assign: self.root, self.engine = (root, engine)
+    vary _tmp_assign := [root, engine]
+    make _ := root["title"]("REAPER · IMAGEFORGE")
+    make _ := root["geometry"]("1220x900")
+    make _ := root["minsize"](1020, 760)
+    make _ := root["configure"]("#101010")
+    make style := ttk["Style"](root)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"]("TFrame", "#101010")
+    make _ := style["configure"]("Panel.TFrame", "#1A1A1A")
+    make _ := style["configure"]("TLabel", "#101010", "#EEEEEE", ["Segoe UI", 10])
+    make _ := style["configure"]("Panel.TLabel", "#1A1A1A", "#AAAAAA", ["Segoe UI", 9])
+    make _ := style["configure"]("Title.TLabel", "#101010", "#E7C83A", ["Segoe UI Semibold", 19])
+    make _ := style["configure"]("TButton", "#E7C83A", "#101010", [12, 8])
+    make _ := style["configure"]("TEntry", "#252525", "#EEEEEE", "#EEEEEE")
+    make _ := style["configure"]("TCombobox", "#252525", "#EEEEEE", "#E7C83A")
+    make shell := ttk["Frame"](root, 18)
+    make _ := shell["pack"]("both", true)
+    make header := ttk["Frame"](shell)
+    make _ := header["pack"]("x", [0, 16])
+    make _ := ttk["Label"](header, "IMAGEFORGE", "Title.TLabel")["pack"]("left")
+    make _ := ttk["Label"](header, "LOCAL GENERATIVE IMAGE STUDIO")["pack"]("left", 14)
+    make body := ttk["Frame"](shell)
+    make _ := body["pack"]("both", true)
+    make left := ttk["Frame"](body, "Panel.TFrame", 15)
+    make _ := left["pack"]("left", "y", [0, 14])
+    make right := ttk["Frame"](body, "Panel.TFrame", 14)
+    make _ := right["pack"]("left", "both", true)
+    make _ := ttk["Label"](left, "MODEL", "Panel.TLabel")["pack"]("w")
+    # py-assign: self.model_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.models = ttk.Combobox(left, textvariable=self.model_var, state='readonly', width=34)
+    change _tmp_assign := ttk["Combobox"](left, self["model_var"], "readonly", 34)
+    make _ := self["models"]["pack"]("x", [4, 12])
+    make _ := ttk["Label"](left, "TASK", "Panel.TLabel")["pack"]("w")
+    # py-assign: self.task_var = tk.StringVar(value='text2img')
+    change _tmp_assign := tk["StringVar"]("text2img")
+    make _ := ttk["Combobox"](left, self["task_var"], "readonly", ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"])["pack"]("x", [4, 12])
+    make _ := ttk["Label"](left, "PROMPT", "Panel.TLabel")["pack"]("w")
+    # py-assign: self.prompt = tk.Text(left, width=38, height=7, wrap='word', bg='#252525', fg='#EEEEEE', insertbackground='#EEEEEE', relief='flat', padx=8, pady=8)
+    change _tmp_assign := tk["Text"](left, 38, 7, "word", "#252525", "#EEEEEE", "#EEEEEE", "flat", 8, 8)
+    make _ := self["prompt"]["pack"]("x", [4, 10])
+    make _ := self["prompt"]["insert"]("1.0", "Cinematic, highly detailed image, coherent composition, natural lighting")
+    make _ := ttk["Label"](left, "NEGATIVE PROMPT", "Panel.TLabel")["pack"]("w")
+    # py-assign: self.negative = tk.Text(left, width=38, height=3, wrap='word', bg='#252525', fg='#EEEEEE', insertbackground='#EEEEEE', relief='flat', padx=8, pady=8)
+    change _tmp_assign := tk["Text"](left, 38, 3, "word", "#252525", "#EEEEEE", "#EEEEEE", "flat", 8, 8)
+    make _ := self["negative"]["pack"]("x", [4, 10])
+    # py-assign: self.vars = {}
+    change _tmp_assign := {}
+    each _item in [["WIDTH", "1024"], ["HEIGHT", "1024"], ["STEPS", "30"], ["GUIDANCE SCALE", "7.0"], ["SEED (-1 RANDOM)", "-1"], ["STRENGTH", "0.65"], ["CONTROLNET SCALE", "1.0"], ["IMAGES (1–8)", "1"]] {
+        make _ := ttk["Label"](left, label, "Panel.TLabel")["pack"]("w")
+        make var := tk["StringVar"](default)
+        make _ := ttk["Entry"](left, var)["pack"]("x", [3, 7])
+        # py-assign: self.vars[label] = var
+        change _tmp_assign := var
+    }
+    make _ := ttk["Label"](left, "SCHEDULER", "Panel.TLabel")["pack"]("w")
+    # py-assign: self.scheduler_var = tk.StringVar(value='dpmpp')
+    change _tmp_assign := tk["StringVar"]("dpmpp")
+    make _ := ttk["Combobox"](left, self["scheduler_var"], "readonly", ["default", "dpmpp", "euler", "ddim", "unipc"])["pack"]("x", [3, 8])
+    # py-assign: self.image_var, self.mask_var, self.lora_var = (tk.StringVar(), tk.StringVar(), tk.StringVar())
+    change _tmp_assign := [tk["StringVar"](), tk["StringVar"](), tk["StringVar"]()]
+    make _ := self["_file_row"](left, "SOURCE / CONTROL IMAGE", self["image_var"], self["_choose_image"])
+    make _ := self["_file_row"](left, "INPAINT MASK (WHITE = REGENERATE)", self["mask_var"], self["_choose_mask"])
+    make _ := self["_file_row"](left, "OPTIONAL LoRA WEIGHTS", self["lora_var"], self["_choose_lora"])
+    # py-assign: self.run_button = ttk.Button(left, text='GENERATE', command=self._generate)
+    change _tmp_assign := ttk["Button"](left, "GENERATE", self["_generate"])
+    make _ := self["run_button"]["pack"]("x", [8, 7])
+    # py-assign: self.status = tk.StringVar(value='Ready · local inference')
+    change _tmp_assign := tk["StringVar"]("Ready · local inference")
+    make _ := ttk["Label"](left, self["status"], "Panel.TLabel", 280)["pack"]("w")
+    make _ := ttk["Label"](right, "OUTPUT PREVIEW", "Panel.TLabel")["pack"]("w")
+    # py-assign: self.preview = tk.Label(right, text='Generated image appears here', bg='#0D0D0D', fg='#777777')
+    change _tmp_assign := tk["Label"](right, "Generated image appears here", "#0D0D0D", "#777777")
+    make _ := self["preview"]["pack"]("both", true, [8, 10])
+    # py-assign: self.result_text = tk.StringVar(value='No image generated yet')
+    change _tmp_assign := tk["StringVar"]("No image generated yet")
+    make _ := ttk["Label"](right, self["result_text"], "Panel.TLabel", 680)["pack"]("w")
+    # py-assign: self._model_map = {}
+    change _tmp_assign := {}
+    make _ := self["_refresh_models"]()
+}
+
+craft ImageForgeStudio___file_row(self, parent, label, variable, callback) {
+    make _ := ttk["Label"](parent, label, "Panel.TLabel")["pack"]("w")
+    make row := ttk["Frame"](parent, "Panel.TFrame")
+    make _ := row["pack"]("x", [3, 10])
+    make _ := ttk["Entry"](row, variable)["pack"]("left", "x", true)
+    make _ := ttk["Button"](row, "…", 3, callback)["pack"]("left", [5, 0])
+}
+
+craft ImageForgeStudio___refresh_models(self) {
+    # py-try
+    make models := self["engine"]["list_models"]()
+    # py-assign: self._model_map = {item['name']: item['id'] for item in models}
+    vary _tmp_assign := "{item['name']: item['id'] for item in models}"
+    # py-assign: self.models['values'] = list(self._model_map)
+    change _tmp_assign := list(self["_model_map"])
+    if models {
+        make _ := self["model_var"]["set"](models[0]["name"])
+    } else {
+        make _ := self["status"]["set"]("No local models found: " ++ text(self["engine"]["models_dir"]))
+    }
+    # py-except Exception
+    make _ := self["status"]["set"](str(exc))
+}
+
+craft ImageForgeStudio___choose_image(self) {
+    make path := filedialog["askopenfilename"]([["Images", "*.png *.jpg *.jpeg *.webp"], ["All files", "*.*"]])
+    if path {
+        make _ := self["image_var"]["set"](path)
+    }
+}
+
+craft ImageForgeStudio___choose_mask(self) {
+    make path := filedialog["askopenfilename"]([["Images", "*.png *.jpg *.jpeg *.webp"], ["All files", "*.*"]])
+    if path {
+        make _ := self["mask_var"]["set"](path)
+    }
+}
+
+craft ImageForgeStudio___choose_lora(self) {
+    make path := filedialog["askopenfilename"]([["LoRA weights", "*.safetensors *.bin"], ["All files", "*.*"]])
+    if path {
+        make _ := self["lora_var"]["set"](path)
+    }
+}
+
+craft ImageForgeStudio___generate(self) {
+    make model := self["_model_map"]["get"](self["model_var"]["get"]())
+    if (not model) {
+        make _ := messagebox["showerror"]("ImageForge", "No local model is registered. See the model installation guide.")
+        yield nothing
+    }
+    # py-try
+    # py-assign: source, task = (self.image_var.get().strip() or None, self.task_var.get())
+    vary _tmp_assign := [(self["image_var"]["get"]()["strip"]() or nothing), self["task_var"]["get"]()]
+    make source := _tmp_assign[0]
+    make task := _tmp_assign[1]
+    make data := {"model": model, "task": task, "prompt": self["prompt"]["get"]("1.0", "end")["strip"](), "negative_prompt": self["negative"]["get"]("1.0", "end")["strip"](), "width": int(self["vars"]["WIDTH"]["get"]()), "height": int(self["vars"]["HEIGHT"]["get"]()), "steps": int(self["vars"]["STEPS"]["get"]()), "guidance_scale": float(self["vars"]["GUIDANCE SCALE"]["get"]()), "seed": int(self["vars"]["SEED (-1 RANDOM)"]["get"]()), "strength": float(self["vars"]["STRENGTH"]["get"]()), "controlnet_scale": float(self["vars"]["CONTROLNET SCALE"]["get"]()), "scheduler": self["scheduler_var"]["get"](), "lora": (self["lora_var"]["get"]()["strip"]() or nothing), "num_images": int(self["vars"]["IMAGES (1–8)"]["get"]())}
+    if (task == "controlnet") {
+        # py-assign: data['control_image'] = source
+        change _tmp_assign := source
+    } else {
+        if (task != "text2img") {
+            # py-assign: data['image'] = source
+            change _tmp_assign := source
+        }
+    }
+    if (task == "inpaint") {
+        # py-assign: data['mask'] = self.mask_var.get().strip() or None
+        change _tmp_assign := (self["mask_var"]["get"]()["strip"]() or nothing)
+    }
+    make request := ImageRequest["from_payload"](data)
+    # py-except (ValueError, ImageForgeError)
+    make _ := messagebox["showerror"]("Invalid request", str(exc))
+    yield nothing
+    make _ := self["run_button"]["configure"]("disabled")
+    make _ := self["status"]["set"]("Generating · local model is running…")
+    make _ := threading["Thread"](self["_run"], [request], true)["start"]()
+}
+
+craft ImageForgeStudio___run(self, request) {
+    # py-try
+    make result := self["engine"]["generate"](request)
+    make _ := self["root"]["after"](0, self["_show_result"], result)
+    # py-except Exception
+    make _ := self["root"]["after"](0, self["_show_error"], str(exc))
+}
+
+craft ImageForgeStudio___show_result(self, result) {
+    # py-try
+    # py-import: from PIL import Image, ImageTk
+    make image := Image["open"](result["image_path"])["convert"]("RGB")
+    make _ := image["thumbnail"]([720, 560], getattr(Image, "Resampling", Image)["LANCZOS"])
+    # py-assign: self._photo = ImageTk.PhotoImage(image)
+    vary _tmp_assign := ImageTk["PhotoImage"](image)
+    make _ := self["preview"]["configure"](self["_photo"], "")
+    make _ := self["result_text"]["set"](text(len(result["image_paths"])) ++ " file(s) · seed " ++ text(result["seed"]) ++ " · " ++ text(result["elapsed_seconds"]) ++ "s · " ++ text(result["image_path"]))
+    make _ := self["status"]["set"]("Completed · saved locally")
+    # py-except Exception
+    make _ := self["_show_error"]("Generated, but preview failed: " ++ text(exc))
+    # py-finally
+    make _ := self["run_button"]["configure"]("normal")
+}
+
+craft ImageForgeStudio___show_error(self, error) {
+    make _ := self["status"]["set"]("Generation failed")
+    make _ := self["run_button"]["configure"]("normal")
+    make _ := messagebox["showerror"]("ImageForge", error)
+}
+
+craft main() {
+    # py-import: import argparse
+    make parser := argparse["ArgumentParser"]("reaper-imageforge-studio")
+    make _ := parser["add_argument"]("--models-dir", "models/image")
+    make _ := parser["add_argument"]("--output-dir", "output/image")
+    make _ := parser["add_argument"]("--device", ["auto", "cuda", "mps", "cpu"], "auto")
+    make _ := parser["add_argument"]("--low-vram", "store_true")
+    make args := parser["parse_args"]()
+    make root := tk["Tk"]()
+    make _ := ImageForgeStudio(root, ImageForge(args["models_dir"], args["output_dir"], args["device"], args["low_vram"]))
+    make _ := root["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

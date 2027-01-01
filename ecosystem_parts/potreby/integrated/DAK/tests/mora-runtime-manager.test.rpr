@@ -1,0 +1,44 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-runtime-manager.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { mountRuntimeManager } from "../mora/runtime-manager.js";
+
+make app := await readFile(new URL("../mora/app.js", import.meta.url), "utf8")
+make html := await readFile(new URL("../mora/index.html", import.meta.url), "utf8")
+make worker := await readFile(new URL("../mora/service-worker.js", import.meta.url), "utf8")
+make moduleSource := await readFile(new URL("../mora/runtime-manager.js", import.meta.url), "utf8")
+
+# mjs: test("the existing Bridge system app mounts the host process manager", () => {
+  # mjs: assert.ok(app.includes('import { mountRuntimeManager } from "./runtime-manager.js"'));
+  # mjs: assert.ok(app.includes('data-runtime-manager'));
+  # mjs: assert.ok(app.includes('mountRuntimeManager(appWindow)'));
+# mjs: });
+
+# mjs: test("Mora ships the manager styles and offline module in its own cache scope", () => {
+  # mjs: assert.ok(html.includes('href="runtime-manager.css"'));
+  # mjs: assert.ok(worker.includes('"./runtime-manager.css"'));
+  # mjs: assert.ok(worker.includes('"./runtime-manager.js"'));
+  # mjs: assert.ok(worker.includes("mora-shell-v3-runtime"));
+# mjs: });
+
+# mjs: test("the browser bridge uses an authenticated loopback endpoint and does not persist pairing tokens", () => {
+  # mjs: assert.ok(moduleSource.includes('http://127.0.0.1:47682'));
+  # mjs: assert.ok(moduleSource.includes('Authorization'));
+  # mjs: assert.ok(moduleSource.includes('duckos.runtime.v1'));
+  # mjs: assert.ok(moduleSource.includes('credentials: "omit"'));
+  # mjs: assert.ok(!moduleSource.includes("localStorage"));
+  # mjs: assert.ok(!moduleSource.includes("sessionStorage"));
+  # mjs: assert.ok(!moduleSource.includes("child_process"));
+  # mjs: assert.equal(typeof mountRuntimeManager, "function");
+# mjs: });
+
+# mjs: test("launch and import controls require an explicit host approval choice", () => {
+  # mjs: assert.ok(moduleSource.includes("approved:true"));
+  # mjs: assert.ok(moduleSource.includes("allow_unisolated:hostConsent.checked"));
+  # mjs: assert.ok(moduleSource.includes("window.confirm"));
+  # mjs: assert.ok(moduleSource.includes("X-DuckOS-Filename"));
+  # mjs: assert.ok(moduleSource.includes("X-DuckOS-Entrypoint"));
+# mjs: });

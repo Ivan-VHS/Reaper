@@ -1,0 +1,104 @@
+# Converted from Python: integrated/Reaper/tests/test_neural_teacher.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.neural import load_checkpoint
+# py-import: from reaper.neural_teacher import AutoTeacher, run_self_test
+# class AutoTeacherTests(unittest.TestCase)
+craft AutoTeacherTests__setUp(self) {
+    # py-assign: self.inputs = [[float(i), float(i % 3)] for i in range(12)]
+    vary _tmp_assign := "[[float(i), float(i % 3)] for i in range(12)]"
+    # py-assign: self.targets = [[2.0 * row[0] - 0.5 * row[1]] for row in self.inputs]
+    change _tmp_assign := "[[2.0 * row[0] - 0.5 * row[1]] for row in self.inputs]"
+}
+
+craft AutoTeacherTests__test_diagnostics_and_dataset_fingerprint(self) {
+    make teacher := AutoTeacher(2)
+    make report := teacher["diagnose"](self["inputs"], self["targets"])
+    make _ := self["assertEqual"](report["samples"], 12)
+    make _ := self["assertEqual"](report["features"], 2)
+    make result_a := teacher["teach"]("Balam", self["inputs"], self["targets"])
+    make result_b := teacher["teach"]("Balam", self["inputs"], self["targets"])
+    make _ := self["assertEqual"](result_a["dataset_fingerprint"], result_b["dataset_fingerprint"])
+}
+
+craft AutoTeacherTests__test_balam_is_trained_and_checkpointed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make teacher := AutoTeacher(3, 2, directory)
+    make result := teacher["teach"]("Balam", self["inputs"], self["targets"])
+    make _ := self["assertEqual"](result["status"], "completed")
+    make _ := self["assertIsNotNone"](result["checkpoint_path"])
+    make _ := self["assertTrue"](Path(result["checkpoint_path"])["exists"]())
+    make _ := self["assertEqual"](result["metric_name"], "validation_loss")
+    make _ := self["assertTrue"]((result["best_metric"] >= 0.0))
+}
+
+craft AutoTeacherTests__test_jjuuy_uses_self_supervised_targets(self) {
+    make teacher := AutoTeacher(3)
+    make result := teacher["teach"]("JJUUy", self["inputs"])
+    make _ := self["assertEqual"](result["plan"]["learning_mode"], "self-supervised")
+    make _ := self["assertIn"]("reconstructs its input", " "["join"](result["plan"]["notes"]))
+}
+
+craft AutoTeacherTests__test_soni_spros_ignores_labels_and_measures_quantization_error(self) {
+    make teacher := AutoTeacher(3)
+    make result := teacher["teach"]("Soni Spros", self["inputs"], self["targets"])
+    make _ := self["assertEqual"](result["metric_name"], "quantization_error")
+    make _ := self["assertTrue"](any("('ignored' in warning for warning in result.warnings)"))
+    make _ := self["assertGreaterEqual"](result["metric_after"], 0.0)
+}
+
+craft AutoTeacherTests__test_chinch_sopio_m_accepts_configured_windows(self) {
+    make windows := "[[float(i), float(i + 1), float(i + 2), float(i + 3)] for i in range(12)]"
+    make teacher := AutoTeacher(2)
+    make result := teacher["teach"]("Chinch Sopio-M", windows, self["targets"], {"sequence_length": 2, "hidden_size": 5})
+    make _ := self["assertEqual"](result["status"], "completed")
+}
+
+craft AutoTeacherTests__test_classification_selects_cross_entropy(self) {
+    make classes := "[[0.0] if i < 6 else [1.0] for i in range(12)]"
+    make teacher := AutoTeacher(3)
+    make result := teacher["teach"]("Bell AMI", self["inputs"], classes, "classification")
+    make _ := self["assertEqual"](result["plan"]["loss"], "cross_entropy")
+    make _ := self["assertEqual"](result["diagnostics"]["class_counts"], {"0": 6, "1": 6})
+}
+
+craft AutoTeacherTests__test_stack_trains_all_eight_model_families(self) {
+    make teacher := AutoTeacher(2, 4, 1)
+    make report := teacher["teach_stack"](self["inputs"], self["targets"])
+    make _ := self["assertEqual"](report["status"], "completed")
+    make _ := self["assertEqual"](report["models_trained"], 8)
+    make _ := self["assertEqual"](len(report["results"]), 8)
+    make _ := self["assertEqual"](set(report["results"]), ["Balam", "Chinch Sopio-M", "JJUUy", "Bell AMI", "U men YART", "Soni Spros", "Pbravanchio", "EVANJELLY"])
+}
+
+craft AutoTeacherTests__test_stack_self_test_runs_all_eight_models(self) {
+    make report := run_self_test()
+    make _ := self["assertEqual"](report["status"], "passed")
+    make _ := self["assertEqual"](report["models_trained"], 8)
+}
+
+craft AutoTeacherTests__test_teacher_rejects_oversized_or_malformed_datasets(self) {
+    make teacher := AutoTeacher(8, 4, 2)
+    # py-with: self.assertRaises(ValueError)
+    make _ := teacher["diagnose"]("[[0.0] for _ in range(9)]")
+    # py-with: self.assertRaises(ValueError)
+    make _ := teacher["teach"]("Balam", self["inputs"], [[0.0]])
+}
+
+craft AutoTeacherTests__test_manual_checkpoint_metadata_contains_no_raw_training_data(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make teacher := AutoTeacher(2, directory)
+    make result := teacher["teach"]("Balam", self["inputs"], self["targets"])
+    make payload := json["loads"](Path(result["checkpoint_path"])["read_text"]("utf-8"))
+    make _ := self["assertEqual"](payload["metadata"]["dataset_fingerprint"], result["dataset_fingerprint"])
+    make _ := self["assertNotIn"]("inputs", payload["metadata"])
+    make _ := self["assertNotIn"]("targets", payload["metadata"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,63 @@
+# RMSP federation adapter conformance tests.
+# Global Hive owns peer admission; RMSP adds authenticated replica binding.
+
+import "policy/specs/network/rmsp_federation.rpr" as federation
+
+make peer := ["mobile-01", 1, 900, 700, 1048576, ["rmsp.v1", "session.sync"], "ready", 90]
+make required := ["rmsp.v1", "session.sync"]
+
+assert(
+    federation["rmsp_peer_admission"](
+        peer, required, 100, 20, 800, 500, 1048576, true, true,
+        "mobile-01", 3, "Mobile", "mobile-01.g3",
+        "mobile-01", 3, "Mobile", "mobile-01.g3"
+    ) == "admit-rmsp-peer-policy-only",
+    "Global Hive admission plus authenticated RMSP replica binding is accepted"
+)
+
+assert(
+    federation["rmsp_peer_admission"](
+        peer, required, 100, 20, 800, 500, 1048576, false, true,
+        "mobile-01", 3, "Mobile", "mobile-01.g3",
+        "mobile-01", 3, "Mobile", "mobile-01.g3"
+    ) == "deny-federation:deny-remote-consent",
+    "RMSP cannot bypass Global Hive remote-consent policy"
+)
+
+assert(
+    federation["rmsp_peer_admission"](
+        peer, required, 100, 20, 800, 500, 1048576, true, false,
+        "mobile-01", 3, "Mobile", "mobile-01.g3",
+        "mobile-01", 3, "Mobile", "mobile-01.g3"
+    ) == "deny-federation:deny-unverified-peer-identity",
+    "RMSP cannot bypass the trusted signature-verification result"
+)
+
+assert(
+    federation["rmsp_peer_admission"](
+        peer, required, 200, 20, 800, 500, 1048576, true, true,
+        "mobile-01", 3, "Mobile", "mobile-01.g3",
+        "mobile-01", 3, "Mobile", "mobile-01.g3"
+    ) == "deny-federation:deny-stale-peer",
+    "stale federation peer is not admitted"
+)
+
+assert(
+    federation["rmsp_peer_admission"](
+        peer, ["rmsp.v1", "kernel.admin"], 100, 20, 800, 500, 1048576, true, true,
+        "mobile-01", 3, "Mobile", "mobile-01.g3",
+        "mobile-01", 3, "Mobile", "mobile-01.g3"
+    ) == "deny-federation:deny-missing-capability",
+    "peer cannot use RMSP to acquire an absent federation capability"
+)
+
+assert(
+    federation["rmsp_peer_admission"](
+        peer, required, 100, 20, 800, 500, 1048576, true, true,
+        "mobile-01", 3, "Mobile", "mobile-01.g3",
+        "desktop-01", 1, "Desktop", "desktop-01.g1"
+    ) == "deny-rmsp-peer-identity-mismatch",
+    "authenticated principal cannot be rebound to another packet identity"
+)
+
+emit "DAK_RMSP_FEDERATION_V1:PASS"

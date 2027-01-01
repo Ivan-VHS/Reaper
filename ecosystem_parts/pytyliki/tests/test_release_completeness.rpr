@@ -1,0 +1,141 @@
+# Converted from Python: tests/test_release_completeness.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.release_completeness import AuditOptions, ReleaseAuditor
+# class ReleaseAuditorTests(unittest.TestCase)
+craft ReleaseAuditorTests__create_project(self, root) {
+    make _ := (root / "README.md")["write_text"](("# Pytyliki\n\nNative project build and verification guide.\n" * 8), "utf-8")
+    make _ := (root / "LICENSE")["write_text"]("Test license.\n", "utf-8")
+    make _ := (root / "CMakeLists.txt")["write_text"]("cmake_minimum_required(VERSION 3.21)\nproject(Audit LANGUAGES C)\n", "utf-8")
+    make _ := (root / "pyproject.toml")["write_text"]("[project]\nname = 'audit-fixture'\nversion = '1.0.0'\n", "utf-8")
+    make workflow := ((root / ".github") / "workflows")
+    make _ := workflow["mkdir"](true)
+    make _ := (workflow / "ci.yml")["write_text"]("name: CI\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n", "utf-8")
+    make tests := (root / "tests")
+    make _ := tests["mkdir"]()
+    make _ := (tests / "test_contract.py")["write_text"]("def test_contract():\n    assert True\n", "utf-8")
+    make source := (root / "src")
+    make _ := source["mkdir"]()
+    make _ := (source / "core.c")["write_text"]("int main(void) { return 0; }\n", "utf-8")
+    make _ := (root / "SECURITY.md")["write_text"]("Report vulnerabilities privately.\n", "utf-8")
+}
+
+craft ReleaseAuditorTests__test_clean_fixture_has_no_errors(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertEqual"](report["summary"]["errors"], 0)
+    make _ := self["assertGreater"](report["inventory"]["source_files"], 0)
+    make _ := self["assertEqual"](report["summary"]["exit_code"], 0)
+}
+
+craft ReleaseAuditorTests__test_json_syntax_is_checked_recursively(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make _ := (root / "settings.json")["write_text"]("{\"valid\": }", "utf-8")
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0200' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_cmake_parentheses_are_balanced(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make _ := (root / "CMakeLists.txt")["write_text"]("add_library(core src/core.c\n", "utf-8")
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0220' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_moving_github_action_reference_is_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make workflow := (((root / ".github") / "workflows") / "ci.yml")
+    make _ := workflow["write_text"]("name: CI\non: push\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@main\n", "utf-8")
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0304' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_missing_workflow_is_release_blocking(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make _ := (((root / ".github") / "workflows") / "ci.yml")["unlink"]()
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0301' for item in report['findings'])"))
+    make _ := self["assertEqual"](report["summary"]["exit_code"], 1)
+}
+
+craft ReleaseAuditorTests__test_strict_mode_promotes_warnings_to_failures(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make normal := ReleaseAuditor(AuditOptions(root, false))["run"]()
+    make strict := ReleaseAuditor(AuditOptions(root, true))["run"]()
+    make _ := self["assertEqual"](normal["summary"]["exit_code"], 0)
+    make _ := self["assertEqual"](strict["summary"]["exit_code"], 1)
+}
+
+craft ReleaseAuditorTests__test_invalid_utf8_is_not_silently_ignored(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make _ := ((root / "src") / "invalid.py")["write_bytes"]("b'\\xff\\xfe'")
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0011' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_large_text_file_is_skipped_with_a_finding(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make _ := ((root / "src") / "large.py")["write_text"](("x" * 200), "utf-8")
+    make report := ReleaseAuditor(AuditOptions(root, 100))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0010' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_inventory_limit_is_fail_closed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make report := ReleaseAuditor(AuditOptions(root, 2))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0004' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_source_hygiene_detects_unbounded_c_copy(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make _ := ((root / "src") / "unsafe.c")["write_text"]("void copy(char *dst, const char *src) { strcpy(dst, src); }\n", "utf-8")
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertTrue"](any("(item['code'] == 'PYT-REL-0403' for item in report['findings'])"))
+}
+
+craft ReleaseAuditorTests__test_nonexistent_root_is_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "missing")
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make _ := self["assertEqual"](report["summary"]["errors"], 1)
+    make _ := self["assertEqual"](report["findings"][0]["code"], "PYT-REL-0001")
+}
+
+craft ReleaseAuditorTests__test_json_report_is_machine_readable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := self["create_project"](root)
+    make report := ReleaseAuditor(AuditOptions(root))["run"]()
+    make encoded := json["dumps"](report, true)
+    make decoded := json["loads"](encoded)
+    make _ := self["assertEqual"](decoded["schema"], "pytyliki.release-readiness.v1")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

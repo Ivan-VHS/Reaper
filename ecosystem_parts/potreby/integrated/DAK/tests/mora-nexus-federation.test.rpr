@@ -1,0 +1,56 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-nexus-federation.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make root := new URL("../", import.meta.url)
+make peers := JSON.parse(await readFile(new URL("federation/nexus-peers.v1.json", root), "utf8"))
+make federation := JSON.parse(await readFile(new URL("federation/repositories.v1.json", root), "utf8"))
+
+# mjs: test("NEXUS peer registry follows the exact four-repository source federation", () => {
+  # mjs: assert.equal(peers.schema, "duckos.nexus-peer-registry.v1");
+  # mjs: assert.equal(peers.version, 1);
+  # mjs: assert.equal(peers.integration_host, "DuckOS");
+  # mjs: assert.equal(peers.source_of_revision, "federation/repositories.v1.json");
+  # mjs: assert.equal(peers.topology, "direct-versioned-peer-contracts");
+  # mjs: assert.deepEqual(
+    # mjs: peers.peers.map((peer) => peer.id).sort(),
+    # mjs: federation.repositories.map((repo) => repo.id).sort()
+  # mjs: );
+  # mjs: for (const peer of peers.peers) {
+    make source := federation.repositories.find((repo) => repo.id === peer.id)
+    # mjs: assert.equal(peer.repository, source.repository);
+    # mjs: assert.equal(peer.path, source.path);
+    # mjs: assert.ok(peer.contracts.length > 0, peer.id + " must own at least one declared contract");
+    # mjs: assert.ok(peer.prohibited_effects.length > 0, peer.id + " must declare forbidden inferences");
+  }
+# mjs: });
+
+# mjs: test("NEXUS contracts are source-backed and explicitly versioned", () => {
+  make ids := new Set()
+  # mjs: for (const peer of peers.peers) {
+    # mjs: for (const contract of peer.contracts) {
+      # mjs: assert.ok(contract.id.endsWith(".v1"), contract.id);
+      # mjs: assert.ok(!ids.has(contract.id), "duplicate contract: " + contract.id);
+      # mjs: ids.add(contract.id);
+      # mjs: assert.ok(contract.source.startsWith(peer.path + "/docs/"), contract.id);
+      # mjs: assert.ok(contract.source.endsWith(".md"), contract.id);
+      # mjs: assert.ok(contract.maturity.length > 0, contract.id);
+      # mjs: assert.ok(contract.consumer_rules.length > 0, contract.id);
+    }
+  }
+# mjs: });
+
+# mjs: test("peer contracts cannot create implicit kernel, device or execution privileges", () => {
+  # mjs: assert.equal(peers.policy.peer_optional, true);
+  # mjs: assert.equal(peers.policy.central_runtime_required, false);
+  # mjs: assert.equal(peers.policy.automatic_discovery, false);
+  # mjs: assert.equal(peers.policy.automatic_execution, false);
+  # mjs: assert.equal(peers.policy.kernel_privilege_from_peer_contracts, false);
+  # mjs: assert.equal(peers.policy.device_access_default, "read-only");
+  # mjs: assert.equal(peers.policy.audio_processing_default, "offline");
+  # mjs: assert.ok(peers.policy.desktop_wire_transport.includes("kernel IPC and caller authentication remain pending"));
+  # mjs: assert.ok(peers.peers.every((peer) => peer.prohibited_effects.length > 0));
+# mjs: });

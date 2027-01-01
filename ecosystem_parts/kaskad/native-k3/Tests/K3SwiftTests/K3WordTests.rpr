@@ -1,0 +1,59 @@
+# Converted from Swift: native-k3/Tests/K3SwiftTests/K3WordTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import K3Swift
+
+# swift: final class K3WordTests: XCTestCase {
+    craft testStrictCanonicalGroupsAndImplicitZero() {
+        vary word := try K3Word.parse("5k0k")
+        # swift: XCTAssertEqual(word.coefficients, [5, 0])
+        # swift: XCTAssertTrue(word.hasImplicitTrailingZero)
+        # swift: XCTAssertEqual(word.canonical, "5k0k")
+        # swift: XCTAssertEqual(word.integerValue, 5_000_000)
+    }
+
+    craft testStrictModeRejectsPaddedAndExplicitTrailingZero() {
+        # swift: XCTAssertThrowsError(try K3Word.parse("05k"))
+        # swift: XCTAssertThrowsError(try K3Word.parse("5k00k"))
+        # swift: XCTAssertThrowsError(try K3Word.parse("5k0"))
+    }
+
+    craft testPaddedModePreservesWidthsAndCanonicalizes() {
+        vary word := try K3Word.parse("5k00k", mode: .padded)
+        # swift: XCTAssertEqual(word.coefficients, [5, 0])
+        # swift: XCTAssertEqual(word.sourceWidths, [1, 2])
+        # swift: XCTAssertEqual(word.canonical, "5k0k")
+        # swift: XCTAssertEqual(word.integerValue, 5_000_000)
+    }
+
+    craft testPaddedExplicitFinalZeroBecomesCanonicalSeparator() {
+        vary word := try K3Word.parse("5k000", mode: .padded)
+        # swift: XCTAssertEqual(word.canonical, "5k")
+        # swift: XCTAssertEqual(word.integerValue, 5_000)
+    }
+
+    craft testZeroAndOverflow() {
+        # swift: XCTAssertEqual(try K3Word.parse("0").integerValue, 0)
+        # swift: XCTAssertNil(try K3Word.parse("999k999k999k999k999k999k999k999k").integerValue)
+    }
+
+    craft testRejectsEmbeddedNulInsteadOfSilentlyTruncating() {
+        vary source := String(decoding: [0x35, 0x00, 0x6b], as: UTF8.self)
+        # swift: XCTAssertThrowsError(try K3Word.parse(source))
+    }
+
+    craft testRejectsNonASCIISourceBytes() {
+        # swift: XCTAssertThrowsError(try K3Word.parse("5k３"))
+    }
+
+    craft testRejectsTextBeyondNativeBufferLimit() {
+        # swift: XCTAssertThrowsError(try K3Word.parse(String(repeating: "9", count: 256)))
+    }
+
+    craft testLengthAwareParserDoesNotChangeStrictStringSemantics() {
+        vary word := try K3Word.parse("5k")
+        # swift: XCTAssertEqual(word.canonical, "5k")
+        # swift: XCTAssertEqual(word.integerValue, 5_000)
+    }
+}

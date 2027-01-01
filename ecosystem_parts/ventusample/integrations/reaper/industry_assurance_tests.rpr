@@ -1,0 +1,74 @@
+import "industry_assurance_v1.rpr" as assurance
+
+make clean_report := [
+    "ventusample.industry-assurance.v1",
+    "sample_pack_production_2026",
+    14, 14, 0, 0, 0, 0, 92, -1200, -1000,
+    true, true, 0, true, true
+]
+make external_source_blocked := [
+    "ventusample.industry-assurance.v1",
+    "sample_pack_production_2026",
+    14, 14, 0, 0, 1, 1, 92, -1200, -1000,
+    true, true, 0, false, false
+]
+make missing_readback := [
+    "ventusample.industry-assurance.v1",
+    "sample_pack_production_2026",
+    14, 13, 0, 0, 0, 0, 92, -1200, -1000,
+    true, true, 0, true, true
+]
+make bad_digest := [
+    "ventusample.industry-assurance.v1",
+    "sample_pack_production_2026",
+    14, 14, 0, 1, 0, 0, 92, -1200, -1000,
+    true, true, 0, true, true
+]
+make low_score := [
+    "ventusample.industry-assurance.v1",
+    "sample_pack_production_2026",
+    14, 14, 0, 0, 0, 0, 74, -1200, -1000,
+    true, true, 0, true, true
+]
+make over_ceiling := [
+    "ventusample.industry-assurance.v1",
+    "sample_pack_production_2026",
+    14, 14, 0, 0, 0, 0, 92, -700, -1000,
+    true, true, 0, true, true
+]
+make bad_profile := [
+    "ventusample.industry-assurance.v1",
+    "unregistered_profile",
+    14, 14, 0, 0, 0, 0, 92, -1200, -1000,
+    true, true, 0, true, true
+]
+make studio_intermediate := [
+    "ventusample.industry-assurance.v1",
+    "studio_intermediate_2026",
+    14, 14, 0, 0, 0, 0, 92, -1200, -1000,
+    true, true, 0, true, true
+]
+
+assert(assurance.assurance_report_valid(clean_report), "complete assurance evidence is valid")
+assert(assurance.assurance_technical_disposition(clean_report) == "TECHNICALLY_CONFORMANT",
+       "clean exported assets pass technical conformance")
+assert(assurance.assurance_final_disposition(clean_report) == "READY_FOR_AUTOMATIC_DISTRIBUTION",
+       "only a fully evidenced declared profile receives a final pass")
+assert(assurance.assurance_technical_disposition(external_source_blocked) == "TECHNICALLY_CONFORMANT",
+       "external provenance does not rewrite the measured audio result")
+assert(assurance.assurance_final_disposition(external_source_blocked) == "BLOCKED_AUTOMATIC_POLICY",
+       "unverified external provenance is blocked automatically without a review queue")
+assert(assurance.assurance_final_disposition(missing_readback) == "REJECT_UNVERIFIED_AUDIO_ASSET",
+       "one unverified WAV blocks the complete pack")
+assert(assurance.assurance_final_disposition(bad_digest) == "REJECT_TECHNICAL_NONCONFORMITY",
+       "a failed digest blocks technical conformance")
+assert(assurance.assurance_final_disposition(low_score) == "REJECT_TECHNICAL_NONCONFORMITY",
+       "a score below profile threshold is rejected")
+assert(assurance.assurance_final_disposition(over_ceiling) == "REJECT_TECHNICAL_NONCONFORMITY",
+       "a peak over the selected profile ceiling is rejected")
+assert(not assurance.assurance_report_valid(bad_profile), "unknown profiles are rejected")
+assert(assurance.assurance_report_valid(studio_intermediate), "future profile IDs have a valid report envelope")
+assert(assurance.assurance_final_disposition(studio_intermediate) == "REJECT_PROFILE_NOT_IMPLEMENTED",
+       "declared profiles cannot be certified before their policy is implemented")
+
+emit "VENTUSAMPLE_INDUSTRY_ASSURANCE_V1:PASS"

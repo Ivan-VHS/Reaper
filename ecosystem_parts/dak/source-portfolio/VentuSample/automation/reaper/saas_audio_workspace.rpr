@@ -1,0 +1,38 @@
+# VentuSample tenant-scoped offline audio workspace.
+# Rendering remains local/offline; no work is admitted to the audio callback.
+export craft ventu_saas_workspace_valid(workspace) {
+    when kind(workspace) != "list" or size(workspace) != 5 { yield false }
+    when kind(workspace[0]) != "text" or kind(workspace[1]) != "text" or kind(workspace[2]) != "number" { yield false }
+    when size(trim(workspace[0])) == 0 or size(trim(workspace[1])) == 0 or workspace[2] % 1 != 0 or workspace[2] < 1 { yield false }
+    yield workspace[3] == "active" and workspace[4] == "offline"
+}
+
+export craft ventu_saas_render_job_valid(job) {
+    when kind(job) != "list" or size(job) != 11 { yield false }
+    when kind(job[0]) != "text" or kind(job[1]) != "text" or kind(job[2]) != "text" or kind(job[3]) != "text" { yield false }
+    when kind(job[4]) != "number" or kind(job[5]) != "number" or kind(job[6]) != "number" or kind(job[7]) != "number" { yield false }
+    when kind(job[8]) != "text" or kind(job[9]) != "boolean" or kind(job[10]) != "text" { yield false }
+    when job[4] % 1 != 0 or job[5] % 1 != 0 { yield false }
+    when job[4] < 8000 or job[4] > 192000 or job[5] < 1 or job[5] > 8 { yield false }
+    when job[6] % 1 != 0 or job[6] < 1 or job[6] > 10000000 or job[7] % 1 != 0 or job[7] < 1 { yield false }
+    when size(trim(job[0])) == 0 or size(trim(job[1])) == 0 or size(trim(job[2])) == 0 or size(trim(job[3])) == 0 { yield false }
+    when job[8] != "local" or job[10] != "offline_worker" { yield false }
+    yield job[9] == true
+}
+
+export craft ventu_saas_render_admission(workspace, job, active_jobs, job_limit) {
+    when not ventu_saas_workspace_valid(workspace) { yield "deny-invalid-workspace" }
+    when not ventu_saas_render_job_valid(job) { yield "deny-invalid-or-nonlocal-render" }
+    when job[0] != workspace[0] or job[1] != workspace[1] { yield "deny-tenant-workspace-scope" }
+    when kind(active_jobs) != "number" or kind(job_limit) != "number" or active_jobs % 1 != 0 or job_limit % 1 != 0 { yield "deny-invalid-quota" }
+    when active_jobs < 0 or job_limit < 1 or active_jobs >= job_limit { yield "deny-render-queue-quota" }
+    yield "dispatch-approved-offline-render"
+}
+
+export craft ventu_saas_execution_context_decision(context) {
+    when kind(context) != "text" { yield "deny-invalid-context" }
+    when context == "audio_callback" { yield "deny-work-not-allowed-in-audio-callback" }
+    when context == "remote_worker" or context == "network_stream" { yield "deny-remote-audio-not-in-product-scope" }
+    when context == "offline_worker" { yield "admit-local-offline-worker" }
+    yield "deny-unknown-execution-context"
+}

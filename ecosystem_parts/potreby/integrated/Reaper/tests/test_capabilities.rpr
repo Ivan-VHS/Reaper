@@ -1,0 +1,168 @@
+# Converted from Python: integrated/Reaper/tests/test_capabilities.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import dataclasses
+# py-import: import pickle
+# py-import: import unittest
+# py-import: from reaper.capabilities import CapabilityAuthority, CapabilityDenied, CapabilityError, CapabilityRequest, RefinedValue, TaintedValue, refine_tainted
+craft request() {
+    yield CapabilityRequest["parse"]({"principal": principal, "resource": resource, "actions": list(actions), "ttl_seconds": ttl})
+}
+
+# class CapabilityAuthorityTests(unittest.TestCase)
+craft CapabilityAuthorityTests__test_grant_authorizes_only_its_principal_resource_and_action(self) {
+    make authority := CapabilityAuthority(("b'k'" * 32))
+    make token := authority["issue"](request())
+    make decision := authority["verify"](token, "REAPER-PLUGIN:Dropaul", "plugins/dropaul", "plan_workflow")
+    make _ := self["assertEqual"](decision["principal"], "reaper-plugin:dropaul")
+    make _ := self["assertEqual"](decision["action"], "plan-workflow")
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](token, "reaper-plugin:other", "plugins/dropaul", "invoke")
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "plugins/dropaul", "network")
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_resource_prefix_is_segment_bounded(self) {
+    make authority := CapabilityAuthority()
+    make token := authority["issue"](request("project/app"))
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "project/app/config", "invoke")
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "project/application", "invoke")
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_revocation_and_principal_revocation(self) {
+    make authority := CapabilityAuthority()
+    make first := authority["issue"](request())
+    make second := authority["issue"](request("reaper-plugin:other", "plugins/other"))
+    make _ := self["assertTrue"](authority["revoke"](first))
+    make _ := self["assertFalse"](authority["revoke"](first))
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](first, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    make _ := self["assertEqual"](authority["revoke_principal"]("reaper-plugin:other"), 1)
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](second, "reaper-plugin:other", "plugins/other", "invoke")
+    make _ := self["assertEqual"](authority["active_count"], 0)
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_expiry_uses_injected_clock(self) {
+    make now := [1000000000]
+    make authority := CapabilityAuthority(("b'x'" * 32), 10, "lambda: now[0]")
+    make token := authority["issue"](request(2))
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    # py-aug: now[0] += 2000000000
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    make _ := self["assertEqual"](authority["active_count"], 0)
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_token_from_another_authority_is_rejected(self) {
+    make issuer := CapabilityAuthority()
+    make other := CapabilityAuthority()
+    make token := issuer["issue"](request())
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := other["verify"](token, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    make _ := issuer["close"]()
+    make _ := other["close"]()
+}
+
+craft CapabilityAuthorityTests__test_signature_tampering_is_rejected(self) {
+    make authority := CapabilityAuthority()
+    make token := authority["issue"](request())
+    make tampered := dataclasses["replace"](token, ("b'z'" * 32))
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](tampered, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_token_is_non_serializable_and_repr_redacts_signature(self) {
+    make authority := CapabilityAuthority()
+    make token := authority["issue"](request())
+    make _ := self["assertNotIn"](token["_signature"]["hex"](), repr(token))
+    # py-with: self.assertRaises(TypeError)
+    make _ := pickle["dumps"](token)
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_expired_or_invalid_requests_are_rejected(self) {
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := CapabilityRequest["parse"]({"principal": "x", "resource": "plugins/../outside", "actions": ["invoke"]})
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := CapabilityRequest["parse"]({"principal": "x", "resource": "plugins/x", "actions": ["*"]})
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := CapabilityRequest["parse"]({"principal": "x", "resource": "plugins/x", "actions": ["invoke"], "ttl_seconds": 0})
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := CapabilityRequest["parse"]({"principal": "x", "resource": "plugins/x", "actions": ["invoke"], "extra": "not-allowed"})
+}
+
+craft CapabilityAuthorityTests__test_authorized_operation_serializes_revoke(self) {
+    # py-import: import threading
+    # py-import: import time
+    make authority := CapabilityAuthority()
+    make token := authority["issue"](request())
+    make entered := threading["Event"]()
+    make release := threading["Event"]()
+    make revoked := threading["Event"]()
+    make errors := []
+    craft protected_operation() {
+        # py-try
+        # py-with: authority.authorized(token, principal='reaper-plugin:dropaul', resource='plugins/dropaul', action='invoke')
+        make _ := entered["set"]()
+        if (not release["wait"](2)) {
+            # py-stmt: raise AssertionError('protected operation release timed out')
+        }
+        # py-except Exception
+        make _ := errors["append"](error)
+    }
+
+    craft revoke() {
+        make _ := authority["revoke"](token)
+        make _ := revoked["set"]()
+    }
+
+    make worker := threading["Thread"](protected_operation)
+    make _ := worker["start"]()
+    make _ := self["assertTrue"](entered["wait"](1))
+    make revoker := threading["Thread"](revoke)
+    make _ := revoker["start"]()
+    make _ := time["sleep"](0.03)
+    make _ := self["assertFalse"](revoked["is_set"](), "revocation must wait for the active operation")
+    make _ := release["set"]()
+    make _ := worker["join"](2)
+    make _ := revoker["join"](2)
+    make _ := self["assertFalse"](worker["is_alive"]())
+    make _ := self["assertFalse"](revoker["is_alive"]())
+    make _ := self["assertFalse"](errors)
+    make _ := self["assertTrue"](revoked["is_set"]())
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_malformed_signature_is_denied_not_raised(self) {
+    # py-import: import dataclasses
+    make authority := CapabilityAuthority()
+    make token := authority["issue"](request())
+    make malformed := dataclasses["replace"](token, "not-bytes")
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](malformed, "reaper-plugin:dropaul", "plugins/dropaul", "invoke")
+    make _ := self["assertFalse"](authority["revoke"](malformed))
+    make _ := authority["close"]()
+}
+
+craft CapabilityAuthorityTests__test_tainted_values_require_an_explicit_refinement(self) {
+    make raw := TaintedValue("  Example-Principal  ", "test input")
+    make refined := refine_tainted(raw, "lambda value: value.strip().casefold()", "principal")
+    make _ := self["assertIsInstance"](refined, RefinedValue)
+    make _ := self["assertEqual"](refined["value"], "example-principal")
+    # py-with: self.assertRaises(TypeError)
+    make _ := RefinedValue("spoofed", "principal")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

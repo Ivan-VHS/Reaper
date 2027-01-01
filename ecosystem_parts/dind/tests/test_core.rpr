@@ -1,0 +1,61 @@
+# Converted from Python: tests/test_core.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import unittest
+# py-import: from fractions import Fraction
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: from dind_core import frames_to_seconds, seconds_to_frames, validate_project
+craft sample_project() {
+    yield {"schema": "dind.project.v1", "version": "1.0.0", "project": {"id": "test-project", "name": "Test", "width": 1920, "height": 1080, "fps": {"numerator": 24000, "denominator": 1001}, "duration_frames": 240}, "assets": [{"id": "asset-1", "name": "plate.png", "kind": "image"}], "tracks": [{"id": "track-1", "name": "V1", "kind": "video", "clips": [{"id": "clip-1", "media_id": "asset-1", "start_frame": 0, "duration_frames": 48, "keyframes": [{"frame": 0, "opacity": 1.0}]}]}]}
+}
+
+# class TimebaseTests(unittest.TestCase)
+craft TimebaseTests__test_24fps_frame_is_exact(self) {
+    make _ := self["assertEqual"](frames_to_seconds(24, 24), Fraction(1, 1))
+}
+
+craft TimebaseTests__test_fractional_rate_is_exact(self) {
+    make _ := self["assertEqual"](frames_to_seconds(24000, 24000, 1001), Fraction(1001, 1))
+}
+
+craft TimebaseTests__test_seconds_round_half_up(self) {
+    make _ := self["assertEqual"](seconds_to_frames("0.5", 24), 12)
+    make _ := self["assertEqual"](seconds_to_frames("0.020833333333333333", 24), 1)
+}
+
+craft TimebaseTests__test_invalid_rate_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := frames_to_seconds(10, 0)
+}
+
+# class ProjectValidationTests(unittest.TestCase)
+craft ProjectValidationTests__test_valid_project(self) {
+    make _ := self["assertEqual"](validate_project(sample_project()), [])
+}
+
+craft ProjectValidationTests__test_missing_asset_reference_is_rejected(self) {
+    make project := sample_project()
+    # py-assign: project['tracks'][0]['clips'][0]['media_id'] = 'missing'
+    vary _tmp_assign := "missing"
+    make _ := self["assertTrue"](any("('unknown asset' in error for error in validate_project(project))"))
+}
+
+craft ProjectValidationTests__test_duplicate_track_id_is_rejected(self) {
+    make project := sample_project()
+    make _ := project["tracks"]["append"]({"id": "track-1", "kind": "video", "clips": []})
+    make _ := self["assertTrue"](any("('duplicate track id' in error for error in validate_project(project))"))
+}
+
+craft ProjectValidationTests__test_opacity_is_bounded(self) {
+    make project := sample_project()
+    # py-assign: project['tracks'][0]['clips'][0]['keyframes'][0]['opacity'] = 1.5
+    vary _tmp_assign := 1.5
+    make _ := self["assertTrue"](any("('opacity' in error for error in validate_project(project))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

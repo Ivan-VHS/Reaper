@@ -1,0 +1,55 @@
+# Kaskad Plot Engine v1. The native Plot Engine maps these scene descriptors
+# into screen coordinates and performs hit testing; data remains untouched.
+import "typed_array_engine.rpr"
+
+export craft kaskad_plot_line(title, x_label, y_label, x_values, y_values) {
+    kaskad_array_validate(x_values)
+    kaskad_array_validate(y_values)
+    assert(kaskad_array_rank(x_values) == 1 and kaskad_array_rank(y_values) == 1, "KAS-PLOT-E001: line plot inputs must be rank-one arrays")
+    assert(size(x_values[3]) == size(y_values[3]), "KAS-PLOT-E002: x/y point counts differ")
+    assert(size(x_values[3]) >= 2, "KAS-PLOT-E003: line plot needs at least two points")
+    vary index := 0
+    loop while index < size(x_values[3]) {
+        assert(is_finite(x_values[3][index]) and is_finite(y_values[3][index]), "KAS-PLOT-E004: plot data must be finite")
+        change index := index + 1
+    }
+    yield ["kaskad.plot/v1", "line", title, x_label, y_label, x_values, y_values]
+}
+
+export craft kaskad_plot_bounds(plot) {
+    assert(size(plot) == 7 and plot[0] == "kaskad.plot/v1", "KAS-PLOT-E005: invalid plot scene descriptor")
+    make xs := plot[5][3]
+    make ys := plot[6][3]
+    vary x_min := xs[0]
+    vary x_max := xs[0]
+    vary y_min := ys[0]
+    vary y_max := ys[0]
+    each index in range(1, size(xs)) {
+        when xs[index] < x_min { change x_min := xs[index] }
+        when xs[index] > x_max { change x_max := xs[index] }
+        when ys[index] < y_min { change y_min := ys[index] }
+        when ys[index] > y_max { change y_max := ys[index] }
+    }
+    when x_min == x_max {
+        change x_min := x_min - 1
+        change x_max := x_max + 1
+    }
+    when y_min == y_max {
+        change y_min := y_min - 1
+        change y_max := y_max + 1
+    }
+    yield [x_min, x_max, y_min, y_max]
+}
+
+export craft kaskad_plot_normalize(value, minimum, maximum) {
+    assert(maximum > minimum, "KAS-PLOT-E006: plot range must have positive width")
+    yield (value - minimum) / (maximum - minimum)
+}
+
+export craft kaskad_plot_scene_validate(plot) {
+    assert(size(plot) == 7, "KAS-PLOT-E005: invalid plot scene descriptor")
+    assert(plot[0] == "kaskad.plot/v1" and plot[1] == "line", "KAS-PLOT-E007: unsupported plot scene kind")
+    assert(kind(plot[2]) == "text" and kind(plot[3]) == "text" and kind(plot[4]) == "text", "KAS-PLOT-E008: plot labels must be text")
+    kaskad_plot_bounds(plot)
+    yield true
+}

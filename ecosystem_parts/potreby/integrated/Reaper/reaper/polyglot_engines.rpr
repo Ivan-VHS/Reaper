@@ -1,0 +1,1262 @@
+# Converted from Python: integrated/Reaper/reaper/polyglot_engines.py
+# Target language: Reaper (.rpr)
+
+# Protocol and analysis engines for VHS Polyglot Studio.
+#
+# The engines are transport adapters, not language implementations. They launch
+# configured native tools and preserve each server's own protocol semantics.
+# py-import: from __future__ import annotations
+# py-import: import concurrent.futures
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import threading
+# py-import: import time
+# py-try
+# py-import: import tomllib
+# py-except ModuleNotFoundError
+make tomllib := nothing
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Iterable, Sequence
+# py-import: from urllib.parse import quote
+# class EngineError(RuntimeError)
+# Raised when a protocol engine or workspace analysis cannot proceed.
+# class Diagnostic
+# py-ann: path: str
+# py-ann: line: int
+# py-ann: column: int
+# py-ann: severity: str
+# py-ann: message: str
+make source := "build"
+# class Dependency
+# py-ann: repository: str
+# py-ann: manager: str
+# py-ann: name: str
+# py-ann: version: str
+# py-ann: manifest: str
+# class EngineStatus
+# py-ann: name: str
+# py-ann: state: str
+make detail := ""
+craft _bounded_manifest(path, limit) {
+    # py-try
+    if (path["stat"]()["st_size"] > limit) {
+        # py-stmt: raise EngineError(f'manifest exceeds size limit: {path.name}')
+    }
+    yield path["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise EngineError(f'cannot read {path}: {error}') from error
+}
+
+craft _parse_toml(path) {
+    make text := _bounded_manifest(path)
+    if (tomllib != nothing) {
+        # py-try
+        yield tomllib["loads"](text)
+        # py-except tomllib.TOMLDecodeError
+        # py-stmt: raise EngineError(f'invalid TOML in {path.name}: {error}') from error
+    }
+    make result := {}
+    vary current := result
+    make lines := text["splitlines"]()
+    vary index := 0
+    while (index < len(lines)) {
+        make line := lines[index]["strip"]()
+        change index := (index + 1)
+        if ((not line) or line["startswith"]("#")) {
+            continue
+        }
+        if (line["startswith"]("[") and line["endswith"]("]")) {
+            make keys := "[part.strip().strip('\"').strip(\"'\") for part in line.strip('[]').split('.')]"
+            change current := result
+            each key in keys {
+                make child := current["setdefault"](key, {})
+                if (not isinstance(child, dict)) {
+                    # py-stmt: raise EngineError(f'invalid TOML table in {path.name}')
+                }
+                change current := child
+            }
+            continue
+        }
+        if (not ("=" in line)) {
+            continue
+        }
+        # py-assign: key, raw = (part.strip() for part in line.split('=', 1))
+        vary _tmp_assign := "(part.strip() for part in line.split('=', 1))"
+        make key := _tmp_assign[0]
+        vary raw := _tmp_assign[1]
+        while ((raw["count"]("[") > raw["count"]("]")) and (index < len(lines))) {
+            change raw := (raw + (" " + lines[index]["strip"]()))
+            change index := (index + 1)
+        }
+        vary raw := raw["split"](" #", 1)[0]["strip"]()
+        if (raw["startswith"]("[") and raw["endswith"]("]")) {
+            vary value := "[match.group(1) or match.group(2) for match in re.finditer('\"([^\"]*)\"|\\\\\\'([^\\\\\\']*)\\\\\\'', raw[1:-1])]"
+        } else {
+            if (raw["startswith"]("{") and raw["endswith"]("}")) {
+                vary value := {}
+                each item in raw[slice_range(1, (-1))]["split"](",") {
+                    if ("=" in item) {
+                        # py-assign: item_key, item_value = (part.strip() for part in item.split('=', 1))
+                        vary _tmp_assign := "(part.strip() for part in item.split('=', 1))"
+                        make item_key := _tmp_assign[0]
+                        make item_value := _tmp_assign[1]
+                        # py-assign: value[item_key.strip('"').strip("'")] = item_value.strip('"').strip("'")
+                        vary _tmp_assign := item_value["strip"]("\"")["strip"]("'")
+                    }
+                }
+            } else {
+                if (raw["casefold"]() in ["true", "false"]) {
+                    vary value := (raw["casefold"]() == "true")
+                } else {
+                    vary value := raw["strip"]("\"")["strip"]("'")
+                }
+            }
+        }
+        # py-assign: current[key.strip('"').strip("'")] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _load_json(path) {
+    # py-try
+    make value := json["loads"](_bounded_manifest(path))
+    # py-except (json.JSONDecodeError, UnicodeError)
+    # py-stmt: raise EngineError(f'invalid JSON in {path.name}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise EngineError(f'{path.name} must contain a JSON object')
+    }
+    yield value
+}
+
+craft read_ide_manifest(root) {
+    make path := (root / ".vhs-ide.json")
+    if (not path["is_file"]()) {
+        yield {}
+    }
+    make data := _load_json(path)
+    if (data["get"]("schema") != "vhs.polyglot-workspace.v1") {
+        # py-stmt: raise EngineError('unsupported .vhs-ide.json schema')
+    }
+    yield data
+}
+
+craft resolve_debug_launch(root, language, source) {
+    # Read an optional per-language DAP launch object from the workspace manifest.
+    make project := Path(root)["expanduser"]()["resolve"]()
+    make program := Path(source)["expanduser"]()["resolve"]()
+    make manifest := read_ide_manifest(project)
+    make configurations := manifest["get"]("debugLaunch", {})
+    if (configurations == nothing) {
+        yield {}
+    }
+    if (not isinstance(configurations, dict)) {
+        # py-stmt: raise EngineError('debugLaunch must be an object')
+    }
+    make raw := (configurations["get"](language) or configurations["get"](language["casefold"]()) or {})
+    if (not isinstance(raw, dict)) {
+        # py-stmt: raise EngineError(f'debugLaunch.{language} must be an object')
+    }
+    craft expand(value) {
+        if isinstance(value, str) {
+            yield value["replace"]("{workspace}", str(project))["replace"]("{file}", str(program))
+        }
+        if isinstance(value, list) {
+            yield "[expand(item) for item in value]"
+        }
+        if isinstance(value, dict) {
+            yield "{str(key): expand(item) for key, item in value.items()}"
+        }
+        yield value
+    }
+
+    yield expand(raw)
+}
+
+craft resolve_protocol_command(root, language, protocol) {
+    # Resolve an LSP or DAP argv from the local workspace manifest or known defaults.
+    make project := Path(root)["expanduser"]()["resolve"]()
+    if (not (protocol in ["lsp", "dap"])) {
+        # py-stmt: raise EngineError('protocol must be lsp or dap')
+    }
+    make manifest := read_ide_manifest(project)
+    make section_name := pick((protocol == "lsp"), "languageServers", "debugAdapters")
+    make section := manifest["get"](section_name, {})
+    if ((section != nothing) and (not isinstance(section, dict))) {
+        # py-stmt: raise EngineError(f'{section_name} must be an object')
+    }
+    make configured := pick(isinstance(section, dict), (section["get"](language) or section["get"](language["casefold"]())), nothing)
+    if (configured != nothing) {
+        if ((not isinstance(configured, list)) or (not configured) or any("(not isinstance(x, str) or not x for x in configured)")) {
+            # py-stmt: raise EngineError(f'{section_name}.{language} must be a non-empty argv array')
+        }
+        vary resolved := lookup(configured[0])
+        if (not resolved) {
+            # py-stmt: raise EngineError(f'configured command not found: {configured[0]}')
+        }
+        yield [resolved, configured[slice_range(1, nothing)]]
+    }
+    make defaults := {}
+    if (protocol == "lsp") {
+        vary alternatives := {"Reaper": [["reaper-lsp"]], "Python": [["pyright-langserver", "--stdio"], ["pylsp"]], "C": [["clangd"]], "C++": [["clangd"]], "C#": [["OmniSharp", "-lsp"]], "Rust": [["rust-analyzer"]], "Go": [["gopls"]], "TypeScript": [["typescript-language-server", "--stdio"]], "JavaScript": [["typescript-language-server", "--stdio"]], "Java": [["jdtls"]], "Kotlin": [["kotlin-language-server"]], "Swift": [["sourcekit-lsp"]], "PHP": [["phpactor", "language-server"]], "Ruby": [["solargraph", "stdio"]], "Lua": [["lua-language-server"]], "Zig": [["zls"]], "Haskell": [["haskell-language-server-wrapper", "--lsp"]], "Erlang": [["erlang_ls"]], "Elixir": [["elixir-ls"]], "SQL": [["sql-language-server", "up", "--method", "stdio"]], "Markdown": [["marksman", "server"]], "YAML": [["yaml-language-server", "--stdio"]], "JSON": [["vscode-json-language-server", "--stdio"]], "HTML": [["vscode-html-language-server", "--stdio"]], "CSS": [["vscode-css-language-server", "--stdio"]]}
+    } else {
+        vary alternatives := {"Reaper": [["reaper-dap"]]}
+    }
+    make candidates := alternatives["get"](language)
+    if (not candidates) {
+        # py-stmt: raise EngineError(f'no default {protocol.upper()} command for {language}; configure it in .vhs-ide.json')
+    }
+    each candidate in candidates {
+        vary resolved := lookup(candidate[0])
+        if resolved {
+            yield [resolved, candidate[slice_range(1, nothing)]]
+        }
+    }
+    make searched := ", "["join"]("(candidate[0] for candidate in candidates)")
+    # py-stmt: raise EngineError(f'no {protocol.upper()} adapter found for {language}; checked: {searched}')
+}
+
+# class FramedProcess
+# Thread-safe Content-Length JSON process channel shared by LSP and DAP.
+craft FramedProcess____init__(self, command, cwd) {
+    if ((not command) or any("(not isinstance(part, str) or not part for part in command)")) {
+        # py-stmt: raise EngineError('protocol command must be a non-empty argv')
+    }
+    # py-assign: self.command = tuple(command)
+    vary _tmp_assign := tuple(command)
+    # py-assign: self.cwd = Path(cwd).expanduser().resolve()
+    change _tmp_assign := Path(cwd)["expanduser"]()["resolve"]()
+    if (not self["cwd"]["is_dir"]()) {
+        # py-stmt: raise EngineError('protocol working directory does not exist')
+    }
+    # py-ann: self.process: subprocess.Popen[bytes] | None = None
+    # py-assign: self._write_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-ann: self._handlers: list[Callable[[dict[str, Any]], None]] = []
+    # py-assign: self._closed = threading.Event()
+    change _tmp_assign := threading["Event"]()
+    # py-ann: self._stderr_lines: list[str] = []
+    # py-ann: self._reader: threading.Thread | None = None
+    # py-ann: self._stderr_reader: threading.Thread | None = None
+}
+
+# @property
+craft FramedProcess__running(self) {
+    yield ((self["process"] != nothing) and (self["process"]["poll"]() == nothing))
+}
+
+# @property
+craft FramedProcess__stderr_tail(self) {
+    yield "\n"["join"](self["_stderr_lines"][slice_range((-30), nothing)])
+}
+
+craft FramedProcess__add_handler(self, callback) {
+    make _ := self["_handlers"]["append"](callback)
+}
+
+craft FramedProcess__start(self) {
+    if (self["process"] != nothing) {
+        # py-stmt: raise EngineError('protocol process has already been started')
+    }
+    # py-try
+    # py-assign: self.process = subprocess.Popen(list(self.command), cwd=self.cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False, bufsize=0)
+    vary _tmp_assign := subprocess["Popen"](list(self["command"]), self["cwd"], subprocess["PIPE"], subprocess["PIPE"], subprocess["PIPE"], false, 0)
+    # py-except OSError
+    # py-stmt: raise EngineError(f'cannot start {self.command[0]}: {error}') from error
+    # py-assign: self._reader = threading.Thread(target=self._read_loop, name='polyglot-protocol-reader', daemon=True)
+    change _tmp_assign := threading["Thread"](self["_read_loop"], "polyglot-protocol-reader", true)
+    # py-assign: self._stderr_reader = threading.Thread(target=self._stderr_loop, name='polyglot-protocol-stderr', daemon=True)
+    change _tmp_assign := threading["Thread"](self["_stderr_loop"], "polyglot-protocol-stderr", true)
+    make _ := self["_reader"]["start"]()
+    make _ := self["_stderr_reader"]["start"]()
+}
+
+craft FramedProcess__send(self, payload) {
+    if ((not self["running"]) or (self["process"] == nothing) or (self["process"]["stdin"] == nothing)) {
+        # py-stmt: raise EngineError('protocol process is not running')
+    }
+    make body := json["dumps"](payload, false, [",", ":"], false)["encode"]("utf-8")
+    make header := "Content-Length: " ++ text(len(body)) ++ "\r\n\r\n"["encode"]("ascii")
+    # py-with: self._write_lock
+    # py-try
+    vary payload_bytes := memoryview((header + body))
+    while payload_bytes {
+        make written := self["process"]["stdin"]["write"](payload_bytes)
+        if ((written == nothing) or (written <= 0)) {
+            # py-stmt: raise BrokenPipeError('protocol pipe accepted no bytes')
+        }
+        change payload_bytes := payload_bytes[slice_range(written, nothing)]
+    }
+    make _ := self["process"]["stdin"]["flush"]()
+    # py-except (BrokenPipeError, OSError)
+    # py-stmt: raise EngineError(f'protocol write failed: {error}') from error
+}
+
+craft FramedProcess___read_message(self) {
+    if ((self["process"] == nothing) or (self["process"]["stdout"] == nothing)) {
+        yield nothing
+    }
+    make headers := {}
+    while true {
+        make line := self["process"]["stdout"]["readline"]()
+        if (not line) {
+            yield nothing
+        }
+        if (line in ["b'\\r\\n'", "b'\\n'"]) {
+            break
+        }
+        # py-try
+        # py-assign: key, value = line.decode('ascii').split(':', 1)
+        vary _tmp_assign := line["decode"]("ascii")["split"](":", 1)
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        # py-except (UnicodeDecodeError, ValueError)
+        # py-stmt: raise EngineError('invalid protocol header')
+        # py-assign: headers[key.strip().casefold()] = value.strip()
+        vary _tmp_assign := value["strip"]()
+    }
+    # py-try
+    make length := int(headers["get"]("content-length", ""))
+    # py-except ValueError
+    # py-stmt: raise EngineError('protocol frame has no valid Content-Length') from error
+    if ((length < 0) or (length > 16000000)) {
+        # py-stmt: raise EngineError('protocol frame exceeds the 16 MB limit')
+    }
+    make body_parts := []
+    vary remaining := length
+    while (remaining > 0) {
+        make chunk := self["process"]["stdout"]["read"](remaining)
+        if (not chunk) {
+            break
+        }
+        make _ := body_parts["append"](chunk)
+        change remaining := (remaining - len(chunk))
+    }
+    make body := "b''"["join"](body_parts)
+    if (len(body) != length) {
+        # py-stmt: raise EngineError('protocol frame ended before Content-Length bytes were read')
+    }
+    # py-try
+    make message := json["loads"](body["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise EngineError(f'invalid protocol JSON: {error}') from error
+    if (not isinstance(message, dict)) {
+        # py-stmt: raise EngineError('protocol message must be a JSON object')
+    }
+    yield message
+}
+
+craft FramedProcess___read_loop(self) {
+    # py-try
+    while (not self["_closed"]["is_set"]()) {
+        make message := self["_read_message"]()
+        if (message == nothing) {
+            break
+        }
+        each handler in tuple(self["_handlers"]) {
+            # py-try
+            make _ := handler(message)
+            # py-except Exception
+            continue
+        }
+    }
+    # py-except (OSError, EngineError)
+    # pass
+    # py-finally
+    make _ := self["_closed"]["set"]()
+}
+
+craft FramedProcess___stderr_loop(self) {
+    if ((self["process"] == nothing) or (self["process"]["stderr"] == nothing)) {
+        yield nothing
+    }
+    # py-try
+    each raw in iter(self["process"]["stderr"]["readline"], "b''") {
+        make line := raw["decode"]("utf-8", "replace")["rstrip"]()
+        if line {
+            make _ := self["_stderr_lines"]["append"](line[slice_range(0, 1000)])
+            # py-stmt: del self._stderr_lines[:-100]
+        }
+    }
+    # py-except OSError
+    yield nothing
+}
+
+craft FramedProcess__stop(self) {
+    make _ := self["_closed"]["set"]()
+    make process := self["process"]
+    if (process == nothing) {
+        yield nothing
+    }
+    # py-try
+    if process["stdin"] {
+        make _ := process["stdin"]["close"]()
+    }
+    # py-except OSError
+    # pass
+    if (process["poll"]() == nothing) {
+        # py-try
+        make _ := process["terminate"]()
+        make _ := process["wait"](graceful_seconds)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # py-try
+        make _ := process["kill"]()
+        make _ := process["wait"](1.0)
+        # py-except OSError
+        # pass
+    }
+}
+
+# class LspSession
+# Minimal general-purpose LSP client with diagnostics, completion and navigation.
+craft LspSession____init__(self, command, root) {
+    # py-assign: self.root = Path(root).expanduser().resolve()
+    vary _tmp_assign := Path(root)["expanduser"]()["resolve"]()
+    # py-assign: self.channel = FramedProcess(command, self.root)
+    change _tmp_assign := FramedProcess(command, self["root"])
+    # py-assign: self.timeout = timeout
+    change _tmp_assign := timeout
+    # py-assign: self._next_id = 1
+    change _tmp_assign := 1
+    # py-ann: self._pending: dict[int, concurrent.futures.Future] = {}
+    # py-assign: self._pending_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-ann: self._diagnostics: dict[str, list[dict[str, Any]]] = {}
+    # py-ann: self._diagnostic_versions: dict[str, int] = {}
+    # py-assign: self._diagnostics_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-ann: self._notifications: list[dict[str, Any]] = []
+    # py-assign: self._notification_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-ann: self.capabilities: dict[str, Any] = {}
+    make _ := self["channel"]["add_handler"](self["_on_message"])
+}
+
+craft LspSession___on_message(self, message) {
+    if (("id" in message) and (("result" in message) or ("error" in message))) {
+        # py-with: self._pending_lock
+        make future := self["_pending"]["pop"](message["id"], nothing)
+        if ((future != nothing) and (not future["done"]())) {
+            if ("error" in message) {
+                make _ := future["set_exception"](EngineError(str(message["error"])))
+            } else {
+                make _ := future["set_result"](message["get"]("result"))
+            }
+        }
+        yield nothing
+    }
+    make method := message["get"]("method")
+    make params := (message["get"]("params") or {})
+    if (method == "textDocument/publishDiagnostics") {
+        make uri := params["get"]("uri", "")
+        # py-with: self._diagnostics_lock
+        # py-assign: self._diagnostics[uri] = params.get('diagnostics', [])
+        vary _tmp_assign := params["get"]("diagnostics", [])
+        # py-assign: self._diagnostic_versions[uri] = self._diagnostic_versions.get(uri, 0) + 1
+        change _tmp_assign := (self["_diagnostic_versions"]["get"](uri, 0) + 1)
+    }
+    # py-with: self._notification_lock
+    make _ := self["_notifications"]["append"](message)
+    # py-stmt: del self._notifications[:-500]
+}
+
+craft LspSession__start(self) {
+    make _ := self["channel"]["start"]()
+    make result := self["request"]("initialize", {"processId": os["getpid"](), "clientInfo": {"name": "VHS Polyglot Studio", "version": "0.2.0"}, "rootUri": self["root"]["as_uri"](), "rootPath": str(self["root"]), "capabilities": {"textDocument": {"completion": {"completionItem": {"snippetSupport": false}}, "hover": {"contentFormat": ["markdown", "plaintext"]}, "publishDiagnostics": {"relatedInformation": true}, "documentSymbol": {"hierarchicalDocumentSymbolSupport": true}, "definition": {"linkSupport": true}, "references": {}, "formatting": {}}, "workspace": {"workspaceFolders": true}}, "workspaceFolders": [{"uri": self["root"]["as_uri"](), "name": self["root"]["name"]}]})
+    # py-assign: self.capabilities = (result or {}).get('capabilities', {})
+    vary _tmp_assign := (result or {})["get"]("capabilities", {})
+    make _ := self["notify"]("initialized", {})
+    yield self["capabilities"]
+}
+
+craft LspSession__request(self, method, params) {
+    make request_id := self["_next_id"]
+    # py-aug: self._next_id += 1
+    make future := concurrent["futures"]["Future"]()
+    # py-with: self._pending_lock
+    # py-assign: self._pending[request_id] = future
+    vary _tmp_assign := future
+    # py-try
+    make _ := self["channel"]["send"]({"jsonrpc": "2.0", "id": request_id, "method": method, "params": (params or {})})
+    yield future["result"](self["timeout"])
+    # py-except concurrent.futures.TimeoutError
+    # py-with: self._pending_lock
+    make _ := self["_pending"]["pop"](request_id, nothing)
+    # py-stmt: raise EngineError(f'LSP request timed out: {method}') from error
+    # py-except Exception
+    # py-with: self._pending_lock
+    make _ := self["_pending"]["pop"](request_id, nothing)
+    # py-stmt: raise
+}
+
+craft LspSession__notify(self, method, params) {
+    make _ := self["channel"]["send"]({"jsonrpc": "2.0", "method": method, "params": params})
+}
+
+craft LspSession__open_document(self, path, text, language_id, version) {
+    make source := Path(path)["expanduser"]()["resolve"]()
+    make uri := source["as_uri"]()
+    make _ := self["notify"]("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": language_id, "version": version, "text": text}})
+    yield uri
+}
+
+craft LspSession__change_document(self, uri, text, version) {
+    make _ := self["notify"]("textDocument/didChange", {"textDocument": {"uri": uri, "version": version}, "contentChanges": [{"text": text}]})
+}
+
+craft LspSession__close_document(self, uri) {
+    make _ := self["notify"]("textDocument/didClose", {"textDocument": {"uri": uri}})
+}
+
+craft LspSession__diagnostics(self, uri) {
+    # py-with: self._diagnostics_lock
+    yield list(self["_diagnostics"]["get"](uri, []))
+}
+
+craft LspSession__diagnostic_revision(self, uri) {
+    # py-with: self._diagnostics_lock
+    yield self["_diagnostic_versions"]["get"](uri, 0)
+}
+
+craft LspSession__drain_notifications(self) {
+    # py-with: self._notification_lock
+    # py-assign: result, self._notifications = (self._notifications, [])
+    vary _tmp_assign := [self["_notifications"], []]
+    make result := _tmp_assign[0]
+    yield result
+}
+
+craft LspSession__completion(self, uri, line, character) {
+    yield self["request"]("textDocument/completion", {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}})
+}
+
+craft LspSession__hover(self, uri, line, character) {
+    yield self["request"]("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}})
+}
+
+craft LspSession__definition(self, uri, line, character) {
+    yield self["request"]("textDocument/definition", {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}})
+}
+
+craft LspSession__references(self, uri, line, character) {
+    yield self["request"]("textDocument/references", {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}, "context": {"includeDeclaration": true}})
+}
+
+craft LspSession__format_document(self, uri) {
+    yield self["request"]("textDocument/formatting", {"textDocument": {"uri": uri}, "options": {"tabSize": 4, "insertSpaces": true}})
+}
+
+craft LspSession__document_symbols(self, uri) {
+    yield self["request"]("textDocument/documentSymbol", {"textDocument": {"uri": uri}})
+}
+
+craft LspSession__workspace_symbols(self, query) {
+    yield self["request"]("workspace/symbol", {"query": query})
+}
+
+craft LspSession__code_actions(self, uri, range_, diagnostics) {
+    yield self["request"]("textDocument/codeAction", {"textDocument": {"uri": uri}, "range": range_, "context": {"diagnostics": (diagnostics or [])}})
+}
+
+craft LspSession__rename(self, uri, line, character, new_name) {
+    make clean_name := new_name["strip"]()
+    if (not clean_name) {
+        # py-stmt: raise EngineError('new symbol name cannot be empty')
+    }
+    yield self["request"]("textDocument/rename", {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}, "newName": clean_name})
+}
+
+craft LspSession__semantic_tokens(self, uri) {
+    yield self["request"]("textDocument/semanticTokens/full", {"textDocument": {"uri": uri}})
+}
+
+craft LspSession__shutdown(self) {
+    if self["channel"]["running"] {
+        # py-try
+        make _ := self["request"]("shutdown", {})
+        make _ := self["notify"]("exit", {})
+        # py-except EngineError
+        # pass
+    }
+    make _ := self["channel"]["stop"]()
+}
+
+# class DapSession
+# DAP client transport for configured adapters, with run and stepping controls.
+craft DapSession____init__(self, command, root) {
+    # py-assign: self.root = Path(root).expanduser().resolve()
+    vary _tmp_assign := Path(root)["expanduser"]()["resolve"]()
+    # py-assign: self.channel = FramedProcess(command, self.root)
+    change _tmp_assign := FramedProcess(command, self["root"])
+    # py-assign: self.timeout = timeout
+    change _tmp_assign := timeout
+    # py-assign: self._next_seq = 1
+    change _tmp_assign := 1
+    # py-ann: self._pending: dict[int, concurrent.futures.Future] = {}
+    # py-assign: self._pending_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-ann: self._events: list[dict[str, Any]] = []
+    # py-assign: self._event_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+    # py-ann: self.capabilities: dict[str, Any] = {}
+    make _ := self["channel"]["add_handler"](self["_on_message"])
+}
+
+craft DapSession___on_message(self, message) {
+    if (message["get"]("type") == "response") {
+        make request_seq := message["get"]("request_seq")
+        # py-with: self._pending_lock
+        make future := self["_pending"]["pop"](request_seq, nothing)
+        if ((future != nothing) and (not future["done"]())) {
+            if message["get"]("success", false) {
+                make _ := future["set_result"]((message["get"]("body") or {}))
+            } else {
+                make _ := future["set_exception"](EngineError((message["get"]("message") or str(message))))
+            }
+        }
+    } else {
+        if (message["get"]("type") == "event") {
+            # py-with: self._event_lock
+            make _ := self["_events"]["append"](message)
+            # py-stmt: del self._events[:-500]
+        }
+    }
+}
+
+craft DapSession__start(self) {
+    make _ := self["channel"]["start"]()
+    # py-assign: self.capabilities = self.request('initialize', {'clientID': 'vhs-polyglot-studio', 'clientName': 'VHS Polyglot Studio', 'adapterID': 'configured', 'pathFormat': 'path', 'linesStartAt1': True, 'columnsStartAt1': True, 'supportsRunInTerminalRequest': False, 'supportsVariableType': True, 'supportsVariablePaging': True})
+    vary _tmp_assign := self["request"]("initialize", {"clientID": "vhs-polyglot-studio", "clientName": "VHS Polyglot Studio", "adapterID": "configured", "pathFormat": "path", "linesStartAt1": true, "columnsStartAt1": true, "supportsRunInTerminalRequest": false, "supportsVariableType": true, "supportsVariablePaging": true})
+    yield self["capabilities"]
+}
+
+craft DapSession__request(self, command, arguments) {
+    make seq := self["_next_seq"]
+    # py-aug: self._next_seq += 1
+    make future := concurrent["futures"]["Future"]()
+    # py-with: self._pending_lock
+    # py-assign: self._pending[seq] = future
+    vary _tmp_assign := future
+    # py-try
+    make _ := self["channel"]["send"]({"seq": seq, "type": "request", "command": command, "arguments": (arguments or {})})
+    yield future["result"](self["timeout"])
+    # py-except concurrent.futures.TimeoutError
+    # py-with: self._pending_lock
+    make _ := self["_pending"]["pop"](seq, nothing)
+    # py-stmt: raise EngineError(f'DAP request timed out: {command}') from error
+    # py-except Exception
+    # py-with: self._pending_lock
+    make _ := self["_pending"]["pop"](seq, nothing)
+    # py-stmt: raise
+}
+
+craft DapSession__events(self) {
+    # py-with: self._event_lock
+    yield list(self["_events"])
+}
+
+craft DapSession__drain_events(self) {
+    # py-with: self._event_lock
+    # py-assign: result, self._events = (self._events, [])
+    vary _tmp_assign := [self["_events"], []]
+    make result := _tmp_assign[0]
+    yield result
+}
+
+craft DapSession__launch(self, program) {
+    make path := Path(program)["expanduser"]()["resolve"]()
+    if (not path["is_file"]()) {
+        # py-stmt: raise EngineError('debug launch target does not exist')
+    }
+    make payload := {"program": str(path), "cwd": str(self["root"]), "args": (arguments or []), "stopOnEntry": true}
+    make _ := payload["update"]((extra or {}))
+    yield self["request"]("launch", payload)
+}
+
+craft DapSession__configuration_done(self) {
+    # Signal that breakpoints and other launch configuration have been sent.
+    if (not self["capabilities"]["get"]("supportsConfigurationDoneRequest", false)) {
+        yield {}
+    }
+    yield self["request"]("configurationDone", {})
+}
+
+craft DapSession__set_breakpoints(self, source, lines) {
+    make path := Path(source)["expanduser"]()["resolve"]()
+    make unique := sorted("{int(line) for line in lines if int(line) > 0}")
+    yield self["request"]("setBreakpoints", {"source": {"name": path["name"], "path": str(path)}, "breakpoints": "[{'line': line} for line in unique]", "sourceModified": false})
+}
+
+craft DapSession__threads(self) {
+    yield self["request"]("threads", {})
+}
+
+craft DapSession__stack_trace(self, thread_id) {
+    yield self["request"]("stackTrace", {"threadId": thread_id})
+}
+
+craft DapSession__scopes(self, frame_id) {
+    yield self["request"]("scopes", {"frameId": frame_id})
+}
+
+craft DapSession__variables(self, variables_reference) {
+    yield self["request"]("variables", {"variablesReference": variables_reference})
+}
+
+craft DapSession__control(self, action, thread_id) {
+    make commands := {"continue": ["continue", {"threadId": thread_id}], "next": ["next", {"threadId": thread_id}], "step-in": ["stepIn", {"threadId": thread_id}], "step-out": ["stepOut", {"threadId": thread_id}], "pause": ["pause", {"threadId": thread_id}], "stop": ["terminate", {}]}
+    if (not (action in commands)) {
+        # py-stmt: raise EngineError(f'unsupported debug action: {action}')
+    }
+    # py-assign: command, arguments = commands[action]
+    vary _tmp_assign := commands[action]
+    make command := _tmp_assign[0]
+    make arguments := _tmp_assign[1]
+    yield self["request"](command, arguments)
+}
+
+craft DapSession__disconnect(self) {
+    if self["channel"]["running"] {
+        # py-try
+        make _ := self["request"]("disconnect", {"restart": false, "terminateDebuggee": true})
+        # py-except EngineError
+        # pass
+    }
+    make _ := self["channel"]["stop"]()
+}
+
+# class TaskEngine
+# Plans extra project-native developer tasks with no shell interpretation.
+make EXTRA_TASKS := ["lint", "analyze", "format", "clean", "package", "coverage", "security", "docs", "profile", "benchmark"]
+# @classmethod
+craft TaskEngine__plan(cls, root, task, source) {
+    make project := Path(root)["expanduser"]()["resolve"]()
+    if (not (task in cls["EXTRA_TASKS"])) {
+        # py-import: from .polyglot_studio import task_plan
+        yield task_plan(project, task, source, lookup)
+    }
+    make manifest := read_ide_manifest(project)
+    make commands := manifest["get"]("commands", {})
+    make custom := pick(isinstance(commands, dict), commands["get"](task), nothing)
+    if (custom != nothing) {
+        if ((not isinstance(custom, list)) or (not custom) or any("(not isinstance(item, str) or not item for item in custom)")) {
+            # py-stmt: raise EngineError(f'custom {task} task must be a non-empty argv array')
+        }
+        make resolved_source := pick((source != nothing), Path(source)["expanduser"]()["resolve"](), nothing)
+        yield [tuple("(item.replace('{workspace}', str(project)).replace('{file}', str(resolved_source or '')) for item in custom)")]
+    }
+    make name := cls["_project_type"](project, source)
+    make python := (lookup("python") or lookup("python3") or os["sys"]["executable"])
+    if ((task == "lint") and (name == "node") and lookup("npm") and (project / "package.json")["is_file"]()) {
+        vary package := _load_json((project / "package.json"))
+        if ("lint" in package["get"]("scripts", {})) {
+            yield [[lookup("npm"), "run", "lint"]]
+        }
+    }
+    if (task == "lint") {
+        vary choices := {"python": [lookup("ruff"), "check", str(project)], "rust": [lookup("cargo"), "clippy", "--all-targets", "--all-features"], "go": [lookup("go"), "vet", "./..."], "node": [lookup("npm"), "run", "lint"], "php": [lookup("composer"), "validate", "--no-check-publish"], "csharp": [lookup("dotnet"), "format", "--verify-no-changes"], "java": [lookup("gradle"), "check"], "kotlin": [lookup("gradle"), "check"], "swift": [lookup("swift"), "test"], "ruby": [lookup("rubocop")], "lua": [lookup("luacheck")], "zig": [lookup("zig"), "fmt", "--check"], "haskell": [lookup("hlint")], "erlang": [lookup("rebar3"), "dialyzer"], "elixir": [lookup("mix"), "credo"], "sql": [lookup("sqlfluff"), "lint"]}
+        vary command := choices["get"](name)
+        if (command and command[0]) {
+            yield [tuple(command)]
+        }
+    }
+    if ((task == "analyze") and (name == "node") and lookup("npm") and (project / "package.json")["is_file"]()) {
+        vary package := _load_json((project / "package.json"))
+        if ("typecheck" in package["get"]("scripts", {})) {
+            yield [[lookup("npm"), "run", "typecheck"]]
+        }
+        if lookup("npx") {
+            yield [[lookup("npx"), "tsc", "--noEmit"]]
+        }
+    }
+    if (task == "analyze") {
+        vary choices := {"python": [lookup("mypy"), str(project)], "csharp": [lookup("dotnet"), "format", "--verify-no-changes"], "rust": [lookup("cargo"), "clippy", "--all-targets"], "go": [lookup("go"), "vet", "./..."], "node": [lookup("npx"), "tsc", "--noEmit"], "java": [lookup("gradle"), "check"], "kotlin": [lookup("gradle"), "check"], "swift": [lookup("swift"), "test"], "ruby": [lookup("rubocop")], "lua": [lookup("luacheck")], "zig": [lookup("zig"), "build"], "haskell": [lookup("hlint")], "erlang": [lookup("rebar3"), "dialyzer"], "elixir": [lookup("mix"), "compile", "--warnings-as-errors"], "sql": [lookup("sqlfluff"), "lint"]}
+        vary command := choices["get"](name)
+        if (command and command[0]) {
+            yield [tuple(command)]
+        }
+        if ((name == "reaper") and (source != nothing)) {
+            yield [[python, "-m", "reaper", "--lint", str(Path(source)["expanduser"]()["resolve"]())]]
+        }
+        if ((name in ["c", "c++"]) and (source != nothing) and lookup("clang-tidy")) {
+            yield [[lookup("clang-tidy"), str(Path(source)["expanduser"]()["resolve"]())]]
+        }
+        if ((name == "php") and (source != nothing) and lookup("php")) {
+            yield [[lookup("php"), "-l", str(Path(source)["expanduser"]()["resolve"]())]]
+        }
+    }
+    if (task == "format") {
+        vary source_path := pick((source != nothing), Path(source)["expanduser"]()["resolve"](), nothing)
+        if ((name == "python") and lookup("ruff")) {
+            yield [[lookup("ruff"), "format", "--check", str((source_path or project))]]
+        }
+        if ((name == "rust") and lookup("cargo")) {
+            yield [[lookup("cargo"), "fmt", "--all", "--", "--check"]]
+        }
+        if ((name == "go") and lookup("gofmt")) {
+            yield [[lookup("gofmt"), "-l", str((source_path or project))]]
+        }
+        if ((name == "node") and lookup("prettier")) {
+            yield [[lookup("prettier"), "--check", str((source_path or project))]]
+        }
+        if ((name in ["c", "c++"]) and lookup("clang-format") and source_path) {
+            yield [[lookup("clang-format"), "--dry-run", "--Werror", str(source_path)]]
+        }
+        if ((name == "zig") and lookup("zig")) {
+            yield [[lookup("zig"), "fmt", "--check", str((source_path or project))]]
+        }
+        if ((name == "sql") and lookup("sqlfluff")) {
+            yield [[lookup("sqlfluff"), "format", "--check", str((source_path or project))]]
+        }
+        if ((name == "ruby") and lookup("rubocop")) {
+            yield [[lookup("rubocop"), "--format", "simple", str((source_path or project))]]
+        }
+    }
+    if (task == "clean") {
+        if ((name == "rust") and lookup("cargo")) {
+            yield [[lookup("cargo"), "clean"]]
+        }
+        if ((name == "cmake") and lookup("cmake") and ((project / "build") / "CMakeCache.txt")["is_file"]()) {
+            yield [[lookup("cmake"), "--build", str((project / "build")), "--target", "clean"]]
+        }
+    }
+    if (task == "package") {
+        if (name == "python") {
+            yield [[python, "-m", "build"]]
+        }
+        if ((name == "node") and lookup("npm")) {
+            yield [[lookup("npm"), "pack", "--dry-run"]]
+        }
+        if ((name == "rust") and lookup("cargo")) {
+            yield [[lookup("cargo"), "package", "--list"]]
+        }
+        if ((name == "go") and lookup("go")) {
+            yield [[lookup("go"), "list", "-m", "./..."]]
+        }
+    }
+    if (task == "coverage") {
+        if ((name == "python") and lookup("pytest")) {
+            yield [[lookup("pytest"), "--cov", "--cov-report=term-missing"]]
+        }
+        if ((name == "go") and lookup("go")) {
+            yield [[lookup("go"), "test", "-cover", "./..."]]
+        }
+        if ((name == "rust") and lookup("cargo-llvm-cov")) {
+            yield [[lookup("cargo-llvm-cov"), "nextest", "--workspace"]]
+        }
+        if ((name == "node") and lookup("npm") and (project / "package.json")["is_file"]()) {
+            vary package := _load_json((project / "package.json"))
+            if ("coverage" in package["get"]("scripts", {})) {
+                yield [[lookup("npm"), "run", "coverage"]]
+            }
+        }
+        if ((name == "swift") and lookup("swift")) {
+            yield [[lookup("swift"), "test", "--enable-code-coverage"]]
+        }
+    }
+    if (task == "security") {
+        if ((name == "python") and lookup("pip-audit")) {
+            yield [[lookup("pip-audit")]]
+        }
+        if ((name == "node") and lookup("npm")) {
+            yield [[lookup("npm"), "audit", "--omit=dev"]]
+        }
+        if ((name == "rust") and lookup("cargo-audit")) {
+            yield [[lookup("cargo-audit")]]
+        }
+        if ((name == "go") and lookup("govulncheck")) {
+            yield [[lookup("govulncheck"), "./..."]]
+        }
+        if ((name == "php") and lookup("composer")) {
+            yield [[lookup("composer"), "audit"]]
+        }
+    }
+    if (task == "docs") {
+        if ((project / "mkdocs.yml")["is_file"]() and lookup("mkdocs")) {
+            yield [[lookup("mkdocs"), "build", "--strict"]]
+        }
+        if ((project / "package.json")["is_file"]() and lookup("npm")) {
+            vary package := _load_json((project / "package.json"))
+            if ("docs" in package["get"]("scripts", {})) {
+                yield [[lookup("npm"), "run", "docs"]]
+            }
+        }
+    }
+    if (task == "profile") {
+        if ((source != nothing) and (detect_source_language(Path(source)) == "Python")) {
+            yield [[python, "-m", "cProfile", "-s", "cumulative", str(Path(source)["resolve"]())]]
+        }
+        if ((name == "go") and lookup("go")) {
+            yield [[lookup("go"), "test", "-bench=.", "./..."]]
+        }
+    }
+    if (task == "benchmark") {
+        if ((name == "go") and lookup("go")) {
+            yield [[lookup("go"), "test", "-bench=.", "-run=^$", "./..."]]
+        }
+        if ((name == "rust") and lookup("cargo")) {
+            yield [[lookup("cargo"), "bench", "--workspace"]]
+        }
+        if ((name == "python") and (source != nothing)) {
+            vary source_path := Path(source)["expanduser"]()["resolve"]()
+            if lookup("pyperf") {
+                yield [[lookup("pyperf"), "timeit", "-s", "import runpy", "runpy.run_path(" ++ text(str(source_path)) ++ ")"]]
+            }
+            yield [[python, "-m", "timeit", "-n", "1", "-r", "3", "-s", "import runpy", "runpy.run_path(" ++ text(str(source_path)) ++ ")"]]
+        }
+    }
+    yield []
+}
+
+# @classmethod
+craft TaskEngine__plan_fleet(cls, workspace, repositories, task) {
+    # Build a deterministic task plan for each local repository without running it.
+    make workspace_root := Path(workspace)["expanduser"]()["resolve"]()
+    make candidates := []
+    make planned := []
+    make skipped := []
+    if (workspace_root / ".git")["exists"]() {
+        make _ := candidates["append"]([workspace_root["name"], workspace_root])
+    } else {
+        each _item in repositories {
+            vary candidate := (workspace_root / folder_name)
+            if candidate["is_symlink"]() {
+                make _ := skipped["append"]([name, "checkout path is a symlink"])
+                continue
+            }
+            make repo_root := candidate["resolve"]()
+            # py-try
+            make _ := repo_root["relative_to"](workspace_root)
+            # py-except ValueError
+            make _ := skipped["append"]([name, "checkout path escapes selected workspace"])
+            continue
+            make _ := candidates["append"]([name, repo_root])
+        }
+    }
+    # py-import: from .polyglot_studio import find_project_root
+    each _item in candidates {
+        if ((not repo_root["is_dir"]()) or (not (repo_root / ".git")["exists"]())) {
+            make _ := skipped["append"]([name, "not cloned"])
+            continue
+        }
+        make project_root := find_project_root(repo_root)
+        vary source := nothing
+        if ((name["casefold"]() == "reaper") and (task == "check")) {
+            vary candidate := ((project_root / "examples") / "flow.rpr")
+            if candidate["is_file"]() {
+                change source := candidate
+            }
+        }
+        # py-try
+        make commands := cls["plan"](project_root, task, source, lookup)
+        # py-except (EngineError, ValueError)
+        make _ := skipped["append"]([name, str(error)])
+        continue
+        if commands {
+            make _ := planned["append"]([name, project_root, commands])
+        } else {
+            make _ := skipped["append"]([name, "no safe native task was recognized"])
+        }
+    }
+    yield [planned, skipped]
+}
+
+# @staticmethod
+craft TaskEngine___project_type(root, source) {
+    if ((root / "pyproject.toml")["is_file"]() or (root / "requirements.txt")["is_file"]()) {
+        yield "python"
+    }
+    if (root / "Cargo.toml")["is_file"]() {
+        yield "rust"
+    }
+    if (root / "go.mod")["is_file"]() {
+        yield "go"
+    }
+    if (root / "package.json")["is_file"]() {
+        yield "node"
+    }
+    if ((root / "pom.xml")["is_file"]() or (root / "build.gradle")["is_file"]()) {
+        yield "java"
+    }
+    if (root / "build.gradle.kts")["is_file"]() {
+        yield "kotlin"
+    }
+    if (root / "Package.swift")["is_file"]() {
+        yield "swift"
+    }
+    if (root / "composer.json")["is_file"]() {
+        yield "php"
+    }
+    if (root / "Gemfile")["is_file"]() {
+        yield "ruby"
+    }
+    if (root / "mix.exs")["is_file"]() {
+        yield "elixir"
+    }
+    if (root / "rebar.config")["is_file"]() {
+        yield "erlang"
+    }
+    if (any(root["glob"]("*.csproj")) or any(root["glob"]("*.sln"))) {
+        yield "csharp"
+    }
+    if (root / "build.zig")["is_file"]() {
+        yield "zig"
+    }
+    if ((root / "CMakeLists.txt")["is_file"]() or (root / "Makefile")["is_file"]()) {
+        yield pick((root / "CMakeLists.txt")["is_file"](), "cmake", "c")
+    }
+    if (source != nothing) {
+        make detected := detect_source_language(Path(source))["casefold"]()
+        yield {"c#": "csharp", "javascript": "node", "typescript": "node", "c/c++ build": "cmake", "plain text": "unknown"}["get"](detected, detected)
+    }
+    yield "unknown"
+}
+
+craft detect_source_language(path) {
+    # py-import: from .polyglot_studio import detect_language
+    yield detect_language(path)
+}
+
+craft parse_diagnostics(output) {
+    # Normalize common GCC/Clang, Rust, Go, Python and TypeScript output lines.
+    make base := pick((root != nothing), Path(root)["resolve"](), nothing)
+    make patterns := [re["compile"]("^(.*?):(\\d+):(\\d+):\\s*(fatal error|error|warning|note):\\s*(.*)$", re["I"]), re["compile"]("^(.*?):(\\d+):\\s*(error|warning):\\s*(.*)$", re["I"]), re["compile"]("^(.+?)\\((\\d+),(\\d+)\\):\\s*(error|warning)\\s*[^:]*:\\s*(.*)$", re["I"]), re["compile"]("^(.+?):(\\d+):(\\d+):\\s*(error|warning)\\[([A-Z0-9_-]+)\\]:\\s*(.*)$", re["I"])]
+    make results := []
+    each line in output["splitlines"]() {
+        vary parsed := nothing
+        each _item in enumerate(patterns) {
+            vary match_py := pattern["match"](line["strip"]())
+            if (not match_py) {
+                continue
+            }
+            if (index == 0) {
+                # py-assign: filename, row, col, severity, message = match.groups()
+                vary _tmp_assign := match_py["groups"]()
+                make filename := _tmp_assign[0]
+                make row := _tmp_assign[1]
+                make col := _tmp_assign[2]
+                make severity := _tmp_assign[3]
+                make message := _tmp_assign[4]
+            } else {
+                if (index == 1) {
+                    # py-assign: filename, row, severity, message = match.groups()
+                    vary _tmp_assign := match_py["groups"]()
+                    make filename := _tmp_assign[0]
+                    make row := _tmp_assign[1]
+                    make severity := _tmp_assign[2]
+                    make message := _tmp_assign[3]
+                    make col := "1"
+                } else {
+                    if (index == 2) {
+                        # py-assign: filename, row, col, severity, message = match.groups()
+                        vary _tmp_assign := match_py["groups"]()
+                        make filename := _tmp_assign[0]
+                        make row := _tmp_assign[1]
+                        make col := _tmp_assign[2]
+                        make severity := _tmp_assign[3]
+                        make message := _tmp_assign[4]
+                    } else {
+                        # py-assign: filename, row, col, severity, _code, message = match.groups()
+                        vary _tmp_assign := match_py["groups"]()
+                        make filename := _tmp_assign[0]
+                        make row := _tmp_assign[1]
+                        make col := _tmp_assign[2]
+                        make severity := _tmp_assign[3]
+                        make _code := _tmp_assign[4]
+                        make message := _tmp_assign[5]
+                    }
+                }
+            }
+            change parsed := [filename, int(row), int(col), severity["casefold"](), message]
+            break
+        }
+        if (parsed == nothing) {
+            vary match_py := re["match"]("^\\s*File\\s+['\\\"](.+?)['\\\"],\\s+line\\s+(\\d+)", line)
+            if match_py {
+                change parsed := [match_py["group"](1), int(match_py["group"](2)), 1, "error", line["strip"]()]
+            }
+        }
+        if (parsed == nothing) {
+            vary match_py := re["match"]("^(.+?):(\\d+):\\s*(undefined:|cannot find|no required module provides|FAIL\\s)", line, re["I"])
+            if match_py {
+                change parsed := [match_py["group"](1), int(match_py["group"](2)), 1, "error", line["strip"]()]
+            }
+        }
+        if (parsed == nothing) {
+            continue
+        }
+        # py-assign: filename, row, col, severity, message = parsed
+        vary _tmp_assign := parsed
+        make filename := _tmp_assign[0]
+        make row := _tmp_assign[1]
+        make col := _tmp_assign[2]
+        make severity := _tmp_assign[3]
+        make message := _tmp_assign[4]
+        vary path := Path(filename)
+        if ((base != nothing) and (not path["is_absolute"]())) {
+            change path := (base / path)["resolve"]()
+        }
+        make _ := results["append"](Diagnostic(str(path), row, col, severity, message, source))
+    }
+    yield results
+}
+
+craft workspace_dependencies(workspace) {
+    # Read local dependency manifests only; never contacts registries.
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    make repositories := [root]
+    if (not (root / ".git")["exists"]()) {
+        make _ := repositories["extend"]("(path for path in sorted(root.iterdir())[:max_repositories] if path.is_dir() and (not path.is_symlink()) and (path / '.git').exists())")
+    }
+    make found := []
+    craft add(repo, manager, name, version, manifest) {
+        if (not name) {
+            yield nothing
+        }
+        if isinstance(version, dict) {
+            change version := (version["get"]("version") or version["get"]("path") or version["get"]("git") or "*")
+        }
+        make _ := found["append"](Dependency(repo["name"], manager, str(name), str((version or "*")), manifest["relative_to"](repo)["as_posix"]()))
+    }
+
+    each repo in repositories[slice_range(0, max_repositories)] {
+        make package := (repo / "package.json")
+        if package["is_file"]() {
+            vary data := _load_json(package)
+            each section in ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] {
+                each _item in (data["get"](section, {}) or {})["items"]() {
+                    make _ := add(repo, "npm", name, version, package)
+                }
+            }
+        }
+        make cargo := (repo / "Cargo.toml")
+        if cargo["is_file"]() {
+            # py-try
+            vary data := _parse_toml(cargo)
+            each section in ["dependencies", "dev-dependencies", "build-dependencies"] {
+                each _item in (data["get"](section, {}) or {})["items"]() {
+                    make _ := add(repo, "cargo", name, version, cargo)
+                }
+            }
+            # py-except (EngineError, ValueError)
+            make _ := add(repo, "cargo", "[manifest parse error] " ++ text(error), "", cargo)
+        }
+        make pyproject := (repo / "pyproject.toml")
+        if pyproject["is_file"]() {
+            # py-try
+            vary data := _parse_toml(pyproject)
+            make dependencies := data["get"]("project", {})["get"]("dependencies", [])
+            each entry in dependencies {
+                vary name := re["split"]("[<>=!~;\\[]", str(entry), 1)[0]["strip"]()
+                make _ := add(repo, "pypi", name, (str(entry)[slice_range(len(name), nothing)]["strip"]() or "*"), pyproject)
+            }
+            make optional := data["get"]("project", {})["get"]("optional-dependencies", {})
+            each _item in optional["items"]() {
+                each entry in entries {
+                    vary name := re["split"]("[<>=!~;\\[]", str(entry), 1)[0]["strip"]()
+                    make _ := add(repo, "pypi:" ++ text(group), name, (str(entry)[slice_range(len(name), nothing)]["strip"]() or "*"), pyproject)
+                }
+            }
+            # py-except (EngineError, ValueError)
+            make _ := add(repo, "pypi", "[manifest parse error] " ++ text(error), "", pyproject)
+        }
+        make req := (repo / "requirements.txt")
+        if req["is_file"]() {
+            each line in _bounded_manifest(req)["splitlines"]() {
+                change line := line["split"]("#", 1)[0]["strip"]()
+                if (line and (not line["startswith"](["-", "http:", "https:"]))) {
+                    vary name := re["split"]("[<>=!~;\\[]", line, 1)[0]["strip"]()
+                    make _ := add(repo, "pypi", name, (line[slice_range(len(name), nothing)]["strip"]() or "*"), req)
+                }
+            }
+        }
+        make go_mod := (repo / "go.mod")
+        if go_mod["is_file"]() {
+            make text := _bounded_manifest(go_mod)
+            each match_py in re["finditer"]("(?m)^\\s*([A-Za-z0-9._~/-]+)\\s+(v[^\\s]+)", text) {
+                make _ := add(repo, "go", match_py["group"](1), match_py["group"](2), go_mod)
+            }
+        }
+        make composer := (repo / "composer.json")
+        if composer["is_file"]() {
+            vary data := _load_json(composer)
+            each section in ["require", "require-dev"] {
+                each _item in (data["get"](section, {}) or {})["items"]() {
+                    if (name != "php") {
+                        make _ := add(repo, "composer", name, version, composer)
+                    }
+                }
+            }
+        }
+        make gemfile_lock := (repo / "Gemfile.lock")
+        if gemfile_lock["is_file"]() {
+            each match_py in re["finditer"]("(?m)^\\s{4}([A-Za-z0-9_.-]+) \\(([^)]+)\\)", _bounded_manifest(gemfile_lock)) {
+                make _ := add(repo, "bundler", match_py["group"](1), match_py["group"](2), gemfile_lock)
+            }
+        }
+        make csproj_files := list(repo["glob"]("*.csproj"))
+        each csproj in csproj_files {
+            # py-try
+            make tree := ET["fromstring"](_bounded_manifest(csproj))
+            each item in tree["iter"]() {
+                if item["tag"]["endswith"]("PackageReference") {
+                    make _ := add(repo, "nuget", item["attrib"]["get"]("Include", ""), item["attrib"]["get"]("Version", "*"), csproj)
+                }
+            }
+            # py-except (ET.ParseError, EngineError)
+            make _ := add(repo, "nuget", "[manifest parse error] " ++ text(error), "", csproj)
+        }
+    }
+    make unique := "{(item.repository, item.manager, item.name, item.version, item.manifest): item for item in found}"
+    yield sorted(unique["values"](), "lambda item: (item.repository.casefold(), item.manager, item.name.casefold())")
+}
+
+craft workspace_health(workspace) {
+    # Produce bounded structural facts without running any project command.
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    make report := {"workspace": str(root), "repositories": 0, "source_files": 0, "test_files": 0, "manifests": 0, "readmes": 0, "ci_workflows": 0, "todo_markers": 0}
+    make repositories := [root]
+    if (not (root / ".git")["exists"]()) {
+        make _ := repositories["extend"]("(path for path in sorted(root.iterdir())[:50] if path.is_dir() and (not path.is_symlink()) and (path / '.git').exists())")
+    }
+    # py-assign: report['repositories'] = len(repositories)
+    vary _tmp_assign := len(repositories)
+    each repo in repositories {
+        each _item in os["walk"](repo) {
+            # py-assign: dirs[:] = [name for name in dirs if name not in {'.git', 'node_modules', 'build', 'dist', 'target', '.venv', '__pycache__'}]
+            change _tmp_assign := "[name for name in dirs if name not in {'.git', 'node_modules', 'build', 'dist', 'target', '.venv', '__pycache__'}]"
+            each filename in files {
+                make path := (Path(current) / filename)
+                make suffix := path["suffix"]["casefold"]()
+                if (filename["casefold"]() in ["pyproject.toml", "cargo.toml", "go.mod", "package.json", "cmakelists.txt", "pom.xml", "composer.json", "gemfile", "build.gradle", "build.gradle.kts", "package.swift", ".vhs-ide.json"]) {
+                    # py-aug: report['manifests'] += 1
+                }
+                if filename["casefold"]()["startswith"]("readme") {
+                    # py-aug: report['readmes'] += 1
+                }
+                if (suffix in [".py", ".c", ".h", ".cpp", ".cc", ".rs", ".go", ".ts", ".tsx", ".js", ".java", ".kt", ".swift", ".php", ".lua", ".zig", ".rpr", ".ka"]) {
+                    # py-aug: report['source_files'] += 1
+                    if (("test" in filename["casefold"]()) or ("spec" in filename["casefold"]()) or ("test" in Path(current)["parts"])) {
+                        # py-aug: report['test_files'] += 1
+                    }
+                    # py-try
+                    if (path["stat"]()["st_size"] <= 500000) {
+                        make text := path["read_text"]("utf-8", "ignore")
+                        # py-aug: report['todo_markers'] += len(re.findall('\\b(?:TODO|FIXME|XXX)\\b', text))
+                    }
+                    # py-except OSError
+                    # pass
+                }
+                if ((path["name"] == "ci.yml") and (".github" in path["parts"])) {
+                    # py-aug: report['ci_workflows'] += 1
+                }
+            }
+        }
+    }
+    yield report
+}

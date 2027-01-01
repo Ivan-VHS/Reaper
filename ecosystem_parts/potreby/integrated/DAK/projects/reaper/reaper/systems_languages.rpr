@@ -1,0 +1,169 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/systems_languages.py
+# Target language: Reaper (.rpr)
+
+# Read-only 66-slot systems-language and toolchain capability matrix.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, shutil, sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "systems-language-matrix/v1"
+make EXPECTED_COUNT := 66
+craft load_matrix(path) {
+    make source := pick((path != nothing), Path(path), Path(__file__)["with_name"]("systems_languages.json"))
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read systems-language matrix: {error}') from error
+    make _ := validate_matrix(data)
+    yield data
+}
+
+craft validate_matrix(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA}')
+    }
+    # py-assign: languages, profiles = (data.get('languages'), data.get('profiles'))
+    vary _tmp_assign := [data["get"]("languages"), data["get"]("profiles")]
+    make languages := _tmp_assign[0]
+    make profiles := _tmp_assign[1]
+    if ((not isinstance(languages, list)) or (len(languages) != EXPECTED_COUNT)) {
+        # py-stmt: raise ValueError('catalogue must contain exactly 66 entries')
+    }
+    if ((not isinstance(profiles, dict)) or (not profiles)) {
+        # py-stmt: raise ValueError('profiles must be a non-empty object')
+    }
+    # py-assign: ids, indices = (set(), set())
+    change _tmp_assign := [set(), set()]
+    make ids := _tmp_assign[0]
+    make indices := _tmp_assign[1]
+    each item in languages {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError('language entries must be objects')
+        }
+        # py-assign: identifier, index = (item.get('id'), item.get('index'))
+        change _tmp_assign := [item["get"]("id"), item["get"]("index")]
+        make identifier := _tmp_assign[0]
+        make index := _tmp_assign[1]
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate language id: {identifier!r}')
+        }
+        if ((type(index) != int) or (not ((1 <= index) and (index <= 66))) or (index in indices)) {
+            # py-stmt: raise ValueError(f'invalid or duplicate source index: {index!r}')
+        }
+        each field in ["name", "family", "status"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field])) {
+                # py-stmt: raise ValueError(f'{identifier}: missing {field}')
+            }
+        }
+        each field in ["commands", "tags"] {
+            make values := item["get"](field)
+            if ((not isinstance(values, list)) or ((field == "tags") and (not values)) or (not all("(isinstance(v, str) and v for v in values)"))) {
+                # py-stmt: raise ValueError(f'{identifier}: invalid {field}')
+            }
+        }
+        make _ := ids["add"](identifier)
+        make _ := indices["add"](index)
+    }
+    if (indices != set(range(1, 67))) {
+        # py-stmt: raise ValueError('source indices must cover 1..66')
+    }
+    each item in languages {
+        make alias := item["get"]("alias_of")
+        if ((alias != nothing) and (not (alias in ids))) {
+            # py-stmt: raise ValueError(f"{item['id']}: alias points to unknown id {alias!r}")
+        }
+    }
+    each _item in profiles["items"]() {
+        if ((not isinstance(name, str)) or (not isinstance(tags, list)) or (not tags)) {
+            # py-stmt: raise ValueError(f'invalid profile {name!r}')
+        }
+    }
+    yield len(languages)
+}
+
+craft find_toolchains(item, which) {
+    yield "{command: path for command in item['commands'] if (path := which(command))}"
+}
+
+craft describe_toolchain(item, which) {
+    make found := find_toolchains(item, which)
+    yield [pick(found, "available", pick(item["commands"], "not-found", "not-probed")), found]
+}
+
+craft select_languages(data, profile, tags, available_only, which) {
+    if ((profile != nothing) and (not (profile in data["profiles"]))) {
+        # py-stmt: raise ValueError(f'unknown project profile: {profile}')
+    }
+    make preferred := pick(profile, set(data["profiles"]["get"](profile, [])), set())
+    make result := []
+    each source in data["languages"] {
+        make item := dict(source)
+        make item_tags := set(item["tags"])
+        if (tags and (not item_tags["intersection"](tags))) {
+            continue
+        }
+        make score := len(item_tags["intersection"](preferred))
+        if (profile and (not score)) {
+            continue
+        }
+        # py-assign: state, found = describe_toolchain(item, which)
+        vary _tmp_assign := describe_toolchain(item, which)
+        make state := _tmp_assign[0]
+        make found := _tmp_assign[1]
+        if (available_only and (state != "available")) {
+            continue
+        }
+        make _ := item["update"](score, state, found)
+        make _ := result["append"](item)
+    }
+    if profile {
+        make _ := result["sort"]("lambda item: (-item['profile_score'], item['index'])")
+    }
+    yield result
+}
+
+craft render_text(items) {
+    make lines := ["Systems language matrix: " ++ text(len(items)) ++ " result(s)", ("-" * 100)]
+    each item in items {
+        make detail := (", "["join"]("(f'{key}={value}' for key, value in item['toolchains_found'].items())") or item["toolchain_state"])
+        make score := pick(item["profile_score"], " | profile score " ++ text(item["profile_score"]), "")
+        make _ := lines["append"](text(item["index"]) ++ ". " ++ text(item["name"]) ++ " [" ++ text(item["family"]) ++ "/" ++ text(item["status"]) ++ "] | toolchain: " ++ text(detail) ++ text(score) ++ "\n    features: " ++ text(", "["join"](item["tags"])))
+    }
+    make _ := lines["append"]("PATH-only probe: no compiler execution, installation, compilation, dynamic loading, or source modification.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv, matrix_path) {
+    make parser := argparse["ArgumentParser"]("Inspect systems-language toolchains and rank capability profiles.")
+    make _ := parser["add_argument"]("--verify", "store_true", "validate all 66 catalogue positions")
+    make _ := parser["add_argument"]("--profile", ["pytyliki", "reaper", "oplague"])
+    make _ := parser["add_argument"]("--tag", "comma-separated capability tags")
+    make _ := parser["add_argument"]("--available-only", "store_true")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := load_matrix(matrix_path)
+    if args["verify"] {
+        make aliases := sum("(bool(item.get('alias_of')) for item in data['languages'])")
+        emit "Systems language matrix: PASS (" ++ text(len(data["languages"])) ++ " slots; " ++ text((66 - aliases)) ++ " canonical entries; " ++ text(aliases) ++ " aliases)"
+        yield 0
+    }
+    make tags := pick(args["tag"], "{part.strip() for part in args.tag.split(',') if part.strip()}", nothing)
+    if (args["tag"] and (not tags)) {
+        make _ := parser["error"]("--tag requires a non-empty tag")
+    }
+    make items := select_languages(data, args["profile"], tags, args["available_only"])
+    if args["json"] {
+        emit json["dumps"]({"schema": SCHEMA, "profile": args["profile"], "results": items}, false, 2)
+    } else {
+        emit render_text(items)
+    }
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "systems-language-matrix: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

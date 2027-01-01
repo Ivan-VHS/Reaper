@@ -1,0 +1,7 @@
+# Unsigned addition saturated at UINT64_MAX.
+module native.add_sat;
+target x86_64;
+
+fn add_sat(left: u64, right: u64) -> u64 effects(pure) {
+    return add.sat(left, right);
+}

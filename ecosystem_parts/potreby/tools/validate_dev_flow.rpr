@@ -1,0 +1,98 @@
+# Converted from Python: tools/validate_dev_flow.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby's checked-in GitHub delivery-policy contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft read_text(relative) {
+    yield (ROOT / relative)["read_text"]("utf-8")
+}
+
+craft main() {
+    make ruleset := json["loads"](read_text(".github/rulesets/potreby-main.json"))
+    make conditions := ruleset["get"]("conditions", {})["get"]("ref_name", {})
+    if (ruleset["get"]("target") != "branch") {
+        # py-stmt: raise SystemExit('ruleset target must remain branch')
+    }
+    if ((conditions["get"]("include") != ["~DEFAULT_BRANCH"]) or (conditions["get"]("exclude") != [])) {
+        # py-stmt: raise SystemExit('ruleset must target only ~DEFAULT_BRANCH; never use ~ALL')
+    }
+    make rules := ruleset["get"]("rules", [])
+    make by_type := "{rule.get('type'): rule.get('parameters', {}) for rule in rules}"
+    if (set(by_type) != ["required_status_checks", "pull_request", "deletion", "non_fast_forward"]) {
+        # py-stmt: raise SystemExit('ruleset contains an unexpected rule set; review before applying')
+    }
+    make status := by_type["required_status_checks"]
+    make required := status["get"]("required_status_checks", [])
+    if ("[item.get('context') for item in required]" != ["Potreby Fast Gate"]) {
+        # py-stmt: raise SystemExit('Potreby Fast Gate must be the single required status check')
+    }
+    if (required[0]["get"]("integration_id") != 15368) {
+        # py-stmt: raise SystemExit('required status check must be issued by the GitHub Actions app (15368)')
+    }
+    if (status["get"]("strict_required_status_checks_policy") != true) {
+        # py-stmt: raise SystemExit('main must require an up-to-date fast-gate result')
+    }
+    if ("required_deployments" in by_type) {
+        # py-stmt: raise SystemExit('post-merge github-pages deployment must not gate PR merge')
+    }
+    make pull_request := by_type["pull_request"]
+    if (pull_request["get"]("required_approving_review_count") != 0) {
+        # py-stmt: raise SystemExit('single-maintainer workflow currently expects zero required approvals')
+    }
+    if (pull_request["get"]("required_review_thread_resolution") != true) {
+        # py-stmt: raise SystemExit('all review conversations must be resolved')
+    }
+    if (pull_request["get"]("allowed_merge_methods") != ["squash"]) {
+        # py-stmt: raise SystemExit('main must allow squash merges only')
+    }
+    if (ruleset["get"]("bypass_actors") != []) {
+        # py-stmt: raise SystemExit('do not add ruleset bypass actors')
+    }
+    make fast_gate := read_text(".github/workflows/pr-fast-gate.yml")
+    if (not ("name: Potreby Pull Request Gate" in fast_gate)) {
+        # py-stmt: raise SystemExit('fast-gate workflow name changed without updating automation')
+    }
+    if ((not ("name: Potreby Fast Gate" in fast_gate)) or (not ("merge_group:" in fast_gate))) {
+        # py-stmt: raise SystemExit('stable fast-gate check or merge_group support is missing')
+    }
+    make auto_merge := read_text(".github/workflows/auto-merge.yml")
+    if ((not ("pull_request_target:" in auto_merge)) or (not ("automerge" in auto_merge))) {
+        # py-stmt: raise SystemExit('opt-in auto-merge must be explicit')
+    }
+    if ("actions/checkout" in auto_merge) {
+        # py-stmt: raise SystemExit('auto-merge workflow must never check out or execute PR source')
+    }
+    if ((not ("checks.listForRef" in auto_merge)) or (not ("check.head_sha === pr.head.sha" in auto_merge))) {
+        # py-stmt: raise SystemExit('auto-merge must require a successful check on the exact current PR head SHA')
+    }
+    if (not ("check.app?.id === 15368" in auto_merge)) {
+        # py-stmt: raise SystemExit('auto-merge must require a check published by GitHub Actions')
+    }
+    if (not ("labels.has(\"full-ci\")" in auto_merge)) {
+        # py-stmt: raise SystemExit('deep-CI PRs must require manual merge')
+    }
+    if (not ("unresolvedThread" in auto_merge)) {
+        # py-stmt: raise SystemExit('unresolved review threads must block auto-merge')
+    }
+    if ("contents: write" in auto_merge) {
+        # py-stmt: raise SystemExit('auto-merge token must not have contents:write')
+    }
+    make labels := json["loads"](read_text(".github/labels.json"))
+    make label_names := "{item.get('name') for item in labels}"
+    if (not ["automerge", "full-ci"]["issubset"](label_names)) {
+        # py-stmt: raise SystemExit('automerge and full-ci opt-in labels must be defined')
+    }
+    make full_ci := read_text(".github/workflows/ci.yml")
+    if (not ("full-ci" in full_ci)) {
+        # py-stmt: raise SystemExit('deep CI must remain opt-in for pull requests')
+    }
+    emit "POTREBY_DEV_FLOW_CONTRACT:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,254 @@
+# Converted from Kotlin: mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/AnthemInstallerCenter.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import androidx.compose.foundation.BorderStroke
+# kt: import androidx.compose.foundation.layout.Arrangement
+# kt: import androidx.compose.foundation.layout.Column
+# kt: import androidx.compose.foundation.layout.Row
+# kt: import androidx.compose.foundation.layout.Spacer
+# kt: import androidx.compose.foundation.layout.fillMaxWidth
+# kt: import androidx.compose.foundation.layout.height
+# kt: import androidx.compose.foundation.layout.heightIn
+# kt: import androidx.compose.foundation.layout.padding
+# kt: import androidx.compose.foundation.rememberScrollState
+# kt: import androidx.compose.foundation.shape.RoundedCornerShape
+# kt: import androidx.compose.foundation.verticalScroll
+# kt: import androidx.compose.material3.Button
+# kt: import androidx.compose.material3.ButtonDefaults
+# kt: import androidx.compose.material3.Card
+# kt: import androidx.compose.material3.CardDefaults
+# kt: import androidx.compose.material3.OutlinedButton
+# kt: import androidx.compose.material3.Text
+# kt: import androidx.compose.runtime.Composable
+# kt: import androidx.compose.runtime.getValue
+# kt: import androidx.compose.runtime.mutableStateOf
+# kt: import androidx.compose.runtime.remember
+# kt: import androidx.compose.runtime.saveable.rememberSaveable
+# kt: import androidx.compose.runtime.setValue
+# kt: import androidx.compose.ui.Alignment
+# kt: import androidx.compose.ui.Modifier
+# kt: import androidx.compose.ui.graphics.Color
+# kt: import androidx.compose.ui.text.font.FontWeight
+# kt: import androidx.compose.ui.unit.dp
+# kt: import androidx.compose.ui.unit.sp
+
+# kt: private data class InstallerChoice(
+    # kt: val id: String,
+    # kt: val title: String,
+    # kt: val mark: String,
+    # kt: val state: String,
+    # kt: val description: String
+# kt: )
+
+# kt: @Composable
+craft AnthemInstallerCenter(onBack) {
+    # kt: var selectedId by rememberSaveable { mutableStateOf("android") }
+    # kt: var notice by remember {
+        # kt: mutableStateOf("Choose an option to review. This does not change the device boot menu.")
+    }
+
+    make yellow := Color(0xFFFFDB00)
+    make ink := Color(0xFF111111)
+    make muted := Color(0xFF686861)
+    make surface := Color(0xFFF9F8F4)
+    make raised := Color(0xFFF0EFEA)
+    make border := Color(0xFFD4D3CC)
+
+    make choices := listOf(
+        # kt: InstallerChoice(
+            # kt: id = "dak",
+            # kt: title = "DAK",
+            # kt: mark = "D",
+            # kt: state = "DESKTOP / PC",
+            # kt: description = "The x86_64 desktop system. Review PC boot media and host requirements."
+        # kt: ),
+        # kt: InstallerChoice(
+            # kt: id = "anthem",
+            # kt: title = "DAK ANTHEM",
+            # kt: mark = "A",
+            # kt: state = "MOBILE / PHONE",
+            # kt: description = "The mobile system. An exact device port, signed image and verified recovery path are required."
+        # kt: ),
+        # kt: InstallerChoice(
+            # kt: id = "android",
+            # kt: title = "ANDROID",
+            # kt: mark = "◉",
+            # kt: state = "CURRENT SYSTEM",
+            # kt: description = "Keep the Android system already installed on this phone."
+        # kt: ),
+        # kt: InstallerChoice(
+            # kt: id = "recovery",
+            # kt: title = "RECOVERY",
+            # kt: mark = "↶",
+            # kt: state = "RESTORE PATH REQUIRED",
+            # kt: description = "Review the rescue or return-to-stock environment for the exact model and firmware."
+        # kt: )
+    # kt: )
+    make chosen := choices.first { it.id == selectedId }
+
+    # kt: Column(
+        # kt: modifier = Modifier
+            # kt: .fillMaxWidth()
+            # kt: .heightIn(max = 640.dp)
+            # kt: .verticalScroll(rememberScrollState()),
+        # kt: verticalArrangement = Arrangement.spacedBy(10.dp)
+    # kt: ) {
+        # kt: Card(
+            # kt: modifier = Modifier.fillMaxWidth(),
+            # kt: shape = RoundedCornerShape(16.dp),
+            # kt: border = BorderStroke(1.dp, border),
+            # kt: colors = CardDefaults.cardColors(containerColor = surface)
+        # kt: ) {
+            # kt: Column(
+                # kt: modifier = Modifier.padding(18.dp),
+                # kt: verticalArrangement = Arrangement.spacedBy(8.dp)
+            # kt: ) {
+                # kt: Text(
+                    # kt: "DAK / SYSTEM LAUNCHER",
+                    # kt: color = yellow,
+                    # kt: fontSize = 9.sp,
+                    # kt: fontWeight = FontWeight.Bold,
+                    # kt: letterSpacing = 1.2.sp
+                # kt: )
+                # kt: Text(
+                    # kt: "Two systems.\nOne launch deck.",
+                    # kt: color = ink,
+                    # kt: fontSize = 24.sp,
+                    # kt: lineHeight = 27.sp,
+                    # kt: fontWeight = FontWeight.Black
+                # kt: )
+                # kt: Text(
+                    # kt: "Select DAK for PC or DAK ANTHEM for mobile. This screen is a local preview until a qualified native boot manager is available.",
+                    # kt: color = muted,
+                    # kt: fontSize = 11.sp,
+                    # kt: lineHeight = 16.sp
+                # kt: )
+                # kt: Row(
+                    # kt: modifier = Modifier.fillMaxWidth(),
+                    # kt: horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    # kt: verticalAlignment = Alignment.CenterVertically
+                # kt: ) {
+                    # kt: Text("MATTE BLACK", color = muted, fontSize = 8.sp, letterSpacing = 1.sp)
+                    # kt: Spacer(Modifier.weight(1f))
+                    # kt: Text("CHALK WHITE", color = muted, fontSize = 8.sp, letterSpacing = 1.sp)
+                    # kt: Text("·", color = yellow, fontSize = 12.sp)
+                    # kt: Text("WARM YELLOW", color = yellow, fontSize = 8.sp, letterSpacing = 1.sp)
+                }
+            }
+        }
+
+        # kt: Text(
+            # kt: "CHOOSE A SYSTEM",
+            # kt: color = muted,
+            # kt: fontSize = 9.sp,
+            # kt: fontWeight = FontWeight.Bold,
+            # kt: letterSpacing = 1.3.sp
+        # kt: )
+
+        # kt: choices.forEach { choice ->
+            make active := choice.id == selectedId
+            # kt: Card(
+                # kt: onClick = {
+                    # kt: selectedId = choice.id
+                    # kt: notice = choice.title + " selected for review only. The device boot manager is not connected."
+                # kt: },
+                # kt: modifier = Modifier.fillMaxWidth(),
+                # kt: shape = RoundedCornerShape(12.dp),
+                # kt: border = BorderStroke(1.dp, if (active) yellow else border),
+                # kt: colors = CardDefaults.cardColors(
+                    # kt: containerColor = if (active) Color(0xFFFFF4A8) else raised
+                # kt: )
+            # kt: ) {
+                # kt: Row(
+                    # kt: modifier = Modifier
+                        # kt: .fillMaxWidth()
+                        # kt: .padding(14.dp),
+                    # kt: horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    # kt: verticalAlignment = Alignment.CenterVertically
+                # kt: ) {
+                    # kt: Card(
+                        # kt: shape = RoundedCornerShape(9.dp),
+                        # kt: border = BorderStroke(1.dp, if (active) yellow else border),
+                        # kt: colors = CardDefaults.cardColors(
+                            # kt: containerColor = if (active) yellow else Color(0xFFFFFFFF)
+                        # kt: )
+                    # kt: ) {
+                        # kt: Text(
+                            # kt: choice.mark,
+                            # kt: modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            # kt: color = if (active) Color(0xFF171812) else ink,
+                            # kt: fontSize = 16.sp,
+                            # kt: fontWeight = FontWeight.Black
+                        # kt: )
+                    }
+                    # kt: Column(
+                        # kt: modifier = Modifier.weight(1f),
+                        # kt: verticalArrangement = Arrangement.spacedBy(4.dp)
+                    # kt: ) {
+                        # kt: Text(
+                            # kt: choice.title,
+                            # kt: color = if (active) yellow else ink,
+                            # kt: fontSize = 13.sp,
+                            # kt: fontWeight = FontWeight.Bold,
+                            # kt: letterSpacing = .35.sp
+                        # kt: )
+                        # kt: Text(
+                            # kt: choice.state,
+                            # kt: color = if (active) yellow else muted,
+                            # kt: fontSize = 8.sp,
+                            # kt: fontWeight = FontWeight.Bold,
+                            # kt: letterSpacing = .8.sp
+                        # kt: )
+                        # kt: Text(
+                            # kt: choice.description,
+                            # kt: color = muted,
+                            # kt: fontSize = 10.sp,
+                            # kt: lineHeight = 14.sp
+                        # kt: )
+                    }
+                }
+            }
+        }
+
+        # kt: Card(
+            # kt: modifier = Modifier.fillMaxWidth(),
+            # kt: shape = RoundedCornerShape(12.dp),
+            # kt: border = BorderStroke(1.dp, border),
+            # kt: colors = CardDefaults.cardColors(containerColor = surface)
+        # kt: ) {
+            # kt: Column(
+                # kt: Modifier.padding(14.dp),
+                # kt: verticalArrangement = Arrangement.spacedBy(7.dp)
+            # kt: ) {
+                # kt: Text("INSTALLATION STATUS", color = yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                # kt: Text("NATIVE BOOT MANAGER OFFLINE", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                # kt: Text(
+                    # kt: "No device port, verified boot image or hardware writer is connected. Unlock, flash, partition and boot-slot operations are unavailable.",
+                    # kt: color = muted,
+                    # kt: fontSize = 10.sp,
+                    # kt: lineHeight = 15.sp
+                # kt: )
+            }
+        }
+
+        # kt: Text(notice, color = muted, fontSize = 10.sp, lineHeight = 15.sp)
+        # kt: Button(
+            # kt: onClick = {
+                # kt: notice = chosen.title + " is the current preview selection. No installation or reboot action was performed."
+            # kt: },
+            # kt: modifier = Modifier.fillMaxWidth(),
+            # kt: colors = ButtonDefaults.buttonColors(
+                # kt: containerColor = yellow,
+                # kt: contentColor = Color(0xFF11120F)
+            # kt: )
+        # kt: ) {
+            # kt: Text("REVIEW " + chosen.title, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+        }
+        # kt: OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            # kt: Text("RETURN TO MODULES")
+        }
+        # kt: Spacer(Modifier.height(4.dp))
+    }
+}

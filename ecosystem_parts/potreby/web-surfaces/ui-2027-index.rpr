@@ -1,0 +1,67 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.potreby.ui-2027-index",
+        "POTREBY / Tactical Fighting · UI Shell 2027", "desktop", 1280, 720,
+        "potreby-arena-2027", "grid",
+        [
+            ["potreby.ui27.root", "", "window", "root", "POTREBY tactical fighting workbench", "", "visible", 0, "potreby.session"],
+            ["potreby.ui27.header", "potreby.ui27.root", "header", "topbar", "POTREBY workspace header", "", "visible", 0, ""],
+            ["potreby.ui27.brand", "potreby.ui27.header", "brand", "topbar", "POTREBY Tactical Fighting", "", "visible", 0, ""],
+            ["potreby.ui27.sidebar", "potreby.ui27.root", "navigation", "sidebar", "Workspace navigation", "", "visible", 0, ""],
+            ["potreby.ui27.nav.fight", "potreby.ui27.sidebar", "nav_item", "navigation", "Fight desk", "potreby.ui27.nav.fight", "selected", 1, ""],
+            ["potreby.ui27.nav.fighters", "potreby.ui27.sidebar", "nav_item", "navigation", "Fighter select", "potreby.ui27.nav.fighters", "visible", 2, ""],
+            ["potreby.ui27.nav.plan", "potreby.ui27.sidebar", "nav_item", "navigation", "Planning", "potreby.ui27.nav.plan", "visible", 3, ""],
+            ["potreby.ui27.nav.arena", "potreby.ui27.sidebar", "nav_item", "navigation", "Arena", "potreby.ui27.nav.arena", "visible", 4, ""],
+            ["potreby.ui27.nav.training", "potreby.ui27.sidebar", "nav_item", "navigation", "Training", "potreby.ui27.nav.training", "visible", 5, ""],
+            ["potreby.ui27.nav.gallery", "potreby.ui27.sidebar", "nav_item", "navigation", "Gallery", "potreby.ui27.nav.gallery", "visible", 6, ""],
+            ["potreby.ui27.nav.log", "potreby.ui27.sidebar", "nav_item", "navigation", "Match log", "potreby.ui27.nav.log", "visible", 7, ""],
+            ["potreby.ui27.nav.settings", "potreby.ui27.sidebar", "nav_item", "navigation", "Settings", "potreby.ui27.nav.settings", "visible", 8, ""],
+            ["potreby.ui27.main", "potreby.ui27.root", "workspace_grid", "content", "Fight desk workspace", "", "visible", 0, "potreby.view.fight"],
+            ["potreby.ui27.heading", "potreby.ui27.main", "header", "primary", "Plan the sequence. Read the board. Resolve.", "", "visible", 0, ""],
+            ["potreby.ui27.phase", "potreby.ui27.main", "stat_card", "primary", "Active round and phase", "", "visible", 0, "combat.phase"],
+            ["potreby.ui27.player", "potreby.ui27.main", "metric", "primary", "Player status and score", "", "visible", 0, "combat.player"],
+            ["potreby.ui27.opponent", "potreby.ui27.main", "metric", "primary", "Opponent status and score", "", "visible", 0, "combat.opponent"],
+            ["potreby.ui27.board", "potreby.ui27.main", "workspace_grid", "primary", "Eight-cell tactical board", "", "visible", 0, "combat.cells"],
+            ["potreby.ui27.cell.01", "potreby.ui27.board", "tile", "primary", "Cell 01 · hand attack", "potreby.ui27.cell.01", "visible", 9, "combat.cells.0"],
+            ["potreby.ui27.cell.02", "potreby.ui27.board", "tile", "primary", "Cell 02 · foot attack", "potreby.ui27.cell.02", "visible", 10, "combat.cells.1"],
+            ["potreby.ui27.cell.03", "potreby.ui27.board", "tile", "primary", "Cell 03 · guard", "potreby.ui27.cell.03", "visible", 11, "combat.cells.2"],
+            ["potreby.ui27.cell.04", "potreby.ui27.board", "tile", "primary", "Cell 04 · hand attack", "potreby.ui27.cell.04", "visible", 12, "combat.cells.3"],
+            ["potreby.ui27.cell.05", "potreby.ui27.board", "tile", "primary", "Cell 05 · foot attack", "potreby.ui27.cell.05", "visible", 13, "combat.cells.4"],
+            ["potreby.ui27.cell.06", "potreby.ui27.board", "tile", "primary", "Cell 06 · guard", "potreby.ui27.cell.06", "visible", 14, "combat.cells.5"],
+            ["potreby.ui27.cell.07", "potreby.ui27.board", "tile", "primary", "Cell 07 · hand attack", "potreby.ui27.cell.07", "visible", 15, "combat.cells.6"],
+            ["potreby.ui27.cell.08", "potreby.ui27.board", "tile", "primary", "Cell 08 · guard", "potreby.ui27.cell.08", "visible", 16, "combat.cells.7"],
+            ["potreby.ui27.controls", "potreby.ui27.main", "button", "toolbar", "Commit tactical plan", "potreby.ui27.resolve", "visible", 17, "combat.plan"],
+            ["potreby.ui27.log", "potreby.ui27.main", "history_list", "secondary", "Match history and event log", "", "visible", 0, "combat.history"],
+            ["potreby.ui27.status", "potreby.ui27.root", "status_bar", "status", "Local preview and native game host status", "", "visible", 0, "system.status"]
+        ],
+        [
+            ["potreby.ui27.nav.fight", "navigate", "ui.navigate", false, "Alt+1", "view.fight"],
+            ["potreby.ui27.nav.fighters", "navigate", "ui.navigate", false, "Alt+2", "view.fighters"],
+            ["potreby.ui27.nav.plan", "navigate", "ui.navigate", false, "Alt+3", "view.planning"],
+            ["potreby.ui27.nav.arena", "navigate", "ui.navigate", false, "Alt+4", "view.arena"],
+            ["potreby.ui27.nav.training", "navigate", "ui.navigate", false, "", "view.training"],
+            ["potreby.ui27.nav.gallery", "navigate", "ui.navigate", false, "", "view.gallery"],
+            ["potreby.ui27.nav.log", "navigate", "ui.navigate", false, "", "view.match-log"],
+            ["potreby.ui27.nav.settings", "navigate", "ui.navigate", false, "", "view.settings"],
+            ["potreby.ui27.cell.01", "adjust", "ui.write", false, "1", "combat.cells.0"],
+            ["potreby.ui27.cell.02", "adjust", "ui.write", false, "2", "combat.cells.1"],
+            ["potreby.ui27.cell.03", "adjust", "ui.write", false, "3", "combat.cells.2"],
+            ["potreby.ui27.cell.04", "adjust", "ui.write", false, "4", "combat.cells.3"],
+            ["potreby.ui27.cell.05", "adjust", "ui.write", false, "5", "combat.cells.4"],
+            ["potreby.ui27.cell.06", "adjust", "ui.write", false, "6", "combat.cells.5"],
+            ["potreby.ui27.cell.07", "adjust", "ui.write", false, "7", "combat.cells.6"],
+            ["potreby.ui27.cell.08", "adjust", "ui.write", false, "8", "combat.cells.7"],
+            ["potreby.ui27.resolve", "submit", "ui.write", false, "Enter", "combat.resolve"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/Potreby", "ui/2027/index.html", "cc96f2e86d0816abc2349db4cd14a8473f5a65e56e846a3bdbbf35dc8b7415f3", "POTREBY / Tactical Fighting · UI Shell 2027"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

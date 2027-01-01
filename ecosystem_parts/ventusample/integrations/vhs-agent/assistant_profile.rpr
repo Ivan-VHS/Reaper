@@ -1,0 +1,58 @@
+# Unified assistant profile. Public craft names are preserved; sections remain grouped by responsibility.
+
+# This file is the canonical home for memory, repository context and review policy.
+
+# VentuSample: durable repository evidence; no credentials or private prompts.
+craft assistant_memory_fields() {
+    yield ["repository", "commit_sha", "issue_number", "pull_request_number", "decision", "evidence_status", "source_url", "recorded_at"]
+}
+
+craft assistant_never_store() {
+    yield ["api_keys", "access_tokens", "passwords", "private_keys", "session_cookies", "personal_secrets", "unredacted_private_payloads"]
+}
+
+craft assistant_memory_retention_mode() {
+    yield "explicit_repository_evidence_only"
+}
+
+# VentuSample: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/VentuSample"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "VentuSample owns offline music, sample-pack, stem and audio-render workflows.",
+        "Reaper owns project, preset, genre and render orchestration policy.",
+        "Existing C++20 DSP remains domain-owned until a verified replacement demonstrates behavioral parity.",
+        "New project features and helper tools must not introduce Python."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}
+
+# VentuSample: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Deterministic seed handling, render repeatability and sample-rate correctness.",
+        "DSP numerical stability, clipping, headroom, latency and channel-layout preservation.",
+        "Stem alignment, export metadata, batch cancellation and recovery.",
+        "Sample provenance, source licensing and generated-asset attribution.",
+        "Memory, CPU and disk budgets for long renders and large batches."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "render_seed",
+        "sample_rate",
+        "channel_layout",
+        "dsp_fixture",
+        "license_provenance",
+        "render_hash",
+        "test_result"
+    ]
+}

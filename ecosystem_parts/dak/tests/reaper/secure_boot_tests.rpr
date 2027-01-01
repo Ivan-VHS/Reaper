@@ -1,0 +1,48 @@
+# Secure Boot and measured-boot policy conformance.
+import "../../DAK/security/secure_boot.rpr" as secure_boot
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make keys := [
+    ["platform-pk", "pk", "rsa2048-sha256", digest, true, false, 1],
+    ["platform-kek", "kek", "rsa3072-sha384", digest, true, false, 2],
+    ["dak-db", "db", "rsa2048-sha256", digest, true, false, 2]
+]
+make dbx := ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+make chain := [
+    ["bootloader", "limine.efi", "dak-db", "UEFI_DB", digest, true, true, false, 2, 1],
+    ["kernel", "duck-kernel.elf", "dak-db", "limine.efi", digest, true, true, false, 2, 1]
+]
+make platform := ["uefi", true, false, true, true, true, true, true]
+
+assert(secure_boot["keyset_valid"](keys, dbx), "valid PK/KEK/db and DBX set")
+assert(secure_boot["chain_valid"](chain, keys, dbx), "verified bootloader-to-kernel chain")
+assert(secure_boot["secure_boot_admission"](platform, keys, dbx, chain) ==
+    "eligible-for-native-secure-boot-qualification", "complete evidence reaches native qualification")
+assert(secure_boot["secure_boot_admission"](
+    ["uefi", false, false, true, true, true, true, true], keys, dbx, chain
+) == "deny-secure-boot-disabled", "disabled Secure Boot is rejected")
+assert(secure_boot["secure_boot_admission"](
+    ["uefi", true, true, true, true, true, true, true], keys, dbx, chain
+) == "deny-firmware-setup-mode", "firmware Setup Mode is rejected")
+assert(not secure_boot["chain_valid"]([
+    ["bootloader", "limine.efi", "dak-db", "UEFI_DB", digest, false, true, false, 2, 1],
+    ["kernel", "duck-kernel.elf", "dak-db", "limine.efi", digest, true, true, false, 2, 1]
+], keys, dbx), "invalid PE signature evidence is rejected")
+assert(not secure_boot["chain_valid"]([
+    ["bootloader", "limine.efi", "dak-db", "UEFI_DB", digest, true, true, false, 1, 2],
+    ["kernel", "duck-kernel.elf", "dak-db", "limine.efi", digest, true, true, false, 2, 1]
+], keys, dbx), "bootloader rollback is rejected")
+assert(secure_boot["chain_valid"](chain, keys, [digest]) == false,
+    "DBX revocation overrides signature validity")
+assert(secure_boot["measured_boot_admission"]([true, true, true, true, true]) ==
+    "eligible-for-measured-boot-qualification", "fresh TPM quote and PCR policy")
+assert(secure_boot["measured_boot_admission"]([true, true, false, true, true]) ==
+    "deny-untrusted-or-replayed-quote", "replayed quote nonce is rejected")
+assert(secure_boot["key_change_admission"]("update-dbx", true, true, true, 8, 7) ==
+    "eligible-for-firmware-key-service", "authenticated monotonic DBX update")
+assert(secure_boot["key_change_admission"]("update-dbx", true, false, true, 8, 7) ==
+    "deny-missing-operator-approval", "key changes require operator approval")
+assert(secure_boot["fallback_decision"](true, false) == "halt-or-enter-explicit-recovery",
+    "required Secure Boot cannot silently downgrade")
+
+emit "DAK_SECURE_BOOT_V1:PASS"

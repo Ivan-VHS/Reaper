@@ -1,0 +1,94 @@
+import "project.rpr" as dind_project
+
+craft dind_text_valid(value) {
+    yield dind_project["dind_text_valid"](value)
+}
+
+# DIND compositing graph contract v1.
+# This is graph validation only. Pixel execution requires a real compositor backend.
+
+export make DIND_COMP_NODE_SCHEMA := "dind.comp-node.v1"
+export make DIND_COMP_GRAPH_SCHEMA := "dind.comp-graph.v1"
+
+export craft dind_comp_node_kind_valid(value) {
+    yield contains(["media", "transform", "color_grade", "blur", "keyer", "matte", "merge", "depth", "output"], value)
+}
+
+export craft dind_comp_node_valid(node) {
+    when kind(node) != "list" or size(node) != 5 { yield false }
+    when node[0] != DIND_COMP_NODE_SCHEMA { yield false }
+    when not dind_text_valid(node[1]) or not dind_comp_node_kind_valid(node[2]) { yield false }
+    when kind(node[3]) != "list" or size(node[3]) > 8 { yield false }
+    when kind(node[4]) != "boolean" { yield false }
+
+    when node[2] == "media" and size(node[3]) != 0 { yield false }
+    when node[2] == "merge" and size(node[3]) < 2 { yield false }
+    when node[2] == "output" and size(node[3]) < 1 { yield false }
+    when node[2] != "media" and node[2] != "merge" and node[2] != "output" and size(node[3]) != 1 { yield false }
+
+    vary seen_inputs := []
+    each input_id in node[3] {
+        when not dind_text_valid(input_id) or input_id == node[1] { yield false }
+        when contains(seen_inputs, input_id) { yield false }
+        change seen_inputs := push(seen_inputs, input_id)
+    }
+    yield true
+}
+
+export craft dind_comp_node_find(nodes, node_id) {
+    each node in nodes {
+        when node[1] == node_id { yield node }
+    }
+    yield nothing
+}
+
+export craft dind_comp_inputs_ready(node, processed_ids) {
+    each input_id in node[3] {
+        when not contains(processed_ids, input_id) { yield false }
+    }
+    yield true
+}
+
+export craft dind_comp_graph_acyclic(nodes) {
+    vary processed_ids := []
+    loop while size(processed_ids) < size(nodes) {
+        vary made_progress := false
+        each node in nodes {
+            when not contains(processed_ids, node[1]) and dind_comp_inputs_ready(node, processed_ids) {
+                change processed_ids := push(processed_ids, node[1])
+                change made_progress := true
+            }
+        }
+        when not made_progress { yield false }
+    }
+    yield true
+}
+
+# A graph must have one enabled output node, and every input must resolve.
+export craft dind_comp_graph_valid(nodes, output_id) {
+    when kind(nodes) != "list" or size(nodes) < 1 or size(nodes) > 256 { yield false }
+    when not dind_text_valid(output_id) { yield false }
+
+    vary ids := []
+    vary output_count := 0
+    each node in nodes {
+        when not dind_comp_node_valid(node) or contains(ids, node[1]) { yield false }
+        change ids := push(ids, node[1])
+        when node[2] == "output" {
+            change output_count := output_count + 1
+            when node[1] != output_id or node[4] != true { yield false }
+        }
+    }
+    when output_count != 1 { yield false }
+
+    each node in nodes {
+        each input_id in node[3] {
+            when not contains(ids, input_id) { yield false }
+        }
+    }
+    yield dind_comp_graph_acyclic(nodes)
+}
+
+export craft dind_comp_graph_contract() {
+    yield [DIND_COMP_GRAPH_SCHEMA, "acyclic-directed-graph", "one-enabled-output", 256, 8]
+}

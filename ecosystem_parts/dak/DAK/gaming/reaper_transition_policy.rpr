@@ -1,0 +1,137 @@
+# DAK gaming-session transition planner — pure Reaper policy.
+# This module returns plans only. It does not change process state, scheduling,
+# CPU affinity, clocks, GPU settings, drivers, power profiles or registry data.
+#
+# The host/native provider must separately authenticate and execute any action.
+
+export make DAK_GAMING_TRANSITION_SCHEMA := "DAK.gaming-session-transition.v1"
+export make DAK_GAMING_TRANSITION_STATES := [
+    "idle", "starting", "active", "background", "restoring"
+]
+export make DAK_GAMING_TRANSITION_EVENTS := [
+    "game_detected", "snapshot_created", "foreground_lost",
+    "foreground_restored", "game_exited", "restore_confirmed"
+]
+export make DAK_GAMING_IDEMPOTENT_TRANSITIONS := [
+    "starting|game_detected",
+    "active|snapshot_created",
+    "background|foreground_lost",
+    "active|foreground_restored",
+    "restoring|game_exited",
+    "idle|restore_confirmed"
+]
+
+export craft dak_gaming_safe_id(value) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > 128 {
+        yield false
+    }
+    make first_chars := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    make allowed_chars := first_chars ++ "._:-"
+    when not contains(first_chars, value[0]) { yield false }
+    vary index := 1
+    loop while index < size(value) {
+        when not contains(allowed_chars, value[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft dak_gaming_event_valid(event) {
+    yield kind(event) == "text" and contains(DAK_GAMING_TRANSITION_EVENTS, event)
+}
+
+export craft dak_gaming_transition_valid(current_state, next_state) {
+    when kind(current_state) != "text" or kind(next_state) != "text" {
+        yield false
+    }
+    when not contains(DAK_GAMING_TRANSITION_STATES, current_state) or
+         not contains(DAK_GAMING_TRANSITION_STATES, next_state) {
+        yield false
+    }
+    when current_state == "idle" and next_state == "starting" { yield true }
+    when current_state == "starting" and next_state == "active" { yield true }
+    when current_state == "active" and
+         (next_state == "background" or next_state == "restoring") { yield true }
+    when current_state == "background" and
+         (next_state == "active" or next_state == "restoring") { yield true }
+    when current_state == "restoring" and next_state == "idle" { yield true }
+    yield false
+}
+
+export craft dak_gaming_transition_plan(
+    current_state, event, profile_id, process_identity, snapshot_id
+) {
+    assert(contains(DAK_GAMING_TRANSITION_STATES, current_state),
+        "DAK-GAME-E001: unknown gaming session state")
+    assert(dak_gaming_event_valid(event),
+        "DAK-GAME-E002: unsupported gaming session event")
+
+    make transition_key := current_state ++ "|" ++ event
+    when contains(DAK_GAMING_IDEMPOTENT_TRANSITIONS, transition_key) {
+        yield {
+            "schema": DAK_GAMING_TRANSITION_SCHEMA,
+            "from": current_state,
+            "to": current_state,
+            "event": event,
+            "actions": [],
+            "idempotent": true,
+            "execution_performed": false
+        }
+    }
+
+    vary next_state := ""
+    vary actions := []
+    vary identity := {}
+
+    when current_state == "idle" and event == "game_detected" {
+        assert(dak_gaming_safe_id(profile_id),
+            "DAK-GAME-E003: profile_id is not a safe identifier")
+        assert(dak_gaming_safe_id(process_identity),
+            "DAK-GAME-E004: process_identity is not a safe identifier")
+        change next_state := "starting"
+        change actions := ["capture_baseline"]
+        change identity := {
+            "profile_id": profile_id,
+            "process_identity": process_identity
+        }
+    }
+    when current_state == "starting" and event == "snapshot_created" {
+        assert(dak_gaming_safe_id(snapshot_id),
+            "DAK-GAME-E005: snapshot_id is not a safe identifier")
+        change next_state := "active"
+        change actions := ["prepare_policy_plan"]
+        change identity := {"snapshot_id": snapshot_id}
+    }
+    when current_state == "active" and event == "foreground_lost" {
+        change next_state := "background"
+        change actions := ["defer_optional_work"]
+    }
+    when current_state == "background" and event == "foreground_restored" {
+        change next_state := "active"
+        change actions := ["refresh_policy_plan"]
+    }
+    when (current_state == "active" or current_state == "background") and
+         event == "game_exited" {
+        change next_state := "restoring"
+        change actions := ["restore_previous_profile", "release_reservations"]
+    }
+    when current_state == "restoring" and event == "restore_confirmed" {
+        change next_state := "idle"
+        change actions := []
+    }
+
+    assert(next_state != "",
+        "DAK-GAME-E006: event is not valid for the current session state")
+
+    yield {
+        "schema": DAK_GAMING_TRANSITION_SCHEMA,
+        "from": current_state,
+        "to": next_state,
+        "event": event,
+        "identity": identity,
+        "actions": actions,
+        "requires_authenticated_executor": size(actions) > 0,
+        "execution_performed": false,
+        "system_settings_changed": false
+    }
+}

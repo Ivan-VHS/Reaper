@@ -1,0 +1,280 @@
+# Converted from Python: integrated/DAK/duckos/mora/qt_ui.py
+# Target language: Reaper (.rpr)
+
+# Mora native user-space launcher built with PySide6.
+#
+# This is a launcher catalogue, not a compositor, window manager or OS shell.
+# Built-in entries are metadata-only until their dedicated native adapters exist.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from PySide6.QtCore import QSaveFile, QStandardPaths, QIODevice, Qt
+# py-import: from PySide6.QtGui import QAction, QFont
+# py-import: from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make CATALOG_PATH := ((ROOT / "mora") / "apps.json")
+make PALETTES := {"light": {"background": "#f5f3fa", "surface": "#ffffff", "text": "#211f31", "muted": "#66627a", "accent": "#5b43b5", "border": "#d6d0e7"}, "dark": {"background": "#10142a", "surface": "#191e39", "text": "#f5f4ff", "muted": "#a8adc8", "accent": "#a78bfa", "border": "#3b4262"}}
+craft load_catalog(path) {
+    # Load and validate the packaged application catalogue without side effects.
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise ValueError(f'application catalogue is not a regular file: {path}')
+    }
+    if (path["stat"]()["st_size"] > ((2 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('application catalogue exceeds 2 MiB')
+    }
+    # py-try
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read application catalogue: {error}') from error
+    if ((not isinstance(payload, dict)) or (not isinstance(payload["get"]("built_in_apps"), list))) {
+        # py-stmt: raise ValueError('application catalogue must contain a built_in_apps array')
+    }
+    make apps := []
+    make seen := set()
+    each _item in enumerate(payload["built_in_apps"]) {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError(f'catalogue item {index} must be an object')
+        }
+        make app_id := item["get"]("id")
+        make name := item["get"]("name")
+        if ((not isinstance(app_id, str)) or (not app_id["strip"]())) {
+            # py-stmt: raise ValueError(f'catalogue item {index} has no stable id')
+        }
+        if ((not isinstance(name, str)) or (not name["strip"]())) {
+            # py-stmt: raise ValueError(f'catalogue item {index} has no display name')
+        }
+        make normalized := app_id["casefold"]()
+        if (normalized in seen) {
+            # py-stmt: raise ValueError(f'duplicate application id: {app_id}')
+        }
+        make _ := seen["add"](normalized)
+        make _ := apps["append"](dict(item))
+    }
+    if (not apps) {
+        # py-stmt: raise ValueError('application catalogue is empty')
+    }
+    yield apps
+}
+
+craft preferences_path() {
+    vary base := QStandardPaths["writableLocation"](QStandardPaths["StandardLocation"]["AppConfigLocation"])
+    if (not base) {
+        change base := str((((Path["home"]() / ".config") / "ivan-vhs") / "mora"))
+    }
+    yield (Path(base) / "preferences.json")
+}
+
+craft load_preferences() {
+    make path := preferences_path()
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        yield {"version": 1, "theme": "light"}
+    }
+    # py-try
+    if (path["stat"]()["st_size"] > (64 * 1024)) {
+        yield {"version": 1, "theme": "light"}
+    }
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    yield {"version": 1, "theme": "light"}
+    make theme := pick(isinstance(value, dict), value["get"]("theme"), nothing)
+    yield {"version": 1, "theme": pick((theme in PALETTES), theme, "light")}
+}
+
+craft save_preferences(value) {
+    # Persist preferences atomically using QSaveFile.
+    make theme := value["get"]("theme")
+    if (not (theme in PALETTES)) {
+        # py-stmt: raise ValueError('theme must be light or dark')
+    }
+    make path := preferences_path()
+    make _ := path["parent"]["mkdir"](true, true)
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError('preferences path must not be a symbolic link')
+    }
+    make file := QSaveFile(str(path))
+    if (not file["open"](QIODevice["OpenModeFlag"]["WriteOnly"])) {
+        # py-stmt: raise OSError(file.errorString())
+    }
+    make data := (json["dumps"]({"version": 1, "theme": theme}, true) + "\n")["encode"]("utf-8")
+    if (file["write"](data) != len(data)) {
+        make _ := file["cancelWriting"]()
+        # py-stmt: raise OSError(file.errorString())
+    }
+    if (not file["commit"]()) {
+        # py-stmt: raise OSError(file.errorString())
+    }
+}
+
+# class AppDetailsDialog(QDialog)
+craft AppDetailsDialog____init__(self, app, parent) {
+    make _ := super()["__init__"](parent)
+    make _ := self["setWindowTitle"](str(app["name"]))
+    make _ := self["setMinimumWidth"](420)
+    make layout := QVBoxLayout(self)
+    make title := QLabel(str(app["name"]))
+    make _ := title["setObjectName"]("appTitle")
+    make _ := title["setFont"](QFont(title["font"]()["family"](), 16, QFont["Weight"]["DemiBold"]))
+    make _ := layout["addWidget"](title)
+    make rows := [["Application ID", app["get"]("id", "")], ["Category", app["get"]("category", "Uncategorised")], ["Panel route", app["get"]("panel", "Not connected")], ["Maturity", app["get"]("maturity", "catalogue-only")]]
+    each _item in rows {
+        make text := QLabel("<b>" ++ text(label) ++ "</b><br>" ++ text(value))
+        make _ := text["setTextFormat"](Qt["TextFormat"]["RichText"])
+        make _ := text["setWordWrap"](true)
+        make _ := layout["addWidget"](text)
+    }
+    make note := QLabel("This entry is a launcher catalogue record. Dedicated application behavior is available only where an explicit native adapter exists.")
+    make _ := note["setWordWrap"](true)
+    make _ := layout["addWidget"](note)
+    make buttons := QDialogButtonBox(QDialogButtonBox["StandardButton"]["Close"])
+    make _ := buttons["rejected"]["connect"](self["reject"])
+    make _ := buttons["accepted"]["connect"](self["accept"])
+    make _ := layout["addWidget"](buttons)
+}
+
+# class MoraWindow(QMainWindow)
+craft MoraWindow____init__(self, apps) {
+    make _ := super()["__init__"]()
+    # py-assign: self.apps = load_catalog() if apps is None else apps
+    vary _tmp_assign := pick((apps == nothing), load_catalog(), apps)
+    # py-assign: self.apps_by_id = {str(app['id']): app for app in apps}
+    change _tmp_assign := "{str(app['id']): app for app in apps}"
+    # py-assign: self.theme = load_preferences()['theme']
+    change _tmp_assign := load_preferences()["theme"]
+    make _ := self["setWindowTitle"]("Mora — DuckOS")
+    make _ := self["resize"](1040, 720)
+    make central := QWidget(self)
+    make root := QVBoxLayout(central)
+    make header := QHBoxLayout()
+    make brand := QLabel("MORA")
+    make _ := brand["setObjectName"]("brand")
+    make _ := brand["setFont"](QFont(brand["font"]()["family"](), 24, QFont["Weight"]["Bold"]))
+    make _ := header["addWidget"](brand)
+    make _ := header["addStretch"](1)
+    # py-assign: self.theme_selector = QComboBox()
+    change _tmp_assign := QComboBox()
+    make _ := self["theme_selector"]["addItem"]("MORA Light", "light")
+    make _ := self["theme_selector"]["addItem"]("MORA Dark", "dark")
+    make _ := self["theme_selector"]["setCurrentIndex"](pick((self["theme"] == "light"), 0, 1))
+    make _ := self["theme_selector"]["currentIndexChanged"]["connect"](self["_theme_changed"])
+    make _ := header["addWidget"](self["theme_selector"])
+    make _ := root["addLayout"](header)
+    # py-assign: self.search = QLineEdit()
+    change _tmp_assign := QLineEdit()
+    # py-assign: self.search_entry = self.search
+    change _tmp_assign := self["search"]
+    make _ := self["search"]["setPlaceholderText"]("Search applications by name or category…")
+    make _ := self["search"]["textChanged"]["connect"](self["_filter"])
+    make _ := root["addWidget"](self["search"])
+    # py-assign: self.count_label = QLabel(f'{len(self.apps)} из {len(self.apps)}')
+    change _tmp_assign := QLabel(text(len(self["apps"])) ++ " из " ++ text(len(self["apps"])))
+    make _ := root["addWidget"](self["count_label"])
+    make body := QHBoxLayout()
+    # py-assign: self.app_list = QListWidget()
+    change _tmp_assign := QListWidget()
+    make _ := self["app_list"]["itemDoubleClicked"]["connect"](self["_show_selected"])
+    each app in self["apps"] {
+        make item := QListWidgetItem(text(app["name"]) ++ "  ·  " ++ text(app["get"]("category", "app")))
+        make _ := item["setData"](Qt["ItemDataRole"]["UserRole"], app["id"])
+        make _ := self["app_list"]["addItem"](item)
+    }
+    make _ := body["addWidget"](self["app_list"], 2)
+    # py-assign: self.details = QLabel('Select an application to inspect its catalogue entry.')
+    change _tmp_assign := QLabel("Select an application to inspect its catalogue entry.")
+    make _ := self["details"]["setAlignment"](Qt["AlignmentFlag"]["AlignTop"])
+    make _ := self["details"]["setWordWrap"](true)
+    make _ := self["details"]["setObjectName"]("details")
+    make _ := body["addWidget"](self["details"], 3)
+    make _ := root["addLayout"](body, 1)
+    make footer := QHBoxLayout()
+    make _ := footer["addWidget"](QLabel(text(len(self["apps"])) ++ " catalogue entries · Local metadata only"))
+    make _ := footer["addStretch"](1)
+    make open_button := QPushButton("View details")
+    make _ := open_button["clicked"]["connect"](self["_show_selected"])
+    make _ := footer["addWidget"](open_button)
+    make _ := root["addLayout"](footer)
+    make _ := self["setCentralWidget"](central)
+    make menu := self["menuBar"]()["addMenu"]("&Mora")
+    make about := QAction("&About Mora", self)
+    make _ := about["triggered"]["connect"](self["_about"])
+    make _ := menu["addAction"](about)
+    make _ := self["app_list"]["setCurrentRow"](0)
+    make _ := self["_show_selected"]()
+    make _ := self["_apply_theme"]()
+}
+
+craft MoraWindow___filter(self, text) {
+    make query := text["casefold"]()["strip"]()
+    vary visible_count := 0
+    each index in range(self["app_list"]["count"]()) {
+        make item := self["app_list"]["item"](index)
+        make app_id := str(item["data"](Qt["ItemDataRole"]["UserRole"]))
+        make app := self["apps_by_id"]["get"](app_id, {})
+        make searchable := " "["join"]("(str(app.get(key, '')) for key in ('id', 'name', 'category', 'panel'))")
+        make hidden := (not (query in searchable["casefold"]()))
+        make _ := item["setHidden"](hidden)
+        if (not hidden) {
+            change visible_count := (visible_count + 1)
+        }
+    }
+    make _ := self["count_label"]["setText"](text(visible_count) ++ " из " ++ text(len(self["apps"])))
+}
+
+craft MoraWindow___show_selected(self) {
+    make item := self["app_list"]["currentItem"]()
+    if (item == nothing) {
+        make _ := self["details"]["setText"]("No application selected.")
+        yield nothing
+    }
+    make app_id := item["data"](Qt["ItemDataRole"]["UserRole"])
+    make app := next("(entry for entry in self.apps if entry['id'] == app_id)", nothing)
+    if (app == nothing) {
+        make _ := self["details"]["setText"]("The selected catalogue entry is no longer available.")
+        yield nothing
+    }
+    make _ := self["details"]["setText"]("<h2>" ++ text(app["name"]) ++ "</h2><p><b>ID:</b> " ++ text(app["id"]) ++ "</p><p><b>Category:</b> " ++ text(app["get"]("category", "Uncategorised")) ++ "</p><p><b>Panel:</b> " ++ text(app["get"]("panel", "Not connected")) ++ "</p><p>This is a launcher catalogue entry. The dedicated application adapter and persistence layer may not yet be implemented.</p>")
+    make _ := self["details"]["setTextFormat"](Qt["TextFormat"]["RichText"])
+}
+
+craft MoraWindow___theme_changed(self) {
+    # py-assign: self.theme = str(self.theme_selector.currentData())
+    vary _tmp_assign := str(self["theme_selector"]["currentData"]())
+    make _ := save_preferences({"theme": self["theme"]})
+    make _ := self["_apply_theme"]()
+}
+
+craft MoraWindow___apply_theme(self) {
+    make palette := PALETTES[self["theme"]]
+    make _ := self["setStyleSheet"]("QMainWindow, QWidget { background: " ++ text(palette["background"]) ++ "; color: " ++ text(palette["text"]) ++ "; }QLineEdit, QListWidget, QComboBox, QLabel#details { background: " ++ text(palette["surface"]) ++ "; border: 1px solid " ++ text(palette["border"]) ++ "; padding: 8px; }QPushButton { background: " ++ text(palette["accent"]) ++ "; color: white; padding: 8px 14px; border-radius: 6px; }QPushButton:hover { opacity: 0.9; }")
+}
+
+craft MoraWindow___about(self) {
+    make _ := QMessageBox["information"](self, "About Mora", "Mora is a local user-space launcher for DAK. It does not replace the DuckOS compositor, window manager, boot shell or kernel.")
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Mora native PySide6 launcher")
+    make _ := parser["add_argument"]("--self-test", "store_true", "validate the packaged app catalog and exit")
+    make _ := parser["add_argument"]("--catalog", Path, CATALOG_PATH, "catalogue JSON path")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make apps := load_catalog(args["catalog"])
+    # py-except (OSError, ValueError)
+    emit "mora: " ++ text(error)
+    yield 2
+    if args["self_test"] {
+        emit "Mora catalogue OK: " ++ text(len(apps)) ++ " applications"
+        yield 0
+    }
+    make application := QApplication(sys["argv"][slice_range(0, 1)])
+    make window := MoraWindow(apps)
+    make _ := window["show"]()
+    yield application["exec"]()
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

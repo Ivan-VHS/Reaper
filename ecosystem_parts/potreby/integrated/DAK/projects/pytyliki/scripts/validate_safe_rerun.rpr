@@ -1,0 +1,148 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/scripts/validate_safe_rerun.py
+# Target language: Reaper (.rpr)
+
+# Authorize one manual rerun of an allow-listed, read-only CI workflow.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SHA_RE := re["compile"]("^[0-9a-f]{40}$")
+make REPOSITORY_RE := re["compile"]("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+craft load_json(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft validate_policy(policy) {
+    if (not isinstance(policy, dict)) {
+        yield ["policy must be a JSON object"]
+    }
+    make errors := []
+    if (policy["get"]("schema") != "anatidae.safe-ci-rerun.v1") {
+        make _ := errors["append"]("unsupported policy schema")
+    }
+    make repository := policy["get"]("repository")
+    if ((not isinstance(repository, str)) or (not REPOSITORY_RE["fullmatch"](repository))) {
+        make _ := errors["append"]("repository must be owner/name")
+    }
+    if (policy["get"]("max_attempts") != 2) {
+        make _ := errors["append"]("max_attempts must be exactly 2 (one original attempt plus one retry)")
+    }
+    if (policy["get"]("same_repository_only") != true) {
+        make _ := errors["append"]("same_repository_only must remain true")
+    }
+    each _item in [["allowed_events", ["push", "pull_request", "schedule", "workflow_dispatch"]], ["allowed_conclusions", ["failure", "timed_out"]]] {
+        make value := policy["get"](key)
+        if ((not isinstance(value, list)) or (not value) or (len(set(value)) != len(value))) {
+            make _ := errors["append"](text(key) ++ " must be a non-empty unique array")
+        } else {
+            if any("(item not in allowed for item in value)") {
+                make _ := errors["append"](text(key) ++ " contains an unsupported value")
+            }
+        }
+    }
+    make names := policy["get"]("allowed_workflow_names")
+    if ((not isinstance(names, list)) or (not names) or any("(not isinstance(name, str) or not name.strip() for name in names)") or (len(set(names)) != len(names))) {
+        make _ := errors["append"]("allowed_workflow_names must contain unique non-empty workflow names")
+    }
+    yield errors
+}
+
+craft validate_run(run, policy) {
+    if (not isinstance(run, dict)) {
+        yield ["workflow run must be a JSON object"]
+    }
+    make errors := []
+    make expected_repo := policy["repository"]
+    make repository := run["get"]("repository")
+    make head_repository := run["get"]("head_repository")
+    make repository_name := pick(isinstance(repository, dict), repository["get"]("full_name"), nothing)
+    make head_name := pick(isinstance(head_repository, dict), head_repository["get"]("full_name"), nothing)
+    if (repository_name != expected_repo) {
+        make _ := errors["append"]("run does not belong to the configured repository")
+    }
+    if (head_name != expected_repo) {
+        make _ := errors["append"]("fork and cross-repository pull-request runs cannot be retried")
+    }
+    if (not (run["get"]("name") in policy["allowed_workflow_names"])) {
+        make _ := errors["append"]("workflow is not on the safe-rerun allowlist")
+    }
+    if (not (run["get"]("event") in policy["allowed_events"])) {
+        make _ := errors["append"]("workflow event is not permitted")
+    }
+    if (run["get"]("status") != "completed") {
+        make _ := errors["append"]("only completed workflow runs may be retried")
+    }
+    if (not (run["get"]("conclusion") in policy["allowed_conclusions"])) {
+        make _ := errors["append"]("only failure or timed_out conclusions may be retried")
+    }
+    make attempt := run["get"]("run_attempt")
+    if (isinstance(attempt, bool) or (not isinstance(attempt, int)) or (attempt < 1)) {
+        make _ := errors["append"]("run_attempt must be a positive integer")
+    } else {
+        if (attempt >= policy["max_attempts"]) {
+            make _ := errors["append"]("retry ceiling reached; only one retry is permitted")
+        }
+    }
+    make run_id := run["get"]("id")
+    if (isinstance(run_id, bool) or (not isinstance(run_id, int)) or (run_id <= 0)) {
+        make _ := errors["append"]("run id must be a positive integer")
+    }
+    make head_sha := run["get"]("head_sha")
+    if ((not isinstance(head_sha, str)) or (not SHA_RE["fullmatch"](head_sha))) {
+        make _ := errors["append"]("head_sha must be a 40-character hexadecimal commit id")
+    }
+    if ((not isinstance(run["get"]("head_branch"), str)) or (not run["head_branch"]["strip"]())) {
+        make _ := errors["append"]("head_branch is required for an auditable rerun")
+    }
+    yield errors
+}
+
+craft write_summary(run, summary_path) {
+    make target := (summary_path or os["environ"]["get"]("GITHUB_STEP_SUMMARY"))
+    if (not target) {
+        yield nothing
+    }
+    make lines := ["## Safe CI recovery", "", "- Repository: `" ++ text(run["repository"]["full_name"]) ++ "`", "- Workflow: **" ++ text(run["name"]) ++ "**", "- Run: [" ++ text(run["id"]) ++ "](" ++ text(run["get"]("html_url", "")) ++ ")", "- Branch: `" ++ text(run["head_branch"]) ++ "`", "- Commit: `" ++ text(run["head_sha"]) ++ "`", "- Attempt: " ++ text(run["run_attempt"]) ++ " of 2", "- Decision: **one failed-job rerun authorized by manual dispatch**", "", "Only failed jobs are rerun. The policy rejects fork runs, unlisted workflows,", "non-failure conclusions, and any run that has already consumed its retry.", ""]
+    # py-with: Path(target).open('a', encoding='utf-8')
+    make _ := stream["write"]("\n"["join"](lines))
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("run_json", Path)
+    make _ := parser["add_argument"]("policy_json", Path)
+    make _ := parser["add_argument"]("--summary", "append a GitHub-style Markdown summary to this path")
+    make args := parser["parse_args"]()
+    # py-try
+    make policy := load_json(args["policy_json"])
+    make run := load_json(args["run_json"])
+    # py-except (OSError, json.JSONDecodeError)
+    emit "safe rerun: cannot read input: " ++ text(error)
+    yield 2
+    make policy_errors := validate_policy(policy)
+    if policy_errors {
+        each error in policy_errors {
+            emit "safe rerun policy: " ++ text(error)
+        }
+        yield 2
+    }
+    make errors := validate_run(run, policy)
+    if errors {
+        each error in errors {
+            emit "safe rerun rejected: " ++ text(error)
+        }
+        yield 1
+    }
+    make _ := write_summary(run, args["summary"])
+    emit "safe rerun approved for " ++ text(policy["repository"]) ++ " run " ++ text(run["id"]) ++ " (attempt " ++ text(run["run_attempt"]) ++ "/2)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

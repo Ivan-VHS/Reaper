@@ -1,0 +1,70 @@
+# Converted from Python: source-portfolio/OPlague/tools/driver_compatibility.py
+# Target language: Reaper (.rpr)
+
+# Evidence-based INF-to-device ID matching; no Windows rank emulation.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+craft _id_list(value, label) {
+    if (value == nothing) {
+        yield []
+    }
+    if (not isinstance(value, [list, tuple])) {
+        # py-stmt: raise TypeError(f'{label} must be a list of strings')
+    }
+    make result := []
+    each item in value {
+        if ((not isinstance(item, str)) or (not item["strip"]())) {
+            # py-stmt: raise ValueError(f'{label} contains an empty or non-string ID')
+        }
+        make normalized := item["strip"]()
+        if (len(normalized) > 1024) {
+            # py-stmt: raise ValueError(f'{label} contains an ID that is too long')
+        }
+        make _ := result["append"](normalized)
+    }
+    yield result
+}
+
+craft match_device_to_inf(device, inf) {
+    # Return the strongest explicit ID match and its source-order evidence.
+    #
+    #     Hardware-ID equality outranks Compatible-ID equality. This is an evidence
+    #     ranking only; Windows SetupAPI rank, signature score, OS decoration and
+    #     policy are intentionally not inferred here.
+    #
+    make hardware := _id_list(device["get"]("hardware_ids", []), "device.hardware_ids")
+    make compatible := _id_list(device["get"]("compatible_ids", []), "device.compatible_ids")
+    make declared := _id_list(inf["get"]("device_ids", []), "inf.device_ids")
+    make declared_map := "{value.casefold(): value for value in declared}"
+    each _item in [["hardware-id", hardware, 100], ["compatible-id", compatible, 70]] {
+        each _item in enumerate(identifiers) {
+            make matched := declared_map["get"](identifier["casefold"]())
+            if (matched != nothing) {
+                yield {"schema": "oplage.compatibility-evidence.v1", "matched": true, "match_type": category, "matched_device_id": identifier, "matched_inf_id": matched, "device_id_priority": position, "evidence_score": score, "confidence": "direct-id-equality", "limitations": ["Not a Windows SetupAPI driver rank", "Does not evaluate OS decorations, architecture, signing, policy, or install sections"]}
+            }
+        }
+    }
+    yield {"schema": "oplage.compatibility-evidence.v1", "matched": false, "match_type": "none", "matched_device_id": nothing, "matched_inf_id": nothing, "device_id_priority": nothing, "evidence_score": 0, "confidence": "no-direct-id-evidence", "limitations": ["No direct Hardware ID or Compatible ID equality was found"]}
+}
+
+craft rank_inf_candidates(device, packages) {
+    # Rank packages by match class and device ID order, preserving stable ties.
+    if (not isinstance(packages, [list, tuple])) {
+        # py-stmt: raise TypeError('packages must be a sequence')
+    }
+    make results := []
+    each _item in enumerate(packages) {
+        if (not isinstance(package, Mapping)) {
+            # py-stmt: raise TypeError('each package must be a mapping')
+        }
+        make evidence := match_device_to_inf(device, package["get"]("inf_evidence", {}))
+        make _ := results["append"]({"package": dict(package), "evidence": evidence, "input_order": original_index})
+    }
+    make _ := results["sort"]("lambda row: (0 if row['evidence']['match_type'] == 'hardware-id' else 1 if row['evidence']['match_type'] == 'compatible-id' else 2, row['evidence']['device_id_priority'] if row['evidence']['device_id_priority'] is not None else 1000000, row['input_order'])")
+    each _item in enumerate(results, 1) {
+        # py-assign: row['evidence_rank'] = rank
+        vary _tmp_assign := rank
+    }
+    yield results
+}

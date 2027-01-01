@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tools/validate_octa_pyramid.py
+# Target language: Reaper (.rpr)
+
+# Validate the shared four-project OCTA-8 federation topology.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TOPOLOGY_PATH := ((ROOT / "federation") / "octa-pyramid.v1.json")
+make SCHEMA_PATH := ((ROOT / "schemas") / "octa-pyramid.v1.schema.json")
+make PROJECT_PATH := (ROOT / "project-contract.json")
+make PROJECTS := ["reaper", "pytyliki", "oplague", "ventusample"]
+make FACETS := ["facet.identity", "facet.contracts", "facet.transport", "facet.provenance", "facet.validation", "facet.privacy", "facet.safety", "facet.audit"]
+make EXPECTED_EDGES := [["reaper", "oplague", "json-file", "reaper.oplage-comparison.v1", "artifact", "implemented"], ["oplague", "reaper", "json-file", "oplage.device-snapshot.v1", "artifact", "implemented"], ["reaper", "pytyliki", "native-ffi", "pytyliki.c-abi.v1", "request", "implemented"], ["pytyliki", "reaper", "native-ffi", "pytyliki.c-abi.v1", "response", "implemented"], ["oplague", "pytyliki", "native-ffi", "pytyliki.c-abi.v1", "request", "implemented"], ["pytyliki", "oplague", "native-ffi", "pytyliki.c-abi.v1", "response", "implemented"], ["ventusample", "reaper", "json-file", "ventusample.pack.v1", "artifact", "implemented"], ["reaper", "ventusample", "json-file", "ventusample.render-request.v1", "artifact", "planned"], ["ventusample", "pytyliki", "native-ffi", "pytyliki.c-abi.v1", "request", "planned"], ["pytyliki", "ventusample", "native-ffi", "pytyliki.c-abi.v1", "response", "planned"], ["ventusample", "oplague", "none", "not-applicable.v1", "none", "not_applicable"], ["oplague", "ventusample", "none", "not-applicable.v1", "none", "not_applicable"]]
+craft _unique(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _load(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"), _unique, "lambda token: (_ for _ in ()).throw(ValueError(f'non-finite JSON number: {token}'))")
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot read {path}: {error}') from error
+}
+
+craft _need(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ValueError(message)
+    }
+}
+
+craft validate(topology_path, schema_path, project_path) {
+    make schema := _load(schema_path)
+    make _ := _need((isinstance(schema, dict) and (schema["get"]("$schema") == "https://json-schema.org/draft/2020-12/schema") and (schema["get"]("title") == "OCTA-8 Federation Pyramid v1")), "invalid OCTA JSON Schema declaration")
+    make topology := _load(topology_path)
+    make _ := _need((isinstance(topology, dict) and (topology["get"]("schema") == "octa.federation-pyramid.v1") and (topology["get"]("topology_id") == "octa-8")), "invalid OCTA topology identifier")
+    make _ := _need((set(topology) == ["schema", "topology_id", "shape", "apex", "base_mesh", "facets", "peer_links", "self_loops", "semantics"]), "unexpected or missing topology fields")
+    make shape := topology["shape"]
+    make _ := _need((isinstance(shape, dict) and (shape["get"]("kind") == "octagonal-pyramid") and (shape["get"]("base_sides") == 8) and (shape["get"]("triangular_facets") == 8) and (shape["get"]("apex_vertex") == "octa-hub")), "invalid octagonal pyramid geometry")
+    make apex := topology["apex"]
+    make _ := _need((isinstance(apex, dict) and (apex["get"]("id") == "octa-hub") and (apex["get"]("role") == "protocol-coordination-only") and (apex["get"]("executable") == false) and (apex["get"]("single_point_of_failure") == false)), "apex must remain non-executable coordination metadata")
+    make facets := topology["facets"]
+    make _ := _need((isinstance(facets, list) and (len(facets) == 8)), "exactly eight facets are required")
+    make facet_ids := "[item.get('id') for item in facets if isinstance(item, dict)]"
+    make _ := _need(((len(facet_ids) == 8) and (len(set(facet_ids)) == 8) and (set(facet_ids) == FACETS)), "eight unique canonical facet IDs are required")
+    make _ := _need(((apex["get"]("linked_facets") == facet_ids) and (sorted("(item.get('side') for item in facets)") == list(range(1, 9)))), "apex/facet geometry is inconsistent")
+    make base := topology["base_mesh"]
+    make _ := _need((isinstance(base, dict) and (base["get"]("mode") == "horizontal-complete-directed-peer-mesh") and (base["get"]("project_ids") == ["reaper", "pytyliki", "oplague", "ventusample"]) and (base["get"]("directed_peer_links") == 12) and (base["get"]("self_loops") == 4)), "four-project horizontal peer base is incomplete")
+    make links := topology["peer_links"]
+    make _ := _need((isinstance(links, list) and (len(links) == 12)), "exactly twelve directed links are required")
+    make actual_edges := set()
+    make link_ids := []
+    each _item in enumerate(links) {
+        make _ := _need(isinstance(item, dict), "link " ++ text(index) ++ " must be an object")
+        make _ := _need((set(item) == ["id", "from", "to", "transport", "interface", "flow", "status"]), "link " ++ text(index) ++ " fields are invalid")
+        make link_id := item["get"]("id")
+        make _ := _need((isinstance(link_id, str) and bool(link_id)), "link " ++ text(index) ++ " needs a stable ID")
+        make _ := link_ids["append"](link_id)
+        # py-assign: source, target = (item.get('from'), item.get('to'))
+        vary _tmp_assign := [item["get"]("from"), item["get"]("to")]
+        make source := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        make _ := _need(((source in PROJECTS) and (target in PROJECTS) and (source != target)), "link " ++ text(index) ++ " has an invalid project direction")
+        make _ := actual_edges["add"]([source, target, item["get"]("transport"), item["get"]("interface"), item["get"]("flow"), item["get"]("status")])
+    }
+    make _ := _need((len(set(link_ids)) == 12), "all twelve directed link IDs must be unique")
+    make _ := _need((actual_edges == EXPECTED_EDGES), "all twelve directed pair contracts must match the expected topology")
+    make _ := _need(("{(edge[0], edge[1]) for edge in actual_edges}" == "{(source, target) for source in PROJECTS for target in PROJECTS if source != target}"), "every ordered pair of distinct projects must have exactly one link")
+    make loops := topology["self_loops"]
+    make _ := _need((isinstance(loops, list) and (len(loops) == 4) and ("{item.get('project') for item in loops if isinstance(item, dict)}" == PROJECTS)), "each project must have exactly one local self-loop")
+    make semantics := topology["semantics"]
+    make _ := _need((isinstance(semantics, dict) and (semantics["get"]("complete_pairwise_product") == true) and (semantics["get"]("directed_link_count_formula") == "n*(n-1)") and (semantics["get"]("hub_is_not_a_runtime_gateway") == true) and (semantics["get"]("request_response_edges_are_synchronous") == true) and (semantics["get"]("no_implicit_native_loading") == true) and (semantics["get"]("no_driver_mutation_through_mesh") == true) and (semantics["get"]("reaper_pack_consumer_implemented") == true)), "OCTA topology semantics are invalid or stale")
+    make manifest := _load(project_path)
+    make _ := _need((isinstance(manifest, dict) and isinstance(manifest["get"]("project"), dict)), "project manifest is malformed")
+    make local_project := manifest["project"]["get"]("id")
+    make _ := _need((local_project in PROJECTS), "local project is missing from the four-project mesh")
+    yield {"valid": true, "topology": "octa-8", "project": local_project, "projects": 4, "base_sides": 8, "facets": 8, "directed_peer_links": 12, "self_loops": 4, "complete_pairwise_product": true}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--json", "store_true")
+    make arguments := parser["parse_args"]()
+    # py-try
+    make result := validate()
+    # py-except (ValueError, TypeError, KeyError)
+    emit "OCTA-8 INVALID: " ++ text(error)
+    yield 1
+    if arguments["json"] {
+        emit json["dumps"](result, false, true, 2)
+    } else {
+        emit "OCTA-8 valid | " ++ text(result["project"]) ++ " | 4 projects | 8 facets | 12 directed links | 4 self-loops"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

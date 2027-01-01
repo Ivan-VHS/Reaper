@@ -1,0 +1,31 @@
+# Converted from Python: integrated/Reaper/tests/test_verified_pr_workflow.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+# class VerifiedPrWorkflowTests(unittest.TestCase)
+craft VerifiedPrWorkflowTests__test_workflow_is_review_gated_and_least_privilege(self) {
+    make workflow := (((ROOT / ".github") / "workflows") / "reaper-verified-pr.yml")["read_text"]("utf-8")
+    make _ := self["assertIn"]("workflow_dispatch:", workflow)
+    make _ := self["assertIn"]("contents: read", workflow)
+    make _ := self["assertIn"]("pull-requests: write", workflow)
+    make _ := self["assertNotIn"]("contents: write", workflow)
+    make _ := self["assertIn"]("gh pr create", workflow)
+    make _ := self["assertIn"]("--draft", workflow)
+    make _ := self["assertIn"]("--base main", workflow)
+    make _ := self["assertNotIn"]("gh pr merge", workflow)
+}
+
+craft VerifiedPrWorkflowTests__test_workflow_requires_validated_main_ancestor(self) {
+    make workflow := (((ROOT / ".github") / "workflows") / "reaper-verified-pr.yml")["read_text"]("utf-8")
+    make _ := self["assertIn"]("git check-ref-format --branch", workflow)
+    make _ := self["assertIn"]("git merge-base --is-ancestor origin/main", workflow)
+    make _ := self["assertIn"]("python -m unittest discover -s tests -v", workflow)
+    make _ := self["assertIn"]("ctest --test-dir build --output-on-failure", workflow)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

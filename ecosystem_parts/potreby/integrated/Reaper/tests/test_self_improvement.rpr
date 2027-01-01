@@ -1,0 +1,134 @@
+# Converted from Python: integrated/Reaper/tests/test_self_improvement.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import difflib
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.self_improvement import PatchProposal, SelfImprovementError, SelfImprovementLoop
+# class SelfImprovementLoopTests(unittest.TestCase)
+craft SelfImprovementLoopTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name) / 'project'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "project")
+    each folder in ["reaper", "tests", "selfhost"] {
+        make _ := (self["root"] / folder)["mkdir"](true)
+    }
+    make _ := ((self["root"] / "reaper") / "__init__.py")["write_text"]("")
+    make _ := ((self["root"] / "reaper") / "__main__.py")["write_text"]("from pathlib import Path\nimport sys\nargs=[x for x in sys.argv[1:] if not x.startswith('--')]\nraise SystemExit(1 if any(Path(x).is_file() and 'FAIL' in Path(x).read_text() for x in args) else 0)\n")
+    make _ := ((self["root"] / "tests") / "test_smoke.py")["write_text"]("import unittest\nclass Smoke(unittest.TestCase):\n def test_ok(self): self.assertEqual(2, 1 + 1)\n")
+    make _ := ((self["root"] / "selfhost") / "engine.rpr")["write_text"]("craft value() { yield 1 }\n")
+    make _ := ((self["root"] / "selfhost") / "engine_tests.rpr")["write_text"]("assert(true, \"baseline\")\n")
+    make _ := self["git"]("init", "--quiet")
+    make _ := self["git"]("config", "user.email", "test@example.invalid")
+    make _ := self["git"]("config", "user.name", "Reaper Tests")
+    make _ := self["git"]("add", ".")
+    make _ := self["git"]("commit", "--quiet", "-m", "baseline")
+}
+
+craft SelfImprovementLoopTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft SelfImprovementLoopTests__git(self) {
+    make result := subprocess["run"](["git", args], self["root"], true, true)
+    if result["returncode"] {
+        make _ := self["fail"]((result["stderr"] or result["stdout"]))
+    }
+    yield result["stdout"]["strip"]()
+}
+
+# @staticmethod
+craft SelfImprovementLoopTests__patch(path, before, after) {
+    make body := ""["join"](difflib["unified_diff"](before["splitlines"](true), after["splitlines"](true), "a/" ++ text(path), "b/" ++ text(path)))
+    yield ("diff --git a/" ++ text(path) ++ " b/" ++ text(path) ++ "\n" + body)
+}
+
+# @staticmethod
+craft SelfImprovementLoopTests__new_file(path, text) {
+    make lines := text["splitlines"](true)
+    make body := ""["join"]("('+' + line for line in lines)")
+    yield "diff --git a/" ++ text(path) ++ " b/" ++ text(path) ++ "\nnew file mode 100644\n--- /dev/null\n+++ b/" ++ text(path) ++ "\n@@ -0,0 +1," ++ text(len(lines)) ++ " @@\n" ++ text(body)
+}
+
+craft SelfImprovementLoopTests__candidate(self, after, test) {
+    yield (self["patch"]("selfhost/engine.rpr", "craft value() { yield 1 }\n", after) + self["patch"]("selfhost/engine_tests.rpr", "assert(true, \"baseline\")\n", test))
+}
+
+craft SelfImprovementLoopTests__test_accepts_checked_patch_and_leaves_checkout_clean(self) {
+    make items := iter([PatchProposal(self["candidate"](), "Fix scalar behavior"), nothing])
+    make report := SelfImprovementLoop(self["root"], "lambda _: next(items)")["run"]()
+    make _ := self["assertTrue"](report["ready_for_review"])
+    make _ := self["assertIn"]("yield 2", report["accepted_patch"])
+    make _ := self["assertEqual"](self["git"]("status", "--porcelain"), "")
+    make _ := self["assertEqual"]((self["root"] / "selfhost/engine.rpr")["read_text"](), "craft value() { yield 1 }\n")
+}
+
+craft SelfImprovementLoopTests__test_accepts_new_source_and_test_files(self) {
+    vary patch := self["new_file"]("selfhost/new.rpr", "craft fresh() { yield 3 }\n")
+    change patch := (patch + self["new_file"]("selfhost/new_tests.rpr", "assert(3 == 3, \"new\")\n"))
+    make report := SelfImprovementLoop(self["root"], "lambda _: PatchProposal(patch, 'Add verified source')")["run"]()
+    make _ := self["assertTrue"](report["ready_for_review"])
+    make _ := self["assertIn"]("selfhost/new.rpr", report["cycles"][0]["changed_paths"])
+}
+
+craft SelfImprovementLoopTests__test_missing_reaper_test_is_rejected(self) {
+    make patch := self["patch"]("selfhost/engine.rpr", "craft value() { yield 1 }\n", "craft value() { yield 3 }\n")
+    make report := SelfImprovementLoop(self["root"], "lambda _: PatchProposal(patch, 'Uncovered edit')")["run"]()
+    make _ := self["assertEqual"](report["status"], "candidate_rejected")
+    make _ := self["assertIn"]("regression test", report["feedback"])
+}
+
+craft SelfImprovementLoopTests__test_changes_outside_selfhost_are_rejected(self) {
+    make old := (self["root"] / "tests/test_smoke.py")["read_text"]()
+    make patch := self["patch"]("tests/test_smoke.py", old, old["replace"]("import unittest", "import os"))
+    make report := SelfImprovementLoop(self["root"], "lambda _: PatchProposal(patch, 'Escape')")["run"]()
+    make _ := self["assertEqual"](report["status"], "candidate_rejected")
+}
+
+craft SelfImprovementLoopTests__test_failing_candidate_is_discarded(self) {
+    make report := SelfImprovementLoop(self["root"], "lambda _: PatchProposal(self.candidate('craft value() { yield 9 }\\n', 'emit \"FAIL\"\\n'), 'Broken edit')")["run"]()
+    make _ := self["assertEqual"](report["status"], "candidate_rejected")
+    make _ := self["assertFalse"](report["ready_for_review"])
+    make _ := self["assertEqual"](self["git"]("status", "--porcelain"), "")
+}
+
+craft SelfImprovementLoopTests__test_duplicate_patch_stops_the_loop(self) {
+    make proposal := PatchProposal(self["candidate"](), "One improvement")
+    make values := iter([proposal, proposal])
+    make report := SelfImprovementLoop(self["root"], "lambda _: next(values)", 4)["run"]()
+    make _ := self["assertEqual"](report["status"], "partial_review_ready")
+    make _ := self["assertIn"]("repeated", report["feedback"])
+}
+
+craft SelfImprovementLoopTests__test_dirty_checkout_and_invalid_cycle_budget_are_rejected(self) {
+    make _ := (self["root"] / "dirty.txt")["write_text"]("x")
+    make loop := SelfImprovementLoop(self["root"], "lambda _: None")
+    # py-with: self.assertRaisesRegex(SelfImprovementError, 'not clean')
+    make _ := loop["run"]()
+    # py-with: self.assertRaises(SelfImprovementError)
+    make _ := SelfImprovementLoop(self["root"], "lambda _: None", 9)
+}
+
+craft SelfImprovementLoopTests__test_baseline_failure_stops_before_provider(self) {
+    make _ := (self["root"] / "tests/test_smoke.py")["write_text"]("raise RuntimeError('broken')\n")
+    make _ := self["git"]("add", ".")
+    make _ := self["git"]("commit", "--quiet", "-m", "broken baseline")
+    make called := false
+    craft provider(_) {
+        # py-stmt: nonlocal called
+        make called := true
+        yield nothing
+    }
+
+    make report := SelfImprovementLoop(self["root"], provider)["run"]()
+    make _ := self["assertEqual"](report["status"], "baseline_failed")
+    make _ := self["assertFalse"](called)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

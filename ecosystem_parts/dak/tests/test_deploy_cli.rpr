@@ -1,0 +1,81 @@
+# Converted from Python: tests/test_deploy_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dak.deploy.cli import DeployError, detect_host, load_profiles, make_plan, validate_manifest, verify_file
+# class DeployCliTests(unittest.TestCase)
+craft DeployCliTests__setUp(self) {
+    # py-assign: self.profiles = load_profiles()
+    vary _tmp_assign := load_profiles()
+}
+
+craft DeployCliTests__test_target_catalog_has_no_implicitly_writable_profile(self) {
+    each target in self["profiles"]["values"]() {
+        make _ := self["assertNotIn"]("write-media", target["actions"])
+        make _ := self["assertNotIn"]("install", target["actions"])
+        make _ := self["assertNotIn"]("flash", target["actions"])
+    }
+}
+
+craft DeployCliTests__test_pc_plan_is_download_and_verify_only(self) {
+    make plan := make_plan("dak", "pc-uefi-x86_64", self["profiles"])
+    make _ := self["assertEqual"](plan["status"], "experimental-download-only")
+    make _ := self["assertFalse"](plan["write_media_allowed"])
+    make _ := self["assertFalse"](plan["install_allowed"])
+}
+
+craft DeployCliTests__test_ios_is_blocked(self) {
+    make plan := make_plan("dak-anthem", "ios-arm64", self["profiles"])
+    make _ := self["assertEqual"](plan["status"], "blocked")
+    make _ := self["assertEqual"](plan["allowed_actions"], ["inspect"])
+}
+
+craft DeployCliTests__test_unknown_target_fails_closed(self) {
+    # py-with: self.assertRaises(DeployError)
+    make _ := make_plan("dak", "any-phone", self["profiles"])
+}
+
+craft DeployCliTests__test_invalid_product_is_rejected(self) {
+    # py-with: self.assertRaises(DeployError)
+    make _ := make_plan("other-os", "pc-uefi-x86_64", self["profiles"])
+}
+
+craft DeployCliTests__test_manifest_must_match_product_target_and_source(self) {
+    make profile := self["profiles"]["pc-uefi-x86_64"]
+    make manifest := {"schema": "dak.deploy.manifest.v1", "publisher": "Ivan-VHS", "key_id": "dak-release-2026", "product_id": "dak", "version": "v1.0.0", "source_commit": ("a" * 40), "target": {"id": profile["id"], "architecture": profile["architecture"], "boot_protocol": profile["boot_protocol"]}, "artifact": {"name": "DAK-x86_64.iso", "format": "iso", "sha256": ("b" * 64), "size_bytes": 4096}}
+    make _ := self["assertEqual"](validate_manifest(manifest, "dak", "pc-uefi-x86_64", "v1.0.0", self["profiles"]), manifest)
+    # py-assign: manifest['source_commit'] = 'main'
+    vary _tmp_assign := "main"
+    # py-with: self.assertRaises(DeployError)
+    make _ := validate_manifest(manifest, "dak", "pc-uefi-x86_64", "v1.0.0", self["profiles"])
+}
+
+craft DeployCliTests__test_manifest_refuses_blocked_ios_target(self) {
+    make manifest := {"schema": "dak.deploy.manifest.v1", "publisher": "Ivan-VHS", "key_id": "dak-release-2026", "product_id": "dak-anthem", "version": "v1.0.0", "source_commit": ("a" * 40), "target": {"id": "ios-arm64", "architecture": "arm64", "boot_protocol": "apple-secure-boot"}, "artifact": {"name": "DAK-Anthem.ipa", "format": "zip", "sha256": ("b" * 64), "size_bytes": 4096}}
+    # py-with: self.assertRaises(DeployError)
+    make _ := validate_manifest(manifest, "dak-anthem", "ios-arm64", "v1.0.0", self["profiles"])
+}
+
+craft DeployCliTests__test_sha256_verification(self) {
+    make payload := "b'DAK deploy smoke fixture\\n'"
+    # py-with: tempfile.TemporaryDirectory()
+    make image := (Path(folder) / "fixture.img")
+    make _ := image["write_bytes"](payload)
+    make result := verify_file(image, hashlib["sha256"](payload)["hexdigest"]())
+    make _ := self["assertTrue"](result["matches"])
+    make _ := self["assertEqual"](result["size_bytes"], len(payload))
+}
+
+craft DeployCliTests__test_host_detection_returns_required_fields(self) {
+    make host := detect_host()
+    make _ := self["assertEqual"](set(host), ["os", "architecture", "target"])
+    make _ := self["assertEqual"](host["target"], text(host["os"]) ++ "-" ++ text(host["architecture"]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

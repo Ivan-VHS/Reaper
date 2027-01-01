@@ -1,0 +1,112 @@
+import "../sample_pipeline.rpr" as audio
+
+assert(audio["sample_format_valid"](48000, 2, 24), "valid PCM format rejected")
+assert(not audio["sample_format_valid"](12345, 2, 24), "unsupported sample rate accepted")
+assert(not audio["sample_format_valid"](48000, 3, 24), "unsupported channel layout accepted")
+assert(audio["sample_extent_valid"](48000, 1000, 10000), "valid sample extent rejected")
+assert(not audio["sample_extent_valid"](48000, 10001, 10000), "duration ceiling not enforced")
+assert(audio["peak_is_safe"](1000), "unity peak must be safe")
+assert(not audio["peak_is_safe"](1001), "over-unity peak must be flagged")
+assert(audio["gain_milli"](500, 900) == 1800, "gain ratio mismatch")
+assert(audio["gain_milli"](0, 900) == 0, "zero peak should not divide")
+assert(audio["deterministic_render_allowed"](true, true, true, true, true), "valid render plan rejected")
+assert(not audio["deterministic_render_allowed"](true, true, true, true, false), "unscoped output must be denied")
+assert(audio["export_allowed"](true, true, true, true), "complete export evidence rejected")
+assert(not audio["export_allowed"](true, false, true, true), "unsafe peak must block export")
+assert(audio["audio_route_allowed"](true, true, true), "declared local route rejected")
+
+make sample_profile := ["sample-pack-2026", 48000, 24, "pcm", "wav", -1.0, 0.005, 20, 400, true]
+make sample_asset := [
+    "Kick_01.wav", "one-shot", 48000, 1, 24, "pcm", "wav", 48000,
+    -1.5, -1.4, 0, 0.0001, 0, "", 0, 0, 0,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    true, true, true, true, 1.0, true, "source:drum-kick-001"
+]
+make sample_loop := [
+    "Melody_Fm_90bpm_4bar.wav", "loop", 48000, 2, 24, "pcm", "wav", 512000,
+    -3.0, -2.8, 0, 0.0002, 90, "F minor", 4, 4, 512000,
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    true, true, true, true, 0.82, true, "source:melody-session-008"
+]
+make pack_evidence := [
+    "ventusample.industry-release-evidence.v1", "sample-pack-2026", 1, 1,
+    0, 0, 0, 0, 0, 0, true, true, true, true, true, true
+]
+
+assert(audio["industry_sample_profile_valid"](sample_profile), "valid VRA-26 profile rejected")
+
+make relaxed_peak_profile := ["sample-pack-2026", 48000, 24, "pcm", "wav", -0.5, 0.005, 20, 400, true]
+assert(not audio["industry_sample_profile_valid"](relaxed_peak_profile), "relaxed inter-sample peak ceiling accepted")
+make relaxed_dc_profile := ["sample-pack-2026", 48000, 24, "pcm", "wav", -1.0, 0.006, 20, 400, true]
+assert(not audio["industry_sample_profile_valid"](relaxed_dc_profile), "relaxed DC offset ceiling accepted")
+assert(not audio["industry_sample_profile_valid"](["sample-pack-2026", 48000, 16, "pcm", "wav", -1.0, 0.005, 20, 400, true]), "16-bit default pack profile accepted")
+assert(not audio["industry_sample_profile_valid"](["sample-pack-2026", 88200, 24, "pcm", "wav", -1.0, 0.005, 20, 400, true]), "non-profile sample rate accepted")
+assert(audio["industry_asset_admission"](sample_asset, sample_profile) == "admit-industry-asset-2026", "valid one-shot rejected")
+assert(audio["industry_asset_admission"](sample_loop, sample_profile) == "admit-industry-asset-2026", "grid-aligned loop rejected")
+assert(audio["industry_asset_admission"](["broken"], sample_profile) == "deny-invalid-asset-evidence", "malformed asset evidence accepted")
+assert(audio["industry_pack_release_admission"](sample_profile, [sample_asset], pack_evidence) == "admit-industry-pack-2026", "complete sample pack rejected")
+assert(audio["industry_pack_release_admission"](sample_profile, [sample_loop], pack_evidence) == "admit-industry-pack-2026", "complete loop pack rejected")
+
+make broken_pack := [
+    "ventusample.industry-release-evidence.v1", "sample-pack-2026", 1, 1,
+    1, 0, 0, 0, 0, 0, true, true, true, true, true, true
+]
+assert(audio["industry_pack_release_admission"](sample_profile, [sample_asset], broken_pack) == "deny-missing-or-unlisted-files", "missing package file did not block release")
+
+make no_license_pack := [
+    "ventusample.industry-release-evidence.v1", "sample-pack-2026", 1, 1,
+    0, 0, 0, 0, 0, 0, false, true, true, true, true, true
+]
+assert(audio["industry_pack_release_admission"](sample_profile, [sample_asset], no_license_pack) == "deny-license-file", "pack without license was allowed")
+
+make non_repeatable_pack := [
+    "ventusample.industry-release-evidence.v1", "sample-pack-2026", 1, 1,
+    0, 0, 0, 0, 0, 0, true, true, true, false, true, true
+]
+assert(audio["industry_pack_release_admission"](sample_profile, [sample_asset], non_repeatable_pack) == "deny-nondeterministic-replay", "non-repeatable render was allowed")
+
+make bad_loop := [
+    "Melody_Fm_90bpm_4bar.wav", "loop", 48000, 2, 24, "pcm", "wav", 511990,
+    -3.0, -2.8, 0, 0.0002, 90, "F minor", 4, 4, 512000,
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    true, true, true, true, 0.82, true, "source:melody-session-008"
+]
+assert(audio["industry_asset_admission"](bad_loop, sample_profile) == "deny-invalid-asset-evidence", "misaligned loop was admitted")
+
+make clipped_asset := [
+    "Kick_Clipped.wav", "one-shot", 48000, 1, 24, "pcm", "wav", 48000,
+    0.0, 0.2, 1, 0.0001, 0, "", 0, 0, 0,
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    true, true, true, true, 1.0, true, "source:drum-kick-002"
+]
+assert(audio["industry_asset_admission"](clipped_asset, sample_profile) == "deny-peak-headroom", "clipped output passed peak gate")
+
+
+make malformed_pack := [
+    "ventusample.industry-release-evidence.v1", "sample-pack-2026", "1", 1,
+    0, 0, 0, 0, 0, 0, true, true, true, true, true, true
+]
+assert(not audio["industry_pack_evidence_valid"](malformed_pack), "non-integer pack count accepted")
+assert(audio["industry_pack_release_admission"](sample_profile, [sample_asset], malformed_pack) == "deny-invalid-pack-evidence", "malformed pack tuple was not denied")
+
+make malformed_profile := ["sample-pack-2026", "48000", 24, "pcm", "wav", -1.0, 0.005, 20, 400, true]
+assert(not audio["industry_sample_profile_valid"](malformed_profile), "string sample rate accepted as numeric profile data")
+
+make malformed_hash_asset := [
+    "Kick_01.wav", "one-shot", 48000, 1, 24, "pcm", "wav", 48000,
+    -1.5, -1.4, 0, 0.0001, 0, "", 0, 0, 0,
+    "short-hash",
+    true, true, true, true, 1.0, true, "source:drum-kick-001"
+]
+assert(not audio["industry_asset_evidence_valid"](malformed_hash_asset), "non-SHA256-sized digest accepted")
+
+make malformed_asset := [
+    "Kick_01.wav", "one-shot", 48000, 1, "24", "pcm", "wav", 48000,
+    -1.5, -1.4, 0, 0.0001, 0, "", 0, 0, 0,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    true, true, true, true, 1.0, true, "source:drum-kick-001"
+]
+assert(not audio["industry_asset_evidence_valid"](malformed_asset), "string bit depth accepted as numeric asset data")
+
+emit "SAMPLE_PIPELINE_V1:PASS"
+emit "VENTUSAMPLE_INDUSTRY_RELEASE_ASSURANCE_V1:PASS"

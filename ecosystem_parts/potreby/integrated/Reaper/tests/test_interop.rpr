@@ -1,0 +1,87 @@
+# Converted from Python: integrated/Reaper/tests/test_interop.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from reaper.cli import main as reaper_cli_main
+# py-import: from reaper.interop import EXPECTED_GROUP_COUNTS, inspect_toolchains, load_matrix, main, select_entries, validate_matrix
+# class InteroperabilityCatalogueTests(unittest.TestCase)
+craft InteroperabilityCatalogueTests__test_catalogue_contains_all_forty_requested_ecosystems(self) {
+    make data := load_matrix()
+    make _ := self["assertEqual"](validate_matrix(data), 40)
+    make counts := "{group: 0 for group in EXPECTED_GROUP_COUNTS}"
+    make names := set()
+    each item in data["entries"] {
+        # py-aug: counts[item['group']] += 1
+        make _ := names["add"](item["name"])
+    }
+    make _ := self["assertEqual"](counts, EXPECTED_GROUP_COUNTS)
+    make _ := self["assertTrue"]((["x86", "ARM", "RISC-V", "MIPS", "AVR", "6502", "Z80"] <= names))
+    make _ := self["assertTrue"]((["C", "C++", "Rust", "Zig", "D", "Nim", "Ada", "Modula-2", "Oberon"] <= names))
+    make _ := self["assertTrue"]((["Verilog", "SystemVerilog", "VHDL", "Chisel", "Bluespec"] <= names))
+    make _ := self["assertTrue"]((["WebAssembly", "LLVM IR", "JVM", "Dalvik", "LuaJIT", "Forth", "PostScript", "BCPL", "BLISS"] <= names))
+    make _ := self["assertTrue"]((["Brainfuck", "FALSE", "Befunge", "Malbolge", "Piet", "Whitespace", "GLSL", "HLSL", "SPIR-V", "PTX"] <= names))
+}
+
+craft InteroperabilityCatalogueTests__test_group_filter_and_injected_path_lookup(self) {
+    make data := load_matrix()
+    make isa := select_entries(data, "isa", "lambda command: f'/mock/bin/{command}' if command == 'avr-gcc' else None")
+    make _ := self["assertEqual"](len(isa), 7)
+    make avr := next("(item for item in isa if item['name'] == 'AVR')")
+    make _ := self["assertEqual"](avr["toolchain_state"], "available")
+    make _ := self["assertEqual"](avr["toolchains_found"], {"avr-gcc": "/mock/bin/avr-gcc"})
+}
+
+craft InteroperabilityCatalogueTests__test_empty_command_list_is_metadata_only_not_available(self) {
+    make data := load_matrix()
+    make bliss := next("(item for item in data['entries'] if item['name'] == 'BLISS')")
+    make _ := self["assertEqual"](inspect_toolchains(bliss, "lambda _: None")["toolchain_state"], "metadata-only")
+    make _ := self["assertEqual"](select_entries(data, true, "lambda _: None"), [])
+}
+
+craft InteroperabilityCatalogueTests__test_validator_rejects_duplicate_ids_and_wrong_distribution(self) {
+    vary data := json["loads"](json["dumps"](load_matrix()))
+    # py-assign: data['entries'][1]['id'] = data['entries'][0]['id']
+    vary _tmp_assign := data["entries"][0]["id"]
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate entry id')
+    make _ := validate_matrix(data)
+    change data := json["loads"](json["dumps"](load_matrix()))
+    make _ := data["entries"]["pop"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 40')
+    make _ := validate_matrix(data)
+}
+
+craft InteroperabilityCatalogueTests__test_verify_cli(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(["verify"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("PASS (40 entries)", output["getvalue"]())
+}
+
+craft InteroperabilityCatalogueTests__test_reaper_cli_dispatch(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := reaper_cli_main(["interop", "verify"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("PASS (40 entries)", output["getvalue"]())
+}
+
+craft InteroperabilityCatalogueTests__test_external_matrix_path(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "interop.json")
+    make _ := path["write_text"](json["dumps"](load_matrix()), "utf-8")
+    # py-with: redirect_stdout(StringIO())
+    make _ := self["assertEqual"](main(["list", "--group", "hdl", "--json"], path), 0)
+    make report := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](len(report["results"]), 5)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

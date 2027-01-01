@@ -1,0 +1,35 @@
+# One DIND command entry dispatches Studio and ImageForge services.
+import "../dind_studio.rpr" as dind
+
+assert(dind["execute"]("studio.version", {}) == "5.0.0",
+    "single facade exposes Studio version")
+make capabilities := dind["execute"]("studio.capabilities", {})
+assert(size(capabilities) >= 10, "single facade exposes the Studio capability registry")
+
+make contract := dind["execute"]("imageforge.contract", {})
+assert(contract["schema"] == "dind.image_provider.v1", "single facade preserves the ImageForge provider contract")
+make image_capabilities := dind["execute"]("imageforge.capabilities", {})
+assert(size(image_capabilities) > 0, "single facade exposes ImageForge capabilities")
+
+make project := {
+    "project_id": "facade-test",
+    "title": "Facade Test",
+    "kind": "anime",
+    "style_id": "anime_cinematic",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "color_space": "ACEScg"
+}
+make result := dind["execute"]("studio.validate_project", {
+    "project": project,
+    "scenes": [{"scene_id": "scene-1"}],
+    "shots": [{"shot_id": "shot-1"}],
+    "characters": [{"character_id": "hero"}]
+})
+assert(result[0] == "OK",
+    "the facade must preserve the successful project-validation result")
+
+make unknown := dind["execute"]("unknown.operation", {})
+assert(unknown[0] == "error", "unknown operations fail closed")
+emit "DIND_SINGLE_FACADE:PASS"

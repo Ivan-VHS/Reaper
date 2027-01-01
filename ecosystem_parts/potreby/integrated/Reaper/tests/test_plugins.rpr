@@ -1,0 +1,133 @@
+# Converted from Python: integrated/Reaper/tests/test_plugins.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.plugins import PluginError, PluginExecutionPolicy, PluginManager, list_plugins
+# py-import: from reaper.products import PRODUCTS
+# class PluginHostTests(unittest.TestCase)
+craft PluginHostTests__test_all_products_are_registered(self) {
+    make plugins := list_plugins()
+    make _ := self["assertEqual"](len(plugins), 18)
+    make _ := self["assertEqual"]("{p['name'] for p in plugins}", "{p.name for p in PRODUCTS}")
+    make _ := self["assertEqual"](len("{p['plugin_id'] for p in plugins}"), 18)
+    make _ := self["assertTrue"](all("(p['enabled'] for p in plugins)"))
+}
+
+craft PluginHostTests__test_names_and_ids_resolve(self) {
+    make manager := PluginManager()
+    make _ := self["assertEqual"](manager["get_plugin"]("Dropaul"), manager["get_plugin"]("dropaul"))
+    make _ := self["assertEqual"](manager["get_plugin"]("keel-koh")["name"], "Keel Koh")
+}
+
+craft PluginHostTests__test_enable_disable_blocks_dispatch(self) {
+    make manager := PluginManager()
+    make _ := self["assertFalse"](manager["set_enabled"]("Dropaul", false))
+    # py-with: self.assertRaisesRegex(PluginError, 'disabled')
+    make _ := manager["run"]("Dropaul", [])
+    make _ := self["assertTrue"](manager["set_enabled"]("Dropaul", true))
+}
+
+craft PluginHostTests__test_dropaul_dispatches_to_safe_service(self) {
+    make result := PluginManager()["run"]("Dropaul", [{"id": "compile", "depends_on": []}, {"id": "test", "depends_on": ["compile"]}])
+    make _ := self["assertEqual"](result["execution_order"], ["compile", "test"])
+    make _ := self["assertTrue"](result["dry_run"])
+}
+
+craft PluginHostTests__test_plugin_enablement_issues_and_revokes_scoped_capability(self) {
+    # py-import: from reaper.capabilities import CapabilityAuthority
+    make authority := CapabilityAuthority()
+    make manager := PluginManager(["Dropaul"], authority)
+    make _ := self["assertEqual"](authority["active_count"], 1)
+    make _ := self["assertTrue"](manager["is_enabled"]("Dropaul"))
+    make _ := self["assertFalse"](manager["set_enabled"]("Dropaul", false))
+    make _ := self["assertEqual"](authority["active_count"], 0)
+    # py-with: self.assertRaisesRegex(PluginError, 'disabled')
+    make _ := manager["run"]("Dropaul", [])
+    make _ := self["assertTrue"](manager["set_enabled"]("Dropaul", true))
+    make _ := self["assertEqual"](authority["active_count"], 1)
+    make _ := manager["close"]()
+    make _ := self["assertEqual"](authority["active_count"], 0)
+    make _ := authority["close"]()
+}
+
+craft PluginHostTests__test_external_revocation_fails_closed(self) {
+    # py-import: from reaper.capabilities import CapabilityAuthority
+    make authority := CapabilityAuthority()
+    make manager := PluginManager(["Dropaul"], authority)
+    make _ := self["assertEqual"](authority["revoke_all"](), 1)
+    # py-with: self.assertRaisesRegex(PluginError, 'capability grant')
+    make _ := manager["run"]("Dropaul", [])
+    make _ := self["assertFalse"](manager["is_enabled"]("Dropaul"))
+    make _ := manager["close"]()
+    make _ := authority["close"]()
+}
+
+craft PluginHostTests__test_plugin_scope_does_not_authorize_another_plugin(self) {
+    # py-import: from reaper.capabilities import CapabilityAuthority, CapabilityDenied
+    make authority := CapabilityAuthority()
+    make manager := PluginManager(["Dropaul"], authority)
+    make token := manager["_grants"]["dropaul"]
+    # py-with: self.assertRaises(CapabilityDenied)
+    make _ := authority["verify"](token, "reaper-plugin:dropaul", "plugins/professiya", "invoke")
+    make _ := manager["close"]()
+    make _ := authority["close"]()
+}
+
+craft PluginHostTests__test_kali_dispatches_to_unified_java_reaper_bav(self) {
+    make report := {"schema": "bav.security.report.v1", "verdict": "clear"}
+    make manager := PluginManager(["Kali"])
+    # py-try
+    # py-with: patch('reaper.bav.scan', return_value=report)
+    make result := manager["run"]("Kali", Path["cwd"]())
+    make _ := self["assertEqual"](result, report)
+    make _ := bav_scan["assert_called_once_with"](Path["cwd"]()["resolve"]())
+    # py-finally
+    make _ := manager["close"]()
+}
+
+craft PluginHostTests__test_unknown_plugin_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(PluginError, 'unknown')
+    make _ := PluginManager()["get_plugin"]("NotAPlugin")
+}
+
+craft PluginHostTests__test_plugin_policy_bounds_inputs_outputs_and_configuration(self) {
+    # py-with: self.assertRaises(PluginError)
+    make _ := PluginExecutionPolicy(true)
+    make limited_input := PluginManager(PluginExecutionPolicy(8))
+    # py-with: self.assertRaisesRegex(PluginError, 'input exceeds')
+    make _ := limited_input["run"]("Dropaul", [{"id": "a", "depends_on": []}])
+    make limited_output := PluginManager(PluginExecutionPolicy(8))
+    # py-with: self.assertRaisesRegex(PluginError, 'output exceeds')
+    make _ := limited_output["run"]("Dropaul", [])
+}
+
+craft PluginHostTests__test_plugin_health_reports_readiness_and_execution_metrics(self) {
+    make manager := PluginManager()
+    make result := manager["run"]("Dropaul", [{"id": "compile", "depends_on": []}, {"id": "test", "depends_on": ["compile"]}])
+    make _ := self["assertTrue"](result["dry_run"])
+    make health := manager["health"]()
+    make _ := self["assertEqual"](health["schema"], "reaper.plugin-health.v1")
+    make _ := self["assertTrue"](health["ready"])
+    make _ := self["assertEqual"](health["plugins"]["dropaul"]["invocations"], 1)
+    make _ := self["assertEqual"](health["plugins"]["dropaul"]["successes"], 1)
+    make _ := self["assertEqual"](health["plugins"]["dropaul"]["in_flight"], 0)
+}
+
+craft PluginHostTests__test_plugin_concurrency_is_bounded_per_plugin(self) {
+    make manager := PluginManager(PluginExecutionPolicy(1))
+    make semaphore := manager["_semaphores"]["dropaul"]
+    make _ := self["assertTrue"](semaphore["acquire"](false))
+    # py-try
+    # py-with: self.assertRaisesRegex(PluginError, 'concurrency limit')
+    make _ := manager["run"]("Dropaul", [])
+    # py-finally
+    make _ := semaphore["release"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

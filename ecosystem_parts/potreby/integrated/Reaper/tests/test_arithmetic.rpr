@@ -1,0 +1,82 @@
+# Converted from Python: integrated/Reaper/tests/test_arithmetic.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.arithmetic import accumulate, aggregate, amplify, cartesianize, combine, compute, compound, convolve, couple, cross_multiply, expand, exponentiate, factor, fuse, multiply, pair, product, scale
+# py-import: from reaper import Interpreter, ReaperRuntimeError
+# class ArithmeticOperationsTests(unittest.TestCase)
+craft ArithmeticOperationsTests__test_scalar_and_vector_multiply(self) {
+    make _ := self["assertEqual"](multiply(6, 7), 42)
+    make _ := self["assertEqual"](product([2, 3, 4]), 24)
+    make _ := self["assertEqual"](scale([1, 2, 3], 2), [2, 4, 6])
+    make _ := self["assertEqual"](amplify(2.5, 4), 10.0)
+    make _ := self["assertEqual"](compound([1, 2], [3, 4]), [3, 8])
+}
+
+craft ArithmeticOperationsTests__test_compute_dispatch_and_exponentiation(self) {
+    make _ := self["assertEqual"](compute(7, 5, "add"), 12)
+    make _ := self["assertEqual"](compute(7, 5, "subtract"), 2)
+    make _ := self["assertEqual"](compute(7, 5), 35)
+    make _ := self["assertEqual"](exponentiate(2, 8), 256.0)
+}
+
+craft ArithmeticOperationsTests__test_sequence_expansion_and_accumulation(self) {
+    make _ := self["assertEqual"](expand([1, 2], 3), [1, 2, 1, 2, 1, 2])
+    make _ := self["assertEqual"](accumulate([1, 2, 3, 4]), [1, 3, 6, 10])
+}
+
+craft ArithmeticOperationsTests__test_outer_product_and_cartesian_product(self) {
+    make _ := self["assertEqual"](cross_multiply([1, 2], [3, 4]), [[3, 4], [6, 8]])
+    make _ := self["assertEqual"](cartesianize(["a", "b"], [1, 2]), [["a", 1], ["a", 2], ["b", 1], ["b", 2]])
+}
+
+craft ArithmeticOperationsTests__test_factorization_and_composition(self) {
+    make _ := self["assertEqual"](factor(360), [2, 2, 2, 3, 3, 5])
+    make _ := self["assertEqual"](combine([1, 2], [3, 4]), [4, 6])
+    make _ := self["assertEqual"](fuse([1, 2], [3]), [1, 2, 3])
+    make _ := self["assertEqual"](pair("x", 2), ["x", 2])
+    make _ := self["assertEqual"](couple(["a", "b"], [1, 2]), [["a", 1], ["b", 2]])
+}
+
+craft ArithmeticOperationsTests__test_aggregation_and_convolution(self) {
+    make _ := self["assertEqual"](aggregate([1, 2, 3])["mean"], 2)
+    make _ := self["assertEqual"](aggregate([1, 2, 3])["product"], 6)
+    make _ := self["assertEqual"](convolve([1, 2, 3], [1, 1]), [1.0, 3.0, 5.0, 3.0])
+}
+
+craft ArithmeticOperationsTests__test_rejects_invalid_and_oversized_values(self) {
+    each call in ["lambda: multiply(True, 2)", "lambda: factor(0)", "lambda: exponentiate(0, -1)", "lambda: compute(1, 0, 'divide')", "lambda: combine([1], [1, 2])", "lambda: couple([1], [1, 2])", "lambda: convolve([], [1])", "lambda: aggregate([])"] {
+        # py-with: self.assertRaises((TypeError, ValueError, OverflowError))
+        make _ := call()
+    }
+}
+
+craft ArithmeticOperationsTests__test_natural_capacity_exceeds_legacy_collection_and_integer_ceilings(self) {
+    make large_integer := bin_op("LShift", 1, 5000)
+    make _ := self["assertEqual"](multiply(large_integer, 1), large_integer)
+    make _ := self["assertEqual"](product(([1] * 100001)), 1)
+    make _ := self["assertEqual"](len(expand([7], 100001)), 100001)
+    make _ := self["assertEqual"](len(cartesianize(range(317), range(317))), 100489)
+}
+
+craft ArithmeticOperationsTests__test_runtime_builtins_are_exposed(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"]("\n        make values := accumulate([1, 2, 3])\n        emit multiply(6, 7)\n        emit product(values)\n        emit scale_values([1, 2], 3)\n        emit cartesianize([1, 2], [3])\n        ")
+    make _ := self["assertEqual"](output, ["42", "18", "[3, 6]", "[[1, 3], [2, 3]]"])
+}
+
+craft ArithmeticOperationsTests__test_runtime_iterate_builtin(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"]("\n        craft step(value) { yield value * 2 }\n        emit iterate(2, 3, step)\n        ")
+    make _ := self["assertEqual"](output, ["[2, 4, 8, 16]"])
+}
+
+craft ArithmeticOperationsTests__test_runtime_rejects_operation_errors_as_language_errors(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'factor')
+    make _ := Interpreter("lambda _line: None")["run"]("emit factorize(0)")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

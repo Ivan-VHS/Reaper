@@ -1,0 +1,98 @@
+# DIND sprite atlas, indexed palette and quantization contracts.
+import "core.rpr" as core
+
+export craft dind_sprite_atlas_valid(atlas) {
+    when kind(atlas) != "map" or
+         get(atlas, "schema", "") != "dind.sprite-atlas.v1" or
+         not core["dind_integer_valid"](get(atlas, "width", 0), 1, 32768) or
+         not core["dind_integer_valid"](get(atlas, "height", 0), 1, 32768) or
+         not core["dind_integer_valid"](get(atlas, "cell_width", 0), 1, 8192) or
+         not core["dind_integer_valid"](get(atlas, "cell_height", 0), 1, 8192) or
+         not core["dind_integer_valid"](get(atlas, "columns", 0), 1, 256) or
+         not core["dind_integer_valid"](get(atlas, "rows", 0), 1, 256) or
+         not core["dind_integer_valid"](get(atlas, "frame_count", 0), 1, 65536) or
+         not core["dind_integer_valid"](get(atlas, "margin", -1), 0, 1024) or
+         not core["dind_integer_valid"](get(atlas, "padding", -1), 0, 256) {
+        yield false
+    }
+    when not contains(["row_major", "column_major"], get(atlas, "order", "")) or
+         not contains(["top_left", "bottom_left"], get(atlas, "origin", "")) or
+         not contains(["rgba8", "rgba16", "indexed8"], get(atlas, "pixel_format", "")) or
+         not contains(["straight", "premultiplied", "opaque"], get(atlas, "alpha_mode", "")) {
+        yield false
+    }
+    when get(atlas, "frame_count", 0) > get(atlas, "rows", 0) * get(atlas, "columns", 0) {
+        yield false
+    }
+    when 2 * get(atlas, "margin", 0) +
+         get(atlas, "columns", 0) * get(atlas, "cell_width", 0) +
+         (get(atlas, "columns", 0) - 1) * get(atlas, "padding", 0) > get(atlas, "width", 0) {
+        yield false
+    }
+    when 2 * get(atlas, "margin", 0) +
+         get(atlas, "rows", 0) * get(atlas, "cell_height", 0) +
+         (get(atlas, "rows", 0) - 1) * get(atlas, "padding", 0) > get(atlas, "height", 0) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_sprite_cell(atlas, frame_index) {
+    when not dind_sprite_atlas_valid(atlas) or
+         not core["dind_integer_valid"](frame_index, 0, get(atlas, "frame_count", 0) - 1) {
+        yield [false, "atlas or sprite frame index is invalid"]
+    }
+    make columns := get(atlas, "columns", 1)
+    make rows := get(atlas, "rows", 1)
+    make column := frame_index % columns
+    make row := frame_index // columns
+    when get(atlas, "order", "row_major") == "column_major" {
+        change row := frame_index % rows
+        change column := frame_index // rows
+    }
+    make x := get(atlas, "margin", 0) + column *
+        (get(atlas, "cell_width", 1) + get(atlas, "padding", 0))
+    make y := get(atlas, "margin", 0) + row *
+        (get(atlas, "cell_height", 1) + get(atlas, "padding", 0))
+    when get(atlas, "origin", "top_left") == "bottom_left" {
+        change y := get(atlas, "height", 1) - y - get(atlas, "cell_height", 1)
+    }
+    yield [true, [x, y, get(atlas, "cell_width", 1), get(atlas, "cell_height", 1)]]
+}
+
+export craft dind_palette_valid(colors, dither, color_count) {
+    when kind(colors) != "list" or len(colors) < 2 or len(colors) > 256 or
+         color_count != len(colors) or
+         not contains(["none", "ordered", "floyd_steinberg", "blue_noise"], dither) {
+        yield false
+    }
+    vary seen := []
+    each color in colors {
+        when kind(color) != "text" {
+            yield false
+        }
+        when not contains(["#000000", "#202020", "#ffffff", "#f5f5f5", "#ffcc00",
+            "#3157d5", "#d54231", "#16865b", "#e6b84b", "#8b5cf6", "#64748b",
+            "#ff6b6b", "#4ecdc4"], lower(color)) or contains(seen, lower(color)) {
+            yield false
+        }
+        change seen := push(seen, lower(color))
+    }
+    yield true
+}
+
+export craft dind_palette_quantization_profile(colors, dither) {
+    when kind(colors) != "list" or
+         not dind_palette_valid(colors, dither, len(colors)) {
+        yield [false, "palette or dithering mode is invalid"]
+    }
+    yield [true, [
+        ["schema", "dind.palette.v1"],
+        ["color_count", len(colors)],
+        ["colors", colors],
+        ["dither", dither],
+        ["quantizer", "nearest_palette_color"],
+        ["raster_backend", "host_adapter_required"],
+        ["executed", false]
+    ]]
+}

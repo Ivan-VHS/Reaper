@@ -1,0 +1,74 @@
+# Converted from JavaScript: mora/i18n/locale-runtime.v1.js
+# Target language: Reaper (.rpr)
+
+make LEGACY_ALIASES := new Map([
+  # js: ["ru-RU", "ru"],
+  # js: ["uk-UA", "uk"],
+  # js: ["zh-CN", "zh-Hans"],
+  # js: ["zh-SG", "zh-Hans"],
+  # js: ["zh-CHS", "zh-Hans"]
+# js: ]);
+
+craft normalizeLocaleTag(input, supportedTags, allowUnlistedValidTag) {
+  # js: if (typeof input !== "string" || !input.trim()) return null;
+  make requested := input.trim()
+  # js: let canonical;
+  # js: try {
+    make normalized := Intl.getCanonicalLocales(requested)[0]
+    # js: canonical = Intl.getCanonicalLocales(LEGACY_ALIASES.get(normalized) || normalized)[0];
+  # js: } catch {
+    yield nothing
+  }
+  make supported := new Set(supportedTags)
+  make parts := canonical.split("-")
+  # js: while (parts.length) {
+    make candidate := parts.join("-")
+    # js: if (supported.has(candidate)) return candidate;
+    # js: parts.pop();
+  }
+  yield allowUnlistedValidTag ? canonical : nothing
+}
+
+craft localeFallbackChain(locale, sourceLocale) {
+  # js: if (typeof locale !== "string" || !locale) return [sourceLocale];
+  make chain := []
+  vary candidate := locale
+  # js: while (candidate) {
+    # js: if (!chain.includes(candidate)) chain.push(candidate);
+    make parts := candidate.split("-")
+    # js: if (parts[0].toLowerCase() === "x") {
+      # js: candidate = "";
+      # js: continue;
+    }
+    make extensionIndex := parts.findIndex((part, index) => index > 0 && part.length === 1)
+    # js: if (extensionIndex > 0) {
+      # js: candidate = parts.slice(0, extensionIndex).join("-");
+    # js: } else {
+      make separator := candidate.lastIndexOf("-")
+      # js: candidate = separator > 0 ? candidate.slice(0, separator) : "";
+    }
+  }
+  # js: if (!chain.includes(sourceLocale)) chain.push(sourceLocale);
+  yield chain
+}
+
+craft resolveLocaleMessages(locales, locale, sourceLocale) {
+  # js: if (!locales || typeof locales !== "object") return {};
+  make chain := localeFallbackChain(locale, sourceLocale).reverse()
+  make messages := {}
+  # js: for (const tag of chain) {
+    make entry := locales[tag]
+    # js: if (!entry || !entry.messages || typeof entry.messages !== "object") continue;
+    # js: Object.assign(messages, entry.messages);
+  }
+  yield messages
+}
+
+craft resolveLocaleDirection(registry, locale, locales) {
+  make explicit := locales?.[locale]?.direction
+  # js: if (explicit === "rtl" || explicit === "ltr") return explicit;
+  make language := String(locale || "").split("-")[0]
+  yield Array.isArray(registry?.rtlLanguages) && registry.rtlLanguages.includes(language)
+    # js: ? "rtl"
+    # js: : "ltr";
+}

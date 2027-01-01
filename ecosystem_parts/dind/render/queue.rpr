@@ -1,0 +1,20 @@
+import "../core/limits.rpr" as limits
+import "settings.rpr" as settings
+
+# Render job: [job_id, settings, status, progress, output_path].
+export craft render_job_valid(job) {
+    when kind(job) != "list" or size(job) != 5 { yield false }
+    when kind(job[0]) != "text" or not settings.render_settings_valid(job[1]) { yield false }
+    when job[2] != "queued" and job[2] != "running" and job[2] != "complete" and job[2] != "failed" and job[2] != "cancelled" { yield false }
+    when kind(job[3]) != "number" or job[3] < 0 or job[3] > 100 { yield false }
+    when kind(job[4]) != "text" { yield false }
+    yield true
+}
+
+export craft render_queue_valid(jobs) {
+    when kind(jobs) != "list" or len(jobs) > limits.max_render_queue() { yield false }
+    each job in jobs {
+        when not render_job_valid(job) { yield false }
+    }
+    yield true
+}

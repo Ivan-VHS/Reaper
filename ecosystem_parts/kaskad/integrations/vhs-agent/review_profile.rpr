@@ -1,0 +1,23 @@
+# Kaskad: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Exact arithmetic, overflow behavior, rounding mode and units.",
+        "Provenance of datasets, algorithms, reference vectors and source revisions.",
+        "Distinguish proof, finite exhaustive verification, computation and numerical approximation.",
+        "Citation integrity, reproducibility and preservation of mathematical notation.",
+        "Tests for boundaries, counterexamples and deterministic replay."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "source_citation",
+        "algorithm_version",
+        "dataset_digest",
+        "seed",
+        "precision",
+        "rounding_mode",
+        "epistemic_status"
+    ]
+}

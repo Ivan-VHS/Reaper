@@ -1,0 +1,31 @@
+# DAK MORA 2026 semantic theme contract.
+# The composition ratios remain 65/25/10; accent is brushed gold.
+export craft palette_ratios() { yield [65, 25, 10] }
+export craft palette_valid(ratios) {
+    when size(ratios) != 3 { yield false }
+    yield ratios[0] + ratios[1] + ratios[2] == 100 and ratios[0] >= ratios[1] and ratios[1] >= ratios[2]
+}
+export craft palette_color(role) {
+    when role == "page" { yield "#0B0C0E" }
+    when role == "canvas" { yield "#101216" }
+    when role == "surface" { yield "#181B20" }
+    when role == "elevated" { yield "#252A32" }
+    when role == "navigation" or role == "accent" { yield "#D7A34A" }
+    when role == "accent-hover" { yield "#F0C26B" }
+    when role == "focus" { yield "#86B7AA" }
+    when role == "secondary-accent" { yield "#9D8AD7" }
+    when role == "text" { yield "#F5F1E8" }
+    when role == "secondary-text" { yield "#D7D0C5" }
+    when role == "muted-text" { yield "#B4AA9B" }
+    when role == "border" { yield "#45454A" }
+    when role == "selection" { yield "#3D2C17" }
+    when role == "alert" { yield "#E17470" }
+    when role == "success" { yield "#7EC49A" }
+    when role == "warning" { yield "#E7B65F" }
+    when role == "info" { yield "#86B8D9" }
+    yield "#F5F1E8"
+}
+export craft motion_profile(reduced_motion) {
+    when reduced_motion { yield "static" }
+    yield "uptown-bounded"
+}

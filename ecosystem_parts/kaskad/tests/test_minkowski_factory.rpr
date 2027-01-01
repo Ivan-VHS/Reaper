@@ -1,0 +1,132 @@
+# Converted from Python: tests/test_minkowski_factory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from fractions import Fraction
+# py-import: import unittest
+# py-import: import kaskad_k3
+# py-import: from kaskad_k3.minkowski_factory import AffineQuadraticFamily, DiagonalMetricBox, MinkowskiFactoryError, SignSpectrum, inertia_signature, minkowski_interval_exact
+# class MinkowskiFactoryTests(unittest.TestCase)
+craft MinkowskiFactoryTests__test_exact_minkowski_timelike_null_and_spacelike_examples(self) {
+    make _ := self["assertEqual"](minkowski_interval_exact(10, [3, 4, 0]), Fraction(75))
+    make _ := self["assertEqual"](minkowski_interval_exact(5, [3, 4, 0]), Fraction(0))
+    make _ := self["assertEqual"](minkowski_interval_exact(3, [4, 0, 0]), Fraction((-7)))
+}
+
+craft MinkowskiFactoryTests__test_rejects_float_and_boolean_inputs(self) {
+    # py-with: self.assertRaises(MinkowskiFactoryError)
+    make _ := minkowski_interval_exact(1.0, [0, 0, 0])
+    # py-with: self.assertRaises(MinkowskiFactoryError)
+    make _ := minkowski_interval_exact(true, [0, 0, 0])
+}
+
+craft MinkowskiFactoryTests__test_rejects_wrong_spatial_dimension(self) {
+    # py-with: self.assertRaises(MinkowskiFactoryError)
+    make _ := minkowski_interval_exact(1, [0, 0])
+}
+
+craft MinkowskiFactoryTests__test_affine_family_all_three_signs(self) {
+    make family := AffineQuadraticFamily([[0, 0], [0, (-1)]], [[[1, 0], [0, 0]]], [["1/2", 2]])
+    make result := family["sign_spectrum"]([1, 1])
+    make _ := self["assertEqual"](result["signs"], frozenset(["-", "0", "+"]))
+    make _ := self["assertEqual"]([result["minimum"], result["maximum"]], [Fraction((-1), 2), Fraction(1)])
+    make _ := self["assertEqual"](result["marker"], "?")
+}
+
+craft MinkowskiFactoryTests__test_single_sign_and_positive_null_spectra(self) {
+    make positive := AffineQuadraticFamily([[0]], [[[1]]], [["1/2", 2]])["sign_spectrum"]([1])
+    make positive_with_zero := AffineQuadraticFamily([[0]], [[[1]]], [[0, 2]])["sign_spectrum"]([1])
+    make negative := AffineQuadraticFamily([[0]], [[[1]]], [[(-2), (-1)]])["sign_spectrum"]([1])
+    make zero := AffineQuadraticFamily([[0]], [[[1]]], [[0, 0]])["sign_spectrum"]([1])
+    make _ := self["assertEqual"](positive["signs"], frozenset(["+"]))
+    make _ := self["assertEqual"](positive_with_zero["signs"], frozenset(["0", "+"]))
+    make _ := self["assertEqual"](negative["signs"], frozenset(["-"]))
+    make _ := self["assertEqual"](zero["signs"], frozenset(["0"]))
+}
+
+craft MinkowskiFactoryTests__test_negative_with_zero_spectrum(self) {
+    make result := AffineQuadraticFamily([[0]], [[[1]]], [[(-2), 0]])["sign_spectrum"]([1])
+    make _ := self["assertEqual"](result["signs"], frozenset(["-", "0"]))
+}
+
+craft MinkowskiFactoryTests__test_connected_box_cannot_produce_only_negative_and_positive(self) {
+    make family := AffineQuadraticFamily([[0]], [[[1]]], [[(-1), 1]])
+    make _ := self["assertEqual"](family["sign_spectrum"]([1])["signs"], frozenset(["-", "0", "+"]))
+}
+
+craft MinkowskiFactoryTests__test_affine_evaluation_checks_parameter_bounds(self) {
+    make family := AffineQuadraticFamily([[1]], [[[1]]], [[0, 2]])
+    make _ := self["assertEqual"](family["evaluate"]([1]), [[Fraction(2)]])
+    # py-with: self.assertRaises(MinkowskiFactoryError)
+    make _ := family["evaluate"]([3])
+}
+
+craft MinkowskiFactoryTests__test_diagonal_signature_spectrum_for_minkowski_family(self) {
+    make family := DiagonalMetricBox([["1/2", 2], [(-1), (-1)], [(-1), (-1)], [(-1), (-1)]])
+    make _ := self["assertEqual"](family["signature_spectrum"](), frozenset([[1, 3, 0]]))
+}
+
+craft MinkowskiFactoryTests__test_signature_transition_through_degeneracy(self) {
+    make family := DiagonalMetricBox([[0, 2], [(-1), (-1)], [(-1), (-1)], [(-1), (-1)]])
+    make _ := self["assertEqual"](family["signature_spectrum"](), frozenset([[1, 3, 0], [0, 3, 1]]))
+}
+
+craft MinkowskiFactoryTests__test_signature_spectrum_includes_negative_definite_side(self) {
+    make family := DiagonalMetricBox([[(-1), 1], [(-1), (-1)], [(-1), (-1)], [(-1), (-1)]])
+    make _ := self["assertEqual"](family["signature_spectrum"](), frozenset([[1, 3, 0], [0, 3, 1], [0, 4, 0]]))
+}
+
+craft MinkowskiFactoryTests__test_signature_spectrum_uses_bounded_state_space(self) {
+    make family := DiagonalMetricBox("[[-1, 1] for _ in range(32)]")
+    make signatures := family["signature_spectrum"]()
+    make _ := self["assertEqual"](len(signatures), (((32 + 1) * (32 + 2)) // 2))
+    make _ := self["assertIn"]([32, 0, 0], signatures)
+    make _ := self["assertIn"]([0, 32, 0], signatures)
+    make _ := self["assertIn"]([0, 0, 32], signatures)
+}
+
+craft MinkowskiFactoryTests__test_diagonal_box_sign_spectrum_is_exact(self) {
+    make family := DiagonalMetricBox([[0, 2], [(-1), (-1)]])
+    make result := family["sign_spectrum"]([1, 1])
+    make _ := self["assertEqual"](result["signs"], frozenset(["-", "0", "+"]))
+    make _ := self["assertEqual"]([result["minimum"], result["maximum"]], [Fraction((-1)), Fraction(1)])
+}
+
+craft MinkowskiFactoryTests__test_concrete_inertia_for_diagonal_matrix(self) {
+    make _ := self["assertEqual"](inertia_signature([[1, 0, 0], [0, (-2), 0], [0, 0, 0]]), [1, 1, 1])
+}
+
+craft MinkowskiFactoryTests__test_concrete_inertia_for_off_diagonal_block(self) {
+    make _ := self["assertEqual"](inertia_signature([[0, 1], [1, 0]]), [1, 1, 0])
+}
+
+craft MinkowskiFactoryTests__test_concrete_inertia_with_mixed_pivots(self) {
+    make matrix := [[0, 1, 0], [1, 0, 0], [0, 0, 3]]
+    make _ := self["assertEqual"](inertia_signature(matrix), [2, 1, 0])
+}
+
+craft MinkowskiFactoryTests__test_two_by_two_pivot_with_coupled_residual(self) {
+    make matrix := [[0, 1, 2], [1, 0, 3], [2, 3, 0]]
+    make _ := self["assertEqual"](inertia_signature(matrix), [1, 2, 0])
+}
+
+craft MinkowskiFactoryTests__test_public_package_exports(self) {
+    make _ := self["assertIs"](kaskad_k3["AffineQuadraticFamily"], AffineQuadraticFamily)
+    make _ := self["assertIs"](kaskad_k3["DiagonalMetricBox"], DiagonalMetricBox)
+    make _ := self["assertIs"](kaskad_k3["SignSpectrum"], SignSpectrum)
+    make _ := self["assertIs"](kaskad_k3["inertia_signature"], inertia_signature)
+    make _ := self["assertIs"](kaskad_k3["minkowski_interval_exact"], minkowski_interval_exact)
+}
+
+craft MinkowskiFactoryTests__test_inertia_rejects_asymmetric_matrix(self) {
+    # py-with: self.assertRaises(MinkowskiFactoryError)
+    make _ := inertia_signature([[1, 2], [0, 1]])
+}
+
+craft MinkowskiFactoryTests__test_rejects_reversed_parameter_bounds(self) {
+    # py-with: self.assertRaises(MinkowskiFactoryError)
+    make _ := AffineQuadraticFamily([[1]], [[[1]]], [[2, 1]])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

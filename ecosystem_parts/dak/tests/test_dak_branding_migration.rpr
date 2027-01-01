@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_dak_branding_migration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "scripts")))
+# py-import: import rename_os_branding_to_dak as migration
+# class DAKBrandingMigrationTests(unittest.TestCase)
+craft DAKBrandingMigrationTests__test_canonical_display_name_and_bootloader_names_are_rewritten(self) {
+    make _ := self["assertEqual"](migration["rewrite"]("Duck OS / DuckBoot / duckboot / DUCKBOOT"), "DAK OS / DAKBoot / dakboot / DAKBOOT")
+}
+
+craft DAKBrandingMigrationTests__test_separate_duckstory_product_name_is_preserved(self) {
+    each value in ["DuckStory", "DUCKSTORY", "duckstory"] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertEqual"](migration["rewrite"](value), value)
+    }
+}
+
+craft DAKBrandingMigrationTests__test_public_v1_abi_identifiers_are_preserved(self) {
+    make identifiers := ["DuckValue", "DuckCall", "DuckAbi", "DUCK_ABI", "DUCK_STATUS", "DUCK_OS", "duck_os", "DUCKOS", "DuckOS", "duckos", "DUCKID", "DuckID", "duckid", "DUCKPKG", "DuckPkg", "duckpkg"]
+    each identifier in identifiers {
+        # py-with: self.subTest(identifier=identifier)
+        make _ := self["assertEqual"](migration["rewrite"](identifier), identifier)
+    }
+}
+
+craft DAKBrandingMigrationTests__test_versioned_abi_and_schema_paths_are_protected(self) {
+    make protected := ["include/duckos/abi.h", "include/duck/limine_abi.h", "kernel/include/duckos/kernel.h", "native/abi/include/duckos/abi.h", "federation/rfs-01.duckos.v1.json", "schemas/duckos.ecosystem.v1.schema.json"]
+    each path in protected {
+        # py-with: self.subTest(path=path)
+        make _ := self["assertTrue"](migration["is_compatibility_path"](path))
+        make _ := self["assertEqual"](migration["rewrite"](path), path)
+    }
+}
+
+craft DAKBrandingMigrationTests__test_first_party_bootloader_source_path_remains_migratable(self) {
+    make path := "duckboot/uefi/entry.c"
+    make _ := self["assertFalse"](migration["is_compatibility_path"](path))
+    make _ := self["assertEqual"](migration["rewrite"](path), "dakboot/uefi/entry.c")
+}
+
+craft DAKBrandingMigrationTests__test_generic_reaper_duck_typing_profile_is_not_rebranded(self) {
+    make _ := self["assertEqual"](migration["rewrite"]("Duck language and duck typing", true), "Duck language and duck typing")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,65 @@
+# Converted from Python: tools/rcc/rcc_build_module.py
+# Target language: Reaper (.rpr)
+
+# Run RCC's deterministic manifest generator and isolated C11 compiler.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import pathlib
+# py-import: import sys
+# py-import: from typing import Sequence
+make TOOLS_DIRECTORY := pathlib["Path"](__file__)["resolve"]()["parent"]
+if (not (str(TOOLS_DIRECTORY) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(TOOLS_DIRECTORY))
+}
+# py-import: from rcc_contract_codegen import CodegenError, generate_to_workspace, load_manifest, validate_manifest
+# py-import: from rcc_sandbox_compile import SandboxError, compile_module
+craft build_module() {
+    make workspace_path := pathlib["Path"](workspace)
+    if (workspace_path["is_symlink"]() or (not workspace_path["is_dir"]())) {
+        # py-stmt: raise CodegenError('workspace-must-be-real-directory')
+    }
+    make resolved_workspace := workspace_path["resolve"](true)
+    make relative_manifest := pathlib["PurePosixPath"](manifest_relative["replace"]("\\", "/"))
+    if (relative_manifest["is_absolute"]() or any("(part in ('', '.', '..') for part in relative_manifest.parts)")) {
+        # py-stmt: raise CodegenError('manifest-path-traversal-denied')
+    }
+    make manifest_path := resolved_workspace["joinpath"]()
+    make resolved_manifest := manifest_path["resolve"](true)
+    # py-try
+    make _ := resolved_manifest["relative_to"](resolved_workspace)
+    # py-except ValueError
+    # py-stmt: raise CodegenError('manifest-outside-workspace') from exc
+    make data := validate_manifest(load_manifest(resolved_manifest))
+    make module_id := str(data["module_id"])
+    make source_relative := "generated/" ++ text(module_id) ++ ".c"
+    make output_relative := "artifacts/" ++ text(module_id) ++ ".so"
+    make generated := generate_to_workspace(str(resolved_workspace), relative_manifest["as_posix"](), source_relative)
+    make compiled := compile_module(str(resolved_workspace), source_relative, output_relative, compiler, toolchain_root, sdk_root, cpu_seconds, ((memory_mib * 1024) * 1024), wall_seconds, ((max_output_mib * 1024) * 1024))
+    yield {"schema": "duck.rcc.module-build-receipt.v1", "status": "compiled", "module_id": module_id, "feature_id": data["feature_id"], "device_id": data["device_id"], "device_generation": data["device_generation"], "codegen": generated, "compilation": compiled, "activation": "not-requested"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--workspace", true)
+    make _ := parser["add_argument"]("--manifest", true, "Workspace-relative capability manifest")
+    make _ := parser["add_argument"]("--compiler", "/usr/bin/cc")
+    make _ := parser["add_argument"]("--toolchain-root", "/usr")
+    make _ := parser["add_argument"]("--sdk-root", true, "Directory containing duck/rcc_module_api.h")
+    make _ := parser["add_argument"]("--cpu-seconds", int, 8)
+    make _ := parser["add_argument"]("--memory-mib", int, 384)
+    make _ := parser["add_argument"]("--wall-seconds", int, 30)
+    make _ := parser["add_argument"]("--max-output-mib", int, 64)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make result := build_module(args["workspace"], args["manifest"], args["compiler"], args["toolchain_root"], args["sdk_root"], args["cpu_seconds"], args["memory_mib"], args["wall_seconds"], args["max_output_mib"])
+    emit json["dumps"](result, true)
+    yield 0
+    # py-except (CodegenError, SandboxError, OSError, ValueError)
+    emit json["dumps"]({"schema": "duck.rcc.module-build-receipt.v1", "status": "blocked", "reason": str(exc)}, true)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

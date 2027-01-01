@@ -1,0 +1,69 @@
+# Converted from PowerShell: packaging/build_windows_exe.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+    # ps1: [string]$Version = "",
+    # ps1: [switch]$SkipTests,
+    # ps1: [switch]$SkipInstaller
+# ps1: )
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $Root = Split-Path -Parent $PSScriptRoot
+# ps1: Set-Location $Root
+# ps1: if ([string]::IsNullOrWhiteSpace($Version)) { $Version = (Get-Content VERSION -Raw).Trim() }
+# ps1: if ($Version -notmatch '^\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$') { throw "Invalid release version: $Version" }
+
+# ps1: if (-not $SkipTests) {
+    # ps1: python -m pytest
+    # ps1: if ($LASTEXITCODE -ne 0) { throw "Tests failed; refusing to build release executables." }
+}
+
+# ps1: python -c "import PyInstaller" 2>$null
+# ps1: if ($LASTEXITCODE -ne 0) {
+    # ps1: throw "PyInstaller is required. Install it with: python -m pip install '.[freeze]'"
+}
+
+# ps1: if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
+# ps1: if (Test-Path "dist\Builder-UPT.exe") { Remove-Item "dist\Builder-UPT.exe" -Force }
+# ps1: if (Test-Path "dist\builder-upt.exe") { Remove-Item "dist\builder-upt.exe" -Force }
+
+# ps1: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Builder-UPT --paths . --distpath dist --workpath build\pyinstaller desktop\builder_upt.py
+# ps1: if ($LASTEXITCODE -ne 0) { throw "GUI executable build failed." }
+# ps1: python -m PyInstaller --noconfirm --clean --onefile --console --name builder-upt --paths . --distpath dist --workpath build\pyinstaller-cli packaging\cli_entry.py
+# ps1: if ($LASTEXITCODE -ne 0) { throw "CLI executable build failed." }
+
+# ps1: if (-not (Test-Path "dist\Builder-UPT.exe")) { throw "GUI executable was not created." }
+# ps1: if (-not (Test-Path "dist\builder-upt.exe")) { throw "CLI executable was not created." }
+# ps1: & "dist\builder-upt.exe" --version
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Packaged CLI smoke test failed." }
+
+# ps1: if (-not $SkipInstaller) {
+    # ps1: $Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    # ps1: $IsccPath = if ($Iscc) { $Iscc.Source } else { $null }
+    # ps1: if (-not $IsccPath) {
+        # ps1: $Candidates = @(
+            # ps1: "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe",
+            # ps1: "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            # ps1: "$env:ProgramFiles(x86)\Inno Setup 7\ISCC.exe",
+            # ps1: "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+        # ps1: )
+        # ps1: $IsccPath = $Candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
+    # ps1: if (-not $IsccPath) { throw "Inno Setup 6/7 was not found. Install Inno Setup or pass -SkipInstaller." }
+    # ps1: & $IsccPath "/DAppVersion=$Version" "packaging\Builder-UPT.iss"
+    # ps1: if ($LASTEXITCODE -ne 0) { throw "Setup.exe build failed." }
+}
+
+# ps1: $Signer = Join-Path $Root ".github\scripts\sign_windows_artifacts.ps1"
+# ps1: if (-not (Test-Path -LiteralPath $Signer -PathType Leaf)) { throw "The release signing helper is missing: $Signer" }
+# ps1: $ExecutableFiles = @(Get-ChildItem "dist" -File -Filter "*.exe" | ForEach-Object { $_.FullName })
+# ps1: if ($ExecutableFiles.Count -eq 0) { throw "No Windows executables were found for signing and hashing." }
+# ps1: & $Signer -Paths $ExecutableFiles
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Windows Authenticode signing or verification failed." }
+
+# ps1: New-Item -ItemType Directory -Force "dist" | Out-Null
+# ps1: if (Test-Path "dist\SHA256SUMS.txt") { Remove-Item "dist\SHA256SUMS.txt" -Force }
+# ps1: Get-ChildItem "dist" -File | Where-Object { $_.Extension -eq ".exe" } | ForEach-Object {
+    # ps1: $hash = Get-FileHash $_.FullName -Algorithm SHA256
+    # ps1: "$($hash.Hash.ToLower())  $($_.Name)" | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii -Append
+}
+emit "Windows release outputs are in $Root\dist"

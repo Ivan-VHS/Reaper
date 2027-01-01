@@ -1,0 +1,220 @@
+# Converted from Python: integrated/Reaper/.veelsevul/guard.py
+# Target language: Reaper (.rpr)
+
+# Dependency-free validator and changed-file scanner for Veelsevul AppGuard.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unicodedata
+# py-import: from datetime import date
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY := ((ROOT / ".veelsevul") / "policy.v1.json")
+make EXCEPTIONS := ((ROOT / ".veelsevul") / "exceptions.json")
+make EXPECTED_RULES := {"A": 15, "M": 15, "Я": 15, "K": 15, "O": 6}
+make EXPECTED_RANGES := [[1, 111], [112, 222], [223, 333], [334, 444], [445, 555], [556, 666]]
+make VERDICTS := ["allow", "quarantine", "deny", "degrade"]
+make SECRET_PATTERNS := [["private-key", re["compile"]("-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")], ["github-token", re["compile"]("\\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\\b")], ["github-fine-grained-token", re["compile"]("\\bgithub_pat_[A-Za-z0-9_]{50,}\\b")], ["aws-access-key-id", re["compile"]("\\bAKIA[0-9A-Z]{16}\\b")], ["slack-token", re["compile"]("\\bxox[baprs]-[A-Za-z0-9-]{20,}\\b")]]
+make SKIP_SCAN := [".veelsevul/guard.py"]
+make MAX_SCAN_BYTES := ((2 * 1024) * 1024)
+craft fail(message) {
+    emit ("VEEELZEVUL FAIL: " + message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    make _ := fail("cannot read valid UTF-8 JSON at " ++ text(path["relative_to"](ROOT)) ++ ": " ++ text(exc))
+}
+
+craft validate() {
+    make policy := load_json(POLICY)
+    make exceptions := load_json(EXCEPTIONS)
+    if ((policy["get"]("policy_id") != "veelsevul.appguard") or (policy["get"]("schema_version") != "veelsevul.policy.v1")) {
+        make _ := fail("unexpected policy identity or schema version")
+    }
+    make architecture := policy["get"]("architecture", {})
+    if ((architecture["get"]("repository_rule_count") != 66) or (architecture["get"]("appguard_level_count") != 666)) {
+        make _ := fail("policy must declare 66 repository rules and 666 AppGuard levels")
+    }
+    if ((architecture["get"]("default_decision") != "deny") or (set(architecture["get"]("allowed_verdicts", [])) != VERDICTS)) {
+        make _ := fail("default-deny or verdict taxonomy is invalid")
+    }
+    make rules := policy["get"]("repository_rules", [])
+    make expected_ids := "{f'{group}-{index:02d}' for group, count in EXPECTED_RULES.items() for index in range(1, count + 1)}"
+    make rule_ids := "[item.get('id') for item in rules]"
+    if ((len(rules) != 66) or (set(rule_ids) != expected_ids) or (len(set(rule_ids)) != len(rule_ids))) {
+        make _ := fail("repository rule registry must contain exactly the 66 canonical IDs")
+    }
+    make rule_map := "{item['id']: item for item in rules}"
+    each item in rules {
+        if ((not item["get"]("title")) or (not item["get"]("verification")) or (not item["get"]("appguard_ids"))) {
+            make _ := fail("incomplete or unmapped repository rule: " ++ text(item["get"]("id")))
+        }
+    }
+    make levels := policy["get"]("appguard_levels", [])
+    if (len(levels) != 666) {
+        make _ := fail("expected 666 AppGuard levels; found " ++ text(len(levels)))
+    }
+    make expected_level_ids := "[f'L{index:03d}' for index in range(1, 667)]"
+    make level_ids := "[item.get('id') for item in levels]"
+    if (level_ids != expected_level_ids) {
+        make _ := fail("AppGuard IDs must be contiguous and ordered L001..L666")
+    }
+    make by_id := "{item['id']: item for item in levels}"
+    each item in levels {
+        if ((item["get"]("on_success") != "allow") or (not (item["get"]("on_failure") in (VERDICTS - ["allow"])))) {
+            make _ := fail("invalid verdict policy for " ++ text(item["id"]))
+        }
+        make links := item["get"]("linked_rules", [])
+        if ((not links) or any("(link not in rule_map for link in links)")) {
+            make _ := fail("invalid repository-rule mapping for " ++ text(item["id"]))
+        }
+        if ((not item["get"]("control")) or (not item["get"]("description"))) {
+            make _ := fail("missing control description for " ++ text(item["id"]))
+        }
+        each link in links {
+            if (not (item["id"] in rule_map[link]["get"]("appguard_ids", []))) {
+                make _ := fail("mapping is not bidirectional: " ++ text(item["id"]) ++ " <-> " ++ text(link))
+            }
+        }
+    }
+    each _item in enumerate(EXPECTED_RANGES, 1) {
+        make subset := "[item for item in levels if item.get('echelon') == echelon]"
+        if (len(subset) != 111) {
+            make _ := fail("echelon " ++ text(echelon) ++ " must contain 111 levels")
+        }
+        make actual := "[int(item['id'][1:]) for item in subset]"
+        if ((min(actual) != first) or (max(actual) != last)) {
+            make _ := fail("echelon " ++ text(echelon) ++ " has an incorrect ID range")
+        }
+    }
+    each rule in rules {
+        each level_id in rule["get"]("appguard_ids", []) {
+            if ((not (level_id in by_id)) or (not (rule["id"] in by_id[level_id]["get"]("linked_rules", [])))) {
+                make _ := fail("invalid reverse mapping for " ++ text(rule["id"]) ++ " -> " ++ text(level_id))
+            }
+        }
+    }
+    if ((exceptions["get"]("policy") != "veelsevul.exceptions.v1") or (not isinstance(exceptions["get"]("exceptions"), list))) {
+        make _ := fail("invalid exception registry")
+    }
+    make required := ["id", "owner", "reason", "approver", "scope", "rules", "created_on", "expires_on"]
+    make today := date["today"]()
+    each item in exceptions["exceptions"] {
+        if ((not isinstance(item, dict)) or (not required["issubset"](item))) {
+            make _ := fail("every exception needs id, owner, reason, approver, scope, rules, created_on and expires_on")
+        }
+        # py-try
+        # py-assign: created, expires = (date.fromisoformat(item['created_on']), date.fromisoformat(item['expires_on']))
+        vary _tmp_assign := [date["fromisoformat"](item["created_on"]), date["fromisoformat"](item["expires_on"])]
+        make created := _tmp_assign[0]
+        make expires := _tmp_assign[1]
+        # py-except (TypeError, ValueError)
+        make _ := fail("exception has invalid ISO date: " ++ text(item["get"]("id")))
+        if (not all("(str(item[key]).strip() for key in ('id', 'owner', 'reason', 'approver', 'scope'))")) {
+            make _ := fail("exception metadata is incomplete: " ++ text(item["get"]("id")))
+        }
+        if ((expires <= today) or (expires <= created) or ((expires - created)["days"] > 30)) {
+            make _ := fail("exception is expired or exceeds its 30-day lifetime: " ++ text(item["get"]("id")))
+        }
+        if ((not isinstance(item["rules"], list)) or (not item["rules"]) or any("(rule not in rule_map for rule in item['rules'])")) {
+            make _ := fail("exception has an invalid rule scope: " ++ text(item["get"]("id")))
+        }
+    }
+    each relative in [".veelsevul/runtime/appguard.h", ".veelsevul/runtime/appguard.c", ".veelsevul/runtime/test_appguard.c"] {
+        if (not (ROOT / relative)["is_file"]()) {
+            make _ := fail("missing runtime implementation or test: " ++ text(relative))
+        }
+    }
+    emit "VEEELZEVUL PASS: 66 repository rules, 666 AppGuard levels, six 111-level echelons, bidirectional mappings and exception expiry"
+}
+
+craft changed_paths(base, scan_head) {
+    if scan_head {
+        vary command := ["git", "diff-tree", "--no-commit-id", "--name-only", "--diff-filter=ACMR", "-r", "-z", "HEAD"]
+    } else {
+        if base {
+            vary command := ["git", "diff", "--name-only", "--diff-filter=ACMR", "-z", text(base) ++ "...HEAD"]
+        } else {
+            make _ := fail("secret scan requires --scan-base <sha> or --scan-head")
+        }
+    }
+    # py-try
+    make result := subprocess["run"](command, ROOT, true, true)
+    # py-except (OSError, subprocess.CalledProcessError)
+    make _ := fail("cannot enumerate changed files: " ++ text(exc))
+    make paths := []
+    each raw in result["stdout"]["split"]("b'\\x00'") {
+        if (not raw) {
+            continue
+        }
+        make relative := Path(raw["decode"]("utf-8", "surrogateescape"))
+        if (relative["as_posix"]() in SKIP_SCAN) {
+            continue
+        }
+        make candidate := (ROOT / relative)["resolve"]()
+        if ((not candidate["is_relative_to"](ROOT)) or (not candidate["is_file"]())) {
+            continue
+        }
+        make _ := paths["append"](candidate)
+    }
+    yield paths
+}
+
+craft scan(base, scan_head) {
+    make findings := []
+    each path in changed_paths(base, scan_head) {
+        # py-try
+        if (path["stat"]()["st_size"] > MAX_SCAN_BYTES) {
+            continue
+        }
+        make raw := path["read_bytes"]()
+        if ("b'\\x00'" in raw) {
+            continue
+        }
+        make content := raw["decode"]("utf-8")
+        # py-except UnicodeDecodeError
+        make _ := findings["append"]([path["relative_to"](ROOT)["as_posix"](), 0, "invalid-utf8"])
+        continue
+        # py-except OSError
+        continue
+        each _item in enumerate(content["splitlines"](), 1) {
+            if any("(unicodedata.category(char) == 'Cf' for char in line)") {
+                make _ := findings["append"]([path["relative_to"](ROOT)["as_posix"](), line_no, "hidden-format-control"])
+            }
+            each _item in SECRET_PATTERNS {
+                if pattern["search"](line) {
+                    make _ := findings["append"]([path["relative_to"](ROOT)["as_posix"](), line_no, label])
+                }
+            }
+        }
+    }
+    if findings {
+        each _item in findings {
+            emit "VEEELZEVUL FINDING: " ++ text(relative) ++ ":" ++ text(line_no) ++ ": " ++ text(label)
+        }
+        make _ := fail(text(len(findings)) ++ " high-confidence finding(s); secret values are not printed")
+    }
+    emit "VEEELZEVUL PASS: changed-file credential and hidden-control scan"
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--scan-base", "base commit SHA; scan changes from base...HEAD")
+    make _ := parser["add_argument"]("--scan-head", "store_true", "scan files changed by HEAD")
+    make args := parser["parse_args"]()
+    make _ := validate()
+    if (args["scan_base"] or args["scan_head"]) {
+        make _ := scan(args["scan_base"], args["scan_head"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

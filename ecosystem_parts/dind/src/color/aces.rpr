@@ -1,0 +1,160 @@
+# ACES reference transforms: AP0/AP1 matrices, ACEScg/XYZ D60 and ACEScct.
+# Full RRT/ODT display rendering remains an OCIO/ACES host-provider operation.
+
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_ACES_SCHEMA := "dind.aces-color.v1"
+export make DIND_ACESCCT_BREAK_LINEAR := 0.0078125
+export make DIND_ACESCCT_BREAK_CODE := 0.155251141552511
+export make DIND_ACESCCT_A := 10.5402377416545
+export make DIND_ACESCCT_B := 0.0729055341958355
+
+export craft dind_rgb_valid(rgb) {
+    when kind(rgb) != "list" or size(rgb) != 3 { yield false }
+    each value in rgb {
+        when not core["dind_number"](value, -65504, 65504) { yield false }
+    }
+    yield true
+}
+
+export craft dind_matrix3_apply(matrix, rgb) {
+    when kind(matrix) != "list" or size(matrix) != 9 or not dind_rgb_valid(rgb) { yield nothing }
+    yield [
+        matrix[0] * rgb[0] + matrix[1] * rgb[1] + matrix[2] * rgb[2],
+        matrix[3] * rgb[0] + matrix[4] * rgb[1] + matrix[5] * rgb[2],
+        matrix[6] * rgb[0] + matrix[7] * rgb[1] + matrix[8] * rgb[2]
+    ]
+}
+
+export craft dind_aces_ap0_to_ap1(rgb) {
+    make matrix := [
+        1.4514393161, -0.2365107469, -0.2149285693,
+        -0.0765537734, 1.1762296998, -0.0996759264,
+        0.0083161484, -0.0060324498, 0.9977163014
+    ]
+    yield dind_matrix3_apply(matrix, rgb)
+}
+
+export craft dind_aces_ap1_to_ap0(rgb) {
+    make matrix := [
+        0.6954522414, 0.1406786965, 0.1638690622,
+        0.0447945634, 0.8596711185, 0.0955343182,
+        -0.0055258826, 0.0040252103, 1.0015006723
+    ]
+    yield dind_matrix3_apply(matrix, rgb)
+}
+
+export craft dind_acescg_to_xyz_d60(rgb) {
+    make matrix := [
+        0.6624541811, 0.1340042065, 0.1561876870,
+        0.2722287168, 0.6740817658, 0.0536895174,
+        -0.0055746495, 0.0040607335, 1.0103391003
+    ]
+    yield dind_matrix3_apply(matrix, rgb)
+}
+
+export craft dind_xyz_d60_to_acescg(xyz) {
+    make matrix := [
+        1.6410233797, -0.3248032942, -0.2364246952,
+        -0.6636628587, 1.6153315917, 0.0167563477,
+        0.0117218943, -0.0082844420, 0.9883948585
+    ]
+    yield dind_matrix3_apply(matrix, xyz)
+}
+
+export craft dind_log2_positive(value) {
+    when not core["dind_number"](value, 0.000000000001, 1000000000000) { yield nothing }
+    vary normalized := value
+    vary exponent := 0
+    loop while normalized >= 2 {
+        change normalized := normalized / 2
+        change exponent := exponent + 1
+    }
+    loop while normalized < 1 {
+        change normalized := normalized * 2
+        change exponent := exponent - 1
+    }
+    make z := (normalized - 1) / (normalized + 1)
+    make z_squared := z * z
+    vary term := z
+    vary total := 0
+    vary denominator := 1
+    loop while denominator <= 25 {
+        change total := total + term / denominator
+        change term := term * z_squared
+        change denominator := denominator + 2
+    }
+    yield exponent + 2 * total / 0.6931471805599453
+}
+
+export craft dind_acescct_encode_channel(linear_ap1) {
+    when not core["dind_number"](linear_ap1, -65504, 65504) { yield nothing }
+    when linear_ap1 <= DIND_ACESCCT_BREAK_LINEAR {
+        yield DIND_ACESCCT_A * linear_ap1 + DIND_ACESCCT_B
+    }
+    yield (dind_log2_positive(linear_ap1) + 9.72) / 17.52
+}
+
+export craft dind_exp2_bounded(exponent) {
+    when not core["dind_number"](exponent, -24, 16) { yield nothing }
+    vary whole := 0
+    vary fraction := exponent
+    loop while fraction >= 1 {
+        change fraction := fraction - 1
+        change whole := whole + 1
+    }
+    loop while fraction < 0 {
+        change fraction := fraction + 1
+        change whole := whole - 1
+    }
+    make x := fraction * 0.6931471805599453
+    vary term := 1
+    vary total := 1
+    vary index := 1
+    loop while index <= 24 {
+        change term := term * x / index
+        change total := total + term
+        change index := index + 1
+    }
+    loop while whole > 0 {
+        change total := total * 2
+        change whole := whole - 1
+    }
+    loop while whole < 0 {
+        change total := total / 2
+        change whole := whole + 1
+    }
+    yield total
+}
+
+export craft dind_acescct_decode_channel(encoded) {
+    when not core["dind_number"](encoded, -10, 1.4666) { yield nothing }
+    when encoded <= DIND_ACESCCT_BREAK_CODE {
+        yield (encoded - DIND_ACESCCT_B) / DIND_ACESCCT_A
+    }
+    make exponent := encoded * 17.52 - 9.72
+    yield dind_exp2_bounded(exponent)
+}
+
+export craft dind_acescct_encode(rgb) {
+    when not dind_rgb_valid(rgb) { yield ["ERR", "DIND-ACES-0001", "ACEScg input triplet is invalid"] }
+    yield ["OK", [
+        dind_acescct_encode_channel(rgb[0]),
+        dind_acescct_encode_channel(rgb[1]),
+        dind_acescct_encode_channel(rgb[2])
+    ]]
+}
+
+export craft dind_acescct_decode(rgb) {
+    when not dind_rgb_valid(rgb) { yield ["ERR", "DIND-ACES-0002", "ACEScct input triplet is invalid"] }
+    yield ["OK", [
+        dind_acescct_decode_channel(rgb[0]),
+        dind_acescct_decode_channel(rgb[1]),
+        dind_acescct_decode_channel(rgb[2])
+    ]]
+}
+
+export craft dind_aces_output_preflight(provider) {
+    yield host["dind_host_admit"](provider, ["color.aces.rrt_odt", "color.output.transform"])
+}

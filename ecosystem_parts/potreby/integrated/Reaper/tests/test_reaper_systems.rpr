@@ -1,0 +1,316 @@
+# Converted from Python: integrated/Reaper/tests/test_reaper_systems.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from reaper.cli import main
+# py-import: from reaper.reaper_systems import ARCHITECTURE_FEATURES, ArchitectureError, CapabilityError, EpochArena, FFIPermissions, ForeignFunction, ForeignFunctionSpec, HotspotProfiler, IRModule, IRNode, MailboxFull, MissingEffectError, ProfileTier, RelayNetwork, SnapshotCodec, SovereignUnit, VanguardSentinel, architecture_summary, effect_scope, require_effect, requires_effects
+# class CitadelRelayTests(unittest.TestCase)
+craft CitadelRelayTests__test_route_passes_the_original_object_without_serializing(self) {
+    make relay := RelayNetwork()
+    make payload := {"sequence": [1, 2, 3]}
+    make _ := relay["register"]("worker", "lambda value: value")
+    make _ := self["assertIs"](relay["transmit"]("worker", payload), payload)
+}
+
+craft CitadelRelayTests__test_typed_routes_reject_mismatched_payloads(self) {
+    make relay := RelayNetwork()
+    make _ := relay["register"]("numbers", "lambda value: value * 2", int)
+    make _ := self["assertEqual"](relay["transmit"]("numbers", 21), 42)
+    # py-with: self.assertRaises(TypeError)
+    make _ := relay["transmit"]("numbers", "21")
+}
+
+craft CitadelRelayTests__test_duplicate_and_missing_routes_are_errors(self) {
+    make relay := RelayNetwork()
+    make _ := relay["register"]("one", "lambda value: value")
+    # py-with: self.assertRaises(ArchitectureError)
+    make _ := relay["register"]("one", "lambda value: value")
+    # py-with: self.assertRaises(ArchitectureError)
+    make _ := relay["transmit"]("missing", nothing)
+    make _ := self["assertTrue"](relay["unregister"]("one"))
+    make _ := self["assertFalse"](relay["unregister"]("one"))
+}
+
+# class EpochHarvestTests(unittest.TestCase)
+craft EpochHarvestTests__test_harvest_releases_temporary_values_and_promotes_selected_values(self) {
+    make arena := EpochArena()
+    make temporary := arena["allocate"]({"temporary": true})
+    make persistent := arena["allocate"]({"persistent": true})
+    make _ := self["assertIs"](arena["promote"](persistent), persistent)
+    make report := arena["harvest"]()
+    make _ := self["assertEqual"](report["generation"], 0)
+    make _ := self["assertEqual"](report["allocation_count"], 2)
+    make _ := self["assertEqual"](report["reclaimed_count"], 1)
+    make _ := self["assertEqual"](report["promoted"], [persistent])
+    make _ := self["assertEqual"](arena["generation"], 1)
+    make _ := self["assertEqual"](temporary, {"temporary": true})
+}
+
+craft EpochHarvestTests__test_cannot_promote_a_value_from_another_epoch(self) {
+    # py-with: self.assertRaises(ArchitectureError)
+    make _ := EpochArena()["promote"](object())
+}
+
+craft EpochHarvestTests__test_context_manager_harvests_even_when_body_raises(self) {
+    make arena := EpochArena()
+    # py-with: self.assertRaisesRegex(RuntimeError, 'boom')
+    # py-with: arena
+    make _ := arena["allocate"]("short lived")
+    # py-stmt: raise RuntimeError('boom')
+    make _ := self["assertIsNotNone"](arena["last_report"])
+    make _ := self["assertEqual"](arena["last_report"]["reclaimed_count"], 1)
+}
+
+# class EffectScopeTests(unittest.TestCase)
+craft EffectScopeTests__test_effects_are_required_and_scoped(self) {
+    # py-with: self.assertRaises(MissingEffectError)
+    make _ := require_effect("database")
+    # py-with: effect_scope(database='transaction-42')
+    make _ := self["assertEqual"](require_effect("database"), "transaction-42")
+    # py-with: effect_scope(trace='trace-7')
+    make _ := self["assertEqual"](require_effect("database"), "transaction-42")
+    make _ := self["assertEqual"](require_effect("trace"), "trace-7")
+    # py-with: self.assertRaises(MissingEffectError)
+    make _ := require_effect("trace")
+    # py-with: self.assertRaises(MissingEffectError)
+    make _ := require_effect("database")
+}
+
+craft EffectScopeTests__test_required_effect_decorator_fails_closed(self) {
+    # @requires_effects('transaction', 'trace')
+    craft operation(value) {
+        yield (value + 1)
+    }
+
+    # py-with: self.assertRaises(MissingEffectError)
+    make _ := operation(4)
+    # py-with: effect_scope(transaction=object(), trace=object())
+    make _ := self["assertEqual"](operation(4), 5)
+}
+
+# class HarbingerProfilerTests(unittest.TestCase)
+craft HarbingerProfilerTests__test_hot_calls_can_register_an_explicit_specialization(self) {
+    make profiler := HotspotProfiler(2)
+    make _ := profiler["record"]("square", 10)
+    make _ := self["assertEqual"](profiler["snapshot"]("square")["tier"], ProfileTier["COLD"])
+    make _ := profiler["record"]("square", 20)
+    make _ := self["assertEqual"](profiler["snapshot"]("square")["tier"], ProfileTier["HOT"])
+    # py-with: self.assertRaises(ArchitectureError)
+    make _ := profiler["register_specialization"]("not-seen", "lambda value: value")
+    make _ := profiler["register_specialization"]("square", "lambda value: value * value + 1")
+    make _ := self["assertEqual"](profiler["invoke"]("square", "lambda value: value * value", 3), 10)
+    make snapshot := profiler["snapshot"]("square")
+    make _ := self["assertEqual"](snapshot["tier"], ProfileTier["SPECIALIZED"])
+    make _ := self["assertEqual"](snapshot["calls"], 3)
+}
+
+craft HarbingerProfilerTests__test_invoke_records_duration_when_target_raises(self) {
+    make profiler := HotspotProfiler(1)
+    craft broken() {
+        # py-stmt: raise ValueError('expected')
+    }
+
+    # py-with: self.assertRaises(ValueError)
+    make _ := profiler["invoke"]("broken", broken)
+    make _ := self["assertEqual"](profiler["snapshot"]("broken")["calls"], 1)
+}
+
+craft HarbingerProfilerTests__test_threshold_must_be_positive(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := HotspotProfiler(0)
+}
+
+# class SemanticIRTests(unittest.TestCase)
+craft SemanticIRTests__test_canonical_ir_is_stable_across_attribute_order(self) {
+    make left := IRModule([IRNode("call", [IRNode("name", "sum")], [["z", 2], ["a", 1]])])
+    make right := IRModule([IRNode("call", [IRNode("name", "sum")], [["a", 1], ["z", 2]])])
+    make _ := self["assertTrue"](left["equivalent_to"](right))
+    make _ := self["assertEqual"](left["digest"], right["digest"])
+    make _ := self["assertEqual"](len(left["digest"]), 64)
+}
+
+craft SemanticIRTests__test_semantic_change_changes_digest(self) {
+    make first := IRModule([IRNode("literal", 1)])
+    make second := IRModule([IRNode("literal", 2)])
+    make _ := self["assertNotEqual"](first["digest"], second["digest"])
+    make _ := self["assertFalse"](first["equivalent_to"](second))
+}
+
+craft SemanticIRTests__test_ir_rejects_invalid_values_and_duplicate_attributes(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := IRNode("literal", [["x", 1], ["x", 2]])
+    # py-with: self.assertRaises(TypeError)
+    make _ := IRNode("literal", [1, 2])
+    # py-with: self.assertRaises(TypeError)
+    make _ := IRNode("call", [object()])
+    # py-with: self.assertRaises(TypeError)
+    make _ := IRModule([object()])
+}
+
+# class GuardedFFITests(unittest.TestCase)
+craft GuardedFFITests__setUp(self) {
+    # py-assign: self.sqrt = ForeignFunction(ForeignFunctionSpec('math.sqrt', (float,), float), lambda value: value ** 0.5)
+    vary _tmp_assign := ForeignFunction(ForeignFunctionSpec("math.sqrt", [float], float), "lambda value: value ** 0.5")
+}
+
+craft GuardedFFITests__test_ffi_requires_explicit_symbol_permission(self) {
+    # py-with: self.assertRaises(MissingEffectError)
+    make _ := self["sqrt"](9.0)
+    # py-with: effect_scope(ffi=FFIPermissions({'math.floor'}))
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := self["sqrt"](9.0)
+    # py-with: effect_scope(ffi=FFIPermissions({'math.sqrt'}))
+    make _ := self["assertEqual"](self["sqrt"](9.0), 3.0)
+}
+
+craft GuardedFFITests__test_ffi_validates_argument_and_result_types(self) {
+    # py-with: effect_scope(ffi=FFIPermissions({'math.sqrt'}))
+    # py-with: self.assertRaises(TypeError)
+    make _ := self["sqrt"](true)
+    make broken := ForeignFunction(ForeignFunctionSpec("broken", [], int), "lambda: 'not an integer'")
+    # py-with: effect_scope(ffi=FFIPermissions({'broken'}))
+    # py-with: self.assertRaises(TypeError)
+    make _ := broken()
+}
+
+# class SnapshotTests(unittest.TestCase)
+craft SnapshotTests__test_unsigned_snapshot_round_trip_and_integrity(self) {
+    make codec := SnapshotCodec()
+    make snapshot := codec["freeze"]({"count": 4, "items": ["a", "b"]})
+    make _ := self["assertEqual"](codec["restore"](snapshot), {"count": 4, "items": ["a", "b"]})
+    make tampered := type(snapshot)(snapshot["codec_version"], (snapshot["payload"] + "b' '"), snapshot["digest"], snapshot["mac"])
+    # py-with: self.assertRaisesRegex(ArchitectureError, 'integrity')
+    make _ := codec["restore"](tampered)
+}
+
+craft SnapshotTests__test_authenticated_snapshot_requires_the_correct_key(self) {
+    make codec := SnapshotCodec()
+    make key := "b'a sufficiently long secret key'"
+    make snapshot := codec["freeze"]({"ready": true}, key)
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := codec["restore"](snapshot)
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := codec["restore"](snapshot, "b'another sufficiently long key'")
+    make _ := self["assertEqual"](codec["restore"](snapshot, key), {"ready": true})
+}
+
+craft SnapshotTests__test_snapshot_size_and_value_limits(self) {
+    # py-with: self.assertRaises(ArchitectureError)
+    make _ := SnapshotCodec(3)["freeze"]({"long": "value"})
+    # py-with: self.assertRaises(TypeError)
+    make _ := SnapshotCodec()["freeze"]({text(1): "non-text map key"})
+    # py-with: self.assertRaises(ValueError)
+    make _ := SnapshotCodec()["freeze"](float("nan"))
+}
+
+# class SovereignUnitTests(unittest.TestCase)
+# @staticmethod
+craft SovereignUnitTests__handler(state, message) {
+    make new_count := (state["count"] + message["amount"])
+    yield [{"count": new_count}, new_count]
+}
+
+craft SovereignUnitTests__test_actor_processes_messages_in_fifo_order(self) {
+    make unit := SovereignUnit("ledger-a", {"count": 0}, self["handler"], 2)
+    make _ := unit["send"]({"amount": 2})
+    make _ := unit["send"]({"amount": 3})
+    make _ := self["assertEqual"](unit["drain"](), [2, 5])
+    make _ := self["assertEqual"](unit["state"], {"count": 5})
+    make _ := self["assertEqual"](unit["processed_count"], 2)
+}
+
+craft SovereignUnitTests__test_mailbox_is_bounded(self) {
+    make unit := SovereignUnit("ledger-b", {"count": 0}, self["handler"], 1)
+    make _ := unit["send"]({"amount": 1})
+    # py-with: self.assertRaises(MailboxFull)
+    make _ := unit["send"]({"amount": 2})
+}
+
+craft SovereignUnitTests__test_failed_handler_preserves_state_and_consumes_failed_message(self) {
+    craft broken(state, message) {
+        # py-stmt: raise RuntimeError('handler failed')
+    }
+
+    make unit := SovereignUnit("ledger-c", {"count": 7}, broken)
+    make _ := unit["send"]({"amount": 9})
+    # py-with: self.assertRaisesRegex(RuntimeError, 'handler failed')
+    make _ := unit["process_one"]()
+    make _ := self["assertEqual"](unit["state"], {"count": 7})
+    make _ := self["assertEqual"](unit["mailbox_size"], 0)
+}
+
+craft SovereignUnitTests__test_hibernate_and_awaken_preserves_state_and_mailbox(self) {
+    make unit := SovereignUnit("ledger-d", {"count": 4}, self["handler"], 4)
+    make _ := unit["send"]({"amount": 6})
+    make key := "b'snapshot authentication secret'"
+    make snapshot := unit["hibernate"](key)
+    make _ := self["assertTrue"](unit["is_hibernated"])
+    # py-with: self.assertRaises(ArchitectureError)
+    make _ := unit["send"]({"amount": 1})
+    make awakened := SovereignUnit["awaken"](snapshot, self["handler"], key, 4)
+    make _ := self["assertEqual"](awakened["state"], {"count": 4})
+    make _ := self["assertEqual"](awakened["drain"](), [10])
+    make _ := self["assertEqual"](awakened["state"], {"count": 10})
+}
+
+craft SovereignUnitTests__test_actor_state_and_messages_must_be_json_data(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := SovereignUnit("bad", object(), self["handler"])
+    make unit := SovereignUnit("good", {"count": 0}, self["handler"])
+    # py-with: self.assertRaises(TypeError)
+    make _ := unit["send"](object())
+}
+
+# class VanguardSentinelTests(unittest.TestCase)
+craft VanguardSentinelTests__test_failed_probe_invokes_recovery_only_within_budget(self) {
+    make recovered := []
+    make sentinel := VanguardSentinel()
+    make _ := sentinel["watch"]("api", "lambda: False", "lambda: recovered.append('restart')", 1)
+    make first := sentinel["inspect"]()[0]
+    make second := sentinel["inspect"]()[0]
+    make _ := self["assertFalse"](first["healthy"])
+    make _ := self["assertTrue"](first["recovered"])
+    make _ := self["assertFalse"](second["recovered"])
+    make _ := self["assertEqual"](recovered, ["restart"])
+}
+
+craft VanguardSentinelTests__test_probe_exception_is_reported_and_recovery_runs(self) {
+    make sentinel := VanguardSentinel()
+    make _ := sentinel["watch"]("db", "lambda: (_ for _ in ()).throw(OSError('offline'))", "lambda: None")
+    make report := sentinel["inspect"]()[0]
+    make _ := self["assertFalse"](report["healthy"])
+    make _ := self["assertTrue"](report["recovered"])
+    make _ := self["assertIn"]("offline", report["detail"])
+}
+
+craft VanguardSentinelTests__test_healthy_probe_does_not_recover(self) {
+    make calls := []
+    make sentinel := VanguardSentinel()
+    make _ := sentinel["watch"]("worker", "lambda: True", "lambda: calls.append(True)")
+    make _ := self["assertTrue"](sentinel["inspect"]()[0]["healthy"])
+    make _ := self["assertEqual"](calls, [])
+}
+
+# class ArchitectureCatalogueTests(unittest.TestCase)
+craft ArchitectureCatalogueTests__test_all_nine_systems_are_registered_with_boundaries(self) {
+    make _ := self["assertEqual"]("[item.id for item in ARCHITECTURE_FEATURES]", list(range(1, 10)))
+    make _ := self["assertTrue"](all("(item.name and item.implementation and item.boundary for item in ARCHITECTURE_FEATURES)"))
+    make summary := architecture_summary()
+    make _ := self["assertIn"]("Citadel Relays", summary)
+    make _ := self["assertIn"]("Vanguard Sentinel", summary)
+}
+
+craft ArchitectureCatalogueTests__test_cli_exposes_the_architecture_catalogue(self) {
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--architecture"]), 0)
+    make _ := self["assertIn"]("Citadel Relays", output["getvalue"]())
+    make _ := self["assertIn"]("Vanguard Sentinel", output["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

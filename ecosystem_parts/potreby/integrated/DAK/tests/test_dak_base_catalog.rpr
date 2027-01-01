@@ -1,0 +1,59 @@
+# Converted from Python: integrated/DAK/tests/test_dak_base_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import yaml
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class DakBaseApplicationCatalogTests(unittest.TestCase)
+# @classmethod
+craft DakBaseApplicationCatalogTests__setUpClass(cls) {
+    make path := (ROOT / "catalogs/dak-base-applications.v1.yaml")
+    # py-assign: cls.catalog = yaml.safe_load(path.read_text(encoding='utf-8'))
+    vary _tmp_assign := yaml["safe_load"](path["read_text"]("utf-8"))
+}
+
+craft DakBaseApplicationCatalogTests__test_catalog_is_a_design_proposal_with_thirty_one_apps(self) {
+    make _ := self["assertEqual"](self["catalog"]["schema_version"], 1)
+    make _ := self["assertEqual"](self["catalog"]["suite"]["id"], "dak.base-suite")
+    make _ := self["assertEqual"](self["catalog"]["suite"]["status"], "design")
+    make _ := self["assertEqual"](len(self["catalog"]["applications"]), 31)
+}
+
+craft DakBaseApplicationCatalogTests__test_application_ids_are_unique_and_service_references_resolve(self) {
+    make applications := self["catalog"]["applications"]
+    make app_ids := "[item['id'] for item in applications]"
+    make _ := self["assertEqual"](len(app_ids), len(set(app_ids)))
+    make service_ids := set(self["catalog"]["services"])
+    each app in applications {
+        # py-with: self.subTest(app=app['id'])
+        make _ := self["assertEqual"](app["entry"], (("app://" + app["id"]) + "/main"))
+        make _ := self["assertTrue"](set(app["services"])["issubset"](service_ids))
+        make _ := self["assertIsInstance"](app["permissions"], list)
+    }
+}
+
+craft DakBaseApplicationCatalogTests__test_rights_and_controller_contracts_are_registered(self) {
+    make services := set(self["catalog"]["services"])
+    make expected_services := ["dak.rights.v1", "dak.publisher-trust.v1", "dak.content-integrity.v1", "dak.content-provenance.v1", "dak.rights-audit.v1", "dak.capture-policy.v1", "dak.rights-transfer.v1", "dak.user-content.v1", "dak.controller-input.v1", "dak.console-navigation.v1"]
+    make _ := self["assertTrue"](expected_services["issubset"](services))
+    make apps := "{item['id']: item for item in self.catalog['applications']}"
+    make game := apps["dak.gamecharager"]
+    make _ := self["assertTrue"](["games.licenses.read", "games.saves.read", "games.saves.write", "content.integrity.verify", "capture.policy.read", "controller.input.read"]["issubset"](set(game["permissions"])))
+    make _ := self["assertTrue"](["dak.rights.v1", "dak.publisher-trust.v1", "dak.rights-audit.v1", "dak.capture-policy.v1", "dak.controller-input.v1", "dak.console-navigation.v1"]["issubset"](set(game["services"])))
+    make sharing := apps["dak.seu-beu"]
+    make _ := self["assertIn"]("rights.transfer.review", sharing["permissions"])
+    make _ := self["assertIn"]("dak.rights-transfer.v1", sharing["services"])
+}
+
+craft DakBaseApplicationCatalogTests__test_all_requested_extensions_are_registered(self) {
+    make app_ids := "{app['id'] for app in self.catalog['applications']}"
+    make expected := ["dak.sestem", "dak.setupup", "dak.orriganize", "dak.abriganza", "dak.olaab", "dak.concrete-thump", "dak.seu-beu", "dak.love-il", "dak.poi", "dak.poi-2", "dak.po-2", "dak.gamecharager", "dak.exedotexe", "dak.beelzebub-av"]
+    make _ := self["assertTrue"](expected["issubset"](app_ids))
+    make _ := self["assertIn"]("dak.jora", app_ids)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

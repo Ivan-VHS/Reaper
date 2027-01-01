@@ -1,0 +1,132 @@
+# Converted from Swift: source-portfolio/Pytyliki/adapters/swift/Sources/PTFRPlatform/RASReport.swift
+# Target language: Reaper (.rpr)
+
+# swift: import Foundation
+
+# swift: public struct RASReport: Decodable, Sendable {
+    # swift: public let schema: String
+    # swift: public let provider: String
+    # swift: public let status: String
+    # swift: public let readOnly: Bool
+    # swift: public let hardwareWrites: Bool?
+    # swift: public let workerAttribution: String?
+    # swift: public let events: [RASEvent]
+    # swift: public let droppedRecords: UInt32?
+    # swift: public let mayHaveMore: Bool?
+}
+
+# swift: public struct RASEvent: Decodable, Sendable {
+    # swift: public let recordId: UInt64
+    # swift: public let timestampNs: UInt64
+    # swift: public let clockDomain: String
+    # swift: public let source: String
+    # swift: public let eventId: UInt32
+    # swift: public let level: UInt32
+    # swift: public let severity: String
+    # swift: public let countDelta: UInt64
+    # swift: public let controllerId: UInt32
+    # swift: public let flags: UInt32
+    # swift: public let attribution: String
+}
+
+# swift: public struct RASSummary: Equatable, Sendable {
+    # swift: public let eventCount: Int
+    # swift: public let corrected: UInt64
+    # swift: public let uncorrected: UInt64
+    # swift: public let baselineRecords: Int
+    # swift: public let droppedRecords: UInt32
+}
+
+# swift: public enum RASReportError: Error, Equatable {
+    # swift: case invalidSchema
+    # swift: case invalidStatus
+    # swift: case hardwareMutationClaimed
+    # swift: case malformedEvent(UInt64)
+}
+
+# swift: public enum RASReportValidator {
+    # swift: private static let baselineFlag: UInt32 = 1 << 2
+
+    craft decode(_) {
+        vary decoder := JSONDecoder()
+        # swift: decoder.keyDecodingStrategy = .convertFromSnakeCase
+        vary report := try decoder.decode(RASReport.self, from: data)
+        # swift: try validate(report)
+        yield report
+    }
+
+    craft validate(_) {
+        # swift: guard report.schema == "pytyliki.ras-provider-report.v1",
+              # swift: !report.provider.isEmpty,
+              # swift: report.provider.count <= 160,
+              # swift: report.readOnly,
+              # swift: report.events.count <= 32 else {
+            # swift: throw RASReportError.invalidSchema
+        }
+        # swift: guard report.status == "ok" || report.status == "unsupported" else {
+            # swift: throw RASReportError.invalidStatus
+        }
+        # swift: if report.hardwareWrites == true {
+            # swift: throw RASReportError.hardwareMutationClaimed
+        }
+        # swift: if report.workerAttribution != nil &&
+            # swift: !["none", "not_inferred"].contains(report.workerAttribution!) {
+            # swift: throw RASReportError.invalidSchema
+        }
+        # swift: if report.status == "unsupported" && !report.events.isEmpty {
+            # swift: throw RASReportError.invalidStatus
+        }
+
+        # swift: for event in report.events {
+            # swift: guard event.recordId > 0,
+                  # swift: event.eventId > 0,
+                  # swift: event.countDelta > 0,
+                  # swift: event.attribution == "system-wide",
+                  # swift: ["unknown", "corrected", "uncorrected"].contains(event.severity),
+                  # swift: ["windows-whea", "linux-edac"].contains(event.source),
+                  # swift: ["unix-realtime", "process-monotonic"].contains(event.clockDomain) else {
+                # swift: throw RASReportError.malformedEvent(event.recordId)
+            }
+            # swift: if event.source == "linux-edac" &&
+                # swift: (event.clockDomain != "process-monotonic" ||
+                 # swift: !["corrected", "uncorrected"].contains(event.severity)) {
+                # swift: throw RASReportError.malformedEvent(event.recordId)
+            }
+            # swift: if event.source == "windows-whea" && event.clockDomain != "unix-realtime" {
+                # swift: throw RASReportError.malformedEvent(event.recordId)
+            }
+        }
+    }
+
+    craft summarize(_) {
+        # swift: try validate(report)
+        vary corrected := 0
+        vary uncorrected := 0
+        vary baselineRecords := 0
+
+        # swift: for event in report.events {
+            # swift: if (event.flags & baselineFlag) != 0 {
+                # swift: baselineRecords += 1
+                # swift: continue
+            }
+            # swift: switch event.severity {
+            # swift: case "corrected":
+                vary next := corrected.addingReportingOverflow(event.countDelta)
+                # swift: corrected = next.overflow ? UInt64.max : next.partialValue
+            # swift: case "uncorrected":
+                vary next := uncorrected.addingReportingOverflow(event.countDelta)
+                # swift: uncorrected = next.overflow ? UInt64.max : next.partialValue
+            # swift: default:
+                # swift: break
+            }
+        }
+
+        yield RASSummary(
+            # swift: eventCount: report.events.count,
+            # swift: corrected: corrected,
+            # swift: uncorrected: uncorrected,
+            # swift: baselineRecords: baselineRecords,
+            # swift: droppedRecords: report.droppedRecords ?? 0
+        # swift: )
+    }
+}

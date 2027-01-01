@@ -1,0 +1,39 @@
+# VentuSample pack parameter guards v1.
+# Reaper source port of the primitive validators used by tools/ventusample_pack_audit.py.
+# This module validates manifest metadata only; it does not open or alter audio assets.
+
+export craft ventu_pack_integer_valid(value, minimum, maximum) {
+    when not is_integer(value) or not is_integer(minimum) or
+         not is_integer(maximum) or minimum > maximum {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft ventu_pack_real_valid(value, minimum, maximum) {
+    when kind(value) != "number" or kind(minimum) != "number" or
+         kind(maximum) != "number" or not is_finite(value) or
+         not is_finite(minimum) or not is_finite(maximum) or minimum > maximum {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+export craft ventu_pack_choice_valid(value, options) {
+    when kind(value) != "text" or kind(options) != "list" {
+        yield false
+    }
+    yield contains(options, value)
+}
+
+export craft ventu_pack_filename_valid(value) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > 255 {
+        yield false
+    }
+    when value == "." or value == ".." or
+         contains(value, "/") or contains(value, "\\") or
+         contains(value, "\n") or contains(value, "\r") or contains(value, "\t") {
+        yield false
+    }
+    yield true
+}

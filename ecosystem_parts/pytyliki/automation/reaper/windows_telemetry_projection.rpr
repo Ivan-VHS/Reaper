@@ -1,0 +1,101 @@
+# Read-only Windows telemetry projection v1.
+# A native provider supplies counters; Reaper validates and projects them.
+# No process termination, service changes, device writes or remediation occur here.
+
+export make WINDOWS_TELEMETRY_SCHEMA := "pytyliki.windows-telemetry.v1"
+export make WINDOWS_COUNTER_MAX := 18446744073709551615
+export make WINDOWS_PROCESSOR_LIMIT := 256
+
+export craft telemetry_integer_valid(value, minimum, maximum) {
+    when kind(value) != "integer" and kind(value) != "number" { yield false }
+    when value != value or value % 1 != 0 or value < minimum or value > maximum { yield false }
+    yield true
+}
+export craft windows_cpu_counters_valid(counters) {
+    when kind(counters) != "list" or size(counters) != 3 { yield false }
+    each value in counters {
+        when not telemetry_integer_valid(value, 0, WINDOWS_COUNTER_MAX) { yield false }
+    }
+    yield true
+}
+# Counter order: [idle_100ns, kernel_100ns, user_100ns].
+# Windows kernel time includes idle time; total is kernel + user.
+export craft windows_cpu_usage_percent(previous, current) {
+    when not windows_cpu_counters_valid(previous) or not windows_cpu_counters_valid(current) { yield nothing }
+    each index in range(0, 3) {
+        when current[index] < previous[index] { yield nothing }
+    }
+    make idle_delta := current[0] - previous[0]
+    make kernel_delta := current[1] - previous[1]
+    make user_delta := current[2] - previous[2]
+    when kernel_delta > WINDOWS_COUNTER_MAX - user_delta { yield nothing }
+    make total_delta := kernel_delta + user_delta
+    when total_delta <= 0 or idle_delta > total_delta { yield nothing }
+    make result := (total_delta - idle_delta) * 100.0 / total_delta
+    when result < 0 or result > 100 { yield nothing }
+    yield result
+}
+export craft memory_pressure_percent(total_bytes, available_bytes) {
+    assert(telemetry_integer_valid(total_bytes, 1, WINDOWS_COUNTER_MAX), "WT-E001: physical memory total must be positive")
+    assert(telemetry_integer_valid(available_bytes, 0, total_bytes), "WT-E002: available memory must be within total memory")
+    yield (total_bytes - available_bytes) * 100.0 / total_bytes
+}
+export craft pressure_band(percent) {
+    assert((telemetry_integer_valid(percent, 0, 100) or (kind(percent) == "number" and percent >= 0 and percent <= 100)),
+        "WT-E003: pressure percent must be within [0, 100]")
+    when percent >= 95 { yield "critical" }
+    when percent >= 85 { yield "high" }
+    when percent >= 70 { yield "elevated" }
+    yield "normal"
+}
+export craft telemetry_snapshot(total_physical_bytes, available_physical_bytes,
+    commit_limit_bytes, commit_available_bytes, uptime_seconds, logical_processors,
+    process_cpu_percent, process_working_set_bytes, process_private_bytes) {
+    assert(telemetry_integer_valid(total_physical_bytes, 1, WINDOWS_COUNTER_MAX), "WT-E004: invalid physical memory total")
+    assert(telemetry_integer_valid(available_physical_bytes, 0, total_physical_bytes), "WT-E005: invalid available physical memory")
+    assert(telemetry_integer_valid(commit_limit_bytes, 1, WINDOWS_COUNTER_MAX), "WT-E006: invalid commit limit")
+    assert(telemetry_integer_valid(commit_available_bytes, 0, commit_limit_bytes), "WT-E007: invalid available commit")
+    assert(telemetry_integer_valid(uptime_seconds, 0, WINDOWS_COUNTER_MAX), "WT-E008: invalid uptime")
+    assert(telemetry_integer_valid(logical_processors, 1, WINDOWS_PROCESSOR_LIMIT), "WT-E009: invalid logical processor count")
+    assert(kind(process_cpu_percent) == "number" and process_cpu_percent >= 0 and process_cpu_percent <= 100, "WT-E010: process CPU percent must be within [0, 100]")
+    assert(telemetry_integer_valid(process_working_set_bytes, 0, WINDOWS_COUNTER_MAX), "WT-E011: invalid process working set")
+    assert(telemetry_integer_valid(process_private_bytes, 0, WINDOWS_COUNTER_MAX), "WT-E012: invalid process private bytes")
+    make physical_load := memory_pressure_percent(total_physical_bytes, available_physical_bytes)
+    make commit_load := memory_pressure_percent(commit_limit_bytes, commit_available_bytes)
+    yield {
+        "schema": WINDOWS_TELEMETRY_SCHEMA,
+        "captured_at": "host-supplied",
+        "physical_memory": {"total_bytes": total_physical_bytes, "available_bytes": available_physical_bytes,
+            "used_percent": physical_load, "pressure": pressure_band(physical_load)},
+        "commit": {"limit_bytes": commit_limit_bytes, "available_bytes": commit_available_bytes,
+            "used_percent": commit_load, "pressure": pressure_band(commit_load)},
+        "process": {"cpu_percent": process_cpu_percent, "working_set_bytes": process_working_set_bytes,
+            "private_bytes": process_private_bytes},
+        "system": {"uptime_seconds": uptime_seconds, "logical_processors": logical_processors},
+        "access": "read-only"
+    }
+}
+export craft history_append_bounded(history, item, capacity) {
+    assert(kind(history) == "list", "WT-E013: history must be a list")
+    assert(telemetry_integer_valid(capacity, 1, 100000), "WT-E014: history capacity must be bounded and positive")
+    make first_kept := size(history) + 1 - capacity
+    when first_kept < 0 { change first_kept := 0 }
+    vary next_history := []
+    vary index := 0
+    each previous_item in history {
+        when index >= first_kept { change next_history := push(next_history, previous_item) }
+        change index := index + 1
+    }
+    change next_history := push(next_history, item)
+    yield next_history
+}
+export craft telemetry_projection_valid(snapshot) {
+    when kind(snapshot) != "map" { yield false }
+    when not ("schema" in snapshot) or snapshot.schema != WINDOWS_TELEMETRY_SCHEMA { yield false }
+    when not ("access" in snapshot) or snapshot.access != "read-only" { yield false }
+    when not ("physical_memory" in snapshot) or kind(snapshot.physical_memory) != "map" { yield false }
+    when not ("commit" in snapshot) or kind(snapshot.commit) != "map" { yield false }
+    when not ("process" in snapshot) or kind(snapshot.process) != "map" { yield false }
+    when not ("system" in snapshot) or kind(snapshot.system) != "map" { yield false }
+    yield true
+}

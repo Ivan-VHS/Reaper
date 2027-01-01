@@ -1,0 +1,175 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/reaper_report.py
+# Target language: Reaper (.rpr)
+
+# Read-only importer for Reaper's versioned OPlague comparison reports.
+# py-import: from __future__ import annotations
+# py-import: import argparse, hashlib, hmac, json, math, os, re, sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REPORT_SCHEMA := "reaper.oplage-comparison.v1"
+make AUDIT_SCHEMA := "oplage.reaper-report-audit.v1"
+make MAX_JSON_BYTES := ((16 * 1024) * 1024)
+make MAX_DIMENSIONS := 128
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+# class ReaperReportError(ValueError)
+# Invalid Reaper comparison report.
+craft _unique(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (k in result) {
+            # py-stmt: raise ReaperReportError(f'duplicate JSON key: {k}')
+        }
+        # py-assign: result[k] = v
+        vary _tmp_assign := v
+    }
+    yield result
+}
+
+craft _canonical(v) {
+    # py-try
+    yield json["dumps"](v, false, true, [",", ":"], false)["encode"]()
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ReaperReportError(f'report is not canonical finite JSON: {e}') from e
+}
+
+craft _number(v, field, minimum) {
+    if (isinstance(v, bool) or (not isinstance(v, [int, float]))) {
+        # py-stmt: raise ReaperReportError(f'{field} must be a real number')
+    }
+    make n := float(v)
+    if (not math["isfinite"](n)) {
+        # py-stmt: raise ReaperReportError(f'{field} must be finite')
+    }
+    if ((minimum != nothing) and (n < minimum)) {
+        # py-stmt: raise ReaperReportError(f'{field} must be >= {minimum}')
+    }
+    yield n
+}
+
+craft _digest(v, field) {
+    if ((not isinstance(v, str)) or (not _SHA256["fullmatch"](v))) {
+        # py-stmt: raise ReaperReportError(f'{field} must be a lowercase SHA-256 digest')
+    }
+    yield v
+}
+
+craft validate_reaper_comparison_report(r) {
+    if (not isinstance(r, dict)) {
+        # py-stmt: raise ReaperReportError('Reaper report must be a JSON object')
+    }
+    make required := ["schema", "mode", "reference_snapshot_sha256", "candidate_snapshot_sha256", "dimensions", "dimension_count", "euclidean_distance", "python_euclidean_distance", "distance_backend", "components", "report_sha256"]
+    if ((not required["issubset"](r)) or ((set(r) - required) - ["native_backend"])) {
+        # py-stmt: raise ReaperReportError('Reaper report fields do not match v1')
+    }
+    if (r["schema"] != REPORT_SCHEMA) {
+        # py-stmt: raise ReaperReportError(f'report schema must be {REPORT_SCHEMA}')
+    }
+    if (r["mode"] != "read_only") {
+        # py-stmt: raise ReaperReportError('only read_only reports are accepted')
+    }
+    make _ := _digest(r["reference_snapshot_sha256"], "reference_snapshot_sha256")
+    make _ := _digest(r["candidate_snapshot_sha256"], "candidate_snapshot_sha256")
+    make dims := r["dimensions"]
+    if ((not isinstance(dims, list)) or (not ((1 <= len(dims)) and (len(dims) <= MAX_DIMENSIONS)))) {
+        # py-stmt: raise ReaperReportError('dimensions outside permitted bounds')
+    }
+    if (any("(not isinstance(x, str) or not x.strip() or len(x) > 128 for x in dims)") or (len(set(dims)) != len(dims))) {
+        # py-stmt: raise ReaperReportError('invalid or duplicate dimensions')
+    }
+    if ((type(r["dimension_count"]) != int) or (r["dimension_count"] != len(dims))) {
+        # py-stmt: raise ReaperReportError('dimension_count mismatch')
+    }
+    make comp := r["components"]
+    if ((not isinstance(comp, dict)) or (set(comp) != set(dims))) {
+        # py-stmt: raise ReaperReportError('components must contain exactly declared dimensions')
+    }
+    make ss := []
+    each name in dims {
+        make x := comp[name]
+        if ((not isinstance(x, dict)) or (set(x) != ["reference", "candidate", "difference"])) {
+            # py-stmt: raise ReaperReportError(f'{name} component shape invalid')
+        }
+        make a := _number(x["reference"], text(name) ++ ".reference", 0)
+        make b := _number(x["candidate"], text(name) ++ ".candidate", 0)
+        make d := _number(x["difference"], text(name) ++ ".difference")
+        if ((a > 1) or (b > 1)) {
+            # py-stmt: raise ReaperReportError(f'{name} values must be in [0,1]')
+        }
+        if (not math["isclose"](d, (b - a), 1e-12, 1e-12)) {
+            # py-stmt: raise ReaperReportError(f'{name}.difference mismatch')
+        }
+        make _ := ss["append"](((b - a) ** 2))
+    }
+    make expected := math["sqrt"](math["fsum"](ss))
+    make py := _number(r["python_euclidean_distance"], "python_euclidean_distance", 0)
+    make distance := _number(r["euclidean_distance"], "euclidean_distance", 0)
+    make backend := r["distance_backend"]
+    if (not math["isclose"](py, expected, 1e-10, 1e-12)) {
+        # py-stmt: raise ReaperReportError('Python distance mismatch')
+    }
+    if (backend == "reaper-python") {
+        if (("native_backend" in r) or (not math["isclose"](distance, py, 1e-10, 1e-12))) {
+            # py-stmt: raise ReaperReportError('Python backend result inconsistent')
+        }
+    } else {
+        if (backend == "pytyliki-c-abi-v1") {
+            make native := r["get"]("native_backend")
+            if ((not isinstance(native, dict)) or (native["get"]("abi_version") != 1) or (not isinstance(native["get"]("library"), str)) or (not native["library"]["strip"]())) {
+                # py-stmt: raise ReaperReportError('Pytyliki ABI v1 metadata required')
+            }
+            if (not math["isclose"](distance, py, 1e-08, 1e-10)) {
+                # py-stmt: raise ReaperReportError('native distance differs from Python reference')
+            }
+        } else {
+            # py-stmt: raise ReaperReportError('unsupported distance backend')
+        }
+    }
+    make supplied := _digest(r["report_sha256"], "report_sha256")
+    make payload := "{k: v for k, v in r.items() if k != 'report_sha256'}"
+    make actual := hashlib["sha256"](_canonical(payload))["hexdigest"]()
+    if (not hmac["compare_digest"](supplied, actual)) {
+        # py-stmt: raise ReaperReportError('report_sha256 does not match canonical report content')
+    }
+    yield {"schema": AUDIT_SCHEMA, "mode": "read_only", "accepted": true, "source_schema": REPORT_SCHEMA, "report_sha256": actual, "dimension_count": len(dims), "distance_backend": backend, "semantics": "integrity and shape validation only; no source authenticity or driver verdict"}
+}
+
+craft read_reaper_report(path) {
+    make p := Path(path)
+    if (p["is_symlink"]() or (not p["is_file"]())) {
+        # py-stmt: raise ReaperReportError('input must be a regular non-symlink file')
+    }
+    if (p["stat"]()["st_size"] > MAX_JSON_BYTES) {
+        # py-stmt: raise ReaperReportError('report exceeds 16 MiB limit')
+    }
+    make raw := p["read_bytes"]()
+    if (len(raw) > MAX_JSON_BYTES) {
+        # py-stmt: raise ReaperReportError('report exceeds 16 MiB limit')
+    }
+    # py-try
+    make r := json["loads"](raw["decode"]("utf-8"), _unique, "lambda t: (_ for _ in ()).throw(ReaperReportError(f'non-finite JSON: {t}'))")
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ReaperReportError(f'invalid UTF-8 JSON: {e}') from e
+    yield validate_reaper_comparison_report(r)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("report")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make r := read_reaper_report(args["report"])
+    # py-except (ReaperReportError, OSError, ValueError, TypeError)
+    emit "Reaper report INVALID: " ++ text(e)
+    yield 1
+    if args["json"] {
+        emit json["dumps"](r, false, true, 2)
+    } else {
+        emit "REAPER REPORT VALID | " ++ text(r["dimension_count"]) ++ " dimensions | " ++ text(r["distance_backend"]) ++ " | sha256=" ++ text(r["report_sha256"])
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

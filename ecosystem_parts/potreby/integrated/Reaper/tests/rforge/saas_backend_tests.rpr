@@ -1,0 +1,58 @@
+# Deterministic RForge SaaS control-plane policy tests.
+import "../../frameworks/rforge/saas_identity.rpr" as identity
+import "../../frameworks/rforge/saas_capacity.rpr" as capacity
+import "../../frameworks/rforge/saas_jobs.rpr" as jobs
+import "../../frameworks/rforge/saas_evidence.rpr" as evidence
+import "../../frameworks/rforge/saas_backend.rpr" as backend
+
+make tenant := ["tenant-alpha", "active", 7, "pro", 1000]
+make membership := ["tenant-alpha", "subject-7", "owner", "active", 3]
+make session := ["tenant-alpha", "subject-7", 3, 7, "active", 9000]
+make resource := ["tenant-alpha", "workspace", "workspace-1", 4, "active"]
+make viewer := ["tenant-alpha", "subject-8", "viewer", "active", 2]
+make viewer_session := ["tenant-alpha", "subject-8", 2, 7, "active", 9000]
+
+assert(backend["saas_backend_contract_valid"]("rforge.saas-control-plane.v1"), "versioned SaaS contract")
+assert(backend["saas_backend_module_count"]() == 4, "four backend policy modules")
+assert(identity["saas_tenant_record_valid"](tenant), "valid tenant record")
+assert(not identity["saas_tenant_record_valid"](["tenant-alpha", "active", 0, "pro", 1000]), "zero tenant generation rejected")
+assert(identity["saas_membership_record_valid"](membership), "valid owner membership")
+assert(not identity["saas_membership_record_valid"](["tenant-alpha", "subject-7", "root", "active", 3]), "unknown role rejected")
+assert(identity["saas_session_live_for"](tenant, membership, session, 5000), "live tenant session")
+assert(not identity["saas_session_live_for"](tenant, membership, session, 9000), "session expiry is exclusive")
+assert(identity["saas_access_decision"](tenant, membership, session, resource, "manage", 5000) == "admit-policy-only", "owner can manage owned workspace")
+assert(identity["saas_access_decision"](tenant, membership, session, ["tenant-beta", "workspace", "workspace-1", 4, "active"], "read", 5000) == "deny-tenant-scope", "cross-tenant resource access denied")
+assert(identity["saas_access_decision"](tenant, viewer, viewer_session, resource, "write", 5000) == "deny-role-action", "viewer cannot write")
+assert(identity["saas_access_decision"](["tenant-alpha", "suspended", 7, "pro", 1000], membership, session, resource, "read", 5000) == "deny-tenant-inactive", "suspended tenant denied")
+
+assert(capacity["saas_plan_limit"]("free", "concurrent_frames") == 3, "free frame allowance")
+assert(capacity["saas_quota_decision"]("pro", "active_jobs", 15, 1) == "admit", "quota exact boundary")
+assert(capacity["saas_quota_decision"]("pro", "active_jobs", 15, 2) == "deny-quota-exceeded", "quota overflow rejected")
+assert(capacity["saas_quota_decision"]("pro", "unknown", 0, 1) == "deny-unknown-plan-resource", "unknown quota fails closed")
+make rate_bucket := [10, 6, 3, 100, 500]
+assert(capacity["saas_rate_decision"](rate_bucket, 200) == "admit", "rate bucket admits within capacity")
+assert(capacity["saas_rate_decision"]([10, 2, 3, 100, 500], 200) == "deny-rate-limit", "rate bucket applies backpressure")
+assert(not capacity["saas_capacity_snapshot_valid"](["tenant-alpha", 3, 2, 1, 4, 512, 1024, 100]), "capacity snapshot rejects overcommit")
+
+make idempotency := ["tenant-alpha", "job.submit", "request-key-123", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "complete", 9000, 202]
+assert(jobs["saas_idempotency_record_valid"](idempotency), "valid idempotency record")
+assert(jobs["saas_idempotency_decision"](idempotency, "tenant-alpha", "job.submit", "request-key-123", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 5000) == "replay-stored-response", "same request replays")
+assert(jobs["saas_idempotency_decision"](idempotency, "tenant-beta", "job.submit", "request-key-123", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 5000) == "deny-idempotency-scope-conflict", "idempotency key is tenant-scoped")
+assert(jobs["saas_idempotency_decision"](idempotency, "tenant-alpha", "job.submit", "request-key-123", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 5000) == "deny-idempotency-payload-conflict", "same key cannot change payload")
+make job := ["tenant-alpha", "job-1", "queued", 1000, 1100, 4, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+assert(jobs["saas_job_record_valid"](job), "valid job record")
+assert(jobs["saas_job_update_decision"](job, "running", 4) == "admit-transition", "queued job starts")
+assert(jobs["saas_job_update_decision"](job, "succeeded", 4) == "deny-invalid-transition", "queued job cannot skip running")
+assert(jobs["saas_job_update_decision"](job, "running", 3) == "deny-generation-conflict", "stale job update rejected")
+
+make audit := ["tenant-alpha", "event-1", 9, "subject-7", "workspace.update", "workspace-1", "completed", 5000, "abcdef1"]
+assert(evidence["saas_audit_event_valid"](audit), "valid audit record")
+assert(evidence["saas_audit_append_decision"](8, audit) == "admit-append-only-record", "sequential audit append")
+assert(evidence["saas_audit_append_decision"](7, audit) == "deny-audit-sequence-gap", "audit sequence gap rejected")
+assert(evidence["saas_external_export_decision"]("external", false, true) == "deny-explicit-consent-required", "external export needs explicit consent")
+assert(evidence["saas_external_export_decision"]("external", true, false) == "deny-redaction-required", "external export requires redaction")
+assert(evidence["saas_external_export_decision"]("local", false, false) == "admit-local-export", "local export preserves offline-first default")
+assert(evidence["saas_metrics_sample_valid"]([1000, 10, 2, 4, 120]), "valid bounded metrics sample")
+assert(not evidence["saas_metrics_sample_valid"]([1000, 10, 11, 4, 120]), "error count cannot exceed requests")
+
+emit "RFORGE_SAAS_BACKEND_V1:PASS"

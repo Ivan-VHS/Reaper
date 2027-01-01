@@ -1,0 +1,96 @@
+# Reaper Studio 2026 — shared application-shell chrome policy.
+# Renderers own pixels; this module owns bounded navigation, layout and interaction rules.
+
+export craft panel_catalog() {
+    yield [
+        ["title-bar", "Window title and controls", "studio.window.manage"],
+        ["navigation-rail", "Workspace navigation", "studio.project.read"],
+        ["command-palette", "Local command discovery", "studio.command.inspect"],
+        ["search-field", "Indexed local search", "studio.index.local"],
+        ["notification-center", "Session notifications", "studio.notice.read"],
+        ["status-bar", "Runtime and workspace status", "studio.status.read"],
+        ["inspector", "Selection and property details", "studio.selection.read"],
+        ["taskbar", "Open Studio surfaces", "studio.window.manage"],
+        ["accessible-controls", "Keyboard and assistive controls", "studio.accessibility.read"]
+    ]
+}
+
+export craft chrome_component_valid(component) {
+    when kind(component) != "text" { yield false }
+    yield component == "title-bar" or component == "navigation-rail" or component == "command-palette" or component == "search-field" or component == "notification-center" or component == "status-bar" or component == "inspector" or component == "taskbar" or component == "accessible-controls" or component == "context-menu" or component == "tab-strip" or component == "window-switcher"
+}
+
+export craft layout_profile_valid(layout) {
+    when kind(layout) != "list" or size(layout) != 6 { yield false }
+    when kind(layout[0]) != "number" or kind(layout[1]) != "number" or kind(layout[2]) != "number" or kind(layout[3]) != "number" or kind(layout[4]) != "number" or kind(layout[5]) != "boolean" { yield false }
+    when layout[0] < 640 or layout[0] > 16384 or layout[1] < 480 or layout[1] > 16384 { yield false }
+    when layout[2] < 0.75 or layout[2] > 2.5 or layout[3] < 1 or layout[3] > 12 or layout[4] < 44 or layout[4] > 128 { yield false }
+    yield true
+}
+
+export craft accessibility_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "boolean" or kind(profile[1]) != "boolean" or kind(profile[2]) != "boolean" or kind(profile[3]) != "number" or kind(profile[4]) != "number" { yield false }
+    when profile[3] < 0.75 or profile[3] > 2.5 or profile[4] < 44 or profile[4] > 128 { yield false }
+    yield true
+}
+
+export craft notification_valid(notice) {
+    when kind(notice) != "list" or size(notice) != 6 { yield false }
+    when kind(notice[0]) != "text" or kind(notice[1]) != "text" or kind(notice[2]) != "text" or kind(notice[3]) != "text" or kind(notice[4]) != "number" or kind(notice[5]) != "number" { yield false }
+    when size(trim(notice[0])) == 0 or size(trim(notice[2])) == 0 or size(trim(notice[3])) == 0 { yield false }
+    when notice[1] != "info" and notice[1] != "success" and notice[1] != "warning" and notice[1] != "error" { yield false }
+    when notice[4] < 0 or notice[5] < 0 { yield false }
+    yield true
+}
+
+export craft search_query_valid(query) {
+    when kind(query) != "text" { yield false }
+    yield size(trim(query)) > 0 and size(query) <= 256
+}
+
+export craft window_transition_valid(current, next) {
+    when kind(current) != "text" or kind(next) != "text" { yield false }
+    when current == "destroyed" { yield false }
+    when next == "destroyed" { yield current == "open" or current == "minimized" or current == "maximized" or current == "fullscreen" }
+    yield (current == "open" or current == "minimized" or current == "maximized" or current == "fullscreen") and (next == "open" or next == "minimized" or next == "maximized" or next == "fullscreen")
+}
+
+export craft motion_duration(requested, reduced, eco) {
+    when kind(requested) != "number" or kind(reduced) != "boolean" or kind(eco) != "boolean" { yield 0 }
+    when requested < 0 { yield 0 }
+    when reduced { yield 0 }
+    when eco and requested > 80 { yield 80 }
+    when requested > 600 { yield 600 }
+    yield requested
+}
+
+export craft command_surface_decision(component, action, scope, capability_granted, confirmed) {
+    when not chrome_component_valid(component) { yield "deny-unknown-component" }
+    when kind(action) != "text" or kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "studio_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when action != "inspect" and action != "open" and action != "close" and action != "search-local" and action != "dismiss-notice" and action != "save-layout" { yield "deny-unknown-action" }
+    when action == "save-layout" and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-studio-shell"
+}
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "Reaper Studio",
+        "layout": "language-workbench",
+        "navigation": ["projects", "editor", "compiler", "diagnostics", "debugger", "ir", "conformance", "plugins", "search", "settings"],
+        "chrome": ["title-bar", "project-switcher", "navigation-rail", "command-palette", "search-field", "notification-center", "window-switcher", "status-bar"],
+        "panels": [
+            {"id": "editor", "dock": "center", "role": "source-editor"},
+            {"id": "project-explorer", "dock": "left", "role": "project-navigation"},
+            {"id": "inspector", "dock": "right", "role": "selection-inspector"},
+            {"id": "diagnostics", "dock": "bottom", "role": "diagnostics-console"},
+            {"id": "terminal-output", "dock": "bottom", "role": "bounded-task-output"}
+        ],
+        "interaction": {"keyboard_first": true, "minimum_target_px": 44, "local_search_only": true},
+        "accessibility": {"reduced_motion": true, "high_contrast": true, "scale_min": 0.75, "scale_max": 2.5},
+        "motion": {"standard_ms": 180, "eco_cap_ms": 80, "reduced_ms": 0}
+    }
+}

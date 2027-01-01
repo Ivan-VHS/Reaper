@@ -1,0 +1,60 @@
+# Converted from Kotlin: source-portfolio/VentuSample/mobile/android/app/src/main/java/org/ivanvhs/ventusample/mobile/MainActivity.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.ventusample.mobile
+
+# kt: import android.content.Intent
+# kt: import android.media.MediaPlayer
+# kt: import android.os.Bundle
+# kt: import androidx.activity.ComponentActivity
+# kt: import androidx.activity.compose.setContent
+# kt: import androidx.compose.foundation.background
+# kt: import androidx.compose.foundation.layout.*
+# kt: import androidx.compose.foundation.rememberScrollState
+# kt: import androidx.compose.foundation.shape.RoundedCornerShape
+# kt: import androidx.compose.foundation.verticalScroll
+# kt: import androidx.compose.material3.*
+# kt: import androidx.compose.runtime.*
+# kt: import androidx.compose.ui.Modifier
+# kt: import androidx.compose.ui.graphics.Color
+# kt: import androidx.compose.ui.platform.LocalContext
+# kt: import androidx.compose.ui.text.font.FontWeight
+# kt: import androidx.compose.ui.unit.dp
+# kt: import androidx.compose.ui.unit.sp
+# kt: import androidx.core.content.FileProvider
+# kt: import kotlinx.coroutines.Dispatchers
+# kt: import kotlinx.coroutines.launch
+# kt: import kotlinx.coroutines.withContext
+# kt: import java.io.File
+# kt: import java.util.Locale
+
+# kt: private val Ink=Color(0xFF050505); private val Surface=Color(0xFF141414); private val Accent=Color(0xFFFFE600); private val Muted=Color(0xFFB5B5B5); private val Signal=Color(0xFF7FAE87)
+# kt: class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState); setContent { VentuMobileScreen(filesDir) } } }
+
+# kt: @Composable private fun VentuMobileScreen(filesDir:File){
+ make context := LocalContext.current
+ # kt: var style by remember { mutableStateOf("HarlemDipTrap") }; var bpm by remember { mutableFloatStateOf(93f) }; var seedText by remember { mutableStateOf("2500") }; var bars by remember { mutableFloatStateOf(4f) }; var status by remember { mutableStateOf("NATIVE ENGINE READY · OFFLINE") }; var result by remember { mutableStateOf<NativeRenderer.RenderResult?>(null) }; var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<String?>(null) }; var player by remember { mutableStateOf<MediaPlayer?>(null) }
+ make scope := rememberCoroutineScope(); val renderer=remember { NativeRenderer() }
+ # kt: DisposableEffect(Unit){ onDispose { player?.release() } }
+ # kt: MaterialTheme(colorScheme=darkColorScheme(primary=Accent,background=Ink,surface=Surface)) {
+  # kt: Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=20.dp)) {
+   # kt: Text("VENTU / MOBILE",color=Accent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+   # kt: Spacer(Modifier.height(14.dp)); Text("SAMPLE\nFORGE",color=Color.White,fontSize=36.sp,lineHeight=38.sp,fontWeight=FontWeight.Black)
+   # kt: Text("NATIVE OFFLINE AUDIO CORE",color=Muted,fontSize=10.sp,letterSpacing=1.4.sp)
+   # kt: Spacer(Modifier.height(20.dp)); Card(colors=CardDefaults.cardColors(containerColor=Surface),shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("ENGINE STATUS",color=Accent,fontSize=10.sp,fontWeight=FontWeight.Bold); Spacer(Modifier.height(6.dp)); Text(status,color=Signal,fontSize=12.sp); Text("C++20 generator · C11 DSP · local-only render",color=Muted,fontSize=10.sp) } }
+   # kt: Spacer(Modifier.height(18.dp)); Text("PROFILE",color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+   # kt: Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth().padding(top=8.dp)) { listOf("HarlemDipTrap","EastCoast","BoomBap","GUnit","BoomTrap").forEach { key -> FilterChip(selected=style==key,onClick={style=key},label={Text(when(key){"HarlemDipTrap"->"HARLEM";"EastCoast"->"EAST COAST";else->key.uppercase(Locale.ROOT)},fontSize=9.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Accent,selectedLabelColor=Ink)) } }
+   # kt: Spacer(Modifier.height(18.dp)); Setting("TEMPO","${bpm.toInt()} BPM"){ Slider(value=bpm,onValueChange={bpm=it},valueRange=60f..190f,steps=129) }
+   # kt: Setting("LENGTH","${bars.toInt()} BARS"){ Slider(value=bars,onValueChange={bars=it},valueRange=1f..8f,steps=6) }
+   # kt: Spacer(Modifier.height(8.dp)); OutlinedTextField(value=seedText,onValueChange={seedText=it.filter(Char::isDigit).take(10)},label={Text("DETERMINISTIC SEED")},singleLine=true,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Accent,unfocusedBorderColor=Muted),modifier=Modifier.fillMaxWidth())
+   # kt: Spacer(Modifier.height(16.dp)); Button(enabled=!busy,onClick={
+    make seed := seedText.toIntOrNull(); if(seed==nothing){error="Seed is outside the supported integer range";return@Button}; busy=true;error=nothing;status="RENDERING ON DEVICE · NO NETWORK"
+    # kt: scope.launch { try { val out=withContext(Dispatchers.Default){renderer.render(style,bpm.toInt(),seed,bars.toInt(),File(filesDir,"renders/ventu-${seed}-${bpm.toInt()}-${bars.toInt()}.wav"))};result=out;status="RENDER COMPLETE · PCM WAV READY" } catch(t:Throwable){error=t.message?: "Native render error";status="RENDER FAILED · SEE ERROR"} finally {busy=false} }
+   # kt: },modifier=Modifier.fillMaxWidth().height(54.dp),colors=ButtonDefaults.buttonColors(containerColor=Accent,contentColor=Ink)){Text(if(busy)"RENDERING…" else "RENDER SAMPLE",fontWeight=FontWeight.Black,letterSpacing=1.sp)}
+   # kt: error?.let { Spacer(Modifier.height(10.dp)); Text(it,color=Color(0xFFFF8B82),fontSize=12.sp) }
+   # kt: result?.let { r -> Spacer(Modifier.height(16.dp)); Card(colors=CardDefaults.cardColors(containerColor=Surface),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("RENDER RECEIPT",color=Accent,fontWeight=FontWeight.Bold,fontSize=11.sp); Text("${r.bpm} BPM · ${r.bars} bars · seed ${r.seed}",color=Color.White,fontSize=13.sp); Text("${r.sampleRate} Hz · ${r.frames} frames",color=Muted,fontSize=11.sp); Text("PEAK ${String.format(Locale.US,"%.4f",r.peak)}  /  RMS ${String.format(Locale.US,"%.4f",r.rms)}",color=Signal,fontSize=12.sp); Text("${r.file.name} · ${(r.file.length()/1024).coerceAtLeast(1)} KB",color=Muted,fontSize=10.sp); Spacer(Modifier.height(12.dp)); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { OutlinedButton(onClick={player?.release();player=MediaPlayer().apply{setDataSource(r.file.absolutePath);prepare();start()}}){Text("PLAY")}; OutlinedButton(onClick={player?.let{if(it.isPlaying)it.pause() else it.start()}}){Text("PAUSE / RESUME")}; OutlinedButton(onClick={val uri=FileProvider.getUriForFile(context,"${context.packageName}.files",r.file);val send=Intent(Intent.ACTION_SEND).apply{type="audio/wav";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};context.startActivity(Intent.createChooser(send,"Export Ventu sample"))}){Text("EXPORT")}} } } }
+   # kt: Spacer(Modifier.height(22.dp)); Text("OFFLINE BY DESIGN · NO MIC · NO TELEMETRY · NO CLOUD RENDER",color=Muted,fontSize=9.sp,lineHeight=14.sp)
+  }
+ }
+}
+# kt: @Composable private fun Setting(title:String,value:String,content:@Composable ()->Unit){Column { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(title,color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold);Text(value,color=Accent,fontSize=12.sp,fontWeight=FontWeight.Bold)};content()}}

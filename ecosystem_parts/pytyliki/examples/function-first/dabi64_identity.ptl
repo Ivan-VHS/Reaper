@@ -1,0 +1,12 @@
+# Pytyliki Core v1 source module for the first DABI64 native backend slice.
+# Parsed and type/effect checked before code generation.
+module duck.dabi64.identity;
+target x86_64;
+
+fn return_first(left: i64) -> i64 effects(pure) {
+    return left;
+}
+
+fn return_second(left: i64, right: i64) -> i64 effects(pure) {
+    return right;
+}

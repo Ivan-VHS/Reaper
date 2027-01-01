@@ -1,0 +1,105 @@
+# Converted from Python: integrated/DAK/tools/create_delivery_manifest.py
+# Target language: Reaper (.rpr)
+
+# Create a deterministic, hash-inventoried delivery bundle from a CI artifact.
+# py-import: from __future__ import annotations
+# py-import: import argparse, gzip, hashlib, json, mimetypes, re, tarfile
+# py-import: from pathlib import Path, PurePosixPath
+craft sha256_file(path) {
+    make h := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := h["update"](chunk)
+    }
+    yield h["hexdigest"]()
+}
+
+craft inventory(root) {
+    make result := []
+    each path in sorted(root["rglob"]("*"), "lambda p: p.as_posix()") {
+        make rel := path["relative_to"](root)
+        if path["is_symlink"]() {
+            # py-stmt: raise ValueError(f'Symlink not allowed: {rel}')
+        }
+        if path["is_dir"]() {
+            continue
+        }
+        if (not path["is_file"]()) {
+            # py-stmt: raise ValueError(f'Unsupported file type: {rel}')
+        }
+        make safe := PurePosixPath(rel["as_posix"]())
+        if (safe["is_absolute"]() or any("(x in ('', '.', '..') for x in safe.parts)")) {
+            # py-stmt: raise ValueError(f'Unsafe path: {rel}')
+        }
+        make _ := result["append"]({"path": safe["as_posix"](), "size_bytes": path["stat"]()["st_size"], "sha256": sha256_file(path), "media_type": (mimetypes["guess_type"](path["name"])[0] or "application/octet-stream")})
+    }
+    if (not result) {
+        # py-stmt: raise ValueError('CI artifact is empty')
+    }
+    yield result
+}
+
+craft write_bundle(root, entries, target) {
+    # py-with: target.open('wb')
+    # py-with: gzip.GzipFile(filename='', mode='wb', fileobj=raw, compresslevel=9, mtime=0)
+    # py-with: tarfile.open(fileobj=zipped, mode='w|')
+    each item in entries {
+        make rel := str(item["path"])
+        make source := root["joinpath"]()
+        make info := archive["gettarinfo"](str(source), "payload/" ++ text(rel))
+        # py-assign: info.uid = 0
+        vary _tmp_assign := 0
+        # py-assign: info.gid = 0
+        change _tmp_assign := 0
+        # py-assign: info.uname = ''
+        change _tmp_assign := ""
+        # py-assign: info.gname = ''
+        change _tmp_assign := ""
+        # py-assign: info.mtime = 0
+        change _tmp_assign := 0
+        # py-assign: info.mode = 420
+        change _tmp_assign := 420
+        # py-with: source.open('rb')
+        make _ := archive["addfile"](info, stream)
+    }
+}
+
+craft main() {
+    make p := argparse["ArgumentParser"]()
+    each name in ["source-dir", "output-dir"] {
+        make _ := p["add_argument"]("--" ++ text(name), true, Path)
+    }
+    each name in ["project", "version", "repository", "source-ref", "source-sha", "source-run-id"] {
+        make _ := p["add_argument"]("--" ++ text(name), true)
+    }
+    make _ := p["add_argument"]("--channel", true, ["nightly", "beta", "stable", "research"])
+    make a := p["parse_args"]()
+    if (not re["fullmatch"]("[a-z][a-z0-9-]*", a["project"])) {
+        make _ := p["error"]("invalid project slug")
+    }
+    if (not re["fullmatch"]("[0-9a-f]{40}", a["source_sha"])) {
+        make _ := p["error"]("source-sha must be a full commit SHA")
+    }
+    if ((not a["version"]) or any("(c in a.version for c in '/\\\\: ')")) {
+        make _ := p["error"]("version must be artifact-safe")
+    }
+    make source := a["source_dir"]["resolve"](true)
+    make output := a["output_dir"]["resolve"]()
+    make _ := output["mkdir"](true, true)
+    if ((output == source) or (source in output["parents"])) {
+        make _ := p["error"]("output must not be nested in source artifact")
+    }
+    make entries := inventory(source)
+    make bundle := (output / "release-bundle.tar.gz")
+    make _ := write_bundle(source, entries, bundle)
+    make doc := {"schema": "ivan-vhs.delivery-manifest.v1", "project": a["project"], "channel": a["channel"], "version": a["version"], "source": {"repository": a["repository"], "ref": a["source_ref"], "commit": a["source_sha"], "workflow_run_id": a["source_run_id"]}, "bundle": {"file": bundle["name"], "size_bytes": bundle["stat"]()["st_size"], "sha256": sha256_file(bundle)}, "files": entries}
+    make manifest := (output / "delivery-manifest.json")
+    make _ := manifest["write_text"]((json["dumps"](doc, true, 2) + "\n"), "utf-8")
+    make _ := (output / "SHA256SUMS")["write_text"](text(doc["bundle"]["sha256"]) ++ "  " ++ text(bundle["name"]) ++ "\n" ++ text(sha256_file(manifest)) ++ "  " ++ text(manifest["name"]) ++ "\n", "ascii")
+    emit json["dumps"]({"bundle": str(bundle), "sha256": doc["bundle"]["sha256"]})
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

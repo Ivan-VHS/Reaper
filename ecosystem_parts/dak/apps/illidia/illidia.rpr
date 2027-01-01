@@ -1,0 +1,562 @@
+# Illidia — Reaper application source
+# Runtime contract: Reaper Host API v1.
+# Read-only planning never creates a Wine/Proton prefix or starts a process.
+#
+# Commands:
+#   add PATH
+#   list
+#   inspect GAME_ID
+#   plan GAME_ID
+#   explain GAME_ID
+#   compat GAME_ID
+#   report GAME_ID
+#   launch GAME_ID --confirm-unverified
+#   remove GAME_ID
+#   host
+#   runtimes
+#
+# Process start requires the host permission:
+#   reaper --allow-process --program-arg launch --program-arg GAME_ID \
+#     --program-arg --confirm-unverified apps/illidia/illidia.rpr
+#
+# A runtime profile or compatibility report is not proof of gameplay support.
+
+craft byte_u16(bytes, offset) {
+    yield bytes[offset] + bytes[offset + 1] * 256
+}
+
+craft byte_u32(bytes, offset) {
+    yield bytes[offset] + bytes[offset + 1] * 256 + bytes[offset + 2] * 65536 + bytes[offset + 3] * 16777216
+}
+
+craft machine_architecture(machine) {
+    vary architecture := "unknown"
+    when machine == 332 { change architecture := "x86" }
+    when machine == 34404 { change architecture := "x86_64" }
+    when machine == 448 { change architecture := "arm" }
+    when machine == 43620 { change architecture := "aarch64" }
+    when machine == 3 { change architecture := "x86" }
+    when machine == 8 { change architecture := "mips" }
+    when machine == 20 { change architecture := "ppc" }
+    when machine == 21 { change architecture := "ppc64" }
+    when machine == 243 { change architecture := "riscv64" }
+    yield architecture
+}
+
+craft inspect_executable(path) {
+    make info := path_info(path)
+    assert(info["exists"], "executable does not exist")
+    assert(info["is_file"], "executable must be a regular file")
+    assert(not info["is_symlink"], "symbolic-link executables are not accepted")
+    assert(info["size_bytes"] > 0, "empty executables are not accepted")
+    assert(info["size_bytes"] <= 8589934592, "executable exceeds the 8 GiB inspection limit")
+
+    make header := file_read_bytes(path, 0, 64)
+    assert(size(header) >= 20, "truncated executable header")
+    vary report := map_new()
+    change report := map_set(report, "path", path)
+    change report := map_set(report, "file_size_bytes", info["size_bytes"])
+    change report := map_set(report, "executable_bit", info["executable"])
+    change report := map_set(report, "sha256", sha256_file(path))
+
+    when header[0] == 77 AND header[1] == 90 {
+        assert(size(header) >= 64, "truncated DOS executable header")
+        make pe_offset := byte_u32(header, 60)
+        assert(pe_offset >= 64 AND pe_offset <= 1048576, "PE header offset is outside the accepted range")
+        make pe := file_read_bytes(path, pe_offset, 26)
+        assert(size(pe) == 26, "truncated PE header")
+        assert(pe[0] == 80 AND pe[1] == 69 AND pe[2] == 0 AND pe[3] == 0, "PE signature not found")
+        make machine := byte_u16(pe, 4)
+        make optional_magic := byte_u16(pe, 24)
+        assert(optional_magic == 267 OR optional_magic == 523, "unsupported PE optional-header format")
+        make architecture := machine_architecture(machine)
+        assert(architecture != "unknown", "unsupported PE machine type")
+        change report := map_set(report, "format", "PE32" when optional_magic == 267 otherwise "PE32+")
+        change report := map_set(report, "architecture", architecture)
+        change report := map_set(report, "machine", machine)
+        yield report
+    } otherwise {
+        when header[0] == 127 AND header[1] == 69 AND header[2] == 76 AND header[3] == 70 {
+            assert(size(header) >= 64, "truncated ELF header")
+            assert(header[5] == 1, "big-endian ELF is not supported by this profile")
+            assert(header[4] == 1 OR header[4] == 2, "unsupported ELF class")
+            make elf_type := byte_u16(header, 16)
+            assert(elf_type == 2 OR elf_type == 3, "ELF file is not an executable/shared-object entry point")
+            make machine := byte_u16(header, 18)
+            make architecture := machine_architecture(machine)
+            assert(architecture != "unknown", "unsupported ELF machine type")
+            change report := map_set(report, "format", "ELF32" when header[4] == 1 otherwise "ELF64")
+            change report := map_set(report, "architecture", architecture)
+            change report := map_set(report, "machine", machine)
+            yield report
+        } otherwise {
+            assert(false, "file is neither a supported PE nor ELF executable")
+        }
+    }
+}
+
+craft display_name(path) {
+    make normalized := replace(path, "\\", "/")
+    make parts := split(normalized, "/")
+    yield parts[size(parts) - 1]
+}
+
+craft slug(value) {
+    make normalized := lower(trim(value))
+    change normalized := replace(normalized, " ", "-")
+    change normalized := replace(normalized, "_", "-")
+    change normalized := replace(normalized, ".", "-")
+    change normalized := replace(normalized, "--", "-")
+    yield normalized
+}
+
+craft data_root() {
+    make host := host_info()
+    vary home := env_get("XDG_DATA_HOME")
+    when home == nothing {
+        when host["host_os"] == "windows" {
+            change home := env_get("APPDATA", ".")
+        } otherwise {
+            change home := env_get("HOME", ".") ++ "/.local/share"
+        }
+    }
+    yield home ++ "/DAK/Illidia"
+}
+
+craft library_file() {
+    yield data_root() ++ "/library.v1.json"
+}
+
+craft empty_library() {
+    vary library := map_new()
+    change library := map_set(library, "schema", "dak.illidia-library.v1")
+    change library := map_set(library, "games", [])
+    yield library
+}
+
+craft load_library() {
+    make path := library_file()
+    make info := path_info(path)
+    when not info["exists"] {
+        yield empty_library()
+    }
+    assert(info["is_file"] AND not info["is_symlink"], "Illidia library must be a regular file")
+    assert(info["size_bytes"] <= 1048576, "Illidia library exceeds the current Reaper text limit; increase --text-length")
+    make library := json_parse(path_read(path, 1048576))
+    assert(map_get(library, "schema") == "dak.illidia-library.v1", "unsupported Illidia library schema")
+    assert(kind(map_get(library, "games")) == "list", "Illidia games field must be a list")
+    yield library
+}
+
+craft save_library(library) {
+    assert(map_get(library, "schema") == "dak.illidia-library.v1", "refusing to save an unsupported Illidia library")
+    path_mkdir(data_root())
+    path_write_atomic(library_file(), json_encode(library))
+    yield true
+}
+
+craft game_exists(games, game_id) {
+    vary found := false
+    each game in games {
+        when map_get(game, "id") == game_id {
+            change found := true
+        }
+    }
+    yield found
+}
+
+craft find_game(games, game_id) {
+    vary selected := nothing
+    each game in games {
+        when map_get(game, "id") == game_id {
+            change selected := game
+        }
+    }
+    yield selected
+}
+
+craft unique_game_id(base, games) {
+    vary candidate := base
+    vary suffix := 2
+    loop while game_exists(games, candidate) {
+        change candidate := base ++ "-" ++ text(suffix)
+        change suffix := suffix + 1
+    }
+    yield candidate
+}
+
+craft add_game(path) {
+    make binary := inspect_executable(path)
+    make name := display_name(path)
+    make library := load_library()
+    make games := library["games"]
+    make game_id := unique_game_id(slug(name), games)
+    vary game := map_new()
+    change game := map_set(game, "id", game_id)
+    change game := map_set(game, "name", name)
+    change game := map_set(game, "executable", binary["path"])
+    change game := map_set(game, "format", binary["format"])
+    change game := map_set(game, "architecture", binary["architecture"])
+    change game := map_set(game, "backend", "auto")
+    change game := map_set(game, "bottle", nothing)
+    change game := map_set(game, "arguments", [])
+    change game := map_set(game, "added_at", utc_now())
+    change game := map_set(game, "last_launched_at", nothing)
+    change game := map_set(game, "last_exit_code", nothing)
+    change game := map_set(game, "sha256", binary["sha256"])
+    change game := map_set(game, "approved_sha256", nothing)
+    change game := map_set(game, "approved_plan_sha256", nothing)
+    change library := map_set(library, "games", push(games, game))
+    save_library(library)
+    yield game
+}
+
+craft host_runtime_inventory() {
+    vary runtimes := []
+    make wine := find_program("wine")
+    make proton := find_program("proton")
+    make box64 := find_program("box64")
+    make qemu_x86 := find_program("qemu-i386")
+    make qemu_x64 := find_program("qemu-x86_64")
+    make qemu_arm := find_program("qemu-arm")
+    make qemu_aarch64 := find_program("qemu-aarch64")
+
+    vary item := map_new()
+    change item := map_set(item, "id", "wine")
+    change item := map_set(item, "available", wine != nothing)
+    change item := map_set(item, "path", wine)
+    when wine != nothing { change item := map_set(item, "sha256", sha256_file(wine)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    change item := map_new()
+    change item := map_set(item, "id", "proton")
+    change item := map_set(item, "available", proton != nothing)
+    change item := map_set(item, "path", proton)
+    when proton != nothing { change item := map_set(item, "sha256", sha256_file(proton)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    change item := map_new()
+    change item := map_set(item, "id", "box64")
+    change item := map_set(item, "available", box64 != nothing)
+    change item := map_set(item, "path", box64)
+    when box64 != nothing { change item := map_set(item, "sha256", sha256_file(box64)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    change item := map_new()
+    change item := map_set(item, "id", "qemu-x86")
+    change item := map_set(item, "available", qemu_x86 != nothing)
+    change item := map_set(item, "path", qemu_x86)
+    when qemu_x86 != nothing { change item := map_set(item, "sha256", sha256_file(qemu_x86)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    change item := map_new()
+    change item := map_set(item, "id", "qemu-x86_64")
+    change item := map_set(item, "available", qemu_x64 != nothing)
+    change item := map_set(item, "path", qemu_x64)
+    when qemu_x64 != nothing { change item := map_set(item, "sha256", sha256_file(qemu_x64)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    change item := map_new()
+    change item := map_set(item, "id", "qemu-arm")
+    change item := map_set(item, "available", qemu_arm != nothing)
+    change item := map_set(item, "path", qemu_arm)
+    when qemu_arm != nothing { change item := map_set(item, "sha256", sha256_file(qemu_arm)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    change item := map_new()
+    change item := map_set(item, "id", "qemu-aarch64")
+    change item := map_set(item, "available", qemu_aarch64 != nothing)
+    change item := map_set(item, "path", qemu_aarch64)
+    when qemu_aarch64 != nothing { change item := map_set(item, "sha256", sha256_file(qemu_aarch64)) } otherwise { change item := map_set(item, "sha256", nothing) }
+    change runtimes := push(runtimes, item)
+
+    yield runtimes
+}
+
+craft runtime_fingerprint(runtimes) {
+    yield sha256_text(json_encode(runtimes))
+}
+
+craft make_gameweave_plan(game) {
+    make binary := inspect_executable(game["executable"])
+    make host := host_info()
+    make runtimes := host_runtime_inventory()
+    vary backend := nothing
+    vary runtime_path := nothing
+    vary status := "unsupported-or-blocked"
+    vary argv := []
+    vary environment := map_new()
+    vary warnings := []
+    make required_configuration := []
+
+    when binary["format"] == "PE32" OR binary["format"] == "PE32+" {
+        when host["host_os"] == "windows" {
+            when binary["architecture"] == host["host_architecture"] OR (binary["architecture"] == "x86" AND host["host_architecture"] == "x86_64") {
+                change backend := "native"
+                change argv := push(argv, binary["path"])
+                change status := "ready-to-review"
+            }
+        } otherwise {
+            when host["host_architecture"] == "x86_64" AND (binary["architecture"] == "x86" OR binary["architecture"] == "x86_64") {
+                change runtime_path := find_program("proton")
+                when runtime_path != nothing {
+                    change backend := "proton"
+                    change argv := push(argv, runtime_path)
+                    change argv := push(argv, "run")
+                    change argv := push(argv, binary["path"])
+                    change environment := map_set(environment, "STEAM_COMPAT_DATA_PATH", data_root() ++ "/compatdata/" ++ game["id"])
+                    change status := "ready-to-review"
+                } otherwise {
+                    change runtime_path := find_program("wine")
+                    when runtime_path != nothing {
+                        change backend := "wine"
+                        change argv := push(argv, runtime_path)
+                        change argv := push(argv, binary["path"])
+                        change environment := map_set(environment, "WINEPREFIX", data_root() ++ "/compatdata/" ++ game["id"])
+                        change status := "ready-to-review"
+                    }
+                }
+            }
+        }
+    } otherwise {
+        when binary["format"] == "ELF32" OR binary["format"] == "ELF64" {
+            when host["host_os"] == "linux" AND binary["architecture"] == host["host_architecture"] AND binary["executable_bit"] {
+                change backend := "native"
+                change argv := push(argv, binary["path"])
+                change status := "ready-to-review"
+            } otherwise {
+                when host["host_os"] == "linux" AND host["host_architecture"] == "aarch64" AND binary["architecture"] == "x86_64" {
+                    change runtime_path := find_program("box64")
+                    when runtime_path != nothing {
+                        change backend := "box64"
+                        change argv := push(argv, runtime_path)
+                        change argv := push(argv, binary["path"])
+                        change status := "ready-to-review"
+                    }
+                }
+                when status == "unsupported-or-blocked" {
+                    make translator := find_program("qemu-" ++ binary["architecture"])
+                    when translator != nothing {
+                        change backend := "qemu-" ++ binary["architecture"]
+                        change argv := push(argv, translator)
+                        change argv := push(argv, binary["path"])
+                        change status := "ready-to-review"
+                    }
+                }
+            }
+        }
+    }
+
+    when status == "ready-to-review" {
+        change warnings := push(warnings, "Dry-run plan only: Illidia has not started a runtime or created a compatibility prefix.")
+        change warnings := push(warnings, "Runtime presence and CPU translation do not prove graphics, DRM, anti-cheat or gameplay compatibility.")
+    } otherwise {
+        change warnings := push(warnings, "No qualified CPU and operating-system ABI route is available on this host.")
+    }
+
+    make cpu_node := map_set(map_set(map_new(), "id", "cpu-translation"), "layer", "cpu")
+    change cpu_node := map_set(cpu_node, "provider", backend)
+    change cpu_node := map_set(cpu_node, "status", status)
+    make abi_node := map_set(map_set(map_new(), "id", "os-abi"), "layer", "operating-system")
+    change abi_node := map_set(abi_node, "provider", backend)
+    change abi_node := map_set(abi_node, "status", status)
+    make graphics_node := map_set(map_set(map_new(), "id", "graphics-translation"), "layer", "graphics")
+    change graphics_node := map_set(graphics_node, "provider", "host-vulkan")
+    change graphics_node := map_set(graphics_node, "status", "detected" when host["vulkan_loader_found"] otherwise "unknown")
+    make session_node := map_set(map_set(map_new(), "id", "process-session"), "layer", "session")
+    change session_node := map_set(session_node, "provider", "Reaper Host API v1")
+    change session_node := map_set(session_node, "status", "awaiting-explicit-approval")
+    make graph := [cpu_node, abi_node, graphics_node, session_node]
+
+    make cpu_dimension := map_set(map_set(map_new(), "status", "unknown"), "provider", backend)
+    change cpu_dimension := map_set(cpu_dimension, "reason", "Static machine-type match and local translator inventory only.")
+    make abi_dimension := map_set(map_set(map_new(), "status", status), "provider", backend)
+    change abi_dimension := map_set(abi_dimension, "reason", "Runtime path detection is not Win32 API conformance evidence.")
+    make graphics_dimension := map_set(map_set(map_new(), "status", graphics_node["status"]), "provider", "Vulkan loader inventory")
+    change graphics_dimension := map_set(graphics_dimension, "reason", "Loader presence is not per-game rendering evidence.")
+    make runtime_dimension := map_set(map_set(map_new(), "status", "detected"), "available", runtimes)
+    make anti_cheat_dimension := map_set(map_set(map_new(), "status", "unknown"), "reason", "Anti-cheat compatibility is not probed.")
+    make gameplay_dimension := map_set(map_set(map_new(), "status", "unknown"), "reason", "No game process or gameplay test was performed.")
+    make dimensions := map_set(map_set(map_set(map_set(map_set(map_new(), "cpu", cpu_dimension), "os_abi", abi_dimension), "graphics", graphics_dimension), "runtime", runtime_dimension), "anti_cheat", anti_cheat_dimension)
+    change dimensions := map_set(dimensions, "gameplay", gameplay_dimension)
+
+    make compat_dna := map_set(map_set(map_new(), "schema", "dak.illidia-compat-dna.v1"), "binary", binary)
+    change compat_dna := map_set(compat_dna, "host", host)
+    change compat_dna := map_set(compat_dna, "dimensions", dimensions)
+    change compat_dna := map_set(compat_dna, "confidence", "static-and-local-inventory-only")
+    change compat_dna := map_set(compat_dna, "game_compatibility_rating", nothing)
+    change compat_dna := map_set(compat_dna, "gameplay_verified", false)
+    change compat_dna := map_set(compat_dna, "processes_started", false)
+    change compat_dna := map_set(compat_dna, "network_access_performed", false)
+
+    make ledger := map_set(map_set(map_new(), "schema", "dak.illidia-compatibility-ledger.v1"), "game_id", game["id"])
+    change ledger := map_set(ledger, "overall", "NOT_VERIFIED")
+    change ledger := map_set(ledger, "areas", dimensions)
+    change ledger := map_set(ledger, "process_started", false)
+    change ledger := map_set(ledger, "gameplay_verified", false)
+
+    make launch := map_set(map_set(map_new(), "argv", argv), "environment", environment)
+    change launch := map_set(launch, "required_configuration", required_configuration)
+    change launch := map_set(launch, "warnings", warnings)
+
+    make fingerprint := runtime_fingerprint(runtimes)
+    make digest_payload := map_set(map_set(map_set(map_new(), "game_id", game["id"]), "binary_sha256", binary["sha256"]), "host", host)
+    change digest_payload := map_set(digest_payload, "backend", backend)
+    change digest_payload := map_set(digest_payload, "argv", argv)
+    change digest_payload := map_set(digest_payload, "environment", environment)
+    change digest_payload := map_set(digest_payload, "runtime_fingerprint", fingerprint)
+    make digest := sha256_text(json_encode(digest_payload))
+
+    vary plan := map_set(map_set(map_new(), "schema", "dak.illidia-gameweave-plan.v1"), "game_id", game["id"])
+    change plan := map_set(plan, "status", status)
+    change plan := map_set(plan, "plan_digest", digest)
+    change plan := map_set(plan, "runtime_fingerprint", fingerprint)
+    change plan := map_set(plan, "binary", binary)
+    change plan := map_set(plan, "host", host)
+    change plan := map_set(plan, "backend", backend)
+    change plan := map_set(plan, "graph", graph)
+    change plan := map_set(plan, "launch", launch)
+    change plan := map_set(plan, "compat_dna", compat_dna)
+    change plan := map_set(plan, "compatibility_ledger", ledger)
+    change plan := map_set(plan, "execution_started", false)
+    change plan := map_set(plan, "gameplay_verified", false)
+    yield plan
+}
+
+craft report_compatibility(game) {
+    make plan := make_gameweave_plan(game)
+    yield map_set(map_set(map_set(map_new(), "schema", "dak.illidia-compatibility-report.v1"), "game_id", game["id"]), "compat_dna", plan["compat_dna"])
+}
+
+craft basename_directory(path) {
+    make normalized := replace(path, "\\", "/")
+    make parts := split(normalized, "/")
+    yield join(take(parts, size(parts) - 1), "/")
+}
+
+craft launch_game(game_id, confirmed) {
+    make library := load_library()
+    make game := find_game(library["games"], game_id)
+    assert(game != nothing, "game ID is not registered in Illidia")
+    make plan := make_gameweave_plan(game)
+    assert(plan["status"] == "ready-to-review", "GameWeave plan is unsupported or blocked")
+    make current_hash := plan["binary"]["sha256"]
+    make current_plan := plan["plan_digest"]
+    make approved := game["approved_sha256"] == current_hash AND game["approved_plan_sha256"] == current_plan
+    assert(approved OR confirmed, "first launch or changed executable/runtime plan requires --confirm-unverified")
+    assert(sha256_file(game["executable"]) == current_hash, "executable changed during launch review")
+
+    when plan["backend"] == "wine" OR plan["backend"] == "proton" {
+        path_mkdir(data_root() ++ "/compatdata/" ++ game_id)
+    }
+
+    make child := process_spawn(plan["launch"]["argv"], basename_directory(game["executable"]), plan["launch"]["environment"])
+    make changed := map_set(game, "approved_sha256", current_hash)
+    change changed := map_set(changed, "approved_plan_sha256", current_plan)
+    change changed := map_set(changed, "last_launched_at", utc_now())
+    change changed := map_set(changed, "last_exit_code", nothing)
+    vary games := []
+    each item in library["games"] {
+        when item["id"] == game_id {
+            change games := push(games, changed)
+        } otherwise {
+            change games := push(games, item)
+        }
+    }
+    change library := map_set(library, "games", games)
+    save_library(library)
+
+    vary result := map_set(map_new(), "schema", "dak.illidia-launch.v1")
+    change result := map_set(result, "status", "started")
+    change result := map_set(result, "game_id", game_id)
+    change result := map_set(result, "pid", child["pid"])
+    change result := map_set(result, "backend", plan["backend"])
+    change result := map_set(result, "plan_digest", current_plan)
+    change result := map_set(result, "approval_scope", "executable-and-runtime-plan")
+    change result := map_set(result, "execution_started", true)
+    change result := map_set(result, "shell_used", false)
+    change result := map_set(result, "warnings", plan["launch"]["warnings"])
+    yield result
+}
+
+craft remove_game(game_id) {
+    make library := load_library()
+    craft keep_other(game) {
+        yield game["id"] != game_id
+    }
+    change library := map_set(library, "games", keep(library["games"], keep_other))
+    save_library(library)
+    yield true
+}
+
+craft print_usage() {
+    emit "Illidia — Reaper edition"
+    emit "Commands: host | runtimes | add PATH | list | inspect ID | plan ID"
+    emit "          explain ID | compat ID | report ID | launch ID --confirm-unverified | remove ID"
+    emit "Launch the .rpr application with Reaper Host API v1."
+}
+
+craft main() {
+    make args := program_args()
+    when size(args) == 0 {
+        print_usage()
+    } otherwise {
+        make command := args[0]
+        when command == "host" {
+            emit json_encode(host_info())
+        } otherwise {
+            when command == "runtimes" {
+                emit json_encode(host_runtime_inventory())
+            } otherwise {
+                when command == "add" {
+                    assert(size(args) >= 2, "add requires an executable path")
+                    emit json_encode(add_game(args[1]))
+                } otherwise {
+                    when command == "list" {
+                        emit json_encode(load_library()["games"])
+                    } otherwise {
+                        when command == "inspect" OR command == "plan" OR command == "explain" OR command == "compat" OR command == "report" OR command == "launch" OR command == "remove" {
+                            assert(size(args) >= 2, "command requires a game ID")
+                            make library := load_library()
+                            make game := find_game(library["games"], args[1])
+                            assert(game != nothing, "game ID is not registered in Illidia")
+                            when command == "inspect" {
+                                emit json_encode(inspect_executable(game["executable"]))
+                            } otherwise {
+                                when command == "plan" OR command == "explain" {
+                                    emit json_encode(make_gameweave_plan(game))
+                                } otherwise {
+                                    when command == "compat" {
+                                        emit json_encode(report_compatibility(game))
+                                    } otherwise {
+                                        when command == "report" {
+                                            emit json_encode(make_gameweave_plan(game))
+                                        } otherwise {
+                                            when command == "launch" {
+                                                vary confirmed := false
+                                                each value in args {
+                                                    when value == "--confirm-unverified" {
+                                                        change confirmed := true
+                                                    }
+                                                }
+                                                emit json_encode(launch_game(args[1], confirmed))
+                                            } otherwise {
+                                                when command == "remove" {
+                                                    emit json_encode(map_set(map_new(), "removed", remove_game(args[1])))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } otherwise {
+                            print_usage()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+main()

@@ -1,0 +1,142 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_driver_apply.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from types import SimpleNamespace
+# py-import: from unittest.mock import patch
+# py-import: from tools.dry_run import build_dry_run_plan
+# py-import: from tools.driver_apply import DriverApplyError, apply_driver_plan
+make INF_TEXT := "[Version]\nSignature=\"$Windows NT$\"\n\n[Manufacturer]\n%Vendor%=Models,NTamd64\n\n[Models.NTamd64]\n%NetworkAdapter%=Install,PCI\\VEN_1234&DEV_5678\n"
+# class DriverApplyTests(unittest.TestCase)
+craft DriverApplyTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.package = self.root / 'network-driver.zip'
+    change _tmp_assign := (self["root"] / "network-driver.zip")
+    make _ := self["package"]["write_bytes"]("b'trusted-package-fixture'")
+    # py-assign: self.extracted = self.root / 'extracted'
+    change _tmp_assign := (self["root"] / "extracted")
+    make _ := self["extracted"]["mkdir"]()
+    # py-assign: self.inf = self.extracted / 'net.inf'
+    change _tmp_assign := (self["extracted"] / "net.inf")
+    make _ := self["inf"]["write_text"](INF_TEXT, "utf-8")
+    make device := {"instance_id": "PCI\\VEN_1234&DEV_5678", "name": "Network Adapter", "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": ["PCI\\VEN_1234"]}
+    make package := {"package_id": "vendor.net", "version": "2.0", "sha256": hashlib["sha256"](self["package"]["read_bytes"]())["hexdigest"](), "device_ids": ["PCI\\VEN_1234&DEV_5678"]}
+    make match_py := {"matched": true, "match_type": "hardware-id", "matched_device_id": "PCI\\VEN_1234&DEV_5678", "matched_inf_id": "PCI\\VEN_1234&DEV_5678"}
+    # py-assign: self.plan = build_dry_run_plan(device=device, package=package, match=match, audit_status='passed', signature_status='trusted', inf_sha256=hashlib.sha256(self.inf.read_bytes()).hexdigest())
+    change _tmp_assign := build_dry_run_plan(device, package, match_py, "passed", "trusted", hashlib["sha256"](self["inf"]["read_bytes"]())["hexdigest"]())
+    # py-assign: self.confirmation = f"INSTALL DRIVER {self.plan['plan_sha256']}"
+    change _tmp_assign := "INSTALL DRIVER " ++ text(self["plan"]["plan_sha256"])
+    # py-ann: self.calls: list[tuple[list[str], dict[str, object]]] = []
+    # py-assign: self.pnputil = self.root / 'System32' / 'pnputil.exe'
+    change _tmp_assign := ((self["root"] / "System32") / "pnputil.exe")
+    make _ := self["pnputil"]["parent"]["mkdir"]()
+    make _ := self["pnputil"]["write_bytes"]("b'test executable placeholder'")
+}
+
+craft DriverApplyTests___runner(self, argv) {
+    make _ := self["calls"]["append"]([argv, kwargs])
+    yield SimpleNamespace(0, "Driver package added successfully", "")
+}
+
+craft DriverApplyTests___execute(self) {
+    make arguments := {"plan": self["plan"], "package_path": self["package"], "package_root": self["extracted"], "inf_path": self["inf"], "current_devices": [{"pnp_id": "PCI\\VEN_1234&DEV_5678", "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": ["PCI\\VEN_1234"]}], "confirmation": self["confirmation"], "is_windows": true, "is_admin": true, "process_runner": self["_runner"]}
+    make _ := arguments["update"](overrides)
+    # py-with: patch('tools.driver_apply._system_pnputil', return_value=self.pnputil)
+    yield apply_driver_plan()
+}
+
+craft DriverApplyTests__test_install_executes_fixed_pnputil_argv_after_explicit_confirmation(self) {
+    make result := self["_execute"]()
+    make _ := self["assertEqual"](result["status"], "applied")
+    make _ := self["assertTrue"](result["executed"])
+    make _ := self["assertEqual"](result["inf_sha256"], self["plan"]["preconditions"]["inf_sha256"])
+    make _ := self["assertEqual"](self["calls"][0][0], [str(self["pnputil"]), "/add-driver", str(self["inf"]["resolve"]()), "/install"])
+    make _ := self["assertFalse"](self["calls"][0][1]["shell"])
+    make _ := self["assertFalse"](result["policy"]["package_payload_executed"])
+}
+
+craft DriverApplyTests__test_wrong_confirmation_never_launches_system_tool(self) {
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'explicit confirmation')
+    make _ := self["_execute"]("INSTALL DRIVER")
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_changed_package_or_inf_blocks_execution(self) {
+    make _ := self["package"]["write_bytes"]("b'changed'")
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'stale')
+    make _ := self["_execute"]()
+    make _ := self["assertEqual"](self["calls"], [])
+    make _ := self["package"]["write_bytes"]("b'trusted-package-fixture'")
+    make _ := self["inf"]["write_text"]((INF_TEXT + "\n; changed after review\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'INF SHA-256 changed')
+    make _ := self["_execute"]()
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_target_must_remain_present_with_exact_live_hardware_id(self) {
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'no longer present')
+    make _ := self["_execute"]([{"pnp_id": "PCI\\VEN_9999", "hardware_ids": []}])
+    make _ := self["assertEqual"](self["calls"], [])
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'live PnP hardware IDs')
+    make _ := self["_execute"]([{"pnp_id": "PCI\\VEN_1234&DEV_5678", "hardware_ids": ["PCI\\VEN_9999&DEV_0001"], "compatible_ids": []}])
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_selected_inf_must_contain_the_exact_hardware_id(self) {
+    make _ := self["inf"]["write_text"](INF_TEXT["replace"]("PCI\\VEN_1234&DEV_5678", "PCI\\VEN_9999&DEV_0001"), "utf-8")
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'INF SHA-256 changed')
+    make _ := self["_execute"]()
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_platform_and_elevation_are_required(self) {
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'only on Windows')
+    make _ := self["_execute"](false)
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'administrator elevation')
+    make _ := self["_execute"](false)
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_compatible_id_match_is_not_auto_applied(self) {
+    make bad_plan := dict(self["plan"])
+    # py-assign: bad_plan['compatibility_evidence'] = {**bad_plan['compatibility_evidence'], 'match_type': 'compatible-id'}
+    vary _tmp_assign := {"match_type": "compatible-id"}
+    make _ := bad_plan["pop"]("plan_sha256")
+    # py-assign: bad_plan['plan_sha256'] = hashlib.sha256(json.dumps(bad_plan, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    change _tmp_assign := hashlib["sha256"](json["dumps"](bad_plan, false, true, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'exact Hardware ID')
+    make _ := self["_execute"](bad_plan, "INSTALL DRIVER " ++ text(bad_plan["plan_sha256"]))
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_inf_must_stay_inside_package_root(self) {
+    make outside := (self["root"] / "outside.inf")
+    make _ := outside["write_text"](INF_TEXT, "utf-8")
+    # py-with: self.assertRaisesRegex(DriverApplyError, 'inside')
+    make _ := self["_execute"](outside)
+    make _ := self["assertEqual"](self["calls"], [])
+}
+
+craft DriverApplyTests__test_nonzero_pnputil_result_is_reported(self) {
+    craft failed_runner(argv) {
+        make _ := self["calls"]["append"]([argv, kwargs])
+        yield SimpleNamespace(1, "", "Windows rejected the package")
+    }
+
+    make result := self["_execute"](failed_runner)
+    make _ := self["assertEqual"](result["status"], "failed")
+    make _ := self["assertEqual"](result["return_code"], 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

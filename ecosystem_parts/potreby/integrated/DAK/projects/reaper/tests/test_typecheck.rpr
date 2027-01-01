@@ -1,0 +1,78 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_typecheck.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.typecheck import check_source
+# class StaticTypeCheckerTests(unittest.TestCase)
+craft StaticTypeCheckerTests__test_accepts_numeric_expressions_and_inferred_lists(self) {
+    make result := check_source("\n        make subtotal := 40 + 2\n        make values := [1, 2, 3]\n        emit subtotal\n        emit values[0]\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_rejects_text_as_a_numeric_operand(self) {
+    make result := check_source("make invalid := \"forty\" * 2")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0004")
+}
+
+craft StaticTypeCheckerTests__test_rejects_text_concatenation_with_a_number(self) {
+    make result := check_source("emit \"count: \" ++ 3")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0005")
+}
+
+craft StaticTypeCheckerTests__test_detects_reassignment_of_immutable_binding(self) {
+    make result := check_source("\n        make answer := 42\n        change answer := 43\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0002")
+}
+
+craft StaticTypeCheckerTests__test_rejects_mutable_reassignment_to_an_incompatible_type(self) {
+    make result := check_source("\n        vary count := 3\n        change count := \"three\"\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0001")
+}
+
+craft StaticTypeCheckerTests__test_allows_safe_integer_to_float_widening(self) {
+    make result := check_source("\n        vary ratio := 1.5\n        change ratio := 2\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_checks_user_function_arity(self) {
+    make result := check_source("\n        craft add(left, right) { yield left + right }\n        emit add(1)\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0007")
+}
+
+craft StaticTypeCheckerTests__test_checks_index_type(self) {
+    make result := check_source("\n        make values := [10, 20]\n        emit values[\"first\"]\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0003")
+}
+
+craft StaticTypeCheckerTests__test_recognizes_collection_pipeline(self) {
+    make result := check_source("\n        craft double(value) { yield value * 2 }\n        make values := [1, 2, 3] :: map(double)\n        emit values\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_allows_text_keys_on_unknown_map_like_host_values(self) {
+    make result := check_source("\n        make report := read_json(\"report.json\")\n        emit report[\"schema\"]\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft StaticTypeCheckerTests__test_rejects_indexing_a_scalar_value(self) {
+    make result := check_source("\n        make count := 42\n        emit count[0]\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0008")
+}
+
+craft StaticTypeCheckerTests__test_reports_non_iterable_values(self) {
+    make result := check_source("\n        each item in 42 {\n            emit item\n        }\n        ")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0008")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

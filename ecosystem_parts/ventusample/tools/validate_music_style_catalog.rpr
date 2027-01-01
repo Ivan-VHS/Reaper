@@ -1,0 +1,389 @@
+# Converted from Python: tools/validate_music_style_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate VentuSample's versioned, three-level music style catalogue.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unicodedata
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG_PATH := ((ROOT / "catalog") / "music-style-catalog.v1.json")
+make EXPECTED_SCHEMA := "ventusample.music-style-catalog.v1"
+make EXPECTED_SOURCE_COUNT := 757
+make EXPECTED_MUSICBRAINZ_COUNT := 2233
+make EXPECTED_BROWSER_ROWS := 2493
+make EXPECTED_RENDERER_STYLES := ["BoomBap", "EastCoast", "HarlemDipTrap", "GUnit", "ModernTrap", "AtlantaTrap", "UKDrill", "UKGrime", "Memphis", "JazzRap", "Gfunk", "BoomTrap", "CrippleTrill", "BillionaireGoldenEra"]
+craft normalize_label(value) {
+    # Return a comparison key without changing the stored display label.
+    yield " "["join"](unicodedata["normalize"]("NFKC", value)["casefold"]()["split"]())
+}
+
+craft validate_catalog(catalog) {
+    make errors := []
+    make metrics := {"families": 0, "genres": 0, "styles": 0, "source_labels": 0, "native_profiles": 0, "musicbrainz_genres": 0, "browser_rows": 0}
+    if (catalog["get"]("schema") != EXPECTED_SCHEMA) {
+        make _ := errors["append"]("schema must be " ++ text(EXPECTED_SCHEMA))
+    }
+    if (catalog["get"]("table_columns") != ["family", "genre", "style"]) {
+        make _ := errors["append"]("table_columns must be exactly ['family', 'genre', 'style']")
+    }
+    vary snapshot := catalog["get"]("snapshot")
+    if (not isinstance(snapshot, dict)) {
+        make _ := errors["append"]("snapshot must be an object")
+        change snapshot := {}
+    }
+    if (snapshot["get"]("source_style_count") != EXPECTED_SOURCE_COUNT) {
+        make _ := errors["append"]("source_style_count must be " ++ text(EXPECTED_SOURCE_COUNT))
+    }
+    if (snapshot["get"]("dataset_license") != "CC0-1.0") {
+        make _ := errors["append"]("the imported Discogs-derived data must retain its CC0-1.0 licence marker")
+    }
+    make musicbrainz_source := snapshot["get"]("musicbrainz_source")
+    if (not isinstance(musicbrainz_source, dict)) {
+        make _ := errors["append"]("snapshot.musicbrainz_source must identify the MusicBrainz source snapshot")
+    } else {
+        if (musicbrainz_source["get"]("reported_genre_count") != EXPECTED_MUSICBRAINZ_COUNT) {
+            make _ := errors["append"]("MusicBrainz must report " ++ text(EXPECTED_MUSICBRAINZ_COUNT) ++ " genres")
+        }
+        if (musicbrainz_source["get"]("imported_genre_count") != EXPECTED_MUSICBRAINZ_COUNT) {
+            make _ := errors["append"]("MusicBrainz import must retain " ++ text(EXPECTED_MUSICBRAINZ_COUNT) ++ " genres")
+        }
+        if (musicbrainz_source["get"]("dataset_license") != "CC0-1.0") {
+            make _ := errors["append"]("MusicBrainz genre snapshot must retain its CC0-1.0 licence marker")
+        }
+        make pagination := musicbrainz_source["get"]("pagination", {})
+        if (not isinstance(pagination, dict)) {
+            make _ := errors["append"]("MusicBrainz pagination metadata must be an object")
+        } else {
+            make offsets := pagination["get"]("offsets", [])
+            if ((pagination["get"]("limit") != 100) or (pagination["get"]("page_count") != 23)) {
+                make _ := errors["append"]("MusicBrainz pagination metadata must describe 23 pages of 100")
+            }
+            if (offsets != list(range(0, EXPECTED_MUSICBRAINZ_COUNT, 100))) {
+                make _ := errors["append"]("MusicBrainz pagination offsets do not cover the full snapshot")
+            }
+        }
+    }
+    make families := catalog["get"]("families")
+    make genres := catalog["get"]("genres")
+    make styles := catalog["get"]("styles")
+    make native_profiles := catalog["get"]("native_profiles")
+    make musicbrainz_genres := catalog["get"]("musicbrainz_genres")
+    each _item in [["families", families], ["genres", genres], ["styles", styles], ["native_profiles", native_profiles], ["musicbrainz_genres", musicbrainz_genres]] {
+        if (not isinstance(value, list)) {
+            make _ := errors["append"](text(key) ++ " must be an array")
+        }
+    }
+    if (not all("(isinstance(value, list) for value in (families, genres, styles, native_profiles, musicbrainz_genres))")) {
+        yield [errors, metrics]
+    }
+    make _ := metrics["update"](len(families), len(genres), len(styles), len(native_profiles), len(musicbrainz_genres))
+    craft index_records(records, collection) {
+        make indexed := {}
+        each _item in enumerate(records) {
+            if (not isinstance(item, dict)) {
+                make _ := errors["append"](text(collection) ++ "[" ++ text(position) ++ "] must be an object")
+                continue
+            }
+            make item_id := item["get"]("id")
+            if ((not isinstance(item_id, str)) or (not item_id)) {
+                make _ := errors["append"](text(collection) ++ "[" ++ text(position) ++ "] must have a non-empty id")
+                continue
+            }
+            if (item_id in indexed) {
+                make _ := errors["append"](text(collection) ++ " contains duplicate id " ++ text(item_id))
+            } else {
+                # py-assign: indexed[item_id] = item
+                vary _tmp_assign := item
+            }
+        }
+        yield indexed
+    }
+
+    make family_by_id := index_records(families, "families")
+    make genre_by_id := index_records(genres, "genres")
+    make style_by_id := index_records(styles, "styles")
+    if (len(family_by_id) < 15) {
+        make _ := errors["append"]("at least 15 primary family entries are required")
+    }
+    if (len(genre_by_id) == 0) {
+        make _ := errors["append"]("at least one genre grouping is required")
+    }
+    each _item in genre_by_id["items"]() {
+        make family_id := genre["get"]("family_id")
+        if (not (family_id in family_by_id)) {
+            make _ := errors["append"]("genre " ++ text(genre_id) ++ " references missing family " ++ text(family_id))
+        }
+    }
+    make normalized_labels := {}
+    make source_indices := []
+    make source_labels := []
+    make native_style_ids := {}
+    each _item in style_by_id["items"]() {
+        make label := style["get"]("label")
+        if ((not isinstance(label, str)) or (not label["strip"]())) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " must have a non-empty label")
+        } else {
+            make normalized := normalize_label(label)
+            make previous := normalized_labels["get"](normalized)
+            if (previous != nothing) {
+                make _ := errors["append"]("styles " ++ text(previous) ++ " and " ++ text(style_id) ++ " have duplicate canonical labels")
+            } else {
+                # py-assign: normalized_labels[normalized] = style_id
+                vary _tmp_assign := style_id
+            }
+        }
+        vary genre_id := style["get"]("genre_id")
+        if (not (genre_id in genre_by_id)) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " references missing genre " ++ text(genre_id))
+        }
+        make related_family_ids := style["get"]("related_family_ids", [])
+        if (not isinstance(related_family_ids, list)) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " related_family_ids must be an array")
+        } else {
+            if (len(set(related_family_ids)) != len(related_family_ids)) {
+                make _ := errors["append"]("style " ++ text(style_id) ++ " has duplicate related family links")
+            }
+            make primary_family := genre_by_id["get"](genre_id, {})["get"]("family_id")
+            each family_id in related_family_ids {
+                if (not (family_id in family_by_id)) {
+                    make _ := errors["append"]("style " ++ text(style_id) ++ " references missing related family " ++ text(family_id))
+                }
+                if (family_id == primary_family) {
+                    make _ := errors["append"]("style " ++ text(style_id) ++ " repeats its primary family in related_family_ids")
+                }
+            }
+        }
+        vary aliases := style["get"]("aliases", [])
+        if ((not isinstance(aliases, list)) or any("(not isinstance(alias, str) or not alias.strip() for alias in aliases)")) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " aliases must be non-empty strings")
+        }
+        make support := style["get"]("generation_support")
+        vary renderer_id := style["get"]("native_renderer_style_id")
+        if (support == "native_pattern") {
+            if ((not isinstance(renderer_id, str)) or (not renderer_id)) {
+                make _ := errors["append"]("native style " ++ text(style_id) ++ " must name its renderer style id")
+            } else {
+                if (renderer_id in native_style_ids) {
+                    make _ := errors["append"]("renderer style " ++ text(renderer_id) ++ " is mapped more than once")
+                } else {
+                    # py-assign: native_style_ids[renderer_id] = style_id
+                    vary _tmp_assign := style_id
+                }
+            }
+        } else {
+            if (support == "catalog_only") {
+                if (renderer_id != nothing) {
+                    make _ := errors["append"]("catalog-only style " ++ text(style_id) ++ " must not claim a native renderer id")
+                }
+            } else {
+                make _ := errors["append"]("style " ++ text(style_id) ++ " has unsupported generation_support " ++ text(support))
+            }
+        }
+        make classification := style["get"]("classification")
+        if ((not isinstance(classification, dict)) or (not (classification["get"]("confidence") in ["high", "medium", "low"]))) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " must carry a classification confidence")
+        }
+        make source := style["get"]("source")
+        if (not isinstance(source, dict)) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " must carry source provenance")
+            continue
+        }
+        make origin := source["get"]("origin")
+        make indices := source["get"]("source_indices")
+        make labels := source["get"]("source_labels")
+        if ((not isinstance(indices, list)) or (not isinstance(labels, list))) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " source_indices and source_labels must be arrays")
+            continue
+        }
+        if (len(indices) != len(labels)) {
+            make _ := errors["append"]("style " ++ text(style_id) ++ " source index/label counts differ")
+        }
+        if (origin == "discogs-data-dump") {
+            if (source["get"]("license") != "CC0-1.0") {
+                make _ := errors["append"]("Discogs style " ++ text(style_id) ++ " is missing its CC0-1.0 marker")
+            }
+            if (not labels) {
+                make _ := errors["append"]("Discogs style " ++ text(style_id) ++ " lost its original source label")
+            }
+            if ((not (label in labels)) and (not (label in aliases))) {
+                make _ := errors["append"]("Discogs style " ++ text(style_id) ++ " does not retain its canonical source label")
+            }
+            each index in indices {
+                if ((not isinstance(index, int)) or isinstance(index, bool)) {
+                    make _ := errors["append"]("style " ++ text(style_id) ++ " has a non-integer source index")
+                } else {
+                    make _ := source_indices["append"](index)
+                }
+            }
+            each original_label in labels {
+                if ((not isinstance(original_label, str)) or (not original_label)) {
+                    make _ := errors["append"]("style " ++ text(style_id) ++ " has an empty source label")
+                } else {
+                    make _ := source_labels["append"](original_label)
+                }
+            }
+        } else {
+            if (origin == "ventusample-native-profile") {
+                if (indices or labels) {
+                    make _ := errors["append"]("Ventu-native style " ++ text(style_id) ++ " must not fabricate external source indices")
+                }
+            } else {
+                make _ := errors["append"]("style " ++ text(style_id) ++ " has unknown source origin " ++ text(origin))
+            }
+        }
+    }
+    if (len(source_labels) != EXPECTED_SOURCE_COUNT) {
+        make _ := errors["append"]("expected " ++ text(EXPECTED_SOURCE_COUNT) ++ " retained source labels, found " ++ text(len(source_labels)))
+    }
+    # py-assign: metrics['source_labels'] = len(source_labels)
+    vary _tmp_assign := len(source_labels)
+    if (sorted(source_indices) != list(range(EXPECTED_SOURCE_COUNT))) {
+        make _ := errors["append"]("Discogs source indices must cover every source row exactly once")
+    }
+    if (len(source_labels) != len(set(source_labels))) {
+        make _ := errors["append"]("an exact upstream source label was imported more than once")
+    }
+    make browser_match_keys := set(normalized_labels)
+    each style in styles {
+        vary aliases := style["get"]("aliases", [])
+        if isinstance(aliases, list) {
+            make _ := browser_match_keys["update"]("(normalize_label(alias) for alias in aliases if isinstance(alias, str) and alias.strip())")
+        }
+    }
+    vary browser_additions := 0
+    make musicbrainz_ids := set()
+    make musicbrainz_names := set()
+    each _item in enumerate(musicbrainz_genres) {
+        if (not isinstance(genre, dict)) {
+            make _ := errors["append"]("musicbrainz_genres[" ++ text(position) ++ "] must be an object")
+            continue
+        }
+        vary genre_id := genre["get"]("id")
+        make name := genre["get"]("name")
+        make genre_parent_id := genre["get"]("genre_id")
+        if ((not isinstance(genre_id, str)) or (not genre_id)) {
+            make _ := errors["append"]("musicbrainz_genres[" ++ text(position) ++ "] must have a stable source id")
+        } else {
+            if (genre_id in musicbrainz_ids) {
+                make _ := errors["append"]("duplicate MusicBrainz genre id " ++ text(genre_id))
+            } else {
+                make _ := musicbrainz_ids["add"](genre_id)
+            }
+        }
+        if ((not isinstance(name, str)) or (not name["strip"]())) {
+            make _ := errors["append"]("musicbrainz_genres[" ++ text(position) ++ "] must have an exact display name")
+        } else {
+            make normalized_name := normalize_label(name)
+            if (normalized_name in musicbrainz_names) {
+                make _ := errors["append"]("duplicate normalized MusicBrainz genre name " ++ text(name))
+            }
+            make _ := musicbrainz_names["add"](normalized_name)
+            if (not (normalized_name in browser_match_keys)) {
+                change browser_additions := (browser_additions + 1)
+                make _ := browser_match_keys["add"](normalized_name)
+            }
+        }
+        if (not (genre_parent_id in genre_by_id)) {
+            make _ := errors["append"]("MusicBrainz genre " ++ text(name) ++ " references missing genre group " ++ text(genre_parent_id))
+        }
+        if (not (genre["get"]("classification_confidence") in ["high", "medium", "low"])) {
+            make _ := errors["append"]("MusicBrainz genre " ++ text(name) ++ " is missing classification confidence")
+        }
+        if ((not isinstance(genre["get"]("classification_method"), str)) or (not genre["get"]("classification_method"))) {
+            make _ := errors["append"]("MusicBrainz genre " ++ text(name) ++ " is missing classification method")
+        }
+        if (not (genre["get"]("entry_kind") in ["musical_style", "musical_descriptor", "non_musical_adjacent"])) {
+            make _ := errors["append"]("MusicBrainz genre " ++ text(name) ++ " has an unsupported entry kind")
+        }
+    }
+    if (len(musicbrainz_ids) != EXPECTED_MUSICBRAINZ_COUNT) {
+        make _ := errors["append"]("expected " ++ text(EXPECTED_MUSICBRAINZ_COUNT) ++ " MusicBrainz IDs, found " ++ text(len(musicbrainz_ids)))
+    }
+    # py-assign: metrics['musicbrainz_genres'] = len(musicbrainz_ids)
+    change _tmp_assign := len(musicbrainz_ids)
+    # py-assign: metrics['browser_rows'] = len(style_by_id) + browser_additions
+    change _tmp_assign := (len(style_by_id) + browser_additions)
+    if (metrics["browser_rows"] != EXPECTED_BROWSER_ROWS) {
+        make _ := errors["append"]("expected " ++ text(EXPECTED_BROWSER_ROWS) ++ " normalized browser rows, found " ++ text(metrics["browser_rows"]))
+    }
+    make expected_renderer_ids := set(EXPECTED_RENDERER_STYLES)
+    if (set(native_style_ids) != expected_renderer_ids) {
+        make missing := sorted((expected_renderer_ids - set(native_style_ids)))
+        make extra := sorted((set(native_style_ids) - expected_renderer_ids))
+        make _ := errors["append"]("native renderer profile parity failed (missing=" ++ text(missing) ++ ", extra=" ++ text(extra) ++ ")")
+    }
+    make native_profile_ids := set()
+    make mapped_style_ids := set()
+    make mapped_renderer_ids := set()
+    each _item in enumerate(native_profiles) {
+        if (not isinstance(profile, dict)) {
+            make _ := errors["append"]("native_profiles[" ++ text(position) ++ "] must be an object")
+            continue
+        }
+        make profile_id := profile["get"]("id")
+        make style_id := profile["get"]("style_id")
+        vary renderer_id := profile["get"]("renderer_style_id")
+        if ((not isinstance(profile_id, str)) or (not profile_id)) {
+            make _ := errors["append"]("native_profiles[" ++ text(position) ++ "] must have an id")
+        } else {
+            if (profile_id in native_profile_ids) {
+                make _ := errors["append"]("duplicate native profile id " ++ text(profile_id))
+            } else {
+                make _ := native_profile_ids["add"](profile_id)
+            }
+        }
+        if (not (style_id in style_by_id)) {
+            make _ := errors["append"]("native profile " ++ text(profile_id) ++ " references missing style " ++ text(style_id))
+            continue
+        }
+        if (style_id in mapped_style_ids) {
+            make _ := errors["append"]("native style " ++ text(style_id) ++ " is mapped by more than one profile")
+        }
+        make _ := mapped_style_ids["add"](style_id)
+        make style := style_by_id[style_id]
+        if (style["get"]("generation_support") != "native_pattern") {
+            make _ := errors["append"]("native profile " ++ text(profile_id) ++ " points to a catalog-only style")
+        }
+        if (style["get"]("native_renderer_style_id") != renderer_id) {
+            make _ := errors["append"]("native profile " ++ text(profile_id) ++ " disagrees with its style renderer id")
+        }
+        if (renderer_id in mapped_renderer_ids) {
+            make _ := errors["append"]("renderer id " ++ text(renderer_id) ++ " appears in more than one native profile")
+        }
+        make _ := mapped_renderer_ids["add"](renderer_id)
+    }
+    if (mapped_renderer_ids != expected_renderer_ids) {
+        make _ := errors["append"]("native profile table does not cover the current renderer enum exactly")
+    }
+    if (mapped_style_ids != set(native_style_ids["values"]())) {
+        make _ := errors["append"]("native profile table and native style rows are not one-to-one")
+    }
+    yield [errors, metrics]
+}
+
+craft main() {
+    # py-try
+    make catalog := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "INVALID: cannot load catalogue: " ++ text(exc)
+    yield 1
+    # py-assign: errors, metrics = validate_catalog(catalog)
+    vary _tmp_assign := validate_catalog(catalog)
+    make errors := _tmp_assign[0]
+    make metrics := _tmp_assign[1]
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "VALID: " ++ text(metrics["styles"]) ++ " style rows, " ++ text(metrics["source_labels"]) ++ " retained upstream labels, " ++ text(metrics["families"]) ++ " families, " ++ text(metrics["genres"]) ++ " genres, " ++ text(metrics["native_profiles"]) ++ " native renderer profiles, " ++ text(metrics["musicbrainz_genres"]) ++ " MusicBrainz genre records, " ++ text(metrics["browser_rows"]) ++ " deduplicated browser rows"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

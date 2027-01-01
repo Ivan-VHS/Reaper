@@ -1,0 +1,65 @@
+# Validated source facts crossing from the FFmpeg probe into the Noi kernel.
+# Frame rate stays rational and is never rounded for scheduling.
+
+export craft validate_media_descriptor(media) {
+    when kind(media["has_video"]) != "boolean" or kind(media["has_audio"]) != "boolean" {
+        yield {"status": "BLOCKED", "code": "NOI-MEDIA-001", "reason": "stream presence must be explicitly probed"}
+    }
+    when media["has_video"] != true and media["has_audio"] != true {
+        yield {"status": "BLOCKED", "code": "NOI-MEDIA-002", "reason": "no supported audio or video stream was found"}
+    }
+
+    vary width := 0
+    vary height := 0
+    vary fps_num := 0
+    vary fps_den := 1
+    when media["has_video"] == true {
+        when kind(media["width"]) != "number" or kind(media["height"]) != "number" {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-003", "reason": "video dimensions are missing"}
+        }
+        when media["width"] < 1 or media["height"] < 1 or media["width"] > 16384 or media["height"] > 16384 {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-004", "reason": "video dimensions exceed the supported safety envelope"}
+        }
+        when kind(media["fps_num"]) != "number" or kind(media["fps_den"]) != "number" {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-005", "reason": "frame rate must be an exact rational"}
+        }
+        when media["fps_num"] < 1 or media["fps_den"] < 1 or media["fps_num"] > 1000000 or media["fps_den"] > 1001 {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-006", "reason": "frame-rate rational is outside the supported range"}
+        }
+        change width := media["width"]
+        change height := media["height"]
+        change fps_num := media["fps_num"]
+        change fps_den := media["fps_den"]
+    }
+
+    vary sample_rate := 0
+    vary channels := 0
+    when media["has_audio"] == true {
+        when kind(media["sample_rate"]) != "number" or kind(media["channels"]) != "number" {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-007", "reason": "audio sample rate and channel count are missing"}
+        }
+        when media["sample_rate"] < 8000 or media["sample_rate"] > 384000 {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-008", "reason": "audio sample rate is outside the supported range"}
+        }
+        when media["channels"] < 1 or media["channels"] > 32 {
+            yield {"status": "BLOCKED", "code": "NOI-MEDIA-009", "reason": "audio channel count is outside the supported range"}
+        }
+        change sample_rate := media["sample_rate"]
+        change channels := media["channels"]
+    }
+
+    yield {
+        "status": "READY",
+        "schema": "noi.media-descriptor.v2",
+        "clock_policy": "integer-rational-source-timestamps",
+        "has_video": media["has_video"],
+        "has_audio": media["has_audio"],
+        "width": width,
+        "height": height,
+        "fps_num": fps_num,
+        "fps_den": fps_den,
+        "sample_rate": sample_rate,
+        "channels": channels,
+        "unknown_duration_is_allowed": true
+    }
+}

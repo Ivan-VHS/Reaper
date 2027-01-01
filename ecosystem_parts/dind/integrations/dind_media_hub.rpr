@@ -1,0 +1,97 @@
+# DIND media hub v1.
+# Reaper source is the application policy layer. Peer engines remain in their
+# owning repositories and are invoked only through host-bound adapters.
+
+export make DIND_MEDIA_HUB_SCHEMA := "dind.media-hub.v1"
+export make DIND_MODALITIES := ["text", "image", "audio", "video", "animation", "feature_vector"]
+export make DIND_BACKEND_STATES := [
+    "runtime_available",
+    "runtime_available_optional_dependency",
+    "contract_only",
+    "catalog_only",
+    "planned",
+    "disabled"
+]
+
+# Request record:
+# [modality, backend_state, runtime_bound, model_artifact_required,
+#  artifact_verified, local_only, external_transfer, realtime]
+export craft neural_request_admit(request) {
+    when kind(request) != "list" or size(request) != 8 {
+        yield ["DENY", "DIND-NN-0001: request must contain eight fields"]
+    }
+    when not contains(DIND_MODALITIES, request[0]) {
+        yield ["DENY", "DIND-NN-0002: unsupported modality"]
+    }
+    when not contains(DIND_BACKEND_STATES, request[1]) {
+        yield ["DENY", "DIND-NN-0003: unknown backend state"]
+    }
+    when kind(request[2]) != "boolean" or kind(request[3]) != "boolean" or
+         kind(request[4]) != "boolean" or kind(request[5]) != "boolean" or
+         kind(request[6]) != "boolean" or kind(request[7]) != "boolean" {
+        yield ["DENY", "DIND-NN-0004: admission flags must be boolean"]
+    }
+    when request[1] != "runtime_available" and
+         request[1] != "runtime_available_optional_dependency" {
+        yield ["DENY", "DIND-NN-0005: backend is catalogued or contract-only"]
+    }
+    when not request[2] {
+        yield ["DENY", "DIND-NN-0006: host adapter is not bound"]
+    }
+    when request[3] and not request[4] {
+        yield ["DENY", "DIND-NN-0007: required model artifact is not verified"]
+    }
+    when request[5] and request[6] {
+        yield ["DENY", "DIND-NN-0008: local-only request cannot transfer data externally"]
+    }
+    when request[7] {
+        yield ["DENY", "DIND-NN-0009: neural inference is not admitted on real-time callbacks"]
+    }
+    yield ["ADMIT", "local_offline", request[0]]
+}
+
+export craft route_audio(adapter_bound) {
+    when kind(adapter_bound) != "boolean" {
+        yield ["DENY", "DIND-AUDIO-0001: adapter state must be boolean"]
+    }
+    when not adapter_bound {
+        yield ["CATALOG_ONLY", "VentuSample", "host_adapter_required"]
+    }
+    yield ["PEER_ADAPTER", "VentuSample", "offline_worker"]
+}
+
+export craft route_visual(procedural_engine_bound, image_model_bound) {
+    when kind(procedural_engine_bound) != "boolean" or kind(image_model_bound) != "boolean" {
+        yield ["DENY", "DIND-VISUAL-0001: backend state must be boolean"]
+    }
+    when image_model_bound {
+        yield ["MODEL_ADAPTER", "image_model", "artifact_and_rights_checks_required"]
+    }
+    when procedural_engine_bound {
+        yield ["PROCEDURAL", "Reaper.Generative", "peer_runtime_required"]
+    }
+    yield ["UNAVAILABLE", "image_generation", "no_bound_renderer"]
+}
+
+export craft route_animation(sprite_adapter_bound) {
+    when kind(sprite_adapter_bound) != "boolean" {
+        yield ["DENY", "DIND-ANIM-0001: adapter state must be boolean"]
+    }
+    when not sprite_adapter_bound {
+        yield ["CATALOG_ONLY", "Potreby", "frame_rectangles_and_host_adapter_required"]
+    }
+    yield ["PEER_ADAPTER", "Potreby", "frame_timing_and_asset_validation_required"]
+}
+
+export craft route_video(renderer_bound, codec_bound) {
+    when kind(renderer_bound) != "boolean" or kind(codec_bound) != "boolean" {
+        yield ["DENY", "DIND-VIDEO-0001: backend state must be boolean"]
+    }
+    when not renderer_bound {
+        yield ["PREVIEW_ONLY", "native_frame_renderer_unavailable"]
+    }
+    when not codec_bound {
+        yield ["FRAME_RENDER_ONLY", "native_codec_backend_unavailable"]
+    }
+    yield ["EXPORT_PIPELINE", "renderer_and_codec_adapters_bound"]
+}

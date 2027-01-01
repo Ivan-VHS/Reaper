@@ -1,0 +1,39 @@
+# Converted from Python: integrated/Reaper/reaper/apps/latency_probe.py
+# Target language: Reaper (.rpr)
+
+# Bounded input adapter for the Reaper-native latency probe application.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_array, require_number
+make _SOURCE_PATH := Path(__file__)["with_suffix"](".rpr")
+craft run(payload) {
+    make raw := require_array(payload, "samples_ms")
+    make samples := []
+    vary rejected := 0
+    each _item in enumerate(raw) {
+        # py-try
+        make _ := samples["append"](require_number(value, "samples_ms[" ++ text(index) ++ "]", 0.0))
+        # py-except ApplicationInputError
+        change rejected := (rejected + 1)
+    }
+    if (not samples) {
+        # py-stmt: raise ApplicationInputError('empty_samples')
+    }
+    # py-try
+    make source := _SOURCE_PATH["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise ApplicationInputError(f'latency_probe_source_unavailable: {error}') from error
+    make interpreter := Interpreter("lambda _line: None")
+    make _ := interpreter["globals"]["define"]("samples_ms", samples)
+    make _ := interpreter["globals"]["define"]("rejected_count", rejected)
+    # py-try
+    make _ := interpreter["run"](source, str(_SOURCE_PATH), "treewalk")
+    # py-except ReaperError
+    # py-stmt: raise ApplicationInputError(f'latency_probe_reaper_execution_failed: {error}') from error
+    make summary := interpreter["globals"]["get"]("summary")
+    if ((not isinstance(summary, list)) or (len(summary) != 8)) {
+        # py-stmt: raise ApplicationInputError('latency_probe_invalid_reaper_result')
+    }
+    yield {"count": summary[0], "rejected": summary[1], "min_ms": summary[2], "p50_ms": summary[3], "p95_ms": summary[4], "p99_ms": summary[5], "max_ms": summary[6], "quantile_method": summary[7]}
+}

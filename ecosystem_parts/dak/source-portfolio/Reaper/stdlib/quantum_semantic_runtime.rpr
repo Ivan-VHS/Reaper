@@ -1,0 +1,26 @@
+# Reaper Quantum Semantic Runtime v1 — modular public facade.
+import "quantum_reasoning.rpr" as quantum
+import "semantic_syntax.rpr" as semantic
+import "runtime_conservation.rpr" as conservation
+import "function_apologist.rpr" as apologist
+
+export craft qsr_module_catalog() {
+    yield [
+        ["quantum-reasoning", "reaper.quantum-state.v1", "deterministic-hypothesis-space"],
+        ["semantic-syntax", "reaper.semantic-syntax-state.v1", "bidirectional-structural-projection"],
+        ["allocation-audit", "reaper.allocation-audit.v1", "reference-heap-ledger"],
+        ["lifecycle", "reaper.lifecycle.v1", "death-and-reborn-state-machine"],
+        ["isolation", "reaper.isolation-contract.v1", "capability-narrowing-and-sealing"],
+        ["stream-conservation", "reaper.stream-ledger.v1", "append-only-single-pass-ledger"],
+        ["function-apologist", "reaper.function-directive.v1", "function-and-parameter-obligations"]
+    ]
+}
+
+export craft qsr_bundle_valid(quantum_state, syntax_state, lifecycle_state, isolation_contract, stream_ledger, function_contract) {
+    yield quantum["qre_state_valid"](quantum_state)
+        and semantic["ss_state_valid"](syntax_state)
+        and conservation["lifecycle_valid"](lifecycle_state)
+        and conservation["isolation_valid"](isolation_contract)
+        and conservation["stream_ledger_valid"](stream_ledger)
+        and apologist["apologist_function_valid"](function_contract)
+}

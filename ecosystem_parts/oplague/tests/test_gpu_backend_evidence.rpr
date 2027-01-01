@@ -1,0 +1,62 @@
+# Converted from Python: tests/test_gpu_backend_evidence.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.gpu_backend_evidence import ReportError, inspect_report_bytes, validate_report
+craft report() {
+    yield {"schema": "pytyliki.gpu-backend-inventory.v1", "provider": "pytyliki-gpu-probe", "cpu_backend": "cpu-simd-parallel", "cpu_simd_feature_bits": 3, "logical_processors": 8, "recommended_workers": 8, "cpu_memory_budget_bytes": 268435456, "vulkan_compiled": true, "vulkan_available": true, "vulkan_hardware_accelerated": false, "vulkan_device_type": "cpu_software", "vulkan_device_name": "lavapipe", "vulkan_device_local_heap_bytes": 536870912, "cuda_driver_compiled": false, "cuda_driver_available": false, "cuda_driver_device_name": "", "cuda_driver_device_memory_bytes": 0, "d3d12_compiled": false, "d3d12_available": false, "d3d12_hardware_accelerated": false, "d3d12_warp_software_adapter": false, "d3d12_adapter_name": "", "d3d12_local_memory_budget_bytes": 0, "d3d12_local_memory_usage_bytes": 0, "native_provider_count": 1, "hardware_provider_count": 0, "software_provider_count": 2, "controls_performed": false}
+}
+
+# class NativeGpuEvidenceTests(unittest.TestCase)
+craft NativeGpuEvidenceTests__test_software_vulkan_is_not_counted_as_hardware(self) {
+    make raw := json["dumps"](report(), [",", ":"])["encode"]("utf-8")
+    make evidence := inspect_report_bytes(raw)
+    make _ := self["assertEqual"](evidence["schema"], "oplage.gpu-backend-evidence.v1")
+    make _ := self["assertEqual"](evidence["native_provider_count"], 1)
+    make _ := self["assertEqual"](evidence["hardware_provider_count"], 0)
+    make _ := self["assertEqual"](evidence["software_provider_count"], 2)
+    make _ := self["assertFalse"](evidence["controls_performed"])
+    make _ := self["assertEqual"](len(evidence["source_report_sha256"]), 64)
+}
+
+craft NativeGpuEvidenceTests__test_warp_must_not_claim_hardware(self) {
+    make value := report()
+    make _ := value["update"]({"vulkan_compiled": false, "vulkan_available": false, "vulkan_hardware_accelerated": false, "vulkan_device_type": "unavailable", "vulkan_device_name": "", "vulkan_device_local_heap_bytes": 0, "d3d12_compiled": true, "d3d12_available": true, "d3d12_hardware_accelerated": true, "d3d12_warp_software_adapter": true, "d3d12_adapter_name": "Microsoft WARP", "d3d12_local_memory_budget_bytes": 1024, "d3d12_local_memory_usage_bytes": 0, "native_provider_count": 1, "hardware_provider_count": 1, "software_provider_count": 1})
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(value)
+}
+
+craft NativeGpuEvidenceTests__test_provider_counts_must_match_flags(self) {
+    make value := report()
+    # py-assign: value['hardware_provider_count'] = 1
+    vary _tmp_assign := 1
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(value)
+}
+
+craft NativeGpuEvidenceTests__test_unavailable_provider_cannot_publish_device_values(self) {
+    make value := report()
+    # py-assign: value['vulkan_available'] = False
+    vary _tmp_assign := false
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(value)
+}
+
+craft NativeGpuEvidenceTests__test_unclassified_software_d3d12_provider_is_rejected(self) {
+    make value := report()
+    make _ := value["update"]({"vulkan_compiled": false, "vulkan_available": false, "vulkan_hardware_accelerated": false, "vulkan_device_type": "unavailable", "vulkan_device_name": "", "vulkan_device_local_heap_bytes": 0, "d3d12_compiled": true, "d3d12_available": true, "d3d12_hardware_accelerated": false, "d3d12_warp_software_adapter": false, "d3d12_adapter_name": "Unclassified software adapter", "native_provider_count": 1, "hardware_provider_count": 0, "software_provider_count": 1})
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(value)
+}
+
+craft NativeGpuEvidenceTests__test_duplicate_json_fields_are_rejected(self) {
+    make raw := "b'{\"schema\":\"pytyliki.gpu-backend-inventory.v1\",\"schema\":\"bad\"}'"
+    # py-with: self.assertRaises(ReportError)
+    make _ := inspect_report_bytes(raw)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

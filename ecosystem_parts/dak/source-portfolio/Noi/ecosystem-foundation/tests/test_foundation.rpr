@@ -1,0 +1,67 @@
+# Converted from Python: source-portfolio/Noi/ecosystem-foundation/tests/test_foundation.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json, sys, tempfile, unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]))
+# py-import: from ecosystem_foundation import PlaybackSession, PlaybackState, analyze_project, consolidation_plan, decode_pcm_wave, encode_pcm16_wave, improve_files, load_profile, probe_media, record_event, MediaBackendRegistry
+make PROFILE := {"schema": "ecosystem-foundation.profile.v1", "repository": {"name": "Noi"}, "subsystems": [{"id": "decoder", "domain": "media"}, {"id": "transport", "domain": "playback"}], "observability": {"enabled": false, "mode": "local"}}
+# class FoundationTests(unittest.TestCase)
+craft FoundationTests__test_wav_decode(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make p := (Path(t) / "x.wav")
+    make _ := encode_pcm16_wave([0.0, 0.5], p, 44100)
+    make _ := self["assertEqual"](probe_media(p)["format"], "wav")
+    make _ := self["assertEqual"](decode_pcm_wave(p)["frames"], 2)
+}
+
+craft FoundationTests__test_playback_transport(self) {
+    make s := PlaybackSession(1)
+    make _ := s["open"](44100, 2)
+    make _ := s["enqueue"](bytes(4))
+    make _ := s["play"]()
+    make _ := self["assertEqual"](s["state"], PlaybackState["PLAYING"])
+    make _ := self["assertTrue"](s["drain_one"]())
+    make _ := s["pause"]()
+    make _ := s["stop"]()
+}
+
+craft FoundationTests__test_unavailable_decoder_not_claimed(self) {
+    # py-with: self.assertRaises(Exception)
+    make _ := MediaBackendRegistry()["require"]("h264", "decode")
+}
+
+craft FoundationTests__test_project_analysis(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(t)
+    make _ := (root / "player.py")["write_text"]("pass\\n", "utf-8")
+    make _ := self["assertEqual"](analyze_project(root, PROFILE)["inventory"]["languages"]["Python"], 1)
+}
+
+craft FoundationTests__test_consolidation_review(self) {
+    make _ := self["assertTrue"](consolidation_plan(PROFILE)["proposals"][0]["requires_review"])
+}
+
+craft FoundationTests__test_improver_backup(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(t)
+    make _ := (root / "prefs.json")["write_text"]("{\"x\":1}", "utf-8")
+    make out := improve_files(root, true)
+    make _ := self["assertTrue"]((root / out["changes"][0]["backup"])["is_file"]())
+}
+
+craft FoundationTests__test_event_default_off(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := self["assertFalse"](record_event(PROFILE, Path(t), "play", {"state": "playing"}))
+}
+
+craft FoundationTests__test_profile_schema(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make p := (Path(t) / "p.json")
+    make _ := p["write_text"](json["dumps"](PROFILE), "utf-8")
+    make _ := self["assertEqual"](load_profile(p)["repository"]["name"], "Noi")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

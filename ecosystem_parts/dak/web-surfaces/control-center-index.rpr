@@ -1,0 +1,63 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.control-center-index", "Product Control Center", "web", 360, 560, "dak-noir-yellow", "sidebar",
+        [
+            ["p.control.center.index.root", "", "window", "root", "Product Control Center", "", "visible", 0, "p.control.center.index.session"],
+            ["p.control.center.index.header", "p.control.center.index.root", "header", "topbar", "Product Control Center", "", "visible", 0, ""],
+            ["p.control.center.index.main", "p.control.center.index.root", "workspace_grid", "content", "Content area for Product Control Center", "", "visible", 0, ""],
+            ["p.control.center.index.heading.1", "p.control.center.index.main", "article", "primary", "Product workspace and system control center", "", "visible", 0, ""],
+            ["p.control.center.index.control.1", "p.control.center.index.main", "link", "navigation", "Перейти к содержимому", "p.control.center.index.action.1", "visible", 1, ""],
+            ["p.control.center.index.control.2", "p.control.center.index.main", "link", "navigation", "V IVAN-VHS / PRODUCT PRODUCT OPERATING SURFACE", "p.control.center.index.action.2", "visible", 2, ""],
+            ["p.control.center.index.control.3", "p.control.center.index.main", "button", "toolbar", "▦ ТЕКУЩЕЕ ПРОСТРАНСТВО Главное пространство ⌄", "p.control.center.index.action.3", "visible", 3, ""],
+            ["p.control.center.index.control.4", "p.control.center.index.main", "button", "toolbar", "⌂ Главная Сводка продукта", "p.control.center.index.action.4", "visible", 4, ""],
+            ["p.control.center.index.control.5", "p.control.center.index.main", "button", "toolbar", "▦ Каталог систем Модули и приложения", "p.control.center.index.action.5", "visible", 5, ""],
+            ["p.control.center.index.control.6", "p.control.center.index.main", "button", "toolbar", "⌖ Инспектор Выбранный компонент", "p.control.center.index.action.6", "visible", 6, ""],
+            ["p.control.center.index.control.7", "p.control.center.index.main", "button", "toolbar", "? Справка и команды ⌘K", "p.control.center.index.action.7", "visible", 7, ""],
+            ["p.control.center.index.control.8", "p.control.center.index.main", "link", "navigation", "↗ Открыть репозиторий", "p.control.center.index.action.8", "visible", 8, ""],
+            ["p.control.center.index.control.9", "p.control.center.index.main", "button", "toolbar", "☰", "p.control.center.index.action.9", "visible", 9, ""],
+            ["p.control.center.index.control.10", "p.control.center.index.main", "button", "toolbar", "⌕ Поиск и команды Ctrl K", "p.control.center.index.action.10", "visible", 10, ""],
+            ["p.control.center.index.control.11", "p.control.center.index.main", "button", "toolbar", "◐", "p.control.center.index.action.11", "visible", 11, ""],
+            ["p.control.center.index.control.12", "p.control.center.index.main", "button", "toolbar", "···", "p.control.center.index.action.12", "visible", 12, ""],
+            ["p.control.center.index.control.13", "p.control.center.index.main", "link", "navigation", "↗", "p.control.center.index.action.13", "visible", 13, ""],
+            ["p.control.center.index.control.14", "p.control.center.index.main", "button", "toolbar", "⚙ Настройки", "p.control.center.index.action.14", "visible", 14, ""],
+            ["p.control.center.index.control.15", "p.control.center.index.main", "button", "toolbar", "⚡ Быстрые действия", "p.control.center.index.action.15", "visible", 15, ""],
+            ["p.control.center.index.control.16", "p.control.center.index.main", "button", "toolbar", "◇ Повторить знакомство", "p.control.center.index.action.16", "visible", 16, ""],
+            ["p.control.center.index.control.17", "p.control.center.index.main", "link", "navigation", "GitHub Actions ↗", "p.control.center.index.action.17", "visible", 17, ""],
+            ["p.control.center.index.control.18", "p.control.center.index.main", "link", "navigation", "Релизы ↗", "p.control.center.index.action.18", "visible", 18, ""],
+            ["p.control.center.index.control.19", "p.control.center.index.main", "link", "navigation", "README ↗", "p.control.center.index.action.19", "visible", 19, ""],
+            ["p.control.center.index.control.20", "p.control.center.index.main", "link", "navigation", "SECURITY ↗", "p.control.center.index.action.20", "visible", 20, ""]
+        ],
+        [
+            ["p.control.center.index.action.1", "navigate", "ui.navigate", false, "", "p.control.center.index.control.1"],
+            ["p.control.center.index.action.2", "navigate", "ui.navigate", false, "", "p.control.center.index.control.2"],
+            ["p.control.center.index.action.3", "command", "ui.write", false, "", "p.control.center.index.control.3"],
+            ["p.control.center.index.action.4", "command", "ui.write", false, "", "p.control.center.index.control.4"],
+            ["p.control.center.index.action.5", "command", "ui.write", false, "", "p.control.center.index.control.5"],
+            ["p.control.center.index.action.6", "command", "ui.write", false, "", "p.control.center.index.control.6"],
+            ["p.control.center.index.action.7", "command", "ui.write", false, "", "p.control.center.index.control.7"],
+            ["p.control.center.index.action.8", "navigate", "ui.navigate", false, "", "p.control.center.index.control.8"],
+            ["p.control.center.index.action.9", "command", "ui.write", false, "", "p.control.center.index.control.9"],
+            ["p.control.center.index.action.10", "command", "ui.write", false, "", "p.control.center.index.control.10"],
+            ["p.control.center.index.action.11", "command", "ui.write", false, "", "p.control.center.index.control.11"],
+            ["p.control.center.index.action.12", "command", "ui.write", false, "", "p.control.center.index.control.12"],
+            ["p.control.center.index.action.13", "navigate", "ui.navigate", false, "", "p.control.center.index.control.13"],
+            ["p.control.center.index.action.14", "command", "ui.write", false, "", "p.control.center.index.control.14"],
+            ["p.control.center.index.action.15", "command", "ui.write", false, "", "p.control.center.index.control.15"],
+            ["p.control.center.index.action.16", "command", "ui.write", false, "", "p.control.center.index.control.16"],
+            ["p.control.center.index.action.17", "navigate", "ui.navigate", false, "", "p.control.center.index.control.17"],
+            ["p.control.center.index.action.18", "navigate", "ui.navigate", false, "", "p.control.center.index.control.18"],
+            ["p.control.center.index.action.19", "navigate", "ui.navigate", false, "", "p.control.center.index.control.19"],
+            ["p.control.center.index.action.20", "navigate", "ui.navigate", false, "", "p.control.center.index.control.20"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "control-center/index.html", "292720200c7bb13843249cd483be126266ac35d2", "Product Control Center"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

@@ -1,0 +1,33 @@
+# Host telemetry normalization; values retain source and measurement scope.
+export craft cpu_usage_percent(total_delta, idle_delta) {
+    when total_delta <= 0 or idle_delta < 0 or idle_delta > total_delta { yield -1 }
+    yield ((total_delta - idle_delta) * 100) / total_delta
+}
+export craft memory_usage_percent(used_bytes, total_bytes) {
+    when total_bytes <= 0 or used_bytes < 0 or used_bytes > total_bytes { yield -1 }
+    yield (used_bytes * 100) / total_bytes
+}
+export craft pressure_band(percent) {
+    when percent < 0 or percent > 100 { yield "invalid" }
+    when percent >= 92 { yield "critical-pressure" }
+    otherwise {
+        when percent >= 78 { yield "high-pressure" }
+        otherwise {
+            when percent >= 60 { yield "moderate-pressure" }
+            otherwise { yield "normal-pressure" }
+        }
+    }
+}
+export craft sample_order_valid(previous_tick, next_tick, capacity, current_count) {
+    when capacity < 1 or current_count < 0 or current_count > capacity { yield false }
+    yield next_tick > previous_tick
+}
+export craft metric_provenance_valid(source_id, unit, sample_tick, value_valid) {
+    yield source_id != "" and unit != "" and sample_tick >= 0 and value_valid == true
+}
+export craft benchmark_result_valid(duration_ms, workload_units, checksum_valid, bounded) {
+    yield duration_ms > 0 and workload_units > 0 and checksum_valid == true and bounded == true
+}
+export craft health_claim_allowed(has_documented_sensor, evidence_present, scope_known) {
+    yield has_documented_sensor == true and evidence_present == true and scope_known == true
+}

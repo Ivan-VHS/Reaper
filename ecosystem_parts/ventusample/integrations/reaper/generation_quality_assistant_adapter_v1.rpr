@@ -1,0 +1,33 @@
+# VentuSample consumer adapter for Reaper's local generation and quality policies.
+# The Reaper layer returns control metadata only. VentuSample owns every audio operation.
+
+import "../../_deps/Reaper/federation/ventusample/generation_assistant_v1.rpr" as generation
+import "../../_deps/Reaper/federation/ventusample/audio_quality_advisor_v1.rpr" as quality
+
+export craft ventu_generation_profile(
+    bpm, swing, energy, brightness, sample_affinity
+) {
+    make suggestion := generation["generation_suggest"](
+        bpm, swing, energy, brightness, sample_affinity
+    )
+    when suggestion[0] != "OK" { yield suggestion }
+    yield [
+        "OK",
+        {
+            "schema": "ventusample.generator-controls.v1",
+            "density_percent": suggestion[1].density * 100.0,
+            "grit_percent": suggestion[1].grit * 100.0,
+            "saturation_percent": suggestion[1].saturation * 100.0,
+            "stereo_percent": suggestion[1].stereo_width * 100.0,
+            "transient_punch": suggestion[1].transient_punch,
+            "bpm": bpm,
+            "vas_chain": "examples/audio-scripts/neo-dipset-heavyweight.vas"
+        },
+        "automatic_bounded_generation_profile",
+        "offline_generation_only"
+    ]
+}
+
+export craft ventu_quality_gate(measured_summary, delivery_policy) {
+    yield quality["audio_quality_assess"](measured_summary, delivery_policy)
+}

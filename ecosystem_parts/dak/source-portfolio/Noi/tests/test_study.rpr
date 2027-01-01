@@ -1,0 +1,21 @@
+# Converted from Python: source-portfolio/Noi/tests/test_study.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from noi.study import StudyMarkerStore
+craft test_review_markers_round_trip_and_export(tmp_path) {
+    make store := StudyMarkerStore((tmp_path / "markers.json"))
+    make first := store["add"]("/media/clip.mp4", 12.5, "Impact", 50.0)
+    make second := store["add"]("/media/clip.mp4", 18.0, "Recovery", 50.0)
+    # py-stmt: assert first.frame_number == 625
+    make markers := store["list_for_media"]("/media/clip.mp4")
+    # py-stmt: assert [item.label for item in markers] == ['Impact', 'Recovery']
+    make report := (tmp_path / "review.json")
+    # py-stmt: assert store.export('/media/clip.mp4', report) == 2
+    make payload := json["loads"](report["read_text"]("utf-8"))
+    # py-stmt: assert payload['schema'] == 'noi.review.v1'
+    # py-stmt: assert len(payload['markers']) == 2
+    # py-stmt: assert store.remove(first.marker_id)
+    # py-stmt: assert [item.marker_id for item in store.list_for_media('/media/clip.mp4')] == [second.marker_id]
+}

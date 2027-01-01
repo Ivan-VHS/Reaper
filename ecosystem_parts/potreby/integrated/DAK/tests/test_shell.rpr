@@ -1,0 +1,83 @@
+# Converted from Python: integrated/DAK/tests/test_shell.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from duckos.cli import main
+# py-import: from duckos.shell import ShellError, host_status, read_app_catalog, readiness_report
+# class ShellHostTests(unittest.TestCase)
+craft ShellHostTests__test_host_status_reports_real_host_and_explicit_native_boundaries(self) {
+    make report := host_status({"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
+    make _ := self["assertEqual"](report["schema"], "duckos.shell-host-status.v1")
+    make _ := self["assertEqual"](report["runtime_state"], "ready")
+    make _ := self["assertEqual"](report["desktop"]["display_backend"], "wayland")
+    make _ := self["assertFalse"](report["desktop"]["native_compositor"])
+    make _ := self["assertFalse"](report["desktop"]["native_window_manager"])
+    make _ := self["assertFalse"](report["host_writes_performed"])
+    make _ := self["assertFalse"](report["network_access_performed"])
+    make _ := self["assertIn"]("host.read", report["available_capabilities"])
+}
+
+craft ShellHostTests__test_display_backend_detection_has_ordered_fallbacks(self) {
+    make _ := self["assertEqual"](host_status({"DISPLAY": ":0"})["desktop"]["display_backend"], "x11")
+    make _ := self["assertEqual"](host_status({})["desktop"]["display_backend"], pick((__import__("sys")["platform"] == "win32"), "windows-desktop", pick((__import__("sys")["platform"] == "darwin"), "macos-window-server", "not-detected")))
+}
+
+craft ShellHostTests__test_app_catalogue_contains_the_first_party_suite(self) {
+    make report := read_app_catalog()
+    make names := "{app['id']: app['name'] for app in report['apps']}"
+    make _ := self["assertEqual"](report["schema"], "duckos.shell-app-catalog.v1")
+    make _ := self["assertGreaterEqual"](report["count"], 14)
+    make _ := self["assertEqual"](names["illidia"], "Illidia")
+    make _ := self["assertIn"]("workspace", names)
+    make _ := self["assertEqual"](len(report["system_services"]), 8)
+}
+
+craft ShellHostTests__test_invalid_or_duplicate_catalogue_entries_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "apps.json")
+    make _ := path["write_text"](json["dumps"]({"schema_version": "test", "built_in_apps": [{"id": "same", "name": "One", "category": "system", "panel": "mora/a"}, {"id": "same", "name": "Two", "category": "system", "panel": "mora/b"}], "system_services": []}), "utf-8")
+    # py-with: self.assertRaises(ShellError)
+    make _ := read_app_catalog(path)
+}
+
+craft ShellHostTests__test_readiness_report_does_not_claim_reaper_was_executed(self) {
+    make report := readiness_report()
+    make checks := "{item['id']: item['available'] for item in report['checks']}"
+    make _ := self["assertTrue"](report["all_required_sources_present"])
+    make _ := self["assertTrue"](checks["mora/shell.js"])
+    make _ := self["assertTrue"](checks["duckos/ui/window_manager.rpr"])
+    make _ := self["assertFalse"](report["reaper_contracts_executed"])
+    make _ := self["assertFalse"](report["native_compositor_implemented"])
+    make _ := self["assertFalse"](report["host_processes_started"])
+}
+
+craft ShellHostTests__test_cli_exposes_shell_status_apps_and_verify(self) {
+    vary output := StringIO()
+    # py-with: redirect_stdout(output)
+    vary status := main(["shell", "status"])
+    make _ := self["assertEqual"](status, 0)
+    make host := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](host["schema"], "duckos.shell-host-status.v1")
+    change output := StringIO()
+    # py-with: redirect_stdout(output)
+    change status := main(["shell", "apps"])
+    make _ := self["assertEqual"](status, 0)
+    make apps := json["loads"](output["getvalue"]())
+    make _ := self["assertGreaterEqual"](apps["count"], 14)
+    change output := StringIO()
+    # py-with: redirect_stdout(output)
+    change status := main(["shell", "verify"])
+    make _ := self["assertEqual"](status, 0)
+    make readiness := json["loads"](output["getvalue"]())
+    make _ := self["assertTrue"](readiness["all_required_sources_present"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

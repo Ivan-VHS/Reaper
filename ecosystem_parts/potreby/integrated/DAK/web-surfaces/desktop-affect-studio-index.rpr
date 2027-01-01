@@ -1,0 +1,59 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.desktop-affect-studio-index", "DAK · Affect Studio", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.desktop.affect.studio.index.root", "", "window", "root", "DAK · Affect Studio", "", "visible", 0, "p.desktop.affect.studio.index.session"],
+            ["p.desktop.affect.studio.index.header", "p.desktop.affect.studio.index.root", "header", "topbar", "DAK · Affect Studio", "", "visible", 0, ""],
+            ["p.desktop.affect.studio.index.main", "p.desktop.affect.studio.index.root", "workspace_grid", "content", "Content area for DAK · Affect Studio", "", "visible", 0, ""],
+            ["p.desktop.affect.studio.index.heading.1", "p.desktop.affect.studio.index.main", "article", "primary", "Управляй подачей. Не меняй смысл.", "", "visible", 0, ""],
+            ["p.desktop.affect.studio.index.control.1", "p.desktop.affect.studio.index.main", "link", "navigation", "D DAK AFFECT STUDIO", "p.desktop.affect.studio.index.action.1", "visible", 1, ""],
+            ["p.desktop.affect.studio.index.control.2", "p.desktop.affect.studio.index.main", "link", "navigation", "← Рабочий стол", "p.desktop.affect.studio.index.action.2", "visible", 2, ""],
+            ["p.desktop.affect.studio.index.control.3", "p.desktop.affect.studio.index.main", "button", "toolbar", "◈ Профиль", "p.desktop.affect.studio.index.action.3", "visible", 3, ""],
+            ["p.desktop.affect.studio.index.control.4", "p.desktop.affect.studio.index.main", "button", "toolbar", "◎ Предпросмотр", "p.desktop.affect.studio.index.action.4", "visible", 4, ""],
+            ["p.desktop.affect.studio.index.control.5", "p.desktop.affect.studio.index.main", "button", "toolbar", "⌘ Reaper", "p.desktop.affect.studio.index.action.5", "visible", 5, ""],
+            ["p.desktop.affect.studio.index.control.6", "p.desktop.affect.studio.index.main", "text_input", "primary", "input", "p.desktop.affect.studio.index.action.6", "visible", 6, ""],
+            ["p.desktop.affect.studio.index.control.7", "p.desktop.affect.studio.index.main", "text_input", "primary", "input", "p.desktop.affect.studio.index.action.7", "visible", 7, ""],
+            ["p.desktop.affect.studio.index.control.8", "p.desktop.affect.studio.index.main", "text_input", "primary", "input", "p.desktop.affect.studio.index.action.8", "visible", 8, ""],
+            ["p.desktop.affect.studio.index.control.9", "p.desktop.affect.studio.index.main", "text_input", "primary", "input", "p.desktop.affect.studio.index.action.9", "visible", 9, ""],
+            ["p.desktop.affect.studio.index.control.10", "p.desktop.affect.studio.index.main", "button", "toolbar", "Спокойная ясность", "p.desktop.affect.studio.index.action.10", "visible", 10, ""],
+            ["p.desktop.affect.studio.index.control.11", "p.desktop.affect.studio.index.main", "button", "toolbar", "Тёплая студия", "p.desktop.affect.studio.index.action.11", "visible", 11, ""],
+            ["p.desktop.affect.studio.index.control.12", "p.desktop.affect.studio.index.main", "button", "toolbar", "Точная подача", "p.desktop.affect.studio.index.action.12", "visible", 12, ""],
+            ["p.desktop.affect.studio.index.control.13", "p.desktop.affect.studio.index.main", "textarea", "primary", "Система готова. Все проверки завершены успешно.", "p.desktop.affect.studio.index.action.13", "visible", 13, ""],
+            ["p.desktop.affect.studio.index.control.14", "p.desktop.affect.studio.index.main", "button", "toolbar", "Применить профиль", "p.desktop.affect.studio.index.action.14", "visible", 14, ""],
+            ["p.desktop.affect.studio.index.control.15", "p.desktop.affect.studio.index.main", "button", "toolbar", "Сбросить", "p.desktop.affect.studio.index.action.15", "visible", 15, ""],
+            ["p.desktop.affect.studio.index.control.16", "p.desktop.affect.studio.index.main", "button", "toolbar", "Копировать JSON", "p.desktop.affect.studio.index.action.16", "visible", 16, ""],
+            ["p.desktop.affect.studio.index.control.17", "p.desktop.affect.studio.index.main", "text_input", "primary", "input", "p.desktop.affect.studio.index.action.17", "visible", 17, ""],
+            ["p.desktop.affect.studio.index.control.18", "p.desktop.affect.studio.index.main", "text_input", "primary", "input", "p.desktop.affect.studio.index.action.18", "visible", 18, ""]
+        ],
+        [
+            ["p.desktop.affect.studio.index.action.1", "navigate", "ui.navigate", false, "", "p.desktop.affect.studio.index.control.1"],
+            ["p.desktop.affect.studio.index.action.2", "navigate", "ui.navigate", false, "", "p.desktop.affect.studio.index.control.2"],
+            ["p.desktop.affect.studio.index.action.3", "command", "ui.write", false, "", "p.desktop.affect.studio.index.control.3"],
+            ["p.desktop.affect.studio.index.action.4", "command", "ui.write", false, "", "p.desktop.affect.studio.index.control.4"],
+            ["p.desktop.affect.studio.index.action.5", "command", "ui.write", false, "", "p.desktop.affect.studio.index.control.5"],
+            ["p.desktop.affect.studio.index.action.6", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.6"],
+            ["p.desktop.affect.studio.index.action.7", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.7"],
+            ["p.desktop.affect.studio.index.action.8", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.8"],
+            ["p.desktop.affect.studio.index.action.9", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.9"],
+            ["p.desktop.affect.studio.index.action.10", "command", "ui.write", false, "", "p.desktop.affect.studio.index.control.10"],
+            ["p.desktop.affect.studio.index.action.11", "command", "ui.write", false, "", "p.desktop.affect.studio.index.control.11"],
+            ["p.desktop.affect.studio.index.action.12", "command", "ui.write", false, "", "p.desktop.affect.studio.index.control.12"],
+            ["p.desktop.affect.studio.index.action.13", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.13"],
+            ["p.desktop.affect.studio.index.action.14", "submit", "ui.write", false, "", "p.desktop.affect.studio.index.control.14"],
+            ["p.desktop.affect.studio.index.action.15", "reset", "ui.write", true, "", "p.desktop.affect.studio.index.control.15"],
+            ["p.desktop.affect.studio.index.action.16", "copy", "clipboard.write", true, "", "p.desktop.affect.studio.index.control.16"],
+            ["p.desktop.affect.studio.index.action.17", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.17"],
+            ["p.desktop.affect.studio.index.action.18", "adjust", "ui.write", false, "", "p.desktop.affect.studio.index.control.18"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "desktop/affect-studio/index.html", "9b752131f8c6dfd0f1ffa0ac28de8fae19f1defd", "DAK · Affect Studio"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

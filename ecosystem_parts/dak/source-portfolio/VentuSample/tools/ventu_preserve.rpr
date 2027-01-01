@@ -1,0 +1,284 @@
+# Converted from Python: source-portfolio/VentuSample/tools/ventu_preserve.py
+# Target language: Reaper (.rpr)
+
+# Offline, non-destructive media preservation manifest and verifier.
+#
+# Original inputs are read only. Copies are stored by SHA-256 under the archive
+# root. The manifest is portable: object paths are relative and deterministic.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make SCHEMA := "ventusample.media-preservation.v1"
+make MAX_FILE_BYTES := ((1024 * 1024) * 1024)
+# class PreservationError(ValueError)
+# Invalid source, archive manifest, or integrity state.
+craft _safe_relative(value) {
+    make path := PurePosixPath(value["replace"]("\\", "/"))
+    if (path["is_absolute"]() or (not path["parts"]) or any("(part in {'', '.', '..'} for part in path.parts)")) {
+        # py-stmt: raise PreservationError('manifest path must be relative and traversal-free')
+    }
+    yield path["as_posix"]()
+}
+
+craft _media_type(path, prefix) {
+    make suffix := path["suffix"]["lower"]()
+    if ((len(prefix) >= 12) and (prefix[slice_range(0, 4)] == "b'RIFF'") and (prefix[slice_range(8, 12)] == "b'WAVE'")) {
+        yield "audio/wav"
+    }
+    if prefix["startswith"]("b'fLaC'") {
+        yield "audio/flac"
+    }
+    if prefix["startswith"]("b'OggS'") {
+        yield "application/ogg"
+    }
+    if (prefix["startswith"]("b'ID3'") or ((len(prefix) >= 2) and (prefix[0] == 255) and (bin_op("BitAnd", prefix[1], 224) == 224))) {
+        yield "audio/mpeg"
+    }
+    if prefix["startswith"]("b'\\x89PNG\\r\\n\\x1a\\n'") {
+        yield "image/png"
+    }
+    if prefix["startswith"]("b'\\xff\\xd8\\xff'") {
+        yield "image/jpeg"
+    }
+    if prefix["startswith"]("b'%PDF-'") {
+        yield "application/pdf"
+    }
+    make fallback := {".wav": "audio/wav", ".flac": "audio/flac", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".aiff": "audio/aiff", ".aif": "audio/aiff", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf", ".txt": "text/plain", ".json": "application/json"}
+    yield fallback["get"](suffix, "application/octet-stream")
+}
+
+craft _hash_file(path) {
+    make digest := hashlib["sha256"]()
+    vary total := 0
+    vary prefix := "b''"
+    # py-with: path.open('rb')
+    while source["read"]((1024 * 1024)) {
+        change total := (total + len(chunk))
+        if (total > MAX_FILE_BYTES) {
+            # py-stmt: raise PreservationError(f'file exceeds {MAX_FILE_BYTES} byte limit: {path.name}')
+        }
+        if (len(prefix) < 32) {
+            change prefix := (prefix + chunk[slice_range(0, (32 - len(prefix)))])
+        }
+        make _ := digest["update"](chunk)
+    }
+    yield [digest["hexdigest"](), total, prefix]
+}
+
+craft create_manifest(source_root, archive_root, relative_paths) {
+    change source_root := source_root["expanduser"]()["resolve"](true)
+    if (not source_root["is_dir"]()) {
+        # py-stmt: raise PreservationError('source_root must be a directory')
+    }
+    change archive_root := archive_root["expanduser"]()["resolve"]()
+    make objects_root := (archive_root / "objects")
+    make temp_root := (archive_root / "tmp")
+    make _ := objects_root["mkdir"](true, true)
+    make _ := temp_root["mkdir"](true, true)
+    make records := []
+    make seen := set()
+    each raw in sorted(relative_paths) {
+        make relative := _safe_relative(raw)
+        if (relative in seen) {
+            # py-stmt: raise PreservationError(f'duplicate input path: {relative}')
+        }
+        make _ := seen["add"](relative)
+        make source := source_root["joinpath"]()
+        if source["is_symlink"]() {
+            # py-stmt: raise PreservationError(f'symbolic links are not accepted: {relative}')
+        }
+        # py-try
+        make resolved := source["resolve"](true)
+        # py-except OSError
+        # py-stmt: raise PreservationError(f'source is missing: {relative}') from error
+        if ((not (source_root in resolved["parents"])) or (not resolved["is_file"]())) {
+            # py-stmt: raise PreservationError(f'source must be a regular file under source_root: {relative}')
+        }
+        # py-assign: descriptor, temp_name = tempfile.mkstemp(prefix='media-', dir=temp_root)
+        vary _tmp_assign := tempfile["mkstemp"]("media-", temp_root)
+        make descriptor := _tmp_assign[0]
+        make temp_name := _tmp_assign[1]
+        make temp := Path(temp_name)
+        make digest := hashlib["sha256"]()
+        vary total := 0
+        vary prefix := "b''"
+        # py-try
+        # py-with: os.fdopen(descriptor, 'wb'), resolved.open('rb')
+        while input_file["read"]((1024 * 1024)) {
+            change total := (total + len(chunk))
+            if (total > MAX_FILE_BYTES) {
+                # py-stmt: raise PreservationError(f'file exceeds byte limit: {relative}')
+            }
+            if (len(prefix) < 32) {
+                change prefix := (prefix + chunk[slice_range(0, (32 - len(prefix)))])
+            }
+            make _ := digest["update"](chunk)
+            make _ := output["write"](chunk)
+        }
+        make _ := output["flush"]()
+        make _ := os["fsync"](output["fileno"]())
+        make sha := digest["hexdigest"]()
+        make object_relative := "objects/" ++ text(sha[slice_range(0, 2)]) ++ "/" ++ text(sha)
+        make object_path := (archive_root / object_relative)
+        make _ := object_path["parent"]["mkdir"](true, true)
+        if object_path["is_symlink"]() {
+            # py-stmt: raise PreservationError('content object path is a symbolic link')
+        }
+        if object_path["exists"]() {
+            # py-assign: existing_sha, existing_size, _ = _hash_file(object_path)
+            change _tmp_assign := _hash_file(object_path)
+            make existing_sha := _tmp_assign[0]
+            make existing_size := _tmp_assign[1]
+            make _ := _tmp_assign[2]
+            if ((existing_sha != sha) or (existing_size != total)) {
+                # py-stmt: raise PreservationError('existing content-addressed object failed fixity')
+            }
+            make _ := temp["unlink"](true)
+        } else {
+            make _ := os["replace"](temp, object_path)
+        }
+        make _ := records["append"]({"path": relative, "object_path": object_relative, "sha256": sha, "byte_size": total, "media_type": _media_type(resolved, prefix), "source_modified": false})
+        # py-finally
+        make _ := temp["unlink"](true)
+    }
+    yield {"schema": SCHEMA, "version": 1, "preservation_mode": "content_addressed_copy", "source_root_label": "user_selected_source_root", "source_modified": false, "records": records}
+}
+
+craft write_manifest(manifest, destination) {
+    change destination := destination["expanduser"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    make serialized := (json["dumps"](manifest, false, true, [",", ":"], false) + "\n")
+    # py-assign: descriptor, name = tempfile.mkstemp(prefix=destination.name + '.', dir=destination.parent)
+    vary _tmp_assign := tempfile["mkstemp"]((destination["name"] + "."), destination["parent"])
+    make descriptor := _tmp_assign[0]
+    make name := _tmp_assign[1]
+    make temp := Path(name)
+    # py-try
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := output["write"](serialized)
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    make _ := os["replace"](temp, destination)
+    # py-finally
+    make _ := temp["unlink"](true)
+}
+
+craft verify_manifest(archive_root, manifest) {
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != SCHEMA) or (manifest["get"]("version") != 1)) {
+        # py-stmt: raise PreservationError('unsupported preservation manifest')
+    }
+    make records := manifest["get"]("records")
+    if ((not isinstance(records, list)) or (len(records) > 100000)) {
+        # py-stmt: raise PreservationError('records must be a bounded list')
+    }
+    make root := archive_root["expanduser"]()["resolve"](true)
+    make results := []
+    make seen := set()
+    each record in records {
+        if ((not isinstance(record, dict)) or (set(record) != ["path", "object_path", "sha256", "byte_size", "media_type", "source_modified"])) {
+            # py-stmt: raise PreservationError('record has missing or unknown fields')
+        }
+        make source_path := _safe_relative(record["path"])
+        make object_rel := _safe_relative(record["object_path"])
+        if (source_path in seen) {
+            # py-stmt: raise PreservationError(f'duplicate source path: {source_path}')
+        }
+        make _ := seen["add"](source_path)
+        make expected_sha := record["sha256"]
+        make expected_size := record["byte_size"]
+        if ((not isinstance(expected_sha, str)) or (len(expected_sha) != 64) or any("(c not in '0123456789abcdef' for c in expected_sha)")) {
+            # py-stmt: raise PreservationError('invalid SHA-256 digest')
+        }
+        if (isinstance(expected_size, bool) or (not isinstance(expected_size, int)) or (not ((0 <= expected_size) and (expected_size <= MAX_FILE_BYTES)))) {
+            # py-stmt: raise PreservationError('invalid byte_size')
+        }
+        if (record["source_modified"] != false) {
+            # py-stmt: raise PreservationError('source_modified must remain false')
+        }
+        make candidate := root["joinpath"]()
+        if candidate["is_symlink"]() {
+            make _ := results["append"]({"path": source_path, "status": "FAIL", "reason": "object_is_symlink"})
+            continue
+        }
+        make resolved := candidate["resolve"]()
+        if ((not (root in resolved["parents"])) or (not resolved["is_file"]())) {
+            make _ := results["append"]({"path": source_path, "status": "FAIL", "reason": "object_missing_or_outside_archive"})
+            continue
+        }
+        # py-assign: actual_sha, actual_size, _ = _hash_file(resolved)
+        vary _tmp_assign := _hash_file(resolved)
+        make actual_sha := _tmp_assign[0]
+        make actual_size := _tmp_assign[1]
+        make _ := _tmp_assign[2]
+        make matches := ((actual_sha == expected_sha) and (actual_size == expected_size))
+        make _ := results["append"]({"path": source_path, "status": pick(matches, "PASS", "FAIL"), "sha256_matches": (actual_sha == expected_sha), "size_matches": (actual_size == expected_size)})
+    }
+    yield {"schema": SCHEMA, "valid": all("(item['status'] == 'PASS' for item in results)"), "checked": len(results), "results": results}
+}
+
+craft preserve_media(source_root, archive_root, relative_paths, manifest_destination) {
+    # Run a complete offline preservation pass with one call.
+    #
+    #     The workflow validates disjoint source/archive roots, creates
+    #     content-addressed copies, atomically writes a portable manifest, and
+    #     optionally verifies every archived object before reporting integrity.
+    #     The original source tree is never used as an output location.
+    #
+    if (not isinstance(verify, bool)) {
+        # py-stmt: raise TypeError('verify must be a boolean')
+    }
+    make source := source_root["expanduser"]()["resolve"](true)
+    if (not source["is_dir"]()) {
+        # py-stmt: raise PreservationError('source_root must be a directory')
+    }
+    make archive := archive_root["expanduser"]()["resolve"]()
+    make manifest_path := manifest_destination["expanduser"]()["resolve"]()
+    if ((archive == source) or (source in archive["parents"])) {
+        # py-stmt: raise PreservationError('archive_root must not be inside source_root')
+    }
+    if ((manifest_path == source) or (source in manifest_path["parents"])) {
+        # py-stmt: raise PreservationError('manifest destination must not be inside source_root')
+    }
+    make manifest := create_manifest(source, archive, relative_paths)
+    make _ := write_manifest(manifest, manifest_path)
+    make verification := pick(verify, verify_manifest(archive, manifest), nothing)
+    make verified := pick((verification != nothing), verification["valid"], nothing)
+    yield {"schema": "ventusample.preservation-run.v1", "source_modified": false, "archive_root": archive["as_posix"](), "manifest_path": manifest_path["as_posix"](), "record_count": len(manifest["records"]), "verification_requested": verify, "verified": verified, "integrity": pick((verified == true), "verified", pick((verified == false), "failed", "not_requested")), "verification": verification}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("ventu-preserve")
+    make sub := parser["add_subparsers"]("command", true)
+    make create := sub["add_parser"]("create")
+    make _ := create["add_argument"]("--source-root", true, Path)
+    make _ := create["add_argument"]("--archive-root", true, Path)
+    make _ := create["add_argument"]("--manifest", true, Path)
+    make _ := create["add_argument"]("paths", "+")
+    make verify := sub["add_parser"]("verify")
+    make _ := verify["add_argument"]("--archive-root", true, Path)
+    make _ := verify["add_argument"]("--manifest", true, Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "create") {
+        make report := create_manifest(args["source_root"], args["archive_root"], args["paths"])
+        make _ := write_manifest(report, args["manifest"])
+        vary result := {"created": true, "records": len(report["records"]), "manifest": str(args["manifest"])}
+    } else {
+        make data := json["loads"](args["manifest"]["read_text"]("utf-8"))
+        vary result := verify_manifest(args["archive_root"], data)
+    }
+    emit json["dumps"](result, false, true)
+    yield pick(result["get"]("valid", result["get"]("created", false)), 0, 2)
+    # py-except (OSError, json.JSONDecodeError, PreservationError)
+    make _ := parser["exit"](2, "ventu-preserve: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,144 @@
+# POTREBY eight-slot round acceptance tests — Reaper v1 reference runtime.
+import "../source/potreby_round_8slots.rpr" as round8
+import "../source/potreby.rpr" as game
+
+make punch_slots := [0, 0, 0, 0, 0, 0, 0, 0]
+make kick_slots := [1, 1, 1, 1, 1, 1, 1, 1]
+make guard_slots := [2, 2, 2, 2, 2, 2, 2, 2]
+
+assert(round8["POTREBY_ROUND_SLOT_COUNT"] == 8, "round must use eight slots")
+assert(round8["POTREBY_ROUND_HZ"] == 60, "round must use a 60 Hz fixed tick")
+assert(round8["round_slots_valid"](punch_slots), "eight Punch actions are valid")
+assert(round8["round_slots_valid"](kick_slots), "eight Kick actions are valid")
+assert(round8["round_slots_valid"](guard_slots), "eight Guard actions are valid")
+assert(not round8["round_slots_valid"]([0, 1, 2, 0, 1, 2, 0]),
+    "seven actions must be rejected")
+assert(not round8["round_slots_valid"]([0, 1, 2, 0, 1, 2, 0, 9]),
+    "unknown action must be rejected")
+assert(not round8["round_slots_valid"]([0, 1, 2, 0, 1, 2, 0, 1.5]),
+    "fractional action must be rejected")
+
+make locked_plan := round8["fill_eight_slots"](punch_slots)
+assert(round8["round_plan_valid"](locked_plan), "locked plan must be structurally valid")
+assert(locked_plan[1] == 0 and locked_plan[2] == true,
+    "new plan starts on slot zero and is locked")
+
+# Drafting is inert until both plans contain eight validated actions.
+make far_p1 := round8["make_fighter_body"](1, 100, 100.0, 20.0, 24.0, 40.0)
+make far_p2 := round8["make_fighter_body"](2, 100, 900.0, 20.0, 24.0, 40.0)
+make draft := round8["make_round_state"](far_p1, far_p2, 2.0)
+make idle_tick := round8["step_round"](draft, 1.0 / 60.0)
+assert(idle_tick[1] == "Drafting" and idle_tick[0] == draft[0],
+    "unlocked plans must not start movement or advance the clock")
+
+# HopMove updates both x positions and hop height, but never damages at range.
+vary approach := round8["start_round"](draft, punch_slots, guard_slots)
+change approach := round8["step_round"](approach, 1.0 / 60.0)
+assert(approach[1] == "HopMove", "distant fighters remain in HopMove")
+assert(approach[5][2] > far_p1[2], "left fighter advances toward the opponent")
+assert(approach[6][2] < far_p2[2], "right fighter advances toward the opponent")
+assert(approach[5][5] >= 0 and approach[5][5] <= 18,
+    "hop height remains inside the configured arc")
+assert(approach[5][1] == 100 and approach[6][1] == 100,
+    "no contact means no damage")
+
+# Punch reaches first; Guard blocks it with exactly two chip damage.
+make near_p1 := round8["make_fighter_body"](1, 100, 400.0, 20.0, 24.0, 40.0)
+make near_p2 := round8["make_fighter_body"](2, 100, 500.0, 20.0, 24.0, 40.0)
+make near_draft := round8["make_round_state"](near_p1, near_p2, 2.0)
+vary guard_round := round8["start_round"](near_draft, punch_slots, guard_slots)
+vary guard_ticks := 0
+loop while guard_round[1] == "HopMove" and guard_ticks < 30 {
+    change guard_round := round8["step_round"](guard_round, 1.0 / 60.0)
+    change guard_ticks := guard_ticks + 1
+}
+assert(guard_round[1] == "Contact", "Punch contact must enter Contact phase")
+assert(guard_round[12] == true and guard_round[13] == false,
+    "only the Punch hitbox has reached the Guard fighter")
+change guard_round := round8["step_round"](guard_round, 1.0 / 60.0)
+assert(guard_round[1] == "Recover", "resolved contact enters Recover")
+assert(guard_round[5][1] == 100, "guarded defender does not damage the attacker")
+assert(guard_round[6][1] == 98, "Guard receives exactly two chip damage")
+assert(guard_round[8] == 1 and guard_round[3][1] == 1 and guard_round[4][1] == 1,
+    "one contact advances both plans by exactly one slot")
+assert(guard_round[5][9] == true and guard_round[6][9] == true,
+    "contact is marked as applied until recovery completes")
+
+vary guard_hp := guard_round[6][1]
+vary recover_ticks := 0
+loop while guard_round[1] == "Recover" and recover_ticks < 8 {
+    change guard_round := round8["step_round"](guard_round, 1.0 / 60.0)
+    change recover_ticks := recover_ticks + 1
+    assert(guard_round[6][1] == guard_hp,
+        "Recover must not apply the same contact more than once")
+}
+assert(guard_round[1] == "HopMove", "six recovery ticks return to HopMove")
+assert(guard_round[5][9] == false and guard_round[6][9] == false,
+    "hit-applied flags reset only after recovery")
+
+# Kick reaches from farther away than Punch; a non-reaching opponent does not trade.
+make kick_p1 := round8["make_fighter_body"](1, 100, 300.0, 20.0, 24.0, 40.0)
+make kick_p2 := round8["make_fighter_body"](2, 100, 400.0, 20.0, 24.0, 40.0)
+make kick_draft := round8["make_round_state"](kick_p1, kick_p2, 2.0)
+vary kick_round := round8["start_round"](kick_draft, kick_slots, punch_slots)
+vary kick_ticks := 0
+loop while kick_round[1] == "HopMove" and kick_ticks < 20 {
+    change kick_round := round8["step_round"](kick_round, 1.0 / 60.0)
+    change kick_ticks := kick_ticks + 1
+}
+assert(kick_round[1] == "Contact", "Kick must reach before body overlap")
+assert(kick_round[12] == true and kick_round[13] == false,
+    "longer Kick reach must not imply a Punch hit")
+change kick_round := round8["step_round"](kick_round, 1.0 / 60.0)
+assert(kick_round[5][1] == 100 and kick_round[6][1] == 85,
+    "only the connected Kick deals fifteen damage")
+
+# Simultaneous punches both resolve from the same contact snapshot.
+make trade_p1 := round8["make_fighter_body"](1, 100, 400.0, 20.0, 24.0, 40.0)
+make trade_p2 := round8["make_fighter_body"](2, 100, 500.0, 20.0, 24.0, 40.0)
+make trade := round8["resolve_touch_exchange"](trade_p1, trade_p2, 0, 0, true, true)
+assert(trade[0][1] == 90 and trade[1][1] == 90,
+    "simultaneous Punch contact deals ten to both fighters")
+
+# A two-HP defender is knocked out by the guarded two-point chip hit.
+make ko_p1 := round8["make_fighter_body"](1, 100, 400.0, 20.0, 24.0, 40.0)
+make ko_p2 := round8["make_fighter_body"](2, 2, 500.0, 20.0, 24.0, 40.0)
+make ko_draft := round8["make_round_state"](ko_p1, ko_p2, 2.0)
+vary ko_round := round8["start_round"](ko_draft, punch_slots, guard_slots)
+vary ko_ticks := 0
+loop while ko_round[1] == "HopMove" and ko_ticks < 30 {
+    change ko_round := round8["step_round"](ko_round, 1.0 / 60.0)
+    change ko_ticks := ko_ticks + 1
+}
+assert(ko_round[1] == "Contact", "KO fixture must reach Contact")
+change ko_round := round8["step_round"](ko_round, 1.0 / 60.0)
+assert(ko_round[1] == "RoundEnd" and ko_round[6][1] == 0,
+    "KO ends the round immediately after contact resolution")
+
+# Guard-vs-Guard advances only on actual body contact and ends after eight cells.
+make body_p1 := round8["make_fighter_body"](1, 100, 100.0, 20.0, 24.0, 40.0)
+make body_p2 := round8["make_fighter_body"](2, 100, 150.0, 20.0, 24.0, 40.0)
+make body_draft := round8["make_round_state"](body_p1, body_p2, 2.0)
+vary eight_round := round8["start_round"](body_draft, guard_slots, guard_slots)
+vary eight_ticks := 0
+loop while eight_round[1] != "RoundEnd" and eight_ticks < 600 {
+    change eight_round := round8["step_round"](eight_round, 1.0 / 60.0)
+    change eight_ticks := eight_ticks + 1
+}
+assert(eight_round[1] == "RoundEnd", "eighth resolved cell ends the round")
+assert(eight_round[8] == 8, "exactly eight contacts are resolved")
+assert(eight_round[5][1] == 100 and eight_round[6][1] == 100,
+    "Guard-vs-Guard body contact does not invent damage")
+assert(eight_round[3][1] == 7 and eight_round[4][1] == 7,
+    "cursor remains inside the documented 0..7 range at RoundEnd")
+
+# The same mode is reachable through Potreby's public Reaper API.
+make api_p1 := round8["make_fighter_body"](11, 100, 300.0, 20.0, 24.0, 40.0)
+make api_p2 := round8["make_fighter_body"](12, 100, 700.0, 20.0, 24.0, 40.0)
+make api_draft := game["new_eight_slot_contact_round"](api_p1, api_p2, 2.0)
+make api_round := game["begin_eight_slot_contact_round"](api_draft, punch_slots, guard_slots)
+make api_tick := game["tick_eight_slot_contact_round"](api_round, 1.0 / 60.0)
+assert(api_tick[1] == "HopMove" and api_tick[0] == 1,
+    "public contact/recovery API must advance the strict eight-slot simulation")
+
+emit "POTREBY_ROUND_8SLOTS_REAPER_TESTS: PASS"

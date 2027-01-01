@@ -1,0 +1,73 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.desktop-demo-index", "DAK Desktop — Ivan-VHS", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.desktop.demo.index.root", "", "window", "root", "DAK Desktop — Ivan-VHS", "", "visible", 0, "p.desktop.demo.index.session"],
+            ["p.desktop.demo.index.header", "p.desktop.demo.index.root", "header", "topbar", "DAK Desktop — Ivan-VHS", "", "visible", 0, ""],
+            ["p.desktop.demo.index.main", "p.desktop.demo.index.root", "workspace_grid", "content", "Content area for DAK Desktop — Ivan-VHS", "", "visible", 0, ""],
+            ["p.desktop.demo.index.heading.1", "p.desktop.demo.index.main", "article", "primary", "Тихая система. Полный контроль.", "", "visible", 0, ""],
+            ["p.desktop.demo.index.heading.2", "p.desktop.demo.index.main", "article", "secondary", "Приложения", "", "visible", 0, ""],
+            ["p.desktop.demo.index.heading.3", "p.desktop.demo.index.main", "article", "secondary", "Рабочие области", "", "visible", 0, ""],
+            ["p.desktop.demo.index.control.1", "p.desktop.demo.index.main", "button", "toolbar", "⌂", "p.desktop.demo.index.action.1", "visible", 1, ""],
+            ["p.desktop.demo.index.control.2", "p.desktop.demo.index.main", "button", "toolbar", "▦", "p.desktop.demo.index.action.2", "visible", 2, ""],
+            ["p.desktop.demo.index.control.3", "p.desktop.demo.index.main", "button", "toolbar", "◫", "p.desktop.demo.index.action.3", "visible", 3, ""],
+            ["p.desktop.demo.index.control.4", "p.desktop.demo.index.main", "button", "toolbar", "⚙", "p.desktop.demo.index.action.4", "visible", 4, ""],
+            ["p.desktop.demo.index.control.5", "p.desktop.demo.index.main", "button", "toolbar", "▱ Abriganza Файлы и архивы · demo", "p.desktop.demo.index.action.5", "visible", 5, ""],
+            ["p.desktop.demo.index.control.6", "p.desktop.demo.index.main", "button", "toolbar", "▤ Poi Заметки · local", "p.desktop.demo.index.action.6", "visible", 6, ""],
+            ["p.desktop.demo.index.control.7", "p.desktop.demo.index.main", "button", "toolbar", "⌘ Reaper Язык и инструменты", "p.desktop.demo.index.action.7", "visible", 7, ""],
+            ["p.desktop.demo.index.control.8", "p.desktop.demo.index.main", "button", "toolbar", "∿ VentuSample Аудио и DSP · demo", "p.desktop.demo.index.action.8", "visible", 8, ""],
+            ["p.desktop.demo.index.control.9", "p.desktop.demo.index.main", "button", "toolbar", "Abriganza", "p.desktop.demo.index.action.9", "visible", 9, ""],
+            ["p.desktop.demo.index.control.10", "p.desktop.demo.index.main", "button", "toolbar", "Poi", "p.desktop.demo.index.action.10", "visible", 10, ""],
+            ["p.desktop.demo.index.control.11", "p.desktop.demo.index.main", "button", "toolbar", "Reaper", "p.desktop.demo.index.action.11", "visible", 11, ""],
+            ["p.desktop.demo.index.control.12", "p.desktop.demo.index.main", "button", "toolbar", "VentuSample", "p.desktop.demo.index.action.12", "visible", 12, ""],
+            ["p.desktop.demo.index.control.13", "p.desktop.demo.index.main", "button", "toolbar", "Engineering", "p.desktop.demo.index.action.13", "visible", 13, ""],
+            ["p.desktop.demo.index.control.14", "p.desktop.demo.index.main", "button", "toolbar", "Creative", "p.desktop.demo.index.action.14", "visible", 14, ""],
+            ["p.desktop.demo.index.control.15", "p.desktop.demo.index.main", "button", "toolbar", "Gaming", "p.desktop.demo.index.action.15", "visible", 15, ""],
+            ["p.desktop.demo.index.control.16", "p.desktop.demo.index.main", "button", "toolbar", "Balanced", "p.desktop.demo.index.action.16", "visible", 16, ""],
+            ["p.desktop.demo.index.control.17", "p.desktop.demo.index.main", "button", "toolbar", "▱", "p.desktop.demo.index.action.17", "visible", 17, ""],
+            ["p.desktop.demo.index.control.18", "p.desktop.demo.index.main", "button", "toolbar", "▤", "p.desktop.demo.index.action.18", "visible", 18, ""],
+            ["p.desktop.demo.index.control.19", "p.desktop.demo.index.main", "button", "toolbar", "⌘", "p.desktop.demo.index.action.19", "visible", 19, ""],
+            ["p.desktop.demo.index.control.20", "p.desktop.demo.index.main", "button", "toolbar", "∿", "p.desktop.demo.index.action.20", "visible", 20, ""],
+            ["p.desktop.demo.index.control.21", "p.desktop.demo.index.main", "textarea", "primary", "textarea", "p.desktop.demo.index.action.21", "visible", 21, ""],
+            ["p.desktop.demo.index.control.22", "p.desktop.demo.index.main", "button", "toolbar", "Сохранить локально", "p.desktop.demo.index.action.22", "visible", 22, ""],
+            ["p.desktop.demo.index.control.23", "p.desktop.demo.index.main", "button", "toolbar", "—", "p.desktop.demo.index.action.23", "visible", 23, ""],
+            ["p.desktop.demo.index.control.24", "p.desktop.demo.index.main", "button", "toolbar", "×", "p.desktop.demo.index.action.24", "visible", 24, ""]
+        ],
+        [
+            ["p.desktop.demo.index.action.1", "command", "ui.write", false, "", "p.desktop.demo.index.control.1"],
+            ["p.desktop.demo.index.action.2", "command", "ui.write", false, "", "p.desktop.demo.index.control.2"],
+            ["p.desktop.demo.index.action.3", "command", "ui.write", false, "", "p.desktop.demo.index.control.3"],
+            ["p.desktop.demo.index.action.4", "command", "ui.write", false, "", "p.desktop.demo.index.control.4"],
+            ["p.desktop.demo.index.action.5", "command", "ui.write", false, "", "p.desktop.demo.index.control.5"],
+            ["p.desktop.demo.index.action.6", "command", "ui.write", false, "", "p.desktop.demo.index.control.6"],
+            ["p.desktop.demo.index.action.7", "command", "ui.write", false, "", "p.desktop.demo.index.control.7"],
+            ["p.desktop.demo.index.action.8", "command", "ui.write", false, "", "p.desktop.demo.index.control.8"],
+            ["p.desktop.demo.index.action.9", "command", "ui.write", false, "", "p.desktop.demo.index.control.9"],
+            ["p.desktop.demo.index.action.10", "command", "ui.write", false, "", "p.desktop.demo.index.control.10"],
+            ["p.desktop.demo.index.action.11", "command", "ui.write", false, "", "p.desktop.demo.index.control.11"],
+            ["p.desktop.demo.index.action.12", "command", "ui.write", false, "", "p.desktop.demo.index.control.12"],
+            ["p.desktop.demo.index.action.13", "command", "ui.write", false, "", "p.desktop.demo.index.control.13"],
+            ["p.desktop.demo.index.action.14", "command", "ui.write", false, "", "p.desktop.demo.index.control.14"],
+            ["p.desktop.demo.index.action.15", "command", "ui.write", false, "", "p.desktop.demo.index.control.15"],
+            ["p.desktop.demo.index.action.16", "command", "ui.write", false, "", "p.desktop.demo.index.control.16"],
+            ["p.desktop.demo.index.action.17", "command", "ui.write", false, "", "p.desktop.demo.index.control.17"],
+            ["p.desktop.demo.index.action.18", "command", "ui.write", false, "", "p.desktop.demo.index.control.18"],
+            ["p.desktop.demo.index.action.19", "command", "ui.write", false, "", "p.desktop.demo.index.control.19"],
+            ["p.desktop.demo.index.action.20", "command", "ui.write", false, "", "p.desktop.demo.index.control.20"],
+            ["p.desktop.demo.index.action.21", "adjust", "ui.write", false, "", "p.desktop.demo.index.control.21"],
+            ["p.desktop.demo.index.action.22", "save", "filesystem.write", true, "", "p.desktop.demo.index.control.22"],
+            ["p.desktop.demo.index.action.23", "command", "ui.write", false, "", "p.desktop.demo.index.control.23"],
+            ["p.desktop.demo.index.action.24", "command", "ui.write", false, "", "p.desktop.demo.index.control.24"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "desktop/demo/index.html", "620d932135a9fd762510013276ace2520e4ea5f2", "DAK Desktop — Ivan-VHS"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

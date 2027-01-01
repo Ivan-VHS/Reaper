@@ -1,0 +1,10 @@
+# Reaper CLI entry point for Kaskad's evidence classification workflow.
+import "reaper_evidence_workflow.rpr" as evidence
+
+make computation := ["KASKAD-C001", "run-2026-12-13", "computational-observation", true, true]
+make admission := evidence["evidence_admission"](computation)
+make status := evidence["claim_status"]("computational-observation", true, true, false)
+emit "KASKAD REAPER RESEARCH EVIDENCE"
+emit admission
+emit status
+emit "KASKAD_REAPER_EVIDENCE_APP:READY"

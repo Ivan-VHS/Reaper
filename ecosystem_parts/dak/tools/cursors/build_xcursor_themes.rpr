@@ -1,0 +1,253 @@
+# Converted from Python: tools/cursors/build_xcursor_themes.py
+# Target language: Reaper (.rpr)
+
+# Build the DAK Nexus Xcursor themes from the versioned vector cursor design.
+#
+# The generator is intentionally local and deterministic. It writes conventional
+# Xcursor files so X11 clients and wlroots can use the same theme directories.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ctypes
+# py-import: import ctypes.util
+# py-import: import math
+# py-import: import shutil
+# py-import: import struct
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from PIL import Image, ImageDraw
+make THEMES := [["Nexus", "#FFE600", "#FFFFFF", "#111111"], ["Noir", "#E9EDF2", "#FFFFFF", "#101114"], ["VHS", "#FFBD28", "#F7F0DA", "#17120B"], ["Dipset", "#FFC928", "#FFFFFF", "#120D08"], ["Matrix", "#61F36B", "#E8FFE8", "#071408"], ["Neon", "#FF48D2", "#FFF0FF", "#18061A"], ["Philly", "#B5F2FF", "#FFFFFF", "#0D1720"], ["Soviet", "#EA3434", "#FFE3A0", "#1B0808"], ["Elbrus", "#4EC5FF", "#E8F8FF", "#081521"], ["Minimal", "#E7E7E7", "#FFFFFF", "#111111"], ["Cinema", "#FFCB6B", "#FFF9E8", "#21170A"], ["Kung-Fu", "#FF8A27", "#FFF0D8", "#1C0B05"], ["Grime", "#C86BFF", "#FFF0FF", "#180B22"], ["Drill", "#FF3D4D", "#FFF2F3", "#18080A"], ["Ukraine", "#FFD83D", "#EAF4FF", "#0A1630"], ["DAK Gold", "#F5C400", "#FCFCFC", "#111111"]]
+make ROLES := [["arrow", [5, 4]], ["text", [24, 24]], ["busy", [24, 24]], ["link", [16, 8]], ["resize-diagonal", [24, 24]], ["precision", [24, 24]], ["forbidden", [24, 24]], ["move", [24, 24]], ["grab", [24, 24]], ["grabbing", [24, 24]], ["help", [5, 4]], ["resize-horizontal", [24, 24]], ["resize-vertical", [24, 24]], ["progress", [5, 4]]]
+make ALIASES := {"left_ptr": "arrow", "default": "arrow", "top_left_arrow": "arrow", "text": "text", "xterm": "text", "vertical-text": "text", "wait": "busy", "busy": "busy", "progress": "progress", "pointer": "link", "hand2": "link", "alias": "link", "copy": "link", "context-menu": "help", "help": "help", "dnd-ask": "help", "nwse-resize": "resize-diagonal", "nesw-resize": "resize-diagonal", "ne-resize": "resize-diagonal", "nw-resize": "resize-diagonal", "se-resize": "resize-diagonal", "sw-resize": "resize-diagonal", "crosshair": "precision", "cell": "precision", "not-allowed": "forbidden", "no-drop": "forbidden", "move": "move", "all-scroll": "move", "all-resize": "move", "grab": "grab", "openhand": "grab", "grabbing": "grabbing", "closedhand": "grabbing", "ew-resize": "resize-horizontal", "e-resize": "resize-horizontal", "w-resize": "resize-horizontal", "col-resize": "resize-horizontal", "ns-resize": "resize-vertical", "n-resize": "resize-vertical", "s-resize": "resize-vertical", "row-resize": "resize-vertical", "zoom-in": "link", "zoom-out": "link"}
+make SIZES := [24, 32, 48]
+make SUPERSAMPLE := 4
+craft rgba(value) {
+    yield (tuple(bytes["fromhex"](value["lstrip"]("#"))) + [255])
+}
+
+craft draw_icon(role, size, accent, fill, outline) {
+    make scale := SUPERSAMPLE
+    make image := Image["new"]("RGBA", [(size * scale), (size * scale)], [0, 0, 0, 0])
+    make draw := ImageDraw["Draw"](image)
+    # py-assign: a, f, o = (rgba(accent), rgba(fill), rgba(outline))
+    vary _tmp_assign := [rgba(accent), rgba(fill), rgba(outline)]
+    make a := _tmp_assign[0]
+    make f := _tmp_assign[1]
+    make o := _tmp_assign[2]
+    craft points(coords) {
+        yield "[(round(x * scale), round(y * scale)) for x, y in coords]"
+    }
+
+    craft line(coords, color, width) {
+        make _ := draw["line"](points(coords), color, max(1, round((width * scale))), "curve")
+    }
+
+    craft polygon(coords, color, stroke, width) {
+        make _ := draw["polygon"](points(coords), color)
+        make _ := draw["line"](points((coords + [coords[0]])), stroke, max(1, round((width * scale))), "curve")
+    }
+
+    craft ellipse(bounds, fill_color, stroke_color, width) {
+        make box := tuple("(round(v * scale) for v in bounds)")
+        make _ := draw["ellipse"](box, fill_color, stroke_color, pick(stroke_color, max(1, round((width * scale))), 1))
+    }
+
+    if (role in ["arrow", "help", "progress"]) {
+        make _ := polygon([[5, 4], [5, 40], [14, 30], [22, 45], [30, 41], [22, 27], [38, 27]], f, o, 3.6)
+        make _ := line([[7, 8], [7, 27]], a, 2)
+        make _ := ellipse([4.8, 2.8, 9.2, 7.2], a, o, 1)
+        if (role == "help") {
+            make _ := ellipse([29, 2, 46, 19], a, o, 2)
+            make _ := line([[34, 7], [35, 4], [39, 4], [41, 7], [40, 10], [37, 12], [37, 14]], o, 2)
+            make _ := ellipse([36, 16, 38, 18], o, o, 1)
+        } else {
+            if (role == "progress") {
+                each index in range(12) {
+                    vary angle := math["radians"]((index * 30))
+                    vary start := [(37 + (math["cos"](angle) * 3)), (37 + (math["sin"](angle) * 3))]
+                    vary end := [(37 + (math["cos"](angle) * 8)), (37 + (math["sin"](angle) * 8))]
+                    vary shade := (tuple(a[slice_range(0, 3)]) + [min(255, (70 + (index * 15)))])
+                    make _ := line([start, end], shade, 3)
+                }
+            }
+        }
+    } else {
+        if (role == "text") {
+            make _ := line([[14, 7], [34, 7]], o, 4)
+            make _ := line([[14, 41], [34, 41]], o, 4)
+            make _ := line([[24, 5], [24, 43]], o, 4)
+            make _ := line([[14, 7], [34, 7]], f, 1.8)
+            make _ := line([[14, 41], [34, 41]], f, 1.8)
+            make _ := line([[24, 5], [24, 43]], f, 1.8)
+            make _ := ellipse([20, 20, 28, 28], a, o, 1.2)
+        } else {
+            if (role == "busy") {
+                make _ := ellipse([5, 5, 43, 43], nothing, f, 1.5)
+                each index in range(12) {
+                    vary angle := math["radians"](((index * 30) - 90))
+                    vary start := [(24 + (math["cos"](angle) * 12)), (24 + (math["sin"](angle) * 12))]
+                    vary end := [(24 + (math["cos"](angle) * 19)), (24 + (math["sin"](angle) * 19))]
+                    vary shade := (tuple(a[slice_range(0, 3)]) + [min(255, (60 + (index * 16)))])
+                    make _ := line([start, end], shade, 4)
+                }
+            } else {
+                if (role in ["link", "grab", "grabbing"]) {
+                    if (role == "grabbing") {
+                        vary shape := [[9, 24], [14, 16], [19, 15], [24, 19], [28, 17], [34, 21], [41, 28], [41, 36], [35, 45], [17, 44], [10, 36]]
+                    } else {
+                        vary shape := [[12, 25], [7, 21], [4, 24], [6, 30], [16, 44], [34, 45], [42, 39], [43, 26], [40, 22], [36, 24], [35, 18], [31, 16], [28, 19], [27, 13], [23, 11], [20, 14], [20, 6], [16, 4], [13, 7]]
+                    }
+                    make _ := polygon(shape, f, o, 3.4)
+                    if (role == "grabbing") {
+                        make _ := line([[15, 27], [22, 23], [30, 25]], a, 2)
+                    } else {
+                        make _ := line([[16, 24], [16, 9]], a, 2)
+                        make _ := line([[24, 23], [24, 16]], a, 2)
+                        make _ := line([[32, 25], [32, 21]], a, 2)
+                    }
+                } else {
+                    if (role == "resize-diagonal") {
+                        make _ := line([[10, 38], [38, 10]], o, 6)
+                        make _ := line([[10, 38], [38, 10]], f, 2.4)
+                        make _ := line([[10, 26], [10, 38], [22, 38]], a, 2.2)
+                        make _ := line([[26, 10], [38, 10], [38, 22]], a, 2.2)
+                        make _ := ellipse([20.5, 20.5, 27.5, 27.5], a, o, 1)
+                    } else {
+                        if (role == "precision") {
+                            make _ := line([[24, 2], [24, 46]], o, 5)
+                            make _ := line([[2, 24], [46, 24]], o, 5)
+                            make _ := line([[24, 2], [24, 46]], f, 2)
+                            make _ := line([[2, 24], [46, 24]], f, 2)
+                            make _ := ellipse([10, 10, 38, 38], nothing, f, 2.3)
+                            make _ := ellipse([10, 10, 38, 38], nothing, a, 1.5)
+                            make _ := ellipse([20, 20, 28, 28], a, o, 1)
+                        } else {
+                            if (role == "forbidden") {
+                                make _ := ellipse([4, 4, 44, 44], nothing, o, 5)
+                                make _ := ellipse([4, 4, 44, 44], nothing, a, 2.8)
+                                make _ := line([[11, 11], [37, 37]], o, 7)
+                                make _ := line([[11, 11], [37, 37]], f, 2.5)
+                            } else {
+                                if (role == "move") {
+                                    make _ := line([[24, 8], [24, 40]], o, 5)
+                                    make _ := line([[8, 24], [40, 24]], o, 5)
+                                    make _ := line([[24, 8], [24, 40]], f, 2)
+                                    make _ := line([[8, 24], [40, 24]], f, 2)
+                                    make _ := polygon([[24, 3], [18, 12], [30, 12]], a, o, 1.2)
+                                    make _ := polygon([[24, 45], [18, 36], [30, 36]], a, o, 1.2)
+                                    make _ := polygon([[3, 24], [12, 18], [12, 30]], a, o, 1.2)
+                                    make _ := polygon([[45, 24], [36, 18], [36, 30]], a, o, 1.2)
+                                    make _ := ellipse([20, 20, 28, 28], f, o, 1)
+                                } else {
+                                    if (role in ["resize-horizontal", "resize-vertical"]) {
+                                        if (role == "resize-horizontal") {
+                                            make _ := line([[6, 24], [42, 24]], o, 5)
+                                            make _ := line([[6, 24], [42, 24]], f, 2)
+                                            make _ := polygon([[3, 24], [12, 17], [12, 31]], a, o, 1.2)
+                                            make _ := polygon([[45, 24], [36, 17], [36, 31]], a, o, 1.2)
+                                        } else {
+                                            make _ := line([[24, 6], [24, 42]], o, 5)
+                                            make _ := line([[24, 6], [24, 42]], f, 2)
+                                            make _ := polygon([[24, 3], [17, 12], [31, 12]], a, o, 1.2)
+                                            make _ := polygon([[24, 45], [17, 36], [31, 36]], a, o, 1.2)
+                                        }
+                                    } else {
+                                        # py-stmt: raise ValueError(role)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield image["resize"]([size, size], Image["Resampling"]["LANCZOS"])
+}
+
+craft xcursor_image_chunk(image, hotspot, nominal_size) {
+    # py-assign: width, height = image.size
+    vary _tmp_assign := image["size"]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make pixels := bytearray()
+    each _item in image["getdata"]() {
+        make _ := pixels["extend"](struct["pack"]("<I", bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("LShift", alpha, 24), bin_op("LShift", red, 16)), bin_op("LShift", green, 8)), blue)))
+    }
+    yield (struct["pack"]("<IIIIIIIII", 36, 4294770690, nominal_size, 1, width, height, hotspot[0], hotspot[1], 0) + pixels)
+}
+
+craft build_cursor_file(role, hotspot, palette) {
+    make chunks := []
+    each size in SIZES {
+        make point := [min((size - 1), round(((hotspot[0] * size) / 48))), min((size - 1), round(((hotspot[1] * size) / 48)))]
+        make _ := chunks["append"](xcursor_image_chunk(draw_icon(role, size), point, size))
+    }
+    make header := struct["pack"]("<4sIII", "b'Xcur'", 16, 65536, len(chunks))
+    vary offset := (16 + (12 * len(chunks)))
+    make toc := bytearray()
+    each _item in zip(SIZES, chunks) {
+        make _ := toc["extend"](struct["pack"]("<III", 4294770690, size, offset))
+        change offset := (offset + len(chunk))
+    }
+    yield ((header + toc) + "b''"["join"](chunks))
+}
+
+craft theme_folder(name) {
+    yield pick((name == "DAK Gold"), "DAK-Gold", ("DAK-" + name))
+}
+
+craft validate_with_libxcursor(sample) {
+    make library_name := ctypes["util"]["find_library"]("Xcursor")
+    if (not library_name) {
+        yield nothing
+    }
+    make library := ctypes["CDLL"](library_name)
+    # py-assign: library.XcursorFilenameLoadImage.argtypes = [ctypes.c_char_p, ctypes.c_int]
+    vary _tmp_assign := [ctypes["c_char_p"], ctypes["c_int"]]
+    # py-assign: library.XcursorFilenameLoadImage.restype = ctypes.c_void_p
+    change _tmp_assign := ctypes["c_void_p"]
+    # py-assign: library.XcursorImageDestroy.argtypes = [ctypes.c_void_p]
+    change _tmp_assign := [ctypes["c_void_p"]]
+    make image := library["XcursorFilenameLoadImage"](str(sample)["encode"](), 24)
+    if (not image) {
+        # py-stmt: raise RuntimeError('libXcursor rejected generated Xcursor data: ' + str(sample))
+    }
+    make _ := library["XcursorImageDestroy"](image)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--output-dir", Path, Path("/usr/share/icons"))
+    make args := parser["parse_args"]()
+    make _ := args["output_dir"]["mkdir"](true, true)
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-xcursor-')
+    make root := Path(temporary)
+    each _item in THEMES {
+        make theme_dir := (root / theme_folder(theme))
+        make cursors := (theme_dir / "cursors")
+        make _ := cursors["mkdir"](true)
+        make _ := (theme_dir / "index.theme")["write_text"]((("[Icon Theme]\\nName=DAK " + theme) + " Cursor Theme\\nComment=DAK Nexus pointer theme\\nInherits=Adwaita\\nDirectories=cursors\\n\\n[cursors]\\nSize=24\\nContext=Cursors\\nType=Fixed\\n"), "utf-8")
+        make palette := [accent, fill, outline]
+        each _item in ROLES {
+            make _ := (cursors / role)["write_bytes"](build_cursor_file(role, hotspot, palette))
+        }
+        each _item in ALIASES["items"]() {
+            make link := (cursors / alias)
+            if (link["exists"]() or link["is_symlink"]()) {
+                make _ := link["unlink"]()
+            }
+            make _ := link["symlink_to"](role)
+        }
+    }
+    each generated in root["iterdir"]() {
+        make destination := (args["output_dir"] / generated["name"])
+        make _ := shutil["copytree"](generated, destination, true)
+    }
+    make _ := validate_with_libxcursor((((root / "DAK-Nexus") / "cursors") / "left_ptr"))
+    emit text("Installed 16 DAK Xcursor themes with 14 roles and 3 raster sizes into") ++ " " ++ text(args["output_dir"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

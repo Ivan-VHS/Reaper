@@ -1,0 +1,181 @@
+# Converted from Python: integrated/Reaper/reaper/apps_cli.py
+# Target language: Reaper (.rpr)
+
+# Canonical CLI adapter for the first-party Reaper application suite.
+#
+# All CLI commands share one versioned result envelope. Application handlers remain
+# pure JSON-in/JSON-out services and are not duplicated by this transport layer.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .apps import ApplicationInputError, describe_app, list_apps, run_app
+make MAX_INPUT_BYTES := ((4 * 1024) * 1024)
+make MAX_OUTPUT_BYTES := ((16 * 1024) * 1024)
+make RESULT_SCHEMA := "reaper.application-command.v1"
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON number is not permitted: {value}')
+}
+
+craft _read_payload(path_text) {
+    if (path_text == "-") {
+        vary raw := sys["stdin"]["buffer"]["read"]((MAX_INPUT_BYTES + 1))
+    } else {
+        make path := Path(path_text)["expanduser"]()
+        if path["is_symlink"]() {
+            # py-stmt: raise ApplicationInputError('JSON input must not be a symbolic link')
+        }
+        make resolved := path["resolve"](true)
+        if (not resolved["is_file"]()) {
+            # py-stmt: raise ApplicationInputError('JSON input must be a regular file')
+        }
+        if (resolved["stat"]()["st_size"] > MAX_INPUT_BYTES) {
+            # py-stmt: raise ApplicationInputError(f'JSON input exceeds {MAX_INPUT_BYTES} bytes')
+        }
+        vary raw := resolved["read_bytes"]()
+    }
+    if (len(raw) > MAX_INPUT_BYTES) {
+        # py-stmt: raise ApplicationInputError(f'JSON input exceeds {MAX_INPUT_BYTES} bytes')
+    }
+    # py-try
+    make payload := json["loads"](raw["decode"]("utf-8"), _unique_object, _reject_constant)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'invalid UTF-8 JSON: {error}') from error
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ApplicationInputError('application input must be a JSON object')
+    }
+    yield payload
+}
+
+craft _encode(value) {
+    # py-try
+    make encoded := (json["dumps"](value, false, 2, false) + "\n")["encode"]("utf-8")
+    # py-except (TypeError, ValueError, OverflowError)
+    # py-stmt: raise ApplicationInputError(f'application result is not finite JSON: {error}') from error
+    if (len(encoded) > MAX_OUTPUT_BYTES) {
+        # py-stmt: raise ApplicationInputError(f'application output exceeds {MAX_OUTPUT_BYTES} bytes')
+    }
+    yield encoded
+}
+
+craft _write_output(path_text, value) {
+    make encoded := _encode(value)
+    if (path_text == "-") {
+        make _ := sys["stdout"]["buffer"]["write"](encoded)
+        yield nothing
+    }
+    make destination := Path(path_text)["expanduser"]()
+    if destination["is_symlink"]() {
+        # py-stmt: raise ApplicationInputError('JSON output must not be a symbolic link')
+    }
+    if (not destination["parent"]["is_dir"]()) {
+        # py-stmt: raise ApplicationInputError('JSON output parent directory must already exist')
+    }
+    if (destination["exists"]() and destination["is_dir"]()) {
+        # py-stmt: raise ApplicationInputError('JSON output path must not be a directory')
+    }
+    # py-assign: fd, temporary = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=str(destination.parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", str(destination["parent"]))
+    make fd := _tmp_assign[0]
+    make temporary := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(fd, 'wb')
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, destination)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield str(destination["resolve"]())
+}
+
+craft _success(command, data) {
+    make result := {"schema": RESULT_SCHEMA, "ok": true, "command": command, "data": data}
+    if (app_id != nothing) {
+        # py-assign: result['app_id'] = app_id
+        vary _tmp_assign := app_id
+    }
+    yield result
+}
+
+craft _failure(code, phase, message) {
+    make result := {"schema": RESULT_SCHEMA, "ok": false, "command": command, "error": {"code": code, "phase": phase, "message": message}}
+    if (app_id != nothing) {
+        # py-assign: result['app_id'] = app_id
+        vary _tmp_assign := app_id
+    }
+    yield result
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper apps", "First-party Reaper JSON application suite")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("list", "list available applications")
+    make describe := commands["add_parser"]("describe", "show one application contract")
+    make _ := describe["add_argument"]("app_id")
+    make execute := commands["add_parser"]("run", "run one application against a JSON object")
+    make _ := execute["add_argument"]("app_id")
+    make _ := execute["add_argument"]("--input", true, "PATH", "JSON input file, or '-' for stdin")
+    make _ := execute["add_argument"]("--output", "PATH", "write the result atomically to this path, or '-' for stdout")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    make app_id := getattr(args, "app_id", nothing)
+    # py-try
+    if (args["command"] == "list") {
+        vary data := list_apps()
+    } else {
+        if (args["command"] == "describe") {
+            vary data := describe_app(args["app_id"])
+        } else {
+            if (args["command"] == "run") {
+                make payload := _read_payload(args["input"])
+                vary data := run_app(args["app_id"], payload)
+                if args["output"] {
+                    make written := _write_output(args["output"], data)
+                    vary data := {"written": written, "result_schema": data["get"]("schema")}
+                }
+            } else {
+                make _ := parser["error"]("unsupported application command")
+                yield 2
+            }
+        }
+    }
+    make _ := sys["stdout"]["buffer"]["write"](_encode(_success(args["command"], data, app_id)))
+    yield 0
+    # py-except ApplicationInputError
+    vary failure := _failure("RPR-A0101", "validation", str(error), args["command"], app_id)
+    # py-except ValueError
+    vary failure := _failure("RPR-A0102", "decode", str(error), args["command"], app_id)
+    # py-except OSError
+    vary failure := _failure("RPR-A0103", "io", str(error), args["command"], app_id)
+    make _ := sys["stdout"]["buffer"]["write"](_encode(failure))
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,34 @@
+# OPlague bounded archive path policy v1.
+# Reaper source port of the path admission rules used by inspection._safe_archive_name.
+# This module validates names only. It never extracts or executes package content.
+
+export craft oplague_archive_path_valid(name) {
+    when kind(name) != "text" or size(name) == 0 or size(name) > 4096 {
+        yield false
+    }
+
+    make normalized := replace(name, "\\", "/")
+    when starts_with(normalized, "/") or contains(normalized, ":") {
+        yield false
+    }
+
+    vary segments := split(normalized, "/")
+    when ends_with(normalized, "/") {
+        change segments := take(segments, size(segments) - 1)
+    }
+    when size(segments) == 0 or size(segments) > 512 {
+        yield false
+    }
+
+    each segment in segments {
+        when segment == "" or segment == "." or segment == ".." {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft oplague_archive_operation_allowed(operation) {
+    yield kind(operation) == "text" and
+        (operation == "inspect" or operation == "hash" or operation == "compare")
+}

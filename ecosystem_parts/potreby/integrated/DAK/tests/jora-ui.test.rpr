@@ -1,0 +1,195 @@
+# Converted from JavaScript Module: integrated/DAK/tests/jora-ui.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { APPLICATION_NAME_POLICY, COMPONENTS, composeJoraRequest } from "../mora/jora.js";
+
+# mjs: test("Jora composes selected features into a deterministic product formula", () => {
+  make result := composeJoraRequest({
+    # mjs: components: ["text.editor", "audio.editor", "translation.workspace"],
+    # mjs: locales: ["en", "ru", "uk", "most"],
+    # mjs: preferredLocale: "ru"
+  # mjs: });
+  # mjs: assert.equal(result.name, "Documents, Media & Languages Workspace");
+  # mjs: assert.equal(result.formula, "Text Editor + Audio Editor + Translator");
+  # mjs: assert.deepEqual(result.request.components,
+    # mjs: ["text.editor", "audio.editor", "translation.workspace"]);
+  # mjs: assert.deepEqual(result.generatedLocales, ["en", "ru", "uk", "most"]);
+  # mjs: assert.equal(result.request.schema, "reaper.jora.request.v1");
+  # mjs: assert.equal(result.request.name, "Documents, Media & Languages Workspace");
+  # mjs: assert.equal(result.request.language_targets, "auto");
+  # mjs: assert.equal(result.request.name_style, "balanced");
+  # mjs: assert.deepEqual(result.request.graph, { topology: "auto", objective: "balanced", seed: "", variants: 4, variation: 50 });
+  # mjs: assert.equal(result.nameSuggestions.length, 4);
+  # mjs: assert.equal(result.nameSuggestions[0], "Docs / Audio / Translate Workspace");
+  # mjs: assert.equal(result.nameSuggestions[1], "Documents, Media & Languages Workspace");
+  # mjs: assert.equal(result.nameSuggestions[2], "Workspace for writing, audio editing & translation");
+  # mjs: assert.ok(result.nameSuggestions.every((label) => !/jora/i.test(label)));
+# mjs: });
+
+# mjs: test("Jora can mark additional compiler targets as pending adapters", () => {
+  make result := composeJoraRequest({
+    # mjs: components: ["text.editor", "translation.workspace"],
+    # mjs: locales: ["ru", "uk"],
+    # mjs: preferredLocale: "ru",
+    # mjs: languageTargets: ["java", "typescript"]
+  # mjs: });
+  # mjs: assert.deepEqual(result.languageTargets, ["reaper", "java", "typescript"]);
+  # mjs: assert.deepEqual(result.pendingTargets, ["java", "typescript"]);
+  # mjs: assert.deepEqual(result.request.language_targets, ["reaper", "java", "typescript"]);
+# mjs: });
+
+# mjs: test("Jora generates independent application names while allowing a locale subset", () => {
+  make result := composeJoraRequest({
+    # mjs: components: ["text.editor"],
+    # mjs: locales: ["uk"],
+    # mjs: preferredLocale: "uk"
+  # mjs: });
+  # mjs: assert.equal(result.name, "Documents Workspace");
+  # mjs: assert.equal(result.formula, "Text Editor");
+  # mjs: assert.deepEqual(result.request.locales, ["uk"]);
+# mjs: });
+
+# mjs: test("Jora allows graph topology, variant count and variation to be selected", () => {
+  make result := composeJoraRequest({
+    # mjs: components: ["text.editor", "translation.workspace"],
+    # mjs: locales: ["ru"],
+    # mjs: preferredLocale: "ru",
+    # mjs: graphTopology: "event_driven",
+    # mjs: graphVariants: 2,
+    # mjs: graphVariation: 80,
+    # mjs: graphObjective: "modularity",
+    # mjs: graphSeed: "user-seed-42",
+    # mjs: nameStyle: "descriptive"
+  # mjs: });
+  # mjs: assert.equal(result.request.name, "Workspace for writing & translation");
+  # mjs: assert.equal(result.request.name_style, "descriptive");
+  # mjs: assert.deepEqual(result.request.graph, {
+    # mjs: topology: "event_driven", objective: "modularity", seed: "user-seed-42", variants: 2, variation: 80
+  # mjs: });
+  # mjs: assert.equal(result.graphPlan.topologyLabel, "Событийная архитектура");
+  # mjs: assert.equal(result.graphPlan.objectiveLabel, "Модульность");
+  # mjs: assert.equal(result.graphPlan.variants, 2);
+  # mjs: assert.equal(result.graphPlan.seed, "user-seed-42");
+# mjs: });
+
+# mjs: test("Jora rejects unsupported graph and naming options", () => {
+  make base := { components: ["text.editor"], locales: ["en"] }
+  # mjs: assert.throws(() => composeJoraRequest({ ...base, graphTopology: "random" }), /Unsupported Jora graph topology/);
+  # mjs: assert.throws(() => composeJoraRequest({ ...base, graphObjective: "random" }), /Unsupported Jora graph objective/);
+  # mjs: assert.throws(() => composeJoraRequest({ ...base, graphVariants: 7 }), /from 1 to 6/);
+  # mjs: assert.throws(() => composeJoraRequest({ ...base, graphVariation: 101 }), /from 0 to 100/);
+  # mjs: assert.throws(() => composeJoraRequest({ ...base, nameStyle: "invented" }), /Unsupported Jora naming style/);
+  # mjs: assert.throws(() => composeJoraRequest({ ...base, graphSeed: "x".repeat(65) }), /exceeds 64/);
+# mjs: });
+
+# mjs: test("Jora accepts independent product names and rejects the platform name as an app name", () => {
+  make named := composeJoraRequest({
+    # mjs: name: "Sonaris",
+    # mjs: components: ["audio.editor"],
+    # mjs: locales: ["en"]
+  # mjs: });
+  # mjs: assert.equal(named.name, "Sonaris");
+  # mjs: assert.equal(named.request.name, "Sonaris");
+  # mjs: assert.equal(named.request.application_name_policy, APPLICATION_NAME_POLICY);
+  # mjs: assert.equal(named.applicationNamePolicy, APPLICATION_NAME_POLICY);
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: name: "Jora Audio",
+    # mjs: components: ["audio.editor"],
+    # mjs: locales: ["en"]
+  # mjs: }), /must not contain the platform name Jora/);
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: name: "myjOrAapp",
+    # mjs: components: ["audio.editor"],
+    # mjs: locales: ["en"]
+  # mjs: }), /must not contain the platform name Jora/);
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: name: "ＪＯＲＡ Suite",
+    # mjs: components: ["audio.editor"],
+    # mjs: locales: ["en"]
+  # mjs: }), /must not contain the platform name Jora/);
+# mjs: });
+
+# mjs: test("maximum component compositions keep all independent names within 80 characters", () => {
+  make result := composeJoraRequest({
+    # mjs: components: Object.keys(COMPONENTS),
+    # mjs: locales: ["en"]
+  # mjs: });
+  # mjs: assert.ok(result.name.length <= 80);
+  # mjs: assert.ok(result.nameSuggestions.every((name) => name.length <= 80));
+  # mjs: assert.ok(result.nameSuggestions.every((name) => !/jora/i.test(name)));
+# mjs: });
+
+# mjs: test("Jora rejects an empty feature selection and unknown components", () => {
+  # mjs: assert.throws(() => composeJoraRequest({ components: [], locales: ["en"] }));
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: components: ["text.editor", "unknown.pack"], locales: ["en"]
+  # mjs: }), /Unknown Jora component/);
+# mjs: });
+
+# mjs: test("Jora rejects duplicate components, locales and invalid primary locale", () => {
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: components: ["text.editor", "text.editor"], locales: ["en"]
+  # mjs: }), /Duplicate Jora component/);
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: components: ["text.editor"], locales: ["en", "en"]
+  # mjs: }), /Duplicate interface language/);
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: components: ["text.editor"], locales: ["en"], preferredLocale: "ru"
+  # mjs: }), /primary language/);
+# mjs: });
+
+# mjs: test("Jora bounds metadata before exporting a request", () => {
+  # mjs: assert.throws(() => composeJoraRequest({
+    # mjs: name: "x".repeat(81), components: ["text.editor"], locales: ["en"]
+  # mjs: }), /exceeds 80/);
+# mjs: });
+
+
+# mjs: test("Jora exposes the 21 canonical capability packs used by Reaper", () => {
+  # mjs: assert.equal(Object.keys(COMPONENTS).length, 21);
+  # mjs: assert.ok(COMPONENTS["subtitle.editor"]);
+  # mjs: assert.ok(COMPONENTS["knowledge.graph"]);
+  # mjs: assert.ok(Object.values(COMPONENTS).every((component) => component.description && component.domain));
+# mjs: });
+
+# mjs: test("Jora composes a 13-component formula without duplicating components", () => {
+  make components := [
+    # mjs: "text.editor", "audio.editor", "translation.workspace", "subtitle.editor",
+    # mjs: "notes.workspace", "task.board", "calendar.scheduler", "speech.synthesis",
+    # mjs: "speech.recognition", "code.editor", "spreadsheet.editor", "image.editor",
+    # mjs: "video.editor"
+  # mjs: ];
+  make result := composeJoraRequest({
+    # mjs: components, locales: ["en", "ru"], preferredLocale: "ru",
+    # mjs: graphTopology: "plugin_mesh", graphVariants: 3, graphObjective: "extensibility"
+  # mjs: });
+  # mjs: assert.equal(result.request.components.length, 13);
+  # mjs: assert.equal(result.request.language_targets, "auto");
+  # mjs: assert.equal(result.request.graph.topology, "plugin_mesh");
+  # mjs: assert.ok(result.nameSuggestions.every((label) => !/jora/i.test(label)));
+# mjs: });
+
+# mjs: test("Jora accepts all 21 registered packs within the bounded formula limit", () => {
+  make result := composeJoraRequest({
+    # mjs: components: Object.keys(COMPONENTS), locales: ["ru"], preferredLocale: "ru",
+    # mjs: graphVariants: 1, graphTopology: "hybrid"
+  # mjs: });
+  # mjs: assert.equal(result.request.components.length, 21);
+# mjs: });
+
+
+# mjs: test("Jora accepts every topology and objective offered by the live UI", () => {
+  make base := { components: ["text.editor"], locales: ["en"] }
+  # mjs: for (const topology of ["auto", "layered", "pipeline", "hub_spoke", "plugin_mesh", "event_driven", "hybrid"]) {
+    make result := composeJoraRequest({ ...base, graphTopology: topology })
+    # mjs: assert.equal(result.request.graph.topology, topology);
+    # mjs: assert.ok(result.graphPlan.topologyLabel);
+  }
+  # mjs: for (const objective of ["balanced", "low_latency", "modularity", "extensibility", "minimal_complexity"]) {
+    make result := composeJoraRequest({ ...base, graphObjective: objective })
+    # mjs: assert.equal(result.request.graph.objective, objective);
+    # mjs: assert.ok(result.graphPlan.objectiveLabel);
+  }
+# mjs: });

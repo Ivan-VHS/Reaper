@@ -1,0 +1,111 @@
+# Converted from Python: tests/test_dak_device_loader.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.dak_device_loader import LoaderError, _safe_asset_name, get_profile, list_targets, load_catalog, parse_checksum, select_release_asset
+# class DakDeviceLoaderTests(unittest.TestCase)
+craft DakDeviceLoaderTests__setUp(self) {
+    # py-assign: self.catalog = load_catalog()
+    vary _tmp_assign := load_catalog()
+}
+
+craft DakDeviceLoaderTests__test_catalog_declares_only_bounded_delivery_profiles(self) {
+    make rows := list_targets(self["catalog"])
+    make target_ids := "{row['target'] for row in rows}"
+    make _ := self["assertIn"]("desktop-x86_64", target_ids)
+    make _ := self["assertIn"]("browser-pwa", target_ids)
+    make _ := self["assertIn"]("android-companion", target_ids)
+    make _ := self["assertIn"]("native-phone-os", target_ids)
+    make phone_os := get_profile(self["catalog"], "dak-anthem", "native-phone-os")
+    make _ := self["assertEqual"](phone_os["support"], "unsupported")
+    make _ := self["assertEqual"](phone_os["delivery"], "firmware-image")
+}
+
+craft DakDeviceLoaderTests__test_dak_image_is_scoped_to_x86_64_bios_and_uefi(self) {
+    make profile := get_profile(self["catalog"], "dak", "desktop-x86_64")
+    make _ := self["assertEqual"](profile["architectures"], ["x86_64"])
+    make _ := self["assertEqual"](set(profile["firmware"]), ["bios", "uefi"])
+    make _ := self["assertEqual"](profile["support"], "experimental")
+}
+
+craft DakDeviceLoaderTests__test_android_profile_is_pending_until_a_signed_release_asset_exists(self) {
+    make profile := get_profile(self["catalog"], "dak-anthem", "android-companion")
+    make _ := self["assertEqual"](profile["support"], "release-pending")
+    make _ := self["assertEqual"](profile["minimum_android_api"], 26)
+    make _ := self["assertEqual"](set(profile["architectures"]), ["arm64-v8a", "x86_64"])
+}
+
+craft DakDeviceLoaderTests__test_checksum_sidecar_with_filename(self) {
+    make digest := ("a" * 64)
+    make _ := self["assertEqual"](parse_checksum(text(digest) ++ "  bundle.iso.zst\n", "bundle.iso.zst"), digest)
+}
+
+craft DakDeviceLoaderTests__test_checksum_sidecar_accepts_digest_only(self) {
+    make digest := ("e" * 64)
+    make _ := self["assertEqual"](parse_checksum(digest, "bundle.iso.zst", true), digest)
+}
+
+craft DakDeviceLoaderTests__test_checksum_manifest_selects_exact_asset(self) {
+    make first := ("b" * 64)
+    make second := ("c" * 64)
+    make content := text(first) ++ "  unrelated.zip\n" ++ text(second) ++ " *DAK-ANTHEM-test-android.apk\n"
+    make _ := self["assertEqual"](parse_checksum(content, "DAK-ANTHEM-test-android.apk"), second)
+}
+
+craft DakDeviceLoaderTests__test_checksum_manifest_rejects_unlabeled_digest(self) {
+    # py-with: self.assertRaises(LoaderError)
+    make _ := parse_checksum(("f" * 64), "wanted.apk")
+}
+
+craft DakDeviceLoaderTests__test_checksum_without_matching_filename_is_rejected(self) {
+    # py-with: self.assertRaises(LoaderError)
+    make _ := parse_checksum(text(("d" * 64)) ++ "  another-file.zip\n", "wanted.zip")
+}
+
+craft DakDeviceLoaderTests__test_release_selector_skips_source_only_preview(self) {
+    make profile := get_profile(self["catalog"], "dak", "desktop-x86_64")
+    make releases := [{"tag_name": "preview-current", "draft": false, "prerelease": true, "assets": []}, {"tag_name": "image-preview", "draft": false, "prerelease": false, "assets": [{"name": "DuckOS-4GiB-2026-11-25-x86_64.iso.zst", "browser_download_url": "https://github.com/Ivan-VHS/DAK/releases/download/test/image.zst"}]}]
+    make selected := select_release_asset(releases, profile)
+    make _ := self["assertIsNotNone"](selected)
+    # py-stmt: assert selected is not None
+    make _ := self["assertEqual"](selected[0]["tag_name"], "image-preview")
+}
+
+craft DakDeviceLoaderTests__test_release_selector_skips_prerelease_by_default(self) {
+    make profile := get_profile(self["catalog"], "dak", "desktop-x86_64")
+    make release := {"tag_name": "nightly", "draft": false, "prerelease": true, "assets": [{"name": "DuckOS-4GiB-2026-11-25-x86_64.iso.zst", "browser_download_url": "https://github.com/Ivan-VHS/DAK/releases/download/test/image.zst"}]}
+    make _ := self["assertIsNone"](select_release_asset([release], profile))
+}
+
+craft DakDeviceLoaderTests__test_asset_name_must_not_contain_paths(self) {
+    # py-with: self.assertRaises(LoaderError)
+    make _ := _safe_asset_name("../image.iso")
+    # py-with: self.assertRaises(LoaderError)
+    make _ := _safe_asset_name("nested/image.iso")
+}
+
+craft DakDeviceLoaderTests__test_download_never_overwrites_an_existing_destination(self) {
+    # py-import: from tools.dak_device_loader import download_verified_asset
+    # py-with: tempfile.TemporaryDirectory()
+    make output := Path(directory)
+    make existing := (output / "image.iso.zst")
+    make _ := existing["write_bytes"]("b'keep-me'")
+    make asset := {"name": "image.iso.zst", "browser_download_url": "https://github.com/Ivan-VHS/DAK/releases/download/test/image.iso.zst"}
+    # py-with: self.assertRaises(LoaderError)
+    make _ := download_verified_asset(asset, ("0" * 64), output, 1024)
+    make _ := self["assertEqual"](existing["read_bytes"](), "b'keep-me'")
+}
+
+craft DakDeviceLoaderTests__test_unsupported_and_unknown_profiles_are_not_replaced_by_guesses(self) {
+    # py-with: self.assertRaises(LoaderError)
+    make _ := get_profile(self["catalog"], "dak-anthem", "arbitrary-phone")
+    # py-with: self.assertRaises(LoaderError)
+    make _ := get_profile(self["catalog"], "unknown-product", "desktop-x86_64")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

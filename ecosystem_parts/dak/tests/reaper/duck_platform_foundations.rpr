@@ -1,0 +1,198 @@
+# Reaper contract tests for Duck's OS and game-platform surface.
+import "../../kernel/reaper-heritage/duck_platform_registry.rpr" as platform
+import "../../kernel/reaper-heritage/duck_platform_snapshots.rpr" as snapshots
+import "../../kernel/reaper-heritage/duck_platform_dabi64.rpr" as platform_dabi64
+
+assert(platform["duck_platform_domain_count"]() == 24, "all platform domains are present")
+assert(platform["duck_platform_catalog_valid"](), "domain registry is valid")
+assert(platform["duck_platform_domain_count_by_maturity"]("native-provider-evidence") == 5, "five domains carry bounded native provider evidence")
+assert(platform["duck_platform_domain_count_by_maturity"]("contract-only") == 19, "remaining domains are contract surfaces")
+
+assert(platform["duck_platform_domain_find"]("boot")[0] == "OK", "boot domain exists")
+assert(platform["duck_platform_domain_find"]("memory")[0] == "OK", "memory domain exists")
+assert(platform["duck_platform_domain_find"]("services")[0] == "OK", "system services and apps domain exists")
+assert(platform["duck_platform_domain_find"]("configuration")[0] == "OK", "system registry and configuration domain exists")
+assert(platform["duck_platform_domain_find"]("network")[0] == "OK", "network domain exists")
+assert(platform["duck_platform_domain_find"]("gaming")[0] == "OK", "game runtime domain exists")
+assert(platform["duck_platform_domain_find"]("rendering")[0] == "OK", "rendering domain exists")
+assert(platform["duck_platform_domain_find"]("not-a-domain")[0] == "ERR", "unknown domain is rejected")
+
+assert(platform_dabi64["duck_platform_dabi64_domain_code"]("boot") == 1, "boot domain has stable DABI64 code")
+assert(platform_dabi64["duck_platform_dabi64_domain_code"]("memory") == 3, "memory domain has stable DABI64 code")
+assert(platform_dabi64["duck_platform_dabi64_domain_code"]("network") == 11, "network domain has stable DABI64 code")
+assert(platform_dabi64["duck_platform_dabi64_domain_code"]("services") == 5, "services domain has stable DABI64 code")
+assert(platform_dabi64["duck_platform_dabi64_domain_code"]("configuration") == 6, "configuration domain has stable DABI64 code")
+
+make native_boot_result := [1, 1, 31, 1, 7, 1, 2, 1, 1, 1, 1, 12]
+make native_memory_result := [1, 3, 32, 1, 6, 5, 4, 1, 257, 262, 4096, 0]
+make native_network_result := [1, 11, 33, 1, 6, 8, 2, 10, 4, 1, 1, 0]
+make bad_native_boot_result := [1, 1, 31, 1, 7, 1, 2, 1, 0, 1, 1, 12]
+make bad_native_memory_result := [1, 3, 32, 1, 6, 5, 4, 0, 257, 262, 4096, 0]
+make bad_native_network_result := [1, 11, 33, 1, 6, 8, 9, 10, 4, 1, 1, 0]
+make native_services_result := [1, 5, 34, 1, 6, 3, 3, 0, 0, 1, 2, 0]
+make bad_native_services_result := [1, 5, 34, 1, 6, 3, 4, 0, 0, 1, 2, 0]
+make native_configuration_result := [1, 6, 35, 1, 6, 1, 2, 2, 0, 1, 2, 0]
+make bad_native_configuration_result := [1, 6, 35, 1, 6, 1, 2, 2, 3, 1, 2, 0]
+assert(platform_dabi64["duck_platform_dabi64_result_valid"]("boot", 31, native_boot_result), "native boot result matches the DABI64 contract")
+assert(platform_dabi64["duck_platform_dabi64_result_valid"]("memory", 32, native_memory_result), "native frame allocator result matches the DABI64 contract")
+assert(platform_dabi64["duck_platform_dabi64_result_valid"]("network", 33, native_network_result), "native firewall result matches the DABI64 contract")
+assert(not platform_dabi64["duck_platform_dabi64_result_valid"]("boot", 31, bad_native_boot_result), "DABI64 boot result rejects failed initramfs validation")
+assert(not platform_dabi64["duck_platform_dabi64_result_valid"]("memory", 32, bad_native_memory_result), "DABI64 memory result rejects inconsistent page accounting")
+assert(not platform_dabi64["duck_platform_dabi64_result_valid"]("network", 33, bad_native_network_result), "DABI64 network result rejects over-capacity firewall rules")
+assert(platform_dabi64["duck_platform_dabi64_result_valid"]("services", 34, native_services_result), "DABI64 service result matches the native registry contract")
+assert(not platform_dabi64["duck_platform_dabi64_result_valid"]("services", 34, bad_native_services_result), "DABI64 service result rejects impossible running counts")
+assert(platform_dabi64["duck_platform_dabi64_result_valid"]("configuration", 35, native_configuration_result), "DABI64 config result matches the versioned store contract")
+assert(not platform_dabi64["duck_platform_dabi64_result_valid"]("configuration", 35, bad_native_configuration_result), "DABI64 config result rejects invalid entry counts")
+assert(not platform_dabi64["duck_platform_dabi64_result_valid"]("memory", 99, native_memory_result), "DABI64 result request id must match")
+
+
+assert(platform["duck_platform_capability_present"](["system.memory.read"], "system.memory.read"), "exact capability is accepted")
+assert(not platform["duck_platform_capability_present"]([], "system.memory.read"), "missing capability is rejected")
+
+make admitted := platform["duck_platform_request_admit"]("memory", ["system.memory.read"], 1, 1, 48)
+make denied := platform["duck_platform_request_admit"]("memory", [], 2, 1, 48)
+make bad_sequence := platform["duck_platform_request_admit"]("memory", ["system.memory.read"], 3, 0, 48)
+make oversized := platform["duck_platform_request_admit"]("memory", ["system.memory.read"], 4, 1, 65537)
+assert(admitted[0] == "native-adapter-required", "valid request receives a bounded envelope")
+assert(denied[0] == "DENY", "missing capability is denied")
+assert(bad_sequence[0] == "DENY", "zero sequence is denied")
+assert(oversized[0] == "DENY", "oversized request is denied")
+
+make boot := [1, "x86_64", "UEFI", "kernel", true, true, true]
+make bad_boot := [1, "x86_64", "UEFI", "kernel", false, true, true]
+assert(snapshots["duck_platform_snapshot_valid"]("boot", boot), "valid boot handoff snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("boot", bad_boot), "invalid boot handoff is rejected")
+
+make kernel := [1, 64, 128, 0, 3, 0]
+make bad_kernel := [1, 64, 128, 3, 3, 0]
+assert(snapshots["duck_platform_snapshot_valid"]("kernel", kernel), "kernel ABI and protection rings are consistent")
+assert(not snapshots["duck_platform_snapshot_valid"]("kernel", bad_kernel), "wrong kernel ring is rejected")
+
+make memory := [5, 4, 1, 257, 262, 4096]
+make bad_memory := [5, 4, 0, 257, 262, 4096]
+assert(snapshots["duck_platform_snapshot_valid"]("memory", memory), "frame accounting snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("memory", bad_memory), "inconsistent frame accounting is rejected")
+
+make process := [8, 12, 4, 3, 8, 1000]
+make bad_process := [8, 12, 4, 3, 9, 1000]
+assert(snapshots["duck_platform_snapshot_valid"]("process", process), "scheduler snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("process", bad_process), "running thread count cannot exceed CPU count")
+
+make filesystem := [4, 1, 22, 0, 1, 3]
+make bad_filesystem := [4, 0, 22, 0, 1, 3]
+assert(snapshots["duck_platform_snapshot_valid"]("filesystem", filesystem), "VFS mount snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("filesystem", bad_filesystem), "root mount invariant is enforced")
+
+make services_catalog := [18, 16, 1, 0, 0, 7]
+make bad_services_catalog := [18, 17, 2, 0, 0, 7]
+assert(snapshots["duck_platform_snapshot_valid"]("services", services_catalog), "service and system application snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("services", bad_services_catalog), "running and failed services cannot exceed service count")
+
+make configuration_catalog := [1, 4, 160, 0, 0, 160]
+make bad_configuration_catalog := [1, 4, 160, 161, 0, 160]
+assert(snapshots["duck_platform_snapshot_valid"]("configuration", configuration_catalog), "system registry snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("configuration", bad_configuration_catalog), "invalid configuration entries cannot exceed total entries")
+
+make device := [8, 6, 1, 5, 4, 1]
+make bad_device := [8, 6, 1, 7, 4, 1]
+assert(snapshots["duck_platform_snapshot_valid"]("device", device), "device fabric snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("device", bad_device), "IRQ registrations cannot exceed bound devices")
+
+make network := [2, 4, 16, 8, 3, 0]
+make bad_network := [2, 4, 16, 2, 3, 1]
+assert(snapshots["duck_platform_snapshot_valid"]("network", network), "firewall policy snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("network", bad_network), "invalid or over-capacity firewall rules are rejected")
+
+make services := [3, 3, 0, 0, 1, 2]
+make bad_services := [3, 4, 0, 0, 1, 2]
+assert(snapshots["duck_platform_snapshot_valid"]("services", services), "native service registry snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("services", bad_services), "running services cannot exceed registered services")
+
+make configuration := [1, 2, 2, 0, 1, 2]
+make bad_configuration := [1, 2, 2, 3, 1, 2]
+assert(snapshots["duck_platform_snapshot_valid"]("configuration", configuration), "versioned configuration snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("configuration", bad_configuration), "invalid configuration entries cannot exceed total entries")
+
+make security := [1, 100, 5, 0, 12, true]
+make bad_security := [1, 100, 5, 1, 12, true]
+assert(snapshots["duck_platform_snapshot_valid"]("security", security), "default-deny security snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("security", bad_security), "unsigned driver count must be zero")
+
+make graphics := [1920, 1080, 144000, 3, 10000, 12]
+make bad_graphics := [1920, 1080, 144000, 1, 10000, 12]
+assert(snapshots["duck_platform_snapshot_valid"]("graphics", graphics), "display and present snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("graphics", bad_graphics), "invalid swapchain buffer count is rejected")
+
+make desktop := [14, 1, 1250, "duck-noir", "Mora"]
+make bad_desktop := [14, 2, 1250, "duck-noir", "Mora"]
+assert(snapshots["duck_platform_snapshot_valid"]("desktop", desktop), "Mora session snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("desktop", bad_desktop), "focused windows cannot exceed window count")
+
+make compatibility := [true, true, true, true]
+make bad_compatibility := [true, false, true, false]
+assert(snapshots["duck_platform_snapshot_valid"]("compatibility", compatibility), "foreign runtime requires sandbox")
+assert(not snapshots["duck_platform_snapshot_valid"]("compatibility", bad_compatibility), "compatibility runtime without sandbox is rejected")
+
+make gaming := [144, 6944, 9000, 8000, 60]
+make bad_gaming := [144, 6944, 6000, 8000, 60]
+assert(snapshots["duck_platform_snapshot_valid"]("gaming", gaming), "game timing snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("gaming", bad_gaming), "p99 frame time cannot be below average frame time")
+
+make rendering := [900, 100, 512, 1048576, 2]
+make bad_rendering := [900, 100, 512, 1048576, 5]
+assert(snapshots["duck_platform_snapshot_valid"]("rendering", rendering), "shader cache and frame queue snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("rendering", bad_rendering), "render queue depth is bounded")
+
+make audio := [48000, 128, 2, 0, 8192]
+make bad_audio := [48000, 0, 2, 0, 8192]
+assert(snapshots["duck_platform_snapshot_valid"]("audio", audio), "audio buffer snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("audio", bad_audio), "zero-frame audio buffer is rejected")
+
+make input := [3, 1000, 120, 4, 0]
+make bad_input := [3, 10000, 120, 4, 0]
+assert(snapshots["duck_platform_snapshot_valid"]("input", input), "HID and controller snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("input", bad_input), "polling rate above 8000 Hz is rejected")
+
+make power := [8, 4200, 78000, 100000, false]
+make bad_power := [8, 4200, 120000, 100000, false]
+assert(snapshots["duck_platform_snapshot_valid"]("power", power), "power and thermal snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("power", bad_power), "over-limit temperature requires throttling")
+
+make observability := [1000, 12, 2, 0]
+make bad_observability := [1000, 1001, 2, 0]
+assert(snapshots["duck_platform_snapshot_valid"]("observability", observability), "event and crash telemetry snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("observability", bad_observability), "dropped events cannot exceed event count")
+
+make packages := [120, 400, 15, 8, true]
+make bad_packages := [120, 400, 401, 8, true]
+assert(snapshots["duck_platform_snapshot_valid"]("packages", packages), "package and rollback snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("packages", bad_packages), "pending updates cannot exceed available updates")
+
+make virtualization := [2, 8, 2, true, true]
+make bad_virtualization := [2, 2050, 2, true, true]
+assert(snapshots["duck_platform_snapshot_valid"]("virtualization", virtualization), "isolated VM snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("virtualization", bad_virtualization), "vCPU allocation is bounded by VM count")
+
+make accessibility := [8, 4, true, true, true]
+make bad_accessibility := [0, 4, true, true, true]
+assert(snapshots["duck_platform_snapshot_valid"]("accessibility", accessibility), "localization and accessibility snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("accessibility", bad_accessibility), "at least one locale must be present")
+
+make realtime := [0, 25000, true, 0]
+make bad_realtime := [0, 25000, false, 0]
+assert(snapshots["duck_platform_snapshot_valid"]("realtime", realtime), "watchdog-backed real-time snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("realtime", bad_realtime), "watchdog must be enabled")
+
+make toolchain := [1, "ELF64", true, "x86_64-sse2"]
+make bad_toolchain := [1, "PDF", true, "x86_64-sse2"]
+assert(snapshots["duck_platform_snapshot_valid"]("toolchain", toolchain), "DABI64 toolchain snapshot is accepted")
+assert(not snapshots["duck_platform_snapshot_valid"]("toolchain", bad_toolchain), "unknown object format is rejected")
+
+make authorized_memory := snapshots["duck_platform_snapshot_check"]("memory", ["system.memory.read"], 20, 1, 48, memory)
+make unauthorized_memory := snapshots["duck_platform_snapshot_check"]("memory", [], 21, 1, 48, memory)
+make malformed_memory := snapshots["duck_platform_snapshot_check"]("memory", ["system.memory.read"], 22, 1, 48, bad_memory)
+assert(authorized_memory[0] == "validated-provider-snapshot", "authorized bounded snapshot is validated")
+assert(unauthorized_memory[0] == "DENY", "snapshot validation does not bypass capability admission")
+assert(malformed_memory[0] == "DENY", "malformed native snapshot is rejected")
+
+emit "DUCK_PLATFORM_FOUNDATIONS:PASS"

@@ -1,0 +1,196 @@
+# Converted from C#: engines/Ventu.MusicEngine/Engine/MusicGenerationEngine.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text.Json;
+# cs: using Ventu.MusicEngine.Audio;
+# cs: using Ventu.MusicEngine.Composition;
+# cs: using Ventu.MusicEngine.Contracts;
+# cs: using Ventu.MusicEngine.Core;
+# cs: using Ventu.MusicEngine.Export;
+# cs: using VentuCore.Audio;
+
+# cs: namespace Ventu.MusicEngine.Engine;
+
+# cs: public sealed class MusicGenerationEngine
+# cs: {
+    # cs: public const string EngineVersion = "0.1.0";
+
+    craft Generate(request, cancellationToken) {
+    # cs: {
+        vary errors := request.Validate()
+        # cs: if (errors.Count > 0)
+            # cs: throw new ArgumentException(string.Join(Environment.NewLine, errors));
+
+        # cs: cancellationToken.ThrowIfCancellationRequested();
+        vary conditioning := PromptConditioner.Condition(request)
+        vary plan := SongComposer.Compose(request, conditioning)
+        # cs: cancellationToken.ThrowIfCancellationRequested();
+        vary audioConfig := new AudioEngineConfig(request.SampleRate, Channels: 2)
+        # cs: {
+            # cs: MaxBlockFrames = request.DspMaxBlockFrames,
+            # cs: SaturationDrive = request.SaturationDrive,
+            # cs: SaturationPoint = request.SaturationPoint,
+            # cs: HysteresisWidth = request.HysteresisWidth,
+            # cs: SaturationOutputGain = request.SaturationOutputGain,
+            # cs: SaturationMix = request.SaturationMix,
+            # cs: SaturationOversampleFactor = request.SaturationOversampleFactor,
+            # cs: CompressorThresholdDb = request.CompressorThresholdDb,
+            # cs: CompressorRatio = request.CompressorRatio,
+            # cs: CompressorMix = request.CompressorMix,
+            # cs: CompressorAttackMs = request.CompressorAttackMs,
+            # cs: CompressorReleaseMs = request.CompressorReleaseMs
+        }
+        vary rendered := TrackRenderer.Render(
+            # cs: plan, request.Seed, request.MasterCeilingDbfs, audioConfig);
+
+        vary outputDirectory := Path.GetFullPath(request.OutputDirectory)
+        # cs: if (File.Exists(outputDirectory))
+            # cs: throw new IOException("The output path is an existing file.");
+        # cs: if (Directory.Exists(outputDirectory) && Directory.EnumerateFileSystemEntries(outputDirectory).Any())
+            # cs: throw new IOException("The output directory must be empty; Ventu will not overwrite an existing song.");
+        vary parentDirectory := Path.GetDirectoryName(outputDirectory)
+            # cs: ?? throw new IOException("The output directory has no parent.");
+        # cs: Directory.CreateDirectory(parentDirectory);
+
+        vary stagingDirectory := outputDirectory + ".staging-" + Guid.NewGuid().ToString("N")
+        # cs: Directory.CreateDirectory(stagingDirectory);
+        vary warnings := new List<string>
+        # cs: {
+            # cs: "No pretrained neural audio weights are bundled. This run uses Ventu's deterministic local composition and DSP synthesizer.",
+            # cs: "The vocal stem is a formant-based singing prototype, not a neural voice clone or natural-language singer.",
+            # cs: "The technical renderer is reproducible by seed; this does not imply learned musical semantics or Suno-level perceptual quality."
+        }
+
+        # cs: try
+        # cs: {
+            vary masterPath := Path.Combine(stagingDirectory, "master.wav")
+            # cs: if (request.ExportPcm24)
+                # cs: WaveWriter.WritePcm24(masterPath, rendered.MasterInterleaved, 2,
+                    # cs: request.SampleRate, request.Seed);
+            # cs: else
+                # cs: WaveWriter.WritePcm16(masterPath, rendered.MasterInterleaved, 2,
+                    # cs: request.SampleRate, request.Seed);
+
+            vary stemPaths := new List<string>()
+            # cs: if (request.ExportStems)
+            # cs: {
+                # cs: foreach (var (name, samples) in rendered.Stems.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                # cs: {
+                    # cs: cancellationToken.ThrowIfCancellationRequested();
+                    vary path := Path.Combine(stagingDirectory, $"{name}.wav")
+                    # cs: if (request.ExportPcm24)
+                        # cs: WaveWriter.WritePcm24(path, samples, 1, request.SampleRate,
+                            # cs: unchecked(request.Seed + name.Length * 997));
+                    # cs: else
+                        # cs: WaveWriter.WritePcm16(path, samples, 1, request.SampleRate,
+                            # cs: unchecked(request.Seed + name.Length * 997));
+                    # cs: stemPaths.Add(path);
+                }
+            }
+
+            vary midiPath := ""
+            # cs: if (request.ExportMidi)
+            # cs: {
+                # cs: midiPath = Path.Combine(stagingDirectory, "arrangement.mid");
+                # cs: MidiWriter.Write(midiPath, plan);
+            }
+
+            vary manifestPath := Path.Combine(stagingDirectory, "generation-manifest.json")
+            vary manifest := new
+            # cs: {
+                # cs: schema = "ventu.music-generation.v1",
+                # cs: engine_version = EngineVersion,
+                # cs: backend = "procedural-offline",
+                # cs: neural_model_status = "not_loaded",
+                # cs: source = new
+                # cs: {
+                    # cs: prompt = request.Prompt,
+                    # cs: lyrics = request.Lyrics,
+                    # cs: style = conditioning.Style,
+                    # cs: mood = conditioning.Mood,
+                    # cs: tags = conditioning.Tags
+                # cs: },
+                # cs: parameters = request,
+                # cs: arrangement = new
+                # cs: {
+                    # cs: key = plan.KeyName,
+                    # cs: tempo_bpm = plan.TempoBpm,
+                    # cs: bars = plan.Bars,
+                    # cs: sections = plan.Sections,
+                    # cs: notes = new
+                    # cs: {
+                        # cs: bass = plan.BassNotes.Count,
+                        # cs: chords = plan.ChordNotes.Count,
+                        # cs: lead = plan.LeadNotes.Count,
+                        # cs: drums = plan.DrumHits.Count,
+                        # cs: vocal_syllables = plan.VocalSyllables.Count
+                    }
+                # cs: },
+                # cs: audio = new
+                # cs: {
+                    # cs: sample_rate = rendered.SampleRate,
+                    # cs: channels = 2,
+                    # cs: frames = rendered.Frames,
+                    # cs: duration_seconds = rendered.DurationSeconds,
+                    # cs: sample_peak = rendered.Peak,
+                    # cs: true_peak_dbtp = 20.0 * Math.Log10(Math.Max(1.0e-12, rendered.TruePeak)),
+                    # cs: true_peak_oversampling = 8,
+                    # cs: master_bit_depth = request.ExportPcm24 ? 24 : 16,
+                    # cs: master_format = request.ExportPcm24 ? "PCM24" : "PCM16",
+                    # cs: stems = stemPaths.Select(Path.GetFileName).ToArray(),
+                    # cs: midi = Path.GetFileName(midiPath)
+                # cs: },
+                # cs: reproducibility = new
+                # cs: {
+                    # cs: seed = request.Seed,
+                    # cs: deterministic_planning = true,
+                    # cs: deterministic_synthesis = true
+                # cs: },
+                # cs: limitations = warnings
+            }
+
+            # cs: WriteJsonAtomically(manifestPath, manifest);
+            # cs: cancellationToken.ThrowIfCancellationRequested();
+
+            # cs: if (Directory.Exists(outputDirectory))
+                # cs: Directory.Delete(outputDirectory);
+            # cs: Directory.Move(stagingDirectory, outputDirectory);
+
+            yield new GenerationResult
+            # cs: {
+                # cs: EngineVersion = EngineVersion,
+                # cs: Backend = "procedural-offline",
+                # cs: NeuralModelStatus = "not_loaded",
+                # cs: OutputDirectory = outputDirectory,
+                # cs: MasterWave = Path.Combine(outputDirectory, "master.wav"),
+                # cs: MidiFile = request.ExportMidi ? Path.Combine(outputDirectory, "arrangement.mid") : "",
+                # cs: StemFiles = stemPaths.Select(path =>
+                    # cs: Path.Combine(outputDirectory, Path.GetFileName(path))).ToArray(),
+                # cs: ManifestFile = Path.Combine(outputDirectory, "generation-manifest.json"),
+                # cs: TempoBpm = plan.TempoBpm,
+                # cs: Bars = plan.Bars,
+                # cs: DurationSeconds = rendered.DurationSeconds,
+                # cs: SampleRate = request.SampleRate,
+                # cs: Seed = request.Seed,
+                # cs: Sections = plan.Sections.Select(section =>
+                    # cs: $"{section.Name}: {section.BarCount} bars").ToArray(),
+                # cs: Warnings = warnings
+            }
+        }
+        # cs: catch
+        # cs: {
+            # cs: if (Directory.Exists(stagingDirectory))
+                # cs: Directory.Delete(stagingDirectory, recursive: true);
+            # cs: throw;
+        }
+    }
+
+    craft WriteJsonAtomically(path, value) {
+    # cs: {
+        vary temporaryPath := path + ".tmp"
+        vary options := new JsonSerializerOptions { WriteIndented = true }
+        # cs: File.WriteAllText(temporaryPath, JsonSerializer.Serialize(value, options));
+        # cs: File.Move(temporaryPath, path, overwrite: true);
+    }
+}
+}}

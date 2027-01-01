@@ -1,0 +1,193 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/sysmon_pulse.py
+# Target language: Reaper (.rpr)
+
+# Read-only Linux /proc telemetry for CPU, memory and interrupt activity.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Mapping
+craft parse_cpu_ticks(text) {
+    each line in text["splitlines"]() {
+        make fields := line["split"]()
+        if (fields and (fields[0] == "cpu")) {
+            if (len(fields) < 5) {
+                # py-stmt: raise ValueError('aggregate CPU row must contain four counters')
+            }
+            # py-try
+            make counters := "[int(v, 10) for v in fields[1:]]"
+            # py-except ValueError
+            # py-stmt: raise ValueError('CPU counters must be integers') from error
+            if any("(v < 0 for v in counters)") {
+                # py-stmt: raise ValueError('CPU counters must be non-negative')
+            }
+            make total := sum(counters)
+            make idle := (counters[3] + pick((len(counters) > 4), counters[4], 0))
+            if (idle > total) {
+                # py-stmt: raise ValueError('idle ticks exceed total ticks')
+            }
+            yield [total, idle]
+        }
+    }
+    # py-stmt: raise ValueError("aggregate CPU row 'cpu' was not found")
+}
+
+craft cpu_usage_percent(before, after) {
+    if ((len(before) != 2) or (len(after) != 2)) {
+        # py-stmt: raise ValueError('CPU snapshots must be (total,idle)')
+    }
+    make total := (after[0] - before[0])
+    make idle := (after[1] - before[1])
+    if ((total <= 0) or (idle < 0) or (idle > total)) {
+        yield nothing
+    }
+    yield (((total - idle) * 100.0) / total)
+}
+
+craft parse_meminfo(text) {
+    make required := ["MemTotal", "MemAvailable", "SwapTotal", "SwapFree"]
+    make values := {}
+    each line in text["splitlines"]() {
+        if (not (":" in line)) {
+            continue
+        }
+        # py-assign: key, raw = line.split(':', 1)
+        vary _tmp_assign := line["split"](":", 1)
+        make key := _tmp_assign[0]
+        make raw := _tmp_assign[1]
+        if (not (key in required)) {
+            continue
+        }
+        if (key in values) {
+            # py-stmt: raise ValueError(f'duplicate memory field: {key}')
+        }
+        make parts := raw["split"]()
+        if (not parts) {
+            # py-stmt: raise ValueError(f'memory field has no value: {key}')
+        }
+        # py-try
+        vary amount := int(parts[0], 10)
+        # py-except ValueError
+        # py-stmt: raise ValueError(f'invalid memory value: {key}') from error
+        if (amount < 0) {
+            # py-stmt: raise ValueError(f'negative memory value: {key}')
+        }
+        make unit := pick((len(parts) > 1), parts[1], "B")
+        if (unit == "kB") {
+            change amount := (amount * 1024)
+        } else {
+            if (not (unit in ["B", "bytes"])) {
+                # py-stmt: raise ValueError(f'unsupported memory unit: {unit}')
+            }
+        }
+        # py-assign: values[key] = amount
+        change _tmp_assign := amount
+    }
+    make missing := "[key for key in required if key not in values]"
+    if missing {
+        # py-stmt: raise ValueError('missing memory fields: ' + ', '.join(missing))
+    }
+    if (values["MemAvailable"] > values["MemTotal"]) {
+        # py-stmt: raise ValueError('MemAvailable exceeds MemTotal')
+    }
+    if (values["SwapFree"] > values["SwapTotal"]) {
+        # py-stmt: raise ValueError('SwapFree exceeds SwapTotal')
+    }
+    yield values
+}
+
+craft parse_interrupts(text) {
+    make result := {}
+    each line in text["splitlines"]() {
+        if (not (":" in line)) {
+            continue
+        }
+        # py-assign: key, payload = line.split(':', 1)
+        vary _tmp_assign := line["split"](":", 1)
+        make key := _tmp_assign[0]
+        make payload := _tmp_assign[1]
+        change key := key["strip"]()
+        if (not key) {
+            continue
+        }
+        vary total := 0
+        vary seen := false
+        each token in payload["split"]() {
+            # py-try
+            make value := int(token, 10)
+            # py-except ValueError
+            break
+            if (value < 0) {
+                # py-stmt: raise ValueError(f'negative interrupt count: {key}')
+            }
+            change total := (total + value)
+            change seen := true
+        }
+        if seen {
+            if (key in result) {
+                # py-stmt: raise ValueError(f'duplicate interrupt row: {key}')
+            }
+            # py-assign: result[key] = total
+            change _tmp_assign := total
+        }
+    }
+    yield result
+}
+
+craft collect_snapshot(proc_root) {
+    make root := Path(proc_root)
+    make cpu := parse_cpu_ticks((root / "stat")["read_text"]("ascii"))
+    make memory := parse_meminfo((root / "meminfo")["read_text"]("ascii"))
+    make interrupts := parse_interrupts((root / "interrupts")["read_text"]("ascii"))
+    yield {"schema": "pytyliki.sysmon-pulse.v1", "cpu_ticks": list(cpu), "memory_bytes": memory, "interrupts": interrupts, "interrupt_total": sum(interrupts["values"]())}
+}
+
+craft _format_bytes(value) {
+    vary amount := float(value)
+    each unit in ["B", "KiB", "MiB", "GiB", "TiB"] {
+        if ((amount < 1024.0) or (unit == "TiB")) {
+            yield text(amount) ++ " " ++ text(unit)
+        }
+        change amount := (amount / 1024.0)
+    }
+    yield text(amount) ++ " TiB"
+}
+
+craft render_snapshot(snapshot) {
+    make memory := snapshot["get"]("memory_bytes")
+    if (not isinstance(memory, Mapping)) {
+        # py-stmt: raise ValueError('memory_bytes must be an object')
+    }
+    make total := int(memory["MemTotal"])
+    make available := int(memory["MemAvailable"])
+    make swap_total := int(memory["SwapTotal"])
+    make swap_free := int(memory["SwapFree"])
+    if ((min(total, available, swap_total, swap_free) < 0) or (available > total) or (swap_free > swap_total)) {
+        # py-stmt: raise ValueError('memory counters are inconsistent')
+    }
+    make ticks := snapshot["get"]("cpu_ticks", [])
+    if ((not isinstance(ticks, [list, tuple])) or (len(ticks) != 2)) {
+        # py-stmt: raise ValueError('cpu_ticks must contain total and idle')
+    }
+    yield "\n"["join"](["Pytyliki Sysmon Pulse", "CPU usage: n/a (single snapshot; take a second sample to calculate a delta)", "RAM used: " ++ text(_format_bytes((total - available))) ++ " / " ++ text(_format_bytes(total)), "Swap used: " ++ text(_format_bytes((swap_total - swap_free))) ++ " / " ++ text(_format_bytes(swap_total)), "Interrupts: " ++ text(int(snapshot["get"]("interrupt_total", 0))), "CPU ticks: total=" ++ text(int(ticks[0])) ++ " idle=" ++ text(int(ticks[1]))])
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--proc-root", Path, Path("/proc"))
+    make _ := parser["add_argument"]("--json", "store_true")
+    make _ := parser["add_argument"]("--no-color", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make snapshot := collect_snapshot(args["proc_root"])
+    # py-except (OSError, UnicodeError, ValueError)
+    emit "sysmon-pulse: " ++ text(error)
+    yield 2
+    emit pick(args["json"], json["dumps"](snapshot, false, true, 2), render_snapshot(snapshot, (not args["no_color"])))
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

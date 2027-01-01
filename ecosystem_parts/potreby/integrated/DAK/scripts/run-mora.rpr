@@ -1,0 +1,41 @@
+# Converted from PowerShell: integrated/DAK/scripts/run-mora.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+    # ps1: [int]$Port = 8765
+# ps1: )
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $Root = Split-Path -Parent $PSScriptRoot
+# ps1: $Url = "http://127.0.0.1:$Port/mora/"
+
+# ps1: $Python = Get-Command py -ErrorAction SilentlyContinue
+# ps1: if ($Python) {
+    # ps1: $FilePath = $Python.Source
+    # ps1: $Arguments = @("-3", "-m", "http.server", "$Port", "--bind", "127.0.0.1", "--directory", $Root)
+# ps1: } else {
+    # ps1: $Python = Get-Command python -ErrorAction SilentlyContinue
+    # ps1: if (-not $Python) { throw "Python 3 is required only as a local static-file server." }
+    # ps1: $FilePath = $Python.Source
+    # ps1: $Arguments = @("-m", "http.server", "$Port", "--bind", "127.0.0.1", "--directory", $Root)
+}
+
+# ps1: $Server = Start-Process -FilePath $FilePath -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+# ps1: try {
+    # ps1: $Ready = $false
+    # ps1: for ($Attempt = 0; $Attempt -lt 40; $Attempt++) {
+        # ps1: try {
+            # ps1: Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 1 | Out-Null
+            # ps1: $Ready = $true
+            # ps1: break
+        # ps1: } catch {
+            # ps1: Start-Sleep -Milliseconds 250
+        }
+    }
+    # ps1: if (-not $Ready) { throw "Mora did not become available at $Url" }
+    # ps1: Start-Process $Url
+    emit "Mora is ready at $Url. Keep this PowerShell window open; press Ctrl+C to stop the server."
+    # ps1: Wait-Process -Id $Server.Id
+# ps1: } finally {
+    # ps1: if (-not $Server.HasExited) { Stop-Process -Id $Server.Id -Force }
+}

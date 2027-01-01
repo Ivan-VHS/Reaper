@@ -1,0 +1,937 @@
+# Converted from Python: integrated/Reaper/reaper/studio_native.py
+# Target language: Reaper (.rpr)
+
+# Native, source-driven workbench for Reaper Studio.
+#
+# This module adds a Tk workbench around the existing editor and canonical Reaper
+# frontend. It deliberately does not introduce a second parser, a web runtime, or
+# simulated network/build services.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import html
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import zipfile
+# py-import: from typing import Any, Iterable
+# py-import: from .errors import ReaperError
+# py-import: from .formatter import format_document
+# py-import: from .ide_support import SOURCE_EXTENSIONS, iter_project_entries, normalize_diagnostics
+# py-import: from .parser import Node, parse
+make MAX_INSPECT_BYTES := 262144
+make MAX_AST_NODES := 4000
+make MAX_AST_DEPTH := 40
+make MAX_ARCHIVE_BYTES := ((32 * 1024) * 1024)
+make MAX_ARCHIVE_FILES := 2000
+craft _export_stem(filename) {
+    make candidate := Path(filename)["stem"]
+    yield pick((candidate and (not candidate["startswith"]("<"))), candidate, "Untitled")
+}
+
+craft _short_value(value, limit) {
+    if (value == nothing) {
+        yield ""
+    }
+    if isinstance(value, [str, int, float, bool]) {
+        vary rendered := str(value)
+    } else {
+        vary rendered := repr(value)
+    }
+    yield pick((len(rendered) <= limit), rendered, (rendered[slice_range(0, (limit - 1))] + "…"))
+}
+
+craft _safe_json_value(value) {
+    # Project metadata into bounded JSON values without serializing host objects.
+    if (depth > 8) {
+        yield "<depth-limit>"
+    }
+    if ((value == nothing) or isinstance(value, [str, int, float, bool])) {
+        yield value
+    }
+    if isinstance(value, [list, tuple]) {
+        yield "[_safe_json_value(item, depth=depth + 1) for item in value[:256]]"
+    }
+    if isinstance(value, dict) {
+        yield "{str(key): _safe_json_value(item, depth=depth + 1) for key, item in list(value.items())[:256]}"
+    }
+    yield _short_value(value, 240)
+}
+
+craft serialize_ast(root) {
+    # Return a bounded, read-only JSON projection of the canonical Reaper AST.
+    if ((max_nodes < 1) or (max_depth < 0)) {
+        # py-stmt: raise ValueError('AST limits must be positive nodes and non-negative depth')
+    }
+    make budget := [max_nodes]
+    craft visit(node, depth) {
+        # py-aug: budget[0] -= 1
+        make token := getattr(node, "token", nothing)
+        make span := getattr(node, "span", nothing)
+        make record := {"kind": str(getattr(node, "kind", type(node)["__name__"])), "value": _safe_json_value(getattr(node, "value", nothing)), "location": {"line": getattr(span, "line", getattr(token, "line", nothing)), "column": getattr(span, "column", getattr(token, "column", nothing)), "end_line": getattr(span, "end_line", nothing), "end_column": getattr(span, "end_column", nothing), "start": getattr(span, "start", nothing), "end": getattr(span, "end", nothing)}, "metadata": _safe_json_value((getattr(node, "metadata", nothing) or {})), "children": []}
+        make children := (getattr(node, "children", nothing) or [])
+        if ((depth >= max_depth) and children) {
+            # py-assign: record['truncated'] = 'depth-limit'
+            vary _tmp_assign := "depth-limit"
+        } else {
+            each child in children {
+                if (budget[0] <= 0) {
+                    make _ := record["children"]["append"]({"kind": "truncated", "reason": "node-limit"})
+                    break
+                }
+                if isinstance(child, Node) {
+                    make _ := record["children"]["append"](visit(child, (depth + 1)))
+                } else {
+                    make _ := record["children"]["append"]({"kind": "non-node", "value": _safe_json_value(child), "children": []})
+                }
+            }
+        }
+        yield record
+    }
+
+    yield visit(root, 0)
+}
+
+craft _pipeline_nodes(node) {
+    # Yield actual AST pipeline operators without inventing execution edges.
+    if ((node["kind"] == "binary") and (node["value"] == "::")) {
+        make _ := "(yield node)"
+    }
+    each child in (node["children"] or []) {
+        if isinstance(child, Node) {
+            make _ := "(yield from _pipeline_nodes(child))"
+        }
+    }
+}
+
+craft source_flow_rows(root) {
+    # Describe top-level statements and explicit :: pipeline sites in source order.
+    make rows := []
+    each _item in enumerate((root["children"] or []), 1) {
+        make span := getattr(node, "span", nothing)
+        make token := getattr(node, "token", nothing)
+        make pipeline_sites := tuple(_pipeline_nodes(node))
+        make _ := rows["append"]({"index": index, "kind": str(node["kind"]), "value": _short_value(node["value"]), "line": getattr(span, "line", getattr(token, "line", 1)), "pipelines": len(pipeline_sites), "pipeline_lines": tuple("(getattr(getattr(item, 'span', None), 'line', getattr(getattr(item, 'token', None), 'line', 1)) for item in pipeline_sites)"), "node": node})
+    }
+    yield tuple(rows)
+}
+
+craft inspect_source(source, filename) {
+    # Parse and type-check using the same frontend used by the CLI and IDE.
+    make encoded_size := len(source["encode"]("utf-8"))
+    if (encoded_size > MAX_INSPECT_BYTES) {
+        yield {"tree": nothing, "diagnostics": [], "error": "AST inspection is limited to " ++ text(MAX_INSPECT_BYTES) ++ " UTF-8 bytes", "source_bytes": encoded_size, "node_count": 0}
+    }
+    # py-try
+    make tree := parse(source, filename)
+    # py-import: from .typecheck import TypeChecker
+    make checked := TypeChecker(filename)["check"](tree)
+    # py-except ReaperError
+    yield {"tree": nothing, "diagnostics": [], "error": str(error), "source_bytes": encoded_size, "node_count": 0}
+    make diagnostics := normalize_diagnostics(filename, checked["diagnostics"])
+    make count := sum("(1 for _ in _walk_nodes(tree))")
+    yield {"tree": tree, "diagnostics": diagnostics, "error": nothing, "source_bytes": encoded_size, "node_count": count}
+}
+
+craft _walk_nodes(root) {
+    make stack := [root]
+    vary visited := 0
+    while (stack and (visited < MAX_AST_NODES)) {
+        make node := stack["pop"]()
+        if (not isinstance(node, Node)) {
+            continue
+        }
+        change visited := (visited + 1)
+        make _ := "(yield node)"
+        make children := (node["children"] or [])
+        make _ := stack["extend"]("(child for child in reversed(children) if isinstance(child, Node))")
+    }
+}
+
+craft source_html_document(source, filename) {
+    # Create an honest standalone source viewer, not an executable app bundle.
+    make safe_name := html["escape"](filename, true)
+    make safe_source := html["escape"](source, false)
+    yield "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Reaper source — " ++ text(safe_name) ++ "</title>\n<style>body{margin:0;padding:2rem;background:#101820;color:#e8eef2;font:14px/1.6 system-ui,sans-serif}h1{font-size:1rem;font-weight:600}pre{overflow:auto;padding:1rem;border:1px solid #3b5361;border-radius:8px;background:#08121a;color:#d8e7ef}code{font:13px/1.6 ui-monospace,monospace}</style>\n</head>\n<body>\n<h1>" ++ text(safe_name) ++ "</h1>\n<pre><code>" ++ text(safe_source) ++ "</code></pre>\n</body>\n</html>\n"
+}
+
+craft write_source_archive(project_root, active_file, active_source, destination) {
+    # Write a bounded source-only ZIP, overlaying the active unsaved editor buffer.
+    if ((active_file == nothing) and (project_root == nothing)) {
+        # py-stmt: raise ValueError('open a source file or project before creating a source bundle')
+    }
+    make root := pick((project_root != nothing), Path(project_root), Path(active_file)["parent"])
+    if ((active_file != nothing) and Path(active_file)["is_symlink"]()) {
+        # py-stmt: raise ValueError('active source file is a symlink and cannot enter a source archive')
+    }
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise ValueError('project root must be an existing non-symlink directory')
+    }
+    make current := pick((active_file != nothing), Path(active_file)["resolve"](), nothing)
+    make files := {}
+    make total_bytes := 0
+    vary included_current := false
+    craft add_file(path, relative, data) {
+        # py-stmt: nonlocal total_bytes
+        if (relative["startswith"]("/") or (".." in Path(relative)["parts"])) {
+            # py-stmt: raise ValueError('source archive path escapes the project root')
+        }
+        if (relative in files) {
+            # py-assign: files[relative] = data
+            vary _tmp_assign := data
+            yield nothing
+        }
+        if (len(files) >= MAX_ARCHIVE_FILES) {
+            # py-stmt: raise ValueError(f'source archive exceeds {MAX_ARCHIVE_FILES} files')
+        }
+        change total_bytes := (total_bytes + len(data))
+        if (total_bytes > MAX_ARCHIVE_BYTES) {
+            # py-stmt: raise ValueError(f'source archive exceeds {MAX_ARCHIVE_BYTES} bytes')
+        }
+        # py-assign: files[relative] = data
+        vary _tmp_assign := data
+    }
+
+    each entry in iter_project_entries(root, 8, MAX_ARCHIVE_FILES) {
+        if (entry["is_directory"] or entry["path"]["is_symlink"]()) {
+            continue
+        }
+        make path := entry["path"]
+        if (not (path["suffix"]["lower"]() in SOURCE_EXTENSIONS)) {
+            continue
+        }
+        make resolved := path["resolve"]()
+        vary relative := path["relative_to"](root)["as_posix"]()
+        if ((current != nothing) and (resolved == current)) {
+            vary data := active_source["encode"]("utf-8")
+            change included_current := true
+        } else {
+            if (path["stat"]()["st_size"] > MAX_ARCHIVE_BYTES) {
+                # py-stmt: raise ValueError(f'source file is too large to package: {relative}')
+            }
+            vary data := path["read_bytes"]()
+        }
+        make _ := add_file(path, relative, data)
+    }
+    if ((active_file != nothing) and (current != nothing) and (not included_current)) {
+        # py-try
+        vary relative := Path(active_file)["resolve"]()["relative_to"](root["resolve"]())["as_posix"]()
+        # py-except ValueError
+        change relative := "external/" ++ text(Path(active_file)["name"])
+        make _ := add_file(Path(active_file), relative, active_source["encode"]("utf-8"))
+    }
+    make manifest := {"format": "reaper-studio-source-bundle/v1", "kind": "source-only", "files": "[{'path': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()} for name, data in sorted(files.items())]", "notes": ["This archive contains source files only.", "It is not a compiled executable or a claim of native AOT support."]}
+    change destination := Path(destination)
+    # py-with: zipfile.ZipFile(destination, 'w', compression=zipfile.ZIP_DEFLATED)
+    each _item in sorted(files["items"]()) {
+        make _ := archive["writestr"](name, data)
+    }
+    make _ := archive["writestr"]("reaper-studio-manifest.json", (json["dumps"](manifest, false, 2) + "\n"))
+    yield {"path": destination, "file_count": len(files), "source_bytes": total_bytes}
+}
+
+# class NativeStudioWorkbench
+# Native Tk workbench linked to the live ReaperStudio source editor.
+craft NativeStudioWorkbench____init__(self, app) {
+    # py-import: import tkinter as tk
+    # py-import: from tkinter import filedialog, messagebox, ttk
+    # py-import: from tkinter.scrolledtext import ScrolledText
+    # py-assign: self.tk = tk
+    vary _tmp_assign := tk
+    # py-assign: self.ttk = ttk
+    change _tmp_assign := ttk
+    # py-assign: self.filedialog = filedialog
+    change _tmp_assign := filedialog
+    # py-assign: self.messagebox = messagebox
+    change _tmp_assign := messagebox
+    # py-assign: self.ScrolledText = ScrolledText
+    change _tmp_assign := ScrolledText
+    # py-assign: self.app = app
+    change _tmp_assign := app
+    # py-assign: self.window = tk.Toplevel(app)
+    change _tmp_assign := tk["Toplevel"](app)
+    make _ := self["window"]["title"]("Reaper Studio — Native Workbench")
+    make _ := self["window"]["geometry"]("1360x860")
+    make _ := self["window"]["minsize"](1040, 680)
+    # py-ann: self._tree_nodes: dict[str, Node] = {}
+    # py-ann: self._flow_nodes: dict[str, Node] = {}
+    # py-ann: self._analysis: dict[str, Any] = {}
+    # py-ann: self._last_analysis_error: str | None = None
+    # py-ann: self._refresh_job: str | None = None
+    # py-ann: self._events: list[str] = []
+    # py-ann: self._terminal_lines: list[str] = []
+    # py-assign: self._palette_actions = [('Binding · make', 'make value := 1\n'), ('Function · craft', 'craft transform(value) {\n    yield value\n}\n'), ('Output · emit', 'emit value\n'), ('Pipeline · ::', 'make values := [1, 2, 3]\nemit values :: map(transform)\n')]
+    change _tmp_assign := [["Binding · make", "make value := 1\n"], ["Function · craft", "craft transform(value) {\n    yield value\n}\n"], ["Output · emit", "emit value\n"], ["Pipeline · ::", "make values := [1, 2, 3]\nemit values :: map(transform)\n"]]
+    make _ := self["_build"]()
+    make _ := self["refresh"]()
+    # py-try
+    make _ := app["editor"]["bind"]("<KeyRelease>", self["_schedule_refresh"], "+")
+    # py-except Exception
+    # pass
+    make _ := self["window"]["protocol"]("WM_DELETE_WINDOW", self["close"])
+}
+
+craft NativeStudioWorkbench___build(self) {
+    make ttk := self["ttk"]
+    make root := ttk["Frame"](self["window"], 8)
+    make _ := root["pack"]("both", true)
+    make toolbar := ttk["Frame"](root)
+    make _ := toolbar["pack"]("x", [0, 7])
+    each _item in [["Синхр. AST", self["refresh"]], ["UI Builder", self["open_ui_builder"]], ["Проверить", self["check_source"]], ["Формат", self["format_source"]], ["Сохранить", self["save_source"]], ["Запустить", self["run_source"]], ["Отладка", self["debug_source"]], ["Пакет исходников", self["build_source_bundle"]]] {
+        make _ := ttk["Button"](toolbar, label, command)["pack"]("left", [0, 5])
+    }
+    make _ := ttk["Separator"](root, "horizontal")["pack"]("x", [0, 7])
+    make vertical := ttk["Panedwindow"](root, "vertical")
+    make _ := vertical["pack"]("both", true)
+    make horizontal := ttk["Panedwindow"](vertical, "horizontal")
+    make _ := vertical["add"](horizontal, 5)
+    make left := ttk["Frame"](horizontal, 235)
+    make center := ttk["Frame"](horizontal)
+    make right := ttk["Frame"](horizontal, 300)
+    make _ := horizontal["add"](left, 1)
+    make _ := horizontal["add"](center, 4)
+    make _ := horizontal["add"](right, 1)
+    make _ := ttk["Label"](left, "COMMAND DECK", "PaneTitle.TLabel")["pack"]("w", [0, 5])
+    # py-assign: self.left_tabs = ttk.Notebook(left)
+    vary _tmp_assign := ttk["Notebook"](left)
+    make _ := self["left_tabs"]["pack"]("both", true)
+    make actions_page := ttk["Frame"](self["left_tabs"], 5)
+    make project_page := ttk["Frame"](self["left_tabs"], 5)
+    make theme_page := ttk["Frame"](self["left_tabs"], 5)
+    make _ := self["left_tabs"]["add"](actions_page, "Действия")
+    make _ := self["left_tabs"]["add"](project_page, "Проект")
+    make _ := self["left_tabs"]["add"](theme_page, "Темы")
+    # py-assign: self.action_list = self.tk.Listbox(actions_page, height=12, activestyle='underline', exportselection=False)
+    change _tmp_assign := self["tk"]["Listbox"](actions_page, 12, "underline", false)
+    make _ := self["action_list"]["pack"]("both", true)
+    each _item in self["_palette_actions"] {
+        make _ := self["action_list"]["insert"]("end", label)
+    }
+    make _ := self["action_list"]["bind"]("<Double-Button-1>", self["_insert_selected_template"])
+    make _ := self["ttk"]["Button"](actions_page, "Вставить шаблон", self["_insert_selected_template"])["pack"]("x", [6, 0])
+    each _item in [["Обновить структуру", self["refresh"]], ["Проверка качества", self["check_source"]], ["Экспорт AST JSON", self["export_ast_json"]]] {
+        make _ := self["ttk"]["Button"](actions_page, label, command)["pack"]("x", [6, 0])
+    }
+    # py-assign: self.project_tree = ttk.Treeview(project_page, show='tree', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](project_page, "tree", "browse")
+    make _ := self["project_tree"]["pack"]("both", true)
+    make _ := self["project_tree"]["bind"]("<Double-1>", self["_open_project_selection"])
+    # py-assign: self.theme_tree = ttk.Treeview(theme_page, columns=('value', 'contrast'), show='tree headings')
+    change _tmp_assign := ttk["Treeview"](theme_page, ["value", "contrast"], "tree headings")
+    make _ := self["theme_tree"]["heading"]("#0", "Токен")
+    make _ := self["theme_tree"]["heading"]("value", "Значение")
+    make _ := self["theme_tree"]["heading"]("contrast", "Контраст")
+    make _ := self["theme_tree"]["column"]("#0", 125, true)
+    make _ := self["theme_tree"]["column"]("value", 85, false)
+    make _ := self["theme_tree"]["column"]("contrast", 65, false)
+    make _ := self["theme_tree"]["pack"]("both", true)
+    # py-assign: self.main_tabs = ttk.Notebook(center)
+    change _tmp_assign := ttk["Notebook"](center)
+    make _ := self["main_tabs"]["pack"]("both", true)
+    make ast_page := ttk["Frame"](self["main_tabs"], 5)
+    make flow_page := ttk["Frame"](self["main_tabs"], 5)
+    make quality_page := ttk["Frame"](self["main_tabs"], 5)
+    make export_page := ttk["Frame"](self["main_tabs"], 10)
+    make _ := self["main_tabs"]["add"](ast_page, "AST / Structure")
+    make _ := self["main_tabs"]["add"](flow_page, "Program Flow")
+    make _ := self["main_tabs"]["add"](quality_page, "Quality Forge")
+    make _ := self["main_tabs"]["add"](export_page, "Export")
+    make _ := ttk["Label"](ast_page, "Каноническое дерево Reaper AST · read-only")["pack"]("w", [0, 5])
+    # py-assign: self.ast_tree = ttk.Treeview(ast_page, columns=('line', 'value'), show='tree headings')
+    change _tmp_assign := ttk["Treeview"](ast_page, ["line", "value"], "tree headings")
+    make _ := self["ast_tree"]["heading"]("#0", "Узел")
+    make _ := self["ast_tree"]["heading"]("line", "Строка")
+    make _ := self["ast_tree"]["heading"]("value", "Значение")
+    make _ := self["ast_tree"]["column"]("#0", 230, true)
+    make _ := self["ast_tree"]["column"]("line", 60, "center", false)
+    make _ := self["ast_tree"]["column"]("value", 260, true)
+    make _ := self["ast_tree"]["pack"]("both", true)
+    make _ := self["ast_tree"]["bind"]("<<TreeviewSelect>>", self["_select_ast_node"])
+    make _ := self["ast_tree"]["bind"]("<Double-1>", self["_jump_selected_node"])
+    make _ := ttk["Label"](flow_page, "Порядок верхнеуровневых выражений и реальные операторы ::")["pack"]("w", [0, 5])
+    # py-assign: self.flow_tree = ttk.Treeview(flow_page, columns=('line', 'kind', 'pipelines', 'value'), show='headings')
+    change _tmp_assign := ttk["Treeview"](flow_page, ["line", "kind", "pipelines", "value"], "headings")
+    each _item in [["line", "Строка", 65], ["kind", "Узел", 130], ["pipelines", "Операторы ::", 90], ["value", "Значение", 360]] {
+        make _ := self["flow_tree"]["heading"](column, heading)
+        make _ := self["flow_tree"]["column"](column, width, "w", (column == "value"))
+    }
+    make _ := self["flow_tree"]["pack"]("both", true)
+    make _ := self["flow_tree"]["bind"]("<Double-1>", self["_jump_flow_selection"])
+    make quality_header := ttk["Frame"](quality_page)
+    make _ := quality_header["pack"]("x", [0, 6])
+    # py-assign: self.quality_summary = tk.StringVar(value='Ожидание проверки')
+    change _tmp_assign := tk["StringVar"]("Ожидание проверки")
+    make _ := ttk["Label"](quality_header, self["quality_summary"])["pack"]("left", "x", true)
+    make _ := ttk["Button"](quality_header, "Запустить аудит", self["check_source"])["pack"]("right")
+    # py-assign: self.quality_tree = ttk.Treeview(quality_page, columns=('severity', 'code', 'line', 'message'), show='headings')
+    change _tmp_assign := ttk["Treeview"](quality_page, ["severity", "code", "line", "message"], "headings")
+    each _item in [["severity", "Уровень", 90], ["code", "Код", 120], ["line", "Строка", 65], ["message", "Диагностика / проверка", 500]] {
+        make _ := self["quality_tree"]["heading"](column, heading)
+        make _ := self["quality_tree"]["column"](column, width, (column == "message"))
+    }
+    make _ := self["quality_tree"]["pack"]("both", true)
+    make export_buttons := [["Исходник .rpr", self["export_source"]], ["AST / UI Schema JSON", self["export_ast_json"]], ["Standalone HTML · source viewer", self["export_html_viewer"]], ["ZIP проекта · только исходники", self["build_source_bundle"]]]
+    each _item in export_buttons {
+        make _ := ttk["Button"](export_page, label, command)["pack"]("w", "x", 5)
+    }
+    make _ := ttk["Label"](export_page, "HTML экспортирует безопасную страницу просмотра исходника, а не исполняемое приложение. ZIP содержит только исходные файлы и manifest; это не компилированный бинарный релиз.", 650)["pack"]("w", [12, 0])
+    make _ := ttk["Label"](right, "REAPER INSPECTOR", "PaneTitle.TLabel")["pack"]("w", [0, 5])
+    # py-assign: self.inspector = self.ScrolledText(right, wrap='word', height=24, width=36, state='disabled')
+    change _tmp_assign := self["ScrolledText"](right, "word", 24, 36, "disabled")
+    make _ := self["inspector"]["pack"]("both", true)
+    make dock := ttk["Notebook"](vertical)
+    make _ := vertical["add"](dock, 2)
+    make terminal_page := ttk["Frame"](dock, 5)
+    make problems_page := ttk["Frame"](dock, 5)
+    make events_page := ttk["Frame"](dock, 5)
+    make workspace_page := ttk["Frame"](dock, 5)
+    make _ := dock["add"](terminal_page, "Терминал")
+    make _ := dock["add"](problems_page, "Проблемы")
+    make _ := dock["add"](events_page, "События")
+    make _ := dock["add"](workspace_page, "Workspace")
+    # py-assign: self.terminal = self.ScrolledText(terminal_page, height=7, wrap='word', state='disabled')
+    change _tmp_assign := self["ScrolledText"](terminal_page, 7, "word", "disabled")
+    make _ := self["terminal"]["pack"]("both", true)
+    # py-assign: self.problems_tree = ttk.Treeview(problems_page, columns=('severity', 'code', 'line', 'message'), show='headings')
+    change _tmp_assign := ttk["Treeview"](problems_page, ["severity", "code", "line", "message"], "headings")
+    each _item in [["severity", "Уровень", 90], ["code", "Код", 120], ["line", "Строка", 65], ["message", "Проблема", 500]] {
+        make _ := self["problems_tree"]["heading"](column, heading)
+        make _ := self["problems_tree"]["column"](column, width, (column == "message"))
+    }
+    make _ := self["problems_tree"]["pack"]("both", true)
+    # py-assign: self.events_view = self.ScrolledText(events_page, height=7, wrap='word', state='disabled')
+    change _tmp_assign := self["ScrolledText"](events_page, 7, "word", "disabled")
+    make _ := self["events_view"]["pack"]("both", true)
+    # py-assign: self.workspace_view = self.ScrolledText(workspace_page, height=7, wrap='word', state='disabled')
+    change _tmp_assign := self["ScrolledText"](workspace_page, 7, "word", "disabled")
+    make _ := self["workspace_view"]["pack"]("both", true)
+    # py-assign: self.status_var = tk.StringVar(value='Готово')
+    change _tmp_assign := tk["StringVar"]("Готово")
+    make _ := ttk["Label"](root, self["status_var"], "w")["pack"]("x", [6, 0])
+}
+
+craft NativeStudioWorkbench__open_ui_builder(self) {
+    # Open or focus the separate native component-tree builder.
+    make existing := getattr(self, "_ui_builder", nothing)
+    if (existing != nothing) {
+        # py-try
+        if existing["window"]["winfo_exists"]() {
+            make _ := existing["window"]["deiconify"]()
+            make _ := existing["window"]["lift"]()
+            yield nothing
+        }
+        # py-except self.tk.TclError
+        # py-assign: self._ui_builder = None
+        vary _tmp_assign := nothing
+    }
+    # py-try
+    # py-import: from .studio_ui_builder import NativeUIBuilder
+    # py-assign: self._ui_builder = NativeUIBuilder(self.window)
+    vary _tmp_assign := NativeUIBuilder(self["window"])
+    # py-except (ImportError, self.tk.TclError, OSError, ValueError)
+    make _ := self["messagebox"]["showerror"]("Reaper Studio UI Builder", str(error), self["window"])
+}
+
+craft NativeStudioWorkbench___source(self) {
+    yield [self["app"]["_source"](), self["app"]["_source_name"]()]
+}
+
+craft NativeStudioWorkbench___write_text(self, widget, value) {
+    make _ := widget["configure"]("normal")
+    make _ := widget["delete"]("1.0", "end")
+    make _ := widget["insert"]("1.0", value)
+    make _ := widget["configure"]("disabled")
+}
+
+craft NativeStudioWorkbench___append_terminal(self, message) {
+    make _ := self["_terminal_lines"]["append"](str(message))
+    # py-assign: self._terminal_lines = self._terminal_lines[-500:]
+    vary _tmp_assign := self["_terminal_lines"][slice_range((-500), nothing)]
+    make _ := self["_write_text"](self["terminal"], "\n"["join"](self["_terminal_lines"]))
+    make _ := self["terminal"]["see"]("end")
+    # py-try
+    make _ := self["app"]["_append_output"](str(message))
+    # py-except Exception
+    # pass
+}
+
+craft NativeStudioWorkbench___event(self, message) {
+    # py-import: from datetime import datetime
+    make _ := self["_events"]["insert"](0, text(datetime["now"]()["astimezone"]()["strftime"]("%H:%M:%S")) ++ " — " ++ text(message))
+    # py-stmt: del self._events[300:]
+    make _ := self["_write_text"](self["events_view"], "\n"["join"](self["_events"]))
+}
+
+craft NativeStudioWorkbench___schedule_refresh(self, _event) {
+    # py-try
+    if (self["_refresh_job"] != nothing) {
+        make _ := self["window"]["after_cancel"](self["_refresh_job"])
+    }
+    # py-assign: self._refresh_job = self.window.after(350, lambda: self.refresh(log_event=False))
+    vary _tmp_assign := self["window"]["after"](350, "lambda: self.refresh(log_event=False)")
+    # py-except self.tk.TclError
+    # py-assign: self._refresh_job = None
+    change _tmp_assign := nothing
+}
+
+craft NativeStudioWorkbench__refresh(self) {
+    # py-try
+    # py-assign: source, filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    # py-assign: self._analysis = inspect_source(source, filename)
+    change _tmp_assign := inspect_source(source, filename)
+    make _ := self["_render_ast"]()
+    make _ := self["_render_flow"]()
+    make _ := self["_render_quality"]()
+    make _ := self["_render_theme_tokens"]()
+    make _ := self["_render_project_tree"]()
+    make _ := self["_render_workspace"]()
+    make error := self["_analysis"]["error"]
+    if error {
+        make _ := self["status_var"]["set"]("AST не обновлено · ошибка frontend")
+        if (error != self["_last_analysis_error"]) {
+            make _ := self["_append_terminal"]("AST: " ++ text(error))
+        }
+        # py-assign: self._last_analysis_error = error
+        change _tmp_assign := error
+    } else {
+        # py-assign: self._last_analysis_error = None
+        change _tmp_assign := nothing
+        make _ := self["status_var"]["set"]("AST: " ++ text(self["_analysis"]["node_count"]) ++ " узлов · " ++ text(self["_analysis"]["source_bytes"]) ++ " UTF-8 bytes")
+    }
+    if log_event {
+        make _ := self["_event"]("Синхронизирована структура " ++ text(filename))
+    }
+    # py-except self.tk.TclError
+    yield nothing
+}
+
+craft NativeStudioWorkbench___render_ast(self) {
+    make _ := self["ast_tree"]["delete"]()
+    make _ := self["_tree_nodes"]["clear"]()
+    make root := self["_analysis"]["get"]("tree")
+    if (root == nothing) {
+        yield nothing
+    }
+    make serial := [0]
+    craft add(parent, node, depth) {
+        if (serial[0] >= MAX_AST_NODES) {
+            yield nothing
+        }
+        # py-aug: serial[0] += 1
+        make iid := "ast-" ++ text(serial[0])
+        # py-assign: self._tree_nodes[iid] = node
+        vary _tmp_assign := node
+        make span := getattr(node, "span", nothing)
+        make token := getattr(node, "token", nothing)
+        make line := getattr(span, "line", getattr(token, "line", ""))
+        make value := _short_value(getattr(node, "value", nothing), 72)
+        make label := (str(node["kind"]) + pick(value, " · " ++ text(value), ""))
+        make _ := self["ast_tree"]["insert"](parent, "end", iid, label, [line, value])
+        each child in (node["children"] or []) {
+            if isinstance(child, Node) {
+                make _ := add(iid, child, (depth + 1))
+                if (serial[0] >= MAX_AST_NODES) {
+                    break
+                }
+            }
+        }
+    }
+
+    make _ := add("", root, 0)
+    if self["ast_tree"]["get_children"]() {
+        make first := self["ast_tree"]["get_children"]()[0]
+        make _ := self["ast_tree"]["item"](first, true)
+        make _ := self["ast_tree"]["selection_set"](first)
+        make _ := self["_select_ast_node"]()
+    }
+}
+
+craft NativeStudioWorkbench___render_flow(self) {
+    make _ := self["flow_tree"]["delete"]()
+    make _ := self["_flow_nodes"]["clear"]()
+    make tree := self["_analysis"]["get"]("tree")
+    if (tree == nothing) {
+        yield nothing
+    }
+    each _item in enumerate(source_flow_rows(tree), 1) {
+        make iid := "flow-" ++ text(index)
+        # py-assign: self._flow_nodes[iid] = row['node']
+        vary _tmp_assign := row["node"]
+        make pipeline_text := ", "["join"]("(str(line) for line in row['pipeline_lines'])")
+        make _ := self["flow_tree"]["insert"]("", "end", iid, [row["line"], row["kind"], row["pipelines"], (row["value"] + pick(pipeline_text, " · :: at " ++ text(pipeline_text), ""))])
+    }
+}
+
+craft NativeStudioWorkbench___render_quality(self) {
+    make _ := self["quality_tree"]["delete"]()
+    make _ := self["problems_tree"]["delete"]()
+    make analysis := self["_analysis"]
+    if analysis["get"]("error") {
+        vary values := ["ERROR", "RPR-PARSE", "", analysis["error"]]
+        make _ := self["quality_tree"]["insert"]("", "end", values)
+        make _ := self["problems_tree"]["insert"]("", "end", values)
+        make _ := self["quality_summary"]["set"]("Проверка не пройдена · ошибки frontend")
+        yield nothing
+    }
+    make diagnostics := analysis["get"]("diagnostics", [])
+    make errors := sum("(item.severity == 'error' for item in diagnostics)")
+    make warnings := sum("(item.severity == 'warning' for item in diagnostics)")
+    each item in diagnostics {
+        vary values := [item["severity"]["upper"](), item["code"], item["start_line"], item["message"]]
+        make _ := self["quality_tree"]["insert"]("", "end", values)
+        make _ := self["problems_tree"]["insert"]("", "end", values)
+    }
+    make _ := self["quality_summary"]["set"]("Parser: OK · Type errors: " ++ text(errors) ++ " · Warnings: " ++ text(warnings) ++ " · AST nodes: " ++ text(analysis["node_count"]))
+    # py-try
+    # py-import: from .ui_theme import PALETTES, contrast_ratio
+    make theme := getattr(self["app"], "_theme_name", "light")
+    make palette := PALETTES["get"](theme, PALETTES["light"])
+    each role in ["fg", "secondary", "muted", "heading"] {
+        make ratio := contrast_ratio(palette[role], palette["bg"])
+        make severity := pick((ratio >= 4.5), "PASS", "WARNING")
+        vary values := [severity, "THEME-" ++ text(role["upper"]()), "", text(theme) ++ ": " ++ text(role) ++ " / bg = " ++ text(ratio) ++ ":1 (text target 4.5:1)"]
+        make _ := self["quality_tree"]["insert"]("", "end", values)
+    }
+    # py-except (ImportError, KeyError, ValueError)
+    # pass
+}
+
+craft NativeStudioWorkbench___render_theme_tokens(self) {
+    # py-import: from .ui_theme import PALETTES, contrast_ratio
+    make _ := self["theme_tree"]["delete"]()
+    make theme := getattr(self["app"], "_theme_name", "light")
+    make palette := PALETTES["get"](theme, PALETTES["light"])
+    each _item in sorted(palette["items"]()) {
+        # py-try
+        vary ratio := pick((key in ["fg", "secondary", "muted", "heading", "disabled"]), text(contrast_ratio(value, palette["bg"])) ++ ":1", "")
+        # py-except (ValueError, KeyError)
+        change ratio := ""
+        make _ := self["theme_tree"]["insert"]("", "end", key, [value, ratio])
+    }
+}
+
+craft NativeStudioWorkbench___render_project_tree(self) {
+    make _ := self["project_tree"]["delete"]()
+    # py-ann: self._project_paths: dict[str, Path] = {}
+    vary root := getattr(self["app"], "project_root", nothing)
+    make current := getattr(self["app"], "current_file", nothing)
+    if (root == nothing) {
+        if (current != nothing) {
+            vary iid := "active-file"
+            make _ := self["project_tree"]["insert"]("", "end", iid, current["name"])
+            # py-assign: self._project_paths[iid] = current
+            vary _tmp_assign := current
+        } else {
+            make _ := self["project_tree"]["insert"]("", "end", "Откройте файл или папку проекта")
+        }
+        yield nothing
+    }
+    change root := Path(root)
+    make root_iid := "project-root"
+    make _ := self["project_tree"]["insert"]("", "end", root_iid, (root["name"] or str(root)), true)
+    # py-ann: self._project_paths: dict[str, Path] = {}
+    make directory_ids := {text(root): root_iid}
+    # py-try
+    make entries := iter_project_entries(root, 8, MAX_ARCHIVE_FILES)
+    each entry in entries {
+        make parent_path := entry["path"]["parent"]
+        make parent_iid := directory_ids["get"](parent_path, root_iid)
+        vary iid := "project-" ++ text((len(self["_project_paths"]) + 1))
+        make _ := self["project_tree"]["insert"](parent_iid, "end", iid, (entry["path"]["name"] + pick(entry["is_directory"], "/", "")), false)
+        if entry["is_directory"] {
+            # py-assign: directory_ids[entry.path] = iid
+            vary _tmp_assign := iid
+        } else {
+            # py-assign: self._project_paths[iid] = entry.path
+            vary _tmp_assign := entry["path"]
+        }
+    }
+    # py-except (OSError, ValueError)
+    make _ := self["project_tree"]["insert"](root_iid, "end", "Не удалось прочитать часть проекта")
+}
+
+craft NativeStudioWorkbench___render_workspace(self) {
+    # py-assign: source, filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    make root := getattr(self["app"], "project_root", nothing)
+    make current := getattr(self["app"], "current_file", nothing)
+    make runtime := pick(getattr(self["app"], "_running", false), "выполняется", "не выполняется")
+    make content := ["Источник: " ++ text(filename), "Путь: " ++ text(pick((current != nothing), current, "не сохранён")), "Проект: " ++ text(pick((root != nothing), root, "не открыт")), "Изменения: " ++ text(pick(getattr(self["app"], "_dirty", false), "есть", "нет")), "Размер: " ++ text(len(source["encode"]("utf-8"))) ++ " UTF-8 bytes", "Runtime: " ++ text(runtime), "Режим хранения: local-first", "Сетевой сервис синхронизации не настроен; сетевые статусы не симулируются."]
+    make _ := self["_write_text"](self["workspace_view"], "\n"["join"](content))
+}
+
+craft NativeStudioWorkbench___select_ast_node(self, _event) {
+    make selected := self["ast_tree"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    make node := self["_tree_nodes"]["get"](selected[0])
+    if (node == nothing) {
+        yield nothing
+    }
+    make record := serialize_ast(node, 500, 16)
+    make span := getattr(node, "span", nothing)
+    if (span != nothing) {
+        # py-assign: record['source_excerpt'] = self._source_excerpt(span.line)
+        vary _tmp_assign := self["_source_excerpt"](span["line"])
+    }
+    make _ := self["_write_text"](self["inspector"], json["dumps"](record, false, 2))
+    make _ := self["status_var"]["set"]("Выбран AST-узел: " ++ text(node["kind"]))
+}
+
+craft NativeStudioWorkbench___source_excerpt(self, line) {
+    # py-assign: source, _filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make _filename := _tmp_assign[1]
+    make lines := source["splitlines"]()
+    make start := max(0, (int(line) - 2))
+    make end := min(len(lines), (int(line) + 1))
+    yield "\n"["join"]("(f'{index + 1}: {lines[index]}' for index in range(start, end))")
+}
+
+craft NativeStudioWorkbench___jump_to_node(self, node) {
+    if (node == nothing) {
+        yield nothing
+    }
+    make span := getattr(node, "span", nothing)
+    if (span == nothing) {
+        yield nothing
+    }
+    make location := text(max(1, span["line"])) ++ "." ++ text(max(0, (span["column"] - 1)))
+    # py-try
+    make _ := self["app"]["editor"]["mark_set"]("insert", location)
+    make _ := self["app"]["editor"]["see"](location)
+    make _ := self["app"]["editor"]["focus_set"]()
+    make _ := self["app"]["_update_cursor_status"]()
+    # py-except (AttributeError, self.tk.TclError)
+    yield nothing
+}
+
+craft NativeStudioWorkbench___jump_selected_node(self, _event) {
+    make selected := self["ast_tree"]["selection"]()
+    if selected {
+        make _ := self["_jump_to_node"](self["_tree_nodes"]["get"](selected[0]))
+    }
+}
+
+craft NativeStudioWorkbench___jump_flow_selection(self, _event) {
+    make selected := self["flow_tree"]["selection"]()
+    if selected {
+        make _ := self["_jump_to_node"](self["_flow_nodes"]["get"](selected[0]))
+    }
+}
+
+craft NativeStudioWorkbench___insert_selected_template(self, _event) {
+    make selection := self["action_list"]["curselection"]()
+    if (not selection) {
+        yield nothing
+    }
+    # py-assign: _label, snippet = self._palette_actions[selection[0]]
+    vary _tmp_assign := self["_palette_actions"][selection[0]]
+    make _label := _tmp_assign[0]
+    make snippet := _tmp_assign[1]
+    # py-try
+    make _ := self["app"]["editor"]["insert"]("insert", snippet)
+    make _ := self["app"]["editor"]["focus_set"]()
+    make _ := self["app"]["editor"]["edit_modified"](true)
+    make _ := self["app"]["_on_modified"]()
+    make _ := self["_append_terminal"]("Вставлен Reaper language template.")
+    make _ := self["_event"]("Вставлен шаблон: " ++ text(self["_palette_actions"][selection[0]][0]))
+    make _ := self["_schedule_refresh"]()
+    # py-except self.tk.TclError
+    make _ := self["messagebox"]["showerror"]("Reaper Studio", str(error), self["window"])
+}
+
+craft NativeStudioWorkbench__format_source(self) {
+    # py-assign: source, filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    if ((getattr(self["app"], "current_file", nothing) != nothing) and (self["app"]["current_file"]["suffix"]["lower"]() in [".js", ".mjs", ".cjs"])) {
+        make _ := self["messagebox"]["showinfo"]("Форматирование", "Для JavaScript в этой сборке не подключён форматтер; исходник не изменён.", self["window"])
+        yield nothing
+    }
+    # py-try
+    make formatted := format_document(source)
+    # py-except (TypeError, ValueError)
+    make _ := self["messagebox"]["showerror"]("Форматирование Reaper", str(error), self["window"])
+    make _ := self["_append_terminal"]("FORMAT FAILED: " ++ text(error))
+    yield nothing
+    if (formatted == source) {
+        make _ := self["status_var"]["set"]("Форматирование не изменило исходник")
+        yield nothing
+    }
+    # py-try
+    # py-assign: line, column = map(int, self.app.editor.index('insert').split('.'))
+    change _tmp_assign := map(int, self["app"]["editor"]["index"]("insert")["split"]("."))
+    make line := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    make _ := self["app"]["editor"]["delete"]("1.0", "end")
+    make _ := self["app"]["editor"]["insert"]("1.0", formatted)
+    make _ := self["app"]["editor"]["mark_set"]("insert", text(line) ++ "." ++ text(column))
+    make _ := self["app"]["editor"]["edit_modified"](true)
+    make _ := self["app"]["_on_modified"]()
+    make _ := self["app"]["_schedule_highlight"]()
+    make _ := self["refresh"]()
+    make _ := self["_append_terminal"]("FORMAT: " ++ text(filename) ++ " · токены и их порядок сохранены formatter contract.")
+    make _ := self["_event"]("Форматирован исходник " ++ text(filename))
+    # py-except self.tk.TclError
+    make _ := self["messagebox"]["showerror"]("Форматирование Reaper", str(error), self["window"])
+}
+
+craft NativeStudioWorkbench__check_source(self) {
+    make _ := self["refresh"]()
+    if self["_analysis"]["get"]("error") {
+        make _ := self["_append_terminal"]("CHECK FAILED: " ++ text(self["_analysis"]["error"]))
+        make _ := self["main_tabs"]["select"](2)
+        yield nothing
+    }
+    make diagnostics := self["_analysis"]["get"]("diagnostics", [])
+    make _ := self["_append_terminal"]("CHECK: " ++ text(self["app"]["_source_name"]()) ++ " · parser OK · " ++ text(len(diagnostics)) ++ " type diagnostics")
+    make _ := self["main_tabs"]["select"](2)
+    make _ := self["_event"]("Выполнена проверка синтаксиса и типов")
+}
+
+craft NativeStudioWorkbench__save_source(self) {
+    if self["app"]["save_file"]() {
+        make _ := self["refresh"]()
+        make _ := self["_append_terminal"]("Проект сохранён через штатный file service Reaper Studio.")
+        make _ := self["_event"]("Сохранён активный файл")
+    }
+}
+
+craft NativeStudioWorkbench__run_source(self) {
+    make _ := self["app"]["run_source"]()
+    make _ := self["_append_terminal"]("Запуск передан существующему Reaper runtime.")
+    make _ := self["_event"]("Запрошен запуск программы")
+}
+
+craft NativeStudioWorkbench__debug_source(self) {
+    make _ := self["app"]["debug_source"]()
+    make _ := self["_append_terminal"]("Отладка передана существующему RuntimeDebugger.")
+    make _ := self["_event"]("Запрошена отладка программы")
+}
+
+craft NativeStudioWorkbench__export_source(self) {
+    # py-assign: source, filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    make path := self["filedialog"]["asksaveasfilename"](self["window"], "Экспорт исходника Reaper", pick(filename, Path(filename)["name"], "source.rpr"), (Path(filename)["suffix"] or ".rpr"), [["Reaper source", "*.rpr"], ["All files", "*.*"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make _ := Path(path)["write_text"](source, "utf-8", "\n")
+    # py-except OSError
+    make _ := self["messagebox"]["showerror"]("Экспорт", str(error), self["window"])
+    yield nothing
+    make _ := self["_append_terminal"]("Исходник экспортирован: " ++ text(path))
+    make _ := self["_event"]("Экспортирован исходник " ++ text(Path(path)["name"]))
+}
+
+craft NativeStudioWorkbench__export_ast_json(self) {
+    make _ := self["refresh"]()
+    make tree := self["_analysis"]["get"]("tree")
+    if (tree == nothing) {
+        make _ := self["messagebox"]["showwarning"]("Экспорт AST", "Сначала исправьте ошибки парсера.", self["window"])
+        yield nothing
+    }
+    # py-assign: _source, filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make _source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    make path := self["filedialog"]["asksaveasfilename"](self["window"], "Экспорт Reaper AST", (_export_stem(filename) + ".ast.json"), ".json", [["JSON", "*.json"]])
+    if (not path) {
+        yield nothing
+    }
+    make document := {"format": "reaper-studio-ast/v1", "source": filename, "source_bytes": self["_analysis"]["source_bytes"], "ast": serialize_ast(tree)}
+    # py-try
+    make _ := Path(path)["write_text"]((json["dumps"](document, false, 2) + "\n"), "utf-8", "\n")
+    # py-except OSError
+    make _ := self["messagebox"]["showerror"]("Экспорт AST", str(error), self["window"])
+    yield nothing
+    make _ := self["_append_terminal"]("AST JSON экспортирован: " ++ text(path))
+    make _ := self["_event"]("Экспортирован канонический AST JSON")
+}
+
+craft NativeStudioWorkbench__export_html_viewer(self) {
+    # py-assign: source, filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make filename := _tmp_assign[1]
+    make path := self["filedialog"]["asksaveasfilename"](self["window"], "Экспорт source viewer", (_export_stem(filename) + ".html"), ".html", [["HTML", "*.html"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make _ := Path(path)["write_text"](source_html_document(source, filename), "utf-8", "\n")
+    # py-except OSError
+    make _ := self["messagebox"]["showerror"]("HTML экспорт", str(error), self["window"])
+    yield nothing
+    make _ := self["_append_terminal"]("Standalone HTML source viewer экспортирован: " ++ text(path))
+    make _ := self["_event"]("Экспортирована HTML-страница просмотра исходника")
+}
+
+craft NativeStudioWorkbench__build_source_bundle(self) {
+    make current := getattr(self["app"], "current_file", nothing)
+    make root := getattr(self["app"], "project_root", nothing)
+    if ((current == nothing) and (root == nothing)) {
+        make _ := self["messagebox"]["showwarning"]("Пакет проекта", "Сначала откройте файл или папку проекта.", self["window"])
+        yield nothing
+    }
+    make initial := (pick(current, Path(current)["stem"], Path(root)["name"]) + ".source.zip")
+    make path := self["filedialog"]["asksaveasfilename"](self["window"], "Создать ZIP исходников", initial, ".zip", [["ZIP archive", "*.zip"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-assign: source, _filename = self._source()
+    vary _tmp_assign := self["_source"]()
+    make source := _tmp_assign[0]
+    make _filename := _tmp_assign[1]
+    # py-try
+    make result := write_source_archive(root, current, source, Path(path))
+    # py-except (OSError, ValueError, RuntimeError)
+    make _ := self["messagebox"]["showerror"]("Пакет исходников", str(error), self["window"])
+    yield nothing
+    make _ := self["_append_terminal"]("SOURCE BUNDLE: " ++ text(result["file_count"]) ++ " files · " ++ text(result["source_bytes"]) ++ " bytes · " ++ text(result["path"]))
+    make _ := self["_event"]("Создан source-only архив проекта")
+}
+
+craft NativeStudioWorkbench___open_project_selection(self, _event) {
+    make selected := self["project_tree"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    make path := getattr(self, "_project_paths", {})["get"](selected[0])
+    if (path == nothing) {
+        yield nothing
+    }
+    if (not self["app"]["_confirm_discard"]()) {
+        yield nothing
+    }
+    make _ := self["app"]["_load_file"](path)
+    make _ := self["refresh"]()
+    make _ := self["_event"]("Открыт файл проекта: " ++ text(path["name"]))
+}
+
+craft NativeStudioWorkbench__close(self) {
+    # py-try
+    if (self["_refresh_job"] != nothing) {
+        make _ := self["window"]["after_cancel"](self["_refresh_job"])
+    }
+    # py-except self.tk.TclError
+    # pass
+    # py-try
+    make _ := self["window"]["destroy"]()
+    # py-except self.tk.TclError
+    # pass
+    if (getattr(self["app"], "_native_workbench", nothing) == self) {
+        # py-assign: self.app._native_workbench = None
+        vary _tmp_assign := nothing
+    }
+}

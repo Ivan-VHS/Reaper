@@ -1,0 +1,22 @@
+# Kaskad research workflow support-core checks.
+import "research_workflow_core.rpr" as workflow
+
+assert(workflow["workflow_identity"]()["new_application_created"] == false,
+       "Kaskad remains a documentation-first research corpus")
+assert(workflow["workspace_review_decision"]("k3-main", true, true) ==
+       "allow-offline-corpus-review",
+       "valid offline research corpus can be reviewed")
+assert(workflow["workspace_review_decision"]("k3-main", true, false) ==
+       "deny-network-dependent-workflow",
+       "review workflow does not need network access")
+make report := workflow["research_integrity_report"](
+    [["claim-1", []]],
+    [["claim-1", "proven", ["proof-1"]]],
+    [["proof-1", "proof"]]
+)
+assert(report["graph"]["valid_references"], "research graph references validate")
+assert(not report["evidence"]["review_required"], "proof evidence is accounted for")
+assert(not workflow["computation_can_promote_claim"](),
+       "computation cannot promote a claim to a theorem")
+
+emit "KASKAD_RESEARCH_WORKFLOW_CORE: PASS"

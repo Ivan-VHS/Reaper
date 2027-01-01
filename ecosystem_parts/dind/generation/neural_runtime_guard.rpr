@@ -1,0 +1,68 @@
+# DIND Neural Runtime Guard v1.
+# Reaper owns planning and policy. Qualified hosts own real model inference,
+# media retrieval, rendering and evidence measurement. This module never claims
+# a plan or receipt is a finished film.
+
+import "model_router.rpr" as router
+
+make NEURO_JOB_SCHEMA := "dind.neural-job.v1"
+make NEURO_RECEIPT_SCHEMA := "dind.neural-receipt.v1"
+make MAX_MODEL_MEMORY_MIB := 65536
+make MAX_JOB_STEPS := 1000000
+
+export craft bounded_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft neural_job_valid(job) {
+    when kind(job) != "list" or size(job) != 10 { yield false }
+    when job[0] != NEURO_JOB_SCHEMA { yield false }
+    when kind(job[1]) != "text" or size(trim(job[1])) == 0 or size(job[1]) > 128 { yield false }
+    when not contains(["image", "video", "keyframe", "inbetween", "upscale", "segment", "caption"], job[2]) { yield false }
+    when kind(job[3]) != "text" or size(trim(job[3])) == 0 { yield false }
+    when kind(job[4]) != "text" or size(job[4]) != 64 { yield false }
+    when kind(job[5]) != "text" or size(trim(job[5])) == 0 { yield false }
+    when not bounded_integer(job[6], 1, MAX_MODEL_MEMORY_MIB) { yield false }
+    when not bounded_integer(job[7], 1, MAX_JOB_STEPS) { yield false }
+    when not bounded_integer(job[8], 0, 4294967295) { yield false }
+    when not contains(["local_only", "approved_remote"], job[9]) { yield false }
+    yield true
+}
+
+export craft neural_job_admission(job, model, policy) {
+    when not neural_job_valid(job) { yield ["REJECT", "DIND-NN-0001", "invalid neural job envelope"] }
+    when not router.model_descriptor_valid(model) { yield ["REJECT", "DIND-NN-0002", "invalid model descriptor"] }
+    when kind(policy) != "list" or size(policy) != 5 { yield ["REJECT", "DIND-NN-0003", "policy must contain five limits"] }
+    when not bounded_integer(policy[0], 1, MAX_MODEL_MEMORY_MIB) or not bounded_integer(policy[1], 1, MAX_JOB_STEPS) { yield ["REJECT", "DIND-NN-0004", "invalid host resource limits"] }
+    when job[3] != model[0] { yield ["REJECT", "DIND-NN-0005", "job model id does not match qualified descriptor"] }
+    when job[6] > policy[0] or job[7] > policy[1] { yield ["DEFER", "DIND-NN-0006", "host resource budget exceeded"] }
+    when job[9] == "approved_remote" and policy[2] != true { yield ["REJECT", "DIND-NN-0007", "remote inference is not explicitly approved"] }
+    when policy[3] != true { yield ["REJECT", "DIND-NN-0008", "training or model mutation is disabled"] }
+    when model[8] != "qualified" { yield ["HOST_REQUIRED", "DIND-NN-0009", "model is not qualified for dispatch"] }
+    yield ["HOST_REQUIRED", "DIND-NN-0010", "plan is admissible; a qualified host must execute inference", job[1], model[1], "no-render-claim"]
+}
+
+export craft neural_receipt_valid(receipt, job) {
+    when not neural_job_valid(job) { yield false }
+    when kind(receipt) != "list" or size(receipt) != 9 { yield false }
+    when receipt[0] != NEURO_RECEIPT_SCHEMA or receipt[1] != job[1] { yield false }
+    when kind(receipt[2]) != "text" or size(trim(receipt[2])) == 0 { yield false }
+    when kind(receipt[3]) != "text" or size(trim(receipt[3])) == 0 { yield false }
+    when kind(receipt[4]) != "text" or size(receipt[4]) != 64 { yield false }
+    when not bounded_integer(receipt[5], 1, 10000000) { yield false }
+    when not contains(["measured", "partial", "not-measured"], receipt[6]) { yield false }
+    when kind(receipt[7]) != "list" { yield false }
+    when receipt[8] != "host-executed" { yield false }
+    yield true
+}
+
+# Bounded smoke fixture: successful admission remains HOST_REQUIRED, never COMPLETE.
+make fixture_job := [NEURO_JOB_SCHEMA, "job-smoke-001", "video", "model.local.test", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "rights.local.test", 4096, 120000, 1337, "local_only"]
+make fixture_model := ["model.local.test", "provider.local", ["text-to-video"], 240, 1920, 1080, false, true, "qualified"]
+make fixture_policy := [8192, 200000, false, true, false]
+make fixture_decision := neural_job_admission(fixture_job, fixture_model, fixture_policy)
+assert(neural_job_valid(fixture_job), "DIND neural job fixture must validate")
+assert(fixture_decision[0] == "HOST_REQUIRED", "planning must not claim inference is complete")
+assert(neural_job_admission(fixture_job, fixture_model, [1024, 1000, false, true, false])[0] == "DEFER", "excessive resource request must defer")
+assert(neural_job_admission(fixture_job, fixture_model, [8192, 200000, false, false, false])[0] == "REJECT", "disabled training/mutation policy must reject")
+emit "DIND_NEURAL_RUNTIME_GUARD:PASS"

@@ -1,0 +1,44 @@
+# POTREBY — deterministic opponent controller.
+# Difficulty 1 is readable; 2 mixes defense and pressure; 3 spends meter aggressively.
+
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+
+export craft choose_cpu_input(cpu, human, difficulty) {
+    make distance := engine["distance_between"](cpu, human)
+    make stats := data["fighter_stats"](cpu[2])
+    make special := data["move_definition"](cpu[2], 3)
+
+    when cpu[8] == "attack" or cpu[8] == "hitstun" or cpu[8] == "blockstun" or cpu[8] == "ko" {
+        yield [0, false, 0]
+    }
+
+    when human[8] == "attack" and distance <= 128 {
+        yield [0, true, 0]
+    }
+
+    when difficulty >= 2 and cpu[7] >= special[10] and distance <= special[8] {
+        yield [0, false, 3]
+    }
+
+    when distance > 150 {
+        when cpu[3] < human[3] { yield [1, false, 0] }
+        yield [-1, false, 0]
+    }
+
+    when distance <= 78 and difficulty >= 2 {
+        when difficulty == 3 { yield [0, false, 2] }
+        yield [0, false, 1]
+    }
+
+    when distance <= 112 {
+        yield [0, false, 1]
+    }
+
+    yield [0, true, 0]
+}
+
+export craft step_vs_cpu(world, human_input, difficulty) {
+    make cpu_input := choose_cpu_input(world[1], world[0], difficulty)
+    yield engine["step_world"](world, human_input, cpu_input)
+}

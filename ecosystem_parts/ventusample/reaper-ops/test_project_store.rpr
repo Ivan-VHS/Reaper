@@ -1,0 +1,28 @@
+# Reaper-runtime conformance for the VentuSample project-operation boundary.
+import "project_store.rpr" as store
+
+assert(store["project_store_admission"]("save", true, true, true, true)
+       == ["allow", "atomic-versioned-save"],
+       "a validated, supported and confirmed save must be admitted")
+assert(store["project_store_admission"]("save", true, true, false, true)
+       == ["deny", "VS-PROJECT-003", "processor-state-not-persistable"],
+       "unsupported native processor state must not be silently discarded")
+assert(store["project_store_admission"]("save", true, true, true, false)
+       == ["preview", "confirmation-required"],
+       "save without explicit confirmation must remain a preview")
+assert(store["project_store_admission"]("open", true, false, true, true)
+       == ["deny", "VS-PROJECT-004", "integrity-check-failed"],
+       "damaged project files must not enter the host")
+assert(store["project_store_admission"]("open", true, true, true, true)
+       == ["allow", "transactional-project-replacement"],
+       "validated open must request transactional replacement")
+assert(store["project_store_admission"]("open", false, true, true, true)
+       == ["deny", "VS-PROJECT-005", "project-contract-failed"],
+       "domain-invalid projects must not replace the active session")
+assert(store["project_store_admission"]("erase", true, true, true, true)
+       == ["deny", "VS-PROJECT-006", "unknown-project-operation"],
+       "unknown operations must fail closed")
+assert(store["project_store_admission"]("save", true, true, "yes", true)[0] == "deny",
+       "malformed capability flags must fail closed")
+
+emit "VENTU_DAW_PROJECT_STORE:PASS"

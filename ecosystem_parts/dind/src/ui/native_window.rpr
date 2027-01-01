@@ -1,0 +1,99 @@
+# DIND native-window request and lifecycle model.
+# Reaper validates geometry and transitions; the desktop host owns actual window resources.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_WINDOW_REQUEST_SCHEMA := "dind.desktop-window-request.v1"
+export make DIND_WINDOW_SESSION_SCHEMA := "dind.desktop-window-session.v1"
+
+export craft dind_window_request_new(request_id, title, width, height, minimum_width, minimum_height) {
+    when not core["dind_identifier"](request_id, 96) or not core["dind_text"](title, 128) {
+        yield ["ERR", "DIND-WIN-0001", "window identity or title is invalid"]
+    }
+    when not core["dind_integer"](width, 64, 16384) or not core["dind_integer"](height, 64, 16384) {
+        yield ["ERR", "DIND-WIN-0002", "window dimensions must be within 64..16384"]
+    }
+    when not core["dind_integer"](minimum_width, 64, width) or not core["dind_integer"](minimum_height, 64, height) {
+        yield ["ERR", "DIND-WIN-0003", "minimum window dimensions are invalid"]
+    }
+    yield ["OK", [DIND_WINDOW_REQUEST_SCHEMA, request_id, title, width, height, minimum_width, minimum_height]]
+}
+
+export craft dind_window_request_valid(request) {
+    when kind(request) != "list" or size(request) != 7 or request[0] != DIND_WINDOW_REQUEST_SCHEMA { yield false }
+    when not core["dind_identifier"](request[1], 96) or not core["dind_text"](request[2], 128) { yield false }
+    when not core["dind_integer"](request[3], 64, 16384) or not core["dind_integer"](request[4], 64, 16384) { yield false }
+    when not core["dind_integer"](request[5], 64, request[3]) or not core["dind_integer"](request[6], 64, request[4]) { yield false }
+    yield true
+}
+
+export craft dind_window_create_preflight(provider, request) {
+    when not dind_window_request_valid(request) { yield ["DENY", "DIND-WIN-0004", "window request is invalid"] }
+    yield host["dind_host_admit"](provider, ["desktop.window.create"])
+}
+
+export craft dind_window_session_from_response(request, response) {
+    when not dind_window_request_valid(request) { yield ["ERR", "DIND-WIN-0005", "window request is invalid"] }
+    when not host["dind_host_response_valid"](response, request[1]) { yield ["ERR", "DIND-WIN-0006", "window host response is malformed or not correlated"] }
+    when response.state != "completed" { yield ["ERR", "DIND-WIN-0007", "desktop host did not create the window"] }
+    when not ("handle_id" in response.result) or not core["dind_identifier"](response.result.handle_id, 128) {
+        yield ["ERR", "DIND-WIN-0008", "desktop host returned an invalid handle"]
+    }
+    when not ("generation" in response.result) or not core["dind_integer"](response.result.generation, 1, 2147483647) {
+        yield ["ERR", "DIND-WIN-0009", "desktop host returned an invalid handle generation"]
+    }
+    when not ("width" in response.result) or not ("height" in response.result) or response.result.width != request[3] or response.result.height != request[4] {
+        yield ["ERR", "DIND-WIN-0010", "created window geometry differs from the request"]
+    }
+    yield ["OK", [
+        DIND_WINDOW_SESSION_SCHEMA, request[1], response.result.handle_id,
+        response.result.generation, request[2], "created", request[3],
+        request[4], request[5], request[6]
+    ]]
+}
+
+export craft dind_window_session_valid(session) {
+    when kind(session) != "list" or size(session) != 10 or session[0] != DIND_WINDOW_SESSION_SCHEMA { yield false }
+    when not core["dind_identifier"](session[1], 96) or not core["dind_identifier"](session[2], 128) { yield false }
+    when not core["dind_integer"](session[3], 1, 2147483647) or not core["dind_text"](session[4], 128) { yield false }
+    when not contains(["created", "visible", "hidden", "closed"], session[5]) { yield false }
+    when not core["dind_integer"](session[6], 64, 16384) or not core["dind_integer"](session[7], 64, 16384) { yield false }
+    when not core["dind_integer"](session[8], 64, session[6]) or not core["dind_integer"](session[9], 64, session[7]) { yield false }
+    yield true
+}
+
+export craft dind_window_transition(session, action, width, height) {
+    when not dind_window_session_valid(session) or kind(action) != "text" {
+        yield ["ERR", "DIND-WIN-0011", "window session or action is invalid"]
+    }
+    make state := session[5]
+    make next_width := session[6]
+    make next_height := session[7]
+    when action == "show" and (state == "created" or state == "hidden") { change state := "visible" }
+    when action == "hide" and state == "visible" { change state := "hidden" }
+    when action == "resize" and state != "closed" {
+        when not core["dind_integer"](width, session[8], 16384) or not core["dind_integer"](height, session[9], 16384) {
+            yield ["ERR", "DIND-WIN-0012", "resize dimensions are below the minimum or above the limit"]
+        }
+        change next_width := width
+        change next_height := height
+    }
+    when action == "close" and state != "closed" { change state := "closed" }
+    when action != "show" and action != "hide" and action != "resize" and action != "close" {
+        yield ["ERR", "DIND-WIN-0013", "window action is unknown"]
+    }
+    when state == session[5] and next_width == session[6] and next_height == session[7] {
+        yield ["ERR", "DIND-WIN-0014", "window transition is invalid for the current state"]
+    }
+    yield ["OK", [
+        session[0], session[1], session[2], session[3], session[4], state,
+        next_width, next_height, session[8], session[9]
+    ]]
+}
+
+export craft dind_window_action_preflight(provider, action) {
+    when not contains(["show", "hide", "resize", "close"], action) {
+        yield ["DENY", "DIND-WIN-0015", "window action is unknown"]
+    }
+    yield host["dind_host_admit"](provider, ["desktop.window.control"])
+}

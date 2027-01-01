@@ -1,0 +1,12 @@
+# Seamvault desktop presentation policy: complete causal graph and batch review.
+make DESKTOP_MIN_WIDTH := 800
+
+export craft desktop_layout(width) {
+    when kind(width) != "number" or width < 1 {
+        yield ["err", "SV-Desktop-0001", "width must be a positive number"]
+    }
+    when width < DESKTOP_MIN_WIDTH {
+        yield ["ok", ["medium", 2, "drawer"]]
+    }
+    yield ["ok", ["wide", 3, "sidebar"]]
+}

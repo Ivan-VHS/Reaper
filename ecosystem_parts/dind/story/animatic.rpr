@@ -1,0 +1,90 @@
+# Timed animatic edit-decision list.
+# Shot row: [shot_id, duration_frames, transition_out, transition_frames, audio_preroll_frames, audio_postroll_frames].
+# A dissolve/flash/whip_pan is represented by its real overlap interval.
+import "../timeline/timebase.rpr" as timebase
+import "../core/limits.rpr" as limits
+
+export craft animatic_shot_valid(shot) {
+    when kind(shot) != "list" or len(shot) != 6 { yield false }
+    when kind(shot[0]) != "text" or size(trim(shot[0])) == 0 { yield false }
+    when kind(shot[1]) != "number" or shot[1] < 1 or shot[1] % 1 != 0 { yield false }
+    when shot[2] != "cut" and shot[2] != "match_cut" and shot[2] != "dissolve" and shot[2] != "flash" and shot[2] != "whip_pan" { yield false }
+    when kind(shot[3]) != "number" or shot[3] < 0 or shot[3] % 1 != 0 { yield false }
+    when kind(shot[4]) != "number" or kind(shot[5]) != "number" or shot[4] < 0 or shot[5] < 0 { yield false }
+    when shot[4] % 1 != 0 or shot[5] % 1 != 0 { yield false }
+    when (shot[2] == "cut" or shot[2] == "match_cut") and shot[3] != 0 { yield false }
+    when (shot[2] == "dissolve" or shot[2] == "flash" or shot[2] == "whip_pan") and shot[3] < 1 { yield false }
+    when shot[3] >= shot[1] { yield false }
+    yield true
+}
+
+export craft build_animatic_timeline(shots, fps_num, fps_den) {
+    when kind(shots) != "list" or len(shots) == 0 or len(shots) > limits.max_generation_shots() { yield ["error", "DIND-ANI-0001", "A bounded, non-empty shot list is required."] }
+    when not timebase.timebase_valid(fps_num, fps_den) { yield ["error", "DIND-ANI-0002", "Animatic frame rate is invalid."] }
+    vary seen_ids := []
+    each shot in shots {
+        when not animatic_shot_valid(shot) { yield ["error", "DIND-ANI-0003", "Animatic shot record is invalid."] }
+        vary duplicate := false
+        each seen in seen_ids { when seen == shot[0] { change duplicate := true } }
+        when duplicate { yield ["error", "DIND-ANI-0004", "Animatic contains a duplicate shot ID."] }
+        change seen_ids := push(seen_ids, shot[0])
+    }
+
+    make last_index := len(shots) - 1
+    when shots[last_index][2] != "cut" and shots[last_index][2] != "match_cut" {
+        yield ["error", "DIND-ANI-0005", "The final shot cannot have an outgoing overlap without a following shot."]
+    }
+
+    vary entries := []
+    vary transitions := []
+    vary cursor := 0
+    vary previous_overlap := 0
+    vary previous_transition := "cut"
+    vary previous_end := 0
+    each index in range(0, len(shots)) {
+        make shot := shots[index]
+        when index > 0 and previous_overlap >= shot[1] {
+            yield ["error", "DIND-ANI-0006", "Transition overlap must be shorter than both adjacent shots."]
+        }
+        make start_frame := cursor - previous_overlap
+        when start_frame < 0 { yield ["error", "DIND-ANI-0007", "Transition produced a negative timeline position."] }
+        make end_frame := start_frame + shot[1]
+        make audio_start := start_frame - shot[4]
+        when audio_start < 0 { change audio_start := 0 }
+        make audio_end := end_frame + shot[5]
+        change entries := push(entries, {
+            "shot_id": shot[0],
+            "start_frame": start_frame,
+            "end_frame_exclusive": end_frame,
+            "duration_frames": shot[1],
+            "incoming_transition": previous_transition,
+            "outgoing_transition": shot[2],
+            "audio_start_frame": audio_start,
+            "audio_end_frame_exclusive": audio_end
+        })
+        when index > 0 and previous_overlap > 0 {
+            change transitions := push(transitions, {
+                "from_shot": shots[index - 1][0],
+                "to_shot": shot[0],
+                "kind": previous_transition,
+                "start_frame": start_frame,
+                "end_frame_exclusive": cursor,
+                "duration_frames": previous_overlap
+            })
+        }
+        change previous_end := end_frame
+        change cursor := end_frame
+        change previous_overlap := shot[3]
+        change previous_transition := shot[2]
+    }
+    yield ["ok", {
+        "schema": "dind.animatic_timeline.v1",
+        "fps_num": fps_num,
+        "fps_den": fps_den,
+        "shots": entries,
+        "transitions": transitions,
+        "total_frames": cursor,
+        "audio_edit_policy": "per-shot J-cut/L-cut windows are explicit; source audio remains separately referenced",
+        "frame_numbering": "zero_based; end_exclusive"
+    }]
+}

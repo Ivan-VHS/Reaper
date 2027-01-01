@@ -1,0 +1,89 @@
+# Converted from JavaScript: desktop/duck-typography.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make STORAGE_KEY := "duck.mora.typography.v1"
+  make DEFAULT_ID := "ubuntu-evo"
+  make choices := [
+    # js: ["ubuntu-neo-humanist","Duck Ubuntu Neo-Humanist","Классический гуманистический гротеск"],
+    # js: ["volna-fluid","Duck Volna Fluid","Плавная волнообразная пластика"],
+    # js: ["kirov-tech","Duck Kirov Tech","Техническая модульная геометрия"],
+    # js: ["strela-condensed","Duck Strela Condensed","Узкий динамичный гротеск"],
+    # js: ["svarog-chiseled","Duck Svarog Chiseled","Гранёный скульптурный контур"],
+    # js: ["duna-rounded","Duck Duna Rounded","Мягкая округлая пластика"],
+    # js: ["nordic-slab","Duck Nordic Slab","Мягкий книжный сериф"],
+    # js: ["aura-thin","Duck Aura Thin","Сверхлёгкий тонкий рисунок"],
+    # js: ["veles-mono","Duck Veles Mono","Моноширинный гуманистический шрифт"],
+    # js: ["ritm-display","Duck Ritm Display","Контрастный акцидентный шрифт"],
+    # js: ["pixel-humanist","Duck Pixel Humanist","Сглаженная пиксельная геометрия"],
+    # js: ["taiga-woods","Duck Taiga Woods","Органический ремесленный сериф"],
+    # js: ["cyber-nexus","Duck Cyber Nexus","Сегментированный кибер-гротеск"],
+    # js: ["raduga-script","Duck Raduga Script","Наклонный рукописный характер"],
+    # js: ["steel-heavy","Duck Steel Heavy","Сверхтяжёлый акцидентный гротеск"],
+    # js: ["ubuntu-evo","Duck Ubuntu Evo","Сбалансированная системная гуманистика"],
+    # js: ["volna-soft-slab","Duck Volna Soft Slab","Мягкий сериф с текучим ритмом"],
+    # js: ["taiga-ultra-black","Duck Taiga Ultra-Black","Максимально плотное начертание"],
+    # js: ["siberia-light-compressed","Duck Siberia Light Compressed","Высокий узкий лёгкий гротеск"],
+    # js: ["kinetic-script","Duck Kinetic Script","Энергичный наклонный рисунок"],
+    # js: ["polis-geo-stencil","Duck Polis Geo-Stencil","Геометрический трафарет"],
+    # js: ["chrono-monospace","Duck Chrono Monospace","Технический моноширинный шрифт"],
+    # js: ["veles-round-deco","Duck Veles Round-Deco","Округлый декоративный гротеск"],
+    # js: ["krystal-inline","Duck Krystal Inline","Линейный дисплейный контур"],
+    # js: ["drevo-branched","Duck Drevo Branched","Органический сериф с ветвистым ритмом"],
+    # js: ["metro-brutal","Duck Metro Brutal","Архитектурный тяжёлый гротеск"],
+    # js: ["aura-ultra-light","Duck Aura Ultra-Light","Невесомое тонкое начертание"],
+    # js: ["raduga-cartoon","Duck Raduga Cartoon","Дружелюбный округлый дисплей"],
+    # js: ["sputnik-reverse-contrast","Duck Sputnik Reverse-Contrast","Сериф с обратным контрастом"],
+    # js: ["cyber-spliced","Duck Cyber Spliced","Фрагментированная кибер-геометрия"]
+  # js: ].map(([id,family,description]) => Object.freeze({id,family,description}));
+  make byId := new Map(choices.map((choice) => [choice.id, choice]))
+
+  craft readSavedId() {
+    # js: try {
+      make saved := window.localStorage.getItem(STORAGE_KEY)
+      yield byId.has(saved) ? saved : DEFAULT_ID
+    # js: } catch {
+      yield DEFAULT_ID
+    }
+  }
+
+  craft current() {
+    make id := document.documentElement.dataset.duckFont || DEFAULT_ID
+    yield byId.get(id) || byId.get(DEFAULT_ID)
+  }
+
+  craft select(id) {
+    make choice := byId.get(id)
+    # js: if (!choice) return false;
+    # js: document.documentElement.dataset.duckFont = choice.id;
+    # js: document.documentElement.style.setProperty(
+      # js: "--duck-system-font",
+      # js: \`"\${choice.family}", "Noto Sans", "DejaVu Sans", sans-serif\`
+    # js: );
+    # js: try {
+      # js: window.localStorage.setItem(STORAGE_KEY, choice.id);
+    # js: } catch {
+      # The current session still changes when browser storage is unavailable.
+    }
+    # js: document.dispatchEvent(new CustomEvent("duck:typographychange", {
+      # js: detail: {id:choice.id,family:choice.family}
+    # js: }));
+    yield true
+  }
+
+  craft initialize() {
+    # js: select(readSavedId());
+  }
+
+  # js: window.DuckTypography = Object.freeze({
+    # js: choices: Object.freeze(choices),
+    # js: current,
+    # js: select
+  # js: });
+  # js: if (document.readyState === "loading") {
+    # js: document.addEventListener("DOMContentLoaded", initialize, {once:true});
+  # js: } else {
+    # js: initialize();
+  }
+# js: })();

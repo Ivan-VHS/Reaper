@@ -1,0 +1,33 @@
+# Converted from Python: integrated/DAK/tests/test_unified_migration_workflow.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make WORKFLOW := (((ROOT / ".github") / "workflows") / "unified-migration.yml")
+make RECEIPT_PUBLISHER := ((ROOT / "tools") / "open_migration_receipts.py")
+# class UnifiedMigrationWorkflowTests(unittest.TestCase)
+craft UnifiedMigrationWorkflowTests__test_sync_token_is_exported_to_the_receipt_publisher_step(self) {
+    make workflow := WORKFLOW["read_text"]("utf-8")
+    make _ := self["assertIn"]("IVAN_VHS_SYNC_TOKEN: ${{ secrets.IVAN_VHS_SYNC_TOKEN }}", workflow)
+    make validate_step := workflow["split"]("- name: Validate the declared migration package", 1)[1]["split"]("- name: Report result", 1)[0]
+    make _ := self["assertIn"]("IVAN_VHS_SYNC_TOKEN: ${{ secrets.IVAN_VHS_SYNC_TOKEN }}", validate_step)
+    make _ := self["assertIn"]("python tools/open_migration_receipts.py", validate_step)
+}
+
+craft UnifiedMigrationWorkflowTests__test_receipt_publisher_reads_the_same_environment_variable(self) {
+    make publisher := RECEIPT_PUBLISHER["read_text"]("utf-8")
+    make _ := self["assertIn"]("parser.add_argument(\"--token-env\", default=\"IVAN_VHS_SYNC_TOKEN\")", publisher)
+    make _ := self["assertIn"]("token = os.environ.get(args.token_env, \"\")", publisher)
+}
+
+craft UnifiedMigrationWorkflowTests__test_missing_sync_token_keeps_the_non_mutating_fallback(self) {
+    make publisher := RECEIPT_PUBLISHER["read_text"]("utf-8")
+    make _ := self["assertIn"]("\"status\": \"validated-no-write\"", publisher)
+    make _ := self["assertIn"]("if not token:", publisher)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,18 @@
+# Converted from JavaScript: source-portfolio/Potreby/src/errors.js
+# Target language: Reaper (.rpr)
+
+# js: export class PotrebyAssetError extends Error {
+  # js: constructor(message, details = {}) {
+    # js: super(message);
+    # js: this.name = "PotrebyAssetError";
+    # js: this.details = details;
+  }
+}
+
+# js: export class PotrebyStateError extends Error {
+  # js: constructor(message, details = {}) {
+    # js: super(message);
+    # js: this.name = "PotrebyStateError";
+    # js: this.details = details;
+  }
+}

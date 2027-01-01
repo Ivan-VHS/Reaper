@@ -1,0 +1,19 @@
+import "../combat_runtime.rpr" as combat
+
+assert(combat["simulation_rate_valid"](60), "60 Hz simulation contract rejected")
+assert(not combat["simulation_rate_valid"](59), "unexpected tick rate accepted")
+assert(combat["input_window_open"](10, 8, 12), "inclusive input window rejected")
+assert(not combat["input_window_open"](13, 8, 12), "input outside window accepted")
+assert(combat["action_allowed"](true, true, true, 50, 20), "valid action rejected")
+assert(not combat["action_allowed"](true, false, true, 50, 20), "cooldown must gate action")
+assert(not combat["action_allowed"](true, true, true, 10, 20), "insufficient stamina must gate action")
+assert(combat["combo_damage"](100, 0) == 100, "base damage mismatch")
+assert(combat["combo_damage"](100, 5) == 60, "combo scaling mismatch")
+assert(combat["combo_damage"](100, 10) == 40, "combo floor mismatch")
+assert(combat["round_transition_allowed"]("ready", "active"), "round start rejected")
+assert(not combat["round_transition_allowed"]("ready", "complete"), "round cannot skip active state")
+assert(combat["replay_record_valid"](true, 0, true, true), "valid replay record rejected")
+assert(not combat["replay_record_valid"](true, -1, true, true), "negative frame index accepted")
+assert(not combat["simulation_step_valid"](0, 25000), "zero-length step invalid")
+assert(not combat["simulation_step_valid"](1, 0), "invalid maximum step accepted")
+emit "COMBAT_RUNTIME_V1:PASS"

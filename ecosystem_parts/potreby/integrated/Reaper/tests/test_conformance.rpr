@@ -1,0 +1,136 @@
+# Converted from Python: integrated/Reaper/tests/test_conformance.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from reaper.ir import IRFunction, lower
+# py-import: from reaper.native_compiler import NativeToolchainError, build_executable, find_c_compiler
+# py-import: from reaper.parser import Node, parse
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST_PATH := ((ROOT / "conformance") / "manifest.v1.json")
+craft _json_value(value) {
+    if ((value == nothing) or (type(value) in [str, int, float, bool])) {
+        yield value
+    }
+    if isinstance(value, tuple) {
+        yield "[_json_value(item) for item in value]"
+    }
+    # py-stmt: raise TypeError(f'unsupported golden value: {type(value).__name__}')
+}
+
+craft _ast_projection(node) {
+    yield {"kind": node["kind"], "value": _json_value(node["value"]), "children": "[_ast_projection(child) for child in node.children or []]"}
+}
+
+craft _ir_argument(value) {
+    if isinstance(value, IRFunction) {
+        yield {"name": value["name"], "parameters": list(value["parameters"]), "code": "[_ir_instruction(item) for item in value.code]"}
+    }
+    yield _json_value(value)
+}
+
+craft _ir_instruction(instruction) {
+    yield {"op": instruction["op"], "argument": _ir_argument(instruction["argument"])}
+}
+
+# class SemanticConformanceTests(unittest.TestCase)
+# @classmethod
+craft SemanticConformanceTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](MANIFEST_PATH["read_text"]("utf-8"))
+    # py-try
+    # py-ann: cls.c_compiler: str | None = find_c_compiler()
+    # py-except NativeToolchainError
+    # py-assign: cls.c_compiler = None
+    change _tmp_assign := nothing
+}
+
+craft SemanticConformanceTests__test_manifest_contract_and_unique_ids(self) {
+    make _ := self["assertEqual"](self["manifest"]["schema"], "reaper.conformance/v1")
+    make _ := self["assertEqual"](self["manifest"]["semantic_core"], "reaper.semantic-core/v1")
+    make cases := self["manifest"]["cases"]
+    make ids := "[case['id'] for case in cases]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    make _ := self["assertGreaterEqual"](len(cases), 1)
+    each case_py in cases {
+        make _ := self["assertTrue"](case_py["features"], case_py["id"])
+        make native := case_py["native"]
+        make _ := self["assertIsInstance"](native["supported"], bool)
+        if (not native["supported"]) {
+            make _ := self["assertTrue"](native["reason"], case_py["id"])
+        }
+    }
+}
+
+craft SemanticConformanceTests__test_treewalk_and_vm_match_every_fixture(self) {
+    each case_py in self["manifest"]["cases"] {
+        # py-with: self.subTest(case=case['id'])
+        make observed := {}
+        each engine in ["treewalk", "vm"] {
+            make output := []
+            if ("expected_error" in case_py) {
+                # py-with: self.assertRaises(Exception)
+                make _ := Interpreter(output["append"])["run"](case_py["source"], "conformance/" ++ text(case_py["id"]) ++ ".rpr", engine)
+                make error_type := type(raised["exception"])["__name__"]
+                make error_text := str(raised["exception"])
+                make _ := self["assertEqual"](error_type, case_py["expected_error"]["class"])
+                make _ := self["assertIn"](case_py["expected_error"]["message_contains"], error_text)
+                # py-assign: observed[engine] = (error_type, error_text)
+                vary _tmp_assign := [error_type, error_text]
+            } else {
+                make result := Interpreter(output["append"])["run"](case_py["source"], "conformance/" ++ text(case_py["id"]) ++ ".rpr", engine)
+                make _ := self["assertEqual"](output, case_py["expected_stdout"])
+                make _ := self["assertIsNone"](result)
+                # py-assign: observed[engine] = tuple(output)
+                vary _tmp_assign := tuple(output)
+            }
+        }
+        make _ := self["assertEqual"](observed["treewalk"], observed["vm"])
+    }
+}
+
+craft SemanticConformanceTests__test_ast_and_ir_golden_projections(self) {
+    each case_py in self["manifest"]["cases"] {
+        if ((not ("expected_ast" in case_py)) and (not ("expected_ir" in case_py))) {
+            continue
+        }
+        # py-with: self.subTest(case=case['id'])
+        make tree := parse(case_py["source"], "conformance/" ++ text(case_py["id"]) ++ ".rpr")
+        make module := lower(tree, "conformance/" ++ text(case_py["id"]) ++ ".rpr")
+        if ("expected_ast" in case_py) {
+            make _ := self["assertEqual"](_ast_projection(tree), case_py["expected_ast"])
+        }
+        if ("expected_ir" in case_py) {
+            make _ := self["assertEqual"]("[_ir_instruction(item) for item in module.code]", case_py["expected_ir"])
+        }
+    }
+}
+
+craft SemanticConformanceTests__test_native_supported_fixtures_match_expected_observables(self) {
+    if (self["c_compiler"] == nothing) {
+        make _ := self["skipTest"]("no GCC/Clang-compatible C compiler is available")
+    }
+    make supported := "[case for case in self.manifest['cases'] if case['native']['supported']]"
+    make _ := self["assertTrue"](supported, "manifest must define at least one native-supported case")
+    each case_py in supported {
+        # py-with: self.subTest(case=case['id']), tempfile.TemporaryDirectory(prefix='reaper-conformance-')
+        make executable := (Path(folder) / pick((os["name"] == "nt"), "fixture.exe", "fixture"))
+        make _ := build_executable(case_py["source"], executable, "conformance/" ++ text(case_py["id"]) ++ ".rpr", self["c_compiler"])
+        make result := subprocess["run"]([str(executable)], true, true, "utf-8", false)
+        make _ := self["assertEqual"](result["returncode"], case_py["expected_exit_code"], result["stderr"])
+        make expected_stdout := ""["join"]("(f'{line}\\n' for line in case['expected_stdout'])")
+        make _ := self["assertEqual"](result["stdout"], expected_stdout)
+        make _ := self["assertEqual"](result["stderr"], "")
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

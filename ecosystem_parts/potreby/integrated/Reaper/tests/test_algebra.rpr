@@ -1,0 +1,61 @@
+# Converted from Python: integrated/Reaper/tests/test_algebra.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter, ReaperRuntimeError
+# class AlgebraicOperatorTests(unittest.TestCase)
+craft AlgebraicOperatorTests__capture(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    yield output
+}
+
+craft AlgebraicOperatorTests__test_scalar_algebra(self) {
+    make _ := self["assertEqual"](self["capture"]("\n            emit opposite(4)\n            emit multiply(6, 7)\n            emit divide(9, 3)\n            emit power(2, 8)\n            emit root(81, 4)\n            emit logarithm(100, 10)\n            emit exponential(3, 2)\n            "), ["-4", "42", "3.0", "256", "3.0", "2.0", "8.0"])
+}
+
+craft AlgebraicOperatorTests__test_real_domain_validation(self) {
+    each source in ["emit root(-4, 2)", "emit logarithm(0)", "emit divide(1, 0)", "emit normalize([1, 2], \"unknown\")"] {
+        # py-with: self.subTest(source=source), self.assertRaises(ReaperRuntimeError)
+        make _ := self["capture"](source)
+    }
+}
+
+craft AlgebraicOperatorTests__test_vector_and_matrix_operations(self) {
+    make _ := self["assertEqual"](self["capture"]("\n            emit vector_scale([1, 2, 3], 3)\n            emit dot([1, 2, 3], [4, 5, 6])\n            emit distance([0, 0], [3, 4])\n            emit transpose([[1, 2], [3, 4]])\n            emit matrix_multiply([[1, 2], [3, 4]], [[5, 6], [7, 8]])\n            "), ["[3, 6, 9]", "32", "5.0", "[[1, 3], [2, 4]]", "[[19, 22], [43, 50]]"])
+}
+
+craft AlgebraicOperatorTests__test_discrete_calculus_and_accumulation(self) {
+    make _ := self["assertEqual"](self["capture"]("\n            emit differentiate([1, 3, 6], 0.5)\n            emit integrate([1, 3, 6], 0.5)\n            emit accumulate([1, 2, 3], 10)\n            emit differences([2, 5, 9])\n            "), ["[4.0, 6.0]", "[0, 1.0, 3.25]", "[11, 13, 16]", "[3, 4]"])
+}
+
+craft AlgebraicOperatorTests__test_normalization_quantization_and_factorization(self) {
+    make _ := self["assertEqual"](self["capture"]("\n            emit normalize([10, 20, 30])\n            emit normalize([3, 4], \"unit\")\n            emit quantize(1.26, 0.25)\n            emit factorize(360)\n            "), ["[0.0, 0.5, 1.0]", "[0.6, 0.8]", "1.25", "[2, 2, 2, 3, 3, 5]"])
+}
+
+craft AlgebraicOperatorTests__test_collection_transforms(self) {
+    make _ := self["assertEqual"](self["capture"]("\n            emit reverse([1, 2, 3])\n            emit replicate(\"x\", 3)\n            emit flatten([1, [2, [3]], []])\n            emit unique([1, true, 1, \"1\", true])\n            emit cartesian([1, 2], [\"a\", \"b\"])\n            emit proliferate([[1, 2], [\"a\", \"b\"]])\n            "), ["[3, 2, 1]", "[x, x, x]", "[1, 2, 3]", "[1, true, 1]", "[[1, a], [1, b], [2, a], [2, b]]", "[[1, a], [1, b], [2, a], [2, b]]"])
+}
+
+craft AlgebraicOperatorTests__test_bounded_expansion_and_matrix_work(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := self["capture"]("emit replicate(0, 4)", 3)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := self["capture"]("emit proliferate([[1, 2], [3, 4]])", 3)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'matrix operation limit')
+    make _ := self["capture"]("emit matrix_multiply([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])", 50)
+}
+
+craft AlgebraicOperatorTests__test_branch_runs_functions_without_host_effects(self) {
+    make _ := self["assertEqual"](self["capture"]("\n            craft plus_one(value) { yield value + 1 }\n            craft square(value) { yield value * value }\n            emit branch(4, [plus_one, square])\n            emit transform([1, 2, 3], plus_one)\n            "), ["[5, 16]", "[2, 3, 4]"])
+}
+
+craft AlgebraicOperatorTests__test_branch_rejects_non_functions(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'Reaper function')
+    make _ := self["capture"]("emit branch(4, [1, 2])")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,256 @@
+# Converted from Python: tools/tests/test_verify_release.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import io
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from pathlib import Path
+make TOOLS_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(TOOLS_ROOT))
+# py-import: from verify_release import EXPECTED_PACKAGE_FILES, VerificationError, _safe_tar_name, inspect_archive, inspect_elf_x86_64, parse_checksums, verify_release
+# class ReleaseVerifierTests(unittest.TestCase)
+craft ReleaseVerifierTests__test_accepts_x86_64_elf64_header(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make executable := (Path(temp_dir) / "potreby")
+    make header := bytearray(64)
+    # py-assign: header[:7] = b'\x7fELF\x02\x01\x01'
+    vary _tmp_assign := "b'\\x7fELF\\x02\\x01\\x01'"
+    # py-assign: header[16:18] = 3 .to_bytes(2, 'little')
+    change _tmp_assign := 3["to_bytes"](2, "little")
+    # py-assign: header[18:20] = 62 .to_bytes(2, 'little')
+    change _tmp_assign := 62["to_bytes"](2, "little")
+    # py-assign: header[20:24] = 1 .to_bytes(4, 'little')
+    change _tmp_assign := 1["to_bytes"](4, "little")
+    # py-assign: header[52:54] = 64 .to_bytes(2, 'little')
+    change _tmp_assign := 64["to_bytes"](2, "little")
+    make _ := executable["write_bytes"](header)
+    make _ := executable["chmod"](493)
+    make result := inspect_elf_x86_64(executable)
+    make _ := self["assertEqual"](result["format"], "ELF64")
+    make _ := self["assertEqual"](result["machine"], "x86_64")
+}
+
+craft ReleaseVerifierTests__test_rejects_non_x86_64_elf(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make executable := (Path(temp_dir) / "potreby")
+    make header := bytearray(64)
+    # py-assign: header[:7] = b'\x7fELF\x02\x01\x01'
+    vary _tmp_assign := "b'\\x7fELF\\x02\\x01\\x01'"
+    # py-assign: header[16:18] = 3 .to_bytes(2, 'little')
+    change _tmp_assign := 3["to_bytes"](2, "little")
+    # py-assign: header[18:20] = 183 .to_bytes(2, 'little')
+    change _tmp_assign := 183["to_bytes"](2, "little")
+    # py-assign: header[20:24] = 1 .to_bytes(4, 'little')
+    change _tmp_assign := 1["to_bytes"](4, "little")
+    # py-assign: header[52:54] = 64 .to_bytes(2, 'little')
+    change _tmp_assign := 64["to_bytes"](2, "little")
+    make _ := executable["write_bytes"](header)
+    make _ := executable["chmod"](493)
+    # py-with: self.assertRaisesRegex(VerificationError, 'not x86_64')
+    make _ := inspect_elf_x86_64(executable)
+}
+
+craft ReleaseVerifierTests__test_checksum_parser_rejects_duplicate_and_bad_entries(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make sums := (Path(temp_dir) / "SHA256SUMS")
+    make digest := ("a" * 64)
+    make _ := sums["write_text"](text(digest) ++ "  binary\n" ++ text(digest) ++ "  binary\n", "utf-8")
+    # py-with: self.assertRaisesRegex(VerificationError, 'duplicate')
+    make _ := parse_checksums(sums)
+    make _ := sums["write_text"]("not-a-digest  binary\n", "utf-8")
+    # py-with: self.assertRaisesRegex(VerificationError, 'invalid')
+    make _ := parse_checksums(sums)
+}
+
+craft ReleaseVerifierTests__test_safe_tar_name_accepts_cpack_root_directory(self) {
+    make _ := self["assertEqual"](_safe_tar_name("."), ".")
+    make _ := self["assertEqual"](_safe_tar_name("./"), ".")
+    make _ := self["assertEqual"](_safe_tar_name("./bin/potreby"), "bin/potreby")
+}
+
+craft ReleaseVerifierTests__test_safe_tar_name_rejects_traversal_and_absolute_paths(self) {
+    each name in ["../outside", "/etc/passwd", "bin/../../outside", "share\\secret", ""] {
+        # py-with: self.subTest(name=name), self.assertRaises(VerificationError)
+        make _ := _safe_tar_name(name)
+    }
+}
+
+craft ReleaseVerifierTests__test_archive_requires_exact_payload_and_matching_executable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp_dir)
+    make archive_path := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make binary := "b'test executable bytes'"
+    make binary_digest := hashlib["sha256"](binary)["hexdigest"]()
+    make payload := {"bin/potreby": binary, "share/doc/potreby/README.md": "b'Potreby release documentation\\n'", "share/doc/potreby/LICENSE": "b'Apache License 2.0\\n'"}
+    make package_root := archive_path["name"]["removesuffix"](".tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    each name in sorted(["bin", "share", "share/doc", "share/doc/potreby"]) {
+        vary info := tarfile["TarInfo"](text(package_root) ++ "/" ++ text(name) ++ "/")
+        # py-assign: info.type = tarfile.DIRTYPE
+        vary _tmp_assign := tarfile["DIRTYPE"]
+        make _ := archive["addfile"](info)
+    }
+    each _item in payload["items"]() {
+        vary info := tarfile["TarInfo"](text(package_root) ++ "/" ++ text(name))
+        # py-assign: info.size = len(data)
+        vary _tmp_assign := len(data)
+        # py-assign: info.mode = 493 if name == 'bin/potreby' else 420
+        change _tmp_assign := pick((name == "bin/potreby"), 493, 420)
+        make _ := archive["addfile"](info, io["BytesIO"](data))
+    }
+    make entries := inspect_archive(archive_path, binary_digest)
+    make _ := self["assertEqual"]("{entry['path'] for entry in entries if entry['type'] == 'file'}", EXPECTED_PACKAGE_FILES)
+}
+
+craft ReleaseVerifierTests__test_archive_rejects_unexpected_directory_entries(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(temp_dir) / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make package_root := archive_path["name"]["removesuffix"](".tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make info := tarfile["TarInfo"](text(package_root) ++ "/unexpected/")
+    # py-assign: info.type = tarfile.DIRTYPE
+    vary _tmp_assign := tarfile["DIRTYPE"]
+    make _ := archive["addfile"](info)
+    # py-with: self.assertRaisesRegex(VerificationError, 'unexpected directory')
+    make _ := inspect_archive(archive_path, ("0" * 64))
+}
+
+craft ReleaseVerifierTests__test_archive_rejects_link_entries(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(temp_dir) / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make package_root := archive_path["name"]["removesuffix"](".tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make info := tarfile["TarInfo"](text(package_root) ++ "/bin/potreby")
+    # py-assign: info.type = tarfile.SYMTYPE
+    vary _tmp_assign := tarfile["SYMTYPE"]
+    # py-assign: info.linkname = '../../outside'
+    change _tmp_assign := "../../outside"
+    make _ := archive["addfile"](info)
+    # py-with: self.assertRaisesRegex(VerificationError, 'unsafe archive path|link or special')
+    make _ := inspect_archive(archive_path, ("0" * 64))
+}
+
+craft ReleaseVerifierTests__test_archive_rejects_entries_outside_expected_cpack_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(temp_dir) / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make info := tarfile["TarInfo"]("other-root/bin/potreby")
+    # py-assign: info.size = 1
+    vary _tmp_assign := 1
+    make _ := archive["addfile"](info, io["BytesIO"]("b'x'"))
+    # py-with: self.assertRaisesRegex(VerificationError, 'outside the expected CPack root')
+    make _ := inspect_archive(archive_path, ("0" * 64))
+}
+
+craft ReleaseVerifierTests__test_archive_rejects_duplicate_paths(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(temp_dir) / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make package_root := archive_path["name"]["removesuffix"](".tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    each _ in range(2) {
+        make info := tarfile["TarInfo"](text(package_root) ++ "/bin/")
+        # py-assign: info.type = tarfile.DIRTYPE
+        vary _tmp_assign := tarfile["DIRTYPE"]
+        make _ := archive["addfile"](info)
+    }
+    # py-with: self.assertRaisesRegex(VerificationError, 'duplicate archive path')
+    make _ := inspect_archive(archive_path, ("0" * 64))
+}
+
+craft ReleaseVerifierTests__test_archive_rejects_oversized_payload(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make archive_path := (Path(temp_dir) / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make package_root := archive_path["name"]["removesuffix"](".tar.gz")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make info := tarfile["TarInfo"](text(package_root) ++ "/bin/potreby")
+    # py-assign: info.size = 5
+    vary _tmp_assign := 5
+    # py-assign: info.mode = 493
+    change _tmp_assign := 493
+    make _ := archive["addfile"](info, io["BytesIO"]("b'12345'"))
+    # py-with: patch('verify_release.MAX_PACKAGE_FILE_BYTES', 4)
+    # py-with: self.assertRaisesRegex(VerificationError, 'exceeds')
+    make _ := inspect_archive(archive_path, ("0" * 64))
+}
+
+craft ReleaseVerifierTests__test_release_verification_writes_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp_dir)
+    make binary := (root / "potreby-linux-x86_64")
+    make header := bytearray(64)
+    # py-assign: header[:7] = b'\x7fELF\x02\x01\x01'
+    vary _tmp_assign := "b'\\x7fELF\\x02\\x01\\x01'"
+    # py-assign: header[16:18] = 3 .to_bytes(2, 'little')
+    change _tmp_assign := 3["to_bytes"](2, "little")
+    # py-assign: header[18:20] = 62 .to_bytes(2, 'little')
+    change _tmp_assign := 62["to_bytes"](2, "little")
+    # py-assign: header[20:24] = 1 .to_bytes(4, 'little')
+    change _tmp_assign := 1["to_bytes"](4, "little")
+    # py-assign: header[52:54] = 64 .to_bytes(2, 'little')
+    change _tmp_assign := 64["to_bytes"](2, "little")
+    make _ := binary["write_bytes"]((header + "b'test payload'"))
+    make _ := binary["chmod"](493)
+    make archive := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make payload := {"bin/potreby": binary["read_bytes"](), "share/doc/potreby/README.md": "b'Potreby release documentation\\n'", "share/doc/potreby/LICENSE": "b'Apache License 2.0\\n'"}
+    make package_root := archive["name"]["removesuffix"](".tar.gz")
+    # py-with: tarfile.open(archive, 'w:gz')
+    each name in sorted(["bin", "share", "share/doc", "share/doc/potreby"]) {
+        vary info := tarfile["TarInfo"](text(package_root) ++ "/" ++ text(name) ++ "/")
+        # py-assign: info.type = tarfile.DIRTYPE
+        change _tmp_assign := tarfile["DIRTYPE"]
+        make _ := stream["addfile"](info)
+    }
+    each _item in payload["items"]() {
+        vary info := tarfile["TarInfo"](text(package_root) ++ "/" ++ text(name))
+        # py-assign: info.size = len(data)
+        change _tmp_assign := len(data)
+        # py-assign: info.mode = 493 if name == 'bin/potreby' else 420
+        change _tmp_assign := pick((name == "bin/potreby"), 493, 420)
+        make _ := stream["addfile"](info, io["BytesIO"](data))
+    }
+    make checksums := (root / "SHA256SUMS")
+    make _ := checksums["write_text"](text(hashlib["sha256"](binary["read_bytes"]())["hexdigest"]()) ++ "  " ++ text(binary["name"]) ++ "\n" ++ text(hashlib["sha256"](archive["read_bytes"]())["hexdigest"]()) ++ "  " ++ text(archive["name"]) ++ "\n", "utf-8")
+    make manifest_path := (root / "RELEASE-MANIFEST.json")
+    # py-with: patch('verify_release.read_cli_version', return_value='0.4.0')
+    make manifest := verify_release(binary, archive, checksums, "v0.4.0", ("a" * 40), manifest_path)
+    make _ := self["assertTrue"](manifest_path["is_file"]())
+    make _ := self["assertEqual"](manifest["schema"], "potreby.release-manifest.v1")
+    make _ := self["assertEqual"](manifest["verification"]["sha256"], "passed")
+    make _ := self["assertEqual"](manifest["source_commit"], ("a" * 40))
+    make _ := self["assertEqual"](manifest["package_root"], "Potreby-0.4.0-Linux-x86_64")
+}
+
+craft ReleaseVerifierTests__test_release_verification_rejects_tag_version_mismatch(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp_dir)
+    make binary := (root / "potreby-linux-x86_64")
+    make header := bytearray(64)
+    # py-assign: header[:7] = b'\x7fELF\x02\x01\x01'
+    vary _tmp_assign := "b'\\x7fELF\\x02\\x01\\x01'"
+    # py-assign: header[16:18] = 3 .to_bytes(2, 'little')
+    change _tmp_assign := 3["to_bytes"](2, "little")
+    # py-assign: header[18:20] = 62 .to_bytes(2, 'little')
+    change _tmp_assign := 62["to_bytes"](2, "little")
+    # py-assign: header[20:24] = 1 .to_bytes(4, 'little')
+    change _tmp_assign := 1["to_bytes"](4, "little")
+    # py-assign: header[52:54] = 64 .to_bytes(2, 'little')
+    change _tmp_assign := 64["to_bytes"](2, "little")
+    make _ := binary["write_bytes"]((header + "b'test payload'"))
+    make _ := binary["chmod"](493)
+    make archive := (root / "Potreby-0.4.0-Linux-x86_64.tar.gz")
+    make _ := archive["write_bytes"]("b'not inspected after version mismatch'")
+    make checksums := (root / "SHA256SUMS")
+    make _ := checksums["write_text"]("placeholder\n", "utf-8")
+    # py-with: patch('verify_release.read_cli_version', return_value='0.4.0')
+    # py-with: self.assertRaisesRegex(VerificationError, 'tag version')
+    make _ := verify_release(binary, archive, checksums, "v0.5.0", ("a" * 40))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

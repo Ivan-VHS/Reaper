@@ -1,0 +1,25 @@
+import "shot.rpr" as shot
+
+# Sequence contract: [sequence_id, title, shot_ids].
+export craft sequence_valid(sequence) {
+    when kind(sequence) != "list" or size(sequence) != 3 { yield false }
+    when kind(sequence[0]) != "text" or size(trim(sequence[0])) == 0 { yield false }
+    when kind(sequence[1]) != "text" or size(trim(sequence[1])) == 0 { yield false }
+    when kind(sequence[2]) != "list" { yield false }
+    each shot_id in sequence[2] {
+        when kind(shot_id) != "text" or size(trim(shot_id)) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft shot_ranges_do_not_overlap(shots) {
+    each candidate in shots {
+        when not shot.shot_valid(candidate) { yield false }
+        each other in shots {
+            when candidate[0] != other[0] and candidate[2] == other[2] {
+                when candidate[3] < other[4] and other[3] < candidate[4] { yield false }
+            }
+        }
+    }
+    yield true
+}

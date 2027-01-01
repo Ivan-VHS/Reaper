@@ -1,0 +1,247 @@
+# Converted from Python: integrated/Reaper/reaper/ecosystem.py
+# Target language: Reaper (.rpr)
+
+# Executable catalog and verification tools for the Ivan-VHS Reaper federation.
+#
+# The catalog records source ownership and adapter maturity. Verification proves
+# that the catalog and checked-in Reaper contract modules are well-formed; it does
+# not claim that foreign native engines have been rewritten or invoked.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .parser import parse
+# py-import: from .runtime import Interpreter
+make SCHEMA := "reaper.ecosystem-catalog.v1"
+make MAX_CATALOG_BYTES := ((4 * 1024) * 1024)
+make MAX_SOURCE_BYTES := ((2 * 1024) * 1024)
+make EXPECTED_REPOSITORIES := ["reaper", "pytyliki", "oplague", "ventusample", "dak", "kaskad", "ynifed", "memento", "sam"]
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON value is not permitted: {value}')
+}
+
+craft _read_catalog(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise ValueError(f'catalog must be a regular non-symlink file: {path}')
+    }
+    if (path["stat"]()["st_size"] > MAX_CATALOG_BYTES) {
+        # py-stmt: raise ValueError(f'catalog exceeds {MAX_CATALOG_BYTES} bytes')
+    }
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"), _unique_object, _reject_constant)
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'invalid UTF-8 JSON catalog: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError('catalog root must be an object')
+    }
+    yield value
+}
+
+craft load_catalog(path) {
+    # Load and structurally validate the versioned ecosystem catalog.
+    make catalog_path := pick((path != nothing), Path(path), default_catalog_path())
+    make data := _read_catalog(catalog_path)
+    if (data["get"]("schema") != SCHEMA) {
+        # py-stmt: raise ValueError(f'catalog schema must be {SCHEMA}')
+    }
+    if (data["get"]("language", {})["get"]("name") != "Reaper") {
+        # py-stmt: raise ValueError('the ecosystem must use Reaper as its canonical language')
+    }
+    if (data["get"]("language", {})["get"]("source_extension") != ".rpr") {
+        # py-stmt: raise ValueError('canonical Reaper source extension must be .rpr')
+    }
+    make repositories := data["get"]("repositories")
+    if (not isinstance(repositories, list)) {
+        # py-stmt: raise ValueError('catalog.repositories must be a list')
+    }
+    make identifiers := set()
+    vary total_files := 0
+    vary total_reaper_sources := 0
+    make adapter_paths := set()
+    each entry in repositories {
+        if (not isinstance(entry, dict)) {
+            # py-stmt: raise ValueError('every repository entry must be an object')
+        }
+        make repository_id := entry["get"]("id")
+        if ((not isinstance(repository_id, str)) or (not repository_id) or (repository_id in identifiers)) {
+            # py-stmt: raise ValueError(f'invalid or duplicate repository id: {repository_id!r}')
+        }
+        make _ := identifiers["add"](repository_id)
+        if (entry["get"]("repository") != "Ivan-VHS/" ++ text(entry["get"]("name"))) {
+            # py-stmt: raise ValueError(f'repository identity mismatch for {repository_id}')
+        }
+        if (not (entry["get"]("adapter_maturity") in ["implemented", "partial", "contract-only", "planned"])) {
+            # py-stmt: raise ValueError(f'unknown adapter maturity for {repository_id}')
+        }
+        make count := entry["get"]("file_count")
+        make reaper_count := entry["get"]("reaper_source_count")
+        if ((not isinstance(count, int)) or isinstance(count, bool) or (count < 0)) {
+            # py-stmt: raise ValueError(f'invalid file_count for {repository_id}')
+        }
+        if ((not isinstance(reaper_count, int)) or isinstance(reaper_count, bool) or (not ((0 <= reaper_count) and (reaper_count <= count)))) {
+            # py-stmt: raise ValueError(f'invalid reaper_source_count for {repository_id}')
+        }
+        change total_files := (total_files + count)
+        change total_reaper_sources := (total_reaper_sources + reaper_count)
+        make adapters := entry["get"]("adapters")
+        if ((not isinstance(adapters, list)) or (not adapters)) {
+            # py-stmt: raise ValueError(f'repository {repository_id} must declare at least one Reaper adapter')
+        }
+        each adapter in adapters {
+            if (not isinstance(adapter, dict)) {
+                # py-stmt: raise ValueError(f'invalid adapter entry in {repository_id}')
+            }
+            make module_path := adapter["get"]("module")
+            if ((not isinstance(module_path, str)) or (not module_path["endswith"](".rpr"))) {
+                # py-stmt: raise ValueError(f'adapter module must be a .rpr path in {repository_id}')
+            }
+            if (module_path["startswith"]("/") or (".." in Path(module_path)["parts"]) or ("\\" in module_path)) {
+                # py-stmt: raise ValueError(f'unsafe adapter module path: {module_path}')
+            }
+            if (module_path in adapter_paths) {
+                # py-stmt: raise ValueError(f'adapter module is assigned more than once: {module_path}')
+            }
+            make _ := adapter_paths["add"](module_path)
+            if (not (adapter["get"]("maturity") in ["implemented", "partial", "contract-only", "planned"])) {
+                # py-stmt: raise ValueError(f'unknown module maturity: {module_path}')
+            }
+        }
+    }
+    if (identifiers != EXPECTED_REPOSITORIES) {
+        make missing := sorted((EXPECTED_REPOSITORIES - identifiers))
+        make unexpected := sorted((identifiers - EXPECTED_REPOSITORIES))
+        # py-stmt: raise ValueError(f'repository set mismatch; missing={missing}, unexpected={unexpected}')
+    }
+    if (data["get"]("repository_count") != len(repositories)) {
+        # py-stmt: raise ValueError('repository_count does not match catalog entries')
+    }
+    if (data["get"]("total_file_count") != total_files) {
+        # py-stmt: raise ValueError('total_file_count does not match repository file counts')
+    }
+    if (data["get"]("total_reaper_source_count") != total_reaper_sources) {
+        # py-stmt: raise ValueError('total_reaper_source_count does not match repository .rpr counts')
+    }
+    yield data
+}
+
+craft default_catalog_path() {
+    yield ((Path(__file__)["resolve"]()["parent"]["parent"] / "ecosystem") / "catalog.v1.json")
+}
+
+craft verify_modules(catalog, root) {
+    # Parse all catalogued Reaper modules without executing foreign code.
+    make project_root := (root or default_catalog_path()["parent"]["parent"])
+    make verified := []
+    each entry in catalog["repositories"] {
+        each adapter in entry["adapters"] {
+            make relative := Path(adapter["module"])
+            make candidate := (project_root / relative)
+            if candidate["is_symlink"]() {
+                # py-stmt: raise ValueError(f'adapter module cannot be a symbolic link: {relative}')
+            }
+            make path := candidate["resolve"]()
+            # py-try
+            make _ := path["relative_to"](project_root["resolve"]())
+            # py-except ValueError
+            # py-stmt: raise ValueError(f'adapter escapes project root: {relative}') from error
+            if (not path["is_file"]()) {
+                # py-stmt: raise ValueError(f'missing adapter module: {relative}')
+            }
+            make raw := path["read_bytes"]()
+            if (len(raw) > MAX_SOURCE_BYTES) {
+                # py-stmt: raise ValueError(f'adapter exceeds {MAX_SOURCE_BYTES} bytes: {relative}')
+            }
+            make source := raw["decode"]("utf-8")
+            make _ := parse(source, str(path))
+            make _ := verified["append"](relative["as_posix"]())
+        }
+    }
+    yield {"module_count": len(verified), "modules": verified}
+}
+
+craft run_smoke(root) {
+    # Execute the pure Reaper conformance program through the reference runtime.
+    make project_root := (root or default_catalog_path()["parent"]["parent"])
+    make smoke_path := ((project_root / "ecosystem") / "smoke.rpr")
+    if (smoke_path["is_symlink"]() or (not smoke_path["is_file"]())) {
+        # py-stmt: raise ValueError(f'missing ecosystem smoke program: {smoke_path}')
+    }
+    make raw := smoke_path["read_bytes"]()
+    if (len(raw) > MAX_SOURCE_BYTES) {
+        # py-stmt: raise ValueError('ecosystem smoke program exceeds source size limit')
+    }
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"](raw["decode"]("utf-8"), str(smoke_path))
+    yield output
+}
+
+craft _render_repository(entry) {
+    make module_names := ", "["join"]("(adapter['namespace'] for adapter in entry['adapters'])")
+    yield text(entry["id"]) ++ " " ++ text(entry["file_count"]) ++ " files  " ++ text(entry["reaper_source_count"]) ++ " .rpr  " ++ text(entry["adapter_maturity"]) ++ " " ++ text(module_names)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper ecosystem", "Inspect and verify the executable Reaper adapter catalog.")
+    make _ := parser["add_argument"]("action", ["list", "show", "verify", "smoke"], "?", "list")
+    make _ := parser["add_argument"]("repository", "?", "repository id for the show action")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make catalog := load_catalog()
+    if (args["action"] == "list") {
+        if args["json"] {
+            emit json["dumps"](catalog, false, 2)
+        } else {
+            emit "Reaper ecosystem catalog " ++ text(catalog["version"]) ++ " — " ++ text(catalog["repository_count"]) ++ " repositories"
+            emit "Indexed source files: " ++ text(catalog["total_file_count"])
+            each entry in catalog["repositories"] {
+                emit _render_repository(entry)
+            }
+        }
+        yield 0
+    }
+    if (args["action"] == "show") {
+        if (not args["repository"]) {
+            make _ := parser["error"]("show requires a repository id")
+        }
+        make entry := next("(item for item in catalog['repositories'] if item['id'] == args.repository)", nothing)
+        if (entry == nothing) {
+            # py-stmt: raise ValueError(f'unknown repository id: {args.repository}')
+        }
+        emit pick(args["json"], json["dumps"](entry, false, 2), _render_repository(entry))
+        yield 0
+    }
+    if (args["action"] == "verify") {
+        make modules := verify_modules(catalog)
+        vary result := {"ok": true, "schema": SCHEMA, "repository_count": catalog["repository_count"], "total_file_count": catalog["total_file_count"]}
+        emit pick(args["json"], json["dumps"](result, false, 2), "PASS: " ++ text(result["repository_count"]) ++ " repositories, " ++ text(result["total_file_count"]) ++ " indexed files, " ++ text(result["module_count"]) ++ " Reaper modules parsed")
+        yield 0
+    }
+    make output := run_smoke()
+    vary result := {"ok": true, "output": output}
+    emit pick(args["json"], json["dumps"](result, false, 2), "\n"["join"](output))
+    yield 0
+    # py-except (OSError, UnicodeError, ValueError, RuntimeError)
+    emit "reaper ecosystem: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

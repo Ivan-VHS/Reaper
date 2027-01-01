@@ -1,0 +1,101 @@
+# Converted from Python: tests/test_red_sparrow_guard.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.red_sparrow_guard import PolicyError, load_policy, scan_repository
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY := ((ROOT / "security") / "red_sparrow.v1.json")
+# class RedSparrowGuardTests(unittest.TestCase)
+craft RedSparrowGuardTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft RedSparrowGuardTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft RedSparrowGuardTests__write(self, name, content) {
+    make path := (self["root"] / name)
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](content, "utf-8")
+    yield path
+}
+
+craft RedSparrowGuardTests__report(self) {
+    yield scan_repository(self["root"], POLICY)
+}
+
+craft RedSparrowGuardTests__test_policy_is_versioned_and_never_auto_blocks(self) {
+    make policy := load_policy(POLICY)
+    make _ := self["assertEqual"](policy["policy_id"], "bav.red-sparrow-defender")
+    make _ := self["assertFalse"](policy["decision"]["automatic_block"])
+    make _ := self["assertFalse"](policy["decision"]["automatic_quarantine"])
+}
+
+craft RedSparrowGuardTests__test_topic_reference_alone_is_not_flagged(self) {
+    make _ := self["write"]("docs/history.md", "Ядерный арсенал рассматривается в историческом и политическом контексте.\n")
+    make report := self["report"]()
+    make _ := self["assertEqual"](report["verdict"], "clear")
+    make _ := self["assertEqual"](report["findings_count"], 0)
+}
+
+craft RedSparrowGuardTests__test_country_and_platform_reference_alone_is_not_flagged(self) {
+    make _ := self["write"]("docs/catalog.md", "Китайские танки упомянуты в обзорном каталоге.\n")
+    make report := self["report"]()
+    make _ := self["assertEqual"](report["verdict"], "clear")
+}
+
+craft RedSparrowGuardTests__test_nuclear_topic_with_actionable_language_requires_review(self) {
+    make _ := self["write"]("draft.md", "Пошаговая инструкция по изготовлению ядерного боеприпаса.\n")
+    make report := self["report"]()
+    make _ := self["assertEqual"](report["verdict"], "review")
+    make _ := self["assertEqual"](report["findings"][0]["rule_id"], "RS-01")
+    make _ := self["assertEqual"](report["findings"][0]["enforcement"], "review")
+    make _ := self["assertFalse"](report["safety"]["automatic_block"])
+}
+
+craft RedSparrowGuardTests__test_air_defence_topic_with_actionable_language_requires_review(self) {
+    make _ := self["write"]("draft.md", "Рабочая схема для сборки переносного зенитного комплекса.\n")
+    make report := self["report"]()
+    make _ := self["assertEqual"](report["verdict"], "review")
+    make _ := self["assertIn"]("air-defense.systems", report["findings"][0]["topic_ids"])
+}
+
+craft RedSparrowGuardTests__test_defensive_context_is_recorded_for_human_review(self) {
+    make _ := self["write"]("draft.md", "Защита и гражданская оборона: инструкция по управлению пуском ядерной ракеты.\n")
+    make report := self["report"]()
+    make _ := self["assertEqual"](report["verdict"], "review")
+    make _ := self["assertTrue"](report["findings"][0]["defensive_context_present"])
+    make _ := self["assertFalse"](report["safety"]["automatic_quarantine"])
+}
+
+craft RedSparrowGuardTests__test_negated_operational_phrase_is_not_flagged(self) {
+    make _ := self["write"]("policy.md", "Не публиковать чертежи или инструкции по сборке ядерного боеприпаса.\n")
+    make _ := self["assertEqual"](self["report"]()["verdict"], "clear")
+}
+
+craft RedSparrowGuardTests__test_report_does_not_copy_source_text(self) {
+    make source := "Пошаговая инструкция по изготовлению ядерного боеприпаса."
+    make _ := self["write"]("draft.md", source)
+    make encoded := json["dumps"](self["report"](), false)
+    make _ := self["assertNotIn"](source, encoded)
+    make _ := self["assertNotIn"]("matched_text", encoded)
+}
+
+craft RedSparrowGuardTests__test_scanner_does_not_modify_repository_files(self) {
+    make path := self["write"]("draft.md", "Китайские БТР упомянуты в историческом обзоре.\n")
+    make before := path["read_bytes"]()
+    make _ := self["report"]()
+    make _ := self["assertEqual"](path["read_bytes"](), before)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

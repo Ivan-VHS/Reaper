@@ -1,0 +1,406 @@
+# Converted from Python: integrated/Reaper/reaper/semantic_graph.py
+# Target language: Reaper (.rpr)
+
+# Typed, content-addressed dataflow graph primitives for Reaper.
+# The graph is a semantic sidecar to the existing .rpr text/AST/IR toolchain.
+# It does not execute programs or replace the current source format.
+# py-import: from __future__ import annotations
+# py-import: from collections import deque
+# py-import: import heapq
+# py-import: from collections.abc import Iterable
+# py-import: from dataclasses import dataclass, replace
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from typing import Any
+craft _literal_value(value) {
+    if ((value == nothing) or isinstance(value, [str, bool])) {
+        yield value
+    }
+    if (isinstance(value, int) and (not isinstance(value, bool))) {
+        yield value
+    }
+    if (isinstance(value, float) and math["isfinite"](value)) {
+        yield value
+    }
+    # py-stmt: raise TypeError('semantic literals must be finite JSON scalar values')
+}
+
+craft _semantic_payload(operation, input_types, output_type, effects, literal) {
+    yield {"schema": "reaper.semantic-node/v1", "operation": operation, "input_types": list(input_types), "output_type": output_type, "effects": list(effects), "literal": literal}
+}
+
+craft semantic_digest(payload) {
+    make canonical := json["dumps"](payload, false, true, [",", ":"], false)["encode"]("utf-8")
+    yield hashlib["sha256"](canonical)["hexdigest"]()
+}
+
+# class SemanticNode
+# py-ann: content_id: str
+# py-ann: operation: str
+# py-ann: input_types: tuple[str, ...]
+# py-ann: output_type: str
+make effects := []
+make literal := nothing
+make label := ""
+# @classmethod
+craft SemanticNode__create(cls, operation, input_types, output_type) {
+    if ((not isinstance(operation, str)) or (not operation["strip"]())) {
+        # py-stmt: raise ValueError('operation must be non-empty text')
+    }
+    if ((not isinstance(output_type, str)) or (not output_type["strip"]())) {
+        # py-stmt: raise ValueError('output_type must be non-empty text')
+    }
+    if isinstance(input_types, [str, bytes]) {
+        # py-stmt: raise TypeError('input_types must be an iterable of type names, not text')
+    }
+    if isinstance(effects, [str, bytes]) {
+        # py-stmt: raise TypeError('effects must be an iterable of effect names, not text')
+    }
+    make inputs := tuple(input_types)
+    make effect_set := tuple(effects)
+    if any("(not isinstance(x, str) or not x.strip() for x in inputs)") {
+        # py-stmt: raise ValueError('input types must be non-empty strings')
+    }
+    if any("(not isinstance(x, str) or not x.strip() for x in effect_set)") {
+        # py-stmt: raise ValueError('effects must be non-empty strings')
+    }
+    if (len(set(effect_set)) != len(effect_set)) {
+        # py-stmt: raise ValueError('effects must be unique')
+    }
+    if (not isinstance(label, str)) {
+        # py-stmt: raise TypeError('label must be text')
+    }
+    make value := _literal_value(literal)
+    make payload := _semantic_payload(operation["strip"](), inputs, output_type["strip"](), effect_set, value)
+    yield cls(semantic_digest(payload), operation["strip"](), inputs, output_type["strip"](), effect_set, value, label)
+}
+
+craft SemanticNode__verify_address(self) {
+    # py-try
+    make expected := semantic_digest(_semantic_payload(self["operation"], self["input_types"], self["output_type"], self["effects"], self["literal"]))
+    # py-except (TypeError, ValueError, OverflowError)
+    yield false
+    yield (self["content_id"] == expected)
+}
+
+craft SemanticNode__rename(self, label) {
+    if (not isinstance(label, str)) {
+        # py-stmt: raise TypeError('label must be text')
+    }
+    yield replace(self, label)
+}
+
+# class SemanticEdge
+# py-ann: source_id: str
+# py-ann: target_id: str
+# py-ann: target_port: int
+# @property
+craft SemanticEdge__dependency_id(self) {
+    # Return a stable identity for this typed input relationship.
+    yield semantic_digest({"schema": "reaper.semantic-edge/v1", "source": self["source_id"], "target": self["target_id"], "target_port": self["target_port"]})
+}
+
+# class SemanticGraph
+make nodes := []
+make edges := []
+craft SemanticGraph__add_node(self, node) {
+    if ((not isinstance(node, SemanticNode)) or (not node["verify_address"]())) {
+        # py-stmt: raise ValueError('node must carry a valid semantic content address')
+    }
+    if any("(n.content_id == node.content_id for n in self.nodes)") {
+        # py-stmt: raise ValueError(f'semantic node already exists: {node.content_id}')
+    }
+    make result := replace(self, (self["nodes"] + [node]))
+    make _ := result["validate"]()
+    yield result
+}
+
+craft SemanticGraph__connect(self, source_id, target_id, target_port) {
+    make by_id := "{n.content_id: n for n in self.nodes}"
+    if ((not (source_id in by_id)) or (not (target_id in by_id))) {
+        # py-stmt: raise ValueError('edge endpoints must reference nodes in this graph')
+    }
+    if (isinstance(target_port, bool) or (not isinstance(target_port, int)) or (target_port < 0)) {
+        # py-stmt: raise ValueError('target_port must be a non-negative integer')
+    }
+    # py-assign: source, target = (by_id[source_id], by_id[target_id])
+    vary _tmp_assign := [by_id[source_id], by_id[target_id]]
+    make source := _tmp_assign[0]
+    make target := _tmp_assign[1]
+    if (target_port >= len(target["input_types"])) {
+        # py-stmt: raise ValueError('target port is outside the node input signature')
+    }
+    if (source["output_type"] != target["input_types"][target_port]) {
+        # py-stmt: raise TypeError(f'port type mismatch: {source.output_type} cannot feed {target.input_types[target_port]}')
+    }
+    if any("(e.target_id == target_id and e.target_port == target_port for e in self.edges)") {
+        # py-stmt: raise ValueError('target input port is already connected')
+    }
+    make result := replace(self, (self["edges"] + [SemanticEdge(source_id, target_id, target_port)]))
+    make _ := result["validate"]()
+    yield result
+}
+
+craft SemanticGraph__validate(self) {
+    make by_id := {}
+    each node in self["nodes"] {
+        if (not isinstance(node, SemanticNode)) {
+            # py-stmt: raise ValueError('graph nodes must be SemanticNode instances')
+        }
+        if ((not isinstance(node["operation"], str)) or (not node["operation"]["strip"]()) or (not isinstance(node["output_type"], str)) or (not node["output_type"]["strip"]()) or (not isinstance(node["input_types"], tuple)) or any("(not isinstance(item, str) or not item.strip() for item in node.input_types)") or (not isinstance(node["effects"], tuple)) or any("(not isinstance(item, str) or not item.strip() for item in node.effects)") or (len(set(node["effects"])) != len(node["effects"])) or (not isinstance(node["label"], str))) {
+            # py-stmt: raise ValueError('semantic node fields violate the immutable signature contract')
+        }
+        # py-try
+        make _ := _literal_value(node["literal"])
+        # py-except TypeError
+        # py-stmt: raise ValueError('semantic node literal is invalid') from error
+        if (not node["verify_address"]()) {
+            # py-stmt: raise ValueError(f'semantic address mismatch: {node.content_id}')
+        }
+        if (node["content_id"] in by_id) {
+            # py-stmt: raise ValueError(f'duplicate semantic node: {node.content_id}')
+        }
+        # py-assign: by_id[node.content_id] = node
+        vary _tmp_assign := node
+    }
+    make incoming := set()
+    make outgoing := "{node_id: [] for node_id in by_id}"
+    make indegree := "{node_id: 0 for node_id in by_id}"
+    each edge in self["edges"] {
+        if (not isinstance(edge, SemanticEdge)) {
+            # py-stmt: raise ValueError('graph edges must be SemanticEdge instances')
+        }
+        if ((not isinstance(edge["source_id"], str)) or (not isinstance(edge["target_id"], str)) or isinstance(edge["target_port"], bool) or (not isinstance(edge["target_port"], int)) or (edge["target_port"] < 0)) {
+            # py-stmt: raise ValueError('edge fields must use node IDs and a non-negative integer port')
+        }
+        if ((not (edge["source_id"] in by_id)) or (not (edge["target_id"] in by_id))) {
+            # py-stmt: raise ValueError('edge references a node outside the graph')
+        }
+        make target := by_id[edge["target_id"]]
+        if (edge["target_port"] >= len(target["input_types"])) {
+            # py-stmt: raise ValueError('edge target port is invalid')
+        }
+        make key := [edge["target_id"], edge["target_port"]]
+        if (key in incoming) {
+            # py-stmt: raise ValueError('target input port is connected more than once')
+        }
+        make source := by_id[edge["source_id"]]
+        if (source["output_type"] != target["input_types"][edge["target_port"]]) {
+            # py-stmt: raise TypeError('edge connects incompatible semantic types')
+        }
+        make _ := incoming["add"](key)
+        make _ := outgoing[edge["source_id"]]["append"](edge["target_id"])
+        # py-aug: indegree[edge.target_id] += 1
+    }
+    if require_complete {
+        each node in self["nodes"] {
+            each port in range(len(node["input_types"])) {
+                if (not ([node["content_id"], port] in incoming)) {
+                    # py-stmt: raise ValueError(f'unconnected input port {port} on {node.operation}')
+                }
+            }
+        }
+    }
+    make ready := deque(sorted("(n for n, d in indegree.items() if d == 0)"))
+    vary visited := 0
+    while ready {
+        make node_id := ready["popleft"]()
+        change visited := (visited + 1)
+        each target_id in sorted(outgoing[node_id]) {
+            # py-aug: indegree[target_id] -= 1
+            if (indegree[target_id] == 0) {
+                make _ := ready["append"](target_id)
+            }
+        }
+    }
+    if (visited != len(by_id)) {
+        # py-stmt: raise ValueError('semantic dataflow graph contains a cycle')
+    }
+}
+
+craft SemanticGraph__topological_order(self) {
+    # Return a deterministic dependency-first order of all graph nodes.
+    make _ := self["validate"]()
+    make node_ids := "{node.content_id for node in self.nodes}"
+    make outgoing := "{node_id: [] for node_id in node_ids}"
+    make indegree := "{node_id: 0 for node_id in node_ids}"
+    each edge in self["edges"] {
+        make _ := outgoing[edge["source_id"]]["append"](edge["target_id"])
+        # py-aug: indegree[edge.target_id] += 1
+    }
+    each targets in outgoing["values"]() {
+        make _ := targets["sort"]()
+    }
+    make ready := "[node_id for node_id, degree in indegree.items() if degree == 0]"
+    make _ := heapq["heapify"](ready)
+    make ordered := []
+    while ready {
+        make node_id := heapq["heappop"](ready)
+        make _ := ordered["append"](node_id)
+        each target_id in outgoing[node_id] {
+            # py-aug: indegree[target_id] -= 1
+            if (indegree[target_id] == 0) {
+                make _ := heapq["heappush"](ready, target_id)
+            }
+        }
+    }
+    if (len(ordered) != len(node_ids)) {
+        # py-stmt: raise ValueError('semantic dataflow graph contains a cycle')
+    }
+    yield tuple(ordered)
+}
+
+craft SemanticGraph__execution_layers(self) {
+    # Return deterministic readiness layers without executing any node.
+    #
+    #         Nodes in one layer have no graph dependency on one another. This is
+    #         structural information only; effects and resource conflicts must still
+    #         be checked before an executor runs nodes concurrently.
+    #
+    make _ := self["validate"]()
+    make node_ids := "{node.content_id for node in self.nodes}"
+    make outgoing := "{node_id: [] for node_id in node_ids}"
+    make indegree := "{node_id: 0 for node_id in node_ids}"
+    each edge in self["edges"] {
+        make _ := outgoing[edge["source_id"]]["append"](edge["target_id"])
+        # py-aug: indegree[edge.target_id] += 1
+    }
+    each targets in outgoing["values"]() {
+        make _ := targets["sort"]()
+    }
+    vary ready := sorted("(node_id for node_id, degree in indegree.items() if degree == 0)")
+    make layers := []
+    while ready {
+        make layer := tuple(ready)
+        make _ := layers["append"](layer)
+        make next_ready := []
+        each node_id in layer {
+            each target_id in outgoing[node_id] {
+                # py-aug: indegree[target_id] -= 1
+                if (indegree[target_id] == 0) {
+                    make _ := next_ready["append"](target_id)
+                }
+            }
+        }
+        change ready := sorted(next_ready)
+    }
+    if (sum("(len(layer) for layer in layers)") != len(node_ids)) {
+        # py-stmt: raise ValueError('semantic dataflow graph contains a cycle')
+    }
+    yield tuple(layers)
+}
+
+craft SemanticGraph__dependents(self, node_id) {
+    # Return all transitive downstream nodes in dependency-first order.
+    make _ := self["validate"]()
+    make known_ids := "{node.content_id for node in self.nodes}"
+    if (not (node_id in known_ids)) {
+        # py-stmt: raise KeyError(f'unknown semantic node: {node_id}')
+    }
+    make outgoing := "{known_id: [] for known_id in known_ids}"
+    each edge in self["edges"] {
+        make _ := outgoing[edge["source_id"]]["append"](edge["target_id"])
+    }
+    make affected := set()
+    make pending := list(outgoing[node_id])
+    while pending {
+        make current := pending["pop"]()
+        if (current in affected) {
+            continue
+        }
+        make _ := affected["add"](current)
+        make _ := pending["extend"](outgoing[current])
+    }
+    yield tuple("(item for item in self.topological_order() if item in affected)")
+}
+
+craft SemanticGraph__explain(self, target_id) {
+    # Return the target's bounded-by-input provenance subgraph as JSON data.
+    make _ := self["validate"]()
+    make by_id := "{node.content_id: node for node in self.nodes}"
+    if (not (target_id in by_id)) {
+        # py-stmt: raise KeyError(f'unknown semantic node: {target_id}')
+    }
+    make incoming := "{node_id: [] for node_id in by_id}"
+    each edge in self["edges"] {
+        make _ := incoming[edge["target_id"]]["append"](edge)
+    }
+    make required := set()
+    make pending := [target_id]
+    while pending {
+        make current := pending["pop"]()
+        if (current in required) {
+            continue
+        }
+        make _ := required["add"](current)
+        make _ := pending["extend"]("(edge.source_id for edge in incoming[current])")
+    }
+    make order := self["topological_order"]()
+    make order_index := "{node_id: index for index, node_id in enumerate(order)}"
+    make nodes := []
+    each node_id in order {
+        if (not (node_id in required)) {
+            continue
+        }
+        make node := by_id[node_id]
+        make _ := nodes["append"]({"id": node["content_id"], "operation": node["operation"], "input_types": list(node["input_types"]), "output_type": node["output_type"], "effects": list(node["effects"]), "literal": node["literal"], "label": node["label"]})
+    }
+    make edges := "[edge for edge in self.edges if edge.source_id in required and edge.target_id in required]"
+    make _ := edges["sort"]("lambda edge: (order_index[edge.target_id], edge.target_port, order_index[edge.source_id])")
+    yield {"schema": "reaper.semantic-explanation/v1", "root": target_id, "nodes": nodes, "edges": "[{'id': edge.dependency_id, 'source': edge.source_id, 'target': edge.target_id, 'target_port': edge.target_port} for edge in edges]"}
+}
+
+# @classmethod
+craft SemanticGraph__from_dict(cls, projection) {
+    # Restore and strictly validate a versioned semantic-graph projection.
+    #
+    #         This decoder is intentionally stricter than ordinary JSON loading:
+    #         persisted data must carry exactly the v1 fields and pass every graph
+    #         invariant before it can enter compiler tooling.
+    #
+    if (not isinstance(projection, dict)) {
+        # py-stmt: raise TypeError('semantic graph projection must be an object')
+    }
+    if (set(projection) != ["schema", "nodes", "edges"]) {
+        # py-stmt: raise ValueError('semantic graph projection has unexpected or missing fields')
+    }
+    if (projection["schema"] != "reaper.semantic-graph/v1") {
+        # py-stmt: raise ValueError('unsupported semantic graph schema')
+    }
+    make raw_nodes := projection["nodes"]
+    make raw_edges := projection["edges"]
+    if ((not isinstance(raw_nodes, list)) or (not isinstance(raw_edges, list))) {
+        # py-stmt: raise TypeError('semantic graph nodes and edges must be arrays')
+    }
+    make node_fields := ["id", "operation", "input_types", "output_type", "effects", "literal", "label"]
+    make nodes := []
+    each _item in enumerate(raw_nodes) {
+        if ((not isinstance(raw_node, dict)) or (set(raw_node) != node_fields)) {
+            # py-stmt: raise ValueError(f'semantic graph node {index} has an invalid field set')
+        }
+        if (not isinstance(raw_node["input_types"], list)) {
+            # py-stmt: raise TypeError(f'semantic graph node {index} input_types must be an array')
+        }
+        if (not isinstance(raw_node["effects"], list)) {
+            # py-stmt: raise TypeError(f'semantic graph node {index} effects must be an array')
+        }
+        make _ := nodes["append"](SemanticNode(raw_node["id"], raw_node["operation"], tuple(raw_node["input_types"]), raw_node["output_type"], tuple(raw_node["effects"]), raw_node["literal"], raw_node["label"]))
+    }
+    make edge_fields := ["source", "target", "target_port"]
+    make edges := []
+    each _item in enumerate(raw_edges) {
+        if ((not isinstance(raw_edge, dict)) or (set(raw_edge) != edge_fields)) {
+            # py-stmt: raise ValueError(f'semantic graph edge {index} has an invalid field set')
+        }
+        make _ := edges["append"](SemanticEdge(raw_edge["source"], raw_edge["target"], raw_edge["target_port"]))
+    }
+    make graph := cls(tuple(nodes), tuple(edges))
+    make _ := graph["validate"]()
+    yield graph
+}
+
+craft SemanticGraph__to_dict(self) {
+    make _ := self["validate"]()
+    yield {"schema": "reaper.semantic-graph/v1", "nodes": "[{'id': n.content_id, 'operation': n.operation, 'input_types': list(n.input_types), 'output_type': n.output_type, 'effects': list(n.effects), 'literal': n.literal, 'label': n.label} for n in sorted(self.nodes, key=lambda x: x.content_id)]", "edges": "[{'source': e.source_id, 'target': e.target_id, 'target_port': e.target_port} for e in sorted(self.edges, key=lambda x: (x.target_id, x.target_port, x.source_id))]"}
+}

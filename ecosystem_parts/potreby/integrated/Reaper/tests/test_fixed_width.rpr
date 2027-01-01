@@ -1,0 +1,186 @@
+# Converted from Python: integrated/Reaper/tests/test_fixed_width.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, ReaperRuntimeError
+# py-import: from reaper.fixed_width import fixed_integer_fits
+# py-import: from reaper.ir import lower
+# py-import: from reaper.native_compiler import NativeToolchainError, build_executable, compile_source, find_c_compiler
+# py-import: from reaper.parser import parse
+# py-import: from reaper.typecheck import check_source
+# py-import: from reaper.vm import assemble
+make U64_MAX := (bin_op("LShift", 1, 64) - 1)
+# class FixedWidthRuntimeTests(unittest.TestCase)
+craft FixedWidthRuntimeTests__run_program(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "fixed-width.rpr", engine)
+    yield output
+}
+
+craft FixedWidthRuntimeTests__test_fixed_width_bindings_run_in_treewalk_and_vm(self) {
+    make source := "\n        make low: u8 := 255\n        make word: u32 := 4294967295\n        make wide: u64 := " ++ text(U64_MAX) ++ "\n        make signed: i8 := -128\n        emit low\n        emit word\n        emit wide\n        emit signed\n        "
+    make expected := ["255", "4294967295", str(U64_MAX), "-128"]
+    make _ := self["assertEqual"](self["run_program"](source, "treewalk"), expected)
+    make _ := self["assertEqual"](self["run_program"](source, "vm"), expected)
+}
+
+craft FixedWidthRuntimeTests__test_arithmetic_keeps_its_width_and_rejects_overflow(self) {
+    make source := "\n        make value: u8 := 254\n        emit value + 1\n        "
+    make expected := ["255"]
+    make _ := self["assertEqual"](self["run_program"](source, "treewalk"), expected)
+    make _ := self["assertEqual"](self["run_program"](source, "vm"), expected)
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'overflows u8')
+        make _ := self["run_program"]("make value: u8 := 255\nemit value + 1", engine)
+    }
+}
+
+craft FixedWidthRuntimeTests__test_fixed_width_arithmetic_infers_type_from_either_operand(self) {
+    make source := "\n        make value: u8 := 4\n        emit 1 + value\n        emit value + 1\n        "
+    make expected := ["5", "5"]
+    make _ := self["assertEqual"](self["run_program"](source, "treewalk"), expected)
+    make _ := self["assertEqual"](self["run_program"](source, "vm"), expected)
+    make mismatched := "\n        make byte: u8 := 1\n        make word: u32 := 2\n        emit byte + word\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'incompatible types')
+        make _ := self["run_program"](mismatched, engine)
+    }
+}
+
+craft FixedWidthRuntimeTests__test_unsigned_underflow_and_signed_overflow_are_rejected(self) {
+    make programs := [["make value: u32 := 0\nemit value - 1", "underflows u32"], ["make value: i8 := 127\nemit value + 1", "overflows i8"], ["make value: i8 := -128\nemit -value", "overflows i8"], ["make value: u8 := 1\nemit -value", "not valid for u8"]]
+    each _item in programs {
+        each engine in ["treewalk", "vm"] {
+            # py-with: self.subTest(engine=engine, source=source)
+            # py-with: self.assertRaisesRegex(ReaperRuntimeError, message)
+            make _ := self["run_program"](source, engine)
+        }
+    }
+}
+
+craft FixedWidthRuntimeTests__test_change_cannot_store_an_out_of_range_literal(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'outside the u8 range')
+        make _ := self["run_program"]("vary value: u8 := 1\nchange value := 256", engine)
+    }
+}
+
+craft FixedWidthRuntimeTests__test_real_division_remains_real_for_fixed_width_inputs(self) {
+    make source := "make value: u32 := 9\nemit value / 2"
+    make _ := self["assertEqual"](self["run_program"](source, "treewalk"), ["4.5"])
+    make _ := self["assertEqual"](self["run_program"](source, "vm"), ["4.5"])
+}
+
+craft FixedWidthRuntimeTests__test_checked_exponentiation_stops_at_the_declared_width(self) {
+    make source := "make value: u8 := 2\nemit value ** 7"
+    make _ := self["assertEqual"](self["run_program"](source, "treewalk"), ["128"])
+    make _ := self["assertEqual"](self["run_program"](source, "vm"), ["128"])
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'overflows u8')
+        make _ := self["run_program"]("make value: u8 := 2\nemit value ** 8", engine)
+    }
+}
+
+# class FixedWidthTypeCheckerTests(unittest.TestCase)
+craft FixedWidthTypeCheckerTests__test_accepts_fixed_width_types_and_contextual_integer_literals(self) {
+    make result := check_source("\n        make a: u8 := 255\n        make b: u32 := 4294967295\n        make c: u64 := " ++ text(U64_MAX) ++ "\n        make d: i8 := -128\n        vary next: u8 := a + 1\n        change next := 1 + next\n        emit next > 10\n        ")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft FixedWidthTypeCheckerTests__test_rejects_out_of_range_literals(self) {
+    each source in ["make value: u8 := 256", "make value: u8 := -1", "make value: i8 := -129", "make value: u32 := 4294967296", "make value: u64 := " ++ text((U64_MAX + 1))] {
+        # py-with: self.subTest(source=source)
+        make result := check_source(source)
+        make _ := self["assertFalse"](result["ok"], result["as_dict"]())
+        make _ := self["assertIn"]("RPR-T0011", "{item.code for item in result.diagnostics}")
+    }
+}
+
+craft FixedWidthTypeCheckerTests__test_rejects_mismatched_fixed_width_arithmetic(self) {
+    make result := check_source("\n        make byte: u8 := 4\n        make word: u32 := 9\n        emit byte + word\n        ")
+    make _ := self["assertFalse"](result["ok"], result["as_dict"]())
+    make _ := self["assertIn"]("RPR-T0012", "{item.code for item in result.diagnostics}")
+}
+
+craft FixedWidthTypeCheckerTests__test_rejects_assignment_between_fixed_width_types(self) {
+    make result := check_source("\n        vary byte: u8 := 4\n        make word: u32 := 9\n        change byte := word\n        ")
+    make _ := self["assertFalse"](result["ok"], result["as_dict"]())
+    make _ := self["assertIn"]("RPR-T0001", "{item.code for item in result.diagnostics}")
+}
+
+craft FixedWidthTypeCheckerTests__test_fixed_width_range_helper_does_not_accept_booleans(self) {
+    make _ := self["assertTrue"](fixed_integer_fits(255, "u8"))
+    make _ := self["assertFalse"](fixed_integer_fits(256, "u8"))
+    make _ := self["assertFalse"](fixed_integer_fits(true, "u8"))
+}
+
+# class FixedWidthIrAndNativeTests(unittest.TestCase)
+craft FixedWidthIrAndNativeTests__test_canonical_ir_keeps_type_metadata_and_source_map(self) {
+    make module := lower(parse("make value: u32 := 42\nemit value", "map.rpr"), "map.rpr")
+    make definitions := "[item for item in module.code if item.op == 'DEFINE']"
+    make _ := self["assertEqual"](definitions[0]["argument"], ["value", false, "u32"])
+    make _ := self["assertTrue"](module["source_map"])
+    make _ := self["assertTrue"](any("(entry.operation == 'DEFINE' and entry.line == 1 for entry in module.source_map)"))
+    make bytecode := assemble(module)
+    make _ := self["assertEqual"](bytecode["source_map"], module["source_map"])
+}
+
+craft FixedWidthIrAndNativeTests__test_native_c17_compiles_unsigned_and_signed_fixed_width_values(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "\n        make low: u8 := 255\n        vary total: u32 := 40\n        change total := total + 2\n        make wide: u64 := " ++ text(U64_MAX) ++ "\n        make signed: i8 := -128\n        emit low\n        emit total\n        emit wide\n        emit signed\n        "
+    make generated := compile_source(source, "fixed-width-native.rpr")
+    make _ := self["assertIn"]("rpr_uadd(", generated)
+    make _ := self["assertIn"]("rpr_sadd(", generated)
+    make _ := self["assertIn"]("#line 2 \"fixed-width-native.rpr\"", generated)
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-fixed-width-')
+    make executable := build_executable(source, (Path(folder) / pick((os["name"] == "nt"), "fixed-width.exe", "fixed-width")), "fixed-width-native.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "255\n42\n" ++ text(U64_MAX) ++ "\n-128\n")
+}
+
+craft FixedWidthIrAndNativeTests__test_native_short_circuit_preserves_fixed_width_operand_values(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "make byte: u8 := 0\nmake one: i8 := 1\nmake zero: u8 := 0\nmake unsigned_one: u8 := 1\nemit byte or 5\nemit one and 7\nemit zero and (unsigned_one // zero)\nemit byte or unsigned_one\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-fixed-width-short-circuit-')
+    make executable := build_executable(source, (Path(folder) / pick((os["name"] == "nt"), "short-circuit.exe", "short-circuit")), "fixed-width-short-circuit.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "5\n7\n0\n1\n")
+    make _ := self["assertEqual"](result["stderr"], "")
+}
+
+craft FixedWidthIrAndNativeTests__test_native_unsigned_and_signed_overflow_fail_at_runtime(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make programs := [["make value: u8 := 255\nemit value + 1", "unsigned integer overflow"], ["make value: i8 := 127\nemit value + 1", "signed fixed-width overflow"]]
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-fixed-width-errors-')
+    each _item in enumerate(programs) {
+        # py-with: self.subTest(index=index)
+        make executable := build_executable(source, (Path(folder) / pick((os["name"] == "nt"), "overflow-" ++ text(index) ++ ".exe", "overflow-" ++ text(index))), "overflow-" ++ text(index) ++ ".rpr", compiler)
+        make result := subprocess["run"]([str(executable)], true, true, false)
+        make _ := self["assertNotEqual"](result["returncode"], 0)
+        make _ := self["assertIn"](expected_error, result["stderr"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

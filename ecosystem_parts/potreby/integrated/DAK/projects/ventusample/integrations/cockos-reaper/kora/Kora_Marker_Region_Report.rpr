@@ -1,0 +1,19 @@
+# Converted from Lua: integrated/DAK/projects/ventusample/integrations/cockos-reaper/kora/Kora_Marker_Region_Report.lua
+# Target language: Reaper (.rpr)
+
+# @description Kora REAPER: Marker and Region Report
+# @version 1.0
+vary r := reaper
+# lua: if not r or not r.CountProjectMarkers then return end
+# lua: local _,markers,regions=r.CountProjectMarkers(0)
+vary lines := {"KORA · ARRANGEMENT INDEX","Markers: "..markers,"Regions: "..regions,""}
+# lua: for i=0,markers+regions-1 do
+ # lua: local ok,is_region,pos,finish,name,index=r.EnumProjectMarkers3(0,i)
+ # lua: if ok and ok>0 then
+  vary at := r.format_timestr_pos(pos,"",0)
+  # lua: if is_region then at=at.." – "..r.format_timestr_pos(finish,"",0) end
+  # lua: lines[#lines+1]=string.format("%s %d · %s · %s",is_region and "REGION" or "MARKER",index,at,name)
+ }
+}
+# lua: r.ShowConsoleMsg(table.concat(lines,"\n").."\n")
+# lua: r.ShowMessageBox("Index written to the ReaScript console.\nEntries: "..(markers+regions),"Kora Arrangement Index",0)

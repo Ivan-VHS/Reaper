@@ -1,0 +1,68 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.mobile-dak-blackline", "IVAN-VHS / DAK ANTHEM", "mobile", 360, 720, "dak-noir-yellow", "tabs",
+        [
+            ["p.mobile.dak.blackline.root", "", "window", "root", "IVAN-VHS / DAK ANTHEM", "", "visible", 0, "p.mobile.dak.blackline.session"],
+            ["p.mobile.dak.blackline.header", "p.mobile.dak.blackline.root", "header", "topbar", "IVAN-VHS / DAK ANTHEM", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.main", "p.mobile.dak.blackline.root", "workspace_grid", "content", "Content area for IVAN-VHS / DAK ANTHEM", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.1", "p.mobile.dak.blackline.main", "article", "primary", "Applications", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.2", "p.mobile.dak.blackline.main", "article", "secondary", "Activity log", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.3", "p.mobile.dak.blackline.main", "article", "secondary", "Control center", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.4", "p.mobile.dak.blackline.main", "article", "secondary", "CAPABILITY REPORT", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.5", "p.mobile.dak.blackline.main", "article", "secondary", "'+a.name+' /", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.6", "p.mobile.dak.blackline.main", "article", "secondary", "COMMAND / PROVIDER STATUS", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.7", "p.mobile.dak.blackline.main", "article", "secondary", "ARCHIVE / DIRECTORY CATEGORIES", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.heading.8", "p.mobile.dak.blackline.main", "article", "secondary", "EVIDENCE / CASEWORK", "", "visible", 0, ""],
+            ["p.mobile.dak.blackline.control.1", "p.mobile.dak.blackline.main", "button", "toolbar", "LOCAL", "p.mobile.dak.blackline.action.1", "visible", 1, ""],
+            ["p.mobile.dak.blackline.control.2", "p.mobile.dak.blackline.main", "button", "toolbar", "CATALOG ↗", "p.mobile.dak.blackline.action.2", "visible", 2, ""],
+            ["p.mobile.dak.blackline.control.3", "p.mobile.dak.blackline.main", "button", "toolbar", "← HOME", "p.mobile.dak.blackline.action.3", "visible", 3, ""],
+            ["p.mobile.dak.blackline.control.4", "p.mobile.dak.blackline.main", "text_input", "primary", "input", "p.mobile.dak.blackline.action.4", "visible", 4, ""],
+            ["p.mobile.dak.blackline.control.5", "p.mobile.dak.blackline.main", "button", "toolbar", "← SYSTEM", "p.mobile.dak.blackline.action.5", "visible", 5, ""],
+            ["p.mobile.dak.blackline.control.6", "p.mobile.dak.blackline.main", "button", "toolbar", "⌂ HOME", "p.mobile.dak.blackline.action.6", "visible", 6, ""],
+            ["p.mobile.dak.blackline.control.7", "p.mobile.dak.blackline.main", "button", "toolbar", "▦ APPS", "p.mobile.dak.blackline.action.7", "visible", 7, ""],
+            ["p.mobile.dak.blackline.control.8", "p.mobile.dak.blackline.main", "button", "toolbar", "◈ CONTROL", "p.mobile.dak.blackline.action.8", "visible", 8, ""],
+            ["p.mobile.dak.blackline.control.9", "p.mobile.dak.blackline.main", "button", "toolbar", "⚙ SETTINGS", "p.mobile.dak.blackline.action.9", "visible", 9, ""],
+            ["p.mobile.dak.blackline.control.10", "p.mobile.dak.blackline.main", "button", "toolbar", "×", "p.mobile.dak.blackline.action.10", "visible", 10, ""],
+            ["p.mobile.dak.blackline.control.11", "p.mobile.dak.blackline.main", "text_input", "primary", "input", "p.mobile.dak.blackline.action.11", "visible", 11, ""],
+            ["p.mobile.dak.blackline.control.12", "p.mobile.dak.blackline.main", "text_input", "primary", "input", "p.mobile.dak.blackline.action.12", "visible", 12, ""],
+            ["p.mobile.dak.blackline.control.13", "p.mobile.dak.blackline.main", "button", "toolbar", "INITIALIZE INTERFACE ↗", "p.mobile.dak.blackline.action.13", "visible", 13, ""],
+            ["p.mobile.dak.blackline.control.14", "p.mobile.dak.blackline.main", "button", "toolbar", "'+a.glyph+' '+a.name+' '+a.tag+'", "p.mobile.dak.blackline.action.14", "visible", 14, ""],
+            ["p.mobile.dak.blackline.control.15", "p.mobile.dak.blackline.main", "textarea", "primary", "textarea", "p.mobile.dak.blackline.action.15", "visible", 15, ""],
+            ["p.mobile.dak.blackline.control.16", "p.mobile.dak.blackline.main", "button", "toolbar", "SAVE TO SESSION ↗", "p.mobile.dak.blackline.action.16", "visible", 16, ""],
+            ["p.mobile.dak.blackline.control.17", "p.mobile.dak.blackline.main", "button", "toolbar", "SWITCH LIGHT / DARK", "p.mobile.dak.blackline.action.17", "visible", 17, ""],
+            ["p.mobile.dak.blackline.control.18", "p.mobile.dak.blackline.main", "button", "toolbar", "TOGGLE", "p.mobile.dak.blackline.action.18", "visible", 18, ""],
+            ["p.mobile.dak.blackline.control.19", "p.mobile.dak.blackline.main", "button", "toolbar", "'+(v?\"◉\":\"○\")+' '+labels[k][0]+' '+(v?\"ENABLED\":\"DISABLED\")+' · '+labels[k][1]+'", "p.mobile.dak.blackline.action.19", "visible", 19, ""]
+        ],
+        [
+            ["p.mobile.dak.blackline.action.1", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.1"],
+            ["p.mobile.dak.blackline.action.2", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.2"],
+            ["p.mobile.dak.blackline.action.3", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.3"],
+            ["p.mobile.dak.blackline.action.4", "adjust", "ui.write", false, "", "p.mobile.dak.blackline.control.4"],
+            ["p.mobile.dak.blackline.action.5", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.5"],
+            ["p.mobile.dak.blackline.action.6", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.6"],
+            ["p.mobile.dak.blackline.action.7", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.7"],
+            ["p.mobile.dak.blackline.action.8", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.8"],
+            ["p.mobile.dak.blackline.action.9", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.9"],
+            ["p.mobile.dak.blackline.action.10", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.10"],
+            ["p.mobile.dak.blackline.action.11", "adjust", "ui.write", false, "", "p.mobile.dak.blackline.control.11"],
+            ["p.mobile.dak.blackline.action.12", "adjust", "ui.write", false, "", "p.mobile.dak.blackline.control.12"],
+            ["p.mobile.dak.blackline.action.13", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.13"],
+            ["p.mobile.dak.blackline.action.14", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.14"],
+            ["p.mobile.dak.blackline.action.15", "adjust", "ui.write", false, "", "p.mobile.dak.blackline.control.15"],
+            ["p.mobile.dak.blackline.action.16", "save", "filesystem.write", true, "", "p.mobile.dak.blackline.control.16"],
+            ["p.mobile.dak.blackline.action.17", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.17"],
+            ["p.mobile.dak.blackline.action.18", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.18"],
+            ["p.mobile.dak.blackline.action.19", "command", "ui.write", false, "", "p.mobile.dak.blackline.control.19"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "mobile-dak/blackline.html", "b1c187912da3e4c390404413899716f9399baba0", "IVAN-VHS / DAK ANTHEM"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

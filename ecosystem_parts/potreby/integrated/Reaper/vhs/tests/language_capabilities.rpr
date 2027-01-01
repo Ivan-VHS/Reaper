@@ -1,0 +1,42 @@
+# VHS Language Capability Fabric v1 conformance tests.
+import "../language_capabilities.rpr" as fabric
+
+make catalog := fabric["vhs_capability_catalog"]()
+assert(size(catalog) >= 15, "capability catalog must cover the ecosystem")
+make counts := fabric["vhs_capability_counts"]()
+assert(counts[0] == "VHS_CAPABILITY_COUNTS_V1", "counts schema mismatch")
+assert(counts[1] > 0 and counts[2] > 0, "implemented and partial states must both be represented")
+
+make lexer := fabric["vhs_capability_resolve"]("tokenizer")
+assert(lexer[0] == "OK" and lexer[1][0] == "compiler_frontend", "tokenizer must route to the canonical Reaper frontend")
+make native_memory := fabric["vhs_capability_resolve"]("allocator")
+assert(native_memory[0] == "OK" and native_memory[1][1] == "Pytyliki", "native allocation must route to Pytyliki")
+make inspection := fabric["vhs_capability_resolve"]("driver_inspection")
+assert(inspection[0] == "OK" and inspection[1][1] == "OPlague", "read-only driver inspection must route to OPlague")
+make audio := fabric["vhs_capability_resolve"]("offline_render")
+assert(audio[0] == "OK" and audio[1][1] == "VentuSample", "offline audio must route to VentuSample")
+make os := fabric["vhs_capability_resolve"]("kernel")
+assert(os[0] == "OK" and os[1][1] == "DAK", "OS services must route to DAK")
+make math := fabric["vhs_capability_resolve"]("k3")
+assert(math[0] == "OK" and math[1][1] == "Kaskad", "exact K3 arithmetic must route to Kaskad")
+
+make frontend_admission := fabric["vhs_capability_admit"]("lexer", "default")
+assert(frontend_admission[0] == "OK", "implemented frontend capability must be admitted")
+make partial_admission := fabric["vhs_capability_admit"]("type_declarations", "default")
+assert(partial_admission[0] == "ERR", "partial type declarations must not be overstated")
+make partial_opt_in := fabric["vhs_capability_admit"]("type_declarations", "allow_partial")
+assert(partial_opt_in[0] == "PARTIAL", "partial type declarations must be explicitly opt-in")
+make async_default := fabric["vhs_capability_admit"]("async", "default")
+assert(async_default[0] == "ERR", "host async APIs must not be advertised as language async")
+make async_host := fabric["vhs_capability_admit"]("async", "host_adapter")
+assert(async_host[0] == "HOST_FOUNDATION", "host async foundation must be identified separately")
+make http_default := fabric["vhs_capability_admit"]("http", "default")
+assert(http_default[0] == "ERR", "network APIs require a verified adapter")
+make http_inspect := fabric["vhs_capability_admit"]("http", "inspect")
+assert(http_inspect[0] == "INSPECT_ONLY", "unverified network capability may only be inspected")
+make react := fabric["vhs_capability_admit"]("react", "default")
+assert(react[0] == "ERR", "external frameworks must not be treated as embedded runtimes")
+make unknown := fabric["vhs_capability_resolve"]("not_a_real_vhs_capability")
+assert(unknown[0] == "ERR" and unknown[1] == "VHS-E0002", "unknown capabilities must fail closed")
+
+emit "VHS_LANGUAGE_CAPABILITY_FABRIC_OK"

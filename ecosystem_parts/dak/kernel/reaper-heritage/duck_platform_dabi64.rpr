@@ -1,0 +1,98 @@
+# Validation of fixed-width DABI64 platform snapshots returned by the native provider module.
+#
+# Result layout:
+# [abi_version, domain_code, request_id, provider_generation, metric_count,
+#  metric_0, metric_1, metric_2, metric_3, metric_4, metric_5, metric_6]
+#
+# DABI64 transports a copied native snapshot. Kernel capability admission is
+# performed before the provider call and is not replaced by this validator.
+
+import "duck_platform_registry.rpr" as registry
+import "duck_platform_snapshots.rpr" as snapshots
+
+export craft duck_platform_dabi64_domain_code(domain_id) {
+    when domain_id == "boot" { yield 1 }
+    when domain_id == "kernel" { yield 2 }
+    when domain_id == "memory" { yield 3 }
+    when domain_id == "process" { yield 4 }
+    when domain_id == "services" { yield 5 }
+    when domain_id == "configuration" { yield 6 }
+    when domain_id == "filesystem" { yield 7 }
+    when domain_id == "device" { yield 8 }
+    when domain_id == "graphics" { yield 9 }
+    when domain_id == "desktop" { yield 10 }
+    when domain_id == "network" { yield 11 }
+    when domain_id == "security" { yield 12 }
+    when domain_id == "compatibility" { yield 13 }
+    when domain_id == "gaming" { yield 14 }
+    when domain_id == "rendering" { yield 15 }
+    when domain_id == "audio" { yield 16 }
+    when domain_id == "input" { yield 17 }
+    when domain_id == "power" { yield 18 }
+    when domain_id == "observability" { yield 19 }
+    when domain_id == "packages" { yield 20 }
+    when domain_id == "virtualization" { yield 21 }
+    when domain_id == "toolchain" { yield 22 }
+    when domain_id == "accessibility" { yield 23 }
+    when domain_id == "realtime" { yield 24 }
+    yield 0
+}
+
+export craft duck_platform_dabi64_result_valid(domain_id, expected_request_id, result) {
+    make domain_code := duck_platform_dabi64_domain_code(domain_id)
+    when domain_code == 0 { yield false }
+    when kind(expected_request_id) != "number" or expected_request_id < 1 or expected_request_id > 4294967295 {
+        yield false
+    }
+    when kind(result) != "list" or size(result) != 12 { yield false }
+    when result[0] != 1 or result[1] != domain_code or result[2] != expected_request_id {
+        yield false
+    }
+    when kind(result[3]) != "number" or result[3] < 1 { yield false }
+    when kind(result[4]) != "number" or result[4] % 1 != 0 { yield false }
+    each value in result {
+        when kind(value) != "number" or value % 1 != 0 or value < 0 or value > 4503599627370495 {
+            yield false
+        }
+    }
+
+    when domain_id == "boot" {
+        when result[4] != 7 or result[5] != 1 { yield false }
+        when result[6] != 1 and result[6] != 2 { yield false }
+        when result[7] != 1 and result[7] != 2 { yield false }
+        when result[8] != 1 or result[9] != 1 { yield false }
+        when result[10] != 0 and result[10] != 1 { yield false }
+        when result[11] > 65535 { yield false }
+        yield true
+    }
+
+    when domain_id == "memory" {
+        when result[4] != 6 or result[11] != 0 { yield false }
+        make memory_snapshot := [result[5], result[6], result[7], result[8], result[9], result[10]]
+        yield snapshots["duck_platform_memory_snapshot_valid"](memory_snapshot)
+    }
+
+    when domain_id == "network" {
+        when result[4] != 6 or result[11] != 0 { yield false }
+        when result[5] < 1 or result[5] > 64 { yield false }
+        when result[6] > result[5] { yield false }
+        when result[10] != 1 { yield false }
+        yield true
+    }
+
+    when domain_id == "services" {
+        when result[4] != 6 or result[11] != 0 { yield false }
+        make service_snapshot := [result[5], result[6], result[7], result[8], result[9], result[10]]
+        yield snapshots["duck_platform_services_snapshot_valid"](service_snapshot)
+    }
+
+    when domain_id == "configuration" {
+        when result[4] != 6 or result[11] != 0 { yield false }
+        make config_snapshot := [result[5], result[6], result[7], result[8], result[9], result[10]]
+        yield snapshots["duck_platform_configuration_snapshot_valid"](config_snapshot)
+    }
+
+    # Other domains remain contract-only until their native provider is implemented.
+    # Registry entries for other domains remain contract-only.
+    yield false
+}

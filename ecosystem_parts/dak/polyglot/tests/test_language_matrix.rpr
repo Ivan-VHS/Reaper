@@ -1,0 +1,30 @@
+# Converted from Python: polyglot/tests/test_language_matrix.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import sys
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: from validate_language_matrix import validate
+# class LanguageMatrixTests(unittest.TestCase)
+craft LanguageMatrixTests__test_repository_matrix_is_valid(self) {
+    make path := (Path(__file__)["resolve"]()["parents"][1] / "duck-language-matrix.v1.json")
+    make _ := self["assertEqual"](validate(path), [])
+}
+
+craft LanguageMatrixTests__test_unverified_integrated_row_is_rejected(self) {
+    make path := (Path(__file__)["resolve"]()["parents"][1] / "duck-language-matrix.v1.json")
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: data['components'][0]['implementation_state'] = 'integrated'
+    vary _tmp_assign := "integrated"
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temp_dir) / "matrix.json")
+    make _ := target["write_text"](json["dumps"](data), "utf-8")
+    make _ := self["assertTrue"](any("('without verified_targets' in item for item in validate(target))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

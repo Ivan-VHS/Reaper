@@ -1,0 +1,218 @@
+# Converted from Python: mora/cursors/tools/build_theme.py
+# Target language: Reaper (.rpr)
+
+# Generate the DAK Signal 16-role cursor theme.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, math, struct
+# py-import: from io import BytesIO
+# py-import: from pathlib import Path
+# py-import: import cairosvg
+# py-import: from PIL import Image, ImageDraw, ImageFont
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SRC := (ROOT / "source")
+make OUT := (ROOT / "dist")
+make SIZES := [32, 48, 64]
+make FRAMES := 8
+make DELAY := 110
+make D := "#080A0C"
+make W := "#F4F6F3"
+make Y := "#FFD400"
+make M := "#8D9692"
+make ROLES := [["default", "Указатель", ["left_ptr", "default", "top_left_arrow"], ["Arrow"], [10, 5], false], ["help", "Помощь", ["question_arrow", "help"], ["Help"], [10, 5], false], ["working", "Работа в фоне", ["progress", "left_ptr_watch"], ["AppStarting"], [10, 5], true], ["busy", "Занят", ["watch", "wait"], ["Wait"], [32, 32], true], ["precision", "Точный выбор", ["crosshair", "tcross"], ["Crosshair"], [32, 32], false], ["text", "Текст", ["xterm", "text"], ["IBeam"], [32, 32], false], ["handwriting", "Рукопись", ["pencil", "pen"], ["NWPen"], [10, 54], false], ["unavailable", "Недоступно", ["not-allowed", "crossed_circle"], ["No"], [10, 5], false], ["resize-vertical", "Изменение высоты", ["sb_v_double_arrow", "ns-resize", "row-resize", "size_ver"], ["SizeNS"], [32, 32], false], ["resize-horizontal", "Изменение ширины", ["sb_h_double_arrow", "ew-resize", "col-resize", "size_hor"], ["SizeWE"], [32, 32], false], ["resize-diag-1", "Диагональ 1", ["fd_double_arrow", "nwse-resize", "size_fdiag"], ["SizeNWSE"], [32, 32], false], ["resize-diag-2", "Диагональ 2", ["bd_double_arrow", "nesw-resize", "size_bdiag"], ["SizeNESW"], [32, 32], false], ["move", "Перемещение", ["fleur", "all-scroll", "move", "size_all"], ["SizeAll"], [32, 32], false], ["alt-select", "Альтернативный выбор", ["alias", "copy", "dnd-copy"], ["UpArrow", "Pin"], [10, 5], false], ["link-select", "Ссылка", ["pointer", "hand", "hand1", "hand2", "pointing_hand"], ["Hand"], [15, 8], false], ["special", "Особый", ["dnd-link", "person"], ["Person"], [31, 31], false]]
+make P := "<path d=\"M10 5 L10 46 L20 35 L28 52 L36 48 L28 31 L44 29 Z\" fill=\"" ++ text(W) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"5\"/><path d=\"M15 14 L34 27 L25 28 L18 35\" fill=\"none\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"3\"/>"
+craft artwork(cid, frame) {
+    if (cid == "default") {
+        yield P
+    }
+    if (cid == "help") {
+        yield (P + "<circle cx=\"47\" cy=\"14\" r=\"11\" fill=\"" ++ text(D) ++ "\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"2.5\"/><circle cx=\"47\" cy=\"14\" r=\"8\" fill=\"none\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"2\"/><path d=\"M44 11 Q45 7 49 9 Q53 12 47 16 V18\" fill=\"none\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"2\"/><circle cx=\"47\" cy=\"21\" r=\"1\" fill=\"" ++ text(Y) ++ "\"/>")
+    }
+    if (cid in ["working", "busy"]) {
+        # py-assign: cx, cy, r1, r2, count = (48, 20, 8, 12, 8) if cid == 'working' else (32, 32, 14, 20, 12)
+        vary _tmp_assign := pick((cid == "working"), [48, 20, 8, 12, 8], [32, 32, 14, 20, 12])
+        make cx := _tmp_assign[0]
+        make cy := _tmp_assign[1]
+        make r1 := _tmp_assign[2]
+        make r2 := _tmp_assign[3]
+        make count := _tmp_assign[4]
+        make tick := []
+        each i in range(count) {
+            make a := math["radians"](((frame * 45) + ((i * 360) / count)))
+            # py-assign: x1, y1 = (cx + r1 * math.cos(a), cy + r1 * math.sin(a))
+            vary _tmp_assign := [(cx + (r1 * math["cos"](a))), (cy + (r1 * math["sin"](a)))]
+            make x1 := _tmp_assign[0]
+            make y1 := _tmp_assign[1]
+            # py-assign: x2, y2 = (cx + r2 * math.cos(a), cy + r2 * math.sin(a))
+            change _tmp_assign := [(cx + (r2 * math["cos"](a))), (cy + (r2 * math["sin"](a)))]
+            make x2 := _tmp_assign[0]
+            make y2 := _tmp_assign[1]
+            make _ := tick["append"]("<path d=\"M" ++ text(x1) ++ " " ++ text(y1) ++ " L" ++ text(x2) ++ " " ++ text(y2) ++ "\" stroke=\"" ++ text(pick((i < 4), Y, M)) ++ "\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>")
+        }
+        yield ((pick((cid == "working"), P, "") + "<circle cx=\"" ++ text(cx) ++ "\" cy=\"" ++ text(cy) ++ "\" r=\"8\" fill=\"" ++ text(D) ++ "\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"2\"/>") + ""["join"](tick))
+    }
+    make shapes := {"precision": "<circle cx=\"32\" cy=\"32\" r=\"20\" fill=\"" ++ text(D) ++ "\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"2.5\"/><circle cx=\"32\" cy=\"32\" r=\"11\" fill=\"none\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"2.5\"/><path d=\"M32 4 V20 M32 44 V60 M4 32 H20 M44 32 H60\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"4\"/><circle cx=\"32\" cy=\"32\" r=\"3\" fill=\"" ++ text(Y) ++ "\"/>", "text": "<path d=\"M32 8 V56 M21 10 H43 M21 54 H43\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"9\"/><path d=\"M32 8 V56\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"5\"/><path d=\"M21 10 H43 M21 54 H43\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"3\"/>", "handwriting": "<path d=\"M9 51 L45 9 Q48 5 52 9 L56 13 Q59 17 55 21 L19 58 L7 61 Z\" fill=\"" ++ text(W) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"4\"/><path d=\"M45 10 L57 22 M40 16 L52 28\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"3\"/>", "unavailable": (P + "<circle cx=\"43\" cy=\"44\" r=\"14\" fill=\"" ++ text(D) ++ "\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"3.5\"/><path d=\"M34 53 L52 35\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"4.5\"/>"), "resize-vertical": "<path d=\"M32 6 V58\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"10\"/><path d=\"M32 6 V58\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"5\"/><path d=\"M32 4 L20 18 H27 V26 H37 V18 H44 Z M32 60 L20 46 H27 V38 H37 V46 H44 Z\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"2.5\"/>", "resize-horizontal": "<path d=\"M6 32 H58\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"10\"/><path d=\"M6 32 H58\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"5\"/><path d=\"M4 32 L18 20 V27 H26 V37 H18 V44 Z M60 32 L46 20 V27 H38 V37 H46 V44 Z\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"2.5\"/>", "resize-diag-1": "<path d=\"M9 55 L55 9\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"11\"/><path d=\"M9 55 L55 9\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"5\"/><path d=\"M55 5 L36 8 L48 20 L51 12 L59 9 Z M5 59 L8 40 L20 52 L12 55 L9 63 Z\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"2.5\"/>", "resize-diag-2": "<path d=\"M9 9 L55 55\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"11\"/><path d=\"M9 9 L55 55\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"5\"/><path d=\"M5 5 L24 8 L12 20 L9 12 L1 9 Z M59 59 L56 40 L44 52 L52 55 L55 63 Z\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"2.5\"/>", "move": "<path d=\"M32 7 V57 M7 32 H57\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"10\"/><path d=\"M32 7 V57 M7 32 H57\" stroke=\"" ++ text(W) ++ "\" stroke-width=\"5\"/><path d=\"M32 4 L23 15 H29 V23 H35 V15 H41 Z M32 60 L23 49 H29 V41 H35 V49 H41 Z M4 32 L15 23 V29 H23 V35 H15 V41 Z M60 32 L49 23 V29 H41 V35 H49 V41 Z\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"2\"/>", "alt-select": (P + "<path d=\"M44 37 L52 31 L58 37 L52 43 Z\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"2.5\"/>"), "link-select": "<path d=\"M18 52 L12 45 Q8 40 12 36 Q16 32 20 36 L25 41 V20 Q25 14 30 14 Q35 14 35 20 V34 L38 29 Q42 25 46 28 Q49 31 47 35 L43 49 Q41 56 34 58 L24 59 Z\" fill=\"" ++ text(W) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"4\"/><path d=\"M25 39 V20 Q25 14 30 14 Q35 14 35 20 V37\" fill=\"none\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"2.5\"/>", "special": "<path d=\"M18 39 C14 29 19 17 30 13 C40 9 50 15 51 25 C55 29 59 31 60 35 C55 38 50 39 46 37 C43 47 33 52 24 48 C20 46 18 43 18 39 Z\" fill=\"" ++ text(W) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"4\"/><path d=\"M18 35 C8 32 5 27 7 23 C15 24 21 26 26 30\" fill=\"" ++ text(Y) ++ "\" stroke=\"" ++ text(D) ++ "\" stroke-width=\"3\"/><circle cx=\"42\" cy=\"25\" r=\"2.4\" fill=\"" ++ text(D) ++ "\"/><path d=\"M31 44 Q38 47 44 40\" fill=\"none\" stroke=\"" ++ text(Y) ++ "\" stroke-width=\"2.5\"/>"}
+    yield shapes[cid]
+}
+
+craft svg(cid, frame) {
+    make source := (SRC / (cid + ".svg"))
+    if ((frame == 0) and source["is_file"]()) {
+        yield source["read_text"]("utf-8")
+    }
+    yield "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 64 64\"><g stroke-linecap=\"round\" stroke-linejoin=\"round\">" ++ text(artwork(cid, frame)) ++ "</g></svg>"
+}
+
+craft image(cid, size, frame) {
+    yield Image["open"](BytesIO(cairosvg["svg2png"](svg(cid, frame)["encode"](), size, size)))["convert"]("RGBA")
+}
+
+craft make_cur(items) {
+    make directory := []
+    make data := []
+    vary offset := (6 + (16 * len(items)))
+    each _item in items {
+        # py-assign: w, h = im.size
+        vary _tmp_assign := im["size"]
+        make w := _tmp_assign[0]
+        make h := _tmp_assign[1]
+        make rgba := im["convert"]("RGBA")
+        make pixels := bytearray()
+        make mask := bytearray()
+        each yy in range((h - 1), (-1), (-1)) {
+            each xx in range(w) {
+                # py-assign: r, g, b, a = rgba.getpixel((xx, yy))
+                change _tmp_assign := rgba["getpixel"]([xx, yy])
+                make r := _tmp_assign[0]
+                make g := _tmp_assign[1]
+                make b := _tmp_assign[2]
+                make a := _tmp_assign[3]
+                make _ := pixels["extend"]([b, g, r, a])
+            }
+        }
+        each yy in range((h - 1), (-1), (-1)) {
+            make row := bytearray((((w + 31) // 32) * 4))
+            each xx in range(w) {
+                if (rgba["getpixel"]([xx, yy])[3] == 0) {
+                    # py-aug: row[xx // 8] |= 1 << 7 - xx % 8
+                }
+            }
+            make _ := mask["extend"](row)
+        }
+        make blob := ((struct["pack"]("<IiiHHIIiiII", 40, w, (h * 2), 1, 32, 0, (len(pixels) + len(mask)), 0, 0, 0, 0) + pixels) + mask)
+        # py-assign: hx, hy = (round(hot[0] * w / 64), round(hot[1] * h / 64))
+        change _tmp_assign := [round(((hot[0] * w) / 64)), round(((hot[1] * h) / 64))]
+        make hx := _tmp_assign[0]
+        make hy := _tmp_assign[1]
+        make _ := directory["append"](struct["pack"]("<BBBBHHII", w, h, 0, 0, hx, hy, len(blob), offset))
+        make _ := data["append"](blob)
+        change offset := (offset + len(blob))
+    }
+    yield ((struct["pack"]("<HHH", 0, 2, len(items)) + "b''"["join"](directory)) + "b''"["join"](data))
+}
+
+craft make_xcursor(items) {
+    make toc := []
+    make chunks := []
+    vary offset := (16 + (12 * len(items)))
+    each _item in items {
+        # py-assign: w, h = im.size
+        vary _tmp_assign := im["size"]
+        make w := _tmp_assign[0]
+        make h := _tmp_assign[1]
+        make raw := im["convert"]("RGBA")["tobytes"]()
+        make pixels := bytearray()
+        each i in range(0, len(raw), 4) {
+            # py-assign: r, g, b, a = raw[i:i + 4]
+            change _tmp_assign := raw[slice_range(i, (i + 4))]
+            make r := _tmp_assign[0]
+            make g := _tmp_assign[1]
+            make b := _tmp_assign[2]
+            make a := _tmp_assign[3]
+            make _ := pixels["extend"](struct["pack"]("<I", bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("LShift", a, 24), bin_op("LShift", r, 16)), bin_op("LShift", g, 8)), b)))
+        }
+        make chunk := (struct["pack"]("<IIIIIIIII", 36, 4294770690, w, 1, w, h, round(((hot[0] * w) / 64)), round(((hot[1] * h) / 64)), delay) + pixels)
+        make _ := toc["append"](struct["pack"]("<III", 4294770690, w, offset))
+        make _ := chunks["append"](chunk)
+        change offset := (offset + len(chunk))
+    }
+    yield ((struct["pack"]("<IIII", 1920295768, 16, 1, len(items)) + "b''"["join"](toc)) + "b''"["join"](chunks))
+}
+
+craft riff(tag, payload) {
+    make out := ((tag + struct["pack"]("<I", len(payload))) + payload)
+    yield (out + pick(bin_op("BitAnd", len(payload), 1), "b'\\x00'", "b''"))
+}
+
+craft make_ani(frames) {
+    make n := len(frames)
+    make head := struct["pack"]("<IIIIIIIII", 36, n, n, 0, 0, 0, 0, 6, 1)
+    make body := ((riff("b'anih'", head) + riff("b'rate'", struct["pack"](("<" + ("I" * n))))) + riff("b'seq '", struct["pack"](("<" + ("I" * n)))))
+    make form := (("b'ACON'" + body) + riff("b'LIST'", ("b'fram'" + "b''"["join"]("(riff(b'icon', frame) for frame in frames)"))))
+    yield (("b'RIFF'" + struct["pack"]("<I", len(form))) + form)
+}
+
+craft build(preview) {
+    make _ := SRC["mkdir"](true, true)
+    make win := (OUT / "windows")
+    make linux := ((OUT / "linux") / "DAK-Signal")
+    make curs := (linux / "cursors")
+    make _ := win["mkdir"](true, true)
+    make _ := curs["mkdir"](true, true)
+    make theme := {"schema": "dak.cursor-theme.v1", "name": "DAK Signal", "version": 2, "palette": {"black": D, "white": W, "yellow": Y}, "sizes": SIZES, "animation": {"frames": FRAMES, "frameDurationMs": DELAY}, "cursors": "[{'id': i, 'name': n, 'aliases': a, 'windows': wk, 'hotspot': hot, 'animated': anim} for i, n, a, wk, hot, anim in ROLES]"}
+    make _ := (ROOT / "theme.json")["write_text"]((json["dumps"](theme, false, 2) + "\n"), "utf-8")
+    make _ := (linux / "index.theme")["write_text"]("[Icon Theme]\nName=DAK-Signal\nComment=DAK Signal cursor theme\nInherits=Adwaita\nDirectories=cursors\n\n[cursors]\nSize=32\nType=Threshold\nThreshold=8\n", "utf-8")
+    each _item in ROLES {
+        make source_file := (SRC / (cid + ".svg"))
+        if (not source_file["is_file"]()) {
+            make _ := source_file["write_text"](svg(cid), "utf-8")
+        }
+        make _ := (win / (cid + ".cur"))["write_bytes"](make_cur("[(image(cid, s), hot) for s in SIZES]"))
+        vary frames := pick(animated, range(FRAMES), range(1))
+        make data := make_xcursor("[(image(cid, s, f), hot, DELAY if animated else 0) for f in frames for s in SIZES]")
+        each alias in aliases {
+            make _ := (curs / alias)["write_bytes"](data)
+        }
+    }
+    each cid in ["working", "busy"] {
+        make hot := next("(r[4] for r in ROLES if r[0] == cid)")
+        vary frames := "[make_cur([(image(cid, s, f), hot) for s in SIZES]) for f in range(FRAMES)]"
+        make _ := (win / (cid + ".ani"))["write_bytes"](make_ani(frames))
+    }
+    make _ := (win / "roles.json")["write_text"]((json["dumps"]("{k: f\"{i}.{('ani' if anim else 'cur')}\" for i, n, a, wk, h, anim in ROLES for k in wk}", 2) + "\n"))
+    if preview {
+        make canvas := Image["new"]("RGB", [1280, 1100], D)
+        make draw := ImageDraw["Draw"](canvas)
+        # py-try
+        vary title := ImageFont["truetype"]("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
+        vary label := ImageFont["truetype"]("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 17)
+        # py-except OSError
+        # py-assign: title = label = ImageFont.load_default()
+        vary _tmp_assign := ImageFont["load_default"]()
+        change title := _tmp_assign
+        change label := _tmp_assign
+        make _ := draw["text"]([32, 20], "DAK SIGNAL / 16 CURSOR ROLES", title, W)
+        each _item in enumerate(ROLES) {
+            # py-assign: row, col = divmod(ix, 4)
+            vary _tmp_assign := divmod(ix, 4)
+            make row := _tmp_assign[0]
+            make col := _tmp_assign[1]
+            # py-assign: x, y = (32 + col * 304, 90 + row * 245)
+            change _tmp_assign := [(32 + (col * 304)), (90 + (row * 245))]
+            make x := _tmp_assign[0]
+            make y := _tmp_assign[1]
+            make _ := draw["rounded_rectangle"]([x, y, (x + 286), (y + 220)], 16, "#11161A", "#414B4D", 2)
+            make icon := image(cid, 112)
+            make _ := canvas["paste"](icon, [(x + 87), (y + 14)], icon)
+            make _ := draw["text"]([(x + 16), (y + 148)], name, label, W)
+            make _ := draw["text"]([(x + 16), (y + 184)], cid["upper"](), label, Y)
+        }
+        make _ := canvas["save"]((ROOT / "preview.png"))
+    }
+    emit "Built 16 DAK Signal cursor roles."
+}
+
+if (__name__ == "__main__") {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--preview", "store_true")
+    make _ := build(parser["parse_args"]()["preview"])
+}

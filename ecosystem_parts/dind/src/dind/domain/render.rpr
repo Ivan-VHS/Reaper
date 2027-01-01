@@ -1,0 +1,36 @@
+import "../common.rpr" as common
+import "project.rpr" as project
+import "color.rpr" as color
+import "../integrations/gpu_bridge.rpr" as gpu
+
+export make DIND_RENDER_SCHEMA := "dind.render-request/v1"
+
+export craft render_request_valid(request, project_record) {
+    when kind(request) != "list" or size(request) != 10 or not project["project_valid"](project_record) { yield false }
+    when request[0] != DIND_RENDER_SCHEMA { yield false }
+    when not common["integer_between"](request[1], 0, project_record[10] - 1) or not common["integer_between"](request[2], request[1], project_record[10] - 1) { yield false }
+    when not contains(["mov", "mp4", "mxf", "mkv", "webm", "png-sequence", "exr-sequence"], request[3]) { yield false }
+    when not contains(["prores422", "prores4444", "dnxhr", "h264", "hevc", "av1", "ffv1", "png", "openexr"], request[4]) { yield false }
+    when not common["integer_between"](request[5], 1, 100) or not contains([8, 10, 12, 16], request[6]) { yield false }
+    when not contains(["cpu", "gpu"], request[7]) or not common["identifier_valid"](request[8], 4096) { yield false }
+    when request[3] == "mp4" and not contains(["h264", "hevc", "av1"], request[4]) { yield false }
+    when request[3] == "webm" and not contains(["av1"], request[4]) { yield false }
+    when request[3] == "mxf" and not contains(["dnxhr", "prores422", "prores4444"], request[4]) { yield false }
+    yield common["integer_between"](request[9], 512, 1048576)
+}
+
+export craft render_admission(request, project_record, color_record, gpu_record, host_capabilities, user_approved) {
+    when not render_request_valid(request, project_record) { yield ["DENY", "DIND-RENDER-0001"] }
+    when not color["color_pipeline_valid"](color_record) or color_record[4] != request[6] { yield ["DENY", "DIND-RENDER-0002"] }
+    when kind(host_capabilities) != "list" or not contains(host_capabilities, "media.decode") or not contains(host_capabilities, "video.encode") or not contains(host_capabilities, "color.manage") {
+        yield ["DENY", "native-media-color-encode-host-required"]
+    }
+    when request[7] == "gpu" and not gpu["gpu_device_admission"](gpu_record, "gpu") {
+        yield ["DENY", "verified-gpu-render-capability-required"]
+    }
+    when request[7] == "cpu" and not gpu["gpu_device_admission"](gpu_record, "cpu") {
+        yield ["DENY", "verified-software-render-capability-required"]
+    }
+    when kind(user_approved) != "boolean" or user_approved != true { yield ["DENY", "confirmation-required"] }
+    yield ["DISPATCH_NATIVE_RENDER_HOST", ["freeze-project-snapshot", "resolve-media", "build-frame-graph", "render-frames", "encode-output", "decode-back-verify", "write-render-receipt"]]
+}

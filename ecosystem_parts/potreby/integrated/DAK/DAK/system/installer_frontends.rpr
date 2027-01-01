@@ -1,0 +1,70 @@
+# DAK Installer v1 — shared text/graphics installation policy.
+# Reaper owns portable policy; C11 owns bounded native planning and transaction
+# sequencing. Raw-device writes remain behind a separate privileged backend.
+
+export craft frontend_supported(mode) {
+    yield mode == "text" or mode == "graphics"
+}
+
+export craft boot_profile_allowed(firmware, architecture, storage_backend_ready) {
+    when architecture != "x86_64" {
+        yield "deny-unqualified-architecture"
+    }
+    when firmware != "uefi" and firmware != "bios" {
+        yield "deny-unknown-firmware"
+    }
+    when not storage_backend_ready {
+        yield "preview-only-no-storage-backend"
+    }
+    yield "eligible-for-installer-runtime"
+}
+
+# Device identity must be the stable hardware ID, never an ordinal or label.
+export craft destructive_admission(target_id, typed_confirmation, consent,
+    image_signature_verified, backup_verified, recovery_ready) {
+    when kind(target_id) != "text" or target_id == "" {
+        yield "deny-missing-target"
+    }
+    when typed_confirmation != target_id {
+        yield "deny-target-confirmation-mismatch"
+    }
+    when not consent {
+        yield "deny-consent"
+    }
+    when not image_signature_verified {
+        yield "deny-untrusted-image"
+    }
+    when not backup_verified {
+        yield "deny-backup"
+    }
+    when not recovery_ready {
+        yield "deny-recovery"
+    }
+    yield "eligible-for-native-backend-preflight"
+}
+
+export craft transaction_transition(current, next) {
+    when current == "planned" and next == "preflight" { yield true }
+    when current == "preflight" and next == "source_verified" { yield true }
+    when current == "source_verified" and next == "backup_verified" { yield true }
+    when current == "backup_verified" and next == "writing_layout" { yield true }
+    when current == "writing_layout" and next == "formatting" { yield true }
+    when current == "formatting" and next == "copying" { yield true }
+    when current == "copying" and next == "boot_install" { yield true }
+    when current == "boot_install" and next == "installed_verified" { yield true }
+    when current == "installed_verified" and next == "boot_published" { yield true }
+    when current == "boot_published" and next == "committed" { yield true }
+    when current == "writing_layout" and next == "rolling_back" { yield true }
+    when current == "formatting" and next == "rolling_back" { yield true }
+    when current == "copying" and next == "rolling_back" { yield true }
+    when current == "boot_install" and next == "rolling_back" { yield true }
+    when current == "rolling_back" and next == "rolled_back" { yield true }
+    when current == "rolling_back" and next == "recovery_required" { yield true }
+    yield false
+}
+
+export craft ui_mode_for_boot_argument(value) {
+    when value == "text" { yield "text" }
+    when value == "graphics" { yield "graphics" }
+    yield "deny-unsupported-ui-mode"
+}

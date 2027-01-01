@@ -1,0 +1,258 @@
+# Converted from Python: oplague/clife.py
+# Target language: Reaper (.rpr)
+
+# CLife evidence checkpoints for OPlague's read-only driver workbench.
+#
+# Only reports/manifests are preserved. No device, driver, registry or kernel state is changed.
+# py-import: from __future__ import annotations
+# py-import: import argparse, base64, hashlib, json, math, os, tempfile
+# py-import: from dataclasses import dataclass
+# py-import: from enum import Enum
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "clife.oplague-evidence.v1"
+make MAX_PAYLOAD_BYTES := ((64 * 1024) * 1024)
+make ARTIFACT_KINDS := frozenset(["inventory_report", "package_manifest", "metric_report", "inspection_notes"])
+# class ClifeError(ValueError)
+# pass
+# class FaultType(str, Enum)
+make EVIDENCE_READ_FAILURE := "evidence_read_failure"
+make CHECKSUM_MISMATCH := "checksum_mismatch"
+make RESOURCE_PRESSURE := "resource_pressure"
+make INSPECTION_INTERRUPTED := "inspection_interrupted"
+# class RecoveryBranch(str, Enum)
+make RESUME_READ_ONLY := "resume_read_only"
+make EXPORT_VERIFIED_EVIDENCE := "export_verified_evidence"
+make HOLD_FOR_REVIEW := "hold_for_review"
+make SAFE_STOP := "safe_stop"
+craft _validate(project_id, artifact_kind, generation, payload) {
+    if ((not isinstance(project_id, str)) or (not project_id["strip"]()) or (len(project_id) > 128)) {
+        # py-stmt: raise ClifeError('project_id must be non-empty text of at most 128 characters')
+    }
+    if (not (artifact_kind in ARTIFACT_KINDS)) {
+        # py-stmt: raise ClifeError('unsupported evidence artifact kind')
+    }
+    if (isinstance(generation, bool) or (not isinstance(generation, int)) or (generation < 0)) {
+        # py-stmt: raise ClifeError('generation must be a non-negative integer')
+    }
+    if ((not isinstance(payload, bytes)) or (len(payload) > MAX_PAYLOAD_BYTES)) {
+        # py-stmt: raise ClifeError('payload must be bytes within the 64 MiB limit')
+    }
+}
+
+# class EvidenceSnapshot
+# py-ann: project_id: str
+# py-ann: artifact_kind: str
+# py-ann: generation: int
+# py-ann: payload: bytes
+# py-ann: checksum_sha256: str
+make schema := SCHEMA
+# @classmethod
+craft EvidenceSnapshot__capture(cls, project_id, artifact_kind, generation, payload) {
+    make _ := _validate(project_id, artifact_kind, generation, payload)
+    yield cls(project_id, artifact_kind, generation, payload, hashlib["sha256"](payload)["hexdigest"]())
+}
+
+craft EvidenceSnapshot__verify(self) {
+    # py-try
+    make _ := _validate(self["project_id"], self["artifact_kind"], self["generation"], self["payload"])
+    yield ((self["schema"] == SCHEMA) and (self["checksum_sha256"] == hashlib["sha256"](self["payload"])["hexdigest"]()))
+    # py-except (ClifeError, TypeError)
+    yield false
+}
+
+craft EvidenceSnapshot__to_dict(self) {
+    if (not self["verify"]()) {
+        # py-stmt: raise ClifeError('refusing to serialize invalid evidence')
+    }
+    yield {"schema": self["schema"], "project_id": self["project_id"], "artifact_kind": self["artifact_kind"], "generation": self["generation"], "payload_encoding": "base64", "payload": base64["b64encode"](self["payload"])["decode"]("ascii"), "checksum_algorithm": "sha256", "checksum": self["checksum_sha256"], "execution_policy": "data_only_never_execute"}
+}
+
+# @classmethod
+craft EvidenceSnapshot__from_dict(cls, value) {
+    if ((not isinstance(value, dict)) or (value["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ClifeError('unsupported evidence checkpoint schema')
+    }
+    if ((value["get"]("payload_encoding") != "base64") or (value["get"]("checksum_algorithm") != "sha256")) {
+        # py-stmt: raise ClifeError('unsupported encoding or checksum')
+    }
+    if (value["get"]("execution_policy") != "data_only_never_execute") {
+        # py-stmt: raise ClifeError('checkpoint execution policy is missing or invalid')
+    }
+    # py-assign: encoded, checksum = (value.get('payload'), value.get('checksum'))
+    vary _tmp_assign := [value["get"]("payload"), value["get"]("checksum")]
+    make encoded := _tmp_assign[0]
+    make checksum := _tmp_assign[1]
+    if ((not isinstance(encoded, str)) or (len(encoded) > (((MAX_PAYLOAD_BYTES + 2) // 3) * 4))) {
+        # py-stmt: raise ClifeError('invalid or oversized payload')
+    }
+    if ((not isinstance(checksum, str)) or (len(checksum) != 64)) {
+        # py-stmt: raise ClifeError('invalid SHA-256 field')
+    }
+    # py-try
+    make payload := base64["b64decode"](encoded, true)
+    # py-except (ValueError, base64.binascii.Error)
+    # py-stmt: raise ClifeError('invalid base64 payload') from exc
+    make snap := cls(value["get"]("project_id"), value["get"]("artifact_kind"), value["get"]("generation"), payload, checksum)
+    if (not snap["verify"]()) {
+        # py-stmt: raise ClifeError('evidence checksum or metadata verification failed')
+    }
+    yield snap
+}
+
+craft save_evidence(snapshot, path) {
+    if (not snapshot["verify"]()) {
+        # py-stmt: raise ClifeError('refusing to persist unverified evidence')
+    }
+    make target := Path(path)
+    make _ := target["parent"]["mkdir"](true, true)
+    make content := (json["dumps"](snapshot["to_dict"](), true, [",", ":"]) + "\n")["encode"]("utf-8")
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('wb', dir=target.parent, prefix=f'.{target.name}.', suffix='.tmp', delete=False)
+    change temporary := stream["name"]
+    make _ := stream["write"](content)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, target)
+    # py-except OSError
+    if temporary {
+        # py-try
+        make _ := os["unlink"](temporary)
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise ClifeError(f'atomic evidence write failed: {exc}') from exc
+    yield target
+}
+
+craft load_evidence(path) {
+    make source := Path(path)
+    # py-try
+    if (source["stat"]()["st_size"] > (MAX_PAYLOAD_BYTES * 2)) {
+        # py-stmt: raise ClifeError('evidence checkpoint exceeds the size limit')
+    }
+    make raw := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ClifeError(f'cannot read evidence checkpoint: {exc}') from exc
+    yield EvidenceSnapshot["from_dict"](raw)
+}
+
+craft export_evidence(snapshot, expected_project_id, expected_kind) {
+    if (not snapshot["verify"]()) {
+        # py-stmt: raise ClifeError('evidence verification failed')
+    }
+    if ((snapshot["project_id"] != expected_project_id) or (snapshot["artifact_kind"] != expected_kind)) {
+        # py-stmt: raise ClifeError('project or evidence-kind binding mismatch')
+    }
+    yield bytes(snapshot["payload"])
+}
+
+# class WorkbenchState
+# py-ann: project_id: str
+make artifact_integrity := 1.0
+make resource_health := 1.0
+make inspection_health := 1.0
+make generation := 0
+make review_lock := false
+# class FaultEvent
+# py-ann: fault_type: FaultType
+# py-ann: severity: float
+make mitigated := false
+craft _unit(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](value)) or (not ((0 <= value) and (value <= 1)))) {
+        # py-stmt: raise ClifeError(f'{name} must be finite and in 0..1')
+    }
+    yield float(value)
+}
+
+craft choose_recovery(state, snapshot, threat) {
+    change threat := _unit(threat, "threat")
+    make integrity := _unit(state["artifact_integrity"], "artifact_integrity")
+    make resources := _unit(state["resource_health"], "resource_health")
+    make inspection := _unit(state["inspection_health"], "inspection_health")
+    make viability := (((0.5 * integrity) + (0.25 * resources)) + (0.25 * inspection))
+    make valid := bool((snapshot and snapshot["verify"]() and (snapshot["project_id"] == state["project_id"]) and (snapshot["generation"] <= state["generation"])))
+    if ((threat > 0.85) and (viability < 0.7)) {
+        # py-assign: state.review_lock = True
+        vary _tmp_assign := true
+        yield RecoveryBranch["SAFE_STOP"]
+    }
+    if ((viability >= 0.95) and (inspection >= 0.95)) {
+        # py-assign: state.review_lock = False
+        vary _tmp_assign := false
+        yield RecoveryBranch["RESUME_READ_ONLY"]
+    }
+    if (valid and (viability >= 0.55)) {
+        # py-assign: state.review_lock = False
+        vary _tmp_assign := false
+        yield RecoveryBranch["EXPORT_VERIFIED_EVIDENCE"]
+    }
+    # py-assign: state.review_lock = True
+    vary _tmp_assign := true
+    yield RecoveryBranch["HOLD_FOR_REVIEW"]
+}
+
+craft handle_fault(state, fault, snapshot, threat) {
+    make severity := _unit(fault["severity"], "severity")
+    make adjustments := {text(FaultType["EVIDENCE_READ_FAILURE"]): ["resource_health", 0.3], text(FaultType["CHECKSUM_MISMATCH"]): ["artifact_integrity", 0.5], text(FaultType["RESOURCE_PRESSURE"]): ["resource_health", 0.45], text(FaultType["INSPECTION_INTERRUPTED"]): ["inspection_health", 0.5]}
+    if (not isinstance(fault["fault_type"], FaultType)) {
+        # py-stmt: raise ClifeError('unknown fault type')
+    }
+    # py-assign: field, scale = adjustments[fault.fault_type]
+    vary _tmp_assign := adjustments[fault["fault_type"]]
+    make field := _tmp_assign[0]
+    make scale := _tmp_assign[1]
+    make _ := setattr(state, field, max(0.0, (_unit(getattr(state, field), field) - (severity * scale))))
+    make branch := choose_recovery(state, snapshot, threat)
+    # py-assign: fault.mitigated = branch in (RecoveryBranch.RESUME_READ_ONLY, RecoveryBranch.EXPORT_VERIFIED_EVIDENCE)
+    change _tmp_assign := (branch in [RecoveryBranch["RESUME_READ_ONLY"], RecoveryBranch["EXPORT_VERIFIED_EVIDENCE"]])
+    yield branch
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("CLife offline evidence checkpointing; device and driver state is never changed.")
+    make sub := parser["add_subparsers"]("action", true)
+    make capture := sub["add_parser"]("capture")
+    make _ := capture["add_argument"]("source", Path)
+    make _ := capture["add_argument"]("destination", Path)
+    make _ := capture["add_argument"]("--project-id", true)
+    make _ := capture["add_argument"]("--artifact-kind", sorted(ARTIFACT_KINDS), true)
+    make _ := capture["add_argument"]("--generation", int, true)
+    make verify := sub["add_parser"]("verify")
+    make _ := verify["add_argument"]("checkpoint", Path)
+    make export := sub["add_parser"]("export")
+    make _ := export["add_argument"]("checkpoint", Path)
+    make _ := export["add_argument"]("destination", Path)
+    make _ := export["add_argument"]("--project-id", true)
+    make _ := export["add_argument"]("--artifact-kind", sorted(ARTIFACT_KINDS), true)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["action"] == "capture") {
+        if (args["source"]["stat"]()["st_size"] > MAX_PAYLOAD_BYTES) {
+            # py-stmt: raise ClifeError('source file exceeds 64 MiB')
+        }
+        vary snap := EvidenceSnapshot["capture"](args["project_id"], args["artifact_kind"], args["generation"], args["source"]["read_bytes"]())
+        make _ := save_evidence(snap, args["destination"])
+        emit json["dumps"]({"status": "captured", "artifact_kind": snap["artifact_kind"], "checksum": snap["checksum_sha256"]})
+    } else {
+        if (args["action"] == "verify") {
+            vary snap := load_evidence(args["checkpoint"])
+            emit json["dumps"]({"status": "verified", "artifact_kind": snap["artifact_kind"], "bytes": len(snap["payload"])})
+        } else {
+            vary snap := load_evidence(args["checkpoint"])
+            make payload := export_evidence(snap, args["project_id"], args["artifact_kind"])
+            make _ := args["destination"]["parent"]["mkdir"](true, true)
+            make _ := args["destination"]["write_bytes"](payload)
+            emit json["dumps"]({"status": "exported_evidence", "bytes": len(payload)})
+        }
+    }
+    yield 0
+    # py-except (ClifeError, OSError)
+    make _ := parser["exit"](2, "oplague-clife: " ++ text(exc) ++ "\n")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

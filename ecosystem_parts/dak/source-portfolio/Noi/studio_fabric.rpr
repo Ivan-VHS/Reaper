@@ -1,0 +1,414 @@
+# Converted from Python: source-portfolio/Noi/studio_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# Unified, offline-first feature fabric for the Noi studio.
+#
+# The four public builders are deliberately pure (apart from read-only FFmpeg
+# capability discovery). They turn one set of preferences and source metadata
+# into a consistent, inspectable plan for the four owning project domains.
+# py-import: import math
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from functools import lru_cache
+# py-import: from fractions import Fraction
+# py-import: from typing import Any, Iterable, Mapping, Sequence
+# py-import: from . import __version__
+# py-import: from .color_pipeline import color_properties
+# py-import: from .filters import PictureSettings, build_video_filters, make_focus_filter
+# py-import: from .hardware import collect_hardware_report
+# py-import: from .lookdev import make_deinterlace_filter, make_lens_filters, make_lut_filter, lut_path, upscale_properties
+# py-import: from .media_probe import MediaInfo, recommend_scaler
+make MAX_KEYFRAME := 10000000
+make MAX_SCOPE_SAMPLES := 2000000
+make _SCOPE_FILTERS := frozenset(["waveform", "vectorscope", "histogram"])
+craft _fps_value(value) {
+    if (value in [nothing, "", "—", "N/A"]) {
+        yield nothing
+    }
+    # py-try
+    if (isinstance(value, str) and ("/" in value)) {
+        vary result := float(Fraction(value))
+    } else {
+        vary result := float(value)
+    }
+    # py-except (ValueError, ZeroDivisionError, TypeError, OverflowError)
+    yield nothing
+    yield pick((math["isfinite"](result) and ((0 < result) and (result <= 1000))), result, nothing)
+}
+
+craft format_timecode(seconds, fps) {
+    # Return HH:MM:SS:FF SMPTE-style timecode (semicolon for drop-frame).
+    #
+    #     Drop-frame is enabled only for the standard 30000/1001 and 60000/1001
+    #     families. It skips labels, never media frames.
+    #
+    make rate := _fps_value(fps)
+    if (rate == nothing) {
+        # py-stmt: raise ValueError('fps must be a positive finite frame rate')
+    }
+    make value := float(seconds)
+    if ((not math["isfinite"](value)) or (value < 0)) {
+        # py-stmt: raise ValueError('seconds must be a non-negative finite value')
+    }
+    make nominal := int(round(rate))
+    make frame_position := (value * rate)
+    if ((not math["isfinite"](frame_position)) or (frame_position > 9223372036854775807)) {
+        # py-stmt: raise ValueError('timecode exceeds the supported frame range')
+    }
+    vary frame_number := int(math["floor"]((frame_position + 0.5)))
+    vary separator := ":"
+    if (drop_frame and (abs((rate - (30000 / 1001))) < 0.01)) {
+        vary drop_count := 2
+        vary frames_per_10m := 17982
+        change separator := ";"
+    } else {
+        if (drop_frame and (abs((rate - (60000 / 1001))) < 0.01)) {
+            vary drop_count := 4
+            vary frames_per_10m := 35964
+            change separator := ";"
+        } else {
+            vary drop_count := 0
+            vary frames_per_10m := 0
+        }
+    }
+    if drop_count {
+        # py-assign: blocks, remainder = divmod(frame_number, frames_per_10m)
+        vary _tmp_assign := divmod(frame_number, frames_per_10m)
+        make blocks := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        vary dropped := ((blocks * drop_count) * 9)
+        make minute_labels := (remainder // (nominal * 60))
+        change dropped := (dropped + (drop_count * min(9, minute_labels)))
+        change frame_number := (frame_number + dropped)
+    }
+    # py-assign: hours, remainder = divmod(frame_number, nominal * 3600)
+    vary _tmp_assign := divmod(frame_number, (nominal * 3600))
+    make hours := _tmp_assign[0]
+    make remainder := _tmp_assign[1]
+    # py-assign: minutes, remainder = divmod(remainder, nominal * 60)
+    change _tmp_assign := divmod(remainder, (nominal * 60))
+    make minutes := _tmp_assign[0]
+    change remainder := _tmp_assign[1]
+    # py-assign: secs, frames = divmod(remainder, nominal)
+    change _tmp_assign := divmod(remainder, nominal)
+    make secs := _tmp_assign[0]
+    make frames := _tmp_assign[1]
+    yield text(hours) ++ ":" ++ text(minutes) ++ ":" ++ text(secs) ++ text(separator) ++ text(frames)
+}
+
+craft _interpolate(a, b, amount) {
+    if (isinstance(a, [int, float]) and isinstance(b, [int, float])) {
+        yield (float(a) + ((float(b) - float(a)) * amount))
+    }
+    if (isinstance(a, [list, tuple]) and isinstance(b, [list, tuple]) and (len(a) == len(b))) {
+        yield type(a)("(_interpolate(x, y, amount) for x, y in zip(a, b))")
+    }
+    # py-stmt: raise ValueError('keyframe values must be numbers or matching numeric vectors')
+}
+
+craft _valid_keyframe_value(value) {
+    if isinstance(value, [int, float]) {
+        yield math["isfinite"](float(value))
+    }
+    if (isinstance(value, [list, tuple]) and value) {
+        yield all("(_valid_keyframe_value(item) and isinstance(item, (int, float)) for item in value)")
+    }
+    yield false
+}
+
+craft snap_frame_to_cadence(frame, cadence) {
+    # Return the first display frame in a 1/2/3-frame animation cadence block.
+    make value := int(frame)
+    make step := int(cadence)
+    if ((value < 0) or (value > MAX_KEYFRAME) or (not (step in [1, 2, 3]))) {
+        # py-stmt: raise ValueError('frame must be bounded and cadence must be 1, 2 or 3')
+    }
+    yield (value - (value % step))
+}
+
+craft onion_skin_window(frame) {
+    # Return neighboring frame indices for an onion-skin preview adapter.
+    make current := int(frame)
+    make back := max(0, min(8, int(before)))
+    make forward := max(0, min(8, int(after)))
+    if ((current < 0) or (current > MAX_KEYFRAME)) {
+        # py-stmt: raise ValueError('frame is outside the supported range')
+    }
+    if ((frame_count != nothing) and (frame_count < 0)) {
+        # py-stmt: raise ValueError('frame_count cannot be negative')
+    }
+    make upper := pick(((frame_count != nothing) and (frame_count > 0)), min(MAX_KEYFRAME, (frame_count - 1)), MAX_KEYFRAME)
+    yield tuple("(index for index in range(max(0, current - back), min(upper, current + forward) + 1) if index != current)")
+}
+
+craft evaluate_keyframes(keyframes, frame) {
+    # Evaluate a deterministic, bounded numeric keyframe track at one frame.
+    make target := int(frame)
+    if ((target < 0) or (target > MAX_KEYFRAME)) {
+        # py-stmt: raise ValueError(f'frame must be between 0 and {MAX_KEYFRAME}')
+    }
+    make by_frame := {}
+    make modes := {}
+    each item in keyframes {
+        if (not isinstance(item, Mapping)) {
+            # py-stmt: raise ValueError('each keyframe must be a mapping')
+        }
+        make at := int(item["get"]("frame", (-1)))
+        if ((at < 0) or (at > MAX_KEYFRAME)) {
+            # py-stmt: raise ValueError('keyframe frame is outside the supported range')
+        }
+        make value := item["get"]("value")
+        if (not _valid_keyframe_value(value)) {
+            # py-stmt: raise ValueError('keyframe value must contain finite numbers')
+        }
+        # py-assign: by_frame[at] = value
+        vary _tmp_assign := value
+        # py-assign: modes[at] = str(item.get('interpolation', interpolation)).lower()
+        change _tmp_assign := str(item["get"]("interpolation", interpolation))["lower"]()
+    }
+    if (not by_frame) {
+        # py-stmt: raise ValueError('at least one keyframe is required')
+    }
+    make points := sorted(by_frame)
+    if (target <= points[0]) {
+        yield by_frame[points[0]]
+    }
+    if (target >= points[(-1)]) {
+        yield by_frame[points[(-1)]]
+    }
+    make left := max("(at for at in points if at <= target)")
+    make right := min("(at for at in points if at >= target)")
+    if (left == right) {
+        yield by_frame[left]
+    }
+    make mode := modes["get"](left, interpolation)["lower"]()["replace"]("_", "-")
+    if (mode in ["hold", "step", "on-twos", "on-threes"]) {
+        yield by_frame[left]
+    }
+    vary amount := ((target - left) / (right - left))
+    if (mode in ["ease", "ease-in-out", "smooth", "s-curve"]) {
+        change amount := ((amount * amount) * (3.0 - (2.0 * amount)))
+    } else {
+        if (mode == "ease-in") {
+            change amount := (amount * amount)
+        } else {
+            if (mode == "ease-out") {
+                change amount := (1.0 - ((1.0 - amount) ** 2))
+            } else {
+                if (mode != "linear") {
+                    # py-stmt: raise ValueError(f'unsupported interpolation mode: {mode}')
+                }
+            }
+        }
+    }
+    yield _interpolate(by_frame[left], by_frame[right], amount)
+}
+
+craft analyze_rgb_samples(pixels) {
+    # Build compact RGB/luma histogram, waveform envelope and UV density from samples.
+    #
+    #     This is a genuine numerical scope helper for decoded RGB samples supplied by
+    #     a frame adapter. It does not pretend to capture the currently playing SDL
+    #     surface; a frame-grab/texture bridge must supply those samples.
+    #
+    if ((not pixels) or (len(pixels) > MAX_SCOPE_SAMPLES)) {
+        # py-stmt: raise ValueError(f'pixels must contain 1..{MAX_SCOPE_SAMPLES} RGB samples')
+    }
+    each _item in [["bins", bins, 8, 256], ["waveform_columns", waveform_columns, 8, 512], ["vectorscope_size", vectorscope_size, 8, 128]] {
+        if ((not isinstance(value, int)) or (not ((low <= value) and (value <= high)))) {
+            # py-stmt: raise ValueError(f'{name} must be between {low} and {high}')
+        }
+    }
+    make histogram := "{key: [0] * bins for key in ('r', 'g', 'b', 'luma')}"
+    make wave_min := ([1.0] * waveform_columns)
+    make wave_max := ([0.0] * waveform_columns)
+    make wave_count := ([0] * waveform_columns)
+    make vectorscope := ([0] * (vectorscope_size * vectorscope_size))
+    craft unit(component) {
+        vary number := float(component)
+        if (not math["isfinite"](number)) {
+            # py-stmt: raise ValueError('pixel channels must be finite')
+        }
+        if (number > 1.0) {
+            change number := (number / 255.0)
+        }
+        yield min(1.0, max(0.0, number))
+    }
+
+    make total := len(pixels)
+    each _item in enumerate(pixels) {
+        if (len(pixel) < 3) {
+            # py-stmt: raise ValueError('each pixel must have three channels')
+        }
+        # py-assign: red, green, blue = (unit(pixel[0]), unit(pixel[1]), unit(pixel[2]))
+        vary _tmp_assign := [unit(pixel[0]), unit(pixel[1]), unit(pixel[2])]
+        make red := _tmp_assign[0]
+        make green := _tmp_assign[1]
+        make blue := _tmp_assign[2]
+        make luma := (((0.2126 * red) + (0.7152 * green)) + (0.0722 * blue))
+        each _item in [["r", red], ["g", green], ["b", blue], ["luma", luma]] {
+            # py-aug: histogram[key][min(bins - 1, int(value * bins))] += 1
+        }
+        make column := min((waveform_columns - 1), ((index * waveform_columns) // total))
+        # py-assign: wave_min[column] = min(wave_min[column], luma)
+        change _tmp_assign := min(wave_min[column], luma)
+        # py-assign: wave_max[column] = max(wave_max[column], luma)
+        change _tmp_assign := max(wave_max[column], luma)
+        # py-aug: wave_count[column] += 1
+        make u := min(1.0, max(0.0, (0.5 + ((blue - luma) * 0.565))))
+        make v := min(1.0, max(0.0, (0.5 + ((red - luma) * 0.713))))
+        make sx := min((vectorscope_size - 1), int((u * vectorscope_size)))
+        make sy := min((vectorscope_size - 1), int((v * vectorscope_size)))
+        # py-aug: vectorscope[sy * vectorscope_size + sx] += 1
+    }
+    make waveform := "[{'min': round(wave_min[i], 5), 'max': round(wave_max[i], 5), 'samples': wave_count[i]} for i in range(waveform_columns) if wave_count[i]]"
+    yield {"schema": "noi.scopes.v1", "samples": total, "histogram": histogram, "waveform": waveform, "vectorscope": {"size": vectorscope_size, "density": vectorscope}}
+}
+
+# @lru_cache(maxsize=1)
+craft available_ffmpeg_filters() {
+    # Inspect the installed FFmpeg binary once; returns only actual filter names.
+    make executable := shutil["which"]("ffmpeg")
+    if (not executable) {
+        yield frozenset()
+    }
+    # py-try
+    make result := subprocess["run"]([executable, "-hide_banner", "-filters"], true, true, 3.0, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield frozenset()
+    make names := set()
+    each line in ((result["stdout"] + "\n") + result["stderr"])["splitlines"]() {
+        make match_py := re["match"]("^\\s*[TSC.]{3}\\s+([A-Za-z0-9_]+)\\s+", line)
+        if match_py {
+            make _ := names["add"](match_py["group"](1))
+        }
+    }
+    yield frozenset(names)
+}
+
+craft _safe_float(value, default) {
+    # py-try
+    make result := float(value)
+    # py-except (TypeError, ValueError, OverflowError)
+    yield default
+    yield pick(math["isfinite"](result), result, default)
+}
+
+craft _safe_int(value, default) {
+    # py-try
+    yield int(value)
+    # py-except (TypeError, ValueError, OverflowError)
+    yield default
+}
+
+craft _media_dict(media) {
+    if (media == nothing) {
+        yield {}
+    }
+    if isinstance(media, Mapping) {
+        yield dict(media)
+    }
+    yield {"path": media["path"], "container": media["container"], "video_codec": media["video_codec"], "profile": media["profile"], "resolution": media["resolution"], "fps": media["fps"], "pixel_format": media["pixel_format"], "bit_depth": media["bit_depth"], "color": media["color"], "hdr": media["hdr"], "interlaced": media["interlaced"], "bitrate": media["bitrate"]}
+}
+
+craft build_cinecore_function(media, preferences, host) {
+    # Unified playback, decoder, transport, timecode and frame-clock function.
+    make prefs := dict((preferences or {}))
+    make source := _media_dict(media)
+    make fps := (_fps_value(source["get"]("fps")) or _fps_value(prefs["get"]("fps")))
+    make features := ["local playback", "FFmpeg demux/decode", "FFplay presentation", "A/V sync delegated to FFplay", "queue and transport", "play/pause/seek", "frame step", "A/B loop markers", "frame-derived timecode", "stream selection", "external subtitle path", "source metadata probe", "speed/volume/mute", "fullscreen/PiP host capability", "chapter/review marker hooks", "AV1/ProRes conditional on FFmpeg build", "MKV/MP4/MOV/WebM/TS conditional on demuxer", "portable local playback profile", "offline-first operation", "bounded decoder diagnostics"]
+    yield {"schema": "noi.cinecore-function.v1", "function": "CineCore Engine", "owner_project": "Reaper", "pipeline_authority": "Reaper .rpr", "backend": "FFplay + FFmpeg", "backend_ready": pick((host != nothing), bool(((host or {})["get"]("ffplay") and (host or {})["get"]("ffmpeg"))), nothing), "media": source, "frame_rate": fps, "frame_duration_ms": pick(fps, round((1000.0 / fps), 4), nothing), "timecode": pick(fps, format_timecode(max(0.0, _safe_float(prefs["get"]("position_seconds", 0.0))), fps, bool(prefs["get"]("drop_frame", false))), nothing), "transport": {"position_seconds": max(0.0, _safe_float(prefs["get"]("position_seconds", 0.0))), "seek_step_seconds": max(0.1, min(3600.0, _safe_float(prefs["get"]("seek_step_seconds", 5.0), 5.0))), "frame_step": 1, "ab_loop": {"enabled": bool(prefs["get"]("ab_loop_enabled", false)), "a": prefs["get"]("ab_a"), "b": prefs["get"]("ab_b")}}, "host_accelerators": list((host or {})["get"]("ffmpeg_hwaccels", [])), "gpu_metrics": {"utilization_pct": nothing, "vram_bytes": nothing, "fps": nothing, "frame_time_ms": nothing}, "features": features, "truth": "GPU/VRAM/FPS/frametime are never fabricated; only a real host or renderer metric adapter may populate them."}
+}
+
+craft _picture_settings(value) {
+    if isinstance(value, PictureSettings) {
+        yield value
+    }
+    if isinstance(value, Mapping) {
+        make allowed := ["contrast", "brightness", "saturation", "sharpen", "denoise", "deband"]
+        yield PictureSettings()
+    }
+    yield PictureSettings()
+}
+
+craft build_visual_lab_function(media, preferences) {
+    # Build one ordered FFmpeg visual graph plus truthful color/GPU capability status.
+    make prefs := dict((preferences or {}))
+    make source := _media_dict(media)
+    make available := pick((detected_filters != nothing), set(detected_filters), set(available_ffmpeg_filters()))
+    make filters := []
+    make warnings := []
+    make backend_available := bool(available)
+    if (not backend_available) {
+        make _ := warnings["append"]("No local FFmpeg filter inventory is available; graph is a configuration plan only")
+    }
+    vary deinterlace := str(prefs["get"]("deinterlace_profile", "Off / Auto"))
+    if ((deinterlace == "Off / Auto") and source["get"]("interlaced")) {
+        change deinterlace := "Studio Motion Adaptive (BWDIF)"
+    }
+    make _ := filters["extend"](make_deinterlace_filter(deinterlace))
+    make _ := filters["extend"](build_video_filters(_picture_settings(prefs["get"]("picture_settings"))))
+    each spec in list(mod_filters)[slice_range(0, 12)] {
+        if (isinstance(spec, str) and spec["startswith"]("lavfi=[") and (len(spec) <= 4096) and (not ("\n" in spec)) and (not ("\r" in spec))) {
+            make _ := filters["append"](spec)
+        } else {
+            make _ := warnings["append"]("Ignored an invalid or oversized custom filter stage")
+        }
+    }
+    make _ := filters["extend"](make_lens_filters(str(prefs["get"]("lens_profile", "Off / Original"))))
+    if bool(prefs["get"]("lut_enabled", false)) {
+        # py-try
+        make _ := filters["append"](make_lut_filter(lut_path(str(prefs["get"]("lut_category", "Majestic")), str(prefs["get"]("lut_name", "Crown")))))
+        # py-except (ValueError, FileNotFoundError)
+        make _ := warnings["append"]("Selected LUT was not applied: " ++ text(exc))
+    }
+    make focus_mode := str(prefs["get"]("focus_assist", "Off"))
+    make focus_filters := make_focus_filter(focus_mode, media)
+    make _ := filters["extend"](focus_filters)
+    each filter_spec in filters {
+        make names := re["findall"]("\\b([a-z][a-z0-9_]*)\\s*=", filter_spec)
+        make unsupported := pick(available, "[name for name in names if name not in available]", [])
+        if unsupported {
+            make _ := warnings["append"]("FFmpeg build does not advertise filter(s): " ++ text(", "["join"](sorted(set(unsupported)))))
+        }
+    }
+    vary scaler_name := str(prefs["get"]("upscale_profile", "Kalipso-Ult Auto"))
+    if ((scaler_name == "Kalipso-Ult Auto") and isinstance(media, MediaInfo)) {
+        change scaler_name := recommend_scaler(media)
+    }
+    yield {"schema": "noi.visual-lab-function.v1", "function": "Visual Lab", "owner_project": "OPlague", "execution_backend": "FFmpeg/libavfilter", "backend_available": backend_available, "filter_graph": filters, "filter_count": len(filters), "deinterlace_profile": deinterlace, "scaler_profile": scaler_name, "scaler_properties": upscale_properties(scaler_name), "color_properties": color_properties(str(prefs["get"]("color_mode", "Native / Automatic"))), "source_hdr_metadata": bool(source["get"]("hdr", false)), "dolby_vision": "metadata-dependent; no Dolby Vision rendering claim", "scopes": {"numerical_frame_analyzer": "available via analyze_rgb_samples", "ffmpeg_filters": sorted(bin_op("BitAnd", available, _SCOPE_FILTERS)), "requires_frame_bridge": true}, "gpu_pipeline": {"ffmpeg_hwaccels": [], "native_gpu_compositor": "not active in FFplay adapter", "glsl_assets": "catalog-only; FFplay does not expose MPV GLSL/FBO hooks", "zero_copy": "not claimed without a negotiated decoder/renderer surface"}, "warnings": warnings, "features": ["15-category 150-LUT library", "3D .cube LUT application", "FFmpeg denoise/deblock/sharpen", "BWDIF/YADIF deinterlacing", "optics and lens-character recipes", "HDR source metadata inspection", "deterministic software scaling", "focus peaking", "safe data-only filter mods", "RGB/luma histogram", "waveform envelope", "vectorscope density", "Rec.709 luma sampling", "GPU adapter negotiation contract", "GLSL/HLSL/SPIR-V resource catalog", "AI scale provider contract (optional local backend)"]}
+}
+
+craft build_motion_review_function(media, preferences) {
+    # Unified frame-accurate review, keyframe timing and animation utility function.
+    make prefs := dict((preferences or {}))
+    make source := _media_dict(media)
+    make available := pick((detected_filters != nothing), set(detected_filters), set(available_ffmpeg_filters()))
+    make fps := (_fps_value(source["get"]("fps")) or _fps_value(prefs["get"]("fps")))
+    make frame := max(0, _safe_int(prefs["get"]("frame", 0)))
+    make cadence := _safe_int(prefs["get"]("cadence", pick(prefs["get"]("on_twos"), 2, pick(prefs["get"]("on_threes"), 3, 1))), 1)
+    make display_frame := snap_frame_to_cadence(frame, cadence)
+    make track_value := prefs["get"]("keyframes", [])
+    make track := pick(isinstance(track_value, [list, tuple]), list(track_value), [])
+    make evaluated := pick(track, evaluate_keyframes(track, frame, str(prefs["get"]("interpolation", "linear"))), nothing)
+    yield {"schema": "noi.motion-review-function.v1", "function": "Motion & Frame Review", "owner_project": "Reaper", "timebase": {"fps": fps, "frame": frame, "display_frame": display_frame, "timecode": pick(fps, format_timecode((frame / fps), fps), nothing)}, "keyframe_track": {"count": len(track), "evaluated_value": evaluated, "interpolation": str(prefs["get"]("interpolation", "linear"))}, "animation": {"cadence": cadence, "on_twos_step": 2, "on_threes_step": 3, "onion_skin": bool(prefs["get"]("onion_skin", false)), "onion_skin_frames": pick(prefs["get"]("onion_skin", false), list(onion_skin_window(display_frame, 1, 1)), []), "keyframe_interpolation": ["hold", "linear", "ease-in", "ease-out", "ease-in-out"], "frame_accurate_evaluation": true}, "review": {"markers": "local StudyMarkerStore", "ab_compare": true, "frame_step": 1, "split_review": true}, "subtitles": {"formats": ["SRT", "ASS/SSA", "WebVTT", "PGS", "TTML"], "timing": "stream offsets via playback host"}, "features": ["frame-accurate review timing", "onion-skin timing model", "keyframe evaluation", "on-twos/on-threes cadence", "hold/linear/eased interpolation", "markers and bookmarks", "A/B comparison", "split review", "subtitle format inventory", "subtitle timing offsets", "frame stepping", "timecode conversion", "shot review notes", "local marker export", "rational-frame-rate support", "drop-frame timecode labels", "bounded keyframe evaluation"]}
+}
+
+craft build_studio_control_function(host) {
+    # Unify offline policy, host inventory, safe diagnostics and project adapters.
+    make report := pick((host != nothing), dict(host), collect_hardware_report()["as_dict"]())
+    make states := dict((adapter_states or {}))
+    make defaults := {"Pytyliki": "LOCAL_FALLBACK", "OPlague": "LOCAL_FALLBACK", "VentuSample": "EXTERNAL_OWNER_ONLY", "Reaper": "RPR_SOURCE_OF_TRUTH"}
+    make _ := defaults["update"](states)
+    yield {"schema": "noi.studio-control-function.v1", "function": "Studio Control", "owner_project": "Pytyliki", "privacy": {"offline_first": true, "telemetry": false, "network_required": false, "remote_inference": false}, "host": report, "observed_metrics": {"cpu_threads": report["get"]("cpu_threads"), "gpu_utilization_pct": nothing, "vram_bytes": nothing, "thermal_c": nothing, "ecc_errors": nothing, "frame_time_ms": nothing}, "adapters": defaults, "safety": {"bounded_subprocesses": true, "shell_execution": false, "plugin_scripts": false, "custom_mods": "data-only allow-listed recipes", "settings": "local JSON + atomic replace", "snapshot_rollback": "local-file contract", "checksums": "SHA-256 supported"}, "features": ["host inventory", "FFmpeg decoder capability report", "hardware-accelerator discovery", "GPU utility detection", "CPU/RAM/NVMe/PCIe inventory boundary", "thermal/ECC metrics only when provided", "FPS/frame-time telemetry only when provided", "bounded diagnostics", "zero telemetry", "offline operation", "portable local settings", "atomic configuration writes", "profile export/import", "snapshot/rollback", "checksum verification", "sandboxed data-only mods", "command palette contract", "hotkey registry contract", "local IPC adapter boundary", "docking/workspace state contract", "portable/reproducible packaging", "build/release evidence", "signed/encrypted packaging hooks"], "limits": ["No native GPU compositor is included in the FFplay process.", "GPU/VRAM/temperature/ECC/FP8/INT4 model metrics remain unknown unless measured by an installed adapter.", "External project adapters are contracts, not claims that separate repositories are installed or modified."]}
+}
+
+craft build_noi_studio_plan(media, preferences) {
+    # Assemble the four functional groups into one deterministic studio report.
+    make prefs := dict((preferences or {}))
+    make filters := available_ffmpeg_filters()
+    make host := collect_hardware_report()["as_dict"]()
+    yield {"schema": "noi.studio-plan.v1", "product": "Noi", "version": __version__, "functions": [build_cinecore_function(media, prefs, host), build_visual_lab_function(media, prefs, filters), build_motion_review_function(media, prefs, filters), build_studio_control_function(host)], "privacy": "offline-first; telemetry disabled"}
+}

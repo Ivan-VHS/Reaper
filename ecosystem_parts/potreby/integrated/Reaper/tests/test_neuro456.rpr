@@ -1,0 +1,91 @@
+# Converted from Python: integrated/Reaper/tests/test_neuro456.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, Neuro456Error
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make LIBRARY := ((ROOT / "stdlib") / "neuro456.rpr")
+# class Neuro456Tests(unittest.TestCase)
+craft Neuro456Tests__run_source(self, source, engine, capabilities) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "main.rpr")
+    make import_path := str(LIBRARY)["replace"]("\\", "/")
+    change source := source["replace"]("__NEURO456_LIBRARY__", import_path)
+    make _ := path["write_text"](source, "utf-8")
+    make output := []
+    make interpreter := Interpreter(output["append"], capabilities)
+    make _ := interpreter["run"](source, str(path), engine)
+    yield output
+}
+
+craft Neuro456Tests__test_reaper_source_pipeline_runs_in_treewalk_and_vm(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft normalize(context) {\n    make message := context[\"payload\"][\"message\"]\n    yield {\n        \"value\": message ++ \" | normalized\",\n        \"state_patch\": {\"normalized\": true},\n        \"signals\": [\"message.normalized\"]\n    }\n}\n\ncraft brand(context) {\n    yield {\n        \"value\": context[\"previous\"] ++ \" | REAPER 456\",\n        \"state_patch\": {\"brand\": \"REAPER 456\"},\n        \"signals\": [\"neurofabric.completed\"]\n    }\n}\n\nmake first := neuro.register(\n    \"n456.normalize\", \"message.received\", normalize, 20,\n    [\"pure\", \"state.write\"], [],\n    {\"required\": [\"message\"], \"properties\": {\"message\": \"text\"}}\n)\nmake second := neuro.register(\n    \"n456.brand\", \"message.received\", brand, 10,\n    [\"pure\", \"state.write\"], [\"n456.normalize\"], nothing\n)\nmake report := neuro.dispatch(\"message.received\", {\"message\": \"Reaper\"})\nemit report[\"protocol\"]\nemit report[\"status\"]\nemit report[\"value\"]\nemit report[\"state\"][\"brand\"]\nemit report[\"state_committed\"]\nemit size(report[\"signals\"])\nemit report[\"counts\"][\"completed\"]\n"
+    make expected := ["reaper.456.neurofabric.v1", "completed", "Reaper | normalized | REAPER 456", "REAPER 456", "true", "2", "2"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["run_source"](source, engine), expected)
+    }
+}
+
+craft Neuro456Tests__test_dispatch_state_is_transactional_on_handler_failure(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft prepare(context) {\n    yield {\"value\": \"prepared\", \"state_patch\": {\"temporary\": true}}\n}\ncraft fail(context) {\n    throw \"intentional 456 failure\"\n}\nmake first := neuro.register(\n    \"n456.prepare\", \"transaction.test\", prepare, 20, [\"pure\", \"state.write\"], [], nothing\n)\nmake second := neuro.register(\n    \"n456.fail\", \"transaction.test\", fail, 10, [\"pure\"], [\"n456.prepare\"], nothing\n)\nmake report := neuro.dispatch(\"transaction.test\", {})\nemit report[\"status\"]\nemit report[\"state_committed\"]\nemit size(report[\"state\"])\nemit report[\"results\"][1][\"status\"]\n"
+    make expected := ["degraded", "false", "0", "failed"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["run_source"](source, engine), expected)
+    }
+}
+
+craft Neuro456Tests__test_missing_capability_denies_handler_and_skips_dependents(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft protected(context) {\n    yield {\"value\": \"should not run\"}\n}\ncraft dependent(context) {\n    yield {\"value\": \"must not run\"}\n}\nmake first := neuro.register(\n    \"n456.protected\", \"secure.event\", protected, 20,\n    [\"network.http\"], [], nothing\n)\nmake second := neuro.register(\n    \"n456.dependent\", \"secure.event\", dependent, 10,\n    [\"pure\"], [\"n456.protected\"], nothing\n)\nmake report := neuro.dispatch(\"secure.event\", {})\nemit report[\"status\"]\nemit report[\"results\"][0][\"status\"]\nemit report[\"results\"][1][\"status\"]\nemit report[\"state_committed\"]\n"
+    make expected := ["degraded", "denied", "skipped", "false"]
+    make _ := self["assertEqual"](self["run_source"](source), expected)
+}
+
+craft Neuro456Tests__test_host_can_explicitly_grant_a_capability(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft protected(context) {\n    yield {\"value\": \"approved by host\"}\n}\nmake registration := neuro.register(\n    \"n456.protected\", \"secure.event\", protected, 0,\n    [\"network.http\"], [], nothing\n)\nmake report := neuro.dispatch(\"secure.event\", {})\nemit report[\"status\"]\nemit report[\"value\"]\n"
+    make output := self["run_source"](source, ["pure", "state.read", "state.write", "network.http"])
+    make _ := self["assertEqual"](output, ["completed", "approved by host"])
+}
+
+craft Neuro456Tests__test_disabled_dependency_blocks_dependent(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft base(context) { yield \"base\" }\ncraft next(context) { yield \"next\" }\nmake first := neuro.register(\"n456.base\", \"chain.event\", base, 10, [\"pure\"], [], nothing)\nmake second := neuro.register(\n    \"n456.next\", \"chain.event\", next, 0, [\"pure\"], [\"n456.base\"], nothing\n)\nmake disabled := neuro.enable(\"n456.base\", false)\nmake report := neuro.dispatch(\"chain.event\", {})\nemit report[\"status\"]\nemit report[\"results\"][0][\"reason\"]\n"
+    make _ := self["assertEqual"](self["run_source"](source), ["degraded", "disabled_dependency"])
+}
+
+craft Neuro456Tests__test_neurofabric_contract_and_host_validation(self) {
+    make interpreter := Interpreter("lambda _line: None")
+    make contract := interpreter["neuro456"]["inspect"]()
+    make _ := self["assertEqual"](contract["protocol"], "reaper.456.neurofabric.v1")
+    make _ := self["assertEqual"](len(contract["phases"]), 4)
+    make _ := self["assertEqual"](len(contract["roles"]), 5)
+    make _ := self["assertEqual"](len(contract["guarantees"]), 6)
+    # py-with: self.assertRaises(Neuro456Error)
+    make _ := interpreter["neuro456"]["register"]("456.invalid", "test.event", "lambda _context: 'no'", 0, ["pure"], [], nothing)
+}
+
+craft Neuro456Tests__test_input_schema_rejects_type_mismatch_without_state_commit(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft consume(context) {\n    yield {\"value\": \"consumed\", \"state_patch\": {\"consumed\": true}}\n}\nmake registration := neuro.register(\n    \"n456.consume\", \"typed.event\", consume, 0, [\"pure\"], [],\n    {\"required\": [\"count\"], \"properties\": {\"count\": \"integer\"}}\n)\nmake report := neuro.dispatch(\"typed.event\", {\"count\": \"not-an-integer\"})\nemit report[\"status\"]\nemit report[\"state_committed\"]\nemit report[\"results\"][0][\"status\"]\nemit size(report[\"state\"])\n"
+    make _ := self["assertEqual"](self["run_source"](source), ["degraded", "false", "failed", "0"])
+}
+
+craft Neuro456Tests__test_state_patch_requires_declared_state_write(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft undeclared_write(context) {\n    yield {\"value\": \"not committed\", \"state_patch\": {\"secret\": \"value\"}}\n}\nmake registration := neuro.register(\n    \"n456.undeclared\", \"state.test\", undeclared_write, 0, [\"pure\"], [], nothing\n)\nmake report := neuro.dispatch(\"state.test\", {})\nemit report[\"status\"]\nemit report[\"state_committed\"]\nemit size(report[\"state\"])\nemit report[\"results\"][0][\"status\"]\n"
+    make _ := self["assertEqual"](self["run_source"](source), ["degraded", "false", "0", "failed"])
+}
+
+craft Neuro456Tests__test_state_is_hidden_without_state_read_effect(self) {
+    make source := "\nimport \"__NEURO456_LIBRARY__\" as neuro\n\ncraft seed_state(context) {\n    yield {\"value\": \"seeded\", \"state_patch\": {\"secret\": \"hidden\"}}\n}\ncraft inspect_without_read(context) {\n    yield size(context[\"state\"])\n}\nmake writer := neuro.register(\n    \"n456.seed\", \"state.seed\", seed_state, 0,\n    [\"pure\", \"state.write\"], [], nothing\n)\nmake reader := neuro.register(\n    \"n456.no_read\", \"state.inspect\", inspect_without_read, 0,\n    [\"pure\"], [], nothing\n)\nmake seeded := neuro.dispatch(\"state.seed\", {})\nmake report := neuro.dispatch(\"state.inspect\", {})\nemit report[\"value\"]\nemit size(report[\"state\"])\n"
+    make expected := ["0", "1"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["run_source"](source, engine), expected)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

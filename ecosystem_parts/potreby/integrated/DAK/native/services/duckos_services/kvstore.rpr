@@ -1,0 +1,1426 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/kvstore.py
+# Target language: Reaper (.rpr)
+
+# DAK-KV: bounded RESP2 key/value service with WAL and atomic snapshots.
+#
+# This is a host user-space service. It does not claim kernel IPC, replication,
+# TLS, sharding or Redis command-complete compatibility.
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import copy
+# py-import: import hmac
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import os
+# py-import: import random
+# py-import: import socketserver
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import time
+# py-import: import zlib
+# py-import: from collections import deque
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .common import ServiceError, canonical_json, utc_now
+make VERSION := "1.0.0"
+make MAX_BULK_BYTES := ((16 * 1024) * 1024)
+make MAX_ARRAY_ITEMS := 4096
+make MAX_LINE_BYTES := 65536
+make MAX_REPLY_BYTES := ((32 * 1024) * 1024)
+make EXPIRY_SAMPLE_SIZE := 20
+# class Entry
+# py-ann: kind: str
+# py-ann: data: Any
+make expires_at_ms := nothing
+make last_access_ms := 0
+make frequency := 0
+craft parse_size(value) {
+    # Parse an explicit memory budget such as 256MiB or 1GiB.
+    make text := value["strip"]()["upper"]()
+    make units := {"B": 1, "K": 1024, "KB": 1024, "KIB": 1024, "M": (1024 ** 2), "MB": (1024 ** 2), "MIB": (1024 ** 2), "G": (1024 ** 3), "GB": (1024 ** 3), "GIB": (1024 ** 3)}
+    vary number := text
+    vary multiplier := 1
+    each suffix in sorted(units, len, true) {
+        if text["endswith"](suffix) {
+            change number := text[slice_range(0, (-len(suffix)))]["strip"]()
+            change multiplier := units[suffix]
+            break
+        }
+    }
+    # py-try
+    make result := (int(number) * multiplier)
+    # py-except ValueError
+    # py-stmt: raise ServiceError(f'invalid memory size: {value}') from error
+    if (result < 0) {
+        # py-stmt: raise ServiceError('memory size cannot be negative')
+    }
+    yield result
+}
+
+craft _b64(value) {
+    yield base64["b64encode"](value)["decode"]("ascii")
+}
+
+craft _unb64(value) {
+    yield base64["b64decode"](value["encode"]("ascii"), true)
+}
+
+craft _encode_entry(entry) {
+    if (entry["kind"] == "string") {
+        vary value := _b64(entry["data"])
+    } else {
+        if (entry["kind"] == "hash") {
+            vary value := "[[_b64(k), _b64(v)] for k, v in sorted(entry.data.items())]"
+        } else {
+            if (entry["kind"] == "list") {
+                vary value := "[_b64(item) for item in entry.data]"
+            } else {
+                if (entry["kind"] == "set") {
+                    vary value := "[_b64(item) for item in sorted(entry.data)]"
+                } else {
+                    if (entry["kind"] == "zset") {
+                        vary value := "[[_b64(member), score] for member, score in sorted(entry.data.items())]"
+                    } else {
+                        # py-stmt: raise ServiceError(f'unsupported stored type: {entry.kind}')
+                    }
+                }
+            }
+        }
+    }
+    yield {"kind": entry["kind"], "value": value, "expires_at_ms": entry["expires_at_ms"], "last_access_ms": entry["last_access_ms"], "frequency": entry["frequency"]}
+}
+
+craft _decode_entry(record) {
+    make kind := record["kind"]
+    make value := record["value"]
+    if (kind == "string") {
+        vary data := _unb64(value)
+    } else {
+        if (kind == "hash") {
+            vary data := "{_unb64(k): _unb64(v) for k, v in value}"
+        } else {
+            if (kind == "list") {
+                vary data := deque("(_unb64(item) for item in value)")
+            } else {
+                if (kind == "set") {
+                    vary data := "{_unb64(item) for item in value}"
+                } else {
+                    if (kind == "zset") {
+                        vary data := "{_unb64(member): float(score) for member, score in value}"
+                    } else {
+                        # py-stmt: raise ServiceError(f'unknown persisted value type: {kind}')
+                    }
+                }
+            }
+        }
+    }
+    make expires := record["get"]("expires_at_ms")
+    yield Entry(kind, data, pick((expires != nothing), int(expires), nothing), int(record["get"]("last_access_ms", 0)), max(0, int(record["get"]("frequency", 0))))
+}
+
+craft _atomic_write(path, payload) {
+    make _ := path["parent"]["mkdir"](true, true)
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := stream["write"](payload)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["chmod"](temporary, 384)
+    make _ := os["replace"](temporary, path)
+    change temporary := nothing
+    # py-try
+    make directory_fd := os["open"](path["parent"], os["O_RDONLY"])
+    # py-except OSError
+    yield nothing
+    # py-try
+    make _ := os["fsync"](directory_fd)
+    # py-finally
+    make _ := os["close"](directory_fd)
+    # py-finally
+    if (temporary != nothing) {
+        make _ := temporary["unlink"](true)
+    }
+}
+
+# class KeyValueStore
+# Thread-safe in-memory store; mutations are WAL-committed before publish.
+make POLICIES := ["noeviction", "allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-lfu", "volatile-ttl", "allkeys-random", "volatile-random"]
+craft KeyValueStore____init__(self, state_directory) {
+    if (maxmemory < 0) {
+        # py-stmt: raise ServiceError('maxmemory cannot be negative')
+    }
+    if (not (eviction_policy in self["POLICIES"])) {
+        # py-stmt: raise ServiceError(f'unsupported eviction policy: {eviction_policy}')
+    }
+    if (not (durability in ["always", "everysec", "no"])) {
+        # py-stmt: raise ServiceError('durability must be always, everysec or no')
+    }
+    # py-assign: self.state_directory = state_directory.expanduser()
+    vary _tmp_assign := state_directory["expanduser"]()
+    make _ := self["state_directory"]["mkdir"](true, true, 448)
+    # py-assign: self.wal_path = self.state_directory / 'dak-kv.wal'
+    change _tmp_assign := (self["state_directory"] / "dak-kv.wal")
+    # py-assign: self.snapshot_path = self.state_directory / 'dak-kv.snapshot.json'
+    change _tmp_assign := (self["state_directory"] / "dak-kv.snapshot.json")
+    # py-assign: self.maxmemory = maxmemory
+    change _tmp_assign := maxmemory
+    # py-assign: self.eviction_policy = eviction_policy
+    change _tmp_assign := eviction_policy
+    # py-assign: self.durability = durability
+    change _tmp_assign := durability
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-ann: self._data: dict[bytes, Entry] = {}
+    # py-ann: self._key_index: list[bytes] = []
+    # py-ann: self._key_positions: dict[bytes, int] = {}
+    # py-ann: self._ttl_index: list[bytes] = []
+    # py-ann: self._ttl_positions: dict[bytes, int] = {}
+    # py-assign: self._used_memory = 0
+    change _tmp_assign := 0
+    # py-assign: self._sequence = 0
+    change _tmp_assign := 0
+    # py-assign: self._commands = 0
+    change _tmp_assign := 0
+    # py-assign: self._expired_keys = 0
+    change _tmp_assign := 0
+    # py-assign: self._evicted_keys = 0
+    change _tmp_assign := 0
+    # py-assign: self._started_at = time.time()
+    change _tmp_assign := time["time"]()
+    # py-ann: self._last_save_error: str | None = None
+    # py-ann: self._save_thread: threading.Thread | None = None
+    # py-assign: self._last_recovery_truncated = False
+    change _tmp_assign := false
+    make _ := self["_load_snapshot"]()
+    make _ := self["_replay_wal"]()
+}
+
+# @staticmethod
+craft KeyValueStore___entry_size(key, entry) {
+    if (entry == nothing) {
+        yield 0
+    }
+    make size := (96 + len(key))
+    if (entry["kind"] == "string") {
+        yield (size + len(entry["data"]))
+    }
+    if (entry["kind"] == "hash") {
+        yield (size + sum("(48 + len(k) + len(v) for k, v in entry.data.items())"))
+    }
+    if (entry["kind"] == "list") {
+        yield (size + sum("(32 + len(item) for item in entry.data)"))
+    }
+    if (entry["kind"] == "set") {
+        yield (size + sum("(40 + len(item) for item in entry.data)"))
+    }
+    if (entry["kind"] == "zset") {
+        yield (size + sum("(64 + len(member) for member in entry.data)"))
+    }
+    yield size
+}
+
+# @staticmethod
+craft KeyValueStore___index_add(index, positions, key) {
+    if (not (key in positions)) {
+        # py-assign: positions[key] = len(index)
+        vary _tmp_assign := len(index)
+        make _ := index["append"](key)
+    }
+}
+
+# @staticmethod
+craft KeyValueStore___index_remove(index, positions, key) {
+    make position := positions["pop"](key, nothing)
+    if (position == nothing) {
+        yield nothing
+    }
+    make last := index["pop"]()
+    if (position < len(index)) {
+        # py-assign: index[position] = last
+        vary _tmp_assign := last
+        # py-assign: positions[last] = position
+        vary _tmp_assign := position
+    }
+}
+
+craft KeyValueStore___apply_locked(self, key, entry) {
+    make old := self["_data"]["get"](key)
+    # py-aug: self._used_memory -= self._entry_size(key, old)
+    if ((old != nothing) and (old["expires_at_ms"] != nothing)) {
+        make _ := self["_index_remove"](self["_ttl_index"], self["_ttl_positions"], key)
+    }
+    if (entry == nothing) {
+        make _ := self["_data"]["pop"](key, nothing)
+        make _ := self["_index_remove"](self["_key_index"], self["_key_positions"], key)
+    } else {
+        make _ := self["_index_add"](self["_key_index"], self["_key_positions"], key)
+        # py-assign: self._data[key] = entry
+        vary _tmp_assign := entry
+        if (entry["expires_at_ms"] != nothing) {
+            make _ := self["_index_add"](self["_ttl_index"], self["_ttl_positions"], key)
+        }
+        # py-aug: self._used_memory += self._entry_size(key, entry)
+    }
+}
+
+craft KeyValueStore___append_wal_locked(self, updates) {
+    if (not updates) {
+        yield nothing
+    }
+    make records := []
+    vary next_sequence := self["_sequence"]
+    each _item in updates["items"]() {
+        change next_sequence := (next_sequence + 1)
+        make record := {"seq": next_sequence, "key": _b64(key), "entry": pick((entry != nothing), _encode_entry(entry), nothing)}
+        make payload := canonical_json(record)
+        make frame := ((struct["pack"](">I", len(payload)) + payload) + struct["pack"](">I", zlib["crc32"](payload)))
+        make _ := records["append"](frame)
+    }
+    make _ := self["wal_path"]["parent"]["mkdir"](true, true)
+    make original_size := pick(self["wal_path"]["exists"](), self["wal_path"]["stat"]()["st_size"], 0)
+    # py-try
+    # py-with: self.wal_path.open('ab')
+    each frame in records {
+        make _ := stream["write"](frame)
+    }
+    make _ := stream["flush"]()
+    if (self["durability"] == "always") {
+        make _ := os["fsync"](stream["fileno"]())
+    }
+    make _ := os["chmod"](self["wal_path"], 384)
+    # py-except OSError
+    # py-try
+    # py-with: self.wal_path.open('r+b')
+    make _ := stream["truncate"](original_size)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    # py-except OSError
+    # pass
+    # py-stmt: raise ServiceError(f'WAL write failed: {error}') from error
+    each _item in updates["items"]() {
+        make _ := self["_apply_locked"](key, entry)
+    }
+    # py-assign: self._sequence = next_sequence
+    vary _tmp_assign := next_sequence
+}
+
+craft KeyValueStore___commit_locked(self, requested) {
+    make updates := dict(requested)
+    vary projected := self["_used_memory"]
+    each _item in updates["items"]() {
+        change projected := (projected + (self["_entry_size"](key, entry) - self["_entry_size"](key, self["_data"]["get"](key))))
+    }
+    vary evicted := 0
+    while (self["maxmemory"] and (projected > self["maxmemory"])) {
+        make victim := self["_choose_victim_locked"](set(updates))
+        if (victim == nothing) {
+            # py-stmt: raise ServiceError('OOM command not allowed when used memory exceeds maxmemory')
+        }
+        make previous := self["_data"][victim]
+        # py-assign: updates[victim] = None
+        vary _tmp_assign := nothing
+        change projected := (projected - self["_entry_size"](victim, previous))
+        change evicted := (evicted + 1)
+    }
+    make _ := self["_append_wal_locked"](updates)
+    # py-aug: self._evicted_keys += evicted
+}
+
+craft KeyValueStore___choose_victim_locked(self, protected) {
+    make policy := self["eviction_policy"]
+    if (policy == "noeviction") {
+        yield nothing
+    }
+    make index := pick(policy["startswith"]("volatile-"), self["_ttl_index"], self["_key_index"])
+    if (not index) {
+        yield nothing
+    }
+    vary sample := []
+    make wanted := min(8, len(index))
+    vary attempts := 0
+    make maximum_attempts := min(max((wanted * 8), 16), 64)
+    while ((len(sample) < wanted) and (attempts < maximum_attempts)) {
+        make key := index[random["randrange"](len(index))]
+        change attempts := (attempts + 1)
+        if ((key in protected) or any("(existing == key for existing, _ in sample)")) {
+            continue
+        }
+        make entry := self["_data"]["get"](key)
+        if (entry != nothing) {
+            make _ := sample["append"]([key, entry])
+        }
+    }
+    if ((not sample) and (len(index) <= 128)) {
+        change sample := "[(key, self._data[key]) for key in index if key not in protected and key in self._data]"
+    }
+    if (not sample) {
+        yield nothing
+    }
+    if policy["endswith"]("-lru") {
+        yield min(sample, "lambda item: item[1].last_access_ms")[0]
+    }
+    if policy["endswith"]("-lfu") {
+        yield min(sample, "lambda item: item[1].frequency")[0]
+    }
+    if (policy == "volatile-ttl") {
+        yield min(sample, "lambda item: item[1].expires_at_ms or 0")[0]
+    }
+    yield random["choice"](sample)[0]
+}
+
+craft KeyValueStore___load_snapshot(self) {
+    if (not self["snapshot_path"]["exists"]()) {
+        yield nothing
+    }
+    # py-try
+    make document := json["loads"](self["snapshot_path"]["read_text"]("utf-8"))
+    make body := document["body"]
+    make expected := int(document["crc32"])
+    make actual := zlib["crc32"](canonical_json(body))
+    if ((expected != actual) or (body["get"]("version") != 1)) {
+        # py-stmt: raise ValueError('snapshot checksum or version mismatch')
+    }
+    each record in body["entries"] {
+        make key := _unb64(record["key"])
+        make entry := _decode_entry(record["entry"])
+        make _ := self["_apply_locked"](key, entry)
+    }
+    # py-assign: self._sequence = int(body['sequence'])
+    vary _tmp_assign := int(body["sequence"])
+    # py-except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, ServiceError)
+    # py-stmt: raise ServiceError(f'cannot recover DAK-KV snapshot: {error}') from error
+}
+
+craft KeyValueStore___replay_wal(self) {
+    if (not self["wal_path"]["exists"]()) {
+        yield nothing
+    }
+    vary last_good := 0
+    vary expected_sequence := (self["_sequence"] + 1)
+    # py-with: self.wal_path.open('r+b')
+    while true {
+        make header := stream["read"](4)
+        if (not header) {
+            break
+        }
+        if (len(header) != 4) {
+            # py-assign: self._last_recovery_truncated = True
+            vary _tmp_assign := true
+            break
+        }
+        make length := struct["unpack"](">I", header)[0]
+        if ((length < 2) or (length > (MAX_BULK_BYTES * 4))) {
+            # py-assign: self._last_recovery_truncated = True
+            vary _tmp_assign := true
+            break
+        }
+        make payload := stream["read"](length)
+        make checksum := stream["read"](4)
+        if ((len(payload) != length) or (len(checksum) != 4)) {
+            # py-assign: self._last_recovery_truncated = True
+            vary _tmp_assign := true
+            break
+        }
+        if (struct["unpack"](">I", checksum)[0] != zlib["crc32"](payload)) {
+            # py-assign: self._last_recovery_truncated = True
+            vary _tmp_assign := true
+            break
+        }
+        # py-try
+        make record := json["loads"](payload)
+        make sequence := int(record["seq"])
+        if (sequence < expected_sequence) {
+            change last_good := stream["tell"]()
+            continue
+        }
+        if (sequence != expected_sequence) {
+            # py-stmt: raise ValueError('non-monotonic WAL sequence')
+        }
+        make key := _unb64(record["key"])
+        make entry := pick((record["entry"] != nothing), _decode_entry(record["entry"]), nothing)
+        # py-except (ValueError, KeyError, TypeError, json.JSONDecodeError, ServiceError)
+        # py-assign: self._last_recovery_truncated = True
+        vary _tmp_assign := true
+        break
+        make _ := self["_apply_locked"](key, entry)
+        # py-assign: self._sequence = sequence
+        vary _tmp_assign := sequence
+        change expected_sequence := (expected_sequence + 1)
+        change last_good := stream["tell"]()
+    }
+    if self["_last_recovery_truncated"] {
+        make _ := stream["truncate"](last_good)
+        make _ := stream["flush"]()
+        make _ := os["fsync"](stream["fileno"]())
+    }
+}
+
+craft KeyValueStore___compact_wal_locked(self, snapshot_sequence) {
+    if (not self["wal_path"]["exists"]()) {
+        yield nothing
+    }
+    make raw := self["wal_path"]["read_bytes"]()
+    vary cursor := 0
+    make retained := []
+    while ((cursor + 8) <= len(raw)) {
+        make length := struct["unpack"](">I", raw[slice_range(cursor, (cursor + 4))])[0]
+        make end := (((cursor + 4) + length) + 4)
+        if ((length < 2) or (length > (MAX_BULK_BYTES * 4)) or (end > len(raw))) {
+            break
+        }
+        make payload := raw[slice_range((cursor + 4), ((cursor + 4) + length))]
+        make checksum := struct["unpack"](">I", raw[slice_range(((cursor + 4) + length), end)])[0]
+        if (checksum != zlib["crc32"](payload)) {
+            break
+        }
+        # py-try
+        make sequence := int(json["loads"](payload)["seq"])
+        # py-except (ValueError, KeyError, TypeError, json.JSONDecodeError)
+        break
+        if (sequence > snapshot_sequence) {
+            make _ := retained["append"](raw[slice_range(cursor, end)])
+        }
+        change cursor := end
+    }
+    make _ := _atomic_write(self["wal_path"], "b''"["join"](retained))
+    if (cursor != len(raw)) {
+        # py-assign: self._last_recovery_truncated = True
+        vary _tmp_assign := true
+    }
+}
+
+craft KeyValueStore__save_snapshot(self) {
+    # py-with: self._lock
+    make sequence := self["_sequence"]
+    make entries := "[(key, copy.deepcopy(entry)) for key, entry in self._data.items()]"
+    make body := {"version": 1, "sequence": sequence, "created_at": utc_now(), "entries": "[{'key': _b64(key), 'entry': _encode_entry(entry)} for key, entry in sorted(entries, key=lambda item: item[0])]"}
+    make payload := canonical_json(body)
+    make document := (canonical_json({"body": body, "crc32": zlib["crc32"](payload)}) + "b'\\n'")
+    # py-try
+    make _ := _atomic_write(self["snapshot_path"], document)
+    # py-with: self._lock
+    make _ := self["_compact_wal_locked"](sequence)
+    # py-assign: self._last_save_error = None
+    vary _tmp_assign := nothing
+    # py-except (OSError, ServiceError)
+    # py-with: self._lock
+    # py-assign: self._last_save_error = str(error)
+    change _tmp_assign := str(error)
+    # py-stmt: raise ServiceError(f'snapshot write failed: {error}') from error
+    yield {"status": "saved", "sequence": sequence, "keys": len(entries)}
+}
+
+craft KeyValueStore__save_snapshot_background(self) {
+    # py-with: self._lock
+    if ((self["_save_thread"] != nothing) and self["_save_thread"]["is_alive"]()) {
+        yield {"status": "already-saving"}
+    }
+    # py-assign: self._save_thread = threading.Thread(target=self._background_save, name='dak-kv-snapshot', daemon=True)
+    vary _tmp_assign := threading["Thread"](self["_background_save"], "dak-kv-snapshot", true)
+    make _ := self["_save_thread"]["start"]()
+    yield {"status": "started"}
+}
+
+craft KeyValueStore___background_save(self) {
+    # py-try
+    make _ := self["save_snapshot"]()
+    # py-except Exception
+    # py-assign: self._last_save_error = str(error)
+    vary _tmp_assign := str(error)
+}
+
+craft KeyValueStore__close(self) {
+    if (self["_save_thread"] != nothing) {
+        make _ := self["_save_thread"]["join"](10)
+    }
+    if self["wal_path"]["exists"]() {
+        # py-try
+        # py-with: self.wal_path.open('ab')
+        make _ := stream["flush"]()
+        make _ := os["fsync"](stream["fileno"]())
+        # py-except OSError
+        # py-stmt: raise ServiceError(f'WAL close sync failed: {error}') from error
+    }
+}
+
+craft KeyValueStore__status(self) {
+    # py-with: self._lock
+    make by_type := {}
+    each entry in self["_data"]["values"]() {
+        # py-assign: by_type[entry.kind] = by_type.get(entry.kind, 0) + 1
+        vary _tmp_assign := (by_type["get"](entry["kind"], 0) + 1)
+    }
+    yield {"service": "DAK-KV", "version": VERSION, "protocol": "RESP2", "keys": len(self["_data"]), "used_memory_estimate": self["_used_memory"], "maxmemory": self["maxmemory"], "eviction_policy": self["eviction_policy"], "durability": self["durability"], "sequence": self["_sequence"], "expired_keys": self["_expired_keys"], "evicted_keys": self["_evicted_keys"], "recovery_truncated_wal_tail": self["_last_recovery_truncated"], "last_snapshot_error": self["_last_save_error"], "key_types": by_type, "uptime_seconds": max(0, int((time["time"]() - self["_started_at"]))), "replication": "not-implemented"}
+}
+
+craft KeyValueStore___expired(self, entry) {
+    yield ((entry["expires_at_ms"] != nothing) and (int((time["time"]() * 1000)) >= entry["expires_at_ms"]))
+}
+
+craft KeyValueStore___read_entry_locked(self, key) {
+    make entry := self["_data"]["get"](key)
+    if (entry == nothing) {
+        yield nothing
+    }
+    if self["_expired"](entry) {
+        make _ := self["_commit_locked"]({text(key): nothing})
+        # py-aug: self._expired_keys += 1
+        yield nothing
+    }
+    # py-assign: entry.last_access_ms = int(time.time() * 1000)
+    vary _tmp_assign := int((time["time"]() * 1000))
+    # py-assign: entry.frequency = min(entry.frequency + 1, 65535)
+    change _tmp_assign := min((entry["frequency"] + 1), 65535)
+    yield entry
+}
+
+craft KeyValueStore__sweep_expired(self, limit) {
+    if (limit < 1) {
+        yield 0
+    }
+    make now := int((time["time"]() * 1000))
+    # py-with: self._lock
+    if (not self["_ttl_index"]) {
+        yield 0
+    }
+    make sample_size := min(limit, len(self["_ttl_index"]))
+    make positions := random["sample"](range(len(self["_ttl_index"])), sample_size)
+    make expired := "{self._ttl_index[position]: None for position in positions if self._data[self._ttl_index[position]].expires_at_ms is not None and self._data[self._ttl_index[position]].expires_at_ms <= now}"
+    if expired {
+        make _ := self["_commit_locked"](expired)
+        # py-aug: self._expired_keys += len(expired)
+    }
+    yield len(expired)
+}
+
+# @staticmethod
+craft KeyValueStore___integer(value) {
+    # py-try
+    make number := int(value)
+    # py-except ValueError
+    # py-stmt: raise ServiceError('value is not an integer or out of range') from error
+    if ((number < (-(2 ** 63))) or (number > ((2 ** 63) - 1))) {
+        # py-stmt: raise ServiceError('increment or decrement would overflow')
+    }
+    yield number
+}
+
+# @staticmethod
+craft KeyValueStore___type(entry, expected) {
+    if (entry == nothing) {
+        yield Entry(expected, pick((expected == "string"), "b''", pick((expected in ["hash", "zset"]), {}, pick((expected == "list"), deque(), set()))))
+    }
+    if (entry["kind"] != expected) {
+        # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+    }
+    yield copy["deepcopy"](entry)
+}
+
+craft KeyValueStore__execute(self, arguments) {
+    if (not arguments) {
+        # py-stmt: raise ServiceError('empty command')
+    }
+    # py-try
+    make command := arguments[0]["decode"]("ascii")["upper"]()
+    # py-except UnicodeDecodeError
+    # py-stmt: raise ServiceError('command name must be ASCII') from error
+    make args := arguments[slice_range(1, nothing)]
+    # py-with: self._lock
+    # py-aug: self._commands += 1
+    if (command == "PING") {
+        if (len(args) > 1) {
+            # py-stmt: raise ServiceError('wrong number of arguments for PING')
+        }
+        yield pick(args, args[0], "b'PONG'")
+    }
+    if (command == "ECHO") {
+        make _ := self["_arity"](command, args, 1)
+        yield args[0]
+    }
+    if (command == "GET") {
+        make _ := self["_arity"](command, args, 1)
+        vary entry := self["_read_entry_locked"](args[0])
+        if (entry == nothing) {
+            yield nothing
+        }
+        if (entry["kind"] != "string") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        yield entry["data"]
+    }
+    if (command == "SET") {
+        if (len(args) < 2) {
+            # py-stmt: raise ServiceError('wrong number of arguments for SET')
+        }
+        # py-assign: key, value = (args[0], args[1])
+        vary _tmp_assign := [args[0], args[1]]
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        # py-assign: nx = xx = keep_ttl = False
+        vary _tmp_assign := false
+        vary nx := _tmp_assign
+        vary xx := _tmp_assign
+        vary keep_ttl := _tmp_assign
+        vary expiry := nothing
+        vary index := 2
+        while (index < len(args)) {
+            make option := args[index]["upper"]()
+            if (option in ["b'NX'", "b'XX'", "b'KEEPTTL'"]) {
+                if (option == "b'NX'") {
+                    vary nx := true
+                } else {
+                    if (option == "b'XX'") {
+                        vary xx := true
+                    } else {
+                        vary keep_ttl := true
+                    }
+                }
+                change index := (index + 1)
+                continue
+            }
+            if ((option in ["b'EX'", "b'PX'"]) and ((index + 1) < len(args))) {
+                make number := self["_integer"](args[(index + 1)])
+                if (number <= 0) {
+                    # py-stmt: raise ServiceError('invalid expire time in SET')
+                }
+                vary expiry := (number * pick((option == "b'EX'"), 1000, 1))
+                change index := (index + 2)
+                continue
+            }
+            # py-stmt: raise ServiceError('syntax error')
+        }
+        if ((nx and xx) or (keep_ttl and (expiry != nothing))) {
+            # py-stmt: raise ServiceError('syntax error')
+        }
+        vary old := self["_read_entry_locked"](key)
+        if ((nx and (old != nothing)) or (xx and (old == nothing))) {
+            yield nothing
+        }
+        make expires := pick((keep_ttl and (old != nothing)), old["expires_at_ms"], pick((expiry != nothing), (int((time["time"]() * 1000)) + expiry), nothing))
+        vary entry := Entry("string", value, expires, int((time["time"]() * 1000)), 0)
+        make _ := self["_commit_locked"]({text(key): entry})
+        yield "b'OK'"
+    }
+    if (command == "DEL") {
+        if (not args) {
+            # py-stmt: raise ServiceError('wrong number of arguments for DEL')
+        }
+        vary updates := {}
+        each key in args {
+            if (self["_read_entry_locked"](key) != nothing) {
+                # py-assign: updates[key] = None
+                vary _tmp_assign := nothing
+            }
+        }
+        if updates {
+            make _ := self["_commit_locked"](updates)
+        }
+        yield len(updates)
+    }
+    if (command == "EXISTS") {
+        if (not args) {
+            # py-stmt: raise ServiceError('wrong number of arguments for EXISTS')
+        }
+        yield sum("(1 for key in args if self._read_entry_locked(key) is not None)")
+    }
+    if (command in ["EXPIRE", "PEXPIRE"]) {
+        make _ := self["_arity"](command, args, 2)
+        vary entry := self["_read_entry_locked"](args[0])
+        if (entry == nothing) {
+            yield 0
+        }
+        make ttl := self["_integer"](args[1])
+        if (ttl <= 0) {
+            make _ := self["_commit_locked"]({text(args[0]): nothing})
+            # py-aug: self._expired_keys += 1
+        } else {
+            vary updated := copy["deepcopy"](entry)
+            # py-assign: updated.expires_at_ms = int(time.time() * 1000) + ttl * (1000 if command == 'EXPIRE' else 1)
+            vary _tmp_assign := (int((time["time"]() * 1000)) + (ttl * pick((command == "EXPIRE"), 1000, 1)))
+            make _ := self["_commit_locked"]({text(args[0]): updated})
+        }
+        yield 1
+    }
+    if (command in ["TTL", "PTTL"]) {
+        make _ := self["_arity"](command, args, 1)
+        vary entry := self["_read_entry_locked"](args[0])
+        if (entry == nothing) {
+            yield (-2)
+        }
+        if (entry["expires_at_ms"] == nothing) {
+            yield (-1)
+        }
+        make remaining := (entry["expires_at_ms"] - int((time["time"]() * 1000)))
+        yield pick((command == "TTL"), max(0, (remaining // 1000)), max(0, remaining))
+    }
+    if (command == "PERSIST") {
+        make _ := self["_arity"](command, args, 1)
+        vary entry := self["_read_entry_locked"](args[0])
+        if ((entry == nothing) or (entry["expires_at_ms"] == nothing)) {
+            yield 0
+        }
+        vary updated := copy["deepcopy"](entry)
+        # py-assign: updated.expires_at_ms = None
+        vary _tmp_assign := nothing
+        make _ := self["_commit_locked"]({text(args[0]): updated})
+        yield 1
+    }
+    if (command in ["INCR", "DECR", "INCRBY", "DECRBY"]) {
+        if (command in ["INCRBY", "DECRBY"]) {
+            make _ := self["_arity"](command, args, 2)
+            vary delta := self["_integer"](args[1])
+        } else {
+            make _ := self["_arity"](command, args, 1)
+            vary delta := 1
+        }
+        if (command in ["DECR", "DECRBY"]) {
+            vary delta := (-delta)
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        if ((old != nothing) and (old["kind"] != "string")) {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        make current := pick((old != nothing), self["_integer"](old["data"]), 0)
+        make value := (current + delta)
+        if ((value < (-(2 ** 63))) or (value > ((2 ** 63) - 1))) {
+            # py-stmt: raise ServiceError('increment or decrement would overflow')
+        }
+        make _ := self["_commit_locked"]({text(args[0]): Entry("string", str(value)["encode"](), pick(old, old["expires_at_ms"], nothing))})
+        yield value
+    }
+    if (command == "MGET") {
+        if (not args) {
+            # py-stmt: raise ServiceError('wrong number of arguments for MGET')
+        }
+        make values := []
+        each key in args {
+            vary entry := self["_read_entry_locked"](key)
+            make _ := values["append"](pick(((entry != nothing) and (entry["kind"] == "string")), entry["data"], nothing))
+        }
+        yield values
+    }
+    if (command == "MSET") {
+        if ((len(args) < 2) or (len(args) % 2)) {
+            # py-stmt: raise ServiceError('wrong number of arguments for MSET')
+        }
+        vary updates := {}
+        each index in range(0, len(args), 2) {
+            # py-assign: updates[args[index]] = Entry('string', args[index + 1])
+            vary _tmp_assign := Entry("string", args[(index + 1)])
+        }
+        make _ := self["_commit_locked"](updates)
+        yield "b'OK'"
+    }
+    if command["startswith"]("H") {
+        yield self["_hash_command"](command, args)
+    }
+    if (command in ["LPUSH", "RPUSH", "LPOP", "RPOP", "LLEN", "LRANGE"]) {
+        yield self["_list_command"](command, args)
+    }
+    if (command in ["SADD", "SMEMBERS", "SREM", "SISMEMBER", "SCARD"]) {
+        yield self["_set_command"](command, args)
+    }
+    if (command in ["ZADD", "ZRANGE", "ZREM", "ZSCORE", "ZCARD"]) {
+        yield self["_zset_command"](command, args)
+    }
+    if (command == "DBSIZE") {
+        make _ := self["_arity"](command, args, 0)
+        make _ := self["sweep_expired"](64)
+        yield len(self["_data"])
+    }
+    if (command == "INFO") {
+        make _ := self["_arity"](command, args, 0, 1)
+        make info := self["status"]()
+        make lines := ["# Server", "dak_kv_version:" ++ text(VERSION), "# Keyspace", "db0:keys=" ++ text(info["keys"]) ++ ",expires=" ++ text(sum("(1 for v in self._data.values() if v.expires_at_ms is not None)")), "# Memory", "used_memory_estimate:" ++ text(info["used_memory_estimate"]), "maxmemory:" ++ text(info["maxmemory"]), "evicted_keys:" ++ text(info["evicted_keys"]), "expired_keys:" ++ text(info["expired_keys"]), "# Persistence", "sequence:" ++ text(info["sequence"]), "durability:" ++ text(info["durability"]), "# Replication", "role:master", "connected_slaves:0"]
+        yield ("\r\n"["join"](lines) + "\r\n")["encode"]()
+    }
+    if (command == "SAVE") {
+        make _ := self["_arity"](command, args, 0)
+        make _ := self["save_snapshot"]()
+        yield "b'OK'"
+    }
+    if (command == "BGSAVE") {
+        make _ := self["_arity"](command, args, 0)
+        make result := self["save_snapshot_background"]()
+        yield result["status"]["encode"]()
+    }
+    if (command == "SELECT") {
+        make _ := self["_arity"](command, args, 1)
+        if (args[0] != "b'0'") {
+            # py-stmt: raise ServiceError('only database 0 is supported')
+        }
+        yield "b'OK'"
+    }
+    if (command == "COMMAND") {
+        yield []
+    }
+    # py-stmt: raise ServiceError(f"unknown command '{command}'")
+}
+
+# @staticmethod
+craft KeyValueStore___arity(command, args, minimum, maximum) {
+    change maximum := pick((maximum == nothing), minimum, maximum)
+    if ((len(args) < minimum) or (len(args) > maximum)) {
+        # py-stmt: raise ServiceError(f'wrong number of arguments for {command}')
+    }
+}
+
+craft KeyValueStore___hash_command(self, command, args) {
+    if (command == "HSET") {
+        if ((len(args) < 3) or ((len(args) % 2) == 0)) {
+            # py-stmt: raise ServiceError('wrong number of arguments for HSET')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        vary entry := self["_type"](old, "hash")
+        vary added := 0
+        each index in range(1, len(args), 2) {
+            if (not (args[index] in entry["data"])) {
+                change added := (added + 1)
+            }
+            # py-assign: entry.data[args[index]] = args[index + 1]
+            vary _tmp_assign := args[(index + 1)]
+        }
+        make _ := self["_commit_locked"]({text(args[0]): entry})
+        yield added
+    }
+    if (command in ["HGET", "HEXISTS"]) {
+        make _ := self["_arity"](command, args, 2)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield pick((command == "HGET"), nothing, 0)
+        }
+        if (old["kind"] != "hash") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        yield pick((command == "HGET"), old["data"]["get"](args[1]), int((args[1] in old["data"])))
+    }
+    if (command in ["HGETALL", "HLEN"]) {
+        make _ := self["_arity"](command, args, 1)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield pick((command == "HGETALL"), [], 0)
+        }
+        if (old["kind"] != "hash") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        if (command == "HLEN") {
+            yield len(old["data"])
+        }
+        make result := []
+        each _item in sorted(old["data"]["items"]()) {
+            make _ := result["extend"]([key, value])
+        }
+        yield result
+    }
+    if (command == "HDEL") {
+        if (len(args) < 2) {
+            # py-stmt: raise ServiceError('wrong number of arguments for HDEL')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield 0
+        }
+        vary entry := self["_type"](old, "hash")
+        vary removed := 0
+        each field in args[slice_range(1, nothing)] {
+            if (field in entry["data"]) {
+                # py-stmt: del entry.data[field]
+                change removed := (removed + 1)
+            }
+        }
+        make _ := self["_commit_locked"]({text(args[0]): pick(entry["data"], entry, nothing)})
+        yield removed
+    }
+    # py-stmt: raise ServiceError(f"unknown command '{command}'")
+}
+
+craft KeyValueStore___list_command(self, command, args) {
+    if (command in ["LPUSH", "RPUSH"]) {
+        if (len(args) < 2) {
+            # py-stmt: raise ServiceError(f'wrong number of arguments for {command}')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        vary entry := self["_type"](old, "list")
+        each value in args[slice_range(1, nothing)] {
+            if (command == "LPUSH") {
+                make _ := entry["data"]["appendleft"](value)
+            } else {
+                make _ := entry["data"]["append"](value)
+            }
+        }
+        make _ := self["_commit_locked"]({text(args[0]): entry})
+        yield len(entry["data"])
+    }
+    if (command in ["LPOP", "RPOP"]) {
+        make _ := self["_arity"](command, args, 1)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield nothing
+        }
+        vary entry := self["_type"](old, "list")
+        if (not entry["data"]) {
+            yield nothing
+        }
+        make value := pick((command == "LPOP"), entry["data"]["popleft"](), entry["data"]["pop"]())
+        make _ := self["_commit_locked"]({text(args[0]): pick(entry["data"], entry, nothing)})
+        yield value
+    }
+    if (command == "LLEN") {
+        make _ := self["_arity"](command, args, 1)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield 0
+        }
+        if (old["kind"] != "list") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        yield len(old["data"])
+    }
+    if (command == "LRANGE") {
+        make _ := self["_arity"](command, args, 3)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield []
+        }
+        if (old["kind"] != "list") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        # py-assign: start, end = (self._integer(args[1]), self._integer(args[2]))
+        vary _tmp_assign := [self["_integer"](args[1]), self["_integer"](args[2])]
+        make start := _tmp_assign[0]
+        vary end := _tmp_assign[1]
+        make values := list(old["data"])
+        make length := len(values)
+        make start := pick((start < 0), max(0, (length + start)), min(start, length))
+        vary end := pick((end < 0), (length + end), end)
+        vary end := min(end, (length - 1))
+        yield pick((start <= end), values[slice_range(start, (end + 1))], [])
+    }
+    # py-stmt: raise ServiceError(f"unknown command '{command}'")
+}
+
+craft KeyValueStore___set_command(self, command, args) {
+    if (command == "SADD") {
+        if (len(args) < 2) {
+            # py-stmt: raise ServiceError('wrong number of arguments for SADD')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        vary entry := self["_type"](old, "set")
+        vary before := len(entry["data"])
+        make _ := entry["data"]["update"](args[slice_range(1, nothing)])
+        make _ := self["_commit_locked"]({text(args[0]): entry})
+        yield (len(entry["data"]) - before)
+    }
+    if (command == "SMEMBERS") {
+        make _ := self["_arity"](command, args, 1)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield []
+        }
+        if (old["kind"] != "set") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        yield sorted(old["data"])
+    }
+    if (command == "SREM") {
+        if (len(args) < 2) {
+            # py-stmt: raise ServiceError('wrong number of arguments for SREM')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield 0
+        }
+        vary entry := self["_type"](old, "set")
+        vary before := len(entry["data"])
+        make _ := entry["data"]["difference_update"](args[slice_range(1, nothing)])
+        make _ := self["_commit_locked"]({text(args[0]): pick(entry["data"], entry, nothing)})
+        yield (before - len(entry["data"]))
+    }
+    if (command in ["SISMEMBER", "SCARD"]) {
+        make _ := self["_arity"](command, args, pick((command == "SCARD"), 1, 2))
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield 0
+        }
+        if (old["kind"] != "set") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        yield pick((command == "SCARD"), len(old["data"]), int((args[1] in old["data"])))
+    }
+    # py-stmt: raise ServiceError(f"unknown command '{command}'")
+}
+
+craft KeyValueStore___zset_command(self, command, args) {
+    if (command == "ZADD") {
+        if (len(args) < 3) {
+            # py-stmt: raise ServiceError('wrong number of arguments for ZADD')
+        }
+        # py-assign: nx = xx = ch = False
+        vary _tmp_assign := false
+        vary nx := _tmp_assign
+        vary xx := _tmp_assign
+        vary ch := _tmp_assign
+        vary index := 1
+        while ((index < len(args)) and (args[index]["upper"]() in ["b'NX'", "b'XX'", "b'CH'"])) {
+            make option := args[index]["upper"]()
+            vary nx := (nx or (option == "b'NX'"))
+            vary xx := (xx or (option == "b'XX'"))
+            vary ch := (ch or (option == "b'CH'"))
+            change index := (index + 1)
+        }
+        make pairs := args[slice_range(index, nothing)]
+        if ((not pairs) or (len(pairs) % 2) or (nx and xx)) {
+            # py-stmt: raise ServiceError('syntax error')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        vary entry := self["_type"](old, "zset")
+        # py-assign: added = changed = 0
+        vary _tmp_assign := 0
+        vary added := _tmp_assign
+        vary changed := _tmp_assign
+        each offset in range(0, len(pairs), 2) {
+            # py-try
+            vary score := float(pairs[offset])
+            # py-except ValueError
+            # py-stmt: raise ServiceError('score is not a valid float') from error
+            if (not ((float("-inf") < score) and (score < float("inf")))) {
+                # py-stmt: raise ServiceError('score must be finite')
+            }
+            make member := pairs[(offset + 1)]
+            make exists := (member in entry["data"])
+            if ((nx and exists) or (xx and (not exists))) {
+                continue
+            }
+            if (not exists) {
+                change added := (added + 1)
+            } else {
+                if (entry["data"][member] != score) {
+                    change changed := (changed + 1)
+                }
+            }
+            # py-assign: entry.data[member] = score
+            vary _tmp_assign := score
+        }
+        make _ := self["_commit_locked"]({text(args[0]): entry})
+        yield pick(ch, (added + changed), added)
+    }
+    if (command == "ZRANGE") {
+        if (not (len(args) in [3, 4])) {
+            # py-stmt: raise ServiceError('wrong number of arguments for ZRANGE')
+        }
+        make with_scores := ((len(args) == 4) and (args[3]["upper"]() == "b'WITHSCORES'"))
+        if ((len(args) == 4) and (not with_scores)) {
+            # py-stmt: raise ServiceError('syntax error')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield []
+        }
+        if (old["kind"] != "zset") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        make ordered := sorted(old["data"]["items"](), "lambda item: (item[1], item[0])")
+        # py-assign: start, end = (self._integer(args[1]), self._integer(args[2]))
+        vary _tmp_assign := [self["_integer"](args[1]), self["_integer"](args[2])]
+        make start := _tmp_assign[0]
+        vary end := _tmp_assign[1]
+        make length := len(ordered)
+        make start := pick((start < 0), max(0, (length + start)), min(start, length))
+        vary end := pick((end < 0), (length + end), end)
+        vary end := min(end, (length - 1))
+        make selected := pick((start <= end), ordered[slice_range(start, (end + 1))], [])
+        if (not with_scores) {
+            yield "[member for member, _score in selected]"
+        }
+        make result := []
+        each _item in selected {
+            make _ := result["extend"]([member, format(score, ".17g")["encode"]()])
+        }
+        yield result
+    }
+    if (command == "ZREM") {
+        if (len(args) < 2) {
+            # py-stmt: raise ServiceError('wrong number of arguments for ZREM')
+        }
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield 0
+        }
+        vary entry := self["_type"](old, "zset")
+        make before := len(entry["data"])
+        each member in args[slice_range(1, nothing)] {
+            make _ := entry["data"]["pop"](member, nothing)
+        }
+        make _ := self["_commit_locked"]({text(args[0]): pick(entry["data"], entry, nothing)})
+        yield (before - len(entry["data"]))
+    }
+    if (command == "ZSCORE") {
+        make _ := self["_arity"](command, args, 2)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield nothing
+        }
+        if (old["kind"] != "zset") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        vary score := old["data"]["get"](args[1])
+        yield pick((score != nothing), format(score, ".17g")["encode"](), nothing)
+    }
+    if (command == "ZCARD") {
+        make _ := self["_arity"](command, args, 1)
+        vary old := self["_read_entry_locked"](args[0])
+        if (old == nothing) {
+            yield 0
+        }
+        if (old["kind"] != "zset") {
+            # py-stmt: raise ServiceError('WRONGTYPE Operation against a key holding the wrong kind of value')
+        }
+        yield len(old["data"])
+    }
+    # py-stmt: raise ServiceError(f"unknown command '{command}'")
+}
+
+craft _read_line(stream) {
+    make line := stream["readline"]((MAX_LINE_BYTES + 1))
+    if (not line) {
+        # py-stmt: raise EOFError
+    }
+    if ((len(line) > MAX_LINE_BYTES) or (not line["endswith"]("b'\\r\\n'"))) {
+        # py-stmt: raise ServiceError('invalid or oversized RESP line')
+    }
+    yield line[slice_range(0, (-2))]
+}
+
+craft read_resp_command(stream) {
+    # Read one RESP2 array command with strict length and nesting limits.
+    make marker := stream["read"](1)
+    if (not marker) {
+        yield nothing
+    }
+    if (marker != "b'*'") {
+        # py-stmt: raise ServiceError('expected RESP array')
+    }
+    # py-try
+    make count := int(_read_line(stream))
+    # py-except ValueError
+    # py-stmt: raise ServiceError('invalid RESP array length') from error
+    if ((count < 1) or (count > MAX_ARRAY_ITEMS)) {
+        # py-stmt: raise ServiceError('RESP array length is outside the allowed range')
+    }
+    make result := []
+    vary total := 0
+    each _ in range(count) {
+        make item_marker := stream["read"](1)
+        if (item_marker != "b'$'") {
+            # py-stmt: raise ServiceError('RESP command arguments must be bulk strings')
+        }
+        # py-try
+        make length := int(_read_line(stream))
+        # py-except ValueError
+        # py-stmt: raise ServiceError('invalid RESP bulk length') from error
+        if ((length < 0) or (length > MAX_BULK_BYTES)) {
+            # py-stmt: raise ServiceError('RESP bulk string is outside the allowed range')
+        }
+        make value := stream["read"](length)
+        if ((len(value) != length) or (stream["read"](2) != "b'\\r\\n'")) {
+            # py-stmt: raise ServiceError('truncated RESP bulk string')
+        }
+        change total := (total + length)
+        if (total > MAX_BULK_BYTES) {
+            # py-stmt: raise ServiceError('RESP command exceeds the total size limit')
+        }
+        make _ := result["append"](value)
+    }
+    yield result
+}
+
+craft encode_resp(value) {
+    if (value == nothing) {
+        yield "b'$-1\\r\\n'"
+    }
+    if isinstance(value, bool) {
+        yield pick(value, "b':1\\r\\n'", "b':0\\r\\n'")
+    }
+    if isinstance(value, int) {
+        yield (("b':'" + str(value)["encode"]()) + "b'\\r\\n'")
+    }
+    if isinstance(value, bytes) {
+        yield (((("b'$'" + str(len(value))["encode"]()) + "b'\\r\\n'") + value) + "b'\\r\\n'")
+    }
+    if isinstance(value, str) {
+        make raw := value["encode"]("utf-8")
+        yield (((("b'$'" + str(len(raw))["encode"]()) + "b'\\r\\n'") + raw) + "b'\\r\\n'")
+    }
+    if isinstance(value, [list, tuple]) {
+        make chunks := [(("b'*'" + str(len(value))["encode"]()) + "b'\\r\\n'")]
+        make _ := chunks["extend"]("(encode_resp(item) for item in value)")
+        yield "b''"["join"](chunks)
+    }
+    # py-stmt: raise ServiceError(f'cannot encode RESP response type: {type(value).__name__}')
+}
+
+craft _error_resp(error) {
+    make message := str(error)["replace"]("\r", " ")["replace"]("\n", " ")
+    yield (("b'-ERR '" + message["encode"]("utf-8", "replace")[slice_range(0, 2048)]) + "b'\\r\\n'")
+}
+
+# class _KVRequestHandler(socketserver.StreamRequestHandler)
+craft _KVRequestHandler__handle(self) {
+    make server := self["server"]
+    if (not server["client_slots"]["acquire"](false)) {
+        make _ := self["wfile"]["write"]("b'-ERR max number of clients reached\\r\\n'")
+        yield nothing
+    }
+    # py-try
+    make _ := self["request"]["settimeout"](server["idle_timeout"])
+    vary authenticated := (server["password"] == nothing)
+    while true {
+        # py-try
+        make arguments := read_resp_command(self["rfile"])
+        if (arguments == nothing) {
+            yield nothing
+        }
+        make command := arguments[0]["upper"]()
+        if (command == "b'AUTH'") {
+            if (len(arguments) == 2) {
+                vary supplied := arguments[1]
+            } else {
+                if ((len(arguments) == 3) and (arguments[1]["lower"]() == "b'default'")) {
+                    vary supplied := arguments[2]
+                } else {
+                    vary supplied := "b''"
+                }
+            }
+            if (server["password"] == nothing) {
+                vary response := _error_resp(ServiceError("AUTH is not configured"))
+            } else {
+                if hmac["compare_digest"](supplied, server["password"]) {
+                    change authenticated := true
+                    vary response := "b'+OK\\r\\n'"
+                } else {
+                    vary response := _error_resp(ServiceError("invalid username-password pair"))
+                }
+            }
+        } else {
+            if (not authenticated) {
+                vary response := "b'-NOAUTH Authentication required.\\r\\n'"
+            } else {
+                if (command == "b'QUIT'") {
+                    make _ := self["wfile"]["write"]("b'+OK\\r\\n'")
+                    yield nothing
+                } else {
+                    if (command == "b'HELLO'") {
+                        if ((len(arguments) != 2) or (arguments[1] != "b'2'")) {
+                            vary response := "b'-NOPROTO only RESP2 is supported\\r\\n'"
+                        } else {
+                            vary response := encode_resp(["b'server'", "b'dak-kv'", "b'version'", VERSION["encode"](), "b'proto'", "b'2'", "b'mode'", "b'standalone'", "b'role'", "b'master'"])
+                        }
+                    } else {
+                        if (command == "b'CLIENT'") {
+                            if ((len(arguments) >= 2) and (arguments[1]["upper"]() in ["b'SETINFO'", "b'SETNAME'"])) {
+                                vary response := "b'+OK\\r\\n'"
+                            } else {
+                                vary response := "b'-ERR unsupported CLIENT subcommand\\r\\n'"
+                            }
+                        } else {
+                            # py-try
+                            make result := server["store"]["execute"](arguments)
+                            vary response := encode_resp(result)
+                            if (len(response) > MAX_REPLY_BYTES) {
+                                change response := _error_resp(ServiceError("response exceeds output buffer limit"))
+                            }
+                            # py-except (ServiceError, ValueError, OverflowError)
+                            change response := _error_resp(error)
+                        }
+                    }
+                }
+            }
+        }
+        make _ := self["wfile"]["write"](response)
+        make _ := self["wfile"]["flush"]()
+        # py-except (ServiceError, OSError, TimeoutError)
+        # py-try
+        make _ := self["wfile"]["write"](_error_resp(error))
+        make _ := self["wfile"]["flush"]()
+        # py-except OSError
+        # pass
+        yield nothing
+    }
+    # py-finally
+    make _ := server["client_slots"]["release"]()
+}
+
+# class _KVServer(socketserver.ThreadingMixIn, socketserver.TCPServer)
+make allow_reuse_address := true
+make daemon_threads := true
+make request_queue_size := 128
+craft _KVServer____init__(self, address, store, password, max_clients, idle_timeout) {
+    # py-assign: self.store = store
+    vary _tmp_assign := store
+    # py-assign: self.password = password
+    change _tmp_assign := password
+    # py-assign: self.client_slots = threading.BoundedSemaphore(max_clients)
+    change _tmp_assign := threading["BoundedSemaphore"](max_clients)
+    # py-assign: self.idle_timeout = idle_timeout
+    change _tmp_assign := idle_timeout
+    make _ := super()["__init__"](address, _KVRequestHandler)
+}
+
+craft _loopback(host) {
+    if (host["casefold"]() == "localhost") {
+        yield true
+    }
+    # py-try
+    yield ipaddress["ip_address"](host)["is_loopback"]
+    # py-except ValueError
+    yield false
+}
+
+craft serve_kv(store) {
+    # Run a bounded RESP2 server. Non-loopback binds require AUTH.
+    if (not ((0 <= port) and (port <= 65535))) {
+        # py-stmt: raise ServiceError('port must be between 0 and 65535')
+    }
+    if ((max_clients < 1) or (max_clients > 65536)) {
+        # py-stmt: raise ServiceError('max-clients must be between 1 and 65536')
+    }
+    if (idle_timeout <= 0) {
+        # py-stmt: raise ServiceError('idle timeout must be positive')
+    }
+    make secret := pick(password, password["encode"]("utf-8"), nothing)
+    if ((not _loopback(host)) and (secret == nothing)) {
+        # py-stmt: raise ServiceError('non-loopback bind requires DAK_KV_PASSWORD; use TLS or a trusted tunnel for remote access')
+    }
+    make server := _KVServer([host, port], store, secret, max_clients, idle_timeout)
+    make stopped := threading["Event"]()
+    craft maintain() {
+        while (not stopped["wait"](0.1)) {
+            # py-try
+            make _ := store["sweep_expired"]()
+            if ((store["durability"] == "everysec") and store["wal_path"]["exists"]()) {
+                # py-with: store.wal_path.open('ab')
+                make _ := stream["flush"]()
+                make _ := os["fsync"](stream["fileno"]())
+            }
+            # py-except OSError
+            continue
+        }
+    }
+
+    make worker := threading["Thread"](maintain, "dak-kv-maintenance", true)
+    make _ := worker["start"]()
+    # py-try
+    make _ := server["serve_forever"](0.25)
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := stopped["set"]()
+    make _ := worker["join"](2)
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := store["close"]()
+}

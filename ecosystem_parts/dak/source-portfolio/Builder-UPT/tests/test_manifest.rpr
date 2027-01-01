@@ -1,0 +1,28 @@
+# Converted from Python: source-portfolio/Builder-UPT/tests/test_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: import pytest
+# py-import: from builder_upt.errors import ManifestError
+# py-import: from builder_upt.manifest import validate_manifest
+craft valid() {
+    yield {"schema": "builder-upt.project.v1", "name": "demo", "targets": [{"target_id": "linux-x64", "maturity": "partial", "steps": [{"step_id": "build", "argv": ["cmake", "--build", "."], "dependencies": []}]}]}
+}
+
+craft test_valid_manifest() {
+    make _ := validate_manifest(valid())
+}
+
+craft test_duplicate_target_rejected() {
+    make value := valid()
+    make _ := value["targets"]["append"](value["targets"][0])
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}
+
+craft test_empty_command_rejected() {
+    make value := valid()
+    # py-assign: value['targets'][0]['steps'][0]['argv'] = []
+    vary _tmp_assign := []
+    # py-with: pytest.raises(ManifestError)
+    make _ := validate_manifest(value)
+}

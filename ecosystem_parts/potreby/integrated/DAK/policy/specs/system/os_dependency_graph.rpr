@@ -1,0 +1,336 @@
+# Reaper OS dependency graph policy.
+# Validates repository/package graph shape and runtime admission decisions.
+# It performs no network access, package installation, device access or synchronization.
+
+export craft contains_value(values, sought) {
+    when kind(values) != "list" {
+        yield false
+    }
+    vary found := false
+    each value in values {
+        when value == sought {
+            change found := true
+        }
+    }
+    yield found
+}
+
+export craft repository_valid(repository) {
+    when kind(repository) != "list" or size(repository) != 4 {
+        yield false
+    }
+    when kind(repository[0]) != "text" or repository[0] == "" {
+        yield false
+    }
+    when repository[1] != "core" and repository[1] != "drivers"
+        and repository[1] != "ui" and repository[1] != "snapshots"
+        and repository[1] != "extensions" {
+        yield false
+    }
+    when kind(repository[2]) != "number" or repository[2] <= 0
+        or repository[2] % 1 != 0 {
+        yield false
+    }
+    when repository[3] != "last_known_good" and repository[3] != "fallback_hal"
+        and repository[3] != "snapshot_replica" and repository[3] != "builtin"
+        and repository[3] != "sandbox_only" {
+        yield false
+    }
+    yield true
+}
+
+export craft repository_set_valid(repositories) {
+    when kind(repositories) != "list" or size(repositories) == 0
+        or size(repositories) > 32 {
+        yield false
+    }
+    vary seen_ids := []
+    vary seen_priorities := []
+    each repository in repositories {
+        when not repository_valid(repository) {
+            yield false
+        }
+        when contains_value(seen_ids, repository[0])
+            or contains_value(seen_priorities, repository[2]) {
+            yield false
+        }
+        change seen_ids := push(seen_ids, repository[0])
+        change seen_priorities := push(seen_priorities, repository[2])
+    }
+    yield true
+}
+
+export craft node_valid(node, repository_ids) {
+    when kind(node) != "list" or size(node) != 5 {
+        yield false
+    }
+    when kind(node[0]) != "text" or node[0] == ""
+        or kind(node[1]) != "text" or not contains_value(repository_ids, node[1]) {
+        yield false
+    }
+    when node[2] != "any" and node[2] != "desktop" and node[2] != "mobile" {
+        yield false
+    }
+    when node[3] != "foundation" and node[3] != "sync"
+        and node[3] != "ui" and node[3] != "extensions" {
+        yield false
+    }
+    when kind(node[4]) != "list" or size(node[4]) > 256 {
+        yield false
+    }
+    vary seen_dependencies := []
+    each dependency in node[4] {
+        when kind(dependency) != "text" or dependency == ""
+            or dependency == node[0] or contains_value(seen_dependencies, dependency) {
+            yield false
+        }
+        change seen_dependencies := push(seen_dependencies, dependency)
+    }
+    yield true
+}
+
+# Kahn-style bounded topological pass. A graph with unresolved nodes contains a cycle.
+export craft topological_order(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > 512 {
+        yield []
+    }
+    vary resolved := []
+    each iteration_index in range(0, size(nodes)) {
+        each node in nodes {
+            when not contains_value(resolved, node[0]) {
+                vary dependencies_ready := true
+                each dependency in node[4] {
+                    when not contains_value(resolved, dependency) {
+                        change dependencies_ready := false
+                    }
+                }
+                when dependencies_ready {
+                    change resolved := push(resolved, node[0])
+                }
+            }
+        }
+    }
+    yield resolved
+}
+
+export craft graph_acyclic(nodes) {
+    when kind(nodes) != "list" or size(nodes) == 0 {
+        yield false
+    }
+    yield size(topological_order(nodes)) == size(nodes)
+}
+
+export craft package_graph_valid(nodes, repository_ids) {
+    when kind(nodes) != "list" or size(nodes) == 0 or size(nodes) > 512
+        or kind(repository_ids) != "list" {
+        yield false
+    }
+    vary seen_ids := []
+    each node in nodes {
+        when not node_valid(node, repository_ids) {
+            yield false
+        }
+        when contains_value(seen_ids, node[0]) {
+            yield false
+        }
+        change seen_ids := push(seen_ids, node[0])
+    }
+    each node in nodes {
+        each dependency in node[4] {
+            when not contains_value(seen_ids, dependency) {
+                yield false
+            }
+        }
+    }
+    yield graph_acyclic(nodes)
+}
+
+export node_applies(node, target_role) {
+    when kind(node) != "list" or size(node) != 5
+        or (target_role != "desktop" and target_role != "mobile") {
+        yield false
+    }
+    yield node[2] == "any" or node[2] == target_role
+}
+
+export dependencies_satisfied(required, installed_ids) {
+    when kind(required) != "list" or kind(installed_ids) != "list" {
+        yield false
+    }
+    each dependency in required {
+        when not contains_value(installed_ids, dependency) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft mesh_admission(core_ready, hardware_ready, wal_ready, quic_ready) {
+    when kind(core_ready) != "boolean" or kind(hardware_ready) != "boolean"
+        or kind(wal_ready) != "boolean" or kind(quic_ready) != "boolean" {
+        yield "deny-invalid-readiness"
+    }
+    when not core_ready or not hardware_ready or not wal_ready or not quic_ready {
+        yield "wait-for-foundation"
+    }
+    yield "admit-mesh-policy-only"
+}
+
+export craft shell_admission(mesh_ready, vault_ready, viewport_ready, hal_ready) {
+    when kind(mesh_ready) != "boolean" or kind(vault_ready) != "boolean"
+        or kind(viewport_ready) != "boolean" or kind(hal_ready) != "boolean" {
+        yield "deny-invalid-readiness"
+    }
+    when not mesh_ready or not vault_ready or not viewport_ready or not hal_ready {
+        yield "wait-for-shell-dependencies"
+    }
+    yield "admit-shell-policy-only"
+}
+
+export craft offline_cache_decision(cache_policy, cache_available, signature_valid, integrity_valid) {
+    when kind(cache_available) != "boolean" or kind(signature_valid) != "boolean"
+        or kind(integrity_valid) != "boolean" {
+        yield "deny-invalid-cache-evidence"
+    }
+    when not cache_available {
+        when cache_policy == "sandbox_only" {
+            yield "keep-extensions-disabled"
+        }
+        yield "deny-cache-unavailable"
+    }
+    when not signature_valid {
+        yield "deny-cache-signature"
+    }
+    when not integrity_valid {
+        yield "quarantine-cache-integrity-failure"
+    }
+    when cache_policy == "last_known_good" {
+        yield "use-last-known-good"
+    }
+    when cache_policy == "fallback_hal" {
+        yield "use-fallback-hal"
+    }
+    when cache_policy == "snapshot_replica" {
+        yield "use-local-snapshot-replica"
+    }
+    when cache_policy == "builtin" {
+        yield "use-bundled-ui-components"
+    }
+    when cache_policy == "sandbox_only" {
+        yield "keep-extensions-sandboxed"
+    }
+    yield "deny-unknown-cache-policy"
+}
+
+export craft mobile_offload_decision(battery_soc, low_battery_threshold, throttled, link_status) {
+    when kind(battery_soc) != "number" or battery_soc < 0 or battery_soc > 100
+        or kind(low_battery_threshold) != "number" or low_battery_threshold < 0
+        or low_battery_threshold > 100 or kind(throttled) != "boolean" {
+        yield "deny-invalid-power-state"
+    }
+    when link_status != "online" and link_status != "degraded"
+        and link_status != "offline" and link_status != "unknown" {
+        yield "deny-invalid-link-status"
+    }
+    when battery_soc > low_battery_threshold and not throttled {
+        yield "keep-work-local"
+    }
+    when link_status == "online" {
+        yield "delegate-task-to-desktop-policy-only"
+    }
+    yield "queue-bounded-or-defer"
+}
+
+export craft mutation_valid(mutation) {
+    when kind(mutation) != "list" or size(mutation) != 5 {
+        yield false
+    }
+    when kind(mutation[0]) != "text" or mutation[0] == ""
+        or kind(mutation[1]) != "text"
+        or (mutation[1] != "SET" and mutation[1] != "INC" and mutation[1] != "DEL")
+        or kind(mutation[2]) != "text" or mutation[2] == "" {
+        yield false
+    }
+    when kind(mutation[3]) != "number" or mutation[3] <= 0
+        or mutation[3] % 1 != 0 or kind(mutation[4]) != "list"
+        or size(mutation[4]) > 64 {
+        yield false
+    }
+    vary actors := []
+    each component in mutation[4] {
+        when kind(component) != "list" or size(component) != 2
+            or kind(component[0]) != "text" or component[0] == ""
+            or kind(component[1]) != "number" or component[1] < 0
+            or component[1] % 1 != 0 or contains_value(actors, component[0]) {
+            yield false
+        }
+        change actors := push(actors, component[0])
+    }
+    yield true
+}
+
+export craft conflict_strategy(operation) {
+    when operation == "SET" {
+        yield "lww-lamport-ts-then-actor-id"
+    }
+    when operation == "INC" {
+        yield "pn-counter-per-actor-component"
+    }
+    when operation == "DEL" {
+        yield "tombstone-until-ack-frontier"
+    }
+    yield "deny-unknown-mutation"
+}
+
+export craft snapshot_admission(snapshot_sealed, integrity_valid, capability_granted, free_space_sufficient, lsn_monotonic, vector_clock_valid) {
+    when kind(snapshot_sealed) != "boolean" or kind(integrity_valid) != "boolean"
+        or kind(capability_granted) != "boolean" or kind(free_space_sufficient) != "boolean"
+        or kind(lsn_monotonic) != "boolean" or kind(vector_clock_valid) != "boolean" {
+        yield "deny-invalid-snapshot-evidence"
+    }
+    when not snapshot_sealed or not integrity_valid {
+        yield "quarantine-unsealed-or-invalid-snapshot"
+    }
+    when not capability_granted {
+        yield "deny-session-capability"
+    }
+    when not free_space_sufficient {
+        yield "deny-insufficient-local-space"
+    }
+    when not lsn_monotonic or not vector_clock_valid {
+        yield "deny-inconsistent-history"
+    }
+    yield "admit-snapshot-plan-only"
+}
+
+export craft ack_decision(ack_session, expected_session, ack_lsn, committed_lsn, ack_authenticated, ack_durable) {
+    when kind(ack_session) != "text" or ack_session == ""
+        or ack_session != expected_session {
+        yield "deny-ack-session-mismatch"
+    }
+    when kind(ack_lsn) != "number" or kind(committed_lsn) != "number"
+        or ack_lsn <= 0 or ack_lsn % 1 != 0 or committed_lsn < 0
+        or committed_lsn % 1 != 0 or ack_lsn > committed_lsn {
+        yield "deny-ack-outside-committed-range"
+    }
+    when kind(ack_authenticated) != "boolean" or not ack_authenticated {
+        yield "deny-unauthenticated-ack"
+    }
+    when kind(ack_durable) != "boolean" {
+        yield "deny-invalid-ack-durability"
+    }
+    when not ack_durable {
+        yield "persist-ack-before-outbox-prune"
+    }
+    yield "acknowledge-idempotently"
+}
+
+export craft extension_boot_action(extension_ready) {
+    when kind(extension_ready) != "boolean" {
+        yield "deny-invalid-extension-state"
+    }
+    when not extension_ready {
+        yield "continue-core-boot-without-extension"
+    }
+    yield "admit-extension-sandbox-policy-only"
+}

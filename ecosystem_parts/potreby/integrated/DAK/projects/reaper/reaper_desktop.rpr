@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper_desktop.py
+# Target language: Reaper (.rpr)
+
+# py-import: from reaper.desktop import main
+# py-stmt: raise SystemExit(main())

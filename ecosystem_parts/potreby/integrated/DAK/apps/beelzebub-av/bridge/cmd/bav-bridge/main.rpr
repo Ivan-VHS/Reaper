@@ -1,0 +1,143 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/cmd/bav-bridge/main.go
+# Target language: Reaper (.rpr)
+
+# go: package main
+
+# go: import (
+    # go: "crypto/rand"
+    # go: "encoding/base64"
+    # go: "errors"
+    # go: "fmt"
+    # go: "net"
+    # go: "os"
+    # go: "os/signal"
+    # go: "path/filepath"
+    # go: "runtime"
+    # go: "strings"
+    # go: "syscall"
+    # go: "time"
+
+    # go: "github.com/ivan-vhs/duckos-beelzebub-av-bridge/internal/server"
+    # go: "github.com/ivan-vhs/duckos-beelzebub-av-bridge/internal/store"
+# go: )
+
+craft main() {
+    # go: if len(os.Args) > 1 && os.Args[1] == "--version" {
+        emit "Beelzebub AV bridge 1.0.0"
+        yield nothing
+    }
+    # go: if len(os.Args) > 1 && os.Args[1] != "serve" {
+        # go: fmt.Fprintln(os.Stderr, "usage: bav-bridge [serve|--version]")
+        # go: os.Exit(2)
+    }
+    # go: if err := run(); err != nil {
+        # go: fmt.Fprintln(os.Stderr, "bav-bridge:", err)
+        # go: os.Exit(1)
+    }
+}
+
+craft run() {
+    # go: dataDir, err := dataDirectory()
+    # go: if err != nil { return err }
+    # go: if err := os.MkdirAll(dataDir, 0o700); err != nil { return fmt.Errorf("create BAV data directory: %w", err) }
+    # go: if err := rejectSymlink(dataDir); err != nil { return err }
+    # go: if runtime.GOOS != "windows" { if err := os.Chmod(dataDir, 0o700); err != nil { return err } }
+    # go: token, tokenPath, err := loadOrCreateToken(filepath.Join(dataDir, "ingest.token"))
+    # go: if err != nil { return err }
+    # go: storePath := filepath.Join(dataDir, "events")
+    # go: events, err := store.New(storePath, filepath.Join(dataDir, "signatures.local"))
+    # go: if err != nil { return err }
+    # go: address := os.Getenv("BAV_EVENT_ADDR")
+    # go: if address == "" { address = "127.0.0.1:9777" }
+    # go: if err := requireLoopback(address); err != nil { return err }
+    # go: intake, err := server.New(server.Config{Address: address, Token: token, Store: events})
+    # go: if err != nil { return err }
+
+    # go: fmt.Printf("Beelzebub AV event bridge listening on %s\n", address)
+    # go: fmt.Printf("Event log directory: %s\n", storePath)
+    # go: fmt.Printf("Configure Beelzebub auth-token from: %s\n", tokenPath)
+    emit "Raw credentials, cookies, headers, commands and request bodies are not persisted."
+
+    # go: serverErrors := make(chan error, 1)
+    # go: go func() { serverErrors <- intake.ListenAndServe() }()
+    # go: signals := make(chan os.Signal, 1)
+    # go: signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+    # go: select {
+    # go: case signal := <-signals:
+        # go: fmt.Printf("Shutting down after %s\n", signal)
+        yield intake.Shutdown(5 * time.Second)
+    # go: case err := <-serverErrors:
+        # go: if errors.Is(err, net.ErrClosed) { return nil }
+        yield err
+    }
+}
+
+craft dataDirectory() {
+    # go: if configured := strings.TrimSpace(os.Getenv("BAV_DATA_DIR")); configured != "" { return filepath.Abs(configured) }
+    # go: if runtime.GOOS == "windows" {
+        # go: base := os.Getenv("LOCALAPPDATA")
+        # go: if base == "" {
+            # go: home, err := os.UserHomeDir()
+            # go: if err != nil { return "", err }
+            # go: base = filepath.Join(home, "AppData", "Local")
+        }
+        yield filepath.Join(base, "DuckOS", "BeelzebubAV"), nothing
+    }
+    # go: base := os.Getenv("XDG_DATA_HOME")
+    # go: if base == "" {
+        # go: home, err := os.UserHomeDir()
+        # go: if err != nil { return "", err }
+        # go: base = filepath.Join(home, ".local", "share")
+    }
+    yield filepath.Join(base, "duckos", "beelzebub-av"), nothing
+}
+
+craft loadOrCreateToken(filename) {
+    # go: if supplied := os.Getenv("BAV_EVENT_TOKEN"); supplied != "" {
+        # go: if len(supplied) < 32 || len(supplied) > 4096 { return "", "", errors.New("BAV_EVENT_TOKEN must contain between 32 and 4096 characters") }
+        yield supplied, "environment variable BAV_EVENT_TOKEN", nothing
+    }
+    # go: if err := rejectExistingSymlink(filename); err != nil { return "", "", err }
+    # go: if info, err := os.Lstat(filename); err == nil && info.Size() > 4096 {
+        yield "", "", errors.New("existing ingest.token exceeds 4096 bytes")
+    # go: } else if err != nil && !os.IsNotExist(err) {
+        yield "", "", err
+    }
+    # go: if data, err := os.ReadFile(filename); err == nil {
+        # go: token := strings.TrimSpace(string(data))
+        # go: if len(token) < 32 { return "", "", errors.New("existing ingest.token is invalid; remove it and restart to rotate") }
+        yield token, filename, nothing
+    # go: } else if !os.IsNotExist(err) { return "", "", err }
+    # go: seed := make([]byte, 32)
+    # go: if _, err := rand.Read(seed); err != nil { return "", "", fmt.Errorf("generate BAV token: %w", err) }
+    # go: token := base64.RawURLEncoding.EncodeToString(seed)
+    # go: file, err := os.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+    # go: if err != nil {
+        # go: if os.IsExist(err) { return loadOrCreateToken(filename) }
+        yield "", "", err
+    }
+    # go: if _, err := file.WriteString(token + "\n"); err != nil { file.Close(); os.Remove(filename); return "", "", err }
+    # go: if err := file.Sync(); err != nil { file.Close(); os.Remove(filename); return "", "", err }
+    # go: if err := file.Close(); err != nil { return "", "", err }
+    yield token, filename, nothing
+}
+
+craft requireLoopback(address) {
+    # go: host, _, err := net.SplitHostPort(address)
+    # go: if err != nil { return fmt.Errorf("invalid BAV listen address: %w", err) }
+    # go: ip := net.ParseIP(host)
+    # go: if ip == nil || !ip.IsLoopback() { return errors.New("BAV event receiver may bind to loopback addresses only") }
+    yield nothing
+}
+craft rejectSymlink(path) {
+    # go: info, err := os.Lstat(path)
+    # go: if err != nil { return err }
+    # go: if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() { return fmt.Errorf("path must be a real directory: %s", path) }
+    yield nothing
+}
+craft rejectExistingSymlink(path) {
+    # go: info, err := os.Lstat(path)
+    # go: if err != nil { if os.IsNotExist(err) { return nil }; return err }
+    # go: if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() { return fmt.Errorf("refusing non-regular file: %s", path) }
+    yield nothing
+}

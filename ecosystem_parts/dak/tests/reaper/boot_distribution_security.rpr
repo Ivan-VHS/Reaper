@@ -1,0 +1,115 @@
+# Reaper conformance tests for Duck boot/distribution/security policy v1.
+import "system/programs/reaper/boot_distribution_security.rpr" as boot_security
+
+make valid_digest := [
+    "sha256",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    true,
+    "authenticated-verifier"
+]
+make valid_image := ["iso9660", "x86_64", 1048576, valid_digest, "verified"]
+
+assert(boot_security["checksum_record_valid"](valid_digest), "accept authenticated SHA-256 evidence")
+assert(boot_security["image_record_valid"](valid_image), "accept verified x86_64 ISO descriptor")
+assert(boot_security["image_admission"](valid_image)[0] == "boot-image-plan-only",
+    "image admission remains a plan")
+assert(boot_security["boot_path_admission"]("limine", ["uefi", "x86_64", false])[0] == "active-boot-path-plan-only",
+    "Limine is the active DAK boot path")
+assert(boot_security["boot_path_admission"]("grub", ["bios", "x86_64", false])[0] == "external-boot-entry-plan-only",
+    "external loaders are menu plans only")
+assert(boot_security["boot_path_admission"]("limine", ["uefi", "x86_64", true])[0] == "NOT-QUALIFIED",
+    "Secure Boot is not advertised as qualified")
+assert(not boot_security["checksum_record_valid"](["md5", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true, "authenticated-verifier"]),
+    "reject MD5 as the release-image digest")
+
+make uefi_layout := [
+    ["esp", "esp", 1048576, 104857600],
+    ["system_a", "system_a", 105906176, 1073741824],
+    ["system_b", "system_b", 1179648000, 1073741824],
+    ["recovery", "recovery", 2253399824, 536870912],
+    ["userdata", "userdata", 2790260736, 1073741824]
+]
+make disk_bytes := 10737418240
+
+assert(boot_security["partition_layout_valid"](uefi_layout, disk_bytes, "uefi", "gpt"),
+    "accept sorted non-overlapping UEFI GPT A/B recovery layout")
+assert(not boot_security["partition_layout_valid"](uefi_layout, disk_bytes, "uefi", "mbr"),
+    "reject UEFI with MBR")
+assert(not boot_security["partition_layout_valid"]([
+    ["esp", "esp", 1048576, 104857600],
+    ["system_a", "system_a", 105906176, 1073741824],
+    ["system_b", "system_b", 105906176, 1073741824],
+    ["recovery", "recovery", 2253399824, 536870912]
+], disk_bytes, "uefi", "gpt"), "reject overlapping partitions")
+
+make uefi_target := ["disk-test-0", "x86_64", disk_bytes, 512, "gpt", "uefi", true]
+assert(boot_security["installer_target_valid"](uefi_target), "accept valid UEFI install target")
+assert(boot_security["installer_admission"](uefi_target, valid_image, "ready", uefi_layout)[0] == "install-plan-only",
+    "installer returns a non-destructive plan")
+assert(boot_security["installer_admission"](
+    ["disk-test-0", "x86_64", disk_bytes, 512, "gpt", "uefi", false],
+    valid_image, "ready", uefi_layout
+)[0] == "DENY", "reject installation without operator consent")
+assert(boot_security["installer_commit_admission"]("ready-to-commit", true, true, "ready", "healthy", true)
+    == "native-installer-adapter-required", "never commits without native installer provider")
+
+assert(boot_security["hardware_snapshot_valid"](
+    ["x86_64", 8, 17179869184, "nvme", 512, "uefi"]
+), "accept bounded hardware inventory")
+assert(not boot_security["hardware_snapshot_valid"](
+    ["x86_64", 0, 17179869184, "nvme", 512, "uefi"]
+), "reject zero logical CPUs")
+
+assert(boot_security["network_interface_valid"](
+    ["eth0", "ethernet", 1500, "dhcp", true, "doh"]
+), "accept valid network interface snapshot")
+assert(not boot_security["network_interface_valid"](
+    ["eth0", "ethernet", 100, "dhcp", true, "doh"]
+), "reject invalid MTU")
+
+make firewall_good := [
+    "drop",
+    [
+        ["egress", "tcp", 443, "accept"],
+        ["egress", "udp", 53, "accept"],
+        ["ingress", "icmp", 0, "drop"]
+    ]
+]
+make firewall_bad := ["accept", [["ingress", "tcp", 22, "accept"]]]
+make firewall_duplicate := ["drop", [
+    ["egress", "tcp", 443, "accept"],
+    ["egress", "tcp", 443, "accept"]
+]]
+assert(boot_security["firewall_snapshot_valid"](firewall_good), "accept deny-by-default firewall snapshot")
+assert(not boot_security["firewall_snapshot_valid"](firewall_bad), "reject allow-by-default firewall")
+assert(not boot_security["firewall_snapshot_valid"](firewall_duplicate), "reject duplicate firewall rules")
+assert(boot_security["firewall_policy_admission"](firewall_good)[0] == "firewall-plan-only",
+    "firewall policy does not claim live enforcement")
+
+make scan_none := ["no-finding", "none", true, true, true]
+make scan_suspicious := ["suspicious", "heuristic", true, true, true]
+make scan_malicious := ["malicious", "engine-confirmed", true, true, true]
+assert(boot_security["antivirus_decision"](scan_none)[0] == "no-local-match",
+    "no-match does not mean globally clean")
+assert(boot_security["antivirus_decision"](scan_suspicious)[0] == "review-required",
+    "heuristics remain advisory")
+assert(boot_security["antivirus_decision"](scan_malicious)[0] == "confirmed-threat-review",
+    "confirmed verdict requires review")
+assert(boot_security["antivirus_quarantine_admission"](
+    "confirmed-threat-review", true, true, true, false, true
+) == "require-operator-approval", "quarantine requires operator approval")
+assert(boot_security["antivirus_quarantine_admission"](
+    "confirmed-threat-review", true, true, true, true, false
+) == "DENY-capability-missing", "quarantine requires explicit capability")
+assert(not boot_security["antivirus_may_grant_execution"](), "scan never grants execution")
+
+assert(boot_security["recovery_restore_admission"](true, true, true, true)
+    == "native-recovery-adapter-required", "restore remains behind native adapter")
+assert(boot_security["recovery_restore_admission"](false, true, true, true)
+    == "DENY-snapshot-not-verified", "reject unverified restore snapshot")
+assert(boot_security["boot_transaction_transition"]("staged", "boot-tested"),
+    "allow boot test after staging")
+assert(not boot_security["boot_transaction_transition"]("planned", "committed"),
+    "reject direct commit from planned state")
+
+emit "DUCK_BOOT_DISTRIBUTION_SECURITY_V1:PASS"

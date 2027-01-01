@@ -1,0 +1,218 @@
+# POTREBY combat calibration v1.
+# All gameplay values are integer 60 Hz ticks or abstract arena units.
+# Audio is represented as event metadata only; PCM synthesis belongs to VentuSample.
+
+export craft calibration_version() {
+    yield "potreby.combat-calibration.v1"
+}
+
+export craft bounded_integer(value, minimum, maximum) {
+    vary result := value
+    when result < minimum { change result := minimum }
+    when result > maximum { change result := maximum }
+    yield result
+}
+
+export craft simulation_rate_hz() {
+    yield 60
+}
+
+# Return [frame_zero, startup_end, active_end, recovery_end].
+# Recovery is gently shortened only at high combo/style states; startup and
+# active windows remain exact to preserve move identity and frame readability.
+export craft adaptive_frame_tuning(action, combo_count, meter, stamina) {
+    make combo_bonus := bounded_integer(combo_count, 0, 8) * 6
+    make meter_bonus := bounded_integer(meter, 0, 100) // 8
+    vary stamina_penalty := 0
+    when stamina < 20 { change stamina_penalty := 30 }
+    when stamina >= 20 and stamina < 40 { change stamina_penalty := 15 }
+    vary recovery_scale_permille := 1000 - combo_bonus - meter_bonus + stamina_penalty
+    change recovery_scale_permille := bounded_integer(recovery_scale_permille, 940, 1030)
+    yield [1000, 1000, recovery_scale_permille]
+}
+
+export craft frame_modifiers(action, combo_count, meter) {
+    yield adaptive_frame_tuning(action, combo_count, meter, 100)
+}
+
+export craft move_timeline(move, action, combo_count, meter, stamina) {
+    make modifiers := adaptive_frame_tuning(action, combo_count, meter, stamina)
+    make startup_frames := move[2]
+    make active_frames := move[3]
+    vary recovery_frames := (move[4] * modifiers[2] + 999) // 1000
+    when recovery_frames < 1 { change recovery_frames := 1 }
+    make active_end := startup_frames + active_frames
+    yield [0, startup_frames, active_end, active_end + recovery_frames]
+}
+
+# Phase codes: 0=startup, 1=active, 2=recovery, 3=complete.
+export craft frame_phase(move, action, combo_count, meter, stamina, local_frame) {
+    make timeline := move_timeline(move, action, combo_count, meter, stamina)
+    when local_frame < timeline[1] { yield 0 }
+    when local_frame < timeline[2] { yield 1 }
+    when local_frame < timeline[3] { yield 2 }
+    yield 3
+}
+
+# Legacy hitboxes remain a compatibility layer; the dynamic target extension
+# is additive and bounded so existing move tables stay valid.
+export craft dynamic_hurtbox_extension(defender_state, action) {
+    when defender_state == "walk" { yield 8 }
+    when defender_state == "attack" { yield 10 }
+    when defender_state == "hitstun" { yield 6 }
+    when defender_state == "block" { yield 4 }
+    when defender_state == "blockstun" { yield 3 }
+    yield 0
+}
+
+export craft legacy_hitbox_hook(base_range, defender_state, action) {
+    vary legacy_extension := 0
+    when action == 1 { change legacy_extension := 2 }
+    when action == 2 { change legacy_extension := 4 }
+    when action == 3 { change legacy_extension := 6 }
+    make target_extension := dynamic_hurtbox_extension(defender_state, action)
+    yield bounded_integer(base_range + legacy_extension + target_extension, 0, 320)
+}
+
+# Segment rows: [id, local_x, local_y, half_width, half_height].
+# Coordinates are abstract arena units for host-side hit/hurtbox visualization.
+export craft body_segments(fighter_state) {
+    when fighter_state == "block" or fighter_state == "blockstun" {
+        yield [
+            [0, 0, 44, 16, 18],
+            [1, 0, 6, 28, 34],
+            [2, 0, -34, 27, 18],
+            [3, 22, 18, 30, 12]
+        ]
+    }
+    when fighter_state == "attack" {
+        yield [
+            [0, 0, 44, 16, 18],
+            [1, 0, 6, 26, 34],
+            [2, 0, -34, 27, 18],
+            [3, 34, 16, 34, 12]
+        ]
+    }
+    yield [
+        [0, 0, 44, 16, 18],
+        [1, 0, 6, 24, 32],
+        [2, 0, -34, 26, 17]
+    ]
+}
+
+export craft micro_cancel_window(current_action, pressed_action, meter, stamina) {
+    when pressed_action <= 0 or pressed_action > 3 { yield 0 }
+    when stamina < 6 { yield 0 }
+    when pressed_action == 3 and meter < 1 { yield 0 }
+    when current_action == 2 and pressed_action == 3 { yield 1 }
+    when current_action == 3 { yield 2 }
+    yield 2
+}
+
+# Hitstop is measured in simulation ticks, never render frames or milliseconds.
+export craft transient_hitstop(action, guarded, damage) {
+    when guarded { yield 2 }
+    when action == 1 { yield 4 }
+    when action == 2 {
+        when damage >= 100 { yield 7 }
+        yield 6
+    }
+    when action == 3 {
+        when damage >= 120 { yield 9 }
+        yield 8
+    }
+    yield 4
+}
+
+# Bounded style/hype factor in permille; the multiplier cannot exceed 1.044x.
+export craft style_hype_multiplier(combo_count, meter) {
+    make combo_bonus := bounded_integer(combo_count, 0, 8) * 5
+    make meter_bonus := bounded_integer(meter, 0, 100) // 25
+    yield bounded_integer(1000 + combo_bonus + meter_bonus, 1000, 1044)
+}
+
+# Horizontal displacement and apex are host presentation metadata, in arena units.
+export craft launch_vector(action, facing, damage, guarded) {
+    vary horizontal := 0
+    vary apex := 0
+    when guarded {
+        change horizontal := 6
+        change apex := 3
+    }
+    when not guarded and action == 1 {
+        change horizontal := 22
+        change apex := 14
+    }
+    when not guarded and action == 2 {
+        change horizontal := 38
+        change apex := 34
+    }
+    when not guarded and action == 3 {
+        change horizontal := 54
+        change apex := 48
+    }
+    when damage >= 120 and not guarded {
+        change apex := apex + 8
+    }
+    yield [facing * horizontal, apex]
+}
+
+# Profile row: [schema_version, profile_id, sub_hz, transient_ms, tail_ms, sub_gain_permille].
+# profile_id 1=light, 2=heavy, 3=special, 4=guard.
+export craft impact_waveform(action, guarded, damage) {
+    when guarded { yield [1, 4, 32, 4, 95, 160] }
+    when action == 1 { yield [1, 1, 32, 8, 125, 300] }
+    when action == 2 {
+        when damage >= 100 { yield [1, 2, 32, 5, 245, 880] }
+        yield [1, 2, 32, 6, 220, 820]
+    }
+    when action == 3 { yield [1, 3, 32, 4, 285, 920] }
+    yield [1, 1, 32, 8, 125, 300]
+}
+
+# Host-facing record; the tick comes from the authoritative simulation clock.
+# No WAV, device handle or audio callback crosses this gameplay boundary.
+export craft make_hit_feedback_event(tick_index, attacker, defender_before, defender_after) {
+    make action := attacker[10]
+    make damage := bounded_integer(defender_before[5] - defender_after[5], 0, 2000)
+    make guarded := defender_after[8] == "blockstun"
+    make hitstop := transient_hitstop(action, guarded, damage)
+    make launch := launch_vector(action, attacker[4], damage, guarded)
+    make waveform := impact_waveform(action, guarded, damage)
+    yield [
+        1, tick_index, attacker[0], defender_before[0], action, damage, guarded,
+        hitstop, launch[0], launch[1], waveform[1], waveform[2], waveform[3],
+        waveform[4], waveform[5], body_segments(defender_after[8])
+    ]
+}
+
+# Deterministic candidate sequence for the CPU director. Distances are arena units.
+export craft heuristic_combo_synthesis(distance, combo_count, meter, difficulty, special_cost) {
+    when difficulty >= 3 and meter >= special_cost and distance <= 154 {
+        yield [3, 2, 1]
+    }
+    when difficulty >= 2 and combo_count > 0 and combo_count % 2 == 1 and distance <= 112 {
+        yield [2, 1]
+    }
+    when distance <= 78 { yield [1] }
+    yield []
+}
+
+# A deterministic integer pattern step. Hosts can request successive steps by
+# feeding the prior step index/seed; no wall clock or floating RNG enters play.
+export craft procedural_pattern_synthesis(seed, combo_count, difficulty, meter, special_cost) {
+    make normalized_seed := bounded_integer(seed, 1, 2147483647)
+    make combo_phase := bounded_integer(combo_count, 0, 8)
+    make pressure := bounded_integer(difficulty, 1, 3)
+    make value := (normalized_seed * 48271 + (combo_phase + 1) * 69621 +
+                   pressure * 97 + bounded_integer(meter, 0, 100) * 31) % 2147483647
+    when pressure >= 3 and meter >= special_cost and value % 5 == 0 { yield 3 }
+    when pressure >= 2 and value % 3 == 0 { yield 2 }
+    yield 1
+}
+
+export craft ai_combo_director(distance, combo_count, meter, difficulty, special_cost) {
+    make sequence := heuristic_combo_synthesis(distance, combo_count, meter, difficulty, special_cost)
+    when (sequence :: size()) > 0 { yield sequence[0] }
+    yield 0
+}

@@ -1,0 +1,8 @@
+# Compile this Reaper request to JSON before invoking the infrastructure host.
+import "../src/dind_hybrid_anime.rpr" as hybrid
+
+make request := hybrid["hybrid_anime_request"]()
+assert(request["schema"] == "dind.hybrid_anime_request.v1", "hybrid request schema must be stable")
+assert(len(request["characters"]) > 0, "identity bible must not be empty")
+assert(len(request["shots"]) > 0, "shot plan must not be empty")
+emit json_encode(request)

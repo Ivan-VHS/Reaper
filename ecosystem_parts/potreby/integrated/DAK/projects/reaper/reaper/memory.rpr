@@ -1,0 +1,150 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/memory.py
+# Target language: Reaper (.rpr)
+
+# Tracked heap and lexical allocation regions for the reference runtime.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Iterable
+# py-import: from .errors import ReaperRuntimeError
+# class HeapLimitError(ReaperRuntimeError)
+# pass
+# class RegionError(ReaperRuntimeError)
+# pass
+# class Allocation
+# py-ann: value: Any
+# py-ann: size: int
+# py-ann: region: int
+# class MemoryManager
+# Tracks mutable runtime allocations and releases unreachable heap roots.
+#
+#     Python remains the host allocator; this manager supplies a deterministic
+#     Reaper heap ledger, root tracing, an allocation ceiling and explicit regions.
+#
+craft MemoryManager____init__(self, max_heap_bytes) {
+    if (max_heap_bytes < 1) {
+        # py-stmt: raise ValueError('max_heap_bytes must be positive')
+    }
+    # py-assign: self.max_heap_bytes = max_heap_bytes
+    vary _tmp_assign := max_heap_bytes
+    # py-ann: self.allocations: dict[int, Allocation] = {}
+    # py-ann: self.regions: list[int] = [0]
+    # py-assign: self._next_region = 1
+    change _tmp_assign := 1
+}
+
+# @property
+craft MemoryManager__used_bytes(self) {
+    yield sum("(item.size for item in self.allocations.values())")
+}
+
+craft MemoryManager__track(self, value) {
+    make pending := [value]
+    make visited := set()
+    while pending {
+        make current := pending["pop"]()
+        if (not isinstance(current, [list, dict, bytearray])) {
+            continue
+        }
+        make identity := id(current)
+        if ((identity in visited) or (identity in self["allocations"])) {
+            continue
+        }
+        make _ := visited["add"](identity)
+        make size := sys["getsizeof"](current)
+        if ((self["used_bytes"] + size) > self["max_heap_bytes"]) {
+            # py-stmt: raise HeapLimitError(f'Reaper heap limit ({self.max_heap_bytes} bytes) exceeded')
+        }
+        # py-assign: self.allocations[identity] = Allocation(current, size, self.regions[-1])
+        vary _tmp_assign := Allocation(current, size, self["regions"][(-1)])
+        if isinstance(current, dict) {
+            make _ := pending["extend"](current["keys"]())
+            make _ := pending["extend"](current["values"]())
+        } else {
+            if isinstance(current, list) {
+                make _ := pending["extend"](current)
+            }
+        }
+    }
+    yield value
+}
+
+craft MemoryManager__begin_region(self) {
+    make token := self["_next_region"]
+    # py-aug: self._next_region += 1
+    make _ := self["regions"]["append"](token)
+    yield token
+}
+
+craft MemoryManager__end_region(self, token, roots) {
+    if ((len(self["regions"]) == 1) or (self["regions"][(-1)] != token)) {
+        # py-stmt: raise RegionError('regions must be closed in last-in, first-out order')
+    }
+    make reachable := self["_reachable_ids"](roots)
+    make live := "[identity for identity, item in self.allocations.items() if item.region == token and identity in reachable]"
+    if live {
+        # py-stmt: raise RegionError(f'cannot close region {token}: {len(live)} allocation(s) are still reachable')
+    }
+    make doomed := "[identity for identity, item in self.allocations.items() if item.region == token]"
+    each identity in doomed {
+        make _ := self["allocations"]["pop"](identity, nothing)
+    }
+    make _ := self["regions"]["pop"]()
+    yield len(doomed)
+}
+
+craft MemoryManager__collect(self, roots) {
+    make reachable := self["_reachable_ids"](roots)
+    make doomed := "[identity for identity in self.allocations if identity not in reachable]"
+    each identity in doomed {
+        make _ := self["allocations"]["pop"](identity, nothing)
+    }
+    yield len(doomed)
+}
+
+craft MemoryManager__stats(self) {
+    yield {"objects": len(self["allocations"]), "used_bytes": self["used_bytes"], "limit_bytes": self["max_heap_bytes"], "regions": (len(self["regions"]) - 1)}
+}
+
+craft MemoryManager___reachable_ids(self, roots) {
+    make marked := set()
+    make visited := set()
+    make pending := list(roots)
+    while pending {
+        make value := pending["pop"]()
+        make identity := id(value)
+        if (identity in visited) {
+            continue
+        }
+        make _ := visited["add"](identity)
+        make allocation := self["allocations"]["get"](identity)
+        if (allocation != nothing) {
+            make _ := marked["add"](identity)
+        }
+        if isinstance(value, dict) {
+            make _ := pending["extend"](value["keys"]())
+            make _ := pending["extend"](value["values"]())
+        } else {
+            if isinstance(value, [list, tuple, set, frozenset]) {
+                make _ := pending["extend"](value)
+            } else {
+                if (value["__class__"]["__name__"] == "Environment") {
+                    make _ := pending["extend"](getattr(value, "values", {})["values"]())
+                    make parent := getattr(value, "parent", nothing)
+                    if (parent != nothing) {
+                        make _ := pending["append"](parent)
+                    }
+                } else {
+                    if (hasattr(value, "value") and (value["__class__"]["__name__"] == "Binding")) {
+                        make _ := pending["append"](value["value"])
+                    } else {
+                        if (value["__class__"]["__name__"] in ["UserFunction", "BytecodeFunction"]) {
+                            make _ := pending["append"](value["closure"])
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield marked
+}

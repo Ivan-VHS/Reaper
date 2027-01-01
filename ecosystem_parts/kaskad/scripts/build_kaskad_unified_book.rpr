@@ -1,0 +1,62 @@
+# Converted from Python: scripts/build_kaskad_unified_book.py
+# Target language: Reaper (.rpr)
+
+# Build a review manuscript from the KASKAD-UCT canonical Markdown source.
+#
+# The generated DOCX/PDF are derived artifacts. Edit docs/KASKAD_UNIFIED_THEORY.md,
+# never the output files, then rebuild. The public book release remains a separate,
+# review-gated action.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := ((ROOT / "docs") / "KASKAD_UNIFIED_THEORY.md")
+make OUTPUT := ((ROOT / "book") / "build")
+make STEM := "KASKAD-UCT-Volume-02"
+craft require(command) {
+    make found := shutil["which"](command)
+    if (not found) {
+        # py-stmt: raise SystemExit(f'Required command not found: {command}')
+    }
+    yield found
+}
+
+craft validate() {
+    make _ := subprocess["run"]([sys["executable"], str(((ROOT / "scripts") / "validate_kaskad_uct.py"))], ROOT, true)
+}
+
+craft build() {
+    make pandoc := require("pandoc")
+    make libreoffice := require("libreoffice")
+    make _ := OUTPUT["mkdir"](true, true)
+    make docx := (OUTPUT / text(STEM) ++ ".docx")
+    make _ := subprocess["run"]([pandoc, str(SOURCE), "--from=markdown+raw_html+yaml_metadata_block", "--to=docx", "--standalone", "--resource-path", text((ROOT / "docs")) ++ ":" ++ text((ROOT / "assets")), "--output", str(docx)], ROOT, true)
+    make _ := subprocess["run"]([libreoffice, "--headless", "--convert-to", "pdf", "--outdir", str(OUTPUT), str(docx)], ROOT, true)
+    make pdf := (OUTPUT / text(STEM) ++ ".pdf")
+    if ((not docx["is_file"]()) or (docx["stat"]()["st_size"] < 20000)) {
+        # py-stmt: raise SystemExit('DOCX export did not produce a valid output.')
+    }
+    if ((not pdf["is_file"]()) or (pdf["stat"]()["st_size"] < 10000)) {
+        # py-stmt: raise SystemExit('PDF export did not produce a valid output.')
+    }
+    emit "Built: " ++ text(docx["relative_to"](ROOT))
+    emit "Built: " ++ text(pdf["relative_to"](ROOT))
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("mode", ["check", "build"])
+    make args := parser["parse_args"]()
+    make _ := validate()
+    if (args["mode"] == "build") {
+        make _ := build()
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

@@ -1,0 +1,88 @@
+# DIND AI generation job contracts.
+# A valid request describes work; only a qualified model adapter can execute it.
+import "dind_core.rpr" as core
+
+export make DIND_AI_REQUEST_SCHEMA := "dind.ai-request.v1"
+
+export craft dind_ai_kind_valid(kind_value) {
+    yield contains([
+        "image", "frame", "sequence", "video", "inbetween",
+        "style_reference", "upscale", "restoration"
+    ], kind_value)
+}
+
+export craft dind_ai_profile_valid(profile) {
+    yield contains([
+        "draft", "review", "production", "upscale_4k", "upscale_8k"
+    ], profile)
+}
+
+export craft dind_ai_request_new(state, request_id, shot_id, kind_value, model_id,
+                                 prompt, negative_prompt, seed, start_frame,
+                                 end_frame, reference_assets, consistency_id, profile) {
+    when not core["dind_state_valid"](state) { yield ["ERR", "project state is invalid"] }
+    when not core["dind_text_valid"](request_id, 96) or core["dind_id_exists"](state, request_id) {
+        yield ["ERR", "request id is invalid or already used"]
+    }
+    make shot := core["dind_find_record"](state[4], shot_id)
+    when shot == nothing { yield ["ERR", "referenced shot does not exist"] }
+    when not dind_ai_kind_valid(kind_value) { yield ["ERR", "unsupported AI generation kind"] }
+    when not core["dind_text_valid"](model_id, 160) { yield ["ERR", "model id is required"] }
+    when not core["dind_text_valid"](prompt, 12000) { yield ["ERR", "prompt is required and must stay within 12000 characters"] }
+    when kind(negative_prompt) != "text" or size(negative_prompt) > 12000 { yield ["ERR", "negative prompt must be text within 12000 characters"] }
+    when not core["dind_integer_valid"](seed, 0, 2147483647) { yield ["ERR", "seed must be an integer from 0 to 2147483647"] }
+    when not core["dind_integer_valid"](start_frame, shot[5], shot[5] + shot[6] - 1) {
+        yield ["ERR", "start frame is outside the shot"]
+    }
+    when not core["dind_integer_valid"](end_frame, start_frame + 1, shot[5] + shot[6]) {
+        yield ["ERR", "end frame must be exclusive and within the shot"]
+    }
+    when kind(reference_assets) != "list" { yield ["ERR", "reference assets must be a list of asset ids"] }
+    when not core["dind_text_valid"](consistency_id, 96) { yield ["ERR", "consistency id is required"] }
+    when not dind_ai_profile_valid(profile) { yield ["ERR", "unknown AI generation profile"] }
+
+    each asset_id in reference_assets {
+        when core["dind_find_record"](state[7], asset_id) == nothing {
+            yield ["ERR", "a reference asset does not exist in the project"]
+        }
+    }
+    make request := [
+        DIND_AI_REQUEST_SCHEMA, request_id, shot_id, kind_value, model_id,
+        prompt, negative_prompt, seed, start_frame, end_frame,
+        reference_assets, consistency_id, profile,
+        "queued_for_adapter", "not_generated"
+    ]
+    yield ["OK", request]
+}
+
+export craft dind_ai_request_valid(state, request) {
+    when kind(request) != "list" or size(request) != 15 { yield false }
+    when request[0] != DIND_AI_REQUEST_SCHEMA { yield false }
+    when not core["dind_text_valid"](request[1], 96) or not dind_ai_kind_valid(request[3]) { yield false }
+    when not core["dind_text_valid"](request[4], 160) or not core["dind_text_valid"](request[5], 12000) { yield false }
+    when kind(request[6]) != "text" or size(request[6]) > 12000 { yield false }
+    when not core["dind_integer_valid"](request[7], 0, 2147483647) { yield false }
+    when kind(request[8]) != "number" or kind(request[9]) != "number" or request[9] <= request[8] { yield false }
+    when kind(request[10]) != "list" or not core["dind_text_valid"](request[11], 96) { yield false }
+    when not dind_ai_profile_valid(request[12]) { yield false }
+    when request[13] != "queued_for_adapter" or request[14] != "not_generated" { yield false }
+    make shot := core["dind_find_record"](state[4], request[2])
+    when shot == nothing { yield false }
+    when request[8] < shot[5] or request[9] > shot[5] + shot[6] { yield false }
+    each asset_id in request[10] {
+        when core["dind_find_record"](state[7], asset_id) == nothing { yield false }
+    }
+    yield core["dind_state_valid"](state)
+}
+
+export craft dind_ai_capability_for_kind(kind_value) {
+    when kind_value == "image" or kind_value == "frame" or kind_value == "style_reference" { yield "ai.image.generate" }
+    when kind_value == "upscale" or kind_value == "restoration" { yield "ai.image.transform" }
+    yield "ai.video.generate"
+}
+
+export craft dind_ai_dispatch_ready(request, model_capabilities) {
+    when kind(request) != "list" or size(request) != 15 { yield false }
+    when not dind_ai_kind_valid(request[3]) { yield false }
+    yield contains(model_capabilities, dind_ai_capability_for_kind(request[3]))
+}

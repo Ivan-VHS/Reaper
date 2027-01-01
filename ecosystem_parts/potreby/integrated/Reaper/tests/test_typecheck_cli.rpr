@@ -1,0 +1,89 @@
+# Converted from Python: integrated/Reaper/tests/test_typecheck_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from reaper.cli import main
+# class StaticCheckCliTests(unittest.TestCase)
+craft StaticCheckCliTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.source = Path(self.temporary.name) / 'sample.rpr'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "sample.rpr")
+}
+
+craft StaticCheckCliTests__invoke(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make exit_code := main([arguments])
+    yield [exit_code, output["getvalue"]()]
+}
+
+craft StaticCheckCliTests__test_check_runs_type_analysis_by_default(self) {
+    make _ := self["source"]["write_text"]("make invalid := \"text\" * 2\n", "utf-8")
+    # py-assign: exit_code, output = self.invoke('--check', str(self.source))
+    vary _tmp_assign := self["invoke"]("--check", str(self["source"]))
+    make exit_code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](exit_code, 1)
+    make _ := self["assertIn"]("RPR-T0004", output)
+    make _ := self["assertIn"]("static checks", output)
+}
+
+craft StaticCheckCliTests__test_syntax_only_preserves_legacy_parser_check(self) {
+    make _ := self["source"]["write_text"]("make invalid := \"text\" * 2\n", "utf-8")
+    # py-assign: exit_code, output = self.invoke('--check', '--syntax-only', str(self.source))
+    vary _tmp_assign := self["invoke"]("--check", "--syntax-only", str(self["source"]))
+    make exit_code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](exit_code, 0)
+    make _ := self["assertIn"]("syntax is valid", output)
+    make _ := self["assertNotIn"]("RPR-T0004", output)
+}
+
+craft StaticCheckCliTests__test_json_mode_contains_type_diagnostics(self) {
+    make _ := self["source"]["write_text"]("emit \"text\" * 2\n", "utf-8")
+    # py-assign: exit_code, output = self.invoke('--check', '--json', str(self.source))
+    vary _tmp_assign := self["invoke"]("--check", "--json", str(self["source"]))
+    make exit_code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](exit_code, 1)
+    make result := json["loads"](output)
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["mode"], "static-check")
+    make _ := self["assertEqual"](result["diagnostics"][0]["code"], "RPR-T0004")
+    make _ := self["assertEqual"](result["summary"]["errors"], 1)
+}
+
+craft StaticCheckCliTests__test_json_syntax_only_skips_type_analysis(self) {
+    make _ := self["source"]["write_text"]("emit \"text\" * 2\n", "utf-8")
+    # py-assign: exit_code, output = self.invoke('--check', '--syntax-only', '--json', str(self.source))
+    vary _tmp_assign := self["invoke"]("--check", "--syntax-only", "--json", str(self["source"]))
+    make exit_code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](exit_code, 0)
+    make result := json["loads"](output)
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["mode"], "syntax-check")
+    make _ := self["assertEqual"](result["diagnostics"], [])
+}
+
+craft StaticCheckCliTests__test_valid_function_pipeline_passes(self) {
+    make _ := self["source"]["write_text"]("craft double(value) { yield value * 2 }\nmake values := [1, 2, 3] :: map(double)\nemit values\n", "utf-8")
+    # py-assign: exit_code, output = self.invoke('--check', str(self.source))
+    vary _tmp_assign := self["invoke"]("--check", str(self["source"]))
+    make exit_code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](exit_code, 0, output)
+    make _ := self["assertIn"]("supported types are valid", output)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

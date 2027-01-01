@@ -1,0 +1,20 @@
+# Potreby Gameplay RPR pack conformance.
+import "../reaper/gameplay_rpr_pack.rpr" as game
+import "../reaper/gameplay_animation_pack.rpr" as animation
+import "../reaper/gameplay_replay_pack.rpr" as replay
+assert(game["potreby_gameplay_pack_contract_valid"]())
+assert(game["potreby_gameplay_pack_profile_valid"](60, 2, true, false))
+assert(not game["potreby_gameplay_pack_profile_valid"](60, 2, true, true))
+assert(game["potreby_gameplay_pack_action_admissible"]("attack_light", 4))
+assert(not game["potreby_gameplay_pack_action_admissible"]("slide", 1))
+assert(not game["potreby_gameplay_pack_action_admissible"]("connect_server", 0))
+make axis := ["ivan", "idle", 8, 60, true, [[0, "pose", "idle"], [4, "footstep", "left"]]]
+make loom := ["mora", "guard", 12, 60, false, [[0, "pose", "guard"], [5, "effect", "fold"]]]
+assert(animation["potreby_gameplay_animation_clip_valid"](axis))
+assert(animation["potreby_gameplay_animation_clip_valid"](loom))
+assert(not animation["potreby_gameplay_animation_clip_valid"](["X", "idle", 8, 60, true, []]))
+assert(replay["potreby_gameplay_replay_profile_valid"](60, 2, true, false))
+make events := [[1, 0, 4, 1], [2, 2, 0, 2], [3, 3, 0, 3]]
+assert(replay["potreby_gameplay_replay_stream_valid"](events, 0))
+assert(not replay["potreby_gameplay_replay_stream_valid"]([[1, 0, 4, 2], [2, 1, 0, 1]], 0))
+emit "POTREBY_GAMEPLAY_RPR_PACK_V1:PASS"

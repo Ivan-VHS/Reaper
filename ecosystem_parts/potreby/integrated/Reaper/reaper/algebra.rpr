@@ -1,0 +1,410 @@
+# Converted from Python: integrated/Reaper/reaper/algebra.py
+# Target language: Reaper (.rpr)
+
+# Bounded, domain-neutral algebraic and structural operations for Reaper.
+#
+# These functions are pure: they do not access files, networks, clocks, processes,
+# devices, or other host capabilities. Runtime-facing work limits are supplied by
+# the interpreter.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from typing import Any
+make Number := bin_op("BitOr", int, float)
+craft _number(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{name} must be a number')
+    }
+    if (isinstance(value, float) and (not math["isfinite"](value))) {
+        # py-stmt: raise ValueError(f'{name} must be finite')
+    }
+    yield value
+}
+
+craft _finite(value, operation) {
+    if (isinstance(value, float) and (not math["isfinite"](value))) {
+        # py-stmt: raise ValueError(f'{operation} produced a non-finite result')
+    }
+    yield value
+}
+
+craft _numeric_sequence(values, name) {
+    if (not isinstance(values, [list, tuple, range])) {
+        # py-stmt: raise TypeError(f'{name} must be a list or range')
+    }
+    yield "[_number(value, f'{name} item') for value in values]"
+}
+
+craft opposite(value) {
+    yield (-_number(value))
+}
+
+craft multiply(left, right) {
+    yield _finite((_number(left, "left") * _number(right, "right")), "multiply()")
+}
+
+craft divide(left, right) {
+    make numerator := _number(left, "left")
+    make denominator := _number(right, "right")
+    if (denominator == 0) {
+        # py-stmt: raise ValueError('division by zero')
+    }
+    yield _finite((numerator / denominator), "divide()")
+}
+
+craft power(base, exponent) {
+    make base_value := _number(base, "base")
+    make exponent_value := _number(exponent, "exponent")
+    # py-try
+    make result := (base_value ** exponent_value)
+    # py-except (ArithmeticError, ValueError, TypeError)
+    # py-stmt: raise ValueError(f'power() failed: {error}') from error
+    if isinstance(result, complex) {
+        # py-stmt: raise ValueError('power() must produce a real number')
+    }
+    yield _finite(result, "power()")
+}
+
+craft root(value, degree) {
+    make number := _number(value)
+    make index := _number(degree, "degree")
+    if (index <= 0) {
+        # py-stmt: raise ValueError('degree must be greater than zero')
+    }
+    if (number < 0) {
+        if ((not isinstance(index, int)) or ((index % 2) == 0)) {
+            # py-stmt: raise ValueError('a negative value requires a positive odd whole-number degree')
+        }
+        yield _finite((-((-number) ** (1 / index))), "root()")
+    }
+    yield _finite((number ** (1 / index)), "root()")
+}
+
+craft logarithm(value, base) {
+    make number := _number(value)
+    make radix := _number(base, "base")
+    if (number <= 0) {
+        # py-stmt: raise ValueError('logarithm value must be greater than zero')
+    }
+    if ((radix <= 0) or (radix == 1)) {
+        # py-stmt: raise ValueError('logarithm base must be positive and not equal to one')
+    }
+    yield _finite(math["log"](number, radix), "logarithm()")
+}
+
+craft exponential(value, base) {
+    make exponent := _number(value)
+    make radix := _number(base, "base")
+    if (radix <= 0) {
+        # py-stmt: raise ValueError('exponential base must be greater than zero')
+    }
+    # py-try
+    yield _finite(math["pow"](radix, exponent), "exponential()")
+    # py-except OverflowError
+    # py-stmt: raise ValueError('exponential() result exceeds the numeric range') from error
+}
+
+craft replicate(value, count, max_items) {
+    if (isinstance(count, bool) or (not isinstance(count, int))) {
+        # py-stmt: raise TypeError('count must be a whole number')
+    }
+    if (count < 0) {
+        # py-stmt: raise ValueError('count cannot be negative')
+    }
+    if (count > max_items) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield "[value for _ in range(count)]"
+}
+
+craft reverse(values) {
+    if isinstance(values, str) {
+        yield values[slice_range(0, nothing)]
+    }
+    if (not isinstance(values, [list, tuple, range])) {
+        # py-stmt: raise TypeError('reverse() expects a list, text, or range')
+    }
+    yield list(reversed(values))
+}
+
+craft scale(values, factor) {
+    make items := _numeric_sequence(values)
+    make multiplier := _number(factor, "factor")
+    yield "[_finite(item * multiplier, 'scale()') for item in items]"
+}
+
+craft dot(left, right) {
+    make a := _numeric_sequence(left, "left vector")
+    make b := _numeric_sequence(right, "right vector")
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same length')
+    }
+    yield _finite(sum("(x * y for x, y in zip(a, b))"), "dot()")
+}
+
+craft distance(left, right) {
+    make a := _numeric_sequence(left, "left vector")
+    make b := _numeric_sequence(right, "right vector")
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same length')
+    }
+    yield _finite(math["hypot"](), "distance()")
+}
+
+craft differentiate(values, step) {
+    make samples := _numeric_sequence(values, "samples")
+    make interval := _number(step, "step")
+    if (interval == 0) {
+        # py-stmt: raise ValueError('step cannot be zero')
+    }
+    if (len(samples) < 2) {
+        # py-stmt: raise ValueError('differentiate() needs at least two samples')
+    }
+    yield "[_finite((right - left) / interval, 'differentiate()') for left, right in zip(samples, samples[1:])]"
+}
+
+craft integrate(values, step) {
+    # Return cumulative trapezoidal integrals, beginning at zero.
+    make samples := _numeric_sequence(values, "samples")
+    make interval := _number(step, "step")
+    if (interval == 0) {
+        # py-stmt: raise ValueError('step cannot be zero')
+    }
+    if (not samples) {
+        yield []
+    }
+    make result := [0]
+    vary total := 0
+    each _item in zip(samples, samples[slice_range(1, nothing)]) {
+        change total := _finite((total + (((left + right) * interval) / 2)), "integrate()")
+        make _ := result["append"](total)
+    }
+    yield result
+}
+
+craft accumulate(values, initial) {
+    make items := _numeric_sequence(values)
+    vary total := _number(initial, "initial")
+    make result := []
+    each item in items {
+        change total := _finite((total + item), "accumulate()")
+        make _ := result["append"](total)
+    }
+    yield result
+}
+
+craft differences(values) {
+    make items := _numeric_sequence(values)
+    yield "[_finite(right - left, 'differences()') for left, right in zip(items, items[1:])]"
+}
+
+craft quantize(value, step) {
+    make number := _number(value)
+    make quantum := _number(step, "step")
+    if (quantum <= 0) {
+        # py-stmt: raise ValueError('step must be greater than zero')
+    }
+    yield _finite((round((number / quantum)) * quantum), "quantize()")
+}
+
+craft normalize(values, mode) {
+    make items := "[float(item) for item in _numeric_sequence(values)]"
+    if (not isinstance(mode, str)) {
+        # py-stmt: raise TypeError('mode must be text')
+    }
+    if (mode == "minmax") {
+        if (not items) {
+            yield []
+        }
+        # py-assign: low, high = (min(items), max(items))
+        vary _tmp_assign := [min(items), max(items)]
+        make low := _tmp_assign[0]
+        make high := _tmp_assign[1]
+        make span := (high - low)
+        yield pick((span == 0), "[0.0 for _ in items]", "[(item - low) / span for item in items]")
+    }
+    if (mode == "unit") {
+        make norm := math["hypot"]()
+        yield pick((norm == 0), "[0.0 for _ in items]", "[item / norm for item in items]")
+    }
+    # py-stmt: raise ValueError("mode must be 'minmax' or 'unit'")
+}
+
+craft factorize(value, max_divisions) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError('factorize() expects a whole number')
+    }
+    if (value < 1) {
+        # py-stmt: raise ValueError('factorize() expects a positive integer')
+    }
+    vary remaining := value
+    make factors := []
+    vary divisions := 0
+    each divisor in [2, 3] {
+        while ((remaining % divisor) == 0) {
+            make _ := factors["append"](divisor)
+            change remaining := (remaining // divisor)
+        }
+    }
+    vary divisor := 5
+    vary increment := 2
+    while ((divisor * divisor) <= remaining) {
+        change divisions := (divisions + 1)
+        if (divisions > max_divisions) {
+            # py-stmt: raise ValueError('factorize() work limit exceeded')
+        }
+        if ((remaining % divisor) == 0) {
+            make _ := factors["append"](divisor)
+            change remaining := (remaining // divisor)
+        } else {
+            change divisor := (divisor + increment)
+            change increment := (6 - increment)
+        }
+    }
+    if (remaining > 1) {
+        make _ := factors["append"](remaining)
+    }
+    yield factors
+}
+
+craft flatten(values, max_items) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError('flatten() expects a nested list')
+    }
+    make result := []
+    make stack := list(reversed(values))
+    while stack {
+        make item := stack["pop"]()
+        if isinstance(item, [list, tuple]) {
+            make _ := stack["extend"](reversed(item))
+        } else {
+            make _ := result["append"](item)
+            if (len(result) > max_items) {
+                # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+            }
+        }
+    }
+    yield result
+}
+
+craft transpose(matrix, max_items) {
+    if (not isinstance(matrix, [list, tuple])) {
+        # py-stmt: raise TypeError('transpose() expects a matrix')
+    }
+    if (not matrix) {
+        yield []
+    }
+    if any("(not isinstance(row, (list, tuple)) for row in matrix)") {
+        # py-stmt: raise TypeError('matrix rows must be lists')
+    }
+    make columns := len(matrix[0])
+    if any("(len(row) != columns for row in matrix)") {
+        # py-stmt: raise ValueError('matrix must be rectangular')
+    }
+    if ((len(matrix) * columns) > max_items) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield "[[row[column] for row in matrix] for column in range(columns)]"
+}
+
+craft matrix_multiply(left, right, max_items, max_operations) {
+    if ((not isinstance(left, [list, tuple])) or (not isinstance(right, [list, tuple]))) {
+        # py-stmt: raise TypeError('matrix_multiply() expects two matrices')
+    }
+    if ((not left) or (not right)) {
+        # py-stmt: raise ValueError('matrices cannot be empty')
+    }
+    if any("(not isinstance(row, (list, tuple)) for row in (*left, *right))") {
+        # py-stmt: raise TypeError('matrix rows must be lists')
+    }
+    make left_columns := len(left[0])
+    make right_columns := len(right[0])
+    if ((left_columns == 0) or (right_columns == 0)) {
+        # py-stmt: raise ValueError('matrices cannot have empty rows')
+    }
+    if (any("(len(row) != left_columns for row in left)") or any("(len(row) != right_columns for row in right)")) {
+        # py-stmt: raise ValueError('matrices must be rectangular')
+    }
+    if (left_columns != len(right)) {
+        # py-stmt: raise ValueError('left matrix columns must match right matrix rows')
+    }
+    make output_cells := (len(left) * right_columns)
+    make operations := (output_cells * left_columns)
+    if (output_cells > max_items) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    if (operations > max_operations) {
+        # py-stmt: raise ValueError(f'matrix operation limit ({max_operations}) exceeded')
+    }
+    make a := "[[_number(value, 'matrix item') for value in row] for row in left]"
+    make b := "[[_number(value, 'matrix item') for value in row] for row in right]"
+    make result := []
+    each row in a {
+        make output_row := []
+        each column in range(right_columns) {
+            make total := sum("(row[index] * b[index][column] for index in range(left_columns))")
+            make _ := output_row["append"](_finite(total, "matrix_multiply()"))
+        }
+        make _ := result["append"](output_row)
+    }
+    yield result
+}
+
+craft unique(values, max_items) {
+    if (not isinstance(values, [list, tuple, range, str])) {
+        # py-stmt: raise TypeError('unique() expects a list, text, or range')
+    }
+    if (len(values) > max_items) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    make seen := set()
+    make result := []
+    each item in values {
+        if ((item != nothing) and (not isinstance(item, [bool, int, float, str]))) {
+            # py-stmt: raise TypeError('unique() supports only scalar values')
+        }
+        make key := [type(item), item]
+        if (not (key in seen)) {
+            make _ := seen["add"](key)
+            make _ := result["append"](item)
+        }
+    }
+    yield result
+}
+
+craft cartesian(left, right, max_items) {
+    if ((not isinstance(left, [list, tuple, range, str])) or (not isinstance(right, [list, tuple, range, str]))) {
+        # py-stmt: raise TypeError('cartesian() expects two sequences')
+    }
+    make size := (len(left) * len(right))
+    if (size > max_items) {
+        # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+    }
+    yield "[[a, b] for a in left for b in right]"
+}
+
+craft proliferate(choices, max_items) {
+    if (not isinstance(choices, [list, tuple])) {
+        # py-stmt: raise TypeError('proliferate() expects a list of choice sequences')
+    }
+    make sequences := []
+    vary total := 1
+    each choice in choices {
+        if (not isinstance(choice, [list, tuple, range, str])) {
+            # py-stmt: raise TypeError('each choice must be a sequence')
+        }
+        if (len(choice) > max_items) {
+            # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+        }
+        make values := list(choice)
+        change total := (total * len(values))
+        if (total > max_items) {
+            # py-stmt: raise ValueError(f'collection item limit ({max_items}) exceeded')
+        }
+        make _ := sequences["append"](values)
+    }
+    vary result := [[]]
+    each values in sequences {
+        change result := "[prefix + [value] for prefix in result for value in values]"
+    }
+    yield result
+}

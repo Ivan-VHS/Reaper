@@ -1,0 +1,11 @@
+import "desktop_view.rpr" as view
+
+assert(view["desktop_view_valid"](), "DAK desktop view model must validate")
+assert(size(view["desktop_surface_catalog"]()) == 13, "desktop shell exposes thirteen surface groups")
+assert(view["desktop_action_admission"]("window.focus", "window.focus", "window.focus", "user_session", false, true) == "dispatch-host-desktop-adapter", "window action routes to native host adapter")
+assert(view["desktop_action_admission"]("file.delete", "file.delete", "file.delete", "user_session", false, true) == "deny-confirmation", "file deletion requires confirmation")
+assert(view["desktop_action_admission"]("file.delete", "file.delete", "file.delete", "user_session", true, false) == "deny-host-unavailable", "missing desktop host fails closed")
+assert(view["desktop_action_admission"]("kernel.memory.write", "kernel.memory.write", "kernel.memory.write", "user_session", true, true) == "deny-privileged-effect", "desktop UI cannot write kernel memory")
+assert(view["desktop_action_admission"]("capability.bypass", "capability.bypass", "capability.bypass", "user_session", true, true) == "deny-privileged-effect", "desktop UI cannot bypass capabilities")
+assert(view["desktop_action_admission"]("system.poweroff", "system.poweroff", "system.poweroff", "kernel", true, true) == "deny-scope-or-capability", "desktop application cannot claim kernel scope")
+emit "DAK_DESKTOP_VIEW:PASS"

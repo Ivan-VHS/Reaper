@@ -1,0 +1,48 @@
+# Converted from Python: source-portfolio/Noi/rpr_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from functools import lru_cache
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MODULE_ROOT := Path(__file__)["resolve"]()["parent"]
+make SOURCE_ROOT := MODULE_ROOT["parents"][1]
+make PROJECT_ROOT := pick((SOURCE_ROOT / "reaper")["is_dir"](), SOURCE_ROOT, (MODULE_ROOT / "assets"))
+make CONTRACT_PATH := ((MODULE_ROOT / "assets") / "noi_pipeline_contract.v1.json")
+# @lru_cache(maxsize=1)
+craft load_contract() {
+    # Load the generated, versioned contract projection of the normative Reaper source.
+    make payload := json["loads"](CONTRACT_PATH["read_text"]("utf-8"))
+    if (payload["get"]("schema") != "noi.pipeline-contract.v1") {
+        # py-stmt: raise ValueError('Unsupported Noi pipeline contract')
+    }
+    if (payload["get"]("source_language") != "Reaper") {
+        # py-stmt: raise ValueError('Noi pipeline source must remain authored in Reaper')
+    }
+    yield payload
+}
+
+craft source_modules() {
+    make contract := load_contract()
+    yield tuple("(PROJECT_ROOT / item for item in contract.get('source_modules', ()))")
+}
+
+craft validate_rpr_sources() {
+    make failures := []
+    each path in source_modules() {
+        if (not path["is_file"]()) {
+            make _ := failures["append"]("Missing Reaper source: " ++ text(path["name"]))
+            continue
+        }
+        make source := path["read_text"]("utf-8")
+        if ((not ("export craft" in source)) or (not ("yield" in source))) {
+            make _ := failures["append"]("Invalid Reaper module surface: " ++ text(path["name"]))
+        }
+    }
+    yield [(not failures), failures]
+}
+
+make PIPELINE_ORDER := tuple(load_contract()["pipeline_order"])
+make ALLOWED_MOD_STEPS := frozenset(load_contract()["allowed_mod_steps"])
+make FOCUS_MODES := tuple(load_contract()["focus_modes"])

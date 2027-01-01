@@ -1,0 +1,197 @@
+# Converted from C#: projects/orbital-breach/Core/Types.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+
+# cs: namespace OrbitalBreach.Core;
+
+# cs: public enum SlotKind : byte
+# cs: {
+    # cs: A = 0,
+    # cs: K = 1,
+    # cs: G = 2
+}
+
+# cs: public enum RunPhase : byte
+# cs: {
+    # cs: InFlight = 0,
+    # cs: Extracted = 1,
+    # cs: Destroyed = 2
+}
+
+# cs: [Flags]
+# cs: public enum AudioCue : ushort
+# cs: {
+    # cs: None = 0,
+    # cs: Beat = 1 << 0,
+    # cs: Pulse = 1 << 1,
+    # cs: Tether = 1 << 2,
+    # cs: Shield = 1 << 3,
+    # cs: Parry = 1 << 4,
+    # cs: Hit = 1 << 5,
+    # cs: Extract = 1 << 6,
+    # cs: GravityDrag = 1 << 7,
+    # cs: Overload = 1 << 8
+}
+
+# / <summary>
+# / Eight two-bit action cells packed into one value. Construction and editing
+# / allocate nothing, and the value is safe to store in a replay header.
+# / </summary>
+# cs: public readonly struct SlotPlan : IEquatable<SlotPlan>
+# cs: {
+    # cs: public const int Length = 8;
+    # cs: private readonly ulong _packed;
+
+    # cs: public SlotPlan(ReadOnlySpan<SlotKind> slots)
+    # cs: {
+        # cs: if (slots.Length != Length)
+            # cs: throw new ArgumentException($"A sector plan must contain exactly {Length} cells.", nameof(slots));
+
+        # cs: ulong packed = 0;
+        # cs: for (int i = 0; i < Length; i++)
+        # cs: {
+            # cs: if ((byte)slots[i] > (byte)SlotKind.G)
+                # cs: throw new ArgumentOutOfRangeException(nameof(slots), "Unknown slot action.");
+            # cs: packed |= (ulong)slots[i] << (i * 2);
+        }
+
+        # cs: _packed = packed;
+    }
+
+    # cs: private SlotPlan(ulong packed) => _packed = packed;
+
+    # cs: public ulong Packed => _packed;
+
+    # cs: public static SlotPlan Default => new(
+    # cs: [
+        # cs: SlotKind.K, SlotKind.A, SlotKind.G, SlotKind.K,
+        # cs: SlotKind.A, SlotKind.G, SlotKind.K, SlotKind.G
+    # cs: ]);
+
+    craft At(index) {
+    # cs: {
+        # cs: int cell = ((index % Length) + Length) % Length;
+        yield (SlotKind)((_packed >> (cell * 2)) & 0x3UL)
+    }
+
+    craft With(index, action) {
+    # cs: {
+        # cs: if ((uint)index >= Length)
+            # cs: throw new ArgumentOutOfRangeException(nameof(index));
+        # cs: if ((byte)action > (byte)SlotKind.G)
+            # cs: throw new ArgumentOutOfRangeException(nameof(action));
+
+        # cs: int shift = index * 2;
+        # cs: ulong mask = 0x3UL << shift;
+        yield new SlotPlan((_packed & ~mask) | ((ulong)action << shift))
+    }
+
+    craft FromPacked(packed) {
+    # cs: {
+        # cs: for (int i = 0; i < Length; i++)
+        # cs: {
+            # cs: if (((packed >> (i * 2)) & 0x3UL) == 3UL)
+                # cs: throw new InvalidDataException("Replay contains an invalid slot kind.");
+        }
+        yield new SlotPlan(packed)
+    }
+
+    craft Equals(other) {
+    craft Equals(obj) {
+    craft GetHashCode() {
+    # cs: public static bool operator ==(SlotPlan left, SlotPlan right) => left.Equals(right);
+    # cs: public static bool operator !=(SlotPlan left, SlotPlan right) => !left.Equals(right);
+}
+
+# cs: public struct SeedRng
+# cs: {
+    # cs: private ulong _state;
+
+    # cs: public SeedRng(ulong seed) => _state = seed == 0 ? 0x9E3779B97F4A7C15UL : seed;
+
+    # cs: public ulong State => _state;
+
+    craft NextUInt64() {
+    # cs: {
+        # cs: ulong x = _state;
+        # cs: x ^= x >> 12;
+        # cs: x ^= x << 25;
+        # cs: x ^= x >> 27;
+        # cs: _state = x;
+        yield x * 0x2545F4914F6CDD1DUL
+    }
+
+    craft NextFloat() {
+
+    craft NextInt(exclusiveMax) {
+    # cs: {
+        # cs: if (exclusiveMax <= 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(exclusiveMax));
+        yield (int)(NextUInt64() % (uint)exclusiveMax)
+    }
+}
+
+# cs: public struct ShipState
+# cs: {
+    # cs: public Vector2 Position;
+    # cs: public Vector2 Velocity;
+    # cs: public float Angle;
+    # cs: public float AngularVelocity;
+    # cs: public float Radius;
+    # cs: public float StallTime;
+    # cs: public float Heat;
+    # cs: public float Hull;
+    # cs: public float LootMultiplier;
+    # cs: public float ShieldTimer;
+    # cs: public float ParryTimer;
+    # cs: public float PulseCooldown;
+    # cs: public float HoldTime;
+    # cs: public int Combo;
+    # cs: public int Score;
+    # cs: public int CarriedCargo;
+    # cs: public int DeliveredCargo;
+    # cs: public int HitStopFrames;
+    # cs: public int OverloadLockTicks;
+}
+
+# cs: public struct Projectile
+# cs: {
+    # cs: public bool Active;
+    # cs: public bool Hostile;
+    # cs: public bool Reflected;
+    # cs: public Vector2 Position;
+    # cs: public Vector2 Velocity;
+    # cs: public float Damage;
+    # cs: public float Lifetime;
+}
+
+# cs: public struct EnemyState
+# cs: {
+    # cs: public bool Active;
+    # cs: public Vector2 Position;
+    # cs: public float Angle;
+    # cs: public float Radius;
+    # cs: public float AngularVelocity;
+    # cs: public float FireCooldown;
+    # cs: public float Hull;
+}
+
+# cs: public struct CargoState
+# cs: {
+    # cs: public bool Active;
+    # cs: public bool Tethered;
+    # cs: public Vector2 Position;
+    # cs: public float Lifetime;
+}
+
+# cs: public struct ExtractionGate
+# cs: {
+    # cs: public float Angle;
+    # cs: public float Radius;
+    # cs: public bool Open;
+    # cs: public float WindowProgress;
+}
+
+# cs: public readonly record struct ReplayFrame(int HostTick, bool Pressed, bool Held);
+}}}}}}}}}

@@ -1,0 +1,195 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from . import __version__
+# py-import: from .detect import detect_project, inventory
+# py-import: from .doctor import diagnostics
+# py-import: from .errors import BuilderError
+# py-import: from .executor import run_plan
+# py-import: from .manifest import load_manifest
+# py-import: from .models import BuildStep
+# py-import: from .packaging import create_portable_zip, write_checksums
+# py-import: from .planner import build_plan
+craft _steps(raw) {
+    yield raw
+}
+
+craft _load_plan(project_root, target_id) {
+    make config_path := (project_root / "builder-upt.json")
+    if (not config_path["is_file"]()) {
+        # py-stmt: raise BuilderError('Project manifest builder-upt.json not found; run `builder-upt init`')
+    }
+    make data := load_manifest(config_path)
+    make chosen := next("(t for t in data['targets'] if target_id is None or t['target_id'] == target_id)", nothing)
+    if (chosen == nothing) {
+        # py-stmt: raise BuilderError(f'Target not found: {target_id}')
+    }
+    make plan := build_plan(data["project_id"], chosen, _steps(chosen["steps"]))
+    yield [data, plan]
+}
+
+craft _cmd_init(args) {
+    make root := Path(args["path"])["expanduser"]()["resolve"]()
+    make project := detect_project(root)
+    make template := {"schema": "builder-upt.project.v1", "project_id": project["name"]["lower"]()["replace"](" ", "-"), "name": project["name"], "version": "0.1.0", "description": "", "targets": [{"target_id": text(platform["system"]()["lower"]()) ++ "-" ++ text(platform["machine"]()["lower"]()), "maturity": "partial", "steps": _default_steps(project["kind"])}]}
+    make destination := (root / "builder-upt.json")
+    if (destination["exists"]() and (not args["force"])) {
+        # py-stmt: raise BuilderError('builder-upt.json already exists; pass --force to replace it')
+    }
+    make _ := destination["write_text"]((json["dumps"](template, 2, false) + "\n"), "utf-8")
+    emit "Created " ++ text(destination)
+    emit "Review every argv and target maturity before using `builder-upt build`."
+    yield 0
+}
+
+craft _default_steps(kind) {
+    if (kind == "cmake") {
+        yield [{"step_id": "configure", "dependencies": [], "toolchain": "cmake", "argv": ["cmake", "-S", ".", "-B", "{output}", "-DCMAKE_BUILD_TYPE=Release"]}, {"step_id": "compile", "dependencies": ["configure"], "toolchain": "cmake", "argv": ["cmake", "--build", "{output}", "--config", "Release", "--parallel"]}]
+    }
+    if (kind == "cargo") {
+        yield [{"step_id": "compile", "dependencies": [], "toolchain": "cargo", "argv": ["cargo", "build", "--release"]}]
+    }
+    if (kind == "dotnet") {
+        yield [{"step_id": "publish", "dependencies": [], "toolchain": "dotnet", "argv": ["dotnet", "publish", "-c", "Release", "--no-self-contained"]}]
+    }
+    if (kind == "go") {
+        yield [{"step_id": "compile", "dependencies": [], "toolchain": "go", "argv": ["go", "build", "./..."]}]
+    }
+    if (kind == "python") {
+        yield [{"step_id": "test", "dependencies": [], "toolchain": "python", "argv": [sys["executable"], "-m", "pytest"]}]
+    }
+    if (kind == "node") {
+        yield [{"step_id": "test", "dependencies": [], "toolchain": "npm", "argv": ["npm", "test", "--"]}]
+    }
+    if (kind == "java") {
+        yield [{"step_id": "test", "dependencies": [], "toolchain": "maven", "argv": ["mvn", "-B", "test"]}]
+    }
+    yield [{"step_id": "build", "dependencies": [], "toolchain": "make", "argv": ["make", "-j2"]}]
+}
+
+craft _cmd_inspect(args) {
+    make project := detect_project(Path(args["path"]))
+    make output := {"project": {"name": project["name"], "root": str(project["root"]), "kind": project["kind"], "manifest": str(project["manifest"]), "metadata": project["metadata"]}, "toolchains": "[t.__dict__ for t in inventory()]"}
+    emit json["dumps"](output, 2, false)
+    yield 0
+}
+
+craft _cmd_plan(args) {
+    # py-assign: data, plan = _load_plan(Path(args.path).expanduser().resolve(), args.target)
+    vary _tmp_assign := _load_plan(Path(args["path"])["expanduser"]()["resolve"](), args["target"])
+    make data := _tmp_assign[0]
+    make plan := _tmp_assign[1]
+    emit json["dumps"](plan["as_dict"](), 2, false)
+    yield 0
+}
+
+craft _cmd_build(args) {
+    make root := Path(args["path"])["expanduser"]()["resolve"]()
+    # py-assign: data, plan = _load_plan(root, args.target)
+    vary _tmp_assign := _load_plan(root, args["target"])
+    make data := _tmp_assign[0]
+    make plan := _tmp_assign[1]
+    # py-import: import dataclasses
+    make output := pick(args["output"], Path(args["output"])["expanduser"]()["resolve"](), nothing)
+    # py-import: from .safety import safe_output_root
+    # py-import: from .executor import default_cache_root
+    make root_out := safe_output_root(default_cache_root(), root, output)
+    make _ := root_out["mkdir"](true, true)
+    make steps := []
+    each step in plan["ordered_steps"] {
+        make argv := tuple("(part.replace('{output}', str(root_out)) for part in step.argv)")
+        make _ := steps["append"](dataclasses["replace"](step, argv))
+    }
+    change plan := dataclasses["replace"](plan, tuple(steps))
+    if (not args["yes"]) {
+        # py-stmt: raise BuilderError('Build not started. Use --yes after reviewing `builder-upt plan`.')
+    }
+    make receipt := run_plan(plan, root, root_out, true, print)
+    emit json["dumps"](receipt, 2, false)
+    yield 0
+}
+
+craft _cmd_package(args) {
+    make source := Path(args["source"])["expanduser"]()["resolve"]()
+    make output_dir := Path(args["output"])["expanduser"]()["resolve"]()
+    craft safe_label(value, fallback) {
+        make label := re["sub"]("[^A-Za-z0-9._-]+", "-", value["strip"]())["strip"](".-_")
+        if ((not label) or (label in [".", ".."])) {
+            yield fallback
+        }
+        yield label
+    }
+
+    make package_name := safe_label((args["name"] or source["name"]), source["name"])
+    make version := safe_label(args["version"], "0.1.0")
+    make target_platform := safe_label(args["platform"], platform["system"]()["lower"]())
+    make target_arch := safe_label(args["arch"], platform["machine"]()["lower"]())
+    make target := (output_dir / text(package_name) ++ "-" ++ text(version) ++ "-" ++ text(target_platform) ++ "-" ++ text(target_arch) ++ ".zip")
+    make result := create_portable_zip(source, target, package_name, version, target_platform, target_arch)
+    make _ := write_checksums(output_dir)
+    emit json["dumps"](result, 2, false)
+    yield 0
+}
+
+craft _cmd_doctor(args) {
+    emit json["dumps"](diagnostics(), 2, false)
+    yield 0
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("builder-upt", "Local project builder and release packager")
+    make _ := parser["add_argument"]("--version", "version", "Builder-UPT " ++ text(__version__))
+    make sub := parser["add_subparsers"]("command", true)
+    vary p := sub["add_parser"]("init", "Detect a project and create a starter manifest")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["add_argument"]("--force", "store_true")
+    make _ := p["set_defaults"](_cmd_init)
+    change p := sub["add_parser"]("inspect", "Inspect project and available toolchains without executing them")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["set_defaults"](_cmd_inspect)
+    change p := sub["add_parser"]("plan", "Validate manifest and print deterministic build plan")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["add_argument"]("--target")
+    make _ := p["set_defaults"](_cmd_plan)
+    change p := sub["add_parser"]("build", "Execute the reviewed build plan")
+    make _ := p["add_argument"]("path", "?", ".")
+    make _ := p["add_argument"]("--target")
+    make _ := p["add_argument"]("--output")
+    make _ := p["add_argument"]("--yes", "store_true", "Confirm local build execution")
+    make _ := p["set_defaults"](_cmd_build)
+    change p := sub["add_parser"]("package", "Create filtered portable ZIP and checksums")
+    make _ := p["add_argument"]("source")
+    make _ := p["add_argument"]("--output", "dist")
+    make _ := p["add_argument"]("--name")
+    make _ := p["add_argument"]("--version", "0.1.0")
+    make _ := p["add_argument"]("--platform", platform["system"]()["lower"]())
+    make _ := p["add_argument"]("--arch", platform["machine"]()["lower"]())
+    make _ := p["set_defaults"](_cmd_package)
+    change p := sub["add_parser"]("doctor", "Report host and installed toolchains")
+    make _ := p["set_defaults"](_cmd_doctor)
+    yield parser
+}
+
+craft main() {
+    make parser := build_parser()
+    make args := parser["parse_args"]()
+    # py-try
+    vary code := args["func"](args)
+    # py-except BuilderError
+    emit json["dumps"]({"error": exc["as_dict"]()}, false)
+    change code := 2
+    # py-stmt: raise SystemExit(code)
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

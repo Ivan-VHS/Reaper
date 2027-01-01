@@ -1,0 +1,167 @@
+# Converted from Python: integrated/DAK/tests/test_compatibility.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from duckos import compatibility
+# py-import: from duckos.cli import main as duckos_main
+# class CompatibilityTests(unittest.TestCase)
+craft CompatibilityTests__test_cli_forwards_wine_launch_arguments_to_the_host_runtime(self) {
+    # py-import: from contextlib import redirect_stdout
+    # py-import: from io import StringIO
+    make output := StringIO()
+    make expected := {"schema": "duckos.compatibility.launch.v1", "engine": "wine", "executable": "/tmp/game.exe", "pid": 123, "started": true, "shell_used": false}
+    # py-with: patch('duckos.cli.host_compatibility.launch_program', return_value=expected)
+    # py-with: redirect_stdout(output)
+    make result := duckos_main(["compatibility", "launch", "--engine", "wine", "--prefix", "games", "--", "/tmp/game.exe", "--windowed"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := launch["assert_called_once_with"](Path("/tmp/game.exe"), "wine", "games", nothing, ["--windowed"])
+    make _ := self["assertIn"]("\"started\": true", output["getvalue"]())
+}
+
+craft CompatibilityTests__test_cli_routes_reactos_guest_options_without_shell_execution(self) {
+    # py-import: from contextlib import redirect_stdout
+    # py-import: from io import StringIO
+    make output := StringIO()
+    # py-with: patch('duckos.cli.host_compatibility.launch_reactos', return_value={'schema': 'duckos.compatibility.vm-launch.v1', 'guest': 'ReactOS', 'started': True, 'network': 'disabled', 'shell_used': False})
+    # py-with: redirect_stdout(output)
+    make result := duckos_main(["compatibility", "launch-reactos", "--disk", "/tmp/reactos.qcow2", "--iso", "/tmp/reactos.iso", "--memory-mib", "4096", "--cpus", "4"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := launch["assert_called_once_with"](Path("/tmp/reactos.qcow2"), Path("/tmp/reactos.iso"), 4096, 4)
+    make _ := self["assertIn"]("\"network\": \"disabled\"", output["getvalue"]())
+}
+
+craft CompatibilityTests__test_prefix_names_are_bounded_and_cannot_traverse_directories(self) {
+    each name in ["", "../escape", "two words", ".hidden/../x", ("x" * 49)] {
+        # py-with: self.subTest(name=name), self.assertRaises(compatibility.CompatibilityError)
+        make _ := compatibility["_validate_prefix_name"](name)
+    }
+    make _ := self["assertEqual"](compatibility["_validate_prefix_name"]("games_64"), "games_64")
+}
+
+craft CompatibilityTests__test_status_reports_real_command_discovery_without_claiming_everything_is_ready(self) {
+    # py-with: patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility.platform.release', return_value='test-kernel'), patch('duckos.compatibility.platform.machine', return_value='x86_64'), patch('duckos.compatibility._program', side_effect=lambda *names: '/usr/bin/' + names[0] if names[0] in {'wine', 'winetricks'} else None), patch('duckos.compatibility._proton_program', return_value=None)
+    make report := compatibility["compatibility_status"]()
+    make _ := self["assertEqual"](report["schema"], compatibility["STATUS_SCHEMA"])
+    make tools := "{item['id']: item for item in report['tools']}"
+    make _ := self["assertTrue"](tools["wine"]["available"])
+    make _ := self["assertTrue"](tools["winetricks"]["available"])
+    make _ := self["assertFalse"](tools["proton"]["available"])
+    make _ := self["assertIn"]("ReactOS is a separate operating system", " "["join"](report["limitations"]))
+}
+
+craft CompatibilityTests__test_prefix_creation_uses_wineboot_and_writes_versioned_metadata(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch.dict(os.environ, {'DUCKOS_COMPATIBILITY_HOME': directory}, clear=False), patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility._program', side_effect=lambda *names: '/usr/bin/' + names[0]), patch('duckos.compatibility.subprocess.run')
+    # py-assign: run.return_value.returncode = 0
+    vary _tmp_assign := 0
+    make created := compatibility["create_prefix"]("games", "win64")
+    make _ := self["assertEqual"](created["schema"], compatibility["PREFIX_SCHEMA"])
+    make _ := self["assertEqual"](created["architecture"], "win64")
+    make _ := self["assertEqual"](run["call_args"]["args"][0], ["/usr/bin/wineboot", "--init"])
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["env"]["WINEARCH"], "win64")
+    make _ := self["assertTrue"]((((Path(directory) / "prefixes") / "games") / compatibility["PREFIX_METADATA"])["is_file"]())
+}
+
+craft CompatibilityTests__test_prefix_creation_rolls_back_when_wineboot_fails(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch.dict(os.environ, {'DUCKOS_COMPATIBILITY_HOME': directory}, clear=False), patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility._program', side_effect=lambda *names: '/usr/bin/' + names[0]), patch('duckos.compatibility.subprocess.run')
+    # py-assign: run.return_value.returncode = 1
+    vary _tmp_assign := 1
+    # py-assign: run.return_value.stderr = 'initialization failed'
+    change _tmp_assign := "initialization failed"
+    # py-with: self.assertRaisesRegex(compatibility.CompatibilityError, 'wineboot failed')
+    make _ := compatibility["create_prefix"]("broken")
+    make _ := self["assertFalse"](((Path(directory) / "prefixes") / "broken")["exists"]())
+}
+
+craft CompatibilityTests__test_install_component_rejects_unlisted_winetricks_verbs(self) {
+    # py-with: self.assertRaisesRegex(compatibility.CompatibilityError, 'unsupported component')
+    make _ := compatibility["install_component"]("../escape", "arbitrary-download")
+}
+
+craft CompatibilityTests__test_launch_passes_an_argument_vector_and_never_uses_a_shell(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make home := Path(directory)
+    make prefix_root := ((home / "prefixes") / "games")
+    make _ := prefix_root["mkdir"](true)
+    make _ := (prefix_root / compatibility["PREFIX_METADATA"])["write_text"]("{\"schema\":\"duckos.compatibility.prefix.v1\",\"name\":\"games\",\"engine\":\"wine\",\"architecture\":\"win64\"}", "utf-8")
+    make executable := (home / "A Game.exe")
+    make _ := executable["write_bytes"]("b'MZ'")
+    # py-with: patch.dict(os.environ, {'DUCKOS_COMPATIBILITY_HOME': directory}, clear=False), patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility._program', return_value='/usr/bin/wine'), patch('duckos.compatibility.subprocess.Popen')
+    # py-assign: popen.return_value.pid = 4242
+    vary _tmp_assign := 4242
+    make result := compatibility["launch_program"](executable, "wine", "games", ["--windowed", "two words"])
+    make _ := self["assertTrue"](result["started"])
+    make _ := self["assertFalse"](result["shell_used"])
+    make _ := self["assertEqual"](popen["call_args"]["args"][0], ["/usr/bin/wine", str(executable["resolve"]()), "--windowed", "two words"])
+    make _ := self["assertNotIn"]("shell", popen["call_args"]["kwargs"])
+}
+
+craft CompatibilityTests__test_open_manager_uses_an_allowlisted_command_without_a_shell(self) {
+    # py-with: patch('duckos.compatibility._program', return_value='/usr/bin/bottles'), patch('duckos.compatibility.subprocess.Popen')
+    # py-assign: popen.return_value.pid = 812
+    vary _tmp_assign := 812
+    make result := compatibility["open_manager"]("bottles")
+    make _ := self["assertEqual"](result["manager"], "bottles")
+    make _ := self["assertFalse"](result["shell_used"])
+    make _ := self["assertEqual"](popen["call_args"]["args"][0], ["/usr/bin/bottles"])
+    make _ := self["assertNotIn"]("shell", popen["call_args"]["kwargs"])
+    # py-with: self.assertRaises(compatibility.CompatibilityError)
+    make _ := compatibility["open_manager"]("../not-a-manager")
+}
+
+craft CompatibilityTests__test_reactos_vm_uses_qemu_without_network_or_shell(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make disk := (Path(directory) / "reactos.qcow2")
+    make _ := disk["write_bytes"]("b'qcow2'")
+    make iso := (Path(directory) / "ReactOS.iso")
+    make _ := iso["write_bytes"]("b'iso'")
+    # py-with: patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility._program', return_value='/usr/bin/qemu-system-x86_64'), patch('duckos.compatibility.subprocess.Popen')
+    # py-assign: popen.return_value.pid = 913
+    vary _tmp_assign := 913
+    make result := compatibility["launch_reactos"](disk, iso, 4096, 4)
+    make command := popen["call_args"]["args"][0]
+    make _ := self["assertTrue"](result["started"])
+    make _ := self["assertEqual"](result["network"], "disabled")
+    make _ := self["assertIn"]("-nic", command)
+    make _ := self["assertIn"]("none", command)
+    make _ := self["assertEqual"](command[0], "/usr/bin/qemu-system-x86_64")
+    make _ := self["assertNotIn"]("shell", popen["call_args"]["kwargs"])
+    # py-with: self.assertRaises(compatibility.CompatibilityError)
+    make _ := compatibility["launch_reactos"](disk, 512)
+}
+
+craft CompatibilityTests__test_reactos_disk_creation_uses_qemu_img_and_validates_destination(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "reactos.qcow2")
+    craft create_disk(argv) {
+        make _ := Path(argv[4])["write_bytes"]("b'qcow2'")
+        yield type("Completed", [], {"returncode": 0, "stdout": "", "stderr": ""})()
+    }
+
+    # py-with: patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility._program', return_value='/usr/bin/qemu-img'), patch('duckos.compatibility.subprocess.run', side_effect=create_disk)
+    make result := compatibility["create_reactos_disk"](target, 32)
+    make _ := self["assertTrue"](result["created"])
+    make _ := self["assertEqual"](result["size_gib"], 32)
+    make _ := self["assertEqual"](run["call_args"]["args"][0][(-1)], "32G")
+    # py-with: self.assertRaises(compatibility.CompatibilityError)
+    make _ := compatibility["create_reactos_disk"](target, 256)
+}
+
+craft CompatibilityTests__test_launch_rejects_missing_managed_prefix_before_starting_process(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make executable := (Path(directory) / "game.exe")
+    make _ := executable["write_bytes"]("b'MZ'")
+    # py-with: patch.dict(os.environ, {'DUCKOS_COMPATIBILITY_HOME': directory}, clear=False), patch('duckos.compatibility.platform.system', return_value='Linux'), patch('duckos.compatibility._program', return_value='/usr/bin/wine')
+    # py-with: self.assertRaisesRegex(compatibility.CompatibilityError, 'managed prefix not found')
+    make _ := compatibility["launch_program"](executable, "wine", "missing")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

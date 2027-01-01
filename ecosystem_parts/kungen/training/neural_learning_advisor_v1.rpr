@@ -1,0 +1,43 @@
+# Kungen Neural Learning Advisor v1.
+# Advisory learning analytics for a personal notebook. It is not a rank,
+# instructor replacement or medical assessment. Higher-risk practice remains
+# subject to the existing supervision and safeguarding contracts.
+
+make LEARNING_SCHEMA := "kungen.neural-learning.v1"
+
+export craft learning_record_valid(record) {
+    when kind(record) != "list" or size(record) != 9 { yield false }
+    when record[0] != LEARNING_SCHEMA { yield false }
+    when kind(record[1]) != "text" or size(trim(record[1])) == 0 { yield false }
+    each index in range(2, 6) {
+        when kind(record[index]) != "number" or record[index] < 0 or record[index] > 100 { yield false }
+    }
+    when kind(record[6]) != "number" or record[6] < 0 or record[6] > 100000 { yield false }
+    when kind(record[7]) != "boolean" or kind(record[8]) != "boolean" { yield false }
+    yield true
+}
+
+export craft learning_advice(record) {
+    when not learning_record_valid(record) { yield ["REJECT", "KUN-NN-0501", "invalid-learning-evidence"] }
+    make recall := record[2]
+    make precision := record[3]
+    make consistency := record[4]
+    make self_confidence := record[5]
+    make evidence_count := record[6]
+    when evidence_count == 0 { yield ["OBSERVE", "insufficient-practice-record", 0, "no-grade"] }
+    when record[7] != true { yield ["ASK-INSTRUCTOR", "technique-needs-qualified-review", 0, "no-grade"] }
+    when precision < 45 or recall < 50 { yield ["REVIEW-NOTES", "revisit-authored-reference-material", 0, "no-grade"] }
+    when consistency < 50 { yield ["REPEAT-LOW-RISK-BASICS", "use-personal-notebook-and-rest-periods", 0, "no-grade"] }
+    when self_confidence > precision + 25 { yield ["ASK-INSTRUCTOR", "confidence-and-observed-evidence-diverge", 0, "no-grade"] }
+    when record[8] == true { yield ["REVIEW-WITH-INSTRUCTOR", "partner-dependent-work-requires-supervision", 0, "no-grade"] }
+    yield ["CONTINUE-RECORDED-PROGRESSION", "advisory-only", 0, "no-grade"]
+}
+
+make sample := [LEARNING_SCHEMA, "lesson-001", 82, 76, 71, 68, 12, true, false]
+make low_evidence := [LEARNING_SCHEMA, "lesson-002", 30, 40, 40, 80, 6, true, false]
+make no_review := [LEARNING_SCHEMA, "lesson-003", 90, 90, 90, 90, 8, false, false]
+assert(learning_record_valid(sample), "valid learning record must pass")
+assert(learning_advice(sample)[0] == "CONTINUE-RECORDED-PROGRESSION", "stable evidence must remain advisory")
+assert(learning_advice(low_evidence)[0] == "REVIEW-NOTES", "low recall/precision must prioritize study")
+assert(learning_advice(no_review)[0] == "ASK-INSTRUCTOR", "technique review must remain instructor-led")
+emit "KUNGEN_NEURAL_LEARNING_ADVISOR:PASS"

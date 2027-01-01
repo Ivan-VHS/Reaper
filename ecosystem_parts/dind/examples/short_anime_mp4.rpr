@@ -1,0 +1,255 @@
+# DIND short original anime -> MP4 production-plan example.
+# It creates Reaper work orders and a blocked-by-default dispatch manifest.
+# A trusted, configured DIND Host Adapter must submit approved jobs to real
+# model/render/audio backends and return artifact/QC receipts before release.
+
+import "../dind_studio.rpr" as dind
+
+make project := {
+    "project_id": "dind_short_anime_lantern_001",
+    "title": "The Paper Lantern",
+    "kind": "anime",
+    "style_id": "original_cinematic_anime_2d",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "color_space": "ACEScg"
+}
+
+make character := {
+    "character_id": "mira",
+    "revision": 1,
+    "name": "Mira",
+    "design_prompt": "Original young adult courier anime protagonist; consistent face, anatomy, hair, costume and silhouette across every shot; hand-painted cinematic 2D anime design.",
+    "face_design": "Soft angular face, dark attentive eyes, small beauty mark below the right eye.",
+    "body_design": "Natural athletic proportions, grounded anatomy, consistent shoulder and hand scale.",
+    "silhouette": "Short rain cape, high collar, messenger satchel, tied-back dark hair.",
+    "costume": "Deep navy rain cape, warm ivory shirt, muted amber scarf, dark boots.",
+    "palette": "Midnight navy, warm ivory, muted amber, rain-slate blue.",
+    "signature_features": ["amber scarf knot on left", "small beauty mark below right eye", "brass satchel clasp"],
+    "props": ["weathered messenger satchel"],
+    "reference_images": ["project://references/mira-approved-design"],
+    "invariants": ["face and eye shape remain unchanged", "scarf knot stays on the left", "satchel clasp remains brass", "no costume or hair redesign"],
+    "negative_constraints": ["no extra fingers", "no altered eye color", "no anatomy drift", "no random costume details"],
+    "seed": 271828
+}
+
+make scene_one := {
+    "scene_id": "rain_street",
+    "dramatic_beat": "Mira notices a tiny amber light moving against the rain.",
+    "location": "quiet old-city street with wet stone, lantern reflections and deep perspective",
+    "time_of_day": "blue-hour night",
+    "mood": "intimate wonder",
+    "dialogue": "No dialogue; hold clean space for sound design.",
+    "foley": "Soft wet footsteps, cape movement and a small paper flutter.",
+    "ambience": "Layered rain, distant city hum and a faint wind through the street.",
+    "score": "Sparse piano notes, warm celesta accents and restrained low strings."
+}
+
+make scene_two := {
+    "scene_id": "lantern_bridge",
+    "dramatic_beat": "A glowing paper crane guides Mira toward a quiet bridge.",
+    "location": "arched stone bridge above a narrow canal, lanterns reflected in dark water",
+    "time_of_day": "night",
+    "mood": "hopeful cinematic reveal",
+    "dialogue": "Mira whispers: Is this for me?",
+    "foley": "A sleeve shift, paper-wing flutter and a gentle step onto wet stone.",
+    "ambience": "Canal water, soft rain tapering off and distant bells.",
+    "score": "A delicate orchestral lift with warm strings and a restrained low pulse."
+}
+
+make shot_one := {
+    "shot_id": "shot_001_notice_the_light",
+    "scene_id": "rain_street",
+    "duration_seconds": 3,
+    "prompt": "Mira walks through a rain-soaked old-city street. A tiny amber light drifts into the edge of frame; she slows, then turns her eyes toward it before her head follows. Beautiful controlled 2D anime acting, painted backgrounds, coherent silhouette, restrained cinematic camera movement.",
+    "negative_prompt": "identity drift, face changes, malformed hands, extra fingers, changing costume, flicker, inconsistent rain direction, camera-axis break, text, watermark",
+    "character_ids": ["mira"],
+    "reference_images": ["project://references/mira-approved-design", "project://references/rain-street-layout"],
+    "seed": 31001,
+    "shot_size": "medium-wide",
+    "composition": "Mira on the left third, wet street perspective drawing the eye toward a small amber light on the right",
+    "staging": "Mira enters from frame left and settles near the center-left; the amber light remains in the right background",
+    "blocking": "two measured steps, gradual stop, eyes lead the head turn, cape settles after the body",
+    "acting_note": "quiet curiosity; small readable eye movement before the head turn; no exaggerated expression",
+    "camera_move": "slow lateral track with a subtle push-in",
+    "camera_axis": "left_to_right",
+    "screen_direction": "left_to_right",
+    "eyeline": "small amber light in the right background",
+    "lens": "cinematic_35mm_equivalent",
+    "transition_out": "match_on_amber_light",
+    "keyframes": [
+        {"frame": 0, "pose": "three-quarter walking pose, left foot forward", "expression": "calm and focused", "frame_intent": "establish canonical silhouette and street geography"},
+        {"frame": 71, "pose": "grounded stop, shoulders relaxed, head beginning to turn right", "expression": "quiet curiosity", "frame_intent": "hold the recognition beat"}
+    ],
+    "interpolation": "pose_conditioned_flow",
+    "timing_curve": "ease_out",
+    "motion": {
+        "rig": "2d_skeletal_plus_root_and_face_controls",
+        "body_action": "two steps, decelerate, settle",
+        "facial_action": "eyes move first, head follows, expression settles",
+        "root_path": [[0, 0, 0], [71, 0.8, 0]],
+        "camera_path": [[0, 0, 0], [71, 0.25, 0]],
+        "velocity_profile": "ease_out",
+        "physics_notes": "feet remain grounded; cape and scarf lag subtly; no limb stretching"
+    },
+    "vfx": [
+        {"id": "rain_layers", "kind": "2d_particle_layers", "prompt": "fine rain streaks with depth separation and stable screen direction", "blend_mode": "screen"},
+        {"id": "amber_mote", "kind": "glow_particle", "prompt": "one small warm amber light with restrained bloom", "blend_mode": "add"}
+    ],
+    "lighting": {
+        "key": "cool blue street ambience from above",
+        "fill": "soft wet-stone bounce",
+        "rim": "subtle warm edge from the distant lantern",
+        "mood": "cool rainy night with one warm point of hope"
+    }
+}
+
+make shot_two := {
+    "shot_id": "shot_002_follow_the_crane",
+    "scene_id": "lantern_bridge",
+    "duration_seconds": 3,
+    "prompt": "On the old stone bridge, a luminous paper crane circles once and glides toward Mira's open hand. Mira raises her hand carefully; the crane settles just above her palm. Original cinematic 2D anime, consistent face and costume, expressive but restrained animation, elegant painted canal background.",
+    "negative_prompt": "identity drift, malformed hands, extra fingers, changing scarf knot, costume mutation, paper crane deformation, flicker, unstable reflections, camera-axis break, text, watermark",
+    "character_ids": ["mira"],
+    "reference_images": ["project://references/mira-approved-design", "project://references/lantern-bridge-layout", "project://references/paper-crane-design"],
+    "seed": 31002,
+    "shot_size": "medium close-up",
+    "composition": "Mira in three-quarter profile on the right; the paper crane travels through the left foreground into the center",
+    "staging": "Mira stays on the right side of the axis; crane travels left-to-right and settles above her palm",
+    "blocking": "small shoulder turn, forearm rises, fingers open naturally, wrist settles under the crane",
+    "acting_note": "wonder and cautious trust; natural hand pose with five fingers and clear joint articulation",
+    "camera_move": "gentle arc around the hand, remaining on the established camera axis",
+    "camera_axis": "left_to_right",
+    "screen_direction": "left_to_right",
+    "eyeline": "paper crane above the open palm",
+    "lens": "cinematic_50mm_equivalent",
+    "transition_out": "soft_hold_on_amber_glow",
+    "keyframes": [
+        {"frame": 0, "pose": "Mira's hand low, palm beginning to open; paper crane enters left foreground", "expression": "curious and careful", "frame_intent": "establish hand, face and crane spatial relationship"},
+        {"frame": 71, "pose": "open palm steady beneath the hovering crane", "expression": "quiet wonder", "frame_intent": "resolve the visual promise with a clear readable silhouette"}
+    ],
+    "interpolation": "pose_conditioned_flow",
+    "timing_curve": "slow_in_slow_out",
+    "motion": {
+        "rig": "2d_skeletal_plus_hand_and_face_controls",
+        "body_action": "raise forearm, open hand, settle",
+        "facial_action": "eyes track the crane, slight brow lift, soft smile",
+        "root_path": [[0, 0, 0], [71, 0, 0]],
+        "camera_path": [[0, 0, 0], [71, 0.12, 0]],
+        "velocity_profile": "slow_in_slow_out",
+        "physics_notes": "wrist and fingers articulate naturally; paper crane glides with a small stable banking motion"
+    },
+    "vfx": [
+        {"id": "crane_glow", "kind": "2d_emission_and_bloom", "prompt": "warm amber emission with controlled soft bloom, preserve paper edges", "blend_mode": "screen"},
+        {"id": "canal_reflections", "kind": "reflection_pass", "prompt": "soft amber reflection on canal water, temporally stable", "blend_mode": "screen"}
+    ],
+    "lighting": {
+        "key": "soft cool moonlight from camera-left",
+        "fill": "warm lantern bounce on Mira's face and hand",
+        "rim": "thin amber edge around the paper crane",
+        "mood": "intimate warm reveal against a cool night"
+    }
+}
+
+make director := {
+    "name": "DIND Short Anime Director",
+    "creative_intent": "A quiet moment of wonder told through precise acting, stable design and restrained cinematic movement.",
+    "performance_style": "naturalistic_2d_anime",
+    "pacing": "measured; preserve the recognition beat and final hand-and-crane hold"
+}
+
+make grade := {
+    "look_id": "rain_and_amber",
+    "contrast": "filmic_moderate",
+    "saturation": "restrained_with_amber_accent",
+    "highlight_rolloff": "soft",
+    "shadow_tint": "cool_blue_slate",
+    "highlight_tint": "warm_amber",
+    "grain": "fine_painted_texture",
+    "lut_id": "dind_rain_amber_v1",
+    "display_transform": "ACES_Rec709"
+}
+
+make audio := {
+    "provider_id": "ventusample.offline.v1",
+    "sample_rate": 48000,
+    "bit_depth": 24,
+    "channels": 2,
+    "target_lufs": -16,
+    "true_peak_dbfs": -1.5
+}
+
+make provider := {
+    "provider_id": "comfyui.local.server.v1",
+    "image_provider_id": "comfyui.local.server.v1",
+    "motion_provider_id": "comfyui.local.server.v1",
+    "animation_provider_id": "comfyui.local.server.v1",
+    "max_frames_per_job": 48
+}
+
+make workflow := {
+    "workflow_id": "dind.original_anime_video.v1",
+    "workflow_payload": {
+        "workflow_profile_id": "DIND_ANIME_VIDEO_V1",
+        "model_bundle_id": "DIND_ANIME_MODEL_BUNDLE_V1",
+        "reference_conditioning": true,
+        "keyframe_conditioning": true,
+        "temporal_consistency": true,
+        "motion_controls": true,
+        "provider_workflow_graph_required": true
+    }
+}
+
+make delivery := dind["build_mp4_delivery_profile"](project, audio)
+make request := {
+    "project": project,
+    "scenes": [scene_one, scene_two],
+    "shots": [shot_one, shot_two],
+    "characters": [character],
+    "director": director,
+    "grade": grade,
+    "audio": audio,
+    "provider": provider,
+    "workflow": workflow,
+    "delivery": delivery
+}
+
+make plan_result := dind["build_director_production_plan"](request)
+assert(plan_result[0] == "PLAN_READY", "short anime project must compile into a DIND production plan")
+
+make host_adapter := {
+    "schema": "dind.host_adapter_manifest.v1",
+    "protocol_version": "dind.host.v1",
+    "adapter_id": "dind-host-local",
+    "adapter_version": "1.0.0",
+    "capabilities": [
+        "image.generate",
+        "animation.inbetween",
+        "video.generate",
+        "vision.temporal_qc",
+        "vfx.simulation_or_generation",
+        "render.lighting",
+        "color.grade",
+        "audio.generate",
+        "audio.mix_and_master",
+        "media.encode",
+        "media.mux"
+    ],
+    "provider_ids": ["comfyui.local.server.v1", "ventusample.offline.v1", "dind.host.vision.v1", "dind.host.render.v1", "dind.host.color.v1", "dind.host.media.v1"],
+    "max_concurrency": 2,
+    "artifact_store_id": "local.dind.artifacts"
+}
+
+make approvals := {"approved_job_keys": []}
+make dispatch_manifest := dind["build_execution_manifest"](plan_result[1], host_adapter, approvals)
+
+assert(delivery["container"] == "mp4", "example must target MP4")
+assert(delivery["codec"] == "h264", "example must target H.264")
+assert(delivery["audio_codec"] == "aac", "example must target AAC")
+assert(dispatch_manifest["execution_status"] == "BLOCKED_BY_APPROVAL_OR_CAPABILITY", "the example must remain blocked until a human approves the exact work orders")
+
+emit "DIND short anime production plan:"
+emit plan_result[1]
+emit "DIND host dispatch manifest (not submitted):"
+emit dispatch_manifest

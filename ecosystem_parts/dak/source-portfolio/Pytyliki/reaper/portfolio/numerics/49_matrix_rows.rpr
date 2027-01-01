@@ -1,0 +1,17 @@
+# Pytyliki / numerics / matrix_rows
+# Pure Reaper reference contract for read-only processor profiling and bounded measurement contracts.
+# Accepted integer range: 1..4096. Host adapters must supply verified values.
+export craft validate_matrix_rows(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 4096 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_matrix_rows(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_matrix_rows(4096) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_matrix_rows(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_matrix_rows(4097) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_matrix_rows("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_matrix_rows(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "PYTYLIKI_NUMERICS_MATRIX_ROWS:PASS"

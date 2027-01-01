@@ -1,0 +1,406 @@
+# DIND deterministic frame generation, temporal windows and vector-frame renderer.
+# Model diffusion is an adapter contract; SVG frame generation is executed in Reaper.
+import "core.rpr" as core
+import "timeline.rpr" as timeline
+
+export craft dind_generation_sampler_valid(sampler) {
+    yield contains(["euler", "euler_a", "heun", "dpmpp_2m", "dpmpp_sde",
+        "ddim", "uni_pc", "flowmatch", "rectified_flow"], sampler)
+}
+
+export craft dind_generation_config_valid(config) {
+    when kind(config) != "map" or
+         get(config, "schema", "") != "dind.frame-generation.v1" {
+        yield false
+    }
+    when not core["dind_text_valid"](get(config, "model_id", nothing), 1, 128) or
+         not core["dind_text_valid"](get(config, "prompt", nothing), 1, 4096) or
+         not core["dind_text_valid"](get(config, "negative_prompt", ""), 0, 2048) or
+         not core["dind_text_valid"](get(config, "style", nothing), 1, 128) {
+        yield false
+    }
+    when not contains([12, 24, 25, 30, 48, 50, 60], get(config, "fps", 0)) or
+         not core["dind_integer_valid"](get(config, "seed", -1), 0, 2147483646) or
+         not core["dind_integer_valid"](get(config, "steps", 0), 1, 100) or
+         not core["dind_number_valid"](get(config, "guidance", -1), 0, 30) or
+         not dind_generation_sampler_valid(get(config, "sampler", "")) {
+        yield false
+    }
+    when not core["dind_integer_valid"](get(config, "start_frame", -1), 0, 2591999) or
+         not core["dind_integer_valid"](get(config, "frame_count", 0), 1, 4096) or
+         get(config, "start_frame", 0) + get(config, "frame_count", 0) > 2592000 {
+        yield false
+    }
+    when not core["dind_integer_valid"](get(config, "window_size", 0), 1, 64) or
+         not core["dind_integer_valid"](get(config, "overlap", -1), 0, 63) or
+         get(config, "overlap", 0) >= get(config, "window_size", 0) {
+        yield false
+    }
+    when kind(get(config, "controlnet_enabled", nothing)) != "boolean" or
+         not contains(["cpu", "cuda", "vulkan"], get(config, "device", "")) {
+        yield false
+    }
+    when get(config, "controlnet_enabled", false) and
+         not core["dind_text_valid"](get(config, "controlnet_model", nothing), 1, 128) {
+        yield false
+    }
+    make references := get(config, "references", [])
+    when kind(references) != "list" or len(references) > 16 or
+         not core["dind_unique_text_list"](references, 16, 256) {
+        yield false
+    }
+    make loras := get(config, "loras", [])
+    when kind(loras) != "list" or len(loras) > 8 {
+        yield false
+    }
+    vary lora_ids := []
+    each lora in loras {
+        when kind(lora) != "map" or
+             not core["dind_text_valid"](get(lora, "id", nothing), 1, 128) or
+             not core["dind_number_valid"](get(lora, "weight", nothing), -2, 2) or
+             contains(lora_ids, get(lora, "id", "")) {
+            yield false
+        }
+        change lora_ids := push(lora_ids, get(lora, "id", ""))
+    }
+    yield true
+}
+
+export craft dind_generation_seed(root_seed, absolute_frame, pass_index) {
+    when not core["dind_integer_valid"](root_seed, 0, 2147483646) or
+         not core["dind_integer_valid"](absolute_frame, 0, 2591999) or
+         not core["dind_integer_valid"](pass_index, 0, 999) {
+        yield -1
+    }
+    # Fixed integer mixing: repeatable across runs and independent of job scheduling.
+    yield (root_seed + absolute_frame * 104729 + pass_index * 13007) % 2147483647
+}
+
+export craft dind_generation_frame_plan(config) {
+    when not dind_generation_config_valid(config) {
+        yield [false, "generation configuration is invalid"]
+    }
+    vary jobs := []
+    vary index := 0
+    loop while index < get(config, "frame_count", 0) {
+        make frame := get(config, "start_frame", 0) + index
+        make seed := dind_generation_seed(get(config, "seed", 0), frame, 0)
+        vary job := map_new()
+        change job := map_alter(job, "schema", "dind.frame-job.v1")
+        change job := map_alter(job, "index", index)
+        change job := map_alter(job, "frame", frame)
+        change job := map_alter(job, "seed", seed)
+        change job := map_alter(job, "model_id", get(config, "model_id", ""))
+        change job := map_alter(job, "prompt", get(config, "prompt", ""))
+        change job := map_alter(job, "negative_prompt", get(config, "negative_prompt", ""))
+        change job := map_alter(job, "style", get(config, "style", ""))
+        change job := map_alter(job, "sampler", get(config, "sampler", ""))
+        change job := map_alter(job, "steps", get(config, "steps", 0))
+        change job := map_alter(job, "guidance", get(config, "guidance", 0))
+        change job := map_alter(job, "fps", get(config, "fps", 24))
+        change job := map_alter(job, "window_size", get(config, "window_size", 1))
+        change job := map_alter(job, "references", get(config, "references", []))
+        change job := map_alter(job, "controlnet_enabled", get(config, "controlnet_enabled", false))
+        change job := map_alter(job, "controlnet_model", get(config, "controlnet_model", ""))
+        change job := map_alter(job, "loras", get(config, "loras", []))
+        change job := map_alter(job, "executed", false)
+        change jobs := push(jobs, job)
+        change index := index + 1
+    }
+    yield [true, jobs]
+}
+
+export craft dind_generation_window_plan(start_frame, frame_count, window_size, overlap) {
+    when not core["dind_integer_valid"](start_frame, 0, 2591999) or
+         not core["dind_integer_valid"](frame_count, 1, 4096) or
+         not core["dind_integer_valid"](window_size, 1, 64) or
+         not core["dind_integer_valid"](overlap, 0, 63) or
+         overlap >= window_size or start_frame + frame_count > 2592000 {
+        yield [false, "temporal window bounds are invalid"]
+    }
+    vary windows := []
+    vary cursor := start_frame
+    vary index := 0
+    vary complete := false
+    make stride := window_size - overlap
+    loop while cursor < start_frame + frame_count and complete == false {
+        make remaining := start_frame + frame_count - cursor
+        make current_size := window_size
+        when remaining < window_size {
+            change current_size := remaining
+        }
+        vary item := map_new()
+        change item := map_alter(item, "index", index)
+        change item := map_alter(item, "start_frame", cursor)
+        change item := map_alter(item, "frame_count", current_size)
+        change item := map_alter(item, "end_frame_exclusive", cursor + current_size)
+        change item := map_alter(item, "overlap_before", cursor == start_frame ? 0 : overlap)
+        change item := map_alter(item, "overlap_after",
+            cursor + current_size < start_frame + frame_count ? overlap : 0)
+        change windows := push(windows, item)
+        when cursor + current_size >= start_frame + frame_count {
+            change complete := true
+        } otherwise {
+            change cursor := cursor + stride
+        }
+        change index := index + 1
+    }
+    yield [true, windows]
+}
+
+export craft dind_generation_backend_missing(config, capabilities) {
+    when not dind_generation_config_valid(config) or
+         kind(capabilities) != "list" or len(capabilities) > 64 {
+        yield ["invalid_capability_set"]
+    }
+    vary required := ["diffusion_runtime", "frame_writer", "image_sequence_io"]
+    when get(config, "window_size", 1) > 1 {
+        change required := push(required, "temporal_consistency")
+    }
+    when get(config, "controlnet_enabled", false) {
+        change required := push(required, "controlnet_runtime")
+    }
+    when len(get(config, "loras", [])) > 0 {
+        change required := push(required, "lora_loader")
+    }
+    when len(get(config, "references", [])) > 0 {
+        change required := push(required, "reference_conditioning")
+    }
+    when get(config, "device", "cpu") == "cuda" {
+        change required := push(required, "cuda")
+    }
+    when get(config, "device", "cpu") == "vulkan" {
+        change required := push(required, "vulkan_compute")
+    }
+    vary missing := []
+    each capability in required {
+        when not contains(capabilities, capability) {
+            change missing := push(missing, capability)
+        }
+    }
+    yield missing
+}
+
+export craft dind_generation_dispatch_plan(config, capabilities, confirmed) {
+    when not dind_generation_config_valid(config) {
+        yield core["dind_result"]("error", "DIND-GEN-0001",
+            "Frame-generation request is invalid.", [])
+    }
+    make windows := dind_generation_window_plan(
+        get(config, "start_frame", 0), get(config, "frame_count", 1),
+        get(config, "window_size", 1), get(config, "overlap", 0)
+    )
+    when windows[0] != true {
+        yield core["dind_result"]("error", "DIND-GEN-0002",
+            "Temporal window plan is invalid.", windows[1])
+    }
+    make missing := dind_generation_backend_missing(config, capabilities)
+    when len(missing) > 0 {
+        make blocked_data := core["dind_map_with"]([
+            ["missing_capabilities", missing], ["executed", false]
+        ])
+        yield core["dind_result"]("blocked", "DIND-GEN-0003",
+            "Generation backend is missing required capabilities.", blocked_data)
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        make waiting_data := core["dind_map_with"]([
+            ["frame_count", get(config, "frame_count", 0)],
+            ["windows", len(windows[1])], ["executed", false]
+        ])
+        yield core["dind_result"]("awaiting_confirmation", "DIND-GEN-0004",
+            "Generation plan is valid but host dispatch requires explicit confirmation.", waiting_data)
+    }
+    make ready_data := core["dind_map_with"]([
+        ["frame_count", get(config, "frame_count", 0)],
+        ["windows", windows[1]], ["missing_capabilities", []],
+        ["execution_allowed", true], ["executed", false]
+    ])
+    yield core["dind_result"]("ready_for_host_dispatch", "DIND-GEN-0000",
+        "Generation is validated for a connected host; this call does not execute a model.", ready_data)
+}
+
+export craft dind_frame_qc_record_valid(record) {
+    when kind(record) != "map" or
+         not core["dind_integer_valid"](get(record, "frame", -1), 0, 2591999) or
+         not core["dind_number_valid"](get(record, "clip_similarity", -1), 0, 1) or
+         not core["dind_number_valid"](get(record, "lpips", -1), 0, 2) or
+         not core["dind_number_valid"](get(record, "ssim", -1), 0, 1) or
+         not core["dind_number_valid"](get(record, "psnr", -1), 0, 120) or
+         not core["dind_number_valid"](get(record, "flicker", -1), 0, 1) or
+         not core["dind_number_valid"](get(record, "identity_drift", -1), 0, 1) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_frame_qc_gate(records, minimum_clip_similarity, maximum_lpips,
+    minimum_ssim, maximum_flicker, maximum_identity_drift) {
+    when kind(records) != "list" or len(records) < 2 or len(records) > 4096 or
+         not core["dind_number_valid"](minimum_clip_similarity, 0, 1) or
+         not core["dind_number_valid"](maximum_lpips, 0, 2) or
+         not core["dind_number_valid"](minimum_ssim, 0, 1) or
+         not core["dind_number_valid"](maximum_flicker, 0, 1) or
+         not core["dind_number_valid"](maximum_identity_drift, 0, 1) {
+        yield [false, "QC input or thresholds are invalid"]
+    }
+    vary previous_frame := -1
+    each record in records {
+        when not dind_frame_qc_record_valid(record) or
+             get(record, "frame", -1) <= previous_frame {
+            yield [false, "QC records must be valid and strictly frame-ordered"]
+        }
+        when get(record, "clip_similarity", 0) < minimum_clip_similarity or
+             get(record, "lpips", 999) > maximum_lpips or
+             get(record, "ssim", 0) < minimum_ssim or
+             get(record, "flicker", 999) > maximum_flicker or
+             get(record, "identity_drift", 999) > maximum_identity_drift {
+            yield [false, "temporal visual metrics exceeded a delivery threshold"]
+        }
+        change previous_frame := get(record, "frame", -1)
+    }
+    yield [true, "external metric records passed the configured gates"]
+}
+
+export craft dind_vector_color_valid(color) {
+    when kind(color) != "text" { yield false }
+    yield contains(["#000000", "#202020", "#ffffff", "#f5f5f5", "#ffcc00",
+        "#3157d5", "#d54231", "#16865b", "#e6b84b", "#8b5cf6",
+        "#64748b", "#ff6b6b", "#4ecdc4"], lower(color))
+}
+
+export craft dind_vector_channel_valid(keys, minimum, maximum) {
+    when not timeline["dind_keyframes_valid"](keys) {
+        yield false
+    }
+    each key in keys {
+        when get(key, "value", minimum - 1) < minimum or
+             get(key, "value", maximum + 1) > maximum {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dind_vector_layer_valid(layer) {
+    when kind(layer) != "map" or
+         not contains(["rect", "circle", "ellipse", "line"], get(layer, "shape", "")) or
+         not dind_vector_color_valid(get(layer, "color", "")) {
+        yield false
+    }
+    when not dind_vector_channel_valid(get(layer, "x_keys", []), -8192, 8192) or
+         not dind_vector_channel_valid(get(layer, "y_keys", []), -8192, 8192) or
+         not dind_vector_channel_valid(get(layer, "rotation_keys", []), -3600, 3600) or
+         not dind_vector_channel_valid(get(layer, "scale_x_keys", []), 0.01, 100) or
+         not dind_vector_channel_valid(get(layer, "scale_y_keys", []), 0.01, 100) or
+         not dind_vector_channel_valid(get(layer, "opacity_keys", []), 0, 1) {
+        yield false
+    }
+    when not core["dind_number_valid"](get(layer, "width", 1), 0.1, 8192) or
+         not core["dind_number_valid"](get(layer, "height", 1), 0.1, 8192) or
+         not core["dind_number_valid"](get(layer, "radius", 1), 0.1, 4096) or
+         not core["dind_number_valid"](get(layer, "stroke_width", 0), 0, 256) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_vector_scene_valid(scene) {
+    when kind(scene) != "map" or
+         get(scene, "schema", "") != "dind.vector-scene.v1" or
+         not core["dind_integer_valid"](get(scene, "width", 0), 16, 4096) or
+         not core["dind_integer_valid"](get(scene, "height", 0), 16, 4096) {
+        yield false
+    }
+    make layers := get(scene, "layers", nothing)
+    when kind(layers) != "list" or len(layers) < 1 or len(layers) > 64 {
+        yield false
+    }
+    vary ids := []
+    each layer in layers {
+        when not dind_vector_layer_valid(layer) or
+             not core["dind_text_valid"](get(layer, "id", nothing), 1, 96) or
+             contains(ids, get(layer, "id", "")) {
+            yield false
+        }
+        change ids := push(ids, get(layer, "id", ""))
+    }
+    yield true
+}
+
+export craft dind_vector_frame_svg(scene, frame) {
+    when not dind_vector_scene_valid(scene) or
+         not core["dind_integer_valid"](frame, 0, 2591999) {
+        yield [false, "vector scene or frame index is invalid"]
+    }
+    make width := get(scene, "width", 0)
+    make height := get(scene, "height", 0)
+    vary svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" ++ text(width) ++
+        "\" height=\"" ++ text(height) ++ "\" viewBox=\"0 0 " ++ text(width) ++ " " ++
+        text(height) ++ "\">"
+    each layer in get(scene, "layers", []) {
+        make x := timeline["dind_evaluate_keyframes"](get(layer, "x_keys", []), frame)
+        make y := timeline["dind_evaluate_keyframes"](get(layer, "y_keys", []), frame)
+        make rotation := timeline["dind_evaluate_keyframes"](get(layer, "rotation_keys", []), frame)
+        make scale_x := timeline["dind_evaluate_keyframes"](get(layer, "scale_x_keys", []), frame)
+        make scale_y := timeline["dind_evaluate_keyframes"](get(layer, "scale_y_keys", []), frame)
+        make opacity := timeline["dind_evaluate_keyframes"](get(layer, "opacity_keys", []), frame)
+        when x[0] != true or y[0] != true or rotation[0] != true or
+             scale_x[0] != true or scale_y[0] != true or opacity[0] != true {
+            yield [false, "a vector layer channel could not be evaluated"]
+        }
+        make shape := get(layer, "shape", "")
+        make color := lower(get(layer, "color", "#000000"))
+        make transform := "translate(" ++ text(x[1]) ++ " " ++ text(y[1]) ++
+            ") rotate(" ++ text(rotation[1]) ++ ") scale(" ++ text(scale_x[1]) ++
+            " " ++ text(scale_y[1]) ++ ")"
+        make style := " fill=\"" ++ color ++ "\" opacity=\"" ++ text(opacity[1]) ++
+            "\" stroke=\"" ++ color ++ "\" stroke-width=\"" ++ text(get(layer, "stroke_width", 0)) ++ "\""
+        when shape == "rect" {
+            change svg := svg ++ "<rect x=\"0\" y=\"0\" width=\"" ++ text(get(layer, "width", 1)) ++
+                "\" height=\"" ++ text(get(layer, "height", 1)) ++ "\" transform=\"" ++
+                transform ++ "\"" ++ style ++ "/>"
+        }
+        when shape == "circle" {
+            change svg := svg ++ "<circle cx=\"0\" cy=\"0\" r=\"" ++
+                text(get(layer, "radius", 1)) ++ "\" transform=\"" ++ transform ++ "\"" ++ style ++ "/>"
+        }
+        when shape == "ellipse" {
+            change svg := svg ++ "<ellipse cx=\"0\" cy=\"0\" rx=\"" ++
+                text(get(layer, "width", 1) / 2) ++ "\" ry=\"" ++
+                text(get(layer, "height", 1) / 2) ++ "\" transform=\"" ++ transform ++ "\"" ++ style ++ "/>"
+        }
+        when shape == "line" {
+            change svg := svg ++ "<line x1=\"0\" y1=\"0\" x2=\"" ++
+                text(get(layer, "width", 1)) ++ "\" y2=\"" ++
+                text(get(layer, "height", 1)) ++ "\" transform=\"" ++ transform ++ "\"" ++ style ++ "/>"
+        }
+    }
+    change svg := svg ++ "</svg>"
+    yield [true, svg]
+}
+
+export craft dind_vector_sequence_generate(scene, start_frame, frame_count) {
+    when not dind_vector_scene_valid(scene) or
+         not core["dind_integer_valid"](start_frame, 0, 2591999) or
+         not core["dind_integer_valid"](frame_count, 1, 240) or
+         start_frame + frame_count > 2592000 {
+        yield [false, "vector sequence bounds or scene are invalid"]
+    }
+    vary frames := []
+    vary index := 0
+    loop while index < frame_count {
+        make frame_number := start_frame + index
+        make rendered := dind_vector_frame_svg(scene, frame_number)
+        when rendered[0] != true {
+            yield rendered
+        }
+        vary record := map_new()
+        change record := map_alter(record, "frame", frame_number)
+        change record := map_alter(record, "format", "svg")
+        change record := map_alter(record, "content", rendered[1])
+        change record := map_alter(record, "rasterized", false)
+        change frames := push(frames, record)
+        change index := index + 1
+    }
+    yield [true, frames]
+}

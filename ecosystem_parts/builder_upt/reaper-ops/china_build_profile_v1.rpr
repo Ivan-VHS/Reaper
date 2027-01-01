@@ -1,0 +1,72 @@
+# Builder-UPT China developer build profile v1.
+# This is a plan and validation contract; it never launches commands or selects mirrors silently.
+export craft builder_cn_profile() { yield {"locale":"zh-CN","timezone":"Asia/Shanghai","encoding":"UTF-8","default_execution":"plan-only","cache":"local","shell":"disabled-by-default"} }
+export craft builder_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft builder_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft builder_cn_registry_catalog() { yield ["pypi","npm","cargo","maven","go","cmake","git"] }
+export craft builder_cn_registry_valid(registry) {
+    yield registry == "pypi" or registry == "npm" or registry == "cargo" or registry == "maven" or registry == "go" or registry == "cmake" or registry == "git"
+}
+export craft builder_cn_mirror_admission(registry, endpoint_configured, tls_valid, host_allowlisted, user_selected) {
+    yield builder_cn_registry_valid(registry) and endpoint_configured == true and tls_valid == true and host_allowlisted == true and user_selected == true
+}
+export craft builder_cn_forge_catalog() { yield ["github","gitee","codeup","codearts","generic-git"] }
+export craft builder_cn_forge_valid(forge) {
+    yield forge == "github" or forge == "gitee" or forge == "codeup" or forge == "codearts" or forge == "generic-git"
+}
+export craft builder_cn_utf8_path_policy(valid_utf8, traversal_free, symlink_safe, project_root_confined) {
+    yield valid_utf8 == true and traversal_free == true and symlink_safe == true and project_root_confined == true
+}
+export craft builder_cn_cjk_path_test_required(path_contains_cjk) { yield path_contains_cjk == true }
+export craft builder_cn_manifest_valid(schema_valid, unique_ids, dependencies_resolved, maturity_declared) {
+    yield schema_valid == true and unique_ids == true and dependencies_resolved == true and maturity_declared == true
+}
+export craft builder_cn_step_command_valid(argv_present, shell_disabled, executable_allowlisted, arguments_bounded) {
+    yield argv_present == true and shell_disabled == true and executable_allowlisted == true and arguments_bounded == true
+}
+export craft builder_cn_shell_execution_allowed(explicit_request, reviewed_script, user_confirmed) {
+    yield explicit_request == true and reviewed_script == true and user_confirmed == true
+}
+export craft builder_cn_environment_policy(secret_redaction, environment_allowlist, user_home_isolated) {
+    yield secret_redaction == true and environment_allowlist == true and user_home_isolated == true
+}
+export craft builder_cn_timeout_valid(seconds, minimum_seconds, maximum_seconds) {
+    yield seconds >= minimum_seconds and seconds <= maximum_seconds and minimum_seconds > 0 and maximum_seconds <= 86400
+}
+export craft builder_cn_resource_budget(memory_mb, max_memory_mb, cpu_jobs, max_cpu_jobs) {
+    yield memory_mb > 0 and memory_mb <= max_memory_mb and cpu_jobs > 0 and cpu_jobs <= max_cpu_jobs
+}
+export craft builder_cn_offline_mode_allowed(network_disabled, dependencies_cached, checksums_valid) {
+    yield network_disabled == true and dependencies_cached == true and checksums_valid == true
+}
+export craft builder_cn_cache_key_valid(source_digest, toolchain_digest, target, environment_digest) {
+    yield kind(source_digest) == "text" and size(source_digest) >= 32 and kind(toolchain_digest) == "text" and size(toolchain_digest) >= 32 and kind(target) == "text" and kind(environment_digest) == "text" and size(environment_digest) >= 32
+}
+export craft builder_cn_build_reproducible(source_pinned, tools_pinned, dependencies_pinned, environment_pinned) {
+    yield source_pinned == true and tools_pinned == true and dependencies_pinned == true and environment_pinned == true
+}
+export craft builder_cn_artifact_path_safe(root_confined, traversal_free, symlink_safe, regular_file) {
+    yield root_confined == true and traversal_free == true and symlink_safe == true and regular_file == true
+}
+export craft builder_cn_artifact_receipt_valid(artifact_id, target_id, sha256_valid, size_known, source_sha_present) {
+    yield kind(artifact_id) == "text" and size(artifact_id) > 0 and kind(target_id) == "text" and size(target_id) > 0 and sha256_valid == true and size_known == true and source_sha_present == true
+}
+export craft builder_cn_archive_entry_valid(path_safe, no_symlink, file_type_allowed, duplicate_free) {
+    yield path_safe == true and no_symlink == true and file_type_allowed == true and duplicate_free == true
+}
+export craft builder_cn_package_reproducible(inventory_complete, hashes_complete, timestamps_normalized, self_verify_passed) {
+    yield inventory_complete == true and hashes_complete == true and timestamps_normalized == true and self_verify_passed == true
+}
+export craft builder_cn_build_execution_allowed(plan_valid, approval_recorded, branch_clean, timeout_configured) {
+    yield plan_valid == true and approval_recorded == true and branch_clean == true and timeout_configured == true
+}
+export craft builder_cn_log_privacy(user_opted_in, secrets_redacted, bounded_output, local_destination) {
+    yield user_opted_in == true and secrets_redacted == true and bounded_output == true and local_destination == true
+}
+export craft builder_cn_diagnostic_locale(locale, translation_available) {
+    when locale == "zh-CN" and translation_available == true { yield "zh-CN" }
+    yield "en-US"
+}
+export craft builder_cn_ci_gate(lint_passed, tests_passed, package_verified, artifact_hashes_verified) {
+    yield lint_passed == true and tests_passed == true and package_verified == true and artifact_hashes_verified == true
+}

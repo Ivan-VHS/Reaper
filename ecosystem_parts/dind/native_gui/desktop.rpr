@@ -1,0 +1,1286 @@
+# Converted from Python: native_gui/desktop.py
+# Target language: Reaper (.rpr)
+
+# DIND native desktop editor. Tk/ttk + Canvas; no HTML, CSS, browser or WebView.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from tools.dind_core import validate_project
+# py-import: from .visuals import mix_colour, rounded_points
+# py-try
+# py-import: from PIL import Image, ImageTk
+# py-except ImportError
+# py-assign: Image = ImageTk = None
+vary _tmp_assign := nothing
+make Image := _tmp_assign
+make ImageTk := _tmp_assign
+make VERSION := "0.3.0"
+make PALETTE := {"bg": "#080a0d", "panel": "#12161b", "panel2": "#1a2027", "panel3": "#252d36", "line": "#3a434d", "line_soft": "#242b32", "text": "#efede7", "muted": "#9fa6aa", "dim": "#69737a", "gold": "#dfbd67", "gold_hi": "#fff0b2", "gold_mid": "#a9823e", "gold_dark": "#57411f", "shadow": "#020304", "green": "#83c4a1", "red": "#d77c72"}
+make TRACK_COLOURS := {"video": ["#e6c96d", "#655124", "#fff0aa"], "audio": ["#74bda2", "#244d42", "#c4ebdd"], "animation": ["#b69bdf", "#48395e", "#e6daf8"], "effects": ["#80b6d5", "#29495b", "#d1efff"]}
+craft new_project(name) {
+    craft ident(prefix) {
+        yield text(prefix) ++ "-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 10)])
+    }
+
+    yield {"schema": "dind.project.v1", "version": "1.0.0", "project": {"id": ident("project"), "name": name, "width": 1920, "height": 1080, "fps": {"numerator": 24, "denominator": 1}, "colour_pipeline": "srgb-preview", "duration_frames": 240}, "assets": [], "tracks": [{"id": ident("track"), "name": "V1 · Picture", "kind": "video", "enabled": true, "locked": false, "clips": []}, {"id": ident("track"), "name": "V2 · Overlay", "kind": "video", "enabled": true, "locked": false, "clips": []}, {"id": ident("track"), "name": "A1 · Sound", "kind": "audio", "enabled": true, "locked": false, "clips": []}, {"id": ident("track"), "name": "AN · Motion", "kind": "animation", "enabled": true, "locked": false, "clips": []}]}
+}
+
+craft fps_of(project) {
+    make rate := project["project"]["fps"]
+    yield (rate["numerator"] / rate["denominator"])
+}
+
+craft timecode(frame, rate) {
+    change frame := max(0, int(frame))
+    # py-assign: whole, sub = divmod(frame, max(1, round(rate)))
+    vary _tmp_assign := divmod(frame, max(1, round(rate)))
+    make whole := _tmp_assign[0]
+    make sub := _tmp_assign[1]
+    # py-assign: hh, rest = divmod(whole, 3600)
+    change _tmp_assign := divmod(whole, 3600)
+    make hh := _tmp_assign[0]
+    make rest := _tmp_assign[1]
+    # py-assign: mm, ss = divmod(rest, 60)
+    change _tmp_assign := divmod(rest, 60)
+    make mm := _tmp_assign[0]
+    make ss := _tmp_assign[1]
+    yield text(hh) ++ ":" ++ text(mm) ++ ":" ++ text(ss) ++ ":" ++ text(sub)
+}
+
+craft locate_clip(project, clip_id) {
+    each track in project["tracks"] {
+        each clip in track["clips"] {
+            if (clip["id"] == clip_id) {
+                yield [track, clip]
+            }
+        }
+    }
+    yield nothing
+}
+
+craft max_frame(project) {
+    vary end := int(project["project"]["get"]("duration_frames", 240))
+    each track in project["tracks"] {
+        each clip in track["clips"] {
+            change end := max(end, (clip["start_frame"] + clip["duration_frames"]))
+        }
+    }
+    yield max(1, end)
+}
+
+# class RaisedButton(tk.Canvas)
+# Canvas-painted control with a stamped label and animated bevel response.
+craft RaisedButton____init__(self, master, text, command, kind, width) {
+    make _ := super()["__init__"](master, width, 34, 0, kwargs["pop"]("bg", PALETTE["panel"]), 0, "hand2")
+    # py-assign: self.text, self.command, self.kind = (text, command, kind)
+    vary _tmp_assign := [text, command, kind]
+    # py-assign: self.hover = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self.pressed = False
+    change _tmp_assign := false
+    make _ := self["bind"]("<Enter>", "lambda _e: self._animate(1.0)")
+    make _ := self["bind"]("<Leave>", "lambda _e: self._animate(0.0)")
+    make _ := self["bind"]("<ButtonPress-1>", self["_press"])
+    make _ := self["bind"]("<ButtonRelease-1>", self["_release"])
+    make _ := self["bind"]("<Configure>", "lambda _e: self.draw()")
+    make _ := self["draw"]()
+}
+
+craft RaisedButton___animate(self, target) {
+    make start := self["hover"]
+    make steps := 5
+    craft tick(i) {
+        make t := (i / steps)
+        make eased := ((t * t) * (3 - (2 * t)))
+        # py-assign: self.hover = start + (target - start) * eased
+        vary _tmp_assign := (start + ((target - start) * eased))
+        make _ := self["draw"]()
+        if (i < steps) {
+            make _ := self["after"](18, "lambda: tick(i + 1)")
+        }
+    }
+
+    make _ := tick()
+}
+
+craft RaisedButton___press(self, event) {
+    # py-assign: self.pressed = True
+    vary _tmp_assign := true
+    make _ := self["draw"]()
+}
+
+craft RaisedButton___release(self, event) {
+    make active := (((0 <= event["x"]) and (event["x"] <= self["winfo_width"]())) and ((0 <= event["y"]) and (event["y"] <= self["winfo_height"]())))
+    # py-assign: self.pressed = False
+    vary _tmp_assign := false
+    make _ := self["draw"]()
+    if (active and self["command"]) {
+        make _ := self["after"](35, self["command"])
+    }
+}
+
+craft RaisedButton__draw(self) {
+    make _ := self["delete"]("all")
+    # py-assign: w, h = (max(40, self.winfo_width()), max(28, self.winfo_height()))
+    vary _tmp_assign := [max(40, self["winfo_width"]()), max(28, self["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    make accent := (self["kind"] == "accent")
+    make quiet := (self["kind"] == "quiet")
+    vary face := pick(accent, PALETTE["gold_dark"], pick((not quiet), PALETTE["panel2"], PALETTE["panel"]))
+    change face := mix_colour(face, pick(accent, PALETTE["gold_mid"], PALETTE["panel3"]), (self["hover"] * pick(accent, 0.28, 0.48)))
+    make y := pick(self["pressed"], 3, 1)
+    make pts := rounded_points(3, (y + 2), (w - 3), (h - 5), 7)
+    make _ := self["create_polygon"]("[value + 2 for value in pts]", PALETTE["shadow"], "")
+    make _ := self["create_polygon"](pts, true, 10, face, pick(accent, PALETTE["gold_mid"], PALETTE["line"]), 1)
+    make _ := self["create_line"](10, (y + 2), (w - 10), (y + 2), mix_colour(face, PALETTE["gold_hi"], pick(accent, 0.62, 0.25)), 1)
+    make _ := self["create_line"](10, (h - 5), (w - 10), (h - 5), PALETTE["shadow"], 1)
+    make _ := self["create_text"](((w / 2) + 1), (((h / 2) + 1) + y), self["text"], PALETTE["shadow"], ["Segoe UI", 8, "bold"])
+    make _ := self["create_text"]((w / 2), (((h / 2) + y) - pick(self["hover"], 1, 0)), self["text"], pick(accent, PALETTE["gold_hi"], PALETTE["text"]), ["Segoe UI", 8, "bold"])
+}
+
+# class DINDDesktop(tk.Tk)
+craft DINDDesktop____init__(self, project_path, demo) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("DIND Studio · Native Desktop " ++ text(VERSION))
+    make _ := self["geometry"]("1640x1000")
+    make _ := self["minsize"](1180, 760)
+    make _ := self["configure"](PALETTE["bg"])
+    # py-assign: self.project = new_project()
+    vary _tmp_assign := new_project()
+    # py-assign: self.current_frame = 0
+    change _tmp_assign := 0
+    # py-assign: self.selected_asset = None
+    change _tmp_assign := nothing
+    # py-assign: self.selected_clip = None
+    change _tmp_assign := nothing
+    # py-assign: self.selected_layer = 0
+    change _tmp_assign := 0
+    # py-assign: self.snap = tk.BooleanVar(value=True)
+    change _tmp_assign := tk["BooleanVar"](true)
+    # py-assign: self.playing = False
+    change _tmp_assign := false
+    # py-assign: self._play_after = None
+    change _tmp_assign := nothing
+    # py-assign: self.undo_stack = []
+    change _tmp_assign := []
+    # py-assign: self.image_refs = {}
+    change _tmp_assign := {}
+    # py-assign: self.pages = {}
+    change _tmp_assign := {}
+    # py-assign: self.nav = {}
+    change _tmp_assign := {}
+    # py-assign: self.status = tk.StringVar(value='Ready · local-first production workspace')
+    change _tmp_assign := tk["StringVar"]("Ready · local-first production workspace")
+    make _ := self["_style"]()
+    make _ := self["_build_shell"]()
+    make _ := self["_shortcuts"]()
+    make _ := self["show"]("EDIT")
+    if demo {
+        make _ := self["_demo"]()
+    } else {
+        if project_path {
+            make _ := self["load_project"](Path(project_path))
+        }
+    }
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop___style(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"]("DIND.TEntry", PALETTE["panel2"], PALETTE["text"], PALETTE["gold_hi"], PALETTE["line"], 6)
+    make _ := style["configure"]("DIND.TCombobox", PALETTE["panel2"], PALETTE["panel3"], PALETTE["text"], PALETTE["gold"])
+    make _ := style["configure"]("DIND.TCheckbutton", PALETTE["panel"], PALETTE["muted"])
+    make _ := style["map"]("DIND.TCheckbutton", [["active", PALETTE["panel"]]], [["active", PALETTE["gold_hi"]]])
+}
+
+craft DINDDesktop__button(self, parent, text, command, kind, width) {
+    yield RaisedButton(parent, text, command, kind, width)
+}
+
+craft DINDDesktop__panel(self, parent, title, subtitle) {
+    make frame := tk["Frame"](parent, PALETTE["panel"], 1, PALETTE["line"])
+    make head := tk["Frame"](frame, PALETTE["panel"])
+    make _ := head["pack"]("x", 12, [10, 7])
+    make _ := tk["Label"](head, title["upper"](), PALETTE["panel"], PALETTE["gold"], ["Segoe UI", 9, "bold"])["pack"]("w")
+    make _ := tk["Label"](head, subtitle, PALETTE["panel"], PALETTE["dim"], ["Segoe UI", 7, "bold"])["pack"]("w", [3, 0])
+    make _ := tk["Frame"](frame, PALETTE["line_soft"], 1)["pack"]("x")
+    yield frame
+}
+
+craft DINDDesktop___build_shell(self) {
+    make _ := self["grid_rowconfigure"](2, 1)
+    make _ := self["grid_columnconfigure"](0, 1)
+    make top := tk["Frame"](self, PALETTE["bg"], 62)
+    make _ := top["grid"](0, 0, "ew")
+    make _ := top["grid_propagate"](false)
+    make logo := tk["Canvas"](top, 42, 42, PALETTE["bg"], 0)
+    make _ := logo["pack"]("left", [14, 8], 8)
+    make _ := logo["create_oval"](3, 3, 39, 39, PALETTE["gold_mid"], 2)
+    make _ := logo["create_text"](21, 21, "D", PALETTE["gold_hi"], ["Segoe UI", 22, "bold"])
+    make brand := tk["Frame"](top, PALETTE["bg"])
+    make _ := brand["pack"]("left", [0, 18])
+    make _ := tk["Label"](brand, "DIND", PALETTE["bg"], PALETTE["text"], ["Segoe UI", 12, "bold"])["pack"]("w", [11, 0])
+    make _ := tk["Label"](brand, "NATIVE PRODUCTION STUDIO", PALETTE["bg"], PALETTE["dim"], ["Segoe UI", 6, "bold"])["pack"]("w")
+    make _ := tk["Frame"](top, PALETTE["line"], 1)["pack"]("left", "y", 10, 8)
+    # py-assign: self.project_name = tk.StringVar(value=self.project['project']['name'])
+    vary _tmp_assign := tk["StringVar"](self["project"]["project"]["name"])
+    make _ := ttk["Entry"](top, self["project_name"], 28, "DIND.TEntry")["pack"]("left", 8)
+    # py-assign: self.saved_label = tk.Label(top, text='● SAVED', bg=PALETTE['bg'], fg=PALETTE['green'], font=('Segoe UI', 7, 'bold'))
+    change _tmp_assign := tk["Label"](top, "● SAVED", PALETTE["bg"], PALETTE["green"], ["Segoe UI", 7, "bold"])
+    make _ := self["saved_label"]["pack"]("left", 8)
+    make actions := tk["Frame"](top, PALETTE["bg"])
+    make _ := actions["pack"]("right", 10)
+    each _item in [["New", self["new"], "normal"], ["Open", self["open"], "normal"], ["Save", self["save"], "accent"], ["Import media", self["import_media"], "normal"], ["Preflight", self["preflight"], "quiet"]] {
+        make _ := self["button"](actions, label, fn, kind, pick((label == "Import media"), 98, 72))["pack"]("left", 3)
+    }
+    make nav := tk["Frame"](self, PALETTE["bg"], 40)
+    make _ := nav["grid"](1, 0, "ew")
+    make _ := nav["grid_propagate"](false)
+    each _item in enumerate(["EDIT", "ANIMATE", "GENERATE", "COMPOSITE", "DELIVER"]) {
+        make btn := self["button"](nav, text((i + 1)) ++ "  " ++ text(name), "lambda value=name: self.show(value)", pick((i == 0), "accent", "normal"), 118)
+        make _ := btn["pack"]("left", [pick((i == 0), 12, 3), 2], 3)
+        # py-assign: self.nav[name] = btn
+        change _tmp_assign := btn
+    }
+    make _ := tk["Label"](nav, "FRAME-ACCURATE  ·  LOCAL-FIRST  ·  DIND PROJECT v1", PALETTE["bg"], PALETTE["dim"], ["Segoe UI", 7, "bold"])["pack"]("right", 16)
+    make _ := tk["Frame"](self, PALETTE["gold_dark"], 1)["grid"](2, 0, "new")
+    # py-assign: self.host = tk.Frame(self, bg=PALETTE['bg'])
+    change _tmp_assign := tk["Frame"](self, PALETTE["bg"])
+    make _ := self["host"]["grid"](2, 0, "nsew", 9, [5, 7])
+    make _ := self["host"]["grid_rowconfigure"](0, 1)
+    make _ := self["host"]["grid_columnconfigure"](0, 1)
+    make _ := self["_build_edit"]()
+    make _ := self["_build_animate"]()
+    make _ := self["_build_generate"]()
+    make _ := self["_build_composite"]()
+    make _ := self["_build_deliver"]()
+    make footer := tk["Frame"](self, PALETTE["panel2"], 27)
+    make _ := footer["grid"](3, 0, "ew")
+    make _ := footer["grid_propagate"](false)
+    make _ := tk["Label"](footer, "● LOCAL SESSION", PALETTE["panel2"], PALETTE["green"], ["Segoe UI", 7, "bold"])["pack"]("left", 12)
+    make _ := tk["Label"](footer, self["status"], PALETTE["panel2"], PALETTE["muted"], ["Segoe UI", 8])["pack"]("left", 12)
+    make _ := tk["Label"](footer, "DIND NATIVE " ++ text(VERSION) ++ "  ·  HOST RENDERER: NOT CONNECTED", PALETTE["panel2"], PALETTE["dim"], ["Segoe UI", 7, "bold"])["pack"]("right", 12)
+}
+
+craft DINDDesktop___page(self, name, weights) {
+    make page := tk["Frame"](self["host"], PALETTE["bg"])
+    each _item in enumerate(weights) {
+        make _ := page["grid_columnconfigure"](col, weight, 0)
+    }
+    make _ := page["grid_rowconfigure"](0, 1)
+    # py-assign: self.pages[name] = page
+    vary _tmp_assign := page
+    yield page
+}
+
+craft DINDDesktop___build_edit(self) {
+    make page := self["_page"]("EDIT", [0, 1, 0])
+    make _ := page["grid_columnconfigure"](0, 220)
+    make _ := page["grid_columnconfigure"](2, 270)
+    make media := self["panel"](page, "Media Pool", "PROJECT ASSETS  /  LOCAL SOURCES")
+    make _ := media["grid"](0, 0, "nsew", [0, 7])
+    # py-assign: self.media_search = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    make search := ttk["Entry"](media, self["media_search"], "DIND.TEntry")
+    make _ := search["pack"]("x", 10, 9)
+    make _ := search["bind"]("<KeyRelease>", "lambda _e: self.refresh_media()")
+    # py-assign: self.media_list = tk.Listbox(media, bg=PALETTE['panel'], fg=PALETTE['text'], selectbackground='#514222', selectforeground=PALETTE['gold_hi'], relief='flat', bd=0, highlightthickness=0, font=('Segoe UI', 8))
+    change _tmp_assign := tk["Listbox"](media, PALETTE["panel"], PALETTE["text"], "#514222", PALETTE["gold_hi"], "flat", 0, 0, ["Segoe UI", 8])
+    make _ := self["media_list"]["pack"]("both", true, 8, [0, 8])
+    make _ := self["media_list"]["bind"]("<<ListboxSelect>>", self["select_asset"])
+    make controls := tk["Frame"](media, PALETTE["panel"], 9, 8)
+    make _ := controls["pack"]("x")
+    make _ := self["button"](controls, "+ Import", self["import_media"], "accent")["pack"]("x", 2)
+    make _ := self["button"](controls, "Add to timeline", self["add_asset_clip"])["pack"]("x", 2)
+    # py-assign: self.media_count = tk.Label(media, text='0 ASSETS', bg=PALETTE['panel'], fg=PALETTE['dim'], font=('Segoe UI', 7, 'bold'), padx=10, pady=8)
+    change _tmp_assign := tk["Label"](media, "0 ASSETS", PALETTE["panel"], PALETTE["dim"], ["Segoe UI", 7, "bold"], 10, 8)
+    make _ := self["media_count"]["pack"]("x", "bottom")
+    make center := tk["Frame"](page, PALETTE["bg"])
+    make _ := center["grid"](0, 1, "nsew", [0, 7])
+    make _ := center["grid_columnconfigure"](0, 1)
+    make _ := center["grid_rowconfigure"](0, 5, 280)
+    make _ := center["grid_rowconfigure"](1, 4, 250)
+    make viewer := self["panel"](center, "Program Monitor", "FRAME VIEW  /  16:9  /  OPTICAL BEZEL")
+    make _ := viewer["grid"](0, 0, "nsew", [0, 7])
+    # py-assign: self.monitor = tk.Canvas(viewer, bg=PALETTE['bg'], highlightthickness=0, height=240)
+    change _tmp_assign := tk["Canvas"](viewer, PALETTE["bg"], 0, 240)
+    make _ := self["monitor"]["pack"]("both", true, 10, 9)
+    make _ := self["monitor"]["bind"]("<Configure>", "lambda _e: self.draw_monitor()")
+    make transport := tk["Frame"](viewer, PALETTE["panel2"], 42)
+    make _ := transport["pack"]("x", "bottom")
+    make _ := transport["pack_propagate"](false)
+    each _item in [["|◀", "lambda: self.seek(0)"], ["−1", "lambda: self.seek(self.current_frame - 1)"], ["▶", self["toggle_play"]], ["+1", "lambda: self.seek(self.current_frame + 1)"], ["▶|", "lambda: self.seek(max_frame(self.project))"]] {
+        make _ := self["button"](transport, label, fn, pick((label == "▶"), "accent", "normal"), 38)["pack"]("left", 2, 4)
+    }
+    # py-assign: self.time_label = tk.Label(transport, text='00:00:00:00', bg=PALETTE['panel2'], fg=PALETTE['gold_hi'], font=('Consolas', 10, 'bold'))
+    change _tmp_assign := tk["Label"](transport, "00:00:00:00", PALETTE["panel2"], PALETTE["gold_hi"], ["Consolas", 10, "bold"])
+    make _ := self["time_label"]["pack"]("left", 14)
+    make timeline := self["panel"](center, "Timeline", "EDIT  /  FRAME DOMAIN  /  SNAP + MAGNETIC ALIGNMENT")
+    make _ := timeline["grid"](1, 0, "nsew")
+    make tools := tk["Frame"](timeline, PALETTE["panel"], 8, 6)
+    make _ := tools["pack"]("x")
+    each _item in [["＋ Video", "lambda: self.add_track('video')"], ["＋ Audio", "lambda: self.add_track('audio')"], ["＋ Motion", "lambda: self.add_track('animation')"], ["Split", self["split_clip"]], ["Undo", self["undo"]]] {
+        make _ := self["button"](tools, label, fn, "quiet", 76)["pack"]("left", 2)
+    }
+    make _ := ttk["Checkbutton"](tools, "SNAP", self["snap"], "DIND.TCheckbutton")["pack"]("right", 8)
+    # py-assign: self.timeline = tk.Canvas(timeline, bg=PALETTE['bg'], highlightthickness=0, height=220)
+    change _tmp_assign := tk["Canvas"](timeline, PALETTE["bg"], 0, 220)
+    make _ := self["timeline"]["pack"]("both", true, 5, [0, 4])
+    make _ := self["timeline"]["bind"]("<Configure>", "lambda _e: self.draw_timeline()")
+    make _ := self["timeline"]["bind"]("<Button-1>", self["timeline_press"])
+    make _ := self["timeline"]["bind"]("<B1-Motion>", self["timeline_move"])
+    make _ := self["timeline"]["bind"]("<ButtonRelease-1>", self["timeline_release"])
+    make inspector := self["panel"](page, "Inspector", "SEQUENCE  /  CLIP  /  TRANSFORM")
+    make _ := inspector["grid"](0, 2, "nsew")
+    make body := tk["Frame"](inspector, PALETTE["panel"], 12, 10)
+    make _ := body["pack"]("both", true)
+    # py-assign: self.width_var, self.height_var, self.fps_var = (tk.StringVar() for _ in range(3))
+    change _tmp_assign := "(tk.StringVar() for _ in range(3))"
+    each _item in [["WIDTH", self["width_var"]], ["HEIGHT", self["height_var"]], ["FPS", self["fps_var"]]] {
+        make _ := tk["Label"](body, label, PALETTE["panel"], PALETTE["muted"], ["Segoe UI", 7, "bold"])["pack"]("w", [7, 2])
+        make _ := ttk["Entry"](body, variable, "DIND.TEntry")["pack"]("x")
+    }
+    make _ := self["button"](body, "Apply sequence", self["apply_sequence"], "quiet")["pack"]("x", 7)
+    make _ := tk["Frame"](body, PALETTE["line"], 1)["pack"]("x", 9)
+    make _ := tk["Label"](body, "SELECTED CLIP", PALETTE["panel"], PALETTE["gold"], ["Segoe UI", 8, "bold"])["pack"]("w")
+    # py-assign: self.clip_label = tk.Label(body, text='No clip selected', bg=PALETTE['panel2'], fg=PALETTE['muted'], justify='left', anchor='w', padx=9, pady=8, font=('Segoe UI', 8))
+    change _tmp_assign := tk["Label"](body, "No clip selected", PALETTE["panel2"], PALETTE["muted"], "left", "w", 9, 8, ["Segoe UI", 8])
+    make _ := self["clip_label"]["pack"]("x", 6)
+    # py-assign: self.start_var, self.length_var = (tk.StringVar(value='0'), tk.StringVar(value='96'))
+    change _tmp_assign := [tk["StringVar"]("0"), tk["StringVar"]("96")]
+    each _item in [["START FRAME", self["start_var"]], ["DURATION", self["length_var"]]] {
+        make _ := tk["Label"](body, label, PALETTE["panel"], PALETTE["muted"], ["Segoe UI", 7, "bold"])["pack"]("w", [4, 2])
+        make _ := ttk["Entry"](body, variable, "DIND.TEntry")["pack"]("x")
+    }
+    make _ := self["button"](body, "Apply clip timing", self["apply_clip_timing"], "quiet")["pack"]("x", 6)
+    make _ := self["button"](body, "＋ Keyframe at playhead", self["add_keyframe"], "accent")["pack"]("x", 2)
+    make _ := self["button"](body, "Remove selected clip", self["remove_clip"], "quiet")["pack"]("x", 2)
+}
+
+craft DINDDesktop___build_animate(self) {
+    make page := self["_page"]("ANIMATE", [3, 2])
+    make sheet := self["panel"](page, "Exposure Sheet", "POSE-TO-POSE  /  FRAME KEYS  /  HOLD + LINEAR")
+    make _ := sheet["grid"](0, 0, "nsew", [0, 7])
+    make tools := tk["Frame"](sheet, PALETTE["panel"], 9, 7)
+    make _ := tools["pack"]("x")
+    make _ := self["button"](tools, "Add keyframe", self["add_keyframe"], "accent")["pack"]("left", 3)
+    make _ := self["button"](tools, "Previous key", "lambda: self.seek_key(-1)", "quiet")["pack"]("left", 3)
+    make _ := self["button"](tools, "Next key", "lambda: self.seek_key(1)", "quiet")["pack"]("left", 3)
+    # py-assign: self.exposure = tk.Canvas(sheet, bg=PALETTE['bg'], highlightthickness=0)
+    vary _tmp_assign := tk["Canvas"](sheet, PALETTE["bg"], 0)
+    make _ := self["exposure"]["pack"]("both", true, 8, 8)
+    make _ := self["exposure"]["bind"]("<Configure>", "lambda _e: self.draw_exposure()")
+    make controls := self["panel"](page, "Motion Controls", "LOCAL KEYFRAMES  /  INTERPOLATION METADATA")
+    make _ := controls["grid"](0, 1, "nsew")
+    make _ := tk["Label"](controls, "POSITION  ·  SCALE  ·  ROTATION  ·  OPACITY\n\nLINEAR  /  HOLD  /  BEZIER\n\nKeyframes remain local to the selected clip. The host evaluates motion and renders the final frame.", PALETTE["panel"], PALETTE["muted"], "left", "nw", 14, 14, ["Segoe UI", 9])["pack"]("both", true)
+}
+
+craft DINDDesktop___build_generate(self) {
+    make page := self["_page"]("GENERATE", [3, 2])
+    make direction := self["panel"](page, "Shot Direction", "PROMPT BUILDER  /  WORK ORDER DRAFT")
+    make _ := direction["grid"](0, 0, "nsew", [0, 7])
+    make form := tk["Frame"](direction, PALETTE["panel"], 14, 12)
+    make _ := form["pack"]("both", true)
+    make _ := tk["Label"](form, "SHOT PROMPT", PALETTE["panel"], PALETTE["gold"], ["Segoe UI", 8, "bold"])["pack"]("w", 5)
+    # py-assign: self.prompt = tk.Text(form, height=9, bg=PALETTE['panel2'], fg=PALETTE['text'], insertbackground=PALETTE['gold'], relief='flat', bd=0, padx=10, pady=10, wrap='word', font=('Segoe UI', 10), highlightthickness=1, highlightbackground=PALETTE['line'])
+    vary _tmp_assign := tk["Text"](form, 9, PALETTE["panel2"], PALETTE["text"], PALETTE["gold"], "flat", 0, 10, 10, "word", ["Segoe UI", 10], 1, PALETTE["line"])
+    make _ := self["prompt"]["pack"]("both", true)
+    make row := tk["Frame"](form, PALETTE["panel"])
+    make _ := row["pack"]("x", 10)
+    # py-assign: self.style_var, self.provider_var = (tk.StringVar(value='anime'), tk.StringVar(value='ComfyUI Local'))
+    change _tmp_assign := [tk["StringVar"]("anime"), tk["StringVar"]("ComfyUI Local")]
+    each _item in [["STYLE", self["style_var"], ["anime", "live-action", "cartoon", "hybrid", "stop-motion"]], ["PROVIDER", self["provider_var"], ["ComfyUI Local", "Comfy API v2", "External host"]]] {
+        make cell := tk["Frame"](row, PALETTE["panel"])
+        make _ := cell["pack"]("left", "x", true, [0, 8])
+        make _ := tk["Label"](cell, label, PALETTE["panel"], PALETTE["muted"], ["Segoe UI", 7, "bold"])["pack"]("w")
+        make _ := ttk["Combobox"](cell, variable, values, "readonly", "DIND.TCombobox")["pack"]("x", 4)
+    }
+    make _ := self["button"](form, "Save generation brief…", self["save_brief"], "accent", 170)["pack"]("w")
+    make pipeline := self["panel"](page, "Generation Pipeline", "PLAN  →  VALIDATE  →  HOST DISPATCH")
+    make _ := pipeline["grid"](0, 1, "nsew")
+    each _item in [["01", "Creative intent", "Prompt, genre, camera and visual direction"], ["02", "Shot breakdown", "Storyboard, lens, duration and framing"], ["03", "Continuity locks", "Character, costume and palette"], ["04", "Provider binding", "Validated graph and model capability"], ["05", "Host dispatch", "Requires explicit host approval"]] {
+        make tile := tk["Frame"](pipeline, PALETTE["panel2"], 10, 9)
+        make _ := tile["pack"]("x", 10, 4)
+        make _ := tk["Label"](tile, n, PALETTE["panel2"], PALETTE["gold"], ["Consolas", 10, "bold"])["pack"]("left", [0, 10])
+        make labels := tk["Frame"](tile, PALETTE["panel2"])
+        make _ := labels["pack"]("left", "x", true)
+        make _ := tk["Label"](labels, title, PALETTE["panel2"], PALETTE["text"], ["Segoe UI", 8, "bold"])["pack"]("w")
+        make _ := tk["Label"](labels, detail, PALETTE["panel2"], PALETTE["muted"], ["Segoe UI", 7], 240, "left")["pack"]("w")
+    }
+}
+
+craft DINDDesktop___build_composite(self) {
+    make page := self["_page"]("COMPOSITE", [2, 3])
+    make layers := self["panel"](page, "Layer Stack", "ORDER  /  ENABLE  /  LOCK")
+    make _ := layers["grid"](0, 0, "nsew", [0, 7])
+    # py-assign: self.layer_list = tk.Listbox(layers, bg=PALETTE['panel'], fg=PALETTE['text'], selectbackground='#514222', selectforeground=PALETTE['gold_hi'], relief='flat', bd=0, highlightthickness=0, font=('Segoe UI', 9))
+    vary _tmp_assign := tk["Listbox"](layers, PALETTE["panel"], PALETTE["text"], "#514222", PALETTE["gold_hi"], "flat", 0, 0, ["Segoe UI", 9])
+    make _ := self["layer_list"]["pack"]("both", true, 10, 10)
+    make _ := self["layer_list"]["bind"]("<<ListboxSelect>>", self["select_layer"])
+    make actions := tk["Frame"](layers, PALETTE["panel"], 8, 8)
+    make _ := actions["pack"]("x")
+    make _ := self["button"](actions, "Move up", "lambda: self.move_layer(-1)", "quiet", 80)["pack"]("left", 2)
+    make _ := self["button"](actions, "Move down", "lambda: self.move_layer(1)", "quiet", 90)["pack"]("left", 2)
+    make _ := self["button"](actions, "Toggle enabled", self["toggle_layer"], "quiet", 110)["pack"]("left", 2)
+    make graph := self["panel"](page, "Compositing Overview", "LAYERED FRAME ASSEMBLY")
+    make _ := graph["grid"](0, 1, "nsew")
+    # py-assign: self.graph = tk.Canvas(graph, bg=PALETTE['bg'], highlightthickness=0)
+    change _tmp_assign := tk["Canvas"](graph, PALETTE["bg"], 0)
+    make _ := self["graph"]["pack"]("both", true, 10, 10)
+    make _ := self["graph"]["bind"]("<Configure>", "lambda _e: self.draw_graph()")
+}
+
+craft DINDDesktop___build_deliver(self) {
+    make page := self["_page"]("DELIVER", [2, 3])
+    make settings := self["panel"](page, "Master Delivery", "OUTPUT PROFILE  /  PREFLIGHT")
+    make _ := settings["grid"](0, 0, "nsew", [0, 7])
+    make form := tk["Frame"](settings, PALETTE["panel"], 14, 12)
+    make _ := form["pack"]("x")
+    # py-assign: self.format_var, self.range_var, self.size_var = (tk.StringVar() for _ in range(3))
+    vary _tmp_assign := "(tk.StringVar() for _ in range(3))"
+    make _ := self["format_var"]["set"]("ProRes 4444 · host required")
+    make _ := self["range_var"]["set"]("Full sequence")
+    make _ := self["size_var"]["set"]("Project resolution")
+    each _item in [["MASTER FORMAT", self["format_var"], ["ProRes 4444 · host required", "H.264 · host required", "H.265 · host required", "OpenEXR sequence · host required"]], ["FRAME RANGE", self["range_var"], ["Full sequence", "Work area", "Selected shots"]], ["RESOLUTION", self["size_var"], ["Project resolution", "Half resolution", "Quarter resolution"]]] {
+        make _ := tk["Label"](form, label, PALETTE["panel"], PALETTE["muted"], ["Segoe UI", 7, "bold"])["pack"]("w", [8, 3])
+        make _ := ttk["Combobox"](form, variable, values, "readonly", "DIND.TCombobox")["pack"]("x")
+    }
+    make _ := self["button"](form, "Run delivery preflight", self["preflight"], "accent", 180)["pack"]("w", [14, 4])
+    make _ := self["button"](form, "Save delivery manifest…", self["save_delivery"], "quiet", 180)["pack"]("w", 4)
+    make report := self["panel"](page, "Delivery Gates", "FAIL-CLOSED RELEASE CHECK")
+    make _ := report["grid"](0, 1, "nsew")
+    # py-assign: self.report = tk.Text(report, bg=PALETTE['bg'], fg=PALETTE['text'], relief='flat', bd=0, padx=14, pady=14, font=('Consolas', 9), wrap='word', state='disabled')
+    change _tmp_assign := tk["Text"](report, PALETTE["bg"], PALETTE["text"], "flat", 0, 14, 14, ["Consolas", 9], "word", "disabled")
+    make _ := self["report"]["pack"]("both", true, 8, 8)
+}
+
+craft DINDDesktop___shortcuts(self) {
+    make _ := self["bind_all"]("<Control-s>", "lambda _e: self.save()")
+    make _ := self["bind_all"]("<Control-o>", "lambda _e: self.open()")
+    make _ := self["bind_all"]("<Control-n>", "lambda _e: self.new()")
+    make _ := self["bind_all"]("<Control-z>", "lambda _e: self.undo()")
+    make _ := self["bind_all"]("<space>", self["space_key"])
+    make _ := self["bind_all"]("<Left>", "lambda _e: self.seek(self.current_frame - 1)")
+    make _ := self["bind_all"]("<Right>", "lambda _e: self.seek(self.current_frame + 1)")
+    make _ := self["bind_all"]("<Delete>", "lambda _e: self.remove_clip()")
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["close"])
+}
+
+craft DINDDesktop__space_key(self, _event) {
+    make focus := self["focus_get"]()
+    if ((focus != nothing) and (focus["winfo_class"]() in ["Entry", "TEntry", "Text", "TCombobox"])) {
+        yield nothing
+    }
+    make _ := self["toggle_play"]()
+    yield "break"
+}
+
+craft DINDDesktop__show(self, name) {
+    each _item in self["pages"]["items"]() {
+        make _ := page["grid_remove"]()
+        # py-assign: self.nav[key].draw_active = key == name
+        vary _tmp_assign := (key == name)
+        # py-assign: self.nav[key].kind = 'accent' if key == name else 'normal'
+        change _tmp_assign := pick((key == name), "accent", "normal")
+        make _ := self["nav"][key]["draw"]()
+    }
+    make _ := self["pages"][name]["grid"](0, 0, "nsew")
+    if (name == "ANIMATE") {
+        make _ := self["draw_exposure"]()
+    } else {
+        if (name == "COMPOSITE") {
+            make _ := self["refresh_layers"]()
+            make _ := self["draw_graph"]()
+        } else {
+            if (name == "DELIVER") {
+                make _ := self["preflight"](true)
+            }
+        }
+    }
+    make _ := self["status"]["set"]("Workspace · " ++ text(name["title"]()))
+}
+
+craft DINDDesktop__mark_dirty(self, message) {
+    make _ := self["saved_label"]["configure"]("● UNSAVED", PALETTE["gold"])
+    make _ := self["status"]["set"](message)
+}
+
+craft DINDDesktop__snapshot(self) {
+    make _ := self["undo_stack"]["append"](copy["deepcopy"](self["project"]))
+    if (len(self["undo_stack"]) > 30) {
+        make _ := self["undo_stack"]["pop"](0)
+    }
+}
+
+craft DINDDesktop__undo(self) {
+    if (not self["undo_stack"]) {
+        yield nothing
+    }
+    # py-assign: self.project = self.undo_stack.pop()
+    vary _tmp_assign := self["undo_stack"]["pop"]()
+    # py-assign: self.selected_clip = None
+    change _tmp_assign := nothing
+    make _ := self["mark_dirty"]("Last project operation undone")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__new(self) {
+    if ((self["saved_label"]["cget"]("text") == "● UNSAVED") and (not messagebox["askyesno"]("DIND Studio", "Discard unsaved project changes?", self))) {
+        yield nothing
+    }
+    # py-assign: self.project = new_project()
+    vary _tmp_assign := new_project()
+    # py-assign: self.current_frame = 0
+    change _tmp_assign := 0
+    # py-assign: self.selected_clip = self.selected_asset = None
+    change _tmp_assign := nothing
+    make _ := self["undo_stack"]["clear"]()
+    make _ := self["saved_label"]["configure"]("● SAVED", PALETTE["green"])
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__open(self) {
+    make path := filedialog["askopenfilename"](self, "Open DIND project", [["DIND project", "*.dind.json *.json"], ["All files", "*.*"]])
+    if path {
+        make _ := self["load_project"](Path(path))
+    }
+}
+
+craft DINDDesktop__load_project(self, path) {
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    make errors := validate_project(data)
+    if errors {
+        # py-stmt: raise ValueError('\n'.join(errors[:12]))
+    }
+    # py-assign: self.project = data
+    vary _tmp_assign := data
+    # py-assign: self.project_path = path
+    change _tmp_assign := path
+    # py-assign: self.selected_clip = self.selected_asset = None
+    change _tmp_assign := nothing
+    make _ := self["undo_stack"]["clear"]()
+    make _ := self["saved_label"]["configure"]("● SAVED", PALETTE["green"])
+    make _ := self["status"]["set"]("Opened · " ++ text(path["name"]))
+    make _ := self["refresh"]()
+    # py-except (OSError, ValueError, json.JSONDecodeError)
+    make _ := messagebox["showerror"]("Cannot open project", str(exc), self)
+}
+
+craft DINDDesktop__save(self) {
+    # py-assign: self.project['project']['name'] = self.project_name.get().strip() or 'Untitled production'
+    vary _tmp_assign := (self["project_name"]["get"]()["strip"]() or "Untitled production")
+    vary path := getattr(self, "project_path", nothing)
+    if (not path) {
+        make chosen := filedialog["asksaveasfilename"](self, "Save DIND project", ".dind.json", "sequence.dind.json", [["DIND project", "*.dind.json"], ["JSON", "*.json"]])
+        if (not chosen) {
+            yield nothing
+        }
+        change path := Path(chosen)
+        # py-assign: self.project_path = path
+        change _tmp_assign := path
+    }
+    make errors := validate_project(self["project"])
+    if errors {
+        make _ := messagebox["showerror"]("Project validation failed", "\n"["join"](errors[slice_range(0, 15)]), self)
+        yield nothing
+    }
+    # py-try
+    make _ := path["parent"]["mkdir"](true, true)
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    make _ := temporary["write_text"]((json["dumps"](self["project"], 2, false) + "\n"), "utf-8")
+    make _ := temporary["replace"](path)
+    make _ := self["saved_label"]["configure"]("● SAVED", PALETTE["green"])
+    make _ := self["status"]["set"]("Saved · " ++ text(path["name"]))
+    # py-except OSError
+    make _ := messagebox["showerror"]("Cannot save project", str(exc), self)
+}
+
+craft DINDDesktop__import_media(self) {
+    make paths := filedialog["askopenfilenames"](self, "Import local media", [["Media", "*.mp4 *.mov *.mkv *.webm *.avi *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.wav *.mp3 *.flac *.aac"], ["All files", "*.*"]])
+    if (not paths) {
+        yield nothing
+    }
+    make _ := self["snapshot"]()
+    each raw in paths {
+        make path := Path(raw)
+        make ext := path["suffix"]["lower"]()
+        make kind := pick((ext in [".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"]), "image", pick((ext in [".wav", ".mp3", ".flac", ".aac"]), "audio", "video"))
+        make _ := self["project"]["assets"]["append"]({"id": "asset-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 10)]), "name": path["name"], "kind": kind, "mime_type": "application/octet-stream", "size_bytes": path["stat"]()["st_size"], "uri": path["resolve"]()["as_uri"](), "online": true})
+        # py-assign: self.selected_asset = self.project['assets'][-1]['id']
+        vary _tmp_assign := self["project"]["assets"][(-1)]["id"]
+    }
+    make _ := self["mark_dirty"]("Imported " ++ text(len(paths)) ++ " local media item(s)")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__select_asset(self, _event) {
+    make selection := self["media_list"]["curselection"]()
+    if selection {
+        make filtered := "[a for a in self.project['assets'] if self.media_search.get().lower() in a['name'].lower()]"
+        if (selection[0] < len(filtered)) {
+            # py-assign: self.selected_asset = filtered[selection[0]]['id']
+            vary _tmp_assign := filtered[selection[0]]["id"]
+            make _ := self["draw_monitor"]()
+        }
+    }
+}
+
+craft DINDDesktop__add_asset_clip(self) {
+    make asset := next("(a for a in self.project['assets'] if a['id'] == self.selected_asset)", nothing)
+    if (not asset) {
+        make _ := messagebox["showinfo"]("Media Pool", "Select an asset first.", self)
+        yield nothing
+    }
+    make kind := pick((asset["kind"] == "audio"), "audio", "video")
+    vary track := next("(t for t in self.project['tracks'] if t['kind'] == kind and (not t.get('locked', False)))", nothing)
+    if (not track) {
+        change track := self["add_track"](kind, false)
+    }
+    make _ := self["snapshot"]()
+    make clip := {"id": "clip-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 10)]), "media_id": asset["id"], "name": asset["name"], "kind": kind, "start_frame": self["current_frame"], "duration_frames": 96, "source_in_frame": 0, "keyframes": []}
+    make _ := track["clips"]["append"](clip)
+    # py-assign: self.selected_clip = clip['id']
+    vary _tmp_assign := clip["id"]
+    make _ := self["mark_dirty"]("Media added to timeline")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__add_track(self, kind, refresh) {
+    make _ := self["snapshot"]()
+    make prefix := {"video": "V", "audio": "A", "animation": "AN", "effects": "FX"}[kind]
+    make count := (sum("(t['kind'] == kind for t in self.project['tracks'])") + 1)
+    make track := {"id": "track-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 10)]), "name": text(prefix) ++ text(count) ++ " · " ++ text(kind["title"]()), "kind": kind, "enabled": true, "locked": false, "clips": []}
+    make _ := self["project"]["tracks"]["append"](track)
+    if refresh {
+        make _ := self["mark_dirty"]("Created " ++ text(track["name"]))
+        make _ := self["refresh"]()
+    }
+    yield track
+}
+
+craft DINDDesktop__selected(self) {
+    yield pick(self["selected_clip"], locate_clip(self["project"], self["selected_clip"]), nothing)
+}
+
+craft DINDDesktop__apply_sequence(self) {
+    # py-try
+    # py-assign: width, height, rate = (int(self.width_var.get()), int(self.height_var.get()), int(self.fps_var.get()))
+    vary _tmp_assign := [int(self["width_var"]["get"]()), int(self["height_var"]["get"]()), int(self["fps_var"]["get"]())]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make rate := _tmp_assign[2]
+    if ((not ((16 <= width) and (width <= 16384))) or (not ((16 <= height) and (height <= 16384))) or (not ((1 <= rate) and (rate <= 240)))) {
+        # py-stmt: raise ValueError('Use dimensions 16–16384 and FPS 1–240.')
+    }
+    # py-except ValueError
+    make _ := messagebox["showerror"]("Invalid sequence", str(exc), self)
+    yield nothing
+    make _ := self["snapshot"]()
+    make _ := self["project"]["project"]["update"]({"width": width, "height": height, "fps": {"numerator": rate, "denominator": 1}})
+    make _ := self["mark_dirty"]("Sequence settings applied")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__apply_clip_timing(self) {
+    make found := self["selected"]()
+    if (not found) {
+        yield nothing
+    }
+    # py-try
+    # py-assign: start, length = (int(self.start_var.get()), int(self.length_var.get()))
+    vary _tmp_assign := [int(self["start_var"]["get"]()), int(self["length_var"]["get"]())]
+    make start := _tmp_assign[0]
+    make length := _tmp_assign[1]
+    if ((start < 0) or (length < 1)) {
+        # py-stmt: raise ValueError('Start must be non-negative; duration must be positive.')
+    }
+    # py-except ValueError
+    make _ := messagebox["showerror"]("Invalid clip timing", str(exc), self)
+    yield nothing
+    make _ := self["snapshot"]()
+    # py-assign: found[1]['start_frame'], found[1]['duration_frames'] = (start, length)
+    change _tmp_assign := [start, length]
+    make _ := self["mark_dirty"]("Clip timing updated")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__add_keyframe(self) {
+    make found := self["selected"]()
+    if (not found) {
+        make _ := self["status"]["set"]("Select a timeline clip before adding a keyframe")
+        yield nothing
+    }
+    # py-assign: track, clip = found
+    vary _tmp_assign := found
+    make track := _tmp_assign[0]
+    make clip := _tmp_assign[1]
+    make local := max(0, min((clip["duration_frames"] - 1), (self["current_frame"] - clip["start_frame"])))
+    make _ := self["snapshot"]()
+    make values := {"frame": local, "x": 0.0, "y": 0.0, "scale_x": 1.0, "scale_y": 1.0, "rotation_deg": 0.0, "opacity": 1.0, "interpolation": "bezier"}
+    make existing := next("(k for k in clip['keyframes'] if k['frame'] == local)", nothing)
+    if existing {
+        make _ := existing["update"](values)
+    } else {
+        make _ := clip["keyframes"]["append"](values)
+        make _ := clip["keyframes"]["sort"]("lambda k: k['frame']")
+    }
+    make _ := self["mark_dirty"]("Keyframe · local frame " ++ text(local))
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__split_clip(self) {
+    make found := self["selected"]()
+    if (not found) {
+        make _ := self["status"]["set"]("Select a clip to split")
+        yield nothing
+    }
+    # py-assign: track, clip = found
+    vary _tmp_assign := found
+    make track := _tmp_assign[0]
+    make clip := _tmp_assign[1]
+    make offset := (self["current_frame"] - clip["start_frame"])
+    if ((offset <= 0) or (offset >= clip["duration_frames"])) {
+        make _ := self["status"]["set"]("Playhead must sit inside the selected clip")
+        yield nothing
+    }
+    make _ := self["snapshot"]()
+    make right := copy["deepcopy"](clip)
+    # py-assign: right['id'] = f'clip-{uuid.uuid4().hex[:10]}'
+    change _tmp_assign := "clip-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 10)])
+    # py-assign: right['name'] = (clip.get('name') or 'Clip') + ' · B'
+    change _tmp_assign := ((clip["get"]("name") or "Clip") + " · B")
+    # py-assign: right['start_frame'] = self.current_frame
+    change _tmp_assign := self["current_frame"]
+    # py-assign: right['duration_frames'] = clip['duration_frames'] - offset
+    change _tmp_assign := (clip["duration_frames"] - offset)
+    # py-assign: right['source_in_frame'] = int(clip.get('source_in_frame', 0)) + offset
+    change _tmp_assign := (int(clip["get"]("source_in_frame", 0)) + offset)
+    # py-assign: right['keyframes'] = [{**k, 'frame': k['frame'] - offset} for k in clip['keyframes'] if k['frame'] >= offset]
+    change _tmp_assign := "[{**k, 'frame': k['frame'] - offset} for k in clip['keyframes'] if k['frame'] >= offset]"
+    # py-assign: clip['keyframes'] = [k for k in clip['keyframes'] if k['frame'] < offset]
+    change _tmp_assign := "[k for k in clip['keyframes'] if k['frame'] < offset]"
+    # py-assign: clip['duration_frames'] = offset
+    change _tmp_assign := offset
+    make _ := track["clips"]["append"](right)
+    # py-assign: self.selected_clip = right['id']
+    change _tmp_assign := right["id"]
+    make _ := self["mark_dirty"]("Clip split at playhead")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__remove_clip(self) {
+    make found := self["selected"]()
+    if (not found) {
+        yield nothing
+    }
+    make _ := self["snapshot"]()
+    make _ := found[0]["clips"]["remove"](found[1])
+    # py-assign: self.selected_clip = None
+    vary _tmp_assign := nothing
+    make _ := self["mark_dirty"]("Clip removed")
+    make _ := self["refresh"]()
+}
+
+craft DINDDesktop__seek(self, frame) {
+    # py-assign: self.current_frame = max(0, min(max_frame(self.project), int(frame)))
+    vary _tmp_assign := max(0, min(max_frame(self["project"]), int(frame)))
+    make _ := self["refresh_transport"]()
+    make _ := self["draw_timeline"]()
+    make _ := self["draw_monitor"]()
+}
+
+craft DINDDesktop__seek_key(self, direction) {
+    make found := self["selected"]()
+    if ((not found) or (not found[1]["keyframes"])) {
+        yield nothing
+    }
+    make absolute := "[found[1]['start_frame'] + item['frame'] for item in found[1]['keyframes']]"
+    make next_items := pick((direction < 0), "[v for v in absolute if v < self.current_frame]", "[v for v in absolute if v > self.current_frame]")
+    if next_items {
+        make _ := self["seek"](pick((direction < 0), max(next_items), min(next_items)))
+    }
+}
+
+craft DINDDesktop__toggle_play(self) {
+    # py-assign: self.playing = not self.playing
+    vary _tmp_assign := (not self["playing"])
+    if self["playing"] {
+        make _ := self["_play_tick"]()
+    } else {
+        if self["_play_after"] {
+            make _ := self["after_cancel"](self["_play_after"])
+            # py-assign: self._play_after = None
+            change _tmp_assign := nothing
+        }
+    }
+    make _ := self["draw_monitor"]()
+    make _ := self["status"]["set"](pick(self["playing"], "Transport · playing (host video decoder not connected)", "Transport · paused"))
+}
+
+craft DINDDesktop___play_tick(self) {
+    if (not self["playing"]) {
+        yield nothing
+    }
+    # py-aug: self.current_frame += max(1, round(fps_of(self.project) * 0.04))
+    if (self["current_frame"] >= max_frame(self["project"])) {
+        # py-assign: self.current_frame = 0
+        vary _tmp_assign := 0
+    }
+    make _ := self["refresh_transport"]()
+    make _ := self["draw_timeline"]()
+    make _ := self["draw_monitor"]()
+    # py-assign: self._play_after = self.after(40, self._play_tick)
+    vary _tmp_assign := self["after"](40, self["_play_tick"])
+}
+
+craft DINDDesktop__timeline_press(self, event) {
+    # py-assign: x, y = (self.timeline.canvasx(event.x), self.timeline.canvasy(event.y))
+    vary _tmp_assign := [self["timeline"]["canvasx"](event["x"]), self["timeline"]["canvasy"](event["y"])]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    # py-assign: row_h, gutter, scale, ruler = (45, 128, 2.0, 28)
+    change _tmp_assign := [45, 128, 2.0, 28]
+    make row_h := _tmp_assign[0]
+    make gutter := _tmp_assign[1]
+    make scale := _tmp_assign[2]
+    make ruler := _tmp_assign[3]
+    if (y < ruler) {
+        # py-assign: self.current_frame = max(0, int((x - gutter) / scale))
+        change _tmp_assign := max(0, int(((x - gutter) / scale)))
+        make _ := self["refresh"]()
+        yield nothing
+    }
+    make row := int(((y - ruler) // row_h))
+    if ((0 <= row) and (row < len(self["project"]["tracks"]))) {
+        make track := self["project"]["tracks"][row]
+        make local_x := (x - gutter)
+        make hit := next("(c for c in track['clips'] if c['start_frame'] * scale <= local_x <= (c['start_frame'] + c['duration_frames']) * scale)", nothing)
+        if hit {
+            # py-assign: self.selected_clip = hit['id']
+            change _tmp_assign := hit["id"]
+            # py-assign: self.drag_state = (hit['id'], event.x, hit['start_frame'], copy.deepcopy(self.project))
+            change _tmp_assign := [hit["id"], event["x"], hit["start_frame"], copy["deepcopy"](self["project"])]
+            # py-assign: self.current_frame = max(hit['start_frame'], min(hit['start_frame'] + hit['duration_frames'], int(local_x / scale)))
+            change _tmp_assign := max(hit["start_frame"], min((hit["start_frame"] + hit["duration_frames"]), int((local_x / scale))))
+        } else {
+            # py-assign: self.selected_clip = None
+            change _tmp_assign := nothing
+            # py-assign: self.current_frame = max(0, int(local_x / scale))
+            change _tmp_assign := max(0, int((local_x / scale)))
+        }
+        make _ := self["refresh"]()
+    }
+}
+
+craft DINDDesktop__timeline_move(self, event) {
+    if (not getattr(self, "drag_state", nothing)) {
+        yield nothing
+    }
+    # py-assign: clip_id, x0, frame0, _before = self.drag_state
+    vary _tmp_assign := self["drag_state"]
+    make clip_id := _tmp_assign[0]
+    make x0 := _tmp_assign[1]
+    make frame0 := _tmp_assign[2]
+    make _before := _tmp_assign[3]
+    make found := locate_clip(self["project"], clip_id)
+    if (not found) {
+        yield nothing
+    }
+    make pixels := (event["x"] - x0)
+    make frames := round((pixels / 2.0))
+    vary new_start := max(0, (frame0 + frames))
+    if self["snap"]["get"]() {
+        make quantum := max(1, round((fps_of(self["project"]) / 4)))
+        change new_start := (round((new_start / quantum)) * quantum)
+    }
+    # py-assign: found[1]['start_frame'] = new_start
+    change _tmp_assign := new_start
+    make _ := self["draw_timeline"]()
+    make _ := self["refresh_transport"]()
+}
+
+craft DINDDesktop__timeline_release(self, _event) {
+    if getattr(self, "drag_state", nothing) {
+        # py-assign: clip_id, _x0, frame0, before = self.drag_state
+        vary _tmp_assign := self["drag_state"]
+        make clip_id := _tmp_assign[0]
+        make _x0 := _tmp_assign[1]
+        make frame0 := _tmp_assign[2]
+        make before := _tmp_assign[3]
+        make found := locate_clip(self["project"], clip_id)
+        make moved := bool((found and (found[1]["start_frame"] != frame0)))
+        # py-assign: self.drag_state = None
+        vary _tmp_assign := nothing
+        if moved {
+            make _ := self["undo_stack"]["append"](before)
+            if (len(self["undo_stack"]) > 30) {
+                make _ := self["undo_stack"]["pop"](0)
+            }
+            make _ := self["mark_dirty"]("Timeline clip moved")
+        }
+        make _ := self["refresh"]()
+    }
+}
+
+craft DINDDesktop__draw_timeline(self) {
+    if ((not hasattr(self, "timeline")) or (not self["timeline"]["winfo_exists"]())) {
+        yield nothing
+    }
+    make c := self["timeline"]
+    make _ := c["delete"]("all")
+    make w := max(600, c["winfo_width"]())
+    # py-assign: gutter, ruler, row_h, scale = (128, 28, 45, 2.0)
+    vary _tmp_assign := [128, 28, 45, 2.0]
+    make gutter := _tmp_assign[0]
+    make ruler := _tmp_assign[1]
+    make row_h := _tmp_assign[2]
+    make scale := _tmp_assign[3]
+    make width := max(w, (gutter + ((max_frame(self["project"]) + 48) * scale)))
+    make _ := c["configure"]([0, 0, width, ((ruler + (row_h * len(self["project"]["tracks"]))) + 30)])
+    make _ := c["create_rectangle"](0, 0, width, ruler, PALETTE["panel2"], "")
+    make _ := c["create_rectangle"](0, ruler, gutter, (ruler + (row_h * len(self["project"]["tracks"]))), PALETTE["panel"], "")
+    each frame in range(0, (max_frame(self["project"]) + 1), max(1, round((fps_of(self["project"]) * 2)))) {
+        make x := (gutter + (frame * scale))
+        make _ := c["create_line"](x, ruler, x, (ruler + (row_h * len(self["project"]["tracks"]))), PALETTE["line_soft"])
+        make _ := c["create_text"]((x + 4), 14, timecode(frame, fps_of(self["project"]))[slice_range(3, 8)], "w", PALETTE["muted"], ["Consolas", 7])
+    }
+    each _item in enumerate(self["project"]["tracks"]) {
+        make y := (ruler + (i * row_h))
+        make _ := c["create_rectangle"](0, y, width, ((y + row_h) - 1), pick(((i % 2) == 0), PALETTE["panel"], PALETTE["bg"]), PALETTE["line_soft"])
+        # py-assign: tint, fill, ink = TRACK_COLOURS[track['kind']]
+        change _tmp_assign := TRACK_COLOURS[track["kind"]]
+        make tint := _tmp_assign[0]
+        make fill := _tmp_assign[1]
+        make ink := _tmp_assign[2]
+        make _ := c["create_text"](10, (y + 16), text((i + 1)) ++ "  " ++ text(track["name"]), "w", pick(track["get"]("enabled", true), PALETTE["text"], PALETTE["dim"]), ["Segoe UI", 7, "bold"])
+        each clip in track["clips"] {
+            make x0 := (gutter + (clip["start_frame"] * scale))
+            make x1 := (x0 + (clip["duration_frames"] * scale))
+            make top := (y + 7)
+            make _ := c["create_rectangle"]((x0 + 2), (top + 2), (x1 + 2), ((y + row_h) - 8), PALETTE["shadow"], "")
+            make _ := c["create_polygon"](rounded_points(x0, top, x1, ((y + row_h) - 10), 5), fill, tint, true)
+            make _ := c["create_line"]((x0 + 5), (top + 1), (x1 - 5), (top + 1), ink)
+            make _ := c["create_text"]((x0 + 8), (top + 10), clip["get"]("name", track["kind"])["upper"](), "w", ink, ["Segoe UI", 7, "bold"])
+            each key in clip["get"]("keyframes", []) {
+                make kx := (x0 + (key["frame"] * scale))
+                make ky := (y + (row_h / 2))
+                make _ := c["create_polygon"](kx, (ky - 4), (kx + 4), ky, kx, (ky + 4), (kx - 4), ky, PALETTE["gold_hi"], PALETTE["gold_mid"])
+            }
+            if (clip["id"] == self["selected_clip"]) {
+                make _ := c["create_rectangle"]((x0 - 1), (top - 1), (x1 + 1), ((y + row_h) - 9), PALETTE["gold_hi"], 2)
+            }
+        }
+    }
+    make play_x := (gutter + (self["current_frame"] * scale))
+    make _ := c["create_line"](play_x, 0, play_x, (ruler + (row_h * len(self["project"]["tracks"]))), PALETTE["gold_hi"], 2)
+    make _ := c["create_polygon"]((play_x - 5), 0, (play_x + 5), 0, play_x, 8, PALETTE["gold"])
+    make _ := c["xview_moveto"](max(0, ((play_x - (w * 0.45)) / max(1, width))))
+}
+
+craft DINDDesktop__draw_monitor(self) {
+    if ((not hasattr(self, "monitor")) or (not self["monitor"]["winfo_exists"]())) {
+        yield nothing
+    }
+    make c := self["monitor"]
+    make _ := c["delete"]("all")
+    # py-assign: w, h = (max(120, c.winfo_width()), max(100, c.winfo_height()))
+    vary _tmp_assign := [max(120, c["winfo_width"]()), max(100, c["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    make _ := c["create_rectangle"](3, 3, (w - 3), (h - 3), PALETTE["black"], PALETTE["gold_dark"], 2)
+    make _ := c["create_rectangle"](8, 8, (w - 8), (h - 8), PALETTE["line"], 1)
+    each inset in range(14, 30, 5) {
+        make _ := c["create_rectangle"](inset, inset, (w - inset), (h - inset), PALETTE["line_soft"])
+    }
+    make found := next("(a for a in self.project['assets'] if a['id'] == self.selected_asset)", nothing)
+    vary displayed := false
+    if (found and (found["kind"] == "image") and Image and ImageTk) {
+        # py-try
+        # py-import: from urllib.parse import unquote, urlparse
+        make uri := found["uri"]
+        make path := pick(uri["startswith"]("file:"), Path(unquote(urlparse(uri)["path"])), Path(uri))
+        make image := Image["open"](path)["convert"]("RGB")
+        make _ := image["thumbnail"]([max(10, (w - 64)), max(10, (h - 64))])
+        # py-assign: self.preview_ref = ImageTk.PhotoImage(image)
+        change _tmp_assign := ImageTk["PhotoImage"](image)
+        make _ := c["create_image"]((w / 2), (h / 2), self["preview_ref"])
+        change displayed := true
+        # py-except (OSError, ValueError)
+        # pass
+    }
+    if (not displayed) {
+        make _ := c["create_text"]((w / 2), ((h / 2) - 8), "VIDEO DECODER / AUDIO HOST REQUIRED", PALETTE["gold"], ["Segoe UI", 9, "bold"])
+        make _ := c["create_text"]((w / 2), ((h / 2) + 14), "Native monitor · still-image preview path", PALETTE["muted"], ["Segoe UI", 7])
+    }
+    make _ := c["create_text"]((w - 14), (h - 15), timecode(self["current_frame"], fps_of(self["project"])), "e", PALETTE["gold_hi"], ["Consolas", 8, "bold"])
+    if self["playing"] {
+        make y := (30 + ((self["current_frame"] * 3) % max(40, (h - 60))))
+        make _ := c["create_line"](12, y, (w - 12), y, mix_colour(PALETTE["gold_dark"], PALETTE["gold_hi"], 0.6), 1)
+    }
+}
+
+craft DINDDesktop__draw_exposure(self) {
+    if ((not hasattr(self, "exposure")) or (not self["exposure"]["winfo_exists"]())) {
+        yield nothing
+    }
+    make c := self["exposure"]
+    make _ := c["delete"]("all")
+    # py-assign: w, h = (max(300, c.winfo_width()), max(200, c.winfo_height()))
+    vary _tmp_assign := [max(300, c["winfo_width"]()), max(200, c["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    make _ := c["create_text"](16, 16, "FRAME / EXPOSURE", "w", PALETTE["gold"], ["Segoe UI", 8, "bold"])
+    each i in range(0, 16) {
+        vary x := (130 + (i * 46))
+        make _ := c["create_line"](x, 34, x, (h - 12), PALETTE["line_soft"])
+        make _ := c["create_text"](x, 25, text((i * 6)), PALETTE["muted"], ["Consolas", 7])
+    }
+    make found := self["selected"]()
+    if (not found) {
+        make _ := c["create_text"]((w / 2), (h / 2), "Select a timeline clip to edit its exposure sheet.", PALETTE["muted"], ["Segoe UI", 9])
+        yield nothing
+    }
+    make clip := found[1]
+    each _item in enumerate(["GENGA / KEY", "DOUGA / INBETWEEN", "CAMERA / MOTION"]) {
+        make y := (58 + (row * 52))
+        make _ := c["create_text"](12, (y + 12), name, "w", PALETTE["text"], ["Segoe UI", 7, "bold"])
+        make _ := c["create_line"](130, (y + 12), (w - 18), (y + 12), PALETTE["line"])
+    }
+    each key in clip["get"]("keyframes", []) {
+        vary x := (130 + ((key["frame"] * 46) / 6))
+        make _ := c["create_polygon"](x, 58, (x + 7), 65, x, 72, (x - 7), 65, PALETTE["gold"], PALETTE["gold_hi"])
+    }
+    make _ := c["create_line"]((130 + (((self["current_frame"] - clip["start_frame"]) * 46) / 6)), 38, (130 + (((self["current_frame"] - clip["start_frame"]) * 46) / 6)), (h - 12), PALETTE["gold_hi"], 2)
+    if hasattr(self, "motion_info") {
+        make _ := self["motion_info"]["configure"]("CLIP  " ++ text(clip["get"]("name", clip["id"])) ++ "\nKEYS  " ++ text(len(clip["get"]("keyframes", []))) ++ "\nLOCAL FRAME  " ++ text(max(0, (self["current_frame"] - clip["start_frame"]))) ++ "\n\nPosition / scale / rotation / opacity\nInterpolation metadata: linear · hold · bezier")
+    }
+}
+
+craft DINDDesktop__refresh_media(self) {
+    if (not hasattr(self, "media_list")) {
+        yield nothing
+    }
+    make _ := self["media_list"]["delete"](0, "end")
+    make query := self["media_search"]["get"]()["lower"]()
+    make filtered := "[a for a in self.project['assets'] if query in a['name'].lower()]"
+    each asset in filtered {
+        make prefix := {"image": "IMG", "video": "VID", "audio": "AUD", "sequence": "SEQ"}["get"](asset["kind"], "FILE")
+        make _ := self["media_list"]["insert"]("end", text(prefix) ++ "  " ++ text(asset["name"]))
+        if (asset["id"] == self["selected_asset"]) {
+            make _ := self["media_list"]["selection_set"]("end")
+        }
+    }
+    make _ := self["media_count"]["configure"](text(len(self["project"]["assets"])) ++ " ASSETS  ·  LOCAL MEDIA")
+}
+
+craft DINDDesktop__refresh_inspector(self) {
+    make meta := self["project"]["project"]
+    make _ := self["width_var"]["set"](str(meta["width"]))
+    make _ := self["height_var"]["set"](str(meta["height"]))
+    make _ := self["fps_var"]["set"](str(round(fps_of(self["project"]))))
+    make found := self["selected"]()
+    if found {
+        make clip := found[1]
+        make _ := self["clip_label"]["configure"](text(clip["get"]("name", clip["id"])) ++ "\n" ++ text(found[0]["name"]) ++ "\n" ++ text(len(clip["keyframes"])) ++ " keyframes")
+        make _ := self["start_var"]["set"](str(clip["start_frame"]))
+        make _ := self["length_var"]["set"](str(clip["duration_frames"]))
+    } else {
+        make _ := self["clip_label"]["configure"]("No clip selected")
+    }
+    if hasattr(self, "project_name") {
+        make _ := self["project_name"]["set"](meta["name"])
+    }
+}
+
+craft DINDDesktop__refresh_transport(self) {
+    if hasattr(self, "time_label") {
+        make _ := self["time_label"]["configure"](timecode(self["current_frame"], fps_of(self["project"])))
+    }
+}
+
+craft DINDDesktop__refresh_layers(self) {
+    if (not hasattr(self, "layer_list")) {
+        yield nothing
+    }
+    make _ := self["layer_list"]["delete"](0, "end")
+    each track in reversed(self["project"]["tracks"]) {
+        make enabled := pick(track["get"]("enabled", true), "●", "○")
+        make _ := self["layer_list"]["insert"]("end", text(enabled) ++ "  " ++ text(track["name"]) ++ "  ·  " ++ text(track["kind"]))
+    }
+    make _ := self["draw_graph"]()
+}
+
+craft DINDDesktop__select_layer(self, _event) {
+    make rows := self["layer_list"]["curselection"]()
+    if rows {
+        # py-assign: self.selected_layer = rows[0]
+        vary _tmp_assign := rows[0]
+    }
+}
+
+craft DINDDesktop__move_layer(self, direction) {
+    make index := ((len(self["project"]["tracks"]) - 1) - self["selected_layer"])
+    make target := (index + direction)
+    if (not ((0 <= target) and (target < len(self["project"]["tracks"])))) {
+        yield nothing
+    }
+    make _ := self["snapshot"]()
+    make tracks := self["project"]["tracks"]
+    # py-assign: tracks[index], tracks[target] = (tracks[target], tracks[index])
+    vary _tmp_assign := [tracks[target], tracks[index]]
+    # py-assign: self.selected_layer = len(tracks) - 1 - target
+    change _tmp_assign := ((len(tracks) - 1) - target)
+    make _ := self["mark_dirty"]("Compositing layer order changed")
+    make _ := self["refresh_layers"]()
+}
+
+craft DINDDesktop__toggle_layer(self) {
+    make index := ((len(self["project"]["tracks"]) - 1) - self["selected_layer"])
+    if (not ((0 <= index) and (index < len(self["project"]["tracks"])))) {
+        yield nothing
+    }
+    make _ := self["snapshot"]()
+    make track := self["project"]["tracks"][index]
+    # py-assign: track['enabled'] = not track.get('enabled', True)
+    vary _tmp_assign := (not track["get"]("enabled", true))
+    make _ := self["mark_dirty"]("Compositing layer visibility changed")
+    make _ := self["refresh_layers"]()
+}
+
+craft DINDDesktop__draw_graph(self) {
+    if ((not hasattr(self, "graph")) or (not self["graph"]["winfo_exists"]())) {
+        yield nothing
+    }
+    make c := self["graph"]
+    make _ := c["delete"]("all")
+    # py-assign: w, h = (max(300, c.winfo_width()), max(240, c.winfo_height()))
+    vary _tmp_assign := [max(300, c["winfo_width"]()), max(240, c["winfo_height"]())]
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    each _item in enumerate(reversed(self["project"]["tracks"])) {
+        # py-assign: x, y = (24 + i % 2 * 22, 32 + i * 88)
+        change _tmp_assign := [(24 + ((i % 2) * 22)), (32 + (i * 88))]
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        # py-assign: tint, fill, ink = TRACK_COLOURS[track['kind']]
+        change _tmp_assign := TRACK_COLOURS[track["kind"]]
+        make tint := _tmp_assign[0]
+        make fill := _tmp_assign[1]
+        make ink := _tmp_assign[2]
+        make _ := c["create_rectangle"]((x + 3), (y + 4), (w - 24), (y + 58), PALETTE["shadow"], "")
+        make _ := c["create_polygon"](rounded_points(x, y, (w - 28), (y + 54), 7), pick(track["get"]("enabled", true), PALETTE["panel2"], PALETTE["bg"]), tint, true)
+        make _ := c["create_line"]((x + 8), (y + 1), (w - 38), (y + 1), ink)
+        make _ := c["create_text"]((x + 12), (y + 27), track["name"]["upper"](), "w", PALETTE["text"], ["Segoe UI", 8, "bold"])
+        make _ := c["create_text"]((w - 42), (y + 27), pick(track["get"]("enabled", true), "ENABLED", "BYPASSED"), "e", tint, ["Segoe UI", 7, "bold"])
+        if (i < (len(self["project"]["tracks"]) - 1)) {
+            make _ := c["create_line"]((w / 2), (y + 59), (w / 2), (y + 80), PALETTE["muted"], "last")
+        }
+    }
+}
+
+craft DINDDesktop__save_brief(self) {
+    make prompt := self["prompt"]["get"]("1.0", "end")["strip"]()
+    if (not prompt) {
+        make _ := messagebox["showwarning"]("Prompt required", "Enter a shot prompt before saving.", self)
+        yield nothing
+    }
+    make path := filedialog["asksaveasfilename"](self, "Save generation brief", ".json", "dind-generation-brief.json", [["JSON", "*.json"]])
+    if (not path) {
+        yield nothing
+    }
+    make record := {"schema": "dind.generation-brief.v1", "project_id": self["project"]["project"]["id"], "style": self["style_var"]["get"](), "provider": self["provider_var"]["get"](), "prompt": prompt, "status": "draft", "execution": "not-submitted"}
+    make _ := Path(path)["write_text"]((json["dumps"](record, 2, false) + "\n"), "utf-8")
+    make _ := self["status"]["set"]("Generation brief saved · no inference job submitted")
+}
+
+craft DINDDesktop__preflight(self, silent) {
+    make errors := validate_project(self["project"])
+    make checks := [["PROJECT MANIFEST", pick(errors, "FAIL", "PASS")], ["RATIONAL TIMEBASE", pick((fps_of(self["project"]) > 0), "PASS", "FAIL")], ["MEDIA REGISTRY", pick(isinstance(self["project"]["get"]("assets"), list), "PASS", "FAIL")], ["VIDEO DECODER", "HOST REQUIRED"], ["AUDIO PLAYBACK", "HOST REQUIRED"], ["GPU COMPOSITOR", "HOST REQUIRED"], ["ENCODER / MUX", "HOST REQUIRED"]]
+    make lines := ["DIND DELIVERY PREFLIGHT", ("=" * 48), "Project: " ++ text(self["project"]["project"]["name"]), "Frames: 0–" ++ text(max_frame(self["project"])), ""]
+    make _ := lines["extend"]("(f'[{state:^14}]  {name}' for name, state in checks)")
+    make _ := lines["extend"](["", "Manifest diagnostics: " ++ text(len(errors))])
+    make _ := lines["extend"]("(f'  • {item}' for item in errors[:20])")
+    make _ := lines["extend"](["", "PROJECT DATA CHECKED; MEDIA MASTER NOT RENDERED", "Configured host required for decode, composition, encoding and mux."])
+    if hasattr(self, "report") {
+        make _ := self["report"]["configure"]("normal")
+        make _ := self["report"]["delete"]("1.0", "end")
+        make _ := self["report"]["insert"]("1.0", "\n"["join"](lines))
+        make _ := self["report"]["configure"]("disabled")
+    }
+    if (not silent) {
+        make _ := self["status"]["set"]("Preflight complete · renderer and codec gates remain host-required")
+    }
+}
+
+craft DINDDesktop__save_delivery(self) {
+    make path := filedialog["asksaveasfilename"](self, "Save delivery manifest", ".json", "dind-delivery-manifest.json", [["JSON", "*.json"]])
+    if (not path) {
+        yield nothing
+    }
+    make record := {"schema": "dind.delivery-request.v1", "project_id": self["project"]["project"]["id"], "format": self["format_var"]["get"](), "frame_range": self["range_var"]["get"](), "resolution": self["size_var"]["get"](), "preflight": pick((not validate_project(self["project"])), "passed", "failed"), "render_state": "not-submitted", "host_required": ["video-decoder", "audio-host", "compositor", "encoder", "mux"]}
+    make _ := Path(path)["write_text"]((json["dumps"](record, 2, false) + "\n"), "utf-8")
+    make _ := self["status"]["set"]("Delivery manifest saved · render not started")
+}
+
+craft DINDDesktop__refresh(self) {
+    if (not hasattr(self, "media_list")) {
+        yield nothing
+    }
+    make _ := self["refresh_media"]()
+    make _ := self["refresh_inspector"]()
+    make _ := self["refresh_transport"]()
+    make _ := self["draw_timeline"]()
+    make _ := self["draw_monitor"]()
+    make _ := self["refresh_layers"]()
+    make _ := self["draw_exposure"]()
+}
+
+craft DINDDesktop___demo(self) {
+    # py-assign: self.project = new_project('Neon Blade · Sequence 01')
+    vary _tmp_assign := new_project("Neon Blade · Sequence 01")
+    make _ := self["project"]["project"]["update"]({"width": 2560, "height": 1440, "duration_frames": 480})
+    # py-assign: self.project['assets'] = [{'id': 'asset-demo-01', 'name': 'citadel_establishing.png', 'kind': 'image', 'mime_type': 'image/png', 'size_bytes': 0, 'uri': 'demo://citadel'}, {'id': 'asset-demo-02', 'name': 'courier_chase_01.mov', 'kind': 'video', 'mime_type': 'video/quicktime', 'size_bytes': 0, 'uri': 'demo://courier'}, {'id': 'asset-demo-03', 'name': 'atmosphere_ambience.wav', 'kind': 'audio', 'mime_type': 'audio/wav', 'size_bytes': 0, 'uri': 'demo://ambience'}]
+    change _tmp_assign := [{"id": "asset-demo-01", "name": "citadel_establishing.png", "kind": "image", "mime_type": "image/png", "size_bytes": 0, "uri": "demo://citadel"}, {"id": "asset-demo-02", "name": "courier_chase_01.mov", "kind": "video", "mime_type": "video/quicktime", "size_bytes": 0, "uri": "demo://courier"}, {"id": "asset-demo-03", "name": "atmosphere_ambience.wav", "kind": "audio", "mime_type": "audio/wav", "size_bytes": 0, "uri": "demo://ambience"}]
+    # py-assign: self.project['tracks'][0]['clips'] = [{'id': 'clip-demo-01', 'media_id': 'asset-demo-02', 'name': 'CHASE / MASTER', 'kind': 'video', 'start_frame': 0, 'duration_frames': 144, 'source_in_frame': 0, 'keyframes': [{'frame': 0, 'x': 0}, {'frame': 72, 'x': 32, 'scale_x': 1.12, 'scale_y': 1.12}]}]
+    change _tmp_assign := [{"id": "clip-demo-01", "media_id": "asset-demo-02", "name": "CHASE / MASTER", "kind": "video", "start_frame": 0, "duration_frames": 144, "source_in_frame": 0, "keyframes": [{"frame": 0, "x": 0}, {"frame": 72, "x": 32, "scale_x": 1.12, "scale_y": 1.12}]}]
+    # py-assign: self.project['tracks'][1]['clips'] = [{'id': 'clip-demo-02', 'media_id': 'asset-demo-01', 'name': 'CITADEL / PLATE', 'kind': 'video', 'start_frame': 144, 'duration_frames': 144, 'source_in_frame': 0, 'keyframes': []}]
+    change _tmp_assign := [{"id": "clip-demo-02", "media_id": "asset-demo-01", "name": "CITADEL / PLATE", "kind": "video", "start_frame": 144, "duration_frames": 144, "source_in_frame": 0, "keyframes": []}]
+    # py-assign: self.project['tracks'][2]['clips'] = [{'id': 'clip-demo-03', 'media_id': 'asset-demo-03', 'name': 'CITY / AMBIENCE', 'kind': 'audio', 'start_frame': 0, 'duration_frames': 480, 'source_in_frame': 0, 'keyframes': []}]
+    change _tmp_assign := [{"id": "clip-demo-03", "media_id": "asset-demo-03", "name": "CITY / AMBIENCE", "kind": "audio", "start_frame": 0, "duration_frames": 480, "source_in_frame": 0, "keyframes": []}]
+    # py-assign: self.project['tracks'][3]['clips'] = [{'id': 'clip-demo-04', 'name': 'CAMERA PUSH', 'kind': 'animation', 'start_frame': 0, 'duration_frames': 144, 'source_in_frame': 0, 'keyframes': [{'frame': 0}, {'frame': 72, 'x': 32, 'scale_x': 1.12, 'scale_y': 1.12}]}]
+    change _tmp_assign := [{"id": "clip-demo-04", "name": "CAMERA PUSH", "kind": "animation", "start_frame": 0, "duration_frames": 144, "source_in_frame": 0, "keyframes": [{"frame": 0}, {"frame": 72, "x": 32, "scale_x": 1.12, "scale_y": 1.12}]}]
+    # py-assign: self.selected_clip, self.selected_asset = ('clip-demo-01', 'asset-demo-02')
+    change _tmp_assign := ["clip-demo-01", "asset-demo-02"]
+    # py-assign: self.current_frame = 36
+    change _tmp_assign := 36
+    make _ := self["saved_label"]["configure"]("● SAVED", PALETTE["green"])
+}
+
+craft DINDDesktop__close(self) {
+    # py-assign: self.playing = False
+    vary _tmp_assign := false
+    if self["_play_after"] {
+        make _ := self["after_cancel"](self["_play_after"])
+    }
+    make _ := self["destroy"]()
+}
+
+craft main() {
+    vary args := sys["argv"][slice_range(1, nothing)]
+    make demo := ("--demo" in args)
+    change args := "[item for item in args if item != '--demo']"
+    make app := DINDDesktop(pick(args, args[0], nothing), demo)
+    make _ := app["mainloop"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

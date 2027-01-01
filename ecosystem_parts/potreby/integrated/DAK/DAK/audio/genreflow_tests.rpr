@@ -1,0 +1,26 @@
+# GENREFLOW MIDI import policy conformance.
+import "DAK/audio/genreflow.rpr" as genreflow
+
+make accepted := ["SMF1", 480, 93, 4, 4, 2, 1100, 40918, true, false, false]
+make malformed := ["SMF1", 480, 93, 4, 4, 2, 1100, 40918, true, false]
+make bad_format := ["SMF2", 480, 93, 4, 4, 2, 1100, 40918, true, false, false]
+make bad_division := ["SMF1", 12, 93, 4, 4, 2, 1100, 40918, true, false, false]
+make bad_tempo := ["SMF1", 480, 401, 4, 4, 2, 1100, 40918, true, false, false]
+make bad_meter := ["SMF1", 480, 93, 4, 3, 2, 1100, 40918, true, false, false]
+make too_many_events := ["SMF1", 480, 93, 4, 4, 2, 1000001, 40918, true, false, false]
+make live_callback := ["SMF1", 480, 93, 4, 4, 2, 1100, 40918, true, true, false]
+make upload_request := ["SMF1", 480, 93, 4, 4, 2, 1100, 40918, true, false, true]
+make unsupported_division := ["SMF1", 9601, 93, 4, 4, 2, 1100, 40918, true, false, false]
+
+assert(genreflow["genref_midi_admission"](accepted) == "ADMIT_OFFLINE_IMPORT", "bounded offline import is admitted")
+assert(genreflow["genref_midi_admission"](malformed) == "REJECT_SCHEMA", "malformed envelope is rejected")
+assert(genreflow["genref_midi_admission"](bad_format) == "REJECT_FORMAT", "SMF2 is rejected")
+assert(genreflow["genref_midi_admission"](bad_division) == "REJECT_DIVISION", "unsupported low PPQ is rejected")
+assert(genreflow["genref_midi_admission"](bad_tempo) == "REJECT_TEMPO", "unreasonable tempo is rejected")
+assert(genreflow["genref_midi_admission"](bad_meter) == "REJECT_METER", "invalid meter denominator is rejected")
+assert(genreflow["genref_midi_admission"](too_many_events) == "REJECT_EVENT_LIMIT", "event limit is enforced")
+assert(genreflow["genref_midi_admission"](live_callback) == "REJECT_EXECUTION_MODE", "audio callback execution is rejected")
+assert(genreflow["genref_midi_admission"](upload_request) == "REJECT_EXECUTION_MODE", "external upload is rejected")
+assert(genreflow["genref_midi_admission"](unsupported_division) == "REJECT_DIVISION", "PPQ ceiling is enforced")
+
+emit "DAK_GENREFLOW_MIDI_ADMISSION:PASS"

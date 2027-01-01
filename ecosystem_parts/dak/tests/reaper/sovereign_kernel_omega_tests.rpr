@@ -1,0 +1,89 @@
+# DAK Sovereign Kernel Ω-2027 — Reaper contract tests.
+# These tests exercise the policy composition only. Native hardware execution
+# is verified by the independent kernel/driver test targets and is not implied.
+
+import "../../DAK/kernel/sovereign_kernel.rpr" as sovereign
+import "../../DAK/system/composition_root.rpr" as composition
+import "../../DAK/system/onecore.rpr" as onecore
+
+make identity := sovereign["identity"]()
+make domains := sovereign["domain_catalog"]()
+make probes := sovereign["contract_probes"]()
+
+assert(identity[0] == "dak.sovereign-kernel.omega",
+       "the canonical kernel specification identity is stable")
+assert(identity[3] == "Reaper" and identity[4] == ".rpr",
+       "Reaper is the canonical source language and extension")
+assert(size(domains) == 10,
+       "all ten source specification domains are mapped")
+assert(size(probes) == 26,
+       "the composed kernel exposes 26 positive contract probes")
+assert(sovereign["contracts_valid"](),
+       "all composed DAK policy contracts pass")
+assert(sovereign["readiness_status"]() ==
+       "policy-contracts-valid-native-integration-and-ring0-qualification-pending",
+       "policy validation never claims Ring 0 qualification")
+
+assert(sovereign["multiboot_tag_sequence_valid"]([[6, 16], [0, 8]], 32),
+       "aligned Multiboot2 tag sequence with an end tag is accepted")
+assert(not sovereign["multiboot_tag_sequence_valid"]([[6, 16]], 24),
+       "a tag list without an end tag is rejected")
+assert(not sovereign["multiboot_tag_sequence_valid"]([[0, 16]], 24),
+       "an invalid end-tag size is rejected")
+
+assert(sovereign["nvme_controller_valid"]([1, 8, 2, 66304, 1048576, 4096, 64]),
+       "valid NVMe controller inventory descriptor is accepted")
+assert(not sovereign["nvme_controller_valid"]([1, 8, 1, 66304, 1048576, 4096, 64]),
+       "non-NVMe PCI programming interface is rejected")
+assert(sovereign["nvme_submission_valid"]([2, 1, 0, 0, 0, 4096, 0, 0, 0, 0, 0, 0, 0]),
+       "aligned NVMe read command descriptor is accepted")
+assert(sovereign["nvme_submission_valid"]([2, 1, 0, 0, 0, 4097, 0, 0, 0, 0, 0, 0, 0]),
+       "PRP1 may contain an offset within its first page")
+assert(not sovereign["nvme_submission_valid"]([2, 1, 0, 0, 0, 4096, 4097, 0, 0, 0, 0, 0, 0]),
+       "a nonzero PRP2 page pointer must be aligned")
+
+assert(sovereign["page_mapping_admission"](65536, 8192, 4096, "rw")[0] ==
+       "admit-policy-only",
+       "valid page mappings remain explicit policy admissions")
+assert(sovereign["page_mapping_admission"](65536, 8192, 4096, "rwx")[0] == "deny",
+       "writable-executable page mappings are rejected")
+assert(sovereign["thread_transition_admission"]("running", "blocked"),
+       "running threads may enter the blocked state")
+assert(not sovereign["thread_transition_admission"]("zombie", "running"),
+       "zombie threads cannot be resumed")
+
+assert(sovereign["block_request_admission"](
+       ["flush-0", "flush", 0, 0, 4096, "ordered", "queued"]) ==
+       "submit-flush-to-trusted-backend",
+       "flush requests are routed to the trusted block backend")
+assert(sovereign["filesystem_write_admission"](
+       [1, "ext4", "/", true, "native"], ["fs.write"]) == "allow-policy-only",
+       "filesystem writes require an explicit capability grant")
+assert(sovereign["filesystem_write_admission"](
+       [1, "ext4", "/", true, "native"], []) == "deny-capability",
+       "filesystem writes without a grant are denied")
+
+assert(sovereign["driver_admission"](
+       ["nvme0", 1, "pci", ["device.inspect"]],
+       1, ["pci"], ["device.inspect"]) == "descriptor-approved",
+       "driver descriptors pass only with a supported bus and granted capabilities")
+assert(sovereign["dma_admission"](
+       [1, 4096, 4096, 4096, "to-device", 1, "allocated"], 1, false) ==
+       "deny-no-isolation",
+       "DMA is denied when IOMMU isolation is unavailable")
+
+assert(sovereign["syscall_admission"](
+       [1, "read", 1, 3, "fs.read", 4096, true],
+       [1], 4, "running", []) == "deny-capability",
+       "syscalls cannot manufacture missing caller capabilities")
+assert(sovereign["dabi64_frame_admission"]([512, 1, 0, 1]) == false,
+       "unknown syscall numbers are rejected by DABI64 frame validation")
+
+assert(composition["composition_plan_valid"](composition["composition_plan"]()),
+       "the system composition plan remains dependency ordered")
+assert(composition["owned_contracts_valid"](),
+       "the system composition root includes the sovereign kernel contract")
+assert(onecore["sovereign_kernel_contracts_valid"](),
+       "the shipped OneCore entrypoint exposes the sovereign kernel contract")
+
+emit "DAK_SOVEREIGN_KERNEL_OMEGA_REAPER_V1:PASS"

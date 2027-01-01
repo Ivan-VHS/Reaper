@@ -1,0 +1,13 @@
+# Converted from Python: integrated/Reaper/tests/test_global_builder_neuro_generation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft test_neuroforge_generated_sources_are_current() {
+    make result := subprocess["run"]([sys["executable"], str(((ROOT / "tools") / "generate_global_builder_neuro.py")), "--check"], ROOT, false, true, true)
+    # py-stmt: assert result.returncode == 0, result.stdout + result.stderr
+    # py-stmt: assert 'generated artifacts are current' in result.stdout
+}

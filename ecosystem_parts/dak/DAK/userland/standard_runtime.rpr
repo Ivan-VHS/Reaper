@@ -1,0 +1,60 @@
+# Reaper userland standard-runtime request contracts for DABI64.
+# This is not a libc and does not execute syscalls.
+# File handle: [fd, generation, rights, state]. Buffer: [address, bytes, direction].
+
+import "../kernel/vm.rpr" as vm
+import "../kernel/syscall.rpr" as syscall
+
+export craft standard_file_handle_valid(handle) {
+    when kind(handle) != "list" or size(handle) != 4 { yield false }
+    when kind(handle[0]) != "number" or kind(handle[1]) != "number" { yield false }
+    when handle[0] < 0 or handle[1] <= 0 { yield false }
+    when kind(handle[2]) != "list" or kind(handle[3]) != "text" { yield false }
+    yield handle[3] == "open" or handle[3] == "closed"
+}
+
+export craft standard_file_operation_admission(handle, operation, grants) {
+    when not standard_file_handle_valid(handle) { yield ["deny", "invalid-file-handle"] }
+    when handle[3] != "open" { yield ["deny", "file-handle-not-open"] }
+    vary required := ""
+    when operation == "read" { change required := "fs.read" }
+    when operation == "write" { change required := "fs.write" }
+    when operation == "close" { change required := "fs.close" }
+    when required == "" { yield ["deny", "unsupported-operation"] }
+    when not contains(handle[2], required) or not contains(grants, required) {
+        yield ["deny", "file-capability-denied"]
+    }
+    yield ["admit-policy-only", handle[0], handle[1], operation]
+}
+
+export craft standard_io_buffer_valid(buffer, user_base, user_limit, transfer_limit) {
+    when kind(buffer) != "list" or size(buffer) != 3 { yield false }
+    each value in [buffer[0], buffer[1], user_base, user_limit, transfer_limit] {
+        when kind(value) != "number" or value % 1 != 0 { yield false }
+    }
+    when buffer[2] != "in" and buffer[2] != "out" and buffer[2] != "inout" { yield false }
+    when buffer[1] < 0 or transfer_limit <= 0 or buffer[1] > transfer_limit { yield false }
+    when buffer[1] == 0 { yield buffer[0] == 0 }
+    when buffer[0] < user_base or buffer[0] >= user_limit or buffer[1] > user_limit - buffer[0] { yield false }
+    yield vm["user_address_valid"](buffer[0])
+}
+
+export craft standard_syscall_admission(descriptor, args, payload_bytes, caller_state, grants) {
+    yield syscall["request_decision"](descriptor, args, payload_bytes, caller_state, grants)
+}
+
+export craft standard_file_read_admission(handle, buffer, user_base, user_limit, transfer_limit, grants) {
+    make decision := standard_file_operation_admission(handle, "read", grants)
+    when decision[0] != "admit-policy-only" { yield decision }
+    when not standard_io_buffer_valid(buffer, user_base, user_limit, transfer_limit) { yield ["deny", "invalid-user-buffer"] }
+    when buffer[2] != "out" and buffer[2] != "inout" { yield ["deny", "read-buffer-direction-mismatch"] }
+    yield ["admit-policy-only", handle[0], buffer[1]]
+}
+
+export craft standard_file_write_admission(handle, buffer, user_base, user_limit, transfer_limit, grants) {
+    make decision := standard_file_operation_admission(handle, "write", grants)
+    when decision[0] != "admit-policy-only" { yield decision }
+    when not standard_io_buffer_valid(buffer, user_base, user_limit, transfer_limit) { yield ["deny", "invalid-user-buffer"] }
+    when buffer[2] != "in" and buffer[2] != "inout" { yield ["deny", "write-buffer-direction-mismatch"] }
+    yield ["admit-policy-only", handle[0], buffer[1]]
+}

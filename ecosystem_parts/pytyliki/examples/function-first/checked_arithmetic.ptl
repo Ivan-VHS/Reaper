@@ -1,0 +1,18 @@
+# Pytyliki Core checked arithmetic.
+# The frontend verifies types and effects; the IR command lowers this to
+# deterministic typed SSA text. Native machine-code emission is a later stage.
+module core.checked_arithmetic;
+target x86_64;
+
+fn add_checked(left: u64, right: u64) -> result_u64 effects(pure) {
+    return checked.add_u64(left, right);
+}
+
+fn add_via_helper(left: u64, right: u64) -> result_u64 effects(pure) {
+    let total: result_u64 = add_checked(left, right);
+    return total;
+}
+
+comptime fn pointer_width() -> usize effects(comptime) {
+    return comptime.sizeof("usize");
+}

@@ -1,0 +1,792 @@
+# Converted from Python: integrated/Reaper/reaper/reaper_systems.py
+# Target language: Reaper (.rpr)
+
+# Experimental runtime systems inspired by the Reapers architecture.
+#
+# These are bounded, in-process reference implementations. They deliberately
+# avoid claiming network-level zero cost, native JIT compilation, safe automatic
+# C/C++ translation, or hard real-time latency guarantees.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import math
+# py-import: import threading
+# py-import: import time
+# py-import: from collections import deque
+# py-import: from contextlib import contextmanager
+# py-import: from contextvars import ContextVar
+# py-import: from dataclasses import dataclass
+# py-import: from enum import Enum
+# py-import: from functools import wraps
+# py-import: from types import MappingProxyType
+# py-import: from typing import Any, Callable, Iterator, Mapping, TypeVar
+# class ArchitectureError(RuntimeError)
+# Base error for the experimental Reaper runtime systems.
+# class MissingEffectError(ArchitectureError)
+# Raised when code requests an effect not present in its scope.
+# class CapabilityError(ArchitectureError)
+# Raised when an operation lacks an explicit capability grant.
+# class MailboxFull(ArchitectureError)
+# Raised when a bounded SovereignUnit mailbox has no free slot.
+# class ArchitectureFeature
+# py-ann: id: int
+# py-ann: name: str
+# py-ann: implementation: str
+# py-ann: boundary: str
+make ARCHITECTURE_FEATURES := [ArchitectureFeature(1, "Citadel Relays", "In-process typed endpoint routing", "No network transport or serialization is implied."), ArchitectureFeature(2, "Epochal Harvesting", "Explicit epoch allocation, promotion and bulk release", "Python object reclamation is not hard real-time or guaranteed O(1)."), ArchitectureFeature(3, "Indoctrination Effects", "Scoped ContextVar effect bindings and required-effect decorators", "Effects are explicit host API scopes, not compiler-injected rewrites."), ArchitectureFeature(4, "Harbinger Tiering", "Call profiling and pluggable hot-call specialization", "No machine-code JIT is included in the Python interpreter."), ArchitectureFeature(5, "Synthesis IR", "Versioned canonical semantic IR with stable SHA-256 identifiers", "IR is not yet the parser AST or a native executable backend."), ArchitectureFeature(6, "Dragon's Teeth FFI", "Typed callable adapters gated by explicit FFI permissions", "No arbitrary native library loading or automatic C/C++ translation."), ArchitectureFeature(7, "Dark Space", "Bounded JSON snapshots with digest and optional HMAC authentication", "Snapshots preserve data, not Python stacks, sockets or exact CPU instruction state."), ArchitectureFeature(8, "Sovereign Units", "Sequential actors with bounded mailboxes and snapshot support", "Single-process actors; no distributed consensus or multi-million-thread claim."), ArchitectureFeature(9, "Vanguard Sentinel", "Health probes with bounded, explicit recovery callbacks", "Recovery is local and callback-driven; no cloud orchestration is built in.")]
+craft architecture_summary() {
+    # Return a stable overview of the nine experimental architecture systems.
+    make lines := ["Reaper architecture systems (experimental implementation status):"]
+    each feature in ARCHITECTURE_FEATURES {
+        make _ := lines["append"](text(feature["id"]) ++ " | " ++ text(feature["name"]) ++ " | " ++ text(feature["implementation"]))
+        make _ := lines["append"]("    Boundary: " ++ text(feature["boundary"]))
+    }
+    yield "\n"["join"](lines)
+}
+
+# class _Relay
+# py-ann: handler: Callable[[Any], Any]
+# py-ann: payload_type: type[Any] | tuple[type[Any], ...] | None
+# class RelayNetwork
+# Thread-safe in-process message routing between named endpoints.
+#
+#     Payload objects are passed by reference. This avoids a serialization copy
+#     inside this process, but does not make the operation zero-cost and does not
+#     provide a network transport.
+#
+craft RelayNetwork____init__(self) {
+    # py-ann: self._routes: dict[str, _Relay] = {}
+    # py-assign: self._lock = threading.RLock()
+    vary _tmp_assign := threading["RLock"]()
+}
+
+craft RelayNetwork__register(self, destination, handler) {
+    if ((not destination) or (not destination["strip"]())) {
+        # py-stmt: raise ValueError('destination must be a non-empty name')
+    }
+    if (not callable(handler)) {
+        # py-stmt: raise TypeError('handler must be callable')
+    }
+    # py-with: self._lock
+    if (destination in self["_routes"]) {
+        # py-stmt: raise ArchitectureError(f"relay destination '{destination}' is already registered")
+    }
+    # py-assign: self._routes[destination] = _Relay(handler, payload_type)
+    vary _tmp_assign := _Relay(handler, payload_type)
+}
+
+craft RelayNetwork__unregister(self, destination) {
+    # py-with: self._lock
+    yield (self["_routes"]["pop"](destination, nothing) != nothing)
+}
+
+craft RelayNetwork__transmit(self, destination, payload) {
+    # py-with: self._lock
+    make relay := self["_routes"]["get"](destination)
+    if (relay == nothing) {
+        # py-stmt: raise ArchitectureError(f"unknown relay destination '{destination}'")
+    }
+    if ((relay["payload_type"] != nothing) and (not isinstance(payload, relay["payload_type"]))) {
+        make expected := getattr(relay["payload_type"], "__name__", str(relay["payload_type"]))
+        # py-stmt: raise TypeError(f"relay '{destination}' expected payload type {expected}")
+    }
+    yield relay["handler"](payload)
+}
+
+craft RelayNetwork__destinations(self) {
+    # py-with: self._lock
+    yield tuple(sorted(self["_routes"]))
+}
+
+# class EpochReport
+# py-ann: generation: int
+# py-ann: allocation_count: int
+# py-ann: reclaimed_count: int
+# py-ann: promoted: tuple[Any, ...]
+# @property
+craft EpochReport__promoted_count(self) {
+    yield len(self["promoted"])
+}
+
+# class EpochArena
+# A simple region arena for explicit lifetime grouping.
+#
+#     "allocate" retains references until "harvest". "promote" returns a
+#     selected value in the harvest report. Clearing the arena drops its own
+#     references; Python's allocator and finalizers determine actual reclamation.
+#
+craft EpochArena____init__(self) {
+    # py-assign: self.generation = 0
+    vary _tmp_assign := 0
+    # py-ann: self._allocations: list[Any] = []
+    # py-ann: self._allocated_ids: set[int] = set()
+    # py-ann: self._promoted: list[Any] = []
+    # py-ann: self._promoted_ids: set[int] = set()
+    # py-ann: self.last_report: EpochReport | None = None
+    # py-assign: self._entered = False
+    change _tmp_assign := false
+}
+
+craft EpochArena__allocate(self, value) {
+    make _ := self["_allocations"]["append"](value)
+    make _ := self["_allocated_ids"]["add"](id(value))
+    yield value
+}
+
+craft EpochArena__promote(self, value) {
+    make identity := id(value)
+    if (not (identity in self["_allocated_ids"])) {
+        # py-stmt: raise ArchitectureError('only values allocated in the active epoch can be promoted')
+    }
+    if (not (identity in self["_promoted_ids"])) {
+        make _ := self["_promoted"]["append"](value)
+        make _ := self["_promoted_ids"]["add"](identity)
+    }
+    yield value
+}
+
+craft EpochArena__harvest(self) {
+    make report := EpochReport(self["generation"], len(self["_allocations"]), (len(self["_allocations"]) - len(self["_promoted"])), tuple(self["_promoted"]))
+    make _ := self["_allocations"]["clear"]()
+    make _ := self["_allocated_ids"]["clear"]()
+    make _ := self["_promoted"]["clear"]()
+    make _ := self["_promoted_ids"]["clear"]()
+    # py-aug: self.generation += 1
+    # py-assign: self.last_report = report
+    vary _tmp_assign := report
+    yield report
+}
+
+craft EpochArena____enter__(self) {
+    if self["_entered"] {
+        # py-stmt: raise ArchitectureError('an EpochArena context cannot be entered recursively')
+    }
+    # py-assign: self._entered = True
+    vary _tmp_assign := true
+    yield self
+}
+
+craft EpochArena____exit__(self, exc_type, exc, traceback) {
+    # py-try
+    make _ := self["harvest"]()
+    # py-finally
+    # py-assign: self._entered = False
+    vary _tmp_assign := false
+}
+
+make _EFFECTS := ContextVar("reaper_effects", MappingProxyType({}))
+make _F := TypeVar("_F", Callable[[nothing, Any]])
+# @contextmanager
+craft effect_scope() {
+    # Temporarily add effect bindings; nested scopes inherit outer bindings.
+    if any("(not name or not name.strip() for name in effects)") {
+        # py-stmt: raise ValueError('effect names must be non-empty')
+    }
+    make merged := dict(_EFFECTS["get"]())
+    make _ := merged["update"](effects)
+    make view := MappingProxyType(merged)
+    make token := _EFFECTS["set"](view)
+    # py-try
+    make _ := "(yield view)"
+    # py-finally
+    make _ := _EFFECTS["reset"](token)
+}
+
+craft require_effect(name) {
+    # Return a scoped effect or fail closed when it has not been granted.
+    if ((not name) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('effect name must be non-empty')
+    }
+    make effects := _EFFECTS["get"]()
+    if (not (name in effects)) {
+        # py-stmt: raise MissingEffectError(f"required effect '{name}' is not available in this scope")
+    }
+    yield effects[name]
+}
+
+craft requires_effects() {
+    # Guard a host function by checking its required scoped effects.
+    if ((not names) or any("(not name or not name.strip() for name in names)")) {
+        # py-stmt: raise ValueError('at least one non-empty effect name is required')
+    }
+    craft decorate(function) {
+        # @wraps(function)
+        craft guarded() {
+            each name in names {
+                make _ := require_effect(name)
+            }
+            yield function()
+        }
+
+        yield guarded
+    }
+
+    yield decorate
+}
+
+# class ProfileTier(str, Enum)
+make COLD := "cold"
+make HOT := "hot"
+make SPECIALIZED := "specialized"
+# class ProfileSnapshot
+# py-ann: name: str
+# py-ann: calls: int
+# py-ann: total_duration_ns: int
+# py-ann: max_duration_ns: int
+# py-ann: tier: ProfileTier
+# class _ProfileState
+make calls := 0
+make total_ns := 0
+make max_ns := 0
+make specialized := nothing
+# class HotspotProfiler
+# Measure named calls and allow an explicit optimized callable to be plugged in.
+#
+#     This is an adaptive-dispatch interface, not a machine-code JIT. A native or
+#     bytecode backend may register a specialization after the site becomes hot.
+#
+craft HotspotProfiler____init__(self, hot_threshold) {
+    if (hot_threshold < 1) {
+        # py-stmt: raise ValueError('hot_threshold must be positive')
+    }
+    # py-assign: self.hot_threshold = hot_threshold
+    vary _tmp_assign := hot_threshold
+    # py-ann: self._profiles: dict[str, _ProfileState] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+craft HotspotProfiler__record(self, name, duration_ns) {
+    if ((not name) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('profile name must be non-empty')
+    }
+    if (duration_ns < 0) {
+        # py-stmt: raise ValueError('duration_ns cannot be negative')
+    }
+    # py-with: self._lock
+    make state := self["_profiles"]["setdefault"](name, _ProfileState())
+    # py-aug: state.calls += 1
+    # py-aug: state.total_ns += duration_ns
+    # py-assign: state.max_ns = max(state.max_ns, duration_ns)
+    vary _tmp_assign := max(state["max_ns"], duration_ns)
+    yield self["_snapshot"](name, state)
+}
+
+craft HotspotProfiler__register_specialization(self, name, function) {
+    if (not callable(function)) {
+        # py-stmt: raise TypeError('specialization must be callable')
+    }
+    # py-with: self._lock
+    make state := self["_profiles"]["get"](name)
+    if ((state == nothing) or (state["calls"] < self["hot_threshold"])) {
+        # py-stmt: raise ArchitectureError('a specialization can only be registered for a hot call site')
+    }
+    # py-assign: state.specialized = function
+    vary _tmp_assign := function
+}
+
+craft HotspotProfiler__invoke(self, name, baseline) {
+    if (not callable(baseline)) {
+        # py-stmt: raise TypeError('baseline must be callable')
+    }
+    # py-with: self._lock
+    make state := self["_profiles"]["setdefault"](name, _ProfileState())
+    make target := (state["specialized"] or baseline)
+    make started := time["perf_counter_ns"]()
+    # py-try
+    yield target()
+    # py-finally
+    make _ := self["record"](name, (time["perf_counter_ns"]() - started))
+}
+
+craft HotspotProfiler__snapshot(self, name) {
+    # py-with: self._lock
+    make state := self["_profiles"]["get"](name)
+    if (state == nothing) {
+        # py-stmt: raise KeyError(name)
+    }
+    yield self["_snapshot"](name, state)
+}
+
+craft HotspotProfiler___snapshot(self, name, state) {
+    if (state["specialized"] != nothing) {
+        vary tier := ProfileTier["SPECIALIZED"]
+    } else {
+        if (state["calls"] >= self["hot_threshold"]) {
+            vary tier := ProfileTier["HOT"]
+        } else {
+            vary tier := ProfileTier["COLD"]
+        }
+    }
+    yield ProfileSnapshot(name, state["calls"], state["total_ns"], state["max_ns"], tier)
+}
+
+make _IR_SCALARS := [str, int, float, bool, type(nothing)]
+craft _validate_scalar(value) {
+    if (not (type(value) in _IR_SCALARS)) {
+        # py-stmt: raise TypeError('IR literal and attribute values must be scalar JSON values')
+    }
+    if (isinstance(value, float) and (not math["isfinite"](value))) {
+        # py-stmt: raise ValueError('IR floating-point values must be finite')
+    }
+}
+
+# class IRNode
+# py-ann: op: str
+make children := []
+make literal := nothing
+make attributes := []
+craft IRNode____post_init__(self) {
+    if ((not self["op"]) or (not self["op"]["strip"]())) {
+        # py-stmt: raise ValueError('IR operation name must be non-empty')
+    }
+    make _ := object["__setattr__"](self, "children", tuple(self["children"]))
+    if any("(not isinstance(child, IRNode) for child in self.children)") {
+        # py-stmt: raise TypeError('IR children must be IRNode instances')
+    }
+    make _ := _validate_scalar(self["literal"])
+    make normalized := []
+    make seen := set()
+    each _item in self["attributes"] {
+        if ((not key) or (key in seen)) {
+            # py-stmt: raise ValueError('IR attributes must have unique, non-empty names')
+        }
+        make _ := _validate_scalar(value)
+        make _ := seen["add"](key)
+        make _ := normalized["append"]([key, value])
+    }
+    make _ := object["__setattr__"](self, "attributes", tuple(sorted(normalized)))
+}
+
+craft IRNode__to_data(self) {
+    yield {"op": self["op"], "literal": self["literal"], "attributes": "{key: value for key, value in self.attributes}", "children": "[child.to_data() for child in self.children]"}
+}
+
+# class IRModule
+# py-ann: roots: tuple[IRNode, ...]
+make edition := "0.2-experimental"
+make format_version := 1
+craft IRModule____post_init__(self) {
+    make _ := object["__setattr__"](self, "roots", tuple(self["roots"]))
+    if any("(not isinstance(root, IRNode) for root in self.roots)") {
+        # py-stmt: raise TypeError('IR roots must be IRNode instances')
+    }
+    if ((not self["edition"]) or (not self["edition"]["strip"]())) {
+        # py-stmt: raise ValueError('IR edition must be non-empty')
+    }
+    if (self["format_version"] != 1) {
+        # py-stmt: raise ValueError('only IR format version 1 is supported')
+    }
+}
+
+craft IRModule__to_data(self) {
+    yield {"format": "reaper-semantic-ir", "format_version": self["format_version"], "edition": self["edition"], "roots": "[root.to_data() for root in self.roots]"}
+}
+
+craft IRModule__canonical_bytes(self) {
+    make text := json["dumps"](self["to_data"](), false, true, [",", ":"], false)
+    yield text["encode"]("utf-8")
+}
+
+# @property
+craft IRModule__digest(self) {
+    yield hashlib["sha256"](self["canonical_bytes"]())["hexdigest"]()
+}
+
+craft IRModule__equivalent_to(self, other) {
+    yield (isinstance(other, IRModule) and (self["canonical_bytes"]() == other["canonical_bytes"]()))
+}
+
+# class FFIPermissions
+# py-ann: symbols: frozenset[str]
+craft FFIPermissions____init__(self, symbols) {
+    make normalized := frozenset(symbols)
+    if any("(not item or not item.strip() for item in normalized)") {
+        # py-stmt: raise ValueError('FFI permission symbols must be non-empty')
+    }
+    make _ := object["__setattr__"](self, "symbols", normalized)
+}
+
+craft FFIPermissions__allows(self, symbol) {
+    yield ((symbol in self["symbols"]) or ("*" in self["symbols"]))
+}
+
+# class ForeignFunctionSpec
+# py-ann: name: str
+# py-ann: argument_types: tuple[type[Any] | tuple[type[Any], ...], ...]
+# py-ann: result_type: type[Any] | tuple[type[Any], ...]
+craft ForeignFunctionSpec____post_init__(self) {
+    if ((not self["name"]) or (not self["name"]["strip"]())) {
+        # py-stmt: raise ValueError('foreign function name must be non-empty')
+    }
+    make _ := object["__setattr__"](self, "argument_types", tuple(self["argument_types"]))
+}
+
+craft _matches_type(value, expected) {
+    make candidates := pick(isinstance(expected, tuple), expected, [expected])
+    if ((int in candidates) and isinstance(value, bool)) {
+        yield false
+    }
+    yield isinstance(value, candidates)
+}
+
+# class ForeignFunction
+# py-ann: spec: ForeignFunctionSpec
+# py-ann: implementation: Callable[..., Any]
+craft ForeignFunction____post_init__(self) {
+    if (not callable(self["implementation"])) {
+        # py-stmt: raise TypeError('foreign implementation must be callable')
+    }
+}
+
+craft ForeignFunction____call__(self) {
+    make permissions := require_effect("ffi")
+    if ((not isinstance(permissions, FFIPermissions)) or (not permissions["allows"](self["spec"]["name"]))) {
+        # py-stmt: raise CapabilityError(f"FFI symbol '{self.spec.name}' is not permitted")
+    }
+    if (len(arguments) != len(self["spec"]["argument_types"])) {
+        # py-stmt: raise TypeError(f'{self.spec.name} expects {len(self.spec.argument_types)} arguments')
+    }
+    each _item in enumerate(zip(arguments, self["spec"]["argument_types"])) {
+        if (not _matches_type(value, expected)) {
+            # py-stmt: raise TypeError(f'argument {index + 1} of {self.spec.name} has an invalid type')
+        }
+    }
+    make result := self["implementation"]()
+    if (not _matches_type(result, self["spec"]["result_type"])) {
+        # py-stmt: raise TypeError(f'result of {self.spec.name} has an invalid type')
+    }
+    yield result
+}
+
+# class StateSnapshot
+# py-ann: codec_version: int
+# py-ann: payload: bytes
+# py-ann: digest: str
+make mac := nothing
+# class SnapshotCodec
+# Serialize data state without pickle or executable object deserialization.
+make VERSION := 1
+craft SnapshotCodec____init__(self, max_bytes) {
+    if (max_bytes < 1) {
+        # py-stmt: raise ValueError('max_bytes must be positive')
+    }
+    # py-assign: self.max_bytes = max_bytes
+    vary _tmp_assign := max_bytes
+}
+
+# @staticmethod
+craft SnapshotCodec___plain_json(value, path) {
+    if ((value == nothing) or (type(value) in [str, bool, int])) {
+        yield value
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise ValueError(f'{path} contains a non-finite number')
+        }
+        yield value
+    }
+    if isinstance(value, [list, tuple]) {
+        yield "[SnapshotCodec._plain_json(item, f'{path}[]') for item in value]"
+    }
+    if isinstance(value, dict) {
+        if any("(not isinstance(key, str) for key in value)") {
+            # py-stmt: raise TypeError(f'{path} map keys must be text')
+        }
+        yield "{key: SnapshotCodec._plain_json(item, f'{path}.{key}') for key, item in value.items()}"
+    }
+    # py-stmt: raise TypeError(f'{path} contains unsupported value type {type(value).__name__}')
+}
+
+# @staticmethod
+craft SnapshotCodec___signed_bytes(version, payload) {
+    yield ("reaper-snapshot-v" ++ text(version) ++ ":"["encode"]("ascii") + payload)
+}
+
+# @staticmethod
+craft SnapshotCodec___validate_key(key) {
+    if ((key != nothing) and ((not isinstance(key, bytes)) or (len(key) < 16))) {
+        # py-stmt: raise ValueError('snapshot HMAC key must contain at least 16 bytes')
+    }
+}
+
+craft SnapshotCodec__freeze(self, state) {
+    make _ := self["_validate_key"](key)
+    make plain := self["_plain_json"](state)
+    make payload := json["dumps"](plain, false, true, [",", ":"], false)["encode"]("utf-8")
+    if (len(payload) > self["max_bytes"]) {
+        # py-stmt: raise ArchitectureError(f'snapshot size limit ({self.max_bytes} bytes) exceeded')
+    }
+    make digest := hashlib["sha256"](payload)["hexdigest"]()
+    make mac := pick(key, hmac["new"](key, self["_signed_bytes"](self["VERSION"], payload), hashlib["sha256"])["hexdigest"](), nothing)
+    yield StateSnapshot(self["VERSION"], payload, digest, mac)
+}
+
+craft SnapshotCodec__restore(self, snapshot) {
+    make _ := self["_validate_key"](key)
+    if (not isinstance(snapshot, StateSnapshot)) {
+        # py-stmt: raise TypeError('snapshot must be a StateSnapshot')
+    }
+    if (snapshot["codec_version"] != self["VERSION"]) {
+        # py-stmt: raise ArchitectureError(f'unsupported snapshot version {snapshot.codec_version}')
+    }
+    if (len(snapshot["payload"]) > self["max_bytes"]) {
+        # py-stmt: raise ArchitectureError(f'snapshot size limit ({self.max_bytes} bytes) exceeded')
+    }
+    make digest := hashlib["sha256"](snapshot["payload"])["hexdigest"]()
+    if (not hmac["compare_digest"](digest, snapshot["digest"])) {
+        # py-stmt: raise ArchitectureError('snapshot integrity check failed')
+    }
+    if (snapshot["mac"] != nothing) {
+        if (key == nothing) {
+            # py-stmt: raise CapabilityError('an authenticated snapshot requires its HMAC key')
+        }
+        make expected := hmac["new"](key, self["_signed_bytes"](snapshot["codec_version"], snapshot["payload"]), hashlib["sha256"])["hexdigest"]()
+        if (not hmac["compare_digest"](expected, snapshot["mac"])) {
+            # py-stmt: raise CapabilityError('snapshot authentication failed')
+        }
+    } else {
+        if (key != nothing) {
+            # py-stmt: raise CapabilityError('snapshot does not contain an authentication tag')
+        }
+    }
+    # py-try
+    make value := json["loads"](snapshot["payload"]["decode"]("utf-8"))
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ArchitectureError('snapshot payload is not valid UTF-8 JSON') from error
+    yield value
+}
+
+# class SovereignUnit
+# A local actor with isolated JSON state and a bounded FIFO mailbox.
+#
+#     A handler receives "(state, message)" and returns "(new_state, result)".
+#     Failed messages are consumed (not retried) and the prior state is retained.
+#
+craft SovereignUnit____init__(self, unit_id, initial_state, handler) {
+    if ((not unit_id) or (not unit_id["strip"]())) {
+        # py-stmt: raise ValueError('unit_id must be non-empty')
+    }
+    if (mailbox_capacity < 1) {
+        # py-stmt: raise ValueError('mailbox_capacity must be positive')
+    }
+    if (not callable(handler)) {
+        # py-stmt: raise TypeError('handler must be callable')
+    }
+    # py-assign: self.unit_id = unit_id
+    vary _tmp_assign := unit_id
+    # py-assign: self.mailbox_capacity = mailbox_capacity
+    change _tmp_assign := mailbox_capacity
+    # py-assign: self._state = SnapshotCodec._plain_json(initial_state)
+    change _tmp_assign := SnapshotCodec["_plain_json"](initial_state)
+    # py-assign: self._handler = handler
+    change _tmp_assign := handler
+    # py-ann: self._mailbox: deque[Any] = deque()
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._processing = False
+    change _tmp_assign := false
+    # py-assign: self._hibernated = False
+    change _tmp_assign := false
+    # py-assign: self.processed_count = 0
+    change _tmp_assign := 0
+}
+
+# @property
+craft SovereignUnit__passport(self) {
+    # Stable public identifier hash; it is not an authentication credential.
+    yield hashlib["sha256"](("reaper-sovereign-v1:" + self["unit_id"])["encode"]("utf-8"))["hexdigest"]()
+}
+
+# @property
+craft SovereignUnit__state(self) {
+    # py-with: self._lock
+    if self["_hibernated"] {
+        # py-stmt: raise ArchitectureError('unit is hibernated')
+    }
+    yield SnapshotCodec["_plain_json"](self["_state"])
+}
+
+# @property
+craft SovereignUnit__mailbox_size(self) {
+    # py-with: self._lock
+    yield len(self["_mailbox"])
+}
+
+# @property
+craft SovereignUnit__is_hibernated(self) {
+    # py-with: self._lock
+    yield self["_hibernated"]
+}
+
+craft SovereignUnit__send(self, message) {
+    make plain := SnapshotCodec["_plain_json"](message)
+    # py-with: self._lock
+    if self["_hibernated"] {
+        # py-stmt: raise ArchitectureError('cannot send to a hibernated unit')
+    }
+    if (len(self["_mailbox"]) >= self["mailbox_capacity"]) {
+        # py-stmt: raise MailboxFull(f'mailbox capacity ({self.mailbox_capacity}) reached')
+    }
+    make _ := self["_mailbox"]["append"](plain)
+}
+
+craft SovereignUnit__process_one(self) {
+    # py-with: self._lock
+    if self["_hibernated"] {
+        # py-stmt: raise ArchitectureError('unit is hibernated')
+    }
+    if self["_processing"] {
+        # py-stmt: raise ArchitectureError('unit is already processing a message')
+    }
+    if (not self["_mailbox"]) {
+        yield [false, nothing]
+    }
+    make message := self["_mailbox"]["popleft"]()
+    make state := SnapshotCodec["_plain_json"](self["_state"])
+    # py-assign: self._processing = True
+    vary _tmp_assign := true
+    # py-try
+    make outcome := self["_handler"](state, message)
+    if ((not isinstance(outcome, tuple)) or (len(outcome) != 2)) {
+        # py-stmt: raise ArchitectureError('actor handler must return (new_state, result)')
+    }
+    make new_state := SnapshotCodec["_plain_json"](outcome[0])
+    make result := outcome[1]
+    # py-except Exception
+    # py-with: self._lock
+    # py-assign: self._processing = False
+    change _tmp_assign := false
+    # py-stmt: raise
+    # py-with: self._lock
+    # py-assign: self._state = new_state
+    change _tmp_assign := new_state
+    # py-aug: self.processed_count += 1
+    # py-assign: self._processing = False
+    change _tmp_assign := false
+    yield [true, result]
+}
+
+craft SovereignUnit__drain(self, max_messages) {
+    if ((max_messages != nothing) and (max_messages < 1)) {
+        # py-stmt: raise ValueError('max_messages must be positive')
+    }
+    make results := []
+    while ((max_messages == nothing) or (len(results) < max_messages)) {
+        # py-assign: processed, result = self.process_one()
+        vary _tmp_assign := self["process_one"]()
+        make processed := _tmp_assign[0]
+        make result := _tmp_assign[1]
+        if (not processed) {
+            break
+        }
+        make _ := results["append"](result)
+    }
+    yield results
+}
+
+craft SovereignUnit__hibernate(self, codec) {
+    change codec := (codec or SnapshotCodec())
+    # py-with: self._lock
+    if self["_hibernated"] {
+        # py-stmt: raise ArchitectureError('unit is already hibernated')
+    }
+    if self["_processing"] {
+        # py-stmt: raise ArchitectureError('cannot hibernate while a message is being processed')
+    }
+    make envelope := {"unit_id": self["unit_id"], "state": self["_state"], "mailbox": list(self["_mailbox"]), "processed_count": self["processed_count"]}
+    make snapshot := codec["freeze"](envelope, key)
+    # py-assign: self._state = None
+    vary _tmp_assign := nothing
+    make _ := self["_mailbox"]["clear"]()
+    # py-assign: self._hibernated = True
+    change _tmp_assign := true
+    yield snapshot
+}
+
+# @classmethod
+craft SovereignUnit__awaken(cls, snapshot, handler) {
+    make payload := (codec or SnapshotCodec())["restore"](snapshot, key)
+    if ((not isinstance(payload, dict)) or (not ["unit_id", "state", "mailbox", "processed_count"]["issubset"](payload))) {
+        # py-stmt: raise ArchitectureError('snapshot does not contain a SovereignUnit envelope')
+    }
+    make mailbox := payload["mailbox"]
+    make processed_count := payload["processed_count"]
+    if ((not isinstance(mailbox, list)) or isinstance(processed_count, bool) or (not isinstance(processed_count, int)) or (processed_count < 0)) {
+        # py-stmt: raise ArchitectureError('SovereignUnit snapshot metadata is invalid')
+    }
+    if (len(mailbox) > mailbox_capacity) {
+        # py-stmt: raise ArchitectureError('restored mailbox exceeds configured capacity')
+    }
+    make unit := cls(payload["unit_id"], payload["state"], handler, mailbox_capacity)
+    make _ := unit["_mailbox"]["extend"]("(SnapshotCodec._plain_json(message) for message in mailbox)")
+    # py-assign: unit.processed_count = processed_count
+    vary _tmp_assign := processed_count
+    yield unit
+}
+
+# class HealthReport
+# py-ann: name: str
+# py-ann: healthy: bool
+# py-ann: recovered: bool
+# py-ann: detail: str
+# py-ann: recovery_count: int
+# class _Watch
+# py-ann: probe: Callable[[], bool]
+# py-ann: recover: Callable[[], Any]
+# py-ann: max_recoveries: int
+make recovery_count := 0
+# class VanguardSentinel
+# Run registered health probes and invoke explicit local recovery hooks.
+craft VanguardSentinel____init__(self) {
+    # py-ann: self._watches: dict[str, _Watch] = {}
+    # py-assign: self._lock = threading.RLock()
+    vary _tmp_assign := threading["RLock"]()
+    # py-assign: self._inspection_lock = threading.Lock()
+    change _tmp_assign := threading["Lock"]()
+}
+
+craft VanguardSentinel__watch(self, name, probe, recover) {
+    if ((not name) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('watch name must be non-empty')
+    }
+    if ((not callable(probe)) or (not callable(recover))) {
+        # py-stmt: raise TypeError('probe and recover must be callable')
+    }
+    if (max_recoveries < 0) {
+        # py-stmt: raise ValueError('max_recoveries cannot be negative')
+    }
+    # py-with: self._lock
+    if (name in self["_watches"]) {
+        # py-stmt: raise ArchitectureError(f"watch '{name}' is already registered")
+    }
+    # py-assign: self._watches[name] = _Watch(probe, recover, max_recoveries)
+    vary _tmp_assign := _Watch(probe, recover, max_recoveries)
+}
+
+craft VanguardSentinel__inspect(self) {
+    # py-with: self._inspection_lock
+    # py-with: self._lock
+    make watches := tuple(self["_watches"]["items"]())
+    make reports := []
+    each _item in watches {
+        # py-try
+        vary healthy := bool(watch["probe"]())
+        vary detail := pick(healthy, "healthy", "health probe reported unhealthy")
+        # py-except Exception
+        change healthy := false
+        change detail := "health probe raised " ++ text(type(error)["__name__"]) ++ ": " ++ text(error)
+        vary recovered := false
+        if ((not healthy) and (watch["recovery_count"] < watch["max_recoveries"])) {
+            # py-aug: watch.recovery_count += 1
+            # py-try
+            make _ := watch["recover"]()
+            change recovered := true
+            # py-except Exception
+            change detail := (detail + "; recovery raised " ++ text(type(error)["__name__"]) ++ ": " ++ text(error))
+        }
+        make _ := reports["append"](HealthReport(name, healthy, recovered, detail, watch["recovery_count"]))
+    }
+    yield tuple(reports)
+}

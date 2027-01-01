@@ -1,0 +1,76 @@
+# Digital Estate and Derivative Persona Policy v1
+# Reaper owns typed policy decisions; DAK owns archive persistence.
+# A manifest is not execution authority and does not claim consciousness continuity.
+
+export make DIGITAL_ESTATE_SCHEMA := "reaper.digital-estate-policy/v1"
+export make DIGITAL_ESTATE_VERSION := 1
+export make DIGITAL_ESTATE_PURPOSES := [
+    "preservation",
+    "memorial",
+    "research",
+    "persona_approximation",
+    "estate_administration"
+]
+export make DIGITAL_ESTATE_MODALITIES := [
+    "file_archive",
+    "text",
+    "image",
+    "audio",
+    "video",
+    "structured_data",
+    "derivative_agent"
+]
+export make DIGITAL_ESTATE_ACTIONS := [
+    "archive.search",
+    "archive.read_metadata",
+    "archive.read_content",
+    "response.draft"
+]
+export make DIGITAL_ESTATE_FORBIDDEN_ACTIONS := [
+    "network.egress",
+    "external.action",
+    "financial.action",
+    "legal.action",
+    "medical.action",
+    "civic.action",
+    "device.control",
+    "persona.spawn",
+    "root.access",
+    "host.filesystem.write"
+]
+
+export craft digital_estate_scope_valid(purpose, modality) {
+    yield contains(DIGITAL_ESTATE_PURPOSES, purpose) and
+        contains(DIGITAL_ESTATE_MODALITIES, modality)
+}
+
+export craft digital_estate_action_valid(action) {
+    yield contains(DIGITAL_ESTATE_ACTIONS, action) and
+        not contains(DIGITAL_ESTATE_FORBIDDEN_ACTIONS, action)
+}
+
+# Explicit directive check. Revocation/expiry and third-party gates are
+# evaluated by the host policy evaluator before this contract is accepted.
+export craft digital_estate_directive_valid(purpose, modality, permitted, prohibited, third_party, includes_third_party) {
+    yield digital_estate_scope_valid(purpose, modality) and
+        kind(permitted) == "list" and kind(prohibited) == "list" and
+        contains(permitted, purpose) and not contains(prohibited, purpose) and
+        (not includes_third_party or third_party)
+}
+
+# Persona manifests may draft and read approved archive surfaces only.
+export craft digital_estate_persona_valid(action, root_access, host_fs, device_access, network_egress, continuity_claim) {
+    yield digital_estate_action_valid(action) and
+        root_access == false and host_fs == false and device_access == false and
+        network_egress == "deny" and continuity_claim == "not_claimed"
+}
+
+assert(digital_estate_scope_valid("preservation", "file_archive"), "archive preservation scope must be valid")
+assert(not digital_estate_scope_valid("immortality", "file_archive"), "unknown purposes must fail closed")
+assert(digital_estate_action_valid("response.draft"), "draft action must be explicitly allowed")
+assert(not digital_estate_action_valid("network.egress"), "network egress must be denied")
+assert(digital_estate_persona_valid("archive.read_metadata", false, false, false, "deny", "not_claimed"),
+       "least-privilege persona contract must pass")
+assert(not digital_estate_persona_valid("device.control", false, false, false, "deny", "not_claimed"),
+       "device control must remain forbidden")
+emit "REAPER_DIGITAL_ESTATE_POLICY_V1:PASS"

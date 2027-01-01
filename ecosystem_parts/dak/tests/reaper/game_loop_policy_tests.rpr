@@ -1,0 +1,125 @@
+# DAK game-loop scheduler policy conformance.
+# Reference-engine and VM tests only; no host/device state is changed.
+import "services/game-loop-scheduler/profile_loader.rpr" as loader
+import "services/game-loop-scheduler/affinity_planner.rpr" as affinity
+import "services/game-loop-scheduler/budget_guard.rpr" as guard
+import "services/game-loop-scheduler/kapi_bridge.rpr" as bridge
+import "services/game-loop-scheduler/dak_sched_daemon.rpr" as scheduler
+
+make profile := [
+ "dak.game-profile.v1","fps-competitive-144hz","arena-shooter-demo","native",
+ 144,6944,9500,14000,["render","physics","input","audio"],true,
+ "cap-cpu",10,2048,4,16,1000,"realtime-game",true,true,"workstation"
+]
+make bad_budget := [
+ "dak.game-profile.v1","fps-competitive-144hz","arena-shooter-demo","native",
+ 144,7000,9500,14000,["render","physics","input","audio"],true,
+ "cap-cpu",10,2048,4,16,1000,"realtime-game",true,true,"workstation"
+]
+make topology := [
+ "dak.hardware-topology.v1",7,1000000,"Pytyliki","native-v1","native-verified","x86_64",
+ [[0,0,"performance",true,1000],[1,1,"performance",true,1000],
+  [2,2,"efficiency",true,500],[3,3,"standard",false,500]]
+]
+make no_p_topology := [
+ "dak.hardware-topology.v1",8,2000000,"Pytyliki","native-v1","native-verified","x86_64",
+ [[0,0,"efficiency",true,500],[1,1,"standard",true,700]]
+]
+make read_only_topology := [
+ "dak.hardware-topology.v1",9,3000000,"OPlague","inventory-v1","read-only","x86_64",
+ [[0,0,"performance",true,1000]]
+]
+make invalid_id_topology := [
+ "dak.hardware-topology.v1",10,4000000,"Pytyliki","native-v1","native-verified","x86_64",
+ [[65536,0,"performance",true,1000]]
+]
+make fractional_id_topology := [
+ "dak.hardware-topology.v1",11,5000000,"Pytyliki","native-v1","native-verified","x86_64",
+ [[1.5,0,"performance",true,1000]]
+]
+make starting := ["session-1","fps-competitive-144hz",100,101,[100,101,102],1,"starting",true]
+make restoring := ["session-1","fps-competitive-144hz",100,101,[100,101,102],2,"restoring",true]
+make all_caps := [
+ "sched.profile.apply","sched.profile.restore","sched.affinity.apply",
+ "sched.background.policy","sched.background.cap","memory.vram.prefetch",
+ "io.direct-queues","irq.coalescing","input.polling","network.qos"
+]
+make bad_1 := ["dak.frame-telemetry.v1","session-1",1,1000000,"Pytyliki","frame-v1",2000,9000,12000,15000,30000,"valid"]
+make bad_2 := ["dak.frame-telemetry.v1","session-1",2,2000000,"Pytyliki","frame-v1",2000,9000,12000,15000,30000,"valid"]
+make bad_3 := ["dak.frame-telemetry.v1","session-1",3,3000000,"Pytyliki","frame-v1",2000,9000,12000,15000,30000,"valid"]
+make good_4 := ["dak.frame-telemetry.v1","session-1",4,4000000,"Pytyliki","frame-v1",2000,6000,7000,10000,0,"valid"]
+make good_5 := ["dak.frame-telemetry.v1","session-1",5,5000000,"Pytyliki","frame-v1",2000,6000,7000,10000,0,"valid"]
+make good_6 := ["dak.frame-telemetry.v1","session-1",6,6000000,"Pytyliki","frame-v1",2000,6000,7000,10000,0,"valid"]
+make good_7 := ["dak.frame-telemetry.v1","session-1",7,7000000,"Pytyliki","frame-v1",2000,6000,7000,10000,0,"valid"]
+make good_8 := ["dak.frame-telemetry.v1","session-1",8,8000000,"Pytyliki","frame-v1",2000,6000,7000,10000,0,"valid"]
+make partial_9 := ["dak.frame-telemetry.v1","session-1",9,9000000,"Pytyliki","frame-v1",500,6000,7000,10000,0,"partial"]
+make wrong_session := ["dak.frame-telemetry.v1","other-session",10,10000000,"Pytyliki","frame-v1",2000,6000,7000,10000,0,"valid"]
+make frame_budget_only := ["dak.frame-telemetry.v1","session-1",10,10000000,"Pytyliki","frame-v1",2000,7000,9000,10000,0,"valid"]
+make bad_11 := ["dak.frame-telemetry.v1","session-1",11,11000000,"Pytyliki","frame-v1",2000,9000,12000,15000,30000,"valid"]
+make bad_12 := ["dak.frame-telemetry.v1","session-1",12,12000000,"Pytyliki","frame-v1",2000,9000,12000,15000,30000,"valid"]
+make bad_13 := ["dak.frame-telemetry.v1","session-1",13,13000000,"Pytyliki","frame-v1",2000,9000,12000,15000,30000,"valid"]
+
+assert(loader["profile_valid"](profile),"144 Hz profile is valid")
+assert(not loader["profile_valid"](bad_budget),"frame budget must equal floor(1,000,000 / target_fps)")
+assert(not loader["profile_valid"](["dak.game-profile.v1"]),"truncated profile is rejected")
+assert(not loader["critical_threads_valid"](["render","render"]),"duplicate critical role is rejected")
+
+assert(not affinity["topology_valid"](invalid_id_topology),"logical CPU IDs beyond topology v1 range are rejected")
+assert(not affinity["topology_valid"](fractional_id_topology),"fractional logical CPU IDs are rejected")
+make placement := affinity["plan_affinity"](profile,topology)
+assert(placement[0] == "OK" and placement[1] == "hybrid-p-e-partition","native-verified P-core set is selected")
+assert(placement[2][0][1] == [0,1],"role CPU set includes only online P-core logical IDs")
+assert(placement[3] == [2],"background CPU pool prefers online efficiency/standard cores")
+assert(placement[4] == [0,1,2] and placement[5] == 7,"placement carries complete online pool and topology generation")
+make no_p := affinity["plan_affinity"](profile,no_p_topology)
+assert(no_p[0] == "DEGRADED" and no_p[1] == "soft-placement","missing P cores degrade without aborting session")
+make read_only := affinity["plan_affinity"](profile,read_only_topology)
+assert(read_only[0] == "DEGRADED" and read_only[1] == "observe-only","read-only inventory cannot authorize affinity")
+
+make no_consent := bridge["apply_decision"](profile,starting,placement,all_caps,false,7)
+assert(no_consent[0] == "DENY","profile change without consent is denied")
+make no_restore := bridge["apply_decision"](profile,starting,placement,["sched.profile.apply"],true,7)
+assert(no_restore[0] == "DENY","apply is blocked without mandatory restoration capability")
+make stale_topology := bridge["apply_decision"](profile,starting,placement,all_caps,true,8)
+assert(stale_topology[0] == "DENY","affinity plan cannot cross topology generations")
+make apply_plan := bridge["apply_decision"](profile,starting,placement,all_caps,true,7)
+assert(apply_plan[0] == "PLAN_ONLY" and apply_plan[1] == "READY","full capability set emits plan only")
+make degraded := bridge["apply_decision"](profile,starting,placement,["sched.profile.apply","sched.profile.restore"],true,7)
+assert(degraded[0] == "PLAN_ONLY" and degraded[1] == "DEGRADED","missing optional capabilities are surfaced")
+make restore_plan := bridge["restore_decision"](restoring,all_caps)
+assert(restore_plan[0] == "PLAN_ONLY" and restore_plan[1] == "dak-kapi.profile.restore","restore is a distinct request")
+
+make bad1 := scheduler["evaluate_telemetry"](profile,bad_1,"session-1",0,"gaming",0,0)
+make bad2 := scheduler["evaluate_telemetry"](profile,bad_2,"session-1",1,"gaming",bad1[2],bad1[3])
+make bad3 := scheduler["evaluate_telemetry"](profile,bad_3,"session-1",2,"gaming",bad2[2],bad2[3])
+assert(bad1[0] == "OBSERVE" and bad1[2] == 1,"first violation only increments observation state")
+assert(bad2[0] == "OBSERVE" and bad2[2] == 2,"second violation remains inside hysteresis")
+assert(bad3[0] == "RECOMMEND" and bad3[1] == "cap-cpu","third violation recommends bounded degradation")
+make stale := scheduler["evaluate_telemetry"](profile,bad_2,"session-1",2,"gaming",2,0)
+assert(stale[0] == "OBSERVE" and stale[2] == 2,"duplicate or stale sequence cannot advance policy state")
+make wrong_session_decision := scheduler["evaluate_telemetry"](profile,wrong_session,"session-1",9,"gaming",2,0)
+assert(wrong_session_decision[0] == "OBSERVE","telemetry from another session is ignored")
+make frame_miss := scheduler["evaluate_telemetry"](profile,frame_budget_only,"session-1",9,"gaming",0,0)
+assert(frame_miss[0] == "OBSERVE" and frame_miss[2] == 1,"representative frame duration above frame budget is observed even while tail thresholds pass")
+make fail1 := scheduler["evaluate_telemetry"](profile,bad_11,"session-1",10,"cap-cpu",0,0)
+make fail2 := scheduler["evaluate_telemetry"](profile,bad_12,"session-1",11,"cap-cpu",fail1[2],fail1[3])
+make fail3 := scheduler["evaluate_telemetry"](profile,bad_13,"session-1",12,"cap-cpu",fail2[2],fail2[3])
+assert(fail3[0] == "RECOMMEND" and fail3[1] == "workstation","continued failure in degraded mode recommends workstation fallback")
+
+make good1 := scheduler["evaluate_telemetry"](profile,good_4,"session-1",3,"cap-cpu",0,0)
+make good2 := scheduler["evaluate_telemetry"](profile,good_5,"session-1",4,"cap-cpu",good1[2],good1[3])
+make good3 := scheduler["evaluate_telemetry"](profile,good_6,"session-1",5,"cap-cpu",good2[2],good2[3])
+make good4 := scheduler["evaluate_telemetry"](profile,good_7,"session-1",6,"cap-cpu",good3[2],good3[3])
+make good5 := scheduler["evaluate_telemetry"](profile,good_8,"session-1",7,"cap-cpu",good4[2],good4[3])
+assert(good5[0] == "RECOMMEND" and good5[1] == "gaming","five stable windows recommend recovery")
+make partial := scheduler["evaluate_telemetry"](profile,partial_9,"session-1",8,"gaming",2,0)
+assert(partial[0] == "OBSERVE" and partial[2] == 2,"partial telemetry cannot advance hysteresis")
+
+make activation := scheduler["plan_activation"](profile,topology,starting,all_caps,true)
+assert(activation[0] == "PLAN_ONLY" and activation[2] == "dak.sched.profile.apply","daemon composes activation plan")
+make denied := scheduler["plan_activation"](profile,topology,starting,all_caps,false)
+assert(denied[0] == "DENY","daemon preserves consent gate")
+make restoration := scheduler["plan_restoration"](restoring,all_caps)
+assert(restoration[0] == "PLAN_ONLY","daemon composes restoration request")
+
+emit "DAK_GAME_LOOP_SCHEDULER_POLICY:PASS"

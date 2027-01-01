@@ -1,0 +1,367 @@
+# Converted from Python: apps/duckcut/duckcut/media_engine.py
+# Target language: Reaper (.rpr)
+
+# FFmpeg/ffprobe adapter for DuckCut.
+#
+# The editor never uses a shell command string. File paths and process arguments
+# are passed as separate argv items, and all filter parameters are validated
+# before a renderer is started.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import threading
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Mapping
+# py-import: from .model import ProjectError, timeline_duration, validate_project
+make MAX_PROBE_OUTPUT := (256 * 1024)
+make PROBE_TIMEOUT_SECONDS := 20
+make RENDER_TAIL_LINES := 30
+# class MediaEngineError(RuntimeError)
+# The external media tool or selected media could not be processed.
+craft discover_tools() {
+    # Find FFmpeg tools without guessing a non-existent bundled binary.
+    yield [shutil["which"]("ffmpeg"), shutil["which"]("ffprobe")]
+}
+
+craft probe_media(path, ffprobe) {
+    make source := Path(path)["expanduser"]()
+    if (not source["is_file"]()) {
+        # py-stmt: raise MediaEngineError(f'Медиафайл не найден: {source}')
+    }
+    make probe_binary := (ffprobe or shutil["which"]("ffprobe"))
+    if (not probe_binary) {
+        # py-stmt: raise MediaEngineError('Не найден ffprobe. Установи FFmpeg и добавь его в PATH.')
+    }
+    make command := [probe_binary, "-v", "error", "-show_entries", "stream=codec_type,width,height,sample_rate,channels,duration:format=duration,format_name,size", "-of", "json", str(source["resolve"]())]
+    # py-try
+    make result := subprocess["run"](command, true, true, "utf-8", "replace", PROBE_TIMEOUT_SECONDS, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise MediaEngineError(f'Не удалось проверить медиафайл: {error}') from error
+    if (result["returncode"] != 0) {
+        make detail := (result["stderr"] or "неизвестная ошибка")["strip"]()[slice_range((-1200), nothing)]
+        # py-stmt: raise MediaEngineError(f'ffprobe не смог прочитать файл: {detail}')
+    }
+    if (len(result["stdout"]["encode"]("utf-8", "replace")) > MAX_PROBE_OUTPUT) {
+        # py-stmt: raise MediaEngineError('Ответ ffprobe превышает безопасный лимит.')
+    }
+    # py-try
+    make payload := json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    # py-stmt: raise MediaEngineError('ffprobe вернул некорректный JSON.') from error
+    make streams := payload["get"]("streams")
+    make format_info := payload["get"]("format")
+    if ((not isinstance(streams, list)) or (not isinstance(format_info, dict))) {
+        # py-stmt: raise MediaEngineError('В ответе ffprobe отсутствует описание потоков.')
+    }
+    make video := next("(item for item in streams if isinstance(item, dict) and item.get('codec_type') == 'video')", nothing)
+    make audio := next("(item for item in streams if isinstance(item, dict) and item.get('codec_type') == 'audio')", nothing)
+    vary duration_value := format_info["get"]("duration")
+    if (duration_value == nothing) {
+        change duration_value := next("(item.get('duration') for item in streams if isinstance(item, dict) and item.get('duration') is not None)", nothing)
+    }
+    # py-try
+    vary duration := float(duration_value)
+    # py-except (TypeError, ValueError)
+    change duration := 0.0
+    make is_still_image := (source["suffix"]["lower"]() in [".png", ".jpg", ".jpeg", ".webp", ".bmp"])
+    if (is_still_image and ((not math["isfinite"](duration)) or (duration <= 0))) {
+        change duration := 5.0
+    }
+    if ((not math["isfinite"](duration)) or (duration <= 0)) {
+        # py-stmt: raise MediaEngineError('У медиафайла неизвестная или нулевая длительность.')
+    }
+    yield {"path": str(source["resolve"]()), "duration": duration, "has_video": ((video != nothing) or is_still_image), "has_audio": (audio != nothing), "width": pick(video, int(video["get"]("width", 0)), 0), "height": pick(video, int(video["get"]("height", 0)), 0), "sample_rate": pick((audio and str(audio["get"]("sample_rate", "0"))["isdigit"]()), int(audio["get"]("sample_rate", 0)), 0), "channels": pick(audio, int(audio["get"]("channels", 0)), 0), "format_name": str(format_info["get"]("format_name", "unknown")), "size": pick(str(format_info["get"]("size", source["stat"]()["st_size"]))["isdigit"](), int(format_info["get"]("size", source["stat"]()["st_size"])), source["stat"]()["st_size"])}
+}
+
+craft escape_drawtext(value) {
+    # Escape a title for FFmpeg's drawtext parser, not for a shell.
+    vary escaped := value["replace"]("\\", "\\\\")
+    change escaped := escaped["replace"]("'", "\\'")
+    change escaped := escaped["replace"](":", "\\:")
+    change escaped := escaped["replace"](",", "\\,")
+    change escaped := escaped["replace"]("[", "\\[")["replace"]("]", "\\]")
+    change escaped := escaped["replace"](";", "\\;")
+    change escaped := escaped["replace"]("\r", "")["replace"]("\n", "\\n")
+    yield escaped
+}
+
+craft _fmt(number) {
+    yield (text(number)["rstrip"]("0")["rstrip"](".") or "0")
+}
+
+craft _effect_filters(clip) {
+    vary brightness := nothing
+    vary contrast := nothing
+    vary saturation := nothing
+    make filters := []
+    each effect in clip["effects"] {
+        make kind := effect["kind"]
+        make value := float(effect["value"])
+        if (kind == "brightness") {
+            change brightness := pick((brightness == nothing), value, max((-1.0), min(1.0, (brightness + value))))
+        } else {
+            if (kind == "contrast") {
+                change contrast := pick((contrast == nothing), value, max(0.0, min(2.0, (contrast * value))))
+            } else {
+                if (kind == "saturation") {
+                    change saturation := pick((saturation == nothing), value, max(0.0, min(3.0, (saturation * value))))
+                } else {
+                    if ((kind == "blur") and (value > 0)) {
+                        make _ := filters["append"]("boxblur=" ++ text(_fmt(value)))
+                    } else {
+                        if ((kind == "sharpen") and (value > 0)) {
+                            make _ := filters["append"]("unsharp=5:5:" ++ text(_fmt(value)) ++ ":5:5:0")
+                        } else {
+                            if ((kind == "grayscale") and (value > 0)) {
+                                make _ := filters["append"]("hue=s=" ++ text(_fmt((1.0 - value))))
+                            } else {
+                                if ((kind == "vignette") and (value > 0)) {
+                                    make angle := _fmt((PI_OVER_FOUR * value))
+                                    make _ := filters["append"]("vignette=angle=" ++ text(angle))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if ((brightness != nothing) or (contrast != nothing) or (saturation != nothing)) {
+        make values := []
+        if (brightness != nothing) {
+            make _ := values["append"]("brightness=" ++ text(_fmt(brightness)))
+        }
+        if (contrast != nothing) {
+            make _ := values["append"]("contrast=" ++ text(_fmt(contrast)))
+        }
+        if (saturation != nothing) {
+            make _ := values["append"]("saturation=" ++ text(_fmt(saturation)))
+        }
+        make _ := filters["append"](("eq=" + ":"["join"](values)))
+    }
+    yield filters
+}
+
+make PI_OVER_FOUR := (math["pi"] / 4.0)
+craft build_ffmpeg_command(project, ffmpeg, output_path, media_info) {
+    # Build a complete multi-track FFmpeg render argv without invoking a shell.
+    make checked := validate_project(project)
+    make duration := timeline_duration(checked)
+    if (duration <= 0) {
+        # py-stmt: raise MediaEngineError('На таймлайне пока нет клипов.')
+    }
+    if (not isinstance(media_info, Mapping)) {
+        # py-stmt: raise MediaEngineError('Не переданы метаданные исходных файлов.')
+    }
+    make output := Path(output_path)["expanduser"]()
+    if ((not output["name"]) or (output["suffix"]["lower"]() != ("." + checked["render"]["container"]))) {
+        # py-stmt: raise MediaEngineError('Расширение выходного файла не совпадает с выбранным контейнером.')
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    make width := checked["profile"]["width"]
+    make height := checked["profile"]["height"]
+    make fps := checked["profile"]["fps"]
+    vary args := [ffmpeg, "-hide_banner", "-y", "-progress", "pipe:1", "-nostats"]
+    change args := (args + ["-f", "lavfi", "-i", "color=c=black:s=" ++ text(width) ++ "x" ++ text(height) ++ ":r=" ++ text(fps) ++ ":d=" ++ text(_fmt(duration))])
+    change args := (args + ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"])
+    vary next_input := 2
+    make graph := ["[0:v]format=yuv420p[base0]", "[1:a]atrim=duration=" ++ text(_fmt(duration)) ++ ",asetpts=PTS-STARTPTS[abase]"]
+    vary current_video := "base0"
+    make audio_labels := ["abase"]
+    make video_clips := []
+    make audio_clips := []
+    each _item in enumerate(checked["tracks"]) {
+        each clip in track["clips"] {
+            if (not Path(clip["path"])["is_file"]()) {
+                # py-stmt: raise MediaEngineError(f"Исходный файл не найден: {clip['path']}")
+            }
+            make info := media_info["get"](clip["id"])
+            if (not isinstance(info, Mapping)) {
+                # py-stmt: raise MediaEngineError(f"Не проверен медиафайл клипа {clip['id']}.")
+            }
+            make source_duration := (clip["source_out"] - clip["source_in"])
+            if (clip["kind"] == "image") {
+                change args := (args + ["-loop", "1", "-framerate", str(fps), "-t", _fmt(source_duration), "-i", clip["path"]])
+            } else {
+                change args := (args + ["-ss", _fmt(clip["source_in"]), "-t", _fmt(source_duration), "-i", clip["path"]])
+            }
+            make input_index := next_input
+            change next_input := (next_input + 1)
+            if (track["kind"] == "video") {
+                if (info["get"]("has_video") != true) {
+                    # py-stmt: raise MediaEngineError(f"У видео-клипа {clip['id']} отсутствует видеопоток.")
+                }
+                make _ := video_clips["append"]([track_index, {"_input": input_index}])
+                if (info["get"]("has_audio") == true) {
+                    make _ := audio_clips["append"]([track_index, {"_input": input_index}])
+                }
+            } else {
+                if (info["get"]("has_audio") != true) {
+                    # py-stmt: raise MediaEngineError(f"У аудиоклипа {clip['id']} отсутствует аудиопоток.")
+                }
+                make _ := audio_clips["append"]([track_index, {"_input": input_index}])
+            }
+        }
+    }
+    make _ := video_clips["sort"]("lambda item: (item[0], item[1]['position'], item[1]['id'])")
+    each _item in enumerate(video_clips, 1) {
+        vary label := "clipv" ++ text(index)
+        vary clip_duration := (clip["source_out"] - clip["source_in"])
+        vary filters := ["trim=duration=" ++ text(_fmt(clip_duration)), "setpts=PTS-STARTPTS", "scale=" ++ text(width) ++ ":" ++ text(height) ++ ":force_original_aspect_ratio=decrease", "pad=" ++ text(width) ++ ":" ++ text(height) ++ ":(ow-iw)/2:(oh-ih)/2:color=black", "setsar=1", "fps=" ++ text(fps), "format=yuv420p"]
+        make _ := filters["extend"](_effect_filters(clip))
+        if (clip["fade_in"] > 0) {
+            make _ := filters["append"]("fade=t=in:st=0:d=" ++ text(_fmt(clip["fade_in"])))
+        }
+        if (clip["fade_out"] > 0) {
+            vary fade_start := max(0.0, (clip_duration - clip["fade_out"]))
+            make _ := filters["append"]("fade=t=out:st=" ++ text(_fmt(fade_start)) ++ ":d=" ++ text(_fmt(clip["fade_out"])))
+        }
+        if clip["title"] {
+            make title := escape_drawtext(clip["title"])
+            make _ := filters["append"]((("drawtext=text='" + title) + "':expansion=none:fontcolor=white:fontsize=h/18:x=(w-text_w)/2:y=h*0.80:box=1:boxcolor=black@0.55:boxborderw=14"))
+        }
+        make _ := filters["append"]("setpts=PTS-STARTPTS+" ++ text(_fmt(clip["position"])) ++ "/TB")
+        make _ := graph["append"]("[" ++ text(clip["_input"]) ++ ":v:0]" ++ text(","["join"](filters)) ++ "[" ++ text(label) ++ "]")
+        make end := (clip["position"] + clip_duration)
+        make _ := graph["append"]("[" ++ text(current_video) ++ "][" ++ text(label) ++ "]overlay=eof_action=pass:repeatlast=0:shortest=0:enable='between(t\\," ++ text(_fmt(clip["position"])) ++ "\\," ++ text(_fmt(end)) ++ ")'[base" ++ text(index) ++ "]")
+        change current_video := "base" ++ text(index)
+    }
+    make _ := audio_clips["sort"]("lambda item: (item[0], item[1]['position'], item[1]['id'])")
+    each _item in enumerate(audio_clips, 1) {
+        vary label := "clipa" ++ text(index)
+        vary clip_duration := (clip["source_out"] - clip["source_in"])
+        make linear_gain := math["pow"](10.0, (clip["volume_db"] / 20.0))
+        vary filters := ["aresample=48000", "asetpts=PTS-STARTPTS", "atrim=duration=" ++ text(_fmt(clip_duration)), "volume=" ++ text(_fmt(linear_gain))]
+        if (clip["fade_in"] > 0) {
+            make _ := filters["append"]("afade=t=in:st=0:d=" ++ text(_fmt(clip["fade_in"])))
+        }
+        if (clip["fade_out"] > 0) {
+            vary fade_start := max(0.0, (clip_duration - clip["fade_out"]))
+            make _ := filters["append"]("afade=t=out:st=" ++ text(_fmt(fade_start)) ++ ":d=" ++ text(_fmt(clip["fade_out"])))
+        }
+        make delay_ms := round((clip["position"] * 1000))
+        make _ := filters["append"]("adelay=delays=" ++ text(delay_ms) ++ "|" ++ text(delay_ms) ++ ":all=1")
+        make _ := graph["append"]("[" ++ text(clip["_input"]) ++ ":a:0]" ++ text(","["join"](filters)) ++ "[" ++ text(label) ++ "]")
+        make _ := audio_labels["append"](label)
+    }
+    make _ := graph["append"]((""["join"]("(f'[{label}]' for label in audio_labels)") + "amix=inputs=" ++ text(len(audio_labels)) ++ ":duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]"))
+    make _ := graph["append"]("[" ++ text(current_video) ++ "]null[vout]")
+    make profile := checked["render"]
+    make video_codec := {"h264": "libx264", "h265": "libx265", "av1": "libaom-av1"}[profile["video_codec"]]
+    make audio_codec := {"aac": "aac", "opus": "libopus", "pcm_s16le": "pcm_s16le"}[profile["audio_codec"]]
+    change args := (args + ["-filter_complex", ";"["join"](graph), "-map", "[vout]", "-map", "[aout]", "-t", _fmt(duration)])
+    change args := (args + ["-c:v", video_codec, "-pix_fmt", "yuv420p", "-crf", str(profile["crf"])])
+    if (profile["video_codec"] == "av1") {
+        change args := (args + ["-cpu-used", "6"])
+    } else {
+        change args := (args + ["-preset", profile["preset"]])
+    }
+    change args := (args + ["-c:a", audio_codec])
+    if (profile["audio_codec"] == "aac") {
+        change args := (args + ["-b:a", "192k"])
+    }
+    if (profile["container"] in ["mp4", "mov"]) {
+        change args := (args + ["-movflags", "+faststart"])
+    }
+    make _ := args["append"](str(output["resolve"]()))
+    yield args
+}
+
+craft _remove_partial_output(path) {
+    # py-try
+    if path["is_file"]() {
+        make _ := path["unlink"]()
+    }
+    # py-except OSError
+    # pass
+}
+
+craft render_project(project, output_path) {
+    make checked := validate_project(project)
+    make ffmpeg_binary := (ffmpeg or shutil["which"]("ffmpeg"))
+    if (not ffmpeg_binary) {
+        # py-stmt: raise MediaEngineError('Не найден FFmpeg. Установи его и добавь в PATH.')
+    }
+    make infos := {}
+    each track in checked["tracks"] {
+        each clip in track["clips"] {
+            make info := probe_media(clip["path"], ffprobe)
+            # py-assign: infos[clip['id']] = info
+            vary _tmp_assign := info
+            if (clip["source_out"] > (info["duration"] + 0.05)) {
+                # py-stmt: raise MediaEngineError(f"Клип {clip['id']} выходит за длительность исходного файла.")
+            }
+            if progress {
+                make _ := progress(0.0, "Проверен файл: " ++ text(Path(clip["path"])["name"]))
+            }
+        }
+    }
+    make command := build_ffmpeg_command(checked, ffmpeg_binary, output_path, infos)
+    make total_duration := timeline_duration(checked)
+    make output := Path(output_path)["expanduser"]()["resolve"]()
+    make _ := output["parent"]["mkdir"](true, true)
+    # py-try
+    make process := subprocess["Popen"](command, subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", 1, getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0), (os["name"] != "nt"))
+    # py-except OSError
+    # py-stmt: raise MediaEngineError(f'Не удалось запустить FFmpeg: {error}') from error
+    make tail := []
+    vary last_update := 0.0
+    # py-try
+    # py-stmt: assert process.stdout is not None
+    # py-with: process.stdout
+    each line in process["stdout"] {
+        if ((cancel != nothing) and cancel["is_set"]()) {
+            make _ := process["terminate"]()
+            # py-try
+            make _ := process["wait"](4)
+            # py-except subprocess.TimeoutExpired
+            make _ := process["kill"]()
+            make _ := process["wait"](4)
+            # py-stmt: raise MediaEngineError('Экспорт отменён пользователем.')
+        }
+        make text := line["strip"]()
+        if text {
+            make _ := tail["append"](text)
+            if (len(tail) > RENDER_TAIL_LINES) {
+                make _ := tail["pop"](0)
+            }
+        }
+        if (text["startswith"]("out_time_ms=") and progress) {
+            # py-try
+            make elapsed := (int(text["split"]("=", 1)[1]) / 1000000)
+            make ratio := min(0.99, max(0.0, (elapsed / total_duration)))
+            make now := time["monotonic"]()
+            if ((now - last_update) > 0.2) {
+                make _ := progress(ratio, "Рендеринг видео…")
+                change last_update := now
+            }
+            # py-except ValueError
+            # pass
+        }
+    }
+    make return_code := process["wait"]()
+    # py-except MediaEngineError
+    make _ := _remove_partial_output(output)
+    # py-stmt: raise
+    # py-except OSError
+    make _ := process["kill"]()
+    make _ := process["wait"]()
+    make _ := _remove_partial_output(output)
+    # py-stmt: raise MediaEngineError(f'Ошибка чтения вывода FFmpeg: {error}') from error
+    if (return_code != 0) {
+        make _ := _remove_partial_output(output)
+        # py-stmt: raise MediaEngineError('FFmpeg завершился с ошибкой:\n' + '\n'.join(tail[-12:]))
+    }
+    if ((not output["is_file"]()) or (output["stat"]()["st_size"] <= 0)) {
+        make _ := _remove_partial_output(output)
+        # py-stmt: raise MediaEngineError('FFmpeg завершился без ошибки, но выходной файл не создан.')
+    }
+    if progress {
+        make _ := progress(1.0, "Экспорт завершён: " ++ text(output["name"]))
+    }
+    yield output
+}

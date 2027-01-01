@@ -1,0 +1,46 @@
+# Converted from Python: integrated/Reaper/reaper/compile_session.py
+# Target language: Reaper (.rpr)
+
+# Single composition root for Reaper's verified portable compile session.
+#
+# This session intentionally wraps the currently shipped Quarry IR front end.
+# The cross-backend FlowIR integration remains separately evidence-gated by
+# language/semantic_core.v1.json; this module does not claim to complete it.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+# py-import: from .compiler import CompilationUnit, OptimizationStats, compile_source, optimize, verify_ir
+# class CompileSessionResult
+# Stable result returned by the one portable compiler composition root.
+# py-ann: unit: CompilationUnit
+make optimization := nothing
+craft CompileSessionResult__as_dict(self) {
+    make result := self["unit"]["as_dict"]()
+    if (self["optimization"] != nothing) {
+        # py-assign: result['optimization'] = {'nodes_before': self.optimization.nodes_before, 'nodes_after': self.optimization.nodes_after, 'folded_expressions': self.optimization.folded_expressions}
+        vary _tmp_assign := {"nodes_before": self["optimization"]["nodes_before"], "nodes_after": self["optimization"]["nodes_after"], "folded_expressions": self["optimization"]["folded_expressions"]}
+    }
+    yield result
+}
+
+craft compile_session(source, filename) {
+    # Run parse, type analysis, lowering, verification and optional optimization.
+    #
+    #     All front ends should call this function rather than rebuilding the compiler
+    #     sequence. A failed strict type check or verifier check is returned as the
+    #     original structured exception; no partial artifact is published.
+    #
+    make unit := compile_source(source, filename, strict)
+    make _ := verify_ir(unit["root"])
+    make optimization := nothing
+    if optimize_literals {
+        # py-assign: unit, optimization = optimize(unit, max_text_length=max_text_length)
+        vary _tmp_assign := optimize(unit, max_text_length)
+        change unit := _tmp_assign[0]
+        change optimization := _tmp_assign[1]
+        make _ := verify_ir(unit["root"])
+    }
+    yield CompileSessionResult(unit, optimization)
+}
+
+make __all__ := ["CompileSessionResult", "compile_session"]

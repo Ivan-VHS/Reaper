@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/tests/test_package_exports.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: import reaper
+# py-import: from reaper import clife, transactions
+# class PublicPackageExportTests(unittest.TestCase)
+craft PublicPackageExportTests__test_every_declared_public_export_resolves(self) {
+    make missing := "[name for name in reaper.__all__ if not hasattr(reaper, name)]"
+    make _ := self["assertEqual"](missing, [], "unresolvable public exports: " ++ text(missing))
+}
+
+craft PublicPackageExportTests__test_transaction_and_clife_snapshots_have_distinct_names(self) {
+    make _ := self["assertIs"](reaper["Snapshot"], transactions["Snapshot"])
+    make _ := self["assertIs"](reaper["CLifeSnapshot"], clife["Snapshot"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

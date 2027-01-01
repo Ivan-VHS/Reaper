@@ -1,0 +1,13 @@
+import "../policy/specs/ui/affect_shell_policy.rpr" as affect
+
+make calm := ["calm_focus", 72, 55, 30, 88]
+assert(affect["shell_profile_valid"](calm), "valid DAK shell profile")
+assert(not affect["shell_profile_valid"](["invalid", 72, 101, 30, 88]), "shell profile is bounded")
+assert(affect["shell_presentation_decision"](calm, true, "user_session") == "allow-presentation-preferences-only", "explicit session profile admitted")
+assert(affect["shell_presentation_decision"](calm, false, "user_session") == "deny-implicit-profile-selection", "DAK does not infer user affect")
+assert(affect["shell_presentation_decision"](calm, true, "kernel") == "deny-non-session-scope", "profile cannot affect kernel policy")
+assert(affect["effective_motion"](70, true) == 0, "reduced motion overrides profile")
+assert(affect["effective_motion"](70, false) == 70, "normal motion preference preserved")
+assert(affect["effective_contrast"](40, true) == 90, "high contrast overrides decorative profile")
+assert(affect["effective_contrast"](96, false) == 96, "requested contrast retained when accessible")
+emit "DAK_AFFECT_SHELL_POLICY:PASS"

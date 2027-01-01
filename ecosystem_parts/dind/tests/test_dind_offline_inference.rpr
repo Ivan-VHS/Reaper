@@ -1,0 +1,191 @@
+# Converted from Python: tests/test_dind_offline_inference.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from types import SimpleNamespace
+# py-import: import binascii
+# py-import: import struct
+# py-import: import zlib
+# py-import: from tools.dind_offline_inference import OfflineInferenceError, block_network, dry_run, execute, verify_model_lock, write_model_lock
+craft make_model_store(root) {
+    make store := (root / "models")
+    make folder := (store / "local-anime")
+    make _ := (folder / "unet")["mkdir"](true)
+    make _ := (folder / "model_index.json")["write_text"]("{\"_class_name\":\"DummyPipeline\"}", "utf-8")
+    make _ := (folder / "imageforge.json")["write_text"](json["dumps"]({"id": "local-anime", "name": "Local Anime", "tasks": ["text2img", "img2img"], "pipeline": "DiffusionPipeline"}), "utf-8")
+    make _ := ((folder / "unet") / "diffusion_pytorch_model.safetensors")["write_bytes"]("b'test-local-weights'")
+    yield store
+}
+
+craft make_png(width, height) {
+    craft chunk(kind, payload) {
+        make body := (kind + payload)
+        yield ((struct["pack"](">I", len(payload)) + body) + struct["pack"](">I", bin_op("BitAnd", binascii["crc32"](body), 4294967295)))
+    }
+
+    make raw := "b''"["join"]("(b'\\\\x00' + b'\\\\x00' * (width * 3) for _ in range(height))")
+    make ihdr := struct["pack"](">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    yield ((("b'\\\\x89PNG\\\\r\\\\n\\\\x1a\\\\n'" + chunk("b'IHDR'", ihdr)) + chunk("b'IDAT'", zlib["compress"](raw))) + chunk("b'IEND'", "b''"))
+}
+
+craft make_manifest(root, model_store) {
+    yield {"schema": "dind.offline_inference_request.v1", "project_id": "offline-test", "project_root": str(root), "model": {"model_id": "local-anime", "backend": "reaper.imageforge.diffusers.safetensors", "format": "diffusers-safetensors", "model_store": str(model_store), "lock_file": ".dind-model-lock.json"}, "profile": {"device": "cpu", "low_vram": false, "output_dir": "runs", "base_seed": 4000, "seed_stride": 7, "width": 512, "height": 512, "steps": 2, "guidance_scale": 6.0, "scheduler": "euler", "strength": 0.5}, "frames": [{"frame_index": 0, "frame_id": "key_000", "task": "text2img", "prompt": "first pose", "seed": 4000}, {"frame_index": 1, "frame_id": "tween_001", "task": "img2img", "prompt": "transition pose", "source_image": "@previous", "seed": 4007}], "policy": {"network_access": false, "outbound_tcp": false, "dns": false, "telemetry": false, "cloud_providers": false, "api_keys": false, "captcha": false, "remote_model_downloads": false, "remote_code": false}, "approval_ref": "test-approved"}
+}
+
+# class OfflineModelLockTests(unittest.TestCase)
+craft OfflineModelLockTests__test_lock_and_verify_local_safetensors(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make lock := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make _ := self["assertEqual"](lock["schema"], "dind.local_model_lock.v1")
+    make _ := self["assertEqual"](verify_model_lock(store, "local-anime", (store / ".dind-model-lock.json"))["model_id"], "local-anime")
+}
+
+craft OfflineModelLockTests__test_model_weight_tampering_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make lock_path := (store / ".dind-model-lock.json")
+    make _ := write_model_lock(store, lock_path)
+    make weight := (((store / "local-anime") / "unet") / "diffusion_pytorch_model.safetensors")
+    make _ := weight["write_bytes"]("b'modified weights'")
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'size changed|checksum mismatch')
+    make _ := verify_model_lock(store, "local-anime", lock_path)
+}
+
+craft OfflineModelLockTests__test_lock_does_not_overwrite_existing_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make store := make_model_store(Path(temporary))
+    make lock_path := (store / ".dind-model-lock.json")
+    make _ := lock_path["write_text"]("existing", "utf-8")
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'Refusing to overwrite')
+    make _ := write_model_lock(store, lock_path)
+}
+
+# class OfflinePolicyTests(unittest.TestCase)
+craft OfflinePolicyTests__test_network_guard_blocks_tcp_and_udp(self) {
+    # py-import: import socket
+    # py-with: block_network()
+    make client := socket["socket"](socket["AF_INET"], socket["SOCK_STREAM"])
+    # py-try
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'blocked a TCP')
+    make _ := client["connect"](["203.0.113.10", 443])
+    # py-finally
+    make _ := client["close"]()
+    make datagram := socket["socket"](socket["AF_INET"], socket["SOCK_DGRAM"])
+    # py-try
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'blocked a UDP')
+    make _ := datagram["sendto"]("b'probe'", ["203.0.113.10", 53])
+    # py-finally
+    make _ := datagram["close"]()
+}
+
+craft OfflinePolicyTests__test_manifest_rejects_remote_policy(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make _ := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make manifest := make_manifest(root, store)
+    # py-assign: manifest['policy']['network_access'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'strict-offline')
+    make _ := dry_run(manifest)
+}
+
+craft OfflinePolicyTests__test_manifest_rejects_secret_fields(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make _ := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make manifest := make_manifest(root, store)
+    # py-assign: manifest['api_key'] = 'must-not-be-stored'
+    vary _tmp_assign := "must-not-be-stored"
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'Forbidden remote/secret')
+    make _ := dry_run(manifest)
+}
+
+craft OfflinePolicyTests__test_seed_schedule_must_be_exact(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make _ := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make manifest := make_manifest(root, store)
+    # py-aug: manifest['frames'][1]['seed'] += 1
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'deterministic seed schedule')
+    make _ := dry_run(manifest)
+}
+
+craft OfflinePolicyTests__test_previous_frame_is_not_valid_for_first_frame(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make _ := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make manifest := make_manifest(root, store)
+    # py-assign: manifest['frames'][0] = {'frame_index': 0, 'frame_id': 'first', 'task': 'img2img', 'prompt': 'first pose', 'source_image': '@previous', 'seed': 4000}
+    vary _tmp_assign := {"frame_index": 0, "frame_id": "first", "task": "img2img", "prompt": "first pose", "source_image": "@previous", "seed": 4000}
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'first frame')
+    make _ := dry_run(manifest)
+}
+
+# class OfflineExecutionTests(unittest.TestCase)
+craft OfflineExecutionTests__test_execute_generates_a_hashed_local_frame_sequence(self) {
+    # class FakeEngine
+    make calls := []
+    craft FakeEngine____init__(self) {
+        # py-assign: self.output_dir = Path(kwargs['output_dir'])
+        vary _tmp_assign := Path(kwargs["output_dir"])
+        make _ := self["output_dir"]["mkdir"](true)
+    }
+
+    craft FakeEngine__generate(self, request) {
+        make _ := self["calls"]["append"](request)
+        # py-assign: width, height = (request['width'], request['height'])
+        vary _tmp_assign := [request["width"], request["height"]]
+        make width := _tmp_assign[0]
+        make height := _tmp_assign[1]
+        vary png := ("b'\\x89PNG\\r\\n\\x1a\\n'" + "b'\\x00\\x00\\x00\\rIHDR'")
+        change png := (png + (width["to_bytes"](4, "big") + height["to_bytes"](4, "big")))
+        change png := (png + ("b'\\x08\\x02\\x00\\x00\\x00'" + "b'\\x00\\x00\\x00\\x00'"))
+        make output := (self["output_dir"] / "frame_" ++ text(request["seed"]) ++ ".png")
+        make _ := output["write_bytes"](png)
+        yield SimpleNamespace(str(output), str(output["with_suffix"](".json")), request["seed"], width, height)
+    }
+
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make _ := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make result := execute(make_manifest(root, store), "run-001", FakeEngine)
+    make _ := self["assertEqual"](result["status"], "LOCAL_INFERENCE_COMPLETED_REVIEW_REQUIRED")
+    make _ := self["assertEqual"](result["frame_count"], 2)
+    make _ := self["assertEqual"]("[item['seed'] for item in result['frames']]", [4000, 4007])
+    make _ := self["assertTrue"]((((root / "runs") / "run-001") / "frames")["is_dir"]())
+    make _ := self["assertEqual"](len(FakeEngine["calls"]), 2)
+    make _ := self["assertTrue"](all("(len(item['sha256']) == 64 for item in result['frames'])"))
+}
+
+craft OfflineExecutionTests__test_run_folder_is_never_overwritten(self) {
+    # class FakeEngine
+    craft FakeEngine____init__(self) {
+        # py-assign: self.output_dir = Path(kwargs['output_dir'])
+        vary _tmp_assign := Path(kwargs["output_dir"])
+        make _ := self["output_dir"]["mkdir"](true)
+    }
+
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make store := make_model_store(root)
+    make _ := write_model_lock(store, (store / ".dind-model-lock.json"))
+    make _ := ((root / "runs") / "run-001")["mkdir"](true)
+    # py-with: self.assertRaisesRegex(OfflineInferenceError, 'refusing to overwrite')
+    make _ := execute(make_manifest(root, store), "run-001", FakeEngine)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

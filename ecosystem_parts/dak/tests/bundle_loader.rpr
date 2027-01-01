@@ -1,0 +1,34 @@
+import "../dak/system/bundle_loader.rpr" as loader
+
+export craft run_bundle_loader_tests() {
+    when loader["artifact_route"]("DAK", "iso", "pc", "x86_64") != "pc-iso-download-only" {
+        yield "DAK ISO route contract failed"
+    }
+    when loader["artifact_route"]("DAK", "iso", "android", "arm64-v8a") != "reject-unsupported-dak-target" {
+        yield "DAK Android rejection contract failed"
+    }
+    when loader["artifact_route"]("DAK_ANTHEM", "apk", "android", "android-multiabi") != "android-apk-download-only" {
+        yield "ANTHEM APK route contract failed"
+    }
+    when loader["artifact_route"]("DAK_ANTHEM", "aab", "android", "android-multiabi") != "android-store-bundle-only" {
+        yield "ANTHEM AAB route contract failed"
+    }
+    when loader["ios_delivery_policy"]("DAK_ANTHEM", "pwa", "ios", "browser") != "add-to-home-screen" {
+        yield "iOS PWA delivery contract failed"
+    }
+    when loader["ios_delivery_policy"]("DAK", "iso", "ios", "browser") != "no-ios-native-os-install" {
+        yield "iOS native-OS rejection contract failed"
+    }
+    when loader["trusted_bundle_ready"](true, true, false) != false {
+        yield "artifact digest trust gate failed"
+    }
+    when loader["installer_handoff_allowed"]("pc-iso-download-only", true, true, false, true) != "reject-installer-backend-unavailable" {
+        yield "installer backend fail-closed contract failed"
+    }
+    when loader["installer_handoff_allowed"]("pc-iso-download-only", true, true, true, false) != "reject-explicit-consent-required" {
+        yield "installer consent gate failed"
+    }
+    yield "DAK bundle loader Reaper contracts passed."
+}
+
+run_bundle_loader_tests()

@@ -1,0 +1,79 @@
+# Converted from Swift: source-portfolio/Pytyliki/native-swift/Tests/PytylikiSwiftTests/BenchmarkSummaryTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import Foundation
+# swift: import XCTest
+# swift: @testable import PytylikiSwift
+
+# swift: final class BenchmarkSummaryTests: XCTestCase {
+    # swift: private func fixture(
+        # swift: sampleCount: Int = 5,
+        # swift: minimum: Double = 1,
+        # swift: maximum: Double = 5,
+        # swift: mean: Double = 3,
+        # swift: median: Double = 3,
+        # swift: p90: Double = 5,
+        # swift: p95: Double = 5,
+        # swift: p99: Double = 5
+    # swift: ) -> Data {
+        vary object := [
+            # swift: "sample_count": sampleCount,
+            # swift: "minimum": minimum,
+            # swift: "maximum": maximum,
+            # swift: "mean": mean,
+            # swift: "median": median,
+            # swift: "p90": p90,
+            # swift: "p95": p95,
+            # swift: "p99": p99,
+            # swift: "sample_standard_deviation": 1.58,
+            # swift: "coefficient_of_variation": 0.526,
+            # swift: "median_absolute_deviation": 1
+        # swift: ]
+        yield try! JSONSerialization.data(withJSONObject: object)
+    }
+
+    craft testC11CoreAnalyzesSamplesThroughSwiftABI() {
+        vary summary := try BenchmarkSummary.analyze(samples: [1, 2, 3, 4, 5])
+        # swift: XCTAssertEqual(summary.sampleCount, 5)
+        # swift: XCTAssertEqual(summary.mean, 3, accuracy: 0.000_001)
+        # swift: XCTAssertEqual(summary.median, 3)
+        # swift: XCTAssertEqual(summary.p90, 5)
+    }
+
+    craft testC11CoreRejectsInvalidSampleInputWithStableErrors() {
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.analyze(samples: [])) {
+            # swift: XCTAssertEqual($0 as? BenchmarkSummaryError, .emptySampleSet)
+        }
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.analyze(samples: [1, .nan])) {
+            # swift: XCTAssertEqual($0 as? BenchmarkSummaryError, .nonFiniteSample(1))
+        }
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.analyze(samples: [-1, 2])) {
+            # swift: XCTAssertEqual($0 as? BenchmarkSummaryError, .negativeSample(0))
+        }
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.analyze(samples: Array(repeating: 1, count: 100_001))) {
+            # swift: XCTAssertEqual($0 as? BenchmarkSummaryError, .invalidSampleCount)
+        }
+    }
+
+    craft testValidCStatisticsEnvelopeDecodes() {
+        vary value := try BenchmarkSummary.decodeValidated(from: fixture())
+        # swift: XCTAssertEqual(value.sampleCount, 5)
+        # swift: XCTAssertEqual(value.median, 3)
+    }
+
+    craft testRejectsEmptySampleSet() {
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.decodeValidated(from: fixture(sampleCount: 0)))
+    }
+
+    craft testRejectsInconsistentPercentiles() {
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.decodeValidated(from: fixture(p90: 2, p95: 4, p99: 5))) { error in
+            # swift: XCTAssertEqual(error as? BenchmarkSummaryError, .inconsistentPercentiles)
+        }
+    }
+
+    craft testRejectsMeanOutsideObservedRange() {
+        # swift: XCTAssertThrowsError(try BenchmarkSummary.decodeValidated(from: fixture(mean: 8))) { error in
+            # swift: XCTAssertEqual(error as? BenchmarkSummaryError, .meanOutsideRange)
+        }
+    }
+}

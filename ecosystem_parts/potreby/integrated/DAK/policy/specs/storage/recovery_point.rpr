@@ -1,0 +1,222 @@
+# Versioned recovery-point policy.
+# This module decides whether a bounded snapshot operation may be planned.
+# It does not capture memory, write storage, hash payloads or restore a process.
+
+export craft request_valid(request, max_snapshot_bytes) {
+    when kind(request) != "list" or size(request) != 6 {
+        yield false
+    }
+    when kind(max_snapshot_bytes) != "number" or max_snapshot_bytes <= 0
+        or max_snapshot_bytes % 1 != 0 {
+        yield false
+    }
+    when kind(request[0]) != "text" or request[0] == "" {
+        yield false
+    }
+    when kind(request[1]) != "text" or request[1] == "" {
+        yield false
+    }
+    when kind(request[2]) != "number" or request[2] <= 0 or request[2] % 1 != 0 {
+        yield false
+    }
+    when request[3] != "application-state" and request[3] != "user-session-state" {
+        yield false
+    }
+    when kind(request[4]) != "number" or request[4] <= 0
+        or request[4] > max_snapshot_bytes or request[4] % 1 != 0 {
+        yield false
+    }
+    when request[5] != true and request[5] != false {
+        yield false
+    }
+    yield true
+}
+
+# Request tuple:
+# [request_id, session_id, source_generation, scope, payload_limit_bytes, user_consent]
+export craft capture_decision(
+    request,
+    max_snapshot_bytes,
+    session_quiesced,
+    capability_granted,
+    storage_ready
+) {
+    when not request_valid(request, max_snapshot_bytes) {
+        yield "deny-invalid-request"
+    }
+    when not request[5] {
+        yield "deny-no-user-consent"
+    }
+    when not capability_granted {
+        yield "deny-capability"
+    }
+    when not storage_ready {
+        yield "deny-storage-unavailable"
+    }
+    when not session_quiesced {
+        yield "quiescence-required"
+    }
+    yield "admit-recovery-point-plan-only"
+}
+
+# Descriptor tuple:
+# [schema_version, sequence, parent_sequence, source_generation, created_ticks,
+#  payload_bytes, chunk_count, architecture, digest, state]
+export craft descriptor_valid(descriptor) {
+    when kind(descriptor) != "list" or size(descriptor) != 10 {
+        yield false
+    }
+    when kind(descriptor[0]) != "number" or descriptor[0] <= 0 or descriptor[0] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[1]) != "number" or descriptor[1] <= 0
+        or descriptor[1] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[2]) != "number" or descriptor[2] < 0
+        or descriptor[2] >= descriptor[1] or descriptor[2] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[3]) != "number" or descriptor[3] <= 0
+        or descriptor[3] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[4]) != "number" or descriptor[4] < 0
+        or descriptor[4] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[5]) != "number" or descriptor[5] <= 0
+        or descriptor[5] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[6]) != "number" or descriptor[6] <= 0
+        or descriptor[6] % 1 != 0 {
+        yield false
+    }
+    when kind(descriptor[7]) != "text" or descriptor[7] == "" {
+        yield false
+    }
+    when kind(descriptor[8]) != "text" or descriptor[8] == "" {
+        yield false
+    }
+    when descriptor[9] != "captured" and descriptor[9] != "prepared"
+        and descriptor[9] != "committed" {
+        yield false
+    }
+    yield true
+}
+
+# An uncommitted point may be abandoned only after the backend verifies cleanup.
+export craft abort_decision(state, cleanup_verified) {
+    when state == "committed" {
+        yield "deny-committed-immutable"
+    }
+    when state != "requested" and state != "validated" and state != "quiescing"
+        and state != "captured" and state != "prepared" {
+        yield "deny-invalid-state"
+    }
+    when not cleanup_verified {
+        yield "quarantine-unverified-partial-write"
+    }
+    yield "abort-policy-only"
+}
+
+export craft transition_valid(current, next) {
+    when current == "requested" and next == "validated" { yield true }
+    when current == "validated" and next == "quiescing" { yield true }
+    when current == "quiescing" and next == "captured" { yield true }
+    when current == "captured" and next == "prepared" { yield true }
+    when current == "prepared" and next == "committed" { yield true }
+
+    when current == "requested" and next == "aborted" { yield true }
+    when current == "validated" and next == "aborted" { yield true }
+    when current == "quiescing" and next == "aborted" { yield true }
+    when current == "captured" and next == "aborted" { yield true }
+    when current == "prepared" and next == "aborted" { yield true }
+    yield false
+}
+
+# The backend must flush the payload, prepare record and commit marker in order.
+# The volatile recovery index may be published only after all three are durable.
+export craft publication_decision(
+    descriptor,
+    payload_flushed,
+    prepare_record_flushed,
+    commit_marker_flushed,
+    digest_verified,
+    source_generation_current
+) {
+    when not descriptor_valid(descriptor) or descriptor[9] != "prepared" {
+        yield "deny-invalid-prepared-point"
+    }
+    when not digest_verified {
+        yield "quarantine-integrity-failure"
+    }
+    when not source_generation_current {
+        yield "deny-stale-source-generation"
+    }
+    when not payload_flushed {
+        yield "retry-payload-flush"
+    }
+    when not prepare_record_flushed {
+        yield "retry-prepare-record-flush"
+    }
+    when not commit_marker_flushed {
+        yield "persist-commit-marker"
+    }
+    yield "publish-index-entry-policy-only"
+}
+
+export craft migration_decision(source_schema, target_schema, payload_valid, digest_verified) {
+    when kind(source_schema) != "number" or source_schema <= 0
+        or kind(target_schema) != "number" or target_schema <= 0 {
+        yield "deny-invalid-schema"
+    }
+    when not payload_valid or not digest_verified {
+        yield "quarantine-integrity-failure"
+    }
+    when source_schema > target_schema {
+        yield "deny-newer-source-schema"
+    }
+    when source_schema < target_schema {
+        yield "migration-required"
+    }
+    yield "no-migration-required"
+}
+
+# Restore is an admission result only. The target generation must be newly allocated;
+# the native provider still has to revalidate handles, capabilities and object ownership.
+export craft restore_decision(
+    descriptor,
+    target_generation,
+    target_architecture,
+    schema_supported,
+    digest_verified,
+    capability_granted,
+    storage_ready
+) {
+    when not descriptor_valid(descriptor) or descriptor[9] != "committed" {
+        yield "quarantine-incomplete-point"
+    }
+    when not digest_verified {
+        yield "quarantine-integrity-failure"
+    }
+    when not schema_supported {
+        yield "migration-required"
+    }
+    when kind(target_generation) != "number" or target_generation <= 0
+        or target_generation % 1 != 0 {
+        yield "deny-invalid-target-generation"
+    }
+    when kind(target_architecture) != "text" or target_architecture == ""
+        or target_architecture != descriptor[7] {
+        yield "deny-incompatible-architecture"
+    }
+    when not capability_granted {
+        yield "deny-capability"
+    }
+    when not storage_ready {
+        yield "deny-storage-unavailable"
+    }
+    yield "admit-restore-plan-only"
+}

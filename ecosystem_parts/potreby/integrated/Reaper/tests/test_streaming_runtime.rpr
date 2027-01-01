@@ -1,0 +1,103 @@
+# Converted from Python: integrated/Reaper/tests/test_streaming_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.errors import ExecutionLimitError, ReaperRuntimeError
+# py-import: from reaper.streaming import ResultValue, StreamValue
+# py-import: from reaper.lexer import Token
+# class StreamingRuntimeTests(unittest.TestCase)
+craft StreamingRuntimeTests__run_source(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    yield output
+}
+
+craft StreamingRuntimeTests__test_stream_map_filter_fold_runs_as_one_fused_pipeline(self) {
+    make output := self["run_source"]("\ncraft double(value) {\n    yield value * 2\n}\ncraft above_three(value) {\n    yield value > 3\n}\ncraft add(accumulator, value) {\n    yield accumulator + value\n}\nmake total := [1, 2, 3, 4] :: stream() :: map(double) :: filter(above_three) :: fold(0, add)\nemit total\n")
+    make _ := self["assertEqual"](output, ["18"])
+}
+
+craft StreamingRuntimeTests__test_stream_views_share_single_use_source_and_append_stages(self) {
+    make source := StreamValue(iter([1, 2, 3]), 3)
+    make mapped := source["map"]("lambda value: value * 2")
+    make filtered := mapped["filter"]("lambda value: value > 2")
+    make _ := self["assertIs"](source["_state"], mapped["_state"])
+    make _ := self["assertIs"](mapped["_state"], filtered["_state"])
+    make _ := self["assertEqual"](filtered["stage_count"], 2)
+    make _ := self["assertEqual"](list(filtered["iter_fused"]()), [4, 6])
+    make _ := self["assertTrue"](source["consumed"])
+    # py-with: self.assertRaisesRegex(ValueError, 'closed|consumed')
+    make _ := list(source["iter_fused"]())
+}
+
+craft StreamingRuntimeTests__test_stream_enforces_item_limit_for_unknown_length_sources(self) {
+    make source := StreamValue(iter([1, 2, 3]), 2)
+    # py-with: self.assertRaisesRegex(ValueError, 'stream item limit')
+    make _ := list(source["iter_fused"]())
+}
+
+craft StreamingRuntimeTests__test_stream_items_consume_the_interpreter_step_budget(self) {
+    make interpreter := Interpreter("lambda _value: None", 4)
+    # py-with: self.assertRaises(ExecutionLimitError)
+    make _ := interpreter["run"]("\ncraft add(accumulator, value) {\n    yield accumulator + value\n}\nmake total := [1, 2, 3, 4] :: stream() :: fold(0, add)\nemit total\n")
+}
+
+craft StreamingRuntimeTests__test_result_composition_and_error_mapping(self) {
+    make output := self["run_source"]("\ncraft sum_values(values) {\n    yield values[0] + values[1] + values[2]\n}\ncraft explain(message) {\n    yield \"parse-error: \" ++ message\n}\nmake good := zip3_ok(try_int(\"4\"), try_int(\"5\"), try_float(\"6.0\")) :: map_ok(sum_values)\nmake bad := try_int(\"not-a-number\") :: map_err(explain)\nemit result_is_ok(good)\nemit result_value(good)\nemit result_is_err(bad)\nemit result_error(bad)\n")
+    make _ := self["assertEqual"](output[slice_range(0, 3)], ["true", "15.0", "true"])
+    make _ := self["assertEqual"](output[3], "parse-error: expected ASCII decimal digits")
+}
+
+craft StreamingRuntimeTests__test_zip3_ok_preserves_first_error_without_calling_success_mapper(self) {
+    make result := ResultValue["err"]("first failure")
+    make output := self["run_source"]("\ncraft should_not_run(values) {\n    assert(false, \"mapper must not run for Err\")\n    yield values\n}\nmake combined := zip3_ok(ok(1), err(\"first failure\"), ok(3)) :: map_ok(should_not_run)\nemit result_is_err(combined)\nemit result_error(combined)\n")
+    make _ := self["assertEqual"](output, ["true", "first failure"])
+    make _ := self["assertTrue"](result["is_err"])
+}
+
+craft StreamingRuntimeTests__test_split_limit_preserves_the_unparsed_message_tail(self) {
+    make output := self["run_source"]("\nmake fields := split_limit(\"2026-11-24T02:45:00Z | auth | 503 | 18.4 | gateway | timeout\", \" | \", 4)\nemit size(fields)\nemit fields[4]\n")
+    make _ := self["assertEqual"](output, ["5", "gateway | timeout"])
+}
+
+craft StreamingRuntimeTests__test_strict_numeric_and_rfc3339_parsers(self) {
+    make output := self["run_source"]("\nmake integer := try_int(\"503\")\nmake decimal := try_float(\"18.4\")\nmake invalid_decimal := try_float(\"NaN\")\nmake timestamp := try_rfc3339(\"2026-11-24T02:45:00Z\")\nmake invalid_timestamp := try_rfc3339(\"2026-02-30T02:45:00Z\")\nmake excessive_precision := try_rfc3339(\"2026-11-24T02:45:00.1234567Z\")\nemit result_value(integer)\nemit result_value(decimal)\nemit result_is_err(invalid_decimal)\nemit kind(result_value(timestamp))\nemit result_is_err(invalid_timestamp)\nemit result_is_err(excessive_precision)\nemit is_finite(18.4)\nemit is_finite(503)\nemit is_finite(\"18.4\")\nemit to_int(\"503\")\nemit to_float(\"18.4\")\nemit max_or(1, 0)\n")
+    make _ := self["assertEqual"](output, ["503", "18.4", "true", "datetime", "true", "true", "true", "true", "false", "503", "18.4", "1"])
+}
+
+craft StreamingRuntimeTests__test_strict_conversion_and_finite_value_builtins(self) {
+    make output := self["run_source"]("\nemit is_finite(12)\nemit is_finite(1.25)\nemit is_finite(\"not-a-number\")\nemit to_int(\"-503\")\nemit to_float(\"18.4\")\nemit kind(parse_rfc3339(\"2026-11-24T02:45:00Z\"))\n")
+    make _ := self["assertEqual"](output, ["true", "true", "false", "-503", "18.4", "datetime"])
+    each _item in [["emit to_int(true)", "booleans"], ["emit to_int(1.5)", "whole number"], ["emit to_int(\"１２\")", "ASCII decimal digits"], ["emit to_float(false)", "booleans"], ["emit to_float(\"NaN\")", "ASCII decimal number"], ["emit parse_rfc3339(\"2026-11-24T02:45:00\")", "explicit timezone"]] {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaisesRegex(Exception, message)
+        make _ := self["run_source"](source)
+    }
+}
+
+craft StreamingRuntimeTests__test_map_alter_is_atomic_and_analysis_has_standard_empty_shape(self) {
+    make output := self["run_source"]("\ncraft increment(present, current) {\n    when present {\n        yield current + 1\n    } otherwise {\n        yield 1\n    }\n}\nmake stats := map_new()\nmake once := map_alter(stats, \"auth\", increment)\nmake twice := map_alter(once, \"auth\", increment)\nmake empty := analysis_empty()\nemit twice[\"auth\"]\nemit empty[\"total_lines\"]\nemit size(empty[\"by_service\"])\n")
+    make _ := self["assertEqual"](output, ["2", "0", "0"])
+}
+
+craft StreamingRuntimeTests__test_map_alter_leaves_map_unchanged_when_callback_fails(self) {
+    make interpreter := Interpreter("lambda _: None")
+    make _ := interpreter["run"]("\nmake stats := map_new()\ncraft reject(present, current) {\n    assert(false, \"reject update\")\n    yield 1\n}\n")
+    make mapping := interpreter["globals"]["get"]("stats")
+    make callback := interpreter["globals"]["get"]("reject")
+    make builtin := interpreter["globals"]["get"]("map_alter")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'reject update')
+    make _ := interpreter["_call"](builtin, [mapping, "auth", callback], Token("BUILTIN", "test_map_alter", 1, 1))
+    make _ := self["assertEqual"](mapping, {})
+}
+
+craft StreamingRuntimeTests__test_each_accepts_a_stream(self) {
+    make output := self["run_source"]("\nmake total := 0\neach item in ([1, 2, 3] :: stream()) {\n    change total := total + item\n}\nemit total\n")
+    make _ := self["assertEqual"](output, ["6"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

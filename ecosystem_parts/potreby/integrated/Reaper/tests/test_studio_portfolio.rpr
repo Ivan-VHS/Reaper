@@ -1,0 +1,118 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_portfolio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import pytest
+# py-import: from reaper.studio_portfolio import PORTFOLIO_PRODUCTS, get_product, portfolio_products, resolve_action, resolve_repository
+craft test_portfolio_registers_all_nine_current_repositories() {
+    make ids := "[product.id for product in portfolio_products()]"
+    # py-stmt: assert ids == ['reaper', 'dak', 'pytyliki', 'oplague', 'ventusample', 'kaskad', 'ynifed', 'memento', 'sam']
+    # py-stmt: assert len(ids) == len(set(ids)) == 9
+}
+
+craft test_every_product_has_features_and_a_maturity_boundary() {
+    each product in PORTFOLIO_PRODUCTS {
+        # py-stmt: assert product.features
+        # py-stmt: assert product.maturity
+        # py-stmt: assert product.repository
+    }
+}
+
+craft test_product_lookup_rejects_unknown_project() {
+    # py-stmt: assert get_product('reaper').name == 'Reaper'
+    # py-with: pytest.raises(KeyError)
+    make _ := get_product("not-a-project")
+}
+
+craft test_repository_override_is_resolved_without_changing_process_cwd(tmp_path, monkeypatch) {
+    make repo := (tmp_path / "private-dak-checkout")
+    make _ := repo["mkdir"]()
+    make _ := monkeypatch["setenv"]("REAPER_REPO_DAK", str(repo))
+    make before := Path["cwd"]()
+    # py-stmt: assert resolve_repository('dak', workspace_root=tmp_path) == repo.resolve()
+    # py-stmt: assert Path.cwd() == before
+}
+
+craft test_pytyliki_profile_uses_documented_json_cli_when_present(tmp_path) {
+    make repo := (tmp_path / "Pytyliki")
+    make binary := (((repo / "build") / "Release") / "pytyliki-workbench-cli.exe")
+    make _ := binary["parent"]["mkdir"](true)
+    make _ := binary["write_text"]("placeholder", "utf-8")
+    make action := resolve_action("pytyliki", "cpu-profile", tmp_path)
+    # py-stmt: assert action.available
+    # py-stmt: assert action.command == (str(binary.resolve()), '--profile', '--json')
+    # py-stmt: assert action.cwd == repo.resolve()
+}
+
+craft test_sam_dry_run_is_explicitly_non_mutating(tmp_path) {
+    make repo := (tmp_path / "SAM")
+    make script := ((repo / "scripts") / "fleet_automerge.sh")
+    make config := ((repo / ".github") / "federation-repos.json")
+    make _ := script["parent"]["mkdir"](true)
+    make _ := config["parent"]["mkdir"](true)
+    make _ := script["write_text"]("#!/bin/sh\nexit 0\n", "utf-8")
+    make _ := config["write_text"]("{}", "utf-8")
+    make action := resolve_action("sam", "fleet-dry-run", tmp_path, "/usr/bin/bash")
+    # py-stmt: assert action.available
+    # py-stmt: assert action.command == ('/usr/bin/bash', 'scripts/fleet_automerge.sh', '.github/federation-repos.json')
+    # py-stmt: assert action.environment['DRY_RUN'] == '1'
+}
+
+craft test_package_inspection_rejects_missing_or_outside_input(tmp_path) {
+    make repo := (tmp_path / "OPlague")
+    make _ := repo["mkdir"]()
+    make missing := resolve_action("oplague", "inspect-package", tmp_path, (tmp_path / "missing.udrv"))
+    # py-stmt: assert not missing.available
+    make package := (tmp_path / "driver.udrv")
+    make _ := package["write_bytes"]("b'not a real package'")
+    make inspector := ((repo / "tools") / "udrv_inspector.py")
+    make _ := inspector["parent"]["mkdir"](true)
+    make _ := inspector["write_text"]("# test fixture\n", "utf-8")
+    make action := resolve_action("oplague", "inspect-package", tmp_path, package)
+    # py-stmt: assert action.available
+    # py-stmt: assert str(package.resolve()) in action.command
+    make outside := (tmp_path["parent"] / "outside-driver.udrv")
+    make _ := outside["write_bytes"]("b'outside'")
+    make denied := resolve_action("oplague", "inspect-package", tmp_path, outside)
+    # py-stmt: assert not denied.available
+    # py-stmt: assert 'inside the configured workspace' in denied.reason
+}
+
+craft test_unknown_action_fails_closed() {
+    make action := resolve_action("sam", "force-merge-all")
+    # py-stmt: assert not action.available
+    # py-stmt: assert 'Unknown action' in action.reason
+}
+
+craft test_catalog_is_immutable_from_callers() {
+    make first := portfolio_products()
+    make second := portfolio_products()
+    # py-stmt: assert first is not second
+    # py-stmt: assert first == second
+}
+
+craft test_dak_catalogue_preserves_preinstalled_app_maturity_and_audio_boundary() {
+    make dak := get_product("dak")
+    make ids := "{feature.id for feature in dak.features}"
+    # py-stmt: assert {'sestem', 'setupup', 'orriganize', 'abriganza', 'olaab', 'seu-beu', 'love-il', 'poi', 'poi-2', 'po-2', 'gamecharager', 'exedotexe', 'beelzebul', 'cockos', 'concrete-thump'}.issubset(ids)
+    # py-stmt: assert next((feature for feature in dak.features if feature.id == 'cockos')).maturity.startswith('excluded')
+    # py-stmt: assert next((feature for feature in dak.features if feature.id == 'concrete-thump')).maturity.startswith('excluded')
+}
+
+# @pytest.mark.parametrize(('product_id', 'relative_path', 'arguments'), (('ventusample', 'build/Release/VentuSample.exe', ()), ('memento', 'build/desktop/Release/memento-desktop.exe', ()), ('ynifed', 'desktop/ynifed_desktop.py', ())))
+craft test_verified_native_workbench_targets_are_launchable_when_present(tmp_path, product_id, relative_path, arguments) {
+    # py-import: import sys
+    make repo := (tmp_path / get_product(product_id)["repository"])
+    make target := (repo / relative_path)
+    make _ := target["parent"]["mkdir"](true, true)
+    make _ := target["write_text"]("# local test fixture\\n", "utf-8")
+    make action := resolve_action(product_id, "open-workbench", tmp_path)
+    # py-stmt: assert action.available
+    # py-stmt: assert action.cwd == repo.resolve()
+    if (target["suffix"]["lower"]() == ".exe") {
+        # py-stmt: assert action.command == (str(target.resolve()), *arguments)
+    } else {
+        # py-stmt: assert action.command == (sys.executable, str(target))
+    }
+}

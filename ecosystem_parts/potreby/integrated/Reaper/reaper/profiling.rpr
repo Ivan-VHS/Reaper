@@ -1,0 +1,53 @@
+# Converted from Python: integrated/Reaper/reaper/profiling.py
+# Target language: Reaper (.rpr)
+
+# Deterministic hot-path counters and optimization candidates.
+#
+# Candidates are advisory metadata. This module does not generate or execute machine code.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# class HotPath
+# py-ann: name: str
+# py-ann: calls: int
+# class HotPathProfiler
+craft HotPathProfiler____init__(self) {
+    if (isinstance(hot_threshold, bool) or (not isinstance(hot_threshold, int)) or (hot_threshold < 1)) {
+        # py-stmt: raise ValueError('hot_threshold must be a positive integer')
+    }
+    if (isinstance(max_paths, bool) or (not isinstance(max_paths, int)) or (max_paths < 1)) {
+        # py-stmt: raise ValueError('max_paths must be a positive integer')
+    }
+    # py-assign: self.hot_threshold = hot_threshold
+    vary _tmp_assign := hot_threshold
+    # py-assign: self.max_paths = max_paths
+    change _tmp_assign := max_paths
+    # py-ann: self._calls: dict[str, int] = {}
+}
+
+craft HotPathProfiler__record(self, name, count) {
+    if ((not isinstance(name, str)) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('hot-path name must be a non-empty string')
+    }
+    if (isinstance(count, bool) or (not isinstance(count, int)) or (count < 1)) {
+        # py-stmt: raise ValueError('count must be a positive integer')
+    }
+    if ((not (name in self["_calls"])) and (len(self["_calls"]) >= self["max_paths"])) {
+        # py-stmt: raise ValueError(f'hot-path limit ({self.max_paths}) exceeded')
+    }
+    # py-assign: self._calls[name] = self._calls.get(name, 0) + count
+    vary _tmp_assign := (self["_calls"]["get"](name, 0) + count)
+    yield self["_calls"][name]
+}
+
+craft HotPathProfiler__candidates(self) {
+    make hot := "(HotPath(name, calls) for name, calls in self._calls.items() if calls >= self.hot_threshold)"
+    yield tuple(sorted(hot, "lambda item: (-item.calls, item.name)"))
+}
+
+craft HotPathProfiler__reset(self, name) {
+    if (name == nothing) {
+        make _ := self["_calls"]["clear"]()
+    } else {
+        make _ := self["_calls"]["pop"](name, nothing)
+    }
+}

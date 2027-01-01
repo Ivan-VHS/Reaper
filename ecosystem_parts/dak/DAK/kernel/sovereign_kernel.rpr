@@ -1,0 +1,248 @@
+# DAK Sovereign Kernel — integrated Reaper policy facade.
+# This reuses existing DAK contracts; privileged effects stay in qualified native code.
+# Every successful decision below is policy-only, never a claim of Ring 0 execution.
+
+import "boot_info.rpr" as boot_info
+import "arena.rpr" as arena
+import "memory.rpr" as memory
+import "vm.rpr" as virtual_memory
+import "arch/x86_64.rpr" as x86_64
+import "process.rpr" as process
+import "scheduler.rpr" as scheduler
+import "syscall.rpr" as syscall
+import "../storage/vfs.rpr" as vfs
+import "../storage/block.rpr" as block
+import "../storage/journal.rpr" as journal
+import "../storage/dakfs.rpr" as dakfs
+import "../drivers/nvme.rpr" as nvme
+import "../userland/standard_runtime.rpr" as standard_runtime
+import "../system/build.rpr" as build
+import "../../kernel/reaper-heritage/kernel_ipc.rpr" as ipc
+import "../../kernel/reaper-heritage/dabi64_api.rpr" as dabi64
+
+export craft kernel_identity() {
+    yield ["dak.sovereign-kernel.reaper.v1", "DAK Sovereign Kernel Contracts", 1, "x86_64", "DABI64"]
+}
+
+export craft subsystem_catalogue() {
+    yield [
+        ["bootstrap", "boot_info.rpr", "decoded-handoff-validation"],
+        ["hal", "arch/x86_64.rpr", "cpu-idt-ipi-port-io-policy"],
+        ["memory", "memory.rpr+arena.rpr", "range-and-allocation-policy"],
+        ["virtual-memory", "vm.rpr", "mapping-fault-cow-policy"],
+        ["scheduler", "scheduler.rpr", "task-selection-policy"],
+        ["process", "process.rpr", "lifecycle-policy"],
+        ["ipc", "kernel/reaper-heritage/kernel_ipc.rpr", "bounded-channel-policy"],
+        ["dabi64-syscalls", "syscall.rpr+dabi64_api.rpr", "abi-and-capability-admission"],
+        ["filesystem", "storage/vfs.rpr+block.rpr+journal.rpr+dakfs.rpr", "transaction-policy"],
+        ["nvme", "drivers/nvme.rpr", "pci-dma-mmio-queue-policy"],
+        ["userland", "userland/standard_runtime.rpr", "file-and-buffer-policy"],
+        ["build", "system/build.rpr", "freestanding-target-policy"]
+    ]
+}
+
+export craft subsystem_catalogue_valid() {
+    make catalogue := subsystem_catalogue()
+    when kind(catalogue) != "list" or size(catalogue) != 12 { yield false }
+    vary index := 0
+    loop while index < size(catalogue) {
+        when kind(catalogue[index]) != "list" or size(catalogue[index]) != 3 { yield false }
+        when kind(catalogue[index][0]) != "text" or catalogue[index][0] == "" { yield false }
+        when kind(catalogue[index][1]) != "text" or catalogue[index][1] == "" { yield false }
+        when kind(catalogue[index][2]) != "text" or catalogue[index][2] == "" { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when catalogue[previous][0] == catalogue[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft limine_memory_admission(raw_regions) {
+    make normalized := boot_info["normalize_limine_memory_map"](raw_regions)
+    when normalized[0] != "OK" { yield ["deny", normalized[1]] }
+    yield ["admit-policy-only", normalized[1]]
+}
+
+export craft boot_memory_admission(regions) {
+    when not boot_info["memory_map_valid"](regions) { yield ["deny", "invalid-normalized-map"] }
+    yield ["admit-policy-only", size(regions)]
+}
+
+export craft physical_region_admission(base, bytes, limit, alignment) {
+    when not memory["region_fits"](base, bytes, limit, alignment) { yield ["deny", "invalid-physical-range"] }
+    yield ["admit-policy-only", base, bytes]
+}
+
+export craft arena_reservation_admission(base, limit, bytes) {
+    make created := arena["create"](base, limit)
+    when created[0] != "ready" { yield ["deny", "invalid-kernel-arena"] }
+    make decision := arena["reserve"](created[1], bytes)
+    when decision[0] != "reserved" { yield ["deny", "arena-capacity-or-alignment-failure"] }
+    yield ["admit-policy-only", decision[2], decision[1][1]]
+}
+
+export craft virtual_mapping_admission(virtual_base, physical_base, bytes, permissions) {
+    when not virtual_memory["mapping_valid"](virtual_base, physical_base, bytes, permissions) { yield ["deny", "invalid-user-mapping"] }
+    when not x86_64["page_mapping_valid"](virtual_base, physical_base, bytes, permissions) { yield ["deny", "x86-page-mapping-rejected"] }
+    yield ["admit-policy-only", virtual_base, physical_base, bytes, permissions]
+}
+
+export craft cpu_boot_admission(profile) {
+    when not x86_64["boot_requirements_met"](profile) { yield ["deny", "cpu-requirements-missing"] }
+    yield ["admit-policy-only", profile[0], profile[1]]
+}
+
+export craft idt_gate_admission(gate) {
+    when not x86_64["idt_gate_valid"](gate) { yield ["deny", "invalid-idt-gate"] }
+    yield ["admit-policy-only", gate[0], gate[1]]
+}
+
+export craft ipi_route_admission(target_mask, online_mask, vector, sender_cpl, queue_depth, queue_limit) {
+    make decision := x86_64["ipi_route_decision"](target_mask, online_mask, vector, sender_cpl, queue_depth, queue_limit)
+    when decision != "queue-ipi-policy-only" { yield ["deny", decision] }
+    yield ["admit-policy-only", vector, target_mask]
+}
+
+export craft port_io_admission(cpl, granted) {
+    make decision := x86_64["port_io_policy"](cpl, granted)
+    when decision != "kernel-port-io" { yield ["deny", decision] }
+    yield ["admit-policy-only", cpl]
+}
+
+export craft process_transition_admission(previous, next) {
+    when not process["transition_valid"](previous, next) { yield ["deny", "invalid-process-transition"] }
+    yield ["admit-policy-only", previous, next]
+}
+
+export craft task_selection(tasks) {
+    yield scheduler["pick_ready"](tasks)
+}
+
+export craft ipc_channel_admission(channel_id, sender_pid, receiver_pid, capacity) {
+    make decision := ipc["kernel_ipc_channel_make"](channel_id, sender_pid, receiver_pid, capacity)
+    when decision[0] != "OK" { yield ["deny", decision[1]] }
+    when not ipc["kernel_ipc_channel_valid"](decision[1]) { yield ["deny", "channel-invariant-failed"] }
+    yield ["admit-policy-only", decision[1]]
+}
+
+export craft ipc_send_admission(channel, message, grants) {
+    make decision := ipc["kernel_ipc_send"](channel, message, grants)
+    when decision[0] != "OK" { yield ["deny", decision[1]] }
+    yield ["admit-policy-only", decision[1]]
+}
+
+export craft ipc_receive_admission(channel, receiver_pid, grants) {
+    make decision := ipc["kernel_ipc_receive"](channel, receiver_pid, grants)
+    when decision[0] != "OK" and decision[0] != "EMPTY" and decision[0] != "CLOSED" {
+        yield ["deny", decision[1]]
+    }
+    yield ["admit-policy-only", decision[0], decision[1]]
+}
+
+export craft ipc_close_admission(channel, caller_pid, grants) {
+    make decision := ipc["kernel_ipc_close"](channel, caller_pid, grants)
+    when decision[0] != "OK" { yield ["deny", decision[1]] }
+    yield ["admit-policy-only", decision[1]]
+}
+
+export craft dabi64_request_admission(request, granted_operations) {
+    yield dabi64["dabi64_authorize_request"](request, granted_operations)
+}
+
+export craft syscall_admission(descriptor, args, payload_bytes, caller_state, grants) {
+    yield syscall["request_decision"](descriptor, args, payload_bytes, caller_state, grants)
+}
+
+export craft vfs_operation_admission(mount, operation, grants) {
+    yield vfs["access_policy"](mount, operation, grants)
+}
+
+export craft block_request_admission(request) {
+    when not block["request_valid"](request) { yield ["deny", "invalid-block-request"] }
+    yield ["admit-policy-only", block["dispatch_decision"](request)]
+}
+
+export craft journal_append_admission(entries, kind, digest) {
+    yield journal["append_decision"](entries, kind, digest)
+}
+
+export craft dakfs_write_admission(request, record, journal_entries) {
+    yield dakfs["dakfs_write_admission"](request, record, journal_entries)
+}
+
+export craft nvme_controller_admission(controller, queue, sq, cq, registers, driver, abi, buses, grants) {
+    yield nvme["nvme_controller_admission"](controller, queue, sq, cq, registers, driver, abi, buses, grants)
+}
+
+export craft nvme_command_admission(command) {
+    yield nvme["nvme_command_admission"](command)
+}
+
+export craft userland_read_admission(handle, buffer, base, limit, transfer_limit, grants) {
+    yield standard_runtime["standard_file_read_admission"](handle, buffer, base, limit, transfer_limit, grants)
+}
+
+export craft userland_write_admission(handle, buffer, base, limit, transfer_limit, grants) {
+    yield standard_runtime["standard_file_write_admission"](handle, buffer, base, limit, transfer_limit, grants)
+}
+
+export craft build_target_admission(target) {
+    when not build["target_valid"](target) { yield ["deny", "invalid-build-target"] }
+    when target[5] != "kernel" and target[5] != "freestanding" { yield ["deny", "not-freestanding-kernel"] }
+    yield ["admit-policy-only", target[0], target[1], target[5]]
+}
+
+export craft kernel_contracts_valid() {
+    when not subsystem_catalogue_valid() { yield false }
+    when limine_memory_admission([[4096, 4096, 6], [8192, 4096, 7]])[0] != "admit-policy-only" { yield false }
+    when boot_memory_admission([[4096, 4096, 2, 0], [8192, 4096, 5, 0]])[0] != "admit-policy-only" { yield false }
+    when physical_region_admission(4096, 4096, 8192, 4096)[0] != "admit-policy-only" { yield false }
+    when arena_reservation_admission(4096, 16384, 4096)[0] != "admit-policy-only" { yield false }
+    when virtual_mapping_admission(65536, 8192, 4096, "rw")[0] != "admit-policy-only" { yield false }
+    when cpu_boot_admission(["intel", 1, true, true, true, true, true, true])[0] != "admit-policy-only" { yield false }
+    when idt_gate_admission([32, 8, 14, 0, 0, true, true])[0] != "admit-policy-only" { yield false }
+    when ipi_route_admission(1, 1, 64, 0, 0, 8)[0] != "admit-policy-only" { yield false }
+    when port_io_admission(0, true)[0] != "admit-policy-only" { yield false }
+    when process_transition_admission("ready", "running")[0] != "admit-policy-only" { yield false }
+    when task_selection([["worker", 1, 10, "ready"], ["idle", 0, 99, "ready"]]) != "worker" { yield false }
+    when ipc_channel_admission(1, 10, 20, 2)[0] != "admit-policy-only" { yield false }
+    make sample_channel := ipc_channel_admission(2, 10, 20, 2)[1]
+    make sample_send := ipc_send_admission(sample_channel, [1, 3, [65]], [[10, "ipc.send"]])
+    when sample_send[0] != "admit-policy-only" { yield false }
+    when ipc_receive_admission(sample_send[1], 20, [[20, "ipc.receive"]])[0] != "admit-policy-only" { yield false }
+    when ipc_close_admission(sample_channel, 10, [[10, "ipc.close"]])[0] != "admit-policy-only" { yield false }
+    when dabi64_request_admission([40, 1, 7, 0, 12, 99, 0, 1], [7])[0] != "OK" { yield false }
+    when syscall_admission([1, "write", 1, 3, "fs.write", 4096, true], [1], 16, "running", ["fs.write"]) != "dispatch-to-kernel-handler" { yield false }
+    when vfs_operation_admission([1, "ext4", "ram0", true, 1], "read", ["fs.read"]) != "allow-policy-only" { yield false }
+    when block_request_admission([1, "write", 2048, 1, 4096, "ordered", "queued"])[0] != "admit-policy-only" { yield false }
+    when journal_append_admission([], "dakfs.write", "content-1")[0] != "write-payload-then-prepare-record" { yield false }
+    make digest := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+    when dakfs_write_admission(
+        [1, "write", 2048, 1, 4096, "ordered", "queued"],
+        ["blob-1", digest, 2048, 1, 4096, 1], []
+    )[0] != "admit-policy-only" { yield false }
+    when nvme_controller_admission(
+        [4660, 22136, 1, 8, 2, 65536, 1, 2],
+        [8, 64, 16, 64, 16],
+        [1, 4096, 4096, 4096, "to-device", 1, "mapped"],
+        [2, 8192, 4096, 16, "from-device", 1, "mapped"],
+        [4272947200, 8192, 4, "rw", "little", "device.mmio", true],
+        ["nvme", 1, "pci", ["device.inspect", "device.mmio", "dma.map"]],
+        1, ["pci"], ["device.inspect", "device.mmio", "dma.map"]
+    )[0] != "admit-policy-only" { yield false }
+    when nvme_command_admission([2, 1, 128, 1, 4096, 0, 1])[0] != "admit-policy-only" { yield false }
+    when userland_write_admission(
+        [1, 1, ["fs.write"], "open"], [65536, 16, "in"],
+        65536, 1048576, 65536, ["fs.write"]
+    )[0] != "admit-policy-only" { yield false }
+    when build_target_admission(["x86_64", "DABI64", 8, 4096, "little", "kernel"])[0] != "admit-policy-only" { yield false }
+    yield true
+}
+
+export craft kernel_maturity_status() {
+    when not kernel_contracts_valid() { yield "reaper-kernel-contract-failure" }
+    yield "reaper-policy-validated-native-enforcement-required"
+}

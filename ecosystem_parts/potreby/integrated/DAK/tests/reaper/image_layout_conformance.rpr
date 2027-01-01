@@ -1,0 +1,26 @@
+import "../../DAK/storage/image_layout_core.rpr" as layout
+
+make result := layout.dak_image_plan([
+    {"name": "boot", "type": "boot", "size_bytes": 1000000},
+    {"name": "rootfs", "type": "linux", "size_bytes": 2000000}
+], 512, 1048576, 1048576)
+assert(result.schema == "dak.image-layout.v1", "output schema")
+assert(result.partitions[0].index == 1 and result.partitions[1].index == 2,
+    "partition indices are one-based and sequential")
+assert(result.partitions[0].start_byte == 1048576,
+    "first usable offset is respected")
+assert(layout.dak_image_validate_layout(result) == true,
+    "generated plan verifies")
+
+make changed_start := map_alter(result.partitions[0], "start_sector",
+    result.partitions[0].start_sector + 1)
+make bad := map_alter(result, "partitions", [changed_start, result.partitions[1]])
+assert(is_err(try_call(layout.dak_image_validate_layout, bad)),
+    "tampered derived metadata is rejected")
+make unknown := map_alter(result, "trusted", true)
+assert(is_err(try_call(layout.dak_image_validate_layout, unknown)),
+    "unknown top-level metadata is rejected")
+make claim := map_alter(result, "bootability_verified", true)
+assert(is_err(try_call(layout.dak_image_validate_layout, claim)),
+    "dry-run may not claim bootability")
+emit "DAK_IMAGE_LAYOUT_CONFORMANCE:PASS"

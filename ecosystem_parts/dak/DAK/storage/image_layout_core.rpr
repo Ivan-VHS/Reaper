@@ -1,0 +1,244 @@
+# DAK image layout v1 — full dry-run planner and verifier.
+# This module is intentionally incapable of writing or mounting disk images.
+
+export make DAK_IMAGE_LAYOUT_SCHEMA := "dak.image-layout.v1"
+export make DAK_IMAGE_MAX_PARTITIONS := 64
+export make DAK_IMAGE_MAX_BYTES := 68719476736
+export make DAK_IMAGE_MAX_ALIGNMENT := 16777216
+
+export craft dak_image_positive_int(value, name, maximum) {
+    assert(kind(value) == "integer" and value >= 1 and value <= maximum,
+        "DAK-LAYOUT-E001: " ++ name ++ " must be an integer from 1 to " ++ text(maximum))
+    yield value
+}
+
+export craft dak_image_power_of_two(value) {
+    when kind(value) != "integer" or value < 1 { yield false }
+    vary current := value
+    loop while current > 1 and current % 2 == 0 {
+        change current := quotient(current, 2)
+    }
+    yield current == 1
+}
+
+export craft dak_image_align(value, alignment) {
+    assert(kind(value) == "integer" and value >= 0 and
+        kind(alignment) == "integer" and alignment >= 1,
+        "DAK-LAYOUT-E002: alignment operands must be non-negative integers")
+    yield value + remainder(alignment - remainder(value, alignment), alignment)
+}
+
+export craft dak_image_identifier(value, label) {
+    assert(kind(value) == "text" and size(value) >= 1 and size(value) <= 32,
+        "DAK-LAYOUT-E003: " ++ label ++ " must be lowercase identifier text")
+    make allowed_first := "abcdefghijklmnopqrstuvwxyz"
+    make allowed_rest := "abcdefghijklmnopqrstuvwxyz0123456789_-"
+    assert(contains(allowed_first, value[0]),
+        "DAK-LAYOUT-E003: " ++ label ++ " must start with a lowercase letter")
+    vary index := 1
+    loop while index < size(value) {
+        assert(contains(allowed_rest, value[index]),
+            "DAK-LAYOUT-E003: " ++ label ++ " contains an invalid identifier character")
+        change index := index + 1
+    }
+    yield value
+}
+
+export craft dak_image_validate_components(components) {
+    assert(kind(components) == "list" and size(components) >= 1 and
+        size(components) <= DAK_IMAGE_MAX_PARTITIONS,
+        "DAK-LAYOUT-E004: image must contain 1..64 partitions")
+    vary names := []
+    each component in components {
+        assert(kind(component) == "map",
+            "DAK-LAYOUT-E005: each partition must be an object")
+        make component_keys := sorted(keys(component))
+        assert(component_keys == ["name", "size_bytes"] or
+            component_keys == ["name", "size_bytes", "type"],
+            "DAK-LAYOUT-E006: partition may contain only name, size_bytes and type")
+        make name := dak_image_identifier(component.name, "partition name")
+        assert(not contains(names, name),
+            "DAK-LAYOUT-E007: duplicate partition name: " ++ name)
+        change names := push(names, name)
+        make bytes := dak_image_positive_int(component.size_bytes,
+            name ++ ".size_bytes", DAK_IMAGE_MAX_BYTES)
+        when has_key(component, "type") {
+            dak_image_identifier(component.type, name ++ ".type")
+        }
+    }
+    yield true
+}
+
+export craft dak_image_plan(components, sector_size, alignment_bytes, first_usable_byte) {
+    dak_image_validate_components(components)
+    make sector := dak_image_positive_int(sector_size, "sector_size", 4096)
+    assert(sector == 512 or sector == 1024 or sector == 2048 or sector == 4096,
+        "DAK-LAYOUT-E008: sector_size must be 512, 1024, 2048 or 4096")
+    make alignment := dak_image_positive_int(alignment_bytes,
+        "alignment_bytes", DAK_IMAGE_MAX_ALIGNMENT)
+    assert(dak_image_power_of_two(alignment) and alignment % sector == 0,
+        "DAK-LAYOUT-E009: alignment_bytes must be a power of two and a multiple of sector_size")
+    make first_usable := dak_image_positive_int(first_usable_byte,
+        "first_usable_byte", DAK_IMAGE_MAX_BYTES)
+    assert(first_usable % sector == 0,
+        "DAK-LAYOUT-E010: first_usable_byte must be sector aligned")
+
+    vary cursor := dak_image_align(first_usable, alignment)
+    vary partitions := []
+    vary index := 0
+    loop while index < size(components) {
+        make component := components[index]
+        make name := component.name
+        make part_type := "data"
+        when has_key(component, "type") {
+            change part_type := component.type
+        }
+        make requested_size := component.size_bytes
+        make start := dak_image_align(cursor, alignment)
+        make padded_size := dak_image_align(requested_size, sector)
+        make end := start + padded_size
+        assert(end <= DAK_IMAGE_MAX_BYTES,
+            "DAK-LAYOUT-E011: planned image exceeds the 64 GiB limit")
+        make partition := {
+            "index": index + 1,
+            "name": name,
+            "type": part_type,
+            "start_byte": start,
+            "end_byte_exclusive": end,
+            "start_sector": quotient(start, sector),
+            "sector_count": quotient(end - start, sector),
+            "size_bytes": end - start,
+            "alignment_bytes": alignment
+        }
+        change partitions := push(partitions, partition)
+        change cursor := end
+        change index := index + 1
+    }
+    make image_size := dak_image_align(cursor, alignment)
+    assert(image_size <= DAK_IMAGE_MAX_BYTES,
+        "DAK-LAYOUT-E011: planned image exceeds the 64 GiB limit")
+    yield {
+        "schema": DAK_IMAGE_LAYOUT_SCHEMA,
+        "sector_size": sector,
+        "alignment_bytes": alignment,
+        "image_size_bytes": image_size,
+        "partitions": partitions,
+        "write_performed": false,
+        "bootability_verified": false
+    }
+}
+
+export craft dak_image_validate_layout(plan) {
+    assert(kind(plan) == "map",
+        "DAK-LAYOUT-E012: layout must be an object")
+    assert(sorted(keys(plan)) == [
+        "alignment_bytes", "bootability_verified", "image_size_bytes",
+        "partitions", "schema", "sector_size", "write_performed"
+    ], "DAK-LAYOUT-E013: layout contains missing or unknown top-level fields")
+    assert(plan.schema == DAK_IMAGE_LAYOUT_SCHEMA,
+        "DAK-LAYOUT-E014: unsupported layout schema")
+    make sector := dak_image_positive_int(plan.sector_size, "sector_size", 4096)
+    assert(sector == 512 or sector == 1024 or sector == 2048 or sector == 4096,
+        "DAK-LAYOUT-E008: unsupported sector size")
+    make alignment := dak_image_positive_int(plan.alignment_bytes,
+        "alignment_bytes", DAK_IMAGE_MAX_ALIGNMENT)
+    assert(dak_image_power_of_two(alignment) and alignment % sector == 0,
+        "DAK-LAYOUT-E009: invalid alignment")
+    assert(kind(plan.image_size_bytes) == "integer" and
+        plan.image_size_bytes >= 1 and plan.image_size_bytes <= DAK_IMAGE_MAX_BYTES,
+        "DAK-LAYOUT-E015: image size must be a bounded whole byte count")
+    assert(plan.write_performed == false and plan.bootability_verified == false,
+        "DAK-LAYOUT-E016: dry-run plan cannot claim a write or bootability verification")
+    make parts := plan.partitions
+    assert(kind(parts) == "list" and size(parts) >= 1 and
+        size(parts) <= DAK_IMAGE_MAX_PARTITIONS,
+        "DAK-LAYOUT-E017: layout partitions are malformed")
+
+    vary names := []
+    vary previous_end := nothing
+    vary expected_index := 1
+    each part in parts {
+        assert(kind(part) == "map" and sorted(keys(part)) == [
+            "alignment_bytes", "end_byte_exclusive", "index", "name",
+            "sector_count", "size_bytes", "start_byte", "start_sector", "type"
+        ], "DAK-LAYOUT-E018: partition record fields are invalid")
+        assert(part.index == expected_index,
+            "DAK-LAYOUT-E019: partition index is not sequential")
+        make name := dak_image_identifier(part.name, "partition name")
+        dak_image_identifier(part.type, name ++ ".type")
+        assert(not contains(names, name),
+            "DAK-LAYOUT-E007: duplicate partition name: " ++ name)
+        change names := push(names, name)
+
+        assert(kind(part.start_byte) == "integer" and
+            kind(part.end_byte_exclusive) == "integer" and
+            kind(part.start_sector) == "integer" and
+            kind(part.sector_count) == "integer" and
+            kind(part.size_bytes) == "integer" and
+            kind(part.alignment_bytes) == "integer",
+            "DAK-LAYOUT-E020: partition offsets and sizes must be integers")
+        assert(part.start_byte >= 1 and part.end_byte_exclusive > part.start_byte,
+            "DAK-LAYOUT-E021: partition range is reversed or empty")
+        assert(part.alignment_bytes == alignment and
+            part.start_byte % alignment == 0,
+            "DAK-LAYOUT-E022: partition start alignment is invalid")
+        assert(part.start_byte % sector == 0 and
+            part.end_byte_exclusive % sector == 0,
+            "DAK-LAYOUT-E023: partition range is not sector aligned")
+        assert(part.start_sector == quotient(part.start_byte, sector),
+            "DAK-LAYOUT-E024: partition start sector does not match its byte offset")
+        assert(part.sector_count == quotient(
+            part.end_byte_exclusive - part.start_byte, sector),
+            "DAK-LAYOUT-E025: partition sector count is inconsistent")
+        assert(part.size_bytes == part.end_byte_exclusive - part.start_byte,
+            "DAK-LAYOUT-E026: partition size does not match its byte range")
+        when previous_end != nothing {
+            assert(part.start_byte >= previous_end,
+                "DAK-LAYOUT-E027: partition ranges overlap or are reversed")
+        }
+        change previous_end := part.end_byte_exclusive
+        change expected_index := expected_index + 1
+    }
+    assert(previous_end != nothing and plan.image_size_bytes >= previous_end,
+        "DAK-LAYOUT-E028: image size does not cover all partitions")
+    assert(plan.image_size_bytes == dak_image_align(previous_end, alignment),
+        "DAK-LAYOUT-E029: image size does not match the aligned final partition end")
+    yield true
+}
+
+export craft dak_image_build_and_verify(components, sector_size, alignment_bytes, first_usable_byte) {
+    make plan := dak_image_plan(components, sector_size, alignment_bytes, first_usable_byte)
+    assert(dak_image_validate_layout(plan),
+        "DAK-LAYOUT-E030: generated image layout did not validate")
+    yield plan
+}
+
+make demo := dak_image_build_and_verify([
+    {"name": "efi", "type": "system", "size_bytes": 67108864},
+    {"name": "boot", "type": "boot", "size_bytes": 134217728},
+    {"name": "rootfs", "type": "linux", "size_bytes": 2147483648}
+], 512, 1048576, 1048576)
+assert(demo.partitions[0].start_byte == 1048576,
+    "DAK-LAYOUT-T001: first partition begins at one MiB")
+assert(demo.partitions[1].start_byte >= demo.partitions[0].end_byte_exclusive,
+    "DAK-LAYOUT-T002: partitions do not overlap")
+assert(demo.write_performed == false and demo.bootability_verified == false,
+    "DAK-LAYOUT-T003: planner remains dry-run only")
+
+make tampered_sector := map_alter(demo.partitions[0],
+    "start_sector", demo.partitions[0].start_sector + 1)
+make tampered_partitions := [tampered_sector, demo.partitions[1], demo.partitions[2]]
+make tampered_layout := map_alter(demo, "partitions", tampered_partitions)
+assert(is_err(try_call(dak_image_validate_layout, tampered_layout)),
+    "DAK-LAYOUT-T004: tampered derived sector is rejected")
+make tampered_size := map_alter(demo.partitions[0],
+    "size_bytes", demo.partitions[0].size_bytes - 512)
+make bad_size_layout := map_alter(demo, "partitions",
+    [tampered_size, demo.partitions[1], demo.partitions[2]])
+assert(is_err(try_call(dak_image_validate_layout, bad_size_layout)),
+    "DAK-LAYOUT-T005: tampered partition size is rejected")
+assert(is_err(try_call(dak_image_plan,
+    [{"name": "boot", "size_bytes": 100}, {"name": "boot", "size_bytes": 200}],
+    512, 1048576, 1048576)),
+    "DAK-LAYOUT-T006: duplicate partition names are rejected")
+emit "DAK_IMAGE_LAYOUT_V1:PASS"

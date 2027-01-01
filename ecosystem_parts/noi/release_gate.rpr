@@ -1,0 +1,140 @@
+# Converted from Python: release_gate.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from . import __version__
+# py-import: from .ai_scale import discover_backend
+# py-import: from .ecosystem import integration_report
+# py-import: from .lookdev import LENS_PROFILE_IDS, LENS_PROFILES, LUT_CATEGORIES, SHADER_NAMES, available_shaders, iter_lut_files, validate_lut_file
+# py-import: from .mods import list_mods
+# py-import: from .rpr_contract import CONTRACT_PATH, PROJECT_ROOT, load_contract
+# py-import: from .ui_contract import build_ui_contract_receipt
+make ROOT := PROJECT_ROOT
+make ASSET_ROOT := (Path(__file__)["resolve"]()["parent"] / "assets")
+craft build_release_receipt() {
+    make failures := []
+    make warnings := []
+    make luts := list(iter_lut_files())
+    make invalid_luts := "[str(path.relative_to(ROOT)) for path in luts if not validate_lut_file(path)[0]]"
+    if ((len(LUT_CATEGORIES) != 15) or (sum(map(len, LUT_CATEGORIES["values"]())) != 150) or (len(luts) != 150)) {
+        make _ := failures["append"]("LUT library is not exactly 15 categories / 150 files")
+    }
+    if invalid_luts {
+        make _ := failures["extend"]("(f'Invalid LUT: {path}' for path in invalid_luts[:20])")
+    }
+    make shaders := available_shaders()
+    if (len(shaders) != len(SHADER_NAMES)) {
+        make _ := failures["append"]("Shader pack is incomplete")
+    }
+    each _item in shaders {
+        make content := path["read_text"]("utf-8")
+        if ((not ("//!HOOK" in content)) or (not ("vec4 hook()" in content))) {
+            make _ := failures["append"]("Shader hook directives missing: " ++ text(path["name"]))
+        }
+    }
+    make focus := "[ASSET_ROOT / 'shaders' / name for name in ('noi_focus_peaking_soft.glsl', 'noi_focus_peaking.glsl', 'noi_focus_peaking_strong.glsl')]"
+    each path in focus {
+        if ((not path["is_file"]()) or (not ("//!HOOK" in path["read_text"]("utf-8")))) {
+            make _ := failures["append"]("Focus shader missing or invalid: " ++ text(path["name"]))
+        }
+    }
+    make mods := list_mods()
+    if (len(mods) < 23) {
+        make _ := failures["append"]("Built-in mod pack contains fewer than 23 valid .noi-mod packages")
+    }
+    # py-try
+    make contract := load_contract()
+    if (contract["get"]("version") != __version__) {
+        make _ := warnings["append"]("Pipeline contract version differs from package version")
+    }
+    # py-except Exception
+    make _ := failures["append"]("Reaper pipeline contract failed: " ++ text(exc))
+    make rpr_files := sorted((ROOT / "reaper")["glob"]("*.rpr"))
+    if (len(rpr_files) < 4) {
+        make _ := failures["append"]("Reaper source modules are incomplete")
+    }
+    if ((set(LENS_PROFILE_IDS) != set(LENS_PROFILES)) or (len(set(LENS_PROFILE_IDS["values"]())) != len(LENS_PROFILE_IDS))) {
+        make _ := failures["append"]("Optics display-label to Reaper-ID registry is incomplete or ambiguous")
+    } else {
+        make optics_source := ((ROOT / "reaper") / "noi_optics.rpr")["read_text"]("utf-8")
+        make absent_ids := "[profile_id for profile_id in LENS_PROFILE_IDS.values() if f'\"{profile_id}\"' not in optics_source]"
+        if absent_ids {
+            make _ := failures["append"]("Reaper optics catalogue is missing " ++ text(len(absent_ids)) ++ " GUI profile ID(s)")
+        }
+    }
+    if ((not (ROOT / "THIRD_PARTY_NOTICES.md")["is_file"]()) or (not (ROOT / "LICENSE")["is_file"]())) {
+        make _ := failures["append"]("Packaged license or third-party notices are missing")
+    }
+    make ui_receipt := build_ui_contract_receipt()
+    if (ui_receipt["status"] == "FAIL") {
+        make _ := failures["extend"]("(f'UI contract: {item}' for item in ui_receipt['failures'])")
+    }
+    make ai := discover_backend()
+    if (not ai["available"]) {
+        make _ := warnings["append"]("No compatible real-time AI Video Scale backend is installed; neural features remain unavailable")
+    }
+    vary catalog_path := ((ROOT / "integrations") / "feature_catalog.v1.json")
+    if (not catalog_path["is_file"]()) {
+        change catalog_path := (ASSET_ROOT / "feature_catalog.v1.json")
+    }
+    # py-try
+    vary catalog := json["loads"](catalog_path["read_text"]("utf-8"))
+    vary groups := catalog["get"]("grouping", [])
+    if ((catalog["get"]("schema") != "noi.feature-catalog.v1") or (catalog["get"]("function_count") != 4) or (len(groups) != 4)) {
+        make _ := failures["append"]("Four-function feature catalog schema is invalid")
+    }
+    make short_groups := "[group.get('id', 'unknown') for group in groups if len(set(group.get('tags', []))) < 50]"
+    if short_groups {
+        make _ := failures["append"]("Feature groups contain fewer than 50 unique tags: " ++ text(", "["join"](short_groups)))
+    }
+    # py-except (OSError, ValueError, TypeError)
+    change catalog := {}
+    change groups := []
+    make _ := failures["append"]("Feature catalog failed: " ++ text(exc))
+    vary fabric_path := ((ROOT / "integrations") / "studio_fabric_contract.v1.json")
+    if (not fabric_path["is_file"]()) {
+        change fabric_path := (ASSET_ROOT / "studio_fabric_contract.v1.json")
+    }
+    # py-try
+    make fabric := json["loads"](fabric_path["read_text"]("utf-8"))
+    if ((fabric["get"]("schema") != "noi.studio-fabric-contract.v1") or (len(fabric["get"]("functions", [])) != 4)) {
+        make _ := failures["append"]("Studio fabric contract is invalid")
+    }
+    # py-except (OSError, ValueError, TypeError)
+    make _ := failures["append"]("Studio fabric contract failed: " ++ text(exc))
+    make native_root := (ROOT / "native")
+    make native_core_available := all("((native_root / item).is_file() for item in ('CMakeLists.txt', 'include/noi/studio_core.hpp', 'src/studio_core.cpp', 'src/smoke.cpp'))")
+    if (native_root["exists"]() and (not native_core_available)) {
+        make _ := failures["append"]("C++20 native core source is incomplete")
+    }
+    make integrations := integration_report()
+    make required := ["Pytyliki", "Reaper", "OPlague", "VentuSample", "DAK", "Kaskad", "DIND", "SAM", "Noi"]
+    make seen := "{item['repository'] for item in integrations['integrations']}"
+    if (required - seen) {
+        make _ := failures["append"]("Ecosystem integration inventory is incomplete")
+    }
+    make status := pick(failures, "FAIL", pick(warnings, "PASS WITH WARNINGS", "PASS"))
+    yield {"schema": "noi.release-receipt.v1", "product": "Noi", "version": __version__, "status": status, "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "checks": {"lut_categories": len(LUT_CATEGORIES), "lut_files": len(luts), "invalid_luts": len(invalid_luts), "standard_shaders": len(shaders), "focus_shaders": sum("(path.is_file() for path in focus)"), "lens_profiles": len(LENS_PROFILES), "lens_profile_ids": len(LENS_PROFILE_IDS), "valid_mod_packages": len(mods), "reaper_modules": len(rpr_files), "ecosystem_repositories": len(seen), "studio_functions": len(groups), "feature_tags": sum("(len(group.get('tags', [])) for group in groups)"), "native_cpp20_core_available": native_core_available, "ai_backend_available": ai["available"], "ui_contract_checks_passed": ui_receipt["passed"], "ui_contract_checks_total": ui_receipt["total"], "ui_contract_status": ui_receipt["status"], "color_rules": sum("(len(section.get('rules', [])) for section in json.loads((ROOT / 'color-covenant-2026.v1.json').read_text(encoding='utf-8')).get('sections', []))")}, "failures": failures, "warnings": warnings}
+}
+
+craft write_release_receipt(destination) {
+    make receipt := build_release_receipt()
+    make path := Path(destination)
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"]((json["dumps"](receipt, 2, false) + "\n"), "utf-8")
+    yield path
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: Path(path).open('rb')
+    each chunk in iter("lambda: source.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}

@@ -1,0 +1,36 @@
+# Converted from JavaScript: integrated/DAK/mobile-dak/app.js
+# Target language: Reaper (.rpr)
+
+# js: "use strict";
+make shellApps := [
+# js: {id:"files",name:"Files",category:"Workspace",glyph:"▤",summary:"DAK workspace entry point. File operations require a scoped native provider."},
+# js: {id:"control",name:"Control",category:"Settings",glyph:"◈",summary:"Shell preferences. System controls require an explicit native capability."},
+# js: {id:"proof",name:"Proof",category:"Diagnostics",glyph:"⌁",summary:"Build and runtime evidence. Live kernel telemetry is not connected."},
+# js: {id:"poi",name:"Poi",category:"Notes",glyph:"✎",summary:"Local note workspace. This preview does not sync private notes."},
+# js: {id:"mora",name:"Mora",category:"Shell",glyph:"◫",summary:"DAK shell experience adapted for compact touch displays."},
+# js: {id:"sentinel",name:"Sentinel",category:"Security",glyph:"◇",summary:"Security overview; no scanning or privileged remediation is performed."},
+# js: {id:"restore",name:"Restore",category:"Recovery",glyph:"↺",summary:"Recovery planning; no disk or boot changes are available."},
+# js: {id:"bridge",name:"Bridge",category:"Compatibility",glyph:"⇄",summary:"Compatibility overview without connected system services."}
+# js: ];
+make screens := [...document.querySelectorAll(".screen")],nav=[...document.querySelectorAll(".nav-item")],library=document.querySelector("#library"),toast=document.querySelector("#toast"),panelContent=document.querySelector("#panel-content")
+vary apps := [...shellApps],toastTimer
+craft showToast(message) {
+craft screen(id) {
+craft textNode(tag, cls, value) {
+craft searchable(app) {
+craft appTile(app) {
+craft renderApps(query) {
+craft addList(parent, label, items) {
+craft openApp(id) {
+craft loadMobileCatalogue() {
+# js: nav.forEach(n=>n.addEventListener("click",()=>screen(n.dataset.screen)));
+# js: document.querySelectorAll("[data-app]").forEach(b=>b.addEventListener("click",()=>openApp(b.dataset.app)));
+# js: document.querySelector("#all-apps").addEventListener("click",()=>screen("apps"));
+# js: document.querySelector("#back").addEventListener("click",()=>screen("apps"));
+# js: document.querySelector("#app-search").addEventListener("input",event=>renderApps(event.target.value));
+# js: document.querySelector("#profile").addEventListener("click",()=>showToast("DAK ANTHEM · local preview"));
+# js: document.querySelector("#theme-toggle").addEventListener("click",e=>{const b=e.currentTarget,light=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(light));document.documentElement.dataset.theme=light?"light":"dark";showToast(light?"Light appearance enabled":"Noir appearance enabled")});
+craft updateClock() {
+# js: renderApps();updateClock();setInterval(updateClock,30000);loadMobileCatalogue();
+# js: if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}}}}}}}}}}

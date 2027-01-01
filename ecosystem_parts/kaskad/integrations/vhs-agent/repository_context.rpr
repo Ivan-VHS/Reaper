@@ -1,0 +1,17 @@
+# Kaskad: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Kaskad"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Kaskad remains a mathematics-first research corpus and computational-support repository.",
+        "Definitions, axioms, claims, theorems, proofs, counterexamples and citations remain authoritative research material.",
+        "Reaper may orchestrate indexing and evidence records; Pytyliki may own bounded exact computation.",
+        "No engineering change may rewrite a mathematical claim or its epistemic status."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}

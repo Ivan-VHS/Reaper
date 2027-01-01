@@ -1,0 +1,137 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/provider_catalog.py
+# Target language: Reaper (.rpr)
+
+# External OpenID Connect provider configuration and discovery.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from typing import Any
+# py-import: from urllib.parse import urlsplit
+# py-import: from duckid.errors import DuckIDError
+# py-import: from duckid.vault import CredentialVault
+make _PROVIDER := re["compile"]("^[a-z][a-z0-9-]{1,31}$")
+craft provider_record_key(name) {
+    yield ("oidcp-" + hashlib["sha256"](name["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 24)])
+}
+
+craft provider_token_key(name) {
+    yield ("oidct-" + hashlib["sha256"](name["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 24)])
+}
+
+craft _https_or_loopback(url) {
+    # py-try
+    make parsed := urlsplit(url)
+    make _ := parsed["port"]
+    # py-except (TypeError, ValueError)
+    yield false
+    if ((not parsed["netloc"]) or (not parsed["hostname"]) or parsed["username"] or parsed["password"] or parsed["fragment"]) {
+        yield false
+    }
+    if (parsed["scheme"] == "https") {
+        yield true
+    }
+    yield ((parsed["scheme"] == "http") and (parsed["hostname"] == "127.0.0.1"))
+}
+
+craft discover(issuer) {
+    change issuer := issuer["rstrip"]("/")
+    if (not _https_or_loopback(issuer)) {
+        # py-stmt: raise DuckIDError('External OIDC issuers must use HTTPS.')
+    }
+    make request := urllib["request"]["Request"]((issuer + "/.well-known/openid-configuration"), {"Accept": "application/json", "User-Agent": "DuckID/0.3"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=15)
+    make final_url := urlsplit(response["geturl"]())
+    make initial_url := urlsplit((issuer + "/.well-known/openid-configuration"))
+    if ((final_url["scheme"] != initial_url["scheme"]) or (final_url["hostname"] != initial_url["hostname"]) or (final_url["port"] != initial_url["port"])) {
+        # py-stmt: raise DuckIDError('OIDC discovery must not redirect to another origin or downgrade transport.')
+    }
+    make metadata := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DuckIDError("Could not load the provider's OIDC discovery document.") from exc
+    if ((not isinstance(metadata, dict)) or (metadata["get"]("issuer", "")["rstrip"]("/") != issuer)) {
+        # py-stmt: raise DuckIDError('OIDC discovery issuer does not match the configured issuer URL.')
+    }
+    each key in ["authorization_endpoint", "token_endpoint", "jwks_uri"] {
+        make value := metadata["get"](key)
+        if ((not isinstance(value, str)) or (not _https_or_loopback(value))) {
+            # py-stmt: raise DuckIDError(f'Provider discovery returned an invalid {key}.')
+        }
+    }
+    if (not ("code" in metadata["get"]("response_types_supported", ["code"]))) {
+        # py-stmt: raise DuckIDError('Provider does not support authorization-code flow.')
+    }
+    if (not ("S256" in metadata["get"]("code_challenge_methods_supported", []))) {
+        # py-stmt: raise DuckIDError('Provider does not advertise PKCE S256 support; DuckID will not downgrade authorization security.')
+    }
+    yield metadata
+}
+
+# class ProviderCatalog
+# Configured external OIDC providers; client secrets never leave the OS vault.
+craft ProviderCatalog____init__(self, vault) {
+    # py-assign: self.vault = vault or CredentialVault()
+    vary _tmp_assign := (vault or CredentialVault())
+}
+
+craft ProviderCatalog__configure(self, name, issuer, client_id, redirect_uri, scopes, client_secret) {
+    if ((not isinstance(name, str)) or (not _PROVIDER["fullmatch"](name))) {
+        # py-stmt: raise DuckIDError('Provider name must be a lowercase id (2-32 letters, digits or dashes).')
+    }
+    if ((not isinstance(client_id, str)) or (not client_id["strip"]()) or (len(client_id) > 256)) {
+        # py-stmt: raise DuckIDError('OIDC client ID is required.')
+    }
+    # py-import: from duckid.identity_store import validate_loopback_redirect
+    make _ := validate_loopback_redirect(redirect_uri)
+    make metadata := discover(issuer)
+    make selected := sorted(set((scopes or ["openid", "profile", "email"])))
+    if ((not ("openid" in selected)) or (not set(selected)["issubset"](["openid", "profile", "email", "offline_access"]))) {
+        # py-stmt: raise DuckIDError('OIDC scopes must include openid and may include profile, email or offline_access.')
+    }
+    make record := {"name": name, "issuer": issuer["rstrip"]("/"), "client_id": client_id["strip"](), "client_secret": client_secret, "redirect_uri": redirect_uri, "scopes": selected, "metadata": metadata, "enabled": true}
+    make _ := self["vault"]["put"](provider_record_key(name), record)
+    make _ := self["add_to_index"](name)
+    yield {"name": name, "issuer": record["issuer"], "client_id": record["client_id"], "redirect_uri": redirect_uri, "scopes": selected, "enabled": true}
+}
+
+craft ProviderCatalog__get(self, name) {
+    if ((not isinstance(name, str)) or (not _PROVIDER["fullmatch"](name))) {
+        yield nothing
+    }
+    make record := self["vault"]["get"](provider_record_key(name))
+    if ((not record) or (record["get"]("enabled") != true)) {
+        yield nothing
+    }
+    yield record
+}
+
+craft ProviderCatalog__list(self) {
+    make index := (self["vault"]["get"]("oidc-provider-index") or {"items": []})
+    make result := []
+    each name in index["get"]("items", []) {
+        make item := self["get"](name)
+        if item {
+            make _ := result["append"]("{key: item.get(key) for key in ('name', 'issuer', 'client_id', 'redirect_uri', 'scopes', 'enabled')}")
+        }
+    }
+    yield result
+}
+
+craft ProviderCatalog__add_to_index(self, name) {
+    make index := (self["vault"]["get"]("oidc-provider-index") or {"items": []})
+    make items := sorted(bin_op("BitOr", set(index["get"]("items", [])), [name]))
+    make _ := self["vault"]["put"]("oidc-provider-index", {"items": items})
+}
+
+craft ProviderCatalog__revoke(self, name) {
+    make record := self["get"](name)
+    if (not record) {
+        yield false
+    }
+    make _ := self["vault"]["delete"](provider_token_key(name))
+    make _ := self["vault"]["delete"](provider_record_key(name))
+    yield true
+}

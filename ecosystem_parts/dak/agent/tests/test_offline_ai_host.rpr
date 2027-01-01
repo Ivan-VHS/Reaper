@@ -1,0 +1,135 @@
+# Converted from Python: agent/tests/test_offline_ai_host.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import http.client
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from offline_ai_host import OfflineAIError, OfflineAIHTTPServer, load_model_spec, validate_request
+# class FakeModel
+craft FakeModel__create_chat_completion(self) {
+    make prompt := " "["join"]("(item['content'] for item in request['messages'])")
+    yield {"id": "local-test", "created": 1, "choices": [{"message": {"role": "assistant", "content": ("LOCAL:" + prompt)}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
+}
+
+craft FakeModel__close(self) {
+    yield nothing
+}
+
+# class OfflineAIHostTests(unittest.TestCase)
+craft OfflineAIHostTests__make_catalog(self, root) {
+    make model_root := (root / "models")
+    make _ := model_root["mkdir"]()
+    make weights := (model_root / "tiny.gguf")
+    make _ := weights["write_bytes"]("b'local-test-weights'")
+    make digest := hashlib["sha256"](weights["read_bytes"]())["hexdigest"]()
+    make catalog := (root / "catalog.json")
+    make _ := catalog["write_text"](json["dumps"]({"schema": "dak.offline-ai-catalog.v1", "models": [{"id": "tiny-local", "path": "tiny.gguf", "sha256": digest, "context_size": 512, "max_output_tokens": 128, "license": "test-only", "license_accepted": true}]}), "utf-8")
+    yield [catalog, model_root, weights, digest]
+}
+
+craft OfflineAIHostTests__test_catalog_verifies_digest_and_license(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: catalog, model_root, _, digest = self.make_catalog(Path(temporary))
+    vary _tmp_assign := self["make_catalog"](Path(temporary))
+    make catalog := _tmp_assign[0]
+    make model_root := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make digest := _tmp_assign[3]
+    make spec := load_model_spec(catalog, model_root, "tiny-local")
+    make _ := self["assertEqual"](spec["sha256"], digest)
+}
+
+craft OfflineAIHostTests__test_catalog_rejects_modified_weights(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: catalog, model_root, weights, _ = self.make_catalog(Path(temporary))
+    vary _tmp_assign := self["make_catalog"](Path(temporary))
+    make catalog := _tmp_assign[0]
+    make model_root := _tmp_assign[1]
+    make weights := _tmp_assign[2]
+    make _ := _tmp_assign[3]
+    make _ := weights["write_bytes"]("b'tampered'")
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'SHA-256 mismatch')
+    make _ := load_model_spec(catalog, model_root, "tiny-local")
+}
+
+craft OfflineAIHostTests__test_catalog_rejects_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: catalog, model_root, _, _ = self.make_catalog(Path(temporary))
+    vary _tmp_assign := self["make_catalog"](Path(temporary))
+    make catalog := _tmp_assign[0]
+    make model_root := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    change _ := _tmp_assign[3]
+    make value := json["loads"](catalog["read_text"]("utf-8"))
+    # py-assign: value['models'][0]['path'] = '../outside.gguf'
+    change _tmp_assign := "../outside.gguf"
+    make _ := catalog["write_text"](json["dumps"](value), "utf-8")
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'beneath the model root')
+    make _ := load_model_spec(catalog, model_root, "tiny-local")
+}
+
+craft OfflineAIHostTests__test_catalog_rejects_unaccepted_license(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-assign: catalog, model_root, _, _ = self.make_catalog(Path(temporary))
+    vary _tmp_assign := self["make_catalog"](Path(temporary))
+    make catalog := _tmp_assign[0]
+    make model_root := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    change _ := _tmp_assign[3]
+    make value := json["loads"](catalog["read_text"]("utf-8"))
+    # py-assign: value['models'][0]['license_accepted'] = False
+    change _tmp_assign := false
+    make _ := catalog["write_text"](json["dumps"](value), "utf-8")
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'explicitly accepted')
+    make _ := load_model_spec(catalog, model_root, "tiny-local")
+}
+
+craft OfflineAIHostTests__test_request_rejects_tools_remote_fields_and_bad_roles(self) {
+    make spec := {"id": "tiny-local", "max_output_tokens": 128}
+    make message := [{"role": "user", "content": "hello"}]
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'unknown or unsupported')
+    make _ := validate_request({"messages": message, "tools": []}, spec)
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'unsupported message role')
+    make _ := validate_request({"messages": [{"role": "tool", "content": "x"}]}, spec)
+}
+
+craft OfflineAIHostTests__test_request_accepts_only_json_object_mode(self) {
+    make spec := {"id": "tiny-local", "max_output_tokens": 128}
+    make result := validate_request({"messages": [{"role": "user", "content": "json"}], "response_format": {"type": "json_object"}}, spec)
+    make _ := self["assertEqual"](result["response_format"], {"type": "json_object"})
+    # py-with: self.assertRaisesRegex(OfflineAIError, 'JSON-object')
+    make _ := validate_request({"messages": [{"role": "user", "content": "json"}], "response_format": {"type": "json_schema"}}, spec)
+}
+
+craft OfflineAIHostTests__test_loopback_api_returns_local_completion_and_rejects_keys(self) {
+    make spec := {"id": "tiny-local", "path": Path("tiny.gguf"), "sha256": ("0" * 64), "context_size": 512, "max_output_tokens": 128, "license": "test-only"}
+    make server := OfflineAIHTTPServer(spec, FakeModel(), 0)
+    make thread := threading["Thread"](server["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    vary connection := http["client"]["HTTPConnection"]("127.0.0.1", server["server_port"], 3)
+    make _ := connection["request"]("POST", "/v1/chat/completions", json["dumps"]({"model": "tiny-local", "messages": [{"role": "user", "content": "offline"}]}), {"Content-Type": "application/json"})
+    vary response := connection["getresponse"]()
+    make value := json["loads"](response["read"]()["decode"]("utf-8"))
+    make _ := self["assertEqual"](response["status"], 200)
+    make _ := self["assertEqual"](value["choices"][0]["message"]["content"], "LOCAL:offline")
+    make _ := connection["close"]()
+    change connection := http["client"]["HTTPConnection"]("127.0.0.1", server["server_port"], 3)
+    make _ := connection["request"]("POST", "/v1/chat/completions", json["dumps"]({"model": "tiny-local", "messages": [{"role": "user", "content": "offline"}]}), {"Content-Type": "application/json", "Authorization": "Bearer forbidden"})
+    change response := connection["getresponse"]()
+    make _ := self["assertEqual"](response["status"], 400)
+    make _ := connection["close"]()
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := thread["join"](3)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

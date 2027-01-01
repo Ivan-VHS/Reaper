@@ -1,0 +1,28 @@
+# Converted from Python: integrated/Reaper/tests/test_profiling.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.profiling import RuntimeProfiler
+# class ProfilerTests(unittest.TestCase)
+craft ProfilerTests__test_calls_and_hotspot_thresholds_are_recorded(self) {
+    make profiler := RuntimeProfiler()
+    make _ := self["assertEqual"](profiler["call"]("double", "lambda value: value * 2", 4), 8)
+    make _ := profiler["record_call"]("loop", 3)
+    make report := "{item.name: item for item in profiler.report()}"
+    make _ := self["assertEqual"](report["double"]["calls"], 1)
+    make _ := self["assertGreaterEqual"](report["double"]["total_ns"], 0)
+    make _ := self["assertEqual"](profiler["hot_functions"](2), ["loop"])
+}
+
+craft ProfilerTests__test_measure_records_even_when_body_fails(self) {
+    make profiler := RuntimeProfiler()
+    # py-with: self.assertRaises(ValueError)
+    # py-with: profiler.measure('failure')
+    # py-stmt: raise ValueError('expected')
+    make _ := self["assertEqual"](profiler["report"]()[0]["calls"], 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

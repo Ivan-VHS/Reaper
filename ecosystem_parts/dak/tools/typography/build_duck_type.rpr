@@ -1,0 +1,427 @@
+# Converted from Python: tools/typography/build_duck_type.py
+# Target language: Reaper (.rpr)
+
+# Build Duck's 30-family Cyrillic display type pack from OFL-licensed sources.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Callable, Iterable
+# py-import: from fontTools import subset
+# py-import: from fontTools.pens.basePen import BasePen
+# py-import: from fontTools.pens.recordingPen import DecomposingRecordingPen
+# py-import: from fontTools.pens.ttGlyphPen import TTGlyphPen
+# py-import: from fontTools.ttLib import TTFont
+# py-import: from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates
+# py-import: from fontTools.ttLib.tables.ttProgram import Program
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make CATALOG := Path(__file__)["with_name"]("catalog.v1.json")
+make DEFAULT_OUTPUT := ((ROOT / "build") / "duck-fonts")
+make SOURCES := {"lato-regular": "Lato-Regular.ttf", "lato-medium": "Lato-Medium.ttf", "lato-semibold": "Lato-Semibold.ttf", "lato-black": "Lato-Black.ttf", "lato-light": "Lato-Light.ttf", "lato-thin": "Lato-Thin.ttf", "lato-hairline": "Lato-Hairline.ttf", "lato-italic": "Lato-Italic.ttf", "noto-serif": "NotoSerif-Regular.ttf"}
+make SOURCE_DIRS := [Path("/usr/share/fonts/truetype/lato"), Path("/usr/share/fonts/truetype/noto")]
+make REQUIRED_CYRILLIC := "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяЁёҐґІіЇїЄє"
+make UNICODE_RANGES := [[32, 126], [160, 591], [1024, 1327], [8192, 8303], [8352, 8399]]
+craft find_source(name, source_dir) {
+    make filename := SOURCES[name]
+    make candidates := pick(source_dir, [(source_dir / filename)], [])
+    make _ := candidates["extend"]("(directory / filename for directory in SOURCE_DIRS)")
+    each path in candidates {
+        if path["is_file"]() {
+            yield path
+        }
+    }
+    # py-stmt: raise FileNotFoundError(f'Missing source font {filename}; install fonts-lato and fonts-noto-core or pass --source-dir with their font files.')
+}
+
+craft requested_codepoints() {
+    make points := set()
+    each _item in UNICODE_RANGES {
+        make _ := points["update"](range(start, (end + 1)))
+    }
+    yield points
+}
+
+craft subset_source(source) {
+    make font := TTFont(source)
+    make options := subset["Options"]()
+    # py-assign: options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20]
+    vary _tmp_assign := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20]
+    # py-assign: options.name_legacy = True
+    change _tmp_assign := true
+    # py-assign: options.notdef_glyph = True
+    change _tmp_assign := true
+    # py-assign: options.notdef_outline = True
+    change _tmp_assign := true
+    # py-assign: options.recommended_glyphs = False
+    change _tmp_assign := false
+    # py-assign: options.layout_features = ['*', 'kern', 'liga', 'clig', 'calt']
+    change _tmp_assign := ["*", "kern", "liga", "clig", "calt"]
+    make subsetter := subset["Subsetter"](options)
+    make _ := subsetter["populate"](requested_codepoints())
+    make _ := subsetter["subset"](font)
+    yield font
+}
+
+# class CoordinateWarpPen(BasePen)
+craft CoordinateWarpPen____init__(self, out_pen, warp) {
+    make _ := super()["__init__"](nothing)
+    # py-assign: self.out_pen = out_pen
+    vary _tmp_assign := out_pen
+    # py-assign: self.warp = warp
+    change _tmp_assign := warp
+}
+
+craft CoordinateWarpPen___moveTo(self, point) {
+    make _ := self["out_pen"]["moveTo"](self["warp"]())
+}
+
+craft CoordinateWarpPen___lineTo(self, point) {
+    make _ := self["out_pen"]["lineTo"](self["warp"]())
+}
+
+craft CoordinateWarpPen___curveToOne(self, p1, p2, p3) {
+    make _ := self["out_pen"]["curveTo"](self["warp"](), self["warp"](), self["warp"]())
+}
+
+craft CoordinateWarpPen___qCurveToOne(self, p1, p2) {
+    make _ := self["out_pen"]["qCurveTo"](self["warp"](), self["warp"]())
+}
+
+craft CoordinateWarpPen___closePath(self) {
+    make _ := self["out_pen"]["closePath"]()
+}
+
+craft CoordinateWarpPen___endPath(self) {
+    make _ := self["out_pen"]["endPath"]()
+}
+
+# class FlattenPen(BasePen)
+# Flatten quadratic/cubic outlines for small Boolean stencil operations.
+craft FlattenPen____init__(self, glyph_set, steps) {
+    make _ := super()["__init__"](glyph_set)
+    # py-assign: self.steps = steps
+    vary _tmp_assign := steps
+    # py-ann: self.contours: list[list[tuple[float, float]]] = []
+    # py-ann: self.current: list[tuple[float, float]] = []
+}
+
+craft FlattenPen___finish(self) {
+    if (len(self["current"]) >= 3) {
+        make _ := self["contours"]["append"](self["current"])
+    }
+    # py-assign: self.current = []
+    vary _tmp_assign := []
+}
+
+craft FlattenPen___moveTo(self, point) {
+    make _ := self["_finish"]()
+    # py-assign: self.current = [tuple(point)]
+    vary _tmp_assign := [tuple(point)]
+}
+
+craft FlattenPen___lineTo(self, point) {
+    make _ := self["current"]["append"](tuple(point))
+}
+
+craft FlattenPen___curveToOne(self, p1, p2, p3) {
+    make p0 := self["_getCurrentPoint"]()
+    each step in range(1, (self["steps"] + 1)) {
+        make t := (step / self["steps"])
+        make mt := (1.0 - t)
+        make x := (((((mt ** 3) * p0[0]) + (((3 * (mt ** 2)) * t) * p1[0])) + (((3 * mt) * (t ** 2)) * p2[0])) + ((t ** 3) * p3[0]))
+        make y := (((((mt ** 3) * p0[1]) + (((3 * (mt ** 2)) * t) * p1[1])) + (((3 * mt) * (t ** 2)) * p2[1])) + ((t ** 3) * p3[1]))
+        make _ := self["current"]["append"]([x, y])
+    }
+}
+
+craft FlattenPen___qCurveToOne(self, p1, p2) {
+    make p0 := self["_getCurrentPoint"]()
+    each step in range(1, (self["steps"] + 1)) {
+        make t := (step / self["steps"])
+        make mt := (1.0 - t)
+        make x := ((((mt ** 2) * p0[0]) + (((2 * mt) * t) * p1[0])) + ((t ** 2) * p2[0]))
+        make y := ((((mt ** 2) * p0[1]) + (((2 * mt) * t) * p1[1])) + ((t ** 2) * p2[1]))
+        make _ := self["current"]["append"]([x, y])
+    }
+}
+
+craft FlattenPen___closePath(self) {
+    make _ := self["_finish"]()
+}
+
+craft FlattenPen___endPath(self) {
+    make _ := self["_finish"]()
+}
+
+craft _round_point(x, y) {
+    yield [int(round(x)), int(round(y))]
+}
+
+craft _safe_polygon_geometry(contours) {
+    # py-try
+    # py-import: from shapely.geometry import Polygon
+    # py-except ImportError
+    # py-stmt: raise RuntimeError('Stencil families need the python3-shapely build dependency') from exc
+    vary shape := nothing
+    each contour in contours {
+        if (len(contour) < 4) {
+            continue
+        }
+        vary polygon := Polygon(contour)
+        if (not polygon["is_valid"]) {
+            change polygon := polygon["buffer"](0)
+        }
+        if polygon["is_empty"] {
+            continue
+        }
+        change shape := pick((shape == nothing), polygon, shape["symmetric_difference"](polygon))
+    }
+    yield shape
+}
+
+craft stencil_glyph(recording, glyph_set, mode, units_per_em, warp) {
+    # py-import: from shapely.geometry import box
+    # py-import: from shapely.geometry.polygon import orient
+    make flattened := FlattenPen(glyph_set, 8)
+    make _ := recording["replay"](flattened)
+    vary shape := _safe_polygon_geometry(flattened["contours"])
+    if ((shape == nothing) or shape["is_empty"]) {
+        yield nothing
+    }
+    # py-assign: min_x, min_y, max_x, max_y = shape.bounds
+    vary _tmp_assign := shape["bounds"]
+    make min_x := _tmp_assign[0]
+    make min_y := _tmp_assign[1]
+    make max_x := _tmp_assign[2]
+    make max_y := _tmp_assign[3]
+    if (mode == "stencil") {
+        make cut_width := max(18, (units_per_em * 0.018))
+        make gap_x := ((min_x + max_x) * 0.48)
+        vary cutters := [box((gap_x - (cut_width / 2)), (min_y - 100), (gap_x + (cut_width / 2)), (max_y + 100))]
+        vary gap_y := (min_y + ((max_y - min_y) * 0.62))
+        make _ := cutters["append"](box((min_x - 100), (gap_y - (cut_width / 2)), (max_x + 100), (gap_y + (cut_width / 2))))
+    } else {
+        make cut_height := max(18, (units_per_em * 0.016))
+        vary gap_y := (min_y + ((max_y - min_y) * 0.52))
+        vary cutters := [box((min_x - 100), (gap_y - (cut_height / 2)), (max_x + 100), (gap_y + (cut_height / 2)))]
+    }
+    each cutter in cutters {
+        change shape := shape["difference"](cutter)
+    }
+    make pen := TTGlyphPen(nothing)
+    make polygons := pick(hasattr(shape, "geoms"), list(shape["geoms"]), [shape])
+    each polygon in polygons {
+        if (polygon["is_empty"] or (polygon["area"] < 2)) {
+            continue
+        }
+        change polygon := orient(polygon, 1.0)
+        make rings := [polygon["exterior"], polygon["interiors"]]
+        each ring in rings {
+            make coords := "[_round_point(*warp(x, y)) for x, y in ring.coords[:-1]]"
+            make clean := []
+            each point in coords {
+                if ((not clean) or (point != clean[(-1)])) {
+                    make _ := clean["append"](point)
+                }
+            }
+            if (len(clean) < 3) {
+                continue
+            }
+            make _ := pen["moveTo"](clean[0])
+            each point in clean[slice_range(1, nothing)] {
+                make _ := pen["lineTo"](point)
+            }
+            make _ := pen["closePath"]()
+        }
+    }
+    yield pen["glyph"]()
+}
+
+craft transform_font(font, style) {
+    make glyph_order := font["getGlyphOrder"]()
+    each glyph_name in glyph_order {
+        make _ := font["glyf"]["glyphs"][glyph_name]["expand"](font["glyf"])
+    }
+    make glyph_set := font["getGlyphSet"]()
+    make hmtx := font["hmtx"]["metrics"]
+    make sx := float(style["get"]("x_scale", 1.0))
+    make sy := float(style["get"]("y_scale", 1.0))
+    make shear := float(style["get"]("shear", 0.0))
+    make wave := float(style["get"]("wave", 0.0))
+    make phase := float(style["get"]("phase", 0.0))
+    make snap := float(style["get"]("snap_grid", 0.0))
+    make spacing := int(style["get"]("letter_spacing", 0))
+    make mono := bool(style["get"]("mono", false))
+    make cut_mode := pick(style["get"]("stencil"), "stencil", pick(style["get"]("inline_cut"), "inline", ""))
+    make units := int(font["head"]["unitsPerEm"])
+    make target_advance := ((max("(metrics[0] for metrics in hmtx.values())", units) * sx) + max(0, spacing))
+    make fixed_advance := pick(mono, int(round(target_advance)), 0)
+    each glyph_name in glyph_order {
+        # py-assign: old_advance, old_lsb = hmtx[glyph_name]
+        vary _tmp_assign := hmtx[glyph_name]
+        make old_advance := _tmp_assign[0]
+        make old_lsb := _tmp_assign[1]
+        make scaled_advance := int(round(((old_advance * sx) + spacing)))
+        make new_advance := (fixed_advance or max(1, scaled_advance))
+        make tx := ((new_advance - (old_advance * sx)) / 2.0)
+        make old_glyph := font["glyf"]["glyphs"][glyph_name]
+        craft warp(x, y) {
+            vary new_x := (((sx * x) + (shear * (sy * y))) + tx)
+            vary new_y := (sy * y)
+            if wave {
+                change new_x := (new_x + (wave * math["sin"](((y / 155.0) + phase))))
+                change new_y := (new_y + ((wave * 0.42) * math["sin"](((x / 205.0) + phase))))
+            }
+            if snap {
+                change new_x := (round((new_x / snap)) * snap)
+                change new_y := (round((new_y / snap)) * snap)
+            }
+            yield _round_point(new_x, new_y)
+        }
+
+        if cut_mode {
+            make recording := DecomposingRecordingPen(glyph_set)
+            make _ := glyph_set[glyph_name]["draw"](recording)
+            vary new_glyph := stencil_glyph(recording, glyph_set, cut_mode, units, warp)
+            if (new_glyph == nothing) {
+                make pen := TTGlyphPen(nothing)
+                make _ := recording["replay"](CoordinateWarpPen(pen, warp))
+                vary new_glyph := pen["glyph"]()
+            }
+        } else {
+            # py-assign: coordinates, end_points, flags = old_glyph.getCoordinates(font['glyf'])
+            change _tmp_assign := old_glyph["getCoordinates"](font["glyf"])
+            make coordinates := _tmp_assign[0]
+            make end_points := _tmp_assign[1]
+            make flags := _tmp_assign[2]
+            vary new_glyph := Glyph()
+            # py-assign: new_glyph.numberOfContours = len(end_points)
+            change _tmp_assign := len(end_points)
+            # py-assign: new_glyph.coordinates = GlyphCoordinates([warp(x, y) for x, y in coordinates])
+            change _tmp_assign := GlyphCoordinates("[warp(x, y) for x, y in coordinates]")
+            # py-assign: new_glyph.endPtsOfContours = list(end_points)
+            change _tmp_assign := list(end_points)
+            # py-assign: new_glyph.flags = list(flags)
+            change _tmp_assign := list(flags)
+            # py-assign: new_glyph.program = Program()
+            change _tmp_assign := Program()
+        }
+        # py-assign: font['glyf'].glyphs[glyph_name] = new_glyph
+        change _tmp_assign := new_glyph
+        make lsb := int(round(((old_lsb * sx) + tx)))
+        # py-assign: hmtx[glyph_name] = (new_advance, lsb)
+        change _tmp_assign := [new_advance, lsb]
+    }
+    make os2 := font["OS/2"]
+    # py-assign: os2.usWeightClass = max(100, min(1000, int(style.get('weight', 500))))
+    vary _tmp_assign := max(100, min(1000, int(style["get"]("weight", 500))))
+    # py-assign: os2.usWidthClass = max(1, min(9, int(style.get('width', 5))))
+    change _tmp_assign := max(1, min(9, int(style["get"]("width", 5))))
+    # py-assign: os2.sxHeight = int(round(os2.sxHeight * sy)) if getattr(os2, 'sxHeight', 0) else 0
+    change _tmp_assign := pick(getattr(os2, "sxHeight", 0), int(round((os2["sxHeight"] * sy))), 0)
+    # py-assign: os2.sCapHeight = int(round(os2.sCapHeight * sy)) if getattr(os2, 'sCapHeight', 0) else 0
+    change _tmp_assign := pick(getattr(os2, "sCapHeight", 0), int(round((os2["sCapHeight"] * sy))), 0)
+}
+
+craft set_font_names(font, family, source, style) {
+    make name := font["name"]
+    make weight := int(style["get"]("weight", 500))
+    make italic := (source["endswith"]("italic") or (abs(float(style["get"]("shear", 0.0))) >= 0.05))
+    make subfamily := pick(italic, pick((weight >= 700), "Bold Italic", "Italic"), pick((weight >= 700), "Bold", "Regular"))
+    make ps_name := re["sub"]("[^A-Za-z0-9-]", "", family["replace"](" ", "-"))
+    make records := {text(1): family, text(2): subfamily, text(4): family, text(6): ps_name, text(16): family, text(17): subfamily, text(8): "Ivan-VHS", text(9): "Ivan-VHS Typography", text(10): text(family) ++ ". " ++ text(source) ++ " OFL-derived design for Duck.", text(11): "https://github.com/Ivan-VHS/DAK", text(13): "Licensed under the SIL Open Font License, Version 1.1.", text(14): "https://openfontlicense.org/open-font-license-official-text/"}
+    each _item in records["items"]() {
+        # py-assign: name.names = [record for record in name.names if record.nameID != name_id]
+        vary _tmp_assign := "[record for record in name.names if record.nameID != name_id]"
+        make _ := name["setName"](value, name_id, 3, 1, 1033)
+        make _ := name["setName"](value, name_id, 1, 0, 0)
+    }
+    make os2 := font["OS/2"]
+    # py-assign: os2.achVendID = 'IVHS'
+    vary _tmp_assign := "IVHS"
+    # py-aug: os2.fsSelection &= ~(1 | 32 | 64)
+    if italic {
+        # py-aug: os2.fsSelection |= 1
+    }
+    if (weight >= 700) {
+        # py-aug: os2.fsSelection |= 32
+    }
+    if ((not italic) and (weight < 700)) {
+        # py-aug: os2.fsSelection |= 64
+    }
+    # py-assign: font['head'].macStyle = (1 if weight >= 700 else 0) | (2 if italic else 0)
+    change _tmp_assign := bin_op("BitOr", pick((weight >= 700), 1, 0), pick(italic, 2, 0))
+    if italic {
+        # py-assign: font['post'].italicAngle = float(font['post'].italicAngle) - math.degrees(math.atan(float(style.get('shear', 0.0))))
+        change _tmp_assign := (float(font["post"]["italicAngle"]) - math["degrees"](math["atan"](float(style["get"]("shear", 0.0)))))
+    }
+}
+
+craft build_family(style, output, source_dir) {
+    make source_path := find_source(style["source"], source_dir)
+    make font := subset_source(source_path)
+    make _ := transform_font(font, style)
+    make _ := set_font_names(font, style["family"], style["source"], style)
+    make output_path := (output / text(style["id"]) ++ ".ttf")
+    make _ := font["save"](output_path)
+    make _ := validate_font(output_path, style["family"])
+    yield output_path
+}
+
+craft validate_font(path, expected_family) {
+    make font := TTFont(path, true, false)
+    make cmap := set()["union"]()
+    make required := set(map(ord, REQUIRED_CYRILLIC))
+    make missing := sorted((required - cmap))
+    if missing {
+        # py-stmt: raise RuntimeError(f'{path.name} is missing Cyrillic codepoints: {missing[:12]}')
+    }
+    make family_names := "{record.toUnicode() for record in font['name'].names if record.nameID in (1, 16)}"
+    if (not (expected_family in family_names)) {
+        # py-stmt: raise RuntimeError(f'{path.name} does not identify as {expected_family!r}')
+    }
+    if (path["stat"]()["st_size"] < 8000) {
+        # py-stmt: raise RuntimeError(f'{path.name} is unexpectedly small ({path.stat().st_size} bytes)')
+    }
+    make _ := font["close"]()
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--output", Path, DEFAULT_OUTPUT, "directory for generated TTF files")
+    make _ := parser["add_argument"]("--source-dir", Path, "directory containing the source TTF files")
+    make _ := parser["add_argument"]("--catalog", Path, CATALOG, "font catalogue JSON")
+    make args := parser["parse_args"](argv)
+    make catalog := json["loads"](args["catalog"]["read_text"]("utf-8"))
+    make styles := catalog["get"]("families", [])
+    if (len(styles) != 30) {
+        # py-stmt: raise SystemExit(f'Expected exactly 30 font definitions, found {len(styles)}')
+    }
+    make ids := "[style.get('id') for style in styles]"
+    make families := "[style.get('family') for style in styles]"
+    if ((len(set(ids)) != len(ids)) or (len(set(families)) != len(families))) {
+        # py-stmt: raise SystemExit('Font IDs and family names must be unique')
+    }
+    make _ := args["output"]["mkdir"](true, true)
+    make results := []
+    each _item in enumerate(styles, 1) {
+        make path := build_family(style, args["output"], args["source_dir"])
+        make _ := results["append"]({"id": style["id"], "family": style["family"], "file": path["name"], "bytes": path["stat"]()["st_size"]})
+        emit "[" ++ text(index) ++ "/30] " ++ text(style["family"]) ++ ": " ++ text(path["stat"]()["st_size"]) ++ " bytes"
+    }
+    make _ := (args["output"] / "catalog.v1.json")["write_text"]((json["dumps"](catalog, false, 2) + "\n"), "utf-8")
+    make total := sum("(item['bytes'] for item in results)")
+    emit "Built " ++ text(len(results)) ++ " Cyrillic-capable Duck font faces (" ++ text(total) ++ " bytes)."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except Exception
+    emit "duck-type: error: " ++ text(error)
+    # py-stmt: raise SystemExit(1)
+}

@@ -1,0 +1,264 @@
+# Converted from Python: builder_upt/manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import ManifestError
+make SCHEMA := "builder-upt.project.v1"
+make VALID_MATURITIES := ["verified", "partial", "experimental"]
+make MAX_MANIFEST_BYTES := ((4 * 1024) * 1024)
+make MAX_TARGETS := 128
+make MAX_STEPS_PER_TARGET := 512
+make MAX_TOTAL_STEPS := 2048
+make MAX_ARGUMENTS := 256
+make MAX_ARGUMENT_BYTES := 32768
+make MAX_TEXT_LENGTH := 4096
+make MAX_ARTIFACT_PATH_LENGTH := 1024
+make _PROJECT_ID := re["compile"]("^[a-z0-9][a-z0-9._-]{0,63}$")
+make _TARGET_ID := re["compile"]("^[a-z0-9][a-z0-9._-]{0,63}$")
+make _STEP_ID := re["compile"]("^[a-z0-9][a-z0-9._-]{0,63}$")
+make _TOOLCHAIN_ID := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+make _ALLOWED_ROOT := ["schema", "project_id", "name", "version", "description", "targets"]
+make _ALLOWED_TARGET := ["target_id", "maturity", "steps"]
+make _ALLOWED_STEP := ["step_id", "dependencies", "toolchain", "argv", "expected_artifacts", "timeout_seconds"]
+craft _reject_duplicate_keys(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ManifestError(f'Duplicate JSON object key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_non_json_constant(value) {
+    # py-stmt: raise ManifestError(f'Non-standard JSON numeric constant is not allowed: {value}')
+}
+
+craft load_manifest(path) {
+    # Read a bounded UTF-8 manifest and reject ambiguous/non-standard JSON.
+    make source := Path(path)["expanduser"]()
+    # py-try
+    if source["is_symlink"]() {
+        # py-stmt: raise ManifestError('Manifest path must be a regular, non-symlink file')
+    }
+    vary flags := os["O_RDONLY"]
+    if hasattr(os, "O_NOFOLLOW") {
+        # py-aug: flags |= os.O_NOFOLLOW
+    }
+    if hasattr(os, "O_BINARY") {
+        # py-aug: flags |= os.O_BINARY
+    }
+    vary descriptor := os["open"](source, flags)
+    # py-try
+    if source["is_symlink"]() {
+        # py-stmt: raise ManifestError('Manifest path was replaced by a symbolic link')
+    }
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise ManifestError('Manifest path must be a regular, non-symlink file')
+    }
+    if (metadata["st_size"] > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise ManifestError(f'Manifest exceeds the {MAX_MANIFEST_BYTES}-byte size limit')
+    }
+    make chunks := bytearray()
+    # py-with: os.fdopen(descriptor, 'rb', closefd=True)
+    change descriptor := (-1)
+    while true {
+        make chunk := stream["read"](min((64 * 1024), ((MAX_MANIFEST_BYTES + 1) - len(chunks))))
+        if (not chunk) {
+            break
+        }
+        make _ := chunks["extend"](chunk)
+        if (len(chunks) > MAX_MANIFEST_BYTES) {
+            # py-stmt: raise ManifestError(f'Manifest exceeds the {MAX_MANIFEST_BYTES}-byte size limit')
+        }
+    }
+    make raw := bytes(chunks)
+    # py-finally
+    if (descriptor >= 0) {
+        make _ := os["close"](descriptor)
+    }
+    make text := raw["decode"]("utf-8")
+    make data := json["loads"](text, _reject_duplicate_keys, _reject_non_json_constant)
+    # py-except ManifestError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, RecursionError)
+    # py-stmt: raise ManifestError(f'Cannot read project manifest: {exc}') from exc
+    make _ := validate_manifest(data)
+    yield data
+}
+
+craft _non_empty_text(value) {
+    yield (isinstance(value, str) and bool(value["strip"]()) and (len(value) <= maximum) and (not any("(ord(character) < 32 or ord(character) == 127 for character in value)")))
+}
+
+craft _text_array(value, field) {
+    if ((not isinstance(value, list)) or ((not allow_empty) and (not value))) {
+        make qualifier := pick(allow_empty, "an array", "a non-empty array")
+        # py-stmt: raise ManifestError(f'{field} must be {qualifier} of non-empty strings')
+    }
+    if (len(value) > maximum_items) {
+        # py-stmt: raise ManifestError(f'{field} exceeds the {maximum_items}-item limit')
+    }
+    each _item in enumerate(value) {
+        if (not _non_empty_text(item, maximum_item_length)) {
+            # py-stmt: raise ManifestError(f'{field}[{index}] must be a bounded non-empty string')
+        }
+    }
+    yield value
+}
+
+craft _validate_artifact_path(value, field) {
+    if ((len(value) > MAX_ARTIFACT_PATH_LENGTH) or (value != value["strip"]()) or ("\\" in value) or value["startswith"]("/") or (":" in value) or any("(ord(character) < 32 or ord(character) == 127 for character in value)")) {
+        # py-stmt: raise ManifestError(f'{field} must be a canonical relative artifact path')
+    }
+    make parts := value["split"]("/")
+    if any("(part in {'', '.', '..'} or part.endswith(('.', ' ')) for part in parts)") {
+        # py-stmt: raise ManifestError(f'{field} must not contain empty, dot or non-canonical path segments')
+    }
+    make windows_reserved := ["con", "prn", "aux", "nul"]
+    make _ := windows_reserved["update"]("(f'com{index}' for index in range(1, 10))")
+    make _ := windows_reserved["update"]("(f'lpt{index}' for index in range(1, 10))")
+    if any("(part.split('.', 1)[0].casefold() in windows_reserved for part in parts)") {
+        # py-stmt: raise ManifestError(f'{field} contains a Windows-reserved path component')
+    }
+    make reserved := ["builder-upt-receipt.json", ".builder-upt.lock"]
+    if any("(part.casefold() in reserved for part in parts)") {
+        # py-stmt: raise ManifestError(f'{field} uses a Builder-UPT reserved output name')
+    }
+    yield value
+}
+
+craft validate_manifest(data) {
+    # Validate structure, bounded values, unique outputs and dependency references.
+    #
+    #     Dependency ordering and cycle reporting belong to the planner. This layer
+    #     guarantees that every declared edge points to a step in the same target.
+    #
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ManifestError(f'Manifest schema must be {SCHEMA}')
+    }
+    make allowed_root := ["schema", "project_id", "name", "version", "description", "targets"]
+    make unsupported_root := (set(data) - allowed_root)
+    if unsupported_root {
+        # py-stmt: raise ManifestError(f'Unsupported project manifest fields: {sorted(unsupported_root)}')
+    }
+    if (("description" in data) and (not isinstance(data["description"], str))) {
+        # py-stmt: raise ManifestError('Project description must be a string')
+    }
+    make project_id := data["get"]("project_id")
+    if ((not isinstance(project_id, str)) or (not re["fullmatch"]("[a-z0-9][a-z0-9._-]*", project_id))) {
+        # py-stmt: raise ManifestError("Project ID must start with a lowercase letter or digit and contain only lowercase letters, digits, '.', '_' or '-'")
+    }
+    if (not _is_non_empty_string(data["get"]("name"))) {
+        # py-stmt: raise ManifestError('Project name is required')
+    }
+    if (not _is_non_empty_string(data["get"]("version"))) {
+        # py-stmt: raise ManifestError('Project version is required')
+    }
+    make targets := data["get"]("targets")
+    if ((not isinstance(targets, list)) or (not targets)) {
+        # py-stmt: raise ManifestError('At least one target is required')
+    }
+    if (len(targets) > MAX_TARGETS) {
+        # py-stmt: raise ManifestError(f'Manifest exceeds the {MAX_TARGETS}-target limit')
+    }
+    make target_ids := set()
+    vary total_steps := 0
+    each _item in enumerate(targets) {
+        if (not isinstance(target, dict)) {
+            # py-stmt: raise ManifestError('Target entries must be objects')
+        }
+        make allowed_target := ["target_id", "maturity", "steps"]
+        make unsupported_target := (set(target) - allowed_target)
+        if unsupported_target {
+            # py-stmt: raise ManifestError(f'Unsupported target fields: {sorted(unsupported_target)}')
+        }
+        make target_id := target["get"]("target_id")
+        if ((not isinstance(target_id, str)) or (not _TARGET_ID["fullmatch"](target_id))) {
+            # py-stmt: raise ManifestError('Target ID is missing or is not canonical')
+        }
+        if (target_id in target_ids) {
+            # py-stmt: raise ManifestError(f'Target IDs must be unique: {target_id}')
+        }
+        make _ := target_ids["add"](target_id)
+        make maturity := target["get"]("maturity", "partial")
+        if ((not isinstance(maturity, str)) or (not (maturity in VALID_MATURITIES))) {
+            # py-stmt: raise ManifestError(f'Unsupported target maturity: {maturity!r}')
+        }
+        make steps := target["get"]("steps")
+        if ((not isinstance(steps, list)) or (not steps)) {
+            # py-stmt: raise ManifestError(f'Target {target_id} must declare build steps')
+        }
+        if (len(steps) > MAX_STEPS_PER_TARGET) {
+            # py-stmt: raise ManifestError(f'Target {target_id} exceeds the {MAX_STEPS_PER_TARGET}-step limit')
+        }
+        change total_steps := (total_steps + len(steps))
+        if (total_steps > MAX_TOTAL_STEPS) {
+            # py-stmt: raise ManifestError(f'Manifest exceeds the {MAX_TOTAL_STEPS}-step total limit')
+        }
+        make step_ids := set()
+        make dependencies_by_step := {}
+        each step in steps {
+            if (not isinstance(step, dict)) {
+                # py-stmt: raise ManifestError('Build steps must be objects')
+            }
+            make allowed_step := ["step_id", "dependencies", "toolchain", "argv", "expected_artifacts", "timeout_seconds"]
+            make unsupported_step := (set(step) - allowed_step)
+            if unsupported_step {
+                make sid := step["get"]("step_id", "<unknown>")
+                # py-stmt: raise ManifestError(f'Unsupported fields in step {sid}: {sorted(unsupported_step)}')
+            }
+            make step_id := step["get"]("step_id")
+            if ((not isinstance(step_id, str)) or (not _STEP_ID["fullmatch"](step_id))) {
+                # py-stmt: raise ManifestError(f'Step ID in target {target_id} is missing or not canonical')
+            }
+            if (step_id in step_ids) {
+                # py-stmt: raise ManifestError(f'Step IDs must be unique in target {target_id}: {step_id}')
+            }
+            make _ := step_ids["add"](step_id)
+            if (not _is_non_empty_string(step["get"]("toolchain"))) {
+                # py-stmt: raise ManifestError(f'Step {step_id} must declare a non-empty toolchain')
+            }
+            make argv := step["get"]("argv")
+            if ((not isinstance(argv, list)) or (not argv) or (not all("(_is_non_empty_string(argument) for argument in argv)"))) {
+                # py-stmt: raise ManifestError(f'Step {step_id} must have a non-empty argv string array')
+            }
+            if (not ("dependencies" in step)) {
+                # py-stmt: raise ManifestError(f'Step {step_id} must declare dependencies explicitly, even when empty')
+            }
+            make dependencies := step["dependencies"]
+            if ((not isinstance(dependencies, list)) or (not all("(_is_non_empty_string(dependency) for dependency in dependencies)"))) {
+                # py-stmt: raise ManifestError(f'Step {step_id} dependencies must be a string array')
+            }
+            if (len(dependencies) != len(set(dependencies))) {
+                # py-stmt: raise ManifestError(f'Step {step_id} has duplicate dependencies')
+            }
+            make artifacts := step["get"]("expected_artifacts", [])
+            if ((not isinstance(artifacts, list)) or (not all("(_is_non_empty_string(artifact) for artifact in artifacts)"))) {
+                # py-stmt: raise ManifestError(f'Step {step_id} expected_artifacts must be a string array')
+            }
+            if (len(artifacts) != len(set(artifacts))) {
+                # py-stmt: raise ManifestError(f'Step {step_id} has duplicate expected artifacts')
+            }
+            make timeout := step["get"]("timeout_seconds", 1800)
+            if ((type(timeout) != int) or (not ((1 <= timeout) and (timeout <= 86400)))) {
+                # py-stmt: raise ManifestError(f'Invalid timeout for step {step_id}')
+            }
+        }
+        each _item in dependencies_by_step["items"]() {
+            make missing := sorted((set(dependencies) - step_ids))
+            if missing {
+                # py-stmt: raise ManifestError(f'Step {step_id} references unknown dependencies: {missing}')
+            }
+        }
+    }
+}

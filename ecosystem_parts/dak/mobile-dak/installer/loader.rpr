@@ -1,0 +1,239 @@
+# Converted from JavaScript: mobile-dak/installer/loader.js
+# Target language: Reaper (.rpr)
+
+# js: "use strict";
+
+make CATALOG_URL := "../../mobile-os/contracts/device-delivery-targets.v1.json"
+make MAX_BROWSER_VERIFY_BYTES := 128 * 1024 * 1024
+make targetList := document.getElementById("target-list")
+make releaseState := document.getElementById("release-state")
+make fileInput := document.getElementById("artifact-file")
+make verifyButton := document.getElementById("verify-file")
+make verifyResult := document.getElementById("verify-result")
+make expectedDigestNode := document.getElementById("expected-digest")
+
+vary expectedArtifact := nothing
+vary selectedFile := nothing
+
+craft element(tagName, className, text) {
+  make node := document.createElement(tagName)
+  # js: if (className) node.className = className;
+  # js: if (text !== undefined) node.textContent = text;
+  yield node
+}
+
+craft safeGithubUrl(value) {
+  # js: try {
+    make url := new URL(value)
+    yield url.protocol === "https:" &&
+      # js: (url.hostname === "github.com" || url.hostname === "api.github.com")
+      # js: ? url.href : null;
+  # js: } catch (_error) {
+    yield nothing
+  }
+}
+
+craft statusLabel(profile) {
+  make labels := {
+    # js: available: "PWA доступна",
+    # js: experimental: "Экспериментальный образ",
+    # js: "release-pending": "APK ещё не опубликован",
+    # js: unsupported: "Не поддерживается"
+  }
+  yield labels[profile.support] || "Статус неизвестен"
+}
+
+craft addAction(card, label, url, secondary) {
+  make safeUrl := safeGithubUrl(url)
+  # js: if (!safeUrl) return;
+  make link := element("a", secondary ? "action-link secondary" : "action-link", label)
+  # js: link.href = safeUrl;
+  # js: link.target = "_blank";
+  # js: link.rel = "noopener noreferrer";
+  # js: card.querySelector(".actions").append(link);
+}
+
+craft addLocalAction(card, label, url) {
+  make link := element("a", "action-link", label)
+  # js: link.href = url;
+  # js: card.querySelector(".actions").append(link);
+}
+
+craft makeCard(product, profile) {
+  make card := element("article", "target-card")
+  # js: card.append(element("span", "tag " + (
+    # js: profile.support === "available" ? "available" :
+    # js: profile.support === "experimental" ? "experimental" :
+    # js: profile.support === "unsupported" ? "unsupported" : "pending"
+  # js: ), statusLabel(profile)));
+  # js: card.append(element("p", "eyebrow", product.name));
+  # js: card.append(element("h3", "", profile.name));
+  make details := profile.limitations || []
+  # js: details.forEach(function (item) {
+    # js: card.append(element("p", "", item));
+  # js: });
+  # js: card.append(element("div", "actions"));
+  yield card
+}
+
+craft fetchReleases(url) {
+  make response := await fetch(url, {
+    # js: headers: { "Accept": "application/vnd.github+json" },
+    # js: cache: "no-store"
+  # js: });
+  # js: if (!response.ok) throw new Error("GitHub Releases вернул HTTP " + response.status);
+  make releases := await response.json()
+  # js: if (!Array.isArray(releases)) throw new Error("GitHub Releases вернул неожиданный формат");
+  yield releases
+}
+
+craft findReleaseAsset(releases, profile) {
+  make matcher := new RegExp(profile.release_asset_pattern)
+  # js: for (const release of releases) {
+    # js: if (release.draft || release.prerelease) continue;
+    make asset := (release.assets || []).find(function (item) {
+      yield matcher.test(item.name)
+    # js: });
+    # js: if (!asset) continue;
+    make checksumConfig := profile.checksum || {}
+    make checksumName := checksumConfig.mode === "sidecar"
+      # js: ? asset.name + (checksumConfig.suffix || "")
+      # js: : checksumConfig.asset;
+    make checksum := (release.assets || []).find(function (item) {
+      yield item.name === checksumName
+    # js: });
+    yield { release: release, asset: asset, checksum: checksum || nothing }
+  }
+  yield nothing
+}
+
+craft showExpectedDigest(asset) {
+  make digest := typeof asset.digest === "string" && asset.digest.startsWith("sha256:")
+    # js: ? asset.digest.slice(7).toLowerCase() : null;
+  # js: if (!digest || !/^[a-f0-9]{64}$/.test(digest)) {
+    # js: expectedArtifact = null;
+    # js: expectedDigestNode.textContent = "GitHub не предоставил SHA-256 в метаданных этого файла. Для проверки используйте Python CLI с release checksum.";
+    yield nothing
+  }
+  # js: expectedArtifact = { name: asset.name, digest: digest };
+  # js: expectedDigestNode.textContent = "GitHub SHA-256 · " + asset.name + ": " + digest;
+  # js: verifyButton.disabled = !selectedFile;
+}
+
+craft renderUnavailable(card, message) {
+  # js: card.append(element("p", "", message));
+}
+
+craft renderImageProfile(card, match) {
+  # js: if (!match) {
+    # js: renderUnavailable(card, "Совместимый образ с контрольной суммой не найден среди опубликованных стабильных релизов.");
+    yield nothing
+  }
+  make releaseUrl := safeGithubUrl(match.release.html_url)
+  make assetUrl := safeGithubUrl(match.asset.browser_download_url)
+  make checksumUrl := safeGithubUrl(match.checksum.browser_download_url)
+  # js: if (releaseUrl) addAction(card, "Релиз " + match.release.tag_name, releaseUrl, true);
+  # js: if (assetUrl) addAction(card, "Скачать образ .zst", assetUrl, false);
+  # js: if (checksumUrl) addAction(card, "Файл SHA-256", checksumUrl, true);
+  # js: card.append(element("p", "", "Дата релиза: " +
+    # js: (match.release.published_at ? match.release.published_at.slice(0, 10) : "не указана") +
+    # js: ". Файл: " + match.asset.name + "."));
+  # js: showExpectedDigest(match.asset);
+}
+
+craft renderPwaProfile(card, profile) {
+  # js: addLocalAction(card, "Открыть DAK ANTHEM", profile.entry_url);
+  # js: card.append(element("p", "", "Добавьте веб-приложение на главный экран средствами браузера. На iPhone это не замена iOS и не вторая загружаемая ОС."));
+}
+
+craft renderAndroidProfile(card, profile, releases) {
+  make match := findReleaseAsset(releases, profile)
+  # js: if (!match || !match.checksum) {
+    # js: renderUnavailable(card, "Подписанный APK пока не опубликован в GitHub Releases. Не подменяем его debug-сборкой из CI.");
+    # js: addAction(card, "Открыть workflow релиза", profile.build_workflow_url, true);
+    # js: addAction(card, "Посмотреть релизы", "https://github.com/Ivan-VHS/DAK/releases", true);
+    yield nothing
+  }
+  make url := safeGithubUrl(match.asset.browser_download_url)
+  # js: if (url) addAction(card, "Скачать Android APK", url, false);
+  # js: showExpectedDigest(match.asset);
+}
+
+craft renderUnsupported(card) {
+  # js: renderUnavailable(card, "Нативная прошивка телефона сейчас не поддерживается. Нужны точная модель, устройство-зависимые ядро/драйверы, recovery и проверенная цепочка загрузки.");
+  # js: addAction(card, "План портирования", "https://github.com/Ivan-VHS/DAK/tree/main/mobile-os", true);
+}
+
+craft initialize() {
+  # js: try {
+    make response := await fetch(CATALOG_URL, { cache: "no-store" })
+    # js: if (!response.ok) throw new Error("Каталог вернул HTTP " + response.status);
+    make catalog := await response.json()
+    make releases := await fetchReleases(catalog.releases_api_url)
+    # js: targetList.replaceChildren();
+    # js: for (const product of catalog.products) {
+      # js: for (const profile of product.profiles) {
+        make card := makeCard(product, profile)
+        # js: if (profile.delivery === "image-download") {
+          # js: renderImageProfile(card, findReleaseAsset(releases, profile));
+        # js: } else if (profile.delivery === "pwa") {
+          # js: renderPwaProfile(card, profile);
+        # js: } else if (profile.delivery === "android-apk") {
+          # js: renderAndroidProfile(card, profile, releases);
+        # js: } else {
+          # js: renderUnsupported(card);
+        }
+        # js: targetList.append(card);
+      }
+    }
+    # js: releaseState.textContent = "Каталог обновлён · " + releases.length + " релизов проверено";
+  # js: } catch (error) {
+    # js: releaseState.textContent = "Не удалось обновить релизы";
+    # js: targetList.replaceChildren(element("article", "target-card", String(error.message || error)));
+  }
+}
+
+# js: fileInput.addEventListener("change", function () {
+  # js: selectedFile = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  # js: verifyButton.disabled = !selectedFile || !expectedArtifact;
+  # js: verifyResult.className = "verify-result";
+  # js: verifyResult.textContent = selectedFile
+    # js: ? "Выбран файл: " + selectedFile.name + " (" + selectedFile.size.toLocaleString("ru-RU") + " байт)."
+    # js: : "Файл ещё не выбран.";
+# js: });
+
+# js: verifyButton.addEventListener("click", async function () {
+  # js: if (!selectedFile || !expectedArtifact) return;
+  # js: if (selectedFile.name !== expectedArtifact.name) {
+    # js: verifyResult.className = "verify-result fail";
+    # js: verifyResult.textContent = "Имя файла не совпадает с ожидаемым релизным артефактом.";
+    yield nothing
+  }
+  # js: if (selectedFile.size > MAX_BROWSER_VERIFY_BYTES) {
+    # js: verifyResult.className = "verify-result fail";
+    # js: verifyResult.textContent = "Файл больше 128 МиБ. Для потоковой проверки используйте tools/dak_device_loader.py.";
+    yield nothing
+  }
+  # js: verifyButton.disabled = true;
+  # js: verifyResult.className = "verify-result";
+  # js: verifyResult.textContent = "Вычисляем SHA-256…";
+  # js: try {
+    make bytes := await selectedFile.arrayBuffer()
+    make digestBytes := await crypto.subtle.digest("SHA-256", bytes)
+    make actual := Array.from(new Uint8Array(digestBytes)).map(function (value) {
+      yield value.toString(16).padStart(2, "0")
+    # js: }).join("");
+    make good := actual === expectedArtifact.digest
+    # js: verifyResult.className = "verify-result " + (good ? "ok" : "fail");
+    # js: verifyResult.textContent = good
+      # js: ? "SHA-256 совпадает с дайджестом GitHub Releases."
+      # js: : "SHA-256 НЕ совпадает. Не используйте этот файл.";
+  # js: } catch (error) {
+    # js: verifyResult.className = "verify-result fail";
+    # js: verifyResult.textContent = "Не удалось проверить файл: " + (error.message || error);
+  # js: } finally {
+    # js: verifyButton.disabled = false;
+  }
+# js: });
+
+# js: initialize();

@@ -1,0 +1,150 @@
+# Reaper Studio Qt Bridge Contract v1.
+# Reaper emits typed intent and owns application state/policy.
+# A Qt host renders, forwards native input/accessibility and reports OS evidence.
+# No raw pointers, arbitrary source code or host-side application state machines.
+
+export make STUDIO_QT_BRIDGE_SCHEMA := "reaper.studio.qt-bridge.v1"
+export make STUDIO_QT_BRIDGE_VERSION := 1
+
+export craft studio_qtb_text_valid(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+
+export craft studio_qtb_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value or value < minimum or value > maximum { yield false }
+    yield value % 1 == 0
+}
+
+export craft studio_qtb_payload_valid(payload) {
+    when kind(payload) != "list" or size(payload) > 16 { yield false }
+    each item in payload {
+        when kind(item) != "text" and kind(item) != "number" and kind(item) != "boolean" {
+            yield false
+        }
+        when kind(item) == "text" and size(item) > 4096 { yield false }
+        when kind(item) == "number" and item != item { yield false }
+    }
+    yield true
+}
+
+export craft studio_qtb_capability_for(operation) {
+    when operation == "window.create" { yield "host.window.create" }
+    when operation == "window.show" { yield "host.window.show" }
+    when operation == "window.hide" { yield "host.window.hide" }
+    when operation == "window.close" { yield "host.window.close" }
+    when operation == "window.set_geometry" { yield "host.window.geometry" }
+    when operation == "window.restore" { yield "host.window.restore" }
+    when operation == "window.focus" { yield "host.window.focus" }
+    when operation == "window.set_accessibility" { yield "host.accessibility.publish" }
+    when operation == "display.query" { yield "host.display.query" }
+    when operation == "screen.capture" { yield "host.screen.capture" }
+    yield ""
+}
+
+# Request: [schema, request_id, sequence, session_id, window_id,
+#           operation, bounded_scalar_payload, required_capability].
+export craft studio_qtb_request_valid(request) {
+    when kind(request) != "list" or size(request) != 8 { yield false }
+    when request[0] != STUDIO_QT_BRIDGE_SCHEMA { yield false }
+    when not studio_qtb_text_valid(request[1]) or not studio_qtb_text_valid(request[3]) { yield false }
+    when not studio_qtb_integer_between(request[2], 1, 9007199254740991) { yield false }
+    when kind(request[4]) != "text" { yield false }
+    when not contains([
+        "window.create", "window.show", "window.hide", "window.close",
+        "window.set_geometry", "window.restore", "window.focus",
+        "window.set_accessibility", "display.query", "screen.capture"
+    ], request[5]) { yield false }
+    when not studio_qtb_payload_valid(request[6]) { yield false }
+    when not studio_qtb_text_valid(request[7]) { yield false }
+    when request[7] != studio_qtb_capability_for(request[5]) { yield false }
+    when request[5] != "window.create" and request[5] != "display.query" and
+         request[5] != "screen.capture" and not studio_qtb_text_valid(request[4]) {
+        yield false
+    }
+    yield true
+}
+
+export craft studio_qtb_confirmation_required(operation) {
+    yield operation == "window.close" or operation == "screen.capture"
+}
+
+export craft studio_qtb_request_decision(request, grants, confirmed) {
+    when not studio_qtb_request_valid(request) { yield "deny-invalid-request" }
+    when kind(grants) != "list" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when not contains(grants, request[7]) { yield "deny-capability" }
+    when studio_qtb_confirmation_required(request[5]) and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "prepare-qt-host-request"
+}
+
+# Event: [schema, sequence, window_id, event_name, scalar_payload].
+# Sequence is monotonically increasing per authenticated host endpoint.
+export craft studio_qtb_event_valid(event) {
+    when kind(event) != "list" or size(event) != 5 { yield false }
+    when event[0] != STUDIO_QT_BRIDGE_SCHEMA { yield false }
+    when not studio_qtb_integer_between(event[1], 1, 9007199254740991) { yield false }
+    when kind(event[2]) != "text" { yield false }
+    when not contains([
+        "window.created", "window.closed", "window.focused",
+        "window.geometry_changed", "window.screen_changed", "window.dpi_changed",
+        "display.added", "display.removed", "display.orientation_changed",
+        "display.refresh_rate_changed", "input.key", "input.pointer",
+        "accessibility.action", "renderer.frame_presented", "renderer.frame_failed"
+    ], event[3]) { yield false }
+    when not studio_qtb_payload_valid(event[4]) { yield false }
+    yield true
+}
+
+export craft studio_qtb_event_decision(last_sequence, event) {
+    when not studio_qtb_integer_between(last_sequence, 0, 9007199254740991) {
+        yield ["ERR", "invalid endpoint sequence"]
+    }
+    when not studio_qtb_event_valid(event) { yield ["ERR", "invalid Qt host event"] }
+    when event[1] <= last_sequence { yield ["ERR", "replayed or stale host event"] }
+    yield ["OK", event[1]]
+}
+
+# Response: [schema, request_id, status, window_id, scalar_payload].
+export craft studio_qtb_response_valid(response) {
+    when kind(response) != "list" or size(response) != 5 { yield false }
+    when response[0] != STUDIO_QT_BRIDGE_SCHEMA { yield false }
+    when not studio_qtb_text_valid(response[1]) { yield false }
+    when not contains(["ok", "denied", "unavailable", "invalid", "failed"], response[2]) { yield false }
+    when kind(response[3]) != "text" { yield false }
+    yield studio_qtb_payload_valid(response[4])
+}
+
+# Accessibility node: [stable_id, role, accessible_name, focusable, enabled].
+export craft studio_qtb_accessibility_node_valid(node) {
+    when kind(node) != "list" or size(node) != 5 { yield false }
+    when not studio_qtb_text_valid(node[0]) or not studio_qtb_text_valid(node[2]) { yield false }
+    when not contains([
+        "window", "group", "button", "checkbox", "textbox", "list",
+        "listitem", "menu", "menuitem", "slider", "tab", "tabpanel",
+        "status", "alert", "tree", "treeitem", "toolbar"
+    ], node[1]) { yield false }
+    when kind(node[3]) != "boolean" or kind(node[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft studio_qtb_window_transition_valid(current_state, next_state) {
+    when current_state == "uncreated" and next_state == "created" { yield true }
+    when current_state == "created" and (next_state == "visible" or next_state == "hidden" or next_state == "closing") { yield true }
+    when current_state == "hidden" and (next_state == "visible" or next_state == "closing") { yield true }
+    when current_state == "visible" and (next_state == "hidden" or next_state == "closing") { yield true }
+    when current_state == "closing" and next_state == "closed" { yield true }
+    yield false
+}
+
+export craft studio_qtb_bridge_report() {
+    yield [
+        STUDIO_QT_BRIDGE_SCHEMA,
+        STUDIO_QT_BRIDGE_VERSION,
+        "typed_request_response_event_protocol",
+        "no_raw_pointers_or_code_payloads",
+        "reaper_owns_application_state"
+    ]
+}

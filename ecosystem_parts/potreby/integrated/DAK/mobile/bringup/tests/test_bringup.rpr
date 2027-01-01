@@ -1,0 +1,160 @@
+# Converted from Python: integrated/DAK/mobile/bringup/tests/test_bringup.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from bringup import BringupError, append_audit_record, load_json_object, load_profile, make_dry_run_plan, validate_bundle, validate_device_facts
+make DEVICE := {"vendor": "Fixture Labs", "model": "Fixture Phone One", "codename": "fixture-one", "board_revision": "rev-a", "soc_vendor": "Fixture Silicon", "soc_model": "FS-1", "soc_revision": "r1"}
+# class BringupTests(unittest.TestCase)
+craft BringupTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / "images")["mkdir"]()
+    make image := "b'DAK ANTHEM fixture image; not bootable'"
+    make _ := ((self["root"] / "images") / "boot.img")["write_bytes"](image)
+    # py-assign: self.profile = {'id': 'fixture-phone-one-rev-a', 'status': 'test-only', 'manifest_public_key_sha256': None, 'device': DEVICE, 'boot': {'requires_unlocked': True, 'min_battery_percent': 50, 'recovery_required': True, 'rollback_floor': 2}, 'partitions': {'boot': {'capacity_bytes': 1024 * 1024}, 'vendor_boot': {'capacity_bytes': 2 * 1024 * 1024}}}
+    change _tmp_assign := {"id": "fixture-phone-one-rev-a", "status": "test-only", "manifest_public_key_sha256": nothing, "device": DEVICE, "boot": {"requires_unlocked": true, "min_battery_percent": 50, "recovery_required": true, "rollback_floor": 2}, "partitions": {"boot": {"capacity_bytes": (1024 * 1024)}, "vendor_boot": {"capacity_bytes": ((2 * 1024) * 1024)}}}
+    # py-assign: self.profiles_path = self.root / 'profiles.json'
+    change _tmp_assign := (self["root"] / "profiles.json")
+    make _ := self["write_json"](self["profiles_path"], {"schema_version": "1.0", "profiles": [self["profile"]]})
+    # py-assign: self.manifest_path = self.root / 'manifest.json'
+    change _tmp_assign := (self["root"] / "manifest.json")
+    make _ := self["write_json"](self["manifest_path"], {"schema_version": "1.0", "product": "DAK ANTHEM", "build_id": "fixture-build-0001", "target_profile_id": self["profile"]["id"], "rollback_index": 2, "images": [{"partition": "boot", "file": "images/boot.img", "size_bytes": len(image), "sha256": hashlib["sha256"](image)["hexdigest"](), "order": 10}]})
+    # py-assign: self.facts_path = self.root / 'device-facts.json'
+    change _tmp_assign := (self["root"] / "device-facts.json")
+    make _ := self["write_json"](self["facts_path"], {"schema_version": "1.0", "device": DEVICE, "bootloader": {"state": "unlocked"}, "rollback_floor": 2, "battery_percent": 85, "recovery_available": true, "transport": "usb"})
+}
+
+craft BringupTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+# @staticmethod
+craft BringupTests__write_json(path, value) {
+    make _ := path["write_text"](json["dumps"](value, 2), "utf-8")
+}
+
+craft BringupTests__profile_for_test(self) {
+    yield load_profile(self["profiles_path"], self["profile"]["id"], true)
+}
+
+craft BringupTests__test_test_profile_requires_explicit_flag(self) {
+    # py-with: self.assertRaisesRegex(BringupError, 'test_only_profile')
+    make _ := load_profile(self["profiles_path"], self["profile"]["id"])
+    make profile := self["profile_for_test"]()
+    make _ := self["assertEqual"](profile["status"], "test-only")
+}
+
+craft BringupTests__test_empty_production_registry_refuses_every_device(self) {
+    make empty := (self["root"] / "empty-profiles.json")
+    make _ := self["write_json"](empty, {"schema_version": "1.0", "profiles": []})
+    # py-with: self.assertRaisesRegex(BringupError, 'device_profile_not_allowlisted')
+    make _ := load_profile(empty, self["profile"]["id"])
+}
+
+craft BringupTests__test_exact_bundle_hash_and_size_are_verified(self) {
+    make profile := self["profile_for_test"]()
+    make summary := validate_bundle(self["manifest_path"], profile)
+    make _ := self["assertEqual"](summary["build_id"], "fixture-build-0001")
+    make _ := self["assertEqual"](summary["images"][0]["partition"], "boot")
+    make _ := self["assertEqual"](len(summary["manifest_sha256"]), 64)
+    make _ := ((self["root"] / "images") / "boot.img")["write_bytes"]("b'tampered'")
+    # py-with: self.assertRaisesRegex(BringupError, 'image_size_mismatch')
+    make _ := validate_bundle(self["manifest_path"], profile)
+}
+
+craft BringupTests__test_path_traversal_and_protected_partitions_are_rejected(self) {
+    make profile := self["profile_for_test"]()
+    make manifest := json["loads"](self["manifest_path"]["read_text"]("utf-8"))
+    # py-assign: manifest['images'][0]['file'] = '../outside.img'
+    vary _tmp_assign := "../outside.img"
+    make _ := self["write_json"](self["manifest_path"], manifest)
+    # py-with: self.assertRaisesRegex(BringupError, 'safe_relative_path')
+    make _ := validate_bundle(self["manifest_path"], profile)
+    # py-assign: manifest['images'][0]['file'] = 'images/boot.img'
+    change _tmp_assign := "images/boot.img"
+    # py-assign: manifest['images'][0]['partition'] = 'persist'
+    change _tmp_assign := "persist"
+    make _ := self["write_json"](self["manifest_path"], manifest)
+    # py-with: self.assertRaisesRegex(BringupError, 'protected_partition')
+    make _ := validate_bundle(self["manifest_path"], profile)
+}
+
+craft BringupTests__test_preflight_rejects_mismatch_lock_low_power_and_rollback(self) {
+    make profile := self["profile_for_test"]()
+    make bundle := validate_bundle(self["manifest_path"], profile)
+    make facts := json["loads"](self["facts_path"]["read_text"]("utf-8"))
+    # py-assign: facts['device']['board_revision'] = 'rev-b'
+    vary _tmp_assign := "rev-b"
+    make _ := self["write_json"](self["facts_path"], facts)
+    # py-with: self.assertRaisesRegex(BringupError, 'device_identity_mismatch')
+    make _ := validate_device_facts(self["facts_path"], profile, bundle)
+    # py-assign: facts['device'] = DEVICE
+    change _tmp_assign := DEVICE
+    # py-assign: facts['bootloader']['state'] = 'locked'
+    change _tmp_assign := "locked"
+    make _ := self["write_json"](self["facts_path"], facts)
+    # py-with: self.assertRaisesRegex(BringupError, 'bootloader_not_verified_unlocked')
+    make _ := validate_device_facts(self["facts_path"], profile, bundle)
+    # py-assign: facts['bootloader']['state'] = 'unlocked'
+    change _tmp_assign := "unlocked"
+    # py-assign: facts['battery_percent'] = 20
+    change _tmp_assign := 20
+    make _ := self["write_json"](self["facts_path"], facts)
+    # py-with: self.assertRaisesRegex(BringupError, 'battery_below')
+    make _ := validate_device_facts(self["facts_path"], profile, bundle)
+    # py-assign: facts['battery_percent'] = 85
+    change _tmp_assign := 85
+    # py-assign: facts['rollback_floor'] = 3
+    change _tmp_assign := 3
+    make _ := self["write_json"](self["facts_path"], facts)
+    # py-with: self.assertRaisesRegex(BringupError, 'anti_rollback')
+    make _ := validate_device_facts(self["facts_path"], profile, bundle)
+}
+
+craft BringupTests__test_dry_run_never_claims_or_performs_device_writes(self) {
+    make profile := self["profile_for_test"]()
+    make bundle := validate_bundle(self["manifest_path"], profile)
+    make device_check := validate_device_facts(self["facts_path"], profile, bundle)
+    make plan := make_dry_run_plan(bundle, device_check)
+    make _ := self["assertFalse"](plan["writes_performed"])
+    make _ := self["assertFalse"](plan["flash_commands_generated"])
+    make _ := self["assertFalse"](plan["protected_storage_touched"])
+    make _ := self["assertFalse"](plan["manifest_signature_verified"])
+    make audit_path := ((self["root"] / "out") / "audit.jsonl")
+    make saved_path := append_audit_record(audit_path, bundle, plan)
+    make _ := self["assertTrue"](Path(saved_path)["is_file"]())
+    make event := json["loads"](audit_path["read_text"]("utf-8")["strip"]())
+    make _ := self["assertEqual"](event["event"], "dak_anthem_mobile_dry_run")
+    make _ := self["assertFalse"](event["writes_performed"])
+    make _ := self["assertNotIn"]("serial", event)
+}
+
+craft BringupTests__test_supported_profile_requires_a_pinned_detached_signature(self) {
+    make production := dict(self["profile"])
+    # py-assign: production['status'] = 'supported'
+    vary _tmp_assign := "supported"
+    # py-assign: production['manifest_public_key_sha256'] = '0' * 64
+    change _tmp_assign := ("0" * 64)
+    make _ := self["write_json"](self["profiles_path"], {"schema_version": "1.0", "profiles": [production]})
+    make profile := load_profile(self["profiles_path"], production["id"])
+    # py-with: self.assertRaisesRegex(BringupError, 'manifest_signature_and_public_key_required')
+    make _ := validate_bundle(self["manifest_path"], profile)
+}
+
+craft BringupTests__test_duplicate_json_keys_are_rejected(self) {
+    make duplicate := (self["root"] / "duplicate.json")
+    make _ := duplicate["write_text"]("{\"schema_version\":\"1.0\",\"schema_version\":\"2.0\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(BringupError, 'duplicate_key')
+    make _ := load_json_object(duplicate)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

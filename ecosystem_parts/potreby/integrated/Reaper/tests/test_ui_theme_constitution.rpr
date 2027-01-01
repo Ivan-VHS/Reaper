@@ -1,0 +1,80 @@
+# Converted from Python: integrated/Reaper/tests/test_ui_theme_constitution.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.ui_theme import PALETTES, contrast_ratio, palette_for, resolve_theme, next_theme_mode, canonical_theme_mode
+# class UiThemeConstitutionTests(unittest.TestCase)
+craft UiThemeConstitutionTests__test_semantic_tokens_exist_in_both_palettes(self) {
+    make required := ["bg", "surface", "elevated", "fg", "secondary", "muted", "blue", "blue_hover", "on_blue", "red", "red_hover", "on_red", "border", "focus", "selection", "selection_fg", "disabled"]
+    each palette in PALETTES["values"]() {
+        make _ := self["assertTrue"](required["issubset"](palette))
+    }
+}
+
+craft UiThemeConstitutionTests__test_primary_text_and_actions_have_readable_contrast(self) {
+    each palette in PALETTES["values"]() {
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["fg"], palette["bg"]), 7.0)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_blue"], palette["blue"]), 4.5)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_red"], palette["red"]), 4.5)
+    }
+}
+
+craft UiThemeConstitutionTests__test_legacy_theme_labels_normalize_to_two_modes(self) {
+    make _ := self["assertEqual"](canonical_theme_mode("mora"), "dark")
+    make _ := self["assertEqual"](canonical_theme_mode("night"), "dark")
+    make _ := self["assertEqual"](canonical_theme_mode("dawn"), "light")
+    make _ := self["assertEqual"](canonical_theme_mode("sunset"), "light")
+    make _ := self["assertEqual"](set(PALETTES), ["light", "dark"])
+}
+
+craft UiThemeConstitutionTests__test_invalid_color_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := contrast_ratio("blue", "#FFFFFF")
+}
+
+craft UiThemeConstitutionTests__test_legacy_theme_resolution_remains_supported(self) {
+    make _ := self["assertEqual"](palette_for("system", true)["mode"], "dark")
+    make _ := self["assertEqual"](palette_for("system", false)["mode"], "light")
+}
+
+craft UiThemeConstitutionTests__test_reaper_profiles_keep_product_and_status_colors_distinct(self) {
+    make light := palette_for("light")
+    make dark := palette_for("dark")
+    make mora := palette_for("mora")
+    make _ := self["assertEqual"](light["blue"], "#0039A6")
+    make _ := self["assertEqual"](light["red"], "#B51A10")
+    make _ := self["assertEqual"](light["brand"], light["blue"])
+    make _ := self["assertEqual"](dark["brand"], dark["blue"])
+    make _ := self["assertEqual"](dark["error"], dark["red"])
+    make _ := self["assertEqual"](mora["brand"], "#FFD700")
+    make _ := self["assertEqual"](mora["red"], "#FF8179")
+    make _ := self["assertNotEqual"](mora["warning"], mora["error"])
+    each palette in [light, dark, mora] {
+        make _ := self["assertNotEqual"](palette["brand"], palette["error"])
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_brand"], palette["brand"]), 4.5)
+    }
+}
+
+craft UiThemeConstitutionTests__test_focus_and_supporting_text_have_semantic_contrast(self) {
+    each palette in PALETTES["values"]() {
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["focus"], palette["bg"]), 3.0)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["muted"], palette["bg"]), 4.5)
+    }
+}
+
+craft UiThemeConstitutionTests__test_mora_environment_mode_resolves_before_saved_default(self) {
+    make _ := self["assertEqual"](resolve_theme("light", "mora"), "light")
+    make _ := self["assertEqual"](resolve_theme("dark", "dawn"), "dark")
+    make _ := self["assertEqual"](resolve_theme("mora", "light"), "dark")
+}
+
+craft UiThemeConstitutionTests__test_mora_toggle_stays_within_two_appearance_modes(self) {
+    make _ := self["assertEqual"](next_theme_mode("light"), "dark")
+    make _ := self["assertEqual"](next_theme_mode("dark"), "light")
+    make _ := self["assertEqual"](next_theme_mode("mora"), "light")
+    make _ := self["assertEqual"](next_theme_mode("dawn"), "dark")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

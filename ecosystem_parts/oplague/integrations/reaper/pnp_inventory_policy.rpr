@@ -1,0 +1,108 @@
+# Reaper-owned policy for normalized Windows PnP observations.
+# PowerShell/CIM remains the read-only OS adapter. This module only validates
+# normalized data and admits inventory/report operations; it grants no mutation.
+
+export make OPLAGUE_PNP_POLICY_SCHEMA := "oplag.reaper-pnp-policy.v1"
+
+craft pnp_text_valid(value, maximum, allow_empty) {
+    when kind(value) != "text" or size(value) > maximum {
+        yield false
+    }
+    when not allow_empty and size(value) == 0 {
+        yield false
+    }
+    yield true
+}
+
+craft pnp_id_list_valid(values) {
+    when kind(values) != "list" or size(values) > 512 {
+        yield false
+    }
+    each value in values {
+        when not pnp_text_valid(value, 4096, false) or trim(value) != value {
+            yield false
+        }
+    }
+    yield true
+}
+
+craft pnp_device_valid(device) {
+    when kind(device) != "list" or size(device) != 5 {
+        yield false
+    }
+    when not pnp_text_valid(device[0], 1024, false) or
+         not pnp_text_valid(device[1], 2048, true) or
+         trim(device[1]) != device[1] or
+         kind(device[2]) != "boolean" or
+         not pnp_id_list_valid(device[3]) or
+         not pnp_id_list_valid(device[4]) {
+        yield false
+    }
+    yield true
+}
+
+craft pnp_inventory_decision(devices) {
+    when kind(devices) != "list" {
+        yield ["DENY", "RPR-PNP-0001", "inventory must be a list"]
+    }
+    when size(devices) > 100000 {
+        yield ["DENY", "RPR-PNP-0002", "inventory exceeds the device limit"]
+    }
+
+    vary seen_instance_ids := []
+    each device in devices {
+        when not pnp_device_valid(device) {
+            yield ["DENY", "RPR-PNP-0003", "device descriptor is invalid"]
+        }
+        when device[1] != "" {
+            make canonical_id := upper(device[1])
+            when contains(seen_instance_ids, canonical_id) {
+                yield ["DENY", "RPR-PNP-0004", "duplicate PnP instance id"]
+            }
+            change seen_instance_ids := push(seen_instance_ids, canonical_id)
+        }
+    }
+    yield ["ALLOW_READ_ONLY", size(devices), size(seen_instance_ids)]
+}
+
+# Positive and negative fixtures mirror normalize_pnp_devices() boundaries.
+make inventory_valid := [
+    ["Network Adapter", "PCI\\VEN_1234&DEV_5678", true,
+        ["PCI\\VEN_1234&DEV_5678"], ["PCI\\VEN_1234"]],
+    ["USB Keyboard", "USB\\VID_1234&PID_5678", false,
+        ["USB\\VID_1234&PID_5678"], []]
+]
+make inventory_duplicate_id := [
+    ["Network Adapter", "PCI\\VEN_1234", true, [], []],
+    ["Renamed Adapter", "pci\\ven_1234", true, [], []]
+]
+make inventory_bad_ids := [
+    ["Network Adapter", "PCI\\VEN_1234", true, "not-a-list", []]
+]
+make inventory_bad_shape := [
+    ["Network Adapter", "PCI\\VEN_1234", true, [], [], "unexpected"]
+]
+make inventory_bad_present := [
+    ["Network Adapter", "PCI\\VEN_1234", "true", [], []]
+]
+make inventory_bad_name := [
+    ["", "PCI\\VEN_1234", true, [], []]
+]
+
+make valid_result := pnp_inventory_decision(inventory_valid)
+make duplicate_result := pnp_inventory_decision(inventory_duplicate_id)
+make ids_result := pnp_inventory_decision(inventory_bad_ids)
+make shape_result := pnp_inventory_decision(inventory_bad_shape)
+make present_result := pnp_inventory_decision(inventory_bad_present)
+make name_result := pnp_inventory_decision(inventory_bad_name)
+
+assert(valid_result[0] == "ALLOW_READ_ONLY", "normalized PnP inventory should be admitted")
+assert(valid_result[1] == 2, "inventory count must be retained")
+assert(valid_result[2] == 2, "non-empty instance ids must be counted")
+assert(duplicate_result[1] == "RPR-PNP-0004", "case-insensitive duplicate ids must be rejected")
+assert(ids_result[1] == "RPR-PNP-0003", "malformed id arrays must be rejected")
+assert(shape_result[1] == "RPR-PNP-0003", "unexpected descriptor fields must be rejected")
+assert(present_result[1] == "RPR-PNP-0003", "present flag must remain boolean")
+assert(name_result[1] == "RPR-PNP-0003", "empty device names must be rejected")
+
+emit "OPLAGUE_REAPER_PNP_INVENTORY:PASS"

@@ -1,0 +1,16 @@
+# Shot: [shot_id, title, sequence_id, start_frame, end_frame].
+export craft shot_valid(shot) {
+    when kind(shot) != "list" or size(shot) != 5 { yield false }
+    when kind(shot[0]) != "text" or size(trim(shot[0])) == 0 { yield false }
+    when kind(shot[1]) != "text" or size(trim(shot[1])) == 0 { yield false }
+    when kind(shot[2]) != "text" or size(trim(shot[2])) == 0 { yield false }
+    when kind(shot[3]) != "number" or kind(shot[4]) != "number" { yield false }
+    when shot[3] < 0 or shot[4] <= shot[3] { yield false }
+    when shot[3] % 1 != 0 or shot[4] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft shot_duration_frames(shot) {
+    when not shot_valid(shot) { yield -1 }
+    yield shot[4] - shot[3]
+}

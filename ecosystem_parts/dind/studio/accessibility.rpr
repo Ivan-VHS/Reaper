@@ -1,0 +1,30 @@
+# Accessibility and motion policy for the native host renderer.
+export craft accessibility_contract() {
+    yield [
+        ["keyboard-first", true, "Every primary operation has a discoverable keyboard path."],
+        ["visible-focus", true, "Focus indication is not conveyed by color alone."],
+        ["reduced-motion", true, "Nonessential transitions can be disabled."],
+        ["contrast", true, "Text and controls are checked against contrast targets."],
+        ["scalable-ui", true, "Panels and text scale without clipping critical controls."],
+        ["screen-reader-labels", true, "Icon-only actions receive accessible names."],
+        ["status-announcements", true, "Render and generation states expose text status."],
+        ["non-color-status", true, "Warnings and errors include words or symbols."]
+    ]
+}
+
+export craft accessibility_contract_valid() {
+    each requirement in accessibility_contract() {
+        when kind(requirement) != "list" or size(requirement) != 3 { yield false }
+        when requirement[1] != true { yield false }
+    }
+    yield true
+}
+
+export craft responsive_profiles() {
+    yield [
+        ["wide", 1440, "full-shell"],
+        ["compact", 1100, "collapsible-side-rails"],
+        ["narrow", 820, "single-primary-panel"],
+        ["minimum", 640, "viewer-first"]
+    ]
+}

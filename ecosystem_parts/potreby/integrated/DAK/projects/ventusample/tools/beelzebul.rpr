@@ -1,0 +1,634 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/beelzebul.py
+# Target language: Reaper (.rpr)
+
+# Beelzebul 66-rule repository scanner. Standard library only; read-only.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ast
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unicodedata
+# py-import: from collections import Counter, defaultdict
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY_PATH := ((ROOT / "security") / "beelzebul.v1.json")
+make TEXT_SUFFIXES := [".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".kt", ".rs", ".go", ".cs", ".swift", ".sh", ".ps1", ".bat", ".cmd", ".yml", ".yaml", ".json", ".jsonc", ".tsv", ".toml", ".ini", ".cfg", ".conf", ".xml", ".html", ".css", ".scss", ".md", ".mdx", ".rst", ".txt", ".properties", ".cmake", ".gradle", ".sql", ".graphql", ".proto", ".qcs", ".rpr", ".lua", ".make"]
+make TEXT_NAMES := [".env", ".env.example", ".gitignore", ".gitattributes", ".editorconfig", "Dockerfile", "Makefile", "CMakeLists.txt", "requirements.txt", "CODEOWNERS", "LICENSE", "SECURITY.md"]
+make SOURCE_SUFFIXES := [".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".kt", ".rs", ".go", ".cs", ".swift", ".sh", ".ps1", ".sql", ".lua"]
+make SOURCE_DIRS := ["src", "include", "reaper", "oplague", "language", "selfhost"]
+make NEVER_SUPPRESS := ["A-02", "A-04", "A-06", "A-10", "A-13", "Y-04", "Q-13", "O-02"]
+make SEVERITY_WEIGHT := {"critical": 25, "high": 12, "medium": 5, "low": 2, "info": 1}
+# class PolicyError(ValueError)
+# Invalid or internally inconsistent security policy.
+# class Finding
+# py-ann: rule_id: str
+# py-ann: severity: str
+# py-ann: enforcement: str
+# py-ann: path: str
+# py-ann: line: int | None
+# py-ann: message: str
+# py-ann: remediation: str
+craft Finding__to_dict(self) {
+    yield asdict(self)
+}
+
+craft _unique_pairs(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise PolicyError(f'duplicate JSON property: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"), _unique_pairs, "lambda value: (_ for _ in ()).throw(PolicyError(f'non-finite JSON constant: {value}'))")
+    # py-except OSError
+    # py-stmt: raise PolicyError(f'cannot read {path}: {exc}') from exc
+    # py-except json.JSONDecodeError
+    # py-stmt: raise PolicyError(f'invalid JSON policy: {exc}') from exc
+}
+
+craft _validate_exceptions(policy) {
+    make now := datetime["now"](timezone["utc"])
+    make known := "{rule['id']: rule for rule in policy['rules']}"
+    make seen := set()
+    each item in policy["get"]("exceptions", []) {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise PolicyError('each exception must be an object')
+        }
+        # py-assign: rule_id, rel = (item.get('rule_id'), item.get('path'))
+        vary _tmp_assign := [item["get"]("rule_id"), item["get"]("path")]
+        make rule_id := _tmp_assign[0]
+        make rel := _tmp_assign[1]
+        if ((not (rule_id in known)) or (not isinstance(rel, str)) or (not rel)) {
+            # py-stmt: raise PolicyError('exception must name a known rule and exact relative path')
+        }
+        make path := Path(rel)
+        if (path["is_absolute"]() or (".." in path["parts"]) or ("*" in rel)) {
+            # py-stmt: raise PolicyError('exception path must be exact, relative and traversal-free')
+        }
+        if ((rule_id in NEVER_SUPPRESS) or (known[rule_id]["severity"] == "critical")) {
+            # py-stmt: raise PolicyError(f'critical baseline rule {rule_id} cannot be suppressed')
+        }
+        make key := [rule_id, rel]
+        if (key in seen) {
+            # py-stmt: raise PolicyError(f'duplicate exception for {rule_id}:{rel}')
+        }
+        make _ := seen["add"](key)
+        each field in ["reason", "owner", "expires_at"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field]["strip"]())) {
+                # py-stmt: raise PolicyError(f'exception {rule_id}:{rel} needs {field}')
+            }
+        }
+        # py-try
+        make expiry := datetime["fromisoformat"](item["expires_at"]["replace"]("Z", "+00:00"))
+        # py-except ValueError
+        # py-stmt: raise PolicyError(f'invalid exception expiry for {rule_id}:{rel}') from exc
+        if (expiry["tzinfo"] == nothing) {
+            # py-stmt: raise PolicyError(f'exception expiry must include timezone for {rule_id}:{rel}')
+        }
+        if (expiry["astimezone"](timezone["utc"]) <= now) {
+            # py-stmt: raise PolicyError(f'expired exception for {rule_id}:{rel}')
+        }
+    }
+}
+
+craft load_policy(path) {
+    make policy := _load_json(path)
+    if ((not isinstance(policy, dict)) or (policy["get"]("schema") != "beelzebul.security.v1")) {
+        # py-stmt: raise PolicyError('unsupported Beelzebul policy schema')
+    }
+    make rules := policy["get"]("rules")
+    if ((policy["get"]("rule_count") != 66) or (not isinstance(rules, list)) or (len(rules) != 66)) {
+        # py-stmt: raise PolicyError('Beelzebul policy must contain exactly 66 rules')
+    }
+    make expected := {"atomic": 15, "atom": 15, "nuclear": 15, "quantum": 15, "general": 6}
+    if (dict(Counter("(rule.get('level') for rule in rules)")) != expected) {
+        # py-stmt: raise PolicyError('invalid 15+15+15+15+6 rule distribution')
+    }
+    make ids := "[rule.get('id') for rule in rules]"
+    make numbers := "[rule.get('number') for rule in rules]"
+    if ((len(set(ids)) != 66) or (numbers != list(range(1, 67)))) {
+        # py-stmt: raise PolicyError('rule IDs must be unique and numbers ordered 1..66')
+    }
+    each rule in rules {
+        if (not (rule["get"]("severity") in SEVERITY_WEIGHT)) {
+            # py-stmt: raise PolicyError(f"invalid severity in {rule.get('id')}")
+        }
+        if (not (rule["get"]("enforcement") in ["block", "review", "governance", "observe"])) {
+            # py-stmt: raise PolicyError(f"invalid enforcement in {rule.get('id')}")
+        }
+    }
+    make fail_on := policy["get"]("policy", {})["get"]("fail_on", ["critical"])
+    if ((not isinstance(fail_on, list)) or any("(value not in SEVERITY_WEIGHT for value in fail_on)")) {
+        # py-stmt: raise PolicyError('policy.fail_on must contain valid severity names')
+    }
+    make _ := _validate_exceptions(policy)
+    yield policy
+}
+
+craft _tracked_paths(root, excluded, max_files) {
+    make result := subprocess["run"](["git", "ls-files", "-z"], root, subprocess["PIPE"], subprocess["DEVNULL"], false)
+    if ((result["returncode"] == 0) and result["stdout"]) {
+        vary relative_paths := "[Path(item.decode('utf-8', 'surrogateescape')) for item in result.stdout.split(b'\\x00') if item]"
+    } else {
+        vary relative_paths := []
+        each _item in os["walk"](root, false) {
+            # py-assign: dirs[:] = sorted((d for d in dirs if d not in excluded and (not (Path(current) / d).is_symlink())))
+            vary _tmp_assign := sorted("(d for d in dirs if d not in excluded and (not (Path(current) / d).is_symlink()))")
+            each name in files {
+                make _ := relative_paths["append"]((Path(current) / name)["relative_to"](root))
+            }
+        }
+    }
+    make selected := []
+    each rel in relative_paths {
+        if (any("(part in excluded for part in rel.parts)") or rel["as_posix"]()["startswith"](".git/")) {
+            continue
+        }
+        make _ := selected["append"](rel)
+        if (len(selected) > max_files) {
+            # py-stmt: raise PolicyError(f'workspace exceeds configured {max_files}-file scan limit')
+        }
+    }
+    yield sorted(selected, "lambda item: item.as_posix()")
+}
+
+craft _is_text_path(path) {
+    yield ((path["suffix"]["lower"]() in TEXT_SUFFIXES) or (path["name"] in TEXT_NAMES) or (not path["suffix"]))
+}
+
+craft _in_source_tree(path) {
+    yield any("(part.lower() in SOURCE_DIRS for part in path.parts[:-1])")
+}
+
+craft _entropy(value) {
+    make counts := Counter(value)
+    make size := len(value)
+    yield pick(size, (-sum("(count / size * math.log2(count / size) for count in counts.values())")), 0.0)
+}
+
+craft _line_for(text, offset) {
+    yield (text["count"]("\n", 0, offset) + 1)
+}
+
+craft _attribute_chain(node) {
+    make parts := []
+    vary current := node
+    while isinstance(current, ast["Attribute"]) {
+        make _ := parts["append"](current["attr"])
+        change current := current["value"]
+    }
+    if isinstance(current, ast["Name"]) {
+        make _ := parts["append"](current["id"])
+    }
+    yield "."["join"](reversed(parts))
+}
+
+craft _inspect_python(tree, path, add) {
+    make managed_open_lines := set()
+    each node in ast["walk"](tree) {
+        if isinstance(node, [ast["With"], ast["AsyncWith"]]) {
+            each child in ast["walk"](node) {
+                if (isinstance(child, ast["Call"]) and ((isinstance(child["func"], ast["Name"]) and (child["func"]["id"] == "open")) or (isinstance(child["func"], ast["Attribute"]) and (child["func"]["attr"] == "open")))) {
+                    make _ := managed_open_lines["add"](child["lineno"])
+                }
+            }
+        }
+    }
+    each node in ast["walk"](tree) {
+        if isinstance(node, ast["Call"]) {
+            make func := node["func"]
+            make name := pick(isinstance(func, ast["Name"]), func["id"], pick(isinstance(func, ast["Attribute"]), func["attr"], ""))
+            make chain := _attribute_chain(func)
+            if (name in ["eval", "exec"]) {
+                make _ := add("M-02", path, node["lineno"], "dynamic execution call " ++ text(name) ++ " requires review")
+            }
+            if (chain in ["pickle.loads", "pickle.load", "marshal.loads", "shelve.open"]) {
+                make _ := add("M-02", path, node["lineno"], "general-purpose deserialization API " ++ text(chain) ++ " requires review")
+            }
+            if (chain in ["yaml.load", "yaml.unsafe_load"]) {
+                make safe := any("(k.arg == 'Loader' and isinstance(k.value, ast.Name) and (k.value.id == 'SafeLoader') for k in node.keywords)")
+                if (not safe) {
+                    make _ := add("M-02", path, node["lineno"], "yaml.load without an explicit safe loader")
+                }
+            }
+            if ((name in ["run", "Popen", "call", "check_call", "check_output"]) and any("(k.arg == 'shell' and isinstance(k.value, ast.Constant) and (k.value.value is True) for k in node.keywords)")) {
+                make _ := add("M-10", path, node["lineno"], "subprocess call enables shell=True")
+            }
+            if (chain in ["os.system", "os.popen"]) {
+                make _ := add("M-10", path, node["lineno"], "shell API " ++ text(chain) ++ " requires parameterized replacement")
+            }
+            if (name == "extractall") {
+                make _ := add("M-09", path, node["lineno"], "archive extraction requires validated destination containment")
+            }
+            if (chain in ["hashlib.md5", "hashlib.sha1"]) {
+                make _ := add("M-13", path, node["lineno"], "weak hash primitive " ++ text(chain) ++ " requires security-purpose review")
+            }
+            if ((name == "open") and (not (node["lineno"] in managed_open_lines))) {
+                make _ := add("M-15", path, node["lineno"], "open() is not visibly managed by a context manager")
+            }
+            if ((name == "execute") and node["args"] and isinstance(node["args"][0], [ast["JoinedStr"], ast["BinOp"]])) {
+                make _ := add("M-10", path, node["lineno"], "execute() uses dynamically assembled query text")
+            }
+        } else {
+            if isinstance(node, ast["ExceptHandler"]) {
+                make broad := ((node["type"] == nothing) or (isinstance(node["type"], ast["Name"]) and (node["type"]["id"] in ["Exception", "BaseException"])))
+                if (broad and any("(isinstance(child, ast.Pass) for child in node.body)")) {
+                    make _ := add("M-08", path, node["lineno"], "broad exception handler silently passes")
+                }
+            } else {
+                if isinstance(node, [ast["FunctionDef"], ast["AsyncFunctionDef"]]) {
+                    make branches := sum("(isinstance(child, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.Match, ast.ExceptHandler)) for child in ast.walk(node))")
+                    make lines := (((getattr(node, "end_lineno", node["lineno"]) or node["lineno"]) - node["lineno"]) + 1)
+                    if ((branches > 20) or (lines > 120)) {
+                        make _ := add("M-11", path, node["lineno"], "complexity indicator: " ++ text(branches) ++ " branches across " ++ text(lines) ++ " lines")
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft _report_import_cycles(graph, modules, add) {
+    make adjacency := {}
+    each _item in graph["items"]() {
+        # py-assign: adjacency[module] = set()
+        vary _tmp_assign := set()
+        each imported in imports {
+            vary candidate := imported
+            while candidate {
+                if (candidate in modules) {
+                    make _ := adjacency[module]["add"](candidate)
+                    break
+                }
+                change candidate := pick(("." in candidate), candidate["rsplit"](".", 1)[0], "")
+            }
+        }
+    }
+    make state := {}
+    make stack := []
+    make emitted := set()
+    craft visit(node) {
+        # py-assign: state[node] = 1
+        vary _tmp_assign := 1
+        make _ := stack["append"](node)
+        each target in sorted(adjacency["get"](node, set())) {
+            if (state["get"](target, 0) == 0) {
+                make _ := visit(target)
+            } else {
+                if (state["get"](target) == 1) {
+                    make cycle := tuple(sorted(stack[slice_range(stack["index"](target), nothing)]))
+                    if (not (cycle in emitted)) {
+                        make _ := emitted["add"](cycle)
+                        make _ := add("M-04", "<module-graph>", nothing, ("possible Python import cycle: " + " -> "["join"](cycle)))
+                    }
+                }
+            }
+        }
+        make _ := stack["pop"]()
+        # py-assign: state[node] = 2
+        change _tmp_assign := 2
+    }
+
+    each module in sorted(adjacency) {
+        if (state["get"](module, 0) == 0) {
+            make _ := visit(module)
+        }
+    }
+}
+
+craft _git_changed_files(root, base_ref) {
+    if (not base_ref) {
+        yield []
+    }
+    make result := subprocess["run"](["git", "diff", "--name-only", "--diff-filter=ACMR", text(base_ref) ++ "...HEAD"], root, subprocess["PIPE"], subprocess["DEVNULL"], true, false)
+    yield pick((result["returncode"] == 0), sorted("(line.strip() for line in result.stdout.splitlines() if line.strip())"), [])
+}
+
+craft _path_risk(path) {
+    make lower := path["lower"]()
+    if lower["startswith"]([".github/workflows/", "security/"]) {
+        yield 6
+    }
+    if any("(word in lower for word in ('dependency', 'lock', 'requirements', 'pyproject', 'package.json'))") {
+        yield 4
+    }
+    if lower["startswith"](["src/", "include/"]) {
+        yield 3
+    }
+    yield 1
+}
+
+craft scan_repository(root, policy_path, base_ref) {
+    change root := root["resolve"]()
+    make policy := load_policy(policy_path)
+    make rules := "{rule['id']: rule for rule in policy['rules']}"
+    make limits := policy["limits"]
+    make paths := _tracked_paths(root, set(policy["excluded_directories"]), int(limits["max_files"]))
+    make findings := []
+    make seen := set()
+    make changed_files := _git_changed_files(root, base_ref)
+    make changed_set := set(changed_files)
+    # py-assign: file_count = text_count = total_bytes = 0
+    vary _tmp_assign := 0
+    vary file_count := _tmp_assign
+    vary text_count := _tmp_assign
+    vary total_bytes := _tmp_assign
+    make py_import_graph := defaultdict(set)
+    make py_modules := set()
+    make workflows := {}
+    craft add(rule_id, path, line, message) {
+        each exception in policy["get"]("exceptions", []) {
+            if ((exception["rule_id"] == rule_id) and (exception["path"] == path)) {
+                yield nothing
+            }
+        }
+        make item_key := [rule_id, path, line, message]
+        if (item_key in seen) {
+            yield nothing
+        }
+        make _ := seen["add"](item_key)
+        make rule := rules[rule_id]
+        make _ := findings["append"](Finding(rule_id, rule["severity"], rule["enforcement"], path, line, message, rule["remediation"]))
+    }
+
+    make normalized := {}
+    make reserved := bin_op("BitOr", bin_op("BitOr", ["CON", "PRN", "AUX", "NUL"], "{f'COM{i}' for i in range(1, 10)}"), "{f'LPT{i}' for i in range(1, 10)}")
+    each rel in paths {
+        vary name := rel["as_posix"]()
+        make key := unicodedata["normalize"]("NFC", name)["casefold"]()
+        make previous := normalized["get"](key)
+        if ((previous != nothing) and (previous != name)) {
+            make _ := add("A-13", name, nothing, "path collides with " ++ text(previous) ++ " after casefold/NFC normalization")
+        } else {
+            # py-assign: normalized[key] = name
+            change _tmp_assign := name
+        }
+        if any("(part.split('.', 1)[0].upper() in reserved for part in rel.parts)") {
+            make _ := add("A-13", name, nothing, "reserved Windows device-name component in path")
+        }
+    }
+    make credential_prefix := re["compile"](("(?:AK" + "IA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"))
+    make assignment_secret := re["compile"]("(?i)\\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|secret)\\s*[:=]\\s*[\"'][^\"']{12,}[\"']")
+    make entropy_token := re["compile"]("[A-Za-z0-9_+/=-]{40,}")
+    make hidden_codes := [1564, 8203, 8204, 8205, 8206, 8207, 8234, 8235, 8236, 8237, 8238, 8294, 8295, 8296, 8297]
+    make conflict_marker := re["compile"]("^\\s*(?:<{7}|>{7})(?:\\s|$)|^\\s*={7}\\s*$")
+    make suspicious_regex := re["compile"]("\\([^)\\n]{0,200}[+*][^)\\n]{0,200}\\)[+*{]")
+    vary dependency_change := false
+    each rel in paths {
+        vary name := rel["as_posix"]()
+        make file_path := (root / rel)
+        # py-try
+        if file_path["is_symlink"]() {
+            make _ := add("M-09", name, nothing, "tracked symbolic link requires path-boundary review")
+            continue
+        }
+        make resolved := file_path["resolve"](true)
+        if (not resolved["is_relative_to"](root)) {
+            make _ := add("M-09", name, nothing, "path resolves outside repository root")
+            continue
+        }
+        make size := file_path["stat"]()["st_size"]
+        change file_count := (file_count + 1)
+        change total_bytes := (total_bytes + size)
+        if (total_bytes > int(limits["max_total_bytes"])) {
+            # py-stmt: raise PolicyError('workspace exceeds configured total byte scan limit')
+        }
+        if (size > int(limits["max_file_bytes"])) {
+            continue
+        }
+        if (not _is_text_path(rel)) {
+            if _in_source_tree(rel) {
+                make sample := file_path["read_bytes"]()[slice_range(0, 8192)]
+                if ("b'\\x00'" in sample) {
+                    make _ := add("A-11", name, nothing, "binary content detected inside a source directory")
+                }
+            }
+            continue
+        }
+        make raw := file_path["read_bytes"]()
+        # py-except (OSError, RuntimeError)
+        make _ := add("A-04", name, nothing, "file cannot be inspected safely: " ++ text(type(exc)["__name__"]))
+        continue
+        if ("b'\\x00'" in raw) {
+            make _ := add(pick(_in_source_tree(rel), "A-11", "A-04"), name, nothing, "NUL byte detected in a text/source file")
+            continue
+        }
+        # py-try
+        make text := raw["decode"]("utf-8", "strict")
+        # py-except UnicodeDecodeError
+        make _ := add("A-04", name, (exc["start"] + 1), "text file is not valid UTF-8")
+        continue
+        change text_count := (text_count + 1)
+        make crlf := raw["count"]("b'\\r\\n'")
+        make lone_lf := (raw["count"]("b'\\n'") - crlf)
+        make lone_cr := (raw["count"]("b'\\r'") - crlf)
+        if ((crlf and lone_lf) or (crlf and lone_cr) or (lone_lf and lone_cr)) {
+            make _ := add("A-09", name, nothing, "mixed CRLF/LF/CR line endings")
+        }
+        each _item in enumerate(text) {
+            make codepoint := ord(char)
+            if ((codepoint in hidden_codes) or ((codepoint == 65279) and (pos > 0))) {
+                make _ := add("A-06", name, (text["count"]("\n", 0, pos) + 1), "hidden direction/zero-width character U+" ++ text(codepoint))
+                break
+            }
+            if (((codepoint < 32) and (not (char in "\n\r\t"))) or (codepoint == 127)) {
+                make _ := add("A-04", name, (text["count"]("\n", 0, pos) + 1), "unexpected control byte U+" ++ text(codepoint))
+                break
+            }
+        }
+        each _item in enumerate(text["splitlines"](), 1) {
+            if conflict_marker["match"](line) {
+                make _ := add("A-10", name, line_no, "unresolved merge-conflict marker")
+            }
+            if ((len(line) > int(limits["max_line_length"])) and (not rel["name"]["endswith"]([".min.js", ".min.css"]))) {
+                make _ := add("A-12", name, line_no, "line exceeds configured length limit")
+            }
+            if credential_prefix["search"](line) {
+                make _ := add("A-02", name, line_no, "known credential prefix or private-key header; value redacted")
+            }
+            if assignment_secret["search"](line) {
+                make _ := add("A-01", name, line_no, "credential-like assignment; value redacted")
+            }
+            each match_py in entropy_token["finditer"](line) {
+                make token := match_py["group"](0)
+                if (token["isdigit"]() or re["fullmatch"]("[0-9a-fA-F]{40,}", token)) {
+                    continue
+                }
+                make context := line[slice_range(max(0, (match_py["start"]() - 50)), match_py["start"]())]["lower"]()
+                if ((_entropy(token) >= float(limits["entropy_threshold"])) and any("(word in context for word in ('token', 'secret', 'key', 'password', 'credential'))")) {
+                    make _ := add("A-03", name, line_no, "high-entropy credential-like string; value redacted")
+                }
+            }
+            if (suspicious_regex["search"](line) and (not (rel["suffix"]["lower"]() in [".pyc"]))) {
+                make _ := add("A-07", name, line_no, "nested regex quantifier may cause excessive backtracking")
+            }
+        }
+        if (name["startswith"](".github/workflows/") and (rel["suffix"]["lower"]() in [".yml", ".yaml"])) {
+            # py-assign: workflows[name] = text
+            change _tmp_assign := text
+        }
+        if ((rel["name"]["lower"]() in ["requirements.txt", "pyproject.toml", "package.json", "cargo.toml", "go.mod"]) or ("lock" in rel["name"]["lower"]())) {
+            if (name in changed_set) {
+                change dependency_change := true
+            }
+        }
+        if (rel["suffix"]["lower"]() in SOURCE_SUFFIXES) {
+            if (rel["suffix"]["lower"]() in [".c", ".h", ".cc", ".cpp", ".hpp", ".js", ".ts", ".rs", ".go"]) {
+                each _item in enumerate(text["splitlines"](), 1) {
+                    if re["search"]("\\b(?:system|popen|strcpy|strcat|gets)\\s*\\(", line) {
+                        make _ := add("M-02", name, line_no, "potentially dangerous native/system API requires review")
+                    }
+                }
+            }
+            if (rel["suffix"]["lower"]() in [".py", ".pyi"]) {
+                # py-try
+                make tree := ast["parse"](text, name)
+                # py-except SyntaxError
+                make _ := add("M-03", name, exc["lineno"], "Python source syntax error at module boundary")
+                continue
+                vary module := "."["join"](rel["with_suffix"]("")["parts"])
+                if module["endswith"](".__init__") {
+                    vary module := module[slice_range(0, (-9))]
+                }
+                make _ := py_modules["add"](module)
+                make _ := _inspect_python(tree, name, add)
+                each node in ast["walk"](tree) {
+                    if isinstance(node, ast["Import"]) {
+                        make _ := py_import_graph[module]["update"]("(alias.name for alias in node.names)")
+                    } else {
+                        if (isinstance(node, ast["ImportFrom"]) and node["module"]) {
+                            if node["level"] {
+                                vary package := module["split"](".")[slice_range(0, (-1))]
+                                if (rel["name"] == "__init__.py") {
+                                    vary package := module["split"](".")
+                                }
+                                vary package := package[slice_range(0, max(0, ((len(package) - node["level"]) + 1)))]
+                                vary target := "."["join"]((package + node["module"]["split"](".")))
+                            } else {
+                                vary target := node["module"]
+                            }
+                            make _ := py_import_graph[module]["add"](target)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    each _item in workflows["items"]() {
+        make lower := text["lower"]()
+        if re["search"]("(?m)^\\s*permissions\\s*:\\s*write-all\\s*$", text, re["I"]) {
+            make _ := add("Y-04", rel, nothing, "workflow grants write-all permissions")
+        }
+        if ("pull_request_target:" in lower) {
+            make checkout_of_head := bool(re["search"]("(?is)uses\\s*:\\s*actions/checkout@[^\\n]+\\n(?:(?:[ \\t]+[^\\n]*\\n){0,12})[ \\t]+ref\\s*:\\s*[^\\n#]*(?:pull_request\\.head|head\\.sha)", text))
+            make run_interpolation := bool(re["search"]("(?im)^\\s*run\\s*:\\s*.*\\$\\{\\{\\s*github\\.event\\.pull_request\\.head\\.", text))
+            if (checkout_of_head or run_interpolation) {
+                make _ := add("Y-04", rel, nothing, "pull_request_target executes or checks out contributor-controlled head content")
+            } else {
+                if (re["search"]("(?im)^\\s*permissions\\s*:", text) and re["search"]("(?im)^\\s*contents\\s*:\\s*write\\s*$", text)) {
+                    make _ := add("Y-07", rel, nothing, "pull_request_target uses write permissions; review metadata-only handling and token scope")
+                }
+            }
+        }
+        if re["search"]("(?im)^\\s*run\\s*:\\s*.*\\$\\{\\{\\s*secrets\\.", text) {
+            make _ := add("Y-05", rel, nothing, "secret context interpolated directly into shell run expression")
+        }
+        if re["search"]("(?im)^\\s*continue-on-error\\s*:\\s*true\\s*$", text) {
+            make _ := add("Y-14", rel, nothing, "workflow step can fail without failing its job")
+        }
+        if re["search"]("(?im)^\\s*uses\\s*:\\s*[^#\\n]+@(main|master|latest)\\s*$", text) {
+            make _ := add("Y-07", rel, nothing, "workflow action follows a mutable branch/tag reference")
+        }
+        if (not ("timeout-minutes:" in lower)) {
+            make _ := add("Y-13", rel, nothing, "workflow has no explicit timeout-minutes")
+        }
+        if (("actions/cache" in lower) and ("restore-keys:" in lower) and (not ("github.event.pull_request.head.sha" in lower))) {
+            make _ := add("Y-10", rel, nothing, "shared cache restore scope needs fork/branch isolation review")
+        }
+    }
+    make _ := _report_import_cycles(py_import_graph, py_modules, add)
+    if (len(changed_files) > int(limits["large_change_files"])) {
+        make _ := add("Y-12", "<pull-request>", nothing, "pull request changes " ++ text(len(changed_files)) ++ " files; additional review required")
+    }
+    if dependency_change {
+        make _ := add("Q-02", "<pull-request>", nothing, "dependency manifest/lock file changed; review transitive and mirrored components")
+    }
+    make strongest_by_rule := {}
+    each finding in findings {
+        # py-assign: strongest_by_rule[finding.rule_id] = max(strongest_by_rule.get(finding.rule_id, 0), SEVERITY_WEIGHT[finding.severity])
+        change _tmp_assign := max(strongest_by_rule["get"](finding["rule_id"], 0), SEVERITY_WEIGHT[finding["severity"]])
+    }
+    make sensitive_path_bonus := min(12, (len("{finding.path for finding in findings if finding.path.startswith(('.github/workflows/', 'security/'))}") * 2))
+    vary risk := (sum(strongest_by_rule["values"]()) + sensitive_path_bonus)
+    if changed_files {
+        change risk := (risk + min(10, (len(changed_files) // 10)))
+    }
+    change risk := min(int(limits["max_risk_score"]), risk)
+    make fail_on := set(policy["get"]("policy", {})["get"]("fail_on", ["critical"]))
+    make blocked := "[f for f in findings if f.enforcement == 'block' or f.severity in fail_on]"
+    make review := "[f for f in findings if f.enforcement in {'review', 'governance'}]"
+    make verdict := pick(blocked, "blocked", pick(review, "review", "clear"))
+    yield {"schema": "beelzebul.report.v1", "scanner": {"name": "Веельзевул", "version": policy["version"], "policy": "security/beelzebul.v1.json"}, "repository": root["name"], "base_ref": base_ref, "scan": {"files_seen": file_count, "text_files_scanned": text_count, "tracked_paths": len(paths), "changed_files": len(changed_files), "read_only": true}, "policy": {"rules_total": 66, "levels": dict(Counter("(rule['level'] for rule in policy['rules'])"))}, "verdict": verdict, "risk_score": risk, "findings_count": len(findings), "severity_counts": dict(Counter("(item.severity for item in findings)")), "findings": "[item.to_dict() for item in sorted(findings, key=lambda f: (f.severity, f.path, f.line or 0, f.rule_id))]", "limits": "{key: limits[key] for key in ('max_files', 'max_file_bytes', 'max_total_bytes')}", "notes": ["Static heuristics indicate review targets; a clean scan is not a security certification.", "Branch protection, authorship, roles, release signatures and audit logs require GitHub governance checks.", "Quantum-level correlation is approximated with PR/dependency indicators; no quantum computation or author-intent inference is performed.", "Secret values are redacted from findings."]}
+}
+
+craft format_text(report) {
+    make lines := ["Веельзевул " ++ text(report["scanner"]["version"]) ++ " — " ++ text(report["repository"]), "Verdict: " ++ text(report["verdict"]["upper"]()) ++ " | risk score: " ++ text(report["risk_score"]) ++ "/100", "Scanned: " ++ text(report["scan"]["text_files_scanned"]) ++ " text files / " ++ text(report["scan"]["tracked_paths"]) ++ " tracked paths", "Rules: " ++ text(report["policy"]["rules_total"]) ++ " | findings: " ++ text(report["findings_count"])]
+    if (not report["findings"]) {
+        make _ := lines["append"]("No automated findings.")
+    }
+    each item in report["findings"] {
+        make loc := (item["path"] + pick(item["line"], ":" ++ text(item["line"]), ""))
+        make _ := lines["append"]("[" ++ text(item["severity"]["upper"]()) ++ " / " ++ text(item["enforcement"]["upper"]()) ++ "] " ++ text(item["rule_id"]) ++ " " ++ text(loc) ++ ": " ++ text(item["message"]))
+        make _ := lines["append"]("  Fix: " ++ text(item["remediation"]))
+    }
+    make _ := lines["append"]("A clean scan is not a security certification; see SECURITY.md for governance controls.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only 66-rule Beelzebul repository security scanner.")
+    make _ := parser["add_argument"]("--root", Path, ROOT)
+    make _ := parser["add_argument"]("--policy", Path)
+    make _ := parser["add_argument"]("--base-ref", "base ref for PR change-volume/dependency correlation checks")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make _ := parser["add_argument"]("--output", Path, "write JSON report to a separate path")
+    make _ := parser["add_argument"]("--strict-review", "store_true", "return 1 when review findings exist")
+    make args := parser["parse_args"](argv)
+    make policy_path := (args["policy"] or ((args["root"]["resolve"]() / "security") / "beelzebul.v1.json"))
+    # py-try
+    make report := scan_repository(args["root"], policy_path, args["base_ref"])
+    # py-except (PolicyError, OSError)
+    emit "BEELZEBUL POLICY ERROR: " ++ text(exc)
+    yield 2
+    make encoded := json["dumps"](report, false, 2)
+    if args["output"] {
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"]((encoded + "\n"), "utf-8")
+    }
+    emit pick(args["json"], encoded, format_text(report))
+    if (report["verdict"] == "blocked") {
+        yield 2
+    }
+    if (args["strict_review"] and (report["verdict"] == "review")) {
+        yield 1
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

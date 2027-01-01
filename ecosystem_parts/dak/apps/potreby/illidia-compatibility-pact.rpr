@@ -1,0 +1,132 @@
+# Potreby + HopeYouRise behavioral compatibility pact for Illidia.
+# All fields are declarative. This file is embedded by IGG1 but is not
+# evaluated or enforced until a separately integrated Reaper verifier exists.
+# DAK keeps process authority in its explicit user-space launcher boundary.
+
+import "DAK/compat/illidia_translation_fabric.rpr" as fabric
+
+export make POTREBY_PACT_SCHEMA := "dak.illidia-behavioral-pact.v1"
+export make POTREBY_ENGINE := "hopeyourise>=0.9.0"
+
+# 0 CPU cores means "not declared by the source specification".
+# 0 telemetry retention means no retained telemetry is authorized here.
+export make POTREBY_RESOURCE_PACT := [
+    POTREBY_PACT_SCHEMA,
+    2048,
+    4096,
+    0,
+    256,
+    32,
+    "normal",
+    ["shader_model_5_0", "compute_1_1"]
+]
+
+export make POTREBY_BEHAVIOR_PACT := [
+    POTREBY_PACT_SCHEMA,
+    ["ptrace", "mount", "reboot", "kexec_load"],
+    32,
+    false,
+    ["com.dak.audio", "com.dak.input", "org.freedesktop.portal.FileChooser"]
+]
+
+export make POTREBY_COMPATIBILITY_PACT := [
+    POTREBY_PACT_SCHEMA,
+    POTREBY_ENGINE,
+    ["vulkan_1_3", "metal_3"],
+    ["pipewire", "pulseaudio"],
+    ["binary_v2", "json_v1"]
+]
+
+export make POTREBY_TELEMETRY_PACT := [
+    POTREBY_PACT_SCHEMA,
+    false,
+    ["syscall_counts", "memory_map_summary", "ipc_pattern"],
+    0
+]
+
+# The forbidden-syscall event is critical. A native monitor must identify the
+# syscall before this rule can be acted upon; the RPR declaration is not a hook.
+export make POTREBY_THORN_RULES := [
+    ["MAX_THREADS", "throttle_cpu", "warning", 32, "50%", "Слишком много потоков. Успокойся."],
+    ["FORBIDDEN_SYSCALL", "terminate_session", "critical", 1, "immediate", "Попытка выхода за границы. Сессия уничтожена."],
+    ["VRAM_EXHAUSTION", "reduce_quality", "adaptive", 1, "texture-quality-level-2", "Нехватка VRAM. Качество текстур снижено."]
+]
+
+export craft potreby_pact_valid() {
+    yield fabric["behavioral_pact_valid"](
+        POTREBY_RESOURCE_PACT,
+        POTREBY_BEHAVIOR_PACT,
+        POTREBY_COMPATIBILITY_PACT,
+        POTREBY_TELEMETRY_PACT,
+        POTREBY_THORN_RULES
+    )
+}
+
+export craft potreby_admission(graph_signed, explicit_approval, static_verifier_passed) {
+    yield fabric["pact_admission"](
+        POTREBY_RESOURCE_PACT,
+        POTREBY_BEHAVIOR_PACT,
+        POTREBY_COMPATIBILITY_PACT,
+        POTREBY_TELEMETRY_PACT,
+        POTREBY_THORN_RULES,
+        graph_signed,
+        explicit_approval,
+        static_verifier_passed
+    )
+}
+
+export craft potreby_host_requirements() {
+    yield [
+        ["linux-x86_64", ["proton", "wine"], "runtime-detected-only"],
+        ["linux-aarch64", ["box64", "fex-emu"], "planned"],
+        ["windows-x86_64", ["native-win32"], "PE-native-host-only"],
+        ["darwin-arm64", ["crossover", "whisky"], "planned"]
+    ]
+}
+
+export craft potreby_build_contract() {
+    yield [
+        "CMake",
+        "-DDAK_ITF_AWARE=ON",
+        "generate-igg-from-build-tree",
+        "derive-rpr-from-target-properties",
+        "run-static-probe-in-ctest",
+        "register-only-after-explicit-user-action"
+    ]
+}
+
+export craft potreby_engine_adapter_contract() {
+    yield [
+        "itf_query_resource(intent)",
+        "itf_report_thorn(severity,message)",
+        "itf_bind_sandbox_ipc(endpoint)",
+        "itf_get_pact_status()"
+    ]
+}
+
+export craft verification_contract() {
+    yield [
+        ["static", "PE-ELF-header-and-IGG-metadata", "host-implemented"],
+        ["probe", "instrumented-sandbox-five-second-window", "not-integrated"],
+        ["runtime", "bounded-syscall-and-resource-monitor", "not-integrated"],
+        ["fallback", "deny-launch-when-static-stage-fails", true]
+    ]
+}
+
+assert(potreby_pact_valid(), "Potreby resource, behavior, compatibility, telemetry and thorn pacts are structurally valid")
+assert(POTREBY_RESOURCE_PACT[1] == 2048, "Potreby requires at least 2048 MiB VRAM")
+assert(POTREBY_RESOURCE_PACT[2] == 4096, "Potreby requires at least 4096 MiB RAM")
+assert(POTREBY_RESOURCE_PACT[4] == 256, "Potreby declares a 256-file ceiling")
+assert(POTREBY_RESOURCE_PACT[5] == 32, "Potreby declares a 32-thread ceiling")
+assert(POTREBY_BEHAVIOR_PACT[3] == false, "Potreby network egress is denied by policy")
+assert(POTREBY_TELEMETRY_PACT[1] == false, "Potreby telemetry cannot leave the sandbox")
+assert(
+    potreby_admission(false, false, true)[0] == "approval-required",
+    "unsigned graph still requires explicit user review"
+)
+assert(
+    fabric["materialization_decision"](
+        ["policy-valid"], ["selected", "provider"], true, true, false
+    )[1] == "compatibility-broker-not-integrated",
+    "session materialization remains denied until a native DAK broker is integrated"
+)

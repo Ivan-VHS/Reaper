@@ -1,0 +1,110 @@
+# Converted from Python: integrated/Reaper/tests/test_semantic_graph.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.semantic_graph import SemanticEdge, SemanticGraph, SemanticNode
+# class SemanticGraphTests(unittest.TestCase)
+craft SemanticGraphTests__test_alias_is_not_semantic_identity(self) {
+    make first := SemanticNode["create"]("literal", [], "i64", 42, "answer")
+    make renamed := first["rename"]("ответ")
+    make _ := self["assertEqual"](first["content_id"], renamed["content_id"])
+    make _ := self["assertTrue"](renamed["verify_address"]())
+}
+
+craft SemanticGraphTests__test_typed_graph_and_deterministic_projection(self) {
+    make source := SemanticNode["create"]("literal", [], "i64", 21)
+    make doubled := SemanticNode["create"]("multiply", ["i64"], "i64", 2)
+    vary graph := SemanticGraph()["add_node"](source)["add_node"](doubled)
+    change graph := graph["connect"](source["content_id"], doubled["content_id"], 0)
+    make _ := graph["validate"](true)
+    make _ := self["assertEqual"](graph["to_dict"](), graph["to_dict"]())
+    make _ := self["assertEqual"](len(graph["to_dict"]()["edges"]), 1)
+}
+
+craft SemanticGraphTests__test_type_mismatch_is_rejected(self) {
+    make source := SemanticNode["create"]("literal", [], "text", "42")
+    make target := SemanticNode["create"]("increment", ["i64"], "i64")
+    make graph := SemanticGraph()["add_node"](source)["add_node"](target)
+    # py-with: self.assertRaisesRegex(TypeError, 'port type mismatch')
+    make _ := graph["connect"](source["content_id"], target["content_id"], 0)
+}
+
+craft SemanticGraphTests__test_unconnected_input_is_rejected_when_requested(self) {
+    make node := SemanticNode["create"]("increment", ["i64"], "i64")
+    # py-with: self.assertRaisesRegex(ValueError, 'unconnected input')
+    make _ := SemanticGraph()["add_node"](node)["validate"](true)
+}
+
+craft SemanticGraphTests__test_duplicate_input_is_rejected(self) {
+    make left := SemanticNode["create"]("literal", [], "i64", 1)
+    make right := SemanticNode["create"]("literal", [], "i64", 2)
+    make target := SemanticNode["create"]("add", ["i64", "i64"], "i64")
+    vary graph := SemanticGraph()["add_node"](left)["add_node"](right)["add_node"](target)
+    change graph := graph["connect"](left["content_id"], target["content_id"], 0)
+    # py-with: self.assertRaisesRegex(ValueError, 'already connected')
+    make _ := graph["connect"](right["content_id"], target["content_id"], 0)
+}
+
+craft SemanticGraphTests__test_cycles_are_rejected(self) {
+    make left := SemanticNode["create"]("left", ["i64"], "i64")
+    make right := SemanticNode["create"]("right", ["i64"], "i64")
+    make graph := SemanticGraph([left, right], [SemanticEdge(left["content_id"], right["content_id"], 0), SemanticEdge(right["content_id"], left["content_id"], 0)])
+    # py-with: self.assertRaisesRegex(ValueError, 'cycle')
+    make _ := graph["validate"]()
+}
+
+craft SemanticGraphTests__test_string_signatures_are_not_split_into_characters(self) {
+    # py-with: self.assertRaisesRegex(TypeError, 'input_types')
+    make _ := SemanticNode["create"]("consume", "i64", "unit")
+    # py-with: self.assertRaisesRegex(TypeError, 'effects')
+    make _ := SemanticNode["create"]("write", [], "unit", "io")
+}
+
+craft SemanticGraphTests__test_directly_constructed_graph_rejects_boolean_port_indices(self) {
+    make source := SemanticNode["create"]("literal", [], "i64", 1)
+    make target := SemanticNode["create"]("increment", ["i64"], "i64")
+    make graph := SemanticGraph([source, target], [SemanticEdge(source["content_id"], target["content_id"], true)])
+    # py-with: self.assertRaisesRegex(ValueError, 'non-negative integer port')
+    make _ := graph["validate"]()
+}
+
+craft SemanticGraphTests__test_directly_constructed_graph_rejects_mutable_node_signatures(self) {
+    make node := SemanticNode["create"]("literal", [], "i64", 1)
+    make malformed := SemanticNode(node["content_id"], node["operation"], ["i64"], node["output_type"], node["effects"], node["literal"], node["label"])
+    # py-with: self.assertRaisesRegex(ValueError, 'immutable signature')
+    make _ := SemanticGraph([malformed], [])["validate"]()
+}
+
+craft SemanticGraphTests__test_non_finite_literal_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(TypeError, 'finite')
+    make _ := SemanticNode["create"]("literal", [], "f64", float("nan"))
+}
+
+craft SemanticGraphTests__test_versioned_projection_round_trips_through_strict_decoder(self) {
+    make source := SemanticNode["create"]("literal", [], "i64", 21)
+    make doubled := SemanticNode["create"]("multiply", ["i64"], "i64", 2)
+    vary graph := SemanticGraph()["add_node"](source)["add_node"](doubled)
+    change graph := graph["connect"](source["content_id"], doubled["content_id"], 0)
+    make restored := SemanticGraph["from_dict"](graph["to_dict"]())
+    make _ := self["assertEqual"](restored["to_dict"](), graph["to_dict"]())
+}
+
+craft SemanticGraphTests__test_projection_decoder_rejects_unknown_schema_and_extra_fields(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported semantic graph schema')
+    make _ := SemanticGraph["from_dict"]({"schema": "reaper.semantic-graph/v2", "nodes": [], "edges": []})
+    # py-with: self.assertRaisesRegex(ValueError, 'unexpected or missing fields')
+    make _ := SemanticGraph["from_dict"]({"schema": "reaper.semantic-graph/v1", "nodes": [], "edges": [], "trusted": true})
+}
+
+craft SemanticGraphTests__test_projection_decoder_revalidates_forged_node_identity(self) {
+    make node := SemanticNode["create"]("literal", [], "i64", 7)
+    make projection := SemanticGraph()["add_node"](node)["to_dict"]()
+    # py-assign: projection['nodes'][0]['id'] = '0' * 64
+    vary _tmp_assign := ("0" * 64)
+    # py-with: self.assertRaisesRegex(ValueError, 'semantic address mismatch')
+    make _ := SemanticGraph["from_dict"](projection)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

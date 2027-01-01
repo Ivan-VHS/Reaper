@@ -1,0 +1,8 @@
+# Converted from JavaScript: integrated/DAK/mobile-dak/sw.js
+# Target language: Reaper (.rpr)
+
+make CACHE := "dak-anthem-shell-v5"
+make ASSETS := ["./","./index.html","./downloads.html","./downloads.js","./styles.css","./app.js","./manifest.webmanifest","./assets/dak-mark.svg","./blackline.html","./bridge/anthem-host.js","./catalog/mobile-app-catalog.v1.json","./shell-ux.js","./shell-ux.css"]
+# js: self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
+# js: self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+# js: self.addEventListener("fetch",event=>{if(event.request.method!=="GET")return;event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{if(response.ok&&new URL(event.request.url).origin===self.location.origin){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy))}return response}).catch(()=>caches.match("./index.html"))))});

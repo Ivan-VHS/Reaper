@@ -1,0 +1,231 @@
+# Converted from Python: integrated/DAK/tests/test_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from unittest.mock import patch
+# py-import: from duckos.executable import inspect_executable
+# py-import: from duckos.runtime import AppStore, AppStoreError, RuntimeManager, RuntimePermissionError, RuntimeUnavailable, _validate_relative_path
+craft pe_fixture() {
+    make image := bytearray(256)
+    # py-assign: image[0:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    make _ := struct["pack_into"]("<I", image, 60, 64)
+    # py-assign: image[64:68] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    make _ := struct["pack_into"]("<H", image, 68, 34404)
+    make _ := struct["pack_into"]("<H", image, 84, 240)
+    make _ := struct["pack_into"]("<H", image, 86, pick(dll, 8192, 34))
+    make _ := struct["pack_into"]("<H", image, 88, 523)
+    make _ := struct["pack_into"]("<H", image, (88 + 68), 3)
+    yield bytes(image)
+}
+
+craft write_pe(path) {
+    make _ := path["write_bytes"](pe_fixture(dll))
+    yield path
+}
+
+# class ExecutableHeaderTests(unittest.TestCase)
+craft ExecutableHeaderTests__test_recognizes_pe_architecture_and_subsystem(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := write_pe((Path(directory) / "game.exe"))
+    make result := inspect_executable(target)
+    make _ := self["assertEqual"](result["format"], "windows-pe")
+    make _ := self["assertEqual"](result["architecture"], "x86_64")
+    make _ := self["assertEqual"](result["bits"], 64)
+    make _ := self["assertEqual"](result["subsystem"], 3)
+    make _ := self["assertFalse"](result["is_dll"])
+}
+
+craft ExecutableHeaderTests__test_rejects_dll_as_a_launchable_application(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := write_pe((Path(directory) / "library.dll"), true)
+    make _ := self["assertTrue"](inspect_executable(target)["is_dll"])
+}
+
+craft ExecutableHeaderTests__test_distinguishes_dos_mz_from_windows_pe(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "game.exe")
+    make image := bytearray(96)
+    # py-assign: image[:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    make _ := struct["pack_into"]("<I", image, 60, 80)
+    make _ := target["write_bytes"](image)
+    make _ := self["assertEqual"](inspect_executable(target)["format"], "dos-mz")
+}
+
+craft ExecutableHeaderTests__test_identifies_com_candidate_by_extension(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "GAME.COM")
+    make _ := target["write_bytes"]("b'\\x90\\x90\\xcd '")
+    make _ := self["assertEqual"](inspect_executable(target)["format"], "dos-com")
+}
+
+craft ExecutableHeaderTests__test_rejects_unknown_and_symlink_images(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make unknown := (Path(directory) / "unknown.exe")
+    make _ := unknown["write_bytes"]("b'not an executable'")
+    # py-with: self.assertRaises(ValueError)
+    make _ := inspect_executable(unknown)
+    make link := (Path(directory) / "linked.exe")
+    # py-try
+    make _ := link["symlink_to"](unknown)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable")
+    # py-with: self.assertRaises(ValueError)
+    make _ := inspect_executable(link)
+}
+
+# class ApplicationStoreTests(unittest.TestCase)
+craft ApplicationStoreTests__test_imports_and_reverifies_a_single_pe_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := write_pe((root / "game.exe"))
+    make store := AppStore((root / "duckos-state"))
+    make app := store["import_source"](source, "Example Game")
+    make _ := self["assertEqual"](app["name"], "Example Game")
+    make _ := self["assertEqual"](app["executable"]["format"], "windows-pe")
+    make _ := self["assertEqual"](app["trust_state"], "untrusted")
+    make verified := store["get_app"](app["id"])
+    make _ := self["assertEqual"](verified["entrypoint"], "game.exe")
+}
+
+craft ApplicationStoreTests__test_tampered_payload_fails_integrity_check(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := write_pe((root / "game.exe"))
+    make store := AppStore((root / "state"))
+    make app := store["import_source"](source)
+    make payload := ((store["apps"] / app["id"]) / "game.exe")
+    make _ := payload["write_bytes"]((payload["read_bytes"]() + "b'tampered'"))
+    # py-with: self.assertRaises(AppStoreError)
+    make _ := store["get_app"](app["id"])
+}
+
+craft ApplicationStoreTests__test_zip_package_requires_entrypoint_when_multiple_executables_exist(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make archive := (root / "game.zip")
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := bundle["writestr"]("Game/game.exe", pe_fixture())
+    make _ := bundle["writestr"]("Game/setup.exe", pe_fixture())
+    make _ := bundle["writestr"]("Game/data/config.ini", "quality=high")
+    make _ := bundle["writestr"]("Game/data/manifest.json", "{\"save\":\"present\"}")
+    make store := AppStore((root / "state"))
+    # py-with: self.assertRaises(AppStoreError)
+    make _ := store["import_source"](archive)
+    make app := store["import_source"](archive, "Game/game.exe")
+    make _ := self["assertEqual"](app["entrypoint"], "Game/game.exe")
+    make _ := self["assertEqual"](len(app["files"]), 4)
+    make _ := self["assertIn"]("Game/data/manifest.json", "{item['path'] for item in app['files']}")
+}
+
+craft ApplicationStoreTests__test_zip_path_traversal_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make archive := (root / "unsafe.zip")
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := bundle["writestr"]("../escape.exe", pe_fixture())
+    make _ := bundle["writestr"]("safe/game.exe", pe_fixture())
+    make store := AppStore((root / "state"))
+    # py-with: self.assertRaises(AppStoreError)
+    make _ := store["import_source"](archive)
+}
+
+craft ApplicationStoreTests__test_relative_package_paths_are_bounded_and_canonical(self) {
+    make _ := self["assertEqual"](_validate_relative_path("bin/game.exe"), "bin/game.exe")
+    each invalid in ["", "../game.exe", "/game.exe", "C:/game.exe", "bin\\game.exe", "bin/../game.exe"] {
+        # py-with: self.subTest(invalid=invalid)
+        # py-with: self.assertRaises(AppStoreError)
+        make _ := _validate_relative_path(invalid)
+    }
+}
+
+craft ApplicationStoreTests__test_registers_guest_disk_with_integrity_metadata(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make disk := (root / "windows.qcow2")
+    make _ := disk["write_bytes"](("b'Q'" * (1024 * 1024)))
+    make store := AppStore((root / "state"))
+    make record := store["register_vm"]("windows-11", disk, 4096, 2)
+    make _ := self["assertEqual"](record["name"], "windows-11")
+    make _ := self["assertEqual"](store["get_vm"]("windows-11")["disk_format"], "qcow2")
+    make _ := disk["write_bytes"](("b'X'" * (1024 * 1024)))
+    # py-with: self.assertRaises(RuntimeError)
+    make _ := store["get_vm"]("windows-11")
+}
+
+# class RuntimeManagerTests(unittest.TestCase)
+craft RuntimeManagerTests__test_launch_requires_explicit_user_approval(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := write_pe((root / "game.exe"))
+    make manager := RuntimeManager(AppStore((root / "state")))
+    make app := manager["import_app"](source)
+    # py-with: self.assertRaises(RuntimePermissionError)
+    make _ := manager["launch_app"](app["id"], false)
+}
+
+craft RuntimeManagerTests__test_native_pe_adapter_is_only_available_on_windows(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make manager := RuntimeManager(AppStore((Path(directory) / "state")))
+    make native := next("(item for item in manager.detect_runtimes() if item['id'] == 'native-pe')")
+    make _ := self["assertEqual"](native["available"], (__import__("os")["name"] == "nt"))
+    if (__import__("os")["name"] != "nt") {
+        # py-with: self.assertRaises(RuntimeUnavailable)
+        make _ := manager["_select_runtime"]({"format": "windows-pe", "is_dll": false}, "native-pe")
+    }
+}
+
+craft RuntimeManagerTests__test_process_creation_uses_an_argument_vector_without_a_shell(self) {
+    # class FakeProcess
+    make pid := 321
+    make returncode := nothing
+    # @staticmethod
+    craft FakeProcess__poll() {
+        yield nothing
+    }
+
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := write_pe((root / "game.exe"))
+    make manager := RuntimeManager(AppStore((root / "state")))
+    make app := manager["import_app"](source)
+    # py-assign: manager._select_runtime = lambda info, runtime: {'id': 'native-pe', 'kind': 'windows-pe', 'available': True, 'requires_unisolated_approval': True, 'isolation': 'host process'}
+    vary _tmp_assign := "lambda info, runtime: {'id': 'native-pe', 'kind': 'windows-pe', 'available': True, 'requires_unisolated_approval': True, 'isolation': 'host process'}"
+    make calls := {}
+    craft fake_popen(command) {
+        # py-assign: calls['command'] = command
+        vary _tmp_assign := command
+        make _ := calls["update"](kwargs)
+        yield FakeProcess()
+    }
+
+    # py-with: patch('duckos.runtime.subprocess.Popen', side_effect=fake_popen)
+    make result := manager["launch_app"](app["id"], true, true, ["--windowed", "two words"])
+    make _ := self["assertFalse"](calls["shell"])
+    make _ := self["assertIsInstance"](calls["command"], list)
+    make _ := self["assertEqual"](calls["command"][slice_range((-2), nothing)], ["--windowed", "two words"])
+    make _ := self["assertEqual"](result["host_pid"], 321)
+}
+
+craft RuntimeManagerTests__test_vm_guest_launch_requires_unisolated_approval(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make disk := (root / "guest.qcow2")
+    make _ := disk["write_bytes"]((("b'Q'" * 1024) * 1024))
+    make manager := RuntimeManager(AppStore((root / "state")))
+    make _ := manager["store"]["register_vm"]("guest", disk)
+    # py-with: self.assertRaises(RuntimePermissionError)
+    make _ := manager["launch_vm"]("guest", true, false)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

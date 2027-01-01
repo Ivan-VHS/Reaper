@@ -1,0 +1,207 @@
+# Duck application compatibility and installer admission v1.
+# Reaper owns deterministic policy. Native inspectors, verifiers, launchers and
+# installer services own the effects; this module never executes a file or command.
+#
+# Manifest tuple:
+# [schema, app_id, generation, package_kind, binary_format, source_arch, abi,
+#  compatibility_mode, adapter_id, install_root, executable_parts,
+#  working_directory_parts, argv, sha256, signer_id, required_capabilities,
+#  privilege, install_state, auto_execute].
+#
+# Attestation tuple:
+# [schema, app_id, generation, sha256, signer_id, signature_verified,
+#  digest_verified, malware_state, provenance_state].
+#
+# Adapter tuple:
+# [adapter_id, maturity, binary_format, source_arch, host_arch, abi,
+#  compatibility_mode, required_capabilities].
+
+import "DAK/compat/game_launch_policy.rpr" as launch
+import "DAK/security/capabilities.rpr" as capabilities
+
+export make APPLICATION_COMPATIBILITY_SCHEMA := "duck.application-compatibility.v1"
+export make APPLICATION_ATTESTATION_SCHEMA := "duck.application-attestation.v1"
+export make MAX_COMPATIBILITY_ARGUMENTS := 256
+export make MAX_COMPATIBILITY_CAPABILITIES := 64
+
+craft one_of(value, choices) {
+    yield contains(choices, value)
+}
+
+craft integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+craft unique_text_list(values, maximum_count, maximum_text) {
+    when kind(values) != "list" or size(values) > maximum_count { yield false }
+    vary index := 0
+    each value in values {
+        when not launch["text_valid"](value, maximum_text) { yield false }
+        vary next_index := index + 1
+        loop while next_index < size(values) {
+            when values[next_index] == value { yield false }
+            change next_index := next_index + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft adapter_catalog() {
+    yield [
+        ["duck-dabi64-static-elf64", "policy-only", "elf64-static", "x86_64", "x86_64", "DABI64-v1", "native", ["app.launch", "process.exec"]],
+        ["pe32-inspector", "inspect-only", "pe32", "x86", "x86_64", "Win32", "inspect-only", ["binary.inspect"]],
+        ["pe64-inspector", "inspect-only", "pe32+", "x86_64", "x86_64", "Win64", "inspect-only", ["binary.inspect"]],
+        ["wine-x86_64", "unavailable", "pe32+", "x86_64", "x86_64", "Win64", "wine", ["compat.runtime", "process.exec"]],
+        ["proton-x86_64", "unavailable", "pe32+", "x86_64", "x86_64", "Win64", "proton", ["compat.runtime", "graphics.translate", "process.exec"]],
+        ["wow64-x86_64", "unavailable", "pe32", "x86", "x86_64", "Win32", "wow64", ["compat.runtime", "process.exec"]],
+        ["rosetta2-arm64", "unavailable", "macho64", "x86_64", "aarch64", "MachO64", "rosetta2", ["compat.runtime", "process.exec"]],
+        ["arm64ec-arm64", "unavailable", "pe32+", "arm64ec", "aarch64", "ARM64EC", "arm64ec", ["compat.runtime", "process.exec"]],
+        ["x86-to-arm64", "unavailable", "elf32", "x86", "aarch64", "Linux32", "x86-to-arm64", ["compat.runtime", "process.exec"]],
+        ["script-sandbox", "planned", "script", "portable", "x86_64", "Portable", "script-sandbox", ["script.sandbox"]]
+    ]
+}
+
+export craft adapter_record_valid(adapter) {
+    when kind(adapter) != "list" or size(adapter) != 8 { yield false }
+    when not launch["text_valid"](adapter[0], 128) { yield false }
+    when not one_of(adapter[1], ["policy-only", "inspect-only", "unavailable", "planned", "integrated"]) { yield false }
+    when not one_of(adapter[2], ["elf64-static", "elf32", "pe32", "pe32+", "macho64", "script"]) { yield false }
+    when not one_of(adapter[3], ["x86", "x86_64", "aarch64", "arm64ec", "riscv64", "portable"]) { yield false }
+    when not one_of(adapter[4], ["x86", "x86_64", "aarch64", "riscv64"]) { yield false }
+    when not one_of(adapter[5], ["DABI64-v1", "Win32", "Win64", "ARM64EC", "MachO64", "Linux32", "Portable"]) { yield false }
+    when not one_of(adapter[6], ["native", "inspect-only", "wine", "proton", "wow64", "rosetta2", "arm64ec", "x86-to-arm64", "script-sandbox"]) { yield false }
+    yield unique_text_list(adapter[7], MAX_COMPATIBILITY_CAPABILITIES, 96)
+}
+
+export craft adapter_table_valid(adapters) {
+    when kind(adapters) != "list" or size(adapters) > 64 { yield false }
+    vary index := 0
+    each adapter in adapters {
+        when not adapter_record_valid(adapter) { yield false }
+        vary next_index := index + 1
+        loop while next_index < size(adapters) {
+            when adapters[next_index][0] == adapter[0] { yield false }
+            change next_index := next_index + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft adapter_find(adapters, adapter_id) {
+    when not adapter_table_valid(adapters) { yield ["error", "invalid-adapter-table"] }
+    when not launch["text_valid"](adapter_id, 128) { yield ["error", "invalid-adapter-id"] }
+    each adapter in adapters {
+        when adapter[0] == adapter_id { yield ["ok", adapter] }
+    }
+    yield ["error", "adapter-not-registered"]
+}
+
+export craft application_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 19 { yield false }
+    when manifest[0] != APPLICATION_COMPATIBILITY_SCHEMA { yield false }
+    when not launch["text_valid"](manifest[1], 128) { yield false }
+    when not integer_in_range(manifest[2], 1, 4294967295) { yield false }
+    when not one_of(manifest[3], ["native", "exe", "msi", "msix", "appx", "deb", "rpm", "flatpak", "snap", "appimage", "dmg", "pkg", "archive", "script"]) { yield false }
+    when not one_of(manifest[4], ["elf64-static", "elf32", "pe32", "pe32+", "macho64", "installer", "archive", "script"]) { yield false }
+    when not one_of(manifest[5], ["x86", "x86_64", "aarch64", "arm64ec", "riscv64", "portable"]) { yield false }
+    when not one_of(manifest[6], ["DABI64-v1", "Win32", "Win64", "ARM64EC", "MachO64", "Linux32", "Linux64", "Portable"]) { yield false }
+    when not one_of(manifest[7], ["native", "inspect-only", "wow64", "wine", "proton", "rosetta2", "arm64ec", "x86-to-arm64", "script-sandbox"]) { yield false }
+    when not launch["text_valid"](manifest[8], 128) { yield false }
+    when not one_of(manifest[9], ["apps", "system/apps", "packages/staging"]) { yield false }
+    when not launch["path_parts_valid"](manifest[10], false) or size(manifest[10]) > 32 { yield false }
+    when not launch["path_parts_valid"](manifest[11], true) or size(manifest[11]) > 32 { yield false }
+    when not launch["arguments_valid"](manifest[12]) or size(manifest[12]) > MAX_COMPATIBILITY_ARGUMENTS { yield false }
+    when kind(manifest[13]) != "text" or size(manifest[13]) != 64 { yield false }
+    when not launch["text_valid"](manifest[14], 128) { yield false }
+    when not unique_text_list(manifest[15], MAX_COMPATIBILITY_CAPABILITIES, 96) { yield false }
+    when not one_of(manifest[16], ["user", "elevated", "administrator"]) { yield false }
+    when not one_of(manifest[17], ["staged", "installed", "revoked", "quarantined"]) { yield false }
+    when kind(manifest[18]) != "boolean" { yield false }
+    when manifest[3] == "native" and manifest[4] != "elf64-static" { yield false }
+    when manifest[3] == "exe" and manifest[4] != "pe32" and manifest[4] != "pe32+" { yield false }
+    when manifest[3] == "msi" or manifest[3] == "msix" or manifest[3] == "appx" {
+        when manifest[4] != "installer" and manifest[4] != "pe32" and manifest[4] != "pe32+" { yield false }
+    }
+    yield true
+}
+
+export craft application_attestation_valid(manifest, attestation) {
+    when not application_manifest_valid(manifest) { yield false }
+    when kind(attestation) != "list" or size(attestation) != 9 { yield false }
+    when attestation[0] != APPLICATION_ATTESTATION_SCHEMA { yield false }
+    when attestation[1] != manifest[1] or attestation[2] != manifest[2] { yield false }
+    when attestation[3] != manifest[13] or attestation[4] != manifest[14] { yield false }
+    when attestation[5] != true or attestation[6] != true { yield false }
+    when attestation[7] != "clear" or attestation[8] != "trusted" { yield false }
+    yield true
+}
+
+export craft compatibility_decision(manifest, adapters, attestation, granted_capabilities, host_arch, user_approved, sandbox_ready) {
+    when not application_manifest_valid(manifest) { yield ["deny", "invalid-application-manifest"] }
+    when manifest[17] != "installed" { yield ["deny", "application-not-installed"] }
+    when manifest[9] != "apps" and manifest[9] != "system/apps" { yield ["deny", "executable-outside-installed-roots"] }
+    when manifest[18] { yield ["deny", "automatic-execution-disabled"] }
+    when manifest[16] != "user" { yield ["deny", "elevation-adapter-not-available"] }
+    when not application_attestation_valid(manifest, attestation) { yield ["deny", "untrusted-or-incomplete-file-attestation"] }
+    when not unique_text_list(granted_capabilities, 128, 96) { yield ["deny", "invalid-capability-grants"] }
+    when not capabilities["child_is_subset"](granted_capabilities, manifest[15]) { yield ["deny", "requested-capability-not-granted"] }
+    when not one_of(host_arch, ["x86", "x86_64", "aarch64", "riscv64"]) { yield ["deny", "unsupported-host-architecture"] }
+    make found := adapter_find(adapters, manifest[8])
+    when found[0] != "ok" { yield ["deny", found[1]] }
+    make adapter := found[1]
+    when adapter[2] != manifest[4] or adapter[3] != manifest[5] or adapter[4] != host_arch or adapter[5] != manifest[6] or adapter[6] != manifest[7] {
+        yield ["deny", "adapter-target-or-abi-mismatch"]
+    }
+    when adapter[1] == "inspect-only" {
+        when not capabilities["permits"](granted_capabilities, "binary.inspect") { yield ["deny", "binary-inspect-capability-required"] }
+        when user_approved != true { yield ["approval-required", "explicit-inspection-confirmation"] }
+        yield ["inspect-only", "binary-metadata-only", adapter[0]]
+    }
+    when adapter[1] == "unavailable" { yield ["deny", "compatibility-adapter-unavailable", adapter[0]] }
+    when adapter[1] == "planned" { yield ["deny", "compatibility-adapter-not-implemented", adapter[0]] }
+    when adapter[1] != "policy-only" and adapter[1] != "integrated" { yield ["deny", "unknown-adapter-state"] }
+    when not capabilities["child_is_subset"](granted_capabilities, adapter[7]) { yield ["deny", "adapter-capability-not-granted"] }
+    when not capabilities["permits"](granted_capabilities, "app.launch") { yield ["deny", "app-launch-capability-required"] }
+    when not capabilities["permits"](granted_capabilities, "process.exec") { yield ["deny", "process-exec-capability-required"] }
+    when user_approved != true { yield ["approval-required", "explicit-user-confirmation"] }
+    when sandbox_ready != true { yield ["deny", "launch-sandbox-unavailable"] }
+    when adapter[1] == "policy-only" { yield ["dispatch-native-adapter-required", "DABI64-v1", manifest[1], manifest[2]] }
+    yield ["dispatch-adapter-required", adapter[0], manifest[1], manifest[2]]
+}
+craft unattended_arguments(arguments) {
+    each argument in arguments {
+        when argument == "/S" or argument == "/quiet" or argument == "/qn" or argument == "/verysilent" or argument == "--silent" or argument == "--unattended" {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft installer_decision(manifest, attestation, granted_capabilities, user_approved, package_service_ready) {
+    when not application_manifest_valid(manifest) { yield ["deny", "invalid-package-manifest"] }
+    when manifest[3] == "native" { yield ["deny", "native-application-is-not-an-installer"] }
+    when manifest[17] != "staged" or manifest[9] != "packages/staging" { yield ["deny", "package-must-be-staged"] }
+    when manifest[18] { yield ["deny", "automatic-installation-disabled"] }
+    when manifest[16] != "user" { yield ["deny", "privileged-installation-not-available"] }
+    when not application_attestation_valid(manifest, attestation) { yield ["deny", "untrusted-or-incomplete-package-attestation"] }
+    when unattended_arguments(manifest[12]) { yield ["deny", "unattended-installation-not-authorized"] }
+    when kind(granted_capabilities) != "list" { yield ["deny", "invalid-capability-grants"] }
+    when not capabilities["permits"](granted_capabilities, "package.install") { yield ["deny", "package-install-capability-required"] }
+    when not capabilities["permits"](granted_capabilities, "fs.write") { yield ["deny", "package-write-capability-required"] }
+    when user_approved != true { yield ["approval-required", "interactive-install-confirmation"] }
+    when package_service_ready != true { yield ["deny", "installer-service-unavailable"] }
+    yield ["dispatch-package-adapter-required", manifest[1], manifest[2]]
+}
+
+export craft compatibility_mode_status(mode) {
+    when mode == "native" { yield "policy-only" }
+    when mode == "inspect-only" { yield "metadata-inspection-only" }
+    when mode == "wine" or mode == "proton" or mode == "wow64" or mode == "rosetta2" or mode == "arm64ec" or mode == "x86-to-arm64" {
+        yield "adapter-unavailable"
+    }
+    when mode == "script-sandbox" { yield "planned" }
+    yield "unsupported-mode"
+}

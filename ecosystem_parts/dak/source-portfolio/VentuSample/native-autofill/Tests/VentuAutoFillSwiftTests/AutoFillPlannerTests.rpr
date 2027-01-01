@@ -1,0 +1,64 @@
+# Converted from Swift: source-portfolio/VentuSample/native-autofill/Tests/VentuAutoFillSwiftTests/AutoFillPlannerTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import VentuAutoFillSwift
+
+# swift: final class AutoFillPlannerTests: XCTestCase {
+    craft testDependencyOrderAndCompletePlan() {
+        vary candidates := [
+            # swift: PluginCandidate(id: "master", provides: [.loudness], requires: [.dynamics], cost: 3, quality: 950, userApproved: true),
+            # swift: PluginCandidate(id: "compressor", provides: [.dynamics], cost: 2, quality: 900, userApproved: true),
+            # swift: PluginCandidate(id: "eq", provides: [.tone], cost: 1, quality: 800, userApproved: true)
+        # swift: ]
+        vary plan := try AutoFillPlanner.makePlan(required: [.loudness, .tone], budget: 6, candidates: candidates)
+        # swift: XCTAssertEqual(Set(plan.selectedPluginIDs), Set(["compressor", "master", "eq"]))
+        # swift: XCTAssertTrue(plan.isComplete)
+        # swift: XCTAssertEqual(plan.totalCost, 6)
+    }
+
+    craft testUnapprovedAndUnavailableAreExcluded() {
+        vary candidates := [
+            # swift: PluginCandidate(id: "no", provides: [.tone], cost: 0, quality: 1000),
+            # swift: PluginCandidate(id: "off", provides: [.tone], cost: 0, quality: 1000, isAvailable: false, userApproved: true)
+        # swift: ]
+        vary plan := try AutoFillPlanner.makePlan(required: [.tone], budget: 10, candidates: candidates)
+        # swift: XCTAssertEqual(plan.selectedPluginIDs, [])
+        # swift: XCTAssertEqual(plan.missing, [.tone])
+    }
+
+    craft testBudgetAndExistingCapabilities() {
+        vary candidates := [
+            # swift: PluginCandidate(id: "eq", provides: [.tone], cost: 4, quality: 700, userApproved: true),
+            # swift: PluginCandidate(id: "stereo", provides: [.stereo], cost: 1, quality: 700, userApproved: true)
+        # swift: ]
+        vary plan := try AutoFillPlanner.makePlan(
+            # swift: required: [.tone, .stereo],
+            # swift: alreadyPresent: [.cleanup],
+            # swift: budget: 1,
+            # swift: candidates: candidates
+        # swift: )
+        # swift: XCTAssertEqual(plan.selectedPluginIDs, ["stereo"])
+        # swift: XCTAssertEqual(plan.missing, [.tone])
+        # swift: XCTAssertEqual(plan.totalCost, 1)
+    }
+
+    craft testOverBudgetConsumerDoesNotPullUnneededDependencies() {
+        vary candidates := [
+            # swift: PluginCandidate(id: "too-expensive-master", provides: [.loudness], requires: [.dynamics], cost: 11, quality: 1000, userApproved: true),
+            # swift: PluginCandidate(id: "compressor", provides: [.dynamics], cost: 1, quality: 900, userApproved: true)
+        # swift: ]
+        vary plan := try AutoFillPlanner.makePlan(required: [.loudness], budget: 1, candidates: candidates)
+        # swift: XCTAssertEqual(plan.selectedPluginIDs, [])
+        # swift: XCTAssertEqual(plan.missing, [.loudness])
+        # swift: XCTAssertEqual(plan.totalCost, 0)
+    }
+
+    craft testDuplicateIDsRejected() {
+        vary candidates := [
+            # swift: PluginCandidate(id: "same", provides: [.tone], cost: 1, quality: 1),
+            # swift: PluginCandidate(id: "same", provides: [.stereo], cost: 1, quality: 1)
+        # swift: ]
+        # swift: XCTAssertThrowsError(try AutoFillPlanner.makePlan(required: [.tone], budget: 5, candidates: candidates))
+    }
+}

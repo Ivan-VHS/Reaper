@@ -1,0 +1,103 @@
+# Provider registry and deterministic capability routing.
+# A descriptor is supplied by a host adapter; no provider is fabricated here.
+
+import "ai_policy.rpr" as policy
+
+export make DIND_AI_PROVIDER_DESCRIPTOR_FIELDS := 18
+
+craft _provider_text(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+export craft validate_provider(provider) {
+    when kind(provider) != "list" or size(provider) != DIND_AI_PROVIDER_DESCRIPTOR_FIELDS {
+        yield [false, "DIND-AI-PROV-0001: provider descriptor must contain 18 fields"]
+    }
+    when provider[0] != policy["DIND_AI_PROVIDER_SCHEMA"] {
+        yield [false, "DIND-AI-PROV-0002: provider schema is unsupported"]
+    }
+    when not _provider_text(provider[1], 128) or not _provider_text(provider[2], 128) or not _provider_text(provider[3], 128) {
+        yield [false, "DIND-AI-PROV-0003: provider or model identity is invalid"]
+    }
+    when kind(provider[4]) != "list" or size(provider[4]) == 0 or kind(provider[5]) != "list" or size(provider[5]) == 0 {
+        yield [false, "DIND-AI-PROV-0004: provider must declare modalities and tasks"]
+    }
+    each modality in provider[4] {
+        when not contains(["text", "image", "video", "audio", "multimodal"], modality) {
+            yield [false, "DIND-AI-PROV-0005: provider declares an unknown modality"]
+        }
+    }
+    each task in provider[5] {
+        when policy["task_modality"](task) == "" or not contains(provider[4], policy["task_modality"](task)) {
+            yield [false, "DIND-AI-PROV-0006: provider task is not compatible with its modality list"]
+        }
+    }
+    when not policy["valid_integer"](provider[6], 0, 8192) or not policy["valid_integer"](provider[7], 0, 8192) or not policy["valid_integer"](provider[8], 0, 120) or not policy["valid_integer"](provider[9], 0, policy["DIND_AI_MAX_FRAMES"]) {
+        yield [false, "DIND-AI-PROV-0007: provider limits are outside safe bounds"]
+    }
+    when kind(provider[10]) != "boolean" or kind(provider[11]) != "boolean" or kind(provider[14]) != "boolean" {
+        yield [false, "DIND-AI-PROV-0008: provider feature flags must be boolean"]
+    }
+    when not contains(["local", "remote"], provider[12]) or not contains(["verified", "user_approved", "unverified"], provider[13]) {
+        yield [false, "DIND-AI-PROV-0009: provider execution or trust state is invalid"]
+    }
+    when not policy["valid_integer"](provider[15], 1, 64) or not policy["valid_integer"](provider[16], 1, 4096) or not _provider_text(provider[17], 128) {
+        yield [false, "DIND-AI-PROV-0010: provider concurrency, payload or adapter id is invalid"]
+    }
+    when provider[12] == "local" and provider[13] == "unverified" and provider[14] {
+        yield [false, "DIND-AI-PROV-0011: an unverified provider cannot be enabled"]
+    }
+    when not provider[14] {
+        yield [false, "DIND-AI-PROV-0012: provider is disabled"]
+    }
+    yield [true, "DIND-AI-PROVIDER-OK"]
+}
+
+export craft provider_supports(provider, request, allow_remote) {
+    make provider_check := validate_provider(provider)
+    make request_check := policy["validate_request"](request)
+    when not provider_check[0] or request_check[0] != "OK" { yield false }
+    when provider[12] == "remote" and (not allow_remote or provider[13] != "user_approved") { yield false }
+    when provider[12] == "local" and provider[13] == "unverified" { yield false }
+    when not contains(provider[4], request[3]) or not contains(provider[5], request[2]) { yield false }
+    when request[10] > provider[6] or request[11] > provider[7] or request[12] > provider[8] or request[13] > provider[9] { yield false }
+    when size(request[6]) > 0 and not provider[10] { yield false }
+    when request[14] >= 0 and not provider[11] { yield false }
+    yield true
+}
+
+export craft validate_registry(registry) {
+    when kind(registry) != "list" or size(registry) > 128 {
+        yield [false, "DIND-AI-PROV-0020: provider registry must contain at most 128 entries"]
+    }
+    vary ids := []
+    each provider in registry {
+        make check := validate_provider(provider)
+        when not check[0] { yield check }
+        when contains(ids, provider[1]) { yield [false, "DIND-AI-PROV-0021: provider identifiers must be unique"] }
+        change ids := push(ids, provider[1])
+    }
+    yield [true, "DIND-AI-PROVIDER-REGISTRY-OK"]
+}
+
+export craft select_provider(request, registry, allow_remote) {
+    make request_check := policy["validate_request"](request)
+    when request_check[0] != "OK" { yield ["ERR", request_check[1], request_check[2]] }
+    make registry_check := validate_registry(registry)
+    when not registry_check[0] { yield ["ERR", "DIND-AI-PROV-0022", registry_check[1]] }
+    vary local_provider := nothing
+    vary remote_provider := nothing
+    each provider in registry {
+        when provider_supports(provider, request, allow_remote) {
+            when provider[12] == "local" and local_provider == nothing { change local_provider := provider }
+            when provider[12] == "remote" and remote_provider == nothing { change remote_provider := provider }
+        }
+    }
+    when local_provider != nothing { yield ["OK", local_provider, "local-first"] }
+    when remote_provider != nothing { yield ["OK", remote_provider, "user-approved-remote-fallback"] }
+    yield ["ERR", "DIND-AI-PROV-0023", "No enabled provider matches the request and current transfer policy."]
+}
+
+export craft required_provider_fields() {
+    yield ["schema", "provider_id", "provider_name", "model_id", "modalities", "tasks", "max_width", "max_height", "max_fps", "max_frames", "supports_references", "supports_seed", "execution", "trust", "enabled", "max_concurrency", "max_payload_mb", "adapter_id"]
+}

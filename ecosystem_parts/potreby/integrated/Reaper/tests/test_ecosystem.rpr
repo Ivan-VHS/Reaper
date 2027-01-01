@@ -1,0 +1,40 @@
+# Converted from Python: integrated/Reaper/tests/test_ecosystem.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.ecosystem import load_catalog, verify_modules, run_smoke, default_catalog_path
+# class EcosystemCatalogTests(unittest.TestCase)
+craft EcosystemCatalogTests__test_catalog_covers_all_nine_accessible_repositories(self) {
+    make catalog := load_catalog()
+    make _ := self["assertEqual"](catalog["repository_count"], 9)
+    make _ := self["assertEqual"](catalog["total_file_count"], 8960)
+    make _ := self["assertEqual"](catalog["total_reaper_source_count"], 1098)
+    make _ := self["assertEqual"]("{entry['id'] for entry in catalog['repositories']}", ["reaper", "pytyliki", "oplague", "ventusample", "dak", "kaskad", "ynifed", "memento", "sam"])
+}
+
+craft EcosystemCatalogTests__test_every_declared_adapter_is_a_parseable_reaper_module(self) {
+    make result := verify_modules(load_catalog())
+    make _ := self["assertEqual"](result["module_count"], 10)
+    make _ := self["assertIn"]("ecosystem/sam/neuro.rpr", result["modules"])
+}
+
+craft EcosystemCatalogTests__test_executable_smoke_program_exercises_all_project_adapters(self) {
+    make output := run_smoke()
+    make _ := self["assertEqual"](output, ["REAPER_ECOSYSTEM_ADAPTERS_V1:PASS"])
+}
+
+craft EcosystemCatalogTests__test_duplicate_json_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "duplicate.json")
+    make _ := path["write_text"]("{\"schema\":\"x\",\"schema\":\"y\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate JSON key')
+    make _ := load_catalog(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

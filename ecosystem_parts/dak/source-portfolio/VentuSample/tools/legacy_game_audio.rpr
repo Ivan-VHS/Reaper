@@ -1,0 +1,126 @@
+# Converted from Python: source-portfolio/VentuSample/tools/legacy_game_audio.py
+# Target language: Reaper (.rpr)
+
+# Compatibility planning for Windows XP-era game audio formats.
+#
+# The planner describes conversions into VentuSample's float-buffer DSP path.
+# It does not open an audio device or claim to emulate DirectSound hardware,
+# EAX, or a Windows multimedia driver.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "ventusample.legacy-game-audio-plan.v1"
+make MAX_INPUT_BYTES := (1024 * 1024)
+make LEGACY_APIS := ["directsound", "winmm", "eax", "openal"]
+make LEGACY_RATES := [8000, 11025, 16000, 22050, 32000, 44100, 48000, 96000]
+make LEGACY_BITS := [8, 16, 24, 32]
+make LEGACY_CHANNELS := [1, 2, 4, 6, 8]
+craft _integer(value, name, allowed) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not (value in allowed))) {
+        make choices := ", "["join"]("(str(item) for item in sorted(allowed))")
+        # py-stmt: raise ValueError(f'{name} must be one of: {choices}')
+    }
+    yield value
+}
+
+craft plan_legacy_game_audio(request, host) {
+    if (not isinstance(request, dict)) {
+        # py-stmt: raise ValueError('audio request must be an object')
+    }
+    vary api := request["get"]("api")
+    if ((not isinstance(api, str)) or (not (api["casefold"]() in LEGACY_APIS))) {
+        # py-stmt: raise ValueError(f"api must be one of: {', '.join(sorted(LEGACY_APIS))}")
+    }
+    change api := api["casefold"]()
+    make sample_rate := _integer(request["get"]("sample_rate", 44100), "sample_rate", LEGACY_RATES)
+    make bits := _integer(request["get"]("bits_per_sample", 16), "bits_per_sample", LEGACY_BITS)
+    make channels := _integer(request["get"]("channels", 2), "channels", LEGACY_CHANNELS)
+    make wants_eax := request["get"]("eax_enabled", (api == "eax"))
+    if (not isinstance(wants_eax, bool)) {
+        # py-stmt: raise ValueError('eax_enabled must be a boolean')
+    }
+    change host := (host or {})
+    if (not isinstance(host, dict)) {
+        # py-stmt: raise ValueError('host capabilities must be an object')
+    }
+    make raw_rates := host["get"]("sample_rates", [44100, 48000])
+    if ((not isinstance(raw_rates, list)) or (not raw_rates)) {
+        # py-stmt: raise ValueError('host.sample_rates must be a non-empty list')
+    }
+    make rates := sorted("{_integer(value, 'host.sample_rates[]', LEGACY_RATES) for value in raw_rates}")
+    make max_channels := host["get"]("max_channels", 2)
+    if (isinstance(max_channels, bool) or (not isinstance(max_channels, int)) or (not (max_channels in [1, 2, 4, 6, 8]))) {
+        # py-stmt: raise ValueError('host.max_channels must be 1, 2, 4, 6 or 8')
+    }
+    make eax_available := host["get"]("eax_available", false)
+    if (not isinstance(eax_available, bool)) {
+        # py-stmt: raise ValueError('host.eax_available must be a boolean')
+    }
+    make target_rate := min(rates, "lambda value: (abs(value - sample_rate), value)")
+    make warnings := []
+    if (target_rate != sample_rate) {
+        make _ := warnings["append"]("The requested sample rate needs resampling before it reaches the host audio device.")
+    }
+    if (channels > max_channels) {
+        make _ := warnings["append"]("The requested channel layout exceeds the declared host channel count; a downmix is required.")
+    }
+    if (wants_eax and (not eax_available)) {
+        make _ := warnings["append"]("EAX hardware effects are unavailable in the declared host capabilities.")
+    }
+    if (api == "directsound") {
+        make _ := warnings["append"]("DirectSound calls need a runtime audio bridge; this plan covers format conversion only.")
+    } else {
+        if (api == "winmm") {
+            make _ := warnings["append"]("WinMM waveform output needs a runtime audio bridge; this plan covers format conversion only.")
+        } else {
+            if (api == "openal") {
+                make _ := warnings["append"]("OpenAL device/context creation is outside this format planner.")
+            }
+        }
+    }
+    yield {"schema": SCHEMA, "source": {"api": api, "sample_rate": sample_rate, "bits_per_sample": bits, "channels": channels, "eax_enabled": wants_eax}, "target": {"buffer_format": "float32", "sample_rate": target_rate, "channels": min(channels, max_channels), "maximum_host_channels": max_channels, "eax_available": eax_available}, "conversion": {"resampling_required": (target_rate != sample_rate), "sample_format_conversion_required": (bits != 32), "downmix_required": (channels > max_channels), "eax_emulation_available": bool((wants_eax and eax_available))}, "warnings": warnings, "status": pick(warnings, "attention_required", "format_compatible"), "device_opened": false, "audio_played": false, "windows_api_emulated": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Plan legacy game-audio conversion into VentuSample float buffers.")
+    make _ := parser["add_argument"]("request", Path, "JSON object with API and legacy audio format")
+    make _ := parser["add_argument"]("--host", Path, "optional JSON host audio capability object")
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make source := args["request"]["expanduser"]()
+    if (source["is_symlink"]() or (not source["is_file"]()) or (source["stat"]()["st_size"] > MAX_INPUT_BYTES)) {
+        # py-stmt: raise ValueError('request must be a regular JSON file no larger than 1 MiB')
+    }
+    make request := json["loads"](source["read_text"]("utf-8"))
+    vary host := nothing
+    if args["host"] {
+        make host_path := args["host"]["expanduser"]()
+        if (host_path["is_symlink"]() or (not host_path["is_file"]()) or (host_path["stat"]()["st_size"] > MAX_INPUT_BYTES)) {
+            # py-stmt: raise ValueError('host capabilities must be a regular JSON file no larger than 1 MiB')
+        }
+        change host := json["loads"](host_path["read_text"]("utf-8"))
+    }
+    make result := plan_legacy_game_audio(request, host)
+    make encoded := (json["dumps"](result, false, 2, false) + "\n")
+    if args["output"] {
+        if (args["output"]["resolve"]() in [source["resolve"](), pick(args["host"], args["host"]["resolve"](), nothing)]) {
+            # py-stmt: raise ValueError('output must not overwrite an input file')
+        }
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"](encoded, "utf-8", "\n")
+    } else {
+        emit encoded
+    }
+    yield 0
+    # py-except (OSError, ValueError, TypeError, json.JSONDecodeError)
+    emit "ventusample-legacy-audio: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,79 @@
+# Converted from JavaScript Module: mobile-dak/installer/installer-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import test from "node:test";
+
+make read := (path) => readFileSync(new URL(path, import.meta.url), "utf8")
+make ports := JSON.parse(read("./supported-devices.v1.json"))
+make host := JSON.parse(read("./contracts/installer-host.v1.json"))
+make manifest := JSON.parse(read("./manifest.webmanifest"))
+make html := read("./index.html")
+make css := read("./styles.css")
+make app := read("./app.js")
+make icon := read("./dak-installer.svg")
+make nativeUi := read("../android/app/src/main/java/org/ivanvhs/dakanthem/AnthemInstallerCenter.kt")
+
+# mjs: test("device-port catalogue fails closed until qualified hardware exists", () => {
+  # mjs: assert.equal(ports.contract, "dak-anthem.device-ports.v1");
+  # mjs: assert.equal(ports.status, "no_verified_device_ports");
+  # mjs: assert.deepEqual(ports.supportedDevices, []);
+  # mjs: assert.equal(ports.policy.requireSignedBootAndSystemImages, true);
+  # mjs: assert.equal(ports.policy.requireVerifiedRestorePath, true);
+  # mjs: assert.equal(ports.policy.requirePhysicalDeviceEvidence, true);
+# mjs: });
+
+# mjs: test("native host contract separates read, verification and destructive capabilities", () => {
+  # mjs: assert.equal(host.contract, "dak-anthem.installer-host.v1");
+  # mjs: assert.ok(host.readMethods.includes("listDevices"));
+  # mjs: assert.ok(host.capabilities["install.write"]);
+  # mjs: assert.equal(host.rules.unknown_capabilities_are_denied, true);
+  # mjs: assert.equal(host.rules.device_identity_must_be_reread_before_write, true);
+  # mjs: assert.equal(host.rules.no_write_before_explicit_consent, true);
+  # mjs: assert.equal(host.rules.no_generic_fastboot_or_adb_shell, true);
+# mjs: });
+
+# mjs: test("flat launcher matches the DAK desktop concept and exposes every navigation screen", () => {
+  # mjs: assert.equal(manifest.name, "DAK Launcher");
+  # mjs: assert.equal(manifest.short_name, "DAK");
+  # mjs: assert.equal(manifest.display, "standalone");
+  # mjs: for (const page of ["overview", "systems", "device", "apps", "games", "settings", "about", "recovery"]) {
+    # mjs: assert.match(html, new RegExp('data-page-view="' + page + '"'));
+  }
+  # mjs: for (const item of ["Главная", "Установка", "Приложения", "Игры", "Настройки", "О системе"]) {
+    # mjs: assert.ok(html.includes(item));
+  }
+  # mjs: for (const field of ["manufacturer", "model", "codename", "soc", "firmware"]) {
+    # mjs: assert.match(html, new RegExp('id="' + field + '"'));
+  }
+  # mjs: for (const os of ["dak", "anthem", "android", "recovery"]) {
+    # mjs: assert.match(html, new RegExp('data-os="' + os + '"'));
+  }
+  # mjs: assert.match(html, /launch-card launch-pc/);
+  # mjs: assert.match(html, /launch-card launch-mobile/);
+  # mjs: assert.match(html, /feature-strip/);
+  # mjs: assert.match(html, /duck-face/);
+  # mjs: assert.match(css, /grid-template-columns: 330px/);
+  # mjs: assert.match(css, /--yellow: #ffdb00/);
+  # mjs: assert.match(icon, /#ffdb00/);
+# mjs: });
+
+# mjs: test("launcher uses local assets and has no remote font dependency", () => {
+  # mjs: assert.doesNotMatch(html, /fonts\.googleapis\.com|https?:\/\/.*\.(woff2?|ttf)/i);
+  # mjs: assert.doesNotMatch(css, /@import\s+url\(/i);
+# mjs: });
+
+# mjs: test("browser installer stays fail-closed", () => {
+  # mjs: assert.match(app, /const canWrite = false/);
+  # mjs: assert.match(app, /#install-button/);
+  # mjs: assert.match(app, /DAKAnthemInstallerHost/);
+  # mjs: assert.doesNotMatch(app, /fastboot|flashall|reboot-bootloader/i);
+# mjs: });
+
+# mjs: test("native mobile selector presents both systems without writing firmware", () => {
+  # mjs: assert.match(nativeUi, /title = "DAK"/);
+  # mjs: assert.match(nativeUi, /title = "DAK ANTHEM"/);
+  # mjs: assert.match(nativeUi, /NATIVE BOOT MANAGER OFFLINE/);
+  # mjs: assert.doesNotMatch(nativeUi, /fastboot|flashall|reboot-bootloader/i);
+# mjs: });

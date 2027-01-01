@@ -1,0 +1,24 @@
+# Kungen handbook workflow support-core checks.
+import "handbook_workflow_core.rpr" as workflow
+
+assert(workflow["workflow_identity"]()["certification_authority"] == false,
+       "Kungen does not claim certification authority")
+assert(workflow["workflow_identity"]()["new_application_created"] == false,
+       "Kungen remains a handbook and curriculum repository")
+assert(workflow["reader_admission"](true, true, true) ==
+       "allow-offline-reader-workflow",
+       "valid offline reader workflow is admitted")
+assert(workflow["drill_admission"](["kihon-basic", 3, 10, true, false, false, false, false]) ==
+       "admit-to-session-plan",
+       "basic solo practice may be planned")
+assert(workflow["drill_admission"](["partner-drill", 4, 10, true, true, false, true, true]) ==
+       "blocked-partner-consent-required",
+       "partner consent is mandatory")
+assert(workflow["drill_admission"](["throwing-drill", 6, 10, true, false, true, true, true]) ==
+       "blocked-supervision-required",
+       "contact work requires instructor supervision")
+assert(workflow["progress_record_decision"](true, true, true) ==
+       "deny-certification-or-rank-claim",
+       "learning records cannot assert official rank")
+
+emit "KUNGEN_HANDBOOK_WORKFLOW_CORE: PASS"

@@ -1,0 +1,37 @@
+# Converted from Python: integrated/Reaper/tests/test_banka_frameworks.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class BankaDomainFrameworkTests(unittest.TestCase)
+craft BankaDomainFrameworkTests__test_manifest_and_sources(self) {
+    make manifest := json["loads"]((ROOT / "frameworks/banka/manifest.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["canonical_language"]["name"], "Reaper")
+    make _ := self["assertEqual"](manifest["runtime"]["host_dispatch"], "disabled")
+    make _ := self["assertEqual"](manifest["runtime"]["native_aot"], "unsupported")
+    make _ := self["assertEqual"](manifest["foreign_dialects"]["status"], "catalogued-not-parsed")
+    make _ := self["assertEqual"](len(manifest["profiles"]), 15)
+    make _ := self["assertEqual"](len("{p['id'] for p in manifest['profiles']}"), 15)
+    make _ := self["assertEqual"](len("{p['slug'] for p in manifest['profiles']}"), 15)
+    each profile in manifest["profiles"] {
+        make _ := self["assertTrue"]((ROOT / profile["source"])["is_file"](), profile["source"])
+        make _ := self["assertEqual"](profile["maturity"], "reference-runtime-only")
+        make _ := self["assertEqual"](profile["execution"], "review-plan-only")
+    }
+    make _ := self["assertTrue"](all("(v is True for v in manifest['safety'].values())"))
+}
+
+craft BankaDomainFrameworkTests__test_smoke_fixture(self) {
+    make path := (ROOT / "examples/banka_frameworks_smoke.rpr")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](path["read_text"]("utf-8"), str(path))
+    make _ := self["assertEqual"](output, ["BANKA_DOMAIN_FRAMEWORKS_V1:PASS"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

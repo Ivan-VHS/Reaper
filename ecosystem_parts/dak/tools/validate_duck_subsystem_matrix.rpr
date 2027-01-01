@@ -1,0 +1,209 @@
+# Converted from Python: tools/validate_duck_subsystem_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate Duck subsystem ownership, dependency, evidence and source-path contracts.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+make ID_RE := re["compile"]("^[a-z][a-z0-9_]*$")
+make MATURITY := ["specified", "implemented", "tested", "integrated", "release_verified"]
+make EVIDENCE := ["none", "source", "host_tests", "qemu", "hardware", "release"]
+make FLAGS := ["privileged", "hardware_bound", "user_space", "host_tooling"]
+make EXPECTED_COUNT := 44
+craft validate_payload(data, root) {
+    make errors := []
+    if ((data["get"]("schema") != "duck.subsystem-matrix.v1") or (data["get"]("version") != 1)) {
+        make _ := errors["append"]("unsupported schema/version")
+    }
+    if ((data["get"]("product") != "Duck") or (data["get"]("repository") != "Ivan-VHS/DAK")) {
+        make _ := errors["append"]("unexpected product or repository identity")
+    }
+    make records := data["get"]("subsystems")
+    if (not isinstance(records, list)) {
+        yield (errors + ["subsystems must be an array"])
+    }
+    if (len(records) != EXPECTED_COUNT) {
+        make _ := errors["append"]("expected " ++ text(EXPECTED_COUNT) ++ " subsystem rows, got " ++ text(len(records)))
+    }
+    if (len(records) > 64) {
+        make _ := errors["append"]("C11 registry supports at most 64 subsystems")
+    }
+    make ids := "[item.get('id') if isinstance(item, dict) else None for item in records]"
+    each item_id in ids {
+        if ((not isinstance(item_id, str)) or (not ID_RE["fullmatch"](item_id))) {
+            make _ := errors["append"]("invalid subsystem id: " ++ text(item_id))
+        }
+    }
+    if (len(set("(item_id for item_id in ids if isinstance(item_id, str))")) != len(ids)) {
+        make _ := errors["append"]("subsystem IDs must be unique")
+    }
+    make known := "{item_id for item_id in ids if isinstance(item_id, str)}"
+    make maturity_rank := "{name: index for index, name in enumerate(MATURITY)}"
+    make evidence_rank := "{name: index for index, name in enumerate(EVIDENCE)}"
+    each item in records {
+        if (not isinstance(item, dict)) {
+            continue
+        }
+        make item_id := item["get"]("id", "<missing>")
+        make primary := item["get"]("primary_languages")
+        make additional := item["get"]("additional_languages")
+        if ((not isinstance(primary, list)) or (not primary) or any("(not isinstance(x, str) or not x.strip() for x in primary)")) {
+            make _ := errors["append"](text(item_id) ++ ": at least one primary language is required")
+        } else {
+            if (len(primary) != len(set(primary))) {
+                make _ := errors["append"](text(item_id) ++ ": duplicate primary language")
+            }
+        }
+        if ((not isinstance(additional, list)) or any("(not isinstance(x, str) or not x.strip() for x in additional)")) {
+            make _ := errors["append"](text(item_id) ++ ": invalid additional language list")
+        } else {
+            if (len(additional) != len(set(additional))) {
+                make _ := errors["append"](text(item_id) ++ ": duplicate additional language")
+            }
+        }
+        make flags := item["get"]("flags")
+        if ((not isinstance(flags, list)) or (len(flags) != len(set(flags))) or (set(flags) - FLAGS)) {
+            make _ := errors["append"](text(item_id) ++ ": invalid subsystem flags")
+        }
+        make dependencies := item["get"]("depends_on")
+        if ((not isinstance(dependencies, list)) or (len(dependencies) != len(set(dependencies)))) {
+            make _ := errors["append"](text(item_id) ++ ": invalid dependency list")
+        } else {
+            each dependency in dependencies {
+                if (not (dependency in known)) {
+                    make _ := errors["append"](text(item_id) ++ ": unknown dependency " ++ text(dependency))
+                }
+                if (dependency == item_id) {
+                    make _ := errors["append"](text(item_id) ++ ": self-dependency")
+                }
+            }
+        }
+        make maturity := item["get"]("maturity")
+        make evidence := item["get"]("evidence")
+        if ((not (maturity in maturity_rank)) or (not (evidence in evidence_rank))) {
+            make _ := errors["append"](text(item_id) ++ ": unknown maturity/evidence level")
+        } else {
+            if ((maturity_rank[maturity] >= maturity_rank["tested"]) and (evidence_rank[evidence] < evidence_rank["host_tests"])) {
+                make _ := errors["append"](text(item_id) ++ ": tested maturity requires host-test evidence")
+            } else {
+                if ((maturity == "integrated") and (evidence_rank[evidence] < evidence_rank["qemu"])) {
+                    make _ := errors["append"](text(item_id) ++ ": integrated maturity requires QEMU evidence")
+                } else {
+                    if ((maturity == "release_verified") and (evidence != "release")) {
+                        make _ := errors["append"](text(item_id) ++ ": release-verified maturity requires release evidence")
+                    }
+                }
+            }
+        }
+        if ((not isinstance(item["get"]("acceptance_gate"), str)) or (not item["acceptance_gate"]["strip"]())) {
+            make _ := errors["append"](text(item_id) ++ ": acceptance gate is missing")
+        }
+        if ((maturity == "specified") and (evidence != "none")) {
+            make _ := errors["append"](text(item_id) ++ ": specified subsystem cannot claim implementation evidence")
+        }
+    }
+    if (not any("('unknown dependency' in error for error in errors)")) {
+        make adjacency := "{item['id']: item.get('depends_on', []) for item in records}"
+        make visiting := set()
+        make visited := set()
+        craft visit(node) {
+            if (node in visiting) {
+                make _ := errors["append"]("dependency cycle reaches " ++ text(node))
+                yield nothing
+            }
+            if (node in visited) {
+                yield nothing
+            }
+            make _ := visiting["add"](node)
+            each dependency in adjacency["get"](node, []) {
+                if (dependency in adjacency) {
+                    make _ := visit(dependency)
+                }
+            }
+            make _ := visiting["remove"](node)
+            make _ := visited["add"](node)
+        }
+
+        each node in adjacency {
+            make _ := visit(node)
+        }
+    }
+    make primitives := data["get"]("verified_primitives")
+    if ((not isinstance(primitives, list)) or (not primitives)) {
+        make _ := errors["append"]("verified_primitives must be a non-empty array")
+    } else {
+        make primitive_ids := "[item.get('id') for item in primitives if isinstance(item, dict)]"
+        if (len(primitive_ids) != len(set(primitive_ids))) {
+            make _ := errors["append"]("verified primitive IDs must be unique")
+        }
+        each primitive in primitives {
+            if (not isinstance(primitive, dict)) {
+                make _ := errors["append"]("verified primitive record must be an object")
+                continue
+            }
+            make primitive_id := primitive["get"]("id", "<missing>")
+            if ((primitive["get"]("state") != "tested") or (primitive["get"]("evidence") != "host_tests")) {
+                make _ := errors["append"](text(primitive_id) ++ ": primitives may only claim the declared host-tested level")
+            }
+            make source_paths := primitive["get"]("source_paths", [])
+            make test_paths := primitive["get"]("test_paths", [])
+            if ((not source_paths) or (not test_paths)) {
+                make _ := errors["append"](text(primitive_id) ++ ": source and test paths are required")
+            }
+            if (root != nothing) {
+                each relative in [source_paths, test_paths] {
+                    make path := Path(relative)
+                    if (path["is_absolute"]() or (".." in path["parts"])) {
+                        make _ := errors["append"](text(primitive_id) ++ ": unsafe repository path " ++ text(relative))
+                    } else {
+                        if (not (root / path)["is_file"]()) {
+                            make _ := errors["append"](text(primitive_id) ++ ": missing repository evidence file " ++ text(relative))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make policy := data["get"]("advertisement_policy", {})
+    if (policy["get"]("minimum_general_maturity") != "integrated") {
+        make _ := errors["append"]("general advertisement floor must be integrated")
+    }
+    if (policy["get"]("minimum_general_evidence") != "qemu") {
+        make _ := errors["append"]("general advertisement floor must include QEMU evidence")
+    }
+    if (policy["get"]("minimum_hardware_evidence") != "hardware") {
+        make _ := errors["append"]("hardware advertisement must require hardware evidence")
+    }
+    if (policy["get"]("host_tests_are_not_hardware_evidence") != true) {
+        make _ := errors["append"]("host tests must not be treated as hardware evidence")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--catalog", Path, nothing)
+    make args := parser["parse_args"]()
+    make root := args["root"]["resolve"]()
+    make catalog_path := (args["catalog"] or (root / "catalogs/duck-subsystem-matrix.v1.json"))
+    # py-try
+    make data := json["loads"](catalog_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := parser["error"](str(error))
+    make errors := validate_payload(data, root)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Validated " ++ text(len(data["subsystems"])) ++ " subsystem contracts, " ++ text(len(data["verified_primitives"])) ++ " host-tested primitives and the advertisement policy."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

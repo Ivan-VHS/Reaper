@@ -1,0 +1,34 @@
+# Reaper conformance checks for the DAK Mora calm desktop policy.
+import "../../policy/specs/ui/mora_calm_desktop_v1.rpr" as mora
+
+make compact := mora["resolve"](600, 520, 1000, 1000)
+assert(compact[0] == "OK", "compact viewport is accepted")
+assert(compact[1] == ["dak.mora.calm-desktop.v1", "compact", 1, "drawer", false, "scroll", 16, 12, 568, true], "compact profile keeps one column and a scrollable dock")
+
+make medium := mora["resolve"](1024, 768, 1250, 1000)
+assert(medium[1] == ["dak.mora.calm-desktop.v1", "medium", 2, "rail", false, "compact", 24, 16, 976, false], "medium profile preserves a two-column work area")
+
+make wide := mora["resolve"](1600, 900, 1000, 1000)
+assert(mora["profile_valid"](wide[1]), "wide profile is valid")
+assert(wide[1] == ["dak.mora.calm-desktop.v1", "wide", 3, "rail", true, "full", 32, 18, 1480, false], "wide profile exposes the context rail")
+
+make ultrawide := mora["resolve"](2560, 1440, 1000, 1000)
+assert(ultrawide[1] == ["dak.mora.calm-desktop.v1", "ultrawide", 4, "full", true, "full", 40, 20, 1480, false], "ultrawide profile caps the centered content width")
+
+make accessible := mora["resolve"](2560, 1440, 2000, 2000)
+assert(accessible[1][2] == 2, "larger accessibility scale reduces catalogue density")
+assert(accessible[1][9], "larger accessibility scale reduces optional effects")
+
+make short := mora["resolve"](1600, 520, 1000, 1000)
+assert(short[1][4] == false and short[1][5] == "compact", "short landscape hides the context rail and compacts dock")
+
+assert(mora["resolve"](319, 768, 1000, 1000)[0] == "ERR", "undersized viewport is rejected")
+assert(mora["resolve"](1280, 768, 749, 1000)[0] == "ERR", "invalid display scale is rejected")
+assert(mora["workspace_valid"]("studio"), "studio workspace is registered")
+assert(mora["workspace_valid"]("system"), "system workspace is registered")
+assert(not mora["workspace_valid"]("unknown"), "unknown workspace is rejected")
+assert(mora["workspace_action_decision"]("home", true, true) == "switch-local-workspace-policy-only", "workspace selection remains local")
+assert(mora["workspace_action_decision"]("play", false, true) == "deny-no-user-session", "workspace policy requires a user session")
+assert(mora["workspace_action_decision"]("play", true, false) == "deny-no-user-action", "workspace changes require direct user action")
+
+emit "DAK_MORA_CALM_DESKTOP_V1:PASS"

@@ -1,0 +1,365 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/language_service.py
+# Target language: Reaper (.rpr)
+
+# Versioned, error-tolerant editor services, isolated from compiler execution.
+# py-import: from __future__ import annotations
+# py-import: from concurrent.futures import ThreadPoolExecutor
+# py-import: from dataclasses import dataclass
+# py-import: from difflib import SequenceMatcher
+# py-import: from pathlib import Path
+# py-import: import re, threading
+# py-import: from .errors import LexError, ReaperError
+# py-import: from .diagnostic_catalog import explain_diagnostic
+# py-import: from .lexer import KEYWORD_ALIASES
+# py-import: from .parser import parse
+make IDENT := re["compile"]("[A-Za-z_][A-Za-z0-9_]*|[^\\W\\d]\\w*", re["UNICODE"])
+make DECLARATIONS := ["make", "vary", "craft", "fn", "let", "const", "struct", "enum", "type"]
+make DECL_ALIASES := "{alias for alias, canonical in KEYWORD_ALIASES.items() if canonical in DECLARATIONS}"
+make DECL := re["compile"]((("\\b(" + "|"["join"](map(re["escape"], sorted(bin_op("BitOr", DECLARATIONS, DECL_ALIASES))))) + ")\\s+([\\w]+)"))
+make KEYWORDS := bin_op("BitOr", bin_op("BitOr", ["make", "vary", "change", "craft", "yield", "emit", "when", "otherwise", "each", "in", "loop", "while", "true", "false", "nothing", "and", "or", "not", "import", "export", "as"], set(KEYWORD_ALIASES)), set(KEYWORD_ALIASES["values"]()))
+make BUILTINS := ["text", "number", "length", "range", "map", "keep", "fold", "sum", "min", "max", "sort", "reverse", "unique", "join", "split"]
+# class Span
+# py-ann: line: int
+# py-ann: start: int
+# py-ann: end: int
+# class Symbol
+# py-ann: name: str
+# py-ann: kind: str
+# py-ann: uri: str
+# py-ann: span: Span
+# class Diagnostic
+# py-ann: message: str
+# py-ann: severity: str
+# py-ann: span: Span
+# py-ann: code: str
+make help := nothing
+# class Snapshot
+# py-ann: uri: str
+# py-ann: version: int
+# py-ann: text: str
+# class Analysis
+# py-ann: snapshot: Snapshot
+# py-ann: symbols: tuple[Symbol, ...]
+# py-ann: identifiers: tuple[tuple[str, Span], ...]
+# py-ann: diagnostics: tuple[Diagnostic, ...]
+# class LanguagePluginRegistry
+# Lazy extension registry; factories run only when a matching file opens.
+craft LanguagePluginRegistry____init__(self) {
+    # py-assign: self._factories = {}
+    vary _tmp_assign := {}
+    # py-assign: self._instances = {}
+    change _tmp_assign := {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+craft LanguagePluginRegistry__register(self, language_id, extensions, factory) {
+    # py-with: self._lock
+    each ext in extensions {
+        # py-assign: self._factories[ext.lower()] = (language_id, factory)
+        vary _tmp_assign := [language_id, factory]
+    }
+}
+
+craft LanguagePluginRegistry__activate(self, filename) {
+    # py-with: self._lock
+    make entry := self["_factories"]["get"](Path(filename)["suffix"]["lower"]())
+    if (not entry) {
+        yield nothing
+    }
+    # py-assign: language_id, factory = entry
+    vary _tmp_assign := entry
+    make language_id := _tmp_assign[0]
+    make factory := _tmp_assign[1]
+    if (not (language_id in self["_instances"])) {
+        # py-assign: self._instances[language_id] = factory()
+        change _tmp_assign := factory()
+    }
+    yield self["_instances"][language_id]
+}
+
+craft _offset(text, pos) {
+    make lines := text["splitlines"](true)
+    make line := max(0, min(pos["line"], len(lines)))
+    if (line == len(lines)) {
+        yield len(text)
+    }
+    # py-assign: prefix, units, index, target = (lines[line], 0, 0, max(0, pos['character']))
+    vary _tmp_assign := [lines[line], 0, 0, max(0, pos["character"])]
+    make prefix := _tmp_assign[0]
+    vary units := _tmp_assign[1]
+    vary index := _tmp_assign[2]
+    make target := _tmp_assign[3]
+    while ((index < len(prefix)) and (units < target)) {
+        change units := (units + (len(prefix[index]["encode"]("utf-16-le")) // 2))
+        change index := (index + 1)
+    }
+    yield (sum(map(len, lines[slice_range(0, line)])) + index)
+}
+
+craft _scan(snapshot) {
+    # py-assign: symbols, identifiers, diagnostics, stack = ([], [], [], [])
+    vary _tmp_assign := [[], [], [], []]
+    make symbols := _tmp_assign[0]
+    make identifiers := _tmp_assign[1]
+    make diagnostics := _tmp_assign[2]
+    make stack := _tmp_assign[3]
+    each _item in enumerate(snapshot["text"]["splitlines"]()) {
+        make clean := re["sub"]("\"(?:\\\\.|[^\"\\\\])*\"|#.*$", "lambda m: ' ' * len(m.group())", source)
+        each match_py in IDENT["finditer"](clean) {
+            make _ := identifiers["append"]([match_py["group"](), Span(row, match_py["start"](), match_py["end"]())])
+        }
+        each match_py in DECL["finditer"](clean) {
+            make name := match_py["group"](2)
+            make _ := symbols["append"](Symbol(name, pick((match_py["group"](1) in ["craft", "fn", "функция", "процедура"]), "function", "variable"), snapshot["uri"], Span(row, match_py["start"](2), match_py["end"](2))))
+        }
+        each _item in enumerate(clean) {
+            if (char in "([{") {
+                make _ := stack["append"]([char, row, col])
+            } else {
+                if (char in ")]}") {
+                    make expected := {")": "(", "]": "[", "}": "{"}[char]
+                    if (stack and (stack[(-1)][0] == expected)) {
+                        make _ := stack["pop"]()
+                    } else {
+                        make _ := diagnostics["append"](Diagnostic("unexpected closing delimiter", "error", Span(row, col, (col + 1)), "RPR-E0014", "Close the matching opener or remove the extra closing delimiter."))
+                    }
+                }
+            }
+        }
+    }
+    each _item in stack {
+        make _ := diagnostics["append"](Diagnostic(("unclosed delimiter " + char), "hint", Span(row, col, (col + 1)), "RPR-W0001", "Add the matching closing delimiter, or remove the incomplete opener."))
+    }
+    # py-try
+    make tree := parse(snapshot["text"], snapshot["uri"])
+    # py-import: from .typecheck import TypeChecker
+    make checked := TypeChecker(snapshot["uri"])["check"](tree)
+    each item in checked["diagnostics"] {
+        make start := max(0, (item["column"] - 1))
+        make _ := diagnostics["append"](Diagnostic(item["message"], item["severity"], Span(max(0, (item["line"] - 1)), start, (start + 1)), item["code"], nothing))
+    }
+    # py-except (ReaperError, ValueError)
+    make parts := str(error)["rsplit"](":", 3)
+    # py-try
+    # py-assign: row, column, message = (int(parts[-3]) - 1, int(parts[-2]) - 1, parts[-1].strip())
+    change _tmp_assign := [(int(parts[(-3)]) - 1), (int(parts[(-2)]) - 1), parts[(-1)]["strip"]()]
+    make row := _tmp_assign[0]
+    make column := _tmp_assign[1]
+    make message := _tmp_assign[2]
+    # py-except (ValueError, IndexError)
+    # py-assign: row, column, message = (0, 0, str(error))
+    change _tmp_assign := [0, 0, str(error)]
+    change row := _tmp_assign[0]
+    change column := _tmp_assign[1]
+    change message := _tmp_assign[2]
+    make code := pick(isinstance(error, LexError), "RPR-E0001", "RPR-E0013")
+    make definition := explain_diagnostic(code)
+    make _ := diagnostics["append"](Diagnostic(message, "error", Span(max(0, row), max(0, column), (max(0, column) + 1)), code, pick(definition, definition["help"], nothing)))
+    yield Analysis(snapshot, tuple(symbols), tuple(identifiers), tuple(diagnostics))
+}
+
+# class LanguageService
+# Fast document updates; stale background analyses are never published.
+craft LanguageService____init__(self, workers) {
+    # py-assign: self._docs, self._results, self._jobs = ({}, {}, {})
+    vary _tmp_assign := [{}, {}, {}]
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._pool = ThreadPoolExecutor(max_workers=max(1, workers), thread_name_prefix='reaper-index')
+    change _tmp_assign := ThreadPoolExecutor(max(1, workers), "reaper-index")
+}
+
+craft LanguageService__open(self, uri, text, version) {
+    make snap := Snapshot(uri, version, text)
+    # py-with: self._lock
+    # py-assign: self._docs[uri] = snap
+    vary _tmp_assign := snap
+    make _ := self["schedule"](snap)
+    yield snap
+}
+
+craft LanguageService__change(self, uri, version, edits) {
+    # py-with: self._lock
+    make old := self["_docs"][uri]
+    if (version <= old["version"]) {
+        yield old
+    }
+    vary text := old["text"]
+    each edit in edits {
+        make replacement := edit["text"]
+        if (not ("range" in edit)) {
+            change text := replacement
+        } else {
+            # py-assign: start, end = (edit['range']['start'], edit['range']['end'])
+            vary _tmp_assign := [edit["range"]["start"], edit["range"]["end"]]
+            make start := _tmp_assign[0]
+            make end := _tmp_assign[1]
+            # py-assign: a, b = (_offset(text, start), _offset(text, end))
+            vary _tmp_assign := [_offset(text, start), _offset(text, end)]
+            make a := _tmp_assign[0]
+            make b := _tmp_assign[1]
+            if (b < a) {
+                # py-stmt: raise ValueError('invalid edit range')
+            }
+            change text := ((text[slice_range(0, a)] + replacement) + text[slice_range(b, nothing)])
+        }
+    }
+    make snap := Snapshot(uri, version, text)
+    # py-assign: self._docs[uri] = snap
+    vary _tmp_assign := snap
+    make _ := self["schedule"](snap)
+    yield snap
+}
+
+craft LanguageService__schedule(self, snap) {
+    # py-with: self._lock
+    make previous := self["_jobs"]["get"](snap["uri"])
+    if previous {
+        make _ := previous["cancel"]()
+    }
+    make job := self["_pool"]["submit"](_scan, snap)
+    # py-assign: self._jobs[snap.uri] = job
+    vary _tmp_assign := job
+    make _ := job["add_done_callback"]("lambda f, s=snap: self._publish(s, f)")
+    yield job
+}
+
+craft LanguageService___publish(self, snap, job) {
+    if job["cancelled"]() {
+        yield nothing
+    }
+    # py-try
+    make result := job["result"]()
+    # py-except Exception
+    yield nothing
+    # py-with: self._lock
+    if (self["_docs"]["get"](snap["uri"]) == snap) {
+        # py-assign: self._results[snap.uri] = result
+        vary _tmp_assign := result
+    }
+}
+
+craft LanguageService__analyze(self, uri) {
+    # py-with: self._lock
+    make snap := self["_docs"][uri]
+    make result := _scan(snap)
+    # py-with: self._lock
+    if (self["_docs"]["get"](uri) == snap) {
+        # py-assign: self._results[uri] = result
+        vary _tmp_assign := result
+    }
+    yield result
+}
+
+craft LanguageService__result(self, uri) {
+    # py-with: self._lock
+    make current := self["_docs"]["get"](uri)
+    make cached := self["_results"]["get"](uri)
+    if ((current == nothing) or (cached == nothing) or (cached["snapshot"] != current)) {
+        yield nothing
+    }
+    yield cached
+}
+
+craft LanguageService__completion(self, uri, prefix) {
+    make result := (self["result"](uri) or self["analyze"](uri))
+    make names := "{s.name: s.kind for s in result.symbols}"
+    each _item in result["identifiers"] {
+        make _ := names["setdefault"](name, "variable")
+    }
+    each name in KEYWORDS {
+        make _ := names["setdefault"](name, "keyword")
+    }
+    each name in BUILTINS {
+        make _ := names["setdefault"](name, "function")
+    }
+    make ranked := sorted(names, "lambda n: (not n.startswith(prefix), -SequenceMatcher(None, prefix, n).ratio(), n.casefold())")
+    yield "[{'label': n, 'kind': names[n], 'sortText': f'{i:04d}'} for i, n in enumerate(ranked[:100])]"
+}
+
+craft LanguageService__definition(self, uri, name) {
+    make result := (self["result"](uri) or self["analyze"](uri))
+    yield next("(s for s in result.symbols if s.name == name)", nothing)
+}
+
+craft LanguageService__references(self, uri, name) {
+    make result := (self["result"](uri) or self["analyze"](uri))
+    yield "[span for value, span in result.identifiers if value == name]"
+}
+
+craft LanguageService__rename(self, uri, name, replacement) {
+    if ((not IDENT["fullmatch"](replacement)) or (replacement in KEYWORDS) or (replacement in BUILTINS)) {
+        # py-stmt: raise ValueError('replacement must be a non-keyword identifier')
+    }
+    yield "[(span, replacement) for span in self.references(uri, name)]"
+}
+
+craft LanguageService___workspace_analyses(self) {
+    # Return bounded analyses for documents the editor has already opened.
+    #
+    #         This is deliberately not a disk crawler: the LSP workspace consists only
+    #         of explicitly opened buffers, and results remain lexical rather than semantic.
+    #
+    # py-with: self._lock
+    make uris := sorted(self["_docs"])
+    make total_chars := sum("(len(self._docs[uri].text) for uri in uris)")
+    if (len(uris) > 512) {
+        # py-stmt: raise ValueError('workspace search is limited to 512 open documents')
+    }
+    if (total_chars > 8000000) {
+        # py-stmt: raise ValueError('workspace search is limited to 8 million characters')
+    }
+    yield "[self.result(uri) or self.analyze(uri) for uri in uris]"
+}
+
+craft LanguageService__workspace_symbols(self, query, limit) {
+    if (isinstance(limit, bool) or (not isinstance(limit, int)) or (not ((1 <= limit) and (limit <= 500)))) {
+        # py-stmt: raise ValueError('workspace symbol limit must be between 1 and 500')
+    }
+    make needle := str(query)["casefold"]()
+    make matches := []
+    each analysis in self["_workspace_analyses"]() {
+        each symbol in analysis["symbols"] {
+            if (needle in symbol["name"]["casefold"]()) {
+                make _ := matches["append"](symbol)
+                if (len(matches) >= limit) {
+                    yield matches
+                }
+            }
+        }
+    }
+    yield matches
+}
+
+craft LanguageService__workspace_definitions(self, name) {
+    make needle := str(name)
+    yield "[symbol for symbol in self.workspace_symbols(needle, 500) if symbol.name == needle]"
+}
+
+craft LanguageService__workspace_references(self, name) {
+    make needle := str(name)
+    make references := []
+    each analysis in self["_workspace_analyses"]() {
+        each _item in analysis["identifiers"] {
+            if (value == needle) {
+                make _ := references["append"]([analysis["snapshot"]["uri"], span])
+            }
+        }
+    }
+    yield references
+}
+
+craft LanguageService__close(self, uri) {
+    # py-with: self._lock
+    make _ := self["_docs"]["pop"](uri, nothing)
+    make _ := self["_results"]["pop"](uri, nothing)
+    make job := self["_jobs"]["pop"](uri, nothing)
+    if job {
+        make _ := job["cancel"]()
+    }
+}
+
+craft LanguageService__shutdown(self) {
+    make _ := self["_pool"]["shutdown"](true, true)
+}

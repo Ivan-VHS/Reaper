@@ -1,0 +1,6 @@
+module duck.invalid.missing_io_effect;
+target x86_64;
+
+fn read_without_io_effect(reader: io_reader, target: mut_bytes) -> result_usize effects(memory_write) {
+    return io.read(reader, target);
+}

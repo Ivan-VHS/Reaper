@@ -1,0 +1,91 @@
+# Reaper-native admission policy for a non-executing game launch profile.
+# Paths arrive as normalized components from the host boundary. This module
+# validates policy only; it never opens files or starts a process.
+
+export craft text_valid(value, limit) {
+    when kind(value) != "text" or size(value) == 0 or size(value) > limit {
+        yield false
+    }
+    yield true
+}
+
+export craft path_parts_valid(parts, allow_dot) {
+    when kind(parts) != "list" or size(parts) == 0 or size(parts) > 32 {
+        yield false
+    }
+    when size(parts) == 1 and parts[0] == "." and allow_dot {
+        yield true
+    }
+    each part in parts {
+        when not text_valid(part, 255) {
+            yield false
+        }
+        when part == "." or part == ".." or part == "" or part == ":" {
+            yield false
+        }
+        when contains(part, "/") or contains(part, "\\\\") {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft arguments_valid(arguments) {
+    when kind(arguments) != "list" or size(arguments) > 256 {
+        yield false
+    }
+    each argument in arguments {
+        when kind(argument) != "text" or size(argument) > 4096 {
+            yield false
+        }
+        when contains(argument, "\\0") {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 {
+        yield false
+    }
+    when profile[0] != "duckos.game-launch-profile.v1" {
+        yield false
+    }
+    when not text_valid(profile[1], 128) or not text_valid(profile[2], 128) {
+        yield false
+    }
+    when not path_parts_valid(profile[3], false) or
+         not path_parts_valid(profile[4], true) {
+        yield false
+    }
+    when not arguments_valid(profile[5]) {
+        yield false
+    }
+    when profile[6] != "wine" and profile[6] != "proton" {
+        yield false
+    }
+    when not path_parts_valid(profile[7], false) or
+         not path_parts_valid(profile[8], false) {
+        yield false
+    }
+    when kind(profile[9]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft launch_plan(profile) {
+    when not profile_valid(profile) {
+        yield ["rejected", false, false]
+    }
+    when profile[9] != true {
+        yield ["blocked-uninitialized-prefix", false, false]
+    }
+    yield ["ready-for-explicit-approval", false, false]
+}
+
+export craft execution_allowed_by_policy(plan, approved, capability_granted) {
+    # The current DAK policy intentionally has no process-execution adapter.
+    yield false
+}

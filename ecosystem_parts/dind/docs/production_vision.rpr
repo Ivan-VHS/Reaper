@@ -1,0 +1,68 @@
+# DIND product and production vision.
+# Reaper-native documentation: no second source language is introduced.
+#
+# PRODUCT PROMISE
+# DIND is planned as one creative production environment for story, anime,
+# frame animation, motion design, editing, CGI, compositing, AI-assisted
+# creation, audio post, finishing and delivery.
+#
+# The catalog below describes target departments. "contract" means that
+# Reaper-side data/policy contracts exist; it does not certify a native runtime.
+# "backend-required" means a host engine or provider still needs implementation
+# and qualification before a production workflow can be advertised as complete.
+
+export craft department_catalog() {
+    yield [
+        ["story", "Story and pre-production", "Storyboard, sequence and shot planning", "contract"],
+        ["animation-2d", "2D and anime animation", "Drawings, cels, exposure and camera timing", "contract"],
+        ["editing", "Video editing", "Frame-accurate tracks, clips and edit operations", "contract"],
+        ["motion", "Motion design", "Keyframes, interpolation, transforms and rigs", "contract"],
+        ["cgi", "3D and CGI", "Scene assembly, camera, lighting and geometry evaluation", "backend-required"],
+        ["compositing", "Compositing and VFX", "Layer graph, masks, color and effect evaluation", "contract"],
+        ["ai-generation", "AI-assisted creation", "Prompt, model routing, references and generation jobs", "contract"],
+        ["audio-post", "Audio post-production", "Dialogue, Foley, music, ambience and mix planning", "backend-required"],
+        ["finishing", "Finishing and delivery", "Render validation, output profiles and QC", "contract"]
+    ]
+}
+
+export craft production_stages() {
+    yield [
+        ["01", "Development", "Brief / script / visual direction", "Approved story scope"],
+        ["02", "Storyboard", "Panels / shot list / camera intent", "Coverage and continuity review"],
+        ["03", "Animatic", "Timed boards / temporary audio", "Timing approval"],
+        ["04", "Asset creation", "Characters / props / locations / references", "Asset review"],
+        ["05", "Layout", "Shot staging / cameras / composition", "Composition approval"],
+        ["06", "Animation", "Drawings / rigs / exposure / motion", "Motion review"],
+        ["07", "Editorial", "Takes / audio / sequence timing", "Picture approval"],
+        ["08", "Compositing", "Plates / layers / CGI / effects", "Shot review"],
+        ["09", "Audio and color", "Mix / stems / color transforms", "Technical review"],
+        ["10", "Delivery", "Render / QC / archive / masters", "Delivery acceptance"]
+    ]
+}
+
+export craft project_quality_gates() {
+    yield [
+        ["project-integrity", "Every asset has a stable identity and explicit source reference."],
+        ["frame-accuracy", "Timeline positions use integer frames on a rational timebase."],
+        ["non-destructive", "Editorial changes preserve original media."],
+        ["continuity", "Shot references, style anchors and selected takes are traceable."],
+        ["generation-provenance", "Model, revision, prompt, references, seed and output are recorded."],
+        ["render-traceability", "Output records project revision, range, profile and backend."],
+        ["delivery-qc", "Frame count, decode, audio sync and required metadata are checked."]
+    ]
+}
+
+export craft production_vision_valid() {
+    make departments := department_catalog()
+    make stages := production_stages()
+    make gates := project_quality_gates()
+
+    when len(departments) != 9 or len(stages) != 10 or len(gates) != 7 { yield false }
+    each item in departments {
+        when kind(item) != "list" or size(item) != 4 { yield false }
+    }
+    each stage in stages {
+        when kind(stage) != "list" or size(stage) != 4 { yield false }
+    }
+    yield true
+}

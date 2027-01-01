@@ -1,0 +1,54 @@
+# VentuSample Audio Experience v1 — Reaper orchestration; native engine owns DSP.
+# No file IO, allocation, generation or plugin work runs in the audio callback.
+export craft command_catalog() { yield ["preset.search", "preset.favorite", "generator.configure", "batch.preview", "batch.enqueue", "sample.tag", "render.preview", "render.enqueue", "render.cancel"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "preset.search" or command == "preset.favorite" or command == "generator.configure" or command == "batch.preview" or command == "batch.enqueue" or command == "sample.tag" or command == "render.preview" or command == "render.enqueue" or command == "render.cancel"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "audio_session" { yield "deny-scope" }
+    when (command == "preset.search" or command == "preset.favorite") and capability != "ventu.preset.local.manage" { yield "deny-capability" }
+    when (command == "generator.configure" or command == "batch.preview") and capability != "ventu.generator.configure" { yield "deny-capability" }
+    when command == "batch.enqueue" and capability != "ventu.generator.batch.offline" { yield "deny-capability" }
+    when command == "sample.tag" and capability != "ventu.sample.metadata.write" { yield "deny-capability" }
+    when (command == "render.preview" or command == "render.enqueue" or command == "render.cancel") and capability != "ventu.render.offline" { yield "deny-capability" }
+    when (command == "batch.enqueue" or command == "render.enqueue") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-native-offline-audio-service"
+}
+export craft batch_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "boolean" or kind(profile[4]) != "boolean" { yield false }
+    when profile[0] < 1 or profile[0] > 64 or profile[1] < 1 or profile[1] > 32 or profile[2] < 1 or profile[2] > 1000000 { yield false }
+    yield profile[3] == true and profile[4] == false
+}
+export craft queue_transition_valid(previous, next) {
+    when kind(previous) != "text" or kind(next) != "text" { yield false }
+    when previous == "draft" { yield next == "previewed" or next == "cancelled" }
+    when previous == "previewed" { yield next == "queued" or next == "cancelled" }
+    when previous == "queued" { yield next == "rendering" or next == "cancelled" }
+    when previous == "rendering" { yield next == "completed" or next == "failed" or next == "cancelled" }
+    yield false
+}
+export craft audio_callback_operation_decision(operation, context) {
+    when kind(operation) != "text" or kind(context) != "text" { yield "deny-invalid-operation" }
+    when context == "audio_callback" and (operation == "allocate" or operation == "filesystem.read" or operation == "filesystem.write" or operation == "network.send" or operation == "render.generate" or operation == "plugin.load") { yield "deny-realtime-unsafe-operation" }
+    when operation == "render.generate" and context == "offline_worker" { yield "dispatch-native-offline-worker" }
+    yield "route-to-context-owner"
+}
+export craft undo_decision(change_kind, before_snapshot, after_snapshot, revision_matches) {
+    when kind(change_kind) != "text" or kind(before_snapshot) != "boolean" or kind(after_snapshot) != "boolean" or kind(revision_matches) != "boolean" { yield "deny-invalid-undo" }
+    when change_kind == "render-output" or change_kind == "audio-device" or change_kind == "plugin-state" { yield "deny-non-reversible-or-hardware-change" }
+    when before_snapshot != true or after_snapshot != true or revision_matches != true { yield "deny-stale-or-incomplete-snapshot" }
+    when change_kind != "arrangement" and change_kind != "tags" and change_kind != "local-preset" and change_kind != "generator-settings" { yield "deny-unsupported-undo" }
+    yield "allow-local-undo"
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "read-secret" or action == "network-upload" or action == "publish-release" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

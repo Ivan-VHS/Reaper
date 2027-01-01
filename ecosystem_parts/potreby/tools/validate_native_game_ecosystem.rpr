@@ -1,0 +1,142 @@
+# Converted from Python: tools/validate_native_game_ecosystem.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby's curated native-game language and technology catalog.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_MANIFEST := ((ROOT / "Manifests") / "native-game-ecosystem.v1.json")
+make EXPECTED_SCHEMA := "potreby.native-game-ecosystem.v1"
+make EXPECTED_LANGUAGE_COUNT := 50
+make ALLOWED_ADOPTION := ["current_core", "interop_candidate", "offline_tooling", "tooling_only", "existing_non_core", "shader_candidate", "research_only"]
+craft load_manifest(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    make value := json["load"](stream)
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError('manifest root must be a JSON object')
+    }
+    yield value
+}
+
+craft validate(data) {
+    make errors := []
+    if (data["get"]("schema") != EXPECTED_SCHEMA) {
+        make _ := errors["append"]("schema must be " ++ text(EXPECTED_SCHEMA))
+    }
+    vary languages := data["get"]("languages")
+    if (not isinstance(languages, list)) {
+        make _ := errors["append"]("languages must be an array")
+        change languages := []
+    }
+    make declared_count := data["get"]("language_catalog_count")
+    if (declared_count != EXPECTED_LANGUAGE_COUNT) {
+        make _ := errors["append"]("language_catalog_count must be " ++ text(EXPECTED_LANGUAGE_COUNT))
+    }
+    if (len(languages) != EXPECTED_LANGUAGE_COUNT) {
+        make _ := errors["append"]("languages must contain exactly " ++ text(EXPECTED_LANGUAGE_COUNT) ++ " entries; got " ++ text(len(languages)))
+    }
+    make seen_ids := set()
+    each _item in enumerate(languages, 1) {
+        vary prefix := "languages[" ++ text(index) ++ "]"
+        if (not isinstance(entry, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        each field in ["id", "name", "free_implementation", "proposed_role", "adoption"] {
+            if ((not isinstance(entry["get"](field), str)) or (not entry[field]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be a non-empty string")
+            }
+        }
+        vary item_id := entry["get"]("id")
+        if isinstance(item_id, str) {
+            if (item_id in seen_ids) {
+                make _ := errors["append"]("duplicate language id: " ++ text(item_id))
+            }
+            make _ := seen_ids["add"](item_id)
+        }
+        make adoption := entry["get"]("adoption")
+        if (isinstance(adoption, str) and (not (adoption in ALLOWED_ADOPTION))) {
+            make _ := errors["append"](text(prefix) ++ ".adoption has unsupported value " ++ text(adoption))
+        }
+    }
+    make policy := data["get"]("policy")
+    if (not isinstance(policy, dict)) {
+        make _ := errors["append"]("policy must be an object")
+    } else {
+        if (policy["get"]("authoritative_runtime") != "C++20") {
+            make _ := errors["append"]("authoritative_runtime must remain C++20")
+        }
+        if (policy["get"]("web_runtime") != "forbidden for game UI, presentation and gameplay runtime") {
+            make _ := errors["append"]("web_runtime policy must keep web UI/runtime excluded")
+        }
+    }
+    vary candidates := data["get"]("native_technology_candidates")
+    if ((not isinstance(candidates, list)) or (not candidates)) {
+        make _ := errors["append"]("native_technology_candidates must be a non-empty array")
+        change candidates := []
+    }
+    make seen_tools := set()
+    each _item in enumerate(candidates, 1) {
+        vary prefix := "native_technology_candidates[" ++ text(index) ++ "]"
+        if (not isinstance(entry, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        each field in ["id", "name", "role", "license", "status", "url"] {
+            if ((not isinstance(entry["get"](field), str)) or (not entry[field]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be a non-empty string")
+            }
+        }
+        vary item_id := entry["get"]("id")
+        if isinstance(item_id, str) {
+            if (item_id in seen_tools) {
+                make _ := errors["append"]("duplicate technology id: " ++ text(item_id))
+            }
+            make _ := seen_tools["add"](item_id)
+        }
+        if (entry["get"]("runtime_required") != false) {
+            make _ := errors["append"](text(prefix) ++ ".runtime_required must be false until separately qualified")
+        }
+    }
+    make contracts := data["get"]("game_contracts")
+    if (not isinstance(contracts, dict)) {
+        make _ := errors["append"]("game_contracts must be an object")
+    } else {
+        make expected := {"fixed_step_hz": 60, "combat_plan_slots": 8, "combat_actions": ["Hand", "Foot", "Guard"], "fighter_catalog_size": 29, "render_and_inference_must_not_advance_simulation": true}
+        each _item in expected["items"]() {
+            if (contracts["get"](key) != value) {
+                make _ := errors["append"]("game_contracts." ++ text(key) ++ " must remain " ++ text(value))
+            }
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--manifest", Path, DEFAULT_MANIFEST, "path to the JSON manifest (defaults to the repository manifest)")
+    make _ := parser["add_argument"]("--check", "store_true", "validate only; retained for consistency with repository tooling")
+    make args := parser["parse_args"]()
+    # py-try
+    make data := load_manifest(args["manifest"])
+    # py-except (OSError, json.JSONDecodeError, ValueError)
+    emit "ERROR: cannot load manifest: " ++ text(exc)
+    yield 2
+    make errors := validate(data)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "OK: " ++ text(EXPECTED_LANGUAGE_COUNT) ++ " unique language entries; " ++ text(len(data["native_technology_candidates"])) ++ " technology candidates; native runtime policy and game invariants are valid."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

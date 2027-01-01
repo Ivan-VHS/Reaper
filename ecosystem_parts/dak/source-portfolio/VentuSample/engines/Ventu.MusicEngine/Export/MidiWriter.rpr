@@ -1,0 +1,162 @@
+# Converted from C#: source-portfolio/VentuSample/engines/Ventu.MusicEngine/Export/MidiWriter.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text;
+# cs: using Ventu.MusicEngine.Composition;
+
+# cs: namespace Ventu.MusicEngine.Export;
+
+# cs: public static class MidiWriter
+# cs: {
+    # cs: private const int TicksPerQuarter = 480;
+
+    # cs: private sealed record ScheduledEvent(int Tick, int Priority, byte[] Bytes);
+
+    craft Write(path, plan) {
+    # cs: {
+        vary tracks := new List<byte[]>
+        # cs: {
+            # cs: BuildMetaTrack(plan),
+            # cs: BuildNoteTrack("Drums", 9, plan.DrumHits.Select(hit =>
+                # cs: (hit.StartBeat, 0.20, DrumNote(hit.Kind), hit.Velocity))),
+            # cs: BuildNoteTrack("Bass", 0, plan.BassNotes.Select(note =>
+                # cs: (note.StartBeat, note.DurationBeats, note.MidiNote, note.Velocity))),
+            # cs: BuildNoteTrack("Harmony", 1, plan.ChordNotes.Select(note =>
+                # cs: (note.StartBeat, note.DurationBeats, note.MidiNote, note.Velocity))),
+            # cs: BuildNoteTrack("Lead", 2, plan.LeadNotes.Select(note =>
+                # cs: (note.StartBeat, note.DurationBeats, note.MidiNote, note.Velocity)))
+        }
+        # cs: if (plan.VocalSyllables.Count > 0)
+        # cs: {
+            # cs: tracks.Add(BuildNoteTrack("Vocals", 3, plan.VocalSyllables.Select(note =>
+                # cs: (note.StartBeat, note.DurationBeats, note.MidiNote, note.Velocity))));
+        }
+
+        # cs: Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        # cs: using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        # cs: using var writer = new BinaryWriter(stream);
+        # cs: writer.Write(Encoding.ASCII.GetBytes("MThd"));
+        # cs: WriteBigEndian(writer, 6);
+        # cs: WriteBigEndianShort(writer, 1);
+        # cs: WriteBigEndianShort(writer, (short)tracks.Count);
+        # cs: WriteBigEndianShort(writer, TicksPerQuarter);
+        # cs: foreach (var track in tracks)
+        # cs: {
+            # cs: writer.Write(Encoding.ASCII.GetBytes("MTrk"));
+            # cs: WriteBigEndian(writer, track.Length);
+            # cs: writer.Write(track);
+        }
+    }
+
+    craft BuildMetaTrack(plan) {
+    # cs: {
+        # cs: using var stream = new MemoryStream();
+        # cs: using var writer = new BinaryWriter(stream);
+        # cs: WriteVariableLength(writer, 0);
+        # cs: writer.Write((byte)0xFF);
+        # cs: writer.Write((byte)0x03);
+        # cs: WriteVariableLength(writer, 11);
+        # cs: writer.Write(Encoding.UTF8.GetBytes("Ventu Tempo"));
+
+        vary microseconds := (int)Math.Round(60_000_000.0 / plan.TempoBpm)
+        # cs: WriteVariableLength(writer, 0);
+        # cs: writer.Write((byte)0xFF);
+        # cs: writer.Write((byte)0x51);
+        # cs: writer.Write((byte)0x03);
+        # cs: writer.Write((byte)((microseconds >> 16) & 0xFF));
+        # cs: writer.Write((byte)((microseconds >> 8) & 0xFF));
+        # cs: writer.Write((byte)(microseconds & 0xFF));
+
+        # cs: WriteVariableLength(writer, 0);
+        # cs: writer.Write((byte)0xFF);
+        # cs: writer.Write((byte)0x58);
+        # cs: writer.Write(new byte[] { 4, 2, 24, 8 });
+
+        # cs: WriteEndOfTrack(writer);
+        yield stream.ToArray()
+    }
+
+    # cs: private static byte[] BuildNoteTrack(string name, int channel,
+        # cs: IEnumerable<(double StartBeat, double DurationBeats, int Note, int Velocity)> notes)
+    # cs: {
+        vary events := new List<ScheduledEvent>()
+        # cs: using var stream = new MemoryStream();
+        # cs: using var writer = new BinaryWriter(stream);
+
+        vary encodedName := Encoding.UTF8.GetBytes(name)
+        # cs: WriteVariableLength(writer, 0);
+        # cs: writer.Write((byte)0xFF);
+        # cs: writer.Write((byte)0x03);
+        # cs: WriteVariableLength(writer, encodedName.Length);
+        # cs: writer.Write(encodedName);
+
+        # cs: foreach (var note in notes)
+        # cs: {
+            vary midi := Math.Clamp(note.Note, 0, 127)
+            vary velocity := Math.Clamp(note.Velocity, 1, 127)
+            vary start := Math.Max(0, (int)Math.Round(note.StartBeat * TicksPerQuarter))
+            vary end := start + Math.Max(1, (int)Math.Round(note.DurationBeats * TicksPerQuarter))
+            # cs: events.Add(new ScheduledEvent(start, 1,
+                # cs: [(byte)(0x90 | channel), (byte)midi, (byte)velocity]));
+            # cs: events.Add(new ScheduledEvent(end, 0,
+                # cs: [(byte)(0x80 | channel), (byte)midi, (byte)0]));
+        }
+
+        vary cursor := 0
+        # cs: foreach (var item in events.OrderBy(item => item.Tick).ThenBy(item => item.Priority))
+        # cs: {
+            # cs: WriteVariableLength(writer, item.Tick - cursor);
+            # cs: writer.Write(item.Bytes);
+            # cs: cursor = item.Tick;
+        }
+        # cs: WriteEndOfTrack(writer);
+        yield stream.ToArray()
+    }
+
+    craft DrumNote(kind) {
+    # cs: {
+        # cs: "kick" => 36,
+        # cs: "snare" =>  snareNote,
+        # cs: "clap" => 39,
+        # cs: "hat" => 42,
+        # cs: "openhat" => 46,
+        # cs: "crash" => 49,
+        # cs: _ => 42
+    }
+
+    # cs: private const int snareNote = 38;
+
+    craft WriteVariableLength(writer, value) {
+    # cs: {
+        # cs: value = Math.Max(0, value);
+        # cs: Span<byte> buffer = stackalloc byte[4];
+        vary index := 3
+        # cs: buffer[index] = (byte)(value & 0x7F);
+        # cs: while ((value >>= 7) > 0)
+            # cs: buffer[--index] = (byte)((value & 0x7F) | 0x80);
+        # cs: writer.Write(buffer[index..]);
+    }
+
+    craft WriteEndOfTrack(writer) {
+    # cs: {
+        # cs: WriteVariableLength(writer, 0);
+        # cs: writer.Write((byte)0xFF);
+        # cs: writer.Write((byte)0x2F);
+        # cs: writer.Write((byte)0x00);
+    }
+
+    craft WriteBigEndian(writer, value) {
+    # cs: {
+        # cs: writer.Write((byte)((value >> 24) & 0xFF));
+        # cs: writer.Write((byte)((value >> 16) & 0xFF));
+        # cs: writer.Write((byte)((value >> 8) & 0xFF));
+        # cs: writer.Write((byte)(value & 0xFF));
+    }
+
+    craft WriteBigEndianShort(writer, value) {
+    # cs: {
+        # cs: writer.Write((byte)((value >> 8) & 0xFF));
+        # cs: writer.Write((byte)(value & 0xFF));
+    }
+}
+}}}}}}}

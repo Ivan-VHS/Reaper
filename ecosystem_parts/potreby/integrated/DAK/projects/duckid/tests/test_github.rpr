@@ -1,0 +1,44 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_github.py
+# Target language: Reaper (.rpr)
+
+# py-import: from duckid.github import ACCESS_TOKEN_URL, DEVICE_CODE_URL, DeviceAuthorization, begin_device_authorization, wait_for_device_token
+craft test_begin_device_authorization_uses_the_configured_client() {
+    make calls := []
+    craft post(url, values) {
+        make _ := calls["append"]([url, values])
+        yield {"device_code": "device-secret", "user_code": "ABCD-EFGH", "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 5}
+    }
+
+    make result := begin_device_authorization("client-id", "read:user", post)
+    # py-stmt: assert result.user_code == 'ABCD-EFGH'
+    # py-stmt: assert calls == [(DEVICE_CODE_URL, {'client_id': 'client-id', 'scope': 'read:user'})]
+}
+
+craft test_device_flow_waits_for_authorization_then_returns_token() {
+    make responses := iter([{"error": "authorization_pending"}, {"error": "slow_down"}, {"access_token": "test-token", "token_type": "bearer"}])
+    make calls := []
+    make sleeps := []
+    craft post(url, values) {
+        make _ := calls["append"]([url, values])
+        yield next(responses)
+    }
+
+    make authorization := DeviceAuthorization("temporary-device-code", "ABCD-EFGH", "https://github.com/login/device", 120, 2)
+    make result := wait_for_device_token("client-id", authorization, post, sleeps["append"], "lambda: 0.0")
+    # py-stmt: assert result['access_token'] == 'test-token'
+    # py-stmt: assert [url for url, _ in calls] == [ACCESS_TOKEN_URL] * 3
+    # py-stmt: assert sleeps == [2, 2, 7]
+    # py-stmt: assert calls[0][1]['grant_type'] == 'urn:ietf:params:oauth:grant-type:device_code'
+}
+
+craft test_device_flow_rejects_provider_denial() {
+    make authorization := DeviceAuthorization("temporary-device-code", "ABCD-EFGH", "https://github.com/login/device", 120, 1)
+    craft post(_url, _values) {
+        yield {"error": "access_denied"}
+    }
+
+    # py-try
+    make _ := wait_for_device_token("client-id", authorization, post, "lambda _seconds: None", "lambda: 0.0")
+    # py-except Exception
+    # py-stmt: assert 'denied' in str(error).lower()
+}

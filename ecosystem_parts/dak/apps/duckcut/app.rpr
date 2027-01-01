@@ -1,0 +1,17 @@
+# Converted from Python: apps/duckcut/app.py
+# Target language: Reaper (.rpr)
+
+# DuckCut desktop entry point for DAK's user-space application launcher.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from pathlib import Path
+make APP_ROOT := Path(__file__)["resolve"]()["parent"]
+make REPO_ROOT := APP_ROOT["parents"][1]
+make REAPER_ROOT := ((REPO_ROOT / "projects") / "reaper")
+if (REAPER_ROOT["is_dir"]() and (not (str(REAPER_ROOT) in sys["path"]))) {
+    make _ := sys["path"]["insert"](0, str(REAPER_ROOT))
+}
+# py-import: from duckcut.ui import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

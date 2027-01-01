@@ -1,0 +1,138 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/evolution.py
+# Target language: Reaper (.rpr)
+
+# Deterministic, safety-first evolution checks for the Reaper project.
+#
+# The engine never rewrites source code autonomously. It measures the current
+# repository, runs the project's tests, and emits actionable proposals. A future
+# patch generator can consume these proposals behind review and verification gates.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from time import perf_counter
+# py-import: from typing import Any
+# class CheckResult
+# py-ann: name: str
+# py-ann: passed: bool
+# py-ann: duration_seconds: float
+# py-ann: summary: str
+# class EvolutionReport
+# py-ann: root: str
+# py-ann: iterations: int
+# py-ann: checks: tuple[CheckResult, ...]
+# py-ann: proposals: tuple[str, ...]
+# @property
+craft EvolutionReport__passed(self) {
+    yield (bool(self["checks"]) and all("(check.passed for check in self.checks)"))
+}
+
+craft EvolutionReport__to_dict(self) {
+    make result := asdict(self)
+    # py-assign: result['passed'] = self.passed
+    vary _tmp_assign := self["passed"]
+    yield result
+}
+
+craft EvolutionReport__to_json(self) {
+    yield json["dumps"](self["to_dict"](), false, 2)
+}
+
+# class EvolutionEngine
+# Run bounded, repeatable quality cycles without mutating project files.
+make MAX_ITERATIONS := 20
+make DEFAULT_TIMEOUT_SECONDS := 120
+craft EvolutionEngine____init__(self, root, timeout_seconds) {
+    # py-assign: self.root = Path(root).resolve()
+    vary _tmp_assign := Path(root)["resolve"]()
+    # py-assign: self.timeout_seconds = timeout_seconds
+    change _tmp_assign := timeout_seconds
+}
+
+craft EvolutionEngine___syntax_check(self) {
+    make started := perf_counter()
+    make files := sorted(self["root"]["joinpath"]("reaper")["rglob"]("*.py"))
+    make failures := []
+    each path in files {
+        # py-try
+        make _ := compile(path["read_text"]("utf-8"), str(path), "exec")
+        # py-except (OSError, UnicodeError, SyntaxError)
+        make _ := failures["append"](text(path["relative_to"](self["root"])) ++ ": " ++ text(error))
+    }
+    yield CheckResult("python-syntax", ((not failures) and bool(files)), (perf_counter() - started), pick((not failures), text(len(files)) ++ " source files checked", "; "["join"](failures)))
+}
+
+craft EvolutionEngine___unit_tests(self) {
+    make started := perf_counter()
+    make tests := (self["root"] / "tests")
+    if (not tests["is_dir"]()) {
+        yield CheckResult("unit-tests", false, 0.0, "tests/ directory not found")
+    }
+    # py-try
+    make result := subprocess["run"]([sys["executable"], "-m", "unittest", "discover", "-s", "tests", "-v"], self["root"], true, true, self["timeout_seconds"], false)
+    # py-except subprocess.TimeoutExpired
+    yield CheckResult("unit-tests", false, (perf_counter() - started), "test suite exceeded " ++ text(self["timeout_seconds"]) ++ "s timeout")
+    make output := ((result["stdout"] + "\n") + result["stderr"])["strip"]()
+    make tail := "\n"["join"](output["splitlines"]()[slice_range((-12), nothing)])
+    if re["search"]("\\bRan\\s+0\\s+tests?\\b", output, re["IGNORECASE"]) {
+        yield CheckResult("unit-tests", false, (perf_counter() - started), "test suite discovered zero tests; add at least one test case")
+    }
+    yield CheckResult("unit-tests", (result["returncode"] == 0), (perf_counter() - started), (tail or "test process exited with code " ++ text(result["returncode"])))
+}
+
+craft EvolutionEngine___proposals(self) {
+    make source_files := sorted(self["root"]["joinpath"]("reaper")["rglob"]("*.py"))
+    make test_root := (self["root"] / "tests")
+    vary test_text := ""
+    if test_root["is_dir"]() {
+        change test_text := "\n"["join"]("(path.read_text(encoding='utf-8', errors='replace') for path in test_root.rglob('*.py'))")
+    }
+    make proposals := []
+    if (not source_files) {
+        make _ := proposals["append"]("Restore or create the reaper/ source package.")
+    }
+    if (not test_root["is_dir"]()) {
+        make _ := proposals["append"]("Add a tests/ suite before accepting language changes.")
+    } else {
+        each source in source_files {
+            if (source["name"] == "__init__.py") {
+                continue
+            }
+            make stem := source["stem"]
+            if ((not (stem in test_text)) and (not ("test_" ++ text(stem) in test_text))) {
+                make _ := proposals["append"]("Add focused tests for reaper/" ++ text(source["relative_to"](self["root"]["joinpath"]("reaper"))) ++ "; confirm behavior before refactoring it.")
+            }
+        }
+    }
+    if (not proposals) {
+        make _ := proposals["append"]("No obvious source-to-test coverage gaps found by the filename heuristic; add semantic, fuzz and differential tests for the next compiler milestone.")
+    }
+    make _ := proposals["append"]("Keep language evolution proposal-driven: every new syntax or builtin needs a specification, compatibility decision, negative tests and resource bounds.")
+    yield tuple(proposals)
+}
+
+craft EvolutionEngine__run(self, iterations) {
+    if (not ((1 <= iterations) and (iterations <= self["MAX_ITERATIONS"]))) {
+        # py-stmt: raise ValueError(f'iterations must be between 1 and {self.MAX_ITERATIONS}')
+    }
+    if (self["timeout_seconds"] < 1) {
+        # py-stmt: raise ValueError('timeout_seconds must be positive')
+    }
+    make checks := []
+    each cycle in range(1, (iterations + 1)) {
+        make syntax := self["_syntax_check"]()
+        make _ := checks["append"](CheckResult("cycle-" ++ text(cycle) ++ ":" ++ text(syntax["name"]), syntax["passed"], syntax["duration_seconds"], syntax["summary"]))
+        if (not syntax["passed"]) {
+            break
+        }
+        make tests := self["_unit_tests"]()
+        make _ := checks["append"](CheckResult("cycle-" ++ text(cycle) ++ ":" ++ text(tests["name"]), tests["passed"], tests["duration_seconds"], tests["summary"]))
+        if (not tests["passed"]) {
+            break
+        }
+    }
+    yield EvolutionReport(str(self["root"]), iterations, tuple(checks), self["_proposals"]())
+}

@@ -1,0 +1,11 @@
+# 063 cgroup-budget-audit — Reaper policy entrypoint.
+# Native effects remain unavailable until the owning DAK provider is qualified.
+import "DAK/system/program_runtime.rpr" as runtime
+
+export craft manifest() {
+    yield [63, "cgroup-budget-audit", "process-and-scheduling", "process.observe", "process.manage", "read-only", "policy-only"]
+}
+
+export craft admission_decision(request, capabilities, previous_sequence) {
+    yield runtime["admission_decision"](request, manifest(), capabilities, previous_sequence)
+}

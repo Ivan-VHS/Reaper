@@ -1,0 +1,85 @@
+# Converted from Python: integrated/Reaper/tools/reaper_runtime_inventory.py
+# Target language: Reaper (.rpr)
+
+# Inventory installed language toolchains without invoking project code.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from typing import Sequence
+# class Toolchain
+# py-ann: language: str
+# py-ann: command: str
+# py-ann: version_args: tuple[str, ...]
+# py-ann: family: str
+# class ProbeResult
+# py-ann: language: str
+# py-ann: command: str
+# py-ann: family: str
+# py-ann: available: bool
+# py-ann: executable: str | None
+# py-ann: version: str | None
+make error := nothing
+make TOOLCHAINS := [Toolchain("Go", "go", ["version"], "compiled"), Toolchain("Rust", "rustc", ["--version"], "compiled"), Toolchain("C#/.NET", "dotnet", ["--version"], "managed"), Toolchain("Java", "java", ["-version"], "managed"), Toolchain("Kotlin", "kotlinc", ["-version"], "managed"), Toolchain("Scala", "scala", ["-version"], "managed"), Toolchain("Swift", "swift", ["--version"], "compiled"), Toolchain("Dart", "dart", ["--version"], "managed"), Toolchain("TypeScript/Node", "node", ["--version"], "runtime"), Toolchain("Deno", "deno", ["--version"], "runtime"), Toolchain("Bun", "bun", ["--version"], "runtime"), Toolchain("PHP", "php", ["--version"], "runtime"), Toolchain("Perl", "perl", ["-e", "print $^V"], "runtime"), Toolchain("Haskell", "ghc", ["--numeric-version"], "compiled"), Toolchain("OCaml", "ocamlc", ["-version"], "compiled"), Toolchain("Erlang", "erl", ["-noshell", "-eval", "io:format(\"~s\", [erlang:system_info(otp_release)]), halt()."], "runtime"), Toolchain("Gleam", "gleam", ["--version"], "compiled"), Toolchain("Elm", "elm", ["--version"], "compiled"), Toolchain("PureScript", "purs", ["--version"], "compiled"), Toolchain("ReScript", "rescript", ["--version"], "compiled"), Toolchain("Crystal", "crystal", ["--version"], "compiled"), Toolchain("D", "dmd", ["--version"], "compiled"), Toolchain("V", "v", ["version"], "compiled"), Toolchain("Odin", "odin", ["version"], "compiled"), Toolchain("Raku", "raku", ["-v"], "runtime"), Toolchain("R", "R", ["--version"], "runtime"), Toolchain("Fortran", "gfortran", ["--version"], "compiled"), Toolchain("Ada", "gnatmake", ["--version"], "compiled"), Toolchain("Free Pascal", "fpc", ["-iV"], "compiled"), Toolchain("Forth", "gforth", ["--version"], "runtime"), Toolchain("Guile Scheme", "guile", ["--version"], "runtime"), Toolchain("Chicken Scheme", "csc", ["-version"], "compiled"), Toolchain("Common Lisp", "sbcl", ["--version"], "runtime"), Toolchain("Prolog", "swipl", ["--version"], "runtime"), Toolchain("Wren", "wren", ["--version"], "runtime"), Toolchain("Janet", "janet", ["--version"], "runtime"), Toolchain("Fennel", "fennel", ["--version"], "runtime"), Toolchain("MoonScript", "moon", ["--version"], "compiled"), Toolchain("mruby", "mruby", ["--version"], "runtime"), Toolchain("MicroPython", "micropython", ["--version"], "runtime"), Toolchain("Starlark/Bazel", "bazel", ["--version"], "build"), Toolchain("Jsonnet", "jsonnet", ["--version"], "runtime"), Toolchain("CUE", "cue", ["version"], "runtime"), Toolchain("Nix", "nix", ["--version"], "build"), Toolchain("Lean", "lean", ["--version"], "proof"), Toolchain("Idris", "idris2", ["--version"], "proof"), Toolchain("Agda", "agda", ["--version"], "proof"), Toolchain("Rocq", "rocq", ["--version"], "proof"), Toolchain("Dhall", "dhall", ["--version"], "runtime"), Toolchain("Mojo", "mojo", ["--version"], "compiled"), Toolchain("Roc", "roc", ["--version"], "compiled"), Toolchain("Koka", "koka", ["--version"], "compiled"), Toolchain("Unison", "unison", ["--version"], "runtime"), Toolchain("WebAssembly/wasmtime", "wasmtime", ["--version"], "runtime")]
+craft _version_text(stdout, stderr) {
+    make joined := "\n"["join"]("(part.strip() for part in (stdout, stderr) if part.strip())")
+    if (not joined) {
+        yield nothing
+    }
+    make first := next("(line.strip() for line in joined.splitlines() if line.strip())", "")
+    yield (re["sub"]("\\s+", " ", first)[slice_range(0, 240)] or nothing)
+}
+
+craft probe_toolchain(tool, path, timeout) {
+    make executable := shutil["which"](tool["command"], path)
+    if (executable == nothing) {
+        yield ProbeResult(tool["language"], tool["command"], tool["family"], false, nothing, nothing)
+    }
+    # py-try
+    make completed := subprocess["run"]([executable, tool["version_args"]], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, "replace", timeout, false, false, {"NO_COLOR": "1", "TERM": "dumb"})
+    # py-except (OSError, subprocess.TimeoutExpired)
+    yield ProbeResult(tool["language"], tool["command"], tool["family"], true, executable, nothing, type(exc)["__name__"])
+    make version := _version_text(completed["stdout"], completed["stderr"])
+    make error := pick((completed["returncode"] == 0), nothing, "version probe exited " ++ text(completed["returncode"]))
+    yield ProbeResult(tool["language"], tool["command"], tool["family"], true, executable, version, error)
+}
+
+craft inventory(tools, path, timeout) {
+    yield "[probe_toolchain(tool, path=path, timeout=timeout) for tool in tools]"
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only inventory of installed programming-language toolchains")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make _ := parser["add_argument"]("--available-only", "store_true", "hide toolchains not found on PATH")
+    make _ := parser["add_argument"]("--timeout", float, 2.0, "per-tool version probe timeout (0.1–10 seconds)")
+    make args := parser["parse_args"](argv)
+    if (not ((0.1 <= args["timeout"]) and (args["timeout"] <= 10))) {
+        make _ := parser["error"]("--timeout must be between 0.1 and 10 seconds")
+    }
+    vary results := inventory(args["timeout"])
+    if args["available_only"] {
+        change results := "[result for result in results if result.available]"
+    }
+    if args["json"] {
+        emit json["dumps"]("[asdict(result) for result in results]", false, 2)
+    } else {
+        each result in results {
+            make state := pick(result["available"], "FOUND", "missing")
+            make version := pick(result["version"], " — " ++ text(result["version"]), "")
+            make note := pick(result["error"], " (" ++ text(result["error"]) ++ ")", "")
+            emit text(state) ++ " " ++ text(result["language"]) ++ " " ++ text(result["command"]) ++ text(version) ++ text(note)
+        }
+        make found := sum("(result.available for result in results)")
+        emit "\n" ++ text(found) ++ "/" ++ text(len(results)) ++ " toolchains detected"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

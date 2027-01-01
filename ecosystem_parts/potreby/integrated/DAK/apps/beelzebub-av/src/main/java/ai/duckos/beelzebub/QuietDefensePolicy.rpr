@@ -1,0 +1,100 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/duckos/beelzebub/QuietDefensePolicy.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# /**
+ # * Conservative response policy shared by BAV's user-space reports and the
+ # * DAK Reaper reference contract. This class returns a decision only; it never
+ # * moves, deletes, executes, or blocks a file or process.
+ # */
+# java: public final class QuietDefensePolicy {
+    # java: private QuietDefensePolicy() { }
+
+    # java: public enum Verdict {
+        # java: NO_FINDING, TEST_SIGNAL, SUSPICIOUS, MALICIOUS, INDETERMINATE
+    }
+
+    # java: public enum Evidence {
+        # java: NONE, EICAR_TEST, HEURISTIC, UNSIGNED_LOCAL_INDICATOR,
+        # java: SIGNED_FEED_MATCH, ENGINE_CONFIRMED
+    }
+
+    # java: public enum Action {
+        # java: NO_LOCAL_MATCH,
+        # java: TEST_SIGNAL,
+        # java: REVIEW_REQUIRED,
+        # java: CONFIRMED_THREAT_REVIEW,
+        # java: QUARANTINE_REQUIRES_APPROVAL,
+        # java: DENY_MISSING_CAPABILITY,
+        # java: USERSPACE_QUARANTINE_READY
+    }
+
+    # java: public record Context(
+            # java: Verdict verdict,
+            # java: Evidence evidence,
+            # java: boolean coverageComplete,
+            # java: boolean policyValid,
+            # java: boolean evidenceFresh,
+            # java: boolean quarantineRequested,
+            # java: boolean operatorApproved,
+            # java: boolean quarantineCapabilityGranted
+    # java: ) { }
+
+    craft Decision(action, code, reason) {
+
+    craft evaluate(context) {
+        # java: if (context == null || context.verdict() == null || context.evidence() == null) {
+            yield review("BAV-QD-001", "Decision input is missing or malformed.")
+        }
+        # java: if (!context.coverageComplete()) {
+            yield review("BAV-QD-002", "Scan coverage is incomplete; no clean conclusion is available.")
+        }
+        # java: if (!context.policyValid()) {
+            yield review("BAV-QD-003", "The active policy is invalid, unavailable, or not current.")
+        }
+
+        # java: if (context.verdict() == Verdict.NO_FINDING && context.evidence() == Evidence.NONE) {
+            yield new Decision(Action.NO_LOCAL_MATCH, "BAV-QD-100",
+                    # java: "No match in the configured local ruleset; this is not a vendor-grade clean verdict.");
+        }
+        # java: if (context.verdict() == Verdict.TEST_SIGNAL && context.evidence() == Evidence.EICAR_TEST) {
+            yield new Decision(Action.TEST_SIGNAL, "BAV-QD-101",
+                    # java: "A standard antivirus test marker was found; it is not classified as live malware.");
+        }
+        # java: if (context.verdict() == Verdict.SUSPICIOUS &&
+                # java: (context.evidence() == Evidence.HEURISTIC ||
+                        # java: context.evidence() == Evidence.UNSIGNED_LOCAL_INDICATOR)) {
+            yield review("BAV-QD-110", "Heuristic or unsigned local evidence requires human review.")
+        }
+
+        # java: boolean confirmedEvidence = context.evidence() == Evidence.SIGNED_FEED_MATCH ||
+                # java: context.evidence() == Evidence.ENGINE_CONFIRMED;
+        # java: if (context.verdict() == Verdict.MALICIOUS && confirmedEvidence) {
+            # java: if (!context.evidenceFresh()) {
+                yield review("BAV-QD-120", "Confirmed evidence is stale; refresh the evidence before response.")
+            }
+            # java: if (!context.quarantineRequested()) {
+                yield new Decision(Action.CONFIRMED_THREAT_REVIEW, "BAV-QD-121",
+                        # java: "A confirmed detection is recorded; no quarantine action was requested.");
+            }
+            # java: if (!context.operatorApproved()) {
+                yield new Decision(Action.QUARANTINE_REQUIRES_APPROVAL, "BAV-QD-122",
+                        # java: "Quarantine requires an explicit operator approval.");
+            }
+            # java: if (!context.quarantineCapabilityGranted()) {
+                yield new Decision(Action.DENY_MISSING_CAPABILITY, "BAV-QD-123",
+                        # java: "The caller has no explicit DAK quarantine capability.");
+            }
+            yield new Decision(Action.USERSPACE_QUARANTINE_READY, "BAV-QD-124",
+                    # java: "User-space quarantine may proceed through BAV's separately validated recovery workflow.");
+        }
+
+        yield review("BAV-QD-199", "Evidence and verdict do not form an approved response combination.")
+    }
+
+    craft review(code, reason) {
+        yield new Decision(Action.REVIEW_REQUIRED, code, reason)
+    }
+}
+}

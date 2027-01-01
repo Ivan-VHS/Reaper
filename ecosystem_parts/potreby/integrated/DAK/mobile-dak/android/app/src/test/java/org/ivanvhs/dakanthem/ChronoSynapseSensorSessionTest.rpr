@@ -1,0 +1,24 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/test/java/org/ivanvhs/dakanthem/ChronoSynapseSensorSessionTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import org.junit.Assert.assertEquals
+# kt: import org.junit.Test
+
+# kt: class ChronoSynapseSensorSessionTest {
+    # kt: @Test
+    craft motionMagnitudeIsQuantizedIntoQ15Bounds() {
+        # kt: assertEquals(0, ChronoSynapseSensorSession.magnitudeToQ15(0.0, 10.0))
+        # kt: assertEquals(16384, ChronoSynapseSensorSession.magnitudeToQ15(5.0, 10.0))
+        # kt: assertEquals(32768, ChronoSynapseSensorSession.magnitudeToQ15(10.0, 10.0))
+        # kt: assertEquals(32768, ChronoSynapseSensorSession.magnitudeToQ15(20.0, 10.0))
+    }
+
+    # kt: @Test
+    craft invalidMagnitudeAndScaleFailClosed() {
+        # kt: assertEquals(0, ChronoSynapseSensorSession.magnitudeToQ15(Double.NaN, 10.0))
+        # kt: assertEquals(0, ChronoSynapseSensorSession.magnitudeToQ15(2.0, Double.POSITIVE_INFINITY))
+        # kt: assertEquals(0, ChronoSynapseSensorSession.magnitudeToQ15(2.0, 0.0))
+    }
+}

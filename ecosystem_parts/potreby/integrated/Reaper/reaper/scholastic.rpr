@@ -1,0 +1,872 @@
+# Converted from Python: integrated/Reaper/reaper/scholastic.py
+# Target language: Reaper (.rpr)
+
+# Scholastic natural-deduction and disputation primitives for Reaper.
+#
+# The proof kernel is deliberately small and auditable. It implements intuitionistic
+# propositional natural deduction; it does not claim first-order quantifier or
+# classical proof support.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+make SCHEMA := "reaper.scholastic.proof/v1"
+make MAX_PROOF_STEPS := 2048
+make MAX_FORMULA_LENGTH := 4096
+make MAX_FORMULA_TOKENS := 512
+make MAX_FORMULA_DEPTH := 128
+make MAX_LABEL_LENGTH := 128
+make MAX_ARGUMENT_LENGTH := 8192
+# class ScholasticError(ValueError)
+# Invalid formula, derivation step, or disputation transition.
+# class Formula
+# py-ann: kind: str
+make args := []
+make atom := nothing
+craft Formula__render(self) {
+    if (self["kind"] == "atom") {
+        # py-stmt: assert self.atom is not None
+        yield self["atom"]
+    }
+    if (self["kind"] == "top") {
+        yield "⊤"
+    }
+    if (self["kind"] == "bottom") {
+        yield "⊥"
+    }
+    if (self["kind"] == "not") {
+        yield "¬" ++ text(self["args"][0]["render"]())
+    }
+    make symbols := {"and": "∧", "or": "∨", "implies": "→", "iff": "↔"}
+    if (not (self["kind"] in symbols)) {
+        # py-stmt: raise ScholasticError(f'unknown formula kind: {self.kind}')
+    }
+    yield "(" ++ text(self["args"][0]["render"]()) ++ " " ++ text(symbols[self["kind"]]) ++ " " ++ text(self["args"][1]["render"]()) ++ ")"
+}
+
+craft Formula__to_data(self) {
+    make result := {"kind": self["kind"]}
+    if (self["atom"] != nothing) {
+        # py-assign: result['atom'] = self.atom
+        vary _tmp_assign := self["atom"]
+    }
+    if self["args"] {
+        # py-assign: result['args'] = [argument.to_data() for argument in self.args]
+        vary _tmp_assign := "[argument.to_data() for argument in self.args]"
+    }
+    yield result
+}
+
+make _TOKEN := re["compile"]("\\s*(<->|<=>|↔|->|=>|→|&&|\\|\\||[()!&|¬∧∨⊤⊥]|\"(?:\\\\.|[^\"\\\\])*\"|[A-Za-z_][A-Za-z0-9_.]*)")
+craft _tokenize_formula(source) {
+    if (not isinstance(source, str)) {
+        # py-stmt: raise ScholasticError('a proposition must be supplied as text or Formula')
+    }
+    if (not source["strip"]()) {
+        # py-stmt: raise ScholasticError('a proposition cannot be empty')
+    }
+    if (len(source) > MAX_FORMULA_LENGTH) {
+        # py-stmt: raise ScholasticError(f'formula length limit ({MAX_FORMULA_LENGTH}) exceeded')
+    }
+    change source := source["strip"]()
+    make tokens := []
+    vary offset := 0
+    while (offset < len(source)) {
+        make match_py := _TOKEN["match"](source, offset)
+        if (match_py == nothing) {
+            # py-stmt: raise ScholasticError(f'invalid formula token at character {offset + 1}')
+        }
+        make _ := tokens["append"](match_py["group"](1))
+        if (len(tokens) > MAX_FORMULA_TOKENS) {
+            # py-stmt: raise ScholasticError(f'formula token limit ({MAX_FORMULA_TOKENS}) exceeded')
+        }
+        change offset := match_py["end"]()
+    }
+    vary nesting := 0
+    vary maximum_nesting := 0
+    vary unary_depth := 0
+    vary maximum_unary_depth := 0
+    vary implication_count := 0
+    each token in tokens {
+        if (token == "(") {
+            change nesting := (nesting + 1)
+            change maximum_nesting := max(maximum_nesting, nesting)
+        } else {
+            if (token == ")") {
+                change nesting := (nesting - 1)
+            }
+        }
+        if (token in ["not", "¬", "!"]) {
+            change unary_depth := (unary_depth + 1)
+            change maximum_unary_depth := max(maximum_unary_depth, unary_depth)
+        } else {
+            change unary_depth := 0
+        }
+        if (token in ["->", "=>", "→", "implies"]) {
+            change implication_count := (implication_count + 1)
+        }
+    }
+    if (max(maximum_nesting, maximum_unary_depth, implication_count) > MAX_FORMULA_DEPTH) {
+        # py-stmt: raise ScholasticError(f'formula nesting limit ({MAX_FORMULA_DEPTH}) exceeded')
+    }
+    yield tokens
+}
+
+# class _FormulaParser
+craft _FormulaParser____init__(self, tokens) {
+    # py-assign: self.tokens = tokens
+    vary _tmp_assign := tokens
+    # py-assign: self.index = 0
+    change _tmp_assign := 0
+}
+
+craft _FormulaParser__parse(self) {
+    make result := self["_iff"]()
+    if (self["index"] != len(self["tokens"])) {
+        # py-stmt: raise ScholasticError(f'unexpected formula token {self.tokens[self.index]!r}')
+    }
+    yield result
+}
+
+craft _FormulaParser___peek(self) {
+    yield pick((self["index"] < len(self["tokens"])), self["tokens"][self["index"]], nothing)
+}
+
+craft _FormulaParser___take(self) {
+    make token := self["_peek"]()
+    if (token == nothing) {
+        # py-stmt: raise ScholasticError('formula ended where an expression was required')
+    }
+    # py-aug: self.index += 1
+    yield token
+}
+
+craft _FormulaParser___accept(self) {
+    if (self["_peek"]() in choices) {
+        yield self["_take"]()
+    }
+    yield nothing
+}
+
+craft _FormulaParser___iff(self) {
+    make left := self["_implication"]()
+    if self["_accept"]("<->", "<=>", "↔", "iff") {
+        make right := self["_implication"]()
+        if (self["_peek"]() in ["<->", "<=>", "↔", "iff"]) {
+            # py-stmt: raise ScholasticError('equivalence is non-associative; add parentheses')
+        }
+        yield Formula("iff", [left, right])
+    }
+    yield left
+}
+
+craft _FormulaParser___implication(self) {
+    make left := self["_or"]()
+    if self["_accept"]("->", "=>", "→", "implies") {
+        yield Formula("implies", [left, self["_implication"]()])
+    }
+    yield left
+}
+
+craft _FormulaParser___or(self) {
+    vary left := self["_and"]()
+    while self["_accept"]("or", "∨", "|", "||") {
+        change left := Formula("or", [left, self["_and"]()])
+    }
+    yield left
+}
+
+craft _FormulaParser___and(self) {
+    vary left := self["_unary"]()
+    while self["_accept"]("and", "∧", "&", "&&") {
+        change left := Formula("and", [left, self["_unary"]()])
+    }
+    yield left
+}
+
+craft _FormulaParser___unary(self) {
+    if self["_accept"]("not", "¬", "!") {
+        yield Formula("not", [self["_unary"]()])
+    }
+    yield self["_primary"]()
+}
+
+craft _FormulaParser___primary(self) {
+    make token := self["_take"]()
+    if (token == "(") {
+        make result := self["_iff"]()
+        if (not self["_accept"](")")) {
+            # py-stmt: raise ScholasticError("expected ')' in formula")
+        }
+        yield result
+    }
+    if (token == ")") {
+        # py-stmt: raise ScholasticError("unexpected ')' in formula")
+    }
+    if (token in ["⊤", "top", "true"]) {
+        yield Formula("top")
+    }
+    if (token in ["⊥", "bottom", "false"]) {
+        yield Formula("bottom")
+    }
+    if token["startswith"]("\"") {
+        # py-try
+        make value := json["loads"](token)
+        # py-except json.JSONDecodeError
+        # py-stmt: raise ScholasticError('invalid quoted proposition name') from error
+        if (not value) {
+            # py-stmt: raise ScholasticError('a quoted proposition name cannot be empty')
+        }
+        yield Formula("atom", value)
+    }
+    if (token in ["and", "or", "implies", "iff", "->", "=>", "→", "<->", "<=>"]) {
+        # py-stmt: raise ScholasticError(f'operator {token!r} has no left operand')
+    }
+    yield Formula("atom", token)
+}
+
+craft parse_formula(source) {
+    if isinstance(source, Formula) {
+        yield source
+    }
+    yield _FormulaParser(_tokenize_formula(source))["parse"]()
+}
+
+craft _label(value, name) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ScholasticError(f'{name} must be non-empty text')
+    }
+    make normalized := value["strip"]()
+    if (len(normalized) > MAX_LABEL_LENGTH) {
+        # py-stmt: raise ScholasticError(f'{name} exceeds {MAX_LABEL_LENGTH} characters')
+    }
+    yield normalized
+}
+
+# class ProofStep
+# py-ann: label: str
+# py-ann: rule: str
+# py-ann: conclusion: Formula
+make premises := []
+make extra := nothing
+craft ProofStep__to_data(self) {
+    make result := {"label": self["label"], "rule": self["rule"], "conclusion": self["conclusion"]["to_data"](), "premises": list(self["premises"])}
+    if (self["extra"] != nothing) {
+        # py-assign: result['extra'] = self.extra.to_data()
+        vary _tmp_assign := self["extra"]["to_data"]()
+    }
+    yield result
+}
+
+# class ProofContext
+make steps := []
+# class ProofCertificate
+# py-ann: schema: str
+# py-ann: theorem: str
+# py-ann: root: str
+# py-ann: formula: Formula
+# py-ann: steps: tuple[ProofStep, ...]
+# py-ann: digest: str
+craft ProofCertificate__to_data(self) {
+    yield {"schema": self["schema"], "theorem": self["theorem"], "root": self["root"], "formula": self["formula"]["to_data"](), "steps": "[step.to_data() for step in self.steps]", "digest": self["digest"]}
+}
+
+craft _step_map(context) {
+    yield "{step.label: step for step in context.steps}"
+}
+
+craft _verify_context(context) {
+    if (not isinstance(context, ProofContext)) {
+        # py-stmt: raise ScholasticError('expected a Scholastic proof context')
+    }
+    if (len(context["steps"]) > MAX_PROOF_STEPS) {
+        # py-stmt: raise ScholasticError(f'proof step limit ({MAX_PROOF_STEPS}) exceeded')
+    }
+    make known := {}
+    make open_by_label := {}
+    each step in context["steps"] {
+        if (not isinstance(step, ProofStep)) {
+            # py-stmt: raise ScholasticError('proof context contains an invalid step')
+        }
+        if (step["label"] in known) {
+            # py-stmt: raise ScholasticError(f'duplicate proof label {step.label!r}')
+        }
+        if ((not step["label"]) or (len(step["label"]) > MAX_LABEL_LENGTH)) {
+            # py-stmt: raise ScholasticError('proof step has an invalid label')
+        }
+        if (not isinstance(step["conclusion"], Formula)) {
+            # py-stmt: raise ScholasticError(f'step {step.label!r} has an invalid conclusion')
+        }
+        if any("(reference not in known for reference in step.premises)") {
+            # py-stmt: raise ScholasticError(f'step {step.label!r} references an unknown or future step')
+        }
+        make premises := "[known[reference] for reference in step.premises]"
+        make premise_open := "[open_by_label[reference] for reference in step.premises]"
+        vary open_assumptions := pick(premise_open, frozenset()["union"](), frozenset())
+        make rule := step["rule"]
+        if (rule in ["assumption", "axiom", "truth_intro"]) {
+            if (step["premises"] or (step["extra"] != nothing)) {
+                # py-stmt: raise ScholasticError(f'{rule} cannot have premises or extra data')
+            }
+            if (rule == "assumption") {
+                if (step["conclusion"]["kind"] in ["top", "bottom"]) {
+                    # py-stmt: raise ScholasticError('use truth_intro for truth; do not assume logical constants')
+                }
+                change open_assumptions := frozenset([step["label"]])
+            } else {
+                if (rule == "truth_intro") {
+                    if (step["conclusion"]["kind"] != "top") {
+                        # py-stmt: raise ScholasticError('truth_intro must conclude ⊤')
+                    }
+                }
+            }
+        } else {
+            if (rule == "modus_ponens") {
+                if ((len(premises) != 2) or (step["extra"] != nothing)) {
+                    # py-stmt: raise ScholasticError('modus_ponens needs an implication and its antecedent')
+                }
+                # py-assign: implication, antecedent = (item.conclusion for item in premises)
+                vary _tmp_assign := "(item.conclusion for item in premises)"
+                make implication := _tmp_assign[0]
+                make antecedent := _tmp_assign[1]
+                if ((implication["kind"] != "implies") or (implication["args"][0] != antecedent)) {
+                    # py-stmt: raise ScholasticError('modus_ponens antecedent does not match the implication')
+                }
+                if (step["conclusion"] != implication["args"][1]) {
+                    # py-stmt: raise ScholasticError('modus_ponens conclusion does not match the implication')
+                }
+            } else {
+                if (rule == "and_intro") {
+                    if ((len(premises) != 2) or (step["extra"] != nothing)) {
+                        # py-stmt: raise ScholasticError('and_intro needs exactly two premise references')
+                    }
+                    vary expected := Formula("and", [premises[0]["conclusion"], premises[1]["conclusion"]])
+                    if (step["conclusion"] != expected) {
+                        # py-stmt: raise ScholasticError('and_intro conclusion does not match its premises')
+                    }
+                } else {
+                    if (rule in ["and_left", "and_right"]) {
+                        if ((len(premises) != 1) or (step["extra"] != nothing)) {
+                            # py-stmt: raise ScholasticError(f'{rule} needs exactly one conjunction')
+                        }
+                        make conjunction := premises[0]["conclusion"]
+                        make index := pick((rule == "and_left"), 0, 1)
+                        if ((conjunction["kind"] != "and") or (step["conclusion"] != conjunction["args"][index])) {
+                            # py-stmt: raise ScholasticError(f'{rule} conclusion does not match its conjunction')
+                        }
+                    } else {
+                        if (rule in ["or_left", "or_right"]) {
+                            if ((len(premises) != 1) or (step["extra"] == nothing)) {
+                                # py-stmt: raise ScholasticError(f'{rule} needs one premise and an alternative formula')
+                            }
+                            make source := premises[0]["conclusion"]
+                            vary expected := pick((rule == "or_left"), Formula("or", [source, step["extra"]]), Formula("or", [step["extra"], source]))
+                            if (step["conclusion"] != expected) {
+                                # py-stmt: raise ScholasticError(f'{rule} conclusion does not match its premise')
+                            }
+                        } else {
+                            if (rule == "imp_intro") {
+                                if ((len(premises) != 2) or (step["extra"] != nothing)) {
+                                    # py-stmt: raise ScholasticError('imp_intro needs an assumption and a consequence')
+                                }
+                                # py-assign: assumption, consequence = premises
+                                vary _tmp_assign := premises
+                                make assumption := _tmp_assign[0]
+                                make consequence := _tmp_assign[1]
+                                make consequence_open := open_by_label[step["premises"][1]]
+                                if ((assumption["rule"] != "assumption") or (not (assumption["label"] in consequence_open))) {
+                                    # py-stmt: raise ScholasticError('imp_intro must discharge an assumption used by the consequence')
+                                }
+                                vary expected := Formula("implies", [assumption["conclusion"], consequence["conclusion"]])
+                                if (step["conclusion"] != expected) {
+                                    # py-stmt: raise ScholasticError('imp_intro conclusion does not match the discharged proof')
+                                }
+                                change open_assumptions := frozenset((set(consequence_open) - [assumption["label"]]))
+                            } else {
+                                if (rule == "contradiction") {
+                                    if ((len(premises) != 2) or (step["extra"] != nothing)) {
+                                        # py-stmt: raise ScholasticError('contradiction needs a proposition and its negation')
+                                    }
+                                    # py-assign: left, right = (item.conclusion for item in premises)
+                                    vary _tmp_assign := "(item.conclusion for item in premises)"
+                                    make left := _tmp_assign[0]
+                                    make right := _tmp_assign[1]
+                                    make valid := (((left["kind"] == "not") and (left["args"][0] == right)) or ((right["kind"] == "not") and (right["args"][0] == left)))
+                                    if ((not valid) or (step["conclusion"]["kind"] != "bottom")) {
+                                        # py-stmt: raise ScholasticError('contradiction requires P and ¬P and concludes ⊥')
+                                    }
+                                } else {
+                                    if (rule == "not_intro") {
+                                        if ((len(premises) != 2) or (step["extra"] != nothing)) {
+                                            # py-stmt: raise ScholasticError('not_intro needs an assumption and a contradiction')
+                                        }
+                                        # py-assign: assumption, contradiction = premises
+                                        vary _tmp_assign := premises
+                                        make assumption := _tmp_assign[0]
+                                        make contradiction := _tmp_assign[1]
+                                        make contradiction_open := open_by_label[step["premises"][1]]
+                                        if ((assumption["rule"] != "assumption") or (not (assumption["label"] in contradiction_open))) {
+                                            # py-stmt: raise ScholasticError('not_intro must discharge an assumption used by the contradiction')
+                                        }
+                                        if (contradiction["conclusion"]["kind"] != "bottom") {
+                                            # py-stmt: raise ScholasticError('not_intro requires a proof of ⊥')
+                                        }
+                                        vary expected := Formula("not", [assumption["conclusion"]])
+                                        if (step["conclusion"] != expected) {
+                                            # py-stmt: raise ScholasticError('not_intro conclusion does not negate its assumption')
+                                        }
+                                        change open_assumptions := frozenset((set(contradiction_open) - [assumption["label"]]))
+                                    } else {
+                                        if (rule == "or_elim") {
+                                            if ((len(premises) != 5) or (step["extra"] != nothing)) {
+                                                # py-stmt: raise ScholasticError('or_elim needs a disjunction and two assumption/consequence branches')
+                                            }
+                                            # py-assign: disjunction, left_assumption, left_consequence, right_assumption, right_consequence = premises
+                                            vary _tmp_assign := premises
+                                            make disjunction := _tmp_assign[0]
+                                            make left_assumption := _tmp_assign[1]
+                                            make left_consequence := _tmp_assign[2]
+                                            make right_assumption := _tmp_assign[3]
+                                            make right_consequence := _tmp_assign[4]
+                                            if (disjunction["conclusion"]["kind"] != "or") {
+                                                # py-stmt: raise ScholasticError('or_elim source must be a disjunction')
+                                            }
+                                            if ((left_assumption["rule"] != "assumption") or (left_assumption["conclusion"] != disjunction["conclusion"]["args"][0])) {
+                                                # py-stmt: raise ScholasticError('or_elim left assumption must match the left disjunct')
+                                            }
+                                            if ((right_assumption["rule"] != "assumption") or (right_assumption["conclusion"] != disjunction["conclusion"]["args"][1])) {
+                                                # py-stmt: raise ScholasticError('or_elim right assumption must match the right disjunct')
+                                            }
+                                            make left_open := open_by_label[step["premises"][2]]
+                                            make right_open := open_by_label[step["premises"][4]]
+                                            if ((not (left_assumption["label"] in left_open)) or (not (right_assumption["label"] in right_open))) {
+                                                # py-stmt: raise ScholasticError('or_elim must use and discharge both branch assumptions')
+                                            }
+                                            if ((left_consequence["conclusion"] != right_consequence["conclusion"]) or (step["conclusion"] != left_consequence["conclusion"])) {
+                                                # py-stmt: raise ScholasticError('or_elim branches must prove the same conclusion')
+                                            }
+                                            change open_assumptions := frozenset(bin_op("BitOr", bin_op("BitOr", set(open_by_label[step["premises"][0]]), (set(left_open) - [left_assumption["label"]])), (set(right_open) - [right_assumption["label"]])))
+                                        } else {
+                                            if (rule == "ex_falso") {
+                                                if ((len(premises) != 1) or (premises[0]["conclusion"]["kind"] != "bottom") or (step["extra"] == nothing)) {
+                                                    # py-stmt: raise ScholasticError('ex_falso needs ⊥ and an explicit target proposition')
+                                                }
+                                                if (step["conclusion"] != step["extra"]) {
+                                                    # py-stmt: raise ScholasticError('ex_falso conclusion differs from its target proposition')
+                                                }
+                                            } else {
+                                                if (rule == "iff_intro") {
+                                                    if ((len(premises) != 2) or (step["extra"] != nothing)) {
+                                                        # py-stmt: raise ScholasticError('iff_intro needs proofs in both directions')
+                                                    }
+                                                    # py-assign: forward, backward = (item.conclusion for item in premises)
+                                                    vary _tmp_assign := "(item.conclusion for item in premises)"
+                                                    make forward := _tmp_assign[0]
+                                                    make backward := _tmp_assign[1]
+                                                    if ((forward["kind"] != "implies") or (backward["kind"] != "implies") or (forward["args"] != tuple(reversed(backward["args"]))) or (step["conclusion"] != Formula("iff", forward["args"]))) {
+                                                        # py-stmt: raise ScholasticError('iff_intro requires A → B and B → A')
+                                                    }
+                                                } else {
+                                                    if (rule in ["iff_left", "iff_right"]) {
+                                                        if ((len(premises) != 1) or (step["extra"] != nothing)) {
+                                                            # py-stmt: raise ScholasticError(f'{rule} needs one equivalence')
+                                                        }
+                                                        make equivalence := premises[0]["conclusion"]
+                                                        if (equivalence["kind"] != "iff") {
+                                                            # py-stmt: raise ScholasticError(f'{rule} source must be an equivalence')
+                                                        }
+                                                        make expected_args := pick((rule == "iff_left"), equivalence["args"], tuple(reversed(equivalence["args"])))
+                                                        if (step["conclusion"] != Formula("implies", expected_args)) {
+                                                            # py-stmt: raise ScholasticError(f'{rule} conclusion does not match its equivalence')
+                                                        }
+                                                    } else {
+                                                        # py-stmt: raise ScholasticError(f'unknown proof rule {rule!r}')
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        # py-assign: known[step.label] = step
+        vary _tmp_assign := step
+        # py-assign: open_by_label[step.label] = open_assumptions
+        change _tmp_assign := open_assumptions
+    }
+    yield [open_by_label, known]
+}
+
+craft scholastic_context() {
+    yield ProofContext()
+}
+
+craft _append(context, label, rule, conclusion, premises, extra) {
+    make _ := _verify_context(context)
+    make normalized_label := _label(label)
+    if (normalized_label in _step_map(context)) {
+        # py-stmt: raise ScholasticError(f'proof label {normalized_label!r} already exists')
+    }
+    if (len(context["steps"]) >= MAX_PROOF_STEPS) {
+        # py-stmt: raise ScholasticError(f'proof step limit ({MAX_PROOF_STEPS}) exceeded')
+    }
+    make updated := ProofContext((context["steps"] + [ProofStep(normalized_label, rule, conclusion, premises, extra)]))
+    make _ := _verify_context(updated)
+    yield updated
+}
+
+craft scholastic_assume(context, label, proposition) {
+    yield _append(context, label, "assumption", parse_formula(proposition))
+}
+
+craft scholastic_axiom(context, label, proposition) {
+    yield _append(context, label, "axiom", parse_formula(proposition))
+}
+
+craft scholastic_truth(context, label) {
+    yield _append(context, label, "truth_intro", Formula("top"))
+}
+
+craft scholastic_modus_ponens(context, label, implication_ref, antecedent_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make implication := _reference(steps, implication_ref)
+    make antecedent := _reference(steps, antecedent_ref)
+    if ((implication["conclusion"]["kind"] != "implies") or (implication["conclusion"]["args"][0] != antecedent["conclusion"])) {
+        # py-stmt: raise ScholasticError('modus_ponens antecedent does not match the implication')
+    }
+    yield _append(context, label, "modus_ponens", implication["conclusion"]["args"][1], [_label(implication_ref), _label(antecedent_ref)])
+}
+
+craft scholastic_and_intro(context, label, left_ref, right_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make left := _reference(steps, left_ref)
+    make right := _reference(steps, right_ref)
+    yield _append(context, label, "and_intro", Formula("and", [left["conclusion"], right["conclusion"]]), [_label(left_ref), _label(right_ref)])
+}
+
+craft _and_elim(context, label, conjunction_ref, side) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make conjunction := _reference(steps, conjunction_ref)
+    if (conjunction["conclusion"]["kind"] != "and") {
+        # py-stmt: raise ScholasticError('conjunction elimination requires an A ∧ B premise')
+    }
+    make rule := pick((side == 0), "and_left", "and_right")
+    yield _append(context, label, rule, conjunction["conclusion"]["args"][side], [_label(conjunction_ref)])
+}
+
+craft scholastic_and_left(context, label, conjunction_ref) {
+    yield _and_elim(context, label, conjunction_ref, 0)
+}
+
+craft scholastic_and_right(context, label, conjunction_ref) {
+    yield _and_elim(context, label, conjunction_ref, 1)
+}
+
+craft scholastic_or_left(context, label, source_ref, alternative) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make source := _reference(steps, source_ref)
+    make other := parse_formula(alternative)
+    yield _append(context, label, "or_left", Formula("or", [source["conclusion"], other]), [_label(source_ref)], other)
+}
+
+craft scholastic_or_right(context, label, alternative, source_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make source := _reference(steps, source_ref)
+    make other := parse_formula(alternative)
+    yield _append(context, label, "or_right", Formula("or", [other, source["conclusion"]]), [_label(source_ref)], other)
+}
+
+craft scholastic_or_elim(context, label, disjunction_ref, left_assumption_ref, left_consequence_ref, right_assumption_ref, right_consequence_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make refs := [disjunction_ref, left_assumption_ref, left_consequence_ref, right_assumption_ref, right_consequence_ref]
+    make resolved := "[_reference(steps, reference) for reference in refs]"
+    # py-assign: disjunction, left_assumption, left_consequence, right_assumption, right_consequence = resolved
+    change _tmp_assign := resolved
+    make disjunction := _tmp_assign[0]
+    make left_assumption := _tmp_assign[1]
+    make left_consequence := _tmp_assign[2]
+    make right_assumption := _tmp_assign[3]
+    make right_consequence := _tmp_assign[4]
+    if (disjunction["conclusion"]["kind"] != "or") {
+        # py-stmt: raise ScholasticError('or_elim source must be a disjunction')
+    }
+    if ((left_assumption["rule"] != "assumption") or (left_assumption["conclusion"] != disjunction["conclusion"]["args"][0])) {
+        # py-stmt: raise ScholasticError('or_elim left assumption must match the left disjunct')
+    }
+    if ((right_assumption["rule"] != "assumption") or (right_assumption["conclusion"] != disjunction["conclusion"]["args"][1])) {
+        # py-stmt: raise ScholasticError('or_elim right assumption must match the right disjunct')
+    }
+    if (left_consequence["conclusion"] != right_consequence["conclusion"]) {
+        # py-stmt: raise ScholasticError('or_elim branches must prove the same conclusion')
+    }
+    yield _append(context, label, "or_elim", left_consequence["conclusion"], tuple("(_label(reference) for reference in refs)"))
+}
+
+craft scholastic_imp_intro(context, label, assumption_ref, consequence_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make assumption := _reference(steps, assumption_ref)
+    make consequence := _reference(steps, consequence_ref)
+    yield _append(context, label, "imp_intro", Formula("implies", [assumption["conclusion"], consequence["conclusion"]]), [_label(assumption_ref), _label(consequence_ref)])
+}
+
+craft scholastic_contradiction(context, label, proposition_ref, negation_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make left := _reference(steps, proposition_ref)
+    make right := _reference(steps, negation_ref)
+    make valid := (((left["conclusion"]["kind"] == "not") and (left["conclusion"]["args"][0] == right["conclusion"])) or ((right["conclusion"]["kind"] == "not") and (right["conclusion"]["args"][0] == left["conclusion"])))
+    if (not valid) {
+        # py-stmt: raise ScholasticError('contradiction requires P and ¬P')
+    }
+    yield _append(context, label, "contradiction", Formula("bottom"), [_label(proposition_ref), _label(negation_ref)])
+}
+
+craft scholastic_not_intro(context, label, assumption_ref, contradiction_ref) {
+    # py-assign: open_by_label, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make open_by_label := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make assumption := _reference(steps, assumption_ref)
+    make contradiction := _reference(steps, contradiction_ref)
+    if ((assumption["rule"] != "assumption") or (contradiction["conclusion"]["kind"] != "bottom") or (not (assumption["label"] in open_by_label[_label(contradiction_ref)]))) {
+        # py-stmt: raise ScholasticError('not_intro needs an assumption used by a proof of ⊥')
+    }
+    yield _append(context, label, "not_intro", Formula("not", [assumption["conclusion"]]), [_label(assumption_ref), _label(contradiction_ref)])
+}
+
+craft scholastic_ex_falso(context, label, contradiction_ref, target) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make contradiction := _reference(steps, contradiction_ref)
+    if (contradiction["conclusion"]["kind"] != "bottom") {
+        # py-stmt: raise ScholasticError('ex_falso requires a proof of ⊥')
+    }
+    make formula := parse_formula(target)
+    yield _append(context, label, "ex_falso", formula, [_label(contradiction_ref)], formula)
+}
+
+craft scholastic_iff_intro(context, label, forward_ref, backward_ref) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make forward := _reference(steps, forward_ref)["conclusion"]
+    make backward := _reference(steps, backward_ref)["conclusion"]
+    if ((forward["kind"] != "implies") or (backward["kind"] != "implies") or (forward["args"] != tuple(reversed(backward["args"])))) {
+        # py-stmt: raise ScholasticError('iff_intro requires A → B and B → A')
+    }
+    yield _append(context, label, "iff_intro", Formula("iff", forward["args"]), [_label(forward_ref), _label(backward_ref)])
+}
+
+craft _iff_elim(context, label, equivalence_ref, side) {
+    # py-assign: _, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make _ := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make equivalence := _reference(steps, equivalence_ref)["conclusion"]
+    if (equivalence["kind"] != "iff") {
+        # py-stmt: raise ScholasticError('equivalence elimination requires A ↔ B')
+    }
+    make args := pick((side == 0), equivalence["args"], tuple(reversed(equivalence["args"])))
+    yield _append(context, label, pick((side == 0), "iff_left", "iff_right"), Formula("implies", args), [_label(equivalence_ref)])
+}
+
+craft scholastic_iff_left(context, label, equivalence_ref) {
+    yield _iff_elim(context, label, equivalence_ref, 0)
+}
+
+craft scholastic_iff_right(context, label, equivalence_ref) {
+    yield _iff_elim(context, label, equivalence_ref, 1)
+}
+
+craft _reference(steps, reference) {
+    make name := _label(reference, "proof reference")
+    # py-try
+    yield steps[name]
+    # py-except KeyError
+    # py-stmt: raise ScholasticError(f'unknown proof reference {name!r}') from error
+}
+
+craft scholastic_theorem(context, theorem, proof_ref) {
+    # py-assign: open_by_label, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make open_by_label := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make root := _label(proof_ref, "proof reference")
+    # py-try
+    make proof := steps[root]
+    # py-except KeyError
+    # py-stmt: raise ScholasticError(f'unknown proof reference {root!r}') from error
+    make unresolved := sorted(open_by_label[root])
+    if unresolved {
+        # py-stmt: raise ScholasticError('theorem has undischarged assumptions: ' + ', '.join(unresolved))
+    }
+    make theorem_name := _label(theorem, "theorem name")
+    make payload := {"schema": SCHEMA, "theorem": theorem_name, "root": root, "formula": proof["conclusion"]["to_data"](), "steps": "[step.to_data() for step in context.steps]"}
+    make digest := hashlib["sha256"](json["dumps"](payload, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()
+    yield ProofCertificate(SCHEMA, theorem_name, root, proof["conclusion"], context["steps"], digest)
+}
+
+craft scholastic_verify(certificate) {
+    # py-try
+    if ((not isinstance(certificate, ProofCertificate)) or (certificate["schema"] != SCHEMA)) {
+        yield false
+    }
+    make context := ProofContext(certificate["steps"])
+    # py-assign: open_by_label, steps = _verify_context(context)
+    vary _tmp_assign := _verify_context(context)
+    make open_by_label := _tmp_assign[0]
+    make steps := _tmp_assign[1]
+    make root := _label(certificate["root"], "proof reference")
+    make proof := _reference(steps, root)
+    if (open_by_label[root] or (proof["conclusion"] != certificate["formula"])) {
+        yield false
+    }
+    make payload := {"schema": certificate["schema"], "theorem": _label(certificate["theorem"], "theorem name"), "root": root, "formula": certificate["formula"]["to_data"](), "steps": "[step.to_data() for step in certificate.steps]"}
+    make expected := hashlib["sha256"](json["dumps"](payload, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()
+    yield (expected == certificate["digest"])
+    # py-except (ScholasticError, TypeError, ValueError, AttributeError)
+    yield false
+}
+
+craft scholastic_explain(certificate) {
+    if (not scholastic_verify(certificate)) {
+        # py-stmt: raise ScholasticError('cannot explain an invalid proof certificate')
+    }
+    yield {"theorem": certificate["theorem"], "formula": certificate["formula"]["render"](), "root": certificate["root"], "steps": "[step.to_data() for step in certificate.steps]", "verified": true, "digest": certificate["digest"]}
+}
+
+craft scholastic_steps(context) {
+    make _ := _verify_context(context)
+    yield "[step.to_data() for step in context.steps]"
+}
+
+craft scholastic_question(title, thesis) {
+    make normalized_title := _label(title, "question title")
+    yield Disputation(normalized_title, parse_formula(thesis))
+}
+
+# class Disputation
+# py-ann: title: str
+# py-ann: thesis: Formula
+make objections := []
+make counterpoints := []
+make response := nothing
+make replies := []
+make determination := nothing
+craft _argument_text(value, field_name) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ScholasticError(f'{field_name} must be non-empty text')
+    }
+    make text := value["strip"]()
+    if (len(text) > MAX_ARGUMENT_LENGTH) {
+        # py-stmt: raise ScholasticError(f'{field_name} exceeds {MAX_ARGUMENT_LENGTH} characters')
+    }
+    yield text
+}
+
+craft scholastic_objection(question, label, argument) {
+    make _ := _require_open_disputation(question)
+    make name := _label(label, "objection label")
+    if any("(existing == name for existing, _ in question.objections)") {
+        # py-stmt: raise ScholasticError(f'objection {name!r} already exists')
+    }
+    yield Disputation(question["title"], question["thesis"], (question["objections"] + [[name, _argument_text(argument, "objection")]]), question["counterpoints"], question["response"], question["replies"], question["determination"])
+}
+
+craft scholastic_sed_contra(question, label, argument) {
+    make _ := _require_open_disputation(question)
+    make name := _label(label, "counterpoint label")
+    if any("(existing == name for existing, _ in question.counterpoints)") {
+        # py-stmt: raise ScholasticError(f'counterpoint {name!r} already exists')
+    }
+    yield Disputation(question["title"], question["thesis"], question["objections"], (question["counterpoints"] + [[name, _argument_text(argument, "sed contra")]]), question["response"], question["replies"], question["determination"])
+}
+
+craft scholastic_respondeo(question, response) {
+    make _ := _require_open_disputation(question)
+    if (question["response"] != nothing) {
+        # py-stmt: raise ScholasticError('respondeo has already been supplied')
+    }
+    yield Disputation(question["title"], question["thesis"], question["objections"], question["counterpoints"], _argument_text(response, "respondeo"), question["replies"], question["determination"])
+}
+
+craft scholastic_reply(question, objection_label, response) {
+    make _ := _require_open_disputation(question)
+    make name := _label(objection_label, "objection reference")
+    if (not any("(existing == name for existing, _ in question.objections)")) {
+        # py-stmt: raise ScholasticError(f'unknown objection {name!r}')
+    }
+    if any("(existing == name for existing, _ in question.replies)") {
+        # py-stmt: raise ScholasticError(f'objection {name!r} already has a reply')
+    }
+    yield Disputation(question["title"], question["thesis"], question["objections"], question["counterpoints"], question["response"], (question["replies"] + [[name, _argument_text(response, "reply")]]), question["determination"])
+}
+
+craft scholastic_determine(question, certificate) {
+    make _ := _require_open_disputation(question)
+    if (question["response"] == nothing) {
+        # py-stmt: raise ScholasticError('respondeo must be provided before determinatio')
+    }
+    if (not scholastic_verify(certificate)) {
+        # py-stmt: raise ScholasticError('determinatio requires a verified theorem certificate')
+    }
+    if (certificate["formula"] != question["thesis"]) {
+        # py-stmt: raise ScholasticError('the proof certificate does not establish the stated thesis')
+    }
+    if (len(question["replies"]) != len(question["objections"])) {
+        # py-stmt: raise ScholasticError('every objection must receive an explicit reply')
+    }
+    yield Disputation(question["title"], question["thesis"], question["objections"], question["counterpoints"], question["response"], question["replies"], certificate)
+}
+
+craft _require_disputation(value) {
+    if (not isinstance(value, Disputation)) {
+        # py-stmt: raise ScholasticError('expected a Scholastic disputation')
+    }
+}
+
+craft _require_open_disputation(value) {
+    make _ := _require_disputation(value)
+    if (value["determination"] != nothing) {
+        # py-stmt: raise ScholasticError('a determined disputation cannot be changed')
+    }
+}
+
+craft scholastic_argument_report(question) {
+    make _ := _require_disputation(question)
+    yield {"schema": "reaper.scholastic.disputation/v1", "title": question["title"], "thesis": question["thesis"]["render"](), "objections": "[{'label': label, 'argument': text} for label, text in question.objections]", "sed_contra": "[{'label': label, 'argument': text} for label, text in question.counterpoints]", "respondeo": question["response"], "replies": "[{'objection': label, 'response': text} for label, text in question.replies]", "status": pick((question["determination"] != nothing), "determined", "open"), "determination": pick((question["determination"] != nothing), scholastic_explain(question["determination"]), nothing)}
+}
+
+make __all__ := ["Disputation", "Formula", "ProofCertificate", "ProofContext", "ProofStep", "ScholasticError", "parse_formula", "scholastic_context", "scholastic_assume", "scholastic_axiom", "scholastic_truth", "scholastic_modus_ponens", "scholastic_and_intro", "scholastic_and_left", "scholastic_and_right", "scholastic_or_left", "scholastic_or_right", "scholastic_or_elim", "scholastic_imp_intro", "scholastic_contradiction", "scholastic_not_intro", "scholastic_ex_falso", "scholastic_iff_intro", "scholastic_iff_left", "scholastic_iff_right", "scholastic_theorem", "scholastic_verify", "scholastic_explain", "scholastic_steps", "scholastic_question", "scholastic_objection", "scholastic_sed_contra", "scholastic_respondeo", "scholastic_reply", "scholastic_determine", "scholastic_argument_report"]

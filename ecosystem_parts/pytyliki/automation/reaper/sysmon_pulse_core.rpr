@@ -1,0 +1,310 @@
+# Pytyliki Sysmon Pulse — full Reaper implementation.
+# Pure parsers and presentation live in Reaper. The filesystem boundary uses
+# Reaper's managed file_open/file_read/file_close host resource API.
+# Linux /proc is read-only; no process, device or kernel state is modified.
+
+export craft sysmon_tokens(line) {
+    make output := []
+    each field in split(line, " ") {
+        make token := trim(field)
+        when token != "" {
+            change output := push(output, token)
+        }
+    }
+    yield output
+}
+
+export craft sysmon_read_text(handle) {
+    yield file_read(handle)
+}
+
+export craft sysmon_read_proc_file(proc_root, name) {
+    make path := path_join(proc_root, name)
+    yield with_file(path, "r", sysmon_read_text)
+}
+
+export craft sysmon_parse_cpu_ticks(source) {
+    each line in split(source, "\n") {
+        make fields := sysmon_tokens(line)
+        when size(fields) > 0 and fields[0] == "cpu" {
+            assert(size(fields) >= 5,
+                "SYS-PULSE-E001: aggregate CPU row must contain at least four counters")
+            vary total := 0
+            vary index := 1
+            loop while index < size(fields) {
+                make parsed := try_int(fields[index])
+                assert(is_ok(parsed),
+                    "SYS-PULSE-E002: CPU counters must be decimal integers")
+                make value := result_value(parsed)
+                assert(value >= 0,
+                    "SYS-PULSE-E003: CPU counters must be non-negative")
+                change total := total + value
+                change index := index + 1
+            }
+            make idle := to_int(fields[4])
+            when size(fields) > 5 {
+                change idle := idle + to_int(fields[5])
+            }
+            assert(idle <= total,
+                "SYS-PULSE-E004: idle ticks exceed total ticks")
+            yield [total, idle]
+        }
+    }
+    assert(false, "SYS-PULSE-E005: aggregate CPU row 'cpu' was not found")
+    yield nothing
+}
+
+export craft sysmon_cpu_usage_percent(before, after) {
+    assert(kind(before) == "list" and kind(after) == "list" and
+        size(before) == 2 and size(after) == 2,
+        "SYS-PULSE-E006: CPU snapshots must be (total, idle)")
+    each value in before {
+        assert(kind(value) == "integer" and value >= 0,
+            "SYS-PULSE-E007: CPU snapshot counters must be non-negative integers")
+    }
+    each value in after {
+        assert(kind(value) == "integer" and value >= 0,
+            "SYS-PULSE-E007: CPU snapshot counters must be non-negative integers")
+    }
+    make total_delta := after[0] - before[0]
+    make idle_delta := after[1] - before[1]
+    when total_delta <= 0 or idle_delta < 0 or idle_delta > total_delta {
+        yield nothing
+    }
+    yield (total_delta - idle_delta) * 100.0 / total_delta
+}
+
+export craft sysmon_parse_meminfo(source) {
+    make values := map_new()
+    each line in split(source, "\n") {
+        make pair := split_limit(line, ":", 1)
+        when size(pair) == 2 {
+            make key := trim(pair[0])
+            when key == "MemTotal" or key == "MemAvailable" or
+                 key == "SwapTotal" or key == "SwapFree" {
+                assert(not has_key(values, key),
+                    "SYS-PULSE-E008: duplicate memory field: " ++ key)
+                make parts := sysmon_tokens(pair[1])
+                assert(size(parts) >= 1,
+                    "SYS-PULSE-E009: memory field has no value: " ++ key)
+                make parsed := try_int(parts[0])
+                assert(is_ok(parsed),
+                    "SYS-PULSE-E010: invalid memory value: " ++ key)
+                make amount := result_value(parsed)
+                assert(amount >= 0,
+                    "SYS-PULSE-E011: negative memory value: " ++ key)
+                make unit := "B"
+                when size(parts) > 1 {
+                    change unit := parts[1]
+                }
+                when unit == "kB" {
+                    change amount := amount * 1024
+                }
+                otherwise {
+                    assert(unit == "B" or unit == "bytes",
+                        "SYS-PULSE-E012: unsupported memory unit: " ++ unit)
+                }
+                change values := map_alter(values, key, amount)
+            }
+        }
+    }
+    each key in ["MemTotal", "MemAvailable", "SwapTotal", "SwapFree"] {
+        assert(has_key(values, key),
+            "SYS-PULSE-E013: missing memory field: " ++ key)
+    }
+    assert(values["MemAvailable"] <= values["MemTotal"],
+        "SYS-PULSE-E014: MemAvailable exceeds MemTotal")
+    assert(values["SwapFree"] <= values["SwapTotal"],
+        "SYS-PULSE-E015: SwapFree exceeds SwapTotal")
+    yield values
+}
+
+export craft sysmon_parse_interrupts(source) {
+    make result := map_new()
+    each line in split(source, "\n") {
+        make pair := split_limit(line, ":", 1)
+        when size(pair) == 2 {
+            make key := trim(pair[0])
+            when key != "" {
+                assert(not has_key(result, key),
+                    "SYS-PULSE-E016: duplicate interrupt row: " ++ key)
+                make fields := sysmon_tokens(pair[1])
+                vary total := 0
+                vary seen := false
+                vary index := 0
+                vary finished := false
+                loop while index < size(fields) and not finished {
+                    make parsed := try_int(fields[index])
+                    when is_ok(parsed) {
+                        make value := result_value(parsed)
+                        assert(value >= 0,
+                            "SYS-PULSE-E017: negative interrupt count: " ++ key)
+                        change total := total + value
+                        change seen := true
+                        change index := index + 1
+                    }
+                    otherwise {
+                        change finished := true
+                    }
+                }
+                when seen {
+                    change result := map_alter(result, key, total)
+                }
+            }
+        }
+    }
+    yield result
+}
+
+export craft sysmon_collect_snapshot(proc_root) {
+    assert(kind(proc_root) == "text" and trim(proc_root) != "",
+        "SYS-PULSE-E018: proc root must be non-empty text")
+    make cpu_text := sysmon_read_proc_file(proc_root, "stat")
+    make memory_text := sysmon_read_proc_file(proc_root, "meminfo")
+    make interrupt_text := sysmon_read_proc_file(proc_root, "interrupts")
+    make cpu := sysmon_parse_cpu_ticks(cpu_text)
+    make memory := sysmon_parse_meminfo(memory_text)
+    make interrupts := sysmon_parse_interrupts(interrupt_text)
+    make interrupt_total := 0
+    each key in keys(interrupts) {
+        change interrupt_total := interrupt_total + interrupts[key]
+    }
+    yield {
+        "schema": "pytyliki.sysmon-pulse.v1",
+        "cpu_ticks": cpu,
+        "memory_bytes": memory,
+        "interrupts": interrupts,
+        "interrupt_total": interrupt_total
+    }
+}
+
+export craft sysmon_format_bytes(value) {
+    assert(kind(value) == "integer" and value >= 0,
+        "SYS-PULSE-E019: byte count must be a non-negative integer")
+    make units := ["B", "KiB", "MiB", "GiB", "TiB"]
+    vary divisor := 1
+    vary unit_index := 0
+    loop while unit_index < 4 and value >= divisor * 1024 {
+        change divisor := divisor * 1024
+        change unit_index := unit_index + 1
+    }
+    make rounded_tenths := quotient(value * 10 + quotient(divisor, 2), divisor)
+    make whole := quotient(rounded_tenths, 10)
+    make fraction := remainder(rounded_tenths, 10)
+    yield text(whole) ++ "." ++ text(fraction) ++ " " ++ units[unit_index]
+}
+
+export craft sysmon_render_snapshot(snapshot) {
+    assert(kind(snapshot) == "map" and
+        snapshot["schema"] == "pytyliki.sysmon-pulse.v1",
+        "SYS-PULSE-E020: snapshot schema is invalid")
+    make memory := snapshot["memory_bytes"]
+    assert(kind(memory) == "map",
+        "SYS-PULSE-E021: memory_bytes must be an object")
+    make total := memory["MemTotal"]
+    make available := memory["MemAvailable"]
+    make swap_total := memory["SwapTotal"]
+    make swap_free := memory["SwapFree"]
+    assert(total >= 0 and available >= 0 and swap_total >= 0 and swap_free >= 0 and
+        available <= total and swap_free <= swap_total,
+        "SYS-PULSE-E022: memory counters are inconsistent")
+    make ticks := snapshot["cpu_ticks"]
+    assert(kind(ticks) == "list" and size(ticks) == 2,
+        "SYS-PULSE-E023: cpu_ticks must contain total and idle")
+    yield "Pytyliki Sysmon Pulse\n" ++
+        "CPU usage: n/a (single snapshot; take a second sample to calculate a delta)\n" ++
+        "RAM used: " ++ sysmon_format_bytes(total - available) ++
+        " / " ++ sysmon_format_bytes(total) ++ "\n" ++
+        "Swap used: " ++ sysmon_format_bytes(swap_total - swap_free) ++
+        " / " ++ sysmon_format_bytes(swap_total) ++ "\n" ++
+        "Interrupts: " ++ text(snapshot["interrupt_total"]) ++ "\n" ++
+        "CPU ticks: total=" ++ text(ticks[0]) ++ " idle=" ++ text(ticks[1])
+}
+
+export craft sysmon_parse_cli_args(arguments) {
+    assert(kind(arguments) == "list",
+        "SYS-PULSE-E024: CLI arguments must be a list")
+    make options := {
+        "proc_root": "/proc",
+        "json": false,
+        "no_color": false
+    }
+    vary index := 0
+    loop while index < size(arguments) {
+        make option := arguments[index]
+        when option == "--json" {
+            change options := map_alter(options, "json", true)
+            change index := index + 1
+        }
+        otherwise {
+            when option == "--no-color" {
+                change options := map_alter(options, "no_color", true)
+                change index := index + 1
+            }
+            otherwise {
+                when option == "--proc-root" {
+                    assert(index + 1 < size(arguments),
+                        "SYS-PULSE-E025: --proc-root requires a path")
+                    make root := arguments[index + 1]
+                    assert(kind(root) == "text" and trim(root) != "",
+                        "SYS-PULSE-E026: --proc-root requires non-empty text")
+                    change options := map_alter(options, "proc_root", root)
+                    change index := index + 2
+                }
+                otherwise {
+                    assert(false, "SYS-PULSE-E027: unknown CLI option: " ++ text(option))
+                }
+            }
+        }
+    }
+    yield options
+}
+
+export craft sysmon_pulse_cli(arguments) {
+    make parsed := try_call(sysmon_parse_cli_args, arguments)
+    when is_err(parsed) {
+        say("sysmon-pulse: " ++ text(result_error(parsed)))
+        yield 2
+    }
+    make options := result_value(parsed)
+    make outcome := try_call(sysmon_collect_snapshot, options["proc_root"])
+    when is_err(outcome) {
+        say("sysmon-pulse: " ++ text(result_error(outcome)))
+        yield 2
+    }
+    make snapshot := result_value(outcome)
+    when options["json"] {
+        say(json_encode(snapshot))
+    }
+    otherwise {
+        say(sysmon_render_snapshot(snapshot))
+    }
+    yield 0
+}
+
+export craft sysmon_pulse_main() {
+    yield sysmon_pulse_cli(program_args())
+}
+
+# Parser and accounting parity fixtures. These are also executed in clean CI.
+make cpu_before := sysmon_parse_cpu_ticks(
+    "cpu  100 2 30 60 8 4 3 1\ncpu0 10 0 3 6\n")
+make cpu_after := sysmon_parse_cpu_ticks("cpu  160 2 45 90 10 5 5 3\n")
+assert(cpu_before == [208, 68], "SYS-PULSE-T001: aggregate CPU parsing")
+assert(sysmon_cpu_usage_percent(cpu_before, cpu_after) == 100.0 * 80 / 112,
+    "SYS-PULSE-T002: CPU busy delta")
+assert(sysmon_cpu_usage_percent([10, 4], [10, 4]) == nothing,
+    "SYS-PULSE-T003: zero elapsed ticks remain unknown")
+
+make memory_fixture := sysmon_parse_meminfo(
+    "MemTotal:  1024 kB\nMemAvailable: 256 kB\nSwapTotal: 512 kB\nSwapFree: 128 kB\n")
+assert(memory_fixture["MemTotal"] == 1048576 and
+    memory_fixture["MemAvailable"] == 262144,
+    "SYS-PULSE-T004: memory byte conversion")
+make interrupt_fixture := sysmon_parse_interrupts(
+    "           CPU0       CPU1\n  0:         10         12  IO-APIC   2-edge timer\nNMI:          2          3  Non-maskable interrupts\n")
+assert(interrupt_fixture["0"] == 22 and interrupt_fixture["NMI"] == 5,
+    "SYS-PULSE-T005: interrupt counters stop before descriptions")
+assert(sysmon_format_bytes(1572864) == "1.5 MiB",
+    "SYS-PULSE-T006: byte display formatting")
+emit "PYTYLIKI_SYSMON_PULSE_REAPER:PASS"

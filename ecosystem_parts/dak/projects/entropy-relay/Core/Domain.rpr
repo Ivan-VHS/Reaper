@@ -1,0 +1,133 @@
+# Converted from C#: projects/entropy-relay/Core/Domain.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Security.Cryptography;
+# cs: using System.Text.Json;
+
+# cs: namespace EntropyRelay.Core;
+
+# cs: public enum GamePhase
+# cs: {
+    # cs: PulseTravel,
+    # cs: OrbitNavigation,
+    # cs: GardenTend,
+    # cs: SignalTransmit,
+    # cs: MemoryScan
+}
+
+# cs: public readonly record struct Impulse(double HoldDurationSeconds, double TimingAccuracy, long ReleasedAt);
+
+# cs: public sealed class GameState
+# cs: {
+    # cs: public ulong WorldSeed { get; set; }
+    # cs: public GamePhase Phase { get; set; }
+    # cs: public int Cycle { get; set; }
+    # cs: public double PhaseTime { get; set; }
+    # cs: public float Energy { get; set; }
+    # cs: public float Integrity { get; set; } = 1f;
+    # cs: public float SignalClarity { get; set; } = 0.5f;
+    # cs: public float GardenQuality { get; set; } = 0.5f;
+    # cs: public string Message { get; set; } = "A weak signal is waiting in the dark.";
+}
+
+# cs: public sealed class MetaProgression
+# cs: {
+    # cs: private const int SaveVersion = 1;
+    # cs: private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    # cs: public int Version { get; set; } = SaveVersion;
+    # cs: public int CompletedCycles { get; set; }
+    # cs: public int TotalScans { get; set; }
+    # cs: public float BestSignalClarity { get; set; }
+    # cs: public List<string> UnlockedFragments { get; set; } = [];
+
+    # cs: public static string SavePath
+    # cs: {
+        # cs: get
+        # cs: {
+            vary root := OperatingSystem.IsWindows()
+                # cs: ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+                # cs: : Environment.GetEnvironmentVariable("XDG_DATA_HOME")
+                    # cs: ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+            yield Path.Combine(root, "IvanVHS", "EntropyRelay", "save.json")
+        }
+    }
+
+    craft Load() {
+    # cs: {
+        # cs: try
+        # cs: {
+            # cs: if (!File.Exists(SavePath)) return new MetaProgression();
+            vary loaded := JsonSerializer.Deserialize<MetaProgression>(File.ReadAllText(SavePath), JsonOptions)
+            yield loaded is { Version: SaveVersion } ? loaded : new MetaProgression()
+        }
+        # cs: catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        # cs: {
+            yield new MetaProgression()
+        }
+    }
+
+    craft Unlock(fragment) {
+    # cs: {
+        # cs: if (string.IsNullOrWhiteSpace(fragment)) return;
+        # cs: if (!UnlockedFragments.Contains(fragment, StringComparer.Ordinal))
+        # cs: {
+            # cs: UnlockedFragments.Add(fragment);
+        }
+    }
+
+    craft Save() {
+    # cs: {
+        # cs: try
+        # cs: {
+            vary directory := Path.GetDirectoryName(SavePath)
+            # cs: if (string.IsNullOrEmpty(directory)) return;
+            # cs: Directory.CreateDirectory(directory);
+            vary temporaryPath := SavePath + ".tmp"
+            # cs: File.WriteAllText(temporaryPath, JsonSerializer.Serialize(this, JsonOptions));
+            # cs: File.Move(temporaryPath, SavePath, overwrite: true);
+        }
+        # cs: catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        # cs: {
+            # A full disk or a read-only profile must not terminate an active run.
+        }
+    }
+}
+
+# cs: public sealed class SeededRandom
+# cs: {
+    # cs: private ulong _state;
+
+    # cs: public SeededRandom(ulong seed) => _state = seed;
+
+    craft NextUInt64() {
+    # cs: {
+        # cs: _state += 0x9E3779B97F4A7C15UL;
+        vary value := _state
+        # cs: value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
+        # cs: value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
+        yield value ^ (value >> 31)
+    }
+
+    craft NextDouble() {
+
+    craft NextInt(exclusiveMaximum) {
+    # cs: {
+        # cs: if (exclusiveMaximum <= 0) throw new ArgumentOutOfRangeException(nameof(exclusiveMaximum));
+        yield (int)(NextUInt64() % (uint)exclusiveMaximum)
+    }
+
+    craft CreateSeed() {
+    # cs: {
+        # cs: Span<byte> bytes = stackalloc byte[sizeof(ulong)];
+        # cs: RandomNumberGenerator.Fill(bytes);
+        yield BitConverter.ToUInt64(bytes)
+    }
+
+    craft Mix(value) {
+    # cs: {
+        vary random := new SeededRandom(value)
+        yield random.NextUInt64()
+    }
+}
+}}}}}}}}

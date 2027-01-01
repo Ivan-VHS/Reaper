@@ -1,0 +1,283 @@
+# Converted from Python: tools/installer/duck_installer_qemu_guest.py
+# Target language: Reaper (.rpr)
+
+# Opt-in guest orchestrator for destructive Duck installer QEMU tests.
+#
+# This program is installed only in the special QEMU test Live image. It exits
+# unless a separately attached backup disk carries the exact DUCK_QEMU_TEST
+# filesystem label and an explicit mode file. Never use this image on a real PC.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import py_compile
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, "/usr/lib/duck-installer")
+# py-import: from duck_installer_backend import InstallerError, LinuxInstaller, _parent_disk
+make BACKUP_LABEL := "DUCK_QEMU_TEST"
+make BACKUP_MOUNT := Path("/mnt/duck-qemu-backup")
+make SERIAL := Path("/dev/ttyS0")
+craft emit_py(message) {
+    make line := (message["rstrip"]() + "\n")
+    # py-try
+    # py-with: SERIAL.open('a', encoding='utf-8')
+    make _ := stream["write"](line)
+    make _ := stream["flush"]()
+    # py-except OSError
+    # pass
+    emit message
+}
+
+craft command(args) {
+    make result := subprocess["run"](args, true, subprocess["PIPE"], subprocess["PIPE"], false)
+    if (check and (result["returncode"] != 0)) {
+        # py-stmt: raise RuntimeError(f'{args[0]} failed: {(result.stderr or result.stdout).strip()}')
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft verify_uefi_boot_state(before_file) {
+    make before := before_file["read_text"]("utf-8")
+    make after := command(["efibootmgr", "-v"])
+    make before_ids := set(re["findall"]("Boot([0-9A-Fa-f]{4})", before))
+    make after_ids := set(re["findall"]("Boot([0-9A-Fa-f]{4})", after))
+    if (not before_ids["issubset"](after_ids)) {
+        # py-stmt: raise RuntimeError('an existing UEFI Boot#### record disappeared')
+    }
+    make before_order := re["search"]("^BootOrder:\\s*([0-9A-Fa-f,]+)", before, re["MULTILINE"])
+    make after_order := re["search"]("^BootOrder:\\s*([0-9A-Fa-f,]+)", after, re["MULTILINE"])
+    if ((before_order == nothing) or (after_order == nothing)) {
+        # py-stmt: raise RuntimeError('UEFI BootOrder is missing from the before/after state')
+    }
+    if duck_first {
+        if ((not duck_bootnum) or (after_order["group"](1)["split"](",")[0]["upper"]() != duck_bootnum["upper"]())) {
+            # py-stmt: raise RuntimeError('Duck OS is not the first UEFI BootOrder entry')
+        }
+        if (not ("Windows Boot Manager" in after)) {
+            # py-stmt: raise RuntimeError('Windows Boot Manager disappeared from UEFI NVRAM')
+        }
+    } else {
+        if (after_order["group"](1)["upper"]() != before_order["group"](1)["upper"]()) {
+            # py-stmt: raise RuntimeError('UEFI rollback did not restore the original BootOrder')
+        }
+    }
+}
+
+craft partition_snapshot(disk) {
+    yield sorted("((part.partuuid, part.number, part.start, part.end) for part in disk.partitions)")
+}
+
+craft mount_backup() {
+    make source := command(["blkid", "-L", BACKUP_LABEL], false)
+    if (not source) {
+        # py-stmt: raise RuntimeError(f'the {BACKUP_LABEL} test backup disk was not found')
+    }
+    make _ := BACKUP_MOUNT["mkdir"](true, true)
+    make _ := command(["mount", source, str(BACKUP_MOUNT)])
+    yield source
+}
+
+craft select_target(installer, backup_source) {
+    make backup_disk := _parent_disk(os["path"]["realpath"](backup_source), installer["runner"])
+    make candidates := []
+    each disk in installer["storage"]["discover"]() {
+        if (disk["path"] in [disk["source_disk"], backup_disk]) {
+            continue
+        }
+        if (disk["removable"] or disk["read_only"]) {
+            continue
+        }
+        if any("(part.mountpoints for part in disk.partitions)") {
+            continue
+        }
+        if ((disk["table"] != "gpt") or (not disk["free_extents"]) or (not disk["os_entries"])) {
+            continue
+        }
+        if (disk["firmware"] == "uefi") {
+            # py-import: from duck_installer_backend import ESP_GUID
+            if (not any("(part.parttype == ESP_GUID for part in disk.partitions)")) {
+                continue
+            }
+        } else {
+            # py-import: from duck_installer_backend import BIOS_BOOT_GUID
+            if (not any("(part.parttype == BIOS_BOOT_GUID for part in disk.partitions)")) {
+                continue
+            }
+        }
+        make _ := candidates["append"](disk)
+    }
+    if (len(candidates) != 1) {
+        # py-stmt: raise RuntimeError(f'expected one dedicated target disk, discovered {len(candidates)}; QEMU test runner must attach exactly one target disk')
+    }
+    yield candidates[0]
+}
+
+craft main() {
+    # py-try
+    if (os["geteuid"]() != 0) {
+        # py-stmt: raise RuntimeError('QEMU test guest must run as root')
+    }
+    make gui := Path("/usr/lib/duck-installer/duck_installer_gui.py")
+    make session := Path("/usr/share/xsessions/duck-installer.desktop")
+    make helper := Path("/usr/lib/duck-installer/duck-installer-root")
+    if (not (gui["is_file"]() and session["is_file"]() and helper["is_file"]())) {
+        # py-stmt: raise RuntimeError('the Live graphical Duck Installer session is not fully installed')
+    }
+    make _ := py_compile["compile"](str(gui), true)
+    make _ := emit_py("DUCK_QEMU_LIVE_GUI_SESSION_READY")
+    make backup_source := mount_backup()
+    make mode_file := (BACKUP_MOUNT / "mode")
+    if (not mode_file["is_file"]()) {
+        # py-stmt: raise RuntimeError('backup disk is missing its explicit test mode file')
+    }
+    make mode := mode_file["read_text"]("utf-8")["strip"]()
+    if (not (mode in ["install", "rollback", "recover"])) {
+        # py-stmt: raise RuntimeError(f'unsupported QEMU test mode: {mode!r}')
+    }
+    make installer := LinuxInstaller()
+    make target := select_target(installer, backup_source)
+    if (not (target["firmware"] in ["bios", "uefi"])) {
+        # py-stmt: raise RuntimeError('unknown firmware')
+    }
+    make _ := emit_py("DUCK_QEMU_GUEST_READY firmware=" ++ text(target["firmware"]) ++ " target=" ++ text(target["stable_id"]))
+    make image := next("(path for path in ('/run/live/medium/live/filesystem.squashfs', '/lib/live/mount/medium/live/filesystem.squashfs') if Path(path).is_file())", nothing)
+    if (image == nothing) {
+        # py-stmt: raise RuntimeError('the Live ISO squashfs image is missing')
+    }
+    make baseline := partition_snapshot(target)
+    make extent := max(target["free_extents"], "lambda item: item.sectors")
+    make backup_dir := str((BACKUP_MOUNT / "transactions"))
+    make _ := Path(backup_dir)["mkdir"](true, true)
+    make plan := installer["build_plan"](target["stable_id"], extent["extent_id"], backup_dir, image)
+    make _ := emit_py("DUCK_QEMU_PLAN_READY firmware=" ++ text(target["firmware"]) ++ " start=" ++ text(plan["start_lba"]) ++ " end=" ++ text(plan["end_lba"]))
+    if (target["firmware"] == "uefi") {
+        vary existing_entries := command(["efibootmgr", "-v"])
+        if (not ("Windows Boot Manager" in existing_entries)) {
+            make _ := command(["efibootmgr", "--create-only", "--disk", target["path"], "--part", str(plan["target_esp_number"]), "--label", "Windows Boot Manager", "--loader", "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"])
+        }
+        vary existing_entries := command(["efibootmgr", "-v"])
+        if (not ("Windows Boot Manager" in existing_entries)) {
+            # py-stmt: raise RuntimeError('QEMU UEFI fixture could not establish the prior Windows Boot Manager entry')
+        }
+    }
+    # py-assign: os.environ['DUCK_INSTALLER_QEMU_TEST'] = '1'
+    vary _tmp_assign := "1"
+    if (mode == "recover") {
+        make manual_backup := (BACKUP_MOUNT / "manual-recovery")
+        make _ := manual_backup["mkdir"](true, true)
+        # py-assign: plan['partition_snapshot'] = [{'partuuid': part.partuuid, 'start_lba': part.start, 'end_lba': part.end} for part in target.partitions]
+        change _tmp_assign := "[{'partuuid': part.partuuid, 'start_lba': part.start, 'end_lba': part.end} for part in target.partitions]"
+        make manifest := installer["_backup"](plan, manual_backup)
+        make _ := (manual_backup / "installation-plan.json")["write_text"]((json["dumps"](plan, 2) + "\n"), "utf-8")
+        make created_partition := installer["_create_partition"](plan)
+        make transaction_state := {"schema": "duck-dualboot-transaction.v1", "status": "bootloader-staged", "partition": created_partition, "partition_number": plan["partition_number"], "boot_state": {}}
+        make _ := (manual_backup / "transaction-state.json")["write_text"]((json["dumps"](transaction_state, 2) + "\n"), "utf-8")
+        if (target["firmware"] == "uefi") {
+            # py-import: import tempfile
+            make esp_path := str(plan["target_esp_path"])
+            # py-with: tempfile.TemporaryDirectory(prefix='duck-qemu-esp-change-')
+            make mountpoint := (Path(temp) / "esp")
+            make _ := mountpoint["mkdir"]()
+            make _ := command(["mount", esp_path, str(mountpoint)])
+            make duck_dir := ((mountpoint / "EFI") / "DUCKOS")
+            make _ := duck_dir["mkdir"](true, true)
+            make _ := (duck_dir / "grubx64.efi")["write_bytes"]("b'PARTIAL-DUCK-EFI-BOOTLOADER'")
+            make _ := command(["umount", str(mountpoint)])
+            make _ := command(["efibootmgr", "--create-only", "--disk", target["path"], "--part", str(plan["target_esp_number"]), "--label", "Duck OS", "--loader", "\\EFI\\DUCKOS\\grubx64.efi"])
+        } else {
+            make bios_boot := next("(part for part in target.partitions if part.parttype == '21686148-6449-6e6f-744e-656564454649')")
+            # py-with: open(target.path, 'r+b', buffering=0)
+            make _ := disk_file["seek"](0)
+            make _ := disk_file["write"](("b'DUCK-QEMU-PARTIAL-BIOS-BOOT'" * 16))
+            make _ := disk_file["seek"]((bios_boot["start"] * target["sector_size"]))
+            make _ := disk_file["write"](("b'PARTIAL-GRUB-EMBEDDING'" * 64))
+            make _ := disk_file["flush"]()
+            make _ := os["fsync"](disk_file["fileno"]())
+        }
+        make recovered := installer["recover"](str(manual_backup))
+        vary current := installer["_disk"](target["stable_id"])
+        if ((recovered["get"]("status") != "rolled-back") or (partition_snapshot(current) != baseline)) {
+            # py-stmt: raise RuntimeError('manual recovery did not restore the original target partition map')
+        }
+        if (target["firmware"] == "uefi") {
+            vary boot_entries := command(["efibootmgr", "-v"])
+            if ((not ("Windows Boot Manager" in boot_entries)) or re["search"]("Boot[0-9A-Fa-f]{4}\\*? Duck OS", boot_entries)) {
+                # py-stmt: raise RuntimeError('manual UEFI recovery did not preserve Windows and remove Duck NVRAM entry')
+            }
+        }
+        make _ := emit_py("DUCK_QEMU_MANUAL_RECOVERY_OK firmware=" ++ text(target["firmware"]))
+        make _ := command(["sync"], false)
+        make _ := subprocess["run"](["systemctl", "poweroff", "--no-block"], false)
+        yield 0
+    }
+    if (mode == "rollback") {
+        # py-assign: os.environ['DUCK_INSTALLER_TEST_FAILPOINT'] = 'after-firmware'
+        change _tmp_assign := "after-firmware"
+        # py-try
+        make _ := installer["install"](plan, plan["confirmation"])
+        # py-except InstallerError
+        make message := str(error)
+        if (not ("rolled back safely" in message)) {
+            # py-stmt: raise RuntimeError('forced install failure did not finish a verified rollback: ' + message) from error
+        }
+        vary current := installer["_disk"](target["stable_id"])
+        if (partition_snapshot(current) != baseline) {
+            # py-stmt: raise RuntimeError('partition table differs from its pre-install snapshot after rollback')
+        }
+        if (target["firmware"] == "uefi") {
+            vary boot_entries := command(["efibootmgr", "-v"])
+            if ((not ("Windows Boot Manager" in boot_entries)) or re["search"]("Boot[0-9A-Fa-f]{4}\\*? Duck OS", boot_entries)) {
+                # py-stmt: raise RuntimeError('automatic UEFI rollback did not preserve Windows and remove Duck NVRAM entry')
+            }
+        }
+        make _ := emit_py("DUCK_QEMU_ROLLBACK_OK firmware=" ++ text(target["firmware"]))
+        make _ := command(["sync"], false)
+        make _ := subprocess["run"](["systemctl", "poweroff", "--no-block"], false)
+        yield 0
+    }
+    make result := installer["install"](plan, plan["confirmation"])
+    if (result["get"]("status") != "installed") {
+        # py-stmt: raise RuntimeError(f'unexpected install result: {result}')
+    }
+    if (target["firmware"] == "uefi") {
+        vary boot_entries := command(["efibootmgr", "-v"])
+        if ((not ("Windows Boot Manager" in boot_entries)) or (not re["search"]("Boot[0-9A-Fa-f]{4}\\*? Duck OS", boot_entries))) {
+            # py-stmt: raise RuntimeError('UEFI install did not retain Windows and add a separate Duck NVRAM entry')
+        }
+    }
+    vary current := installer["_disk"](target["stable_id"])
+    if (len(current["partitions"]) != (len(baseline) + 1)) {
+        # py-stmt: raise RuntimeError('the install did not add exactly one partition')
+    }
+    make after_install := partition_snapshot(current)
+    each previous in baseline {
+        if (not (previous in partition_snapshot(current))) {
+            # py-stmt: raise RuntimeError(f'existing partition changed: {previous}')
+        }
+    }
+    make _ := (BACKUP_MOUNT / "install-result.json")["write_text"]((json["dumps"](result, 2) + "\n"), "utf-8")
+    if (target["firmware"] == "uefi") {
+        make bootnum := str((result["get"]("boot_state", {})["get"]("bootnum") or ""))
+        if (not bootnum) {
+            # py-stmt: raise RuntimeError('Duck UEFI NVRAM entry is missing')
+        }
+        make _ := verify_uefi_boot_state((Path(result["backup"]) / "efibootmgr-before.txt"), true, bootnum)
+    }
+    make _ := emit_py("DUCK_QEMU_INSTALL_STAGED firmware=" ++ text(target["firmware"]))
+    make _ := command(["sync"], false)
+    make _ := subprocess["run"](["systemctl", "poweroff", "--no-block"], false)
+    yield 0
+    # py-except Exception
+    make _ := emit_py("DUCK_QEMU_TEST_ERROR: " ++ text(error))
+    make _ := subprocess["run"](["systemctl", "poweroff", "--no-block"], false)
+    yield 1
+    # py-finally
+    make _ := command(["umount", str(BACKUP_MOUNT)], false)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

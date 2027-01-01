@@ -1,0 +1,63 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworkTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworkTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworkTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as foundation\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworkTests__test_catalog_has_exactly_five_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("size(foundation[\"foundation_frameworks\"]())"), ["5"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_catalog\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_find_framework\"](\"architecture.framework-frame.v1\")[1]"), ["Framework frame"])
+    make _ := self["assertEqual"](self["run_expression"]("size(foundation[\"foundation_framework_ids\"]())"), ["5"])
+    make expected_ids := ["architecture.framework-frame.v1", "architecture.platform.v1", "architecture.environment.v1", "architecture.infrastructure.v1", "architecture.architecture.v1"]
+    each _item in enumerate(expected_ids) {
+        make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_framework_ids\"]()[" ++ text(index) ++ "]"), [identifier])
+    }
+}
+
+craft FoundationalFrameworkTests__test_scaffold_requires_all_project_areas(self) {
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_scaffold\"]([\"reaper\", \"src\", \"include/reaper\", \"tests\", \"docs\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_scaffold\"]([\"reaper\", \"src\", \"tests\"])"), ["false"])
+}
+
+craft FoundationalFrameworkTests__test_platform_and_environment_maturity_is_enforced(self) {
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_platform\"](\"hosted-reference\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_platform\"](\"freestanding\")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_environment\"](\"canonical-vm\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_environment\"](\"freestanding\")"), ["false"])
+}
+
+craft FoundationalFrameworkTests__test_infrastructure_budget_must_be_six_positive_numbers(self) {
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_budget\"]([1000, 32, 1000, 4096, 65536, 8])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_budget\"]([1000, 0, 1000, 4096, 65536, 8])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_budget\"]([1000, 32, 1000, 4096.5, 65536, 8])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_budget\"]([1000, 32])"), ["false"])
+}
+
+craft FoundationalFrameworkTests__test_architecture_pipeline_is_ordered(self) {
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_architecture\"](foundation[\"foundation_architecture_order\"]())"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("foundation[\"foundation_validate_architecture\"]([\"source\", \"parser\", \"lexer\"])"), ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

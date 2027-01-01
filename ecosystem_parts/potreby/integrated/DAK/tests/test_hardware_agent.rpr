@@ -1,0 +1,167 @@
+# Converted from Python: integrated/DAK/tests/test_hardware_agent.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest import mock
+# py-import: from agent import duckos_hardware_agent as hardware
+# class LinuxSnapshotTests(unittest.TestCase)
+craft LinuxSnapshotTests___write(self, root, relative, content) {
+    make path := (root / relative)
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](content, "utf-8")
+    yield path
+}
+
+craft LinuxSnapshotTests__test_snapshot_collects_platform_evidence_without_guessing(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make sys_root := (root / "sys")
+    make proc_root := (root / "proc")
+    make _ := self["_write"](sys_root, "class/dmi/id/bios_vendor", "Example Firmware")
+    make _ := self["_write"](sys_root, "class/dmi/id/bios_version", "1.2.3")
+    make _ := self["_write"](sys_root, "class/dmi/id/board_name", "Example Board")
+    make _ := self["_write"](sys_root, "devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "4800000")
+    make _ := self["_write"](sys_root, "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", "3600000")
+    make _ := self["_write"](sys_root, "devices/system/cpu/cpu0/cpufreq/scaling_governor", "schedutil")
+    make _ := self["_write"](proc_root, "cpuinfo", "processor : 0\nmodel name : Example CPU\n")
+    make _ := self["_write"](proc_root, "meminfo", "MemTotal:       16384000 kB\nMemAvailable:    8192000 kB\nSwapTotal:       1024 kB\n")
+    make pci := (sys_root / "devices/pci0000:00/0000:01:00.0")
+    make _ := self["_write"](pci, "vendor", "0x10de")
+    make _ := self["_write"](pci, "device", "0x2684")
+    make _ := self["_write"](pci, "class", "0x030000")
+    make _ := self["_write"](pci, "label", "Test graphics adapter")
+    make driver_dir := (sys_root / "bus/pci/drivers/nvidia")
+    make _ := driver_dir["mkdir"](true)
+    make module_dir := (sys_root / "module/nvidia")
+    make _ := module_dir["mkdir"](true)
+    make _ := self["_write"](module_dir, "version", "555.1")
+    make _ := (pci / "driver")["symlink_to"](driver_dir, true)
+    make _ := (driver_dir / "module")["symlink_to"](module_dir, true)
+    make pci_bus := (sys_root / "bus/pci/devices")
+    make _ := pci_bus["mkdir"](true)
+    make _ := (pci_bus / "0000:01:00.0")["symlink_to"](pci, true)
+    make usb := (sys_root / "devices/platform/usb1/1-1")
+    make _ := self["_write"](usb, "idVendor", "046d")
+    make _ := self["_write"](usb, "idProduct", "c548")
+    make _ := self["_write"](usb, "product", "Test USB receiver")
+    make usb_bus := (sys_root / "bus/usb/devices")
+    make _ := usb_bus["mkdir"](true)
+    make _ := (usb_bus / "1-1")["symlink_to"](usb, true)
+    make disk := (sys_root / "devices/pci0000:00/0000:02:00.0/block/nvme0n1")
+    make _ := self["_write"](disk, "size", "2000000")
+    make _ := self["_write"](disk, "device/model", "Example NVMe")
+    make _ := self["_write"](disk, "removable", "0")
+    make block_root := (sys_root / "block")
+    make _ := block_root["mkdir"](true)
+    make _ := (block_root / "nvme0n1")["symlink_to"](disk, true)
+    make thermal := (sys_root / "devices/virtual/thermal/thermal_zone0")
+    make _ := self["_write"](thermal, "type", "cpu-thermal")
+    make _ := self["_write"](thermal, "temp", "52500")
+    make thermal_root := (sys_root / "class/thermal")
+    make _ := thermal_root["mkdir"](true)
+    make _ := (thermal_root / "thermal_zone0")["symlink_to"](thermal, true)
+    make report := hardware["collect_snapshot"](sys_root, proc_root, "Linux")
+    make _ := self["assertEqual"](report["schema"], hardware["SNAPSHOT_SCHEMA"])
+    make _ := self["assertEqual"](report["firmware"]["vendor"], "Example Firmware")
+    make _ := self["assertEqual"](report["cpu"]["name"], "Example CPU")
+    make _ := self["assertEqual"](report["cpu"]["max_clock_mhz"], 4800)
+    make _ := self["assertEqual"](report["memory"]["total_bytes"], (16384000 * 1024))
+    make _ := self["assertEqual"](len(report["gpu"]), 1)
+    make _ := self["assertIn"]("PCI\\VEN_10DE&DEV_2684", report["gpu"][0]["hardware_ids"])
+    make _ := self["assertEqual"](report["gpu"][0]["driver"], "nvidia")
+    make _ := self["assertEqual"](report["devices"][(-1)]["bus"], "USB")
+    make _ := self["assertEqual"](report["storage"][0]["size_bytes"], (2000000 * 512))
+    make _ := self["assertEqual"](report["sensors"][0]["value"], 52.5)
+}
+
+craft LinuxSnapshotTests__test_numeric_processor_index_is_not_reported_as_cpu_model(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make proc_root := (root / "proc")
+    make _ := self["_write"](proc_root, "cpuinfo", "processor : 0\nprocessor : 1\n")
+    make report := hardware["collect_snapshot"]((root / "sys"), proc_root, "Linux")
+    make _ := self["assertNotIn"]("name", report["cpu"])
+}
+
+craft LinuxSnapshotTests__test_sysfs_device_links_must_resolve_inside_sys_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make sys_root := (root / "sys")
+    make proc_root := (root / "proc")
+    make outside := (root / "outside-device")
+    make _ := self["_write"](outside, "vendor", "0x10de")
+    make _ := self["_write"](outside, "device", "0x2684")
+    make _ := self["_write"](outside, "class", "0x030000")
+    make bus := (sys_root / "bus/pci/devices")
+    make _ := bus["mkdir"](true)
+    make _ := (bus / "0000:01:00.0")["symlink_to"](outside, true)
+    make report := hardware["collect_snapshot"](sys_root, proc_root, "Linux")
+    make _ := self["assertEqual"](report["devices"], [])
+    make _ := self["assertEqual"](report["gpu"], [])
+}
+
+craft LinuxSnapshotTests__test_missing_secure_boot_is_unknown_not_false(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make report := hardware["collect_snapshot"]((root / "sys"), (root / "proc"), "Linux")
+    make _ := self["assertIsNone"](report["firmware"]["get"]("secure_boot"))
+    make _ := self["assertTrue"](any("('unknown' in note.lower() for note in report['notes'])"))
+}
+
+craft LinuxSnapshotTests__test_non_linux_platform_is_explicitly_limited(self) {
+    # py-with: mock.patch.object(hardware.platform, 'platform', return_value='Test OS'), mock.patch.object(hardware.platform, 'release', return_value='1'), mock.patch.object(hardware.platform, 'machine', return_value='test')
+    make report := hardware["collect_snapshot"]("Darwin")
+    make _ := self["assertEqual"](report["platform"], "Darwin")
+    make _ := self["assertEqual"](report["devices"], [])
+    make _ := self["assertIn"]("not implemented", report["notes"][0])
+}
+
+# class GuardrailTests(unittest.TestCase)
+craft GuardrailTests__test_driver_export_is_not_available_on_non_windows(self) {
+    # py-with: mock.patch.object(hardware, 'IS_WINDOWS', False)
+    # py-with: self.assertRaisesRegex(RuntimeError, 'only on Windows')
+    make _ := hardware["export_windows_driver_store"]("C:/backup")
+}
+
+craft GuardrailTests__test_driver_export_refuses_relative_destination(self) {
+    # py-with: mock.patch.object(hardware, 'IS_WINDOWS', True)
+    # py-with: self.assertRaisesRegex(ValueError, 'absolute destination')
+    make _ := hardware["export_windows_driver_store"]("relative-backup")
+}
+
+craft GuardrailTests__test_driver_export_never_overwrites_existing_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temporary) / "backup")
+    make _ := target["mkdir"]()
+    make _ := (target / "keep.txt")["write_text"]("keep", "utf-8")
+    # py-with: mock.patch.object(hardware, 'IS_WINDOWS', True)
+    # py-with: self.assertRaisesRegex(ValueError, 'must be empty')
+    make _ := hardware["export_windows_driver_store"](target)
+}
+
+craft GuardrailTests__test_update_guid_is_validated_before_native_operations(self) {
+    # py-with: mock.patch.object(hardware, 'IS_WINDOWS', False)
+    # py-with: self.assertRaisesRegex(ValueError, 'valid Windows Update GUID')
+    make _ := hardware["install_windows_driver_update"]("not-a-guid", "C:/backup")
+}
+
+craft GuardrailTests__test_windows_driver_installer_never_accepts_eula_automatically(self) {
+    make _ := self["assertNotIn"]("AcceptEula", hardware["WINDOWS_INSTALL_SCRIPT"])
+    make _ := self["assertIn"]("EulaAccepted", hardware["WINDOWS_INSTALL_SCRIPT"])
+}
+
+craft GuardrailTests__test_snapshot_export_is_valid_json(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temporary) / "snapshot.json")
+    make _ := hardware["_write_json"]({"schema": hardware["SNAPSHOT_SCHEMA"], "value": "ok"}, target)
+    make parsed := json["loads"](target["read_text"]("utf-8"))
+    make _ := self["assertEqual"](parsed["schema"], hardware["SNAPSHOT_SCHEMA"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,53 @@
+# Converted from Python: VentuSample/apply_ventusample_updates.py
+# Target language: Reaper (.rpr)
+
+# Install the offline impact bus and wire it into VentuSample's game-audio pack.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: from pathlib import Path
+craft replace_once(path, old, new, label) {
+    make source := path["read_text"]("utf-8")
+    make count := source["count"](old)
+    if (count != 1) {
+        # py-stmt: raise RuntimeError(f'{label}: expected one exact source match in {path}, found {count}')
+    }
+    make _ := path["write_text"](source["replace"](old, new, 1), "utf-8")
+}
+
+craft install_payload(root, payload_root) {
+    each relative in ["src/impact_signal_bus.hpp", "src/impact_signal_bus.cpp", "tests/test_impact_signal_bus.cpp", "docs/IMPACT_SIGNAL_BUS_V1.md"] {
+        make source := (payload_root / relative)
+        make destination := (root / relative)
+        if (not source["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'payload file is missing: {source}')
+        }
+        make _ := destination["parent"]["mkdir"](true, true)
+        if destination["exists"]() {
+            if (destination["read_bytes"]() != source["read_bytes"]()) {
+                # py-stmt: raise RuntimeError(f'refusing to overwrite a different existing file: {destination}')
+            }
+            continue
+        }
+        make _ := shutil["copy2"](source, destination)
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("repository", Path, "path to the VentuSample repository root")
+    make root := parser["parse_args"]()["repository"]["resolve"]()
+    make payload_root := Path(__file__)["resolve"]()["parent"]
+    make _ := install_payload(root, payload_root)
+    make _ := replace_once((root / "CMakeLists.txt"), "add_library(ventusample_game_audio STATIC\n    src/game_audio_pack.cpp\n    src/game_audio_pack.hpp\n)", "add_library(ventusample_game_audio STATIC\n    src/game_audio_pack.cpp\n    src/game_audio_pack.hpp\n    src/impact_signal_bus.cpp\n    src/impact_signal_bus.hpp\n)", "game-audio library sources")
+    make _ := replace_once((root / "CMakeLists.txt"), "    add_executable(ventusample_game_audio_pack_tests tests/test_game_audio_pack.cpp)\n    target_link_libraries(ventusample_game_audio_pack_tests PRIVATE ventusample_game_audio)\n    add_test(NAME ventusample-game-audio-pack COMMAND ventusample_game_audio_pack_tests)\n", "    add_executable(ventusample_game_audio_pack_tests tests/test_game_audio_pack.cpp)\n    target_link_libraries(ventusample_game_audio_pack_tests PRIVATE ventusample_game_audio)\n    add_test(NAME ventusample-game-audio-pack COMMAND ventusample_game_audio_pack_tests)\n\n    add_executable(ventusample_impact_signal_bus_tests tests/test_impact_signal_bus.cpp)\n    target_link_libraries(ventusample_impact_signal_bus_tests PRIVATE ventusample_game_audio)\n    add_test(NAME ventusample-impact-signal-bus COMMAND ventusample_impact_signal_bus_tests)\n", "impact-bus CTest target")
+    make _ := replace_once((root / "src/game_audio_pack.cpp"), "#include \"game_audio_pack.hpp\"\n", "#include \"game_audio_pack.hpp\"\n#include \"impact_signal_bus.hpp\"\n\n#include <utility>\n", "impact-bus include")
+    make _ := replace_once((root / "src/game_audio_pack.cpp"), "Buffer makeEffect(const EffectRecipe& recipe, int sample_rate, std::uint32_t seed) {\n    Buffer audio;\n    audio.sample_rate = sample_rate;\n    const auto frames = frameCount(recipe.duration, sample_rate);", "Buffer makeEffect(const EffectRecipe& recipe, int sample_rate, std::uint32_t seed) {\n    Buffer audio;\n    audio.sample_rate = sample_rate;\n    if (recipe.kind == EffectKind::BladeImpact) {\n        ImpactRequest request;\n        request.sample_rate = sample_rate;\n        request.seed = seed;\n        request.strength_permille = 860u;\n        request.duration_ms = static_cast<std::uint32_t>(std::lround(recipe.duration * 1000.0));\n        request.impact_class = ImpactClass::Heavy;\n        auto impact = MaxPuritySignalBus::render(request);\n        if (!impact) return audio;\n        audio.samples = std::move(impact.interleaved);\n        return audio;\n    }\n    const auto frames = frameCount(recipe.duration, sample_rate);", "blade impact rendering route")
+    make _ := replace_once((root / "tests/test_game_audio_pack.cpp"), "    require(readBytes(first.pack_directory / \"duck-os/notification.wav\") ==\n            readBytes(second.pack_directory / \"duck-os/notification.wav\"),\n            \"fixed seed must produce byte-identical OS sounds\");\n", "    require(readBytes(first.pack_directory / \"duck-os/notification.wav\") ==\n            readBytes(second.pack_directory / \"duck-os/notification.wav\"),\n            \"fixed seed must produce byte-identical OS sounds\");\n    require(readBytes(first.pack_directory / \"game/combat/blade_impact.wav\") ==\n            readBytes(second.pack_directory / \"game/combat/blade_impact.wav\"),\n            \"fixed seed must produce byte-identical 32 Hz impact assets\");\n", "deterministic impact pack assertion")
+    emit "VentuSample impact bus installed. Build the native target and run CTest before merge."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

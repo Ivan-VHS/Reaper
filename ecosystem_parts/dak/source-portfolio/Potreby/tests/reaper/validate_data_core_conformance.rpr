@@ -1,0 +1,78 @@
+import "../../tools/validate_data_core.rpr" as data
+
+make project := {
+    "schema": "potreby.project.v1",
+    "roster": ["rook", "heron"],
+    "stage_count": 2,
+    "canonical_runtime": {"simulation_rate_hz": 60},
+    "content_policy": {
+        "allow_audio_production_modules": false,
+        "online_pvp_claimed": false
+    },
+    "source_of_truth": {"fighter_data": "data/fighters.v1.json"}
+}
+make fighters := {
+    "schema": "potreby.fighters.v1",
+    "fighters": [
+        {"id": "rook", "fighter_id": 1,
+         "portrait": {"atlas": "assets/fighters.png", "index": 0, "cell": 128}},
+        {"id": "heron", "fighter_id": 2,
+         "portrait": {"atlas": "assets/fighters.png", "index": 1, "cell": 128}}
+    ]
+}
+make arenas := {
+    "schema": "potreby.arenas.v1",
+    "count": 2,
+    "arenas": [{"id": 10}, {"id": 20}]
+}
+make evidence := {
+    "fighter_data": {
+        "repository_relative": true,
+        "no_parent_segments": true,
+        "within_source_root": true,
+        "regular_file": true
+    }
+}
+
+make valid := data.potreby_validate_data_records(project, fighters, arenas, evidence)
+assert(valid.schema == "potreby.data-validation.v1",
+    "POTREBY-T001: report schema")
+assert(valid.fighter_count == 2 and valid.arena_count == 2,
+    "POTREBY-T002: validated record counts")
+assert(valid.source_of_truth_count == 1 and valid.simulation_rate_hz == 60,
+    "POTREBY-T003: source evidence and runtime contract")
+assert(valid.audio_production_modules == false and valid.online_pvp_claimed == false,
+    "POTREBY-T004: preserve disabled capability claims")
+
+make duplicate_roster := map_alter(project, "roster", ["rook", "rook"])
+assert(is_err(try_call(data.potreby_validate_data_records,
+    duplicate_roster, fighters, arenas, evidence)),
+    "POTREBY-T005: duplicate project IDs must fail")
+make reordered_fighters := map_alter(fighters, "fighters",
+    [fighters["fighters"][1], fighters["fighters"][0]])
+assert(is_err(try_call(data.potreby_validate_data_records,
+    project, reordered_fighters, arenas, evidence)),
+    "POTREBY-T006: fighter order must match project roster")
+make duplicate_numeric := map_alter(fighters["fighters"][1], "fighter_id", 1)
+make duplicate_fighter_data := map_alter(fighters, "fighters",
+    [fighters["fighters"][0], duplicate_numeric])
+assert(is_err(try_call(data.potreby_validate_data_records,
+    project, duplicate_fighter_data, arenas, evidence)),
+    "POTREBY-T007: numeric fighter IDs must be unique")
+make bad_stage_count := map_alter(project, "stage_count", 3)
+assert(is_err(try_call(data.potreby_validate_data_records,
+    bad_stage_count, fighters, arenas, evidence)),
+    "POTREBY-T008: project and arena counts must agree")
+make unsafe_evidence := map_alter(evidence["fighter_data"], "within_source_root", false)
+make bad_evidence := map_alter(evidence, "fighter_data", unsafe_evidence)
+assert(is_err(try_call(data.potreby_validate_data_records,
+    project, fighters, arenas, bad_evidence)),
+    "POTREBY-T009: paths escaping the source root must fail")
+make audio_enabled := map_alter(project["content_policy"],
+    "allow_audio_production_modules", true)
+make bad_policy := map_alter(project, "content_policy", audio_enabled)
+assert(is_err(try_call(data.potreby_validate_data_records,
+    bad_policy, fighters, arenas, evidence)),
+    "POTREBY-T010: disabled audio-production policy must stay enforced")
+
+emit "POTREBY_DATA_VALIDATION_CORE:PASS"

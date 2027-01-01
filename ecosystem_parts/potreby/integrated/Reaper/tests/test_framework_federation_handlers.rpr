@@ -1,0 +1,20 @@
+# Converted from Python: integrated/Reaper/tests/test_framework_federation_handlers.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class FrameworkFederationHandlerTests(unittest.TestCase)
+craft FrameworkFederationHandlerTests__test_all_120_federation_operations_run_as_reaper_source(self) {
+    make source_path := (((ROOT / "examples") / "frameworks") / "federation_handlers_smoke.rpr")
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"](source_path["read_text"]("utf-8"), str(source_path))
+    make _ := self["assertEqual"](output, ["all 120 Reaper framework federation handler checks passed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

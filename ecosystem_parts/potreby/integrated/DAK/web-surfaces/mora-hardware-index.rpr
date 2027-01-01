@@ -1,0 +1,31 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.mora-hardware-index", "DAK Hardware Performance Suite", "desktop", 760, 560, "dak-noir-yellow", "tabs",
+        [
+            ["p.mora.hardware.index.root", "", "window", "root", "DAK Hardware Performance Suite", "", "visible", 0, "p.mora.hardware.index.session"],
+            ["p.mora.hardware.index.header", "p.mora.hardware.index.root", "header", "topbar", "DAK Hardware Performance Suite", "", "visible", 0, ""],
+            ["p.mora.hardware.index.main", "p.mora.hardware.index.root", "workspace_grid", "content", "Content area for DAK Hardware Performance Suite", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.1", "p.mora.hardware.index.main", "article", "primary", "Hardware Performance Suite", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.2", "p.mora.hardware.index.main", "article", "secondary", "Device Atlas", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.3", "p.mora.hardware.index.main", "article", "secondary", "Driver Capture", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.4", "p.mora.hardware.index.main", "article", "secondary", "Driver Scout", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.5", "p.mora.hardware.index.main", "article", "secondary", "Driver Lab", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.6", "p.mora.hardware.index.main", "article", "secondary", "Driver Graph", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.7", "p.mora.hardware.index.main", "article", "secondary", "Driver Restore", "", "visible", 0, ""],
+            ["p.mora.hardware.index.heading.8", "p.mora.hardware.index.main", "article", "secondary", "Firmware Atlas", "", "visible", 0, ""]
+        ],
+        [
+            ["p.mora.hardware.index.action.open", "open", "ui.read", false, "", "mora/hardware/index.html"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "mora/hardware/index.html", "642a4338954d02c3bce782256eb77fc75498b638", "DAK Hardware Performance Suite"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

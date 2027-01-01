@@ -1,0 +1,39 @@
+# Converted from SQL: integrated/DAK/native/services/ivhs_cloud/migrations/0001_core.sql
+# Target language: Reaper (.rpr)
+
+# IVHS Cloud Core schema v1. All tenant-facing queries MUST bind tenant_id.
+# sql: PRAGMA foreign_keys = ON;
+# sql: CREATE TABLE IF NOT EXISTS records (
+    # sql: tenant_id TEXT NOT NULL,
+    # sql: collection TEXT NOT NULL,
+    # sql: record_id TEXT NOT NULL,
+    # sql: document TEXT NOT NULL CHECK (json_valid(document)),
+    # sql: version INTEGER NOT NULL DEFAULT 1,
+    # sql: created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    # sql: updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    # sql: PRIMARY KEY (tenant_id, collection, record_id)
+# sql: );
+# sql: CREATE INDEX IF NOT EXISTS records_tenant_collection_updated
+    # sql: ON records(tenant_id, collection, updated_at DESC);
+# sql: CREATE TABLE IF NOT EXISTS objects (
+    # sql: tenant_id TEXT NOT NULL,
+    # sql: bucket TEXT NOT NULL,
+    # sql: object_key TEXT NOT NULL,
+    # sql: content_type TEXT NOT NULL,
+    # sql: body BLOB NOT NULL,
+    # sql: byte_length INTEGER NOT NULL,
+    # sql: digest64 TEXT NOT NULL,
+    # sql: updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    # sql: PRIMARY KEY (tenant_id, bucket, object_key)
+# sql: );
+# sql: CREATE TABLE IF NOT EXISTS event_log (
+    # sql: sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    # sql: tenant_id TEXT NOT NULL,
+    # sql: event_type TEXT NOT NULL,
+    # sql: collection TEXT,
+    # sql: resource_id TEXT,
+    # sql: payload TEXT NOT NULL DEFAULT '{}',
+    # sql: created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+# sql: );
+# sql: CREATE INDEX IF NOT EXISTS event_log_tenant_sequence
+    # sql: ON event_log(tenant_id, sequence);

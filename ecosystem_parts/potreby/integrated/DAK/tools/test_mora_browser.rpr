@@ -1,0 +1,45 @@
+# Converted from JavaScript Module: integrated/DAK/tools/test_mora_browser.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import { chromium } from "playwright";
+
+make baseUrl := process.argv[2] || "http://127.0.0.1:8765"
+make projects := [
+  # mjs: { id: "reaper-workbench", name: "Reaper", readme: "../projects/reaper/README.md" },
+  # mjs: { id: "pytyliki-workbench", name: "Pytyliki", readme: "../projects/pytyliki/README.md" },
+  # mjs: { id: "oplague-workbench", name: "OPlague", readme: "../projects/oplague/README.md" },
+  # mjs: { id: "ventusample-workbench", name: "VentuSample", readme: "../projects/ventusample/README.md" }
+# mjs: ];
+
+make browser := await chromium.launch({ headless: true })
+# mjs: try {
+  make page := await browser.newPage({ viewport: { width: 1440, height: 960 } })
+  make pageErrors := []
+  # mjs: page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  make response := await page.goto(new URL("/mora/", baseUrl).href, { waitUntil: "networkidle" })
+  # mjs: assert.equal(response?.status(), 200, "Mora desktop HTML must load");
+  # mjs: assert.equal(await page.title(), "DAK Desktop — Ivan-VHS");
+
+  # mjs: for (const project of projects) {
+    # mjs: await page.locator('[data-app="' + project.id + '"]').click();
+    make window := page.locator('.app-window[data-window="' + project.id + '"]')
+    # mjs: await window.waitFor({ state: "visible" });
+    # mjs: assert.equal((await window.locator(".window-heading").innerText()).trim(), project.name);
+    make sourceLink := window.locator('a[href="' + project.readme + '"]')
+    # mjs: assert.equal(await sourceLink.count(), 1, project.name + " README link must be present");
+    make sourceResponse := await page.request.get(new URL(project.readme, page.url()).href)
+    # mjs: assert.equal(sourceResponse.status(), 200, project.name + " README must be reachable from the ISO payload");
+    # mjs: assert.equal(await window.locator('a[href="../projects/' + project.id.replace("-workbench", "") + '/LICENSE"]').count(), 1);
+    # mjs: await window.locator('[data-action="close"]').click();
+    # mjs: await window.waitFor({ state: "hidden" });
+  }
+
+  # mjs: await page.locator('.app-tile[data-app="workspace"]').click();
+  # mjs: await page.locator('.app-window[data-window="workspace"]').waitFor({ state: "visible" });
+  # mjs: assert.equal(pageErrors.length, 0, "Mora must not produce uncaught browser errors: " + pageErrors.join("; "));
+  emit "DAK desktop browser smoke test passed: desktop loaded, four native workbench panels opened, source links resolved, windows closed."
+# mjs: } finally {
+  # mjs: await browser.close();
+}

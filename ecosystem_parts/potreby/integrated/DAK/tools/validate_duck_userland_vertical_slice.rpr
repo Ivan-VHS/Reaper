@@ -1,0 +1,142 @@
+# Converted from Python: integrated/DAK/tools/validate_duck_userland_vertical_slice.py
+# Target language: Reaper (.rpr)
+
+# Validate the Duck userland vertical-slice maturity contract and its evidence paths.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST_PATH := ((ROOT / ".architecture") / "duck-userland-vertical-slice.v1.json")
+make SCHEMA_PATH := ((ROOT / ".architecture") / "duck-userland-vertical-slice.v1.schema.json")
+make STAGE_ORDER := ["limine-boot", "kernel-bootstrap", "dabi64-kernel-boundary", "user-mode-process", "mora-kernel-session", "system-app-launch"]
+make SUCCESS_STATUS := {"kernel_dabi64_dispatcher_verified": ["dabi64-kernel-boundary", ["kernel_dispatcher_verified", "native_user_mode_tested", "duck_native_session", "duck_native_app_launch"]], "ring3_entry_verified": ["user-mode-process", ["native_user_mode_tested", "duck_native_session", "duck_native_app_launch"]], "elf64_loader_verified": ["user-mode-process", ["native_user_mode_tested", "duck_native_session", "duck_native_app_launch"]], "mora_kernel_session_verified": ["mora-kernel-session", ["duck_native_session", "duck_native_app_launch"]], "system_app_duck_launch_verified": ["system-app-launch", ["duck_native_app_launch"]]}
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'{path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path}: top-level value must be an object')
+    }
+    yield value
+}
+
+craft validate_data(data, schema, root) {
+    make errors := []
+    make validator := Draft202012Validator(schema)
+    each error in sorted(validator["iter_errors"](data), "lambda item: list(map(str, item.path))") {
+        make location := ("."["join"]("(str(part) for part in error.path)") or "$")
+        make _ := errors["append"](text(location) ++ ": " ++ text(error["message"]))
+    }
+    make stages := data["get"]("stages")
+    if (not isinstance(stages, list)) {
+        yield errors
+    }
+    make positions := "{stage.get('id'): index for index, stage in enumerate(stages) if isinstance(stage, dict)}"
+    make ids := "[stage.get('id') for stage in stages if isinstance(stage, dict)]"
+    if (ids != STAGE_ORDER) {
+        make _ := errors["append"]("stages must follow the six canonical vertical-slice gates in dependency order")
+    }
+    make root_resolved := root["resolve"]()
+    each _item in enumerate(stages) {
+        if (not isinstance(stage, dict)) {
+            continue
+        }
+        make stage_id := stage["get"]("id")
+        if (stage["get"]("order") != (index + 1)) {
+            make _ := errors["append"](text(stage_id) ++ ": order must match its canonical position")
+        }
+        each dependency in stage["get"]("depends_on", []) {
+            if (not (dependency in positions)) {
+                make _ := errors["append"](text(stage_id) ++ ": unknown dependency " ++ text(dependency))
+            } else {
+                if (positions[dependency] >= index) {
+                    make _ := errors["append"](text(stage_id) ++ ": dependency " ++ text(dependency) ++ " must appear before this stage")
+                }
+            }
+        }
+        each item in stage["get"]("current_evidence", []) {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            make raw_path := item["get"]("path")
+            if ((not isinstance(raw_path, str)) or (not raw_path["strip"]())) {
+                make _ := errors["append"](text(stage_id) ++ ": evidence path must be non-empty")
+                continue
+            }
+            make relative := PurePosixPath(raw_path)
+            if (relative["is_absolute"]() or (".." in relative["parts"]) or ("\\" in raw_path)) {
+                make _ := errors["append"](text(stage_id) ++ ": unsafe evidence path " ++ text(raw_path))
+                continue
+            }
+            make target := (root / Path())["resolve"]()
+            # py-try
+            make _ := target["relative_to"](root_resolved)
+            # py-except ValueError
+            make _ := errors["append"](text(stage_id) ++ ": evidence path escapes repository: " ++ text(raw_path))
+            continue
+            if (not target["exists"]()) {
+                make _ := errors["append"](text(stage_id) ++ ": evidence path does not exist: " ++ text(raw_path))
+            }
+        }
+    }
+    make global_state := data["get"]("global_state", {})
+    make stage_by_id := "{stage.get('id'): stage for stage in stages if isinstance(stage, dict)}"
+    each _item in SUCCESS_STATUS["items"]() {
+        make stage := stage_by_id["get"](stage_id, {})
+        make claimed := (stage["get"]("status") in allowed_statuses)
+        make verified := (global_state["get"](flag) == true)
+        if (verified and (not claimed)) {
+            make _ := errors["append"]("global_state." ++ text(flag) ++ " is true but " ++ text(stage_id) ++ " is not promoted with matching evidence status")
+        }
+        if (claimed and (not verified)) {
+            make _ := errors["append"](text(stage_id) ++ " claims a verified native state while global_state." ++ text(flag) ++ " is false")
+        }
+    }
+    make all_flags := all("(global_state.get(flag) is True for flag in SUCCESS_STATUS)")
+    if ((global_state["get"]("vertical_slice_complete") == true) and (not all_flags)) {
+        make _ := errors["append"]("vertical_slice_complete requires every native vertical-slice evidence flag")
+    }
+    if (global_state["get"]("vertical_slice_complete") == true) {
+        make final_stage := stage_by_id["get"]("system-app-launch", {})
+        if (final_stage["get"]("status") != "duck_native_app_launch") {
+            make _ := errors["append"]("vertical_slice_complete requires a Duck-native system application launch")
+        }
+    }
+    if ((global_state["get"]("vertical_slice_complete") == false) and (stage_by_id["get"]("system-app-launch", {})["get"]("status") == "duck_native_app_launch")) {
+        make _ := errors["append"]("system-app-launch cannot be promoted while vertical_slice_complete is false")
+    }
+    yield errors
+}
+
+craft validate_repository(root) {
+    # py-try
+    make data := read_json(((root / ".architecture") / "duck-userland-vertical-slice.v1.json"))
+    make schema := read_json(((root / ".architecture") / "duck-userland-vertical-slice.v1.schema.json"))
+    # py-except ValueError
+    yield [str(exc)]
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        yield ["schema must use JSON Schema draft 2020-12"]
+    }
+    yield validate_data(data, schema, root)
+}
+
+craft main() {
+    make errors := validate_repository()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Duck userland vertical slice: ordered evidence valid; native process and app-launch gates remain honestly pending."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

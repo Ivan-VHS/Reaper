@@ -1,0 +1,110 @@
+# Kungen catalogue registry conformance fixtures.
+import "catalog_registry_policy.rpr" as registry
+
+vary renkei_entries := []
+vary headings := []
+vary index := 1
+loop while index <= 50 {
+    make id := registry["kungen_registry_expected_id"]("F-", index)
+    vary diagram_status := "no_representative_diagram"
+    when contains(["F-01", "F-06", "F-21", "F-36"], id) {
+        change diagram_status := "representative_diagram_in_visual_atlas"
+    }
+    change renkei_entries := push(renkei_entries, {
+        "id": id,
+        "diagram_status": diagram_status
+    })
+    change headings := push(headings, id)
+    change index := index + 1
+}
+change index := 1
+loop while index <= 50 {
+    make id := registry["kungen_registry_expected_id"]("X-", index)
+    change renkei_entries := push(renkei_entries, {
+        "id": id,
+        "diagram_status": "no_representative_diagram"
+    })
+    change headings := push(headings, id)
+    change index := index + 1
+}
+
+make techniques := {
+    "schema_version": 1,
+    "items": [{"id": "KUN-ST-001"}, {"id": "KUN-GD-001"}]
+}
+make renkei := {"entries": renkei_entries}
+make taxonomy := {
+    "domains": [{"id": "stance"}, {"id": "movement"}]
+}
+make assets := registry.KUNGEN_REGISTRY_REQUIRED_ASSETS
+make schema_results := {
+    "techniques_draft202012": true,
+    "renkei_draft202012": true
+}
+make valid := registry["kungen_validate_catalogue_registry"](
+    techniques, renkei, taxonomy, headings, assets, schema_results
+)
+assert(valid[0] and valid[1]["renkei_count"] == 100,
+    "complete F/X registry passes")
+assert(valid[1]["technique_count"] == 2 and
+       valid[1]["visual_assets_verified"] == 15,
+    "techniques and all SVG assets are reported")
+assert(valid[1]["family_counts"]["F"] == 50 and
+       valid[1]["family_counts"]["X"] == 50,
+    "both Renkei families have exactly fifty forms")
+
+make missing_heading := []
+each id in headings {
+    when id != "X-50" {
+        change missing_heading := push(missing_heading, id)
+    }
+}
+assert(not registry["kungen_validate_catalogue_registry"](
+    techniques, renkei, taxonomy, missing_heading, assets, schema_results
+)[0], "missing source heading is rejected")
+
+make missing_asset := []
+each asset in assets {
+    when asset != "docs/assets/techniques/15-renkei-x-tempo-sequences.svg" {
+        change missing_asset := push(missing_asset, asset)
+    }
+}
+assert(not registry["kungen_validate_catalogue_registry"](
+    techniques, renkei, taxonomy, headings, missing_asset, schema_results
+)[0], "missing SVG asset is rejected")
+
+assert(not registry["kungen_validate_catalogue_registry"](
+    techniques, renkei, taxonomy, headings, assets, {
+        "techniques_draft202012": true,
+        "renkei_draft202012": false
+    }
+)[0], "failed host JSON Schema result is rejected")
+
+make missing_form := []
+each entry in renkei_entries {
+    when entry["id"] != "F-50" {
+        change missing_form := push(missing_form, entry)
+    }
+}
+assert(not registry["kungen_validate_catalogue_registry"](
+    techniques, {"entries": missing_form}, taxonomy,
+    headings, assets, schema_results
+)[0], "missing Renkei form is rejected")
+
+make duplicate_techniques := {
+    "items": [{"id": "KUN-ST-001"}, {"id": "KUN-ST-001"}]
+}
+assert(not registry["kungen_validate_catalogue_registry"](
+    duplicate_techniques, renkei, taxonomy,
+    headings, assets, schema_results
+)[0], "duplicate technique IDs are rejected")
+
+make duplicate_domains := {
+    "domains": [{"id": "stance"}, {"id": "stance"}]
+}
+assert(not registry["kungen_validate_catalogue_registry"](
+    techniques, renkei, duplicate_domains,
+    headings, assets, schema_results
+)[0], "duplicate taxonomy domains are rejected")
+
+emit "KUNGEN_REAPER_CATALOGUE_REGISTRY_V1:PASS"

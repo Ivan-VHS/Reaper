@@ -1,0 +1,138 @@
+# Converted from JavaScript: integrated/DAK/desktop/system-app-contract.js
+# Target language: Reaper (.rpr)
+
+make SYSTEM_APPS := Object.freeze([
+  # js: { id: "dak-store", name: "DAK Store", aliases: ["DAK Store"], category: "Каталог", icon: "▦", description: "Каталог системных приложений и очередь запросов на подключение." },
+  # js: { id: "reaper-terminal", name: "Reaper Terminal", aliases: ["Reaper Terminal"], category: "Разработка", icon: "›_", description: "Безопасная командная палитра с ограниченным набором команд Mora." },
+  # js: { id: "mora-workspaces", name: "Рабочие пространства", aliases: ["Рабочие пространства", "Workspaces"], category: "Рабочая среда", icon: "▤", description: "Локальные профили задач и переключение контекста." },
+  # js: { id: "mora-control-center", name: "Control Center", aliases: ["Control Center"], category: "Система", icon: "◈", description: "Состояние пользовательской оболочки и доступные настройки." },
+  # js: { id: "expedition", name: "Экспедиция", aliases: ["Экспедиция", "Expedition"], category: "Файлы", icon: "▣", description: "Проводник локальных файлов с режимом только чтение." },
+  # js: { id: "mora-monitor", name: "Mora Monitor", aliases: ["Mora Monitor"], category: "Диагностика", icon: "⌁", description: "Доступные браузеру параметры устройства и экрана." },
+  # js: { id: "kavun", name: "Kavun", aliases: ["Kavun"], category: "Изображения", icon: "▧", description: "Локальная фотогалерея и просмотр изображений." },
+  # js: { id: "vhs-visual-studio", name: "VHS Visual Studio", aliases: ["VHS Visual Studio"], category: "Медиа", icon: "▨", description: "Визуальная доска изображений и видео без аудиоплеера." },
+  # js: { id: "dak-cloud", name: "DAK Cloud", aliases: ["DAK Cloud"], category: "Резервирование", icon: "☁", description: "Экспорт и восстановление локального снимка пользовательских настроек." },
+  # js: { id: "setupup", name: "Настройки", aliases: ["Настройки", "Settings"], category: "Персонализация", icon: "⚙", description: "Параметры локального интерфейса Mora." }
+# js: ]);
+
+make SYSTEM_APP_IDS := Object.freeze(SYSTEM_APPS.map((app) => app.id))
+
+make APP_ID_PATTERN := /^[a-z][a-z0-9-]{0,63}$/
+make PANEL_PREFIX := "desktop/system-apps.js#"
+
+craft isSafePanelReference(id, panel) {
+  yield typeof id === "string"
+    # js: && APP_ID_PATTERN.test(id)
+    # js: && typeof panel === "string"
+    # js: && panel === PANEL_PREFIX + id;
+}
+
+craft validateSystemAppManifest(value) {
+  # js: if (!value || typeof value !== "object" || value.schema !== "dak.mora.system-apps.v1") {
+    # js: throw new TypeError("Unsupported Mora system-app manifest.");
+  }
+  # js: if (!Array.isArray(value.apps) || value.apps.length !== SYSTEM_APPS.length) {
+    # js: throw new TypeError("The system-app manifest must contain exactly ten entries.");
+  }
+  make ids := new Set()
+  make rows := value.apps.map((entry) => {
+    # js: if (!entry || typeof entry !== "object"
+      # js: || typeof entry.id !== "string"
+      # js: || typeof entry.name !== "string"
+      # js: || typeof entry.category !== "string"
+      # js: || typeof entry.description !== "string"
+      # js: || !isSafePanelReference(entry.id, entry.panel)) {
+      # js: throw new TypeError("A system-app entry has an invalid identity or route.");
+    }
+    # js: if (ids.has(entry.id)) throw new TypeError("Duplicate system-app identity: " + entry.id);
+    # js: ids.add(entry.id);
+    yield Object.freeze({ ...entry })
+  # js: });
+  # js: if (SYSTEM_APP_IDS.some((id) => !ids.has(id))) {
+    # js: throw new TypeError("The system-app manifest is missing a required app.");
+  }
+  yield Object.freeze(rows)
+}
+
+craft parseTerminalCommand(input) {
+  # js: if (typeof input !== "string" || input.length > 240) {
+    yield { ok: false, message: "Команда слишком длинная или имеет неверный формат." }
+  }
+  make parts := input.trim().split(/\s+/).filter(Boolean)
+  # js: if (parts.length === 0) return { ok: false, message: "Введите команду. Доступно: help." };
+  # js: const [command, argument] = parts;
+  # js: if (command === "help" && parts.length === 1) {
+    yield { ok: true, action: "help", message: "help · status · apps · open <app-id> · clear" }
+  }
+  # js: if (command === "status" && parts.length === 1) {
+    yield { ok: true, action: "status", message: "Mora browser shell: active · privileged operations: unavailable" }
+  }
+  # js: if (command === "apps" && parts.length === 1) {
+    yield { ok: true, action: "apps", message: SYSTEM_APP_IDS.join(", ") }
+  }
+  # js: if (command === "clear" && parts.length === 1) {
+    yield { ok: true, action: "clear", message: "" }
+  }
+  # js: if (command === "open" && parts.length === 2 && SYSTEM_APP_IDS.includes(argument)) {
+    yield { ok: true, action: "open", appId: argument, message: "Открываю панель " + argument + "." }
+  }
+  yield { ok: false, action: "reject", message: "Команда отклонена. Shell-команды и произвольное выполнение не поддерживаются." }
+}
+
+craft validateWorkspaceState(value) {
+  # js: if (!value || typeof value !== "object" || value.version !== 1
+    # js: || !Array.isArray(value.workspaces) || value.workspaces.length < 1
+    # js: || value.workspaces.length > 20 || typeof value.activeId !== "string") {
+    # js: throw new TypeError("Invalid workspace state.");
+  }
+  make ids := new Set()
+  make workspaces := value.workspaces.map((workspace) => {
+    # js: if (!workspace || typeof workspace !== "object"
+      # js: || typeof workspace.id !== "string" || !APP_ID_PATTERN.test(workspace.id)
+      # js: || typeof workspace.name !== "string"
+      # js: || workspace.name.trim().length < 1 || workspace.name.trim().length > 48
+      # js: || typeof workspace.createdAt !== "string" || workspace.createdAt.length > 40
+      # js: || !Number.isFinite(Date.parse(workspace.createdAt))) {
+      # js: throw new TypeError("Invalid workspace entry.");
+    }
+    # js: if (ids.has(workspace.id)) throw new TypeError("Duplicate workspace id.");
+    # js: ids.add(workspace.id);
+    yield { id: workspace.id, name: workspace.name.trim(), createdAt: workspace.createdAt }
+  # js: });
+  # js: if (!ids.has(value.activeId)) throw new TypeError("Active workspace does not exist.");
+  yield { version: 1, activeId: value.activeId, workspaces }
+}
+
+craft validateBackupSnapshot(value) {
+  # js: if (!value || typeof value !== "object"
+    # js: || value.schema !== "dak.mora.snapshot.v1"
+    # js: || value.version !== 1
+    # js: || typeof value.createdAt !== "string"
+    # js: || !Number.isFinite(Date.parse(value.createdAt))) {
+    # js: throw new TypeError("Unsupported DAK Cloud snapshot.");
+  }
+  make workspaces := validateWorkspaceState(value.workspaces)
+  make preferences := value.preferences
+  # js: if (!preferences || typeof preferences !== "object"
+    # js: || typeof preferences.reducedMotion !== "boolean"
+    # js: || typeof preferences.highContrast !== "boolean"
+    # js: || !Number.isFinite(preferences.scale)
+    # js: || preferences.scale < 0.9 || preferences.scale > 1.2) {
+    # js: throw new TypeError("Invalid snapshot preferences.");
+  }
+  # js: if (!Array.isArray(value.requests) || value.requests.length > 100
+    # js: || !value.requests.every((id) => typeof id === "string" && APP_ID_PATTERN.test(id))) {
+    # js: throw new TypeError("Invalid snapshot request queue.");
+  }
+  yield {
+    # js: schema: "dak.mora.snapshot.v1",
+    # js: version: 1,
+    # js: createdAt: value.createdAt,
+    # js: workspaces,
+    # js: preferences: {
+      # js: reducedMotion: preferences.reducedMotion,
+      # js: highContrast: preferences.highContrast,
+      # js: scale: preferences.scale
+    # js: },
+    # js: requests: [...new Set(value.requests)]
+  }
+}

@@ -1,0 +1,146 @@
+# NOI / ABYSS PLAYBACK PIPELINE — Reaper source module
+# Reaper files are the normative policy and integration contracts.
+# The active playback host remains FFplay/FFmpeg until a native backend is qualified.
+
+import "noi_optics.rpr" as optics
+import "noi_focus.rpr" as focus
+import "noi_mods.rpr" as mods
+import "noi_dind_bridge.rpr" as dind
+import "noi_ecosystem.rpr" as ecosystem
+import "noi_quality_ledger.rpr" as quality_ledger
+import "noi_cinecore_engine.rpr" as cinecore
+import "noi_noir_rendering.rpr" as noir_render
+import "noi_visual_lab.rpr" as visual_lab
+import "noi_motion_review.rpr" as motion_review
+import "noi_studio_control.rpr" as studio_control
+import "noi_visual_interaction.rpr" as visual_interaction
+import "noi_kernel.rpr" as application_kernel
+
+export craft pipeline_order() {
+    yield [
+        "demux_and_decode",
+        "field_order_analysis",
+        "motion_adaptive_deinterlace",
+        "source_cleanup_and_detail_recovery",
+        "bounded_user_mod_stages",
+        "optical_character_filtering",
+        "display_referred_3d_lut",
+        "ffmpeg_native_spatial_scaling",
+        "ffmpeg_focus_peaking_overlay",
+        "glsl_library_assets_not_executed_by_ffplay",
+        "display_color_management",
+        "presentation_and_telemetry",
+        "perceptual_ledger_reconciliation",
+        "automatic_quality_gap_work_orders",
+        "verified_delivery_gate"
+    ]
+}
+
+export craft kernel_pipeline_order() {
+    yield [
+        "kernel_media_validation",
+        "session_generation_guard",
+        "demux_and_decode",
+        "field_order_analysis",
+        "motion_adaptive_deinterlace",
+        "source_cleanup_and_detail_recovery",
+        "bounded_user_mod_stages",
+        "optical_character_filtering",
+        "display_referred_3d_lut",
+        "ffmpeg_native_spatial_scaling",
+        "ffmpeg_focus_peaking_overlay",
+        "glsl_library_assets_not_executed_by_ffplay",
+        "display_color_management",
+        "presentation_and_telemetry",
+        "perceptual_ledger_reconciliation",
+        "automatic_quality_gap_work_orders",
+        "verified_delivery_gate"
+    ]
+}
+
+export craft color_contract() {
+    yield {
+        "brand_mode": "Noi 666 Extended Precision",
+        "brand_mode_is_bit_depth": false,
+        "working_precision": "backend_negotiated_float",
+        "preferred_framebuffer": "auto",
+        "display_output": "gpu_os_display_negotiated",
+        "dither_policy": "adaptive_when_supported",
+        "note": "666 is a product codename, not a physical bit-depth or display standard."
+    }
+}
+
+export craft build_playback_plan(media, preferences, host) {
+    make order := pipeline_order()
+    make optics_result := optics["resolve_optics"](preferences["lens_profile_id"])
+    make focus_result := focus["resolve_focus"](preferences["focus_mode"], media)
+    make mod_result := mods["resolve_mod"](preferences["active_mod_id"])
+    make scale_result := dind["resolve_scale_plan"](media, preferences, host)
+    make noir_result := noir_render["noi_noir_render_contract"](media, preferences, host)
+    when noir_result[0] != "OK" { yield ["BLOCKED", noir_result] }
+    vary deinterlace := "off"
+    when media["interlaced"] == true {
+        change deinterlace := preferences["deinterlace_profile"]
+        when deinterlace == "Off / Auto" {
+            change deinterlace := "Studio Motion Adaptive (BWDIF)"
+        }
+    }
+    yield ["PLAN_READY", {
+        "schema": "noi.playback-plan.v1",
+        "pipeline_order": order,
+        "deinterlace_profile": deinterlace,
+        "optics": optics_result,
+        "focus": focus_result,
+        "mod": mod_result,
+        "scale": scale_result,
+        "noir_render": noir_result[1],
+        "color": color_contract(),
+        "quality_ledger": quality_ledger["noi_ledger_contract"](),
+        "ecosystem": ecosystem["integration_contract"](),
+        "execution_owner": "FFPLAY_FFMPEG_AND_OPTIONAL_LOCAL_HOSTS",
+        "unknown_capabilities_fail_closed": true
+    }]
+}
+
+export craft build_quality_ledger(target_spec, profile_id, evidence, host) {
+    make target := quality_ledger["noi_ledger_target"](target_spec, profile_id)
+    when target["status"] == "BLOCKED" {
+        yield ["BLOCKED", target]
+    }
+    make reconciliation := quality_ledger["noi_ledger_reconcile"](target, evidence)
+    make completion := quality_ledger["noi_ledger_auto_complete"](target, evidence, host)
+    yield ["NOI_QUALITY_LEDGER_READY", target, reconciliation, completion]
+}
+
+export craft quality_ledger_contract() {
+    yield quality_ledger["noi_ledger_contract"]()
+}
+
+export craft build_unified_studio_plan(media, preferences, host, adapter_states) {
+    yield [
+        cinecore["cinecore_function"](media, preferences, host),
+        visual_lab["visual_lab_function"](media, preferences, host),
+        motion_review["motion_review_function"](media, preferences),
+        studio_control["studio_control_function"](host, adapter_states),
+        noir_render["noi_noir_render_contract"](media, preferences, host),
+        quality_ledger["noi_ledger_contract"]()
+    ]
+}
+
+# This entry point accepts a normalized noi.media-descriptor.v2 object.
+# Existing build_playback_plan callers remain compatible with their v1 input.
+export craft build_kernelled_studio_plan(media, media_descriptor, preferences, host, adapter_states) {
+    make kernel_result := application_kernel["build_kernel_plan"](media_descriptor, preferences, host)
+    when kernel_result[0] != "READY" {
+        yield ["BLOCKED", kernel_result]
+    }
+    make studio_result := build_unified_studio_plan(media, preferences, host, adapter_states)
+    yield ["NOI_KERNELLED_STUDIO_PLAN", {
+        "schema": "noi.kernelled-studio-plan.v2",
+        "kernel": kernel_result[1],
+        "pipeline_order": kernel_pipeline_order(),
+        "studio": studio_result,
+        "execution_owner": "NOI_APPLICATION_KERNEL",
+        "decoder_backend": "FFPLAY_FFMPEG_UNTIL_NATIVE_DECODER_QUALIFICATION"
+    }]
+}

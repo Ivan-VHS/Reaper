@@ -1,0 +1,145 @@
+# Converted from Python: integrated/Reaper/reaper/checkpoint.py
+# Target language: Reaper (.rpr)
+
+# Checksummed JSON snapshots and atomic transactional state storage.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: from contextlib import contextmanager
+# py-import: from pathlib import Path
+# py-import: from threading import RLock
+# py-import: from typing import Any, Iterator, Mapping
+# class SnapshotError(RuntimeError)
+# pass
+craft _canonical(value) {
+    # py-try
+    yield json["dumps"](value, true, false, [",", ":"], false)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise SnapshotError(f'state is not JSON-serializable: {error}') from error
+}
+
+# class SnapshotStore
+# Persist application state, not Python stacks or running actor execution.
+make SCHEMA_VERSION := 1
+craft SnapshotStore____init__(self, path) {
+    # py-assign: self.path = Path(path)
+    vary _tmp_assign := Path(path)
+    # py-assign: self._revision = 0
+    change _tmp_assign := 0
+    # py-assign: self._lock = RLock()
+    change _tmp_assign := RLock()
+}
+
+# @property
+craft SnapshotStore__revision(self) {
+    yield self["_revision"]
+}
+
+craft SnapshotStore__save(self, state) {
+    make state_text := _canonical(state)
+    make checksum := hashlib["sha256"](state_text["encode"]("utf-8"))["hexdigest"]()
+    # py-with: self._lock
+    vary current_revision := self["_revision"]
+    if self["path"]["exists"]() {
+        # py-try
+        make existing := json["loads"](self["path"]["read_text"]("utf-8"))
+        if (not isinstance(existing, dict)) {
+            # py-stmt: raise ValueError('snapshot root is not an object')
+        }
+        change current_revision := max(current_revision, int(existing["get"]("revision", 0)))
+        # py-except (OSError, ValueError, TypeError, AttributeError)
+        # py-stmt: raise SnapshotError('cannot replace an unreadable existing snapshot')
+    }
+    make revision := (current_revision + 1)
+    make envelope := {"schema_version": self["SCHEMA_VERSION"], "revision": revision, "checksum": checksum, "state": json["loads"](state_text)}
+    make payload := _canonical(envelope)
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    # py-assign: descriptor, temporary = tempfile.mkstemp(prefix=f'.{self.path.name}.', suffix='.tmp', dir=str(self.path.parent))
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(self["path"]["name"]) ++ ".", ".tmp", str(self["path"]["parent"]))
+    make descriptor := _tmp_assign[0]
+    make temporary := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := stream["write"](payload)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, self["path"])
+    # py-except OSError
+    # py-try
+    make _ := os["unlink"](temporary)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    # py-assign: self._revision = revision
+    change _tmp_assign := revision
+    yield revision
+}
+
+craft SnapshotStore__load(self) {
+    # py-with: self._lock
+    # py-try
+    make envelope := json["loads"](self["path"]["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise SnapshotError(f'snapshot is not valid JSON: {error}') from error
+    if (not isinstance(envelope, dict)) {
+        # py-stmt: raise SnapshotError('snapshot root must be an object')
+    }
+    if (envelope["get"]("schema_version") != self["SCHEMA_VERSION"]) {
+        # py-stmt: raise SnapshotError('unsupported snapshot schema version')
+    }
+    make state := envelope["get"]("state")
+    make expected := hashlib["sha256"](_canonical(state)["encode"]("utf-8"))["hexdigest"]()
+    if (not hmac["compare_digest"](expected, str(envelope["get"]("checksum", "")))) {
+        # py-stmt: raise SnapshotError('snapshot checksum mismatch')
+    }
+    make revision := envelope["get"]("revision")
+    if (isinstance(revision, bool) or (not isinstance(revision, int)) or (revision < 1)) {
+        # py-stmt: raise SnapshotError('snapshot revision is invalid')
+    }
+    # py-assign: self._revision = revision
+    vary _tmp_assign := revision
+    yield copy["deepcopy"](state)
+}
+
+# class TransactionalStore
+# Copy-on-write key/value transactions committed through atomic snapshots.
+craft TransactionalStore____init__(self, snapshot, initial) {
+    # py-assign: self.snapshot = snapshot
+    vary _tmp_assign := snapshot
+    # py-assign: self._lock = RLock()
+    change _tmp_assign := RLock()
+    # py-try
+    vary state := snapshot["load"]()
+    # py-except FileNotFoundError
+    change state := dict((initial or {}))
+    if (not isinstance(state, dict)) {
+        # py-stmt: raise SnapshotError('transactional store root must be an object')
+    }
+    # py-ann: self._state: dict[str, Any] = state
+}
+
+craft TransactionalStore__get(self, key, default) {
+    # py-with: self._lock
+    yield copy["deepcopy"](self["_state"]["get"](key, default))
+}
+
+craft TransactionalStore__snapshot_state(self) {
+    # py-with: self._lock
+    yield copy["deepcopy"](self["_state"])
+}
+
+# @contextmanager
+craft TransactionalStore__transaction(self) {
+    # py-with: self._lock
+    make working := copy["deepcopy"](self["_state"])
+    make _ := "(yield working)"
+    make _ := self["snapshot"]["save"](working)
+    # py-assign: self._state = working
+    vary _tmp_assign := working
+}

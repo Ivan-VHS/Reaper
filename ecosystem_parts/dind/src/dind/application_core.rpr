@@ -1,0 +1,61 @@
+# DIND Studio application core.
+# Reaper owns project/work-order policy; native hosts and media backends own effects.
+import "application_shell.rpr" as shell
+import "project.rpr" as project
+
+export craft application_identity() {
+    yield {
+        "schema": "dind.application-core.v1",
+        "application": "dind.studio",
+        "canonical_source": "Reaper",
+        "native_host_required": true,
+        "media_backends_required_for_execution": true,
+        "plan_is_not_dispatch": true
+    }
+}
+
+export craft startup_decision(project_store_ready, native_host_ready, workspace_id) {
+    when kind(project_store_ready) != "boolean" or kind(native_host_ready) != "boolean" {
+        yield "deny-invalid-startup-state"
+    }
+    when not shell["dind_workspace_exists"](workspace_id) {
+        yield "deny-unknown-workspace"
+    }
+    when not project_store_ready { yield "blocked-project-store" }
+    when not native_host_ready { yield "blocked-native-window-host" }
+    yield "allow-studio-session"
+}
+
+export craft action_decision(workspace_id, action, read_granted, write_granted, render_ready, confirmed) {
+    yield shell["dind_action_decision"](
+        workspace_id, action, read_granted, write_granted, render_ready, confirmed
+    )
+}
+
+export craft project_validation_decision(project_record) {
+    when not project["dind_project_valid"](project_record) {
+        yield "deny-invalid-project"
+    }
+    yield "accept-canonical-project-record"
+}
+
+export craft delivery_admission(plan_valid, provider_ready, approval_present, idempotency_key_valid) {
+    when kind(plan_valid) != "boolean" or kind(provider_ready) != "boolean" or
+         kind(approval_present) != "boolean" or kind(idempotency_key_valid) != "boolean" {
+        yield "deny-invalid-delivery-request"
+    }
+    when not plan_valid { yield "deny-invalid-production-plan" }
+    when not provider_ready { yield "blocked-render-provider" }
+    when not approval_present { yield "deny-explicit-dispatch-approval" }
+    when not idempotency_key_valid { yield "deny-missing-idempotency-key" }
+    yield "admit-to-qualified-dind-host-adapter"
+}
+
+export craft lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "closed" and next_state == "opening" { yield true }
+    when current_state == "opening" and (next_state == "ready" or next_state == "failed") { yield true }
+    when current_state == "ready" and (next_state == "closing" or next_state == "dispatching") { yield true }
+    when current_state == "dispatching" and (next_state == "ready" or next_state == "failed") { yield true }
+    when current_state == "closing" and next_state == "closed" { yield true }
+    yield false
+}

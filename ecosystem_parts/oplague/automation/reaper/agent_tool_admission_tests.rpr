@@ -1,0 +1,38 @@
+import "../automation/reaper/agent_tool_admission.rpr" as admission
+
+make read_only := [
+    "oplage.agent-tool.v1", "skill.context.pack", "1.0.0",
+    "repo://skills/context-pack.rpr", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    true, true, ["context.read", "memory.read", "model.local"],
+    1200, 8388608, false, false, false
+]
+assert(admission["manifest_valid"](read_only), "bounded read-only manifest should validate")
+assert(admission["admission_decision"](read_only) == "admit-policy-only-host-must-recheck", "trusted read-only tool should pass policy")
+
+make untrusted := read_only
+change untrusted[6] := false
+assert(admission["admission_decision"](untrusted) == "deny-untrusted-publisher", "untrusted publishers must be rejected")
+
+make wildcard := read_only
+change wildcard[7] := ["*"]
+assert(not admission["manifest_valid"](wildcard), "wildcard capabilities must be rejected")
+
+make network_tool := read_only
+change network_tool[10] := true
+assert(admission["admission_decision"](network_tool) == "deny-network-capability-not-supported", "network tool must be rejected")
+
+make shell_tool := read_only
+change shell_tool[11] := true
+assert(admission["admission_decision"](shell_tool) == "deny-shell-execution-not-supported", "shell execution must be rejected")
+
+make write_tool := read_only
+change write_tool[7] := ["artifact.write"]
+assert(admission["admission_decision"](write_tool) == "deny-human-approval-required", "mutating skills need human approval")
+change write_tool[12] := true
+assert(admission["admission_decision"](write_tool) == "admit-policy-only-host-must-recheck", "human-approved bounded mutation can be admitted to host review")
+
+make excessive := read_only
+change excessive[9] := 2147483648
+assert(not admission["manifest_valid"](excessive), "memory budget above limit must be rejected")
+
+emit "OPLAGUE_AGENT_TOOL_ADMISSION_V1:PASS"

@@ -1,0 +1,646 @@
+# DuckOS system manager v1 — Reaper policy and DABI64 request composition.
+# This is the single control-plane policy surface for processes, threads, services,
+# kernel operations and application launch. It never performs privileged effects itself.
+#
+# Process record:
+# [pid, generation, parent_pid, parent_generation, name, priority, state,
+#  memory_bytes, memory_limit_bytes, cpu_percent, capabilities, thread_ids,
+#  protected, created_tick, exit_code].
+#
+# A native DABI64 adapter must derive caller identity and capabilities from kernel
+# state, validate payload pointers, reserve resources, perform the effect and journal it.
+
+import "processor/processor_control.rpr" as processor
+import "reaper-heritage/dabi64_api.rpr" as dabi64
+import "vfs.rpr" as vfs
+import "../policy/specs/kernel/elf64_exec.rpr" as elf
+import "../policy/specs/kernel/user_exec.rpr" as user_exec
+
+export make SYSTEM_MANAGER_SCHEMA := "duckos.system-manager.v1"
+export make SYSTEM_MANAGER_ABI := 1
+export make DABI64_PROCESS_SPAWN := 4097
+export make DABI64_PROCESS_WAIT := 4098
+export make DABI64_PROCESS_SIGNAL := 4099
+export make DABI64_PROCESS_EXIT := 4100
+export make MAX_PROCESS_COUNT := 4096
+export make MAX_PID_HISTORY := 65536
+export make MAX_AUDIT_EVENTS := 1024
+
+craft integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+craft has_capability(grants, required) {
+    when kind(grants) != "list" { yield false }
+    each grant in grants {
+        when grant == required { yield true }
+    }
+    yield false
+}
+
+craft capabilities_are_subset(requested, available) {
+    when kind(requested) != "list" or kind(available) != "list" { yield false }
+    each right in requested {
+        when kind(right) != "text" or size(right) == 0 { yield false }
+        when not has_capability(available, right) { yield false }
+    }
+    yield true
+}
+
+craft list_has_duplicates(values) {
+    when kind(values) != "list" { yield true }
+    vary outer := 0
+    loop while outer < size(values) {
+        vary inner := outer + 1
+        loop while inner < size(values) {
+            when values[outer] == values[inner] { yield true }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield false
+}
+
+export craft process_record_valid(record) {
+    when kind(record) != "list" or size(record) != 15 { yield false }
+    when not integer_in_range(record[0], 1, 4294967295) { yield false }
+    when not integer_in_range(record[1], 1, 4294967295) { yield false }
+    when not integer_in_range(record[2], 0, 4294967295) { yield false }
+    when not integer_in_range(record[3], 0, 4294967295) { yield false }
+    when record[2] == 0 and record[3] != 0 { yield false }
+    when record[2] != 0 and record[3] == 0 { yield false }
+    when kind(record[4]) != "text" or size(record[4]) == 0 or size(record[4]) > 64 { yield false }
+    when not integer_in_range(record[5], 0, 255) { yield false }
+    when record[6] != "created" and record[6] != "ready" and record[6] != "running" and
+         record[6] != "blocked" and record[6] != "sleeping" and record[6] != "stopping" and
+         record[6] != "stopped" and record[6] != "exited" and record[6] != "failed" { yield false }
+    when not integer_in_range(record[7], 0, 9223372036854775807) { yield false }
+    when not integer_in_range(record[8], 1, 9223372036854775807) or record[7] > record[8] { yield false }
+    when kind(record[9]) != "number" or record[9] < 0 or record[9] > 100 { yield false }
+    when kind(record[10]) != "list" or kind(record[11]) != "list" { yield false }
+    when list_has_duplicates(record[10]) or list_has_duplicates(record[11]) { yield false }
+    each right in record[10] {
+        when kind(right) != "text" or size(right) == 0 or size(right) > 96 { yield false }
+    }
+    each tid in record[11] {
+        when not integer_in_range(tid, 1, 4294967295) { yield false }
+    }
+    when record[12] != true and record[12] != false { yield false }
+    when not integer_in_range(record[13], 0, 9223372036854775807) { yield false }
+    when not integer_in_range(record[14], -2147483648, 2147483647) { yield false }
+    when record[2] == 0 and (record[0] != 1 or not record[12]) { yield false }
+    when record[12] and (record[0] != 1 or record[2] != 0 or record[3] != 0 or record[6] != "running") {
+        yield false
+    }
+    yield true
+}
+
+export craft process_transition_valid(current, next) {
+    when current == "created" and next == "ready" { yield true }
+    when current == "ready" and (next == "running" or next == "stopping" or next == "failed") { yield true }
+    when current == "running" and (next == "ready" or next == "blocked" or next == "sleeping" or next == "stopping" or next == "failed") { yield true }
+    when current == "blocked" and (next == "ready" or next == "stopping" or next == "failed") { yield true }
+    when current == "sleeping" and (next == "ready" or next == "stopping" or next == "failed") { yield true }
+    when current == "stopping" and (next == "stopped" or next == "exited" or next == "failed") { yield true }
+    when current == "stopped" and (next == "ready" or next == "exited") { yield true }
+    yield false
+}
+
+export craft process_registry_valid(registry) {
+    when kind(registry) != "list" or size(registry) > MAX_PROCESS_COUNT { yield false }
+    each record in registry {
+        when not process_record_valid(record) { yield false }
+    }
+    vary root_count := 0
+    vary outer := 0
+    each record in registry {
+        when record[0] == 1 and record[2] == 0 and record[12] { change root_count := root_count + 1 }
+        vary inner := outer + 1
+        loop while inner < size(registry) {
+            when registry[inner][0] == record[0] { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    when size(registry) == 0 { yield true }
+    when root_count != 1 { yield false }
+    vary current_index := 0
+    each record in registry {
+        when record[2] > 0 {
+            vary parent_index := 0
+            vary matched_parent_index := -1
+            each parent in registry {
+                when parent[0] == record[2] and parent[1] == record[3] {
+                    change matched_parent_index := parent_index
+                }
+                change parent_index := parent_index + 1
+            }
+            when matched_parent_index < 0 or matched_parent_index >= current_index { yield false }
+        }
+        change current_index := current_index + 1
+    }
+    yield true
+}
+
+export craft process_find(registry, pid, generation) {
+    when not process_registry_valid(registry) { yield ["ERR", "invalid-process-registry"] }
+    when not integer_in_range(pid, 1, 4294967295) or not integer_in_range(generation, 1, 4294967295) {
+        yield ["ERR", "invalid-process-identity"]
+    }
+    vary index := 0
+    each record in registry {
+        when record[0] == pid and record[1] == generation { yield ["OK", index] }
+        change index := index + 1
+    }
+    yield ["ERR", "process-not-found", pid, generation]
+}
+
+export craft pid_generation_history_valid(history) {
+    when kind(history) != "list" or size(history) > MAX_PID_HISTORY { yield false }
+    each entry in history {
+        when kind(entry) != "list" or size(entry) != 2 { yield false }
+        when not integer_in_range(entry[0], 1, 4294967295) or not integer_in_range(entry[1], 1, 4294967295) { yield false }
+    }
+    vary outer := 0
+    each entry in history {
+        vary inner := outer + 1
+        loop while inner < size(history) {
+            when history[inner][0] == entry[0] { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+export craft pid_generation_admission(history, pid, generation) {
+    when not pid_generation_history_valid(history) or
+         not integer_in_range(pid, 1, 4294967295) or
+         not integer_in_range(generation, 1, 4294967295) { yield false }
+    each entry in history {
+        when entry[0] == pid { yield generation > entry[1] }
+    }
+    yield generation == 1
+}
+
+export craft pid_generation_advance(history, pid, generation) {
+    when not pid_generation_admission(history, pid, generation) {
+        yield ["ERR", "pid-generation-replay-or-regression"]
+    }
+    vary updated := []
+    vary found := false
+    each entry in history {
+        when entry[0] == pid {
+            change updated := push(updated, [pid, generation])
+            change found := true
+        } otherwise {
+            change updated := push(updated, entry)
+        }
+    }
+    when not found { change updated := push(updated, [pid, generation]) }
+    yield ["OK", updated]
+}
+
+export craft process_register(registry, candidate, generation_history) {
+    when not process_registry_valid(registry) or not process_record_valid(candidate) or
+         not pid_generation_history_valid(generation_history) {
+        yield ["ERR", "invalid-process-record-registry-or-generation-history"]
+    }
+    when size(registry) >= MAX_PROCESS_COUNT { yield ["ERR", "process-table-full"] }
+    when not pid_generation_admission(generation_history, candidate[0], candidate[1]) {
+        yield ["ERR", "pid-generation-replay-or-regression"]
+    }
+    each existing in registry {
+        when existing[0] == candidate[0] { yield ["ERR", "pid-already-live-or-not-reaped"] }
+    }
+    when size(registry) == 0 {
+        when candidate[0] != 1 or candidate[2] != 0 or not candidate[12] or candidate[6] != "running" {
+            yield ["ERR", "first-process-must-be-protected-init"]
+        }
+        make advanced := pid_generation_advance(generation_history, candidate[0], candidate[1])
+        yield ["OK", push(registry, candidate), advanced[1]]
+    }
+    when candidate[2] == 0 { yield ["ERR", "only-init-may-have-no-parent"] }
+    make parent := process_find(registry, candidate[2], candidate[3])
+    when parent[0] != "OK" { yield ["ERR", "parent-generation-not-found"] }
+    make parent_record := registry[parent[1]]
+    when parent_record[6] != "running" { yield ["ERR", "parent-not-running"] }
+    when not has_capability(parent_record[10], "process.spawn") { yield ["ERR", "parent-lacks-process-spawn"] }
+    when not capabilities_are_subset(candidate[10], parent_record[10]) {
+        yield ["ERR", "child-capability-amplification"]
+    }
+    make advanced := pid_generation_advance(generation_history, candidate[0], candidate[1])
+    yield ["OK", push(registry, candidate), advanced[1]]
+}
+
+export craft process_transition(registry, pid, generation, next_state, exit_code) {
+    make location := process_find(registry, pid, generation)
+    when location[0] != "OK" { yield location }
+    when registry[location[1]][12] {
+        yield ["ERR", "protected-process-transition-denied"]
+    }
+    when not process_transition_valid(registry[location[1]][6], next_state) {
+        yield ["ERR", "invalid-process-state-transition", registry[location[1]][6], next_state]
+    }
+    when not integer_in_range(exit_code, -2147483648, 2147483647) {
+        yield ["ERR", "invalid-exit-code"]
+    }
+    vary updated := []
+    vary index := 0
+    each record in registry {
+        when index == location[1] {
+            change updated := push(updated, [
+                record[0], record[1], record[2], record[3], record[4], record[5],
+                next_state, record[7], record[8], record[9], record[10], record[11],
+                record[12], record[13], exit_code
+            ])
+        } otherwise {
+            change updated := push(updated, record)
+        }
+        change index := index + 1
+    }
+    yield ["OK", updated]
+}
+
+export craft process_usage_valid(record, cpu_percent, memory_bytes) {
+    when not process_record_valid(record) { yield false }
+    when kind(cpu_percent) != "number" or cpu_percent < 0 or cpu_percent > 100 { yield false }
+    when not integer_in_range(memory_bytes, 0, record[8]) { yield false }
+    yield true
+}
+
+export craft process_reap_decision(registry, caller_pid, caller_generation, target_pid, target_generation) {
+    make caller := process_find(registry, caller_pid, caller_generation)
+    make target := process_find(registry, target_pid, target_generation)
+    when caller[0] != "OK" or target[0] != "OK" { yield "deny-unknown-process" }
+    make parent := registry[caller[1]]
+    make child := registry[target[1]]
+    when not has_capability(parent[10], "process.wait") { yield "deny-capability" }
+    when child[2] != parent[0] or child[3] != parent[1] { yield "deny-not-child" }
+    when child[6] != "exited" and child[6] != "failed" { yield "block-until-child-exits" }
+    each record in registry {
+        when record[2] == child[0] and record[3] == child[1] {
+            yield "deny-unreaped-descendants"
+        }
+    }
+    yield ["collect-exit-status", child[14]]
+}
+
+export craft process_reap(registry, caller_pid, caller_generation, target_pid, target_generation) {
+    make decision := process_reap_decision(registry, caller_pid, caller_generation, target_pid, target_generation)
+    when kind(decision) != "list" or decision[0] != "collect-exit-status" {
+        yield ["ERR", "reap-not-admitted", decision]
+    }
+    vary updated := []
+    each record in registry {
+        when record[0] != target_pid or record[1] != target_generation {
+            change updated := push(updated, record)
+        }
+    }
+    yield ["OK", updated, decision[1]]
+}
+
+export craft process_inspect(registry, caller_pid, caller_generation, target_pid, target_generation) {
+    make caller_location := process_find(registry, caller_pid, caller_generation)
+    make target_location := process_find(registry, target_pid, target_generation)
+    when caller_location[0] != "OK" or target_location[0] != "OK" {
+        yield ["ERR", "unknown-process"]
+    }
+    make caller := registry[caller_location[1]]
+    when caller[6] != "running" or not has_capability(caller[10], "process.inspect") {
+        yield ["ERR", "inspection-capability-or-state-denied"]
+    }
+    yield ["OK", registry[target_location[1]]]
+}
+
+export craft process_signal_decision(registry, caller_pid, caller_generation, target_pid, target_generation, signal, sequence, request_id, operation_grants) {
+    when not integer_in_range(sequence, 1, 4294967295) or not integer_in_range(request_id, 1, 4294967295) {
+        yield ["deny", "invalid-request-sequence-or-id"]
+    }
+    when signal != "stop" and signal != "continue" and signal != "terminate" and signal != "kill" {
+        yield ["deny", "unsupported-process-signal"]
+    }
+    make caller_location := process_find(registry, caller_pid, caller_generation)
+    make target_location := process_find(registry, target_pid, target_generation)
+    when caller_location[0] != "OK" or target_location[0] != "OK" { yield ["deny", "unknown-process"] }
+    make caller := registry[caller_location[1]]
+    make target := registry[target_location[1]]
+    when caller[6] != "running" { yield ["deny", "caller-not-running"] }
+    when target[12] or target[0] == 1 { yield ["deny", "protected-process"] }
+    when target[6] == "exited" or target[6] == "failed" { yield ["deny", "process-already-terminal"] }
+    when not has_capability(caller[10], "process.signal") { yield ["deny", "capability-denied"] }
+    when signal == "kill" and not has_capability(caller[10], "process.kill") {
+        yield ["deny", "force-kill-capability-required"]
+    }
+    when signal == "terminate" and (target[6] == "exited" or target[6] == "failed") {
+        yield ["deny", "process-already-exited"]
+    }
+    when signal == "continue" and target[6] != "stopped" { yield ["deny", "process-not-stopped"] }
+    when signal == "stop" and target[6] != "running" and target[6] != "ready" {
+        yield ["deny", "process-not-stoppable"]
+    }
+    make header := [40, 1, DABI64_PROCESS_SIGNAL, 0, 32, request_id, 0, sequence]
+    make admitted := dabi64["dabi64_authorize_request"](header, operation_grants)
+    when admitted[0] != "OK" { yield ["deny", "dabi64-operation-denied"] }
+    yield ["dispatch-native-adapter-required", header, [target_pid, target_generation, signal]]
+}
+
+export craft process_wait_request(registry, caller_pid, caller_generation, target_pid, target_generation, sequence, request_id, operation_grants) {
+    make caller_location := process_find(registry, caller_pid, caller_generation)
+    make target_location := process_find(registry, target_pid, target_generation)
+    when caller_location[0] != "OK" or target_location[0] != "OK" { yield ["ERR", "unknown-process"] }
+    make caller := registry[caller_location[1]]
+    make target := registry[target_location[1]]
+    when caller[6] != "running" or not has_capability(caller[10], "process.wait") {
+        yield ["ERR", "wait-capability-or-state-denied"]
+    }
+    when target[2] != caller[0] or target[3] != caller[1] { yield ["ERR", "target-is-not-child"] }
+    when target[6] == "exited" or target[6] == "failed" {
+        yield ["OK", "collect-exit-status", target[14]]
+    }
+    when not integer_in_range(sequence, 1, 4294967295) or not integer_in_range(request_id, 1, 4294967295) {
+        yield ["ERR", "invalid-request-sequence-or-id"]
+    }
+    make header := [40, 1, DABI64_PROCESS_WAIT, 0, 16, request_id, 0, sequence]
+    make admitted := dabi64["dabi64_authorize_request"](header, operation_grants)
+    when admitted[0] != "OK" { yield ["ERR", "dabi64-operation-denied"] }
+    yield ["OK", "dispatch-native-adapter-required", header, [target_pid, target_generation]]
+}
+
+export craft thread_descriptor_admission(thread, logical_cpu_count) {
+    when not processor["thread_descriptor_valid"](thread, logical_cpu_count) {
+        yield ["deny", "invalid-thread-descriptor"]
+    }
+    yield ["admit-policy-only", thread[0], thread[1], thread[5]]
+}
+
+export craft thread_transition_admission(current, next) {
+    when processor["thread_transition_valid"](current, next) { yield "admit-policy-only" }
+    yield "deny-invalid-thread-transition"
+}
+
+export craft scheduler_pick(threads, cpu_id, after_tid) {
+    yield processor["scheduler_pick"](threads, cpu_id, after_tid)
+}
+
+export craft core_offline_admission(core, runnable_threads, active_interrupts, held_locks, dma_leases, preempt_depth) {
+    when not processor["core_release_allowed"](core, runnable_threads, active_interrupts, held_locks, dma_leases) {
+        yield "defer-until-core-is-quiescent"
+    }
+    yield processor["cpu_offline_admission"](
+        "draining", runnable_threads, active_interrupts, held_locks, dma_leases, preempt_depth
+    )
+}
+
+export craft application_manifest_valid(manifest) {
+    # [app_id, generation, name, version, executable_path, sha256_digest,
+    #  architecture, abi_version, required_capabilities, entry_point,
+    #  stack_bytes, argv_bytes, enabled].
+    when kind(manifest) != "list" or size(manifest) != 13 { yield false }
+    when not integer_in_range(manifest[0], 1, 4294967295) or not integer_in_range(manifest[1], 1, 4294967295) { yield false }
+    when kind(manifest[2]) != "text" or size(manifest[2]) == 0 or size(manifest[2]) > 64 { yield false }
+    when kind(manifest[3]) != "text" or size(manifest[3]) == 0 or size(manifest[3]) > 32 { yield false }
+    when not vfs["is_safe"](manifest[4]) or not vfs["is_absolute"](manifest[4]) { yield false }
+    when not (vfs["stays_under"]("/apps", manifest[4]) or vfs["stays_under"]("/system/apps", manifest[4])) { yield false }
+    when vfs["extension"](manifest[4]) != "elf" { yield false }
+    when kind(manifest[5]) != "text" or size(manifest[5]) != 71 or not starts_with(manifest[5], "sha256:") { yield false }
+    when manifest[6] != "x86_64" or manifest[7] != SYSTEM_MANAGER_ABI { yield false }
+    when kind(manifest[8]) != "list" or list_has_duplicates(manifest[8]) { yield false }
+    each right in manifest[8] {
+        when kind(right) != "text" or size(right) == 0 { yield false }
+    }
+    when not integer_in_range(manifest[9], 1, 140737488355327) { yield false }
+    when not integer_in_range(manifest[10], 16384, 16777216) { yield false }
+    when not integer_in_range(manifest[11], 0, 4096) { yield false }
+    when manifest[12] != true and manifest[12] != false { yield false }
+    yield true
+}
+
+export craft signature_evidence_valid(manifest, evidence) {
+    # A trusted native verifier must construct this record after cryptographic verification.
+    # Reaper checks the binding; it does not verify signature bytes.
+    when not application_manifest_valid(manifest) or kind(evidence) != "list" or size(evidence) != 5 { yield false }
+    when evidence[0] != "verified" or kind(evidence[1]) != "text" or size(evidence[1]) == 0 { yield false }
+    when evidence[2] != manifest[5] or evidence[3] != manifest[0] or evidence[4] != manifest[1] { yield false }
+    yield true
+}
+
+export craft application_launch_decision(manifest, evidence, launcher, registry, generation_history,
+    elf_header, program_headers, maximum_file_bytes, user_base, user_limit,
+    exec_context, page_size, minimum_stack_bytes, maximum_stack_bytes,
+    maximum_argv_bytes, maximum_argv_count, request_id, sequence, operation_grants) {
+    when not application_manifest_valid(manifest) or not manifest[12] {
+        yield ["deny", "invalid-or-disabled-application-manifest"]
+    }
+    when not process_record_valid(launcher) or launcher[6] != "running" {
+        yield ["deny", "launcher-not-running"]
+    }
+    when not has_capability(launcher[10], "app.launch") {
+        yield ["deny", "application-launch-capability-required"]
+    }
+    when not capabilities_are_subset(manifest[8], launcher[10]) {
+        yield ["deny", "application-capability-amplification"]
+    }
+    when not signature_evidence_valid(manifest, evidence) {
+        yield ["deny", "trusted-signature-evidence-missing-or-mismatched"]
+    }
+    when not process_registry_valid(registry) or not pid_generation_history_valid(generation_history) {
+        yield ["deny", "invalid-live-process-or-generation-table"]
+    }
+    when kind(exec_context) != "list" or size(exec_context) != 14 {
+        yield ["deny", "invalid-execution-context"]
+    }
+    when not integer_in_range(exec_context[0], 1, 4294967295) or
+         not pid_generation_admission(generation_history, exec_context[0], exec_context[1]) {
+        yield ["deny", "stale-or-invalid-new-process-generation"]
+    }
+    each live_process in registry {
+        when live_process[0] == exec_context[0] {
+            yield ["deny", "new-process-id-already-live"]
+        }
+    }
+    when exec_context[2] != launcher[0] or exec_context[3] != launcher[1] {
+        yield ["deny", "execution-parent-identity-mismatch"]
+    }
+    when exec_context[4] != manifest[9] or exec_context[6] != manifest[10] or exec_context[9] != manifest[11] {
+        yield ["deny", "manifest-execution-context-mismatch"]
+    }
+    when not has_capability(exec_context[13], "process.exec") {
+        yield ["deny", "process-exec-capability-required"]
+    }
+    when not capabilities_are_subset(exec_context[13], launcher[10]) or
+         not capabilities_are_subset(manifest[8], exec_context[13]) {
+        yield ["deny", "requested-process-capabilities-not-granted"]
+    }
+    make image_decision := elf["elf64_image_decision"](
+        elf_header, program_headers, maximum_file_bytes, user_base, user_limit
+    )
+    when image_decision[0] != "admit-policy-only" {
+        yield ["deny", "elf-image-not-admitted", image_decision]
+    }
+    make execution_decision := user_exec["process_exec_decision"](
+        exec_context, image_decision, page_size, minimum_stack_bytes,
+        maximum_stack_bytes, maximum_argv_bytes, maximum_argv_count
+    )
+    when execution_decision[0] != "admit-policy-only" {
+        yield ["deny", "user-process-context-not-admitted", execution_decision]
+    }
+    when not integer_in_range(request_id, 1, 4294967295) or not integer_in_range(sequence, 1, 4294967295) {
+        yield ["deny", "invalid-dabi64-request-identity"]
+    }
+    make header := [40, 1, DABI64_PROCESS_SPAWN, 0, 96, request_id, 0, sequence]
+    make admitted := dabi64["dabi64_authorize_request"](header, operation_grants)
+    when admitted[0] != "OK" { yield ["deny", "dabi64-process-spawn-operation-denied"] }
+    yield ["dispatch-native-adapter-required", header, [
+        manifest[0], manifest[1], manifest[4], manifest[5],
+        exec_context[0], exec_context[1], exec_context[4], exec_context[5], exec_context[6]
+    ]]
+}
+
+export craft kernel_operation_decision(operation, caller, safe_point, rollback_ready) {
+    when not process_record_valid(caller) or caller[6] != "running" {
+        yield ["deny", "invalid-or-inactive-caller"]
+    }
+    when operation == "kernel.inspect" or operation == "kernel.metrics.read" {
+        when not has_capability(caller[10], "kernel.inspect") { yield ["deny", "capability-denied"] }
+        yield ["admit-read-only", operation]
+    }
+    when operation == "kernel.processor.inspect" {
+        when not has_capability(caller[10], "processor.inspect") { yield ["deny", "capability-denied"] }
+        yield ["admit-read-only", operation]
+    }
+    when operation == "kernel.processor.core-drain" {
+        when not has_capability(caller[10], "processor.core-control") { yield ["deny", "capability-denied"] }
+        when not safe_point { yield ["defer", "wait-for-scheduler-safe-point"] }
+        yield ["dispatch-native-architecture-adapter-required", operation]
+    }
+    when operation == "kernel.update.stage" {
+        when not has_capability(caller[10], "kernel.update") { yield ["deny", "capability-denied"] }
+        when not safe_point { yield ["defer", "kernel-not-quiescent"] }
+        when not rollback_ready { yield ["deny", "rollback-image-not-verified"] }
+        yield ["dispatch-native-signed-update-adapter-required", operation]
+    }
+    when operation == "kernel.shutdown.request" {
+        when not has_capability(caller[10], "kernel.shutdown") { yield ["deny", "capability-denied"] }
+        when not safe_point { yield ["defer", "shutdown-safe-point-not-reached"] }
+        yield ["dispatch-native-power-adapter-required", operation]
+    }
+    yield ["deny", "unknown-or-forbidden-kernel-operation"]
+}
+
+export craft service_descriptor_valid(service) {
+    # [name, pid, pid_generation, critical, restart_count, restart_limit,
+    #  next_start_tick, backoff_ticks, state, dependencies, health].
+    when kind(service) != "list" or size(service) != 11 { yield false }
+    when kind(service[0]) != "text" or size(service[0]) == 0 or size(service[0]) > 64 { yield false }
+    when not integer_in_range(service[1], 0, 4294967295) or not integer_in_range(service[2], 0, 4294967295) { yield false }
+    when service[1] == 0 and service[2] != 0 { yield false }
+    when service[1] != 0 and service[2] == 0 { yield false }
+    when service[3] != true and service[3] != false { yield false }
+    when not integer_in_range(service[4], 0, 1000000) or not integer_in_range(service[5], 0, 1000000) { yield false }
+    when service[4] > service[5] { yield false }
+    when not integer_in_range(service[6], 0, 9223372036854775807) or not integer_in_range(service[7], 1, 3600000) { yield false }
+    when service[8] != "stopped" and service[8] != "starting" and service[8] != "running" and
+         service[8] != "failed" and service[8] != "stopping" { yield false }
+    when kind(service[9]) != "list" or list_has_duplicates(service[9]) { yield false }
+    each dependency in service[9] {
+        when kind(dependency) != "text" or size(dependency) == 0 or size(dependency) > 64 { yield false }
+    }
+    when service[10] != "healthy" and service[10] != "unhealthy" and service[10] != "unknown" { yield false }
+    yield true
+}
+
+export craft service_restart_decision(service, now_tick, healthy_dependencies, grants) {
+    when not service_descriptor_valid(service) { yield "deny-invalid-service-descriptor" }
+    when not integer_in_range(now_tick, 0, 9223372036854775807) or kind(healthy_dependencies) != "list" {
+        yield "deny-invalid-clock-or-dependency-evidence"
+    }
+    when not has_capability(grants, "service.restart") { yield "deny-capability" }
+    when service[8] == "running" and service[10] == "healthy" { yield "already-healthy" }
+    when service[8] == "starting" or service[8] == "stopping" { yield "deny-invalid-restart-state" }
+    when service[4] >= service[5] { yield "deny-restart-limit" }
+    when now_tick < service[6] { yield "defer-backoff" }
+    each dependency in service[9] {
+        when not has_capability(healthy_dependencies, dependency) { yield "defer-dependency-unhealthy" }
+    }
+    yield "admit-policy-only"
+}
+
+export craft service_restart_stage(service, now_tick, healthy_dependencies, grants) {
+    when service_restart_decision(service, now_tick, healthy_dependencies, grants) != "admit-policy-only" {
+        yield ["ERR", "service-restart-not-admitted"]
+    }
+    when now_tick > 9223372036854775807 - service[7] {
+        yield ["ERR", "service-backoff-deadline-overflow"]
+    }
+    vary next_backoff := service[7] * 2
+    when service[7] >= 1800000 { change next_backoff := 3600000 }
+    yield ["OK", [
+        service[0], service[1], service[2], service[3],
+        service[4] + 1, service[5], now_tick + service[7], next_backoff,
+        "starting", service[9], "unknown"
+    ]]
+}
+
+export craft audit_event_valid(event) {
+    # [sequence, tick, actor_pid, actor_generation, operation, outcome, object_id].
+    when kind(event) != "list" or size(event) != 7 { yield false }
+    when not integer_in_range(event[0], 1, 4294967295) or not integer_in_range(event[1], 0, 9223372036854775807) { yield false }
+    when not integer_in_range(event[2], 1, 4294967295) or not integer_in_range(event[3], 1, 4294967295) { yield false }
+    when kind(event[4]) != "text" or size(event[4]) == 0 or size(event[4]) > 96 { yield false }
+    when event[5] != "admitted" and event[5] != "denied" and event[5] != "completed" and event[5] != "failed" { yield false }
+    when not integer_in_range(event[6], 0, 4294967295) { yield false }
+    yield true
+}
+
+export craft audit_append(journal, event) {
+    when kind(journal) != "list" or size(journal) >= MAX_AUDIT_EVENTS or not audit_event_valid(event) {
+        yield ["ERR", "invalid-or-full-audit-journal"]
+    }
+    each prior in journal {
+        when not audit_event_valid(prior) { yield ["ERR", "corrupt-existing-audit-journal"] }
+    }
+    vary index := 1
+    loop while index < size(journal) {
+        when journal[index][0] != journal[index - 1][0] + 1 {
+            yield ["ERR", "corrupt-existing-audit-sequence"]
+        }
+        change index := index + 1
+    }
+    when size(journal) == 0 and event[0] != 1 {
+        yield ["ERR", "audit-journal-must-start-at-sequence-one"]
+    }
+    when size(journal) > 0 and event[0] != journal[size(journal) - 1][0] + 1 {
+        yield ["ERR", "audit-sequence-gap-or-replay"]
+    }
+    yield ["OK", push(journal, event)]
+}
+
+export craft manager_capability_surfaces() {
+    yield [
+        ["process.inspect", "Read process identity, state, usage and lineage"],
+        ["process.spawn", "Create a child process through a trusted loader"],
+        ["process.wait", "Wait for a child and collect its terminal status"],
+        ["process.signal", "Stop, continue or gracefully terminate a process"],
+        ["process.kill", "Force-terminate a non-protected process"],
+        ["app.launch", "Launch a signed and ABI-compatible application"],
+        ["kernel.inspect", "Read kernel state and bounded telemetry"],
+        ["kernel.update", "Stage a signed kernel update at a safe point"],
+        ["processor.inspect", "Read CPU topology and scheduler state"],
+        ["processor.core-control", "Drain a CPU through its architecture adapter"],
+        ["service.restart", "Restart a supervised service within its budget"]
+    ]
+}
+
+export craft maturity_boundary() {
+    yield [
+        ["Reaper control plane", "implemented-policy-and-DABI64-request-contracts"],
+        ["process registry", "generation-aware-bounded-records-and-lifecycle-policy"],
+        ["threads and SMP", "composes-native-scheduler-and-processor-policy"],
+        ["application launch", "signed-manifest-and-static-ELF64-admission-only"],
+        ["kernel operations", "capability-gated-adapter-dispatch-contracts"],
+        ["privileged effects", "require-native-kernel-adapters-and-trusted-ledger"],
+        ["ring3 execution", "not-claimed-until-address-space-loader-and-user-return-are-wired"]
+    ]
+}

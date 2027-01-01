@@ -1,0 +1,81 @@
+import "offline_profile.rpr" as offline
+
+# Local Training Lab admission contract.
+# The native combat core still advances fixed 60 Hz simulation ticks.
+export make POTREBY_TRAINING_POLICY_SCHEMA := "potreby.training-session.v1"
+export make POTREBY_TRAINING_MAX_RECORDING_SLOTS := 4
+export make POTREBY_TRAINING_MIN_SPEED_PERMILLE := 250
+export make POTREBY_TRAINING_MAX_SPEED_PERMILLE := 1000
+export make POTREBY_TRAINING_MAX_DAMAGE_SCALE_PERMILLE := 2000
+export make POTREBY_TRAINING_MAX_GUARD_DELAY_FRAMES := 600
+
+export craft potreby_training_dummy_behavior_valid(value) {
+    yield value == "idle" or value == "guard" or
+        value == "crouch-guard" or value == "jump" or
+        value == "recorded-inputs"
+}
+
+export craft potreby_training_reset_mode_valid(value) {
+    yield value == "manual" or value == "after-hit" or
+        value == "after-block" or value == "round-start"
+}
+
+export craft potreby_training_health_mode_valid(value) {
+    yield value == "normal" or value == "infinite" or
+        value == "recover-on-hit"
+}
+
+export craft potreby_training_meter_mode_valid(value) {
+    yield value == "normal" or value == "infinite"
+}
+
+export craft potreby_training_recording_valid(enabled, slots, event_limit, dummy_behavior) {
+    when enabled != true and enabled != false { yield false }
+    when not offline["potreby_offline_integer_between"](slots, 0, POTREBY_TRAINING_MAX_RECORDING_SLOTS) { yield false }
+    when not offline["potreby_offline_integer_between"](event_limit, 0, offline["POTREBY_OFFLINE_REPLAY_MAX_EVENTS"]) { yield false }
+    when enabled == false {
+        yield slots == 0 and event_limit == 0 and dummy_behavior != "recorded-inputs"
+    }
+    yield slots >= 1 and event_limit >= 1
+}
+
+# Profile tuple:
+# [schema, mode, simulation_hz, active_slots, player_id, dummy_id,
+#  dummy_behavior, reset_mode, health_mode, meter_mode, frame_step,
+#  record_inputs, recording_slots, recording_event_limit,
+#  scheduler_speed_permille, damage_scale_permille, guard_delay_frames]
+export craft potreby_training_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 17 { yield false }
+    when profile[0] != POTREBY_TRAINING_POLICY_SCHEMA { yield false }
+    when profile[1] != "training" { yield false }
+    when not offline["potreby_offline_session_valid"]([
+        offline["POTREBY_OFFLINE_PROFILE_SCHEMA"],
+        "training",
+        offline["POTREBY_OFFLINE_SIMULATION_HZ"],
+        offline["POTREBY_OFFLINE_ACTIVE_FIGHTER_SLOTS"],
+        1,
+        true,
+        false,
+        0
+    ]) { yield false }
+    when profile[2] != offline["POTREBY_OFFLINE_SIMULATION_HZ"] { yield false }
+    when profile[3] != offline["POTREBY_OFFLINE_ACTIVE_FIGHTER_SLOTS"] { yield false }
+    when not offline["potreby_offline_fighter_id_valid"](profile[4]) { yield false }
+    when not offline["potreby_offline_fighter_id_valid"](profile[5]) { yield false }
+    when not potreby_training_dummy_behavior_valid(profile[6]) { yield false }
+    when not potreby_training_reset_mode_valid(profile[7]) { yield false }
+    when not potreby_training_health_mode_valid(profile[8]) { yield false }
+    when not potreby_training_meter_mode_valid(profile[9]) { yield false }
+    when profile[10] != true and profile[10] != false { yield false }
+    when not potreby_training_recording_valid(profile[11], profile[12], profile[13], profile[6]) { yield false }
+    when not offline["potreby_offline_integer_between"](
+        profile[14], POTREBY_TRAINING_MIN_SPEED_PERMILLE, POTREBY_TRAINING_MAX_SPEED_PERMILLE
+    ) { yield false }
+    when not offline["potreby_offline_integer_between"](
+        profile[15], 0, POTREBY_TRAINING_MAX_DAMAGE_SCALE_PERMILLE
+    ) { yield false }
+    when not offline["potreby_offline_integer_between"](
+        profile[16], 0, POTREBY_TRAINING_MAX_GUARD_DELAY_FRAMES
+    ) { yield false }
+    yield true
+}

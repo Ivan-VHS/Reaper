@@ -1,0 +1,118 @@
+# Converted from JavaScript Module: integrated/DAK/tests/desktop-shell-ux-a11y.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import vm from "node:vm";
+
+make source := await readFile(new URL("../desktop/shell-ux-a11y.js", import.meta.url), "utf8")
+make context := { window: {} }
+# mjs: vm.runInNewContext(source, context, { filename: "desktop/shell-ux-a11y.js" });
+# mjs: const { focusableElements, trapTab } = context.window.DAKShellUXA11y;
+
+# mjs: class FakeNode {
+  # mjs: constructor(attributes = {}, hidden = false) {
+    # mjs: this.attributes = attributes;
+    # mjs: this.hidden = hidden;
+    # mjs: this.focusCount = 0;
+  }
+
+  # mjs: getAttribute(name) {
+    yield Object.hasOwn(this.attributes, name) ? this.attributes[name] : nothing
+  }
+
+  # mjs: focus() {
+    # mjs: this.focusCount += 1;
+  }
+}
+
+craft makeRoot(nodes) {
+  yield {
+    # mjs: nodes,
+    # mjs: attributes: {},
+    # mjs: focusCount: 0,
+    # mjs: querySelectorAll() { return this.nodes; },
+    # mjs: contains(node) { return this.nodes.includes(node); },
+    # mjs: setAttribute(name, value) { this.attributes[name] = value; },
+    # mjs: focus() { this.focusCount += 1; }
+  }
+}
+
+craft tabEvent(shiftKey) {
+  yield {
+    # mjs: key: "Tab",
+    # mjs: shiftKey,
+    # mjs: prevented: false,
+    # mjs: preventDefault() { this.prevented = true; }
+  }
+}
+
+# mjs: test("focusableElements excludes hidden and inaccessible controls", () => {
+  make visible := new FakeNode()
+  make hidden := new FakeNode({}, true)
+  make ariaHidden := new FakeNode({ "aria-hidden": "true" })
+  make ariaDisabled := new FakeNode({ "aria-disabled": "true" })
+  make negativeTabIndex := new FakeNode({ tabindex: "-1" })
+  make root := makeRoot([visible, hidden, ariaHidden, ariaDisabled, negativeTabIndex])
+
+  make result := focusableElements(root)
+  # mjs: assert.equal(result.length, 1);
+  # mjs: assert.equal(result[0], visible);
+# mjs: });
+
+# mjs: test("Tab wraps from the last control to the first control", () => {
+  make first := new FakeNode()
+  make last := new FakeNode()
+  make root := makeRoot([first, last])
+  make event := tabEvent()
+
+  # mjs: assert.equal(trapTab(event, root, last), true);
+  # mjs: assert.equal(event.prevented, true);
+  # mjs: assert.equal(first.focusCount, 1);
+# mjs: });
+
+# mjs: test("Shift+Tab wraps from the first control to the last control", () => {
+  make first := new FakeNode()
+  make last := new FakeNode()
+  make root := makeRoot([first, last])
+  make event := tabEvent(true)
+
+  # mjs: assert.equal(trapTab(event, root, first), true);
+  # mjs: assert.equal(event.prevented, true);
+  # mjs: assert.equal(last.focusCount, 1);
+# mjs: });
+
+# mjs: test("Tab inside a dialog remains native when focus is between controls", () => {
+  make first := new FakeNode()
+  make middle := new FakeNode()
+  make last := new FakeNode()
+  make root := makeRoot([first, middle, last])
+  make event := tabEvent()
+
+  # mjs: assert.equal(trapTab(event, root, middle), false);
+  # mjs: assert.equal(event.prevented, false);
+  # mjs: assert.equal(first.focusCount + middle.focusCount + last.focusCount, 0);
+# mjs: });
+
+# mjs: test("Tab returns focus to the dialog if focus unexpectedly leaves it", () => {
+  make first := new FakeNode()
+  make last := new FakeNode()
+  make outside := new FakeNode()
+  make root := makeRoot([first, last])
+  make event := tabEvent()
+
+  # mjs: assert.equal(trapTab(event, root, outside), true);
+  # mjs: assert.equal(event.prevented, true);
+  # mjs: assert.equal(first.focusCount, 1);
+# mjs: });
+
+# mjs: test("an empty dialog remains keyboard-contained", () => {
+  make root := makeRoot()
+  make event := tabEvent()
+
+  # mjs: assert.equal(trapTab(event, root, null), true);
+  # mjs: assert.equal(event.prevented, true);
+  # mjs: assert.equal(root.attributes.tabindex, "-1");
+  # mjs: assert.equal(root.focusCount, 1);
+# mjs: });

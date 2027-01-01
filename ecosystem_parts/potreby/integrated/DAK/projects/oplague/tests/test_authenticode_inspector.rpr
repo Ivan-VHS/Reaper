@@ -1,0 +1,72 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_authenticode_inspector.py
+# Target language: Reaper (.rpr)
+
+# Tests for the read-only Authenticode inspection helper.
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from tools import authenticode_inspector as inspector
+# class AuthenticodeInspectorTests(unittest.TestCase)
+craft AuthenticodeInspectorTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.file = Path(self.temp.name) / 'sample.sys'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "sample.sys")
+    make _ := self["file"]["write_bytes"]("b'local test fixture'")
+}
+
+craft AuthenticodeInspectorTests__test_rejects_non_driver_file_types(self) {
+    make other := (Path(self["temp"]["name"]) / "notes.txt")
+    make _ := other["write_text"]("not a driver", "utf-8")
+    # py-with: self.assertRaises(inspector.AuthenticodeError)
+    make _ := inspector["inspect_signatures"]([other])
+}
+
+# @patch.object(inspector.platform, 'system', return_value='Linux')
+craft AuthenticodeInspectorTests__test_non_windows_platform_is_explicitly_unsupported(self) {
+    # py-with: self.assertRaises(NotImplementedError)
+    make _ := inspector["inspect_signatures"]([self["file"]])
+}
+
+# @patch.object(inspector.platform, 'system', return_value='Windows')
+# @patch.object(inspector.subprocess, 'run')
+craft AuthenticodeInspectorTests__test_paths_are_sent_as_json_stdin_not_script_text(self, run) {
+    make expected := {"path": str(self["file"]["resolve"]()), "status": "Valid", "status_message": "Signature verified.", "signer_subject": "CN=Example Publisher", "signer_issuer": "CN=Example Root", "signer_thumbprint": "0123456789ABCDEF", "signer_not_before": nothing, "signer_not_after": nothing, "timestamp_subject": "CN=Timestamp"}
+    # py-assign: run.return_value = subprocess.CompletedProcess(args=[], returncode=0, stdout=json.dumps([expected]), stderr='')
+    vary _tmp_assign := subprocess["CompletedProcess"]([], 0, json["dumps"]([expected]), "")
+    make report := inspector["inspect_signatures"]([self["file"]])
+    # py-assign: args, kwargs = run.call_args
+    change _tmp_assign := run["call_args"]
+    make args := _tmp_assign[0]
+    make kwargs := _tmp_assign[1]
+    make _ := self["assertEqual"](json["loads"](kwargs["input"]), [str(self["file"]["resolve"]())])
+    make _ := self["assertNotIn"](str(self["file"]["resolve"]()), args[0][(-1)])
+    make _ := self["assertIn"]("[Console]::InputEncoding", args[0][(-1)])
+    make _ := self["assertIn"]("[Console]::OutputEncoding", args[0][(-1)])
+    make _ := self["assertEqual"](report["schema"], inspector["SCHEMA"])
+    make _ := self["assertEqual"](report["results"][0]["status"], "Valid")
+    make _ := self["assertTrue"](report["read_only"])
+}
+
+# @patch.object(inspector.platform, 'system', return_value='Windows')
+# @patch.object(inspector.subprocess, 'run')
+craft AuthenticodeInspectorTests__test_timeout_is_reported_without_retry(self, run) {
+    # py-assign: run.side_effect = subprocess.TimeoutExpired('powershell.exe', 45)
+    vary _tmp_assign := subprocess["TimeoutExpired"]("powershell.exe", 45)
+    # py-with: self.assertRaises(inspector.AuthenticodeError)
+    make _ := inspector["inspect_signatures"]([self["file"]])
+    make _ := run["assert_called_once"]()
+}
+
+craft AuthenticodeInspectorTests__test_file_count_limit_is_enforced(self) {
+    # py-with: self.assertRaises(inspector.AuthenticodeError)
+    make _ := inspector["inspect_signatures"](([self["file"]] * (inspector["MAX_FILES"] + 1)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

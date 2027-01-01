@@ -1,0 +1,144 @@
+# MORA visual policy v1.
+# Reaper owns semantic roles, geometry and bounded motion; native hosts render them.
+# The shell keeps DAK black / white / signal-yellow identity.
+export make MORA_VISUAL_POLICY_SCHEMA := "dak.reaper.mora-visual-policy.v1"
+export make MORA_VISUAL_POLICY_VERSION := 1
+
+export craft mora_palette_ratios() {
+    yield [65, 25, 10]
+}
+
+export craft mora_palette_valid(ratios) {
+    when kind(ratios) != "list" or size(ratios) != 3 {
+        yield false
+    }
+    yield ratios[0] + ratios[1] + ratios[2] == 100
+        and ratios[0] >= ratios[1] and ratios[1] >= ratios[2]
+}
+
+export craft mora_visual_role_valid(role) {
+    yield role == "page" or role == "canvas" or role == "shell"
+        or role == "surface" or role == "elevated" or role == "border"
+        or role == "text" or role == "secondary-text" or role == "muted-text"
+        or role == "brand" or role == "brand-hover" or role == "on-brand"
+        or role == "selection" or role == "focus"
+}
+
+export craft mora_visual_token(role) {
+    when role == "page" or role == "canvas" { yield "#050505" }
+    when role == "shell" { yield "#080808" }
+    when role == "surface" { yield "#101010" }
+    when role == "elevated" { yield "#171717" }
+    when role == "border" { yield "#343434" }
+    when role == "text" { yield "#FFFFFF" }
+    when role == "secondary-text" { yield "#E5E5E5" }
+    when role == "muted-text" { yield "#A6A6A6" }
+    when role == "brand" { yield "#FFD700" }
+    when role == "brand-hover" or role == "focus" { yield "#FFE6A3" }
+    when role == "on-brand" { yield "#080808" }
+    when role == "selection" { yield "#2B2200" }
+    yield ""
+}
+
+export craft mora_status_role_valid(status) {
+    yield status == "success" or status == "warning"
+        or status == "danger" or status == "info"
+}
+
+export craft mora_status_color(status) {
+    when status == "success" { yield "#4DBA83" }
+    when status == "warning" { yield "#E0B84C" }
+    when status == "danger" { yield "#E35D5B" }
+    when status == "info" { yield "#5B9FE6" }
+    yield ""
+}
+
+export craft mora_visual_color_allowed(role, color) {
+    when kind(role) != "text" or kind(color) != "text" { yield false }
+    when mora_visual_role_valid(role) {
+        yield color == mora_visual_token(role)
+    }
+    when mora_status_role_valid(role) {
+        yield color == mora_status_color(role)
+    }
+    yield false
+}
+
+export craft mora_visual_text_pair_valid(foreground, background) {
+    when not mora_visual_role_valid(foreground) or not mora_visual_role_valid(background) {
+        yield false
+    }
+    when foreground == "text" or foreground == "secondary-text" {
+        yield background == "page" or background == "canvas"
+            or background == "shell" or background == "surface" or background == "elevated"
+    }
+    when foreground == "on-brand" {
+        yield background == "brand"
+    }
+    yield false
+}
+
+export craft mora_visual_spacing_scale() {
+    yield [4, 8, 12, 16, 24, 32]
+}
+
+export craft mora_visual_minimum_target_px() {
+    yield 44
+}
+
+export craft mora_visual_focus_ring_px() {
+    yield 2
+}
+
+export craft mora_material_profile(name) {
+    when name == "canvas" { yield ["matte", 0, 0, 0] }
+    when name == "surface" { yield ["matte-relief", 1, 1, 0] }
+    when name == "card" { yield ["soft-relief", 2, 1, 0] }
+    when name == "control" { yield ["edge-lit", 1, 1, 0] }
+    when name == "context-overlay" { yield ["guarded-glass", 3, 1, 8] }
+    yield []
+}
+
+export craft mora_visual_layout(width, height, scale_milli) {
+    when kind(width) != "number" or kind(height) != "number" or kind(scale_milli) != "number" {
+        yield ["ERR", "viewport values must be numeric"]
+    }
+    when width < 320 or width > 32768 or height < 240 or height > 32768 {
+        yield ["ERR", "viewport outside supported bounds"]
+    }
+    when scale_milli < 1000 or scale_milli > 3000 or scale_milli % 1 != 0 {
+        yield ["ERR", "DPI scale must be an integer per-mille value from 1000 to 3000"]
+    }
+    when width <= 820 { yield ["OK", ["narrow", 1, width, height, scale_milli]] }
+    when width <= 1280 { yield ["OK", ["medium", 2, width, height, scale_milli]] }
+    yield ["OK", ["wide", 3, width, height, scale_milli]]
+}
+
+export craft mora_visual_motion_budget(requested_ms, reduced_motion, eco_mode) {
+    when kind(requested_ms) != "number" or requested_ms < 0 or requested_ms > 5000 {
+        yield ["ERR", "invalid motion duration"]
+    }
+    when kind(reduced_motion) != "boolean" or kind(eco_mode) != "boolean" {
+        yield ["ERR", "motion preferences must be boolean"]
+    }
+    when reduced_motion {
+        yield ["OK", [0, "no-motion"]]
+    }
+    when eco_mode {
+        when requested_ms > 80 { yield ["OK", [80, "bounded-fade-only"]] }
+        yield ["OK", [requested_ms, "bounded-fade-only"]]
+    }
+    when requested_ms > 240 { yield ["OK", [240, "expressive-capped"]] }
+    yield ["OK", [requested_ms, "expressive"]]
+}
+
+export craft mora_visual_contract_valid() {
+    yield MORA_VISUAL_POLICY_VERSION == 1
+        and mora_palette_valid(mora_palette_ratios())
+        and mora_visual_token("page") == "#050505"
+        and mora_visual_token("text") == "#FFFFFF"
+        and mora_visual_token("brand") == "#FFD700"
+        and mora_visual_token("on-brand") == "#080808"
+        and mora_visual_token("unknown") == ""
+        and mora_status_color("success") != mora_visual_token("brand")
+}

@@ -1,0 +1,40 @@
+# Converted from C#: integrated/Reaper/examples/native-languages/csharp/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+
+# cs: internal readonly record struct CheckedValue(bool Success, int Value);
+
+# cs: internal static class NativeMethods
+# cs: {
+    # cs: private const string NativeLibraryName = "ivhs_native_interop";
+    # cs: [DllImport(NativeLibraryName, EntryPoint = "ivhs_checked_add_i32", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    # cs: [return: MarshalAs(UnmanagedType.I1)]
+    # cs: internal static extern bool CheckedAddI32(int lhs, int rhs, out int result);
+    # cs: [DllImport(NativeLibraryName, EntryPoint = "ivhs_checked_add_i32", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    # cs: [return: MarshalAs(UnmanagedType.I1)]
+    # cs: internal static extern bool CheckedAddI32WithPointer(int lhs, int rhs, IntPtr result);
+}
+
+# cs: internal static class Program
+# cs: {
+    craft Add(lhs, rhs) {
+    # cs: {
+        # cs: bool success = NativeMethods.CheckedAddI32(lhs, rhs, out int value);
+        yield new CheckedValue(success, value)
+    }
+    craft Ensure(condition, message) {
+    # cs: {
+        # cs: if (!condition) throw new InvalidOperationException(message);
+    }
+    craft Main() {
+    # cs: {
+        # cs: Ensure(Add(19, 23) is { Success: true, Value: 42 }, "positive addition failed");
+        # cs: Ensure(Add(-8, 3) is { Success: true, Value: -5 }, "negative addition failed");
+        # cs: Ensure(!Add(int.MaxValue, 1).Success, "overflow must be rejected");
+        # cs: Ensure(!NativeMethods.CheckedAddI32WithPointer(1, 2, IntPtr.Zero), "null pointer must be rejected");
+        emit "C# 12 / .NET 8 P/Invoke interoperability: PASS"
+        yield 0
+    }
+}
+}}}

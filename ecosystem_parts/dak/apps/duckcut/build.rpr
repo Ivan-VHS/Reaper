@@ -1,0 +1,89 @@
+# Converted from Python: apps/duckcut/build.py
+# Target language: Reaper (.rpr)
+
+# Verify DuckCut source, Reaper contracts and a real FFmpeg render.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Iterable
+make APP_ROOT := Path(__file__)["resolve"]()["parent"]
+make REPO_ROOT := APP_ROOT["parents"][1]
+make REAPER_ROOT := ((REPO_ROOT / "projects") / "reaper")
+make DIST_ROOT := (APP_ROOT / "dist")
+make CONFORMANCE_MARKER := "DUCKCUT_V1:PASS"
+make SOURCE_FILES := ["application.contract.json", "README.md", "app.py", "app/duckcut.rpr", "core/project.rpr", "core/render.rpr", "shell/desktop_shell.rpr", "duckcut/__init__.py", "duckcut/model.py", "duckcut/project_store.py", "duckcut/rpr_bridge.py", "duckcut/media_engine.py", "duckcut/ui.py", "tests/conformance.rpr", "tests/test_project.py", "tests/test_rpr_bridge.py", "tests/test_media_engine.py", "tests/test_ffmpeg_integration.py", "build.py", "release.py", "launch-duckcut.cmd"]
+make RPR_FILES := ["core/project.rpr", "core/render.rpr", "shell/desktop_shell.rpr", "app/duckcut.rpr", "tests/conformance.rpr"]
+craft run(command) {
+    make args := "[str(item) for item in command]"
+    emit "\n== " ++ text(label) ++ " ==\n$ " ++ text(" "["join"](args))
+    make result := subprocess["run"](args, REPO_ROOT, env, true, "utf-8", "replace", subprocess["PIPE"], subprocess["STDOUT"], false)
+    if result["stdout"] {
+        emit result["stdout"]["rstrip"]()
+    }
+    if (result["returncode"] != 0) {
+        # py-stmt: raise SystemExit(f'DuckCut build failed during: {label} (exit {result.returncode})')
+    }
+    yield result["stdout"]
+}
+
+craft source_digest() {
+    make digest := hashlib["sha256"]()
+    each relative in SOURCE_FILES {
+        make path := (APP_ROOT / relative)
+        if (not path["is_file"]()) {
+            # py-stmt: raise SystemExit(f'DuckCut source file is missing: {relative}')
+        }
+        make _ := digest["update"](relative["encode"]("utf-8"))
+        make _ := digest["update"]("b'\\x00'")
+        make _ := digest["update"](path["read_bytes"]())
+        make _ := digest["update"]("b'\\x00'")
+    }
+    yield digest["hexdigest"]()
+}
+
+craft main() {
+    if (sys["version_info"] < [3, 10]) {
+        # py-stmt: raise SystemExit('DuckCut requires Python 3.10 or newer.')
+    }
+    if (not ((REAPER_ROOT / "reaper") / "__main__.py")["is_file"]()) {
+        # py-stmt: raise SystemExit("The DAK repository's projects/reaper reference runtime is missing.")
+    }
+    make env := os["environ"]["copy"]()
+    make python_paths := [str(APP_ROOT), str(REAPER_ROOT)]
+    if env["get"]("PYTHONPATH") {
+        make _ := python_paths["append"](env["PYTHONPATH"])
+    }
+    # py-assign: env['PYTHONPATH'] = os.pathsep.join(python_paths)
+    vary _tmp_assign := os["pathsep"]["join"](python_paths)
+    make _ := run([sys["executable"], "-m", "unittest", "discover", "-s", str((APP_ROOT / "tests")), "-v"], env, "DuckCut Python unit and media integration tests")
+    each relative in RPR_FILES {
+        make _ := run([sys["executable"], "-m", "reaper", "--check", str((APP_ROOT / relative))], env, "Reaper static check: " ++ text(relative))
+    }
+    each engine in ["treewalk", "vm"] {
+        make conformance := run([sys["executable"], "-m", "reaper", "--engine", engine, str(((APP_ROOT / "tests") / "conformance.rpr"))], env, "Reaper conformance: " ++ text(engine))
+        if ((not (CONFORMANCE_MARKER in conformance)) or ("FAIL duckcut." in conformance)) {
+            # py-stmt: raise SystemExit(f'DuckCut Reaper conformance did not pass in {engine} mode.')
+        }
+        make application := run([sys["executable"], "-m", "reaper", "--engine", engine, str(((APP_ROOT / "app") / "duckcut.rpr"))], env, "DuckCut application admission: " ++ text(engine))
+        if (not ("DUCKCUT_V1:READY" in application)) {
+            # py-stmt: raise SystemExit(f'DuckCut application entry did not pass in {engine} mode.')
+        }
+    }
+    make ffmpeg_present := bool((shutil["which"]("ffmpeg") and shutil["which"]("ffprobe")))
+    make contract := json["loads"]((APP_ROOT / "application.contract.json")["read_text"]("utf-8"))
+    make manifest := {"schema": "dak.duckcut.source-release.v1", "application_id": contract["id"], "name": contract["name"], "version": contract["version"], "source_sha256": source_digest(), "reference_conformance": CONFORMANCE_MARKER, "treewalk_conformance": "PASS", "vm_conformance": "PASS", "python_tests": "PASS", "ffmpeg_integration_available": ffmpeg_present, "release_boundary": "Verified source package only; no signed installer, native executable bundle, publisher authentication or bundled FFmpeg binaries are produced."}
+    make _ := DIST_ROOT["mkdir"](true, true)
+    make _ := (DIST_ROOT / "manifest.json")["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    emit "\nDUCKCUT_BUILD:PASS"
+    emit "source_sha256=" ++ text(manifest["source_sha256"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

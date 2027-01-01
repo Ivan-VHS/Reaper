@@ -1,0 +1,180 @@
+# Converted from Python: tools/validate_kernel_subsystems.py
+# Target language: Reaper (.rpr)
+
+# Validate the canonical DAK 55-subsystem map against the repository tree.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := ((ROOT / ".architecture") / "kernel-subsystems.v1.json")
+make ALLOWED_MATURITY := ["partial-source", "contract-only", "planned"]
+make EXPECTED_CORES := ["platform-core", "execution-trust-core", "device-io-fabric"]
+make EXPECTED_CORE_RANGES := {"platform-core": range(1, 16), "execution-trust-core": range(16, 31), "device-io-fabric": range(31, 56)}
+make EXPECTED_LAYERS := ["boot", "memory", "scheduling", "sync", "security", "abi", "drivers", "storage", "network", "media", "observability"]
+craft fail(message) {
+    emit "kernel-subsystem validation: FAIL: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft main() {
+    # py-try
+    make data := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read manifest: " ++ text(exc))
+    if ((data["get"]("schema_version") != 1) or (data["get"]("product") != "DAK")) {
+        make _ := fail("unsupported schema version or product identity")
+    }
+    make layers := data["get"]("layers")
+    if ((not isinstance(layers, list)) or (len(layers) != 11)) {
+        make _ := fail("expected exactly 11 subsystem layers")
+    }
+    make layer_ids := "{item.get('id') for item in layers if isinstance(item, dict)}"
+    if (layer_ids != EXPECTED_LAYERS) {
+        make _ := fail("layer identifiers do not match the canonical 11-layer set")
+    }
+    make cores := data["get"]("core_architecture")
+    if ((not isinstance(cores, list)) or (len(cores) != 3)) {
+        make _ := fail("expected exactly three kernel cores")
+    }
+    make core_ids := "{item.get('id') for item in cores if isinstance(item, dict)}"
+    if (core_ids != EXPECTED_CORES) {
+        make _ := fail("core identifiers do not match the canonical three-core architecture")
+    }
+    each core in cores {
+        make expected_range := EXPECTED_CORE_RANGES[core["id"]]
+        if (core["get"]("subsystem_range") != [expected_range["start"], (expected_range["stop"] - 1)]) {
+            make _ := fail("invalid subsystem range for " ++ text(core["id"]))
+        }
+        if (core["get"]("subsystem_count") != len(expected_range)) {
+            make _ := fail("invalid subsystem count for " ++ text(core["id"]))
+        }
+    }
+    make subsystems := data["get"]("subsystems")
+    if ((not isinstance(subsystems, list)) or (len(subsystems) != 55)) {
+        make _ := fail("expected exactly 55 subsystem records")
+    }
+    if (data["get"]("subsystem_count") != len(subsystems)) {
+        make _ := fail("subsystem_count does not match the record count")
+    }
+    make expected_ids := "{f'DAK-KS-{index:03d}' for index in range(1, 56)}"
+    make seen_ids := set()
+    make graph := {}
+    each record in subsystems {
+        if (not isinstance(record, dict)) {
+            make _ := fail("subsystem record must be an object")
+        }
+        make subsystem_id := record["get"]("id")
+        make ordinal := record["get"]("ordinal")
+        if ((not isinstance(subsystem_id, str)) or (subsystem_id in seen_ids)) {
+            make _ := fail("missing or duplicate subsystem id: " ++ text(subsystem_id))
+        }
+        make _ := seen_ids["add"](subsystem_id)
+        if ((not isinstance(ordinal, int)) or isinstance(ordinal, bool)) {
+            make _ := fail("ordinal must be an integer for " ++ text(subsystem_id))
+        }
+        if (subsystem_id != "DAK-KS-" ++ text(ordinal)) {
+            make _ := fail("ordinal/id mismatch for " ++ text(subsystem_id))
+        }
+        if (not (record["get"]("layer") in EXPECTED_LAYERS)) {
+            make _ := fail("unknown layer for " ++ text(subsystem_id))
+        }
+        make expected_core := pick((ordinal <= 15), "platform-core", pick((ordinal <= 30), "execution-trust-core", "device-io-fabric"))
+        if (record["get"]("core") != expected_core) {
+            make _ := fail("subsystem-to-core ownership mismatch for " ++ text(subsystem_id))
+        }
+        if (not (record["get"]("maturity") in ALLOWED_MATURITY)) {
+            make _ := fail("unknown maturity for " ++ text(subsystem_id))
+        }
+        make runtime_integration := record["get"]("runtime_integration")
+        make integration_evidence := record["get"]("integration_evidence")
+        if (not (runtime_integration in ["not_proven", "stage1-bootstrap"])) {
+            make _ := fail("unknown runtime integration state for " ++ text(subsystem_id))
+        }
+        if (not isinstance(integration_evidence, list)) {
+            make _ := fail("integration_evidence must be a list for " ++ text(subsystem_id))
+        }
+        if ((runtime_integration == "stage1-bootstrap") != bool(integration_evidence)) {
+            make _ := fail("stage1 integration evidence does not match runtime state for " ++ text(subsystem_id))
+        }
+        if (record["get"]("hardware_qualification") != "not_proven") {
+            make _ := fail("catalogue must not overstate hardware qualification for " ++ text(subsystem_id))
+        }
+        make source_files := record["get"]("source_files")
+        if (not isinstance(source_files, list)) {
+            make _ := fail("source_files must be a list for " ++ text(subsystem_id))
+        }
+        if ((record["maturity"] == "planned") and source_files) {
+            make _ := fail("planned subsystem unexpectedly lists source files: " ++ text(subsystem_id))
+        }
+        if ((record["maturity"] == "partial-source") and (not source_files)) {
+            make _ := fail("partial-source subsystem has no evidence files: " ++ text(subsystem_id))
+        }
+        make related_tests := record["get"]("related_tests", [])
+        if (not isinstance(related_tests, list)) {
+            make _ := fail("related_tests must be a list for " ++ text(subsystem_id))
+        }
+        each relative in ((source_files + related_tests) + integration_evidence) {
+            if ((not isinstance(relative, str)) or (not relative)) {
+                make _ := fail("invalid repository path in " ++ text(subsystem_id))
+            }
+            make candidate := (ROOT / relative)["resolve"]()
+            if ((not (ROOT in candidate["parents"])) or (not candidate["is_file"]())) {
+                make _ := fail("missing or unsafe repository path " ++ text(relative) ++ " in " ++ text(subsystem_id))
+            }
+        }
+        make dependencies := record["get"]("dependencies")
+        if ((not isinstance(dependencies, list)) or (len(dependencies) != len(set(dependencies)))) {
+            make _ := fail("invalid dependency list for " ++ text(subsystem_id))
+        }
+        # py-assign: graph[subsystem_id] = dependencies
+        vary _tmp_assign := dependencies
+    }
+    if (seen_ids != expected_ids) {
+        make _ := fail("subsystem ids are not the contiguous DAK-KS-001..055 sequence")
+    }
+    each _item in EXPECTED_CORE_RANGES["items"]() {
+        make assigned := sorted("(item['ordinal'] for item in subsystems if item.get('core') == core_id)")
+        if (assigned != list(expected_range)) {
+            make _ := fail(text(core_id) ++ " does not own its exact contiguous subsystem range")
+        }
+    }
+    each _item in graph["items"]() {
+        each dependency in dependencies {
+            if (not (dependency in graph)) {
+                make _ := fail(text(subsystem_id) ++ " references unknown dependency " ++ text(dependency))
+            }
+        }
+    }
+    make visiting := set()
+    make visited := set()
+    craft visit(node) {
+        if (node in visiting) {
+            make _ := fail("dependency cycle detected at " ++ text(node))
+        }
+        if (node in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](node)
+        each dependency in graph[node] {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["remove"](node)
+        make _ := visited["add"](node)
+    }
+
+    each subsystem_id in graph {
+        make _ := visit(subsystem_id)
+    }
+    make registry_header := (((ROOT / "kernel") / "subsystems") / "registry.h")
+    make registry_source := (((ROOT / "kernel") / "subsystems") / "registry.c")
+    if ((not registry_header["is_file"]()) or (not registry_source["is_file"]())) {
+        make _ := fail("runtime registry source/header are missing")
+    }
+    emit "kernel-subsystem validation: PASS (" ++ text(len(subsystems)) ++ " subsystems, " ++ text(len(layers)) ++ " layers, " ++ text(len(visited)) ++ " dependency nodes)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

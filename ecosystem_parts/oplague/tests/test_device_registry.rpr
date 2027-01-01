@@ -1,0 +1,81 @@
+# Converted from Python: tests/test_device_registry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.device_registry import RegistryError, append_snapshot, create_snapshot, load_registry, new_registry, save_registry, snapshot_diff, validate_registry
+# class DeviceRegistryTests(unittest.TestCase)
+craft DeviceRegistryTests__test_round_trip_and_schema_validation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "registry.json")
+    make registry := new_registry()
+    # py-assign: registry['devices'] = [{'instance_id': 'PCI\\A', 'name': 'Adapter'}]
+    vary _tmp_assign := [{"instance_id": "PCI\\A", "name": "Adapter"}]
+    make _ := save_registry(path, registry)
+    make loaded := load_registry(path)
+    make _ := self["assertEqual"](loaded["schema_version"], 1)
+    make _ := self["assertEqual"](loaded["devices"][0]["name"], "Adapter")
+}
+
+craft DeviceRegistryTests__test_duplicate_json_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "bad.json")
+    make _ := path["write_text"]("{\"schema\":\"oplage.device-registry\",\"schema\":\"bad\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(RegistryError, 'duplicate JSON key')
+    make _ := load_registry(path)
+}
+
+craft DeviceRegistryTests__test_duplicate_devices_and_unsupported_versions_are_rejected(self) {
+    vary value := new_registry()
+    # py-assign: value['devices'] = [{'instance_id': 'PCI\\A'}, {'instance_id': 'pci\\a'}]
+    vary _tmp_assign := [{"instance_id": "PCI\\A"}, {"instance_id": "pci\\a"}]
+    # py-with: self.assertRaisesRegex(RegistryError, 'duplicate')
+    make _ := validate_registry(value)
+    change value := new_registry()
+    # py-assign: value['schema_version'] = 2
+    change _tmp_assign := 2
+    # py-with: self.assertRaisesRegex(RegistryError, 'unsupported')
+    make _ := validate_registry(value)
+}
+
+craft DeviceRegistryTests__test_snapshot_identity_is_deterministic_and_append_increments_revision(self) {
+    make snapshot := create_snapshot([{"instance_id": "PCI\\A"}], "baseline", "2026-11-20T00:00:00Z")
+    make again := create_snapshot([{"instance_id": "PCI\\A"}], "baseline", "2026-11-20T00:00:00Z")
+    make _ := self["assertEqual"](snapshot["snapshot_id"], again["snapshot_id"])
+    make registry := append_snapshot(new_registry(), snapshot)
+    make _ := self["assertEqual"](registry["revision"], 1)
+    make _ := self["assertEqual"](registry["devices"][0]["instance_id"], "PCI\\A")
+    # py-with: self.assertRaisesRegex(RegistryError, 'already exists')
+    make _ := append_snapshot(registry, snapshot)
+}
+
+craft DeviceRegistryTests__test_diff_reports_added_removed_changed_and_metric_deltas(self) {
+    make before := create_snapshot([{"instance_id": "PCI\\A", "status": "OK"}, {"instance_id": "USB\\B"}], [{"sha256": ("a" * 64), "version": "1"}], {"health": 0.8}, "before")
+    make after := create_snapshot([{"instance_id": "PCI\\A", "status": "Error"}, {"instance_id": "PCI\\C"}], [{"sha256": ("a" * 64), "version": "2"}, {"sha256": ("b" * 64)}], {"health": 0.5}, "after")
+    make result := snapshot_diff(before, after)
+    make _ := self["assertEqual"](result["totals"]["devices_added"], 1)
+    make _ := self["assertEqual"](result["totals"]["devices_removed"], 1)
+    make _ := self["assertEqual"](result["totals"]["devices_changed"], 1)
+    make _ := self["assertEqual"](result["totals"]["packages_changed"], 1)
+    make _ := self["assertAlmostEqual"](result["metric_deltas"]["health"]["delta"], (-0.3))
+}
+
+craft DeviceRegistryTests__test_symlink_registry_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / "real.json")
+    make _ := target["write_text"](json["dumps"](new_registry()))
+    make link := (Path(directory) / "link.json")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks unavailable")
+    # py-with: self.assertRaisesRegex(RegistryError, 'symbolic link')
+    make _ := load_registry(link)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

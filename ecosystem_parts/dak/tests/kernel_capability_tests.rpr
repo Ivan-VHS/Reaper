@@ -1,0 +1,80 @@
+# DAK capability ledger v1 reference-policy conformance.
+import "dak/kernel/capabilities.rpr" as capabilities
+
+make root_grant := [
+    16, 42, 9, ["write", "observe", "delegate"],
+    0, 4096, 4096, 32, 1000
+]
+make attenuated_grant := [
+    16, 42, 9, ["write"],
+    256, 1024, 256, 8, 900
+]
+make escalated_grant := [
+    16, 42, 9, ["write", "execute"],
+    256, 1024, 128, 4, 800
+]
+assert(capabilities["grant_valid"](root_grant, 1), "kernel root grant is structurally valid")
+assert(capabilities["grant_attenuates"](root_grant, attenuated_grant, 1), "child narrows rights, range, quota and expiry")
+assert(not capabilities["grant_attenuates"](root_grant, escalated_grant, 1), "delegation cannot mint execute authority")
+
+make active_state := [
+    4, 2, attenuated_grant, 192, 7, 3, "active"
+]
+make valid_request := [
+    4, 2, 16, 42, 9, ["write"], 300, 32, 3, 20
+]
+make replay_request := [
+    4, 2, 16, 42, 9, ["write"], 300, 32, 2, 20
+]
+make wrong_generation_request := [
+    4, 3, 16, 42, 9, ["write"], 300, 32, 3, 20
+]
+make out_of_scope_request := [
+    4, 2, 16, 42, 9, ["write"], 1024, 1, 3, 20
+]
+assert(capabilities["admission_decision"](active_state, valid_request) == "reserve-before-effect", "accepted operation must reserve budget first")
+assert(capabilities["admission_decision"](active_state, replay_request) == "deny-replay-or-sequence-gap", "a replayed sequence is denied")
+assert(capabilities["admission_decision"](active_state, wrong_generation_request) == "deny-wrong-principal-generation", "PID reuse cannot inherit an old handle")
+assert(capabilities["admission_decision"](active_state, out_of_scope_request) == "deny-range", "half-open resource ranges are enforced")
+
+assert(capabilities["reservation_terminal"](128, 64, "commit") == ["committed", 64, 0], "commit refunds unused bytes but consumes one operation")
+assert(capabilities["reservation_terminal"](128, 0, "abort") == ["aborted", 128, 1], "abort restores all reserved quota")
+assert(capabilities["epoch_transition"](7, 8) == "invalidate-all-prior-handles-and-tickets", "epoch advance invalidates every prior reference")
+assert(capabilities["epoch_transition"](8, 8) == "deny-stale-epoch", "epoch cannot be reused")
+assert(capabilities["quota_refund"](true, 64, 2) == ["return-escrow", 64, 2], "unused child escrow returns only to a live parent")
+assert(capabilities["quota_refund"](false, 64, 2) == ["discard-expired-lineage", 0, 0], "expired lineage cannot resurrect quota")
+assert(not capabilities["predictive_authority_allowed"](), "prediction cannot mint capabilities")
+
+# Malformed values must fail closed before field access or arithmetic.
+make fractional_quota := [
+    16, 42, 9, ["write"], 0, 4096, 256.5, 8, 900
+]
+make empty_rights := [
+    16, 42, 9, [], 0, 4096, 256, 8, 900
+]
+make non_text_right := [
+    16, 42, 9, ["write", 7], 0, 4096, 256, 8, 900
+]
+make inverted_range := [
+    16, 42, 9, ["write"], 4096, 4096, 256, 8, 900
+]
+assert(not capabilities["grant_valid"](fractional_quota, 1), "fractional quota is rejected")
+assert(not capabilities["grant_valid"](empty_rights, 1), "empty rights cannot authorize a resource")
+assert(not capabilities["grant_valid"](non_text_right, 1), "right identifiers must be text")
+assert(not capabilities["grant_valid"](inverted_range, 1), "empty or inverted half-open ranges are rejected")
+assert(not capabilities["grant_valid"](root_grant, -1), "negative monotonic time is rejected")
+
+make malformed_request := [
+    4, 2, 16, 42, 9, ["write"], 300, -1, 3, 20
+]
+make malformed_sequence := [
+    4, 2, 16, 42, 9, ["write"], 300, 32, 3.25, 20
+]
+make overdrawn_state := [
+    4, 2, attenuated_grant, 257, 7, 3, "active"
+]
+assert(capabilities["admission_decision"](active_state, malformed_request) == "deny-invalid-request", "negative byte length is rejected before range math")
+assert(capabilities["admission_decision"](active_state, malformed_sequence) == "deny-invalid-request", "fractional sequence numbers cannot bypass replay checks")
+assert(capabilities["admission_decision"](overdrawn_state, valid_request) == "deny-invalid-accounting-state", "corrupt counters cannot exceed grant escrow")
+
+emit "DAK_REAPER_CAPABILITY_LEDGER:FAIL-CLOSED-TYPE-BOUNDARIES-PASS"

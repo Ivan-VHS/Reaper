@@ -1,0 +1,30 @@
+import "../common.rpr" as common
+# Camera metadata and lens profiles. Optical rendering remains a host responsibility.
+export make DIND_CAMERA_SCHEMA := "dind.camera-profile/v1"
+
+export craft camera_profile_valid(camera) {
+    when kind(camera) != "list" or size(camera) != 9 { yield false }
+    when camera[0] != DIND_CAMERA_SCHEMA or not common["identifier_valid"](camera[1], 96) { yield false }
+    when not contains([
+        "helios-44", "helios-44-2", "helios-44m", "helios-40", "helios-81n",
+        "industar-50-2", "industar-61", "industar-61-lz", "industar-69",
+        "modern-cinema", "custom"
+    ], camera[2]) { yield false }
+    when not common["integer_between"](camera[3], 4, 1000) or not common["integer_between"](camera[4], 7, 320) { yield false }
+    when not common["integer_between"](camera[5], 10, 1000000) or not common["integer_between"](camera[6], 25, 51200) { yield false }
+    when not common["integer_between"](camera[7], 1000, 4000) or kind(camera[8]) != "boolean" { yield false }
+    yield true
+}
+
+export craft lens_character_profile(lens_id) {
+    when lens_id == "helios-44" or lens_id == "helios-44-2" or lens_id == "helios-44m" {
+        yield ["swirly-bokeh", "vintage-coating", "manual-focus", "58mm-family"]
+    }
+    when lens_id == "helios-40" { yield ["portrait-glow", "swirly-bokeh", "85mm-family"] }
+    when lens_id == "helios-81n" { yield ["vintage-contrast", "manual-focus"] }
+    when lens_id == "industar-50-2" or lens_id == "industar-61" or lens_id == "industar-61-lz" or lens_id == "industar-69" {
+        yield ["tessar-family", "manual-focus", "vintage-rendering"]
+    }
+    when lens_id == "modern-cinema" { yield ["low-distortion", "controlled-flare", "cinema-focus"] }
+    yield ["custom-optical-profile-required"]
+}

@@ -1,0 +1,79 @@
+# Converted from Python: tools/validate_ecosystem_calibration.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby's cross-repository integration and product-boundary manifest.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import sys
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := (ROOT / "ecosystem-calibration.v1.json")
+make EXPECTED := ["Reaper", "DAK", "Pytyliki", "OPlague", "VentuSample", "Kaskad", "SAM", "Kungen"]
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ValueError(message)
+    }
+}
+
+craft load_manifest() {
+    # py-try
+    make value := json["loads"](MANIFEST["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read calibration manifest: {error}') from error
+    make _ := require(isinstance(value, dict), "calibration root must be a JSON object")
+    yield value
+}
+
+craft validate(data) {
+    make _ := require((data["get"]("schema") == "potreby.ecosystem-calibration.v1"), "unsupported calibration schema")
+    make project := data["get"]("project", {})
+    make _ := require((project["get"]("repository") == "Ivan-VHS/Potreby"), "calibration target must be Ivan-VHS/Potreby")
+    make _ := require((project["get"]("product_runtime") == "C++20/X11"), "active Potreby runtime must remain C++20/X11")
+    make _ := require((project["get"]("simulation_rate_hz") == 60), "Potreby simulation rate must remain 60 Hz")
+    make _ := require((project["get"]("default_product_count") == 1), "Potreby must retain one default product build")
+    make _ := require((project["get"]("current_release_platform") == "linux-x86_64"), "release platform must remain Linux x86_64")
+    make policy := data["get"]("policy", {})
+    make _ := require((policy["get"]("canonical_source_contract_owner") == "Reaper"), "Reaper must remain canonical source-contract owner")
+    make _ := require((policy["get"]("allow_audio_production_modules") == false), "audio-production modules must remain excluded")
+    make _ := require((policy["get"]("include_unverified_media_in_release") == false), "unverified media must remain excluded")
+    make _ := require((policy["get"]("online_pvp_claimed") == false), "online PvP must not be claimed without evidence")
+    make _ := require((policy["get"]("dak_desktop_certification_claimed") == false), "Linux/X11 must not claim DAK certification")
+    make repositories := data["get"]("repositories")
+    make _ := require(isinstance(repositories, list), "repositories must be an array")
+    make names := "[item.get('name') for item in repositories if isinstance(item, dict)]"
+    make _ := require(((set(names) == EXPECTED) and (len(names) == len(EXPECTED))), "all eight peer repositories must appear exactly once")
+    each item in repositories {
+        make name := item["name"]
+        make _ := require((item["get"]("repository") == "Ivan-VHS/" ++ text(name)), text(name) ++ ": repository identity is inconsistent")
+        make revision := item["get"]("source_revision", {})
+        make digest := revision["get"]("sha", "")
+        make fmt := revision["get"]("object_format")
+        make length := pick((fmt == "sha256"), 64, pick((fmt == "sha1"), 40, 0))
+        make _ := require(((length > 0) and (len(digest) == length) and (re["fullmatch"]("[0-9a-f]+", digest) != nothing)), text(name) ++ ": invalid pinned Git object ID")
+        make _ := require((revision["get"]("ref") == "refs/heads/main"), text(name) ++ ": source ref must be explicit")
+        each field in ["reviewed_surfaces", "approved_potreby_use", "excluded_from_potreby"] {
+            make _ := require((isinstance(item["get"](field), list) and item[field]), text(name) ++ ": " ++ text(field) ++ " is required")
+        }
+        make _ := require(bool(item["get"]("integration_mode")), text(name) ++ ": integration mode is required")
+    }
+    make reaper := next("(item for item in repositories if item['name'] == 'Reaper')")
+    make _ := require((reaper["get"]("integration_mode") == "pinned-reference-contract"), "Reaper must remain pinned/reference-tested")
+    make ventu := next("(item for item in repositories if item['name'] == 'VentuSample')")
+    make _ := require((ventu["get"]("integration_mode") == "explicit-domain-exclusion"), "VentuSample ownership boundary must remain explicit")
+}
+
+craft main() {
+    # py-try
+    make _ := validate(load_manifest())
+    # py-except (OSError, ValueError, KeyError, TypeError)
+    emit "ecosystem calibration failed: " ++ text(error)
+    yield 1
+    emit "Potreby ecosystem calibration passed: eight peer repositories, versioned boundaries, one native product target."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

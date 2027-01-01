@@ -1,0 +1,117 @@
+# Converted from Python: scripts/rename_os_branding_to_dak.py
+# Target language: Reaper (.rpr)
+
+# Migrate user-facing DAK OS product labels without rewriting peer snapshots.
+#
+# The source portfolio is immutable imported provenance. Technical compatibility
+# identifiers and Reaper's unrelated duck-typing language vocabulary are retained.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCRIPT_PATH := "scripts/rename_os_branding_to_dak.py"
+make WORKFLOW_PATH := ".github/workflows/dak-branding-migration.yml"
+make GENERIC_REAPER_PATHS := ["projects/reaper/reaper/duck.py", "projects/reaper/docs/DUCK_LANGUAGE_PROFILE.md", "projects/reaper/examples/duck_profile.rpr", "projects/reaper/examples/duck_pipeline.rpr", "projects/reaper/examples/data/duck_pipeline_input.json", "projects/reaper/tests/test_duck_profile.py", "projects/reaper/tests/test_duck_pipeline.py"]
+make GENERIC_REAPER_CONTENT := bin_op("BitOr", GENERIC_REAPER_PATHS, ["projects/reaper/reaper/source_profile.py", "projects/reaper/reaper/typecheck.py", "projects/reaper/reaper/runtime.py", "projects/reaper/tests/test_expressive_language.py", "projects/reaper/docs/SYNTAX_RULES_66_TRACEABILITY.md"])
+make PRESERVED_PATH_PREFIXES := ["source-portfolio/", "include/duckos/", "include/duck/", "kernel/include/duckos/", "native/abi/include/duckos/", "federation/", "schemas/"]
+make PRODUCT_LABEL := re["compile"]("(?<![A-Za-z0-9_])(?:Duck\\s+OS|DUCK\\s+OS|Duck|DUCK)(?![A-Za-z0-9_])")
+craft is_preserved_path(path) {
+    make normalized := path["lstrip"]("./")
+    yield any("(normalized.startswith(prefix) for prefix in PRESERVED_PATH_PREFIXES)")
+}
+
+craft rewrite(value) {
+    if generic_reaper {
+        yield value
+    }
+    yield PRODUCT_LABEL["sub"]("lambda match: 'DAK OS' if 'OS' in match.group(0) else 'DAK'", value)
+}
+
+craft git_ls_files() {
+    make raw := subprocess["check_output"](["git", "ls-files", "-z"], ROOT)
+    yield "[path for path in raw.decode('utf-8').split('\\x00') if path]"
+}
+
+craft main() {
+    make tracked := git_ls_files()
+    make renamed := {}
+    each old in sorted(tracked, "lambda path: (path.count('/'), len(path))", true) {
+        if ((old in GENERIC_REAPER_PATHS) or (old in [SCRIPT_PATH, WORKFLOW_PATH]) or is_preserved_path(old)) {
+            # py-assign: renamed[old] = old
+            vary _tmp_assign := old
+            continue
+        }
+        make new := rewrite(old)
+        if (new == old) {
+            # py-assign: renamed[old] = old
+            vary _tmp_assign := old
+            continue
+        }
+        make source := (ROOT / old)
+        make target := (ROOT / new)
+        if (not source["exists"]()) {
+            # py-stmt: raise RuntimeError(f'Tracked source disappeared before rename: {old}')
+        }
+        if target["exists"]() {
+            # py-stmt: raise RuntimeError(f'Rename collision: {old} -> {new}')
+        }
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := source["rename"](target)
+        # py-assign: renamed[old] = new
+        vary _tmp_assign := new
+    }
+    vary edited := 0
+    each _item in renamed["items"]() {
+        if ((old in [SCRIPT_PATH, WORKFLOW_PATH]) or is_preserved_path(old)) {
+            continue
+        }
+        vary path := (ROOT / new)
+        if (not path["is_file"]()) {
+            continue
+        }
+        # py-try
+        make original := path["read_bytes"]()
+        make text := original["decode"]("utf-8")
+        # py-except (UnicodeDecodeError, OSError)
+        continue
+        make updated := rewrite(text, (old in GENERIC_REAPER_CONTENT))
+        if (updated != text) {
+            make _ := path["write_bytes"](updated["encode"]("utf-8"))
+            change edited := (edited + 1)
+        }
+    }
+    make leftovers := []
+    each _item in renamed["items"]() {
+        if ((old in [SCRIPT_PATH, WORKFLOW_PATH]) or is_preserved_path(old)) {
+            continue
+        }
+        vary path := (ROOT / new)
+        if (not path["is_file"]()) {
+            continue
+        }
+        # py-try
+        make data := path["read_bytes"]()["decode"]("utf-8")
+        # py-except (UnicodeDecodeError, OSError)
+        continue
+        if (PRODUCT_LABEL["search"](data) and (not (old in GENERIC_REAPER_CONTENT))) {
+            make _ := leftovers["append"](new)
+        }
+    }
+    if leftovers {
+        emit "Legacy DAK OS product labels remain in:"
+        each item in sorted(set(leftovers))[slice_range(0, 100)] {
+            emit "  " ++ text(item)
+        }
+        yield 2
+    }
+    make changed_paths := sum("(1 for old, new in renamed.items() if old != new)")
+    emit "DAK OS branding migration passed: renamed " ++ text(changed_paths) ++ " tracked paths; updated " ++ text(edited) ++ " text files."
+    emit "Imported source snapshots, compatibility paths and duck-typing terminology were preserved."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

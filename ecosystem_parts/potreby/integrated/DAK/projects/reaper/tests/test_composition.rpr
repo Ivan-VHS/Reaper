@@ -1,0 +1,77 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_composition.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.composition import compose, concat, concat_text, merge_mappings, pipe
+# class SequenceConcatenationTests(unittest.TestCase)
+craft SequenceConcatenationTests__test_concat_preserves_order_and_does_not_mutate_inputs(self) {
+    make left := [1, 2]
+    make right := [3, 4]
+    make _ := self["assertEqual"](concat(left, right), [1, 2, 3, 4])
+    make _ := self["assertEqual"](left, [1, 2])
+}
+
+craft SequenceConcatenationTests__test_concat_empty_parts_and_limit(self) {
+    make _ := self["assertEqual"](concat(), [])
+    make _ := self["assertEqual"](concat([1, 2], 2), [1, 2])
+    # py-with: self.assertRaisesRegex(ValueError, 'max_items')
+    make _ := concat([1], [2], 1)
+}
+
+craft SequenceConcatenationTests__test_concat_rejects_invalid_limit_and_non_iterable(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := concat([1], true)
+    # py-with: self.assertRaises(TypeError)
+    make _ := concat(42)
+}
+
+# class TextConcatenationTests(unittest.TestCase)
+craft TextConcatenationTests__test_text_join_and_separator(self) {
+    make _ := self["assertEqual"](concat_text("Harlem", "Metal", " "), "Harlem Metal")
+    make _ := self["assertEqual"](concat_text(), "")
+}
+
+craft TextConcatenationTests__test_text_limit_and_types(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'max_length')
+    make _ := concat_text("abc", "def", 5)
+    # py-with: self.assertRaises(TypeError)
+    make _ := concat_text("a", 2)
+}
+
+# class MappingCompositionTests(unittest.TestCase)
+craft MappingCompositionTests__test_explicit_conflict_policies(self) {
+    make first := {"a": 1, "b": 2}
+    make second := {"b": 9, "c": 3}
+    make _ := self["assertEqual"](merge_mappings(first, second, "first"), {"a": 1, "b": 2, "c": 3})
+    make _ := self["assertEqual"](merge_mappings(first, second, "last"), {"a": 1, "b": 9, "c": 3})
+    # py-with: self.assertRaisesRegex(ValueError, 'conflict')
+    make _ := merge_mappings(first, second)
+}
+
+craft MappingCompositionTests__test_mapping_limits_and_invalid_policy(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'max_keys')
+    make _ := merge_mappings({"a": 1, "b": 2}, 1)
+    # py-with: self.assertRaises(ValueError)
+    make _ := merge_mappings({}, "silent")
+}
+
+craft MappingCompositionTests__test_function_composition_and_pipeline_order(self) {
+    make double := "lambda value: value * 2"
+    make add_three := "lambda value: value + 3"
+    make _ := self["assertEqual"](compose(double, add_three)(4), 14)
+    make _ := self["assertEqual"](pipe(4, add_three, double), 14)
+    make _ := self["assertEqual"](compose()(9), 9)
+    make _ := self["assertEqual"](pipe(9), 9)
+}
+
+craft MappingCompositionTests__test_function_members_must_be_callable(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := compose("lambda value: value", 7)
+    # py-with: self.assertRaises(TypeError)
+    make _ := pipe(1, nothing)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

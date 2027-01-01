@@ -1,0 +1,13 @@
+# Snapshot: [revision, project_id, checksum, payload_size, status].
+export craft snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when kind(snapshot[0]) != "number" or snapshot[0] < 0 or snapshot[0] % 1 != 0 { yield false }
+    when kind(snapshot[1]) != "text" or kind(snapshot[2]) != "text" { yield false }
+    when kind(snapshot[3]) != "number" or snapshot[3] < 0 { yield false }
+    when snapshot[4] != "complete" and snapshot[4] != "partial" and snapshot[4] != "invalid" { yield false }
+    yield true
+}
+
+export craft recovery_execution_state() {
+    yield ["backend-required", "Atomic writes, journaling, checksum verification and restore transaction."]
+}

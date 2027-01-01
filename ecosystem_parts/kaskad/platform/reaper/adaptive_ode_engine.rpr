@@ -1,0 +1,62 @@
+# Kaskad Adaptive ODE Engine v1
+# Scalar Dormand-Prince 5(4) with embedded error estimation and bounded step control.
+import "numerical_runtime.rpr"
+
+export craft kaskad_numeric_rk45(derivative, start_time, end_time, initial_state, initial_step, absolute_tolerance, relative_tolerance, max_attempts, minimum_step) {
+    assert(is_finite(start_time) and is_finite(end_time) and start_time < end_time, "KAS-ODE-E001: integration interval must be finite and increasing")
+    assert(is_finite(initial_state), "KAS-ODE-E002: initial state must be finite")
+    assert(is_finite(initial_step) and initial_step > 0, "KAS-ODE-E003: initial step must be positive and finite")
+    assert(is_finite(absolute_tolerance) and absolute_tolerance > 0, "KAS-ODE-E004: absolute tolerance must be positive and finite")
+    assert(is_finite(relative_tolerance) and relative_tolerance >= 0, "KAS-ODE-E005: relative tolerance must be finite and nonnegative")
+    assert(kind(max_attempts) == "integer" and max_attempts > 0, "KAS-ODE-E006: attempt limit must be a positive integer")
+    assert(is_finite(minimum_step) and minimum_step > 0 and minimum_step <= initial_step, "KAS-ODE-E007: minimum step is invalid")
+    vary time := start_time
+    vary state := initial_state
+    vary step := initial_step
+    vary accepted := 0
+    vary rejected := 0
+    vary attempts := 0
+    vary last_error := 0
+    vary trajectory := [[time, state]]
+    loop while time < end_time and attempts < max_attempts {
+        vary h := step
+        when time + h > end_time { change h := end_time - time }
+        when h < minimum_step and end_time - time > minimum_step {
+            yield [trajectory, accepted, rejected, false, last_error]
+        }
+        make k1 := derivative(time, state)
+        make k2 := derivative(time + h * (1 / 5), state + h * ((1 / 5) * k1))
+        make k3 := derivative(time + h * (3 / 10), state + h * ((3 / 40) * k1 + (9 / 40) * k2))
+        make k4 := derivative(time + h * (4 / 5), state + h * ((44 / 45) * k1 - (56 / 15) * k2 + (32 / 9) * k3))
+        make k5 := derivative(time + h * (8 / 9), state + h * ((19372 / 6561) * k1 - (25360 / 2187) * k2 + (64448 / 6561) * k3 - (212 / 729) * k4))
+        make k6 := derivative(time + h, state + h * ((9017 / 3168) * k1 - (355 / 33) * k2 + (46732 / 5247) * k3 + (49 / 176) * k4 - (5103 / 18656) * k5))
+        assert(is_finite(k1) and is_finite(k2) and is_finite(k3) and is_finite(k4) and is_finite(k5) and is_finite(k6), "KAS-ODE-E008: derivative returned a non-finite stage")
+        make fifth_order := state + h * ((35 / 384) * k1 + (500 / 1113) * k3 + (125 / 192) * k4 - (2187 / 6784) * k5 + (11 / 84) * k6)
+        make k7 := derivative(time + h, fifth_order)
+        make fourth_order := state + h * ((5179 / 57600) * k1 + (7571 / 16695) * k3 + (393 / 640) * k4 - (92097 / 339200) * k5 + (187 / 2100) * k6 + (1 / 40) * k7)
+        assert(is_finite(fifth_order) and is_finite(fourth_order) and is_finite(k7), "KAS-ODE-E009: solver stage produced a non-finite state")
+        make error_estimate := kaskad_numeric_abs(fifth_order - fourth_order)
+        vary scale := kaskad_numeric_abs(state)
+        when kaskad_numeric_abs(fifth_order) > scale { change scale := kaskad_numeric_abs(fifth_order) }
+        make allowed_error := absolute_tolerance + relative_tolerance * scale
+        change last_error := error_estimate
+        when error_estimate <= allowed_error {
+            change time := time + h
+            change state := fifth_order
+            change trajectory := push(trajectory, [time, state])
+            change accepted := accepted + 1
+        }
+        otherwise {
+            change rejected := rejected + 1
+        }
+        change attempts := attempts + 1
+        vary factor := 5
+        when error_estimate > 0 {
+            change factor := 0.9 * (allowed_error / error_estimate) ** 0.2
+        }
+        when factor < 0.2 { change factor := 0.2 }
+        when factor > 5 { change factor := 5 }
+        change step := h * factor
+    }
+    yield [trajectory, accepted, rejected, time >= end_time, last_error]
+}

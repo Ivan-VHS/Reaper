@@ -1,0 +1,126 @@
+# DIND AI Video v1 — Reaper reference-runtime conformance fixture.
+import "../src/dind_ai_video.rpr" as video
+
+assert(video["supported_fps"](24), "24fps must be accepted")
+assert(video["supported_fps"](60), "60fps must be accepted")
+assert(not video["supported_fps"](29), "unlisted frame rates must be rejected")
+
+make profile := {
+    width: 1920,
+    height: 1080,
+    fps: 24,
+    bit_depth: 10,
+    color_space: "Rec.2020",
+    hdr: true
+}
+assert(video["validate_profile"](profile) == "", "valid HDR profile must pass")
+assert(video["validate_profile"]({width: 1919, height: 1080, fps: 24, bit_depth: 10, color_space: "Rec.2020", hdr: true}) != "",
+    "non-aligned latent dimensions must fail closed")
+
+make windows := video["build_temporal_windows"](200, 96, 24)
+assert(windows[0] == "OK", "temporal windows must be planned")
+assert(size(windows[1]) == 3, "200 frames with a 96/24 window must create three overlapping windows")
+assert(windows[1][0].start_frame == 0 and windows[1][1].start_frame == 72 and windows[1][2].start_frame == 144,
+    "temporal windows must use deterministic overlap stride")
+
+assert(video["frame_seed"](42, 0) == 42, "first frame seed must retain the base seed")
+assert(video["frame_seed"](42, 1) != video["frame_seed"](42, 2), "adjacent frame seeds must be independently derived")
+
+make smooth := video["curve_amount"](0.5, "smoothstep")
+assert(smooth[0] == "OK" and smooth[1] == 0.5, "smoothstep midpoint must be stable")
+make interpolated := video["interpolate_keyframe"]({frame: 0, value: 0}, {frame: 24, value: 48}, 12, "linear")
+assert(interpolated[0] == "OK" and interpolated[1] == 24, "linear keyframe interpolation must be exact")
+
+make attention := video["temporal_attention"]([1, 0], [[1, 0], [0, 1]], [[10, 0], [0, 10]])
+assert(attention[0] == "OK" and attention[1][0] > attention[1][1], "temporal attention must weight the matching key")
+
+make tensor := ["reaper.gpu-render-compute.v1", "fp16", [1920, 1080], ["fp16", 0.5, 0]]
+assert(video["validate_render_tensor"](tensor) == "", "valid FP16 tensor descriptor must pass")
+assert(video["validate_render_target"]([1920, 1080, "rgba16f", 4, "d32f"]) == "",
+    "valid render target descriptor must pass")
+
+make provider := {
+    schema: "dind.ai-video.provider.v1",
+    provider_id: "local-test-provider",
+    model_id: "fictional-video-model-v1",
+    model_hash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    model_family: "video_diffusion",
+    precision: "fp16",
+    precisions: ["fp16", "bf16"],
+    endpoint_ref: "host://test/video",
+    credential_ref: "secret://test/video",
+    capabilities: ["neural_inference", "tensor_operations"],
+    controls: ["image", "pose", "depth", "canny", "optical_flow", "mask", "camera"],
+    max_frames_per_window: 96,
+    max_width: 4096,
+    max_height: 4096,
+    license_ref: "license://fictional-demo",
+    deployment_ref: "deployment://local-test"
+}
+assert(video["validate_provider"](provider) == "", "complete provider descriptor must pass")
+
+make request := {
+    schema: "dind.ai-video.request.v1",
+    project_id: "demo-project",
+    sequence_id: "sequence-01",
+    shot_id: "shot-010",
+    mode: "text_to_video",
+    positive_prompt: "A fictional animated city at sunrise, stable architecture, deliberate camera dolly",
+    negative_prompt: "flicker, identity drift, malformed geometry, duplicate limbs, text artifacts",
+    model_id: provider.model_id,
+    model_family: provider.model_family,
+    precision: "fp16",
+    profile: profile,
+    frame_count: 200,
+    seed: 42,
+    steps: 30,
+    guidance: 6.5,
+    sampler: "dpmpp",
+    identity: {mode: "fictional", consent: true, character_id: "city-guide-v1", anchor_ref: "asset://guide-anchor"},
+    temporal: {
+        window_frames: 96,
+        overlap_frames: 24,
+        anchor_stride: 12,
+        identity_weight: 0.8,
+        motion_weight: 0.7,
+        use_optical_flow: true,
+        use_anchor_frames: true,
+        reuse_context: true
+    },
+    controls: ["image", "pose", "depth", "optical_flow"],
+    lora_refs: ["model://city-style-lora"],
+    reference_assets: ["asset://storyboard-panel-01"],
+    checkpoint_ref: "checkpoint://fictional-video-model-v1",
+    dataset_provenance_ref: "dataset://licensed-training-set-v1",
+    license_ref: "license://fictional-demo",
+    output: {
+        container: "mp4",
+        codec: "av1",
+        color_space: "Rec.2020",
+        bit_depth: 10,
+        watermark_mode: "invisible"
+    }
+}
+assert(video["validate_request"](request, provider) == "", "valid video request must pass all gates")
+
+make job_result := video["build_generation_job"](request, provider)
+assert(job_result[0] == "OK", "valid request must produce a provider job envelope")
+assert(job_result[1].state == "awaiting_provider_host", "job must not pretend inference has started")
+assert(job_result[1].secret_material_included == false, "job must contain secret references, never credentials")
+assert(job_result[1].project_id == request.project_id and job_result[1].shot_id == request.shot_id,
+    "job envelope must retain timeline identity")
+
+make quality_ok := video["validate_quality_metrics"](
+    {temporal_flicker: 0.1, identity_drift: 0.05, motion_residual: 0.12, lpips: 0.2, ssim: 0.94, clip_alignment: 0.9},
+    {max_temporal_flicker: 0.2, max_identity_drift: 0.1, max_motion_residual: 0.2, max_lpips: 0.3, min_ssim: 0.9, min_clip_alignment: 0.8}
+)
+assert(quality_ok == "", "quality values inside project gates must pass")
+
+make missing_consent := video["validate_identity"]({mode: "real_person", consent: false, rights_ref: "rights://performer", anchor_ref: "asset://face"})
+assert(missing_consent != "", "non-fictional identity without consent must be rejected")
+
+make film := video["build_film_plan"]("demo-project", provider, [request])
+assert(film[0] == "OK" and film[1].shot_count == 1, "a one-shot film plan must be valid")
+assert(film[1].state == "planned_not_rendered", "a film plan must not claim that frames were generated")
+
+emit "DIND_AI_VIDEO_V1:PASS"

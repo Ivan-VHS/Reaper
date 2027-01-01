@@ -1,0 +1,6 @@
+# Converted from Python: src/kaskad_core/__init__.py
+# Target language: Reaper (.rpr)
+
+# Kaskad predicate graph and cascade engine, separate from K3 arithmetic.
+# py-import: from .predicates import CascadeConvergenceError, CascadeEngine, CascadeResult, CompiledPlan, DomainDescriptor, DomainError, DomainKind, EdgeKind, GraphEdge, GraphLimits, GraphNode, GraphValidationError, KaskadError, PredicateGraph, compile_graph, validate_graph
+make __all__ := ["CascadeConvergenceError", "CascadeEngine", "CascadeResult", "CompiledPlan", "DomainDescriptor", "DomainError", "DomainKind", "EdgeKind", "GraphEdge", "GraphLimits", "GraphNode", "GraphValidationError", "KaskadError", "PredicateGraph", "compile_graph", "validate_graph"]

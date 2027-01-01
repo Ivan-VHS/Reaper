@@ -1,0 +1,53 @@
+# ПОТРЕБЫ — public Reaper game API.
+# Import this module from a Reaper host instead of binding UI code to engine internals.
+
+import "potreby_data.rpr" as data
+import "potreby_engine.rpr" as engine
+import "potreby_ai.rpr" as ai
+import "potreby_arcade.rpr" as arcade
+
+export craft roster() {
+    yield data["fighter_definitions"]()
+}
+
+export craft arenas() {
+    yield data["stage_definitions"]()
+}
+
+export craft campaign() {
+    yield data["arcade_levels"]()
+}
+
+export craft new_local_match(player_id, opponent_id, stage_id) {
+    yield engine["make_world"](player_id, opponent_id, stage_id)
+}
+
+export craft new_cpu_match(player_id, cpu_id, stage_id) {
+    yield engine["make_world"](player_id, cpu_id, stage_id)
+}
+
+export craft tick_local(world, player1_input, player2_input) {
+    yield engine["step_world"](world, player1_input, player2_input)
+}
+
+export craft tick_cpu(world, human_input, difficulty) {
+    yield ai["step_vs_cpu"](world, human_input, difficulty)
+}
+
+export craft launch_arcade(player_id, level_number) {
+    yield arcade["launch_arcade_level"](player_id, level_number)
+}
+
+# Arcade session row: [world, level_record, difficulty, reward, dialogue].
+export craft tick_arcade(session, human_input) {
+    make world := ai["step_vs_cpu"](session[0], human_input, session[2])
+    yield [world, session[1], session[2], session[3], session[4]]
+}
+
+export craft arcade_completion(session) {
+    yield arcade["arcade_result"](session)
+}
+
+export craft start_next_round(world) {
+    yield engine["next_round"](world)
+}

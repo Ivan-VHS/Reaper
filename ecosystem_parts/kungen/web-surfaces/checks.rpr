@@ -1,0 +1,10 @@
+import "../vendor/Reaper/frameworks/native_ui_web_adapter_v1.rpr" as adapter
+import "product-site-index.rpr" as scene_1
+
+assert(scene_1["validate"](), "web.kungen.product_site scene validates")
+make plan_1 := adapter["render_scene"](scene_1["scene"]())
+assert(plan_1[0], "web.kungen.product_site compiles to Reaper render plan")
+assert(plan_1[1][0] == "reaper.web.render-plan.v1", "web.kungen.product_site uses canonical render-plan schema")
+assert(scene_1["component_count"]() == 29, "KUNGEN scene node count is complete")
+assert(scene_1["action_count"]() == 9, "KUNGEN navigation and package actions are mapped")
+emit "KUNGEN_REAPER_WEB_SURFACES:PASS"

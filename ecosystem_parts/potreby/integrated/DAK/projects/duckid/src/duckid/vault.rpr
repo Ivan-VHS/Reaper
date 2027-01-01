@@ -1,0 +1,106 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/vault.py
+# Target language: Reaper (.rpr)
+
+# OS-backed secret storage. There is intentionally no file fallback.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from duckid.errors import VaultUnavailable
+make _SERVICE_NAME := "DuckID"
+make _PROVIDER_NAME := re["compile"]("^[a-z][a-z0-9-]{0,31}$")
+# class CredentialVault
+# Store provider configuration and credentials in the OS keyring.
+make _SECURE_BACKEND_PREFIXES := ["keyring.backends.Windows", "keyring.backends.macOS", "keyring.backends.SecretService", "keyring.backends.libsecret", "keyring.backends.kwallet"]
+# @classmethod
+craft CredentialVault___is_native_secure_backend(cls, backend) {
+    # py-try
+    make priority := float(backend["priority"])
+    # py-except (AttributeError, TypeError, ValueError)
+    yield false
+    make module_name := type(backend)["__module__"]
+    yield ((priority > 0) and any("(module_name.startswith(prefix) for prefix in cls._SECURE_BACKEND_PREFIXES)"))
+}
+
+craft CredentialVault____init__(self, keyring_module) {
+    # py-assign: self._keyring_module = keyring_module
+    vary _tmp_assign := keyring_module
+}
+
+craft CredentialVault___keyring(self) {
+    if (self["_keyring_module"] != nothing) {
+        yield self["_keyring_module"]
+    }
+    # py-try
+    # py-import: import keyring
+    # py-except ImportError
+    # py-stmt: raise VaultUnavailable("DuckID needs the 'keyring' package. Install the project dependencies.") from exc
+    # py-try
+    make backend := keyring["get_keyring"]()
+    # py-except Exception
+    # py-stmt: raise VaultUnavailable('The operating-system credential store is unavailable. Configure Windows Credential Manager, macOS Keychain, or a Linux Secret Service/KWallet backend.') from exc
+    if (not self["_is_native_secure_backend"](backend)) {
+        # py-stmt: raise VaultUnavailable('DuckID requires a native OS credential backend (Windows Credential Manager, macOS Keychain, Linux Secret Service or KWallet). File-based and plaintext keyring backends are deliberately refused.')
+    }
+    yield keyring
+}
+
+# @staticmethod
+craft CredentialVault___validate_provider(provider) {
+    if ((not isinstance(provider, str)) or (not _PROVIDER_NAME["fullmatch"](provider))) {
+        # py-stmt: raise ValueError('Invalid provider identifier.')
+    }
+    yield provider
+}
+
+craft CredentialVault__check_available(self) {
+    # Fail before a setup flow starts if no secure OS credential store is ready.
+    make _ := self["_keyring"]()
+}
+
+craft CredentialVault__get(self, provider) {
+    change provider := self["_validate_provider"](provider)
+    make keyring := self["_keyring"]()
+    # py-try
+    make raw := keyring["get_password"](_SERVICE_NAME, provider)
+    # py-except Exception
+    # py-stmt: raise VaultUnavailable('Could not read the OS credential store.') from exc
+    if (raw == nothing) {
+        yield nothing
+    }
+    # py-try
+    make value := json["loads"](raw)
+    # py-except (TypeError, json.JSONDecodeError)
+    # py-stmt: raise VaultUnavailable('The stored DuckID record is damaged. Remove it and configure again.') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise VaultUnavailable('The stored DuckID record is invalid.')
+    }
+    yield value
+}
+
+craft CredentialVault__put(self, provider, credential) {
+    change provider := self["_validate_provider"](provider)
+    if ((not isinstance(credential, dict)) or (not credential)) {
+        # py-stmt: raise ValueError('A non-empty credential record is required.')
+    }
+    make keyring := self["_keyring"]()
+    make serialized := json["dumps"](credential, [",", ":"], true)
+    # py-try
+    make _ := keyring["set_password"](_SERVICE_NAME, provider, serialized)
+    # py-except Exception
+    # py-stmt: raise VaultUnavailable('Could not save credentials to the OS credential store.') from exc
+}
+
+craft CredentialVault__delete(self, provider) {
+    change provider := self["_validate_provider"](provider)
+    make keyring := self["_keyring"]()
+    make delete_error := getattr(getattr(keyring, "errors", nothing), "PasswordDeleteError", nothing)
+    # py-try
+    make _ := keyring["delete_password"](_SERVICE_NAME, provider)
+    yield true
+    # py-except Exception
+    if ((delete_error != nothing) and isinstance(exc, delete_error)) {
+        yield false
+    }
+    # py-stmt: raise VaultUnavailable('Could not remove credentials from the OS credential store.') from exc
+}

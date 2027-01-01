@@ -1,0 +1,81 @@
+# Converted from C#: integrated/DAK/projects/orbital-breach/tests/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using OrbitalBreach.Core;
+
+# cs: static void Check(bool condition, string message)
+# cs: {
+    # cs: if (!condition)
+        # cs: throw new InvalidOperationException(message);
+}
+
+# cs: SlotPlan plan = SlotPlan.Default;
+# cs: Check(plan.At(0) == SlotKind.K, "Default plan cell 0 must be K.");
+# cs: Check(plan.At(7) == SlotKind.G, "Default plan cell 7 must be G.");
+# cs: Check(plan.With(1, SlotKind.G).At(1) == SlotKind.G, "Plan editing failed.");
+# cs: Check(plan.With(1, SlotKind.G).At(0) == plan.At(0), "Editing one cell changed another.");
+
+# cs: const ulong seed = 0xBADC0FFEE0DDF00DUL;
+vary first := new Simulation(seed, plan)
+vary second := new Simulation(seed, plan)
+
+# cs: for (int tick = 0; tick < 1800; tick++)
+# cs: {
+    # cs: bool pressed = tick % 53 == 0;
+    # cs: bool held = tick % 53 is >= 0 and < 12;
+    # cs: first.Update(1f / 60f, pressed, held);
+    # cs: second.Update(1f / 60f, pressed, held);
+}
+
+# cs: Check(first.DeterministicHash() == second.DeterministicHash(),
+    # cs: "Same seed + plan + input stream must produce identical state.");
+# cs: Check(first.Replay.Count > 0, "Input recording must be populated.");
+# cs: Check(first.Replay.Seed == seed && first.Replay.Plan == plan,
+    # cs: "Replay metadata does not match the original sector.");
+
+# cs: using var replayStream = new MemoryStream();
+# cs: first.Replay.WriteTo(replayStream);
+# cs: replayStream.Position = 0;
+# cs: ReplayBuffer decoded = ReplayBuffer.ReadFrom(replayStream);
+# cs: Check(decoded.Count == first.Replay.Count, "Replay frame count changed during serialization.");
+# cs: Check(decoded.Seed == seed && decoded.Plan == plan, "Replay header changed during serialization.");
+
+vary replayed := new Simulation(decoded.Seed, decoded.Plan)
+# cs: for (int i = 0; i < decoded.Count; i++)
+# cs: {
+    # cs: Check(decoded.TryGetFrame(i, out ReplayFrame frame), "Replay frame lookup failed.");
+    # cs: replayed.Update(1f / 60f, frame.Pressed, frame.Held);
+}
+# cs: Check(replayed.DeterministicHash() == first.DeterministicHash(),
+    # cs: "Serialized replay did not reproduce the final deterministic state.");
+
+# cs: SlotPlan noTetherPlan = new(
+# cs: [
+    # cs: SlotKind.A, SlotKind.A, SlotKind.A, SlotKind.A,
+    # cs: SlotKind.A, SlotKind.A, SlotKind.A, SlotKind.A
+# cs: ]);
+vary stallRun := new Simulation(0x123456789ABCDEF0UL, noTetherPlan)
+# cs: for (int tick = 0; tick < SlotTables.SectorDurationTicks + 60; tick++)
+    # cs: stallRun.Update(1f / 60f, buttonPressed: false, buttonHeld: false);
+
+# cs: Check(stallRun.StallEntries > 0, "A stalled orbit must activate Gravity Drag.");
+# cs: Check(stallRun.Ship.Radius < 218f, "Gravity Drag must pull the ship inward.");
+# cs: Check(stallRun.Ship.Hull < 100f, "Gravity Drag must damage the hull.");
+
+vary allocationRun := new Simulation(0xA110CA7EUL, plan)
+# cs: for (int tick = 0; tick < 120; tick++)
+    # cs: allocationRun.Update(1f / 60f, buttonPressed: false, buttonHeld: false);
+
+# cs: long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+# cs: for (int tick = 0; tick < 240; tick++)
+    # cs: allocationRun.Update(1f / 60f, buttonPressed: false, buttonHeld: false);
+# cs: long hotLoopBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+# cs: Check(hotLoopBytes == 0, $"Core fixed-tick loop allocated {hotLoopBytes} bytes after warm-up.");
+
+vary rngA := new SeedRng(seed)
+vary rngB := new SeedRng(seed)
+# cs: for (int i = 0; i < 128; i++)
+    # cs: Check(rngA.NextUInt64() == rngB.NextUInt64(), "SeedRng must be reproducible.");
+
+emit "ORBITAL_BREACH_CORE_TESTS:PASS"
+emit $"seed={seed:X16} replayFrames={decoded.Count} hash={first.DeterministicHash():X16}"

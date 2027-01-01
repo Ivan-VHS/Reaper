@@ -1,0 +1,336 @@
+# Converted from C#: source-portfolio/VentuSample/engines/Ventu.MusicEngine/Audio/TrackRenderer.cs
+# Target language: Reaper (.rpr)
+
+# cs: using Ventu.MusicEngine.Composition;
+# cs: using Ventu.MusicEngine.Core;
+
+# cs: namespace Ventu.MusicEngine.Audio;
+
+# cs: public sealed class RenderedSong
+# cs: {
+    # cs: public required int SampleRate { get; init; }
+    # cs: public required int Frames { get; init; }
+    # cs: public required IReadOnlyDictionary<string, float[]> Stems { get; init; }
+    # cs: public required float[] MasterInterleaved { get; init; }
+    # cs: public required double Peak { get; init; }
+    # cs: public double DurationSeconds => (double)Frames / SampleRate;
+}
+
+# cs: public static class TrackRenderer
+# cs: {
+    # cs: private const double Tau = Math.PI * 2.0;
+
+    craft Render(plan, seed, ceilingDbfs) {
+    # cs: {
+        vary framesPerBeat := plan.SampleRate * 60.0 / plan.TempoBpm
+        vary frames := checked((int)Math.Ceiling(plan.TotalBeats * framesPerBeat))
+        vary stems := new Dictionary<string, float[]>(StringComparer.Ordinal)
+        # cs: {
+            # cs: ["drums"] = new float[frames],
+            # cs: ["bass"] = new float[frames],
+            # cs: ["harmony"] = new float[frames],
+            # cs: ["lead"] = new float[frames]
+        }
+        # cs: if (plan.VocalSyllables.Count > 0)
+            # cs: stems["vocals"] = new float[frames];
+
+        vary noise := new SeededRandom(seed ^ 0x51A7)
+        # cs: RenderDrums(stems["drums"], plan, framesPerBeat, noise);
+        # cs: RenderNotes(stems["bass"], plan.BassNotes, plan.SampleRate, framesPerBeat, "bass");
+        # cs: RenderNotes(stems["harmony"], plan.ChordNotes, plan.SampleRate, framesPerBeat, "harmony");
+        # cs: RenderNotes(stems["lead"], plan.LeadNotes, plan.SampleRate, framesPerBeat, "lead");
+        # cs: if (stems.TryGetValue("vocals", out var vocalStem))
+            # cs: RenderVocals(vocalStem, plan, framesPerBeat, noise);
+
+        vary master := Mix(stems, plan.SampleRate, frames, ceilingDbfs)
+        vary peak := 0.0
+        # cs: foreach (var sample in master)
+            # cs: peak = Math.Max(peak, Math.Abs((double)sample));
+
+        yield new RenderedSong
+        # cs: {
+            # cs: SampleRate = plan.SampleRate,
+            # cs: Frames = frames,
+            # cs: Stems = stems,
+            # cs: MasterInterleaved = master,
+            # cs: Peak = peak
+        }
+    }
+
+    # cs: private static void RenderDrums(float[] output, SongPlan plan,
+        # cs: double framesPerBeat, SeededRandom random)
+    # cs: {
+        # cs: foreach (var hit in plan.DrumHits)
+        # cs: {
+            vary start := (int)Math.Round(hit.StartBeat * framesPerBeat)
+            # cs: if ((uint)start >= (uint)output.Length) continue;
+            vary amplitude := hit.Velocity / 127.0 * 0.82
+            vary lengthSeconds := hit.Kind switch
+            # cs: {
+                # cs: "kick" => 0.52,
+                # cs: "snare" or "clap" => 0.34,
+                # cs: "crash" => 0.95,
+                # cs: "openhat" => 0.32,
+                # cs: _ => 0.13
+            }
+            vary length := Math.Min(output.Length - start,
+                # cs: Math.Max(1, (int)(lengthSeconds * plan.SampleRate)));
+            vary phase := 0.0
+            vary previousNoise := 0.0
+            # cs: for (var index = 0; index < length; index++)
+            # cs: {
+                vary time := (double)index / plan.SampleRate
+                vary value := hit.Kind switch
+                # cs: {
+                    # cs: "kick" => KickSample(time, ref phase, random, plan.SampleRate),
+                    # cs: "snare" => SnareSample(time, random, ref previousNoise),
+                    # cs: "clap" => ClapSample(time, random),
+                    # cs: "crash" => HatSample(time, random, true),
+                    # cs: "openhat" => HatSample(time, random, false) * 0.72,
+                    # cs: _ => HatSample(time, random, false) * 0.55
+                }
+                # cs: output[start + index] += (float)(value * amplitude);
+            }
+        }
+    }
+
+    craft KickSample(time, double, random, sampleRate) {
+    # cs: {
+        vary frequency := 42.0 + 112.0 * Math.Exp(-time * 24.0)
+        # cs: phase += Tau * frequency / sampleRate;
+        vary body := Math.Sin(phase) * Math.Exp(-time * 8.6)
+        vary click := time < 0.012 ? (random.NextDouble() * 2.0 - 1.0) *
+                    # cs: (1.0 - time / 0.012) * 0.18 : 0.0;
+        yield body * 0.92 + click
+    }
+
+    craft SnareSample(time, random, double) {
+    # cs: {
+        vary noise := random.NextDouble() * 2.0 - 1.0
+        vary highPassed := noise - previousNoise * 0.72
+        # cs: previousNoise = noise;
+        vary body := Math.Sin(Tau * 185.0 * time) * Math.Exp(-time * 17.0) * 0.34
+        yield highPassed * Math.Exp(-time * 20.0) * 0.64 + body
+    }
+
+    craft ClapSample(time, random) {
+    # cs: {
+        vary burst := Math.Sin(Tau * 1400.0 * time) * 0.08
+        vary noise := random.NextDouble() * 2.0 - 1.0
+        vary envelope := Math.Exp(-time * 18.0)
+        vary flam := Math.Exp(-Math.Pow((time - 0.028) * 190.0, 2.0))
+        yield (noise * 0.55 + burst) * envelope * (0.65 + flam)
+    }
+
+    craft HatSample(time, random, longDecay) {
+    # cs: {
+        vary noise := random.NextDouble() * 2.0 - 1.0
+        vary decay := longDecay ? 5.4 : 28.0
+        vary envelope := Math.Exp(-time * decay)
+        vary shimmer := Math.Sin(Tau * 7800.0 * time) * 0.16
+        yield (noise * 0.77 + shimmer) * envelope
+    }
+
+    # cs: private static void RenderNotes(float[] output, IReadOnlyList<MusicNoteEvent> notes,
+        # cs: int sampleRate, double framesPerBeat, string voice)
+    # cs: {
+        # cs: foreach (var note in notes)
+        # cs: {
+            vary start := (int)Math.Round(note.StartBeat * framesPerBeat)
+            # cs: if ((uint)start >= (uint)output.Length) continue;
+            vary duration := Math.Max(0.06, note.DurationBeats * framesPerBeat / sampleRate)
+            vary length := Math.Min(output.Length - start, (int)(duration * sampleRate))
+            vary frequency := 440.0 * Math.Pow(2.0, (note.MidiNote - 69) / 12.0)
+            vary velocity := note.Velocity / 127.0
+            vary phaseA := 0.0
+            vary phaseB := 0.0
+            vary phaseC := 0.0
+            # cs: for (var index = 0; index < length; index++)
+            # cs: {
+                vary time := (double)index / sampleRate
+                vary envelope := Envelope(time, duration, voice)
+                vary modulation := 1.0 + 0.0018 * Math.Sin(Tau * 0.31 * time)
+                vary value := voice switch
+                # cs: {
+                    # cs: "bass" => BassWave(frequency, time, sampleRate, ref phaseA, ref phaseB),
+                    # cs: "harmony" => PadWave(frequency, time, sampleRate,
+                        # cs: ref phaseA, ref phaseB, ref phaseC),
+                    # cs: _ => PluckWave(frequency, time, sampleRate,
+                        # cs: ref phaseA, ref phaseB, ref phaseC)
+                }
+                # cs: output[start + index] += (float)(value * envelope * velocity *
+                    # cs: modulation * (voice == "harmony" ? 0.17 : 0.42));
+            }
+        }
+    }
+
+    craft Envelope(time, duration, voice) {
+    # cs: {
+        vary attack := voice switch { "harmony" => 0.075, "bass" => 0.012, _ => 0.004 }
+        vary release := voice switch { "harmony" => 0.26, "bass" => 0.12, _ => 0.16 }
+        vary attackGain := Math.Min(1.0, time / attack)
+        vary releaseStart := Math.Max(0.0, duration - release)
+        vary releaseGain := time > releaseStart
+            # cs: ? Math.Clamp((duration - time) / release, 0.0, 1.0) : 1.0;
+        yield attackGain * releaseGain
+    }
+
+    # cs: private static double BassWave(double frequency, double time, int sampleRate,
+        # cs: ref double phaseA, ref double phaseB)
+    # cs: {
+        # cs: phaseA += Tau * frequency / sampleRate;
+        # cs: phaseB += Tau * frequency * 2.003 / sampleRate;
+        vary fundamental := Math.Sin(phaseA)
+        vary harmonic := Math.Sin(phaseB) * 0.21
+        yield Math.Tanh((fundamental + harmonic) * 1.28)
+    }
+
+    # cs: private static double PadWave(double frequency, double time, int sampleRate,
+        # cs: ref double phaseA, ref double phaseB, ref double phaseC)
+    # cs: {
+        # cs: phaseA += Tau * frequency / sampleRate;
+        # cs: phaseB += Tau * frequency * 1.003 / sampleRate;
+        # cs: phaseC += Tau * frequency * 0.997 / sampleRate;
+        vary slowMotion := 0.92 + 0.08 * Math.Sin(Tau * 0.17 * time)
+        yield (Math.Sin(phaseA) * 0.52 +
+                # cs: Math.Sin(phaseB) * 0.25 +
+                # cs: Math.Sin(phaseC) * 0.23) * slowMotion;
+    }
+
+    # cs: private static double PluckWave(double frequency, double time, int sampleRate,
+        # cs: ref double phaseA, ref double phaseB, ref double phaseC)
+    # cs: {
+        # cs: phaseA += Tau * frequency / sampleRate;
+        # cs: phaseB += Tau * frequency * 2.01 / sampleRate;
+        # cs: phaseC += Tau * frequency * 3.98 / sampleRate;
+        yield Math.Sin(phaseA) * 0.68 + Math.Sin(phaseB) * 0.22 +
+               # cs: Math.Sin(phaseC) * 0.10;
+    }
+
+    # cs: private static void RenderVocals(float[] output, SongPlan plan,
+        # cs: double framesPerBeat, SeededRandom random)
+    # cs: {
+        # cs: foreach (var syllable in plan.VocalSyllables)
+        # cs: {
+            vary start := (int)Math.Round(syllable.StartBeat * framesPerBeat)
+            # cs: if ((uint)start >= (uint)output.Length) continue;
+            vary duration := Math.Max(0.12, syllable.DurationBeats * framesPerBeat /
+                                    # cs: plan.SampleRate);
+            vary length := Math.Min(output.Length - start, (int)(duration * plan.SampleRate))
+            vary frequency := 440.0 * Math.Pow(2.0, (syllable.MidiNote - 69) / 12.0)
+            # cs: var (f1, f2, f3) = Formants(syllable.Vowel);
+            vary amplitude := syllable.Velocity / 127.0 * 0.40
+
+            # cs: for (var index = 0; index < length; index++)
+            # cs: {
+                vary time := (double)index / plan.SampleRate
+                vary attack := Math.Min(1.0, time / 0.035)
+                vary release := Math.Clamp((duration - time) / 0.10, 0.0, 1.0)
+                vary breath := time < 0.035
+                    # cs: ? (random.NextDouble() * 2.0 - 1.0) * (1.0 - time / 0.035) * 0.11
+                    # cs: : 0.0;
+                vary harmonic := 0.0
+                vary maxHarmonics := Math.Min(28, (int)(plan.SampleRate / (2.0 * frequency)))
+                # cs: for (var partial = 1; partial <= maxHarmonics; partial++)
+                # cs: {
+                    vary partialFrequency := frequency * partial
+                    vary spectralWeight := 
+                        # cs: Gaussian(partialFrequency, f1, 125.0) * 1.0 +
+                        # cs: Gaussian(partialFrequency, f2, 210.0) * 0.72 +
+                        # cs: Gaussian(partialFrequency, f3, 310.0) * 0.32;
+                    # cs: harmonic += Math.Sin(Tau * partialFrequency * time) *
+                                # cs: spectralWeight / Math.Pow(partial, 0.72);
+                }
+                # cs: output[start + index] += (float)((harmonic * 0.42 + breath) *
+                    # cs: attack * release * amplitude);
+            }
+        }
+    }
+
+    craft Gaussian(frequency, center, width) {
+    # cs: {
+        vary distance := (frequency - center) / width
+        yield Math.Exp(-0.5 * distance * distance)
+    }
+
+    # cs: private static (double F1, double F2, double F3) Formants(char vowel) => char.ToLowerInvariant(vowel) switch
+    # cs: {
+        # cs: 'e' or 'е' or 'э' => (530, 1840, 2480),
+        # cs: 'i' or 'и' or 'ы' => (300, 2200, 2960),
+        # cs: 'o' or 'о' => (570, 840, 2410),
+        # cs: 'u' or 'у' => (440, 1020, 2240),
+        # cs: 'a' or 'а' => (730, 1090, 2440),
+        # cs: 'я' => (650, 1650, 2500),
+        # cs: 'ю' => (420, 1100, 2200),
+        # cs: _ => (700, 1200, 2600)
+    }
+
+    # cs: private static float[] Mix(
+        # cs: IReadOnlyDictionary<string, float[]> stems, int sampleRate, int frames,
+        # cs: double ceilingDbfs)
+    # cs: {
+        vary left := new float[frames]
+        vary right := new float[frames]
+        vary roomSend := new float[frames]
+        vary gains := new Dictionary<string, double>(StringComparer.Ordinal)
+        # cs: {
+            # cs: ["drums"] = 0.82,
+            # cs: ["bass"] = 0.75,
+            # cs: ["harmony"] = 0.48,
+            # cs: ["lead"] = 0.38,
+            # cs: ["vocals"] = 0.72
+        }
+        vary pans := new Dictionary<string, double>(StringComparer.Ordinal)
+        # cs: {
+            # cs: ["drums"] = 0.0,
+            # cs: ["bass"] = 0.0,
+            # cs: ["harmony"] = -0.12,
+            # cs: ["lead"] = 0.16,
+            # cs: ["vocals"] = 0.0
+        }
+
+        # cs: foreach (var (name, stem) in stems)
+        # cs: {
+            vary gain := gains.GetValueOrDefault(name, 0.4)
+            vary pan := pans.GetValueOrDefault(name, 0.0)
+            vary leftGain := Math.Sqrt((1.0 - pan) * 0.5) * 1.4142
+            vary rightGain := Math.Sqrt((1.0 + pan) * 0.5) * 1.4142
+            # cs: for (var frame = 0; frame < frames; frame++)
+            # cs: {
+                vary sample := stem[frame] * gain
+                # cs: left[frame] += (float)(sample * leftGain);
+                # cs: right[frame] += (float)(sample * rightGain);
+                # cs: if (name is "harmony" or "lead" or "vocals")
+                    # cs: roomSend[frame] += (float)(sample * 0.18);
+            }
+        }
+
+        vary delayFrames := Math.Max(1, (int)(sampleRate * 0.173))
+        vary delayLine := new float[delayFrames]
+        # cs: for (var frame = 0; frame < frames; frame++)
+        # cs: {
+            vary delayed := delayLine[frame % delayFrames]
+            # cs: delayLine[frame % delayFrames] = roomSend[frame] + delayed * 0.22f;
+            # cs: left[frame] += delayed * 0.15f;
+            # cs: right[frame] += delayed * 0.13f;
+        }
+
+        vary peak := 0.0
+        # cs: for (var frame = 0; frame < frames; frame++)
+            # cs: peak = Math.Max(peak, Math.Max(Math.Abs(left[frame]), Math.Abs(right[frame])));
+        # cs: if (peak < 1.0e-9) throw new InvalidOperationException("The composition rendered silence.");
+
+        vary ceiling := Math.Pow(10.0, ceilingDbfs / 20.0)
+        vary gainToCeiling := Math.Min(4.0, ceiling / peak)
+        vary result := new float[frames * 2]
+        # cs: for (var frame = 0; frame < frames; frame++)
+        # cs: {
+            vary l := left[frame] * gainToCeiling
+            vary r := right[frame] * gainToCeiling
+            # cs: result[frame * 2] = (float)Math.Tanh(l * 1.04) ;
+            # cs: result[frame * 2 + 1] = (float)Math.Tanh(r * 1.04);
+        }
+        yield result
+    }
+}
+}}}}}}}

@@ -1,0 +1,60 @@
+# Converted from Python: tests/test_research_store.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import pytest
+# py-import: from kaskad_k3.research_ledger import ResearchLedger
+# py-import: from kaskad_k3.research_store import ResearchStoreError, load_ledger, save_ledger
+make STAMP := "2026-12-30T10:00:00Z"
+make SOURCE_HASH := ("a" * 64)
+craft populated_ledger() {
+    make ledger := ResearchLedger()
+    make _ := ledger["add_hypothesis"]("k3.claim.example", "A sample statement whose status is explicitly reviewed.", "Finite test domain only.", STAMP)
+    make _ := ledger["add_evidence"]("k3.evidence.example", "k3.claim.example", "supports", "source.fixture", SOURCE_HASH, "method.exact-enumeration", STAMP, "simulated", 0.0)
+    make _ := ledger["review_hypothesis"]("k3.claim.example", "contested", "The evidence is limited to the declared finite domain.", STAMP)
+    make _ := ledger["add_sample_assessment"]("sample.fixture", "protocol.fixture", "INDETERMINATE", STAMP, {"coverage": 0.75, "mismatch_count": 1}, SOURCE_HASH)
+    yield ledger
+}
+
+craft test_save_and_replay_preserves_all_records_and_chain(tmp_path) {
+    make expected := populated_ledger()
+    make path := (tmp_path / "research-ledger.v1.json")
+    make receipt := save_ledger(expected, path)
+    make actual := load_ledger(path)
+    # py-stmt: assert receipt['chain_verified'] is True
+    # py-stmt: assert receipt['event_count'] == 4
+    # py-stmt: assert actual.verify_chain()
+    # py-stmt: assert actual.snapshot() == expected.snapshot()
+    # py-stmt: assert actual.hypotheses['k3.claim.example'].status == 'contested'
+    # py-stmt: assert actual.samples['sample.fixture'].scope == 'research_sample_quality_only'
+}
+
+craft test_tampered_event_is_rejected_without_replaying_as_valid(tmp_path) {
+    make path := (tmp_path / "research-ledger.v1.json")
+    make _ := save_ledger(populated_ledger(), path)
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: payload['events'][0]['payload']['statement'] = 'tampered'
+    vary _tmp_assign := "tampered"
+    make _ := path["write_text"](json["dumps"](payload), "utf-8")
+    # py-with: pytest.raises(ResearchStoreError, match='does not match its replayed')
+    make _ := load_ledger(path)
+}
+
+craft test_unknown_event_type_is_rejected(tmp_path) {
+    make path := (tmp_path / "research-ledger.v1.json")
+    make _ := save_ledger(populated_ledger(), path)
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: payload['events'][0]['event_type'] = 'hypothesis.promoted'
+    vary _tmp_assign := "hypothesis.promoted"
+    make _ := path["write_text"](json["dumps"](payload), "utf-8")
+    # py-with: pytest.raises(ResearchStoreError, match='Unknown research ledger event type')
+    make _ := load_ledger(path)
+}
+
+craft test_missing_store_starts_with_empty_verified_ledger(tmp_path) {
+    make ledger := load_ledger((tmp_path / "not-created.json"))
+    # py-stmt: assert ledger.verify_chain()
+    # py-stmt: assert ledger.snapshot()['events'] == []
+}

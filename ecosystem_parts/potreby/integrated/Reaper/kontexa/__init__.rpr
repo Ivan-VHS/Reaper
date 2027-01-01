@@ -1,0 +1,7 @@
+# Converted from Python: integrated/Reaper/kontexa/__init__.py
+# Target language: Reaper (.rpr)
+
+# Kontexa — context-preserving translation workspace.
+make __version__ := "0.2.0"
+# py-import: from .engine import MAX_DOCUMENT_CHARS, analyze_document, translate_document
+make __all__ := ["MAX_DOCUMENT_CHARS", "analyze_document", "translate_document", "__version__"]

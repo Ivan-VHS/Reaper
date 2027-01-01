@@ -1,0 +1,51 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.mobile-dak-index", "DAK ANTHEM", "mobile", 360, 720, "dak-noir-yellow", "tabs",
+        [
+            ["p.mobile.dak.index.root", "", "window", "root", "DAK ANTHEM", "", "visible", 0, "p.mobile.dak.index.session"],
+            ["p.mobile.dak.index.header", "p.mobile.dak.index.root", "header", "topbar", "DAK ANTHEM", "", "visible", 0, ""],
+            ["p.mobile.dak.index.main", "p.mobile.dak.index.root", "workspace_grid", "content", "Content area for DAK ANTHEM", "", "visible", 0, ""],
+            ["p.mobile.dak.index.heading.1", "p.mobile.dak.index.main", "article", "primary", "COMMAND /", "", "visible", 0, ""],
+            ["p.mobile.dak.index.heading.2", "p.mobile.dak.index.main", "article", "secondary", "Command surfaces", "", "visible", 0, ""],
+            ["p.mobile.dak.index.heading.3", "p.mobile.dak.index.main", "article", "secondary", "Local workspace", "", "visible", 0, ""],
+            ["p.mobile.dak.index.heading.4", "p.mobile.dak.index.main", "article", "secondary", "App library .", "", "visible", 0, ""],
+            ["p.mobile.dak.index.heading.5", "p.mobile.dak.index.main", "article", "secondary", "Control .", "", "visible", 0, ""],
+            ["p.mobile.dak.index.control.1", "p.mobile.dak.index.main", "button", "toolbar", "IV", "p.mobile.dak.index.action.1", "visible", 1, ""],
+            ["p.mobile.dak.index.control.2", "p.mobile.dak.index.main", "button", "toolbar", "All modules ↗", "p.mobile.dak.index.action.2", "visible", 2, ""],
+            ["p.mobile.dak.index.control.3", "p.mobile.dak.index.main", "button", "toolbar", "⌘ Command System", "p.mobile.dak.index.action.3", "visible", 3, ""],
+            ["p.mobile.dak.index.control.4", "p.mobile.dak.index.main", "button", "toolbar", "▤ Archive Files", "p.mobile.dak.index.action.4", "visible", 4, ""],
+            ["p.mobile.dak.index.control.5", "p.mobile.dak.index.main", "button", "toolbar", "◎ Evidence Analysis", "p.mobile.dak.index.action.5", "visible", 5, ""],
+            ["p.mobile.dak.index.control.6", "p.mobile.dak.index.main", "button", "toolbar", ">_ Terminal Developer", "p.mobile.dak.index.action.6", "visible", 6, ""],
+            ["p.mobile.dak.index.control.7", "p.mobile.dak.index.main", "text_input", "primary", "input", "p.mobile.dak.index.action.7", "visible", 7, ""],
+            ["p.mobile.dak.index.control.8", "p.mobile.dak.index.main", "button", "toolbar", "← Workspace", "p.mobile.dak.index.action.8", "visible", 8, ""],
+            ["p.mobile.dak.index.control.9", "p.mobile.dak.index.main", "button", "toolbar", "button", "p.mobile.dak.index.action.9", "visible", 9, ""],
+            ["p.mobile.dak.index.control.10", "p.mobile.dak.index.main", "button", "toolbar", "⌂ Home", "p.mobile.dak.index.action.10", "visible", 10, ""],
+            ["p.mobile.dak.index.control.11", "p.mobile.dak.index.main", "button", "toolbar", "▦ Apps", "p.mobile.dak.index.action.11", "visible", 11, ""],
+            ["p.mobile.dak.index.control.12", "p.mobile.dak.index.main", "button", "toolbar", "⚙ Control", "p.mobile.dak.index.action.12", "visible", 12, ""]
+        ],
+        [
+            ["p.mobile.dak.index.action.1", "command", "ui.write", false, "", "p.mobile.dak.index.control.1"],
+            ["p.mobile.dak.index.action.2", "command", "ui.write", false, "", "p.mobile.dak.index.control.2"],
+            ["p.mobile.dak.index.action.3", "command", "ui.write", false, "", "p.mobile.dak.index.control.3"],
+            ["p.mobile.dak.index.action.4", "command", "ui.write", false, "", "p.mobile.dak.index.control.4"],
+            ["p.mobile.dak.index.action.5", "command", "ui.write", false, "", "p.mobile.dak.index.control.5"],
+            ["p.mobile.dak.index.action.6", "command", "ui.write", false, "", "p.mobile.dak.index.control.6"],
+            ["p.mobile.dak.index.action.7", "adjust", "ui.write", false, "", "p.mobile.dak.index.control.7"],
+            ["p.mobile.dak.index.action.8", "command", "ui.write", false, "", "p.mobile.dak.index.control.8"],
+            ["p.mobile.dak.index.action.9", "command", "ui.write", false, "", "p.mobile.dak.index.control.9"],
+            ["p.mobile.dak.index.action.10", "command", "ui.write", false, "", "p.mobile.dak.index.control.10"],
+            ["p.mobile.dak.index.action.11", "command", "ui.write", false, "", "p.mobile.dak.index.control.11"],
+            ["p.mobile.dak.index.action.12", "command", "ui.write", false, "", "p.mobile.dak.index.control.12"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "mobile-dak/index.html", "20e03539c39ee64ecde1df7e775df7cfb7df0977", "DAK ANTHEM"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

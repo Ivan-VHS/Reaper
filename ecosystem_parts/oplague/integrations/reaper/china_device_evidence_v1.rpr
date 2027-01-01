@@ -1,0 +1,83 @@
+# OPlague China device and driver evidence profile v1.
+# Inspection remains local and read-only; this module never installs, removes or loads drivers.
+export craft opl_cn_profile() { yield {"locale":"zh-CN","timezone":"Asia/Shanghai","encoding":"UTF-8","region":"CN","mode":"offline-first","inspection":"read-only"} }
+export craft opl_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft opl_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft opl_cn_vendor_label(raw_name, translation_available) {
+    when kind(raw_name) != "text" or size(trim(raw_name)) == 0 { yield "未知厂商 / Unknown vendor" }
+    when translation_available == true { yield raw_name }
+    yield raw_name
+}
+export craft opl_cn_hardware_id_valid(raw_id, normalized_id, source_retained) {
+    yield kind(raw_id) == "text" and size(raw_id) >= 3 and kind(normalized_id) == "text" and size(normalized_id) >= 3 and source_retained == true
+}
+export craft opl_cn_identity_confidence(exact_hardware_id, compatible_id, name_only) {
+    when exact_hardware_id == true { yield "exact-evidence" }
+    when compatible_id == true { yield "candidate-match" }
+    when name_only == true { yield "unverified-name-only" }
+    yield "unknown"
+}
+export craft opl_cn_signature_state(state) {
+    when state == "valid" or state == "invalid" or state == "unknown" or state == "not-present" { yield state }
+    yield "invalid-state"
+}
+export craft opl_cn_signature_gate(source_present, signature_valid, publisher_known, digest_valid) {
+    yield source_present == true and signature_valid == true and publisher_known == true and digest_valid == true
+}
+export craft opl_cn_driver_action_allowed(action) { yield action == "inspect" or action == "compare" or action == "report-preview" }
+export craft opl_cn_host_mutation_denied(action) {
+    when action == "install" or action == "remove" or action == "update" or action == "load" or action == "firmware-write" { yield true }
+    yield false
+}
+export craft opl_cn_package_import(local_only, archive_bounded, traversal_free, manifest_valid, digest_valid) {
+    yield local_only == true and archive_bounded == true and traversal_free == true and manifest_valid == true and digest_valid == true
+}
+export craft opl_cn_archive_limits(bytes, maximum_bytes, entries, maximum_entries) {
+    yield bytes > 0 and maximum_bytes > 0 and bytes <= maximum_bytes and entries > 0 and entries <= maximum_entries
+}
+export craft opl_cn_mirror_admission(configured, tls_valid, allowlisted, selected_by_user) {
+    yield configured == true and tls_valid == true and allowlisted == true and selected_by_user == true
+}
+export craft opl_cn_region_source(source_region, user_selected) {
+    when user_selected != true { yield "region-unspecified" }
+    when source_region == "CN" or source_region == "GLOBAL" { yield source_region }
+    yield "region-unknown"
+}
+export craft opl_cn_evidence_freshness(age_hours, maximum_hours) {
+    yield age_hours >= 0 and maximum_hours > 0 and age_hours <= maximum_hours
+}
+export craft opl_cn_comparison_result(exact_id_match, signature_match, version_match, os_build_match) {
+    when exact_id_match != true { yield "candidate-only" }
+    when signature_match != true or version_match != true or os_build_match != true { yield "incomplete-evidence" }
+    yield "evidence-aligned-not-compatibility-certified"
+}
+export craft opl_cn_report_redaction(personal_data_present, redaction_passed) {
+    yield personal_data_present == false or redaction_passed == true
+}
+export craft opl_cn_report_export(consent, local_destination, redacted, provenance_complete) {
+    yield consent == true and local_destination == true and redacted == true and provenance_complete == true
+}
+export craft opl_cn_retention_allowed(consent, age_days, maximum_days, deletion_requested) {
+    yield consent == true and age_days >= 0 and maximum_days > 0 and age_days <= maximum_days and deletion_requested == false
+}
+export craft opl_cn_audit_receipt(source_hash, inspector_version, timestamp_present, actor_present) {
+    yield kind(source_hash) == "text" and size(source_hash) >= 32 and kind(inspector_version) == "text" and timestamp_present == true and actor_present == true
+}
+export craft opl_cn_network_policy(explicit_opt_in, host_allowlisted, tls_valid, timeout_bounded) {
+    yield explicit_opt_in == true and host_allowlisted == true and tls_valid == true and timeout_bounded == true
+}
+export craft opl_cn_unknown_state_policy(state_known) {
+    when state_known == true { yield "continue-with-evidence" }
+    yield "fail-closed-unknown"
+}
+export craft opl_cn_search_query_valid(query) {
+    yield kind(query) == "text" and size(trim(query)) >= 2 and size(query) <= 160
+}
+export craft opl_cn_localization_fallback(zh_available, en_available) {
+    when zh_available == true { yield "zh-CN" }
+    when en_available == true { yield "en-US" }
+    yield "stable-code"
+}
+export craft opl_cn_release_gate(tests_passed, signatures_checked, source_pinned, evidence_reviewed) {
+    yield tests_passed == true and signatures_checked == true and source_pinned == true and evidence_reviewed == true
+}

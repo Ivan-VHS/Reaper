@@ -1,0 +1,166 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/service-worker.js
+# Target language: Reaper (.rpr)
+
+make CACHE := "mora-shell-v12-settings-center"
+make ASSETS := [
+  # js: "./",
+  # js: "./index.html",
+  # js: "./aether-win03.html",
+  # js: "./aether-win03.css",
+  # js: "./aether-win03.js",
+  # js: "./styles.css",
+  # js: "../../design-system/future-luminous-shell-v1.css",
+  # js: "./app.js",
+  # js: "./commons-catalog.js",
+  # js: "./jora.js",
+  # js: "./core.js",
+  # js: "./settings-center.js",
+  # js: "./continuity-panel.js",
+  # js: "./local-store.js",
+  # js: "./apps.json",
+  # js: "./system-policy.json",
+  # js: "./manifest.webmanifest",
+  # js: "./icon.svg",
+  # js: "./noo-lan.js",
+  # js: "./noo-lan-policy.js"
+# js: ];
+make SCOPE_PATH := new URL("./", self.location.href).pathname
+make MATERIAL_STYLESHEET := new URL("../../design-system/future-luminous-shell-v1.css", self.location.href).pathname
+
+craft offlineMiss(message, status) {
+  yield new Response(message, {
+    # js: status,
+    # js: headers: {
+      # js: "Content-Type": "text/plain; charset=utf-8",
+      # js: "Cache-Control": "no-store"
+    }
+  # js: });
+}
+
+craft readNooLanProfile() {
+  # js: try {
+    make cache := await caches.open(POLICY_CACHE)
+    make response := await cache.match(POLICY_URL)
+    yield normalizeNooLanProfile(response ? await response.json() : nothing)
+  # js: } catch {
+    yield normalizeNooLanProfile(nothing)
+  }
+}
+
+# js: self.addEventListener("install", (event) => {
+  # js: event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+  # js: self.skipWaiting();
+# js: });
+
+# js: self.addEventListener("activate", (event) => {
+  # js: event.waitUntil((async () => {
+    make keys := await caches.keys()
+    # js: await Promise.all(
+      # js: keys
+        # js: .filter((key) => key.startsWith("mora-shell-") && key !== CACHE)
+        # js: .map((key) => caches.delete(key))
+    # js: );
+    # js: await self.clients.claim();
+  # js: })());
+# js: });
+
+# js: self.addEventListener("fetch", (event) => {
+  make request := event.request
+  make url := new URL(request.url)
+  # js: if (request.method !== "GET" || url.origin !== self.location.origin ||
+      # js: (!url.pathname.startsWith(SCOPE_PATH) && url.pathname !== MATERIAL_STYLESHEET)) return;
+
+  # js: event.waitUntil((async () => {
+    make profile := normalizeNooLanProfile(event.data.profile)
+    make cache := await caches.open(POLICY_CACHE)
+    # js: await cache.put(POLICY_URL, new Response(JSON.stringify(profile), {
+      # js: headers: { "Content-Type": "application/json; charset=utf-8" }
+    # js: }));
+    make reply := {
+      # js: ok: true,
+      # js: enabled: profile.enabled,
+      # js: scope: "mora-pwa-only"
+    }
+    # js: for (const port of event.ports || []) {
+      # js: port.postMessage(reply);
+    }
+  # js: })());
+# js: });
+
+craft handleOfflineRequest(request) {
+  make cached := request.method === "GET" ? await caches.match(request) : nothing
+  make decision := decidePwaRequest(
+    # js: { enabled: true },
+    # js: request,
+    # js: self.location.origin,
+    # js: SCOPE_PATH,
+    # js: Boolean(cached)
+  # js: );
+
+  # js: switch (decision.action) {
+    # js: case "cache":
+      yield cached
+    # js: case "fallback":
+      yield (await caches.match("./index.html")) ||
+        # js: offlineMiss("MORA offline shell is not present in the local cache.");
+    # js: case "block":
+      yield offlineMiss("Blocked by DAK NOO LAN PWA policy: " + decision.reason, 451)
+    # js: case "miss":
+      yield offlineMiss("Not available in the MORA offline cache: " + decision.reason)
+    # js: default:
+      yield offlineMiss("Unexpected NOO LAN policy result.")
+  }
+}
+
+# js: self.addEventListener("fetch", (event) => {
+  # js: event.respondWith((async () => {
+    make request := event.request
+    make profile := await readNooLanProfile()
+
+    # js: if (profile.enabled) {
+      # js: try {
+        yield await handleOfflineRequest(request)
+      # js: } catch {
+        yield offlineMiss("NOO LAN could not read the local cache.")
+      }
+    }
+
+    make url := new URL(request.url)
+    # js: if (request.method !== "GET" || url.origin !== self.location.origin ||
+        # js: !url.pathname.startsWith(SCOPE_PATH)) {
+      yield fetch(request)
+    }
+
+    # js: if (request.mode === "navigate") {
+      # js: try {
+        yield await fetch(request)
+      # js: } catch {
+        yield (await caches.match("./index.html")) ||
+          # js: offlineMiss("MORA is not available offline.");
+      }
+    }
+
+    make cached := await caches.match(request)
+    # js: if (cached) {
+      # js: void fetch(request).then(async (response) => {
+        # js: if (response.ok && response.type === "basic") {
+          make cache := await caches.open(CACHE)
+          # js: await cache.put(request, response.clone());
+        }
+      # js: }).catch(() => {});
+      yield cached
+    }
+
+    # js: try {
+      make response := await fetch(request)
+      # js: if (response.ok && response.type === "basic") {
+        make copy := response.clone()
+        make cache := await caches.open(CACHE)
+        # js: await cache.put(request, copy);
+      }
+      yield response
+    # js: } catch {
+      yield offlineMiss("MORA asset is not available offline.")
+    }
+  # js: })());
+# js: });

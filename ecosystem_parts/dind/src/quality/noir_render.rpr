@@ -1,0 +1,127 @@
+# DIND adapter for Reaper's shared media rendering contracts.
+# DIND owns production admission and result provenance; it does not reimplement tone mapping.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_NOIR_PROFILE_SCHEMA := "dind.noir-render-profile.v1"
+export make DIND_NOIR_HDR_SCHEMA := "reaper.media-hdr-metadata/v1"
+export make DIND_NOIR_TELEMETRY_SCHEMA := "reaper.media-frame-telemetry/v1"
+export make DIND_NOIR_QUALITY_TIERS := ["ultra", "high", "medium", "low", "cpu-reference"]
+
+export craft dind_noir_profile_valid(profile) {
+    when kind(profile) != "map" or size(profile) != 12 { yield false }
+    when not ("schema" in profile) or profile.schema != DIND_NOIR_PROFILE_SCHEMA { yield false }
+    when not contains(DIND_NOIR_QUALITY_TIERS, profile.tier) { yield false }
+    when not contains(["srgb", "pq", "hlg"], profile.transfer) { yield false }
+    when not contains(["bt709", "bt2020", "p3d65"], profile.color_space) { yield false }
+    when not core["dind_integer"](profile.bit_depth, 8, 16) or
+         not contains([8, 10, 12, 16], profile.bit_depth) { yield false }
+    when not core["dind_number"](profile.max_nits, 1, 10000) or
+         not core["dind_number"](profile.reference_white_nits, 40, 500) { yield false }
+    when profile.reference_white_nits > profile.max_nits { yield false }
+    when not core["dind_number"](profile.grain_intensity, 0, 0.15) or
+         not core["dind_number"](profile.chromatic_aberration_px, 0, 3) or
+         not core["dind_number"](profile.vignette_strength, 0, 1) { yield false }
+    when kind(profile.auto_quality) != "boolean" or
+         not core["dind_integer"](profile.target_fps, 1, 1000) { yield false }
+    when profile.transfer != "srgb" and
+         (profile.bit_depth < 10 or profile.color_space != "bt2020") { yield false }
+    yield true
+}
+
+export craft dind_noir_hdr_metadata_valid(metadata) {
+    when kind(metadata) != "map" or size(metadata) != 7 { yield false }
+    when not ("schema" in metadata) or metadata.schema != DIND_NOIR_HDR_SCHEMA { yield false }
+    when not contains(["pq", "hlg"], metadata.transfer) or metadata.color_space != "bt2020" { yield false }
+    when not core["dind_number"](metadata.mastering_max_nits, 1, 10000) or
+         not core["dind_number"](metadata.max_cll_nits, 0, 10000) or
+         not core["dind_number"](metadata.max_fall_nits, 0, 10000) or
+         not core["dind_number"](metadata.reference_white_nits, 40, 500) { yield false }
+    when metadata.max_fall_nits > metadata.max_cll_nits or
+         metadata.reference_white_nits > metadata.mastering_max_nits { yield false }
+    yield true
+}
+
+export craft dind_noir_hdr_compatible(profile, metadata) {
+    when not dind_noir_profile_valid(profile) or not dind_noir_hdr_metadata_valid(metadata) { yield false }
+    yield profile.transfer == metadata.transfer and
+        profile.color_space == metadata.color_space and
+        profile.max_nits >= metadata.reference_white_nits and
+        profile.bit_depth >= 10
+}
+
+export craft dind_noir_telemetry_valid(sample) {
+    when kind(sample) != "map" or size(sample) != 7 { yield false }
+    when not ("schema" in sample) or sample.schema != DIND_NOIR_TELEMETRY_SCHEMA { yield false }
+    when not core["dind_integer"](sample.frame_id, 0, 9223372036854775807) or
+         not core["dind_number"](sample.cpu_ms, 0, 1000) { yield false }
+    when kind(sample.gpu_valid) != "boolean" or kind(sample.present_valid) != "boolean" { yield false }
+    when sample.gpu_valid {
+        when not core["dind_number"](sample.gpu_ms, 0, 1000) { yield false }
+    } otherwise {
+        when sample.gpu_ms != nothing { yield false }
+    }
+    when sample.present_valid {
+        when not core["dind_number"](sample.present_ms, 0, 1000) { yield false }
+    } otherwise {
+        when sample.present_ms != nothing { yield false }
+    }
+    yield true
+}
+
+export craft dind_noir_quality_decision_valid(decision) {
+    when kind(decision) != "list" or size(decision) != 4 { yield false }
+    when not contains(["HOLD", "DOWNGRADE", "UPGRADE"], decision[0]) or
+         not contains(DIND_NOIR_QUALITY_TIERS, decision[1]) or
+         not core["dind_integer"](decision[2], 0, 600) or
+         kind(decision[3]) != "text" { yield false }
+    yield true
+}
+
+export craft dind_noir_provider_preflight(profile, metadata, provider) {
+    when not dind_noir_profile_valid(profile) {
+        yield ["DENY", "DIND-NOIR-0001", "Noir render profile failed validation"]
+    }
+    when profile.transfer != "srgb" and not dind_noir_hdr_compatible(profile, metadata) {
+        yield ["DENY", "DIND-NOIR-0002", "HDR metadata does not match the requested output profile"]
+    }
+    vary required := [
+        "gpu.device.enumerate",
+        "gpu.resource.create",
+        "gpu.resource.destroy",
+        "gpu.resource.upload",
+        "gpu.pipeline.create",
+        "gpu.pipeline.destroy",
+        "gpu.shader.compile",
+        "gpu.command.submit",
+        "gpu.fence.wait",
+        "desktop.surface.commit"
+    ]
+    when profile.transfer != "srgb" {
+        change required := push(required, "display.output.enumerate")
+        change required := push(required, "display.hdr_metadata.read")
+    }
+    when profile.auto_quality {
+        change required := push(required, "gpu.timestamp.query")
+        change required := push(required, "gpu.memory_budget.query")
+    }
+    yield host["dind_host_admit"](provider, unique(required))
+}
+
+export craft dind_noir_render_envelope(profile, metadata, telemetry, provider) {
+    make admission := dind_noir_provider_preflight(profile, metadata, provider)
+    when admission[0] != "ADMITTED" { yield admission }
+    when telemetry != nothing and not dind_noir_telemetry_valid(telemetry) {
+        yield ["DENY", "DIND-NOIR-0003", "Frame telemetry is malformed or contains invented timing values"]
+    }
+    yield ["ADMITTED", {
+        "schema": "dind.noir-render-envelope.v1",
+        "policy_contract": "reaper.media-render/v1",
+        "profile": profile,
+        "hdr_metadata": metadata,
+        "telemetry": telemetry,
+        "provider_id": provider.provider_id,
+        "provider_generation": provider.generation,
+        "execution_state": "host-required"
+    }]
+}

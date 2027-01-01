@@ -1,0 +1,52 @@
+# Local Reaper adoption profile for OPlague.
+make local_profile := [
+    "vhs.reaper.repository_adoption.v1",
+    "Ivan-VHS/OPlague",
+    "Domain & Integration Engineering",
+    "readonly_inspection",
+    "Read-only device, driver and package inspection policy; evidence classification; diagnostics, inventory summaries and safe report assembly.",
+    "Reaper owns inspection policy and report semantics. Pytyliki supplies bounded native parsers and inventory mechanisms under explicit read-only grants.",
+    "source_present; matrix runtime and evidence parity pending",
+    "Validate the local profile and central matrix; test malformed descriptors, incomplete evidence, privacy redaction and read-only invariants.",
+    "No driver load, device mutation, package installation, privilege escalation or compatibility verdict inferred from inspection alone."
+]
+
+export craft local_profile_valid(candidate) {
+    when kind(candidate) != "list" {
+        yield false
+    }
+    when size(candidate) != 9 {
+        yield false
+    }
+    when candidate[0] != "vhs.reaper.repository_adoption.v1" {
+        yield false
+    }
+    when candidate[1] != "Ivan-VHS/OPlague" {
+        yield false
+    }
+    when candidate[2] != "Language Engineering" and
+         candidate[2] != "Hardware & Native Engineering" and
+         candidate[2] != "Domain & Integration Engineering" {
+        yield false
+    }
+    when kind(candidate[3]) != "text" or candidate[3] == "" {
+        yield false
+    }
+    when kind(candidate[4]) != "text" or candidate[4] == "" {
+        yield false
+    }
+    when kind(candidate[5]) != "text" or candidate[5] == "" {
+        yield false
+    }
+    when kind(candidate[6]) != "text" or candidate[6] == "" {
+        yield false
+    }
+    when kind(candidate[7]) != "text" or candidate[7] == "" {
+        yield false
+    }
+    yield kind(candidate[8]) == "text" and candidate[8] != ""
+}
+
+assert(local_profile_valid(local_profile), "the OPlague adoption profile must be complete")
+assert(not local_profile_valid([]), "an empty OPlague profile must fail closed")
+emit "REAPER_ADOPTION_OPLAGUE:PASS"

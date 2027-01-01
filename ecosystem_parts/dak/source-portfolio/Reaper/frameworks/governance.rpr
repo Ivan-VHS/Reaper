@@ -1,0 +1,132 @@
+# Reaper governance domain frameworks v1.
+# This is a metadata-only domain catalog. Domain behavior is specified separately.
+
+export make GOVERNANCE_SCHEMA := "reaper.governance.frameworks.v1"
+export make GOVERNANCE_VERSION := 1
+export make GOVERNANCE_FRAMEWORK_COUNT := 19
+
+export craft governance_layers() {
+    yield [
+        ["domain-foundation", "Domain foundation", "Shared vocabulary, policy contracts, authority and institutional models"],
+        ["governance-execution", "Governance and execution", "Decision, accountability, workflow and administrative execution"],
+        ["institutional-network", "Institutional network", "Institutional topology, events and explicit integration boundaries"],
+        ["public-interface", "Public interface", "Citizen-facing language and public-service communication"]
+    ]
+}
+
+export craft governance_frameworks() {
+    yield [
+        ["governance.govlex.v1", "govlex", "GovLex", "domain-foundation", "Canonical vocabulary, domain terms and shared administrative concepts", "specified", []],
+        ["governance.govproto.v1", "gov-proto", "GovProto", "domain-foundation", "Versioned policy, procedure and governance protocol contracts", "specified", ["governance.govlex.v1"]],
+        ["governance.auctor.v1", "auctor-core", "Auctor", "domain-foundation", "Typed authority, roles, delegation, jurisdiction scopes and accountability boundaries", "specified", ["governance.govlex.v1", "governance.govproto.v1"]],
+        ["governance.mandate.v1", "mandate", "Mandate", "governance-execution", "Decision records, directives, approvals, signatures and provenance", "specified", ["governance.auctor.v1", "governance.govproto.v1", "governance.charter.v1"]],
+        ["governance.polity.v1", "polity", "Polity", "domain-foundation", "Institutional branches, administrative levels and jurisdiction relationships", "specified", ["governance.govlex.v1"]],
+        ["governance.statelex.v1", "statelex", "StateLex", "domain-foundation", "State-entity vocabulary, classification schemes and reference registries", "specified", ["governance.govlex.v1", "governance.polity.v1"]],
+        ["governance.civis.v1", "civis", "Civis", "public-interface", "Citizen-facing service language, notices, requests and response models", "specified", ["governance.civictext.v1", "governance.statelex.v1", "governance.councillink.v1"]],
+        ["governance.execwire.v1", "execwire", "ExecWire", "governance-execution", "Execution plans, assigned tasks, deadlines and completion evidence", "specified", ["governance.mandate.v1", "governance.auctor.v1", "governance.admincore.v1"]],
+        ["governance.cabinetkit.v1", "cabinet-kit", "CabinetKit", "governance-execution", "Cabinet, committee, agenda, session and resolution models", "specified", ["governance.polity.v1", "governance.govproto.v1"]],
+        ["governance.steward.v1", "steward", "Steward", "governance-execution", "Decision ownership, responsibility assignment and accountability records", "specified", ["governance.auctor.v1", "governance.polity.v1", "governance.mandate.v1"]],
+        ["governance.rebuild.v1", "rebuild", "Rebuild", "governance-execution", "Administrative model migration, legacy mapping and reversible modernization plans", "specified", ["governance.admincore.v1", "governance.stategraph.v1", "governance.charter.v1"]],
+        ["governance.councilbus.v1", "councilbus", "CouncilBus", "institutional-network", "Typed event envelopes and bounded message delivery between institutions", "specified", ["governance.govproto.v1", "governance.admincore.v1"]],
+        ["governance.admincore.v1", "admin-core", "AdminCore", "governance-execution", "Shared administrative services, process context and service registration", "specified", ["governance.govlex.v1", "governance.govproto.v1", "governance.auctor.v1", "governance.stategraph.v1"]],
+        ["governance.civictext.v1", "civic-text", "CivicText", "public-interface", "Natural-language document normalization and candidate entity or intent extraction", "specified", ["governance.govlex.v1"]],
+        ["governance.charter.v1", "charter", "Charter", "domain-foundation", "Formal charters, regulations, clauses, amendments and document revisions", "specified", ["governance.govlex.v1", "governance.govproto.v1"]],
+        ["governance.clerkwire.v1", "clerkwire", "ClerkWire", "governance-execution", "Document routes, workflow steps, validation and approval hand-offs", "specified", ["governance.charter.v1", "governance.admincore.v1", "governance.execwire.v1"]],
+        ["governance.concord.v1", "concord", "Concord", "governance-execution", "Structured deliberation, proposals, quorum, ballots and collective decision records", "specified", ["governance.cabinetkit.v1", "governance.auctor.v1", "governance.charter.v1"]],
+        ["governance.stategraph.v1", "stategraph", "StateGraph", "institutional-network", "Institution, dependency and process graphs with bounded graph queries", "specified", ["governance.polity.v1", "governance.statelex.v1"]],
+        ["governance.councillink.v1", "council-link", "CouncilLink", "institutional-network", "Explicit institution endpoints, connectors and transport adapters", "specified", ["governance.councilbus.v1", "governance.admincore.v1"]]
+    ]
+}
+
+craft governance_find_row(rows, identifier) {
+    vary found := nothing
+    each row in rows {
+        when row[0] == identifier or row[1] == identifier {
+            change found := row
+        }
+    }
+    yield found
+}
+
+export craft governance_find_framework(identifier) {
+    yield governance_find_row(governance_frameworks(), identifier)
+}
+
+export craft governance_framework_ids() {
+    vary ids := []
+    each row in governance_frameworks() {
+        change ids := push(ids, row[0])
+    }
+    yield ids
+}
+
+export craft governance_frameworks_by_layer(layer_id) {
+    vary matched := []
+    each row in governance_frameworks() {
+        when row[3] == layer_id {
+            change matched := push(matched, row)
+        }
+    }
+    yield matched
+}
+
+export craft governance_validate_catalog() {
+    make rows := governance_frameworks()
+    make layers := governance_layers()
+    vary layer_ids := []
+    vary ids := []
+    vary slugs := []
+    vary valid := size(rows) == GOVERNANCE_FRAMEWORK_COUNT
+
+    each layer in layers {
+        when size(layer) != 3 {
+            change valid := false
+        }
+        when size(layer) == 3 {
+            change layer_ids := push(layer_ids, layer[0])
+        }
+    }
+
+    each row in rows {
+        when size(row) != 7 {
+            change valid := false
+        }
+        when size(row) == 7 {
+            change ids := push(ids, row[0])
+            change slugs := push(slugs, row[1])
+            when not contains(layer_ids, row[3]) {
+                change valid := false
+            }
+            when row[5] != "specified" {
+                change valid := false
+            }
+            when kind(row[6]) != "list" {
+                change valid := false
+            }
+            when kind(row[6]) == "list" {
+                when size(unique(row[6])) != size(row[6]) {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(slugs)) != size(slugs) {
+        change valid := false
+    }
+
+    each row in rows {
+        when size(row) == 7 and kind(row[6]) == "list" {
+            each dependency in row[6] {
+                when not contains(ids, dependency) or dependency == row[0] {
+                    change valid := false
+                }
+            }
+        }
+    }
+
+    yield valid
+}

@@ -1,0 +1,79 @@
+import "policy/specs/gaming/experience_v1.rpr" as gaming
+
+make balanced := ["desktop-balanced", "balanced", 120, 144, 1000, 250, false, false, true]
+assert(gaming["gaming_profile_valid"](balanced), "valid balanced profile is accepted")
+assert(not gaming["gaming_profile_valid"](["bad", "turbo", 120, 144, 1000, 250, false, false, true]), "unknown profile mode is rejected")
+assert(not gaming["gaming_profile_valid"](["bad", "balanced", 165, 144, 1000, 250, false, false, true]), "FPS cap above refresh is rejected")
+assert(not gaming["gaming_profile_valid"](["bad", "balanced", 120, 144, 2500, 250, false, false, true]), "unbounded render scale is rejected")
+
+assert(gaming["fps_cap_valid"](120, 144), "FPS cap within refresh is accepted")
+assert(gaming["fps_cap_valid"](0, 144), "zero represents uncapped FPS")
+assert(not gaming["fps_cap_valid"](165, 144), "FPS cap above refresh is rejected")
+assert(gaming["frame_budget_us"](144)[1] == 6944, "144 Hz frame budget is deterministic")
+assert(gaming["frame_time_classification"](6000, 144) == "within-frame-budget", "frame fits refresh budget")
+assert(gaming["frame_time_classification"](10000, 144) == "one-frame-budget-overrun", "small overrun is distinguished")
+assert(gaming["frame_time_classification"](25000, 144) == "sustained-frame-budget-overrun", "large overrun is distinguished")
+
+make sample := [1, 5000, 120, 8000, 450, 600, 550, "csv-import"]
+assert(gaming["telemetry_record_valid"](sample), "valid imported telemetry is accepted")
+assert(not gaming["telemetry_record_valid"]([1, 5000, 120, 8000, 450, 600, 1001, "csv-import"]), "out-of-range thermal sample is rejected")
+assert(not gaming["telemetry_record_valid"]([1, 5000, 120, 8000, 450, 600, 550, "unknown"]), "unknown telemetry source is rejected")
+
+assert(gaming["thermal_recommendation"](950, "performance") == "recommend-quiet-mode", "critical thermal pressure recommends quiet mode")
+assert(gaming["thermal_recommendation"](825, "performance") == "recommend-balanced-mode", "high thermal pressure recommends balanced mode")
+assert(gaming["thermal_recommendation"](600, "balanced") == "keep-selected-mode", "normal pressure preserves profile")
+assert(gaming["thermal_recommendation"](-1, "balanced") == "indeterminate", "missing thermal data remains indeterminate")
+
+assert(gaming["background_work_decision"](true, "game-download", false) == "defer-until-game-session-ends", "game download defers during active play")
+assert(gaming["background_work_decision"](true, "indexing", false) == "defer-until-game-session-ends", "indexing defers during active play")
+assert(gaming["background_work_decision"](true, "user-interaction", false) == "allow-interactive-work-policy-only", "interactive work remains available")
+assert(gaming["background_work_decision"](true, "system-security", false) == "defer-until-game-session-ends", "security maintenance is not silently started")
+assert(gaming["background_work_decision"](true, "system-security", true) == "allow-user-confirmed-security-maintenance-policy-only", "security maintenance needs explicit confirmation")
+assert(gaming["background_work_decision"](false, "backup", false) == "allow-background-work-policy-only", "background work may run outside gaming")
+
+assert(gaming["runtime_launch_decision"]("proton-wine", "verified", "supported", true, true) == "admit-user-approved-launch-policy-only", "verified compatibility remains user-approved")
+assert(gaming["runtime_launch_decision"]("proton-wine", "unknown", "unknown", true, true) == "report-unknown-no-bypass", "unknown compatibility is not guessed")
+assert(gaming["runtime_launch_decision"]("proton-wine", "verified", "unsupported", true, true) == "deny-publisher-or-anticheat-restriction", "anti-cheat restriction is respected")
+assert(gaming["runtime_launch_decision"]("proton-wine", "verified", "supported", false, true) == "deny-content-integrity-unchecked", "unchecked content is denied")
+assert(gaming["runtime_launch_decision"]("proton-wine", "verified", "supported", true, false) == "deny-user-consent", "launch requires user consent")
+
+make controller := ["pad-a", 1118, 654, 120, 1000, true, "xbox"]
+assert(gaming["controller_profile_valid"](controller), "valid controller profile is accepted")
+assert(not gaming["controller_profile_valid"](["pad-a", 1118, 654, 900, 1000, true, "xbox"]), "oversized deadzone is rejected")
+assert(gaming["controller_bindings_valid"]([["A", "jump"], ["B", "menu"]]), "unique controller bindings are accepted")
+assert(not gaming["controller_bindings_valid"]([["A", "jump"], ["A", "fire"]]), "duplicate physical binding is rejected")
+
+assert(gaming["audio_profile_valid"]([48000, 2, 256, true, true]), "valid low-latency audio preference is accepted")
+assert(not gaming["audio_profile_valid"]([48000, 2, 256, true, false]), "low-latency request requires consent")
+assert(not gaming["audio_profile_valid"]([1000000, 2, 256, false, false]), "unsupported sample rate is rejected")
+
+assert(gaming["capture_profile_valid"](["off", 0, 0, 0, false]), "capture off is valid without consent")
+assert(gaming["capture_profile_valid"](["instant-replay", 60, 12000, 2048, true]), "bounded instant replay with consent is valid")
+assert(not gaming["capture_profile_valid"](["record", 3601, 12000, 2048, true]), "capture duration is bounded")
+assert(not gaming["capture_profile_valid"](["record", 60, 12000, 2048, false]), "capture requires consent")
+
+assert(gaming["overlay_admission"](true, true, true) == "deny-privacy-mode", "privacy mode suppresses overlay")
+assert(gaming["overlay_admission"](true, false, false) == "deny-app-consent", "app consent is mandatory")
+assert(gaming["overlay_admission"](false, false, false) == "overlay-disabled", "disabled overlay remains off")
+assert(gaming["overlay_admission"](true, false, true) == "allow-bounded-overlay-policy-only", "overlay policy requires consent")
+
+assert(gaming["profile_change_decision"](true, true, true, true) == "admit-reversible-profile-change-policy-only", "profile update requires rollback and consent")
+assert(gaming["profile_change_decision"](true, true, false, true) == "deny-missing-rollback-snapshot", "profile update without snapshot is rejected")
+
+make update := ["stable", "verified", 18, 17, 1048576, 8388608, true, true]
+assert(gaming["update_admission"](update) == "stage-inactive-slot-policy-only", "verified update stages only with recovery and consent")
+assert(gaming["update_admission"](["stable", "revoked", 18, 17, 1048576, 8388608, true, true]) == "deny-revoked-publisher", "revoked publisher is denied")
+assert(gaming["update_admission"](["stable", "verified", 17, 17, 1048576, 8388608, true, true]) == "deny-anti-rollback-sequence", "update sequence rollback is denied")
+assert(gaming["update_admission"](["stable", "verified", 18, 17, 1048576, 8388608, false, true]) == "deny-recovery-unavailable", "update without recovery is denied")
+assert(gaming["update_admission"](["stable", "verified", 18, 17, 1048576, 8388608, true, false]) == "deny-user-consent", "update requires consent")
+
+assert(gaming["rollback_admission"]("failed", true, 1, 3) == "permit-previous-slot-recovery-policy-only", "failed boot may recover previous slot")
+assert(gaming["rollback_admission"]("healthy", true, 1, 3) == "deny-boot-not-failed", "healthy boot does not roll back")
+assert(gaming["rollback_admission"]("failed", false, 1, 3) == "deny-no-known-good-slot", "missing known-good slot is rejected")
+
+assert(gaming["source_admission"]("official", "verified", true, true) == "admit-signed-source-policy-only", "verified official source is admitted")
+assert(gaming["source_admission"]("official", "revoked", true, true) == "deny-revoked-source", "revoked source is denied")
+assert(gaming["source_admission"]("user-selected-local", "unsigned", false, true) == "admit-read-only-inspection-only", "local unsigned source is inspection-only")
+assert(gaming["source_admission"]("curated", "verified", true, false) == "deny-user-consent", "source admission requires consent")
+
+emit("DAK_GAMING_EXPERIENCE_V1:PASS")

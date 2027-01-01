@@ -1,0 +1,99 @@
+# Pytyliki processor diagnostics and repeatable measurement workbench shell.
+# Reaper owns view/action policy; native C11 owns processor inspection and workloads.
+export craft app_id() {
+    yield "pytyliki-workbench"
+}
+
+export craft page_valid(page) {
+    when kind(page) != "text" {
+        yield false
+    }
+    yield page == "overview" or page == "profile" or page == "targets" or page == "cpu" or page == "topology" or page == "memory" or page == "memory-primitives" or page == "isa" or page == "simd" or page == "abi" or page == "measurements" or page == "benchmarks" or page == "results" or page == "reports" or page == "source-diagnostics" or page == "embedded-examples" or page == "telemetry" or page == "history" or page == "diagnostics" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) {
+        yield ""
+    }
+    when page == "measurements" or page == "benchmarks" {
+        yield "pytyliki.measurement.run"
+    }
+    when page == "settings" {
+        yield "pytyliki.preferences.write"
+    }
+    when page == "reports" or page == "results" {
+        yield "pytyliki.report.export"
+    }
+    yield "pytyliki.host.inspect"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" {
+        yield false
+    }
+    when page == "overview" or page == "profile" or page == "targets" or page == "cpu" or page == "topology" or page == "memory" or page == "isa" or page == "simd" or page == "abi" or page == "telemetry" or page == "history" or page == "diagnostics" {
+        yield action == "inspect" or action == "refresh-snapshot" or action == "compare" or action == "filter" or action == "export-report"
+    }
+    when page == "memory-primitives" {
+        yield action == "inspect" or action == "validate-bounds" or action == "preview-allocation-profile"
+    }
+    when page == "measurements" or page == "benchmarks" {
+        yield action == "list" or action == "inspect" or action == "preview-run" or action == "run-bounded-measurement" or action == "cancel-local"
+    }
+    when page == "results" or page == "reports" {
+        yield action == "list" or action == "inspect" or action == "compare-runs" or action == "export-report"
+    }
+    when page == "source-diagnostics" {
+        yield action == "inspect-source" or action == "preview-diagnostics" or action == "export-diagnostics"
+    }
+    when page == "embedded-examples" {
+        yield action == "list" or action == "inspect" or action == "run-test-backend-example" or action == "export-report"
+    }
+    yield action == "inspect" or action == "preview-config" or action == "apply-local-profile" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) {
+        yield "deny-unknown-action"
+    }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when action == "preview-run" or action == "preview-config" or action == "preview-allocation-profile" or action == "preview-diagnostics" {
+        yield "allow-preview-only"
+    }
+    when action == "validate-bounds" or action == "inspect-source" or action == "run-test-backend-example" {
+        yield "allow-local-validation-only"
+    }
+    when action == "run-bounded-measurement" or action == "apply-local-profile" or action == "save-preferences" {
+        when confirmed != true {
+            yield "deny-confirmation-required"
+        }
+        yield "request-bounded-native-host-operation"
+    }
+    when action == "export-report" or action == "export-diagnostics" {
+        when confirmed != true {
+            yield "deny-confirmation-required"
+        }
+        yield "allow-confirmed-evidence-export"
+    }
+    yield "allow-read-only"
+}
+
+export craft privileged_hardware_write_allowed() {
+    yield false
+}
+
+export craft mmio_dma_firmware_action_allowed(action) {
+    when action == "write-mmio" or action == "start-dma" or action == "flash-firmware" or action == "load-driver" {
+        yield false
+    }
+    yield false
+}
+
+export craft discovery_default() {
+    yield "read-only"
+}

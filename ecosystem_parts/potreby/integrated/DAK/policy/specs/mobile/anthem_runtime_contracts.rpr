@@ -1,0 +1,110 @@
+# DAK ANTHEM Mobile Runtime — Reaper policy contract v1
+# Reaper owns portable policy and orchestration. Hardware enforcement remains
+# in DAK native C, the MMU, drivers, and the kernel's privileged call sites.
+
+export craft anthem_status_known(status) {
+    when status == 0 or status == 1 or status == 2 or status == 3 or
+         status == 4 or status == 5 or status == 6 or status == 7 {
+        yield true
+    }
+    yield false
+}
+
+export craft anthem_bounds_valid(value, limit) {
+    when value < 0 or limit < 0 or value > limit {
+        yield false
+    }
+    yield true
+}
+
+# Safe align-up policy. Native code must use checked integer arithmetic;
+# this contract rejects invalid alignment and capacity overflow first.
+export craft anthem_align_admit(value, alignment, capacity) {
+    when not anthem_bounds_valid(value, capacity) or alignment <= 0 {
+        yield "deny-invalid"
+    }
+    let remainder = value % alignment
+    when remainder == 0 {
+        yield "admit-exact"
+    }
+    let padding = alignment - remainder
+    when padding > capacity - value {
+        yield "deny-capacity"
+    }
+    yield "admit-aligned"
+}
+
+# PMM accounting invariant: total = used + free; every mutation is committed
+# only after the requested delta has passed bounds and ownership checks.
+export craft anthem_pmm_reservation_decision(total, used, free, request) {
+    when total < 0 or used < 0 or free < 0 or request <= 0 {
+        yield "deny-invalid"
+    }
+    when used > total or free != total - used {
+        yield "deny-corrupt-accounting"
+    }
+    when request > free {
+        yield "deny-no-memory"
+    }
+    yield "admit-reservation"
+}
+
+# Frame admission is a policy decision, not a claim that GPU execution is
+# preemptible. The native compositor/device fence reports actual completion.
+export craft anthem_frame_decision(refresh_hz, estimated_us, remaining_us) {
+    when refresh_hz != 60 and refresh_hz != 90 and refresh_hz != 120 {
+        yield "deny-refresh-mode"
+    }
+    when estimated_us < 0 or remaining_us < 0 {
+        yield "deny-invalid-budget"
+    }
+    when estimated_us > remaining_us {
+        yield "defer-or-drop"
+    }
+    yield "admit-frame-work"
+}
+
+# IPC/radio ingress: validate byte length, capability, thermal policy, and
+# monotonic sequence before dispatching to a bounded native queue.
+export craft anthem_ingress_decision(
+    length, maximum, has_capability, thermal_limited,
+    sequence, expected_sequence
+) {
+    when length <= 0 or maximum <= 0 or length > maximum {
+        yield "deny-length"
+    }
+    when not has_capability {
+        yield "deny-capability"
+    }
+    when thermal_limited and length > 4096 {
+        yield "deny-thermal-budget"
+    }
+    when sequence <= 0 or sequence != expected_sequence {
+        yield "deny-sequence"
+    }
+    yield "admit-ingress"
+}
+
+# Storage policy: a new CoW extent is publishable only after data and metadata
+# have been durably written and verified; pointer swap is the final commit.
+export craft anthem_cow_commit_decision(
+    old_valid, new_written, new_verified, metadata_durable, generation_matches
+) {
+    when not old_valid or not generation_matches {
+        yield "deny-stale-or-corrupt"
+    }
+    when not new_written or not new_verified or not metadata_durable {
+        yield "retain-old-extent"
+    }
+    yield "publish-new-extent"
+}
+
+# Sandbox: explicit capabilities; deny-by-default. A request to inspect state
+# must be side-effect-free and cannot be used as an implicit grant.
+export craft anthem_capability_decision(granted_mask, requested_bit) {
+    when requested_bit <= 0 or requested_bit > 32768 {
+        yield false
+    }
+    let quotient = granted_mask / requested_bit
+    yield quotient % 2 == 1
+}

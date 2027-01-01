@@ -1,0 +1,195 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/ChronoSynapseSensorSession.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import android.content.Context
+# kt: import android.hardware.Sensor
+# kt: import android.hardware.SensorEvent
+# kt: import android.hardware.SensorEventListener
+# kt: import android.hardware.SensorManager
+# kt: import android.os.Handler
+# kt: import android.os.HandlerThread
+# kt: import java.io.Closeable
+# kt: import java.util.concurrent.atomic.AtomicBoolean
+# kt: import java.util.concurrent.atomic.AtomicLong
+# kt: import kotlin.math.sqrt
+
+# kt: internal data class ChronoSynapseSnapshot(
+    # kt: val active: Boolean,
+    # kt: val accelerometerSamples: Long,
+    # kt: val gyroscopeSamples: Long,
+    # kt: val accelerationMagnitudeQ15: Int,
+    # kt: val angularVelocityMagnitudeQ15: Int,
+    # kt: val latestTimestampNs: Long
+# kt: ) {
+    # kt: companion object {
+        craft inactive() {
+            # kt: active = false,
+            # kt: accelerometerSamples = 0L,
+            # kt: gyroscopeSamples = 0L,
+            # kt: accelerationMagnitudeQ15 = 0,
+            # kt: angularVelocityMagnitudeQ15 = 0,
+            # kt: latestTimestampNs = 0L
+        # kt: )
+    }
+}
+
+# /**
+ # * Explicitly started, foreground-scoped Android motion metadata collector.
+ # *
+ # * It stores only bounded magnitude features and monotonic timestamps in fixed
+ # * arrays. It never records orientation vectors, key data, touch contents,
+ # * coordinates, location, audio, or durable state. Android owns SensorEvent
+ # * delivery; this class does not allocate collections or objects per callback.
+ # */
+# kt: internal class ChronoSynapseSensorSession(context: Context) :
+    # kt: SensorEventListener,
+    # kt: Closeable {
+
+    # kt: private val sensorManager =
+        # kt: context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    # kt: private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    # kt: private val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    # kt: private val active = AtomicBoolean(false)
+    # kt: private val accelerometerSamples = AtomicLong(0L)
+    # kt: private val gyroscopeSamples = AtomicLong(0L)
+
+    # kt: private val timestampsNs = LongArray(RING_CAPACITY)
+    # kt: private val magnitudesQ15 = IntArray(RING_CAPACITY)
+    # kt: private val sourceKinds = ByteArray(RING_CAPACITY)
+    # kt: private var writeIndex = 0
+    # kt: private var handlerThread: HandlerThread? = null
+
+    # kt: @Volatile
+    # kt: private var accelerationMagnitudeQ15 = 0
+
+    # kt: @Volatile
+    # kt: private var angularVelocityMagnitudeQ15 = 0
+
+    # kt: @Volatile
+    # kt: private var latestTimestampNs = 0L
+
+    # kt: @Synchronized
+    craft start() {
+        # kt: if (active.get()) return true
+        make accelerationSensor := accelerometer ?: return false
+        make rotationSensor := gyroscope ?: return false
+
+        make thread := HandlerThread("dak-chrono-synapse-sensors")
+        # kt: thread.start()
+        make handler := Handler(thread.looper)
+        # kt: active.set(true)
+
+        make accelerationRegistered := sensorManager.registerListener(
+            # kt: this, accelerationSensor, SAMPLE_PERIOD_US, handler
+        # kt: )
+        make rotationRegistered := sensorManager.registerListener(
+            # kt: this, rotationSensor, SAMPLE_PERIOD_US, handler
+        # kt: )
+
+        # kt: if (!accelerationRegistered || !rotationRegistered) {
+            # kt: active.set(false)
+            # kt: sensorManager.unregisterListener(this)
+            # kt: thread.quitSafely()
+            # kt: clearSessionData()
+            yield false
+        }
+
+        # kt: handlerThread = thread
+        yield true
+    }
+
+    # kt: @Synchronized
+    craft stop() {
+        # kt: if (!active.getAndSet(false)) return
+        # kt: sensorManager.unregisterListener(this)
+        # kt: handlerThread?.quitSafely()
+        # kt: handlerThread = null
+        # kt: clearSessionData()
+    }
+
+    craft snapshot() {
+        # kt: active = active.get(),
+        # kt: accelerometerSamples = accelerometerSamples.get(),
+        # kt: gyroscopeSamples = gyroscopeSamples.get(),
+        # kt: accelerationMagnitudeQ15 = accelerationMagnitudeQ15,
+        # kt: angularVelocityMagnitudeQ15 = angularVelocityMagnitudeQ15,
+        # kt: latestTimestampNs = latestTimestampNs
+    # kt: )
+
+    # kt: @Synchronized
+    craft onSensorChanged(event) {
+        # kt: if (!active.get() || event.values.size < 3) return
+
+        make x := event.values[0]
+        make y := event.values[1]
+        make z := event.values[2]
+        # kt: if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return
+
+        make magnitude := sqrt(
+            # kt: x.toDouble() * x.toDouble() +
+                # kt: y.toDouble() * y.toDouble() +
+                # kt: z.toDouble() * z.toDouble()
+        # kt: )
+
+        make slot := writeIndex and RING_MASK
+        # kt: timestampsNs[slot] = event.timestamp
+        # kt: latestTimestampNs = event.timestamp
+
+        # kt: when (event.sensor.type) {
+            # kt: Sensor.TYPE_ACCELEROMETER -> {
+                make value := magnitudeToQ15(magnitude, ACCELERATION_FULL_SCALE)
+                # kt: magnitudesQ15[slot] = value
+                # kt: sourceKinds[slot] = SOURCE_ACCELEROMETER
+                # kt: accelerationMagnitudeQ15 = value
+                # kt: accelerometerSamples.incrementAndGet()
+            }
+            # kt: Sensor.TYPE_GYROSCOPE -> {
+                make value := magnitudeToQ15(magnitude, ANGULAR_VELOCITY_FULL_SCALE)
+                # kt: magnitudesQ15[slot] = value
+                # kt: sourceKinds[slot] = SOURCE_GYROSCOPE
+                # kt: angularVelocityMagnitudeQ15 = value
+                # kt: gyroscopeSamples.incrementAndGet()
+            }
+            # kt: else -> return
+        }
+
+        # kt: writeIndex += 1
+    }
+
+    craft onAccuracyChanged(sensor, accuracy) {
+
+    craft close() {
+        # kt: stop()
+    }
+
+    craft clearSessionData() {
+        # kt: timestampsNs.fill(0L)
+        # kt: magnitudesQ15.fill(0)
+        # kt: sourceKinds.fill(0)
+        # kt: writeIndex = 0
+        # kt: accelerometerSamples.set(0L)
+        # kt: gyroscopeSamples.set(0L)
+        # kt: accelerationMagnitudeQ15 = 0
+        # kt: angularVelocityMagnitudeQ15 = 0
+        # kt: latestTimestampNs = 0L
+    }
+
+    # kt: companion object {
+        # kt: private const val RING_CAPACITY = 128
+        # kt: private const val RING_MASK = RING_CAPACITY - 1
+        # kt: private const val SAMPLE_PERIOD_US = 4_167
+        # kt: private const val ACCELERATION_FULL_SCALE = 39.2266
+        # kt: private const val ANGULAR_VELOCITY_FULL_SCALE = 34.9066
+        # kt: private const val SOURCE_ACCELEROMETER: Byte = 1
+        # kt: private const val SOURCE_GYROSCOPE: Byte = 2
+
+        craft magnitudeToQ15(magnitude, fullScale) {
+            # kt: if (!magnitude.isFinite() || !fullScale.isFinite() || fullScale <= 0.0) return 0
+            make normalized := (magnitude / fullScale).coerceIn(0.0, 1.0)
+            yield (normalized * 32768.0).toInt().coerceIn(0, 32768)
+        }
+    }
+}
+}}}

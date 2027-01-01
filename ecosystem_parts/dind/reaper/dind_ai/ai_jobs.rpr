@@ -1,0 +1,81 @@
+# Bounded, resumable AI job lifecycle with optimistic generation checks.
+
+import "ai_policy.rpr" as policy
+import "ai_provider.rpr" as provider
+
+export make DIND_AI_JOB_STATES := ["queued", "submitted", "running", "paused", "succeeded", "failed", "cancelled"]
+
+export craft create_job(job_id, request, provider_descriptor, parent_job_ids, created_at, generation, allow_remote) {
+    make request_check := policy["validate_request"](request)
+    when request_check[0] != "OK" { yield ["ERR", request_check[1], request_check[2]] }
+    make provider_check := provider["validate_provider"](provider_descriptor)
+    when not provider_check[0] { yield ["ERR", "DIND-AI-JOB-0001", provider_check[1]] }
+    when kind(allow_remote) != "boolean" { yield ["ERR", "DIND-AI-JOB-0002", "Remote-provider consent must be an explicit boolean."] }
+    when not provider["provider_supports"](provider_descriptor, request, allow_remote) { yield ["ERR", "DIND-AI-JOB-0003", "Provider does not satisfy this request and transfer policy."] }
+    when kind(job_id) != "text" or size(trim(job_id)) == 0 or size(job_id) > 128 { yield ["ERR", "DIND-AI-JOB-0004", "Job id is invalid."] }
+    when kind(parent_job_ids) != "list" or size(parent_job_ids) > 64 or size(unique(parent_job_ids)) != size(parent_job_ids) { yield ["ERR", "DIND-AI-JOB-0005", "Parent job list is invalid."] }
+    when kind(created_at) != "number" or created_at < 0 or kind(generation) != "number" or generation % 1 != 0 or generation < 1 { yield ["ERR", "DIND-AI-JOB-0006", "Creation time or generation is invalid."] }
+    yield ["OK", [policy["DIND_AI_JOB_SCHEMA"], job_id, request, provider_descriptor[1], "queued", 0, 0, parent_job_ids, "", "", "", created_at, created_at, generation, false]]
+}
+
+export craft validate_job(job) {
+    when kind(job) != "list" or size(job) != 15 or job[0] != policy["DIND_AI_JOB_SCHEMA"] { yield [false, "DIND-AI-JOB-0010: job schema or field count is invalid"] }
+    when kind(job[1]) != "text" or size(trim(job[1])) == 0 or not contains(DIND_AI_JOB_STATES, job[4]) { yield [false, "DIND-AI-JOB-0011: job id or state is invalid"] }
+    when kind(job[5]) != "number" or job[5] < 0 or job[5] > 100 or kind(job[6]) != "number" or job[6] < 0 or job[6] > policy["DIND_AI_MAX_ATTEMPTS"] { yield [false, "DIND-AI-JOB-0012: job progress or attempt count is invalid"] }
+    when kind(job[7]) != "list" or kind(job[8]) != "text" or kind(job[9]) != "text" or kind(job[10]) != "text" { yield [false, "DIND-AI-JOB-0013: job references or diagnostics are invalid"] }
+    when kind(job[11]) != "number" or kind(job[12]) != "number" or kind(job[13]) != "number" or job[13] < 1 { yield [false, "DIND-AI-JOB-0014: job timestamps or generation are invalid"] }
+    when kind(job[14]) != "boolean" { yield [false, "DIND-AI-JOB-0015: artifact verification flag is invalid"] }
+    when job[4] == "succeeded" and (job[5] != 100 or job[8] == "" or not job[14]) { yield [false, "DIND-AI-JOB-0016: succeeded job needs a verified artifact and 100 percent progress"] }
+    yield [true, "DIND-AI-JOB-OK"]
+}
+
+export craft transition_job(job, next_state, progress, artifact_ref, error_code, checkpoint_ref, updated_at, expected_generation, artifact_verified) {
+    make check := validate_job(job)
+    when not check[0] { yield ["ERR", check[1]] }
+    when expected_generation != job[13] { yield ["ERR", "DIND-AI-JOB-0020", "Generation conflict; refresh job state before applying a transition."] }
+    when not contains(DIND_AI_JOB_STATES, next_state) or kind(progress) != "number" or progress < 0 or progress > 100 or kind(updated_at) != "number" or updated_at < job[12] {
+        yield ["ERR", "DIND-AI-JOB-0021", "Requested state, progress or timestamp is invalid."]
+    }
+    when kind(artifact_ref) != "text" or kind(error_code) != "text" or kind(checkpoint_ref) != "text" or kind(artifact_verified) != "boolean" {
+        yield ["ERR", "DIND-AI-JOB-0022", "Artifact, error, checkpoint or verification fields are invalid."]
+    }
+    when job[4] == "queued" and not contains(["submitted", "cancelled"], next_state) { yield ["ERR", "DIND-AI-JOB-0023", "Queued jobs may only be submitted or cancelled."] }
+    when job[4] == "submitted" and not contains(["running", "failed", "cancelled"], next_state) { yield ["ERR", "DIND-AI-JOB-0024", "Submitted jobs may only start, fail or be cancelled."] }
+    when job[4] == "running" and not contains(["paused", "succeeded", "failed", "cancelled"], next_state) { yield ["ERR", "DIND-AI-JOB-0025", "Running jobs may pause, complete, fail or cancel."] }
+    when job[4] == "paused" and not contains(["running", "failed", "cancelled"], next_state) { yield ["ERR", "DIND-AI-JOB-0026", "Paused jobs may resume, fail or cancel."] }
+    when contains(["succeeded", "failed", "cancelled"], job[4]) { yield ["ERR", "DIND-AI-JOB-0027", "Terminal jobs cannot be transitioned."] }
+    when progress < job[5] and next_state != "failed" and next_state != "cancelled" { yield ["ERR", "DIND-AI-JOB-0028", "Progress cannot move backwards outside terminal failure or cancellation."] }
+    when next_state == "succeeded" and (progress != 100 or size(trim(artifact_ref)) == 0 or not artifact_verified) { yield ["ERR", "DIND-AI-JOB-0029", "Completion requires a verified artifact and 100 percent progress."] }
+    when next_state == "failed" and size(trim(error_code)) == 0 { yield ["ERR", "DIND-AI-JOB-0030", "Failed jobs require a stable diagnostic code."] }
+    make next_job := [job[0], job[1], job[2], job[3], next_state, progress, job[6], job[7], artifact_ref, error_code, checkpoint_ref, job[11], updated_at, job[13] + 1, artifact_verified]
+    make next_check := validate_job(next_job)
+    when not next_check[0] { yield ["ERR", next_check[1]] }
+    yield ["OK", next_job]
+}
+
+export craft retry_job(job, updated_at, expected_generation) {
+    make check := validate_job(job)
+    when not check[0] { yield ["ERR", check[1]] }
+    when expected_generation != job[13] { yield ["ERR", "DIND-AI-JOB-0040", "Generation conflict while retrying job."] }
+    when job[4] != "failed" { yield ["ERR", "DIND-AI-JOB-0041", "Only failed jobs may be retried."] }
+    when job[6] >= policy["DIND_AI_MAX_ATTEMPTS"] { yield ["ERR", "DIND-AI-JOB-0042", "Retry limit reached."] }
+    when kind(updated_at) != "number" or updated_at < job[12] { yield ["ERR", "DIND-AI-JOB-0043", "Retry timestamp is invalid."] }
+    yield ["OK", [job[0], job[1], job[2], job[3], "queued", 0, job[6] + 1, job[7], "", "", job[10], job[11], updated_at, job[13] + 1, false]]
+}
+
+export craft queue_summary(jobs) {
+    when kind(jobs) != "list" or size(jobs) > 4096 { yield ["ERR", "DIND-AI-JOB-0050", "Job queue is outside its bound."] }
+    vary counts := [0, 0, 0, 0, 0, 0, 0]
+    each job in jobs {
+        make check := validate_job(job)
+        when not check[0] { yield ["ERR", check[1]] }
+        when job[4] == "queued" { change counts[0] := counts[0] + 1 }
+        when job[4] == "submitted" { change counts[1] := counts[1] + 1 }
+        when job[4] == "running" { change counts[2] := counts[2] + 1 }
+        when job[4] == "paused" { change counts[3] := counts[3] + 1 }
+        when job[4] == "succeeded" { change counts[4] := counts[4] + 1 }
+        when job[4] == "failed" { change counts[5] := counts[5] + 1 }
+        when job[4] == "cancelled" { change counts[6] := counts[6] + 1 }
+    }
+    yield ["OK", counts]
+}

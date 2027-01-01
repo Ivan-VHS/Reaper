@@ -1,0 +1,818 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/MainActivity.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import android.content.Context
+# kt: import android.content.Intent
+# kt: import android.content.IntentFilter
+# kt: import android.content.res.Configuration
+# kt: import android.hardware.display.DisplayManager
+# kt: import android.os.BatteryManager
+# kt: import android.os.Build
+# kt: import android.os.Bundle
+# kt: import android.os.PowerManager
+# kt: import android.os.SystemClock
+# kt: import android.provider.Settings
+# kt: import android.view.InputDevice
+# kt: import java.util.concurrent.Executors
+# kt: import java.io.File
+# kt: import java.util.Date
+# kt: import java.text.DateFormat
+# kt: import androidx.activity.ComponentActivity
+# kt: import androidx.activity.compose.setContent
+# kt: import androidx.compose.foundation.Canvas
+# kt: import androidx.compose.foundation.background
+# kt: import androidx.compose.foundation.rememberScrollState
+# kt: import androidx.compose.foundation.verticalScroll
+# kt: import androidx.compose.foundation.layout.*
+# kt: import androidx.compose.foundation.lazy.grid.GridCells
+# kt: import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+# kt: import androidx.compose.foundation.lazy.grid.items
+# kt: import androidx.compose.material3.*
+# kt: import androidx.compose.runtime.*
+# kt: import androidx.compose.ui.Modifier
+# kt: import androidx.compose.ui.platform.LocalDensity
+# kt: import androidx.compose.ui.platform.LocalUriHandler
+# kt: import androidx.compose.ui.geometry.Offset
+# kt: import androidx.compose.ui.graphics.Color
+# kt: import androidx.compose.ui.text.font.FontWeight
+# kt: import androidx.compose.ui.unit.dp
+# kt: import androidx.compose.ui.unit.sp
+# kt: import org.json.JSONObject
+
+# kt: private val Graphite = Color(0xFF101114)
+# kt: private val Panel = Color(0xFF1B1B20)
+# kt: private val Signal = Color(0xFFD75B50)
+# kt: private val Amber = Color(0xFFD3A45E)
+# kt: private val Muted = Color(0xFF9A9DA5)
+
+# kt: private data class Module(val title: String, val status: String, val detail: String, val url: String? = null)
+# kt: private val modules = listOf(
+    # kt: Module("COMMAND", "HOST DISCONNECTED", "Command routing is unavailable until the trusted DAK host is installed and grants a scoped capability. No shell is exposed by this preview."),
+    # kt: Module("ARCHIVE", "LOCAL SHELL", "Archive navigation is prepared. File access will use Android's user-selected document picker and scoped URI permissions."),
+    # kt: Module("SIGNAL", "NO SERVICE", "Radio, network and messaging telemetry are not exposed by this preview. No sensor or radio state is fabricated."),
+    # kt: Module("EVIDENCE", "READ-ONLY CONTRACT", "Evidence inspection will accept user-selected sources and preserve origin, timestamp, hash and uncertainty. Driver installation is not supported."),
+    # kt: Module("TERMINAL", "EXECUTION DISABLED", "There is no arbitrary command execution, root shell or privileged terminal in the mobile companion."),
+    # kt: Module("FIELD NOTES", "SESSION-LOCAL", "Notes remain in this screen's memory and are cleared when the process is recreated. Export and encrypted persistence require a later consent flow."),
+    # kt: Module("ARSENAL", "CATALOG ONLY", "This module will list verified, signed and compatible packages. No installation or update action is enabled in this scaffold."),
+    # kt: Module("SETTINGS", "CAPABILITY CONTROL", "Native host: not connected. No network, location, microphone or device-admin permissions are requested by this shell."),
+    # kt: Module("K3 WORKBENCH", "BOUNDED NATIVE ENGINE", "Evaluate canonical K3 integer notation using the deterministic signed-int64 native core. The broader arbitrary-precision mathematical corpus remains in Kaskad."),
+    # kt: Module("REAPER EVALUATOR", "VERIFIED I64 SUBSET", "Evaluate pure signed-i64 arithmetic expressions through Reaper's C17 lexer, parser, typed IR verifier and checked executor. This is not general .rpr program execution."),
+    # kt: Module("VENTU PREVIEW", "NATIVE OFFLINE DSP", "Generate a bounded deterministic stereo PCM preview with VentuSample's native C++20 engine. PCM remains in native storage; this workbench draws a downsampled waveform and does not claim a real-time DAW or live audio host.", "https://github.com/Ivan-VHS/VentuSample"),
+    # kt: Module("PYTYLIKI WORKBENCH", "READ-ONLY HOST SNAPSHOT", "Pytyliki currently supplies logical CPU topology and memory totals through its public C API. Benchmark plans, utilization sampling and temperature readings are not part of this mobile adapter.", "https://github.com/Ivan-VHS/Pytyliki"),
+    # kt: Module("OPLAGUE INSPECTOR", "READ-ONLY IMPORT PENDING", "OPlague owns device inventory and driver lifecycle. DAK accepts only a typed read-only evidence summary today; the Android content importer, package signature verification and all device-changing operations remain disabled.", "https://github.com/Ivan-VHS/OPlague"),
+    # kt: Module("KASKAD WORKBENCH", "BOUNDED K3 INT64", "Evaluate canonical K3 integer notation with exact signed-int64 arithmetic. Full arbitrary-precision research, proof records and claim review remain in the Kaskad project.", "https://github.com/Ivan-VHS/Kaskad"),
+    # kt: Module("MEMENTO POCKET", "NATIVE RIFT + CAPSULE", "Create tasks, memos and alerts in the Android app-private directory using MEMENTO's upstream C11 RIFT and Capsule implementation. Records persist locally; there is no cloud sync or push delivery."),
+    # kt: Module("YNIFED DECISIONS", "CANONICAL WORKSPACE LINK", "Open Ynifed's authoritative decision and evidence workspace. DAK does not duplicate the decision database or pretend the current project catalogue preview is a full mobile Workbench.", "https://github.com/Ivan-VHS/Ynifed"),
+    # kt: Module("SAM / GATEHOUSE", "POLICY REFERENCE ONLY", "Review the canonical merge-policy project. This mobile surface does not connect to GitHub checks, request auto-merge, merge pull requests or modify repository protection.", "https://github.com/Ivan-VHS/SAM"),
+    # kt: Module("KUNGEN HANDBOOK", "READ-ONLY CURRICULUM", "Open the published Kungen Handbook for its curriculum, technique references and learning paths. DAK does not fork or silently edit the canonical curriculum.", "https://ivan-vhs.github.io/Kungen/")
+# kt: )
+
+# kt: class MainActivity : ComponentActivity() {
+    # kt: private var continuum: NativeContinuumState? = null
+    # kt: private var mementoStore: MementoRiftStore? = null
+    # kt: private var mementoOpenError by mutableStateOf<String?>(null)
+    # kt: private var currentSnapshot by mutableStateOf<NativeContinuumSnapshot?>(null)
+    # kt: private var chronoSession: ChronoSynapseSensorSession? = null
+    # kt: private val ventuRenderExecutor = Executors.newSingleThreadExecutor { task ->
+        # kt: Thread(task, "dak-anthem-ventu-render").apply { isDaemon = true }
+    }
+
+    craft onCreate(savedInstanceState) {
+        # kt: super.onCreate(savedInstanceState)
+        # kt: continuum = NativeContinuumState(sessionEpoch = System.currentTimeMillis().coerceAtLeast(1L))
+        make mementoOpen := runCatching { MementoRiftStore(File(filesDir, "memento-capsule.rift")) }
+        # kt: mementoStore = mementoOpen.getOrNull()
+        # kt: mementoOpenError = mementoOpen.exceptionOrNull()?.message
+        # kt: publishNativeDeviceContext()
+        # kt: requireNotNull(continuum).refreshProcessorSnapshot(SystemClock.elapsedRealtimeNanos())
+        make state := requireNotNull(continuum)
+        # kt: currentSnapshot = state.snapshot()
+        make catalogueModules := loadMobileCatalogModules()
+        # kt: setContent {
+            make snapshot := currentSnapshot
+            # kt: if (snapshot != null) {
+                # kt: AnthemHome(
+                    # kt: initialSnapshot = snapshot,
+                    # kt: catalogModules = catalogueModules,
+                    # kt: mementoStore = mementoStore,
+                    # kt: mementoOpenError = mementoOpenError,
+                    # kt: onK3Evaluate = { word ->
+                        make evaluation := state.evaluateK3Integer(word, SystemClock.elapsedRealtimeNanos())
+                        # kt: evaluation to state.snapshot()
+                    # kt: },
+                    # kt: onReaperEvaluate = { expression ->
+                        make value := state.evaluateReaperI64(expression, SystemClock.elapsedRealtimeNanos())
+                        # kt: value to state.snapshot()
+                    # kt: },
+                    # kt: onVentuRender = { complete ->
+                        # kt: ventuRenderExecutor.execute {
+                            make result := runCatching { state.renderVentuPreviewWithSnapshot() }
+                            # kt: runOnUiThread {
+                                # kt: if (!isFinishing && !isDestroyed) {
+                                    # kt: complete(result)
+                                }
+                            }
+                        }
+                    # kt: },
+                    # kt: onChronoStart = { chronoSession?.start() == true },
+                    # kt: onChronoStop = { chronoSession?.stop() },
+                    # kt: onChronoSnapshot = {
+                        # kt: chronoSession?.snapshot() ?: ChronoSynapseSnapshot.inactive()
+                    }
+                # kt: )
+            }
+        }
+    }
+
+    craft onResume() {
+        # kt: super.onResume()
+        make state := continuum ?: return
+        # kt: publishNativeDeviceContext()
+        # kt: state.refreshProcessorSnapshot(SystemClock.elapsedRealtimeNanos())
+        # kt: currentSnapshot = state.snapshot()
+    }
+
+    craft loadMobileCatalogModules() {
+        make json := assets.open("mobile-app-catalog.v1.json")
+            # kt: .bufferedReader()
+            # kt: .use { it.readText() }
+        make catalog := JSONObject(json)
+        # kt: check(catalog.optString("contract") == "dak-anthem.mobile-catalog.v1") {
+            # kt: "Unsupported DAK ANTHEM mobile catalogue contract"
+        }
+
+        make result := mutableListOf<Module>()
+
+        craft appendTextList(target, item, key, heading) {
+            make values := item.optJSONArray(key) ?: return
+            # kt: if (values.length() == 0) return
+            # kt: target += ""
+            # kt: target += heading
+            # kt: for (index in 0 until values.length()) {
+                # kt: target += "• ${values.optString(index)}"
+            }
+        }
+
+        craft appendEntries(arrayName, isRepository) {
+            make entries := catalog.optJSONArray(arrayName) ?: return
+            # kt: for (index in 0 until entries.length()) {
+                make item := entries.optJSONObject(index) ?: continue
+                make title := item.optString("name").ifBlank { item.optString("id") }
+                make status := item.optString("mobileStatusLabel")
+                    # kt: .ifBlank { item.optString("status") }
+                    # kt: .ifBlank { "CATALOGUE ENTRY" }
+                make details := mutableListOf<String>()
+                # kt: item.optString("summary").takeIf(String::isNotBlank)?.let(details::add)
+                # kt: item.optString("detail").takeIf(String::isNotBlank)?.let(details::add)
+                # kt: if (isRepository) {
+                    # kt: item.optString("domain").takeIf(String::isNotBlank)?.let {
+                        # kt: details += "DOMAIN: $it"
+                    }
+                }
+                # kt: appendTextList(details, item, "mobileFeatures", "AVAILABLE ON MOBILE")
+                # kt: appendTextList(details, item, "limitations", "CURRENT LIMITS")
+                # kt: appendTextList(details, item, "plannedScopes", "PLANNED MOBILE SCOPE")
+                # kt: appendTextList(details, item, "integrationPlan", "ANDROID PORT PLAN")
+                make adapters := item.optJSONArray("adapterStatuses")
+                # kt: if (adapters != null && adapters.length() > 0) {
+                    # kt: details += ""
+                    # kt: details += "ADAPTER STATUS"
+                    # kt: for (adapterIndex in 0 until adapters.length()) {
+                        make adapter := adapters.optJSONObject(adapterIndex) ?: continue
+                        # kt: details += "• ${adapter.optString("id")}: ${adapter.optString("status")}"
+                    }
+                }
+                # kt: item.optString("repository").takeIf(String::isNotBlank)?.let {
+                    # kt: details += ""
+                    # kt: details += "SOURCE: $it"
+                }
+                # kt: result += Module(title, status, details.joinToString("\n"))
+            }
+        }
+
+        # kt: appendEntries("builtInApps", false)
+        # kt: appendEntries("repositoryWorkbenches", true)
+        # kt: appendEntries("internalProjects", true)
+        # kt: appendEntries("platformModules", false)
+        # kt: result
+    # kt: }.getOrElse { failure ->
+        # kt: listOf(
+            # kt: Module(
+                # kt: "APP CATALOGUE",
+                # kt: "UNAVAILABLE",
+                # kt: "The bundled DAK ANTHEM mobile catalogue could not be read. ${failure.message ?: "Unknown catalogue error"}"
+            # kt: )
+        # kt: )
+    }
+
+    craft publishNativeDeviceContext() {
+        make metrics := resources.displayMetrics
+        make displayManager := getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        make keyboard := resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY
+        make pointer := InputDevice.getDeviceIds().any { id ->
+            make device := InputDevice.getDevice(id)
+            # kt: device != null && (device.sources and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+        }
+        make externalDisplay := displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).isNotEmpty()
+
+        make batteryManager := getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        make batteryLevel := batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            # kt: .takeIf { it in 0..100 }
+        make batteryIntent := registerReceiver(nothing, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        make batteryStatus := batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        make charging := batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING ||
+            # kt: batteryStatus == BatteryManager.BATTERY_STATUS_FULL
+
+        make thermal := if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            make power := getSystemService(Context.POWER_SERVICE) as PowerManager
+            # kt: when (power.currentThermalStatus) {
+                # kt: PowerManager.THERMAL_STATUS_NONE -> 1
+                # kt: PowerManager.THERMAL_STATUS_LIGHT -> 2
+                # kt: PowerManager.THERMAL_STATUS_MODERATE -> 3
+                # kt: PowerManager.THERMAL_STATUS_SEVERE -> 4
+                # kt: PowerManager.THERMAL_STATUS_CRITICAL -> 5
+                # kt: PowerManager.THERMAL_STATUS_EMERGENCY -> 5
+                # kt: PowerManager.THERMAL_STATUS_SHUTDOWN -> 6
+                # kt: else -> null
+            }
+        # kt: } else null
+
+        make reduceMotion := runCatching {
+            # kt: Settings.Global.getFloat(
+                # kt: contentResolver,
+                # kt: Settings.Global.TRANSITION_ANIMATION_SCALE,
+                # kt: 1f
+            # kt: ) == 0f
+        # kt: }.getOrDefault(false)
+
+        # kt: requireNotNull(continuum).publishDeviceContext(
+            # kt: widthPx = metrics.widthPixels.coerceAtLeast(1),
+            # kt: heightPx = metrics.heightPixels.coerceAtLeast(1),
+            # kt: densityDpi = metrics.densityDpi.coerceAtLeast(40),
+            # kt: hardwareKeyboard = keyboard,
+            # kt: pointingDevice = pointer,
+            # kt: externalDisplay = externalDisplay,
+            # kt: batteryPercent = batteryLevel,
+            # kt: charging = charging,
+            # kt: thermalState = thermal,
+            # kt: reducedMotion = reduceMotion
+        # kt: )
+    }
+
+    craft onStop() {
+        # kt: chronoSession?.stop()
+        # kt: super.onStop()
+    }
+
+    craft onDestroy() {
+        # kt: ventuRenderExecutor.shutdown()
+        # kt: mementoStore?.close()
+        # kt: mementoStore = null
+        # kt: continuum?.close()
+        # kt: continuum = null
+        # kt: super.onDestroy()
+    }
+}
+
+# kt: @Composable
+# kt: private fun AnthemHome(
+    # kt: initialSnapshot: NativeContinuumSnapshot,
+    # kt: catalogModules: List<Module>,
+    # kt: mementoStore: MementoRiftStore?,
+    # kt: mementoOpenError: String?,
+    # kt: onK3Evaluate: (String) -> Pair<K3Evaluation, NativeContinuumSnapshot>,
+    # kt: onReaperEvaluate: (String) -> Pair<Long, NativeContinuumSnapshot>,
+    # kt: onVentuRender: ((Result<Pair<VentuPreviewInfo, NativeContinuumSnapshot>>) -> Unit) -> Unit,
+    # kt: onChronoStart: () -> Boolean,
+    # kt: onChronoStop: () -> Unit,
+    # kt: onChronoSnapshot: () -> ChronoSynapseSnapshot
+# kt: ) {
+    # kt: var snapshot by remember { mutableStateOf(initialSnapshot) }
+    # kt: var selected by remember { mutableStateOf<Module?>(null) }
+    # kt: var note by remember { mutableStateOf("") }
+    # kt: var k3Word by remember { mutableStateOf("50k0k") }
+    # kt: var k3Result by remember { mutableStateOf<String?>(null) }
+    # kt: var k3Error by remember { mutableStateOf<String?>(null) }
+    # kt: var reaperExpression by remember { mutableStateOf("(6 * 7) - 1") }
+    # kt: var reaperResult by remember { mutableStateOf<String?>(null) }
+    # kt: var reaperError by remember { mutableStateOf<String?>(null) }
+    # kt: var ventuPreview by remember { mutableStateOf<VentuPreviewInfo?>(null) }
+    # kt: var ventuError by remember { mutableStateOf<String?>(null) }
+    # kt: var ventuRendering by remember { mutableStateOf(false) }
+    # kt: var mementoSnapshot by remember(mementoStore) {
+        # kt: mutableStateOf(runCatching { mementoStore?.snapshot() }.getOrNull())
+    }
+    # kt: var mementoTitle by remember { mutableStateOf("") }
+    # kt: var mementoBody by remember { mutableStateOf("") }
+    # kt: var mementoType by remember { mutableIntStateOf(MementoRiftRecord.TYPE_TASK) }
+    # kt: var mementoPriority by remember { mutableFloatStateOf(3f) }
+    # kt: var mementoDueMs by remember { mutableStateOf("") }
+    # kt: var mementoQuery by remember { mutableStateOf("") }
+    # kt: var mementoNotices by remember { mutableStateOf<List<MementoRiftNotice>>(emptyList()) }
+    # kt: var mementoError by remember { mutableStateOf<String?>(null) }
+    # kt: var mementoMessage by remember { mutableStateOf<String?>(null) }
+    make systemDensity := LocalDensity.current
+    make uriHandler := LocalUriHandler.current
+    # kt: CompositionLocalProvider(
+        # kt: LocalDensity provides systemDensity.copy(fontScale = systemDensity.fontScale * 2f)
+    # kt: ) {
+        # kt: MaterialTheme(colorScheme = darkColorScheme(primary = Signal, background = Graphite, surface = Panel)) {
+        # kt: Column(
+            # kt: Modifier.fillMaxSize().background(Graphite)
+                # kt: .windowInsetsPadding(WindowInsets.safeDrawing)
+                # kt: .padding(horizontal = 20.dp, vertical = 24.dp)
+        # kt: ) {
+            # kt: Text("IVAN-VHS / DAK ANTHEM", color = Signal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            # kt: Spacer(Modifier.height(18.dp))
+            # kt: Text(selected?.title ?: "MOBILE SHELL", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
+            # kt: Text(
+                # kt: "NATIVE ANDROID · ${snapshot.layoutLabel()} · ABI v1",
+                # kt: color = Muted,
+                # kt: fontSize = 10.sp
+            # kt: )
+            # kt: Text(
+                # kt: "${catalogModules.size} CATALOGUE SURFACES · 9 PEER REPOSITORIES",
+                # kt: color = Amber,
+                # kt: fontSize = 9.sp
+            # kt: )
+            # kt: Spacer(Modifier.height(16.dp))
+            # kt: Surface(color = Panel, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                # kt: Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    # kt: Text(
+                        # kt: "GLOBAL STATE · GENERATION ${snapshot.generation}",
+                        # kt: color = Amber,
+                        # kt: fontSize = 11.sp,
+                        # kt: fontWeight = FontWeight.Bold
+                    # kt: )
+                    # kt: Text(
+                        # kt: "LAYOUT ${snapshot.gridColumns} COLUMNS · K3 DEPTH ${snapshot.maxExpandedK3Depth}",
+                        # kt: color = Color.White,
+                        # kt: fontSize = 11.sp
+                    # kt: )
+                    # kt: Text(
+                        # kt: "${snapshot.renderComplexityPermille / 10}% VISUAL BUDGET · ${snapshot.targetFrameRateHz} FPS TARGET",
+                        # kt: color = Signal,
+                        # kt: fontSize = 11.sp,
+                        # kt: fontWeight = FontWeight.SemiBold
+                    # kt: )
+                    # kt: Text(snapshot.cpuSummary(), color = Muted, fontSize = 10.sp)
+                    # kt: Text(snapshot.audioSummary(), color = Muted, fontSize = 10.sp)
+                    # kt: Text(
+                        # kt: "HOST SERVICES ARE NOT CONNECTED · UNKNOWN IS NOT ZERO",
+                        # kt: color = Muted,
+                        # kt: fontSize = 9.sp
+                    # kt: )
+                }
+            }
+            # kt: Spacer(Modifier.height(16.dp))
+            # kt: if (selected == null) {
+                # kt: LazyVerticalGrid(
+                    # kt: columns = GridCells.Fixed(snapshot.gridColumns.coerceIn(2, 4)),
+                    # kt: modifier = Modifier.weight(1f),
+                    # kt: verticalArrangement = Arrangement.spacedBy(10.dp),
+                    # kt: horizontalArrangement = Arrangement.spacedBy(10.dp)
+                # kt: ) {
+                    # kt: items(modules + catalogModules) { module ->
+                        # kt: Card(
+                            # kt: onClick = { selected = module },
+                            # kt: colors = CardDefaults.cardColors(containerColor = Panel),
+                            # kt: modifier = Modifier.fillMaxWidth().height(92.dp)
+                        # kt: ) {
+                            # kt: Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.Center) {
+                                # kt: Text("＋", color = Signal, fontSize = 18.sp)
+                                # kt: Text(module.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                # kt: Text(module.status, color = Amber, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            # kt: } else {
+                # kt: Text("MOBILE STATUS · ${selected!!.status}", color = Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                # kt: Spacer(Modifier.height(6.dp))
+                # kt: Text(selected!!.detail, color = Color(0xFFE1DFD9), fontSize = 14.sp, lineHeight = 20.sp)
+                # kt: selected!!.url?.let { target ->
+                    # kt: Button(
+                        # kt: onClick = { uriHandler.openUri(target) },
+                        # kt: modifier = Modifier.fillMaxWidth()
+                    # kt: ) {
+                        # kt: Text("OPEN CANONICAL PROJECT")
+                    }
+                }
+                # kt: Spacer(Modifier.height(16.dp))
+                # kt: if (selected!!.title == "FIELD NOTES") {
+                    # kt: OutlinedTextField(
+                        # kt: value = note,
+                        # kt: onValueChange = { note = it.take(4000) },
+                        # kt: label = { Text("Temporary session note") },
+                        # kt: supportingText = { Text("Not saved to disk · max 4,000 characters") },
+                        # kt: modifier = Modifier.fillMaxWidth(),
+                        # kt: minLines = 4
+                    # kt: )
+                }
+                # kt: if (selected!!.title == "K3 WORKBENCH") {
+                    # kt: Spacer(Modifier.height(14.dp))
+                    # kt: OutlinedTextField(
+                        # kt: value = k3Word,
+                        # kt: onValueChange = {
+                            # kt: k3Word = it.take(63)
+                            # kt: k3Error = null
+                        # kt: },
+                        # kt: label = { Text("Canonical K3 integer") },
+                        # kt: supportingText = { Text("Radix 1000 · groups separated by k · signed int64") },
+                        # kt: singleLine = true,
+                        # kt: modifier = Modifier.fillMaxWidth()
+                    # kt: )
+                    # kt: Spacer(Modifier.height(10.dp))
+                    # kt: Button(
+                        # kt: onClick = {
+                            # kt: try {
+                                # kt: val (evaluation, updated) = onK3Evaluate(k3Word)
+                                # kt: snapshot = updated
+                                # kt: k3Result = "EXACT VALUE: ${evaluation.exactValue} · K3 DEPTH: ${evaluation.depth}"
+                                # kt: k3Error = null
+                            # kt: } catch (failure: IllegalArgumentException) {
+                                # kt: k3Result = null
+                                # kt: k3Error = "NON-CANONICAL K3 WORD"
+                            # kt: } catch (failure: ArithmeticException) {
+                                # kt: k3Result = null
+                                # kt: k3Error = "OUTSIDE SIGNED INT64 RANGE"
+                            # kt: } catch (failure: Exception) {
+                                # kt: k3Result = null
+                                # kt: k3Error = "NATIVE K3 EVALUATION FAILED"
+                            }
+                        # kt: },
+                        # kt: modifier = Modifier.fillMaxWidth()
+                    # kt: ) {
+                        # kt: Text("EVALUATE WITH NATIVE K3")
+                    }
+                    # kt: k3Result?.let {
+                        # kt: Text(it, color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        # kt: Text("GLOBAL STATE GENERATION ${snapshot.generation}", color = Muted, fontSize = 10.sp)
+                    }
+                    # kt: k3Error?.let { Text(it, color = Signal, fontSize = 11.sp) }
+                }
+                # kt: if (selected!!.title == "REAPER EVALUATOR") {
+                    # kt: Spacer(Modifier.height(14.dp))
+                    # kt: OutlinedTextField(
+                        # kt: value = reaperExpression,
+                        # kt: onValueChange = {
+                            # kt: reaperExpression = it.take(4096)
+                            # kt: reaperError = null
+                        # kt: },
+                        # kt: label = { Text("Pure signed-i64 expression") },
+                        # kt: supportingText = { Text("C17 · lexer → parser → typed IR → verified execution · max 4096 UTF-8 bytes") },
+                        # kt: modifier = Modifier.fillMaxWidth(),
+                        # kt: minLines = 2
+                    # kt: )
+                    # kt: Spacer(Modifier.height(10.dp))
+                    # kt: Button(
+                        # kt: onClick = {
+                            # kt: try {
+                                # kt: val (value, updated) = onReaperEvaluate(reaperExpression)
+                                # kt: snapshot = updated
+                                # kt: reaperResult = "EXACT RESULT: " + value
+                                # kt: reaperError = null
+                            # kt: } catch (failure: ArithmeticException) {
+                                # kt: reaperResult = null
+                                # kt: reaperError = failure.message ?: "ARITHMETIC ERROR"
+                            # kt: } catch (failure: IllegalArgumentException) {
+                                # kt: reaperResult = null
+                                # kt: reaperError = failure.message ?: "UNSUPPORTED OR INVALID EXPRESSION"
+                            # kt: } catch (failure: Exception) {
+                                # kt: reaperResult = null
+                                # kt: reaperError = "NATIVE REAPER EVALUATION FAILED"
+                            }
+                        # kt: },
+                        # kt: modifier = Modifier.fillMaxWidth()
+                    # kt: ) {
+                        # kt: Text("EVALUATE WITH REAPER C17")
+                    }
+                    # kt: reaperResult?.let {
+                        # kt: Text(it, color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        # kt: Text("RESULT RECORDED IN GLOBAL EVENT JOURNAL · GENERATION ${snapshot.generation}", color = Muted, fontSize = 10.sp)
+                    }
+                    # kt: reaperError?.let { Text(it, color = Signal, fontSize = 11.sp) }
+                }
+                # kt: if (selected!!.title == "MEMENTO") {
+                    make store := mementoStore
+                    # kt: if (store == null) {
+                        # kt: Column(
+                            # kt: modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            # kt: verticalArrangement = Arrangement.spacedBy(10.dp)
+                        # kt: ) {
+                        # kt: Text("RIFT CAPSULE UNAVAILABLE", color = Signal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        # kt: Text(mementoOpenError ?: "The native MEMENTO store could not be opened.", color = Muted, fontSize = 11.sp)
+                        # kt: Text("Existing files are not reset or overwritten automatically. The rest of DAK ANTHEM remains available.", color = Muted, fontSize = 11.sp)
+                        }
+                    # kt: } else {
+                        # kt: Column(
+                            # kt: modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            # kt: verticalArrangement = Arrangement.spacedBy(10.dp)
+                        # kt: ) {
+                            # kt: Text(
+                                # kt: "LOCAL RIFT CAPSULE · REVISION ${mementoSnapshot?.revision ?: 0L} · ANDROID PRIVATE STORAGE",
+                                # kt: color = Amber,
+                                # kt: fontSize = 10.sp,
+                                # kt: fontWeight = FontWeight.Bold
+                            # kt: )
+                            # kt: Text(
+                                # kt: "Create typed tasks, memos and alerts. Records are validated by MEMENTO's C11 RIFT engine and saved in its versioned Capsule format. No cloud sync or background notification delivery is active.",
+                                # kt: color = Muted,
+                                # kt: fontSize = 11.sp,
+                                # kt: lineHeight = 16.sp
+                            # kt: )
+                            # kt: OutlinedTextField(
+                                # kt: value = mementoTitle,
+                                # kt: onValueChange = { mementoTitle = it.take(240); mementoError = null },
+                                # kt: label = { Text("Title") },
+                                # kt: singleLine = true,
+                                # kt: modifier = Modifier.fillMaxWidth()
+                            # kt: )
+                            # kt: OutlinedTextField(
+                                # kt: value = mementoBody,
+                                # kt: onValueChange = { mementoBody = it.take(2048); mementoError = null },
+                                # kt: label = { Text("Details") },
+                                # kt: minLines = 3,
+                                # kt: modifier = Modifier.fillMaxWidth()
+                            # kt: )
+                            # kt: Text("RECORD TYPE", color = Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            # kt: Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                # kt: FilterChip(
+                                    # kt: selected = mementoType == MementoRiftRecord.TYPE_TASK,
+                                    # kt: onClick = { mementoType = MementoRiftRecord.TYPE_TASK },
+                                    # kt: label = { Text("TASK") }
+                                # kt: )
+                                # kt: FilterChip(
+                                    # kt: selected = mementoType == MementoRiftRecord.TYPE_MEMO,
+                                    # kt: onClick = { mementoType = MementoRiftRecord.TYPE_MEMO },
+                                    # kt: label = { Text("MEMO") }
+                                # kt: )
+                                # kt: FilterChip(
+                                    # kt: selected = mementoType == MementoRiftRecord.TYPE_ALERT,
+                                    # kt: onClick = { mementoType = MementoRiftRecord.TYPE_ALERT },
+                                    # kt: label = { Text("ALERT") }
+                                # kt: )
+                            }
+                            # kt: Text("PRIORITY · ${mementoPriority.toInt()} / 10", color = Muted, fontSize = 10.sp)
+                            # kt: Slider(
+                                # kt: value = mementoPriority,
+                                # kt: onValueChange = { mementoPriority = it },
+                                # kt: valueRange = 0f..10f,
+                                # kt: steps = 9
+                            # kt: )
+                            # kt: OutlinedTextField(
+                                # kt: value = mementoDueMs,
+                                # kt: onValueChange = { mementoDueMs = it.filter(Char::isDigit).take(16) },
+                                # kt: label = { Text("Due time · Unix milliseconds · optional") },
+                                # kt: supportingText = { Text("Leave empty when the record has no due time.") },
+                                # kt: singleLine = true,
+                                # kt: modifier = Modifier.fillMaxWidth()
+                            # kt: )
+                            # kt: Button(
+                                # kt: onClick = {
+                                    # kt: try {
+                                        make due := if (mementoDueMs.isBlank()) 0L
+                                            # kt: else mementoDueMs.toLongOrNull()
+                                                # kt: ?: throw IllegalArgumentException("DUE_TIME_INVALID")
+                                        # kt: store.add(
+                                            # kt: title = mementoTitle,
+                                            # kt: body = mementoBody,
+                                            # kt: type = mementoType,
+                                            # kt: priority = mementoPriority.toInt(),
+                                            # kt: dueEpochMs = due,
+                                            # kt: createdMs = System.currentTimeMillis()
+                                        # kt: )
+                                        # kt: mementoTitle = ""
+                                        # kt: mementoBody = ""
+                                        # kt: mementoDueMs = ""
+                                        # kt: mementoSnapshot = store.snapshot(mementoQuery)
+                                        # kt: mementoError = null
+                                        # kt: mementoMessage = "RECORD VALIDATED AND SAVED TO CAPSULE"
+                                    # kt: } catch (failure: Exception) {
+                                        # kt: mementoError = failure.message ?: "MEMENTO_SAVE_FAILED"
+                                        # kt: mementoMessage = null
+                                    }
+                                # kt: },
+                                # kt: modifier = Modifier.fillMaxWidth(),
+                                # kt: enabled = mementoTitle.isNotBlank()
+                            # kt: ) {
+                                # kt: Text("SAVE RIFT RECORD")
+                            }
+                            # kt: OutlinedTextField(
+                                # kt: value = mementoQuery,
+                                # kt: onValueChange = { mementoQuery = it.take(512) },
+                                # kt: label = { Text("Search title and details") },
+                                # kt: singleLine = true,
+                                # kt: modifier = Modifier.fillMaxWidth()
+                            # kt: )
+                            # kt: Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                # kt: OutlinedButton(
+                                    # kt: onClick = {
+                                        # kt: try {
+                                            # kt: mementoSnapshot = store.snapshot(mementoQuery)
+                                            # kt: mementoError = null
+                                            # kt: mementoMessage = "${mementoSnapshot?.records?.size ?: 0} MATCHING RECORDS"
+                                        # kt: } catch (failure: Exception) {
+                                            # kt: mementoError = failure.message ?: "MEMENTO_SEARCH_FAILED"
+                                        }
+                                    # kt: },
+                                    # kt: modifier = Modifier.weight(1f)
+                                # kt: ) { Text("SEARCH") }
+                                # kt: OutlinedButton(
+                                    # kt: onClick = {
+                                        # kt: try {
+                                            # kt: mementoQuery = ""
+                                            # kt: mementoSnapshot = store.snapshot()
+                                            # kt: mementoNotices = emptyList()
+                                            # kt: mementoError = null
+                                        # kt: } catch (failure: Exception) {
+                                            # kt: mementoError = failure.message ?: "MEMENTO_REFRESH_FAILED"
+                                        }
+                                    # kt: },
+                                    # kt: modifier = Modifier.weight(1f)
+                                # kt: ) { Text("SHOW ALL") }
+                            }
+                            # kt: Button(
+                                # kt: onClick = {
+                                    # kt: try {
+                                        make now := System.currentTimeMillis()
+                                        # kt: mementoNotices = store.projectNotifications(
+                                            # kt: now,
+                                            # kt: 7L * 24L * 60L * 60L * 1000L
+                                        # kt: )
+                                        # kt: mementoMessage = "DETERMINISTIC SEVEN-DAY PROJECTION · NO OS NOTIFICATIONS SENT"
+                                        # kt: mementoError = null
+                                    # kt: } catch (failure: Exception) {
+                                        # kt: mementoError = failure.message ?: "MEMENTO_PROJECTION_FAILED"
+                                    }
+                                # kt: },
+                                # kt: modifier = Modifier.fillMaxWidth()
+                            # kt: ) { Text("PROJECT DUE RECORDS · 7 DAYS") }
+                            # kt: mementoMessage?.let {
+                                # kt: Text(it, color = Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            # kt: mementoError?.let { Text(it, color = Signal, fontSize = 11.sp) }
+                            # kt: if (mementoNotices.isNotEmpty()) {
+                                # kt: Text("DUE / OVERDUE", color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                # kt: mementoNotices.forEach { notice ->
+                                    # kt: Text(
+                                        # kt: (if (notice.overdue) "OVERDUE · " else "UPCOMING · ") +
+                                            # kt: notice.title + " · " + DateFormat.getDateTimeInstance().format(Date(notice.dueEpochMs)),
+                                        # kt: color = if (notice.overdue) Signal else Color.White,
+                                        # kt: fontSize = 11.sp
+                                    # kt: )
+                                }
+                            }
+                            # kt: Text(
+                                # kt: "RECORDS · ${mementoSnapshot?.records?.size ?: 0} / 128",
+                                # kt: color = Amber,
+                                # kt: fontSize = 11.sp,
+                                # kt: fontWeight = FontWeight.Bold
+                            # kt: )
+                            # kt: (mementoSnapshot?.records ?: emptyList()).forEach { record ->
+                                # kt: Card(
+                                    # kt: colors = CardDefaults.cardColors(containerColor = Panel),
+                                    # kt: modifier = Modifier.fillMaxWidth()
+                                # kt: ) {
+                                    # kt: Column(
+                                        # kt: Modifier.padding(12.dp),
+                                        # kt: verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    # kt: ) {
+                                        # kt: Text(record.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        # kt: Text(
+                                            # kt: "${record.typeLabel()} · ${record.statusLabel()} · PRIORITY ${record.priority}",
+                                            # kt: color = Amber,
+                                            # kt: fontSize = 9.sp
+                                        # kt: )
+                                        # kt: if (record.body.isNotBlank()) {
+                                            # kt: Text(record.body, color = Muted, fontSize = 11.sp)
+                                        }
+                                        # kt: if (record.dueEpochMs > 0L) {
+                                            # kt: Text(
+                                                # kt: "DUE · " + DateFormat.getDateTimeInstance().format(Date(record.dueEpochMs)),
+                                                # kt: color = Muted,
+                                                # kt: fontSize = 10.sp
+                                            # kt: )
+                                        }
+                                        # kt: if (record.status != MementoRiftRecord.STATUS_CRYSTALLIZED) {
+                                            # kt: TextButton(
+                                                # kt: onClick = {
+                                                    # kt: try {
+                                                        make target := if (record.status == MementoRiftRecord.STATUS_ACTIVE) {
+                                                            # kt: MementoRiftRecord.STATUS_ARCHIVED
+                                                        # kt: } else {
+                                                            # kt: MementoRiftRecord.STATUS_ACTIVE
+                                                        }
+                                                        # kt: store.transition(
+                                                            # kt: record.id,
+                                                            # kt: target,
+                                                            # kt: maxOf(System.currentTimeMillis(), record.updatedMs)
+                                                        # kt: )
+                                                        # kt: mementoSnapshot = store.snapshot(mementoQuery)
+                                                        # kt: mementoError = null
+                                                        # kt: mementoMessage = "LIFECYCLE TRANSITION COMMITTED"
+                                                    # kt: } catch (failure: Exception) {
+                                                        # kt: mementoError = failure.message ?: "MEMENTO_TRANSITION_FAILED"
+                                                    }
+                                                }
+                                            # kt: ) {
+                                                # kt: Text(
+                                                    # kt: if (record.status == MementoRiftRecord.STATUS_ACTIVE) "ARCHIVE"
+                                                    # kt: else "RESTORE"
+                                                # kt: )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                # kt: if (selected!!.title == "VENTU PREVIEW") {
+                    # kt: Spacer(Modifier.height(14.dp))
+                    # kt: Text(
+                        # kt: "EAST COAST · 93 BPM · 1 BAR · 22.05 KHZ",
+                        # kt: color = Amber,
+                        # kt: fontSize = 10.sp,
+                        # kt: fontWeight = FontWeight.Bold
+                    # kt: )
+                    # kt: Button(
+                        # kt: enabled = !ventuRendering,
+                        # kt: onClick = {
+                            # kt: if (!ventuRendering) {
+                                # kt: ventuRendering = true
+                                # kt: ventuError = null
+                                # kt: onVentuRender { result ->
+                                    # kt: ventuRendering = false
+                                    # kt: result.onSuccess { (preview, updated) ->
+                                        # kt: ventuPreview = preview
+                                        # kt: snapshot = updated
+                                    # kt: }.onFailure { failure ->
+                                        # kt: ventuPreview = null
+                                        # kt: ventuError = failure.message ?: "NATIVE VENTUSAMPLE RENDER FAILED"
+                                    }
+                                }
+                            }
+                        # kt: },
+                        # kt: modifier = Modifier.fillMaxWidth()
+                    # kt: ) {
+                        # kt: Text(if (ventuRendering) "RENDERING OFFLINE PCM…" else "GENERATE NATIVE PCM PREVIEW")
+                    }
+                    # kt: ventuPreview?.let { preview ->
+                        # kt: Spacer(Modifier.height(12.dp))
+                        # kt: Text(
+                            # kt: "${preview.durationSeconds} SEC · ${preview.frameCount} FRAMES",
+                            # kt: color = Color.White,
+                            # kt: fontSize = 11.sp
+                        # kt: )
+                        # kt: Text(
+                            # kt: "PEAK ${preview.peak} · RMS ${preview.rms}",
+                            # kt: color = Muted,
+                            # kt: fontSize = 10.sp
+                        # kt: )
+                        # kt: Canvas(
+                            # kt: modifier = Modifier.fillMaxWidth()
+                                # kt: .height(112.dp)
+                                # kt: .background(Panel, MaterialTheme.shapes.small)
+                        # kt: ) {
+                            make points := preview.waveform
+                            # kt: if (points.size > 1) {
+                                make mid := size.height / 2f
+                                make scale := size.height * 0.44f
+                                make dx := size.width / (points.size - 1).toFloat()
+                                # kt: for (index in 0 until points.lastIndex) {
+                                    # kt: drawLine(
+                                        # kt: color = Signal,
+                                        # kt: start = Offset(index * dx, mid - points[index] * scale),
+                                        # kt: end = Offset((index + 1) * dx, mid - points[index + 1] * scale),
+                                        # kt: strokeWidth = 1.25f
+                                    # kt: )
+                                }
+                            }
+                        }
+                        # kt: Text(
+                            # kt: "PCM REMAINS IN NATIVE VENTUSAMPLE STORAGE · PREVIEW IS OFFLINE",
+                            # kt: color = Muted,
+                            # kt: fontSize = 9.sp
+                        # kt: )
+                        # kt: Text(
+                            # kt: "GLOBAL AUDIO TOKEN ${preview.token} · STATE GENERATION ${snapshot.generation}",
+                            # kt: color = Muted,
+                            # kt: fontSize = 9.sp
+                        # kt: )
+                    }
+                    # kt: ventuError?.let { Text(it, color = Signal, fontSize = 11.sp) }
+                }
+                # kt: if (selected!!.title != "MEMENTO") Spacer(Modifier.weight(1f))
+                # kt: Button(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) {
+                    # kt: Text("RETURN TO MODULES")
+                }
+            }
+            # kt: Spacer(Modifier.height(12.dp))
+            # kt: Text("DAK ANTHEM / NATIVE CONTINUUM PREVIEW", color = Muted, fontSize = 9.sp)
+        }
+        }
+    }
+}

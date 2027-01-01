@@ -1,0 +1,17 @@
+# DAK / security / signature_length
+# Pure Reaper reference contract for experimental kernel, memory, driver and MORA host-shell reference contracts.
+# Accepted integer range: 64..64. Host adapters must supply verified values.
+export craft validate_signature_length(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 64 or value > 64 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_signature_length(64) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_signature_length(64) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_signature_length(63) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_signature_length(65) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_signature_length("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_signature_length(64.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "DAK_SECURITY_SIGNATURE_LENGTH:PASS"

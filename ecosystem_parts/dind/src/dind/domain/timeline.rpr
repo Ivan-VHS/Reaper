@@ -1,0 +1,43 @@
+import "../common.rpr" as common
+# Editorial timeline uses integer project frames and rational source playback speed.
+export make DIND_TRACK_SCHEMA := "dind.track/v1"
+export make DIND_CLIP_SCHEMA := "dind.clip/v1"
+
+export craft track_valid(track) {
+    when kind(track) != "list" or size(track) != 5 { yield false }
+    when not common["identifier_valid"](track[0], 96) or not contains(["video", "audio", "title", "vfx", "matte", "adjustment", "camera", "overlay"], track[1]) { yield false }
+    when kind(track[2]) != "boolean" or kind(track[3]) != "boolean" { yield false }
+    yield common["integer_between"](track[4], 0, 4096)
+}
+
+export craft track_exists(tracks, track_id) {
+    each track in tracks {
+        when track[0] == track_id { yield true }
+    }
+    yield false
+}
+
+export craft clip_valid(clip, timeline_frames) {
+    when kind(clip) != "list" or size(clip) != 9 { yield false }
+    when not common["identifier_valid"](clip[0], 96) or not common["identifier_valid"](clip[1], 96) or not common["identifier_valid"](clip[2], 160) { yield false }
+    when not common["integer_between"](clip[3], 0, timeline_frames - 1) or not common["integer_between"](clip[4], 1, timeline_frames) { yield false }
+    when clip[3] + clip[4] > timeline_frames { yield false }
+    when not common["integer_between"](clip[5], 0, 50000000) or not common["integer_between"](clip[6], 1, 16) or not common["integer_between"](clip[7], 1, 16) { yield false }
+    yield kind(clip[8]) == "boolean"
+}
+
+export craft timeline_valid(tracks, clips, timeline_frames) {
+    when kind(tracks) != "list" or kind(clips) != "list" or not common["integer_between"](timeline_frames, 1, 50000000) { yield false }
+    vary track_ids := []
+    each track in tracks {
+        when not track_valid(track) { yield false }
+        change track_ids := push(track_ids, track[0])
+    }
+    when size(unique(track_ids)) != size(track_ids) { yield false }
+    vary clip_ids := []
+    each clip in clips {
+        when not clip_valid(clip, timeline_frames) or not track_exists(tracks, clip[1]) { yield false }
+        change clip_ids := push(clip_ids, clip[0])
+    }
+    yield size(unique(clip_ids)) == size(clip_ids)
+}

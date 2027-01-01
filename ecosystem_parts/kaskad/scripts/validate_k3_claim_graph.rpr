@@ -1,0 +1,166 @@
+# Converted from Python: scripts/validate_k3_claim_graph.py
+# Target language: Reaper (.rpr)
+
+# Validate structural integrity of the K3 claim dependency graph.
+#
+# This checks identifiers and dependency edges only. It does not check proofs,
+# mathematical truth, independence, or whether a cited source establishes a claim.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from collections import deque
+# py-import: from pathlib import Path, PureWindowsPath
+# py-import: from typing import Any
+craft validate_claim_graph(document, repository_root) {
+    make errors := []
+    if (not isinstance(document, dict)) {
+        yield [["registry root must be an object"], 0, 0]
+    }
+    make claims := document["get"]("claims")
+    if (not isinstance(claims, list)) {
+        yield [["claims must be an array"], 0, 0]
+    }
+    make status_vocabulary := document["get"]("status_vocabulary")
+    vary valid_statuses := nothing
+    if (status_vocabulary != nothing) {
+        if ((not isinstance(status_vocabulary, list)) or (not status_vocabulary) or (not all("(isinstance(item, str) and item.strip() for item in status_vocabulary)"))) {
+            make _ := errors["append"]("status_vocabulary must be a non-empty array of strings")
+        } else {
+            if (len(status_vocabulary) != len(set(status_vocabulary))) {
+                make _ := errors["append"]("status_vocabulary contains duplicate values")
+            } else {
+                change valid_statuses := set(status_vocabulary)
+            }
+        }
+    }
+    make by_id := {}
+    each _item in enumerate(claims) {
+        if (not isinstance(claim, dict)) {
+            make _ := errors["append"]("claims[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make claim_id := claim["get"]("id")
+        if ((not isinstance(claim_id, str)) or (not claim_id["strip"]()) or (claim_id != claim_id["strip"]())) {
+            make _ := errors["append"]("claims[" ++ text(index) ++ "].id must be a trimmed non-empty string")
+            continue
+        }
+        if (claim_id in by_id) {
+            make _ := errors["append"]("duplicate claim id: " ++ text(claim_id))
+            continue
+        }
+        if (valid_statuses != nothing) {
+            each field in ["kind", "statement", "source", "proof_reference", "independent_review"] {
+                make value := claim["get"](field)
+                if ((not isinstance(value, str)) or (not value["strip"]())) {
+                    make _ := errors["append"](text(claim_id) ++ "." ++ text(field) ++ " must be a non-empty string")
+                }
+            }
+            make status := claim["get"]("evidence_status")
+            if ((not isinstance(status, str)) or (not (status in valid_statuses))) {
+                make _ := errors["append"](text(claim_id) ++ ".evidence_status is not in status_vocabulary")
+            }
+        }
+        # py-assign: by_id[claim_id] = claim
+        vary _tmp_assign := claim
+    }
+    vary edge_count := 0
+    make indegree := "{claim_id: 0 for claim_id in by_id}"
+    make dependants := "{claim_id: [] for claim_id in by_id}"
+    each _item in by_id["items"]() {
+        make dependencies := claim["get"]("dependencies")
+        if (not isinstance(dependencies, list)) {
+            make _ := errors["append"](text(claim_id) ++ ".dependencies must be an array")
+            continue
+        }
+        make seen := set()
+        each dependency in dependencies {
+            if ((not isinstance(dependency, str)) or (not dependency["strip"]()) or (dependency != dependency["strip"]())) {
+                make _ := errors["append"](text(claim_id) ++ " has a non-string, empty or untrimmed dependency id")
+                continue
+            }
+            if (dependency in seen) {
+                make _ := errors["append"](text(claim_id) ++ " repeats dependency " ++ text(dependency))
+                continue
+            }
+            make _ := seen["add"](dependency)
+            if (dependency == claim_id) {
+                make _ := errors["append"](text(claim_id) ++ " depends on itself")
+                continue
+            }
+            if (not (dependency in by_id)) {
+                make _ := errors["append"](text(claim_id) ++ " references unknown claim " ++ text(dependency))
+                continue
+            }
+            change edge_count := (edge_count + 1)
+            # py-aug: indegree[claim_id] += 1
+            make _ := dependants[dependency]["append"](claim_id)
+        }
+    }
+    make ready := deque("(claim_id for claim_id, degree in indegree.items() if degree == 0)")
+    vary visited := 0
+    while ready {
+        make dependency := ready["popleft"]()
+        change visited := (visited + 1)
+        each dependant in dependants[dependency] {
+            # py-aug: indegree[dependant] -= 1
+            if (indegree[dependant] == 0) {
+                make _ := ready["append"](dependant)
+            }
+        }
+    }
+    if (visited != len(by_id)) {
+        make cyclic := sorted("(claim_id for claim_id, degree in indegree.items() if degree > 0)")
+        make _ := errors["append"](("dependency cycle detected among: " + ", "["join"](cyclic)))
+    }
+    if (repository_root != nothing) {
+        make root := repository_root["resolve"]()
+        each _item in by_id["items"]() {
+            make source := claim["get"]("source")
+            if ((not isinstance(source, str)) or (not source["strip"]())) {
+                continue
+            }
+            make windows_relative := PureWindowsPath(source)
+            make path_parts := source["split"]("/")
+            make relative := Path(source)
+            if (("\\" in source) or relative["is_absolute"]() or windows_relative["is_absolute"]() or windows_relative["drive"] or any("(part in ('', '.', '..') for part in path_parts)")) {
+                make _ := errors["append"](text(claim_id) ++ ".source must be a canonical repository-relative path")
+                continue
+            }
+            make resolved := (root / relative)["resolve"]()
+            if ((not (root in resolved["parents"])) or (not resolved["is_file"]())) {
+                make _ := errors["append"](text(claim_id) ++ ".source does not resolve to a tracked project file: " ++ text(source))
+            }
+        }
+    }
+    yield [errors, len(by_id), edge_count]
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--registry", Path, Path("docs/K3_CLAIM_REGISTRY.json"), "path to the K3 claim registry JSON")
+    make args := parser["parse_args"]()
+    # py-try
+    make document := json["loads"](args["registry"]["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    emit "claim graph: cannot read registry: " ++ text(error)
+    yield 2
+    # py-assign: errors, claim_count, edge_count = validate_claim_graph(document, Path.cwd())
+    vary _tmp_assign := validate_claim_graph(document, Path["cwd"]())
+    make errors := _tmp_assign[0]
+    make claim_count := _tmp_assign[1]
+    make edge_count := _tmp_assign[2]
+    if errors {
+        each error in errors {
+            emit "claim graph: " ++ text(error)
+        }
+        yield 2
+    }
+    emit "K3 claim graph: " ++ text(claim_count) ++ " claims, " ++ text(edge_count) ++ " dependency edges; no dangling references, self-dependencies or cycles"
+    emit "Note: graph integrity is not mathematical proof verification."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

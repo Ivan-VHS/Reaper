@@ -1,0 +1,39 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_most_russian_profile.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.validate_most_keywords import ROOT, validate
+# class MostRussianNativeProfileTests(unittest.TestCase)
+craft MostRussianNativeProfileTests__test_alias_manifest_matches_both_lexers(self) {
+    make _ := self["assertEqual"](validate(ROOT), [])
+}
+
+craft MostRussianNativeProfileTests__test_profile_contains_twenty_distinct_principles(self) {
+    make profile := json["loads"](((ROOT / "language") / "most_russian_native_profile.json")["read_text"]("utf-8"))
+    make principles := profile["principles"]
+    make _ := self["assertEqual"](len(principles), 20)
+    make _ := self["assertEqual"](len("{item['id'] for item in principles}"), 20)
+    make _ := self["assertEqual"](profile["principle_count"], 20)
+}
+
+craft MostRussianNativeProfileTests__test_profile_preserves_project_and_third_party_rights(self) {
+    make profile := json["loads"](((ROOT / "language") / "most_russian_native_profile.json")["read_text"]("utf-8"))
+    make rights := profile["rights"]
+    make _ := self["assertEqual"](rights["project_license"], "Apache-2.0")
+    make _ := self["assertIn"]("third-party", rights["third_party_rights"]["lower"]())
+    make _ := self["assertIn"]("attribution", rights["third_party_rights"]["lower"]())
+}
+
+craft MostRussianNativeProfileTests__test_lexical_reservations_are_not_misrepresented_as_runtime(self) {
+    make manifest := json["loads"](((ROOT / "language") / "most_keyword_aliases.json")["read_text"]("utf-8"))
+    make runtime := "[item for item in manifest['aliases'] if item['support'] == 'runtime']"
+    make reserved := "[item for item in manifest['aliases'] if item['support'] == 'lexical_reserved']"
+    make _ := self["assertEqual"](len(runtime), 21)
+    make _ := self["assertEqual"](len(reserved), 33)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

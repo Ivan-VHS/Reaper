@@ -1,0 +1,399 @@
+# Converted from C#: csharp/PresentationRuntime.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Potreby.Presentation;
+
+# / <summary>
+# / Converts already-confirmed combat events into deterministic presentation cues.
+# / It never confirms collisions, applies damage, changes frame data or advances combat.
+# / </summary>
+# cs: public sealed class PotrebyPresentationRuntime
+# cs: {
+    # cs: public const byte MaximumNativeHitStopFrames = 30;
+
+    # cs: private readonly PotrebyVisualProfile _profile;
+    # cs: private readonly FighterVisualState[] _fighterVisuals = new FighterVisualState[2];
+    # cs: private ulong _matchId;
+    # cs: private ulong _matchSeed;
+    # cs: private ulong _lastEventSequence;
+    # cs: private ulong _lastSimulationTick;
+    # cs: private bool _matchStarted;
+
+    # cs: public PotrebyPresentationRuntime(PotrebyVisualProfile? profile = null)
+    # cs: {
+        # cs: _profile = profile ?? new PotrebyVisualProfile();
+        # cs: _profile.Validate();
+    }
+
+    craft BeginMatch(matchId, matchSeed) {
+    # cs: {
+        # cs: if (matchId == 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(matchId));
+
+        # cs: _matchId = matchId;
+        # cs: _matchSeed = matchSeed;
+        # cs: _lastEventSequence = 0;
+        # cs: _lastSimulationTick = 0;
+        # cs: Array.Clear(_fighterVisuals);
+        # cs: _matchStarted = true;
+    }
+
+    craft GetFighterVisualState(fighterSlot) {
+    # cs: {
+        # cs: ValidateFighterSlot(fighterSlot, nameof(fighterSlot));
+        yield _fighterVisuals[fighterSlot]
+    }
+
+    craft Consume(PotrebyConfirmedImpact) {
+    # cs: {
+        # cs: EnsureMatchStarted();
+        # cs: ValidateImpact(impact);
+
+        # cs: if (impact.MatchId != _matchId || impact.MatchSeed != _matchSeed)
+            # cs: throw new InvalidOperationException("Impact belongs to a different Potreby match.");
+        # cs: if (impact.EventSequence <= _lastEventSequence)
+            # cs: throw new InvalidOperationException("Impact event sequence is stale or duplicated.");
+        # cs: if (impact.SimulationTick < _lastSimulationTick)
+            # cs: throw new InvalidOperationException("Impact simulation tick moved backwards.");
+
+        # cs: _lastEventSequence = impact.EventSequence;
+        # cs: _lastSimulationTick = impact.SimulationTick;
+
+        # cs: int severity = CalculateSeverity(impact);
+        # cs: AnimationCueFlags animation = BuildAnimationCues(impact);
+        # cs: IReadOnlyList<VfxCue> vfx = BuildVfxCues(impact, severity);
+        # cs: IReadOnlyList<CameraCue> camera = BuildCameraCues(impact, severity);
+        # cs: IReadOnlyList<AudioCue> audio = BuildAudioCues(impact, severity);
+        # cs: HapticCue? haptics = BuildHapticCue(impact, severity);
+        # cs: FighterVisualState visualState = UpdatePersistentDamage(impact, severity);
+
+        yield new PotrebyPresentationCue(
+            # cs: impact.EventSequence,
+            # cs: impact.SimulationTick,
+            # cs: impact.AttackerSlot,
+            # cs: impact.DefenderSlot,
+            # cs: CalculateImpactFrames(impact),
+            # cs: impact.NativeHitStopFrames,
+            # cs: impact.NativeHitStopFrames > 0,
+            # cs: animation,
+            # cs: vfx,
+            # cs: camera,
+            # cs: audio,
+            # cs: haptics,
+            # cs: visualState);
+    }
+
+    craft EnsureMatchStarted() {
+    # cs: {
+        # cs: if (!_matchStarted)
+            # cs: throw new InvalidOperationException("BeginMatch must be called before consuming impacts.");
+    }
+
+    craft ValidateFighterSlot(slot, parameterName) {
+    # cs: {
+        # cs: if (slot > 1)
+            # cs: throw new ArgumentOutOfRangeException(parameterName, "Potreby matches contain two fighters.");
+    }
+
+    craft ValidateImpact(PotrebyConfirmedImpact) {
+    # cs: {
+        # cs: if (impact.MatchId == 0 || impact.EventSequence == 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(impact), "Match and event identifiers must be non-zero.");
+        # cs: ValidateFighterSlot(impact.AttackerSlot, nameof(impact.AttackerSlot));
+        # cs: ValidateFighterSlot(impact.DefenderSlot, nameof(impact.DefenderSlot));
+        # cs: if (impact.AttackerSlot == impact.DefenderSlot)
+            # cs: throw new ArgumentException("Attacker and defender slots must differ.", nameof(impact));
+        # cs: if (impact.NativeHitStopFrames > MaximumNativeHitStopFrames)
+            # cs: throw new ArgumentOutOfRangeException(nameof(impact), "Native hit-stop exceeds the C17 combat ABI limit.");
+        # cs: if (impact.ContactNormalXQ15 == 0 && impact.ContactNormalYQ15 == 0)
+            # cs: throw new ArgumentException("Contact normal cannot be a zero vector.", nameof(impact));
+        # cs: if (!Enum.IsDefined(impact.Kind) || !Enum.IsDefined(impact.Zone) || !Enum.IsDefined(impact.Material))
+            # cs: throw new ArgumentOutOfRangeException(nameof(impact), "Unknown impact enum value.");
+    }
+
+    craft CalculateSeverity(PotrebyConfirmedImpact) {
+    # cs: {
+        # cs: long raw = impact.ImpulseQ8 * 1000L / 1024L;
+        # cs: int comboBonus = Math.Min(impact.ComboIndex, (byte)10) * 18;
+        # cs: int kindBonus = impact.Kind switch
+        # cs: {
+            # cs: ImpactKind.CounterHit => 150,
+            # cs: ImpactKind.SpecialHit => 110,
+            # cs: ImpactKind.HeavyHit => 75,
+            # cs: ImpactKind.Trade => 90,
+            # cs: ImpactKind.GuardCrush => 100,
+            # cs: ImpactKind.Knockout => 180,
+            # cs: ImpactKind.WallBounce or ImpactKind.FloorBreak => 120,
+            # cs: ImpactKind.GrappleClash or ImpactKind.AirToAir => 95,
+            # cs: ImpactKind.ArmoredHit => 80,
+            # cs: ImpactKind.JuggleImpact => 45,
+            # cs: _ => 0
+        }
+
+        yield (int)Math.Clamp(raw + comboBonus + kindBonus, 100L, 1000L)
+    }
+
+    craft CalculateImpactFrames(PotrebyConfirmedImpact) {
+    # cs: {
+        yield impact.Kind switch
+        # cs: {
+            # cs: ImpactKind.CounterHit or ImpactKind.Knockout or ImpactKind.FloorBreak
+                # cs: or ImpactKind.GrappleClash or ImpactKind.AirToAir => 3,
+            # cs: ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.Trade or ImpactKind.GuardCrush
+                # cs: or ImpactKind.ArmoredHit or ImpactKind.JuggleImpact => 2,
+            # cs: _ => 1
+        }
+    }
+
+    craft BuildAnimationCues(PotrebyConfirmedImpact) {
+    # cs: {
+        # cs: AnimationCueFlags cues = AnimationCueFlags.ContactIk
+            # cs: | AnimationCueFlags.Recoil
+            # cs: | AnimationCueFlags.EyeTracking
+            # cs: | AnimationCueFlags.FingerCurl;
+
+        # cs: if (impact.Kind is ImpactKind.Block or ImpactKind.GuardCrush)
+            # cs: cues |= AnimationCueFlags.BlockStun | AnimationCueFlags.Pushback | AnimationCueFlags.GuardReaction;
+        # cs: else
+            # cs: cues |= AnimationCueFlags.SoftBodyDeform | AnimationCueFlags.Flinch
+                # cs: | AnimationCueFlags.WeightTransfer | AnimationCueFlags.MuscleFlex;
+
+        # cs: if (impact.Kind is ImpactKind.CounterHit or ImpactKind.Trade)
+            # cs: cues |= AnimationCueFlags.CounterHitExtension;
+        # cs: if (impact.Kind == ImpactKind.AirToAir)
+            # cs: cues |= AnimationCueFlags.AirCollision;
+        # cs: if (impact.Kind == ImpactKind.JuggleImpact)
+            # cs: cues |= AnimationCueFlags.JuggleWeightDecay;
+        # cs: if (impact.Kind == ImpactKind.ArmoredHit)
+            # cs: cues |= AnimationCueFlags.ArmorImpact;
+        # cs: if (impact.Kind is ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.CounterHit)
+            # cs: cues |= AnimationCueFlags.VeinPulse;
+        # cs: if (impact.Kind is ImpactKind.Throw or ImpactKind.WallBounce or ImpactKind.FloorBreak or ImpactKind.Knockout)
+            # cs: cues |= AnimationCueFlags.ActiveRagdollBlend | AnimationCueFlags.AsymmetricFall
+                # cs: | AnimationCueFlags.FootPlant | AnimationCueFlags.SurfaceDrag;
+        # cs: if (impact.Kind is ImpactKind.Throw or ImpactKind.GrappleClash)
+            # cs: cues |= AnimationCueFlags.PrecisionGrapple;
+        # cs: if (impact.Kind == ImpactKind.GrappleClash)
+            # cs: cues |= AnimationCueFlags.ActiveRagdollBlend | AnimationCueFlags.WeightTransfer;
+        # cs: if (impact.Kind is ImpactKind.WallBounce or ImpactKind.FloorBreak)
+            # cs: cues |= AnimationCueFlags.ArmorImpact;
+        # cs: if (impact.Zone == HitZone.Leg || impact.Zone == HitZone.Ground)
+            # cs: cues |= AnimationCueFlags.FootPlant;
+        # cs: if (impact.Material is SurfaceMaterial.Fabric or SurfaceMaterial.Armor)
+            # cs: cues |= AnimationCueFlags.ClothWind;
+        # cs: if (impact.RelativeSpeedQ8 >= 900)
+            # cs: cues |= AnimationCueFlags.Anticipation;
+
+        yield cues
+    }
+
+    craft BuildVfxCues(impact, severity) {
+    # cs: {
+        vary cues := new List<VfxCue>(8)
+        # cs: Add(VfxKind.ImpactFrame, severity, CalculateImpactFrames(impact) + 1);
+        # cs: Add(impact.Kind is ImpactKind.Block or ImpactKind.GuardCrush
+            # cs: ? VfxKind.BlockEnergy : VfxKind.HitSparks, severity, 8);
+        # cs: Add(VfxKind.EmissiveFlash, severity, 3);
+
+        # cs: if (_profile.EnableBloodAndSweat && impact.Kind is not ImpactKind.Block)
+        # cs: {
+            # cs: Add(VfxKind.SweatSpray, Math.Max(120, severity / 2), 12);
+            # cs: if (impact.Kind is ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.CounterHit
+                # cs: or ImpactKind.Knockout or ImpactKind.Throw)
+                # cs: Add(VfxKind.BloodSplatter, Math.Max(100, severity * 3 / 4), 20);
+        }
+
+        # cs: Add(VfxKind.VolumetricDust, severity / 3, 18);
+        # cs: Add(VfxKind.AmbientOcclusionPulse, severity / 2, 3);
+        # cs: if (impact.Kind is not ImpactKind.Block)
+            # cs: Add(VfxKind.RefractionParticles, severity / 4, 8);
+        # cs: if (impact.NativeHitStopFrames > 0)
+            # cs: Add(VfxKind.FrozenParticles, severity / 2, impact.NativeHitStopFrames);
+        # cs: if (_profile.EnableCameraLensSplatter && severity >= 700)
+            # cs: Add(VfxKind.LensSplatter, severity / 3, 24);
+        # cs: if (impact.Kind is ImpactKind.SpecialHit or ImpactKind.CounterHit or ImpactKind.ArmoredHit)
+            # cs: Add(VfxKind.RimLightFlash, severity, 4);
+        # cs: if (severity >= 600)
+        # cs: {
+            # cs: Add(VfxKind.ShockwaveRing, severity, 16);
+            # cs: Add(VfxKind.HeatHaze, severity / 2, 10);
+        }
+        # cs: if (impact.Material is SurfaceMaterial.Armor or SurfaceMaterial.Metal)
+        # cs: {
+            # cs: Add(VfxKind.ArmorFragments, severity, 14);
+            # cs: Add(VfxKind.HotMetalGlow, severity, 10);
+        }
+        # cs: if (impact.Kind is ImpactKind.WallBounce or ImpactKind.FloorBreak)
+        # cs: {
+            # cs: Add(VfxKind.EnvironmentDebris, severity, 24);
+            # cs: Add(VfxKind.ArenaDamage, severity, 0);
+        }
+        # cs: if (impact.Kind != ImpactKind.Block)
+        # cs: {
+            # cs: Add(VfxKind.PersistentDecal, Math.Max(100, severity / 2), 0);
+            # cs: Add(VfxKind.GroundScuff, Math.Max(100, severity / 3), 0);
+        }
+        # cs: if (severity >= 750)
+            # cs: Add(VfxKind.ChromaticAberration, severity / 3, 4);
+        # cs: if (impact.Kind == ImpactKind.Knockout)
+            # cs: Add(VfxKind.CriticalVignette, severity, 20);
+        # cs: if (impact.Kind is ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.CounterHit)
+            # cs: Add(VfxKind.MotionRibbon, severity, 8);
+        # cs: if (impact.Kind is ImpactKind.Throw or ImpactKind.FloorBreak)
+            # cs: Add(VfxKind.DustVortex, severity, 18);
+        # cs: if (_profile.EnableBloodAndSweat
+            # cs: && impact.Kind is (ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.CounterHit or ImpactKind.Knockout))
+            # cs: Add(VfxKind.FluidImpact, severity / 3, 8);
+        # cs: if (impact.Kind is ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.CounterHit)
+            # cs: Add(VfxKind.PerObjectMotionBlur, severity / 2, 3);
+
+        yield cues
+
+        # cs: void Add(VfxKind kind, int intensity, int duration)
+        # cs: {
+            # cs: cues.Add(new VfxCue(
+                # cs: kind,
+                # cs: (ushort)Math.Clamp(intensity, 0, 1000),
+                # cs: (ushort)Math.Clamp(duration, 0, ushort.MaxValue),
+                # cs: impact.ContactXpx,
+                # cs: impact.ContactYpx,
+                # cs: DeriveSeed(_matchSeed, impact.EventSequence, (ulong)kind)));
+        }
+    }
+
+    craft BuildCameraCues(PotrebyConfirmedImpact, severity) {
+    # cs: {
+        vary cues := new List<CameraCue>(6)
+        # cs: {
+            # cs: new(CameraEffectKind.Shake, (ushort)(severity * 3 / 4), 5, 0),
+            # cs: new(CameraEffectKind.DirectionalPush, (ushort)severity, 4,
+                # cs: impact.ContactNormalXQ15 < 0 ? -severity : severity),
+            # cs: new(CameraEffectKind.ShutterChange, (ushort)severity, 3, 180)
+        }
+
+        # cs: if (severity >= 550)
+        # cs: {
+            # cs: cues.Add(new CameraCue(CameraEffectKind.ImpactZoom, (ushort)(severity / 2), 5, 108));
+            # cs: cues.Add(new CameraCue(CameraEffectKind.RackFocus, (ushort)severity, 7, impact.ContactYpx));
+        }
+        # cs: if (impact.Kind is ImpactKind.CounterHit or ImpactKind.Knockout or ImpactKind.FloorBreak)
+            # cs: cues.Add(new CameraCue(CameraEffectKind.DutchTilt, (ushort)(severity / 3), 6, 250));
+        # cs: if (impact.Kind == ImpactKind.Knockout)
+        # cs: {
+            # cs: cues.Add(new CameraCue(CameraEffectKind.KnockoutSlowMotion, (ushort)severity, 30, 250));
+            # cs: cues.Add(new CameraCue(CameraEffectKind.GroundLevelAngle, (ushort)severity, 18, 0));
+            # cs: cues.Add(new CameraCue(CameraEffectKind.MacroImpact, (ushort)severity, 8, (int)impact.Zone));
+        }
+        # cs: if (impact.Kind == ImpactKind.Throw)
+            # cs: cues.Add(new CameraCue(CameraEffectKind.OrbitSweep, (ushort)(severity / 2), 12, 360));
+        # cs: if (impact.Kind is ImpactKind.HeavyHit or ImpactKind.SpecialHit)
+            # cs: cues.Add(new CameraCue(CameraEffectKind.LimbTracking, (ushort)severity, 6, (int)impact.Zone));
+        # cs: if (severity >= 700)
+        # cs: {
+            # cs: cues.Add(new CameraCue(CameraEffectKind.HandheldShake, (ushort)(severity / 4), 8, 0));
+            # cs: cues.Add(new CameraCue(CameraEffectKind.DepthOfFieldJitter, (ushort)(severity / 2), 4, 0));
+        }
+        # cs: if (impact.Kind is ImpactKind.WallBounce or ImpactKind.FloorBreak)
+            # cs: cues.Add(new CameraCue(CameraEffectKind.InertiaPan, (ushort)severity, 10, impact.ContactNormalXQ15));
+        # cs: if (impact.Kind is ImpactKind.SpecialHit or ImpactKind.Knockout)
+            # cs: cues.Add(new CameraCue(CameraEffectKind.CinematicCutaway, (ushort)(severity / 2), 14, (int)impact.Zone));
+
+        yield cues
+    }
+
+    craft BuildAudioCues(PotrebyConfirmedImpact, severity) {
+    # cs: {
+        vary cues := new List<AudioCue>(6)
+        # cs: {
+            # cs: new(AudioLayerKind.PunchTransient, (ushort)severity, 3, 0, (byte)impact.Material),
+            # cs: new(AudioLayerKind.BodyBass, (ushort)(severity * 3 / 4), 8, -120, (byte)impact.Material),
+            # cs: new(AudioLayerKind.MaterialImpact, (ushort)severity, 6, 0, (byte)impact.Material)
+        }
+
+        # cs: if (impact.RelativeSpeedQ8 >= 220)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.AirWhoosh, (ushort)Math.Min(1000, impact.RelativeSpeedQ8), 7, -40, 0));
+        # cs: if (impact.Kind is ImpactKind.HeavyHit or ImpactKind.SpecialHit or ImpactKind.CounterHit or ImpactKind.Knockout)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.FighterGrunt, (ushort)(severity * 2 / 3), 10, -80, 0));
+        # cs: if (severity >= 600)
+        # cs: {
+            # cs: cues.Add(new AudioCue(AudioLayerKind.CrowdDuck, (ushort)(severity * 3 / 4), 5, 0, 0));
+            # cs: cues.Add(new AudioCue(AudioLayerKind.SubBassDrop, (ushort)severity, 12, -240, 0));
+        }
+        # cs: if (impact.Kind is ImpactKind.Throw or ImpactKind.WallBounce or ImpactKind.FloorBreak)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.GroundFriction, (ushort)severity, 12, -60, (byte)impact.Material));
+        # cs: if (impact.Kind is ImpactKind.CounterHit or ImpactKind.Knockout)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.BoneCrack, (ushort)(severity / 2), 4, 80, 0));
+        # cs: if (impact.Kind == ImpactKind.Knockout)
+        # cs: {
+            # cs: cues.Add(new AudioCue(AudioLayerKind.Tinnitus, (ushort)(severity / 2), 28, -300, 0));
+            # cs: cues.Add(new AudioCue(AudioLayerKind.SlowMotionPitch, (ushort)severity, 24, -180, 0));
+        }
+        # cs: if (severity >= 700)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.SpatialEcho, (ushort)(severity / 2), 18, -40, (byte)impact.Material));
+        # cs: if (_profile.EnableBloodAndSweat
+            # cs: && impact.Kind is (ImpactKind.SpecialHit or ImpactKind.CounterHit))
+            # cs: cues.Add(new AudioCue(AudioLayerKind.FluidImpact, (ushort)(severity / 3), 5, 0, (byte)impact.Material));
+        # cs: if (impact.Kind == ImpactKind.SpecialHit)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.SonicPop, (ushort)(severity / 2), 5, 120, (byte)impact.Material));
+        # cs: if (impact.Material is SurfaceMaterial.Metal or SurfaceMaterial.Armor)
+            # cs: cues.Add(new AudioCue(AudioLayerKind.WeaponMaterial, (ushort)severity, 9, 40, (byte)impact.Material));
+
+        yield cues
+    }
+
+    craft BuildHapticCue(PotrebyConfirmedImpact, severity) {
+    # cs: {
+        # cs: if (!_profile.EnableHaptics || !impact.DefenderHasController)
+            yield nothing
+
+        # cs: ushort left = impact.ContactNormalXQ15 < 0 ? (ushort)severity : (ushort)(severity / 5);
+        # cs: ushort right = impact.ContactNormalXQ15 > 0 ? (ushort)severity : (ushort)(severity / 5);
+        # cs: ushort resistance = impact.Kind is ImpactKind.Block or ImpactKind.GuardCrush or ImpactKind.Throw
+            # cs: ? (ushort)Math.Clamp(severity * 4 / 5, 0, 1000)
+            # cs: : (ushort)0;
+
+        yield new HapticCue(left, right, 35, resistance)
+    }
+
+    craft UpdatePersistentDamage(PotrebyConfirmedImpact, severity) {
+    # cs: {
+        # cs: FighterVisualState previous = _fighterVisuals[impact.DefenderSlot];
+        # cs: byte bruise = previous.Bruise;
+        # cs: byte cuts = previous.Cuts;
+        # cs: byte cloth = previous.ClothDamage;
+        # cs: byte armor = previous.ArmorDamage;
+        # cs: byte sweat = previous.Sweat;
+
+        # cs: if (impact.Kind is not ImpactKind.Block)
+            # cs: bruise = AddPercent(bruise, severity / 16);
+        # cs: if (impact.Kind is ImpactKind.SpecialHit or ImpactKind.CounterHit or ImpactKind.Knockout)
+            # cs: cuts = AddPercent(cuts, severity / 20);
+        # cs: if (impact.Material == SurfaceMaterial.Fabric)
+            # cs: cloth = AddPercent(cloth, severity / 18);
+        # cs: if (impact.Material is SurfaceMaterial.Armor or SurfaceMaterial.Metal)
+            # cs: armor = AddPercent(armor, severity / 14);
+        # cs: if (impact.Kind is not ImpactKind.Block)
+            # cs: sweat = AddPercent(sweat, Math.Max(2, severity / 25));
+
+        vary updated := new FighterVisualState(
+            # cs: bruise, cuts, cloth, armor, sweat, impact.Zone, impact.SimulationTick);
+        # cs: _fighterVisuals[impact.DefenderSlot] = updated;
+        yield updated
+    }
+
+    craft AddPercent(current, amount) {
+    # cs: {
+        yield (byte)Math.Clamp(current + amount, 0, 100)
+    }
+
+    craft DeriveSeed(matchSeed, sequence, effectKind) {
+    # cs: {
+        # cs: ulong value = matchSeed ^ (sequence * 0x9E3779B97F4A7C15UL) ^ (effectKind * 0xD6E8FEB86659FD93UL);
+        # cs: value ^= value >> 30;
+        # cs: value *= 0xBF58476D1CE4E5B9UL;
+        # cs: value ^= value >> 27;
+        # cs: value *= 0x94D049BB133111EBUL;
+        yield value ^ (value >> 31)
+    }
+}
+}}}}}}}}}}}}}}}}

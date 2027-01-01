@@ -1,0 +1,53 @@
+# OPlague Inspection Experience v1 — metadata-first and read-only.
+export craft command_catalog() { yield ["device.search", "device.compare", "driver.inspect", "package.inspect", "signature.inspect", "evidence.pin", "report.preview", "report.export.local"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "device.search" or command == "device.compare" or command == "driver.inspect" or command == "package.inspect" or command == "signature.inspect" or command == "evidence.pin" or command == "report.preview" or command == "report.export.local"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "inspection_session" { yield "deny-scope" }
+    when (command == "device.search" or command == "device.compare" or command == "driver.inspect" or command == "package.inspect" or command == "signature.inspect") and capability != "oplag.inspection.read" { yield "deny-capability" }
+    when command == "evidence.pin" and capability != "oplag.evidence.local.manage" { yield "deny-capability" }
+    when command == "report.preview" and capability != "oplag.evidence.read" { yield "deny-capability" }
+    when command == "report.export.local" and capability != "oplag.evidence.export.local" { yield "deny-capability" }
+    when command == "report.export.local" and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-static-inspector"
+}
+export craft search_query_valid(query) { when kind(query) != "text" { yield false } yield size(trim(query)) >= 2 and size(query) <= 160 }
+export craft comparison_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "text" or kind(profile[1]) != "text" or kind(profile[2]) != "boolean" or kind(profile[3]) != "number" { yield false }
+    when profile[0] == "" or profile[1] == "" or profile[3] < 1 or profile[3] > 100 { yield false }
+    yield profile[2] == true
+}
+export craft evidence_badge(status) {
+    when kind(status) != "text" { yield "unknown" }
+    when status == "verified-source" { yield "verified" }
+    when status == "parsed-metadata" { yield "parsed" }
+    when status == "candidate-match" { yield "candidate" }
+    when status == "missing-source" { yield "incomplete" }
+    yield "unverified"
+}
+export craft forbidden_operation(operation) {
+    when kind(operation) != "text" { yield "deny-invalid-operation" }
+    when operation == "driver.install" or operation == "driver.remove" or operation == "dll.load" or operation == "dll.inject" or operation == "archive.extract" or operation == "package.execute" or operation == "firmware.write" or operation == "network.fetch" { yield "deny-read-only-inspection-boundary" }
+    yield "not-an-inspection-mutation"
+}
+export craft evidence_export_decision(local_only, sensitive, provenance_complete, confirmed) {
+    when kind(local_only) != "boolean" or kind(sensitive) != "boolean" or kind(provenance_complete) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-export" }
+    when local_only != true { yield "deny-external-transfer" }
+    when sensitive { yield "deny-sensitive-data" }
+    when provenance_complete != true { yield "deny-missing-provenance" }
+    when confirmed != true { yield "deny-confirmation" }
+    yield "allow-local-evidence-export"
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "read-secret" or action == "install-driver" or action == "execute-package" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

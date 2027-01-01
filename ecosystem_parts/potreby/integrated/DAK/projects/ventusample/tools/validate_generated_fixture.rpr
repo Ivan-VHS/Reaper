@@ -1,0 +1,70 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/validate_generated_fixture.py
+# Target language: Reaper (.rpr)
+
+# Validate a pack emitted by the C++ integration test against the v2 schema shape.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make FIXTURE := ((Path(__import__("tempfile")["gettempdir"]()) / "ventusample-tests") / "pack")
+craft main() {
+    make schema := json["loads"]((ROOT / "schemas/ventusample.pack.v2.schema.json")["read_text"]("utf-8"))
+    make pack := json["loads"]((FIXTURE / "ventusample_manifest.json")["read_text"]("utf-8"))
+    # py-stmt: assert pack['schema'] == schema['properties']['schema']['const']
+    # py-stmt: assert pack['audio_format'] == schema['properties']['audio_format']['const']
+    # py-stmt: assert pack['measurement_basis'] == 'sample_domain'
+    make params := pack["parameters"]
+    make parameter_schema := schema["properties"]["parameters"]
+    make parameter_properties := parameter_schema["properties"]
+    # py-stmt: assert set(parameter_schema['required']) <= set(params), set(parameter_schema['required']) - set(params)
+    # py-stmt: assert set(params) <= set(parameter_properties), set(params) - set(parameter_properties)
+    each _item in params["items"]() {
+        make rule := parameter_properties[key]
+        if ("minimum" in rule) {
+            # py-stmt: assert value >= rule['minimum'], (key, value)
+        }
+        if ("maximum" in rule) {
+            # py-stmt: assert value <= rule['maximum'], (key, value)
+        }
+        if ("enum" in rule) {
+            # py-stmt: assert value in rule['enum'], (key, value)
+        }
+        if (rule["get"]("type") == "boolean") {
+            # py-stmt: assert isinstance(value, bool), (key, value)
+        }
+    }
+    # py-stmt: assert params['tpdf_dither'] is False
+    # py-stmt: assert params['normalize_peak'] is False
+    # py-stmt: assert params['target_peak_dbfs'] == -1.0
+    # py-stmt: assert pack['source_sample'] == 'single.wav'
+    # py-stmt: assert 1 <= len(pack['files']) <= schema['properties']['files']['maxItems']
+    make file_schema := schema["properties"]["files"]["items"]
+    each entry in pack["files"] {
+        make file_properties := file_schema["properties"]
+        # py-stmt: assert set(file_schema['required']) <= set(entry), set(file_schema['required']) - set(entry)
+        # py-stmt: assert set(entry) <= set(file_properties), set(entry) - set(file_properties)
+        if ("stochastic_routes" in entry) {
+            make routes := entry["stochastic_routes"]
+            # py-stmt: assert isinstance(routes, list) and len(routes) <= file_properties['stochastic_routes']['maxItems']
+            # py-stmt: assert all((isinstance(route, str) and route for route in routes))
+        }
+        # py-stmt: assert (FIXTURE / entry['file']).is_file()
+        # py-stmt: assert math.isfinite(entry['peak']) and 0 <= entry['peak'] <= 1
+        # py-stmt: assert math.isfinite(entry['rms']) and 0 <= entry['rms'] <= 1
+        # py-stmt: assert math.isfinite(entry['crest_db']) and entry['crest_db'] >= 0
+        # py-stmt: assert 0 <= entry['left_rms'] <= 1 and 0 <= entry['right_rms'] <= 1
+        # py-stmt: assert -1 <= entry['stereo_correlation'] <= 1
+        # py-stmt: assert entry['dither'] == 'off' and entry['dither_seed'] == 0
+        # py-stmt: assert entry['normalized'] is False and entry['normalization_skipped_silence'] is False
+        # py-stmt: assert entry['musical_key'] is None or isinstance(entry['musical_key'], str)
+        # py-stmt: assert entry['scale'] is None or isinstance(entry['scale'], str)
+        # py-stmt: assert entry['mode_family'] in (None, 'major', 'minor', 'modal', 'pitched_note')
+    }
+    emit "Generated pack fixture matches ventusample.pack.v2 schema shape."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,27 @@
+# Converted from Python: integrated/Reaper/tests/test_hope_you_rise_gameplay_rpr_pack.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+# class HopeYouRiseGameplayPackTests(unittest.TestCase)
+craft HopeYouRiseGameplayPackTests__test_policy_bundle_matches_treewalk_and_vm(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make source_path := ((root / "tests") / "hope_you_rise_gameplay_rpr_pack.rpr")
+    make source := source_path["read_text"]("utf-8")
+    make observed := {}
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make result := Interpreter(output["append"])["run"](source, "tests/hope_you_rise_gameplay_rpr_pack.rpr", engine)
+        make _ := self["assertIsNone"](result)
+        # py-assign: observed[engine] = output
+        vary _tmp_assign := output
+    }
+    make _ := self["assertEqual"](observed["treewalk"], ["HOPE_YOU_RISE_GAMEPLAY_RPR_PACK_V1:PASS"])
+    make _ := self["assertEqual"](observed["vm"], observed["treewalk"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

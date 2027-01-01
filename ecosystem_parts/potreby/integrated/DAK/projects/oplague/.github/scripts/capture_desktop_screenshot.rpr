@@ -1,0 +1,102 @@
+# Converted from PowerShell: integrated/DAK/projects/oplague/.github/scripts/capture_desktop_screenshot.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+  # ps1: [Parameter(Mandatory=$true)][string]$FilePath,
+  # ps1: [string[]]$Arguments = @(),
+  # ps1: [Parameter(Mandatory=$true)][string]$OutputPath,
+  # ps1: [string]$ActionKey = "",
+  # ps1: [int]$StartupSeconds = 15
+# ps1: )
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: Add-Type -AssemblyName System.Windows.Forms
+# ps1: Add-Type -AssemblyName System.Drawing
+# ps1: Add-Type @"
+# ps1: using System;
+# ps1: using System.Runtime.InteropServices;
+# ps1: public static class OPlagueCaptureNative {
+  # ps1: [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  # ps1: [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+# ps1: "@
+
+# ps1: try {
+  # ps1: Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+# ps1: } catch {
+  # ps1: Write-Warning "Runner resolution could not be changed; the captured desktop will be normalized."
+}
+
+# ps1: $resolvedPath = (Resolve-Path -LiteralPath $FilePath).Path
+# ps1: $processName = [System.IO.Path]::GetFileNameWithoutExtension($resolvedPath)
+# ps1: $startedAt = Get-Date
+# ps1: $launcher = Start-Process -FilePath $resolvedPath -ArgumentList $Arguments -PassThru -WindowStyle Normal
+# ps1: $windowProcess = $null
+
+# PyInstaller --onefile starts a short-lived bootloader and then a second
+# process that owns the Tk window. Start-Process may return the bootloader,
+# whose MainWindowHandle remains zero. Find the visible process created by
+# this launch instead of assuming the launcher PID owns the application UI.
+# ps1: for ($i = 0; $i -lt ($StartupSeconds * 4); $i++) {
+  # ps1: $candidates = @(
+    # ps1: Get-Process -Name $processName -ErrorAction SilentlyContinue |
+      # ps1: Where-Object {
+        # ps1: try {
+          # ps1: $_.StartTime -ge $startedAt.AddSeconds(-3) -and
+          # ps1: $_.MainWindowHandle -ne [IntPtr]::Zero
+        # ps1: } catch {
+          # ps1: $false
+        }
+      }
+  # ps1: )
+  # ps1: if ($candidates.Count -gt 0) {
+    # ps1: $windowProcess = $candidates | Sort-Object StartTime | Select-Object -First 1
+    # ps1: break
+  }
+  # ps1: Start-Sleep -Milliseconds 250
+}
+
+# ps1: if ($null -eq $windowProcess) {
+  # ps1: $observed = Get-Process -Name $processName -ErrorAction SilentlyContinue |
+    # ps1: Select-Object Id, MainWindowTitle, MainWindowHandle
+  # ps1: throw "No visible application window was created by $resolvedPath. Processes observed: $($observed | ConvertTo-Json -Compress)"
+}
+
+# ps1: [void][OPlagueCaptureNative]::ShowWindowAsync($windowProcess.MainWindowHandle, 3)
+# ps1: [void][OPlagueCaptureNative]::SetForegroundWindow($windowProcess.MainWindowHandle)
+# ps1: Start-Sleep -Seconds 2
+# ps1: if ($ActionKey) {
+  # ps1: [System.Windows.Forms.SendKeys]::SendWait($ActionKey)
+  # ps1: Start-Sleep -Seconds 2
+}
+
+# ps1: $target = Join-Path (Get-Location) $OutputPath
+# ps1: New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+# ps1: $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+# ps1: $source = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+# ps1: $sourceGraphics = [System.Drawing.Graphics]::FromImage($source)
+# ps1: $sourceGraphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+
+# ps1: $bitmap = New-Object System.Drawing.Bitmap(1920, 1080)
+# ps1: $canvas = [System.Drawing.Graphics]::FromImage($bitmap)
+# ps1: $canvas.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+# ps1: $canvas.DrawImage($source, 0, 0, 1920, 1080)
+# ps1: $bitmap.Save($target, [System.Drawing.Imaging.ImageFormat]::Png)
+
+# ps1: $canvas.Dispose()
+# ps1: $bitmap.Dispose()
+# ps1: $sourceGraphics.Dispose()
+# ps1: $source.Dispose()
+emit "Saved live Windows application capture: $OutputPath (source: $($bounds.Width)x$($bounds.Height))."
+
+# The runner is disposable; stop only processes of this application started
+# during this capture, including the PyInstaller one-file child process.
+# ps1: $ownedProcesses = @(
+  # ps1: Get-Process -Name $processName -ErrorAction SilentlyContinue |
+    # ps1: Where-Object {
+      # ps1: try { $_.StartTime -ge $startedAt.AddSeconds(-3) } catch { $false }
+    }
+# ps1: )
+# ps1: foreach ($owned in $ownedProcesses) {
+  # ps1: try { Stop-Process -Id $owned.Id -Force -ErrorAction SilentlyContinue } catch {}
+}
+# ps1: try { Stop-Process -Id $launcher.Id -Force -ErrorAction SilentlyContinue } catch {}

@@ -1,0 +1,256 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/ventu_wav_inspect.py
+# Target language: Reaper (.rpr)
+
+# VentuSample Meter Lab: bounded streaming PCM analysis and A/B comparison.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import struct
+# py-import: import sys
+# py-import: import wave
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_FILE_BYTES := (((2 * 1024) * 1024) * 1024)
+make BLOCK_FRAMES := 16384
+make NEAR_FULL_SCALE := 0.999969
+craft _decode_pcm(block, width, sample_format) {
+    if (sample_format != 1) {
+        # py-stmt: raise ValueError(f'unsupported WAV format tag {sample_format}')
+    }
+    if (width == 1) {
+        yield "[(sample - 128) / 128.0 for sample in block]"
+    }
+    if (width == 2) {
+        if (len(block) % 2) {
+            # py-stmt: raise ValueError('PCM16 data chunk ends inside a sample')
+        }
+        yield "[sample[0] / 32768.0 for sample in struct.iter_unpack('<h', block)]"
+    }
+    if (width == 3) {
+        if (len(block) % 3) {
+            # py-stmt: raise ValueError('PCM24 data chunk ends inside a sample')
+        }
+        make values := []
+        each offset in range(0, len(block), 3) {
+            vary raw := int["from_bytes"](block[slice_range(offset, (offset + 3))], "little", false)
+            if bin_op("BitAnd", raw, 8388608) {
+                change raw := (raw - bin_op("LShift", 1, 24))
+            }
+            make _ := values["append"]((raw / 8388608.0))
+        }
+        yield values
+    }
+    if (width == 4) {
+        if (len(block) % 4) {
+            # py-stmt: raise ValueError('PCM32 data chunk ends inside a sample')
+        }
+        yield "[sample[0] / 2147483648.0 for sample in struct.iter_unpack('<i', block)]"
+    }
+    # py-stmt: raise ValueError(f'unsupported PCM sample width: {width} bytes')
+}
+
+craft _dbfs(value) {
+    yield pick((value > 0), round((20.0 * math["log10"](value)), 2), nothing)
+}
+
+craft _file_sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    while stream["read"]((1024 * 1024)) {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft inspect_wav(path) {
+    make file_path := Path(path)
+    make size := file_path["stat"]()["st_size"]
+    if ((size < 44) or (size > MAX_FILE_BYTES)) {
+        # py-stmt: raise ValueError(f'WAV size must be between 44 bytes and {MAX_FILE_BYTES} bytes')
+    }
+    # py-with: wave.open(str(file_path), 'rb')
+    # py-assign: channels, sample_rate, width, frames = (wav.getnchannels(), wav.getframerate(), wav.getsampwidth(), wav.getnframes())
+    vary _tmp_assign := [wav["getnchannels"](), wav["getframerate"](), wav["getsampwidth"](), wav["getnframes"]()]
+    make channels := _tmp_assign[0]
+    make sample_rate := _tmp_assign[1]
+    make width := _tmp_assign[2]
+    make frames := _tmp_assign[3]
+    if ((channels < 1) or (channels > 8)) {
+        # py-stmt: raise ValueError('channel count must be between 1 and 8')
+    }
+    if ((sample_rate < 1) or (sample_rate > 768000)) {
+        # py-stmt: raise ValueError('sample rate is outside the supported inspection range')
+    }
+    if (not (width in [1, 2, 3, 4])) {
+        # py-stmt: raise ValueError('only 8-, 16-, 24- and 32-bit integer PCM are supported')
+    }
+    if (wav["getcomptype"]() != "NONE") {
+        # py-stmt: raise ValueError(f'compressed WAV is not supported: {wav.getcomptype()}')
+    }
+    make channel_sum := ([0.0] * channels)
+    make channel_squares := ([0.0] * channels)
+    make channel_peak := ([0.0] * channels)
+    make channel_peak_frame := ([nothing] * channels)
+    make channel_near_full_scale := ([0] * channels)
+    vary total_samples := 0
+    vary frames_read := 0
+    vary stereo_cross_sum := 0.0
+    vary mid_squares := 0.0
+    vary side_squares := 0.0
+    vary mono_peak := 0.0
+    vary mono_near_full_scale := 0
+    while wav["readframes"](BLOCK_FRAMES) {
+        make values := _decode_pcm(block, width)
+        if (len(values) % channels) {
+            # py-stmt: raise ValueError('audio block does not contain complete sample frames')
+        }
+        make frame_count := (len(values) // channels)
+        each frame in range(frame_count) {
+            make frame_base := (frame * channels)
+            make absolute_frame := (frames_read + frame)
+            each channel in range(channels) {
+                make value := values[(frame_base + channel)]
+                make magnitude := abs(value)
+                # py-aug: channel_sum[channel] += value
+                # py-aug: channel_squares[channel] += value * value
+                if (magnitude > channel_peak[channel]) {
+                    # py-assign: channel_peak[channel] = magnitude
+                    change _tmp_assign := magnitude
+                    # py-assign: channel_peak_frame[channel] = absolute_frame
+                    change _tmp_assign := absolute_frame
+                }
+                if (magnitude >= NEAR_FULL_SCALE) {
+                    # py-aug: channel_near_full_scale[channel] += 1
+                }
+            }
+            if (channels >= 2) {
+                # py-assign: left, right = (values[frame_base], values[frame_base + 1])
+                change _tmp_assign := [values[frame_base], values[(frame_base + 1)]]
+                make left := _tmp_assign[0]
+                make right := _tmp_assign[1]
+                make mid := ((left + right) * 0.5)
+                make side := ((left - right) * 0.5)
+                change stereo_cross_sum := (stereo_cross_sum + (left * right))
+                change mid_squares := (mid_squares + (mid * mid))
+                change side_squares := (side_squares + (side * side))
+                change mono_peak := max(mono_peak, abs(mid))
+                if (abs(mid) >= NEAR_FULL_SCALE) {
+                    change mono_near_full_scale := (mono_near_full_scale + 1)
+                }
+            }
+        }
+        change total_samples := (total_samples + len(values))
+        change frames_read := (frames_read + frame_count)
+    }
+    if (frames_read != frames) {
+        # py-stmt: raise ValueError(f'WAV declared {frames} frames but supplied {frames_read}')
+    }
+    make channel_reports := []
+    make channel_rms_values := []
+    make channel_means := []
+    make sample_count := frames
+    each channel in range(channels) {
+        make mean := pick(sample_count, (channel_sum[channel] / sample_count), 0.0)
+        make rms := pick(sample_count, math["sqrt"]((channel_squares[channel] / sample_count)), 0.0)
+        make peak := channel_peak[channel]
+        make _ := channel_rms_values["append"](rms)
+        make _ := channel_means["append"](mean)
+        make _ := channel_reports["append"]({"channel": (channel + 1), "peak_dbfs": _dbfs(peak), "peak_linear": round(peak, 8), "peak_frame": channel_peak_frame[channel], "rms_dbfs": _dbfs(rms), "dc_offset": round(mean, 8), "crest_factor_db": pick(((peak > 0) and (rms > 0)), round((20.0 * math["log10"]((peak / rms))), 2), nothing), "near_full_scale_samples": channel_near_full_scale[channel]})
+    }
+    vary stereo_report := nothing
+    if ((channels >= 2) and frames) {
+        # py-assign: left_mean, right_mean = (channel_means[0], channel_means[1])
+        change _tmp_assign := [channel_means[0], channel_means[1]]
+        make left_mean := _tmp_assign[0]
+        make right_mean := _tmp_assign[1]
+        make left_var := max(0.0, ((channel_squares[0] / frames) - (left_mean * left_mean)))
+        make right_var := max(0.0, ((channel_squares[1] / frames) - (right_mean * right_mean)))
+        make covariance := ((stereo_cross_sum / frames) - (left_mean * right_mean))
+        make denominator := math["sqrt"]((left_var * right_var))
+        make correlation := pick((denominator > 0), max((-1.0), min(1.0, (covariance / denominator))), nothing)
+        make mid_rms := math["sqrt"]((mid_squares / frames))
+        make side_rms := math["sqrt"]((side_squares / frames))
+        change stereo_report := {"correlation": pick((correlation != nothing), round(correlation, 5), nothing), "mid_rms_dbfs": _dbfs(mid_rms), "side_rms_dbfs": _dbfs(side_rms), "side_to_mid_db": pick(((side_rms > 0) and (mid_rms > 0)), round((20.0 * math["log10"]((side_rms / mid_rms))), 2), nothing), "mono_fold_down_peak_dbfs": _dbfs(mono_peak), "mono_fold_down_near_full_scale_samples": mono_near_full_scale}
+    }
+    make peak_db_values := "[item['peak_dbfs'] for item in channel_reports if item['peak_dbfs'] is not None]"
+    make rms_db_values := "[item['rms_dbfs'] for item in channel_reports if item['rms_dbfs'] is not None]"
+    yield {"schema": "ventusample.meter-report.v2", "file": file_path["name"], "sha256": _file_sha256(file_path), "size_bytes": size, "encoding": "integer_pcm", "channels": channels, "sample_rate_hz": sample_rate, "sample_width_bits": (width * 8), "frames": frames, "duration_seconds": round((frames / sample_rate), 6), "inspected_samples": total_samples, "peak_spread_db": pick((len(peak_db_values) > 1), round((max(peak_db_values) - min(peak_db_values)), 2), 0.0), "rms_spread_db": pick((len(rms_db_values) > 1), round((max(rms_db_values) - min(rms_db_values)), 2), 0.0), "near_full_scale_sample_count": sum(channel_near_full_scale), "channels_report": channel_reports, "stereo": stereo_report, "limitations": ["Peak is sample-peak, not oversampled true peak.", "RMS is a linear sample-energy measure, not EBU R128 integrated loudness or LUFS.", "No audio is altered, normalized, uploaded or played."]}
+}
+
+craft compare_reports(reference, candidate) {
+    make compatible := ((reference["channels"] == candidate["channels"]) and (reference["sample_rate_hz"] == candidate["sample_rate_hz"]) and (reference["sample_width_bits"] == candidate["sample_width_bits"]))
+    make channel_deltas := []
+    each _item in enumerate(zip(reference["channels_report"], candidate["channels_report"]), 1) {
+        # py-assign: reference_rms, candidate_rms = (left['rms_dbfs'], right['rms_dbfs'])
+        vary _tmp_assign := [left["rms_dbfs"], right["rms_dbfs"]]
+        make reference_rms := _tmp_assign[0]
+        make candidate_rms := _tmp_assign[1]
+        # py-assign: reference_peak, candidate_peak = (left['peak_dbfs'], right['peak_dbfs'])
+        change _tmp_assign := [left["peak_dbfs"], right["peak_dbfs"]]
+        make reference_peak := _tmp_assign[0]
+        make candidate_peak := _tmp_assign[1]
+        make _ := channel_deltas["append"]({"channel": index, "rms_delta_db": pick(((candidate_rms != nothing) and (reference_rms != nothing)), round((candidate_rms - reference_rms), 2), nothing), "peak_delta_db": pick(((candidate_peak != nothing) and (reference_peak != nothing)), round((candidate_peak - reference_peak), 2), nothing), "dc_offset_delta": round((right["dc_offset"] - left["dc_offset"]), 8)})
+    }
+    make warnings := []
+    if (not compatible) {
+        make _ := warnings["append"]("format_mismatch_metrics_are_not_level_aligned")
+    }
+    if (reference["frames"] != candidate["frames"]) {
+        make _ := warnings["append"]("duration_or_frame_count_differs")
+    }
+    yield {"schema": "ventusample.meter-comparison.v1", "reference": {"file": reference["file"], "sha256": reference["sha256"]}, "candidate": {"file": candidate["file"], "sha256": candidate["sha256"]}, "format_compatible": compatible, "frame_delta": (candidate["frames"] - reference["frames"]), "duration_delta_seconds": round((candidate["duration_seconds"] - reference["duration_seconds"]), 6), "channel_deltas": channel_deltas, "warnings": warnings, "limitations": ["No time alignment, loudness matching or perceptual quality score is performed."]}
+}
+
+craft render_table(report) {
+    make lines := [text(report["file"]) ++ ": " ++ text(report["channels"]) ++ " ch · " ++ text(report["sample_rate_hz"]) ++ " Hz · " ++ text(report["sample_width_bits"]) ++ " bit · " ++ text(report["duration_seconds"]) ++ " s", "CH   PEAK dBFS   RMS dBFS   DC OFFSET       CREST dB   PEAK FRAME"]
+    each channel in report["channels_report"] {
+        make _ := lines["append"](text(channel["channel"]) ++ " " ++ text(str(channel["peak_dbfs"])) ++ " " ++ text(str(channel["rms_dbfs"])) ++ " " ++ text(channel["dc_offset"]) ++ " " ++ text(str(channel["crest_factor_db"])) ++ " " ++ text(channel["peak_frame"]))
+    }
+    if report["stereo"] {
+        make stereo := report["stereo"]
+        make _ := lines["extend"](["", "Stereo correlation: " ++ text(stereo["correlation"]), "Mid/Side ratio: " ++ text(stereo["side_to_mid_db"]) ++ " dB", "Mono fold-down peak: " ++ text(stereo["mono_fold_down_peak_dbfs"]) ++ " dBFS"])
+    }
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Streaming PCM WAV meter and A/B comparison")
+    make _ := parser["add_argument"]("file", "WAV file to inspect")
+    make _ := parser["add_argument"]("--compare", "second WAV file to compare against the first")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    make _ := parser["add_argument"]("--output", "write the report to this file")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make reference := inspect_wav(args["file"])
+    if args["compare"] {
+        vary report := compare_reports(reference, inspect_wav(args["compare"]))
+    } else {
+        vary report := reference
+    }
+    # py-except (OSError, ValueError, wave.Error)
+    emit "ventu-wav-inspect: " ++ text(exc)
+    yield 2
+    if (args["json"] or args["output"]) {
+        vary rendered := (json["dumps"](report, false, 2) + "\n")
+    } else {
+        if ("channels_report" in report) {
+            vary rendered := (render_table(report) + "\n")
+        } else {
+            vary rendered := (json["dumps"](report, false, 2) + "\n")
+        }
+    }
+    if args["output"] {
+        make target := Path(args["output"])
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := target["write_text"](rendered, "utf-8")
+    } else {
+        make _ := sys["stdout"]["write"](rendered)
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,10 @@
+# Converted from Python: source-portfolio/Builder-UPT/tests/test_receipts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from builder_upt.receipts import verify_artifact_receipt
+craft test_receipt_identity_target_digest_and_status() {
+    make expected := {"artifact_id": "app.exe", "target_id": "windows-x64", "digest": "abc"}
+    # py-stmt: assert verify_artifact_receipt(expected, {**expected, 'status': 'verified'})[0] == 'ok'
+    # py-stmt: assert verify_artifact_receipt(expected, {**expected, 'digest': 'other', 'status': 'verified'})[0] == 'mismatch'
+    # py-stmt: assert verify_artifact_receipt(expected, {**expected, 'status': 'pending'})[0] == 'pending'
+}

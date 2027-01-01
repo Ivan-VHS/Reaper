@@ -1,0 +1,142 @@
+# Duck language routing v2.
+# Reaper owns policy; Pytyliki owns qualified native mechanisms; C11 owns the
+# stable host-side ABI implementation anchor. Language identity grants no
+# privilege. Kernel Capability Ledger remains the final authority.
+
+export craft language_role(language) {
+    when language == "reaper" {
+        yield ["OK", { role: "system_policy", privilege: "none", target: "service_and_application_policy" }]
+    }
+    when language == "pytyliki" {
+        yield ["OK", { role: "native_mechanism", privilege: "capability_gated", target: "hardware_and_kernel_mechanisms" }]
+    }
+    when language == "c11" {
+        yield ["OK", { role: "abi_implementation_anchor", privilege: "target_specific", target: "native_contracts_and_low_level_c" }]
+    }
+    when language == "rust" {
+        yield ["OK", { role: "qualified_safe_adapter", privilege: "none_by_default", target: "memory_safe_user_or_driver_adapter" }]
+    }
+    when language == "x86_64-asm" {
+        yield ["OK", { role: "architecture_primitive", privilege: "kernel_build_only", target: "entry_interrupt_context_and_cpu_primitives" }]
+    }
+    when language == "zig" {
+        yield ["OK", { role: "experimental_freestanding_backend", privilege: "none_by_default", target: "qualified_native_adapter" }]
+    }
+    when language == "ada" {
+        yield ["OK", { role: "safety_contract_adapter", privilege: "none_by_default", target: "qualified_safety_component" }]
+    }
+    when language == "spark" {
+        yield ["OK", { role: "formal_verification_adapter", privilege: "none_by_default", target: "verified_contract_evidence" }]
+    }
+    when language == "cpp17" {
+        yield ["OK", { role: "host_application", privilege: "user_mode", target: "mora_and_native_host_ui" }]
+    }
+    when language == "python" {
+        yield ["OK", { role: "host_tooling", privilege: "host_only", target: "build_test_and_diagnostics" }]
+    }
+    when language == "csharp" {
+        yield ["OK", { role: "legacy_host_interop", privilege: "host_only", target: "explicit_versioned_pinvoke_adapter" }]
+    }
+    when language == "typescript" {
+        yield ["OK", { role: "host_ui_glue", privilege: "host_only", target: "desktop_shell_ui_glue" }]
+    }
+    when language == "qml" {
+        yield ["OK", { role: "declarative_ui", privilege: "user_mode", target: "qt_quick_declarative_view" }]
+    }
+    when language == "lua" {
+        yield ["OK", { role: "sandboxed_gui_script", privilege: "sandboxed_user_mode", target: "gui_extension_script" }]
+    }
+    when language == "odin" {
+        yield ["OK", { role: "qualified_native_userland", privilege: "none_by_default", target: "graphics_or_game_runtime_adapter" }]
+    }
+    when language == "dart" {
+        yield ["OK", { role: "animation_userland", privilege: "user_mode", target: "animation_or_tooling_adapter" }]
+    }
+    when language == "glsl" {
+        yield ["OK", { role: "shader_artifact", privilege: "gpu_resource_scoped", target: "compiled_shader_artifact" }]
+    }
+    yield ["ERR", "unknown_language"]
+}
+
+export craft route(language, target, adapter_qualified) {
+    make role := language_role(language)
+    when role[0] != "OK" {
+        yield role
+    }
+
+    when language == "reaper" and target == "system_policy" {
+        yield ["ALLOW", role[1]]
+    }
+    when language == "pytyliki" and target == "native_mechanism" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "pytyliki_native_adapter_requires_hardware_and_abi_qualification"]
+    }
+    when language == "c11" and target == "abi_contract" {
+        yield ["ALLOW", role[1]]
+    }
+    when language == "rust" and target == "safe_adapter" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "rust_adapter_requires_c_abi_conformance_and_target_qualification"]
+    }
+    when language == "x86_64-asm" and target == "x86_64_arch_primitive" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "assembly_requires_architecture_specific_build_and_boot_evidence"]
+    }
+    when language == "zig" and target == "qualified_native_adapter" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "zig_requires_freestanding_backend_and_abi_conformance"]
+    }
+    when language == "ada" and target == "qualified_safety_component" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "ada_requires_toolchain_and_target_conformance"]
+    }
+    when language == "spark" and target == "verified_contract_evidence" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "spark_requires_proof_and_verification_evidence"]
+    }
+    when language == "cpp17" and target == "host_ui" {
+        yield ["ALLOW", role[1]]
+    }
+    when language == "python" and target == "host_tooling" {
+        yield ["ALLOW", role[1]]
+    }
+    when language == "csharp" and target == "legacy_host_interop" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "managed_interop_requires_explicit_versioned_host_adapter"]
+    }
+
+    when language == "typescript" and target == "desktop_shell_ui_glue" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "typescript_ui_binding_requires_host_contract_conformance"]
+    }
+    when language == "qml" and target == "qt_quick_declarative_view" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "qml_requires_a_qualified_qt_quick_host"]
+    }
+    when language == "lua" and target == "gui_extension_script" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "lua_requires_sandbox_and_explicit_capability_limits"]
+    }
+    when language == "odin" and target == "graphics_or_game_runtime_adapter" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "odin_requires_target_abi_and_runtime_qualification"]
+    }
+    when language == "dart" and target == "animation_or_tooling_adapter" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "dart_requires_a_supported_user_space_host"]
+    }
+    when language == "glsl" and target == "compiled_shader_artifact" {
+        when adapter_qualified == true { yield ["ALLOW", role[1]] }
+        yield ["BLOCKED", "glsl_requires_compiler_and_gpu_profile_validation"]
+    }
+
+    yield ["DENY", "language_target_pair_is_outside_the_duck_ownership_contract"]
+}
+
+export craft may_issue_kernel_privilege(language, capability_granted) {
+    # The language is not an authority token. Only the kernel ledger decides.
+    when capability_granted == true {
+        yield false
+    }
+    yield false
+}

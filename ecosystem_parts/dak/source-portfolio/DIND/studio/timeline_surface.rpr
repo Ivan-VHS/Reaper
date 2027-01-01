@@ -1,0 +1,36 @@
+# Timeline surface visual contract: dense, legible and frame-accurate.
+export craft track_visual_catalog() {
+    yield [
+        ["video", "Video", "thumbnail-strip", "#B9C7D5"],
+        ["image", "Image", "contact-sheet", "#C8B3DA"],
+        ["animation", "Animation", "exposure-cells", "#F4D62B"],
+        ["audio", "Audio", "waveform", "#88B8A0"],
+        ["effects", "Effects", "parameter-blocks", "#D5A56D"]
+    ]
+}
+
+export craft timeline_visual_tokens() {
+    yield [
+        ["ruler-height", 28],
+        ["track-header-width", 184],
+        ["track-min-height", 34],
+        ["track-default-height", 48],
+        ["clip-radius", 5],
+        ["grid-major", "strong"],
+        ["grid-minor", "subtle"],
+        ["playhead", "signal-yellow"],
+        ["selection", "signal-yellow-outline"],
+        ["waveform", "muted-track-tint"]
+    ]
+}
+
+export craft timeline_gesture_catalog() {
+    yield [
+        ["left-drag", "move selected clip"],
+        ["trim-edge", "trim source in/out"],
+        ["alt-drag", "duplicate clip"],
+        ["shift-wheel", "horizontal timeline scroll"],
+        ["ctrl-wheel", "timeline zoom around cursor"],
+        ["double-click", "open clip or drawing"]
+    ]
+}

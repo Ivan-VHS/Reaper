@@ -1,0 +1,114 @@
+# IPv6 and TCP transport conformance, including 32-bit sequence wrap-around.
+import "../../DAK/network/ipv6.rpr" as ipv6
+import "../../DAK/network/tcp_full.rpr" as tcp
+
+make source := [32, 1, 13, 184, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+make destination := [32, 1, 13, 184, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+make packet := [96, 0, 0, 0, 0, 0, 59, 64]
+each octet in source { change packet := push(packet, octet) }
+each octet in destination { change packet := push(packet, octet) }
+
+assert(ipv6["address_valid"](source), "IPv6 address is exactly 16 bytes")
+assert(ipv6["header_valid"](packet), "valid fixed IPv6 header")
+assert(ipv6["transport_admission"](packet, [], 59) == "no-next-header",
+    "IPv6 no-next-header packet")
+make bad_packet := [80, 0, 0, 0, 0, 0, 59, 64]
+each octet in source { change bad_packet := push(bad_packet, octet) }
+each octet in destination { change bad_packet := push(bad_packet, octet) }
+assert(not ipv6["header_valid"](bad_packet),
+    "IPv4 version nibble is rejected on the IPv6 path")
+assert(ipv6["address_prefix_match"](
+    [254, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [254, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 10
+), "link-local /10 prefix match")
+assert(not ipv6["address_prefix_match"](
+    [255, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [254, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 10
+), "different partial prefix bits are rejected")
+assert(ipv6["address_is_unspecified"]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    "unspecified address classification")
+assert(ipv6["address_is_multicast"]([255, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]),
+    "multicast address classification")
+
+make hop_by_hop := [0, 6, 8, -1, -1, false, -1]
+assert(ipv6["extension_valid"](hop_by_hop), "bounded hop-by-hop extension descriptor")
+assert(ipv6["extension_chain_valid"]([hop_by_hop], 8, 6), "valid extension chain length")
+make packet_with_extension := [96, 0, 0, 0, 0, 8, 0, 64]
+each octet in source { change packet_with_extension := push(packet_with_extension, octet) }
+each octet in destination { change packet_with_extension := push(packet_with_extension, octet) }
+each octet in [0, 0, 0, 0, 0, 0, 0, 0] {
+    change packet_with_extension := push(packet_with_extension, octet)
+}
+assert(ipv6["header_chain_valid"](packet_with_extension, [hop_by_hop], 6),
+    "IPv6 next-header chain matches the decoded extension sequence")
+assert(not ipv6["header_chain_valid"](packet_with_extension,
+    [[0, 17, 8, -1, -1, false, -1]], 6),
+    "mismatched next-header chain is rejected")
+assert(ipv6["transport_admission"](packet_with_extension, [hop_by_hop], 6) ==
+    "tcp-v6-candidate-requires-checksum-and-state-validation",
+    "IPv6 TCP is routed through mandatory checksum and state gates")
+assert(not ipv6["extension_valid"]([43, 6, 8, 0, -1, false, -1]),
+    "deprecated routing header type zero is rejected")
+assert(ipv6["fragment_decision"]([44, 6, 8, -1, 1, true, 7]) ==
+    "reassemble-before-transport", "non-initial IPv6 fragment cannot reach TCP")
+assert(not ipv6["extension_chain_valid"]([hop_by_hop], 4, 6),
+    "extension bytes cannot exceed IPv6 payload")
+
+make zero_address := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+make tcp_bytes := [0, 80, 1, 187, 0, 0, 0, 0, 0, 0, 0, 0,
+                   80, 0, 255, 255, 173, 218, 0, 0]
+assert(ipv6["tcp_checksum_valid"](zero_address, zero_address, tcp_bytes),
+    "IPv6 TCP pseudo-header checksum is verified")
+assert(not ipv6["tcp_checksum_valid"](zero_address, zero_address,
+    [0, 80, 1, 187, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 255, 255, 0, 0, 0, 0]),
+    "invalid IPv6 TCP checksum is rejected")
+
+make decoded_tcp := tcp["raw_segment_decode"](tcp_bytes, zero_address, zero_address)
+assert(decoded_tcp[0] == "OK", "raw TCP header is decoded after checksum verification")
+assert(decoded_tcp[1][0] == 80 and decoded_tcp[1][1] == 443,
+    "wire ports are decoded in network byte order")
+assert(decoded_tcp[1][5] == 20 and decoded_tcp[1][7] == 0,
+    "data offset and payload boundary are decoded")
+make bad_tcp_bytes := [0, 80, 1, 187, 0, 0, 0, 0, 0, 0, 0, 0,
+                       16, 0, 255, 255, 173, 219, 0, 0]
+assert(tcp["raw_segment_decode"](bad_tcp_bytes, zero_address, zero_address)[0] == "ERR",
+    "invalid TCP data offset is rejected")
+
+assert(tcp["serial_distance"](4294967295, 1) == 2,
+    "TCP sequence distance wraps modulo 2^32")
+assert(tcp["sequence_in_window"](0, 4294967294, 4),
+    "receive window crosses the sequence-number wrap boundary")
+assert(tcp["acknowledgement_in_window"](1, 4294967295, 2),
+    "ACK is checked with wrap-safe serial arithmetic")
+assert(not tcp["acknowledgement_in_window"](4294967294, 4294967295, 2),
+    "stale acknowledgement is outside the send window")
+
+make segment := [80, 443, 4294967294, 1, 16, 20, 4096, 2, true, true]
+assert(tcp["segment_valid"](segment), "well-formed decoded TCP segment")
+assert(tcp["receive_decision"](segment, "established", 4294967294, 8,
+    4294967295, 2) == "accept-segment-and-advance-sequence",
+    "TCP payload and ACK are accepted across sequence wrap")
+assert(tcp["receive_decision"](
+    [80, 443, 4294967294, 99, 16, 20, 4096, 2, true, true],
+    "established", 4294967294, 8, 4294967295, 2
+) == "send-ack-reject-invalid-ack", "ACK beyond snd.nxt is rejected")
+assert(not tcp["segment_valid"](
+    [80, 443, 1, 1, 3, 20, 4096, 0, true, true]
+), "SYN+FIN combination is rejected")
+assert(tcp["options_valid"]([[2, 4], [3, 3], [4, 2], [8, 10]], true),
+    "MSS, window scale, SACK-permitted and timestamp options")
+assert(not tcp["options_valid"]([[2, 2]], true), "malformed MSS option is rejected")
+assert(tcp["options_valid"]([[1, 1], [1, 1], [0, 1]], false),
+    "NOP padding and end-of-options marker")
+assert(tcp["send_admission"](4294967295, 4294967294, 0, 8, 2) ==
+    "eligible-for-transmit-queue", "transmit window wraps safely")
+assert(tcp["retransmission_decision"](3, 5, true, "established") ==
+    "retransmit-with-bounded-backoff", "bounded retransmission")
+assert(tcp["retransmission_decision"](5, 5, true, "established") ==
+    "abort-connection-after-retry-limit", "retransmission ceiling")
+assert(tcp["native_path_admission"](true, true, true, true, true, true) ==
+    "eligible-for-end-to-end-native-qualification", "all native datapath attestations")
+assert(tcp["native_path_admission"](true, false, true, true, true, true) ==
+    "native-tcp-ipv6-datapath-not-qualified", "policy model does not invent an IPv6 NIC path")
+
+emit "DAK_IPV6_TCP_V2:PASS"

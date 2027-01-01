@@ -1,0 +1,204 @@
+# Converted from Python: source-portfolio/OPlague/tools/project_quality.py
+# Target language: Reaper (.rpr)
+
+# Typed project-quality contracts for OPlague.
+#
+# The module keeps six quality dimensions independent and refuses unsupported
+# marketing or recognition claims. It performs no network access or telemetry.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from enum import Enum
+# py-import: import math
+# py-import: import re
+# py-import: import struct
+# py-import: from typing import Any
+make AXIS_ALIASES := {"specialization": ["Профилизация", "Профильная направленность", "Профессиональная специализация", "Предметная специализация", "Отраслевая специализация", "Профессиональное профилирование", "Узкопрофильная ориентация", "Экспертная направленность", "Функциональная специализация", "Тематическая специализация", "Профильная дифференциация", "Предметная концентрация", "Профессиональная профилизация", "Специализированная направленность", "Компетентностная специализация", "Отраслевое профилирование", "Целевая специализация", "Углублённая профильная подготовка", "Экспертная специализация", "Системная профилизация"], "tactfulness": ["Деликатность", "Дипломатичность", "Корректность", "Учтивость", "Вежливость", "Обходительность", "Предупредительность", "Сдержанность", "Чуткость", "Уважительность", "Этичность", "Тактичное поведение", "Корректность взаимодействия", "Деликатность общения", "Чувство меры", "Коммуникативная гибкость", "Доброжелательность", "Ненавязчивость", "Внимательность к собеседнику", "Культура взаимодействия"], "formula_technicality": ["Математическая строгость формул и расчётов", "Вычислительная точность", "Формальная корректность математических выражений", "Расчётная обоснованность", "Алгоритмическая определённость", "Математическая выверенность", "Точность вычислительных операций", "Строгость математического аппарата", "Корректность расчётных зависимостей", "Формальная непротиворечивость", "Вычислительная надёжность", "Однозначность математической формализации", "Аналитическая точность", "Размерная согласованность формул", "Воспроизводимость расчётов", "Корректность вычислительных процедур", "Точность математического моделирования", "Методологическая строгость вычислений", "Проверяемость математических выражений", "Согласованность формул и расчётных моделей"], "naming": ["Разработка названий", "Создание названий", "Формирование брендов", "Бренд-нейминг", "Создание брендовых имён", "Разработка фирменных наименований", "Проектирование названий", "Генерация названий", "Брендовая номинация", "Коммерческая номинация", "Разработка товарных знаков", "Формирование бренд-идентичности", "Создание вербальной идентичности", "Лингвистическое проектирование бренда", "Марочная номинация", "Разработка корпоративных имён", "Концептуализация названия", "Формирование имиджевого имени", "Создание рыночного наименования", "Стратегический нейминг"], "marketing": ["Продвижение", "Рыночное позиционирование", "Коммерческое продвижение", "Бренд-менеджмент", "Рыночная коммуникация", "Рекламная деятельность", "Марочная стратегия", "Коммерческая стратегия", "Рыночное развитие", "Продвижение продукции", "Управление спросом", "Продвижение бренда", "Маркетинговое управление", "Рыночная аналитика", "Стратегическое продвижение", "Коммуникационный менеджмент", "Клиентское взаимодействие", "Формирование спроса", "Рыночная дифференциация", "Комплекс маркетинговых мероприятий"], "recognition": ["Известность", "Распознаваемость", "Идентифицируемость", "Узнаваемость бренда", "Брендовая заметность", "Рыночная известность", "Потребительская узнаваемость", "Визуальная идентифицируемость", "Марочная узнаваемость", "Информационная заметность", "Репутационная известность", "Устойчивое распознавание", "Брендовая идентификация", "Потребительское распознавание", "Медийная заметность", "Общественная известность", "Ассоциативная узнаваемость", "Визуальная запоминаемость", "Сила брендового присутствия", "Уровень распознавания бренда"]}
+# class RoundingMode(str, Enum)
+make NEAREST_EVEN := "nearest_even"
+make TOWARD_ZERO := "toward_zero"
+make DOWN := "down"
+make UP := "up"
+# class MarketingClaim
+# py-ann: claim_id: str
+# py-ann: statement: str
+# py-ann: evidence_refs: tuple[str, ...]
+# class RecognitionEvidence
+# py-ann: source_id: str
+# py-ann: sample_count: int
+# py-ann: window_days: int
+# py-ann: recognition_rate: float
+# class FormulaContract
+# py-ann: formula_id: str
+# py-ann: unit: str
+# py-ann: precision: str
+# py-ann: rounding: RoundingMode
+# py-ann: absolute_tolerance: float
+# py-ann: relative_tolerance: float
+make deterministic := true
+craft FormulaContract__validate(self) {
+    make _ := _require_text(self["formula_id"], "formula id", 96)
+    make _ := _require_text(self["unit"], "formula unit", 64)
+    if (not (self["precision"] in ["binary32", "binary64", "decimal128", "exact_integer"])) {
+        # py-stmt: raise ValueError('formula precision is unsupported')
+    }
+    if (not isinstance(self["rounding"], RoundingMode)) {
+        # py-stmt: raise ValueError('formula rounding mode is unsupported')
+    }
+    each _item in [["absolute tolerance", self["absolute_tolerance"]], ["relative tolerance", self["relative_tolerance"]]] {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            # py-stmt: raise ValueError(f'{label} must be a finite non-negative number')
+        }
+        if ((not math["isfinite"](float(value))) or (value < 0)) {
+            # py-stmt: raise ValueError(f'{label} must be a finite non-negative number')
+        }
+    }
+    if ((self["precision"] == "exact_integer") and ((self["absolute_tolerance"] != 0.0) or (self["relative_tolerance"] != 0.0))) {
+        # py-stmt: raise ValueError('exact_integer precision requires zero tolerances')
+    }
+    if (self["deterministic"] != true) {
+        # py-stmt: raise ValueError('formula contract must explicitly be deterministic')
+    }
+}
+
+craft FormulaContract__matches(self, actual, expected) {
+    make _ := self["validate"]()
+    if any("(isinstance(v, bool) or not isinstance(v, (int, float)) or (not math.isfinite(float(v))) for v in (actual, expected))") {
+        yield false
+    }
+    if (self["precision"] == "decimal128") {
+        yield false
+    }
+    if (self["precision"] == "binary32") {
+        # py-try
+        each value in [actual, expected] {
+            make rounded := struct["unpack"]("!f", struct["pack"]("!f", float(value)))[0]
+            if ((not math["isfinite"](rounded)) or (rounded != value)) {
+                yield false
+            }
+        }
+        # py-except (OverflowError, struct.error)
+        yield false
+    }
+    if (self["precision"] == "exact_integer") {
+        make exact_limit := (bin_op("LShift", 1, 53) - 1)
+        each value in [actual, expected] {
+            if ((int(value) != value) or (abs(int(value)) > exact_limit)) {
+                yield false
+            }
+        }
+    }
+    make error := abs((float(actual) - float(expected)))
+    make tolerance := (self["absolute_tolerance"] + (self["relative_tolerance"] * max(abs(float(actual)), abs(float(expected)))))
+    yield (math["isfinite"](error) and math["isfinite"](tolerance) and (error <= tolerance))
+}
+
+# class ProjectQualityProfile
+# py-ann: specialization_id: str
+# py-ann: scope: tuple[str, ...]
+# py-ann: exclusions: tuple[str, ...]
+# py-ann: audience: str
+# py-ann: tone: str
+# py-ann: urgency: str
+# py-ann: consent_required: bool
+# py-ann: uncertainty_explicit: bool
+# py-ann: canonical_name: str
+# py-ann: slug: str
+# py-ann: value_proposition: str
+# py-ann: claims: tuple[MarketingClaim, ...]
+# py-ann: formulas: tuple[FormulaContract, ...]
+make recognition := nothing
+craft _require_text(value, label, limit) {
+    if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > limit)) {
+        # py-stmt: raise ValueError(f'{label} must be non-empty text of at most {limit} characters')
+    }
+}
+
+craft validate_slug(value) {
+    yield (isinstance(value, str) and (len(value) <= 63) and (re["fullmatch"]("[a-z0-9]+(?:-[a-z0-9]+)*", value) != nothing))
+}
+
+craft validate_project_profile(profile) {
+    if (not isinstance(profile, ProjectQualityProfile)) {
+        # py-stmt: raise TypeError('profile must be a ProjectQualityProfile')
+    }
+    make _ := _require_text(profile["specialization_id"], "specialization id", 96)
+    if ((not profile["scope"]) or (not profile["exclusions"])) {
+        # py-stmt: raise ValueError('specialization scope and exclusions must both be explicit')
+    }
+    each item in [profile["scope"], profile["exclusions"]] {
+        make _ := _require_text(item, "specialization entry", 128)
+    }
+    if (not (profile["audience"] in ["end_user", "operator", "developer"])) {
+        # py-stmt: raise ValueError('audience is unsupported')
+    }
+    if (not (profile["tone"] in ["respectful", "neutral"])) {
+        # py-stmt: raise ValueError('tone is unsupported')
+    }
+    if (not (profile["urgency"] in ["informational", "notice", "warning", "critical"])) {
+        # py-stmt: raise ValueError('urgency is unsupported')
+    }
+    if (profile["consent_required"] != true) {
+        # py-stmt: raise ValueError('consent must be explicitly required for consequential actions')
+    }
+    if (profile["uncertainty_explicit"] != true) {
+        # py-stmt: raise ValueError('uncertainty must be explicit')
+    }
+    make _ := _require_text(profile["canonical_name"], "canonical name", 128)
+    if (not validate_slug(profile["slug"])) {
+        # py-stmt: raise ValueError('slug must be lowercase ASCII kebab-case')
+    }
+    if profile["claims"] {
+        make _ := _require_text(profile["value_proposition"], "marketing value proposition", 512)
+    }
+    if ((not isinstance(profile["claims"], tuple)) or (not isinstance(profile["formulas"], tuple))) {
+        # py-stmt: raise ValueError('claims and formulas must be immutable tuples')
+    }
+    make claim_ids := set()
+    each claim in profile["claims"] {
+        make _ := _require_text(claim["claim_id"], "marketing claim id", 96)
+        make _ := _require_text(claim["statement"], "marketing claim statement", 512)
+        if (claim["claim_id"] in claim_ids) {
+            # py-stmt: raise ValueError('marketing claim ids must be unique')
+        }
+        make _ := claim_ids["add"](claim["claim_id"])
+        if (not claim["evidence_refs"]) {
+            # py-stmt: raise ValueError('each marketing claim needs evidence references')
+        }
+        each reference in claim["evidence_refs"] {
+            make _ := _require_text(reference, "marketing evidence reference", 256)
+        }
+    }
+    if (not ((1 <= len(profile["formulas"])) and (len(profile["formulas"]) <= 32))) {
+        # py-stmt: raise ValueError('one to 32 formula contracts are required')
+    }
+    make formula_ids := set()
+    each formula in profile["formulas"] {
+        make _ := formula["validate"]()
+        if (formula["formula_id"] in formula_ids) {
+            # py-stmt: raise ValueError('formula ids must be unique')
+        }
+        make _ := formula_ids["add"](formula["formula_id"])
+    }
+    make evidence := profile["recognition"]
+    if (evidence != nothing) {
+        make _ := _require_text(evidence["source_id"], "recognition source id", 128)
+        if (isinstance(evidence["sample_count"], bool) or (not isinstance(evidence["sample_count"], int)) or (evidence["sample_count"] <= 0)) {
+            # py-stmt: raise ValueError('recognition sample count must be positive')
+        }
+        if (isinstance(evidence["window_days"], bool) or (not isinstance(evidence["window_days"], int)) or (evidence["window_days"] <= 0)) {
+            # py-stmt: raise ValueError('recognition window must be positive')
+        }
+        if (isinstance(evidence["recognition_rate"], bool) or (not isinstance(evidence["recognition_rate"], [int, float])) or (not math["isfinite"](float(evidence["recognition_rate"]))) or (not ((0.0 <= evidence["recognition_rate"]) and (evidence["recognition_rate"] <= 1.0)))) {
+            # py-stmt: raise ValueError('recognition rate must be finite and between zero and one')
+        }
+    }
+}
+
+craft profile_as_dict(profile) {
+    # Return a JSON-compatible snapshot without inventing measured values.
+    make _ := validate_project_profile(profile)
+    yield asdict(profile)
+}
+
+make DEFAULT_PROFILE := ProjectQualityProfile("read-only-device-and-package-inspection", ["read-only Windows device inventory", "bounded offline INF/ZIP/UDRV inspection", "source-attributed deterministic reports", "normalized metric comparison"], ["driver installation or removal", "device modification", "package payload execution", "compatibility certification", "unmeasured brand-recognition claims"], "operator", "respectful", "informational", true, true, "OPlague", "oplague", "Inspect device and package evidence before a separate maintenance decision.", [MarketingClaim("package-payload-not-executed", "Imported package payloads are inspected as bounded metadata and are not executed.", ["tools/udrv_inspector.py", "tests/test_udrv_inspector.py", "docs/DEVICE_COMPATIBILITY_GRAPH.md"]), MarketingClaim("hardware-match-is-candidate", "An exact hardware-ID match is a candidate and does not certify compatibility.", ["tools/device_graph.py", "tests/test_device_graph.py", "docs/DEVICE_COMPATIBILITY_GRAPH.md"])], [FormulaContract("oplage.normalized-device-profile.v1", "normalized_ratio", "binary64", RoundingMode["NEAREST_EVEN"], 1e-12, 1e-10)])
+make _ := validate_project_profile(DEFAULT_PROFILE)

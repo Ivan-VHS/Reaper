@@ -1,0 +1,27 @@
+# Early console and bounded diagnostic sink policy.
+# Native serial/framebuffer backends own actual port and memory writes.
+# Interrupt-context logging remains bounded and allocation-free.
+
+export craft message_valid(message, maximum_bytes) {
+    when kind(message) != "text" or maximum_bytes <= 0 { yield false }
+    when size(message) == 0 or size(message) > maximum_bytes { yield false }
+    yield true
+}
+
+export craft sink_decision(channel, severity, message, maximum_bytes, interrupt_context, sink_ready) {
+    when channel != "serial" and channel != "framebuffer" and channel != "ring" { yield "deny-unknown-sink" }
+    when severity < 0 or severity > 7 { yield "deny-invalid-severity" }
+    when not message_valid(message, maximum_bytes) { yield "deny-invalid-message" }
+    when not sink_ready { yield "drop-and-count" }
+    when interrupt_context and channel == "framebuffer" { yield "defer-to-ring" }
+    when interrupt_context and channel == "serial" { yield "bounded-early-serial-policy-only" }
+    when channel == "ring" { yield "append-bounded-record-policy-only" }
+    yield "write-through-trusted-sink-policy-only"
+}
+
+export craft ring_admission(queue_depth, queue_capacity, message_bytes, queued_bytes, byte_limit) {
+    when queue_depth < 0 or queue_capacity <= 0 or queue_depth >= queue_capacity { yield "backpressure" }
+    when message_bytes <= 0 or byte_limit <= 0 or queued_bytes < 0 or queued_bytes > byte_limit { yield "deny-invalid-capacity" }
+    when message_bytes > byte_limit - queued_bytes { yield "backpressure" }
+    yield "admit-bounded-record"
+}

@@ -1,0 +1,76 @@
+# Converted from Python: oplag/atoms.py
+# Target language: Reaper (.rpr)
+
+# Compile-time access to the Oplag Fundamental Atoms registry.
+#
+# Oplag records atom references in static manifests only. It does not execute
+# hardware operations, load native libraries, or provision infrastructure.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from dataclasses import dataclass
+# py-import: from functools import lru_cache
+# py-import: from pathlib import Path
+make _CATALOG_PATH := (Path(__file__)["resolve"]()["parents"][1] / "fundamental_atoms.v1.json")
+# class FundamentalAtomError(ValueError)
+# An atom ID is unknown or the shared registry is invalid.
+# class AtomDefinition
+# py-ann: id: str
+# py-ann: ordinal: int
+# py-ann: domain: str
+# py-ann: name: str
+# py-ann: label_ru: str
+# py-ann: definition_ru: str
+# py-ann: execution_class: str
+# @lru_cache(maxsize=1)
+craft _load_atoms() {
+    # py-try
+    make raw := json["loads"](_CATALOG_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise FundamentalAtomError(f'cannot read atom registry: {error}') from error
+    if ((raw["get"]("schema") != "ivan-vhs.fundamental-atoms.v1") or (raw["get"]("atom_count") != 136)) {
+        # py-stmt: raise FundamentalAtomError('unsupported Fundamental Atoms registry')
+    }
+    make entries := {}
+    each item in raw["get"]("atoms", []) {
+        # py-try
+        make entry := AtomDefinition()
+        # py-except (TypeError, KeyError)
+        # py-stmt: raise FundamentalAtomError('malformed atom registry entry') from error
+        if ((entry["id"] in entries) or (entry["ordinal"] != (len(entries) + 1))) {
+            # py-stmt: raise FundamentalAtomError('duplicate atom ID or non-canonical ordinal')
+        }
+        # py-assign: entries[entry.id] = entry
+        vary _tmp_assign := entry
+    }
+    if (len(entries) != 136) {
+        # py-stmt: raise FundamentalAtomError('registry must contain exactly 136 atoms')
+    }
+    yield entries
+}
+
+craft get_atom(atom_id) {
+    # Resolve a canonical atom ID without granting it execution authority.
+    if (not isinstance(atom_id, str)) {
+        # py-stmt: raise TypeError('atom_id must be a string')
+    }
+    # py-try
+    yield _load_atoms()[atom_id]
+    # py-except KeyError
+    # py-stmt: raise FundamentalAtomError(f'unknown atom ID: {atom_id}') from error
+}
+
+craft validate_atom_ids(atom_ids) {
+    # Validate and return unique atom IDs in canonical ordinal order.
+    if (not isinstance(atom_ids, [list, tuple])) {
+        # py-stmt: raise TypeError('atom_ids must be a list or tuple of strings')
+    }
+    make seen := set()
+    each atom_id in atom_ids {
+        if (atom_id in seen) {
+            # py-stmt: raise FundamentalAtomError(f'duplicate atom ID: {atom_id}')
+        }
+        make _ := get_atom(atom_id)
+        make _ := seen["add"](atom_id)
+    }
+    yield tuple(sorted(seen, "lambda item: _load_atoms()[item].ordinal"))
+}

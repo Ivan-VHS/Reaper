@@ -1,0 +1,152 @@
+# Kaskad Numerical Runtime v1
+# Deterministic scalar and vector numerical procedures. Tolerance and iteration
+# limits are explicit inputs; no solver reports convergence without its test.
+import "typed_array_engine.rpr"
+import "matrix_engine.rpr"
+
+export craft kaskad_numeric_abs(value) {
+    when value < 0 { yield -value }
+    yield value
+}
+
+export craft kaskad_numeric_close(left, right, absolute_tolerance, relative_tolerance) {
+    make difference := kaskad_numeric_abs(left - right)
+    make scale := kaskad_numeric_abs(left)
+    when kaskad_numeric_abs(right) > scale { change scale := kaskad_numeric_abs(right) }
+    yield difference <= absolute_tolerance + relative_tolerance * scale
+}
+
+export craft kaskad_numeric_derivative(function, x, step) {
+    assert(step > 0 and is_finite(step), "KAS-NUM-E001: derivative step must be positive and finite")
+    yield (function(x + step) - function(x - step)) / (2 * step)
+}
+
+export craft kaskad_numeric_integrate_trapezoid(function, left, right, intervals) {
+    assert(kind(intervals) == "integer" and intervals >= 1, "KAS-NUM-E002: trapezoid interval count must be positive")
+    make step := (right - left) / intervals
+    make first_value := function(left)
+    make last_value := function(right)
+    assert(is_finite(first_value) and is_finite(last_value), "KAS-NUM-E003: integrand returned a non-finite endpoint")
+    vary interior := 0
+    each index in range(1, intervals) {
+        make sample := function(left + step * index)
+        assert(is_finite(sample), "KAS-NUM-E004: integrand returned a non-finite sample")
+        change interior := interior + sample
+    }
+    yield step * ((first_value + last_value) / 2 + interior)
+}
+
+export craft kaskad_numeric_integrate_simpson(function, left, right, intervals) {
+    assert(kind(intervals) == "integer" and intervals >= 2, "KAS-NUM-E005: Simpson integration requires at least two intervals")
+    assert(intervals % 2 == 0, "KAS-NUM-E006: Simpson interval count must be even")
+    make step := (right - left) / intervals
+    make first_value := function(left)
+    make last_value := function(right)
+    assert(is_finite(first_value) and is_finite(last_value), "KAS-NUM-E003: integrand returned a non-finite endpoint")
+    vary odd_sum := 0
+    vary even_sum := 0
+    each index in range(1, intervals) {
+        make sample := function(left + step * index)
+        assert(is_finite(sample), "KAS-NUM-E004: integrand returned a non-finite sample")
+        when index % 2 == 0 {
+            change even_sum := even_sum + sample
+        }
+        otherwise {
+            change odd_sum := odd_sum + sample
+        }
+    }
+    yield step * (first_value + last_value + 4 * odd_sum + 2 * even_sum) / 3
+}
+
+export craft kaskad_numeric_bisect(function, left, right, tolerance, max_iterations) {
+    assert(tolerance > 0 and is_finite(tolerance), "KAS-NUM-E007: root tolerance must be positive and finite")
+    assert(kind(max_iterations) == "integer" and max_iterations > 0, "KAS-NUM-E008: max_iterations must be positive")
+    assert(left < right, "KAS-NUM-E017: bisection interval must be increasing")
+    make left_value := function(left)
+    make right_value := function(right)
+    assert(is_finite(left_value) and is_finite(right_value), "KAS-NUM-E009: root function returned a non-finite endpoint")
+    assert(left_value == 0 or right_value == 0 or left_value * right_value < 0, "KAS-NUM-E010: root is not bracketed")
+    when left_value == 0 { yield [left, 0, true] }
+    when right_value == 0 { yield [right, 0, true] }
+    vary low := left
+    vary high := right
+    vary low_value := left_value
+    vary midpoint := (low + high) / 2
+    vary residual := function(midpoint)
+    vary iteration := 0
+    loop while iteration < max_iterations and kaskad_numeric_abs(residual) > tolerance and kaskad_numeric_abs(high - low) > tolerance {
+        change midpoint := (low + high) / 2
+        change residual := function(midpoint)
+        assert(is_finite(residual), "KAS-NUM-E011: root function returned a non-finite midpoint")
+        when residual == 0 {
+            change low := midpoint
+            change high := midpoint
+        }
+        otherwise {
+            when low_value * residual < 0 {
+                change high := midpoint
+            }
+            otherwise {
+                change low := midpoint
+                change low_value := residual
+            }
+        }
+        change iteration := iteration + 1
+    }
+    yield [midpoint, residual, kaskad_numeric_abs(residual) <= tolerance or kaskad_numeric_abs(high - low) <= tolerance]
+}
+
+export craft kaskad_numeric_newton(function, initial, tolerance, max_iterations, derivative_step) {
+    assert(tolerance > 0 and derivative_step > 0, "KAS-NUM-E007: Newton tolerances must be positive")
+    assert(kind(max_iterations) == "integer" and max_iterations > 0, "KAS-NUM-E008: max_iterations must be positive")
+    vary current := initial
+    vary residual := function(current)
+    vary iteration := 0
+    assert(is_finite(residual), "KAS-NUM-E011: Newton function returned a non-finite value")
+    loop while iteration < max_iterations and kaskad_numeric_abs(residual) > tolerance {
+        make slope := kaskad_numeric_derivative(function, current, derivative_step)
+        assert(is_finite(slope) and kaskad_numeric_abs(slope) > tolerance, "KAS-NUM-E012: Newton derivative is singular or non-finite")
+        change current := current - residual / slope
+        change residual := function(current)
+        assert(is_finite(residual), "KAS-NUM-E011: Newton function returned a non-finite value")
+        change iteration := iteration + 1
+    }
+    yield [current, residual, kaskad_numeric_abs(residual) <= tolerance]
+}
+
+export craft kaskad_numeric_gradient(function, point, step) {
+    kaskad_array_validate(point)
+    assert(kaskad_array_rank(point) == 1, "KAS-NUM-E013: gradient input must be a rank-one vector")
+    assert(step > 0, "KAS-NUM-E001: gradient step must be positive")
+    vary gradient := []
+    each index in range(0, size(point[3])) {
+        make plus := kaskad_array_set(point, index, point[3][index] + step)
+        make minus := kaskad_array_set(point, index, point[3][index] - step)
+        make derivative := (function(plus) - function(minus)) / (2 * step)
+        assert(is_finite(derivative), "KAS-NUM-E014: gradient returned a non-finite component")
+        change gradient := push(gradient, derivative)
+    }
+    yield kaskad_array_make("f64", [size(gradient)], gradient)
+}
+
+export craft kaskad_numeric_rk4_step(derivative, time, state, step) {
+    make k1 := derivative(time, state)
+    make k2 := derivative(time + step / 2, state + step * k1 / 2)
+    make k3 := derivative(time + step / 2, state + step * k2 / 2)
+    make k4 := derivative(time + step, state + step * k3)
+    yield state + step * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+}
+
+export craft kaskad_numeric_rk4(derivative, start_time, initial_state, step, steps) {
+    assert(step > 0 and is_finite(step), "KAS-NUM-E015: RK4 step must be positive and finite")
+    assert(kind(steps) == "integer" and steps >= 0, "KAS-NUM-E016: RK4 step count must be nonnegative")
+    vary time := start_time
+    vary state := initial_state
+    vary trajectory := [[time, state]]
+    each index in range(0, steps) {
+        change state := kaskad_numeric_rk4_step(derivative, time, state, step)
+        change time := time + step
+        change trajectory := push(trajectory, [time, state])
+    }
+    yield trajectory
+}

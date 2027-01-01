@@ -1,0 +1,349 @@
+# DAK kernel reliability policy v1.
+# Reaper is the policy/reference layer; hardware and persistence effects require
+# trusted DAK/Pytyliki backends and target-specific evidence.
+# No function in this module performs privileged IO or proves hardware health.
+
+export craft bounded_uint(value, maximum) {
+    when kind(value) != "number" { yield false }
+    when value != value or value < 0 or value > maximum { yield false }
+    yield value % 1 == 0
+}
+
+export craft boolean_value(value) {
+    yield kind(value) == "boolean"
+}
+
+export craft hardware_profile_decision(
+    architecture, firmware, acpi_ok, interrupts_ok, dma_ok,
+    timers_ok, power_ok, hotplug_ok, profile_verified
+) {
+    when architecture != "x86_64" { yield "unknown-architecture" }
+    when firmware != "uefi" and firmware != "bios" { yield "unknown-firmware" }
+    each result in [acpi_ok, interrupts_ok, dma_ok, timers_ok, power_ok, hotplug_ok, profile_verified] {
+        when not boolean_value(result) { yield "deny-invalid-evidence" }
+    }
+    when not profile_verified { yield "deny-profile-not-qualified" }
+    when not acpi_ok or not interrupts_ok or not dma_ok or
+         not timers_ok or not power_ok or not hotplug_ok {
+        yield "deny-incomplete-platform-evidence"
+    }
+    yield "admit-named-platform-profile-policy-only"
+}
+
+export craft boot_admission(
+    mode, firmware_ready, memory_map_valid, image_verified, recovery_verified
+) {
+    each result in [firmware_ready, memory_map_valid, image_verified, recovery_verified] {
+        when not boolean_value(result) { yield "deny-invalid-boot-evidence" }
+    }
+    when mode != "cold" and mode != "warm" and
+         mode != "recovery" and mode != "safe" {
+        yield "deny-unknown-boot-mode"
+    }
+    when not firmware_ready or not memory_map_valid {
+        when recovery_verified { yield "boot-verified-recovery-policy-only" }
+        yield "deny-no-safe-boot-path"
+    }
+    when mode == "recovery" {
+        when recovery_verified { yield "boot-verified-recovery-policy-only" }
+        yield "deny-recovery-image-unverified"
+    }
+    when mode == "safe" {
+        when image_verified { yield "boot-safe-profile-policy-only" }
+        when recovery_verified { yield "boot-verified-recovery-policy-only" }
+        yield "deny-no-verified-safe-image"
+    }
+    when image_verified { yield "boot-normal-profile-policy-only" }
+    when recovery_verified { yield "boot-verified-recovery-policy-only" }
+    yield "deny-no-verified-boot-image"
+}
+
+export craft service_failure_action(critical, restart_count, restart_limit, crash_recorded) {
+    when not boolean_value(critical) or not boolean_value(crash_recorded) {
+        yield "deny-invalid-failure-evidence"
+    }
+    when not bounded_uint(restart_count, 1000000) or
+         not bounded_uint(restart_limit, 1000) or restart_limit == 0 {
+        yield "deny-invalid-restart-budget"
+    }
+    when not crash_recorded { yield "deny-restart-until-crash-is-recorded" }
+    when restart_count >= restart_limit {
+        when critical { yield "enter-recovery-policy-only" }
+        yield "isolate-failed-service-policy-only"
+    }
+    when critical { yield "restart-critical-service-policy-only" }
+    yield "restart-isolated-service-policy-only"
+}
+
+export craft memory_accounting_valid(total, free_bytes, allocated_bytes, reserved_bytes) {
+    when not bounded_uint(total, 9007199254740991) or total == 0 { yield false }
+    when not bounded_uint(free_bytes, total) or
+         not bounded_uint(allocated_bytes, total) or
+         not bounded_uint(reserved_bytes, total) { yield false }
+    when allocated_bytes > total - free_bytes { yield false }
+    yield reserved_bytes == total - free_bytes - allocated_bytes
+}
+
+export craft memory_window_stable(samples, max_growth_bytes, max_latency_growth) {
+    when kind(samples) != "list" or size(samples) < 2 or size(samples) > 128 {
+        yield [false, "invalid-sample-count"]
+    }
+    when not bounded_uint(max_growth_bytes, 9007199254740991) or
+         not bounded_uint(max_latency_growth, 9007199254740991) {
+        yield [false, "invalid-growth-limit"]
+    }
+
+    make first := samples[0]
+    when kind(first) != "list" or size(first) != 3 { yield [false, "invalid-first-sample"] }
+    when not bounded_uint(first[0], 9007199254740991) or
+         not bounded_uint(first[1], 9007199254740991) or
+         not bounded_uint(first[2], 9007199254740991) {
+        yield [false, "invalid-first-sample"]
+    }
+
+    make first_used := first[1]
+    make first_latency := first[2]
+    vary previous_time := first[0]
+    vary last_used := first[1]
+    vary last_latency := first[2]
+    vary index := 1
+    loop while index < size(samples) {
+        make sample := samples[index]
+        when kind(sample) != "list" or size(sample) != 3 {
+            yield [false, "invalid-sample-shape"]
+        }
+        when not bounded_uint(sample[0], 9007199254740991) or
+             not bounded_uint(sample[1], 9007199254740991) or
+             not bounded_uint(sample[2], 9007199254740991) {
+            yield [false, "invalid-sample-value"]
+        }
+        when sample[0] < previous_time {
+            yield [false, "monotonic-clock-regressed"]
+        }
+        change previous_time := sample[0]
+        change last_used := sample[1]
+        change last_latency := sample[2]
+        change index := index + 1
+    }
+
+    when last_used > first_used and last_used - first_used > max_growth_bytes {
+        yield [false, "memory-growth-exceeded"]
+    }
+    when last_latency > first_latency and last_latency - first_latency > max_latency_growth {
+        yield [false, "latency-growth-exceeded"]
+    }
+    yield [true, "bounded-observation-window-policy-only"]
+}
+
+export craft ipc_admission(
+    queue_length, queue_capacity, payload_bytes, max_payload_bytes,
+    deadline_tick, now_tick, wait_graph_acyclic
+) {
+    when not bounded_uint(queue_length, 1000000) or
+         not bounded_uint(queue_capacity, 1000000) or queue_capacity == 0 {
+        yield "deny-invalid-queue-bounds"
+    }
+    when queue_length > queue_capacity { yield "deny-queue-overflow" }
+    when not bounded_uint(payload_bytes, 16777216) or
+         not bounded_uint(max_payload_bytes, 16777216) or max_payload_bytes == 0 {
+        yield "deny-invalid-payload-bounds"
+    }
+    when payload_bytes > max_payload_bytes { yield "deny-payload-too-large" }
+    when not bounded_uint(deadline_tick, 9007199254740991) or
+         not bounded_uint(now_tick, 9007199254740991) {
+        yield "deny-invalid-deadline"
+    }
+    when deadline_tick <= now_tick { yield "deny-deadline-expired" }
+    when not boolean_value(wait_graph_acyclic) or not wait_graph_acyclic {
+        yield "deny-deadlock-risk"
+    }
+    yield "admit-bounded-ipc-policy-only"
+}
+
+export craft storage_commit_decision(
+    journal_valid, no_space, data_flushed, metadata_flushed, readback_matches
+) {
+    each result in [journal_valid, no_space, data_flushed, metadata_flushed, readback_matches] {
+        when not boolean_value(result) { yield "deny-invalid-storage-evidence" }
+    }
+    when not journal_valid { yield "abort-invalid-journal-policy-only" }
+    when no_space { yield "abort-no-space-policy-only" }
+    when data_flushed and metadata_flushed and readback_matches {
+        yield "eligible-for-native-atomic-commit-policy-only"
+    }
+    yield "abort-and-restore-previous-state-policy-only"
+}
+
+export craft network_admission(
+    packet_bytes, max_packet_bytes, retries, retry_limit,
+    round_trip_ms, max_round_trip_ms, route_valid, dns_valid, firewall_allowed
+) {
+    each result in [route_valid, dns_valid, firewall_allowed] {
+        when not boolean_value(result) { yield "deny-invalid-network-evidence" }
+    }
+    when not bounded_uint(packet_bytes, 65535) or packet_bytes == 0 or
+         not bounded_uint(max_packet_bytes, 65535) or max_packet_bytes == 0 {
+        yield "deny-invalid-packet-bounds"
+    }
+    when packet_bytes > max_packet_bytes { yield "deny-packet-too-large" }
+    when not bounded_uint(retries, 1000) or
+         not bounded_uint(retry_limit, 1000) {
+        yield "deny-invalid-retry-budget"
+    }
+    when retries > retry_limit { yield "deny-retry-budget-exhausted" }
+    when not bounded_uint(round_trip_ms, 600000) or
+         not bounded_uint(max_round_trip_ms, 600000) {
+        yield "deny-invalid-rtt"
+    }
+    when round_trip_ms > max_round_trip_ms { yield "defer-high-latency-policy-only" }
+    when not route_valid { yield "deny-no-valid-route" }
+    when not dns_valid { yield "deny-name-resolution" }
+    when not firewall_allowed { yield "deny-firewall-policy" }
+    yield "admit-network-policy-only"
+}
+
+export craft role_permission_allowed(role, permission) {
+    when kind(permission) != "text" or size(permission) == 0 or size(permission) > 128 {
+        yield false
+    }
+    when role == "kernel" { yield true }
+    when role == "service" {
+        yield not starts_with(permission, "kernel.") and
+              not starts_with(permission, "boot.") and
+              not starts_with(permission, "security.admin.") and
+              not starts_with(permission, "device.") and
+              not starts_with(permission, "dma.") and
+              not starts_with(permission, "irq.") and
+              not starts_with(permission, "mmio.")
+    }
+    when role == "driver" {
+        yield starts_with(permission, "device.") or
+              starts_with(permission, "dma.") or
+              starts_with(permission, "irq.") or
+              starts_with(permission, "mmio.")
+    }
+    when role == "user" {
+        yield not starts_with(permission, "kernel.") and
+              not starts_with(permission, "boot.") and
+              not starts_with(permission, "security.admin.") and
+              not starts_with(permission, "device.") and
+              not starts_with(permission, "dma.") and
+              not starts_with(permission, "irq.") and
+              not starts_with(permission, "mmio.")
+    }
+    yield false
+}
+
+export craft privilege_admission(
+    role, requested, granted, signature_valid, nx_enabled,
+    writable_executable, release_build, debug_backdoor
+) {
+    each result in [signature_valid, nx_enabled, writable_executable, release_build, debug_backdoor] {
+        when not boolean_value(result) { yield "deny-invalid-security-evidence" }
+    }
+    when kind(requested) != "list" or kind(granted) != "list" {
+        yield "deny-invalid-capability-set"
+    }
+    when role != "kernel" and role != "service" and role != "driver" and role != "user" {
+        yield "deny-unknown-role"
+    }
+    when not signature_valid { yield "deny-unsigned-image-or-module" }
+    when not nx_enabled { yield "deny-nx-not-enabled" }
+    when writable_executable { yield "deny-writable-executable-memory" }
+    when release_build and debug_backdoor { yield "deny-release-debug-backdoor" }
+    each permission in requested {
+        when not role_permission_allowed(role, permission) {
+            yield "deny-role-exceeds-privilege-ceiling"
+        }
+        when not contains(granted, permission) {
+            yield "deny-capability-not-granted"
+        }
+    }
+    yield "admit-least-privilege-policy-only"
+}
+
+export craft abi_version_valid(version) {
+    when kind(version) != "list" or size(version) != 3 { yield false }
+    when not bounded_uint(version[0], 65535) or version[0] == 0 { yield false }
+    when not bounded_uint(version[1], 65535) or
+         not bounded_uint(version[2], 65535) { yield false }
+    yield true
+}
+
+export craft driver_admission(
+    required_abi, driver_abi, signature_valid, buffers_valid,
+    dma_quiesced, unloading
+) {
+    each result in [signature_valid, buffers_valid, dma_quiesced, unloading] {
+        when not boolean_value(result) { yield "deny-invalid-driver-evidence" }
+    }
+    when not abi_version_valid(required_abi) or not abi_version_valid(driver_abi) {
+        yield "deny-invalid-driver-abi"
+    }
+    when required_abi[0] != driver_abi[0] or driver_abi[1] < required_abi[1] {
+        yield "deny-incompatible-driver-abi"
+    }
+    when not signature_valid { yield "deny-unsigned-driver" }
+    when not buffers_valid { yield "deny-invalid-driver-buffer" }
+    when unloading and not dma_quiesced { yield "deny-unload-with-live-dma" }
+    yield "admit-driver-lifecycle-policy-only"
+}
+
+export craft boot_slot_decision(
+    active_slot, pending_slot, attempts, attempt_limit, image_verified, health_confirmed
+) {
+    when not bounded_uint(active_slot, 1) or
+         not bounded_uint(pending_slot, 255) or
+         (pending_slot != 255 and pending_slot > 1) {
+        yield "deny-invalid-slot-id"
+    }
+    when not bounded_uint(attempts, 1000) or
+         not bounded_uint(attempt_limit, 1000) or attempt_limit == 0 or
+         attempts > attempt_limit {
+        yield "deny-invalid-slot-attempt-budget"
+    }
+    when not boolean_value(image_verified) or not boolean_value(health_confirmed) {
+        yield "deny-invalid-slot-evidence"
+    }
+    when pending_slot == 255 { yield "keep-active-slot-policy-only" }
+    when pending_slot == active_slot { yield "deny-pending-slot-is-active" }
+    when not image_verified { yield "rollback-to-active-slot-policy-only" }
+    when health_confirmed { yield "promote-pending-slot-policy-only" }
+    when attempts < attempt_limit { yield "try-pending-slot-policy-only" }
+    yield "rollback-to-active-slot-policy-only"
+}
+
+export craft observability_sample_valid(
+    cpu_percent, ram_percent, io_bytes, network_bytes, previous_tick, current_tick
+) {
+    when not bounded_uint(cpu_percent, 100) or
+         not bounded_uint(ram_percent, 100) or
+         not bounded_uint(io_bytes, 9007199254740991) or
+         not bounded_uint(network_bytes, 9007199254740991) or
+         not bounded_uint(previous_tick, 9007199254740991) or
+         not bounded_uint(current_tick, 9007199254740991) {
+        yield false
+    }
+    yield current_tick >= previous_tick
+}
+
+export craft release_gate(
+    open_p0, open_p1, reproducible_build, signature_valid,
+    hashes_valid, tests_passed, docs_valid, support_plan_valid
+) {
+    when not bounded_uint(open_p0, 100000) or not bounded_uint(open_p1, 100000) {
+        yield "deny-invalid-defect-count"
+    }
+    each result in [reproducible_build, signature_valid, hashes_valid,
+                    tests_passed, docs_valid, support_plan_valid] {
+        when not boolean_value(result) { yield "deny-invalid-release-evidence" }
+    }
+    when open_p0 != 0 or open_p1 != 0 { yield "deny-open-p0-or-p1" }
+    when not reproducible_build { yield "deny-non-reproducible-build" }
+    when not signature_valid { yield "deny-release-signature" }
+    when not hashes_valid { yield "deny-release-hash-manifest" }
+    when not tests_passed { yield "deny-release-tests" }
+    when not docs_valid { yield "deny-release-documentation" }
+    when not support_plan_valid { yield "deny-missing-support-policy" }
+    yield "eligible-for-release-review-policy-only"
+}

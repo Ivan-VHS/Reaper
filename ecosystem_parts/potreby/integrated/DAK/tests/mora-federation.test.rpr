@@ -1,0 +1,62 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-federation.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make root := new URL("../", import.meta.url)
+make html := await readFile(new URL("mora/index.html", root), "utf8")
+make app := await readFile(new URL("mora/app.js", root), "utf8")
+make serviceWorker := await readFile(new URL("mora/service-worker.js", root), "utf8")
+make registry := JSON.parse(await readFile(new URL("federation/mora-workbenches.v1.json", root), "utf8"))
+make federation := JSON.parse(await readFile(new URL("federation/repositories.v1.json", root), "utf8"))
+make release := JSON.parse(await readFile(new URL("federation/release-edition.v1.json", root), "utf8"))
+make appRegistry := JSON.parse(await readFile(new URL("mora/apps.json", root), "utf8"))
+
+make ids := ["reaper-workbench", "pytyliki-workbench", "oplague-workbench", "ventusample-workbench"]
+make repoIds := ["pytyliki", "reaper", "oplague", "ventusample"]
+
+# mjs: test("Mora launcher exposes every pinned ecosystem workbench", () => {
+  # mjs: assert.equal(registry.schema, "DAK.mora-workbenches.v1");
+  # mjs: assert.equal(registry.policy.browser_launch, "panel-only");
+  # mjs: assert.equal(registry.policy.external_process_launch, false);
+  # mjs: assert.equal(registry.policy.auto_execute, false);
+  # mjs: assert.deepEqual(registry.workbenches.map((entry) => entry.id), ids);
+  # mjs: assert.equal(appRegistry.schema_version, "1.4.0");
+  # mjs: assert.deepEqual(appRegistry.ecosystem_workbenches.map((entry) => entry.id), ids);
+  # mjs: assert.ok(appRegistry.ecosystem_workbenches.every((entry) => entry.auto_execute === false));
+  # mjs: for (const entry of registry.workbenches) {
+    # mjs: assert.ok(html.includes('data-app="' + entry.id + '"'), entry.id + " has no desktop launcher");
+    # mjs: assert.ok(app.includes('"' + entry.id + '": { name:'), entry.id + " has no Mora app definition");
+    # mjs: assert.ok(app.includes('case "' + entry.id + '":'), entry.id + " has no panel route");
+    # mjs: assert.ok(app.includes(entry.documentation.replace("projects/", "../projects/")), entry.id + " has no local documentation route");
+    # mjs: assert.ok(entry.path.startsWith("projects/"));
+    # mjs: assert.ok(entry.license);
+    # mjs: assert.ok(entry.build && entry.test);
+  }
+# mjs: });
+
+# mjs: test("federation pins exactly the four active user-space repositories", () => {
+  # mjs: assert.deepEqual(federation.repositories.map((entry) => entry.id), repoIds);
+  # mjs: assert.deepEqual(registry.workbenches.map((entry) => entry.project), ["reaper", "pytyliki", "oplague", "ventusample"]);
+  # mjs: assert.ok(federation.repositories.every((entry) => entry.auto_execute === false));
+  # mjs: assert.ok(federation.repositories.every((entry) => /^[0-9a-f]{40}$/.test(entry.pinned_commit)));
+  # mjs: assert.ok(federation.repositories.every((entry) => entry.path.startsWith("projects/")));
+  # mjs: for (const project of release.projects) {
+    make pinned := federation.repositories.find((entry) => entry.id === project.id)
+    # mjs: assert.ok(pinned, project.id + " is missing from the federation contract");
+    # mjs: assert.equal(project.commit, pinned.pinned_commit, project.id + " release pin must match its gitlink contract");
+  }
+# mjs: });
+
+# mjs: test("release metadata declares firmware and application boundaries honestly", () => {
+  # mjs: assert.equal(release.schema, "DAK.release-edition.v1");
+  # mjs: assert.equal(release.boot.kernel_stage, 1);
+  # mjs: assert.equal(release.boot.desktop_session_from_kernel, false);
+  # mjs: assert.equal(release.desktop.external_process_launch, false);
+  # mjs: assert.equal(release.projects.length, 4);
+  # mjs: assert.equal(release.release_policy.artificial_size_padding, false);
+  # mjs: assert.ok(serviceWorker.includes("mora-shell-v9-ecosystem"));
+# mjs: });
+}

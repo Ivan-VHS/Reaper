@@ -1,0 +1,83 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks_11_15.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworksElevenToFifteenTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworksElevenToFifteenTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation_11_15.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation_11_15.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as systems\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__test_catalog_extends_to_fifteen_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"foundation_validate_catalog_15\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("size(systems[\"foundation_all_frameworks_15\"]())"), ["15"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"foundation_all_frameworks_15\"]()[14][1]"), ["Shell"])
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__test_structure_schema_and_fixed_width_values(self) {
+    make schema := "[\"gpio.pin.v1\", 1, [[\"pin\", \"u8\", \"immutable\"], [\"enabled\", \"bool\", \"mutable\"]]]"
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_validate_schema\"](" ++ text(schema) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_validate_instance\"](" ++ text(schema) ++ ", [13, true])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_validate_instance\"](" ++ text(schema) ++ ", [256, true])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_validate_instance\"](" ++ text(schema) ++ ", [-1, true])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_validate_instance\"](" ++ text(schema) ++ ", [13.5, true])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_value_matches\"](\"bytes\", [0, 255])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_value_matches\"](\"bytes\", [0, 256])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("size(systems[\"ecosystem_links\"]())"), ["12"])
+    make bad_schema := "[\"gpio.pin.v1\", 1, [[\"pin\", \"u8\", \"immutable\"], [\"pin\", \"bool\", \"mutable\"]]]"
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"structure_validate_schema\"](" ++ text(bad_schema) ++ ")"), ["false"])
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__test_construction_plan_requires_dependency_first_order(self) {
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"construction_validate_plan\"]([\"app\", [[\"compile\", []], [\"test\", [\"compile\"]]]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"construction_validate_plan\"]([\"app\", [[\"test\", [\"compile\"]], [\"compile\", []]]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"construction_validate_plan\"]([\"app\", [[\"compile\", []], [\"compile\", []]]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"construction_validate_plan\"]([\"app\", [[\"compile\", []], [\"test\", [\"compile\", \"compile\"]]]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"construction_build_order\"]([\"app\", [[\"compile\", []], [\"test\", [\"compile\"]]]])"), ["[compile, test]"])
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__test_ecosystem_inventory_and_links(self) {
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"ecosystem_validate_peers\"](systems[\"ecosystem_peers\"]())"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"ecosystem_find_peer\"](\"oplague\")[0]"), ["oplague"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"ecosystem_validate_link\"]([\"oplague\", \"reaper\", \"oplage.device-snapshot.v1\", \"json-file\", \"implemented\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"ecosystem_validate_link\"]([\"reaper\", \"unknown\", \"unknown.v1\", \"network\"])"), ["false"])
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__test_extension_manifest_and_lifecycle_are_fail_closed(self) {
+    make manifest := "[\"sample.extension\", 1, [\"reaper.host-service.v1\", 1, 0, \"both\"], [\"FS_READ\"], \"sample.start\"]"
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"extension_validate_manifest\"](" ++ text(manifest) ++ ")"), ["true"])
+    make denied := "[\"sample.extension\", 1, [\"reaper.host-service.v1\", 2, 0, \"both\"], [\"FS_READ\"], \"sample.start\"]"
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"extension_validate_manifest\"](" ++ text(denied) ++ ")"), ["false"])
+    make unknown_capability := "[\"sample.extension\", 1, [\"reaper.host-service.v1\", 1, 0, \"both\"], [\"ROOT_ACCESS\"], \"sample.start\"]"
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"extension_validate_manifest\"](" ++ text(unknown_capability) ++ ")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"extension_validate_transition\"](\"enabled\", \"disabled\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"extension_validate_transition\"](\"declared\", \"enabled\")"), ["false"])
+}
+
+craft FoundationalFrameworksElevenToFifteenTests__test_shell_context_requests_and_lifecycle(self) {
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"shell_validate_context\"]([\"reaper-host\", \"session-1\", \"main.rpr\", [\"FS_READ\"]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"shell_validate_context\"]([\"reaper-host\", \"session-1\", \"main.rpr\", [\"ROOT_ACCESS\"]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"shell_validate_request\"]([\"notify\", \"FS_READ\", 1024])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"shell_validate_request\"]([\"notify\", \"FS_READ\", 65537])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"shell_validate_lifecycle\"](systems[\"shell_lifecycle\"]())"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("systems[\"shell_validate_lifecycle\"]([\"start\", \"bootstrap\", \"run\"])"), ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

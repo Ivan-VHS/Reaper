@@ -1,0 +1,45 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.docs-screenshot-atlas-index", "DAK · Screenshot Atlas", "web", 360, 560, "dak-noir-yellow", "document",
+        [
+            ["p.docs.screenshot.atlas.index.root", "", "window", "root", "DAK · Screenshot Atlas", "", "visible", 0, "p.docs.screenshot.atlas.index.session"],
+            ["p.docs.screenshot.atlas.index.header", "p.docs.screenshot.atlas.index.root", "header", "topbar", "DAK · Screenshot Atlas", "", "visible", 0, ""],
+            ["p.docs.screenshot.atlas.index.main", "p.docs.screenshot.atlas.index.root", "workspace_grid", "content", "Content area for DAK · Screenshot Atlas", "", "visible", 0, ""],
+            ["p.docs.screenshot.atlas.index.heading.1", "p.docs.screenshot.atlas.index.main", "article", "primary", "Screenshot Atlas.", "", "visible", 0, ""],
+            ["p.docs.screenshot.atlas.index.heading.2", "p.docs.screenshot.atlas.index.main", "article", "secondary", "Программы и оболочки", "", "visible", 0, ""],
+            ["p.docs.screenshot.atlas.index.heading.3", "p.docs.screenshot.atlas.index.main", "article", "secondary", "' + escapeHtml(project.name) + '", "", "visible", 0, ""],
+            ["p.docs.screenshot.atlas.index.control.1", "p.docs.screenshot.atlas.index.main", "link", "navigation", "D DAK SCREENSHOT ATLAS / IVAN-VHS", "p.docs.screenshot.atlas.index.action.1", "visible", 1, ""],
+            ["p.docs.screenshot.atlas.index.control.2", "p.docs.screenshot.atlas.index.main", "link", "navigation", "DAK HOME ↗", "p.docs.screenshot.atlas.index.action.2", "visible", 2, ""],
+            ["p.docs.screenshot.atlas.index.control.3", "p.docs.screenshot.atlas.index.main", "link", "navigation", "SOURCE ↗", "p.docs.screenshot.atlas.index.action.3", "visible", 3, ""],
+            ["p.docs.screenshot.atlas.index.control.4", "p.docs.screenshot.atlas.index.main", "button", "toolbar", "Все", "p.docs.screenshot.atlas.index.action.4", "visible", 4, ""],
+            ["p.docs.screenshot.atlas.index.control.5", "p.docs.screenshot.atlas.index.main", "button", "toolbar", "Свежие", "p.docs.screenshot.atlas.index.action.5", "visible", 5, ""],
+            ["p.docs.screenshot.atlas.index.control.6", "p.docs.screenshot.atlas.index.main", "button", "toolbar", "Снимки", "p.docs.screenshot.atlas.index.action.6", "visible", 6, ""],
+            ["p.docs.screenshot.atlas.index.control.7", "p.docs.screenshot.atlas.index.main", "button", "toolbar", "Концепты", "p.docs.screenshot.atlas.index.action.7", "visible", 7, ""],
+            ["p.docs.screenshot.atlas.index.control.8", "p.docs.screenshot.atlas.index.main", "button", "toolbar", "CLI", "p.docs.screenshot.atlas.index.action.8", "visible", 8, ""],
+            ["p.docs.screenshot.atlas.index.control.9", "p.docs.screenshot.atlas.index.main", "link", "navigation", "OPEN ↗", "p.docs.screenshot.atlas.index.action.9", "visible", 9, ""],
+            ["p.docs.screenshot.atlas.index.control.10", "p.docs.screenshot.atlas.index.main", "link", "navigation", "SOURCE ↗", "p.docs.screenshot.atlas.index.action.10", "visible", 10, ""]
+        ],
+        [
+            ["p.docs.screenshot.atlas.index.action.1", "navigate", "ui.navigate", false, "", "p.docs.screenshot.atlas.index.control.1"],
+            ["p.docs.screenshot.atlas.index.action.2", "navigate", "ui.navigate", false, "", "p.docs.screenshot.atlas.index.control.2"],
+            ["p.docs.screenshot.atlas.index.action.3", "navigate", "ui.navigate", false, "", "p.docs.screenshot.atlas.index.control.3"],
+            ["p.docs.screenshot.atlas.index.action.4", "command", "ui.write", false, "", "p.docs.screenshot.atlas.index.control.4"],
+            ["p.docs.screenshot.atlas.index.action.5", "command", "ui.write", false, "", "p.docs.screenshot.atlas.index.control.5"],
+            ["p.docs.screenshot.atlas.index.action.6", "command", "ui.write", false, "", "p.docs.screenshot.atlas.index.control.6"],
+            ["p.docs.screenshot.atlas.index.action.7", "command", "ui.write", false, "", "p.docs.screenshot.atlas.index.control.7"],
+            ["p.docs.screenshot.atlas.index.action.8", "command", "ui.write", false, "", "p.docs.screenshot.atlas.index.control.8"],
+            ["p.docs.screenshot.atlas.index.action.9", "navigate", "ui.navigate", false, "", "p.docs.screenshot.atlas.index.control.9"],
+            ["p.docs.screenshot.atlas.index.action.10", "navigate", "ui.navigate", false, "", "p.docs.screenshot.atlas.index.control.10"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "docs/screenshot-atlas/index.html", "cb876487054972709a631b494d1bcc378cbec9a8", "DAK · Screenshot Atlas"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

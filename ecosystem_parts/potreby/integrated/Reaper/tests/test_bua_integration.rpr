@@ -1,0 +1,77 @@
+# Converted from Python: integrated/Reaper/tests/test_bua_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make BUA_MODULE := ((ROOT / "stdlib") / "bua.rpr")["resolve"]()
+# class BUAUnifiedSourceTests(unittest.TestCase)
+craft BUAUnifiedSourceTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "bua-check.rpr")
+    make source := "import \"" ++ text(BUA_MODULE["as_posix"]()) ++ "\" as bua\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft BUAUnifiedSourceTests__test_one_import_exposes_all_twelve_domains_and_thirty_routes(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"domain_count\"]()"), ["12"])
+    make _ := self["assertEqual"](self["run_expression"]("size(bua[\"domain_names\"]())"), ["12"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"legacy_binding_count\"]()"), ["30"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"domain_find\"](\"memory\")[0]"), ["memory"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"legacy_domain_module\"](\"Centen\")[\"memory_quota_valid\"]([1, 1, 1, 1])"), ["true"])
+}
+
+craft BUAUnifiedSourceTests__test_catalogue_access_is_bounded_and_integer_only(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"domain_at\"](1.5) == nothing"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"legacy_binding_at\"](-1) == nothing"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"legacy_binding_at\"](1.5) == nothing"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"language\"][\"language_result_error\"](\"RPR-TEST-0001\", \"bad input\")[0]"), ["err"])
+}
+
+craft BUAUnifiedSourceTests__test_all_sixty_six_foundation_profiles_are_reachable(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"foundation_count\"]()"), ["66"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"foundation_validate\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"language\"][\"foundations\"][\"foundation_group_count\"]()"), ["14"])
+    make _ := self["assertEqual"](self["run_expression"]("size(bua[\"language\"][\"foundations\"][\"foundation_catalog\"]())"), ["66"])
+}
+
+craft BUAUnifiedSourceTests__test_result_and_fixed_width_numeric_primitives_are_canonical(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"language\"][\"language_result_valid\"](bua[\"language\"][\"language_result_ok\"](42))"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"language\"][\"language_checked_add\"](120, 10, 8, false)"), ["130"])
+    make _ := self["assertEqual"](self["run_expression"]("size(bua[\"language\"][\"language_checked_add\"](250, 10, 8, false))"), ["0"])
+    make _ := self["assertEqual"](self["run_expression"]("size(bua[\"language\"][\"language_checked_subtract\"](0, 1, 8, false))"), ["0"])
+}
+
+craft BUAUnifiedSourceTests__test_runtime_memory_and_concurrency_facades_call_existing_contracts(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"runtime\"][\"runtime_transition_allowed\"](\"declared\", \"prepared\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"memory\"][\"memory_budget_remaining\"](100, 35)"), ["65"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"memory\"][\"memory_quota_valid\"]([100, 8, 1024, 4096])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"concurrency\"][\"concurrency_queue_admit\"](3, 1, 4)"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"concurrency\"][\"concurrency_cancel_transition_valid\"](\"running\", \"cancel-requested\")"), ["true"])
+}
+
+craft BUAUnifiedSourceTests__test_data_modules_and_security_remain_explicit(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"data\"][\"data_snapshot_read\"](bua[\"data\"][\"data_snapshot_write\"](bua[\"data\"][\"data_snapshot_empty\"](), \"key\", 9), \"key\")[1]"), ["9"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"security\"][\"security_effect_authorize\"]([\"io.read\"], [\"io.read\"])[0]"), ["ok"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"security\"][\"security_effect_authorize\"]([\"network\"], [\"io.read\"])[0]"), ["err"])
+}
+
+craft BUAUnifiedSourceTests__test_module_graph_interop_and_text_domains_are_connected(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"modules\"][\"modules_graph_validate\"]([\"a\", \"b\"], [[\"a\", \"b\"]])[0]"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"interop\"][\"interop_target_validate\"](bua[\"interop\"][\"targets\"][\"target_record\"](\"host\", \"x86_64\", 64, \"little\", \"sysv64\", []))"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"text\"][\"text_alias_canonical\"](\"make\")"), ["make"])
+}
+
+craft BUAUnifiedSourceTests__test_delivery_domain_uses_a_single_workflow_contract(self) {
+    make _ := self["assertEqual"](self["run_expression"]("bua[\"delivery\"][\"delivery_workflow_validate\"]([[\"compile\", [], \"passed\", true]])[0]"), ["true"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

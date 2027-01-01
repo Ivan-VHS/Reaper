@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_representation_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from kaskad_k3 import K3SyntaxError, format_k3, parse_k3
+# class CanonicalRepresentationContractTests(unittest.TestCase)
+craft CanonicalRepresentationContractTests__test_round_trip_is_exact_for_dense_signed_domain(self) {
+    each value in range((-50000), 50001) {
+        # py-with: self.subTest(value=value)
+        make word := format_k3(value)
+        make _ := self["assertEqual"](parse_k3(word), value)
+        make _ := self["assertEqual"](format_k3(parse_k3(word)), word)
+    }
+}
+
+craft CanonicalRepresentationContractTests__test_zero_and_negative_zero_are_canonical(self) {
+    make _ := self["assertEqual"](format_k3(0), "0")
+    make _ := self["assertEqual"](parse_k3("0"), 0)
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := parse_k3("-0")
+}
+
+craft CanonicalRepresentationContractTests__test_implicit_terminal_zero_is_one_place_only(self) {
+    make _ := self["assertEqual"](parse_k3("1k"), 1000)
+    make _ := self["assertEqual"](format_k3(1000), "1k")
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := parse_k3("1kk")
+}
+
+craft CanonicalRepresentationContractTests__test_noncanonical_groupings_are_rejected(self) {
+    each word in ["", "+1", "00", "01k2", "1kk2", "1k0", "0k", "1K2"] {
+        # py-with: self.subTest(word=word), self.assertRaises(K3SyntaxError)
+        make _ := parse_k3(word)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

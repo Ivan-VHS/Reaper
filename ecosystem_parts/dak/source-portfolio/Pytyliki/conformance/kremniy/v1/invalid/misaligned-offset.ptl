@@ -1,0 +1,14 @@
+module invalid.alignment
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+type Broken = struct align(4) {
+  marker: u8 @offset(0);
+  word: u32 @offset(2);
+};
+contract broken_size: sizeof(Broken) == 8;

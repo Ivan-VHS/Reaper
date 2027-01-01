@@ -1,0 +1,68 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_self_product.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import unittest
+# py-import: from tools.device_graph import build_compatibility_graph
+# py-import: from tools.self_product import MAX_DEPTH, MAX_NODES, vertical_self_product
+# class VerticalGraphSelfProductTests(unittest.TestCase)
+craft VerticalGraphSelfProductTests__setUp(self) {
+    # py-assign: self.devices = [{'device_id': 'device-a', 'pnp_id': 'PCI\\VEN_1234&DEV_ABCD', 'name': 'Adapter A'}, {'device_id': 'device-b', 'pnp_id': 'PCI\\VEN_1234&DEV_ABCD', 'name': 'Adapter B'}]
+    vary _tmp_assign := [{"device_id": "device-a", "pnp_id": "PCI\\VEN_1234&DEV_ABCD", "name": "Adapter A"}, {"device_id": "device-b", "pnp_id": "PCI\\VEN_1234&DEV_ABCD", "name": "Adapter B"}]
+    # py-assign: self.drivers = [{'driver_id': 'driver-a', 'hardware_ids': ['PCI\\VEN_1234&DEV_ABCD'], 'architectures': ['x64']}]
+    change _tmp_assign := [{"driver_id": "driver-a", "hardware_ids": ["PCI\\VEN_1234&DEV_ABCD"], "architectures": ["x64"]}]
+}
+
+craft VerticalGraphSelfProductTests__test_squared_graph_exposes_shared_exact_candidate_paths(self) {
+    make graph := build_compatibility_graph(self["devices"], self["drivers"], "x64")
+    make report := vertical_self_product(graph, 1)
+    make layer := report["layers"][0]
+    make refs := "{item['id']: hashlib.sha256((item['kind'] + '\\x00' + item['id']).encode('utf-8')).hexdigest() for item in graph['nodes']}"
+    make pairs := "{(item['source_ref'], item['target_ref']) for item in layer['relations']}"
+    make _ := self["assertEqual"](report["schema"], "oplague.vertical-self-product.v1")
+    make _ := self["assertEqual"](layer["path_length"], 2)
+    make _ := self["assertIn"]([refs["device-a"], refs["device-b"]], pairs)
+    make _ := self["assertIn"]([refs["device-a"], refs["device-a"]], pairs)
+    make _ := self["assertEqual"](layer["diagonal_self_paths"], 3)
+    make _ := self["assertFalse"](report["safety"]["raw_node_identifiers_emitted"])
+    make _ := self["assertFalse"](report["safety"]["driver_installation_attempted"])
+    make _ := self["assertNotIn"]("device-a", str(report))
+}
+
+craft VerticalGraphSelfProductTests__test_architecture_mismatch_is_not_multiplied(self) {
+    make graph := build_compatibility_graph(self["devices"], [{"architectures": ["arm64"]}], "x64")
+    make report := vertical_self_product(graph, 1)
+    make _ := self["assertEqual"](report["exact_candidate_edge_count"], 0)
+    make _ := self["assertEqual"](report["layers"][0]["ordered_pair_count"], 0)
+}
+
+craft VerticalGraphSelfProductTests__test_vertical_depth_reports_even_path_lengths(self) {
+    make graph := build_compatibility_graph(self["devices"], self["drivers"])
+    make report := vertical_self_product(graph, 2)
+    make _ := self["assertEqual"]("[layer['path_length'] for layer in report['layers']]", [2, 4])
+}
+
+craft VerticalGraphSelfProductTests__test_rejects_invalid_schema_edges_and_bounds(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'schema')
+    make _ := vertical_self_product({"schema": "wrong", "nodes": [], "edges": []})
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown node')
+    make _ := vertical_self_product({"schema": "oplague.device-driver-graph.v1", "nodes": [{"id": "d", "kind": "device"}], "edges": [{"device_id": "d", "driver_id": "missing", "status": "exact_identifier_candidate", "matched_ids": ["PCI\\VEN_1"]}]})
+    make oversized := {"schema": "oplague.device-driver-graph.v1", "nodes": "[{'id': f'n-{index}', 'kind': 'device'} for index in range(MAX_NODES + 1)]", "edges": []}
+    # py-with: self.assertRaisesRegex(ValueError, 'at most')
+    make _ := vertical_self_product(oversized)
+}
+
+craft VerticalGraphSelfProductTests__test_depth_is_type_checked_and_bounded(self) {
+    make graph := build_compatibility_graph(self["devices"], self["drivers"])
+    # py-with: self.assertRaises(TypeError)
+    make _ := vertical_self_product(graph, true)
+    # py-with: self.assertRaises(ValueError)
+    make _ := vertical_self_product(graph, 0)
+    # py-with: self.assertRaises(ValueError)
+    make _ := vertical_self_product(graph, (MAX_DEPTH + 1))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

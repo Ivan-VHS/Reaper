@@ -1,0 +1,17 @@
+# DuckCut render/export contract v1.
+import "./project.rpr" as project_core
+
+export craft render_request_valid(request) {
+    when kind(request) != "list" or size(request) != 3 { yield false }
+    when not project_core["project_valid"](request[0]) { yield false }
+    when kind(request[1]) != "text" or size(request[1]) < 1 or size(request[1]) > 4096 { yield false }
+    when kind(request[2]) != "boolean" { yield false }
+    yield true
+}
+
+export craft render_output_extension(profile) {
+    when not project_core["render_profile_valid"](profile) { yield ["err", "DC-Render-0001", "unsupported export profile"] }
+    when profile[0] == "mp4" { yield ["ok", ".mp4"] }
+    when profile[0] == "mkv" { yield ["ok", ".mkv"] }
+    yield ["ok", ".mov"]
+}

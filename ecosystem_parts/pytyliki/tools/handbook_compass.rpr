@@ -1,0 +1,79 @@
+# Converted from Python: tools/handbook_compass.py
+# Target language: Reaper (.rpr)
+
+# Read-only handbook navigator and link checker for Pytyliki.
+# py-import: import argparse, json, re, sys
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DOCS := ((ROOT / "docs") / "handbook")
+make PAGES := ["index.md", "LEARNING_PATH.md", "ARCHITECTURE_MAP.md", "BRANCHES_AND_VERSIONING.md", "QUALITY_AND_COMPLETION.md", "SUPPLEMENTARY_MATERIALS.md", "DESIGN_SYSTEM.md"]
+make TITLES := ["Start", "Learn", "Architecture", "Branches/releases", "Quality/evidence", "Materials", "Design"]
+make LINK_RE := re["compile"]("(?<!!)\\[[^\\]]+\\]\\(([^)]+)\\)")
+craft check() {
+    make missing := "['docs/handbook/' + p for p in PAGES if not (DOCS / p).is_file()]"
+    make broken := []
+    each source in pick(DOCS["is_dir"](), sorted(DOCS["glob"]("*.md")), []) {
+        each _item in enumerate(source["read_text"]("utf-8")["splitlines"](), 1) {
+            each raw in LINK_RE["findall"](line) {
+                make target := raw["strip"]()["split"](1)[0]["strip"]("<>")
+                make parts := urlsplit(target)
+                if (parts["scheme"] or target["startswith"]("#") or (not parts["path"])) {
+                    continue
+                }
+                make path := (source["parent"] / unquote(parts["path"]))["resolve"]()
+                # py-try
+                make _ := path["relative_to"](ROOT["resolve"]())
+                # py-except ValueError
+                make _ := broken["append"]({"source": str(source["relative_to"](ROOT)), "line": n, "target": target, "reason": "outside repository"})
+                continue
+                if (not path["exists"]()) {
+                    make _ := broken["append"]({"source": str(source["relative_to"](ROOT)), "line": n, "target": target, "reason": "missing"})
+                }
+            }
+        }
+    }
+    yield {"project": "Pytyliki", "missing_pages": missing, "broken_links": broken, "status": pick(((not missing) and (not broken)), "pass", "incomplete")}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Pytyliki handbook compass")
+    make _ := parser["add_argument"]("command", ["map", "check", "self-test"], "?", "map")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make a := parser["parse_args"]()
+    if (a["command"] == "map") {
+        vary result := {"project": "Pytyliki", "pages": "[{'title': t, 'path': 'docs/handbook/' + p} for t, p in zip(TITLES, PAGES)]"}
+        if a["json"] {
+            emit json["dumps"](result, false, 2)
+        } else {
+            emit "Pytyliki handbook compass"
+            each x in result["pages"] {
+                emit ((("- " + x["title"]) + ": ") + x["path"])
+            }
+        }
+        yield 0
+    }
+    vary result := check()
+    if (a["command"] == "self-test") {
+        # py-assign: result['self_test'] = {'project': True, 'page_catalog': len(PAGES) == 7, 'repo_root': ROOT.is_dir()}
+        vary _tmp_assign := {"project": true, "page_catalog": (len(PAGES) == 7), "repo_root": ROOT["is_dir"]()}
+        # py-assign: result['status'] = 'pass' if result['status'] == 'pass' and all(result['self_test'].values()) else 'incomplete'
+        vary _tmp_assign := pick(((result["status"] == "pass") and all(result["self_test"]["values"]())), "pass", "incomplete")
+    }
+    if a["json"] {
+        emit json["dumps"](result, false, 2)
+    } else {
+        emit ("Pytyliki: " + result["status"])
+        each x in result["missing_pages"] {
+            emit ("MISSING: " + x)
+        }
+        each x in result["broken_links"] {
+            emit ((((("BROKEN: " + x["source"]) + ":") + str(x["line"])) + " -> ") + x["target"])
+        }
+    }
+    yield pick((result["status"] == "pass"), 0, 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

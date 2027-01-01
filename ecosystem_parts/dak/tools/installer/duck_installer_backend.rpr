@@ -1,0 +1,1187 @@
+# Converted from Python: tools/installer/duck_installer_backend.py
+# Target language: Reaper (.rpr)
+
+# Safe Linux dual-boot backend for Duck OS.
+#
+# This adapter is intentionally add-only: it may create one partition wholly
+# inside a revalidated free extent, format only that new partition, and install
+# a separate GRUB directory. It never shrinks, moves, deletes, or formats an
+# existing partition. The platform requires an operator-reviewed plan and a
+# verified backup on a different mounted device.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import dataclasses
+# py-import: import fcntl
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import time
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Iterable
+make ALIGNMENT_BYTES := (1024 * 1024)
+make MIN_ROOT_BYTES := (8 * (1024 ** 3))
+make ESP_GUID := "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+make BIOS_BOOT_GUID := "21686148-6449-6e6f-744e-656564454649"
+make DUCK_PARTITION_GUID := "0fc63daf-8483-4772-8e79-3d69d8477de4"
+make DUCK_EFI_DIR := "DUCKOS"
+make DUCK_EFI_LOADER := "\\EFI\\DUCKOS\\grubx64.efi"
+make LOCK_PATH := "/run/lock/duck-installer.lock"
+# class InstallerError(RuntimeError)
+# pass
+# class CommandRunner
+craft CommandRunner__run(self, args) {
+    make result := subprocess["run"](args, true, input_text, subprocess["PIPE"], subprocess["PIPE"], false)
+    if (check and (result["returncode"] != 0)) {
+        make message := (result["stderr"]["strip"]() or result["stdout"]["strip"]())
+        # py-stmt: raise InstallerError(f'command failed ({result.returncode}): {args[0]}: {message}')
+    }
+    yield result
+}
+
+# class Partition
+# py-ann: number: int
+# py-ann: path: str
+# py-ann: start: int
+# py-ann: end: int
+# py-ann: size: int
+# py-ann: partuuid: str
+# py-ann: fstype: str
+# py-ann: uuid: str
+# py-ann: label: str
+# py-ann: parttype: str
+# py-ann: mountpoints: tuple[str, ...]
+# class FreeExtent
+# py-ann: extent_id: str
+# py-ann: start: int
+# py-ann: end: int
+# @property
+craft FreeExtent__sectors(self) {
+    yield ((self["end"] - self["start"]) + 1)
+}
+
+# class Disk
+# py-ann: stable_id: str
+# py-ann: path: str
+# py-ann: model: str
+# py-ann: size_bytes: int
+# py-ann: sector_size: int
+# py-ann: table: str
+# py-ann: partitions: list[Partition]
+# py-ann: free_extents: list[FreeExtent]
+# py-ann: os_entries: list[dict[str, str]]
+# py-ann: generation: str
+# py-ann: firmware: str
+make source_disk := nothing
+make removable := false
+make read_only := false
+craft _sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _tree_manifest(root) {
+    make records := []
+    if (not root["exists"]()) {
+        yield records
+    }
+    each path in sorted(root["rglob"]("*"), "lambda item: item.relative_to(root).as_posix()") {
+        make relative := path["relative_to"](root)["as_posix"]()
+        if path["is_symlink"]() {
+            make _ := records["append"]({"path": relative, "type": "symlink", "target": os["readlink"](path)})
+        } else {
+            if path["is_dir"]() {
+                make _ := records["append"]({"path": relative, "type": "directory"})
+            } else {
+                if path["is_file"]() {
+                    make _ := records["append"]({"path": relative, "type": "file", "sha256": _sha256(path)})
+                } else {
+                    # py-stmt: raise InstallerError(f'unsupported special file in EFI backup: {relative}')
+                }
+            }
+        }
+    }
+    yield records
+}
+
+craft _sector_value(value) {
+    change value := value["strip"]()["rstrip"](";")
+    if (not value["endswith"]("s")) {
+        # py-stmt: raise InstallerError(f'parted did not return sector units: {value!r}')
+    }
+    yield int(value[slice_range(0, (-1))])
+}
+
+craft _stable_disk_ids(device_path) {
+    make real := os["path"]["realpath"](device_path)
+    make matches := []
+    make root := Path("/dev/disk/by-id")
+    if root["is_dir"]() {
+        each item in sorted(root["iterdir"]()) {
+            if ("-part" in item["name"]) {
+                continue
+            }
+            # py-try
+            if (os["path"]["realpath"](item) == real) {
+                make _ := matches["append"](str(item))
+            }
+            # py-except OSError
+            continue
+        }
+    }
+    yield matches
+}
+
+craft _live_source_disk(runner) {
+    each mountpoint in ["/run/live/medium", "/lib/live/mount/medium"] {
+        make result := runner["run"](["findmnt", "-nro", "SOURCE", "--target", mountpoint], false)
+        make source := result["stdout"]["strip"]()
+        if source["startswith"]("/dev/") {
+            make path := os["path"]["realpath"](source)
+            yield _parent_disk(path, runner)
+        }
+    }
+    yield nothing
+}
+
+craft _parent_disk(path, runner) {
+    make result := runner["run"](["lsblk", "-ndo", "PKNAME", path], false)
+    make parent := result["stdout"]["strip"]()
+    if parent {
+        yield os["path"]["realpath"](("/dev/" + parent))
+    }
+    yield os["path"]["realpath"](path)
+}
+
+craft _mountpoints(node) {
+    vary values := (node["get"]("mountpoints") or [])
+    if isinstance(values, str) {
+        change values := [values]
+    }
+    yield tuple("(str(value) for value in values if value)")
+}
+
+craft _parse_parted_free(output) {
+    make free := []
+    make rows := []
+    each raw in output["splitlines"]() {
+        make row := raw["strip"]()["rstrip"](";")
+        if ((not row) or (row == "BYT;") or row["startswith"]("/dev/")) {
+            continue
+        }
+        make fields := row["split"](":")
+        if (len(fields) < 4) {
+            continue
+        }
+        make tag := fields[(-1)]["strip"]()["lower"]()
+        if (tag in ["free", "free space"]) {
+            # py-try
+            make _ := free["append"]([_sector_value(fields[1]), _sector_value(fields[2])])
+            # py-except (ValueError, InstallerError)
+            continue
+            continue
+        }
+        if fields[0]["strip"]()["isdigit"]() {
+            # py-try
+            make _ := rows["append"]({"number": fields[0]["strip"](), "start": str(_sector_value(fields[1])), "end": str(_sector_value(fields[2])), "name": pick((len(fields) > 5), fields[5]["strip"](), ""), "flags": fields[(-1)]["strip"]()["lower"]()})
+            # py-except (ValueError, InstallerError)
+            continue
+        }
+    }
+    yield [free, rows]
+}
+
+# class LinuxStorage
+craft LinuxStorage____init__(self, runner) {
+    # py-assign: self.runner = runner or CommandRunner()
+    vary _tmp_assign := (runner or CommandRunner())
+}
+
+craft LinuxStorage__require_tools(self, names) {
+    make missing := "[name for name in names if shutil.which(name) is None]"
+    if missing {
+        # py-stmt: raise InstallerError('missing required tools: ' + ', '.join(missing))
+    }
+}
+
+craft LinuxStorage__firmware(self) {
+    yield pick(Path("/sys/firmware/efi")["is_dir"](), "uefi", "bios")
+}
+
+craft LinuxStorage__discover(self) {
+    make _ := self["require_tools"](["lsblk", "parted", "findmnt", "blkid", "blockdev"])
+    make raw := self["runner"]["run"](["lsblk", "--json", "--bytes", "--output", "NAME,PATH,TYPE,SIZE,MODEL,RO,RM,PTTYPE,LOG-SEC,PHY-SEC,PARTN,PARTUUID,FSTYPE,LABEL,UUID,PARTTYPE,MOUNTPOINTS"])["stdout"]
+    make data := json["loads"](raw)
+    make source_disk := _live_source_disk(self["runner"])
+    make result := []
+    each node in data["get"]("blockdevices", []) {
+        if ((node["get"]("type") != "disk") or (not node["get"]("path"))) {
+            continue
+        }
+        make path := os["path"]["realpath"](str(node["path"]))
+        if (not path["startswith"]("/dev/")) {
+            continue
+        }
+        make by_id := _stable_disk_ids(path)
+        if (not by_id) {
+            continue
+        }
+        make sector := int((node["get"]("log-sec") or 512))
+        make size := int((node["get"]("size") or 0))
+        if ((not (sector in [512, 4096])) or (size <= 0) or (size % sector)) {
+            continue
+        }
+        make table := str((node["get"]("pttype") or ""))["lower"]()
+        make parted := self["runner"]["run"](["parted", "-m", "-s", path, "unit", "s", "print", "free"])["stdout"]
+        # py-assign: free_pairs, partition_rows = _parse_parted_free(parted)
+        vary _tmp_assign := _parse_parted_free(parted)
+        make free_pairs := _tmp_assign[0]
+        make partition_rows := _tmp_assign[1]
+        make parts := []
+        make children := "{int(child.get('partn') or 0): child for child in node.get('children') or [] if str(child.get('partn') or '').isdigit()}"
+        each row in partition_rows {
+            make number := int(row["number"])
+            make child := children["get"](number, {})
+            make start_lba := int(row["start"])
+            make end_lba := int(row["end"])
+            if (end_lba < start_lba) {
+                continue
+            }
+            make _ := parts["append"](Partition(number, str((child["get"]("path") or text(path) ++ text(pick(path[slice_range((-1), nothing)]["isdigit"](), "p", "")) ++ text(number))), start_lba, end_lba, (((end_lba - start_lba) + 1) * sector), str((child["get"]("partuuid") or "")), str((child["get"]("fstype") or ""))["lower"](), str((child["get"]("uuid") or "")), str((child["get"]("label") or row["get"]("name") or "")), str((child["get"]("parttype") or ""))["lower"](), _mountpoints(child)))
+        }
+        make alignment := (ALIGNMENT_BYTES // sector)
+        make extents := []
+        each _item in free_pairs {
+            make aligned_start := ((((start + alignment) - 1) // alignment) * alignment)
+            make aligned_end := (((end // alignment) * alignment) - 1)
+            if ((aligned_end >= aligned_start) and ((((aligned_end - aligned_start) + 1) * sector) >= MIN_ROOT_BYTES)) {
+                make _ := extents["append"](FreeExtent("free-" ++ text(aligned_start) ++ "-" ++ text(aligned_end), aligned_start, aligned_end))
+            }
+        }
+        make os_entries := self["_detect_os"](parts)
+        make generation := hashlib["sha256"](((((((parted + "\n") + path) + "\n") + str(size)) + "\n") + str(sector))["encode"]())["hexdigest"]()
+        make _ := result["append"](Disk(by_id[0], path, str((node["get"]("model") or "Storage device"))["strip"](), size, sector, table, parts, extents, os_entries, generation, self["firmware"](), source_disk, bool(node["get"]("rm")), bool(node["get"]("ro"))))
+    }
+    yield result
+}
+
+craft LinuxStorage___detect_os(self, partitions) {
+    make entries := []
+    make esp_candidates := "[part for part in partitions if part.parttype == ESP_GUID or 'esp' in part.label.lower()]"
+    each part in esp_candidates {
+        if ((not part["path"]) or (not shutil["which"]("mount"))) {
+            continue
+        }
+        # py-with: tempfile.TemporaryDirectory(prefix='duck-esp-scan-')
+        vary mountpoint := (Path(temp) / "esp")
+        make _ := mountpoint["mkdir"]()
+        vary mounted := false
+        # py-try
+        make _ := self["runner"]["run"](["mount", "-o", "ro,nosuid,nodev,noexec", part["path"], str(mountpoint)])
+        change mounted := true
+        make efi := (mountpoint / "EFI")
+        make microsoft := (((efi / "Microsoft") / "Boot") / "bootmgfw.efi")
+        if microsoft["is_file"]() {
+            make _ := entries["append"]({"id": "windows-" ++ text((part["partuuid"] or part["path"])), "name": "Windows Boot Manager", "kind": "windows", "partition": part["path"], "partuuid": part["partuuid"], "esp": part["path"], "esp_uuid": self["runner"]["run"](["blkid", "-s", "UUID", "-o", "value", part["path"]], false)["stdout"]["strip"](), "efi_path": "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"})
+        }
+        if efi["is_dir"]() {
+            each vendor in sorted(efi["iterdir"]()) {
+                if ((not vendor["is_dir"]()) or (vendor["name"]["lower"]() == "microsoft")) {
+                    continue
+                }
+                each loader in ["shimx64.efi", "grubx64.efi", "systemd-bootx64.efi"] {
+                    make candidate := (vendor / loader)
+                    if candidate["is_file"]() {
+                        make _ := entries["append"]({"id": "efi-" ++ text(vendor["name"]["lower"]()) ++ "-" ++ text(part["partuuid"]), "name": vendor["name"], "kind": "linux", "partition": part["path"], "partuuid": part["partuuid"], "esp": part["path"], "esp_uuid": self["runner"]["run"](["blkid", "-s", "UUID", "-o", "value", part["path"]], false)["stdout"]["strip"](), "efi_path": ("\\" + candidate["relative_to"](mountpoint)["as_posix"]()["replace"]("/", "\\"))})
+                        break
+                    }
+                }
+            }
+        }
+        # py-except InstallerError
+        # pass
+        # py-finally
+        if mounted {
+            make _ := self["runner"]["run"](["umount", str(mountpoint)], false)
+        }
+    }
+    if (self["firmware"]() == "bios") {
+        each part in partitions {
+            if (not part["path"]) {
+                continue
+            }
+            if (part["fstype"] in ["ntfs", "ntfs3"]) {
+                # py-with: tempfile.TemporaryDirectory(prefix='duck-windows-scan-')
+                vary mountpoint := (Path(temp) / "windows")
+                make _ := mountpoint["mkdir"]()
+                vary mounted := false
+                # py-try
+                make _ := self["runner"]["run"](["ntfs-3g", "-o", "ro,norecover,nosuid,nodev,noexec", part["path"], str(mountpoint)])
+                change mounted := true
+                make bootmgr := (mountpoint / "bootmgr")
+                make bcd := ((mountpoint / "Boot") / "BCD")
+                if (bootmgr["is_file"]() and bcd["is_file"]()) {
+                    make _ := entries["append"]({"id": "windows-bios-" ++ text((part["partuuid"] or part["path"])), "name": (part["label"] or "Windows Boot Manager"), "kind": "windows-bios", "partition": part["path"], "partuuid": part["partuuid"], "fs_uuid": part["uuid"]})
+                }
+                # py-except InstallerError
+                # pass
+                # py-finally
+                if mounted {
+                    make _ := self["runner"]["run"](["umount", str(mountpoint)], false)
+                }
+                continue
+            }
+            if (not (part["fstype"] in ["ext2", "ext3", "ext4", "btrfs", "xfs"])) {
+                continue
+            }
+            # py-with: tempfile.TemporaryDirectory(prefix='duck-os-scan-')
+            vary mountpoint := (Path(temp) / "root")
+            make _ := mountpoint["mkdir"]()
+            vary mounted := false
+            # py-try
+            vary options := "ro,nosuid,nodev,noexec"
+            if (part["fstype"] == "ext4") {
+                change options := (options + ",noload")
+            }
+            make _ := self["runner"]["run"](["mount", "-o", options, part["path"], str(mountpoint)])
+            change mounted := true
+            make release := ((mountpoint / "etc") / "os-release")
+            make grub_config := next("(path for path in (mountpoint / 'boot' / 'grub' / 'grub.cfg', mountpoint / 'boot' / 'grub2' / 'grub.cfg') if path.is_file())", nothing)
+            if (release["is_file"]() and (grub_config != nothing)) {
+                make fields := {}
+                each line in release["read_text"]("utf-8", "replace")["splitlines"]() {
+                    if (("=" in line) and (not line["startswith"]("#"))) {
+                        # py-assign: key, value = line.split('=', 1)
+                        vary _tmp_assign := line["split"]("=", 1)
+                        make key := _tmp_assign[0]
+                        make value := _tmp_assign[1]
+                        # py-assign: fields[key] = value.strip().strip('"')
+                        vary _tmp_assign := value["strip"]()["strip"]("\"")
+                    }
+                }
+                make name := fields["get"]("PRETTY_NAME", fields["get"]("NAME", "Linux"))
+                make _ := entries["append"]({"id": "linux-bios-" ++ text((part["partuuid"] or part["path"])), "name": name, "kind": "linux-bios", "partition": part["path"], "partuuid": part["partuuid"], "fs_uuid": part["uuid"], "grub_config": str(grub_config["relative_to"](mountpoint))})
+            }
+            # py-except InstallerError
+            # pass
+            # py-finally
+            if mounted {
+                make _ := self["runner"]["run"](["umount", str(mountpoint)], false)
+            }
+        }
+    }
+    make unique := {}
+    each entry in entries {
+        # py-assign: unique[entry['id']] = entry
+        vary _tmp_assign := entry
+    }
+    yield list(unique["values"]())
+}
+
+# class LinuxInstaller
+make REQUIRED := ["parted", "partprobe", "udevadm", "blkid", "blockdev", "sgdisk", "mkfs.ext4", "mount", "umount", "unsquashfs", "grub-install", "efibootmgr", "tar", "dd", "sha256sum"]
+craft LinuxInstaller____init__(self, runner) {
+    # py-assign: self.runner = runner or CommandRunner()
+    vary _tmp_assign := (runner or CommandRunner())
+    # py-assign: self.storage = LinuxStorage(self.runner)
+    change _tmp_assign := LinuxStorage(self["runner"])
+}
+
+craft LinuxInstaller___validate_backup_location(self, plan, backup_dir) {
+    make location := (backup_dir or str(plan["backup_dir"]))
+    make source := self["runner"]["run"](["findmnt", "-nro", "SOURCE", "--target", location], false)["stdout"]["strip"]()
+    if ((not source) or (not source["startswith"]("/dev/"))) {
+        # py-stmt: raise InstallerError('verified recovery directory is not on a mounted block device')
+    }
+    make parent := _parent_disk(os["path"]["realpath"](source), self["runner"])
+    make stable_ids := _stable_disk_ids(parent)
+    if (not (plan["get"]("backup_disk_id") in stable_ids)) {
+        # py-stmt: raise InstallerError('backup device stable identity changed since the installation plan was reviewed')
+    }
+    make target_disk := self["_disk"](plan["disk_id"])
+    if ((plan["get"]("backup_disk_id") == target_disk["stable_id"]) or (parent == target_disk["path"])) {
+        # py-stmt: raise InstallerError('backup device must remain separate from the target disk')
+    }
+    make source_ids := set((plan["get"]("installer_source_disk_ids") or []))
+    if (source_ids["intersection"](stable_ids) or (parent == plan["get"]("installer_source_disk"))) {
+        # py-stmt: raise InstallerError('backup device must remain separate from installer media')
+    }
+    yield parent
+}
+
+craft LinuxInstaller___validate_target_identity(self, plan, allow_new_partition) {
+    make disk := self["_disk"](plan["disk_id"])
+    if ((disk["stable_id"] != plan["disk_id"]) or (disk["size_bytes"] != int(plan["disk_size_bytes"])) or (disk["sector_size"] != int(plan["sector_size"])) or (disk["table"] != plan["table"])) {
+        # py-stmt: raise InstallerError('target hardware identity or geometry changed; recovery is stopped')
+    }
+    # py-assign: plan['disk_path'] = disk.path
+    vary _tmp_assign := disk["path"]
+    if plan["get"]("target_esp_partuuid") {
+        make target_esp := next("(part for part in disk.partitions if part.partuuid == plan['target_esp_partuuid'] and part.parttype == ESP_GUID)", nothing)
+        if (target_esp == nothing) {
+            # py-stmt: raise InstallerError('the original target EFI System Partition identity changed')
+        }
+        # py-assign: plan['target_esp_path'] = target_esp.path
+        change _tmp_assign := target_esp["path"]
+        # py-assign: plan['target_esp_number'] = target_esp.number
+        change _tmp_assign := target_esp["number"]
+    }
+    if (disk["removable"] or disk["read_only"] or (disk["source_disk"] == disk["path"])) {
+        # py-stmt: raise InstallerError('target is now removable, read-only, or installer media')
+    }
+    if any("(part.mountpoints for part in disk.partitions)") {
+        # py-stmt: raise InstallerError('target disk has mounted partitions; unmount before retrying')
+    }
+    make expected := "{(str(item.get('partuuid') or ''), int(item['start_lba']), int(item['end_lba'])) for item in plan.get('partition_snapshot', [])}"
+    make current := "{(part.partuuid, part.start, part.end) for part in disk.partitions if (part.partuuid, part.start, part.end) in expected}"
+    if (current != expected) {
+        # py-stmt: raise InstallerError('one or more original partitions changed since the backup was created')
+    }
+    make extras := "[part for part in disk.partitions if (part.partuuid, part.start, part.end) not in expected]"
+    if extras {
+        if ((not allow_new_partition) or (len(extras) != 1)) {
+            # py-stmt: raise InstallerError('unexpected partition appeared on the target disk; recovery is stopped')
+        }
+        make part := extras[0]
+        if ((part["start"] != int(plan["start_lba"])) or (part["end"] != int(plan["end_lba"]))) {
+            # py-stmt: raise InstallerError('unexpected partition outside the reviewed Duck extent; recovery is stopped')
+        }
+    }
+    yield disk
+}
+
+craft LinuxInstaller___disk(self, stable_id) {
+    each disk in self["storage"]["discover"]() {
+        if (stable_id in [disk["stable_id"], disk["path"]]) {
+            yield disk
+        }
+    }
+    # py-stmt: raise InstallerError('selected disk is no longer present by its stable ID')
+}
+
+craft LinuxInstaller__build_plan(self, disk_id, extent_id, backup_dir, image) {
+    make discovered := self["storage"]["discover"]()
+    make disk := next("(item for item in discovered if disk_id in (item.stable_id, item.path))", nothing)
+    if (disk == nothing) {
+        # py-stmt: raise InstallerError('selected disk is no longer present by its stable ID')
+    }
+    if (disk["path"] == disk["source_disk"]) {
+        # py-stmt: raise InstallerError('installer source media cannot be the target')
+    }
+    if disk["removable"] {
+        # py-stmt: raise InstallerError('removable target disks are disabled by default')
+    }
+    if disk["read_only"] {
+        # py-stmt: raise InstallerError('target disk is read-only')
+    }
+    if any("(part.mountpoints for part in disk.partitions)") {
+        # py-stmt: raise InstallerError('unmount all target-disk partitions in the Live desktop before installation')
+    }
+    if (disk["table"] != "gpt") {
+        # py-stmt: raise InstallerError('the physical installer backend currently supports GPT only')
+    }
+    if (disk["firmware"] == "uefi") {
+        if (not any("(p.parttype == ESP_GUID for p in disk.partitions)")) {
+            # py-stmt: raise InstallerError('UEFI requires an existing EFI System Partition')
+        }
+    } else {
+        if (not any("(p.parttype == BIOS_BOOT_GUID for p in disk.partitions)")) {
+            # py-stmt: raise InstallerError('BIOS on GPT requires an existing BIOS Boot Partition')
+        }
+    }
+    make all_os_entries := "[entry for item in discovered for entry in item.os_entries]"
+    if (disk["firmware"] == "uefi") {
+        vary os_entries := "[entry for entry in all_os_entries if entry['kind'] in {'windows', 'linux'}]"
+    } else {
+        vary os_entries := "[entry for entry in all_os_entries if entry['kind'] in {'windows-bios', 'linux-bios'}]"
+    }
+    make target_esp := next("(part for part in disk.partitions if part.parttype == ESP_GUID)", nothing)
+    if ((disk["firmware"] == "uefi") and (target_esp == nothing)) {
+        # py-stmt: raise InstallerError("the target disk has no EFI System Partition for Duck's boot files")
+    }
+    if (not os_entries) {
+        # py-stmt: raise InstallerError('no bootable existing operating system was detected')
+    }
+    make extents := "{extent.extent_id: extent for extent in disk.free_extents}"
+    make extent := extents["get"](extent_id)
+    if (extent == nothing) {
+        # py-stmt: raise InstallerError('selected free extent is not present in the current disk snapshot')
+    }
+    if any("(p.start <= extent.end and extent.start <= p.end for p in disk.partitions)") {
+        # py-stmt: raise InstallerError('selected extent overlaps an existing partition')
+    }
+    if (os["path"]["realpath"](backup_dir) == disk["path"]) {
+        # py-stmt: raise InstallerError('backup destination cannot be the target disk')
+    }
+    make backup_mount := self["runner"]["run"](["findmnt", "-nro", "SOURCE", "--target", backup_dir], false)["stdout"]["strip"]()
+    if ((not backup_mount) or (not backup_mount["startswith"]("/dev/"))) {
+        # py-stmt: raise InstallerError('backup directory must be on a mounted, separate block device')
+    }
+    make backup_parent := _parent_disk(os["path"]["realpath"](backup_mount), self["runner"])
+    make backup_disk := next("(item for item in discovered if item.path == backup_parent)", nothing)
+    if ((backup_disk == nothing) or (not backup_disk["stable_id"])) {
+        # py-stmt: raise InstallerError('backup device has no stable /dev/disk/by-id identity')
+    }
+    if backup_disk["read_only"] {
+        # py-stmt: raise InstallerError('backup device is read-only')
+    }
+    if (shutil["disk_usage"](backup_dir)["free"] < ((1024 * 1024) * 1024)) {
+        # py-stmt: raise InstallerError('backup device needs at least 1 GiB of free space')
+    }
+    if (backup_parent == disk["path"]) {
+        # py-stmt: raise InstallerError('backup destination is on the target disk')
+    }
+    if (disk["source_disk"] and (backup_parent == disk["source_disk"])) {
+        # py-stmt: raise InstallerError('backup destination must be separate from installer media')
+    }
+    if (not Path(image)["is_file"]()) {
+        # py-stmt: raise InstallerError('Live ISO filesystem.squashfs image is missing')
+    }
+    vary required := (list(self["REQUIRED"]) + ["sgdisk"])
+    if (disk["firmware"] != "uefi") {
+        change required := "[tool for tool in required if tool != 'efibootmgr']"
+        make _ := required["append"]("ntfs-3g")
+    } else {
+        make _ := required["append"]("mokutil")
+    }
+    make _ := self["storage"]["require_tools"](required)
+    if ((disk["firmware"] == "uefi") and (not Path("/sys/firmware/efi")["is_dir"]())) {
+        # py-stmt: raise InstallerError('UEFI installation must be started in UEFI mode')
+    }
+    if (disk["firmware"] == "uefi") {
+        make secure_result := self["runner"]["run"](["mokutil", "--sb-state"], false)
+        make secure_boot := secure_result["stdout"]["lower"]()
+        if ((secure_result["returncode"] != 0) or (not (("secureboot enabled" in secure_boot) or ("secureboot disabled" in secure_boot) or ("secure boot enabled" in secure_boot) or ("secure boot disabled" in secure_boot)))) {
+            # py-stmt: raise InstallerError('Secure Boot state could not be verified; no target-disk write was attempted.')
+        }
+        if (("secureboot enabled" in secure_boot) or ("secure boot enabled" in secure_boot)) {
+            # py-stmt: raise InstallerError('Secure Boot is enabled, but signed Duck shim/GRUB deployment is not qualified. No target-disk write was attempted.')
+        }
+    }
+    make extent_bytes := (extent["sectors"] * disk["sector_size"])
+    make image_bytes := Path(image)["stat"]()["st_size"]
+    make minimum_install_bytes := max(MIN_ROOT_BYTES, (16 * (1024 ** 3)), ((image_bytes * 3) + (2 * (1024 ** 3))))
+    if (extent_bytes < minimum_install_bytes) {
+        # py-stmt: raise InstallerError(f'selected free extent is too small; at least {minimum_install_bytes // 1024 ** 3} GiB is required for this Live image')
+    }
+    make used_partition_numbers := "{p.number for p in disk.partitions}"
+    make new_number := next("(n for n in range(1, 129) if n not in used_partition_numbers)", nothing)
+    if (new_number == nothing) {
+        # py-stmt: raise InstallerError('no free GPT partition number is available')
+    }
+    yield {"schema": "duck-dualboot-plan.v1", "disk_id": disk["stable_id"], "disk_path": disk["path"], "disk_model": disk["model"], "disk_size_bytes": disk["size_bytes"], "sector_size": disk["sector_size"], "table": disk["table"], "firmware": disk["firmware"], "generation": disk["generation"], "extent_id": extent["extent_id"], "start_lba": extent["start"], "end_lba": extent["end"], "partition_number": new_number, "partition_bytes": extent_bytes, "minimum_install_bytes": minimum_install_bytes, "backup_dir": os["path"]["realpath"](backup_dir), "backup_source": os["path"]["realpath"](backup_mount), "backup_disk_path": backup_parent, "backup_disk_id": backup_disk["stable_id"], "installer_source_disk": (disk["source_disk"] or ""), "installer_source_disk_ids": pick(disk["source_disk"], _stable_disk_ids(disk["source_disk"]), []), "image": os["path"]["realpath"](image), "image_sha256": _sha256(Path(image)), "existing_os": os_entries, "target_esp_path": pick(target_esp, target_esp["path"], ""), "target_esp_number": pick(target_esp, target_esp["number"], 0), "target_esp_partuuid": pick(target_esp, target_esp["partuuid"], ""), "target_esp_uuid": pick(target_esp, self["runner"]["run"](["blkid", "-s", "UUID", "-o", "value", target_esp["path"]], false)["stdout"]["strip"](), ""), "operations": ["Back up and verify GPT partition map", "Back up and verify the existing firmware boot state", "Create exactly one partition inside the selected free extent", "Format only that new partition as ext4", "Copy the Duck OS Live filesystem pinned to the reviewed SHA-256", "Install a separate Duck GRUB loader and add its firmware entry", "Verify all detected existing OS boot entries are preserved"], "confirmation": "INSTALL " ++ text(disk["stable_id"]) ++ " " ++ text(extent["extent_id"]), "destructive_scope": "new free-space partition only"}
+}
+
+craft LinuxInstaller___current_generation(self, disk) {
+    make current := self["_disk"](disk["stable_id"])
+    yield current["generation"]
+}
+
+craft LinuxInstaller___backup(self, plan, backup) {
+    make _ := backup["mkdir"](true, true)
+    make table_file := (backup / "partition-table.sgdisk")
+    make _ := self["runner"]["run"](["sgdisk", ("--backup=" + str(table_file)), plan["disk_path"]])
+    if ((not table_file["is_file"]()) or (table_file["stat"]()["st_size"] == 0)) {
+        # py-stmt: raise InstallerError('GPT backup was not created')
+    }
+    make _ := self["runner"]["run"](["sgdisk", "--verify", plan["disk_path"]])
+    make mbr := (backup / "mbr-and-boot-gap.bin")
+    # py-with: open(plan['disk_path'], 'rb', buffering=0), mbr.open('wb')
+    make _ := target["write"](source["read"]((1024 * 1024)))
+    make _ := target["flush"]()
+    make _ := os["fsync"](target["fileno"]())
+    if (mbr["stat"]()["st_size"] != (1024 * 1024)) {
+        # py-stmt: raise InstallerError('boot-area backup is incomplete')
+    }
+    make esp_path_for_backup := pick((plan["firmware"] == "uefi"), (plan["get"]("target_esp_path") or self["_find_esp_path"](plan)), "")
+    make esp_backup := (backup / "efi-system-partition.tar")
+    make efi_state := (backup / "efibootmgr-before.txt")
+    make bios_boot_backup := (backup / "bios-boot-partition.bin")
+    make bios_boot := next("(p for p in self._disk(plan['disk_id']).partitions if p.parttype == BIOS_BOOT_GUID)", nothing)
+    if ((plan["firmware"] == "bios") and bios_boot) {
+        # py-with: bios_boot_backup.open('wb')
+        # py-with: open(plan['disk_path'], 'rb', buffering=0)
+        make _ := source["seek"]((bios_boot["start"] * plan["sector_size"]))
+        vary remaining := bios_boot["size"]
+        while remaining {
+            make chunk := source["read"](min((1024 * 1024), remaining))
+            if (not chunk) {
+                # py-stmt: raise InstallerError('could not back up BIOS Boot Partition')
+            }
+            make _ := target["write"](chunk)
+            change remaining := (remaining - len(chunk))
+        }
+        make _ := target["flush"]()
+        make _ := os["fsync"](target["fileno"]())
+        if (bios_boot_backup["stat"]()["st_size"] != bios_boot["size"]) {
+            # py-stmt: raise InstallerError('BIOS Boot Partition backup is incomplete')
+        }
+    }
+    if (plan["firmware"] == "uefi") {
+        if (shutil["which"]("efibootmgr") == nothing) {
+            # py-stmt: raise InstallerError('efibootmgr is required for UEFI')
+        }
+        make boot_entries := self["runner"]["run"](["efibootmgr", "-v"])["stdout"]
+        make _ := efi_state["write_text"](boot_entries, "utf-8")
+        make esp_path := esp_path_for_backup
+        # py-with: tempfile.TemporaryDirectory(prefix='duck-esp-backup-')
+        make mountpoint := (Path(temp) / "esp")
+        make _ := mountpoint["mkdir"]()
+        make _ := self["runner"]["run"](["mount", "-o", "ro,nosuid,nodev", esp_path, str(mountpoint)])
+        # py-try
+        if ((mountpoint / "EFI") / DUCK_EFI_DIR)["exists"]() {
+            # py-stmt: raise InstallerError('EFI/DUCKOS already exists; refusing to overwrite it')
+        }
+        make _ := (backup / "efi-tree-manifest.json")["write_text"]((json["dumps"](_tree_manifest((mountpoint / "EFI")), 2) + "\n"), "utf-8")
+        # py-with: tarfile.open(esp_backup, 'w')
+        make efi_root := (mountpoint / "EFI")
+        if efi_root["exists"]() {
+            make _ := archive["add"](efi_root, "EFI", true)
+        }
+        # py-finally
+        make _ := self["runner"]["run"](["umount", str(mountpoint)])
+        if (not esp_backup["is_file"]()) {
+            # py-stmt: raise InstallerError('EFI backup archive is missing')
+        }
+    }
+    make manifest := {"schema": "duck-dualboot-backup.v1", "disk_id": plan["disk_id"], "generation": plan["generation"], "partition_map_sha256": _sha256(table_file), "boot_area_sha256": _sha256(mbr), "bios_boot_partition_sha256": pick(bios_boot_backup["exists"](), _sha256(bios_boot_backup), nothing), "esp_sha256": pick(esp_backup["exists"](), _sha256(esp_backup), nothing), "efi_tree_manifest_sha256": pick((backup / "efi-tree-manifest.json")["exists"](), _sha256((backup / "efi-tree-manifest.json")), nothing), "efibootmgr_before_sha256": pick(efi_state["exists"](), _sha256(efi_state), nothing)}
+    make _ := (backup / "backup-manifest.json")["write_text"]((json["dumps"](manifest, 2) + "\n"), "utf-8")
+    yield manifest
+}
+
+craft LinuxInstaller___find_esp_path(self, plan) {
+    if plan["get"]("target_esp_path") {
+        yield str(plan["target_esp_path"])
+    }
+    make disk := self["_disk"](plan["disk_id"])
+    make part := next("(p for p in disk.partitions if p.parttype == ESP_GUID)", nothing)
+    if (part == nothing) {
+        # py-stmt: raise InstallerError('EFI System Partition disappeared')
+    }
+    yield part["path"]
+}
+
+craft LinuxInstaller___create_partition(self, plan) {
+    make disk_path := plan["disk_path"]
+    make number := int(plan["partition_number"])
+    make start := int(plan["start_lba"])
+    make end := int(plan["end_lba"])
+    make _ := self["runner"]["run"](["sgdisk", "--new=" ++ text(number) ++ ":" ++ text(start) ++ ":" ++ text(end), "--typecode=" ++ text(number) ++ ":8300", "--change-name=" ++ text(number) ++ ":DuckOS", disk_path])
+    make _ := self["runner"]["run"](["sgdisk", "--verify", disk_path])
+    make _ := self["runner"]["run"](["partprobe", disk_path], false)
+    make _ := self["runner"]["run"](["udevadm", "settle"], false)
+    make refreshed := self["_disk"](plan["disk_id"])
+    make candidates := "[p for p in refreshed.partitions if p.start == start and p.end == end]"
+    if (len(candidates) != 1) {
+        # py-stmt: raise InstallerError('new partition does not match the exact reviewed free extent')
+    }
+    make created := candidates[0]
+    if (created["number"] != number) {
+        # py-assign: plan['partition_number'] = created.number
+        vary _tmp_assign := created["number"]
+    }
+    yield created["path"]
+}
+
+craft LinuxInstaller___root_uuid(self, partition) {
+    make value := self["runner"]["run"](["blkid", "-s", "UUID", "-o", "value", partition])["stdout"]["strip"]()
+    if (not value) {
+        # py-stmt: raise InstallerError('new Duck partition has no filesystem UUID')
+    }
+    yield value
+}
+
+craft LinuxInstaller___write_grub_config(self, plan, target, root_uuid, esp_uuid, test_console) {
+    make entries := ["set timeout=12", "set default=0", "set menu_color_normal='white/black'", "set menu_color_highlight='black/yellow'", "", "menuentry 'Duck OS' --class duck --id duckos {", "    search --no-floppy --fs-uuid --set=root " ++ text(root_uuid), ((("    linux /boot/vmlinuz-duck root=UUID=" + root_uuid) + " ro quiet") + pick(test_console, " console=ttyS0,115200n8 systemd.unit=multi-user.target", "")), "    initrd /boot/initrd.img-duck", "}"]
+    each os_entry in plan["existing_os"] {
+        if ((os_entry["kind"] == "windows") and esp_uuid) {
+            vary path := os_entry["efi_path"]["replace"]("\\", "/")
+            make _ := entries["extend"](["", "menuentry 'Windows Boot Manager' --class windows --id windows {", "    insmod part_gpt", "    insmod fat", "    search --no-floppy --fs-uuid --set=esp " ++ text((os_entry["get"]("esp_uuid") or esp_uuid)), "    chainloader ($esp)" ++ text(path), "}"])
+        } else {
+            if ((os_entry["kind"] in ["windows-bios", "linux-bios"]) and os_entry["get"]("fs_uuid")) {
+                vary safe_name := (re["sub"]("[^A-Za-z0-9 _.-]", "", os_entry["name"]) or "Existing OS")
+                make _ := entries["extend"](["", "menuentry '" ++ text(safe_name) ++ "' --id '" ++ text(os_entry["id"]) ++ "' {", "    insmod part_gpt", "    insmod ntfs", "    insmod ext2", "    search --no-floppy --fs-uuid --set=root " ++ text(os_entry["fs_uuid"])])
+                if (os_entry["kind"] == "windows-bios") {
+                    make _ := entries["extend"](["    chainloader +1", "}"])
+                } else {
+                    make _ := entries["extend"](["    if [ -f /" ++ text((os_entry["get"]("grub_config") or "boot/grub/grub.cfg")) ++ " ]; then", "        configfile /" ++ text((os_entry["get"]("grub_config") or "boot/grub/grub.cfg")), "    else", "        chainloader +1", "    fi", "}"])
+                }
+            } else {
+                if ((os_entry["kind"] == "linux") and os_entry["get"]("efi_path") and esp_uuid) {
+                    vary path := os_entry["efi_path"]["replace"]("\\", "/")
+                    vary safe_name := (re["sub"]("[^A-Za-z0-9 _.-]", "", os_entry["name"]) or "Linux")
+                    make _ := entries["extend"](["", "menuentry '" ++ text(safe_name) ++ "' --class gnu-linux --id '" ++ text(os_entry["id"]) ++ "' {", "    insmod part_gpt", "    insmod fat", "    search --no-floppy --fs-uuid --set=esp " ++ text((os_entry["get"]("esp_uuid") or esp_uuid)), "    chainloader ($esp)" ++ text(path), "}"])
+                }
+            }
+        }
+    }
+    make grub_dir := ((target / "boot") / "grub")
+    make _ := grub_dir["mkdir"](true, true)
+    make _ := (grub_dir / "grub.cfg")["write_text"](("\n"["join"](entries) + "\n"), "utf-8")
+}
+
+craft LinuxInstaller___install_firmware(self, plan, root, partition, backup) {
+    make disk_path := plan["disk_path"]
+    make root_uuid := self["_root_uuid"](partition)
+    make boot_state := {}
+    if (plan["firmware"] == "uefi") {
+        make esp_path := str(plan["target_esp_path"])
+        make esp_number := int(plan["target_esp_number"])
+        # py-assign: boot_state['esp_path'] = esp_path
+        vary _tmp_assign := esp_path
+        # py-assign: boot_state['esp_number'] = esp_number
+        vary _tmp_assign := esp_number
+        # py-with: tempfile.TemporaryDirectory(prefix='duck-esp-install-')
+        make esp_mount := (Path(temp) / "esp")
+        make _ := esp_mount["mkdir"]()
+        make _ := self["runner"]["run"](["mount", esp_path, str(esp_mount)])
+        # py-try
+        make _ := self["runner"]["run"](["grub-install", "--target=x86_64-efi", ("--efi-directory=" + str(esp_mount)), ("--boot-directory=" + str((root / "boot"))), "--bootloader-id=DUCKOS", "--no-nvram", "--recheck"])
+        make loader := (((esp_mount / "EFI") / DUCK_EFI_DIR) / "grubx64.efi")
+        if (not loader["is_file"]()) {
+            # py-stmt: raise InstallerError('GRUB did not create EFI/DUCKOS/grubx64.efi')
+        }
+        make target_esp_uuid := str(plan["target_esp_uuid"])
+        make _ := self["_write_grub_config"](plan, root, root_uuid, target_esp_uuid)
+        # py-finally
+        make _ := self["runner"]["run"](["umount", str(esp_mount)])
+        make before := (backup / "efibootmgr-before.txt")["read_text"]("utf-8")
+        make _ := self["runner"]["run"](["efibootmgr", "--create-only", "--disk", disk_path, "--part", str(esp_number), "--label", "Duck OS", "--loader", DUCK_EFI_LOADER])
+        make after := self["runner"]["run"](["efibootmgr", "-v"])["stdout"]
+        make before_ids := set(re["findall"]("Boot([0-9A-Fa-f]{4})", before))
+        make added := "[entry for entry in re.findall('Boot([0-9A-Fa-f]{4})\\\\*? Duck OS(?:\\\\s|$)', after) if entry not in before_ids]"
+        if (not added) {
+            # py-stmt: raise InstallerError('UEFI NVRAM entry was not created or could not be identified')
+        }
+        make bootnum := added[(-1)]
+        make after_ids := set(re["findall"]("Boot([0-9A-Fa-f]{4})", after))
+        if (not before_ids["issubset"](after_ids)) {
+            # py-stmt: raise InstallerError('an existing UEFI NVRAM boot entry disappeared')
+        }
+        make before_order_match := re["search"]("^BootOrder:\\s*([0-9A-Fa-f,]+)", before, re["MULTILINE"])
+        if (before_order_match == nothing) {
+            # py-stmt: raise InstallerError('UEFI firmware did not expose a BootOrder value; refusing to publish a new default')
+        }
+        make original_order := "[value.upper() for value in before_order_match.group(1).split(',') if value]"
+        make new_order := ([bootnum["upper"]()] + "[value for value in original_order if value != bootnum.upper()]")
+        make _ := self["runner"]["run"](["efibootmgr", "--bootorder", ","["join"](new_order)])
+        make final_entries := self["runner"]["run"](["efibootmgr", "-v"])["stdout"]
+        make final_order_match := re["search"]("^BootOrder:\\s*([0-9A-Fa-f,]+)", final_entries, re["MULTILINE"])
+        if ((final_order_match == nothing) or (final_order_match["group"](1)["split"](",")[0]["upper"]() != bootnum["upper"]()) or (not before_ids["issubset"](set(re["findall"]("Boot([0-9A-Fa-f]{4})", final_entries))))) {
+            # py-stmt: raise InstallerError('Duck was not made the first UEFI boot entry while preserving existing entries')
+        }
+        # py-assign: boot_state['bootnum'] = bootnum
+        vary _tmp_assign := bootnum
+        # py-assign: boot_state['bootorder_before'] = original_order
+        vary _tmp_assign := original_order
+        # py-assign: boot_state['bootorder_after'] = [value.upper() for value in new_order]
+        vary _tmp_assign := "[value.upper() for value in new_order]"
+        # py-assign: boot_state['loader'] = DUCK_EFI_LOADER
+        vary _tmp_assign := DUCK_EFI_LOADER
+    } else {
+        make _ := self["_write_grub_config"](plan, root, root_uuid, nothing)
+        make _ := self["runner"]["run"](["grub-install", "--target=i386-pc", "--recheck", ("--boot-directory=" + str((root / "boot"))), disk_path])
+        # py-assign: boot_state['bios_installed'] = True
+        vary _tmp_assign := true
+    }
+    yield boot_state
+}
+
+craft LinuxInstaller___copy_live_system(self, plan, partition, mountpoint) {
+    make image := Path(plan["image"])
+    make _ := self["runner"]["run"](["mkfs.ext4", "-F", "-L", "DUCK_OS", partition])
+    make _ := self["runner"]["run"](["mount", partition, str(mountpoint)])
+    make _ := self["runner"]["run"](["unsquashfs", "-f", "-d", str(mountpoint), str(image)])
+    make target_boot := (mountpoint / "boot")
+    make _ := target_boot["mkdir"](true, true)
+    make kernels := sorted(target_boot["glob"]("vmlinuz-*"))
+    make initrds := sorted(target_boot["glob"]("initrd.img-*"))
+    if ((not kernels) or (not initrds)) {
+        make media := Path(os["environ"]["get"]("DUCK_LIVE_MEDIA", "/run/live/medium"))
+        make candidates := [[((media / "live") / "vmlinuz"), ((media / "live") / "initrd.img")], [((media / "live") / "vmlinuz1"), ((media / "live") / "initrd1.img")]]
+        # py-assign: live_kernel, live_initrd = next(((kernel, initrd) for kernel, initrd in candidates if kernel.is_file() and initrd.is_file()), (None, None))
+        vary _tmp_assign := next("((kernel, initrd) for kernel, initrd in candidates if kernel.is_file() and initrd.is_file())", [nothing, nothing])
+        make live_kernel := _tmp_assign[0]
+        make live_initrd := _tmp_assign[1]
+        if (live_kernel == nothing) {
+            # py-stmt: raise InstallerError('installed kernel/initrd are missing and no Live fallback was found')
+        }
+        # py-stmt: raise InstallerError('the unpacked OS has no installed kernel/initramfs pair; refusing to install a Live-media initrd as the persistent system boot path')
+    }
+    make kernel := kernels[(-1)]
+    make initrd := initrds[(-1)]
+    make _ := shutil["copy2"](kernel, (target_boot / "vmlinuz-duck"))
+    make _ := shutil["copy2"](initrd, (target_boot / "initrd.img-duck"))
+    yield self["_root_uuid"](partition)
+}
+
+craft LinuxInstaller___verify_existing_partitions(self, plan, created_number) {
+    make disk := self["_disk"](plan["disk_id"])
+    make original := "{(entry['partuuid'], entry['start_lba'], entry['end_lba']) for entry in plan['partition_snapshot']}"
+    make current := "{(p.partuuid, p.start, p.end) for p in disk.partitions if p.number != created_number}"
+    if (original != current) {
+        # py-stmt: raise InstallerError('existing partition inventory changed during installation')
+    }
+}
+
+craft LinuxInstaller__install(self, plan, typed_confirmation) {
+    if (os["geteuid"]() != 0) {
+        # py-stmt: raise InstallerError('installation requires root privileges via the desktop authorization prompt')
+    }
+    if (typed_confirmation != plan["get"]("confirmation")) {
+        # py-stmt: raise InstallerError('typed confirmation does not match the reviewed disk and free extent')
+    }
+    make lock := os["open"](LOCK_PATH, bin_op("BitOr", os["O_CREAT"], os["O_RDWR"]), 384)
+    make _ := fcntl["flock"](lock, bin_op("BitOr", fcntl["LOCK_EX"], fcntl["LOCK_NB"]))
+    make transaction_id := str(uuid["uuid4"]())
+    make backup := (Path(plan["backup_dir"]) / ("DuckOS-" + transaction_id))
+    vary created_partition := ""
+    vary boot_state := {}
+    vary write_started := false
+    # py-try
+    make _ := self["_validate_backup_location"](plan)
+    make disk := self["_disk"](plan["disk_id"])
+    if (disk["generation"] != plan["generation"]) {
+        # py-stmt: raise InstallerError('disk partition map changed after plan review; rescan required')
+    }
+    make snapshot := "[{'partuuid': p.partuuid, 'start_lba': p.start, 'end_lba': p.end} for p in disk.partitions]"
+    # py-assign: plan['partition_snapshot'] = snapshot
+    vary _tmp_assign := snapshot
+    make _ := self["_validate_target_identity"](plan, false)
+    make backup_manifest := self["_backup"](plan, backup)
+    if (not backup_manifest) {
+        # py-stmt: raise InstallerError('backup verification failed')
+    }
+    make _ := (backup / "installation-plan.json")["write_text"]((json["dumps"](plan, 2) + "\n"), "utf-8")
+    if (_sha256(Path(plan["image"])) != plan["get"]("image_sha256")) {
+        # py-stmt: raise InstallerError('Live system image checksum changed after review; no target-disk write was attempted')
+    }
+    make _ := self["_validate_backup_location"](plan)
+    if (self["_current_generation"](disk) != plan["generation"]) {
+        # py-stmt: raise InstallerError('disk changed during backup; no partition write was attempted')
+    }
+    change write_started := true
+    change created_partition := self["_create_partition"](plan)
+    vary state := {"schema": "duck-dualboot-transaction.v1", "status": "partition-created", "partition": created_partition, "partition_number": plan["partition_number"], "boot_state": {}}
+    make _ := (backup / "transaction-state.json")["write_text"]((json["dumps"](state, 2) + "\n"), "utf-8")
+    # py-with: tempfile.TemporaryDirectory(prefix='duck-install-root-')
+    make root := (Path(temp) / "root")
+    make _ := root["mkdir"]()
+    vary root_mounted := false
+    # py-try
+    change root_mounted := true
+    make root_uuid := self["_copy_live_system"](plan, created_partition, root)
+    change boot_state := self["_install_firmware"](plan, root, created_partition, backup)
+    make _ := state["update"]({"status": "bootloader-staged", "boot_state": boot_state})
+    make _ := (backup / "transaction-state.json")["write_text"]((json["dumps"](state, 2) + "\n"), "utf-8")
+    if (os["environ"]["get"]("DUCK_INSTALLER_QEMU_TEST") == "1") {
+        make marker := ((root / "etc") / "duck-qemu-installed")
+        make _ := marker["parent"]["mkdir"](true, true)
+        make _ := marker["write_text"](("installed" + chr(10)), "utf-8")
+        make service_source := Path("/usr/lib/duck-installer/duck-qemu-firstboot.service")
+        if (not service_source["is_file"]()) {
+            # py-stmt: raise InstallerError('QEMU test first-boot service is missing from the Live image')
+        }
+        make target_service := ((((root / "etc") / "systemd") / "system") / "duck-qemu-firstboot.service")
+        make _ := target_service["parent"]["mkdir"](true, true)
+        make _ := shutil["copy2"](service_source, target_service)
+        make wants := (target_service["parent"] / "multi-user.target.wants")
+        make _ := wants["mkdir"](true)
+        make link := (wants / target_service["name"])
+        if (link["exists"]() or link["is_symlink"]()) {
+            make _ := link["unlink"]()
+        }
+        make _ := link["symlink_to"](("../" + target_service["name"]))
+        make _ := self["_write_grub_config"](plan, root, root_uuid, (plan["get"]("target_esp_uuid") or nothing), true)
+    }
+    if (os["environ"]["get"]("DUCK_INSTALLER_TEST_FAILPOINT") == "after-firmware") {
+        # py-stmt: raise InstallerError('test failpoint after firmware deployment')
+    }
+    make _ := (root / "etc")["mkdir"](true)
+    make fstab := ((root / "etc") / "fstab")
+    make current := pick(fstab["exists"](), fstab["read_text"]("utf-8"), "")
+    make root_line := "UUID=" ++ text(root_uuid) ++ " / ext4 errors=remount-ro 0 1"
+    make retained := "[line for line in current.splitlines() if line.strip() and (not line.lstrip().startswith('#')) and (len(line.split()) >= 2) and (line.split()[1] != '/')]"
+    make _ := fstab["write_text"](("\n"["join"]((retained + [root_line])) + "\n"), "utf-8")
+    make _ := self["_verify_existing_partitions"](plan, int(plan["partition_number"]))
+    # py-finally
+    if root_mounted {
+        make _ := self["runner"]["run"](["umount", str(root)], false)
+    }
+    # py-assign: state['status'] = 'installed'
+    change _tmp_assign := "installed"
+    make _ := (backup / "transaction-state.json")["write_text"]((json["dumps"](state, 2) + "\n"), "utf-8")
+    make _ := (backup / "install-result.json")["write_text"]((json["dumps"]({"status": "installed", "transaction_id": transaction_id, "disk_id": plan["disk_id"], "partition": created_partition, "boot_state": boot_state}, 2) + "\n"), "utf-8")
+    yield {"status": "installed", "transaction_id": transaction_id, "partition": created_partition, "backup": str(backup), "boot_state": boot_state}
+    # py-except Exception
+    if write_started {
+        vary recovered := self["rollback"](plan, backup, created_partition, boot_state)
+        if (recovered and backup["is_dir"]()) {
+            make state_path := (backup / "transaction-state.json")
+            if state_path["exists"]() {
+                # py-try
+                change state := json["loads"](state_path["read_text"]("utf-8"))
+                make _ := state["update"]({"status": "rolled-back", "boot_state": boot_state})
+                make _ := state_path["write_text"]((json["dumps"](state, 2) + "\n"), "utf-8")
+                # py-except (OSError, ValueError)
+                vary recovered := false
+            }
+        }
+        if (not recovered) {
+            # py-stmt: raise InstallerError(f'installation failed ({error}); automatic recovery could not be verified; backup preserved at {backup}') from error
+        }
+        # py-stmt: raise InstallerError(f'installation failed and was rolled back safely: {error}; backup: {backup}') from error
+    }
+    # py-stmt: raise
+    # py-finally
+    make _ := fcntl["flock"](lock, fcntl["LOCK_UN"])
+    make _ := os["close"](lock)
+}
+
+craft LinuxInstaller__rollback(self, plan, backup, created_partition, boot_state) {
+    vary ok := true
+    if (plan["firmware"] == "uefi") {
+        make before := (backup / "efibootmgr-before.txt")
+        vary before_ids := set()
+        if before["exists"]() {
+            vary before_ids := set(re["findall"]("Boot([0-9A-Fa-f]{4})", before["read_text"]("utf-8")))
+        }
+        make after := self["runner"]["run"](["efibootmgr", "-v"], false)["stdout"]
+        make bootnums := set(re["findall"]("Boot([0-9A-Fa-f]{4})\\*? Duck OS", after))
+        each bootnum in sorted((bootnums - before_ids)) {
+            make _ := self["runner"]["run"](["efibootmgr", "--bootnum", bootnum, "--delete-bootnum"], false)
+        }
+        make after_delete := self["runner"]["run"](["efibootmgr", "-v"], false)["stdout"]
+        if any("(re.search(f'Boot{re.escape(number)}\\\\b', after_delete) for number in bootnums - before_ids)") {
+            change ok := false
+        }
+        make before_text := pick(before["exists"](), before["read_text"]("utf-8"), "")
+        make before_order_match := re["search"]("^BootOrder:\\s*([0-9A-Fa-f,]+)", before_text, re["MULTILINE"])
+        if (before_order_match != nothing) {
+            make original_order := before_order_match["group"](1)["upper"]()
+            make _ := self["runner"]["run"](["efibootmgr", "--bootorder", original_order], false)
+            make restored := self["runner"]["run"](["efibootmgr", "-v"], false)["stdout"]
+            make restored_order := re["search"]("^BootOrder:\\s*([0-9A-Fa-f,]+)", restored, re["MULTILINE"])
+            if ((restored_order == nothing) or (restored_order["group"](1)["upper"]() != original_order)) {
+                change ok := false
+            }
+        }
+        vary esp_path := boot_state["get"]("esp_path")
+        if (not esp_path) {
+            # py-try
+            vary esp_path := self["_find_esp_path"](plan)
+            # py-except InstallerError
+            change esp_path := nothing
+        }
+        if (esp_path and shutil["which"]("mount")) {
+            # py-with: tempfile.TemporaryDirectory(prefix='duck-esp-rollback-')
+            make mountpoint := (Path(temp) / "esp")
+            make _ := mountpoint["mkdir"]()
+            make _ := self["runner"]["run"](["mount", esp_path, str(mountpoint)], false)
+            # py-try
+            make duck_dir := ((mountpoint / "EFI") / DUCK_EFI_DIR)
+            if duck_dir["exists"]() {
+                make _ := shutil["rmtree"](duck_dir)
+            }
+            if duck_dir["exists"]() {
+                change ok := false
+            }
+            make tree_manifest := (backup / "efi-tree-manifest.json")
+            if tree_manifest["exists"]() {
+                make original_tree := json["loads"](tree_manifest["read_text"]("utf-8"))
+                if (_tree_manifest((mountpoint / "EFI")) != original_tree) {
+                    change ok := false
+                }
+            }
+            make before_file := (backup / "efibootmgr-before.txt")
+            if before_file["exists"]() {
+                make before_lines := "[line for line in before_file.read_text(encoding='utf-8').splitlines() if re.match('Boot[0-9A-Fa-f]{4}', line)]"
+                make after_lines := self["runner"]["run"](["efibootmgr", "-v"], false)["stdout"]["splitlines"]()
+                each line in before_lines {
+                    make boot_id := line[slice_range(0, 8)]
+                    if (not any("(candidate.startswith(boot_id) for candidate in after_lines)")) {
+                        change ok := false
+                    }
+                }
+            }
+            # py-finally
+            make _ := self["runner"]["run"](["umount", str(mountpoint)], false)
+        }
+    } else {
+        if (plan["firmware"] == "bios") {
+            make mbr := (backup / "mbr-and-boot-gap.bin")
+            if mbr["exists"]() {
+                # py-with: mbr.open('rb'), open(plan['disk_path'], 'r+b', buffering=0)
+                make _ := target["write"](source["read"](446))
+                make _ := target["flush"]()
+                make _ := os["fsync"](target["fileno"]())
+                # py-with: open(plan['disk_path'], 'rb', buffering=0)
+                if (source["read"](446) != mbr["read_bytes"]()[slice_range(0, 446)]) {
+                    change ok := false
+                }
+            }
+            make bios_backup := (backup / "bios-boot-partition.bin")
+            if bios_backup["exists"]() {
+                make disk_before := self["_disk"](plan["disk_id"])
+                make bios_partition := next("(item for item in disk_before.partitions if item.parttype == BIOS_BOOT_GUID)", nothing)
+                if ((bios_partition == nothing) or (bios_partition["size"] != bios_backup["stat"]()["st_size"])) {
+                    change ok := false
+                } else {
+                    # py-with: bios_backup.open('rb'), open(plan['disk_path'], 'r+b', buffering=0)
+                    make _ := target["seek"]((bios_partition["start"] * plan["sector_size"]))
+                    make _ := shutil["copyfileobj"](source, target, (1024 * 1024))
+                    make _ := target["flush"]()
+                    make _ := os["fsync"](target["fileno"]())
+                    # py-with: open(plan['disk_path'], 'rb', buffering=0)
+                    make _ := target["seek"]((bios_partition["start"] * plan["sector_size"]))
+                    if (hashlib["sha256"](target["read"](bios_partition["size"]))["hexdigest"]() != _sha256(bios_backup)) {
+                        change ok := false
+                    }
+                }
+            }
+        }
+    }
+    make disk := self["_disk"](plan["disk_id"])
+    make created := next("(part for part in disk.partitions if created_partition and part.path == created_partition or (part.start == int(plan['start_lba']) and part.end == int(plan['end_lba'])))", nothing)
+    if (created != nothing) {
+        make _ := self["runner"]["run"](["sgdisk", "--delete=" ++ text(created["number"]), plan["disk_path"]], false)
+        make _ := self["runner"]["run"](["sgdisk", "--verify", plan["disk_path"]], false)
+        make _ := self["runner"]["run"](["partprobe", plan["disk_path"]], false)
+        make _ := self["runner"]["run"](["udevadm", "settle"], false)
+        make refreshed := self["_disk"](plan["disk_id"])
+        if any("(p.partuuid == created.partuuid or (p.start == plan['start_lba'] and p.end == plan['end_lba']) for p in refreshed.partitions)") {
+            change ok := false
+        }
+    }
+    yield ok
+}
+
+craft LinuxInstaller__recover(self, backup_dir) {
+    if (os["geteuid"]() != 0) {
+        # py-stmt: raise InstallerError('recovery requires root privileges')
+    }
+    make backup := Path(backup_dir)["resolve"](true)
+    make plan_path := (backup / "installation-plan.json")
+    make state_path := (backup / "transaction-state.json")
+    make manifest_path := (backup / "backup-manifest.json")
+    if ((not plan_path["is_file"]()) or (not manifest_path["is_file"]())) {
+        # py-stmt: raise InstallerError('backup lacks the reviewed plan or verified manifest')
+    }
+    make plan := json["loads"](plan_path["read_text"]("utf-8"))
+    make _ := self["_validate_backup_location"](plan, str(backup))
+    vary disk_now := self["_validate_target_identity"](plan, true)
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    if state_path["is_file"]() {
+        vary state := json["loads"](state_path["read_text"]("utf-8"))
+    } else {
+        change disk_now := self["_disk"](plan["disk_id"])
+        vary created := next("(part for part in disk_now.partitions if part.start == int(plan['start_lba']) and part.end == int(plan['end_lba']))", nothing)
+        vary state := {"schema": "duck-dualboot-transaction.v1", "status": pick(created, "partition-created", "preparing"), "partition": pick(created, created["path"], ""), "partition_number": pick(created, created["number"], plan["partition_number"]), "boot_state": {}}
+    }
+    if (manifest["get"]("disk_id") != plan["get"]("disk_id")) {
+        # py-stmt: raise InstallerError('backup disk identity does not match its installation plan')
+    }
+    if (state["get"]("status") == "installed") {
+        # py-stmt: raise InstallerError('this transaction is already installed; refusing automatic rollback')
+    }
+    make table_file := (backup / "partition-table.sgdisk")
+    make mbr_file := (backup / "mbr-and-boot-gap.bin")
+    make esp_file := (backup / "efi-system-partition.tar")
+    if ((not table_file["is_file"]()) or (_sha256(table_file) != manifest["get"]("partition_map_sha256"))) {
+        # py-stmt: raise InstallerError('partition-map backup checksum mismatch')
+    }
+    if ((not mbr_file["is_file"]()) or (_sha256(mbr_file) != manifest["get"]("boot_area_sha256"))) {
+        # py-stmt: raise InstallerError('boot-area backup checksum mismatch')
+    }
+    if (esp_file["exists"]() and (_sha256(esp_file) != manifest["get"]("esp_sha256"))) {
+        # py-stmt: raise InstallerError('EFI backup checksum mismatch')
+    }
+    make efi_state := (backup / "efibootmgr-before.txt")
+    if (efi_state["exists"]() and (_sha256(efi_state) != manifest["get"]("efibootmgr_before_sha256"))) {
+        # py-stmt: raise InstallerError('EFI NVRAM backup checksum mismatch')
+    }
+    make efi_manifest := (backup / "efi-tree-manifest.json")
+    if (efi_manifest["exists"]() and (_sha256(efi_manifest) != manifest["get"]("efi_tree_manifest_sha256"))) {
+        # py-stmt: raise InstallerError('EFI tree manifest checksum mismatch')
+    }
+    make bios_file := (backup / "bios-boot-partition.bin")
+    if (bios_file["exists"]() and (_sha256(bios_file) != manifest["get"]("bios_boot_partition_sha256"))) {
+        # py-stmt: raise InstallerError('BIOS Boot Partition backup checksum mismatch')
+    }
+    vary created := str((state["get"]("partition") or ""))
+    make recovered := self["rollback"](plan, backup, created, (state["get"]("boot_state") or {}))
+    if (not recovered) {
+        # py-stmt: raise InstallerError('recovery operations could not be independently verified')
+    }
+    # py-assign: state['status'] = 'rolled-back'
+    vary _tmp_assign := "rolled-back"
+    make _ := state_path["write_text"]((json["dumps"](state, 2) + "\n"), "utf-8")
+    yield {"status": "rolled-back", "disk_id": plan["disk_id"], "backup": str(backup)}
+}
+
+craft LinuxInstaller__list_disks(self) {
+    make result := []
+    each disk in self["storage"]["discover"]() {
+        make _ := result["append"]({"id": disk["stable_id"], "model": disk["model"], "path": disk["path"], "size_bytes": disk["size_bytes"], "table": disk["table"], "firmware": disk["firmware"], "sector_size": disk["sector_size"], "partitions": "[dataclasses.asdict(p) for p in disk.partitions]", "free_extents": "[dataclasses.asdict(e) for e in disk.free_extents]", "existing_os": disk["os_entries"], "eligible": bool((disk["free_extents"] and disk["os_entries"] and (disk["table"] == "gpt") and ((disk["firmware"] == "uefi") or any("(p.parttype == BIOS_BOOT_GUID for p in disk.partitions)"))))})
+    }
+    yield result
+}
+
+craft default_image() {
+    make candidates := ["/run/live/medium/live/filesystem.squashfs", "/lib/live/mount/medium/live/filesystem.squashfs"]
+    yield next("(path for path in candidates if Path(path).is_file())", candidates[0])
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make sub := parser["add_subparsers"]("command", true)
+    make _ := sub["add_parser"]("inventory", "read-only storage and OS inventory")
+    make plan_parser := sub["add_parser"]("plan", "create a no-write installation plan")
+    make _ := plan_parser["add_argument"]("--disk", true)
+    make _ := plan_parser["add_argument"]("--extent", true)
+    make _ := plan_parser["add_argument"]("--backup-dir", true)
+    make _ := plan_parser["add_argument"]("--image", default_image())
+    make install_parser := sub["add_parser"]("install", "execute a reviewed add-only plan")
+    make _ := install_parser["add_argument"]("--plan-file", true)
+    make _ := install_parser["add_argument"]("--confirm", true)
+    make recover_parser := sub["add_parser"]("recover", "restore a failed installation from its verified backup")
+    make _ := recover_parser["add_argument"]("--backup-dir", true)
+    make args := parser["parse_args"](argv)
+    make installer := LinuxInstaller()
+    # py-try
+    if (args["command"] == "inventory") {
+        emit json["dumps"](installer["list_disks"](), 2)
+    } else {
+        if (args["command"] == "plan") {
+            vary plan := installer["build_plan"](args["disk"], args["extent"], args["backup_dir"], args["image"])
+            emit json["dumps"](plan, 2)
+        } else {
+            if (args["command"] == "install") {
+                vary plan := json["loads"](Path(args["plan_file"])["read_text"]("utf-8"))
+                emit json["dumps"](installer["install"](plan, args["confirm"]), 2)
+            } else {
+                if (args["command"] == "recover") {
+                    emit json["dumps"](installer["recover"](args["backup_dir"]), 2)
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except (InstallerError, OSError, ValueError, json.JSONDecodeError)
+    emit "duck-installer: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

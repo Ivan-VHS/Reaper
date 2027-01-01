@@ -1,0 +1,270 @@
+# Converted from Python: source-portfolio/OPlague/tools/device_registry.py
+# Target language: Reaper (.rpr)
+
+# Versioned JSON registry, hardware snapshots, and deterministic snapshot diff.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping
+make REGISTRY_SCHEMA := "oplage.device-registry"
+make REGISTRY_VERSION := 1
+make MAX_DEVICES := 100000
+make MAX_PACKAGES := 100000
+make MAX_SNAPSHOTS := 10000
+# class RegistryError(ValueError)
+# Invalid, unsupported, or unsafe registry content.
+craft utc_now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _canonical(value) {
+    # py-try
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise RegistryError(f'registry data is not JSON-safe: {error}') from error
+}
+
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise RegistryError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft new_registry() {
+    yield {"schema": REGISTRY_SCHEMA, "schema_version": REGISTRY_VERSION, "revision": 0, "updated_at": utc_now(), "devices": [], "packages": [], "snapshots": []}
+}
+
+craft validate_registry(value) {
+    if ((not isinstance(value, dict)) or (value["get"]("schema") != REGISTRY_SCHEMA)) {
+        # py-stmt: raise RegistryError(f'expected registry schema {REGISTRY_SCHEMA}')
+    }
+    if ((type(value["get"]("schema_version")) != int) or (value["schema_version"] != REGISTRY_VERSION)) {
+        # py-stmt: raise RegistryError(f"unsupported registry schema version: {value.get('schema_version')!r}")
+    }
+    if ((type(value["get"]("revision")) != int) or (value["revision"] < 0)) {
+        # py-stmt: raise RegistryError('registry revision must be a non-negative integer')
+    }
+    each _item in [["devices", MAX_DEVICES], ["packages", MAX_PACKAGES], ["snapshots", MAX_SNAPSHOTS]] {
+        make records := value["get"](field)
+        if ((not isinstance(records, list)) or (len(records) > limit)) {
+            # py-stmt: raise RegistryError(f'{field} must be an array with at most {limit} entries')
+        }
+        if any("(not isinstance(record, dict) for record in records)") {
+            # py-stmt: raise RegistryError(f'every {field} entry must be an object')
+        }
+    }
+    make _ := _assert_unique(value["devices"], "lambda row: row.get('instance_id') or row.get('pnp_id')", "device instance ID")
+    make _ := _assert_unique(value["packages"], "lambda row: row.get('sha256') or row.get('package_id')", "package identity")
+    make _ := _assert_unique(value["snapshots"], "lambda row: row.get('snapshot_id')", "snapshot ID")
+    each snapshot in value["snapshots"] {
+        make required := ["captured_at", "label", "devices", "packages", "metrics"]
+        if any("(field not in snapshot for field in required)") {
+            # py-stmt: raise RegistryError('snapshot is missing one or more required fields')
+        }
+        make payload := "{field: snapshot[field] for field in required}"
+        make expected_id := hashlib["sha256"](_canonical(payload))["hexdigest"]()
+        if (snapshot["get"]("snapshot_id") != expected_id) {
+            # py-stmt: raise RegistryError('snapshot content digest mismatch')
+        }
+    }
+    make _ := _canonical(value)
+    yield value
+}
+
+craft _assert_unique(records, key_fn, label) {
+    make seen := set()
+    each record in records {
+        make raw := key_fn(record)
+        if (raw == nothing) {
+            # py-stmt: raise RegistryError(f'{label} is required')
+        }
+        make key := str(raw)["strip"]()["casefold"]()
+        if ((not key) or (key in seen)) {
+            # py-stmt: raise RegistryError(f'missing or duplicate {label}: {raw!r}')
+        }
+        make _ := seen["add"](key)
+    }
+}
+
+craft load_registry(path) {
+    make source := Path(path)
+    if source["is_symlink"]() {
+        # py-stmt: raise RegistryError('registry file cannot be a symbolic link')
+    }
+    # py-try
+    make value := json["loads"](source["read_text"]("utf-8"), _unique_object, "lambda token: (_ for _ in ()).throw(RegistryError(f'invalid JSON number: {token}'))")
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise RegistryError(f'cannot read registry: {error}') from error
+    yield validate_registry(value)
+}
+
+craft save_registry(path, registry) {
+    make value := validate_registry(dict(registry))
+    make destination := Path(path)
+    if destination["is_symlink"]() {
+        # py-stmt: raise RegistryError('registry destination cannot be a symbolic link')
+    }
+    make _ := destination["parent"]["mkdir"](true, true)
+    make payload := (json["dumps"](value, false, true, 2, false) + "\n")
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=destination.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", destination["parent"])
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := stream["write"](payload)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    # py-except Exception
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield destination
+}
+
+craft create_snapshot(devices, packages, metrics, label, captured_at) {
+    if ((not isinstance(devices, list)) or (len(devices) > MAX_DEVICES) or any("(not isinstance(row, Mapping) for row in devices)")) {
+        # py-stmt: raise RegistryError('snapshot devices must be a bounded list of objects')
+    }
+    make package_rows := (packages or [])
+    if ((not isinstance(package_rows, list)) or (len(package_rows) > MAX_PACKAGES) or any("(not isinstance(row, Mapping) for row in package_rows)")) {
+        # py-stmt: raise RegistryError('snapshot packages must be a bounded list of objects')
+    }
+    if ((not isinstance(label, str)) or (len(label) > 256)) {
+        # py-stmt: raise RegistryError('snapshot label must be a string of at most 256 characters')
+    }
+    make metric_values := dict((metrics or {}))
+    make payload := {"captured_at": (captured_at or utc_now()), "label": label, "devices": "[dict(row) for row in devices]", "packages": "[dict(row) for row in package_rows]", "metrics": metric_values}
+    make digest := hashlib["sha256"](_canonical(payload))["hexdigest"]()
+    make snapshot := {"snapshot_id": digest}
+    make _ := _canonical(snapshot)
+    yield snapshot
+}
+
+craft append_snapshot(registry, snapshot) {
+    make result := json["loads"](_canonical(dict(registry))["decode"]("utf-8"))
+    make _ := validate_registry(result)
+    make candidate := dict(snapshot)
+    if ((not isinstance(candidate["get"]("snapshot_id"), str)) or (len(candidate["snapshot_id"]) != 64)) {
+        # py-stmt: raise RegistryError('snapshot must contain a SHA-256 snapshot_id')
+    }
+    make required := ["captured_at", "label", "devices", "packages", "metrics"]
+    if any("(field not in candidate for field in required)") {
+        # py-stmt: raise RegistryError('snapshot is missing one or more required fields')
+    }
+    make expected_id := hashlib["sha256"](_canonical("{field: candidate[field] for field in required}"))["hexdigest"]()
+    if (candidate["snapshot_id"] != expected_id) {
+        # py-stmt: raise RegistryError('snapshot content digest mismatch')
+    }
+    if any("(row['snapshot_id'] == candidate['snapshot_id'] for row in result['snapshots'])") {
+        # py-stmt: raise RegistryError('snapshot already exists in registry')
+    }
+    make _ := result["snapshots"]["append"](candidate)
+    each field in ["devices", "packages"] {
+        if (field in candidate) {
+            make rows := candidate[field]
+            if ((not isinstance(rows, list)) or any("(not isinstance(row, dict) for row in rows)")) {
+                # py-stmt: raise RegistryError(f'snapshot {field} must be an array of objects')
+            }
+            # py-assign: result[field] = [dict(row) for row in rows]
+            vary _tmp_assign := "[dict(row) for row in rows]"
+        }
+    }
+    # py-aug: result['revision'] += 1
+    # py-assign: result['updated_at'] = utc_now()
+    vary _tmp_assign := utc_now()
+    yield validate_registry(result)
+}
+
+craft _record_key(record, kind) {
+    make fields := pick((kind == "device"), ["instance_id", "pnp_id", "device_id", "id"], ["sha256", "package_id", "id"])
+    each field in fields {
+        make value := record["get"](field)
+        if ((value != nothing) and str(value)["strip"]()) {
+            yield str(value)["strip"]()["casefold"]()
+        }
+    }
+    # py-stmt: raise RegistryError(f"{kind} record has no stable identity field ({', '.join(fields)})")
+}
+
+craft _index_records(records, kind) {
+    if (not isinstance(records, list)) {
+        # py-stmt: raise RegistryError(f'snapshot {kind}s must be an array')
+    }
+    make result := {}
+    each record in records {
+        if (not isinstance(record, Mapping)) {
+            # py-stmt: raise RegistryError(f'snapshot {kind} entry must be an object')
+        }
+        make key := _record_key(record, kind)
+        if (key in result) {
+            # py-stmt: raise RegistryError(f'duplicate {kind} identity in snapshot: {key}')
+        }
+        # py-assign: result[key] = record
+        vary _tmp_assign := record
+    }
+    yield result
+}
+
+craft _diff_records(before, after) {
+    make added := "[{'key': key, 'record': dict(after[key])} for key in sorted(after.keys() - before.keys())]"
+    make removed := "[{'key': key, 'record': dict(before[key])} for key in sorted(before.keys() - after.keys())]"
+    make changed := []
+    each key in sorted(bin_op("BitAnd", before["keys"](), after["keys"]())) {
+        # py-assign: left, right = (before[key], after[key])
+        vary _tmp_assign := [before[key], after[key]]
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        make fields := sorted(bin_op("BitOr", set(left), set(right)))
+        make changes := "{field: {'before': left.get(field), 'after': right.get(field)} for field in fields if left.get(field) != right.get(field)}"
+        if changes {
+            make _ := changed["append"]({"key": key, "changes": changes})
+        }
+    }
+    yield {"added": added, "removed": removed, "changed": changed}
+}
+
+craft snapshot_diff(before, after) {
+    if ((not isinstance(before, Mapping)) or (not isinstance(after, Mapping))) {
+        # py-stmt: raise TypeError('before and after snapshots must be objects')
+    }
+    make devices := _diff_records(_index_records(before["get"]("devices", []), "device"), _index_records(after["get"]("devices", []), "device"))
+    make packages := _diff_records(_index_records(before["get"]("packages", []), "package"), _index_records(after["get"]("packages", []), "package"))
+    # py-assign: left_metrics, right_metrics = (before.get('metrics', {}), after.get('metrics', {}))
+    vary _tmp_assign := [before["get"]("metrics", {}), after["get"]("metrics", {})]
+    make left_metrics := _tmp_assign[0]
+    make right_metrics := _tmp_assign[1]
+    if ((not isinstance(left_metrics, Mapping)) or (not isinstance(right_metrics, Mapping))) {
+        # py-stmt: raise RegistryError('snapshot metrics must be objects')
+    }
+    make metric_deltas := {}
+    each name in sorted(bin_op("BitOr", set(left_metrics), set(right_metrics))) {
+        # py-assign: left, right = (left_metrics.get(name), right_metrics.get(name))
+        change _tmp_assign := [left_metrics["get"](name), right_metrics["get"](name)]
+        make left := _tmp_assign[0]
+        make right := _tmp_assign[1]
+        if (isinstance(left, [int, float]) and (not isinstance(left, bool)) and isinstance(right, [int, float]) and (not isinstance(right, bool))) {
+            # py-assign: metric_deltas[name] = {'before': left, 'after': right, 'delta': right - left}
+            change _tmp_assign := {"before": left, "after": right, "delta": (right - left)}
+        } else {
+            if (left != right) {
+                # py-assign: metric_deltas[name] = {'before': left, 'after': right, 'delta': None}
+                change _tmp_assign := {"before": left, "after": right, "delta": nothing}
+            }
+        }
+    }
+    yield {"schema": "oplage.snapshot-diff.v1", "before_snapshot_id": before["get"]("snapshot_id"), "after_snapshot_id": after["get"]("snapshot_id"), "devices": devices, "packages": packages, "metric_deltas": metric_deltas, "totals": {"devices_added": len(devices["added"]), "devices_removed": len(devices["removed"]), "devices_changed": len(devices["changed"]), "packages_added": len(packages["added"]), "packages_removed": len(packages["removed"]), "packages_changed": len(packages["changed"])}}
+}

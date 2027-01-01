@@ -1,0 +1,26 @@
+morph Lucifer {
+    noun := "Lucifer"
+
+    adjective(subject: Text) -> Bool {
+        yield subject == "luciferian"
+    }
+
+    verb(agent: Text, target: Text) -> Text {
+        yield agent ++ " transforms " ++ target
+    }
+}
+
+make archetype := Lucifer::noun
+make adjective_match := Lucifer::adjective("luciferian")
+make transformed := Lucifer::verb("I", "everyone")
+
+emit archetype
+when adjective_match {
+    emit "adjective role matched"
+} otherwise {
+    emit "adjective role did not match"
+}
+emit transformed
+
+make transform_again := Lucifer::verb
+emit transform_again("Reaper", "the concept")

@@ -1,0 +1,122 @@
+# Converted from Python: tools/install_transaction.py
+# Target language: Reaper (.rpr)
+
+# Atomic activation helper for verified, versioned Potreby releases.
+#
+# The download, SHA-256 verification and archive inspection remain in
+# install_potreby.py. This module performs only the final local activation and
+# keeps user saves outside the versioned application directory.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path, PurePosixPath
+# class InstallTransactionError(ValueError)
+# Unsafe or failed release activation.
+craft _safe_executable(value) {
+    if ((not isinstance(value, str)) or (not value) or ("\\" in value) or (":" in value)) {
+        # py-stmt: raise InstallTransactionError('executable path must be relative')
+    }
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or (str(path) != value) or any("(part in {'', '.', '..'} for part in path.parts)")) {
+        # py-stmt: raise InstallTransactionError('executable path is not canonical')
+    }
+    yield value
+}
+
+craft activate_payload(payload, destination, launcher, executable_relative_path) {
+    vary source := Path(payload)
+    make target := Path(destination)
+    make launcher_path := Path(launcher)
+    change executable_relative_path := _safe_executable(executable_relative_path)
+    if (source["is_symlink"]() or (not source["is_dir"]())) {
+        # py-stmt: raise InstallTransactionError('staged payload must be a real directory')
+    }
+    change source := source["resolve"](true)
+    make target_parent := target["parent"]["resolve"]()
+    if (source["stat"]()["st_dev"] != target_parent["stat"]()["st_dev"]) {
+        # py-stmt: raise InstallTransactionError('staged payload and destination must share a filesystem')
+    }
+    if (target["exists"]() or target["is_symlink"]()) {
+        # py-stmt: raise InstallTransactionError(f'release destination already exists: {target}')
+    }
+    if ((source == target_parent) or (not (target_parent in source["parents"]))) {
+        # py-stmt: raise InstallTransactionError('staged payload must be inside the install root')
+    }
+    make executable := source["joinpath"]()
+    if (executable["is_symlink"]() or (not executable["is_file"]())) {
+        # py-stmt: raise InstallTransactionError('staged executable is missing or is a symbolic link')
+    }
+    make _ := launcher_path["parent"]["mkdir"](true, true)
+    make replace_launcher := ((not launcher_path["exists"]()) or launcher_path["is_symlink"]())
+    vary temporary_link := nothing
+    if replace_launcher {
+        # py-assign: descriptor, name = tempfile.mkstemp(prefix='.potreby-launcher-', dir=launcher_path.parent)
+        vary _tmp_assign := tempfile["mkstemp"](".potreby-launcher-", launcher_path["parent"])
+        make descriptor := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make _ := os["close"](descriptor)
+        make _ := os["unlink"](name)
+        change temporary_link := Path(name)
+        make _ := temporary_link["symlink_to"]((target / executable_relative_path))
+    }
+    vary moved := false
+    # py-try
+    make _ := os["replace"](source, target)
+    change moved := true
+    if (temporary_link != nothing) {
+        make _ := os["replace"](temporary_link, launcher_path)
+        change temporary_link := nothing
+    }
+    # py-except OSError
+    if moved {
+        # py-try
+        make _ := os["replace"](target, source)
+        # py-except OSError
+        # py-stmt: raise InstallTransactionError(f'activation failed ({error}); staged rollback also failed ({rollback_error})') from error
+    }
+    # py-stmt: raise InstallTransactionError(f'could not activate release: {error}') from error
+    # py-finally
+    if (temporary_link != nothing) {
+        make _ := temporary_link["unlink"](true)
+    }
+    yield {"status": "installed", "destination": str(target), "launcher": pick(replace_launcher, str(launcher_path), nothing), "launcher_preserved": (not replace_launcher), "user_data_path": str((((Path["home"]() / ".local") / "share") / "potreby")), "application_launch_performed": false}
+}
+
+craft _self_test() {
+    # py-import: import tempfile
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "opt")
+    make _ := root["mkdir"]()
+    make stage := ((root / ".stage") / "payload")
+    make binary := ((stage / "bin") / "potreby")
+    make _ := binary["parent"]["mkdir"](true)
+    make _ := binary["write_text"]("fixture", "utf-8")
+    make launcher := ((Path(temporary) / "bin") / "potreby")
+    make result := activate_payload(stage, (root / "0.1.0"), launcher, "bin/potreby")
+    # py-stmt: assert result['status'] == 'installed' and launcher.is_symlink()
+    # py-stmt: assert launcher.resolve().read_text(encoding='utf-8') == 'fixture'
+    # py-try
+    make _ := _safe_executable("../outside")
+    # py-except InstallTransactionError
+    # pass
+    emit "Potreby install transaction self-test: PASS"
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    if args["self_test"] {
+        make _ := _self_test()
+        yield 0
+    }
+    make _ := parser["print_help"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

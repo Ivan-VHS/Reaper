@@ -1,0 +1,58 @@
+# Layer contract: Web Runtime & Frontend.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "web-frontend",
+        "Web Runtime & Frontend",
+        "Browser runtimes, rendering models, web storage, DOM and client/server presentation.",
+        "domains/technical_vocabulary/layers/web-frontend.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0013",
+            "RPR-TVT-0014",
+            "RPR-TVT-0225",
+            "RPR-TVT-0226",
+            "RPR-TVT-0227",
+            "RPR-TVT-0228",
+            "RPR-TVT-0229",
+            "RPR-TVT-0230",
+            "RPR-TVT-0231",
+            "RPR-TVT-0232",
+            "RPR-TVT-0233",
+            "RPR-TVT-0234",
+            "RPR-TVT-0235",
+            "RPR-TVT-0236",
+            "RPR-TVT-0237",
+            "RPR-TVT-0238",
+            "RPR-TVT-0239",
+            "RPR-TVT-0240",
+            "RPR-TVT-0241",
+            "RPR-TVT-0242",
+            "RPR-TVT-0243",
+            "RPR-TVT-0244",
+            "RPR-TVT-0245",
+            "RPR-TVT-0246",
+            "RPR-TVT-0247"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "web-frontend" or layer[5] != "metadata_only" or size(layer[6]) != 25 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

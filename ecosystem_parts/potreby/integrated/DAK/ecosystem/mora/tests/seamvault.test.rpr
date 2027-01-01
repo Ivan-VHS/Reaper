@@ -1,0 +1,107 @@
+# Converted from JavaScript Module: integrated/DAK/ecosystem/mora/tests/seamvault.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { webcrypto } from "node:crypto";
+
+# mjs: import {
+  # mjs: advanceTick,
+  # mjs: bindResult,
+  # mjs: createLedger,
+  # mjs: exportCapsule,
+  # mjs: forgePact,
+  # mjs: fulfillLedgerPact,
+  # mjs: fulfillPact,
+  # mjs: importCapsule,
+  # mjs: ledgerScore,
+  # mjs: nextPactId,
+  # mjs: registerPact,
+  # mjs: sealLedgerPact,
+  # mjs: sealPact,
+  # mjs: validateLedger
+# mjs: } from "../seamvault.js";
+
+craft valueOf(result) {
+  # mjs: assert.equal(result.ok, true, result.error?.message);
+  yield result.value
+}
+
+craft buildFulfilledLedger() {
+  vary ledger := createLedger(20261205)
+  make draft := valueOf(forgePact({
+    # mjs: id: nextPactId(ledger),
+    # mjs: title: "Ship the sealed release",
+    # mjs: weight: 90,
+    # mjs: deadlineTick: 10,
+    # mjs: originSeed: ledger[1]
+  # mjs: }));
+  # mjs: ledger = valueOf(registerPact(ledger, draft));
+  # mjs: ledger = valueOf(sealLedgerPact(ledger, draft[1]));
+  # mjs: ledger = valueOf(advanceTick(ledger));
+  # mjs: ledger = valueOf(fulfillLedgerPact(ledger, draft[1], "release artifact verified"));
+  yield ledger
+}
+
+# mjs: test("pact creation rejects malformed title, weight, deadline and dependency data", () => {
+  # mjs: assert.equal(forgePact({ id:"a", title:"", weight:50, deadlineTick:1, originSeed:1 }).ok, false);
+  # mjs: assert.equal(forgePact({ id:"a", title:"valid", weight:101, deadlineTick:1, originSeed:1 }).ok, false);
+  # mjs: assert.equal(forgePact({ id:"a", title:"valid", weight:50, deadlineTick:0, originSeed:1 }).ok, false);
+  # mjs: assert.equal(forgePact({ id:"a", title:"valid", weight:50, deadlineTick:1, originSeed:1, dependencies:["x","x"] }).ok, false);
+# mjs: });
+
+# mjs: test("seal is explicit and fulfillment requires evidence", () => {
+  make pact := valueOf(forgePact({ id:"a", title:"A pact", weight:20, deadlineTick:4, originSeed:1 }))
+  # mjs: assert.equal(fulfillPact(pact, 1, "proof").ok, false);
+  make sealed := valueOf(sealPact(pact))
+  # mjs: assert.equal(fulfillPact(sealed, 1, "").ok, false);
+  # mjs: assert.equal(fulfillPact(sealed, 1, "receipt checked").ok, true);
+  # mjs: assert.equal(sealPact(sealed).ok, false);
+# mjs: });
+
+# mjs: test("ledger requires earlier sealed dependencies, producing a deterministic DAG", () => {
+  vary ledger := createLedger(77)
+  make first := valueOf(forgePact({id:"root",title:"Root",weight:10,deadlineTick:5,originSeed:77}))
+  # mjs: ledger = valueOf(registerPact(ledger, first));
+  # mjs: assert.equal(registerPact(ledger, valueOf(forgePact({
+    # mjs: id:"child", title:"Child", weight:20, deadlineTick:5, originSeed:77, dependencies:["root"]
+  # mjs: }))).ok, false);
+  # mjs: ledger = valueOf(sealLedgerPact(ledger, "root"));
+  make child := valueOf(forgePact({
+    # mjs: id:"child", title:"Child", weight:20, deadlineTick:5, originSeed:77, dependencies:["root"]
+  # mjs: }));
+  # mjs: ledger = valueOf(registerPact(ledger, child));
+  # mjs: assert.equal(validateLedger(ledger).ok, true);
+  make reordered := [ledger[0],ledger[1],ledger[2],[ledger[3][1],ledger[3][0]],ledger[4],ledger[5]]
+  # mjs: assert.equal(validateLedger(reordered).ok, false);
+# mjs: });
+
+# mjs: test("PactResult is bound once and the ledger score is deterministic", () => {
+  make ledger := buildFulfilledLedger()
+  # mjs: assert.equal(valueOf(ledgerScore(ledger)), 90);
+  # mjs: assert.equal(ledger[4].length, 1);
+  make duplicate := bindResult(ledger, ledger[4][0])
+  # mjs: assert.equal(duplicate.ok, false);
+# mjs: });
+
+# mjs: test("deadline breach voids the pact", () => {
+  make draft := valueOf(forgePact({id:"late",title:"Late",weight:1,deadlineTick:1,originSeed:9}))
+  make sealed := valueOf(sealPact(draft))
+  # mjs: assert.equal(fulfillPact(sealed, 2, "late proof").ok, false);
+# mjs: });
+
+# mjs: test("capsule export is deterministic and import verifies SHA-256", async () => {
+  make ledger := buildFulfilledLedger()
+  make first := valueOf(await exportCapsule(ledger, webcrypto))
+  make second := valueOf(await exportCapsule(ledger, webcrypto))
+  # mjs: assert.equal(first, second);
+  make imported := valueOf(await importCapsule(first, webcrypto))
+  # mjs: assert.deepEqual(imported, ledger);
+  # mjs: assert.equal((await importCapsule(first.replace("release artifact verified", "tampered"), webcrypto)).ok, false);
+# mjs: });
+
+# mjs: test("capsule schema and size boundaries fail closed", async () => {
+  # mjs: assert.equal((await importCapsule("{", webcrypto)).ok, false);
+  # mjs: assert.equal((await importCapsule(" ".repeat(16 * 1024 * 1024 + 1), webcrypto)).ok, false);
+# mjs: });
+}

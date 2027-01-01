@@ -1,0 +1,149 @@
+# DIND Studio 5.0.0 acceptance test.
+import "../src/dind_studio.rpr" as studio
+
+make project := {
+    "project_id": "dind_acceptance_001",
+    "title": "DIND Acceptance Film",
+    "kind": "anime",
+    "style_id": "anime_cinematic",
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "color_space": "ACEScg"
+}
+make character := {
+    "character_id": "hero",
+    "revision": 3,
+    "name": "Hero",
+    "design_prompt": "A clear canonical anime character design with repeatable proportions and costume.",
+    "face_design": "oval face, narrow eyes, small scar above left brow",
+    "body_design": "lean athletic build, long coat proportions",
+    "silhouette": "high collar, long coat, shoulder satchel",
+    "costume": "charcoal coat, ivory shirt, muted red scarf",
+    "palette": "charcoal, ivory, muted crimson",
+    "signature_features": ["left brow scar", "red scarf", "brass clasp"],
+    "props": ["courier satchel"],
+    "reference_images": ["asset://hero-reference"],
+    "invariants": ["scar remains above left brow", "scarf knot stays on right"],
+    "negative_constraints": ["no costume redesign", "no hair color change"],
+    "seed": 31
+}
+make scene := {
+    "scene_id": "scene_01",
+    "dramatic_beat": "The courier notices a distant signal and stops.",
+    "location": "rain-soaked old city street",
+    "time_of_day": "night",
+    "dialogue": "No dialogue; reserve space for ADR.",
+    "foley": "Wet footsteps and coat movement.",
+    "ambience": "Rain and distant traffic.",
+    "score": "Restrained low strings with a slow pulse."
+}
+make shot := {
+    "shot_id": "shot_001",
+    "scene_id": "scene_01",
+    "duration_seconds": 2,
+    "prompt": "The courier crosses the street and turns toward a distant signal.",
+    "negative_prompt": "identity drift, flicker, malformed hands",
+    "character_ids": ["hero"],
+    "reference_images": ["asset://hero-reference", "asset://street-reference"],
+    "seed": 44,
+    "shot_size": "medium-wide",
+    "composition": "hero in foreground, deep street perspective",
+    "staging": "hero enters left and turns toward the right background",
+    "blocking": "two steps, controlled stop, eyes lead the head turn",
+    "acting_note": "quiet alertness, restrained performance",
+    "camera_move": "slow lateral track",
+    "camera_axis": "left_to_right",
+    "screen_direction": "left_to_right",
+    "eyeline": "distant signal",
+    "lens": "cinematic_35mm",
+    "transition_out": "match_on_direction",
+    "keyframes": [
+        {"frame": 0, "pose": "neutral walking pose, left foot forward", "expression": "focused", "frame_intent": "establish silhouette"},
+        {"frame": 47, "pose": "three-quarter turn, weight settled", "expression": "quiet determination", "frame_intent": "hold dramatic beat"}
+    ],
+    "interpolation": "pose_conditioned_flow",
+    "timing_curve": "smoothstep",
+    "motion": {
+        "rig": "2d_skeletal_plus_root",
+        "body_action": "two steps then stop",
+        "facial_action": "eyes lead, head follows, settle",
+        "root_path": [[0, 0, 0], [47, 1, 0]],
+        "camera_path": [[0, 0, 0], [47, 0.4, 0]],
+        "velocity_profile": "ease_out",
+        "physics_notes": "feet grounded; scarf and coat lag subtly"
+    },
+    "vfx": [
+        {"id": "rain", "kind": "rain_particles", "prompt": "fine layered rain", "blend_mode": "screen"}
+    ],
+    "lighting": {
+        "key": "cool moonlight camera-left",
+        "fill": "low warm street bounce",
+        "rim": "thin cool edge on coat",
+        "mood": "noir suspense"
+    }
+}
+make director := {
+    "name": "DIND Director",
+    "creative_intent": "suspense through visual restraint",
+    "performance_style": "naturalistic",
+    "pacing": "measured with a held recognition beat"
+}
+make grade := {
+    "look_id": "noir_rain",
+    "contrast": "filmic_moderate",
+    "saturation": "restrained",
+    "highlight_rolloff": "soft",
+    "shadow_tint": "cool blue-gray",
+    "highlight_tint": "warm amber",
+    "grain": "fine_35mm",
+    "lut_id": "noir_lut",
+    "display_transform": "ACES_Rec709"
+}
+make audio := {
+    "sample_rate": 48000,
+    "bit_depth": 24,
+    "channels": 2,
+    "target_lufs": -16,
+    "true_peak_dbfs": -1.5
+}
+make provider := {
+    "provider_id": "comfyui.local.server.v1",
+    "image_provider_id": "image_host",
+    "motion_provider_id": "motion_host",
+    "animation_provider_id": "animation_host",
+    "max_frames_per_job": 24
+}
+make workflow := {
+    "workflow_id": "anime_video_v1",
+    "workflow_payload": {"nodes": []}
+}
+make delivery := {"codec": "prores_422_hq", "container": "mov"}
+make request := {
+    "project": project,
+    "scenes": [scene],
+    "shots": [shot],
+    "characters": [character],
+    "director": director,
+    "grade": grade,
+    "audio": audio,
+    "provider": provider,
+    "workflow": workflow,
+    "delivery": delivery
+}
+
+make plan := studio["build_director_production_plan"](request)
+assert(plan[0] == "PLAN_READY", "production request must compile")
+assert(plan[1]["storyboard"]["panels"][0]["shot_id"] == "shot_001", "storyboard must preserve shot order")
+assert(plan[1]["character_bible"]["locks"][0]["revision"] == 3, "character revision must be locked")
+assert(length(plan[1]["shot_plans"][0]["keyframes"]["jobs"]) == 2, "each authored keyframe needs a generation job")
+assert(plan[1]["shot_plans"][0]["motion_and_inbetweens"]["interpolation_segments"][0]["inbetween_count"] == 46, "inbetween count must exclude both keyframes")
+assert(length(plan[1]["shot_plans"][0]["video_chunks"]["chunks"]) == 2, "video generation must respect provider chunk limits")
+make consistency_report := {"revision": 1, "missing_frames": 0, "critical_anatomy_errors": 1, "identity_similarity": 0.85, "palette_similarity": 0.90, "flicker_score": 0.12, "camera_axis_breaks": 1}
+make repair_plan := studio["build_consistency_repair_plan"](shot, consistency_report)
+assert(length(repair_plan["repairs"]) == 5, "consistency failures must create bounded repair actions")
+assert(repair_plan["max_iterations"] == 2, "repair loops must be bounded")
+assert(length(plan[1]["scene_sound_plans"][0]["jobs"]) == 4, "dialogue, Foley, ambience and score must be separate jobs")
+assert(plan[1]["master"]["sound_mix_job"]["job_type"] == "audio.mix_master", "final sound mix must be planned")
+assert(plan[1]["master"]["picture_encode_job"]["job_type"] == "video.encode_picture_master", "picture master must be planned")
+assert(plan[1]["execution_status"] == "PLAN_READY_NOT_SUBMITTED", "planning must not falsely claim media generation")

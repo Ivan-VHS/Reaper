@@ -1,0 +1,143 @@
+# DIND — Digital Image & Narrative Director.
+# All product policy and application logic in this repository is Reaper source (.rpr).
+
+import "core.rpr" as core
+import "project.rpr" as project
+import "project_io.rpr" as project_io
+import "timeline.rpr" as timeline
+import "animation.rpr" as animation
+import "animation_generation.rpr" as generation
+import "rig.rpr" as rig
+import "spritesheet.rpr" as spritesheet
+import "pipeline.rpr" as pipeline
+import "delivery.rpr" as delivery
+
+export craft dind_build_info() {
+    yield [
+        "DIND",
+        "0.4.0",
+        "Reaper-only application core",
+        "dind.application.v1"
+    ]
+}
+
+export craft dind_new_project(name, width, height, fps, duration_frames, color_pipeline) {
+    yield project["dind_project_create"](
+        name, width, height, fps, duration_frames, color_pipeline
+    )
+}
+
+export craft dind_project_save(project_record, path) {
+    yield project_io["dind_project_save"](project_record, path)
+}
+
+export craft dind_project_load(path) {
+    yield project_io["dind_project_load"](path)
+}
+
+export craft dind_project_validate(project_record) {
+    yield project["dind_project_validate"](project_record)
+}
+
+export craft dind_timeline_validate(tracks, clips, duration_frames) {
+    yield timeline["dind_timeline_snapshot_valid"](tracks, clips, duration_frames)
+}
+
+export craft dind_animation_validate(exposures, keyframes, duration_frames) {
+    yield animation["dind_animation_frame_gate"](exposures, keyframes, duration_frames)
+}
+
+export craft dind_delivery_validate(project_record, pipeline_records, profile) {
+    yield delivery["dind_delivery_admission"](project_record, pipeline_records, profile)
+}
+
+
+export craft dind_generation_validate(config) { yield generation["dind_generation_config_valid"](config) }
+export craft dind_generation_plan(config) { yield generation["dind_generation_frame_plan"](config) }
+export craft dind_vector_frame(scene, frame) { yield generation["dind_vector_frame_svg"](scene, frame) }
+export craft dind_vector_sequence(scene, start_frame, frame_count) {
+    yield generation["dind_vector_sequence_generate"](scene, start_frame, frame_count)
+}
+export craft dind_rig_validate(bones) { yield rig["dind_rig_validate"](bones) }
+export craft dind_sprite_atlas_validate(atlas) {
+    yield spritesheet["dind_sprite_atlas_valid"](atlas)
+}
+
+craft dind_capability(name, state, owner, limitation) {
+    vary item := map_new()
+    change item := map_alter(item, "name", name)
+    change item := map_alter(item, "state", state)
+    change item := map_alter(item, "owner", owner)
+    change item := map_alter(item, "limitation", limitation)
+    yield item
+}
+
+export craft dind_capability_matrix() {
+    vary capabilities := []
+    change capabilities := push(capabilities, dind_capability(
+        "Project and scene model", "implemented_contract", "DIND",
+        "Project data is validated and saved through the Reaper bounded JSON host API; native file-picker UI remains host work."))
+    change capabilities := push(capabilities, dind_capability(
+        "Frame-accurate timeline", "implemented_contract", "DIND",
+        "Clip, track and timebase rules; editing surface and playback host are separate."))
+    change capabilities := push(capabilities, dind_capability(
+        "Keyframes and exposure sheets", "implemented_contract", "DIND",
+        "Scalar interpolation and exposure validation; drawing tools and visual QC remain host work."))
+    change capabilities := push(capabilities, dind_capability(
+        "Storyboard and animatic", "workflow_contract", "DIND",
+        "Pipeline stages are modeled; board canvas, thumbnails and playback require UI/media adapters."))
+    change capabilities := push(capabilities, dind_capability(
+        "2D, 3D and hybrid animation", "contract_and_pipeline", "DIND",
+        "Pose and timing contracts do not create a rig, mesh, or rendered frame."))
+    change capabilities := push(capabilities, dind_capability(
+        "VFX and node compositing", "host_backend_required", "DIND",
+        "No production compositor or GPU graph executor is connected."))
+    change capabilities := push(capabilities, dind_capability(
+        "CGI, path tracing and simulation", "host_backend_required", "DIND",
+        "No renderer, fluid solver, cloth solver or particle runtime is connected."))
+    change capabilities := push(capabilities, dind_capability(
+        "ACES and HDR grading", "profile_validation_only", "DIND",
+        "Color-space labels are validated; transforms, scopes and HDR monitoring are not implemented."))
+    change capabilities := push(capabilities, dind_capability(
+        "Audio, dubbing and Foley", "domain_adapter_required", "VentuSample",
+        "DIND tracks references and stages; DSP, recording and mixing stay in the audio engine."))
+    change capabilities := push(capabilities, dind_capability(
+        "ProRes, DNxHR and streaming codecs", "encoder_backend_required", "DIND",
+        "Container profiles are validated; no encoder or muxer is connected."))
+    change capabilities := push(capabilities, dind_capability(
+        "4K and 8K delivery", "profile_validation_only", "DIND",
+        "Dimensions are bounded in the profile; no 4K/8K frame render is claimed."))
+    change capabilities := push(capabilities, dind_capability(
+        "Native studio UI and playback", "ui_host_required", "Reaper",
+        "The .rpr UI model is design data; a native window, input and playback adapter are separate."))
+    change capabilities := push(capabilities, dind_capability(
+        "Render farm and cloud workers", "not_connected", "DIND",
+        "No remote execution, queue service or cloud storage is configured."))
+    change capabilities := push(capabilities, dind_capability(
+        "Diffusion frame-generation planning", "adapter_contract", "DIND",
+        "Prompt, sampler, deterministic seeds, per-frame plans and temporal windows are implemented; the model runtime is not connected."))
+    change capabilities := push(capabilities, dind_capability(
+        "Vector frame and sequence generation", "implemented_svg", "DIND",
+        "Bounded vector scenes evaluate frame keyframes and emit SVG frames; rasterization and video encoding require native host services."))
+    change capabilities := push(capabilities, dind_capability(
+        "Skeleton, IK and motion principles", "implemented_contract", "DIND",
+        "Bone hierarchy, chain continuity, solver parameters and timing principles are validated; a live rig/IK solver is not connected."))
+    change capabilities := push(capabilities, dind_capability(
+        "Sprite atlas and indexed palette", "implemented_contract", "DIND",
+        "Atlas geometry, cell coordinates, palette and dithering modes are validated; raster atlas packing requires a raster backend."))
+    change capabilities := push(capabilities, dind_capability(
+        "Temporal visual quality gates", "implemented_gate", "DIND",
+        "FVD/CLIP/LPIPS/SSIM/PSNR/flicker/identity metrics are accepted as external evidence; DIND does not calculate those metrics itself."))
+    yield capabilities
+}
+
+export craft dind_department_catalog() {
+    yield [
+        ["Direction", ["production", "storyboard", "animatic", "layout", "art_direction", "concept_art", "character_design", "previz"]],
+        ["Animation", ["2d_animation", "3d_animation", "hybrid_animation", "key_animation", "inbetween", "cleanup", "line_test", "coloring", "stop_motion", "puppet_animation"]],
+        ["Editorial", ["nonlinear_editing", "multitrack_timeline", "rough_cut", "director_cut", "final_cut", "trailers", "titles", "subtitles", "localization"]],
+        ["Image", ["compositing", "vfx", "cgi", "rotoscoping", "keying", "tracking", "stabilization", "motion_design", "color_grading", "remastering", "upscale"]],
+        ["Sound", ["dubbing", "foley", "sound_design", "noise_design", "mixing", "mastering"]],
+        ["Production", ["asset_library", "shot_approval", "task_tracking", "revision_control", "render_queue", "archive", "review_room"]]
+    ]
+}

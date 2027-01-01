@@ -1,0 +1,60 @@
+# Converted from Python: tests/test_receipts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from builder_upt.receipts import verify_artifact_receipt, verify_build_receipt
+# py-import: import hashlib
+# py-import: import json
+# py-import: import uuid
+# py-import: import pytest
+# py-import: from builder_upt.errors import BuildError
+craft test_receipt_identity_target_digest_and_status() {
+    make expected := {"artifact_id": "app.exe", "target_id": "windows-x64", "digest": "abc"}
+    # py-stmt: assert verify_artifact_receipt(expected, {**expected, 'status': 'verified'})[0] == 'ok'
+    # py-stmt: assert verify_artifact_receipt(expected, {**expected, 'digest': 'other', 'status': 'verified'})[0] == 'mismatch'
+    # py-stmt: assert verify_artifact_receipt(expected, {**expected, 'status': 'pending'})[0] == 'pending'
+}
+
+craft test_build_receipt_verifier_detects_receipt_tampering(tmp_path) {
+    make receipt := {"schema": "builder-upt.build-receipt.v1", "run_id": str(uuid["uuid4"]()), "plan_sha256": ("a" * 64), "project_id": "demo", "target_id": "linux-x64", "plan_schema": "builder-upt.build-plan.v1", "started_at": "2026-12-30T10:00:00+00:00", "finished_at": "2026-12-30T10:00:01+00:00", "output_directory": str(tmp_path), "steps": [{"step_id": "build", "status": "success", "exit_code": 0}], "artifacts": [], "status": "succeeded"}
+    # py-assign: receipt['receipt_sha256'] = hashlib.sha256(json.dumps(receipt, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](json["dumps"](receipt, true, false, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+    make path := (tmp_path / "builder-upt-receipt.json")
+    make _ := path["write_text"](json["dumps"](receipt), "utf-8")
+    # py-stmt: assert verify_build_receipt(path)['valid'] is True
+    # py-assign: receipt['target_id'] = 'other-target'
+    change _tmp_assign := "other-target"
+    make _ := path["write_text"](json["dumps"](receipt), "utf-8")
+    # py-with: pytest.raises(BuildError, match='checksum mismatch')
+    make _ := verify_build_receipt(path)
+}
+
+craft test_build_receipt_verifier_rejects_failed_step_in_success_receipt(tmp_path) {
+    make receipt := {"schema": "builder-upt.build-receipt.v1", "run_id": str(uuid["uuid4"]()), "plan_sha256": ("b" * 64), "project_id": "demo", "target_id": "linux-x64", "plan_schema": "builder-upt.build-plan.v1", "started_at": "2026-12-30T10:00:00+00:00", "finished_at": "2026-12-30T10:00:01+00:00", "output_directory": str(tmp_path), "steps": [{"step_id": "build", "status": "failed", "exit_code": 1}], "artifacts": [], "status": "succeeded"}
+    # py-assign: receipt['receipt_sha256'] = hashlib.sha256(json.dumps(receipt, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](json["dumps"](receipt, true, false, [",", ":"], false)["encode"]("utf-8"))["hexdigest"]()
+    make path := (tmp_path / "builder-upt-receipt.json")
+    make _ := path["write_text"](json["dumps"](receipt), "utf-8")
+    # py-with: pytest.raises(BuildError, match='non-successful build step')
+    make _ := verify_build_receipt(path)
+}
+
+craft test_receipt_verifier_rejects_symlink_receipt_paths(tmp_path) {
+    make real := (tmp_path / "real-receipt.json")
+    make _ := real["write_text"]("{}", "utf-8")
+    make link := (tmp_path / "builder-upt-receipt.json")
+    # py-try
+    make _ := link["symlink_to"](real)
+    # py-except (OSError, NotImplementedError)
+    make _ := pytest["skip"]("symlink creation is unavailable")
+    # py-with: pytest.raises(BuildError, match='non-symlink')
+    make _ := verify_build_receipt(link)
+}
+
+craft test_receipt_verifier_enforces_input_size_limit(tmp_path, monkeypatch) {
+    # py-import: import builder_upt.receipts as receipts
+    make path := (tmp_path / "builder-upt-receipt.json")
+    make _ := path["write_text"]((" " * 17), "utf-8")
+    make _ := monkeypatch["setattr"](receipts, "_MAX_RECEIPT_BYTES", 16)
+    # py-with: pytest.raises(BuildError, match='configured size limit')
+    make _ := verify_build_receipt(path)
+}

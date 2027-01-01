@@ -1,0 +1,176 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_ui_theme.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("_oplague_root_ui_theme", (ROOT / "ui_theme.py"))
+make ui_theme := importlib["util"]["module_from_spec"](SPEC)
+# py-stmt: assert SPEC.loader is not None
+make _ := SPEC["loader"]["exec_module"](ui_theme)
+make PALETTES := ui_theme["PALETTES"]
+make MINIMUM_INTERACTIVE_TARGET_PX := ui_theme["MINIMUM_INTERACTIVE_TARGET_PX"]
+make VISUAL_SPACING_SCALE_PX := ui_theme["VISUAL_SPACING_SCALE_PX"]
+make _save_preferred_theme := ui_theme["_save_preferred_theme"]
+make contrast_ratio := ui_theme["contrast_ratio"]
+make load_preferred_theme := ui_theme["load_preferred_theme"]
+make palette_contrast_issues := ui_theme["palette_contrast_issues"]
+make palette_for := ui_theme["palette_for"]
+make spacing_px := ui_theme["spacing_px"]
+# class OPlagueThemeTests(unittest.TestCase)
+craft OPlagueThemeTests__test_supported_modes_are_dark_and_light_with_legacy_dak_alias(self) {
+    make _ := self["assertEqual"](set(PALETTES), ["dark", "light", "dak"])
+    make _ := self["assertEqual"](PALETTES["dak"]["brand"], PALETTES["dark"]["brand"])
+    make _ := self["assertEqual"](PALETTES["dak"]["surface"], PALETTES["dark"]["surface"])
+    make _ := self["assertEqual"](palette_for("dak"), palette_for("dark"))
+    make _ := self["assertEqual"](palette_for("amber"), palette_for("dark"))
+}
+
+craft OPlagueThemeTests__test_dark_palette_uses_the_2027_matte_signal_system(self) {
+    make palette := palette_for("dark")
+    make _ := self["assertEqual"](palette["bg"], "#050505")
+    make _ := self["assertEqual"](palette["surface"], "#141414")
+    make _ := self["assertEqual"](palette["elevated"], "#1F1F1F")
+    make _ := self["assertEqual"](palette["fg"], "#FFFFFF")
+    make _ := self["assertEqual"](palette["secondary"], "#E4E4E4")
+    make _ := self["assertEqual"](palette["muted"], "#B8B8B8")
+    make _ := self["assertEqual"](palette["brand"], "#FFD600")
+    make _ := self["assertEqual"](palette["brand_hover"], "#FFE66E")
+    make _ := self["assertEqual"](palette["border"], "#3A3A3A")
+    make _ := self["assertEqual"](palette["selection"], "#514400")
+    make _ := self["assertEqual"](palette["mode"], "dark")
+}
+
+craft OPlagueThemeTests__test_light_palette_uses_warm_paper_and_contrast_safe_ochre(self) {
+    make palette := palette_for("light")
+    make _ := self["assertEqual"](palette["bg"], "#F6F5F2")
+    make _ := self["assertEqual"](palette["surface"], "#FFFFFF")
+    make _ := self["assertEqual"](palette["elevated"], "#EEEDE9")
+    make _ := self["assertEqual"](palette["fg"], "#080808")
+    make _ := self["assertEqual"](palette["brand"], "#D6A900")
+    make _ := self["assertEqual"](palette["mode"], "light")
+    make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_brand"], palette["brand"]), 4.5)
+}
+
+craft OPlagueThemeTests__test_all_palettes_pass_text_focus_and_status_contrast_checks(self) {
+    each _item in PALETTES["items"]() {
+        # py-with: self.subTest(palette=name)
+        make _ := self["assertEqual"](palette_contrast_issues(palette), [])
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["focus"], palette["bg"]), 3.0)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["muted"], palette["bg"]), 4.5)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_brand"], palette["brand"]), 4.5)
+        make _ := self["assertGreaterEqual"](contrast_ratio(palette["on_brand_secondary"], palette["brand_secondary"]), 4.5)
+    }
+}
+
+craft OPlagueThemeTests__test_semantic_status_hues_are_muted_and_separate_from_brand(self) {
+    make palette := palette_for("dark")
+    make _ := self["assertEqual"](palette["success"], "#8EAA82")
+    make _ := self["assertEqual"](palette["warning"], "#E3C36A")
+    make _ := self["assertEqual"](palette["error"], "#D1847B")
+    make _ := self["assertEqual"](palette["info"], "#9CB6C7")
+    make _ := self["assertNotEqual"](palette["success"], palette["brand"])
+    make _ := self["assertNotEqual"](palette["error"], palette["brand"])
+}
+
+craft OPlagueThemeTests__test_legacy_names_normalize_to_the_supported_modes(self) {
+    make _ := self["assertEqual"](palette_for("DAK"), palette_for("dark"))
+    make _ := self["assertEqual"](palette_for("amber"), palette_for("dark"))
+    make _ := self["assertEqual"](palette_for("night"), palette_for("dark"))
+    make _ := self["assertEqual"](palette_for("dawn"), palette_for("light"))
+    make _ := self["assertEqual"](palette_for("sunset"), palette_for("light"))
+    make _ := self["assertEqual"](palette_for("system", true), palette_for("dark"))
+    make _ := self["assertEqual"](palette_for("system", false), palette_for("light"))
+    # py-with: self.assertRaisesRegex(ValueError, 'MORA Light or MORA Dark')
+    make _ := palette_for("neon")
+}
+
+craft OPlagueThemeTests__test_preferred_theme_is_read_from_environment_before_saved_settings(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(folder) / "ui-settings.json")
+    make _ := target["write_text"](json["dumps"]({"version": 1, "mode": "light"}), "utf-8")
+    # py-with: patch.object(ui_theme, '_settings_path', return_value=target)
+    # py-with: patch.dict(os.environ, {'MORA_THEME_MODE': 'dark', 'OPLAGUE_UI_THEME': ''})
+    make _ := self["assertEqual"](load_preferred_theme(), "dark")
+    # py-with: patch.dict(os.environ, {'MORA_THEME_MODE': '', 'OPLAGUE_UI_THEME': 'light'})
+    make _ := self["assertEqual"](load_preferred_theme(), "light")
+    # py-with: patch.dict(os.environ, {'MORA_THEME_MODE': '', 'OPLAGUE_UI_THEME': ''})
+    make _ := self["assertEqual"](load_preferred_theme(), "light")
+}
+
+craft OPlagueThemeTests__test_saved_theme_names_are_migrated_without_forcing_light_to_dark(self) {
+    make expected := {"system": "dark", "light": "light", "dark": "dark", "amber": "dark", "dak": "dark"}
+    each _item in expected["items"]() {
+        # py-with: self.subTest(legacy=legacy), tempfile.TemporaryDirectory()
+        make target := (Path(folder) / "ui-settings.json")
+        # py-with: patch.object(ui_theme, '_settings_path', return_value=target)
+        # py-with: patch.object(ui_theme, '_system_dark', return_value=True)
+        make _ := _save_preferred_theme(legacy)
+        make stored := json["loads"](target["read_text"]("utf-8"))
+        make _ := self["assertEqual"](stored["mode"], canonical)
+    }
+}
+
+craft OPlagueThemeTests__test_atomic_theme_write_preserves_previous_settings_on_replace_failure(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(folder) / "ui-settings.json")
+    make original := (json["dumps"]({"version": 1, "mode": "light"}) + chr(10))
+    make _ := target["write_text"](original, "utf-8")
+    # py-with: patch.object(ui_theme, '_settings_path', return_value=target)
+    # py-with: patch.object(ui_theme.os, 'replace', side_effect=OSError('simulated replace failure'))
+    make _ := _save_preferred_theme("dark")
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), original)
+    make _ := self["assertEqual"](sorted("(item.name for item in Path(folder).iterdir())"), ["ui-settings.json"])
+}
+
+craft OPlagueThemeTests__test_theme_saver_rejects_unknown_mode(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'system')
+    make _ := _save_preferred_theme("neon")
+}
+
+craft OPlagueThemeTests__test_spacing_and_hit_targets_follow_the_shared_contract(self) {
+    make _ := self["assertEqual"](MINIMUM_INTERACTIVE_TARGET_PX, 44)
+    make _ := self["assertEqual"](VISUAL_SPACING_SCALE_PX, [4, 8, 12, 16, 24, 32, 48])
+    make _ := self["assertEqual"](spacing_px(3), 16)
+    make _ := self["assertEqual"](spacing_px(99), 48)
+    # py-with: self.assertRaises(ValueError)
+    make _ := spacing_px((-1))
+}
+
+craft OPlagueThemeTests__test_native_backdrop_uses_a_portable_opaque_fallback(self) {
+    make _ := self["assertEqual"](ui_theme["native_backdrop_policy"]("win32"), "mica")
+    make _ := self["assertEqual"](ui_theme["native_backdrop_policy"]("linux"), "opaque")
+    make _ := self["assertEqual"](ui_theme["native_backdrop_policy"]("darwin"), "opaque")
+}
+
+craft OPlagueThemeTests__test_native_slint_window_inherits_and_switches_mora_appearance(self) {
+    make slint := ((ROOT / "ui") / "app.slint")["read_text"]("utf-8")
+    make rust := ((((ROOT / "apps") / "desktop") / "src") / "main.rs")["read_text"]("utf-8")
+    make _ := self["assertIn"]("in-out property <bool> dark-mode: true;", slint)
+    make _ := self["assertIn"]("label: root.dark-mode ? \"MORA Dark\" : \"MORA Light\";", slint)
+    make _ := self["assertIn"]("accessible-role: button;", slint)
+    make _ := self["assertIn"]("window.set_dark_mode(appearance != \"light\");", rust)
+    make _ := self["assertIn"]("std::env::var(\"MORA_THEME_MODE\")", rust)
+    make _ := self["assertIn"]("min-width: 960px;", slint)
+    make action_button := slint["split"]("component ActionButton", 1)[1]["split"]("component StatCard", 1)[0]
+    make _ := self["assertIn"]("height: 44px;", action_button)
+    make _ := self["assertIn"]("font-size: 16px;", action_button)
+}
+
+craft OPlagueThemeTests__test_primary_tk_workbench_inherits_mora_mode_and_exposes_toggle(self) {
+    make source := (ROOT / "oplage_app.py")["read_text"]("utf-8")
+    make _ := self["assertIn"]("os.environ.get(\"MORA_THEME_MODE\", \"dark\")", source)
+    make _ := self["assertIn"]("text=f\"MORA {self._theme_mode.title()}\"", source)
+    make _ := self["assertIn"]("def toggle_visual_theme(self)", source)
+    make _ := self["assertNotIn"]("apply_ui_theme(self, \"dak\")", source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

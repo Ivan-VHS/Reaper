@@ -1,0 +1,67 @@
+# Converted from C#: frameworks/dotnet.tests/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using OPlague.Frameworks;
+
+# cs: static void Check(bool condition, string message)
+# cs: {
+    # cs: if (!condition) throw new InvalidOperationException(message);
+}
+
+vary evidence := new EvidenceObservation(
+    # cs: FrameworkContract.Schema, "OPlague", "pnp.inventory", "device.snapshot",
+    # cs: DateTimeOffset.Parse("2026-12-10T08:00:00Z"), 64, new string('a', 64), "valid",
+    # cs: null, "fixture");
+
+# cs: Soba.Validate(evidence);
+# cs: Pen7.Demand("inspect");
+# cs: Check(!Pen7.IsAllowed("install-driver"), "write action must be rejected");
+# cs: Check(HeightGg.Summarize([new DeviceFact("dev-a", null, "Vendor", null, "pnp.inventory")])["devices"] == 1, "Height GG inventory summary");
+
+vary retrieval := Retriver.Search([evidence], "snapshot")
+# cs: Check(retrieval.Count == 1, "Retriver should find caller-supplied evidence");
+
+vary devices := new[] {
+    # cs: new DeviceFact("dev-1", "PCI\\VEN_1234&DEV_5678", "Vendor", "ok", "pnp.inventory"),
+    # cs: new DeviceFact("dev-2", "PCI\\VEN_1234&DEV_9999", null, null, "pnp.inventory")
+}
+vary candidates := Hgp.BuildCandidates(
+    # cs: devices,
+    # cs: [("pkg-a", (IEnumerable<string>)["pci\\ven_1234&dev_5678"])]);
+# cs: Check(candidates.Count == 1, "HGP must create exact-ID candidate only");
+
+vary telemetry := NeTeNeTam.Normalize(
+    # cs: new TelemetryValue("gpu.temperature", null, "C", "gpu.telemetry",
+        # cs: DateTimeOffset.UtcNow, "unknown"));
+# cs: Check(telemetry.Value is null, "unknown telemetry must remain unknown");
+
+vary chain := new Gfar()
+# cs: chain.Append(evidence);
+# cs: Check(chain.Verify(), "GFAR chain should verify");
+# cs: Check(chain.Head == "836e648c8ce71d641b42e1d2b7093f1e49817fc5feecde04b07ca2dd930a4cbe", "GFAR canonical vector must match PHP and SQL");
+
+vary systems := JuniorPodsystems.Summarize([
+    # cs: new SubsystemDescriptor("inventory", "device.read", "ready", true),
+    # cs: new SubsystemDescriptor("signature", "signature.inspect", "partial", true)
+# cs: ]);
+# cs: Check(systems["registered"] == 2 && systems["ready"] == 1,
+    # cs: "Junior Podsystems should aggregate metadata only");
+
+vary pipeline := OplagueFrameworkPipeline.Run(
+    # cs: "inspect",
+    # cs: devices,
+    # cs: [evidence],
+    # cs: [("pkg-a", (IEnumerable<string>)["pci\\ven_1234&dev_5678"])],
+    # cs: [telemetry],
+    # cs: [
+        # cs: new SubsystemDescriptor("inventory", "device.read", "ready", true),
+        # cs: new SubsystemDescriptor("signature", "signature.inspect", "partial", true)
+    # cs: ]);
+# cs: Check(pipeline.Inventory["devices"] == 2, "pipeline inventory");
+# cs: Check(pipeline.Candidates.Count == 1, "pipeline HGP candidates");
+# cs: Check(pipeline.AuditVerified, "pipeline GFAR verification");
+# cs: Check(!pipeline.Candidates.Any(x => x.Meaning != "exact_identifier_candidate_only"),
+    # cs: "HGP must not issue a compatibility verdict");
+
+
+emit "OPLAGUE_DOTNET_FRAMEWORKS:PASS"

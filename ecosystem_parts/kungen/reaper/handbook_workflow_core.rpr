@@ -1,0 +1,54 @@
+# Kungen handbook workflow support core.
+# This adds bounded offline-reader support, not a separate Reaper app or runtime.
+# Curriculum, safety notes and source provenance remain canonical content.
+import "../reaper-ops/handbook_integrity.rpr" as handbook
+import "../reaper-ops/training_load_governor.rpr" as training
+
+export craft workflow_identity() {
+    yield {
+        "schema": "kungen.handbook-workflow-core.v1",
+        "scope": "offline handbook navigation, integrity and learning plans",
+        "content_owner": "Kungen handbook corpus",
+        "certification_authority": false,
+        "new_application_created": false
+    }
+}
+
+export craft reader_admission(content_index_ready, offline_store_ready, accessibility_ready) {
+    when kind(content_index_ready) != "boolean" or kind(offline_store_ready) != "boolean" or kind(accessibility_ready) != "boolean" {
+        yield "deny-invalid-reader-state"
+    }
+    when not offline_store_ready { yield "blocked-offline-content-store" }
+    when not content_index_ready { yield "blocked-handbook-index" }
+    when not accessibility_ready { yield "blocked-accessibility-preferences" }
+    yield "allow-offline-reader-workflow"
+}
+
+export craft content_review_report(entries, sources, assets, curriculum) {
+    make content := handbook["audit_handbook"](entries, sources, assets)
+    make progression := handbook["validate_curriculum"](curriculum)
+    yield {
+        "schema": "kungen.content-review.v1",
+        "handbook": content,
+        "curriculum": progression,
+        "review_ready": content["status"] and progression["references_valid"]
+    }
+}
+
+export craft drill_admission(drill) {
+    yield training["kungen_drill_admission"](drill)
+}
+
+export craft session_plan(drills) {
+    yield training["kungen_plan_session"](drills)
+}
+
+export craft progress_record_decision(instructor_reviewed, learner_consented, official_rank_claim) {
+    when kind(instructor_reviewed) != "boolean" or kind(learner_consented) != "boolean" or kind(official_rank_claim) != "boolean" {
+        yield "deny-invalid-progress-record"
+    }
+    when not learner_consented { yield "deny-learner-consent" }
+    when official_rank_claim { yield "deny-certification-or-rank-claim" }
+    when not instructor_reviewed { yield "store-as-unreviewed-learning-note" }
+    yield "store-instructor-reviewed-learning-record"
+}

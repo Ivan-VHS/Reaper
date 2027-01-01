@@ -1,0 +1,61 @@
+# DAK Resource Orchestrator v1 admission policy.
+# The C# host adapter may plan/cache/archive only after bounded input and
+# capability conditions are satisfied. This is policy, not kernel memory management.
+
+export craft resource_budget_valid(budget) {
+    when kind(budget) != "list" or size(budget) != 2 { yield false }
+    yield kind(budget[0]) == "number" and budget[0] > 0 and
+        kind(budget[1]) == "number" and budget[1] > 0
+}
+
+export craft choice_candidate_valid(candidate) {
+    when kind(candidate) != "list" or size(candidate) != 6 { yield false }
+    yield kind(candidate[0]) == "text" and candidate[0] != "" and
+        kind(candidate[1]) == "number" and candidate[1] >= 0 and candidate[1] <= 3 and
+        kind(candidate[2]) == "number" and candidate[2] > 0 and
+        kind(candidate[3]) == "number" and candidate[3] > 0 and
+        kind(candidate[4]) == "number" and candidate[4] >= 0 and
+        kind(candidate[5]) == "number" and candidate[5] > 0
+}
+
+export craft choice_admission(candidate, budget) {
+    when not choice_candidate_valid(candidate) or not resource_budget_valid(budget) {
+        yield "deny-invalid-input"
+    }
+    when candidate[2] > budget[0] or candidate[3] > budget[1] {
+        yield "defer-resource-budget"
+    }
+    yield "admit-plan-only"
+}
+
+export craft memory_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 3 { yield false }
+    yield kind(sample[0]) == "number" and sample[0] > 0 and
+        kind(sample[1]) == "number" and sample[1] >= 0 and
+        kind(sample[2]) == "number" and sample[2] >= sample[1]
+}
+
+export craft memory_wave_admission(sample, current_state) {
+    when not memory_sample_valid(sample) or current_state < 0 or current_state > 2 {
+        yield "deny-invalid-memory-sample"
+    }
+    yield "admit-host-cache-policy-only"
+}
+
+export craft has_grant(grants, wanted) {
+    each grant in grants {
+        when grant == wanted { yield true }
+    }
+    yield false
+}
+
+export craft operation_capability_valid(operation, grants) {
+    when kind(operation) != "text" or kind(grants) != "list" { yield false }
+    when operation == "task.plan" { yield has_grant(grants, "task.plan") }
+    when operation == "memory.cache" { yield has_grant(grants, "memory.cache.manage") }
+    when operation == "snapshot.archive" { yield has_grant(grants, "snapshot.archive.write") }
+    when operation == "storage.read" { yield has_grant(grants, "storage.read") }
+    when operation == "file.regenerate" { yield has_grant(grants, "file.regenerate.write") }
+    when operation == "stream.replay" { yield has_grant(grants, "stream.replay.read") }
+    yield false
+}

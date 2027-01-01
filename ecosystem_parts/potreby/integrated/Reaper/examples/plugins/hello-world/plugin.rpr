@@ -1,0 +1,29 @@
+# Converted from Python: integrated/Reaper/examples/plugins/hello-world/plugin.py
+# Target language: Reaper (.rpr)
+
+# Example Reaper extension. Run only after reviewing and trusting this file.
+# class HelloWorld
+craft HelloWorld____init__(self, host_api) {
+    # py-assign: self.host_api = host_api
+    vary _tmp_assign := host_api
+}
+
+craft HelloWorld__on_load(self, context) {
+    make _ := self["host_api"]["log"]("loaded by " ++ text(context["host_id"]))
+}
+
+craft HelloWorld__run(self, operation, arguments) {
+    yield {"plugin": "hello-world", "operation": operation, "message": str(arguments["get"]("message", "Hello from Reaper"))[slice_range(0, 500)]}
+}
+
+craft HelloWorld__on_event(self, event, payload) {
+    yield {"received": event, "keys": sorted(payload["keys"]())}
+}
+
+craft HelloWorld__on_unload(self, context) {
+    make _ := self["host_api"]["log"]("unloaded")
+}
+
+craft create_plugin(host_api) {
+    yield HelloWorld(host_api)
+}

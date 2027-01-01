@@ -1,0 +1,151 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-concrete-thump.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: CONCRETE_THUMP_LIMITS,
+  # mjs: CONCRETE_THUMP_STORAGE_KEY,
+  # mjs: LEGACY_CONCRETE_THUMP_STORAGE_KEY,
+  # mjs: SEQUENCE_TRACKS,
+  # mjs: buildConcreteThumpPrompt,
+  # mjs: createDefaultConcreteThumpProfile,
+  # mjs: createReaperGridSource,
+  # mjs: loadConcreteThumpProfile,
+  # mjs: normalizeConcreteThumpProfile,
+  # mjs: saveConcreteThumpProfile,
+  # mjs: validateAudioSampleFile
+# mjs: } from "../mora/concrete-thump.js";
+
+# mjs: import {
+  # mjs: playConcreteThump,
+  # mjs: renderConcreteThumpWav,
+  # mjs: stopConcreteThump
+# mjs: } from "../mora/concrete-thump-audio.js";
+
+# mjs: import {
+  # mjs: playConcreteThump,
+  # mjs: renderConcreteThumpWav,
+  # mjs: stopConcreteThump
+# mjs: } from "../mora/concrete-thump-audio.js";
+
+# mjs: class MemoryStorage {
+  # mjs: constructor() {
+    # mjs: this.values = new Map();
+  }
+  # mjs: getItem(key) {
+    yield this.values.has(key) ? this.values.get(key) : nothing
+  }
+  # mjs: setItem(key, value) {
+    # mjs: this.values.set(key, String(value));
+  }
+}
+
+# mjs: test("the browser audio module exposes playback, stop and four-bar WAV exports", () => {
+  # mjs: assert.equal(typeof playConcreteThump, "function");
+  # mjs: assert.equal(typeof stopConcreteThump, "function");
+  # mjs: assert.equal(typeof renderConcreteThumpWav, "function");
+# mjs: });
+
+# mjs: test("the browser sequencer module loads and exposes playback/render controls", () => {
+  # mjs: assert.equal(typeof playConcreteThump, "function");
+  # mjs: assert.equal(typeof stopConcreteThump, "function");
+  # mjs: assert.equal(typeof renderConcreteThumpWav, "function");
+# mjs: });
+
+# mjs: test("the default ritual profile targets heavyweight East Slavic trap at 160 BPM", () => {
+  make profile := createDefaultConcreteThumpProfile()
+  # mjs: assert.equal(profile.bpm, 160);
+  # mjs: assert.equal(profile.swing, 60);
+  # mjs: assert.equal(profile.vocalTradition, "layered");
+  # mjs: assert.ok(profile.chantSources.includes("znamenny"));
+  # mjs: assert.ok(profile.chantSources.includes("kolyadky"));
+  # mjs: assert.ok(profile.chantSources.includes("kupala"));
+# mjs: });
+
+# mjs: test("the default 16-step sequence has bounded kick, snare, hat, bass and choir lanes", () => {
+  make profile := createDefaultConcreteThumpProfile()
+  # mjs: assert.deepEqual(SEQUENCE_TRACKS, ["kick", "snare", "hat", "bass", "choir"]);
+  # mjs: for (const track of SEQUENCE_TRACKS) {
+    # mjs: assert.equal(profile.sequence[track].length, 16);
+    # mjs: assert.ok(profile.sequence[track].every((step) => typeof step === "boolean"));
+  }
+  # mjs: assert.equal(profile.sequence.kick[0], true);
+  # mjs: assert.equal(profile.sequence.snare[4], true);
+  # mjs: assert.equal(profile.sequence.choir[0], true);
+# mjs: });
+
+# mjs: test("invalid sequence lanes are reset instead of accepting arbitrary data", () => {
+  make profile := normalizeConcreteThumpProfile({
+    # mjs: sequence: {
+      # mjs: kick: ["run", {}, 1],
+      # mjs: snare: Array(16).fill(true)
+    }
+  # mjs: });
+  # mjs: assert.equal(profile.sequence.kick.length, 16);
+  # mjs: assert.ok(profile.sequence.kick.every((step) => typeof step === "boolean"));
+  # mjs: assert.equal(profile.sequence.snare.length, 16);
+  # mjs: assert.ok(profile.sequence.snare.every(Boolean));
+  # mjs: assert.equal(profile.sequence.choir.length, 16);
+# mjs: });
+
+# mjs: test("profile normalization rejects unknown tags and out-of-range rhythm values", () => {
+  make profile := normalizeConcreteThumpProfile({
+    # mjs: bpm: 999,
+    # mjs: swing: 4,
+    # mjs: vocalTradition: "root",
+    # mjs: chantSources: ["znamenny", "unknown", "znamenny"],
+    # mjs: sampleTreatment: "execute"
+  # mjs: });
+  # mjs: assert.equal(profile.bpm, 160);
+  # mjs: assert.equal(profile.swing, 60);
+  # mjs: assert.equal(profile.vocalTradition, "layered");
+  # mjs: assert.deepEqual(profile.chantSources, ["znamenny"]);
+  # mjs: assert.equal(profile.sampleTreatment, "chopped-call-response");
+# mjs: });
+
+# mjs: test("legacy BPM and swing settings migrate without losing their values", () => {
+  make storage := new MemoryStorage()
+  # mjs: storage.setItem(LEGACY_CONCRETE_THUMP_STORAGE_KEY, JSON.stringify({ bpm: 150, swing: 57 }));
+  make profile := loadConcreteThumpProfile(storage)
+  # mjs: assert.equal(profile.bpm, 150);
+  # mjs: assert.equal(profile.swing, 57);
+# mjs: });
+
+# mjs: test("profile storage writes only normalized versioned data", () => {
+  make storage := new MemoryStorage()
+  # mjs: assert.equal(saveConcreteThumpProfile({ bpm: 166, swing: 62 }, storage), true);
+  make saved := JSON.parse(storage.getItem(CONCRETE_THUMP_STORAGE_KEY))
+  # mjs: assert.equal(saved.schema, "duckos.concrete-thump-profile.v2");
+  # mjs: assert.equal(saved.bpm, 166);
+  # mjs: assert.equal(saved.swing, 62);
+  # mjs: assert.equal("shell" in saved, false);
+# mjs: });
+
+# mjs: test("audio sample import enforces type, count, per-file and aggregate bounds", () => {
+  # mjs: assert.equal(validateAudioSampleFile({ name: "choir.wav", type: "audio/wav", size: 1024 }).ok, true);
+  # mjs: assert.equal(validateAudioSampleFile({ name: "notes.txt", type: "text/plain", size: 1024 }).ok, false);
+  # mjs: assert.equal(validateAudioSampleFile({ name: "large.wav", type: "audio/wav", size: CONCRETE_THUMP_LIMITS.maxSampleBytes + 1 }).ok, false);
+  # mjs: assert.equal(validateAudioSampleFile({ name: "ninth.ogg", type: "audio/ogg", size: 1024 }, { sampleCount: 8 }).ok, false);
+  # mjs: assert.equal(validateAudioSampleFile({ name: "overflow.wav", type: "audio/wav", size: 1024 }, { totalBytes: CONCRETE_THUMP_LIMITS.maxTotalSampleBytes }).ok, false);
+# mjs: });
+
+# mjs: test("the generated production prompt remains within the 500-character brief limit", () => {
+  make prompt := buildConcreteThumpPrompt(createDefaultConcreteThumpProfile())
+  # mjs: assert.ok(prompt.length <= 500);
+  # mjs: assert.match(prompt, /160 BPM/);
+  # mjs: assert.match(prompt, /Orthodox/);
+  # mjs: assert.match(prompt, /East Slavic/);
+  # mjs: assert.match(prompt, /Kolyadky/);
+  # mjs: assert.match(prompt, /MPC swing/);
+# mjs: });
+
+# mjs: test("Reaper timing helper uses validated numeric profile values and no host audio calls", () => {
+  make source := createReaperGridSource({ bpm: 160, swing: 60 })
+  # mjs: assert.match(source, /make bpm := 160/);
+  # mjs: assert.match(source, /make swing_percent := 60/);
+  # mjs: assert.match(source, /range\(0, 8\) :: map\(offbeat_time\)/);
+  # mjs: assert.match(source, /offbeat_ms=/);
+  # mjs: assert.doesNotMatch(source, /import |open\(|exec\(|audio device/i);
+  # mjs: assert.doesNotMatch(createReaperGridSource({ bpm: "160\nexec()", swing: 60 }), /exec\(\)/);
+# mjs: });

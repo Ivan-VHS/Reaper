@@ -1,0 +1,23 @@
+# DAK Resource Orchestrator v1 policy conformance.
+# Reference-policy tests only; no host or kernel operation is invoked.
+import "policy/specs/system/resource_orchestrator.rpr" as resource
+
+make budget := [4, 4096]
+make valid_choice := ["interactive", 2, 2, 2048, 1, 1]
+make oversized_choice := ["large", 1, 5, 8192, 0, 2]
+assert(resource["resource_budget_valid"](budget), "positive resource budget is accepted")
+assert(resource["choice_admission"](valid_choice, budget) == "admit-plan-only", "fitting choice is admitted as a plan")
+assert(resource["choice_admission"](oversized_choice, budget) == "defer-resource-budget", "oversized choice is deferred")
+assert(resource["choice_admission"](["bad", 1, 0, 20, 0, 3], budget) == "deny-invalid-input", "invalid choice is denied")
+
+make good_memory := [1, 700, 1000]
+make bad_memory := [2, 1100, 1000]
+assert(resource["memory_sample_valid"](good_memory), "bounded memory sample is accepted")
+assert(not resource["memory_sample_valid"](bad_memory), "used memory greater than total is rejected")
+assert(resource["memory_wave_admission"](good_memory, 0) == "admit-host-cache-policy-only", "memory wave remains host-cache policy only")
+
+make grants := ["task.plan", "snapshot.archive.write", "storage.read"]
+assert(resource["operation_capability_valid"]("task.plan", grants), "explicit task capability is accepted")
+assert(resource["operation_capability_valid"]("snapshot.archive", grants), "explicit archive capability is accepted")
+assert(not resource["operation_capability_valid"]("file.regenerate", grants), "missing file-regeneration capability is denied")
+assert(not resource["operation_capability_valid"]("kernel.memory.map", grants), "unknown privileged operation is denied")

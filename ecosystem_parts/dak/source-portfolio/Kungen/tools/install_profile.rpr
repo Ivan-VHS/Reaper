@@ -1,0 +1,100 @@
+# Converted from Python: source-portfolio/Kungen/tools/install_profile.py
+# Target language: Reaper (.rpr)
+
+# Named Kungen installation profiles built on the existing IVHS package engine.
+#
+# This is a thin profile resolver, not a second package manager. It reuses the
+# repository's canonical catalog, dependency checks, installer, and verification.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANAGER_DIR := (ROOT / ".ivhs-package-manager")
+make PROFILE_FILE := (MANAGER_DIR / "profiles.v1.json")
+if (not (str(MANAGER_DIR) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(MANAGER_DIR))
+}
+# py-try
+# py-import: from installer import InstallerError, install, load_catalog, package_map, resolve_selection
+# py-except ImportError
+# py-stmt: raise RuntimeError(f'cannot load the canonical IVHS package installer: {error}') from error
+# class ProfileError(ValueError)
+# Invalid named installation profile.
+craft load_profiles() {
+    # py-try
+    make data := json["loads"](PROFILE_FILE["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ProfileError(f'cannot read profile catalog: {error}') from error
+    if ((not isinstance(data, dict)) or (data["get"]("schema_version") != 1)) {
+        # py-stmt: raise ProfileError('unsupported installation profile schema')
+    }
+    if ((data["get"]("repository") != "Ivan-VHS/Kungen") or (not isinstance(data["get"]("profiles"), list))) {
+        # py-stmt: raise ProfileError('profile catalog belongs to a different repository')
+    }
+    make profiles := {}
+    each item in data["profiles"] {
+        if ((not isinstance(item, dict)) or (set(item) != ["id", "name", "description", "packages"])) {
+            # py-stmt: raise ProfileError('malformed profile record')
+        }
+        make profile_id := item["id"]
+        make packages := item["packages"]
+        if ((not isinstance(profile_id, str)) or (not profile_id) or (not isinstance(packages, list)) or (not packages) or any("(not isinstance(value, str) or not value for value in packages)")) {
+            # py-stmt: raise ProfileError('profile id and package list must be non-empty')
+        }
+        if ((profile_id in profiles) or (len(set(packages)) != len(packages))) {
+            # py-stmt: raise ProfileError('duplicate profile id or package')
+        }
+        # py-assign: profiles[profile_id] = item
+        vary _tmp_assign := item
+    }
+    yield profiles
+}
+
+craft plan_profile(profile_id) {
+    make profiles := load_profiles()
+    if (not (profile_id in profiles)) {
+        # py-stmt: raise ProfileError(f'unknown profile: {profile_id}')
+    }
+    make catalog := load_catalog()
+    make ordered := resolve_selection(profiles[profile_id]["packages"], package_map(catalog))
+    yield {"profile": profile_id, "name": profiles[profile_id]["name"], "install_order": ordered, "builds_or_copies_only": true, "applications_launched": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("action", ["list", "plan", "install"])
+    make _ := parser["add_argument"]("profile", "?")
+    make _ := parser["add_argument"]("--target", Path, (Path["home"]() / "Applications"))
+    make args := parser["parse_args"](argv)
+    # py-try
+    make profiles := load_profiles()
+    if (args["action"] == "list") {
+        each item in profiles["values"]() {
+            emit text(item["id"]) ++ " " ++ text(item["name"]) ++ " — " ++ text(item["description"])
+        }
+        yield 0
+    }
+    if (not args["profile"]) {
+        make _ := parser["error"]("plan and install require a profile id")
+    }
+    make plan := plan_profile(args["profile"])
+    if (args["action"] == "plan") {
+        emit json["dumps"](plan, false, 2)
+        yield 0
+    }
+    make catalog := load_catalog()
+    make _ := install(plan["install_order"], args["target"], catalog)
+    emit "Installed profile " ++ text(args["profile"]) ++ " to " ++ text(args["target"])
+    emit "Installed applications were not launched."
+    yield 0
+    # py-except (ProfileError, InstallerError, OSError)
+    emit "kungen-profile-installer: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

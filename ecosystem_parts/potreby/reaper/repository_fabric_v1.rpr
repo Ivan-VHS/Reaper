@@ -1,0 +1,63 @@
+# Potreby Game Policy Repository Fabric v1
+# Reaper-side inventory adapter. Size and signatures are intentionally unmeasured.
+# Domain execution remains owned by Potreby.
+import "stdlib/repository_fabric.rpr" as fabric
+
+export craft potreby_repository_fabric_profile() {
+    make components := [
+    {
+        "id": "combat-simulation-v1",
+        "path": "reaper/combat_simulation_v1.rpr",
+        "domain": "game",
+        "owner": "Potreby",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["linux-x86_64"],
+        "description": "Reaper combat-policy contract for the native 60 Hz simulation.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "presentation-contracts",
+        "path": "reaper/presentation_contracts.rpr",
+        "domain": "game",
+        "owner": "Potreby",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["linux-x86_64"],
+        "description": "Presentation and game-state policy contract.",
+        "docs_ref": "README.md"
+    }
+    ]
+    make summary := fabric["registry_summary"](components)
+    when summary[0] != "ok" { yield summary }
+    make nodes := fabric["node_profile"](components)
+    when nodes[0] != "ok" { yield nodes }
+    make bundles := fabric["bundle_plan"](components)
+    when bundles[0] != "ok" { yield bundles }
+    yield ["ok", {
+        "schema": "reaper.domain-fabric-profile.v1",
+        "repository": "Potreby",
+        "domain": "game",
+        "scope": "Reaper-side combat and presentation contracts; the native game simulation remains C++20-owned.",
+        "registry": summary[1],
+        "node_profile": nodes[1],
+        "bundle_plan": bundles[1],
+        "source_measurements": "host_adapter_required",
+        "native_implementation_moved": false,
+        "source_mutation_performed": false
+    }]
+}

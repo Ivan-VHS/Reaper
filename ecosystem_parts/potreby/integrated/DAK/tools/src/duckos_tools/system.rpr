@@ -1,0 +1,467 @@
+# Converted from Python: integrated/DAK/tools/src/duckos_tools/system.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import errno
+# py-import: import fnmatch
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import selectors
+# py-import: import struct
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make _SECRET_NAME := re["compile"]("(?:PASS(?:WORD|WD)?|TOKEN|SECRET|API[_-]?KEY|PRIVATE[_-]?KEY|CREDENTIAL|AUTH)", re["IGNORECASE"])
+craft _proc_file(name) {
+    make path := (Path("/proc") / name)
+    # py-try
+    yield path["read_text"]("utf-8", "replace")
+    # py-except OSError
+    # py-stmt: raise RuntimeError(f'не удалось прочитать {path}: {error}') from error
+}
+
+craft _cpu_ticks() {
+    make first := _proc_file("stat")["splitlines"]()[0]["split"]()
+    if ((not first) or (first[0] != "cpu")) {
+        # py-stmt: raise RuntimeError('/proc/stat не содержит общей строки cpu')
+    }
+    make values := "[int(value) for value in first[1:]]"
+    make total := sum(values)
+    make idle := (values[3] + pick((len(values) > 4), values[4], 0))
+    yield [total, idle]
+}
+
+craft _memory_values() {
+    make values := {}
+    each line in _proc_file("meminfo")["splitlines"]() {
+        if (not (":" in line)) {
+            continue
+        }
+        # py-assign: key, raw = line.split(':', 1)
+        vary _tmp_assign := line["split"](":", 1)
+        make key := _tmp_assign[0]
+        make raw := _tmp_assign[1]
+        make match_py := re["search"]("\\d+", raw)
+        if match_py {
+            # py-assign: values[key] = int(match.group()) * 1024
+            change _tmp_assign := (int(match_py["group"]()) * 1024)
+        }
+    }
+    yield values
+}
+
+craft _interrupt_total() {
+    each line in _proc_file("stat")["splitlines"]() {
+        if line["startswith"]("intr ") {
+            make fields := line["split"]()
+            yield int(fields[1])
+        }
+    }
+    # py-stmt: raise RuntimeError('/proc/stat не содержит счётчик intr')
+}
+
+craft _format_bytes(value) {
+    vary amount := float(value)
+    each unit in ["B", "KiB", "MiB", "GiB", "TiB"] {
+        if ((amount < 1024) or (unit == "TiB")) {
+            yield text(amount) ++ " " ++ text(unit)
+        }
+        change amount := (amount / 1024)
+    }
+    yield text(amount) ++ " TiB"
+}
+
+craft _paint(value, level, warning, danger) {
+    if ((not sys["stdout"]["isatty"]()) or os["environ"]["get"]("NO_COLOR")) {
+        yield value
+    }
+    make color := pick((level < warning), "32", pick((level < danger), "33", "31"))
+    yield "[" ++ text(color) ++ "m" ++ text(value) ++ "[0m"
+}
+
+craft sysmon_pulse(interval, once) {
+    if (interval <= 0) {
+        # py-stmt: raise ValueError('интервал должен быть больше нуля')
+    }
+    vary previous_cpu := _cpu_ticks()
+    vary previous_interrupts := _interrupt_total()
+    while true {
+        make _ := time["sleep"](interval)
+        make current_cpu := _cpu_ticks()
+        make current_interrupts := _interrupt_total()
+        make total_delta := (current_cpu[0] - previous_cpu[0])
+        make idle_delta := (current_cpu[1] - previous_cpu[1])
+        make cpu := pick((total_delta <= 0), 0.0, ((100.0 * (total_delta - idle_delta)) / total_delta))
+        make memory := _memory_values()
+        make total_memory := memory["get"]("MemTotal", 0)
+        make available := memory["get"]("MemAvailable", memory["get"]("MemFree", 0))
+        make used_memory := max(0, (total_memory - available))
+        make total_swap := memory["get"]("SwapTotal", 0)
+        make free_swap := memory["get"]("SwapFree", 0)
+        make used_swap := max(0, (total_swap - free_swap))
+        make irq_rate := (max(0, (current_interrupts - previous_interrupts)) / interval)
+        make ram_percent := pick((not total_memory), 0, ((100 * used_memory) / total_memory))
+        make swap_percent := pick((not total_swap), 0, ((100 * used_swap) / total_swap))
+        emit "CPU " ++ text(_paint(text(cpu) ++ "%", cpu)) ++ "  RAM " ++ text(_paint(text(_format_bytes(used_memory)) ++ " / " ++ text(_format_bytes(total_memory)), ram_percent)) ++ "  SWAP " ++ text(_paint(text(_format_bytes(used_swap)) ++ " / " ++ text(_format_bytes(total_swap)), swap_percent)) ++ "  IRQ " ++ text(irq_rate) ++ "/s"
+        change previous_cpu := current_cpu
+        change previous_interrupts := current_interrupts
+        if once {
+            yield nothing
+        }
+    }
+}
+
+craft fd_watch(pid, kind, interval) {
+    if (pid <= 0) {
+        # py-stmt: raise ValueError('PID должен быть положительным')
+    }
+    if (interval <= 0) {
+        # py-stmt: raise ValueError('интервал должен быть больше нуля')
+    }
+    make fd_dir := ((Path("/proc") / str(pid)) / "fd")
+    if (not fd_dir["is_dir"]()) {
+        # py-stmt: raise RuntimeError(f'процесс {pid} не найден или недоступен')
+    }
+    vary previous := {}
+    emit "Наблюдение за " ++ text(fd_dir) ++ "; Ctrl+C для остановки"
+    while true {
+        make current := {}
+        # py-try
+        make entries := list(fd_dir["iterdir"]())
+        # py-except OSError
+        # py-stmt: raise RuntimeError(f'процесс завершился или FD недоступны: {error}') from error
+        each entry in entries {
+            # py-try
+            make target := os["readlink"](entry)
+            # py-except OSError
+            continue
+            make category := pick(target["startswith"]("socket:["), "socket", pick(target["startswith"]("pipe:["), "pipe", "file"))
+            if ((kind == "all") or (category == kind)) {
+                # py-assign: current[entry.name] = f'{category:6} {target}'
+                vary _tmp_assign := text(category) ++ " " ++ text(target)
+            }
+        }
+        each descriptor in sorted((current["keys"]() - previous["keys"]()), int) {
+            emit "+ fd " ++ text(descriptor) ++ ": " ++ text(current[descriptor])
+        }
+        each descriptor in sorted((previous["keys"]() - current["keys"]()), int) {
+            emit "- fd " ++ text(descriptor) ++ ": " ++ text(previous[descriptor])
+        }
+        change previous := current
+        make _ := time["sleep"](interval)
+    }
+}
+
+craft _redact_arguments(arguments) {
+    make result := []
+    vary hide_next := false
+    each argument in arguments {
+        if hide_next {
+            make _ := result["append"]("[REDACTED]")
+            change hide_next := false
+            continue
+        }
+        if (argument["startswith"]("-") and ("=" in argument)) {
+            # py-assign: name, _value = argument.split('=', 1)
+            vary _tmp_assign := argument["split"]("=", 1)
+            make name := _tmp_assign[0]
+            make _value := _tmp_assign[1]
+            if _SECRET_NAME["search"](name) {
+                make _ := result["append"](text(name) ++ "=[REDACTED]")
+                continue
+            }
+        }
+        if (argument["startswith"]("-") and _SECRET_NAME["search"](argument)) {
+            make _ := result["append"](argument)
+            change hide_next := true
+        } else {
+            make _ := result["append"](argument)
+        }
+    }
+    yield result
+}
+
+craft proc_env_dump(pid) {
+    if (pid <= 0) {
+        # py-stmt: raise ValueError('PID должен быть положительным')
+    }
+    make root := (Path("/proc") / str(pid))
+    # py-try
+    make raw_cmdline := (root / "cmdline")["read_bytes"]()
+    make raw_environment := (root / "environ")["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise RuntimeError(f'процесс {pid} недоступен: {error}') from error
+    make arguments := "[part.decode('utf-8', 'replace') for part in raw_cmdline.split(b'\\x00') if part]"
+    make environment := {}
+    each entry in raw_environment["split"]("b'\\x00'") {
+        if ((not entry) or (not ("b'='" in entry))) {
+            continue
+        }
+        # py-assign: key_raw, value_raw = entry.split(b'=', 1)
+        vary _tmp_assign := entry["split"]("b'='", 1)
+        make key_raw := _tmp_assign[0]
+        make value_raw := _tmp_assign[1]
+        make key := key_raw["decode"]("utf-8", "replace")
+        make value := value_raw["decode"]("utf-8", "replace")
+        # py-assign: environment[key] = '[REDACTED]' if _SECRET_NAME.search(key) else value
+        change _tmp_assign := pick(_SECRET_NAME["search"](key), "[REDACTED]", value)
+    }
+    make payload := {"pid": pid, "cmdline": _redact_arguments(arguments), "environment": dict(sorted(environment["items"]())), "redaction": "heuristic; review before sharing"}
+    emit json["dumps"](payload, false, 2)
+}
+
+craft mount_audit() {
+    make lines := _proc_file("self/mountinfo")["splitlines"]()
+    emit text("ТОЧКА МОНТИРОВАНИЯ") ++ " " ++ text("FS") ++ " " ++ text("NOEXEC") ++ " " ++ text("NOSUID") ++ " " ++ text("NODEV")
+    vary findings := 0
+    each line in lines {
+        make fields := line["split"]()
+        if ((len(fields) < 10) or (not ("-" in fields))) {
+            continue
+        }
+        make separator := fields["index"]("-")
+        make mount_point := fields[4]["replace"]("\\040", " ")
+        make options := set(fields[5]["split"](","))
+        if ((separator + 3) < len(fields)) {
+            make _ := options["update"](fields[(separator + 3)]["split"](","))
+        }
+        make fs_type := fields[(separator + 1)]
+        make flags := "[flag in options for flag in ('noexec', 'nosuid', 'nodev')]"
+        change findings := (findings + 1)
+        emit (text(mount_point[slice_range(0, 44)]) ++ " " ++ text(fs_type[slice_range(0, 12)]) ++ " " + " "["join"]("(f\"{('yes' if flag else 'no'):8}\" for flag in flags)"))
+    }
+    if (not findings) {
+        emit "Точки монтирования не найдены."
+    }
+}
+
+craft oom_score_map(limit) {
+    if (limit < 1) {
+        # py-stmt: raise ValueError('limit должен быть не меньше 1')
+    }
+    make rows := []
+    each process in Path("/proc")["iterdir"]() {
+        if (not process["name"]["isdigit"]()) {
+            continue
+        }
+        # py-try
+        make score := int((process / "oom_score")["read_text"]()["strip"]())
+        make adjustment := int((process / "oom_score_adj")["read_text"]()["strip"]())
+        make status := (process / "comm")["read_text"]("utf-8", "replace")["strip"]()
+        # py-except (OSError, ValueError)
+        continue
+        make _ := rows["append"]([score, adjustment, int(process["name"]), status])
+    }
+    emit text("PID") ++ " " ++ text("SCORE") ++ " " ++ text("ADJ") ++ "  PROCESS"
+    each _item in sorted(rows, true)[slice_range(0, limit)] {
+        emit text(pid) ++ " " ++ text(score) ++ " " ++ text(adjustment) ++ "  " ++ text(name)
+    }
+}
+
+craft irq_balance_check() {
+    make lines := _proc_file("interrupts")["splitlines"]()
+    if (not lines) {
+        # py-stmt: raise RuntimeError('/proc/interrupts пуст')
+    }
+    make cpu_columns := re["findall"]("CPU\\d+", lines[0])
+    vary totals := ([0] * len(cpu_columns))
+    vary irq_rows := 0
+    each line in lines[slice_range(1, nothing)] {
+        if (not re["match"]("^\\s*\\d+:", line)) {
+            continue
+        }
+        make fields := line["split"]()
+        make counts := []
+        each value in fields[slice_range(1, (1 + len(cpu_columns)))] {
+            # py-try
+            make _ := counts["append"](int(value))
+            # py-except ValueError
+            break
+        }
+        if (len(counts) != len(cpu_columns)) {
+            continue
+        }
+        change totals := "[old + new for old, new in zip(totals, counts)]"
+        change irq_rows := (irq_rows + 1)
+    }
+    make total := sum(totals)
+    emit "Строк IRQ: " ++ text(irq_rows) ++ "; всего зарегистрировано: " ++ text(total)
+    if (not totals) {
+        emit "Счётчики CPU не распознаны."
+        yield nothing
+    }
+    each _item in zip(cpu_columns, totals) {
+        make share := pick((not total), 0, ((100 * count) / total))
+        emit text(name) ++ ": " ++ text(count) ++ "  (" ++ text(share) ++ "%)"
+    }
+}
+
+craft clock_jitter(samples, period_ms) {
+    if (samples < 10) {
+        # py-stmt: raise ValueError('для полезной оценки нужно не менее 10 samples')
+    }
+    if (period_ms <= 0) {
+        # py-stmt: raise ValueError('period-ms должен быть больше нуля')
+    }
+    make period := (period_ms / 1000.0)
+    make deviations := []
+    vary previous := time["monotonic"]()
+    each _ in range(samples) {
+        make _ := time["sleep"](period)
+        make current := time["monotonic"]()
+        make _ := deviations["append"]((max(0.0, ((current - previous) - period)) * 1000.0))
+        change previous := current
+    }
+    make ordered := sorted(deviations)
+    craft percentile(value) {
+        make index := min((len(ordered) - 1), round(((len(ordered) - 1) * value)))
+        yield ordered[index]
+    }
+
+    emit "Период: " ++ text(period_ms) ++ " ms; samples: " ++ text(samples)
+    emit "Jitter: p50 " ++ text(percentile(0.5)) ++ " ms | p95 " ++ text(percentile(0.95)) ++ " ms | p99 " ++ text(percentile(0.99)) ++ " ms | max " ++ text(max(ordered)) ++ " ms"
+}
+
+craft entropy_gauge() {
+    # py-try
+    make available := int(Path("/proc/sys/kernel/random/entropy_avail")["read_text"]()["strip"]())
+    # py-except (OSError, ValueError)
+    # py-stmt: raise RuntimeError(f'источник entropy_avail недоступен: {error}') from error
+    emit "Доступная оценка энтропии ядра: " ++ text(available) ++ " bits"
+    emit "Это моментальный показатель пула, а не доказательство криптографической стойкости приложения."
+}
+
+craft page_size_probe() {
+    make page_size := os["sysconf"]("SC_PAGE_SIZE")
+    emit "Размер страницы: " ++ text(page_size) ++ " bytes"
+    # py-try
+    vary memory := _memory_values()
+    # py-except RuntimeError
+    change memory := {}
+    each key in ["HugePages_Total", "HugePages_Free", "Hugepagesize"] {
+        if (key in memory) {
+            make value := memory[key]
+            if (key == "Hugepagesize") {
+                emit text(key) ++ ": " ++ text((value // 1024)) ++ " KiB"
+            } else {
+                emit text(key) ++ ": " ++ text(value)
+            }
+        }
+    }
+    if (not any("(key.startswith('HugePages_') for key in memory)")) {
+        emit "HugePages: сведения отсутствуют в /proc/meminfo"
+    }
+}
+
+craft sysinfo_snapshot(output) {
+    vary memory := {}
+    # py-try
+    change memory := _memory_values()
+    # py-except RuntimeError
+    # pass
+    make snapshot := {"schema": "duckos.sysinfo.v1", "captured_at": datetime["now"](timezone["utc"])["isoformat"](), "host": {"hostname": pick(hasattr(os, "uname"), os["uname"]()["nodename"], os["environ"]["get"]("COMPUTERNAME", "unknown")), "platform": sys["platform"], "release": pick(hasattr(os, "uname"), os["uname"]()["release"], "unknown"), "machine": pick(hasattr(os, "uname"), os["uname"]()["machine"], "unknown")}, "cpu": {"logical_count": os["cpu_count"]()}, "memory": {"total_bytes": memory["get"]("MemTotal"), "available_bytes": memory["get"]("MemAvailable"), "swap_total_bytes": memory["get"]("SwapTotal"), "swap_free_bytes": memory["get"]("SwapFree")}, "page_size": pick(hasattr(os, "sysconf"), os["sysconf"]("SC_PAGE_SIZE"), nothing)}
+    make rendered := json["dumps"](snapshot, false, 2)
+    if output {
+        make destination := Path(output)
+        make _ := destination["write_text"]((rendered + "\n"), "utf-8")
+        emit "Snapshot сохранён: " ++ text(destination)
+    } else {
+        emit rendered
+    }
+}
+
+craft inotify_exec(directory, command, pattern) {
+    if (not sys["platform"]["startswith"]("linux")) {
+        # py-stmt: raise RuntimeError('inotify-exec поддерживается только на Linux')
+    }
+    if (not command) {
+        # py-stmt: raise ValueError('после -- укажите исполняемую команду')
+    }
+    make watch_path := Path(directory)["resolve"](true)
+    if (not watch_path["is_dir"]()) {
+        # py-stmt: raise ValueError('нужно указать существующий каталог')
+    }
+    make libc := ctypes["CDLL"](nothing, true)
+    make init := libc["inotify_init1"]
+    # py-assign: init.argtypes = [ctypes.c_int]
+    vary _tmp_assign := [ctypes["c_int"]]
+    # py-assign: init.restype = ctypes.c_int
+    change _tmp_assign := ctypes["c_int"]
+    make add_watch := libc["inotify_add_watch"]
+    # py-assign: add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    change _tmp_assign := [ctypes["c_int"], ctypes["c_char_p"], ctypes["c_uint32"]]
+    # py-assign: add_watch.restype = ctypes.c_int
+    change _tmp_assign := ctypes["c_int"]
+    make close_on_exec := getattr(os, "O_CLOEXEC", 0)
+    make non_blocking := getattr(os, "O_NONBLOCK", 0)
+    make fd := init(bin_op("BitOr", non_blocking, close_on_exec))
+    if (fd < 0) {
+        vary code := ctypes["get_errno"]()
+        # py-stmt: raise OSError(code, os.strerror(code))
+    }
+    make mask := bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", 256, 512), 2), 8), 64), 128), 4)
+    make watch := add_watch(fd, os["fsencode"](watch_path), mask)
+    if (watch < 0) {
+        vary code := ctypes["get_errno"]()
+        make _ := os["close"](fd)
+        # py-stmt: raise OSError(code, os.strerror(code))
+    }
+    make event_names := [[256, "created"], [512, "deleted"], [2, "modified"], [8, "written"], [64, "moved-from"], [128, "moved-to"], [4, "metadata"]]
+    emit "inotify: " ++ text(watch_path) ++ " (pattern=" ++ text(pattern) ++ "); Ctrl+C для остановки"
+    make selector := selectors["DefaultSelector"]()
+    make _ := selector["register"](fd, selectors["EVENT_READ"])
+    # py-try
+    while true {
+        each _item in selector["select"](1.0) {
+            # py-try
+            make data := os["read"](fd, 65536)
+            # py-except BlockingIOError
+            continue
+            vary offset := 0
+            while ((offset + 16) <= len(data)) {
+                # py-assign: watch_descriptor, event_mask, _cookie, name_length = struct.unpack_from('iIII', data, offset)
+                change _tmp_assign := struct["unpack_from"]("iIII", data, offset)
+                make watch_descriptor := _tmp_assign[0]
+                make event_mask := _tmp_assign[1]
+                make _cookie := _tmp_assign[2]
+                make name_length := _tmp_assign[3]
+                change offset := (offset + 16)
+                make raw_name := data[slice_range(offset, (offset + name_length))]
+                change offset := (offset + name_length)
+                make name := raw_name["split"]("b'\\x00'", 1)[0]["decode"]("utf-8", "replace")
+                if ((watch_descriptor != watch) or (not name)) {
+                    continue
+                }
+                make target := (watch_path / name)
+                if (not fnmatch["fnmatch"](name, pattern)) {
+                    continue
+                }
+                each _item in event_names {
+                    if bin_op("BitAnd", event_mask, bit) {
+                        emit text(event_name) ++ " " ++ text(target)
+                        make argv := "[part.replace('{path}', str(target)).replace('{event}', event_name) for part in command]"
+                        if (not any("('{path}' in part or '{event}' in part for part in command)")) {
+                            make _ := argv["append"](str(target))
+                        }
+                        # py-try
+                        make completed := subprocess["run"](argv, false)
+                        if completed["returncode"] {
+                            emit "Команда завершилась с кодом " ++ text(completed["returncode"])
+                        }
+                        # py-except OSError
+                        emit "Не удалось запустить команду: " ++ text(error)
+                        break
+                    }
+                }
+            }
+        }
+    }
+    # py-finally
+    make _ := selector["close"]()
+    make _ := os["close"](fd)
+}

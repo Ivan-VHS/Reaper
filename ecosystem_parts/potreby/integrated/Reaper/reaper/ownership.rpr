@@ -1,0 +1,299 @@
+# Converted from Python: integrated/Reaper/reaper/ownership.py
+# Target language: Reaper (.rpr)
+
+# Conservative ownership analysis for Reaper's currently executable resource API subset.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Literal
+# py-import: from .parser import Node
+# py-import: from .source_profile import SourceSpan, span_for_node
+make State := Literal[["live", "moved", "released", "unknown"]]
+make PRODUCERS := {"file_open": "File", "ffi_open": "Library", "pytyliki_open": "Bridge", "region_begin": "Region"}
+make BORROW_BUILTINS := ["file_read", "file_write", "ffi_bind"]
+make CONSUME_BUILTINS := {"file_close": "File", "ffi_close": "Library", "region_end": "Region"}
+# class OwnershipDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: span: SourceSpan
+make severity := "error"
+make details := nothing
+# class OwnerFact
+# py-ann: kind: str
+# py-ann: state: State
+# class OwnershipChecker
+# Analyze linear transitions of known resources without inventing new syntax.
+#
+#     Supported source forms include make/vary declarations from file_open,
+#     ffi_open, pytyliki_open or region_begin; file_read/file_write/ffi_bind
+#     are non-consuming uses; file_close/ffi_close/region_end consume owners.
+#
+craft OwnershipChecker____init__(self, filename) {
+    # py-assign: self.filename = filename
+    vary _tmp_assign := filename
+    # py-ann: self.diagnostics: list[OwnershipDiagnostic] = []
+}
+
+craft OwnershipChecker__check(self, tree) {
+    make _ := self["diagnostics"]["clear"]()
+    make _ := self["_block"](tree, {}, true)
+    yield tuple(self["diagnostics"])
+}
+
+craft OwnershipChecker___block(self, block, incoming) {
+    vary state := dict(incoming)
+    make local_owners := set()
+    each statement in (block["children"] or []) {
+        make kind := statement["kind"]
+        make children := (statement["children"] or [])
+        if (kind == "function") {
+            if children {
+                make _ := self["_block"](children[0], {}, true)
+            }
+            continue
+        }
+        if ((kind in ["declare", "register"]) and children) {
+            make name := pick((kind == "declare"), statement["value"][0], statement["value"])
+            make producer := self["_producer"](children[0])
+            if (producer != nothing) {
+                make old := state["get"](name)
+                if ((old != nothing) and (old["state"] == "live")) {
+                    make _ := self["_report"](statement, "RPR-O0005", "'" ++ text(name) ++ "' is overwritten while it still owns a " ++ text(old["kind"]))
+                }
+                # py-assign: state[name] = OwnerFact(producer, 'live')
+                vary _tmp_assign := OwnerFact(producer, "live")
+                make _ := local_owners["add"](name)
+            } else {
+                if ((children[0]["kind"] == "name") and (children[0]["value"] in state)) {
+                    vary source := children[0]["value"]
+                    vary fact := state[source]
+                    if (fact["state"] == "live") {
+                        make _ := self["_report"](statement, "RPR-O0002", "resource owner '" ++ text(source) ++ "' cannot be copied into '" ++ text(name) ++ "'; move it instead")
+                        # py-assign: state[name] = OwnerFact(fact.kind, 'unknown')
+                        vary _tmp_assign := OwnerFact(fact["kind"], "unknown")
+                    }
+                } else {
+                    make _ := self["_expression"](children[0], state)
+                }
+            }
+            continue
+        }
+        if ((kind == "change") and children) {
+            # py-assign: target, source_node = (statement.value, children[0])
+            vary _tmp_assign := [statement["value"], children[0]]
+            make target := _tmp_assign[0]
+            make source_node := _tmp_assign[1]
+            if ((source_node["kind"] == "name") and (source_node["value"] in state)) {
+                vary source := source_node["value"]
+                vary fact := state[source]
+                if (fact["state"] != "live") {
+                    make _ := self["_use_error"](statement, source, fact)
+                } else {
+                    make target_fact := state["get"](target)
+                    if ((target_fact != nothing) and (target_fact["state"] == "live") and (target != source)) {
+                        make _ := self["_report"](statement, "RPR-O0005", "'" ++ text(target) ++ "' must be released before receiving moved owner '" ++ text(source) ++ "'")
+                    }
+                    # py-assign: state[source] = OwnerFact(fact.kind, 'moved')
+                    vary _tmp_assign := OwnerFact(fact["kind"], "moved")
+                    # py-assign: state[target] = OwnerFact(fact.kind, 'live')
+                    vary _tmp_assign := OwnerFact(fact["kind"], "live")
+                    make _ := local_owners["add"](target)
+                }
+            } else {
+                make _ := self["_expression"](source_node, state)
+            }
+            continue
+        }
+        if ((kind == "when") and (len(children) >= 2)) {
+            make _ := self["_expression"](children[0], state)
+            vary before := dict(state)
+            make then_state := self["_block"](children[1], before)
+            make else_state := pick((len(children) >= 3), self["_block"](children[2], before), before)
+            change state := self["_merge"](statement, before, then_state, else_state)
+            continue
+        }
+        if ((kind in ["while", "each"]) and (len(children) >= 2)) {
+            make _ := self["_expression"](children[0], state)
+            vary before := dict(state)
+            make body_state := self["_block"](children[1], before)
+            if (body_state != before) {
+                make _ := self["_report"](statement, "RPR-O0008", "loop changes resource ownership across iterations; move or release it outside the loop")
+                change state := self["_merge"](statement, before, body_state, before)
+            }
+            continue
+        }
+        if ((kind == "yield") and children) {
+            make value := children[0]
+            if ((value["kind"] == "name") and (value["value"] in state)) {
+                vary fact := state[value["value"]]
+                if (fact["state"] != "live") {
+                    make _ := self["_use_error"](statement, value["value"], fact)
+                } else {
+                    # py-assign: state[value.value] = OwnerFact(fact.kind, 'moved')
+                    vary _tmp_assign := OwnerFact(fact["kind"], "moved")
+                }
+            } else {
+                make _ := self["_expression"](value, state)
+            }
+            continue
+        }
+        if ((kind in ["emit", "expression"]) and children) {
+            make _ := self["_expression"](children[0], state)
+            continue
+        }
+        if ((kind == "export") and children) {
+            make exported := children[0]
+            if ((exported["kind"] == "function") and exported["children"]) {
+                make _ := self["_block"](exported["children"][0], {}, true)
+            } else {
+                if (exported["kind"] in ["declare", "register"]) {
+                    change state := self["_block"](Node("block", statement["token"], [exported]), state)
+                } else {
+                    make _ := self["_expression"](exported, state)
+                }
+            }
+            continue
+        }
+        if (kind == "block") {
+            make nested := self["_block"](statement, state)
+            change state := self["_merge"](statement, state, nested, state)
+            continue
+        }
+        each child in children {
+            make _ := self["_expression"](child, state)
+        }
+    }
+    if report_leaks {
+        each name in sorted(local_owners) {
+            vary fact := state["get"](name)
+            if ((fact != nothing) and (fact["state"] == "live")) {
+                make _ := self["_report"](block, "RPR-O0001", "owned " ++ text(fact["kind"]) ++ " resource '" ++ text(name) ++ "' leaves its scope without an explicit release or transfer", "warning", {"resource": name, "resource_kind": fact["kind"]})
+            }
+        }
+    }
+    yield state
+}
+
+craft OwnershipChecker___merge(self, node, before, left, right) {
+    make merged := dict(before)
+    each name in sorted(bin_op("BitOr", set(left), set(right))) {
+        # py-assign: lfact, rfact = (left.get(name), right.get(name))
+        vary _tmp_assign := [left["get"](name), right["get"](name)]
+        make lfact := _tmp_assign[0]
+        make rfact := _tmp_assign[1]
+        if (lfact == rfact) {
+            if (lfact != nothing) {
+                # py-assign: merged[name] = lfact
+                change _tmp_assign := lfact
+            }
+            continue
+        }
+        make base := before["get"](name)
+        if ((lfact != base) or (rfact != base)) {
+            make reference := (lfact or rfact or base)
+            make kind := pick((reference != nothing), reference["kind"], "resource")
+            make _ := self["_report"](node, "RPR-O0007", "ownership of '" ++ text(name) ++ "' differs across control-flow paths; release or transfer it consistently")
+            # py-assign: merged[name] = OwnerFact(kind, 'unknown')
+            change _tmp_assign := OwnerFact(kind, "unknown")
+        }
+    }
+    yield merged
+}
+
+craft OwnershipChecker___producer(self, node) {
+    make children := (node["children"] or [])
+    if ((node["kind"] == "call") and children and (children[0]["kind"] == "name")) {
+        yield PRODUCERS["get"](children[0]["value"])
+    }
+    yield nothing
+}
+
+craft OwnershipChecker___expression(self, node, state) {
+    make children := (node["children"] or [])
+    if (node["kind"] != "call") {
+        each child in children {
+            make _ := self["_expression"](child, state)
+        }
+        yield nothing
+    }
+    if (not children) {
+        yield nothing
+    }
+    make callee := children[0]
+    make args := children[slice_range(1, nothing)]
+    make name := pick((callee["kind"] == "name"), callee["value"], nothing)
+    if (name in CONSUME_BUILTINS) {
+        if ((not args) or (args[0]["kind"] != "name")) {
+            make _ := self["_report"](node, "RPR-O0006", text(name) ++ " requires a directly tracked owner in the supported static resource subset")
+        } else {
+            vary owner := args[0]["value"]
+            vary fact := state["get"](owner)
+            make expected := CONSUME_BUILTINS[name]
+            if (fact == nothing) {
+                make _ := self["_report"](node, "RPR-O0006", text(name) ++ " cannot prove that '" ++ text(owner) ++ "' is an owned " ++ text(expected) ++ " handle")
+            } else {
+                if (fact["kind"] != expected) {
+                    make _ := self["_report"](node, "RPR-O0003", text(name) ++ " expects " ++ text(expected) ++ ", but '" ++ text(owner) ++ "' owns " ++ text(fact["kind"]))
+                } else {
+                    if (fact["state"] != "live") {
+                        make _ := self["_use_error"](node, owner, fact)
+                    } else {
+                        # py-assign: state[owner] = OwnerFact(fact.kind, 'released')
+                        vary _tmp_assign := OwnerFact(fact["kind"], "released")
+                    }
+                }
+            }
+        }
+        each arg in args[slice_range(1, nothing)] {
+            make _ := self["_expression"](arg, state)
+        }
+        yield nothing
+    }
+    if (name in BORROW_BUILTINS) {
+        if (args and (args[0]["kind"] == "name")) {
+            vary owner := args[0]["value"]
+            vary fact := state["get"](owner)
+            if ((fact != nothing) and (fact["state"] != "live")) {
+                make _ := self["_use_error"](node, owner, fact)
+            }
+        } else {
+            if args {
+                make _ := self["_expression"](args[0], state)
+            }
+        }
+        each arg in args[slice_range(1, nothing)] {
+            make _ := self["_expression"](arg, state)
+        }
+        yield nothing
+    }
+    each argument in args {
+        if ((argument["kind"] == "name") and (argument["value"] in state)) {
+            vary fact := state[argument["value"]]
+            if (fact["state"] == "live") {
+                make _ := self["_report"](node, "RPR-O0006", "resource owner '" ++ text(argument["value"]) ++ "' escapes through unverified call '" ++ text((name or "<dynamic>")) ++ "'")
+            }
+        } else {
+            make _ := self["_expression"](argument, state)
+        }
+    }
+}
+
+craft OwnershipChecker___use_error(self, node, name, fact) {
+    if (fact["state"] == "moved") {
+        vary message := "resource owner '" ++ text(name) ++ "' is used after move"
+    } else {
+        if (fact["state"] == "released") {
+            vary message := "resource owner '" ++ text(name) ++ "' is used after release"
+        } else {
+            vary message := "resource owner '" ++ text(name) ++ "' has an ambiguous ownership state"
+        }
+    }
+    make _ := self["_report"](node, "RPR-O0004", message)
+}
+
+craft OwnershipChecker___report(self, node, code, message) {
+    make _ := self["diagnostics"]["append"](OwnershipDiagnostic(code, message, span_for_node(node, self["filename"]), severity, details))
+}
+
+craft check_ownership(tree, filename) {
+    yield OwnershipChecker(filename)["check"](tree)
+}

@@ -1,0 +1,168 @@
+# Converted from Python: integrated/Reaper/tests/test_language_evolution.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.language_evolution import EXT, MEMORY_SCHEMA, NEURAL_FEATURE_ORDER, NEURAL_FEATURE_SCHEMA, OmniCoreEngine, _persist_memory, main
+# class OmniCoreIngestionTests(unittest.TestCase)
+craft OmniCoreIngestionTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / "src")["mkdir"]()
+    make _ := (self["root"] / "tests")["mkdir"]()
+    make _ := (self["root"] / "grammar")["mkdir"]()
+    make _ := (self["root"] / "target")["mkdir"]()
+    make _ := ((self["root"] / "src") / "worker.py")["write_text"]("from typing import Result\n\nasync def fetch(value: int) -> Result:\n    with open(value) as handle:\n        if value:\n            return await handle.read()\n    return None\n\nasync def transform(items):\n    return items.map(lambda item: item)\n", "utf-8")
+    make _ := ((self["root"] / "src") / "worker.rs")["write_text"]("pub enum Outcome { Good, Bad }\n\npub async fn fetch(value: &mut i32) -> Result<i32, Error> {\n    unsafe { value }\n}\n\nfn transform(items: Vec<i32>) -> Option<i32> {\n    items.iter().map(|x| x).collect()\n}\n", "utf-8")
+    make _ := ((self["root"] / "tests") / "worker_test.py")["write_text"]("def test_worker():\n    assert True\n", "utf-8")
+    make _ := ((self["root"] / "grammar") / "Reaper.g4")["write_text"]("grammar Reaper;\nprogram: expression EOF;\nexpression: IDENTIFIER;\n", "utf-8")
+    make _ := (self["root"] / "Cargo.toml")["write_text"]("[package]\nname = \"foreign-fixture\"\nversion = \"0.1.0\"\nrust-version = \"1.78\"\n", "utf-8")
+    make _ := (self["root"] / "runtime.trace.jsonl")["write_text"]("{\"event\":\"call\",\"argument_type\":\"i32\"}\n{\"event\":\"return\",\"return_type\":\"Result<i32, Error>\"}\n", "utf-8")
+    make _ := ((self["root"] / "target") / "ignored.rs")["write_text"]("fn ignored() {}\n", "utf-8")
+}
+
+craft OmniCoreIngestionTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft OmniCoreIngestionTests__test_ingests_languages_grammars_manifests_and_runtime_traces(self) {
+    make report := OmniCoreEngine(self["root"])["run"]()
+    make _ := self["assertEqual"](report["languages"]["python"], 2)
+    make _ := self["assertEqual"](report["languages"]["rust"], 1)
+    make _ := self["assertEqual"](report["files_analyzed"], 3)
+    make _ := self["assertEqual"]("{item.kind for item in report.artifacts}", ["grammar", "build-manifest", "runtime-trace"])
+    make trace := next("(item for item in report.artifacts if item.kind == 'runtime-trace')")
+    make _ := self["assertEqual"](trace["metadata"]["valid_records"], 2)
+    make _ := self["assertIn"]("async_await", "{item.feature for item in report.evidence}")
+    make _ := self["assertIn"]("ownership_borrowing", "{item.feature for item in report.evidence}")
+    make _ := self["assertTrue"](report["proposals"])
+    make _ := self["assertTrue"](all("(item.proposal_id.startswith('lang-evo-') for item in report.proposals)"))
+    make _ := self["assertFalse"](report["to_dict"]()["execution_policy"]["foreign_code_executed"])
+    make _ := self["assertIn"]("runtime_type_observations", "{item.feature for item in report.evidence}")
+}
+
+craft OmniCoreIngestionTests__test_python_ast_and_foreign_structural_parser_are_explicit(self) {
+    make report := OmniCoreEngine(self["root"])["run"]()
+    make by_path := "{item.path: item for item in report.files}"
+    make _ := self["assertEqual"](by_path["src/worker.py"]["parser"], "python-ast")
+    make _ := self["assertIn"](by_path["src/worker.rs"]["parser"], ["structural-lexer", "tree-sitter"])
+    make _ := self["assertIn"]("FunctionDecl", by_path["src/worker.rs"]["node_counts"])
+    make _ := self["assertIn"]("TypeDecl", by_path["src/worker.rs"]["node_counts"])
+    make _ := self["assertIn"]("FunctionDecl", by_path["src/worker.py"]["node_counts"])
+    make _ := self["assertTrue"](by_path["src/worker.py"]["uast"])
+    make exported := OmniCoreEngine(self["root"])["run"]()["to_dict"](true)
+    make _ := self["assertIn"]("uast", exported["files"][0])
+    make _ := self["assertTrue"](exported["knowledge_graph"]["nodes"])
+}
+
+craft OmniCoreIngestionTests__test_language_fabric_and_repository_dialects_are_discovered(self) {
+    make expected_extensions := {".rpr": "reaper", ".ka": "reaper", ".ptl": "pytyliki", ".cjs": "javascript", ".kts": "kotlin", ".mli": "ocaml", ".hrl": "erlang", ".sc": "scala", ".wasm": "wasm", ".opl": "opl", ".oplag": "oplag", ".vnt": "ventu", ".vas": "ventu-audio-script", ".yni": "yni"}
+    each _item in expected_extensions["items"]() {
+        make _ := self["assertEqual"](EXT[extension], language)
+    }
+    make source_dir := (self["root"] / "src")
+    make _ := source_dir["mkdir"](true)
+    make fixture_languages := {"adapter.ptl": "pytyliki", "source.ka": "reaper", "inspect.opl": "opl", "evidence.oplag": "oplag", "render.vnt": "ventu", "audio.vas": "ventu-audio-script", "snapshot.yni": "yni", "worker.sc": "scala", "interface.mli": "ocaml", "service.hrl": "erlang"}
+    each filename in fixture_languages {
+        make _ := (source_dir / filename)["write_text"]("module Sample\nfn process(value) { return value }\n", "utf-8")
+    }
+    make report := OmniCoreEngine(self["root"])["run"]()
+    make by_path := "{item.path: item for item in report.files}"
+    each _item in fixture_languages["items"]() {
+        make _ := self["assertEqual"](by_path["src/" ++ text(filename)]["language"], language)
+    }
+}
+
+craft OmniCoreIngestionTests__test_neural_features_are_bounded_and_versioned(self) {
+    make report := OmniCoreEngine(self["root"])["run"]()
+    make exported := report["to_dict"]()
+    make worker := next("(item for item in exported['files'] if item['path'] == 'src/worker.py')")
+    make features := worker["neural_features"]
+    make _ := self["assertEqual"](features["schema"], NEURAL_FEATURE_SCHEMA)
+    make _ := self["assertEqual"](features["feature_order"], list(NEURAL_FEATURE_ORDER))
+    make _ := self["assertEqual"](len(features["values"]), 26)
+    make _ := self["assertEqual"](features["policy"], "advisory_model_input_only")
+    make _ := self["assertTrue"](all("(isinstance(value, float) for value in features['values'])"))
+    make _ := self["assertTrue"](all("(0.0 <= value <= 1.0 for value in features['values'])"))
+    make _ := self["assertEqual"](features["values"][NEURAL_FEATURE_ORDER["index"]("python_ast_parser")], 1.0)
+    make _ := self["assertEqual"](features["values"][NEURAL_FEATURE_ORDER["index"]("async_await_evidence")], 1.0)
+}
+
+craft OmniCoreIngestionTests__test_malformed_python_is_recovered_as_opaque(self) {
+    make path := (self["root"] / "broken.py")
+    make _ := path["write_text"]("def unfinished(:\n    pass\n", "utf-8")
+    make report := OmniCoreEngine(path)["run"]()
+    make _ := self["assertEqual"](report["files_analyzed"], 1)
+    make _ := self["assertEqual"](report["files"][0]["parser"], "python-ast-with-opaque-recovery")
+    make _ := self["assertTrue"](report["files"][0]["opaque_regions"])
+    make _ := self["assertIn"]("OpaqueNode", report["files"][0]["node_counts"])
+}
+
+craft OmniCoreIngestionTests__test_budgets_are_enforced_and_ignored_directories_are_pruned(self) {
+    make report := OmniCoreEngine(self["root"], 1)["run"]()
+    make _ := self["assertLessEqual"]((report["files_analyzed"] + len(report["artifacts"])), 1)
+    make _ := self["assertGreater"](report["skipped"]["get"]("file-count-limit", 0), 0)
+    make _ := self["assertNotIn"]("target/ignored.rs", "{item.path for item in report.files}")
+    # py-with: self.assertRaises(ValueError)
+    make _ := OmniCoreEngine(self["root"], 0)
+}
+
+craft OmniCoreIngestionTests__test_proposal_ids_are_deterministic(self) {
+    make first := OmniCoreEngine(self["root"])["run"]()
+    make second := OmniCoreEngine(self["root"])["run"]()
+    make _ := self["assertEqual"]("[item.proposal_id for item in first.proposals]", "[item.proposal_id for item in second.proposals]")
+}
+
+craft OmniCoreIngestionTests__test_scan_does_not_modify_source_files(self) {
+    make path := ((self["root"] / "src") / "worker.py")
+    make before := path["read_bytes"]()
+    make _ := OmniCoreEngine(self["root"], "autonomous")["run"]()
+    make _ := self["assertEqual"](path["read_bytes"](), before)
+}
+
+craft OmniCoreIngestionTests__test_memory_journal_merges_source_and_feature_provenance(self) {
+    make report := OmniCoreEngine(self["root"])["run"]()
+    make memory_path := ((self["root"] / ".reaper") / "evolution-memory.json")
+    make _ := _persist_memory(memory_path, report)
+    make data := json["loads"](memory_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](data["schema"], MEMORY_SCHEMA)
+    make _ := self["assertIn"]("src/worker.py", data["sources"])
+    make _ := self["assertTrue"](data["features"])
+}
+
+craft OmniCoreIngestionTests__test_cli_refuses_to_overwrite_any_scanned_file(self) {
+    make protected := (self["root"] / "notes.txt")
+    make _ := protected["write_text"]("do not overwrite", "utf-8")
+    make result := main([str(self["root"]), "--output", str(protected)])
+    make _ := self["assertEqual"](result, 2)
+    make _ := self["assertEqual"](protected["read_text"]("utf-8"), "do not overwrite")
+}
+
+craft OmniCoreIngestionTests__test_main_cli_dispatch_exposes_absorb_command(self) {
+    # py-import: from reaper.cli import main as cli_main
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make result := cli_main(["absorb", str(self["root"]), "--json"])
+    make _ := self["assertEqual"](result, 0)
+}
+
+craft OmniCoreIngestionTests__test_cli_can_emit_json_and_atomically_write_report(self) {
+    make output := ((self["root"] / "reports") / "absorption.json")
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make result := main([str(self["root"]), "--json", "--output", str(output)])
+    make _ := self["assertEqual"](result, 0)
+    make data := json["loads"](output["read_text"]("utf-8"))
+    make _ := self["assertEqual"](data["schema"], "reaper-omnicore-report/v1")
+    make _ := self["assertEqual"](data["engine"], "OmniCore Language Evolution Engine")
+    make _ := self["assertIn"]("knowledge_graph", data)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,16 @@
+# DAK NEXUS declarative service registry conformance.
+import "services.rpr" as services
+
+assert(services["component_known"]("kernel_core") == true, "known kernel component")
+assert(services["component_known"]("unknown_component") == false, "unknown component rejected")
+assert(services["service_known"]("memory_forge") == true, "registered service")
+assert(services["service_known"]("unknown_service") == false, "unknown service rejected")
+assert(services["service_owner"]("memory_forge") == "Ivan-VHS/DAK", "canonical service owner")
+assert(services["service_maturity"]("memory_forge") == "specified", "service maturity")
+assert(services["service_runtime_state"]("memory_forge") == "not_implemented", "no false runtime claim")
+assert(services["service_dependency_allowed"]("memory_forge", "kernel_core") == true, "allowed service edge")
+assert(services["service_dependency_allowed"]("memory_forge", "graphics_engine") == false, "forbidden service edge")
+assert(services["service_descriptor_valid"](["memory_forge", "Ivan-VHS/DAK", "specified", "not_implemented", ["kernel_core"], 4096, 5000]) == true, "valid descriptor")
+assert(services["service_descriptor_valid"](["memory_forge", "Ivan-VHS/DAK", "specified", "not_implemented", ["graphics_engine"], 4096, 5000]) == false, "invalid dependency rejected")
+assert(services["activation_gate"](true, true, true, true, true) == "eligible-for-separate-review", "review gate is not activation")
+emit "DAK_NEXUS_SERVICE_REGISTRY_CHECKS_READY"

@@ -1,0 +1,16 @@
+# Storyboard card: [shot_id, panel_id, caption, reference_asset_id, frame_hint].
+export craft storyboard_card_valid(card) {
+    when kind(card) != "list" or size(card) != 5 { yield false }
+    when kind(card[0]) != "text" or kind(card[1]) != "text" { yield false }
+    when kind(card[2]) != "text" or kind(card[3]) != "text" { yield false }
+    when kind(card[4]) != "number" or card[4] < 0 { yield false }
+    yield true
+}
+
+export craft storyboard_valid(cards) {
+    when kind(cards) != "list" { yield false }
+    each card in cards {
+        when not storyboard_card_valid(card) { yield false }
+    }
+    yield true
+}

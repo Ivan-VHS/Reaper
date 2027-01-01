@@ -1,0 +1,210 @@
+# Converted from JavaScript: integrated/DAK/mora/jora.js
+# Target language: Reaper (.rpr)
+
+make APPLICATION_NAME_POLICY := "independent_product_identity_no_platform_name"
+
+make rows := [
+ # js: ["text.editor","Text Editor","Create and edit structured text documents.","content",["text editor","текстовый редактор","текст"]],
+ # js: ["audio.editor","Audio Editor","Edit audio, arrange tracks and export local media.","audio",["audio editor","аудиоредактор","звук"]],
+ # js: ["translation.workspace","Translator","Translate text and manage language workspaces.","language",["translator","translation","переводчик","перевод"]],
+ # js: ["subtitle.editor","Subtitle Editor","Create, time and export subtitle tracks.","media",["subtitle editor","субтитры","субтитр"]],
+ # js: ["notes.workspace","Notes","Capture and organize personal notes.","productivity",["notes","заметки","заметка"]],
+ # js: ["task.board","Task Board","Track tasks, ownership and progress.","productivity",["task board","kanban","задачи","канбан"]],
+ # js: ["calendar.scheduler","Calendar","Plan events and reminders.","productivity",["calendar","календарь"]],
+ # js: ["speech.synthesis","Speech Synthesis","Generate speech through a configured provider.","language",["speech synthesis","tts","синтез речи"]],
+ # js: ["speech.recognition","Speech Recognition","Transcribe speech with a supported engine.","language",["speech recognition","stt","распознавание речи"]],
+ # js: ["code.editor","Code Editor","Edit source files with language-aware tooling.","development",["code editor","редактор кода"]],
+ # js: ["spreadsheet.editor","Spreadsheet","Work with structured tables and calculations.","productivity",["spreadsheet","таблицы","электронные таблицы"]],
+ # js: ["image.editor","Image Editor","Inspect and edit image assets.","media",["image editor","редактор изображений"]],
+ # js: ["video.editor","Video Editor","Assemble and export video timelines.","media",["video editor","видеоредактор"]],
+ # js: ["knowledge.graph","Knowledge Graph","Connect entities, references and concepts.","knowledge",["knowledge graph","граф знаний"]],
+ # js: ["glossary.manager","Glossary","Maintain terminology and translation memory.","language",["glossary","глоссарий","терминология"]],
+ # js: ["presentation.editor","Presentation Editor","Create slide-based presentations.","productivity",["presentation","презентации"]],
+ # js: ["debugger","Debugger","Inspect program execution and diagnostic state.","development",["debugger","отладчик"]],
+ # js: ["build.pipeline","Build Pipeline","Configure repeatable build and verification steps.","development",["build pipeline","сборка","конвейер сборки"]],
+ # js: ["file.manager","File Manager","Organize local files and project assets.","system",["file manager","файловый менеджер","файлы"]],
+ # js: ["search.index","Search","Index and retrieve project content.","knowledge",["search","поиск"]],
+ # js: ["automation.rules","Automation Rules","Compose explicit, user-approved workflow rules.","automation",["automation","автоматизация"]]
+# js: ];
+make COMPONENTS := Object.freeze(Object.fromEntries(rows.map(([id,label,description,domain,aliases]) =>
+ # js: [id,Object.freeze({id,label,description,domain,aliases:Object.freeze(aliases)})]
+# js: )));
+
+make LOCALES := new Set(["en","ru","uk","most"])
+make STYLES := new Set(["compact","balanced","descriptive","formula"])
+make TOPOLOGIES := Object.freeze({
+ # js: auto:"Автоматический выбор",
+ # js: layered:"Многослойная архитектура",
+ # js: pipeline:"Последовательная архитектура",
+ # js: hub_spoke:"Общий координатор",
+ # js: event_driven:"Событийная архитектура",
+ # js: plugin_mesh:"Сеть возможностей",
+ # js: hybrid:"Гибридная архитектура"
+# js: });
+make OBJECTIVES := Object.freeze({
+ # js: balanced:"Сбалансированная архитектура",
+ # js: low_latency:"Минимальная задержка",
+ # js: modularity:"Модульность",
+ # js: extensibility:"Расширяемость",
+ # js: minimal_complexity:"Минимальная сложность",
+ # js: performance:"Производительность",
+ # js: reliability:"Надёжность"
+# js: });
+make EXTRA_TARGETS := new Set(["java","kotlin","python","typescript","rust","c"])
+
+craft unique(values, label) {
+ # js: if(new Set(values).size!==values.length) throw new Error("Duplicate "+label+".");
+}
+craft integer(value, min, max, label) {
+ make number := Number(value)
+ # js: if(!Number.isInteger(number)||number<min||number>max) throw new Error(label+" must be from "+min+" to "+max+".");
+ yield number
+}
+craft appName(value) {
+ make name := String(value??"").normalize("NFKC").trim().replace(/\s+/gu," ")
+ # js: if(!name) return "";
+ # js: if(name.length>80) throw new Error("Application name exceeds 80 characters.");
+ # js: if(/jora/iu.test(name)) throw new Error("Application name must not contain the platform name Jora.");
+ # js: if(!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} _.'’()&+-]*$/u.test(name)) throw new Error("Application name contains unsupported characters.");
+ yield name
+}
+craft automaticName(ids, style) {
+ make text := ids.includes("text.editor"),audio=ids.includes("audio.editor"),translation=ids.includes("translation.workspace")
+ # js: if(ids.length===3&&text&&audio&&translation) {
+  # js: if(style==="compact") return "Docs / Audio / Translate";
+  # js: if(style==="formula") return "Text + Audio + Language Workspace";
+  yield "Documents, Media & Languages Workspace"
+ }
+ # js: if(ids.length===1&&text) return "Documents Workspace";
+ # js: if(ids.length===2&&text&&translation) return style==="compact"?"Writing & Language":"Workspace for writing & translation";
+ make labels := ids.map(id=>COMPONENTS[id].label).slice(0,3)
+ yield (labels.join(" & ")+(style==="formula"?" Suite":" Workspace")).slice(0,80).trim()
+}
+craft suggestions(ids, explicitName, style) {
+ make triple := ids.length===3&&["text.editor","audio.editor","translation.workspace"].every(id=>ids.includes(id))
+ make candidates := triple?["Docs / Audio / Translate Workspace","Documents, Media & Languages Workspace","Workspace for writing, audio editing & translation","Language and Media Workspace"]:[
+  # js: automaticName(ids,"compact"),automaticName(ids,"balanced"),automaticName(ids,"descriptive"),automaticName(ids,"formula")
+ # js: ];
+ make output := []
+ # js: for(const value of [explicitName,...candidates]) {
+  make name := String(value??"").trim().slice(0,80)
+  # js: if(name&&!/jora/iu.test(name)&&!output.includes(name)) output.push(name);
+  # js: if(output.length===4) break;
+ }
+ yield output
+}
+
+craft composeJoraRequest(options) {
+ # js: if(!options||typeof options!=="object"||Array.isArray(options)) throw new TypeError("Jora options must be an object.");
+ make components := Array.isArray(options.components)?options.components.map(String):[]
+ # js: if(!components.length) throw new Error("Select at least one Jora component.");
+ # js: unique(components,"Jora component");
+ # js: if(components.length>24) throw new Error("Jora composition exceeds 24 components.");
+ # js: for(const id of components) if(!Object.hasOwn(COMPONENTS,id)) throw new Error("Unknown Jora component: "+id);
+ make locales := Array.isArray(options.locales)?options.locales.map(x=>String(x).toLowerCase()):[]
+ # js: if(!locales.length) throw new Error("Select at least one interface language.");
+ # js: unique(locales,"interface language");
+ # js: if(locales.some(x=>!LOCALES.has(x))) throw new Error("Unsupported interface language.");
+ make preferredLocale := String(options.preferredLocale??locales[0]).toLowerCase()
+ # js: if(!locales.includes(preferredLocale)) throw new Error("The primary language must be included in the selected locales.");
+ make nameStyle := String(options.nameStyle??"balanced")
+ # js: if(!STYLES.has(nameStyle)) throw new Error("Unsupported Jora naming style: "+nameStyle);
+ make customName := appName(options.name)
+ make name := customName||automaticName(components,nameStyle)
+ # js: if(name.length>80) throw new Error("Application name exceeds 80 characters.");
+ make nameSuggestions := suggestions(components,customName,nameStyle)
+ make graphTopology := String(options.graphTopology??"auto")
+ # js: if(!Object.hasOwn(TOPOLOGIES,graphTopology)) throw new Error("Unsupported Jora graph topology: "+graphTopology);
+ make graphObjective := String(options.graphObjective??"balanced")
+ # js: if(!Object.hasOwn(OBJECTIVES,graphObjective)) throw new Error("Unsupported Jora graph objective: "+graphObjective);
+ make graphVariants := integer(options.graphVariants??4,1,6,"Graph variants")
+ make graphVariation := integer(options.graphVariation??50,0,100,"Graph variation")
+ make graphSeed := String(options.graphSeed??"").trim()
+ # js: if(graphSeed.length>64) throw new Error("Graph seed exceeds 64 characters.");
+ make selectedTargets := Array.isArray(options.languageTargets)?options.languageTargets.map(x=>String(x).toLowerCase()):[]
+ # js: unique(selectedTargets,"language target");
+ # js: for(const target of selectedTargets) if(!EXTRA_TARGETS.has(target)) throw new Error("Unsupported Jora language target: "+target);
+ make languageTargets := ["reaper",...selectedTargets]
+ make pendingTargets := selectedTargets.filter(x=>!["python","rust","c"].includes(x))
+ make graph := {topology:graphTopology,objective:graphObjective,seed:graphSeed,variants:graphVariants,variation:graphVariation}
+ make request := {
+  # js: schema:"reaper.jora.request.v1",name,application_name_policy:APPLICATION_NAME_POLICY,
+  # js: components,locales,preferred_locale:preferredLocale,
+  # js: language_targets:selectedTargets.length?languageTargets:"auto",name_style:nameStyle,graph
+ }
+ yield {
+  # js: name,formula:components.map(id=>COMPONENTS[id].label).join(" + "),request,
+  # js: generatedLocales:locales,languageTargets,pendingTargets,nameSuggestions,
+  # js: applicationNamePolicy:APPLICATION_NAME_POLICY,
+  # js: graphPlan:{
+   # js: topology:graphTopology,topologyLabel:TOPOLOGIES[graphTopology],
+   # js: objective:graphObjective,objectiveLabel:OBJECTIVES[graphObjective],
+   # js: variants:graphVariants,variation:graphVariation,seed:graphSeed||"automatic",
+   # js: availableTopologies:Object.entries(TOPOLOGIES).map(([id,label])=>({id,label}))
+  }
+ }
+}
+
+make aliases := new Map()
+# js: for(const [id,item] of Object.entries(COMPONENTS)) {
+ make legacy := ({"text.editor":"text_editor","audio.editor":"audio_editor","translation.workspace":"translator","subtitle.editor":"subtitles","notes.workspace":"notes","task.board":"kanban","glossary.manager":"glossary"})[id]||id.replaceAll(".","_")
+ # js: aliases.set(legacy,id); aliases.set(id,id);
+ # js: for(const alias of item.aliases) aliases.set(alias.toLocaleLowerCase("ru-RU"),id);
+}
+# js: aliases.set("аудиоредактор","audio.editor");
+make LEGACY_COMPONENT_IDS := Object.freeze({
+ # js: "text.editor":"text_editor",
+ # js: "audio.editor":"audio_editor",
+ # js: "translation.workspace":"translator",
+ # js: "subtitle.editor":"subtitles",
+ # js: "notes.workspace":"notes",
+ # js: "task.board":"kanban",
+ # js: "glossary.manager":"glossary"
+# js: });
+
+craft analyzeJoraFormula(raw) {
+ make formula := String(raw??"").trim()
+ # js: if(!formula) return {ok:false,error:"Формула пуста.",ids:[],canonicalIds:[],components:[]};
+ # js: if(/строго\s+офлайн/iu.test(formula)&&/облачн\w*\s+стриминг/iu.test(formula)) return {ok:false,error:"Несовместимые требования: строго офлайн и облачный стриминг.",ids:[],canonicalIds:[],components:[]};
+ make ids := []
+ # js: for(const term of formula.split(/\s*(?:\+|,|;|\bи\b|\band\b)\s*/iu).map(x=>x.trim()).filter(Boolean)) {
+  make id := aliases.get(term.toLocaleLowerCase("ru-RU"))
+  # js: if(!id) return {ok:false,error:"Неизвестный компонент: "+term,ids:[],canonicalIds:[],components:[]};
+  # js: if(ids.includes(id)) return {ok:false,error:"Повторяющийся компонент: "+term,ids:[],canonicalIds:[],components:[]};
+  # js: ids.push(id);
+ }
+ yield {
+  # js: ok:true,
+  # js: ids:ids.map(id=>LEGACY_COMPONENT_IDS[id]||id.replaceAll(".","_")),
+  # js: canonicalIds:ids,
+  # js: components:ids.map(id=>({id,...COMPONENTS[id]}))
+ }
+}
+craft buildJoraGraph(components, neighborhood) {
+ make entries := Array.isArray(components)?components:[]
+ make radius := Math.max(1,Math.min(8,Number.isInteger(neighborhood)?neighborhood:2))
+ make nodes := [{id:"coordinator",kind:"coordinator",label:"Reaper coordinator"}],edges=[]
+ make ids := entries.map((entry,index)=>{
+  make id := typeof entry==="string"?entry:String(entry?.id??"component-"+index)
+  make nodeId := "component-"+index; nodes.push({id:nodeId,kind:"component",componentId:id})
+  # js: edges.push({from:"coordinator",to:nodeId,kind:"registration"}); return nodeId;
+ # js: });
+ # js: for(let i=0;i<ids.length;i++) for(let j=1;j<=radius&&i+j<ids.length&&edges.length<entries.length*3;j++) edges.push({from:ids[i],to:ids[i+j],kind:"synergy"});
+ yield {nodes,edges,growth:"O(N*M*K)"}
+}
+craft analyzeJora(raw, profile) {
+ make result := analyzeJoraFormula(raw); if(!result.ok) return result
+ make ids := result.canonicalIds || result.ids
+ make isCore := ids.length===3&&["text.editor","audio.editor","translation.workspace"].every(id=>ids.includes(id))
+ yield {
+  # js: ok:true,components:result.components,graph:buildJoraGraph(result.components),
+  # js: identity:isCore?{name:"Слововолна",slug:"slovovolna"}:{name:"Jora Workspace",slug:"jora-workspace"},
+  # js: status:"browser_preview_only",
+  # js: command:"duckos jora create --formula "+JSON.stringify(String(raw).trim())+" --profile "+String(profile),
+  # js: languages:[
+   # js: {language:"Reaper",role:"generated application core",status:"selected"},
+   # js: {language:"Python",role:"content and translation helpers",status:"optional adapter"},
+   # js: {language:"Rust or C",role:"bounded native helper",status:"optional adapter"}
+  # js: ]
+ }
+}

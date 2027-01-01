@@ -1,0 +1,117 @@
+# Converted from Python: integrated/Reaper/reaper/qmr.py
+# Target language: Reaper (.rpr)
+
+# Quality, structural cohesion and cadence diagnostics for Reaper pipelines.
+#
+# This module audits declared stage sequences and externally supplied timing
+# samples. It does not execute source code or infer runtime measurements.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from collections import Counter
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+make MAX_QMR_ITEMS := 100000
+make MAX_PIPELINE_STAGES := 256
+craft _finite_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a real number')
+    }
+    make result := float(value)
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise ValueError(f'{label} must be finite')
+    }
+    yield result
+}
+
+craft _intervals(values) {
+    if ((not isinstance(values, [list, tuple])) or (not ((2 <= len(values)) and (len(values) <= MAX_QMR_ITEMS)))) {
+        # py-stmt: raise ValueError(f'intervals must contain 2..{MAX_QMR_ITEMS} values')
+    }
+    make result := "[_finite_number(value, f'intervals[{index}]') for index, value in enumerate(values)]"
+    if any("(value <= 0.0 or value > 1000000000000.0 for value in result)") {
+        # py-stmt: raise ValueError('intervals must be positive and no greater than 1e12')
+    }
+    yield result
+}
+
+craft analyze_cadence(intervals, expected_interval, tolerance_ratio) {
+    # Score repeatability from interval spread, period bias and temporal drift.
+    make values := _intervals(intervals)
+    make expected := _finite_number(expected_interval, "expected_interval")
+    make tolerance := _finite_number(tolerance_ratio, "tolerance_ratio")
+    if (not ((1e-09 <= expected) and (expected <= 1000000000000.0))) {
+        # py-stmt: raise ValueError('expected_interval must be within [1e-9, 1e12]')
+    }
+    if (not ((0.0 < tolerance) and (tolerance <= 1.0))) {
+        # py-stmt: raise ValueError('tolerance_ratio must be within (0, 1]')
+    }
+    make count := len(values)
+    make mean := (math["fsum"](values) / count)
+    make variance := (math["fsum"]("((value - mean) ** 2 for value in values)") / (count - 1))
+    make deviation := math["sqrt"](variance)
+    make coefficient := (deviation / mean)
+    make bias := ((mean - expected) / expected)
+    make split := (count // 2)
+    make first_mean := (math["fsum"](values[slice_range(0, split)]) / split)
+    make second_mean := (math["fsum"](values[slice_range(split, nothing)]) / (count - split))
+    make drift := ((second_mean - first_mean) / expected)
+    make penalty := ((coefficient + abs(bias)) + (0.5 * abs(drift)))
+    if (not all("(math.isfinite(value) for value in (mean, variance, deviation, coefficient, bias, drift, penalty))")) {
+        # py-stmt: raise ValueError('cadence calculation exceeded the finite numeric range')
+    }
+    make score := (100.0 * (1.0 - min(1.0, (penalty / tolerance))))
+    yield {"schema": "reaper.qmr-cadence.v1", "sample_count": count, "expected_interval": expected, "mean_interval": mean, "sample_standard_deviation": deviation, "coefficient_of_variation": coefficient, "relative_bias": bias, "relative_drift": drift, "cadence_score": score}
+}
+
+craft audit_pipeline_cohesion(actual_stages, expected_stages) {
+    # Audit an observed stage sequence against its declared pipeline contract.
+    each _item in [["actual_stages", actual_stages], ["expected_stages", expected_stages]] {
+        if ((not isinstance(stages, [list, tuple])) or (not ((1 <= len(stages)) and (len(stages) <= MAX_PIPELINE_STAGES)))) {
+            # py-stmt: raise ValueError(f'{label} must contain 1..{MAX_PIPELINE_STAGES} stages')
+        }
+        if any("(not isinstance(stage, str) or not stage.strip() or len(stage) > 128 for stage in stages)") {
+            # py-stmt: raise ValueError(f'{label} must contain non-empty stage names of at most 128 characters')
+        }
+    }
+    make expected := list(expected_stages)
+    make actual := list(actual_stages)
+    if (len(set(expected)) != len(expected)) {
+        # py-stmt: raise ValueError('expected_stages must be unique')
+    }
+    make counts := Counter(actual)
+    make duplicates := sorted("(stage for stage, count in counts.items() if count > 1)")
+    make expected_set := set(expected)
+    make actual_set := set(actual)
+    make missing := "[stage for stage in expected if stage not in actual_set]"
+    make unexpected := "[stage for stage in actual if stage not in expected_set]"
+    make order := "{stage: index for index, stage in enumerate(expected)}"
+    make declared_positions := "[order[stage] for stage in actual if stage in order]"
+    make inversions := sum("(1 for left_index in range(len(declared_positions)) for right_index in range(left_index + 1, len(declared_positions)) if declared_positions[left_index] > declared_positions[right_index])")
+    make penalty := ((((20 * len(missing)) + (5 * len(unexpected))) + (10 * len(duplicates))) + (3 * inversions))
+    make score := float(max(0, (100 - penalty)))
+    yield {"schema": "reaper.qmr-cohesion.v1", "expected_stage_count": len(expected), "actual_stage_count": len(actual), "missing_stages": missing, "unexpected_stages": unexpected, "duplicate_stages": duplicates, "order_inversions": inversions, "cohesion_score": score, "cohesive": (not (missing or unexpected or duplicates or inversions))}
+}
+
+craft build_qmr_report(quality_checks, actual_stages, expected_stages, intervals, expected_interval, tolerance_ratio) {
+    # Combine explicit quality checks, pipeline cohesion and measured cadence.
+    if ((not isinstance(quality_checks, Mapping)) or (not quality_checks)) {
+        # py-stmt: raise ValueError('quality_checks must be a non-empty mapping')
+    }
+    if (len(quality_checks) > MAX_PIPELINE_STAGES) {
+        # py-stmt: raise ValueError(f'quality_checks cannot exceed {MAX_PIPELINE_STAGES} entries')
+    }
+    each _item in quality_checks["items"]() {
+        if ((not isinstance(name, str)) or (not name["strip"]()) or (len(name) > 128)) {
+            # py-stmt: raise ValueError('quality check names must be non-empty strings of at most 128 characters')
+        }
+        if (not isinstance(passed, bool)) {
+            # py-stmt: raise TypeError(f'quality_checks[{name!r}] must be boolean')
+        }
+    }
+    make quality_score := ((100.0 * sum(quality_checks["values"]())) / len(quality_checks))
+    make cohesion := audit_pipeline_cohesion(actual_stages, expected_stages)
+    make cadence := analyze_cadence(intervals, expected_interval, tolerance_ratio)
+    make rhythm_score := float(cadence["cadence_score"])
+    make overall := (((quality_score * float(cohesion["cohesion_score"])) * rhythm_score) ** (1.0 / 3.0))
+    yield {"schema": "reaper.qmr-report.v1", "quality": {"score": quality_score, "passed": "[name for name, passed in quality_checks.items() if passed]", "failed": "[name for name, passed in quality_checks.items() if not passed]", "check_count": len(quality_checks)}, "cohesion": cohesion, "rhythm": cadence, "overall_score": overall, "semantics": "Descriptive engineering diagnostics; caller supplies the checks, stage contract and timing observations. No source is executed."}
+}

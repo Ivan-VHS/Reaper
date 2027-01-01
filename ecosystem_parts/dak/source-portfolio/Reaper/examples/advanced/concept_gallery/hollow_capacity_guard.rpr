@@ -1,0 +1,9 @@
+# Purpose: Hollow Concept concept gallery — hollow capacity guard.
+# Run: python -m reaper examples/advanced/concept_gallery/hollow_capacity_guard.rpr
+# Expected marker: REAPER_CONCEPT_HOLLOW_CAPACITY_GUARD:PASS
+
+import "../../../stdlib/hollow_concept.rpr" as hollow
+make full := hollow["hollow_make"](hollow["HOLLOW_MAX_MASS"], "dust", "hold")
+make overflow := hollow["hollow_fill"](full[1], 1)
+assert(overflow[0] == "err", "fill beyond maximum mass must be rejected")
+emit "REAPER_CONCEPT_HOLLOW_CAPACITY_GUARD:PASS"

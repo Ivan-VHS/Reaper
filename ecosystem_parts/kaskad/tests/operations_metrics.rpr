@@ -1,0 +1,29 @@
+# Kaskad Reaper-native reproducibility and scientific integrity checks.
+import "../research/operations_metrics.rpr" as research
+
+assert(research["discrepancy_basis_points"](1, 100) == 100, "discrepancy ratio must use basis points")
+assert(research["discrepancy_basis_points"](0, 100) == 0, "no discrepancy must be zero")
+assert(research["discrepancy_basis_points"](1, 0) == -1, "empty experiment must fail")
+assert(research["discrepancy_basis_points"](101, 100) == -1, "invalid discrepancy count must fail")
+
+assert(research["experiment_reproducible"](true, true, true, true, true), "matching run provenance must reproduce")
+assert(not research["experiment_reproducible"](true, false, true, true, true), "different input corpus must not reproduce")
+assert(not research["experiment_reproducible"](true, true, true, false, true), "different result digest must not reproduce")
+assert(not research["experiment_reproducible"](true, true, true, true, false), "invalid input manifest must fail")
+
+assert(not research["finite_result_is_proof"](true, true, true, true), "finite computation alone is not proof")
+assert(not research["finite_result_is_proof"](false, false, true, true), "missing proof artifact must fail")
+assert(not research["finite_result_is_proof"](false, true, false, true), "formal checker must pass")
+assert(research["finite_result_is_proof"](false, true, true, true), "verified proof package may qualify")
+
+assert(research["evidence_quality_gate"](100, 200, true, true, true), "reproducible evidence may pass")
+assert(not research["evidence_quality_gate"](300, 200, true, true, true), "discrepancy over budget must fail")
+assert(not research["evidence_quality_gate"](100, 200, false, true, true), "non-reproducible result must fail")
+assert(not research["evidence_quality_gate"](1, 10001, true, true, true), "invalid discrepancy budget must fail")
+
+assert(research["archive_export_permitted"](true, true, true, 512, 4096), "requested provenance-preserving archive may pass")
+assert(not research["archive_export_permitted"](false, true, true, 512, 4096), "archive export needs an explicit action")
+assert(not research["archive_export_permitted"](true, false, true, 512, 4096), "unredacted archive must fail")
+assert(not research["archive_export_permitted"](true, true, false, 512, 4096), "archive provenance must be retained")
+
+emit "KASKAD_REPRODUCIBILITY_METRICS_V1:PASS"

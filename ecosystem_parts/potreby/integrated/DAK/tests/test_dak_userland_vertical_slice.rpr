@@ -1,0 +1,75 @@
+# Converted from Python: integrated/DAK/tests/test_dak_userland_vertical_slice.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_dak_userland_vertical_slice import read_json, validate_data, validate_repository
+# class DAKUserlandVerticalSliceTests(unittest.TestCase)
+# @classmethod
+craft DAKUserlandVerticalSliceTests__setUpClass(cls) {
+    # py-assign: cls.data = read_json(ROOT / '.architecture' / 'dak-userland-vertical-slice.v1.json')
+    vary _tmp_assign := read_json(((ROOT / ".architecture") / "dak-userland-vertical-slice.v1.json"))
+    # py-assign: cls.schema = read_json(ROOT / '.architecture' / 'dak-userland-vertical-slice.v1.schema.json')
+    change _tmp_assign := read_json(((ROOT / ".architecture") / "dak-userland-vertical-slice.v1.schema.json"))
+}
+
+craft DAKUserlandVerticalSliceTests__test_current_vertical_slice_record_and_paths_are_valid(self) {
+    make _ := self["assertEqual"](validate_repository(ROOT), [])
+}
+
+craft DAKUserlandVerticalSliceTests__test_ordered_dependencies_cannot_be_reversed(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['stages'][3]['depends_on'] = ['system-app-launch']
+    vary _tmp_assign := ["system-app-launch"]
+    make errors := validate_data(data, self["schema"], ROOT)
+    make _ := self["assertTrue"](any("('must appear before' in item for item in errors)"))
+}
+
+craft DAKUserlandVerticalSliceTests__test_missing_source_evidence_is_rejected(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['stages'][0]['current_evidence'][0]['path'] = 'no/such/kernel-entry.c'
+    vary _tmp_assign := "no/such/kernel-entry.c"
+    make errors := validate_data(data, self["schema"], ROOT)
+    make _ := self["assertTrue"](any("('evidence path does not exist' in item for item in errors)"))
+}
+
+craft DAKUserlandVerticalSliceTests__test_ring3_cannot_be_promoted_without_matching_stage_status(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['global_state']['ring3_entry_verified'] = True
+    vary _tmp_assign := true
+    make errors := validate_data(data, self["schema"], ROOT)
+    make _ := self["assertTrue"](any("('ring3_entry_verified is true' in item for item in errors)"))
+}
+
+craft DAKUserlandVerticalSliceTests__test_host_mora_cannot_be_misreported_as_dak_native_session(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['stages'][4]['status'] = 'dak_native_session'
+    vary _tmp_assign := "dak_native_session"
+    make errors := validate_data(data, self["schema"], ROOT)
+    make _ := self["assertTrue"](any("('claims a verified native state' in item for item in errors)"))
+}
+
+craft DAKUserlandVerticalSliceTests__test_complete_flag_requires_every_vertical_gate(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['global_state']['vertical_slice_complete'] = True
+    vary _tmp_assign := true
+    make errors := validate_data(data, self["schema"], ROOT)
+    make _ := self["assertTrue"](any("('requires every native vertical-slice evidence flag' in item for item in errors)"))
+}
+
+craft DAKUserlandVerticalSliceTests__test_path_traversal_is_rejected(self) {
+    make data := copy["deepcopy"](self["data"])
+    # py-assign: data['stages'][0]['current_evidence'][0]['path'] = '../outside.c'
+    vary _tmp_assign := "../outside.c"
+    make errors := validate_data(data, self["schema"], ROOT)
+    make _ := self["assertTrue"](any("('unsafe evidence path' in item for item in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

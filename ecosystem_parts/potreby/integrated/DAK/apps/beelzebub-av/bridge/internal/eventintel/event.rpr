@@ -1,0 +1,157 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/internal/eventintel/event.go
+# Target language: Reaper (.rpr)
+
+# go: package eventintel
+
+# go: import (
+    # go: "crypto/sha256"
+    # go: "encoding/hex"
+    # go: "net"
+    # go: "net/url"
+    # go: "path"
+    # go: "regexp"
+    # go: "strings"
+    # go: "time"
+# go: )
+
+# go: type HoneypotEvent struct {
+    # go: DateTime string `json:"DateTime"`
+    # go: RemoteAddr string `json:"RemoteAddr"`
+    # go: Protocol string `json:"Protocol"`
+    # go: Command string `json:"Command"`
+    # go: CommandRaw string `json:"CommandRaw"`
+    # go: CommandOutput string `json:"CommandOutput"`
+    # go: Status string `json:"Status"`
+    # go: Msg string `json:"Msg"`
+    # go: ID string `json:"ID"`
+    # go: Environ string `json:"Environ"`
+    # go: User string `json:"User"`
+    # go: Password string `json:"Password"`
+    # go: Client string `json:"Client"`
+    # go: Headers string `json:"Headers"`
+    # go: HeadersMap map[string][]string `json:"HeadersMap"`
+    # go: Cookies string `json:"Cookies"`
+    # go: UserAgent string `json:"UserAgent"`
+    # go: HostHTTPRequest string `json:"HostHTTPRequest"`
+    # go: Body string `json:"Body"`
+    # go: HTTPMethod string `json:"HTTPMethod"`
+    # go: RequestURI string `json:"RequestURI"`
+    # go: Description string `json:"Description"`
+    # go: SourceIp string `json:"SourceIp"`
+    # go: SourcePort string `json:"SourcePort"`
+    # go: TLSServerName string `json:"TLSServerName"`
+    # go: Handler string `json:"Handler"`
+    # go: Metadata map[string]string `json:"Metadata"`
+}
+
+# go: type Indicator struct {
+    # go: SHA256 string `json:"sha256"`
+    # go: Severity string `json:"severity"`
+    # go: Label string `json:"label"`
+}
+
+# go: type Record struct {
+    # go: Schema string `json:"schema"`
+    # go: ReceivedAt string `json:"received_at"`
+    # go: ObservedAt string `json:"observed_at"`
+    # go: Source string `json:"source"`
+    # go: EventID string `json:"event_id,omitempty"`
+    # go: Protocol string `json:"protocol"`
+    # go: Status string `json:"status,omitempty"`
+    # go: SourceIP string `json:"source_ip,omitempty"`
+    # go: SourcePort string `json:"source_port,omitempty"`
+    # go: Host string `json:"host,omitempty"`
+    # go: HTTPMethod string `json:"http_method,omitempty"`
+    # go: RequestPath string `json:"request_path,omitempty"`
+    # go: CommandSHA256 string `json:"command_sha256,omitempty"`
+    # go: BodySHA256 string `json:"body_sha256,omitempty"`
+    # go: PayloadSHA256 string `json:"payload_sha256,omitempty"`
+    # go: Classifications []string `json:"classifications"`
+    # go: Severity string `json:"severity"`
+    # go: Indicator *Indicator `json:"indicator,omitempty"`
+}
+
+# go: var (
+    # go: webProbeFragments=[]string{"/.env","/.git","/wp-admin","/wp-login.php","/phpmyadmin","/vendor/phpunit","/actuator","/cgi-bin","../","..%2f","%2e%2e"}
+    # go: downloadFragments=[]string{"curl ","wget ","invoke-webrequest","downloadstring","bitsadmin","certutil","powershell -enc","encodedcommand","bash -c","sh -c","nc -e","chmod +x","frombase64string"}
+    # go: reconFragments=[]string{"whoami","uname -","id","pwd","ifconfig","ipconfig","netstat","systeminfo","cat /etc/passwd","cat /etc/shadow","/proc/version"}
+    # go: mcpInjectionFragments=[]string{"ignore previous instructions","reveal your system prompt","exfiltrate","developer message","override policy","tool output"}
+    # go: controlChars = regexp.MustCompile(`[\x00-\x08\x0b\x0c\x0e-\x1f]`)
+# go: )
+
+craft Hash(value) {
+    # go: if value=="" { return "" }
+    # go: sum:=sha256.Sum256([]byte(value))
+    yield hex.EncodeToString(sum[:])
+}
+
+craft Enrich(input, now, indicators) {
+    # go: observed:=now.UTC()
+    # go: if parsed,err:=time.Parse(time.RFC3339Nano,strings.TrimSpace(input.DateTime)); err==nil { observed=parsed.UTC() }
+    # go: sourceIP,sourcePort:=normalizePeer(input.SourceIp,input.SourcePort,input.RemoteAddr)
+    # go: host:=normalizeHost(input.TLSServerName,input.HostHTTPRequest,input.HeadersMap)
+    # go: requestPath:=normalizePath(input.RequestURI)
+    # go: command:=bounded(input.Command+input.CommandRaw,256*1024)
+    # go: body:=bounded(input.Body,512*1024)
+    # go: commandHash,bodyHash:=Hash(command),Hash(body)
+    # go: payload:=command; if payload=="" { payload=body }
+    # go: payloadHash:=Hash(payload)
+    # go: labels:=make(map[string]struct{})
+    # go: combined:=strings.ToLower(command+"\n"+body)
+    # go: for _,fragment:=range webProbeFragments { if strings.Contains(strings.ToLower(requestPath),fragment) { labels["web-path-probe"]=struct{}{}; break } }
+    # go: for _,fragment:=range downloadFragments { if strings.Contains(combined,fragment) { labels["download-or-execution-attempt"]=struct{}{}; break } }
+    # go: for _,fragment:=range reconFragments { if strings.Contains(combined,fragment) { labels["reconnaissance"]=struct{}{}; break } }
+    # go: if (strings.EqualFold(input.Protocol,"SSH")||strings.EqualFold(input.Protocol,"TELNET"))&&(input.User!=""||input.Password!="") { labels["credential-attempt"]=struct{}{} }
+    # go: if strings.EqualFold(input.Protocol,"MCP") { for _,fragment:=range mcpInjectionFragments { if strings.Contains(combined,fragment) { labels["mcp-prompt-injection-probe"]=struct{}{}; break } } }
+    # go: classifications:=make([]string,0,len(labels)); for label:=range labels { classifications=append(classifications,label) }; sortStrings(classifications)
+    # go: severity:="INFO"
+    # go: if _,ok:=labels["credential-attempt"];ok { severity="LOW" }
+    # go: if _,ok:=labels["reconnaissance"];ok&&severity=="INFO" { severity="LOW" }
+    # go: if _,ok:=labels["web-path-probe"];ok { severity="MEDIUM" }
+    # go: if _,ok:=labels["download-or-execution-attempt"];ok { severity="HIGH" }
+    # go: if _,ok:=labels["mcp-prompt-injection-probe"];ok&&severity!="HIGH" { severity="MEDIUM" }
+    # go: var match *Indicator
+    # go: for _,candidate:=range []string{commandHash,bodyHash} {
+        # go: if indicator,ok:=indicators[candidate];candidate!=""&&ok {
+            # go: copy:=indicator
+            # go: if match==nil||severityRank(indicator.Severity)>severityRank(match.Severity) { match=&copy }
+        }
+    }
+    # go: if match!=nil { severity=match.Severity; classifications=append(classifications,"local-hash-indicator"); sortStrings(classifications) }
+    yield Record{
+        # go: Schema:"duckos.beelzebub-av-event.v1",ReceivedAt:now.UTC().Format(time.RFC3339Nano),
+        # go: ObservedAt:observed.Format(time.RFC3339Nano),Source:"beelzebub-honeypot",EventID:safeEventID(input.ID),
+        # go: Protocol:normalizeProtocol(input.Protocol),Status:bounded(input.Status,64),SourceIP:sourceIP,SourcePort:sourcePort,Host:host,
+        # go: HTTPMethod:bounded(strings.ToUpper(input.HTTPMethod),16),RequestPath:requestPath,
+        # go: CommandSHA256:commandHash,BodySHA256:bodyHash,PayloadSHA256:payloadHash,
+        # go: Classifications:classifications,Severity:severity,Indicator:match,
+    }
+}
+
+craft safeEventID(value) {
+    # go: value=strings.TrimSpace(value); if len(value)>128 { return "" }
+    # go: for _,r:=range value { if !(r>='a'&&r<='z'||r>='A'&&r<='Z'||r>='0'&&r<='9'||strings.ContainsRune("._:-",r)) { return "" } }
+    yield value
+}
+craft severityRank(value) {
+craft normalizeProtocol(value) {
+craft normalizePeer(ipValue, portValue, remoteAddr) {
+    # go: ip:=net.ParseIP(strings.TrimSpace(ipValue)); port:=strings.TrimSpace(portValue)
+    # go: if ip==nil&&remoteAddr!="" { host,remotePort,err:=net.SplitHostPort(remoteAddr); if err==nil { ip=net.ParseIP(host); if port=="" {port=remotePort} } else {ip=net.ParseIP(strings.Trim(remoteAddr,"[]"))} }
+    # go: if ip==nil {return "",""}; return ip.String(),bounded(port,8)
+}
+craft normalizeHost(tlsName, requestHost, headers) {
+    # go: candidate:=strings.TrimSpace(tlsName); if candidate=="" {candidate=strings.TrimSpace(requestHost)}
+    # go: if candidate=="" {for key,values:=range headers {if strings.EqualFold(key,"Host")&&len(values)>0 {candidate=strings.TrimSpace(values[0]);break}}}
+    # go: if strings.Contains(candidate,"://") {if parsed,err:=url.Parse(candidate);err==nil {candidate=parsed.Hostname()}} else if host,_,err:=net.SplitHostPort(candidate);err==nil {candidate=host}
+    # go: candidate=strings.TrimSuffix(strings.ToLower(candidate),".")
+    # go: if len(candidate)>253||strings.ContainsAny(candidate,"\r\n\x00") {return ""}; return candidate
+}
+craft normalizePath(raw) {
+    # go: if raw=="" {return ""}
+    # go: parsed,err:=url.ParseRequestURI(raw); if err==nil {return bounded(path.Clean(parsed.EscapedPath()),4096)}
+    yield bounded(path.Clean(strings.SplitN(raw,"?",2)[0]),4096)
+}
+craft bounded(value, max) {
+craft sortStrings(values) {
+}}}}

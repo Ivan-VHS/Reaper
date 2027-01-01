@@ -1,0 +1,32 @@
+# Converted from Swift: integrated/Reaper/examples/native-languages/swift/Sources/IVHSNativeSwift/NativeBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import IVHSNative
+
+# / Swift 6 facade over the reviewed, fixed-width C17 ABI.
+# / Failed operations return nil and never modify a caller-visible value.
+# swift: public enum NativeBridge {
+    craft checkedAdd(_, _) {
+        vary result := 0
+        # swift: guard ivhs_checked_add_i32(lhs, rhs, &result) else { return nil }
+        yield result
+    }
+
+    craft checkedAdd(_, _) {
+        vary result := 0
+        # swift: guard ivhs_checked_add_i64(lhs, rhs, &result) else { return nil }
+        yield result
+    }
+
+    craft checkedSubtract(_, _) {
+        vary result := 0
+        # swift: guard ivhs_checked_sub_i64(lhs, rhs, &result) else { return nil }
+        yield result
+    }
+
+    craft checkedMultiply(_, _) {
+        vary result := 0
+        # swift: guard ivhs_checked_mul_i64(lhs, rhs, &result) else { return nil }
+        yield result
+    }
+}

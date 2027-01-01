@@ -1,0 +1,86 @@
+# Converted from Python: tools/legacy_game_audio_reaper.py
+# Target language: Reaper (.rpr)
+
+# Reaper-backed host adapter for legacy game-audio planning.
+#
+# JSON parsing and capability validation remain in Python. The decision rules,
+# nearest-rate selection and conversion flags are evaluated by the Reaper source
+# program in automation/reaper/legacy_game_audio_plan.rpr.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from reaper.errors import ReaperError
+# py-import: from reaper.runtime import Interpreter
+# py-import: from tools.legacy_game_audio import LEGACY_APIS, LEGACY_BITS, LEGACY_CHANNELS, LEGACY_RATES, SCHEMA, _integer
+make _SOURCE_PATH := (((Path(__file__)["resolve"]()["parents"][1] / "automation") / "reaper") / "legacy_game_audio_plan.rpr")
+craft _validated_inputs(request, host) {
+    if (not isinstance(request, dict)) {
+        # py-stmt: raise ValueError('audio request must be an object')
+    }
+    vary api := request["get"]("api")
+    if ((not isinstance(api, str)) or (not (api["casefold"]() in LEGACY_APIS))) {
+        # py-stmt: raise ValueError(f"api must be one of: {', '.join(sorted(LEGACY_APIS))}")
+    }
+    change api := api["casefold"]()
+    make sample_rate := _integer(request["get"]("sample_rate", 44100), "sample_rate", LEGACY_RATES)
+    make bits := _integer(request["get"]("bits_per_sample", 16), "bits_per_sample", LEGACY_BITS)
+    make channels := _integer(request["get"]("channels", 2), "channels", LEGACY_CHANNELS)
+    make wants_eax := request["get"]("eax_enabled", (api == "eax"))
+    if (not isinstance(wants_eax, bool)) {
+        # py-stmt: raise ValueError('eax_enabled must be a boolean')
+    }
+    change host := (host or {})
+    if (not isinstance(host, dict)) {
+        # py-stmt: raise ValueError('host capabilities must be an object')
+    }
+    make raw_rates := host["get"]("sample_rates", [44100, 48000])
+    if ((not isinstance(raw_rates, list)) or (not raw_rates)) {
+        # py-stmt: raise ValueError('host.sample_rates must be a non-empty list')
+    }
+    make rates := sorted("{_integer(value, 'host.sample_rates[]', LEGACY_RATES) for value in raw_rates}")
+    make max_channels := host["get"]("max_channels", 2)
+    if (isinstance(max_channels, bool) or (not isinstance(max_channels, int)) or (not (max_channels in LEGACY_CHANNELS))) {
+        # py-stmt: raise ValueError('host.max_channels must be 1, 2, 4, 6 or 8')
+    }
+    make eax_available := host["get"]("eax_available", false)
+    if (not isinstance(eax_available, bool)) {
+        # py-stmt: raise ValueError('host.eax_available must be a boolean')
+    }
+    yield [api, sample_rate, bits, channels, wants_eax, rates, max_channels, eax_available]
+}
+
+craft plan_legacy_game_audio_reaper(request, host) {
+    # Evaluate the native Reaper policy and return the stable Python mapping.
+    # py-assign: api, sample_rate, bits, channels, wants_eax, rates, max_channels, eax_available = _validated_inputs(request, host)
+    vary _tmp_assign := _validated_inputs(request, host)
+    make api := _tmp_assign[0]
+    make sample_rate := _tmp_assign[1]
+    make bits := _tmp_assign[2]
+    make channels := _tmp_assign[3]
+    make wants_eax := _tmp_assign[4]
+    make rates := _tmp_assign[5]
+    make max_channels := _tmp_assign[6]
+    make eax_available := _tmp_assign[7]
+    # py-try
+    make source := _SOURCE_PATH["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise RuntimeError(f'legacy_game_audio_reaper_source_unavailable: {type(error).__name__}') from error
+    make interpreter := Interpreter("lambda _line: None")
+    make bindings := {"host_api": api, "host_source_rate": sample_rate, "host_source_bits": bits, "host_source_channels": channels, "host_eax_enabled": wants_eax, "host_sample_rates": rates, "host_max_channels": max_channels, "host_eax_available": eax_available}
+    each _item in bindings["items"]() {
+        make _ := interpreter["globals"]["define"](name, value)
+    }
+    make invocation := "\nmake host_adapter_plan := legacy_game_audio_plan(\n    host_api, host_source_rate, host_source_bits, host_source_channels,\n    host_eax_enabled, host_sample_rates, host_max_channels, host_eax_available)\n"
+    # py-try
+    make _ := interpreter["run"](((source + "\n") + invocation), str(_SOURCE_PATH), "treewalk")
+    make result := interpreter["globals"]["get"]("host_adapter_plan")
+    # py-except ReaperError
+    # py-stmt: raise RuntimeError(f'legacy_game_audio_reaper_execution_failed: {error}') from error
+    if ((not isinstance(result, list)) or (len(result) != 9) or (result[0] != SCHEMA)) {
+        # py-stmt: raise RuntimeError('legacy_game_audio_reaper_invalid_result')
+    }
+    if ((not isinstance(result[1], list)) or (len(result[1]) != 5) or (not isinstance(result[2], list)) or (len(result[2]) != 5) or (not isinstance(result[3], list)) or (len(result[3]) != 4) or (not isinstance(result[4], list)) or (not isinstance(result[5], str)) or any("(type(value) is not bool for value in result[3])") or any("(type(value) is not bool for value in result[6:9])")) {
+        # py-stmt: raise RuntimeError('legacy_game_audio_reaper_invalid_result_shape')
+    }
+    yield {"schema": result[0], "source": {"api": result[1][0], "sample_rate": result[1][1], "bits_per_sample": result[1][2], "channels": result[1][3], "eax_enabled": result[1][4]}, "target": {"buffer_format": result[2][0], "sample_rate": result[2][1], "channels": result[2][2], "maximum_host_channels": result[2][3], "eax_available": result[2][4]}, "conversion": {"resampling_required": result[3][0], "sample_format_conversion_required": result[3][1], "downmix_required": result[3][2], "eax_emulation_available": result[3][3]}, "warnings": result[4], "status": result[5], "device_opened": result[6], "audio_played": result[7], "windows_api_emulated": result[8]}
+}

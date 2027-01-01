@@ -1,0 +1,70 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tests/test_benchmark_archive.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the local Pytyliki benchmark archive utility.
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import sys
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]))
+# py-import: from tools.benchmark_archive import ARCHIVE_SCHEMA, ReportError, compare_reports, load_report, save_archive
+craft make_report(integer_mean, memory_mean, matrix_mean, cpu) {
+    yield {"schema": "pytyliki.report.v1", "profile": {"architecture": "x86_64", "vendor": "Example", "cpu": cpu}, "suite": {"schema": "pytyliki.suite.v1", "repeat": 3, "warmup_runs": 1, "measured_runs": 2, "runs": [{"run": 1, "warmup": true}, {"run": 2, "warmup": false}, {"run": 3, "warmup": false}], "statistics": {"integer_ms": {"mean": integer_mean, "median": integer_mean}, "memory_ms": {"mean": memory_mean, "median": memory_mean}, "matrix_ms": {"mean": matrix_mean, "median": matrix_mean}}}}
+}
+
+# class BenchmarkArchiveTests(unittest.TestCase)
+craft BenchmarkArchiveTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft BenchmarkArchiveTests__write_report(self, name, report) {
+    make path := (self["root"] / name)
+    make _ := path["write_text"](json["dumps"](report), "utf-8")
+    yield path
+}
+
+craft BenchmarkArchiveTests__test_archive_and_compare(self) {
+    make baseline := self["write_report"]("baseline.json", make_report(12.0))
+    make candidate := self["write_report"]("candidate.json", make_report(9.0))
+    make archive_path := ((self["root"] / "archives") / "baseline.archive.json")
+    make archive := save_archive(baseline, archive_path, "known-good")
+    make _ := self["assertEqual"](archive["schema"], ARCHIVE_SCHEMA)
+    make _ := self["assertEqual"](archive["label"], "known-good")
+    make _ := self["assertEqual"](load_report(archive_path)[0]["suite"]["measured_runs"], 2)
+    make result := compare_reports(archive_path, candidate)
+    make _ := self["assertTrue"](result["same_host_profile"])
+    make _ := self["assertTrue"](result["metrics"]["integer_ms"]["faster"])
+    make _ := self["assertEqual"](result["metrics"]["integer_ms"]["change_percent"], (-25.0))
+}
+
+craft BenchmarkArchiveTests__test_different_host_is_not_presented_as_same_machine(self) {
+    make baseline := self["write_report"]("old.json", make_report(12.0, "CPU A"))
+    make candidate := self["write_report"]("new.json", make_report(9.0, "CPU B"))
+    make _ := self["assertFalse"](compare_reports(baseline, candidate)["same_host_profile"])
+}
+
+craft BenchmarkArchiveTests__test_rejects_non_suite_and_inconsistent_measurement_count(self) {
+    make invalid := make_report(12.0)
+    # py-assign: invalid['suite']['measured_runs'] = 4
+    vary _tmp_assign := 4
+    make path := self["write_report"]("invalid.json", invalid)
+    # py-with: self.assertRaises(ReportError)
+    make _ := load_report(path)
+}
+
+craft BenchmarkArchiveTests__test_refuses_to_overwrite_an_archive_by_default(self) {
+    make source := self["write_report"]("source.json", make_report(12.0))
+    make destination := (self["root"] / "archive.json")
+    make _ := save_archive(source, destination)
+    # py-with: self.assertRaises(ReportError)
+    make _ := save_archive(source, destination)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

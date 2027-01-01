@@ -1,0 +1,12 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["control-center/index.html", "web-surfaces/control-center-index.rpr", "web.oplague.control.center.index", "ce8450374c3fccabe360213fdb1f15081243ae7a", "Ivan-VHS · System Control Center"],
+    ["docs/resource-allocation-500-uah.html", "web-surfaces/docs-resource-allocation-500-uah.rpr", "web.oplague.docs.resource.allocation.500.uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "500 UAH — симулятор распределения бюджета"],
+    ["examples/web/public/index.html", "web-surfaces/examples-web-public-index.rpr", "web.oplague.examples.web.public.index", "dbe59069207b098352c6e1fbc52df78c8cfd8954", "OPL Web"],
+    ["mini-apps/index.html", "web-surfaces/mini-apps-index.rpr", "web.oplague.mini.apps.index", "4d8995261a01b5883a13133268563c3237ac635b", "OPlague Field Kit"],
+    ["site/index.html", "web-surfaces/site-index.rpr", "web.oplague.site.index", "0233e4f5e02b50bb2afadf62e9f39f31b7520e6d", "OPlague — HARDWARE INVENTORY · DRIVER INTELLIGENCE"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() { vary seen := [] each row in SOURCES { when contains(seen, row[0]) { yield false } change seen := push(seen, row[0]) } yield size(seen) == size(SOURCES) }

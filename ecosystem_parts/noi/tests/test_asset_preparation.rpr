@@ -1,0 +1,43 @@
+# Converted from Python: tests/test_asset_preparation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: from scripts.prepare_assets import FOCUS_SHADERS, ROOT_ASSETS, prepare_assets
+craft test_prepare_assets_copies_runtime_contracts_and_media(tmp_path) {
+    each filename in ROOT_ASSETS {
+        vary source := (tmp_path / filename)
+        make _ := source["parent"]["mkdir"](true, true)
+        make _ := source["write_bytes"](filename["encode"]("utf-8"))
+    }
+    each filename in FOCUS_SHADERS {
+        vary source := ((tmp_path / "shaders") / filename)
+        make _ := source["parent"]["mkdir"](true, true)
+        make _ := source["write_text"]("// focus shader source\n", "utf-8")
+    }
+    make reaper_source := ((tmp_path / "reaper") / "noi_visual_interaction.rpr")
+    make _ := reaper_source["parent"]["mkdir"](true, true)
+    make _ := reaper_source["write_text"]("export craft\nyield\n", "utf-8")
+    make mods_root := ((tmp_path / "assets") / "mods")
+    make _ := mods_root["mkdir"](true, true)
+    each index in range(33) {
+        make _ := (mods_root / "fixture-" ++ text(index) ++ ".noi-mod")["write_bytes"]("b'fixture mod package'")
+    }
+    make result := prepare_assets(tmp_path)
+    # py-stmt: assert result == {'root_resources': len(ROOT_ASSETS), 'focus_shaders': 3, 'reaper_assets': 1}
+    each filename in ROOT_ASSETS {
+        # py-stmt: assert (tmp_path / 'assets' / filename).read_bytes() == filename.encode('utf-8')
+    }
+    each filename in FOCUS_SHADERS {
+        # py-stmt: assert (tmp_path / 'assets' / 'shaders' / filename).is_file()
+    }
+    # py-stmt: assert (tmp_path / 'assets' / 'reaper' / 'noi_visual_interaction.rpr').is_file()
+    make package_assets := (((tmp_path / "src") / "noi") / "assets")
+    each filename in ROOT_ASSETS {
+        # py-stmt: assert (package_assets / filename).read_bytes() == filename.encode('utf-8')
+    }
+    each filename in FOCUS_SHADERS {
+        # py-stmt: assert (package_assets / 'shaders' / filename).is_file()
+    }
+    # py-stmt: assert (package_assets / 'reaper' / 'noi_visual_interaction.rpr').is_file()
+    # py-stmt: assert len(list((package_assets / 'mods').glob('*.noi-mod'))) == 33
+}

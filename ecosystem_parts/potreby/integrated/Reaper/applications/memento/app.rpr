@@ -1,0 +1,835 @@
+# Converted from JavaScript: integrated/Reaper/applications/memento/app.js
+# Target language: Reaper (.rpr)
+
+# js: import { buildNotificationDigest, dependenciesComplete, dependencyIds, evaluateMementoRecord, isWithinQuietHours, wouldCreateDependencyCycle } from "./policy.js";
+
+make STORAGE_KEY := "memento.workspace.v2"
+make WORKSPACE_SCHEMA := "memento.workspace/v2"
+make LEGACY_SCHEMAS := new Set(["memento.workspace/v1", "pulsa.workspace.v1"])
+make APP_VERSION := "1.0.0-FINAL"
+make MAX_WORKSPACE_BYTES := 5 * 1024 * 1024
+make MAX_WORKSPACE_NOTES := 2_000
+make _ := (selector, root = document) => root.querySelector(selector)
+# js: const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+make state := {
+  # js: notes: [],
+  # js: view: "focus",
+  # js: layout: "grid",
+  # js: sortHigh: true,
+  # js: query: "",
+  # js: toastTimer: null,
+  # js: preferences: {
+    # js: notificationsEnabled: false,
+    # js: lastDigestAt: null,
+    # js: quietHours: { enabled: true, start: "22:00", end: "08:00" },
+    # js: digestEnabled: true,
+  # js: },
+}
+
+craft makeId() {
+  yield globalThis.crypto?.randomUUID?.() ?? `m-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+}
+
+craft plusMinutes(minutes) {
+  yield new Date(Date.now() + minutes * 60_000).toISOString()
+}
+
+craft tomorrowAt(hour, minute) {
+  make value := new Date()
+  # js: value.setDate(value.getDate() + 1);
+  # js: value.setHours(hour, minute, 0, 0);
+  yield value.toISOString()
+}
+
+craft sampleNotes() {
+  yield [
+    # js: {
+      # js: id: "m-release-check", title: "Сверить релизный пакет", body: "Проверить заметки, контрольные суммы и финальные артефакты перед публикацией.", kind: "action", state: "active", dueAt: plusMinutes(22), priority: 88, snoozeCount: 0, color: "lilac", waitingFor: "", dependsOnIds: [], repeat: "none", microStep: "", events: [{ type: "created", at: Date.now() - 86_400_000 }], createdAt: Date.now() - 86_400_000, lastNotifiedAt: null,
+    # js: },
+    # js: {
+      # js: id: "m-team-reply", title: "Дождаться ответа по интеграции", body: "Не держать это в голове: вернуться к обсуждению, когда появится ответ.", kind: "waiting", state: "waiting", dueAt: tomorrowAt(10, 0), priority: 60, snoozeCount: 0, color: "mint", waitingFor: "Ответ команды", dependsOnIds: [], repeat: "none", microStep: "", events: [{ type: "created", at: Date.now() - 43_200_000 }], createdAt: Date.now() - 43_200_000, lastNotifiedAt: null,
+    # js: },
+    # js: {
+      # js: id: "m-capture-flow", title: "Набросать сценарий второго экрана", body: "Собрать три состояния: тихий режим, связанное ожидание и возвращение к делу.", kind: "idea", state: "blocked", dueAt: "", priority: 35, snoozeCount: 0, color: "butter", waitingFor: "", dependsOnIds: ["m-release-check"], repeat: "none", microStep: "Сделать черновой wireframe одного экрана", events: [{ type: "created", at: Date.now() - 7_200_000 }], createdAt: Date.now() - 7_200_000, lastNotifiedAt: null,
+    # js: },
+    # js: {
+      # js: id: "m-map-flow", title: "Разложить задачи по связям", body: "Сначала закрыть релизную проверку, затем вернуться к этому плану.", kind: "action", state: "active", dueAt: plusMinutes(105), priority: 58, snoozeCount: 1, color: "peach", waitingFor: "", dependsOnIds: [], repeat: "none", microStep: "", events: [{ type: "created", at: Date.now() - 18_000_000 }], createdAt: Date.now() - 18_000_000, lastNotifiedAt: null,
+    # js: },
+  # js: ];
+}
+
+craft normalizePreferences(value) {
+  make source := value && typeof value === "object" && !Array.isArray(value) ? value : {}
+  make quiet := source.quietHours && typeof source.quietHours === "object" && !Array.isArray(source.quietHours) ? source.quietHours : {}
+  make validClock := (clock, fallback) => typeof clock === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock) ? clock : fallback
+  yield {
+    # js: notificationsEnabled: source.notificationsEnabled === true,
+    # js: lastDigestAt: Number.isFinite(source.lastDigestAt) ? source.lastDigestAt : null,
+    # js: quietHours: {
+      # js: enabled: quiet.enabled !== false,
+      # js: start: validClock(quiet.start, "22:00"),
+      # js: end: validClock(quiet.end, "08:00"),
+    # js: },
+    # js: digestEnabled: source.digestEnabled !== false,
+  }
+}
+
+craft normalizeNote(note) {
+  make dependsOnIds := dependencyIds(note).filter((id) => id !== note.id)
+  make allowedColors := new Set(["butter", "mint", "lilac", "peach", "sky"])
+  make normalized := {
+    # js: ...note,
+    # js: id: note.id.slice(0, 128),
+    # js: title: note.title.trim().slice(0, 90),
+    # js: body: typeof note.body === "string" ? note.body.slice(0, 420) : "",
+    # js: kind: ["idea", "action", "waiting", "reference", "ritual"].includes(note.kind) ? note.kind : "action",
+    # js: state: ["active", "inbox", "waiting", "blocked", "done"].includes(note.state) ? note.state : "inbox",
+    # js: dueAt: typeof note.dueAt === "string" && Number.isFinite(Date.parse(note.dueAt)) ? note.dueAt : "",
+    # js: priority: Number.isFinite(note.priority) ? Math.max(0, Math.min(100, note.priority)) : 60,
+    # js: color: allowedColors.has(note.color) ? note.color : "butter",
+    # js: waitingFor: typeof note.waitingFor === "string" ? note.waitingFor.slice(0, 120) : "",
+    # js: dependsOnIds,
+    # js: repeat: ["none", "daily", "weekly"].includes(note.repeat) ? note.repeat : "none",
+    # js: microStep: typeof note.microStep === "string" ? note.microStep.slice(0, 120) : "",
+    # js: events: Array.isArray(note.events) ? note.events.filter((event) => event && typeof event.type === "string" && Number.isFinite(event.at)).slice(-20) : [],
+    # js: snoozeCount: Number.isInteger(note.snoozeCount) ? Math.max(0, Math.min(20, note.snoozeCount)) : 0,
+    # js: createdAt: Number.isFinite(note.createdAt) ? note.createdAt : Date.now(),
+    # js: lastNotifiedAt: Number.isFinite(note.lastNotifiedAt) ? note.lastNotifiedAt : null,
+  }
+  # js: delete normalized.afterNoteId;
+  yield normalized
+}
+
+craft prepareWorkspaceNotes(rawNotes, _) {
+  # js: if (!Array.isArray(rawNotes) || !rawNotes.every(isValidNote)) {
+    # js: throw new Error("В наборе стикеров есть запись с недопустимой структурой.");
+  }
+  make ids := rawNotes.map((note) => note.id)
+  # js: if (new Set(ids).size !== ids.length) throw new Error("Обнаружены повторяющиеся идентификаторы стикеров.");
+  make knownIds := new Set(ids)
+  make prepared := rawNotes.map(normalizeNote)
+  # js: for (const note of prepared) {
+    make raw := rawNotes.find((item) => item.id === note.id)
+    make rawDependencies := dependencyIds(raw)
+    # js: if (rawDependencies.includes(note.id) && strict) throw new Error(`Стикер «${note.title}» ссылается сам на себя.`);
+    make missing := rawDependencies.filter((id) => !knownIds.has(id))
+    # js: if ((missing.length || rawDependencies.includes(note.id)) && strict) {
+      # js: throw new Error(`Стикер «${note.title}» ссылается на недопустимую связь.`);
+    }
+    # js: if (missing.length || rawDependencies.includes(note.id)) {
+      # js: note.dependsOnIds = rawDependencies.filter((id) => knownIds.has(id) && id !== note.id);
+      # js: appendEvent(note, "dependency_repaired", "Удалена самоссылка или связь с отсутствующим стикером");
+    }
+  }
+
+  # Validate links against an initially empty graph so legacy/corrupt cycles
+  # can be repaired deterministically without stranding the whole workspace.
+  make graph := prepared.map((note) => ({ ...note, dependsOnIds: [] }))
+  # js: for (let index = 0; index < prepared.length; index += 1) {
+    make note := prepared[index]
+    make proposed := dependencyIds(note)
+    # js: if (wouldCreateDependencyCycle(note.id, proposed, graph)) {
+      # js: if (strict) throw new Error(`Связи стикера «${note.title}» образуют цикл.`);
+      # js: appendEvent(graph[index], "dependency_repaired", "Удалена циклическая связь");
+      # js: graph[index].dependsOnIds = [];
+    # js: } else {
+      # js: graph[index].dependsOnIds = proposed;
+    }
+  }
+  # js: for (const note of graph) {
+    make ready := dependenciesComplete(note, graph)
+    # js: if (note.state === "active" && !ready) note.state = "blocked";
+    # js: if (note.state === "blocked" && ready) {
+      # js: if (strict) throw new Error(`Состояние стикера «${note.title}» не совпадает с его связями.`);
+      # js: note.state = note.waitingFor && note.waitingFor !== "Связанные стикеры" ? "waiting" : "active";
+      # js: if (note.waitingFor === "Связанные стикеры") note.waitingFor = "";
+      # js: appendEvent(note, "awakened", "Восстановлено после проверки зависимостей");
+    }
+  }
+  yield graph
+}
+
+craft loadWorkspace() {
+  # js: try {
+    make raw := localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem("memento.workspace.v1") ?? localStorage.getItem("pulsa.workspace.v1")
+    # js: if (!raw) {
+      # js: state.notes = sampleNotes();
+      # js: saveWorkspace();
+      yield nothing
+    }
+    make data := JSON.parse(raw)
+    # js: if ((!LEGACY_SCHEMAS.has(data.schema) && data.schema !== WORKSPACE_SCHEMA) || !Array.isArray(data.notes)) {
+      # js: throw new Error("Формат хранилища не поддерживается.");
+    }
+    # js: state.notes = prepareWorkspaceNotes(data.notes);
+    # js: state.preferences = normalizePreferences(data.preferences);
+    # js: saveWorkspace();
+  # js: } catch (error) {
+    # js: state.notes = sampleNotes();
+    # js: notify(`Не удалось прочитать хранилище: ${error.message}. Открыты демонстрационные данные.`);
+  }
+}
+
+craft isValidNote(note) {
+  yield Boolean(note && typeof note === "object" && !Array.isArray(note) &&
+    # js: typeof note.id === "string" && note.id.length > 0 && note.id.length <= 128 &&
+    # js: typeof note.title === "string" && note.title.trim().length > 0 && note.title.length <= 90 &&
+    # js: ["active", "inbox", "waiting", "blocked", "done"].includes(note.state) &&
+    # js: (note.body === undefined || (typeof note.body === "string" && note.body.length <= 420)) &&
+    # js: (note.dueAt === undefined || note.dueAt === "" || (typeof note.dueAt === "string" && Number.isFinite(Date.parse(note.dueAt)))) &&
+    # js: (note.dependsOnIds === undefined || (Array.isArray(note.dependsOnIds) && note.dependsOnIds.length <= 12 && note.dependsOnIds.every((id) => typeof id === "string" && id.length <= 128))) &&
+    # js: (note.afterNoteId === undefined || typeof note.afterNoteId === "string"));
+}
+
+craft appendEvent(note, type, details) {
+  make events := Array.isArray(note.events) ? note.events : []
+  # js: events.push({ type, details, at: Date.now() });
+  # js: note.events = events.slice(-20);
+}
+
+craft saveWorkspace() {
+  # js: try {
+    make snapshot := JSON.stringify({
+      # js: schema: WORKSPACE_SCHEMA,
+      # js: appVersion: APP_VERSION,
+      # js: notes: state.notes,
+      # js: preferences: state.preferences,
+    # js: });
+    # js: localStorage.setItem(STORAGE_KEY, snapshot);
+    yield true
+  # js: } catch (error) {
+    # js: console.error("MEMENTO could not persist the local workspace:", error);
+    # js: notify("Не удалось сохранить изменения в браузере. Освободи место или экспортируй резервную копию.");
+    yield false
+  }
+}
+
+craft escapeHtml(value) {
+  yield String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  # js: })[character]);
+}
+
+craft localDateTimeValue(iso) {
+  # js: if (!iso) return "";
+  make date := new Date(iso)
+  # js: if (!Number.isFinite(date.getTime())) return "";
+  make offset := date.getTimezoneOffset() * 60_000
+  yield new Date(date.getTime() - offset).toISOString().slice(0, 16)
+}
+
+craft fromLocalDateTime(value) {
+  # js: if (!value) return "";
+  make date := new Date(value)
+  yield Number.isFinite(date.getTime()) ? date.toISOString() : ""
+}
+
+craft minutesUntil(note, now) {
+  # js: if (!note.dueAt) return 999_999;
+  make dueAt := Date.parse(note.dueAt)
+  yield Number.isFinite(dueAt) ? Math.floor((dueAt - now) / 60_000) : 999_999
+}
+
+craft decisionFor(note, now) {
+  yield evaluateMementoRecord([
+    # js: note.state,
+    # js: minutesUntil(note, now),
+    # js: note.priority,
+    # js: note.snoozeCount ?? 0,
+    # js: true,
+    # js: isWithinQuietHours(now, state.preferences.quietHours),
+  # js: ]);
+}
+
+craft friendlyDue(note, now) {
+  # js: if (!note.dueAt) return "Без даты возвращения";
+  make due := new Date(note.dueAt)
+  # js: if (!Number.isFinite(due.getTime())) return "Дата не задана";
+  make mins := Math.floor((due.getTime() - now) / 60_000)
+  # js: if (mins < 0) return `Просрочено на ${durationLabel(Math.abs(mins))}`;
+  # js: if (mins <= 1) return "Пора вернуться";
+  # js: if (mins < 60) return `Через ${mins} мин`;
+  make today := new Date(now)
+  make sameDay := due.toDateString() === today.toDateString()
+  make tomorrow := new Date(now)
+  # js: tomorrow.setDate(tomorrow.getDate() + 1);
+  make tomorrowDay := due.toDateString() === tomorrow.toDateString()
+  make time := due.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+  # js: if (sameDay) return `Сегодня, ${time}`;
+  # js: if (tomorrowDay) return `Завтра, ${time}`;
+  yield due.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) + `, ${time}`
+}
+
+craft durationLabel(minutes) {
+  # js: if (minutes < 60) return `${minutes} мин`;
+  make hours := Math.floor(minutes / 60)
+  make rest := minutes % 60
+  yield rest ? `${hours} ч ${rest} мин` : `${hours} ч`
+}
+
+make KIND_LABELS := Object.freeze({ idea: "Идея", action: "Действие", waiting: "Ожидание", reference: "Память", ritual: "Ритуал" })
+
+craft statusLabel(note, decision) {
+  # js: if (note.state === "done") return "Завершено";
+  # js: if (note.state === "waiting") return "Внешнее ожидание";
+  # js: if (note.state === "blocked") return "Ждёт связей";
+  # js: if (note.state === "inbox") return "Входящие";
+  # js: if (decision[0] === "friction") return "Нужен другой подход";
+  # js: if (decision[0] === "overdue") return "Пора вернуться";
+  # js: if (decision[0] === "imminent") return "Скоро";
+  yield "В работе"
+}
+
+craft renderCard(note, now) {
+  make decision := decisionFor(note, now)
+  make urgent := decision[0] === "overdue"
+  make soon := decision[0] === "imminent"
+  make related := dependencyIds(note).map((id) => state.notes.find((candidate) => candidate.id === id)).filter(Boolean)
+  make waitingText := (note.state === "waiting" || note.state === "blocked") && note.waitingFor ? `Ждём: ${escapeHtml(note.waitingFor)}` : ""
+  make relationText := related.length
+    # js: ? `<div class="relation-line">↳ <span>После всех:</span> ${related.slice(0, 2).map((item) => escapeHtml(item.title)).join(" · ")}${related.length > 2 ? ` +${related.length - 2}` : ""}</div>`
+    # js: : "";
+  make microStep := note.microStep ? `<div class="micro-step"><span>ПЕРВЫЙ ШАГ</span>${escapeHtml(note.microStep)}</div>` : ""
+  make lastEvent := Array.isArray(note.events) && note.events.length ? note.events[note.events.length - 1] : nothing
+  make history := lastEvent ? `<div class="history-line">${escapeHtml(eventLabel(lastEvent.type))} · ${escapeHtml(relativeTime(lastEvent.at, now))}</div>` : ""
+  make actions := note.state === "done"
+    # js: ? `<button class="card-action" data-action="reopen" data-id="${escapeHtml(note.id)}" title="Вернуть в работу" aria-label="Вернуть в работу">↶</button>`
+    # js: : (note.state === "waiting" || note.state === "blocked")
+      # js: ? `<button class="card-action" data-action="resume" data-id="${escapeHtml(note.id)}" title="Проверить готовность" aria-label="Проверить готовность">↗</button>`
+      # js: : `${decision[0] === "friction" ? `<button class="card-action reframe" data-action="reframe" data-id="${escapeHtml(note.id)}" title="Уменьшить следующий шаг" aria-label="Пересобрать задачу">↗</button>` : ""}<button class="card-action" data-action="snooze" data-id="${escapeHtml(note.id)}" title="Отложить на 15 минут" aria-label="Отложить на 15 минут">◷</button><button class="card-action complete" data-action="complete" data-id="${escapeHtml(note.id)}" title="Завершить" aria-label="Завершить">✓</button>`;
+  make repeatLabel := note.repeat === "daily" ? "Каждый день" : note.repeat === "weekly" ? "Каждую неделю" : ""
+  yield `<article class="note-card" data-id="${escapeHtml(note.id)}" data-color="${escapeHtml(note.color || "butter")}">
+    # js: <div class="card-top"><span class="note-tag">${escapeHtml(KIND_LABELS[note.kind] || "Действие")}</span><span class="state-chip">${statusLabel(note, decision)}</span><button class="card-menu" data-action="edit" data-id="${escapeHtml(note.id)}" aria-label="Изменить стикер">···</button></div>
+    # js: <h3>${escapeHtml(note.title)}</h3><p>${waitingText || escapeHtml(note.body || "Контекст появится здесь, когда он понадобится.")}</p>
+    # js: ${microStep}${relationText}${history}
+    # js: <div class="note-meta"><span class="due-chip ${urgent ? "is-urgent" : soon ? "is-soon" : ""}"><span aria-hidden="true">◷</span>${escapeHtml(note.state === "blocked" ? "Ждёт завершения связей" : note.state === "waiting" ? "Ждёт события" : note.state === "done" ? "Зафиксирован итог" : friendlyDue(note, now))}${repeatLabel ? ` · ${repeatLabel}` : ""}</span><div class="card-actions">${actions}</div></div>
+  # js: </article>`;
+}
+
+craft eventLabel(type) {
+  yield ({ created: "Создано", edited: "Обновлено", snoozed: "Перенесено", completed: "Завершено", awakened: "Разблокировано", reframed: "Шаг пересобран", reopened: "Возвращено", recurrence: "Следующий цикл", follow_up_due: "Наступил срок возврата", dependency_repaired: "Связи восстановлены" })[type] || "Изменение"
+}
+
+craft relativeTime(timestamp, now) {
+  make elapsed := Math.max(0, Math.floor((now - Number(timestamp || now)) / 60000))
+  # js: if (elapsed < 1) return "только что";
+  # js: if (elapsed < 60) return `${elapsed} мин назад`;
+  # js: if (elapsed < 1440) return `${Math.floor(elapsed / 60)} ч назад`;
+  yield `${Math.floor(elapsed / 1440)} д назад`
+}
+
+make viewConfig := {
+  # js: focus: { crumb: "МОЙ ПУЛЬС", title: "На радаре", kicker: "ТВОЯ СИСТЕМА", subtitle: "Не просто записывай. Дай каждой мысли правильный момент вернуться.", headline: "Всё важное — <em>живое.</em>" },
+  # js: inbox: { crumb: "ВХОДЯЩИЕ", title: "Пойманные мысли", kicker: "БЕЗ ДАВЛЕНИЯ", subtitle: "Сначала зафиксируй. Решить можно позже.", headline: "Мысли без <em>давления.</em>" },
+  # js: waiting: { crumb: "ОЖИДАНИЕ", title: "Ждут своего сигнала", kicker: "НЕ ДЕРЖИ В ГОЛОВЕ", subtitle: "Возвращение наступит после события, а не по случайному таймеру.", headline: "Время придёт <em>само.</em>" },
+  # js: constellation: { crumb: "СВЯЗИ", title: "Система связей", kicker: "ПРИЧИНЫ И СЛЕДСТВИЯ", subtitle: "Один стикер может разбудить следующий.", headline: "Мысли связаны <em>между собой.</em>" },
+  # js: done: { crumb: "ЗАВЕРШЕНО", title: "Следы результата", kicker: "ЗАКРЫТЫЕ ЦИКЛЫ", subtitle: "Завершённое остаётся в памяти, но больше не требует внимания.", headline: "Результат <em>сохранён.</em>" },
+}
+
+craft visibleNotes(now) {
+  make query := state.query.trim().toLocaleLowerCase("ru-RU")
+  vary result := state.notes.filter((note) => {
+    # js: if (state.view === "focus" && note.state !== "active") return false;
+    # js: if (state.view === "inbox" && note.state !== "inbox") return false;
+    # js: if (state.view === "waiting" && !["waiting", "blocked"].includes(note.state)) return false;
+    # js: if (state.view === "done" && note.state !== "done") return false;
+    # js: if (query && !`${note.title} ${note.body} ${note.waitingFor}`.toLocaleLowerCase("ru-RU").includes(query)) return false;
+    yield true
+  # js: });
+  # js: if (state.view === "constellation") {
+    # js: result = state.notes.filter((note) => note.state !== "done" && (!query || `${note.title} ${note.body}`.toLocaleLowerCase("ru-RU").includes(query)));
+  }
+  # js: result.sort((left, right) => {
+    # js: if (state.view === "constellation") {
+      make leftLinked := dependencyIds(left).length > 0
+      make rightLinked := dependencyIds(right).length > 0
+      # js: if (leftLinked !== rightLinked) return Number(rightLinked) - Number(leftLinked);
+    }
+    # js: if (state.view === "focus" && state.sortHigh) {
+      make leftDecision := decisionFor(left, now)[2]
+      make rightDecision := decisionFor(right, now)[2]
+      # js: if (leftDecision !== rightDecision) return rightDecision - leftDecision;
+    }
+    yield (left.dueAt ? Date.parse(left.dueAt) : Infinity) - (right.dueAt ? Date.parse(right.dueAt) : Infinity)
+  # js: });
+  yield result
+}
+
+craft renderTimeline(now) {
+  make dueNotes := state.notes.filter((note) => note.state === "active" && note.dueAt && Date.parse(note.dueAt) >= now)
+    # js: .sort((left, right) => Date.parse(left.dueAt) - Date.parse(right.dueAt)).slice(0, 4);
+  make container := $("#timeline")
+  # js: if (!dueNotes.length) {
+    # js: container.innerHTML = `<div class="timeline-empty">Нет назначенных возвращений.<br>Пусть мысли остаются свободными.</div>`;
+    yield nothing
+  }
+  # js: container.innerHTML = dueNotes.map((note) => {
+    make due := new Date(note.dueAt)
+    make today := new Date(now).toDateString() === due.toDateString()
+    make time := today ? due.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : due.toLocaleDateString("ru-RU", { day: "numeric", month: "short" })
+    yield `<div class="timeline-item"><span class="timeline-time">${time}</span><span class="timeline-marker"></span><div class="timeline-copy"><strong>${escapeHtml(note.title)}</strong><small>${escapeHtml(friendlyDue(note, now))}</small></div></div>`
+  # js: }).join("");
+}
+
+craft renderFocus(now) {
+  make next := state.notes.filter((note) => note.state === "active" && note.dueAt)
+    # js: .sort((left, right) => decisionFor(right, now)[2] - decisionFor(left, now)[2] || Date.parse(left.dueAt) - Date.parse(right.dueAt))[0];
+  make title := $("#next-title")
+  make copy := $("#next-copy")
+  make time := $("#next-time")
+  # js: if (!next) {
+    # js: title.textContent = "Пока тихо. Создай первый живой стикер.";
+    # js: copy.textContent = "MEMENTO подскажет, когда к нему стоит вернуться.";
+    # js: time.textContent = "—";
+    yield nothing
+  }
+  # js: title.textContent = next.title;
+  # js: copy.textContent = next.body || "Система помнит контекст — тебе не нужно держать его в голове.";
+  # js: time.textContent = friendlyDue(next, now);
+}
+
+craft render(now) {
+  make config := viewConfig[state.view]
+  # js: $("#view-crumb").textContent = config.crumb;
+  # js: $("#board-title").textContent = config.title;
+  # js: $("#board-kicker").textContent = config.kicker;
+  # js: $("#page-subtitle").textContent = config.subtitle;
+  # js: $("#page-title").innerHTML = config.headline;
+  make day := new Date(now).toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" }).toLocaleUpperCase("ru-RU")
+  # js: $("#today-label").textContent = `СЕГОДНЯ · ${day}`;
+  make active := state.notes.filter((note) => note.state === "active")
+  make waiting := state.notes.filter((note) => note.state === "waiting" || note.state === "blocked")
+  make done := state.notes.filter((note) => note.state === "done")
+  make inbox := state.notes.filter((note) => note.state === "inbox")
+  # js: $("#focus-count").textContent = String(active.length);
+  # js: $("#inbox-count").textContent = String(inbox.length);
+  # js: $("#waiting-count").textContent = String(waiting.length);
+  # js: $("#metric-active").textContent = String(active.length);
+  # js: $("#metric-waiting").textContent = String(waiting.length);
+  # js: $("#metric-done").textContent = String(done.length);
+  make reframe := active.filter((note) => decisionFor(note, now)[0] === "friction").length
+  make urgent := active.filter((note) => ["overdue", "imminent"].includes(decisionFor(note, now)[0])).length
+  make attention := urgent + reframe
+  # js: $("#metric-attention").textContent = reframe ? `${reframe} пересобрать` : urgent ? `${urgent} сигнала` : "спокойно";
+  # js: $("#metric-attention-sub").textContent = reframe ? "изменить шаг вместо повтора" : urgent ? "система собрала моменты возврата" : "ничего не требует реакции";
+  # js: $("#radar-status").textContent = reframe ? "Есть задачи, которым нужен другой подход" : urgent ? "Есть что вернуть в фокус" : "Система спокойна";
+  # js: $("#radar-detail").textContent = reframe ? `${reframe} карточки несколько раз переносились. Система предлагает пересобрать следующий шаг.` : urgent ? `${urgent} карточки приближаются к моменту возвращения.` : "MEMENTO собирает сигналы и ждёт завершения зависимостей.";
+  # js: $("#attention-fill").style.width = `${Math.min(92, 14 + attention * 18 + waiting.length * 4)}%`;
+  # js: $("#attention-level").textContent = attention > 2 ? "Средняя" : attention ? "Умеренная" : "Низкая";
+  # js: $("#notification-label").textContent = state.preferences.notificationsEnabled ? "Напоминания включены" : "Включить напоминания";
+  # js: $("#quiet-enabled").checked = Boolean(state.preferences.quietHours.enabled);
+  # js: $("#quiet-start").value = state.preferences.quietHours.start;
+  # js: $("#quiet-end").value = state.preferences.quietHours.end;
+  # js: $("#digest-enabled").checked = Boolean(state.preferences.digestEnabled);
+  # js: renderFocus(now);
+  # js: renderTimeline(now);
+  make visible := visibleNotes(now)
+  # js: $("#note-grid").classList.toggle("list-layout", state.layout === "list");
+  # js: $("#note-grid").innerHTML = visible.map((note) => renderCard(note, now)).join("");
+  # js: $("#empty-state").classList.toggle("hidden", visible.length !== 0);
+  # js: $("#note-grid").classList.toggle("hidden", visible.length === 0);
+  # js: $$(".nav-item").forEach((button) => button.classList.toggle("is-active", button.dataset.view === state.view));
+  # js: updateRelationOptions();
+}
+
+craft notify(message) {
+  make toast := $("#toast")
+  # js: toast.textContent = message;
+  # js: toast.classList.add("is-visible");
+  # js: clearTimeout(state.toastTimer);
+  # js: state.toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2600);
+}
+
+craft openEditor(note, dependencySeed) {
+  make form := $("#note-form")
+  # js: form.reset();
+  make seededIds := typeof dependencySeed === "string" && dependencySeed ? [dependencySeed] : Array.isArray(dependencySeed) ? dependencySeed : []
+  make selectedDependencies := note ? dependencyIds(note) : seededIds
+  # js: $("#note-id").value = note?.id ?? "";
+  # js: $("#editor-title").textContent = note ? "Изменить живой стикер" : "Создать живой стикер";
+  # js: $("#note-title").value = note?.title ?? "";
+  # js: $("#note-body").value = note?.body ?? "";
+  # js: $("#note-state").value = note?.state === "blocked" ? "active" : note?.state ?? "active";
+  # js: $("#note-kind").value = note?.kind ?? "action";
+  # js: $("#note-repeat").value = note?.repeat ?? "none";
+  # js: $("#note-first-step").value = note?.microStep ?? "";
+  # js: $("#note-priority").value = String(note?.priority ?? 60);
+  # js: $("#note-color").value = note?.color ?? "butter";
+  # js: $("#note-due").value = localDateTimeValue(note?.dueAt ?? "");
+  # js: $("#note-waiting").value = note?.waitingFor ?? "";
+  # js: updateRelationOptions(note?.id ?? "", selectedDependencies);
+  # js: $("#reframe-hint").classList.toggle("hidden", !(note && (note.snoozeCount ?? 0) >= 3));
+  # js: toggleWaitingField();
+  # js: $("#editor").showModal();
+  # js: requestAnimationFrame(() => $("#note-title").focus());
+}
+
+craft updateRelationOptions(excludeId) {
+  make select := $("#note-after")
+  # js: if (!select) return;
+  make selected := new Set(selectedIds ?? [...select.selectedOptions].map((option) => option.value))
+  make options := state.notes.filter((note) => note.id !== excludeId && note.state !== "done")
+  # js: select.innerHTML = options.map((note) => `<option value="${escapeHtml(note.id)}">${escapeHtml(note.title)}</option>`).join("");
+  # js: [...select.options].forEach((option) => { option.selected = selected.has(option.value); });
+}
+
+craft toggleWaitingField() {
+  # js: $("#waiting-field").classList.toggle("hidden", $("#note-state").value !== "waiting");
+}
+
+craft saveNoteFromForm(event) {
+  # js: event.preventDefault();
+  make id := $("#note-id").value || makeId()
+  make previous := state.notes.find((note) => note.id === id)
+  make dependsOnIds := [...$("#note-after").selectedOptions].map((option) => option.value)
+  # js: if (dependsOnIds.length > 12) {
+    # js: notify("У одного стикера может быть не больше двенадцати предварительных связей.");
+    yield nothing
+  }
+  # js: if (wouldCreateDependencyCycle(id, dependsOnIds, state.notes)) {
+    # js: notify("Эта связь создаст цикл. Убери зависимость, которая ведёт обратно к текущему стикеру.");
+    yield nothing
+  }
+  make title := $("#note-title").value.trim()
+  # js: if (!title) {
+    # js: notify("Добавь короткое название — стикеру нужно имя.");
+    yield nothing
+  }
+  make microStep := $("#note-first-step").value.trim()
+  make dependenciesResolved := dependsOnIds.every((dependencyId) => state.notes.find((item) => item.id === dependencyId)?.state === "done")
+  vary nextState := $("#note-state").value
+  # js: if (dependsOnIds.length && !dependenciesResolved) nextState = "blocked";
+  make note := {
+    # js: id,
+    # js: title,
+    # js: body: $("#note-body").value.trim(),
+    # js: kind: $("#note-kind").value,
+    # js: state: nextState,
+    # js: dueAt: fromLocalDateTime($("#note-due").value),
+    # js: priority: Number($("#note-priority").value),
+    # js: snoozeCount: microStep && microStep !== (previous?.microStep ?? "") ? 0 : (previous?.snoozeCount ?? 0),
+    # js: color: $("#note-color").value,
+    # js: waitingFor: $("#note-waiting").value.trim(),
+    # js: dependsOnIds,
+    # js: repeat: $("#note-repeat").value,
+    # js: microStep,
+    # js: events: previous?.events ?? [],
+    # js: createdAt: previous?.createdAt ?? Date.now(),
+    # js: lastNotifiedAt: previous?.lastNotifiedAt ?? null,
+    # js: recurrenceRootId: previous?.recurrenceRootId ?? null,
+    # js: completionCount: previous?.completionCount ?? 0,
+  }
+  # js: if (note.state === "blocked" && !note.waitingFor) note.waitingFor = "Связанные стикеры";
+  # js: if (note.state !== "blocked" && note.waitingFor === "Связанные стикеры") note.waitingFor = "";
+  # js: if (previous) appendEvent(note, microStep !== (previous.microStep ?? "") ? "reframed" : "edited");
+  # js: else appendEvent(note, "created");
+  make previousNotes := state.notes.slice()
+  make existing := state.notes.findIndex((item) => item.id === id)
+  # js: if (existing >= 0) state.notes[existing] = note;
+  # js: else state.notes.unshift(note);
+  # js: if (!saveWorkspace()) {
+    # js: state.notes = previousNotes;
+    # js: render();
+    yield nothing
+  }
+  # js: $("#editor").close();
+  # js: render();
+  # js: notify(note.state === "blocked" ? "Стикер сохранён. Он проснётся, когда будут завершены все связанные дела." : previous ? "Стикер обновлён." : "Мысль закреплена. Теперь у неё есть свой ритм.");
+}
+
+craft nextOccurrence(note, completedAt) {
+  # js: if (note.repeat === "none") return null;
+  make stepDays := note.repeat === "daily" ? 1 : 7
+  make scheduled := note.dueAt ? Date.parse(note.dueAt) : NaN
+  make base := new Date(Number.isFinite(scheduled) && scheduled > completedAt ? scheduled : completedAt)
+  # js: base.setDate(base.getDate() + stepDays);
+  yield {
+    # js: ...note,
+    # js: id: makeId(),
+    # js: state: dependenciesComplete(note, state.notes) ? "active" : "blocked",
+    # js: dueAt: base.toISOString(),
+    # js: snoozeCount: 0,
+    # js: lastNotifiedAt: null,
+    # js: completedAt: undefined,
+    # js: dependsOnIds: dependencyIds(note),
+    # js: waitingFor: dependenciesComplete(note, state.notes) ? "" : "Связанные стикеры",
+    # js: createdAt: completedAt,
+    # js: activatedAt: undefined,
+    # js: recurrenceRootId: note.recurrenceRootId ?? note.id,
+    # js: completionCount: 0,
+    # js: events: [{ type: "recurrence", details: `Следующий цикл после ${note.title}`, at: completedAt }],
+  }
+}
+
+craft wakeDueWaitingNotes(now) {
+  vary awakened := 0
+  # js: for (const note of state.notes) {
+    # js: if (note.state !== "waiting" || !note.dueAt) continue;
+    make decision := decisionFor(note, now)
+    # js: if (decision[1] !== "follow_up_due") continue;
+    make reason := note.waitingFor
+    # js: note.state = "active";
+    # js: note.waitingFor = "";
+    # js: note.snoozeCount = 0;
+    # js: note.activatedAt = now;
+    # js: appendEvent(note, "follow_up_due", reason ? `Контрольный возврат: ${reason}` : "Наступил срок проверки ожидания");
+    # js: awakened += 1;
+  }
+  # js: if (awakened) saveWorkspace();
+  yield awakened
+}
+
+craft completeNote(id) {
+  make note := state.notes.find((item) => item.id === id)
+  # js: if (!note || note.state !== "active") return;
+  make completedAt := Date.now()
+  # js: note.state = "done";
+  # js: note.completedAt = completedAt;
+  # js: note.completionCount = (note.completionCount ?? 0) + 1;
+  # js: appendEvent(note, "completed");
+
+  vary awakened := 0
+  # js: for (const dependent of state.notes) {
+    # js: if (!dependencyIds(dependent).includes(id) || dependent.state !== "blocked") continue;
+    # js: if (!dependenciesComplete(dependent, state.notes)) continue;
+    # js: dependent.state = dependent.waitingFor && dependent.waitingFor !== "Связанные стикеры" ? "waiting" : "active";
+    # js: if (dependent.state === "active" && !dependent.dueAt) dependent.dueAt = plusMinutes(10);
+    # js: if (dependent.waitingFor === "Связанные стикеры") dependent.waitingFor = "";
+    # js: dependent.snoozeCount = 0;
+    # js: dependent.activatedAt = completedAt;
+    # js: appendEvent(dependent, "awakened", note.title);
+    # js: awakened += 1;
+  }
+
+  make recurring := nextOccurrence(note, completedAt)
+  # js: if (recurring) state.notes.unshift(recurring);
+  # js: if (!saveWorkspace()) { render(); return; }
+  # js: render();
+  make pieces := []
+  # js: if (awakened) pieces.push(`разблокировано ${awakened}`);
+  # js: if (recurring) pieces.push("создан следующий цикл");
+  # js: notify(pieces.length ? `Готово: ${pieces.join(", ")}.` : "Стикер завершён. Цикл закрыт.");
+}
+
+craft snoozeNote(id, minutes) {
+  make note := state.notes.find((item) => item.id === id)
+  # js: if (!note || note.state !== "active") return;
+  # js: note.dueAt = plusMinutes(minutes);
+  # js: note.snoozeCount = Math.min(20, (note.snoozeCount ?? 0) + 1);
+  # js: note.lastNotifiedAt = null;
+  # js: appendEvent(note, "snoozed", `${minutes} минут`);
+  # js: if (!saveWorkspace()) { render(); return; }
+  # js: render();
+  # js: notify(note.snoozeCount >= 3 ? "Три переноса — сигнал уменьшить шаг, а не получать ещё одно напоминание." : `Возвращение перенесено на ${minutes} минут.`);
+}
+
+craft setNoteState(id, nextState) {
+  make note := state.notes.find((item) => item.id === id)
+  # js: if (!note) return;
+  make canActivate := dependenciesComplete(note, state.notes)
+  # js: note.state = nextState === "active" && !canActivate ? "blocked" : nextState;
+  # js: if (note.state === "active" && !note.dueAt) note.dueAt = plusMinutes(10);
+  # js: if (note.state === "active") {
+    # js: note.snoozeCount = 0;
+    # js: note.waitingFor = "";
+    # js: appendEvent(note, "reopened");
+  }
+  # js: if (!saveWorkspace()) { render(); return; }
+  # js: render();
+  # js: notify(note.state === "blocked" ? "Сначала заверши все связанные стикеры." : nextState === "active" ? "Стикер снова в работе." : "Состояние стикера изменено.");
+}
+
+craft handleCardAction(event) {
+  make button := event.target.closest("[data-action]")
+  # js: if (!button) return;
+  # js: const { action, id } = button.dataset;
+  make note := state.notes.find((item) => item.id === id)
+  # js: if (!note) return;
+  # js: if (action === "edit") openEditor(note);
+  # js: if (action === "complete") completeNote(id);
+  # js: if (action === "snooze") snoozeNote(id);
+  # js: if (action === "resume" || action === "reopen") setNoteState(id, "active");
+  # js: if (action === "reframe") {
+    # js: openEditor(note);
+    # js: $("#reframe-hint").classList.remove("hidden");
+    # js: requestAnimationFrame(() => $("#note-first-step").focus());
+  }
+}
+
+craft exportWorkspace() {
+  make payload := JSON.stringify({
+    # js: schema: WORKSPACE_SCHEMA,
+    # js: exportedAt: new Date().toISOString(),
+    # js: appVersion: APP_VERSION,
+    # js: notes: state.notes,
+    # js: preferences: state.preferences,
+  # js: }, null, 2);
+  make url := URL.createObjectURL(new Blob([payload], { type: "application/json" }))
+  make anchor := document.createElement("a")
+  # js: anchor.href = url;
+  # js: anchor.download = `memento-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  # js: anchor.click();
+  # js: URL.revokeObjectURL(url);
+  # js: notify("Резервная копия подготовлена.");
+}
+
+craft importWorkspace(file) {
+  # js: try {
+    make data := JSON.parse(await file.text())
+    # js: if (file.size > MAX_WORKSPACE_BYTES) throw new Error("Резервная копия превышает лимит 5 МБ.");
+    # js: if ((!LEGACY_SCHEMAS.has(data.schema) && data.schema !== WORKSPACE_SCHEMA) || !Array.isArray(data.notes)) {
+      # js: throw new Error("Файл не соответствует поддерживаемой схеме резервной копии MEMENTO.");
+    }
+    # js: if (data.notes.length > MAX_WORKSPACE_NOTES) throw new Error("В резервной копии больше 2 000 стикеров.");
+    make importedNotes := prepareWorkspaceNotes(data.notes, { strict: true })
+    make previousNotes := state.notes
+    make previousPreferences := state.preferences
+    # js: state.notes = importedNotes;
+    # js: state.preferences = normalizePreferences(data.preferences);
+    # js: if (!saveWorkspace()) {
+      # js: state.notes = previousNotes;
+      # js: state.preferences = previousPreferences;
+      # js: render();
+      yield nothing
+    }
+    # js: render();
+    # js: notify("Резервная копия восстановлена.");
+  # js: } catch (error) {
+    # js: notify(`Импорт не выполнен: ${error.message}`);
+  }
+}
+
+craft enableNotifications() {
+  # js: if (!("Notification" in window)) {
+    # js: notify("Этот браузер не поддерживает системные уведомления.");
+    yield nothing
+  }
+  make permission := Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission
+  # js: if (permission !== "granted") {
+    # js: notify(permission === "denied" ? "Разрешение отклонено в настройках браузера." : "Разрешение не выдано.");
+    yield nothing
+  }
+  make previous := state.preferences.notificationsEnabled
+  # js: state.preferences.notificationsEnabled = !previous;
+  # js: if (!saveWorkspace()) {
+    # js: state.preferences.notificationsEnabled = previous;
+    # js: render();
+    yield nothing
+  }
+  # js: render();
+  # js: notify(state.preferences.notificationsEnabled ? "Напоминания включены. MEMENTO будет собирать сигналы." : "Системные напоминания отключены.");
+  # js: checkNotifications();
+}
+
+craft checkNotifications() {
+  make now := Date.now()
+  make awakened := wakeDueWaitingNotes(now)
+  # js: if (awakened) render(now);
+  # js: if (state.notificationCheckInFlight || !state.preferences.notificationsEnabled || !state.preferences.digestEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+  make digest := buildNotificationDigest(state.notes, now, state.preferences)
+  # js: if (digest.status !== "ready") return;
+  make names := digest.items.map((item) => item.title)
+  make suffix := digest.remaining ? ` и ещё ${digest.remaining}` : ""
+  make body := names.join(" · ") + suffix
+  # js: state.notificationCheckInFlight = true;
+  # js: try {
+    make options := {
+      # js: body,
+      # js: tag: "memento-attention-digest",
+      # js: renotify: false,
+      # js: icon: "assets/memento-mark.svg",
+      # js: badge: "assets/memento-mark.svg",
+      # js: data: { url: "./" },
+    }
+    # js: if ("serviceWorker" in navigator && window.isSecureContext) {
+      make registration := await navigator.serviceWorker.ready
+      # js: await registration.showNotification("MEMENTO · время вернуться", options);
+    # js: } else {
+      make notification := new Notification("MEMENTO · время вернуться", options)
+      # js: notification.onclick = () => { window.focus(); notification.close(); };
+    }
+    # js: for (const item of digest.items) {
+      make note := state.notes.find((candidate) => candidate.id === item.id)
+      # js: if (note) note.lastNotifiedAt = now;
+    }
+    # js: state.preferences.lastDigestAt = now;
+    # js: saveWorkspace();
+  # js: } catch (error) {
+    # js: console.warn("MEMENTO could not display a system notification:", error);
+    # js: notify(`Наступил момент возвращения: ${body}`);
+  # js: } finally {
+    # js: state.notificationCheckInFlight = false;
+  }
+}
+
+craft setView(view) {
+  # js: if (!viewConfig[view]) return;
+  # js: state.view = view;
+  # js: render();
+}
+
+craft bindEvents() {
+  # js: $("#new-note").addEventListener("click", () => openEditor());
+  # js: $("#new-note-top").addEventListener("click", () => openEditor());
+  # js: $("#empty-create").addEventListener("click", () => openEditor());
+  # js: $("#tip-create").addEventListener("click", () => openEditor(null, state.notes.find((note) => note.state === "active")?.id ?? ""));
+  # js: $("#note-form").addEventListener("submit", saveNoteFromForm);
+  # js: $("#note-grid").addEventListener("click", handleCardAction);
+  # js: $("#close-editor").addEventListener("click", () => $("#editor").close());
+  # js: $("#cancel-editor").addEventListener("click", () => $("#editor").close());
+  # js: $("#note-state").addEventListener("change", toggleWaitingField);
+  # js: $("#primary-nav").addEventListener("click", (event) => {
+    make button := event.target.closest("[data-view]")
+    # js: if (button) setView(button.dataset.view);
+  # js: });
+  # js: $("#search").addEventListener("input", (event) => { state.query = event.target.value; render(); });
+  # js: $$("[data-layout]").forEach((button) => button.addEventListener("click", () => {
+    # js: state.layout = button.dataset.layout;
+    # js: $$("[data-layout]").forEach((item) => item.classList.toggle("is-selected", item === button));
+    # js: render();
+  # js: }));
+  # js: $("#sort-notes").addEventListener("click", () => { state.sortHigh = !state.sortHigh; $("#sort-notes").innerHTML = state.sortHigh ? "Сначала важное <span>⌄</span>" : "Сначала ближайшее <span>⌄</span>"; render(); });
+  # js: $("#theme-toggle").addEventListener("click", () => {
+    make next := document.documentElement.dataset.theme === "dark" ? "light" : "dark"
+    # js: document.documentElement.dataset.theme = next;
+    # js: localStorage.setItem("memento.theme", next);
+  # js: });
+  # js: $("#notification-toggle").addEventListener("click", enableNotifications);
+  # js: $("#export-data").addEventListener("click", exportWorkspace);
+  # js: $("#import-data").addEventListener("click", () => $("#import-file").click());
+  # js: $("#backup-link").addEventListener("click", exportWorkspace);
+  # js: $("#import-file").addEventListener("change", (event) => { if (event.target.files?.[0]) importWorkspace(event.target.files[0]); });
+  # js: $("#quiet-enabled").addEventListener("change", (event) => { state.preferences.quietHours.enabled = event.target.checked; saveWorkspace(); render(); });
+  # js: $("#quiet-start").addEventListener("change", (event) => { state.preferences.quietHours.start = event.target.value; saveWorkspace(); });
+  # js: $("#quiet-end").addEventListener("change", (event) => { state.preferences.quietHours.end = event.target.value; saveWorkspace(); });
+  # js: $("#digest-enabled").addEventListener("change", (event) => { state.preferences.digestEnabled = event.target.checked; saveWorkspace(); });
+  # js: document.addEventListener("keydown", (event) => {
+    # js: if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); $("#search").focus(); }
+    # js: if (!event.metaKey && !event.ctrlKey && event.key.toLowerCase() === "n" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) { event.preventDefault(); openEditor(); }
+    # js: if (event.key === "Escape" && $("#editor").open) $("#editor").close();
+  # js: });
+  # js: window.addEventListener("focus", () => { checkNotifications(); render(); });
+  # js: document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { checkNotifications(); render(); } });
+}
+
+craft registerServiceWorker() {
+  # js: if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  # js: try { await navigator.serviceWorker.register("./sw.js", { scope: "./" }); }
+  # js: catch (error) { console.warn("MEMENTO service worker registration failed:", error); }
+}
+
+craft initialise() {
+  make theme := localStorage.getItem("memento.theme")
+  # js: if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+  # js: loadWorkspace();
+  # js: wakeDueWaitingNotes();
+  # js: bindEvents();
+  # js: render();
+  # js: registerServiceWorker();
+  # js: checkNotifications();
+  # js: window.setInterval(() => { checkNotifications(); render(); }, 60_000);
+  # js: window.setTimeout(() => { if (!state.notes.length) openEditor(); }, 250);
+}
+
+# js: initialise();

@@ -1,0 +1,30 @@
+# Converted from Python: integrated/Reaper/reaper/targets.py
+# Target language: Reaper (.rpr)
+
+# Host target metadata and explicit backend capability reporting.
+#
+# This module does not select a cross-compiler or claim native machine-code support.
+# py-import: from __future__ import annotations
+# py-import: import platform
+# py-import: from dataclasses import dataclass
+# class TargetInfo
+# py-ann: system: str
+# py-ann: machine: str
+# py-ann: architecture: str
+# py-ann: execution_model: str
+# py-ann: interpreter_backend: str
+# py-ann: python_host_compiler: str
+# py-ann: native_codegen: bool
+# py-ann: notes: tuple[str, ...]
+craft detect_target(system, machine, python_compiler) {
+    # Return host metadata; optional values make detection deterministic in tests.
+    make host_system := pick((system != nothing), system, platform["system"]())
+    make host_machine := pick((machine != nothing), machine, platform["machine"]())
+    make host_compiler := pick((python_compiler != nothing), python_compiler, platform["python_compiler"]())
+    make normalized := host_machine["strip"]()["lower"]()["replace"]("_", "-")
+    make is_e2k := ((normalized in ["e2k", "elbrus", "mcst-e2k"]) or normalized["startswith"]("e2k-"))
+    if is_e2k {
+        yield TargetInfo(host_system, host_machine, "e2k", "VLIW", "python-tree-walk", host_compiler, false, ["E2K was inferred from the host machine identifier reported by Python.", "This does not identify the MCST LCC compiler or validate a processor feature.", "Reaper currently interprets source through Python; native E2K code generation is not implemented."])
+    }
+    yield TargetInfo(host_system, host_machine, (normalized or "unknown"), "not-inferred", "python-tree-walk", host_compiler, false, ["Architecture is host metadata reported by Python platform.machine().", "No native compiler backend or cross-target selection is performed."])
+}

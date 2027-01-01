@@ -1,0 +1,47 @@
+# DIND project and master-format contract. Time is represented as integer frames.
+export make DIND_PROJECT_SCHEMA := "dind.project/v1"
+export make DIND_MAX_DIMENSION := 8192
+export make DIND_MAX_PIXELS := 35389440
+
+export craft integer_between(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft frame_rate_valid(numerator, denominator) {
+    when not integer_between(numerator, 1, 240000) or not integer_between(denominator, 1, 1001) { yield false }
+    yield (numerator == 24 and denominator == 1) or
+        (numerator == 25 and denominator == 1) or
+        (numerator == 30 and denominator == 1) or
+        (numerator == 48 and denominator == 1) or
+        (numerator == 50 and denominator == 1) or
+        (numerator == 60 and denominator == 1) or
+        (numerator == 120 and denominator == 1) or
+        (numerator == 24000 and denominator == 1001) or
+        (numerator == 30000 and denominator == 1001) or
+        (numerator == 60000 and denominator == 1001)
+}
+
+export craft canvas_valid(width, height) {
+    when not integer_between(width, 320, DIND_MAX_DIMENSION) or not integer_between(height, 200, DIND_MAX_DIMENSION) { yield false }
+    yield width * height <= DIND_MAX_PIXELS
+}
+
+export craft audio_profile_valid(sample_rate, channels) {
+    yield contains([48000, 96000, 192000], sample_rate) and contains([1, 2, 6, 8], channels)
+}
+
+export craft project_valid(project) {
+    when kind(project) != "list" or size(project) != 11 { yield false }
+    when project[0] != DIND_PROJECT_SCHEMA or kind(project[1]) != "text" or size(project[1]) == 0 or size(project[1]) > 96 { yield false }
+    when not canvas_valid(project[2], project[3]) or not frame_rate_valid(project[4], project[5]) { yield false }
+    when not audio_profile_valid(project[6], project[7]) { yield false }
+    when not contains(["acescg", "aces2065-1", "rec709", "rec2020-pq", "rec2020-hlg"], project[8]) { yield false }
+    when not contains([8, 10, 12, 16], project[9]) { yield false }
+    yield integer_between(project[10], 1, 50000000)
+}
+
+export craft project_create(project_id, width, height, fps_num, fps_den, sample_rate, channels, working_space, bit_depth, duration_frames) {
+    make result := [DIND_PROJECT_SCHEMA, project_id, width, height, fps_num, fps_den, sample_rate, channels, working_space, bit_depth, duration_frames]
+    when not project_valid(result) { yield ["ERR", "DIND-PROJECT-0001", "invalid project descriptor"] }
+    yield ["OK", result]
+}

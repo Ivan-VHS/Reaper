@@ -1,0 +1,193 @@
+# DAK boot media and installation policy v1.
+# Reaper validates metadata and decisions only. It never writes disks, USB media,
+# EFI variables, MBR sectors, boot entries or firmware settings.
+import "../../dak/system/installer.rpr" as installer
+import "../../dak/system/classic_installer.rpr" as classic
+import "../../dak/system/image_layout.rpr" as image_layout
+
+export make BOOT_MEDIA_SCHEMA := "dak.boot-media.v1"
+
+# Image: [stable_id, format, architecture, size_bytes, sha256, trust_state].
+export craft sha256_valid(value) {
+    when kind(value) != "text" or size(value) != 64 {
+        yield false
+    }
+    each digit in value {
+        when not ((digit >= "0" and digit <= "9") or
+                  (digit >= "a" and digit <= "f") or
+                  (digit >= "A" and digit <= "F")) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft image_format_supported(format) {
+    yield format == "iso9660" or format == "udf" or format == "raw" or
+        format == "squashfs" or format == "cpio-newc" or format == "wim" or
+        format == "esd" or format == "tarball"
+}
+
+export craft image_descriptor_valid(image) {
+    when kind(image) != "list" or size(image) != 6 {
+        yield false
+    }
+    when kind(image[0]) != "text" or image[0] == "" or
+         kind(image[1]) != "text" or not image_format_supported(image[1]) {
+        yield false
+    }
+    when kind(image[2]) != "text" or
+         (image[2] != "x86_64" and image[2] != "aarch64") {
+        yield false
+    }
+    when kind(image[3]) != "number" or image[3] <= 0 or image[3] % 1 != 0 {
+        yield false
+    }
+    when not sha256_valid(image[4]) {
+        yield false
+    }
+    when image[5] != "verified" and image[5] != "unverified" and image[5] != "revoked" {
+        yield false
+    }
+    yield true
+}
+
+# Digest equality is integrity evidence; publisher authenticity additionally
+# requires an independently trusted signature verifier and non-revoked key.
+export craft image_trust_decision(image, digest_matches, signature_verified, signer_revoked) {
+    when not image_descriptor_valid(image) {
+        yield "deny-invalid-image-descriptor"
+    }
+    when kind(digest_matches) != "boolean" or
+         kind(signature_verified) != "boolean" or kind(signer_revoked) != "boolean" {
+        yield "deny-invalid-verification-evidence"
+    }
+    when signer_revoked or image[5] == "revoked" {
+        yield "deny-revoked-source"
+    }
+    when not digest_matches {
+        yield "deny-sha256-mismatch"
+    }
+    when not signature_verified or image[5] != "verified" {
+        yield "digest-valid-but-publisher-untrusted"
+    }
+    yield "verified-source"
+}
+
+# The current boot ISO builder qualifies Limine on x86_64 in BIOS and UEFI.
+# Secure Boot signing and alternate bootloader integrations are not qualified
+# by this contract. GRUB/rEFInd/systemd-boot/etc. remain external chainloaders.
+export craft native_iso_boot_decision(firmware, architecture, loader, secure_boot_enabled) {
+    when kind(secure_boot_enabled) != "boolean" {
+        yield "deny-invalid-secure-boot-state"
+    }
+    when secure_boot_enabled {
+        yield "deny-secure-boot-path-not-qualified"
+    }
+    when loader != "limine" {
+        yield "external-bootloader-chainload-only"
+    }
+    when architecture != "x86_64" {
+        yield "deny-iso-architecture-not-qualified"
+    }
+    when firmware == "uefi" {
+        yield "allow-preview-uefi-iso-boot"
+    }
+    when firmware == "bios" {
+        yield "allow-preview-bios-iso-boot"
+    }
+    yield "deny-unknown-firmware"
+}
+
+# Current install profile: UEFI, x86_64/aarch64, 4 GiB RAM, 32 GiB free.
+# Secure Boot is not required; an enabled but unqualified signing path is rejected.
+export craft installation_profile_decision(architecture, firmware, memory_bytes,
+    free_bytes, secure_boot_enabled, tpm_present) {
+    when kind(memory_bytes) != "number" or kind(free_bytes) != "number" or
+         kind(secure_boot_enabled) != "boolean" or kind(tpm_present) != "boolean" {
+        yield "deny-invalid-install-profile"
+    }
+    when architecture != "x86_64" and architecture != "aarch64" {
+        yield "deny-unsupported-architecture"
+    }
+    when firmware != "uefi" {
+        yield "deny-install-profile-requires-uefi"
+    }
+    when memory_bytes < 4294967296 {
+        yield "deny-insufficient-memory"
+    }
+    when free_bytes < 34359738368 {
+        yield "deny-insufficient-free-space"
+    }
+    when secure_boot_enabled {
+        yield "deny-secure-boot-signing-not-qualified"
+    }
+    yield "eligible-for-nondestructive-installer-preflight"
+}
+
+export craft partition_scheme_decision(scheme, firmware) {
+    when scheme == "gpt" and firmware == "uefi" {
+        yield "allow-gpt-layout-plan-only"
+    }
+    when scheme == "mbr" {
+        yield "deny-mbr-installation-not-in-current-profile"
+    }
+    yield "deny-unsupported-partition-profile"
+}
+
+export craft validate_installer_layout(partitions, disk_bytes, firmware) {
+    yield installer["layout_valid"](partitions, disk_bytes, firmware)
+}
+
+export craft validate_image_layout(plan) {
+    yield image_layout["validate_layout"](plan)
+}
+
+export craft installer_source_admission(target, source, recovery_state, partitions) {
+    yield installer["admission"](target, source, recovery_state, partitions)
+}
+
+export craft target_admission(device, installer_source_id, allow_removable) {
+    yield classic["target_admission"](device, installer_source_id, allow_removable)
+}
+
+export craft destructive_commit_admission(evidence) {
+    yield classic["commit_admission"](evidence)
+}
+
+# Rufus, Ventoy and dd are external USB writers. DAK does not invoke them or
+# silently select a block device from Reaper policy.
+export craft media_writer_status(tool) {
+    when tool == "rufus" or tool == "ventoy" or tool == "dd" {
+        yield "external-tool-user-operated"
+    }
+    yield "no-dak-usb-writer-registered"
+}
+
+export craft boot_transition_valid(current, next) {
+    when current == "power_on" and next == "post" { yield true }
+    when current == "post" and next == "firmware" { yield true }
+    when current == "firmware" and next == "boot_policy" { yield true }
+    when current == "boot_policy" and next == "bootloader" { yield true }
+    when current == "bootloader" and next == "kernel" { yield true }
+    when current == "kernel" and next == "initramfs" { yield true }
+    when current == "initramfs" and next == "live_session" { yield true }
+    when current == "initramfs" and next == "installer_preflight" { yield true }
+    when current == "boot_policy" and next == "recovery" { yield true }
+    when current == "kernel" and next == "recovery" { yield true }
+    when current == "initramfs" and next == "recovery" { yield true }
+    yield false
+}
+
+export craft recovery_admission(snapshot_verified, image_verified, backup_verified,
+    recovery_environment_ready) {
+    when kind(snapshot_verified) != "boolean" or kind(image_verified) != "boolean" or
+         kind(backup_verified) != "boolean" or kind(recovery_environment_ready) != "boolean" {
+        yield "deny-invalid-recovery-evidence"
+    }
+    when not snapshot_verified or not image_verified or not backup_verified or
+         not recovery_environment_ready {
+        yield "deny-recovery-not-proven"
+    }
+    yield "eligible-for-explicit-recovery-review"
+}

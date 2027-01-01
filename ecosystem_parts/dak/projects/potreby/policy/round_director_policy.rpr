@@ -1,0 +1,49 @@
+# Reaper-side conformance predicates for the native procedural round director.
+# Native C17 playback repeats legality checks at the fixed simulation boundary.
+export make POTREBY_DIRECTOR_SCHEMA := "potreby.procedural-rounds.v1"
+export make POTREBY_DIRECTOR_SLOT_COUNT := 8
+export make POTREBY_DIRECTOR_MIN_BEATS := 3
+export make POTREBY_DIRECTOR_MAX_BEATS := 8
+export make POTREBY_DIRECTOR_MAX_CANDIDATES := 32
+export make POTREBY_DIRECTOR_MAX_WEIGHT := 1000000
+export make POTREBY_DIRECTOR_ACTION_HAND := 0
+export make POTREBY_DIRECTOR_ACTION_LEG := 1
+export make POTREBY_DIRECTOR_ACTION_GUARD := 2
+export make POTREBY_DIRECTOR_ACTION_FOOTWORK := 3
+export make POTREBY_DIRECTOR_ACTION_BREATH := 4
+
+export craft potreby_director_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+# Input ownership is a hard gate. A director never drives a human-controlled slot.
+export craft potreby_director_actor_eligible(is_ai_controlled, player_input_pending, round_active) {
+    yield is_ai_controlled == true and player_input_pending == false and round_active == true
+}
+
+export craft potreby_director_phrase_shape(beat_count, slot_count) {
+    yield potreby_director_integer_between(beat_count, POTREBY_DIRECTOR_MIN_BEATS, POTREBY_DIRECTOR_MAX_BEATS) and
+        slot_count == POTREBY_DIRECTOR_SLOT_COUNT
+}
+
+export craft potreby_director_attack_counterplay(action, startup, minimum_telegraph, tell_readable, counterplay_available) {
+    when action != POTREBY_DIRECTOR_ACTION_HAND and action != POTREBY_DIRECTOR_ACTION_LEG { yield true }
+    yield potreby_director_integer_between(startup, minimum_telegraph, 600) and
+        tell_readable == true and counterplay_available == true
+}
+
+export craft potreby_director_candidate_pool_valid(candidate_count, total_weight) {
+    yield potreby_director_integer_between(candidate_count, 1, POTREBY_DIRECTOR_MAX_CANDIDATES) and
+        potreby_director_integer_between(total_weight, 1, POTREBY_DIRECTOR_MAX_WEIGHT)
+}
+
+export craft potreby_director_slot_accent(slot_index, is_accent) {
+    when not potreby_director_integer_between(slot_index, 0, POTREBY_DIRECTOR_SLOT_COUNT - 1) { yield false }
+    yield is_accent == (slot_index % 2 == 0)
+}
+
+export craft potreby_director_mood_valid(mood) {
+    yield mood == "BURST" or mood == "DANCE" or mood == "GRIND" or mood == "FLURRY" or
+        mood == "CLIMAX" or mood == "STALL" or mood == "DESPERATION" or mood == "MASTERY"
+}

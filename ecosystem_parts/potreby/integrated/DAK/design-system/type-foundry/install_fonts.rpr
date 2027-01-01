@@ -1,0 +1,81 @@
+# Converted from Python: integrated/DAK/design-system/type-foundry/install_fonts.py
+# Target language: Reaper (.rpr)
+
+# Install IVHS Foundry 133 TTF cuts for the current user.
+# py-import: from __future__ import annotations
+# py-import: import argparse, os, platform, shutil, subprocess, sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make SOURCE := (ROOT / "generated")
+craft windows_font_registry() {
+    # py-import: import winreg
+    yield "Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts"
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--uninstall", "store_true")
+    make args := parser["parse_args"]()
+    make system := platform["system"]()
+    if (system == "Windows") {
+        vary destination := ((((Path(os["environ"]["get"]("LOCALAPPDATA", Path["home"]())) / "Microsoft") / "Windows") / "Fonts") / "IVHS Foundry 133")
+    } else {
+        if (system == "Darwin") {
+            vary destination := (((Path["home"]() / "Library") / "Fonts") / "IVHS Foundry 133")
+        } else {
+            vary destination := ((((Path["home"]() / ".local") / "share") / "fonts") / "IVHS Foundry 133")
+        }
+    }
+    make files := list(SOURCE["glob"]("*.ttf"))
+    if args["uninstall"] {
+        if (system == "Windows") {
+            # py-import: import winreg
+            # py-try
+            # py-with: winreg.OpenKey(winreg.HKEY_CURRENT_USER, windows_font_registry(), 0, winreg.KEY_SET_VALUE)
+            each font in files {
+                # py-try
+                make _ := winreg["DeleteValue"](key, text(font["stem"]) ++ " (TrueType)")
+                # py-except FileNotFoundError
+                # pass
+            }
+            # py-except FileNotFoundError
+            # pass
+        }
+        if destination["exists"]() {
+            make _ := shutil["rmtree"](destination)
+        }
+        emit "Removed IVHS Foundry files from " ++ text(destination)
+        yield 0
+    }
+    if (len(files) != 133) {
+        emit "Expected 133 TTF files in " ++ text(SOURCE) ++ "; found " ++ text(len(files)) ++ "."
+        yield 1
+    }
+    make _ := destination["mkdir"](true, true)
+    each source in files {
+        make _ := shutil["copy2"](source, (destination / source["name"]))
+    }
+    if (system == "Windows") {
+        # py-import: import ctypes, winreg
+        # py-with: winreg.CreateKey(winreg.HKEY_CURRENT_USER, windows_font_registry())
+        each source in files {
+            make _ := winreg["SetValueEx"](key, text(source["stem"]) ++ " (TrueType)", 0, winreg["REG_SZ"], str((destination / source["name"])))
+        }
+        each source in files {
+            make _ := ctypes["windll"]["gdi32"]["AddFontResourceExW"](str((destination / source["name"])), 16, nothing)
+        }
+        make _ := ctypes["windll"]["user32"]["SendMessageTimeoutW"](65535, 29, 0, 0, 0, 1000, nothing)
+    } else {
+        if (system == "Darwin") {
+            make _ := subprocess["run"](["atsutil", "databases", "-removeUser"], false)
+        } else {
+            make _ := subprocess["run"](["fc-cache", "-f", str(destination)], false)
+        }
+    }
+    emit "Installed " ++ text(len(files)) ++ " IVHS Foundry fonts to " ++ text(destination) ++ ". Restart applications."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

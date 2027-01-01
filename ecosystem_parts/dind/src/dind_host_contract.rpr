@@ -1,0 +1,84 @@
+# DIND Host Dispatch Contract.
+# This module defines the side-effect boundary for model/provider and media execution.
+# Reaper builds and validates jobs; the permissioned Host executes them.
+
+export craft host_contract() {
+    yield {
+        "schema": "dind.host_dispatch.v1",
+        "job_schema": "dind.job.v1",
+        "response_schema": "dind.host_response.v1",
+        "provider_discovery": "runtime_registry",
+        "credential_source": "host_secret_store",
+        "execution_model": "idempotent_dependency_queue",
+        "media_paths": "project_root_only",
+        "untrusted_outputs": "sandboxed_decode_and_probe",
+        "completion_rule": "evidence_required"
+    }
+}
+
+export craft required_host_capabilities() {
+    yield [
+        "host.preflight",
+        "video.text_to_video",
+        "video.image_to_video",
+        "video.video_to_video",
+        "video.storyboard_planning",
+        "video.sequence_assembly",
+        "video.temporal_analysis",
+        "video.temporal_repair",
+        "video.upscale",
+        "animation.frame_generation",
+        "animation.keyframe_generation",
+        "audio.generation",
+        "captions.generation",
+        "render.timeline",
+        "render.master_qc",
+        "production.feature_preparation",
+        "character.identity_conditioning",
+        "world.environment_conditioning",
+        "image.keyframe_generation",
+        "storyboard.supervised_planning",
+        "vfx.render_graph",
+        "color.aces_transform",
+        "audio.mix_master",
+        "compositing.graph"
+    ]
+}
+
+export craft host_lifecycle() {
+    yield ["queued", "validated", "running", "completed", "failed", "cancelled"]
+}
+
+export craft validate_host_evidence(response, expected_job) {
+    when response["schema"] != "dind.host_response.v1" {
+        yield [false, "DIND-HOST-SCHEMA", "host response schema is not supported"]
+    }
+    when response["job_id"] != expected_job["job_id"] or response["operation"] != expected_job["operation"] {
+        yield [false, "DIND-HOST-JOB-MISMATCH", "host evidence does not match the submitted job"]
+    }
+    when response["state"] != "completed" {
+        yield [false, "DIND-HOST-NOT-COMPLETE", "job is not completed; failed or queued work cannot be imported"]
+    }
+    when length(response["provider"]) == 0 or length(response["model_revision"]) == 0 {
+        yield [false, "DIND-HOST-PROVENANCE", "provider and model revision are required for completed work"]
+    }
+    when length(response["output_assets"]) == 0 {
+        yield [false, "DIND-HOST-NO-ASSET", "completed generation job must return at least one output asset"]
+    }
+    when length(response["input_digest"]) == 0 {
+        yield [false, "DIND-HOST-DIGEST", "host evidence must include an input digest"]
+    }
+    yield [true, "OK", "host evidence is internally consistent"]
+}
+
+export craft security_policy() {
+    yield [
+        "API keys stay in the host secret store; never write credentials into .rpr files.",
+        "Only registered provider adapters may receive jobs.",
+        "Imported media must be decoded and probed in a sandbox.",
+        "Paths must remain inside the selected DIND project root.",
+        "Provider outputs are untrusted until metadata and checksums pass.",
+        "A queued job is not a completed render; completion requires evidence.",
+        "Real-person voice and likeness generation requires documented rights and consent."
+    ]
+}

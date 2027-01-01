@@ -1,0 +1,32 @@
+import "wild_acoustic_evidence.rpr" as wild
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make valid_record := [
+    wild.WILD_ACOUSTIC_SCHEMA, digest, 48000, 2, "stereo",
+    48000, 0, 24000, 0.8, 0.25, "measured", "offline_worker", "session-001"
+]
+make invalid_window := [
+    wild.WILD_ACOUSTIC_SCHEMA, digest, 48000, 2, "stereo",
+    48000, 40000, 12000, 0.8, 0.25, "measured", "offline_worker", "session-002"
+]
+make invalid_rms := [
+    wild.WILD_ACOUSTIC_SCHEMA, digest, 48000, 2, "stereo",
+    48000, 0, 24000, 0.2, 0.4, "measured", "offline_worker", "session-003"
+]
+make realtime_mode := [
+    wild.WILD_ACOUSTIC_SCHEMA, digest, 48000, 2, "stereo",
+    48000, 0, 24000, 0.8, 0.25, "measured", "audio_callback", "session-004"
+]
+
+assert(wild["wild_acoustic_evidence_valid"](valid_record), "bounded offline audio evidence accepted")
+assert(wild["wild_acoustic_disposition"](valid_record) == "accept-offline-signal-metrics-only", "accepted evidence is signal metrics only")
+assert(not wild["wild_acoustic_evidence_valid"](invalid_window), "analysis window must fit source frames")
+assert(not wild["wild_acoustic_evidence_valid"](invalid_rms), "RMS cannot exceed peak")
+assert(not wild["wild_acoustic_evidence_valid"](realtime_mode), "real-time callback is outside offline evidence scope")
+assert(not wild["wild_acoustic_evidence_valid"]([
+    wild.WILD_ACOUSTIC_SCHEMA, "bad-hash", 48000, 1, "mono",
+    1000, 0, 1000, 0.5, 0.2, "measured", "offline_worker", "session-005"
+]), "invalid source hash rejected")
+assert(wild["wild_structural_verdict"]() == "not-provided", "audio metrics do not certify structural integrity")
+
+emit "VENTUSAMPLE_WILD_ACOUSTIC_EVIDENCE:PASS"

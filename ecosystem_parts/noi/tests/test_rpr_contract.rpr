@@ -1,0 +1,29 @@
+# Converted from Python: tests/test_rpr_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from noi.rpr_contract import KERNEL_PIPELINE_ORDER, PIPELINE_ORDER, load_contract, source_modules, validate_rpr_sources
+craft test_canonical_pipeline_contract_is_packaged_at_module_root() {
+    make contract := load_contract()
+    # py-stmt: assert contract['schema'] == 'noi.pipeline-contract.v1'
+    # py-stmt: assert contract['source_language'] == 'Reaper'
+    # py-stmt: assert contract['kernel_architecture']['schema'] == 'noi.application-kernel.v2'
+    # py-stmt: assert PIPELINE_ORDER[0] == 'demux_and_decode'
+    # py-stmt: assert KERNEL_PIPELINE_ORDER[:2] == ('kernel_media_validation', 'session_generation_guard')
+    # py-stmt: assert KERNEL_PIPELINE_ORDER[2:] == PIPELINE_ORDER
+}
+
+craft test_all_declared_reaper_modules_exist() {
+    make modules := source_modules()
+    # py-stmt: assert modules
+    # py-stmt: assert all((path.is_file() for path in modules))
+    # py-stmt: assert any((path.name == 'noi_kernel.rpr' for path in modules))
+}
+
+craft test_reaper_source_inventory_passes_presence_validation() {
+    # py-assign: valid, failures = validate_rpr_sources()
+    vary _tmp_assign := validate_rpr_sources()
+    make valid := _tmp_assign[0]
+    make failures := _tmp_assign[1]
+    # py-stmt: assert valid, failures
+}

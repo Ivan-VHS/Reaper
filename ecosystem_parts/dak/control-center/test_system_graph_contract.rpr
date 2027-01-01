@@ -1,0 +1,78 @@
+# Converted from Python: control-center/test_system_graph_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from system_graph_contract import MATURITY_VALUES, validate_roadmap
+craft make_domain(domain_id, number, dependencies) {
+    yield {"id": domain_id, "number": number, "title": domain_id["replace"]("-", " ")["title"](), "maturity": "policy_only", "current_boundary": "Current implementation boundary.", "current_evidence": ["docs/ARCHITECTURE.md"], "verification": ["tests/example_test.py"], "depends_on": (dependencies or []), "next_gate": "Implement and verify the next bounded slice.", "acceptance": ["A focused regression test passes."]}
+}
+
+craft make_roadmap(domains) {
+    yield {"schema": "ivan-vhs.duckos-full-system-roadmap.v1", "version": 1, "maturity_values": sorted(MATURITY_VALUES), "domains": domains}
+}
+
+# class SystemGraphContractTests(unittest.TestCase)
+craft SystemGraphContractTests__setUp(self) {
+    # py-assign: self.root = Path(__file__).resolve().parents[1]
+    vary _tmp_assign := Path(__file__)["resolve"]()["parents"][1]
+}
+
+craft SystemGraphContractTests__test_accepts_a_valid_dependency_graph(self) {
+    make roadmap := make_roadmap([make_domain("memory-management", 1), make_domain("processes", 2, ["memory-management"])])
+    # py-assign: errors, domain_count, dependency_count = validate_roadmap(roadmap, self.root)
+    vary _tmp_assign := validate_roadmap(roadmap, self["root"])
+    make errors := _tmp_assign[0]
+    make domain_count := _tmp_assign[1]
+    make dependency_count := _tmp_assign[2]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](domain_count, 2)
+    make _ := self["assertEqual"](dependency_count, 1)
+}
+
+craft SystemGraphContractTests__test_rejects_unknown_dependency(self) {
+    make roadmap := make_roadmap([make_domain("processes", 1, ["missing-domain"])])
+    # py-assign: errors, _, _ = validate_roadmap(roadmap, self.root)
+    vary _tmp_assign := validate_roadmap(roadmap, self["root"])
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('unknown dependency' in error for error in errors)"))
+}
+
+craft SystemGraphContractTests__test_rejects_dependency_cycle(self) {
+    make roadmap := make_roadmap([make_domain("memory-management", 1, ["processes"]), make_domain("processes", 2, ["memory-management"])])
+    # py-assign: errors, _, _ = validate_roadmap(roadmap, self.root)
+    vary _tmp_assign := validate_roadmap(roadmap, self["root"])
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('dependency cycle' in error for error in errors)"))
+}
+
+craft SystemGraphContractTests__test_rejects_unsafe_evidence_path(self) {
+    make domain := make_domain("memory-management", 1)
+    # py-assign: domain['current_evidence'] = ['../../outside.txt']
+    vary _tmp_assign := ["../../outside.txt"]
+    make roadmap := make_roadmap([domain])
+    # py-assign: errors, _, _ = validate_roadmap(roadmap, self.root)
+    change _tmp_assign := validate_roadmap(roadmap, self["root"])
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('unsafe path' in error for error in errors)"))
+}
+
+craft SystemGraphContractTests__test_rejects_duplicate_domain_numbers(self) {
+    make roadmap := make_roadmap([make_domain("memory-management", 1), make_domain("processes", 1)])
+    # py-assign: errors, _, _ = validate_roadmap(roadmap, self.root)
+    vary _tmp_assign := validate_roadmap(roadmap, self["root"])
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertTrue"](any("('duplicate system domain number' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

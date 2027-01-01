@@ -1,0 +1,54 @@
+# DIND World Bible — canonical environment, props and lighting continuity.
+# [schema, id, revision, name, geography, architecture, materials, lighting,
+#  weather, palette_id, environment_refs, prop_refs, atmosphere_prompt].
+
+export craft world_bible_valid(bible) {
+    when kind(bible) != "list" or size(bible) != 13 { yield false }
+    when bible[0] != "dind.world-bible.v1" { yield false }
+    when kind(bible[1]) != "text" or size(trim(bible[1])) == 0 { yield false }
+    when kind(bible[2]) != "number" or bible[2] < 1 or bible[2] % 1 != 0 { yield false }
+    each index in range(3, 10) {
+        when kind(bible[index]) != "text" or size(trim(bible[index])) == 0 { yield false }
+    }
+    when kind(bible[10]) != "list" or len(bible[10]) == 0 { yield false }
+    when kind(bible[11]) != "list" or kind(bible[12]) != "text" { yield false }
+    each reference_id in bible[10] {
+        when kind(reference_id) != "text" or size(trim(reference_id)) == 0 { yield false }
+    }
+    each reference_id in bible[11] {
+        when kind(reference_id) != "text" or size(trim(reference_id)) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft world_bibles_valid(bibles) {
+    when kind(bibles) != "list" or len(bibles) == 0 or len(bibles) > 128 { yield false }
+    each index in range(0, len(bibles)) {
+        when not world_bible_valid(bibles[index]) { yield false }
+        each other_index in range(index + 1, len(bibles)) {
+            when bibles[index][1] == bibles[other_index][1] { yield false }
+        }
+    }
+    yield true
+}
+
+export craft environment_conditioning_packet(bible) {
+    when not world_bible_valid(bible) { yield [] }
+    yield {
+        "schema": "dind.environment-conditioning.v1",
+        "world_id": bible[1],
+        "revision": bible[2],
+        "name": bible[3],
+        "geography": bible[4],
+        "architecture": bible[5],
+        "materials": bible[6],
+        "lighting": bible[7],
+        "weather": bible[8],
+        "palette_id": bible[9],
+        "environment_refs": bible[10],
+        "prop_refs": bible[11],
+        "atmosphere": bible[12],
+        "continuity_policy": "persistent_environment_and_prop_identity",
+        "lighting_policy": "scene_state_may_change_only_when_directed"
+    }
+}

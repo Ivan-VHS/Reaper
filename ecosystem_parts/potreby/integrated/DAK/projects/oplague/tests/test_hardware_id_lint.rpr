@@ -1,0 +1,68 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_hardware_id_lint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.hardware_id_lint import lint_hardware_id, format_report
+# class HardwareIdLintTests(unittest.TestCase)
+craft HardwareIdLintTests__test_pci_identifier_is_split_into_explained_components(self) {
+    make report := lint_hardware_id("PCI\\VEN_8086&DEV_15F3&SUBSYS_00008086&REV_03")
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["bus"], "PCI")
+    make fields := "{item['name']: item['value'] for item in report['components']}"
+    make _ := self["assertEqual"](fields["ven"], "8086")
+    make _ := self["assertEqual"](fields["dev"], "15F3")
+    make _ := self["assertEqual"](fields["subsys"], "00008086")
+    make _ := self["assertEqual"](fields["rev"], "03")
+    make _ := self["assertTrue"](any("('no manufacturer name' in item['meaning'] for item in report['components'])"))
+}
+
+craft HardwareIdLintTests__test_normalization_is_case_and_separator_tolerant(self) {
+    make report := lint_hardware_id(" pci/ven_8086&dev_15f3 ")
+    make _ := self["assertEqual"](report["normalized"], "PCI\\VEN_8086&DEV_15F3")
+    make _ := self["assertTrue"](report["valid"])
+}
+
+craft HardwareIdLintTests__test_bad_field_width_is_an_error(self) {
+    make report := lint_hardware_id("PCI\\VEN_12&DEV_15F3")
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("(item['code'] == 'OPL-E0102' for item in report['findings'])"))
+}
+
+craft HardwareIdLintTests__test_usb_identifier_uses_usb_field_rules(self) {
+    make report := lint_hardware_id("USB\\VID_046D&PID_C534&REV_1201")
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["bus"], "USB")
+}
+
+craft HardwareIdLintTests__test_unknown_bus_and_path_traversal_fail_closed(self) {
+    make unknown := lint_hardware_id("UNKNOWN\\DEVICE_01")
+    make traversal := lint_hardware_id("PCI\\..\\VEN_8086&DEV_15F3")
+    make _ := self["assertFalse"](unknown["valid"])
+    make _ := self["assertFalse"](traversal["valid"])
+}
+
+craft HardwareIdLintTests__test_unknown_fields_are_reported_without_guessing(self) {
+    make report := lint_hardware_id("PCI\\VEN_ABCD&DEV_1234&VENDORNAME_FOO")
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertTrue"](any("(item['code'] == 'OPL-W0104' for item in report['findings'])"))
+    make fields := "{item['name']: item['value'] for item in report['components']}"
+    make _ := self["assertEqual"](fields["vendorname"], "FOO")
+    make unknown := next("(item for item in report['components'] if item['name'] == 'vendorname')")
+    make _ := self["assertIn"]("no meaning is assumed", unknown["meaning"]["casefold"]())
+}
+
+craft HardwareIdLintTests__test_input_bounds_and_non_string_values(self) {
+    make _ := self["assertFalse"](lint_hardware_id(42)["valid"])
+    make _ := self["assertFalse"](lint_hardware_id(("A" * 513))["valid"])
+}
+
+craft HardwareIdLintTests__test_formatted_report_states_the_scope(self) {
+    make report := format_report(lint_hardware_id("ACPI\\PNP0303"))
+    make _ := self["assertIn"]("Syntax inspection only", report)
+    make _ := self["assertIn"]("no detailed vendor grammar", report)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

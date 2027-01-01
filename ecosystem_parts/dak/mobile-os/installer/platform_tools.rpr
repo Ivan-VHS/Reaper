@@ -1,0 +1,222 @@
+# Converted from Python: mobile-os/installer/platform_tools.py
+# Target language: Reaper (.rpr)
+
+# Read-only Android Platform Tools discovery and gated dual-boot writer.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import zipfile
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from bundle import BundleInfo
+# class DeviceError(RuntimeError)
+# A platform-tools operation failed or returned an unsupported state.
+# class DeviceInfo
+# py-ann: serial: str
+# py-ann: transport: str
+# py-ann: state: str
+make manufacturer := ""
+make model := ""
+make codename := ""
+make product := ""
+make unlocked := nothing
+make current_slot := ""
+# @property
+craft DeviceInfo__display_name(self) {
+    make identity := " "["join"]("(part for part in (self.manufacturer, self.model) if part)")["strip"]()
+    yield text((identity or self["serial"])) ++ " [" ++ text(self["transport"]) ++ ": " ++ text(self["state"]) ++ "]"
+}
+
+craft _run(args, timeout) {
+    # py-try
+    yield subprocess["run"](args, false, true, true, "utf-8", "replace", timeout, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise DeviceError(str(exc)) from exc
+}
+
+craft locate_tool(name) {
+    make env_name := pick((name == "adb"), "DAK_ADB_PATH", "DAK_FASTBOOT_PATH")
+    make explicit := os["environ"]["get"](env_name)
+    if (explicit and Path(explicit)["is_file"]()) {
+        yield explicit
+    }
+    make platform_tools := os["environ"]["get"]("DAK_PLATFORM_TOOLS")
+    if platform_tools {
+        make candidate := (Path(platform_tools) / (name + pick((os["name"] == "nt"), ".exe", "")))
+        if candidate["is_file"]() {
+            yield str(candidate)
+        }
+    }
+    yield shutil["which"](name)
+}
+
+craft _getprop(adb, serial, prop) {
+    make result := _run([adb, "-s", serial, "shell", "getprop", prop])
+    yield pick((result["returncode"] == 0), result["stdout"]["strip"]()[slice_range(0, 256)], "")
+}
+
+craft _parse_fastboot_value(output, name) {
+    make pattern := re["compile"]("(?:\\(bootloader\\)\\s*)?" ++ text(re["escape"](name)) ++ "\\s*:\\s*(\\S+)", re["IGNORECASE"])
+    make match_py := pattern["search"](output)
+    yield pick(match_py, match_py["group"](1)["strip"]()["lower"](), "")
+}
+
+craft discover_devices(adb, fastboot) {
+    make devices := {}
+    if adb {
+        vary result := _run([adb, "devices", "-l"])
+        if (result["returncode"] == 0) {
+            each line in result["stdout"]["splitlines"]()[slice_range(1, nothing)] {
+                vary parts := line["strip"]()["split"]()
+                if ((len(parts) < 2) or parts[0]["startswith"]("*")) {
+                    continue
+                }
+                # py-assign: serial, state = (parts[0], parts[1])
+                vary _tmp_assign := [parts[0], parts[1]]
+                make serial := _tmp_assign[0]
+                make state := _tmp_assign[1]
+                if (state != "device") {
+                    # py-assign: devices[serial] = DeviceInfo(serial, 'adb', state)
+                    change _tmp_assign := DeviceInfo(serial, "adb", state)
+                    continue
+                }
+                # py-assign: devices[serial] = DeviceInfo(serial=serial, transport='adb', state=state, manufacturer=_getprop(adb, serial, 'ro.product.manufacturer'), model=_getprop(adb, serial, 'ro.product.model'), codename=_getprop(adb, serial, 'ro.product.device'), product=_getprop(adb, serial, 'ro.build.product'))
+                change _tmp_assign := DeviceInfo(serial, "adb", state, _getprop(adb, serial, "ro.product.manufacturer"), _getprop(adb, serial, "ro.product.model"), _getprop(adb, serial, "ro.product.device"), _getprop(adb, serial, "ro.build.product"))
+            }
+        }
+    }
+    if fastboot {
+        vary result := _run([fastboot, "devices"])
+        if (result["returncode"] == 0) {
+            each line in result["stdout"]["splitlines"]() {
+                vary parts := line["strip"]()["split"]()
+                if (len(parts) < 2) {
+                    continue
+                }
+                make serial := parts[0]
+                make product_result := _run([fastboot, "-s", serial, "getvar", "product"])
+                make unlocked_result := _run([fastboot, "-s", serial, "getvar", "unlocked"])
+                make slot_result := _run([fastboot, "-s", serial, "getvar", "current-slot"])
+                make unlocked_value := _parse_fastboot_value((unlocked_result["stdout"] + unlocked_result["stderr"]), "unlocked")
+                # py-assign: devices[serial] = DeviceInfo(serial=serial, transport='fastboot', state='fastboot', product=_parse_fastboot_value(product_result.stdout + product_result.stderr, 'product'), unlocked=True if unlocked_value in {'yes', 'true', '1'} else False if unlocked_value in {'no', 'false', '0'} else None, current_slot=_parse_fastboot_value(slot_result.stdout + slot_result.stderr, 'current-slot'))
+                vary _tmp_assign := DeviceInfo(serial, "fastboot", "fastboot", _parse_fastboot_value((product_result["stdout"] + product_result["stderr"]), "product"), pick((unlocked_value in ["yes", "true", "1"]), true, pick((unlocked_value in ["no", "false", "0"]), false, nothing)), _parse_fastboot_value((slot_result["stdout"] + slot_result["stderr"]), "current-slot"))
+            }
+        }
+    }
+    yield list(devices["values"]())
+}
+
+craft load_device_profiles(path) {
+    # py-import: import json
+    # py-try
+    make data := json["loads"](Path(path)["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise DeviceError(f'Cannot read device support matrix: {exc}') from exc
+    if ((data["get"]("contract") != "dak-anthem.device-support.v1") or (data["get"]("version") != 1)) {
+        # py-stmt: raise DeviceError('Unsupported device support matrix contract')
+    }
+    make entries := data["get"]("devices")
+    if (not isinstance(entries, list)) {
+        # py-stmt: raise DeviceError('Device support matrix must contain a devices array')
+    }
+    make profiles := {}
+    each entry in entries {
+        if (not isinstance(entry, dict)) {
+            # py-stmt: raise DeviceError('Invalid device profile')
+        }
+        make codename := entry["get"]("device_codename")
+        if ((not isinstance(codename, str)) or (not codename) or (codename in profiles)) {
+            # py-stmt: raise DeviceError('Device profile has a missing or duplicate codename')
+        }
+        # py-assign: profiles[codename] = entry
+        vary _tmp_assign := entry
+    }
+    yield profiles
+}
+
+craft check_install_eligibility(device, bundle, profiles) {
+    make profile := profiles["get"](bundle["device_codename"])
+    if (profile == nothing) {
+        yield [false, "No release-qualified profile exists for " ++ text(bundle["device_codename"]), nothing]
+    }
+    if (profile["get"]("status") != "release-verified") {
+        yield [false, "Device profile is not release-verified", profile]
+    }
+    if ((profile["get"]("install_mode") != "dual_boot") or (bundle["install_mode"] != "dual_boot")) {
+        yield [false, "This profile does not qualify dual-boot installation", profile]
+    }
+    if ((profile["get"]("device_codename") != bundle["device_codename"]) or (profile["get"]("soc") != bundle["soc"])) {
+        yield [false, "Bundle device identity does not match the qualified profile", profile]
+    }
+    if (profile["get"]("fastboot_product") != device["product"]) {
+        yield [false, "Fastboot product does not match the qualified device", profile]
+    }
+    if (device["transport"] != "fastboot") {
+        yield [false, "Phone must be in its supported fastboot mode", profile]
+    }
+    if (device["unlocked"] != true) {
+        yield [false, "Bootloader is not confirmed unlocked; use the manufacturer's documented method", profile]
+    }
+    if (not (device["current_slot"] in ["a", "b"])) {
+        yield [false, "Device does not report a supported A/B slot", profile]
+    }
+    if (profile["get"]("boot_menu_status") != "release-verified") {
+        yield [false, "A verified on-device OS selector is not qualified for this profile", profile]
+    }
+    if (profile["get"]("rollback_status") != "release-verified") {
+        yield [false, "Rollback/recovery path is not release-verified", profile]
+    }
+    make partition_map := profile["get"]("partition_map")
+    if (not isinstance(partition_map, dict)) {
+        yield [false, "Device profile has no partition map", profile]
+    }
+    each image in bundle["images"] {
+        if (not isinstance(partition_map["get"](image["partition"]), str)) {
+            yield [false, "Device profile does not map partition " ++ text(image["partition"]), profile]
+        }
+    }
+    yield [true, "Device and signed bundle passed the configured install gates", profile]
+}
+
+craft flash_inactive_slot(fastboot, serial, device, bundle_path, bundle, profile, progress) {
+    # Flash only the inactive qualified slot. Never unlock, erase or activate it.
+    # py-assign: eligible, reason, _ = check_install_eligibility(device, bundle, {bundle.device_codename: profile})
+    vary _tmp_assign := check_install_eligibility(device, bundle, {text(bundle["device_codename"]): profile})
+    make eligible := _tmp_assign[0]
+    make reason := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    if (not eligible) {
+        # py-stmt: raise DeviceError(reason)
+    }
+    make active_slot := device["current_slot"]
+    make target_slot := pick((active_slot == "a"), "b", "a")
+    make partition_map := profile["partition_map"]
+    # py-with: tempfile.TemporaryDirectory(prefix='dak-anthem-install-')
+    # py-with: zipfile.ZipFile(bundle_path, 'r')
+    each _item in enumerate(bundle["images"], 1) {
+        make template := partition_map[image["partition"]]
+        if (not ("{slot}" in template)) {
+            # py-stmt: raise DeviceError(f'Partition mapping for {image.partition} must include {{slot}}')
+        }
+        make target_partition := template["format"](target_slot)
+        if (not re["fullmatch"]("[a-zA-Z0-9_]+", target_partition)) {
+            # py-stmt: raise DeviceError('Invalid target partition name from device profile')
+        }
+        make image_path := (Path(temporary) / text(image["partition"]) ++ ".img")
+        # py-with: archive.open(image.archive_path, 'r'), image_path.open('wb')
+        make _ := shutil["copyfileobj"](source, target, (1024 * 1024))
+        if progress {
+            make _ := progress("Writing " ++ text(target_partition) ++ " (" ++ text(index) ++ "/" ++ text(len(bundle["images"])) ++ ")")
+        }
+        make result := _run([fastboot, "-s", serial, "flash", target_partition, str(image_path)], 900)
+        if (result["returncode"] != 0) {
+            make detail := ((result["stdout"] + "\n") + result["stderr"])["strip"]()[slice_range((-1600), nothing)]
+            # py-stmt: raise DeviceError(f'fastboot flash {target_partition} failed: {detail}')
+        }
+    }
+    yield target_slot
+}

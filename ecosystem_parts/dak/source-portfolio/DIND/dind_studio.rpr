@@ -1,0 +1,19 @@
+# Stable DIND entry point. Reaper is the application/control plane.
+import "src/dind_studio.rpr" as studio
+
+export craft studio_version() { yield studio["studio_version"]() }
+export craft studio_capabilities() { yield studio["studio_capabilities"]() }
+export craft validate_project(project, scenes, shots, characters) { yield studio["validate_project"](project, scenes, shots, characters) }
+export craft build_character_lock(character) { yield studio["build_character_lock"](character) }
+export craft build_character_bible(characters, image_provider_id) { yield studio["build_character_bible"](characters, image_provider_id) }
+export craft build_storyboard(project, scenes, shots, director) { yield studio["build_storyboard"](project, scenes, shots, director) }
+export craft build_keyframe_jobs(project, shot, character_locks, direction, provider) { yield studio["build_keyframe_jobs"](project, shot, character_locks, direction, provider) }
+export craft build_motion_and_inbetween_plan(project, shot, provider) { yield studio["build_motion_and_inbetween_plan"](project, shot, provider) }
+export craft build_video_chunks(project, shot, character_locks, provider, workflow) { yield studio["build_video_chunks"](project, shot, character_locks, provider, workflow) }
+export craft build_consistency_gate(project, shot, character_locks) { yield studio["build_consistency_gate"](project, shot, character_locks) }
+export craft evaluate_consistency_report(expected, report) { yield studio["evaluate_consistency_report"](expected, report) }
+export craft build_consistency_repair_plan(shot, report) { yield studio["build_consistency_repair_plan"](shot, report) }
+export craft build_vfx_and_look_plan(project, shot, grade) { yield studio["build_vfx_and_look_plan"](project, shot, grade) }
+export craft build_scene_sound_jobs(project, scene, audio) { yield studio["build_scene_sound_jobs"](project, scene, audio) }
+export craft build_master_plan(project, scenes, audio, delivery, shot_count) { yield studio["build_master_plan"](project, scenes, audio, delivery, shot_count) }
+export craft build_director_production_plan(request) { yield studio["build_director_production_plan"](request) }

@@ -1,0 +1,28 @@
+# Reaper 456 NeuroFabric standard library.
+#
+# Import explicitly: this module exposes the 456 orchestration layer, not
+# automatic access to network, filesystem, process, or native capabilities.
+
+export craft register(function_id, event, handler, priority, effects, depends_on, schema) {
+    yield _456_register(function_id, event, handler, priority, effects, depends_on, schema)
+}
+
+export craft dispatch(event, payload) {
+    yield _456_dispatch(event, payload)
+}
+
+export craft catalog() {
+    yield _456_catalog()
+}
+
+export craft inspect() {
+    yield _456_inspect()
+}
+
+export craft enable(function_id, enabled) {
+    yield _456_enable(function_id, enabled)
+}
+
+export craft reset_state() {
+    yield _456_reset_state()
+}

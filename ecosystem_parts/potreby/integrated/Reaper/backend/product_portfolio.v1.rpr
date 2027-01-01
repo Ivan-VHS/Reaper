@@ -1,0 +1,334 @@
+# Reaper Product Portfolio Backend v1.
+# Pure domain logic: host adapters supply bounded, normalized manifest evidence.
+# No implicit filesystem, network, pricing, telemetry or licensing authority.
+
+export make PRODUCT_PORTFOLIO_SCHEMA := "reaper.product-portfolio/v1"
+export make PRODUCT_PORTFOLIO_VERSION := 1
+export make PRODUCT_PORTFOLIO_PROJECT_WIDTH := 15
+export make PRODUCT_PORTFOLIO_CRITERION_WIDTH := 5
+export make PRODUCT_PORTFOLIO_GATE_WIDTH := 3
+
+export craft portfolio_status_score(status) {
+    when status == "implemented" or status == "validated" or status == "available" {
+        yield 1
+    }
+    when status == "planned" or status == "manual_required" or status == "manual_review_required" {
+        yield 0.25
+    }
+    yield 0
+}
+
+export craft portfolio_mean_status(statuses) {
+    vary total := 0
+    vary count := 0
+
+    each status in statuses {
+        when status != "not_applicable" {
+            change total := total + portfolio_status_score(status)
+            change count := count + 1
+        }
+    }
+
+    when count == 0 {
+        yield 0
+    }
+    yield total / count
+}
+
+export craft portfolio_gate_action(gate_id, status) {
+    when gate_id == "market_validation" {
+        yield "Collect structured evidence from target users before claiming demand."
+    }
+    when gate_id == "pricing" {
+        yield "Validate willingness to pay and measured delivery cost before publishing prices."
+    }
+    when gate_id == "unit_economics" {
+        yield "Measure development, packaging, support, infrastructure and maintenance costs."
+    }
+    when gate_id == "licensing" {
+        yield "Review project, dependency, asset and redistribution rights with recorded evidence."
+    }
+    when gate_id == "support" {
+        yield "Define supported environments, issue intake, response boundaries and maintenance policy."
+    }
+    when gate_id == "distribution" {
+        yield "Create reproducible release packages, upgrade paths and integrity checks."
+    }
+    yield "Resolve the declared control gap and attach verifiable evidence."
+}
+
+export craft portfolio_criterion_gaps(criteria) {
+    vary gaps := []
+
+    each criterion in criteria {
+        when kind(criterion) == "list" and size(criterion) == PORTFOLIO_CRITERION_WIDTH {
+            when portfolio_status_score(criterion[2]) < 1 and criterion[2] != "not_applicable" {
+                change gaps := push(gaps, [
+                    "criterion",
+                    criterion[0],
+                    "quality",
+                    criterion[2],
+                    "Complete the quality control and attach implementation evidence."
+                ])
+            }
+            when portfolio_status_score(criterion[3]) < 1 and criterion[3] != "not_applicable" {
+                change gaps := push(gaps, [
+                    "criterion",
+                    criterion[0],
+                    "execution",
+                    criterion[3],
+                    "Add repeatable execution tests and record the observed result."
+                ])
+            }
+            when portfolio_status_score(criterion[4]) < 1 and criterion[4] != "not_applicable" {
+                change gaps := push(gaps, [
+                    "criterion",
+                    criterion[0],
+                    "commercial",
+                    criterion[4],
+                    "Turn this control into an evidenced product, delivery or customer-value practice."
+                ])
+            }
+        }
+    }
+
+    yield gaps
+}
+
+export craft portfolio_gate_gaps(gates) {
+    vary gaps := []
+
+    each gate in gates {
+        when kind(gate) == "list" and size(gate) >= 2 {
+            when portfolio_status_score(gate[1]) < 1 and gate[1] != "not_applicable" {
+                change gaps := push(gaps, [
+                    "commercial_gate",
+                    gate[0],
+                    "commercial_gate",
+                    gate[1],
+                    portfolio_gate_action(gate[0], gate[1])
+                ])
+            }
+        }
+    }
+
+    yield gaps
+}
+
+export craft portfolio_tiers(quality, execution, commercial, market) {
+    make professional_ready := quality >= 0.75 and execution >= 0.75
+    make enterprise_ready := quality >= 0.9 and execution >= 0.9 and commercial >= 0.75 and market >= 0.75
+
+    vary professional_status := "deferred"
+    vary enterprise_status := "deferred"
+
+    when professional_ready {
+        change professional_status := "candidate"
+    }
+    when enterprise_ready {
+        change enterprise_status := "candidate"
+    }
+
+    yield [
+        ["Core", "baseline product surface", "proposal", "Keep the essential verified workflow complete and usable."],
+        ["Professional", professional_status, "proposal", "Package advanced workflows, automation, integrations and reporting only when implemented."],
+        ["Enterprise", enterprise_status, "proposal", "Consider policy controls, managed deployment, audit and support after evidence and rights review."]
+    ]
+}
+
+export craft portfolio_stage(quality, execution, commercial, market, has_quality_profile, has_market_profile) {
+    when not has_quality_profile {
+        yield "profile-incomplete"
+    }
+    when quality >= 0.9 and execution >= 0.9 and commercial >= 0.9 and market >= 0.9 and has_market_profile {
+        yield "commercial-release-candidate"
+    }
+    when quality >= 0.75 and execution >= 0.75 {
+        yield "product-packaging"
+    }
+    yield "engineering-expansion"
+}
+
+export craft portfolio_validate(projects) {
+    when kind(projects) != "list" {
+        yield false
+    }
+
+    vary ids := []
+    vary repositories := []
+    vary valid := true
+
+    each project in projects {
+        when kind(project) != "list" {
+            change valid := false
+        }
+        when kind(project) == "list" {
+            when size(project) != PRODUCT_PORTFOLIO_PROJECT_WIDTH {
+                change valid := false
+            }
+            when size(project) == PRODUCT_PORTFOLIO_PROJECT_WIDTH {
+                when kind(project[0]) != "text" or size(project[0]) == 0 {
+                    change valid := false
+                }
+                when kind(project[1]) != "text" or size(project[1]) == 0 {
+                    change valid := false
+                }
+                when kind(project[2]) != "text" or size(project[2]) == 0 {
+                    change valid := false
+                }
+                when kind(project[6]) != "list" or kind(project[7]) != "list" {
+                    change valid := false
+                }
+                when kind(project[8]) != "list" or kind(project[9]) != "list" {
+                    change valid := false
+                }
+                change ids := push(ids, project[0])
+                change repositories := push(repositories, project[2])
+            }
+        }
+    }
+
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    when size(unique(repositories)) != size(repositories) {
+        change valid := false
+    }
+
+    yield valid
+}
+
+export craft portfolio_assess_project(project) {
+    vary quality_statuses := []
+    vary execution_statuses := []
+    vary commercial_statuses := []
+    vary gate_statuses := []
+
+    each criterion in project[6] {
+        when kind(criterion) == "list" and size(criterion) == PORTFOLIO_CRITERION_WIDTH {
+            change quality_statuses := push(quality_statuses, criterion[2])
+            change execution_statuses := push(execution_statuses, criterion[3])
+            change commercial_statuses := push(commercial_statuses, criterion[4])
+        }
+    }
+
+    each gate in project[7] {
+        when kind(gate) == "list" and size(gate) >= PORTFOLIO_GATE_WIDTH {
+            change gate_statuses := push(gate_statuses, gate[1])
+        }
+    }
+
+    make quality := portfolio_mean_status(quality_statuses)
+    make execution := portfolio_mean_status(execution_statuses)
+    make commercial := portfolio_mean_status(commercial_statuses)
+    make market := portfolio_mean_status(gate_statuses)
+    make overall := (quality + execution + commercial) / 3
+
+    make gaps := extend(portfolio_criterion_gaps(project[6]), portfolio_gate_gaps(project[7]))
+    make stage := portfolio_stage(
+        quality,
+        execution,
+        commercial,
+        market,
+        project[13],
+        project[12]
+    )
+    make tiers := portfolio_tiers(quality, execution, commercial, market)
+
+    yield [
+        project[0],
+        project[1],
+        project[2],
+        project[3],
+        project[4],
+        project[5],
+        quality,
+        execution,
+        commercial,
+        overall,
+        market,
+        stage,
+        gaps,
+        project[8],
+        project[9],
+        project[10],
+        project[11],
+        tiers,
+        project[12],
+        project[13],
+        project[14]
+    ]
+}
+
+export craft portfolio_assess(projects) {
+    when not portfolio_validate(projects) {
+        yield []
+    }
+
+    vary results := []
+    each project in projects {
+        change results := push(results, portfolio_assess_project(project))
+    }
+    yield results
+}
+
+export craft portfolio_unit_economics(unit_cost, fixed_costs, quantity, selling_price, channel_fee_rate) {
+    when kind(unit_cost) != "number" or kind(fixed_costs) != "number" or kind(quantity) != "number" or kind(selling_price) != "number" or kind(channel_fee_rate) != "number" {
+        yield nothing
+    }
+    when not is_finite(unit_cost) or not is_finite(fixed_costs) or not is_finite(quantity) or not is_finite(selling_price) or not is_finite(channel_fee_rate) {
+        yield nothing
+    }
+    when unit_cost < 0 or fixed_costs < 0 or quantity < 1 or quantity != to_int(quantity) or selling_price <= 0 or channel_fee_rate < 0 or channel_fee_rate >= 0.95 {
+        yield nothing
+    }
+
+    make channel_fee_per_unit := selling_price * channel_fee_rate
+    make contribution_per_unit := selling_price - unit_cost - channel_fee_per_unit
+    make total_revenue := selling_price * quantity
+    make total_variable_cost := unit_cost * quantity
+    make total_channel_fees := channel_fee_per_unit * quantity
+    make total_contribution := contribution_per_unit * quantity
+    make operating_result := total_contribution - fixed_costs
+    make break_even_possible := contribution_per_unit > 0
+    vary break_even_units := nothing
+
+    when break_even_possible and fixed_costs > 0 {
+        change break_even_units := fixed_costs / contribution_per_unit
+    }
+    when break_even_possible and fixed_costs == 0 {
+        change break_even_units := 0
+    }
+
+    yield [
+        selling_price,
+        unit_cost,
+        channel_fee_rate,
+        channel_fee_per_unit,
+        contribution_per_unit,
+        contribution_per_unit / selling_price,
+        (selling_price - unit_cost) / selling_price,
+        fixed_costs,
+        quantity,
+        total_revenue,
+        total_variable_cost,
+        total_channel_fees,
+        total_contribution,
+        operating_result,
+        break_even_possible,
+        break_even_units
+    ]
+}
+
+export craft portfolio_target_price(unit_cost, target_gross_margin) {
+    when kind(unit_cost) != "number" or kind(target_gross_margin) != "number" {
+        yield nothing
+    }
+    when not is_finite(unit_cost) or not is_finite(target_gross_margin) {
+        yield nothing
+    }
+    when unit_cost < 0 or target_gross_margin < 0 or target_gross_margin >= 0.95 {
+        yield nothing
+    }
+    yield unit_cost / (1 - target_gross_margin)
+}

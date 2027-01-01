@@ -1,0 +1,83 @@
+# Video media descriptors, decode requests and validated frame handles.
+# Decoding bytes/pixels is performed only by a qualified media host adapter.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_VIDEO_ASSET_SCHEMA := "dind.video-asset.v1"
+export make DIND_DECODE_REQUEST_SCHEMA := "dind.video-decode-request.v1"
+export make DIND_VIDEO_FRAME_SCHEMA := "dind.video-frame-handle.v1"
+
+export craft dind_video_asset_new(asset_id, relative_path, container, codec, width, height, fps_num, fps_den, duration_frames) {
+    yield {
+        "schema": DIND_VIDEO_ASSET_SCHEMA, "asset_id": asset_id, "path": relative_path,
+        "container": container, "codec": codec, "width": width, "height": height,
+        "fps_num": fps_num, "fps_den": fps_den, "duration_frames": duration_frames
+    }
+}
+export craft dind_video_asset_valid(asset) {
+    when kind(asset) != "map" or size(asset) != 10 { yield false }
+    when not ("schema" in asset) or asset.schema != DIND_VIDEO_ASSET_SCHEMA { yield false }
+    when not core["dind_identifier"](asset.asset_id, 96) or not core["dind_relative_path"](asset.path, 512) { yield false }
+    when not contains(["mov", "mp4", "mkv", "webm", "mxf", "avi"], asset.container) { yield false }
+    when not contains(["h264", "hevc", "av1", "prores", "dnxhr", "vp9", "mpeg2"], asset.codec) { yield false }
+    when not core["dind_integer"](asset.width, 16, 16384) or not core["dind_integer"](asset.height, 16, 16384) { yield false }
+    when not core["dind_integer"](asset.fps_num, 1, 120000) or not core["dind_integer"](asset.fps_den, 1, 1001) { yield false }
+    when asset.fps_num > 240 * asset.fps_den { yield false }
+    yield core["dind_integer"](asset.duration_frames, 1, 100000000)
+}
+
+export craft dind_decode_request_new(asset, frame_index, pixel_format) {
+    when not dind_video_asset_valid(asset) { yield ["ERR", "DIND-DEC-0001", "video asset descriptor is invalid"] }
+    when not core["dind_integer"](frame_index, 0, asset.duration_frames - 1) { yield ["ERR", "DIND-DEC-0002", "requested frame is outside the asset"] }
+    when not contains(["rgba8", "rgba16f", "rgb24", "yuv420p8", "yuv422p10", "yuv444p16"], pixel_format) {
+        yield ["ERR", "DIND-DEC-0003", "pixel format is unsupported"]
+    }
+    make request_id := asset.asset_id ++ "-frame-" ++ text(frame_index)
+    yield ["OK", {
+        "schema": DIND_DECODE_REQUEST_SCHEMA, "request_id": request_id,
+        "asset_id": asset.asset_id, "path": asset.path, "container": asset.container,
+        "codec": asset.codec, "frame_index": frame_index, "width": asset.width,
+        "height": asset.height, "fps_num": asset.fps_num, "fps_den": asset.fps_den,
+        "pixel_format": pixel_format
+    }]
+}
+
+export craft dind_decode_request_valid(request) {
+    when kind(request) != "map" or size(request) != 12 { yield false }
+    when not ("schema" in request) or request.schema != DIND_DECODE_REQUEST_SCHEMA { yield false }
+    when not core["dind_identifier"](request.request_id, 128) or not core["dind_identifier"](request.asset_id, 96) or not core["dind_relative_path"](request.path, 512) { yield false }
+    when not contains(["mov", "mp4", "mkv", "webm", "mxf", "avi"], request.container) { yield false }
+    when not contains(["h264", "hevc", "av1", "prores", "dnxhr", "vp9", "mpeg2"], request.codec) { yield false }
+    when not core["dind_integer"](request.frame_index, 0, 100000000) { yield false }
+    when not core["dind_integer"](request.width, 16, 16384) or not core["dind_integer"](request.height, 16, 16384) { yield false }
+    when not core["dind_integer"](request.fps_num, 1, 120000) or not core["dind_integer"](request.fps_den, 1, 1001) { yield false }
+    yield contains(["rgba8", "rgba16f", "rgb24", "yuv420p8", "yuv422p10", "yuv444p16"], request.pixel_format)
+}
+
+export craft dind_decode_preflight(provider, request) {
+    when not dind_decode_request_valid(request) { yield ["DENY", "DIND-DEC-0004", "decode request is invalid"] }
+    yield host["dind_host_admit"](provider, ["media.probe", "media.decode.video", "media.frame.handle"])
+}
+
+export craft dind_video_frame_handle_valid(frame_handle) {
+    when kind(frame_handle) != "map" or size(frame_handle) != 9 { yield false }
+    when not ("schema" in frame_handle) or frame_handle.schema != DIND_VIDEO_FRAME_SCHEMA { yield false }
+    when not core["dind_identifier"](frame_handle.handle_id, 128) { yield false }
+    when not core["dind_integer"](frame_handle.generation, 1, 2147483647) or not core["dind_integer"](frame_handle.frame_index, 0, 100000000) { yield false }
+    when not core["dind_integer"](frame_handle.width, 16, 16384) or not core["dind_integer"](frame_handle.height, 16, 16384) { yield false }
+    when not contains(["rgba8", "rgba16f", "rgb24", "yuv420p8", "yuv422p10", "yuv444p16"], frame_handle.pixel_format) { yield false }
+    when not core["dind_integer"](frame_handle.pts_ns, 0, 9223372036854775807) { yield false }
+    when not core["dind_integer"](frame_handle.byte_length, 1, 1073741824) { yield false }
+    yield true
+}
+
+export craft dind_decode_result_validate(request, response) {
+    when not dind_decode_request_valid(request) { yield ["ERR", "DIND-DEC-0005", "expected decode request is invalid"] }
+    when not host["dind_host_response_valid"](response, request.request_id) { yield ["ERR", "DIND-DEC-0006", "decode host response is malformed or belongs to another request"] }
+    when response.state != "completed" { yield ["ERR", "DIND-DEC-0007", "decode host did not complete the frame request"] }
+    when not ("frame" in response.result) or not dind_video_frame_handle_valid(response.result.frame) { yield ["ERR", "DIND-DEC-0008", "decode host returned an invalid frame handle"] }
+    when response.result.frame.frame_index != request.frame_index or response.result.frame.width != request.width or response.result.frame.height != request.height {
+        yield ["ERR", "DIND-DEC-0009", "decoded frame does not match the requested frame geometry"]
+    }
+    yield ["OK", response.result.frame]
+}

@@ -1,0 +1,67 @@
+# Kaskad mathematics-first research workspace view model.
+import "experience_shell.rpr" as research
+
+export make KASKAD_VIEW_SCHEMA := "reaper.kaskad-research-view.v1"
+
+export craft navigation_catalog() {
+    yield [
+        ["research_home", "Research home", "kaskad.corpus.read"],
+        ["foundations", "Foundations", "kaskad.corpus.read"],
+        ["theory", "Theory", "kaskad.formalism.read"],
+        ["definitions", "Definitions", "kaskad.formalism.read"],
+        ["claim_graph", "Claim graph", "kaskad.claims.inspect"],
+        ["proofs", "Proof obligations", "kaskad.proof.inspect"],
+        ["counterexamples", "Counterexamples", "kaskad.counterexample.inspect"],
+        ["computational_evidence", "Computational evidence", "kaskad.computation.inspect"],
+        ["crosswalks", "Classical crosswalks", "kaskad.classical-crosswalk.read"],
+        ["review", "Review", "kaskad.review.manage"],
+        ["publications", "Publications", "kaskad.publication.export"],
+        ["settings", "Research preferences", "kaskad.preferences.write"]
+    ]
+}
+
+export craft view_nodes() {
+    yield [
+        ["ka.root", "", "research_workspace", "shell", "Kaskad Research Workspace", "", "visible", 0],
+        ["ka.rail", "ka.root", "navigation_rail", "global_rail", "Research sections", "", "visible", 1],
+        ["ka.header", "ka.root", "command_header", "command_header", "Research corpus and source context", "Ctrl+K", "visible", 2],
+        ["ka.search", "ka.header", "search_field", "command_header", "Search research sources", "Ctrl+Shift+F", "visible", 3],
+        ["ka.primary", "ka.root", "primary_surface", "section_primary", "Mathematical sources and definitions", "", "visible", 4],
+        ["ka.claims", "ka.primary", "claim_table", "section_primary", "Claims and dependencies", "", "available", 5],
+        ["ka.proofs", "ka.primary", "proof_viewer", "section_primary", "Formal proof evidence", "", "available", 6],
+        ["ka.inspector", "ka.root", "context_inspector", "section_inspector", "Proof obligations and provenance", "", "visible", 7],
+        ["ka.graph", "ka.root", "claim_graph", "graph_mode", "Source-linked claim graph", "Ctrl+Shift+G", "available", 8],
+        ["ka.drawer", "ka.root", "evidence_drawer", "bottom_drawer", "Computational evidence and counterexamples", "Ctrl+J", "collapsed", 9],
+        ["ka.status", "ka.root", "status_bar", "status_bar", "Research evidence status", "", "visible", 0],
+        ["ka.accessibility", "ka.root", "accessibility_layer", "accessibility_layer", "Reading and focus preferences", "", "available", 0]
+    ]
+}
+
+export craft navigation_valid() {
+    each item in navigation_catalog() {
+        when not research["page_valid"](item[0]) { yield false }
+        when research["page_capability"](item[0]) != item[2] { yield false }
+    }
+    yield size(navigation_catalog()) == 12
+}
+
+export craft view_model_valid() {
+    make nodes := view_nodes()
+    when kind(nodes) != "list" or size(nodes) != 12 { yield false }
+    vary ids := []
+    vary focus := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 { yield false }
+        when contains(ids, node[0]) { yield false }
+        when node[1] != "" and not contains(ids, node[1]) { yield false }
+        when size(trim(node[4])) == 0 { yield false }
+        when node[7] > 0 and contains(focus, node[7]) { yield false }
+        when node[7] > 0 { change focus := push(focus, node[7]) }
+        change ids := push(ids, node[0])
+    }
+    yield navigation_valid()
+}
+
+export craft action_decision(page, action, capability, scope, confirmed) {
+    yield research["action_decision_for_principal"](page, action, capability, scope, confirmed)
+}

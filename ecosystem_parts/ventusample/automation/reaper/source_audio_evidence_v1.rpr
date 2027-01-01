@@ -1,0 +1,23 @@
+# VentuSample adapter for the canonical Reaper source-audio evidence policy.
+# C++ evidence analysis supplies measured windows; Reaper validates and plans.
+import "../../_deps/Reaper/ecosystem/ventusample/source_audio_evidence_v1.rpr" as source
+
+export craft source_audio_evidence_valid(evidence) {
+    yield source["source_audio_evidence_valid"](evidence)
+}
+
+export craft first_stereo_to_mono_transition(evidence) {
+    yield source["first_stereo_to_mono_transition"](evidence)
+}
+
+export craft source_metadata_status(evidence) {
+    yield source["source_metadata_status"](evidence)
+}
+
+export craft build_source_repair_plan(evidence) {
+    yield source["build_source_repair_plan"](evidence)
+}
+
+export craft source_repair_plan_valid(plan) {
+    yield source["source_repair_plan_valid"](plan)
+}

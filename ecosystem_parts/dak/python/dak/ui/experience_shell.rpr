@@ -1,0 +1,73 @@
+# DAK experience shell federation facade.
+# Reaper owns deterministic UI policy; native host services own effects.
+# This module composes existing policy domains without moving them into the kernel.
+
+import "../../policy/specs/ui/intent_centers.rpr" as intents
+import "../../policy/specs/ui/session.rpr" as sessions
+import "../../policy/specs/ui/window_manager.rpr" as windows
+import "../../policy/specs/ui/shell_policy.rpr" as shell_policy
+import "workspace.rpr" as workspaces
+
+export craft intent_center(intent) {
+    yield intents["center_for"](intent)
+}
+
+export craft intent_action_valid(center, action) {
+    yield intents["action_valid"](center, action)
+}
+
+export craft intent_confirmation_required(intent) {
+    yield intents["confirmation_required"](intent)
+}
+
+export craft session_descriptor_valid(session) {
+    yield sessions["descriptor_valid"](session)
+}
+
+export craft session_transition_valid(current_state, next_state) {
+    yield sessions["transition_valid"](current_state, next_state)
+}
+
+export craft session_restore_decision(snapshot_valid, schema_supported, user_matches, workspace_count) {
+    yield sessions["restore_decision"](snapshot_valid, schema_supported, user_matches, workspace_count)
+}
+
+export craft window_descriptor_valid(window) {
+    yield windows["descriptor_valid"](window)
+}
+
+export craft window_geometry_valid(window, bounds) {
+    yield windows["geometry_within_bounds"](window, bounds)
+}
+
+export craft window_transition_valid(current_mode, next_mode) {
+    yield windows["transition_valid"](current_mode, next_mode)
+}
+
+export craft workspace_id_valid(workspace_id) {
+    yield shell_policy["workspace_id_valid"](workspace_id)
+}
+
+export craft density_profile_valid(profile) {
+    yield shell_policy["density_profile_valid"](profile)
+}
+
+export craft window_placement_valid(x, y, width, height, screen_width, screen_height) {
+    yield shell_policy["window_placement_valid"](x, y, width, height, screen_width, screen_height)
+}
+
+export craft window_count_valid(count, limit) {
+    yield shell_policy["window_count_valid"](count, limit)
+}
+
+export craft workspace_layout(context) {
+    yield workspaces["layout_for"](context)
+}
+
+export craft workspace_panels(context) {
+    yield workspaces["panels_for"](context)
+}
+
+export craft workspace_focus_valid(context, focused_item) {
+    yield workspaces["focus_valid"](context, focused_item)
+}

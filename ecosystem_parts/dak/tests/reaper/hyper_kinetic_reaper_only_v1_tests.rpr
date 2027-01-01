@@ -1,0 +1,138 @@
+# Hyper-Kinetic DAK OS: Reaper-only system contract tests.
+# The tests exercise bounded Reaper policy contracts only; hardware execution
+# is promoted separately after the Reaper native target supplies real providers.
+
+import "DAK/graphics/surface.rpr" as surfaces
+import "DAK/graphics/frame_pipeline.rpr" as frames
+import "DAK/graphics/compositor.rpr" as compositor
+import "DAK/kernel/dabi64.rpr" as dabi64
+import "DAK/kernel/graphics_ipc.rpr" as graphics_ipc
+import "DAK/input/focus.rpr" as focus
+import "DAK/security/secure_session.rpr" as secure_session
+import "DAK/ui/workspace_isolation.rpr" as workspace
+import "DAK/services/application_catalog.rpr" as catalogue
+import "DAK/services/sam_telemetry.rpr" as sam
+import "DAK/services/mora_supervisor.rpr" as supervisor
+import "DAK/system/hyper_kinetic_registry.rpr" as hyper_kinetic_registry
+import "DAK/system/core55_registry.rpr" as core55
+
+make surface := [
+    1, 7, 101, 2, 1920, 1080, 7680, 8294400,
+    "XRGB8888", ["read", "write", "present"], "published"
+]
+make surface_handle := [1, 7]
+
+assert(surfaces["surface_descriptor_valid"](surface), "valid owned surface must pass")
+assert(surfaces["surface_handle_matches"](surface, surface_handle), "matching generation handle must resolve")
+assert(not surfaces["surface_handle_matches"](surface, [1, 6]), "stale generation handle must fail")
+assert(surfaces["surface_access_decision"](surface, surface_handle, 101, 2, "present") == "allow-surface-access", "owner may present in its workspace")
+assert(surfaces["surface_access_decision"](surface, surface_handle, 202, 2, "present") == "deny-owner-mismatch", "another process cannot use the surface")
+assert(surfaces["surface_access_decision"](surface, surface_handle, 101, 3, "present") == "deny-workspace-mismatch", "surface cannot cross workspace boundaries implicitly")
+assert(surfaces["surface_access_decision"](surface, surface_handle, 101, 2, "destroy") == "deny-surface-right", "ungranted rights remain denied")
+assert(not surfaces["surface_descriptor_valid"]([1, 7, 101, 2, 1920, 1080, 7679, 8294400, "XRGB8888", ["present"], "published"]), "undersized stride must fail")
+assert(not surfaces["surface_descriptor_valid"]([1, 7, 101, 2, 1920, 1080, 7680, 8294399, "XRGB8888", ["present"], "published"]), "undersized backing storage must fail")
+assert(surfaces["surface_state_transition"]("published", "retiring") == "retiring", "published surface may retire")
+assert(surfaces["surface_state_transition"]("closed", "published") == "reject", "closed surface cannot be resurrected")
+assert(surfaces["surface_next_generation"](7) == ["OK", 8], "surface slot reuse advances generation")
+assert(surfaces["surface_next_generation"](9223372036854775807) == ["retire-slot"], "generation wrap retires the slot")
+
+make frame := [1, 1, 7, 101, 2, 10, 20, 640, 480, 8294400, 256, 17000]
+assert(frames["frame_descriptor_valid"](frame, surface), "valid bounded damage frame must pass")
+assert(frames["frame_admission"](frame, surface, 2, 3, 1000, 16667) == "admit-bounded-frame", "available frame queue admits a valid frame")
+assert(frames["frame_admission"](frame, surface, 3, 3, 1000, 16667) == "deny-queue-full", "frame queue is bounded")
+assert(frames["frame_admission"](frame, surface, 1, 3, 17000, 16667) == "deny-deadline-expired", "expired frame is rejected")
+assert(not frames["frame_descriptor_valid"]([1, 1, 7, 101, 2, 1900, 20, 640, 480, 8294400, 256, 17000], surface), "damage rectangle cannot escape surface bounds")
+assert(frames["presentation_admission"](16000, 60, true, true) == "present-policy-eligible", "presentation requires provider and fence readiness")
+assert(frames["presentation_admission"](16000, 60, false, true) == "deny-provider-unavailable", "missing display provider cannot be simulated as success")
+assert(frames["presentation_admission"](16000, 60, true, false) == "deny-unsignaled-fence", "unsignaled buffer fence blocks presentation")
+assert(frames["queue_next_depth"](2, 3) == ["OK", 3], "queue depth advances within its cap")
+assert(frames["queue_next_depth"](3, 3) == ["deny-queue-full"], "queue cannot exceed its cap")
+assert(compositor["frame_submission_decision"](frame, surface, 2, 3, 1000, 16667) == "admit-bounded-frame", "compositor delegates to the bounded Reaper frame pipeline")
+assert(compositor["surface_submission_decision"](surface, surface_handle, 101, 2) == "allow-surface-access", "compositor checks surface ownership before submission")
+assert(compositor["presentation_decision"](16000, 60, true, true) == "present-policy-eligible", "compositor uses the DAK presentation gate")
+
+make surface_message := [1, "surface", "submit-frame", "session-01", 101, 1, 2, 55, 2048, 1]
+make session_message := [1, "session", "register-mora", "session-01", 1, 101, 2, 56, 512, 2]
+assert(graphics_ipc["message_valid"](surface_message), "versioned bounded surface IPC message must pass")
+assert(graphics_ipc["message_valid"](session_message), "versioned bounded session IPC message must pass")
+assert(graphics_ipc["ipc_admission"](surface_message, true, true, true) == "admit-ipc-message", "authorized live IPC target is admitted")
+assert(graphics_ipc["ipc_admission"](surface_message, false, true, true) == "deny-capability", "IPC cannot bypass broker authority")
+assert(graphics_ipc["ipc_admission"](surface_message, true, false, true) == "deny-target-unavailable", "dead IPC target is rejected")
+assert(dabi64["valid_graphics_session_message"](surface_message), "DABI64 exports the graphics/session message validator")
+assert(dabi64["admit_graphics_session_message"](surface_message, true, true, true) == "admit-ipc-message", "DABI64 routes graphics/session IPC through the capability gate")
+assert(not graphics_ipc["message_valid"]([1, "surface", "submit-frame", "session-01", 101, 1, 2, 55, 65537, 1]), "oversized IPC payload is rejected")
+assert(not graphics_ipc["message_valid"]([1, "surface", "unknown", "session-01", 101, 1, 2, 55, 2048, 1]), "unknown IPC operation is rejected")
+
+make focus_token := [10, 4, "session-01", 2, 101, 1, 7, 1000, 5000]
+assert(focus["focus_token_valid"](focus_token), "valid generation-bound focus token must pass")
+assert(focus["route_decision"](focus_token, "session-01", 2, 2000, true, false) == ["route-input", 101, 1, 7], "kernel-owned focus routes to its process and surface")
+assert(focus["route_decision"](focus_token, "session-01", 2, 5001, true, false) == "deny-expired-focus", "expired focus cannot receive input")
+assert(focus["route_decision"](focus_token, "session-01", 2, 2000, false, false) == "deny-kernel-focus-unverified", "user process cannot self-assert focus")
+assert(focus["route_decision"](focus_token, "session-01", 2, 2000, true, true) == "deny-session-locked", "locked session receives no ordinary input")
+assert(not focus["sas_event_valid"]([1, "session-01", "secure-attention", 2000, 99], false), "user input cannot forge trusted SAS provenance")
+
+make active_session := ["session-01", "active", 0, 1, 0]
+make locked_session := secure_session["lock_session"](active_session)
+make sas_event := [1, "session-01", "secure-attention", 2000, 99]
+assert(secure_session["session_valid"](active_session), "active session descriptor must pass")
+assert(locked_session[0] == "OK" and locked_session[1][1] == "locked", "secure lock moves the session into its protected state")
+make sas_admitted := secure_session["sas_admission"](locked_session[1], sas_event, true)
+assert(sas_admitted[0] == "admit-secure-attention", "kernel-origin SAS event is admitted once")
+assert(secure_session["sas_admission"](sas_admitted[1], sas_event, true) == "deny-replayed-sas", "replayed SAS event is rejected")
+assert(secure_session["unlock_decision"](sas_admitted[1], sas_event, true, true) == "unlock-eligible", "unlock requires SAS, verified credentials and broker authority")
+assert(secure_session["unlock_decision"](sas_admitted[1], sas_event, true, false) == "deny-capability", "unlock cannot bypass the capability broker")
+assert(secure_session["unlock_decision"](sas_admitted[1], sas_event, false, true) == "deny-authentication", "failed authentication keeps the session locked")
+make unlocked_session := secure_session["unlock_session"](sas_admitted[1], sas_event, true, true)
+assert(unlocked_session[0] == "OK" and unlocked_session[1][1] == "active", "authorized unlock returns the session to active state")
+
+make workspace_descriptor := [2, 1, "session-01", 1073741824, 268435456, 64, 12, 32, 4, 9002, "active"]
+assert(workspace["workspace_descriptor_valid"](workspace_descriptor), "bounded workspace resource ledger must pass")
+assert(workspace["workspace_resource_admission"](workspace_descriptor, 104857600, 2, 4) == "admit-within-workspace-quota", "workspace-local resources fit the quota")
+assert(workspace["workspace_resource_admission"](workspace_descriptor, 900000000, 2, 4) == "deny-memory-quota", "workspace memory quota is enforced")
+assert(workspace["workspace_resource_admission"](workspace_descriptor, 1, 100, 1) == "deny-process-quota", "workspace process quota is enforced")
+assert(workspace["workspace_object_access"](workspace_descriptor, 3, false) == "deny-cross-workspace-access", "cross-workspace object access is denied by default")
+assert(workspace["workspace_object_access"](workspace_descriptor, 3, true) == "broker-mediated-transfer", "cross-workspace transfer requires explicit broker authority")
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make app_manifest := ["com.example.app", "1.0.0", "apps/example/main.rpr", digest, "release-key-01", true, true, false, ["display.surface"], 67108864, 8]
+assert(catalogue["manifest_valid"](app_manifest), "trusted signed Reaper application manifest must pass")
+assert(catalogue["launch_admission"](app_manifest, true, true, true) == "eligible-for-supervised-launch", "signed app needs user approval and broker/workspace admission")
+assert(catalogue["launch_admission"](app_manifest, false, true, true) == "deny-user-approval", "launch requires explicit user intent")
+assert(catalogue["launch_admission"](["com.bad.app", "1", "../escape.rpr", digest, "key", true, true, false, [], 1024, 1], true, true, true) == "deny-invalid-manifest", "path traversal is rejected")
+assert(catalogue["launch_admission"](["com.bad.app", "1", "apps/bad/main.rpr", digest, "key", false, true, false, [], 1024, 1], true, true, true) == "deny-invalid-manifest", "invalid signature evidence is rejected")
+assert(catalogue["manifest_valid"](["com.bad.app", "1", "apps/bad/main.rpr", digest, "key", true, true, true, [], 1024, 1]) == false, "revoked signer cannot launch")
+
+make sample_one := ["dak.sam.telemetry.v1", "kernel-memory", 1, "memory", "resident-bytes", 4096, "bytes", 100000, 1, "kernel"]
+make sample_two := ["dak.sam.telemetry.v1", "kernel-memory", 2, "memory", "resident-bytes", 8192, "bytes", 100100, 1, "kernel"]
+make sample_forged := ["dak.sam.telemetry.v1", "user-process-101", 1, "memory", "resident-bytes", 999999, "bytes", 100100, 1, "user"]
+assert(sam["sample_valid"](sample_one), "kernel-backed SAM sample must pass")
+assert(not sam["sample_valid"](sample_forged), "untrusted user sample cannot impersonate kernel telemetry")
+assert(sam["sample_chain_valid"]([sample_one, sample_two]), "SAM accepts monotonic provider sequences")
+assert(not sam["sample_chain_valid"]([sample_two, sample_one]), "SAM rejects replayed or reordered provider samples")
+
+make mora_process := [101, 3, "session-01", digest, true, ["display.surface", "input.focus"], 2, "ready"]
+assert(supervisor["mora_process_valid"](mora_process), "Mora has a separate signed process identity")
+assert(supervisor["mora_launch_admission"](mora_process, true, true) == "eligible-for-separate-session-process", "Mora launch requires verified image and broker admission")
+assert(supervisor["mora_launch_admission"](mora_process, false, true) == "deny-image-verification", "unsigned Mora image cannot launch")
+make recovery_policy := ["mora", 3, 1, 10000000, 1000000, 100000, 800000, false]
+assert(supervisor["recovery_policy_valid"](recovery_policy), "bounded shell recovery policy must pass")
+assert(supervisor["recovery_decision"](recovery_policy, 1, 2000000) == ["restart", 200000, 2], "Mora restart uses capped exponential backoff")
+assert(supervisor["recovery_decision"](recovery_policy, 0, 2000000) == ["stopped", 1], "clean shell exit is not restarted")
+assert(supervisor["recovery_decision"](["mora", 3, 3, 10000000, 1000000, 100000, 800000, false], 1, 2000000) == ["quarantined", 3], "retry exhaustion quarantines the shell")
+assert(supervisor["recovery_decision"](["mora", 3, 1, 10000000, 1000000, 100000, 800000, true], 1, 2000000) == ["quarantined", 1], "quarantine blocks automatic relaunch")
+
+make hyper_kinetic_systems := hyper_kinetic_registry["system_registry"]()
+assert(hyper_kinetic_registry["registry_valid"](hyper_kinetic_systems), "all nine new subsystems are registered as Reaper source")
+assert(hyper_kinetic_registry["subsystem_by_key"](hyper_kinetic_systems, "frame-pipeline")[0] == 2, "stable subsystem keys resolve")
+assert(size(hyper_kinetic_registry["subsystem_by_key"](hyper_kinetic_systems, "unknown")) == 0, "unknown subsystem keys fail closed")
+
+make core55_systems := core55["system_registry"]()
+assert(core55["system_registry_valid"](core55_systems), "canonical 55-system registry remains valid")
+assert(core55["component_by_id"](core55_systems, 24)[3] == "DAK/security/secure_session.rpr", "session subsystem resolves to secure Reaper module")
+assert(core55["component_by_id"](core55_systems, 46)[3] == "DAK/input/focus.rpr", "input subsystem resolves to focus Reaper module")
+assert(core55["component_by_id"](core55_systems, 47)[3] == "DAK/graphics/surface.rpr", "framebuffer subsystem resolves to surface Reaper module")
+assert(core55["component_by_id"](core55_systems, 48)[3] == "DAK/graphics/compositor.rpr", "compositor subsystem resolves to integrated Reaper module")
+assert(core55["component_by_id"](core55_systems, 51)[3] == "DAK/services/mora_supervisor.rpr", "supervisor subsystem resolves to Mora supervisor")
+assert(core55["component_by_id"](core55_systems, 53)[3] == "DAK/services/sam_telemetry.rpr", "telemetry subsystem resolves to SAM provider contract")
+
+emit "DAK_HYPER_KINETIC_REAPER_ONLY_V1:PASS"

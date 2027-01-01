@@ -1,0 +1,55 @@
+# Noi offline media workstation application core.
+# Reaper controls application workflow; playback and media processing remain host-owned.
+import "noi_pipeline.rpr" as pipeline
+
+export craft application_identity() {
+    yield {
+        "schema": "noi.application-core.v1",
+        "application": "noi.desktop",
+        "mode": "offline-first",
+        "native_host": "Tkinter and existing media components",
+        "playback_owner": "FFplay/FFmpeg host adapters",
+        "network_required": false
+    }
+}
+
+export craft startup_decision(media_library_ready, native_host_ready, preferences_valid) {
+    when kind(media_library_ready) != "boolean" or kind(native_host_ready) != "boolean" or kind(preferences_valid) != "boolean" {
+        yield "deny-invalid-startup-state"
+    }
+    when not native_host_ready { yield "blocked-native-desktop-host" }
+    when not preferences_valid { yield "blocked-invalid-preferences" }
+    when not media_library_ready { yield "allow-empty-library-state" }
+    yield "allow-offline-media-workspace"
+}
+
+export craft playback_plan_decision(media, preferences, host) {
+    yield pipeline["build_playback_plan"](media, preferences, host)
+}
+
+export craft studio_plan_decision(media, preferences, host, adapter_states) {
+    yield pipeline["build_unified_studio_plan"](media, preferences, host, adapter_states)
+}
+
+export craft action_admission(effect, local_scope, explicit_confirmation) {
+    when kind(effect) != "text" or kind(local_scope) != "boolean" or kind(explicit_confirmation) != "boolean" {
+        yield "deny-invalid-action"
+    }
+    when not local_scope { yield "deny-outside-local-workspace" }
+    when effect == "inspect" or effect == "play" or effect == "seek" or effect == "preview" {
+        yield "allow-local-media-action"
+    }
+    when effect == "edit" or effect == "export" or effect == "import-mod" {
+        when explicit_confirmation { yield "admit-to-existing-local-host-service" }
+        yield "deny-confirmation-required"
+    }
+    yield "deny-unknown-action"
+}
+
+export craft backend_state_decision(backend_available, operation) {
+    when kind(backend_available) != "boolean" or kind(operation) != "text" {
+        yield "unknown-invalid-backend-state"
+    }
+    when not backend_available { yield "unavailable-no-fake-success" }
+    yield "delegate-to-qualified-media-host"
+}

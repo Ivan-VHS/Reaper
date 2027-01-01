@@ -1,0 +1,85 @@
+# Converted from Python: src/kaskad_k3/serialization.py
+# Target language: Reaper (.rpr)
+
+# Strict, deterministic JSON codec for the K3 integer representation.
+#
+# This module owns serialization only. Radix arithmetic and canonical textual
+# semantics remain in :mod:`kaskad_k3.core`.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from .core import GROUP_MAX, GROUP_MIN, RADIX, _require_int, to_groups
+craft _unique_json_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON field: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft serialize_k3(value) {
+    # Serialize an integer as deterministic, versioned K3 JSON.
+    make number := _require_int(value, "value")
+    make payload := {"format": "K3", "version": 1, "sign": pick((number == 0), 0, pick((number > 0), 1, (-1))), "groups": list(to_groups(number))}
+    yield json["dumps"](payload, true, [",", ":"])
+}
+
+craft deserialize_k3(payload) {
+    # Decode the strict version-1 canonical K3 JSON representation.
+    if (not isinstance(payload, str)) {
+        # py-stmt: raise TypeError('payload must be a string')
+    }
+    # py-try
+    make data := json["loads"](payload, _unique_json_object)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ValueError(f'invalid K3 JSON: {exc.msg}') from exc
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('K3 serialization must be a JSON object')
+    }
+    if (set(data) != ["format", "version", "sign", "groups"]) {
+        # py-stmt: raise ValueError('K3 serialization has missing or unknown fields')
+    }
+    if (data["format"] != "K3") {
+        # py-stmt: raise ValueError('unsupported serialization format')
+    }
+    make version := data["version"]
+    if (isinstance(version, bool) or (not isinstance(version, int)) or (version != 1)) {
+        # py-stmt: raise ValueError('unsupported K3 serialization version')
+    }
+    make sign := data["sign"]
+    if (isinstance(sign, bool) or (not isinstance(sign, int)) or (not (sign in [(-1), 0, 1]))) {
+        # py-stmt: raise ValueError('sign must be -1, 0, or 1')
+    }
+    make groups := data["groups"]
+    if ((not isinstance(groups, list)) or (not groups)) {
+        # py-stmt: raise ValueError('groups must be a nonempty JSON array')
+    }
+    each _item in enumerate(groups) {
+        if (isinstance(group, bool) or (not isinstance(group, int))) {
+            # py-stmt: raise ValueError(f'groups[{index}] must be an integer')
+        }
+        if (not ((GROUP_MIN <= group) and (group <= GROUP_MAX))) {
+            # py-stmt: raise ValueError(f'groups[{index}] must be between 0 and 999')
+        }
+    }
+    if (sign == 0) {
+        if (groups != [0]) {
+            # py-stmt: raise ValueError('zero must use sign 0 and the single group [0]')
+        }
+        yield 0
+    }
+    if (groups[(-1)] == 0) {
+        # py-stmt: raise ValueError('a nonzero canonical vector must have a nonzero high group')
+    }
+    vary magnitude := 0
+    each group in reversed(groups) {
+        change magnitude := ((magnitude * RADIX) + group)
+    }
+    if (magnitude == 0) {
+        # py-stmt: raise ValueError('nonzero sign cannot encode zero')
+    }
+    yield (sign * magnitude)
+}

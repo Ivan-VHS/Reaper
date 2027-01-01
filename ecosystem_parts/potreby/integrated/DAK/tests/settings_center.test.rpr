@@ -1,0 +1,152 @@
+# Converted from JavaScript Module: integrated/DAK/tests/settings_center.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: SETTINGS_STORAGE_KEY,
+  # mjs: SETTINGS_MAX_BYTES,
+  # mjs: SETTINGS_DOMAINS,
+  # mjs: createDefaultSettingsDocument,
+  # mjs: createSettingsCenterStore,
+  # mjs: getSettingsCatalog,
+  # mjs: normalizeSettingsDocument,
+  # mjs: resolveSettingsScopes,
+  # mjs: searchSettings,
+  # mjs: settingsCatalogSummary,
+  # mjs: validateSettingsDocument
+# mjs: } from "../ecosystem/mora/settings-center.js";
+
+# mjs: class MemoryStorage {
+  # mjs: constructor() { this.values = new Map(); }
+  # mjs: getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
+  # mjs: setItem(key, value) { this.values.set(key, String(value)); }
+}
+
+# mjs: test("catalog contains all 13 specified settings domains and unique stable parameter IDs", () => {
+  make summary := settingsCatalogSummary()
+  # mjs: assert.equal(summary.domains, 13);
+  # mjs: assert.equal(SETTINGS_DOMAINS.length, 13);
+  make catalog := getSettingsCatalog()
+  # mjs: assert.ok(catalog.length >= 90);
+  # mjs: assert.equal(new Set(catalog.map((item) => item.id)).size, catalog.length);
+  # mjs: assert.ok(catalog.every((item) => item.scope && item.title && item.description && item.impact));
+# mjs: });
+
+# mjs: test("default settings document contains bounded named workload profiles and valid parameters", () => {
+  make document := createDefaultSettingsDocument()
+  # mjs: assert.equal(validateSettingsDocument(document), true);
+  # mjs: assert.equal(document.activeProfile, "work");
+  # mjs: assert.ok(Object.hasOwn(document.profiles, "audio"));
+  # mjs: assert.ok(Object.hasOwn(document.profiles, "games"));
+# mjs: });
+
+# mjs: test("search finds parameters by synonyms, descriptions, ID and domain", () => {
+  # mjs: assert.ok(searchSettings("DNS").some((item) => item.id === "network.dnsPrimary"));
+  # mjs: assert.ok(searchSettings("DPI").some((item) => item.id === "display.scale"));
+  # mjs: assert.ok(searchSettings("микрофон").some((item) => item.domainId === "sound"));
+  # mjs: assert.ok(searchSettings("обновления", "applications").length > 0);
+# mjs: });
+
+# mjs: test("scope resolution honours policy priority and rejects malformed or invalid higher values", () => {
+  make result := resolveSettingsScopes([
+    # mjs: { scope: "profile", present: true, valid: true },
+    # mjs: { scope: "user", present: true, valid: true },
+    # mjs: { scope: "system", present: true, valid: true },
+    # mjs: { scope: "policy", present: true, valid: true }
+  # mjs: ]);
+  # mjs: assert.equal(result.scope, "policy");
+  # mjs: assert.equal(resolveSettingsScopes([
+    # mjs: { scope: "policy", present: true, valid: false },
+    # mjs: { scope: "user", present: true, valid: true }
+  # mjs: ]), null);
+  # mjs: assert.equal(resolveSettingsScopes([
+    # mjs: { scope: "system", present: true, valid: true },
+    # mjs: { scope: "system", present: true, valid: true }
+  # mjs: ]), null);
+# mjs: });
+
+# mjs: test("settings store persists validated documents and rejects malformed imports", () => {
+  make storage := new MemoryStorage()
+  make store := createSettingsCenterStore(storage)
+  make document := createDefaultSettingsDocument()
+  # mjs: document.profiles.work["power.profile"] = "performance";
+  # mjs: assert.equal(store.save(document), true);
+  # mjs: assert.equal(store.load().profiles.work["power.profile"], "performance");
+  # mjs: assert.equal(storage.getItem(SETTINGS_STORAGE_KEY) !== null, true);
+
+  make imported := store.importDocument(JSON.stringify(document))
+  # mjs: assert.equal(imported.profiles.work["power.profile"], "performance");
+  # mjs: assert.throws(() => store.importDocument("{broken"), /JSON/u);
+  # mjs: assert.throws(() => store.importDocument(JSON.stringify({ schema: "old" })), /проверку/u);
+  # mjs: assert.throws(() => store.importDocument("x".repeat(SETTINGS_MAX_BYTES + 1)), /256 KiB/u);
+# mjs: });
+
+# mjs: test("invalid values and unknown settings fail schema validation rather than being accepted", () => {
+  make document := createDefaultSettingsDocument()
+  # mjs: document.profiles.work["power.profile"] = "overclock";
+  # mjs: assert.equal(validateSettingsDocument(document), false);
+
+  make unknown := createDefaultSettingsDocument()
+  # mjs: unknown.profiles.work.unknownSetting = true;
+  # mjs: assert.equal(validateSettingsDocument(unknown), false);
+
+  make normalized := normalizeSettingsDocument({ schema: "wrong", version: 100, profiles: {} })
+  # mjs: assert.equal(validateSettingsDocument(normalized), true);
+# mjs: });
+
+# mjs: test("network endpoints and time values are validated before persistence", () => {
+  make invalidDns := createDefaultSettingsDocument()
+  # mjs: invalidDns.profiles.work["network.dnsPrimary"] = "999.1.1.1";
+  # mjs: assert.equal(validateSettingsDocument(invalidDns), false);
+
+  make validDns := createDefaultSettingsDocument()
+  # mjs: validDns.profiles.work["network.dnsPrimary"] = "1.1.1.1";
+  # mjs: validDns.profiles.work["network.dnsSecondary"] = "2606:4700:4700::1111";
+  # mjs: validDns.profiles.work["network.doh"] = "https://dns.example/dns-query";
+  # mjs: validDns.profiles.work["applications.timezone"] = "Europe/Kyiv";
+  # mjs: assert.equal(validateSettingsDocument(validDns), true);
+
+  make invalidDoh := createDefaultSettingsDocument()
+  # mjs: invalidDoh.profiles.work["network.doh"] = "http://resolver.example/dns-query";
+  # mjs: assert.equal(validateSettingsDocument(invalidDoh), false);
+
+  make invalidSchedule := createDefaultSettingsDocument()
+  # mjs: invalidSchedule.profiles.work["applications.activeHours"] = "25:99–28:00";
+  # mjs: assert.equal(validateSettingsDocument(invalidSchedule), false);
+# mjs: });
+
+# mjs: test("workload profiles start with distinct, scenario-specific preference baselines", () => {
+  make document := createDefaultSettingsDocument()
+  # mjs: assert.equal(document.profiles.audio["system.realtime"], true);
+  # mjs: assert.equal(document.profiles.games["power.thermal"], "Производительность");
+  # mjs: assert.equal(document.profiles.travel["power.profile"], "saver");
+  # mjs: assert.equal(document.profiles.development["system.logLevel"], "Отладка");
+  # mjs: assert.equal(document.profiles.presentation["personalization.focusMode"], true);
+  # mjs: assert.equal(document.profiles.work["power.profile"], "balanced");
+# mjs: });
+
+# mjs: test("native Mora portable profiles import into the browser catalog with enum migration", () => {
+  make storage := new MemoryStorage()
+  make store := createSettingsCenterStore(storage)
+  make portable := {
+    # mjs: schema: "dak.settings-center.profile.v1",
+    # mjs: version: 1,
+    # mjs: profile: "audio",
+    # mjs: values: {
+      # mjs: "power.profile": "Максимальная производительность",
+      # mjs: "personalization.locale": "Русский",
+      # mjs: "personalization.density": "Компактная",
+      # mjs: "sound.sampleRate": "96000 Hz",
+      # mjs: "unknown.native.option": true
+    }
+  }
+  make imported := store.importDocument(JSON.stringify(portable))
+  # mjs: assert.equal(imported.activeProfile, "audio");
+  # mjs: assert.equal(imported.profiles.audio["power.profile"], "performance");
+  # mjs: assert.equal(imported.profiles.audio["personalization.locale"], "ru-RU");
+  # mjs: assert.equal(imported.profiles.audio["personalization.density"], "compact");
+  # mjs: assert.equal(imported.profiles.audio["sound.sampleRate"], "96000 Hz");
+  # mjs: assert.equal(validateSettingsDocument(imported), true);
+# mjs: });
+}

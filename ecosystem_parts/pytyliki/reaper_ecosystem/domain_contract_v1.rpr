@@ -1,0 +1,59 @@
+# Pytyliki processor evidence contracts, Reaper v1.
+# All measurements are observational; this module does not tune hardware.
+
+export make PYTYLIKI_REAPER_CONTRACT_SCHEMA := "pytyliki.reaper-processor-evidence.v1"
+export make PYTYLIKI_MAX_FEATURES := 256
+export make PYTYLIKI_MAX_MEASUREMENTS := 4096
+
+# Profile: [schema, architecture, physical_cores, logical_processors,
+#           memory_bytes, feature_names[], read_only].
+export craft processor_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when profile[0] != "pytyliki.cpu-evidence.v1" { yield false }
+    when kind(profile[1]) != "text" or size(profile[1]) == 0 { yield false }
+    when kind(profile[2]) != "number" or profile[2] % 1 != 0 or
+         profile[2] < 1 or profile[2] > 4096 { yield false }
+    when kind(profile[3]) != "number" or profile[3] % 1 != 0 or
+         profile[3] < profile[2] or profile[3] > 8192 { yield false }
+    when kind(profile[4]) != "number" or profile[4] % 1 != 0 or
+         profile[4] < 1 or profile[4] > 1099511627776 { yield false }
+    when kind(profile[5]) != "list" or size(profile[5]) > PYTYLIKI_MAX_FEATURES { yield false }
+    when profile[6] != true { yield false }
+    vary seen_features := []
+    each feature in profile[5] {
+        when kind(feature) != "text" or size(feature) == 0 { yield false }
+        when contains(seen_features, feature) { yield false }
+        change seen_features := push(seen_features, feature)
+    }
+    yield true
+}
+
+# Measurement: [metric, value, unit, source_id, sample_count, timestamp_ms].
+export craft measurement_valid(measurement) {
+    when kind(measurement) != "list" or size(measurement) != 6 { yield false }
+    when not contains(["cpu", "memory", "io", "latency", "throughput"], measurement[0]) { yield false }
+    when kind(measurement[1]) != "number" or not is_finite(measurement[1]) { yield false }
+    when kind(measurement[2]) != "text" or size(measurement[2]) == 0 { yield false }
+    when kind(measurement[3]) != "text" or size(measurement[3]) == 0 { yield false }
+    when kind(measurement[4]) != "number" or measurement[4] % 1 != 0 or
+         measurement[4] < 1 or measurement[4] > 1000000 { yield false }
+    when kind(measurement[5]) != "number" or measurement[5] % 1 != 0 or measurement[5] < 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft measurement_batch_valid(measurements) {
+    when kind(measurements) != "list" or size(measurements) == 0 or
+         size(measurements) > PYTYLIKI_MAX_MEASUREMENTS { yield false }
+    each measurement in measurements {
+        when not measurement_valid(measurement) { yield false }
+    }
+    yield true
+}
+
+export craft processor_evidence_admission(profile, measurements) {
+    when not processor_profile_valid(profile) { yield ["DENY", "profile-not-read-only-or-invalid"] }
+    when not measurement_batch_valid(measurements) { yield ["DENY", "measurement-batch-invalid"] }
+    yield ["ACCEPT-EVIDENCE", "no-hardware-mutation-performed"]
+}

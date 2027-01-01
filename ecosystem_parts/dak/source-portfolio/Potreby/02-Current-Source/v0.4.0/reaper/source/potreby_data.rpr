@@ -1,0 +1,140 @@
+# POTREBY — expanded 14-fighter content tables.
+# Positional fighter IDs are stable and match data/fighters.v1.json.
+# Combat timing and damage templates are integer data; no float-valued balance math.
+
+export craft fighter_definitions() {
+    yield [
+        [1, "Иван", "ivan", 1000, 100, 8, 92, 100, 42, "Жёлтая линия"],
+        [2, "Мора", "mora", 960, 110, 9, 86, 98, 46, "Фиолетовый сдвиг"],
+        [3, "Курт", "kurt", 940, 96, 8, 88, 92, 48, "Стеклянный пролом"],
+        [4, "Вита", "vita", 980, 108, 8, 89, 95, 45, "Синий страж"],
+        [5, "Р-01", "r01", 1080, 120, 4, 98, 110, 56, "Железный импульс"],
+        [6, "Блоп", "blop", 1030, 112, 5, 95, 102, 50, "Золотой рывок"],
+        [7, "Тень", "shadow", 930, 90, 10, 90, 86, 52, "Шаг пустоты"],
+        [8, "Скеч", "skech", 1010, 105, 5, 88, 108, 49, "Чернильная ловушка"],
+        [9, "Вера", "vera", 970, 105, 8, 91, 105, 45, "Чистый ответ"],
+        [10, "Лея", "leya", 945, 108, 10, 82, 88, 50, "Боковой ветер"],
+        [11, "Марта", "marta", 950, 100, 8, 93, 92, 44, "Красный контур"],
+        [12, "Ника", "nika", 980, 105, 9, 90, 94, 46, "Тихое лезвие"],
+        [13, "Борис", "boris", 1080, 120, 5, 100, 108, 54, "Последний глоток"],
+        [14, "Макс", "max", 930, 95, 10, 94, 88, 47, "Розовая иллюзия"]
+    ]
+}
+
+export craft fighter_definition(fighter_id) {
+    each fighter in fighter_definitions() {
+        when fighter[0] == fighter_id {
+            yield fighter
+        }
+    }
+    yield []
+}
+
+export craft fighter_special(archetype) {
+    each fighter in fighter_definitions() {
+        when fighter[2] == archetype {
+            yield fighter[9]
+        }
+    }
+    yield "Signature Strike"
+}
+
+# Stats: [health, stamina, movement_speed, power, guard, special_meter_cost].
+export craft fighter_stats(archetype) {
+    each fighter in fighter_definitions() {
+        when fighter[2] == archetype {
+            yield [fighter[3], fighter[4], fighter[5], fighter[6], fighter[7], fighter[8]]
+        }
+    }
+    yield []
+}
+
+# Move template row:
+# [button, name, startup, active, recovery, base_damage, power_num, power_den,
+#  hitstun, blockstun, range, stamina_cost, meter_cost, knockback, guard_break].
+# Damage is base_damage + (fighter_power * power_num) // power_den.
+export craft move_templates() {
+    yield [
+        [1, "Джеб", 5, 2, 11, 36, 18, 100, 12, 7, 76, 6, 0, 12, false],
+        [2, "Тяжёлый удар", 11, 3, 19, 62, 28, 100, 20, 11, 106, 15, 0, 26, false],
+        [3, "Signature Strike", 10, 4, 27, 90, 12, 100, 26, 11, 154, 18, 0, 30, false]
+    ]
+}
+
+# Named signature rows override the shared special template where a fighter has a unique move.
+# Row: [archetype, name, startup, active, recovery, damage, hitstun, blockstun,
+#       range, stamina_cost, meter_cost, knockback, guard_break].
+export craft special_move_overrides() {
+    yield [
+        ["ivan", "Жёлтая линия", 9, 5, 25, 104, 30, 12, 174, 16, 42, 34, false],
+        ["mora", "Фиолетовый сдвиг", 7, 5, 24, 88, 27, 10, 186, 13, 46, 42, false]
+    ]
+}
+
+export craft move_definition(archetype, button) {
+    make stats := fighter_stats(archetype)
+    assert((stats :: size()) == 6, "unknown fighter archetype")
+
+    when button == 3 {
+        each special in special_move_overrides() {
+            when special[0] == archetype {
+                yield [3, special[1], special[2], special[3], special[4], special[5],
+                       special[6], special[7], special[8], special[9], special[10],
+                       special[11], special[12]]
+            }
+        }
+    }
+
+    each template in move_templates() {
+        when template[0] == button {
+            make damage := template[5] + (stats[3] * template[6]) // template[7]
+            vary move_name := template[1]
+            vary meter_cost := template[12]
+            when button == 3 {
+                change move_name := fighter_special(archetype)
+                change meter_cost := stats[5]
+            }
+            yield [
+                template[0], move_name, template[2], template[3], template[4], damage,
+                template[8], template[9], template[10], template[11], meter_cost,
+                template[13], template[14]
+            ]
+        }
+    }
+
+    yield [0, "Нет приёма", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false]
+}
+
+export craft stage_definitions() {
+    yield [
+        [1, "Двор Завода", "industrial", 1000, "sparks", "Potreby_Noir_Yellow"],
+        [2, "Ночной Мост", "city", 1000, "wind", "Mora_Violet"],
+        [3, "Зал Аркад", "arcade", 1000, "neon", "Pixel_Cyan"],
+        [4, "Портовый Кран", "harbor", 1000, "crane", "Industrial_Amber"],
+        [5, "Подземный Ринг", "underground", 1000, "steam", "Mono_Ink"],
+        [6, "Крыша Башни", "rooftop", 1000, "wind", "Yellow_Storm"],
+        [7, "Неоновый Док", "harbor", 1000, "rain", "Royal_Cobalt"],
+        [8, "Крыша 16-Бит", "arcade", 1000, "pixel_pulse", "Violet_Pixel"],
+        [9, "Метро Депо", "metro", 1000, "train_light", "Potreby_Noir_Yellow"]
+    ]
+}
+
+export craft arcade_levels() {
+    yield [
+        [1, 1, 2, 1, 100, "Двор Завода: первый вызов"],
+        [2, 2, 2, 1, 150, "Ночной Мост: проверка реакции"],
+        [3, 3, 2, 2, 200, "Зал Аркад: точность серии"],
+        [4, 4, 2, 2, 250, "Портовый Кран: контроль дистанции"],
+        [5, 5, 2, 2, 300, "Подземный Ринг: тяжёлый раунд"],
+        [6, 6, 2, 2, 350, "Крыша Башни: не отступай"],
+        [7, 7, 2, 3, 400, "Неоновый Док: ближний бой"],
+        [8, 8, 2, 3, 500, "Крыша 16-Бит: реванш"],
+        [9, 9, 2, 3, 1000, "Метро Депо: финальный бой"]
+    ]
+}
+
+export craft combo_scale(combo_count) {
+    vary reduction := combo_count * 6
+    when reduction > 42 { change reduction := 42 }
+    yield 100 - reduction
+}

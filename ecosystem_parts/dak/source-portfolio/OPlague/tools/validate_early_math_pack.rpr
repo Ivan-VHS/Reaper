@@ -1,0 +1,294 @@
+# Converted from Python: source-portfolio/OPlague/tools/validate_early_math_pack.py
+# Target language: Reaper (.rpr)
+
+# Read-only validation for bounded, offline early-math activity packs.
+#
+# The validator accepts static teaching content only. It does not execute,
+# render, transmit, score, or collect information about children.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA_ID := "dak.education.early-math-pack.v1"
+make MAX_PACK_BYTES := (256 * 1024)
+make MAX_STAGES := 8
+make MAX_ACTIVITIES := 48
+make MAX_STEPS := 8
+make MAX_TEXT := 500
+make _ID_PATTERN := re["compile"]("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+make _LOCALE_PATTERN := re["compile"]("^[a-z]{2}(?:-[A-Z]{2})?$")
+make _UNSAFE_TEXT := re["compile"]("(?:https?://|javascript:|data:text/html|<\\s*/?\\s*(?:script|iframe|object|embed)\\b)", re["IGNORECASE"])
+make PRINCIPLES := ["objects_before_symbols", "short_child_paced_sessions", "play_over_speed", "everyday_math", "varied_materials", "errors_are_exploration"]
+make CONCEPTS := ["quantity", "comparison", "sorting", "geometry", "one_to_one_matching", "spatial_language", "number_bonds", "measurement", "patterns"]
+make TOP_KEYS := ["schema", "pack_id", "title", "locale", "age_months", "principles", "session_policy", "stages"]
+make POLICY_KEYS := ["adult_guided", "child_paced", "timed", "scored", "personal_data_collection", "network_required", "duration_guidance"]
+make STAGE_KEYS := ["id", "title", "age_months", "focus", "activities"]
+make ACTIVITY_KEYS := ["id", "title", "concepts", "materials", "steps", "adult_prompt", "adaptation"]
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON object key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-finite JSON number is not allowed: {value}')
+}
+
+craft load_pack(path) {
+    make source := Path(path)["expanduser"]()
+    if source["is_symlink"]() {
+        # py-stmt: raise ValueError('activity pack must not be a symbolic link')
+    }
+    if (not source["is_file"]()) {
+        # py-stmt: raise ValueError('activity pack path must be an existing regular file')
+    }
+    make raw := source["read_bytes"]()
+    if (len(raw) > MAX_PACK_BYTES) {
+        # py-stmt: raise ValueError(f'activity pack exceeds {MAX_PACK_BYTES} bytes')
+    }
+    # py-try
+    make decoded := raw["decode"]("utf-8", "strict")
+    yield json["loads"](decoded, _unique_object, _reject_constant)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'activity pack is not valid UTF-8 JSON: {error}') from error
+}
+
+craft _keys(value, allowed, required, label, errors) {
+    if (not isinstance(value, dict)) {
+        make _ := errors["append"](text(label) ++ " must be an object")
+        yield false
+    }
+    make unknown := sorted((set(value) - allowed))
+    make missing := sorted((required - set(value)))
+    if unknown {
+        make _ := errors["append"](text(label) ++ " has unsupported fields: " ++ text(", "["join"](unknown)))
+    }
+    if missing {
+        make _ := errors["append"](text(label) ++ " is missing fields: " ++ text(", "["join"](missing)))
+    }
+    yield ((not unknown) and (not missing))
+}
+
+craft _integer(value, label, low, high, errors) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((low <= value) and (value <= high)))) {
+        make _ := errors["append"](text(label) ++ " must be an integer from " ++ text(low) ++ " through " ++ text(high))
+        yield false
+    }
+    yield true
+}
+
+craft _plain_text(value, label, errors, limit) {
+    if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > limit)) {
+        make _ := errors["append"](text(label) ++ " must be non-empty text of at most " ++ text(limit) ++ " characters")
+        yield false
+    }
+    if _UNSAFE_TEXT["search"](value) {
+        make _ := errors["append"](text(label) ++ " must not contain external links, executable URLs, or embedded markup")
+        yield false
+    }
+    yield true
+}
+
+craft _text_list(value, label, errors) {
+    if ((not isinstance(value, list)) or (not ((minimum <= len(value)) and (len(value) <= maximum)))) {
+        make _ := errors["append"](text(label) ++ " must contain " ++ text(minimum) ++ ".." ++ text(maximum) ++ " entries")
+        yield false
+    }
+    vary valid := true
+    make seen := set()
+    each _item in enumerate(value) {
+        if (allowed == nothing) {
+            change valid := (_plain_text(item, text(label) ++ "[" ++ text(index) ++ "]", errors, 160) and valid)
+        } else {
+            if ((not isinstance(item, str)) or (not (item in allowed))) {
+                make _ := errors["append"](text(label) ++ "[" ++ text(index) ++ "] is not a supported concept")
+                change valid := false
+            }
+        }
+        if isinstance(item, str) {
+            if (item in seen) {
+                make _ := errors["append"](text(label) ++ " must not contain duplicate entries")
+                change valid := false
+            }
+            make _ := seen["add"](item)
+        }
+    }
+    yield valid
+}
+
+craft _age_range(value, label, errors) {
+    if (not _keys(value, ["min", "max"], ["min", "max"], label, errors)) {
+        yield nothing
+    }
+    make minimum_ok := _integer(value["min"], text(label) ++ ".min", 18, 72, errors)
+    make maximum_ok := _integer(value["max"], text(label) ++ ".max", 18, 72, errors)
+    if ((not minimum_ok) or (not maximum_ok)) {
+        yield nothing
+    }
+    if (value["min"] >= value["max"]) {
+        make _ := errors["append"](text(label) ++ ".min must be lower than " ++ text(label) ++ ".max")
+        yield nothing
+    }
+    yield [value["min"], value["max"]]
+}
+
+craft validate_early_math_pack(payload) {
+    make errors := []
+    if (not _keys(payload, TOP_KEYS, TOP_KEYS, "pack", errors)) {
+        yield errors
+    }
+    if (payload["schema"] != SCHEMA_ID) {
+        make _ := errors["append"]("pack.schema must equal " ++ text(SCHEMA_ID))
+    }
+    if ((not isinstance(payload["pack_id"], str)) or (not _ID_PATTERN["fullmatch"](payload["pack_id"]))) {
+        make _ := errors["append"]("pack.pack_id must be a lowercase kebab-case identifier")
+    }
+    make _ := _plain_text(payload["title"], "pack.title", errors, 120)
+    if ((not isinstance(payload["locale"], str)) or (not _LOCALE_PATTERN["fullmatch"](payload["locale"]))) {
+        make _ := errors["append"]("pack.locale must be a simple language or language-region tag")
+    }
+    make pack_age := _age_range(payload["age_months"], "pack.age_months", errors)
+    make _ := _text_list(payload["principles"], "pack.principles", errors, 4, 6, PRINCIPLES)
+    make policy := payload["session_policy"]
+    if _keys(policy, POLICY_KEYS, POLICY_KEYS, "pack.session_policy", errors) {
+        make expected := {"adult_guided": true, "child_paced": true, "timed": false, "scored": false, "personal_data_collection": false, "network_required": false}
+        each _item in expected["items"]() {
+            if (policy[key] != expected_value) {
+                make _ := errors["append"]("pack.session_policy." ++ text(key) ++ " must be " ++ text(str(expected_value)["lower"]()))
+            }
+        }
+        make guidance := policy["duration_guidance"]
+        if ((not isinstance(guidance, list)) or (len(guidance) > 3)) {
+            make _ := errors["append"]("pack.session_policy.duration_guidance must contain at most three ranges")
+        } else {
+            each _item in enumerate(guidance) {
+                vary label := "pack.session_policy.duration_guidance[" ++ text(index) ++ "]"
+                make fields := ["age_min_months", "age_max_months", "minutes_min", "minutes_max"]
+                if (not _keys(item, fields, fields, label, errors)) {
+                    continue
+                }
+                make age_min_ok := _integer(item["age_min_months"], text(label) ++ ".age_min_months", 18, 72, errors)
+                make age_max_ok := _integer(item["age_max_months"], text(label) ++ ".age_max_months", 18, 72, errors)
+                make minute_min_ok := _integer(item["minutes_min"], text(label) ++ ".minutes_min", 1, 20, errors)
+                make minute_max_ok := _integer(item["minutes_max"], text(label) ++ ".minutes_max", 1, 20, errors)
+                if (age_min_ok and age_max_ok and (item["age_min_months"] >= item["age_max_months"])) {
+                    make _ := errors["append"](text(label) ++ " age minimum must be lower than age maximum")
+                }
+                if (minute_min_ok and minute_max_ok and (item["minutes_min"] > item["minutes_max"])) {
+                    make _ := errors["append"](text(label) ++ " minute minimum must not exceed minute maximum")
+                }
+                if (pack_age and age_min_ok and age_max_ok) {
+                    if ((item["age_min_months"] < pack_age[0]) or (item["age_max_months"] > pack_age[1])) {
+                        make _ := errors["append"](text(label) ++ " must stay within the pack age range")
+                    }
+                }
+            }
+        }
+    }
+    make stages := payload["stages"]
+    if ((not isinstance(stages, list)) or (not ((3 <= len(stages)) and (len(stages) <= MAX_STAGES)))) {
+        make _ := errors["append"]("pack.stages must contain 3.." ++ text(MAX_STAGES) ++ " age bands")
+        yield errors
+    }
+    make stage_ids := set()
+    make activity_ids := set()
+    vary previous_max := nothing
+    vary activity_count := 0
+    each _item in enumerate(stages) {
+        vary label := "pack.stages[" ++ text(stage_index) ++ "]"
+        if (not _keys(stage, STAGE_KEYS, STAGE_KEYS, label, errors)) {
+            continue
+        }
+        make stage_id := stage["id"]
+        if ((not isinstance(stage_id, str)) or (not _ID_PATTERN["fullmatch"](stage_id))) {
+            make _ := errors["append"](text(label) ++ ".id must be a lowercase kebab-case identifier")
+        } else {
+            if (stage_id in stage_ids) {
+                make _ := errors["append"](text(label) ++ ".id must be unique")
+            } else {
+                make _ := stage_ids["add"](stage_id)
+            }
+        }
+        make _ := _plain_text(stage["title"], text(label) ++ ".title", errors, 120)
+        make stage_age := _age_range(stage["age_months"], text(label) ++ ".age_months", errors)
+        if (stage_age and pack_age) {
+            if ((stage_age[0] < pack_age[0]) or (stage_age[1] > pack_age[1])) {
+                make _ := errors["append"](text(label) ++ ".age_months must stay within the pack age range")
+            }
+            if ((previous_max != nothing) and (stage_age[0] < previous_max)) {
+                make _ := errors["append"]("pack.stages must be ordered and must not overlap")
+            }
+            change previous_max := stage_age[1]
+        }
+        make _ := _text_list(stage["focus"], text(label) ++ ".focus", errors, 1, 9, CONCEPTS)
+        make activities := stage["activities"]
+        if ((not isinstance(activities, list)) or (not ((1 <= len(activities)) and (len(activities) <= 12)))) {
+            make _ := errors["append"](text(label) ++ ".activities must contain 1..12 activities")
+            continue
+        }
+        change activity_count := (activity_count + len(activities))
+        each _item in enumerate(activities) {
+            make activity_label := text(label) ++ ".activities[" ++ text(activity_index) ++ "]"
+            make required := (ACTIVITY_KEYS - ["adaptation"])
+            if (not _keys(activity, ACTIVITY_KEYS, required, activity_label, errors)) {
+                continue
+            }
+            make activity_id := activity["id"]
+            if ((not isinstance(activity_id, str)) or (not _ID_PATTERN["fullmatch"](activity_id))) {
+                make _ := errors["append"](text(activity_label) ++ ".id must be a lowercase kebab-case identifier")
+            } else {
+                if (activity_id in activity_ids) {
+                    make _ := errors["append"](text(activity_label) ++ ".id must be unique across the pack")
+                } else {
+                    make _ := activity_ids["add"](activity_id)
+                }
+            }
+            make _ := _plain_text(activity["title"], text(activity_label) ++ ".title", errors, 120)
+            make _ := _text_list(activity["concepts"], text(activity_label) ++ ".concepts", errors, 1, 9, CONCEPTS)
+            make _ := _text_list(activity["materials"], text(activity_label) ++ ".materials", errors, 1, 12)
+            make _ := _text_list(activity["steps"], text(activity_label) ++ ".steps", errors, 2, MAX_STEPS)
+            make _ := _plain_text(activity["adult_prompt"], text(activity_label) ++ ".adult_prompt", errors, 240)
+            if ("adaptation" in activity) {
+                make _ := _plain_text(activity["adaptation"], text(activity_label) ++ ".adaptation", errors, 300)
+            }
+        }
+    }
+    if (activity_count > MAX_ACTIVITIES) {
+        make _ := errors["append"]("pack contains more than " ++ text(MAX_ACTIVITIES) ++ " activities")
+    }
+    yield errors
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate a bounded, offline early-math activity pack without executing it.")
+    make _ := parser["add_argument"]("pack", Path, "path to the selected activity-pack JSON file")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make payload := load_pack(args["pack"])
+    # py-except (OSError, ValueError)
+    emit "Early-math pack: FAIL: " ++ text(error)
+    yield 1
+    make errors := validate_early_math_pack(payload)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "Early-math pack: FAIL (" ++ text(len(errors)) ++ " finding(s))"
+        yield 1
+    }
+    emit "Early-math pack: PASS (bounded static content; no child data or executable payload)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

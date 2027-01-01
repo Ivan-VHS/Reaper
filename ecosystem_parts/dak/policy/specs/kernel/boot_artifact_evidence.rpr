@@ -1,0 +1,61 @@
+# Boot artifact structure and authenticity contract v1.
+# A digest identifies bytes; it does not establish publisher identity.
+# This module validates a normalized manifest and never loads or executes it.
+
+export make BOOT_ARTIFACT_EVIDENCE_SCHEMA := "dak.boot-artifact-evidence.v1"
+export make BOOT_MAX_IMAGE_BYTES := 68719476736
+export make BOOT_MAX_ENTRY_POINT := 18446744073709551615
+
+export craft boot_integer_valid(value, minimum, maximum) {
+    when kind(value) != "integer" and kind(value) != "number" { yield false }
+    when value != value or value % 1 != 0 or value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft lowercase_hex_valid(value, expected_length) {
+    when kind(value) != "text" or size(value) != expected_length { yield false }
+    each character in value {
+        when not contains("0123456789abcdef", character) { yield false }
+    }
+    yield true
+}
+
+export craft boot_artifact_structure_valid(manifest) {
+    when kind(manifest) != "map" { yield false }
+    when not ("schema" in manifest) or manifest.schema != BOOT_ARTIFACT_EVIDENCE_SCHEMA { yield false }
+    when not ("artifact" in manifest) or kind(manifest.artifact) != "map" { yield false }
+    when not ("kernel" in manifest) or kind(manifest.kernel) != "map" { yield false }
+    when not ("target" in manifest) or kind(manifest.target) != "map" { yield false }
+    when not ("security" in manifest) or kind(manifest.security) != "map" { yield false }
+    when not ("source_commit" in manifest) or not lowercase_hex_valid(manifest.source_commit, 40) { yield false }
+    when not ("format" in manifest.artifact) or not contains(["ISO9660-hybrid", "ISO9660", "raw-disk-image"], manifest.artifact.format) { yield false }
+    when not ("sha256" in manifest.artifact) or not lowercase_hex_valid(manifest.artifact.sha256, 64) { yield false }
+    when not ("size_bytes" in manifest.artifact) or not boot_integer_valid(manifest.artifact.size_bytes, 1, BOOT_MAX_IMAGE_BYTES) { yield false }
+    when not ("format" in manifest.kernel) or manifest.kernel.format != "ELF64" { yield false }
+    when not ("machine" in manifest.kernel) or not contains(["x86_64", "aarch64"], manifest.kernel.machine) { yield false }
+    when not ("architecture" in manifest.target) or manifest.target.architecture != manifest.kernel.machine { yield false }
+    when not ("endianness" in manifest.kernel) or not contains(["little", "big"], manifest.kernel.endianness) { yield false }
+    when not ("entry_point" in manifest.kernel) or not boot_integer_valid(manifest.kernel.entry_point, 1, BOOT_MAX_ENTRY_POINT) { yield false }
+    when not ("type" in manifest.kernel) or not contains(["ET_DYN", "ET_EXEC"], manifest.kernel.type) { yield false }
+    when not ("boot_protocol" in manifest.target) or kind(manifest.target.boot_protocol) != "text" or size(manifest.target.boot_protocol) == 0 or size(manifest.target.boot_protocol) > 64 { yield false }
+    when not ("firmware" in manifest.target) or kind(manifest.target.firmware) != "list" or size(manifest.target.firmware) == 0 or size(manifest.target.firmware) > 2 { yield false }
+    each firmware in manifest.target.firmware {
+        when not contains(["bios", "uefi"], firmware) { yield false }
+    }
+    when not ("digest_algorithm" in manifest.security) or manifest.security.digest_algorithm != "sha256" { yield false }
+    when not ("signature_status" in manifest.security) or not contains(["unsigned", "verified", "invalid", "unknown"], manifest.security.signature_status) { yield false }
+    yield true
+}
+
+export craft boot_artifact_authenticity(manifest, verifier_attested, publisher_identity) {
+    assert(kind(verifier_attested) == "boolean", "BA-E001: verifier result must be boolean")
+    when not boot_artifact_structure_valid(manifest) { yield "invalid-structure" }
+    when manifest.security.signature_status == "invalid" { yield "invalid-signature" }
+    when manifest.security.signature_status == "unsigned" { yield "structure-only-unsigned" }
+    when manifest.security.signature_status != "verified" { yield "authenticity-unknown" }
+    when not verifier_attested { yield "authenticity-not-verified-by-trusted-provider" }
+    when kind(publisher_identity) != "text" or size(trim(publisher_identity)) == 0 or size(publisher_identity) > 256 {
+        yield "publisher-identity-missing"
+    }
+    yield "publisher-authenticated-by-external-verifier"
+}

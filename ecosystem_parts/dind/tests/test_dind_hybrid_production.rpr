@@ -1,0 +1,37 @@
+# Reaper-native Image-First Hybrid Anime compiler acceptance tests.
+import "../src/dind_hybrid_anime.rpr" as anime
+import "../src/dind_hybrid_production.rpr" as hybrid
+
+make request := anime["hybrid_anime_request"]()
+make validation := hybrid["validate_hybrid_request"](request)
+assert(validation[0] == "OK", "canonical hybrid anime request must validate")
+
+make lock := hybrid["build_character_lock"](request["characters"][0])
+assert(lock["schema"] == "dind.character_identity_lock.v1", "character lock schema must be versioned")
+assert(lock["character_id"] == "courier", "character lock must retain the canonical id")
+assert(contains(lock["invariants"], "brass-and-amber lantern remains in the left hand"), "identity invariants must be explicit")
+
+make compiled := hybrid["compile_hybrid_production"](request, "local-image-model-selected-by-host")
+assert(compiled[0] == "PLAN_READY", "Image-First production must compile")
+make plan := compiled[1]["production_plan"]
+assert(plan["schema"] == "dind.hybrid_production_plan.v1", "compiled plan schema must match")
+assert(plan["source_language"] == "Reaper", "production plan source language must be Reaper")
+assert(plan["execution_status"] == "PLAN_READY_HOST_APPROVAL_REQUIRED", "compilation must not imply execution")
+assert(len(plan["identity_stage"]["jobs"]) == 1, "one character identity job must be created")
+assert(len(plan["shot_cards"]) == 3, "all shots must have production cards")
+assert(len(plan["shot_cards"][0]["keyframe_jobs"]) == 2, "cinema shot must receive first and last image jobs")
+assert(plan["shot_cards"][0]["motion_route"]["provider_operation"] == "video_i2v", "cinema shot must route through I2V")
+assert(plan["shot_cards"][2]["motion_route"]["provider_operation"] == "animation", "action shot must route through keyframe animation")
+assert(plan["shot_cards"][2]["motion_route"]["animation_exposure"] == "12fps_on_twos", "hand-drawn action must preserve on-twos timing")
+assert(len(plan["shot_cards"][2]["keyframe_jobs"]) == 5, "action shot must preserve anticipation, impact and recovery keyframes")
+assert(plan["shot_cards"][2]["repair_policy"]["maximum_attempts"] == 2, "repair loop must be bounded")
+assert(plan["audio_plan"]["owner"] == "VentuSample", "audio production must remain in VentuSample")
+assert(plan["delivery_plan"]["container"] == "mp4", "H.264 master must use MP4")
+assert(plan["approval"]["state"] == "PENDING", "GPU/model actions must wait for explicit host approval")
+assert(compiled[1]["host_request"]["production_plan"]["schema"] == plan["schema"], "host request must carry the Reaper production plan")
+
+make capabilities := hybrid["hybrid_pipeline_capabilities"]()
+assert(contains(capabilities, "reaper_native_four_layer_prompt_compiler"), "four-layer prompts must be a first-class Reaper feature")
+assert(contains(capabilities, "pose_conditioned_handdrawn_animation_route"), "pose-conditioned route must be declared")
+
+emit "DIND_REAPER_HYBRID_PRODUCTION_TESTS:PASS"

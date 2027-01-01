@@ -1,0 +1,19 @@
+# DIND Studio entry point. All application and domain behavior is Reaper source.
+import "studio.rpr" as studio
+import "project.rpr" as project
+import "pipeline.rpr" as pipeline
+
+make sample_project := project["dind_project_new"]("DIND Untitled", 1920, 1080, 24, 1)
+make studio_status := studio["dind_studio_status"]()
+
+emit "DIND — Reaper Video, Animation and Anime Studio"
+when studio["dind_studio_validate"]() and project["dind_project_valid"](sample_project) {
+    emit "Core source contracts: valid"
+} otherwise {
+    emit "Core source contracts: invalid"
+}
+emit "Implemented Reaper modules: " ++ text(studio_status[1])
+emit "Host-dependent production stages: " ++ text(studio_status[2])
+when not pipeline["dind_pipeline_all_production_ready"]() {
+    emit "Production status: NOT READY — media, GPU, audio and codec services are still required."
+}

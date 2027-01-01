@@ -1,0 +1,88 @@
+# Converted from Python: tools/validate_ventusample_history_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate the VentuSample history catalog and its repository evidence links.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG_PATH := ((ROOT / "docs") / "VENTUSAMPLE_HISTORY_CATALOG_V1.json")
+make ROADMAP_PATH := ((ROOT / "docs") / "VENTUSAMPLE_V7_V14_ROADMAP_V1.md")
+make HISTORY_PATH := ((ROOT / "docs") / "VENTUSAMPLE_HISTORY_AND_PRODUCT_CANON_V1.md")
+craft fail(message) {
+    # py-stmt: raise SystemExit(f'history-catalog: FAIL: {message}')
+}
+
+craft main() {
+    # py-try
+    make catalog := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot load catalog: " ++ text(exc))
+    if (catalog["get"]("schema") != "ventusample.history-catalog.v1") {
+        make _ := fail("unexpected catalog schema identifier")
+    }
+    make workstreams := catalog["get"]("workstreams")
+    if ((not isinstance(workstreams, list)) or (not workstreams)) {
+        make _ := fail("workstreams must be a non-empty array")
+    }
+    make identifiers := set()
+    vary evidence_count := 0
+    each item in workstreams {
+        if (not isinstance(item, dict)) {
+            make _ := fail("workstream entry must be an object")
+        }
+        make identifier := item["get"]("id")
+        if ((not isinstance(identifier, str)) or (not re["fullmatch"]("[a-z0-9-]+", identifier))) {
+            make _ := fail("invalid workstream id: " ++ text(identifier))
+        }
+        if (identifier in identifiers) {
+            make _ := fail("duplicate workstream id: " ++ text(identifier))
+        }
+        make _ := identifiers["add"](identifier)
+        if (not (item["get"]("status") in ["implemented", "partial", "catalogue-mixed", "planned", "unverified"])) {
+            make _ := fail("invalid status for " ++ text(identifier))
+        }
+        make evidence := item["get"]("evidence")
+        if ((not isinstance(evidence, list)) or (not evidence)) {
+            make _ := fail(text(identifier) ++ " has no evidence paths")
+        }
+        each relative_path in evidence {
+            make candidate := (ROOT / relative_path)
+            if (not candidate["exists"]()) {
+                make _ := fail(text(identifier) ++ " evidence path does not exist: " ++ text(relative_path))
+            }
+            change evidence_count := (evidence_count + 1)
+        }
+    }
+    make versions := catalog["get"]("roadmap", {})["get"]("versions", [])
+    make expected_versions := "[f'V{number}' for number in range(7, 15)]"
+    if (versions != expected_versions) {
+        make _ := fail("roadmap versions must be exactly " ++ text(expected_versions))
+    }
+    each path in [ROADMAP_PATH, HISTORY_PATH] {
+        if (not path["is_file"]()) {
+            make _ := fail("missing companion document: " ++ text(path["relative_to"](ROOT)))
+        }
+    }
+    make roadmap := ROADMAP_PATH["read_text"]("utf-8")
+    each version in expected_versions {
+        if (not re["search"]("^## " ++ text(version) ++ " — ", roadmap, re["MULTILINE"])) {
+            make _ := fail("roadmap heading missing for " ++ text(version))
+        }
+    }
+    make readme := (ROOT / "README.md")["read_text"]("utf-8")
+    if (not ("VENTUSAMPLE_HISTORY_AND_PRODUCT_CANON_V1.md" in readme)) {
+        make _ := fail("root README does not link the historical product canon")
+    }
+    if (not ("VENTUSAMPLE_V7_V14_ROADMAP_V1.md" in readme)) {
+        make _ := fail("root README does not link the V7–V14 roadmap")
+    }
+    emit "history-catalog: PASS (" ++ text(len(workstreams)) ++ " workstreams, " ++ text(evidence_count) ++ " evidence paths, " ++ text(len(expected_versions)) ++ " roadmap stages)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

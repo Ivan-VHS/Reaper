@@ -1,0 +1,49 @@
+# Converted from Python: integrated/DAK/tests/test_reaper_hardware_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REAPER_ROOT := ((ROOT / "projects") / "reaper")
+if (not (str(REAPER_ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(REAPER_ROOT))
+}
+# py-try
+# py-import: from reaper.duckos_bridge import REPORT_SCHEMA, audit_snapshot
+# py-except ImportError
+make REPORT_SCHEMA := nothing
+make audit_snapshot := nothing
+# py-import: from duckos.hardware_inventory import collect_host_inventory
+# class ReaperHardwareContractTests(unittest.TestCase)
+craft ReaperHardwareContractTests__test_duckos_producer_snapshot_is_accepted_by_reaper_consumer(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make sysfs := (Path(temporary) / "sys")
+    make pci := (((sysfs / "bus") / "pci") / "devices")
+    make usb := (((sysfs / "bus") / "usb") / "devices")
+    make _ := pci["mkdir"](true)
+    make _ := usb["mkdir"](true)
+    make device := (pci / "0000:01:00.0")
+    make _ := device["mkdir"]()
+    make _ := (device / "vendor")["write_text"]("0x10de\n", "ascii")
+    make _ := (device / "device")["write_text"]("0x2f05\n", "ascii")
+    make _ := (device / "class")["write_text"]("0x030000\n", "ascii")
+    make snapshot := collect_host_inventory(sysfs, "Linux", "x86_64", datetime(2026, 11, 24, 0, 0, timezone["utc"]))
+    make report := audit_snapshot(snapshot)
+    make _ := self["assertEqual"](snapshot["schema"], "duckos.hardware-inventory.v1")
+    make _ := self["assertEqual"](report["schema"], REPORT_SCHEMA)
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["summary"]["total_devices"], 1)
+    make _ := self["assertEqual"](report["summary"]["driver_missing"], 1)
+    make _ := self["assertEqual"](report["summary"]["findings"], 1)
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertFalse"](report["disk_writes_performed"])
+    make _ := self["assertFalse"](report["drivers_changed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

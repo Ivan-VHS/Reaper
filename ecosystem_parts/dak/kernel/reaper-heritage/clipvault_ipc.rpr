@@ -1,0 +1,126 @@
+# DABI64 / local IPC contract for ClipVault.
+# PID, process generation, profile and grants must come from trusted kernel
+# task state; no request payload may supply or override caller identity.
+
+export craft clipvault_ipc_limits() {
+    yield [40, 1, 16384, 128, 1048576, 16, 64]
+}
+
+export craft clipvault_operation_valid(operation) {
+    yield operation == 6201 or operation == 6202 or operation == 6203 or
+        operation == 6204 or operation == 6205 or operation == 6206 or
+        operation == 6207 or operation == 6208 or operation == 6209
+}
+
+export craft clipvault_request_valid(frame) {
+    when size(frame) != 8 { yield false }
+    when frame[0] != 40 or frame[1] != 1 { yield false }
+    when not clipvault_operation_valid(frame[2]) or frame[3] != 0 { yield false }
+    when frame[4] < 0 or frame[4] > 16384 { yield false }
+    when frame[5] <= 0 or frame[6] < 0 or frame[7] <= 0 { yield false }
+    yield true
+}
+
+export craft clipvault_context_valid(context) {
+    when size(context) != 8 { yield false }
+    when context[0] <= 0 or context[1] <= 0 or size(context[2]) == 0 { yield false }
+    when context[4] < 0 or context[5] < 0 or context[6] < 0 or context[7] <= 0 { yield false }
+    yield true
+}
+
+export craft clipvault_required_capability(operation) {
+    when operation == 6201 { yield "clipvault.write" }
+    when operation == 6202 { yield "clipvault.read" }
+    when operation == 6203 { yield "clipvault.read" }
+    when operation == 6204 { yield "clipvault.write" }
+    when operation == 6205 or operation == 6206 { yield "clipvault.pin" }
+    when operation == 6207 { yield "clipvault.delete" }
+    when operation == 6208 { yield "clipvault.search" }
+    when operation == 6209 { yield "clipvault.admin" }
+    yield ""
+}
+
+export craft clipvault_context_has(context, capability) {
+    when not clipvault_context_valid(context) or size(capability) == 0 { yield false }
+    vary index := 0
+    loop while index < size(context[3]) {
+        when context[3][index] == capability { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+export craft clipvault_request_authorize(frame, context) {
+    when not clipvault_request_valid(frame) { yield ["DENY", "invalid-dabi64-frame"] }
+    when not clipvault_context_valid(context) { yield ["DENY", "missing-trusted-kernel-context"] }
+    make required := clipvault_required_capability(frame[2])
+    when not clipvault_context_has(context, required) {
+        yield ["DENY", "capability-required", required]
+    }
+    yield ["ADMIT_POLICY_ONLY", context[0], context[1], context[2], frame[2]]
+}
+
+export craft clipvault_rate_admission(requests_in_window, bytes_in_window, request_bytes) {
+    when requests_in_window < 0 or bytes_in_window < 0 or request_bytes < 0 {
+        yield "DENY_INVALID_RATE_COUNTER"
+    }
+    when requests_in_window >= 64 { yield "BACKPRESSURE_REQUEST_RATE" }
+    when request_bytes > 1048576 - bytes_in_window {
+        yield "BACKPRESSURE_BYTE_RATE"
+    }
+    yield "ADMIT_WITHIN_RATE_BUDGET"
+}
+
+export craft clipvault_mailbox_admission(queue_depth, queue_limit, queued_bytes, byte_limit, request_bytes, outstanding, outstanding_limit) {
+    when queue_limit <= 0 or byte_limit <= 0 or outstanding_limit <= 0 { yield "DENY_INVALID_LIMIT" }
+    when queue_depth < 0 or queued_bytes < 0 or request_bytes < 0 or outstanding < 0 {
+        yield "DENY_INVALID_COUNTER"
+    }
+    when queue_depth >= queue_limit or request_bytes > byte_limit - queued_bytes {
+        yield "BACKPRESSURE_FULL_MAILBOX"
+    }
+    when outstanding >= outstanding_limit { yield "BACKPRESSURE_CLIENT_QUOTA" }
+    yield "ADMIT_BOUNDED_MAILBOX"
+}
+
+export craft clipvault_request_replay_decision(request_id, operation, digest, completed_requests) {
+    when request_id <= 0 or operation <= 0 or size(digest) == 0 { yield ["DENY", "invalid-idempotency-key"] }
+    vary index := 0
+    loop while index < size(completed_requests) {
+        make previous := completed_requests[index]
+        when size(previous) == 4 and previous[0] == request_id {
+            when previous[1] == operation and previous[2] == digest {
+                yield ["REPLAY_CACHED_RESPONSE", previous[3]]
+            }
+            yield ["DENY", "request-id-reused-with-different-content"]
+        }
+        change index := index + 1
+    }
+    yield ["NEW_REQUEST"]
+}
+
+export craft clipvault_sequence_decision(last_sequence, request_sequence, replay_decision) {
+    when last_sequence < 0 or request_sequence <= 0 { yield "DENY_INVALID_SEQUENCE" }
+    when replay_decision[0] == "REPLAY_CACHED_RESPONSE" { yield "REPLAY_WITHOUT_SIDE_EFFECT" }
+    when request_sequence == last_sequence + 1 { yield "ADMIT_NEXT_SEQUENCE" }
+    when request_sequence <= last_sequence { yield "DENY_STALE_SEQUENCE" }
+    yield "DENY_SEQUENCE_GAP"
+}
+
+export craft clipvault_response_valid(response, request_id) {
+    when size(response) != 7 { yield false }
+    when response[0] != 32 or response[1] != 1 { yield false }
+    when response[2] < 0 or response[2] > 8 or response[3] != 0 { yield false }
+    when response[4] < 0 or response[4] > 16384 { yield false }
+    when response[5] != request_id or response[6] < 0 { yield false }
+    yield true
+}
+
+export craft clipvault_disconnect_action(open_requests, durable_commits, pending_payloads) {
+    when open_requests < 0 or durable_commits < 0 or pending_payloads < 0 {
+        yield "FAULT_INVALID_DISCONNECT_STATE"
+    }
+    when pending_payloads > 0 { yield "ABORT_UNCOMMITTED_AND_RETAIN_COMMITTED" }
+    when open_requests > durable_commits { yield "CLOSE_CLIENT_AND_RECOVER_BY_JOURNAL" }
+    yield "CLOSE_CLIENT_KEEP_DURABLE_STATE"
+}

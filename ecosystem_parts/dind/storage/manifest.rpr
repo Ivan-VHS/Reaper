@@ -1,0 +1,11 @@
+# Manifest: [schema, project_id, revision, asset_ids, created_by].
+export craft manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 5 { yield false }
+    when manifest[0] != "dind.manifest.v1" or kind(manifest[1]) != "text" { yield false }
+    when kind(manifest[2]) != "number" or manifest[2] < 0 or manifest[2] % 1 != 0 { yield false }
+    when kind(manifest[3]) != "list" or kind(manifest[4]) != "text" { yield false }
+    each asset_id in manifest[3] {
+        when kind(asset_id) != "text" or size(trim(asset_id)) == 0 { yield false }
+    }
+    yield true
+}

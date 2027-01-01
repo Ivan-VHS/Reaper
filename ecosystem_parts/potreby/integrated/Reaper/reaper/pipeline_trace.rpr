@@ -1,0 +1,116 @@
+# Converted from Python: integrated/Reaper/reaper/pipeline_trace.py
+# Target language: Reaper (.rpr)
+
+# Bounded, privacy-aware observation buffer for Reaper :: pipeline stages.
+# py-import: from __future__ import annotations
+# py-import: from collections import deque
+# py-import: from threading import RLock
+# py-import: from typing import Any, Mapping
+# py-import: import math
+# py-import: import re
+# py-import: import json
+make _SECRET_KEY := re["compile"]("password|passwd|secret|token|api[_-]?key|access[_-]?key|credential|private[_-]?key", re["I"])
+make _SECRET_VALUE := re["compile"]("(?i)(bearer\\s+)[A-Za-z0-9._~+/-]+|\\b(sk|pk|ghp|github_pat)_[A-Za-z0-9_]{12,}\\b|(password|token|secret|api[_-]?key)\\s*[:=]\\s*[^,\\s]+")
+# class PipelineTraceError(ValueError)
+# Invalid trace limits or sequence cursor.
+craft _safe_value(value) {
+    if (depth > max_depth) {
+        yield "<depth-limit>"
+    }
+    if ((value == nothing) or isinstance(value, [bool, int])) {
+        yield value
+    }
+    if isinstance(value, float) {
+        yield pick(math["isfinite"](value), value, str(value))
+    }
+    if isinstance(value, str) {
+        vary text := value[slice_range(0, max_text)]
+        vary text := _SECRET_VALUE["sub"]("lambda match: (match.group(1) or '') + '<redacted>'", text)
+        yield (text + pick((len(value) > max_text), "…", ""))
+    }
+    if isinstance(value, Mapping) {
+        vary result := {}
+        each _item in enumerate(value["items"]()) {
+            if (index >= max_items) {
+                # py-assign: result['…'] = '<item-limit>'
+                vary _tmp_assign := "<item-limit>"
+                break
+            }
+            make name := str(key)[slice_range(0, 80)]
+            # py-assign: result[name] = '<redacted>' if _SECRET_KEY.search(name) else _safe_value(item, depth=depth + 1, max_depth=max_depth, max_items=max_items, max_text=max_text)
+            vary _tmp_assign := pick(_SECRET_KEY["search"](name), "<redacted>", _safe_value(item, (depth + 1), max_depth, max_items, max_text))
+        }
+        yield result
+    }
+    if isinstance(value, [list, tuple, set, frozenset]) {
+        make values := list(value)
+        vary result := "[_safe_value(item, depth=depth + 1, max_depth=max_depth, max_items=max_items, max_text=max_text) for item in values[:max_items]]"
+        if (len(values) > max_items) {
+            make _ := result["append"]("<item-limit>")
+        }
+        yield result
+    }
+    yield {"opaque_type": type(value)["__name__"]}
+}
+
+# class PipelineTraceBuffer
+craft PipelineTraceBuffer____init__(self, max_events, max_value_chars, max_depth, max_items) {
+    if ((not ((1 <= max_events) and (max_events <= 4096))) or (not ((64 <= max_value_chars) and (max_value_chars <= 16384)))) {
+        # py-stmt: raise PipelineTraceError('trace limits are outside the permitted range')
+    }
+    if ((not ((1 <= max_depth) and (max_depth <= 8))) or (not ((1 <= max_items) and (max_items <= 128)))) {
+        # py-stmt: raise PipelineTraceError('trace structure limits are outside the permitted range')
+    }
+    # py-assign: self.max_events, self.max_value_chars = (max_events, max_value_chars)
+    vary _tmp_assign := [max_events, max_value_chars]
+    # py-assign: self.max_depth, self.max_items = (max_depth, max_items)
+    change _tmp_assign := [max_depth, max_items]
+    # py-ann: self._events: deque[dict[str, Any]] = deque(maxlen=max_events)
+    # py-assign: self._sequence, self._lock = (0, RLock())
+    change _tmp_assign := [0, RLock()]
+}
+
+craft PipelineTraceBuffer__clear(self) {
+    # py-with: self._lock
+    make _ := self["_events"]["clear"]()
+    # py-assign: self._sequence = 0
+    vary _tmp_assign := 0
+}
+
+craft PipelineTraceBuffer__observe(self, stage_id, stage_name, before, after, token, call_stack) {
+    if ((not isinstance(stage_id, str)) or (not stage_id["strip"]()) or (not isinstance(stage_name, str)) or (not stage_name["strip"]())) {
+        # py-stmt: raise PipelineTraceError('stage identity and name must be non-empty')
+    }
+    # py-assign: stage_id, stage_name = (stage_id[:512], stage_name[:128])
+    vary _tmp_assign := [stage_id[slice_range(0, 512)], stage_name[slice_range(0, 128)]]
+    change stage_id := _tmp_assign[0]
+    change stage_name := _tmp_assign[1]
+    make span := pick((token != nothing), getattr(token, "span", nothing), nothing)
+    vary location := nothing
+    if (span != nothing) {
+        change location := {"source_id": str(getattr(span, "source_id", ""))[slice_range(0, 512)], "start": getattr(span, "start", nothing), "end": getattr(span, "end", nothing), "byte_start": getattr(span, "byte_start", nothing), "byte_end": getattr(span, "byte_end", nothing), "line": getattr(token, "line", nothing), "column": getattr(token, "column", nothing)}
+    }
+    # py-with: self._lock
+    # py-aug: self._sequence += 1
+    make event := {"sequence": self["_sequence"], "stage_id": stage_id, "stage_name": stage_name, "location": location, "call_stack": pick(isinstance(call_stack, [list, tuple]), "[str(x)[:128] for x in list(call_stack)[:32]]", []), "before": _safe_value(before, 0, self["max_depth"], self["max_items"], self["max_value_chars"]), "after": _safe_value(after, 0, self["max_depth"], self["max_items"], self["max_value_chars"])}
+    if (len(json["dumps"](event, false, [",", ":"])["encode"]("utf-8")) > 12288) {
+        # py-assign: event['before'] = event['after'] = '<event-size-limit>'
+        change _tmp_assign := "<event-size-limit>"
+    }
+    make _ := self["_events"]["append"](event)
+    yield dict(event)
+}
+
+craft PipelineTraceBuffer__snapshot(self, after_sequence, limit) {
+    if ((type(after_sequence) != int) or (after_sequence < 0)) {
+        # py-stmt: raise PipelineTraceError('after_sequence must be a non-negative integer')
+    }
+    if ((type(limit) != int) or (not ((1 <= limit) and (limit <= 200)))) {
+        # py-stmt: raise PipelineTraceError('limit must be between 1 and 200')
+    }
+    # py-with: self._lock
+    make retained := list(self["_events"])
+    make events := "[dict(x) for x in retained if x['sequence'] > after_sequence]"[slice_range(0, limit)]
+    make oldest := pick(retained, retained[0]["sequence"], (self["_sequence"] + 1))
+    yield {"events": events, "next_sequence": pick(events, events[(-1)]["sequence"], after_sequence), "latest_sequence": self["_sequence"], "truncated": (after_sequence < (oldest - 1)), "retained": len(retained)}
+}

@@ -1,0 +1,51 @@
+# Converted from Python: source-portfolio/Noi/tests/test_ui_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.ui_runtime import ActionDebouncer, SpringValue, fuzzy_score, format_frame_counter, modifier_step, rank_fuzzy, remember_recent, responsive_chrome_mode
+craft test_critical_action_debounce_has_a_50ms_floor() {
+    make debounce := ActionDebouncer(0.05)
+    # py-stmt: assert debounce.allow('play', now=1.0)
+    # py-stmt: assert not debounce.allow('play', now=1.049)
+    # py-stmt: assert debounce.allow('play', now=1.05)
+    # py-stmt: assert debounce.allow('fullscreen', now=1.051)
+}
+
+craft test_spring_value_converges_without_overshooting_unboundedly() {
+    make spring := SpringValue(0.0, 1.0)
+    make values := "[spring.step(1 / 60, stiffness=300, damping=20) for _ in range(100)]"
+    # py-stmt: assert 0.99 <= spring.value <= 1.001
+    # py-stmt: assert all((-0.1 <= value <= 1.2 for value in values))
+    # py-stmt: assert spring.velocity == 0.0
+}
+
+craft test_fuzzy_command_search_accepts_non_contiguous_matches() {
+    # py-stmt: assert fuzzy_score('plpy', '[PLAYBACK] Play / Pause') is not None
+    make ranked := rank_fuzzy("vol db", ["[PLAYBACK] Play / Pause", "[VOLUME] Perceptual dB Fader", "[VIEW] Fullscreen"])
+    # py-stmt: assert ranked[0].label == '[VOLUME] Perceptual dB Fader'
+}
+
+craft test_modifier_steps_support_fine_and_coarse_adjustment() {
+    # py-stmt: assert modifier_step(2.0) == 2.0
+    # py-stmt: assert modifier_step(2.0, shift=True) == 0.2
+    # py-stmt: assert modifier_step(2.0, control=True) == 20.0
+    # py-stmt: assert modifier_step(2.0, shift=True, control=True) == 20.0
+}
+
+craft test_recent_tools_are_deduplicated_and_limited_to_three() {
+    # py-stmt: assert remember_recent(['A', 'B', 'C'], 'B') == ['B', 'A', 'C']
+    # py-stmt: assert remember_recent(['A', 'B', 'C'], 'D') == ['D', 'A', 'B']
+}
+
+craft test_responsive_layout_never_collapses_a_pinned_panel() {
+    # py-stmt: assert responsive_chrome_mode(1100) == 'compact'
+    # py-stmt: assert responsive_chrome_mode(1100, pinned=True) == 'expanded'
+    # py-stmt: assert responsive_chrome_mode(1440) == 'expanded'
+}
+
+craft test_frame_counter_is_source_metadata_only() {
+    # py-stmt: assert format_frame_counter(0.0, 100.0, 24.0) == 'FRAME 000000 / 002400'
+    # py-stmt: assert format_frame_counter(4.0, 100.0, 24.0) == 'FRAME 000096 / 002400'
+    # py-stmt: assert format_frame_counter(100.0, 100.0, 24.0) == 'FRAME 002399 / 002400'
+    # py-stmt: assert format_frame_counter(4.0, 100.0, None) == 'FRAME — / —'
+    # py-stmt: assert format_frame_counter(float('nan'), 100.0, 24.0) == 'FRAME — / —'
+}

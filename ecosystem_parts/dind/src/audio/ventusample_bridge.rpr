@@ -1,0 +1,51 @@
+# DIND-to-VentuSample offline audio bridge.
+# VentuSample owns PCM buffers, DSP, rendering, mastering and the audio engine.
+# DIND only validates and routes a versioned offline render request.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_VENTUSAMPLE_REQUEST_SCHEMA := "dind.ventusample-audio-request.v1"
+export make DIND_VENTUSAMPLE_RESULT_SCHEMA := "dind.ventusample-audio-result.v1"
+
+export craft dind_ventusample_request_new(request_id, project_id, crate_ref, generation, sample_rate, channels, seed, output_path, start_frame, end_frame) {
+    when not core["dind_identifier"](request_id, 96) or not core["dind_identifier"](project_id, 96) { yield ["ERR", "DIND-AUDIO-0001", "request or project identity is invalid"] }
+    when not core["dind_text"](crate_ref, 256) or not core["dind_integer"](generation, 1, 2147483647) { yield ["ERR", "DIND-AUDIO-0002", "VentuSample crate reference or generation is invalid"] }
+    when not contains([44100, 48000, 88200, 96000, 176400, 192000], sample_rate) or not core["dind_integer"](channels, 1, 16) { yield ["ERR", "DIND-AUDIO-0003", "PCM sample format is unsupported"] }
+    when not core["dind_integer"](seed, 0, 2147483647) or not core["dind_relative_path"](output_path, 512) { yield ["ERR", "DIND-AUDIO-0004", "seed or output path is invalid"] }
+    when not core["dind_integer"](start_frame, 0, 100000000) or not core["dind_integer"](end_frame, 1, 100000001) or end_frame <= start_frame {
+        yield ["ERR", "DIND-AUDIO-0005", "offline audio range is invalid"]
+    }
+    yield ["OK", {
+        "schema": DIND_VENTUSAMPLE_REQUEST_SCHEMA, "request_id": request_id,
+        "project_id": project_id, "crate_ref": crate_ref, "generation": generation,
+        "sample_rate": sample_rate, "channels": channels, "sample_format": "pcm16",
+        "seed": seed, "output_path": output_path, "start_frame": start_frame,
+        "end_frame": end_frame, "mode": "offline-render"
+    }]
+}
+
+export craft dind_ventusample_request_valid(request) {
+    when kind(request) != "map" or size(request) != 13 { yield false }
+    when request.schema != DIND_VENTUSAMPLE_REQUEST_SCHEMA { yield false }
+    when not core["dind_identifier"](request.request_id, 96) or not core["dind_identifier"](request.project_id, 96) { yield false }
+    when not core["dind_text"](request.crate_ref, 256) or not core["dind_integer"](request.generation, 1, 2147483647) { yield false }
+    when not contains([44100, 48000, 88200, 96000, 176400, 192000], request.sample_rate) or not core["dind_integer"](request.channels, 1, 16) { yield false }
+    when request.sample_format != "pcm16" or request.mode != "offline-render" { yield false }
+    when not core["dind_integer"](request.seed, 0, 2147483647) or not core["dind_relative_path"](request.output_path, 512) { yield false }
+    yield core["dind_integer"](request.start_frame, 0, 100000000) and core["dind_integer"](request.end_frame, 1, 100000001) and request.end_frame > request.start_frame
+}
+
+export craft dind_ventusample_preflight(provider, request) {
+    when not dind_ventusample_request_valid(request) { yield ["DENY", "DIND-AUDIO-0006", "offline audio request is invalid"] }
+    yield host["dind_host_admit"](provider, ["ventusample.audio.offline_render", "filesystem.write"])
+}
+
+export craft dind_ventusample_result_valid(request, result) {
+    when not dind_ventusample_request_valid(request) or kind(result) != "map" or size(result) != 11 { yield false }
+    when result.schema != DIND_VENTUSAMPLE_RESULT_SCHEMA or result.state != "completed" { yield false }
+    when result.request_id != request.request_id or result.project_id != request.project_id or result.generation != request.generation { yield false }
+    when result.format != "wav-pcm16" or result.sample_rate != request.sample_rate or result.channels != request.channels { yield false }
+    when not core["dind_relative_path"](result.artifact_path, 512) { yield false }
+    when kind(result.sha256) != "text" or size(result.sha256) != 64 { yield false }
+    yield core["dind_integer"](result.bytes_written, 44, 9223372036854775807)
+}

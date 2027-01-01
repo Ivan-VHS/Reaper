@@ -1,0 +1,33 @@
+# Converted from Python: integrated/Reaper/tests/test_engine_parity.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# class RuntimeEngineParityTests(unittest.TestCase)
+craft RuntimeEngineParityTests__run_source(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft RuntimeEngineParityTests__test_treewalk_and_vm_agree_on_control_flow_and_pipelines(self) {
+    make source := "\n        craft twice(value) { yield value * 2 }\n        craft add(left, right) { yield left + right }\n\n        vary total := 0\n        each item in [1, 2, 3, 4] {\n            change total := total + item :: twice()\n        }\n\n        when total == 20 and true {\n            emit [1, 2, 3] :: map(twice) :: fold(0, add)\n        } otherwise {\n            emit \"unexpected\"\n        }\n        emit total\n        "
+    make _ := self["assertEqual"](self["run_source"](source, "treewalk"), self["run_source"](source, "vm"))
+}
+
+craft RuntimeEngineParityTests__test_treewalk_and_vm_agree_on_scoped_shadowing(self) {
+    make source := "\n        make value := \"outer\"\n        when true {\n            make value := \"inner\"\n            emit value\n        }\n        emit value\n        "
+    make expected := ["inner", "outer"]
+    make _ := self["assertEqual"](self["run_source"](source, "treewalk"), expected)
+    make _ := self["assertEqual"](self["run_source"](source, "vm"), expected)
+}
+
+craft RuntimeEngineParityTests__test_invalid_engine_is_rejected_before_execution(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'engine must be')
+    make _ := Interpreter("lambda _line: None")["run"]("emit 1", "native")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

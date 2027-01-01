@@ -1,0 +1,54 @@
+# Converted from Python: integrated/Reaper/tests/test_path_builtins.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class PathBuiltinTests(unittest.TestCase)
+craft PathBuiltinTests__capture(self, source, filename, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, filename, engine)
+    yield output
+}
+
+craft PathBuiltinTests__test_path_helpers_are_script_relative_in_both_engines(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "data")["mkdir"]()
+    make _ := ((root / "data") / "sample.json")["write_text"]("{}", "utf-8")
+    make script := ((root / "automation") / "audit.rpr")
+    make _ := script["parent"]["mkdir"]()
+    make _ := script["write_text"]("", "utf-8")
+    make source := "\n            let path = path_join(\"..\", \"data\", \"sample.json\")\n            emit path_name(path)\n            emit path_stem(path)\n            emit path_suffix(path)\n            emit path_exists(path)\n            emit path_is_file(path)\n            emit path_is_dir(\"..\")\n            emit absolute_path(path)\n            "
+    make expected := ["sample.json", "sample", ".json", "true", "true", "true", str(((root / "data") / "sample.json")["resolve"]())]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["capture"](source, str(script), engine), expected)
+    }
+}
+
+craft PathBuiltinTests__test_path_helpers_reject_non_text_and_nul(self) {
+    each source in ["emit absolute_path(\"\")", "emit absolute_path(\"bad\\0path\")", "emit path_join()"] {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaises(Exception)
+        make _ := Interpreter("lambda _line: None")["run"](source)
+    }
+}
+
+craft PathBuiltinTests__test_path_helpers_are_read_only(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make original := (root / "keep.txt")
+    make _ := original["write_text"]("stable", "utf-8")
+    make source := "emit path_is_file(\"" ++ text(original["as_posix"]()) ++ "\")"
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["true"])
+    make _ := self["assertEqual"](original["read_text"]("utf-8"), "stable")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,161 @@
+# Potreby visual standard v1 — deterministic, side-effect-free policy.
+# Validation is limited to declarations and metadata; no art assets are loaded or rendered.
+
+# Visual profile:
+# [schema,width,height,scale,palette,bgSat,hudMargin,atlasPad,outline,shapeModules,materialRamp,
+#  logicFps,keyLights,vfxOcclusion,reactions,nearest,bilinear,pixelSnap,rootPivot,
+#  rimLight,contactShadow,debugOverlay,reducedFlash,reducedShake,hud169,hud1610,
+#  hud219,selectiveOutline,canonicalWhite,minimalHud,headless,faceless,limbless,\
+#  nonBilateral,noSkinOrHair,noPhotoLikeness,noHumanClothes].
+export craft visual_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 37 { yield false }
+    when profile[0] != "potreby.visual-profile.v1" { yield false }
+    when kind(profile[1]) != "number" or profile[1] < 320 or profile[1] > 1920 or profile[1] % 2 != 0 { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 180 or profile[2] > 1080 or profile[2] % 2 != 0 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < 1 or profile[3] > 8 { yield false }
+    when kind(profile[4]) != "number" or profile[4] < 16 or profile[4] > 32 { yield false }
+    when kind(profile[5]) != "number" or profile[5] < 750 or profile[5] > 850 { yield false }
+    when kind(profile[6]) != "number" or profile[6] < 8 or profile[6] > 128 { yield false }
+    when kind(profile[7]) != "number" or profile[7] < 2 or profile[7] > 4 { yield false }
+    when profile[8] != 1 { yield false }
+    when kind(profile[9]) != "number" or profile[9] < 3 or profile[9] > 8 { yield false }
+    when kind(profile[10]) != "number" or kind(profile[11]) != "number" or kind(profile[12]) != "number" { yield false }
+    when profile[10] < 2 or profile[10] > 4 or profile[11] != 60 or profile[12] != 1 { yield false }
+    when kind(profile[13]) != "number" or profile[13] < 0 or profile[13] > 3 { yield false }
+    when kind(profile[14]) != "number" or profile[14] < 4 or profile[14] > 6 { yield false }
+    vary index := 15
+    loop while index < 37 {
+        when kind(profile[index]) != "boolean" { yield false }
+        change index := index + 1
+    }
+    when not profile[15] or profile[16] or not profile[17] or not profile[18] { yield false }
+    when not profile[19] or not profile[20] or not profile[21] or not profile[22] or not profile[23] { yield false }
+    when not profile[24] or not profile[25] or not profile[26] or not profile[27] or not profile[28] or not profile[29] { yield false }
+    when not profile[30] or not profile[31] or not profile[32] or not profile[33] or not profile[34] or not profile[35] or not profile[36] { yield false }
+    yield true
+}
+
+# Fighter: [schema,id,palette,shapeModules,materialRamp,atlasPadding,outline,pivot,mirrorPolicy,reactions,
+#           headless,faceless,limbless,nonBilateral,noSkinOrHair,noPhotoLikeness,noHumanClothes].
+export craft fighter_profile_valid(fighter) {
+    when kind(fighter) != "list" or size(fighter) != 17 { yield false }
+    when fighter[0] != "potreby.fighter-profile.v1" { yield false }
+    when kind(fighter[1]) != "text" or size(fighter[1]) == 0 or size(fighter[1]) > 64 { yield false }
+    when kind(fighter[2]) != "number" or fighter[2] < 16 or fighter[2] > 32 { yield false }
+    when kind(fighter[3]) != "number" or fighter[3] < 3 or fighter[3] > 8 { yield false }
+    when kind(fighter[4]) != "number" or fighter[4] < 2 or fighter[4] > 4 { yield false }
+    when kind(fighter[5]) != "number" or fighter[5] < 2 or fighter[5] > 4 or fighter[6] != 1 { yield false }
+    when kind(fighter[7]) != "text" or kind(fighter[8]) != "text" or kind(fighter[9]) != "number" { yield false }
+    when fighter[7] != "root-center" { yield false }
+    when fighter[8] != "explicit" { yield false }
+    when fighter[9] < 4 or fighter[9] > 6 { yield false }
+    vary index := 10
+    loop while index < 17 {
+        when kind(fighter[index]) != "boolean" or not fighter[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Current Potreby roster is restricted to two nonhuman identities: Ivan and Mora.
+export craft roster_valid(roster) {
+    when kind(roster) != "list" or size(roster) != 2 { yield false }
+    when not fighter_profile_valid(roster[0]) or not fighter_profile_valid(roster[1]) { yield false }
+    when roster[0][1] == roster[1][1] { yield false }
+    when not ((roster[0][1] == "ivan" and roster[1][1] == "mora") or
+              (roster[0][1] == "mora" and roster[1][1] == "ivan")) { yield false }
+    yield true
+}
+
+# Arena: [schema,id,bgSat,keyLights,fogBetweenLayers,fogBetweenFighters,exposure,shadows,contrastReviewed].
+export craft arena_profile_valid(arena) {
+    when kind(arena) != "list" or size(arena) != 9 { yield false }
+    when arena[0] != "potreby.arena-profile.v1" { yield false }
+    when kind(arena[1]) != "text" or size(arena[1]) == 0 or size(arena[1]) > 64 { yield false }
+    when kind(arena[2]) != "number" or kind(arena[3]) != "number" { yield false }
+    when arena[2] < 750 or arena[2] > 850 or arena[3] != 1 { yield false }
+    when kind(arena[4]) != "boolean" or kind(arena[5]) != "boolean" or kind(arena[6]) != "boolean" or kind(arena[7]) != "boolean" or kind(arena[8]) != "boolean" { yield false }
+    when not arena[4] or arena[5] or not arena[6] or not arena[7] or not arena[8] { yield false }
+    yield true
+}
+
+# HUD: [schema,safeMargin,white,16:9,16:10,21:9,minimal,statusCodes,fontCoverage].
+export craft hud_profile_valid(hud) {
+    when kind(hud) != "list" or size(hud) != 9 { yield false }
+    when hud[0] != "potreby.hud-profile.v1" { yield false }
+    when kind(hud[1]) != "number" or kind(hud[2]) != "text" { yield false }
+    when hud[1] < 8 or hud[1] > 128 or hud[2] != "#F4F6F9" { yield false }
+    vary index := 3
+    loop while index < 9 {
+        when kind(hud[index]) != "boolean" or not hud[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Animation: [schema,fps,distinctHitstun,distinctBlockstun,anticipation,followThrough,mirrorPolicy,reactionCount].
+export craft animation_profile_valid(animation) {
+    when kind(animation) != "list" or size(animation) != 8 { yield false }
+    when animation[0] != "potreby.animation-profile.v1" or kind(animation[1]) != "number" or animation[1] != 60 { yield false }
+    vary index := 2
+    loop while index < 7 {
+        when kind(animation[index]) != "boolean" or not animation[index] { yield false }
+        change index := index + 1
+    }
+    when kind(animation[7]) != "number" or animation[7] < 4 or animation[7] > 6 { yield false }
+    yield true
+}
+
+# VFX: [schema,maxOcclusion,damageScaledHitstop,boundedShake,reducedFlash,superFlashLayer,noTextBloom,materialColors].
+export craft vfx_profile_valid(vfx) {
+    when kind(vfx) != "list" or size(vfx) != 8 { yield false }
+    when vfx[0] != "potreby.vfx-profile.v1" or kind(vfx[1]) != "number" or vfx[1] < 0 or vfx[1] > 3 { yield false }
+    vary index := 2
+    loop while index < 8 {
+        when kind(vfx[index]) != "boolean" or not vfx[index] { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+
+# Creature identity:
+# [schema,id,callsign,silhouette,topology,face,head,limbs,torso,material,locomotion,signature,
+#  photographicTexture,realPersonLikeness,humanAnatomy].
+export craft creature_identity_valid(identity) {
+    when kind(identity) != "list" or size(identity) != 15 { yield false }
+    when identity[0] != "potreby.creature-identity.v1" { yield false }
+    vary index := 1
+    loop while index < 12 {
+        when kind(identity[index]) != "text" or size(identity[index]) == 0 or size(identity[index]) > 160 { yield false }
+        change index := index + 1
+    }
+    when kind(identity[12]) != "boolean" or kind(identity[13]) != "boolean" or kind(identity[14]) != "boolean" { yield false }
+    when identity[12] or identity[13] or identity[14] { yield false }
+    when identity[6] != "none" or identity[7] != "none" or identity[8] != "none" { yield false }
+    when identity[5] != "none" { yield false }
+    when identity[1] == "ivan" {
+        when identity[2] != "AXIS-7" or identity[3] != "vertical-offset-fragment-stack" { yield false }
+        when identity[4] != "five-separated-asymmetric-mineral-plates" { yield false }
+        when identity[9] != "basalt-ceramic-void-metal" or identity[10] != "magnetic-drift-and-axis-shear" { yield false }
+        when identity[11] != "three-slab-orbit-and-offset-core" { yield false }
+        yield true
+    }
+    when identity[1] == "mora" {
+        when identity[2] != "LOOM-3" or identity[3] != "horizontal-ribbon-torus-knot" { yield false }
+        when identity[4] != "continuous-folded-loop-with-three-orbiting-prisms" { yield false }
+        when identity[9] != "opaline-liquid-glass-and-dark-prism" or identity[10] != "phase-glide-and-loop-inversion" { yield false }
+        when identity[11] != "tri-prism-orbit-and-ribbon-collapse" { yield false }
+        yield true
+    }
+    yield false
+}
+
+export craft creature_roster_valid(identities) {
+    when kind(identities) != "list" or size(identities) != 2 { yield false }
+    when not creature_identity_valid(identities[0]) or not creature_identity_valid(identities[1]) { yield false }
+    when identities[0][1] == identities[1][1] or identities[0][2] == identities[1][2] { yield false }
+    when not ((identities[0][1] == "ivan" and identities[1][1] == "mora") or
+              (identities[0][1] == "mora" and identities[1][1] == "ivan")) { yield false }
+    yield true
+}

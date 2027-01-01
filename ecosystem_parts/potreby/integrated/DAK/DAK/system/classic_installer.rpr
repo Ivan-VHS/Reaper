@@ -1,0 +1,177 @@
+# DAK classic installer policy shared by text and graphical frontends.
+# This module validates metadata and workflow state only; it never writes media.
+
+# Device: [stable_id, controller_id, capacity_bytes, logical_sector_bytes,
+#          physical_sector_bytes, removable, installer_source, boot_device, writable].
+export craft device_valid(device) {
+    when kind(device) != "list" or size(device) != 9 {
+        yield false
+    }
+    when kind(device[0]) != "text" or device[0] == "" or
+         kind(device[1]) != "text" or device[1] == "" {
+        yield false
+    }
+    when kind(device[2]) != "number" or device[2] <= 1048576 or device[2] % 1 != 0 {
+        yield false
+    }
+    when kind(device[3]) != "number" or kind(device[4]) != "number" {
+        yield false
+    }
+    when (device[3] != 512 and device[3] != 4096) or
+         (device[4] != 512 and device[4] != 4096) or
+         device[4] < device[3] or device[4] % device[3] != 0 or
+         device[2] % device[3] != 0 {
+        yield false
+    }
+    when kind(device[5]) != "boolean" or kind(device[6]) != "boolean" or
+         kind(device[7]) != "boolean" or kind(device[8]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft target_admission(device, installer_source_id, allow_removable) {
+    when not device_valid(device) {
+        yield "reject-device-descriptor"
+    }
+    when kind(installer_source_id) != "text" or installer_source_id == "" {
+        yield "reject-installer-source-descriptor"
+    }
+    when device[0] == installer_source_id or device[6] {
+        yield "reject-installer-source"
+    }
+    when device[7] {
+        yield "reject-running-boot-device"
+    }
+    when not device[8] {
+        yield "reject-read-only-device"
+    }
+    when kind(allow_removable) != "boolean" {
+        yield "reject-removable-policy"
+    }
+    when device[5] and not allow_removable {
+        yield "reject-removable-default"
+    }
+    yield "target-plan-only"
+}
+
+export craft snapshot_matches(selected, current) {
+    when not device_valid(selected) or not device_valid(current) {
+        yield false
+    }
+    each index in [0, 1, 2, 3, 4, 5, 6, 7, 8] {
+        when selected[index] != current[index] {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Data safety: [target_contains_data, backup_verified, empty_target_verified].
+export craft data_safety_admission(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 3 {
+        yield false
+    }
+    each item in evidence {
+        when kind(item) != "boolean" {
+            yield false
+        }
+    }
+    when evidence[0] {
+        yield evidence[1]
+    }
+    yield evidence[2]
+}
+
+# Commit evidence contains 12 independently checked boolean gates:
+# source digest, source signature, license, target re-read, typed erase,
+# data safety, native layout validation, controller, block writer,
+# filesystem writer, recovery journal and boot-entry writer.
+export craft commit_admission(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 12 {
+        yield "reject-evidence-record"
+    }
+    each item in evidence {
+        when kind(item) != "boolean" {
+            yield "reject-evidence-type"
+        }
+    }
+    when not evidence[0] or not evidence[1] {
+        yield "reject-source-trust"
+    }
+    when not evidence[2] {
+        yield "reject-license"
+    }
+    when not evidence[3] {
+        yield "reject-target-revalidation"
+    }
+    when not evidence[4] {
+        yield "reject-destructive-confirmation"
+    }
+    when not evidence[5] {
+        yield "reject-data-safety"
+    }
+    when not evidence[6] {
+        yield "reject-native-layout-validation"
+    }
+    when not evidence[7] or not evidence[8] or not evidence[9] or
+         not evidence[10] or not evidence[11] {
+        yield "backend-not-ready"
+    }
+    yield "ready-for-native-commit-revalidation"
+}
+
+export craft phase_transition_valid(current, next) {
+    when next == "failed" and current != "complete" and
+         current != "rolled_back" and current != "aborted" and
+         current != "failed" {
+        yield true
+    }
+    when current == "discovered" and next == "source_verified" {
+        yield true
+    }
+    when current == "source_verified" and next == "license_accepted" {
+        yield true
+    }
+    when current == "license_accepted" and next == "target_selected" {
+        yield true
+    }
+    when current == "target_selected" and next == "data_safety_confirmed" {
+        yield true
+    }
+    when current == "data_safety_confirmed" and next == "layout_reviewed" {
+        yield true
+    }
+    when current == "layout_reviewed" and next == "ready_to_stage" {
+        yield true
+    }
+    when current == "ready_to_stage" and next == "staging" {
+        yield true
+    }
+    when current == "staging" and next == "boot_entry_staged" {
+        yield true
+    }
+    when current == "boot_entry_staged" and next == "first_boot_pending" {
+        yield true
+    }
+    when current == "first_boot_pending" and next == "first_boot_verified" {
+        yield true
+    }
+    when current == "first_boot_verified" and next == "complete" {
+        yield true
+    }
+    when (current == "staging" or current == "boot_entry_staged" or
+          current == "first_boot_pending") and next == "rolling_back" {
+        yield true
+    }
+    when current == "rolling_back" and next == "rolled_back" {
+        yield true
+    }
+    when (current == "discovered" or current == "source_verified" or
+          current == "license_accepted" or current == "target_selected" or
+          current == "data_safety_confirmed" or current == "layout_reviewed" or
+          current == "ready_to_stage") and next == "aborted" {
+        yield true
+    }
+    yield false
+}

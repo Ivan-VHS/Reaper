@@ -1,0 +1,45 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_impact_profiles.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.impact import DIMENSIONS, catalog, find_profile, rank_profiles, search_profiles
+# class ImpactProfileTests(unittest.TestCase)
+craft ImpactProfileTests__test_catalog_is_complete_and_sequential(self) {
+    make profiles := catalog()
+    make _ := self["assertEqual"](len(profiles), 20)
+    make _ := self["assertEqual"]("[item['id'] for item in profiles]", list(range(1, 21)))
+    make _ := self["assertTrue"](all("(set(item['ranks']) == set(DIMENSIONS) for item in profiles)"))
+}
+
+craft ImpactProfileTests__test_search_and_lookup_use_all_three_terms(self) {
+    make _ := self["assertEqual"](find_profile("Баллистический")["id"], 1)
+    make _ := self["assertEqual"](search_profiles("ГИГАНТСКИЙ")[0]["id"], 5)
+    make _ := self["assertEqual"](find_profile(20)["sound"], "Оглушительность")
+}
+
+craft ImpactProfileTests__test_unknown_and_ambiguous_queries_fail(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := find_profile("not-a-profile")
+    # py-with: self.assertRaises(ValueError)
+    make _ := find_profile("гром")
+}
+
+craft ImpactProfileTests__test_rank_is_stable_and_descending(self) {
+    make ordered := rank_profiles(catalog(), "reach")
+    make ranks := "[item['ranks']['reach'] for item in ordered]"
+    make _ := self["assertEqual"](ranks, sorted(ranks, true))
+    make _ := self["assertEqual"](ordered[0]["id"], 5)
+}
+
+craft ImpactProfileTests__test_language_builtins_are_executable(self) {
+    make output := []
+    make source := "\n        make item := impact_profile(\"Баллистический\")\n        emit item[\"sound\"]\n        emit size(impact_rank(impact_catalog(), \"reach\"))\n        emit size(impact_search(\"Гиперзвуковой\"))\n        "
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["Грохот", "20", "1"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

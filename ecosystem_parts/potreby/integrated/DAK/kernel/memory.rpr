@@ -1,0 +1,70 @@
+# Bounded memory accounting. This does not allocate host or physical pages.
+
+craft nonnegative_byte_count(value) {
+    yield kind(value) == "number" and is_finite(value)
+        and value >= 0 and to_int(value) == value
+}
+
+craft positive_byte_count(value) {
+    yield nonnegative_byte_count(value) and value > 0
+}
+
+export craft create_pool(total_bytes, used_bytes) {
+    assert(positive_byte_count(total_bytes), "memory capacity must be a positive integer number of bytes")
+    assert(nonnegative_byte_count(used_bytes) and used_bytes <= total_bytes,
+        "used memory must be an integer byte count within the pool")
+    yield [total_bytes, used_bytes]
+}
+
+export craft is_valid(pool) {
+    when kind(pool) != "list" { yield false }
+    when size(pool) != 2 { yield false }
+    when not positive_byte_count(pool[0]) { yield false }
+    when not nonnegative_byte_count(pool[1]) { yield false }
+    when pool[1] > pool[0] { yield false }
+    yield true
+}
+
+export craft capacity(pool) {
+    assert(is_valid(pool), "invalid memory pool")
+    yield pool[0]
+}
+
+export craft used(pool) {
+    assert(is_valid(pool), "invalid memory pool")
+    yield pool[1]
+}
+
+export craft available(pool) {
+    assert(is_valid(pool), "invalid memory pool")
+    yield pool[0] - pool[1]
+}
+
+export craft used_percent(pool) {
+    assert(is_valid(pool), "invalid memory pool")
+    yield pool[1] * 100 / pool[0]
+}
+
+export craft can_allocate(pool, bytes) {
+    assert(is_valid(pool), "invalid memory pool")
+    yield nonnegative_byte_count(bytes) and bytes <= available(pool)
+}
+
+export craft allocate(pool, bytes) {
+    assert(can_allocate(pool, bytes), "memory allocation exceeds available capacity")
+    yield [pool[0], pool[1] + bytes]
+}
+
+export craft release(pool, bytes) {
+    assert(is_valid(pool), "invalid memory pool")
+    assert(nonnegative_byte_count(bytes) and bytes <= pool[1],
+        "release must be an integer byte count within currently used memory")
+    yield [pool[0], pool[1] - bytes]
+}
+
+export craft pressure(pool) {
+    make percent := used_percent(pool)
+    when percent >= 95 { yield "critical" }
+    when percent >= 80 { yield "high" }
+    yield "normal"
+}

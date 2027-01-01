@@ -1,0 +1,275 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/model.py
+# Target language: Reaper (.rpr)
+
+# Local decoder-only Transformer for RVoid Code.
+#
+# The model implementation is intentionally provider-free. PyTorch is used only as
+# a local tensor/math backend; prompts, weights and generated code remain local.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import math
+# py-import: from typing import Sequence
+# py-try
+# py-import: import torch
+# py-import: from torch import Tensor, nn
+# py-import: from torch.nn import functional as F
+# py-except ImportError
+# py-stmt: raise RuntimeError("RVoid Transformer needs the optional local runtime dependencies. Install with: pip install 'reaper-lang[rvoid]'") from exc
+make MAX_MODEL_PARAMETERS := 100000000
+# class TransformerConfig
+# py-ann: vocab_size: int
+make context_tokens := 2048
+make hidden_size := 256
+make layer_count := 4
+make query_heads := 8
+make kv_heads := 2
+make ffn_width := 768
+make tied_embeddings := true
+make rope_theta := 10000.0
+make rms_norm_eps := 1e-05
+craft TransformerConfig____post_init__(self) {
+    make integer_fields := ["vocab_size", "context_tokens", "hidden_size", "layer_count", "query_heads", "kv_heads", "ffn_width"]
+    each name in integer_fields {
+        make value := getattr(self, name)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value <= 0)) {
+            # py-stmt: raise ValueError(f'{name} must be a positive integer')
+        }
+    }
+    if ((self["vocab_size"] < 257) or (self["vocab_size"] > 65536)) {
+        # py-stmt: raise ValueError('vocab_size must be between 257 and 65536')
+    }
+    if ((self["context_tokens"] < 2) or (self["context_tokens"] > 32768)) {
+        # py-stmt: raise ValueError('context_tokens must be between 2 and 32768')
+    }
+    if ((self["hidden_size"] > 4096) or (self["layer_count"] > 64)) {
+        # py-stmt: raise ValueError('model dimensions exceed the v1 runtime safety limits')
+    }
+    if (self["hidden_size"] % self["query_heads"]) {
+        # py-stmt: raise ValueError('hidden_size must be divisible by query_heads')
+    }
+    if (self["query_heads"] % self["kv_heads"]) {
+        # py-stmt: raise ValueError('query_heads must be divisible by kv_heads')
+    }
+    if ((self["hidden_size"] // self["query_heads"]) % 2) {
+        # py-stmt: raise ValueError('head dimension must be even for RoPE')
+    }
+    if (not ((self["hidden_size"] <= self["ffn_width"]) and (self["ffn_width"] <= (self["hidden_size"] * 8)))) {
+        # py-stmt: raise ValueError('ffn_width must be between hidden_size and 8x hidden_size')
+    }
+    if ((not math["isfinite"](self["rope_theta"])) or (self["rope_theta"] <= 1.0)) {
+        # py-stmt: raise ValueError('rope_theta must be finite and greater than one')
+    }
+    if ((not math["isfinite"](self["rms_norm_eps"])) or (self["rms_norm_eps"] <= 0.0)) {
+        # py-stmt: raise ValueError('rms_norm_eps must be finite and positive')
+    }
+    if (self["parameter_count"] > MAX_MODEL_PARAMETERS) {
+        # py-stmt: raise ValueError('model exceeds the v1 parameter limit')
+    }
+}
+
+# @property
+craft TransformerConfig__head_dim(self) {
+    yield (self["hidden_size"] // self["query_heads"])
+}
+
+# @property
+craft TransformerConfig__parameter_count(self) {
+    make h := self["hidden_size"]
+    make kv_width := (self["kv_heads"] * self["head_dim"])
+    make attention := (((2 * h) * h) + ((2 * h) * kv_width))
+    make mlp := ((3 * h) * self["ffn_width"])
+    make norms := (2 * h)
+    make embeddings := (self["vocab_size"] * h)
+    make output := pick(self["tied_embeddings"], 0, (self["vocab_size"] * h))
+    yield (((embeddings + output) + h) + (self["layer_count"] * ((attention + mlp) + norms)))
+}
+
+craft TransformerConfig__to_dict(self) {
+    yield asdict(self)
+}
+
+# @classmethod
+craft TransformerConfig__from_dict(cls, value) {
+    make allowed := set(cls["__dataclass_fields__"])
+    if (set(value) != allowed) {
+        # py-stmt: raise ValueError('model config fields do not match the v1 schema')
+    }
+    yield cls()
+}
+
+# class RMSNorm(nn.Module)
+craft RMSNorm____init__(self, width, eps) {
+    make _ := super()["__init__"]()
+    # py-assign: self.weight = nn.Parameter(torch.ones(width))
+    vary _tmp_assign := nn["Parameter"](torch["ones"](width))
+    # py-assign: self.eps = eps
+    change _tmp_assign := eps
+}
+
+craft RMSNorm__forward(self, value) {
+    make variance := value["float"]()["pow"](2)["mean"]((-1), true)
+    make normalized := (value * torch["rsqrt"]((variance + self["eps"]))["to"](value["dtype"]))
+    yield (normalized * self["weight"])
+}
+
+craft _rotate_half(value) {
+    # py-assign: first, second = value.chunk(2, dim=-1)
+    vary _tmp_assign := value["chunk"](2, (-1))
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    yield torch["cat"]([(-second), first], (-1))
+}
+
+craft _apply_rope(value, offset, theta) {
+    make sequence_length := value["shape"][1]
+    make head_dim := value["shape"][(-1)]
+    make positions := torch["arange"](offset, (offset + sequence_length), value["device"], torch["float32"])
+    make frequencies := torch["arange"](0, head_dim, 2, value["device"], torch["float32"])
+    make inverse := (1.0 / (theta ** (frequencies / head_dim)))
+    vary angles := torch["outer"](positions, inverse)
+    change angles := torch["cat"]([angles, angles], (-1))["to"](value["dtype"])
+    make cosine := angles["cos"]()["unsqueeze"](0)["unsqueeze"](2)
+    make sine := angles["sin"]()["unsqueeze"](0)["unsqueeze"](2)
+    yield ((value * cosine) + (_rotate_half(value) * sine))
+}
+
+# class GroupedQueryAttention(nn.Module)
+craft GroupedQueryAttention____init__(self, config) {
+    make _ := super()["__init__"]()
+    # py-assign: self.query_heads = config.query_heads
+    vary _tmp_assign := config["query_heads"]
+    # py-assign: self.kv_heads = config.kv_heads
+    change _tmp_assign := config["kv_heads"]
+    # py-assign: self.head_dim = config.head_dim
+    change _tmp_assign := config["head_dim"]
+    # py-assign: self.groups = config.query_heads // config.kv_heads
+    change _tmp_assign := (config["query_heads"] // config["kv_heads"])
+    # py-assign: self.rope_theta = config.rope_theta
+    change _tmp_assign := config["rope_theta"]
+    # py-assign: self.q_proj = nn.Linear(config.hidden_size, config.query_heads * self.head_dim, bias=False)
+    change _tmp_assign := nn["Linear"](config["hidden_size"], (config["query_heads"] * self["head_dim"]), false)
+    # py-assign: self.k_proj = nn.Linear(config.hidden_size, config.kv_heads * self.head_dim, bias=False)
+    change _tmp_assign := nn["Linear"](config["hidden_size"], (config["kv_heads"] * self["head_dim"]), false)
+    # py-assign: self.v_proj = nn.Linear(config.hidden_size, config.kv_heads * self.head_dim, bias=False)
+    change _tmp_assign := nn["Linear"](config["hidden_size"], (config["kv_heads"] * self["head_dim"]), false)
+    # py-assign: self.o_proj = nn.Linear(config.hidden_size, config.hidden_size, bias=False)
+    change _tmp_assign := nn["Linear"](config["hidden_size"], config["hidden_size"], false)
+}
+
+craft GroupedQueryAttention__forward(self, value, past_key_value, use_cache) {
+    # py-assign: batch, sequence, _ = value.shape
+    vary _tmp_assign := value["shape"]
+    make batch := _tmp_assign[0]
+    make sequence := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    vary query := self["q_proj"](value)["view"](batch, sequence, self["query_heads"], self["head_dim"])
+    vary key := self["k_proj"](value)["view"](batch, sequence, self["kv_heads"], self["head_dim"])
+    vary val := self["v_proj"](value)["view"](batch, sequence, self["kv_heads"], self["head_dim"])
+    make offset := pick((past_key_value == nothing), 0, past_key_value[0]["shape"][1])
+    change query := _apply_rope(query, offset, self["rope_theta"])
+    change key := _apply_rope(key, offset, self["rope_theta"])
+    if (past_key_value != nothing) {
+        if (sequence != 1) {
+            # py-stmt: raise ValueError('KV-cache continuation accepts one new token per step')
+        }
+        change key := torch["cat"]([past_key_value[0], key], 1)
+        change val := torch["cat"]([past_key_value[1], val], 1)
+    }
+    make present := pick(use_cache, [key, val], nothing)
+    vary key_for_attention := key["repeat_interleave"](self["groups"], 2)
+    vary value_for_attention := val["repeat_interleave"](self["groups"], 2)
+    change query := query["transpose"](1, 2)
+    change key_for_attention := key_for_attention["transpose"](1, 2)
+    change value_for_attention := value_for_attention["transpose"](1, 2)
+    vary attended := F["scaled_dot_product_attention"](query, key_for_attention, value_for_attention, (past_key_value == nothing))
+    change attended := attended["transpose"](1, 2)["contiguous"]()["view"](batch, sequence, (-1))
+    yield [self["o_proj"](attended), present]
+}
+
+# class SwiGLU(nn.Module)
+craft SwiGLU____init__(self, config) {
+    make _ := super()["__init__"]()
+    # py-assign: self.gate_proj = nn.Linear(config.hidden_size, config.ffn_width, bias=False)
+    vary _tmp_assign := nn["Linear"](config["hidden_size"], config["ffn_width"], false)
+    # py-assign: self.up_proj = nn.Linear(config.hidden_size, config.ffn_width, bias=False)
+    change _tmp_assign := nn["Linear"](config["hidden_size"], config["ffn_width"], false)
+    # py-assign: self.down_proj = nn.Linear(config.ffn_width, config.hidden_size, bias=False)
+    change _tmp_assign := nn["Linear"](config["ffn_width"], config["hidden_size"], false)
+}
+
+craft SwiGLU__forward(self, value) {
+    yield self["down_proj"]((F["silu"](self["gate_proj"](value)) * self["up_proj"](value)))
+}
+
+# class TransformerBlock(nn.Module)
+craft TransformerBlock____init__(self, config) {
+    make _ := super()["__init__"]()
+    # py-assign: self.attention_norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
+    vary _tmp_assign := RMSNorm(config["hidden_size"], config["rms_norm_eps"])
+    # py-assign: self.attention = GroupedQueryAttention(config)
+    change _tmp_assign := GroupedQueryAttention(config)
+    # py-assign: self.mlp_norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
+    change _tmp_assign := RMSNorm(config["hidden_size"], config["rms_norm_eps"])
+    # py-assign: self.mlp = SwiGLU(config)
+    change _tmp_assign := SwiGLU(config)
+}
+
+craft TransformerBlock__forward(self, value, past_key_value, use_cache) {
+    # py-assign: attention, present = self.attention(self.attention_norm(value), past_key_value=past_key_value, use_cache=use_cache)
+    vary _tmp_assign := self["attention"](self["attention_norm"](value), past_key_value, use_cache)
+    make attention := _tmp_assign[0]
+    make present := _tmp_assign[1]
+    change value := (value + attention)
+    change value := (value + self["mlp"](self["mlp_norm"](value)))
+    yield [value, present]
+}
+
+# class TransformerLM(nn.Module)
+craft TransformerLM____init__(self, config) {
+    make _ := super()["__init__"]()
+    # py-assign: self.config = config
+    vary _tmp_assign := config
+    # py-assign: self.token_embedding = nn.Embedding(config.vocab_size, config.hidden_size)
+    change _tmp_assign := nn["Embedding"](config["vocab_size"], config["hidden_size"])
+    # py-assign: self.layers = nn.ModuleList((TransformerBlock(config) for _ in range(config.layer_count)))
+    change _tmp_assign := nn["ModuleList"]("(TransformerBlock(config) for _ in range(config.layer_count))")
+    # py-assign: self.final_norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
+    change _tmp_assign := RMSNorm(config["hidden_size"], config["rms_norm_eps"])
+    # py-assign: self.output_projection = None if config.tied_embeddings else nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+    change _tmp_assign := pick(config["tied_embeddings"], nothing, nn["Linear"](config["hidden_size"], config["vocab_size"], false))
+}
+
+craft TransformerLM__forward(self, token_ids, past_key_values, use_cache) {
+    if ((token_ids["ndim"] != 2) or (token_ids["shape"][1] == 0)) {
+        # py-stmt: raise ValueError('token_ids must have shape [batch, non-empty sequence]')
+    }
+    if (token_ids["dtype"] != torch["long"]) {
+        # py-stmt: raise TypeError('token_ids must use torch.int64 token IDs')
+    }
+    if ((past_key_values != nothing) and (len(past_key_values) != len(self["layers"]))) {
+        # py-stmt: raise ValueError('KV-cache layer count does not match the model')
+    }
+    make past_length := pick((past_key_values == nothing), 0, past_key_values[0][0]["shape"][1])
+    if ((past_length + token_ids["shape"][1]) > self["config"]["context_tokens"]) {
+        # py-stmt: raise ValueError('request exceeds the configured context window')
+    }
+    vary hidden := self["token_embedding"](token_ids)
+    make presents := []
+    each _item in enumerate(self["layers"]) {
+        make past := pick((past_key_values == nothing), nothing, past_key_values[index])
+        # py-assign: hidden, present = layer(hidden, past_key_value=past, use_cache=use_cache)
+        vary _tmp_assign := layer(hidden, past, use_cache)
+        change hidden := _tmp_assign[0]
+        make present := _tmp_assign[1]
+        if (present != nothing) {
+            make _ := presents["append"](present)
+        }
+    }
+    change hidden := self["final_norm"](hidden)
+    if (self["output_projection"] == nothing) {
+        vary logits := F["linear"](hidden, self["token_embedding"]["weight"])
+    } else {
+        vary logits := self["output_projection"](hidden)
+    }
+    yield [logits, pick(use_cache, tuple(presents), nothing)]
+}

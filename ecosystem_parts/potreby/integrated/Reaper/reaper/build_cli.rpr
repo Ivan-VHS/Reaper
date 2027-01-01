@@ -1,0 +1,48 @@
+# Converted from Python: integrated/Reaper/reaper/build_cli.py
+# Target language: Reaper (.rpr)
+
+# Convenient command-line entry point for native Reaper builds.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import os
+# py-import: from pathlib import Path
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper build", "Compile the supported Reaper AOT subset into a native executable.", "Examples:\n  reaper build app.rpr\n  reaper build app.rpr --target windows-x64 -o build/app.exe\n  reaper build app.rpr --target windows-x64 --cc x86_64-w64-mingw32-gcc", argparse["RawDescriptionHelpFormatter"])
+    make _ := parser["add_argument"]("source", Path, "Reaper source file (.rpr)")
+    make _ := parser["add_argument"]("-o", "--output", Path, "output executable path")
+    make _ := parser["add_argument"]("--target", ["host", "windows-x64"], "host", "host executable or Windows x64 PE32+ executable (MinGW-w64 required)")
+    make _ := parser["add_argument"]("--cc", "COMPILER", "explicit GCC/Clang or MinGW-w64 compiler")
+    make _ := parser["add_argument"]("-O", "--optimization", ["0", "1", "2", "3", "s"], "2", "optimization level (default: 2)")
+    make _ := parser["add_argument"]("--syntax", "explicit Reaper source syntax profile")
+    make _ := parser["add_argument"]("--cache-dir", Path, "verified native build cache directory")
+    make _ := parser["add_argument"]("--json", "store_true", "emit the build result as JSON")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    if (args["output"] != nothing) {
+        vary output := args["output"]
+    } else {
+        if ((args["target"] == "windows-x64") or (os["name"] == "nt")) {
+            vary output := args["source"]["with_suffix"](".exe")
+        } else {
+            vary output := args["source"]["with_suffix"]("")
+        }
+    }
+    # py-import: from .cli import main as cli_main
+    make delegated := [str(args["source"]), "--native", str(output), "--target", args["target"], "--optimization", args["optimization"]]
+    if (args["cc"] != nothing) {
+        make _ := delegated["extend"](["--cc", args["cc"]])
+    }
+    if (args["syntax"] != nothing) {
+        make _ := delegated["extend"](["--syntax", args["syntax"]])
+    }
+    if (args["cache_dir"] != nothing) {
+        make _ := delegated["extend"](["--cache-dir", str(args["cache_dir"])])
+    }
+    if args["json"] {
+        make _ := delegated["append"]("--json")
+    }
+    yield cli_main(delegated)
+}

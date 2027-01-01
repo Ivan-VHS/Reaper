@@ -1,0 +1,86 @@
+# Converted from Python: integrated/DAK/tests/test_jora_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.desktop.reaper import ReaperIntegrationError, ReaperWorkbench
+# class JoraWorkbenchTests(unittest.TestCase)
+craft JoraWorkbenchTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    make package := (self["root"] / "reaper")
+    make _ := package["mkdir"]()
+    make _ := (self["root"] / "pyproject.toml")["write_text"]("[project]\nname='reaper'\n", "utf-8")
+    make _ := (package / "__main__.py")["write_text"]("from .cli import main\n", "utf-8")
+    make _ := (package / "cli.py")["write_text"]("if arguments and arguments[0] == \"jora\":\n    pass\n", "utf-8")
+    make _ := (package / "jora.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    # py-assign: self.request = self.root / 'request.json'
+    change _tmp_assign := (self["root"] / "request.json")
+    make _ := self["request"]["write_text"](json["dumps"]({"schema": "reaper.jora.request.v1", "components": ["text.editor"], "locales": ["en"]}), "utf-8")
+    # py-assign: self.output = self.root / 'apps' / 'LexiDesk'
+    change _tmp_assign := ((self["root"] / "apps") / "LexiDesk")
+    make _ := self["output"]["parent"]["mkdir"]()
+    # py-assign: self.workbench = ReaperWorkbench(self.root, python_executable='python-test')
+    change _tmp_assign := ReaperWorkbench(self["root"], "python-test")
+}
+
+craft JoraWorkbenchTests__test_jora_build_uses_argv_without_a_shell(self) {
+    make response := {"schema": "reaper.jora.build-result.v1", "ok": true, "installable": false, "source_executed": false}
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"](response), "")
+    # py-with: patch('duckos.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["jora_build"](self["request"], self["output"])
+    make _ := self["assertTrue"](result["ok"])
+    make command := run["call_args"]["args"][0]
+    make _ := self["assertEqual"](command[slice_range(0, 5)], ["python-test", "-m", "reaper", "jora", "build"])
+    make _ := self["assertIn"](str(self["request"]["resolve"]()), command)
+    make _ := self["assertIn"](str(self["output"]), command)
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["shell"], false)
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["timeout"], 120)
+}
+
+craft JoraWorkbenchTests__test_jora_rejects_symlink_request(self) {
+    make link := (self["root"] / "request-link.json")
+    # py-try
+    make _ := link["symlink_to"](self["request"])
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("file symlinks are unavailable")
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'symbolic links')
+    make _ := self["workbench"]["jora_build"](link, self["output"])
+}
+
+craft JoraWorkbenchTests__test_jora_rejects_non_json_or_non_file_request(self) {
+    make invalid := (self["root"] / "request.txt")
+    make _ := invalid["write_text"]("{}", "utf-8")
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, '\\.json')
+    make _ := self["workbench"]["jora_build"](invalid, self["output"])
+    # py-with: self.assertRaises(ReaperIntegrationError)
+    make _ := self["workbench"]["jora_build"](self["root"], self["output"])
+}
+
+craft JoraWorkbenchTests__test_jora_never_overwrites_an_existing_output(self) {
+    make existing := (self["root"] / "existing")
+    make _ := existing["mkdir"]()
+    make marker := (existing / "keep.txt")
+    make _ := marker["write_text"]("keep", "utf-8")
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'already exists')
+    make _ := self["workbench"]["jora_build"](self["request"], existing)
+    make _ := self["assertEqual"](marker["read_text"]("utf-8"), "keep")
+}
+
+craft JoraWorkbenchTests__test_jora_reports_generator_failures(self) {
+    make completed := subprocess["CompletedProcess"]([], 2, "", "Jora: invalid component")
+    # py-with: patch('duckos.desktop.reaper.subprocess.run', return_value=completed)
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'invalid component')
+    make _ := self["workbench"]["jora_build"](self["request"], self["output"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

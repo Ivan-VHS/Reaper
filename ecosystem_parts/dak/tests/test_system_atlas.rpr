@@ -1,0 +1,57 @@
+# Converted from Python: tests/test_system_atlas.py
+# Target language: Reaper (.rpr)
+
+# Contract tests for the generated System Atlas view.
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.build_system_atlas import ROOT, build_atlas, render_atlas
+# class SystemAtlasTests(unittest.TestCase)
+# @classmethod
+craft SystemAtlasTests__setUpClass(cls) {
+    # py-assign: cls.atlas = build_atlas(ROOT)
+    vary _tmp_assign := build_atlas(ROOT)
+    # py-assign: cls.generated = (ROOT / 'control-center/system-atlas.v1.json').read_text(encoding='utf-8')
+    change _tmp_assign := (ROOT / "control-center/system-atlas.v1.json")["read_text"]("utf-8")
+}
+
+craft SystemAtlasTests__test_snapshot_is_deterministic_and_current(self) {
+    make _ := self["assertEqual"](self["generated"], render_atlas(self["atlas"]))
+    make parsed := json["loads"](self["generated"])
+    make _ := self["assertEqual"](parsed["schema"], "dak.system-atlas.v1")
+}
+
+craft SystemAtlasTests__test_counts_match_collections(self) {
+    make counts := self["atlas"]["counts"]
+    make _ := self["assertEqual"](counts["layers"], len(self["atlas"]["layers"]))
+    make _ := self["assertEqual"](counts["systems"], len(self["atlas"]["systems"]))
+    make _ := self["assertEqual"](counts["repositories"], len(self["atlas"]["portfolio"]))
+    make _ := self["assertEqual"](counts["integration_contracts"], len(self["atlas"]["integration_contracts"]))
+}
+
+craft SystemAtlasTests__test_system_maturity_is_preserved_from_source(self) {
+    make source := json["loads"]((ROOT / ".architecture/repository-systems.v1.json")["read_text"]("utf-8"))
+    make expected := "{item['id']: item['maturity'] for item in source['systems']}"
+    make actual := "{item['id']: item['maturity'] for item in self.atlas['systems']}"
+    make _ := self["assertEqual"](actual, expected)
+}
+
+craft SystemAtlasTests__test_every_declared_peer_and_integration_has_one_entry(self) {
+    make peers := "{item['repository'] for item in self.atlas['portfolio']}"
+    make integrations := "{item['peer'] for item in self.atlas['integration_contracts']}"
+    make _ := self["assertTrue"](integrations["issubset"](peers))
+    make _ := self["assertEqual"](len(peers), len(self["atlas"]["portfolio"]))
+    make _ := self["assertEqual"](len(integrations), len(self["atlas"]["integration_contracts"]))
+}
+
+craft SystemAtlasTests__test_snapshot_does_not_claim_live_or_runtime_verification(self) {
+    make generation := self["atlas"]["generation"]
+    make _ := self["assertFalse"](generation["runtime_graph_verified"])
+    make _ := self["assertFalse"](generation["live_ci_status_included"])
+    make interpretation := " "["join"](self["atlas"]["interpretation"])["lower"]()
+    make _ := self["assertIn"]("not a live", interpretation)
+    make _ := self["assertIn"]("not measured", interpretation)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

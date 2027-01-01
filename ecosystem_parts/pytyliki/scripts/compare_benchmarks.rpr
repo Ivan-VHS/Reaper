@@ -1,0 +1,133 @@
+# Converted from Python: scripts/compare_benchmarks.py
+# Target language: Reaper (.rpr)
+
+# Compare repeatable Pytyliki benchmark reports without external dependencies.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import statistics
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make METRICS := ["integer_ms", "memory_ms", "matrix_ms"]
+make SCHEMA := "pytyliki.suite.v1"
+craft _load_suite(path) {
+    # py-try
+    make payload := json["loads"](Path(path)["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read benchmark report {path}: {error}') from error
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError(f'{path}: report root must be a JSON object')
+    }
+    make suite := payload["get"]("suite", payload)
+    if ((not isinstance(suite, dict)) or (suite["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'{path}: expected {SCHEMA}')
+    }
+    make runs := suite["get"]("runs")
+    if ((not isinstance(runs, list)) or (not runs)) {
+        # py-stmt: raise ValueError(f'{path}: suite must contain a non-empty runs array')
+    }
+    yield suite
+}
+
+craft _measured_values(suite, metric) {
+    make values := []
+    each _item in enumerate(suite["runs"]) {
+        if (not isinstance(run, dict)) {
+            # py-stmt: raise ValueError(f'runs[{index}] must be an object')
+        }
+        if (run["get"]("warmup") == true) {
+            continue
+        }
+        if (not (metric in run)) {
+            continue
+        }
+        make value := run[metric]
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            # py-stmt: raise ValueError(f'runs[{index}].{metric} must be a number')
+        }
+        make number := float(value)
+        if ((not math["isfinite"](number)) or (number < 0)) {
+            # py-stmt: raise ValueError(f'runs[{index}].{metric} must be finite and non-negative')
+        }
+        make _ := values["append"](number)
+    }
+    yield values
+}
+
+craft _distribution_summary(values) {
+    # Summarize sample spread with deterministic nearest-rank percentiles.
+    make ordered := sorted(values)
+    make median := statistics["median"](ordered)
+    craft percentile(percent) {
+        make index := max(0, (math["ceil"]((percent * len(ordered))) - 1))
+        yield ordered[index]
+    }
+
+    make deviations := "[abs(value - median) for value in ordered]"
+    yield {"min": ordered[0], "p50": median, "p95": percentile(0.95), "p99": percentile(0.99), "max": ordered[(-1)], "median_absolute_deviation": statistics["median"](deviations)}
+}
+
+craft compare_suites(baseline, candidate, regression_threshold_percent) {
+    # Compare median measured milliseconds; negative change means faster.
+    if ((not math["isfinite"](regression_threshold_percent)) or (regression_threshold_percent < 0)) {
+        # py-stmt: raise ValueError('regression threshold must be finite and non-negative')
+    }
+    if ((baseline["get"]("schema") != SCHEMA) or (candidate["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'both inputs must use {SCHEMA}')
+    }
+    make comparisons := {}
+    each metric in METRICS {
+        make before := _measured_values(baseline, metric)
+        make after := _measured_values(candidate, metric)
+        if ((not before) or (not after)) {
+            continue
+        }
+        make baseline_median := statistics["median"](before)
+        make candidate_median := statistics["median"](after)
+        if (baseline_median == 0) {
+            vary change_py := pick((candidate_median == 0), 0.0, nothing)
+            vary status := pick((change_py == nothing), "not_comparable_zero_baseline", "unchanged")
+        } else {
+            vary change_py := (((candidate_median - baseline_median) / baseline_median) * 100.0)
+            vary status := pick((change_py > regression_threshold_percent), "regression", pick((change_py < (-regression_threshold_percent)), "improvement", "within_threshold"))
+        }
+        # py-assign: comparisons[metric] = {'unit': 'ms', 'baseline_median': baseline_median, 'candidate_median': candidate_median, 'change_percent': change, 'status': status, 'baseline_samples': len(before), 'candidate_samples': len(after), 'baseline_distribution': _distribution_summary(before), 'candidate_distribution': _distribution_summary(after)}
+        vary _tmp_assign := {"unit": "ms", "baseline_median": baseline_median, "candidate_median": candidate_median, "change_percent": change_py, "status": status, "baseline_samples": len(before), "candidate_samples": len(after), "baseline_distribution": _distribution_summary(before), "candidate_distribution": _distribution_summary(after)}
+    }
+    if (not comparisons) {
+        # py-stmt: raise ValueError('reports contain no comparable measured benchmark metrics')
+    }
+    yield {"schema": "pytyliki.benchmark-comparison.v1", "method": "median of non-warmup runs", "regression_threshold_percent": regression_threshold_percent, "baseline_repeat": baseline["get"]("repeat"), "candidate_repeat": candidate["get"]("repeat"), "metrics": comparisons, "semantics": "Lower elapsed time is better. Compare runs on the same hardware, power policy, operating system and workload settings. This report does not normalize across different machines."}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Compare two Pytyliki --suite --json reports.")
+    make _ := parser["add_argument"]("baseline", "baseline JSON report")
+    make _ := parser["add_argument"]("candidate", "candidate JSON report")
+    make _ := parser["add_argument"]("--threshold", float, 5.0, "percentage change required to flag improvement/regression (default: 5)")
+    make _ := parser["add_argument"]("--json", "store_true", "print the complete comparison as JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make result := compare_suites(_load_suite(args["baseline"]), _load_suite(args["candidate"]), args["threshold"])
+    # py-except (ValueError, TypeError)
+    emit "pytyliki-compare: " ++ text(error)
+    yield 2
+    if args["json"] {
+        emit json["dumps"](result, 2, false, false)
+        yield 0
+    }
+    emit "Pytyliki benchmark comparison — median measured time"
+    each _item in result["metrics"]["items"]() {
+        make change_py := item["change_percent"]
+        make change_text := pick((change_py == nothing), "n/a", text(change_py) ++ "%")
+        emit text(name) ++ " " ++ text(item["baseline_median"]) ++ " -> " ++ text(item["candidate_median"]) ++ " ms   " ++ text(change_text) ++ "   " ++ text(item["status"])
+    }
+    emit "Use identical hardware and workload settings for meaningful comparisons."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,151 @@
+import "../../kernel/reaper-heritage/dak_sovereign_kernel_v1.rpr" as kernel
+import "../../DAK/kernel/physical.rpr" as physical
+import "../../DAK/kernel/vm.rpr" as vm
+import "../../DAK/kernel/scheduler.rpr" as scheduler
+import "../../DAK/kernel/ipc.rpr" as ipc
+import "../../DAK/kernel/userland.rpr" as userland
+import "../../DAK/storage/dakfs.rpr" as dakfs
+import "../../DAK/drivers/nvme.rpr" as nvme
+import "../../DAK/kernel/syscall.rpr" as syscall
+
+make valid_regions := [
+    [4096, 651264, 1, 0],
+    [1048576, 7340032, 2, 0],
+    [3758096384, 65536, 5, 0]
+]
+make reservations := [
+    [4096, 4096, "boot-information"],
+    [8192, 4096, "bootstrap"]
+]
+
+assert(kernel["contract_version"]() == "dak.sovereign-kernel.reaper.v1",
+       "the root kernel integration bridge has a stable version")
+assert(kernel["component_contracts_valid"](),
+       "all policy and native-boundary domains are declared")
+
+assert(physical["allocation_decision"](
+    valid_regions, reservations, 12288, 4096, 7
+) == "admit-frame-ownership-policy-only",
+       "an available, unreserved frame is admitted")
+assert(physical["allocation_decision"](
+    valid_regions, reservations, 8192, 4096, 7
+) == "deny-reserved-frame",
+       "a boot-reserved frame is never allocated")
+assert(physical["allocation_decision"](
+    valid_regions, reservations, 1048576, 4096, 7
+) == "deny-frame-not-available",
+       "reserved kernel image memory is not free")
+
+assert(vm["mapping_range_valid"](4096, 8192, 8192, "rw"),
+       "a bounded user mapping is admitted")
+assert(not vm["mapping_range_valid"](
+    140737488351232, 8192, 8192, "rw"
+), "a mapping may not cross the user address limit")
+assert(not vm["mapping_range_valid"](4096, 8192, 4096, "rwx"),
+       "W+X mappings are rejected")
+
+make running_task := [1, 10, 100, "running"]
+make ready_task := [2, 10, 90, "ready"]
+assert(scheduler["dispatch_decision"](
+    running_task, ready_task, 4096, 8192
+) == ["switch-address-space", 4096, 8192],
+       "address-space comparison occurs before a dispatch is committed")
+assert(scheduler["dispatch_decision"](
+    running_task, ready_task, 4096, 4096
+) == ["switch-context-no-address-space-change", 4096],
+       "same-address-space task switches do not reload page tables")
+
+make valid_message := [4, 9, 1, "request", 128, "transfer-1"]
+assert(ipc["message_admission"](valid_message, 2, 256, 8, 4096) ==
+       "admit-bounded-message-policy-only",
+       "bounded IPC requests are admitted")
+assert(ipc["message_admission"](valid_message, 8, 4000, 8, 4096) ==
+       "deny-queue-backpressure",
+       "full IPC queues apply backpressure")
+assert(ipc["message_admission"](
+    [4, 9, 1, "request", 8192, "transfer-2"], 0, 0, 8, 4096
+) == "deny-message-size",
+       "oversized IPC payloads are rejected")
+
+make valid_superblock := [
+    "DAKFS", 1, 4096, 100000, 16, 4096, 1, true
+]
+assert(dakfs["superblock_valid"](valid_superblock),
+       "a verified DAKFS v1 superblock is accepted")
+assert(not dakfs["superblock_valid"]([
+    "DAKFS", 1, 4096, 100000, 99999, 4096, 1, true
+]), "a journal outside the volume is rejected")
+assert(dakfs["mount_decision"](
+    valid_superblock, 1, false, ["fs.mount"]
+) == "mount-through-native-vfs",
+       "DAKFS mount is admitted through the existing VFS capability gate")
+assert(dakfs["transaction_transition_valid"](
+    "prepare-flushed", "commit-marker-written"
+), "commit marker follows a durable prepare record")
+assert(not dakfs["transaction_transition_valid"](
+    "payload-written", "commit-marker-written"
+), "a transaction cannot skip required durability barriers")
+
+make valid_controller := [
+    1, 8, 2, 4096, 4096, 66048, 64, 4096, true, true
+]
+make valid_driver := [
+    "nvme-main", 1, "pci",
+    ["pci.config.read", "mmio.map", "dma.map", "block.device"]
+]
+make nvme_grants := [
+    "pci.config.read", "mmio.map", "dma.map", "block.device"
+]
+make valid_dma_buffer := [1, 8192, 4096, 4096, "from-device", 12, "mapped"]
+make valid_command := ["read", 1, 0, 1, 4096, 16, 1000]
+
+assert(nvme["controller_valid"](valid_controller),
+       "a bounded NVMe controller profile is accepted")
+assert(nvme["register_window_valid"](valid_controller),
+       "the controller BAR maps to a valid typed MMIO window")
+assert(nvme["queue_layout_valid"](4096, 64, 64, 4096),
+       "an aligned submission queue fits within its page")
+assert(nvme["driver_admission"](
+    valid_driver, nvme_grants, valid_controller
+) == "admit-policy-only",
+       "NVMe admission requires the declared driver capabilities")
+assert(not nvme["controller_valid"]([
+    1, 8, 2, 4096, 4096, 66048, 64, 4096, false, true
+]), "NVMe DMA is denied without IOMMU isolation")
+assert(nvme["command_valid"](valid_command, 4096),
+       "a bounded one-block NVMe read command is accepted")
+assert(nvme["submit_decision"](
+    valid_controller, valid_command, 4096, 0, 64,
+    valid_dma_buffer, 12
+) == "submit-through-native-nvme-driver",
+       "NVMe submission requires a mapped, caller-owned DMA buffer")
+assert(not nvme["command_valid"](
+    ["write", 1, 0, 1, 8192, 16, 1000], 4096
+), "NVMe payload size must match the namespace transfer")
+
+make valid_user_image := [
+    1, 4100, 4096, 1048576, 4096,
+    12288, 1052672, 4096, "rx", "rw"
+]
+assert(userland["image_valid"](valid_user_image),
+       "a non-overlapping W^X user image is accepted")
+assert(not userland["image_valid"]([
+    1, 4100, 4096, 1048576, 4096,
+    12288, 1052672, 4096, "rwx", "rw"
+]), "user images must preserve W^X")
+
+make valid_syscall_table := [
+    [1, "write", 3, 3, "vfs.write", 65536, true],
+    [2, "read", 3, 3, "vfs.read", 65536, true],
+    [3, "open", 2, 2, "vfs.open", 255, true]
+]
+make duplicate_syscall_table := [
+    [1, "write", 3, 3, "vfs.write", 65536, true],
+    [1, "read", 3, 3, "vfs.read", 65536, true]
+]
+assert(syscall["table_valid"](valid_syscall_table),
+       "a unique, bounded syscall table is accepted")
+assert(not syscall["table_valid"](duplicate_syscall_table),
+       "duplicate syscall numbers are rejected")
+
+emit "DAK_SOVEREIGN_KERNEL_REAPER_V1:PASS"

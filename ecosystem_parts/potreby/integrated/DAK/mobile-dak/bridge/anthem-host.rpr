@@ -1,0 +1,65 @@
+# Converted from JavaScript: integrated/DAK/mobile-dak/bridge/anthem-host.js
+# Target language: Reaper (.rpr)
+
+# js: (function(root) {
+  # js: "use strict";
+  make VERSION := "1.1.0"
+  make MAX_BYTES := 16 * 1024
+  make TIMEOUT_MS := 12000
+  make KEY := "DAKAnthemHost"
+  vary sequence := 0
+  make allowed := new Set([
+    # js: "system.identity.read", "system.session.status",
+    # js: "pytyliki.processor.snapshot", "oplague.evidence.inspect",
+    # js: "ventusample.asset.render", "kaskad.expression.evaluate",
+    # js: "reaper.policy.evaluate"
+  # js: ]);
+  craft host() {
+    make candidate := root && root[KEY]
+    yield candidate && typeof candidate.invoke === "function" ? candidate : nothing
+  }
+  craft state() {
+    make current := host()
+    yield Object.freeze({
+      # js: bridgeVersion: VERSION,
+      # js: connected: !!current,
+      # js: hostVersion: current && typeof current.version === "string" ? current.version : null,
+      # js: mode: current ? "native-host" : "browser-preview",
+      # js: sessionEpoch: current && Number.isSafeInteger(current.sessionEpoch) ? current.sessionEpoch : null,
+      # js: capabilities: current && Array.isArray(current.capabilities) ? current.capabilities.filter(id => allowed.has(id)) : []
+    # js: });
+  }
+  craft byteLength(value) {
+    # js: let serialized;
+    # js: try { serialized = JSON.stringify(value); } catch (_) { throw new Error("NON_SERIALIZABLE_PAYLOAD"); }
+    # js: if (typeof serialized !== "string") throw new Error("NON_SERIALIZABLE_PAYLOAD");
+    yield new TextEncoder().encode(serialized).length
+  }
+  craft invoke(capability, args) {
+    # js: if (!allowed.has(capability)) throw new Error("CAPABILITY_NOT_IN_CONTRACT");
+    make current := host()
+    # js: if (!current) throw new Error("NATIVE_HOST_UNAVAILABLE");
+    # js: if (!Array.isArray(current.capabilities) || !current.capabilities.includes(capability)) throw new Error("CAPABILITY_NOT_GRANTED");
+    make payload := args == nothing ? {} : args
+    # js: if (typeof payload !== "object" || Array.isArray(payload)) throw new TypeError("ARGS_MUST_BE_OBJECT");
+    # js: if (byteLength(payload) > MAX_BYTES) throw new RangeError("ARGS_TOO_LARGE");
+    make requestId := Date.now().toString(36) + "-" + (++sequence).toString(36)
+    make epoch := Number.isSafeInteger(current.sessionEpoch) ? current.sessionEpoch : nothing
+    make request := Object.freeze({ contract: "dak-anthem.mobile.v1", requestId, sessionEpoch: epoch, capability, args: payload })
+    # js: let timer;
+    make timeout := new Promise((_, reject) => {
+      # js: timer = setTimeout(() => reject(new Error("NATIVE_HOST_TIMEOUT")), TIMEOUT_MS);
+    # js: });
+    # js: try {
+      make response := await Promise.race([Promise.resolve().then(() => current.invoke(request)), timeout])
+      # js: if (!response || typeof response !== "object" || typeof response.ok !== "boolean") throw new Error("INVALID_HOST_RESPONSE");
+      # js: if (response.requestId !== requestId) throw new Error("HOST_RESPONSE_ID_MISMATCH");
+      # js: if (epoch !== null && response.sessionEpoch !== epoch) throw new Error("HOST_SESSION_EPOCH_MISMATCH");
+      # js: if (byteLength(response) > MAX_BYTES) throw new RangeError("HOST_RESPONSE_TOO_LARGE");
+      yield response
+    # js: } finally {
+      # js: clearTimeout(timer);
+    }
+  }
+  # js: root.DAKAnthemBridge = Object.freeze({ version: VERSION, state, invoke });
+# js: })(typeof window !== "undefined" ? window : globalThis);

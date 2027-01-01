@@ -1,0 +1,23 @@
+# Contextual inspector groups follow the selected object, not a fixed wall of controls.
+export craft inspector_sections() {
+    yield [
+        ["transform", "Position / scale / rotation / anchor"],
+        ["timing", "Source range / timeline range / speed"],
+        ["opacity", "Opacity / blend mode / visibility"],
+        ["motion", "Keyframes / interpolation / curve handles"],
+        ["color", "Input space / working space / display transform"],
+        ["generation", "Prompt / model / seed / references / continuity"],
+        ["metadata", "Source / dimensions / duration / provenance"]
+    ]
+}
+
+export craft inspector_section_known(section_id) {
+    each section in inspector_sections() {
+        when section[0] == section_id { yield true }
+    }
+    yield false
+}
+
+export craft inspector_empty_state() {
+    yield ["Select an item", "Choose a clip, layer, node or shot to inspect its properties."]
+}

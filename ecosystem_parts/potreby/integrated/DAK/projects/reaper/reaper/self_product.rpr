@@ -1,0 +1,58 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/self_product.py
+# Target language: Reaper (.rpr)
+
+# Bounded vertical self-composition for deterministic transformation pipelines.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Sequence
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: from .composition import pipe
+make MAX_TRANSFORMS := 64
+make MAX_DEPTH := 12
+# class SelfProductLayer
+# One vertical squaring level and the value it produced.
+# py-ann: level: int
+# py-ann: pipeline_applications: int
+# py-ann: function_calls: int
+# py-ann: value: Any
+# class SelfProductReport
+# Result of repeatedly composing one explicit transformation pipeline.
+# py-ann: depth: int
+# py-ann: transform_count: int
+# py-ann: pipeline_applications: int
+# py-ann: function_calls: int
+# py-ann: layers: tuple[SelfProductLayer, ...]
+# py-ann: result: Any
+craft vertical_self_product(value, transformations) {
+    # Apply F, F², F⁴, ... vertically, where F is the supplied pipeline.
+    #
+    #     Each level applies the same pipeline twice to the previous level's result.
+    #     The final value is therefore F^(2**depth)(value). Transformations should be
+    #     deterministic and side-effect-free; this function does not sandbox them.
+    #
+    if (isinstance(depth, bool) or (not isinstance(depth, int))) {
+        # py-stmt: raise TypeError('depth must be an integer')
+    }
+    if (not ((1 <= depth) and (depth <= MAX_DEPTH))) {
+        # py-stmt: raise ValueError(f'depth must be between 1 and {MAX_DEPTH}')
+    }
+    if ((not isinstance(transformations, Sequence)) or isinstance(transformations, [str, bytes])) {
+        # py-stmt: raise TypeError('transformations must be a sequence of callables')
+    }
+    if (not ((1 <= len(transformations)) and (len(transformations) <= MAX_TRANSFORMS))) {
+        # py-stmt: raise ValueError(f'transformations must contain 1..{MAX_TRANSFORMS} items')
+    }
+    make steps := tuple(transformations)
+    if any("(not callable(step) for step in steps)") {
+        # py-stmt: raise TypeError('every transformation must be callable')
+    }
+    vary result := value
+    make layers := []
+    each level in range(1, (depth + 1)) {
+        change result := pipe(result)
+        change result := pipe(result)
+        make applications := bin_op("LShift", 1, level)
+        make _ := layers["append"](SelfProductLayer(level, applications, (applications * len(steps)), result))
+    }
+    yield SelfProductReport(depth, len(steps), bin_op("LShift", 1, depth), (bin_op("LShift", 1, depth) * len(steps)), tuple(layers), result)
+}

@@ -1,0 +1,39 @@
+# Converted from Python: tests/validate_axiom_report.py
+# Target language: Reaper (.rpr)
+
+# Validate the real Axiom JSON emitted by the compiled native regression target.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: import jsonschema
+craft main() {
+    if (len(sys["argv"]) != 2) {
+        emit "usage: validate_axiom_report.py <axiom-test-executable>"
+        yield 2
+    }
+    make executable := Path(sys["argv"][1])
+    if (not executable["is_file"]()) {
+        emit "Axiom test executable not found: " ++ text(executable)
+        yield 2
+    }
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make schema_path := ((repository_root / "schemas") / "ventusample.axiom-verifier.v1.schema.json")
+    make schema := json["loads"](schema_path["read_text"]("utf-8"))
+    make output := subprocess["check_output"]([str(executable), "--emit-report"], repository_root, true, "utf-8")
+    make report := json["loads"](output)
+    make _ := jsonschema["validate"](report, schema)
+    if ((report["get"]("valid") != true) or (report["get"]("compliant") != true)) {
+        # py-stmt: raise AssertionError('The deterministic one-shot fixture must pass its own release profile.')
+    }
+    if (report["get"]("integrated_lufs") != nothing) {
+        # py-stmt: raise AssertionError('A 20 ms one-shot must not invent integrated LUFS.')
+    }
+    emit "Axiom report JSON schema validation passed."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

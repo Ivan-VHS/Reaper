@@ -1,0 +1,17 @@
+# Reaper policy checks for the DAK Mora desktop shell.
+import "../integrations/reaper/desktop_shell_profile.rpr" as shell
+
+make profile := shell["desktop_profile"]()
+make grants := ["window.manage", "workspace.switch", "system.monitor.read", "fs.read", "app.launch", "fs.delete", "session.power"]
+
+assert(shell["profile_valid"](profile), "DAK profile defines the complete desktop surface")
+assert(size(profile["surfaces"]) == 8, "all eight system workbenches are present")
+assert(profile["safety"]["firmware_write"] == "not_exposed", "firmware writes are excluded from UI actions")
+assert(shell["action_decision"]("window.focus", grants, false) == "dispatch-dak-host-service", "window focus is delegated to the host")
+assert(shell["action_decision"]("power.shutdown", grants, false) == "deny-confirmation", "shutdown requires confirmation")
+assert(shell["action_decision"]("power.shutdown", grants, true) == "dispatch-dak-power-service", "confirmed shutdown is delegated")
+assert(shell["action_decision"]("files.delete", grants, false) == "deny-confirmation", "deletion requires confirmation")
+assert(shell["action_decision"]("device.driver.install", grants, true) == "deny-not-exposed", "driver installation is not a UI side effect")
+assert(shell["action_decision"]("terminal.elevated", grants, true) == "deny-capability", "elevated shell needs a separate grant")
+assert(shell["action_decision"]("mystery.command", grants, true) == "deny-unknown-action", "unknown action is rejected")
+emit "DAK_MORA_DESKTOP_SHELL_PROFILE:PASS"

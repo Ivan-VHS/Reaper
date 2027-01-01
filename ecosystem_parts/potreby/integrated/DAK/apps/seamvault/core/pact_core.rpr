@@ -1,0 +1,83 @@
+# Seamvault Pact Core v1 — pure domain contract.
+# Pact record: [schema, id, title, weight, deadline_tick, sealed, origin_seed, dependencies].
+make PACT_SCHEMA := "seamvault.pact.v1"
+make RESULT_SCHEMA := "seamvault.result.v1"
+
+craft valid_integer(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield value == value // 1
+}
+
+export craft pact_valid(pact) {
+    when kind(pact) != "list" or size(pact) != 8 { yield false }
+    when pact[0] != PACT_SCHEMA { yield false }
+    when kind(pact[1]) != "text" or size(pact[1]) < 1 or size(pact[1]) > 128 { yield false }
+    when kind(pact[2]) != "text" or size(pact[2]) < 1 or size(pact[2]) > 120 { yield false }
+    when not valid_integer(pact[3], 1, 100) { yield false }
+    when not valid_integer(pact[4], 1, 9007199254740991) { yield false }
+    when kind(pact[5]) != "boolean" { yield false }
+    when not valid_integer(pact[6], 0, 9007199254740991) { yield false }
+    when kind(pact[7]) != "list" or size(pact[7]) > 64 { yield false }
+    when size(unique(pact[7])) != size(pact[7]) { yield false }
+    each dependency in pact[7] {
+        when kind(dependency) != "text" or size(dependency) < 1 or size(dependency) > 128 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft forge_pact(pact_id, title, weight, deadline_tick, origin_seed, dependencies) {
+    when kind(pact_id) != "text" or size(pact_id) < 1 or size(pact_id) > 128 {
+        yield ["err", "SV-Pact-0001", "pact id must contain 1..128 characters"]
+    }
+    when kind(title) != "text" or size(title) < 1 or size(title) > 120 {
+        yield ["err", "SV-Pact-0002", "title must contain 1..120 characters"]
+    }
+    when not valid_integer(weight, 1, 100) {
+        yield ["err", "SV-Pact-0003", "weight must be an integer from 1 through 100"]
+    }
+    when not valid_integer(deadline_tick, 1, 9007199254740991) {
+        yield ["err", "SV-Pact-0004", "deadline must be a positive safe tick"]
+    }
+    when not valid_integer(origin_seed, 0, 9007199254740991) {
+        yield ["err", "SV-Pact-0005", "origin seed must be a non-negative safe integer"]
+    }
+    when kind(dependencies) != "list" or size(dependencies) > 64 {
+        yield ["err", "SV-Pact-0006", "dependencies must be a list of at most 64 ids"]
+    }
+    when size(unique(dependencies)) != size(dependencies) {
+        yield ["err", "SV-Pact-0007", "dependencies must be unique"]
+    }
+    make pact := [PACT_SCHEMA, pact_id, title, weight, deadline_tick, false, origin_seed, dependencies]
+    yield ["ok", pact]
+}
+
+export craft seal_pact(pact) {
+    when not pact_valid(pact) { yield ["err", "SV-Pact-0008", "invalid pact record"] }
+    when pact[5] == true { yield ["err", "SV-Pact-0009", "pact is already sealed"] }
+    yield ["ok", [pact[0], pact[1], pact[2], pact[3], pact[4], true, pact[6], pact[7]]]
+}
+
+export craft adjudicate_pact(pact, current_tick) {
+    when not pact_valid(pact) { yield ["err", "SV-Pact-0010", "invalid pact record"] }
+    when not valid_integer(current_tick, 0, 9007199254740991) {
+        yield ["err", "SV-Pact-0011", "current tick must be a non-negative safe integer"]
+    }
+    when pact[5] != true { yield ["err", "SV-Pact-0012", "unsealed pact has no force"] }
+    when current_tick > pact[4] { yield ["err", "SV-Pact-0013", "deadline exceeded; pact is void"] }
+    yield ["ok", "admitted-for-fulfillment"]
+}
+
+export craft fulfill_pact(pact, current_tick, evidence) {
+    make admitted := adjudicate_pact(pact, current_tick)
+    when admitted[0] != "ok" { yield admitted }
+    when kind(evidence) != "text" or size(evidence) < 1 or size(evidence) > 4096 {
+        yield ["err", "SV-Pact-0014", "fulfillment requires 1..4096 characters of evidence"]
+    }
+    yield ["ok", [RESULT_SCHEMA, pact[1], current_tick, pact[3], evidence, "fulfilled"]]
+}
+
+export PACT_SCHEMA
+export RESULT_SCHEMA

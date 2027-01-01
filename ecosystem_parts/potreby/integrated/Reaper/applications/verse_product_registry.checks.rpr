@@ -1,0 +1,6 @@
+# Reaper verse product registry smoke checks.
+import "./verse_product_registry.rpr" as registry
+
+export craft run_verse_product_registry_checks() {
+    yield registry["verse_product_catalog_checks"]()
+}

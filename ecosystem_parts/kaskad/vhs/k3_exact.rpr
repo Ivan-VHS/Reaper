@@ -1,0 +1,460 @@
+# Kaskad K3 exact arithmetic core v1, authored in Reaper.
+# Numbers are least-significant-first base-1000 coefficient vectors.
+# No whole-value conversion to machine integers is used; each coefficient is
+# range-bounded, so arithmetic remains exact for bounded words (128 groups max).
+
+export craft k3_normalize_magnitude(digits) {
+    when size(digits) == 0 {
+        yield [0]
+    }
+    vary last := size(digits) - 1
+    loop while last > 0 and digits[last] == 0 {
+        change last := last - 1
+    }
+    vary normalized := []
+    vary index := 0
+    loop while index <= last {
+        change normalized := push(normalized, digits[index])
+        change index := index + 1
+    }
+    yield normalized
+}
+
+export craft k3_validate_magnitude(digits) {
+    when kind(digits) != "list" or size(digits) == 0 or size(digits) > 128 {
+        yield ["ERR", "K3-VHS-0001", "magnitude must be a non-empty bounded coefficient list"]
+    }
+    each digit in digits {
+        when kind(digit) != "number" {
+            yield ["ERR", "K3-VHS-0002", "each base-1000 coefficient must be a numeric integer from 0 through 999", digit]
+        }
+        when digit < 0 or digit > 999 or digit % 1 != 0 {
+            yield ["ERR", "K3-VHS-0002", "each base-1000 coefficient must be an integer from 0 through 999", digit]
+        }
+    }
+    yield ["OK"]
+}
+
+export craft k3_compare_magnitude(left, right) {
+    make a := k3_normalize_magnitude(left)
+    make b := k3_normalize_magnitude(right)
+    when size(a) > size(b) { yield 1 }
+    when size(a) < size(b) { yield -1 }
+    vary index := size(a) - 1
+    loop while index >= 0 {
+        when a[index] > b[index] { yield 1 }
+        when a[index] < b[index] { yield -1 }
+        change index := index - 1
+    }
+    yield 0
+}
+
+export craft k3_add_magnitude(left, right) {
+    make a := k3_normalize_magnitude(left)
+    make b := k3_normalize_magnitude(right)
+    vary length := size(a)
+    when size(b) > length { change length := size(b) }
+    vary result := []
+    vary carry := 0
+    vary index := 0
+    loop while index < length {
+        vary av := 0
+        vary bv := 0
+        when index < size(a) { change av := a[index] }
+        when index < size(b) { change bv := b[index] }
+        make total := av + bv + carry
+        change result := push(result, total % 1000)
+        change carry := total // 1000
+        change index := index + 1
+    }
+    when carry > 0 {
+        change result := push(result, carry)
+    }
+    yield k3_normalize_magnitude(result)
+}
+
+export craft k3_subtract_magnitude(left, right) {
+    when k3_compare_magnitude(left, right) < 0 {
+        yield ["ERR", "K3-VHS-0003", "magnitude subtraction requires left greater than or equal to right"]
+    }
+    make a := k3_normalize_magnitude(left)
+    make b := k3_normalize_magnitude(right)
+    vary result := []
+    vary borrow := 0
+    vary index := 0
+    loop while index < size(a) {
+        vary av := a[index]
+        vary bv := 0
+        when index < size(b) { change bv := b[index] }
+        vary digit := av - bv - borrow
+        change borrow := 0
+        when digit < 0 {
+            change digit := digit + 1000
+            change borrow := 1
+        }
+        change result := push(result, digit)
+        change index := index + 1
+    }
+    when borrow != 0 {
+        yield ["ERR", "K3-VHS-0004", "internal borrow invariant failed"]
+    }
+    yield k3_normalize_magnitude(result)
+}
+
+export craft k3_multiply_small(digits, factor) {
+    when kind(factor) != "number" {
+        yield ["ERR", "K3-VHS-0005", "small multiplier must be a numeric integer from 0 through 999"]
+    }
+    when factor < 0 or factor > 999 or factor % 1 != 0 {
+        yield ["ERR", "K3-VHS-0005", "small multiplier must be an integer from 0 through 999"]
+    }
+    when factor == 0 {
+        yield [0]
+    }
+    make a := k3_normalize_magnitude(digits)
+    vary result := []
+    vary carry := 0
+    vary index := 0
+    loop while index < size(a) {
+        make total := a[index] * factor + carry
+        change result := push(result, total % 1000)
+        change carry := total // 1000
+        change index := index + 1
+    }
+    loop while carry > 0 {
+        change result := push(result, carry % 1000)
+        change carry := carry // 1000
+    }
+    yield k3_normalize_magnitude(result)
+}
+
+export craft k3_multiply_magnitude(left, right) {
+    make a := k3_normalize_magnitude(left)
+    make b := k3_normalize_magnitude(right)
+    vary result := [0]
+    vary index := 0
+    loop while index < size(b) {
+        make part := k3_multiply_small(a, b[index])
+        vary shifted := []
+        vary offset := 0
+        loop while offset < index {
+            change shifted := push(shifted, 0)
+            change offset := offset + 1
+        }
+        each digit in part {
+            change shifted := push(shifted, digit)
+        }
+        change result := k3_add_magnitude(result, shifted)
+        change index := index + 1
+    }
+    yield k3_normalize_magnitude(result)
+}
+
+export craft k3_format(sign, digits) {
+    make valid := k3_validate_magnitude(digits)
+    when valid[0] != "OK" { yield valid }
+    when kind(sign) != "number" {
+        yield ["ERR", "K3-VHS-0006", "sign must be either positive one or negative one"]
+    }
+    when sign != 1 and sign != -1 {
+        yield ["ERR", "K3-VHS-0006", "sign must be either positive one or negative one"]
+    }
+    make normalized := k3_normalize_magnitude(digits)
+    vary is_zero := true
+    each digit in normalized {
+        when digit != 0 { change is_zero := false }
+    }
+    when is_zero { yield ["OK", "0"] }
+
+    make high_to_low := reverse(normalized)
+    vary output_count := size(high_to_low)
+    when normalized[0] == 0 {
+        change output_count := output_count - 1
+    }
+    vary parts := []
+    vary index := 0
+    loop while index < output_count {
+        change parts := push(parts, text(high_to_low[index]))
+        change index := index + 1
+    }
+    vary body := join(parts, "k")
+    when normalized[0] == 0 {
+        change body := body ++ "k"
+    }
+    when sign < 0 {
+        change body := "-" ++ body
+    }
+    yield ["OK", body]
+}
+
+export craft k3_parse(word) {
+    when kind(word) != "text" or size(word) == 0 or size(word) > 512 {
+        yield ["ERR", "K3-VHS-0007", "K3 word must be non-empty text within the 512-character input limit"]
+    }
+    vary sign := 1
+    vary cursor := 0
+    when word[0] == "-" {
+        change sign := -1
+        change cursor := 1
+    }
+    when cursor >= size(word) {
+        yield ["ERR", "K3-VHS-0008", "a sign must be followed by coefficient groups"]
+    }
+    vary high_to_low := []
+    vary current := ""
+    vary trailing_separator := false
+    loop while cursor < size(word) {
+        make character := word[cursor]
+        when character == "k" {
+            when size(current) == 0 {
+                yield ["ERR", "K3-VHS-0009", "empty coefficient group or repeated separator"]
+            }
+            when size(current) > 3 or (size(current) > 1 and current[0] == "0") {
+                yield ["ERR", "K3-VHS-0010", "coefficient group is not in canonical decimal form", current]
+            }
+            change high_to_low := push(high_to_low, number(current))
+            change current := ""
+            change trailing_separator := cursor == size(word) - 1
+        } otherwise {
+            when not contains(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], character) {
+                yield ["ERR", "K3-VHS-0011", "K3 words contain only decimal coefficient digits and the k separator", character]
+            }
+            change current := current ++ character
+            change trailing_separator := false
+        }
+        change cursor := cursor + 1
+    }
+    when size(current) > 0 {
+        when size(current) > 3 or (size(current) > 1 and current[0] == "0") {
+            yield ["ERR", "K3-VHS-0010", "coefficient group is not in canonical decimal form", current]
+        }
+        change high_to_low := push(high_to_low, number(current))
+    } otherwise {
+        when not trailing_separator {
+            yield ["ERR", "K3-VHS-0012", "K3 word ends with an incomplete coefficient group"]
+        }
+    }
+    when size(high_to_low) == 0 {
+        yield ["ERR", "K3-VHS-0013", "K3 word contains no coefficient groups"]
+    }
+    when size(high_to_low) > 128 or (trailing_separator and size(high_to_low) >= 128) {
+        yield ["ERR", "K3-VHS-0015", "K3 word exceeds the 128-coefficient execution limit"]
+    }
+    make reversed := reverse(high_to_low)
+    vary digits := []
+    when trailing_separator {
+        change digits := push(digits, 0)
+    }
+    each digit in reversed {
+        change digits := push(digits, digit)
+    }
+    change digits := k3_normalize_magnitude(digits)
+    make canonical := k3_format(sign, digits)
+    when canonical[0] != "OK" or canonical[1] != word {
+        yield ["ERR", "K3-VHS-0014", "K3 word is valid numerically but not in canonical form", canonical[1]]
+    }
+    when digits[0] == 0 and size(digits) == 1 {
+        change sign := 1
+    }
+    yield ["OK", sign, digits]
+}
+
+export craft k3_add(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when left[0] != "OK" { yield left }
+    make right := k3_parse(right_word)
+    when right[0] != "OK" { yield right }
+    vary sign := left[1]
+    vary magnitude := []
+    when left[1] == right[1] {
+        change magnitude := k3_add_magnitude(left[2], right[2])
+    } otherwise {
+        make comparison := k3_compare_magnitude(left[2], right[2])
+        when comparison == 0 {
+            yield ["OK", "0"]
+        }
+        when comparison > 0 {
+            change magnitude := k3_subtract_magnitude(left[2], right[2])
+            change sign := left[1]
+        } otherwise {
+            change magnitude := k3_subtract_magnitude(right[2], left[2])
+            change sign := right[1]
+        }
+    }
+    yield k3_format(sign, magnitude)
+}
+
+export craft k3_subtract(left_word, right_word) {
+    make right := k3_parse(right_word)
+    when right[0] != "OK" { yield right }
+    make negated := k3_format(0 - right[1], right[2])
+    when negated[0] != "OK" { yield negated }
+    yield k3_add(left_word, negated[1])
+}
+
+export craft k3_multiply(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when left[0] != "OK" { yield left }
+    make right := k3_parse(right_word)
+    when right[0] != "OK" { yield right }
+    make magnitude := k3_multiply_magnitude(left[2], right[2])
+    yield k3_format(left[1] * right[1], magnitude)
+}
+
+
+# --- Bounded analysis and radix operations ---
+
+export craft k3_compare(left_word, right_word) {
+    make left := k3_parse(left_word)
+    when left[0] != "OK" { yield left }
+    make right := k3_parse(right_word)
+    when right[0] != "OK" { yield right }
+
+    when left[1] != right[1] {
+        when left[1] < right[1] { yield ["OK", -1] }
+        yield ["OK", 1]
+    }
+
+    make comparison := k3_compare_magnitude(left[2], right[2])
+    when left[1] < 0 {
+        change comparison := 0 - comparison
+    }
+    yield ["OK", comparison]
+}
+
+export craft k3_equal(left_word, right_word) {
+    make comparison := k3_compare(left_word, right_word)
+    when comparison[0] != "OK" { yield comparison }
+    yield ["OK", comparison[1] == 0]
+}
+
+export craft k3_depth(word) {
+    make parsed := k3_parse(word)
+    when parsed[0] != "OK" { yield parsed }
+    # Zero has one canonical position.
+    yield ["OK", size(parsed[2])]
+}
+
+export craft k3_low_groups(word, count) {
+    when kind(count) != "number" or count % 1 != 0 or count < 0 or count > 128 {
+        yield ["ERR", "K3-VHS-0016", "requested low-group count must be an integer from 0 through 128"]
+    }
+    make parsed := k3_parse(word)
+    when parsed[0] != "OK" { yield parsed }
+
+    vary groups := []
+    vary index := 0
+    loop while index < count {
+        when index < size(parsed[2]) {
+            change groups := push(groups, parsed[2][index])
+        } otherwise {
+            change groups := push(groups, 0)
+        }
+        change index := index + 1
+    }
+    yield ["OK", groups]
+}
+
+export craft k3_valuation_1000(word) {
+    make parsed := k3_parse(word)
+    when parsed[0] != "OK" { yield parsed }
+    when size(parsed[2]) == 1 and parsed[2][0] == 0 {
+        yield ["OK", "infinity"]
+    }
+
+    vary depth := 0
+    vary scanning := true
+    loop while scanning and depth < size(parsed[2]) {
+        when parsed[2][depth] == 0 {
+            change depth := depth + 1
+        } otherwise {
+            change scanning := false
+        }
+    }
+    yield ["OK", depth]
+}
+
+export craft k3_divmod_radix(word) {
+    make parsed := k3_parse(word)
+    when parsed[0] != "OK" { yield parsed }
+
+    vary quotient_magnitude := []
+    vary index := 1
+    loop while index < size(parsed[2]) {
+        change quotient_magnitude := push(quotient_magnitude, parsed[2][index])
+        change index := index + 1
+    }
+    change quotient_magnitude := k3_normalize_magnitude(quotient_magnitude)
+
+    vary remainder := parsed[2][0]
+    when parsed[1] < 0 and remainder > 0 {
+        change quotient_magnitude := k3_add_magnitude(quotient_magnitude, [1])
+        change remainder := 1000 - remainder
+    }
+
+    make quotient := k3_format(parsed[1], quotient_magnitude)
+    when quotient[0] != "OK" { yield quotient }
+    # Euclidean division: word = quotient * 1000 + remainder, 0 <= remainder < 1000.
+    yield ["OK", quotient[1], remainder]
+}
+
+export craft k3_residue_radix_power(word, depth) {
+    # Producing B^depth - r may require depth + 1 coefficient groups.
+    # The bounded 128-group engine therefore exposes residue depths 0..127.
+    when kind(depth) != "number" or depth % 1 != 0 or depth < 0 or depth > 127 {
+        yield ["ERR", "K3-VHS-0017", "residue depth must be an integer from 0 through 127"]
+    }
+    make parsed := k3_parse(word)
+    when parsed[0] != "OK" { yield parsed }
+    when depth == 0 { yield ["OK", "0"] }
+
+    make low := k3_low_groups(word, depth)
+    when low[0] != "OK" { yield low }
+    vary residue_digits := low[1]
+
+    vary low_is_zero := true
+    each digit in residue_digits {
+        when digit != 0 { change low_is_zero := false }
+    }
+
+    when parsed[1] < 0 and not low_is_zero {
+        vary modulus_digits := []
+        vary index := 0
+        loop while index < depth {
+            change modulus_digits := push(modulus_digits, 0)
+            change index := index + 1
+        }
+        change modulus_digits := push(modulus_digits, 1)
+        change residue_digits := k3_subtract_magnitude(modulus_digits, residue_digits)
+    }
+
+    make formatted := k3_format(1, residue_digits)
+    when formatted[0] != "OK" { yield formatted }
+    yield ["OK", formatted[1]]
+}
+
+export craft k3_congruent_mod_radix_power(left_word, right_word, depth) {
+    when kind(depth) != "number" or depth % 1 != 0 or depth < 0 or depth > 128 {
+        yield ["ERR", "K3-VHS-0018", "congruence depth must be an integer from 0 through 128"]
+    }
+    make difference := k3_subtract(left_word, right_word)
+    when difference[0] != "OK" { yield difference }
+    make parsed := k3_parse(difference[1])
+    when parsed[0] != "OK" { yield parsed }
+
+    vary congruent := true
+    vary index := 0
+    loop while index < depth and index < size(parsed[2]) {
+        when parsed[2][index] != 0 { change congruent := false }
+        change index := index + 1
+    }
+    yield ["OK", congruent]
+}
+
+export craft k3_is_unit_mod_radix(word) {
+    make parsed := k3_parse(word)
+    when parsed[0] != "OK" { yield parsed }
+    make low_group := parsed[2][0]
+    # gcd(n, 1000) = 1 exactly when n is divisible by neither 2 nor 5.
+    yield ["OK", low_group % 2 != 0 and low_group % 5 != 0]
+}

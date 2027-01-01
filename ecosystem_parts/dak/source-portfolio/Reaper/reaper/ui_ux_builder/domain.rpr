@@ -1,0 +1,59 @@
+# Unified Reaper UI/UX Builder domain.
+# Reaper owns semantic validation and project operations; desktop adapters render pixels.
+import "registry.rpr" as registry
+import "core.rpr" as core
+import "layout.rpr" as layout
+import "design.rpr" as design
+import "components.rpr" as components
+import "quality.rpr" as quality
+export craft uiux_module_catalog() { yield registry["uiux_module_catalog"]() }
+export craft uiux_module_registry_valid() { yield registry["uiux_module_registry_valid"]() }
+export craft uiux_module_report() { yield registry["uiux_module_report"]() }
+export craft uiux_component_catalog() { yield components["uiux_component_catalog"]() }
+export craft uiux_component_descriptor(component) { yield components["uiux_component_descriptor"](component) }
+export craft uiux_component_create(component, id, label, x, y) { yield components["uiux_component_create"](component, id, label, x, y) }
+export craft uiux_document_valid(document) { yield core["uiux_document_valid"](document) }
+export craft uiux_document_summary(document) { yield core["uiux_document_summary"](document) }
+export craft uiux_document_with_node(document, node) { yield core["uiux_document_with_node"](document, node) }
+export craft uiux_document_replace_node(document, node) { yield core["uiux_document_replace_node"](document, node) }
+export craft uiux_document_remove_leaf(document, node_id) { yield core["uiux_document_remove_leaf"](document, node_id) }
+export craft uiux_document_rollback(document, snapshot) { yield core["uiux_document_rollback"](document, snapshot) }
+export craft uiux_layout_plan(document, width, height, zoom, grid) { yield layout["uiux_layout_plan"](document, width, height, zoom, grid) }
+export craft uiux_theme_catalog() { yield design["uiux_theme_catalog"]() }
+export craft uiux_theme_tokens(theme) { yield design["uiux_theme_tokens"](theme) }
+export craft uiux_motion_budget(duration, reduce_motion, eco_visuals) { yield design["uiux_motion_budget"](duration, reduce_motion, eco_visuals) }
+export craft uiux_typography_scale(base_size, factor, minimum, maximum) { yield design["uiux_typography_scale"](base_size, factor, minimum, maximum) }
+export craft uiux_accessibility_lint(document) { yield quality["uiux_accessibility_lint"](document) }
+export craft uiux_performance_budget(document, maximum_components) { yield quality["uiux_performance_budget"](document, maximum_components) }
+export craft uiux_plugin_admission(plugin_id, requested, approved, local_only) { yield quality["uiux_plugin_admission"](plugin_id, requested, approved, local_only) }
+export craft uiux_sensitive_field_presentation(field_kind, reveal_authorized) { yield quality["uiux_sensitive_field_presentation"](field_kind, reveal_authorized) }
+export craft uiux_document_diff(before_document, after_document) { yield quality["uiux_document_diff"](before_document, after_document) }
+export craft uiux_flow_edges_valid(edges, node_ids) { yield core["uiux_flow_edges_valid"](edges, node_ids) }
+export craft uiux_default_document(project_id, title, width, height, theme) {
+    when not core["uiux_text_valid"](project_id) or not core["uiux_text_valid"](title) { yield ["ERR", "project id and title are required"] }
+    when not core["uiux_integer_between"](width, 320, 8192) or not core["uiux_integer_between"](height, 240, 8192) { yield ["ERR", "viewport dimensions are outside supported bounds"] }
+    make tokens := design["uiux_theme_tokens"](theme)
+    when size(tokens) == 0 { yield ["ERR", "unknown theme"] }
+    make root := ["root", "", "canvas", title, 0, 0, width, height, [], nothing, true]
+    make document := [core["UIUX_PROJECT_SCHEMA"], project_id, title, width, height, 1, [root], tokens, theme]
+    when not core["uiux_document_valid"](document) { yield ["ERR", "generated default document failed validation"] }
+    yield ["OK", document]
+}
+export craft uiux_builder_contract_valid() {
+    yield registry["uiux_module_registry_valid"]()
+        and core["uiux_core_contract_valid"]()
+        and size(components["uiux_component_catalog"]()) == 13
+        and size(design["uiux_theme_catalog"]()) == 3
+}
+export craft uiux_builder_report() {
+    yield [
+        ["schema", "reaper.uiux-builder.v1"],
+        ["modules", size(registry["uiux_module_catalog"]())],
+        ["components", size(components["uiux_component_catalog"]())],
+        ["themes", size(design["uiux_theme_catalog"]())],
+        ["node_limit", core["UIUX_NODE_LIMIT"]],
+        ["runtime", "Reaper-authored semantic core"],
+        ["desktop_renderer", "Tk host adapter"],
+        ["contract", uiux_builder_contract_valid()]
+    ]
+}

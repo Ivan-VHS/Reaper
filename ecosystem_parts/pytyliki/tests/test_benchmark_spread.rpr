@@ -1,0 +1,45 @@
+# Converted from Python: tests/test_benchmark_spread.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from scripts.compare_benchmarks import SCHEMA, compare_suites
+craft suite(values) {
+    make runs := "[{'integer_ms': value} for value in values]"
+    make _ := runs["extend"]("({'integer_ms': value, 'warmup': True} for value in warmup)")
+    yield {"schema": SCHEMA, "repeat": len(runs), "runs": runs}
+}
+
+# class BenchmarkDistributionTests(unittest.TestCase)
+craft BenchmarkDistributionTests__test_non_warmup_distribution_exposes_tail_and_spread(self) {
+    make report := compare_suites(suite([10, 10, 10, 10, 10], [999]), suite([10, 20, 20, 20, 20], [1]))
+    make metric := report["metrics"]["integer_ms"]
+    make _ := self["assertEqual"](metric["baseline_samples"], 5)
+    make _ := self["assertEqual"](metric["candidate_samples"], 5)
+    make _ := self["assertEqual"](metric["baseline_distribution"]["p95"], 10.0)
+    make _ := self["assertEqual"](metric["candidate_distribution"]["p95"], 20.0)
+    make _ := self["assertEqual"](metric["candidate_distribution"]["p99"], 20.0)
+    make _ := self["assertEqual"](metric["candidate_distribution"]["max"], 20.0)
+    make _ := self["assertEqual"](metric["candidate_distribution"]["p50"], 20.0)
+}
+
+craft BenchmarkDistributionTests__test_tail_metrics_do_not_replace_median_regression_rule(self) {
+    make baseline := suite([10, 10, 10, 10, 10])
+    make candidate := suite([10, 10, 10, 10, 100])
+    make metric := compare_suites(baseline, candidate)["metrics"]["integer_ms"]
+    make _ := self["assertEqual"](metric["candidate_median"], 10.0)
+    make _ := self["assertEqual"](metric["status"], "within_threshold")
+    make _ := self["assertEqual"](metric["candidate_distribution"]["p95"], 100.0)
+}
+
+craft BenchmarkDistributionTests__test_distribution_summary_is_deterministic_for_even_sample_count(self) {
+    make metric := compare_suites(suite([1, 2, 3, 4]), suite([1, 2, 3, 4]))["metrics"]["integer_ms"]
+    make _ := self["assertEqual"](metric["baseline_distribution"]["p50"], 2.5)
+    make _ := self["assertEqual"](metric["baseline_distribution"]["min"], 1.0)
+    make _ := self["assertEqual"](metric["baseline_distribution"]["max"], 4.0)
+    make _ := self["assertEqual"](metric["baseline_distribution"]["median_absolute_deviation"], 1.0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

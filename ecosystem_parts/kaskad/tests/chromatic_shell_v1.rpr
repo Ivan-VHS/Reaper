@@ -1,0 +1,114 @@
+import "../research/chromatic_shell_v1.rpr" as chroma
+
+make dark := "dark" :: chroma["forge_chromatic_basis"]
+make light := "light" :: chroma["forge_chromatic_basis"]
+
+assert(size(dark[2]) == 22, "dark basis must retain exactly 22 anchors")
+assert(size(light[2]) == 22, "light basis must retain exactly 22 anchors")
+assert(chroma["verify_gamut_invariant"](dark), "dark basis must be in sRGB gamut")
+assert(chroma["verify_gamut_invariant"](light), "light basis must be in sRGB gamut")
+assert(chroma["verify_contrast_invariant"](dark), "dark WCAG AA pair set failed")
+assert(chroma["verify_contrast_invariant"](light), "light WCAG AA pair set failed")
+assert(chroma["verify_apca_invariant"](dark), "dark supplementary APCA floor failed")
+assert(chroma["verify_apca_invariant"](light), "light supplementary APCA floor failed")
+assert(chroma["apca_role_floor"](16, 400) == 90, "body role APCA screen must be 90 Lc")
+assert(chroma["apca_role_floor"](18, 400) == 75, "display role APCA screen must be 75 Lc")
+assert(chroma["apca_role_floor"](24, 600) == 60, "large bold role APCA screen must be 60 Lc")
+
+make harmony := chroma["adjudicate_harmony"](dark)
+assert(harmony[0], "derived OKLab counterpoint must be orthogonal")
+assert(harmony[1] == 90, "counterpoint hue separation must be 90 degrees")
+
+assert(chroma["verify_lyapunov_contraction"](0.2, 0.6, 1.0, 0.3),
+    "declared transition must contract the scalar potential")
+assert(not chroma["verify_lyapunov_contraction"](0.2, 0.0, 1.0, 0.3),
+    "expansive transition must be rejected")
+
+assert(chroma["verify_spectral_envelope"]("solar"), "solar spectral envelope invalid")
+assert(chroma["verify_spectral_envelope"]("neutral"), "neutral spectral envelope invalid")
+assert(chroma["verify_spectral_envelope"]("counterpoint"), "counterpoint envelope invalid")
+assert(not chroma["verify_spectral_envelope"]("unregistered"),
+    "unknown spectral envelope must fail closed")
+
+make dark_context := ["dark", 0.0, 0.98, 0.72, 3, true, false, false, false, 0.72]
+make light_context := ["light", 0.02, 0.99, 0.35, 2, true, false, false, false, 0.76]
+make dark_material := chroma["kontexa_resolve"](dark_context)
+make light_material := chroma["kontexa_resolve"](light_context)
+assert(dark_material[0] == "kontexa.material.v1", "dark material descriptor missing")
+assert(light_material[0] == "kontexa.material.v1", "light material descriptor missing")
+assert(dark_material[1] >= 0.72 and dark_material[6] >= 4.5,
+    "dark glass must adapt alpha to worst-case backdrop")
+assert(light_material[1] >= 0.76 and light_material[6] >= 4.5,
+    "light glass must preserve minimum contrast")
+
+make no_gpu_context := ["dark", 0.0, 0.98, 0.7, 3, false, false, false, false, 0.72]
+make no_gpu_material := chroma["kontexa_resolve"](no_gpu_context)
+assert(no_gpu_material[1] == 1 and no_gpu_material[2] == 0 and no_gpu_material[3] == 0,
+    "no-GPU mode must use opaque non-refractive material")
+
+make high_contrast_context := ["dark", 0.0, 0.98, 0.7, 3, true, true, false, false, 0.72]
+make high_contrast_material := chroma["kontexa_resolve"](high_contrast_context)
+assert(high_contrast_material[1] == 1 and high_contrast_material[2] == 0,
+    "high-contrast mode must disable glass effects")
+
+make monochrome_context := ["light", 0.0, 1.0, 0.7, 3, true, false, false, true, 0.76]
+make monochrome_material := chroma["kontexa_resolve"](monochrome_context)
+assert(monochrome_material[1] == 1 and monochrome_material[2] == 0,
+    "monochrome output must preserve opaque hierarchy")
+
+make reduced_curve := chroma["temper_motion_curve"]("panel", true)
+assert(reduced_curve[0] == 0 and reduced_curve[1] == 0 and reduced_curve[2] == 0,
+    "reduced-motion must be animation-free")
+make panel_curve := chroma["temper_motion_curve"]("panel", false)
+assert(panel_curve[0] >= 160 and panel_curve[0] <= 240,
+    "phi-derived panel timing must stay inside the existing motion contract")
+
+make geometry := chroma["forge_shell_geometry"]()
+assert(geometry[1] == 4 and geometry[4] == 44 and geometry[5] == 2,
+    "spacing, target and focus contracts drifted")
+
+make surface := chroma["bind_shell_surface"]("button", "dark", "focus",
+    dark_context, 0.85)
+assert(surface[0] == "ivhs.shell.surface.v1", "surface descriptor was not bound")
+assert(surface[4][0] == "ivhs.chromatic.tokens.v1", "component must bind its token basis")
+assert(surface[5][0][0] == "page", "component must carry semantic color roles")
+assert(chroma["bind_shell_surface"]("button", "light", "focus",
+    dark_context, 0.85)[0] == "ERR", "shell context theme mismatch must be rejected")
+assert(chroma["bind_shell_surface"]("system-tray", "dark", "normal",
+    dark_context, 0.5)[0] == "ERR", "unknown component must be rejected")
+assert(chroma["shell_state_transition_admissible"]("normal", "focus", false),
+    "keyboard focus transition missing")
+assert(chroma["shell_state_transition_admissible"]("loading", "success", true),
+    "loading completion transition missing")
+assert(not chroma["shell_state_transition_admissible"]("disabled", "pressed", false),
+    "disabled control cannot become pressed")
+assert(chroma["shell_state_transition_admissible"]("disabled", "normal", false),
+    "disabled state must be recoverable")
+assert(chroma["shell_state_transition_admissible"]("stale", "loading", false),
+    "stale state must permit refresh")
+assert(chroma["shell_state_transition_admissible"]("failed", "normal", true),
+    "failed state must permit recovery")
+assert(not chroma["shell_state_transition_admissible"]("unknown", "normal", false),
+    "unregistered states must be rejected")
+
+assert(size(chroma["shell_component_catalog"]()) == 11,
+    "shell catalog must cover all declared components")
+assert(size(chroma["shell_state_catalog"]()) == 15,
+    "shell catalog must expose the complete state set")
+assert(chroma["verify_shell_dag"](), "shell dependency graph must be acyclic")
+make profile := chroma["export_shell_descriptor"]("dark", dark_context)
+assert(profile[0] == "ivhs.shell.profile.v1", "host-neutral shell profile missing")
+assert(profile[2][0] == "ivhs.chromatic.tokens.v1", "shell profile must export canonical tokens")
+assert(profile[3][0][0] == "page", "shell profile must export semantic color roles")
+assert(chroma["export_shell_descriptor"]("light", dark_context)[0] == "ERR",
+    "profile must reject mismatched context theme")
+
+make certificate_a := chroma["export_chromatic_certificate"]("dark", dark_context)
+make certificate_b := chroma["export_chromatic_certificate"]("dark", dark_context)
+assert(certificate_a[0] == "ivhs.chromatic.certificate.v1", "certificate schema missing")
+assert(certificate_a[2] == certificate_b[2], "same seed and context must reproduce fingerprint")
+each check in certificate_a[3] {
+    assert(check[1], "certificate verification failed: " ++ check[0])
+}
+
+emit "KASKAD_IVHS_CHROMATIC_SHELL_V1:PASS"

@@ -1,0 +1,162 @@
+# Tier 13 / bio_link.
+# DAK interpretation: an application/runtime capsule is a bounded state container.
+# This policy models durable checkpoint and restore admission. It does not
+# transfer consciousness, operate biological tissue, drive neural implants,
+# or claim a physical capsule/cryogenic subsystem.
+#
+# Checkpoint record:
+# [snapshot_id, capsule_id, generation, schema_version, payload_bytes,
+#  digest, state, parent_generation, idempotency_key]
+
+export craft checkpoint_valid(checkpoint, payload_limit) {
+    when kind(checkpoint) != "list" or size(checkpoint) != 9 or payload_limit <= 0 {
+        yield false
+    }
+    when kind(checkpoint[0]) != "text" or checkpoint[0] == "" or size(checkpoint[0]) > 128 {
+        yield false
+    }
+    when kind(checkpoint[1]) != "text" or checkpoint[1] == "" or size(checkpoint[1]) > 128 {
+        yield false
+    }
+    when kind(checkpoint[2]) != "number" or checkpoint[2] <= 0 {
+        yield false
+    }
+    when kind(checkpoint[3]) != "number" or checkpoint[3] <= 0 {
+        yield false
+    }
+    when kind(checkpoint[4]) != "number" or checkpoint[4] <= 0 or checkpoint[4] > payload_limit {
+        yield false
+    }
+    when kind(checkpoint[5]) != "text" or size(checkpoint[5]) > 96 {
+        yield false
+    }
+    when checkpoint[6] != "pending" and checkpoint[6] != "prepared" and
+         checkpoint[6] != "committed" and checkpoint[6] != "quarantined" {
+        yield false
+    }
+    when kind(checkpoint[7]) != "number" or checkpoint[7] < 0 or checkpoint[7] >= checkpoint[2] {
+        yield false
+    }
+    when kind(checkpoint[8]) != "text" or checkpoint[8] == "" or size(checkpoint[8]) > 128 {
+        yield false
+    }
+    when checkpoint[6] != "pending" and checkpoint[5] == "" {
+        yield false
+    }
+    yield true
+}
+
+export craft prepare_checkpoint(
+    snapshot_id, capsule_id, generation, parent_generation,
+    schema_version, payload_bytes, payload_limit, current_generation, idempotency_key
+) {
+    when snapshot_id == "" or capsule_id == "" or idempotency_key == "" {
+        yield ["invalid-identity"]
+    }
+    when generation <= 0 or generation <= parent_generation or parent_generation < 0 {
+        yield ["invalid-generation"]
+    }
+    when parent_generation != current_generation {
+        yield ["generation-conflict"]
+    }
+    when schema_version <= 0 or payload_bytes <= 0 or payload_limit <= 0 {
+        yield ["invalid-payload-or-schema"]
+    }
+    when payload_bytes > payload_limit {
+        yield ["payload-limit"]
+    }
+    make checkpoint := [
+        snapshot_id, capsule_id, generation, schema_version, payload_bytes,
+        "", "pending", parent_generation, idempotency_key
+    ]
+    when not checkpoint_valid(checkpoint, payload_limit) {
+        yield ["invalid-checkpoint"]
+    }
+    yield ["ready-to-stage", checkpoint]
+}
+
+export craft checkpoint_stage_decision(checkpoint, payload_limit) {
+    when not checkpoint_valid(checkpoint, payload_limit) {
+        yield "deny-invalid-checkpoint"
+    }
+    when checkpoint[6] != "pending" {
+        yield "deny-invalid-checkpoint-state"
+    }
+    yield "write-payload-then-prepare-record"
+}
+
+export craft checkpoint_commit_decision(
+    checkpoint, payload_limit, payload_flushed,
+    metadata_flushed, digest_verified, signature_verified
+) {
+    when not checkpoint_valid(checkpoint, payload_limit) or checkpoint[6] != "prepared" {
+        yield "deny-invalid-prepared-checkpoint"
+    }
+    when not payload_flushed {
+        yield "retry-payload-flush"
+    }
+    when not metadata_flushed {
+        yield "retry-metadata-flush"
+    }
+    when not digest_verified {
+        yield "quarantine-digest-mismatch"
+    }
+    when not signature_verified {
+        yield "quarantine-signature-failure"
+    }
+    yield "persist-commit-marker"
+}
+
+export craft restore_decision(
+    checkpoint, payload_limit, target_schema,
+    current_generation, expected_generation,
+    digest_verified, signature_verified, capability_granted, provider_available
+) {
+    when not checkpoint_valid(checkpoint, payload_limit) {
+        yield "quarantine-invalid-checkpoint"
+    }
+    when checkpoint[6] != "committed" {
+        yield "deny-checkpoint-not-committed"
+    }
+    when not digest_verified or not signature_verified {
+        yield "quarantine-verification-failure"
+    }
+    when not provider_available {
+        yield "provider-unavailable"
+    }
+    when not capability_granted {
+        yield "deny-capability"
+    }
+    when target_schema <= 0 {
+        yield "deny-invalid-target-schema"
+    }
+    when checkpoint[3] != target_schema {
+        yield "migration-required"
+    }
+    when current_generation != expected_generation {
+        yield "generation-conflict"
+    }
+    when checkpoint[2] > current_generation {
+        yield "deny-future-checkpoint"
+    }
+    yield "restore-validated-checkpoint"
+}
+
+export craft migration_decision(source_schema, target_schema, migration_available, source_verified) {
+    when source_schema <= 0 or target_schema <= 0 {
+        yield "invalid-schema"
+    }
+    when not source_verified {
+        yield "quarantine-unverified-source"
+    }
+    when source_schema > target_schema {
+        yield "deny-schema-downgrade"
+    }
+    when source_schema == target_schema {
+        yield "no-migration-required"
+    }
+    when not migration_available {
+        yield "migration-required"
+    }
+    yield "create-new-versioned-restore-point"
+}

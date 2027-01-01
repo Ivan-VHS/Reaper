@@ -1,0 +1,20 @@
+# Reaper OpenAI MCP server — STDIO transport.
+# stdout is reserved for newline-delimited JSON-RPC responses.
+# Do not add emit/say logging except protocol responses.
+import "src/protocol.rpr" as protocol
+craft main() {
+    vary running := true
+    while running {
+        make line := ask("")
+        when size(line) == 0 {
+            change running := false
+        } otherwise {
+            make message := json_decode(line)
+            make response := protocol["handle_message"](message)
+            when response != nothing { say(json_encode(response)) }
+            when protocol["is_exit_notification"](message) { change running := false }
+        }
+    }
+    yield 0
+}
+main()

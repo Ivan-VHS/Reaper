@@ -1,0 +1,197 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tools/generate_windows_data.py
+# Target language: Reaper (.rpr)
+
+# Generate validated Windows host tables from Potreby's versioned data.
+#
+# fighters.v1.json is the canonical 29-fighter identity/tactical manifest.
+# The roster manifest selects fourteen original entries and defines fifteen
+# expansion entries; this generator reconciles both inputs before emitting one
+# 29-fighter table.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+craft cpp_string(value) {
+    yield ("L" + json["dumps"](value, true))
+}
+
+craft accent_value(value) {
+    if ((not isinstance(value, str)) or (len(value) != 7) or (not value["startswith"]("#"))) {
+        # py-stmt: raise ValueError(f'invalid fighter accent color: {value!r}')
+    }
+    yield int(value[slice_range(1, nothing)], 16)
+}
+
+craft collect_fighters(fighters_doc, roster_doc) {
+    make source_entries := fighters_doc["get"]("fighters")
+    make originals := roster_doc["get"]("original_fighters")
+    make additions := roster_doc["get"]("added_fighters")
+    if ((not isinstance(source_entries, list)) or (len(source_entries) != 29)) {
+        # py-stmt: raise ValueError('fighters.v1.json must contain exactly 29 canonical fighter records')
+    }
+    if ((not isinstance(originals, list)) or (len(originals) != 14)) {
+        # py-stmt: raise ValueError('fighter_roster_30.json must contain 14 original fighters')
+    }
+    if ((not isinstance(additions, list)) or (len(additions) != 15)) {
+        # py-stmt: raise ValueError('fighter_roster_30.json must contain 15 added fighters')
+    }
+    if (roster_doc["get"]("active_named_fighters") != 29) {
+        # py-stmt: raise ValueError('fighter_roster_30.json must declare exactly 29 active fighters')
+    }
+    make source_by_id := "{str(entry.get('id', '')).strip(): entry for entry in source_entries}"
+    make source_by_name := "{str(entry.get('display_name_en') or entry.get('name') or '').strip().casefold(): entry for entry in source_entries}"
+    if (("" in source_by_id) or (len(source_by_id) != len(source_entries))) {
+        # py-stmt: raise ValueError('fighter data contains missing or duplicate stable IDs')
+    }
+    if (("" in source_by_name) or (len(source_by_name) != len(source_entries))) {
+        # py-stmt: raise ValueError('fighter display names are missing or duplicated')
+    }
+    make roster_original_ids := "{str(entry.get('id', '')).strip() for entry in originals}"
+    if ((len(roster_original_ids) != 14) or (not roster_original_ids["issubset"](source_by_id))) {
+        # py-stmt: raise ValueError('the 14 original roster IDs must exist in fighters.v1.json')
+    }
+    make ordered := []
+    each roster_entry in originals {
+        vary fighter_id := str(roster_entry["get"]("id", ""))["strip"]()
+        make display_name := str((roster_entry["get"]("display_name") or roster_entry["get"]("name") or ""))["strip"]()
+        vary source := dict((source_by_id["get"](fighter_id) or source_by_name["get"](display_name["casefold"]()) or {}))
+        if (not source) {
+            # py-stmt: raise ValueError(f'{display_name}: original gameplay stats are missing')
+        }
+        # py-assign: source['display_name_en'] = display_name
+        vary _tmp_assign := display_name
+        # py-assign: source['portrait_index'] = int(source.get('portrait', {}).get('index', 0))
+        change _tmp_assign := int(source["get"]("portrait", {})["get"]("index", 0))
+        # py-assign: source['expanded_portrait'] = False
+        change _tmp_assign := false
+        make _ := ordered["append"](source)
+    }
+    each entry in additions {
+        vary fighter_id := str(entry["get"]("id", ""))["strip"]()
+        make name := str((entry["get"]("display_name") or entry["get"]("name") or ""))["strip"]()
+        vary source := source_by_id["get"](fighter_id)
+        if (source != nothing) {
+            change source := dict(source)
+            make tactical := source["get"]("native_tactical")
+            make portrait := source["get"]("portrait")
+            vary required_stats := ["hp", "punch", "kick", "speed_rating", "guard"]
+            if ((not isinstance(tactical, dict)) or any("(key not in tactical for key in required_stats)")) {
+                # py-stmt: raise ValueError(f'{name}: the expanded fighter gameplay stats are incomplete')
+            }
+            make expected_index := (int(entry["get"]("atlas_slot", 0)) - 1)
+            if (expected_index < 0) {
+                # py-stmt: raise ValueError(f'{name}: the expanded fighter atlas slot is invalid')
+            }
+            if ((not isinstance(portrait, dict)) or (portrait["get"]("atlas") != "assets/fighters/combat_pose_atlas.png")) {
+                # py-stmt: raise ValueError(f'{name}: the expanded fighter must use the generated combat-pose atlas')
+            }
+            make portrait_index := int(portrait["get"]("index", (-1)))
+            if (portrait_index != expected_index) {
+                # py-stmt: raise ValueError(f'{name}: expanded fighter atlas index does not match fighter_roster_30.json')
+            }
+            make roster_stats := [entry["hp"], entry["punch"], entry["kick"], entry["speed"], entry["guard"]]
+            vary source_stats := [tactical["hp"], tactical["punch"], tactical["kick"], tactical["speed_rating"], tactical["guard"]]
+            if (tuple(map(int, source_stats)) != tuple(map(int, roster_stats))) {
+                # py-stmt: raise ValueError(f'{name}: tactical stats differ between the stable-ID manifests')
+            }
+            # py-assign: source['display_name_en'] = str(source.get('display_name_en') or source.get('name') or name)
+            vary _tmp_assign := str((source["get"]("display_name_en") or source["get"]("name") or name))
+            # py-assign: source['portrait_index'] = portrait_index
+            vary _tmp_assign := portrait_index
+            # py-assign: source['expanded_portrait'] = True
+            vary _tmp_assign := true
+            make _ := ordered["append"](source)
+            continue
+        }
+        vary required_stats := ["hp", "punch", "kick", "speed", "guard"]
+        if ((not fighter_id) or (not name)) {
+            # py-stmt: raise ValueError('an added fighter is missing its id or display name')
+        }
+        if any("(key not in entry for key in required_stats)") {
+            # py-stmt: raise ValueError(f'{name}: the added-fighter roster stats are incomplete')
+        }
+        change source := source_by_id["get"](fighter_id)
+        if (source == nothing) {
+            # py-stmt: raise ValueError(f'{name}: added fighter is missing from fighters.v1.json')
+        }
+        make source_name := str((source["get"]("display_name_en") or source["get"]("name") or ""))["strip"]()
+        if (source_name["casefold"]() != name["casefold"]()) {
+            # py-stmt: raise ValueError(f'{name}: added-fighter identity differs between manifests')
+        }
+        vary source_stats := source["get"]("native_tactical")
+        make stat_pairs := [["hp", "hp"], ["punch", "punch"], ["kick", "kick"], ["speed", "speed_rating"], ["guard", "guard"]]
+        if ((not isinstance(source_stats, dict)) or any("(int(source_stats.get(source_key, -1)) != int(entry[roster_key]) for roster_key, source_key in stat_pairs)")) {
+            # py-stmt: raise ValueError(f'{name}: added-fighter tactical stats differ between manifests')
+        }
+        make _ := ordered["append"]({"id": fighter_id, "name": name, "display_name_en": name, "alias": entry["get"]("alias", ""), "archetype": entry["get"]("archetype", "balanced"), "identity_accent": entry["get"]("identity_accent", "#FFE600"), "portrait_index": (int(entry["get"]("atlas_slot", 1)) - 1), "expanded_portrait": true, "native_tactical": {"hp": entry["hp"], "punch": entry["punch"], "kick": entry["kick"], "speed_rating": entry["speed"], "guard": entry["guard"]}})
+    }
+    make ids := "[str(entry['id']) for entry in ordered]"
+    make names := "[str(entry.get('display_name_en') or entry.get('name') or '').strip() for entry in ordered]"
+    if ((len(set(ids)) != 29) or (len(set(names)) != 29) or any("(not name for name in names)")) {
+        # py-stmt: raise ValueError('the merged 29-fighter roster contains missing or duplicate identities')
+    }
+    yield ordered
+}
+
+craft build_header(fighters_doc, roster_doc, arenas_doc) {
+    make fighters := collect_fighters(fighters_doc, roster_doc)
+    make arenas := arenas_doc["get"]("arenas")
+    if ((not isinstance(arenas, list)) or (len(arenas) != 9)) {
+        # py-stmt: raise ValueError('arenas.v1.json must contain exactly 9 arenas')
+    }
+    make fighter_rows := []
+    each entry in fighters {
+        vary name := str((entry["get"]("display_name_en") or entry["get"]("name") or ""))["strip"]()
+        make tactical := entry["get"]("native_tactical")
+        if (not isinstance(tactical, dict)) {
+            # py-stmt: raise ValueError(f'{name}: native_tactical stats are required')
+        }
+        make values := [int(tactical["get"]("hp", 1000)), int(tactical["get"]("punch", 68)), int(tactical["get"]("kick", 82)), int(tactical["get"]("speed_rating", 7)), int(tactical["get"]("guard", 100))]
+        if (any("(value < 0 for value in values)") or (values[0] == 0)) {
+            # py-stmt: raise ValueError(f'{name}: combat stats are outside the supported range')
+        }
+        make alias := str((entry["get"]("alias") or ""))
+        make archetype := str((entry["get"]("archetype") or "balanced"))
+        make color := accent_value(entry["get"]("identity_accent", "#FFE600"))
+        make portrait_index := int(entry["get"]("portrait_index", 0))
+        make expanded_portrait := bool(entry["get"]("expanded_portrait", false))
+        if ((portrait_index < 0) or (portrait_index >= pick(expanded_portrait, 15, 16))) {
+            # py-stmt: raise ValueError(f'{name}: portrait atlas index is outside the supported range')
+        }
+        make _ := fighter_rows["append"]((("    {" + ", "["join"]([cpp_string(name), cpp_string(alias), cpp_string(archetype), str(portrait_index), pick(expanded_portrait, "true", "false"), "[str(value) for value in values]", "0x" ++ text(color) ++ "u"])) + "}"))
+    }
+    make arena_rows := []
+    make arena_ids := set()
+    each entry in arenas {
+        make arena_id := int(entry["get"]("id", 0))
+        vary name := str((entry["get"]("name_en") or ""))["strip"]()
+        if ((arena_id <= 0) or (arena_id in arena_ids) or (not name)) {
+            # py-stmt: raise ValueError('arena ids and English names must be unique and non-empty')
+        }
+        make _ := arena_ids["add"](arena_id)
+        make _ := arena_rows["append"]((("    {" + ", "["join"]([cpp_string(name), cpp_string(str((entry["get"]("theme") or "arcade"))), cpp_string(str((entry["get"]("signature_event") or "none")))])) + "}"))
+    }
+    yield (((("// Generated from the original gameplay data, 29-fighter roster and arena manifests.\n// Do not edit by hand; run tools/generate_windows_data.py.\n#pragma once\n\n#include <array>\n#include <cstdint>\n\nnamespace potreby::windows_host {\n\nstruct FighterEntry {\n    const wchar_t* name;\n    const wchar_t* alias;\n    const wchar_t* archetype;\n    int portrait_index;\n    bool expanded_portrait;\n    int max_health;\n    int hand_damage;\n    int foot_damage;\n    int movement_speed;\n    int guard_strength;\n    std::uint32_t accent;\n};\n\nstruct ArenaEntry {\n    const wchar_t* name;\n    const wchar_t* theme;\n    const wchar_t* signature_event;\n};\n\ninline constexpr std::array<FighterEntry, 29> kFighters{{\n" + ",\n"["join"](fighter_rows)) + "\n}};\n\ninline constexpr std::array<ArenaEntry, 9> kArenas{{\n") + ",\n"["join"](arena_rows)) + "\n}};\n\n} // namespace potreby::windows_host\n")
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--fighters", true, Path)
+    make _ := parser["add_argument"]("--roster", true, Path)
+    make _ := parser["add_argument"]("--arenas", true, Path)
+    make _ := parser["add_argument"]("--output", true, Path)
+    make args := parser["parse_args"]()
+    make fighters_doc := json["loads"](args["fighters"]["read_text"]("utf-8"))
+    make roster_doc := json["loads"](args["roster"]["read_text"]("utf-8"))
+    make arenas_doc := json["loads"](args["arenas"]["read_text"]("utf-8"))
+    make result := build_header(fighters_doc, roster_doc, arenas_doc)
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make _ := args["output"]["write_text"](result, "utf-8", "\n")
+    emit "Generated 29 fighters and 9 arenas: " ++ text(args["output"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,30 @@
+# Converted from Python: integrated/Reaper/editors/pygments/highlight_reaper.py
+# Target language: Reaper (.rpr)
+
+# Render Reaper source in the MORA terminal palette.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: from pygments import highlight
+# py-import: from pygments.formatters import Terminal256Formatter
+# py-import: from reaper_lexer import ReaperMoraDarkStyle, ReaperMoraLexer, ReaperMoraLightStyle
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("source", Path, "UTF-8 Reaper source file (.rpr or .most)")
+    make _ := parser["add_argument"]("--theme", ["dark", "light"], "dark")
+    make args := parser["parse_args"]()
+    # py-try
+    make source := args["source"]["read_text"]("utf-8")
+    # py-except OSError
+    make _ := parser["error"]("cannot read " ++ text(args["source"]) ++ ": " ++ text(error))
+    # py-except UnicodeError
+    make _ := parser["error"](text(args["source"]) ++ " is not valid UTF-8: " ++ text(error))
+    make selected_style := pick((args["theme"] == "light"), ReaperMoraLightStyle, ReaperMoraDarkStyle)
+    make _ := sys["stdout"]["write"](highlight(source, ReaperMoraLexer(), Terminal256Formatter(selected_style)))
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

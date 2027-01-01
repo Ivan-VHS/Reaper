@@ -1,0 +1,215 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_repository_layout.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync, realpathSync, statSync } from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make ROOT := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make REGISTRY_PATH := ".architecture/repository-layout.v1.json"
+make SCHEMA_PATH := "schemas/repository-layout.v1.schema.json"
+
+craft isRecord(value) {
+    yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft isInsideRoot(root, candidate) {
+    make relative := path.relative(root, candidate)
+    yield relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))
+}
+
+craft validateSchemaEnvelope(schema, layout) {
+    make errors := []
+    # mjs: if (!isRecord(schema) || schema.type !== "object" ||
+        # mjs: !isRecord(schema.properties) || !Array.isArray(schema.required)) {
+        yield ["repository layout schema has an invalid top-level object contract"]
+    }
+
+    # mjs: if (!schema.required.includes("entries") ||
+        # mjs: !schema.required.includes("planned_subsystems") ||
+        # mjs: !schema.required.includes("known_gaps")) {
+        # mjs: errors.push("repository layout schema omits a required registry section");
+    }
+    # mjs: if (schema.properties.schema?.const !== layout.schema ||
+        # mjs: schema.properties.version?.const !== layout.version ||
+        # mjs: schema.properties.repository?.const !== layout.repository) {
+        # mjs: errors.push("repository layout schema identity does not match the registry");
+    }
+    # mjs: if (schema.properties.entries?.type !== "array" ||
+        # mjs: schema.properties.entries?.items?.additionalProperties !== false) {
+        # mjs: errors.push("repository layout schema must define closed entry objects");
+    }
+    # mjs: if (schema.properties.planned_subsystems?.items?.properties?.status?.const !== "planned") {
+        # mjs: errors.push("planned subsystem schema must require the planned status");
+    }
+    yield errors
+}
+
+craft validateRepositoryLayout(layout, options) {
+    make root := path.resolve(options.root ?? ROOT)
+    make schema := options.schema
+    make errors := []
+
+    # mjs: if (!isRecord(layout)) return ["repository layout registry must be a JSON object"];
+    # mjs: if (layout.schema !== "DAK.repository-layout.v1") {
+        # mjs: errors.push("unsupported repository layout schema identifier");
+    }
+    # mjs: if (layout.version !== 1) errors.push("repository layout version must be 1");
+    # mjs: if (layout.repository !== "Ivan-VHS/DAK") {
+        # mjs: errors.push("repository identity must be Ivan-VHS/DAK");
+    }
+    # mjs: if (layout.schema_ref !== "../schemas/repository-layout.v1.schema.json") {
+        # mjs: errors.push("schema_ref must identify the canonical repository-layout schema");
+    }
+    # mjs: if (typeof layout.profile_version !== "string" ||
+        # mjs: !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(layout.profile_version)) {
+        # mjs: errors.push("profile_version must use semantic version syntax");
+    }
+    # mjs: if (!Array.isArray(layout.entries) || !Array.isArray(layout.planned_subsystems) ||
+        # mjs: !Array.isArray(layout.known_gaps)) {
+        # mjs: errors.push("entries, planned_subsystems and known_gaps must be arrays");
+        yield errors
+    }
+
+    # mjs: if (schema !== undefined) errors.push(...validateSchemaEnvelope(schema, layout));
+
+    make ids := new Set()
+    make paths := new Set()
+
+    # mjs: for (const [index, entry] of layout.entries.entries()) {
+        make label := `entries[${index}]`
+        # mjs: if (!isRecord(entry)) {
+            # mjs: errors.push(`${label} must be an object`);
+            # mjs: continue;
+        }
+
+        make requiredFields := ["id", "path", "kind", "layer", "owner", "state", "required", "purpose"]
+        # mjs: for (const field of requiredFields) {
+            # mjs: if (!(field in entry)) errors.push(`${label} is missing ${field}`);
+        }
+        # mjs: if (typeof entry.id !== "string" || !/^[a-z0-9][a-z0-9._-]*$/.test(entry.id)) {
+            # mjs: errors.push(`${label}.id is not a stable lowercase identifier`);
+        # mjs: } else if (ids.has(entry.id)) {
+            # mjs: errors.push(`${label} duplicates id ${entry.id}`);
+        # mjs: } else {
+            # mjs: ids.add(entry.id);
+        }
+
+        # mjs: if (typeof entry.path !== "string" || entry.path.length === 0 ||
+            # mjs: entry.path.startsWith("/") || entry.path.includes("\\") ||
+            # mjs: entry.path.split("/").some(part => part === "" || part === "." || part === "..")) {
+            # mjs: errors.push(`${label}.path must be a normalized repository-relative path`);
+            # mjs: continue;
+        }
+        # mjs: if (paths.has(entry.path)) errors.push(`${label} duplicates path ${entry.path}`);
+        # mjs: paths.add(entry.path);
+
+        # mjs: if (!["file", "directory"].includes(entry.kind)) {
+            # mjs: errors.push(`${label}.kind must be file or directory`);
+            # mjs: continue;
+        }
+        # mjs: if (!["present", "partial"].includes(entry.state)) {
+            # mjs: errors.push(`${label}.state must be present or partial; planned paths belong in planned_subsystems`);
+        }
+        # mjs: if (typeof entry.required !== "boolean" || typeof entry.layer !== "string" ||
+            # mjs: typeof entry.owner !== "string" || typeof entry.purpose !== "string" ||
+            # mjs: entry.layer.length === 0 || entry.owner.length === 0 || entry.purpose.length === 0) {
+            # mjs: errors.push(`${label} contains invalid ownership, layer, purpose or required metadata`);
+        }
+
+        make absolutePath := path.resolve(root, entry.path)
+        # mjs: if (!isInsideRoot(root, absolutePath)) {
+            # mjs: errors.push(`${label}.path escapes the repository root`);
+            # mjs: continue;
+        }
+
+        # mjs: let info;
+        # mjs: try {
+            # mjs: info = statSync(absolutePath);
+        # mjs: } catch {
+            # mjs: if (entry.required === true) errors.push(`required path is missing: ${entry.path}`);
+            # mjs: continue;
+        }
+
+        # mjs: try {
+            make realPath := realpathSync(absolutePath)
+            # mjs: if (!isInsideRoot(root, realPath)) {
+                # mjs: errors.push(`path resolves outside the repository root: ${entry.path}`);
+                # mjs: continue;
+            }
+        # mjs: } catch {
+            # mjs: errors.push(`path cannot be resolved safely: ${entry.path}`);
+            # mjs: continue;
+        }
+
+        # mjs: if (entry.kind === "file" && !info.isFile()) {
+            # mjs: errors.push(`expected a file: ${entry.path}`);
+        }
+        # mjs: if (entry.kind === "directory" && !info.isDirectory()) {
+            # mjs: errors.push(`expected a directory: ${entry.path}`);
+        }
+    }
+
+    # mjs: for (const [index, item] of layout.planned_subsystems.entries()) {
+        make label := `planned_subsystems[${index}]`
+        # mjs: if (!isRecord(item) || typeof item.id !== "string" ||
+            # mjs: typeof item.layer !== "string" || item.status !== "planned" ||
+            # mjs: !Array.isArray(item.blocked_by) || item.blocked_by.length === 0 ||
+            # mjs: typeof item.acceptance !== "string" || item.acceptance.length === 0) {
+            # mjs: errors.push(`${label} must declare an id, layer, planned status, blockers and acceptance evidence`);
+            # mjs: continue;
+        }
+        # mjs: if (ids.has(item.id)) errors.push(`${label} duplicates id ${item.id}`);
+        # mjs: ids.add(item.id);
+    }
+
+    # mjs: for (const [index, gap] of layout.known_gaps.entries()) {
+        make label := `known_gaps[${index}]`
+        # mjs: if (!isRecord(gap) || typeof gap.id !== "string" ||
+            # mjs: !["owner-decision-required", "remote-settings-unverified"].includes(gap.status) ||
+            # mjs: typeof gap.description !== "string" || gap.description.length === 0) {
+            # mjs: errors.push(`${label} must have a stable id, recognized status and description`);
+        }
+    }
+
+    yield errors
+}
+
+craft loadRepositoryLayout(root) {
+    make layoutPath := path.join(root, REGISTRY_PATH)
+    make schemaPath := path.join(root, SCHEMA_PATH)
+    make layout := JSON.parse(readFileSync(layoutPath, "utf8"))
+    make schema := JSON.parse(readFileSync(schemaPath, "utf8"))
+    yield { layout, schema }
+}
+
+craft main() {
+    # mjs: let loaded;
+    # mjs: try {
+        # mjs: loaded = loadRepositoryLayout(ROOT);
+    # mjs: } catch (error) {
+        # mjs: process.stderr.write(`repository layout: could not load registry/schema: ${error.message}\n`);
+        # mjs: process.exitCode = 1;
+        yield nothing
+    }
+
+    make errors := validateRepositoryLayout(loaded.layout, {
+        # mjs: root: ROOT,
+        # mjs: schema: loaded.schema
+    # mjs: });
+    # mjs: if (errors.length > 0) {
+        # mjs: for (const error of errors) process.stderr.write(`ERROR: ${error}\n`);
+        # mjs: process.exitCode = 1;
+        yield nothing
+    }
+
+    # mjs: process.stdout.write(
+        # mjs: `Validated ${loaded.layout.entries.length} repository paths, ` +
+        # mjs: `${loaded.layout.planned_subsystems.length} planned subsystem gates and ` +
+        # mjs: `${loaded.layout.known_gaps.length} tracked governance gaps.\n`
+    # mjs: );
+}
+
+# mjs: if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    # mjs: main();
+}

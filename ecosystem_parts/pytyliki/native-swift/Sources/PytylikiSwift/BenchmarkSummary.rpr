@@ -1,0 +1,104 @@
+# Converted from Swift: native-swift/Sources/PytylikiSwift/BenchmarkSummary.swift
+# Target language: Reaper (.rpr)
+
+# swift: import Foundation
+# swift: import PytylikiCore
+
+# swift: public enum BenchmarkSummaryError: Error, Equatable {
+    # swift: case emptySampleSet
+    # swift: case invalidSampleCount
+    # swift: case nonFiniteSample(Int)
+    # swift: case negativeSample(Int)
+    # swift: case nonFiniteMetric(String)
+    # swift: case negativeMetric(String)
+    # swift: case inconsistentRange
+    # swift: case inconsistentPercentiles
+    # swift: case meanOutsideRange
+    # swift: case cAnalysisFailed
+}
+
+# / A safe Swift projection of the statistics emitted by the C11 benchmark core.
+# / This model validates evidence; it never starts a benchmark or probes hardware.
+# swift: public struct BenchmarkSummary: Codable, Equatable, Sendable {
+    # swift: public let sampleCount: Int
+    # swift: public let minimum: Double
+    # swift: public let maximum: Double
+    # swift: public let mean: Double
+    # swift: public let median: Double
+    # swift: public let p90: Double
+    # swift: public let p95: Double
+    # swift: public let p99: Double
+    # swift: public let sampleStandardDeviation: Double
+    # swift: public let coefficientOfVariation: Double
+    # swift: public let medianAbsoluteDeviation: Double
+
+    # swift: enum CodingKeys: String, CodingKey {
+        # swift: case sampleCount = "sample_count"
+        # swift: case minimum, maximum, mean, median, p90, p95, p99
+        # swift: case sampleStandardDeviation = "sample_standard_deviation"
+        # swift: case coefficientOfVariation = "coefficient_of_variation"
+        # swift: case medianAbsoluteDeviation = "median_absolute_deviation"
+    }
+
+    craft validate() {
+        # swift: guard sampleCount > 0, sampleCount <= 100_000 else {
+            # swift: throw BenchmarkSummaryError.invalidSampleCount
+        }
+
+        vary metrics := [
+            # swift: ("minimum", minimum), ("maximum", maximum), ("mean", mean),
+            # swift: ("median", median), ("p90", p90), ("p95", p95), ("p99", p99),
+            # swift: ("sample_standard_deviation", sampleStandardDeviation),
+            # swift: ("coefficient_of_variation", coefficientOfVariation),
+            # swift: ("median_absolute_deviation", medianAbsoluteDeviation)
+        # swift: ]
+        # swift: for (name, value) in metrics where !value.isFinite {
+            # swift: throw BenchmarkSummaryError.nonFiniteMetric(name)
+        }
+        # swift: for (name, value) in metrics where value < 0 {
+            # swift: throw BenchmarkSummaryError.negativeMetric(name)
+        }
+
+        # swift: guard minimum <= median, median <= maximum, minimum <= maximum else {
+            # swift: throw BenchmarkSummaryError.inconsistentRange
+        }
+        # swift: guard median <= p90, p90 <= p95, p95 <= p99, p99 <= maximum else {
+            # swift: throw BenchmarkSummaryError.inconsistentPercentiles
+        }
+        # swift: guard mean >= minimum, mean <= maximum else {
+            # swift: throw BenchmarkSummaryError.meanOutsideRange
+        }
+    }
+
+    # / Uses the exact C11 benchmark core for analysis, then validates the returned evidence.
+    craft analyze(samples) {
+        # swift: guard !samples.isEmpty else { throw BenchmarkSummaryError.emptySampleSet }
+        # swift: guard samples.count <= 100_000 else { throw BenchmarkSummaryError.invalidSampleCount }
+        # swift: for (index, sample) in samples.enumerated() {
+            # swift: guard sample.isFinite else { throw BenchmarkSummaryError.nonFiniteSample(index) }
+            # swift: guard sample >= 0 else { throw BenchmarkSummaryError.negativeSample(index) }
+        }
+
+        vary native := PytylikiBenchmarkStats()
+        vary status := samples.withUnsafeBufferPointer { buffer in
+            # swift: pytyliki_benchmark_analyze(buffer.baseAddress, buffer.count, &native)
+        }
+        # swift: guard status == 0 else { throw BenchmarkSummaryError.cAnalysisFailed }
+
+        vary summary := Self(
+            # swift: sampleCount: Int(native.sample_count), minimum: native.minimum, maximum: native.maximum,
+            # swift: mean: native.mean, median: native.median, p90: native.p90, p95: native.p95, p99: native.p99,
+            # swift: sampleStandardDeviation: native.sample_standard_deviation,
+            # swift: coefficientOfVariation: native.coefficient_of_variation,
+            # swift: medianAbsoluteDeviation: native.median_absolute_deviation
+        # swift: )
+        # swift: try summary.validate()
+        yield summary
+    }
+
+    craft decodeValidated(from) {
+        vary value := try JSONDecoder().decode(Self.self, from: data)
+        # swift: try value.validate()
+        yield value
+    }
+}

@@ -1,0 +1,105 @@
+# Converted from Python: tests/test_offline_build.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: import tools.build_offline as build_offline
+# class OfflineBuildTests(unittest.TestCase)
+craft OfflineBuildTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.dist = self.root / 'dist'
+    change _tmp_assign := (self["root"] / "dist")
+    # py-assign: self.site = self.dist / 'offline'
+    change _tmp_assign := (self["dist"] / "offline")
+    # py-assign: self.archive = self.dist / 'kungen-offline.zip'
+    change _tmp_assign := (self["dist"] / "kungen-offline.zip")
+    make _ := self["dist"]["mkdir"]()
+    make _ := (self["root"] / "mkdocs.yml")["write_text"]("site_name: test\n", "utf-8")
+    # py-assign: self.patches = [patch.object(build_offline, 'ROOT', self.root), patch.object(build_offline, 'DIST', self.dist), patch.object(build_offline, 'OFFLINE_SITE', self.site), patch.object(build_offline, 'ARCHIVE', self.archive), patch.object(build_offline, 'STAGING_SITE', self.dist / '.offline-staging'), patch.object(build_offline, 'STAGING_ARCHIVE', self.dist / '.kungen-offline.zip.tmp'), patch.object(build_offline, 'BACKUP_SITE', self.dist / '.offline-previous'), patch.object(build_offline, 'BACKUP_ARCHIVE', self.dist / '.kungen-offline.zip.previous'), patch.object(build_offline, 'PUBLISH_IN_PROGRESS', self.dist / '.offline-publish-in-progress'), patch.object(build_offline, 'PUBLISH_COMPLETE', self.dist / '.offline-publish-complete')]
+    change _tmp_assign := [patch["object"](build_offline, "ROOT", self["root"]), patch["object"](build_offline, "DIST", self["dist"]), patch["object"](build_offline, "OFFLINE_SITE", self["site"]), patch["object"](build_offline, "ARCHIVE", self["archive"]), patch["object"](build_offline, "STAGING_SITE", (self["dist"] / ".offline-staging")), patch["object"](build_offline, "STAGING_ARCHIVE", (self["dist"] / ".kungen-offline.zip.tmp")), patch["object"](build_offline, "BACKUP_SITE", (self["dist"] / ".offline-previous")), patch["object"](build_offline, "BACKUP_ARCHIVE", (self["dist"] / ".kungen-offline.zip.previous")), patch["object"](build_offline, "PUBLISH_IN_PROGRESS", (self["dist"] / ".offline-publish-in-progress")), patch["object"](build_offline, "PUBLISH_COMPLETE", (self["dist"] / ".offline-publish-complete"))]
+    each item in self["patches"] {
+        make _ := item["start"]()
+    }
+}
+
+craft OfflineBuildTests__tearDown(self) {
+    each item in reversed(self["patches"]) {
+        make _ := item["stop"]()
+    }
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft OfflineBuildTests___fake_build(self, command) {
+    make site_dir := Path(command[(command["index"]("--site-dir") + 1)])
+    make _ := site_dir["mkdir"](true, true)
+    make _ := (site_dir / "index.html")["write_text"]("<h1>new handbook</h1>", "utf-8")
+    yield subprocess["CompletedProcess"](command, 0)
+}
+
+craft OfflineBuildTests__test_failed_build_preserves_last_known_good_outputs(self) {
+    make _ := self["site"]["mkdir"]()
+    make _ := (self["site"] / "index.html")["write_text"]("<h1>previous</h1>", "utf-8")
+    # py-with: zipfile.ZipFile(self.archive, 'w')
+    make _ := output["writestr"]("index.html", "<h1>previous</h1>")
+    make previous_archive := self["archive"]["read_bytes"]()
+    # py-with: patch.object(build_offline.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, ['mkdocs']))
+    # py-with: self.assertRaises(subprocess.CalledProcessError)
+    make _ := build_offline["main"]()
+    make _ := self["assertEqual"]((self["site"] / "index.html")["read_text"]("utf-8"), "<h1>previous</h1>")
+    make _ := self["assertEqual"](self["archive"]["read_bytes"](), previous_archive)
+}
+
+craft OfflineBuildTests__test_interrupted_publish_restores_previous_site_and_archive(self) {
+    make backup_site := (self["dist"] / ".offline-previous")
+    make backup_archive := (self["dist"] / ".kungen-offline.zip.previous")
+    make _ := self["site"]["mkdir"]()
+    make _ := (self["site"] / "index.html")["write_text"]("<h1>incomplete</h1>", "utf-8")
+    make _ := backup_site["mkdir"]()
+    make _ := (backup_site / "index.html")["write_text"]("<h1>previous</h1>", "utf-8")
+    make _ := self["archive"]["write_bytes"]("b'incomplete archive'")
+    make _ := backup_archive["write_bytes"]("b'previous archive'")
+    make _ := (self["dist"] / ".offline-publish-in-progress")["write_text"]("{\"site_existed\": true, \"archive_existed\": true}", "utf-8")
+    # py-with: patch.object(build_offline.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, ['mkdocs']))
+    # py-with: self.assertRaises(subprocess.CalledProcessError)
+    make _ := build_offline["main"]()
+    make _ := self["assertEqual"]((self["site"] / "index.html")["read_text"]("utf-8"), "<h1>previous</h1>")
+    make _ := self["assertEqual"](self["archive"]["read_bytes"](), "b'previous archive'")
+    make _ := self["assertFalse"]((self["dist"] / ".offline-publish-in-progress")["exists"]())
+}
+
+craft OfflineBuildTests__test_recovery_keeps_old_archive_if_its_backup_move_never_started(self) {
+    make backup_site := (self["dist"] / ".offline-previous")
+    make _ := self["site"]["mkdir"]()
+    make _ := (self["site"] / "index.html")["write_text"]("<h1>incomplete</h1>", "utf-8")
+    make _ := backup_site["mkdir"]()
+    make _ := (backup_site / "index.html")["write_text"]("<h1>previous</h1>", "utf-8")
+    make _ := self["archive"]["write_bytes"]("b'last known good archive'")
+    make _ := (self["dist"] / ".offline-publish-in-progress")["write_text"]("{\"site_existed\": true, \"archive_existed\": true}", "utf-8")
+    make _ := build_offline["recover_interrupted_publication"]()
+    make _ := self["assertEqual"]((self["site"] / "index.html")["read_text"]("utf-8"), "<h1>previous</h1>")
+    make _ := self["assertEqual"](self["archive"]["read_bytes"](), "b'last known good archive'")
+}
+
+craft OfflineBuildTests__test_success_publishes_site_and_archive_from_staging(self) {
+    make _ := self["site"]["mkdir"]()
+    make _ := (self["site"] / "index.html")["write_text"]("<h1>previous</h1>", "utf-8")
+    # py-with: patch.object(build_offline.subprocess, 'run', side_effect=self._fake_build)
+    make _ := self["assertEqual"](build_offline["main"](), 0)
+    make _ := self["assertEqual"]((self["site"] / "index.html")["read_text"]("utf-8"), "<h1>new handbook</h1>")
+    make _ := self["assertTrue"](self["archive"]["is_file"]())
+    # py-with: zipfile.ZipFile(self.archive)
+    make _ := self["assertEqual"](result["read"]("index.html")["decode"]("utf-8"), "<h1>new handbook</h1>")
+    make _ := self["assertFalse"]((self["dist"] / ".offline-staging")["exists"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,47 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_native_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import os
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.cli import main
+# py-import: from reaper.native_compiler import NativeToolchainError, find_c_compiler
+# class NativeCompilerCliTests(unittest.TestCase)
+craft NativeCompilerCliTests__test_emit_c_writes_source_file(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-cli-')
+    make source := (Path(folder) / "program.rpr")
+    make c_file := (Path(folder) / "program.c")
+    make _ := source["write_text"]("emit 2 + 3\n", "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make result := main([str(source), "--emit-c", str(c_file)])
+    make _ := self["assertEqual"](result, 0, output["getvalue"]())
+    make _ := self["assertIn"]("int main(void)", c_file["read_text"]("utf-8"))
+}
+
+craft NativeCompilerCliTests__test_native_flag_builds_executable(self) {
+    # py-try
+    make _ := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-cli-')
+    make source := (Path(folder) / "program.rpr")
+    make executable := (Path(folder) / pick((os["name"] == "nt"), "program.exe", "program"))
+    make _ := source["write_text"]("emit 2 + 3\n", "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make result := main([str(source), "--native", str(executable)])
+    make _ := self["assertEqual"](result, 0, output["getvalue"]())
+    make run := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](run["returncode"], 0, run["stderr"])
+    make _ := self["assertEqual"](run["stdout"], "5\n")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

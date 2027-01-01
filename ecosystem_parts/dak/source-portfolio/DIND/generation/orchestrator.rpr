@@ -1,0 +1,111 @@
+import "brief.rpr" as brief
+import "director.rpr" as director
+import "story_plan.rpr" as story
+import "model_router.rpr" as router
+import "audio_plan.rpr" as audio
+import "provider_abi.rpr" as provider
+import "host_bridge.rpr" as host_bridge
+
+export craft generation_preflight(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id) {
+    when not brief.video_brief_valid(video_brief) {
+        yield ["error", "DIND-GEN-0101", "Video brief validation failed.", []]
+    }
+    when not story.story_plan_valid(video_brief, story_plan_value, shots) {
+        yield ["error", "DIND-GEN-0102", "Scene and shot plan is invalid, out of range, overlapping or unordered.", []]
+    }
+    when not audio.audio_plan_valid(video_brief, audio_plan) {
+        yield ["error", "DIND-GEN-0103", "Audio and subtitle plan does not match the video brief.", []]
+    }
+    make selected := router.resolve_model(models, video_brief, preferred_model_id)
+    when selected[0] != "ok" { yield selected }
+    when not provider.provider_is_qualified(providers, selected[1][1]) {
+        yield ["error", "DIND-GEN-0104", "The selected model provider is not qualified or configured.", [selected[1][1]]]
+    }
+    when not provider.provider_supports(providers, selected[1][1], video_brief[5]) {
+        yield ["error", "DIND-GEN-0105", "Provider does not declare the requested video generation mode.", [selected[1][1], video_brief[5]]]
+    }
+    when video_brief[13] != "none" and not provider.provider_any_supports(providers, "audio-generation") {
+        yield ["error", "DIND-GEN-0106", "Audio generation is requested but no qualified audio provider is registered.", []]
+    }
+    yield ["ok", [
+        "plan-ready-backend-required",
+        selected[1][0],
+        selected[1][1],
+        len(shots),
+        len(story_plan_value[2]),
+        video_brief[6],
+        "host-dispatch-required"
+    ]]
+}
+
+export craft generation_package(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id) {
+    make preflight := generation_preflight(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id)
+    when preflight[0] != "ok" { yield preflight }
+    yield ["ok", [
+        "dind.video-generation-package.v1",
+        video_brief[1],
+        preflight[1][1],
+        preflight[1][2],
+        story_plan_value,
+        shots,
+        audio_plan,
+        "prepared",
+        "provider-host-required"
+    ]]
+}
+
+
+export craft generation_host_manifest(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id, request_id, output_path, output_format) {
+    when not brief.video_brief_valid(video_brief) {
+        yield ["error", "DIND-GEN-0201", "Video brief validation failed.", []]
+    }
+    when kind(shots) != "list" {
+        yield ["error", "DIND-GEN-0202", "Shot list must be a list.", []]
+    }
+    when len(shots) > 0 and not story.story_plan_valid(video_brief, story_plan_value, shots) {
+        yield ["error", "DIND-GEN-0203", "Scene and shot plan is invalid, out of range, overlapping or unordered.", []]
+    }
+    when len(shots) == 0 and video_brief[5] != "text-to-video" and video_brief[5] != "script-to-video" and video_brief[5] != "image-to-video" and video_brief[5] != "video-to-video" and video_brief[5] != "reference-guided" and video_brief[5] != "frame-animation" and video_brief[5] != "keyframe-animation" {
+        yield ["error", "DIND-GEN-0204", "Automatic shot planning is unavailable for this input mode.", [video_brief[5]]]
+    }
+    when not audio.audio_plan_valid(video_brief, audio_plan) {
+        yield ["error", "DIND-GEN-0205", "Audio and subtitle plan is invalid.", []]
+    }
+    make selected := router.resolve_model(models, video_brief, preferred_model_id)
+    when selected[0] != "ok" { yield selected }
+    when not provider.provider_is_qualified(providers, selected[1][1]) {
+        yield ["error", "DIND-GEN-0206", "The selected model provider is not qualified or configured.", [selected[1][1]]]
+    }
+    when not provider.provider_supports(providers, selected[1][1], video_brief[5]) {
+        yield ["error", "DIND-GEN-0207", "Provider does not declare the requested generation mode.", [selected[1][1], video_brief[5]]]
+    }
+    when len(shots) == 0 and video_brief[5] == "text-to-video" and not provider.provider_any_supports(providers, "video.storyboard_planning") {
+        yield ["error", "DIND-GEN-0209", "Automatic storyboard planning is requested but no qualified storyboard provider is registered.", []]
+    }
+    when video_brief[13] != "none" and not provider.provider_any_supports(providers, "audio-generation") {
+        yield ["error", "DIND-GEN-0208", "Audio generation is requested but no qualified audio provider is registered.", []]
+    }
+    make manifest := host_bridge.host_job_manifest(video_brief, shots, selected[1], audio_plan, request_id, output_path, output_format)
+    when manifest[0] != "ok" { yield manifest }
+    yield ["ok", manifest[1]]
+}
+
+export craft generation_runtime_state() {
+    yield [
+        ["prompt-brief-validation", "contract"],
+        ["semantic-prompt-decomposition", "backend-required"],
+        ["scene-and-shot-plan-validation", "contract"],
+        ["model-capability-routing", "contract"],
+        ["reference-continuity-policy", "contract"],
+        ["audio-and-subtitle-planning", "contract"],
+        ["dependency-ordered-generation-job-graph", "contract"],
+        ["video-model-inference", "backend-required"],
+        ["voice-music-effects-generation", "backend-required"],
+        ["job-dispatch-poll-cancel-retry-and-download", "backend-required"],
+        ["generated-media-ingest-final-render-and-encode", "backend-required"]
+    ]
+}
+
+export craft generation_dispatch_boundary() {
+    yield ["backend-required", "This Reaper package prepares validated generation work. A semantic prompt planner, qualified local or remote inference adapters, credentials, worker lifecycle and media transfer host are still required for actual generation."]
+}

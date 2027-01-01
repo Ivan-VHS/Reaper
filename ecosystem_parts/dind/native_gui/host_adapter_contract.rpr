@@ -1,0 +1,51 @@
+# Reaper RGUI host ABI qualification checklist.
+# DIND now also contains a standalone Win32/GDI animation shell in
+# animation_app_win32.c; this file tracks the separate Reaper RGUI FFI adapter.
+export craft adapter_requirements() {
+    yield [
+        ["ABI", "Reaper RGUI_NATIVE_HOST_ABI_V1 == 1"],
+        ["surface", "create_surface and destroy_surface use host-owned surface handles"],
+        ["render", "begin_frame, draw_component and present preserve RGUI paint order"],
+        ["input", "poll_event emits bounded, sequenced, surface-scoped events"],
+        ["dispatch", "dispatch_action accepts only registered action IDs from the DIND manifest"],
+        ["animation-panel", "Render the ten primary native menu buttons from native_gui/scene.rpr; each menu routes the full 50-action catalog."],
+        ["animation-dispatch", "Validate dind.animation-command.v1 and route only the declared capability for its action ID."],
+        ["playback", "Forward/reverse playback, frame stepping, loop bounds and rational FPS pacing use integer frame positions."],
+        ["onion-skin", "Previous/next drawing counts, opacity limits, tint selection and enabled state update the frame viewer."],
+        ["drawing", "Pencil, antialiased brush, eraser, fill, line/Bezier, rectangle, lasso, move and rotate operate on a native raster surface."],
+        ["layers", "Layer add/delete/merge, visibility, lock, alpha lock, blend mode and groups mutate project state and create undo records."],
+        ["history", "Every destructive edit is undoable; redo is invalidated after a new branch of edits."],
+        ["repeat", "Press/release repeat is bounded, begins after its declared delay and stops on release, focus loss, close or failure."],
+        ["export", "Sequence/video exports return queued/completed status with job IDs, paths, checksums and probe evidence."],
+        ["display", "Explicit display capability required; no display-mode writes"],
+        ["accessibility", "Accessible names and keyboard focus must reach platform accessibility APIs"],
+        ["DPI", "Logical-pixel geometry is mapped to current monitor scale"],
+        ["lifecycle", "Window close, host failure and revoked capability release all surfaces"],
+        ["security", "No arbitrary command execution, path mutation or credential export"]
+    ]
+}
+
+export craft adapter_qualification_gates() {
+    yield [
+        ["G0", "Adapter library is signed/trusted and loaded only after explicit operator path selection."],
+        ["G1", "RGUI host ABI and capability validation pass."],
+        ["G2", "Window create/close, render and failure cleanup pass on target OS."],
+        ["G3", "Pointer, keyboard, focus, resize, DPI and accessibility tests pass."],
+        ["G4", "All 50 animation actions map to DIND's declared command and capability catalogues."],
+        ["G5", "Raster tools, layer composition, undo/redo and playback pass deterministic tests."],
+        ["G6", "Frame stepping and repeat lifecycle pass frame-pacing and focus-loss tests."],
+        ["G7", "Sequence/video export returns verified output evidence and passes media probes."]
+    ]
+}
+
+export craft adapter_present_in_repository() {
+    yield false
+}
+
+export craft native_animation_shell_present() {
+    yield true
+}
+
+export craft adapter_readiness() {
+    yield ["rgui-ffi-adapter-external", "The standalone Win32/GDI StopMotion executable and C17 raster core are in DIND. The separate Reaper RGUI FFI adapter is still not installed or linked into that shell."]
+}

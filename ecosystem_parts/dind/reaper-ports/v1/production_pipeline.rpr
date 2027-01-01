@@ -1,0 +1,40 @@
+# Provider-neutral media plans. Rendering and model inference are host operations.
+export craft frame_rate_supported(fps) {
+    yield fps == 24 or fps == 25 or fps == 30 or fps == 48 or fps == 50 or fps == 60 or fps == 120
+}
+export craft frame_size_valid(width, height, pixel_limit) {
+    when width < 16 or height < 16 or pixel_limit < 256 { yield false }
+    yield width * height <= pixel_limit
+}
+export craft chunk_count(frame_count, max_frames) {
+    when frame_count < 1 or max_frames < 1 { yield 0 }
+    yield (frame_count + max_frames - 1) // max_frames
+}
+export craft timeline_order_valid(previous_end_frame, next_start_frame) {
+    yield previous_end_frame >= 0 and previous_end_frame <= next_start_frame and next_start_frame >= 0
+}
+export craft job_transition_allowed(current, next) {
+    when current == "queued" { yield next == "approved" or next == "cancelled" }
+    otherwise {
+        when current == "approved" { yield next == "running" or next == "cancelled" }
+        otherwise {
+            when current == "running" { yield next == "paused" or next == "failed" or next == "rendered" }
+            otherwise {
+                when current == "paused" { yield next == "running" or next == "cancelled" }
+                otherwise {
+                    when current == "rendered" { yield next == "qc-passed" or next == "qc-failed" }
+                    otherwise { yield false }
+                }
+            }
+        }
+    }
+}
+export craft render_dispatch_allowed(plan_valid, provider_ready, user_approved, resource_budget_ok) {
+    yield plan_valid == true and provider_ready == true and user_approved == true and resource_budget_ok == true
+}
+export craft delivery_ready(artifact_present, checksum_valid, picture_qc, audio_qc, metadata_valid) {
+    yield artifact_present == true and checksum_valid == true and picture_qc == true and audio_qc == true and metadata_valid == true
+}
+export craft master_claim_allowed(delivery_ready_flag, host_receipt_present) {
+    yield delivery_ready_flag == true and host_receipt_present == true
+}

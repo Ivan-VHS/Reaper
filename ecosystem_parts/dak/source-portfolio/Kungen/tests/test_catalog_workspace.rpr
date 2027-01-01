@@ -1,0 +1,55 @@
+# Converted from Python: source-portfolio/Kungen/tests/test_catalog_workspace.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.catalog_workspace import CatalogWorkspaceError, build_catalog_workspace, build_catalog_workspace_from_inputs, load_catalog_inputs
+make PROJECT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class CatalogWorkspaceTests(unittest.TestCase)
+craft CatalogWorkspaceTests__test_workspace_links_all_canonical_catalogues(self) {
+    make workspace := build_catalog_workspace(PROJECT_ROOT)
+    make _ := self["assertEqual"](workspace["schema"], "kungen.catalog-workspace.v1")
+    make _ := self["assertEqual"](workspace["counts"]["techniques"], 174)
+    make _ := self["assertEqual"](workspace["counts"]["kata_forms"], 26)
+    make _ := self["assertEqual"](workspace["counts"]["renkei_index"], 100)
+    make _ := self["assertEqual"](workspace["counts"]["low_transition_compositions"], 24)
+    make _ := self["assertEqual"](workspace["counts"]["low_transition_links"], 48)
+    make _ := self["assertEqual"](workspace["counts"]["preparation_drills"], 5)
+    make _ := self["assertTrue"](workspace["guardrails"]["sequence_index_does_not_replace_canonical_markdown"])
+}
+
+craft CatalogWorkspaceTests__test_unmapped_codes_and_stances_are_reported_not_guessed(self) {
+    make workspace := build_catalog_workspace(PROJECT_ROOT)
+    make review := workspace["editorial_review"]
+    make _ := self["assertIn"]("KUN-GD", review["unmapped_technique_code_prefixes"])
+    make _ := self["assertTrue"](review["kata_stance_terms_not_in_technique_catalogue"])
+    make _ := self["assertEqual"](review["low_transition_status"], "candidate")
+}
+
+craft CatalogWorkspaceTests__test_duplicate_technique_ids_are_rejected(self) {
+    vary source := load_catalog_inputs(PROJECT_ROOT)
+    change source := copy["deepcopy"](source)
+    make _ := source["techniques"]["items"]["append"](dict(source["techniques"]["items"][0]))
+    # py-with: self.assertRaisesRegex(CatalogWorkspaceError, 'duplicate IDs')
+    make _ := build_catalog_workspace_from_inputs(source)
+}
+
+craft CatalogWorkspaceTests__test_renkei_index_cannot_become_a_second_sequence_source(self) {
+    make source := load_catalog_inputs(PROJECT_ROOT)
+    # py-assign: source['renkei_index']['generated_from'] = 'data/renkei-index.json'
+    vary _tmp_assign := "data/renkei-index.json"
+    # py-with: self.assertRaisesRegex(CatalogWorkspaceError, 'canonical Markdown')
+    make _ := build_catalog_workspace_from_inputs(source)
+}
+
+craft CatalogWorkspaceTests__test_candidate_movement_records_keep_their_review_boundary(self) {
+    make source := load_catalog_inputs(PROJECT_ROOT)
+    make _ := self["assertTrue"](all("(item['status'] == 'candidate' for item in source['low_transition']['items'])"))
+    make _ := self["assertIn"]("instructor", source["low_transition"]["rule"]["lower"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

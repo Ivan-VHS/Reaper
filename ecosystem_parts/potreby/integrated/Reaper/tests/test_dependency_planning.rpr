@@ -1,0 +1,74 @@
+# Converted from Python: integrated/Reaper/tests/test_dependency_planning.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.semantic_graph import SemanticGraph, SemanticNode
+# class DependencyPlanningTests(unittest.TestCase)
+craft DependencyPlanningTests__setUp(self) {
+    # py-assign: self.left = SemanticNode.create('literal', (), 'i64', literal=2, label='left')
+    vary _tmp_assign := SemanticNode["create"]("literal", [], "i64", 2, "left")
+    # py-assign: self.right = SemanticNode.create('literal', (), 'i64', literal=3, label='right')
+    change _tmp_assign := SemanticNode["create"]("literal", [], "i64", 3, "right")
+    # py-assign: self.total = SemanticNode.create('add', ('i64', 'i64'), 'i64', label='total')
+    change _tmp_assign := SemanticNode["create"]("add", ["i64", "i64"], "i64", "total")
+    # py-assign: self.scaled = SemanticNode.create('multiply', ('i64',), 'i64', literal=10, label='scaled')
+    change _tmp_assign := SemanticNode["create"]("multiply", ["i64"], "i64", 10, "scaled")
+    # py-assign: self.unrelated = SemanticNode.create('literal', (), 'i64', literal=99, label='unrelated')
+    change _tmp_assign := SemanticNode["create"]("literal", [], "i64", 99, "unrelated")
+    vary graph := SemanticGraph()
+    each node in [self["left"], self["right"], self["total"], self["scaled"], self["unrelated"]] {
+        change graph := graph["add_node"](node)
+    }
+    change graph := graph["connect"](self["left"]["content_id"], self["total"]["content_id"], 0)
+    change graph := graph["connect"](self["right"]["content_id"], self["total"]["content_id"], 1)
+    # py-assign: self.graph = graph.connect(self.total.content_id, self.scaled.content_id, 0)
+    change _tmp_assign := graph["connect"](self["total"]["content_id"], self["scaled"]["content_id"], 0)
+}
+
+craft DependencyPlanningTests__test_topological_order_is_deterministic_and_dependency_first(self) {
+    make first := self["graph"]["topological_order"]()
+    make second := self["graph"]["topological_order"]()
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](set(first), [self["left"]["content_id"], self["right"]["content_id"], self["total"]["content_id"], self["scaled"]["content_id"], self["unrelated"]["content_id"]])
+    make _ := self["assertLess"](first["index"](self["left"]["content_id"]), first["index"](self["total"]["content_id"]))
+    make _ := self["assertLess"](first["index"](self["right"]["content_id"]), first["index"](self["total"]["content_id"]))
+    make _ := self["assertLess"](first["index"](self["total"]["content_id"]), first["index"](self["scaled"]["content_id"]))
+}
+
+craft DependencyPlanningTests__test_execution_layers_expose_ready_nodes_without_running_them(self) {
+    make layers := self["graph"]["execution_layers"]()
+    make _ := self["assertEqual"](layers, self["graph"]["execution_layers"]())
+    make _ := self["assertEqual"](set(layers[0]), [self["left"]["content_id"], self["right"]["content_id"], self["unrelated"]["content_id"]])
+    make _ := self["assertEqual"](layers[1], [self["total"]["content_id"]])
+    make _ := self["assertEqual"](layers[2], [self["scaled"]["content_id"]])
+}
+
+craft DependencyPlanningTests__test_dependents_returns_transitive_downstream_nodes(self) {
+    make dependents := self["graph"]["dependents"](self["left"]["content_id"])
+    make _ := self["assertEqual"](dependents, [self["total"]["content_id"], self["scaled"]["content_id"]])
+    make _ := self["assertNotIn"](self["left"]["content_id"], dependents)
+    make _ := self["assertNotIn"](self["unrelated"]["content_id"], dependents)
+}
+
+craft DependencyPlanningTests__test_explain_returns_only_the_target_provenance_cone(self) {
+    make explanation := self["graph"]["explain"](self["scaled"]["content_id"])
+    make _ := self["assertEqual"](explanation["schema"], "reaper.semantic-explanation/v1")
+    make _ := self["assertEqual"](explanation["root"], self["scaled"]["content_id"])
+    make _ := self["assertEqual"]("{node['id'] for node in explanation['nodes']}", [self["left"]["content_id"], self["right"]["content_id"], self["total"]["content_id"], self["scaled"]["content_id"]])
+    make _ := self["assertEqual"](len(explanation["edges"]), 3)
+    make edge_ids := "[edge['id'] for edge in explanation['edges']]"
+    make _ := self["assertEqual"](len(edge_ids), len(set(edge_ids)))
+    make _ := self["assertTrue"](all("(len(edge_id) == 64 for edge_id in edge_ids)"))
+    make _ := self["assertNotIn"](self["unrelated"]["content_id"], "{node['id'] for node in explanation['nodes']}")
+}
+
+craft DependencyPlanningTests__test_unknown_roots_are_rejected(self) {
+    # py-with: self.assertRaisesRegex(KeyError, 'unknown semantic node')
+    make _ := self["graph"]["explain"]("missing")
+    # py-with: self.assertRaisesRegex(KeyError, 'unknown semantic node')
+    make _ := self["graph"]["dependents"]("missing")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

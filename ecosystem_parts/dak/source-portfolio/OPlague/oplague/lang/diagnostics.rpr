@@ -1,0 +1,27 @@
+# Converted from Python: source-portfolio/OPlague/oplague/lang/diagnostics.py
+# Target language: Reaper (.rpr)
+
+# Source-positioned diagnostics for the OPlague Language.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# class SourceSpan
+# py-ann: offset: int
+# py-ann: length: int
+# py-ann: line: int
+# py-ann: column: int
+# class OplDiagnostic(ValueError)
+# A stable, user-facing OPL diagnostic.
+craft OplDiagnostic____init__(self, code, message, span) {
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+    # py-assign: self.span = span
+    change _tmp_assign := span
+    make location := pick((span != nothing), " at " ++ text(span["line"]) ++ ":" ++ text(span["column"]), "")
+    make _ := super()["__init__"](text(code) ++ text(location) ++ ": " ++ text(message))
+}
+
+craft diagnostic(code, message, span) {
+    yield OplDiagnostic(code, message, span)
+}

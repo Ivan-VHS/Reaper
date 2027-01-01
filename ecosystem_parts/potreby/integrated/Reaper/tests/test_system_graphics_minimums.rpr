@@ -1,0 +1,31 @@
+# Converted from Python: integrated/Reaper/tests/test_system_graphics_minimums.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class SystemGraphicsMinimumsTests(unittest.TestCase)
+craft SystemGraphicsMinimumsTests__test_system_widgets_compose_into_a_native_host_packet(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make framework_source := (repository / "frameworks")
+    make fixture := ((repository / "tests") / "system_graphics_minimums_conformance.rpr")
+    make output := []
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make framework_target := (root / "frameworks")
+    make _ := framework_target["mkdir"](true)
+    make _ := shutil["copyfile"]((framework_source / "graphics_minimums.rpr"), (framework_target / "graphics_minimums.rpr"))
+    make _ := shutil["copyfile"]((framework_source / "system_graphics_minimums.rpr"), (framework_target / "system_graphics_minimums.rpr"))
+    make entry := (root / "system_graphics_minimums_entry.rpr")
+    make source := ("import \"frameworks/system_graphics_minimums.rpr\" as sgm\n\n" + fixture["read_text"]("utf-8"))
+    make _ := entry["write_text"](source, "utf-8")
+    make _ := Interpreter(output["append"], 500000)["run"](source, str(entry))
+    make _ := self["assertEqual"](output, ["REAPER_SYSTEM_GRAPHICS_MINIMUMS_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

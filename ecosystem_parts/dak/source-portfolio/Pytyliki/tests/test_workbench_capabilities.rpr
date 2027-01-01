@@ -1,0 +1,82 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_workbench_capabilities.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from tools.validate_workbench_capabilities import load_catalog
+# class WorkbenchCapabilityTests(unittest.TestCase)
+craft WorkbenchCapabilityTests__test_catalogue_contains_ninety_six_stable_capabilities(self) {
+    make catalog := load_catalog()
+    make ids := "[item['id'] for item in catalog['capabilities']]"
+    make _ := self["assertEqual"](len(ids), 96)
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+}
+
+craft WorkbenchCapabilityTests__test_old_product_labels_are_not_active_catalogue_entries(self) {
+    make catalog := load_catalog()
+    make ids := "{item['id'] for item in catalog['capabilities']}"
+    make names := "{item['name'] for item in catalog['capabilities']}"
+    make _ := self["assertNotIn"]("hex-diff", ids)
+    make _ := self["assertNotIn"]("ToolNG", names)
+    make _ := self["assertNotIn"]("Kloz", names)
+}
+
+craft WorkbenchCapabilityTests__test_file_comparison_is_embedded_in_workbench(self) {
+    make catalog := load_catalog()
+    make item := next("(x for x in catalog['capabilities'] if x['id'] == 'file-content-comparison')")
+    make _ := self["assertEqual"](item["suite"], "file-integrity")
+    make _ := self["assertEqual"](item["owner"], "Ivan-VHS/Pytyliki")
+    make _ := self["assertEqual"](item["maturity"], "partial")
+    make _ := self["assertTrue"](item["enabled"])
+}
+
+craft WorkbenchCapabilityTests__test_host_memory_and_swap_telemetry_are_mapped_to_memory_insights(self) {
+    make catalog := load_catalog()
+    each capability_id in ["memory-pressure-summary", "swap-pressure-monitor"] {
+        make item := next("(x for x in catalog['capabilities'] if x['id'] == capability_id)")
+        make _ := self["assertEqual"](item["suite"], "memory-insights")
+        make _ := self["assertEqual"](item["owner"], "Ivan-VHS/Pytyliki")
+        make _ := self["assertEqual"](item["maturity"], "partial")
+        make _ := self["assertIn"]("tools/memory_insights.py", item["evidence"])
+    }
+}
+
+craft WorkbenchCapabilityTests__test_empty_file_review_is_source_backed(self) {
+    make catalog := load_catalog()
+    make item := next("(x for x in catalog['capabilities'] if x['id'] == 'empty-file-review')")
+    make _ := self["assertEqual"](item["maturity"], "partial")
+    make _ := self["assertTrue"](item["enabled"])
+    make _ := self["assertIn"]("tests/test_file_integrity.c", item["evidence"])
+}
+
+craft WorkbenchCapabilityTests__test_file_format_and_text_marker_inspection_are_available(self) {
+    make catalog := load_catalog()
+    each capability_id in ["file-format-inspector", "line-ending-review", "encoding-marker-review"] {
+        make item := next("(x for x in catalog['capabilities'] if x['id'] == capability_id)")
+        make _ := self["assertEqual"](item["maturity"], "partial")
+        make _ := self["assertTrue"](item["enabled"])
+        make _ := self["assertIn"]("src/file_integrity.c", item["evidence"])
+    }
+}
+
+craft WorkbenchCapabilityTests__test_supplemental_inspection_and_archive_capabilities_remain_disabled(self) {
+    make catalog := load_catalog()
+    make nested := "[sub for parent in catalog['capabilities'] for sub in parent.get('subcapabilities', [])]"
+    make _ := self["assertEqual"](catalog["summary"]["additional_subcapabilities"], 4)
+    make _ := self["assertEqual"](len(nested), 4)
+    make _ := self["assertTrue"](all("(not item['enabled'] for item in nested)"))
+    make _ := self["assertTrue"](all("(item['maturity'] == 'planned' for item in nested)"))
+}
+
+craft WorkbenchCapabilityTests__test_unimplemented_capabilities_are_not_executable(self) {
+    make catalog := load_catalog()
+    each item in catalog["capabilities"] {
+        if (item["maturity"] == "planned") {
+            make _ := self["assertFalse"](item["enabled"])
+            make _ := self["assertEqual"](item["implementation_status"], "not_implemented")
+        }
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

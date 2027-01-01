@@ -1,0 +1,54 @@
+# DIND Studio Reaper engine entrypoint.
+# Contract: dind.reaper.studio.v1
+
+import "foundation.rpr" as foundation
+import "path_tracing.rpr" as path_tracing
+import "simulation.rpr" as simulation
+import "color.rpr" as color
+import "delivery.rpr" as delivery
+import "optics.rpr" as optics
+
+export craft dind_engine_version() {
+    yield ["DIND_REAPER_ENGINES", 1, 0, 0, "reference-runtime-slice"]
+}
+
+export craft dind_capability_report() {
+    yield [
+        ["3D_CGI_PATH_TRACING", "partial", path_tracing.dind_pathtrace_scope()],
+        ["PARTICLES_CLOTH_FLUIDS_DESTRUCTION", "partial", simulation.dind_simulation_scope()],
+        ["ACES_HDR_DI_GRADING", "partial", color.dind_color_scope()],
+        ["EXR_DPX_PRORES_CINEMA_MASTERS", "partial", delivery.dind_delivery_scope()],
+        ["HELIOS_INDUSTAR_OPTICS", "partial", optics.dind_optics_scope()]
+    ]
+}
+
+export craft dind_self_test() {
+    make vector := foundation.dind_v3_add([1, 2, 3], [4, 5, 6])
+    make matrix_color := color.dind_acescg_to_rec2020([0.18, 0.18, 0.18])
+    make pq := color.dind_pq_encode_nits(100)
+    make pq_roundtrip := color.dind_pq_decode_signal(pq[1])
+    make lens_result := optics.dind_lens_profile("HELIOS_44_2_58MM_F2")
+    make delivery_result := delivery.dind_delivery_profile("EXR_HALF")
+    make sim := simulation.dind_particle_step([
+        [[0, 1, 0], [0, 0, 0], 0, 2, 1]
+    ], 0.01, [0, -9.81, 0], 0.99, 0, 0.2)
+    yield [
+        ["vector_add", vector == [5, 7, 9]],
+        ["acescg_rec2020_neutral", matrix_color[0] > 0 and matrix_color[1] > 0 and matrix_color[2] > 0],
+        ["pq_100_nit_roundtrip", pq[0] == "OK" and pq_roundtrip[0] == "OK" and pq_roundtrip[1] > 99 and pq_roundtrip[1] < 101],
+        ["helios_profile", lens_result[0] == "OK"],
+        ["exr_profile", delivery_result[0] == "OK"],
+        ["particle_step", sim[0] == "OK" and size(sim[1][0]) == 1]
+    ]
+}
+
+export craft dind_host_requirements() {
+    yield [
+        "required_for_studio_integration", [
+            "reaper_reference_runtime", "OpenColorIO_ACES_config", "OpenEXR_writer", "DPX_writer",
+            "ProRes_encoder", "JPEG2000_DCP_packager", "GPU_compute_backend", "mesh_BVH_backend",
+            "simulation_cache_provider", "DIND_UI_command_bridge"
+        ],
+        "policy", "Reaper source plans and validates the operations; the DIND host grants provider capabilities explicitly."
+    ]
+}

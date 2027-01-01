@@ -1,0 +1,34 @@
+import "brief.rpr" as brief
+
+# Audio plan v1:
+# [mode, voiceover, music, sound_effects, subtitles, subtitle_language, mix_profile].
+
+export craft audio_mix_profile_valid(profile) {
+    yield profile == "mono" or profile == "stereo" or profile == "surround" or profile == "immersive"
+}
+
+export craft audio_plan_valid(video_brief, plan) {
+    when not brief.video_brief_valid(video_brief) { yield false }
+    when kind(plan) != "list" or size(plan) != 7 { yield false }
+    when plan[0] != video_brief[13] { yield false }
+    when kind(plan[1]) != "boolean" or kind(plan[2]) != "boolean" or kind(plan[3]) != "boolean" or kind(plan[4]) != "boolean" { yield false }
+    when kind(plan[5]) != "text" or kind(plan[6]) != "text" or not audio_mix_profile_valid(plan[6]) { yield false }
+    when plan[0] == "none" and (plan[1] or plan[2] or plan[3] or plan[4]) { yield false }
+    when plan[0] == "voiceover" and not plan[1] { yield false }
+    when plan[0] == "music" and not plan[2] { yield false }
+    when plan[0] == "full" and not (plan[1] and plan[2] and plan[3] and plan[4]) { yield false }
+    yield true
+}
+
+export craft default_audio_plan(video_brief, subtitle_language, mix_profile) {
+    when not brief.video_brief_valid(video_brief) { yield [] }
+    when kind(subtitle_language) != "text" or kind(mix_profile) != "text" or not audio_mix_profile_valid(mix_profile) { yield [] }
+    when video_brief[13] == "none" { yield ["none", false, false, false, false, subtitle_language, mix_profile] }
+    when video_brief[13] == "voiceover" { yield ["voiceover", true, false, false, false, subtitle_language, mix_profile] }
+    when video_brief[13] == "music" { yield ["music", false, true, false, false, subtitle_language, mix_profile] }
+    yield ["full", true, true, true, true, subtitle_language, mix_profile]
+}
+
+export craft audio_backend_state() {
+    yield ["backend-required", "Voice, music, effects, speech alignment and final mix must be executed by qualified audio providers and the audio host."]
+}

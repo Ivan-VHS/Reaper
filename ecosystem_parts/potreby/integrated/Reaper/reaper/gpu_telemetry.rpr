@@ -1,0 +1,198 @@
+# Converted from Python: integrated/Reaper/reaper/gpu_telemetry.py
+# Target language: Reaper (.rpr)
+
+# Read-only ingestion and normalization of OPlague GPU telemetry v1.
+#
+# This module reads an explicitly selected JSON artifact. It never probes hardware,
+# executes an external command, installs a driver or grants a device capability.
+# The SHA-256 check protects canonical payload integrity; it is not publisher
+# authentication or build provenance.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import uuid
+# py-import: from datetime import datetime
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .federation import read_json, write_json
+make OPLAGE_GPU_SCHEMA := "oplage.gpu-telemetry.v1"
+make MAX_GPU_COUNT := 16
+make MAX_REASON_LENGTH := 512
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make _TOP_LEVEL_FIELDS := ["schema", "snapshot_id", "captured_at", "source", "available", "reason", "controls_performed", "gpus", "snapshot_sha256"]
+make _SOURCE_FIELDS := ["provider", "mode"]
+make _GPU_FIELDS := ["name", "driver_version", "temperature_c", "utilization_pct", "memory_used_mib", "memory_total_mib", "power_w", "graphics_clock_mhz", "memory_clock_mhz"]
+craft _canonical_digest(payload) {
+    # Compute v1 digest over canonical JSON without snapshot_sha256.
+    make unsigned := dict(payload)
+    make _ := unsigned["pop"]("snapshot_sha256", nothing)
+    make encoded := json["dumps"](unsigned, false, true, [",", ":"], false)["encode"]("utf-8")
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+craft _optional_integer(value, label, minimum, maximum) {
+    if (value == nothing) {
+        yield nothing
+    }
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{label} must be an integer or null')
+    }
+    if (not ((minimum <= value) and (value <= maximum))) {
+        # py-stmt: raise ValueError(f'{label} must be within [{minimum}, {maximum}]')
+    }
+    yield value
+}
+
+craft _optional_number(value, label, minimum, maximum) {
+    if (value == nothing) {
+        yield nothing
+    }
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a number or null')
+    }
+    make number := float(value)
+    if ((not math["isfinite"](number)) or (not ((minimum <= number) and (number <= maximum)))) {
+        # py-stmt: raise ValueError(f'{label} must be finite and within [{minimum}, {maximum}]')
+    }
+    yield value
+}
+
+craft _normalize_gpu(gpu, index) {
+    make label := "gpus[" ++ text(index) ++ "]"
+    if ((not isinstance(gpu, dict)) or (set(gpu) != _GPU_FIELDS)) {
+        # py-stmt: raise ValueError(f'{label} must contain exactly the nine v1 fields')
+    }
+    make name := gpu["name"]
+    make driver := gpu["driver_version"]
+    if ((not isinstance(name, str)) or (not name) or (len(name) > 256)) {
+        # py-stmt: raise ValueError(f'{label}.name must contain 1..256 characters')
+    }
+    if ((not isinstance(driver, str)) or (not driver) or (len(driver) > 128)) {
+        # py-stmt: raise ValueError(f'{label}.driver_version must contain 1..128 characters')
+    }
+    make temperature := _optional_integer(gpu["temperature_c"], text(label) ++ ".temperature_c", (-20), 150)
+    make utilization := _optional_integer(gpu["utilization_pct"], text(label) ++ ".utilization_pct", 0, 100)
+    make memory_used := _optional_integer(gpu["memory_used_mib"], text(label) ++ ".memory_used_mib", 0, 2147483647)
+    make memory_total := _optional_integer(gpu["memory_total_mib"], text(label) ++ ".memory_total_mib", 1, 2147483647)
+    make power := _optional_number(gpu["power_w"], text(label) ++ ".power_w", 0, 10000)
+    make graphics_clock := _optional_integer(gpu["graphics_clock_mhz"], text(label) ++ ".graphics_clock_mhz", 0, 20000)
+    make memory_clock := _optional_integer(gpu["memory_clock_mhz"], text(label) ++ ".memory_clock_mhz", 0, 20000)
+    if ((memory_used != nothing) and (memory_total != nothing) and (memory_used > memory_total)) {
+        # py-stmt: raise ValueError(f'{label}.memory_used_mib cannot exceed memory_total_mib')
+    }
+    make unknown := "unknown"
+    yield [name, driver, pick((temperature != nothing), temperature, unknown), pick((utilization != nothing), utilization, unknown), pick((memory_used != nothing), memory_used, unknown), pick((memory_total != nothing), memory_total, unknown), pick((power != nothing), power, unknown), pick((graphics_clock != nothing), graphics_clock, unknown), pick((memory_clock != nothing), memory_clock, unknown)]
+}
+
+craft normalize_oplage_gpu_snapshot(snapshot) {
+    # Validate raw OPlague v1 JSON and return the DAKOS Reaper record.
+    #
+    #     Normalized record:
+    #       [schema, snapshot_id, captured_at, provider, mode, available, reason,
+    #        controls_performed, digest_verified, gpu_rows]
+    #
+    #     Sensor JSON nulls become the literal "unknown"; no values are estimated.
+    #
+    make label := "OPlague GPU snapshot"
+    if (not isinstance(snapshot, dict)) {
+        # py-stmt: raise TypeError(f'{label} must be a JSON object')
+    }
+    if (set(snapshot) != _TOP_LEVEL_FIELDS) {
+        make missing := sorted((_TOP_LEVEL_FIELDS - set(snapshot)))
+        make extra := sorted((set(snapshot) - _TOP_LEVEL_FIELDS))
+        # py-stmt: raise ValueError(f'{label} fields are invalid; missing={missing}, extra={extra}')
+    }
+    if (snapshot["schema"] != OPLAGE_GPU_SCHEMA) {
+        # py-stmt: raise ValueError(f'{label}.schema must be {OPLAGE_GPU_SCHEMA}')
+    }
+    make snapshot_id := snapshot["snapshot_id"]
+    if (not isinstance(snapshot_id, str)) {
+        # py-stmt: raise TypeError(f'{label}.snapshot_id must be a UUID string')
+    }
+    # py-try
+    make parsed_id := uuid["UUID"](snapshot_id)
+    # py-except (ValueError, AttributeError)
+    # py-stmt: raise ValueError(f'{label}.snapshot_id must be a valid UUID') from error
+    if (str(parsed_id) != snapshot_id) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_id must use canonical lowercase UUID text')
+    }
+    make captured_at := snapshot["captured_at"]
+    if (not isinstance(captured_at, str)) {
+        # py-stmt: raise TypeError(f'{label}.captured_at must be date-time text')
+    }
+    # py-try
+    make captured := datetime["fromisoformat"](captured_at["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'{label}.captured_at must be ISO 8601 date-time') from error
+    if ((captured["tzinfo"] == nothing) or (captured["utcoffset"]() == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.captured_at must include a timezone')
+    }
+    make source := snapshot["source"]
+    if ((not isinstance(source, dict)) or (set(source) != _SOURCE_FIELDS)) {
+        # py-stmt: raise ValueError(f'{label}.source must contain provider and mode only')
+    }
+    if ((source["provider"] != "nvidia-smi") or (source["mode"] != "read_only")) {
+        # py-stmt: raise ValueError(f'{label}.source must identify nvidia-smi in read_only mode')
+    }
+    make available := snapshot["available"]
+    if (not isinstance(available, bool)) {
+        # py-stmt: raise TypeError(f'{label}.available must be boolean')
+    }
+    if (snapshot["controls_performed"] != false) {
+        # py-stmt: raise ValueError(f'{label}.controls_performed must be false')
+    }
+    make reason := snapshot["reason"]
+    if available {
+        if (reason != nothing) {
+            # py-stmt: raise ValueError(f'{label}.reason must be null when telemetry is available')
+        }
+    } else {
+        if ((not isinstance(reason, str)) or (not reason) or (len(reason) > MAX_REASON_LENGTH)) {
+            # py-stmt: raise ValueError(f'{label}.reason must explain why telemetry is unavailable')
+        }
+    }
+    make raw_gpus := snapshot["gpus"]
+    if ((not isinstance(raw_gpus, list)) or (len(raw_gpus) > MAX_GPU_COUNT)) {
+        # py-stmt: raise ValueError(f'{label}.gpus must contain at most {MAX_GPU_COUNT} records')
+    }
+    if (available and (not raw_gpus)) {
+        # py-stmt: raise ValueError(f'{label}.gpus must contain at least one device when available')
+    }
+    if ((not available) and raw_gpus) {
+        # py-stmt: raise ValueError(f'{label}.gpus must be empty when unavailable')
+    }
+    make normalized_gpus := "[_normalize_gpu(item, index) for index, item in enumerate(raw_gpus)]"
+    make declared_digest := snapshot["snapshot_sha256"]
+    if ((not isinstance(declared_digest, str)) or (_SHA256["fullmatch"](declared_digest) == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_sha256 must be a lowercase SHA-256 digest')
+    }
+    if (not hmac["compare_digest"](declared_digest, _canonical_digest(snapshot))) {
+        # py-stmt: raise ValueError(f'{label}.snapshot_sha256 fingerprint mismatch')
+    }
+    yield [OPLAGE_GPU_SCHEMA, snapshot_id, captured_at, source["provider"], source["mode"], available, pick((reason != nothing), reason, ""), false, true, normalized_gpus]
+}
+
+craft load_oplage_gpu_snapshot(path) {
+    # Read an explicitly selected bounded JSON file and normalize it.
+    yield normalize_oplage_gpu_snapshot(read_json(path))
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate and normalize a read-only OPlague GPU telemetry snapshot.")
+    make _ := parser["add_argument"]("input", Path, "explicit OPlague v1 JSON snapshot")
+    make _ := parser["add_argument"]("--output", Path, true, "normalized JSON output path")
+    make args := parser["parse_args"](argv)
+    make normalized := load_oplage_gpu_snapshot(args["input"])
+    make _ := write_json(args["output"], normalized)
+    emit "validated " ++ text(len(normalized[9])) ++ " GPU record(s); wrote " ++ text(args["output"])
+    emit "sha256_verified=true; publisher_authenticated=false; controls_performed=false"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

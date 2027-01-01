@@ -1,0 +1,230 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/scripts/validate_automation_roadmap.py
+# Target language: Reaper (.rpr)
+
+# Validate the repository's machine-readable automation roadmap (stdlib only).
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: import subprocess
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ROADMAP := (ROOT / "automation-roadmap.v1.json")
+make SCHEMA := (ROOT / "automation-roadmap.v1.schema.json")
+make DOC := ((ROOT / "docs") / "AUTOMATION_ROADMAP.md")
+make EXPECTED_IDS := ["01-plan-governance", "02-organize-triggers", "03-systematize-sync", "04-prioritize-change-flow", "05-refresh-project-config", "06-optimize-toolchain", "07-synchronize-branches", "08-integrate-projects", "09-modernize-quality-flow", "10-automate-diagnostics", "11-structure-test-updates", "12-scale-validation", "13-implement-verification", "14-coordinate-deployment", "15-consolidate-test-matrix", "16-improve-recovery", "17-test-controls", "18-verify-observability", "19-document-automation", "20-release-publication"]
+make REQUIRED_SAFETY := {"default_token_permissions": "read", "auto_merge_requires_successful_checks": true, "automatic_production_deploy": false, "automatic_driver_or_firmware_install": false, "automatic_secret_rotation": false, "automatic_destructive_cleanup": false, "automatic_publication_without_release_gate": false}
+make REQUIRED_FIELDS := ["id", "intent_ru", "automation", "priority", "status", "objective", "target", "trigger", "current_controls", "guardrails", "acceptance"]
+craft fail(message) {
+    emit "ERROR: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except FileNotFoundError
+    make _ := fail("required file is missing: " ++ text(path["relative_to"](ROOT)))
+    # py-except json.JSONDecodeError
+    make _ := fail("invalid JSON in " ++ text(path["relative_to"](ROOT)) ++ ": " ++ text(exc))
+}
+
+craft validate_recovery_contract(repository) {
+    make policy_path := ((ROOT / ".architecture") / "automation-rerun-policy.v1.json")
+    make schema_path := ((ROOT / ".architecture") / "automation-rerun-policy.v1.schema.json")
+    make workflow_path := (((ROOT / ".github") / "workflows") / "safe-ci-recovery.yml")
+    make validator_path := ((ROOT / "scripts") / "validate_safe_rerun.py")
+    make tests_path := ((ROOT / "tests") / "test_safe_rerun.py")
+    make issue_path := (((ROOT / ".github") / "ISSUE_TEMPLATE") / "engineering_improvement.yml")
+    each path in [policy_path, schema_path, workflow_path, validator_path, tests_path, issue_path] {
+        if (not path["is_file"]()) {
+            make _ := fail("safe recovery / prioritization control is missing: " ++ text(path["relative_to"](ROOT)))
+        }
+    }
+    make policy := load_json(policy_path)
+    make schema := load_json(schema_path)
+    if (policy["get"]("schema") != "anatidae.safe-ci-rerun.v1") {
+        make _ := fail("unsupported safe CI rerun policy schema")
+    }
+    if (policy["get"]("repository") != repository) {
+        make _ := fail("safe CI rerun policy repository does not match project metadata")
+    }
+    if ((policy["get"]("max_attempts") != 2) or (policy["get"]("same_repository_only") != true)) {
+        make _ := fail("safe CI rerun must enforce one retry and same-repository runs")
+    }
+    if (set(policy["get"]("allowed_conclusions", [])) != ["failure", "timed_out"]) {
+        make _ := fail("safe CI rerun may only allow failure and timed_out conclusions")
+    }
+    if (not policy["get"]("allowed_workflow_names")) {
+        make _ := fail("safe CI rerun allowlist is empty")
+    }
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        make _ := fail("safe CI rerun schema must use JSON Schema Draft 2020-12")
+    }
+    if (schema["get"]("properties", {})["get"]("max_attempts", {})["get"]("const") != 2) {
+        make _ := fail("safe CI rerun schema must enforce the two-attempt ceiling")
+    }
+    if (schema["get"]("properties", {})["get"]("same_repository_only", {})["get"]("const") != true) {
+        make _ := fail("safe CI rerun schema must require same-repository runs")
+    }
+    make workflow := workflow_path["read_text"]("utf-8")
+    if (not ("workflow_dispatch:" in workflow)) {
+        make _ := fail("safe CI recovery must require manual workflow_dispatch")
+    }
+    if (("  push:" in workflow) or ("  pull_request:" in workflow) or ("  schedule:" in workflow)) {
+        make _ := fail("safe CI recovery must not run automatically")
+    }
+    each token in ["if: github.ref == 'refs/heads/main'", "actions: write", "contents: read", "validate_safe_rerun.py", "rerun-failed-jobs"] {
+        if (not (token in workflow)) {
+            make _ := fail("safe CI recovery workflow is missing required guard: " ++ text(token))
+        }
+    }
+    make validator := validator_path["read_text"]("utf-8")
+    each token in ["head_repository", "run_attempt", "allowed_workflow_names", "max_attempts"] {
+        if (not (token in validator)) {
+            make _ := fail("safe CI rerun validator does not enforce: " ++ text(token))
+        }
+    }
+    make tests := tests_path["read_text"]("utf-8")
+    each token in ["test_fork_pull_request_is_rejected", "test_only_one_retry_is_permitted", "test_committed_policy_and_schema_are_valid"] {
+        if (not (token in tests)) {
+            make _ := fail("safe CI rerun regression coverage is missing: " ++ text(token))
+        }
+    }
+    make issue_form := issue_path["read_text"]("utf-8")
+    each token in ["id: priority", "id: impact", "id: acceptance", "id: risks", "id: rollback"] {
+        if (not (token in issue_form)) {
+            make _ := fail("engineering improvement intake is missing required field: " ++ text(token))
+        }
+    }
+}
+
+make VALID_STATUSES := ["active", "extend", "planned", "not_applicable"]
+craft validate_task_status(task) {
+    # Validate a roadmap maturity state without treating out-of-scope work as unfinished.
+    make status := task["get"]("status")
+    if (not (status in VALID_STATUSES)) {
+        yield ["task " ++ text(task["get"]("id", "<unknown>")) ++ " has an invalid status"]
+    }
+    if (status == "not_applicable") {
+        make reason := task["get"]("not_applicable_reason")
+        if ((not isinstance(reason, str)) or (len(reason["strip"]()) < 20)) {
+            yield ["task " ++ text(task["get"]("id", "<unknown>")) ++ " must explain why it is not applicable"]
+        }
+    }
+    yield []
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--strict", "store_true", "fail on missing evidence or documentation drift")
+    make _ := parser["parse_args"]()
+    make data := load_json(ROADMAP)
+    make schema := load_json(SCHEMA)
+    if (data["get"]("schema") != "anatidae.automation-roadmap.v1") {
+        make _ := fail("unsupported roadmap schema identifier")
+    }
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        make _ := fail("schema must declare JSON Schema 2020-12")
+    }
+    if (schema["get"]("properties", {})["get"]("schema", {})["get"]("const") != data["schema"]) {
+        make _ := fail("roadmap and schema identifiers do not match")
+    }
+    make project := data["get"]("project", {})
+    if (not all("(project.get(key) for key in ('id', 'name', 'repository', 'stack', 'focus'))")) {
+        make _ := fail("project metadata is incomplete")
+    }
+    if (project["get"]("default_branch") != "main") {
+        make _ := fail("default branch must be main")
+    }
+    make safety := data["get"]("safety", {})
+    each _item in REQUIRED_SAFETY["items"]() {
+        if (safety["get"](key) != expected) {
+            make _ := fail("unsafe or missing safety setting: " ++ text(key) ++ " must be " ++ text(expected))
+        }
+    }
+    make phases := data["get"]("phases")
+    if ((not isinstance(phases, list)) or (len(phases) != 3)) {
+        make _ := fail("exactly three execution phases are required")
+    }
+    make tasks := data["get"]("tasks")
+    if ((not isinstance(tasks, list)) or (len(tasks) != 20)) {
+        make _ := fail("the roadmap must contain exactly 20 workstreams")
+    }
+    make ids := "[item.get('id') for item in tasks if isinstance(item, dict)]"
+    if (ids != EXPECTED_IDS) {
+        make _ := fail("workstream identifiers are missing, duplicated, or out of canonical order")
+    }
+    make states := Counter()
+    each _item in enumerate(tasks, 1) {
+        make missing := "[field for field in REQUIRED_FIELDS if field not in task]"
+        if missing {
+            make _ := fail("task " ++ text(index) ++ " is missing fields: " ++ text(", "["join"](missing)))
+        }
+        make status_errors := validate_task_status(task)
+        if status_errors {
+            make _ := fail("; "["join"](status_errors))
+        }
+        if (not (task["priority"] in ["P0", "P1", "P2"])) {
+            make _ := fail("task " ++ text(task["id"]) ++ " has an invalid priority")
+        }
+        each field in ["automation", "trigger", "current_controls", "guardrails"] {
+            if ((not isinstance(task[field], list)) or (not task[field])) {
+                make _ := fail("task " ++ text(task["id"]) ++ " must have a non-empty " ++ text(field) ++ " list")
+            }
+        }
+        if ((task["status"] in ["active", "extend"]) and (not task["current_controls"])) {
+            make _ := fail("task " ++ text(task["id"]) ++ " claims active coverage without evidence")
+        }
+        each evidence in task["current_controls"] {
+            make path := (ROOT / evidence)
+            if (not path["is_file"]()) {
+                make _ := fail("task " ++ text(task["id"]) ++ " references missing evidence: " ++ text(evidence))
+            }
+        }
+        # py-aug: states[task['status']] += 1
+    }
+    if (not DOC["is_file"]()) {
+        make _ := fail("docs/AUTOMATION_ROADMAP.md is missing")
+    }
+    make doc := DOC["read_text"]("utf-8")
+    make missing_docs := "[task_id for task_id in EXPECTED_IDS if task_id not in doc]"
+    if missing_docs {
+        make _ := fail(("documentation is missing workstreams: " + ", "["join"](missing_docs)))
+    }
+    make workflow := (((ROOT / ".github") / "workflows") / "automation-roadmap.yml")
+    if (not workflow["is_file"]()) {
+        make _ := fail("automation-roadmap.yml is missing")
+    }
+    make workflow_text := workflow["read_text"]("utf-8")
+    each token in ["pull_request:", "workflow_dispatch:", "schedule:", "contents: read"] {
+        if (not (token in workflow_text)) {
+            make _ := fail("automation roadmap workflow is missing required control: " ++ text(token))
+        }
+    }
+    make gate_relative := pick((project["id"] == "ventusample"), ".github/workflows/ci.yml", ".github/workflows/verified-auto-merge.yml")
+    make gate := (ROOT / gate_relative)
+    if (not gate["is_file"]()) {
+        make _ := fail("existing merge/CI gate is missing: " ++ text(gate_relative))
+    }
+    if (not ("python scripts/validate_automation_roadmap.py --strict" in gate["read_text"]("utf-8"))) {
+        make _ := fail("roadmap validation is not wired into the existing merge/CI gate: " ++ text(gate_relative))
+    }
+    make _ := validate_recovery_contract(project["repository"])
+    make delivery_validator := ((ROOT / "tools") / "validate_delivery_contracts.py")
+    if (not delivery_validator["is_file"]()) {
+        make _ := fail("roadmap governance and CI scale validator is missing")
+    }
+    make delivery_result := subprocess["run"]([sys["executable"], str(delivery_validator), "--self-test"], ROOT, true, true, false)
+    if (delivery_result["returncode"] != 0) {
+        make detail := ((delivery_result["stdout"] + "\\n") + delivery_result["stderr"])["strip"]()
+        make _ := fail(("roadmap governance / CI scale contract failed: " + detail))
+    }
+    emit "Validated " ++ text(len(tasks)) ++ " workstreams for " ++ text(project["repository"]) ++ ": " ++ text(states["active"]) ++ " active, " ++ text(states["extend"]) ++ " to extend, " ++ text(states["planned"]) ++ " planned, " ++ text(states["not_applicable"]) ++ " not applicable. Evidence and safety gates are present."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

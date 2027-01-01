@@ -1,0 +1,202 @@
+# Converted from JavaScript Module: scripts/validate-structural-claims.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFile } from 'node:fs/promises';
+# mjs: import { existsSync } from 'node:fs';
+# mjs: import path from 'node:path';
+# mjs: import { fileURLToPath } from 'node:url';
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+make failures := []
+make registryPath := 'docs/STRUCTURAL_CLAIM_REGISTRY.v1.json'
+make schemaPath := 'schemas/kaskad-structural-claim-registry.v1.schema.json'
+make graphSchemaPath := 'schemas/kaskad-structural-claim-dependency-graph.v1.schema.json'
+make sourcePath := 'docs/STRUCTURAL_INVARIANTS_AND_TRANSFORMATIONS.md'
+
+craft fail(message) {
+  # mjs: failures.push(message);
+}
+
+craft readJson(relativePath) {
+  # mjs: try {
+    yield JSON.parse(await readFile(path.resolve(root, relativePath), 'utf8'))
+  # mjs: } catch (error) {
+    # mjs: fail(relativePath + ': ' + error.message);
+    yield nothing
+  }
+}
+
+craft isNonEmptyString(value) {
+  yield typeof value === 'string' && value.trim().length > 0
+}
+
+craft main() {
+  # mjs: const [registry, schema, graphSchema, project] = await Promise.all([
+    # mjs: readJson(registryPath),
+    # mjs: readJson(schemaPath),
+    # mjs: readJson(graphSchemaPath),
+    # mjs: readJson('project-contract.json')
+  # mjs: ]);
+
+  # mjs: for (const file of [sourcePath, registryPath, schemaPath, graphSchemaPath]) {
+    # mjs: if (!existsSync(path.resolve(root, file))) fail('missing required structural theory artifact: ' + file);
+  }
+
+  # mjs: if (!registry) return;
+  # mjs: if (registry.schema_version !== '1.0.0' ||
+      # mjs: registry.schema !== schemaPath ||
+      # mjs: registry.project !== 'Kaskad' ||
+      # mjs: registry.theory_id !== 'KASKAD-SIT' ||
+      # mjs: registry.theory_version !== '0.1.0') {
+    # mjs: fail('registry identity or version contract is inconsistent');
+  }
+
+  # mjs: if (registry.source_document !== sourcePath) {
+    # mjs: fail('registry source_document must identify the canonical structural theory document');
+  }
+
+  # mjs: if (registry.mathematical_profile?.k3_compatibility !==
+      # mjs: 'separate_module_does_not_modify_K3_axioms_or_notation') {
+    # mjs: fail('KASKAD-SIT must remain explicitly separate from the K3 axiom system');
+  }
+
+  # mjs: if (registry.mathematical_profile?.machine_checked_proof !== 'not_claimed' ||
+      # mjs: registry.review_policy?.proof_assistant !== 'no_machine_checked_proof_is_claimed') {
+    # mjs: fail('registry must not claim machine-checked proofs without proof artifacts');
+  }
+
+  # mjs: if (!Array.isArray(registry.verification_protocol) ||
+      # mjs: registry.verification_protocol.length < 8 ||
+      # mjs: new Set(registry.verification_protocol).size !== registry.verification_protocol.length) {
+    # mjs: fail('verification_protocol must contain unique Cascade verification dimensions');
+  }
+
+  # mjs: if (!Array.isArray(registry.claims) || registry.claims.length === 0) {
+    # mjs: fail('registry must contain claims');
+    yield nothing
+  }
+
+  make allowedKinds := new Set(['definition', 'axiom', 'theorem', 'hypothesis', 'counterexample'])
+  make statusByKind := {
+    # mjs: definition: 'definition',
+    # mjs: axiom: 'axiom',
+    # mjs: theorem: 'proof_written_pending_independent_review',
+    # mjs: hypothesis: 'open_hypothesis',
+    # mjs: counterexample: 'counterexample'
+  }
+  make requiredVerificationKeys := [
+    # mjs: 'typed_objects',
+    # mjs: 'assumptions_and_domain',
+    # mjs: 'dependency_graph',
+    # mjs: 'notation_collisions',
+    # mjs: 'labelled_unions_and_coincidences',
+    # mjs: 'directed_multiplicities',
+    # mjs: 'spectral_invariants',
+    # mjs: 'involutions_and_symmetries',
+    # mjs: 'edge_cases_and_counterexamples',
+    # mjs: 'computational_scope',
+    # mjs: 'independent_review'
+  # mjs: ];
+
+  make ids := new Set()
+  make byId := new Map()
+  # mjs: for (const claim of registry.claims) {
+    # mjs: if (!claim || !/^KSIT-(DEF|AX|THM|HYP|CTR)-[0-9]{3}$/.test(claim.id ?? '')) {
+      # mjs: fail('claim has invalid identifier: ' + String(claim?.id));
+      # mjs: continue;
+    }
+    # mjs: if (ids.has(claim.id)) fail('duplicate claim identifier: ' + claim.id);
+    # mjs: ids.add(claim.id);
+    # mjs: byId.set(claim.id, claim);
+
+    # mjs: if (!allowedKinds.has(claim.kind)) fail(claim.id + ': unsupported claim kind');
+    # mjs: if (claim.evidence_status !== statusByKind[claim.kind]) {
+      # mjs: fail(claim.id + ': evidence status does not match its claim kind');
+    }
+    # mjs: if (!isNonEmptyString(claim.statement) || claim.statement.length < 12) {
+      # mjs: fail(claim.id + ': statement is missing or too short');
+    }
+    # mjs: if (claim.source !== sourcePath) fail(claim.id + ': source must point to the canonical theory document');
+    # mjs: if (!isNonEmptyString(claim.proof_reference)) fail(claim.id + ': proof_reference is required');
+    # mjs: if (!Array.isArray(claim.dependencies)) fail(claim.id + ': dependencies must be an array');
+
+    # mjs: if (claim.kind === 'theorem' || claim.kind === 'hypothesis' || claim.kind === 'counterexample') {
+      make scope := claim.scope
+      # mjs: if (!scope || !isNonEmptyString(scope.domain) ||
+          # mjs: !Array.isArray(scope.assumptions) || scope.assumptions.length === 0 ||
+          # mjs: !isNonEmptyString(scope.boundary)) {
+        # mjs: fail(claim.id + ': scope must declare domain, assumptions and boundary');
+      }
+    }
+
+    # mjs: if (claim.kind === 'theorem') {
+      # mjs: if (!claim.verification || !isNonEmptyString(claim.verification_note)) {
+        # mjs: fail(claim.id + ': theorem requires a Cascade verification passport');
+      # mjs: } else {
+        # mjs: for (const key of requiredVerificationKeys) {
+          # mjs: if (!isNonEmptyString(claim.verification[key])) {
+            # mjs: fail(claim.id + ': verification passport is missing ' + key);
+          }
+        }
+        # mjs: if (claim.independent_review !== 'not_recorded' ||
+            # mjs: claim.verification.independent_review !== 'not_recorded') {
+          # mjs: fail(claim.id + ': independent review cannot be claimed without reviewer provenance');
+        }
+      }
+    }
+
+    # mjs: if (claim.kind === 'counterexample' && !isNonEmptyString(claim.witness)) {
+      # mjs: fail(claim.id + ': counterexample requires an explicit witness');
+    }
+  }
+
+  # mjs: for (const claim of registry.claims) {
+    make deps := claim.dependencies ?? []
+    # mjs: if (new Set(deps).size !== deps.length) fail(claim.id + ': duplicate dependency reference');
+    # mjs: for (const dep of deps) if (!byId.has(dep)) fail(claim.id + ': missing dependency ' + dep);
+  }
+
+  # mjs: if (project) {
+    make required := new Set(project.required_documents ?? [])
+    # mjs: for (const file of [
+      # mjs: sourcePath,
+      # mjs: registryPath,
+      # mjs: 'docs/STRUCTURAL_CLAIM_DEPENDENCY_GRAPH.v1.json',
+      # mjs: schemaPath,
+      # mjs: graphSchemaPath,
+      # mjs: 'scripts/validate-structural-claims.mjs',
+      # mjs: 'scripts/generate-structural-claim-dependency-graph.mjs'
+    # mjs: ]) {
+      # mjs: if (!required.has(file)) fail('project-contract.json must require ' + file);
+    }
+    # mjs: if (!(project.architecture_layers ?? []).includes('typed_structural_invariants_and_transformations')) {
+      # mjs: fail('project-contract.json must register the structural invariants layer');
+    }
+  }
+
+  # mjs: if (schema?.$schema !== 'https://json-schema.org/draft/2020-12/schema' ||
+      # mjs: schema?.properties?.theory_id?.const !== 'KASKAD-SIT') {
+    # mjs: fail('structural claim registry JSON Schema is invalid or misidentified');
+  }
+  # mjs: if (graphSchema?.properties?.graph_id?.const !== 'KASKAD-SIT-CLAIM-DEPENDENCY-GRAPH') {
+    # mjs: fail('structural dependency graph JSON Schema is invalid or misidentified');
+  }
+
+  # mjs: if (failures.length) {
+    # mjs: for (const failure of failures) console.error('KASKAD-SIT VALIDATION ERROR: ' + failure);
+    # mjs: process.exitCode = 1;
+    yield nothing
+  }
+
+  emit 'KASKAD-SIT STRUCTURAL CLAIM CONTRACT OK'
+  emit 'Claims: ' + registry.claims.length
+  # mjs: console.log('Theorems with Cascade verification passports: ' +
+    # mjs: registry.claims.filter(claim => claim.kind === 'theorem').length);
+  emit 'Machine-checked proofs claimed: 0'
+  emit 'Independent reviews recorded: 0'
+}
+
+# mjs: main().catch(error => {
+  # mjs: console.error('KASKAD-SIT VALIDATION ERROR: ' + (error && error.stack ? error.stack : String(error)));
+  # mjs: process.exitCode = 1;
+# mjs: });

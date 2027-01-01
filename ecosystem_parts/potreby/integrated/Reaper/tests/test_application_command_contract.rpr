@@ -1,0 +1,106 @@
+# Converted from Python: integrated/Reaper/tests/test_application_command_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stderr, redirect_stdout
+# py-import: from pathlib import Path
+# py-import: from reaper.apps_cli import main as apps_main
+# py-import: from reaper.cli import main as reaper_main
+# class ApplicationCommandContractTests(unittest.TestCase)
+craft ApplicationCommandContractTests__invoke(self, callback, argv) {
+    make output := io["BytesIO"]()
+    make error := io["StringIO"]()
+    # py-with: redirect_stdout(_BinaryStdout(output)), redirect_stderr(error)
+    make status := callback(argv)
+    yield [status, json["loads"](output["getvalue"]()), error["getvalue"]()]
+}
+
+craft ApplicationCommandContractTests__test_list_and_describe_use_the_same_versioned_envelope(self) {
+    # py-assign: status, listed, _ = self.invoke(apps_main, ['list'])
+    vary _tmp_assign := self["invoke"](apps_main, ["list"])
+    make status := _tmp_assign[0]
+    make listed := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](listed["schema"], "reaper.application-command.v1")
+    make _ := self["assertTrue"](listed["ok"])
+    make _ := self["assertEqual"](listed["command"], "list")
+    make _ := self["assertEqual"](listed["data"]["schema"], "reaper.application-suite.v1")
+    # py-assign: status, described, _ = self.invoke(apps_main, ['describe', 'telemetry_guard'])
+    change _tmp_assign := self["invoke"](apps_main, ["describe", "telemetry_guard"])
+    change status := _tmp_assign[0]
+    make described := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](described["schema"], listed["schema"])
+    make _ := self["assertEqual"](described["data"]["id"], "telemetry_guard")
+}
+
+craft ApplicationCommandContractTests__test_run_uses_the_same_envelope_and_preserves_domain_result(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "input.json")
+    make _ := source["write_text"](json["dumps"]({"readings": [{"id": "cpu", "temp_c": 20, "voltage_v": 5, "current_a": 2}]}), "utf-8")
+    # py-assign: status, result, _ = self.invoke(apps_main, ['run', 'telemetry_guard', '--input', str(source)])
+    vary _tmp_assign := self["invoke"](apps_main, ["run", "telemetry_guard", "--input", str(source)])
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](result["schema"], "reaper.application-command.v1")
+    make _ := self["assertEqual"](result["app_id"], "telemetry_guard")
+    make _ := self["assertEqual"](result["data"]["schema"], "reaper.application-result.v1")
+    make _ := self["assertEqual"](result["data"]["result"]["accepted"][0]["power_w"], 10)
+}
+
+craft ApplicationCommandContractTests__test_invalid_application_returns_machine_readable_error(self) {
+    # py-assign: status, result, _ = self.invoke(apps_main, ['describe', 'missing-app'])
+    vary _tmp_assign := self["invoke"](apps_main, ["describe", "missing-app"])
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](status, 2)
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertEqual"](result["schema"], "reaper.application-command.v1")
+    make _ := self["assertEqual"](result["error"]["code"], "RPR-A0101")
+    make _ := self["assertEqual"](result["error"]["phase"], "validation")
+}
+
+craft ApplicationCommandContractTests__test_top_level_cli_delegates_to_the_same_application_router(self) {
+    # py-assign: status, result, _ = self.invoke(reaper_main, ['apps', 'list'])
+    vary _tmp_assign := self["invoke"](reaper_main, ["apps", "list"])
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertEqual"](result["schema"], "reaper.application-command.v1")
+    make _ := self["assertEqual"](result["command"], "list")
+}
+
+craft ApplicationCommandContractTests__test_decode_failure_is_stable_and_does_not_run_handler(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "invalid.json")
+    make _ := source["write_text"]("{\"readings\": [], \"readings\": []}", "utf-8")
+    # py-assign: status, result, _ = self.invoke(apps_main, ['run', 'telemetry_guard', '--input', str(source)])
+    vary _tmp_assign := self["invoke"](apps_main, ["run", "telemetry_guard", "--input", str(source)])
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make _ := self["assertEqual"](status, 2)
+    make _ := self["assertEqual"](result["error"]["code"], "RPR-A0102")
+    make _ := self["assertEqual"](result["error"]["phase"], "decode")
+}
+
+# class _BinaryStdout
+# Minimal stdout adapter so the CLI can keep its binary-safe JSON writer.
+craft _BinaryStdout____init__(self, target) {
+    # py-assign: self.buffer = target
+    vary _tmp_assign := target
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

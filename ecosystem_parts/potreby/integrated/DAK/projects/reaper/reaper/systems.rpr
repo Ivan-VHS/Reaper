@@ -1,0 +1,47 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/systems.py
+# Target language: Reaper (.rpr)
+
+# Named, evidence-oriented engineering tracks for Reaper.
+#
+# The registry is descriptive metadata. It does not enable experimental execution,
+# network access, code rewriting, or additional runtime privileges.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# class SystemTrack
+# py-ann: id: int
+# py-ann: name: str
+# py-ann: focus: str
+# py-ann: runtime_contract: str
+# py-ann: acceptance: str
+make TRACKS := [SystemTrack(1, "Chrome Ironclad", "Runtime reliability", "Preserve interpreter invariants and fail with typed language errors.", "Invalid programs fail deterministically without corrupting interpreter state."), SystemTrack(2, "Velocity Tempest", "Performance", "Measure lexing, parsing, and evaluation separately.", "Benchmarks record Python version, workload, and repeatable baseline."), SystemTrack(3, "Midnight Monolith", "Modularity", "Keep lexer, parser, runtime, and CLI boundaries explicit.", "Imports remain acyclic and public contracts are tested."), SystemTrack(4, "Raven Vortex", "Diagnostics", "Attach filename and source position to user-facing errors.", "Malformed input reports stable, actionable locations."), SystemTrack(5, "Circuit Cobalt", "Execution core", "Keep value and operator semantics centralized.", "Type and operator edge cases have conformance tests."), SystemTrack(6, "Thunder Phantom", "Cooperative execution", "Keep execution budgets and interruption behavior explicit.", "Long-running loops stop at the configured budget."), SystemTrack(7, "Phantom Radiance", "Public API", "Keep CLI options and Python entry points discoverable.", "Help output and API exports match supported behavior."), SystemTrack(8, "Velvet Gravitas", "Developer experience", "Keep diagnostics and examples consistent and readable.", "Examples parse and documentation commands are reproducible."), SystemTrack(9, "Obsidian Inferno", "Error recovery", "Convert expected runtime failures into source-aware errors.", "No expected input failure leaks an unhandled implementation exception."), SystemTrack(10, "Horizon Spectral", "Portability", "Avoid platform-specific assumptions in language semantics.", "Supported Python versions run the same conformance suite."), SystemTrack(11, "Crimson Overdrive", "Compilation roadmap", "Keep future bytecode/native work behind a stable semantic reference.", "Any backend must pass the interpreter conformance suite."), SystemTrack(12, "Voltage Citadel", "Security", "Retain explicit effects and deny-by-default host integration.", "Programs cannot access filesystem, network, or subprocess APIs implicitly."), SystemTrack(13, "Shadow Nemesis", "Testing", "Test parser boundaries, runtime limits, and error paths.", "New language behavior includes positive and negative tests."), SystemTrack(14, "Mirage Aether", "Distributed execution", "Specify serialization and trust boundaries before remote execution.", "No distributed mode is exposed without a real, tested transport."), SystemTrack(15, "Titanium Riptide", "Resource control", "Bound steps, call depth, collection sizes, and text growth.", "Limits are validated before unbounded work can occur."), SystemTrack(16, "Eclipse Outlaw", "Extensibility", "Version built-ins and future extension interfaces.", "Unknown extension names fail safely and compatibility is documented."), SystemTrack(17, "Neutron Zenith", "Profiling", "Separate measured runtime data from estimates.", "Profiles identify workload and never assert unsupported speedups."), SystemTrack(18, "Scarlet Avalanche", "Automation", "Run the same standard-library suite in CI.", "CI validates supported Python versions on every pull request."), SystemTrack(19, "Quantum Paradox", "Experimental features", "Keep prototypes opt-in and isolated from stable syntax.", "Experiments cannot change default language behavior."), SystemTrack(20, "Reactor Afterglow", "Observability", "Expose deterministic status and execution counters.", "Reported counters have defined semantics and are test-covered.")]
+craft validate_registry() {
+    # Raise ValueError if the built-in registry violates its public contract.
+    if (len(TRACKS) != 20) {
+        # py-stmt: raise ValueError('the Reaper system registry must contain exactly 20 tracks')
+    }
+    make ids := "[track.id for track in TRACKS]"
+    make names := "[track.name for track in TRACKS]"
+    if (ids != list(range(1, 21))) {
+        # py-stmt: raise ValueError('system track IDs must be unique and sequential from 1 to 20')
+    }
+    if (len(set(names)) != len(names)) {
+        # py-stmt: raise ValueError('system track names must be unique')
+    }
+    each track in TRACKS {
+        if (not all([track["name"]["strip"](), track["focus"]["strip"](), track["runtime_contract"]["strip"](), track["acceptance"]["strip"]()])) {
+            # py-stmt: raise ValueError(f'system track {track.id} has an empty contract')
+        }
+    }
+}
+
+craft format_tracks() {
+    # Return a stable, plain-text overview suitable for terminals and CI logs.
+    make _ := validate_registry()
+    make lines := ["Reaper engineering systems (contract catalogue; not feature claims):"]
+    each track in TRACKS {
+        make _ := lines["append"](text(track["id"]) ++ " | " ++ text(track["name"]) ++ " | " ++ text(track["focus"]))
+        make _ := lines["append"]("    Contract: " ++ text(track["runtime_contract"]))
+        make _ := lines["append"]("    Accept:   " ++ text(track["acceptance"]))
+    }
+    yield "\n"["join"](lines)
+}

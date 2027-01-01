@@ -1,0 +1,17 @@
+# DAK / mora_shell / screen_width_px
+# Pure Reaper reference contract for experimental kernel, memory, driver and MORA host-shell reference contracts.
+# Accepted integer range: 320..16384. Host adapters must supply verified values.
+export craft validate_screen_width_px(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 320 or value > 16384 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_screen_width_px(320) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_screen_width_px(16384) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_screen_width_px(319) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_screen_width_px(16385) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_screen_width_px("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_screen_width_px(320.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "DAK_MORA_SHELL_SCREEN_WIDTH_PX:PASS"

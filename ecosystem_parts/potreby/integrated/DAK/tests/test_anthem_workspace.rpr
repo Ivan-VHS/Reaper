@@ -1,0 +1,34 @@
+# Converted from Python: integrated/DAK/tests/test_anthem_workspace.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import json
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make HTML := ((ROOT / "mobile-dak") / "index.html")["read_text"]("utf-8")
+make MANIFEST := json["loads"](((ROOT / "mobile-dak") / "manifest.webmanifest")["read_text"]("utf-8"))
+craft test_pwa_workspace_start() {
+    # py-stmt: assert MANIFEST['start_url'] == './index.html' and MANIFEST['orientation'] == 'any'
+    each marker in ["id=\"home\"", "id=\"apps\"", "id=\"settings\"", "id=\"control-center\"", "id=\"library\""] {
+        # py-stmt: assert marker in HTML
+    }
+}
+
+craft test_blue_white_palette_families_are_registered() {
+    each name in ["sapphire", "azure", "cobalt", "sky", "cornflower", "turquoise", "indigo", "ultramarine", "aquamarine", "ice", "storm", "moon"] {
+        # py-stmt: assert f'"{name}"' in HTML
+    }
+    each label in ["Сапфировый", "Лазурный", "Кобальтовый", "Васильковый", "Бирюзовый", "Индиговый", "Ультрамариновый", "Аквамариновый"] {
+        # py-stmt: assert label in HTML
+    }
+}
+
+craft test_adaptive_layout_and_touch_targets() {
+    # py-stmt: assert 'grid-template-columns:195px minmax(0,1fr) 245px' in HTML
+    # py-stmt: assert '@media(max-width:850px)' in HTML and 'min-height:44px' in HTML
+    # py-stmt: assert 'prefers-reduced-motion:reduce' in HTML
+}
+
+craft test_missing_system_providers_are_not_faked() {
+    # py-stmt: assert 'NO PROVIDER' in HTML and 'UNKNOWN' in HTML and ('Нет данных' in HTML)
+    # py-stmt: assert 'НЕ ПОДКЛЮЧЕНО' in HTML
+}

@@ -1,0 +1,35 @@
+oplague 1;
+
+workspace "pytyliki-softgpu-evidence" {
+    root ".";
+    max_files 1;
+    max_file_bytes 65536;
+}
+
+policy "software-gpu-read-only" {
+    mode read_only;
+    require_signature false;
+}
+
+inspect config "pytyliki-softgpu-report.json" as softgpu;
+
+require softgpu.string("schema") == "pytyliki.softgpu-device-report.v1";
+require softgpu.string("provider") == "pytyliki-softgpu";
+require softgpu.string("backend") == "cpu-scalar";
+require softgpu.string("device_name") == "Pytyliki Software GPU";
+require softgpu.integer("api_version") == 1;
+require softgpu.integer("max_width") > 0;
+require softgpu.integer("max_width") <= 4096;
+require softgpu.integer("max_height") > 0;
+require softgpu.integer("max_height") <= 4096;
+require softgpu.integer("memory_budget_bytes") > 0;
+require softgpu.integer("memory_budget_bytes") <= 9223372036854775807;
+require softgpu.integer("feature_bits") > 0;
+require softgpu.integer("feature_bits") <= 7;
+require softgpu.boolean("hardware_accelerated") == false;
+require softgpu.boolean("controls_performed") == false;
+require softgpu.integer("completed_commands") >= 0;
+require softgpu.integer("scalar_operations") >= 0;
+require softgpu.integer("bytes_touched") >= 0;
+
+report json;

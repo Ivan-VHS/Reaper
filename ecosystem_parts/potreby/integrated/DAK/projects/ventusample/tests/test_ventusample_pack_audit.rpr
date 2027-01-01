@@ -1,0 +1,94 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tests/test_ventusample_pack_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools import ventusample_pack_audit as ventusample_adapter
+# py-import: from tools.ventusample_pack_audit import VENTUSAMPLE_COMPARISON_SCHEMA, compare_ventusample_packs, ventusample_metrics
+craft make_pack() {
+    yield {"schema": "ventusample.pack.v1", "generator": "VentuSample native DSP 0.1.0", "audio_format": "wav_pcm16_stereo", "parameters": {"style": "East Coast", "target": "Full Loop", "bpm": 93, "key": "C", "scale": "Natural Minor", "bars": 4, "variations": 1, "swing_percent": 58, "density_percent": 64, "grit_percent": 22, "saturation_percent": 24, "stereo_percent": 72, "high_pass_hz": 32, "low_pass_hz": 18000, "snare_offset_ms": 15, "bus_compression_ratio": 4.0, "triplet_rolls": true, "micro_humanize": true, "vinyl_dust": false, "seed": 2500, "sample_rate": 44100, "sampler": "MPC 3000XL", "timbre": "Keys", "source_mix_percent": 65, "source_pitch_semitones": 0}, "source_sample": "", "files": [{"file": "VentuSample_East_Coast_93BPM_C_full_loop_v1.wav", "peak": 0.65, "rms": 0.19, "crest_db": 10.68, "variation": 1}]}
+}
+
+# class VentuSamplePackAuditTests(unittest.TestCase)
+craft VentuSamplePackAuditTests__test_billionaire_golden_era_profile_and_schema_stay_in_sync(self) {
+    make pack := make_pack()
+    # py-assign: pack['parameters']['style'] = 'Billionaire Golden Era'
+    vary _tmp_assign := "Billionaire Golden Era"
+    make metrics := ventusample_metrics(pack)
+    make _ := self["assertEqual"](metrics["bpm_normalized"], (93 / 190))
+    make schema_path := ((Path(__file__)["resolve"]()["parents"][1] / "schemas") / "ventusample.pack.v1.schema.json")
+    make schema := json["loads"](schema_path["read_text"]("utf-8"))
+    make schema_styles := set(schema["properties"]["parameters"]["properties"]["style"]["enum"])
+    make _ := self["assertEqual"](schema_styles, ventusample_adapter["_STYLES"])
+}
+
+craft VentuSamplePackAuditTests__test_metrics_validate_pack_and_normalize_audio_metadata(self) {
+    make metrics := ventusample_metrics(make_pack())
+    make _ := self["assertAlmostEqual"](metrics["bpm_normalized"], (93 / 190))
+    make _ := self["assertAlmostEqual"](metrics["mean_peak"], 0.65)
+    make _ := self["assertAlmostEqual"](metrics["mean_rms"], 0.19)
+    make _ := self["assertEqual"](len(metrics), 22)
+}
+
+craft VentuSamplePackAuditTests__test_identical_packs_have_zero_distance_and_deterministic_hash(self) {
+    make pack := make_pack()
+    make first := compare_ventusample_packs(pack, pack)
+    make second := compare_ventusample_packs(pack, pack)
+    make _ := self["assertEqual"](first["schema"], VENTUSAMPLE_COMPARISON_SCHEMA)
+    make _ := self["assertEqual"](first["euclidean_distance"], 0.0)
+    make _ := self["assertEqual"](first["distance_backend"], "python-standard-library")
+    make _ := self["assertEqual"](first["report_sha256"], second["report_sha256"])
+    make _ := self["assertTrue"](first["same_style"])
+    make _ := self["assertTrue"](first["same_seed"])
+}
+
+craft VentuSamplePackAuditTests__test_changed_parameters_and_measurements_are_reported(self) {
+    make reference := make_pack()
+    make candidate := make_pack()
+    # py-assign: candidate['parameters']['bpm'] = 150
+    vary _tmp_assign := 150
+    # py-assign: candidate['files'][0]['rms'] = 0.25
+    change _tmp_assign := 0.25
+    make report := compare_ventusample_packs(reference, candidate)
+    make _ := self["assertGreater"](report["euclidean_distance"], 0.0)
+    make _ := self["assertNotEqual"](report["components"]["bpm_normalized"]["reference"], report["components"]["bpm_normalized"]["candidate"])
+}
+
+craft VentuSamplePackAuditTests__test_rejects_path_traversal_and_bad_metric_values(self) {
+    make unsafe := make_pack()
+    # py-assign: unsafe['files'][0]['file'] = '../outside.wav'
+    vary _tmp_assign := "../outside.wav"
+    # py-with: self.assertRaisesRegex(ValueError, 'simple relative filename')
+    make _ := ventusample_metrics(unsafe)
+    make invalid := make_pack()
+    # py-assign: invalid['files'][0]['peak'] = float('nan')
+    change _tmp_assign := float("nan")
+    # py-with: self.assertRaisesRegex(ValueError, 'must be finite')
+    make _ := ventusample_metrics(invalid)
+}
+
+craft VentuSamplePackAuditTests__test_rejects_incomplete_variation_set(self) {
+    make pack := make_pack()
+    # py-assign: pack['parameters']['variations'] = 2
+    vary _tmp_assign := 2
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 2 records')
+    make _ := ventusample_metrics(pack)
+}
+
+craft VentuSamplePackAuditTests__test_one_shot_kit_requires_eight_files_for_each_variation(self) {
+    make pack := make_pack()
+    # py-assign: pack['parameters']['target'] = 'One-Shot Kit'
+    vary _tmp_assign := "One-Shot Kit"
+    # py-assign: pack['parameters']['variations'] = 2
+    change _tmp_assign := 2
+    # py-assign: pack['files'] = [{'file': f'kit_{index}.wav', 'peak': 0.6, 'rms': 0.2, 'crest_db': 9.5, 'variation': 1 if index < 9 else 2} for index in range(16)]
+    change _tmp_assign := "[{'file': f'kit_{index}.wav', 'peak': 0.6, 'rms': 0.2, 'crest_db': 9.5, 'variation': 1 if index < 9 else 2} for index in range(16)]"
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 8 file')
+    make _ := ventusample_metrics(pack)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

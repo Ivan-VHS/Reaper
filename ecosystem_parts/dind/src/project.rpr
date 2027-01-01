@@ -1,0 +1,298 @@
+# DIND project, shot, track and asset model.
+import "core.rpr" as core
+
+export craft dind_color_pipeline_valid(name) {
+    yield contains([
+        "acescg", "acescct", "aces_1_3", "aces_2_0",
+        "rec709", "rec2020_pq", "rec2100_hlg", "linear_srgb"
+    ], name)
+}
+
+export craft dind_project_create(name, width, height, fps, duration_frames, color_pipeline) {
+    when not core["dind_text_valid"](name, 1, 120) {
+        yield core["dind_result"]("error", "DIND-PROJECT-0001",
+            "Project name must contain 1..120 characters.", [])
+    }
+    when not core["dind_integer_valid"](width, 320, 8192) or
+         not core["dind_integer_valid"](height, 240, 4320) {
+        yield core["dind_result"]("error", "DIND-PROJECT-0002",
+            "Canvas dimensions are outside the supported project range.", [])
+    }
+    when not contains([24, 25, 30, 48, 50, 60], fps) {
+        yield core["dind_result"]("error", "DIND-PROJECT-0003",
+            "Frame rate must be 24, 25, 30, 48, 50 or 60 fps.", [])
+    }
+    when not core["dind_integer_valid"](duration_frames, 1, 2592000) {
+        yield core["dind_result"]("error", "DIND-PROJECT-0004",
+            "Duration must be 1..2,592,000 frames.", [])
+    }
+    when not dind_color_pipeline_valid(color_pipeline) {
+        yield core["dind_result"]("error", "DIND-PROJECT-0005",
+            "Unknown color pipeline.", [])
+    }
+
+    vary project := map_new()
+    change project := map_alter(project, "schema", core["DIND_PROJECT_SCHEMA"])
+    change project := map_alter(project, "version", 1)
+    change project := map_alter(project, "name", name)
+    change project := map_alter(project, "resolution", [width, height])
+    change project := map_alter(project, "fps", fps)
+    change project := map_alter(project, "duration_frames", duration_frames)
+    change project := map_alter(project, "color_pipeline", color_pipeline)
+    change project := map_alter(project, "working_space", "ACEScg")
+    change project := map_alter(project, "display_transform", "ACES")
+    change project := map_alter(project, "bit_depth", 16)
+    change project := map_alter(project, "scenes", [])
+    change project := map_alter(project, "tracks", [])
+    change project := map_alter(project, "assets", [])
+    change project := map_alter(project, "shots", [])
+    change project := map_alter(project, "audio_owner", "VentuSample")
+    change project := map_alter(project, "audio_processing_in_dind", false)
+    yield project
+}
+
+export craft dind_project_validate(project) {
+    when kind(project) != "map" {
+        yield [false, ["project must be a JSON object/map"]]
+    }
+
+    vary issues := []
+    when get(project, "schema", "") != core["DIND_PROJECT_SCHEMA"] {
+        change issues := push(issues, "unsupported project schema")
+    }
+    when not core["dind_text_valid"](get(project, "name", nothing), 1, 120) {
+        change issues := push(issues, "project name is missing or invalid")
+    }
+    make resolution := get(project, "resolution", [])
+    when kind(resolution) != "list" or len(resolution) != 2 {
+        change issues := push(issues, "resolution must contain width and height")
+    } otherwise {
+        when not core["dind_integer_valid"](resolution[0], 320, 8192) or
+             not core["dind_integer_valid"](resolution[1], 240, 4320) {
+            change issues := push(issues, "resolution is outside supported bounds")
+        }
+    }
+    when not contains([24, 25, 30, 48, 50, 60], get(project, "fps", 0)) {
+        change issues := push(issues, "fps must be one of 24, 25, 30, 48, 50 or 60")
+    }
+    when not core["dind_integer_valid"](get(project, "duration_frames", 0), 1, 2592000) {
+        change issues := push(issues, "duration_frames must be in 1..2592000")
+    }
+    when not dind_color_pipeline_valid(get(project, "color_pipeline", "")) {
+        change issues := push(issues, "unknown color pipeline")
+    }
+    each collection_name in ["scenes", "tracks", "assets", "shots"] {
+        when kind(get(project, collection_name, nothing)) != "list" {
+            change issues := push(issues, collection_name ++ " must be a list")
+        }
+    }
+    yield [len(issues) == 0, issues]
+}
+
+export craft dind_scene_create(scene_id, name, start_frame, duration_frames) {
+    when not core["dind_text_valid"](scene_id, 1, 96) or
+         not core["dind_text_valid"](name, 1, 160) or
+         not core["dind_integer_valid"](start_frame, 0, 2592000) or
+         not core["dind_integer_valid"](duration_frames, 1, 2592000) {
+        yield [false, "invalid scene id, name or frame range"]
+    }
+    vary scene := map_new()
+    change scene := map_alter(scene, "id", scene_id)
+    change scene := map_alter(scene, "name", name)
+    change scene := map_alter(scene, "start_frame", start_frame)
+    change scene := map_alter(scene, "duration_frames", duration_frames)
+    change scene := map_alter(scene, "shots", [])
+    yield [true, scene]
+}
+
+export craft dind_project_add_scene(project, scene) {
+    make validation := dind_project_validate(project)
+    when validation[0] != true or kind(scene) != "map" {
+        yield [false, "project or scene is invalid"]
+    }
+    make scenes := get(project, "scenes", [])
+    when len(scenes) >= 512 or contains(map(scenes, get_id), get(scene, "id", "")) {
+        yield [false, "scene limit reached or duplicate scene id"]
+    }
+    when get(scene, "start_frame", -1) + get(scene, "duration_frames", 0) >
+         get(project, "duration_frames", 0) {
+        yield [false, "scene extends beyond project duration"]
+    }
+    vary updated := map_alter(project, "scenes", push(scenes, scene))
+    yield [true, updated]
+}
+
+craft get_id(item) {
+    yield get(item, "id", "")
+}
+
+export craft dind_track_create(track_id, label, track_kind, blend_mode) {
+    when not core["dind_text_valid"](track_id, 1, 96) or
+         not core["dind_text_valid"](label, 1, 120) {
+        yield [false, "track id or label is invalid"]
+    }
+    when not contains([
+        "video", "animation_2d", "animation_3d", "vfx", "text",
+        "matte", "guide", "camera", "light", "audio_reference"
+    ], track_kind) {
+        yield [false, "unsupported track kind"]
+    }
+    when not contains([
+        "normal", "add", "multiply", "screen", "overlay", "difference",
+        "darken", "lighten", "premultiplied"
+    ], blend_mode) {
+        yield [false, "unsupported blend mode"]
+    }
+    vary track := map_new()
+    change track := map_alter(track, "id", track_id)
+    change track := map_alter(track, "label", label)
+    change track := map_alter(track, "kind", track_kind)
+    change track := map_alter(track, "blend_mode", blend_mode)
+    change track := map_alter(track, "enabled", true)
+    change track := map_alter(track, "clips", [])
+    change track := map_alter(track, "muted", false)
+    yield [true, track]
+}
+
+export craft dind_project_add_track(project, track) {
+    make validation := dind_project_validate(project)
+    when validation[0] != true or kind(track) != "map" {
+        yield [false, "project or track is invalid"]
+    }
+    make tracks := get(project, "tracks", [])
+    when len(tracks) >= 256 or contains(map(tracks, get_id), get(track, "id", "")) {
+        yield [false, "track limit reached or duplicate track id"]
+    }
+    vary updated := map_alter(project, "tracks", push(tracks, track))
+    yield [true, updated]
+}
+
+export craft dind_asset_create(asset_id, asset_kind, label, source_uri, metadata) {
+    when not core["dind_text_valid"](asset_id, 1, 96) or
+         not core["dind_text_valid"](label, 1, 160) or
+         not core["dind_text_valid"](source_uri, 1, 2048) {
+        yield [false, "asset identity, label or source URI is invalid"]
+    }
+    when not contains([
+        "video", "image", "vector", "3d_model", "texture", "lut",
+        "font", "subtitle", "audio_reference", "sequence"
+    ], asset_kind) {
+        yield [false, "unsupported asset kind"]
+    }
+    when kind(metadata) != "map" {
+        yield [false, "asset metadata must be a map"]
+    }
+    vary asset := map_new()
+    change asset := map_alter(asset, "id", asset_id)
+    change asset := map_alter(asset, "kind", asset_kind)
+    change asset := map_alter(asset, "label", label)
+    change asset := map_alter(asset, "source_uri", source_uri)
+    change asset := map_alter(asset, "metadata", metadata)
+    change asset := map_alter(asset, "offline", false)
+    yield [true, asset]
+}
+
+export craft dind_project_add_asset(project, asset) {
+    make validation := dind_project_validate(project)
+    when validation[0] != true or kind(asset) != "map" {
+        yield [false, "project or asset is invalid"]
+    }
+    make assets := get(project, "assets", [])
+    when len(assets) >= 4096 or contains(map(assets, get_id), get(asset, "id", "")) {
+        yield [false, "asset limit reached or duplicate asset id"]
+    }
+    vary updated := map_alter(project, "assets", push(assets, asset))
+    yield [true, updated]
+}
+
+export craft dind_shot_create(shot_id, scene_id, name, start_frame,
+    duration_frames, description, camera_profile_id) {
+    when not core["dind_text_valid"](shot_id, 1, 96) or
+         not core["dind_text_valid"](scene_id, 1, 96) or
+         not core["dind_text_valid"](name, 1, 160) or
+         not core["dind_text_valid"](description, 0, 2000) or
+         not core["dind_text_valid"](camera_profile_id, 0, 96) or
+         not core["dind_integer_valid"](start_frame, 0, 2592000) or
+         not core["dind_integer_valid"](duration_frames, 1, 2592000) {
+        yield [false, "shot identity, text or frame range is invalid"]
+    }
+    vary shot := map_new()
+    change shot := map_alter(shot, "id", shot_id)
+    change shot := map_alter(shot, "scene_id", scene_id)
+    change shot := map_alter(shot, "name", name)
+    change shot := map_alter(shot, "start_frame", start_frame)
+    change shot := map_alter(shot, "duration_frames", duration_frames)
+    change shot := map_alter(shot, "description", description)
+    change shot := map_alter(shot, "camera_profile_id", camera_profile_id)
+    change shot := map_alter(shot, "status", "planned")
+    change shot := map_alter(shot, "revision", 1)
+    change shot := map_alter(shot, "takes", [])
+    change shot := map_alter(shot, "notes", [])
+    yield [true, shot]
+}
+
+export craft dind_shot_valid(shot, project_duration) {
+    when kind(shot) != "map" or
+         not core["dind_text_valid"](get(shot, "id", nothing), 1, 96) or
+         not core["dind_text_valid"](get(shot, "scene_id", nothing), 1, 96) or
+         not core["dind_text_valid"](get(shot, "name", nothing), 1, 160) or
+         not core["dind_text_valid"](get(shot, "description", nothing), 0, 2000) or
+         not core["dind_text_valid"](get(shot, "camera_profile_id", ""), 0, 96) {
+        yield false
+    }
+    when not core["dind_integer_valid"](project_duration, 1, 2592000) or
+         not core["dind_integer_valid"](get(shot, "start_frame", -1), 0, 2592000) or
+         not core["dind_integer_valid"](get(shot, "duration_frames", -1), 1, 2592000) {
+        yield false
+    }
+    when get(shot, "start_frame", 0) + get(shot, "duration_frames", 0) > project_duration {
+        yield false
+    }
+    when not contains(["planned", "in_progress", "review", "approved", "locked"],
+        get(shot, "status", "")) {
+        yield false
+    }
+    yield core["dind_integer_valid"](get(shot, "revision", 0), 1, 100000)
+}
+
+export craft dind_project_add_shot(project, shot) {
+    make validation := dind_project_validate(project)
+    when validation[0] != true or not dind_shot_valid(
+        shot, get(project, "duration_frames", 0)
+    ) {
+        yield [false, "project or shot is invalid"]
+    }
+    make shots := get(project, "shots", [])
+    when len(shots) >= 20000 {
+        yield [false, "project shot limit reached"]
+    }
+    make shot_id := get(shot, "id", "")
+    vary ids := []
+    each existing_shot in shots {
+        when kind(existing_shot) != "map" {
+            yield [false, "project contains a malformed shot record"]
+        }
+        change ids := push(ids, get(existing_shot, "id", ""))
+    }
+    when contains(ids, shot_id) {
+        yield [false, "duplicate shot id"]
+    }
+
+    vary scene_found := false
+    each scene in get(project, "scenes", []) {
+        when kind(scene) == "map" and get(scene, "id", "") == get(shot, "scene_id", "") {
+            make scene_start := get(scene, "start_frame", -1)
+            make scene_end := scene_start + get(scene, "duration_frames", 0)
+            when get(shot, "start_frame", -1) < scene_start or
+                 get(shot, "start_frame", -1) + get(shot, "duration_frames", 0) > scene_end {
+                yield [false, "shot range must remain inside its parent scene"]
+            }
+            change scene_found := true
+        }
+    }
+    when scene_found != true {
+        yield [false, "shot references an unknown scene"]
+    }
+    vary updated := map_alter(project, "shots", push(shots, shot))
+    yield [true, updated]
+}

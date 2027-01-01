@@ -1,0 +1,467 @@
+# Converted from Python: integrated/DAK/agent/dak_hardware_agent.py
+# Target language: Reaper (.rpr)
+
+# DAK read-only hardware inventory and guarded Windows driver workflow.
+#
+# The snapshot path never writes to the host. Driver export copies packages from the
+# Windows Driver Store. Driver installation is a separate, interactive operation.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import uuid
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Mapping
+make SNAPSHOT_SCHEMA := "dak.hardware-snapshot.v1"
+make CAPTURE_SCHEMA := "dak.driver-capture.v1"
+make MAX_DEVICES := 10000
+make MAX_DRIVERS := 10000
+make MAX_SENSORS := 2048
+make MAX_FILES := 20000
+make MAX_FILE_BYTES := (((2 * 1024) * 1024) * 1024)
+make POWERSHELL_TIMEOUT := 90
+make IS_WINDOWS := (platform["system"]() == "Windows")
+craft _now() {
+    yield datetime["now"](timezone["utc"])["isoformat"]("seconds")["replace"]("+00:00", "Z")
+}
+
+craft _read_text(path, maximum) {
+    # py-try
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        yield nothing
+    }
+    if (path["stat"]()["st_size"] > maximum) {
+        yield nothing
+    }
+    make value := path["read_text"]("utf-8", "replace")["strip"]()
+    # py-except OSError
+    yield nothing
+    yield (value or nothing)
+}
+
+craft _read_integer(path) {
+    make value := _read_text(path, 128)
+    if (value == nothing) {
+        yield nothing
+    }
+    # py-try
+    yield int(value, 10)
+    # py-except ValueError
+    yield nothing
+}
+
+craft _link_name(path) {
+    # py-try
+    if (not path["is_symlink"]()) {
+        yield nothing
+    }
+    make value := os["readlink"](path)
+    # py-except OSError
+    yield nothing
+    yield (Path(value)["name"] or nothing)
+}
+
+craft _is_sysfs_directory(path, sys_root) {
+    # Follow normal sysfs device links, but never leave the supplied sysfs root.
+    # py-try
+    if (not path["is_dir"]()) {
+        yield false
+    }
+    make resolved_root := sys_root["resolve"](true)
+    make resolved_path := path["resolve"](true)
+    yield resolved_path["is_relative_to"](resolved_root)
+    # py-except (OSError, RuntimeError)
+    yield false
+}
+
+craft _read_secure_boot(sys_root) {
+    make efi_root := (sys_root / "firmware/efi/efivars")
+    # py-try
+    make candidates := sorted(efi_root["glob"]("SecureBoot-*"))[slice_range(0, 4)]
+    # py-except OSError
+    yield nothing
+    each path in candidates {
+        # py-try
+        if (path["is_symlink"]() or (not path["is_file"]()) or (path["stat"]()["st_size"] > 32)) {
+            continue
+        }
+        make data := path["read_bytes"]()
+        # py-except OSError
+        continue
+        if (len(data) >= 5) {
+            yield (data[4] == 1)
+        }
+    }
+    yield nothing
+}
+
+craft _linux_snapshot(sys_root, proc_root) {
+    # Collect facts exposed by Linux sysfs/procfs. Unreadable values stay absent.
+    make report := {"schema": SNAPSHOT_SCHEMA, "collected_at": _now(), "platform": "Linux", "host": {"os": platform["platform"](), "release": platform["release"](), "architecture": platform["machine"]()}, "firmware": {}, "cpu": {}, "memory": {}, "devices": [], "drivers": [], "gpu": [], "storage": [], "sensors": [], "notes": []}
+    make dmi := (sys_root / "class/dmi/id")
+    make firmware := {"vendor": _read_text((dmi / "bios_vendor")), "version": _read_text((dmi / "bios_version")), "release_date": _read_text((dmi / "bios_date")), "board_vendor": _read_text((dmi / "board_vendor")), "board_name": _read_text((dmi / "board_name")), "system_vendor": _read_text((dmi / "sys_vendor")), "system_product": _read_text((dmi / "product_name")), "uefi_mode": (sys_root / "firmware/efi")["is_dir"](), "secure_boot": _read_secure_boot(sys_root)}
+    # py-assign: report['firmware'] = {key: value for key, value in firmware.items() if value is not None}
+    vary _tmp_assign := "{key: value for key, value in firmware.items() if value is not None}"
+    make cpuinfo := _read_text((proc_root / "cpuinfo"), ((2 * 1024) * 1024))
+    make cpu_fields := {}
+    if cpuinfo {
+        each line in cpuinfo["splitlines"]() {
+            # py-assign: key, separator, value = line.partition(':')
+            change _tmp_assign := line["partition"](":")
+            make key := _tmp_assign[0]
+            make separator := _tmp_assign[1]
+            make value := _tmp_assign[2]
+            make field := key["strip"]()["lower"]()
+            make candidate := value["strip"]()
+            if (separator and (field in ["model name", "hardware", "processor"]) and candidate) {
+                make _ := cpu_fields["setdefault"](field, candidate)
+            }
+        }
+    }
+    vary cpu_model := (cpu_fields["get"]("model name") or cpu_fields["get"]("hardware"))
+    if (cpu_model == nothing) {
+        make processor_value := cpu_fields["get"]("processor")
+        if (processor_value and (not processor_value["isdecimal"]())) {
+            change cpu_model := processor_value
+        }
+    }
+    make max_clock_khz := _read_integer((sys_root / "devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq"))
+    make current_clock_khz := _read_integer((sys_root / "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"))
+    make cpu := {"name": cpu_model, "logical_processors": os["cpu_count"](), "max_clock_mhz": pick((max_clock_khz != nothing), round((max_clock_khz / 1000), 2), nothing), "current_clock_mhz": pick((current_clock_khz != nothing), round((current_clock_khz / 1000), 2), nothing), "governor": _read_text((sys_root / "devices/system/cpu/cpu0/cpufreq/scaling_governor"))}
+    # py-assign: report['cpu'] = {key: value for key, value in cpu.items() if value is not None}
+    change _tmp_assign := "{key: value for key, value in cpu.items() if value is not None}"
+    make meminfo := _read_text((proc_root / "meminfo"), (128 * 1024))
+    if meminfo {
+        each line in meminfo["splitlines"]() {
+            if line["startswith"]("MemTotal:") {
+                vary match_py := re["search"]("(\\d+)\\s+kB", line)
+                if match_py {
+                    # py-assign: report['memory']['total_bytes'] = int(match.group(1)) * 1024
+                    change _tmp_assign := (int(match_py["group"](1)) * 1024)
+                }
+            } else {
+                if line["startswith"]("MemAvailable:") {
+                    vary match_py := re["search"]("(\\d+)\\s+kB", line)
+                    if match_py {
+                        # py-assign: report['memory']['available_bytes'] = int(match.group(1)) * 1024
+                        change _tmp_assign := (int(match_py["group"](1)) * 1024)
+                    }
+                } else {
+                    if line["startswith"]("SwapTotal:") {
+                        vary match_py := re["search"]("(\\d+)\\s+kB", line)
+                        if match_py {
+                            # py-assign: report['memory']['swap_total_bytes'] = int(match.group(1)) * 1024
+                            change _tmp_assign := (int(match_py["group"](1)) * 1024)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make pci_root := (sys_root / "bus/pci/devices")
+    # py-try
+    vary pci_paths := sorted("(p for p in pci_root.iterdir() if _is_sysfs_directory(p, sys_root))")[slice_range(0, MAX_DEVICES)]
+    # py-except OSError
+    change pci_paths := []
+    each path in pci_paths {
+        vary vendor := (_read_text((path / "vendor"), 32) or "")["removeprefix"]("0x")["upper"]()
+        make device := (_read_text((path / "device"), 32) or "")["removeprefix"]("0x")["upper"]()
+        make class_code := (_read_text((path / "class"), 32) or "")["removeprefix"]("0x")["upper"]()
+        make driver_name := _link_name((path / "driver"))
+        make module_name := _link_name((path / "driver/module"))
+        make hardware_ids := []
+        if (re["fullmatch"]("[0-9A-F]{4}", vendor) and re["fullmatch"]("[0-9A-F]{4}", device)) {
+            make _ := hardware_ids["append"](((("PCI\\VEN_" + vendor) + "&DEV_") + device))
+        }
+        vary item := {"device_id": path["name"], "name": (_read_text((path / "label"), 256) or ("PCI device " + path["name"])), "bus": "PCI", "class_code": pick(class_code, ("0x" + class_code), nothing), "vendor_id": (vendor or nothing), "device_code": (device or nothing), "hardware_ids": hardware_ids, "driver": driver_name, "driver_module": module_name}
+        change item := "{key: value for key, value in item.items() if value not in (None, [], {})}"
+        make _ := report["devices"]["append"](item)
+        if class_code["startswith"]("03") {
+            make _ := report["gpu"]["append"](item)
+        }
+        if driver_name {
+            make _ := report["drivers"]["append"]({"device_id": path["name"], "name": driver_name, "module": module_name, "source": "Linux sysfs driver binding", "evidence": "observed"})
+        }
+    }
+    make usb_root := (sys_root / "bus/usb/devices")
+    # py-try
+    vary usb_paths := sorted("(p for p in usb_root.iterdir() if _is_sysfs_directory(p, sys_root))")[slice_range(0, MAX_DEVICES)]
+    # py-except OSError
+    change usb_paths := []
+    each path in usb_paths {
+        vary vendor := (_read_text((path / "idVendor"), 32) or "")["upper"]()
+        make product_id := (_read_text((path / "idProduct"), 32) or "")["upper"]()
+        if ((not vendor) or (not product_id)) {
+            continue
+        }
+        make _ := report["devices"]["append"]({"device_id": path["name"], "name": (_read_text((path / "product"), 256) or ((("USB device " + vendor) + ":") + product_id)), "bus": "USB", "vendor_id": vendor, "device_code": product_id, "hardware_ids": [((("USB\\VID_" + vendor) + "&PID_") + product_id)], "manufacturer": _read_text((path / "manufacturer"), 256)})
+    }
+    make block_root := (sys_root / "block")
+    # py-try
+    vary block_paths := sorted("(p for p in block_root.iterdir() if _is_sysfs_directory(p, sys_root))")[slice_range(0, 256)]
+    # py-except OSError
+    change block_paths := []
+    each path in block_paths {
+        make sectors := _read_integer((path / "size"))
+        make _ := report["storage"]["append"]({"name": (_read_text((path / "device/model"), 256) or path["name"]), "device": path["name"], "size_bytes": pick((sectors != nothing), (sectors * 512), nothing), "removable": (_read_integer((path / "removable")) == 1), "source": "Linux sysfs"})
+    }
+    make thermal_root := (sys_root / "class/thermal")
+    # py-try
+    vary zones := sorted("(p for p in thermal_root.glob('thermal_zone*') if _is_sysfs_directory(p, sys_root))")[slice_range(0, MAX_SENSORS)]
+    # py-except OSError
+    change zones := []
+    each zone in zones {
+        make temperature := _read_integer((zone / "temp"))
+        if (temperature != nothing) {
+            make _ := report["sensors"]["append"]({"name": (_read_text((zone / "type"), 128) or zone["name"]), "value": round((temperature / 1000), 3), "unit": "°C", "source": str((zone / "temp")["relative_to"](sys_root)), "quality": "observed"})
+        }
+    }
+    make hwmon_root := (sys_root / "class/hwmon")
+    # py-try
+    vary hwmon_paths := sorted("(p for p in hwmon_root.glob('hwmon*') if _is_sysfs_directory(p, sys_root))")[slice_range(0, 64)]
+    # py-except OSError
+    change hwmon_paths := []
+    each hwmon in hwmon_paths {
+        make label := (_read_text((hwmon / "name"), 128) or hwmon["name"])
+        each input_path in sorted(hwmon["glob"]("temp*_input"))[slice_range(0, 64)] {
+            make value := _read_integer(input_path)
+            if (value == nothing) {
+                continue
+            }
+            make index := input_path["name"]["removesuffix"]("_input")
+            make sensor_label := (_read_text((hwmon / (index + "_label")), 128) or index)
+            make _ := report["sensors"]["append"]({"name": ((label + " ") + sensor_label), "value": round((value / 1000), 3), "unit": "°C", "source": str(input_path["relative_to"](sys_root)), "quality": "observed"})
+            if (len(report["sensors"]) >= MAX_SENSORS) {
+                break
+            }
+        }
+    }
+    make module_root := (sys_root / "module")
+    # py-try
+    vary modules := sorted("(p.name for p in module_root.iterdir() if _is_sysfs_directory(p, sys_root))")[slice_range(0, MAX_DRIVERS)]
+    # py-except OSError
+    change modules := []
+    # py-assign: report['kernel_modules'] = modules
+    change _tmp_assign := modules
+    if (not report["devices"]) {
+        make _ := report["notes"]["append"]("No PCI or USB devices were readable from this sysfs view.")
+    }
+    if (not report["sensors"]) {
+        make _ := report["notes"]["append"]("No thermal sensors were exposed by sysfs.")
+    }
+    if (report["firmware"]["get"]("secure_boot") == nothing) {
+        make _ := report["notes"]["append"]("Secure Boot state was not readable; unknown is not the same as disabled.")
+    }
+    yield report
+}
+
+make WINDOWS_SNAPSHOT_SCRIPT := "\n$ErrorActionPreference = 'Stop'\n$os = Get-CimInstance Win32_OperatingSystem\n$system = Get-CimInstance Win32_ComputerSystem\n$bios = Get-CimInstance Win32_BIOS\n$cpu = Get-CimInstance Win32_Processor\n$memory = @(Get-CimInstance Win32_PhysicalMemory)\n$devices = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue |\n  Select-Object -First 10000 @{Name='device_id';Expression={$_.PNPDeviceID}},\n  @{Name='name';Expression={$_.Name}}, @{Name='class';Expression={$_.PNPClass}},\n  @{Name='status';Expression={$_.Status}},\n  @{Name='problem_code';Expression={$_.ConfigManagerErrorCode}},\n  @{Name='hardware_ids';Expression={$_.HardwareID}},\n  @{Name='compatible_ids';Expression={$_.CompatibleID}})\n$drivers = @(Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue |\n  Select-Object -First 10000 @{Name='device_name';Expression={$_.DeviceName}},\n  @{Name='device_id';Expression={$_.DeviceID}},\n  @{Name='provider';Expression={$_.DriverProviderName}},\n  @{Name='version';Expression={$_.DriverVersion}},\n  @{Name='date';Expression={[string]$_.DriverDate}},\n  @{Name='inf';Expression={$_.InfName}},\n  @{Name='is_signed';Expression={$_.IsSigned}},\n  @{Name='signer';Expression={$_.Signer}})\n$gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |\n  Select-Object Name,DriverVersion,VideoProcessor,AdapterRAM,PNPDeviceID,Status)\n$disks = @(Get-CimInstance Win32_DiskDrive -ErrorAction SilentlyContinue |\n  Select-Object Model,InterfaceType,MediaType,Size,Status,PNPDeviceID)\n$secureBoot = $null\ntry { $secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch {}\n$tpmPresent = $null\ntry { $tpmPresent = [bool](Get-Tpm -ErrorAction Stop).TpmPresent } catch {}\n$payload = [pscustomobject]@{\n  schema = 'dak.hardware-snapshot.v1'\n  collected_at = [DateTime]::UtcNow.ToString('o')\n  platform = 'Windows'\n  host = [pscustomobject]@{\n    os = [string]$os.Caption\n    release = [string]$os.Version\n    build = [string]$os.BuildNumber\n    architecture = [string]$os.OSArchitecture\n    manufacturer = [string]$system.Manufacturer\n    model = [string]$system.Model\n  }\n  firmware = [pscustomobject]@{\n    vendor = [string]$bios.Manufacturer\n    version = [string]$bios.SMBIOSBIOSVersion\n    release_date = [string]$bios.ReleaseDate\n    serial_number_present = [bool]([string]$bios.SerialNumber)\n    secure_boot = $secureBoot\n    tpm_present = $tpmPresent\n  }\n  cpu = @($cpu | ForEach-Object {\n    [pscustomobject]@{\n      name = [string]$_.Name\n      cores = [int]$_.NumberOfCores\n      logical_processors = [int]$_.NumberOfLogicalProcessors\n      max_clock_mhz = [int]$_.MaxClockSpeed\n    }\n  })\n  memory = [pscustomobject]@{\n    total_bytes = [int64](($memory | Measure-Object -Property Capacity -Sum).Sum)\n    modules = @($memory | ForEach-Object {\n      [pscustomobject]@{\n        capacity_bytes = [int64]$_.Capacity\n        speed_mhz = [int]$_.Speed\n        manufacturer = [string]$_.Manufacturer\n        part_number = [string]$_.PartNumber\n      }\n    })\n  }\n  devices = $devices\n  drivers = $drivers\n  gpu = $gpus\n  storage = $disks\n  sensors = @()\n  notes = @('Temperature and fan telemetry require a supported vendor or kernel sensor adapter.')\n}\n$payload | ConvertTo-Json -Depth 8 -Compress\n"
+make WINDOWS_DRIVER_SCAN_SCRIPT := "\n$ErrorActionPreference = 'Stop'\n$session = New-Object -ComObject Microsoft.Update.Session\n$searcher = $session.CreateUpdateSearcher()\n$result = $searcher.Search(\"IsInstalled=0 and Type='Driver' and IsHidden=0\")\n$updates = @()\nfor ($i = 0; $i -lt $result.Updates.Count; $i++) {\n  $item = $result.Updates.Item($i)\n  $driver = $item.Driver\n  $updates += [pscustomobject]@{\n    update_id = [string]$item.Identity.UpdateID\n    revision = [int]$item.Identity.RevisionNumber\n    title = [string]$item.Title\n    description = [string]$item.Description\n    driver_manufacturer = [string]$driver.Manufacturer\n    driver_model = [string]$driver.Model\n    driver_class = [string]$driver.DriverClass\n    driver_hardware_id = [string]$driver.DriverHardwareID\n    reboot_required = [bool]$item.RebootRequired\n    max_download_bytes = [int64]$item.MaxDownloadSize\n  }\n}\n[pscustomobject]@{\n  schema = 'dak.windows-update-driver-offers.v1'\n  scanned_at = [DateTime]::UtcNow.ToString('o')\n  count = $updates.Count\n  updates = $updates\n} | ConvertTo-Json -Depth 6 -Compress\n"
+make WINDOWS_CHECKPOINT_SCRIPT := "\n$ErrorActionPreference = 'Stop'\n$description = 'DAK driver update ' + $env:DAK_UPDATE_ID\nCheckpoint-Computer -Description $description -RestorePointType MODIFY_SETTINGS -ErrorAction Stop\n[pscustomobject]@{ checkpoint = 'created'; description = $description } | ConvertTo-Json -Compress\n"
+make WINDOWS_INSTALL_SCRIPT := "\n$ErrorActionPreference = 'Stop'\n$target = $env:DAK_UPDATE_ID\n$session = New-Object -ComObject Microsoft.Update.Session\n$searcher = $session.CreateUpdateSearcher()\n$result = $searcher.Search(\"IsInstalled=0 and Type='Driver' and IsHidden=0\")\n$matches = @()\nfor ($i = 0; $i -lt $result.Updates.Count; $i++) {\n  $item = $result.Updates.Item($i)\n  if ([string]$item.Identity.UpdateID -eq $target) { $matches += $item }\n}\nif ($matches.Count -ne 1) { throw 'The exact driver update ID was not found exactly once.' }\n$update = $matches[0]\nif (-not $update.EulaAccepted) { throw 'The update EULA has not been accepted. Review and accept it through Windows Update Settings, then run this command again.' }\n$collection = New-Object -ComObject Microsoft.Update.UpdateColl\n[void]$collection.Add($update)\n$downloader = $session.CreateUpdateDownloader()\n$downloader.Updates = $collection\n$download = $downloader.Download()\nif ($download.ResultCode -notin @(2,3)) { throw ('Download failed with result code ' + $download.ResultCode) }\n$installer = $session.CreateUpdateInstaller()\n$installer.Updates = $collection\n$install = $installer.Install()\n[pscustomobject]@{\n  update_id = $target\n  title = [string]$update.Title\n  result_code = [int]$install.ResultCode\n  reboot_required = [bool]$install.RebootRequired\n  hresult = [string]$install.HResult\n} | ConvertTo-Json -Compress\n"
+craft _run_powershell(script) {
+    if (not IS_WINDOWS) {
+        # py-stmt: raise RuntimeError('This operation is available only on Windows.')
+    }
+    make executable := (shutil["which"]("powershell.exe") or shutil["which"]("pwsh.exe"))
+    if (not executable) {
+        # py-stmt: raise RuntimeError('PowerShell was not found.')
+    }
+    make env := os["environ"]["copy"]()
+    if extra_env {
+        make _ := env["update"](extra_env)
+    }
+    make completed := subprocess["run"]([executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], false, true, true, "utf-8", "replace", POWERSHELL_TIMEOUT, env)
+    if (completed["returncode"] != 0) {
+        make detail := (completed["stderr"]["strip"]() or completed["stdout"]["strip"]() or "PowerShell command failed.")
+        # py-stmt: raise RuntimeError(detail[-4000:])
+    }
+    yield completed["stdout"]["strip"]()
+}
+
+craft _windows_snapshot() {
+    make raw := _run_powershell(WINDOWS_SNAPSHOT_SCRIPT)
+    # py-try
+    make report := json["loads"](raw)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RuntimeError('PowerShell returned an invalid hardware snapshot.') from error
+    if ((not isinstance(report, dict)) or (report["get"]("schema") != SNAPSHOT_SCHEMA)) {
+        # py-stmt: raise RuntimeError('PowerShell returned an unexpected snapshot schema.')
+    }
+    yield report
+}
+
+craft collect_snapshot() {
+    # Collect a platform snapshot. No installation or firmware write is performed.
+    make target := (system or platform["system"]())
+    if (target == "Windows") {
+        yield _windows_snapshot()
+    }
+    if (target == "Linux") {
+        yield _linux_snapshot(Path(sys_root), Path(proc_root))
+    }
+    yield {"schema": SNAPSHOT_SCHEMA, "collected_at": _now(), "platform": target, "host": {"os": platform["platform"](), "release": platform["release"](), "architecture": platform["machine"]()}, "firmware": {}, "cpu": {}, "memory": {}, "devices": [], "drivers": [], "gpu": [], "storage": [], "sensors": [], "notes": ["Detailed native inventory is not implemented for this platform yet."]}
+}
+
+craft _write_json(value, output) {
+    make content := (json["dumps"](value, false, 2, false) + "\n")
+    if (output == nothing) {
+        make _ := sys["stdout"]["write"](content)
+        yield nothing
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := output["write_text"](content, "utf-8", "\n")
+}
+
+craft export_windows_driver_store(destination) {
+    # Export installed third-party driver packages; never installs or removes one.
+    if (not IS_WINDOWS) {
+        # py-stmt: raise RuntimeError('Driver Store export is available only on Windows.')
+    }
+    make target := Path(destination)["expanduser"]()
+    if (not target["is_absolute"]()) {
+        # py-stmt: raise ValueError('Use an absolute destination path for a driver backup.')
+    }
+    make _ := target["mkdir"](true, true)
+    if any(target["iterdir"]()) {
+        # py-stmt: raise ValueError('The backup destination must be empty; existing files are never overwritten.')
+    }
+    make pnputil := (shutil["which"]("pnputil.exe") or shutil["which"]("pnputil"))
+    if (not pnputil) {
+        # py-stmt: raise RuntimeError('pnputil was not found.')
+    }
+    make completed := subprocess["run"]([pnputil, "/export-driver", "*", str(target)], false, true, true, "utf-8", "replace", 600)
+    if (completed["returncode"] != 0) {
+        make detail := (completed["stderr"]["strip"]() or completed["stdout"]["strip"]() or "pnputil export failed.")
+        # py-stmt: raise RuntimeError(detail[-4000:])
+    }
+    make files := []
+    vary total_bytes := 0
+    each path in sorted(target["rglob"]("*")) {
+        if (path["is_symlink"]() or (not path["is_file"]())) {
+            continue
+        }
+        make size := path["stat"]()["st_size"]
+        if (size > MAX_FILE_BYTES) {
+            # py-stmt: raise RuntimeError('A driver package file exceeds the 2 GiB inspection limit.')
+        }
+        change total_bytes := (total_bytes + size)
+        if ((len(files) >= MAX_FILES) or (total_bytes > (((32 * 1024) * 1024) * 1024))) {
+            # py-stmt: raise RuntimeError('The exported driver store exceeds the inspection limits.')
+        }
+        make digest := hashlib["sha256"]()
+        # py-with: path.open('rb')
+        each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+            make _ := digest["update"](chunk)
+        }
+        make _ := files["append"]({"path": path["relative_to"](target)["as_posix"](), "size_bytes": size, "sha256": digest["hexdigest"](), "extension": path["suffix"]["lower"]()})
+    }
+    make manifest := {"schema": CAPTURE_SCHEMA, "captured_at": _now(), "platform": "Windows", "method": "pnputil /export-driver", "install_attempted": false, "system_modified": false, "file_count": len(files), "total_bytes": total_bytes, "files": files}
+    make _ := _write_json(manifest, (target / "dak-driver-capture.manifest.json"))
+    yield manifest
+}
+
+craft scan_windows_driver_updates() {
+    # List offered driver updates from the configured Windows Update service.
+    make raw := _run_powershell(WINDOWS_DRIVER_SCAN_SCRIPT)
+    # py-try
+    make result := json["loads"](raw)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RuntimeError('Windows Update returned invalid JSON.') from error
+    if ((not isinstance(result, dict)) or (result["get"]("schema") != "dak.windows-update-driver-offers.v1")) {
+        # py-stmt: raise RuntimeError('Windows Update returned an unexpected response.')
+    }
+    make updates := result["get"]("updates")
+    if (not isinstance(updates, list)) {
+        # py-stmt: raise RuntimeError('Windows Update response has no valid update list.')
+    }
+    # py-assign: result['updates'] = updates[:MAX_DRIVERS]
+    vary _tmp_assign := updates[slice_range(0, MAX_DRIVERS)]
+    # py-assign: result['count'] = len(result['updates'])
+    change _tmp_assign := len(result["updates"])
+    yield result
+}
+
+craft install_windows_driver_update(update_id, backup_dir) {
+    # Install one exact Windows Update driver after backup and interactive approval.
+    # py-try
+    make target_id := str(uuid["UUID"](update_id["strip"]()))
+    # py-except (ValueError, AttributeError)
+    # py-stmt: raise ValueError('update_id must be a valid Windows Update GUID.') from error
+    make scan := scan_windows_driver_updates()
+    make matches := "[item for item in scan['updates'] if isinstance(item, dict) and str(item.get('update_id', '')).lower() == target_id.lower()]"
+    if (len(matches) != 1) {
+        # py-stmt: raise RuntimeError('The exact update ID is not present exactly once in the current Windows Update results.')
+    }
+    make offer := matches[0]
+    make title := str((offer["get"]("title") or "Unnamed driver update"))
+    make phrase := ("INSTALL " + target_id)
+    emit ("Selected driver update: " + title)
+    emit "A Driver Store backup and Windows System Restore checkpoint are required."
+    if (input_fn((("Type '" + phrase) + "' to continue: "))["strip"]() != phrase) {
+        # py-stmt: raise RuntimeError('Installation cancelled; no driver was installed.')
+    }
+    make backup := export_windows_driver_store(backup_dir)
+    make _ := _run_powershell(WINDOWS_CHECKPOINT_SCRIPT, {"DAK_UPDATE_ID": target_id})
+    make raw := _run_powershell(WINDOWS_INSTALL_SCRIPT, {"DAK_UPDATE_ID": target_id})
+    # py-try
+    make result := json["loads"](raw)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise RuntimeError('Windows Update install returned invalid JSON.') from error
+    if ((not isinstance(result, dict)) or (result["get"]("update_id", "")["lower"]() != target_id["lower"]())) {
+        # py-stmt: raise RuntimeError('Windows Update install response did not match the selected update.')
+    }
+    # py-assign: result['backup_manifest'] = str(Path(backup_dir) / 'dak-driver-capture.manifest.json')
+    vary _tmp_assign := str((Path(backup_dir) / "dak-driver-capture.manifest.json"))
+    # py-assign: result['backup_file_count'] = backup['file_count']
+    change _tmp_assign := backup["file_count"]
+    # py-assign: result['checkpoint_created_before_install'] = True
+    change _tmp_assign := true
+    yield result
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("DAK hardware inventory and guarded driver workflow.")
+    make commands := parser["add_subparsers"]("command", true)
+    make snapshot := commands["add_parser"]("snapshot", "Collect a read-only hardware snapshot.")
+    make _ := snapshot["add_argument"]("--output", Path)
+    make capture := commands["add_parser"]("export-drivers", "Export the Windows Driver Store to an empty folder.")
+    make _ := capture["add_argument"]("--output", Path, true)
+    make scan := commands["add_parser"]("scan-driver-updates", "List Windows Update driver offers without installing.")
+    make _ := scan["add_argument"]("--output", Path)
+    make install := commands["add_parser"]("install-driver-update", "Install one explicitly selected Windows Update driver.")
+    make _ := install["add_argument"]("--update-id", true)
+    make _ := install["add_argument"]("--backup-dir", Path, true)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "snapshot") {
+        make _ := _write_json(collect_snapshot(), args["output"])
+    } else {
+        if (args["command"] == "export-drivers") {
+            make _ := _write_json(export_windows_driver_store(args["output"]), nothing)
+        } else {
+            if (args["command"] == "scan-driver-updates") {
+                make _ := _write_json(scan_windows_driver_updates(), args["output"])
+            } else {
+                if (args["command"] == "install-driver-update") {
+                    make _ := _write_json(install_windows_driver_update(args["update_id"], args["backup_dir"]), nothing)
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired)
+    emit ("dak-hardware-agent: " + str(error))
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

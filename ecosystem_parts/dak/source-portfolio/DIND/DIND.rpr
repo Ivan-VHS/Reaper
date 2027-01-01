@@ -1,0 +1,17 @@
+# DIND Prompt-to-Video — Reaper application entry point.
+# Run from this directory with the Reaper reference runtime:
+#   python -m reaper --check DIND.rpr
+#   python -m reaper DIND.rpr
+
+import "src/dind_main.rpr" as dind
+
+make request := dind["request_template"]()
+make compiled := dind["compile_prompt_to_video"](request)
+assert(compiled[0], "the built-in prompt request must compile")
+
+make plan := compiled[2]
+emit dind["dind_version"]()
+emit "DIND plan: " ++ plan["plan_id"]
+emit "Queued work orders: " ++ text(plan["job_count"])
+emit "Host adapter required: " ++ text(plan["requires_host_adapter"])
+emit "This entry point compiles a plan; it does not claim that a video has already been generated."

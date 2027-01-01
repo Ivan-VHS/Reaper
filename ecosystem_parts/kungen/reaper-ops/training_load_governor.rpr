@@ -1,0 +1,69 @@
+# Kungen Training Load Governor v1
+# Plans learning sessions from prerequisites, duration and supervision evidence.
+# A digital plan is not a coaching credential or permission for unsupervised contact.
+
+export craft kungen_session_pulse_interval_ms() {
+    yield 730
+}
+
+# Drill: [id, intensity(0..10), duration_min, prerequisite_met,
+#         supervised, consent, protective_gear, partner_contact].
+export craft kungen_drill_valid(drill) {
+    when kind(drill) != "list" or size(drill) != 8 { yield false }
+    when kind(drill[0]) != "text" or size(drill[0]) == 0 { yield false }
+    when kind(drill[1]) != "number" or drill[1] < 0 or drill[1] > 10 { yield false }
+    when kind(drill[2]) != "number" or drill[2] < 1 or drill[2] > 60 { yield false }
+    when drill[2] % 1 != 0 { yield false }
+    when kind(drill[3]) != "boolean" or kind(drill[4]) != "boolean" or
+         kind(drill[5]) != "boolean" or kind(drill[6]) != "boolean" or
+         kind(drill[7]) != "boolean" { yield false }
+    yield true
+}
+
+export craft kungen_drill_admission(drill) {
+    when not kungen_drill_valid(drill) { yield "deny-invalid-drill" }
+    when not drill[3] { yield "blocked-prerequisite" }
+    when drill[7] and not drill[4] { yield "blocked-supervision-required" }
+    when drill[7] and not drill[5] { yield "blocked-partner-consent-required" }
+    when drill[7] and not drill[6] { yield "blocked-protective-gear-required" }
+    when drill[1] >= 8 and not drill[4] { yield "blocked-high-intensity-needs-supervision" }
+    yield "admit-to-session-plan"
+}
+
+# At most 45 minutes and 240 intensity-minutes. Input order is preserved.
+export craft kungen_plan_session(drills) {
+    when kind(drills) != "list" { yield ["invalid", [], 0, 0] }
+    vary selected := []
+    vary minutes := 0
+    vary load := 0
+    each drill in drills {
+        when not kungen_drill_valid(drill) { yield ["invalid", [], minutes, load] }
+        when kungen_drill_admission(drill) == "admit-to-session-plan" {
+            when minutes + drill[2] > 45 or load + drill[1] * drill[2] > 240 {
+                yield ["session-budget-reached", selected, minutes, load]
+            }
+            change selected := push(selected, drill[0])
+            change minutes := minutes + drill[2]
+            change load := load + drill[1] * drill[2]
+        } otherwise {
+            yield [kungen_drill_admission(drill), selected, minutes, load]
+        }
+    }
+    yield ["session-plan-ready", selected, minutes, load]
+}
+
+assert(kungen_session_pulse_interval_ms() == 730, "local UI pulse")
+assert(kungen_drill_admission(["kihon-basic", 3, 10, true, false, false, false, false]) ==
+       "admit-to-session-plan", "solo basics can be planned")
+assert(kungen_drill_admission(["partner-drill", 4, 10, true, true, false, true, true]) ==
+       "blocked-partner-consent-required", "partner consent is mandatory")
+assert(kungen_drill_admission(["throwing-drill", 6, 10, true, false, true, true, true]) ==
+       "blocked-supervision-required", "contact work requires supervision")
+assert(kungen_plan_session([
+    ["kihon-a", 3, 10, true, false, false, false, false],
+    ["kata-a", 4, 15, true, false, false, false, false]
+])[0] == "session-plan-ready", "valid plan remains within bounded load")
+assert(kungen_plan_session([
+    ["kihon-a", 3, 30, true, false, false, false, false],
+    ["kihon-b", 3, 30, true, false, false, false, false]
+])[0] == "session-budget-reached", "session duration is bounded")

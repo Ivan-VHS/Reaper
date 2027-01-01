@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/__init__.py
+# Target language: Reaper (.rpr)
+
+# OPlague local inspection and bounded compute tools.
+# py-import: from . import compute_ops, driver_evidence, reaper_report
+make __all__ := ["compute_ops", "driver_evidence", "reaper_report"]

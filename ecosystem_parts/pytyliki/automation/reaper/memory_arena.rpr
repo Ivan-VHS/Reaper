@@ -1,0 +1,97 @@
+# Pytyliki bounded arena metadata model v1.
+# Reaper source port of the allocator's deterministic alignment/checkpoint policy.
+# This model allocates no host memory and never exposes a native pointer.
+
+export craft pty_arena_state_valid(arena) {
+    when kind(arena) != "list" or size(arena) != 5 {
+        yield false
+    }
+    when arena[0] != "pytyliki.memory-arena.v1" {
+        yield false
+    }
+    when not is_integer(arena[1]) or not is_integer(arena[2]) or
+         not is_integer(arena[3]) or not is_integer(arena[4]) {
+        yield false
+    }
+    when arena[1] <= 0 or arena[2] < 0 or arena[3] < arena[2] or
+         arena[3] > arena[1] or arena[4] < 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft pty_arena_create(capacity) {
+    when not is_integer(capacity) or capacity <= 0 or capacity > 1073741824 {
+        yield []
+    }
+    yield ["pytyliki.memory-arena.v1", capacity, 0, 0, 0]
+}
+
+export craft pty_arena_alignment_valid(alignment) {
+    yield is_integer(alignment) and
+        contains([1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096], alignment)
+}
+
+# Returns [new_state, byte_offset] or [] when the request is unsafe/out of bounds.
+export craft pty_arena_allocate(arena, requested_bytes, alignment) {
+    when not pty_arena_state_valid(arena) or
+         not is_integer(requested_bytes) or requested_bytes <= 0 or
+         not pty_arena_alignment_valid(alignment) {
+        yield []
+    }
+
+    make padding := (alignment - (arena[2] % alignment)) % alignment
+    make offset := arena[2] + padding
+    make next_used := offset + requested_bytes
+    when next_used > arena[1] {
+        yield []
+    }
+
+    vary next_peak := arena[3]
+    when next_used > next_peak {
+        change next_peak := next_used
+    }
+    make next_state := [
+        "pytyliki.memory-arena.v1",
+        arena[1],
+        next_used,
+        next_peak,
+        arena[4]
+    ]
+    yield [next_state, offset]
+}
+
+# A mark is [schema, used_bytes, epoch]. Allocations preserve the epoch;
+# a successful rewind advances it and invalidates all older marks.
+export craft pty_arena_mark(arena) {
+    when not pty_arena_state_valid(arena) {
+        yield []
+    }
+    yield ["pytyliki.memory-arena-mark.v1", arena[2], arena[4]]
+}
+
+export craft pty_arena_rewind(arena, mark) {
+    when not pty_arena_state_valid(arena) or
+         kind(mark) != "list" or size(mark) != 3 or
+         mark[0] != "pytyliki.memory-arena-mark.v1" or
+         not is_integer(mark[1]) or not is_integer(mark[2]) {
+        yield []
+    }
+    when mark[2] != arena[4] or mark[1] < 0 or mark[1] > arena[2] {
+        yield []
+    }
+    yield [
+        "pytyliki.memory-arena.v1",
+        arena[1],
+        mark[1],
+        arena[3],
+        arena[4] + 1
+    ]
+}
+
+export craft pty_arena_stats(arena) {
+    when not pty_arena_state_valid(arena) {
+        yield []
+    }
+    yield [arena[1], arena[2], arena[3], arena[1] - arena[2]]
+}

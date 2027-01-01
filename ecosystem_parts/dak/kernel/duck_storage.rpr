@@ -1,0 +1,72 @@
+# Duck Storage: VFS, files, volumes, block storage, packages and recovery data.
+# Reaper owns path/space policy. The current kernel VFS is bounded RAM storage;
+# persistent disks need a real block-device + filesystem adapter.
+
+import "vfs.rpr" as vfs
+import "storage.rpr" as storage
+import "security.rpr" as security
+
+export craft program_id() { yield "DUCK-STORAGE" }
+export craft program_name() { yield "Duck Storage" }
+export craft catalogue_records() { yield 132 }
+export craft abi_version() { yield 1 }
+
+export craft categories() {
+    yield [
+        "archive-compression",
+        "backup-integrity",
+        "package-management",
+        "storage-filesystem",
+        "text-data"
+    ]
+}
+
+export craft owns_category(category) {
+    yield contains(categories(), category)
+}
+
+export craft path_valid(path) {
+    yield vfs["is_safe"](path)
+}
+
+export craft normalize_path(path) {
+    yield vfs["normalize"](path)
+}
+
+export craft join_path(root, child) {
+    yield vfs["join"](root, child)
+}
+
+export craft stays_under_root(root, path) {
+    yield vfs["stays_under"](root, path)
+}
+
+export craft volume_valid(capacity_bytes, used_bytes, block_bytes) {
+    make volume := storage["create_volume"](capacity_bytes, used_bytes, block_bytes)
+    yield storage["is_valid"](volume)
+}
+
+export craft volume_write_plan(capacity_bytes, used_bytes, block_bytes, bytes) {
+    make volume := storage["create_volume"](capacity_bytes, used_bytes, block_bytes)
+    when not storage["can_write"](volume, bytes) {
+        yield ["deny-write-plan", storage["free_bytes"](volume)]
+    }
+    yield ["allow-write-plan", storage["write"](volume, bytes)]
+}
+
+export craft volume_usage(capacity_bytes, used_bytes, block_bytes) {
+    make volume := storage["create_volume"](capacity_bytes, used_bytes, block_bytes)
+    yield [storage["free_bytes"](volume), storage["usage_percent"](volume), storage["pressure"](volume)]
+}
+
+export craft capability_admission(granted, required) {
+    yield security["deny_by_default"](granted, required)
+}
+
+export craft persistent_backend_status() {
+    yield "adapter-required: persistent block-device and filesystem backend not attached"
+}
+
+export craft native_effect_boundary() {
+    yield "reaper-system-host-v1; fs operations require fs.handle/fs.read/fs.write grants"
+}

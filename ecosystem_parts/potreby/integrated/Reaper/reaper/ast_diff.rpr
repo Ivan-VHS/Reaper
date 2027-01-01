@@ -1,0 +1,107 @@
+# Converted from Python: integrated/Reaper/reaper/ast_diff.py
+# Target language: Reaper (.rpr)
+
+# Structural AST comparison for Reaper source files.
+#
+# Formatting, comments and source locations are ignored by default. Token kinds,
+# operators, literal values and tree shape remain part of the comparison.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: from typing import Any
+# py-import: from .errors import ReaperError
+# py-import: from .parser import Node, parse
+craft _plain_value(value) {
+    if isinstance(value, tuple) {
+        yield "[_plain_value(item) for item in value]"
+    }
+    if isinstance(value, list) {
+        yield "[_plain_value(item) for item in value]"
+    }
+    if isinstance(value, dict) {
+        yield "{str(key): _plain_value(item) for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))}"
+    }
+    if ((value == nothing) or isinstance(value, [str, int, float, bool])) {
+        yield value
+    }
+    yield repr(value)
+}
+
+craft ast_to_data(node) {
+    # Convert a parser node to a stable JSON-compatible structure.
+    make result := {"kind": node["kind"], "value": _plain_value(node["value"]), "children": "[ast_to_data(child, include_locations=include_locations) if child is not None else None for child in node.children or []]", "token_kind": node["token"]["kind"]}
+    if include_locations {
+        # py-assign: result['location'] = {'line': node.token.line, 'column': node.token.column}
+        vary _tmp_assign := {"line": node["token"]["line"], "column": node["token"]["column"]}
+    }
+    yield result
+}
+
+craft diff_data(before, after, path) {
+    # Return a deterministic list of structural changes between JSON values.
+    if (before == after) {
+        yield []
+    }
+    if (isinstance(before, dict) and isinstance(after, dict)) {
+        vary changes := []
+        each key in sorted(bin_op("BitOr", set(before), set(after))) {
+            make child_path := text(path) ++ "." ++ text(key)
+            if (not (key in before)) {
+                make _ := changes["append"]({"path": child_path, "before": nothing, "after": after[key], "change": "added"})
+            } else {
+                if (not (key in after)) {
+                    make _ := changes["append"]({"path": child_path, "before": before[key], "after": nothing, "change": "removed"})
+                } else {
+                    make _ := changes["extend"](diff_data(before[key], after[key], child_path))
+                }
+            }
+        }
+        yield changes
+    }
+    if (isinstance(before, list) and isinstance(after, list)) {
+        vary changes := []
+        make common := min(len(before), len(after))
+        each index in range(common) {
+            make _ := changes["extend"](diff_data(before[index], after[index], text(path) ++ "[" ++ text(index) ++ "]"))
+        }
+        each index in range(common, len(before)) {
+            make _ := changes["append"]({"path": text(path) ++ "[" ++ text(index) ++ "]", "before": before[index], "after": nothing, "change": "removed"})
+        }
+        each index in range(common, len(after)) {
+            make _ := changes["append"]({"path": text(path) ++ "[" ++ text(index) ++ "]", "before": nothing, "after": after[index], "change": "added"})
+        }
+        yield changes
+    }
+    yield [{"path": path, "before": before, "after": after, "change": "changed"}]
+}
+
+craft compare_sources(before_source, after_source) {
+    # Parse and compare two Reaper source strings.
+    make before_ast := ast_to_data(parse(before_source, before_name), include_locations)
+    make after_ast := ast_to_data(parse(after_source, after_name), include_locations)
+    make changes := diff_data(before_ast, after_ast)
+    yield {"schema": "reaper.ast-diff.v1", "equal": (not changes), "before": before_name, "after": after_name, "include_locations": include_locations, "changes": changes, "change_count": len(changes)}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Compare Reaper files by parsed AST, not formatting.")
+    make _ := parser["add_argument"]("before", Path, "original .rpr file")
+    make _ := parser["add_argument"]("after", Path, "updated .rpr file")
+    make _ := parser["add_argument"]("--include-locations", "store_true", "include line and column in the AST comparison")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make before_text := args["before"]["read_text"]("utf-8")
+    make after_text := args["after"]["read_text"]("utf-8")
+    make report := compare_sources(before_text, after_text, str(args["before"]), str(args["after"]), args["include_locations"])
+    # py-except (OSError, UnicodeError, ReaperError, ValueError)
+    emit "reaper-ast-diff: " ++ text(error)
+    yield 2
+    emit json["dumps"](report, false, 2, true)
+    yield pick(report["equal"], 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

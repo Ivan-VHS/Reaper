@@ -1,0 +1,77 @@
+# HopeYouRise combat-decision technology adapted to Potreby.
+# Potreby remains the sole world, 60 Hz clock and contact-resolution authority.
+
+export make POTREBY_HYR_ADAPTER_SCHEMA := "potreby.hope-you-rise-adapter.v1"
+export make POTREBY_HYR_UPSTREAM_SCHEMA := "hope-you-rise.combat/v1"
+export make POTREBY_HYR_SOURCE_COMMIT := "dbb58c87842de138f8ffad817e0806491649899b"
+export make POTREBY_HYR_TICK_RATE_HZ := 60
+export make POTREBY_HYR_Q16_PER_PIXEL := 1024
+export make POTREBY_HYR_BUTTON_MASK := 63
+export make POTREBY_HYR_PLAYER_CAPACITY := 2
+export make POTREBY_HYR_OFFLINE_ONLY := true
+export make POTREBY_HYR_ACTIONS := [
+    "wait", "approach", "strafe_left", "strafe_right", "backstep",
+    "slide", "dodge_left", "dodge_right", "block", "feint",
+    "attack_light", "attack_heavy", "ability"
+]
+
+export craft potreby_hyr_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+export craft potreby_hyr_runtime_profile_valid(tick_rate_hz, q16_units_per_pixel, player_capacity, offline_only, network_required) {
+    yield tick_rate_hz == POTREBY_HYR_TICK_RATE_HZ and
+        q16_units_per_pixel == POTREBY_HYR_Q16_PER_PIXEL and
+        player_capacity == POTREBY_HYR_PLAYER_CAPACITY and
+        offline_only == POTREBY_HYR_OFFLINE_ONLY and
+        network_required == false
+}
+export craft potreby_hyr_button_mask_valid(buttons) {
+    yield potreby_hyr_integer_between(buttons, 0, POTREBY_HYR_BUTTON_MASK)
+}
+export craft potreby_hyr_action_valid(action) {
+    when kind(action) != "text" { yield false }
+    each supported in POTREBY_HYR_ACTIONS {
+        when action == supported { yield true }
+    }
+    yield false
+}
+export craft potreby_hyr_step_valid(step_index, previous_step, has_previous) {
+    when not potreby_hyr_integer_between(step_index, 0, 9007199254740991) { yield false }
+    when not potreby_hyr_integer_between(previous_step, 0, 9007199254740991) { yield false }
+    when has_previous and step_index <= previous_step { yield false }
+    yield true
+}
+
+export make POTREBY_HYR_ENGINE_MODULES := [
+    "world.identity",
+    "entity.lifecycle",
+    "simulation.fixed_tick",
+    "physics.aabb_pairs",
+    "world.state_hash",
+    "render.software_argb8888",
+    "render.sprite_atlas_argb8888",
+    "animation.tick_clip_player"
+]
+export make POTREBY_HYR_ENGINE_MAX_SUBSTEPS := 64
+export make POTREBY_HYR_ENGINE_MAX_BACKLOG_TICKS := 64
+export make POTREBY_HYR_ENGINE_MAX_FRAME_DELTA_NS := 250000000
+
+export craft potreby_hyr_engine_profile_valid(tick_rate_hz, max_substeps, max_backlog_ticks, max_frame_delta_ns) {
+    yield tick_rate_hz == POTREBY_HYR_TICK_RATE_HZ and
+        potreby_hyr_integer_between(max_substeps, 1, POTREBY_HYR_ENGINE_MAX_SUBSTEPS) and
+        potreby_hyr_integer_between(max_backlog_ticks, 1, POTREBY_HYR_ENGINE_MAX_BACKLOG_TICKS) and
+        potreby_hyr_integer_between(max_frame_delta_ns, 1, POTREBY_HYR_ENGINE_MAX_FRAME_DELTA_NS)
+}
+
+export craft potreby_hyr_engine_modules_valid(modules) {
+    when kind(modules) != "list" or size(modules) != 8 { yield false }
+    yield modules[0] == "world.identity" and
+        modules[1] == "entity.lifecycle" and
+        modules[2] == "simulation.fixed_tick" and
+        modules[3] == "physics.aabb_pairs" and
+        modules[4] == "world.state_hash" and
+        modules[5] == "render.software_argb8888" and
+        modules[6] == "render.sprite_atlas_argb8888" and
+        modules[7] == "animation.tick_clip_player"
+}

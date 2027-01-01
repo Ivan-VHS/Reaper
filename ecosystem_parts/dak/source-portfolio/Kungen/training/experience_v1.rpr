@@ -1,0 +1,55 @@
+# KUNGEN Training Notebook Experience v1.
+# Personal practice notes, not a grading authority, instructor replacement or medical advice.
+export craft command_catalog() { yield ["practice.plan", "technique.search", "kata.bookmark", "session.start", "session.reflect", "progress.compare", "question.for.instructor", "note.export.local"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "practice.plan" or command == "technique.search" or command == "kata.bookmark" or command == "session.start" or command == "session.reflect" or command == "progress.compare" or command == "question.for.instructor" or command == "note.export.local"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "personal_training_notebook" { yield "deny-scope" }
+    when (command == "technique.search" or command == "kata.bookmark" or command == "progress.compare") and capability != "kungen.notes.read" { yield "deny-capability" }
+    when (command == "practice.plan" or command == "session.start" or command == "session.reflect" or command == "question.for.instructor") and capability != "kungen.practice.write" { yield "deny-capability" }
+    when command == "note.export.local" and capability != "kungen.notes.export.local" { yield "deny-capability" }
+    when command == "note.export.local" and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-personal-training-notebook"
+}
+export craft practice_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != 6 { yield false }
+    when kind(plan[0]) != "text" or kind(plan[1]) != "number" or kind(plan[2]) != "number" or kind(plan[3]) != "boolean" or kind(plan[4]) != "boolean" or kind(plan[5]) != "boolean" { yield false }
+    when plan[0] == "" or plan[1] < 5 or plan[1] > 180 or plan[2] < 1 or plan[2] > 8 { yield false }
+    yield plan[3] == true and plan[4] == true and plan[5] == true
+}
+export craft session_reflection_valid(reflection) {
+    when kind(reflection) != "list" or size(reflection) != 4 { yield false }
+    when kind(reflection[0]) != "text" or kind(reflection[1]) != "text" or kind(reflection[2]) != "text" or kind(reflection[3]) != "number" { yield false }
+    when size(trim(reflection[0])) == 0 or reflection[3] < 0 { yield false }
+    yield true
+}
+export craft practice_scope_decision(activity, supervised, pain_reported) {
+    when kind(activity) != "text" or kind(supervised) != "boolean" or kind(pain_reported) != "boolean" { yield "stop-and-ask-instructor" }
+    when pain_reported { yield "stop-practice-and-seek-qualified-guidance" }
+    when activity == "solo-basic-footwork" or activity == "solo-shadow-form" or activity == "reading-notes" { yield "allow-low-risk-personal-practice" }
+    when activity == "partner-contact" or activity == "throws" or activity == "joint-locks" or activity == "weapon-drill" {
+        when supervised != true { yield "require-qualified-instructor" }
+        yield "follow-instructor-and-dojo-safety-rules"
+    }
+    yield "ask-qualified-instructor"
+}
+export craft progress_label(previous_level, current_level, evidence_count) {
+    when kind(previous_level) != "number" or kind(current_level) != "number" or kind(evidence_count) != "number" { yield "insufficient-record" }
+    when previous_level < 0 or current_level < 0 or evidence_count < 0 { yield "insufficient-record" }
+    when evidence_count == 0 { yield "no-practice-evidence" }
+    when current_level > previous_level { yield "recorded-progress-not-grade" }
+    when current_level == previous_level { yield "steady-practice-record" }
+    yield "review-with-instructor"
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "grade" or action == "certify" or action == "issue-medical-advice" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

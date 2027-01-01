@@ -1,0 +1,15 @@
+# Provider registry is intentionally empty until a real adapter is qualified.
+export craft provider_registry() {
+    yield [
+        ["provider.local", "unconfigured", "Local model runtime adapter is not connected."],
+        ["provider.remote", "unconfigured", "Remote API adapter, credentials and policy are not connected."],
+        ["provider.custom", "unconfigured", "Custom provider ABI and conformance suite are not connected."]
+    ]
+}
+
+export craft provider_qualified(provider_id) {
+    each provider in provider_registry() {
+        when provider[0] == provider_id { yield provider[1] == "qualified" }
+    }
+    yield false
+}

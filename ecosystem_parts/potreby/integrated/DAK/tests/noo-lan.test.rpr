@@ -1,0 +1,112 @@
+# Converted from JavaScript Module: integrated/DAK/tests/noo-lan.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+# mjs: import {
+  # mjs: NOO_LAN_PROFILE_SCHEMA,
+  # mjs: normalizeNooLanProfile,
+  # mjs: decidePwaRequest
+# mjs: } from "../ecosystem/mora/noo-lan-policy.js";
+
+make root := new URL("../", import.meta.url)
+make profile := JSON.parse(await readFile(new URL("contracts/noo-lan-profile.v1.json", root), "utf8"))
+make schema := JSON.parse(await readFile(new URL("schemas/noo-lan-profile.v1.schema.json", root), "utf8"))
+make serviceWorker := await readFile(new URL("ecosystem/mora/service-worker.js", root), "utf8")
+make desktopHtml := await readFile(new URL("ecosystem/mora/index.html", root), "utf8")
+
+# mjs: test("the checked-in NOO LAN profile is offline-first and defaults to no network cut", () => {
+  # mjs: assert.equal(profile.schema, NOO_LAN_PROFILE_SCHEMA);
+  # mjs: assert.equal(profile.version, 1);
+  # mjs: assert.equal(profile.enabled, false);
+  # mjs: assert.equal(profile.mode, "noo_lan");
+  # mjs: assert.deepEqual(Object.values(profile.wan).filter((value) => value === "deny").length, 2);
+  # mjs: assert.equal(profile.wan.dns, "deny_external");
+  # mjs: assert.equal(profile.wan.doh, "deny_external");
+  # mjs: assert.equal(profile.wan.dot, "deny_external");
+  # mjs: assert.equal(profile.wan.quic, "deny_external");
+  # mjs: assert.equal(profile.lan.enabled, false);
+  # mjs: assert.equal(profile.lan.discovery, "disabled");
+  # mjs: assert.equal(profile.cloud.fallback, false);
+  # mjs: assert.equal(profile.cloud.telemetry, false);
+  # mjs: assert.equal(profile.cloud.outbox.encrypted, true);
+# mjs: });
+
+# mjs: test("the profile schema rejects permissive defaults by construction", () => {
+  # mjs: assert.equal(schema.properties.mode.enum.includes("noo_lan_mesh"), true);
+  # mjs: assert.equal(schema.properties.wan.properties.ipv4.const, "deny");
+  # mjs: assert.equal(schema.properties.wan.properties.ipv6.const, "deny");
+  # mjs: assert.equal(schema.properties.cloud.properties.fallback.const, false);
+  # mjs: assert.equal(schema.properties.security.properties.default_deny.const, true);
+  # mjs: assert.equal(schema.allOf.length, 3);
+# mjs: });
+
+# mjs: test("normalization accepts only an explicit boolean enable", () => {
+  # mjs: assert.equal(normalizeNooLanProfile({ enabled: true }).enabled, true);
+  # mjs: for (const value of [undefined, null, {}, { enabled: "true" }, { enabled: 1 }]) {
+    # mjs: assert.equal(normalizeNooLanProfile(value).enabled, false);
+  }
+# mjs: });
+
+make profileOn := normalizeNooLanProfile({ enabled: true })
+make profileOff := normalizeNooLanProfile({ enabled: false })
+make origin := "https://dak.local"
+make scope := "/mora/"
+
+# mjs: test("NOO LAN PWA guard serves cached same-origin reads only", () => {
+  # mjs: assert.deepEqual(
+    # mjs: decidePwaRequest(profileOn, {
+      # mjs: method: "GET",
+      # mjs: url: "https://dak.local/mora/styles.css",
+      # mjs: mode: "no-cors"
+    # mjs: }, origin, scope, true),
+    # mjs: { action: "cache", reason: "cached-local-response" }
+  # mjs: );
+# mjs: });
+
+# mjs: test("NOO LAN PWA guard falls back to the cached shell for an uncached in-scope navigation", () => {
+  # mjs: assert.deepEqual(
+    # mjs: decidePwaRequest(profileOn, {
+      # mjs: method: "GET",
+      # mjs: url: "https://dak.local/mora/settings",
+      # mjs: mode: "navigate"
+    # mjs: }, origin, scope, false),
+    # mjs: { action: "fallback", reason: "cached-shell-navigation" }
+  # mjs: );
+# mjs: });
+
+# mjs: test("NOO LAN PWA guard blocks external origins, non-GET requests and out-of-scope routes", () => {
+  # mjs: assert.equal(decidePwaRequest(profileOn, {
+    # mjs: method: "GET", url: "https://example.com/api", mode: "cors"
+  # mjs: }, origin, scope, false).reason, "external-origin");
+
+  # mjs: assert.equal(decidePwaRequest(profileOn, {
+    # mjs: method: "POST", url: "https://dak.local/mora/api", mode: "cors"
+  # mjs: }, origin, scope, false).reason, "non-read-request");
+
+  # mjs: assert.equal(decidePwaRequest(profileOn, {
+    # mjs: method: "GET", url: "https://dak.local/private", mode: "cors"
+  # mjs: }, origin, scope, false).reason, "outside-shell-scope");
+# mjs: });
+
+# mjs: test("disabled PWA profile delegates to ordinary browser networking", () => {
+  # mjs: assert.deepEqual(
+    # mjs: decidePwaRequest(profileOff, {
+      # mjs: method: "GET",
+      # mjs: url: "https://example.com/",
+      # mjs: mode: "cors"
+    # mjs: }, origin, scope, false),
+    # mjs: { action: "network", reason: "profile-disabled" }
+  # mjs: );
+# mjs: });
+
+# mjs: test("MORA exposes the shell-only guard and registers the NOO LAN controller", () => {
+  # mjs: assert.ok(desktopHtml.includes('id="noo-lan-toggle"'));
+  # mjs: assert.ok(desktopHtml.includes('src="noo-lan.js"'));
+  # mjs: assert.ok(serviceWorker.includes("DAK_NOO_LAN_SET_V1"));
+  # mjs: assert.ok(serviceWorker.includes("mora-pwa-only"));
+  # mjs: assert.ok(serviceWorker.includes("mora-shell-v12-noo-lan"));
+  # mjs: assert.ok(serviceWorker.includes("decidePwaRequest"));
+# mjs: });

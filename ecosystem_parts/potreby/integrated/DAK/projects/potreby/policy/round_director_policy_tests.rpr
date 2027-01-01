@@ -1,0 +1,26 @@
+import "projects/potreby/policy/round_director_policy.rpr" as director
+
+assert(director["potreby_director_actor_eligible"](true, false, true), "AI can receive director input")
+assert(not director["potreby_director_actor_eligible"](false, false, true), "player fighter cannot be directed")
+assert(not director["potreby_director_actor_eligible"](true, true, true), "pending player input blocks dispatch")
+assert(not director["potreby_director_actor_eligible"](true, false, false), "inactive round blocks dispatch")
+assert(director["potreby_director_phrase_shape"](3, 8), "minimum phrase fits eight-slot grid")
+assert(director["potreby_director_phrase_shape"](8, 8), "full phrase fits eight-slot grid")
+assert(not director["potreby_director_phrase_shape"](2, 8), "phrases shorter than three beats are rejected")
+assert(not director["potreby_director_phrase_shape"](9, 8), "phrases longer than eight beats are rejected")
+assert(not director["potreby_director_phrase_shape"](8, 7), "round grid always has eight slots")
+assert(director["potreby_director_attack_counterplay"](0, 8, 4, true, true), "readable attack with counterplay is eligible")
+assert(not director["potreby_director_attack_counterplay"](1, 2, 4, true, true), "short startup is rejected")
+assert(not director["potreby_director_attack_counterplay"](0, 8, 4, false, true), "unreadable attack is rejected")
+assert(not director["potreby_director_attack_counterplay"](1, 8, 4, true, false), "uncounterable attack is rejected")
+assert(director["potreby_director_attack_counterplay"](2, 0, 4, false, false), "non-attack action does not need an attack tell")
+assert(director["potreby_director_candidate_pool_valid"](32, 1000000), "bounded candidate pool is accepted")
+assert(not director["potreby_director_candidate_pool_valid"](33, 1000000), "oversized candidate pool is rejected")
+assert(not director["potreby_director_candidate_pool_valid"](1, 1000001), "oversized weight pool is rejected")
+assert(director["potreby_director_slot_accent"](0, true), "first slot is accented")
+assert(director["potreby_director_slot_accent"](7, false), "last slot is weak")
+assert(not director["potreby_director_slot_accent"](8, true), "slot outside eight-slot grid is rejected")
+assert(director["potreby_director_mood_valid"]("MASTERY"), "known mood tag is accepted")
+assert(not director["potreby_director_mood_valid"]("RANDOM_NOISE"), "unknown mood tag is rejected")
+
+emit "POTREBY_ROUND_DIRECTOR_POLICY_V1:PASS"

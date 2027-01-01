@@ -1,0 +1,273 @@
+# Converted from JavaScript Module: integrated/Reaper/tests/test_processor_fabric_import.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import crypto from "node:crypto";
+# mjs: import fs from "node:fs";
+# mjs: import os from "node:os";
+# mjs: import path from "node:path";
+
+# mjs: import {
+  # mjs: importProcessorFabric,
+  # mjs: ProcessorFabricImportError
+# mjs: } from "../tools/import_processor_fabric.mjs";
+
+make source := Buffer.from("device café { read status }\n", "utf8")
+make digest := crypto.createHash("sha256").update(source).digest("hex")
+make bodyStart := source.indexOf(Buffer.from("{"))
+make bodyLength := Buffer.byteLength("{ read status }", "utf8")
+
+craft fixtures() {
+  make topology := {
+    # mjs: schema: "pytyliki.processor-topology-evidence.v2",
+    # mjs: version: 2,
+    # mjs: generation: 7,
+    # mjs: captured_at: "2026-11-28T00:00:00Z",
+    # mjs: collector: {
+      # mjs: provider: "fixture",
+      # mjs: interface: "fixture",
+      # mjs: read_only: true,
+      # mjs: platform_release: null
+    # mjs: },
+    # mjs: completeness: "partial",
+    # mjs: topology: {
+      # mjs: logical_processor_count: 1,
+      # mjs: online_logical_processor_count: 1,
+      # mjs: logical_processors: [{
+        # mjs: logical_id: 0, os_id: 0, group_id: null, online: true,
+        # mjs: package_id: null, die_id: null, core_id: null, thread_id: null, numa_node_id: null,
+        # mjs: evidence: "unknown"
+      # mjs: }],
+      # mjs: caches: [],
+      # mjs: numa_nodes: []
+    # mjs: },
+    # mjs: isa: {
+      # mjs: architecture: "x86-64",
+      # mjs: vendor: null,
+      # mjs: model: null,
+      # mjs: features: {
+        # mjs: sse2: { hardware_present: true, os_usable: true, evidence: "cpuid", os_evidence: "cpuid" },
+        # mjs: avx: { hardware_present: true, os_usable: false, evidence: "cpuid", os_evidence: "os-state" }
+      }
+    # mjs: },
+    # mjs: execution_performed: false,
+    # mjs: hardware_access_performed: false,
+    # mjs: processor_state_changed: false
+  }
+  make fabric := {
+    # mjs: schema: "pytyliki.processor-fabric-report.v1",
+    # mjs: abi_major: 1,
+    # mjs: generation: 7,
+    # mjs: node_count: 3,
+    # mjs: edge_count: 1,
+    # mjs: nodes: [
+      # mjs: { id: 1, kind: "process-pool", state: "declared", parent_id: null, generation: 7 },
+      # mjs: { id: 2, kind: "process", state: "ready", parent_id: 1, generation: 7 },
+      # mjs: { id: 3, kind: "device", state: "declared", parent_id: null, generation: 7,
+        # mjs: semantic_ref: "sensor-device" }
+    # mjs: ],
+    # mjs: edges: [{ from_id: 2, to_id: 3, kind: "uses" }]
+  }
+  make resources := {
+    # mjs: schema: "pytyliki.hardware-resource-contract.v1",
+    # mjs: version: 1,
+    # mjs: generation: 7,
+    # mjs: devices: [{ id: "sensor-device", generation: 7 }],
+    # mjs: address_spaces: [],
+    # mjs: memory_regions: [],
+    # mjs: register_banks: [],
+    # mjs: dma_buffers: []
+  }
+  make bridge := {
+    # mjs: schema: "pytyliki.hardware-ir-bridge.v1",
+    # mjs: version: 1,
+    # mjs: generation: 7,
+    # mjs: source: {
+      # mjs: unit_id: "fixture.rpr",
+      # mjs: digest,
+      # mjs: byte_length: source.length
+    # mjs: },
+    # mjs: construct: {
+      # mjs: node_id: 10,
+      # mjs: semantic_id: "pytyliki.device.v1",
+      # mjs: kind: "device",
+      # mjs: name: "café",
+      # mjs: body_kind: "block",
+      # mjs: source_span: { start: 0, length: source.length - 1 },
+      # mjs: body_span: { start: bodyStart, length: bodyLength }
+    # mjs: },
+    # mjs: graph: {
+      # mjs: process_id: 2,
+      # mjs: resource_refs: [3],
+      # mjs: dependency_refs: []
+    # mjs: },
+    # mjs: semantic_status: {
+      # mjs: name_resolution: "pending",
+      # mjs: typing: "pending",
+      # mjs: effects: "pending",
+      # mjs: ownership: "pending",
+      # mjs: capabilities: "pending"
+    # mjs: },
+    # mjs: reaper: {
+      # mjs: canonical_ir_emitted: false,
+      # mjs: typed_ir_schema: "reaper.processor-fabric-typed-ir.v1",
+      # mjs: span_source_map_required: true,
+      # mjs: validation_required: true
+    # mjs: },
+    # mjs: execution_performed: false,
+    # mjs: hardware_access_performed: false
+  }
+  yield { topology, fabric, resources, bridge }
+}
+
+craft withFiles(callback) {
+  make directory := fs.mkdtempSync(path.join(os.tmpdir(), "reaper-pfi-"))
+  make base := fixtures()
+  make paths := {
+    # mjs: source: path.join(directory, "source.rpr"),
+    # mjs: topology: path.join(directory, "topology.json"),
+    # mjs: fabric: path.join(directory, "fabric.json"),
+    # mjs: bridge: path.join(directory, "bridge.json"),
+    # mjs: resources: path.join(directory, "resources.json")
+  }
+  make write := (key, value) => {
+    # mjs: fs.writeFileSync(paths[key], key === "source" ? value : JSON.stringify(value));
+  }
+  # mjs: write("source", source);
+  # mjs: write("topology", base.topology);
+  # mjs: write("fabric", base.fabric);
+  # mjs: write("bridge", base.bridge);
+  # mjs: write("resources", base.resources);
+  # mjs: try {
+    yield callback({ base, paths, write })
+  # mjs: } finally {
+    # mjs: fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+craft importFiles(paths) {
+  yield importProcessorFabric({
+    # mjs: sourceFile: paths.source,
+    # mjs: topologyFile: paths.topology,
+    # mjs: fabricFile: paths.fabric,
+    # mjs: bridgeFile: paths.bridge,
+    # mjs: resourcesFile: paths.resources
+  # mjs: });
+}
+
+craft rejectsCode(run, code) {
+  # mjs: assert.throws(run, error =>
+    # mjs: error instanceof ProcessorFabricImportError && error.code === code
+  # mjs: );
+}
+
+# mjs: test("imports local read-only evidence and preserves exact UTF-8 byte spans", () => {
+  # mjs: withFiles(({ paths }) => {
+    make result := importFiles(paths)
+    # mjs: assert.equal(result.source.sha256, digest);
+    # mjs: assert.equal(result.source.byte_length, source.length);
+    # mjs: assert.equal(result.source.offset_unit, "utf8-byte");
+    # mjs: assert.equal(result.semantic_admission.canonical_ir_emitted, false);
+    # mjs: assert.equal(result.execution_performed, false);
+    # mjs: assert.equal(result.hardware_access_performed, false);
+    # mjs: assert.equal(result.fabric.node_count, 3);
+    # mjs: assert.equal(result.fabric.edges.length, 1);
+    # mjs: assert.equal(result.constructs[0].sourceSpan.length, source.length - 1);
+    # mjs: assert.equal(result.constructs[0].bodySpan.start, bodyStart);
+    # mjs: assert.equal(result.constructs[0].bodySpan.length, bodyLength);
+    # mjs: assert.deepEqual(result.constructs[0].resourceRefs, [3]);
+  # mjs: });
+# mjs: });
+
+# mjs: test("rejects stale topology/PPF generations", () => {
+  # mjs: withFiles(({ paths, base, write }) => {
+    # mjs: write("fabric", { ...base.fabric, generation: 8 });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0202");
+  # mjs: });
+# mjs: });
+
+# mjs: test("rejects stale hardware resource and bridge generations", () => {
+  # mjs: withFiles(({ paths, base, write }) => {
+    # mjs: write("resources", { ...base.resources, generation: 8 });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0302");
+    # mjs: write("resources", base.resources);
+    # mjs: write("bridge", { ...base.bridge, generation: 8 });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0402");
+  # mjs: });
+# mjs: });
+
+# mjs: test("rejects source digest mismatch and producer-claimed type/effect verification", () => {
+  # mjs: withFiles(({ paths, base, write }) => {
+    # mjs: write("bridge", {
+      # mjs: ...base.bridge,
+      # mjs: source: { ...base.bridge.source, digest: "0".repeat(64) }
+    # mjs: });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0403");
+    # mjs: write("bridge", {
+      # mjs: ...base.bridge,
+      # mjs: semantic_status: { ...base.bridge.semantic_status, typing: "verified" }
+    # mjs: });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0411");
+  # mjs: });
+# mjs: });
+
+# mjs: test("rejects missing PPF resource references and dependency edges", () => {
+  # mjs: withFiles(({ paths, base, write }) => {
+    # mjs: write("bridge", {
+      # mjs: ...base.bridge,
+      # mjs: graph: { ...base.bridge.graph, resource_refs: [99] }
+    # mjs: });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0409");
+    # mjs: write("bridge", {
+      # mjs: ...base.bridge,
+      # mjs: graph: { ...base.bridge.graph, dependency_refs: [1] }
+    # mjs: });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0410");
+  # mjs: });
+# mjs: });
+
+# mjs: test("rejects graph parent cycles and unsafe region overlap", () => {
+  # mjs: withFiles(({ paths, base, write }) => {
+    # mjs: write("fabric", {
+      # mjs: ...base.fabric,
+      # mjs: nodes: base.fabric.nodes.map(node => node.id === 1
+        # mjs: ? { ...node, parent_id: 2 }
+        # mjs: : node)
+    # mjs: });
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0211");
+    # mjs: write("fabric", base.fabric);
+    make resources := {
+      # mjs: ...base.resources,
+      # mjs: address_spaces: [{
+        # mjs: id: "bar", kind: "device-bar", address_bits: 32,
+        # mjs: endianness: "little", owner: "device", device_id: "sensor-device"
+      # mjs: }],
+      # mjs: memory_regions: [
+        # mjs: { id: "r1", space_id: "bar", base: "0x1000", length: "0x100",
+          # mjs: alignment: 16, permissions: ["read"], cache_policy: "device",
+          # mjs: owner: "device", device_id: "sensor-device" },
+        # mjs: { id: "r2", space_id: "bar", base: "0x1080", length: "0x100",
+          # mjs: alignment: 16, permissions: ["read"], cache_policy: "device",
+          # mjs: owner: "device", device_id: "sensor-device" }
+      # mjs: ]
+    }
+    # mjs: write("resources", resources);
+    # mjs: rejectsCode(() => importFiles(paths), "RPR-PFI-0313");
+  # mjs: });
+# mjs: });
+
+# mjs: test("rejects symlinked input files", () => {
+  # mjs: withFiles(({ paths }) => {
+    make linkPath := paths.source + ".link"
+    # mjs: fs.symlinkSync(paths.source, linkPath);
+    # mjs: assert.throws(() => importProcessorFabric({
+      # mjs: sourceFile: linkPath,
+      # mjs: topologyFile: paths.topology,
+      # mjs: fabricFile: paths.fabric,
+      # mjs: bridgeFile: paths.bridge,
+      # mjs: resourcesFile: paths.resources
+    # mjs: }), error => error instanceof ProcessorFabricImportError && error.code === "RPR-PFI-0006");
+  # mjs: });
+# mjs: });
+}

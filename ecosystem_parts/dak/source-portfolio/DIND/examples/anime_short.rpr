@@ -1,0 +1,18 @@
+# Example project structure for a short anime sequence.
+import "../project/project.rpr" as project
+import "../project/scene.rpr" as scene
+import "../project/shot.rpr" as shot
+
+make opening_shot := ["shot-opening", "Establishing shot", "sequence-main", 0, 72]
+make closeup_shot := ["shot-closeup", "Character close-up", "sequence-main", 72, 144]
+make scene_main := ["scene-main", "Dawn over the city", [opening_shot, closeup_shot]]
+make short_project := project.project_create("anime-short-001", "The First Light", 24, 1, 1920, 1080)
+make completed_project := [
+    short_project[0], short_project[1], short_project[2],
+    short_project[3], short_project[4], short_project[5],
+    short_project[6], [scene_main]
+]
+assert(shot.shot_valid(opening_shot), "opening shot is valid")
+assert(scene.scene_valid(scene_main), "main scene is valid")
+assert(project.project_valid(completed_project), "anime short project is valid")
+emit "Anime short example: " ++ text(completed_project[2])

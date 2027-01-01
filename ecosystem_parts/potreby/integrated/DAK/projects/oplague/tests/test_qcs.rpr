@@ -1,0 +1,76 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_qcs.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.qcs import DIALECTS, QCSSyntaxError, parse_source, render_report
+# class QCSParserTests(unittest.TestCase)
+craft QCSParserTests__test_catalogue_has_66_unique_dialects_and_domains(self) {
+    make _ := self["assertEqual"](len(DIALECTS), 66)
+    make _ := self["assertEqual"](len("{item['name'] for item in DIALECTS}"), 66)
+    make _ := self["assertEqual"](len("{item['domain'] for item in DIALECTS}"), 66)
+    make _ := self["assertEqual"]("[item['index'] for item in DIALECTS]", list(range(1, 67)))
+}
+
+craft QCSParserTests__test_parses_swift_like_contour_and_transfer_operators(self) {
+    make source := "|~ domain:mmio(addr: 0x40021000), invariant:!, arch:arm64, budget:120ns ~|\nfunc togglePin(register: UInt32, bit: UInt8) {\n    register ^= 1 << bit\n    register ->> writeMMIO(register)\n}\n|~ end ~|\n"
+    make result := parse_source(source)
+    make _ := self["assertEqual"](result["schema"], "oplage.qcs-contour.v1")
+    make _ := self["assertEqual"](result["summary"]["contour_count"], 1)
+    make _ := self["assertEqual"](result["contours"][0]["dialect"], "BareSwift")
+    make _ := self["assertEqual"](result["contours"][0]["attributes"]["budget"], "120ns")
+    make _ := self["assertEqual"](result["contours"][0]["transfers"][0]["operator"], "->>")
+    make _ := self["assertEqual"](result["contours"][0]["transfers"][0]["line"], 4)
+}
+
+craft QCSParserTests__test_nested_commas_and_strings_do_not_split_attributes(self) {
+    make result := parse_source("|~ domain:bus(protocol: \"axi4\", lanes: 4), invariant:~, owner:dma ~|\nlet value = 1\n|~ end ~|\n")
+    make _ := self["assertEqual"](result["contours"][0]["domain"], "bus")
+    make _ := self["assertEqual"](result["contours"][0]["attributes"]["domain"], "bus(protocol: \"axi4\", lanes: 4)")
+}
+
+craft QCSParserTests__test_multiple_contours_and_borrow_release_are_counted(self) {
+    make result := parse_source("|~ domain:arena, invariant:? ~|\nlet page = allocate()\npage <-~ pool.release\n|~ end ~|\n|~ domain:simd(width:128), invariant:! ~|\nlet sum = add(a, b)\n|~ end ~|\n")
+    make _ := self["assertEqual"](result["summary"]["contour_count"], 2)
+    make _ := self["assertEqual"](result["summary"]["transfer_count"], 1)
+    make _ := self["assertEqual"](result["contours"][0]["transfers"][0]["kind"], "borrow-release")
+}
+
+craft QCSParserTests__test_rejects_unknown_domain_and_bad_invariant(self) {
+    # py-with: self.assertRaisesRegex(QCSSyntaxError, 'unknown domain')
+    make _ := parse_source("|~ domain:quantumCPU, invariant:! ~|\nx\n|~ end ~|")
+    # py-with: self.assertRaisesRegex(QCSSyntaxError, 'invariant must')
+    make _ := parse_source("|~ domain:mmio, invariant:yes ~|\nx\n|~ end ~|")
+}
+
+craft QCSParserTests__test_rejects_duplicate_missing_and_invalid_attributes(self) {
+    each _item in [["domain:mmio, domain:heap, invariant:!", "duplicate attribute"], ["domain:mmio", "invariant must"], ["domain:mmio, invariant:!, budget:soon", "budget must"]] {
+        # py-with: self.subTest(header=header), self.assertRaisesRegex(QCSSyntaxError, message)
+        make _ := parse_source("|~ " ++ text(header) ++ " ~|\nx\n|~ end ~|")
+    }
+}
+
+craft QCSParserTests__test_rejects_malformed_contour_boundaries(self) {
+    make invalid := ["|~ end ~|", "|~ domain:mmio, invariant:! ~|\nx", "|~ domain:mmio, invariant:! ~|\n|~ domain:heap, invariant:? ~|\nx\n|~ end ~|", "outside text\n|~ domain:mmio, invariant:! ~|\nx\n|~ end ~|", "|~ domain:mmio, invariant:! ~|\n|~ end ~|"]
+    each source in invalid {
+        # py-with: self.subTest(source=source), self.assertRaises(QCSSyntaxError)
+        make _ := parse_source(source)
+    }
+}
+
+craft QCSParserTests__test_report_is_compact_and_explicit_about_scope(self) {
+    make result := parse_source("|~ domain:trng, invariant:~ ~|\nlet sample = read()\n|~ end ~|")
+    make report := render_report(result)
+    make _ := self["assertIn"]("QCS validation: PASS", report)
+    make _ := self["assertIn"]("RandSwift", report)
+    make _ := self["assertIn"]("no compilation", report)
+}
+
+craft QCSParserTests__test_source_size_is_bounded(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'exceeds')
+    make _ := parse_source(("x" * 1048577))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,61 @@
+# Video-frame lease contract.
+# Reaper carries opaque resource IDs; the native backend owns handles, fences and destruction.
+
+export craft frame_lease_contract() {
+    yield {
+        "schema": "noi.frame-lease.v2",
+        "resource_identity": "opaque-host-issued-token",
+        "ownership": ["decoder", "filter", "renderer", "presenter"],
+        "transfer_rule": "one owner at a time; generation and current owner must match",
+        "lifetime_rule": "release only after the final backend completion or fence",
+        "reference_counting": "native-host-owned; never mutate a copied Reaper descriptor",
+        "zero_copy_policy": "retain the same resource only when format, device and synchronization contracts match; otherwise perform one explicit bounded conversion"
+    }
+}
+
+export craft validate_frame_lease(frame, expected_generation) {
+    when kind(frame["frame_id"]) != "string" or kind(frame["owner"]) != "string" {
+        yield ["BLOCKED", {"code": "NOI-FRAME-001", "reason": "frame identity and owner are required"}]
+    }
+    when kind(frame["generation"]) != "number" or frame["generation"] != expected_generation {
+        yield ["STALE", {"code": "NOI-FRAME-002", "reason": "frame belongs to a different media generation"}]
+    }
+    when frame["owner"] != "decoder" and frame["owner"] != "filter" and frame["owner"] != "renderer" and frame["owner"] != "presenter" {
+        yield ["BLOCKED", {"code": "NOI-FRAME-003", "reason": "unknown frame owner"}]
+    }
+    yield ["VALID", {"schema": "noi.frame-lease-check.v2", "frame_id": frame["frame_id"], "generation": expected_generation, "owner": frame["owner"]}]
+}
+
+export craft request_frame_transfer(frame, expected_owner, next_owner, expected_generation) {
+    make checked := validate_frame_lease(frame, expected_generation)
+    when checked[0] != "VALID" { yield checked }
+    when frame["owner"] != expected_owner {
+        yield ["REJECTED", {"code": "NOI-FRAME-004", "reason": "current owner does not match transfer request"}]
+    }
+    when next_owner != "decoder" and next_owner != "filter" and next_owner != "renderer" and next_owner != "presenter" {
+        yield ["BLOCKED", {"code": "NOI-FRAME-005", "reason": "target owner is not registered"}]
+    }
+    yield ["TRANSFER_REQUESTED", {
+        "schema": "noi.frame-transfer.v2",
+        "frame_id": frame["frame_id"],
+        "generation": expected_generation,
+        "from": expected_owner,
+        "to": next_owner,
+        "host_must_confirm": true
+    }]
+}
+
+export craft request_frame_release(frame, expected_owner, expected_generation) {
+    make checked := validate_frame_lease(frame, expected_generation)
+    when checked[0] != "VALID" { yield checked }
+    when frame["owner"] != expected_owner {
+        yield ["REJECTED", {"code": "NOI-FRAME-006", "reason": "only the current owner may request release"}]
+    }
+    yield ["RELEASE_REQUESTED", {
+        "schema": "noi.frame-release.v2",
+        "frame_id": frame["frame_id"],
+        "generation": expected_generation,
+        "owner": expected_owner,
+        "wait_for_backend_completion": true
+    }]
+}

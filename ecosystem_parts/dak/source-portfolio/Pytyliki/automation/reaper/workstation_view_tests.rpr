@@ -1,0 +1,11 @@
+import "workstation_view.rpr" as view
+import "workstation_shell.rpr" as workstation
+
+assert(view["view_model_valid"](), "Pytyliki workstation view tree must validate")
+assert(view["navigation_valid"](), "all visible workstation sections must map to declared policy capabilities")
+assert(size(view["navigation_catalog"]()) == 12, "all twelve workstation sections are represented")
+assert(view["action_decision"]("processors", "inspect", true, "user_session") == "dispatch-read-only-workstation-service", "processor inspection stays read-only")
+assert(view["action_decision"]("processors", "inspect", true, "kernel") == "deny-scope", "UI cannot impersonate kernel scope")
+assert(workstation["hardware_mutation_decision"]("firmware.write") == "deny-read-only-boundary", "the view model preserves the hardware write boundary")
+assert(workstation["action_decision"]("benchmarks", "run-bounded", true, "user_session") == "dispatch-read-only-workstation-service", "bounded benchmark remains policy gated")
+emit "PYTYLIKI_WORKSTATION_VIEW:PASS"

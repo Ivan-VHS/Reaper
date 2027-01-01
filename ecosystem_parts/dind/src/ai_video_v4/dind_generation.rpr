@@ -1,0 +1,113 @@
+# DIND AI video generation planner.
+# Builds deterministic host jobs; it does not impersonate the external inference engine.
+import "dind_contracts.rpr" as contracts
+import "dind_prompts.rpr" as prompts
+import "dind_storyboard.rpr" as storyboard
+import "dind_animation.rpr" as animation
+import "dind_temporal.rpr" as temporal
+import "dind_provider.rpr" as providers
+import "dind_compositing.rpr" as compositing
+import "dind_anatomy.rpr" as anatomy
+import "dind_optics.rpr" as optics
+import "dind_quality.rpr" as quality
+
+export craft prepare_shot_generation(project, shot, provider_settings, workflow_template, previous_shot_id, previous_last_frame_ref) {
+    make shot_check := contracts["validate_shot"](shot)
+    when shot_check[0] != "OK" { yield shot_check }
+    make keyframe_check := animation["validate_keyframes"](project, shot)
+    when keyframe_check[0] != "OK" { yield keyframe_check }
+
+    make prompt_bundle := prompts["compile_shot_prompt"](project, shot)
+    make chunks_result := animation["build_chunk_plan"](project, shot, provider_settings["max_frames_per_job"])
+    when chunks_result[0] != "OK" { yield chunks_result }
+
+    make continuity := temporal["build_continuity_context"](project, shot, previous_shot_id, previous_last_frame_ref)
+    make keyframe_plan := animation["build_keyframe_plan"](project, shot)
+    make composite_plan := compositing["build_composite_plan"](shot)
+    make vfx_simulation_request := compositing["build_vfx_simulation_request"](shot)
+    make anatomy_review := anatomy["build_anatomy_review_request"](shot)
+    make frame_constraints := temporal["build_frame_constraints"](project, shot)
+    make optical_profile := optics["lens_profile"](shot["lens_profile"])
+    make quality_gate := quality["build_quality_gate"](project, shot)
+    make provider_contract_result := providers["provider_contract"](provider_settings["provider_id"])
+    when provider_contract_result[0] != "OK" { yield provider_contract_result }
+    make provider_contract := provider_contract_result[1]
+
+    craft build_job(index) {
+        make chunk := chunks_result[1][index]
+        make envelope := providers["build_submission_envelope"](provider_settings, project, shot, prompt_bundle, chunk, workflow_template, continuity)
+        yield providers["build_host_action"](envelope, provider_contract)
+    }
+
+    yield ["PLAN_READY", {
+        "shot_id": shot["id"],
+        "reference_upload_action": providers["build_upload_inputs_action"](provider_settings["provider_id"], project["project_id"], shot["id"], shot["reference_images"]),
+        "prompt_bundle": prompt_bundle,
+        "chunks": chunks_result[1],
+        "host_actions": range(0, len(chunks_result[1])) :: map(build_job),
+        "keyframe_plan": keyframe_plan,
+        "composite_plan": composite_plan,
+        "vfx_simulation_request": vfx_simulation_request,
+        "anatomy_review": anatomy_review,
+        "frame_constraints": frame_constraints,
+        "optical_profile": optical_profile,
+        "quality_gate": quality_gate,
+        "continuity_context": continuity,
+        "provider_contract": provider_contract,
+        "execution_note": "No inference has been submitted by this Reaper module. A granted provider host must execute the returned actions."
+    }]
+}
+
+export craft prepare_video_generation(project, shots, provider_settings, workflow_template) {
+    make project_check := contracts["validate_project"](project, shots)
+    when project_check[0] != "OK" { yield project_check }
+    make provider_check := contracts["validate_provider_capabilities"](provider_settings)
+    when provider_check[0] != "OK" { yield provider_check }
+    make storyboard_check := storyboard["validate_storyboard"](shots)
+    when storyboard_check[0] != "OK" { yield storyboard_check }
+    make timeline := storyboard["build_timeline"](project, shots)
+    when timeline[0] != "OK" { yield timeline }
+    make workflow_check := providers["validate_workflow_template"](workflow_template, provider_settings["provider_id"])
+    when workflow_check[0] != "OK" { yield workflow_check }
+
+    each shot in shots {
+        make keyframe_check := animation["validate_keyframes"](project, shot)
+        when keyframe_check[0] != "OK" { yield keyframe_check }
+        when len(shot["reference_images"]) > 0 and not contains(provider_settings["capabilities"], "image_to_video") {
+            yield ["ERR", "DIND-GENERATION-001: referenced shots require image_to_video provider capability"]
+        }
+        when len(shot["reference_images"]) == 0 and not contains(provider_settings["capabilities"], "text_to_video") {
+            yield ["ERR", "DIND-GENERATION-002: reference-free shots require text_to_video provider capability"]
+        }
+    }
+
+    craft build_one_shot(index) {
+        vary previous_shot_id := "NONE"
+        vary previous_last_frame_ref := ""
+        when index > 0 {
+            change previous_shot_id := shots[index - 1]["id"]
+            change previous_last_frame_ref := "HOST_OUTPUT_REF_REQUIRED:" ++ previous_shot_id
+        }
+        make shot_result := prepare_shot_generation(project, shots[index], provider_settings, workflow_template, previous_shot_id, previous_last_frame_ref)
+        when shot_result[0] != "PLAN_READY" { yield shot_result }
+        yield {
+            "timeline_clip": timeline[1][index],
+            "generation": shot_result[1]
+        }
+    }
+
+    yield ["PLAN_READY", {
+        "schema": "dind.video_generation_plan.v1",
+        "project_id": project["project_id"],
+        "project_kind": project["kind"],
+        "project_style": project["style_id"],
+        "timeline": timeline[1],
+        "shots": range(0, len(shots)) :: map(build_one_shot),
+        "provider_id": provider_settings["provider_id"],
+        "provider_capabilities": provider_settings["capabilities"],
+        "workflow_validation": workflow_check[1],
+        "execution_status": "NOT_SUBMITTED_HOST_ADAPTER_REQUIRED",
+        "approval_required": true,
+        "source_of_truth": "Reaper .rpr"
+    }]
+}

@@ -1,0 +1,212 @@
+# KUNGEN stance semantic registry — Reaper semantic validation layer.
+# JSON Schema parsing and repository file reads are supplied by a trusted host adapter.
+# This module validates relationships and domain invariants; it does not alter curriculum.
+
+export make KUNGEN_STANCE_EXPECTED_IDS := ["KUN-ST-007", "KUN-ST-008", "KUN-ST-009"]
+export make KUNGEN_STANCE_EXPECTED_KEYS := ["bull", "katana-zero", "kaku"]
+export make KUNGEN_STANCE_LEGACY_IDS := ["KUN-ST-001", "KUN-ST-002", "KUN-ST-003", "KUN-ST-004", "KUN-ST-005", "KUN-ST-006"]
+export make KUNGEN_STANCE_REQUIRED_ASSETS := [
+    "docs/assets/techniques/16-stance-triad-overview.svg",
+    "docs/assets/techniques/17-bull-bamboo-ditch-river.svg",
+    "docs/assets/techniques/18-katana-zero-geometry.svg",
+    "docs/assets/techniques/19-kaku-3x3x8x6.svg",
+    "docs/assets/techniques/20-shotokan-karateka-stance-study.svg"
+]
+export make KUNGEN_STANCE_DOCUMENT := "docs/method/stance-triad-bull-katana-kaku.md"
+export make KUNGEN_STANCE_KAKU_RHYTHM_MEANING := "Three tasks, three direction families, an eight-phase cue phrase, and up to six observation cycles; not 432 reps."
+
+export craft kungen_stance_contains(values, wanted) {
+    when kind(values) != "list" { yield false }
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft kungen_stance_unique_ids(items, field) {
+    when kind(items) != "list" { yield false }
+    vary ids := []
+    each item in items {
+        when kind(item) != "map" { yield false }
+        make value := get(item, field)
+        when kind(value) != "text" or trim(value) == "" {
+            yield false
+        }
+        change ids := push(ids, value)
+    }
+    yield size(unique(ids)) == size(ids)
+}
+
+export craft kungen_stance_model_key_exists(models, wanted) {
+    each model in models {
+        when get(model, "key") == wanted { yield true }
+    }
+    yield false
+}
+
+export craft kungen_stance_tag_key_exists(tags, wanted) {
+    each tag in tags {
+        when get(tag, "key") == wanted { yield true }
+    }
+    yield false
+}
+
+export craft kungen_validate_stance_semantics(
+    technique_catalog,
+    registry,
+    source_documents,
+    available_assets,
+    schema_results
+) {
+    when kind(technique_catalog) != "map" or kind(registry) != "map" {
+        yield [false, "KUNGEN-STANCE-E001: catalogues and registry must be objects"]
+    }
+    when kind(schema_results) != "map" or get(schema_results, "stance_tags_draft202012") != true {
+        yield [false, "KUNGEN-STANCE-E002: Draft 2020-12 schema validation is required"]
+    }
+    when kind(source_documents) != "list" or kind(available_assets) != "list" {
+        yield [false, "KUNGEN-STANCE-E003: source-document and asset evidence must be lists"]
+    }
+    when not kungen_stance_contains(source_documents, KUNGEN_STANCE_DOCUMENT) {
+        yield [false, "KUNGEN-STANCE-E004: canonical stance chapter is missing"]
+    }
+
+    make models := get(registry, "models")
+    make tags := get(registry, "tags")
+    make techniques := get(technique_catalog, "items")
+    when kind(models) != "list" or size(models) != 3 {
+        yield [false, "KUNGEN-STANCE-E005: exactly three stance models are required"]
+    }
+    when kind(tags) != "list" or size(tags) < 20 {
+        yield [false, "KUNGEN-STANCE-E006: at least twenty semantic helper tags are required"]
+    }
+    when kind(techniques) != "list" {
+        yield [false, "KUNGEN-STANCE-E007: technique catalogue items must be a list"]
+    }
+    when not kungen_stance_unique_ids(models, "id") or
+         not kungen_stance_unique_ids(models, "key") {
+        yield [false, "KUNGEN-STANCE-E008: model IDs and keys must be unique"]
+    }
+    when not kungen_stance_unique_ids(tags, "id") or
+         not kungen_stance_unique_ids(tags, "key") {
+        yield [false, "KUNGEN-STANCE-E009: tag IDs and keys must be unique"]
+    }
+    when not kungen_stance_unique_ids(techniques, "id") {
+        yield [false, "KUNGEN-STANCE-E010: technique IDs must remain unique"]
+    }
+
+    each legacy_id in KUNGEN_STANCE_LEGACY_IDS {
+        make legacy_found := false
+        each technique in techniques {
+            when get(technique, "id") == legacy_id { change legacy_found := true }
+        }
+        when not legacy_found {
+            yield [false, "KUNGEN-STANCE-E029: existing Shotokan stance ID was removed: " ++ legacy_id]
+        }
+    }
+
+    each expected_key in KUNGEN_STANCE_EXPECTED_KEYS {
+        when not kungen_stance_model_key_exists(models, expected_key) {
+            yield [false, "KUNGEN-STANCE-E011: required stance model is missing: " ++ expected_key]
+        }
+    }
+
+    each model in models {
+        make model_id := get(model, "id")
+        make model_key := get(model, "key")
+        when get(model, "doctrine_role") != "learning_overlay" {
+            yield [false, "KUNGEN-STANCE-E026: each triad item must remain a KUNGEN learning overlay"]
+        }
+        when not kungen_stance_contains(get(model, "primary_tags"), "doctrine:method-overlay-not-dachi") or
+             not kungen_stance_contains(get(model, "primary_tags"), "quality:minimum-sufficient-full-form") {
+            yield [false, "KUNGEN-STANCE-E027: every mode must declare Shotokan overlay and minimum-sufficient full-form doctrine"]
+        }
+        when not kungen_stance_contains(KUNGEN_STANCE_EXPECTED_IDS, model_id) {
+            yield [false, "KUNGEN-STANCE-E022: model ID is outside the reserved stance range: " ++ model_id]
+        }
+        when model_key == "bull" and model_id != "KUN-ST-007" {
+            yield [false, "KUNGEN-STANCE-E023: BULL must retain KUN-ST-007"]
+        }
+        when model_key == "katana-zero" and model_id != "KUN-ST-008" {
+            yield [false, "KUNGEN-STANCE-E024: Katana Zero must retain KUN-ST-008"]
+        }
+        when model_key == "kaku" and model_id != "KUN-ST-009" {
+            yield [false, "KUNGEN-STANCE-E025: KAKU must retain KUN-ST-009"]
+        }
+        make matching_technique := false
+        each technique in techniques {
+            when get(technique, "id") == model_id {
+                change matching_technique := true
+                when get(technique, "category") != "stance" or
+                     get(technique, "entry_role") != "learning_overlay" or
+                     get(technique, "language_status") != "kungen_authored_term" {
+                    yield [false, "KUNGEN-STANCE-E012: model catalogue record must remain an authored stance: " ++ model_id]
+                }
+            }
+        }
+        when not matching_technique {
+            yield [false, "KUNGEN-STANCE-E013: model is not registered in the Kihon catalogue: " ++ model_id]
+        }
+        each technique in techniques {
+            when get(technique, "id") == model_id {
+                when get(technique, "practice") != "instructor_review" or get(technique, "status") != "candidate" {
+                    yield [false, "KUNGEN-STANCE-E028: triad overlays remain instructor-review candidates: " ++ model_id]
+                }
+            }
+        }
+        when get(model, "canonical_document") != KUNGEN_STANCE_DOCUMENT {
+            yield [false, "KUNGEN-STANCE-E014: model must point to the canonical chapter"]
+        }
+        each tag_key in get(model, "primary_tags") {
+            when not kungen_stance_tag_key_exists(tags, tag_key) {
+                yield [false, "KUNGEN-STANCE-E015: missing primary semantic tag: " ++ tag_key]
+            }
+        }
+        each asset in get(model, "illustrations") {
+            when not kungen_stance_contains(available_assets, asset) {
+                yield [false, "KUNGEN-STANCE-E016: model illustration is missing: " ++ asset]
+            }
+        }
+    }
+
+    each asset in KUNGEN_STANCE_REQUIRED_ASSETS {
+        when not kungen_stance_contains(available_assets, asset) {
+            yield [false, "KUNGEN-STANCE-E017: required SVG is missing: " ++ asset]
+        }
+    }
+
+    each tag in tags {
+        when kind(get(tag, "models")) != "list" or size(get(tag, "models")) == 0 {
+            yield [false, "KUNGEN-STANCE-E018: every semantic tag needs at least one model"]
+        }
+        each model_key in get(tag, "models") {
+            when not kungen_stance_model_key_exists(models, model_key) {
+                yield [false, "KUNGEN-STANCE-E019: semantic tag references unknown model: " ++ model_key]
+            }
+        }
+    }
+
+    make kaku_rhythm_found := false
+    each tag in tags {
+        when get(tag, "key") == "rhythm:3x3x8x6" {
+            change kaku_rhythm_found := true
+            when get(tag, "meaning") != KUNGEN_STANCE_KAKU_RHYTHM_MEANING {
+                yield [false, "KUNGEN-STANCE-E020: 3x3x8x6 must not be represented as 432 repetitions"]
+            }
+        }
+    }
+    when not kaku_rhythm_found {
+        yield [false, "KUNGEN-STANCE-E021: KAKU 3x3x8x6 semantic tag is required"]
+    }
+
+    yield [true, {
+        "schema": "kungen.stance-semantic-validation.v1",
+        "model_count": size(models),
+        "technique_count": size(techniques),
+        "semantic_tag_count": size(tags),
+        "required_svg_assets": size(KUNGEN_STANCE_REQUIRED_ASSETS),
+        "source_chapter_verified": true,
+        "schema_validation_supplied_by_host": true,
+        "filesystem_access_performed": false
+    }]
+}

@@ -1,0 +1,51 @@
+# Converted from JavaScript Module: integrated/DAK/tests/pomni-workspace.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import test from "node:test";
+# mjs: import vm from "node:vm";
+
+make root := new URL("../", import.meta.url)
+make read := path => readFile(new URL(path, root), "utf8")
+# mjs: const [page, shell, shellHtml, docs] = await Promise.all([
+  # mjs: read("desktop/pomni/index.html"),
+  # mjs: read("desktop/app.js"),
+  # mjs: read("desktop/index.html"),
+  # mjs: read("desktop/README.md")
+# mjs: ]);
+make inline := page.match(/<script>([\s\S]*?)<\/script>/)
+# mjs: assert.ok(inline, "Pomni must include its self-contained application script");
+
+# mjs: test("Pomni application script parses as standard browser JavaScript", () => {
+  # mjs: assert.doesNotThrow(() => new vm.Script(inline[1], { filename: "desktop/pomni/index.html" }));
+  # mjs: assert.doesNotThrow(() => new vm.Script(shell, { filename: "desktop/app.js" }));
+# mjs: });
+
+# mjs: test("Pomni exposes task and note CRUD, search and completion controls", () => {
+  # mjs: for (const id of ["editor", "title", "body", "kind", "priority", "tags", "due", "search", "items", "export", "importBtn"]) {
+    # mjs: assert.match(page, new RegExp('id="' + id + '"'), "missing Pomni control " + id);
+  }
+  # mjs: for (const feature of ["data-edit", "data-delete", "data-done", "data-filter", "data-view"]) {
+    # mjs: assert.ok(page.includes(feature), "missing interaction " + feature);
+  }
+# mjs: });
+
+# mjs: test("Pomni storage and transfer remain bounded and local-first", () => {
+  # mjs: assert.match(page, /duckos\.pomni\.items\.v1/);
+  # mjs: assert.match(page, /LIMIT=500/);
+  # mjs: assert.match(page, /MAX_BYTES=2\*1024\*1024/);
+  # mjs: assert.match(page, /localStorage\.setItem/);
+  # mjs: assert.match(page, /confirm\('Импорт заменит текущие записи/);
+  # mjs: assert.match(page, /file\.size>MAX_BYTES/);
+  # mjs: assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|WebSocket|window\.open\(/);
+# mjs: });
+
+# mjs: test("DuckOS launches Pomni in its dedicated application iframe", () => {
+  # mjs: assert.match(shellHtml, /data-app="Pomni"/, "Pomni must have a visible launcher entry");
+  # mjs: assert.match(shellHtml, /id="pomniFrame"/);
+  # mjs: assert.match(shellHtml, /src="pomni\/index\.html"/);
+  # mjs: assert.match(shell, /const isPomni = name === 'Pomni'/);
+  # mjs: assert.match(shell, /pomniFrame\.hidden = !isPomni/);
+  # mjs: assert.match(docs, /Pomni — local tasks and notes/);
+# mjs: });

@@ -1,0 +1,115 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/AudioEngine.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System;
+
+# cs: namespace VentuCore.Audio;
+
+# cs: public sealed record AudioEngineConfig(int SampleRate, int Channels)
+# cs: {
+    # cs: public int MaxBlockFrames { get; init; } = 1024;
+    # cs: public double SaturationDrive { get; init; } = 1.18;
+    # cs: public double SaturationPoint { get; init; } = 0.95;
+    # cs: public double HysteresisWidth { get; init; } = 0.012;
+    # cs: public double SaturationOutputGain { get; init; } = 1.0;
+    # cs: public double SaturationMix { get; init; } = 0.05;
+    # cs: public int SaturationOversampleFactor { get; init; } = 4;
+    # cs: public double CompressorThresholdDb { get; init; } = -18.0;
+    # cs: public double CompressorRatio { get; init; } = 1.8;
+    # cs: public double CompressorMix { get; init; } = 0.12;
+    # cs: public double CompressorAttackMs { get; init; } = 6.0;
+    # cs: public double CompressorReleaseMs { get; init; } = 90.0;
+}
+
+# / <summary>
+# / Ventu's C# offline audio engine. It has no device callback, driver,
+# / plug-in host or live transport surface.
+# / </summary>
+# cs: public sealed class AudioEngine : IDisposable
+# cs: {
+    # cs: private readonly AudioProcessingGraph _graph;
+
+    # cs: public AudioEngine(AudioEngineConfig config)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(config);
+        # cs: Validate(config);
+
+        # cs: _graph = new AudioProcessingGraph(
+            # cs: config.SampleRate,
+            # cs: config.Channels,
+            # cs: config.MaxBlockFrames,
+            # cs: new IronCoreProcessor(
+                # cs: config.Channels,
+                # cs: config.SaturationDrive,
+                # cs: config.SaturationPoint,
+                # cs: config.HysteresisWidth,
+                # cs: config.SaturationOutputGain,
+                # cs: config.SaturationMix,
+                # cs: config.SaturationOversampleFactor),
+            # cs: new SpectralCompressor(
+                # cs: config.SampleRate,
+                # cs: config.Channels,
+                # cs: config.CompressorThresholdDb,
+                # cs: config.CompressorRatio,
+                # cs: config.CompressorMix,
+                # cs: config.CompressorAttackMs,
+                # cs: config.CompressorReleaseMs));
+    }
+
+    # cs: public static AudioEngine CreateMaster(
+        # cs: int sampleRate,
+        # cs: int channels,
+        # cs: int maxBlockFrames = 1024) =>
+        # cs: new(new AudioEngineConfig(sampleRate, channels)
+        # cs: {
+            # cs: MaxBlockFrames = maxBlockFrames
+        # cs: });
+
+    craft ProcessOffline(interleavedSamples) {
+        # cs: _graph.ProcessOffline(interleavedSamples);
+
+    craft Dispose() {
+
+    craft Validate(config) {
+    # cs: {
+        # cs: if (config.SampleRate is < 8000 or > 384000)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.SampleRate));
+        # cs: if (config.Channels is < 1 or > 8)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.Channels));
+        # cs: if (config.MaxBlockFrames is < 1 or > 65536)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.MaxBlockFrames));
+        # cs: if (!double.IsFinite(config.SaturationDrive) ||
+            # cs: config.SaturationDrive is < 0.1 or > 8.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.SaturationDrive));
+        # cs: if (!double.IsFinite(config.SaturationPoint) ||
+            # cs: config.SaturationPoint is < 0.1 or > 4.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.SaturationPoint));
+        # cs: if (!double.IsFinite(config.HysteresisWidth) ||
+            # cs: config.HysteresisWidth is < 0.0 or > 0.5)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.HysteresisWidth));
+        # cs: if (!double.IsFinite(config.SaturationOutputGain) ||
+            # cs: config.SaturationOutputGain is < 0.0 or > 2.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.SaturationOutputGain));
+        # cs: if (!double.IsFinite(config.SaturationMix) ||
+            # cs: config.SaturationMix is < 0.0 or > 1.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.SaturationMix));
+        # cs: if (config.SaturationOversampleFactor is not (4 or 8))
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.SaturationOversampleFactor));
+        # cs: if (!double.IsFinite(config.CompressorThresholdDb) ||
+            # cs: config.CompressorThresholdDb is < -60.0 or > 0.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.CompressorThresholdDb));
+        # cs: if (!double.IsFinite(config.CompressorRatio) ||
+            # cs: config.CompressorRatio is < 1.0 or > 20.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.CompressorRatio));
+        # cs: if (!double.IsFinite(config.CompressorMix) ||
+            # cs: config.CompressorMix is < 0.0 or > 1.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.CompressorMix));
+        # cs: if (!double.IsFinite(config.CompressorAttackMs) ||
+            # cs: config.CompressorAttackMs is < 1.0 or > 200.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.CompressorAttackMs));
+        # cs: if (!double.IsFinite(config.CompressorReleaseMs) ||
+            # cs: config.CompressorReleaseMs is < 5.0 or > 2000.0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(config.CompressorReleaseMs));
+    }
+}
+}}}

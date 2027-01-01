@@ -1,0 +1,35 @@
+# DAK OS / Mora — semantic desktop shell view.
+# Run: python -m reaper ui/2027/dak_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("dak.heading", "Mora desktop heading", 24, 18, 900, 36, "MORA DESKTOP", "primary", "bold")
+make subtitle := ui["text"]("dak.subtitle", "Mora desktop subtitle", 24, 58, 1200, 24, "Duck OS workspace · applications · files · system controls · DuckBridge", "secondary", "regular")
+
+make app1 := ui["menu_item"]("dak.apps.files", "Files", 12, 18, 300, 40, "dak.app.launch.files", false, "")
+make app2 := ui["menu_item"]("dak.apps.kavun", "Kavun · Gallery", 12, 66, 300, 40, "dak.app.launch.kavun", false, "")
+make app3 := ui["menu_item"]("dak.apps.illidia", "Illidia · Games", 12, 114, 300, 40, "dak.app.launch.illidia", false, "")
+make app4 := ui["menu_item"]("dak.apps.ka-bon", "Ka-bon · Money", 12, 162, 300, 40, "dak.app.launch.ka-bon", false, "")
+make app5 := ui["menu_item"]("dak.apps.settings", "System settings", 12, 210, 300, 40, "dak.settings.open", true, "")
+make launch_title := ui["text"]("dak.launcher.title", "Launcher title", 18, 270, 280, 22, "APP LAUNCHER", "secondary", "bold")
+make launcher := ui["panel"]("dak.launcher", "Mora application launcher", 24, 100, 330, 680, "elevated", [app1[1], app2[1], app3[1], app4[1], app5[1], launch_title[1]])
+
+make desk_title := ui["text"]("dak.desktop.title", "Desktop title", 18, 18, 720, 30, "DUCK OS · WORKSPACE 01", "primary", "bold")
+make desk1 := ui["text"]("dak.desktop.wallpaper", "Desktop identity", 18, 68, 720, 34, "MORA / QUIET DESKTOP / INSTANT LAUNCH", "info", "semibold")
+make desk2 := ui["text"]("dak.desktop.description", "Desktop description", 18, 116, 720, 56, "A calm native desktop surface with a clear workspace, a compact dock and fast access to system tools.", "secondary", "regular")
+make desk3 := ui["button"]("dak.desktop.open", "Open application launcher", 18, 204, 260, 44, "dak.launcher.open", "primary")
+make desk4 := ui["text"]("dak.desktop.shell", "Desktop shell note", 18, 284, 720, 56, "Window registration, z-order, focus, snapping and compositor output remain native host responsibilities.", "muted", "regular")
+make desktop := ui["panel"]("dak.desktop", "Mora desktop canvas", 374, 100, 780, 680, "surface", [desk_title[1], desk1[1], desk2[1], desk3[1], desk4[1]])
+
+make sys_title := ui["text"]("dak.system.title", "System snapshot title", 18, 18, 340, 28, "SYSTEM SNAPSHOT", "primary", "bold")
+make sys1 := ui["text"]("dak.system.cpu", "CPU sample", 18, 66, 340, 22, "CPU · 18% · sample value", "primary", "mono")
+make sys2 := ui["progress"]("dak.system.cpu.bar", "CPU sample bar", 18, 94, 340, 12, 18, 100)
+make sys3 := ui["text"]("dak.system.memory", "Memory sample", 18, 132, 340, 22, "MEMORY · 42% · sample value", "primary", "mono")
+make sys4 := ui["progress"]("dak.system.memory.bar", "Memory sample bar", 18, 160, 340, 12, 42, 100)
+make sys5 := ui["text"]("dak.system.services", "System services boundary", 18, 206, 340, 80, "Illustrative system telemetry. No kernel, process or device service is queried.", "secondary", "regular")
+make sys_panel := ui["panel"]("dak.system", "System status panel", 1174, 100, 402, 680, "elevated", [sys_title[1], sys1[1], sys2[1], sys3[1], sys4[1], sys5[1]])
+
+make packet := ui["shell"]("dak", "DAK OS · Mora Desktop", "icon.duck", "theme:duck.mora.2027", [heading[1], subtitle[1], launcher[1], desktop[1], sys_panel[1]])
+assert(packet[0] == "OK", "DAK scene packet must validate")
+assert(packet[1][3] == "not_rendered", "DAK must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "DAK scene must be 16:9")
+emit "DAK_UI_2027_RPR_PACKET_READY"

@@ -1,0 +1,80 @@
+# Reaper-native AI anime shot generation plan.
+# The example compiles prompts and preflights a model host; it does not run diffusion.
+import "../src/animation/prompt.rpr" as prompt
+import "../src/animation/generation.rpr" as generation
+
+make blueprint := {
+    "schema": "dind.prompt-blueprint.v1",
+    "version": 1,
+    "subject_silhouette": "one anime fighter, stable heroic silhouette, consistent anatomy and costume",
+    "keyframe_phase": "anticipation, fast strike, contact, follow-through, recovery and impact hold",
+    "camera_framing": "three-quarter medium shot, fixed horizon, stable lens and controlled parallax",
+    "lighting_material": "crisp rim light, readable shadows, polished metal and cloth response",
+    "medium_palette": "premium hand-drawn anime, clean ink, three-tone cel shading, locked palette",
+    "negative": "flicker, character drift, face mutation, costume changes, extra fingers, extra limbs, frame crop shift, noisy line art"
+}
+make prompt_output := prompt["dind_prompt_compile"](blueprint)
+
+make job := {
+    "schema": "dind.generation-job.v1",
+    "version": 1,
+    "id": "anime-fight-shot-001",
+    "scene_id": "fight-scene-001",
+    "frame_start": 0,
+    "frame_count": 72,
+    "total_frames": 72,
+    "fps_num": 24,
+    "fps_den": 1,
+    "width": 1920,
+    "height": 1080,
+    "alpha_output": true,
+    "prompt": blueprint,
+    "profile": {
+        "model_family": "diffusion",
+        "solver": "euler",
+        "step_budget": 28,
+        "distilled": false,
+        "seed": 901337,
+        "seed_policy": "locked_anchor",
+        "guidance_scale": 7.5
+    },
+    "controls": {
+        "pose_uri": "controls/pose/shot-01.png",
+        "depth_uri": "controls/depth/shot-01.png",
+        "canny_uri": "controls/canny/shot-01.png",
+        "reference_atlas_uri": "references/fighter-atlas.png",
+        "lora_uri": "adapters/anime-style.safetensors",
+        "pose_weight": 1,
+        "depth_weight": 0.7,
+        "canny_weight": 0.65,
+        "reference_weight": 0.9,
+        "lora_weight": 0.8
+    },
+    "anchors": [
+        {"frame": 0, "image_uri": "anchors/start.png", "seed": 901337, "locked": true},
+        {"frame": 36, "image_uri": "anchors/contact.png", "seed": 901337, "locked": true}
+    ],
+    "phases": [
+        {"frame": 0, "phase": "anticipation", "pose_uri": "poses/start.png", "interpolation": "bezier"},
+        {"frame": 18, "phase": "key_pose", "pose_uri": "poses/attack.png", "interpolation": "optical_flow"},
+        {"frame": 36, "phase": "contact", "pose_uri": "poses/contact.png", "interpolation": "optical_flow"},
+        {"frame": 54, "phase": "recovery", "pose_uri": "poses/recovery.png", "interpolation": "bezier"}
+    ],
+    "window": {
+        "window_size": 24,
+        "overlap": 8,
+        "crossfade_frames": 6,
+        "use_optical_flow": true
+    }
+}
+make generation_preflight := generation["dind_generation_plan"](job, [], false)
+
+emit "Compiled structured prompt:"
+emit prompt_output
+emit "Generation preflight:"
+emit generation_preflight
+emit "Required model host capabilities:"
+each capability in generation["dind_generation_required_capabilities"](job) {
+    emit "  - " ++ capability
+}
+emit "No image or video has been generated until a real model host returns frame artifacts."

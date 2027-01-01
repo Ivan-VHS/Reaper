@@ -1,0 +1,114 @@
+# Kaskad K3 exact finite arithmetic workbench shell.
+# Pure integer operations and presentation projections are separate from theorem claims.
+
+export craft workspace_id() {
+    yield "kaskad-k3-workbench"
+}
+
+export craft section_valid(section) {
+    when kind(section) != "text" {
+        yield false
+    }
+    yield section == "overview" or section == "operands" or section == "operations" or section == "result" or section == "representation" or section == "groups" or section == "valuation" or section == "depth" or section == "round-trip" or section == "evidence" or section == "history" or section == "settings"
+}
+
+export craft section_capability(section) {
+    when not section_valid(section) {
+        yield ""
+    }
+    when section == "operations" {
+        yield "kaskad.k3.compute"
+    }
+    when section == "evidence" {
+        yield "kaskad.k3.evidence.read"
+    }
+    when section == "history" {
+        yield "kaskad.k3.history.read"
+    }
+    yield "kaskad.k3.inspect"
+}
+
+export craft action_valid(section, action) {
+    when not section_valid(section) or kind(action) != "text" {
+        yield false
+    }
+    when section == "overview" or section == "operands" or section == "result" or section == "evidence" or section == "history" {
+        yield action == "inspect" or action == "list" or action == "copy-result" or action == "export-report"
+    }
+    when section == "operations" {
+        yield action == "add" or action == "subtract" or action == "multiply" or action == "compare" or action == "preview-operation"
+    }
+    when section == "representation" {
+        yield action == "parse-k3" or action == "format-k3" or action == "validate-canonical-form"
+    }
+    when section == "groups" {
+        yield action == "inspect-groups" or action == "compare-groups"
+    }
+    when section == "valuation" {
+        yield action == "inspect-valuation"
+    }
+    when section == "depth" {
+        yield action == "inspect-depth"
+    }
+    when section == "round-trip" {
+        yield action == "verify-round-trip"
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(section, action, capability_granted, confirmed) {
+    when not action_valid(section, action) {
+        yield "deny-unknown-action"
+    }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when action == "preview-operation" {
+        yield "allow-preview-only"
+    }
+    when action == "add" or action == "subtract" or action == "multiply" or action == "compare" or action == "parse-k3" or action == "format-k3" or action == "validate-canonical-form" or action == "inspect-groups" or action == "compare-groups" or action == "inspect-valuation" or action == "inspect-depth" or action == "verify-round-trip" {
+        yield "allow-pure-finite-computation"
+    }
+    when action == "export-report" {
+        when confirmed != true {
+            yield "deny-confirmation-required"
+        }
+        yield "allow-confirmed-report-export"
+    }
+    when action == "save-preferences" {
+        when confirmed != true {
+            yield "deny-confirmation-required"
+        }
+        yield "request-local-preference-write"
+    }
+    yield "allow-read-only"
+}
+
+export craft evidence_kind_valid(kind_name) {
+    when kind(kind_name) != "text" {
+        yield false
+    }
+    yield kind_name == "formal-proof" or kind_name == "finite-verification" or kind_name == "computation-observation" or kind_name == "numerical-approximation" or kind_name == "source-reference"
+}
+
+export craft finite_computation_is_formal_proof() {
+    yield false
+}
+
+export craft theorem_promotion_allowed(evidence_kind) {
+    when not evidence_kind_valid(evidence_kind) {
+        yield false
+    }
+    yield false
+}
+
+export craft scientific_source_mutation_allowed() {
+    yield false
+}
+
+export craft exact_integer_claim_required() {
+    yield true
+}

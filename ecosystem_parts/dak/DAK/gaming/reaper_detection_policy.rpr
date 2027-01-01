@@ -1,0 +1,193 @@
+# DAK read-only game profile matching — pure Reaper policy.
+# The host process provider supplies a bounded snapshot of PIDs and executable
+# paths. No process discovery, command-line capture, window probing or activation
+# is performed here.
+
+export make DAK_GAME_PROFILE_SCHEMA := "DAK.game-profile-catalog.v1"
+export make DAK_GAME_DETECTION_SCHEMA := "DAK.game-process-detection.v1"
+export make DAK_GAME_MAX_PROFILE_BYTES := 262144
+export make DAK_GAME_MAX_PROFILES := 512
+export make DAK_GAME_MAX_PROCESSES := 4096
+export make DAK_GAME_MAX_PROC_ENTRIES := 8192
+export make DAK_GAME_MAX_COMMAND_OUTPUT := 2097152
+
+export craft dak_game_safe_id(value) {
+    when kind(value) != "text" or size(value) < 1 or size(value) > 128 {
+        yield false
+    }
+    make first := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    make rest := first ++ "._:-"
+    when not contains(first, value[0]) { yield false }
+    vary index := 1
+    loop while index < size(value) {
+        when not contains(rest, value[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft dak_game_executable_basename(value) {
+    when kind(value) != "text" { yield "" }
+    make normalized := replace(trim(value), "\\", "/")
+    make parts := split(normalized, "/")
+    when size(parts) == 0 { yield "" }
+    yield lower(parts[size(parts) - 1])
+}
+
+export craft dak_game_profile_catalogue_valid(catalogue) {
+    when kind(catalogue) != "map" or
+         get(catalogue, "schema") != DAK_GAME_PROFILE_SCHEMA {
+        yield [false, "DAK-GAME-E001: expected a game profile catalogue object"]
+    }
+    when size(keys(catalogue)) != 2 or
+         not has_key(catalogue, "schema") or
+         not has_key(catalogue, "profiles") {
+        yield [false, "DAK-GAME-E002: profile catalogue contains unknown or missing top-level fields"]
+    }
+    make profiles := get(catalogue, "profiles")
+    when kind(profiles) != "list" or size(profiles) < 1 or
+         size(profiles) > DAK_GAME_MAX_PROFILES {
+        yield [false, "DAK-GAME-E003: profiles must contain 1..512 entries"]
+    }
+
+    vary seen_ids := []
+    vary normalized := []
+    each profile in profiles {
+        when kind(profile) != "map" {
+            yield [false, "DAK-GAME-E004: each profile must be an object"]
+        }
+        when size(keys(profile)) < 3 or size(keys(profile)) > 4 or
+             not has_key(profile, "id") or
+             not has_key(profile, "name") or
+             not has_key(profile, "executables") {
+            yield [false, "DAK-GAME-E005: profile contains unknown or missing fields"]
+        }
+        each field in keys(profile) {
+            when field != "id" and field != "name" and
+                 field != "engine" and field != "executables" {
+                yield [false, "DAK-GAME-E006: profile contains an unexpected field"]
+            }
+        }
+
+        make profile_id := get(profile, "id")
+        make name := get(profile, "name")
+        make engine := get(profile, "engine", "unknown")
+        make executables := get(profile, "executables")
+
+        when not dak_game_safe_id(profile_id) {
+            yield [false, "DAK-GAME-E007: profile ID must be a safe identifier"]
+        }
+        when contains(seen_ids, profile_id) {
+            yield [false, "DAK-GAME-E008: duplicate game profile ID"]
+        }
+        change seen_ids := push(seen_ids, profile_id)
+
+        when kind(name) != "text" or trim(name) == "" or size(name) > 128 {
+            yield [false, "DAK-GAME-E009: profile name must contain 1..128 characters"]
+        }
+        when not dak_game_safe_id(engine) {
+            yield [false, "DAK-GAME-E010: profile engine must be a safe identifier"]
+        }
+        when kind(executables) != "list" or size(executables) < 1 or
+             size(executables) > 32 {
+            yield [false, "DAK-GAME-E011: executables must contain 1..32 names"]
+        }
+
+        vary cleaned := []
+        each executable in executables {
+            when kind(executable) != "text" or trim(executable) == "" or
+                 size(executable) > 128 or
+                 contains(executable, "/") or
+                 contains(executable, "\\") or
+                 executable == "." or executable == ".." {
+                yield [false, "DAK-GAME-E012: profile contains an unsafe executable name"]
+            }
+            make normalized_executable := lower(trim(executable))
+            when contains(cleaned, normalized_executable) {
+                yield [false, "DAK-GAME-E013: profile contains duplicate executable names"]
+            }
+            change cleaned := push(cleaned, normalized_executable)
+        }
+        change normalized := push(normalized, {
+            "id": profile_id,
+            "name": trim(name),
+            "engine": engine,
+            "executables": cleaned
+        })
+    }
+    yield [true, normalized]
+}
+
+export craft dak_game_process_snapshot_valid(processes) {
+    when kind(processes) != "list" or size(processes) > DAK_GAME_MAX_PROCESSES {
+        yield [false, "DAK-GAME-E020: process snapshot must contain at most 4096 records"]
+    }
+    each process in processes {
+        when kind(process) != "map" {
+            yield [false, "DAK-GAME-E021: each process record must be an object"]
+        }
+        make pid := get(process, "pid")
+        make executable := get(process, "executable_name")
+        when kind(pid) != "number" or not is_finite(pid) or
+             pid % 1 != 0 or pid <= 0 {
+            yield [false, "DAK-GAME-E022: process PID must be a positive integer"]
+        }
+        when kind(executable) != "text" or
+             trim(executable) == "" or size(executable) > 256 {
+            yield [false, "DAK-GAME-E023: executable_name must be non-empty text of at most 256 characters"]
+        }
+        when dak_game_executable_basename(executable) == "" {
+            yield [false, "DAK-GAME-E024: executable basename is invalid"]
+        }
+    }
+    yield [true, "DAK-GAME-PROCESSES-PASS"]
+}
+
+export craft dak_game_detect_candidates(catalogue, processes) {
+    make validated := dak_game_profile_catalogue_valid(catalogue)
+    when not validated[0] { yield [false, validated[1]] }
+    make process_check := dak_game_process_snapshot_valid(processes)
+    when not process_check[0] { yield [false, process_check[1]] }
+
+    make profiles := validated[1]
+    vary candidates := []
+    each process in processes {
+        make pid := get(process, "pid")
+        make executable := dak_game_executable_basename(
+            get(process, "executable_name")
+        )
+        vary matching_profiles := []
+        each profile in profiles {
+            when contains(profile["executables"], executable) {
+                change matching_profiles := push(matching_profiles, profile)
+            }
+        }
+        each profile in matching_profiles {
+            change candidates := push(candidates, {
+                "game_id": profile["id"],
+                "game_name": profile["name"],
+                "engine": profile["engine"],
+                "pid": pid,
+                "executable_name": executable,
+                "evidence": ["exact_executable_basename"],
+                "confidence": "candidate",
+                "ambiguous_profile_match": size(matching_profiles) > 1
+            })
+        }
+    }
+
+    yield [true, {
+        "schema": DAK_GAME_DETECTION_SCHEMA,
+        "profile_count": size(profiles),
+        "processes_examined": size(processes),
+        "candidate_count": size(candidates),
+        "candidates": candidates,
+        "window_state_checked": false,
+        "graphics_context_checked": false,
+        "automatic_activation_allowed": false,
+        "requires_session_confirmation": true,
+        "command_line_arguments_collected": false,
+        "system_settings_changed": false,
+        "execution_performed": false
+    }]
+}

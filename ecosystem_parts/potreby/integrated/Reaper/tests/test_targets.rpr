@@ -1,0 +1,48 @@
+# Converted from Python: integrated/Reaper/tests/test_targets.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from reaper.cli import main
+# py-import: from reaper.targets import detect_target
+# class TargetInfoTests(unittest.TestCase)
+craft TargetInfoTests__test_e2k_target_is_reported_as_vliw_without_claiming_codegen(self) {
+    make info := detect_target("Linux", "e2k", "GCC 13.2.0")
+    make _ := self["assertEqual"](info["architecture"], "e2k")
+    make _ := self["assertEqual"](info["execution_model"], "VLIW")
+    make _ := self["assertEqual"](info["interpreter_backend"], "python-tree-walk")
+    make _ := self["assertEqual"](info["python_host_compiler"], "GCC 13.2.0")
+    make _ := self["assertFalse"](info["native_codegen"])
+    make _ := self["assertTrue"](any("('not implemented' in note for note in info.notes)"))
+}
+
+craft TargetInfoTests__test_elbrus_alias_is_normalized(self) {
+    make info := detect_target("Linux", "Elbrus")
+    make _ := self["assertEqual"](info["architecture"], "e2k")
+    make _ := self["assertEqual"](info["execution_model"], "VLIW")
+}
+
+craft TargetInfoTests__test_other_host_does_not_get_an_e2k_label(self) {
+    make info := detect_target("Linux", "x86_64")
+    make _ := self["assertEqual"](info["architecture"], "x86-64")
+    make _ := self["assertEqual"](info["execution_model"], "not-inferred")
+    make _ := self["assertFalse"](info["native_codegen"])
+}
+
+craft TargetInfoTests__test_target_info_cli_is_json_and_needs_no_source_file(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(["--target-info"])
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("architecture", payload)
+    make _ := self["assertEqual"](payload["interpreter_backend"], "python-tree-walk")
+    make _ := self["assertFalse"](payload["native_codegen"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,175 @@
+# NOI Noir rendering adapter for Reaper's canonical media-render contracts.
+# FFplay remains the active player; shader/HDR/GPU claims require verified host receipts.
+
+export make NOI_NOIR_RENDER_SCHEMA := "noi.noir-render-contract.v1"
+export make NOI_SHARED_RENDER_SCHEMA := "reaper.media-render/v1"
+export make NOI_NOIR_HDR_SCHEMA := "reaper.media-hdr-metadata/v1"
+export make NOI_NOIR_OUTPUT_SCHEMA := "reaper.media-output-profile/v1"
+export make NOI_NOIR_QUALITY_TIERS := ["ultra", "high", "medium", "low", "cpu-reference"]
+
+export craft noi_noir_has_capability(host, capability) {
+    when kind(host) != "map" or not ("capabilities" in host) or
+         kind(host.capabilities) != "list" { yield false }
+    yield contains(host.capabilities, capability)
+}
+
+export craft noi_noir_number_between(value, minimum, maximum) {
+    when kind(value) != "number" or value != value or
+         value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft noi_noir_hdr_metadata_valid(metadata) {
+    when kind(metadata) != "map" or size(metadata) != 7 { yield false }
+    when not ("schema" in metadata) or metadata.schema != NOI_NOIR_HDR_SCHEMA { yield false }
+    when not contains(["pq", "hlg"], metadata.transfer) or metadata.color_space != "bt2020" { yield false }
+    when not noi_noir_number_between(metadata.mastering_max_nits, 1, 10000) or
+         not noi_noir_number_between(metadata.max_cll_nits, 0, 10000) or
+         not noi_noir_number_between(metadata.max_fall_nits, 0, 10000) or
+         not noi_noir_number_between(metadata.reference_white_nits, 40, 500) { yield false }
+    when metadata.max_fall_nits > metadata.max_cll_nits or
+         metadata.reference_white_nits > metadata.mastering_max_nits { yield false }
+    yield true
+}
+
+export craft noi_noir_output_profile_valid(output) {
+    when kind(output) != "map" or size(output) != 8 { yield false }
+    when not ("schema" in output) or output.schema != NOI_NOIR_OUTPUT_SCHEMA { yield false }
+    when not noi_noir_number_between(output.width, 1, 16384) or
+         not noi_noir_number_between(output.height, 1, 16384) or
+         output.width % 1 != 0 or output.height % 1 != 0 { yield false }
+    when not contains(["rgba8", "rgba16f", "rgb10a2"], output.pixel_format) or
+         not contains(["bt709", "bt2020", "p3d65"], output.color_space) or
+         not contains(["srgb", "gamma24", "linear", "pq", "hlg"], output.transfer) { yield false }
+    when not noi_noir_number_between(output.max_luminance_nits, 1, 10000) or
+         not noi_noir_number_between(output.reference_white_nits, 40, 500) { yield false }
+    when output.reference_white_nits > output.max_luminance_nits { yield false }
+    when contains(["pq", "hlg"], output.transfer) and
+         (output.pixel_format == "rgba8" or output.color_space != "bt2020") { yield false }
+    yield true
+}
+
+export craft noi_noir_effect_profile_valid(preferences) {
+    when kind(preferences) != "map" { yield false }
+    when "film_grain" in preferences and
+         not noi_noir_number_between(preferences.film_grain, 0, 0.15) { yield false }
+    when "chromatic_aberration_px" in preferences and
+         not noi_noir_number_between(preferences.chromatic_aberration_px, 0, 3) { yield false }
+    when "vignette_strength" in preferences and
+         not noi_noir_number_between(preferences.vignette_strength, 0, 1) { yield false }
+    when "exposure_ev" in preferences and
+         not noi_noir_number_between(preferences.exposure_ev, -8, 8) { yield false }
+    yield true
+}
+
+export craft noi_noir_provider_receipt_valid(host) {
+    when kind(host) != "map" or size(host) < 6 { yield false }
+    when not ("schema" in host) or host.schema != "noi.host-provider.v1" { yield false }
+    when not ("provider_id" in host) or kind(host.provider_id) != "text" or
+         size(trim(host.provider_id)) < 1 or size(host.provider_id) > 96 { yield false }
+    when not ("provider_generation" in host) or
+         not noi_noir_number_between(host.provider_generation, 1, 2147483647) or
+         host.provider_generation % 1 != 0 { yield false }
+    when not ("capabilities" in host) or kind(host.capabilities) != "list" { yield false }
+    yield true
+}
+
+export craft noi_noir_quality_decision_valid(decision) {
+    when kind(decision) != "list" or size(decision) != 4 { yield false }
+    when not contains(["HOLD", "DOWNGRADE", "UPGRADE"], decision[0]) or
+         not contains(NOI_NOIR_QUALITY_TIERS, decision[1]) or
+         not noi_noir_number_between(decision[2], 0, 600) or
+         decision[2] % 1 != 0 or kind(decision[3]) != "text" { yield false }
+    yield true
+}
+
+export craft noi_noir_render_contract(media, preferences, host) {
+    when not noi_noir_effect_profile_valid(preferences) {
+        yield ["ERR", "NOI-NOIR-0001", "post-process preferences are outside the shared Reaper limits"]
+    }
+    vary playback_backend := "ffplay-ffmpeg"
+    when kind(host) == "map" and "playback_backend" in host {
+        change playback_backend := host.playback_backend
+    }
+    make hdr_requested := kind(preferences) == "map" and
+        ("hdr_mode" in preferences) and contains(["pq", "hlg"], preferences.hdr_mode)
+    make provider_receipt_valid := noi_noir_provider_receipt_valid(host)
+    make gpu_presenter_active := provider_receipt_valid and
+        "active_presenter" in host and
+        host.active_presenter == "noi-native-gpu-presenter.v1"
+    make shader_provider_ready := gpu_presenter_active and
+        noi_noir_has_capability(host, "gpu.shader.compile") and
+        noi_noir_has_capability(host, "gpu.pipeline.create") and
+        noi_noir_has_capability(host, "gpu.command.submit") and
+        noi_noir_has_capability(host, "gpu.fence.wait") and
+        noi_noir_has_capability(host, "desktop.surface.commit")
+    make shader_verified := shader_provider_ready and
+        "shader_runtime_verified" in host and host.shader_runtime_verified == true
+    make hdr_contract_ready := hdr_requested and provider_receipt_valid and
+        "output_profile" in host and "hdr_metadata" in host and
+        noi_noir_output_profile_valid(host.output_profile) and
+        noi_noir_hdr_metadata_valid(host.hdr_metadata) and
+        host.output_profile.transfer == preferences.hdr_mode and
+        host.hdr_metadata.transfer == preferences.hdr_mode and
+        noi_noir_has_capability(host, "display.output.enumerate") and
+        noi_noir_has_capability(host, "display.hdr_metadata.read") and
+        noi_noir_has_capability(host, "desktop.surface.commit")
+    make hdr_verified := hdr_contract_ready and
+        "output_mode_verified" in host and host.output_mode_verified == true
+    make gpu_timing_verified := provider_receipt_valid and shader_verified and
+        noi_noir_has_capability(host, "gpu.timestamp.query") and
+        "gpu_timestamps_verified" in host and host.gpu_timestamps_verified == true
+    make memory_budget_verified := provider_receipt_valid and gpu_presenter_active and
+        noi_noir_has_capability(host, "gpu.memory_budget.query") and
+        "memory_budget_verified" in host and host.memory_budget_verified == true
+    make adaptive_quality := kind(preferences) == "map" and
+        "auto_quality" in preferences and preferences.auto_quality == true and
+        gpu_timing_verified and memory_budget_verified
+    make hdr_state := "not-requested"
+    when hdr_requested {
+        when hdr_verified { change hdr_state := "verified-active" }
+        otherwise { change hdr_state := "unavailable-sdr-fallback" }
+    }
+    make shader_state := "source-only"
+    when shader_verified { change shader_state := "provider-verified" }
+    vary active_presenter := "ffplay-sdl-host"
+    when gpu_presenter_active { change active_presenter := "noi-native-gpu-presenter.v1" }
+    vary provider_id := "ffplay-ffmpeg"
+    vary provider_generation := 0
+    when provider_receipt_valid {
+        change provider_id := host.provider_id
+        change provider_generation := host.provider_generation
+    }
+    vary grain := 0
+    vary chromatic_aberration := 0
+    vary vignette := 0
+    vary exposure := 0
+    when "film_grain" in preferences { change grain := preferences.film_grain }
+    when "chromatic_aberration_px" in preferences { change chromatic_aberration := preferences.chromatic_aberration_px }
+    when "vignette_strength" in preferences { change vignette := preferences.vignette_strength }
+    when "exposure_ev" in preferences { change exposure := preferences.exposure_ev }
+    yield ["OK", {
+        "schema": NOI_NOIR_RENDER_SCHEMA,
+        "shared_contract": NOI_SHARED_RENDER_SCHEMA,
+        "playback_backend": playback_backend,
+        "active_presenter": active_presenter,
+        "provider_receipt_valid": provider_receipt_valid,
+        "provider_id": provider_id,
+        "provider_generation": provider_generation,
+        "hdr_requested": hdr_requested,
+        "hdr_state": hdr_state,
+        "shader_state": shader_state,
+        "shader_execution_verified": shader_verified,
+        "gpu_timing_verified": gpu_timing_verified,
+        "memory_budget_verified": memory_budget_verified,
+        "adaptive_quality_enabled": adaptive_quality,
+        "post_process": {
+            "film_grain": grain,
+            "chromatic_aberration_px": chromatic_aberration,
+            "vignette_strength": vignette,
+            "exposure_ev": exposure
+        },
+        "metrics_policy": "unknown-until-measured",
+        "network_required": false
+    }]
+}

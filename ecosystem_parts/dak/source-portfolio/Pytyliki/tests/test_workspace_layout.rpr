@@ -1,0 +1,91 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_workspace_layout.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from types import SimpleNamespace
+# py-import: import pytest
+# py-import: from desktop.pytyliki_desktop import PytylikiWorkbench, _fallback_workspace_layout, validate_workspace_layout
+craft test_wide_workspace_keeps_all_three_zones() {
+    make layout := _fallback_workspace_layout(1280)
+    # py-stmt: assert layout['navigation'] == {'visible': True, 'width': 224}
+    # py-stmt: assert layout['inspector'] == {'visible': True, 'width': 256}
+    # py-stmt: assert layout['workspace']['width'] == 800
+}
+
+craft test_compact_workspace_hides_inspector_before_navigation() {
+    make layout := _fallback_workspace_layout(900)
+    # py-stmt: assert layout['navigation']['visible'] is True
+    # py-stmt: assert layout['inspector'] == {'visible': False, 'width': 0}
+    # py-stmt: assert layout['workspace']['width'] == 712
+}
+
+craft test_narrow_workspace_uses_full_width_for_work_area() {
+    make layout := _fallback_workspace_layout(640)
+    # py-stmt: assert layout['navigation']['visible'] is False
+    # py-stmt: assert layout['inspector']['visible'] is False
+    # py-stmt: assert layout['workspace']['width'] == 640
+}
+
+craft test_native_layout_response_is_checked_before_use() {
+    make payload := _fallback_workspace_layout(1280)
+    # py-stmt: assert validate_workspace_layout(payload, 1280) is payload
+    # py-assign: payload['inspector']['width'] = 800
+    vary _tmp_assign := 800
+    # py-with: pytest.raises(ValueError, match='exceeds the viewport')
+    make _ := validate_workspace_layout(payload, 1280)
+}
+
+craft test_workspace_rejects_too_small_viewport() {
+    # py-with: pytest.raises(ValueError, match='at least 520')
+    make _ := _fallback_workspace_layout(519)
+}
+
+craft test_resize_collapses_inspector_then_navigation_and_restores_both() {
+    # class FakePanedWindow
+    craft FakePanedWindow____init__(self, children) {
+        # py-assign: self.children = list(children)
+        vary _tmp_assign := list(children)
+    }
+
+    craft FakePanedWindow__forget(self, child) {
+        make _ := self["children"]["remove"](child)
+    }
+
+    craft FakePanedWindow__insert(self, index, child) {
+        make _ := self["children"]["insert"](index, child)
+    }
+
+    craft FakePanedWindow__add(self, child) {
+        make _ := self["children"]["append"](child)
+    }
+
+    # py-assign: navigation, workspace, inspector = (object(), object(), object())
+    vary _tmp_assign := [object(), object(), object()]
+    make navigation := _tmp_assign[0]
+    make workspace := _tmp_assign[1]
+    make inspector := _tmp_assign[2]
+    make shell := FakePanedWindow([navigation, workspace, inspector])
+    make window := PytylikiWorkbench["__new__"](PytylikiWorkbench)
+    # py-assign: window._shell_panes = shell
+    change _tmp_assign := shell
+    # py-assign: window._shell_navigation = navigation
+    change _tmp_assign := navigation
+    # py-assign: window._shell_inspector = inspector
+    change _tmp_assign := inspector
+    # py-assign: window._shell_navigation_visible = True
+    change _tmp_assign := true
+    # py-assign: window._shell_inspector_visible = True
+    change _tmp_assign := true
+    make _ := window["_on_shell_resize"](SimpleNamespace(shell, 900))
+    # py-stmt: assert shell.children == [navigation, workspace]
+    # py-stmt: assert window._shell_navigation_visible is True
+    # py-stmt: assert window._shell_inspector_visible is False
+    make _ := window["_on_shell_resize"](SimpleNamespace(shell, 700))
+    # py-stmt: assert shell.children == [workspace]
+    # py-stmt: assert window._shell_navigation_visible is False
+    # py-stmt: assert window._shell_inspector_visible is False
+    make _ := window["_on_shell_resize"](SimpleNamespace(shell, 1280))
+    # py-stmt: assert shell.children == [navigation, workspace, inspector]
+    # py-stmt: assert window._shell_navigation_visible is True
+    # py-stmt: assert window._shell_inspector_visible is True
+}

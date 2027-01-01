@@ -1,0 +1,48 @@
+# MEMENTO browser/desktop attention workspace shell.
+import "../shells/core.rpr" as core
+import "policy.rpr" as policy
+
+export craft app_id() { yield "reaper.memento" }
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "inbox" or page == "notes" or page == "tasks" or page == "dependencies" or page == "timeline" or page == "focus" or page == "digest" or page == "history" or page == "settings"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "inbox" or page == "notes" or page == "tasks" or page == "dependencies" or page == "timeline" or page == "focus" or page == "history" {
+        yield action == "list" or action == "inspect" or action == "search-local" or action == "preview-change" or action == "save-local" or action == "undo"
+    }
+    when page == "digest" {
+        yield action == "inspect" or action == "preview-digest" or action == "dismiss-local"
+    }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, capability_granted, confirmed) {
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when capability_granted != true { yield "deny-capability" }
+    when action == "preview-change" or action == "preview-digest" { yield "allow-preview-only" }
+    when action == "save-local" or action == "undo" or action == "dismiss-local" or action == "save-preferences" {
+        when confirmed != true { yield "deny-confirmation-required" }
+        yield "request-local-transaction"
+    }
+    yield "allow-local-read"
+}
+
+export craft record_projection(record, now_ms) {
+    when kind(record) != "list" or size(record) != 6 or kind(now_ms) != "number" or now_ms < 0 {
+        yield ["invalid", "none", 0]
+    }
+    # record[1] is a precomputed remaining-minute value from a trusted host projection.
+    yield policy["evaluate_memento_record"](record)
+}
+
+export craft notification_projection(created_ms, expires_ms, now_ms, dismissed) {
+    yield policy["notification_visible"](created_ms, expires_ms, now_ms, dismissed)
+}
+
+export craft hidden_clock_allowed() { yield false }
+export craft background_polling_allowed() { yield false }

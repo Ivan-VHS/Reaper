@@ -1,0 +1,946 @@
+# Converted from Python: integrated/Reaper/reaper/parser.py
+# Target language: Reaper (.rpr)
+
+# Recursive-descent statements and Pratt expressions for Reaper.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any
+# py-import: from .errors import FAILURE_KINDS, ParseError
+# py-import: from .morph import MORPH_ROLES
+# py-import: from .lexer import Token, tokenize
+# py-import: from .source import SourceBuffer, SourceSpan
+# py-import: from .source_profile import localize_parse_message, span_for_token
+# py-import: from .mood import build_mood_profile, is_mood_modifier
+make MAX_BLOCK_DEPTH := 128
+make MAX_EXPRESSION_DEPTH := 128
+make MAX_PATTERN_DEPTH := 128
+# class Node
+# py-ann: kind: str
+# py-ann: token: Token
+make value := nothing
+make children := nothing
+make metadata := nothing
+make end_token := field(nothing, false, false)
+make start_token := field(nothing, false, false)
+make _span_override := field(nothing, false, false)
+make source_buffer := field(nothing, false, false)
+# @property
+craft Node__span(self) {
+    yield self["_span_override"]
+}
+
+# @span.setter
+craft Node__span(self, value) {
+    # py-assign: self._span_override = value
+    vary _tmp_assign := value
+}
+
+craft Node____post_init__(self) {
+    if (self["span"] != nothing) {
+        yield nothing
+    }
+    make spans := [getattr((self["start_token"] or self["token"]), "span", nothing)]
+    if self["children"] {
+        make _ := spans["extend"]("(child.span for child in self.children if isinstance(child, Node))")
+    }
+    make _ := spans["append"](getattr(self["end_token"], "span", nothing))
+    # py-assign: self.span = _cover_spans(*spans)
+    vary _tmp_assign := _cover_spans()
+}
+
+craft _cover_spans() {
+    # Return a half-open source span covering the supplied source locations.
+    make present := "[span for span in spans if span is not None]"
+    if (not present) {
+        yield nothing
+    }
+    make first := present[0]
+    make last := present[(-1)]
+    if any("(span.source_id != first.source_id for span in present)") {
+        yield first
+    }
+    yield SourceSpan(first["start"], last["end"], first["line"], first["column"], last["end_line"], last["end_column"], first["byte_start"], last["byte_end"], first["source_id"])
+}
+
+make _PRECEDENCE := {"::": 1, "OR": 2, "AND": 3, "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4, "++": 5, "..": 5, "+": 6, "-": 6, "+-": 6, "--": 6, "=+": 2, "=$=": 2, "*": 7, "/": 7, "//": 7, "%": 7, "**": 8}
+# class Parser
+craft Parser____init__(self, tokens, filename) {
+    # py-assign: self.tokens = tokens
+    vary _tmp_assign := tokens
+    # py-assign: self.filename = filename
+    change _tmp_assign := filename
+    # py-assign: self.source_buffer = source_buffer
+    change _tmp_assign := source_buffer
+    # py-assign: self.current = 0
+    change _tmp_assign := 0
+    # py-assign: self._expression_depth = 0
+    change _tmp_assign := 0
+    # py-assign: self._block_depth = 0
+    change _tmp_assign := 0
+    # py-assign: self._pattern_depth = 0
+    change _tmp_assign := 0
+    # py-assign: self.loop_depth = 0
+    change _tmp_assign := 0
+}
+
+craft Parser__parse(self) {
+    make statements := self["_parse_statements"]("EOF")
+    make eof := self["_peek"]()
+    yield Node("program", eof, statements, eof, self["source_buffer"])
+}
+
+craft Parser___parse_statements(self, terminator) {
+    make statements := []
+    make _ := self["_skip_newlines"]()
+    while ((not self["_check"](terminator)) and (not self["_check"]("EOF"))) {
+        if self["_check"]("PIPE") {
+            # py-stmt: raise self._error(self._peek(), 'flow step requires a preceding expression')
+        }
+        make statement := self["_statement"]()
+        # py-assign: statement.end_token = self._previous()
+        vary _tmp_assign := self["_previous"]()
+        make _ := self["_attach_flow_continuations"](statement)
+        make _ := statements["append"](statement)
+        make _ := self["_statement_end"]()
+    }
+    yield statements
+}
+
+craft Parser___attach_flow_continuations(self, statement) {
+    # Attach indented, line-leading flow steps to the previous expression.
+    if (not (statement["kind"] in ["declare", "change", "emit", "yield", "expression"])) {
+        yield nothing
+    }
+    if (not statement["children"]) {
+        yield nothing
+    }
+    vary target := statement["children"][0]
+    while true {
+        make saved := self["current"]
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"]("PIPE")) {
+            # py-assign: self.current = saved
+            vary _tmp_assign := saved
+            yield nothing
+        }
+        make pipe := self["_advance"]()
+        make step := self["_expression"]()
+        change target := Node("binary", pipe, "::", [target, step], (step["end_token"] or step["token"]))
+        # py-assign: statement.children[0] = target
+        vary _tmp_assign := target
+        # py-assign: statement.end_token = target.end_token
+        vary _tmp_assign := target["end_token"]
+    }
+}
+
+craft Parser___mood_modifier_at(self, index) {
+    if ((index >= len(self["tokens"])) or (self["tokens"][index]["kind"] != "IDENT")) {
+        yield nothing
+    }
+    make word := self["tokens"][index]["value"]
+    if is_mood_modifier(word) {
+        yield [word, (index + 1)]
+    }
+    if (((index + 2) < len(self["tokens"])) and (self["tokens"][(index + 1)]["kind"] == "-") and (self["tokens"][(index + 2)]["kind"] == "IDENT")) {
+        make hyphenated := ((word + "-") + self["tokens"][(index + 2)]["value"])
+        if is_mood_modifier(hyphenated) {
+            yield [hyphenated, (index + 3)]
+        }
+    }
+    yield nothing
+}
+
+craft Parser___mood_modifier_declaration_start(self) {
+    make index := self["current"]
+    vary found_modifier := false
+    while true {
+        make modifier := self["_mood_modifier_at"](index)
+        if (modifier == nothing) {
+            break
+        }
+        change found_modifier := true
+        # py-assign: _word, index = modifier
+        vary _tmp_assign := modifier
+        make _word := _tmp_assign[0]
+        change index := _tmp_assign[1]
+    }
+    yield (found_modifier and (index < len(self["tokens"])) and (self["tokens"][index]["kind"] in ["CRAFT", "SCENARIO"]))
+}
+
+craft Parser___statement(self) {
+    if self["_match"]("MORPH") {
+        yield self["_morph_declaration"](self["_previous"]())
+    }
+    if self["_match"]("MAZA") {
+        vary token := self["_previous"]()
+        vary specifier := self["_consume"]("STRING", "expected a quoted .rpr foundation path after 'maza'")
+        make _ := self["_consume"]("AS", "MAZA requires an explicit namespace alias after 'as'")
+        vary alias := self["_consume"]("IDENT", "expected a namespace alias after 'as'")
+        yield Node("maza", token, [specifier["value"], alias["value"]])
+    }
+    if self["_match"]("IMPORT") {
+        vary token := self["_previous"]()
+        vary specifier := self["_consume"]("STRING", "expected a quoted Reaper module path after 'import'")
+        vary alias := nothing
+        if self["_match"]("AS") {
+            vary alias := self["_consume"]("IDENT", "expected an import alias after 'as'")["value"]
+        }
+        yield Node("import", token, [specifier["value"], alias])
+    }
+    if self["_match"]("EXPORT") {
+        vary token := self["_previous"]()
+        if (self["_check"]("MAKE") or self["_check"]("VARY") or self["_check"]("CRAFT") or self["_mood_modifier_declaration_start"]()) {
+            vary declaration := self["_statement"]()
+            if (not (declaration["kind"] in ["declare", "function"])) {
+                # py-stmt: raise self._error(token, 'inline export must declare a name or craft')
+            }
+            yield Node("export", token, [declaration])
+        }
+        vary name := self["_consume"]("IDENT", "expected a name after 'export'")
+        yield Node("export", token, name["value"])
+    }
+    if self["_match"]("MAKE", "VARY") {
+        vary declaration := self["_previous"]()
+        vary name := self["_consume"]("IDENT", "expected a name after declaration")
+        make declared_type := pick(self["_match"](":"), self["_type_expression"](), nothing)
+        make _ := self["_consume"](":=", "expected ':=' after the name or type annotation")
+        make value := self["_expression"]()
+        yield Node("declare", declaration, [name["value"], (declaration["kind"] == "VARY"), declared_type], [value])
+    }
+    if self["_match"]("REG") {
+        vary declaration := self["_previous"]()
+        vary name := self["_consume"]("IDENT", "expected a register name after 'reg'")
+        make _ := self["_consume"](":=", "expected ':=' after the register name")
+        yield Node("register", declaration, name["value"], [self["_expression"]()])
+    }
+    if self["_match"]("CHANGE") {
+        vary token := self["_previous"]()
+        vary name := self["_consume"]("IDENT", "expected a mutable name after 'change'")
+        make _ := self["_consume"](":=", "expected ':=' after the name")
+        yield Node("change", token, name["value"], [self["_expression"]()])
+    }
+    if self["_match"]("EMIT") {
+        vary token := self["_previous"]()
+        yield Node("emit", token, [self["_expression"]()])
+    }
+    if self["_match"]("YIELD") {
+        vary token := self["_previous"]()
+        if (self["_check"]("NEWLINE") or self["_check"](";") or self["_check"]("}") or self["_check"]("EOF")) {
+            yield Node("yield", token)
+        }
+        yield Node("yield", token, [self["_expression"]()])
+    }
+    if self["_match"]("THROW") {
+        vary token := self["_previous"]()
+        if (self["_check"]("NEWLINE") or self["_check"](";") or self["_check"]("}") or self["_check"]("EOF")) {
+            # py-stmt: raise self._error(token, "expected a value after 'throw'")
+        }
+        yield Node("throw", token, [self["_expression"]()])
+    }
+    if self["_match"]("CRAFT", "SCENARIO") {
+        yield self["_function_declaration"](self["_previous"]())
+    }
+    if self["_match"]("BREAK") {
+        vary token := self["_previous"]()
+        if (self["loop_depth"] == 0) {
+            # py-stmt: raise self._error(token, "'break' can only be used inside a loop")
+        }
+        yield Node("break", token)
+    }
+    if self["_match"]("CONTINUE") {
+        vary token := self["_previous"]()
+        if (self["loop_depth"] == 0) {
+            # py-stmt: raise self._error(token, "'continue' can only be used inside a loop")
+        }
+        yield Node("continue", token)
+    }
+    if self["_match"]("WHEN") {
+        yield self["_when"](self["_previous"]())
+    }
+    if self["_match"]("MATCH") {
+        yield self["_match_statement"](self["_previous"]())
+    }
+    if self["_match"]("EACH") {
+        yield self["_each"](self["_previous"]())
+    }
+    if self["_match"]("LOOP") {
+        vary token := self["_previous"]()
+        make _ := self["_consume"]("WHILE", "expected 'while' after 'loop'")
+        make condition := self["_expression"]()
+        # py-aug: self.loop_depth += 1
+        # py-try
+        make body := self["_block"]()
+        # py-finally
+        # py-aug: self.loop_depth -= 1
+        yield Node("while", token, [condition, body])
+    }
+    if self["_match"]("MATCH") {
+        yield self["_match_statement"](self["_previous"]())
+    }
+    if self["_match"]("ATTEMPT") {
+        yield self["_attempt"](self["_previous"]())
+    }
+    make expression := self["_expression"]()
+    yield Node("expression", expression["token"], [expression])
+}
+
+craft Parser___match_statement(self, token) {
+    make subject := self["_expression"]()
+    make _ := self["_consume"]("{", "expected '{' after match value")
+    make cases := []
+    make _ := self["_skip_newlines"]()
+    while ((not self["_check"]("}")) and (not self["_check"]("EOF"))) {
+        make case_token := self["_consume"]("CASE", "expected 'case' in match block")
+        make pattern := self["_pattern"]()
+        make guard := pick(self["_match"]("IF", "WHEN"), self["_expression"](), nothing)
+        make body := self["_block"]()
+        make _ := cases["append"](Node("match_case", case_token, pattern, pick((guard != nothing), [guard, body], [body])))
+        make _ := self["_skip_newlines"]()
+    }
+    make _ := self["_consume"]("}", "expected '}' after match cases")
+    if (not cases) {
+        # py-stmt: raise self._error(token, 'match needs at least one case')
+    }
+    yield Node("match", token, [subject, cases])
+}
+
+craft Parser___pattern(self) {
+    if (self["_pattern_depth"] >= MAX_PATTERN_DEPTH) {
+        # py-stmt: raise self._error(self._peek(), f'pattern nesting limit ({MAX_PATTERN_DEPTH}) exceeded')
+    }
+    # py-aug: self._pattern_depth += 1
+    # py-try
+    make pattern := self["_pattern_inner"]()
+    make names := self["_pattern_names"](pattern)
+    if (len(names) != len(set(names))) {
+        # py-stmt: raise self._error(self._previous(), 'pattern binding names must be unique')
+    }
+    yield pattern
+    # py-finally
+    # py-aug: self._pattern_depth -= 1
+}
+
+craft Parser___pattern_names(self, pattern) {
+    if ((not isinstance(pattern, tuple)) or (not pattern)) {
+        yield []
+    }
+    if (pattern[0] == "bind") {
+        yield [pattern[1]]
+    }
+    if (pattern[0] in ["list", "variant"]) {
+        make values := pick((pattern[0] == "list"), pattern[1], pattern[2])
+        yield "[name for item in values for name in self._pattern_names(item)]"
+    }
+    if (pattern[0] == "map") {
+        yield "[name for _key, item in pattern[1] for name in self._pattern_names(item)]"
+    }
+    yield []
+}
+
+craft Parser___pattern_inner(self) {
+    if self["_match"]("NUMBER") {
+        vary token := self["_previous"]()
+        yield ["literal", pick(("." in token["value"]), float(token["value"]), int(token["value"]))]
+    }
+    if self["_match"]("STRING") {
+        yield ["literal", self["_previous"]()["value"]]
+    }
+    if self["_match"]("TRUE", "FALSE") {
+        yield ["literal", (self["_previous"]()["kind"] == "TRUE")]
+    }
+    if self["_match"]("NOTHING") {
+        yield ["literal", nothing]
+    }
+    if self["_match"]("-") {
+        vary token := self["_consume"]("NUMBER", "expected a number after '-' in pattern")
+        make value := pick(("." in token["value"]), float(token["value"]), int(token["value"]))
+        yield ["literal", (-value)]
+    }
+    if self["_match"]("IDENT") {
+        make name := self["_previous"]()["value"]
+        if (name == "_") {
+            yield ["wildcard"]
+        }
+        if (name == "None") {
+            yield ["variant", "None", []]
+        }
+        if self["_match"]("(") {
+            vary items := []
+            make _ := self["_skip_newlines"]()
+            if (not self["_check"](")")) {
+                while true {
+                    make _ := items["append"](self["_pattern"]())
+                    make _ := self["_skip_newlines"]()
+                    if (not self["_match"](",")) {
+                        break
+                    }
+                    make _ := self["_skip_newlines"]()
+                }
+            }
+            make _ := self["_consume"](")", "expected ')' after variant pattern")
+            yield ["variant", name, tuple(items)]
+        }
+        yield ["bind", name]
+    }
+    if self["_match"]("[") {
+        vary items := []
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"]("]")) {
+            while true {
+                make _ := items["append"](self["_pattern"]())
+                make _ := self["_skip_newlines"]()
+                if (not self["_match"](",")) {
+                    break
+                }
+                make _ := self["_skip_newlines"]()
+            }
+        }
+        make _ := self["_consume"]("]", "expected ']' after list pattern")
+        yield ["list", tuple(items)]
+    }
+    if self["_match"]("{") {
+        vary items := []
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"]("}")) {
+            while true {
+                make key_token := self["_advance"]()
+                if (not (key_token["kind"] in ["IDENT", "STRING"])) {
+                    # py-stmt: raise self._error(key_token, 'map pattern keys must be names or text literals')
+                }
+                make _ := self["_consume"](":", "expected ':' after map pattern key")
+                make _ := items["append"]([key_token["value"], self["_pattern"]()])
+                make _ := self["_skip_newlines"]()
+                if (not self["_match"](",")) {
+                    break
+                }
+                make _ := self["_skip_newlines"]()
+            }
+        }
+        make _ := self["_consume"]("}", "expected '}' after map pattern")
+        yield ["map", tuple(items)]
+    }
+    # py-stmt: raise self._error(self._peek(), 'expected a literal, binding, list, map or variant pattern')
+}
+
+craft Parser___function_declaration(self, token, mood_modifiers) {
+    make selected_modifiers := tuple((mood_modifiers or []))
+    # py-try
+    make mood_profile := build_mood_profile(selected_modifiers)
+    # py-except ValueError
+    # py-stmt: raise self._error(token, f'invalid mood modifiers: {error}') from error
+    make name := self["_consume"]("IDENT", "expected a function name after 'craft'")
+    make type_parameters := []
+    make trait_bounds := {}
+    if self["_match"]("<") {
+        while true {
+            vary parameter := self["_consume"]("IDENT", "expected a generic type parameter")
+            if (parameter["value"] in type_parameters) {
+                # py-stmt: raise self._error(parameter, f"duplicate generic type parameter '{parameter.value}'")
+            }
+            make _ := type_parameters["append"](parameter["value"])
+            make bounds := []
+            if self["_match"](":") {
+                make _ := bounds["append"](self["_consume"]("IDENT", "expected a trait bound")["value"])
+                while self["_match"]("+") {
+                    make _ := bounds["append"](self["_consume"]("IDENT", "expected a trait bound after '+'")["value"])
+                }
+            }
+            # py-assign: trait_bounds[parameter.value] = tuple(bounds)
+            vary _tmp_assign := tuple(bounds)
+            if (not self["_match"](",")) {
+                break
+            }
+        }
+        make _ := self["_consume"](">", "expected '>' after generic type parameters")
+    }
+    make _ := self["_consume"]("(", "expected '(' after function name")
+    make params := []
+    make parameter_types := []
+    make _ := self["_skip_newlines"]()
+    if (not self["_check"](")")) {
+        while true {
+            vary parameter := self["_consume"]("IDENT", "expected a parameter name")
+            if (parameter["value"] in params) {
+                # py-stmt: raise self._error(parameter, f"duplicate parameter '{parameter.value}'")
+            }
+            make _ := params["append"](parameter["value"])
+            make _ := parameter_types["append"](pick(self["_match"](":"), self["_type_expression"](), nothing))
+            make _ := self["_skip_newlines"]()
+            if (not self["_match"](",")) {
+                break
+            }
+            make _ := self["_skip_newlines"]()
+        }
+    }
+    make _ := self["_consume"](")", "expected ')' after parameters")
+    make return_type := pick(self["_match"]("::", "->"), self["_type_expression"](), nothing)
+    vary effects := nothing
+    if (self["_check"]("IDENT") and (self["_peek"]()["value"] == "effects")) {
+        make _ := self["_advance"]()
+        make _ := self["_consume"]("(", "expected '(' after effects")
+        make declared_effects := []
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"](")")) {
+            while true {
+                make effect := self["_consume"]("IDENT", "expected an effect name")
+                if (effect["value"] in declared_effects) {
+                    # py-stmt: raise self._error(effect, f"duplicate effect '{effect.value}'")
+                }
+                make _ := declared_effects["append"](effect["value"])
+                make _ := self["_skip_newlines"]()
+                if (not self["_match"](",")) {
+                    break
+                }
+                make _ := self["_skip_newlines"]()
+            }
+        }
+        make _ := self["_consume"](")", "expected ')' after effects")
+        change effects := tuple(declared_effects)
+    }
+    make body := self["_block"]()
+    make metadata := {"type_parameters": tuple(type_parameters), "trait_bounds": trait_bounds, "parameter_types": tuple(parameter_types), "return_type": return_type, "effects": effects}
+    yield Node("function", token, [name["value"], params], [body], metadata)
+}
+
+craft Parser___type_expression(self) {
+    # Parse a type expression, including generic and reference types.
+    make borrowed := self["_match"]("&")
+    vary mutable_borrow := false
+    if (borrowed and self["_check"]("IDENT") and (self["_peek"]()["value"] == "mut")) {
+        make _ := self["_advance"]()
+        change mutable_borrow := true
+    }
+    make name := self["_consume"]("IDENT", "expected a type name")
+    vary type_name := name["value"]
+    if self["_match"]("<") {
+        make arguments := []
+        make _ := self["_skip_newlines"]()
+        if self["_check"](">") {
+            # py-stmt: raise self._error(self._peek(), 'generic type arguments cannot be empty')
+        }
+        while true {
+            make _ := arguments["append"](self["_type_expression"]())
+            make _ := self["_skip_newlines"]()
+            if (not self["_match"](",")) {
+                break
+            }
+            make _ := self["_skip_newlines"]()
+        }
+        make _ := self["_consume"](">", "expected '>' after generic type arguments")
+        change type_name := text(type_name) ++ "<" ++ text(", "["join"](arguments)) ++ ">"
+    }
+    if borrowed {
+        make prefix := pick(mutable_borrow, "mut ", "")
+        yield "&" ++ text(prefix) ++ text(type_name)
+    }
+    yield type_name
+}
+
+craft Parser___morph_error(self, token, code, message) {
+    make error := self["_error"](token, message)
+    # py-assign: error.code = code
+    vary _tmp_assign := code
+    # py-assign: error.stage = 'parse'
+    change _tmp_assign := "parse"
+    yield error
+}
+
+craft Parser___morph_declaration(self, token) {
+    # Parse a module-level concept with explicitly declared grammatical roles.
+    if self["_block_depth"] {
+        # py-stmt: raise self._error(token, "'morph' declarations are only allowed at module scope")
+    }
+    make name := self["_consume"]("IDENT", "expected a concept name after 'morph'")
+    make opening := self["_consume"]("{", "expected '{' after morph concept name")
+    make roles := []
+    make seen := set()
+    make _ := self["_skip_newlines"]()
+    while ((not self["_check"]("}")) and (not self["_check"]("EOF"))) {
+        make role_token := self["_consume"]("IDENT", "expected a grammatical role name")
+        make role_name := role_token["value"]
+        if (not (role_name in MORPH_ROLES)) {
+            make supported := ", "["join"](sorted(MORPH_ROLES))
+            # py-stmt: raise self._morph_error(role_token, 'RPR-M001', f"unknown morph role '{role_name}'; supported roles: {supported}")
+        }
+        if (role_name in seen) {
+            # py-stmt: raise self._morph_error(role_token, 'RPR-M002', f"duplicate morph role '{role_name}'")
+        }
+        make _ := seen["add"](role_name)
+        if self["_match"](":=") {
+            make value := self["_expression"]()
+            make _ := roles["append"](Node("morph_role", role_token, role_name, [value], {"role_kind": "value", "parameters": [], "parameter_types": [], "return_type": nothing, "effects": nothing}))
+        } else {
+            make _ := self["_consume"]("(", "expected ':=' or '(' after morph role '" ++ text(role_name) ++ "'")
+            make parameters := []
+            make parameter_types := []
+            make _ := self["_skip_newlines"]()
+            if (not self["_check"](")")) {
+                while true {
+                    make parameter := self["_consume"]("IDENT", "expected a morph role parameter")
+                    if (parameter["value"] in parameters) {
+                        # py-stmt: raise self._error(parameter, f"duplicate parameter '{parameter.value}' in morph role '{role_name}'")
+                    }
+                    make _ := parameters["append"](parameter["value"])
+                    make _ := parameter_types["append"](pick(self["_match"](":"), self["_type_expression"](), nothing))
+                    make _ := self["_skip_newlines"]()
+                    if (not self["_match"](",")) {
+                        break
+                    }
+                    make _ := self["_skip_newlines"]()
+                }
+            }
+            make _ := self["_consume"](")", "expected ')' after morph role parameters")
+            make return_type := pick(self["_match"]("->", "::"), self["_type_expression"](), nothing)
+            vary effects := nothing
+            if (self["_check"]("IDENT") and (self["_peek"]()["value"] == "effects")) {
+                make _ := self["_advance"]()
+                make _ := self["_consume"]("(", "expected '(' after effects")
+                make declared_effects := []
+                make _ := self["_skip_newlines"]()
+                if (not self["_check"](")")) {
+                    while true {
+                        make effect := self["_consume"]("IDENT", "expected an effect name")
+                        if (effect["value"] in declared_effects) {
+                            # py-stmt: raise self._error(effect, f"duplicate effect '{effect.value}'")
+                        }
+                        make _ := declared_effects["append"](effect["value"])
+                        make _ := self["_skip_newlines"]()
+                        if (not self["_match"](",")) {
+                            break
+                        }
+                        make _ := self["_skip_newlines"]()
+                    }
+                }
+                make _ := self["_consume"](")", "expected ')' after effects")
+                vary effects := tuple(declared_effects)
+            }
+            make body := self["_block"]()
+            make _ := roles["append"](Node("morph_role", role_token, role_name, [body], {"role_kind": "function", "parameters": tuple(parameters), "parameter_types": tuple(parameter_types), "return_type": return_type, "effects": effects}))
+        }
+        make _ := self["_skip_newlines"]()
+        make _ := self["_match"](";")
+        make _ := self["_skip_newlines"]()
+    }
+    make closing := self["_consume"]("}", "expected '}' after morph concept")
+    if (not roles) {
+        # py-stmt: raise self._morph_error(closing, 'RPR-M001', 'a morph concept must declare at least one role')
+    }
+    yield Node("morph", token, name["value"], roles, {"role_names": tuple(sorted(seen))}, token, closing)
+}
+
+craft Parser___when(self, token) {
+    make condition := self["_expression"]()
+    make then_branch := self["_block"]()
+    make newline_position := self["current"]
+    make _ := self["_skip_newlines"]()
+    vary else_branch := nothing
+    if self["_match"]("OTHERWISE") {
+        change else_branch := self["_block"]()
+    } else {
+        # py-assign: self.current = newline_position
+        vary _tmp_assign := newline_position
+    }
+    make branches := [condition, then_branch]
+    if (else_branch != nothing) {
+        make _ := branches["append"](else_branch)
+    }
+    yield Node("when", token, branches)
+}
+
+craft Parser___each(self, token) {
+    make name := self["_consume"]("IDENT", "expected an iteration variable after 'each'")
+    make _ := self["_consume"]("IN", "expected 'in' after iteration variable")
+    make iterable := self["_expression"]()
+    # py-aug: self.loop_depth += 1
+    # py-try
+    make body := self["_block"]()
+    # py-finally
+    # py-aug: self.loop_depth -= 1
+    yield Node("each", token, name["value"], [iterable, body])
+}
+
+craft Parser___attempt(self, token) {
+    make body := self["_block"]()
+    make handlers := []
+    vary boundary := self["current"]
+    vary catch_all_seen := false
+    while true {
+        make _ := self["_skip_newlines"]()
+        if (not self["_match"]("RECOVER")) {
+            # py-assign: self.current = boundary
+            vary _tmp_assign := boundary
+            break
+        }
+        make recover_token := self["_previous"]()
+        if catch_all_seen {
+            # py-stmt: raise self._error(recover_token, 'a catch-all recover clause must be last')
+        }
+        make selector := self["_consume"]("IDENT", "expected a failure kind or error binding after 'recover'")
+        vary kind := nothing
+        if self["_match"]("AS") {
+            vary kind := selector["value"]["casefold"]()
+            vary recover_name := self["_consume"]("IDENT", "expected an error binding after 'as'")
+        } else {
+            if self["_check"]("IDENT") {
+                vary kind := selector["value"]["casefold"]()
+                vary recover_name := self["_advance"]()
+            } else {
+                vary recover_name := selector
+                change catch_all_seen := true
+            }
+        }
+        if ((kind != nothing) and (not (kind in FAILURE_KINDS))) {
+            # py-stmt: raise self._error(selector, f"unknown recover failure kind '{selector.value}'")
+        }
+        make recover_block := self["_block"]()
+        make _ := handlers["append"]([kind, recover_name["value"], recover_block])
+        change boundary := self["current"]
+    }
+    make _ := self["_skip_newlines"]()
+    vary final_block := nothing
+    if self["_match"]("FINALLY") {
+        change final_block := self["_block"]()
+    } else {
+        # py-assign: self.current = boundary
+        vary _tmp_assign := boundary
+    }
+    if ((not handlers) and (final_block == nothing)) {
+        # py-stmt: raise self._error(self._peek(), "an attempt block needs a 'recover' or 'finally' clause")
+    }
+    make children := [body, "(block for _kind, _name, block in handlers)"]
+    if (final_block != nothing) {
+        make _ := children["append"](final_block)
+    }
+    yield Node("attempt", token, [tuple("((kind, name) for kind, name, _block in handlers)"), (final_block != nothing)], children)
+}
+
+craft Parser___block_inner(self) {
+    make opening := self["_consume"]("{", "expected '{' to start a block")
+    make statements := self["_parse_statements"]("}")
+    make closing := self["_consume"]("}", "expected '}' after block")
+    yield Node("block", closing, statements, closing, opening)
+}
+
+craft Parser___expression(self, minimum) {
+    if (self["_expression_depth"] >= MAX_EXPRESSION_DEPTH) {
+        # py-stmt: raise self._error(self._peek(), f'expression nesting limit ({MAX_EXPRESSION_DEPTH}) exceeded')
+    }
+    # py-aug: self._expression_depth += 1
+    # py-try
+    yield self["_expression_inner"](minimum)
+    # py-finally
+    # py-aug: self._expression_depth -= 1
+}
+
+craft Parser___expression_inner(self, minimum) {
+    vary left := self["_prefix"]()
+    while true {
+        if self["_check"]("NEWLINE") {
+            make newline_position := self["current"]
+            make _ := self["_skip_newlines"]()
+            if (not self["_check"]("::")) {
+                # py-assign: self.current = newline_position
+                vary _tmp_assign := newline_position
+                break
+            }
+        }
+        if self["_match"]("(") {
+            change left := self["_call"](left, self["_previous"]())
+            continue
+        }
+        if self["_match"]("[") {
+            vary token := self["_previous"]()
+            make index := self["_expression"]()
+            make closing := self["_consume"]("]", "expected ']' after index")
+            change left := Node("index", token, [left, index], SourceSpan["cover"](left["span"], token["span"], closing["span"]))
+            continue
+        }
+        if self["_check"]("CATALOG_OPERATOR") {
+            # py-stmt: raise self._error(self._peek(), 'catalogue operator is reserved; executable semantics are not registered')
+        }
+        make operator := self["_peek"]()["kind"]
+        make precedence := _PRECEDENCE["get"](operator, 0)
+        if (precedence < minimum) {
+            break
+        }
+        vary token := self["_advance"]()
+        make _ := self["_skip_newlines"]()
+        make next_minimum := pick((operator in ["**", "??", "=+", "=$="]), precedence, (precedence + 1))
+        make right := self["_expression"](next_minimum)
+        change left := Node("binary", token, operator, [left, right], (right["end_token"] or right["token"]))
+    }
+    # py-assign: left.end_token = self._previous()
+    vary _tmp_assign := self["_previous"]()
+    yield left
+}
+
+craft Parser___call(self, callee, token) {
+    make arguments := []
+    make _ := self["_skip_newlines"]()
+    if (not self["_check"](")")) {
+        while true {
+            make _ := arguments["append"](self["_expression"]())
+            make _ := self["_skip_newlines"]()
+            if (not self["_match"](",", ";")) {
+                break
+            }
+            make _ := self["_skip_newlines"]()
+        }
+    }
+    make closing := self["_consume"](")", "expected ')' after arguments")
+    yield Node("call", token, [callee, arguments], SourceSpan["cover"](callee["span"], token["span"], closing["span"]))
+}
+
+craft Parser___prefix(self) {
+    if self["_check"]("CATALOG_OPERATOR") {
+        # py-stmt: raise self._error(self._peek(), 'catalogue operator is reserved; executable semantics are not registered')
+    }
+    if self["_match"]("NUMBER") {
+        vary token := self["_previous"]()
+        vary value := pick(("." in token["value"]), float(token["value"]), int(token["value"]))
+        yield Node("literal", token, value)
+    }
+    if self["_match"]("STRING") {
+        vary token := self["_previous"]()
+        yield Node("literal", token, token["value"])
+    }
+    if self["_match"]("TRUE", "FALSE", "NOT", "-", "(") {
+        vary token := self["_previous"]()
+        if (token["kind"] == "(") {
+            make expression := self["_expression"]()
+            vary closing := self["_consume"](")", "expected ')' after expression")
+            # py-assign: expression.span = SourceSpan.cover(token.span, expression.span, closing.span)
+            vary _tmp_assign := SourceSpan["cover"](token["span"], expression["span"], closing["span"])
+            yield expression
+        }
+        if (token["kind"] in ["TRUE", "FALSE"]) {
+            yield Node("literal", token, (token["kind"] == "TRUE"))
+        }
+        yield Node("unary", token, token["kind"], [self["_expression"](9)])
+    }
+    if self["_match"]("NOTHING") {
+        vary token := self["_previous"]()
+        yield Node("literal", token, nothing)
+    }
+    if self["_match"]("IDENT") {
+        vary token := self["_previous"]()
+        yield Node("name", token, token["value"])
+    }
+    if self["_match"]("[") {
+        vary token := self["_previous"]()
+        make items := []
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"]("]")) {
+            while true {
+                make _ := items["append"](self["_expression"]())
+                make _ := self["_skip_newlines"]()
+                if (not self["_match"](",")) {
+                    break
+                }
+                make _ := self["_skip_newlines"]()
+            }
+        }
+        vary closing := self["_consume"]("]", "expected ']' after list")
+        yield Node("list", token, items, SourceSpan["cover"](token["span"], closing["span"]), closing, token)
+    }
+    if self["_match"]("{") {
+        vary token := self["_previous"]()
+        make entries := []
+        make _ := self["_skip_newlines"]()
+        if (not self["_check"]("}")) {
+            while true {
+                make key := self["_expression"]()
+                make _ := self["_consume"](":", "expected ':' between dictionary key and value")
+                vary value := self["_expression"]()
+                make _ := entries["extend"]([key, value])
+                make _ := self["_skip_newlines"]()
+                if (not self["_match"](",", ";")) {
+                    break
+                }
+                make _ := self["_skip_newlines"]()
+            }
+        }
+        vary closing := self["_consume"]("}", "expected '}' after dictionary")
+        yield Node("map", token, entries, SourceSpan["cover"](token["span"], closing["span"]), closing, token)
+    }
+    # py-stmt: raise self._error(self._peek(), 'expected an expression')
+}
+
+craft Parser___statement_end(self) {
+    if self["_match"]("NEWLINE", ";") {
+        while self["_match"]("NEWLINE", ";") {
+            # pass
+        }
+        yield nothing
+    }
+    if (self["_check"]("}") or self["_check"]("EOF")) {
+        yield nothing
+    }
+    # py-stmt: raise self._error(self._peek(), "expected a new line or ';' after this statement")
+}
+
+craft Parser___skip_newlines(self) {
+    while self["_match"]("NEWLINE") {
+        # pass
+    }
+}
+
+craft Parser___match(self) {
+    if (self["_peek"]()["kind"] in kinds) {
+        make _ := self["_advance"]()
+        yield true
+    }
+    yield false
+}
+
+craft Parser___consume(self, kind, message) {
+    if self["_check"](kind) {
+        yield self["_advance"]()
+    }
+    # py-stmt: raise self._error(self._peek(), message)
+}
+
+craft Parser___check(self, kind) {
+    yield (self["_peek"]()["kind"] == kind)
+}
+
+craft Parser___advance(self) {
+    if (not self["_check"]("EOF")) {
+        # py-aug: self.current += 1
+    }
+    yield self["_previous"]()
+}
+
+craft Parser___peek(self) {
+    yield self["tokens"][self["current"]]
+}
+
+craft Parser___peek_next(self) {
+    yield self["tokens"][min((self["current"] + 1), (len(self["tokens"]) - 1))]
+}
+
+craft Parser___previous(self) {
+    yield self["tokens"][(self["current"] - 1)]
+}
+
+craft Parser___error(self, token, message) {
+    make detail := localize_parse_message(token["locale"], message)
+    make found := (token["value"] or token["kind"])
+    make language := pick((token["locale"] == "most"), "ru", token["locale"])
+    if (language == "ru") {
+        vary suffix := "(обнаружено " ++ text(found) ++ ")"
+    } else {
+        if (language == "uk") {
+            vary suffix := "(виявлено " ++ text(found) ++ ")"
+        } else {
+            vary suffix := "(found " ++ text(found) ++ ")"
+        }
+    }
+    yield ParseError(text(self["filename"]) ++ ":" ++ text(token["line"]) ++ ":" ++ text(token["column"]) ++ ": " ++ text(detail) ++ " " ++ text(suffix), span_for_token(token, self["filename"]), token["syntax_mode"], token["locale"])
+}
+
+craft parse(source, filename, syntax) {
+    # Parse one source file through its selected surface syntax and shared AST.
+    make buffer := SourceBuffer["from_text"](source, filename)
+    yield Parser(tokenize(source, filename, syntax), filename, buffer)["parse"]()
+}

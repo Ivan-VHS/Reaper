@@ -1,0 +1,71 @@
+# Converted from Python: desktop/native_theme.py
+# Target language: Reaper (.rpr)
+
+# Native semantic palettes for the Pytyliki Tk/ttk workbench.
+#
+# The palette is an implementation adapter for design-system/ivhs-color-system-v1.json.
+# Keep product data, benchmark values and hardware evidence outside the brand palette.
+# py-import: from __future__ import annotations
+make PALETTES := {"dark": {"page": "#090C10", "surface": "#151B22", "raised": "#222C37", "active": "#2E3B49", "ink": "#080808", "text": "#FFFFFF", "secondary": "#E1E8EF", "muted": "#B7C1CB", "disabled": "#929DA8", "border": "#465362", "accent": "#F0C568", "hover": "#FFE1A0", "accent_ink": "#080808", "focus": "#F4CF75", "selection": "#534324", "selection_text": "#FFFFFF", "label_accent": "#F0C568", "warning": "#EDB75C", "warning_text": "#17120A", "metal_shadow": "#05080C", "metal_edge": "#697889", "metal_highlight": "#D6E0E8", "metal_lowlight": "#0C1117", "glass_top": "#263341", "glass_bottom": "#151B22"}, "paper": {"page": "#FCFBF7", "surface": "#FFFFFF", "raised": "#F2F2F0", "active": "#FFF9B0", "ink": "#0A0A0A", "text": "#0A0A0A", "secondary": "#2E2E2E", "muted": "#4A4A4A", "disabled": "#4A4A4A", "border": "#D4D4D4", "accent": "#FFE600", "hover": "#E09F00", "accent_ink": "#050505", "focus": "#0A0A0A", "selection": "#FFF9B0", "selection_text": "#0A0A0A", "label_accent": "#0A0A0A", "warning": "#FFC400", "warning_text": "#050505"}}
+make _TEXT_CONTRAST_PAIRS := [["text", "page", 4.5], ["secondary", "surface", 4.5], ["muted", "surface", 4.5], ["disabled", "surface", 4.5], ["accent_ink", "accent", 4.5], ["accent_ink", "hover", 4.5], ["selection_text", "selection", 4.5], ["label_accent", "surface", 4.5], ["warning_text", "warning", 4.5], ["focus", "page", 3.0]]
+craft _luminance(color) {
+    make value := color["lstrip"]("#")
+    if (len(value) != 6) {
+        # py-stmt: raise ValueError(f'Expected #RRGGBB color, got {color!r}')
+    }
+    make channels := "[int(value[index:index + 2], 16) / 255 for index in (0, 2, 4)]"
+    craft linear(channel) {
+        if (channel <= 0.04045) {
+            yield (channel / 12.92)
+        }
+        yield (((channel + 0.055) / 1.055) ** 2.4)
+    }
+
+    # py-assign: red, green, blue = (linear(channel) for channel in channels)
+    vary _tmp_assign := "(linear(channel) for channel in channels)"
+    make red := _tmp_assign[0]
+    make green := _tmp_assign[1]
+    make blue := _tmp_assign[2]
+    yield (((0.2126 * red) + (0.7152 * green)) + (0.0722 * blue))
+}
+
+craft contrast_ratio(foreground, background) {
+    # Return the WCAG contrast ratio for two #RRGGBB colors.
+    # py-assign: lighter, darker = sorted((_luminance(foreground), _luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([_luminance(foreground), _luminance(background)], true)
+    make lighter := _tmp_assign[0]
+    make darker := _tmp_assign[1]
+    yield ((lighter + 0.05) / (darker + 0.05))
+}
+
+craft palette_contrast_issues(palette) {
+    # Return text/focus contrast violations for a semantic palette.
+    make issues := []
+    each _item in _TEXT_CONTRAST_PAIRS {
+        if ((not (foreground in palette)) or (not (background in palette))) {
+            make _ := issues["append"]("missing token: " ++ text(foreground) ++ "/" ++ text(background))
+            continue
+        }
+        make ratio := contrast_ratio(palette[foreground], palette[background])
+        if (ratio < minimum) {
+            make _ := issues["append"](text(foreground) ++ "/" ++ text(background) ++ " contrast " ++ text(ratio) ++ ":1 is below " ++ text(minimum) ++ ":1")
+        }
+    }
+    yield issues
+}
+
+craft palette_for(mode) {
+    # Return a validated copy of the requested native appearance palette.
+    make selected := str((mode or "dark"))["strip"]()["casefold"]()
+    if (not (selected in PALETTES)) {
+        # py-stmt: raise ValueError("Theme must be 'dark' or 'paper'.")
+    }
+    make palette := dict(PALETTES[selected])
+    make issues := palette_contrast_issues(palette)
+    if issues {
+        # py-stmt: raise ValueError('Native UI palette fails contrast checks: ' + '; '.join(issues))
+    }
+    yield palette
+}
+
+make __all__ := ["PALETTES", "contrast_ratio", "palette_contrast_issues", "palette_for"]

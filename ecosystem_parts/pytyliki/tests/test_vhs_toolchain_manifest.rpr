@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_vhs_toolchain_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# class VhsToolchainManifestTests(unittest.TestCase)
+craft VhsToolchainManifestTests__test_manifest_is_versioned_and_project_specific(self) {
+    make path := ((Path(__file__)["resolve"]()["parents"][1] / ".vhs") / "toolchain.json")
+    make manifest := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["schema"], "vhs.component-toolchain.v1")
+    make _ := self["assertEqual"](manifest["id"], "pytyliki")
+    make _ := self["assertEqual"](manifest["name"], "Pytyliki")
+}
+
+craft VhsToolchainManifestTests__test_stages_use_argv_arrays_and_unique_ids(self) {
+    make manifest_path := ((Path(__file__)["resolve"]()["parents"][1] / ".vhs") / "toolchain.json")
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    make stages := manifest["stages"]
+    make ids := "[stage['id'] for stage in stages]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    each stage in stages {
+        make _ := self["assertIsInstance"](stage["argv"], list)
+        make _ := self["assertTrue"](stage["argv"])
+        make _ := self["assertTrue"](all("(isinstance(part, str) and part for part in stage['argv'])"))
+    }
+}
+
+craft VhsToolchainManifestTests__test_native_build_is_gated_by_configure_and_tests_by_build(self) {
+    make path := ((Path(__file__)["resolve"]()["parents"][1] / ".vhs") / "toolchain.json")
+    make stages := "{stage['id']: stage for stage in json.loads(path.read_text(encoding='utf-8'))['stages']}"
+    make _ := self["assertIn"]("native-configure", stages)
+    make _ := self["assertIn"]("native-configure", stages["native-build"]["depends_on"])
+    make _ := self["assertIn"]("native-build", stages["native-tests"]["depends_on"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

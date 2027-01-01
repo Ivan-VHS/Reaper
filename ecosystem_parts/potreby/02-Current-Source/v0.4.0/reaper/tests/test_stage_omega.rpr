@@ -1,0 +1,226 @@
+# POTREBY Stage Omega acceptance tests — Reaper reference runtime.
+
+import "../source/potreby_stage_omega.rpr" as omega
+
+make config := omega["default_config"]()
+assert(omega["config_valid"](config), "canonical Potreby config must validate")
+assert(omega["load_config"](config)[0], "valid config must load without mutation")
+assert(not omega["config_valid"]([1, 30, 8, 3, 15, 5, 15, 1024, 15]),
+       "wrong simulation rate must fail closed")
+assert(not omega["config_valid"]([1, 60, 7, 3, 15, 5, 15, 1024, 15]),
+       "wrong plan width must fail closed")
+
+make player_one_plan := [0, 1, 2, 0, 1, 2, 0, 1]
+make player_two_plan := [2, 2, 0, 1, 0, 1, 2, 0]
+assert(omega["plan_valid"](player_one_plan), "Hand/Foot/Guard plan is valid")
+assert(not omega["plan_valid"]([0, 1, 2, 0, 1, 2, 0]),
+       "seven cells must be rejected")
+assert(not omega["plan_valid"]([0, 1, 2, 0, 1, 2, 0, 3]),
+       "fourth action must be rejected")
+assert(not omega["plan_valid"]([0, 1, 2, 0, 1, 2, 0, 1.5]),
+       "fractional action must be rejected")
+
+# Snapshot rows intentionally mirror a compact, stable projection of the native
+# CombatDebugSnapshot; they do not become a second authoritative combat state.
+make fighter_one := [
+    1, 0, 0, 0, 1000, 1000, 360, 0, 1, -1, 6, 4, 18, 0, 1000,
+    false, false, false, false, false, false,
+    0, 0, 0, 0, 330, 390, 0, 160, 300, 420, 0, 180
+]
+make fighter_two := [
+    2, 2, 0, 0, 960, 960, 920, 0, -1, -1, 6, 4, 18, 0, 980,
+    false, false, false, false, false, false,
+    0, 0, 0, 0, 890, 950, 0, 160, 860, 980, 0, 180
+]
+make snapshot := [
+    1, 0, 60, 0, -1, 15, 0, 300, 0, true, false,
+    [fighter_one, fighter_two], 0
+]
+assert(omega["fighter_snapshot_valid"](fighter_one), "fighter projection validates")
+assert(not omega["fighter_snapshot_valid"]([
+    1, 0, 0, 0, 1000, 1000, 360, 0, 1, -1, 6, 4, 18, 0, 1000,
+    false, false, false, false, false, false,
+    10, 0, 0, 0, 330, 390, 0, 160, 300, 420, 0, 180
+]), "inverted hitbox geometry must be rejected")
+assert(not omega["fighter_snapshot_valid"]([
+    1, 0, 0, 0, 1000, 1000, 360, 0, 1, -1, 6, 4, 18, 0, 1000,
+    false, false, false, false, false, true,
+    330, 390, 0, 160, 330, 390, 0, 160, 300, 420, 0, 180
+]), "an inactive fighter cannot expose an active hitbox")
+assert(omega["snapshot_valid"](snapshot, config), "native snapshot projection validates")
+assert(not omega["snapshot_valid"](
+    [1, 0, 30, 0, -1, 15, 0, 300, 0, true, false, [fighter_one, fighter_two], 0],
+    config
+), "snapshot cannot change the fixed tick rate")
+assert(not omega["snapshot_valid"](
+    [1, 0, 60, 0, -1, 15, 0, 901, 0, true, false, [fighter_one, fighter_two], 0],
+    config
+), "cell duration must stay inside the 5–15 second contract")
+make completed_snapshot := [
+    1, 2400, 60, 8, -1, 15, 300, 0, 0, false, true,
+    [fighter_one, fighter_two], 7
+]
+assert(omega["snapshot_valid"](completed_snapshot, config),
+       "the native terminal cell=8 snapshot must remain representable")
+assert(not omega["snapshot_valid"](
+    [1, 2400, 60, 8, -1, 15, 300, 0, 0, true, false,
+     [fighter_one, fighter_two], 7], config
+), "cell=8 is never an active match state")
+assert(not omega["snapshot_valid"](
+    [1, 300, 60, 8, -1, 15, 300, 0, 0, false, true,
+     [fighter_one, fighter_two], 7], config
+), "eight completed cells require at least eight minimum cell durations")
+
+make vault := omega["make_state_vault"](snapshot, config)
+assert(omega["state_vault_valid"](vault), "initial State Vault must validate")
+assert(omega["state_vault_read"](vault)[1] == 0, "State Vault exposes its snapshot")
+assert(vault[3] == omega["state_vault_checksum"](snapshot, config),
+       "State Vault checksum covers both snapshot and configuration")
+make corrupted_vault := [vault[0], vault[1], vault[2], vault[3] + 1, vault[4]]
+assert(not omega["state_vault_valid"](corrupted_vault),
+       "State Vault rejects altered checksums")
+make altered_config := [1, 60, 8, 3, 15, 5, 15, 512, 15]
+make config_tampered_vault := [vault[0], altered_config, vault[2], vault[3], vault[4]]
+assert(not omega["state_vault_valid"](config_tampered_vault),
+       "State Vault checksum covers configuration as well as match state")
+
+make fighter_one_next := [
+    1, 0, 1, 0, 1000, 1000, 361, 0, 1, -1, 6, 4, 18, 0, 1000,
+    false, false, false, false, false, false,
+    0, 0, 0, 0, 331, 391, 0, 160, 301, 421, 0, 180
+]
+make next_snapshot := [
+    1, 1, 60, 0, 0, 15, 1, 300, 0, true, false,
+    [fighter_one_next, fighter_two], 0
+]
+make committed := omega["state_vault_commit"](vault, next_snapshot)
+assert(committed[0], "next sequential tick must commit")
+assert(committed[1][2] == 1, "State Vault revision advances exactly once")
+assert(not omega["state_vault_commit"](vault, snapshot)[0],
+       "stale snapshots must not overwrite current state")
+make changed_identity_snapshot := [
+    1, 1, 60, 0, 0, 15, 1, 300, 0, true, false,
+    [fighter_one_next,
+     [3, 2, 0, 0, 960, 960, 920, 0, -1, -1, 6, 4, 18, 0, 980,
+      false, false, false, false, false, false, 0, 0, 0, 0, 890, 950, 0, 160, 860, 980, 0, 180]],
+    0
+]
+assert(not omega["state_vault_commit"](vault, changed_identity_snapshot)[0],
+       "State Vault does not accept fighter identity replacement")
+make sequenced_snapshot := [
+    1, 0, 60, 0, -1, 15, 0, 300, 0, true, false,
+    [fighter_one, fighter_two], 5
+]
+make sequenced_vault := omega["make_state_vault"](sequenced_snapshot, config)
+make regressed_event_snapshot := [
+    1, 1, 60, 0, 0, 15, 1, 300, 0, true, false,
+    [fighter_one_next, fighter_two], 4
+]
+assert(omega["snapshot_valid"](regressed_event_snapshot, config),
+       "regression fixture is otherwise a valid native snapshot")
+assert(not omega["state_vault_commit"](sequenced_vault, regressed_event_snapshot)[0],
+       "State Vault does not allow event sequence regression")
+assert(committed[1][3] != vault[3], "changed state must change the diagnostic checksum")
+
+# Signal Vault validates types, sequence order, capacity and dispatch sealing.
+make signals := omega["make_signal_vault"](2)
+make event_one := [1, 1, 0, 0, -1, -1, 0]
+make event_two := [2, 2, 4, 0, 0, 0, 36]
+make event_three := [3, 3, 8, 0, 14, -1, 0]
+make round_complete_event := [4, 4, 9, 8, 14, -1, 0]
+assert(omega["event_valid"](round_complete_event),
+       "native RoundCompleted event may carry terminal cell index 8")
+assert(not omega["event_valid"]([4, 4, 9, 7, 14, -1, 0]),
+       "RoundCompleted cannot be labelled as an ordinary cell")
+assert(not omega["event_valid"]([4, 4, 4, 8, 14, 0, 20]),
+       "ordinary combat events cannot use terminal cell index 8")
+assert(omega["event_valid"](event_one), "typed CellStarted event is valid")
+make appended_one := omega["signal_vault_append"](signals, event_one)
+assert(appended_one[0], "first ordered event appends")
+assert(not omega["signal_vault_append"](
+    appended_one[1], [3, 2, 4, 0, 0, 0, 36]
+)[0], "signal journal rejects sequence gaps")
+assert(not omega["signal_vault_append"](
+    appended_one[1], [2, 0, 4, 0, 0, 0, 36]
+)[0], "signal journal rejects time moving backwards")
+make appended_two := omega["signal_vault_append"](appended_one[1], event_two)
+assert(appended_two[0], "second ordered event appends")
+make bounded := omega["signal_vault_append"](appended_two[1], event_three)
+assert(bounded[0] and (bounded[1][5] :: size()) == 2,
+       "signal journal remains within its configured capacity")
+assert(bounded[1][5][0][0] == 2 and bounded[1][5][1][0] == 3,
+       "ring buffer evicts only the oldest event")
+
+make dispatch_vault := omega["signal_vault_seal"](bounded[1])
+assert(dispatch_vault[3], "dispatch seals the signal journal")
+assert(not omega["signal_vault_append"](dispatch_vault,
+       [4, 4, 1, 0, 1, 0, 0])[0],
+       "sealed journal rejects mutation during dispatch")
+make dispatch_first := omega["signal_dispatch_next"](dispatch_vault)
+make dispatch_second := omega["signal_dispatch_next"](dispatch_first[2])
+assert(dispatch_first[0] and dispatch_second[0], "sealed events dispatch in sequence")
+assert(dispatch_first[1][0] == 2 and dispatch_second[1][0] == 3,
+       "dispatch cursor advances the journal exactly once in order")
+make dispatch_done := omega["signal_vault_finish_dispatch"](dispatch_second[2])
+assert(not dispatch_done[3] and dispatch_done[4] == 0 and
+       (dispatch_done[5] :: size()) == 0,
+       "finished dispatch opens a fresh empty journal")
+assert(dispatch_done[2] == 4, "event sequence remains monotonic across dispatch batches")
+
+make frame := omega["make_execution_frame"](committed[1], dispatch_vault)
+assert(omega["execution_frame_valid"](frame), "execution frame must be well formed")
+assert(frame[1] == 1 and frame[2] == 1, "frame carries authoritative tick and revision")
+assert(frame[5] == 2 and frame[6], "frame exposes queued signals and dispatch seal")
+
+# The host clock is only a pacing adapter; game time advances in whole ticks.
+make clock := omega["advance_host_clock"](omega["make_execution_clock"](), 16667, config)
+assert(clock[0] == "ok", "valid host time must be accepted")
+assert(clock[1][0] == 1 and clock[1][1] == 20 and
+       clock[1][2] == 0 and clock[2] == 1,
+       "16,667 microseconds advances one 60 Hz tick with integer remainder")
+make catchup := omega["advance_host_clock"](omega["make_execution_clock"](), 1000000, config)
+assert(catchup[2] == 15 and catchup[1][2] == 45,
+       "host catch-up is capped without discarding pending simulation ticks")
+make catchup_again := omega["advance_host_clock"](catchup[1], 0, config)
+assert(catchup_again[2] == 15 and catchup_again[1][2] == 30,
+       "pending fixed ticks drain in bounded batches")
+assert(omega["advance_host_clock"](omega["make_execution_clock"](), -1, config)[0] ==
+       "invalid-elapsed-time", "negative wall-clock input is rejected")
+
+# Seeded reference RNG is stable and range bounded.
+make rng_one := omega["rng_next"](7331)
+make rng_two := omega["rng_next"](7331)
+assert(rng_one == rng_two, "same seed must reproduce the same RNG step")
+make ranged := omega["rng_range"](rng_one, 300, 900)
+assert(ranged[1] >= 300 and ranged[1] <= 900,
+       "seeded duration selection stays inside the configured interval")
+
+make header := omega["make_replay_header"](
+    7331, 1, 1, 2, player_one_plan, player_two_plan
+)
+assert(omega["replay_header_valid"](header), "canonical replay header validates")
+make replay_frame := omega["make_replay_frame"](next_snapshot, config, committed[1])
+assert(omega["replay_frame_valid"](replay_frame, 0),
+       "first replay checkpoint must follow tick zero")
+assert(not omega["replay_frame_valid"](replay_frame, 1),
+       "duplicate replay ticks must be rejected")
+make terminal_vault := omega["make_state_vault"](completed_snapshot, config)
+make terminal_replay_frame := omega["make_replay_frame"](
+    completed_snapshot, config, terminal_vault
+)
+assert(omega["replay_frame_valid"](terminal_replay_frame, 2399),
+       "terminal cell=8 replay checkpoint must validate")
+assert(not omega["replay_frame_valid"](
+    [2400, 8, 0, terminal_vault[3], 7], 2399
+), "terminal replay checkpoint must not carry a procedure index")
+assert(not omega["replay_frame_valid"](
+    [2399, 8, -1, terminal_vault[3], 7], 2398
+), "terminal replay checkpoint cannot precede eight completed cells")
+assert(omega["replay_checkpoint_decision"](1, 1, committed[1][3], committed[1][3]) ==
+       "replay-state-match", "identical replay state must match exactly")
+assert(omega["replay_checkpoint_decision"](1, 2, committed[1][3], committed[1][3]) ==
+       "replay-tick-diverged", "tick divergence must remain visible")
+assert(omega["replay_checkpoint_decision"](1, 1, committed[1][3], vault[3]) ==
+       "replay-state-diverged", "state divergence must remain visible")
+
+emit "POTREBY_STAGE_OMEGA_REAPER_TESTS: PASS"

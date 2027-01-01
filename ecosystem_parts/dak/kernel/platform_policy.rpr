@@ -1,0 +1,43 @@
+# Platform access policy is declarative. It never performs port I/O, MMIO, DMA,
+# driver loading, firmware execution, or other privileged effects by itself.
+import "security.rpr" as security
+import "devices.rpr" as devices
+
+export craft platform_profile_valid(profile) {
+    when kind(profile) != "list" { yield false }
+    when size(profile) != 4 { yield false }
+    when kind(profile[0]) != "text" or profile[0] != "x86_64" { yield false }
+    when kind(profile[1]) != "number" or profile[1] <= 0 { yield false }
+    when kind(profile[2]) != "text" or size(trim(profile[2])) == 0 { yield false }
+    when kind(profile[3]) != "text" or size(trim(profile[3])) == 0 { yield false }
+    yield true
+}
+
+export craft driver_bind_permitted(device_record, granted_capabilities, required_capabilities) {
+    when not devices["is_valid"](device_record) { yield false }
+    when kind(granted_capabilities) != "list" { yield false }
+    when kind(required_capabilities) != "list" { yield false }
+    when size(required_capabilities) == 0 { yield false }
+    yield security["deny_by_default"](granted_capabilities, required_capabilities)
+}
+
+export craft hardware_action_permitted(granted_capabilities, required_capability) {
+    when kind(granted_capabilities) != "list" { yield false }
+    when kind(required_capability) != "text" or size(trim(required_capability)) == 0 {
+        yield false
+    }
+    yield security["deny_by_default"](granted_capabilities, [required_capability])
+}
+
+export craft device_inventory_admissible(device_records) {
+    yield kind(device_records) == "list" and devices["all_valid"](device_records)
+}
+
+export craft maturity_for(operation) {
+    when operation == "cpuid-detection" { yield "implemented" }
+    when operation == "pci-read-only-scan" { yield "implemented-not-boot-enabled" }
+    when operation == "pci-driver-binding" { yield "adapter-required" }
+    when operation == "dma" { yield "not-qualified" }
+    when operation == "interrupt-routing" { yield "not-qualified" }
+    yield "not-implemented"
+}

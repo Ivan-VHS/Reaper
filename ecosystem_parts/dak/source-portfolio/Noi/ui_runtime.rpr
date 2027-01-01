@@ -1,0 +1,159 @@
+# Converted from Python: source-portfolio/Noi/ui_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import time
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Iterable
+# class ActionDebouncer
+# Per-action debounce with an explicit monotonic time source.
+craft ActionDebouncer____init__(self, default_interval) {
+    # py-assign: self.default_interval = max(0.0, float(default_interval))
+    vary _tmp_assign := max(0.0, float(default_interval))
+    # py-ann: self._last: dict[str, float] = {}
+}
+
+craft ActionDebouncer__allow(self, action) {
+    make current := pick((now == nothing), time["monotonic"](), float(now))
+    make threshold := pick((interval == nothing), self["default_interval"], max(0.0, float(interval)))
+    make previous := self["_last"]["get"](str(action))
+    if ((previous != nothing) and ((current - previous) < threshold)) {
+        yield false
+    }
+    # py-assign: self._last[str(action)] = current
+    vary _tmp_assign := current
+    yield true
+}
+
+# class SpringValue
+# Damped spring scalar, integrated with bounded 1 ms substeps.
+#
+#     This is used for decorative Canvas motion only. Input state and playback
+#     state are committed synchronously and are never delayed by the animation.
+#
+# py-ann: value: float
+# py-ann: target: float
+make velocity := 0.0
+craft SpringValue__step(self, delta_seconds) {
+    make dt := max(0.0, min(0.1, float(delta_seconds)))
+    make mass := max(0.001, float(mass))
+    make stiffness := max(0.0, float(stiffness))
+    make damping := max(0.0, float(damping))
+    make steps := max(1, math["ceil"]((dt / 0.001)))
+    make substep := pick(dt, (dt / steps), 0.0)
+    each _ in range(steps) {
+        make acceleration := (((stiffness * (self["target"] - self["value"])) - (damping * self["velocity"])) / mass)
+        # py-aug: self.velocity += acceleration * substep
+        # py-aug: self.value += self.velocity * substep
+    }
+    if ((abs((self["target"] - self["value"])) < 0.0005) and (abs(self["velocity"]) < 0.001)) {
+        # py-assign: self.value = self.target
+        vary _tmp_assign := self["target"]
+        # py-assign: self.velocity = 0.0
+        vary _tmp_assign := 0.0
+    }
+    yield self["value"]
+}
+
+# class FuzzyMatch
+# py-ann: score: int
+# py-ann: label: str
+craft fuzzy_score(query, candidate) {
+    # Return a deterministic subsequence score; None means no fuzzy match.
+    make q := " "["join"](str(query)["casefold"]()["split"]())
+    make c := str(candidate)["casefold"]()
+    if (not q) {
+        yield 0
+    }
+    if (q in c) {
+        yield ((1000 - (c["index"](q) * 2)) - max(0, (len(c) - len(q))))
+    }
+    vary score := 0
+    vary cursor := 0
+    vary previous := (-2)
+    each character in q {
+        make found := c["find"](character, cursor)
+        if (found < 0) {
+            yield nothing
+        }
+        change score := (score + 12)
+        if (found == (previous + 1)) {
+            change score := (score + 9)
+        }
+        if ((found == 0) or (c[(found - 1)] in " /_-·:([")) {
+            change score := (score + 11)
+        }
+        change score := (score - min(8, (found - cursor)))
+        change previous := found
+        change cursor := (found + 1)
+    }
+    yield (score - (len(c) - len(q)))
+}
+
+craft rank_fuzzy(query, labels) {
+    make matches := []
+    each label in labels {
+        make score := fuzzy_score(query, label)
+        if (score != nothing) {
+            make _ := matches["append"](FuzzyMatch(score, str(label)))
+        }
+    }
+    yield sorted(matches, "lambda match: (-match.score, match.label.casefold())")
+}
+
+craft modifier_step(base_step) {
+    # Shift gives fine control; Ctrl gives coarse control. Ctrl wins if both held.
+    make step := abs(float(base_step))
+    if control {
+        yield (step * 10.0)
+    }
+    if shift {
+        yield (step * 0.1)
+    }
+    yield step
+}
+
+craft remember_recent(recent, label) {
+    make clean := str(label)["strip"]()
+    if (not clean) {
+        yield list(recent)[slice_range(0, max(0, limit))]
+    }
+    make result := [clean]
+    each item in recent {
+        make value := str(item)["strip"]()
+        if (value and (value["casefold"]() != clean["casefold"]()) and (not (value["casefold"]() in "{current.casefold() for current in result}"))) {
+            make _ := result["append"](value)
+        }
+        if (len(result) >= max(0, limit)) {
+            break
+        }
+    }
+    yield result[slice_range(0, max(0, limit))]
+}
+
+craft responsive_chrome_mode(width_dp) {
+    # Return a layout hint without changing the video surface's geometry.
+    if pinned {
+        yield "expanded"
+    }
+    yield pick((float(width_dp) < 1180.0), "compact", "expanded")
+}
+
+craft format_frame_counter(position, duration, fps) {
+    # Format a factual frame index/count; unknown source metadata stays unknown.
+    # py-try
+    make current := float(position)
+    make total_seconds := float(duration)
+    make rate := pick((fps != nothing), float(fps), 0.0)
+    # py-except (TypeError, ValueError, OverflowError)
+    yield "FRAME — / —"
+    if ((not all("(math.isfinite(value) for value in (current, total_seconds, rate))")) or (rate <= 0.0) or (total_seconds <= 0.0)) {
+        yield "FRAME — / —"
+    }
+    make total_frames := max(1, int(math["ceil"]((total_seconds * rate))))
+    vary current_frame := max(0, int(math["floor"](((max(0.0, current) * rate) + 0.5))))
+    change current_frame := min((total_frames - 1), current_frame)
+    make digits := max(6, len(str((total_frames - 1))))
+    yield "FRAME " ++ text(current_frame) ++ " / " ++ text(total_frames)
+}

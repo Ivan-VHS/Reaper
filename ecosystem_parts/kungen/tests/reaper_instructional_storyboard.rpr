@@ -1,0 +1,32 @@
+import "../reaper/video/storyboard.rpr" as storyboard
+
+make approved_segments := [
+    ["lesson-intro", "KUNGEN-FOUNDATION-01", "docs/curriculum/18-week-foundation.md#intro", "intro", "wide", 0, 131072, true, true, false, false],
+    ["kihon-detail", "KUNGEN-KIHON-03", "reaper/portfolio/kihon/07_technique_count.rpr", "kihon", "full_body", 131072, 262144, true, true, false, false],
+    ["partner-bunkai", "KUNGEN-BUNKAI-02", "docs/curriculum/kungen-18-week-cycle.md", "bunkai", "wide", 393216, 131072, true, true, true, true],
+    ["cooldown", "KUNGEN-RECOVERY-01", "reaper/portfolio/recovery", "cooldown", "fixed_explainer", 524288, 65536, true, true, false, false]
+]
+assert(storyboard["storyboard_valid"](approved_segments), "fully reviewed source-backed storyboard should validate")
+make compiled := storyboard["compile_storyboard"](approved_segments)
+assert(compiled[0] == "admit", "approved instructional storyboard should compile")
+assert(size(compiled[1]) == 4, "all approved segments should be preserved")
+assert(compiled[1][1][1] == "KUNGEN-KIHON-03", "technique identity must remain unchanged")
+assert(compiled[1][2][3] == "wide", "requested shot metadata must remain unchanged")
+
+make unreviewed := [
+    ["draft", "KUNGEN-KIHON-03", "docs/curriculum/18-week-foundation.md", "kihon", "full_body", 0, 65536, true, false, false, false]
+]
+assert(not storyboard["storyboard_valid"](unreviewed), "instructor approval is mandatory")
+
+make partner_without_consent := [
+    ["partner", "KUNGEN-BUNKAI-02", "docs/curriculum/kungen-18-week-cycle.md", "bunkai", "wide", 0, 65536, true, true, true, false]
+]
+assert(not storyboard["storyboard_valid"](partner_without_consent), "partner footage requires explicit consent")
+
+make overlapping := [
+    ["one", "KUNGEN-KIHON-01", "docs/curriculum/18-week-foundation.md", "kihon", "full_body", 0, 131072, true, true, false, false],
+    ["two", "KUNGEN-KIHON-02", "docs/curriculum/18-week-foundation.md", "kihon", "hands_detail", 65536, 65536, true, true, false, false]
+]
+assert(not storyboard["storyboard_valid"](overlapping), "overlapping segments must be rejected")
+
+emit "KUNGEN_INSTRUCTIONAL_STORYBOARD_V1:PASS"

@@ -1,0 +1,130 @@
+# Deterministic exposure-sheet operations.
+# Exposure cells use [drawing_id, start_frame, end_frame_exclusive, layer_id].
+import "exposure.rpr" as exposure
+import "../core/limits.rpr" as limits
+import "../timeline/timebase.rpr" as timebase
+
+export craft exposure_track_valid(track, timeline_start, timeline_end) {
+    when kind(track) != "list" or len(track) != 2 { yield false }
+    when kind(track[0]) != "text" or size(trim(track[0])) == 0 or kind(track[1]) != "list" { yield false }
+    vary previous_end := timeline_start
+    each cell in track[1] {
+        when not exposure.exposure_valid(cell) { yield false }
+        when cell[3] != track[0] { yield false }
+        when cell[1] < timeline_start or cell[2] > timeline_end { yield false }
+        when cell[1] < previous_end { yield false }
+        change previous_end := cell[2]
+    }
+    yield true
+}
+
+export craft validate_timesheet(timeline_start, timeline_end, tracks) {
+    when kind(timeline_start) != "number" or kind(timeline_end) != "number" or kind(tracks) != "list" { yield [false, "DIND-TS-0001"] }
+    when timeline_start < 0 or timeline_end <= timeline_start or timeline_start % 1 != 0 or timeline_end % 1 != 0 { yield [false, "DIND-TS-0002"] }
+    when len(tracks) == 0 or len(tracks) > limits.max_tracks() { yield [false, "DIND-TS-0003"] }
+    vary seen_ids := []
+    each track in tracks {
+        when not exposure_track_valid(track, timeline_start, timeline_end) { yield [false, "DIND-TS-0004"] }
+        vary duplicate := false
+        each seen in seen_ids {
+            when seen == track[0] { change duplicate := true }
+        }
+        when duplicate { yield [false, "DIND-TS-0005"] }
+        change seen_ids := push(seen_ids, track[0])
+    }
+    yield [true, "OK"]
+}
+
+export craft build_exposure_sheet(fps_num, fps_den, timeline_start, timeline_end, tracks) {
+    when not timebase.timebase_valid(fps_num, fps_den) { yield ["error", "DIND-TS-0006", "Frame rate must be a positive rational value."] }
+    make validation := validate_timesheet(timeline_start, timeline_end, tracks)
+    when not validation[0] { yield ["error", validation[1], "Exposure sheet is invalid."] }
+    yield ["ok", {
+        "schema": "dind.exposure_sheet.v1",
+        "fps_num": fps_num,
+        "fps_den": fps_den,
+        "timeline_start": timeline_start,
+        "timeline_end_exclusive": timeline_end,
+        "tracks": tracks,
+        "frame_count": timeline_end - timeline_start,
+        "frame_numbering": "zero_based; end_exclusive"
+    }]
+}
+
+export craft resolve_layer_exposure(track, frame) {
+    when kind(track) != "list" or len(track) != 2 or kind(track[1]) != "list" { yield [false, null] }
+    each cell in track[1] {
+        when frame >= cell[1] and frame < cell[2] { yield [true, cell] }
+    }
+    yield [false, null]
+}
+
+export craft timesheet_row_at_frame(sheet, frame) {
+    when kind(sheet) != "map" or sheet["schema"] != "dind.exposure_sheet.v1" { yield ["error", "DIND-TS-0007", "Unsupported exposure sheet."] }
+    when frame < sheet["timeline_start"] or frame >= sheet["timeline_end_exclusive"] or frame % 1 != 0 { yield ["error", "DIND-TS-0008", "Frame is outside the exposure sheet."] }
+    vary row := []
+    each track in sheet["tracks"] {
+        make result := resolve_layer_exposure(track, frame)
+        change row := push(row, [track[0], result[1]])
+    }
+    yield ["ok", {"frame": frame, "layers": row}]
+}
+
+export craft exposures_from_drawings(drawing_ids, start_frame, end_frame, cadence, layer_id) {
+    when kind(drawing_ids) != "list" or len(drawing_ids) == 0 { yield ["error", "DIND-TS-0009", "Drawing IDs are required."] }
+    when kind(start_frame) != "number" or kind(end_frame) != "number" or start_frame < 0 or end_frame <= start_frame { yield ["error", "DIND-TS-0010", "Frame range is invalid."] }
+    when start_frame % 1 != 0 or end_frame % 1 != 0 or kind(cadence) != "number" or cadence < 1 or cadence % 1 != 0 { yield ["error", "DIND-TS-0011", "Cadence and frame bounds must be positive integers."] }
+    when kind(layer_id) != "text" or size(trim(layer_id)) == 0 { yield ["error", "DIND-TS-0012", "Layer ID is required."] }
+    make frame_count := end_frame - start_frame
+    make expected_drawings := int((frame_count + cadence - 1) / cadence)
+    when len(drawing_ids) != expected_drawings { yield ["error", "DIND-TS-0013", "Drawing count must exactly match the requested exposure cadence."] }
+    vary cells := []
+    each index in range(0, expected_drawings) {
+        make cell_start := start_frame + index * cadence
+        make cell_end := cell_start + cadence
+        when cell_end > end_frame { change cell_end := end_frame }
+        make drawing_id := drawing_ids[index]
+        when kind(drawing_id) != "text" or size(trim(drawing_id)) == 0 { yield ["error", "DIND-TS-0014", "Drawing IDs must be non-empty text."] }
+        change cells := push(cells, [drawing_id, cell_start, cell_end, layer_id])
+    }
+    yield ["ok", cells]
+}
+
+export craft onion_skin_frame_window(current_frame, timeline_start, timeline_end, before_count, after_count, step) {
+    when kind(current_frame) != "number" or kind(timeline_start) != "number" or kind(timeline_end) != "number" { yield ["error", "DIND-TS-0015", "Frame bounds must be numeric."] }
+    when current_frame < timeline_start or current_frame >= timeline_end or current_frame % 1 != 0 { yield ["error", "DIND-TS-0016", "Current frame is outside the timeline."] }
+    when before_count < 0 or after_count < 0 or before_count > 100 or after_count > 100 or step < 1 or step % 1 != 0 { yield ["error", "DIND-TS-0017", "Onion-skin counts or step are invalid."] }
+    vary frames := []
+    each distance in range(1, before_count + 1) {
+        make frame := current_frame - distance * step
+        when frame >= timeline_start {
+            change frames := push(frames, {"frame": frame, "side": "previous", "opacity": 1 / (distance + 1)})
+        }
+    }
+    each distance in range(1, after_count + 1) {
+        make frame := current_frame + distance * step
+        when frame < timeline_end {
+            change frames := push(frames, {"frame": frame, "side": "next", "opacity": 1 / (distance + 1)})
+        }
+    }
+    yield ["ok", frames]
+}
+
+export craft onion_skin_exposure_refs(sheet, layer_id, current_frame, before_count, after_count, step) {
+    when kind(sheet) != "map" or sheet["schema"] != "dind.exposure_sheet.v1" { yield ["error", "DIND-TS-0018", "Unsupported exposure sheet."] }
+    make window := onion_skin_frame_window(current_frame, sheet["timeline_start"], sheet["timeline_end_exclusive"], before_count, after_count, step)
+    when window[0] != "ok" { yield window }
+    vary selected_track := []
+    each track in sheet["tracks"] {
+        when track[0] == layer_id { change selected_track := track }
+    }
+    when len(selected_track) == 0 { yield ["error", "DIND-TS-0019", "Layer ID was not found in the exposure sheet."] }
+    vary result := []
+    each item in window[1] {
+        make actual := resolve_layer_exposure(selected_track, item["frame"])
+        when actual[0] {
+            change result := push(result, {"frame": item["frame"], "drawing_id": actual[1][0], "side": item["side"], "opacity": item["opacity"]})
+        }
+    }
+    yield ["ok", result]
+}

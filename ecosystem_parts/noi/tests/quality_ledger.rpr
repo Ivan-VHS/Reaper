@@ -1,0 +1,95 @@
+# NOI Perceptual Ledger — deterministic Reaper contract checks.
+import "../reaper/noi_quality_ledger.rpr" as ledger
+
+make spec := {
+    "asset_id": "noi-ledger-test",
+    "frame_count": 240,
+    "width": 1920,
+    "height": 1080,
+    "fps_num": 24000,
+    "fps_den": 1001,
+    "requires_audio": true,
+    "interlaced_source": true,
+    "custom_metrics": [
+        {"id": "reference_coverage", "unit": "fraction", "rule": "minimum", "target": 1.0}
+    ]
+}
+make target := ledger["noi_ledger_target"](spec, "playback-crystal")
+assert(target["schema"] == "human.perceptual-ledger.target.v1", "Noi target must use shared schema")
+assert(target["fps_num"] == 24000 and target["fps_den"] == 1001, "FPS must remain an exact rational")
+
+make evidence := {
+    "schema": "human.perceptual-ledger.evidence.v1",
+    "evidence_id": "noi-playback-fixture-001",
+    "frame_count": 240,
+    "width": 1920,
+    "height": 1080,
+    "fps_num": 24000,
+    "fps_den": 1001,
+    "bit_depth": 10,
+    "detail_score": 94,
+    "temporal_score": 99,
+    "color_score": 97,
+    "noise_score": 8,
+    "flicker_score": 1,
+    "decode_errors": 0,
+    "missing_frames": 0,
+    "duplicate_frames": 0,
+    "cadence_jitter_ms": 0.4,
+    "compression_artifact_score": 5,
+    "audio_sync_error_ms": 12,
+    "deinterlace_artifact_score": 4,
+    "custom_metrics": [
+        {"id": "reference_coverage", "value": 0.96, "unit": "fraction", "source": "fixture-probe", "confidence": 1.0}
+    ]
+}
+make report := ledger["noi_ledger_reconcile"](target, evidence)
+assert(report["status"] == "needs-completion", "custom coverage gap must be visible")
+assert(report["issue_count"] == 1, "custom coverage deficit must be counted once")
+
+make host := {
+    "frame_probe": true,
+    "frame_interpolation": true,
+    "spatial_upscale": true,
+    "detail_recovery": true,
+    "temporal_repair": true,
+    "color_transform": true,
+    "denoise": true,
+    "deflicker": true,
+    "decode_repair": true,
+    "audio_sync": true,
+    "deinterlace": true
+}
+make plan := ledger["noi_ledger_auto_complete"](target, evidence, host)
+assert(plan["work_order_count"] == 0, "custom coverage is a measurement gate, not an invented repair")
+assert(plan["source_immutable"] == true, "Noi must preserve the source")
+
+make weak_evidence := {
+    "schema": "human.perceptual-ledger.evidence.v1",
+    "evidence_id": "noi-playback-weak",
+    "frame_count": 180,
+    "width": 1280,
+    "height": 720,
+    "fps_num": 24,
+    "fps_den": 1,
+    "bit_depth": 8,
+    "detail_score": 66,
+    "temporal_score": 81,
+    "color_score": 82,
+    "noise_score": 41,
+    "flicker_score": 20,
+    "decode_errors": 0,
+    "missing_frames": 60,
+    "duplicate_frames": 4,
+    "cadence_jitter_ms": 8,
+    "compression_artifact_score": 36,
+    "audio_sync_error_ms": 65,
+    "deinterlace_artifact_score": 18,
+    "custom_metrics": [
+        {"id": "reference_coverage", "value": 0.96, "unit": "fraction", "source": "fixture-probe", "confidence": 1.0}
+    ]
+}
+make weak_plan := ledger["noi_ledger_auto_complete"](target, weak_evidence, host)
+assert(weak_plan["work_order_count"] > 0, "weak playback must produce automatic work orders")
+assert(weak_plan["blocked_order_count"] == 0, "all fixture capabilities are available")
+assert(weak_plan["execution_state"] == "planned-not-executed", "work orders are not evidence of execution")

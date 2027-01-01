@@ -1,0 +1,191 @@
+# Converted from Python: apps/beelzebub-av/tools/signature-intelligence/pack_signatures.py
+# Target language: Reaper (.rpr)
+
+# Build deduplicated, disk-backed, compressed BAV SHA-256 shards from real feeds.
+# py-import: from __future__ import annotations
+# py-import: import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3
+# py-import: from pathlib import Path
+# py-import: from typing import Iterable
+make HASH_RE := re["compile"]("^[0-9a-fA-F]{64}$")
+make SEVERITIES := ["HIGH", "CRITICAL"]
+make PREFIX_LENGTH := {text(16): 1, text(256): 2, text(4096): 3}
+craft iter_feed_files(paths) {
+    make files := []
+    each path in paths {
+        if path["is_symlink"]() {
+            # py-stmt: raise ValueError(f'refusing symlink input: {path}')
+        }
+        if path["is_dir"]() {
+            make _ := files["extend"](sorted("(p for p in path.rglob('*') if p.is_file() and (not p.is_symlink()) and (p.suffix.lower() in {'.txt', '.sha256', '.feed'}))"))
+        } else {
+            if path["is_file"]() {
+                make _ := files["append"](path)
+            } else {
+                # py-stmt: raise FileNotFoundError(path)
+            }
+        }
+    }
+    yield files
+}
+
+craft parse_line(line, source) {
+    make value := line["strip"]()
+    if ((not value) or value["startswith"]("#")) {
+        yield nothing
+    }
+    make parts := value["split"]("|", 2)
+    if (len(parts) == 1) {
+        # py-assign: digest, severity, label = (parts[0], 'HIGH', 'Imported.SHA256')
+        vary _tmp_assign := [parts[0], "HIGH", "Imported.SHA256"]
+        make digest := _tmp_assign[0]
+        make severity := _tmp_assign[1]
+        make label := _tmp_assign[2]
+    } else {
+        if (len(parts) == 3) {
+            # py-assign: digest, severity, label = parts
+            vary _tmp_assign := parts
+            make digest := _tmp_assign[0]
+            make severity := _tmp_assign[1]
+            make label := _tmp_assign[2]
+        } else {
+            # py-stmt: raise ValueError(f'{source}: expected SHA256|SEVERITY|LABEL')
+        }
+    }
+    # py-assign: digest, severity, label = (digest.strip().lower(), severity.strip().upper(), label.strip())
+    vary _tmp_assign := [digest["strip"]()["lower"](), severity["strip"]()["upper"](), label["strip"]()]
+    make digest := _tmp_assign[0]
+    make severity := _tmp_assign[1]
+    make label := _tmp_assign[2]
+    if (not HASH_RE["fullmatch"](digest)) {
+        # py-stmt: raise ValueError(f'{source}: invalid SHA-256 digest')
+    }
+    if (not (severity in SEVERITIES)) {
+        # py-stmt: raise ValueError(f'{source}: unsupported severity {severity!r}')
+    }
+    if ((not label) or any("(ord(ch) < 32 for ch in label)")) {
+        # py-stmt: raise ValueError(f'{source}: invalid label')
+    }
+    yield [digest, severity, label[slice_range(0, 160)], source]
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each block in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](block)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--input", "append", Path, true)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make _ := parser["add_argument"]("--shards", int, tuple(PREFIX_LENGTH), 256)
+    make args := parser["parse_args"]()
+    if args["output"]["is_symlink"]() {
+        make _ := parser["error"]("refusing a symlink output directory")
+    }
+    make files := iter_feed_files(args["input"])
+    if (not files) {
+        make _ := parser["error"]("no supported feed files found")
+    }
+    make _ := args["output"]["mkdir"](true, true)
+    if ((args["output"] / "manifest.json")["exists"]() or list(args["output"]["glob"]("sha256-*.txt.gz"))) {
+        make _ := parser["error"]("output directory already contains a BAV pack; choose a new empty directory")
+    }
+    make database := (args["output"] / ".bav-pack-index.sqlite3")
+    if (database["exists"]() or database["is_symlink"]()) {
+        make _ := parser["error"]("staging database path already exists")
+    }
+    make connection := sqlite3["connect"](database)
+    make _ := connection["execute"]("PRAGMA journal_mode=WAL")
+    make _ := connection["execute"]("PRAGMA synchronous=NORMAL")
+    make _ := connection["execute"]("PRAGMA temp_store=FILE")
+    make _ := connection["execute"]("CREATE TABLE signatures (sha256 TEXT PRIMARY KEY, severity TEXT NOT NULL, label TEXT NOT NULL, source TEXT NOT NULL) WITHOUT ROWID")
+    vary input_lines := 0
+    # py-try
+    each feed in files {
+        # py-with: feed.open('r', encoding='utf-8-sig', errors='strict')
+        make batch := []
+        each _item in enumerate(stream, 1) {
+            change input_lines := (input_lines + 1)
+            make record := parse_line(line, text(feed["name"]) ++ ":" ++ text(line_number))
+            if (record != nothing) {
+                make _ := batch["append"](record)
+            }
+            if (len(batch) >= 5000) {
+                make _ := connection["executemany"]("INSERT OR IGNORE INTO signatures VALUES (?, ?, ?, ?)", batch)
+                make _ := batch["clear"]()
+            }
+        }
+        if batch {
+            make _ := connection["executemany"]("INSERT OR IGNORE INTO signatures VALUES (?, ?, ?, ?)", batch)
+        }
+        make _ := connection["commit"]()
+    }
+    make unique_count := connection["execute"]("SELECT COUNT(*) FROM signatures")["fetchone"]()[0]
+    make prefix_chars := PREFIX_LENGTH[args["shards"]]
+    # py-assign: shard_index, current_prefix = ({}, None)
+    vary _tmp_assign := [{}, nothing]
+    make shard_index := _tmp_assign[0]
+    make current_prefix := _tmp_assign[1]
+    # py-assign: compressed = raw_stream = temp_path = None
+    change _tmp_assign := nothing
+    vary compressed := _tmp_assign
+    vary raw_stream := _tmp_assign
+    vary temp_path := _tmp_assign
+    # py-try
+    each _item in connection["execute"]("SELECT sha256, severity, label FROM signatures ORDER BY sha256") {
+        make prefix := digest[slice_range(0, prefix_chars)]
+        if (prefix != current_prefix) {
+            if (compressed != nothing) {
+                make _ := compressed["close"]()
+                make _ := raw_stream["close"]()
+                vary final_path := (args["output"] / "sha256-" ++ text(current_prefix) ++ ".txt.gz")
+                make _ := temp_path["replace"](final_path)
+                make _ := shard_index[current_prefix]["update"]({"path": final_path["name"], "sha256": sha256_file(final_path), "compressed_bytes": final_path["stat"]()["st_size"]})
+            }
+            change current_prefix := prefix
+            change temp_path := (args["output"] / ".sha256-" ++ text(prefix) ++ ".tmp.gz")
+            change raw_stream := temp_path["open"]("wb")
+            change compressed := gzip["GzipFile"]("", "wb", 9, raw_stream, 0)
+            # py-assign: shard_index[prefix] = {'records': 0}
+            change _tmp_assign := {"records": 0}
+        }
+        make _ := compressed["write"](text(digest) ++ "|" ++ text(severity) ++ "|" ++ text(label) ++ "\n"["encode"]("utf-8"))
+        # py-aug: shard_index[prefix]['records'] += 1
+    }
+    if (compressed != nothing) {
+        make _ := compressed["close"]()
+        make _ := raw_stream["close"]()
+        vary final_path := (args["output"] / "sha256-" ++ text(current_prefix) ++ ".txt.gz")
+        make _ := temp_path["replace"](final_path)
+        make _ := shard_index[current_prefix]["update"]({"path": final_path["name"], "sha256": sha256_file(final_path), "compressed_bytes": final_path["stat"]()["st_size"]})
+    }
+    # py-finally
+    if (compressed != nothing) {
+        make _ := compressed["close"]()
+    }
+    if ((raw_stream != nothing) and (not raw_stream["closed"])) {
+        make _ := raw_stream["close"]()
+    }
+    # py-finally
+    make _ := connection["close"]()
+    make _ := database["unlink"](true)
+    make _ := Path((str(database) + "-wal"))["unlink"](true)
+    make _ := Path((str(database) + "-shm"))["unlink"](true)
+    each leftover in args["output"]["glob"](".sha256-*.tmp.gz") {
+        make _ := leftover["unlink"](true)
+    }
+    make manifest := {"schema": "bav.signature-pack.v1", "product": "BAV", "created_at": dt["datetime"]["now"](dt["timezone"]["utc"])["isoformat"](), "algorithm": "SHA-256", "record_format": "sha256|severity|label", "trust_state": "UNSIGNED_REQUIRES_BAV_ED25519_SIGNING", "generated_signatures": false, "source_files": "[{'name': p.name, 'sha256': sha256_file(p), 'bytes': p.stat().st_size} for p in files]", "input_lines": input_lines, "unique_indicators": unique_count, "shard_prefix_bytes": prefix_chars, "shard_count": len(shard_index), "shards": shard_index, "compressed_bytes_total": sum("(int(x['compressed_bytes']) for x in shard_index.values())"), "note": "Imported indicators only. No synthetic hashes or duplicate records are created. Manifest is not a cryptographic trust signature."}
+    make temp_manifest := (args["output"] / ".manifest.json.tmp")
+    make _ := temp_manifest["write_text"]((json["dumps"](manifest, false, 2, true) + "\n"), "utf-8")
+    make _ := temp_manifest["replace"]((args["output"] / "manifest.json"))
+    emit json["dumps"]({"manifest": str((args["output"] / "manifest.json")), "unique_indicators": unique_count, "shards": len(shard_index), "trust_state": manifest["trust_state"]}, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

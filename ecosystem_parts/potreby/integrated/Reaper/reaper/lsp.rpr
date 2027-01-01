@@ -1,0 +1,408 @@
+# Converted from Python: integrated/Reaper/reaper/lsp.py
+# Target language: Reaper (.rpr)
+
+# Small stdio JSON-RPC LSP bridge for Reaper Studio.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from .language_service import BUILTINS, KEYWORDS, LanguageService, Span, _offset
+# py-import: from .lexer import KEYWORD_ALIASES
+# py-import: from .formatter import format_document
+# py-import: from .source import SourceBuffer, Span as SourceSpan
+make SEMANTIC_TOKEN_TYPES := ["namespace", "type", "class", "enum", "interface", "struct", "typeParameter", "parameter", "variable", "property", "enumMember", "event", "function", "method", "macro", "keyword", "modifier", "comment", "string", "number", "regexp", "operator", "decorator"]
+make SEMANTIC_TOKEN_MODIFIERS := ["declaration", "readonly", "static", "deprecated", "abstract", "async", "modification", "documentation", "defaultLibrary"]
+make _SEMANTIC_TOKEN_RE := re["compile"]("\"(?:\\\\.|[^\"\\\\])*\"|#.*$|(?:\\d+(?:\\.\\d+)?)|(?:[A-Za-z_][A-Za-z0-9_]*|[^\\W\\d]\\w*)|(?:~>|::|:=|==|!=|<=|>=|\\*\\*|//|[+\\-*/%<>=!{}()[\\],.:])", re["UNICODE"])
+make _DECLARATION_KEYWORDS := ["make", "vary", "craft", "fn", "let", "const", "функция", "процедура", "пусть", "переменная", "связать"]
+make HOVER := {"make": "Immutable binding: `make name := expression`.", "vary": "Mutable binding: `vary name := expression`.", "change": "Reassign a mutable binding: `change name := expression`.", "craft": "Function declaration: `craft name(parameters) { ... }`.", "yield": "Return a value from a function.", "emit": "Write a value to the program output.", "when": "Conditional statement; may be followed by `otherwise`.", "match": "Select the first matching literal, binding, list, map or variant pattern.", "case": "One pattern arm inside a match statement; an optional if guard may follow the pattern.", "if": "Optional boolean guard on a match case.", "each": "Iterate over a collection.", "loop": "Repeat while a condition is true.", "attempt": "Execute a block and recover language runtime errors.", "recover": "Catch all failures with `recover failure { ... }`, or filter by kind with `recover glitch failure { ... }`. Typed handlers run in source order; a catch-all handler must be last.", "finally": "Run cleanup after success, recovery, an uncaught error or early return.", "throw": "Raise a catchable language runtime error from a value.", "raise": "English alias for `throw`; raise a catchable Reaper runtime failure.", "fail": "English alias for `throw`; raise a catchable Reaper runtime failure.", "error": "Generic runtime failure; use `error(message)` to raise it.", "bug": "Programming defect: non-retryable failure, action inspect-source.", "glitch": "Transient failure: retryable failure, action retry-with-bounded-backoff. Reaper never retries automatically.", "mistake": "Invalid input or incorrect usage: non-retryable; correct the input.", "fault": "Environment or resource failure: restore the resource/environment before retrying.", "flaw": "Design or invariant failure: review the logic or invariant.", "defect": "Component contract failure: repair the violated component contract.", "blunder": "Incorrect call sequence or API usage: correct the call order.", "screwup": "Operational or procedural mishap: non-retryable; correct the procedure.", "issue": "Warning-severity condition represented as a catchable failure.", "error_kind": "Return the typed failure kind from a value bound by recover.", "error_code": "Return the stable diagnostic code from a recovered failure.", "error_retryable": "Return whether the failure is classified as retryable; this does not retry it.", "error_severity": "Return the severity metadata from a recovered failure.", "error_action": "Return the recommended handling action from a recovered failure.", "попытка": "Выполнить блок с обработкой ошибок языка.", "обработать": "Обработать ошибку языка; переменная содержит текст диагностики.", "вибір": "Почати зіставлення значення з упорядкованими case-гілками.", "випадок": "Один шаблонний блок усередині вибору.", "за_умови": "Додаткова булева умова для case-гілки.", "спробувати": "Виконати блок, у якому може виникнути помилка.", "обробити": "Перехопити помилку та виконати recovery-блок.", "нарешті": "Виконати очищення після успіху або помилки.", "кинути": "Створити перехоплювану помилку з переданого значення.", "случай": "One pattern arm inside a `match` statement.", "при_условии": "Дополнительная булева проверка для ветви `case`.", "наконец": "Выполнить очистку после успеха, ошибки или раннего возврата.", "бросить": "Создать перехватываемую ошибку языка из значения.", "~>": "Flow operator: pass the left value to the next operation.", "+-": "ZDMO Zero Balance: requires two equal finite numeric operands and returns zero; unequal values are a runtime error.", "--": "ZDMO Double Dash: checked paired debit, defined as left - (2 * right). This is the infix form; the reserved prefix composition marker is unchanged.", "=+": "ZDMO Medal Assignment: wraps the left value in an immutable medal record. Specification fields: rank, reason, optional id.", "=$=": "ZDMO Obscura Accretion: reserves a bounded scratch allocation with a finite TTL and a release receipt; it is not a memory leak."}
+# class LspServer
+craft LspServer____init__(self) {
+    # py-assign: self.service = LanguageService()
+    vary _tmp_assign := LanguageService()
+    # py-assign: self.notifications = []
+    change _tmp_assign := []
+    # py-assign: self.exit_requested = False
+    change _tmp_assign := false
+}
+
+craft LspServer___notify(self, method, params) {
+    make _ := self["notifications"]["append"]({"jsonrpc": "2.0", "method": method, "params": params})
+}
+
+craft LspServer__drain_notifications(self) {
+    # py-assign: pending, self.notifications = (self.notifications, [])
+    vary _tmp_assign := [self["notifications"], []]
+    make pending := _tmp_assign[0]
+    yield pending
+}
+
+craft LspServer___range(self, text, span) {
+    if isinstance(span, SourceSpan) {
+        make buffer := SourceBuffer["from_text"](text)
+        # py-assign: start_line, start_character = buffer.line_index.lsp_position(span.start)
+        vary _tmp_assign := buffer["line_index"]["lsp_position"](span["start"])
+        make start_line := _tmp_assign[0]
+        make start_character := _tmp_assign[1]
+        # py-assign: end_line, end_character = buffer.line_index.lsp_position(span.end)
+        vary _tmp_assign := buffer["line_index"]["lsp_position"](span["end"])
+        make end_line := _tmp_assign[0]
+        make end_character := _tmp_assign[1]
+        yield {"start": {"line": start_line, "character": start_character}, "end": {"line": end_line, "character": end_character}}
+    }
+    make lines := text["splitlines"]()
+    make start_line := span["line"]
+    make end_line := pick((span["end_line"] != nothing), span["end_line"], span["line"])
+    make start_text := pick(((0 <= start_line) and (start_line < len(lines))), lines[start_line], "")
+    make end_text := pick(((0 <= end_line) and (end_line < len(lines))), lines[end_line], "")
+    make start := (len(start_text[slice_range(0, span["start"])]["encode"]("utf-16-le")) // 2)
+    make end := (len(end_text[slice_range(0, span["end"])]["encode"]("utf-16-le")) // 2)
+    yield {"start": {"line": start_line, "character": start}, "end": {"line": end_line, "character": end}}
+}
+
+craft LspServer___publish(self, uri) {
+    make analysis := self["service"]["analyze"](uri)
+    make diagnostics := "[{'range': self._range(analysis.snapshot.text, item.source_span or item.span), 'severity': {'error': 1, 'warning': 2, 'information': 3, 'hint': 4}.get(item.severity, 1), 'source': 'reaper', 'code': item.code, 'message': item.message, **({'data': {**({'help': item.help} if item.help else {}), 'stage': item.stage, 'syntax_mode': item.syntax_mode, **({'span': item.source_span.to_dict()} if item.source_span else {}), **({'details': item.details} if item.details else {})}} if item.help or item.source_span or item.details else {})} for item in analysis.diagnostics]"
+    make _ := self["_notify"]("textDocument/publishDiagnostics", {"uri": uri, "version": analysis["snapshot"]["version"], "diagnostics": diagnostics})
+}
+
+craft LspServer___effect_contract_edit(self, source, function_name, required_effects) {
+    # Build a narrow source edit for a missing effects(...) annotation.
+    if ((not isinstance(function_name, str)) or (not function_name)) {
+        yield nothing
+    }
+    if (not isinstance(required_effects, list)) {
+        yield nothing
+    }
+    make effects := []
+    each item in required_effects {
+        if ((not isinstance(item, str)) or (not re["fullmatch"]("[A-Za-z_][A-Za-z0-9_]*", item))) {
+            yield nothing
+        }
+        if (not (item in effects)) {
+            make _ := effects["append"](item)
+        }
+    }
+    make masked := re["sub"]("\"(?:\\\\.|[^\"\\\\])*\"|#.*$", "lambda match: ' ' * len(match.group(0))", source, re["MULTILINE"])
+    make spellings := bin_op("BitOr", ["craft"], "{alias for alias, canonical in KEYWORD_ALIASES.items() if canonical == 'craft'}")
+    make keyword_pattern := "|"["join"]("(re.escape(item) for item in sorted(spellings, key=len, reverse=True))")
+    make declaration := re["compile"]((((("\\b(?:" + keyword_pattern) + ")\\s+") + re["escape"](function_name)) + "\\b(?P<header>[^{}]*)(?P<brace>\\{)"), re["UNICODE"])
+    make match_py := declaration["search"](masked)
+    if (match_py == nothing) {
+        yield nothing
+    }
+    make header_start := match_py["start"]("header")
+    make header := source[slice_range(header_start, match_py["start"]("brace"))]
+    make existing_match := re["search"]("\\beffects\\s*\\((?P<items>[^()]*)\\)", header)
+    if existing_match {
+        make existing := "[part.strip() for part in existing_match.group('items').split(',') if part.strip()]"
+        make merged := (existing + "[item for item in effects if item not in existing]")
+        if (merged == existing) {
+            yield nothing
+        }
+        vary start := (header_start + existing_match["start"]())
+        vary end := (header_start + existing_match["end"]())
+        vary replacement := (("effects(" + ", "["join"](merged)) + ")")
+    } else {
+        vary start := match_py["start"]("brace")
+        vary end := start
+        make prefix := pick(((start == 0) or (not source[(start - 1)]["isspace"]())), " ", "")
+        vary replacement := (((prefix + "effects(") + ", "["join"](effects)) + ") ")
+    }
+    craft position(offset) {
+        make prefix_text := source[slice_range(0, offset)]
+        make line := prefix_text["count"]("\n")
+        make line_text := prefix_text["rsplit"]("\n", 1)[(-1)]
+        make character := (len(line_text["encode"]("utf-16-le")) // 2)
+        yield {"line": line, "character": character}
+    }
+
+    yield {"range": {"start": position(start), "end": position(end)}, "newText": replacement}
+}
+
+craft LspServer___word_at(self, uri, position) {
+    make snapshot := self["service"]["_docs"][uri]
+    make lines := snapshot["text"]["splitlines"]()
+    make row := position["get"]("line", 0)
+    if ((row < 0) or (row >= len(lines))) {
+        yield ""
+    }
+    make absolute := _offset(snapshot["text"], position)
+    make line_start := _offset(snapshot["text"], {"line": row, "character": 0})
+    make column := max(0, (absolute - line_start))
+    make line := lines[row]
+    each match_py in re["finditer"]("=\\$=|\\+\\-|--|=\\+|[\\wА-Яа-яЁё]+|~>|::", line) {
+        if ((match_py["start"]() <= column) and (column <= match_py["end"]())) {
+            yield match_py["group"](0)
+        }
+    }
+    make previous := "[m for m in re.finditer('=\\\\$=|\\\\+\\\\-|--|=\\\\+|[\\\\wА-Яа-яЁё]+|~>|::', line) if m.end() <= column]"
+    yield pick(previous, previous[(-1)]["group"](0), "")
+}
+
+craft LspServer___code_actions(self, uri, context) {
+    # Return only source-local repairs whose effect is unambiguous.
+    make snapshot := self["service"]["_docs"]["get"](uri)
+    if (snapshot == nothing) {
+        # py-stmt: raise ValueError(f'document is not open: {uri}')
+    }
+    make analysis := self["service"]["analyze"](uri)
+    make buffer := SourceBuffer["from_text"](snapshot["text"], uri)
+    make actions := []
+    make unfinished := "[item for item in analysis.diagnostics if item.code == 'RPR-W0001']"
+    each item in analysis["diagnostics"] {
+        if (item["code"] == "RPR-E0014") {
+            vary line := item["span"]["line"]
+            if ((line < 0) or (line >= len(buffer["line_index"]["line_starts"]))) {
+                continue
+            }
+            make offset := (buffer["line_index"]["line_starts"][line] + item["span"]["start"])
+            if ((offset < 0) or (offset >= len(snapshot["text"]))) {
+                continue
+            }
+            if (not (snapshot["text"][offset] in ")]}")) {
+                continue
+            }
+            make _ := actions["append"]({"title": "Remove unmatched closing delimiter", "kind": "quickfix", "isPreferred": true, "diagnostics": [{"range": self["_range"](snapshot["text"], item["span"]), "message": item["message"], "code": item["code"], "source": "reaper"}], "edit": {"changes": {text(uri): [{"range": self["_range"](snapshot["text"], item["span"]), "newText": ""}]}}})
+        } else {
+            if ((item["code"] == "RPR-W0001") and (len(unfinished) == 1)) {
+                vary line := snapshot["text"]["count"]("\n")
+                make last_line := snapshot["text"]["rsplit"]("\n", 1)[(-1)]
+                make end_position := {"line": line, "character": (len(last_line["encode"]("utf-16-le")) // 2)}
+                make open_line := item["span"]["line"]
+                if ((open_line < 0) or (open_line >= len(buffer["line_index"]["line_starts"]))) {
+                    continue
+                }
+                make open_offset := (buffer["line_index"]["line_starts"][open_line] + item["span"]["start"])
+                if ((open_offset < 0) or (open_offset >= len(snapshot["text"]))) {
+                    continue
+                }
+                make closer := {"(": ")", "[": "]", "{": "}"}["get"](snapshot["text"][open_offset])
+                if (closer == nothing) {
+                    continue
+                }
+                make insertion := {"start": end_position, "end": end_position}
+                make _ := actions["append"]({"title": "Close unfinished delimiter with " ++ text(closer), "kind": "quickfix", "isPreferred": true, "diagnostics": [{"range": self["_range"](snapshot["text"], item["span"]), "message": item["message"], "code": item["code"], "source": "reaper"}], "edit": {"changes": {text(uri): [{"range": insertion, "newText": closer}]}}})
+            }
+        }
+    }
+    yield actions
+}
+
+craft LspServer__dispatch(self, message) {
+    # py-assign: method, params, request_id = (message.get('method'), message.get('params') or {}, message.get('id'))
+    vary _tmp_assign := [message["get"]("method"), (message["get"]("params") or {}), message["get"]("id")]
+    make method := _tmp_assign[0]
+    make params := _tmp_assign[1]
+    make request_id := _tmp_assign[2]
+    vary result := nothing
+    # py-try
+    if (method == "initialize") {
+        change result := {"capabilities": {"textDocumentSync": {"openClose": true, "change": 2}, "completionProvider": {"triggerCharacters": [".", ":", "~", "+", "-", "="]}, "hoverProvider": true, "definitionProvider": true, "referencesProvider": true, "renameProvider": {"prepareProvider": false}, "documentSymbolProvider": true, "documentFormattingProvider": true, "workspaceSymbolProvider": true, "codeActionProvider": {"codeActionKinds": ["quickfix"], "resolveProvider": false}}, "serverInfo": {"name": "reaper-language-server", "version": "0.2.0"}}
+    } else {
+        if (method == "textDocument/didOpen") {
+            vary doc := params["textDocument"]
+            vary uri := doc["uri"]
+            make _ := self["service"]["open"](uri, doc["get"]("text", ""), doc["get"]("version", 1))
+            make _ := self["_publish"](uri)
+        } else {
+            if (method == "textDocument/didChange") {
+                vary doc := params["textDocument"]
+                vary uri := doc["uri"]
+                vary snapshot := self["service"]["change"](uri, doc["version"], params["get"]("contentChanges", []))
+                if (snapshot["version"] == doc["version"]) {
+                    make _ := self["_publish"](uri)
+                }
+            } else {
+                if (method == "textDocument/didClose") {
+                    vary uri := params["textDocument"]["uri"]
+                    make _ := self["service"]["close"](uri)
+                    make _ := self["_notify"]("textDocument/publishDiagnostics", {"uri": uri, "diagnostics": []})
+                } else {
+                    if (method == "textDocument/completion") {
+                        vary uri := params["textDocument"]["uri"]
+                        make prefix := self["_word_at"](uri, params["position"])
+                        change result := {"isIncomplete": false, "items": self["service"]["completion"](uri, prefix)}
+                    } else {
+                        if (method == "textDocument/hover") {
+                            vary uri := params["textDocument"]["uri"]
+                            vary word := self["_word_at"](uri, params["position"])
+                            make description := HOVER["get"](word)
+                            if description {
+                                change result := {"contents": {"kind": "markdown", "value": description}}
+                            } else {
+                                if word {
+                                    change result := {"contents": {"kind": "markdown", "value": "REAPER symbol `" ++ text(word) ++ "`."}}
+                                }
+                            }
+                        } else {
+                            if (method == "textDocument/codeAction") {
+                                vary uri := params["textDocument"]["uri"]
+                                vary snapshot := self["service"]["_docs"][uri]
+                                make actions := []
+                                each diagnostic in (params["get"]("context") or {})["get"]("diagnostics", []) {
+                                    make code := diagnostic["get"]("code")
+                                    make details := ((diagnostic["get"]("data") or {})["get"]("details") or {})
+                                    if (not (code in ["RPR-EFF0002", "RPR-EFF0003"])) {
+                                        continue
+                                    }
+                                    make edit := self["_effect_contract_edit"](snapshot["text"], details["get"]("function"), details["get"]("missing_effects", details["get"]("required_effects", [])))
+                                    if (edit == nothing) {
+                                        continue
+                                    }
+                                    make function_name := details["get"]("function", "function")
+                                    make title := pick((code == "RPR-EFF0002"), "Add missing effects to '" ++ text(function_name) ++ "'", "Declare effects on '" ++ text(function_name) ++ "'")
+                                    make _ := actions["append"]({"title": title, "kind": "quickfix", "isPreferred": true, "diagnostics": [diagnostic], "edit": {"changes": {text(uri): [edit]}}})
+                                }
+                                change result := actions
+                            } else {
+                                if (method in ["textDocument/definition", "textDocument/references", "textDocument/rename"]) {
+                                    vary uri := params["textDocument"]["uri"]
+                                    vary snapshot := self["service"]["snapshot"](uri)
+                                    if (snapshot == nothing) {
+                                        # py-stmt: raise ValueError(f'document is not open: {uri}')
+                                    }
+                                    vary word := self["_word_at"](uri, params["position"])
+                                    if (method == "textDocument/definition") {
+                                        make definitions := pick(word, self["service"]["workspace_definitions"](word), [])
+                                        make locations := []
+                                        each symbol in definitions {
+                                            vary target := self["service"]["snapshot"](symbol["uri"])
+                                            if (target != nothing) {
+                                                make _ := locations["append"]({"uri": symbol["uri"], "range": self["_range"](target["text"], symbol["span"])})
+                                            }
+                                        }
+                                        change result := pick((len(locations) == 1), locations[0], (locations or nothing))
+                                    } else {
+                                        if (method == "textDocument/references") {
+                                            make matches := pick(word, self["service"]["workspace_references"](word), [])
+                                            change result := []
+                                            make include_declaration := (params["get"]("context") or {})["get"]("includeDeclaration", true)
+                                            make declarations := pick(word, "{(symbol.uri, symbol.span.line, symbol.span.start, symbol.span.end) for symbol in self.service.workspace_definitions(word)}", set())
+                                            each _item in matches {
+                                                if ((not include_declaration) and ([target_uri, span["line"], span["start"], span["end"]] in declarations)) {
+                                                    continue
+                                                }
+                                                vary target := self["service"]["snapshot"](target_uri)
+                                                if (target != nothing) {
+                                                    make _ := result["append"]({"uri": target_uri, "range": self["_range"](target["text"], span)})
+                                                }
+                                            }
+                                        } else {
+                                            make edits := self["service"]["rename"](uri, word, params["newName"])
+                                            change result := {"changes": {text(uri): "[{'range': self._range(snapshot.text, span), 'newText': replacement} for span, replacement in edits]"}}
+                                        }
+                                    }
+                                } else {
+                                    if (method == "textDocument/codeAction") {
+                                        vary uri := params["textDocument"]["uri"]
+                                        change result := self["_code_actions"](uri, params["get"]("context", {}))
+                                    } else {
+                                        if (method == "textDocument/documentSymbol") {
+                                            vary uri := params["textDocument"]["uri"]
+                                            make analysis := (self["service"]["result"](uri) or self["service"]["analyze"](uri))
+                                            change result := "[{'name': symbol.name, 'kind': 12 if symbol.kind == 'function' else 13, 'range': self._range(analysis.snapshot.text, symbol.span), 'selectionRange': self._range(analysis.snapshot.text, symbol.span)} for symbol in analysis.symbols]"
+                                        } else {
+                                            if (method == "textDocument/formatting") {
+                                                vary uri := params["textDocument"]["uri"]
+                                                vary snapshot := self["service"]["_docs"]["get"](uri)
+                                                if (snapshot == nothing) {
+                                                    # py-stmt: raise ValueError(f'document is not open: {uri}')
+                                                }
+                                                make options := params["get"]("options", {})
+                                                vary tab_size := pick(isinstance(options, dict), options["get"]("tabSize", 4), 4)
+                                                if (isinstance(tab_size, bool) or (not isinstance(tab_size, int))) {
+                                                    vary tab_size := 4
+                                                }
+                                                make style_profile := pick(isinstance(options, dict), options["get"]("reaperStyleProfile"), nothing)
+                                                if (style_profile != nothing) {
+                                                    vary formatted := format_document(snapshot["text"], style_profile)
+                                                } else {
+                                                    vary formatted := format_document(snapshot["text"], tab_size)
+                                                }
+                                                if (formatted != snapshot["text"]) {
+                                                    make end_line := snapshot["text"]["count"]("\n")
+                                                    make last_line := snapshot["text"]["rsplit"]("\n", 1)[(-1)]
+                                                    make end_character := (len(last_line["encode"]("utf-16-le")) // 2)
+                                                    change result := [{"range": {"start": {"line": 0, "character": 0}, "end": {"line": end_line, "character": end_character}}, "newText": formatted}]
+                                                } else {
+                                                    change result := []
+                                                }
+                                            } else {
+                                                if (method == "textDocument/semanticTokens/full") {
+                                                    vary uri := params["textDocument"]["uri"]
+                                                    change result := {"data": self["_semantic_tokens"](uri)}
+                                                } else {
+                                                    if (method == "shutdown") {
+                                                        make _ := self["service"]["shutdown"]()
+                                                    } else {
+                                                        if (method == "exit") {
+                                                            # py-assign: self.exit_requested = True
+                                                            change _tmp_assign := true
+                                                        } else {
+                                                            if (method in ["initialized", "$/cancelRequest"]) {
+                                                                yield nothing
+                                                            } else {
+                                                                if (request_id != nothing) {
+                                                                    yield {"jsonrpc": "2.0", "id": request_id, "error": {"code": (-32601), "message": "Method not found: " ++ text(method)}}
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    # py-except (KeyError, IndexError, TypeError, ValueError)
+    if (request_id != nothing) {
+        yield {"jsonrpc": "2.0", "id": request_id, "error": {"code": (-32602), "message": str(error)}}
+    }
+    yield nothing
+    yield pick((request_id != nothing), {"jsonrpc": "2.0", "id": request_id, "result": result}, nothing)
+}
+
+craft _lsp_range(span) {
+    yield {"start": {"line": span["line"], "character": span["start"]}, "end": {"line": span["line"], "character": span["end"]}}
+}
+
+craft serve() {
+    make server := LspServer()
+    # py-assign: reader, writer = (sys.stdin.buffer, sys.stdout.buffer)
+    vary _tmp_assign := [sys["stdin"]["buffer"], sys["stdout"]["buffer"]]
+    make reader := _tmp_assign[0]
+    make writer := _tmp_assign[1]
+    while true {
+        make header := reader["readline"]()
+        if (not header) {
+            break
+        }
+        if (not header["lower"]()["startswith"]("b'content-length:'")) {
+            continue
+        }
+        make length := int(header["split"]("b':'", 1)[1]["strip"]())
+        while (not (reader["readline"]() in ["b'\\r\\n'", "b'\\n'", "b''"])) {
+            # pass
+        }
+        make message := json["loads"](reader["read"](length))
+        make response := server["dispatch"](message)
+        if (response != nothing) {
+            make body := json["dumps"](response, [",", ":"])["encode"]()
+            make _ := writer["write"](("Content-Length: " ++ text(len(body)) ++ "\r\n\r\n"["encode"]() + body))
+            make _ := writer["flush"]()
+        }
+        if (message["get"]("method") == "exit") {
+            break
+        }
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := serve()
+}

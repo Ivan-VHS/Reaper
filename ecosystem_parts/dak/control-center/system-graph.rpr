@@ -1,0 +1,457 @@
+# Converted from JavaScript: control-center/system-graph.js
+# Target language: Reaper (.rpr)
+
+make SVG_NS := "http://www.w3.org/2000/svg"
+
+make MATURITY_LABELS := Object.freeze({
+  # js: native_partially_verified: "ЧАСТИЧНО ВЕРИФИЦИРОВАНО",
+  # js: policy_only: "ТОЛЬКО POLICY",
+  # js: host_only: "HOST ONLY",
+  # js: planned: "ЗАПЛАНИРОВАНО"
+# js: });
+
+craft html(tag, className, text) {
+  make node := document.createElement(tag)
+  # js: if (className) node.className = className;
+  # js: if (text !== undefined) node.textContent = text;
+  yield node
+}
+
+craft svg(tag, attributes) {
+  make node := document.createElementNS(SVG_NS, tag)
+  # js: for (const [name, value] of Object.entries(attributes || {})) {
+    # js: node.setAttribute(name, String(value));
+  }
+  yield node
+}
+
+craft safePath(value) {
+  # js: if (typeof value !== "string" || !value.trim() || value.includes("\\") ||
+      # js: value.includes("\0") || value.startsWith("/") ||
+      # js: value.split("/").some((part) => !part || part === "." || part === ".." || part.includes(":"))) {
+    # js: throw new Error("В дорожной карте обнаружен небезопасный путь.");
+  }
+  yield value
+}
+
+craft sourceUrl(repository, path) {
+  make encoded := safePath(path).split("/").map(encodeURIComponent).join("/")
+  yield "https://github.com/" + repository + "/blob/main/" + encoded
+}
+
+craft validateRoadmap(roadmap) {
+  # js: if (!roadmap || typeof roadmap !== "object" ||
+      # js: roadmap.schema !== "ivan-vhs.duckos-full-system-roadmap.v1" ||
+      # js: !Array.isArray(roadmap.domains) || roadmap.domains.length === 0) {
+    # js: throw new Error("Файл не соответствует схеме full-system-roadmap.v1.");
+  }
+
+  make byId := new Map()
+  make numbers := new Set()
+  # js: for (const domain of roadmap.domains) {
+    # js: if (!domain || typeof domain.id !== "string" ||
+        # js: !/^[a-z][a-z0-9-]*$/.test(domain.id) || byId.has(domain.id)) {
+      # js: throw new Error("Обнаружен пустой или повторяющийся идентификатор домена.");
+    }
+    # js: if (!Number.isInteger(domain.number) || domain.number < 1 || numbers.has(domain.number)) {
+      # js: throw new Error("Номер домена должен быть уникальным положительным числом.");
+    }
+    # js: if (typeof domain.title !== "string" || !domain.title.trim() ||
+        # js: typeof domain.current_boundary !== "string" ||
+        # js: typeof domain.next_gate !== "string") {
+      # js: throw new Error("У домена отсутствует название, граница реализации или следующий gate.");
+    }
+    # js: if (!Object.hasOwn(MATURITY_LABELS, domain.maturity)) {
+      # js: throw new Error("Неизвестный уровень зрелости: " + String(domain.maturity));
+    }
+    # js: for (const field of ["depends_on", "current_evidence", "verification"]) {
+      # js: if (!Array.isArray(domain[field])) {
+        # js: throw new Error("У домена " + domain.id + " нет массива " + field + ".");
+      }
+    }
+    # js: if (new Set(domain.depends_on).size !== domain.depends_on.length) {
+      # js: throw new Error("Повторяющаяся зависимость у " + domain.id + ".");
+    }
+    # js: for (const path of [...domain.current_evidence, ...domain.verification]) safePath(path);
+    # js: byId.set(domain.id, domain);
+    # js: numbers.add(domain.number);
+  }
+
+  # js: for (const domain of roadmap.domains) {
+    # js: for (const dependency of domain.depends_on) {
+      # js: if (typeof dependency !== "string" || !byId.has(dependency) || dependency === domain.id) {
+        # js: throw new Error("Некорректная зависимость " + String(dependency) + " у " + domain.id + ".");
+      }
+    }
+  }
+
+  make depths := new Map()
+  make visiting := new Set()
+  craft depthOf(id) {
+    # js: if (visiting.has(id)) throw new Error("Обнаружен цикл зависимостей возле " + id + ".");
+    # js: if (depths.has(id)) return depths.get(id);
+    # js: visiting.add(id);
+    vary depth := 0
+    # js: for (const dependency of byId.get(id).depends_on) {
+      # js: depth = Math.max(depth, depthOf(dependency) + 1);
+    }
+    # js: visiting.delete(id);
+    # js: depths.set(id, depth);
+    yield depth
+  }
+  # js: for (const domain of roadmap.domains) depthOf(domain.id);
+
+  yield {
+    # js: domains: [...roadmap.domains].sort((a, b) => a.number - b.number),
+    # js: byId,
+    # js: depths
+  }
+}
+
+craft wrapTitle(value, limit, maxLines) {
+  make words := value.split(/\s+/)
+  make lines := []
+  vary current := ""
+  # js: for (const word of words) {
+    make candidate := current ? current + " " + word : word
+    # js: if (candidate.length > limit && current) {
+      # js: lines.push(current);
+      # js: current = word;
+    # js: } else {
+      # js: current = candidate;
+    }
+  }
+  # js: if (current) lines.push(current);
+  # js: if (lines.length > maxLines) {
+    # js: lines.length = maxLines;
+    # js: lines[maxLines - 1] = lines[maxLines - 1].replace(/[.,;:]?$/, "…");
+  }
+  yield lines
+}
+
+craft makeLayout(domains, depths) {
+  make maxDepth := Math.max(...domains.map((domain) => depths.get(domain.id)))
+  make columns := Array.from({ length: maxDepth + 1 }, (_, depth) =>
+    # js: domains.filter((domain) => depths.get(domain.id) === depth)
+      # js: .sort((a, b) => a.number - b.number));
+  make nodeWidth := 250
+  make nodeHeight := 132
+  make horizontalGap := 76
+  make verticalGap := 22
+  make padding := 26
+  make positions := new Map()
+
+  # js: columns.forEach((column, columnIndex) => {
+    # js: column.forEach((domain, rowIndex) => {
+      make x := padding + columnIndex * (nodeWidth + horizontalGap)
+      make y := padding + rowIndex * (nodeHeight + verticalGap)
+      # js: positions.set(domain.id, {
+        # js: x, y, width: nodeWidth, height: nodeHeight,
+        # js: centerY: y + nodeHeight / 2
+      # js: });
+    # js: });
+  # js: });
+
+  make maxRows := Math.max(...columns.map((column) => column.length))
+  yield {
+    # js: positions,
+    # js: width: padding * 2 + columns.length * nodeWidth + Math.max(0, columns.length - 1) * horizontalGap,
+    # js: height: padding * 2 + maxRows * nodeHeight + Math.max(0, maxRows - 1) * verticalGap
+  }
+}
+
+craft makeNode(domain, position, onSelect) {
+  make node := svg("g", {
+    # js: class: "sg-node",
+    # js: tabindex: "0",
+    # js: role: "button",
+    # js: "aria-label": domain.number + ". " + domain.title + ". " + MATURITY_LABELS[domain.maturity],
+    # js: "aria-pressed": "false",
+    # js: "data-id": domain.id,
+    # js: "data-maturity": domain.maturity
+  # js: });
+
+  # js: node.append(svg("rect", {
+    # js: class: "sg-node-surface",
+    # js: x: position.x, y: position.y,
+    # js: width: position.width, height: position.height, rx: 8
+  # js: }));
+
+  make number := svg("text", { class: "sg-node-number", x: position.x + 14, y: position.y + 22 })
+  # js: number.textContent = String(domain.number).padStart(2, "0");
+  # js: node.append(number);
+
+  # js: wrapTitle(domain.title, 30, 3).forEach((line, index) => {
+    make title := svg("text", {
+      # js: class: "sg-node-title",
+      # js: x: position.x + 14,
+      # js: y: position.y + 48 + index * 16
+    # js: });
+    # js: title.textContent = line;
+    # js: node.append(title);
+  # js: });
+
+  make status := svg("text", {
+    # js: class: "sg-node-status",
+    # js: x: position.x + 14,
+    # js: y: position.y + position.height - 13
+  # js: });
+  # js: status.textContent = MATURITY_LABELS[domain.maturity];
+  # js: node.append(status);
+
+  make tooltip := svg("title")
+  # js: tooltip.textContent = domain.title + " — " + MATURITY_LABELS[domain.maturity];
+  # js: node.append(tooltip);
+
+  # js: node.addEventListener("click", () => onSelect(domain.id));
+  # js: node.addEventListener("keydown", (event) => {
+    # js: if (event.key === "Enter" || event.key === " ") {
+      # js: event.preventDefault();
+      # js: onSelect(domain.id);
+    }
+  # js: });
+  yield node
+}
+
+craft addPathList(parent, heading, paths, repository) {
+  make section := html("section", "sg-inspector-section")
+  # js: section.append(html("h4", "", heading));
+  # js: if (paths.length === 0) {
+    # js: section.append(html("p", "sg-muted", "Нет записей."));
+  # js: } else {
+    make list := html("ul", "sg-path-list")
+    # js: for (const path of paths) {
+      make item := html("li")
+      make anchor := html("a", "", path)
+      # js: anchor.href = sourceUrl(repository, path);
+      # js: anchor.target = "_blank";
+      # js: anchor.rel = "noopener noreferrer";
+      # js: item.append(anchor);
+      # js: list.append(item);
+    }
+    # js: section.append(list);
+  }
+  # js: parent.append(section);
+}
+
+craft addRelatedList(parent, heading, domains, onSelect) {
+  make section := html("section", "sg-inspector-section")
+  # js: section.append(html("h4", "", heading));
+  # js: if (domains.length === 0) {
+    # js: section.append(html("p", "sg-muted", "Нет связанных доменов."));
+  # js: } else {
+    make list := html("div", "sg-related-list")
+    # js: for (const domain of domains) {
+      make button := html("button", "sg-related-button",
+        # js: String(domain.number).padStart(2, "0") + "  " + domain.title);
+      # js: button.type = "button";
+      # js: button.addEventListener("click", () => onSelect(domain.id));
+      # js: list.append(button);
+    }
+    # js: section.append(list);
+  }
+  # js: parent.append(section);
+}
+
+craft mountSystemGraph(container, repository) {
+  # js: container.replaceChildren(html("div", "sg-loading", "Загружается архитектурная карта…"));
+
+  # js: try {
+    make response := await fetch("../.architecture/full-system-roadmap.v1.json", {
+      # js: cache: "no-store",
+      # js: headers: { Accept: "application/json" }
+    # js: });
+    # js: if (!response.ok) {
+      # js: throw new Error("Не удалось загрузить дорожную карту (HTTP " + response.status + ").");
+    }
+
+    make roadmap := await response.json()
+    # js: const { domains, byId, depths } = validateRoadmap(roadmap);
+    make layout := makeLayout(domains, depths)
+
+    make frame := html("div", "sg-frame")
+    make header := html("div", "sg-header")
+    make copy := html("div", "sg-header-copy")
+    # js: copy.append(
+      # js: html("div", "sg-eyebrow", "MORA / SYSTEM ATLAS"),
+      # js: html("h2", "", "Архитектура как единая система"),
+      # js: html("p", "", "Зависимости, границы реализации и проверочные доказательства — в одной карте.")
+    # js: );
+    make meta := html("div", "sg-meta")
+    make edgeCount := domains.reduce((sum, domain) => sum + domain.depends_on.length, 0)
+    # js: meta.append(
+      # js: html("span", "sg-meta-value", domains.length + " ДОМЕНОВ"),
+      # js: html("span", "sg-meta-value", edgeCount + " СВЯЗЕЙ"),
+      # js: html("span", "sg-meta-note", "СНИМОК " + (roadmap.updated || "БЕЗ ДАТЫ"))
+    # js: );
+    # js: header.append(copy, meta);
+
+    make maturitySummary := html("div", "sg-maturity-summary")
+    # js: for (const [key, label] of Object.entries(MATURITY_LABELS)) {
+      make count := domains.filter((domain) => domain.maturity === key).length
+      # js: if (!count) continue;
+      make chip := html("span", "sg-maturity-chip sg-maturity-" + key.replaceAll("_", "-"))
+      # js: chip.append(html("b", "", String(count)), document.createTextNode(" " + label));
+      # js: maturitySummary.append(chip);
+    }
+
+    make layoutPanel := html("div", "sg-layout")
+    make diagramPanel := html("div", "sg-diagram-panel")
+    make diagramHeading := html("div", "sg-diagram-heading")
+    # js: diagramHeading.append(
+      # js: html("span", "", "DEPENDENCY FLOW"),
+      # js: html("span", "sg-muted", "Стрелка ведёт от зависимости к использующему домену")
+    # js: );
+
+    make diagramScroll := html("div", "sg-diagram-scroll")
+    make graph := svg("svg", {
+      # js: class: "sg-diagram",
+      # js: width: layout.width,
+      # js: height: layout.height,
+      # js: viewBox: "0 0 " + layout.width + " " + layout.height,
+      # js: role: "group",
+      # js: "aria-label": "Граф зависимостей доменов DAK"
+    # js: });
+    make defs := svg("defs")
+    make marker := svg("marker", {
+      # js: id: "sg-arrow",
+      # js: markerWidth: 8, markerHeight: 8,
+      # js: refX: 6, refY: 3,
+      # js: orient: "auto",
+      # js: markerUnits: "strokeWidth"
+    # js: });
+    # js: marker.append(svg("path", { d: "M0,0 L0,6 L7,3 z", class: "sg-arrow-head" }));
+    # js: defs.append(marker);
+    # js: graph.append(defs);
+
+    make edges := []
+    # js: for (const domain of domains) {
+      make target := layout.positions.get(domain.id)
+      # js: for (const dependencyId of domain.depends_on) {
+        make source := layout.positions.get(dependencyId)
+        make edge := svg("path", {
+          # js: class: "sg-edge",
+          # js: d: "M " + (source.x + source.width) + " " + source.centerY +
+             # js: " C " + (source.x + source.width + 34) + " " + source.centerY +
+             # js: ", " + (target.x - 34) + " " + target.centerY +
+             # js: ", " + target.x + " " + target.centerY,
+          # js: "marker-end": "url(#sg-arrow)",
+          # js: "data-from": dependencyId,
+          # js: "data-to": domain.id
+        # js: });
+        # js: edges.push(edge);
+        # js: graph.append(edge);
+      }
+    }
+
+    make nodeElements := new Map()
+    make inspector := html("aside", "sg-inspector")
+
+    craft collectAncestors(id, result) {
+      # js: for (const dependency of byId.get(id).depends_on) {
+        # js: if (!result.has(dependency)) {
+          # js: result.add(dependency);
+          # js: collectAncestors(dependency, result);
+        }
+      }
+      yield result
+    }
+
+    craft collectDescendants(id, result) {
+      # js: for (const domain of domains) {
+        # js: if (domain.depends_on.includes(id) && !result.has(domain.id)) {
+          # js: result.add(domain.id);
+          # js: collectDescendants(domain.id, result);
+        }
+      }
+      yield result
+    }
+
+    craft selectNode(id) {
+      make related := new Set([id])
+      # js: collectAncestors(id, related);
+      # js: collectDescendants(id, related);
+
+      # js: for (const [nodeId, element] of nodeElements) {
+        make selected := nodeId === id
+        # js: element.classList.toggle("is-selected", selected);
+        # js: element.classList.toggle("is-related", related.has(nodeId));
+        # js: element.classList.toggle("is-dimmed", !related.has(nodeId));
+        # js: element.setAttribute("aria-pressed", String(selected));
+      }
+
+      # js: for (const edge of edges) {
+        make active := related.has(edge.dataset.from) && related.has(edge.dataset.to)
+        # js: edge.classList.toggle("is-active", active);
+      }
+
+      make domain := byId.get(id)
+      # js: inspector.replaceChildren();
+      # js: inspector.append(
+        # js: html("div", "sg-inspector-kicker", "DOMAIN " + String(domain.number).padStart(2, "0")),
+        # js: html("h3", "", domain.title),
+        # js: html("span", "sg-inspector-status sg-maturity-" + domain.maturity.replaceAll("_", "-"),
+          # js: MATURITY_LABELS[domain.maturity]),
+        # js: html("p", "sg-inspector-boundary", domain.current_boundary)
+      # js: );
+
+      make gate := html("section", "sg-next-gate")
+      # js: gate.append(html("h4", "", "NEXT GATE"), html("p", "", domain.next_gate));
+      # js: inspector.append(gate);
+
+      # js: addRelatedList(inspector, "ЗАВИСИТ ОТ",
+        # js: domain.depends_on.map((dependency) => byId.get(dependency)), selectNode);
+      # js: addRelatedList(inspector, "ИСПОЛЬЗУЕТСЯ В",
+        # js: domains.filter((item) => item.depends_on.includes(id)), selectNode);
+      # js: addPathList(inspector, "SOURCE EVIDENCE", domain.current_evidence, repository);
+      # js: addPathList(inspector, "VERIFICATION", domain.verification, repository);
+
+      # js: if (Array.isArray(domain.acceptance) && domain.acceptance.length > 0) {
+        make section := html("section", "sg-inspector-section")
+        # js: section.append(html("h4", "", "КРИТЕРИИ ПРОДВИЖЕНИЯ"));
+        make list := html("ul", "sg-acceptance-list")
+        # js: for (const criterion of domain.acceptance) list.append(html("li", "", criterion));
+        # js: section.append(list);
+        # js: inspector.append(section);
+      }
+    }
+
+    # js: for (const domain of domains) {
+      make node := makeNode(domain, layout.positions.get(domain.id), selectNode)
+      # js: nodeElements.set(domain.id, node);
+      # js: graph.append(node);
+    }
+
+    # js: diagramScroll.append(graph);
+    # js: diagramPanel.append(diagramHeading, diagramScroll);
+    # js: layoutPanel.append(diagramPanel, inspector);
+
+    make footer := html("div", "sg-footer")
+    # js: footer.append(
+      # js: html("span", "", "АРХИТЕКТУРНЫЙ СНИМОК · НЕ LIVE-ТЕЛЕМЕТРИЯ И НЕ ДОКАЗАТЕЛЬСТВО KERNEL SESSION")
+    # js: );
+    make source := html("a", "", "ОТКРЫТЬ ИСХОДНУЮ ДОРОЖНУЮ КАРТУ ↗")
+    # js: source.href = sourceUrl(repository, ".architecture/full-system-roadmap.v1.json");
+    # js: source.target = "_blank";
+    # js: source.rel = "noopener noreferrer";
+    # js: footer.append(source);
+
+    # js: frame.append(
+      # js: header,
+      # js: maturitySummary,
+      # js: layoutPanel,
+      # js: footer,
+      # js: html("p", "sg-hint", "Выбери узел, чтобы подсветить upstream-зависимости и downstream-потребителей, а также открыть исходники и проверки.")
+    # js: );
+    # js: container.replaceChildren(frame);
+    # js: selectNode(domains[0].id);
+  # js: } catch (error) {
+    make panel := html("div", "sg-error")
+    # js: panel.append(
+      # js: html("strong", "", "Системная карта недоступна"),
+      # js: html("p", "", error.message),
+      # js: html("p", "sg-muted", "Проверь .architecture/full-system-roadmap.v1.json и ссылки в depends_on.")
+    # js: );
+    # js: container.replaceChildren(panel);
+  }
+}

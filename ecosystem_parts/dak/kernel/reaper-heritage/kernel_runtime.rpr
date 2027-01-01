@@ -1,0 +1,171 @@
+# Reaper-owned DAK kernel admission contracts.
+# These functions validate descriptors and decisions; they do not load ELF bytes,
+# switch privilege levels, enter ring 0, or execute a syscall.
+
+# ELF image:
+# [schema, format, architecture, abi, entry, code_base, code_size,
+#  data_base, data_size, stack_base, stack_size, privilege].
+# user_limit is supplied separately from trusted kernel process state.
+
+craft kernel_runtime_integer(value) {
+    when kind(value) != "number" { yield false }
+    yield value % 1 == 0
+}
+
+craft kernel_runtime_grants_valid(grants) {
+    when kind(grants) != "list" { yield false }
+    each grant in grants {
+        when kind(grant) != "list" { yield false }
+        when size(grant) != 2 { yield false }
+        when not kernel_runtime_integer(grant[0]) { yield false }
+        when grant[0] <= 0 { yield false }
+        when kind(grant[1]) != "text" { yield false }
+        when size(grant[1]) == 0 { yield false }
+    }
+    yield true
+}
+
+craft kernel_runtime_range_valid(base, byte_count, user_limit) {
+    when not kernel_runtime_integer(base) or
+         not kernel_runtime_integer(byte_count) or
+         not kernel_runtime_integer(user_limit) {
+        yield false
+    }
+    when base <= 0 or byte_count <= 0 or user_limit <= 0 or user_limit > 1073741824 {
+        yield false
+    }
+    when base % 4096 != 0 or byte_count % 4096 != 0 { yield false }
+    when base > user_limit { yield false }
+    yield byte_count <= user_limit - base
+}
+
+craft kernel_runtime_ranges_overlap(left_base, left_size, right_base, right_size) {
+    yield left_base < right_base + right_size and right_base < left_base + left_size
+}
+
+export craft kernel_runtime_image_valid(image, user_limit) {
+    when kind(image) != "list" { yield false }
+    when size(image) != 12 { yield false }
+    when not kernel_runtime_integer(user_limit) { yield false }
+    when user_limit <= 0 or user_limit > 1073741824 { yield false }
+    when kind(image[0]) != "text" or image[0] != "dak.kernel.elf-image.v1" { yield false }
+    when kind(image[1]) != "text" or kind(image[2]) != "text" or kind(image[3]) != "text" {
+        yield false
+    }
+    when not kernel_runtime_integer(image[4]) or
+         not kernel_runtime_integer(image[5]) or
+         not kernel_runtime_integer(image[6]) or
+         not kernel_runtime_integer(image[7]) or
+         not kernel_runtime_integer(image[8]) or
+         not kernel_runtime_integer(image[9]) or
+         not kernel_runtime_integer(image[10]) {
+        yield false
+    }
+    when kind(image[11]) != "text" { yield false }
+    when image[1] != "ELF64" or image[2] != "x86_64" or image[3] != "DABI64" {
+        yield false
+    }
+    when image[11] != "ring3" { yield false }
+    when not kernel_runtime_range_valid(image[5], image[6], user_limit) { yield false }
+    when not kernel_runtime_range_valid(image[7], image[8], user_limit) { yield false }
+    when not kernel_runtime_range_valid(image[9], image[10], user_limit) { yield false }
+    when image[4] < image[5] or image[4] >= image[5] + image[6] { yield false }
+    when kernel_runtime_ranges_overlap(image[5], image[6], image[7], image[8]) {
+        yield false
+    }
+    when kernel_runtime_ranges_overlap(image[5], image[6], image[9], image[10]) {
+        yield false
+    }
+    when kernel_runtime_ranges_overlap(image[7], image[8], image[9], image[10]) {
+        yield false
+    }
+    yield true
+}
+
+export craft kernel_runtime_image_decision(image, user_limit) {
+    when not kernel_runtime_image_valid(image, user_limit) {
+        yield ["DENY", "invalid-or-unsupported-user-image"]
+    }
+    yield ["ADMIT_POLICY_ONLY", "ELF64-x86_64-DABI64-ring3"]
+}
+
+export craft kernel_runtime_syscall_may_block(number) {
+    when not kernel_runtime_integer(number) { yield false }
+    yield number == 1 or number == 2 or number == 3 or number == 4
+}
+
+export craft kernel_runtime_syscall_capability(number) {
+    when number == 1 { yield "vfs.write" }
+    when number == 2 { yield "vfs.read" }
+    when number == 3 { yield "vfs.open" }
+    when number == 4 { yield "vfs.close" }
+    when number == 5 { yield "scheduler.yield" }
+    yield ""
+}
+
+# Request: [number, caller_pid, user_pointer, transfer_length, sequence].
+# user_limit is trusted process state supplied by the kernel, never by the caller.
+# Syscall ids match kernel/src/syscall.c: write=1, read=2, open=3, close=4, yield=5.
+# grants contains [caller_pid, capability] pairs checked again by the kernel ledger.
+export craft kernel_runtime_syscall_admit(request, grants, in_interrupt, last_sequence, user_limit) {
+    when kind(request) != "list" {
+        yield ["DENY", "invalid-syscall-request"]
+    }
+    when size(request) != 5 {
+        yield ["DENY", "invalid-syscall-request"]
+    }
+    when not kernel_runtime_integer(request[0]) or
+         not kernel_runtime_integer(request[1]) or
+         not kernel_runtime_integer(request[2]) or
+         not kernel_runtime_integer(request[3]) or
+         not kernel_runtime_integer(request[4]) {
+        yield ["DENY", "syscall-fields-must-be-integers"]
+    }
+    when not kernel_runtime_integer(last_sequence) or
+         not kernel_runtime_integer(user_limit) {
+        yield ["DENY", "kernel-process-limits-must-be-integers"]
+    }
+    when not kernel_runtime_grants_valid(grants) {
+        yield ["DENY", "invalid-kernel-capability-snapshot"]
+    }
+    when kind(in_interrupt) != "boolean" {
+        yield ["DENY", "invalid-interrupt-state"]
+    }
+    when request[0] < 1 or request[0] > 5 or request[1] <= 0 {
+        yield ["DENY", "unknown-syscall-or-caller"]
+    }
+    when request[4] <= 0 or last_sequence < 0 or last_sequence >= 9007199254740990 {
+        yield ["DENY", "invalid-syscall-sequence"]
+    }
+    when request[4] != last_sequence + 1 {
+        yield ["DENY", "replay-or-sequence-gap"]
+    }
+    when user_limit <= 0 or user_limit > 1073741824 or request[3] < 0 or request[3] > 65536 {
+        yield ["DENY", "invalid-user-transfer-bound"]
+    }
+    when request[0] == 3 and (request[3] < 1 or request[3] > 255) {
+        yield ["DENY", "invalid-open-path-length"]
+    }
+    when request[0] == 4 or request[0] == 5 {
+        when request[3] != 0 { yield ["DENY", "unexpected-syscall-payload"] }
+    }
+    when request[3] == 0 and request[2] != 0 {
+        yield ["DENY", "empty-transfer-must-not-carry-pointer"]
+    }
+    when request[3] > 0 {
+        when request[2] <= 0 or request[2] >= user_limit {
+            yield ["DENY", "user-pointer-outside-address-space"]
+        }
+        when request[3] > user_limit - request[2] {
+            yield ["DENY", "user-transfer-crosses-address-limit"]
+        }
+    }
+    when in_interrupt {
+        yield ["DENY", "syscall-from-interrupt-context"]
+    }
+    make capability := kernel_runtime_syscall_capability(request[0])
+    when capability == "" or not contains(grants, [request[1], capability]) {
+        yield ["DENY", "missing-syscall-capability", capability]
+    }
+    yield ["ALLOW_POLICY_ONLY", capability, request[4]]
+}

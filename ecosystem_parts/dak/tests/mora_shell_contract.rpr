@@ -1,0 +1,27 @@
+import "../mora/shell_contract.rpr" as shell
+
+assert(shell["page_valid"]("files"), "file manager page is available")
+assert(shell["page_valid"]("quick_settings"), "quick settings page is available")
+assert(not shell["page_valid"]("kernel-debugger"), "host desktop does not claim kernel debugger")
+assert(shell["command_decision"]("processes", "inspect-processes", "mora_desktop_session", true, false) == "dispatch-approved-session-service", "process inspection is read-only")
+assert(shell["command_decision"]("session", "shutdown-host", "mora_desktop_session", true, false) == "deny-confirmation", "shutdown requires explicit confirmation")
+assert(shell["command_decision"]("files", "delete-local", "mora_desktop_session", true, false) == "deny-confirmation", "file deletion requires confirmation")
+assert(shell["command_decision"]("network", "forget-network", "mora_desktop_session", true, false) == "deny-confirmation", "network mutation requires confirmation")
+assert(shell["power_action_decision"]("restart-host", "mora_desktop_session", true, true) == "dispatch-explicit-session-action", "confirmed restart reaches the host adapter")
+assert(shell["power_action_decision"]("execute-shell", "mora_desktop_session", true, true) == "deny-unknown-power-action", "arbitrary shell commands are not power actions")
+assert(shell["shell_component_valid"]("system-tray"), "system tray is registered")
+assert(shell["shell_component_valid"]("workspace-overview"), "workspace overview is registered")
+assert(not shell["shell_component_valid"]("unrestricted-root-console"), "unrestricted root console is absent")
+assert(shell["layout_profile_valid"]([1920, 1080, 1, 12, 44, false]), "desktop layout is valid")
+assert(shell["accessibility_profile_valid"]([true, true, false, 1.2, 48]), "accessibility profile is valid")
+assert(not shell["accessibility_profile_valid"]([true, true, false, 1.2, 20]), "small hit target is rejected")
+emit "DAK_MORA_REAPER_SHELL:PASS"
+
+make manifest := shell["shell_manifest"]()
+assert(manifest["schema"] == "vhs.application-shell.v1", "MORA shell manifest schema")
+assert(manifest["layout"] == "operating-system-desktop", "MORA describes a desktop")
+assert(manifest["theme"]["accent"] == "#FFD400", "MORA uses the signal-yellow accent")
+assert(manifest["theme"]["material"] == "restrained-glass-with-opaque-fallback", "MORA preserves a performant opaque fallback")
+assert(size(manifest["navigation"]) == 15, "MORA navigation is complete")
+assert(size(manifest["chrome"]) == 9, "MORA desktop chrome is complete")
+assert(manifest["interaction"]["unknown_actions"] == "deny", "MORA denies unknown shell actions")

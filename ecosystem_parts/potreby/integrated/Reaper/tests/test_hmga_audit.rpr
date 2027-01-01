@@ -1,0 +1,70 @@
+# Converted from Python: integrated/Reaper/tests/test_hmga_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from tools.hmga_audit import HMGA_CONSTANTS, audit_repository
+# class HmgaAuditTests(unittest.TestCase)
+craft HmgaAuditTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / ".github/workflows")["mkdir"](true)
+    make _ := (self["root"] / "docs")["mkdir"]()
+    make _ := (self["root"] / "tests")["mkdir"]()
+    make _ := (self["root"] / ".github/workflows/ci.yml")["write_text"]("name: CI\n", "utf-8")
+    make _ := (self["root"] / "docs/HMGA_V2.0.md")["write_text"]("# HMGA\n", "utf-8")
+    make _ := (self["root"] / "tests/test_sample.py")["write_text"]("# test\n", "utf-8")
+}
+
+craft HmgaAuditTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft HmgaAuditTests__fake_git(self) {
+    make values := {text(["rev-parse", "--show-toplevel"]): [0, str(self["root"])], text(["rev-parse", "--short=12", "HEAD"]): [0, "0123456789ab"], text(["symbolic-ref", "--short", "-q", "HEAD"]): [0, "hmga/test"], text(["status", "--porcelain"]): [0, ""], text(["for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes"]): [0, "main\norigin/main\nhmga/test"], text(["rev-list", "--all", "--count"]): [0, "42"], text(["rev-parse", "--is-shallow-repository"]): [0, "false"]}
+    craft run(command) {
+        # py-assign: code, stdout = values[tuple(command[3:])]
+        vary _tmp_assign := values[tuple(command[slice_range(3, nothing)])]
+        make code := _tmp_assign[0]
+        make stdout := _tmp_assign[1]
+        yield subprocess["CompletedProcess"](command, code, stdout, "")
+    }
+
+    yield run
+}
+
+craft HmgaAuditTests__test_audit_collects_read_only_metadata(self) {
+    # py-with: patch('tools.hmga_audit.subprocess.run', side_effect=self.fake_git())
+    make report := audit_repository(self["root"])
+    make _ := self["assertEqual"](report["head"], "0123456789ab")
+    make _ := self["assertEqual"](report["branch"], "hmga/test")
+    make _ := self["assertTrue"](report["working_tree_clean"])
+    make _ := self["assertFalse"](report["shallow_checkout"])
+    make _ := self["assertEqual"](report["visible_commit_count"], 42)
+    make _ := self["assertEqual"](report["visible_ref_count"], 3)
+    make _ := self["assertEqual"](report["ci_workflows"], [".github/workflows/ci.yml"])
+    make _ := self["assertEqual"](report["test_file_count"], 1)
+    make _ := self["assertTrue"](report["hmga_policy_present"])
+    make _ := self["assertEqual"](report["warnings"], [])
+}
+
+craft HmgaAuditTests__test_missing_contract_items_are_reported(self) {
+    make _ := (self["root"] / "docs/HMGA_V2.0.md")["unlink"]()
+    make _ := (self["root"] / ".github/workflows/ci.yml")["unlink"]()
+    make _ := (self["root"] / "tests/test_sample.py")["unlink"]()
+    # py-with: patch('tools.hmga_audit.subprocess.run', side_effect=self.fake_git())
+    make report := audit_repository(self["root"])
+    make _ := self["assertEqual"](len(report["warnings"]), 3)
+}
+
+craft HmgaAuditTests__test_exact_specification_constants(self) {
+    make _ := self["assertEqual"](HMGA_CONSTANTS, {"N_global": "66666666666666", "N_sub": "6454684531153413", "F_base": "654684676534", "M_mult": "646846453", "R_base": "54654654"})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

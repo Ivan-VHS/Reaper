@@ -1,0 +1,68 @@
+# DIND Visual Forge v2 — end-to-end contract checks.
+import "../src/dind_studio.rpr" as dind
+
+make request := {
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "prompt": "A cinematic dark-fantasy character portrait",
+    "negative_prompt": "deformed hands, extra fingers, text, watermark",
+    "width": 1024,
+    "height": 1024,
+    "steps": 36,
+    "guidance_scale": 6.5,
+    "seed": 9012,
+    "image": "",
+    "mask": "",
+    "control_image": "",
+    "strength": 0.65,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "controlnet_scale": 1.0,
+    "num_images": 1
+}
+make brief := {
+    "prompt": "A dramatic dark-fantasy character portrait with controlled Rembrandt lighting",
+    "style_categories": ["visual_styles", "camera_and_composition", "pbr_render_and_color"],
+    "visual_tags": ["дарк-фэнтези", "рембрандтовский свет", "крупный план", "PBR-текстуры"],
+    "reference_ids": ["character_bible:hero@3"],
+    "identity_mode": "preserve",
+    "identity_permission_ref": ""
+}
+make profile := {
+    "sampler": "dpmpp",
+    "noise_schedule": "karras",
+    "solver": "dpmpp_2m",
+    "cfg_mode": "classifier_free",
+    "cfg_rescale": 0.0,
+    "precision": "fp16",
+    "quantization": "none",
+    "distillation": "none",
+    "latent_decoder": "vae",
+    "tile_size": 512,
+    "tile_overlap": 64,
+    "noise_inversion": false,
+    "cascade_generation": false,
+    "attention_backend": "default"
+}
+make catalog_ref := dind["visual_catalog_reference"]()
+assert(catalog_ref["catalog_id"] == "reaper.visual_catalog.v2", "DIND must reference the Reaper-owned canonical catalog")
+assert(len(catalog_ref["categories"]) == 16, "the full visual taxonomy must be available")
+assert(dind["validate_visual_brief"](brief)[0] == "OK", "valid visual brief must pass")
+assert(dind["validate_visual_pipeline_profile"](profile)[0] == "OK", "valid pipeline profile must pass")
+
+make plan := dind["build_visual_generation_plan"]("film_02", "shot_04", "keyframe", request, brief, profile, "approval_visual_02")
+assert(plan[0] == "PLAN_READY", "visual generation must compile into a DIND plan")
+assert(plan[1]["job"]["provider_id"] == "reaper.imageforge.local.v1", "Reaper ImageForge must remain the inference owner")
+assert(plan[1]["job"]["request"]["body"]["prompt"] != request["prompt"], "visual tags must enter the composed prompt")
+assert(plan[1]["execution_boundary"]["execution_status"] == "HOST_ACTION_REQUIRED", "planning must not claim inference ran")
+assert(plan[1]["automatic_publish"] == false, "generated assets require human approval")
+
+make no_permission := brief
+change no_permission["identity_mode"] := "face_swap"
+assert(dind["validate_visual_brief"](no_permission)[0] == "ERR", "face replacement must fail closed without permission")
+
+make invalid_profile := profile
+change invalid_profile["quantization"] := "int2"
+assert(dind["validate_visual_pipeline_profile"](invalid_profile)[0] == "ERR", "unsupported quantization must fail closed")
+
+emit "DIND_VISUAL_FORGE_V2_OK"

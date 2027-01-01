@@ -1,0 +1,386 @@
+# Converted from Python: tools/ventusample_pack_audit.py
+# Target language: Reaper (.rpr)
+
+# Validate and compare VentuSample pack manifests without opening media files.
+#
+# The audit uses the manifest's bounded numeric metadata. It never reads,
+# modifies, uploads or attempts to play the referenced assets.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from collections.abc import Mapping
+# py-import: from pathlib import PurePosixPath
+# py-import: from typing import Any
+make VENTUSAMPLE_PACK_SCHEMA := "ventusample.pack.v1"
+make VENTUSAMPLE_PACK_V3_SCHEMA := "ventusample.pack.v3"
+make VENTUSAMPLE_PACK_COMPARISON_SCHEMA := "ventusample.pack-comparison.v1"
+make MAX_PACK_FILES := 256
+make _TOP_LEVEL_FIELDS := ["schema", "generator", "audio_format", "parameters", "source_sample", "files"]
+make _PARAMETER_FIELDS := ["style", "target", "bpm", "key", "scale", "bars", "variations", "swing_percent", "density_percent", "grit_percent", "saturation_percent", "stereo_percent", "high_pass_hz", "low_pass_hz", "snare_offset_ms", "bus_compression_ratio", "triplet_rolls", "micro_humanize", "vinyl_dust", "seed", "sample_rate", "sampler", "timbre", "source_mix_percent", "source_pitch_semitones"]
+make _FILE_FIELDS := ["file", "peak", "rms", "crest_db", "variation"]
+make _STYLES := ["Boom Bap", "East Coast", "Harlem Dip-Trap", "G-Unit", "Modern Trap", "Atlanta Trap", "UK Drill", "UK Grime", "Memphis", "Jazz Rap", "G-Funk", "Boom Trap", "Cripple Trill", "Billionaire Golden Era"]
+make _TARGETS := ["Full Loop", "Melody", "Drums", "Bass", "One-Shot Kit"]
+make _KEYS := ["C", "Csharp", "D", "Dsharp", "E", "F", "Fsharp", "G", "Gsharp", "A", "Asharp", "B"]
+make _SCALES := ["Natural Minor", "Harmonic Minor", "Dorian", "Phrygian", "Major", "Minor Pentatonic"]
+make _SAMPLERS := ["Clean", "MPC 2500", "MPC 3000XL", "MPC 5000"]
+make _TIMBRES := ["Keys", "Bell", "Pluck", "Organ", "Brass", "Strings", "Procedural"]
+make _SAMPLE_RATES := [22050, 44100, 48000, 96000]
+craft _integer(value, name, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise TypeError(f'{name} must be a whole number')
+    }
+    if (not ((minimum <= value) and (value <= maximum))) {
+        # py-stmt: raise ValueError(f'{name} must be between {minimum} and {maximum}')
+    }
+    yield value
+}
+
+craft _real(value, name, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{name} must be a real number')
+    }
+    make result := float(value)
+    if ((not math["isfinite"](result)) or (not ((minimum <= result) and (result <= maximum)))) {
+        # py-stmt: raise ValueError(f'{name} must be finite and between {minimum} and {maximum}')
+    }
+    yield result
+}
+
+craft _choice(value, name, options) {
+    if ((not isinstance(value, str)) or (not (value in options))) {
+        # py-stmt: raise ValueError(f'{name} must be one of the supported VentuSample values')
+    }
+    yield value
+}
+
+craft _safe_filename(value, name) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 255)) {
+        # py-stmt: raise ValueError(f'{name} must be non-empty filename text of at most 255 characters')
+    }
+    if ((value in [".", ".."]) or ("/" in value) or ("\\" in value) or (PurePosixPath(value)["name"] != value)) {
+        # py-stmt: raise ValueError(f'{name} must be a simple relative filename, not a path')
+    }
+    if any("(ord(character) < 32 for character in value)") {
+        # py-stmt: raise ValueError(f'{name} cannot contain control characters')
+    }
+    yield value
+}
+
+craft _canonicalize_v3_pack(pack) {
+    # Validate the v3 export contract, then project stable fields into audit v1 metrics.
+    make required_top := _TOP_LEVEL_FIELDS
+    make optional_top := ["measurement_basis", "loudness_standard", "mastering_algorithm", "mastering_options", "stochastic_enabled", "stochastic_intensity_percent", "stochastic_trigger_mode", "living_enhancement", "procedural_instrument", "instrument_engine", "production_quality_profile"]
+    make keys := set(pack)
+    make missing := (required_top - keys)
+    make extra := ((keys - required_top) - optional_top)
+    if (missing or extra) {
+        # py-stmt: raise ValueError(f'VentuSample v3 fields are invalid; missing={sorted(missing)}, extra={sorted(extra)}')
+    }
+    if (pack["get"]("schema") != VENTUSAMPLE_PACK_V3_SCHEMA) {
+        # py-stmt: raise ValueError(f'VentuSample pack schema must be {VENTUSAMPLE_PACK_V3_SCHEMA}')
+    }
+    make audio_formats := {"wav_pcm16_stereo": ["pcm16", 16], "wav_pcm24_stereo": ["pcm24", 24], "wav_float32_stereo": ["float32", 32]}
+    make audio_format := pack["get"]("audio_format")
+    if (not (audio_format in audio_formats)) {
+        # py-stmt: raise ValueError('VentuSample v3 audio_format must describe PCM16, PCM24 or Float32 stereo WAV')
+    }
+    # py-assign: expected_format, expected_depth = audio_formats[audio_format]
+    vary _tmp_assign := audio_formats[audio_format]
+    make expected_format := _tmp_assign[0]
+    make expected_depth := _tmp_assign[1]
+    make parameters := pack["get"]("parameters")
+    if (not isinstance(parameters, Mapping)) {
+        # py-stmt: raise TypeError('VentuSample v3 parameters must be an object')
+    }
+    make required_parameters := bin_op("BitOr", _PARAMETER_FIELDS, ["source_chop_steps", "musical_key", "mode_family", "export_sample_format", "tpdf_dither", "mastering_enabled", "mastering_oversampling", "studio_maximum_quality_enabled"])
+    if (set(parameters) != required_parameters) {
+        # py-stmt: raise ValueError('VentuSample v3 parameters must contain the complete versioned parameter snapshot')
+    }
+    if (parameters["get"]("export_sample_format") != expected_format) {
+        # py-stmt: raise ValueError('VentuSample v3 audio_format and export_sample_format must agree')
+    }
+    if (not isinstance(parameters["get"]("tpdf_dither"), bool)) {
+        # py-stmt: raise TypeError('VentuSample v3 parameters.tpdf_dither must be boolean')
+    }
+    if (not isinstance(parameters["get"]("mastering_enabled"), bool)) {
+        # py-stmt: raise TypeError('VentuSample v3 parameters.mastering_enabled must be boolean')
+    }
+    if (not isinstance(parameters["get"]("studio_maximum_quality_enabled"), bool)) {
+        # py-stmt: raise TypeError('VentuSample v3 parameters.studio_maximum_quality_enabled must be boolean')
+    }
+    make _ := _integer(parameters["get"]("mastering_oversampling"), "parameters.mastering_oversampling", 2, 8)
+    if (not (parameters["mastering_oversampling"] in [2, 4, 8])) {
+        # py-stmt: raise ValueError('parameters.mastering_oversampling must be 2, 4 or 8')
+    }
+    make _ := _integer(parameters["get"]("source_chop_steps"), "parameters.source_chop_steps", 4, 32)
+    if (not (parameters["source_chop_steps"] in [4, 8, 16, 32])) {
+        # py-stmt: raise ValueError('parameters.source_chop_steps must be 4, 8, 16 or 32')
+    }
+    if ((not isinstance(parameters["get"]("musical_key"), str)) or (not isinstance(parameters["get"]("mode_family"), str))) {
+        # py-stmt: raise TypeError('VentuSample v3 tonal metadata must be strings')
+    }
+    make sample_rate := _integer(parameters["get"]("sample_rate"), "parameters.sample_rate", 22050, 96000)
+    if (not (sample_rate in _SAMPLE_RATES)) {
+        # py-stmt: raise ValueError('parameters.sample_rate must be one of 22050, 44100, 48000 or 96000')
+    }
+    make production_profile := pack["get"]("production_quality_profile")
+    if (production_profile != nothing) {
+        if (not isinstance(production_profile, Mapping)) {
+            # py-stmt: raise TypeError('VentuSample v3 production_quality_profile must be an object')
+        }
+        if (production_profile["get"]("id") != "ventu.maximum-studio-quality.v1") {
+            # py-stmt: raise ValueError('VentuSample v3 production quality profile id is unsupported')
+        }
+        if (production_profile["get"]("enabled") != true) {
+            # py-stmt: raise ValueError('VentuSample v3 production quality profile must be enabled')
+        }
+        if (production_profile["get"]("quality_audit") != "automatic-remediation-and-remeasurement") {
+            # py-stmt: raise ValueError('VentuSample v3 production profile must use automatic remediation')
+        }
+        if (production_profile["get"]("release_gate") != "pass-or-blocked") {
+            # py-stmt: raise ValueError('VentuSample v3 release gate must be binary')
+        }
+        if (production_profile["get"]("human_review") != false) {
+            # py-stmt: raise ValueError('VentuSample v3 cannot enable human review')
+        }
+        if (not isinstance(production_profile["get"]("deterministic"), bool)) {
+            # py-stmt: raise TypeError('VentuSample v3 deterministic flag must be boolean')
+        }
+    }
+    make files := pack["get"]("files")
+    if ((not isinstance(files, list)) or (not ((1 <= len(files)) and (len(files) <= MAX_PACK_FILES)))) {
+        # py-stmt: raise ValueError(f'VentuSample v3 files must contain 1..{MAX_PACK_FILES} records')
+    }
+    each _item in enumerate(files) {
+        if (not isinstance(item, Mapping)) {
+            # py-stmt: raise TypeError(f'VentuSample v3 files[{index}] must be an object')
+        }
+        each field in ["file", "peak", "rms", "crest_db", "variation", "sample_rate", "sample_format", "bit_depth", "true_peak_dbtp", "signal_quality", "automatic_remediation"] {
+            if (not (field in item)) {
+                # py-stmt: raise ValueError(f'VentuSample v3 files[{index}] is missing {field}')
+            }
+        }
+        make _ := _safe_filename(item["file"], "VentuSample v3 files[" ++ text(index) ++ "].file")
+        if (not item["file"]["lower"]()["endswith"](".wav")) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}].file must use the .wav extension')
+        }
+        make file_rate := _integer(item["sample_rate"], "files[" ++ text(index) ++ "].sample_rate", 22050, 96000)
+        if (file_rate != sample_rate) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}].sample_rate must match the render sample rate')
+        }
+        if (item["sample_format"] != expected_format) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}].sample_format must match the pack format')
+        }
+        if (_integer(item["bit_depth"], "files[" ++ text(index) ++ "].bit_depth", 16, 32) != expected_depth) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}].bit_depth must match the pack format')
+        }
+        make _ := _real(item["true_peak_dbtp"], "files[" ++ text(index) ++ "].true_peak_dbtp", (-300.0), 100.0)
+        if ((expected_format == "float32") and (item["get"]("dither", "off") != "off")) {
+            # py-stmt: raise ValueError('Float32 WAV exports must not apply integer PCM dither')
+        }
+        if (not (item["get"]("dither", "off") in ["off", "tpdf"])) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}].dither is invalid')
+        }
+        make quality := item["signal_quality"]
+        if (not isinstance(quality, Mapping)) {
+            # py-stmt: raise TypeError(f'VentuSample v3 files[{index}].signal_quality must be an object')
+        }
+        each field in ["valid", "passed", "converged", "technical_score", "grade", "issues"] {
+            if (not (field in quality)) {
+                # py-stmt: raise ValueError(f'VentuSample v3 files[{index}].signal_quality is missing {field}')
+            }
+        }
+        if ((quality["get"]("valid") != true) or (quality["get"]("passed") != true) or (quality["get"]("converged") != true)) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}] was not automatically quality-converged')
+        }
+        make _ := _integer(quality["get"]("technical_score"), "files[" ++ text(index) ++ "].signal_quality.technical_score", 75, 100)
+        if ((not isinstance(quality["get"]("grade"), str)) or (not quality["grade"])) {
+            # py-stmt: raise TypeError(f'VentuSample v3 files[{index}].signal_quality.grade must be text')
+        }
+        make issues := quality["get"]("issues")
+        if (not isinstance(issues, list)) {
+            # py-stmt: raise TypeError(f'VentuSample v3 files[{index}].signal_quality.issues must be an array')
+        }
+        each _item in enumerate(issues) {
+            if (not isinstance(issue, Mapping)) {
+                # py-stmt: raise TypeError(f'VentuSample v3 files[{index}].signal_quality.issues[{issue_index}] must be an object')
+            }
+            if (issue["get"]("severity") in ["Warning", "Error"]) {
+                # py-stmt: raise ValueError(f'VentuSample v3 files[{index}] contains an unresolved quality warning/error')
+            }
+        }
+        make remediation := item["automatic_remediation"]
+        if ((not isinstance(remediation, Mapping)) or (remediation["get"]("status") != "converged")) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}] automatic remediation did not converge')
+        }
+        make _ := _integer(remediation["get"]("passes"), "files[" ++ text(index) ++ "].automatic_remediation.passes", 0, 4)
+        make actions := remediation["get"]("actions")
+        if ((not isinstance(actions, list)) or any("(not isinstance(action, str) or not action for action in actions)")) {
+            # py-stmt: raise ValueError(f'VentuSample v3 files[{index}] automatic remediation actions are invalid')
+        }
+    }
+    make core_parameters := "{name: parameters[name] for name in _PARAMETER_FIELDS}"
+    make core_files := "[{name: item[name] for name in _FILE_FIELDS} for item in files]"
+    yield {"schema": VENTUSAMPLE_PACK_SCHEMA, "generator": pack["generator"], "audio_format": "wav_pcm16_stereo", "parameters": core_parameters, "source_sample": pack["source_sample"], "files": core_files}
+}
+
+craft _validate_pack(pack) {
+    make label := "VentuSample pack"
+    if (isinstance(pack, Mapping) and (pack["get"]("schema") == VENTUSAMPLE_PACK_V3_SCHEMA)) {
+        change pack := _canonicalize_v3_pack(pack)
+    }
+    if (not isinstance(pack, Mapping)) {
+        # py-stmt: raise TypeError(f'{label} must be a JSON object')
+    }
+    make keys := set(pack)
+    make missing := (_TOP_LEVEL_FIELDS - keys)
+    make extra := (keys - _TOP_LEVEL_FIELDS)
+    if (missing or extra) {
+        # py-stmt: raise ValueError(f'{label} fields are invalid; missing={sorted(missing)}, extra={sorted(extra)}')
+    }
+    if (pack["get"]("schema") != VENTUSAMPLE_PACK_SCHEMA) {
+        # py-stmt: raise ValueError(f'{label}.schema must be {VENTUSAMPLE_PACK_SCHEMA}')
+    }
+    make generator := pack["get"]("generator")
+    if ((not isinstance(generator, str)) or (not generator["strip"]()) or (len(generator) > 128)) {
+        # py-stmt: raise ValueError(f'{label}.generator must be non-empty text of at most 128 characters')
+    }
+    if (pack["get"]("audio_format") != "wav_pcm16_stereo") {
+        # py-stmt: raise ValueError(f'{label}.audio_format must be wav_pcm16_stereo')
+    }
+    make source_sample := pack["get"]("source_sample")
+    if ((not isinstance(source_sample, str)) or (len(source_sample) > 255)) {
+        # py-stmt: raise ValueError(f'{label}.source_sample must be text of at most 255 characters')
+    }
+    if (source_sample and (("/" in source_sample) or ("\\" in source_sample) or (source_sample in [".", ".."]))) {
+        # py-stmt: raise ValueError(f'{label}.source_sample must contain a filename, not a local path')
+    }
+    make parameters := pack["get"]("parameters")
+    if (not isinstance(parameters, Mapping)) {
+        # py-stmt: raise TypeError(f'{label}.parameters must be an object')
+    }
+    make parameter_keys := set(parameters)
+    make missing_parameters := (_PARAMETER_FIELDS - parameter_keys)
+    make extra_parameters := (parameter_keys - _PARAMETER_FIELDS)
+    if (missing_parameters or extra_parameters) {
+        # py-stmt: raise ValueError(f'{label}.parameters fields are invalid; missing={sorted(missing_parameters)}, extra={sorted(extra_parameters)}')
+    }
+    make style := _choice(parameters["style"], "parameters.style", _STYLES)
+    make target := _choice(parameters["target"], "parameters.target", _TARGETS)
+    make key := _choice(parameters["key"], "parameters.key", _KEYS)
+    make scale := _choice(parameters["scale"], "parameters.scale", _SCALES)
+    make sampler := _choice(parameters["sampler"], "parameters.sampler", _SAMPLERS)
+    make timbre := _choice(parameters["timbre"], "parameters.timbre", _TIMBRES)
+    make bpm := _integer(parameters["bpm"], "parameters.bpm", 60, 190)
+    make bars := _integer(parameters["bars"], "parameters.bars", 1, 16)
+    make variations := _integer(parameters["variations"], "parameters.variations", 1, 32)
+    make swing := _integer(parameters["swing_percent"], "parameters.swing_percent", 50, 68)
+    make density := _integer(parameters["density_percent"], "parameters.density_percent", 0, 100)
+    make grit := _integer(parameters["grit_percent"], "parameters.grit_percent", 0, 100)
+    make saturation := _integer(parameters["saturation_percent"], "parameters.saturation_percent", 0, 100)
+    make stereo := _integer(parameters["stereo_percent"], "parameters.stereo_percent", 0, 100)
+    make high_pass := _integer(parameters["high_pass_hz"], "parameters.high_pass_hz", 20, 300)
+    make low_pass := _integer(parameters["low_pass_hz"], "parameters.low_pass_hz", 2000, 20000)
+    make snare_offset := _integer(parameters["snare_offset_ms"], "parameters.snare_offset_ms", (-30), 30)
+    make compression := _real(parameters["bus_compression_ratio"], "parameters.bus_compression_ratio", 1.0, 12.0)
+    make seed := _integer(parameters["seed"], "parameters.seed", 0, 2147483647)
+    make sample_rate := _integer(parameters["sample_rate"], "parameters.sample_rate", 22050, 96000)
+    if (not (sample_rate in _SAMPLE_RATES)) {
+        # py-stmt: raise ValueError('parameters.sample_rate must be one of 22050, 44100, 48000 or 96000')
+    }
+    if ((high_pass >= low_pass) or (low_pass >= (0.49 * sample_rate))) {
+        # py-stmt: raise ValueError('filter bounds must satisfy high_pass_hz < low_pass_hz < 0.49 * sample_rate')
+    }
+    make source_mix := _integer(parameters["source_mix_percent"], "parameters.source_mix_percent", 0, 100)
+    make source_pitch := _integer(parameters["source_pitch_semitones"], "parameters.source_pitch_semitones", (-12), 12)
+    each name in ["triplet_rolls", "micro_humanize", "vinyl_dust"] {
+        if (not isinstance(parameters[name], bool)) {
+            # py-stmt: raise TypeError(f'parameters.{name} must be boolean')
+        }
+    }
+    make files := pack["get"]("files")
+    if ((not isinstance(files, list)) or (not ((1 <= len(files)) and (len(files) <= MAX_PACK_FILES)))) {
+        # py-stmt: raise ValueError(f'{label}.files must contain 1..{MAX_PACK_FILES} audio records')
+    }
+    make filenames := set()
+    make peaks := []
+    make rms_values := []
+    make crest_values := []
+    make seen_variations := set()
+    make variation_counts := "{number: 0 for number in range(1, variations + 1)}"
+    make files_per_variation := pick((target == "One-Shot Kit"), 8, 1)
+    make expected_count := (variations * files_per_variation)
+    if (len(files) != expected_count) {
+        # py-stmt: raise ValueError(f'{label}.files must contain exactly {expected_count} records for {variations} variation(s) of {target}')
+    }
+    each _item in enumerate(files) {
+        if (not isinstance(item, Mapping)) {
+            # py-stmt: raise TypeError(f'{label}.files[{index}] must be an object')
+        }
+        if (set(item) != _FILE_FIELDS) {
+            # py-stmt: raise ValueError(f'{label}.files[{index}] must contain exactly {sorted(_FILE_FIELDS)}')
+        }
+        make filename := _safe_filename(item["file"], text(label) ++ ".files[" ++ text(index) ++ "].file")
+        if (not filename["lower"]()["endswith"](".wav")) {
+            # py-stmt: raise ValueError(f'{label}.files[{index}].file must use the .wav extension')
+        }
+        make marker := filename["casefold"]()
+        if (marker in filenames) {
+            # py-stmt: raise ValueError(f'{label}.files contains duplicate filename: {filename}')
+        }
+        make _ := filenames["add"](marker)
+        make _ := peaks["append"](_real(item["peak"], text(label) ++ ".files[" ++ text(index) ++ "].peak", 0.0, 1.0))
+        make _ := rms_values["append"](_real(item["rms"], text(label) ++ ".files[" ++ text(index) ++ "].rms", 0.0, 1.0))
+        make _ := crest_values["append"](_real(item["crest_db"], text(label) ++ ".files[" ++ text(index) ++ "].crest_db", 0.0, 100.0))
+        make variation := _integer(item["variation"], text(label) ++ ".files[" ++ text(index) ++ "].variation", 1, variations)
+        make _ := seen_variations["add"](variation)
+        # py-aug: variation_counts[variation] += 1
+    }
+    if (seen_variations != set(range(1, (variations + 1)))) {
+        # py-stmt: raise ValueError(f'{label}.files must contain every declared variation')
+    }
+    if any("(count != files_per_variation for count in variation_counts.values())") {
+        # py-stmt: raise ValueError(f'{label}.files must contain exactly {files_per_variation} file(s) per variation')
+    }
+    make mean := "lambda values: math.fsum(values) / len(values)"
+    make metrics := {"bpm_normalized": (bpm / 190.0), "bars_normalized": (bars / 16.0), "variations_normalized": (variations / 32.0), "swing_normalized": ((swing - 50.0) / 18.0), "density_normalized": (density / 100.0), "grit_normalized": (grit / 100.0), "saturation_normalized": (saturation / 100.0), "stereo_normalized": (stereo / 100.0), "high_pass_normalized": ((high_pass - 20.0) / 280.0), "low_pass_normalized": ((low_pass - 2000.0) / 18000.0), "snare_offset_normalized": ((snare_offset + 30.0) / 60.0), "compression_normalized": ((compression - 1.0) / 11.0), "triplet_rolls_enabled": float(parameters["triplet_rolls"]), "micro_humanize_enabled": float(parameters["micro_humanize"]), "vinyl_dust_enabled": float(parameters["vinyl_dust"]), "sample_rate_normalized": (sample_rate / 96000.0), "source_mix_normalized": (source_mix / 100.0), "source_pitch_normalized": ((source_pitch + 12.0) / 24.0), "mean_peak": mean(peaks), "max_peak": max(peaks), "mean_rms": mean(rms_values), "mean_crest_normalized": (mean(crest_values) / 100.0)}
+    make metadata := {"generator": generator, "style": style, "target": target, "bpm": bpm, "key": key, "scale": scale, "bars": bars, "variations": variations, "seed": seed, "sample_rate": sample_rate, "sampler": sampler, "timbre": timbre, "source_sample": source_sample, "file_count": len(files), "source_sample_present": bool(source_sample)}
+    yield [metrics, metadata]
+}
+
+craft ventusample_metrics(pack) {
+    # Validate a complete VentuSample pack manifest and return normalized metrics.
+    # py-assign: metrics, _ = _validate_pack(pack)
+    vary _tmp_assign := _validate_pack(pack)
+    make metrics := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    yield dict(sorted(metrics["items"]()))
+}
+
+craft compare_ventusample_packs(reference, candidate) {
+    # Compare two validated pack manifests; no WAV asset is opened or altered.
+    # py-assign: left, left_meta = _validate_pack(reference)
+    vary _tmp_assign := _validate_pack(reference)
+    make left := _tmp_assign[0]
+    make left_meta := _tmp_assign[1]
+    # py-assign: right, right_meta = _validate_pack(candidate)
+    change _tmp_assign := _validate_pack(candidate)
+    make right := _tmp_assign[0]
+    make right_meta := _tmp_assign[1]
+    if (left["keys"]() != right["keys"]()) {
+        # py-stmt: raise ValueError('VentuSample metric dimensions differ; refusing implicit alignment')
+    }
+    make dimensions := list(sorted(left))
+    make reference_values := "[left[name] for name in dimensions]"
+    make candidate_values := "[right[name] for name in dimensions]"
+    make python_distance := math["sqrt"](math["fsum"]("((right[name] - left[name]) ** 2 for name in dimensions)"))
+    make distance := python_distance
+    make distance_backend := "python"
+    make components := "{name: {'reference': left[name], 'candidate': right[name], 'difference': right[name] - left[name]} for name in dimensions}"
+    make result := {"schema": VENTUSAMPLE_PACK_COMPARISON_SCHEMA, "mode": "read_only", "reference": left_meta, "candidate": right_meta, "same_style": (left_meta["style"] == right_meta["style"]), "same_target": (left_meta["target"] == right_meta["target"]), "same_key_and_scale": ((left_meta["key"] == right_meta["key"]) and (left_meta["scale"] == right_meta["scale"])), "same_sampler": (left_meta["sampler"] == right_meta["sampler"]), "same_timbre": (left_meta["timbre"] == right_meta["timbre"]), "same_seed": (left_meta["seed"] == right_meta["seed"]), "dimensions": dimensions, "dimension_count": len(dimensions), "euclidean_distance": distance, "python_euclidean_distance": python_distance, "distance_backend": distance_backend, "components": components}
+    make canonical := json["dumps"](result, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-assign: result['report_sha256'] = hashlib.sha256(canonical).hexdigest()
+    change _tmp_assign := hashlib["sha256"](canonical)["hexdigest"]()
+    yield result
+}

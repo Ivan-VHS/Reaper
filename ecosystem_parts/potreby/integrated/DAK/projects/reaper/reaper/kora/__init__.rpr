@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/kora/__init__.py
+# Target language: Reaper (.rpr)
+
+# Kora utility runtime.
+# py-import: from .plugins import KoraPluginManager
+# py-import: from . import runtime
+make __all__ := ["KoraPluginManager", "runtime"]

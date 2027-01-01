@@ -1,0 +1,215 @@
+# Converted from Python: tools/lco_sonify.py
+# Target language: Reaper (.rpr)
+
+# Deterministic offline sonification of non-identifying LCO time series.
+#
+# This produces an audio representation for review, never a substitute for the
+# source measurements or a claim that the generated waveform is the signal.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import tempfile
+# py-import: import wave
+# py-import: from datetime import datetime
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "ventusample.lco-sonification.v1"
+make BLOCKED_KEYS := ["patient_id", "person_id", "subject_name", "full_name", "latitude", "longitude", "gps", "coordinates"]
+make QUALITY := ["valid", "qualified", "invalid", "stale", "unknown", "not_measured"]
+# class SonificationError(ValueError)
+# Invalid time-series input or output profile.
+craft _canonical(value) {
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+}
+
+craft _privacy_check(value) {
+    if isinstance(value, dict) {
+        each _item in value["items"]() {
+            if (str(key)["lower"]() in BLOCKED_KEYS) {
+                # py-stmt: raise SonificationError('personal identifiers and precise geolocation are not accepted')
+            }
+            make _ := _privacy_check(item)
+        }
+    } else {
+        if isinstance(value, list) {
+            each item in value {
+                make _ := _privacy_check(item)
+            }
+        }
+    }
+}
+
+craft _timestamp(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise SonificationError('observed_at must be ISO-8601 text')
+    }
+    # py-try
+    make parsed := datetime["fromisoformat"](pick(value["endswith"]("Z"), (value[slice_range(0, (-1))] + "+00:00"), value))
+    # py-except ValueError
+    # py-stmt: raise SonificationError('observed_at must be ISO-8601') from error
+    if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+        # py-stmt: raise SonificationError('observed_at must include timezone')
+    }
+    yield parsed
+}
+
+craft _write_atomic(destination, content) {
+    change destination := destination["expanduser"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    # py-assign: fd, name = tempfile.mkstemp(prefix=destination.name + '.', dir=destination.parent)
+    vary _tmp_assign := tempfile["mkstemp"]((destination["name"] + "."), destination["parent"])
+    make fd := _tmp_assign[0]
+    make name := _tmp_assign[1]
+    make temp := Path(name)
+    # py-try
+    # py-with: os.fdopen(fd, 'wb')
+    make _ := output["write"](content)
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    make _ := os["replace"](temp, destination)
+    # py-finally
+    make _ := temp["unlink"](true)
+}
+
+craft sonify(payload, output_path) {
+    if ((not isinstance(payload, dict)) or (payload["get"]("schema") != "lco-sonification-series.v1")) {
+        # py-stmt: raise SonificationError('unsupported input schema')
+    }
+    make _ := _privacy_check(payload)
+    if (not (sample_rate in range(8000, 48001))) {
+        # py-stmt: raise SonificationError('sample_rate must be 8000..48000')
+    }
+    if (isinstance(point_duration_ms, bool) or (not isinstance(point_duration_ms, int)) or (not ((20 <= point_duration_ms) and (point_duration_ms <= 1000)))) {
+        # py-stmt: raise SonificationError('point_duration_ms must be 20..1000')
+    }
+    if ((not math["isfinite"](min_frequency_hz)) or (not math["isfinite"](max_frequency_hz)) or (not ((20 <= min_frequency_hz) and (min_frequency_hz < max_frequency_hz) and (max_frequency_hz < (sample_rate / 2))))) {
+        # py-stmt: raise SonificationError('frequency range must be valid and below Nyquist')
+    }
+    if ((not math["isfinite"](amplitude)) or (not ((0 < amplitude) and (amplitude <= 0.5)))) {
+        # py-stmt: raise SonificationError('amplitude must be in (0, 0.5]')
+    }
+    make domain := payload["get"]("domain")
+    if (not (domain in ["climate", "thermal", "water", "phase_transition", "material_integrity", "low_light", "infrared", "environmental_acoustics", "cell_growth", "organism_population", "ecological_population", "cryogenic_equipment"])) {
+        # py-stmt: raise SonificationError('unsupported LCO domain')
+    }
+    make metric := payload["get"]("metric")
+    make unit := payload["get"]("unit")
+    if ((not isinstance(metric, str)) or (not metric["strip"]()) or (len(metric) > 128)) {
+        # py-stmt: raise SonificationError('metric must be bounded text')
+    }
+    if ((not isinstance(unit, str)) or (not unit["strip"]()) or (len(unit) > 64)) {
+        # py-stmt: raise SonificationError('unit must be bounded text')
+    }
+    make points := payload["get"]("points")
+    if ((not isinstance(points, list)) or (not ((1 <= len(points)) and (len(points) <= 4096)))) {
+        # py-stmt: raise SonificationError('points must contain 1..4096 observations')
+    }
+    if ((len(points) * point_duration_ms) > 300000) {
+        # py-stmt: raise SonificationError('sonification duration exceeds five minutes')
+    }
+    make normalized := []
+    vary previous := nothing
+    make values := []
+    each _item in enumerate(points) {
+        if ((not isinstance(point, dict)) or (set(point) != ["observed_at", "value", "quality"])) {
+            # py-stmt: raise SonificationError(f'point {index} has missing or unknown fields')
+        }
+        make timestamp := _timestamp(point["observed_at"])
+        if ((previous != nothing) and (timestamp < previous)) {
+            # py-stmt: raise SonificationError('points must be ordered by event time')
+        }
+        change previous := timestamp
+        make quality := point["quality"]
+        if (not (quality in QUALITY)) {
+            # py-stmt: raise SonificationError(f'point {index} has unsupported quality')
+        }
+        vary value := point["value"]
+        if (value != nothing) {
+            if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](float(value)))) {
+                # py-stmt: raise SonificationError(f'point {index} value must be finite numeric data or null')
+            }
+            change value := float(value)
+        }
+        make _ := normalized["append"]({"observed_at": timestamp["isoformat"](), "value": value, "quality": quality})
+        if ((value != nothing) and (quality in ["valid", "qualified"])) {
+            make _ := values["append"](value)
+        }
+    }
+    if (not values) {
+        # py-stmt: raise SonificationError('at least one valid or qualified numeric observation is required')
+    }
+    # py-assign: low, high = (min(values), max(values))
+    vary _tmp_assign := [min(values), max(values)]
+    make low := _tmp_assign[0]
+    make high := _tmp_assign[1]
+    make frame_count := int(((sample_rate * point_duration_ms) / 1000))
+    make output := bytearray()
+    vary peak := 0
+    each item in normalized {
+        vary value := item["value"]
+        make audible := ((value != nothing) and (item["quality"] in ["valid", "qualified"]))
+        if (not audible) {
+            make _ := output["extend"](bytes((2 * frame_count)))
+            continue
+        }
+        make ratio := pick((high == low), 0.5, ((value - low) / (high - low)))
+        make frequency := (min_frequency_hz + (ratio * (max_frequency_hz - min_frequency_hz)))
+        each sample_index in range(frame_count) {
+            make edge := min(1.0, (sample_index / max(1, int((sample_rate * 0.005)))), (((frame_count - 1) - sample_index) / max(1, int((sample_rate * 0.005)))))
+            make envelope := max(0.0, edge)
+            make sample := int((max((-1.0), min(1.0, ((amplitude * envelope) * math["sin"](((((2.0 * math["pi"]) * frequency) * sample_index) / sample_rate))))) * 32767))
+            change peak := max(peak, abs(sample))
+            make _ := output["extend"](int(sample)["to_bytes"](2, "little", true))
+        }
+    }
+    change output_path := Path(output_path)
+    make _ := output_path["parent"]["mkdir"](true, true)
+    # py-assign: fd, name = tempfile.mkstemp(prefix=output_path.name + '.', dir=output_path.parent)
+    change _tmp_assign := tempfile["mkstemp"]((output_path["name"] + "."), output_path["parent"])
+    make fd := _tmp_assign[0]
+    make name := _tmp_assign[1]
+    make temp := Path(name)
+    # py-try
+    # py-with: os.fdopen(fd, 'wb')
+    # py-with: wave.open(raw, 'wb')
+    make _ := wav["setnchannels"](1)
+    make _ := wav["setsampwidth"](2)
+    make _ := wav["setframerate"](sample_rate)
+    make _ := wav["writeframes"](bytes(output))
+    make _ := raw["flush"]()
+    make _ := os["fsync"](raw["fileno"]())
+    make _ := os["replace"](temp, output_path)
+    # py-finally
+    make _ := temp["unlink"](true)
+    make source_sha := hashlib["sha256"](_canonical(payload))["hexdigest"]()
+    make audio_sha := hashlib["sha256"](output_path["read_bytes"]())["hexdigest"]()
+    make valid_count := sum("(1 for p in normalized if p['quality'] in {'valid', 'qualified'} and p['value'] is not None)")
+    yield {"schema": SCHEMA, "audio_representation": "sonification_not_measurement", "source_schema": payload["schema"], "source_sha256": source_sha, "audio_sha256": audio_sha, "source_observation_count": len(points), "audible_observation_count": valid_count, "silent_observation_count": (len(points) - valid_count), "domain": domain, "metric": metric, "unit": unit, "sample_rate_hz": sample_rate, "channels": 1, "sample_format": "pcm_s16le", "point_duration_ms": point_duration_ms, "duration_ms": (len(points) * point_duration_ms), "frequency_range_hz": [min_frequency_hz, max_frequency_hz], "source_modified": false, "generated_peak_abs_s16": peak, "limitations": ["Audio is a deterministic encoding of values, not the original physical signal.", "Amplitude and pitch do not imply scientific importance, safety, or biological effect."]}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("ventusample-lco-sonify")
+    make _ := parser["add_argument"]("--input", true, Path)
+    make _ := parser["add_argument"]("--output", true, Path)
+    make _ := parser["add_argument"]("--metadata", Path)
+    make _ := parser["add_argument"]("--sample-rate", int, 22050)
+    make _ := parser["add_argument"]("--point-duration-ms", int, 80)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make payload := json["loads"](args["input"]["read_text"]("utf-8"))
+    make report := sonify(payload, args["output"], args["sample_rate"], args["point_duration_ms"])
+    if args["metadata"] {
+        make _ := _write_atomic(args["metadata"], (_canonical(report) + "b'\\n'"))
+    }
+    emit json["dumps"](report, false, true)
+    yield 0
+    # py-except (OSError, json.JSONDecodeError, SonificationError)
+    make _ := parser["exit"](2, "ventusample-lco-sonify: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,121 @@
+# Converted from Python: integrated/Reaper/scripts/mora/validate_theme.py
+# Target language: Reaper (.rpr)
+
+# Validate MORA v3 token parity, accessibility and interaction invariants.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make SCHEMA_ID := "mora.theme.v1"
+make DESIGN_MANIFEST := "Future Dirty Swag & Uptown Bounce 2026"
+make COLOR_RE := re["compile"]("^#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$")
+make PALETTE_ROLES := ["page", "canvas", "shell", "surface", "elevated", "text", "secondary", "muted", "brand", "brandHover", "onBrand", "secondaryAccent", "onSecondaryAccent", "border", "selection", "danger", "onDanger", "success", "warning", "error", "info"]
+craft luminance(value) {
+    if ((not isinstance(value, str)) or (not COLOR_RE["fullmatch"](value))) {
+        # py-stmt: raise ValueError(f'invalid color: {value!r}')
+    }
+    make raw := value[slice_range(1, 7)]
+    make channels := "[int(raw[i:i + 2], 16) / 255 for i in (0, 2, 4)]"
+    make linear := "[channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]"
+    yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+}
+
+craft contrast(foreground, background) {
+    # py-assign: first, second = sorted((luminance(foreground), luminance(background)), reverse=True)
+    vary _tmp_assign := sorted([luminance(foreground), luminance(background)], true)
+    make first := _tmp_assign[0]
+    make second := _tmp_assign[1]
+    yield ((first + 0.05) / (second + 0.05))
+}
+
+craft validate_theme(theme) {
+    make errors := []
+    if (not isinstance(theme, dict)) {
+        yield ["theme must be a JSON object"]
+    }
+    if (theme["get"]("schema") != SCHEMA_ID) {
+        make _ := errors["append"]("schema must be " ++ text(SCHEMA_ID))
+    }
+    if ((theme["get"]("name") != "MORA") or (theme["get"]("version") != 3)) {
+        make _ := errors["append"]("theme identity must be MORA version 3")
+    }
+    if (theme["get"]("designManifest") != DESIGN_MANIFEST) {
+        make _ := errors["append"]("designManifest must match the 2026 visual direction")
+    }
+    vary palettes := theme["get"]("palettes")
+    if (not isinstance(palettes, dict)) {
+        make _ := errors["append"]("palettes must be an object")
+        change palettes := {}
+    }
+    each mode in ["dark", "light"] {
+        make palette := palettes["get"](mode)
+        if (not isinstance(palette, dict)) {
+            make _ := errors["append"]("missing canonical MORA " ++ text(mode) ++ " palette")
+            continue
+        }
+        each role in PALETTE_ROLES {
+            make value := palette["get"](role)
+            if ((not isinstance(value, str)) or (not COLOR_RE["fullmatch"](value))) {
+                make _ := errors["append"](text(mode) ++ "." ++ text(role) ++ " must be a #RRGGBB or #RRGGBBAA color")
+            }
+        }
+        if all("(isinstance(palette.get(k), str) and COLOR_RE.fullmatch(palette[k]) for k in ('text', 'page', 'surface', 'muted', 'brand', 'onBrand', 'secondaryAccent', 'onSecondaryAccent', 'success', 'warning', 'error', 'info'))") {
+            make pairs := [["text", "page", 4.5], ["text", "surface", 4.5], ["muted", "page", 4.5], ["onBrand", "brand", 4.5], ["onSecondaryAccent", "secondaryAccent", 4.5], ["success", "page", 4.5], ["warning", "page", 4.5], ["error", "page", 4.5], ["info", "page", 4.5]]
+            each _item in pairs {
+                # py-try
+                make ratio := contrast(palette[foreground], palette[background])
+                if (ratio < minimum) {
+                    make _ := errors["append"](text(mode) ++ "." ++ text(foreground) ++ "/" ++ text(background) ++ " contrast " ++ text(ratio) ++ ":1 is below " ++ text(minimum) ++ ":1")
+                }
+                # py-except ValueError
+                make _ := errors["append"](str(exc))
+            }
+        }
+    }
+    if (theme["get"]("gridPx") != 8) {
+        make _ := errors["append"]("gridPx must remain 8")
+    }
+    make spacing := theme["get"]("spacing")
+    if ((not isinstance(spacing, list)) or (not all("(isinstance(x, int) and x > 0 for x in spacing)")) or (not [4, 8, 12, 16, 24, 32, 48]["issubset"](set(spacing)))) {
+        make _ := errors["append"]("spacing must include the shared 4/8/12/16/24/32/48 px scale")
+    }
+    make interaction := theme["get"]("interaction")
+    if ((not isinstance(interaction, dict)) or (interaction["get"]("minimumTargetPx") != 44) or (not isinstance(interaction["get"]("focusRingPx"), [int, float])) or (interaction["get"]("focusRingPx") < 2)) {
+        make _ := errors["append"]("interaction must provide 44 px targets and at least a 2 px focus ring")
+    }
+    make motion := theme["get"]("motion")
+    if ((not isinstance(motion, dict)) or (motion["get"]("reducedMotionMs") != 0) or (not isinstance(motion["get"]("ecoVisualsMaxMs"), int)) or (motion["get"]("ecoVisualsMaxMs") > 80)) {
+        make _ := errors["append"]("motion must honor reduced motion and cap eco visuals at 80 ms")
+    }
+    make accents := theme["get"]("productAccents")
+    if ((not isinstance(accents, dict)) or (not accents)) {
+        make _ := errors["append"]("productAccents must declare at least one product identity accent")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--theme", true, "path to mora/theme.json")
+    make args := parser["parse_args"]()
+    # py-try
+    make theme := json["loads"](Path(args["theme"])["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "MORA theme read failed: " ++ text(exc)
+    yield 2
+    make errors := validate_theme(theme)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "MORA_THEME_V3:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

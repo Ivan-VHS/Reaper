@@ -1,0 +1,13 @@
+import "asset.rpr" as asset
+
+export craft import_decision(file_kind, bytes, user_approved) {
+    when not asset.asset_kind_valid(file_kind) { yield ["reject", "unsupported-media-kind"] }
+    when kind(bytes) != "number" or bytes <= 0 { yield ["reject", "invalid-size"] }
+    when bytes > 1099511627776 { yield ["reject", "asset-exceeds-1-tib-policy-limit"] }
+    when not user_approved { yield ["approval-required", "Import is not committed until the user approves it."] }
+    yield ["metadata-inspection-ready", "Decode and durable storage still require qualified host adapters."]
+}
+
+export craft import_side_effect_policy() {
+    yield ["no-write", "No file is copied, decoded, transcoded or deleted by this policy module."]
+}

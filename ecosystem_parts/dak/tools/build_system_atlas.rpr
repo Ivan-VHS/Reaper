@@ -1,0 +1,163 @@
+# Converted from Python: tools/build_system_atlas.py
+# Target language: Reaper (.rpr)
+
+# Build the deterministic System Atlas snapshot from canonical architecture registries.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make OUTPUT := Path("control-center/system-atlas.v1.json")
+make SOURCES := {"layers": Path(".architecture/module-boundaries.v1.json"), "systems": Path(".architecture/repository-systems.v1.json"), "portfolio": Path(".architecture/monolith-registry.v1.json"), "integrations": Path(".architecture/monolith-binding.v1.json")}
+make EXPECTED_REPOSITORY := "Ivan-VHS/DAK"
+make LAYER_NAMES := {"boot": "Boot & Platform", "native-kernel": "Native Kernel", "system-policy": "System Policy", "desktop-applications": "Desktop & Applications", "compatibility": "Compatibility Fabric", "contract-evidence": "Contracts & Evidence"}
+craft unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError('duplicate JSON key: ' + key)
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft load_json(root, relative_path) {
+    make path := (root / relative_path)
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"), unique_object)
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, ValueError)
+    # py-stmt: raise ValueError(f'cannot read {relative_path}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{relative_path}: root must be an object')
+    }
+    yield value
+}
+
+craft require_list(source, key, label) {
+    make value := source["get"](key)
+    if (not isinstance(value, list)) {
+        # py-stmt: raise ValueError(f'{label}.{key} must be an array')
+    }
+    yield value
+}
+
+craft require_text(source, key, label) {
+    make value := source["get"](key)
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ValueError(f'{label}.{key} must be a non-empty string')
+    }
+    yield value
+}
+
+craft validate_unique(records, key, label) {
+    make seen := set()
+    each _item in enumerate(records) {
+        if (not isinstance(record, dict)) {
+            # py-stmt: raise ValueError(f'{label}[{index}] must be an object')
+        }
+        make value := require_text(record, key, text(label) ++ "[" ++ text(index) ++ "]")
+        if (value in seen) {
+            # py-stmt: raise ValueError(f'{label} contains duplicate {key}: {value}')
+        }
+        make _ := seen["add"](value)
+    }
+}
+
+craft build_atlas(root) {
+    make layers_source := load_json(root, SOURCES["layers"])
+    make systems_source := load_json(root, SOURCES["systems"])
+    make portfolio_source := load_json(root, SOURCES["portfolio"])
+    make integrations_source := load_json(root, SOURCES["integrations"])
+    make expected_schemas := [[layers_source, "dak.module-boundaries.v1", SOURCES["layers"]], [systems_source, "ivhs.repository-systems.v1", SOURCES["systems"]], [portfolio_source, "ivhs.monolith-registry.v1", SOURCES["portfolio"]], [integrations_source, "ivhs.monolith-binding.v1", SOURCES["integrations"]]]
+    each _item in expected_schemas {
+        if (source["get"]("schema") != expected) {
+            # py-stmt: raise ValueError(f'{label}: expected schema {expected}')
+        }
+        if (source["get"]("repository") != EXPECTED_REPOSITORY) {
+            # py-stmt: raise ValueError(f'{label}: repository must be {EXPECTED_REPOSITORY}')
+        }
+    }
+    make layers_input := require_list(layers_source, "layers", "module-boundaries")
+    make systems_input := require_list(systems_source, "systems", "repository-systems")
+    make portfolio_input := require_list(portfolio_source, "repositories", "monolith-registry")
+    make integrations_input := require_list(integrations_source, "integration_contracts", "monolith-binding")
+    make _ := validate_unique(layers_input, "id", "layers")
+    make _ := validate_unique(systems_input, "id", "systems")
+    make _ := validate_unique(portfolio_input, "repository", "portfolio")
+    make _ := validate_unique(integrations_input, "peer", "integration_contracts")
+    make layers := []
+    each _item in enumerate(layers_input) {
+        vary label := "layers[" ++ text(index) ++ "]"
+        make identifier := require_text(layer, "id", label)
+        make _ := layers["append"]({"id": identifier, "name": LAYER_NAMES["get"](identifier, identifier["replace"]("-", " ")["title"]()), "owner": require_text(layer, "owner", label), "responsibility": require_text(layer, "responsibility", label), "status": require_text(layer, "status", label), "current_paths": require_list(layer, "current_paths", label), "allowed_dependencies": layer["get"]("may_depend_on", []), "forbidden_dependencies": layer["get"]("must_not_depend_on", [])})
+    }
+    make systems := []
+    each _item in enumerate(systems_input) {
+        vary label := "systems[" ++ text(index) ++ "]"
+        make _ := systems["append"]({"id": require_text(system, "id", label), "name": require_text(system, "name", label), "responsibility": require_text(system, "responsibility", label), "maturity": require_text(system, "maturity", label), "evidence_paths": require_list(system, "evidence_paths", label), "acceptance_gate": require_text(system, "acceptance_gate", label)})
+    }
+    make portfolio := []
+    each _item in enumerate(portfolio_input) {
+        vary label := "portfolio[" ++ text(index) ++ "]"
+        make _ := portfolio["append"]({"repository": require_text(repository, "repository", label), "domain": require_text(repository, "domain", label), "owns": require_list(repository, "owns", label), "does_not_own": require_list(repository, "does_not_own", label)})
+    }
+    make integrations := []
+    each _item in enumerate(integrations_input) {
+        vary label := "integration_contracts[" ++ text(index) ++ "]"
+        make _ := integrations["append"]({"peer": require_text(contract, "peer", label), "purpose": require_text(contract, "purpose", label), "boundary": require_text(contract, "boundary", label)})
+    }
+    make maturity_legend := systems_source["get"]("maturity_legend")
+    if ((not isinstance(maturity_legend, dict)) or (not maturity_legend)) {
+        # py-stmt: raise ValueError('repository-systems.maturity_legend must be a non-empty object')
+    }
+    make invariants := require_list(portfolio_source, "portfolio_invariants", "monolith-registry")
+    make forbidden_edges := require_list(layers_source, "forbidden_edges", "module-boundaries")
+    make migration_gates := require_list(layers_source, "migration_gates", "module-boundaries")
+    yield {"schema": "dak.system-atlas.v1", "version": 1, "repository": EXPECTED_REPOSITORY, "generation": {"mode": "deterministic-source-derived-snapshot", "timestamp": nothing, "runtime_graph_verified": false, "live_ci_status_included": false}, "sources": "{key: path.as_posix() for key, path in SOURCES.items()}", "counts": {"layers": len(layers), "systems": len(systems), "repositories": len(portfolio), "integration_contracts": len(integrations)}, "maturity_legend": maturity_legend, "layers": layers, "systems": systems, "portfolio": portfolio, "integration_contracts": integrations, "invariants": invariants, "forbidden_edges": forbidden_edges, "migration_gates": migration_gates, "interpretation": ["This file is a generated view of architecture registries, not a live process or kernel telemetry feed.", "Declared layer boundaries and allowed dependencies are design contracts, not measured compile, link, IPC or runtime edges.", "Maturity is copied from the owning registry and is never upgraded by file presence or generation.", "A repository ownership declaration does not imply that its peer source is linked into DAK."]}
+}
+
+craft render_atlas(atlas) {
+    yield (json["dumps"](atlas, false, 2) + "\n")
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, ROOT, "repository root")
+    make _ := parser["add_argument"]("--check", "store_true", "fail when the committed snapshot differs from canonical registries")
+    make arguments := parser["parse_args"]()
+    make root := arguments["root"]["resolve"]()
+    make output_path := (root / OUTPUT)
+    # py-try
+    make atlas := build_atlas(root)
+    make expected := render_atlas(atlas)
+    # py-except (OSError, ValueError, TypeError)
+    emit "System Atlas generation failed: " ++ text(error)
+    yield 2
+    if arguments["check"] {
+        # py-try
+        make actual := output_path["read_text"]("utf-8")
+        # py-except OSError
+        emit "System Atlas snapshot missing: " ++ text(error)
+        yield 1
+        if (actual != expected) {
+            emit "System Atlas is stale. Run: python tools/build_system_atlas.py"
+            yield 1
+        }
+        emit "System Atlas OK: deterministic snapshot matches canonical registries."
+        yield 0
+    }
+    make _ := output_path["parent"]["mkdir"](true, true)
+    make temporary := output_path["with_suffix"]((output_path["suffix"] + ".tmp"))
+    make _ := temporary["write_text"](expected, "utf-8", "\n")
+    make _ := temporary["replace"](output_path)
+    emit "System Atlas generated: " ++ text(len(atlas["layers"])) ++ " layers, " ++ text(len(atlas["systems"])) ++ " systems, " ++ text(len(atlas["portfolio"])) ++ " projects and " ++ text(len(atlas["integration_contracts"])) ++ " integration contracts."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

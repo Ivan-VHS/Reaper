@@ -1,0 +1,119 @@
+# Converted from Python: builder_upt/planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import heapq
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from .errors import PlanError
+# py-import: from .models import BuildPlan, BuildStep
+make _IDENTIFIER := re["compile"]("^[a-z0-9][a-z0-9._-]{0,63}$")
+make _PLAN_SCHEMA := "builder-upt.build-plan.v1"
+craft resolve_order(steps) {
+    # Return a stable heap-prioritized dependency-first order in O((V+E) log V) without executing commands.
+    if ((not isinstance(steps, list)) or (not steps)) {
+        # py-stmt: raise PlanError('BUILDER-E005 no build steps supplied')
+    }
+    if (len(steps) > 512) {
+        # py-stmt: raise PlanError('BUILDER-E007 target exceeds the 512-step planning limit')
+    }
+    make identifiers := []
+    make position_by_id := {}
+    make dependencies_by_id := {}
+    make dependents := {}
+    each _item in enumerate(steps) {
+        if (not isinstance(step, dict)) {
+            # py-stmt: raise PlanError('BUILDER-E007 malformed build step', details=index)
+        }
+        make step_id := step["get"]("step_id")
+        if ((not isinstance(step_id, str)) or (not _IDENTIFIER["fullmatch"](step_id))) {
+            # py-stmt: raise PlanError('BUILDER-E007 missing or invalid step identifier', details=index)
+        }
+        if (step_id in position_by_id) {
+            # py-stmt: raise PlanError('BUILDER-E001 duplicate step identifiers', details=step_id)
+        }
+        make dependencies := step["get"]("dependencies")
+        if ((not isinstance(dependencies, list)) or (not all("(isinstance(value, str) and _IDENTIFIER.fullmatch(value) for value in dependencies)"))) {
+            # py-stmt: raise PlanError('BUILDER-E007 invalid dependency list', details=step_id)
+        }
+        if (len(dependencies) != len(set(dependencies))) {
+            # py-stmt: raise PlanError('BUILDER-E007 duplicate dependency identifiers', details=step_id)
+        }
+        if (step_id in dependencies) {
+            # py-stmt: raise PlanError('BUILDER-E007 a step cannot depend on itself', details=step_id)
+        }
+        make _ := identifiers["append"](step_id)
+        # py-assign: position_by_id[step_id] = index
+        vary _tmp_assign := index
+        # py-assign: dependencies_by_id[step_id] = tuple(dependencies)
+        change _tmp_assign := tuple(dependencies)
+        # py-assign: dependents[step_id] = []
+        change _tmp_assign := []
+    }
+    make known := set(identifiers)
+    make indegree := {}
+    each _item in dependencies_by_id["items"]() {
+        make missing := "[dependency for dependency in dependencies if dependency not in known]"
+        if missing {
+            # py-stmt: raise PlanError('BUILDER-E006 unresolved build dependencies', details={step_id: missing})
+        }
+        # py-assign: indegree[step_id] = len(dependencies)
+        vary _tmp_assign := len(dependencies)
+        each dependency in dependencies {
+            make _ := dependents[dependency]["append"](step_id)
+        }
+    }
+    make ready := "[(position_by_id[step_id], step_id) for step_id in identifiers if indegree[step_id] == 0]"
+    make _ := heapq["heapify"](ready)
+    make ordered := []
+    while ready {
+        # py-assign: _, selected = heapq.heappop(ready)
+        vary _tmp_assign := heapq["heappop"](ready)
+        make _ := _tmp_assign[0]
+        make selected := _tmp_assign[1]
+        make _ := ordered["append"](selected)
+        each dependent in dependents[selected] {
+            # py-aug: indegree[dependent] -= 1
+            if (indegree[dependent] == 0) {
+                make _ := heapq["heappush"](ready, [position_by_id[dependent], dependent])
+            }
+        }
+    }
+    if (len(ordered) != len(identifiers)) {
+        make cyclic := "[step_id for step_id in identifiers if indegree[step_id] > 0]"
+        # py-stmt: raise PlanError('BUILDER-E002 dependency cycle detected', details=cyclic)
+    }
+    yield ordered
+}
+
+craft build_plan(project_id, target, steps) {
+    if ((not isinstance(project_id, str)) or (not _IDENTIFIER["fullmatch"](project_id))) {
+        # py-stmt: raise PlanError('BUILDER-E003 project_id is required and must be canonical')
+    }
+    if (not isinstance(target, dict)) {
+        # py-stmt: raise PlanError('BUILDER-E004 target definition is required')
+    }
+    make target_id := target["get"]("target_id")
+    if ((not isinstance(target_id, str)) or (not _IDENTIFIER["fullmatch"](target_id))) {
+        # py-stmt: raise PlanError('BUILDER-E004 target_id is required and must be canonical')
+    }
+    make maturity := target["get"]("maturity", "partial")
+    if ((not isinstance(maturity, str)) or (not (maturity in ["verified", "partial"]))) {
+        # py-stmt: raise PlanError('Target is not eligible for normal build', details=maturity)
+    }
+    make order := resolve_order(steps)
+    make by_id := "{step['step_id']: step for step in steps}"
+    make ordered_steps := []
+    each step_id in order {
+        make raw := by_id[step_id]
+        make argv := raw["get"]("argv")
+        make toolchain := raw["get"]("toolchain")
+        make expected_artifacts := raw["get"]("expected_artifacts", [])
+        make timeout := raw["get"]("timeout_seconds", 1800)
+        if ((not isinstance(argv, list)) or (not argv) or (not all("(isinstance(item, str) and item.strip() for item in argv)")) or (not isinstance(toolchain, str)) or (not toolchain["strip"]()) or (not isinstance(expected_artifacts, list)) or (not all("(isinstance(item, str) and item for item in expected_artifacts)")) or (type(timeout) != int) or (not ((1 <= timeout) and (timeout <= 86400)))) {
+            # py-stmt: raise PlanError('BUILDER-E007 malformed build step fields', details=step_id)
+        }
+        make _ := ordered_steps["append"](BuildStep(step_id, tuple(raw["get"]("dependencies", [])), toolchain, tuple(argv), tuple(expected_artifacts), timeout))
+    }
+    yield BuildPlan(_PLAN_SCHEMA, project_id, target_id, maturity, tuple(ordered_steps))
+}

@@ -1,0 +1,86 @@
+# Frame-based edit timeline validation and analysis.
+import "../core/contracts.rpr" as core
+
+export make DIND_CLIP_KINDS := ["video", "image", "audio", "text", "shape", "adjustment", "nested"]
+
+export craft dind_clip_valid(clip, timeline_frames, track_count) {
+    when kind(clip) != "list" or size(clip) != 8 { yield false }
+    when not core["dind_identifier"](clip[0], 96) or not core["dind_relative_path"](clip[1], 256) { yield false }
+    when not contains(DIND_CLIP_KINDS, clip[2]) { yield false }
+    when not core["dind_integer"](clip[3], 0, timeline_frames) { yield false }
+    when not core["dind_integer"](clip[4], 1, timeline_frames) { yield false }
+    when not core["dind_integer"](clip[5], 0, 10000000) { yield false }
+    when not core["dind_integer"](clip[6], 0, track_count - 1) { yield false }
+    when kind(clip[7]) != "boolean" { yield false }
+    when clip[3] + clip[4] > timeline_frames { yield false }
+    yield true
+}
+
+export craft dind_timeline_validate(clips, duration_frames, track_count) {
+    when kind(clips) != "list" or size(clips) > 4096 {
+        yield ["ERR", "DIND-TL-001", "timeline must contain at most 4096 clips"]
+    }
+    when not core["dind_integer"](duration_frames, 1, 10000000) or not core["dind_integer"](track_count, 1, 128) {
+        yield ["ERR", "DIND-TL-002", "timeline duration or track count is invalid"]
+    }
+    vary identifiers := []
+    each clip in clips {
+        when not dind_clip_valid(clip, duration_frames, track_count) {
+            yield ["ERR", "DIND-TL-003", "clip record is malformed or outside timeline bounds"]
+        }
+        when contains(identifiers, clip[0]) {
+            yield ["ERR", "DIND-TL-004", "clip identifiers must be unique"]
+        }
+        change identifiers := push(identifiers, clip[0])
+    }
+    yield ["OK", ["dind.timeline.v1", duration_frames, track_count, size(clips), clips]]
+}
+
+export craft dind_timeline_overlap_pairs(clips) {
+    when kind(clips) != "list" or size(clips) > 4096 {
+        yield ["ERR", "DIND-TL-005", "clip collection exceeds overlap-analysis bounds"]
+    }
+    vary overlaps := []
+    vary left_index := 0
+    loop while left_index < size(clips) {
+        make left := clips[left_index]
+        vary right_index := left_index + 1
+        loop while right_index < size(clips) {
+            make right := clips[right_index]
+            when left[7] == true and right[7] == true and left[6] == right[6] {
+                when left[3] < right[3] + right[4] and right[3] < left[3] + left[4] {
+                    change overlaps := push(overlaps, [left[0], right[0], left[6]])
+                }
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield ["OK", overlaps]
+}
+
+export craft dind_frame_to_seconds(frame, fps_num, fps_den) {
+    when not core["dind_integer"](frame, 0, 10000000) or not core["dind_integer"](fps_num, 1, 120000) or not core["dind_integer"](fps_den, 1, 1001) {
+        yield ["ERR", "DIND-TL-006", "frame or frame-rate rational is invalid"]
+    }
+    yield ["OK", frame * fps_den / fps_num]
+}
+
+export craft dind_two_digits(value) {
+    when value < 10 { yield "0" ++ text(value) }
+    yield text(value)
+}
+
+export craft dind_frame_timecode(frame, fps_num, fps_den) {
+    when not core["dind_integer"](frame, 0, 10000000) or not core["dind_integer"](fps_num, 1, 120000) or not core["dind_integer"](fps_den, 1, 1001) {
+        yield ["ERR", "DIND-TL-007", "timecode input is invalid"]
+    }
+    make nominal_fps := (fps_num + fps_den // 2) // fps_den
+    when nominal_fps < 1 { yield ["ERR", "DIND-TL-008", "nominal frame rate is invalid"] }
+    make total_seconds := frame // nominal_fps
+    make hours := total_seconds // 3600
+    make minutes := (total_seconds % 3600) // 60
+    make seconds := total_seconds % 60
+    make frame_part := frame % nominal_fps
+    yield ["OK", text(hours) ++ ":" ++ dind_two_digits(minutes) ++ ":" ++ dind_two_digits(seconds) ++ ":" ++ dind_two_digits(frame_part)]
+}

@@ -1,0 +1,63 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/context/ContextClassifierSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub.context;
+
+# java: import java.io.InputStream;
+# java: import java.nio.file.Path;
+
+# java: public final class ContextClassifierSelfTest {
+    # java: private ContextClassifierSelfTest() {}
+
+    craft main(args) {
+        # java: if (args.length != 1) {
+            # java: throw new IllegalArgumentException("usage: ContextClassifierSelfTest <catalog.tsv>");
+        }
+
+        # java: ContextClassifier classifier = ContextClassifier.load(Path.of(args[0]));
+        # java: ContextClassifier.ContextReport report = classifier.classify(
+                # java: "Справочный материал: Ядерное оружие; Китайские танки; "
+                        # java: + "мобильный комплекс ПВО."
+        # java: );
+        # java: require(report.hasSensitiveContext(), "expected context tags");
+        # java: require(report.matches().containsKey(ContextClassifier.Category.WMD_CBRN),
+                # java: "missing WMD tag");
+        # java: require(report.matches().containsKey(
+                        # java: ContextClassifier.Category.CHINESE_MILITARY_PLATFORMS),
+                # java: "missing platform tag");
+        # java: require(report.matches().containsKey(
+                        # java: ContextClassifier.Category.AIR_DEFENSE_SYSTEMS),
+                # java: "missing air-defense tag");
+        # java: require(report.matchCount() == 3, "unexpected number of matches");
+
+        # java: ContextClassifier.ContextReport clean = classifier.classify(
+                # java: "обычная документация о сборке приложения");
+        # java: require(!clean.hasSensitiveContext(), "unexpected context match");
+        # java: require(!classifier.classify("антиЯдерное оружие").hasSensitiveContext(),
+                # java: "substring must not match a complete phrase");
+
+        # java: boolean bounded = false;
+        # java: try {
+            # java: classifier.classify("x".repeat(1_048_577));
+        # java: } catch (IllegalArgumentException expected) {
+            # java: bounded = true;
+        }
+        # java: require(bounded, "oversized input must be rejected");
+
+        # java: try (InputStream resource = ContextClassifierSelfTest.class.getResourceAsStream(
+                # java: "/defense-context.v1.tsv")) {
+            # java: require(resource != null, "packaged context catalog is missing");
+            # java: ContextClassifier bundled = ContextClassifier.load(resource);
+            # java: require(bundled.classify("Ядерное оружие").hasSensitiveContext(),
+                    # java: "packaged catalog did not classify the test phrase");
+        }
+
+        emit "BAV context classifier self-test passed"
+    }
+
+    craft require(condition, message) {
+        # java: if (!condition) {
+            # java: throw new AssertionError(message);
+        }
+    }
+}

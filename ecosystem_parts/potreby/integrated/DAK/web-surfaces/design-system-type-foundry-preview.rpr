@@ -1,0 +1,24 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.design-system-type-foundry-preview", "IVHS Foundry 133 — Specimen", "web", 360, 560, "dak-noir-yellow", "document",
+        [
+            ["p.design.system.type.foundry.preview.root", "", "window", "root", "IVHS Foundry 133 — Specimen", "", "visible", 0, "p.design.system.type.foundry.preview.session"],
+            ["p.design.system.type.foundry.preview.header", "p.design.system.type.foundry.preview.root", "header", "topbar", "IVHS Foundry 133 — Specimen", "", "visible", 0, ""],
+            ["p.design.system.type.foundry.preview.main", "p.design.system.type.foundry.preview.root", "workspace_grid", "content", "Content area for IVHS Foundry 133 — Specimen", "", "visible", 0, ""],
+            ["p.design.system.type.foundry.preview.heading.1", "p.design.system.type.foundry.preview.main", "article", "primary", "IVHS Foundry 133", "", "visible", 0, ""]
+        ],
+        [
+            ["p.design.system.type.foundry.preview.action.open", "open", "ui.read", false, "", "design-system/type-foundry/preview.html"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "design-system/type-foundry/preview.html", "e5a1ed9a7790c04c22fc6981466d00652e60b14b", "IVHS Foundry 133 — Specimen"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

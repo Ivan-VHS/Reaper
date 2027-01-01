@@ -1,0 +1,36 @@
+# Converted from Python: integrated/Reaper/tests/test_repo_forge_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make RPR_DIR := (((ROOT / "applications") / "repo_forge") / "rpr")
+# class RepoForgePolicyTests(unittest.TestCase)
+craft RepoForgePolicyTests__run_policy(self, filename) {
+    make path := (RPR_DIR / filename)
+    make output := []
+    make _ := Interpreter(output["append"])["run"](path["read_text"]("utf-8"), str(path))
+    yield output
+}
+
+craft RepoForgePolicyTests__test_each_policy_module_parses_and_loads(self) {
+    make expected := {"atlas.rpr": "REPO_FORGE_ATLAS_READY", "docs_doctor.rpr": "REPO_FORGE_DOCS_DOCTOR_READY", "proofbench.rpr": "REPO_FORGE_PROOFBENCH_READY", "pathway.rpr": "REPO_FORGE_PATHWAY_READY", "release_bench.rpr": "REPO_FORGE_RELEASE_BENCH_READY"}
+    each _item in expected["items"]() {
+        # py-with: self.subTest(module=filename)
+        make _ := self["assertIn"](marker, self["run_policy"](filename))
+    }
+}
+
+craft RepoForgePolicyTests__test_twenty_four_policy_scenarios_pass(self) {
+    make output := self["run_policy"]("checks.rpr")
+    make passed := "[line for line in output if line.startswith('PASS ')]"
+    make failed := "[line for line in output if line.startswith('FAIL ')]"
+    make _ := self["assertEqual"](len(passed), 24)
+    make _ := self["assertEqual"](failed, [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

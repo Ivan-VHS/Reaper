@@ -1,0 +1,163 @@
+# Converted from Python: integrated/Reaper/reaper/vanguard.py
+# Target language: Reaper (.rpr)
+
+# Explicit health inspection and bounded recovery hooks.
+#
+# VanguardSentinel never starts background threads and never changes application
+# state during inspection. A host must call recover() explicitly after reviewing
+# a report; recovery callbacks are local and bounded by a per-watch budget.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from threading import RLock
+# py-import: from typing import Any, Callable, Iterable, Mapping
+# class SentinelFinding
+# py-ann: subject: str
+# py-ann: state: str
+# py-ann: detail: str
+make recoveries := 0
+make recovery_limit := 0
+# class SentinelReport
+# py-ann: findings: tuple[SentinelFinding, ...]
+# @property
+craft SentinelReport__healthy(self) {
+    yield all("(item.state in {'healthy', 'stopped'} for item in self.findings)")
+}
+
+# @property
+craft SentinelReport__unhealthy(self) {
+    yield tuple("(item for item in self.findings if item.state in {'degraded', 'critical'})")
+}
+
+# class _Watch
+# py-ann: probe: Callable[[], bool]
+# py-ann: recovery: Callable[[], Any] | None
+# py-ann: recovery_limit: int
+make recoveries := 0
+# class VanguardSentinel
+# Collect local health reports and expose explicitly invoked recovery.
+#
+#     Probes must return bool. Exceptions and invalid return values are reported
+#     as critical findings. Actor status dictionaries may be supplied using the
+#     shape returned by reaper.concurrency.ActorSystem.status().
+#
+craft VanguardSentinel____init__(self, max_watches) {
+    if (max_watches < 1) {
+        # py-stmt: raise ValueError('max_watches must be positive')
+    }
+    # py-assign: self.max_watches = max_watches
+    vary _tmp_assign := max_watches
+    # py-ann: self._watches: dict[str, _Watch] = {}
+    # py-ann: self._latest: dict[str, SentinelFinding] = {}
+    # py-assign: self._lock = RLock()
+    change _tmp_assign := RLock()
+}
+
+craft VanguardSentinel__watch(self, name, probe, recovery) {
+    if ((not isinstance(name, str)) or (not name["strip"]())) {
+        # py-stmt: raise ValueError('watch name must be a non-empty string')
+    }
+    if (not callable(probe)) {
+        # py-stmt: raise TypeError('probe must be callable')
+    }
+    if ((recovery != nothing) and (not callable(recovery))) {
+        # py-stmt: raise TypeError('recovery must be callable or None')
+    }
+    if (max_recoveries < 0) {
+        # py-stmt: raise ValueError('max_recoveries cannot be negative')
+    }
+    if ((recovery == nothing) and max_recoveries) {
+        # py-stmt: raise ValueError('max_recoveries requires a recovery callback')
+    }
+    # py-with: self._lock
+    if (name in self["_watches"]) {
+        # py-stmt: raise ValueError(f"watch '{name}' is already registered")
+    }
+    if (len(self["_watches"]) >= self["max_watches"]) {
+        # py-stmt: raise ValueError(f'watch limit ({self.max_watches}) exceeded')
+    }
+    # py-assign: self._watches[name] = _Watch(probe, recovery, max_recoveries)
+    vary _tmp_assign := _Watch(probe, recovery, max_recoveries)
+}
+
+craft VanguardSentinel__unwatch(self, name) {
+    # py-with: self._lock
+    make _ := self["_latest"]["pop"](name, nothing)
+    yield (self["_watches"]["pop"](name, nothing) != nothing)
+}
+
+craft VanguardSentinel__inspect(self) {
+    # py-with: self._lock
+    make watches := tuple(self["_watches"]["items"]())
+    make findings := []
+    each _item in watches {
+        # py-try
+        make result := watch["probe"]()
+        if (type(result) != bool) {
+            # py-stmt: raise TypeError('health probe must return bool')
+        }
+        vary state := pick(result, "healthy", "critical")
+        vary detail := pick(result, "probe passed", "probe reported unhealthy")
+        # py-except Exception
+        change state := "critical"
+        change detail := text(type(error)["__name__"]) ++ ": " ++ text(error)
+        make _ := findings["append"](SentinelFinding(name, state, detail, watch["recoveries"], watch["recovery_limit"]))
+    }
+    each actor in actors {
+        if (not isinstance(actor, Mapping)) {
+            # py-stmt: raise TypeError('actor statuses must be mappings')
+        }
+        make name := str(actor["get"]("name", "<unnamed>"))
+        make subject := "actor:" ++ text(name)
+        make failed := bool(actor["get"]("failed", false))
+        make restarts := actor["get"]("restarts", 0)
+        make failure := actor["get"]("failure")
+        if failed {
+            vary state := "critical"
+            vary detail := str((failure or "actor supervisor reports failure"))
+        } else {
+            if (isinstance(restarts, int) and (not isinstance(restarts, bool)) and (restarts > 0)) {
+                vary state := "degraded"
+                vary detail := "actor restarted " ++ text(restarts) ++ " time(s)"
+            } else {
+                if bool(actor["get"]("done", false)) {
+                    vary state := "stopped"
+                    vary detail := "actor task has stopped"
+                } else {
+                    vary state := "healthy"
+                    vary detail := "actor task is running"
+                }
+            }
+        }
+        make _ := findings["append"](SentinelFinding(subject, state, detail))
+    }
+    # py-with: self._lock
+    # py-assign: self._latest = {finding.subject: finding for finding in findings}
+    vary _tmp_assign := "{finding.subject: finding for finding in findings}"
+    make enriched := []
+    each finding in findings {
+        make watch := self["_watches"]["get"](finding["subject"])
+        if (watch != nothing) {
+            change finding := SentinelFinding(finding["subject"], finding["state"], finding["detail"], watch["recoveries"], watch["recovery_limit"])
+        }
+        make _ := enriched["append"](finding)
+    }
+    yield SentinelReport(tuple(enriched))
+}
+
+craft VanguardSentinel__recover(self, name) {
+    # Run one registered recovery callback for the latest unhealthy finding.
+    #
+    #         Returns False when no unhealthy finding, callback, or recovery budget
+    #         exists. Callback exceptions propagate to the caller.
+    #
+    # py-with: self._lock
+    make watch := self["_watches"]["get"](name)
+    make finding := self["_latest"]["get"](name)
+    if ((watch == nothing) or (finding == nothing) or (not (finding["state"] in ["degraded", "critical"])) or (watch["recovery"] == nothing) or (watch["recoveries"] >= watch["recovery_limit"])) {
+        yield false
+    }
+    # py-aug: watch.recoveries += 1
+    make callback := watch["recovery"]
+    make _ := callback()
+    yield true
+}

@@ -1,0 +1,49 @@
+# Converted from Python: tests/test_ventu_render_evidence_plan.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplag.compiler import build_manifest, manifest_json
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE_PATH := ((ROOT / "examples") / "ventu-render-evidence.oplag")
+# class VentuRenderEvidencePlanTests(unittest.TestCase)
+craft VentuRenderEvidencePlanTests__setUp(self) {
+    # py-assign: self.source = SOURCE_PATH.read_text(encoding='utf-8')
+    vary _tmp_assign := SOURCE_PATH["read_text"]("utf-8")
+    # py-assign: self.manifest = build_manifest(self.source)
+    change _tmp_assign := build_manifest(self["source"])
+}
+
+craft VentuRenderEvidencePlanTests__test_plan_is_a_static_v2_render_evidence_topology(self) {
+    make manifest := self["manifest"]
+    make _ := self["assertEqual"](manifest["schema"], "oplag.manifest.v2")
+    make _ := self["assertEqual"](manifest["project"]["id"], "ventu.render_evidence")
+    make _ := self["assertEqual"](manifest["execution"]["mode"], "static_cloud_plan_only")
+    make resources := manifest["cloud"]["resources"]
+    make kinds := "{item['kind'] for item in resources}"
+    make _ := self["assertTrue"](["compute", "storage", "queue", "network", "identity", "service", "autoscale", "slo"]["issubset"](kinds))
+}
+
+craft VentuRenderEvidencePlanTests__test_plan_keeps_network_and_provisioning_disabled(self) {
+    make _ := self["assertFalse"](self["manifest"]["policy"]["allow_network"])
+    make _ := self["assertFalse"](self["manifest"]["policy"]["allow_cloud_provisioning"])
+    make _ := self["assertFalse"](self["manifest"]["policy"]["allow_remote_execution"])
+    make _ := self["assertFalse"](self["manifest"]["policy"]["allow_public_network"])
+    make _ := self["assertFalse"](self["manifest"]["policy"]["allow_secret_export"])
+    make execution := self["manifest"]["execution"]
+    make _ := self["assertFalse"](execution["network_accessed"])
+    make _ := self["assertFalse"](execution["cloud_api_calls"])
+    make _ := self["assertFalse"](execution["cloud_resources_provisioned"])
+    make _ := self["assertFalse"](execution["remote_workload_executed"])
+}
+
+craft VentuRenderEvidencePlanTests__test_static_plan_compilation_is_byte_deterministic(self) {
+    make first := manifest_json(self["source"])
+    make second := manifest_json(self["source"])
+    make _ := self["assertEqual"](first["encode"]("utf-8"), second["encode"]("utf-8"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

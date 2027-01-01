@@ -1,0 +1,65 @@
+# Converted from Python: integrated/DAK/tests/test_gaming_detection.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from dakos.gaming.detection import GamingDetectionError, detect_game_processes, load_game_profiles
+# class GamingDetectionTests(unittest.TestCase)
+craft GamingDetectionTests__catalog(self) {
+    yield {"schema": "dakos.game-profile-catalog.v1", "profiles": [{"id": "sample-game", "name": "Sample Game", "engine": "directx12", "executables": ["SampleGame.exe", "sample-render.exe"]}]}
+}
+
+craft GamingDetectionTests__test_matches_exact_executable_names_case_insensitively(self) {
+    make report := detect_game_processes(self["catalog"](), [{"pid": 100, "executable_name": "samplegame.EXE"}, {"pid": 200, "executable_name": "browser.exe"}])
+    make _ := self["assertEqual"](report["candidate_count"], 1)
+    make _ := self["assertEqual"](report["candidates"][0]["game_id"], "sample-game")
+    make _ := self["assertEqual"](report["candidates"][0]["pid"], 100)
+    make _ := self["assertFalse"](report["automatic_activation_allowed"])
+    make _ := self["assertFalse"](report["command_line_arguments_collected"])
+}
+
+craft GamingDetectionTests__test_does_not_guess_between_overlapping_profiles(self) {
+    make catalog := self["catalog"]()
+    make _ := catalog["profiles"]["append"]({"id": "second-profile", "name": "Second", "engine": "unknown", "executables": ["SampleGame.exe"]})
+    make report := detect_game_processes(catalog, [{"pid": 42, "executable_name": "SampleGame.exe"}])
+    make _ := self["assertEqual"](report["candidate_count"], 2)
+    make _ := self["assertTrue"](all("(item['ambiguous_profile_match'] for item in report['candidates'])"))
+}
+
+craft GamingDetectionTests__test_rejects_paths_duplicate_ids_and_invalid_process_rows(self) {
+    vary catalog := self["catalog"]()
+    # py-assign: catalog['profiles'][0]['executables'] = ['../sample.exe']
+    vary _tmp_assign := ["../sample.exe"]
+    # py-with: self.assertRaises(GamingDetectionError)
+    make _ := detect_game_processes(catalog, [])
+    change catalog := self["catalog"]()
+    make _ := catalog["profiles"]["append"](dict(catalog["profiles"][0]))
+    # py-with: self.assertRaises(GamingDetectionError)
+    make _ := detect_game_processes(catalog, [])
+    # py-with: self.assertRaises(GamingDetectionError)
+    make _ := detect_game_processes(self["catalog"](), [{"pid": true, "executable_name": "samplegame.exe"}])
+}
+
+craft GamingDetectionTests__test_loads_only_regular_bounded_profile_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "profiles.json")
+    make _ := path["write_text"](json["dumps"](self["catalog"]()), "utf-8")
+    make loaded := load_game_profiles(path)
+    make _ := self["assertEqual"](loaded["schema"], "dakos.game-profile-catalog.v1")
+    # py-with: self.assertRaises(GamingDetectionError)
+    make _ := load_game_profiles((Path(folder) / "missing.json"))
+}
+
+craft GamingDetectionTests__test_empty_process_snapshot_is_valid_and_unknown_is_not_invented(self) {
+    make report := detect_game_processes(self["catalog"](), [])
+    make _ := self["assertEqual"](report["candidate_count"], 0)
+    make _ := self["assertEqual"](report["processes_examined"], 0)
+    make _ := self["assertTrue"](report["requires_session_confirmation"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,27 @@
+# Potreby semantic animation event contract.
+# Clip: [fighter_id, clip_id, frames, fps, looping, events].
+# Event: [frame, kind, semantic_key]. Presentation metadata only.
+export make POTREBY_GAMEPLAY_ANIMATION_SCHEMA := "potreby.semantic-animation/v1"
+export make POTREBY_GAMEPLAY_ANIMATION_FIGHTERS := ["ivan","mora","kurt","vita","r01","blop","shadow","skech","vera","leya","marta","nika","boris","max","shcherbaty"]
+export craft potreby_gameplay_animation_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 6 or
+         not contains(POTREBY_GAMEPLAY_ANIMATION_FIGHTERS, clip[0]) or
+         kind(clip[1]) != "text" or size(clip[1]) == 0 or
+         kind(clip[4]) != "boolean" or kind(clip[5]) != "list" or
+         kind(clip[2]) != "number" or clip[2] % 1 != 0 or
+         clip[2] < 1 or clip[2] > 65536 or clip[3] != 60 {
+        yield false
+    }
+    vary previous_frame := -1
+    each event in clip[5] {
+        when kind(event) != "list" or size(event) != 3 or
+             kind(event[0]) != "number" or event[0] % 1 != 0 or
+             event[0] < previous_frame or event[0] < 0 or event[0] >= clip[2] or
+             not contains(["footstep", "voice", "effect", "camera", "pose"], event[1]) or
+             kind(event[2]) != "text" or size(event[2]) == 0 {
+            yield false
+        }
+        change previous_frame := event[0]
+    }
+    yield true
+}

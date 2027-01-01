@@ -1,0 +1,448 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/typed_ast.py
+# Target language: Reaper (.rpr)
+
+# Typed AST v2 projection with deterministic IDs, bindings and byte spans.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import math
+# py-import: from typing import Any
+# py-import: from ..parser import Node
+# py-import: from ..typecheck import BUILTIN_ARITY
+# py-import: from .effects import EFFECTS, EffectReport
+# py-import: from .types import TypeParseError, TypeRef, TypeSystem, parse_type
+make _BUILTIN_NAMES := bin_op("BitOr", frozenset(BUILTIN_ARITY), frozenset(["ok", "err", "some", "none", "result_is_ok", "result_is_err", "result_value", "result_error", "option_is_some", "option_is_none", "option_value", "option_or", "len", "min", "max", "first", "last", "has_key", "get", "contains", "starts_with", "ends_with"]))
+# class TypedAstDiagnostic
+# py-ann: code: str
+# py-ann: message: str
+# py-ann: line: int
+# py-ann: column: int
+make severity := "warning"
+craft TypedAstDiagnostic__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "line": self["line"], "column": self["column"], "severity": self["severity"]}
+}
+
+# class TypedAstResult
+# py-ann: document: dict[str, Any]
+# py-ann: diagnostics: tuple[TypedAstDiagnostic, ...]
+# @property
+craft TypedAstResult__ok(self) {
+    yield (not any("(item.severity == 'error' for item in self.diagnostics)"))
+}
+
+craft _safe_value(value) {
+    if ((value == nothing) or isinstance(value, [str, bool, int])) {
+        yield value
+    }
+    if isinstance(value, float) {
+        yield pick(math["isfinite"](value), value, repr(value))
+    }
+    if isinstance(value, [tuple, list]) {
+        yield "[_safe_value(item) for item in value]"
+    }
+    if isinstance(value, dict) {
+        yield "{str(key): _safe_value(item) for key, item in value.items()}"
+    }
+    yield repr(value)
+}
+
+craft _node_span(node) {
+    make start_token := getattr(node, "token", nothing)
+    make end_token := (getattr(node, "end_token", nothing) or start_token)
+    make start_span := getattr(start_token, "span", nothing)
+    make end_span := getattr(end_token, "span", nothing)
+    if (start_span == nothing) {
+        yield [0, 0]
+    }
+    make start := int(getattr(start_span, "byte_start", 0))
+    make end := int(getattr(end_span, "byte_end", getattr(start_span, "byte_end", start)))
+    yield [start, max(start, end)]
+}
+
+craft _node_location(node) {
+    make token := getattr(node, "token", nothing)
+    yield [int(getattr(token, "line", 1)), int(getattr(token, "column", 1))]
+}
+
+# class _Resolver
+craft _Resolver____init__(self, root, types_by_node) {
+    # py-assign: self.types_by_node = types_by_node
+    vary _tmp_assign := types_by_node
+    # py-ann: self.scopes: list[dict[str, dict[str, str]]] = [{}]
+    # py-ann: self.symbols: list[dict[str, str]] = []
+    # py-ann: self.binding_by_node: dict[int, str] = {}
+    # py-ann: self.diagnostics: list[TypedAstDiagnostic] = []
+    # py-assign: self._next_binding = 1
+    change _tmp_assign := 1
+    each statement in (root["children"] or []) {
+        if (statement["kind"] == "function") {
+            make name := statement["value"][0]
+            make _ := self["_define"](name, "function", statement, "Function")
+        }
+    }
+    make _ := self["_visit"](root)
+}
+
+craft _Resolver___define(self, name, kind, node, type_name) {
+    if (name in self["scopes"][(-1)]) {
+        # py-assign: line, column = _node_location(node)
+        vary _tmp_assign := _node_location(node)
+        make line := _tmp_assign[0]
+        make column := _tmp_assign[1]
+        make _ := self["diagnostics"]["append"](TypedAstDiagnostic("RPR-V2-0002", "duplicate binding '" ++ text(name) ++ "' in the same scope", line, column, "error"))
+        yield self["scopes"][(-1)][name]["id"]
+    }
+    make binding_id := "b" ++ text(self["_next_binding"])
+    # py-aug: self._next_binding += 1
+    make record := {"id": binding_id, "name": name, "kind": kind, "type": type_name}
+    # py-assign: self.scopes[-1][name] = record
+    vary _tmp_assign := record
+    make _ := self["symbols"]["append"](record)
+    yield binding_id
+}
+
+craft _Resolver___lookup(self, name) {
+    each scope in reversed(self["scopes"]) {
+        make found := scope["get"](name)
+        if (found != nothing) {
+            yield found
+        }
+    }
+    yield nothing
+}
+
+craft _Resolver___visit_block_contents(self, block, new_scope) {
+    if new_scope {
+        make _ := self["scopes"]["append"]({})
+    }
+    each child in (block["children"] or []) {
+        make _ := self["_visit"](child)
+    }
+    if new_scope {
+        make _ := self["scopes"]["pop"]()
+    }
+}
+
+craft _Resolver___visit(self, node) {
+    make kind := node["kind"]
+    make children := (node["children"] or [])
+    if (kind == "program") {
+        each child in children {
+            make _ := self["_visit"](child)
+        }
+        yield nothing
+    }
+    if (kind == "function") {
+        # py-assign: name, parameters = node.value
+        vary _tmp_assign := node["value"]
+        make name := _tmp_assign[0]
+        make parameters := _tmp_assign[1]
+        vary binding := self["_lookup"](name)
+        if (binding != nothing) {
+            # py-assign: self.binding_by_node[id(node)] = binding['id']
+            vary _tmp_assign := binding["id"]
+        }
+        make _ := self["scopes"]["append"]({})
+        make metadata := (node["metadata"] or {})
+        make parameter_types := tuple(metadata["get"]("parameter_types", []))
+        each _item in enumerate(parameters) {
+            vary declared := pick((index < len(parameter_types)), parameter_types[index], nothing)
+            make _ := self["_define"](parameter, "parameter", node, (declared or "Any"))
+        }
+        if children {
+            make _ := self["_visit_block_contents"](children[0], false)
+        }
+        make _ := self["scopes"]["pop"]()
+        yield nothing
+    }
+    if (kind in ["declare", "register"]) {
+        if children {
+            make _ := self["_visit"](children[0])
+        }
+        if (kind == "declare") {
+            # py-assign: name, mutable = node.value[:2]
+            vary _tmp_assign := node["value"][slice_range(0, 2)]
+            make name := _tmp_assign[0]
+            make mutable := _tmp_assign[1]
+            vary declared := (node["metadata"] or {})["get"]("declared_type")
+            make inferred := pick(children, self["types_by_node"]["get"](id(children[0]), "Any"), "Any")
+            make symbol_type := (declared or inferred)
+            vary binding_id := self["_define"](name, pick(mutable, "variable", "constant"), node, symbol_type)
+        } else {
+            vary binding_id := self["_define"](node["value"], "register", node, "Number")
+        }
+        if (binding_id != nothing) {
+            # py-assign: self.binding_by_node[id(node)] = binding_id
+            vary _tmp_assign := binding_id
+        }
+        yield nothing
+    }
+    if (kind == "change") {
+        vary binding := self["_lookup"](node["value"])
+        if (binding != nothing) {
+            # py-assign: self.binding_by_node[id(node)] = binding['id']
+            vary _tmp_assign := binding["id"]
+        } else {
+            # py-assign: line, column = _node_location(node)
+            vary _tmp_assign := _node_location(node)
+            make line := _tmp_assign[0]
+            make column := _tmp_assign[1]
+            make _ := self["diagnostics"]["append"](TypedAstDiagnostic("RPR-V2-W001", "assignment target '" ++ text(node["value"]) ++ "' is unresolved at the typed-AST boundary", line, column))
+        }
+        each child in children {
+            make _ := self["_visit"](child)
+        }
+        yield nothing
+    }
+    if (kind == "name") {
+        vary binding := self["_lookup"](node["value"])
+        if (binding != nothing) {
+            # py-assign: self.binding_by_node[id(node)] = binding['id']
+            vary _tmp_assign := binding["id"]
+        } else {
+            if (not (node["value"] in _BUILTIN_NAMES)) {
+                # py-assign: line, column = _node_location(node)
+                vary _tmp_assign := _node_location(node)
+                make line := _tmp_assign[0]
+                make column := _tmp_assign[1]
+                make _ := self["diagnostics"]["append"](TypedAstDiagnostic("RPR-V2-W001", "name '" ++ text(node["value"]) ++ "' remains an Any host/import boundary", line, column))
+            }
+        }
+        yield nothing
+    }
+    if (kind == "each") {
+        if children {
+            make _ := self["_visit"](children[0])
+        }
+        make _ := self["scopes"]["append"]({})
+        make _ := self["_define"](node["value"], "iteration", node, "Any")
+        if (len(children) > 1) {
+            make _ := self["_visit_block_contents"](children[1], false)
+        }
+        make _ := self["scopes"]["pop"]()
+        yield nothing
+    }
+    if (kind in ["when", "while"]) {
+        if children {
+            make _ := self["_visit"](children[0])
+        }
+        each branch in children[slice_range(1, nothing)] {
+            make _ := self["_visit_block_contents"](branch)
+        }
+        yield nothing
+    }
+    if (kind == "block") {
+        make _ := self["_visit_block_contents"](node)
+        yield nothing
+    }
+    if (kind == "import") {
+        # py-assign: _specifier, alias = node.value
+        vary _tmp_assign := node["value"]
+        make _specifier := _tmp_assign[0]
+        make alias := _tmp_assign[1]
+        if alias {
+            vary binding_id := self["_define"](alias, "module", node, "Module")
+            if (binding_id != nothing) {
+                # py-assign: self.binding_by_node[id(node)] = binding_id
+                vary _tmp_assign := binding_id
+            }
+        }
+        yield nothing
+    }
+    if (kind == "maza") {
+        # py-assign: _specifier, alias = node.value
+        vary _tmp_assign := node["value"]
+        make _specifier := _tmp_assign[0]
+        make alias := _tmp_assign[1]
+        vary binding_id := self["_define"](alias, "module", node, "Module")
+        if (binding_id != nothing) {
+            # py-assign: self.binding_by_node[id(node)] = binding_id
+            vary _tmp_assign := binding_id
+        }
+        yield nothing
+    }
+    if (kind == "export") {
+        if children {
+            make _ := self["_visit"](children[0])
+        } else {
+            if (isinstance(node["value"], str) and (self["_lookup"](node["value"]) == nothing)) {
+                # py-assign: line, column = _node_location(node)
+                vary _tmp_assign := _node_location(node)
+                make line := _tmp_assign[0]
+                make column := _tmp_assign[1]
+                make _ := self["diagnostics"]["append"](TypedAstDiagnostic("RPR-V2-W001", "export '" ++ text(node["value"]) ++ "' has no statically resolved local binding", line, column))
+            }
+        }
+        yield nothing
+    }
+    each child in children {
+        make _ := self["_visit"](child)
+    }
+}
+
+craft build_typed_ast(source, source_id, root, types_by_node, effects) {
+    # Build the canonical v2 typed tree from the shared parser AST.
+    make resolver := _Resolver(root, types_by_node)
+    make source_bytes := len(source["encode"]("utf-8"))
+    make type_system := TypeSystem()
+    craft check_annotation(annotation, node, parameters) {
+        if (not annotation) {
+            yield nothing
+        }
+        # py-try
+        vary errors := type_system["validate"](annotation, parameters)
+        # py-except TypeParseError
+        change errors := [str(error)]
+        each message in errors {
+            # py-assign: line, column = _node_location(node)
+            vary _tmp_assign := _node_location(node)
+            make line := _tmp_assign[0]
+            make column := _tmp_assign[1]
+            make _ := resolver["diagnostics"]["append"](TypedAstDiagnostic("RPR-V2-0010", message, line, column, "error"))
+        }
+    }
+
+    craft inspect_types(node) {
+        if (node["kind"] == "declare") {
+            make _ := check_annotation((node["metadata"] or {})["get"]("declared_type"), node)
+        } else {
+            if (node["kind"] == "function") {
+                make metadata := (node["metadata"] or {})
+                make parameters := tuple(metadata["get"]("type_parameters", []))
+                each annotation in metadata["get"]("parameter_types", []) {
+                    make _ := check_annotation(annotation, node, parameters)
+                }
+                make _ := check_annotation(metadata["get"]("return_type"), node, parameters)
+                each bounds in (metadata["get"]("trait_bounds", {}) or {})["values"]() {
+                    each trait in bounds {
+                        if (not (trait in ["Numeric", "Copy", "Clone", "Eq", "Ord", "Display"])) {
+                            # py-assign: line, column = _node_location(node)
+                            vary _tmp_assign := _node_location(node)
+                            make line := _tmp_assign[0]
+                            make column := _tmp_assign[1]
+                            make _ := resolver["diagnostics"]["append"](TypedAstDiagnostic("RPR-V2-0011", "unknown trait bound " ++ text(trait), line, column, "error"))
+                        }
+                    }
+                }
+            }
+        }
+        each child in (node["children"] or []) {
+            make _ := inspect_types(child)
+        }
+    }
+
+    make _ := inspect_types(root)
+    craft encode(node, ordinal) {
+        # py-aug: ordinal[0] += 1
+        make kind := node["kind"]
+        if ((kind == "program") or (kind == "block")) {
+            vary inferred := "Unit"
+        } else {
+            if (kind == "function") {
+                vary inferred := "Function"
+            } else {
+                if (kind in ["declare", "register"]) {
+                    vary inferred := pick(node["children"], resolver["types_by_node"]["get"](id((node["children"] or [nothing])[0]), "Any"), "Any")
+                    make declared := (node["metadata"] or {})["get"]("declared_type")
+                    if declared {
+                        vary inferred := declared
+                    }
+                } else {
+                    vary inferred := types_by_node["get"](id(node), "Unit")
+                }
+            }
+        }
+        # py-try
+        vary type_value := parse_type(inferred)["as_dict"]()
+        # py-except (TypeParseError, TypeError)
+        change type_value := TypeRef("Any")["as_dict"]()
+        vary span := _node_span(node)
+        if (kind == "program") {
+            change span := [0, source_bytes]
+        }
+        make data := {"id": "n" ++ text(ordinal[0]), "kind": kind, "type": type_value, "effects": sorted(effects["node_effects"]["get"](id(node), [])), "span": span, "value": _safe_value(node["value"]), "children": "[encode(child, ordinal) for child in node.children or []]"}
+        make binding_id := resolver["binding_by_node"]["get"](id(node))
+        if (binding_id != nothing) {
+            # py-assign: data['binding'] = binding_id
+            vary _tmp_assign := binding_id
+        }
+        make metadata := (node["metadata"] or {})
+        if (kind == "function") {
+            # py-assign: data['signature'] = {'type_parameters': list(metadata.get('type_parameters', ())), 'trait_bounds': {key: list(value) for key, value in (metadata.get('trait_bounds', {}) or {}).items()}, 'parameter_types': list(metadata.get('parameter_types', ())), 'return_type': metadata.get('return_type'), 'declared_effects': None if metadata.get('effects') is None else list(metadata.get('effects') or ())}
+            vary _tmp_assign := {"type_parameters": list(metadata["get"]("type_parameters", [])), "trait_bounds": "{key: list(value) for key, value in (metadata.get('trait_bounds', {}) or {}).items()}", "parameter_types": list(metadata["get"]("parameter_types", [])), "return_type": metadata["get"]("return_type"), "declared_effects": pick((metadata["get"]("effects") == nothing), nothing, list((metadata["get"]("effects") or [])))}
+        }
+        yield data
+    }
+
+    make document := {"schema": "reaper.typed-ast.v2", "source_id": source_id, "source_bytes": source_bytes, "bindings": sorted(resolver["symbols"], "lambda item: item['id']"), "root": encode(root, [0])}
+    vary diagnostics := tuple(resolver["diagnostics"])
+    make structural := validate_typed_ast(document)
+    if structural {
+        change diagnostics := (diagnostics + tuple(structural))
+    }
+    yield TypedAstResult(document, diagnostics)
+}
+
+craft validate_typed_ast(document) {
+    # Validate identity, span, node-kind, effect and binding invariants.
+    make diagnostics := []
+    if ((not isinstance(document, dict)) or (document["get"]("schema") != "reaper.typed-ast.v2")) {
+        yield [TypedAstDiagnostic("RPR-V2-1000", "unsupported typed-AST schema", 1, 1, "error")]
+    }
+    make source_bytes := document["get"]("source_bytes")
+    if ((type(source_bytes) != int) or (source_bytes < 0)) {
+        yield [TypedAstDiagnostic("RPR-V2-1001", "source_bytes must be a non-negative integer", 1, 1, "error")]
+    }
+    make bindings := document["get"]("bindings")
+    if (not isinstance(bindings, list)) {
+        yield [TypedAstDiagnostic("RPR-V2-1002", "bindings must be an array", 1, 1, "error")]
+    }
+    make known_bindings := "{item.get('id') for item in bindings if isinstance(item, dict) and isinstance(item.get('id'), str)}"
+    make seen := set()
+    craft visit(node) {
+        if (not isinstance(node, dict)) {
+            make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1003", "AST node must be an object", 1, 1, "error"))
+            yield nothing
+        }
+        make node_id := node["get"]("id")
+        if ((not isinstance(node_id, str)) or (not node_id)) {
+            make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1004", "AST node id must be non-empty text", 1, 1, "error"))
+        } else {
+            if (node_id in seen) {
+                make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1005", "duplicate AST node id " ++ text(node_id), 1, 1, "error"))
+            } else {
+                make _ := seen["add"](node_id)
+            }
+        }
+        make span := node["get"]("span")
+        if ((not isinstance(span, list)) or (len(span) != 2) or any("(type(value) is not int for value in span)") or (span[0] < 0) or (span[1] < span[0]) or (span[1] > source_bytes)) {
+            make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1006", "AST span must be an in-range UTF-8 byte interval", 1, 1, "error"))
+        }
+        make node_effects := node["get"]("effects")
+        if ((not isinstance(node_effects, list)) or any("(item not in EFFECTS for item in node_effects)") or (len(node_effects) != len(set(node_effects)))) {
+            make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1007", "AST node contains an invalid or duplicate effect", 1, 1, "error"))
+        }
+        make binding := node["get"]("binding")
+        if ((binding != nothing) and (not (binding in known_bindings))) {
+            make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1008", "AST node refers to unknown binding " ++ text(binding), 1, 1, "error"))
+        }
+        make children := node["get"]("children")
+        if (not isinstance(children, list)) {
+            make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1009", "AST node children must be an array", 1, 1, "error"))
+            yield nothing
+        }
+        each child in children {
+            make _ := visit(child)
+        }
+    }
+
+    if ((not isinstance(document["get"]("source_id"), str)) or (not document["source_id"])) {
+        make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1010", "source_id must be non-empty text", 1, 1, "error"))
+    }
+    make root := document["get"]("root")
+    if ((not isinstance(root, dict)) or (root["get"]("kind") != "program")) {
+        make _ := diagnostics["append"](TypedAstDiagnostic("RPR-V2-1011", "typed-AST root must be a program node", 1, 1, "error"))
+    } else {
+        make _ := visit(root)
+    }
+    yield tuple(diagnostics)
+}

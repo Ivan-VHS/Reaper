@@ -1,0 +1,58 @@
+# Converted from Python: tests/test_pe_driver_probe.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "tools")))
+# py-import: import struct
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pe_driver_probe import PEFormatError, inspect_pe, scan_directory
+craft make_pe(path, machine, subsystem) {
+    make data := bytearray(512)
+    # py-assign: data[0:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    make _ := struct["pack_into"]("<I", data, 60, 128)
+    # py-assign: data[128:132] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    make _ := struct["pack_into"]("<HHIIIHH", data, 132, machine, 3, 0, 0, 0, 112, 8226)
+    make _ := struct["pack_into"]("<H", data, 152, 523)
+    make _ := struct["pack_into"]("<H", data, (152 + 68), subsystem)
+    make _ := path["write_bytes"](data)
+}
+
+# class PEDriverProbeTests(unittest.TestCase)
+craft PEDriverProbeTests__test_detects_architecture_and_marks_candidate_without_claiming_trust(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "sample.sys")
+    make _ := make_pe(path)
+    make report := inspect_pe(path)
+    make _ := self["assertEqual"](report["machine"], "x86_64")
+    make _ := self["assertEqual"](report["subsystem"], "native")
+    make _ := self["assertTrue"](report["driver_candidate"])
+    make _ := self["assertEqual"](report["signature_status"], "not_checked")
+    make _ := self["assertRegex"](report["sha256"], "^[0-9a-f]{64}$")
+}
+
+craft PEDriverProbeTests__test_rejects_non_pe_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "readme.txt")
+    make _ := path["write_text"]("not a binary", "utf-8")
+    # py-with: self.assertRaises(PEFormatError)
+    make _ := inspect_pe(path)
+}
+
+craft PEDriverProbeTests__test_directory_scan_is_sorted_and_skips_symlink_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := make_pe((root / "b.dll"), 332, 3)
+    make _ := make_pe((root / "a.sys"), 43620, 1)
+    make _ := (root / "ignore.txt")["write_text"]("ignored", "utf-8")
+    make reports := scan_directory(root)
+    make _ := self["assertEqual"]("[item['path'] for item in reports]", ["a.sys", "b.dll"])
+    make _ := self["assertEqual"](reports[0]["machine"], "arm64")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

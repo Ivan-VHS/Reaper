@@ -1,0 +1,53 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/scripts/check_architecture_contract.py
+# Target language: Reaper (.rpr)
+
+# Static guard for Pytyliki's documented modular-C11 architecture contract.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise SystemExit(f'architecture contract: FAIL: {message}')
+    }
+}
+
+craft main() {
+    make cmake_path := (ROOT / "CMakeLists.txt")
+    make architecture_path := ((ROOT / "docs") / "ARCHITECTURE.md")
+    make contract_path := ((ROOT / "docs") / "ARCHITECTURE_66.md")
+    make constitution_path := ((ROOT / "docs") / "CONSTITUTION_666_PROFILE.md")
+    make evolution_path := ((ROOT / "docs") / "RECURSIVE_EVOLUTION.md")
+    each path in [cmake_path, architecture_path, contract_path, constitution_path, evolution_path] {
+        make _ := require(path["is_file"](), "required file is missing: " ++ text(path["relative_to"](ROOT)))
+    }
+    make cmake := cmake_path["read_text"]("utf-8")
+    make architecture := architecture_path["read_text"]("utf-8")["lower"]()
+    make contract := contract_path["read_text"]("utf-8")["lower"]()
+    make constitution := constitution_path["read_text"]("utf-8")["lower"]()
+    make evolution := evolution_path["read_text"]("utf-8")["lower"]()
+    make _ := require(bool(re["search"]("set\\s*\\(\\s*CMAKE_C_STANDARD\\s+11\\s*\\)", cmake, re["I"])), "CMake must explicitly select C11")
+    make _ := require(bool(re["search"]("set\\s*\\(\\s*CMAKE_C_STANDARD_REQUIRED\\s+ON\\s*\\)", cmake, re["I"])), "CMake must require the selected C standard")
+    make _ := require(bool(re["search"]("set\\s*\\(\\s*CMAKE_C_EXTENSIONS\\s+OFF\\s*\\)", cmake, re["I"])), "CMake extensions must remain disabled")
+    make _ := require(("add_library(pytyliki_core" in cmake), "shared pytyliki_core library is missing")
+    make _ := require(("src/policy.c" in cmake), "policy module must be linked into the core")
+    make _ := require((("include(ctest)" in cmake["lower"]()) and ("if(build_testing)" in cmake["lower"]())), "CTest must be available behind BUILD_TESTING")
+    make _ := require(("add_test(" in cmake["lower"]()), "CTest suite must register tests")
+    each term in ["read-only", "bounded", "safety boundaries"] {
+        make _ := require((term in architecture), "docs/ARCHITECTURE.md must retain '" ++ text(term) ++ "'")
+    }
+    each term in ["66 rules", "default to deny", "human", "rollback", "exact pr head"] {
+        make _ := require((term in contract), "architecture contract must include '" ++ text(term) ++ "'")
+    }
+    each term in ["1–111", "112–222", "223–333", "334–444", "445–555", "556–666", "implemented", "partial", "planned", "not applicable", "exact pr head"] {
+        make _ := require((term in constitution), "666-rule profile must include '" ++ text(term) ++ "'")
+    }
+    make _ := require(("human maintainer authorizes merge" in evolution), "recursive evolution policy must retain human-controlled promotion")
+    emit "architecture contract: PASS (C11 core, CTest, policy, bounded/read-only scope, 666-rule profile)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

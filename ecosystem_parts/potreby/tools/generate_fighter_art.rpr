@@ -1,0 +1,135 @@
+# Converted from Python: tools/generate_fighter_art.py
+# Target language: Reaper (.rpr)
+
+# Generate Potreby fighter artwork through the local Reaper ImageForge service.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import shutil
+# py-import: import sys
+# py-import: import time
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: from urllib.error import HTTPError, URLError
+# py-import: from urllib.parse import urlparse
+# py-import: from urllib.request import Request, urlopen
+craft request_json(url, payload, timeout, extra_headers) {
+    make body := pick((payload == nothing), nothing, json["dumps"](payload)["encode"]("utf-8"))
+    make headers := {"Accept": "application/json"}
+    if (body != nothing) {
+        # py-assign: headers['Content-Type'] = 'application/json'
+        vary _tmp_assign := "application/json"
+    }
+    if extra_headers {
+        make _ := headers["update"](extra_headers)
+    }
+    make req := Request(url, body, headers, pick((body != nothing), "POST", "GET"))
+    # py-try
+    # py-with: urlopen(req, timeout=timeout)
+    make value := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError)
+    # py-stmt: raise RuntimeError(f'ImageForge API request failed: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise RuntimeError('ImageForge returned an invalid response')
+    }
+    if ("error" in value) {
+        # py-stmt: raise RuntimeError(str(value['error']))
+    }
+    yield value
+}
+
+craft parse_args() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--fighter", true, "Stable Potreby fighter id or display name")
+    make _ := parser["add_argument"]("--model", true, "Local ImageForge model id")
+    make _ := parser["add_argument"]("--prompt", true, "Character-art prompt")
+    make _ := parser["add_argument"]("--negative-prompt", "low quality, malformed anatomy, extra limbs, watermark, text")
+    make _ := parser["add_argument"]("--task", ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"], "text2img")
+    make _ := parser["add_argument"]("--image", "Source image for image editing tasks")
+    make _ := parser["add_argument"]("--mask", "Mask for inpainting")
+    make _ := parser["add_argument"]("--control-image", "Conditioning image for ControlNet")
+    make _ := parser["add_argument"]("--width", int, 1024)
+    make _ := parser["add_argument"]("--height", int, 1024)
+    make _ := parser["add_argument"]("--steps", int, 32)
+    make _ := parser["add_argument"]("--seed", int, (-1))
+    make _ := parser["add_argument"]("--images", int, 1)
+    make _ := parser["add_argument"]("--strength", float, 0.65)
+    make _ := parser["add_argument"]("--api", "http://127.0.0.1:8765")
+    make _ := parser["add_argument"]("--output-dir", "build/generated/fighters")
+    make _ := parser["add_argument"]("--timeout", int, 3600)
+    make _ := parser["add_argument"]("--idempotency-key", "Stable key for safe retries; generated automatically when omitted")
+    yield parser["parse_args"]()
+}
+
+craft main() {
+    make args := parse_args()
+    make parsed := urlparse(args["api"])
+    if ((parsed["scheme"] != "http") or (not (parsed["hostname"] in ["127.0.0.1", "localhost", "::1"]))) {
+        emit "Only a loopback HTTP ImageForge endpoint is allowed."
+        yield 2
+    }
+    make fighter := re["sub"]("[^A-Za-z0-9_-]+", "-", args["fighter"])["strip"]("-")["lower"]()
+    if (not fighter) {
+        emit "Invalid fighter id."
+        yield 2
+    }
+    make payload := {"model": args["model"], "task": args["task"], "prompt": args["prompt"], "negative_prompt": args["negative_prompt"], "width": args["width"], "height": args["height"], "steps": args["steps"], "seed": args["seed"], "num_images": args["images"], "strength": args["strength"]}
+    if args["image"] {
+        # py-assign: payload['image'] = str(Path(args.image).resolve())
+        vary _tmp_assign := str(Path(args["image"])["resolve"]())
+    }
+    if args["mask"] {
+        # py-assign: payload['mask'] = str(Path(args.mask).resolve())
+        vary _tmp_assign := str(Path(args["mask"])["resolve"]())
+    }
+    if args["control_image"] {
+        # py-assign: payload['control_image'] = str(Path(args.control_image).resolve())
+        vary _tmp_assign := str(Path(args["control_image"])["resolve"]())
+    }
+    make base := args["api"]["rstrip"]("/")
+    make idempotency_key := (args["idempotency_key"] or "potreby:" ++ text(fighter) ++ ":" ++ text(uuid["uuid4"]()["hex"]))
+    make created := request_json((base + "/v1/generations"), payload, {"Idempotency-Key": idempotency_key})
+    make job_id := created["get"]("id")
+    if (not job_id) {
+        # py-stmt: raise RuntimeError('ImageForge did not return a generation id')
+    }
+    make deadline := (time["monotonic"]() + max(30, args["timeout"]))
+    while (time["monotonic"]() < deadline) {
+        make job := request_json(((base + "/v1/generations/") + str(job_id)))
+        make status := job["get"]("status")
+        emit "ImageForge " ++ text(job_id) ++ ": " ++ text(status)
+        if (status == "completed") {
+            make result := (job["get"]("result") or {})
+            make paths := (result["get"]("image_paths") or [result["get"]("image_path")])
+            make output := (Path(args["output_dir"]) / fighter)
+            make _ := output["mkdir"](true, true)
+            make copied := []
+            each _item in enumerate(paths, 1) {
+                if ((not source) or (not Path(source)["is_file"]())) {
+                    # py-stmt: raise RuntimeError(f'Generated file is missing: {source}')
+                }
+                make target := (output / text(fighter) ++ "_" ++ text(result["get"]("seed", args["seed"])) ++ "_" ++ text(str(job_id)[slice_range(0, 8)]) ++ "_" ++ text(index) ++ ".png")
+                make _ := shutil["copy2"](source, target)
+                make _ := copied["append"](str(target))
+            }
+            make metadata := (output / text(fighter) ++ "_" ++ text(result["get"]("seed", args["seed"])) ++ "_" ++ text(str(job_id)[slice_range(0, 8)]) ++ ".imageforge.json")
+            make _ := metadata["write_text"](json["dumps"]({"fighter": args["fighter"], "prompt": args["prompt"], "model": args["model"], "seed": result["get"]("seed"), "idempotency_key": idempotency_key, "images": copied, "source_result": result}, false, 2), "utf-8")
+            emit "\n"["join"](copied)
+            yield 0
+        }
+        if (status == "failed") {
+            # py-stmt: raise RuntimeError(job.get('error', 'Image generation failed'))
+        }
+        make _ := time["sleep"](2)
+    }
+    # py-stmt: raise RuntimeError(f'ImageForge job timed out after {args.timeout} seconds')
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except RuntimeError
+    emit "potreby-imageforge: " ++ text(exc)
+    # py-stmt: raise SystemExit(2)
+}

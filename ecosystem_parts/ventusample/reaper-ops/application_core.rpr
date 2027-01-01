@@ -1,0 +1,56 @@
+# VentuSample Workstation application core.
+# Session and render orchestration live here; audio DSP and devices remain VentuSample-owned.
+import "media_pipeline.rpr" as media
+
+export craft application_identity() {
+    yield {
+        "schema": "ventusample.application-core.v1",
+        "application": "ventusample.workstation",
+        "session_model": "CrateGraph",
+        "audio_owner": "VentuSample",
+        "render_mode": "deterministic_offline",
+        "realtime_host_claimed": false
+    }
+}
+
+export craft startup_decision(project_valid, session_store_ready, offline_engine_ready) {
+    when kind(project_valid) != "boolean" or kind(session_store_ready) != "boolean" or kind(offline_engine_ready) != "boolean" {
+        yield "deny-invalid-startup-state"
+    }
+    when not project_valid { yield "deny-invalid-project" }
+    when not session_store_ready { yield "blocked-session-store" }
+    when not offline_engine_ready { yield "blocked-offline-engine" }
+    yield "allow-workstation-session"
+}
+
+export craft session_plan_decision(session, assets, user_confirmed) {
+    when kind(user_confirmed) != "boolean" { yield ["error", "VS-APP-001 confirmation state must be boolean"] }
+    make plan := media["build_offline_session_plan"](session, assets)
+    when kind(plan) == "list" and (plan[0] == "error" or plan[0] == "blocked") {
+        yield plan
+    }
+    when user_confirmed != true {
+        yield ["preview", plan]
+    }
+    yield ["approved-offline-plan", plan]
+}
+
+export craft render_dispatch_decision(render_mode, backend_ready, explicit_confirmation) {
+    when kind(render_mode) != "text" or kind(backend_ready) != "boolean" or kind(explicit_confirmation) != "boolean" {
+        yield "deny-invalid-render-request"
+    }
+    when render_mode != "offline" { yield "deny-live-audio-outside-this-contract" }
+    when not backend_ready { yield "blocked-offline-render-backend" }
+    when not explicit_confirmation { yield "deny-render-confirmation-required" }
+    yield "admit-to-ventusample-offline-render-host"
+}
+
+export craft lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "closed" and next_state == "opening" { yield true }
+    when current_state == "opening" and (next_state == "ready" or next_state == "failed") { yield true }
+    when current_state == "ready" and (next_state == "rendering" or next_state == "closing") { yield true }
+    when current_state == "rendering" and (next_state == "ready" or next_state == "failed" or next_state == "cancelling") { yield true }
+    when current_state == "cancelling" and (next_state == "ready" or next_state == "failed") { yield true }
+    when current_state == "closing" and next_state == "closed" { yield true }
+    yield false
+}

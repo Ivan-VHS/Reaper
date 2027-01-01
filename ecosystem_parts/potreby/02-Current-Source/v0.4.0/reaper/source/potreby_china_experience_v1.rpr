@@ -1,0 +1,76 @@
+# Potreby China market experience v1.
+# Core combat contract remains eight planned slots and three actions: punch, kick, guard.
+export craft potreby_cn_profile() { yield {"locale":"zh-CN","fallback":"en-US","timezone":"Asia/Shanghai","units":"metric","round_hz":60,"planner_slots":8,"actions":["punch","kick","guard"]} }
+export craft potreby_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft potreby_cn_timezone_valid(zone) { yield zone == "Asia/Shanghai" }
+export craft potreby_cn_action_valid(action) { yield action == 0 or action == 1 or action == 2 }
+export craft potreby_cn_action_label(action) {
+    when action == 0 { yield "拳击" }
+    when action == 1 { yield "踢击" }
+    when action == 2 { yield "防守" }
+    yield "未知动作"
+}
+export craft potreby_cn_plan_valid(actions, slot_count) {
+    when kind(actions) != "list" or slot_count != 8 or size(actions) != 8 { yield false }
+    each action in actions {
+        when not potreby_cn_action_valid(action) { yield false }
+    }
+    yield true
+}
+export craft potreby_cn_planner_complete(actions, locked) { yield potreby_cn_plan_valid(actions,8) and locked == true }
+export craft potreby_cn_round_rate(rate) { yield rate == 60 }
+export craft potreby_cn_simulation_deterministic(seed_present, fixed_tick, same_input_same_output) {
+    yield seed_present == true and fixed_tick == true and same_input_same_output == true
+}
+export craft potreby_cn_latency_display_valid(milliseconds, measurement_fresh) {
+    yield milliseconds >= 0 and milliseconds <= 1000 and measurement_fresh == true
+}
+export craft potreby_cn_latency_affects_simulation(milliseconds) { yield false }
+export craft potreby_cn_roster_label_valid(stable_fighter_id, hanzi_present, translation_reviewed) {
+    yield kind(stable_fighter_id) == "text" and size(stable_fighter_id) > 0 and (hanzi_present == true or translation_reviewed == true)
+}
+export craft potreby_cn_arena_text_ready(utf8_valid, glyph_fallback_ready, clipping_checked) {
+    yield utf8_valid == true and glyph_fallback_ready == true and clipping_checked == true
+}
+export craft potreby_cn_subtitle_profile(language, utf8_valid, timing_valid) {
+    yield (language == "zh-CN" or language == "en-US") and utf8_valid == true and timing_valid == true
+}
+export craft potreby_cn_tournament_bracket_valid(players, power_of_two, bye_policy_declared) {
+    yield players >= 2 and power_of_two == true and bye_policy_declared == true
+}
+export craft potreby_cn_match_result_valid(winner_id, p1_score, p2_score, replay_verified) {
+    yield kind(winner_id) == "text" and size(winner_id) > 0 and p1_score >= 0 and p2_score >= 0 and replay_verified == true
+}
+export craft potreby_cn_spectator_mode_allowed(read_only, player_input_isolated, replay_complete) {
+    yield read_only == true and player_input_isolated == true and replay_complete == true
+}
+export craft potreby_cn_save_path_policy(utf8_valid, root_confined, traversal_free, atomic_write) {
+    yield utf8_valid == true and root_confined == true and traversal_free == true and atomic_write == true
+}
+export craft potreby_cn_profile_import(source_trusted, schema_valid, roster_ids_valid, bounds_valid) {
+    yield source_trusted == true and schema_valid == true and roster_ids_valid == true and bounds_valid == true
+}
+export craft potreby_cn_accessibility(high_contrast, large_text, reduced_motion, remappable_controls) {
+    yield high_contrast == true or large_text == true or reduced_motion == true or remappable_controls == true
+}
+export craft potreby_cn_color_profile(status_colors_distinct, color_only_signal, text_labels_present) {
+    yield status_colors_distinct == true and color_only_signal == false and text_labels_present == true
+}
+export craft potreby_cn_localization_fallback(zh_ready, en_ready) {
+    when zh_ready == true { yield "zh-CN" }
+    when en_ready == true { yield "en-US" }
+    yield "stable-message-id"
+}
+export craft potreby_cn_network_match_policy(consent, authenticated, encrypted, replay_guard, bounded) {
+    yield consent == true and authenticated == true and encrypted == true and replay_guard == true and bounded == true
+}
+export craft potreby_cn_personal_data_policy(consent, local_only, minimal, deletion_supported) {
+    yield consent == true and local_only == true and minimal == true and deletion_supported == true
+}
+export craft potreby_cn_audio_presentation_allowed(context, operation) {
+    when context == "simulation-core" and operation == "audio-dsp" { yield false }
+    yield context == "game-presentation" and operation == "soundtrack-playback"
+}
+export craft potreby_cn_release_gate(locale_tests, deterministic_replay_tests, asset_tests, package_tests) {
+    yield locale_tests == true and deterministic_replay_tests == true and asset_tests == true and package_tests == true
+}

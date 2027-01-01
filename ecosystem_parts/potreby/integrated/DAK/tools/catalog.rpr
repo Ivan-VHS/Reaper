@@ -1,0 +1,91 @@
+# Converted from Python: integrated/DAK/tools/catalog.py
+# Target language: Reaper (.rpr)
+
+# Generate a paginated view of DuckOS's 87,965 API slots.
+#
+# Implemented entries are discovered from exported Reaper crafts. The remaining
+# records are explicitly marked reserved, never presented as working code.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make TARGET_COUNT := 87965
+make DOMAINS := ["kernel", "process", "memory", "scheduler", "filesystem", "devices", "drivers", "security", "services", "network", "display", "input", "shell", "diagnostics", "package", "storage", "power", "users", "permissions", "developer"]
+make CRAFT_PATTERN := re["compile"]("^\\s*export\\s+craft\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(", re["MULTILINE"])
+craft implemented_functions(root) {
+    # Read the public Reaper API directly from source declarations.
+    make entries := []
+    each source in sorted((root / "kernel")["glob"]("*.rpr")) {
+        make module := source["stem"]
+        make source_text := source["read_text"]("utf-8")
+        each function_name in CRAFT_PATTERN["findall"](source_text) {
+            make _ := entries["append"]({"name": text(module) ++ "." ++ text(function_name), "domain": module, "language": "Reaper", "status": "implemented", "source": source["relative_to"](root)["as_posix"]()})
+        }
+    }
+    yield entries
+}
+
+craft catalog_summary(root) {
+    make implemented_count := len(implemented_functions(root))
+    if (implemented_count > TARGET_COUNT) {
+        # py-stmt: raise RuntimeError('implemented API count exceeds the catalogue target')
+    }
+    yield {"target_count": TARGET_COUNT, "implemented_count": implemented_count, "reserved_count": (TARGET_COUNT - implemented_count)}
+}
+
+craft catalog_page(root, offset, limit) {
+    if (offset < 0) {
+        # py-stmt: raise ValueError('offset must be zero or greater')
+    }
+    if (limit < 1) {
+        # py-stmt: raise ValueError('limit must be at least one')
+    }
+    make implemented := implemented_functions(root)
+    make summary := catalog_summary(root)
+    make page_end := min(TARGET_COUNT, (offset + limit))
+    make items := []
+    each index in range(offset, page_end) {
+        make function_id := "DUCK-" ++ text((index + 1))
+        if (index < len(implemented)) {
+            vary item := dict(implemented[index])
+        } else {
+            make reserved_index := ((index - len(implemented)) + 1)
+            make domain := DOMAINS[((reserved_index - 1) % len(DOMAINS))]
+            vary item := {"name": text(domain) ++ ".reserved_" ++ text(reserved_index), "domain": domain, "language": "Reaper", "status": "reserved", "source": nothing}
+        }
+        # py-assign: item['id'] = function_id
+        vary _tmp_assign := function_id
+        make _ := items["append"](item)
+    }
+    yield {"schema": "duckos.function-registry.v1", "offset": offset, "returned": len(items), "items": items}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--offset", int, 0, "zero-based catalogue offset")
+    make _ := parser["add_argument"]("--limit", int, 25, "number of records to show")
+    make _ := parser["add_argument"]("--json", "store_true", "print the selected page as JSON")
+    make args := parser["parse_args"]()
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make page := catalog_page(root, args["offset"], args["limit"])
+    if args["json"] {
+        emit json["dumps"](page, false, 2)
+        yield 0
+    }
+    make summary := page
+    emit "DuckOS Function Registry"
+    emit "Target:      " ++ text(summary["target_count"])
+    emit "Implemented: " ++ text(summary["implemented_count"])
+    emit "Reserved:    " ++ text(summary["reserved_count"])
+    emit "Page:        " ++ text(summary["offset"]) ++ " .. " ++ text(((summary["offset"] + summary["returned"]) - 1))
+    each item in page["items"] {
+        emit text(item["id"]) ++ "  " ++ text(item["status"]) ++ " " ++ text(item["name"])
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

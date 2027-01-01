@@ -1,0 +1,67 @@
+# Converted from Python: source-portfolio/Pytyliki/scripts/meta/analyze_telemetry.py
+# Target language: Reaper (.rpr)
+
+# Aggregate CI outcomes deterministically; do not use opaque classifiers.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+craft load_records(root) {
+    make records := []
+    each path in sorted(root["rglob"]("*.json")) {
+        # py-try
+        make value := json["loads"](path["read_text"]("utf-8"))
+        # py-except (OSError, json.JSONDecodeError)
+        continue
+        if (isinstance(value, dict) and (value["get"]("schema_version") == 1) and ("checks" in value)) {
+            make _ := records["append"](value)
+        }
+    }
+    yield records
+}
+
+craft shannon_entropy(counts) {
+    make total := sum(counts["values"]())
+    if (total == 0) {
+        yield 0.0
+    }
+    yield (-sum("(count / total * math.log2(count / total) for count in counts.values() if count)"))
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--input", true)
+    make _ := parser["add_argument"]("--json-output", "telemetry-summary.json")
+    make _ := parser["add_argument"]("--markdown-output", "telemetry-summary.md")
+    make _ := parser["add_argument"]("--github-output")
+    make args := parser["parse_args"]()
+    make records := load_records(Path(args["input"]))
+    make outcomes := Counter("(record.get('result', 'unknown') for record in records)")
+    make failed := Counter("(check for record in records for check in record.get('failed_checks', []))")
+    make platforms := sorted("{str(record.get('platform', 'unknown')) for record in records}")
+    make packed := json["dumps"](records, true, [",", ":"])["encode"]("utf-8")
+    make summary := {"schema_version": 1, "records": len(records), "outcomes": dict(sorted(outcomes["items"]())), "failed_checks": dict(sorted(failed["items"]())), "platforms": platforms, "failure_entropy_bits": round(shannon_entropy(outcomes), 6), "digest_sha256": hashlib["sha256"](packed)["hexdigest"]()}
+    make _ := Path(args["json_output"])["parent"]["mkdir"](true, true)
+    make _ := Path(args["json_output"])["write_text"]((json["dumps"](summary, 2, true) + "\n"), "utf-8")
+    make lines := ["# CI telemetry summary", "", "- Records: **{}**"["format"](summary["records"]), ("- Outcomes: " + json["dumps"](summary["outcomes"], true)), ("- Platforms: " + pick(platforms, ", "["join"](platforms), "none")), "- Failure entropy: **{} bits**"["format"](summary["failure_entropy_bits"]), "- SHA-256: {}"["format"](summary["digest_sha256"]), "", "## Failed checks", ""]
+    make _ := lines["extend"]("('- {}: {}'.format(name, count) for name, count in sorted(failed.items()))")
+    if (not failed) {
+        make _ := lines["append"]("- No failed checks recorded.")
+    }
+    make _ := Path(args["markdown_output"])["write_text"](("\n"["join"](lines) + "\n"), "utf-8")
+    if args["github_output"] {
+        # py-with: Path(args.github_output).open('a', encoding='utf-8')
+        make _ := output["write"]("digest={}\n"["format"](summary["digest_sha256"]))
+        make _ := output["write"]("records={}\n"["format"](summary["records"]))
+        make _ := output["write"]("failures={}\n"["format"](sum(failed["values"]())))
+    }
+    emit "Aggregated {} telemetry record(s)"["format"](len(records))
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,209 @@
+# Reaper offline fighting policy v1.
+# Pure, deterministic contracts for local 1-v-1 games; no host or network effects.
+
+export make OFFLINE_FIGHTING_SCHEMA := "reaper.offline-fighting/v1"
+export make OFFLINE_FIGHTING_MAX_TICK_RATE_HZ := 240
+export make OFFLINE_FIGHTING_MAX_EVENTS := 4096
+export make OFFLINE_FIGHTING_MAX_REPLAY_RECORDS := 1000000
+export make OFFLINE_FIGHTING_MAX_FRAME_DELTA_NS := 250000000
+export make OFFLINE_FIGHTING_MAX_CATCHUP_TICKS := 16
+export make OFFLINE_FIGHTING_MAX_SAFE_INTEGER := 9007199254740991
+
+export craft offline_fighting_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 {
+        yield false
+    }
+    yield value >= minimum and value <= maximum
+}
+
+# This profile intentionally describes a local two-participant match.
+export craft offline_fighting_profile_valid(tick_rate_hz, player_count,
+                                             offline_only, network_required) {
+    when kind(offline_only) != "boolean" or
+         kind(network_required) != "boolean" {
+        yield false
+    }
+    yield offline_fighting_integer_between(tick_rate_hz, 1, OFFLINE_FIGHTING_MAX_TICK_RATE_HZ) and
+        player_count == 2 and offline_only and not network_required
+}
+
+# Input event: [sequence, tick, player_index, button_mask].
+export craft offline_fighting_input_event_valid(event, player_count, button_mask_max) {
+    when kind(event) != "list" or size(event) != 4 or player_count != 2 or
+         not offline_fighting_integer_between(button_mask_max, 0, 65535) {
+        yield false
+    }
+    yield offline_fighting_integer_between(event[0], 1, OFFLINE_FIGHTING_MAX_SAFE_INTEGER) and
+        offline_fighting_integer_between(event[1], 0, OFFLINE_FIGHTING_MAX_SAFE_INTEGER) and
+        offline_fighting_integer_between(event[2], 0, player_count - 1) and
+        offline_fighting_integer_between(event[3], 0, button_mask_max)
+}
+
+export craft offline_fighting_input_stream_valid(events, player_count,
+                                                  button_mask_max,
+                                                  previous_sequence,
+                                                  previous_tick,
+                                                  maximum_events) {
+    when kind(events) != "list" or
+         not offline_fighting_integer_between(maximum_events, 1, OFFLINE_FIGHTING_MAX_EVENTS) or
+         size(events) > maximum_events or
+         not offline_fighting_integer_between(previous_sequence, 0, OFFLINE_FIGHTING_MAX_SAFE_INTEGER) or
+         not offline_fighting_integer_between(previous_tick, 0, OFFLINE_FIGHTING_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    vary last_sequence := previous_sequence
+    vary last_tick := previous_tick
+    each event in events {
+        when not offline_fighting_input_event_valid(event, player_count, button_mask_max) or
+             event[0] <= last_sequence or event[1] < last_tick {
+            yield false
+        }
+        change last_sequence := event[0]
+        change last_tick := event[1]
+    }
+    yield true
+}
+
+# Replay header: [schema, seed_u32, tick_rate_hz, player_count, offline_only, network_required].
+export craft offline_fighting_replay_header_valid(header, expected_tick_rate_hz) {
+    when kind(header) != "list" or size(header) != 6 or
+         header[0] != OFFLINE_FIGHTING_SCHEMA or
+         not offline_fighting_integer_between(header[1], 0, 4294967295) or
+         header[2] != expected_tick_rate_hz {
+        yield false
+    }
+    yield offline_fighting_profile_valid(
+        header[2], header[3], header[4], header[5]
+    )
+}
+
+# Replay record: [sequence, tick, kind, player_index, button_mask].
+# Player index 2 is the non-player sentinel for step and round records.
+export craft offline_fighting_replay_record_valid(record, button_mask_max) {
+    when kind(record) != "list" or size(record) != 5 or
+         not offline_fighting_integer_between(button_mask_max, 0, 65535) or
+         not offline_fighting_integer_between(record[0], 1, OFFLINE_FIGHTING_MAX_SAFE_INTEGER) or
+         not offline_fighting_integer_between(record[1], 0, OFFLINE_FIGHTING_MAX_SAFE_INTEGER) {
+        yield false
+    }
+    when record[2] == "input" {
+        yield offline_fighting_integer_between(record[3], 0, 1) and
+            offline_fighting_integer_between(record[4], 0, button_mask_max)
+    }
+    when record[2] == "step" or record[2] == "round" {
+        yield record[3] == 2 and record[4] == 0
+    }
+    yield false
+}
+
+export craft offline_fighting_replay_stream_valid(header, records,
+                                                   expected_tick_rate_hz,
+                                                   button_mask_max) {
+    when not offline_fighting_replay_header_valid(header, expected_tick_rate_hz) or
+         kind(records) != "list" or
+         size(records) > OFFLINE_FIGHTING_MAX_REPLAY_RECORDS {
+        yield false
+    }
+    vary last_sequence := 0
+    vary last_tick := 0
+    each record in records {
+        when not offline_fighting_replay_record_valid(record, button_mask_max) or
+             record[0] <= last_sequence or record[1] < last_tick {
+            yield false
+        }
+        change last_sequence := record[0]
+        change last_tick := record[1]
+    }
+    yield true
+}
+
+export craft offline_fighting_frame_budget_valid(tick_rate_hz, elapsed_ns,
+                                                  max_frame_delta_ns,
+                                                  catchup_ticks) {
+    when not offline_fighting_integer_between(tick_rate_hz, 1, OFFLINE_FIGHTING_MAX_TICK_RATE_HZ) or
+         not offline_fighting_integer_between(elapsed_ns, 0, OFFLINE_FIGHTING_MAX_FRAME_DELTA_NS) or
+         not offline_fighting_integer_between(max_frame_delta_ns, 1, OFFLINE_FIGHTING_MAX_FRAME_DELTA_NS) or
+         not offline_fighting_integer_between(catchup_ticks, 0, OFFLINE_FIGHTING_MAX_CATCHUP_TICKS) {
+        yield false
+    }
+    yield elapsed_ns <= max_frame_delta_ns and
+        elapsed_ns * tick_rate_hz <= (catchup_ticks + 1) * 1000000000
+}
+
+# Integer-only damage proration. Combat authority still applies the accepted result.
+export craft offline_fighting_combo_damage(base_damage, proration_permille) {
+    when not offline_fighting_integer_between(base_damage, 0, 1000000) or
+         not offline_fighting_integer_between(proration_permille, 0, 1000) {
+        yield -1
+    }
+    yield (base_damage * proration_permille) // 1000
+}
+
+# Clip: [fighter_id, clip_id, frame_count, tick_rate_hz, looping, events].
+# Event: [frame, kind, semantic_key]. Events are presentation metadata only.
+# Audio, hit confirmation and damage events are intentionally not accepted here.
+export craft offline_fighting_animation_clip_valid(clip, expected_tick_rate_hz) {
+    when kind(clip) != "list" or size(clip) != 6 or
+         kind(clip[0]) != "text" or size(clip[0]) == 0 or
+         kind(clip[1]) != "text" or size(clip[1]) == 0 or
+         not offline_fighting_integer_between(clip[2], 1, 65536) or
+         clip[3] != expected_tick_rate_hz or
+         kind(clip[4]) != "boolean" or kind(clip[5]) != "list" {
+        yield false
+    }
+    vary previous_frame := -1
+    each event in clip[5] {
+        when kind(event) != "list" or size(event) != 3 or
+             not offline_fighting_integer_between(event[0], 0, clip[2] - 1) or
+             event[0] < previous_frame or
+             not (event[1] == "pose" or event[1] == "vfx" or
+                  event[1] == "camera" or event[1] == "frame_mark") or
+             kind(event[2]) != "text" or size(event[2]) == 0 {
+            yield false
+        }
+        change previous_frame := event[0]
+    }
+    yield true
+}
+
+# Stage camera profile uses signed Q16.16 world coordinates.
+# Profile: [stage_left, stage_right, viewport_width, safe_margin, max_shake_px].
+export craft offline_fighting_stage_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 {
+        yield false
+    }
+    each value in profile {
+        when kind(value) != "number" or value % 1 != 0 {
+            yield false
+        }
+    }
+    yield profile[0] >= -2147483648 and profile[1] <= 2147483647 and
+        profile[0] < profile[1] and
+        profile[2] > 0 and profile[2] <= profile[1] - profile[0] and
+        profile[3] >= 0 and profile[3] * 2 < profile[2] and
+        profile[4] >= 0 and profile[4] <= 16
+}
+
+export craft offline_fighting_stage_clamp_x(position, stage_left, stage_right) {
+    when kind(position) != "number" or kind(stage_left) != "number" or
+         kind(stage_right) != "number" or stage_left >= stage_right {
+        yield 0
+    }
+    when position < stage_left { yield stage_left }
+    when position > stage_right { yield stage_right }
+    yield position
+}
+
+export craft offline_fighting_camera_center(fighter_a_x, fighter_b_x, profile) {
+    when not offline_fighting_stage_profile_valid(profile) or
+         kind(fighter_a_x) != "number" or kind(fighter_b_x) != "number" {
+        yield -1
+    }
+    make half_view := profile[2] // 2
+    make minimum_center := profile[0] + half_view
+    make maximum_center := profile[1] - half_view
+    make target_center := (fighter_a_x + fighter_b_x) // 2
+    when target_center < minimum_center { yield minimum_center }
+    when target_center > maximum_center { yield maximum_center }
+    yield target_center
+}

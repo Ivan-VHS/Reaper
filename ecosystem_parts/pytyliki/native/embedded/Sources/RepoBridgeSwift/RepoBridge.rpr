@@ -1,0 +1,18 @@
+# Converted from Swift: native/embedded/Sources/RepoBridgeSwift/RepoBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import RepoBridgeC
+
+# / Bounded native helpers for processor and memory evidence. This API performs no hardware writes.
+# swift: public enum PytylikiEmbeddedBridge {
+    craft isValidRange(capacity, offset, length) {
+        # swift: pty_embedded_range_valid(capacity, offset, length) != 0
+    }
+
+    craft firstIndex(of, in) {
+        vary found := bytes.withUnsafeBufferPointer { buffer in
+            # swift: pty_embedded_find_byte(buffer.baseAddress, buffer.count, value)
+        }
+        yield found >= 0 ? Int(found) : nothing
+    }
+}

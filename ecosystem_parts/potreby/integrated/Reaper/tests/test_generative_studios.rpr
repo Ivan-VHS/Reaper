@@ -1,0 +1,50 @@
+# Converted from Python: integrated/Reaper/tests/test_generative_studios.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make GENERATOR_ROOT := ((ROOT / "applications") / "generative")
+make ENGINE_ROOT := ((ROOT / "reaper") / "generative")
+# class GenerativeStudiosTests(unittest.TestCase)
+craft GenerativeStudiosTests__test_reaper_native_workbench_executes(self) {
+    make source_path := (GENERATOR_ROOT / "workbench.rpr")
+    make source := source_path["read_text"]("utf-8")
+    make output := []
+    make _ := Interpreter(output["append"], 250000)["run"](source, str(source_path), "treewalk")
+    make _ := self["assertEqual"](output, ["GENERATIVE_STUDIOS_V1_OK"])
+}
+
+craft GenerativeStudiosTests__test_manifest_has_five_independent_products(self) {
+    make manifest := json["loads"]((ENGINE_ROOT / "manifest.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["schema"], "reaper.generative-studios.manifest.v1")
+    make _ := self["assertEqual"](len(manifest["products"]), 5)
+    make _ := self["assertEqual"]("{item['id'] for item in manifest['products']}", ["glyphloom", "markforge", "surfacecraft", "diagramica", "kinetica"])
+    make _ := self["assertTrue"](all("(item['entrypoint'].endswith('.rpr') for item in manifest['products'])"))
+}
+
+craft GenerativeStudiosTests__test_source_ideas_have_individual_coverage_records(self) {
+    make coverage := json["loads"]((ENGINE_ROOT / "capability-map.v1.json")["read_text"]("utf-8"))
+    make capabilities := coverage["capabilities"]
+    make _ := self["assertEqual"](len(capabilities), 100)
+    make _ := self["assertEqual"]("{item['idea_id'] for item in capabilities}", set(range(1, 101)))
+    make allowed := ["implemented_core", "partial", "adapter_required", "not_implemented"]
+    make _ := self["assertTrue"](all("(item['status'] in allowed for item in capabilities)"))
+    make _ := self["assertTrue"](all("(item['studio'] for item in capabilities)"))
+}
+
+craft GenerativeStudiosTests__test_generators_do_not_claim_host_execution_or_privileged_access(self) {
+    each path in ENGINE_ROOT["glob"]("*.rpr") {
+        make source := path["read_text"]("utf-8")
+        make _ := self["assertNotIn"]("ffi_open(", source, path["name"])
+        make _ := self["assertNotIn"]("system_exec(", source, path["name"])
+        make _ := self["assertNotIn"]("http_request(", source, path["name"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

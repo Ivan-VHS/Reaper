@@ -1,0 +1,69 @@
+# Converted from Python: integrated/Reaper/tests/test_kontexa_features_api.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json, threading, unittest
+# py-import: from types import SimpleNamespace
+# py-import: from urllib.error import HTTPError
+# py-import: from urllib.request import Request, urlopen
+# py-import: from kontexa.server import Handler, KontexaServer
+# class FeatureRegistryApiTests(unittest.TestCase)
+# @classmethod
+craft FeatureRegistryApiTests__setUpClass(cls) {
+    # py-assign: cls.server = KontexaServer(('127.0.0.1', 0), Handler)
+    vary _tmp_assign := KontexaServer(["127.0.0.1", 0], Handler)
+    # py-assign: cls.server.jobs = SimpleNamespace()
+    change _tmp_assign := SimpleNamespace()
+    # py-assign: cls.server.session_api_key = ''
+    change _tmp_assign := ""
+    # py-assign: cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+    change _tmp_assign := threading["Thread"](cls["server"]["serve_forever"], true)
+    make _ := cls["thread"]["start"]()
+    # py-assign: cls.base = f'http://127.0.0.1:{cls.server.server_port}'
+    change _tmp_assign := "http://127.0.0.1:" ++ text(cls["server"]["server_port"])
+}
+
+# @classmethod
+craft FeatureRegistryApiTests__tearDownClass(cls) {
+    make _ := cls["server"]["shutdown"]()
+    make _ := cls["server"]["server_close"]()
+    make _ := cls["thread"]["join"](2)
+}
+
+craft FeatureRegistryApiTests__test_feature_registry_has_one_hundred_ordered_entries(self) {
+    # py-with: urlopen(self.base + '/api/features', timeout=2)
+    make payload := json["load"](response)
+    make _ := self["assertEqual"](payload["schema"], "kontexa.feature-catalog.v1")
+    make _ := self["assertEqual"](len(payload["features"]), 100)
+    make _ := self["assertEqual"]("[item['order'] for item in payload['features']]", list(range(1, 101)))
+    make _ := self["assertEqual"](sum("(payload['summary'][key] for key in ('implemented', 'partial', 'planned'))"), 100)
+}
+
+craft FeatureRegistryApiTests__test_backend_health_exposes_runtime_mode_without_secrets(self) {
+    # py-with: urlopen(self.base + '/api/backend', timeout=2)
+    make payload := json["load"](response)
+    make _ := self["assertIn"](payload["engine"], ["reaper-treewalk", "host-compatibility"])
+    make _ := self["assertNotIn"]("api_key", payload)
+}
+
+craft FeatureRegistryApiTests__test_preflight_runs_policy_before_a_translation_job_is_created(self) {
+    make body := {"text": "Hello Reaper", "source_lang": "English", "target_lang": "Ukrainian", "chunk_chars": 4200}
+    make request := Request((self["base"] + "/api/preflight"), json["dumps"](body)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+    # py-with: urlopen(request, timeout=2)
+    make payload := json["load"](response)
+    make _ := self["assertTrue"](payload["ok"])
+    make _ := self["assertEqual"](payload["policy"]["policy"], "kontexa.translation-policy.v1")
+    make _ := self["assertIn"](payload["backend"]["engine"], ["reaper-treewalk", "host-compatibility"])
+}
+
+craft FeatureRegistryApiTests__test_preflight_rejects_same_language_pair(self) {
+    make body := {"text": "Hello Reaper", "source_lang": "English", "target_lang": "english", "chunk_chars": 4200}
+    make request := Request((self["base"] + "/api/preflight"), json["dumps"](body)["encode"]("utf-8"), {"Content-Type": "application/json"}, "POST")
+    # py-with: self.assertRaises(HTTPError)
+    make _ := urlopen(request, 2)
+    make _ := self["assertEqual"](raised["exception"]["code"], 400)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,65 @@
+# Potreby combat policy v1. Reaper admits actions; DAK C17 resolves combat.
+import "engine_commands.rpr" as engine
+import "../../../projects/potreby/policy/cinematic_chaos_v1.rpr" as chaos
+
+export make POTREBY_POLICY_SCHEMA := "dak.potreby-combat-policy.v1"
+export make POTREBY_NEUTRAL := 0
+export make POTREBY_LIGHT := 1
+export make POTREBY_HEAVY := 2
+export make POTREBY_SPECIAL := 3
+export make POTREBY_GUARD := 4
+export make POTREBY_IVAN := 0
+export make POTREBY_MORA := 1
+
+export craft potreby_action_valid(action) {
+    yield engine["game_engine_integer_between"](action, POTREBY_NEUTRAL, POTREBY_GUARD)
+}
+
+export craft potreby_archetype_valid(archetype) {
+    yield engine["game_engine_integer_between"](archetype, POTREBY_IVAN, POTREBY_MORA)
+}
+
+export craft potreby_scene_action_valid(action) {
+    yield chaos["potreby_scene_action_valid"](action)
+}
+
+export craft potreby_scene_chain_length_valid(length) {
+    yield chaos["potreby_scene_chain_length_valid"](length)
+}
+
+export craft potreby_scene_plan_valid(actions) {
+    yield chaos["potreby_scene_plan_valid"](actions)
+}
+
+export craft potreby_input_valid(input) {
+    when kind(input) != "list" or size(input) != 2 { yield false }
+    when not potreby_action_valid(input[0]) { yield false }
+    yield input[1] == nothing
+}
+
+# Difficulty changes decision policy, never hitboxes, damage or simulation time.
+export craft potreby_cpu_action(archetype, difficulty, health, stamina,
+                                opponent_health, distance_q16, opponent_last_action) {
+    when not potreby_archetype_valid(archetype) { yield POTREBY_NEUTRAL }
+    when not engine["game_engine_integer_between"](difficulty, 0, 2) { yield POTREBY_NEUTRAL }
+    when not engine["game_engine_integer_between"](health, 0, 2000) { yield POTREBY_NEUTRAL }
+    when not engine["game_engine_integer_between"](stamina, 0, 200) { yield POTREBY_NEUTRAL }
+    when not engine["game_engine_integer_between"](opponent_health, 0, 2000) { yield POTREBY_NEUTRAL }
+    when not engine["game_engine_integer_between"](distance_q16, 0, 9007199254740991) { yield POTREBY_NEUTRAL }
+    when not potreby_action_valid(opponent_last_action) { yield POTREBY_NEUTRAL }
+    when stamina < 16 { yield POTREBY_GUARD }
+    when difficulty >= 1 and opponent_last_action == POTREBY_SPECIAL { yield POTREBY_GUARD }
+    when difficulty == 2 and health < 260 and stamina >= 30 { yield POTREBY_SPECIAL }
+    when archetype == POTREBY_MORA and distance_q16 > 131072 and stamina >= 28 { yield POTREBY_SPECIAL }
+    when distance_q16 > 180224 { yield POTREBY_NEUTRAL }
+    when archetype == POTREBY_IVAN and difficulty >= 1 and distance_q16 <= 65536 and stamina >= 15 { yield POTREBY_HEAVY }
+    when difficulty == 0 { yield POTREBY_LIGHT }
+    when distance_q16 < 65536 and stamina >= 15 { yield POTREBY_HEAVY }
+    yield POTREBY_LIGHT
+}
+
+# Delegates the world/sequence checks to the common DAK engine command policy.
+export craft potreby_command_stream_valid(commands, world_generation, previous_sequence, previous_tick) {
+    yield engine["game_engine_command_stream_valid"](
+        commands, world_generation, previous_sequence, previous_tick)
+}

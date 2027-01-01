@@ -1,0 +1,114 @@
+# Reaper OS dependency graph policy tests.
+# These tests validate pure policy decisions and graph invariants only.
+
+import "policy/specs/system/os_dependency_graph.rpr" as dependency_graph
+
+make repositories := [
+    ["repo.core.os", "core", 1, "last_known_good"],
+    ["repo.drivers.hw", "drivers", 2, "fallback_hal"],
+    ["repo.snapshots.vault", "snapshots", 3, "snapshot_replica"],
+    ["repo.ui.shells", "ui", 4, "builtin"],
+    ["repo.community.ext", "extensions", 5, "sandbox_only"]
+]
+make repository_ids := [
+    "repo.core.os", "repo.drivers.hw", "repo.snapshots.vault",
+    "repo.ui.shells", "repo.community.ext"
+]
+assert(dependency_graph["repository_set_valid"](repositories), "five planned repository sources are valid")
+assert(not dependency_graph["repository_set_valid"]([
+    ["repo.core.os", "core", 1, "last_known_good"],
+    ["repo.core.os", "drivers", 2, "fallback_hal"]
+]), "duplicate repository identity is rejected")
+assert(not dependency_graph["repository_set_valid"]([
+    ["repo.core.os", "core", 1, "last_known_good"],
+    ["repo.drivers.hw", "drivers", 1, "fallback_hal"]
+]), "duplicate repository priority is rejected")
+
+make nodes := [
+    ["crypto.blake3", "repo.core.os", "any", "foundation", []],
+    ["storage.snapshot_io", "repo.core.os", "any", "foundation", []],
+    ["hardware.poll", "repo.drivers.hw", "any", "foundation", []],
+    ["storage.wal", "repo.core.os", "any", "foundation", ["crypto.blake3", "storage.snapshot_io"]],
+    ["kernel.cryo", "repo.core.os", "any", "foundation", ["hardware.poll", "storage.wal"]],
+    ["transport.quic", "repo.drivers.hw", "any", "foundation", ["hardware.poll"]],
+    ["bus.mesh.rmsp", "repo.core.os", "any", "sync", ["kernel.cryo", "storage.wal", "transport.quic"]],
+    ["vault.sync", "repo.snapshots.vault", "any", "sync", ["bus.mesh.rmsp", "storage.wal"]],
+    ["display.viewport_stream", "repo.ui.shells", "any", "ui", ["hardware.poll"]],
+    ["ui.desktop.shell", "repo.ui.shells", "desktop", "ui", ["bus.mesh.rmsp", "vault.sync", "display.viewport_stream"]],
+    ["ui.mobile.shell", "repo.ui.shells", "mobile", "ui", ["bus.mesh.rmsp", "vault.sync", "display.viewport_stream"]],
+    ["ui.plugins", "repo.community.ext", "any", "extensions", ["bus.mesh.rmsp"]]
+]
+assert(dependency_graph["package_graph_valid"](nodes, repository_ids), "complete package graph is valid and acyclic")
+assert(dependency_graph["graph_acyclic"](nodes), "package dependencies admit topological ordering")
+make graph_plan := dependency_graph["build_os_dependency_graph"](repositories, nodes)
+assert(graph_plan[0] == "dependency-plan-only", "valid repository and package declarations produce a plan-only graph")
+assert(size(graph_plan[1]) == size(nodes), "topological plan contains every package")
+assert(dependency_graph["contains_value"](graph_plan[1], "crypto.blake3"), "topological plan includes the WAL integrity primitive")
+assert(dependency_graph["contains_value"](graph_plan[1], "kernel.cryo"), "topological plan includes the kernel node")
+assert(dependency_graph["order_index"](graph_plan[1], "crypto.blake3") < dependency_graph["order_index"](graph_plan[1], "storage.wal"), "BLAKE3 precedes WAL")
+assert(dependency_graph["order_index"](graph_plan[1], "storage.snapshot_io") < dependency_graph["order_index"](graph_plan[1], "storage.wal"), "snapshot I/O precedes WAL")
+assert(dependency_graph["order_index"](graph_plan[1], "hardware.poll") < dependency_graph["order_index"](graph_plan[1], "kernel.cryo"), "hardware polling precedes kernel")
+assert(dependency_graph["order_index"](graph_plan[1], "storage.wal") < dependency_graph["order_index"](graph_plan[1], "kernel.cryo"), "WAL precedes kernel activation")
+assert(dependency_graph["order_index"](graph_plan[1], "kernel.cryo") < dependency_graph["order_index"](graph_plan[1], "bus.mesh.rmsp"), "kernel precedes mesh")
+assert(dependency_graph["order_index"](graph_plan[1], "transport.quic") < dependency_graph["order_index"](graph_plan[1], "bus.mesh.rmsp"), "QUIC precedes mesh")
+assert(dependency_graph["order_index"](graph_plan[1], "bus.mesh.rmsp") < dependency_graph["order_index"](graph_plan[1], "vault.sync"), "mesh precedes vault sync")
+assert(dependency_graph["order_index"](graph_plan[1], "vault.sync") < dependency_graph["order_index"](graph_plan[1], "ui.desktop.shell"), "vault precedes desktop shell")
+assert(dependency_graph["build_os_dependency_graph"](repositories, [["bad", "unknown-repo", "any", "foundation", []]])[0] == "deny-invalid-package-graph", "unknown repository blocks graph construction")
+assert(not dependency_graph["package_graph_valid"]([
+    ["kernel.cryo", "repo.core.os", "any", "foundation", ["missing.hardware"]]
+], repository_ids), "unknown dependency is rejected")
+assert(not dependency_graph["package_graph_valid"]([
+    ["alpha", "repo.core.os", "any", "foundation", ["beta"]],
+    ["beta", "repo.core.os", "any", "foundation", ["alpha"]]
+], repository_ids), "dependency cycle is rejected")
+assert(dependency_graph["node_applies"](nodes[9], "desktop"), "desktop shell applies to Desktop")
+assert(not dependency_graph["node_applies"](nodes[9], "mobile"), "desktop shell does not apply to Mobile")
+assert(dependency_graph["node_applies"](nodes[10], "mobile"), "mobile shell applies to Mobile")
+assert(dependency_graph["dependencies_satisfied"](["kernel.cryo", "storage.wal"], ["kernel.cryo", "storage.wal"]), "installed dependency set satisfies the request")
+assert(not dependency_graph["dependencies_satisfied"](["kernel.cryo", "storage.wal"], ["kernel.cryo"]), "missing dependency blocks activation")
+
+assert(dependency_graph["mesh_admission"](true, true, true, true) == "admit-mesh-policy-only", "mesh requires verified core, hardware, WAL and QUIC")
+assert(dependency_graph["mesh_admission"](true, false, true, true) == "wait-for-foundation", "mesh waits for a missing hardware dependency")
+assert(dependency_graph["shell_admission"](true, true, true, true) == "admit-shell-policy-only", "shell requires mesh, vault, viewport and HAL")
+assert(dependency_graph["shell_admission"](true, true, false, true) == "wait-for-shell-dependencies", "shell waits for viewport stream")
+
+assert(dependency_graph["offline_cache_decision"]("last_known_good", true, true, true) == "use-last-known-good", "core uses verified last-known-good cache")
+assert(dependency_graph["offline_cache_decision"]("fallback_hal", true, true, true) == "use-fallback-hal", "driver failure selects fallback HAL")
+assert(dependency_graph["offline_cache_decision"]("builtin", true, true, true) == "use-bundled-ui-components", "UI uses bundled components offline")
+assert(dependency_graph["offline_cache_decision"]("snapshot_replica", true, true, true) == "use-local-snapshot-replica", "snapshot vault uses its local replica")
+assert(dependency_graph["offline_cache_decision"]("sandbox_only", false, true, true) == "keep-extensions-disabled", "missing extension cache never blocks core boot")
+assert(dependency_graph["offline_cache_decision"]("last_known_good", true, false, true) == "deny-cache-signature", "untrusted cache is rejected")
+assert(dependency_graph["offline_cache_decision"]("last_known_good", true, true, false) == "quarantine-cache-integrity-failure", "corrupt cache is quarantined")
+
+assert(dependency_graph["mobile_offload_decision"](15, 20, false, "online") == "delegate-task-to-desktop-policy-only", "low battery can request desktop offload")
+assert(dependency_graph["mobile_offload_decision"](80, 20, true, "online") == "delegate-task-to-desktop-policy-only", "throttling can request desktop offload")
+assert(dependency_graph["mobile_offload_decision"](15, 20, false, "offline") == "queue-bounded-or-defer", "offline Mobile does not lose queued work")
+assert(dependency_graph["mobile_offload_decision"](80, 20, false, "online") == "keep-work-local", "healthy battery and CPU keep work local")
+assert(dependency_graph["mobile_offload_decision"](101, 20, false, "online") == "deny-invalid-power-state", "invalid battery state is rejected")
+
+make mutation_set := ["profile.theme", "SET", "mobile-1", 12, [["mobile-1", 4], ["desktop-1", 8]]]
+make mutation_inc := ["counter.steps", "INC", "mobile-1", 13, [["mobile-1", 5]]]
+make mutation_del := ["bookmark.7", "DEL", "mobile-1", 14, [["mobile-1", 6]]]
+assert(dependency_graph["mutation_valid"](mutation_set), "SET with logical clocks is valid")
+assert(dependency_graph["mutation_valid"](mutation_inc), "INC with actor vector is valid")
+assert(dependency_graph["mutation_valid"](mutation_del), "DEL tombstone event is valid")
+assert(not dependency_graph["mutation_valid"](["counter.steps", "INC", "mobile-1", 13, [["mobile-1", 5], ["mobile-1", 6]]]), "duplicate actor vector component is rejected")
+assert(dependency_graph["conflict_strategy"]("SET") == "lww-lamport-ts-then-actor-id", "SET uses deterministic LWW tie-break")
+assert(dependency_graph["conflict_strategy"]("INC") == "pn-counter-per-actor-component", "INC uses PN-Counter semantics")
+assert(dependency_graph["conflict_strategy"]("DEL") == "tombstone-until-ack-frontier", "DEL retains a tombstone until safe compaction")
+
+assert(dependency_graph["snapshot_admission"](true, true, true, true, true, true) == "admit-snapshot-plan-only", "sealed, permitted and consistent snapshot is admitted as policy only")
+assert(dependency_graph["snapshot_admission"](false, true, true, true, true, true) == "quarantine-unsealed-or-invalid-snapshot", "unsealed snapshot is quarantined")
+assert(dependency_graph["snapshot_admission"](true, true, false, true, true, true) == "deny-session-capability", "snapshot restore requires session capability")
+assert(dependency_graph["snapshot_admission"](true, true, true, false, true, true) == "deny-insufficient-local-space", "snapshot is blocked when local storage is insufficient")
+assert(dependency_graph["snapshot_admission"](true, true, true, true, false, true) == "deny-inconsistent-history", "non-monotonic LSN blocks snapshot admission")
+
+assert(dependency_graph["ack_decision"]("session-1", "session-1", 8, 8, true, false) == "persist-ack-before-outbox-prune", "ACK must be durable before pruning")
+assert(dependency_graph["ack_decision"]("session-2", "session-1", 8, 8, true, true) == "deny-ack-session-mismatch", "ACK from another session is rejected")
+assert(dependency_graph["ack_decision"]("session-1", "session-1", 9, 8, true, true) == "deny-ack-outside-committed-range", "ACK cannot advance beyond committed LSN")
+assert(dependency_graph["ack_decision"]("session-1", "session-1", 8, 8, true, true) == "acknowledge-idempotently", "authenticated durable ACK is idempotent")
+
+assert(dependency_graph["extension_boot_action"](false) == "continue-core-boot-without-extension", "community extension failure cannot block core boot")
+assert(dependency_graph["extension_boot_action"](true) == "admit-extension-sandbox-policy-only", "extension is only admitted to sandbox policy")
+
+emit "DAK Reaper OS dependency graph contracts passed"

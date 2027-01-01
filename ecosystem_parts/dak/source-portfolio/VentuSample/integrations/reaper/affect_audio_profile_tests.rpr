@@ -1,0 +1,11 @@
+import "affect_audio_profile.rpr" as affect
+
+make cinematic := ["cinematic_warm", 82, 74, 62, 88]
+assert(affect["audio_expression_profile_valid"](cinematic), "valid sound-design profile")
+assert(not affect["audio_expression_profile_valid"](["invalid", -1, 50, 50, 50]), "negative axis rejected")
+assert(affect["audio_expression_admission"](cinematic, true, "offline_worker", true) == "admit-offline-expression-metadata", "confirmed offline metadata admitted")
+assert(affect["audio_expression_admission"](cinematic, false, "offline_worker", true) == "deny-implicit-profile-selection", "profile is never inferred")
+assert(affect["audio_expression_admission"](cinematic, true, "audio_callback", true) == "deny-realtime-callback", "no expression processing in callback")
+assert(affect["audio_expression_admission"](cinematic, true, "offline_worker", false) == "deny-user-approval", "offline render policy still requires confirmation")
+assert(affect["callback_expression_decision"]("audio_callback") == "deny-expression-work-in-callback", "callback guard stays active")
+emit "VENTUSAMPLE_AFFECT_AUDIO_PROFILE:PASS"

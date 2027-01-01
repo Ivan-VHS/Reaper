@@ -1,0 +1,64 @@
+# Converted from Python: tests/test_softgpu_vram_evidence.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.softgpu_vram_evidence import ReportError, inspect_report_bytes, validate_report
+craft valid_report() {
+    yield {"schema": "pytyliki.softgpu-vram-report.v1", "provider": "pytyliki-softgpu-vram", "backend": "cpu-paged", "backing": "pageable_system_memory", "logical_capacity_bytes": 34359738368, "reserved_bytes": 196608, "committed_host_bytes": 65536, "host_budget_bytes": 268435456, "system_memory_backed_bytes": 65536, "dedicated_vram_bytes": 0, "disk_backed_bytes": 0, "page_size_bytes": 65536, "allocation_count": 1, "physical_device_present": false, "hardware_accelerated": false, "host_memory_pinned": false, "controls_performed": false}
+}
+
+# class SoftwareGpuVramEvidenceTests(unittest.TestCase)
+craft SoftwareGpuVramEvidenceTests__test_valid_report_stays_host_backed(self) {
+    make raw := json["dumps"](valid_report(), [",", ":"])["encode"]()
+    make evidence := inspect_report_bytes(raw)
+    make _ := self["assertEqual"](evidence["logical_capacity_bytes"], 34359738368)
+    make _ := self["assertEqual"](evidence["committed_host_bytes"], 65536)
+    make _ := self["assertEqual"](evidence["dedicated_vram_bytes"], 0)
+    make _ := self["assertFalse"](evidence["hardware_accelerated"])
+}
+
+craft SoftwareGpuVramEvidenceTests__test_fake_dedicated_vram_is_rejected(self) {
+    make report := valid_report()
+    # py-assign: report['dedicated_vram_bytes'] = 34359738368
+    vary _tmp_assign := 34359738368
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuVramEvidenceTests__test_committed_pages_cannot_exceed_budget(self) {
+    make report := valid_report()
+    # py-assign: report['committed_host_bytes'] = 536870912
+    vary _tmp_assign := 536870912
+    # py-assign: report['system_memory_backed_bytes'] = 536870912
+    change _tmp_assign := 536870912
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuVramEvidenceTests__test_virtual_capacity_is_capped(self) {
+    make report := valid_report()
+    # py-assign: report['logical_capacity_bytes'] = 34359738369
+    vary _tmp_assign := 34359738369
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuVramEvidenceTests__test_hardware_acceleration_claim_is_rejected(self) {
+    make report := valid_report()
+    # py-assign: report['hardware_accelerated'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuVramEvidenceTests__test_duplicate_json_fields_are_rejected(self) {
+    make raw := "b'{\"schema\":\"pytyliki.softgpu-vram-report.v1\",\"schema\":\"other\"}'"
+    # py-with: self.assertRaises(ReportError)
+    make _ := inspect_report_bytes(raw)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

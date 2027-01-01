@@ -1,0 +1,397 @@
+# Converted from Python: python/dak/beelzebub.py
+# Target language: Reaper (.rpr)
+
+# Bounded host adapter for the DAK Beelzebub endpoint scanner.
+#
+# This adapter launches only the checked-in Java application with fixed argv.
+# It does not grant kernel privileges or silently quarantine any file.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import sysconfig
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make APP_RELATIVE := (Path("apps") / "beelzebub-av")
+make JAVA_SOURCE_RELATIVE := Path("src/main/java/ai/duckos/beelzebub")
+make RESOURCE_RELATIVE := Path("src/main/resources")
+make MAIN_CLASS := "ai.duckos.beelzebub.Main"
+make MAX_SOURCE_FILES := 32
+make MAX_SOURCE_BYTES := ((8 * 1024) * 1024)
+make MAX_REPORT_BYTES := ((16 * 1024) * 1024)
+make MAX_REPORT_FINDINGS := 100000
+make DEFAULT_TIMEOUT_SECONDS := 600
+make MAX_TIMEOUT_SECONDS := 3600
+make ALLOWED_SEVERITIES := ["HIGH", "CRITICAL", "SUSPICIOUS"]
+# class BeelzebubError(RuntimeError)
+# The local BAV application could not be used safely.
+craft _clean_environment() {
+    make allowed := ["PATH", "HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "JAVA_HOME", "SystemRoot", "WINDIR", "LANG", "LC_ALL"]
+    make environment := "{key: value for key, value in os.environ.items() if key in allowed}"
+    each key in ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"] {
+        make _ := environment["pop"](key, nothing)
+    }
+    make _ := environment["setdefault"]("PYTHONUTF8", "1")
+    yield environment
+}
+
+craft _read_process_output(stream, limit, label) {
+    make _ := stream["flush"]()
+    make _ := stream["seek"](0, os["SEEK_END"])
+    make size := stream["tell"]()
+    if (size > limit) {
+        # py-stmt: raise BeelzebubError(f'{label} exceeded the {limit}-byte output limit')
+    }
+    make _ := stream["seek"](0)
+    yield stream["read"]()["decode"]("utf-8", "replace")
+}
+
+craft _run_bounded(argv) {
+    if ((not argv) or any("(not isinstance(item, str) or not item for item in argv)")) {
+        # py-stmt: raise BeelzebubError('invalid process argument vector')
+    }
+    # py-with: tempfile.TemporaryFile(mode='w+b'), tempfile.TemporaryFile(mode='w+b')
+    # py-try
+    make completed := subprocess["run"](argv, cwd, _clean_environment(), subprocess["DEVNULL"], stdout, stderr, timeout, false, false, true)
+    # py-except FileNotFoundError
+    # py-stmt: raise BeelzebubError(f'required executable is unavailable: {argv[0]}') from error
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise BeelzebubError(f'process exceeded its {timeout}-second time limit') from error
+    yield [int(completed["returncode"]), _read_process_output(stdout, output_limit, "stdout"), _read_process_output(stderr, output_limit, "stderr")]
+}
+
+# class BeelzebubWorkbench
+# Resolve, build, inspect and invoke the local Java BAV application.
+craft BeelzebubWorkbench____init__(self, app_dir) {
+    # py-assign: self.app_dir = self._resolve_app_dir(app_dir)
+    vary _tmp_assign := self["_resolve_app_dir"](app_dir)
+    # py-assign: self.cache_dir = Path(cache_dir).expanduser() if cache_dir is not None else self._default_cache_dir()
+    change _tmp_assign := pick((cache_dir != nothing), Path(cache_dir)["expanduser"](), self["_default_cache_dir"]())
+}
+
+# @staticmethod
+craft BeelzebubWorkbench___resolve_app_dir(explicit) {
+    if (explicit != nothing) {
+        make candidate := Path(explicit)["expanduser"]()
+        if (candidate["is_symlink"]() or (not candidate["is_dir"]())) {
+            # py-stmt: raise BeelzebubError('BAV application directory must be a regular directory')
+        }
+        yield candidate["resolve"](true)
+    }
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make candidates := [(repository_root / APP_RELATIVE), ((((Path(sysconfig["get_path"]("data")) / "share") / "duckos") / "apps") / "beelzebub-av")]
+    each candidate in candidates {
+        if (candidate["is_symlink"]() or (not candidate["is_dir"]())) {
+            continue
+        }
+        if ((candidate / JAVA_SOURCE_RELATIVE) / "Main.java")["is_file"]() {
+            yield candidate["resolve"](true)
+        }
+    }
+    yield candidates[0]
+}
+
+# @staticmethod
+craft BeelzebubWorkbench___default_cache_dir() {
+    if (os["name"] == "nt") {
+        vary base := os["environ"]["get"]("LOCALAPPDATA")
+        vary root := pick(base, Path(base), ((Path["home"]() / "AppData") / "Local"))
+    } else {
+        vary base := os["environ"]["get"]("XDG_CACHE_HOME")
+        vary root := pick(base, Path(base), (Path["home"]() / ".cache"))
+    }
+    yield (((root / "duckos") / "beelzebub-av") / "build")
+}
+
+craft BeelzebubWorkbench___sources(self) {
+    make root := self["app_dir"]["resolve"](true)
+    make source_dir := (root / JAVA_SOURCE_RELATIVE)
+    if (source_dir["is_symlink"]() or (not source_dir["is_dir"]())) {
+        # py-stmt: raise BeelzebubError('BAV Java source directory is missing or unsafe')
+    }
+    make sources := []
+    vary total_bytes := 0
+    each source in sorted(source_dir["glob"]("*.java")) {
+        if (source["is_symlink"]() or (not source["is_file"]())) {
+            # py-stmt: raise BeelzebubError(f'Java source is not a regular file: {source.name}')
+        }
+        make resolved := source["resolve"](true)
+        if (not resolved["is_relative_to"](root)) {
+            # py-stmt: raise BeelzebubError('BAV source resolves outside the application directory')
+        }
+        change total_bytes := (total_bytes + source["stat"]()["st_size"])
+        if (total_bytes > MAX_SOURCE_BYTES) {
+            # py-stmt: raise BeelzebubError('BAV Java source exceeds the configured byte limit')
+        }
+        make _ := sources["append"](resolved)
+        if (len(sources) > MAX_SOURCE_FILES) {
+            # py-stmt: raise BeelzebubError('BAV Java source count exceeds the configured limit')
+        }
+    }
+    if (not any("(path.name == 'Main.java' for path in sources)")) {
+        # py-stmt: raise BeelzebubError('BAV Java entry point is missing')
+    }
+    yield sources
+}
+
+craft BeelzebubWorkbench___validate_build_paths(self) {
+    if (self["app_dir"]["is_symlink"]() or (not self["app_dir"]["is_dir"]())) {
+        # py-stmt: raise BeelzebubError('BAV application directory is not available')
+    }
+    make _ := self["cache_dir"]["mkdir"](true, true)
+    if (self["cache_dir"]["is_symlink"]() or (not self["cache_dir"]["is_dir"]())) {
+        # py-stmt: raise BeelzebubError('BAV build cache must be a regular directory')
+    }
+    make jar := (self["cache_dir"] / "beelzebub-av.jar")
+    if jar["is_symlink"]() {
+        # py-stmt: raise BeelzebubError('BAV build artifact must not be a symbolic link')
+    }
+    yield [self["cache_dir"], jar]
+}
+
+craft BeelzebubWorkbench__inspect(self) {
+    # py-try
+    vary sources := self["_sources"]()
+    vary source_error := nothing
+    # py-except (OSError, BeelzebubError)
+    change sources := []
+    change source_error := str(error)
+    make java := shutil["which"]("java")
+    make javac := shutil["which"]("javac")
+    make jar_tool := shutil["which"]("jar")
+    make jar_path := (self["cache_dir"] / "beelzebub-av.jar")
+    make built := (jar_path["is_file"]() and (not jar_path["is_symlink"]()))
+    make available := ((source_error == nothing) and bool(sources) and (java != nothing) and (javac != nothing) and (jar_tool != nothing))
+    yield {"schema": "dak.beelzebub.status.v1", "application": "Beelzebub AV", "available": available, "application_source": str(self["app_dir"]), "build_artifact": pick(built, str(jar_path), nothing), "built": built, "java_runtime": (java != nothing), "java_compiler": (javac != nothing), "jar_tool": (jar_tool != nothing), "source_files": len(sources), "source_error": source_error, "capabilities": {"on_demand_file_scan": available, "recursive_directory_scan": available, "directory_watch": available, "local_sha256_indicators": available, "explicit_quarantine_and_restore": available, "signed_feed_updates": false, "automatic_remediation": false, "on_access_interception": false, "kernel_enforcement": false, "process_memory_scan": false, "network_traffic_inspection": false}}
+}
+
+craft BeelzebubWorkbench__build(self) {
+    if (isinstance(timeout, bool) or (not isinstance(timeout, int)) or (not ((1 <= timeout) and (timeout <= 600)))) {
+        # py-stmt: raise BeelzebubError('build timeout must be between 1 and 600 seconds')
+    }
+    make sources := self["_sources"]()
+    make javac := shutil["which"]("javac")
+    make jar_tool := shutil["which"]("jar")
+    if ((javac == nothing) or (jar_tool == nothing)) {
+        # py-stmt: raise BeelzebubError('JDK 17 or newer (javac and jar) is required to build BAV')
+    }
+    # py-assign: cache, destination = self._validate_build_paths()
+    vary _tmp_assign := self["_validate_build_paths"]()
+    make cache := _tmp_assign[0]
+    make destination := _tmp_assign[1]
+    # py-with: tempfile.TemporaryDirectory(prefix='.bav-build-', dir=cache)
+    make work := Path(temporary)
+    make classes := (work / "classes")
+    make _ := classes["mkdir"]()
+    make compile_argv := [javac, "--release", "17", "-proc:none", "-encoding", "UTF-8", "-d", str(classes), "(str(source) for source in sources)"]
+    # py-assign: code, _stdout, stderr = _run_bounded(compile_argv, cwd=self.app_dir, timeout=timeout, output_limit=1024 * 1024)
+    change _tmp_assign := _run_bounded(compile_argv, self["app_dir"], timeout, (1024 * 1024))
+    make code := _tmp_assign[0]
+    make _stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    if (code != 0) {
+        vary detail := stderr["strip"]()["splitlines"]()
+        # py-stmt: raise BeelzebubError('BAV Java compilation failed: ' + (detail[-1][:240] if detail else f'javac exited {code}'))
+    }
+    make jar_temporary := (work / "beelzebub-av.jar")
+    make jar_argv := [jar_tool, "--create", "--file", str(jar_temporary), "--main-class", MAIN_CLASS, "-C", str(classes), "."]
+    make resources := (self["app_dir"] / RESOURCE_RELATIVE)
+    if (resources["is_dir"]() and (not resources["is_symlink"]())) {
+        make _ := jar_argv["extend"](["-C", str(resources["resolve"](true)), "."])
+    }
+    # py-assign: code, _stdout, stderr = _run_bounded(jar_argv, cwd=self.app_dir, timeout=timeout, output_limit=1024 * 1024)
+    change _tmp_assign := _run_bounded(jar_argv, self["app_dir"], timeout, (1024 * 1024))
+    change code := _tmp_assign[0]
+    change _stdout := _tmp_assign[1]
+    change stderr := _tmp_assign[2]
+    if ((code != 0) or (not jar_temporary["is_file"]())) {
+        vary detail := stderr["strip"]()["splitlines"]()
+        # py-stmt: raise BeelzebubError('BAV JAR packaging failed: ' + (detail[-1][:240] if detail else f'jar exited {code}'))
+    }
+    make _ := os["replace"](jar_temporary, destination)
+    yield destination
+}
+
+craft BeelzebubWorkbench___ensure_built(self) {
+    # py-assign: _cache, jar = self._validate_build_paths()
+    vary _tmp_assign := self["_validate_build_paths"]()
+    make _cache := _tmp_assign[0]
+    make jar := _tmp_assign[1]
+    make sources := self["_sources"]()
+    if jar["is_file"]() {
+        make artifact_time := jar["stat"]()["st_mtime_ns"]
+        make latest_source := max("(source.stat().st_mtime_ns for source in sources)", 0)
+        if (artifact_time >= latest_source) {
+            yield jar
+        }
+    }
+    yield self["build"]()
+}
+
+# @staticmethod
+craft BeelzebubWorkbench___validate_target(target) {
+    make candidate := Path(target)["expanduser"]()
+    if (candidate["is_symlink"]() or (not candidate["is_dir"]())) {
+        # py-stmt: raise BeelzebubError('scan target must be an existing directory and must not be a symbolic link')
+    }
+    make resolved := candidate["resolve"](true)
+    if (not resolved["is_dir"]()) {
+        # py-stmt: raise BeelzebubError('scan target is not a directory')
+    }
+    yield resolved
+}
+
+# @staticmethod
+craft BeelzebubWorkbench___validate_report(report) {
+    if ((not isinstance(report, dict)) or (report["get"]("schema") != "beelzebub.scan-report.v1")) {
+        # py-stmt: raise BeelzebubError('Java scanner returned an unsupported scan-report schema')
+    }
+    make scan := report["get"]("scan", report)
+    make findings := report["get"]("findings")
+    if ((not isinstance(scan, dict)) or (not isinstance(findings, list)) or (len(findings) > MAX_REPORT_FINDINGS)) {
+        # py-stmt: raise BeelzebubError('Java scanner returned malformed or oversized report collections')
+    }
+    each field in ["files_scanned", "bytes_scanned", "skipped", "failures", "duration_ms"] {
+        make value := scan["get"](field)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (value < 0)) {
+            # py-stmt: raise BeelzebubError(f'Java scanner report has invalid {field}')
+        }
+    }
+    if (not isinstance(scan["get"]("cancelled"), bool)) {
+        # py-stmt: raise BeelzebubError('Java scanner report has invalid cancelled status')
+    }
+    if ((scan["files_scanned"] > 100000) or (scan["bytes_scanned"] > bin_op("LShift", 1, 50))) {
+        # py-stmt: raise BeelzebubError('Java scanner report exceeds the configured resource bounds')
+    }
+    if (scan["cancelled"] or scan["skipped"] or scan["failures"]) {
+        # py-stmt: raise BeelzebubError('Java scanner report is incomplete; partial results cannot be exported as complete evidence')
+    }
+    each finding in findings {
+        if (not isinstance(finding, dict)) {
+            # py-stmt: raise BeelzebubError('Java scanner returned a malformed finding')
+        }
+        if (not (finding["get"]("severity") in ALLOWED_SEVERITIES)) {
+            # py-stmt: raise BeelzebubError('Java scanner returned an unknown finding severity')
+        }
+        make rule_id := finding["get"]("rule_id")
+        if ((not isinstance(rule_id, str)) or (not rule_id["startswith"]("BAV-E-")) or (len(rule_id) != 9) or (not rule_id[slice_range(6, nothing)]["isdigit"]())) {
+            # py-stmt: raise BeelzebubError('Java scanner returned an invalid BAV rule identifier')
+        }
+        if ((not isinstance(finding["get"]("path"), str)) or (not finding["path"])) {
+            # py-stmt: raise BeelzebubError('Java scanner finding is missing its path')
+        }
+        if ((not isinstance(finding["get"]("reason"), str)) or (not isinstance(finding["get"]("name"), str))) {
+            # py-stmt: raise BeelzebubError('Java scanner finding is missing its explanation')
+        }
+        make digest := finding["get"]("sha256")
+        if ((not isinstance(digest, str)) or (len(digest) != 64) or any("(ch not in '0123456789abcdef' for ch in digest)")) {
+            # py-stmt: raise BeelzebubError('Java scanner finding has an invalid SHA-256')
+        }
+        make size := finding["get"]("size")
+        if (isinstance(size, bool) or (not isinstance(size, int)) or (size < 0)) {
+            # py-stmt: raise BeelzebubError('Java scanner finding has an invalid file size')
+        }
+    }
+    yield report
+}
+
+# @staticmethod
+craft BeelzebubWorkbench___write_report(destination, report) {
+    vary target := Path(destination)["expanduser"]()
+    if (target["is_symlink"]() or (not target["parent"]["is_dir"]())) {
+        # py-stmt: raise BeelzebubError('report output must be a non-symlink file in an existing directory')
+    }
+    change target := (target["parent"]["resolve"](true) / target["name"])
+    make encoded := (json["dumps"](report, false, true, 2, false) + "\n")
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=target.parent, prefix=f'.{target.name}.', suffix='.tmp', delete=False)
+    change temporary := Path(stream["name"])
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    if target["is_symlink"]() {
+        # py-stmt: raise BeelzebubError('report destination became a symbolic link')
+    }
+    make _ := os["replace"](temporary, target)
+    # py-finally
+    if (temporary != nothing) {
+        make _ := temporary["unlink"](true)
+    }
+}
+
+craft BeelzebubWorkbench__scan(self, target) {
+    if (isinstance(timeout, bool) or (not isinstance(timeout, int)) or (not ((1 <= timeout) and (timeout <= MAX_TIMEOUT_SECONDS)))) {
+        # py-stmt: raise BeelzebubError(f'scan timeout must be between 1 and {MAX_TIMEOUT_SECONDS} seconds')
+    }
+    make root := self["_validate_target"](target)
+    make jar := pick(build, self["_ensure_built"](), (self["cache_dir"] / "beelzebub-av.jar"))
+    if (jar["is_symlink"]() or (not jar["is_file"]())) {
+        # py-stmt: raise BeelzebubError("BAV is not built; run 'dak beelzebub build' first")
+    }
+    make java := shutil["which"]("java")
+    if (java == nothing) {
+        # py-stmt: raise BeelzebubError('Java 17 or newer is required to scan files')
+    }
+    # py-with: tempfile.TemporaryFile(mode='w+b'), tempfile.TemporaryFile(mode='w+b')
+    make argv := [java, "-Xms16m", "-Xmx512m", "-Dfile.encoding=UTF-8", "-jar", str(jar["resolve"](true)), "--scan", str(root)]
+    # py-try
+    make completed := subprocess["run"](argv, self["app_dir"], _clean_environment(), subprocess["DEVNULL"], stdout, stderr, timeout, false, false, true)
+    # py-except FileNotFoundError
+    # py-stmt: raise BeelzebubError('Java runtime is unavailable') from error
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise BeelzebubError(f'BAV scan exceeded its {timeout}-second time limit') from error
+    make stdout_text := _read_process_output(stdout, MAX_REPORT_BYTES, "BAV scan report")
+    make stderr_text := _read_process_output(stderr, (1024 * 1024), "BAV scan diagnostics")
+    if (not (completed["returncode"] in [0, 1])) {
+        make detail := stderr_text["strip"]()["splitlines"]()
+        # py-stmt: raise BeelzebubError('BAV scanner failed: ' + (detail[-1][:240] if detail else f'java exited {completed.returncode}'))
+    }
+    # py-try
+    make parsed := json["loads"](stdout_text)
+    # py-except json.JSONDecodeError
+    # py-stmt: raise BeelzebubError('BAV scanner did not return valid JSON') from error
+    make result := self["_validate_report"](parsed)
+    make has_findings := bool(result["findings"])
+    if ((completed["returncode"] == 1) != has_findings) {
+        # py-stmt: raise BeelzebubError('BAV process status disagrees with the returned findings')
+    }
+    if (report_path != nothing) {
+        make _ := self["_write_report"](report_path, result)
+    }
+    yield [pick(has_findings, 1, 0), result]
+}
+
+craft BeelzebubWorkbench__self_test(self) {
+    make jar := self["_ensure_built"]()
+    make java := shutil["which"]("java")
+    if (java == nothing) {
+        # py-stmt: raise BeelzebubError('Java runtime is unavailable')
+    }
+    # py-assign: code, stdout, stderr = _run_bounded([java, '-Xms16m', '-Xmx256m', '-Dfile.encoding=UTF-8', '-jar', str(jar), '--self-test'], cwd=self.app_dir, timeout=timeout, output_limit=1024 * 1024)
+    vary _tmp_assign := _run_bounded([java, "-Xms16m", "-Xmx256m", "-Dfile.encoding=UTF-8", "-jar", str(jar), "--self-test"], self["app_dir"], timeout, (1024 * 1024))
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    if (code != 0) {
+        make detail := stderr["strip"]()["splitlines"]()
+        # py-stmt: raise BeelzebubError('BAV self-test failed: ' + (detail[-1][:240] if detail else stdout.strip()[:240] or f'exit {code}'))
+    }
+    yield {"schema": "dak.beelzebub.self-test.v1", "passed": true, "output": stdout["strip"]()}
+}
+
+craft BeelzebubWorkbench__launch_gui(self) {
+    make jar := self["_ensure_built"]()
+    make java := shutil["which"]("java")
+    if (java == nothing) {
+        # py-stmt: raise BeelzebubError('Java runtime is unavailable')
+    }
+    # py-try
+    make process := subprocess["Popen"]([java, "-Xms16m", "-Xmx512m", "-Dfile.encoding=UTF-8", "-jar", str(jar)], self["app_dir"], _clean_environment(), subprocess["DEVNULL"], subprocess["DEVNULL"], subprocess["DEVNULL"], false, true)
+    # py-except OSError
+    # py-stmt: raise BeelzebubError(f'cannot launch Beelzebub AV GUI: {error}') from error
+    yield {"schema": "dak.beelzebub.gui-launch.v1", "started": true, "pid": process["pid"], "kernel_enforcement": false}
+}

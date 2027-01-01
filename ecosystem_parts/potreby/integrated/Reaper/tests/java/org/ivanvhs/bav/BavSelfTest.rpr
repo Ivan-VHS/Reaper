@@ -1,0 +1,203 @@
+# Converted from Java: integrated/Reaper/tests/java/org/ivanvhs/bav/BavSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package org.ivanvhs.bav;
+
+# java: import java.io.IOException;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.Path;
+# java: import java.util.Arrays;
+# java: import java.util.List;
+# java: import java.util.Map;
+
+# java: public final class BavSelfTest {
+    # java: private BavSelfTest() {}
+
+    craft main(args) {
+        # java: testJavaAstFindingsAndFalsePositiveBoundaries();
+        # java: testMalformedJavaIsReportedAsPartiallyAnalyzed();
+        # java: testSecretRedactionAndReadOnlyBehavior();
+        # java: testFileCountLimit();
+        # java: testDirectoryCountLimit();
+        emit "BAV Java Guard self-test: PASS"
+    }
+
+    craft testJavaAstFindingsAndFalsePositiveBoundaries() {
+        # java: Path root = Files.createTempDirectory("bav-java-ast-test-");
+        # java: try {
+            # java: Path source = root.resolve("src/Probe.java");
+            # java: Files.createDirectories(source.getParent());
+            # java: String probe = """
+                    # java: import java.io.ObjectInputStream;
+                    # java: import java.security.MessageDigest;
+                    # java: import javax.crypto.Cipher;
+                    # java: import javax.net.ssl.SSLContext;
+                    # java: import javax.naming.InitialContext;
+                    # java: import javax.script.ScriptEngineManager;
+                    # java: final class Probe {
+                        # java: void run(ObjectInputStream input, InitialContext context, String value) throws Exception {
+                            # java: Runtime.getRuntime().exec(value);
+                            # java: input.readObject();
+                            # java: MessageDigest.getInstance("SHA-1");
+                            # java: Cipher.getInstance("DES/ECB/PKCS5Padding");
+                            # java: SSLContext.getInstance("TLSv1.1");
+                            # java: new ScriptEngineManager().getEngineByName("javascript").eval(value);
+                            # java: context.lookup(value);
+                            # java: Class.forName(value);
+                            # java: System.loadLibrary("untrusted");
+                        }
+                    }
+                    # java: """;
+            # java: Files.writeString(source, probe, StandardCharsets.UTF_8);
+
+            # java: Path safe = root.resolve("src/Safe.java");
+            # java: String safeSource = """
+                    # java: final class Safe {
+                        # java: String documentation = "Runtime.getRuntime().exec(command)";
+                        # MessageDigest.getInstance("MD5");
+                    }
+                    # java: """;
+            # java: Files.writeString(safe, safeSource, StandardCharsets.UTF_8);
+
+            # java: Map<String, Object> report = Bav.scan(root);
+            # java: @SuppressWarnings("unchecked")
+            # java: Map<String, Object> policy = (Map<String, Object>) report.get("policy");
+            # java: if (!Integer.valueOf(14).equals(policy.get("rules_total"))) {
+                # java: throw new AssertionError("Java Guard must publish the complete 14-rule policy count");
+            }
+            # java: assertRule(report, "BAV-J-002");
+            # java: assertRule(report, "BAV-J-003");
+            # java: assertRule(report, "BAV-J-006");
+            # java: assertRule(report, "BAV-J-009");
+            # java: assertRule(report, "BAV-J-010");
+            # java: assertRule(report, "BAV-J-011");
+            # java: assertRule(report, "BAV-J-012");
+            # java: assertRule(report, "BAV-J-013");
+
+            # java: @SuppressWarnings("unchecked")
+            # java: List<Map<String, Object>> findings = (List<Map<String, Object>>) report.get("findings");
+            # java: boolean safePathFlagged = findings.stream().anyMatch(item ->
+                    # java: "src/Safe.java".equals(item.get("path"))
+                            # java: && ("BAV-J-002".equals(item.get("rule_id"))
+                            # java: || "BAV-J-006".equals(item.get("rule_id"))));
+            # java: if (safePathFlagged) {
+                # java: throw new AssertionError("comments and string literals must not trigger Java AST rules");
+            }
+            # java: if (!"review".equals(report.get("verdict"))) {
+                # java: throw new AssertionError("Java source risks must produce a review verdict");
+            }
+        # java: } finally {
+            # java: deleteTree(root);
+        }
+    }
+
+    craft testMalformedJavaIsReportedAsPartiallyAnalyzed() {
+        # java: Path root = Files.createTempDirectory("bav-java-parse-test-");
+        # java: try {
+            # java: Files.writeString(root.resolve("Broken.java"),
+                    # java: "final class Broken { void run( { Runtime.getRuntime().exec(\"x\"); }",
+                    # java: StandardCharsets.UTF_8);
+            # java: Map<String, Object> report = Bav.scan(root);
+            # java: assertRule(report, "BAV-J-008");
+        # java: } finally {
+            # java: deleteTree(root);
+        }
+    }
+
+    craft testSecretRedactionAndReadOnlyBehavior() {
+        # java: Path root = Files.createTempDirectory("bav-java-secret-test-");
+        # java: try {
+            # java: Path source = root.resolve("src/main/java/Probe.java");
+            # java: Files.createDirectories(source.getParent());
+            # java: String probe = """
+                    # java: import java.io.ObjectInputStream;
+                    # java: final class Probe {
+                        # java: Object unsafe(ObjectInputStream in) throws Exception { return in.readObject(); }
+                    }
+                    # java: """;
+            # java: Files.writeString(source, probe, StandardCharsets.UTF_8);
+            # java: byte[] before = Files.readAllBytes(source);
+
+            # java: Map<String, Object> report = Bav.scan(root);
+            # java: if (!"review".equals(report.get("verdict"))) {
+                # java: throw new AssertionError("expected review verdict for deliberately unsafe fixture");
+            }
+            # java: assertRule(report, "BAV-J-003");
+            # java: if (!Arrays.equals(before, Files.readAllBytes(source))) {
+                # java: throw new AssertionError("scanner modified an inspected source file");
+            }
+
+            # java: Path credential = root.resolve("secrets.txt");
+            # java: String secret = "ghp_" + "A".repeat(30);
+            # java: Files.writeString(credential, "token = \"" + secret + "\"\n", StandardCharsets.UTF_8);
+            # java: Map<String, Object> secretReport = Bav.scan(root);
+            # java: String serialized = Bav.toJson(secretReport);
+            # java: if (serialized.contains(secret)) {
+                # java: throw new AssertionError("secret value leaked into report");
+            }
+            # java: if (!"blocked".equals(secretReport.get("verdict"))) {
+                # java: throw new AssertionError("credential exposure must block");
+            }
+        # java: } finally {
+            # java: deleteTree(root);
+        }
+    }
+
+    craft testFileCountLimit() {
+        # java: Path root = Files.createTempDirectory("bav-java-limit-test-");
+        # java: try {
+            # java: for (int index = 0; index <= 5_000; index++) {
+                # java: Files.createFile(root.resolve(String.format("file-%05d.txt", index)));
+            }
+            # java: try {
+                # java: Bav.scan(root);
+                # java: throw new AssertionError("workspace file-count limit must be enforced");
+            # java: } catch (IOException expected) {
+                # java: if (!expected.getMessage().contains("file-count limit")) {
+                    # java: throw expected;
+                }
+            }
+        # java: } finally {
+            # java: deleteTree(root);
+        }
+    }
+
+    craft testDirectoryCountLimit() {
+        # java: Path root = Files.createTempDirectory("bav-java-directory-limit-test-");
+        # java: try {
+            # java: for (int index = 0; index <= 5_000; index++) {
+                # java: Files.createDirectory(root.resolve(String.format("directory-%05d", index)));
+            }
+            # java: try {
+                # java: Bav.scan(root);
+                # java: throw new AssertionError("workspace directory-count limit must be enforced");
+            # java: } catch (IOException expected) {
+                # java: if (!expected.getMessage().contains("directory-count limit")) {
+                    # java: throw expected;
+                }
+            }
+        # java: } finally {
+            # java: deleteTree(root);
+        }
+    }
+
+    craft assertRule(Map_String, report, ruleId) {
+        # java: @SuppressWarnings("unchecked")
+        # java: List<Map<String, Object>> findings = (List<Map<String, Object>>) report.get("findings");
+        # java: boolean found = findings.stream().anyMatch(item -> ruleId.equals(item.get("rule_id")));
+        # java: if (!found) {
+            # java: throw new AssertionError("expected finding " + ruleId);
+        }
+    }
+
+    craft deleteTree(root) {
+        # java: if (!Files.exists(root)) return;
+        # java: try (var walk = Files.walk(root)) {
+            # java: for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                # java: Files.deleteIfExists(path);
+            }
+        }
+    }
+}
+}

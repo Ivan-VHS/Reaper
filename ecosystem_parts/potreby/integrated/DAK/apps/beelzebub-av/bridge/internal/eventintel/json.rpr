@@ -1,0 +1,11 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/internal/eventintel/json.go
+# Target language: Reaper (.rpr)
+
+# go: package eventintel
+
+# go: import "encoding/json"
+
+craft RecordJSON(value) {
+    # go: encoded, _ := json.Marshal(value)
+    yield string(encoded)
+}

@@ -1,0 +1,89 @@
+# Duck host provider bindings for the Pytyliki Linux read-only bootstrap.
+# Reaper validates a typed request only; this module does not execute host effects.
+import "system/programs/reaper/system_programs_563.rpr" as system_programs
+
+export make DUCK_PYTYLIKI_HOST_PROVIDER_SCHEMA := "duck.pytyliki-system-tools-provider.v1"
+export make DUCK_PYTYLIKI_HOST_PROVIDER_ID := "pytyliki.duck.system-tools.bootstrap.v1"
+export make DUCK_PYTYLIKI_HOST_PROVIDER_TARGET := "linux-host-readonly-v1"
+export make DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS := [
+    ["DKSYS-0025", "process-registry-inspect", "process", "system.process.read", "read", "procfs-visible-process-count", "native.process", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0041", "process-descriptor-table-inspect", "process", "system.process.read", "read", "current-process-descriptor-count", "native.process", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0057", "scheduler-run-queue-inspect", "scheduler", "system.scheduler.read", "read", "procfs-load-and-runnable-count", "native.scheduler", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0063", "scheduler-cpu-topology-inspect", "scheduler", "system.scheduler.read", "read", "sysfs-online-cpu-list", "native.scheduler", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0085", "memory-virtual-map-inspect", "memory", "system.memory.read", "read", "current-process-virtual-map-summary", "native.memory", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0109", "filesystem-mount-table-inspect", "filesystem", "system.filesystem.read", "read", "procfs-mount-count", "native.filesystem", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0141", "storage-block-devices-inspect", "storage", "system.storage.read", "read", "sysfs-block-device-inventory", "native.storage", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0199", "network-interface-inspect", "network", "system.network.read", "read", "sysfs-network-interface-inventory", "native.network", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0203", "network-route-inspect", "network", "system.network.read", "read", "procfs-route-count", "native.network", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0209", "network-socket-table-inspect", "network", "system.network.read", "read", "procfs-socket-state-counts", "native.network", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0265", "identity-user-account-inspect", "identity", "system.identity.read", "read", "current-process-identity", "native.identity", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0361", "diagnostics-system-snapshot-inspect", "diagnostics", "system.diagnostics.read", "read", "bounded-host-system-snapshot", "native.diagnostics", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0531", "locale-clock-source-inspect", "locale", "system.locale.read", "read", "monotonic-clock-resolution", "native.locale", "bootstrap-host-probe", "linux-host-readonly-v1"],
+    ["DKSYS-0533", "locale-monotonic-clock-inspect", "locale", "system.locale.read", "read", "monotonic-clock-sample", "native.locale", "bootstrap-host-probe", "linux-host-readonly-v1"]
+]
+
+export craft duck_pytyliki_host_provider_count() {
+    yield size(DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS)
+}
+
+export craft duck_pytyliki_host_provider_binding_valid(binding) {
+    when kind(binding) != "list" or size(binding) != 9 { yield false }
+    when kind(binding[0]) != "text" or size(binding[0]) != 10 { yield false }
+    when kind(binding[1]) != "text" or size(binding[1]) == 0 { yield false }
+    when kind(binding[2]) != "text" or size(binding[2]) == 0 { yield false }
+    when kind(binding[3]) != "text" or size(binding[3]) == 0 { yield false }
+    when binding[4] != "read" { yield false }
+    when kind(binding[5]) != "text" or size(binding[5]) == 0 { yield false }
+    when kind(binding[6]) != "text" or size(binding[6]) == 0 { yield false }
+    when binding[7] != "bootstrap-host-probe" { yield false }
+    when binding[8] != DUCK_PYTYLIKI_HOST_PROVIDER_TARGET { yield false }
+    make located := system_programs["system_program_find"](binding[0])
+    when located[0] != "OK" { yield false }
+    make program := located[1]
+    when program[1] != binding[1] or program[2] != binding[2] { yield false }
+    when program[5] != binding[3] or program[6] != "read" { yield false }
+    when program[7] != binding[6] or program[8] != "policy-catalogued" { yield false }
+    yield true
+}
+
+export craft duck_pytyliki_host_provider_catalog_valid() {
+    when system_programs["system_program_count"]() != 563 { yield false }
+    when not system_programs["system_program_catalog_valid"]() { yield false }
+    when size(DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS) != 14 { yield false }
+    vary outer := 0
+    each binding in DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS {
+        when not duck_pytyliki_host_provider_binding_valid(binding) { yield false }
+        vary inner := outer + 1
+        loop while inner < size(DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS) {
+            when DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS[inner][0] == binding[0] { yield false }
+            when DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS[inner][5] == binding[5] { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+export craft duck_pytyliki_host_provider_find(program_id) {
+    when kind(program_id) != "text" or size(program_id) != 10 { yield ["ERR", "invalid-program-id"] }
+    each binding in DUCK_PYTYLIKI_HOST_PROVIDER_BINDINGS {
+        when binding[0] == program_id { yield ["OK", binding] }
+    }
+    yield ["ERR", "provider-binding-not-found"]
+}
+
+# verified_target_profile must come from the trusted host adapter, not caller data.
+# The returned envelope is admitted policy only; no syscall or native handler is invoked.
+export craft duck_pytyliki_host_provider_request_admit(program_id, caller_grants, request_id, sequence, argument_bytes, verified_target_profile) {
+    make binding := duck_pytyliki_host_provider_find(program_id)
+    when binding[0] != "OK" { yield binding }
+    when verified_target_profile != DUCK_PYTYLIKI_HOST_PROVIDER_TARGET {
+        yield ["DENY", "target-profile-mismatch"]
+    }
+    when kind(argument_bytes) != "number" or argument_bytes != 0 {
+        yield ["DENY", "bootstrap-arguments-not-supported"]
+    }
+    make admitted := system_programs["system_program_request_admit"](program_id, caller_grants, request_id, sequence, argument_bytes)
+    when admitted[0] != "native-adapter-required" { yield admitted }
+    yield ["host-bootstrap-only", admitted[1], binding[1]]
+}

@@ -1,0 +1,126 @@
+# Converted from Python: integrated/Reaper/tests/test_ghost_cable_design_system.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+make SYSTEM := ((ROOT / "design-system") / "ghost-cable")
+craft luminance(color) {
+    if (not re["fullmatch"]("#[0-9A-Fa-f]{6}", color)) {
+        # py-stmt: raise ValueError(f'invalid RGB color: {color}')
+    }
+    make values := "[int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]"
+    make linear := "[value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in values]"
+    yield (((0.2126 * linear[0]) + (0.7152 * linear[1])) + (0.0722 * linear[2]))
+}
+
+craft contrast(first, second) {
+    # py-assign: high, low = sorted((luminance(first), luminance(second)), reverse=True)
+    vary _tmp_assign := sorted([luminance(first), luminance(second)], true)
+    make high := _tmp_assign[0]
+    make low := _tmp_assign[1]
+    yield ((high + 0.05) / (low + 0.05))
+}
+
+# class GhostCableDesignSystemTests(unittest.TestCase)
+# @classmethod
+craft GhostCableDesignSystemTests__setUpClass(cls) {
+    # py-assign: cls.tokens = json.loads((SYSTEM / 'tokens.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((SYSTEM / "tokens.v1.json")["read_text"]("utf-8"))
+    # py-assign: cls.css = (SYSTEM / 'tokens.css').read_text(encoding='utf-8')
+    change _tmp_assign := (SYSTEM / "tokens.css")["read_text"]("utf-8")
+    # py-assign: cls.components = (SYSTEM / 'components.css').read_text(encoding='utf-8')
+    change _tmp_assign := (SYSTEM / "components.css")["read_text"]("utf-8")
+    # py-assign: cls.theme = json.loads((ROOT / 'editors' / 'vscode' / 'themes' / 'reaper-ghost-cable-color-theme.json').read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](((((ROOT / "editors") / "vscode") / "themes") / "reaper-ghost-cable-color-theme.json")["read_text"]("utf-8"))
+}
+
+craft GhostCableDesignSystemTests__test_all_five_visual_archetypes_have_valid_color_palettes(self) {
+    make _ := self["assertEqual"](set(self["tokens"]["archetypes"]), ["cable", "harper", "ging", "shanks", "windows_xp"])
+    each archetype in self["tokens"]["archetypes"]["values"]() {
+        each color in archetype["colors"]["values"]() {
+            make _ := luminance(color)
+        }
+    }
+}
+
+craft GhostCableDesignSystemTests__test_theme_roles_are_complete_for_dark_light_and_high_contrast(self) {
+    make _ := self["assertEqual"](set(self["tokens"]["themes"]), ["dark", "light", "high_contrast"])
+    make required := ["canvas", "surface", "text_primary", "text_secondary", "brand", "on_brand", "focus", "success", "warning", "danger", "info", "syntax"]
+    each theme in self["tokens"]["themes"]["values"]() {
+        make _ := self["assertTrue"](required["issubset"](theme))
+        each color in theme["syntax"]["values"]() {
+            make _ := luminance(color)
+        }
+    }
+    make _ := self["assertGreaterEqual"](contrast(self["tokens"]["themes"]["dark"]["text_primary"], self["tokens"]["themes"]["dark"]["canvas"]), 7)
+    make _ := self["assertGreaterEqual"](contrast(self["tokens"]["themes"]["light"]["text_primary"], self["tokens"]["themes"]["light"]["canvas"]), 7)
+    make _ := self["assertGreaterEqual"](contrast(self["tokens"]["themes"]["high_contrast"]["text_primary"], self["tokens"]["themes"]["high_contrast"]["canvas"]), 15)
+}
+
+craft GhostCableDesignSystemTests__test_interaction_sizes_meet_modern_touch_design_target(self) {
+    make _ := self["assertEqual"](self["tokens"]["interaction"]["touch_target_min_px"], 48)
+    make _ := self["assertGreaterEqual"](self["tokens"]["interaction"]["pointer_target_min_px"], 24)
+    make _ := self["assertTrue"](self["tokens"]["interaction"]["keyboard_focus_visible"])
+    make _ := self["assertTrue"](self["tokens"]["interaction"]["no_color_only_status"])
+}
+
+craft GhostCableDesignSystemTests__test_layout_defines_compact_medium_expanded_and_wide_sizes(self) {
+    make bp := self["tokens"]["layout"]["breakpoints"]
+    make _ := self["assertEqual"]([bp["compact_max"], bp["medium"], bp["expanded"], bp["wide"]], [639, 640, 1024, 1366])
+    make _ := self["assertEqual"](self["tokens"]["layout"]["grid"]["compact_columns"], 4)
+}
+
+craft GhostCableDesignSystemTests__test_css_publishes_theme_and_persona_tokens(self) {
+    each selector in ["[data-gc-theme=\"dark\"]", "[data-gc-theme=\"light\"]", "[data-gc-theme=\"high-contrast\"]"] {
+        make _ := self["assertIn"](selector, self["css"])
+    }
+    each selector in ["[data-gc-accent=\"cable\"]", "[data-gc-accent=\"harper\"]", "[data-gc-accent=\"ging\"]", "[data-gc-accent=\"shanks\"]", "[data-gc-accent=\"xp\"]"] {
+        make _ := self["assertIn"](selector, self["css"])
+    }
+    make _ := self["assertIn"]("prefers-reduced-motion", self["css"])
+}
+
+craft GhostCableDesignSystemTests__test_responsive_component_layer_has_mobile_and_desktop_navigation(self) {
+    each selector in [".gc-titlebar", ".gc-nav", ".gc-commandbar", ".gc-statusbar", ".gc-taskbar", ".gc-sheet", ".gc-dialog"] {
+        make _ := self["assertIn"](selector, self["components"])
+    }
+    make _ := self["assertIn"]("@media (max-width:639px)", self["components"])
+    make _ := self["assertIn"]("env(safe-area-inset-bottom)", self["components"])
+    make _ := self["assertIn"]("min-height:48px", self["components"])
+}
+
+craft GhostCableDesignSystemTests__test_preview_is_standalone_and_uses_shared_components(self) {
+    make preview := (SYSTEM / "preview.html")["read_text"]("utf-8")
+    make _ := self["assertIn"]("href=\"tokens.css\"", preview)
+    make _ := self["assertIn"]("href=\"components.css\"", preview)
+    make _ := self["assertIn"]("data-gc-theme=\"dark\"", preview)
+    make _ := self["assertIn"]("class=\"gc-taskbar\"", preview)
+}
+
+craft GhostCableDesignSystemTests__test_documentation_describes_legacy_and_modern_constraints(self) {
+    make guide := (SYSTEM / "README.md")["read_text"]("utf-8")
+    each phrase in ["Windows Mobile 2003", "Windows XP", "400%", "long-press", "safe-area", "48 px", "Ging Freecss", "Shanks"] {
+        make _ := self["assertIn"](phrase, guide)
+    }
+}
+
+craft GhostCableDesignSystemTests__test_syntax_theme_uses_the_expanded_scope_spectrum(self) {
+    make scopes := "{scope for rule in self.theme['tokenColors'] for scope in (rule['scope'] if isinstance(rule['scope'], list) else [rule['scope']])}"
+    each scope in ["keyword.control.reaper", "keyword.declaration.reaper", "keyword.import.reaper", "keyword.other.reserved.reaper", "constant.numeric.reaper"] {
+        make _ := self["assertIn"](scope, scopes)
+    }
+}
+
+craft GhostCableDesignSystemTests__test_existing_browser_terminal_and_textmate_adapters_remain(self) {
+    each path in [(((ROOT / "editors") / "browser") / "theme.css"), (((ROOT / "editors") / "pygments") / "reaper_lexer.py"), (((ROOT / "editors") / "textmate") / "Reaper-Ghost-Cable.tmTheme"), ((((ROOT / "editors") / "vim") / "colors") / "reaper-ghost-cable.vim")] {
+        make _ := self["assertTrue"](path["is_file"](), str(path))
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

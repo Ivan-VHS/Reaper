@@ -1,0 +1,112 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make root := new URL("../", import.meta.url)
+make read := async (path) => readFile(new URL(path, root), "utf8")
+make html := await read("ecosystem/mora/index.html")
+make css := await read("ecosystem/mora/styles.css")
+make js := await read("ecosystem/mora/app.js")
+make core := await read("ecosystem/mora/core.js")
+make registry := JSON.parse(await read("mora/apps.json"))
+make policy := JSON.parse(await read("ecosystem/mora/system-policy.json"))
+make manifest := JSON.parse(await read("ecosystem/mora/manifest.webmanifest"))
+make serviceWorker := await read("ecosystem/mora/service-worker.js")
+make nativeMain := await read("mora/native/main.cpp")
+make nativeSettings := await read("mora/native/settings_center.cpp")
+make nativeHeader := await read("mora/native/settings_center.h")
+make catalogIds := registry.built_in_apps.map((app) => app.id)
+
+# mjs: test("Mora application catalogue registers the complete Settings Center", () => {
+  # mjs: assert.equal(registry.schema_version, "1.5.0");
+  # mjs: assert.ok(catalogIds.includes("settings"));
+  # mjs: assert.equal(new Set(catalogIds).size, catalogIds.length);
+  make entry := registry.built_in_apps.find((app) => app.id === "settings")
+  # mjs: assert.equal(entry.execution_surface, "mora-panel");
+  # mjs: assert.match(entry.panel, /^mora\/app\.js#settings$/u);
+  # mjs: assert.equal(entry.domain, "system-settings");
+  make service := registry.system_services.find((item) => item.id === "settings-center")
+  # mjs: assert.ok(service);
+  # mjs: assert.match(service.maturity, /partial/u);
+  # mjs: assert.match(service.scope, /13-domain/u);
+  # mjs: assert.ok(registry.system_services.length >= 15);
+# mjs: });
+
+# mjs: test("browser Mora exposes Settings beside the Control quick panel", () => {
+  # mjs: assert.ok(html.includes('data-app="settings"'));
+  # mjs: assert.ok(html.includes('data-app="workspace"'));
+  # mjs: assert.ok(html.includes("Настройки"));
+  # mjs: assert.ok(html.includes("Control"));
+  # mjs: assert.ok(js.includes('settings: { name: "Настройки"'));
+  # mjs: assert.ok(js.includes("initializeSettingsCenter"));
+  # mjs: assert.ok(core.includes('"settings"'));
+  # mjs: assert.ok(core.includes("параметр(ы|ов)?\\s+систем"));
+  # mjs: assert.ok(html.includes('id="system-app-grid"'));
+  # mjs: assert.ok(html.includes('aria-label="Панель приложений"'));
+# mjs: });
+
+# mjs: test("Mora Settings Center is cached for offline use and its provider boundary is explicit", () => {
+  # mjs: assert.ok(serviceWorker.includes("mora-shell-v12-settings-center"));
+  # mjs: assert.ok(serviceWorker.includes('"./settings-center.js"'));
+  # mjs: assert.ok(policy.capabilities.settings_center);
+  # mjs: assert.equal(policy.capabilities.settings_center.maturity, "partial");
+  # mjs: assert.match(policy.capabilities.settings_center.scope, /privileged host OS, kernel, driver, firmware/u);
+  # mjs: assert.ok(js.includes("powerProfile: preferences.powerProfile"));
+  # mjs: assert.ok(js.includes("preferences.permissions[capability]"));
+# mjs: });
+
+# mjs: test("native Qt Mora opens the dedicated Settings Center from its app catalogue", () => {
+  # mjs: assert.ok(nativeMain.includes('#include "settings_center.h"'));
+  # mjs: assert.ok(nativeMain.includes("SettingsCenterDialog dialog"));
+  # mjs: assert.ok(nativeMain.includes("itemActivated"));
+  # mjs: assert.ok(nativeMain.includes('QStringLiteral("settings")'));
+  # mjs: assert.ok(nativeSettings.includes("makeSettingsCatalog"));
+  # mjs: assert.ok(nativeSettings.includes("QSettings"));
+  # mjs: assert.ok(nativeSettings.includes("dak_settings_resolve"));
+  # mjs: assert.ok(nativeHeader.includes("class SettingsCenterDialog"));
+# mjs: });
+
+# mjs: test("the settings policy uses the declared four-scope order and fails closed", async () => {
+  make contract := await read("foundation/settings_contract.h")
+  make implementation := await read("foundation/settings_contract.c")
+  make tests := await read("tests/test_settings_contract.c")
+  # mjs: for (const scope of ["POLICY", "SYSTEM", "USER_SESSION", "APP_PROFILE"]) {
+    # mjs: assert.ok(contract.includes("DAK_SETTINGS_SCOPE_" + scope));
+  }
+  # mjs: assert.ok(implementation.includes("candidate->present && !candidate->valid"));
+  # mjs: assert.ok(implementation.includes("seen[scope_index]"));
+  # mjs: assert.ok(tests.includes("test_policy_scope_wins_independent_of_input_order"));
+  # mjs: assert.ok(tests.includes("test_invalid_high_priority_value_fails_closed"));
+# mjs: });
+
+# mjs: test("the Settings Center covers all 13 domains and bounds profile persistence", async () => {
+  make module := await read("ecosystem/mora/settings-center.js")
+  make tests := await read("tests/settings_center.test.mjs")
+  # mjs: assert.ok(module.includes("SETTINGS_DOMAINS"));
+  # mjs: assert.ok(module.includes("SETTINGS_MAX_BYTES = 256 * 1024"));
+  # mjs: assert.ok(module.includes("MAX_SNAPSHOTS = 20"));
+  # mjs: assert.ok(module.includes("MAX_EVENTS = 100"));
+  # mjs: assert.ok(module.includes("function settingsWarnings"));
+  # mjs: assert.ok(module.includes("export function resolveSettingsScopes"));
+  # mjs: assert.ok(tests.includes('assert.equal(summary.domains, 13)'));
+# mjs: });
+
+# mjs: test("the Mora desktop remains self-contained, responsive and DAK branded", () => {
+  # mjs: assert.ok(!/<script[^>]+src=["']https?:/i.test(html));
+  # mjs: assert.ok(!/<link[^>]+href=["']https?:/i.test(html));
+  # mjs: assert.ok(css.includes("@media (max-width:760px)"));
+  # mjs: assert.ok(css.includes("prefers-reduced-motion"));
+  # mjs: assert.ok(css.includes(".settings-layout"));
+  # mjs: assert.ok(css.includes("#FFD700"));
+  # mjs: assert.ok(html.includes('name="theme-color"'));
+  # mjs: assert.ok(html.includes('Единая палитра DAK'));
+  # mjs: assert.equal(policy.product, "DAK");
+  # mjs: assert.equal(policy.desktop, "Mora");
+  # mjs: assert.equal(manifest.name, "Mora — DAK Desktop");
+  # mjs: assert.equal(manifest.theme_color, "#FFD400");
+  # mjs: assert.ok(js.includes('document.documentElement.dataset.theme = "dak"'));
+# mjs: });
+}

@@ -1,0 +1,80 @@
+# DAK boot and memory admission contracts, Reaper v1.
+# This module plans and validates; it does not write page tables or control devices.
+
+export make DAK_REAPER_CONTRACT_SCHEMA := "dak.reaper-kernel-contract.v1"
+export make DAK_MAX_BOOT_STAGES := 64
+export make DAK_MAX_STAGE_TIMEOUT_MS := 120000
+
+# Boot stage: [stage_id, required_completed_stage_ids[], timeout_ms, effect_class].
+export craft boot_stage_valid(stage) {
+    when kind(stage) != "list" or size(stage) != 4 { yield false }
+    when kind(stage[0]) != "text" or size(stage[0]) == 0 { yield false }
+    when kind(stage[1]) != "list" { yield false }
+    when kind(stage[2]) != "number" or stage[2] % 1 != 0 or
+         stage[2] <= 0 or stage[2] > DAK_MAX_STAGE_TIMEOUT_MS { yield false }
+    when stage[3] != "read-only" and stage[3] != "bounded-init" { yield false }
+    vary seen_dependencies := []
+    each dependency in stage[1] {
+        when kind(dependency) != "text" or size(dependency) == 0 { yield false }
+        when contains(seen_dependencies, dependency) { yield false }
+        change seen_dependencies := push(seen_dependencies, dependency)
+    }
+    yield true
+}
+
+export craft boot_plan_valid(stages) {
+    when kind(stages) != "list" or size(stages) == 0 or
+         size(stages) > DAK_MAX_BOOT_STAGES { yield false }
+    vary completed := []
+    each stage in stages {
+        when not boot_stage_valid(stage) { yield false }
+        when contains(completed, stage[0]) { yield false }
+        each dependency in stage[1] {
+            when not contains(completed, dependency) { yield false }
+        }
+        change completed := push(completed, stage[0])
+    }
+    yield true
+}
+
+# Memory region: [base, byte_length, required_alignment, permission].
+# Writable+executable memory is deliberately excluded.
+export craft memory_region_valid(region) {
+    when kind(region) != "list" or size(region) != 4 { yield false }
+    when kind(region[0]) != "number" or kind(region[1]) != "number" or
+         kind(region[2]) != "number" { yield false }
+    when region[0] < 0 or region[0] % 1 != 0 or
+         region[1] <= 0 or region[1] % 1 != 0 { yield false }
+    when region[0] > 9223372036854775807 - region[1] { yield false }
+    when region[2] <= 0 or region[2] > 2097152 or region[2] % 1 != 0 { yield false }
+    when region[0] % region[2] != 0 { yield false }
+    when region[3] != "r" and region[3] != "rw" and region[3] != "rx" { yield false }
+    yield true
+}
+
+export craft memory_map_valid(regions) {
+    when kind(regions) != "list" or size(regions) == 0 { yield false }
+    each region in regions {
+        when not memory_region_valid(region) { yield false }
+    }
+    vary left := 0
+    loop while left < size(regions) {
+        vary right := left + 1
+        loop while right < size(regions) {
+            make a_end := regions[left][0] + regions[left][1]
+            make b_end := regions[right][0] + regions[right][1]
+            when regions[left][0] < b_end and regions[right][0] < a_end {
+                yield false
+            }
+            change right := right + 1
+        }
+        change left := left + 1
+    }
+    yield true
+}
+
+export craft kernel_admission_report(stages, regions) {
+    when not boot_plan_valid(stages) { yield ["DENY", "invalid-boot-plan"] }
+    when not memory_map_valid(regions) { yield ["DENY", "invalid-memory-map"] }
+    yield ["ACCEPT-PLAN", "native-kernel-execution-still-required"]
+}

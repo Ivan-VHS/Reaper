@@ -1,0 +1,79 @@
+# Converted from Python: integrated/DAK/native/services/tests/test_continuity_archive.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import unittest
+# py-import: from duckos_services.common import ServiceError
+# py-import: from duckos_services.continuity_archive import ARCHIVE_SCHEMA, ArchiveCopy, seal_digital_object, validate_archive_manifest
+craft accepted_manifest() {
+    make digest := hashlib["sha256"]("b'archive fixture'")["hexdigest"]()
+    yield {"schema": ARCHIVE_SCHEMA, "archive_id": "archive-1", "object": {"object_id": "object-1", "content_kind": "scientific_record", "size_bytes": len("b'archive fixture'"), "sha256": digest, "format_id": "application/json", "dependencies": []}, "ingest": {"ingested_at_utc": "2026-12-05T00:00:00Z", "source_ref": "fixture://source/1", "validation_state": "accepted", "original_preserved": true}, "copies": [{"copy_id": "copy-a", "failure_domain": "site-a", "media_type": "tape", "location_ref": "vault://a/object-1", "integrity_state": "verified", "last_verified_utc": "2026-12-05T00:00:00Z"}, {"copy_id": "copy-b", "failure_domain": "site-b", "media_type": "offline_cold", "location_ref": "vault://b/object-1", "integrity_state": "verified", "last_verified_utc": "2026-12-05T00:00:00Z"}], "policy": {"access_class": "restricted", "retention_policy_id": "research-v1", "consent_or_rights_ref": "rights:approved-001", "rpo_seconds": 300, "rto_seconds": 3600}, "audit_head": {"event_id": "event-1", "event_sha256": ("a" * 64), "chain_sha256": ("b" * 64)}}
+}
+
+# class ContinuityArchiveTests(unittest.TestCase)
+craft ContinuityArchiveTests__test_valid_archive_manifest_normalizes(self) {
+    make normalized := validate_archive_manifest(accepted_manifest())
+    make _ := self["assertEqual"](normalized["schema"], ARCHIVE_SCHEMA)
+    make _ := self["assertEqual"](len(normalized["copies"]), 2)
+}
+
+craft ContinuityArchiveTests__test_accepted_object_requires_independent_failure_domains(self) {
+    make manifest := accepted_manifest()
+    # py-assign: manifest['copies'][1]['failure_domain'] = manifest['copies'][0]['failure_domain']
+    vary _tmp_assign := manifest["copies"][0]["failure_domain"]
+    # py-with: self.assertRaises(ServiceError)
+    make _ := validate_archive_manifest(manifest)
+}
+
+craft ContinuityArchiveTests__test_accepted_object_requires_verified_replicas(self) {
+    make manifest := accepted_manifest()
+    # py-assign: manifest['copies'][1]['integrity_state'] = 'not_checked'
+    vary _tmp_assign := "not_checked"
+    # py-with: self.assertRaises(ServiceError)
+    make _ := validate_archive_manifest(manifest)
+}
+
+craft ContinuityArchiveTests__test_rejects_malformed_digest(self) {
+    make manifest := accepted_manifest()
+    # py-assign: manifest['object']['sha256'] = 'not-a-hash'
+    vary _tmp_assign := "not-a-hash"
+    # py-with: self.assertRaises(ServiceError)
+    make _ := validate_archive_manifest(manifest)
+}
+
+craft ContinuityArchiveTests__test_rejects_non_utc_offset_for_utc_archive_timestamp(self) {
+    make manifest := accepted_manifest()
+    # py-assign: manifest['ingest']['ingested_at_utc'] = '2026-12-05T02:00:00+02:00'
+    vary _tmp_assign := "2026-12-05T02:00:00+02:00"
+    # py-with: self.assertRaises(ServiceError)
+    make _ := validate_archive_manifest(manifest)
+}
+
+craft ContinuityArchiveTests__test_rejects_non_monotonic_recovery_objectives(self) {
+    make manifest := accepted_manifest()
+    # py-assign: manifest['policy']['rto_seconds'] = 0
+    vary _tmp_assign := 0
+    # py-with: self.assertRaises(ServiceError)
+    make _ := validate_archive_manifest(manifest)
+}
+
+craft ContinuityArchiveTests__test_seal_builds_pending_manifest_and_real_digest(self) {
+    make content := "b'archival test object'"
+    make manifest := seal_digital_object(content, "archive-2", "object-2", "document", "text/plain", "fixture://source/2", [ArchiveCopy("copy-1", "zone-1", "disk", "local://copy-1")])
+    make _ := self["assertEqual"](manifest["ingest"]["validation_state"], "quarantined")
+    make _ := self["assertFalse"](manifest["ingest"]["original_preserved"])
+    make _ := self["assertEqual"](manifest["object"]["sha256"], hashlib["sha256"](content)["hexdigest"]())
+}
+
+craft ContinuityArchiveTests__test_seal_does_not_mark_replica_as_verified(self) {
+    # py-with: self.assertRaises(ServiceError)
+    make manifest := seal_digital_object("b'pending'", "archive-3", "object-3", "document", "text/plain", "fixture://source/3", [ArchiveCopy("copy-1", "zone-1", "disk", "local://copy-1")])
+    # py-assign: manifest['ingest']['validation_state'] = 'accepted'
+    vary _tmp_assign := "accepted"
+    make _ := validate_archive_manifest(manifest)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

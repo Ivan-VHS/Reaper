@@ -1,0 +1,25 @@
+# Converted from Python: source-portfolio/Builder-UPT/tests/test_packaging.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import zipfile
+# py-import: from builder_upt.packaging import create_portable_zip
+craft test_portable_package_filters_secrets_and_hashes(tmp_path) {
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make _ := (source / "app.txt")["write_text"]("hello", "utf-8")
+    make _ := (source / ".env")["write_text"]("TOKEN=secret", "utf-8")
+    make _ := (source / "private.pem")["write_text"]("PRIVATE KEY", "utf-8")
+    make _ := (source / "node_modules")["mkdir"]()
+    make _ := ((source / "node_modules") / "junk.txt")["write_text"]("x")
+    make destination := ((tmp_path / "release") / "app.zip")
+    make result := create_portable_zip(source, destination, "1.2.3", "linux", "x64")
+    # py-stmt: assert destination.exists() and result['sha256']
+    # py-with: zipfile.ZipFile(destination)
+    make names := set(archive["namelist"]())
+    # py-stmt: assert 'app.txt' in names
+    # py-stmt: assert '.env' not in names and 'private.pem' not in names
+    # py-stmt: assert 'node_modules/junk.txt' not in names
+    make manifest := json["loads"](archive["read"]("BUILDER-UPT-MANIFEST.json"))
+    # py-stmt: assert manifest['version'] == '1.2.3'
+}

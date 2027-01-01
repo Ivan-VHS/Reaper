@@ -1,0 +1,39 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["control-center/index.html", "web-surfaces/control-center-index.rpr", "web.dak.control-center-index", "292720200c7bb13843249cd483be126266ac35d2"],
+    ["design-system/type-foundry/preview.html", "web-surfaces/design-system-type-foundry-preview.rpr", "web.dak.design-system-type-foundry-preview", "e5a1ed9a7790c04c22fc6981466d00652e60b14b"],
+    ["desktop/affect-studio/index.html", "web-surfaces/desktop-affect-studio-index.rpr", "web.dak.desktop-affect-studio-index", "9b752131f8c6dfd0f1ffa0ac28de8fae19f1defd"],
+    ["desktop/demo/index.html", "web-surfaces/desktop-demo-index.rpr", "web.dak.desktop-demo-index", "620d932135a9fd762510013276ace2520e4ea5f2"],
+    ["desktop/index.html", "web-surfaces/desktop-index.rpr", "web.dak.desktop-index", "619344122d1e33f0ee4f316c23c559e2ab76560e"],
+    ["desktop/mora-spatial/index.html", "web-surfaces/desktop-mora-spatial-index.rpr", "web.dak.desktop-mora-spatial-index", "de85eee6e5b65159e20ffc108fed6615d02107e2"],
+    ["desktop/newsroom/index.html", "web-surfaces/desktop-newsroom-index.rpr", "web.dak.desktop-newsroom-index", "c8dfe102f49f5a5d85423bd90db877db122d4ea7"],
+    ["desktop/pomni/index.html", "web-surfaces/desktop-pomni-index.rpr", "web.dak.desktop-pomni-index", "e3c496a58e025b0da456f99d3e27fabff65ad54a"],
+    ["docs/screenshot-atlas/index.html", "web-surfaces/docs-screenshot-atlas-index.rpr", "web.dak.docs-screenshot-atlas-index", "cb876487054972709a631b494d1bcc378cbec9a8"],
+    ["ecosystem/desktop-demo/index.html", "web-surfaces/ecosystem-desktop-demo-index.rpr", "web.dak.ecosystem-desktop-demo-index", "1cc9bbfa53f6e5a3c284c428be05127fdbfd1f0a"],
+    ["ecosystem/desktop-demo/mora-home.html", "web-surfaces/ecosystem-desktop-demo-mora-home.rpr", "web.dak.ecosystem-desktop-demo-mora-home", "28414f342646ccf673ad941e8779e6ea498c416e"],
+    ["ecosystem/mora/aether-win03.html", "web-surfaces/ecosystem-mora-aether-win03.rpr", "web.dak.ecosystem-mora-aether-win03", "2f0b2c33ca23bd3a2eb5c66d0fba13c33ad5a85d"],
+    ["ecosystem/mora/index.html", "web-surfaces/ecosystem-mora-index.rpr", "web.dak.ecosystem-mora-index", "c87c18a07cd21f111e3c50456159fff781d20097"],
+    ["ecosystem/portal/site/index.html", "web-surfaces/ecosystem-portal-site-index.rpr", "web.dak.ecosystem-portal-site-index", "97800334b6790225cc93bc937aeb43e4a1d6f2ad"],
+    ["index.html", "web-surfaces/index.rpr", "web.dak.index", "9925f3c8b4ddbe74efc0f21dd7124ab557741927"],
+    ["mini-apps/index.html", "web-surfaces/mini-apps-index.rpr", "web.dak.mini-apps-index", "8d976f0a3aa22e9c3be647422f7dba468715c62a"],
+    ["mobile-dak/blackline.html", "web-surfaces/mobile-dak-blackline.rpr", "web.dak.mobile-dak-blackline", "b1c187912da3e4c390404413899716f9399baba0"],
+    ["mobile-dak/index.html", "web-surfaces/mobile-dak-index.rpr", "web.dak.mobile-dak-index", "20e03539c39ee64ecde1df7e775df7cfb7df0977"],
+    ["mora/apps/kontexa/kontexa/web/index.html", "web-surfaces/mora-apps-kontexa-kontexa-web-index.rpr", "web.dak.mora-apps-kontexa-kontexa-web-index", "73a2c86a30594f9526c987bb6e32a38a7de4888b"],
+    ["mora/hardware/index.html", "web-surfaces/mora-hardware-index.rpr", "web.dak.mora-hardware-index", "642a4338954d02c3bce782256eb77fc75498b638"],
+    ["mora/index.html", "web-surfaces/mora-index.rpr", "web.dak.mora-index", "0b3006ecde639a5ca68277f0d856ae6a5a5678b3"],
+    ["portal/index.html", "web-surfaces/portal-index.rpr", "web.dak.portal-index", "d71eca1c48080b92d2cf4a635f5c8d849b75576a"],
+    ["projects/duck-everyday/index.html", "web-surfaces/projects-duck-everyday-index.rpr", "web.dak.projects-duck-everyday-index", "9b9a8fa8e5206c4d8163e91736f9ffb5839043a3"],
+    ["projects/oplague/docs/resource-allocation-500-uah.html", "web-surfaces/projects-oplague-docs-resource-allocation-500-uah.rpr", "budget.500uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14"],
+    ["projects/pytyliki/docs/resource-allocation-500-uah.html", "web-surfaces/projects-pytyliki-docs-resource-allocation-500-uah.rpr", "budget.500uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14"],
+    ["projects/reaper/docs/resource-allocation-500-uah.html", "web-surfaces/projects-reaper-docs-resource-allocation-500-uah.rpr", "budget.500uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14"],
+    ["projects/ventusample/docs/resource-allocation-500-uah.html", "web-surfaces/projects-ventusample-docs-resource-allocation-500-.rpr", "budget.500uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14"],
+    ["projects/vertical-wardrobe/index.html", "web-surfaces/projects-vertical-wardrobe-index.rpr", "web.dak.projects-vertical-wardrobe-index", "e29a5e4b340268c8640b7ea878690ae229ceceb4"],
+    ["prototype/mora-home.html", "web-surfaces/prototype-mora-home.rpr", "web.dak.prototype-mora-home", "85a990a40f498a8fdfd62ace2d5d1a2378ba01d3"],
+    ["site/index.html", "web-surfaces/site-index.rpr", "web.dak.site-index", "4d2a112ff8f2ac1a45a54cd438c70fae2314e820"],
+    ["tools/mora-art/index.html", "web-surfaces/tools-mora-art-index.rpr", "web.dak.tools-mora-art-index", "d48933429a76851e4be9323135f3a14b284e3fe2"],
+    ["tools/ui-foundry/index.html", "web-surfaces/tools-ui-foundry-index.rpr", "web.dak.tools-ui-foundry-index", "d27103ae022a6ad0daf1ee08d58dd2e59a0e43e6"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() { vary seen := [] each row in SOURCES { when contains(seen, row[0]) { yield false } change seen := push(seen, row[0]) } yield size(seen) == size(SOURCES) }

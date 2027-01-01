@@ -1,0 +1,1178 @@
+# End-to-end Reaper checks for all 563 Duck OS system-program modules.
+# All modules are imported and their descriptors are compared to the canonical registry.
+import "DAK/system/program_runtime.rpr" as runtime
+import "DAK/system/system_programs_563.rpr" as registry
+import "DAK/system/programs/001_boot-argument-lint.rpr" as p001
+import "DAK/system/programs/002_boot-stage-timer.rpr" as p002
+import "DAK/system/programs/003_boot-entry-audit.rpr" as p003
+import "DAK/system/programs/004_boot-profile-check.rpr" as p004
+import "DAK/system/programs/005_boot-image-verify.rpr" as p005
+import "DAK/system/programs/006_boot-chain-trace.rpr" as p006
+import "DAK/system/programs/007_firmware-table-dump.rpr" as p007
+import "DAK/system/programs/008_acpi-table-audit.rpr" as p008
+import "DAK/system/programs/009_uefi-variable-read.rpr" as p009
+import "DAK/system/programs/010_efivar-snapshot.rpr" as p010
+import "DAK/system/programs/011_initramfs-inspect.rpr" as p011
+import "DAK/system/programs/012_initramfs-index.rpr" as p012
+import "DAK/system/programs/013_kernel-symbol-map.rpr" as p013
+import "DAK/system/programs/014_kernel-module-plan.rpr" as p014
+import "DAK/system/programs/015_module-dep-graph.rpr" as p015
+import "DAK/system/programs/016_module-signature-check.rpr" as p016
+import "DAK/system/programs/017_init-service-order.rpr" as p017
+import "DAK/system/programs/018_service-startup-audit.rpr" as p018
+import "DAK/system/programs/019_early-console-config.rpr" as p019
+import "DAK/system/programs/020_emergency-shell.rpr" as p020
+import "DAK/system/programs/021_recovery-entry-check.rpr" as p021
+import "DAK/system/programs/022_initrd-size-report.rpr" as p022
+import "DAK/system/programs/023_boot-device-probe.rpr" as p023
+import "DAK/system/programs/024_boot-failure-triage.rpr" as p024
+import "DAK/system/programs/025_boot-log-export.rpr" as p025
+import "DAK/system/programs/026_secure-boot-state.rpr" as p026
+import "DAK/system/programs/027_boot-trust-report.rpr" as p027
+import "DAK/system/programs/028_kernel-commandline-view.rpr" as p028
+import "DAK/system/programs/029_bootloader-config-verify.rpr" as p029
+import "DAK/system/programs/030_boot-slot-inspect.rpr" as p030
+import "DAK/system/programs/031_boot-count-reset-plan.rpr" as p031
+import "DAK/system/programs/032_fallback-entry-check.rpr" as p032
+import "DAK/system/programs/033_boot-time-profile.rpr" as p033
+import "DAK/system/programs/034_boot-resource-budget.rpr" as p034
+import "DAK/system/programs/035_boot-manifest-verify.rpr" as p035
+import "DAK/system/programs/036_proc-env-dump.rpr" as p036
+import "DAK/system/programs/037_proc-maps-view.rpr" as p037
+import "DAK/system/programs/038_proc-tree-view.rpr" as p038
+import "DAK/system/programs/039_proc-status-snapshot.rpr" as p039
+import "DAK/system/programs/040_proc-limits-audit.rpr" as p040
+import "DAK/system/programs/041_process-start-plan.rpr" as p041
+import "DAK/system/programs/042_process-stop-plan.rpr" as p042
+import "DAK/system/programs/043_process-restart-plan.rpr" as p043
+import "DAK/system/programs/044_process-priority-set.rpr" as p044
+import "DAK/system/programs/045_cpu-affinity-pin.rpr" as p045
+import "DAK/system/programs/046_cpu-affinity-audit.rpr" as p046
+import "DAK/system/programs/047_cpu-usage-top.rpr" as p047
+import "DAK/system/programs/048_process-io-stats.rpr" as p048
+import "DAK/system/programs/049_process-fd-list.rpr" as p049
+import "DAK/system/programs/050_fd-watch.rpr" as p050
+import "DAK/system/programs/051_fd-leak-hunt.rpr" as p051
+import "DAK/system/programs/052_child-process-audit.rpr" as p052
+import "DAK/system/programs/053_zombie-process-scan.rpr" as p053
+import "DAK/system/programs/054_orphan-process-track.rpr" as p054
+import "DAK/system/programs/055_thread-list.rpr" as p055
+import "DAK/system/programs/056_thread-stack-inspect.rpr" as p056
+import "DAK/system/programs/057_thread-scheduler-policy.rpr" as p057
+import "DAK/system/programs/058_runqueue-inspect.rpr" as p058
+import "DAK/system/programs/059_scheduler-latency.rpr" as p059
+import "DAK/system/programs/060_scheduler-deadline-audit.rpr" as p060
+import "DAK/system/programs/061_nice-level-plan.rpr" as p061
+import "DAK/system/programs/062_cgroup-runner.rpr" as p062
+import "DAK/system/programs/063_cgroup-budget-audit.rpr" as p063
+import "DAK/system/programs/064_namespace-inspect.rpr" as p064
+import "DAK/system/programs/065_namespace-sandbox.rpr" as p065
+import "DAK/system/programs/066_session-process-map.rpr" as p066
+import "DAK/system/programs/067_process-crash-triage.rpr" as p067
+import "DAK/system/programs/068_core-dump-triage.rpr" as p068
+import "DAK/system/programs/069_pidfile-check.rpr" as p069
+import "DAK/system/programs/070_job-queue-mem.rpr" as p070
+import "DAK/system/programs/071_mmap-bench.rpr" as p071
+import "DAK/system/programs/072_page-size-probe.rpr" as p072
+import "DAK/system/programs/073_pagecache-dropper.rpr" as p073
+import "DAK/system/programs/074_swap-pressure.rpr" as p074
+import "DAK/system/programs/075_memory-map-audit.rpr" as p075
+import "DAK/system/programs/076_virtual-memory-summary.rpr" as p076
+import "DAK/system/programs/077_physical-memory-map.rpr" as p077
+import "DAK/system/programs/078_buddy-allocator-audit.rpr" as p078
+import "DAK/system/programs/079_slab-top.rpr" as p079
+import "DAK/system/programs/080_mem-leak-canary.rpr" as p080
+import "DAK/system/programs/081_heap-fragmentation-report.rpr" as p081
+import "DAK/system/programs/082_heap-usage-snapshot.rpr" as p082
+import "DAK/system/programs/083_allocation-trace.rpr" as p083
+import "DAK/system/programs/084_allocation-quota-check.rpr" as p084
+import "DAK/system/programs/085_memory-pressure-watch.rpr" as p085
+import "DAK/system/programs/086_oom-score-map.rpr" as p086
+import "DAK/system/programs/087_oom-event-audit.rpr" as p087
+import "DAK/system/programs/088_hugepage-inventory.rpr" as p088
+import "DAK/system/programs/089_tlb-flush-plan.rpr" as p089
+import "DAK/system/programs/090_page-fault-stats.rpr" as p090
+import "DAK/system/programs/091_page-table-inspect.rpr" as p091
+import "DAK/system/programs/092_memory-region-diff.rpr" as p092
+import "DAK/system/programs/093_shared-memory-inspect.rpr" as p093
+import "DAK/system/programs/094_shm-ring-inspect.rpr" as p094
+import "DAK/system/programs/095_dma-buffer-audit.rpr" as p095
+import "DAK/system/programs/096_zero-copy-path-audit.rpr" as p096
+import "DAK/system/programs/097_cache-line-layout.rpr" as p097
+import "DAK/system/programs/098_numa-topology-view.rpr" as p098
+import "DAK/system/programs/099_numa-affinity-plan.rpr" as p099
+import "DAK/system/programs/100_memory-reserve-audit.rpr" as p100
+import "DAK/system/programs/101_locked-memory-report.rpr" as p101
+import "DAK/system/programs/102_allocator-stress-plan.rpr" as p102
+import "DAK/system/programs/103_memory-scrub-plan.rpr" as p103
+import "DAK/system/programs/104_memory-integrity-check.rpr" as p104
+import "DAK/system/programs/105_address-space-audit.rpr" as p105
+import "DAK/system/programs/106_dir-tree-diff.rpr" as p106
+import "DAK/system/programs/107_disk-hotspots.rpr" as p107
+import "DAK/system/programs/108_disk-usage-report.rpr" as p108
+import "DAK/system/programs/109_disk-io-latency.rpr" as p109
+import "DAK/system/programs/110_inode-pressure-watch.rpr" as p110
+import "DAK/system/programs/111_inodes-watch.rpr" as p111
+import "DAK/system/programs/112_file-age-hist.rpr" as p112
+import "DAK/system/programs/113_ext-hist.rpr" as p113
+import "DAK/system/programs/114_ext4-frag-check.rpr" as p114
+import "DAK/system/programs/115_btrfs-snap-diff.rpr" as p115
+import "DAK/system/programs/116_zfs-arc-stats.rpr" as p116
+import "DAK/system/programs/117_fs-dedup-scan.rpr" as p117
+import "DAK/system/programs/118_fs-mount-audit.rpr" as p118
+import "DAK/system/programs/119_mount-audit.rpr" as p119
+import "DAK/system/programs/120_mount-table-view.rpr" as p120
+import "DAK/system/programs/121_mount-namespace-map.rpr" as p121
+import "DAK/system/programs/122_mount-plan.rpr" as p122
+import "DAK/system/programs/123_unmount-plan.rpr" as p123
+import "DAK/system/programs/124_fsck-readonly-plan.rpr" as p124
+import "DAK/system/programs/125_fs-journal-inspect.rpr" as p125
+import "DAK/system/programs/126_file-lock-tree.rpr" as p126
+import "DAK/system/programs/127_lockfile-guard.rpr" as p127
+import "DAK/system/programs/128_symlink-loop-find.rpr" as p128
+import "DAK/system/programs/129_xattr-sync.rpr" as p129
+import "DAK/system/programs/130_acl-lint.rpr" as p130
+import "DAK/system/programs/131_umask-check.rpr" as p131
+import "DAK/system/programs/132_quota-check.rpr" as p132
+import "DAK/system/programs/133_sparse-hole-map.rpr" as p133
+import "DAK/system/programs/134_atomic-write-plan.rpr" as p134
+import "DAK/system/programs/135_file-magic-db.rpr" as p135
+import "DAK/system/programs/136_zero-byte-hunt.rpr" as p136
+import "DAK/system/programs/137_line-ending-norm.rpr" as p137
+import "DAK/system/programs/138_bom-stripper.rpr" as p138
+import "DAK/system/programs/139_chmod-batch-plan.rpr" as p139
+import "DAK/system/programs/140_chown-dry-run.rpr" as p140
+import "DAK/system/programs/141_netns-sandbox.rpr" as p141
+import "DAK/system/programs/142_netns-route-view.rpr" as p142
+import "DAK/system/programs/143_interface-list.rpr" as p143
+import "DAK/system/programs/144_interface-statistics.rpr" as p144
+import "DAK/system/programs/145_ip-address-audit.rpr" as p145
+import "DAK/system/programs/146_route-table-view.rpr" as p146
+import "DAK/system/programs/147_route-change-plan.rpr" as p147
+import "DAK/system/programs/148_firewall-rule-audit.rpr" as p148
+import "DAK/system/programs/149_socket-fd-peek.rpr" as p149
+import "DAK/system/programs/150_socket-summary.rpr" as p150
+import "DAK/system/programs/151_tcp-connection-table.rpr" as p151
+import "DAK/system/programs/152_udp-endpoint-list.rpr" as p152
+import "DAK/system/programs/153_dns-cache-inspect.rpr" as p153
+import "DAK/system/programs/154_dns-query-plan.rpr" as p154
+import "DAK/system/programs/155_dhcp-lease-view.rpr" as p155
+import "DAK/system/programs/156_arp-neighbor-table.rpr" as p156
+import "DAK/system/programs/157_ipv6-address-audit.rpr" as p157
+import "DAK/system/programs/158_network-namespace-map.rpr" as p158
+import "DAK/system/programs/159_packet-drop-stats.rpr" as p159
+import "DAK/system/programs/160_link-state-watch.rpr" as p160
+import "DAK/system/programs/161_bandwidth-monitor.rpr" as p161
+import "DAK/system/programs/162_connection-trace.rpr" as p162
+import "DAK/system/programs/163_port-listener-audit.rpr" as p163
+import "DAK/system/programs/164_port-conflict-check.rpr" as p164
+import "DAK/system/programs/165_tls-certificate-audit.rpr" as p165
+import "DAK/system/programs/166_certificate-chain-view.rpr" as p166
+import "DAK/system/programs/167_proxy-environment-check.rpr" as p167
+import "DAK/system/programs/168_vpn-state-inspect.rpr" as p168
+import "DAK/system/programs/169_wifi-scan-report.rpr" as p169
+import "DAK/system/programs/170_ethernet-link-report.rpr" as p170
+import "DAK/system/programs/171_resolver-config-check.rpr" as p171
+import "DAK/system/programs/172_tcp-retransmit-report.rpr" as p172
+import "DAK/system/programs/173_network-qos-plan.rpr" as p173
+import "DAK/system/programs/174_conntrack-table-view.rpr" as p174
+import "DAK/system/programs/175_unix-sock-proxy-plan.rpr" as p175
+import "DAK/system/programs/176_udev-hook-sim.rpr" as p176
+import "DAK/system/programs/177_udev-event-watch.rpr" as p177
+import "DAK/system/programs/178_usb-tree-dump.rpr" as p178
+import "DAK/system/programs/179_pci-bar-info.rpr" as p179
+import "DAK/system/programs/180_pci-device-inventory.rpr" as p180
+import "DAK/system/programs/181_pci-resource-audit.rpr" as p181
+import "DAK/system/programs/182_device-class-list.rpr" as p182
+import "DAK/system/programs/183_device-node-audit.rpr" as p183
+import "DAK/system/programs/184_driver-binding-view.rpr" as p184
+import "DAK/system/programs/185_driver-dependency-map.rpr" as p185
+import "DAK/system/programs/186_driver-signature-audit.rpr" as p186
+import "DAK/system/programs/187_driver-load-plan.rpr" as p187
+import "DAK/system/programs/188_driver-unload-plan.rpr" as p188
+import "DAK/system/programs/189_firmware-blob-inventory.rpr" as p189
+import "DAK/system/programs/190_acpi-device-map.rpr" as p190
+import "DAK/system/programs/191_interrupt-routing-view.rpr" as p191
+import "DAK/system/programs/192_irq-balance-check.rpr" as p192
+import "DAK/system/programs/193_irq-latency-report.rpr" as p193
+import "DAK/system/programs/194_dma-map-audit.rpr" as p194
+import "DAK/system/programs/195_dma-queue-inspect.rpr" as p195
+import "DAK/system/programs/196_block-device-list.rpr" as p196
+import "DAK/system/programs/197_nvme-smart-watch.rpr" as p197
+import "DAK/system/programs/198_storage-controller-view.rpr" as p198
+import "DAK/system/programs/199_thermal-sensor-list.rpr" as p199
+import "DAK/system/programs/200_sensor-calibration-check.rpr" as p200
+import "DAK/system/programs/201_battery-health-report.rpr" as p201
+import "DAK/system/programs/202_display-output-list.rpr" as p202
+import "DAK/system/programs/203_gpu-device-inventory.rpr" as p203
+import "DAK/system/programs/204_gpu-memory-summary.rpr" as p204
+import "DAK/system/programs/205_audio-device-list.rpr" as p205
+import "DAK/system/programs/206_input-device-map.rpr" as p206
+import "DAK/system/programs/207_bluetooth-adapter-view.rpr" as p207
+import "DAK/system/programs/208_camera-permission-audit.rpr" as p208
+import "DAK/system/programs/209_printer-queue-inspect.rpr" as p209
+import "DAK/system/programs/210_peripheral-reset-plan.rpr" as p210
+import "DAK/system/programs/211_capability-audit.rpr" as p211
+import "DAK/system/programs/212_seccomp-gen.rpr" as p212
+import "DAK/system/programs/213_seccomp-profile-audit.rpr" as p213
+import "DAK/system/programs/214_syscall-policy-view.rpr" as p214
+import "DAK/system/programs/215_privilege-boundary-audit.rpr" as p215
+import "DAK/system/programs/216_sudoers-lint.rpr" as p216
+import "DAK/system/programs/217_root-account-audit.rpr" as p217
+import "DAK/system/programs/218_user-account-list.rpr" as p218
+import "DAK/system/programs/219_group-membership-audit.rpr" as p219
+import "DAK/system/programs/220_credential-store-audit.rpr" as p220
+import "DAK/system/programs/221_password-policy-check.rpr" as p221
+import "DAK/system/programs/222_ssh-key-audit.rpr" as p222
+import "DAK/system/programs/223_ssh-agent-inspect.rpr" as p223
+import "DAK/system/programs/224_authorized-keys-audit.rpr" as p224
+import "DAK/system/programs/225_login-history-report.rpr" as p225
+import "DAK/system/programs/226_auth-log-inspect.rpr" as p226
+import "DAK/system/programs/227_security-event-viewer.rpr" as p227
+import "DAK/system/programs/228_audit-rule-lint.rpr" as p228
+import "DAK/system/programs/229_kernel-lockdown-status.rpr" as p229
+import "DAK/system/programs/230_secure-boot-attestation.rpr" as p230
+import "DAK/system/programs/231_tpm-state-inspect.rpr" as p231
+import "DAK/system/programs/232_disk-encryption-status.rpr" as p232
+import "DAK/system/programs/233_keyring-inspect.rpr" as p233
+import "DAK/system/programs/234_certificate-store-audit.rpr" as p234
+import "DAK/system/programs/235_trust-anchor-check.rpr" as p235
+import "DAK/system/programs/236_firewall-default-policy.rpr" as p236
+import "DAK/system/programs/237_sandbox-profile-check.rpr" as p237
+import "DAK/system/programs/238_namespace-isolation-audit.rpr" as p238
+import "DAK/system/programs/239_container-capability-check.rpr" as p239
+import "DAK/system/programs/240_file-permission-audit.rpr" as p240
+import "DAK/system/programs/241_world-writable-scan.rpr" as p241
+import "DAK/system/programs/242_secret-file-inventory.rpr" as p242
+import "DAK/system/programs/243_immutable-file-audit.rpr" as p243
+import "DAK/system/programs/244_integrity-manifest-check.rpr" as p244
+import "DAK/system/programs/245_tamper-evidence-report.rpr" as p245
+import "DAK/system/programs/246_service-watch.rpr" as p246
+import "DAK/system/programs/247_service-status-report.rpr" as p247
+import "DAK/system/programs/248_service-start-plan.rpr" as p248
+import "DAK/system/programs/249_service-stop-plan.rpr" as p249
+import "DAK/system/programs/250_service-restart-policy.rpr" as p250
+import "DAK/system/programs/251_service-dependency-graph.rpr" as p251
+import "DAK/system/programs/252_service-order-audit.rpr" as p252
+import "DAK/system/programs/253_service-crash-loop-watch.rpr" as p253
+import "DAK/system/programs/254_service-health-probe.rpr" as p254
+import "DAK/system/programs/255_service-timeout-policy.rpr" as p255
+import "DAK/system/programs/256_service-budget-profile.rpr" as p256
+import "DAK/system/programs/257_service-log-tail.rpr" as p257
+import "DAK/system/programs/258_service-log-rotate.rpr" as p258
+import "DAK/system/programs/259_timer-unit-audit.rpr" as p259
+import "DAK/system/programs/260_scheduled-job-list.rpr" as p260
+import "DAK/system/programs/261_cron-dryrun.rpr" as p261
+import "DAK/system/programs/262_task-queue-inspect.rpr" as p262
+import "DAK/system/programs/263_worker-pool-rx.rpr" as p263
+import "DAK/system/programs/264_worker-pool-health.rpr" as p264
+import "DAK/system/programs/265_job-queue-depth.rpr" as p265
+import "DAK/system/programs/266_job-retry-policy.rpr" as p266
+import "DAK/system/programs/267_ipc-endpoint-list.rpr" as p267
+import "DAK/system/programs/268_ipc-message-audit.rpr" as p268
+import "DAK/system/programs/269_ipc-queue-pressure.rpr" as p269
+import "DAK/system/programs/270_event-loop-lag.rpr" as p270
+import "DAK/system/programs/271_eventbus-route-audit.rpr" as p271
+import "DAK/system/programs/272_unix-socket-audit.rpr" as p272
+import "DAK/system/programs/273_fd-pass-demo.rpr" as p273
+import "DAK/system/programs/274_shared-memory-channel-audit.rpr" as p274
+import "DAK/system/programs/275_semaphore-inspect.rpr" as p275
+import "DAK/system/programs/276_rwlock-contend.rpr" as p276
+import "DAK/system/programs/277_spinlock-sim.rpr" as p277
+import "DAK/system/programs/278_barrier-sync.rpr" as p278
+import "DAK/system/programs/279_mutex-owner-audit.rpr" as p279
+import "DAK/system/programs/280_watchdog-ping.rpr" as p280
+import "DAK/system/programs/281_sysinfo-snapshot.rpr" as p281
+import "DAK/system/programs/282_sysmon-pulse.rpr" as p282
+import "DAK/system/programs/283_system-health-summary.rpr" as p283
+import "DAK/system/programs/284_boot-stage-timing.rpr" as p284
+import "DAK/system/programs/285_clock-jitter.rpr" as p285
+import "DAK/system/programs/286_entropy-gauge.rpr" as p286
+import "DAK/system/programs/287_thermal-log.rpr" as p287
+import "DAK/system/programs/288_power-event-log.rpr" as p288
+import "DAK/system/programs/289_kernel-log-tail.rpr" as p289
+import "DAK/system/programs/290_journal-query.rpr" as p290
+import "DAK/system/programs/291_log-integrity-check.rpr" as p291
+import "DAK/system/programs/292_log-rotation-audit.rpr" as p292
+import "DAK/system/programs/293_ringbuf-logger.rpr" as p293
+import "DAK/system/programs/294_event-rate-report.rpr" as p294
+import "DAK/system/programs/295_perf-counter-view.rpr" as p295
+import "DAK/system/programs/296_cpu-topology-probe.rpr" as p296
+import "DAK/system/programs/297_cpu-frequency-watch.rpr" as p297
+import "DAK/system/programs/298_load-average-report.rpr" as p298
+import "DAK/system/programs/299_pressure-stall-view.rpr" as p299
+import "DAK/system/programs/300_io-wait-profile.rpr" as p300
+import "DAK/system/programs/301_syscall-rate-report.rpr" as p301
+import "DAK/system/programs/302_page-fault-summary.rpr" as p302
+import "DAK/system/programs/303_interrupt-rate-report.rpr" as p303
+import "DAK/system/programs/304_context-switch-profile.rpr" as p304
+import "DAK/system/programs/305_latency-histogram.rpr" as p305
+import "DAK/system/programs/306_scheduler-jitter-report.rpr" as p306
+import "DAK/system/programs/307_clock-source-inspect.rpr" as p307
+import "DAK/system/programs/308_time-sync-status.rpr" as p308
+import "DAK/system/programs/309_timezone-drift.rpr" as p309
+import "DAK/system/programs/310_locale-sanity.rpr" as p310
+import "DAK/system/programs/311_uptime-report.rpr" as p311
+import "DAK/system/programs/312_crash-signature-index.rpr" as p312
+import "DAK/system/programs/313_watchdog-history.rpr" as p313
+import "DAK/system/programs/314_health-check-runner.rpr" as p314
+import "DAK/system/programs/315_diagnostic-bundle-build.rpr" as p315
+import "DAK/system/programs/316_package-index-verify.rpr" as p316
+import "DAK/system/programs/317_package-dependency-audit.rpr" as p317
+import "DAK/system/programs/318_package-install-plan.rpr" as p318
+import "DAK/system/programs/319_package-remove-plan.rpr" as p319
+import "DAK/system/programs/320_package-upgrade-plan.rpr" as p320
+import "DAK/system/programs/321_package-rollback-plan.rpr" as p321
+import "DAK/system/programs/322_package-signature-check.rpr" as p322
+import "DAK/system/programs/323_package-hash-verify.rpr" as p323
+import "DAK/system/programs/324_package-conflict-check.rpr" as p324
+import "DAK/system/programs/325_package-file-ownership.rpr" as p325
+import "DAK/system/programs/326_package-cache-clean-plan.rpr" as p326
+import "DAK/system/programs/327_repository-config-audit.rpr" as p327
+import "DAK/system/programs/328_repository-key-audit.rpr" as p328
+import "DAK/system/programs/329_update-channel-view.rpr" as p329
+import "DAK/system/programs/330_update-policy-check.rpr" as p330
+import "DAK/system/programs/331_update-staging-plan.rpr" as p331
+import "DAK/system/programs/332_update-apply-guard.rpr" as p332
+import "DAK/system/programs/333_update-rollback-guard.rpr" as p333
+import "DAK/system/programs/334_snapshot-create-plan.rpr" as p334
+import "DAK/system/programs/335_snapshot-list.rpr" as p335
+import "DAK/system/programs/336_snapshot-verify.rpr" as p336
+import "DAK/system/programs/337_restore-point-audit.rpr" as p337
+import "DAK/system/programs/338_restore-plan.rpr" as p338
+import "DAK/system/programs/339_recovery-mode-switch-plan.rpr" as p339
+import "DAK/system/programs/340_recovery-image-verify.rpr" as p340
+import "DAK/system/programs/341_rescue-environment-check.rpr" as p341
+import "DAK/system/programs/342_filesystem-repair-plan.rpr" as p342
+import "DAK/system/programs/343_boot-repair-plan.rpr" as p343
+import "DAK/system/programs/344_system-reset-plan.rpr" as p344
+import "DAK/system/programs/345_config-backup-plan.rpr" as p345
+import "DAK/system/programs/346_config-restore-plan.rpr" as p346
+import "DAK/system/programs/347_deployment-manifest-check.rpr" as p347
+import "DAK/system/programs/348_release-compatibility-matrix.rpr" as p348
+import "DAK/system/programs/349_offline-update-bundle.rpr" as p349
+import "DAK/system/programs/350_package-state-diff.rpr" as p350
+import "DAK/system/programs/351_window-list.rpr" as p351
+import "DAK/system/programs/352_window-focus-audit.rpr" as p352
+import "DAK/system/programs/353_window-geometry-check.rpr" as p353
+import "DAK/system/programs/354_window-layout-save.rpr" as p354
+import "DAK/system/programs/355_workspace-list.rpr" as p355
+import "DAK/system/programs/356_workspace-switch-plan.rpr" as p356
+import "DAK/system/programs/357_compositor-status.rpr" as p357
+import "DAK/system/programs/358_compositor-frame-stats.rpr" as p358
+import "DAK/system/programs/359_display-mode-audit.rpr" as p359
+import "DAK/system/programs/360_display-scaling-plan.rpr" as p360
+import "DAK/system/programs/361_wallpaper-index.rpr" as p361
+import "DAK/system/programs/362_theme-profile-check.rpr" as p362
+import "DAK/system/programs/363_notification-queue-view.rpr" as p363
+import "DAK/system/programs/364_notification-policy-audit.rpr" as p364
+import "DAK/system/programs/365_clipboard-state-audit.rpr" as p365
+import "DAK/system/programs/366_clipboard-history-prune-plan.rpr" as p366
+import "DAK/system/programs/367_keyboard-layout-view.rpr" as p367
+import "DAK/system/programs/368_keymap-validate.rpr" as p368
+import "DAK/system/programs/369_input-event-monitor.rpr" as p369
+import "DAK/system/programs/370_pointer-device-calibrate.rpr" as p370
+import "DAK/system/programs/371_touchpad-settings-audit.rpr" as p371
+import "DAK/system/programs/372_touchscreen-gesture-map.rpr" as p372
+import "DAK/system/programs/373_accessibility-profile-check.rpr" as p373
+import "DAK/system/programs/374_screen-reader-status.rpr" as p374
+import "DAK/system/programs/375_magnifier-profile.rpr" as p375
+import "DAK/system/programs/376_screen-capture-plan.rpr" as p376
+import "DAK/system/programs/377_screen-recording-plan.rpr" as p377
+import "DAK/system/programs/378_lock-screen-state.rpr" as p378
+import "DAK/system/programs/379_session-lock-plan.rpr" as p379
+import "DAK/system/programs/380_session-login-audit.rpr" as p380
+import "DAK/system/programs/381_desktop-startup-audit.rpr" as p381
+import "DAK/system/programs/382_panel-layout-check.rpr" as p382
+import "DAK/system/programs/383_dock-item-audit.rpr" as p383
+import "DAK/system/programs/384_hotkey-conflict-check.rpr" as p384
+import "DAK/system/programs/385_app-launch-trace.rpr" as p385
+import "DAK/system/programs/386_env-subst-strict.rpr" as p386
+import "DAK/system/programs/387_env-variable-audit.rpr" as p387
+import "DAK/system/programs/388_env-file-lint.rpr" as p388
+import "DAK/system/programs/389_config-schema-check.rpr" as p389
+import "DAK/system/programs/390_config-diff.rpr" as p390
+import "DAK/system/programs/391_config-merge-plan.rpr" as p391
+import "DAK/system/programs/392_config-permission-audit.rpr" as p392
+import "DAK/system/programs/393_config-defaults-report.rpr" as p393
+import "DAK/system/programs/394_system-profile-export.rpr" as p394
+import "DAK/system/programs/395_system-profile-import-plan.rpr" as p395
+import "DAK/system/programs/396_hostname-audit.rpr" as p396
+import "DAK/system/programs/397_hosts-file-check.rpr" as p397
+import "DAK/system/programs/398_resolver-settings-check.rpr" as p398
+import "DAK/system/programs/399_locale-profile-view.rpr" as p399
+import "DAK/system/programs/400_timezone-profile-view.rpr" as p400
+import "DAK/system/programs/401_language-pack-index.rpr" as p401
+import "DAK/system/programs/402_user-preferences-audit.rpr" as p402
+import "DAK/system/programs/403_login-shell-audit.rpr" as p403
+import "DAK/system/programs/404_shell-rc-lint.rpr" as p404
+import "DAK/system/programs/405_shell-history-policy.rpr" as p405
+import "DAK/system/programs/406_umask-default-check.rpr" as p406
+import "DAK/system/programs/407_tmp-directory-audit.rpr" as p407
+import "DAK/system/programs/408_temp-cleanup-plan.rpr" as p408
+import "DAK/system/programs/409_system-path-audit.rpr" as p409
+import "DAK/system/programs/410_executable-path-order.rpr" as p410
+import "DAK/system/programs/411_alternatives-view.rpr" as p411
+import "DAK/system/programs/412_mime-association-audit.rpr" as p412
+import "DAK/system/programs/413_file-association-check.rpr" as p413
+import "DAK/system/programs/414_application-autostart-list.rpr" as p414
+import "DAK/system/programs/415_environment-snapshot.rpr" as p415
+import "DAK/system/programs/416_profile-generation.rpr" as p416
+import "DAK/system/programs/417_config-drift-report.rpr" as p417
+import "DAK/system/programs/418_config-transaction-plan.rpr" as p418
+import "DAK/system/programs/419_service-environment-check.rpr" as p419
+import "DAK/system/programs/420_resource-limit-profile.rpr" as p420
+import "DAK/system/programs/421_power-state-view.rpr" as p421
+import "DAK/system/programs/422_power-transition-plan.rpr" as p422
+import "DAK/system/programs/423_shutdown-request-guard.rpr" as p423
+import "DAK/system/programs/424_reboot-request-guard.rpr" as p424
+import "DAK/system/programs/425_suspend-readiness-check.rpr" as p425
+import "DAK/system/programs/426_hibernate-image-audit.rpr" as p426
+import "DAK/system/programs/427_sleep-policy-check.rpr" as p427
+import "DAK/system/programs/428_wake-source-list.rpr" as p428
+import "DAK/system/programs/429_wake-alarm-audit.rpr" as p429
+import "DAK/system/programs/430_battery-state-view.rpr" as p430
+import "DAK/system/programs/431_battery-cycle-report.rpr" as p431
+import "DAK/system/programs/432_battery-charge-limit-plan.rpr" as p432
+import "DAK/system/programs/433_ac-adapter-status.rpr" as p433
+import "DAK/system/programs/434_power-profile-select.rpr" as p434
+import "DAK/system/programs/435_cpu-governor-view.rpr" as p435
+import "DAK/system/programs/436_cpu-governor-plan.rpr" as p436
+import "DAK/system/programs/437_frequency-scaling-report.rpr" as p437
+import "DAK/system/programs/438_thermal-zone-view.rpr" as p438
+import "DAK/system/programs/439_thermal-throttle-report.rpr" as p439
+import "DAK/system/programs/440_fan-control-audit.rpr" as p440
+import "DAK/system/programs/441_cooling-policy-check.rpr" as p441
+import "DAK/system/programs/442_device-power-state-map.rpr" as p442
+import "DAK/system/programs/443_runtime-pm-audit.rpr" as p443
+import "DAK/system/programs/444_wake-lock-list.rpr" as p444
+import "DAK/system/programs/445_wake-lock-leak-check.rpr" as p445
+import "DAK/system/programs/446_energy-consumption-report.rpr" as p446
+import "DAK/system/programs/447_power-budget-audit.rpr" as p447
+import "DAK/system/programs/448_idle-state-profile.rpr" as p448
+import "DAK/system/programs/449_idle-residency-report.rpr" as p449
+import "DAK/system/programs/450_thermal-emergency-guard.rpr" as p450
+import "DAK/system/programs/451_critical-temperature-watch.rpr" as p451
+import "DAK/system/programs/452_power-rail-inventory.rpr" as p452
+import "DAK/system/programs/453_power-event-trace.rpr" as p453
+import "DAK/system/programs/454_power-button-policy.rpr" as p454
+import "DAK/system/programs/455_safe-poweroff-plan.rpr" as p455
+import "DAK/system/programs/456_backup-target-list.rpr" as p456
+import "DAK/system/programs/457_backup-plan-validate.rpr" as p457
+import "DAK/system/programs/458_backup-schedule-audit.rpr" as p458
+import "DAK/system/programs/459_backup-snapshot-create.rpr" as p459
+import "DAK/system/programs/460_backup-snapshot-verify.rpr" as p460
+import "DAK/system/programs/461_backup-integrity-scan.rpr" as p461
+import "DAK/system/programs/462_backup-retention-plan.rpr" as p462
+import "DAK/system/programs/463_backup-prune-plan.rpr" as p463
+import "DAK/system/programs/464_restore-catalog-list.rpr" as p464
+import "DAK/system/programs/465_restore-file-plan.rpr" as p465
+import "DAK/system/programs/466_restore-volume-plan.rpr" as p466
+import "DAK/system/programs/467_restore-integrity-check.rpr" as p467
+import "DAK/system/programs/468_archive-list.rpr" as p468
+import "DAK/system/programs/469_archive-create-plan.rpr" as p469
+import "DAK/system/programs/470_archive-extract-plan.rpr" as p470
+import "DAK/system/programs/471_archive-path-audit.rpr" as p471
+import "DAK/system/programs/472_archive-size-report.rpr" as p472
+import "DAK/system/programs/473_archive-crc-verify.rpr" as p473
+import "DAK/system/programs/474_archive-bomb-check.rpr" as p474
+import "DAK/system/programs/475_compression-benchmark.rpr" as p475
+import "DAK/system/programs/476_zstd-bench.rpr" as p476
+import "DAK/system/programs/477_chunk-split.rpr" as p477
+import "DAK/system/programs/478_chunk-join.rpr" as p478
+import "DAK/system/programs/479_delta-patch-plan.rpr" as p479
+import "DAK/system/programs/480_checksum-batch.rpr" as p480
+import "DAK/system/programs/481_hash-tree-verify.rpr" as p481
+import "DAK/system/programs/482_block-map-compare.rpr" as p482
+import "DAK/system/programs/483_volume-label-view.rpr" as p483
+import "DAK/system/programs/484_volume-health-report.rpr" as p484
+import "DAK/system/programs/485_partition-table-view.rpr" as p485
+import "DAK/system/programs/486_partition-plan.rpr" as p486
+import "DAK/system/programs/487_filesystem-label-audit.rpr" as p487
+import "DAK/system/programs/488_removable-media-check.rpr" as p488
+import "DAK/system/programs/489_write-cache-policy.rpr" as p489
+import "DAK/system/programs/490_flush-barrier-audit.rpr" as p490
+import "DAK/system/programs/491_elf-section-map.rpr" as p491
+import "DAK/system/programs/492_elf-header-inspect.rpr" as p492
+import "DAK/system/programs/493_elf-relocation-audit.rpr" as p493
+import "DAK/system/programs/494_elf-symbol-list.rpr" as p494
+import "DAK/system/programs/495_pe-header-peek.rpr" as p495
+import "DAK/system/programs/496_binary-dependency-audit.rpr" as p496
+import "DAK/system/programs/497_shared-library-map.rpr" as p497
+import "DAK/system/programs/498_dynamic-linker-config.rpr" as p498
+import "DAK/system/programs/499_static-link-plan.rpr" as p499
+import "DAK/system/programs/500_linker-map-report.rpr" as p500
+import "DAK/system/programs/501_symbol-version-check.rpr" as p501
+import "DAK/system/programs/502_debug-symbol-index.rpr" as p502
+import "DAK/system/programs/503_source-line-ending-normalizer.rpr" as p503
+import "DAK/system/programs/504_code-format-check.rpr" as p504
+import "DAK/system/programs/505_compiler-flag-audit.rpr" as p505
+import "DAK/system/programs/506_compiler-cache-inspect.rpr" as p506
+import "DAK/system/programs/507_build-environment-snapshot.rpr" as p507
+import "DAK/system/programs/508_reproducible-build-check.rpr" as p508
+import "DAK/system/programs/509_artifact-provenance-report.rpr" as p509
+import "DAK/system/programs/510_build-manifest-verify.rpr" as p510
+import "DAK/system/programs/511_test-target-list.rpr" as p511
+import "DAK/system/programs/512_test-history-report.rpr" as p512
+import "DAK/system/programs/513_coverage-summary.rpr" as p513
+import "DAK/system/programs/514_fuzz-corpus-check.rpr" as p514
+import "DAK/system/programs/515_fuzz-run-plan.rpr" as p515
+import "DAK/system/programs/516_abi-compatibility-check.rpr" as p516
+import "DAK/system/programs/517_abi-layout-report.rpr" as p517
+import "DAK/system/programs/518_syscall-number-audit.rpr" as p518
+import "DAK/system/programs/519_module-interface-check.rpr" as p519
+import "DAK/system/programs/520_package-metadata-lint.rpr" as p520
+import "DAK/system/programs/521_license-inventory.rpr" as p521
+import "DAK/system/programs/522_dependency-license-audit.rpr" as p522
+import "DAK/system/programs/523_source-tree-inventory.rpr" as p523
+import "DAK/system/programs/524_config-secret-scan.rpr" as p524
+import "DAK/system/programs/525_release-artifact-hash.rpr" as p525
+import "DAK/system/programs/526_chroot-builder.rpr" as p526
+import "DAK/system/programs/527_container-rootfs-audit.rpr" as p527
+import "DAK/system/programs/528_namespace-enter-plan.rpr" as p528
+import "DAK/system/programs/529_coredump-clean.rpr" as p529
+import "DAK/system/programs/530_temp-file-reaper.rpr" as p530
+import "DAK/system/programs/531_tmp-reaper.rpr" as p531
+import "DAK/system/programs/532_atomic-file-replace-plan.rpr" as p532
+import "DAK/system/programs/533_file-rotation-tail.rpr" as p533
+import "DAK/system/programs/534_tail-follow-rot.rpr" as p534
+import "DAK/system/programs/535_pipe-tee-split.rpr" as p535
+import "DAK/system/programs/536_dev-null-tap.rpr" as p536
+import "DAK/system/programs/537_null-device-audit.rpr" as p537
+import "DAK/system/programs/538_fd-table-snapshot.rpr" as p538
+import "DAK/system/programs/539_signal-tracer.rpr" as p539
+import "DAK/system/programs/540_signal-delivery-audit.rpr" as p540
+import "DAK/system/programs/541_process-umask-report.rpr" as p541
+import "DAK/system/programs/542_lock-contention-profile.rpr" as p542
+import "DAK/system/programs/543_rwlock-audit.rpr" as p543
+import "DAK/system/programs/544_futex-wait-queue.rpr" as p544
+import "DAK/system/programs/545_epoll-mux.rpr" as p545
+import "DAK/system/programs/546_io-uring-echo.rpr" as p546
+import "DAK/system/programs/547_kqueue-watch.rpr" as p547
+import "DAK/system/programs/548_eventfd-counter-view.rpr" as p548
+import "DAK/system/programs/549_timerfd-audit.rpr" as p549
+import "DAK/system/programs/550_inotify-watch-plan.rpr" as p550
+import "DAK/system/programs/551_file-notify-subscription.rpr" as p551
+import "DAK/system/programs/552_mount-namespace-cleanup.rpr" as p552
+import "DAK/system/programs/553_stale-lock-detect.rpr" as p553
+import "DAK/system/programs/554_pid-namespace-audit.rpr" as p554
+import "DAK/system/programs/555_orphan-socket-cleanup.rpr" as p555
+import "DAK/system/programs/556_temp-path-prune-plan.rpr" as p556
+import "DAK/system/programs/557_sparse-file-verify.rpr" as p557
+import "DAK/system/programs/558_file-age-prune-plan.rpr" as p558
+import "DAK/system/programs/559_config-atomic-write.rpr" as p559
+import "DAK/system/programs/560_checksum-manifest-build.rpr" as p560
+import "DAK/system/programs/561_support-bundle-redact.rpr" as p561
+import "DAK/system/programs/562_system-repair-readiness.rpr" as p562
+import "DAK/system/programs/563_host-compatibility-report.rpr" as p563
+
+make descriptors := [
+p001["manifest"](),
+p002["manifest"](),
+p003["manifest"](),
+p004["manifest"](),
+p005["manifest"](),
+p006["manifest"](),
+p007["manifest"](),
+p008["manifest"](),
+p009["manifest"](),
+p010["manifest"](),
+p011["manifest"](),
+p012["manifest"](),
+p013["manifest"](),
+p014["manifest"](),
+p015["manifest"](),
+p016["manifest"](),
+p017["manifest"](),
+p018["manifest"](),
+p019["manifest"](),
+p020["manifest"](),
+p021["manifest"](),
+p022["manifest"](),
+p023["manifest"](),
+p024["manifest"](),
+p025["manifest"](),
+p026["manifest"](),
+p027["manifest"](),
+p028["manifest"](),
+p029["manifest"](),
+p030["manifest"](),
+p031["manifest"](),
+p032["manifest"](),
+p033["manifest"](),
+p034["manifest"](),
+p035["manifest"](),
+p036["manifest"](),
+p037["manifest"](),
+p038["manifest"](),
+p039["manifest"](),
+p040["manifest"](),
+p041["manifest"](),
+p042["manifest"](),
+p043["manifest"](),
+p044["manifest"](),
+p045["manifest"](),
+p046["manifest"](),
+p047["manifest"](),
+p048["manifest"](),
+p049["manifest"](),
+p050["manifest"](),
+p051["manifest"](),
+p052["manifest"](),
+p053["manifest"](),
+p054["manifest"](),
+p055["manifest"](),
+p056["manifest"](),
+p057["manifest"](),
+p058["manifest"](),
+p059["manifest"](),
+p060["manifest"](),
+p061["manifest"](),
+p062["manifest"](),
+p063["manifest"](),
+p064["manifest"](),
+p065["manifest"](),
+p066["manifest"](),
+p067["manifest"](),
+p068["manifest"](),
+p069["manifest"](),
+p070["manifest"](),
+p071["manifest"](),
+p072["manifest"](),
+p073["manifest"](),
+p074["manifest"](),
+p075["manifest"](),
+p076["manifest"](),
+p077["manifest"](),
+p078["manifest"](),
+p079["manifest"](),
+p080["manifest"](),
+p081["manifest"](),
+p082["manifest"](),
+p083["manifest"](),
+p084["manifest"](),
+p085["manifest"](),
+p086["manifest"](),
+p087["manifest"](),
+p088["manifest"](),
+p089["manifest"](),
+p090["manifest"](),
+p091["manifest"](),
+p092["manifest"](),
+p093["manifest"](),
+p094["manifest"](),
+p095["manifest"](),
+p096["manifest"](),
+p097["manifest"](),
+p098["manifest"](),
+p099["manifest"](),
+p100["manifest"](),
+p101["manifest"](),
+p102["manifest"](),
+p103["manifest"](),
+p104["manifest"](),
+p105["manifest"](),
+p106["manifest"](),
+p107["manifest"](),
+p108["manifest"](),
+p109["manifest"](),
+p110["manifest"](),
+p111["manifest"](),
+p112["manifest"](),
+p113["manifest"](),
+p114["manifest"](),
+p115["manifest"](),
+p116["manifest"](),
+p117["manifest"](),
+p118["manifest"](),
+p119["manifest"](),
+p120["manifest"](),
+p121["manifest"](),
+p122["manifest"](),
+p123["manifest"](),
+p124["manifest"](),
+p125["manifest"](),
+p126["manifest"](),
+p127["manifest"](),
+p128["manifest"](),
+p129["manifest"](),
+p130["manifest"](),
+p131["manifest"](),
+p132["manifest"](),
+p133["manifest"](),
+p134["manifest"](),
+p135["manifest"](),
+p136["manifest"](),
+p137["manifest"](),
+p138["manifest"](),
+p139["manifest"](),
+p140["manifest"](),
+p141["manifest"](),
+p142["manifest"](),
+p143["manifest"](),
+p144["manifest"](),
+p145["manifest"](),
+p146["manifest"](),
+p147["manifest"](),
+p148["manifest"](),
+p149["manifest"](),
+p150["manifest"](),
+p151["manifest"](),
+p152["manifest"](),
+p153["manifest"](),
+p154["manifest"](),
+p155["manifest"](),
+p156["manifest"](),
+p157["manifest"](),
+p158["manifest"](),
+p159["manifest"](),
+p160["manifest"](),
+p161["manifest"](),
+p162["manifest"](),
+p163["manifest"](),
+p164["manifest"](),
+p165["manifest"](),
+p166["manifest"](),
+p167["manifest"](),
+p168["manifest"](),
+p169["manifest"](),
+p170["manifest"](),
+p171["manifest"](),
+p172["manifest"](),
+p173["manifest"](),
+p174["manifest"](),
+p175["manifest"](),
+p176["manifest"](),
+p177["manifest"](),
+p178["manifest"](),
+p179["manifest"](),
+p180["manifest"](),
+p181["manifest"](),
+p182["manifest"](),
+p183["manifest"](),
+p184["manifest"](),
+p185["manifest"](),
+p186["manifest"](),
+p187["manifest"](),
+p188["manifest"](),
+p189["manifest"](),
+p190["manifest"](),
+p191["manifest"](),
+p192["manifest"](),
+p193["manifest"](),
+p194["manifest"](),
+p195["manifest"](),
+p196["manifest"](),
+p197["manifest"](),
+p198["manifest"](),
+p199["manifest"](),
+p200["manifest"](),
+p201["manifest"](),
+p202["manifest"](),
+p203["manifest"](),
+p204["manifest"](),
+p205["manifest"](),
+p206["manifest"](),
+p207["manifest"](),
+p208["manifest"](),
+p209["manifest"](),
+p210["manifest"](),
+p211["manifest"](),
+p212["manifest"](),
+p213["manifest"](),
+p214["manifest"](),
+p215["manifest"](),
+p216["manifest"](),
+p217["manifest"](),
+p218["manifest"](),
+p219["manifest"](),
+p220["manifest"](),
+p221["manifest"](),
+p222["manifest"](),
+p223["manifest"](),
+p224["manifest"](),
+p225["manifest"](),
+p226["manifest"](),
+p227["manifest"](),
+p228["manifest"](),
+p229["manifest"](),
+p230["manifest"](),
+p231["manifest"](),
+p232["manifest"](),
+p233["manifest"](),
+p234["manifest"](),
+p235["manifest"](),
+p236["manifest"](),
+p237["manifest"](),
+p238["manifest"](),
+p239["manifest"](),
+p240["manifest"](),
+p241["manifest"](),
+p242["manifest"](),
+p243["manifest"](),
+p244["manifest"](),
+p245["manifest"](),
+p246["manifest"](),
+p247["manifest"](),
+p248["manifest"](),
+p249["manifest"](),
+p250["manifest"](),
+p251["manifest"](),
+p252["manifest"](),
+p253["manifest"](),
+p254["manifest"](),
+p255["manifest"](),
+p256["manifest"](),
+p257["manifest"](),
+p258["manifest"](),
+p259["manifest"](),
+p260["manifest"](),
+p261["manifest"](),
+p262["manifest"](),
+p263["manifest"](),
+p264["manifest"](),
+p265["manifest"](),
+p266["manifest"](),
+p267["manifest"](),
+p268["manifest"](),
+p269["manifest"](),
+p270["manifest"](),
+p271["manifest"](),
+p272["manifest"](),
+p273["manifest"](),
+p274["manifest"](),
+p275["manifest"](),
+p276["manifest"](),
+p277["manifest"](),
+p278["manifest"](),
+p279["manifest"](),
+p280["manifest"](),
+p281["manifest"](),
+p282["manifest"](),
+p283["manifest"](),
+p284["manifest"](),
+p285["manifest"](),
+p286["manifest"](),
+p287["manifest"](),
+p288["manifest"](),
+p289["manifest"](),
+p290["manifest"](),
+p291["manifest"](),
+p292["manifest"](),
+p293["manifest"](),
+p294["manifest"](),
+p295["manifest"](),
+p296["manifest"](),
+p297["manifest"](),
+p298["manifest"](),
+p299["manifest"](),
+p300["manifest"](),
+p301["manifest"](),
+p302["manifest"](),
+p303["manifest"](),
+p304["manifest"](),
+p305["manifest"](),
+p306["manifest"](),
+p307["manifest"](),
+p308["manifest"](),
+p309["manifest"](),
+p310["manifest"](),
+p311["manifest"](),
+p312["manifest"](),
+p313["manifest"](),
+p314["manifest"](),
+p315["manifest"](),
+p316["manifest"](),
+p317["manifest"](),
+p318["manifest"](),
+p319["manifest"](),
+p320["manifest"](),
+p321["manifest"](),
+p322["manifest"](),
+p323["manifest"](),
+p324["manifest"](),
+p325["manifest"](),
+p326["manifest"](),
+p327["manifest"](),
+p328["manifest"](),
+p329["manifest"](),
+p330["manifest"](),
+p331["manifest"](),
+p332["manifest"](),
+p333["manifest"](),
+p334["manifest"](),
+p335["manifest"](),
+p336["manifest"](),
+p337["manifest"](),
+p338["manifest"](),
+p339["manifest"](),
+p340["manifest"](),
+p341["manifest"](),
+p342["manifest"](),
+p343["manifest"](),
+p344["manifest"](),
+p345["manifest"](),
+p346["manifest"](),
+p347["manifest"](),
+p348["manifest"](),
+p349["manifest"](),
+p350["manifest"](),
+p351["manifest"](),
+p352["manifest"](),
+p353["manifest"](),
+p354["manifest"](),
+p355["manifest"](),
+p356["manifest"](),
+p357["manifest"](),
+p358["manifest"](),
+p359["manifest"](),
+p360["manifest"](),
+p361["manifest"](),
+p362["manifest"](),
+p363["manifest"](),
+p364["manifest"](),
+p365["manifest"](),
+p366["manifest"](),
+p367["manifest"](),
+p368["manifest"](),
+p369["manifest"](),
+p370["manifest"](),
+p371["manifest"](),
+p372["manifest"](),
+p373["manifest"](),
+p374["manifest"](),
+p375["manifest"](),
+p376["manifest"](),
+p377["manifest"](),
+p378["manifest"](),
+p379["manifest"](),
+p380["manifest"](),
+p381["manifest"](),
+p382["manifest"](),
+p383["manifest"](),
+p384["manifest"](),
+p385["manifest"](),
+p386["manifest"](),
+p387["manifest"](),
+p388["manifest"](),
+p389["manifest"](),
+p390["manifest"](),
+p391["manifest"](),
+p392["manifest"](),
+p393["manifest"](),
+p394["manifest"](),
+p395["manifest"](),
+p396["manifest"](),
+p397["manifest"](),
+p398["manifest"](),
+p399["manifest"](),
+p400["manifest"](),
+p401["manifest"](),
+p402["manifest"](),
+p403["manifest"](),
+p404["manifest"](),
+p405["manifest"](),
+p406["manifest"](),
+p407["manifest"](),
+p408["manifest"](),
+p409["manifest"](),
+p410["manifest"](),
+p411["manifest"](),
+p412["manifest"](),
+p413["manifest"](),
+p414["manifest"](),
+p415["manifest"](),
+p416["manifest"](),
+p417["manifest"](),
+p418["manifest"](),
+p419["manifest"](),
+p420["manifest"](),
+p421["manifest"](),
+p422["manifest"](),
+p423["manifest"](),
+p424["manifest"](),
+p425["manifest"](),
+p426["manifest"](),
+p427["manifest"](),
+p428["manifest"](),
+p429["manifest"](),
+p430["manifest"](),
+p431["manifest"](),
+p432["manifest"](),
+p433["manifest"](),
+p434["manifest"](),
+p435["manifest"](),
+p436["manifest"](),
+p437["manifest"](),
+p438["manifest"](),
+p439["manifest"](),
+p440["manifest"](),
+p441["manifest"](),
+p442["manifest"](),
+p443["manifest"](),
+p444["manifest"](),
+p445["manifest"](),
+p446["manifest"](),
+p447["manifest"](),
+p448["manifest"](),
+p449["manifest"](),
+p450["manifest"](),
+p451["manifest"](),
+p452["manifest"](),
+p453["manifest"](),
+p454["manifest"](),
+p455["manifest"](),
+p456["manifest"](),
+p457["manifest"](),
+p458["manifest"](),
+p459["manifest"](),
+p460["manifest"](),
+p461["manifest"](),
+p462["manifest"](),
+p463["manifest"](),
+p464["manifest"](),
+p465["manifest"](),
+p466["manifest"](),
+p467["manifest"](),
+p468["manifest"](),
+p469["manifest"](),
+p470["manifest"](),
+p471["manifest"](),
+p472["manifest"](),
+p473["manifest"](),
+p474["manifest"](),
+p475["manifest"](),
+p476["manifest"](),
+p477["manifest"](),
+p478["manifest"](),
+p479["manifest"](),
+p480["manifest"](),
+p481["manifest"](),
+p482["manifest"](),
+p483["manifest"](),
+p484["manifest"](),
+p485["manifest"](),
+p486["manifest"](),
+p487["manifest"](),
+p488["manifest"](),
+p489["manifest"](),
+p490["manifest"](),
+p491["manifest"](),
+p492["manifest"](),
+p493["manifest"](),
+p494["manifest"](),
+p495["manifest"](),
+p496["manifest"](),
+p497["manifest"](),
+p498["manifest"](),
+p499["manifest"](),
+p500["manifest"](),
+p501["manifest"](),
+p502["manifest"](),
+p503["manifest"](),
+p504["manifest"](),
+p505["manifest"](),
+p506["manifest"](),
+p507["manifest"](),
+p508["manifest"](),
+p509["manifest"](),
+p510["manifest"](),
+p511["manifest"](),
+p512["manifest"](),
+p513["manifest"](),
+p514["manifest"](),
+p515["manifest"](),
+p516["manifest"](),
+p517["manifest"](),
+p518["manifest"](),
+p519["manifest"](),
+p520["manifest"](),
+p521["manifest"](),
+p522["manifest"](),
+p523["manifest"](),
+p524["manifest"](),
+p525["manifest"](),
+p526["manifest"](),
+p527["manifest"](),
+p528["manifest"](),
+p529["manifest"](),
+p530["manifest"](),
+p531["manifest"](),
+p532["manifest"](),
+p533["manifest"](),
+p534["manifest"](),
+p535["manifest"](),
+p536["manifest"](),
+p537["manifest"](),
+p538["manifest"](),
+p539["manifest"](),
+p540["manifest"](),
+p541["manifest"](),
+p542["manifest"](),
+p543["manifest"](),
+p544["manifest"](),
+p545["manifest"](),
+p546["manifest"](),
+p547["manifest"](),
+p548["manifest"](),
+p549["manifest"](),
+p550["manifest"](),
+p551["manifest"](),
+p552["manifest"](),
+p553["manifest"](),
+p554["manifest"](),
+p555["manifest"](),
+p556["manifest"](),
+p557["manifest"](),
+p558["manifest"](),
+p559["manifest"](),
+p560["manifest"](),
+p561["manifest"](),
+p562["manifest"](),
+p563["manifest"]()
+]
+make catalog := registry["program_catalog"]()
+assert(registry["program_count"]() == 563, "the stable catalog count is 563")
+assert(size(catalog) == 563, "the catalog contains 563 entries")
+assert(size(descriptors) == 563, "all 563 Reaper modules imported")
+assert(registry["catalog_valid"](), "catalog IDs, descriptors and names are valid")
+
+vary matched := 0
+each descriptor in descriptors {
+    assert(registry["program_entry"](descriptor[0]) == descriptor, "module descriptor matches registry")
+    change matched := matched + 1
+}
+assert(matched == 563, "every module resolves to one canonical catalog entry")
+
+make read_request := [1, 1, 7, 1, 1, "inspect", 128, true, false]
+assert(p001["admission_decision"](read_request, ["boot.observe"], 0) == "policy-admitted",
+       "read-only inspection admits only with its read capability")
+assert(p001["admission_decision"](read_request, [], 0) == "deny-missing-capability",
+       "missing capabilities are denied")
+assert(p001["admission_decision"](read_request, ["boot.observe"], 1) == "deny-replay-or-sequence-gap",
+       "replayed sequence numbers are denied")
+
+make prepare_request := [1, 45, 7, 1, 1, "prepare", 256, true, false]
+assert(p045["admission_decision"](prepare_request, ["process.manage"], 0) == "policy-plan-ready",
+       "mutation plans are dry-run only")
+make apply_request := [1, 45, 7, 1, 1, "apply", 256, false, true]
+assert(p045["admission_decision"](apply_request, ["process.manage"], 0) == "native-provider-required",
+       "mutating actions stop before dispatch when no native provider is qualified")
+make privileged_descriptor := [46, "root-account-audit", "identity-and-security", "security.audit", "security.manage", "privileged", "policy-only"]
+assert(runtime["admission_decision"](apply_request, privileged_descriptor, ["security.manage"], 0) == "deny-elevation-capability",
+       "privileged requests require an explicit elevation grant")
+assert(runtime["admission_decision"](apply_request, privileged_descriptor, ["security.manage", "system.admin"], 0) == "native-provider-required",
+       "elevation alone cannot replace a qualified native provider")
+make no_consent_request := [1, 45, 7, 1, 1, "apply", 256, false, false]
+assert(p045["admission_decision"](no_consent_request, ["process.manage"], 0) == "deny-explicit-operator-consent",
+       "mutating actions require explicit operator consent")
+make readonly_apply := [1, 1, 7, 1, 1, "apply", 16, false, true]
+assert(p001["admission_decision"](readonly_apply, ["boot.manage"], 0) == "deny-read-only-program",
+       "read-only programs cannot enter the apply path")
+make oversized := [1, 1, 7, 1, 1, "inspect", 65537, true, false]
+assert(not runtime["request_valid"](oversized), "oversized payloads are rejected")
+assert(runtime["admission_decision"](oversized, p001["manifest"](), ["boot.observe"], 0) == "deny-malformed-request",
+       "malformed requests fail closed")
+assert(registry["program_entry"](564) == [], "unknown program IDs are not resolved")
+
+emit "DAK_SYSTEM_PROGRAMS_563_V1:PASS"

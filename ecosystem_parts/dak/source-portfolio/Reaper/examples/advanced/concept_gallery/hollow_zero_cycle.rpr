@@ -1,0 +1,11 @@
+# Purpose: Hollow Concept concept gallery — hollow zero cycle.
+# Run: python -m reaper examples/advanced/concept_gallery/hollow_zero_cycle.rpr
+# Expected marker: REAPER_CONCEPT_HOLLOW_ZERO_CYCLE:PASS
+
+import "../../../stdlib/hollow_concept.rpr" as hollow
+make zero := hollow["hollow_make"](0, "dust", "zero")
+make fill := hollow["hollow_fill"](zero[1], 20)
+make erase := hollow["hollow_erode"](fill[1], 1)
+assert(erase[0] == "ok" and erase[1][1] == 0, "full erosion must return the model to zero")
+assert(erase[1][4] == "empty", "zero mass must resolve to the empty phase")
+emit "REAPER_CONCEPT_HOLLOW_ZERO_CYCLE:PASS"

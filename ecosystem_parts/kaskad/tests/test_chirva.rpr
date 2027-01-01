@@ -1,0 +1,69 @@
+# Converted from Python: tests/test_chirva.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from dataclasses import replace
+# py-import: from kaskad_chirva import ChirvaError, Edge, Node, Structure, StructureProfile, generate_structure, structure_metrics, validate_structure
+# class ChirvaTests(unittest.TestCase)
+craft ChirvaTests__test_generation_is_deterministic_and_valid(self) {
+    make first := generate_structure([2, 3, 2], 731)
+    make second := generate_structure([2, 3, 2], 731)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](validate_structure(first), [])
+    make metrics := structure_metrics(first)
+    make _ := self["assertEqual"](metrics["node_count"], 7)
+    make _ := self["assertEqual"](metrics["component_count"], 1)
+    make _ := self["assertGreaterEqual"](metrics["edge_count"], 6)
+}
+
+craft ChirvaTests__test_seed_changes_generated_edges(self) {
+    make first := generate_structure([3, 4, 2], 1)
+    make second := generate_structure([3, 4, 2], 2)
+    make _ := self["assertNotEqual"](first["edges"], second["edges"])
+}
+
+craft ChirvaTests__test_budget_is_enforced(self) {
+    # py-with: self.assertRaises(ChirvaError)
+    make _ := generate_structure([8, 8], 4, StructureProfile(10))
+}
+
+craft ChirvaTests__test_disconnected_structure_is_rejected(self) {
+    make graph := Structure("kaskad.chirva.structure.v1", 1, [2], [Node("a", 0), Node("b", 0)], [])
+    make _ := self["assertIn"]("structure is not weakly connected", validate_structure(graph))
+}
+
+craft ChirvaTests__test_cycle_is_rejected(self) {
+    make graph := Structure("kaskad.chirva.structure.v1", 1, [2], [Node("a", 0), Node("b", 0)], [Edge("a", "b"), Edge("b", "a")])
+    make _ := self["assertIn"]("directed cycle detected", validate_structure(graph))
+}
+
+craft ChirvaTests__test_duplicate_and_dangling_edges_are_reported(self) {
+    make graph := Structure("kaskad.chirva.structure.v1", 1, [2], [Node("a", 0), Node("b", 0)], [Edge("a", "b"), Edge("a", "b"), Edge("b", "missing")])
+    make errors := validate_structure(graph, StructureProfile(false))
+    make _ := self["assertTrue"](any("(error.startswith('duplicate edge') for error in errors)"))
+    make _ := self["assertTrue"](any("(error.startswith('dangling edge') for error in errors)"))
+}
+
+craft ChirvaTests__test_profile_can_allow_disconnected_acyclic_graphs(self) {
+    make graph := Structure("kaskad.chirva.structure.v1", 1, [2], [Node("a", 0), Node("b", 0)], [])
+    make profile := StructureProfile(false)
+    make _ := self["assertEqual"](validate_structure(graph, profile), [])
+}
+
+craft ChirvaTests__test_invalid_generation_parameters_are_rejected(self) {
+    # py-with: self.assertRaises(ChirvaError)
+    make _ := generate_structure([1, 0], 0)
+    # py-with: self.assertRaises(ChirvaError)
+    make _ := generate_structure([1, 1], 0, 2.0)
+}
+
+craft ChirvaTests__test_metrics_require_a_valid_structure(self) {
+    make graph := Structure("kaskad.chirva.structure.v1", 1, [1], [Node("a", 0)], [Edge("a", "a")])
+    # py-with: self.assertRaises(ChirvaError)
+    make _ := structure_metrics(graph)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

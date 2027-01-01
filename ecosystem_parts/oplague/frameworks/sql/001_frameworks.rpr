@@ -1,0 +1,134 @@
+# Converted from SQL: frameworks/sql/001_frameworks.sql
+# Target language: Reaper (.rpr)
+
+# OPlague Framework Stack v1 - optional PostgreSQL evidence ledger.
+# Requires PostgreSQL 15+ and pgcrypto. This schema is not required by the desktop app.
+
+# sql: CREATE EXTENSION IF NOT EXISTS pgcrypto;
+# sql: CREATE SCHEMA IF NOT EXISTS oplague_frameworks;
+
+# sql: CREATE TABLE IF NOT EXISTS oplague_frameworks.evidence_cases (
+    # sql: case_id          text PRIMARY KEY,
+    # sql: schema_id        text NOT NULL DEFAULT 'oplague.gfar-case.v1'
+                     # sql: CHECK (schema_id = 'oplague.gfar-case.v1'),
+    # sql: created_at       timestamptz NOT NULL DEFAULT now(),
+    # sql: last_sequence    bigint NOT NULL DEFAULT 0 CHECK (last_sequence BETWEEN 0 AND 4096),
+    # sql: head_hash        char(64) NOT NULL DEFAULT repeat('0', 64)
+                     # sql: CHECK (head_hash ~ '^[0-9a-f]{64}$'),
+    # sql: CHECK (case_id ~ '^[A-Za-z0-9._-]{1,96}$')
+# sql: );
+
+# sql: CREATE TABLE IF NOT EXISTS oplague_frameworks.evidence_entries (
+    # sql: case_id              text NOT NULL
+                         # sql: REFERENCES oplague_frameworks.evidence_cases(case_id)
+                         # sql: ON DELETE RESTRICT,
+    # sql: sequence_no          bigint NOT NULL CHECK (sequence_no > 0),
+    # sql: previous_hash        char(64) NOT NULL CHECK (previous_hash ~ '^[0-9a-f]{64}$'),
+    # sql: payload              jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
+    # sql: payload_canonical    text NOT NULL CHECK (octet_length(payload_canonical) <= 1048576),
+    # sql: entry_hash           char(64) NOT NULL CHECK (entry_hash ~ '^[0-9a-f]{64}$'),
+    # sql: recorded_at          timestamptz NOT NULL DEFAULT now(),
+    # sql: PRIMARY KEY (case_id, sequence_no),
+    # sql: CHECK (payload_canonical::jsonb = payload),
+    # sql: CHECK (COALESCE(payload ->> 'schema' = 'oplague.frameworks.v1', false))
+# sql: );
+
+# sql: CREATE OR REPLACE FUNCTION oplague_frameworks.guard_evidence_append()
+# sql: RETURNS trigger
+# sql: LANGUAGE plpgsql
+# sql: AS $$
+# sql: DECLARE
+    # sql: expected_sequence bigint;
+    # sql: expected_previous char(64);
+    # sql: calculated_hash text;
+# sql: BEGIN
+    # Lock the case head so concurrent appenders cannot fork one case silently.
+    # sql: SELECT last_sequence + 1, head_hash
+      # sql: INTO expected_sequence, expected_previous
+      # sql: FROM oplague_frameworks.evidence_cases
+     # sql: WHERE case_id = NEW.case_id
+     # sql: FOR UPDATE;
+
+    # sql: IF NOT FOUND THEN
+        # sql: RAISE EXCEPTION 'unknown evidence case: %', NEW.case_id
+            # sql: USING ERRCODE = 'foreign_key_violation';
+    # sql: END IF;
+
+    # sql: IF NEW.sequence_no <> expected_sequence THEN
+        # sql: RAISE EXCEPTION 'non-contiguous evidence sequence: expected %, got %',
+            # sql: expected_sequence, NEW.sequence_no
+            # sql: USING ERRCODE = 'check_violation';
+    # sql: END IF;
+
+    # sql: IF NEW.previous_hash <> expected_previous THEN
+        # sql: RAISE EXCEPTION 'evidence chain head mismatch'
+            # sql: USING ERRCODE = 'check_violation';
+    # sql: END IF;
+
+    # sql: IF NEW.payload_canonical::jsonb <> NEW.payload THEN
+        # sql: RAISE EXCEPTION 'canonical payload does not match JSONB payload'
+            # sql: USING ERRCODE = 'check_violation';
+    # sql: END IF;
+
+    # sql: calculated_hash := encode(
+        # sql: digest(
+            # sql: convert_to(
+                # sql: NEW.sequence_no::text || E'\n' ||
+                # sql: NEW.previous_hash::text || E'\n' ||
+                # sql: NEW.payload_canonical,
+                # sql: 'UTF8'
+            # sql: ),
+            # sql: 'sha256'
+        # sql: ),
+        # sql: 'hex'
+    # sql: );
+
+    # sql: IF calculated_hash <> NEW.entry_hash::text THEN
+        # sql: RAISE EXCEPTION 'evidence entry digest mismatch'
+            # sql: USING ERRCODE = 'check_violation';
+    # sql: END IF;
+
+    # sql: UPDATE oplague_frameworks.evidence_cases
+       # sql: SET last_sequence = NEW.sequence_no,
+           # sql: head_hash = NEW.entry_hash
+     # sql: WHERE case_id = NEW.case_id;
+
+    # sql: RETURN NEW;
+# sql: END;
+# sql: $$;
+
+# sql: DROP TRIGGER IF EXISTS evidence_entries_append_guard
+    # sql: ON oplague_frameworks.evidence_entries;
+# sql: CREATE TRIGGER evidence_entries_append_guard
+# sql: BEFORE INSERT ON oplague_frameworks.evidence_entries
+# sql: FOR EACH ROW EXECUTE FUNCTION oplague_frameworks.guard_evidence_append();
+
+# sql: CREATE OR REPLACE FUNCTION oplague_frameworks.reject_evidence_mutation()
+# sql: RETURNS trigger
+# sql: LANGUAGE plpgsql
+# sql: AS $$
+# sql: BEGIN
+    # sql: RAISE EXCEPTION 'evidence entries are append-only'
+        # sql: USING ERRCODE = 'read_only_sql_transaction';
+# sql: END;
+# sql: $$;
+
+# sql: DROP TRIGGER IF EXISTS evidence_entries_no_update
+    # sql: ON oplague_frameworks.evidence_entries;
+# sql: CREATE TRIGGER evidence_entries_no_update
+# sql: BEFORE UPDATE OR DELETE ON oplague_frameworks.evidence_entries
+# sql: FOR EACH ROW EXECUTE FUNCTION oplague_frameworks.reject_evidence_mutation();
+
+# sql: DROP TRIGGER IF EXISTS evidence_entries_no_truncate
+    # sql: ON oplague_frameworks.evidence_entries;
+# sql: CREATE TRIGGER evidence_entries_no_truncate
+# sql: BEFORE TRUNCATE ON oplague_frameworks.evidence_entries
+# sql: FOR EACH STATEMENT EXECUTE FUNCTION oplague_frameworks.reject_evidence_mutation();
+
+# sql: CREATE INDEX IF NOT EXISTS evidence_entries_recorded_at_idx
+    # sql: ON oplague_frameworks.evidence_entries (recorded_at DESC);
+
+# sql: COMMENT ON SCHEMA oplague_frameworks IS
+    # sql: 'Optional local GFAR ledger; hash chaining is integrity linkage, not a signature.';
+# sql: COMMENT ON TABLE oplague_frameworks.evidence_entries IS
+    # sql: 'Append-only JSON evidence entries. Payload bytes are supplied by the trusted caller as canonical UTF-8 JSON.';

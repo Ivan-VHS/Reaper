@@ -1,0 +1,59 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/SignalVault.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Collections.Concurrent;
+# cs: using System.Threading;
+
+# cs: namespace VentuCore.Audio;
+
+# / <summary>
+# / A bounded pool for the two scratch buffers used by the offline graph.
+# / This is not a real-time allocator or a lock-free callback guarantee.
+# / </summary>
+# cs: internal sealed class SignalVault : IDisposable
+# cs: {
+    # cs: private readonly ConcurrentBag<float[]> _available = new();
+    # cs: private readonly int _sampleCapacity;
+    # cs: private int _disposed;
+
+    # cs: public SignalVault(int sampleCapacity, int bufferCount)
+    # cs: {
+        # cs: if (sampleCapacity <= 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleCapacity));
+        # cs: if (bufferCount < 2)
+            # cs: throw new ArgumentOutOfRangeException(nameof(bufferCount));
+
+        # cs: _sampleCapacity = sampleCapacity;
+        # cs: for (var index = 0; index < bufferCount; index++)
+            # cs: _available.Add(new float[sampleCapacity]);
+    }
+
+    craft Rent() {
+    # cs: {
+        # cs: ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        # cs: if (!_available.TryTake(out var buffer))
+            # cs: throw new InvalidOperationException("The offline DSP scratch-buffer pool is exhausted.");
+        yield buffer
+    }
+
+    craft Return(buffer) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(buffer);
+        # cs: if (buffer.Length != _sampleCapacity)
+            # cs: throw new ArgumentException("A buffer from another pool cannot be returned.", nameof(buffer));
+
+        # cs: if (Volatile.Read(ref _disposed) == 0)
+            # cs: _available.Add(buffer);
+    }
+
+    craft Dispose() {
+    # cs: {
+        # cs: if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            yield nothing
+
+        # cs: while (_available.TryTake(out _))
+        # cs: {
+        }
+    }
+}
+}}}

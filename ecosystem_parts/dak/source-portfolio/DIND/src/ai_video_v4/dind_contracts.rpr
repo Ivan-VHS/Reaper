@@ -1,0 +1,117 @@
+# DIND AI Video Engine — versioned input contracts.
+# Pure Reaper logic. No provider, filesystem or network side effects.
+import "dind_styles.rpr" as styles
+
+make DIND_PROJECT_SCHEMA := "dind.video_project.v1"
+make DIND_SHOT_SCHEMA := "dind.video_shot.v1"
+make DIND_MAX_SHOTS := 5000
+make DIND_MAX_DIMENSION := 8192
+make DIND_MAX_PROJECT_SECONDS := 86400
+
+export craft fps_is_supported(fps) {
+    yield fps == 12 or fps == 15 or fps == 24 or fps == 25 or fps == 30 or fps == 48 or fps == 50 or fps == 60
+}
+
+export craft project_kind_is_supported(kind) {
+    yield kind == "anime" or kind == "film" or kind == "cartoon" or kind == "hybrid_2d_3d" or kind == "stop_motion" or kind == "documentary" or kind == "commercial" or kind == "music_video" or kind == "game_trailer" or kind == "social_video" or kind == "tutorial" or kind == "motion_design" or kind == "experimental"
+}
+
+export craft validate_project(project, shots) {
+    when len(project["title"]) < 1 {
+        yield ["ERR", "DIND-PROJECT-001: title is required"]
+    }
+    when len(project["style_id"]) < 1 {
+        yield ["ERR", "DIND-PROJECT-009: style_id is required"]
+    }
+    when not contains(styles["supported_style_ids"](), project["style_id"]) {
+        yield ["ERR", "DIND-PROJECT-010: unsupported project style_id"]
+    }
+    when not project_kind_is_supported(project["kind"]) {
+        yield ["ERR", "DIND-PROJECT-002: unsupported project kind"]
+    }
+    when not fps_is_supported(project["fps"]) {
+        yield ["ERR", "DIND-PROJECT-003: fps must be one of 12, 15, 24, 25, 30, 48, 50 or 60"]
+    }
+    when project["width"] < 256 or project["width"] > DIND_MAX_DIMENSION {
+        yield ["ERR", "DIND-PROJECT-004: width is outside 256..8192"]
+    }
+    when project["height"] < 256 or project["height"] > DIND_MAX_DIMENSION {
+        yield ["ERR", "DIND-PROJECT-005: height is outside 256..8192"]
+    }
+    when project["duration_seconds"] <= 0 or project["duration_seconds"] > DIND_MAX_PROJECT_SECONDS {
+        yield ["ERR", "DIND-PROJECT-006: invalid project duration"]
+    }
+    when len(shots) < 1 or len(shots) > DIND_MAX_SHOTS {
+        yield ["ERR", "DIND-PROJECT-007: project must contain 1..5000 shots"]
+    }
+
+    craft sum_frames(total, shot) {
+        yield total + int(shot["duration_seconds"] * project["fps"])
+    }
+    make frame_total := shots :: fold(0, sum_frames)
+    when frame_total < 1 or frame_total > 2000000 {
+        yield ["ERR", "DIND-PROJECT-008: total frame budget is outside 1..2000000"]
+    }
+
+    each shot in shots {
+        make result := validate_shot(shot)
+        when result[0] != "OK" {
+            yield result
+        }
+        make exact_frames := shot["duration_seconds"] * project["fps"]
+        when exact_frames != int(exact_frames) {
+            yield ["ERR", "DIND-PROJECT-011: shot duration must resolve to an integer frame count"]
+        }
+    }
+    yield ["OK", {"schema": DIND_PROJECT_SCHEMA, "frame_total": frame_total, "shot_count": len(shots)}]
+}
+
+export craft validate_shot(shot) {
+    when len(shot["id"]) < 1 {
+        yield ["ERR", "DIND-SHOT-001: shot id is required"]
+    }
+    when len(shot["prompt"]) < 3 {
+        yield ["ERR", "DIND-SHOT-002: shot prompt is too short"]
+    }
+    when shot["duration_seconds"] <= 0 or shot["duration_seconds"] > 600 {
+        yield ["ERR", "DIND-SHOT-003: shot duration must be in 0..600 seconds"]
+    }
+    when not contains(styles["supported_style_ids"](), shot["style_id"]) {
+        yield ["ERR", "DIND-SHOT-004: style_id is not supported"]
+    }
+    when len(shot["camera_id"]) < 1 or len(shot["model_id"]) < 1 or len(shot["sampler"]) < 1 {
+        yield ["ERR", "DIND-SHOT-007: camera_id, model_id and sampler are required"]
+    }
+    when len(shot["lens_profile"]) < 1 {
+        yield ["ERR", "DIND-SHOT-008: lens_profile is required"]
+    }
+    when shot["steps"] < 1 or shot["steps"] > 200 {
+        yield ["ERR", "DIND-SHOT-009: steps must be in 1..200"]
+    }
+    when shot["guidance"] < 0 or shot["guidance"] > 30 {
+        yield ["ERR", "DIND-SHOT-010: guidance must be in 0..30"]
+    }
+    when shot["denoise"] < 0 or shot["denoise"] > 1 {
+        yield ["ERR", "DIND-SHOT-011: denoise must be in 0..1"]
+    }
+    when shot["seed"] < 0 {
+        yield ["ERR", "DIND-SHOT-005: seed must be a non-negative integer"]
+    }
+    yield ["OK", {"schema": DIND_SHOT_SCHEMA, "shot_id": shot["id"]}]
+}
+
+export craft validate_provider_capabilities(provider) {
+    when len(provider["provider_id"]) < 1 {
+        yield ["ERR", "DIND-PROVIDER-001: provider_id is required"]
+    }
+    when len(provider["capabilities"]) < 1 {
+        yield ["ERR", "DIND-PROVIDER-002: provider must declare at least one capability"]
+    }
+    when not contains(provider["capabilities"], "text_to_video") and not contains(provider["capabilities"], "image_to_video") {
+        yield ["ERR", "DIND-PROVIDER-010: provider must support text_to_video or image_to_video"]
+    }
+    when provider["max_frames_per_job"] < 1 or provider["max_frames_per_job"] > 10000 {
+        yield ["ERR", "DIND-PROVIDER-003: max_frames_per_job must be in 1..10000"]
+    }
+    yield ["OK", {"provider_id": provider["provider_id"], "capability_count": len(provider["capabilities"])}]
+}

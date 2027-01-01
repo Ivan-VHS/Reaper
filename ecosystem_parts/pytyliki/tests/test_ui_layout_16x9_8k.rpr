@@ -1,0 +1,135 @@
+# Converted from Python: tests/test_ui_layout_16x9_8k.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "desktop")))
+# py-import: from layout_geometry import landscape_geometry
+craft read_json(path) {
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+# class UiLayout16x9And8KTests(unittest.TestCase)
+craft UiLayout16x9And8KTests__test_display_profile_is_canonical_8k_16x9(self) {
+    make profile := read_json(((ROOT / "design-system") / "display-profile-16x9-8k.v1.json"))
+    make canvas := profile["canonical_canvas"]
+    make _ := self["assertEqual"]([canvas["width_px"], canvas["height_px"]], [7680, 4320])
+    make _ := self["assertEqual"](canvas["aspect_ratio"], "16:9")
+    make _ := self["assertEqual"](profile["desktop_window"]["reference_size_logical_px"], {"width": 1600, "height": 900})
+    make _ := self["assertEqual"](profile["desktop_window"]["uhd_max_size_logical_px"], {"width": 2560, "height": 1440})
+    make _ := self["assertEqual"](profile["scaling"]["canonical_capture_resolution"], "7680x4320")
+}
+
+craft UiLayout16x9And8KTests__test_layout_contract_keeps_8k_and_responsive_regressions(self) {
+    make layout := read_json(((ROOT / "design-system") / "ui-resolution-layout-v2.json"))
+    make canvas := layout["canvas"]["canonical_visual_regression"]
+    make _ := self["assertEqual"]([canvas["width_px"], canvas["height_px"]], [7680, 4320])
+    make _ := self["assertEqual"](canvas["aspect_ratio"], "16:9")
+    make supporting := "{(item['width_px'], item['height_px']) for item in layout['canvas']['supporting_visual_regressions']}"
+    make _ := self["assertLessEqual"]([[3840, 2160], [1920, 1080], [1366, 768], [768, 1024], [390, 844]], supporting)
+    make _ := self["assertTrue"](any("('7680x4320' in gate for gate in layout['quality_gates'])"))
+}
+
+craft UiLayout16x9And8KTests__test_geometry_helpers_are_opt_in_and_scroll_safe(self) {
+    each _item in [[1920, 1080], [3840, 2160], [1366, 768], [768, 1024], [390, 844]] {
+        # py-with: self.subTest(screen=(width, height))
+        # py-assign: window_width, window_height = landscape_geometry(width, height)
+        vary _tmp_assign := landscape_geometry(width, height)
+        make window_width := _tmp_assign[0]
+        make window_height := _tmp_assign[1]
+        make _ := self["assertEqual"]((window_width * 9), (window_height * 16))
+        make _ := self["assertLessEqual"](window_width, int((width * 0.94)))
+        make _ := self["assertLessEqual"](window_height, int((height * 0.9)))
+    }
+    # py-with: self.assertRaises(ValueError)
+    make _ := landscape_geometry(0, 1080)
+    make css := ((ROOT / "design-system") / "ui-resolution-layout-v2.css")["read_text"]("utf-8")
+    each selector in [".ui-16x9-workspace", ".ui-workspace-scroll", ".ui-modal-surface", ".ui-workspace-grid"] {
+        # py-with: self.subTest(selector=selector)
+        make _ := self["assertIn"](selector, css)
+    }
+    make _ := self["assertIn"]("aspect-ratio: 16 / 9", css)
+    make _ := self["assertIn"]("overflow: auto", css)
+    make _ := self["assertIn"]("--ui-control-height: 44px", css)
+}
+
+craft UiLayout16x9And8KTests__test_shared_layout_is_loaded_before_final_theme(self) {
+    make control_center := ((ROOT / "control-center") / "index.html")
+    make game_surface := (ROOT / "Potreby_Combo_Arena.html")
+    make entrypoint := pick(control_center["is_file"](), control_center, game_surface)
+    make _ := self["assertTrue"](entrypoint["is_file"](), "A reviewed UI entrypoint must exist")
+    make html := entrypoint["read_text"]("utf-8")
+    make _ := self["assertIn"]("<link rel=\"stylesheet\" href=\"../design-system/ui-resolution-layout-v2.css\">", html)
+    if ("utka-ui-2027-layer.css" in html) {
+        make _ := self["assertLess"](html["index"]("ui-resolution-layout-v2.css"), html["index"]("utka-ui-2027-layer.css"))
+    }
+}
+
+craft UiLayout16x9And8KTests__test_native_and_web_workspaces_keep_product_geometry(self) {
+    make dak_shell := (((ROOT / "desktop-native") / "src") / "blackline_shell.cpp")
+    if dak_shell["is_file"]() {
+        vary source := dak_shell["read_text"]("utf-8")
+        make _ := self["assertIn"]("QSize initialSize(1600, 900)", source)
+        make _ := self["assertIn"]("Qt::KeepAspectRatio", source)
+        make _ := self["assertIn"]("Duck OS // BLACKLINE", source)
+    }
+    make sam_shell := ((ROOT / "ui") / "index.html")
+    if sam_shell["is_file"]() {
+        vary source := sam_shell["read_text"]("utf-8")
+        make _ := self["assertIn"]("width:min(2560px", source)
+        make _ := self["assertIn"]("height:min(1440px", source)
+        make _ := self["assertIn"]("ui-resolution-layout-v2.css", source)
+    }
+    make reaper_control := ((ROOT / "control-center") / "index.html")
+    if reaper_control["is_file"]() {
+        vary source := reaper_control["read_text"]("utf-8")
+        make _ := self["assertIn"](".embedded-app-frame", source)
+        make _ := self["assertIn"]("aspect-ratio:16/9", source)
+    }
+    make potreby_game := (ROOT / "Potreby_Combo_Arena.html")
+    if potreby_game["is_file"]() {
+        vary source := potreby_game["read_text"]("utf-8")
+        make _ := self["assertIn"]("width: min(2560px", source)
+        make _ := self["assertIn"]("height: min(1440px", source)
+        make _ := self["assertIn"]("overflow: auto", source)
+    }
+    make pytyliki := ((ROOT / "desktop") / "pytyliki_desktop.py")
+    if pytyliki["is_file"]() {
+        vary source := pytyliki["read_text"]("utf-8")
+        make _ := self["assertIn"]("landscape_geometry", source)
+        make _ := self["assertIn"]("self.geometry(f\"{width}x{height}\")", source)
+        make _ := self["assertIn"]("DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2", source)
+    }
+    make kaskad := ((ROOT / "desktop") / "kaskad_desktop.py")
+    if kaskad["is_file"]() {
+        vary source := kaskad["read_text"]("utf-8")
+        make _ := self["assertIn"]("self.aspect(16, 9, 16, 9)", source)
+    }
+    make ventu := ((ROOT / "src") / "mainwindow.cpp")
+    if ventu["is_file"]() {
+        vary source := ventu["read_text"]("utf-8")
+        make _ := self["assertIn"]("fitLandscapeWindow", source)
+        make _ := self["assertIn"]("Qt::KeepAspectRatio", source)
+    }
+}
+
+craft UiLayout16x9And8KTests__test_browser_regression_saves_and_checks_physical_8k_png(self) {
+    make script_path := (((ROOT / ".github") / "scripts") / "browser-visual-regression.mjs")
+    make _ := self["assertTrue"](script_path["is_file"](), "Every application must have an 8K visual regression script")
+    make source := script_path["read_text"]("utf-8")
+    each expected in ["\"8k-uhd\"", "deviceScaleFactor: viewport.name === \"8k-uhd\" ? 3 : 1", "width: 2560", "height: 1440", "imageHeader.readUInt32BE(16)", "imageHeader.readUInt32BE(20)", "Saved 8K screenshot is not exactly 7680x4320 pixels.", "window.devicePixelRatio"] {
+        # py-with: self.subTest(expected=expected)
+        make _ := self["assertIn"](expected, source)
+    }
+    if (ROOT / "Potreby_Combo_Arena.html")["is_file"]() {
+        make _ := self["assertIn"]("\"/Potreby_Combo_Arena.html\"", source)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

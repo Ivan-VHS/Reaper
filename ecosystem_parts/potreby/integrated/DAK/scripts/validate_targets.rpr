@@ -1,0 +1,415 @@
+# Converted from Python: integrated/DAK/scripts/validate_targets.py
+# Target language: Reaper (.rpr)
+
+# Fail-closed validation for the DAK ANTHEM device build matrix.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_MATRIX := ((ROOT / "devices") / "matrix.yaml")
+make DEFAULT_SCHEMA := ((ROOT / "devices") / "matrix.schema.json")
+make SHA256_RE := re["compile"]("^[a-f0-9]{64}$")
+# class ValidationFailure(Exception)
+# pass
+craft json_type_matches(value, expected) {
+    make checks := {"object": "lambda v: isinstance(v, dict)", "array": "lambda v: isinstance(v, list)", "string": "lambda v: isinstance(v, str)", "integer": "lambda v: isinstance(v, int) and (not isinstance(v, bool))", "number": "lambda v: isinstance(v, (int, float)) and (not isinstance(v, bool))", "boolean": "lambda v: isinstance(v, bool)", "null": "lambda v: v is None"}
+    yield checks["get"](expected, "lambda _v: True")(value)
+}
+
+craft validate_schema(value, schema, where) {
+    make errors := []
+    make expected := schema["get"]("type")
+    if (expected != nothing) {
+        make types := pick(isinstance(expected, list), expected, [expected])
+        if (not any("(json_type_matches(value, kind) for kind in types)")) {
+            yield [text(where) ++ ": expected type " ++ text(types) ++ ", got " ++ text(type(value)["__name__"])]
+        }
+    }
+    if (("const" in schema) and (value != schema["const"])) {
+        make _ := errors["append"](text(where) ++ ": value must equal " ++ text(schema["const"]))
+    }
+    if (("enum" in schema) and (not (value in schema["enum"]))) {
+        make _ := errors["append"](text(where) ++ ": value " ++ text(value) ++ " is not an allowed value")
+    }
+    if isinstance(value, str) {
+        if (len(value) < schema["get"]("minLength", 0)) {
+            make _ := errors["append"](text(where) ++ ": string is shorter than minLength")
+        }
+        make pattern := schema["get"]("pattern")
+        if (pattern and (re["fullmatch"](pattern, value) == nothing)) {
+            make _ := errors["append"](text(where) ++ ": string does not match pattern " ++ text(pattern))
+        }
+    }
+    if (isinstance(value, [int, float]) and (not isinstance(value, bool))) {
+        if (value < schema["get"]("minimum", float("-inf"))) {
+            make _ := errors["append"](text(where) ++ ": value is below minimum " ++ text(schema["minimum"]))
+        }
+    }
+    if isinstance(value, list) {
+        if (len(value) < schema["get"]("minItems", 0)) {
+            make _ := errors["append"](text(where) ++ ": array has fewer than minItems")
+        }
+        if (schema["get"]("uniqueItems") and (len(value) != len("{json.dumps(v, sort_keys=True) for v in value}"))) {
+            make _ := errors["append"](text(where) ++ ": array items must be unique")
+        }
+        make item_schema := schema["get"]("items")
+        if isinstance(item_schema, dict) {
+            each _item in enumerate(value) {
+                make _ := errors["extend"](validate_schema(item, item_schema, text(where) ++ "[" ++ text(index) ++ "]"))
+            }
+        }
+    }
+    if isinstance(value, dict) {
+        each key in schema["get"]("required", []) {
+            if (not (key in value)) {
+                make _ := errors["append"](text(where) ++ ": missing required property " ++ text(key))
+            }
+        }
+        make properties := schema["get"]("properties", {})
+        each _item in value["items"]() {
+            if (key in properties) {
+                make _ := errors["extend"](validate_schema(child, properties[key], text(where) ++ "." ++ text(key)))
+            } else {
+                if (schema["get"]("additionalProperties") == false) {
+                    make _ := errors["append"](text(where) ++ ": unexpected property " ++ text(key))
+                }
+            }
+        }
+    }
+    yield errors
+}
+
+craft load_json_compatible_yaml(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValidationFailure(f'invalid JSON-compatible YAML matrix {path}: {exc}') from exc
+}
+
+craft load_schema(path) {
+    # py-try
+    make schema := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValidationFailure(f'cannot read JSON schema {path}: {exc}') from exc
+    if (not isinstance(schema, dict)) {
+        # py-stmt: raise ValidationFailure('matrix schema root must be an object')
+    }
+    yield schema
+}
+
+craft safe_repo_path(root, raw_path) {
+    if ((not isinstance(raw_path, str)) or (not raw_path)) {
+        # py-stmt: raise ValidationFailure('path must be a non-empty repository-relative string')
+    }
+    make relative := PurePosixPath(raw_path)
+    if (relative["is_absolute"]() or (".." in relative["parts"])) {
+        # py-stmt: raise ValidationFailure(f'unsafe repository-relative path: {raw_path!r}')
+    }
+    make root_real := root["resolve"]()
+    vary candidate := root_real
+    each part in relative["parts"] {
+        change candidate := (candidate / part)
+        if candidate["is_symlink"]() {
+            # py-stmt: raise ValidationFailure(f'symbolic links are not allowed in matrix paths: {raw_path!r}')
+        }
+    }
+    make resolved := candidate["resolve"]()
+    # py-try
+    make _ := resolved["relative_to"](root_real)
+    # py-except ValueError
+    # py-stmt: raise ValidationFailure(f'path escapes repository root: {raw_path!r}') from exc
+    yield resolved
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft validate_checksum_entry(entry, root, label, enabled, warnings) {
+    # py-try
+    make path := safe_repo_path(root, entry["get"]("path", ""))
+    # py-except ValidationFailure
+    yield [text(label) ++ ": " ++ text(exc)]
+    make required := (entry["get"]("required") == true)
+    if (not path["is_file"]()) {
+        make message := text(label) ++ ": input file is missing: " ++ text(entry["get"]("path"))
+        if (enabled and required) {
+            yield [message]
+        }
+        if required {
+            make _ := warnings["append"]((message + " (profile disabled; remains blocked)"))
+        }
+        yield []
+    }
+    make expected := entry["get"]("sha256", "")
+    if ((not isinstance(expected, str)) or (SHA256_RE["fullmatch"](expected) == nothing)) {
+        yield [text(label) ++ ": SHA-256 must be exactly 64 lowercase hexadecimal characters"]
+    }
+    make actual := sha256_file(path)
+    yield pick((actual == expected), [], [text(label) ++ ": SHA-256 mismatch for " ++ text(entry["get"]("path")) ++ ": expected " ++ text(expected) ++ ", got " ++ text(actual)])
+}
+
+craft validate_manifest(entry, root, label) {
+    # py-try
+    make path := safe_repo_path(root, entry["get"]("path", ""))
+    # py-except ValidationFailure
+    yield [text(label) ++ ": " ++ text(exc)]
+    if (not path["is_file"]()) {
+        yield []
+    }
+    if (path["stat"]()["st_size"] > ((8 * 1024) * 1024)) {
+        yield [text(label) ++ ": manifest exceeds the 8 MiB validation limit"]
+    }
+    # py-try
+    make raw := path["read_bytes"]()
+    if (entry["get"]("format") == "json") {
+        make _ := json["loads"](raw["decode"]("utf-8"))
+    } else {
+        if (entry["get"]("format") == "xml") {
+            if (("b'<!DOCTYPE'" in raw["upper"]()) or ("b'<!ENTITY'" in raw["upper"]())) {
+                yield [text(label) ++ ": XML DTD/entity declarations are not accepted"]
+            }
+            make _ := ET["fromstring"](raw)
+        } else {
+            yield [text(label) ++ ": manifest format must be json or xml"]
+        }
+    }
+    # py-except (OSError, UnicodeError, json.JSONDecodeError, ET.ParseError)
+    yield [text(label) ++ ": malformed " ++ text(entry["get"]("format")) ++ " manifest: " ++ text(exc)]
+    yield []
+}
+
+craft validate_partition_layout(layout, label) {
+    make total := layout["get"]("total_size_bytes")
+    make alignment := layout["get"]("alignment_bytes")
+    make entries := layout["get"]("entries", [])
+    if ((not isinstance(total, int)) or isinstance(total, bool) or (total <= 0)) {
+        yield [text(label) ++ ": total_size_bytes must be a positive integer"]
+    }
+    if ((not isinstance(alignment, int)) or (alignment <= 0) or bin_op("BitAnd", alignment, (alignment - 1))) {
+        yield [text(label) ++ ": alignment_bytes must be a positive power of two"]
+    }
+    make errors := []
+    make names := set()
+    make ranges := []
+    each item in entries {
+        # py-assign: name, offset, size = (item.get('name'), item.get('offset_bytes'), item.get('size_bytes'))
+        vary _tmp_assign := [item["get"]("name"), item["get"]("offset_bytes"), item["get"]("size_bytes")]
+        make name := _tmp_assign[0]
+        make offset := _tmp_assign[1]
+        make size := _tmp_assign[2]
+        if ((not isinstance(name, str)) or (not name) or (name in names)) {
+            make _ := errors["append"](text(label) ++ ": empty or duplicate partition name " ++ text(name))
+            continue
+        }
+        make _ := names["add"](name)
+        if ((not isinstance(offset, int)) or isinstance(offset, bool) or (not isinstance(size, int)) or isinstance(size, bool) or (offset < 0) or (size <= 0)) {
+            make _ := errors["append"](text(label) ++ ": partition " ++ text(name) ++ " has invalid offset/size")
+            continue
+        }
+        make end := (offset + size)
+        if (end > total) {
+            make _ := errors["append"](text(label) ++ ": partition " ++ text(name) ++ " exceeds device boundary (" ++ text(end) ++ " > " ++ text(total) ++ ")")
+        }
+        if ((offset % alignment) or (size % alignment)) {
+            make _ := errors["append"](text(label) ++ ": partition " ++ text(name) ++ " is not aligned to " ++ text(alignment) ++ " bytes")
+        }
+        make _ := ranges["append"]([offset, end, name])
+    }
+    make _ := ranges["sort"]()
+    each _item in zip(ranges, ranges[slice_range(1, nothing)]) {
+        if (current[0] < previous[1]) {
+            make _ := errors["append"](text(label) ++ ": partitions " ++ text(previous[2]) ++ " and " ++ text(current[2]) ++ " overlap")
+        }
+    }
+    yield errors
+}
+
+craft validate_enabled_target(target, root) {
+    make errors := []
+    make label := "target " ++ text(target["id"])
+    if (target["get"]("support_status") != "supported") {
+        make _ := errors["append"](text(label) ++ ": enabled targets must be marked supported")
+    }
+    make device := target["device"]
+    each field in ["manufacturer", "model", "codename", "soc", "board_revision"] {
+        if ((not isinstance(device["get"](field), str)) or (not device[field]["strip"]())) {
+            make _ := errors["append"](text(label) ++ ": device." ++ text(field) ++ " must identify the exact qualified device")
+        }
+    }
+    make boot := target["boot"]
+    each field in ["boot_chain", "unlock_method"] {
+        if ((not isinstance(boot["get"](field), str)) or (boot[field] in ["", "unqualified", "not-selected"])) {
+            make _ := errors["append"](text(label) ++ ": boot." ++ text(field) ++ " is not qualified")
+        }
+    }
+    if ((boot["get"]("avb_required") != true) or (boot["get"]("rollback_protection_required") != true)) {
+        make _ := errors["append"](text(label) ++ ": AVB and anti-rollback must remain required")
+    }
+    if ((not isinstance(boot["get"]("rollback_index"), int)) or isinstance(boot["get"]("rollback_index"), bool)) {
+        make _ := errors["append"](text(label) ++ ": device-specific rollback_index is required")
+    }
+    if (not (boot["get"]("signing_policy") in ["oem_managed", "external_hsm"])) {
+        make _ := errors["append"](text(label) ++ ": production signing policy must be OEM-managed or external-HSM")
+    }
+    make key_ref := boot["get"]("key_reference")
+    if ((not isinstance(key_ref, str)) or (not key_ref["strip"]()) or re["search"]("-----BEGIN|\\.pem$|\\.key$|\\.jks$|\\.p12$", key_ref, re["I"])) {
+        make _ := errors["append"](text(label) ++ ": key_reference must be a non-secret key identifier")
+    }
+    make layout := target["partition_layout"]
+    if ((not isinstance(layout["get"]("source"), str)) or (not layout["source"]["strip"]())) {
+        make _ := errors["append"](text(label) ++ ": partition layout must cite a verified source")
+    }
+    if ((not isinstance(layout["get"]("table"), str)) or (not layout["table"]["strip"]())) {
+        make _ := errors["append"](text(label) ++ ": partition table type must be known")
+    }
+    if (not layout["get"]("entries")) {
+        make _ := errors["append"](text(label) ++ ": at least one partition is required")
+    }
+    make _ := errors["extend"](validate_partition_layout(layout, label))
+    if (not target["image_formats"]) {
+        make _ := errors["append"](text(label) ++ ": image_formats must not be empty")
+    }
+    make prereq := target["flash_prerequisites"]
+    each field in ["installable", "bootloader_unlock_approved", "data_backup_verified", "partition_map_verified", "avb_rollback_compatible", "recovery_path_tested"] {
+        if (prereq["get"](field) != true) {
+            make _ := errors["append"](text(label) ++ ": flash prerequisite " ++ text(field) ++ " must be true")
+        }
+    }
+    if (prereq["get"]("operator_ack_required") != true) {
+        make _ := errors["append"](text(label) ++ ": operator acknowledgement must remain required")
+    }
+    make build := target["build"]
+    if (not (build["get"]("entrypoint_type") in ["python", "shell"])) {
+        make _ := errors["append"](text(label) ++ ": builder entrypoint_type must be python or shell")
+    }
+    # py-try
+    make entry := safe_repo_path(root, build["get"]("entrypoint", ""))
+    if (not entry["is_file"]()) {
+        make _ := errors["append"](text(label) ++ ": builder entrypoint does not exist: " ++ text(build["get"]("entrypoint")))
+    }
+    make _ := safe_repo_path(root, build["get"]("output_directory", ""))
+    each output in build["get"]("expected_outputs", []) {
+        make relative := PurePosixPath(output)
+        if (relative["is_absolute"]() or (".." in relative["parts"])) {
+            make _ := errors["append"](text(label) ++ ": unsafe expected output path " ++ text(output))
+        }
+    }
+    # py-except ValidationFailure
+    make _ := errors["append"](text(label) ++ ": " ++ text(exc))
+    if (not build["get"]("expected_outputs")) {
+        make _ := errors["append"](text(label) ++ ": expected_outputs must not be empty")
+    }
+    yield errors
+}
+
+craft validate_matrix(matrix, schema, root) {
+    make errors := validate_schema(matrix, schema)
+    make warnings := []
+    if errors {
+        yield [errors, warnings]
+    }
+    make seen := set()
+    make output_directories := set()
+    each target in matrix["targets"] {
+        make target_id := target["id"]
+        make label := "target " ++ text(target_id)
+        if (target_id in seen) {
+            make _ := errors["append"]("duplicate target id: " ++ text(target_id))
+        }
+        make _ := seen["add"](target_id)
+        make enabled := (target["enabled"] == true)
+        if ((target["support_status"] == "blocked") and enabled) {
+            make _ := errors["append"](text(label) ++ ": blocked profiles cannot be enabled")
+        }
+        if ((target["support_status"] == "blocked") and (not target["blockers"])) {
+            make _ := errors["append"](text(label) ++ ": blocked profiles must explain blockers")
+        }
+        if ((target["support_status"] == "supported") and target["blockers"]) {
+            make _ := errors["append"](text(label) ++ ": supported profiles cannot retain blockers")
+        }
+        make output_dir := target["build"]["output_directory"]
+        if (output_dir in output_directories) {
+            make _ := errors["append"](text(label) ++ ": output_directory is shared by multiple profiles")
+        }
+        make _ := output_directories["add"](output_dir)
+        each _item in enumerate(target["required_blobs"]) {
+            make _ := errors["extend"](validate_checksum_entry(blob, root, text(label) ++ ".required_blobs[" ++ text(index) ++ "]", enabled, warnings))
+        }
+        each _item in enumerate(target["manifest_files"]) {
+            make _ := errors["extend"](validate_checksum_entry(manifest, root, text(label) ++ ".manifest_files[" ++ text(index) ++ "]", enabled, warnings))
+            make _ := errors["extend"](validate_manifest(manifest, root, text(label) ++ ".manifest_files[" ++ text(index) ++ "]"))
+        }
+        if enabled {
+            make _ := errors["extend"](validate_enabled_target(target, root))
+        }
+    }
+    make policy := matrix["get"]("policy", {})
+    if (policy["get"]("universal_compatibility") != false) {
+        make _ := errors["append"]("policy.universal_compatibility must remain false")
+    }
+    if (policy["get"]("allow_unlisted_devices") != false) {
+        make _ := errors["append"]("policy.allow_unlisted_devices must remain false")
+    }
+    yield [errors, warnings]
+}
+
+craft enabled_matrix(matrix) {
+    yield {"include": "[{'id': target['id'], 'output_directory': target['build']['output_directory']} for target in matrix['targets'] if target.get('enabled') is True]"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--matrix", Path, DEFAULT_MATRIX)
+    make _ := parser["add_argument"]("--schema", Path, DEFAULT_SCHEMA)
+    make _ := parser["add_argument"]("--write-matrix", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make matrix := load_json_compatible_yaml(args["matrix"])
+    make schema := load_schema(args["schema"])
+    # py-except ValidationFailure
+    emit "ERROR: " ++ text(exc)
+    yield 2
+    # py-assign: errors, warnings = validate_matrix(matrix, schema, ROOT)
+    vary _tmp_assign := validate_matrix(matrix, schema, ROOT)
+    make errors := _tmp_assign[0]
+    make warnings := _tmp_assign[1]
+    each warning in warnings {
+        emit "WARNING: " ++ text(warning)
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make result := enabled_matrix(matrix)
+    if args["write_matrix"] {
+        make _ := args["write_matrix"]["parent"]["mkdir"](true, true)
+        make _ := args["write_matrix"]["write_text"]((json["dumps"](result, true) + "\n"), "utf-8")
+    }
+    make count := len(result["include"])
+    make blocked := sum("(item['support_status'] == 'blocked' for item in matrix['targets'])")
+    emit "Validated " ++ text(len(matrix["targets"])) ++ " profile(s): " ++ text(count) ++ " enabled, " ++ text(blocked) ++ " blocked."
+    if (count == 0) {
+        emit "No device image jobs will run. No phone target is currently qualified."
+    } else {
+        emit ("Enabled target IDs: " + ", "["join"]("(item['id'] for item in result['include'])"))
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

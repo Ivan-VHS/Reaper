@@ -1,0 +1,191 @@
+# DIND Compositor v2 — anime/VFX operators and capability-gated graph plans.
+import "core.rpr" as core
+
+export craft dind_node_index(nodes, node_id) {
+    vary index := 0
+    each node in nodes {
+        when node.id == node_id {
+            yield index
+        }
+        change index := index + 1
+    }
+    yield -1
+}
+
+export craft dind_composite_node_valid(node) {
+    when not core["dind_has_fields"](node, ["id", "kind", "params"]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](node.id) or kind(node.params) != "map" {
+        yield false
+    }
+    when not contains([
+        "source", "transform", "grade", "key", "mask", "merge",
+        "blur", "glow", "depth", "text", "output",
+        "optical_flow", "warp", "motion_blur", "shadow", "particle",
+        "roto_mask", "luma_key", "color_lut", "grain",
+        "line_art", "cel_shading", "normal_merge"
+    ], node.kind) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_composite_graph_valid(graph) {
+    when not core["dind_has_fields"](graph, ["schema", "version", "nodes", "edges"]) {
+        yield false
+    }
+    when graph.schema != "dind.composite-graph.v1" or graph.version != 1 {
+        yield false
+    }
+    when kind(graph.nodes) != "list" or size(graph.nodes) < 2 or size(graph.nodes) > 256 {
+        yield false
+    }
+    when kind(graph.edges) != "list" or size(graph.edges) > 512 {
+        yield false
+    }
+    when not core["dind_unique_ids"](graph.nodes, "id") {
+        yield false
+    }
+    vary output_count := 0
+    each node in graph.nodes {
+        when not dind_composite_node_valid(node) {
+            yield false
+        }
+        when node.kind == "output" {
+            change output_count := output_count + 1
+        }
+    }
+    when output_count != 1 {
+        yield false
+    }
+    vary seen_edges := []
+    each edge in graph.edges {
+        when kind(edge) != "list" or size(edge) != 2 {
+            yield false
+        }
+        when not core["dind_identifier_valid"](edge[0]) or
+             not core["dind_identifier_valid"](edge[1]) {
+            yield false
+        }
+        make source_index := dind_node_index(graph.nodes, edge[0])
+        make target_index := dind_node_index(graph.nodes, edge[1])
+        when source_index < 0 or target_index < 0 or source_index >= target_index {
+            yield false
+        }
+        make edge_key := edge[0] ++ "->" ++ edge[1]
+        when contains(seen_edges, edge_key) {
+            yield false
+        }
+        change seen_edges := push(seen_edges, edge_key)
+    }
+    yield true
+}
+
+export craft dind_composite_backend_missing(graph, backend) {
+    when not dind_composite_graph_valid(graph) {
+        yield ["valid_composite_graph"]
+    }
+    when kind(backend) != "map" {
+        yield ["compositor"]
+    }
+    vary missing := []
+    when get(backend, "compositor", false) != true {
+        change missing := push(missing, "compositor")
+    }
+    each node in graph.nodes {
+        when node.kind == "grade" or node.kind == "color_lut" {
+            when get(backend, "color_management", false) != true and
+                 not contains(missing, "color_management") {
+                change missing := push(missing, "color_management")
+            }
+        }
+        when node.kind == "optical_flow" {
+            when get(backend, "optical_flow", false) != true and
+                 not contains(missing, "optical_flow") {
+                change missing := push(missing, "optical_flow")
+            }
+        }
+        when node.kind == "warp" {
+            when get(backend, "vector_warp", false) != true and
+                 not contains(missing, "vector_warp") {
+                change missing := push(missing, "vector_warp")
+            }
+        }
+        when node.kind == "motion_blur" {
+            when get(backend, "motion_blur", false) != true and
+                 not contains(missing, "motion_blur") {
+                change missing := push(missing, "motion_blur")
+            }
+        }
+        when node.kind == "shadow" {
+            when get(backend, "shadow_pass", false) != true and
+                 not contains(missing, "shadow_pass") {
+                change missing := push(missing, "shadow_pass")
+            }
+        }
+        when node.kind == "particle" {
+            when get(backend, "particle_simulation", false) != true and
+                 not contains(missing, "particle_simulation") {
+                change missing := push(missing, "particle_simulation")
+            }
+        }
+        when node.kind == "roto_mask" or node.kind == "luma_key" or node.kind == "key" {
+            when get(backend, "matte_and_keying", false) != true and
+                 not contains(missing, "matte_and_keying") {
+                change missing := push(missing, "matte_and_keying")
+            }
+        }
+        when node.kind == "line_art" {
+            when get(backend, "line_art_renderer", false) != true and
+                 not contains(missing, "line_art_renderer") {
+                change missing := push(missing, "line_art_renderer")
+            }
+        }
+        when node.kind == "cel_shading" {
+            when get(backend, "anime_cel_shading", false) != true and
+                 not contains(missing, "anime_cel_shading") {
+                change missing := push(missing, "anime_cel_shading")
+            }
+        }
+        when node.kind == "depth" or node.kind == "normal_merge" {
+            when get(backend, "depth_normal_compositing", false) != true and
+                 not contains(missing, "depth_normal_compositing") {
+                change missing := push(missing, "depth_normal_compositing")
+            }
+        }
+        when node.kind == "grain" {
+            when get(backend, "grain_renderer", false) != true and
+                 not contains(missing, "grain_renderer") {
+                change missing := push(missing, "grain_renderer")
+            }
+        }
+    }
+    yield missing
+}
+
+export craft dind_composite_plan(graph, backend, confirmed) {
+    when not dind_composite_graph_valid(graph) {
+        yield {accepted: false, status: "blocked_invalid_composite_graph", executed: false}
+    }
+    make missing := dind_composite_backend_missing(graph, backend)
+    when size(missing) > 0 {
+        yield {
+            accepted: false,
+            status: "blocked_compositor_backend_unavailable",
+            missing_capabilities: missing,
+            executed: false
+        }
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield {accepted: false, status: "awaiting_confirmation", nodes: size(graph.nodes), executed: false}
+    }
+    yield {
+        accepted: true,
+        status: "ready_for_compositor_dispatch",
+        nodes: size(graph.nodes),
+        edges: size(graph.edges),
+        executed: false,
+        note: "Validated graph plan only; the compositor host must evaluate pixel buffers."
+    }
+}

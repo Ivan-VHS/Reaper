@@ -1,0 +1,88 @@
+import "../integrations/reaper/creative_quality_engine_v1.rpr" as quality
+
+make brief := ["harlem_dip_trap", 93, 4, 48, 2500, 44100, "pcm24", true]
+make high_quality := [44100, "pcm24", 512, -1.0, 4, true, true, true, true]
+make float_intermediate := [96000, "float32", 1024, -1.0, 8, true, true, true, false]
+make local_assist := ["ventusample.creative-assist-profile.v1", "offline_worker", "deterministic_guidance", 2500, false, false, false]
+make local_model_request := ["ventusample.creative-assist-profile.v1", "offline_worker", "local_model", 2500, true, false, false]
+make verified_vst3 := ["vst3:reviewed-local-effect", true, true, true, false]
+make unsafe_vst3 := ["vst3:unknown-effect", false, true, true, false]
+make callback_safe := [false, false, false, false, 512, 5000]
+make callback_unsafe := [true, false, false, false, 512, 5000]
+
+assert(quality["generation_brief_valid"](brief), "valid East Coast brief must pass")
+assert(quality["generation_brief_valid"](["harlem_dip_trap", 93, 4, 48, 2500, 44100, "pcm24", true]), "48-bar full-beat brief must pass")
+assert(not quality["generation_brief_valid"](["harlem_dip_trap", 93, 4, 49, 2500, 44100, "pcm24", true]), "more than 48 bars must fail")
+assert(quality["quality_profile_valid"]([44100, "pcm24", 512, -1.0, 4, true, true, true, true]), "44.1 kHz PCM24 must pass Hi-Fi profile validation")
+assert(not quality["generation_brief_valid"](["unknown", 93, 4, 8, 2500, 48000, "pcm24", true]), "unknown genre must fail")
+assert(not quality["generation_brief_valid"](["g_unit", 193, 4, 8, 2500, 48000, "pcm24", true]), "out-of-range tempo must fail")
+assert(not quality["generation_brief_valid"](["g_unit", 93, 4, 8, 4294967296, 48000, "pcm24", true]), "seed overflow must fail")
+
+make harlem_defaults := quality["generation_recommendation"]("harlem_dip_trap")
+assert(size(harlem_defaults) == 10 and harlem_defaults[0] == 93, "Harlem/Dipset recommendation must include tempo and ten bounded controls")
+assert(quality["generation_recommendation"]("unknown") == [], "unknown styles must not receive guessed defaults")
+
+assert(quality["quality_profile_valid"](high_quality), "PCM24 final print with TPDF and true-peak ceiling must pass")
+assert(quality["quality_profile_valid"](float_intermediate), "Float32 intermediate at 96 kHz must pass without dither")
+assert(not quality["quality_profile_valid"]([48000, "float32", 512, -1.0, 4, false, true, true, true]), "Float32 must reject integer dither")
+assert(not quality["quality_profile_valid"]([48000, "pcm24", 513, -1.0, 4, true, true, true, true]), "unaligned DSP block must fail")
+assert(not quality["quality_profile_valid"]([48000, "pcm24", 512, 0.0, 4, true, true, true, true]), "zero true-peak headroom must fail")
+
+assert(quality["ai_assist_admission"](local_assist) == "allow-deterministic-creative-guidance", "offline deterministic creative guidance is admitted automatically")
+assert(quality["ai_assist_admission"](local_model_request) == "deny-local-model-unavailable", "a model descriptor cannot bypass the missing local inference runtime")
+assert(quality["ai_assist_admission"](["ventusample.creative-assist-profile.v1", "offline_worker", "deterministic_guidance", 2500, false, true, false], true) == "deny-external-audio-upload", "external audio upload must fail")
+assert(quality["ai_assist_admission"](["ventusample.creative-assist-profile.v1", "audio_callback", "deterministic_guidance", 2500, false, false, true], true) == "deny-ai-context", "AI must stay outside the audio callback")
+
+assert(quality["plugin_chain_admission"]([verified_vst3]) == "admit-verified-local-plugin-chain", "machine-verified local VST3 metadata must pass policy")
+assert(quality["plugin_chain_admission"]([unsafe_vst3]) == "deny-unverified-or-unsafe-plugin", "unverified VST3 metadata must fail policy")
+assert(quality["vst3_plugin_admission"](verified_vst3, callback_safe) == "admit-realtime-safe-callback", "VST3 callback must satisfy bounded real-time policy")
+assert(quality["vst3_plugin_admission"](verified_vst3, callback_unsafe) == "deny-allocation-in-callback", "allocation in a VST3 callback must be rejected")
+
+make plan := quality["render_pipeline_plan"](brief, high_quality, local_assist, [verified_vst3])
+assert(plan[0] == "dispatch-offline-render-worker", "approved creative brief must dispatch the offline worker")
+assert(size(plan[1]) == 17, "pipeline must preserve all seventeen quality stages")
+assert(plan[1][3] == "compile-ventu-audio-script", "Ventu Audio Script must compile before rendering")
+assert(plan[1][5] == "validate-arrangement-sections-and-required-content", "arrangement content must be validated before export")
+assert(plan[1][6] == "validate-stem-timeline-and-event-duration-bounds", "stem lengths and event durations must be checked")
+assert(plan[1][7] == "inspect-every-rendered-sound-region-for-hi-fi-integrity", "every rendered sound region must pass individual checks")
+assert(plan[1][8] == "analyze-every-stem-and-master-signal-quality", "every stem and master must be measured")
+assert(plan[1][12] == "linked-true-peak-master", "true-peak mastering must follow the rack/enhancer")
+assert(plan[1][14] == "admit-hi-fi-export-or-mark-preview", "Hi-Fi export admission must precede writing files")
+assert(plan[2][0] == 93 and plan[2][7] == 38, "creative recommendation must preserve the defined style values")
+assert(plan[3][0] == 48000 and plan[3][1] == "pcm24" and plan[3][2] == -1.0, "export profile must retain sample rate, bit depth and peak ceiling")
+assert(plan[5][0] == true and plan[5][1] == true and plan[5][2] == true, "stochastic, living enhancer and mastering flags must be explicit")
+
+make mismatch := quality["render_pipeline_plan"](brief, float_intermediate, local_assist, [])
+assert(mismatch[0] == "deny-brief-quality-format-mismatch", "brief and export formats must match")
+
+make complete_beat_report := [
+    "ventusample.beat-quality.v1", true, true, true, true, true, true, true, true
+]
+make preview_beat_report := [
+    "ventusample.beat-quality.v1", true, true, true, true, true, true, true, false
+]
+make broken_timeline_report := [
+    "ventusample.beat-quality.v1", true, true, true, false, true, true, true, true
+]
+make failed_signal_report := [
+    "ventusample.beat-quality.v1", true, true, true, true, true, true, false, true
+]
+make failed_sound_region_report := [
+    "ventusample.beat-quality.v1", true, true, true, true, true, false, true, true
+]
+assert(quality["beat_quality_admission"](complete_beat_report, false) == "admit-hi-fi-production-release",
+       "complete aligned and measured output must be admitted to Hi-Fi release")
+assert(quality["beat_quality_admission"](preview_beat_report, false) == "review-hi-fi-export-required",
+       "preview profile must not be labelled as production-ready")
+assert(quality["beat_quality_admission"](preview_beat_report, true) == "admit-preview-with-warning",
+       "preview export must preserve an explicit warning")
+assert(quality["beat_quality_admission"](broken_timeline_report, true) == "reject-stem-timeline-alignment",
+       "preview permission cannot bypass a timeline mismatch")
+assert(quality["beat_quality_admission"](failed_signal_report, true) == "reject-stem-or-master-signal-quality",
+       "preview permission cannot bypass signal failures")
+assert(quality["beat_quality_admission"](failed_sound_region_report, true) == "reject-per-sound-pcm-region-quality",
+       "preview permission cannot bypass individual sound-region failures")
+assert(quality["beat_quality_admission"](["wrong-schema", true, true, true, true, true, true, true, true], true) == "deny-invalid-beat-quality-report",
+       "quality evidence must carry the supported schema version")
+
+emit "VENTUSAMPLE_CREATIVE_QUALITY_ENGINE_V1:PASS"

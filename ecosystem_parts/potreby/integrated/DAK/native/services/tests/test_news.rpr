@@ -1,0 +1,116 @@
+# Converted from Python: integrated/DAK/native/services/tests/test_news.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos_services.common import ServiceError
+# py-import: from duckos_services.news import NewsService, NewsSource, _is_local_origin, classify_category, parse_feed
+make SOURCE := NewsSource("test-feed", "Test News", "https://news.example.test/rss.xml", "en", ["example.test"])
+make RSS := "b'<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<rss version=\"2.0\"><channel><title>Test</title>\\n  <item>\\n    <title>Ukraine scientists test a new energy system</title>\\n    <link>https://news.example.test/story/one</link>\\n    <description><![CDATA[<p>Researchers <b>published</b> a result.</p><script>alert(1)</script>]]></description>\\n    <pubDate>Mon, 23 Nov 2026 12:30:00 GMT</pubDate>\\n    <guid>item-one</guid>\\n    <author>Reporter One</author>\\n  </item>\\n  <item>\\n    <title>Unsafe link is ignored</title>\\n    <link>javascript:alert(1)</link>\\n    <description>It must never become a clickable story.</description>\\n  </item>\\n</channel></rss>'"
+make ATOM := "b'<?xml version=\"1.0\"?>\\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\\n  <title>Test Atom</title>\\n  <entry>\\n    <title>Football final ends in a draw</title>\\n    <link rel=\"alternate\" href=\"https://news.example.test/sport/final\"/>\\n    <summary>Both teams scored twice.</summary>\\n    <updated>2026-11-23T13:00:00Z</updated>\\n    <id>urn:test:sport</id>\\n    <author><name>Sports Desk</name></author>\\n  </entry>\\n</feed>'"
+# class NewsParserTests(unittest.TestCase)
+craft NewsParserTests__test_rss_parser_extracts_safe_plain_text_and_source_metadata(self) {
+    make articles := parse_feed(SOURCE, RSS)
+    make _ := self["assertEqual"](len(articles), 1)
+    make story := articles[0]
+    make _ := self["assertEqual"](story["title"], "Ukraine scientists test a new energy system")
+    make _ := self["assertEqual"](story["category"], "Наука")
+    make _ := self["assertEqual"](story["source"], "Test News")
+    make _ := self["assertEqual"](story["author"], "Reporter One")
+    make _ := self["assertIn"]("published a result", story["summary"])
+    make _ := self["assertNotIn"]("script", story["summary"])
+    make _ := self["assertEqual"](story["url"], "https://news.example.test/story/one")
+}
+
+craft NewsParserTests__test_atom_parser_reads_link_date_and_author(self) {
+    make articles := parse_feed(SOURCE, ATOM)
+    make _ := self["assertEqual"](len(articles), 1)
+    make _ := self["assertEqual"](articles[0]["category"], "Спорт")
+    make _ := self["assertEqual"](articles[0]["author"], "Sports Desk")
+    make _ := self["assertEqual"](articles[0]["published_at"], "2026-11-23T13:00:00Z")
+}
+
+craft NewsParserTests__test_rejects_xml_entity_declarations(self) {
+    # py-with: self.assertRaises(ServiceError)
+    make _ := parse_feed(SOURCE, "b\"<!DOCTYPE rss [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><rss/>\"")
+}
+
+craft NewsParserTests__test_oversized_feed_is_rejected(self) {
+    # py-with: self.assertRaises(ServiceError)
+    make _ := parse_feed(SOURCE, ("b'x'" * (((2 * 1024) * 1024) + 1)))
+}
+
+craft NewsParserTests__test_category_classifier_handles_common_languages(self) {
+    make _ := self["assertEqual"](classify_category("Уряд оголосив нову програму"), "Политика")
+    make _ := self["assertEqual"](classify_category("Українські міста готуються до зими"), "Украина")
+    make _ := self["assertEqual"](classify_category("A new AI technology was released"), "Технологии")
+}
+
+# class NewsServiceTests(unittest.TestCase)
+craft NewsServiceTests__test_refresh_persists_and_filters_items(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make service := NewsService(Path(temporary), [SOURCE], "lambda _source: RSS")
+    make result := service["refresh"]()
+    make snapshot := service["snapshot"]("Наука")
+    make _ := self["assertEqual"](result["status"], "updated")
+    make _ := self["assertEqual"](snapshot["total"], 1)
+    make _ := self["assertEqual"](snapshot["items"][0]["source_id"], "test-feed")
+    make _ := self["assertTrue"]((Path(temporary) / "news-cache.json")["exists"]())
+    make restored := NewsService(Path(temporary), [SOURCE], "lambda _source: RSS")
+    make _ := self["assertEqual"](restored["status"]()["article_count"], 1)
+    make _ := self["assertEqual"](restored["snapshot"]()["items"][0]["title"], snapshot["items"][0]["title"])
+}
+
+craft NewsServiceTests__test_failed_source_does_not_erase_last_good_cache(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make calls := 0
+    craft fetch(_source) {
+        # py-stmt: nonlocal calls
+        change calls := (calls + 1)
+        if (calls == 1) {
+            yield RSS
+        }
+        # py-stmt: raise OSError('source temporarily unavailable')
+    }
+
+    make service := NewsService(Path(temporary), [SOURCE], fetch)
+    make _ := service["refresh"]()
+    make failed := service["refresh"]()
+    make _ := self["assertEqual"](failed["status"], "no-new-data")
+    make _ := self["assertEqual"](service["status"]()["article_count"], 1)
+    make _ := self["assertEqual"](service["snapshot"]()["items"][0]["title"], "Ukraine scientists test a new energy system")
+}
+
+craft NewsServiceTests__test_query_and_category_validation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make service := NewsService(Path(temporary), [SOURCE], "lambda _source: RSS")
+    make _ := service["refresh"]()
+    make _ := self["assertEqual"](service["snapshot"]("reporter one")["total"], 1)
+    # py-with: self.assertRaises(ServiceError)
+    make _ := service["snapshot"]("Unknown")
+    # py-with: self.assertRaises(ServiceError)
+    make _ := service["snapshot"](999)
+}
+
+craft NewsServiceTests__test_malformed_cache_fields_are_ignored_safely(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make cache := (Path(temporary) / "news-cache.json")
+    make _ := cache["write_text"]("{\"items\": null, \"sources\": null, \"updated_at\": 12}", "utf-8")
+    make service := NewsService(Path(temporary), [SOURCE], "lambda _source: RSS")
+    make _ := self["assertEqual"](service["status"]()["article_count"], 0)
+    make _ := self["assertIsNone"](service["status"]()["updated_at"])
+}
+
+craft NewsServiceTests__test_loopback_origin_policy_rejects_public_origins(self) {
+    make _ := self["assertTrue"](_is_local_origin("http://127.0.0.1:4173"))
+    make _ := self["assertTrue"](_is_local_origin("http://localhost:8000"))
+    make _ := self["assertFalse"](_is_local_origin("https://example.com"))
+    make _ := self["assertFalse"](_is_local_origin("http://attacker.example"))
+    make _ := self["assertFalse"](_is_local_origin("null"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

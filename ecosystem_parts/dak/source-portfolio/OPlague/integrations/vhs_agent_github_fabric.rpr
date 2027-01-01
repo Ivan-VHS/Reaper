@@ -1,0 +1,23 @@
+# Compatibility facade for the OPlague Steward Station policy.
+import "reaper/oplage_steward_station.rpr" as station
+
+export make VAGF_SCHEMA := "vhs.oplage-station-policy.v1"
+export make VAGF_STATION := "oplage-steward"
+
+export craft vagf_module_known(module_id) {
+    yield station["oplage_station_module_known"](module_id)
+}
+
+export craft vagf_action_allowed(action, mode) {
+    yield station["oplage_station_action_allowed"](action, mode)
+}
+
+export craft vagf_action_requires_explicit_command(action) {
+    yield station["oplage_station_action_requires_explicit_command"](action)
+}
+
+export craft vagf_profile_record() {
+    yield [VAGF_SCHEMA, VAGF_STATION, station["OPLAGE_STATION_MODES"],
+        station["OPLAGE_STATION_ALLOWED_ACTIONS"],
+        station["OPLAGE_STATION_DENIED_ACTIONS"]]
+}

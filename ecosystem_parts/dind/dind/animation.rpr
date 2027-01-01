@@ -1,0 +1,186 @@
+# DIND animation, storyboard and shot-continuity records.
+# These contracts validate timing metadata; they do not render pixels or judge anatomy.
+
+import "core.rpr" as core
+import "timeline.rpr" as timeline
+
+craft dind_non_empty_text(value, maximum) {
+    yield core["dind_non_empty_text"](value, maximum)
+}
+
+craft dind_integer_between(value, minimum, maximum) {
+    yield core["dind_integer_between"](value, minimum, maximum)
+}
+
+export craft dind_shot_valid(shot, sequence) {
+    when kind(shot) != "list" or size(shot) != 8 or not timeline["dind_sequence_valid"](sequence) {
+        yield false
+    }
+    when shot[0] != "dind.shot.v1" or not dind_non_empty_text(shot[1], 96) or not dind_non_empty_text(shot[2], 96) {
+        yield false
+    }
+    when not dind_integer_between(shot[3], 0, sequence[6]) or not dind_integer_between(shot[4], 1, sequence[6]) or shot[4] <= shot[3] {
+        yield false
+    }
+    when shot[5] != "rough" and shot[5] != "layout" and shot[5] != "key-animation" and shot[5] != "inbetween" and shot[5] != "cleanup" and shot[5] != "final" {
+        yield false
+    }
+    when kind(shot[6]) != "text" or size(shot[6]) > 2048 {
+        yield false
+    }
+    when shot[7] != "pending" and shot[7] != "changes-requested" and shot[7] != "approved" {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_shot_id(shot) {
+    yield shot[1]
+}
+
+export craft dind_shots_valid(shots, sequence) {
+    when kind(shots) != "list" or size(shots) > 100000 {
+        yield false
+    }
+    each shot in shots {
+        when not dind_shot_valid(shot, sequence) {
+            yield false
+        }
+    }
+    make ids := shots :: map(dind_shot_id)
+    yield size(ids) == size(ids :: unique())
+}
+
+export craft dind_exposure_valid(exposure, total_frames) {
+    when kind(exposure) != "list" or size(exposure) != 4 {
+        yield false
+    }
+    when exposure[0] != "dind.exposure.v1" or not dind_integer_between(exposure[1], 0, total_frames) {
+        yield false
+    }
+    when not dind_non_empty_text(exposure[2], 128) or not dind_integer_between(exposure[3], 1, 10000) {
+        yield false
+    }
+    yield exposure[1] + exposure[3] <= total_frames
+}
+
+export craft dind_exposure_sheet_valid(exposures, total_frames) {
+    when kind(exposures) != "list" or not dind_integer_between(total_frames, 1, 10000000) {
+        yield false
+    }
+    vary previous_end := 0
+    each exposure in exposures {
+        when not dind_exposure_valid(exposure, total_frames) {
+            yield false
+        }
+        when exposure[1] < previous_end {
+            yield false
+        }
+        change previous_end := exposure[1] + exposure[3]
+    }
+    yield true
+}
+
+export craft dind_keyframe_valid(keyframe, sequence) {
+    when kind(keyframe) != "list" or size(keyframe) != 5 or not timeline["dind_sequence_valid"](sequence) {
+        yield false
+    }
+    when keyframe[0] != "dind.keyframe.v1" or not timeline["dind_frame_valid"](keyframe[1], sequence) {
+        yield false
+    }
+    when keyframe[2] != "translate_x" and keyframe[2] != "translate_y" and keyframe[2] != "scale_x" and keyframe[2] != "scale_y" and keyframe[2] != "rotation" and keyframe[2] != "opacity" and keyframe[2] != "camera_x" and keyframe[2] != "camera_y" and keyframe[2] != "camera_zoom" {
+        yield false
+    }
+    when kind(keyframe[3]) != "number" {
+        yield false
+    }
+    when keyframe[2] == "opacity" and (keyframe[3] < 0 or keyframe[3] > 1) {
+        yield false
+    }
+    when (keyframe[2] == "scale_x" or keyframe[2] == "scale_y" or keyframe[2] == "camera_zoom") and keyframe[3] < 0 {
+        yield false
+    }
+    when keyframe[4] != "hold" and keyframe[4] != "step" and keyframe[4] != "linear" and keyframe[4] != "bezier" {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_keyframes_valid(keyframes, sequence) {
+    when kind(keyframes) != "list" or size(keyframes) > 1000000 {
+        yield false
+    }
+    each keyframe in keyframes {
+        when not dind_keyframe_valid(keyframe, sequence) {
+            yield false
+        }
+    }
+    vary duplicate := false
+    each candidate in keyframes {
+        vary matches := 0
+        each other in keyframes {
+            when other[1] == candidate[1] and other[2] == candidate[2] {
+                change matches := matches + 1
+            }
+        }
+        when matches > 1 {
+            change duplicate := true
+        }
+    }
+    yield not duplicate
+}
+
+export craft dind_storyboard_panel_valid(panel, shots, sequence) {
+    when kind(panel) != "list" or size(panel) != 8 or kind(shots) != "list" {
+        yield false
+    }
+    when panel[0] != "dind.storyboard-panel.v1" or not dind_non_empty_text(panel[1], 96) or not dind_non_empty_text(panel[2], 96) {
+        yield false
+    }
+    when not timeline["dind_frame_valid"](panel[3], sequence) or not dind_non_empty_text(panel[4], 2048) {
+        yield false
+    }
+    when panel[5] != "wide" and panel[5] != "medium" and panel[5] != "close-up" and panel[5] != "extreme-close-up" and panel[5] != "insert" {
+        yield false
+    }
+    when kind(panel[6]) != "text" or size(panel[6]) > 128 or not dind_integer_between(panel[7], 0, 1000000) {
+        yield false
+    }
+    vary shot_found := false
+    each shot in shots {
+        when shot[1] == panel[2] and panel[3] >= shot[3] and panel[3] < shot[4] {
+            change shot_found := true
+        }
+    }
+    yield shot_found
+}
+
+export craft dind_storyboard_panel_id(panel) {
+    yield panel[1]
+}
+
+export craft dind_storyboard_panels_valid(panels, shots, sequence) {
+    when kind(panels) != "list" or size(panels) > 1000000 or not dind_shots_valid(shots, sequence) {
+        yield false
+    }
+    each panel in panels {
+        when not dind_storyboard_panel_valid(panel, shots, sequence) {
+            yield false
+        }
+    }
+    make ids := panels :: map(dind_storyboard_panel_id)
+    yield size(ids) == size(ids :: unique())
+}
+
+export craft dind_animation_timing_gate(exposures, keyframes, sequence) {
+    when not timeline["dind_sequence_valid"](sequence) {
+        yield "deny-invalid-sequence"
+    }
+    when not dind_exposure_sheet_valid(exposures, sequence[6]) {
+        yield "deny-invalid-exposure-sheet"
+    }
+    when not dind_keyframes_valid(keyframes, sequence) {
+        yield "deny-invalid-keyframes"
+    }
+    yield "pass-timing-contract-only"
+}

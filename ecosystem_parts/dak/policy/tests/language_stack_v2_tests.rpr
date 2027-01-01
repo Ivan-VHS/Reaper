@@ -1,0 +1,52 @@
+# Duck language routing v2 regression tests.
+
+import "policy/specs/runtime/language_stack_v2.rpr" as stack
+
+assert(stack["language_role"]("reaper")[1]["role"] == "system_policy", "Reaper owns OS policy")
+assert(stack["language_role"]("pytyliki")[1]["role"] == "native_mechanism", "Pytyliki owns native mechanisms")
+assert(stack["language_role"]("c11")[1]["role"] == "abi_implementation_anchor", "C11 anchors the C ABI")
+assert(stack["language_role"]("rust")[1]["role"] == "qualified_safe_adapter", "Rust is an optional qualified adapter")
+assert(stack["language_role"]("x86_64-asm")[1]["role"] == "architecture_primitive", "Assembly stays architecture-specific")
+assert(stack["language_role"]("zig")[1]["role"] == "experimental_freestanding_backend", "Zig stays experimental until qualified")
+assert(stack["language_role"]("ada")[1]["role"] == "safety_contract_adapter", "Ada stays a qualified safety adapter")
+assert(stack["language_role"]("spark")[1]["role"] == "formal_verification_adapter", "SPARK requires proof evidence")
+
+assert(stack["route"]("reaper", "system_policy", true)[0] == "ALLOW", "Reaper routes to system policy")
+assert(stack["route"]("reaper", "native_mechanism", true)[0] == "DENY", "Reaper cannot replace native mechanisms")
+assert(stack["route"]("pytyliki", "native_mechanism", false)[0] == "BLOCKED", "unqualified native mechanisms are blocked")
+assert(stack["route"]("pytyliki", "native_mechanism", true)[0] == "ALLOW", "qualified Pytyliki mechanism may bind")
+assert(stack["route"]("c11", "abi_contract", true)[0] == "ALLOW", "C11 owns stable ABI implementation")
+assert(stack["route"]("rust", "safe_adapter", false)[0] == "BLOCKED", "unverified Rust adapter is blocked")
+assert(stack["route"]("rust", "safe_adapter", true)[0] == "ALLOW", "qualified Rust adapter may bind")
+assert(stack["route"]("x86_64-asm", "x86_64_arch_primitive", false)[0] == "BLOCKED", "unverified assembly is blocked")
+assert(stack["route"]("x86_64-asm", "x86_64_arch_primitive", true)[0] == "ALLOW", "verified architecture assembly may bind")
+assert(stack["route"]("zig", "qualified_native_adapter", false)[0] == "BLOCKED", "unqualified Zig backend is blocked")
+assert(stack["route"]("zig", "qualified_native_adapter", true)[0] == "ALLOW", "qualified Zig backend may bind")
+assert(stack["route"]("ada", "qualified_safety_component", false)[0] == "BLOCKED", "unqualified Ada adapter is blocked")
+assert(stack["route"]("spark", "verified_contract_evidence", false)[0] == "BLOCKED", "unproven SPARK adapter is blocked")
+assert(stack["route"]("cpp17", "host_ui", true)[0] == "ALLOW", "C++ host UI remains user-mode")
+assert(stack["route"]("python", "host_tooling", true)[0] == "ALLOW", "Python remains host tooling")
+assert(stack["route"]("csharp", "legacy_host_interop", false)[0] == "BLOCKED", "legacy managed interop is explicit")
+assert(stack["route"]("csharp", "kernel", true)[0] == "DENY", "managed code never becomes kernel code")
+assert(stack["route"]("unknown", "kernel", true)[0] == "ERR", "unknown languages fail closed")
+
+assert(stack["language_role"]("typescript")[1]["role"] == "host_ui_glue", "TypeScript is host UI glue")
+assert(stack["language_role"]("qml")[1]["role"] == "declarative_ui", "QML is declarative UI")
+assert(stack["language_role"]("lua")[1]["role"] == "sandboxed_gui_script", "Lua is sandboxed scripting")
+assert(stack["language_role"]("odin")[1]["role"] == "qualified_native_userland", "Odin is target-qualified userland")
+assert(stack["language_role"]("dart")[1]["role"] == "animation_userland", "Dart is an animation adapter")
+assert(stack["language_role"]("glsl")[1]["role"] == "shader_artifact", "GLSL is a shader artifact")
+assert(stack["route"]("typescript", "desktop_shell_ui_glue", false)[0] == "BLOCKED", "TypeScript needs host binding qualification")
+assert(stack["route"]("typescript", "desktop_shell_ui_glue", true)[0] == "ALLOW", "qualified TypeScript UI glue may bind")
+assert(stack["route"]("qml", "qt_quick_declarative_view", false)[0] == "BLOCKED", "QML needs a qualified host")
+assert(stack["route"]("qml", "qt_quick_declarative_view", true)[0] == "ALLOW", "qualified QML may bind")
+assert(stack["route"]("lua", "gui_extension_script", false)[0] == "BLOCKED", "Lua requires sandbox qualification")
+assert(stack["route"]("lua", "gui_extension_script", true)[0] == "ALLOW", "qualified Lua sandbox may bind")
+assert(stack["route"]("odin", "graphics_or_game_runtime_adapter", false)[0] == "BLOCKED", "Odin requires target qualification")
+assert(stack["route"]("dart", "animation_or_tooling_adapter", true)[0] == "ALLOW", "qualified Dart adapter may bind")
+assert(stack["route"]("glsl", "compiled_shader_artifact", false)[0] == "BLOCKED", "GLSL requires GPU profile validation")
+assert(stack["route"]("glsl", "kernel", true)[0] == "DENY", "GLSL shader source cannot become kernel code")
+
+assert(stack["may_issue_kernel_privilege"]("pytyliki", true) == false, "language identity never grants kernel authority")
+
+emit "DUCK_LANGUAGE_STACK_V2:PASS"

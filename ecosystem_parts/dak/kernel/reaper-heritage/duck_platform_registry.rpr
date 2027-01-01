@@ -1,0 +1,130 @@
+# Duck Platform Foundations — domain registry and request policy.
+#
+# This module gives Reaper one versioned description of the OS surface.
+# It is not a driver, syscall dispatcher, kernel implementation or game engine.
+# Privileged effects remain owned by native Duck providers and DABI64.
+
+export make DUCK_PLATFORM_SCHEMA := "duck.platform-foundations.v1"
+export make DUCK_PLATFORM_ABI := 1
+export make DUCK_PLATFORM_DOMAIN_LIMIT := 24
+export make DUCK_PLATFORM_MAX_ARGUMENT_BYTES := 65536
+export make DUCK_PLATFORM_MAX_COUNTER := 4503599627370495
+
+# [domain id, title, required read capability, owning layer, maturity, coverage]
+# Only boot, physical-memory accounting and firewall policy have bounded native
+# provider evidence in the current tree. Other rows are contract surfaces.
+export make DUCK_PLATFORM_DOMAINS := [
+    ["boot", "Boot and firmware", "system.boot.read", "DuckBoot", "native-provider-evidence", "BIOS, UEFI, bootloader, init, handoff, initramfs, GPT, MBR, EFI partition, Secure Boot, recovery boot"],
+    ["kernel", "Kernel and hardware abstraction", "system.kernel.read", "DuckKernel", "contract-only", "monolithic, microkernel and hybrid design boundaries, exokernel review, HAL, ring 0, ring 3, kernel space, user space, syscalls, ABI, IRQ, APIC, preemption, locks, timers"],
+    ["memory", "Physical and virtual memory", "system.memory.read", "DuckKernel", "native-provider-evidence", "frame allocator, virtual memory, paging, swap, OOM policy, page cache, slab and buddy allocators, NUMA, cache lines, DMA buffers, ECC"],
+    ["process", "Processes and scheduling", "system.process.read", "DuckKernel", "contract-only", "processes, threads, scheduler, priorities, context switches, affinity, isolation, signals, IPC, pipes, shared memory, cgroups, namespaces, file descriptors"],
+    ["services", "System services and applications", "system.services.read", "Service Yard", "native-provider-evidence", "daemons, service manager, init dependencies, system applications, app lifecycle, IPC brokers, notifications, settings, network, package and recovery services"],
+    ["filesystem", "VFS and storage", "system.filesystem.read", "Duck VFS", "contract-only", "VFS, mounts, ext4, NTFS, FAT32, exFAT, Btrfs, ZFS, snapshots, checksums, TRIM, NVMe, SATA, RAID, SMART, encryption, rollback"],
+    ["configuration", "System configuration and registry", "system.configuration.read", "Settings Service", "native-provider-evidence", "system registry, versioned settings, INI, JSON, TOML, profiles, defaults, policy inheritance, atomic writes, configuration rollback"],
+    ["device", "Device fabric and drivers", "system.device.read", "Device Fabric", "contract-only", "PCIe, PnP, hotplug, DMA, IRQ, USB, HID, GPU, Wi-Fi, Bluetooth, ACPI, SPI, I2C, GPIO, UART, signed drivers, firmware"],
+    ["graphics", "Graphics and display", "system.graphics.read", "Mora and graphics adapters", "contract-only", "native rendering, Mesa, Vulkan, DirectX, OpenGL, Metal adapters, WDDM boundary, Wayland, X11, compositor, window manager, display modes, HDR, ICC"],
+    ["desktop", "Mora desktop and UI", "system.desktop.read", "Mora", "contract-only", "native widgets, Win32/Cocoa/GTK/Qt adapters, system fonts, DPI, themes, windows, task manager, dock, tray, notifications, clipboard, file associations"],
+    ["network", "Network and firewall policy", "system.network.read", "Duck network services", "native-provider-evidence", "TCP/IP, sockets, DNS, routes, firewall rules, NAT, VPN, nftables and WFP boundaries, Wi-Fi, Bluetooth, eBPF policy"],
+    ["security", "Security and capability control", "system.security.read", "Capability Ledger", "contract-only", "capabilities, RBAC, default-deny, sandbox, isolation, TPM, LUKS, BitLocker boundary, driver signing, certificates, ASLR, KASLR, NX, DEP, Spectre and Meltdown mitigations"],
+    ["compatibility", "Compatibility and virtualization boundary", "system.compatibility.read", "DuckBridge", "contract-only", "Wine, Proton, DXVK, instruction translation, emulation, hypervisors, virtual machines, containers, namespaces, cgroups, foreign ABI adapters"],
+    ["gaming", "Game runtime and services", "system.gaming.read", "DuckBridge and game services", "contract-only", "game loop, tick rate, physics, collisions, raycasts, animation, AI bots, netcode, anti-cheat boundary, saves, replays, matchmaking, launchers, overlays"],
+    ["rendering", "Real-time rendering pipeline", "system.rendering.read", "Graphics runtime", "contract-only", "frame pacing, V-Sync, adaptive sync, shader and PSO cache, ray tracing, path tracing, DLSS, FSR, XeSS, LOD, culling, upscaling, frame generation"],
+    ["audio", "Audio and haptics", "system.audio.read", "Audio service boundary", "contract-only", "ALSA, PipeWire, PulseAudio, WASAPI and CoreAudio adapters, MIDI, mixing, buffer latency, device routing, vibration, triggers, haptic feedback"],
+    ["input", "Input and controller fabric", "system.input.read", "Device Fabric", "contract-only", "keyboard, mouse, HID, XInput, gamepads, polling, deadzones, profiles, key bindings, gestures, focus, controller vibration, hotplug"],
+    ["power", "Power and thermal control", "system.power.read", "Power service boundary", "contract-only", "ACPI, DVFS, C-states, P-states, frequency scaling, throttling, thermals, battery health, sleep, hibernate, cold boot, warm boot"],
+    ["observability", "Diagnostics and telemetry", "system.observability.read", "System Monitor", "contract-only", "dmesg, event journal, logs, tracing, strace and ETW boundaries, profilers, memory dumps, crash dumps, kernel panic, watchdog, health metrics"],
+    ["packages", "Packages, updates and recovery", "system.packages.read", "Package Manager", "contract-only", "package repositories, signatures, update transactions, snapshots, rollback, atomic updates, A/B slots, recovery console, bootable media"],
+    ["virtualization", "Isolation and virtualization", "system.virtualization.read", "DuckBridge and kernel boundary", "contract-only", "hypervisor, VMs, vCPU, emulation, containers, process namespaces, cgroups, sandbox isolation, resource limits"],
+    ["toolchain", "Compiler, linker and object formats", "system.toolchain.read", "Reaper and native toolchain", "contract-only", "Reaper, direct compilation, machine code, ELF, PE, Mach-O, DLL, SO, dylib, linking, LTO, cross-compilation, SIMD, AVX, NEON"],
+    ["accessibility", "Localization and accessibility", "system.accessibility.read", "Mora", "contract-only", "locales, keyboard layouts, IME, Unicode, screen reader, magnifier, high contrast, captions, speech input, text to speech, scalable UI"],
+    ["realtime", "Real-time and deterministic execution", "system.realtime.read", "DuckKernel", "contract-only", "RTOS boundary, deterministic scheduling, deadlines, high-resolution timers, jitter, watchdog, bounded critical sections, interrupt latency"]
+]
+
+export craft duck_platform_domain_count() {
+    yield size(DUCK_PLATFORM_DOMAINS)
+}
+
+export craft duck_platform_domain_record_valid(record) {
+    when kind(record) != "list" or size(record) != 6 { yield false }
+    when kind(record[0]) != "text" or size(record[0]) == 0 or size(record[0]) > 32 { yield false }
+    when kind(record[1]) != "text" or size(record[1]) == 0 or size(record[1]) > 96 { yield false }
+    when kind(record[2]) != "text" or size(record[2]) < 12 or size(record[2]) > 96 { yield false }
+    when kind(record[3]) != "text" or size(record[3]) == 0 or size(record[3]) > 96 { yield false }
+    when record[4] != "contract-only" and record[4] != "native-provider-evidence" { yield false }
+    when kind(record[5]) != "text" or size(record[5]) < 24 or size(record[5]) > 512 { yield false }
+    yield true
+}
+
+export craft duck_platform_catalog_valid() {
+    when size(DUCK_PLATFORM_DOMAINS) != DUCK_PLATFORM_DOMAIN_LIMIT { yield false }
+    vary outer := 0
+    each record in DUCK_PLATFORM_DOMAINS {
+        when not duck_platform_domain_record_valid(record) { yield false }
+        vary inner := outer + 1
+        loop while inner < size(DUCK_PLATFORM_DOMAINS) {
+            when DUCK_PLATFORM_DOMAINS[inner][0] == record[0] { yield false }
+            when DUCK_PLATFORM_DOMAINS[inner][2] == record[2] { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+export craft duck_platform_domain_find(domain_id) {
+    when kind(domain_id) != "text" or size(domain_id) == 0 {
+        yield ["ERR", "invalid-domain-id"]
+    }
+    each record in DUCK_PLATFORM_DOMAINS {
+        when record[0] == domain_id { yield ["OK", record] }
+    }
+    yield ["ERR", "domain-not-found"]
+}
+
+export craft duck_platform_domain_count_by_maturity(maturity) {
+    when kind(maturity) != "text" { yield 0 }
+    vary count := 0
+    each record in DUCK_PLATFORM_DOMAINS {
+        when record[4] == maturity { change count := count + 1 }
+    }
+    yield count
+}
+
+export craft duck_platform_capability_present(grants, required) {
+    when kind(grants) != "list" or kind(required) != "text" { yield false }
+    each grant in grants {
+        when grant == required { yield true }
+    }
+    yield false
+}
+
+# Admission returns a bounded request envelope only. The DABI64 dispatcher
+# must independently derive caller identity and enforce capability authority.
+export craft duck_platform_request_admit(domain_id, caller_grants, request_id, sequence, argument_bytes) {
+    make located := duck_platform_domain_find(domain_id)
+    when located[0] != "OK" { yield located }
+    when kind(caller_grants) != "list" { yield ["DENY", "invalid-capability-set"] }
+    when kind(request_id) != "number" or request_id % 1 != 0 or request_id < 1 or request_id > 4294967295 {
+        yield ["DENY", "invalid-request-id"]
+    }
+    when kind(sequence) != "number" or sequence % 1 != 0 or sequence < 1 or sequence > 4294967295 {
+        yield ["DENY", "invalid-sequence"]
+    }
+    when kind(argument_bytes) != "number" or argument_bytes % 1 != 0 or argument_bytes < 0 or argument_bytes > DUCK_PLATFORM_MAX_ARGUMENT_BYTES {
+        yield ["DENY", "argument-budget-exceeded"]
+    }
+    make domain := located[1]
+    when not duck_platform_capability_present(caller_grants, domain[2]) {
+        yield ["DENY", "required-capability-missing", domain[2]]
+    }
+    yield ["native-adapter-required", [
+        DUCK_PLATFORM_SCHEMA,
+        DUCK_PLATFORM_ABI,
+        domain[0],
+        domain[2],
+        domain[3],
+        request_id,
+        sequence,
+        argument_bytes
+    ]]
+}

@@ -1,0 +1,224 @@
+# DIND v1 conformance fixture — run with the Reaper reference runtime.
+import "../src/dind/studio.rpr" as dind
+import "../src/dind/timebase.rpr" as timebase
+import "../src/dind/project.rpr" as project_model
+import "../src/dind/animation.rpr" as animation
+import "../src/dind/compositor.rpr" as compositor
+import "../src/dind/render.rpr" as render
+import "../src/dind/pipeline.rpr" as pipeline
+
+# Rational timebase: NTSC-derived rates remain rational, not rounded floats.
+assert(timebase["dind_frame_rate_valid"](24, 1), "24 fps must be valid")
+assert(timebase["dind_frame_rate_valid"](24000, 1001), "24000/1001 fps must be valid")
+assert(not timebase["dind_frame_rate_valid"](0, 1), "zero numerator must be rejected")
+make one_second := timebase["dind_milliseconds_to_frames"](1000, 24000, 1001)
+assert(one_second[0] and one_second[1] == 23, "milliseconds convert with integer floor semantics")
+make frame_clock := timebase["dind_frames_to_milliseconds"](24, 24000, 1001)
+assert(frame_clock[0] and frame_clock[1] == 1001, "frame duration uses exact rational arithmetic")
+assert(timebase["dind_same_rate"](24000, 1001, 48000, 2002), "equivalent rational rates compare equal")
+
+# New project and a bounded video track.
+make empty_project := dind["new_project"]("film-demo", "DIND Feature Film", 24, 1, 3840, 2160, 240)
+assert(dind["validate_project"](empty_project), "empty project manifest is valid")
+make asset := {
+    id: "asset01",
+    media_type: "video",
+    uri: "media/shot001.mov",
+    duration_frames: 240
+}
+make clip := {
+    id: "clip01",
+    asset_id: "asset01",
+    start_frame: 0,
+    source_in: 0,
+    source_out: 120
+}
+make video_track := {
+    id: "video01",
+    kind: "video",
+    name: "Picture",
+    clips: [clip]
+}
+make project := {
+    schema: "dind.project.v1",
+    version: 1,
+    id: "film-demo",
+    name: "DIND Feature Film",
+    fps_num: 24,
+    fps_den: 1,
+    width: 3840,
+    height: 2160,
+    duration_frames: 240,
+    color_space: "rec709",
+    assets: [asset],
+    tracks: [video_track]
+}
+assert(project_model["dind_project_valid"](project), "valid media, clip and track graph is accepted")
+make summary := dind["summarize_project"](project)
+assert(summary.valid and summary.assets == 1 and summary.tracks == 1 and summary.clips == 1, "project summary counts its content")
+
+make overlap_clip := {
+    id: "clip02",
+    asset_id: "asset01",
+    start_frame: 60,
+    source_in: 120,
+    source_out: 180
+}
+make overlap_track := {
+    id: "video01",
+    kind: "video",
+    name: "Picture",
+    clips: [clip, overlap_clip]
+}
+make overlap_project := {
+    schema: "dind.project.v1",
+    version: 1,
+    id: "film-demo",
+    name: "DIND Feature Film",
+    fps_num: 24,
+    fps_den: 1,
+    width: 3840,
+    height: 2160,
+    duration_frames: 240,
+    color_space: "rec709",
+    assets: [asset],
+    tracks: [overlap_track]
+}
+assert(not project_model["dind_project_valid"](overlap_project), "overlapping clips on one track are rejected")
+make missing_asset_clip := {
+    id: "clip03",
+    asset_id: "missing01",
+    start_frame: 0,
+    source_in: 0,
+    source_out: 24
+}
+assert(not project_model["dind_clip_valid"](missing_asset_clip, 240, [asset]), "clip references must resolve to known media")
+
+# Exposure sheets and keyframe tracks.
+make exposure_sheet := {
+    schema: "dind.exposure-sheet.v1",
+    version: 1,
+    scene_id: "scene01",
+    exposures: [
+        {drawing_id: "A001", layer: "character", frame_in: 0, frame_out: 12},
+        {drawing_id: "A002", layer: "character", frame_in: 12, frame_out: 24},
+        {drawing_id: "BG001", layer: "background", frame_in: 0, frame_out: 24}
+    ]
+}
+assert(dind["validate_exposure_sheet"](exposure_sheet, 240), "non-overlapping exposure rows are valid")
+make overlapping_sheet := {
+    schema: "dind.exposure-sheet.v1",
+    version: 1,
+    scene_id: "scene01",
+    exposures: [
+        {drawing_id: "A001", layer: "character", frame_in: 0, frame_out: 12},
+        {drawing_id: "A002", layer: "character", frame_in: 10, frame_out: 20}
+    ]
+}
+assert(not animation["dind_exposure_sheet_valid"](overlapping_sheet, 240), "overlapping exposures on one layer are rejected")
+make keyframe_track := {
+    id: "camera-x",
+    property: "position",
+    keyframes: [
+        {frame: 0, value: [0, 0, 0], interpolation: "linear"},
+        {frame: 12, value: [12, 2, 0], interpolation: "bezier"}
+    ]
+}
+assert(dind["validate_keyframe_track"](keyframe_track, 240), "ordered vector keyframes are valid")
+make bad_keyframe_track := {
+    id: "camera-x",
+    property: "position",
+    keyframes: [
+        {frame: 12, value: [12, 2, 0], interpolation: "linear"},
+        {frame: 12, value: [20, 0, 0], interpolation: "hold"}
+    ]
+}
+assert(not animation["dind_keyframe_track_valid"](bad_keyframe_track, 240), "duplicate keyframe times are rejected")
+
+# A compositing graph must be ordered topologically and contain one output.
+make comp_graph := {
+    schema: "dind.composite-graph.v1",
+    version: 1,
+    nodes: [
+        {id: "source", kind: "source", params: {}},
+        {id: "grade", kind: "grade", params: {space: "acescct"}},
+        {id: "output", kind: "output", params: {}}
+    ],
+    edges: [["source", "grade"], ["grade", "output"]]
+}
+assert(dind["validate_composite_graph"](comp_graph), "ordered source-grade-output graph is valid")
+make reversed_graph := {
+    schema: "dind.composite-graph.v1",
+    version: 1,
+    nodes: [
+        {id: "source", kind: "source", params: {}},
+        {id: "grade", kind: "grade", params: {}},
+        {id: "output", kind: "output", params: {}}
+    ],
+    edges: [["output", "source"]]
+}
+assert(not compositor["dind_composite_graph_valid"](reversed_graph), "backward dependency that can form a cycle is rejected")
+
+# Render planning proves readiness only; it does not encode or render frames.
+make profile := {
+    id: "master-4k-prores",
+    width: 3840,
+    height: 2160,
+    fps_num: 24,
+    fps_den: 1,
+    codec: "prores_4444",
+    container: "mov",
+    color_space: "acescct",
+    bit_depth: 12,
+    alpha: true,
+    include_audio: true,
+    requires_gpu: false
+}
+assert(render["dind_render_profile_valid"](profile), "valid 4K ProRes 4444 master profile is accepted")
+make absent_backend := dind["create_render_plan"](project, profile, {}, false)
+assert(absent_backend.status == "blocked_backend_unavailable", "missing render backends block dispatch")
+make backend := {
+    video_encoder: true,
+    image_sequence_encoder: false,
+    color_management: true,
+    audio_mixer: true,
+    gpu_compositor: false
+}
+make awaiting := dind["create_render_plan"](project, profile, backend, false)
+assert(awaiting.status == "awaiting_confirmation" and not awaiting.executed, "render plan requires confirmation and never claims execution")
+make planned := dind["create_render_plan"](project, profile, backend, true)
+assert(planned.status == "ready_for_host_dispatch" and not planned.executed, "available capabilities produce a host-dispatch plan only")
+
+# Task lifecycle and delivery quality gate.
+make task := {id: "task01", title: "Clean animation keys", state: "backlog", revision: 0}
+make accepted_transition := dind["transition_task"](task, "ready")
+assert(accepted_transition.accepted and accepted_transition.next_revision == 1, "valid task transition advances the planned revision")
+make denied_transition := pipeline["dind_task_transition"](task, "done")
+assert(not denied_transition.accepted, "illegal task state transition is denied")
+
+make complete_checks := {
+    picture_locked: true,
+    animation_qc: true,
+    compositing_qc: true,
+    color_qc: true,
+    audio_qc: true,
+    subtitles_qc: true,
+    media_online: true,
+    producer_approval: true
+}
+make delivery := dind["delivery_preflight"](complete_checks)
+assert(delivery.ready and not delivery.dispatch, "complete delivery checklist passes without auto-dispatch")
+make incomplete_checks := {
+    picture_locked: true,
+    animation_qc: true,
+    compositing_qc: true,
+    color_qc: true,
+    audio_qc: false,
+    subtitles_qc: true,
+    media_online: true,
+    producer_approval: true
+}
+make incomplete_delivery := dind["delivery_preflight"](incomplete_checks)
+assert(not incomplete_delivery.ready and contains(incomplete_delivery.missing, "audio_qc"), "failed audio QC blocks delivery")
+
+emit "DIND_REAPER_STUDIO_V1:PASS"

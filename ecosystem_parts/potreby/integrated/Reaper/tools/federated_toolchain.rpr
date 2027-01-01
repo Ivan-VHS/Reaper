@@ -1,0 +1,276 @@
+# Converted from Python: integrated/Reaper/tools/federated_toolchain.py
+# Target language: Reaper (.rpr)
+
+# Bounded federation runner for the Reaper, Pytyliki and OPlague toolchains.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import concurrent.futures
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "vhs.federation.report.v1"
+make MANIFEST_SCHEMA := "vhs.component-toolchain.v1"
+make PROJECTS := ["reaper", "pytyliki", "oplague"]
+make ROOT_MARKERS := {"reaper": ["pyproject.toml", "reaper/__init__.py"], "pytyliki": ["CMakeLists.txt", "src/processor.c"], "oplague": ["Cargo.toml", "crates/oplague-core/Cargo.toml"]}
+# class ToolchainError(Exception)
+# A configuration or workspace error.
+craft inside(path, root) {
+    # py-try
+    make _ := path["resolve"]()["relative_to"](root["resolve"]())
+    yield true
+    # py-except ValueError
+    yield false
+}
+
+craft find_workspace(explicit, env_name, fallback) {
+    make candidate := (explicit or os["environ"]["get"](env_name))
+    if candidate {
+        yield Path(candidate)["expanduser"]()["resolve"]()
+    }
+    yield pick(((fallback != nothing) and fallback["exists"]()), fallback["resolve"](), nothing)
+}
+
+craft validate_root(project_id, root) {
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ToolchainError(f'{project_id}: workspace does not exist: {root}')
+    }
+    make missing := "[marker for marker in ROOT_MARKERS[project_id] if not (root / marker).exists()]"
+    if missing {
+        # py-stmt: raise ToolchainError(f"{project_id}: invalid repository root; missing: {', '.join(missing)}")
+    }
+}
+
+craft load_manifest(project_id, root) {
+    make path := ((root / ".vhs") / "toolchain.json")
+    if (not path["is_file"]()) {
+        # py-stmt: raise ToolchainError(f'{project_id}: manifest not found: {path}')
+    }
+    # py-try
+    make manifest := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ToolchainError(f'{project_id}: cannot read manifest: {exc}') from exc
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != MANIFEST_SCHEMA)) {
+        # py-stmt: raise ToolchainError(f'{project_id}: unsupported manifest schema')
+    }
+    if (manifest["get"]("id") != project_id) {
+        # py-stmt: raise ToolchainError(f'{project_id}: manifest id mismatch')
+    }
+    make stages := manifest["get"]("stages")
+    if ((not isinstance(stages, list)) or (not stages)) {
+        # py-stmt: raise ToolchainError(f'{project_id}: at least one stage is required')
+    }
+    make seen := set()
+    each stage in stages {
+        if (not isinstance(stage, dict)) {
+            # py-stmt: raise ToolchainError(f'{project_id}: each stage must be an object')
+        }
+        # py-assign: stage_id, argv = (stage.get('id'), stage.get('argv'))
+        vary _tmp_assign := [stage["get"]("id"), stage["get"]("argv")]
+        make stage_id := _tmp_assign[0]
+        make argv := _tmp_assign[1]
+        if ((not isinstance(stage_id, str)) or (not stage_id) or (stage_id in seen)) {
+            # py-stmt: raise ToolchainError(f'{project_id}: stage ids must be unique and non-empty')
+        }
+        make _ := seen["add"](stage_id)
+        if ((not isinstance(argv, list)) or (not argv) or (not all("(isinstance(item, str) and item for item in argv)"))) {
+            # py-stmt: raise ToolchainError(f'{project_id}/{stage_id}: argv must be a non-empty string array')
+        }
+        make dependencies := stage["get"]("depends_on", [])
+        if ((not isinstance(dependencies, list)) or (not all("(isinstance(item, str) for item in dependencies)"))) {
+            # py-stmt: raise ToolchainError(f'{project_id}/{stage_id}: depends_on must be an array')
+        }
+        if (stage_id in dependencies) {
+            # py-stmt: raise ToolchainError(f'{project_id}/{stage_id}: self-dependency is invalid')
+        }
+    }
+    each stage in stages {
+        make unknown := (set(stage["get"]("depends_on", [])) - seen)
+        if unknown {
+            # py-stmt: raise ToolchainError(f"{project_id}/{stage['id']}: unknown dependencies: {', '.join(sorted(unknown))}")
+        }
+    }
+    yield manifest
+}
+
+craft expand_argv(argv, root, python) {
+    make values := {"root": str(root), "python": python, "build_dir": str(((root / "build") / "vhs-toolchain"))}
+    make result := []
+    each item in argv {
+        # py-try
+        make _ := result["append"](item["format_map"](values))
+        # py-except KeyError
+        # py-stmt: raise ToolchainError(f'unknown command placeholder: {exc.args[0]}') from exc
+    }
+    yield result
+}
+
+craft resolve_cwd(stage, root) {
+    make relative := stage["get"]("cwd", ".")
+    if (not isinstance(relative, str)) {
+        # py-stmt: raise ToolchainError('stage cwd must be a relative path')
+    }
+    make candidate := (root / relative)["resolve"]()
+    if (not inside(candidate, root)) {
+        # py-stmt: raise ToolchainError(f'stage cwd escapes repository root: {relative}')
+    }
+    if (not candidate["is_dir"]()) {
+        # py-stmt: raise ToolchainError(f'stage cwd does not exist: {candidate}')
+    }
+    yield candidate
+}
+
+craft tail_output(stdout, stderr, limit) {
+    make combined := ""["join"]([(stdout or ""), pick((stdout and stderr), "\n", ""), (stderr or "")])
+    yield pick((len(combined) <= limit), combined, ("…[truncated]…\n" + combined[slice_range((-limit), nothing)]))
+}
+
+craft run_stage(project_id, stage, root, python, timeout_cap, dry_run, prior) {
+    make stage_id := stage["id"]
+    make blocked := "[dep for dep in stage.get('depends_on', []) if prior.get(dep, {}).get('status') not in ('passed', 'planned')]"
+    if blocked {
+        yield {"id": stage_id, "status": "skipped", "reason": "dependency not passed: " ++ text(", "["join"](blocked)), "duration_seconds": 0.0}
+    }
+    make argv := expand_argv(stage["argv"], root, python)
+    make cwd := resolve_cwd(stage, root)
+    vary timeout := int(stage["get"]("timeout_seconds", 600))
+    if (timeout <= 0) {
+        # py-stmt: raise ToolchainError(f'{project_id}/{stage_id}: timeout must be positive')
+    }
+    change timeout := min(timeout, timeout_cap)
+    make record := {"id": stage_id, "command": argv, "cwd": str(cwd), "timeout_seconds": timeout}
+    if dry_run {
+        make _ := record["update"]("planned", 0.0)
+        yield record
+    }
+    make executable := argv[0]
+    make available := pick(((os["path"]["sep"] in executable) or (os["path"]["altsep"] and (os["path"]["altsep"] in executable))), Path(executable)["is_file"](), shutil["which"](executable))
+    if (not available) {
+        make _ := record["update"]("failed", 127, 0.0, "Required executable not found: " ++ text(executable))
+        yield record
+    }
+    make environment := os["environ"]["copy"]()
+    make configured_env := stage["get"]("env", {})
+    if ((not isinstance(configured_env, dict)) or (not all("(isinstance(key, str) and isinstance(value, str) for key, value in configured_env.items())"))) {
+        # py-stmt: raise ToolchainError(f'{project_id}/{stage_id}: env must be string-to-string')
+    }
+    make _ := environment["update"](configured_env)
+    make started := time["perf_counter"]()
+    # py-try
+    make completed := subprocess["run"](argv, cwd, environment, true, "utf-8", "replace", subprocess["PIPE"], subprocess["PIPE"], timeout, false, false)
+    make _ := record["update"](pick((completed["returncode"] == 0), "passed", "failed"), completed["returncode"], round((time["perf_counter"]() - started), 3), tail_output(completed["stdout"], completed["stderr"]))
+    # py-except subprocess.TimeoutExpired
+    make stdout := pick(isinstance(exc["stdout"], bytes), exc["stdout"]["decode"]("utf-8", "replace"), (exc["stdout"] or ""))
+    make stderr := pick(isinstance(exc["stderr"], bytes), exc["stderr"]["decode"]("utf-8", "replace"), (exc["stderr"] or ""))
+    make _ := record["update"]("failed", 124, round((time["perf_counter"]() - started), 3), tail_output(stdout, stderr), "timed out after " ++ text(timeout) ++ "s")
+    # py-except OSError
+    make _ := record["update"]("failed", 126, round((time["perf_counter"]() - started), 3), str(exc))
+    yield record
+}
+
+craft run_project(project_id, root, python, timeout_cap, dry_run) {
+    make started := time["perf_counter"]()
+    # py-try
+    make _ := validate_root(project_id, root)
+    make manifest := load_manifest(project_id, root)
+    make results := []
+    make prior := {}
+    each stage in manifest["stages"] {
+        make item := run_stage(project_id, stage, root, python, timeout_cap, dry_run, prior)
+        make _ := results["append"](item)
+        # py-assign: prior[item['id']] = item
+        vary _tmp_assign := item
+    }
+    make statuses := "{item['status'] for item in results}"
+    if dry_run {
+        vary status := pick((statuses <= ["planned"]), "planned", "failed")
+    } else {
+        if ("failed" in statuses) {
+            vary status := "failed"
+        } else {
+            if (("passed" in statuses) and (statuses <= ["passed", "skipped"])) {
+                vary status := "passed"
+            } else {
+                vary status := "failed"
+            }
+        }
+    }
+    yield {"id": project_id, "name": manifest["get"]("name", project_id), "root": str(root), "status": status, "duration_seconds": round((time["perf_counter"]() - started), 3), "stages": results}
+    # py-except ToolchainError
+    yield {"id": project_id, "root": str(root), "status": "failed", "duration_seconds": round((time["perf_counter"]() - started), 3), "error": str(exc), "stages": []}
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Federated Reaper / Pytyliki / OPlague verification toolchain")
+    make _ := parser["add_argument"]("--reaper", "path to Reaper repository")
+    make _ := parser["add_argument"]("--pytyliki", "path to Pytyliki repository")
+    make _ := parser["add_argument"]("--oplague", "path to OPlague repository")
+    make _ := parser["add_argument"]("--jobs", int, 2, "maximum concurrent projects (1..3)")
+    make _ := parser["add_argument"]("--timeout", int, 1800, "maximum seconds per stage")
+    make _ := parser["add_argument"]("--dry-run", "store_true", "validate and print the execution plan")
+    make _ := parser["add_argument"]("--json", "store_true", "emit the versioned JSON report")
+    make _ := parser["add_argument"]("--project", PROJECTS, "append", "limit to selected project(s)")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    if (not ((1 <= args["jobs"]) and (args["jobs"] <= 3))) {
+        # py-stmt: raise SystemExit('--jobs must be between 1 and 3')
+    }
+    if (args["timeout"] <= 0) {
+        # py-stmt: raise SystemExit('--timeout must be positive')
+    }
+    make own_root := Path(__file__)["resolve"]()["parents"][1]
+    make roots := {"reaper": find_workspace(args["reaper"], "REAPER_ROOT", own_root), "pytyliki": find_workspace(args["pytyliki"], "PYTYLIKI_ROOT", (own_root["parent"] / "Pytyliki")), "oplague": find_workspace(args["oplague"], "OPLAGUE_ROOT", (own_root["parent"] / "OPlague"))}
+    make selected := (args["project"] or list(PROJECTS))
+    make report := {"schema": SCHEMA, "tool": "VHS Federated Toolchain", "tool_version": "1.0.0", "mode": pick(args["dry_run"], "plan", "verify"), "started_at_utc": time["strftime"]("%Y-%m-%dT%H:%M:%SZ", time["gmtime"]()), "python": sys["version"]["split"]()[0], "parallel_projects": args["jobs"], "projects": []}
+    craft execute(project_id) {
+        make root := roots[project_id]
+        if (root == nothing) {
+            yield {"id": project_id, "status": "failed", "duration_seconds": 0.0, "error": "workspace not supplied; pass --" ++ text(project_id) ++ " or set " ++ text(project_id["upper"]()) ++ "_ROOT", "stages": []}
+        }
+        yield run_project(project_id, root, sys["executable"], args["timeout"], args["dry_run"])
+    }
+
+    # py-with: concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs)
+    make futures := "{project: executor.submit(execute, project) for project in selected}"
+    each project in selected {
+        make _ := report["projects"]["append"](futures[project]["result"]())
+    }
+    make statuses := "{project['status'] for project in report['projects']}"
+    # py-assign: report['status'] = 'planned' if args.dry_run else 'passed' if statuses == {'passed'} else 'failed'
+    vary _tmp_assign := pick(args["dry_run"], "planned", pick((statuses == ["passed"]), "passed", "failed"))
+    # py-assign: report['duration_seconds'] = round(sum((project.get('duration_seconds', 0.0) for project in report['projects'])), 3)
+    change _tmp_assign := round(sum("(project.get('duration_seconds', 0.0) for project in report['projects'])"), 3)
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit text(report["tool"]) ++ " " ++ text(report["tool_version"]) ++ " — " ++ text(report["mode"])
+        each project in report["projects"] {
+            emit "\n[" ++ text(project["status"]["upper"]()) ++ "] " ++ text(project["id"]) ++ " (" ++ text(project["get"]("duration_seconds", 0)) ++ "s)"
+            if project["get"]("error") {
+                emit "  " ++ text(project["error"])
+            }
+            each stage in project["get"]("stages", []) {
+                emit "  " ++ text(stage["status"]["upper"]()) ++ " " ++ text(stage["id"]) ++ " (" ++ text(stage["get"]("duration_seconds", 0)) ++ "s)"
+                if stage["get"]("reason") {
+                    emit "           " ++ text(stage["reason"])
+                }
+                if ((stage["get"]("status") == "failed") and stage["get"]("output")) {
+                    emit stage["output"]
+                }
+            }
+        }
+        emit "\nOVERALL: " ++ text(report["status"]["upper"]())
+    }
+    yield pick((report["status"] in ["passed", "planned"]), 0, 1)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

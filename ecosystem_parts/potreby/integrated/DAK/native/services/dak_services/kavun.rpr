@@ -1,0 +1,138 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/kavun.py
+# Target language: Reaper (.rpr)
+
+# Kavun: deterministic window geometry for the DAK session/compositor.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from typing import Any
+# py-import: from .common import ServiceError
+make _LAYOUTS := ["main-stack", "columns", "grid", "floating"]
+craft _positive_int(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value <= 0)) {
+        # py-stmt: raise ServiceError(f'{label} must be a positive integer')
+    }
+    yield value
+}
+
+craft compute_layout(width, height, windows) {
+    # Return a non-overlapping layout in output-local logical pixels.
+    #
+    #     The result is a geometry plan for a compositor adapter; this function does
+    #     not move real Wayland surfaces by itself.
+    #
+    change width := _positive_int(width, "width")
+    change height := _positive_int(height, "height")
+    if (not (mode in _LAYOUTS)) {
+        # py-stmt: raise ServiceError(f"mode must be one of: {', '.join(sorted(_LAYOUTS))}")
+    }
+    if ((not isinstance(windows, list)) or (len(windows) > 16)) {
+        # py-stmt: raise ServiceError('windows must be a list containing at most 16 entries')
+    }
+    if (not windows) {
+        yield []
+    }
+    if (not ((0.0 < ratio) and (ratio < 1.0))) {
+        # py-stmt: raise ServiceError('ratio must be greater than 0 and less than 1')
+    }
+    if (isinstance(gap, bool) or (not isinstance(gap, int)) or (gap < 0)) {
+        # py-stmt: raise ServiceError('gap must be a non-negative integer')
+    }
+    if (isinstance(margin, bool) or (not isinstance(margin, int)) or (margin < 0)) {
+        # py-stmt: raise ServiceError('margin must be a non-negative integer')
+    }
+    make usable_width := (width - (margin * 2))
+    make usable_height := (height - (margin * 2))
+    if ((usable_width <= 0) or (usable_height <= 0)) {
+        # py-stmt: raise ServiceError('margins leave no usable screen area')
+    }
+    make cleaned := []
+    make seen := set()
+    each item in windows {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ServiceError('each window must be an object')
+        }
+        make identifier := item["get"]("id")
+        if ((not isinstance(identifier, str)) or (not identifier["strip"]()) or (len(identifier) > 128)) {
+            # py-stmt: raise ServiceError('every window needs a short, non-empty id')
+        }
+        if (identifier in seen) {
+            # py-stmt: raise ServiceError(f'duplicate window id: {identifier}')
+        }
+        make _ := seen["add"](identifier)
+        make _ := cleaned["append"](item)
+    }
+    # py-ann: rectangles: list[tuple[int, int, int, int]]
+    make count := len(cleaned)
+    if (mode == "floating") {
+        vary rectangles := []
+        make offset := max(0, gap)
+        each _item in enumerate(cleaned) {
+            vary preferred := item["get"]("geometry", {})
+            if (not isinstance(preferred, dict)) {
+                change preferred := {}
+            }
+            vary x := preferred["get"]("x", (margin + (index * 24)))
+            vary y := preferred["get"]("y", (margin + (index * 24)))
+            vary w := preferred["get"]("width", int((usable_width * 0.72)))
+            vary h := preferred["get"]("height", int((usable_height * 0.72)))
+            if any("(isinstance(value, bool) or not isinstance(value, int) for value in (x, y, w, h))") {
+                # py-stmt: raise ServiceError(f"invalid floating geometry for window {item['id']}")
+            }
+            change w := min(max(160, w), usable_width)
+            change h := min(max(120, h), usable_height)
+            change x := min(max(margin, x), ((width - margin) - w))
+            change y := min(max(margin, y), ((height - margin) - h))
+            make _ := rectangles["append"]([x, y, w, h])
+        }
+        yield "[_geometry(item, rect) for item, rect in zip(cleaned, rectangles)]"
+    }
+    if ((mode == "main-stack") and (count > 1)) {
+        make main_width := int(((usable_width - gap) * ratio))
+        make side_width := ((usable_width - gap) - main_width)
+        make row_height := ((usable_height - (gap * (count - 2))) // (count - 1))
+        vary rectangles := [[margin, margin, main_width, usable_height]]
+        each index in range((count - 1)) {
+            vary y := (margin + (index * (row_height + gap)))
+            vary h := pick((index == (count - 2)), (usable_height - ((row_height + gap) * index)), row_height)
+            make _ := rectangles["append"]([((margin + main_width) + gap), y, side_width, h])
+        }
+    } else {
+        if (mode == "columns") {
+            make column_width := ((usable_width - (gap * (count - 1))) // count)
+            vary rectangles := []
+            each index in range(count) {
+                vary x := (margin + (index * (column_width + gap)))
+                vary w := pick((index == (count - 1)), (usable_width - ((column_width + gap) * index)), column_width)
+                make _ := rectangles["append"]([x, margin, w, usable_height])
+            }
+        } else {
+            make columns := math["ceil"](math["sqrt"](count))
+            make rows := math["ceil"]((count / columns))
+            make cell_width := ((usable_width - (gap * (columns - 1))) // columns)
+            make cell_height := ((usable_height - (gap * (rows - 1))) // rows)
+            vary rectangles := []
+            each index in range(count) {
+                # py-assign: row, column = divmod(index, columns)
+                vary _tmp_assign := divmod(index, columns)
+                make row := _tmp_assign[0]
+                make column := _tmp_assign[1]
+                vary x := (margin + (column * (cell_width + gap)))
+                vary y := (margin + (row * (cell_height + gap)))
+                vary w := pick((column == (columns - 1)), (usable_width - ((cell_width + gap) * column)), cell_width)
+                vary h := pick((row == (rows - 1)), (usable_height - ((cell_height + gap) * row)), cell_height)
+                make _ := rectangles["append"]([x, y, w, h])
+            }
+        }
+    }
+    yield "[_geometry(item, rect) for item, rect in zip(cleaned, rectangles)]"
+}
+
+craft _geometry(item, rectangle) {
+    # py-assign: x, y, width, height = rectangle
+    vary _tmp_assign := rectangle
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    make width := _tmp_assign[2]
+    make height := _tmp_assign[3]
+    yield {"id": item["id"], "role": item["get"]("role", "window"), "x": x, "y": y, "width": width, "height": height}
+}

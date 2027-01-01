@@ -1,0 +1,81 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks_56_60.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworksFiftySixToSixtyTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworksFiftySixToSixtyTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation_56_60.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation_56_60.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as workspace\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__test_catalog_extends_to_sixty_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"foundation_validate_catalog_60\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("size(workspace[\"foundation_all_frameworks_60\"]())"), ["60"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"foundation_all_frameworks_60\"]()[59][1]"), ["Workspace"])
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__test_grid_axes_coordinates_and_complete_cells(self) {
+    make grid := "[\"coverage\", [[\"row\", \"runtime\", 2], [\"column\", \"platform\", 2]], [\"runtime\", \"compiler\"], [\"hosted\", \"native\"]]"
+    make cells := "[[\"runtime\", \"hosted\", \"yes\"], [\"runtime\", \"native\", \"yes\"], [\"compiler\", \"hosted\", \"partial\"], [\"compiler\", \"native\", \"partial\"]]"
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_descriptor\"](" ++ text(grid) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_cells\"](" ++ text(grid) ++ ", " ++ text(cells) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_coordinate\"](" ++ text(grid) ++ ", [\"runtime\", \"native\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_cells\"](" ++ text(grid) ++ ", " ++ text(cells[slice_range(0, (-1))]) ++ ")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_axis\"]([\"row\", \"runtime\", 1.5])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_descriptor\"]([\"bad\", [[\"row\"], [\"column\"]], [\"r\"], [\"c\"]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"grid_validate_descriptor\"]([\"coverage\", [[\"row\", \"runtime\", 3], [\"column\", \"platform\", 2]], [\"runtime\", \"compiler\"], [\"hosted\", \"native\"]])"), ["false"])
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__test_contour_ports_match_interface_and_direction(self) {
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"contour_validate_port\"]([\"source-out\", \"output\", \"token-stream.v1\", \"1\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"contour_validate_connection\"]([\"source-out\", \"output\", \"token-stream.v1\", \"1\"], [\"parser-in\", \"input\", \"token-stream.v1\", \"1\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"contour_validate_connection\"]([\"source-out\", \"output\", \"token-stream.v1\", \"1\"], [\"parser-in\", \"input\", \"syntax-tree.v1\", \"1\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"contour_validate_descriptor\"]([\"parser-boundary\", \"parser\", [[\"input\", \"input\", \"token-stream.v1\", \"1\"], [\"output\", \"output\", \"syntax-tree.v1\", \"1\"]], [\"no ambient filesystem access\"]])"), ["true"])
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__test_perimeter_defaults_to_deny_and_validates_rule_sets(self) {
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"perimeter_validate_policy\"](workspace[\"perimeter_default_policy\"]())"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"perimeter_decision\"](workspace[\"perimeter_default_policy\"](), \"application\", \"trusted-host\", \"egress\", \"capability-grant\")"), ["deny"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"perimeter_decision\"](workspace[\"perimeter_default_policy\"](), \"runtime\", \"trusted-host\", \"egress\", \"explicit-host-dispatch\")"), ["allow"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"perimeter_decision\"]([], \"untrusted-input\", \"application\", \"ingress\", \"validated-data-only\")"), ["deny"])
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__test_working_environment_rejects_unreleased_profiles_and_secrets(self) {
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"working_environment_validate_profile\"]([\"developer-host\", \"hosted-reference\", \"local\", \"network-disabled-by-default\", \"implemented\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"working_environment_validate_profile\"]([\"embedded-cross\", \"freestanding\", \"cross-toolchain\", \"hardware-access-disabled\", \"planned\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"working_environment_validate_variables\"]([[\"LANG\", \"uk\"], [\"BUILD_MODE\", \"debug\"]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"working_environment_validate_variables\"]([[\"API_TOKEN\", \"secret-value\"]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"working_environment_validate_variables\"]([[\"SECRET_PATH\", \"x\"]])"), ["false"])
+}
+
+craft FoundationalFrameworksFiftySixToSixtyTests__test_workspace_roots_membership_and_mutation_state(self) {
+    make workspace := "[\"reaper\", \"projects/reaper\", \"projects/reaper/src\", \"projects/reaper/build\", \"clean\", [\"modules/main.rpr\"]]"
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_validate_descriptor\"](" ++ text(workspace) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_validate_membership\"](" ++ text(workspace) ++ ", \"projects/reaper/src/main.rpr\")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_validate_membership\"](" ++ text(workspace) ++ ", \"projects/other/main.rpr\")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_validate_descriptor\"]([\"reaper\", \"projects/reaper\", \"projects/other/src\", \"projects/reaper/build\", \"clean\", [\"modules/main.rpr\"]])"), ["false"])
+    make read_only := "[\"reaper\", \"projects/reaper\", \"projects/reaper/src\", \"projects/reaper/build\", \"read-only\", []]"
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_mutation_allowed\"](" ++ text(read_only) ++ ")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_mutation_allowed\"](" ++ text(workspace) ++ ")"), ["true"])
+    make invalid := "[\"reaper\", \"projects/reaper\", \"projects/other/src\", \"projects/reaper/build\", \"clean\", [\"modules/main.rpr\"]]"
+    make _ := self["assertEqual"](self["run_expression"]("workspace[\"workspace_mutation_allowed\"](" ++ text(invalid) ++ ")"), ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

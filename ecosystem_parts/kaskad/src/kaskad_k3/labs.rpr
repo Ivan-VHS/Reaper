@@ -1,0 +1,461 @@
+# Converted from Python: src/kaskad_k3/labs.py
+# Target language: Reaper (.rpr)
+
+# Bounded Worksheet, Matrix Lab and Plot Studio services for Kaskad.
+#
+# All arithmetic delegates to the canonical K3 parser/formatter. No formula or
+# worksheet content is evaluated as Python, Reaper source, or arbitrary code.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import io
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: from dataclasses import dataclass, field
+# py-import: from pathlib import Path
+# py-import: from typing import Iterable, Sequence
+# py-import: from . import RADIX, format_k3, parse_k3
+make WORKSHEET_SCHEMA := "kaskad.kwsheet.v1"
+make WORKSHEET_ROWS := 20
+make WORKSHEET_COLUMNS := 12
+make WORKSHEET_MAX_CELLS := (WORKSHEET_ROWS * WORKSHEET_COLUMNS)
+make CELL_TEXT_LIMIT := 128
+make WORKSHEET_MAX_BYTES := ((4 * 1024) * 1024)
+make CSV_MAX_BYTES := ((4 * 1024) * 1024)
+make MATRIX_MAX_SIZE := 8
+make DETERMINANT_MAX_SIZE := 5
+make PLOT_MIN_POINTS := 2
+make PLOT_MAX_POINTS := 2000
+make _CELL_RE := re["compile"]("^([A-L])([1-9]|1[0-9]|20)$", re["IGNORECASE"])
+make _BINARY_RE := re["compile"]("^\\s*([A-L](?:[1-9]|1[0-9]|20))\\s*([+*-])\\s*([A-L](?:[1-9]|1[0-9]|20))\\s*$", re["IGNORECASE"])
+make _FUNCTION_RE := re["compile"]("^\\s*(SUM|PRODUCT)\\s*\\(\\s*([A-L](?:[1-9]|1[0-9]|20))\\s*:\\s*([A-L](?:[1-9]|1[0-9]|20))\\s*\\)\\s*$", re["IGNORECASE"])
+# class K3LabError(ValueError)
+# A bounded, user-facing error from a Kaskad math-lab operation.
+craft _cell_id(value) {
+    if ((not isinstance(value, str)) or (not _CELL_RE["fullmatch"](value["strip"]()))) {
+        # py-stmt: raise K3LabError(f'Invalid cell reference: {value!r}; expected A1–L20.')
+    }
+    make match_py := _CELL_RE["fullmatch"](value["strip"]())
+    # py-stmt: assert match is not None
+    yield text(match_py["group"](1)["upper"]()) ++ text(int(match_py["group"](2)))
+}
+
+craft _cell_coordinates(value) {
+    make cell := _cell_id(value)
+    make match_py := _CELL_RE["fullmatch"](cell)
+    # py-stmt: assert match is not None
+    yield [(int(match_py["group"](2)) - 1), (ord(match_py["group"](1)) - ord("A"))]
+}
+
+craft _range_cells(first, last) {
+    # py-assign: row_a, col_a = _cell_coordinates(first)
+    vary _tmp_assign := _cell_coordinates(first)
+    make row_a := _tmp_assign[0]
+    make col_a := _tmp_assign[1]
+    # py-assign: row_b, col_b = _cell_coordinates(last)
+    change _tmp_assign := _cell_coordinates(last)
+    make row_b := _tmp_assign[0]
+    make col_b := _tmp_assign[1]
+    # py-assign: row_min, row_max = sorted((row_a, row_b))
+    change _tmp_assign := sorted([row_a, row_b])
+    make row_min := _tmp_assign[0]
+    make row_max := _tmp_assign[1]
+    # py-assign: col_min, col_max = sorted((col_a, col_b))
+    change _tmp_assign := sorted([col_a, col_b])
+    make col_min := _tmp_assign[0]
+    make col_max := _tmp_assign[1]
+    yield "[f\"{chr(ord('A') + column)}{row + 1}\" for row in range(row_min, row_max + 1) for column in range(col_min, col_max + 1)]"
+}
+
+craft _k3_integer(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise K3LabError('K3 cell values must be text.')
+    }
+    change value := value["strip"]()
+    if ((not value) and allow_blank) {
+        yield 0
+    }
+    if (not value) {
+        # py-stmt: raise K3LabError('A numeric K3 value is required.')
+    }
+    if (len(value) > CELL_TEXT_LIMIT) {
+        # py-stmt: raise K3LabError(f'K3 values and formulas are limited to {CELL_TEXT_LIMIT} characters.')
+    }
+    # py-try
+    yield parse_k3(value)
+    # py-except (TypeError, ValueError, ArithmeticError)
+    # py-stmt: raise K3LabError(f'Invalid canonical K3 value {value!r}: {exc}') from exc
+}
+
+# class Worksheet
+# A 20×12 worksheet containing only bounded K3 source inputs.
+make cells := field(dict)
+craft Worksheet____post_init__(self) {
+    if (not isinstance(self["cells"], dict)) {
+        # py-stmt: raise K3LabError('Worksheet cells must be a mapping.')
+    }
+    if (len(self["cells"]) > WORKSHEET_MAX_CELLS) {
+        # py-stmt: raise K3LabError(f'Worksheet is limited to {WORKSHEET_MAX_CELLS} cells.')
+    }
+    make normalized := {}
+    each _item in self["cells"]["items"]() {
+        make cell := _cell_id(key)
+        if (not isinstance(value, str)) {
+            # py-stmt: raise K3LabError(f'Cell {cell} must contain text.')
+        }
+        if (len(value) > CELL_TEXT_LIMIT) {
+            # py-stmt: raise K3LabError(f'Cell {cell} exceeds the {CELL_TEXT_LIMIT}-character limit.')
+        }
+        if value["strip"]() {
+            # py-assign: normalized[cell] = value.strip()
+            vary _tmp_assign := value["strip"]()
+        }
+    }
+    # py-assign: self.cells = normalized
+    vary _tmp_assign := normalized
+}
+
+craft Worksheet__set_cell(self, address, value) {
+    make cell := _cell_id(address)
+    if (not isinstance(value, str)) {
+        # py-stmt: raise K3LabError('Cell input must be text.')
+    }
+    change value := value["strip"]()
+    if (len(value) > CELL_TEXT_LIMIT) {
+        # py-stmt: raise K3LabError(f'Cell {cell} exceeds the {CELL_TEXT_LIMIT}-character limit.')
+    }
+    make previous := self["cells"]["get"](cell)
+    if (not value) {
+        make _ := self["cells"]["pop"](cell, nothing)
+    } else {
+        # py-assign: self.cells[cell] = value
+        vary _tmp_assign := value
+    }
+    # py-try
+    make _ := self["evaluate_all"]()
+    # py-except K3LabError
+    if (previous == nothing) {
+        make _ := self["cells"]["pop"](cell, nothing)
+    } else {
+        # py-assign: self.cells[cell] = previous
+        vary _tmp_assign := previous
+    }
+    # py-stmt: raise
+}
+
+craft Worksheet__source(self, address) {
+    yield self["cells"]["get"](_cell_id(address), "")
+}
+
+craft Worksheet___evaluate(self, address, visiting, cache) {
+    make cell := _cell_id(address)
+    if (cell in cache) {
+        yield cache[cell]
+    }
+    if (cell in visiting) {
+        # py-stmt: raise K3LabError(f'Circular formula reference detected at {cell}.')
+    }
+    make source := self["cells"]["get"](cell, "")
+    if (not source) {
+        # py-assign: cache[cell] = 0
+        vary _tmp_assign := 0
+        yield 0
+    }
+    if (not source["startswith"]("=")) {
+        vary value := _k3_integer(source)
+        # py-assign: cache[cell] = value
+        vary _tmp_assign := value
+        yield value
+    }
+    make expression := source[slice_range(1, nothing)]["strip"]()
+    if ((not expression) or (len(expression) > (CELL_TEXT_LIMIT - 1))) {
+        # py-stmt: raise K3LabError(f'Formula in {cell} is empty or too long.')
+    }
+    make _ := visiting["add"](cell)
+    # py-try
+    make function_match := _FUNCTION_RE["fullmatch"](expression)
+    if function_match {
+        # py-assign: operation, first, last = function_match.groups()
+        vary _tmp_assign := function_match["groups"]()
+        make operation := _tmp_assign[0]
+        make first := _tmp_assign[1]
+        make last := _tmp_assign[2]
+        make values := "[self._evaluate(item, visiting, cache) for item in _range_cells(first, last)]"
+        vary value := pick((operation["upper"]() == "SUM"), sum(values), _product(values))
+    } else {
+        make binary_match := _BINARY_RE["fullmatch"](expression)
+        if binary_match {
+            # py-assign: first, operator, last = binary_match.groups()
+            vary _tmp_assign := binary_match["groups"]()
+            make first := _tmp_assign[0]
+            make operator := _tmp_assign[1]
+            make last := _tmp_assign[2]
+            make left := self["_evaluate"](first, visiting, cache)
+            make right := self["_evaluate"](last, visiting, cache)
+            if (operator == "+") {
+                vary value := (left + right)
+            } else {
+                if (operator == "-") {
+                    vary value := (left - right)
+                } else {
+                    vary value := (left * right)
+                }
+            }
+        } else {
+            make reference := _CELL_RE["fullmatch"](expression)
+            if (not reference) {
+                # py-stmt: raise K3LabError(f'Unsupported formula in {cell}. Allowed forms: =A1, =A1+B1, =A1-B1, =A1*B1, =SUM(A1:B4), =PRODUCT(A1:B4).')
+            }
+            vary value := self["_evaluate"](expression, visiting, cache)
+        }
+    }
+    # py-finally
+    make _ := visiting["remove"](cell)
+    # py-assign: cache[cell] = value
+    vary _tmp_assign := value
+    yield value
+}
+
+craft Worksheet__evaluate_cell(self, address) {
+    make cell := _cell_id(address)
+    yield format_k3(self["_evaluate"](cell, set(), {}))
+}
+
+craft Worksheet__evaluate_all(self) {
+    make cache := {}
+    make results := {}
+    each row in range(1, (WORKSHEET_ROWS + 1)) {
+        each column in range(WORKSHEET_COLUMNS) {
+            make address := text(chr((ord("A") + column))) ++ text(row)
+            if (address in self["cells"]) {
+                # py-assign: results[address] = format_k3(self._evaluate(address, set(), cache))
+                vary _tmp_assign := format_k3(self["_evaluate"](address, set(), cache))
+            }
+        }
+    }
+    yield results
+}
+
+craft Worksheet__to_document(self) {
+    make _ := self["evaluate_all"]()
+    yield {"schema": WORKSHEET_SCHEMA, "version": 1, "rows": WORKSHEET_ROWS, "columns": WORKSHEET_COLUMNS, "cells": dict(sorted(self["cells"]["items"]()))}
+}
+
+# @classmethod
+craft Worksheet__from_document(cls, payload) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise K3LabError('Worksheet document must be a JSON object.')
+    }
+    if ((payload["get"]("schema") != WORKSHEET_SCHEMA) or (payload["get"]("version") != 1)) {
+        # py-stmt: raise K3LabError('Unsupported worksheet schema or version.')
+    }
+    if ((payload["get"]("rows") != WORKSHEET_ROWS) or (payload["get"]("columns") != WORKSHEET_COLUMNS)) {
+        # py-stmt: raise K3LabError('Worksheet dimensions do not match the v1 contract.')
+    }
+    make cells := payload["get"]("cells")
+    if (not isinstance(cells, dict)) {
+        # py-stmt: raise K3LabError('Worksheet cells must be an object.')
+    }
+    make worksheet := cls(cells)
+    make _ := worksheet["evaluate_all"]()
+    yield worksheet
+}
+
+craft _product(values) {
+    vary result := 1
+    each value in values {
+        change result := (result * value)
+    }
+    yield result
+}
+
+craft save_worksheet(worksheet, path) {
+    # Atomically write a validated .kwsheet.json document.
+    if (not isinstance(worksheet, Worksheet)) {
+        # py-stmt: raise K3LabError('Expected a Worksheet instance.')
+    }
+    make payload := (json["dumps"](worksheet["to_document"](), false, 2) + "\n")
+    make encoded := payload["encode"]("utf-8")
+    if (len(encoded) > WORKSHEET_MAX_BYTES) {
+        # py-stmt: raise K3LabError('Worksheet exceeds the 4 MiB storage limit.')
+    }
+    make destination := Path(path)
+    vary temporary := nothing
+    # py-try
+    make _ := destination["parent"]["mkdir"](true, true)
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix=f'.{destination.name}.', suffix='.tmp', dir=destination.parent, delete=False)
+    change temporary := Path(stream["name"])
+    make _ := stream["write"](encoded)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, destination)
+    # py-except OSError
+    if (temporary != nothing) {
+        make _ := temporary["unlink"](true)
+    }
+    # py-stmt: raise K3LabError(f'Could not save worksheet atomically: {exc}') from exc
+}
+
+craft load_worksheet(path) {
+    make source := Path(path)
+    # py-try
+    make raw := source["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise K3LabError(f'Could not read worksheet: {exc}') from exc
+    if (len(raw) > WORKSHEET_MAX_BYTES) {
+        # py-stmt: raise K3LabError('Worksheet exceeds the 4 MiB storage limit.')
+    }
+    # py-try
+    make payload := json["loads"](raw["decode"]("utf-8"))
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise K3LabError(f'Worksheet is not valid UTF-8 JSON: {exc}') from exc
+    yield Worksheet["from_document"](payload)
+}
+
+craft import_csv(text) {
+    if (not isinstance(text, str)) {
+        # py-stmt: raise K3LabError('CSV import input must be text.')
+    }
+    make encoded := text["encode"]("utf-8")
+    if (len(encoded) > CSV_MAX_BYTES) {
+        # py-stmt: raise K3LabError('CSV import is limited to 4 MiB.')
+    }
+    # py-try
+    make rows := list(csv["reader"](io["StringIO"](text, "")))
+    # py-except csv.Error
+    # py-stmt: raise K3LabError(f'Invalid CSV input: {exc}') from exc
+    if (len(rows) > WORKSHEET_ROWS) {
+        # py-stmt: raise K3LabError(f'CSV import is limited to {WORKSHEET_ROWS} rows.')
+    }
+    make cells := {}
+    each _item in enumerate(rows) {
+        if (len(row) > WORKSHEET_COLUMNS) {
+            # py-stmt: raise K3LabError(f'CSV row {row_index + 1} exceeds {WORKSHEET_COLUMNS} columns.')
+        }
+        each _item in enumerate(row) {
+            if (len(value) > CELL_TEXT_LIMIT) {
+                # py-stmt: raise K3LabError(f'CSV cell at row {row_index + 1} exceeds the cell length limit.')
+            }
+            if value["strip"]() {
+                make address := text(chr((ord("A") + column_index))) ++ text((row_index + 1))
+                # py-assign: cells[address] = value.strip()
+                vary _tmp_assign := value["strip"]()
+            }
+        }
+    }
+    make worksheet := Worksheet(cells)
+    make _ := worksheet["evaluate_all"]()
+    yield worksheet
+}
+
+craft export_csv(worksheet) {
+    if (not isinstance(worksheet, Worksheet)) {
+        # py-stmt: raise K3LabError('Expected a Worksheet instance.')
+    }
+    make output := io["StringIO"]("")
+    make writer := csv["writer"](output, "\n")
+    each row_index in range(WORKSHEET_ROWS) {
+        make row := []
+        each column_index in range(WORKSHEET_COLUMNS) {
+            make address := text(chr((ord("A") + column_index))) ++ text((row_index + 1))
+            make _ := row["append"](worksheet["source"](address))
+        }
+        make _ := writer["writerow"](row)
+    }
+    make value := output["getvalue"]()
+    if (len(value["encode"]("utf-8")) > CSV_MAX_BYTES) {
+        # py-stmt: raise K3LabError('CSV export exceeds 4 MiB.')
+    }
+    yield value
+}
+
+craft _matrix_integers(matrix) {
+    if ((not isinstance(matrix, [list, tuple])) or (not matrix)) {
+        # py-stmt: raise K3LabError('Matrix must contain at least one row.')
+    }
+    if (len(matrix) > MATRIX_MAX_SIZE) {
+        # py-stmt: raise K3LabError(f'Matrix is limited to {MATRIX_MAX_SIZE} rows.')
+    }
+    make width := pick(isinstance(matrix[0], [list, tuple]), len(matrix[0]), 0)
+    if ((width < 1) or (width > MATRIX_MAX_SIZE)) {
+        # py-stmt: raise K3LabError(f'Matrix is limited to {MATRIX_MAX_SIZE} columns.')
+    }
+    if any("(not isinstance(row, (list, tuple)) or len(row) != width for row in matrix)") {
+        # py-stmt: raise K3LabError('Matrix rows must have equal lengths.')
+    }
+    yield "[[_k3_integer(str(value)) for value in row] for row in matrix]"
+}
+
+craft matrix_add(left, right) {
+    # py-assign: a, b = (_matrix_integers(left), _matrix_integers(right))
+    vary _tmp_assign := [_matrix_integers(left), _matrix_integers(right)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if ((len(a) != len(b)) or (len(a[0]) != len(b[0]))) {
+        # py-stmt: raise K3LabError('Matrix addition requires equal dimensions.')
+    }
+    yield "[[format_k3(x + y) for x, y in zip(row_a, row_b)] for row_a, row_b in zip(a, b)]"
+}
+
+craft matrix_multiply(left, right) {
+    # py-assign: a, b = (_matrix_integers(left), _matrix_integers(right))
+    vary _tmp_assign := [_matrix_integers(left), _matrix_integers(right)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a[0]) != len(b)) {
+        # py-stmt: raise K3LabError('Matrix multiplication requires left columns = right rows.')
+    }
+    make columns := list(zip())
+    yield "[[format_k3(sum((x * y for x, y in zip(row, column)))) for column in columns] for row in a]"
+}
+
+craft matrix_transpose(matrix) {
+    make values := _matrix_integers(matrix)
+    yield "[[format_k3(value) for value in row] for row in zip(*values)]"
+}
+
+craft _determinant(values) {
+    make size := len(values)
+    if (size == 1) {
+        yield values[0][0]
+    }
+    if (size == 2) {
+        yield ((values[0][0] * values[1][1]) - (values[0][1] * values[1][0]))
+    }
+    vary total := 0
+    each _item in enumerate(values[0]) {
+        make minor := "[row[:column] + row[column + 1:] for row in values[1:]]"
+        change total := (total + ((pick((column % 2), (-1), 1) * value) * _determinant(minor)))
+    }
+    yield total
+}
+
+craft matrix_determinant(matrix) {
+    make values := _matrix_integers(matrix)
+    if (len(values) != len(values[0])) {
+        # py-stmt: raise K3LabError('Determinant requires a square matrix.')
+    }
+    if (len(values) > DETERMINANT_MAX_SIZE) {
+        # py-stmt: raise K3LabError(f'Determinant is limited to square matrices up to {DETERMINANT_MAX_SIZE}×{DETERMINANT_MAX_SIZE}.')
+    }
+    yield format_k3(_determinant(values))
+}
+
+# class PlotPoint
+# py-ann: index: int
+# py-ann: source_value: str
+# py-ann: exact_value: int
+craft build_plot_points(values) {
+    if ((not isinstance(values, [list, tuple])) or (not ((PLOT_MIN_POINTS <= len(values)) and (len(values) <= PLOT_MAX_POINTS)))) {
+        # py-stmt: raise K3LabError(f'Plot Studio requires {PLOT_MIN_POINTS}–{PLOT_MAX_POINTS} K3 values.')
+    }
+    make points := []
+    each _item in enumerate(values) {
+        make value := _k3_integer(source)
+        make _ := points["append"](PlotPoint(index, source["strip"](), value))
+    }
+    yield tuple(points)
+}
+
+make __all__ := ["CELL_TEXT_LIMIT", "CSV_MAX_BYTES", "DETERMINANT_MAX_SIZE", "K3LabError", "MATRIX_MAX_SIZE", "PLOT_MAX_POINTS", "PLOT_MIN_POINTS", "WORKSHEET_COLUMNS", "WORKSHEET_MAX_BYTES", "WORKSHEET_ROWS", "WORKSHEET_SCHEMA", "PlotPoint", "Worksheet", "build_plot_points", "export_csv", "import_csv", "load_worksheet", "matrix_add", "matrix_determinant", "matrix_multiply", "matrix_transpose", "save_worksheet"]

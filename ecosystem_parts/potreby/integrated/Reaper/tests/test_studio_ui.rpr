@@ -1,0 +1,21 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_ui.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class StudioUITests(unittest.TestCase)
+craft StudioUITests__test_all_twenty_ui_constructors_and_boundaries(self) {
+    make repository := Path(__file__)["resolve"]()["parents"][1]
+    make module := ((repository / "frameworks") / "studio_ui.rpr")
+    make fixtures := ((repository / "tests") / "studio_ui_conformance.rpr")
+    make output := []
+    make program := ((module["read_text"]("utf-8") + "\n\n") + fixtures["read_text"]("utf-8"))
+    make _ := Interpreter(output["append"], 250000)["run"](program, str(fixtures))
+    make _ := self["assertEqual"](output, ["REAPER_STUDIO_UI_V1_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

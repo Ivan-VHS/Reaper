@@ -1,0 +1,78 @@
+# DIND storyboard and animatic timing contracts v1.
+# Panel timing is expressed in the project frame domain. This module does not render boards.
+
+import "project.rpr" as dind_project
+
+craft dind_integer_between(value, minimum, maximum) {
+    yield dind_project["dind_integer_between"](value, minimum, maximum)
+}
+
+craft dind_text_valid(value) {
+    yield dind_project["dind_text_valid"](value)
+}
+
+export make DIND_STORYBOARD_SCHEMA := "dind.storyboard.v1"
+export make DIND_PANEL_SCHEMA := "dind.storyboard-panel.v1"
+
+export craft dind_shot_size_valid(value) {
+    yield contains(["ECU", "CU", "MCU", "MS", "MLS", "FS", "WS", "EWS", "OTS", "POV"], value)
+}
+
+export craft dind_camera_move_valid(value) {
+    yield contains(["static", "pan", "tilt", "dolly", "truck", "crane", "orbit", "handheld", "zoom"], value)
+}
+
+# [schema, panel_id, sequence_id, order, start_frame, end_frame,
+#  shot_size, camera_move, description, state]
+export craft dind_storyboard_panel_valid(panel) {
+    when kind(panel) != "list" or size(panel) != 10 { yield false }
+    when panel[0] != DIND_PANEL_SCHEMA { yield false }
+    when not dind_text_valid(panel[1]) or not dind_text_valid(panel[2]) { yield false }
+    when not dind_integer_between(panel[3], 0, 1000000) { yield false }
+    when not dind_integer_between(panel[4], 0, 2147483647) { yield false }
+    when not dind_integer_between(panel[5], 1, 2147483647) or panel[5] <= panel[4] { yield false }
+    when not dind_shot_size_valid(panel[6]) or not dind_camera_move_valid(panel[7]) { yield false }
+    when not dind_text_valid(panel[8]) { yield false }
+    when not contains(["draft", "boarded", "approved"], panel[9]) { yield false }
+    yield true
+}
+
+# [schema, board_id, sequence_id, ordered_panels]
+export craft dind_storyboard_valid(board) {
+    when kind(board) != "list" or size(board) != 4 { yield false }
+    when board[0] != DIND_STORYBOARD_SCHEMA { yield false }
+    when not dind_text_valid(board[1]) or not dind_text_valid(board[2]) { yield false }
+    when kind(board[3]) != "list" or size(board[3]) < 1 or size(board[3]) > 10000 { yield false }
+
+    vary previous_order := -1
+    vary previous_end := 0
+    vary panel_ids := []
+    each panel in board[3] {
+        when not dind_storyboard_panel_valid(panel) { yield false }
+        when panel[2] != board[2] { yield false }
+        when panel[3] != previous_order + 1 { yield false }
+        when panel[4] != previous_end { yield false }
+        when contains(panel_ids, panel[1]) { yield false }
+        change panel_ids := push(panel_ids, panel[1])
+        change previous_order := panel[3]
+        change previous_end := panel[5]
+    }
+    yield true
+}
+
+export craft dind_storyboard_duration(board) {
+    when not dind_storyboard_valid(board) { yield 0 }
+    yield board[3][size(board[3]) - 1][5]
+}
+
+export craft dind_storyboard_ready_for_animatic(board) {
+    when not dind_storyboard_valid(board) { yield false }
+    each panel in board[3] {
+        when panel[9] == "draft" { yield false }
+    }
+    yield true
+}
+
+export craft dind_storyboard_contract() {
+    yield [DIND_STORYBOARD_SCHEMA, DIND_PANEL_SCHEMA, "contiguous-frame-ranges", "ordered-panels", "animatic-timing-only"]
+}

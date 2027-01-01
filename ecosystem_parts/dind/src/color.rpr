@@ -1,0 +1,82 @@
+# DIND color science descriptors, grade validation and film-look recipes.
+import "core.rpr" as core
+import "project.rpr" as project
+
+export craft dind_hdr_pipeline(name) {
+    yield name == "rec2020_pq" or name == "rec2100_hlg"
+}
+
+export craft dind_grade_create(exposure_ev, contrast, saturation, temperature, tint) {
+    when not core["dind_number_valid"](exposure_ev, -20, 20) or
+         not core["dind_number_valid"](contrast, 0, 4) or
+         not core["dind_number_valid"](saturation, 0, 4) or
+         not core["dind_number_valid"](temperature, -100, 100) or
+         not core["dind_number_valid"](tint, -100, 100) {
+        yield [false, "grade values are outside supported ranges"]
+    }
+    vary grade := map_new()
+    change grade := map_alter(grade, "schema", "dind.grade.v1")
+    change grade := map_alter(grade, "exposure_ev", exposure_ev)
+    change grade := map_alter(grade, "contrast", contrast)
+    change grade := map_alter(grade, "saturation", saturation)
+    change grade := map_alter(grade, "temperature", temperature)
+    change grade := map_alter(grade, "tint", tint)
+    change grade := map_alter(grade, "operation_state", "parameters_only")
+    yield [true, grade]
+}
+
+export craft dind_grade_valid(grade) {
+    when kind(grade) != "map" or get(grade, "schema", "") != "dind.grade.v1" {
+        yield false
+    }
+    yield core["dind_number_valid"](get(grade, "exposure_ev", nothing), -20, 20) and
+          core["dind_number_valid"](get(grade, "contrast", nothing), 0, 4) and
+          core["dind_number_valid"](get(grade, "saturation", nothing), 0, 4) and
+          core["dind_number_valid"](get(grade, "temperature", nothing), -100, 100) and
+          core["dind_number_valid"](get(grade, "tint", nothing), -100, 100)
+}
+
+export craft dind_film_look_valid(look) {
+    yield contains([
+        "neutral_reference", "35mm_film", "70mm_imax", "vintage_soviet_glass",
+        "helios_swirl", "tessar_microcontrast", "anime_cel", "anime_watercolor",
+        "comic_halftone", "oil_paint", "paper_stop_motion", "neon_noir",
+        "warm_monochrome", "liquid_chrome"
+    ], look)
+}
+
+export craft dind_mastering_valid(color_pipeline, bit_depth, hdr_enabled) {
+    when not project["dind_color_pipeline_valid"](color_pipeline) or
+         not contains([8, 10, 12, 16], bit_depth) or
+         kind(hdr_enabled) != "boolean" {
+        yield false
+    }
+    when dind_hdr_pipeline(color_pipeline) and bit_depth < 10 {
+        yield false
+    }
+    when hdr_enabled == true and not dind_hdr_pipeline(color_pipeline) {
+        yield false
+    }
+    when hdr_enabled == false and dind_hdr_pipeline(color_pipeline) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_color_master_profile(color_pipeline, bit_depth, hdr_enabled, display_transform, film_look) {
+    when not dind_mastering_valid(color_pipeline, bit_depth, hdr_enabled) or
+         not core["dind_text_valid"](display_transform, 1, 64) or
+         not dind_film_look_valid(film_look) {
+        yield [false, "color master profile is invalid"]
+    }
+    vary profile := map_new()
+    change profile := map_alter(profile, "schema", "dind.color-master.v1")
+    change profile := map_alter(profile, "working_space", "ACEScg")
+    change profile := map_alter(profile, "color_pipeline", color_pipeline)
+    change profile := map_alter(profile, "bit_depth", bit_depth)
+    change profile := map_alter(profile, "hdr_enabled", hdr_enabled)
+    change profile := map_alter(profile, "display_transform", display_transform)
+    change profile := map_alter(profile, "film_look", film_look)
+    change profile := map_alter(profile, "render_state", "metadata_only")
+    yield [true, profile]
+}

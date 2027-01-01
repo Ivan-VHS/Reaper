@@ -1,0 +1,30 @@
+import "../specs/gaming/potreby.rpr" as potreby
+
+assert(potreby["potreby_action_valid"](0), "neutral accepted")
+assert(potreby["potreby_action_valid"](4), "guard accepted")
+assert(not potreby["potreby_action_valid"](5), "unknown action rejected")
+assert(not potreby["potreby_action_valid"](1.5), "fractional action rejected")
+assert(potreby["potreby_archetype_valid"](0), "Ivan archetype accepted")
+assert(potreby["potreby_archetype_valid"](1), "Mora archetype accepted")
+assert(not potreby["potreby_archetype_valid"](2), "third fighter is rejected")
+assert(potreby["potreby_scene_chain_length_valid"](3), "minimum scene chain accepted")
+assert(potreby["potreby_scene_chain_length_valid"](8), "maximum scene chain accepted")
+assert(not potreby["potreby_scene_chain_length_valid"](2), "short scene chain rejected")
+assert(not potreby["potreby_scene_chain_length_valid"](9), "long scene chain rejected")
+assert(potreby["potreby_scene_plan_valid"]([1, 6, 8]), "three-beat mixed scene accepted")
+assert(potreby["potreby_scene_plan_valid"]([1, 2, 3, 4, 5, 6, 7, 8]), "eight-beat scene accepted")
+assert(not potreby["potreby_scene_plan_valid"]([1, 2]), "two-beat scene rejected")
+assert(not potreby["potreby_scene_plan_valid"]([1, 2, 9]), "unknown scene action rejected")
+assert(potreby["potreby_input_valid"]([1, nothing]), "valid input accepted")
+assert(not potreby["potreby_input_valid"]([99, nothing]), "invalid action rejected")
+assert(potreby["potreby_cpu_action"](0, 0, 900, 70, 800, 65536, 0) == 1,
+    "novice selects a readable light attack")
+assert(potreby["potreby_cpu_action"](0, 1, 900, 70, 800, 65536, 0) == 2,
+    "Ivan selects a heavy close-range attack")
+assert(potreby["potreby_cpu_action"](1, 1, 900, 70, 800, 196608, 0) == 3,
+    "Mora selects a ranged special")
+assert(potreby["potreby_cpu_action"](0, 1, 900, 70, 800, 65536, 3) == 4,
+    "CPU guards a predicted special")
+assert(potreby["potreby_cpu_action"](99, 2, 900, 70, 800, 65536, 0) == 0,
+    "invalid archetype fails closed")
+emit("POTREBY_REAPER_POLICY_V1:PASS")

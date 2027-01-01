@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_creative_identity_lexicon.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.creative_identity_lexicon import LEXICON_PATH, LexiconValidationError, load_lexicon
+# class CreativeIdentityLexiconTests(unittest.TestCase)
+craft CreativeIdentityLexiconTests__test_default_lexicon_has_five_groups_and_one_hundred_entries(self) {
+    make lexicon := load_lexicon()
+    make _ := self["assertEqual"](len(lexicon["groups"]), 5)
+    make _ := self["assertEqual"](len(lexicon["entries"]), 100)
+    make _ := self["assertEqual"](len(lexicon["entries_for"]("mogul")), 20)
+    make _ := self["assertEqual"](lexicon["entry"]("mogul", 1)["label"], "Tycoon")
+    make _ := self["assertEqual"](lexicon["entry"]("luxe_raw_nyc_anthem", 20)["label"], "God-Tier Raw New York Sound")
+    make _ := self["assertTrue"](LEXICON_PATH["is_file"]())
+}
+
+craft CreativeIdentityLexiconTests__test_unknown_group_and_ordinal_are_rejected(self) {
+    make lexicon := load_lexicon()
+    # py-with: self.assertRaises(KeyError)
+    make _ := lexicon["entries_for"]("unknown")
+    # py-with: self.assertRaises(KeyError)
+    make _ := lexicon["entry"]("mogul", 21)
+}
+
+craft CreativeIdentityLexiconTests__test_duplicate_identifiers_are_rejected(self) {
+    make document := json["loads"](LEXICON_PATH["read_text"]("utf-8"))
+    # py-assign: document['entries'][1]['id'] = document['entries'][0]['id']
+    vary _tmp_assign := document["entries"][0]["id"]
+    # py-with: tempfile.TemporaryDirectory()
+    make broken := (Path(temporary) / "broken-lexicon.json")
+    make _ := broken["write_text"](json["dumps"](document), "utf-8")
+    # py-with: self.assertRaisesRegex(LexiconValidationError, 'duplicate entry id')
+    make _ := load_lexicon(broken)
+}
+
+craft CreativeIdentityLexiconTests__test_invalid_group_cardinality_is_rejected(self) {
+    make document := json["loads"](LEXICON_PATH["read_text"]("utf-8"))
+    # py-assign: document['groups'][0]['entry_count'] = 19
+    vary _tmp_assign := 19
+    # py-with: tempfile.TemporaryDirectory()
+    make broken := (Path(temporary) / "bad-count.json")
+    make _ := broken["write_text"](json["dumps"](document), "utf-8")
+    # py-with: self.assertRaisesRegex(LexiconValidationError, 'twenty entries')
+    make _ := load_lexicon(broken)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,484 @@
+# Converted from Python: integrated/Reaper/reaper/task_evolution.py
+# Target language: Reaper (.rpr)
+
+# Append-only, evidence-led learning journal for Reaper-coordinated tasks.
+#
+# The journal records what a task actually verified. It never executes source,
+# changes a language profile, promotes an adapter, or edits a language core.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from collections import Counter
+# py-import: from contextlib import contextmanager
+# py-import: from datetime import datetime, timezone
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from typing import Any, Iterator
+make JOURNAL_SCHEMA := "reaper.language-society-journal.v1"
+make EVENT_SCHEMA := "reaper.language-society-event.v1"
+make RESULT_SCHEMA := "reaper.task-result.v1"
+make DEFAULT_JOURNAL := Path(".vhs/language-society/journal.v1.json")
+make MAX_INPUT_BYTES := 4000000
+make MAX_JOURNAL_BYTES := 32000000
+make MAX_EVENTS := 100000
+make TASK_ID := re["compile"]("^[a-z0-9-]{3,80}$")
+make LANGUAGE_ID := re["compile"]("^[a-z0-9-]{1,64}$")
+make WORKSTREAMS := ["language-engineering", "hardware-native-engineering", "domain-integration-engineering"]
+make OUTCOMES := ["passed", "failed", "partial", "blocked"]
+make CHECK_STATES := ["passed", "failed", "skipped", "unknown"]
+# class TaskEvolutionError(ValueError)
+# Raised when a task record or journal violates its contract.
+craft _canonical_json(value) {
+    yield json["dumps"](value, false, true, [",", ":"])["encode"]("utf-8")
+}
+
+craft _sha256(data) {
+    yield hashlib["sha256"](data)["hexdigest"]()
+}
+
+craft _read_json(path, limit) {
+    make candidate := path["expanduser"]()
+    if candidate["is_symlink"]() {
+        # py-stmt: raise TaskEvolutionError(f'refusing symlink input: {candidate}')
+    }
+    if (not candidate["is_file"]()) {
+        # py-stmt: raise TaskEvolutionError(f'input is not a regular file: {candidate}')
+    }
+    if (candidate["stat"]()["st_size"] > limit) {
+        # py-stmt: raise TaskEvolutionError(f'input exceeds {limit} bytes: {candidate}')
+    }
+    make raw := candidate["read_bytes"]()
+    if (len(raw) > limit) {
+        # py-stmt: raise TaskEvolutionError(f'input exceeds {limit} bytes: {candidate}')
+    }
+    # py-try
+    make value := json["loads"](raw["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError, RecursionError)
+    # py-stmt: raise TaskEvolutionError(f'invalid UTF-8 JSON in {candidate}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise TaskEvolutionError(f'expected a JSON object: {candidate}')
+    }
+    yield [value, raw]
+}
+
+craft _validate_manifest(value) {
+    make required := ["schema", "task_id", "repository", "task_kind", "primary_workstream", "primary_language", "selected_languages", "rationale"]
+    if (set(value) != required) {
+        make missing := sorted((required - set(value)))
+        make extra := sorted((set(value) - required))
+        # py-stmt: raise TaskEvolutionError(f'task manifest fields mismatch; missing={missing}, extra={extra}')
+    }
+    if (value["schema"] != "vhs.task-language-plan.v1") {
+        # py-stmt: raise TaskEvolutionError('unsupported task manifest schema')
+    }
+    if ((not isinstance(value["task_id"], str)) or (not TASK_ID["fullmatch"](value["task_id"]))) {
+        # py-stmt: raise TaskEvolutionError('invalid task_id')
+    }
+    if ((not isinstance(value["repository"], str)) or (not re["fullmatch"]("Ivan-VHS/[A-Za-z0-9._-]+", value["repository"]))) {
+        # py-stmt: raise TaskEvolutionError('invalid repository identity')
+    }
+    if ((not isinstance(value["task_kind"], str)) or (not (value["task_kind"] in ["code", "non-code"]))) {
+        # py-stmt: raise TaskEvolutionError('invalid task_kind')
+    }
+    if ((not isinstance(value["primary_workstream"], str)) or (not (value["primary_workstream"] in WORKSTREAMS))) {
+        # py-stmt: raise TaskEvolutionError('invalid primary_workstream')
+    }
+    if ((not isinstance(value["primary_language"], str)) or (not LANGUAGE_ID["fullmatch"](value["primary_language"]))) {
+        # py-stmt: raise TaskEvolutionError('invalid primary_language')
+    }
+    make selected := value["selected_languages"]
+    if ((not isinstance(selected, list)) or (not selected) or (len(selected) > 64) or any("(not isinstance(item, str) or not LANGUAGE_ID.fullmatch(item) for item in selected)") or (len(set(selected)) != len(selected))) {
+        # py-stmt: raise TaskEvolutionError('invalid selected_languages')
+    }
+    if (not (value["primary_language"] in selected)) {
+        # py-stmt: raise TaskEvolutionError('primary_language must appear in selected_languages')
+    }
+    if ((value["task_kind"] == "code") and (not ("c" in selected))) {
+        # py-stmt: raise TaskEvolutionError('code tasks must include the meaningful C implementation anchor')
+    }
+    make rationale := value["rationale"]
+    if ((not isinstance(rationale, str)) or (not ((20 <= len(rationale)) and (len(rationale) <= 255)))) {
+        # py-stmt: raise TaskEvolutionError('rationale must contain 20..255 characters')
+    }
+    yield value
+}
+
+craft _validate_result(value) {
+    make allowed := ["schema", "outcome", "revision", "checks", "observations"]
+    if ((set(value) - allowed) or (not ["schema", "outcome", "checks"]["issubset"](value))) {
+        # py-stmt: raise TaskEvolutionError('task result has missing or unknown fields')
+    }
+    if (value["schema"] != RESULT_SCHEMA) {
+        # py-stmt: raise TaskEvolutionError('unsupported task result schema')
+    }
+    if ((not isinstance(value["outcome"], str)) or (not (value["outcome"] in OUTCOMES))) {
+        # py-stmt: raise TaskEvolutionError('invalid task outcome')
+    }
+    make revision := value["get"]("revision", "unknown")
+    if ((not isinstance(revision, str)) or (len(revision) > 128)) {
+        # py-stmt: raise TaskEvolutionError('revision must be a string of at most 128 characters')
+    }
+    make checks := value["checks"]
+    if ((not isinstance(checks, list)) or (len(checks) > 500)) {
+        # py-stmt: raise TaskEvolutionError('checks must be an array of at most 500 entries')
+    }
+    make seen := set()
+    make clean_checks := []
+    each item in checks {
+        if ((not isinstance(item, dict)) or (set(item) - ["id", "status", "command"])) {
+            # py-stmt: raise TaskEvolutionError('each check must contain only id, status and optional command')
+        }
+        make check_id := item["get"]("id")
+        make status := item["get"]("status")
+        make command := item["get"]("command", "")
+        if ((not isinstance(check_id, str)) or (not check_id) or (len(check_id) > 128)) {
+            # py-stmt: raise TaskEvolutionError('check id must be a non-empty string of at most 128 characters')
+        }
+        if (check_id in seen) {
+            # py-stmt: raise TaskEvolutionError(f'duplicate check id: {check_id}')
+        }
+        if ((not isinstance(status, str)) or (not (status in CHECK_STATES))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid status for check {check_id}')
+        }
+        if ((not isinstance(command, str)) or (len(command) > 1000)) {
+            # py-stmt: raise TaskEvolutionError(f'invalid command for check {check_id}')
+        }
+        make _ := seen["add"](check_id)
+        make _ := clean_checks["append"]({"id": check_id, "status": status, "command": command})
+    }
+    if ((value["outcome"] == "passed") and any("(item['status'] == 'failed' for item in clean_checks)")) {
+        # py-stmt: raise TaskEvolutionError('a passed task cannot contain a failed check')
+    }
+    make observations := value["get"]("observations", [])
+    if ((not isinstance(observations, list)) or (len(observations) > 100) or any("(not isinstance(item, str) or len(item) > 2000 for item in observations)")) {
+        # py-stmt: raise TaskEvolutionError('observations must contain at most 100 strings of at most 2000 characters')
+    }
+    yield {"outcome": value["outcome"], "revision": revision, "checks": clean_checks, "observations": observations}
+}
+
+# @contextmanager
+craft _exclusive_lock(journal_path) {
+    # Serialize journal writers across processes on Windows and POSIX.
+    make lock_path := journal_path["with_name"]((journal_path["name"] + ".lock"))
+    make _ := lock_path["parent"]["mkdir"](true, true)
+    if lock_path["is_symlink"]() {
+        # py-stmt: raise TaskEvolutionError(f'refusing symlink lock file: {lock_path}')
+    }
+    # py-with: lock_path.open('a+b')
+    if (os["name"] == "nt") {
+        # py-import: import msvcrt
+        if (lock_path["stat"]()["st_size"] == 0) {
+            make _ := handle["write"]("b'\\x00'")
+            make _ := handle["flush"]()
+        }
+        make _ := handle["seek"](0)
+        make _ := msvcrt["locking"](handle["fileno"](), msvcrt["LK_LOCK"], 1)
+        # py-try
+        make _ := "(yield)"
+        # py-finally
+        make _ := handle["seek"](0)
+        make _ := msvcrt["locking"](handle["fileno"](), msvcrt["LK_UNLCK"], 1)
+    } else {
+        # py-import: import fcntl
+        make _ := fcntl["flock"](handle["fileno"](), fcntl["LOCK_EX"])
+        # py-try
+        make _ := "(yield)"
+        # py-finally
+        make _ := fcntl["flock"](handle["fileno"](), fcntl["LOCK_UN"])
+    }
+}
+
+craft _empty_journal() {
+    yield {"schema": JOURNAL_SCHEMA, "version": 1, "events": [], "head_hash": ("0" * 64)}
+}
+
+craft _verify_journal_data(data) {
+    if (set(data) != ["schema", "version", "events", "head_hash"]) {
+        # py-stmt: raise TaskEvolutionError('journal envelope fields mismatch')
+    }
+    if ((data["schema"] != JOURNAL_SCHEMA) or (type(data["version"]) != int) or (data["version"] != 1)) {
+        # py-stmt: raise TaskEvolutionError('unsupported journal schema or version')
+    }
+    make events := data["events"]
+    if ((not isinstance(events, list)) or (len(events) > MAX_EVENTS)) {
+        # py-stmt: raise TaskEvolutionError('journal events must be a bounded array')
+    }
+    vary previous := ("0" * 64)
+    make event_fields := ["schema", "sequence", "task_id", "repository", "task_kind", "primary_workstream", "primary_language", "selected_languages", "outcome", "revision", "manifest_sha256", "result_sha256", "checks", "observations", "recorded_at", "previous_hash", "insights", "event_hash"]
+    each _item in enumerate(events, 1) {
+        if ((not isinstance(event, dict)) or (set(event) != event_fields) or (event["get"]("schema") != EVENT_SCHEMA)) {
+            # py-stmt: raise TaskEvolutionError(f'invalid event at sequence {index}')
+        }
+        if ((type(event["get"]("sequence")) != int) or (event["get"]("sequence") != index) or (event["get"]("previous_hash") != previous)) {
+            # py-stmt: raise TaskEvolutionError(f'broken journal sequence at event {index}')
+        }
+        if ((not isinstance(event["get"]("task_id"), str)) or (not TASK_ID["fullmatch"](event["task_id"]))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid task id at event {index}')
+        }
+        if ((not isinstance(event["get"]("repository"), str)) or (not re["fullmatch"]("Ivan-VHS/[A-Za-z0-9._-]+", event["repository"]))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid repository at event {index}')
+        }
+        make task_kind := event["get"]("task_kind")
+        make workstream := event["get"]("primary_workstream")
+        if ((not isinstance(task_kind, str)) or (not (task_kind in ["code", "non-code"]))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid task kind at event {index}')
+        }
+        if ((not isinstance(workstream, str)) or (not (workstream in WORKSTREAMS))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid primary workstream at event {index}')
+        }
+        make selected := event["get"]("selected_languages")
+        if ((not isinstance(selected, list)) or (not selected) or (len(selected) > 64) or any("(not isinstance(item, str) or not LANGUAGE_ID.fullmatch(item) for item in selected)") or (len(set(selected)) != len(selected))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid language set at event {index}')
+        }
+        make primary_language := event["get"]("primary_language")
+        if ((not isinstance(primary_language, str)) or (not LANGUAGE_ID["fullmatch"](primary_language)) or (not (primary_language in selected))) {
+            # py-stmt: raise TaskEvolutionError(f'primary language missing or invalid at event {index}')
+        }
+        make event_outcome := event["get"]("outcome")
+        if ((not isinstance(event_outcome, str)) or (not (event_outcome in OUTCOMES))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid outcome at event {index}')
+        }
+        each digest_name in ["manifest_sha256", "result_sha256"] {
+            if ((not isinstance(event["get"](digest_name), str)) or (not re["fullmatch"]("[0-9a-f]{64}", event[digest_name]))) {
+                # py-stmt: raise TaskEvolutionError(f'invalid {digest_name} at event {index}')
+            }
+        }
+        make checks := event["get"]("checks")
+        make observations := event["get"]("observations")
+        make insights := event["get"]("insights")
+        if ((not isinstance(checks, list)) or (len(checks) > 500) or (not isinstance(observations, list)) or (len(observations) > 100) or (not isinstance(insights, list)) or (len(insights) > 20)) {
+            # py-stmt: raise TaskEvolutionError(f'invalid evidence arrays at event {index}')
+        }
+        each check in checks {
+            if ((not isinstance(check, dict)) or (set(check) != ["id", "status", "command"])) {
+                # py-stmt: raise TaskEvolutionError(f'invalid check record at event {index}')
+            }
+            if ((not isinstance(check["id"], str)) or (not isinstance(check["status"], str)) or (not (check["status"] in CHECK_STATES)) or (not isinstance(check["command"], str))) {
+                # py-stmt: raise TaskEvolutionError(f'invalid check fields at event {index}')
+            }
+        }
+        if (any("(not isinstance(item, str) or len(item) > 2000 for item in observations)") or any("(not isinstance(item, str) for item in insights)")) {
+            # py-stmt: raise TaskEvolutionError(f'invalid observation text at event {index}')
+        }
+        make recorded_at := event["get"]("recorded_at")
+        make revision := event["get"]("revision")
+        if ((not isinstance(recorded_at, str)) or (not isinstance(revision, str)) or (len(revision) > 128)) {
+            # py-stmt: raise TaskEvolutionError(f'invalid event metadata at event {index}')
+        }
+        # py-try
+        make _ := datetime["fromisoformat"](recorded_at)
+        # py-except ValueError
+        # py-stmt: raise TaskEvolutionError(f'invalid event timestamp at event {index}') from error
+        make event_hash := event["get"]("event_hash")
+        if ((not isinstance(event_hash, str)) or (not re["fullmatch"]("[0-9a-f]{64}", event_hash))) {
+            # py-stmt: raise TaskEvolutionError(f'invalid event hash at sequence {index}')
+        }
+        make payload := "{key: item for key, item in event.items() if key != 'event_hash'}"
+        make expected := _sha256(((previous["encode"]("ascii") + "b'\\n'") + _canonical_json(payload)))
+        if (event_hash != expected) {
+            # py-stmt: raise TaskEvolutionError(f'event hash mismatch at sequence {index}')
+        }
+        change previous := event_hash
+    }
+    if (data["head_hash"] != previous) {
+        # py-stmt: raise TaskEvolutionError('journal head hash does not match its final event')
+    }
+    yield previous
+}
+
+craft _load_journal(path) {
+    if (not path["exists"]()) {
+        yield _empty_journal()
+    }
+    # py-assign: data, _ = _read_json(path, MAX_JOURNAL_BYTES)
+    vary _tmp_assign := _read_json(path, MAX_JOURNAL_BYTES)
+    make data := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := _verify_journal_data(data)
+    yield data
+}
+
+craft _learning_insights(events) {
+    make recent := events[slice_range((-50), nothing)]
+    make failures := Counter()
+    make language_runs := Counter()
+    make language_passes := Counter()
+    each event in recent {
+        each language in event["get"]("selected_languages", []) {
+            # py-aug: language_runs[language] += 1
+            if (event["get"]("outcome") == "passed") {
+                # py-aug: language_passes[language] += 1
+            }
+        }
+        each check in event["get"]("checks", []) {
+            if (check["get"]("status") == "failed") {
+                # py-aug: failures[check['id']] += 1
+            }
+        }
+    }
+    make insights := []
+    each _item in sorted(failures["items"]()) {
+        if (count >= 2) {
+            make _ := insights["append"]("Recurring failure: check '" ++ text(check_id) ++ "' failed " ++ text(count) ++ " times in the latest " ++ text(len(recent)) ++ " task records; investigate before changing a language profile.")
+        }
+    }
+    each _item in sorted(language_runs["items"]()) {
+        make passed := language_passes[language]
+        if ((count >= 3) and (passed == count)) {
+            make _ := insights["append"]("Stable observation: '" ++ text(language) ++ "' passed in all " ++ text(count) ++ " of its latest-window task records; consider a reviewed conformance baseline, not an automatic maturity upgrade.")
+        }
+    }
+    if (not insights) {
+        make _ := insights["append"]("No repeated pattern is established yet; preserve the observation and collect more verified task evidence.")
+    }
+    yield insights[slice_range(0, 20)]
+}
+
+craft _atomic_write(path, payload) {
+    make _ := path["parent"]["mkdir"](true, true)
+    # py-assign: descriptor, temporary = tempfile.mkstemp(prefix=f'.{path.name}.', suffix='.tmp', dir=path.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(path["name"]) ++ ".", ".tmp", path["parent"])
+    make descriptor := _tmp_assign[0]
+    make temporary := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := json["dump"](payload, handle, false, true, 2)
+    make _ := handle["write"]("\n")
+    make _ := handle["flush"]()
+    make _ := os["fsync"](handle["fileno"]())
+    # py-try
+    make _ := os["chmod"](temporary, 384)
+    # py-except OSError
+    # pass
+    make _ := os["replace"](temporary, path)
+    # py-except BaseException
+    # py-try
+    make _ := os["unlink"](temporary)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+craft record_task(manifest_path, result_path, journal_path) {
+    # py-assign: manifest, manifest_bytes = _read_json(manifest_path)
+    vary _tmp_assign := _read_json(manifest_path)
+    make manifest := _tmp_assign[0]
+    make manifest_bytes := _tmp_assign[1]
+    # py-assign: result, result_bytes = _read_json(result_path)
+    change _tmp_assign := _read_json(result_path)
+    make result := _tmp_assign[0]
+    make result_bytes := _tmp_assign[1]
+    make task := _validate_manifest(manifest)
+    make outcome := _validate_result(result)
+    make target := journal_path["expanduser"]()
+    make resolved_target := target["resolve"]()
+    if (resolved_target in [manifest_path["expanduser"]()["resolve"](), result_path["expanduser"]()["resolve"]()]) {
+        # py-stmt: raise TaskEvolutionError('journal path must not overwrite the task manifest or result')
+    }
+    # py-with: _exclusive_lock(target)
+    make journal := _load_journal(target)
+    make previous := _verify_journal_data(journal)
+    if (len(journal["events"]) >= MAX_EVENTS) {
+        # py-stmt: raise TaskEvolutionError('journal event limit reached')
+    }
+    make event := {"schema": EVENT_SCHEMA, "sequence": (len(journal["events"]) + 1), "task_id": task["task_id"], "repository": task["repository"], "task_kind": task["task_kind"], "primary_workstream": task["primary_workstream"], "primary_language": task["primary_language"], "selected_languages": task["selected_languages"], "outcome": outcome["outcome"], "revision": outcome["revision"], "manifest_sha256": _sha256(manifest_bytes), "result_sha256": _sha256(result_bytes), "checks": outcome["checks"], "observations": outcome["observations"], "recorded_at": datetime["now"](timezone["utc"])["isoformat"]("seconds"), "previous_hash": previous}
+    # py-assign: event['insights'] = _learning_insights(journal['events'] + [event])
+    change _tmp_assign := _learning_insights((journal["events"] + [event]))
+    # py-assign: event['event_hash'] = _sha256(previous.encode('ascii') + b'\n' + _canonical_json(event))
+    change _tmp_assign := _sha256(((previous["encode"]("ascii") + "b'\\n'") + _canonical_json(event)))
+    make _ := journal["events"]["append"](event)
+    # py-assign: journal['head_hash'] = event['event_hash']
+    change _tmp_assign := event["event_hash"]
+    make _ := _atomic_write(target, journal)
+    yield {"event": event, "summary": summarize_journal(journal), "journal": str(target)}
+}
+
+craft summarize_journal(journal) {
+    make _ := _verify_journal_data(journal)
+    make runs := Counter()
+    make passed := Counter()
+    make failed := Counter()
+    make outcomes := Counter("(event['outcome'] for event in journal['events'])")
+    each event in journal["events"] {
+        each language in event["selected_languages"] {
+            # py-aug: runs[language] += 1
+            if (event["outcome"] == "passed") {
+                # py-aug: passed[language] += 1
+            } else {
+                if (event["outcome"] == "failed") {
+                    # py-aug: failed[language] += 1
+                }
+            }
+        }
+    }
+    yield {"events": len(journal["events"]), "head_hash": journal["head_hash"], "outcomes": dict(sorted(outcomes["items"]())), "languages": "{language: {'runs': count, 'passed': passed[language], 'failed': failed[language]} for language, count in sorted(runs.items())}", "insights": _learning_insights(journal["events"]), "promotion": "review-only; no automatic source or language-profile changes"}
+}
+
+craft verify_journal(path) {
+    # py-assign: journal, _ = _read_json(path, MAX_JOURNAL_BYTES)
+    vary _tmp_assign := _read_json(path, MAX_JOURNAL_BYTES)
+    make journal := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make head := _verify_journal_data(journal)
+    yield {"valid": true, "events": len(journal["events"]), "head_hash": head}
+}
+
+craft load_summary(path) {
+    yield summarize_journal(_load_journal(path))
+}
+
+craft _print_json(value) {
+    emit json["dumps"](value, false, 2, true)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-task-evolve", "Record and inspect evidence-led language evolution across tasks.")
+    make commands := parser["add_subparsers"]("command", true)
+    make record := commands["add_parser"]("record", "append a verified task result to the language-society journal")
+    make _ := record["add_argument"]("--manifest", Path, true)
+    make _ := record["add_argument"]("--result", Path, true)
+    make _ := record["add_argument"]("--journal", Path, DEFAULT_JOURNAL)
+    make _ := record["add_argument"]("--json", "store_true")
+    make verify := commands["add_parser"]("verify", "verify the journal hash chain")
+    make _ := verify["add_argument"]("--journal", Path, DEFAULT_JOURNAL)
+    make summary := commands["add_parser"]("summary", "show accumulated language evidence and review suggestions")
+    make _ := summary["add_argument"]("--journal", Path, DEFAULT_JOURNAL)
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "record") {
+        make report := record_task(args["manifest"], args["result"], args["journal"])
+        if args["json"] {
+            make _ := _print_json(report)
+        } else {
+            make event := report["event"]
+            emit "Recorded task " ++ text(event["task_id"]) ++ " as event #" ++ text(event["sequence"]) ++ " (" ++ text(event["outcome"]) ++ ")."
+            emit "Journal: " ++ text(report["journal"])
+            each insight in event["insights"] {
+                emit "Learning: " ++ text(insight)
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "verify") {
+        make _ := _print_json(verify_journal(args["journal"]))
+        yield 0
+    }
+    make _ := _print_json(load_summary(args["journal"]))
+    yield 0
+    # py-except (OSError, TaskEvolutionError, OverflowError)
+    emit "reaper-task-evolve: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

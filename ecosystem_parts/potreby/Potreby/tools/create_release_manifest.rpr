@@ -1,0 +1,149 @@
+# Converted from Python: Potreby/tools/create_release_manifest.py
+# Target language: Reaper (.rpr)
+
+# Create and verify a deterministic, file-hash-bound Potreby release manifest.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make SCHEMA := "potreby.release.v1"
+make VERSION_RE := re["compile"]("^v?\\d+\\.\\d+\\.\\d+(?:[+-][0-9A-Za-z.-]+)?$")
+make COMMIT_RE := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+# class ManifestError(ValueError)
+# pass
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft safe_relative_path(value) {
+    make path := PurePosixPath(value)
+    yield (bool(value) and (not path["is_absolute"]()) and (not (".." in path["parts"])) and (not ("\\" in value)))
+}
+
+craft inventory(directory, manifest_name) {
+    make files := []
+    make root := directory["resolve"]()
+    each path in sorted(directory["rglob"]("*")) {
+        if ((path["name"] == manifest_name) and path["is_file"]() and (not path["is_symlink"]())) {
+            continue
+        }
+        if path["is_symlink"]() {
+            # py-stmt: raise ManifestError(f'release package must not contain symlinks: {path}')
+        }
+        if (not path["is_file"]()) {
+            continue
+        }
+        # py-try
+        make _ := path["resolve"](true)["relative_to"](root)
+        # py-except (OSError, ValueError)
+        # py-stmt: raise ManifestError(f'release path escapes package root: {path}') from error
+        make relative := path["relative_to"](directory)["as_posix"]()
+        if (not safe_relative_path(relative)) {
+            # py-stmt: raise ManifestError(f'unsafe release path: {relative}')
+        }
+        make _ := files["append"]({"path": relative, "size": path["stat"]()["st_size"], "sha256": sha256_file(path)})
+    }
+    if (not files) {
+        # py-stmt: raise ManifestError('release directory contains no files')
+    }
+    yield files
+}
+
+craft create_manifest(directory, version, commit, platform, compiler, manifest_name, ref) {
+    if (not VERSION_RE["fullmatch"](version)) {
+        # py-stmt: raise ManifestError('version must be a semantic version, optionally v-prefixed')
+    }
+    if (not COMMIT_RE["fullmatch"](commit)) {
+        # py-stmt: raise ManifestError('source commit must be a 40- or 64-character lowercase hex ID')
+    }
+    if (platform != "linux-x86_64") {
+        # py-stmt: raise ManifestError('this release manifest schema currently accepts linux-x86_64 only')
+    }
+    if ((not compiler["strip"]()) or (not ref["startswith"](["refs/heads/", "refs/tags/"]))) {
+        # py-stmt: raise ManifestError('compiler and a branch/tag source ref are required')
+    }
+    yield {"schema": SCHEMA, "project": "Potreby", "version": version["removeprefix"]("v"), "source": {"repository": "Ivan-VHS/Potreby", "ref": ref, "commit": commit}, "build": {"platform": platform, "compiler": compiler, "configuration": "Release"}, "files": inventory(directory, manifest_name)}
+}
+
+craft validate_manifest(directory, manifest_path) {
+    # py-try
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ManifestError(f'cannot read manifest: {error}') from error
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ManifestError('unexpected release manifest schema')
+    }
+    if (manifest["get"]("project") != "Potreby") {
+        # py-stmt: raise ManifestError('manifest project must be Potreby')
+    }
+    if (not VERSION_RE["fullmatch"](str(manifest["get"]("version", "")))) {
+        # py-stmt: raise ManifestError('manifest version is invalid')
+    }
+    make source := manifest["get"]("source")
+    if ((not isinstance(source, dict)) or (source["get"]("repository") != "Ivan-VHS/Potreby")) {
+        # py-stmt: raise ManifestError('manifest source repository is invalid')
+    }
+    if (not str(source["get"]("ref", ""))["startswith"](["refs/heads/", "refs/tags/"])) {
+        # py-stmt: raise ManifestError('manifest source ref is invalid')
+    }
+    if (not COMMIT_RE["fullmatch"](str(source["get"]("commit", "")))) {
+        # py-stmt: raise ManifestError('manifest source commit is invalid')
+    }
+    make build := manifest["get"]("build")
+    if ((not isinstance(build, dict)) or (build["get"]("configuration") != "Release") or (build["get"]("platform") != "linux-x86_64") or (not isinstance(build["get"]("compiler"), str)) or (not build["compiler"]["strip"]())) {
+        # py-stmt: raise ManifestError('manifest build metadata is invalid for a Linux x86_64 Release')
+    }
+    make listed := manifest["get"]("files")
+    if ((not isinstance(listed, list)) or (not listed)) {
+        # py-stmt: raise ManifestError('manifest file inventory must be a non-empty array')
+    }
+    make expected := inventory(directory, manifest_path["name"])
+    if (listed != expected) {
+        # py-stmt: raise ManifestError('release file inventory, sizes or SHA-256 digests do not match')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--directory", Path, true)
+    make _ := parser["add_argument"]("--manifest", Path, Path("RELEASE-MANIFEST.json"))
+    make _ := parser["add_argument"]("--version")
+    make _ := parser["add_argument"]("--commit")
+    make _ := parser["add_argument"]("--platform")
+    make _ := parser["add_argument"]("--compiler")
+    make _ := parser["add_argument"]("--ref", "refs/heads/main")
+    make _ := parser["add_argument"]("--verify", "store_true")
+    make args := parser["parse_args"]()
+    make directory := args["directory"]["resolve"]()
+    make manifest_path := pick(args["manifest"]["is_absolute"](), args["manifest"], (directory / args["manifest"]))
+    # py-try
+    if args["verify"] {
+        make _ := validate_manifest(directory, manifest_path)
+    } else {
+        make required := [args["version"], args["commit"], args["platform"], args["compiler"]]
+        if any("(value is None for value in required)") {
+            make _ := parser["error"]("--version, --commit, --platform and --compiler are required")
+        }
+        make manifest := create_manifest(directory, args["version"], args["commit"], args["platform"], args["compiler"], manifest_path["name"], args["ref"])
+        make _ := manifest_path["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+        make _ := validate_manifest(directory, manifest_path)
+    }
+    # py-except (OSError, ManifestError)
+    emit "release manifest error: " ++ text(error)
+    yield 1
+    emit "Potreby release manifest " ++ text(pick(args["verify"], "verified", "created")) ++ ": " ++ text(manifest_path)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,434 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/mora-v3-system-apps.js
+# Target language: Reaper (.rpr)
+
+make STORE_APPS := Object.freeze([
+  # js: ["reaper-terminal", "Reaper Terminal", "System", "Локальная командная строка DAK с безопасными встроенными командами."],
+  # js: ["workspaces", "Workspaces", "System", "Профили рабочих контекстов и быстрый переход между ними."],
+  # js: ["workspace", "Control Center", "System", "Быстрые настройки и переходы к системным инструментам."],
+  # js: ["expedition", "Экспедиция", "Files", "Каталог выбранной пользователем папки и файлов."],
+  # js: ["system-monitor", "Mora Monitor", "System", "Диагностика доступных параметров браузерной среды."],
+  # js: ["kavun", "Kavun", "Media", "Галерея локально выбранных изображений."],
+  # js: ["vhs-planet", "VHS Planet Studio", "Media", "Локальный аудио- и видеоплеер на движке браузера."],
+  # js: ["dak-cloud", "DAK Cloud", "System", "Экспорт и импорт выбранных настроек без облачной синхронизации."],
+  # js: ["dak-settings", "Settings", "System", "Масштаб, плотность и доступность оболочки."]
+# js: ]);
+
+make WORKSPACES := Object.freeze([
+  # js: { id: "work", name: "Работа", detail: "Терминал, документы, файлы и инструменты разработки.", apps: "Reaper Terminal · Экспедиция · Control Center" },
+  # js: { id: "studio", name: "Студия", detail: "Галерея, медиатека и производственные инструменты.", apps: "Kavun · VHS Planet Studio · Cockos" },
+  # js: { id: "play", name: "Игры", detail: "Игровые библиотеки и системная диагностика.", apps: "Illidia · GameCharager · Mora Boost" },
+  # js: { id: "focus", name: "Фокус", detail: "Минимальный набор инструментов без лишних отвлечений.", apps: "Reaper Terminal · Poi · Control Center" }
+# js: ]);
+
+make CLOUD_KEYS := Object.freeze([
+  # js: "duckos.mora.launcher-favorites.v1",
+  # js: "mora.commons.favorites.v1",
+  # js: "dakos.mora.setupup.v1",
+  # js: "dakos.mora.concrete-thump.v1",
+  # js: "dakos.mora.workspaces.v1",
+  # js: "dakos.mora.ui-prefs.v1"
+# js: ]);
+
+make objectUrls := new WeakMap()
+make mediaFiles := new WeakMap()
+
+make MORA_V3_APP_DEFINITIONS := Object.freeze({
+  # js: "dak-store": { name: "DAK Store", subtitle: "Каталог приложений", color: "#FFD700", glyph: "▦" },
+  # js: "reaper-terminal": { name: "Reaper Terminal", subtitle: "Командная строка", color: "#FFD700", glyph: ">_" },
+  # js: workspaces: { name: "Workspaces", subtitle: "Рабочие пространства", color: "#FFD700", glyph: "▱" },
+  # js: expedition: { name: "Экспедиция", subtitle: "Файлы и папки", color: "#FFD700", glyph: "▤" },
+  # js: "system-monitor": { name: "Mora Monitor", subtitle: "Монитор системы", color: "#FFD700", glyph: "⌁" },
+  # js: "vhs-planet": { name: "VHS Planet Studio", subtitle: "Аудио и видео", color: "#FFD700", glyph: "◖" },
+  # js: "dak-cloud": { name: "DAK Cloud", subtitle: "Резервные копии", color: "#FFD700", glyph: "☁" },
+  # js: "dak-settings": { name: "Settings", subtitle: "Настройки и персонализация", color: "#FFD700", glyph: "⚙" }
+# js: });
+
+craft moraV3PanelMarkup(appId) {
+  # js: switch (appId) {
+    # js: case "dak-store":
+      yield '<p class="window-kicker">DAK STORE · КАТАЛОГ ПРИЛОЖЕНИЙ</p>' +
+        # js: '<h2 class="window-heading">Приложения и инструменты DAK</h2>' +
+        # js: '<label class="mora-v3-search"><span>Поиск</span><input type="search" data-store-search placeholder="Название или назначение"></label>' +
+        # js: '<div class="mora-v3-store-grid">' +
+        # js: STORE_APPS.map(([id, name, category, description]) =>
+          # js: '<article class="mora-v3-store-card" data-store-item data-search="' +
+          # js: (name + " " + category + " " + description).toLowerCase().replace(/&/g, "&amp;").replace(/"/g, "&quot;") +
+          # js: '"><span class="mora-v3-eyebrow">' + category + '</span><strong>' + name +
+          # js: '</strong><p>' + description + '</p><button type="button" class="action-button" data-store-open="' + id +
+          # js: '">Открыть</button></article>').join("") +
+        # js: '</div><p class="window-copy">Каталог и запуск встроенных панелей доступны. Удалённая загрузка и установка пакетов появятся после подключения подписанного пакетного менеджера DAK.</p>';
+    # js: case "kavun":
+      yield '<p class="window-kicker">KAVUN · GALLERY</p><h2 class="window-heading">Ваша фототека</h2>' +
+        # js: '<label class="file-picker">Добавить изображения<input type="file" data-gallery-files accept="image/*" multiple></label>' +
+        # js: '<div class="mora-v3-gallery-grid" data-gallery-grid></div>' +
+        # js: '<p class="extension-status" data-gallery-status>Изображения ещё не выбраны. Оригиналы остаются на устройстве.</p>';
+    # js: case "reaper-terminal":
+      yield '<p class="window-kicker">REAPER TERMINAL · DAK USERLAND</p>' +
+        # js: '<h2 class="window-heading">Командная строка</h2>' +
+        # js: '<div class="mora-v3-terminal"><pre data-terminal-output aria-live="polite">DAK Terminal [host preview]\nВведите help для списка встроенных команд.\nВнешняя оболочка и произвольное выполнение команд отключены.</pre>' +
+        # js: '<form data-terminal-form class="mora-v3-terminal-form"><label for="mora-v3-command">dak$</label>' +
+        # js: '<input id="mora-v3-command" data-terminal-input maxlength="80" autocomplete="off" spellcheck="false" placeholder="help">' +
+        # js: '<button class="action-button" type="submit">Выполнить</button></form></div>' +
+        # js: '<p class="window-copy">Это безопасная консоль встроенных справочных команд. Она не запускает системный shell, произвольные программы или код Reaper.</p>';
+    # js: case "workspaces":
+      yield '<p class="window-kicker">WORKSPACES · ПРОФИЛИ РАБОТЫ</p><h2 class="window-heading">Выберите рабочее пространство</h2>' +
+        # js: '<div class="mora-v3-workspace-grid">' + WORKSPACES.map((space) =>
+          # js: '<button type="button" class="mora-v3-workspace-card" data-workspace-select="' + space.id +
+          # js: '"><span class="mora-v3-eyebrow">ПРОФИЛЬ</span><strong>' + space.name +
+          # js: '</strong><span>' + space.detail + '</span></button>').join("") + '</div>' +
+        # js: '<div class="setting-block" data-workspace-detail>Активный профиль: Работа. ' +
+        # js: 'Профиль меняет локальный выбор рабочего контекста, но пока не создаёт отдельные виртуальные столы композитора.</div>' +
+        # js: '<p class="window-copy">Выбор хранится локально в профиле браузера. Управление окнами на уровне ядра/композитора пока не подключено.</p>';
+    # js: case "expedition":
+      yield '<p class="window-kicker">ЭКСПЕДИЦИЯ · FILE EXPLORER</p><h2 class="window-heading">Проводник файлов</h2>' +
+        # js: '<p class="window-copy">Выберите папку, чтобы построить локальный список её файлов. Браузер не получает произвольный доступ к диску: список ограничен тем, что вы явно выбрали.</p>' +
+        # js: '<label class="file-picker">Выбрать папку<input type="file" data-expedition-files webkitdirectory directory multiple></label>' +
+        # js: '<div class="mora-v3-file-summary" data-expedition-summary>Папка ещё не выбрана.</div>' +
+        # js: '<ul class="mora-v3-file-list" data-expedition-list></ul>' +
+        # js: '<p class="window-copy">Просмотр метаданных без изменения, перемещения или удаления оригиналов. Полный файловый менеджер доступен в нативном Qt-контуре DAK.</p>';
+    # js: case "system-monitor":
+      yield '<p class="window-kicker">MORA MONITOR · BROWSER RUNTIME</p><h2 class="window-heading">Монитор системы</h2>' +
+        # js: '<div class="mora-v3-monitor-grid"><article><span>Логические потоки</span><strong data-monitor-threads>Недоступно</strong></article>' +
+        # js: '<article><span>Память устройства (подсказка браузера)</span><strong data-monitor-memory>Недоступно</strong></article>' +
+        # js: '<article><span>Размер viewport</span><strong data-monitor-viewport>Недоступно</strong></article>' +
+        # js: '<article><span>Состояние сети</span><strong data-monitor-network>Недоступно</strong></article></div>' +
+        # js: '<p class="system-notice warning"><span class="notice-dot"></span><span>Браузер сообщает только ограниченные подсказки. Это не измерения CPU/RAM/GPU ОС. Полный мониторинг доступен в нативном Mora Monitor, если провайдер поддерживает датчики.</span></p>';
+    # js: case "vhs-planet":
+      yield '<p class="window-kicker">VHS PLANET STUDIO · LOCAL PLAYER</p><h2 class="window-heading">Медиатека и воспроизведение</h2>' +
+        # js: '<label class="file-picker">Добавить аудио и видео<input type="file" data-vhs-files accept="audio/*,video/*" multiple></label>' +
+        # js: '<div class="mora-v3-player"><audio data-vhs-audio controls hidden></audio><video data-vhs-video controls playsinline hidden></video>' +
+        # js: '<p data-vhs-status>Выберите локальный медиафайл, чтобы начать воспроизведение.</p></div>' +
+        # js: '<ul class="mora-v3-media-list" data-vhs-list></ul>' +
+        # js: '<p class="window-copy">Файлы остаются на устройстве. Воспроизведение выполняется браузерным медиадвижком; системные аудиоустройства и DSP-маршрутизация не изменяются.</p>';
+    # js: case "dak-settings":
+      yield '<p class="window-kicker">SETTINGS · CUSTOMIZATION</p><h2 class="window-heading">Настройки и персонализация</h2>' +
+        # js: '<form class="mora-v3-settings" data-settings-form><label>Масштаб интерфейса <output data-settings-scale-value>100%</output>' +
+        # js: '<input type="range" min="80" max="140" step="5" value="100" data-settings-scale></label>' +
+        # js: '<label>Плотность интерфейса<select data-settings-density><option value="comfortable">Комфортная</option><option value="compact">Компактная</option></select></label>' +
+        # js: '<label class="mora-v3-check"><input type="checkbox" data-settings-motion> Уменьшить анимацию</label>' +
+        # js: '<p class="window-copy">Единая палитра DAK: чёрный, белый и жёлтый. Цветовые акценты системы не переключаются.</p>' +
+        # js: '<button type="submit" class="action-button">Сохранить настройки</button></form>' +
+        # js: '<p class="extension-status" data-settings-status>Параметры сохраняются локально в профиле браузера.</p>';
+    # js: case "dak-cloud":
+      yield '<p class="window-kicker">DAK CLOUD · BACKUP BRIDGE</p><h2 class="window-heading">Резервные копии настроек</h2>' +
+        # js: '<div class="mora-v3-cloud-stats"><strong>Локальный профиль</strong><span>Экспортируйте выбранные настройки и избранное в файл JSON. Личные заметки и содержимое документов не включаются.</span></div>' +
+        # js: '<div class="approval-actions"><button type="button" class="action-button" data-cloud-export>Экспортировать настройки</button>' +
+        # js: '<label class="file-picker">Импортировать копию<input type="file" data-cloud-import accept="application/json,.json"></label></div>' +
+        # js: '<p class="extension-status" data-cloud-status>Сетевой аккаунт и удалённая синхронизация пока не подключены. Файл резервной копии хранится там, куда вы его сохраните.</p>';
+    # js: default:
+      yield ""
+  }
+}
+
+craft setStatus(root, selector, message) {
+  make target := root.querySelector(selector)
+  # js: if (target) target.textContent = message;
+}
+
+craft terminalCommand(command) {
+  make normalized := command.trim().toLowerCase()
+  # js: switch (normalized) {
+    # js: case "help":
+      yield "Встроенные команды:\nhelp  version  apps  status  date  clear"
+    # js: case "version":
+      yield "DAK Mora host shell · system-apps v3.0\nReaper runtime: не подключён к этой preview-консоли."
+    # js: case "apps":
+      yield STORE_APPS.map(([, name, category]) => name + "  [" + category + "]").join("\n")
+    # js: case "status":
+      yield "Mora browser shell: active\nNative Qt host desktop: отдельный контур\nDAK kernel session: не подключена"
+    # js: case "date":
+      yield new Date().toLocaleString()
+    # js: case "clear":
+      yield ""
+    # js: default:
+      yield "Команда не найдена. Выполните help. Произвольное выполнение отключено."
+  }
+}
+
+craft saveWorkspace(root, id) {
+  make space := WORKSPACES.find((item) => item.id === id)
+  # js: if (!space) return;
+  # js: try {
+    # js: localStorage.setItem("dakos.mora.workspaces.v1", id);
+  # js: } catch {
+    # js: setStatus(root, "[data-workspace-detail]", "Не удалось сохранить профиль в локальном хранилище.");
+    yield nothing
+  }
+  # js: root.querySelectorAll("[data-workspace-select]").forEach((button) => {
+    # js: button.classList.toggle("active", button.dataset.workspaceSelect === id);
+    # js: button.setAttribute("aria-pressed", String(button.dataset.workspaceSelect === id));
+  # js: });
+  # js: setStatus(root, "[data-workspace-detail]", "Активный профиль: " + space.name + ". " + space.detail + " Инструменты: " + space.apps + ".");
+}
+
+craft renderExpeditionFiles(root, files) {
+  make list := root.querySelector("[data-expedition-list]")
+  # js: if (!list) return;
+  # js: list.replaceChildren();
+  make limited := Array.from(files).slice(0, 500)
+  # js: for (const file of limited) {
+    make item := document.createElement("li")
+    make path := file.webkitRelativePath || file.name
+    # js: item.textContent = path + " · " + file.size.toLocaleString() + " байт";
+    # js: list.append(item);
+  }
+  # js: setStatus(root, "[data-expedition-summary]",
+    # js: files.length + " файлов выбрано" + (files.length > limited.length ? "; показаны первые " + limited.length : "") + ".");
+}
+
+craft revokeUrls(root) {
+  # js: for (const url of objectUrls.get(root) || []) URL.revokeObjectURL(url);
+  # js: objectUrls.set(root, []);
+}
+
+craft initializeGallery(root) {
+  make picker := root.querySelector("[data-gallery-files]")
+  make grid := root.querySelector("[data-gallery-grid]")
+  # js: if (!picker || !grid) return;
+  # js: picker.addEventListener("change", () => {
+    # js: revokeUrls(root);
+    # js: grid.replaceChildren();
+    make files := Array.from(picker.files || []).filter((file) => file.type.startsWith("image/")).slice(0, 120)
+    make urls := []
+    # js: for (const file of files) {
+      make url := URL.createObjectURL(file)
+      # js: urls.push(url);
+      make tile := document.createElement("figure")
+      make image := document.createElement("img")
+      # js: image.src = url;
+      # js: image.alt = file.name;
+      # js: image.loading = "lazy";
+      make caption := document.createElement("figcaption")
+      # js: caption.textContent = file.name;
+      # js: tile.append(image, caption);
+      # js: grid.append(tile);
+    }
+    # js: objectUrls.set(root, urls);
+    # js: setStatus(root, "[data-gallery-status]", files.length + " изображений готовы к просмотру. Оригиналы не загружались.");
+  # js: });
+}
+
+craft initializeMedia(root) {
+  make picker := root.querySelector("[data-vhs-files]")
+  make list := root.querySelector("[data-vhs-list]")
+  make audio := root.querySelector("[data-vhs-audio]")
+  make video := root.querySelector("[data-vhs-video]")
+  # js: if (!picker || !list || !audio || !video) return;
+  make files := []
+  # js: picker.addEventListener("change", () => {
+    # js: revokeUrls(root);
+    # js: list.replaceChildren();
+    # js: files.length = 0;
+    # js: for (const file of Array.from(picker.files || []).slice(0, 100)) {
+      # js: if (!file.type.startsWith("audio/") && !file.type.startsWith("video/")) continue;
+      # js: files.push({ file, url: URL.createObjectURL(file) });
+    }
+    # js: objectUrls.set(root, files.map((entry) => entry.url));
+    # js: files.forEach(({ file }, index) => {
+      make item := document.createElement("li")
+      make button := document.createElement("button")
+      # js: button.type = "button";
+      # js: button.className = "mora-v3-media-item";
+      # js: button.dataset.vhsPlay = String(index);
+      # js: button.textContent = file.name + " · " + Math.round(file.size / 1024) + " KB";
+      # js: item.append(button);
+      # js: list.append(item);
+    # js: });
+    # js: mediaFiles.set(root, files);
+    # js: setStatus(root, "[data-vhs-status]", files.length + " локальных файлов добавлено в список.");
+  # js: });
+
+  # js: list.addEventListener("click", (event) => {
+    make button := event.target.closest("[data-vhs-play]")
+    # js: if (!button) return;
+    make entry := files[Number(button.dataset.vhsPlay)]
+    # js: if (!entry) return;
+    make isVideo := entry.file.type.startsWith("video/")
+    # js: audio.pause();
+    # js: video.pause();
+    # js: audio.hidden = isVideo;
+    # js: video.hidden = !isVideo;
+    make player := isVideo ? video : audio
+    # js: player.src = entry.url;
+    # js: player.load();
+    # js: player.play().catch(() => {
+      # js: setStatus(root, "[data-vhs-status]", "Файл выбран. Нажмите Play в плеере, если автоматический запуск заблокирован.");
+    # js: });
+    # js: setStatus(root, "[data-vhs-status]", "Сейчас: " + entry.file.name);
+  # js: });
+}
+
+craft exportCloudSettings(root) {
+  make settings := {}
+  # js: for (const key of CLOUD_KEYS) {
+    # js: try {
+      make value := localStorage.getItem(key)
+      # js: if (value !== null) settings[key] = value;
+    # js: } catch {
+      # js: setStatus(root, "[data-cloud-status]", "Нет доступа к локальному хранилищу.");
+      yield nothing
+    }
+  }
+  make backup := { schema: "dak.mora.settings-backup.v1", exportedAt: new Date().toISOString(), settings }
+  make blob := new Blob([JSON.stringify(backup, nothing, 2)], { type: "application/json" })
+  make url := URL.createObjectURL(blob)
+  make anchor := document.createElement("a")
+  # js: anchor.href = url;
+  # js: anchor.download = "dak-mora-settings-backup.json";
+  # js: anchor.click();
+  # js: URL.revokeObjectURL(url);
+  # js: setStatus(root, "[data-cloud-status]", Object.keys(settings).length + " параметров экспортировано в локальный JSON-файл.");
+}
+
+craft importCloudSettings(root, file) {
+  # js: if (!file || file.size > 1024 * 1024) {
+    # js: setStatus(root, "[data-cloud-status]", "Файл пуст или превышает ограничение 1 МБ.");
+    yield nothing
+  }
+  # js: try {
+    make backup := JSON.parse(await file.text())
+    # js: if (!backup || backup.schema !== "dak.mora.settings-backup.v1" ||
+        # js: !backup.settings || typeof backup.settings !== "object" || Array.isArray(backup.settings)) {
+      # js: throw new Error("Неподдерживаемая схема резервной копии.");
+    }
+    make entries := Object.entries(backup.settings)
+    # js: if (entries.length > CLOUD_KEYS.length ||
+        # js: entries.some(([key, value]) => !CLOUD_KEYS.includes(key) || typeof value !== "string" || value.length > 5000)) {
+      # js: throw new Error("Файл содержит неизвестные или некорректные параметры.");
+    }
+    # js: if (!window.confirm("Импортировать " + entries.length + " выбранных параметров DAK?")) return;
+    # js: for (const [key, value] of entries) localStorage.setItem(key, value);
+    # js: setStatus(root, "[data-cloud-status]", entries.length + " параметров импортировано. Перезагрузите оболочку для полного применения.");
+  # js: } catch (error) {
+    # js: setStatus(root, "[data-cloud-status]", error.message || "Не удалось прочитать резервную копию.");
+  }
+}
+
+craft initializeMoraV3Panel(root, appId) {
+  # js: if (!root || root.dataset.moraV3Initialized === "true") return;
+  # js: root.dataset.moraV3Initialized = "true";
+
+  # js: if (appId === "dak-store") {
+    make search := root.querySelector("[data-store-search]")
+    # js: search?.addEventListener("input", () => {
+      make query := search.value.trim().toLowerCase()
+      # js: root.querySelectorAll("[data-store-item]").forEach((card) => {
+        # js: card.hidden = !card.dataset.search.includes(query);
+      # js: });
+    # js: });
+    # js: root.addEventListener("click", (event) => {
+      make button := event.target.closest("[data-store-open]")
+      # js: if (!button) return;
+      make appIdToOpen := button.dataset.storeOpen
+      # js: root.dispatchEvent(new CustomEvent("mora-v3-open-app", { bubbles: true, detail: { appId: appIdToOpen } }));
+    # js: });
+  }
+
+  # js: if (appId === "kavun") initializeGallery(root);
+
+  # js: if (appId === "reaper-terminal") {
+    make form := root.querySelector("[data-terminal-form]")
+    make input := root.querySelector("[data-terminal-input]")
+    make output := root.querySelector("[data-terminal-output]")
+    # js: form?.addEventListener("submit", (event) => {
+      # js: event.preventDefault();
+      make command := input.value.trim()
+      # js: if (!command) return;
+      make result := terminalCommand(command)
+      # js: output.textContent = output.textContent + "\n\ndak$ " + command + (result ? "\n" + result : "");
+      # js: output.scrollTop = output.scrollHeight;
+      # js: input.value = "";
+    # js: });
+  }
+
+  # js: if (appId === "workspaces") {
+    vary active := "work"
+    # js: try {
+      make saved := localStorage.getItem("dakos.mora.workspaces.v1")
+      # js: if (WORKSPACES.some((item) => item.id === saved)) active = saved;
+    # js: } catch {
+      # js: active = "work";
+    }
+    # js: saveWorkspace(root, active);
+    # js: root.addEventListener("click", (event) => {
+      make button := event.target.closest("[data-workspace-select]")
+      # js: if (button) saveWorkspace(root, button.dataset.workspaceSelect);
+    # js: });
+  }
+
+  # js: if (appId === "expedition") {
+    make picker := root.querySelector("[data-expedition-files]")
+    # js: picker?.addEventListener("change", () => renderExpeditionFiles(root, picker.files || []));
+  }
+
+  # js: if (appId === "system-monitor") {
+    make nav := window.navigator
+    # js: setStatus(root, "[data-monitor-threads]", Number.isInteger(nav.hardwareConcurrency) ? String(nav.hardwareConcurrency) : "Скрыто браузером");
+    # js: setStatus(root, "[data-monitor-memory]", Number.isFinite(nav.deviceMemory) ? nav.deviceMemory + " GB (hint)" : "Скрыто браузером");
+    # js: setStatus(root, "[data-monitor-viewport]", window.innerWidth + " × " + window.innerHeight);
+    # js: setStatus(root, "[data-monitor-network]", nav.onLine ? "Онлайн" : "Офлайн");
+  }
+
+  # js: if (appId === "vhs-planet") initializeMedia(root);
+
+  # js: if (appId === "dak-settings") {
+    make form := root.querySelector("[data-settings-form]")
+    make scale := root.querySelector("[data-settings-scale]")
+    make scaleValue := root.querySelector("[data-settings-scale-value]")
+    make density := root.querySelector("[data-settings-density]")
+    make motion := root.querySelector("[data-settings-motion]")
+    make status := root.querySelector("[data-settings-status]")
+    vary saved := { scale: 100, density: "comfortable", reducedMotion: false }
+    # js: try {
+      make parsed := JSON.parse(localStorage.getItem("dakos.mora.ui-prefs.v1") || "nothing")
+      # js: if (parsed && Number.isInteger(parsed.scale) && parsed.scale >= 80 && parsed.scale <= 140 &&
+          # js: (parsed.density === "comfortable" || parsed.density === "compact") &&
+          # js: typeof parsed.reducedMotion === "boolean") saved = parsed;
+    # js: } catch {
+      # Defaults keep the settings panel available when storage is unavailable.
+    }
+    # js: scale.value = String(saved.scale);
+    # js: scaleValue.value = saved.scale + "%";
+    # js: density.value = saved.density;
+    # js: motion.checked = saved.reducedMotion;
+    # js: root.style.fontSize = saved.scale + "%";
+    # js: root.dataset.density = saved.density;
+    # js: root.dataset.reducedMotion = String(saved.reducedMotion);
+    # js: scale.addEventListener("input", () => { scaleValue.value = scale.value + "%"; });
+    # js: form.addEventListener("submit", (event) => {
+      # js: event.preventDefault();
+      make next := {
+        # js: scale: Number(scale.value),
+        # js: density: density.value === "compact" ? "compact" : "comfortable",
+        # js: reducedMotion: motion.checked
+      }
+      # js: try {
+        # js: localStorage.setItem("dakos.mora.ui-prefs.v1", JSON.stringify(next));
+        # js: root.style.fontSize = next.scale + "%";
+        # js: root.dataset.density = next.density;
+        # js: root.dataset.reducedMotion = String(next.reducedMotion);
+        # js: status.textContent = "Настройки сохранены в локальном профиле.";
+      # js: } catch {
+        # js: status.textContent = "Хранилище недоступно: настройки не сохранены.";
+      }
+    # js: });
+  }
+
+  # js: if (appId === "dak-cloud") {
+    # js: root.querySelector("[data-cloud-export]")?.addEventListener("click", () => exportCloudSettings(root));
+    # js: root.querySelector("[data-cloud-import]")?.addEventListener("change", (event) => importCloudSettings(root, event.target.files?.[0]));
+  }
+}
+
+craft disposeMoraV3Panel(root) {
+  # js: revokeUrls(root);
+  make audio := root?.querySelector("[data-vhs-audio]")
+  make video := root?.querySelector("[data-vhs-video]")
+  # js: for (const player of [audio, video]) {
+    # js: if (player) {
+      # js: player.pause();
+      # js: player.removeAttribute("src");
+      # js: player.load();
+    }
+  }
+}

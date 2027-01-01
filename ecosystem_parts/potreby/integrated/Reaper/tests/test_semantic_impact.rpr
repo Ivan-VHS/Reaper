@@ -1,0 +1,74 @@
+# Converted from Python: integrated/Reaper/tests/test_semantic_impact.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.semantic_graph import SemanticGraph, SemanticNode
+# py-import: from reaper.semantic_impact import plan_invalidation
+craft graph_with_chain() {
+    make source := SemanticNode["create"]("literal", [], "i64", 1)
+    make middle := SemanticNode["create"]("add", ["i64"], "i64")
+    make leaf := SemanticNode["create"]("multiply", ["i64"], "i64")
+    make other := SemanticNode["create"]("literal", [], "i64", 7)
+    vary graph := SemanticGraph()["add_node"](source)["add_node"](middle)["add_node"](leaf)["add_node"](other)
+    change graph := graph["connect"](source["content_id"], middle["content_id"], 0)
+    change graph := graph["connect"](middle["content_id"], leaf["content_id"], 0)
+    yield [graph, source, middle, leaf, other]
+}
+
+# class SemanticImpactTests(unittest.TestCase)
+craft SemanticImpactTests__test_transitive_dependents_are_returned_in_topological_order(self) {
+    # py-assign: graph, source, middle, leaf, other = graph_with_chain()
+    vary _tmp_assign := graph_with_chain()
+    make graph := _tmp_assign[0]
+    make source := _tmp_assign[1]
+    make middle := _tmp_assign[2]
+    make leaf := _tmp_assign[3]
+    make other := _tmp_assign[4]
+    make report := plan_invalidation(graph, [source["content_id"]])
+    make _ := self["assertEqual"](report["schema"], "reaper.semantic-impact.v1")
+    make _ := self["assertEqual"](report["changed_nodes"], [source["content_id"]])
+    make _ := self["assertEqual"](report["invalidated_nodes"], [middle["content_id"], leaf["content_id"]])
+    make _ := self["assertEqual"](report["impact_depth"][middle["content_id"]], 1)
+    make _ := self["assertEqual"](report["impact_depth"][leaf["content_id"]], 2)
+    make _ := self["assertNotIn"](other["content_id"], report["invalidated_nodes"])
+    make _ := self["assertEqual"](report["execution"], "analysis_only")
+}
+
+craft SemanticImpactTests__test_multiple_changed_roots_are_deduplicated_from_the_frontier(self) {
+    # py-assign: graph, source, middle, leaf, other = graph_with_chain()
+    vary _tmp_assign := graph_with_chain()
+    make graph := _tmp_assign[0]
+    make source := _tmp_assign[1]
+    make middle := _tmp_assign[2]
+    make leaf := _tmp_assign[3]
+    make other := _tmp_assign[4]
+    make report := plan_invalidation(graph, [source["content_id"], middle["content_id"]])
+    make _ := self["assertEqual"](report["invalidated_nodes"], [leaf["content_id"]])
+    make _ := self["assertEqual"](report["impact_depth"][leaf["content_id"]], 1)
+}
+
+craft SemanticImpactTests__test_empty_change_set_is_a_valid_noop(self) {
+    # py-assign: graph, *_ = graph_with_chain()
+    vary _tmp_assign := graph_with_chain()
+    make graph := _tmp_assign[0]
+    make report := plan_invalidation(graph, [])
+    make _ := self["assertEqual"](report["invalidated_nodes"], [])
+    make _ := self["assertEqual"](report["invalidated_count"], 0)
+}
+
+craft SemanticImpactTests__test_unknown_duplicate_and_text_inputs_are_rejected(self) {
+    # py-assign: graph, source, *_ = graph_with_chain()
+    vary _tmp_assign := graph_with_chain()
+    make graph := _tmp_assign[0]
+    make source := _tmp_assign[1]
+    # py-with: self.assertRaisesRegex(ValueError, 'not present')
+    make _ := plan_invalidation(graph, ["missing"])
+    # py-with: self.assertRaisesRegex(ValueError, 'unique')
+    make _ := plan_invalidation(graph, [source["content_id"], source["content_id"]])
+    # py-with: self.assertRaisesRegex(TypeError, 'list or tuple')
+    make _ := plan_invalidation(graph, source["content_id"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

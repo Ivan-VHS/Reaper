@@ -1,0 +1,65 @@
+# Converted from Python: tests/test_dak_sovereign_architecture.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class DAKSovereignArchitectureTests(unittest.TestCase)
+craft DAKSovereignArchitectureTests__test_primary_architecture_uses_canonical_os_identity(self) {
+    make architecture := (ROOT / "ARCHITECTURE.md")["read_text"]("utf-8")
+    make _ := self["assertTrue"](architecture["startswith"]("# DAK — System Core"))
+    make _ := self["assertNotRegex"](architecture, re["compile"]("\\bDuck(?:\\s+OS|Kernel|Boot|Bridge)\\b", re["IGNORECASE"]))
+    make _ := self["assertIn"]("OS identity is **DAK**.", architecture)
+    make _ := self["assertIn"]("Mora", architecture)
+    make _ := self["assertIn"]("DAKBoot", architecture)
+}
+
+craft DAKSovereignArchitectureTests__test_readme_points_to_the_sovereign_integration_contract(self) {
+    make readme := (ROOT / "README.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("## DAK platform-federation contracts", readme)
+    make _ := self["assertIn"]("docs/DAK_SOVEREIGN_2027_INTEGRATION.md", readme)
+}
+
+craft DAKSovereignArchitectureTests__test_integration_contract_covers_all_twelve_blocks(self) {
+    make spec := (ROOT / "docs/DAK_SOVEREIGN_2027_INTEGRATION.md")["read_text"]("utf-8")
+    each block in ["NSS", "TFS-Ω", "MPG", "SUIF", "CRI", "ZPS", "OCSL", "AOC", "HIDV", "RAVP", "SDB", "BSHT"] {
+        # py-with: self.subTest(block=block)
+        make _ := self["assertIn"](block, spec)
+    }
+}
+
+craft DAKSovereignArchitectureTests__test_contract_preserves_existing_ownership_and_maturity_boundaries(self) {
+    make spec := (ROOT / "docs/DAK_SOVEREIGN_2027_INTEGRATION.md")["read_text"]("utf-8")
+    make _ := self["assertIn"]("not a declaration that every subsystem is implemented", spec)
+    make _ := self["assertIn"]("VentuSample", spec)
+    make _ := self["assertIn"]("Reaper", spec)
+    make _ := self["assertIn"]("policy-tested", spec)
+    make _ := self["assertIn"]("target-verified", spec)
+    make _ := self["assertIn"]("not persistent snapshot storage", spec)
+    make _ := self["assertIn"]("live telemetry and qualified hardware adapters", spec)
+}
+
+craft DAKSovereignArchitectureTests__test_primary_ci_display_names_use_dak_identity(self) {
+    make workflow_paths := [".github/workflows/duck-dualboot-qemu.yml", ".github/workflows/duck-ecosystem-map.yml", ".github/workflows/duck-everyday.yml", ".github/workflows/duck-installer-qa.yml", ".github/workflows/duck-native-desktop-core.yml", ".github/workflows/abi.yml", ".github/workflows/dabi64.yml", ".github/workflows/full-system-roadmap.yml"]
+    each relative_path in workflow_paths {
+        # py-with: self.subTest(path=relative_path)
+        make workflow := (ROOT / relative_path)["read_text"]("utf-8")
+        make display_name := next("(line for line in workflow.splitlines() if line.startswith('name:'))")
+        make _ := self["assertIn"]("DAK", display_name)
+        make _ := self["assertFalse"](display_name["casefold"]()["startswith"]("name: duck"))
+    }
+}
+
+craft DAKSovereignArchitectureTests__test_integration_references_resolve_to_existing_sources(self) {
+    make paths := ["foundation/product_identity.h", "foundation/product_identity.c", "tests/test_product_identity.c", "DAK/security/capabilities.rpr", "DAK/security/capability_broker.rpr", "DAK/storage/journal.rpr", "docs/DAK_RECOVERY_POINT_V1.md", "docs/DAK_EVENT_JOURNAL_V1.md", "docs/DAK_AETHER2X_POWER_SUBSYSTEM_V1.md", "docs/DAK_GPU_FAULT_GUARD_V1.md", "docs/DAKBOOT_CORE.md", "docs/DAK_MORA_SHELL_CONSOLIDATED_V1.md"]
+    each relative_path in paths {
+        # py-with: self.subTest(path=relative_path)
+        make _ := self["assertTrue"]((ROOT / relative_path)["is_file"](), relative_path)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

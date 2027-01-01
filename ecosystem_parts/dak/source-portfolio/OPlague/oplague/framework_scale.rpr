@@ -1,0 +1,183 @@
+# Converted from Python: source-portfolio/OPlague/oplague/framework_scale.py
+# Target language: Reaper (.rpr)
+
+# Three-layer framework scale support for OPlague.
+#
+# The layers are strict contracts, deterministic composition and runtime evidence.
+# This module plans only; it never imports or executes third-party plugin code.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: import re
+# py-import: from typing import Iterable, Sequence
+make _ID := re["compile"]("^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$")
+make _VERSION := re["compile"]("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+# class FrameworkScaleError(ValueError)
+# Raised when a framework contract or composition plan is invalid.
+# class FrameworkContract
+# py-ann: framework_id: str
+# py-ann: version: str
+# py-ann: domain: str
+make provides := []
+make requires := []
+make dependencies := []
+# class FrameworkHealth
+make invocations := 0
+make successes := 0
+make failures := 0
+make last_duration_ms := 0.0
+make max_duration_ms := 0.0
+make last_diagnostic := ""
+craft FrameworkHealth__record(self) {
+    if (duration_ms < 0) {
+        # py-stmt: raise FrameworkScaleError('duration_ms cannot be negative')
+    }
+    # py-aug: self.invocations += 1
+    if success {
+        # py-aug: self.successes += 1
+        # py-assign: self.last_diagnostic = ''
+        vary _tmp_assign := ""
+    } else {
+        # py-aug: self.failures += 1
+        # py-assign: self.last_diagnostic = diagnostic or 'unspecified_failure'
+        vary _tmp_assign := (diagnostic or "unspecified_failure")
+    }
+    # py-assign: self.last_duration_ms = duration_ms
+    vary _tmp_assign := duration_ms
+    # py-assign: self.max_duration_ms = max(self.max_duration_ms, duration_ms)
+    change _tmp_assign := max(self["max_duration_ms"], duration_ms)
+}
+
+# @property
+craft FrameworkHealth__ready(self) {
+    yield ((self["invocations"] > 0) and (self["successes"] > 0) and (self["failures"] == 0))
+}
+
+craft _token(value) {
+    yield (isinstance(value, str) and bool(_ID["fullmatch"](value)))
+}
+
+craft validate_catalog(contracts) {
+    make items := tuple(contracts)
+    if (not items) {
+        # py-stmt: raise FrameworkScaleError('framework catalog must not be empty')
+    }
+    if (len(items) > 512) {
+        # py-stmt: raise FrameworkScaleError('framework catalog exceeds the 512-entry safety limit')
+    }
+    make catalog := {}
+    each item in items {
+        if (not isinstance(item, FrameworkContract)) {
+            # py-stmt: raise FrameworkScaleError('catalog entries must be FrameworkContract values')
+        }
+        if ((not _token(item["framework_id"])) or (not _VERSION["fullmatch"](item["version"]))) {
+            # py-stmt: raise FrameworkScaleError(f'invalid identity or semantic version: {item.framework_id!r}')
+        }
+        if ((not isinstance(item["domain"], str)) or (not item["domain"]["strip"]())) {
+            # py-stmt: raise FrameworkScaleError(f'{item.framework_id}: domain is required')
+        }
+        if (item["framework_id"] in catalog) {
+            # py-stmt: raise FrameworkScaleError(f'duplicate framework id: {item.framework_id}')
+        }
+        each _item in [["provides", item["provides"]], ["requires", item["requires"]], ["dependencies", item["dependencies"]]] {
+            if ((len(set(values)) != len(values)) or any("(not _token(value) for value in values)")) {
+                # py-stmt: raise FrameworkScaleError(f'{item.framework_id}: invalid or duplicate {group_name}')
+            }
+        }
+        # py-assign: catalog[item.framework_id] = item
+        vary _tmp_assign := item
+    }
+    each item in items {
+        each dependency in item["dependencies"] {
+            if (not (dependency in catalog)) {
+                # py-stmt: raise FrameworkScaleError(f'{item.framework_id}: missing dependency {dependency}')
+            }
+            if (dependency == item["framework_id"]) {
+                # py-stmt: raise FrameworkScaleError(f'{item.framework_id}: self-dependency is forbidden')
+            }
+        }
+    }
+    make _ := _topological_order(catalog, tuple(catalog))
+    yield catalog
+}
+
+craft _topological_order(catalog, selected) {
+    make requested := set(selected)
+    make unknown := requested["difference"](catalog)
+    if unknown {
+        # py-stmt: raise FrameworkScaleError(f"unknown framework ids: {', '.join(sorted(unknown))}")
+    }
+    make closure := set()
+    craft include(framework_id) {
+        if (framework_id in closure) {
+            yield nothing
+        }
+        make _ := closure["add"](framework_id)
+        each dependency in catalog[framework_id]["dependencies"] {
+            make _ := include(dependency)
+        }
+    }
+
+    each framework_id in selected {
+        make _ := include(framework_id)
+    }
+    make state := {}
+    make result := []
+    craft visit(framework_id) {
+        make current := state["get"](framework_id, 0)
+        if (current == 1) {
+            # py-stmt: raise FrameworkScaleError(f'dependency cycle at {framework_id}')
+        }
+        if (current == 2) {
+            yield nothing
+        }
+        # py-assign: state[framework_id] = 1
+        vary _tmp_assign := 1
+        each dependency in catalog[framework_id]["dependencies"] {
+            if (dependency in closure) {
+                make _ := visit(dependency)
+            }
+        }
+        # py-assign: state[framework_id] = 2
+        change _tmp_assign := 2
+        make _ := result["append"](framework_id)
+    }
+
+    each framework_id in catalog {
+        if (framework_id in closure) {
+            make _ := visit(framework_id)
+        }
+    }
+    yield tuple(result)
+}
+
+craft resolve_pipeline(contracts, selected) {
+    make catalog := validate_catalog(contracts)
+    make order := _topological_order(catalog, selected)
+    make available := set(initial_capabilities)
+    if any("(not _token(capability) for capability in available)") {
+        # py-stmt: raise FrameworkScaleError('initial capabilities contain an invalid token')
+    }
+    each framework_id in order {
+        make item := catalog[framework_id]
+        make missing := set(item["requires"])["difference"](available)
+        if missing {
+            # py-stmt: raise FrameworkScaleError(f"{framework_id}: required capabilities unavailable: {', '.join(sorted(missing))}")
+        }
+        make _ := available["update"](item["provides"])
+    }
+    yield order
+}
+
+craft from_plugin_specs(specs) {
+    # Adapt OPlague's existing declarative PluginSpec catalog.
+    make result := []
+    each spec in specs {
+        make plugin_id := getattr(spec, "plugin_id", "")
+        make version := getattr(spec, "version", "1.0.0")
+        make domain := getattr(spec, "domain", "plugin")
+        make capabilities := tuple(getattr(spec, "capabilities", []))
+        make normalized_domain := (re["sub"]("[^a-z0-9]+", "-", str(domain)["lower"]())["strip"]("-") or "plugin")
+        make _ := result["append"](FrameworkContract(plugin_id, version, normalized_domain, capabilities))
+    }
+    yield tuple(result)
+}

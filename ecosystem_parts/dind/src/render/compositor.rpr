@@ -1,0 +1,97 @@
+# Acyclic compositor node graph and deterministic evaluation order.
+import "../core/contracts.rpr" as core
+
+export make DIND_NODE_TYPES := [
+    "media-source", "image-source", "text-source", "vector-source", "audio-source",
+    "2d-layer", "3d-scene", "transform", "mask", "camera", "light",
+    "particle-sim", "fluid-sim", "cloth-sim", "destruction-sim",
+    "path-trace", "raster-render", "depth-of-field", "motion-blur",
+    "stabilize", "camera-track", "denoise", "color-grade",
+    "composite", "deep-composite", "audio-mix", "output",\n    "optical-flow", "vector-warp", "cel-shading", "line-art",\n    "roto-mask", "luma-key", "shadow-pass", "grain", "normal-merge"
+]
+
+export craft dind_node_valid(node) {
+    when kind(node) != "list" or size(node) != 5 { yield false }
+    when not core["dind_identifier"](node[0], 96) or not contains(DIND_NODE_TYPES, node[1]) { yield false }
+    when kind(node[2]) != "text" or size(node[2]) > 512 or kind(node[3]) != "boolean" { yield false }
+    when not contains(["draft", "preview", "standard", "final"], node[4]) { yield false }
+    yield true
+}
+
+export craft dind_array_replace(values, target_index, replacement) {
+    vary result := []
+    vary index := 0
+    each value in values {
+        when index == target_index { change result := push(result, replacement) }
+        otherwise { change result := push(result, value) }
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft dind_graph_topological_order(nodes, edges) {
+    when kind(nodes) != "list" or size(nodes) < 1 or size(nodes) > 256 or kind(edges) != "list" or size(edges) > 1024 {
+        yield ["ERR", "DIND-CG-001", "graph bounds are invalid"]
+    }
+    vary indegree := []
+    vary completed := []
+    vary index := 0
+    loop while index < size(nodes) {
+        change indegree := push(indegree, 0)
+        change completed := push(completed, false)
+        change index := index + 1
+    }
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 or not core["dind_integer"](edge[0], 0, size(nodes) - 1) or not core["dind_integer"](edge[1], 0, size(nodes) - 1) {
+            yield ["ERR", "DIND-CG-002", "graph edge indices are invalid"]
+        }
+        change indegree := dind_array_replace(indegree, edge[1], indegree[edge[1]] + 1)
+    }
+    vary ordered := []
+    vary visited := 0
+    loop while visited < size(nodes) {
+        vary selected := -1
+        vary candidate := 0
+        loop while candidate < size(nodes) {
+            when completed[candidate] == false and indegree[candidate] == 0 and selected == -1 { change selected := candidate }
+            change candidate := candidate + 1
+        }
+        when selected == -1 { yield ["ERR", "DIND-CG-003", "compositor graph contains a directed cycle"] }
+        change completed := dind_array_replace(completed, selected, true)
+        change ordered := push(ordered, nodes[selected][0])
+        each edge in edges {
+            when edge[0] == selected {
+                change indegree := dind_array_replace(indegree, edge[1], indegree[edge[1]] - 1)
+            }
+        }
+        change visited := visited + 1
+    }
+    yield ["OK", ordered]
+}
+
+export craft dind_graph_validate(nodes, edges) {
+    when kind(nodes) != "list" or size(nodes) < 2 or size(nodes) > 256 { yield ["ERR", "DIND-CG-004", "graph must contain 2..256 nodes"] }
+    when kind(edges) != "list" or size(edges) > 1024 { yield ["ERR", "DIND-CG-005", "graph may contain at most 1024 edges"] }
+    vary identifiers := []
+    vary output_count := 0
+    each node in nodes {
+        when not dind_node_valid(node) { yield ["ERR", "DIND-CG-006", "compositor node record is malformed"] }
+        when contains(identifiers, node[0]) { yield ["ERR", "DIND-CG-007", "node identifiers must be unique"] }
+        when node[1] == "output" { change output_count := output_count + 1 }
+        change identifiers := push(identifiers, node[0])
+    }
+    when output_count != 1 { yield ["ERR", "DIND-CG-008", "graph must contain exactly one output node"] }
+    vary seen_edges := []
+    each edge in edges {
+        when kind(edge) != "list" or size(edge) != 2 or not core["dind_integer"](edge[0], 0, size(nodes) - 1) or not core["dind_integer"](edge[1], 0, size(nodes) - 1) or edge[0] == edge[1] {
+            yield ["ERR", "DIND-CG-009", "graph edge is malformed"]
+        }
+        when nodes[edge[0]][1] == "output" { yield ["ERR", "DIND-CG-010", "output node cannot feed another node"] }
+        make edge_id := text(edge[0]) ++ ":" ++ text(edge[1])
+        when contains(seen_edges, edge_id) { yield ["ERR", "DIND-CG-011", "duplicate graph edge"] }
+        change seen_edges := push(seen_edges, edge_id)
+    }
+    make order := dind_graph_topological_order(nodes, edges)
+    when order[0] != "OK" { yield order }
+    yield ["OK", ["dind.compositor-graph.v1", nodes, edges, order[1]]]
+}

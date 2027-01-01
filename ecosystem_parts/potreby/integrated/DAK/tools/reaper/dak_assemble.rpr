@@ -1,0 +1,119 @@
+# Converted from Python: integrated/DAK/tools/reaper/dak_assemble.py
+# Target language: Reaper (.rpr)
+
+# Assemble Reaper DABI64 GNU assembly and mark the ELF object as DAK.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import struct
+# py-import: import subprocess
+# py-import: from pathlib import Path
+make ELF_OSABI_DAK := 213
+make ELF_MACHINE_X86_64 := 62
+craft run(command) {
+    make result := subprocess["run"](command, true, true, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(f"command failed ({result.returncode}): {' '.join(command)}\n{result.stdout}{result.stderr}")
+    }
+}
+
+craft read_elf_sections(data) {
+    if ((len(data) < 64) or (data[slice_range(0, 4)] != "b'\\x7fELF'")) {
+        # py-stmt: raise ValueError('assembler output is not an ELF file')
+    }
+    if ((data[4] != 2) or (data[5] != 1)) {
+        # py-stmt: raise ValueError('DAK DABI64 requires ELF64 little-endian objects')
+    }
+    make object_type := struct["unpack_from"]("<H", data, 16)[0]
+    if (object_type != 1) {
+        # py-stmt: raise ValueError(f'expected an ELF relocatable object (ET_REL), got type {object_type}')
+    }
+    make machine := struct["unpack_from"]("<H", data, 18)[0]
+    if (machine != ELF_MACHINE_X86_64) {
+        # py-stmt: raise ValueError(f'expected ELF machine x86-64 (62), got {machine}')
+    }
+    make section_offset := struct["unpack_from"]("<Q", data, 40)[0]
+    make section_entry_size := struct["unpack_from"]("<H", data, 58)[0]
+    make section_count := struct["unpack_from"]("<H", data, 60)[0]
+    make names_index := struct["unpack_from"]("<H", data, 62)[0]
+    if ((section_count == 0) or (names_index >= section_count)) {
+        # py-stmt: raise ValueError('ELF section table is missing or malformed')
+    }
+    if (section_entry_size < 64) {
+        # py-stmt: raise ValueError('ELF64 section header entry is too small')
+    }
+    if ((section_offset > len(data)) or (section_count > ((len(data) - section_offset) // section_entry_size))) {
+        # py-stmt: raise ValueError('ELF section table exceeds the object file')
+    }
+    craft section_at(index) {
+        make offset := (section_offset + (index * section_entry_size))
+        make name_offset := struct["unpack_from"]("<I", data, offset)[0]
+        make file_offset := struct["unpack_from"]("<Q", data, (offset + 24))[0]
+        make file_size := struct["unpack_from"]("<Q", data, (offset + 32))[0]
+        if ((file_offset > len(data)) or (file_size > (len(data) - file_offset))) {
+            # py-stmt: raise ValueError(f'ELF section {index} points outside the object file')
+        }
+        yield [name_offset, file_offset, file_size]
+    }
+
+    # py-assign: _, names_offset, names_size = section_at(names_index)
+    vary _tmp_assign := section_at(names_index)
+    make _ := _tmp_assign[0]
+    make names_offset := _tmp_assign[1]
+    make names_size := _tmp_assign[2]
+    make names := bytes(data[slice_range(names_offset, (names_offset + names_size))])
+    make sections := []
+    each index in range(section_count) {
+        # py-assign: name_offset, _, _ = section_at(index)
+        change _tmp_assign := section_at(index)
+        make name_offset := _tmp_assign[0]
+        change _ := _tmp_assign[1]
+        change _ := _tmp_assign[2]
+        if (name_offset >= len(names)) {
+            # py-stmt: raise ValueError('ELF section name points outside the string table')
+        }
+        make end := names["find"]("b'\\x00'", name_offset)
+        if (end < 0) {
+            # py-stmt: raise ValueError('ELF section name is not terminated')
+        }
+        make _ := sections["append"](names[slice_range(name_offset, end)]["decode"]("ascii", "strict"))
+    }
+    yield [machine, sections]
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--cc", true, "host assembler driver, normally cc")
+    make _ := parser["add_argument"]("--assembly", Path, true)
+    make _ := parser["add_argument"]("--object", Path, true)
+    make args := parser["parse_args"]()
+    make _ := args["object"]["parent"]["mkdir"](true, true)
+    make _ := run([args["cc"], "-c", str(args["assembly"]), "-o", str(args["object"])])
+    make data := bytearray(args["object"]["read_bytes"]())
+    # py-assign: _, sections = read_elf_sections(data)
+    vary _tmp_assign := read_elf_sections(data)
+    make _ := _tmp_assign[0]
+    make sections := _tmp_assign[1]
+    if (not (".note.dak.abi" in sections)) {
+        # py-stmt: raise ValueError('object is missing the .note.dak.abi contract note')
+    }
+    # py-assign: data[7] = ELF_OSABI_DAK
+    change _tmp_assign := ELF_OSABI_DAK
+    make _ := args["object"]["write_bytes"](data)
+    make verified := bytearray(args["object"]["read_bytes"]())
+    # py-assign: machine, verified_sections = read_elf_sections(verified)
+    change _tmp_assign := read_elf_sections(verified)
+    make machine := _tmp_assign[0]
+    make verified_sections := _tmp_assign[1]
+    if (verified[7] != ELF_OSABI_DAK) {
+        # py-stmt: raise ValueError('failed to mark ELF EI_OSABI as DAK')
+    }
+    if (not (".note.dak.abi" in verified_sections)) {
+        # py-stmt: raise ValueError('DAK ABI note disappeared after object finalization')
+    }
+    emit "DAK object: " ++ text(args["object"]) ++ " (ELF64, machine=" ++ text(machine) ++ ", EI_OSABI=0x" ++ text(verified[7]) ++ ", DABI64 note)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,78 @@
+# DIND / Reaper vintage-optics profiles.
+# Contract: dind.reaper.optics.v1
+# Default lens values are art-directed starting points, not factory metrology for a specific copy.
+
+import "foundation.rpr" as base
+
+export craft dind_lens_profile(lens_id) {
+    when lens_id == "HELIOS_44_2_58MM_F2" {
+        yield ["OK", [
+            "HELIOS_44_2_58MM_F2", "Helios-44-2", 58, 2.0,
+            0.0060, 0.16, 0.52, 0.20, 8, "starting_profile_calibrate_per_lens"
+        ]]
+    }
+    when lens_id == "INDUSTAR_61_LZ_50MM_F2_8" {
+        yield ["OK", [
+            "INDUSTAR_61_LZ_50MM_F2_8", "Industar-61 L/Z", 50, 2.8,
+            -0.0020, 0.08, 0.06, 0.08, 6, "starting_profile_calibrate_per_lens"
+        ]]
+    }
+    yield ["ERR", "DIND-OPT-001", "lens profile is not in the DIND vintage-optics catalogue"]
+}
+
+export craft dind_lens_calibrate(lens_id, focal_length_mm, f_number, radial_k1, vignetting, swirl, coma, aperture_blades) {
+    when kind(lens_id) != "text" or size(lens_id) == 0 or focal_length_mm < 10 or focal_length_mm > 500 or f_number < 1 or f_number > 32 {
+        yield ["ERR", "DIND-OPT-002", "lens identity, focal length or f-number is invalid"]
+    }
+    when radial_k1 < -0.2 or radial_k1 > 0.2 or vignetting < 0 or vignetting > 1 or swirl < 0 or swirl > 1 or coma < 0 or coma > 1 or not base.dind_is_integer(aperture_blades, 3, 16) {
+        yield ["ERR", "DIND-OPT-003", "measured optical coefficients are outside calibration bounds"]
+    }
+    yield ["OK", ["dind.optics.calibrated-profile.v1", lens_id, focal_length_mm, f_number, radial_k1, vignetting, swirl, coma, aperture_blades, "user_measurements"]]
+}
+
+export craft dind_lens_warp_uv(profile, u, v) {
+    when kind(profile) != "list" or size(profile) < 10 or kind(u) != "number" or kind(v) != "number" or u < -1.5 or u > 1.5 or v < -1.5 or v > 1.5 {
+        yield ["ERR", "DIND-OPT-010", "profile or normalized sensor coordinates are invalid"]
+    }
+    make x := u
+    make y := v
+    make radius_squared := x * x + y * y
+    make swirl_amount := profile[6] * radius_squared * 0.12
+    make radial_scale := 1 + profile[4] * radius_squared
+    make warped_x := (x - y * swirl_amount) * radial_scale
+    make warped_y := (y + x * swirl_amount) * radial_scale
+    make vignette := clamp(1 - profile[5] * radius_squared, 0, 1)
+    yield ["OK", [warped_x, warped_y, vignette, "radial_plus_swirl_approximation"]]
+}
+
+export craft dind_lens_bokeh_profile(profile, aperture, focus_distance_m, subject_distance_m) {
+    when kind(profile) != "list" or size(profile) < 10 or aperture < profile[3] or aperture > 32 or focus_distance_m <= 0 or subject_distance_m <= 0 {
+        yield ["ERR", "DIND-OPT-011", "bokeh input values are invalid"]
+    }
+    make defocus := (subject_distance_m - focus_distance_m) / subject_distance_m
+    make stop_ratio := profile[3] / aperture
+    yield ["OK", [
+        "dind.optics.bokeh.v1", profile[8], profile[7], profile[6],
+        defocus * stop_ratio, "aperture_polygon_and_swirl_model", "depth_of_field_host_required"
+    ]]
+}
+
+export craft dind_optics_calibration_chart(lens_id, sensor_width_mm, sensor_height_mm, target_distance_m) {
+    when kind(lens_id) != "text" or sensor_width_mm <= 0 or sensor_height_mm <= 0 or target_distance_m <= 0 {
+        yield ["ERR", "DIND-OPT-012", "calibration chart inputs are invalid"]
+    }
+    yield ["HOST_REQUEST", [
+        "dind.optics.calibration.v1", lens_id, sensor_width_mm, sensor_height_mm, target_distance_m,
+        ["checkerboard", "slanted_edge", "flat_field", "point_source_grid"],
+        ["radial_distortion", "vignetting", "coma", "field_curvature", "bokeh_shape"],
+        "measured_camera_lens_pair_required"
+    ]]
+}
+
+export craft dind_optics_scope() {
+    yield [
+        "implemented", ["Helios_44_2_starting_profile", "Industar_61_LZ_starting_profile", "radial_distortion_warp", "swirl_approximation", "vignetting_curve", "aperture_bokeh_metadata", "calibration_chart_contract"],
+        "provider_required", ["chromatic_aberration_measurement", "PSF_or_MTF_calibration", "depth_of_field_renderer", "anamorphic_model", "sensor_lens_calibration_capture"],
+        "warning", "Published defaults are artistic starting values; calibrate the exact lens copy, aperture, focus distance and sensor."
+    ]
+}

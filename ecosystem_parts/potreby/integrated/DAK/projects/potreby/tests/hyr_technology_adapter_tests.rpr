@@ -1,0 +1,27 @@
+import "../reaper/hyr_technology_adapter.rpr" as hyr
+
+assert(hyr["potreby_hyr_runtime_profile_valid"](60, 1024, 2, true, false))
+assert(not hyr["potreby_hyr_runtime_profile_valid"](59, 1024, 2, true, false))
+assert(not hyr["potreby_hyr_runtime_profile_valid"](60, 1024, 2, false, false))
+assert(not hyr["potreby_hyr_runtime_profile_valid"](60, 1024, 2, true, true))
+assert(hyr["potreby_hyr_button_mask_valid"](0))
+assert(hyr["potreby_hyr_button_mask_valid"](63))
+assert(not hyr["potreby_hyr_button_mask_valid"](64))
+assert(hyr["potreby_hyr_action_valid"]("approach"))
+assert(hyr["potreby_hyr_action_valid"]("ability"))
+assert(not hyr["potreby_hyr_action_valid"]("connect_server"))
+assert(hyr["potreby_hyr_step_valid"](10, 9, true))
+assert(not hyr["potreby_hyr_step_valid"](9, 9, true))
+assert(hyr["potreby_hyr_step_valid"](0, 0, false))
+
+emit "Potreby HopeYouRise technology policy tests passed."
+
+assert(hyr["potreby_hyr_engine_profile_valid"](60, 8, 32, 250000000))
+assert(not hyr["potreby_hyr_engine_profile_valid"](59, 8, 32, 250000000))
+assert(not hyr["potreby_hyr_engine_profile_valid"](60, 65, 32, 250000000))
+assert(not hyr["potreby_hyr_engine_profile_valid"](60, 8, 32, 250000001))
+assert(hyr["potreby_hyr_engine_modules_valid"]([
+    "world.identity", "entity.lifecycle", "simulation.fixed_tick",
+    "physics.aabb_pairs", "world.state_hash", "render.software_argb8888",
+    "render.sprite_atlas_argb8888", "animation.tick_clip_player"
+]))

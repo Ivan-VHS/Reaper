@@ -1,0 +1,309 @@
+# Converted from Python: source-portfolio/Builder-UPT/desktop/builder_upt.py
+# Target language: Reaper (.rpr)
+
+# Builder-UPT native desktop workbench. Built with Python's Tk toolkit.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import queue
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from builder_upt.detect import detect_project, inventory
+# py-import: from builder_upt.errors import BuilderError
+# py-import: from builder_upt.executor import run_plan
+# py-import: from builder_upt.manifest import load_manifest
+# py-import: from builder_upt.planner import build_plan
+# py-import: from builder_upt.safety import safe_output_root
+# py-import: from builder_upt.executor import default_cache_root
+make BG := "#0B0D10"
+make PANEL := "#14181D"
+make PANEL_HI := "#1B2229"
+make LINE := "#303841"
+make TEXT := "#F1F4F6"
+make MUTED := "#89949D"
+make ACCENT := "#FFD400"
+make GREEN := "#8DD89C"
+make RED := "#FF8C82"
+# class BuilderWorkbench(tk.Tk)
+craft BuilderWorkbench____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Builder-UPT · Project Foundry")
+    make _ := self["geometry"]("1360x860")
+    make _ := self["minsize"](1040, 680)
+    make _ := self["configure"](BG)
+    # py-assign: self.project = None
+    vary _tmp_assign := nothing
+    # py-assign: self.manifest = None
+    change _tmp_assign := nothing
+    # py-assign: self.plan = None
+    change _tmp_assign := nothing
+    # py-assign: self.busy = False
+    change _tmp_assign := false
+    # py-ann: self.events: queue.Queue[tuple[str, str]] = queue.Queue()
+    make _ := self["_style"]()
+    make _ := self["_layout"]()
+    make _ := self["_refresh_toolchains"]()
+    make _ := self["after"](100, self["_poll"])
+    make _ := self["bind"]("<Control-o>", "lambda _event: self.open_project()")
+    make _ := self["bind"]("<Control-r>", "lambda _event: self.prepare_build()")
+}
+
+craft BuilderWorkbench___style(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"](".", BG, TEXT, ["Segoe UI", 10])
+    make _ := style["configure"]("TFrame", BG)
+    make _ := style["configure"]("Panel.TFrame", PANEL)
+    make _ := style["configure"]("TLabel", PANEL, TEXT)
+    make _ := style["configure"]("Muted.TLabel", PANEL, MUTED)
+    make _ := style["configure"]("Accent.TButton", ACCENT, "#101214", [15, 10], 0, ["Segoe UI Semibold", 10])
+    make _ := style["map"]("Accent.TButton", [["active", "#FFE45C"], ["disabled", "#645A20"]])
+    make _ := style["configure"]("Quiet.TButton", PANEL_HI, TEXT, [12, 9], 0)
+    make _ := style["map"]("Quiet.TButton", [["active", "#29323B"]])
+    make _ := style["configure"]("Treeview", PANEL, PANEL, TEXT, 29, 0, ["Segoe UI", 9])
+    make _ := style["configure"]("Treeview.Heading", PANEL_HI, MUTED, "flat", ["Segoe UI Semibold", 9])
+    make _ := style["map"]("Treeview", [["selected", "#343C42"]], [["selected", TEXT]])
+}
+
+craft BuilderWorkbench___card(self, parent, title) {
+    make frame := ttk["Frame"](parent, "Panel.TFrame", 14)
+    make _ := ttk["Label"](frame, title, ACCENT, ["Segoe UI Semibold", 9])["pack"]("w", [0, 10])
+    yield frame
+}
+
+craft BuilderWorkbench___layout(self) {
+    make shell := tk["Frame"](self, BG, 22, 18)
+    make _ := shell["pack"]("both", true)
+    make header := tk["Frame"](shell, BG)
+    make _ := header["pack"]("x", [0, 17])
+    make brand := tk["Frame"](header, BG)
+    make _ := brand["pack"]("left")
+    make _ := tk["Label"](brand, "B", ACCENT, "#111315", ["Segoe UI Black", 19], 2, 1)["pack"]("left", [0, 12])
+    make titles := tk["Frame"](brand, BG)
+    make _ := titles["pack"]("left")
+    make _ := tk["Label"](titles, "BUILDER-UPT", BG, TEXT, ["Segoe UI Semibold", 19])["pack"]("w")
+    make _ := tk["Label"](titles, "PROJECT FOUNDRY   /   BUILD · VERIFY · PACKAGE", BG, MUTED, ["Consolas", 8])["pack"]("w", [3, 0])
+    make _ := ttk["Button"](header, "OPEN PROJECT  ↗", "Accent.TButton", self["open_project"])["pack"]("right")
+    # py-assign: self.status_var = tk.StringVar(value='STANDBY  /  NO PROJECT')
+    vary _tmp_assign := tk["StringVar"]("STANDBY  /  NO PROJECT")
+    make status := tk["Label"](shell, self["status_var"], "#11161A", ACCENT, "w", 12, 8, ["Consolas", 9])
+    make _ := status["pack"]("x", [0, 13])
+    make columns := tk["Frame"](shell, BG)
+    make _ := columns["pack"]("both", true)
+    make left := tk["Frame"](columns, BG, 290)
+    make _ := left["pack"]("left", "y")
+    make _ := left["pack_propagate"](false)
+    make centre := tk["Frame"](columns, BG)
+    make _ := centre["pack"]("left", "both", true, 12)
+    make right := tk["Frame"](columns, BG, 250)
+    make _ := right["pack"]("left", "y")
+    make _ := right["pack_propagate"](false)
+    make source := self["_card"](left, "01  /  SOURCE PACKAGE")
+    make _ := source["pack"]("x", [0, 12])
+    # py-assign: self.project_title = tk.Label(source, text='No project selected', bg=PANEL, fg=TEXT, font=('Segoe UI Semibold', 15), anchor='w', justify='left', wraplength=250)
+    change _tmp_assign := tk["Label"](source, "No project selected", PANEL, TEXT, ["Segoe UI Semibold", 15], "w", "left", 250)
+    make _ := self["project_title"]["pack"]("x")
+    # py-assign: self.project_path = tk.Label(source, text='Open a project folder to inspect its build system.', bg=PANEL, fg=MUTED, font=('Segoe UI', 9), anchor='w', justify='left', wraplength=250)
+    change _tmp_assign := tk["Label"](source, "Open a project folder to inspect its build system.", PANEL, MUTED, ["Segoe UI", 9], "w", "left", 250)
+    make _ := self["project_path"]["pack"]("x", [7, 12])
+    # py-assign: self.detected = tk.Label(source, text='BUILD SYSTEM  /  —', bg=PANEL_HI, fg=ACCENT, font=('Consolas', 9), padx=9, pady=8, anchor='w')
+    change _tmp_assign := tk["Label"](source, "BUILD SYSTEM  /  —", PANEL_HI, ACCENT, ["Consolas", 9], 9, 8, "w")
+    make _ := self["detected"]["pack"]("x")
+    # py-assign: self.output_text = tk.Label(source, text='OUTPUT  /  per-user cache', bg=PANEL, fg=MUTED, font=('Consolas', 8), anchor='w', justify='left', wraplength=250)
+    change _tmp_assign := tk["Label"](source, "OUTPUT  /  per-user cache", PANEL, MUTED, ["Consolas", 8], "w", "left", 250)
+    make _ := self["output_text"]["pack"]("x", [12, 3])
+    # py-assign: self.plan_button = ttk.Button(source, text='VALIDATE BUILD PLAN', style='Quiet.TButton', command=self.prepare_build)
+    change _tmp_assign := ttk["Button"](source, "VALIDATE BUILD PLAN", "Quiet.TButton", self["prepare_build"])
+    make _ := self["plan_button"]["pack"]("x", [10, 6])
+    # py-assign: self.build_button = ttk.Button(source, text='CONFIRM + BUILD  →', style='Accent.TButton', command=self.start_build, state='disabled')
+    change _tmp_assign := ttk["Button"](source, "CONFIRM + BUILD  →", "Accent.TButton", self["start_build"], "disabled")
+    make _ := self["build_button"]["pack"]("x")
+    # py-assign: self.package_button = ttk.Button(source, text='CREATE PORTABLE ZIP', style='Quiet.TButton', command=self.package_project, state='disabled')
+    change _tmp_assign := ttk["Button"](source, "CREATE PORTABLE ZIP", "Quiet.TButton", self["package_project"], "disabled")
+    make _ := self["package_button"]["pack"]("x", [7, 0])
+    make _ := tk["Label"](source, "Source tree stays untouched. Build output is isolated in the user's cache directory.", PANEL, MUTED, ["Segoe UI", 8], 245, "left")["pack"]("w", [14, 0])
+    make matrix := self["_card"](centre, "02  /  BUILD MATRIX")
+    make _ := matrix["pack"]("x", [0, 12])
+    # py-assign: self.matrix = ttk.Treeview(matrix, columns=('status', 'version', 'path'), show='headings', height=6)
+    change _tmp_assign := ttk["Treeview"](matrix, ["status", "version", "path"], "headings", 6)
+    each _item in [["status", "TOOLCHAIN", 110], ["version", "STATUS / VERSION", 180], ["path", "EXECUTABLE", 320]] {
+        make _ := self["matrix"]["heading"](key, title)
+        make _ := self["matrix"]["column"](key, width, "w")
+    }
+    make _ := self["matrix"]["pack"]("x")
+    make log_panel := self["_card"](centre, "03  /  EXECUTION CONSOLE")
+    make _ := log_panel["pack"]("both", true)
+    # py-assign: self.log = tk.Text(log_panel, bg='#080A0C', fg='#D9E0E5', insertbackground=ACCENT, relief='flat', font=('Cascadia Mono', 9), padx=13, pady=12, wrap='word', height=18, selectbackground='#38424A', highlightthickness=1, highlightbackground=LINE)
+    change _tmp_assign := tk["Text"](log_panel, "#080A0C", "#D9E0E5", ACCENT, "flat", ["Cascadia Mono", 9], 13, 12, "word", 18, "#38424A", 1, LINE)
+    make _ := self["log"]["pack"]("both", true)
+    make _ := self["log"]["insert"]("1.0", "Builder-UPT is ready.\n\nOpen a project to inspect supported manifests and installed toolchains.\n")
+    make _ := self["log"]["configure"]("disabled")
+    make detail := self["_card"](right, "04  /  RELEASE CONTROL")
+    make _ := detail["pack"]("x", [0, 12])
+    # py-assign: self.release_status = tk.Label(detail, text='NOT PREPARED', bg=PANEL_HI, fg=MUTED, font=('Consolas', 9), pady=10)
+    change _tmp_assign := tk["Label"](detail, "NOT PREPARED", PANEL_HI, MUTED, ["Consolas", 9], 10)
+    make _ := self["release_status"]["pack"]("x")
+    # py-assign: self.target_var = tk.StringVar(value='Detected target')
+    change _tmp_assign := tk["StringVar"]("Detected target")
+    make _ := tk["Label"](detail, self["target_var"], PANEL, TEXT, ["Segoe UI Semibold", 11], 200, "left")["pack"]("w", [13, 5])
+    make _ := tk["Label"](detail, "PLAN ONLY until you explicitly confirm. No remote execution, no hidden shell, no source rewriting.", PANEL, MUTED, ["Segoe UI", 8], 205, "left")["pack"]("w")
+    make _ := ttk["Button"](detail, "REFRESH TOOLCHAINS", "Quiet.TButton", self["_refresh_toolchains"])["pack"]("x", [14, 0])
+    make about := self["_card"](right, "05  /  SUPPORTED INPUTS")
+    make _ := about["pack"]("x")
+    make _ := tk["Label"](about, "CMake · Cargo · .NET · Go\nPython · Node · Java · Make\n\nNative desktop / CLI\nPortable ZIP + SHA-256", PANEL, MUTED, ["Segoe UI", 9], "left")["pack"]("w")
+}
+
+craft BuilderWorkbench___append(self, value) {
+    make _ := self["log"]["configure"]("normal")
+    make _ := self["log"]["insert"]("end", (value + pick(value["endswith"]("\n"), "", "\n")))
+    make _ := self["log"]["see"]("end")
+    make _ := self["log"]["configure"]("disabled")
+}
+
+craft BuilderWorkbench___refresh_toolchains(self) {
+    each item in self["matrix"]["get_children"]() {
+        make _ := self["matrix"]["delete"](item)
+    }
+    each tool in inventory() {
+        make status := (tool["version"] or pick(tool["available"], "available", "not installed"))
+        make _ := self["matrix"]["insert"]("", "end", [tool["name"], status, (tool["executable"] or "—")])
+    }
+}
+
+craft BuilderWorkbench__open_project(self) {
+    make selected := filedialog["askdirectory"]("Select project folder")
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    # py-import: from builder_upt.detect import detect_project
+    # py-assign: self.project = detect_project(Path(selected))
+    vary _tmp_assign := detect_project(Path(selected))
+    # py-except BuilderError
+    make _ := messagebox["showwarning"]("Project not recognized", text(error["code"]) ++ ": " ++ text(error["message"]), self)
+    yield nothing
+    make _ := self["project_title"]["configure"](self["project"]["name"])
+    make _ := self["project_path"]["configure"](str(self["project"]["root"]))
+    make _ := self["detected"]["configure"]("BUILD SYSTEM  /  " ++ text(self["project"]["kind"]["upper"]()))
+    make output := safe_output_root(default_cache_root(), self["project"]["root"])
+    make _ := self["output_text"]["configure"]("OUTPUT  /  " ++ text(output))
+    make _ := self["package_button"]["configure"]("normal")
+    make _ := self["build_button"]["configure"]("disabled")
+    # py-assign: self.plan = None
+    change _tmp_assign := nothing
+    make _ := self["_append"]("\nPROJECT  " ++ text(self["project"]["root"]) ++ "\nDETECTED " ++ text(self["project"]["kind"]) ++ "\nCACHE    " ++ text(output))
+    make _ := self["status_var"]["set"]("PROJECT INSPECTED  /  VALIDATE PLAN TO CONTINUE")
+    make _ := self["release_status"]["configure"]("INSPECTED", ACCENT)
+    make _ := self["target_var"]["set"]("Detected: " ++ text(self["project"]["kind"]))
+}
+
+craft BuilderWorkbench__prepare_build(self) {
+    if (not self["project"]) {
+        make _ := messagebox["showinfo"]("No project", "Open a project folder first.", self)
+        yield nothing
+    }
+    make path := (self["project"]["root"] / "builder-upt.json")
+    if (not path["is_file"]()) {
+        make _ := messagebox["showwarning"]("Manifest required", "Run `builder-upt init` in this project, then review builder-upt.json.", self)
+        yield nothing
+    }
+    # py-try
+    # py-assign: self.manifest = load_manifest(path)
+    vary _tmp_assign := load_manifest(path)
+    make target := self["manifest"]["targets"][0]
+    # py-assign: self.plan = build_plan(self.manifest['project_id'], target, target['steps'])
+    change _tmp_assign := build_plan(self["manifest"]["project_id"], target, target["steps"])
+    # py-except (BuilderError, KeyError, IndexError)
+    make _ := messagebox["showerror"]("Build plan rejected", str(error), self)
+    # py-assign: self.plan = None
+    change _tmp_assign := nothing
+    yield nothing
+    make _ := self["build_button"]["configure"]("normal")
+    make _ := self["release_status"]["configure"]("PLAN VALIDATED", GREEN)
+    make _ := self["target_var"]["set"]("Target: " ++ text(self["plan"]["target_id"]) ++ "\nSteps: " ++ text(len(self["plan"]["ordered_steps"])))
+    make _ := self["status_var"]["set"]("PLAN VALIDATED  /  AWAITING EXPLICIT BUILD CONFIRMATION")
+    make _ := self["_append"]("\nPLAN VALIDATED — commands have not been run.")
+    each step in self["plan"]["ordered_steps"] {
+        make _ := self["_append"]("  " ++ text(step["step_id"]) ++ ": " ++ text(" "["join"](step["argv"])))
+    }
+}
+
+craft BuilderWorkbench__start_build(self) {
+    if (self["busy"] or (not self["project"]) or (not self["plan"])) {
+        yield nothing
+    }
+    make output := safe_output_root(default_cache_root(), self["project"]["root"])
+    if (not messagebox["askyesno"]("Confirm build execution", "Run " ++ text(len(self["plan"]["ordered_steps"])) ++ " declared step(s)?\n\nOutput: " ++ text(output) ++ "\n\nOnly direct argv commands will run.", self)) {
+        yield nothing
+    }
+    # py-assign: self.busy = True
+    vary _tmp_assign := true
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["status_var"]["set"]("BUILD RUNNING  /  SOURCE TREE UNCHANGED")
+    make _ := self["release_status"]["configure"]("BUILDING", ACCENT)
+    make _ := threading["Thread"](self["_build_worker"], true)["start"]()
+}
+
+craft BuilderWorkbench___build_worker(self) {
+    # py-stmt: assert self.project and self.plan
+    # py-try
+    make receipt := run_plan(self["plan"], self["project"]["root"], true, "lambda line: self.events.put(('line', line))")
+    make _ := self["events"]["put"](["done", json["dumps"](receipt, 2, false)])
+    # py-except Exception
+    make _ := self["events"]["put"](["error", str(error)])
+}
+
+craft BuilderWorkbench___poll(self) {
+    # py-try
+    while true {
+        # py-assign: kind, value = self.events.get_nowait()
+        vary _tmp_assign := self["events"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (kind == "line") {
+            make _ := self["_append"](value)
+        } else {
+            if (kind == "done") {
+                # py-assign: self.busy = False
+                vary _tmp_assign := false
+                make _ := self["status_var"]["set"]("BUILD SUCCEEDED  /  RECEIPT WRITTEN")
+                make _ := self["release_status"]["configure"]("BUILD PASSED", GREEN)
+                make _ := self["build_button"]["configure"]("normal")
+                make _ := self["_append"](value)
+            } else {
+                # py-assign: self.busy = False
+                vary _tmp_assign := false
+                make _ := self["status_var"]["set"]("BUILD FAILED  /  SEE EXECUTION CONSOLE")
+                make _ := self["release_status"]["configure"]("BUILD FAILED", RED)
+                make _ := self["build_button"]["configure"]("normal")
+                make _ := self["_append"](("ERROR  " + value))
+            }
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    make _ := self["after"](100, self["_poll"])
+}
+
+craft BuilderWorkbench__package_project(self) {
+    if (not self["project"]) {
+        yield nothing
+    }
+    make destination := filedialog["asksaveasfilename"](self, "Create portable ZIP", text(self["project"]["name"]) ++ "-portable.zip", ".zip", [["ZIP archive", "*.zip"]])
+    if (not destination) {
+        yield nothing
+    }
+    # py-try
+    # py-import: from builder_upt.packaging import create_portable_zip
+    make result := create_portable_zip(self["project"]["root"], Path(destination))
+    # py-except BuilderError
+    make _ := messagebox["showerror"]("Packaging failed", str(error), self)
+    yield nothing
+    make _ := self["_append"]("\nPACKAGE CREATED  " ++ text(result["path"]) ++ "\nSHA-256  " ++ text(result["sha256"]))
+    make _ := messagebox["showinfo"]("Portable package created", text(result["path"]) ++ "\n\nSHA-256: " ++ text(result["sha256"]), self)
+}
+
+if (__name__ == "__main__") {
+    make _ := BuilderWorkbench()["mainloop"]()
+}

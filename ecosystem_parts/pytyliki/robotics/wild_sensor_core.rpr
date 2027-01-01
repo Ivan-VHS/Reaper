@@ -1,0 +1,79 @@
+# Wild Infrastructure sensor core v1.
+# Pure, bounded integer operations. This module does not access physical sensors.
+export make WILD_SENSOR_SCHEMA := "pytyliki.wild-sensor-reading.v1"
+export make WILD_SENSOR_STATES := ["valid", "stale", "out_of_range", "uncalibrated", "untrusted"]
+
+export craft wild_sensor_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Q15 calibration: result = raw * scale / 32768 + offset.
+# Raw input is bounded to signed 16-bit; scale and offset are bounded signed Q17.
+export craft wild_sensor_calibrate_q15(raw, scale_q15, offset_q15, minimum_q15, maximum_q15) {
+    when not wild_sensor_integer(raw, -32768, 32767) or
+         not wild_sensor_integer(scale_q15, -131072, 131072) or
+         not wild_sensor_integer(offset_q15, -2147483647, 2147483647) or
+         not wild_sensor_integer(minimum_q15, -2147483647, 2147483647) or
+         not wild_sensor_integer(maximum_q15, -2147483647, 2147483647) {
+        yield [1, 0]
+    }
+    when minimum_q15 > maximum_q15 { yield [1, 0] }
+    make calibrated := ((raw * scale_q15) // 32768) + offset_q15
+    when calibrated < minimum_q15 or calibrated > maximum_q15 {
+        yield [2, calibrated]
+    }
+    yield [0, calibrated]
+}
+
+# Reading layout:
+# [value_q15, minimum_q15, maximum_q15, captured_at_ms, max_age_ms,
+#  calibration_verified, source_trusted, unit]
+export craft wild_sensor_reading_state(reading, now_ms) {
+    when kind(reading) != "list" or size(reading) != 8 {
+        yield "invalid"
+    }
+    when not wild_sensor_integer(reading[0], -2147483647, 2147483647) or
+         not wild_sensor_integer(reading[1], -2147483647, 2147483647) or
+         not wild_sensor_integer(reading[2], -2147483647, 2147483647) or
+         reading[1] > reading[2] {
+        yield "invalid"
+    }
+    when not wild_sensor_integer(reading[3], 0, 9223372036854775807) or
+         not wild_sensor_integer(reading[4], 1, 86400000) or
+         not wild_sensor_integer(now_ms, 0, 9223372036854775807) or
+         reading[3] > now_ms {
+        yield "invalid"
+    }
+    when kind(reading[5]) != "boolean" or kind(reading[6]) != "boolean" or
+         kind(reading[7]) != "text" or size(reading[7]) == 0 or size(reading[7]) > 32 {
+        yield "invalid"
+    }
+    when not reading[6] { yield "untrusted" }
+    when not reading[5] { yield "uncalibrated" }
+    when now_ms - reading[3] > reading[4] { yield "stale" }
+    when reading[0] < reading[1] or reading[0] > reading[2] {
+        yield "out_of_range"
+    }
+    yield "valid"
+}
+
+# Deterministic trailing moving average. Maximum window and input are bounded.
+export craft wild_sensor_average_q15(samples, window) {
+    when kind(samples) != "list" or size(samples) == 0 or size(samples) > 256 {
+        yield [1, 0]
+    }
+    when not wild_sensor_integer(window, 1, 16) or window > size(samples) {
+        yield [1, 0]
+    }
+    vary index := size(samples) - window
+    vary total := 0
+    loop while index < size(samples) {
+        when not wild_sensor_integer(samples[index], -2147483647, 2147483647) {
+            yield [1, 0]
+        }
+        change total := total + samples[index]
+        change index := index + 1
+    }
+    yield [0, total // window]
+}

@@ -1,0 +1,399 @@
+# Converted from Python: tools/installer/duck_installer_gui.py
+# Target language: Reaper (.rpr)
+
+# White-and-yellow graphical Duck OS dual-boot installer for the Live desktop.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+make HERE := Path(__file__)["resolve"]()["parent"]
+make BACKEND := (HERE / "duck_installer_backend.py")
+make IMAGE_CANDIDATES := [Path("/run/live/medium/live/filesystem.squashfs"), Path("/lib/live/mount/medium/live/filesystem.squashfs")]
+make BG := "#F6F7F8"
+make PANEL := "#FFFFFF"
+make INK := "#17191D"
+make MUTED := "#68717E"
+make LINE := "#E3E6EA"
+make YELLOW := "#FFD400"
+make GREEN := "#21865B"
+make RED := "#B83A37"
+# class DuckInstallerApp
+craft DuckInstallerApp____init__(self, root) {
+    # py-assign: self.root = root
+    vary _tmp_assign := root
+    make _ := self["root"]["title"]("Duck OS Installer")
+    make _ := self["root"]["geometry"]("1080x760")
+    make _ := self["root"]["minsize"](900, 640)
+    make _ := self["root"]["configure"](BG)
+    # py-ann: self.disks: list[dict] = []
+    # py-ann: self.plan: dict | None = None
+    # py-ann: self.plan_path: Path | None = None
+    # py-ann: self.disk_by_label: dict[str, dict] = {}
+    # py-ann: self.extent_by_label: dict[str, dict] = {}
+    make _ := self["_style"]()
+    make _ := self["_build"]()
+    if auto_inventory {
+        make _ := self["refresh_inventory"]()
+    } else {
+        make _ := self["_set_review"]("Duck Installer graphical session initialized successfully.")
+    }
+}
+
+craft DuckInstallerApp___style(self) {
+    make style := ttk["Style"]()
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"]("TCombobox", 8, PANEL, PANEL, INK, 14)
+    make _ := style["configure"]("TCheckbutton", PANEL, INK, ["Arial", 10])
+    make _ := style["configure"]("TButton", [14, 9], ["Arial", 10, "bold"])
+    make _ := style["configure"]("Primary.TButton", YELLOW, INK)
+    make _ := style["map"]("Primary.TButton", [["active", "#F2C900"], ["disabled", "#E5E6E8"]], [["disabled", "#8C929A"]])
+    make _ := style["configure"]("Secondary.TButton", "#F0F1F3", INK)
+}
+
+craft DuckInstallerApp___build(self) {
+    make header := tk["Frame"](self["root"], YELLOW, 76)
+    make _ := header["pack"]("x")
+    make _ := header["pack_propagate"](false)
+    make _ := tk["Label"](header, "DUCK", YELLOW, INK, ["Arial", 18, "bold"])["pack"]("left", [28, 8])
+    make _ := tk["Label"](header, "OS  /  INSTALLER", YELLOW, INK, ["Arial", 10, "bold"])["pack"]("left", [5, 0])
+    make _ := tk["Label"](header, "SAFE DUAL BOOT", YELLOW, INK, ["Arial", 9, "bold"])["pack"]("right", 28)
+    make shell := tk["Frame"](self["root"], BG)
+    make _ := shell["pack"]("both", true, 26, 22)
+    make rail := tk["Frame"](shell, BG, 210)
+    make _ := rail["pack"]("left", "y", [0, 22])
+    make _ := rail["pack_propagate"](false)
+    make _ := tk["Label"](rail, "Install Duck OS", BG, INK, ["Arial", 20, "bold"], "w")["pack"]("x", [0, 6])
+    make _ := tk["Label"](rail, "Alongside your current system.", BG, MUTED, ["Arial", 10], "w", 200, "left")["pack"]("x", [0, 28])
+    each _item in enumerate(["01  Storage", "02  Free space", "03  Review", "04  Install"]) {
+        make color := pick((index == 0), YELLOW, "#ECEEF0")
+        make item := tk["Frame"](rail, color, 42)
+        make _ := item["pack"]("x", 4)
+        make _ := item["pack_propagate"](false)
+        make _ := tk["Label"](item, title, color, INK, ["Arial", 10, "bold"], "w")["pack"]("both", 12)
+    }
+    make content := tk["Frame"](shell, PANEL, LINE, 1)
+    make _ := content["pack"]("left", "both", true)
+    make title_bar := tk["Frame"](content, PANEL)
+    make _ := title_bar["pack"]("x", 24, [22, 4])
+    make _ := tk["Label"](title_bar, "Choose where Duck OS will live", PANEL, INK, ["Arial", 17, "bold"])["pack"]("w")
+    make _ := tk["Label"](content, "The installer uses existing unallocated space only. It will not resize, move, erase, or format Windows partitions.", PANEL, MUTED, ["Arial", 10], 770, "left")["pack"]("w", 24, [0, 18])
+    make _ := tk["Label"](content, "TARGET DISK", PANEL, MUTED, ["Arial", 9, "bold"])["pack"]("w", 24)
+    # py-assign: self.disk_var = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    # py-assign: self.disk_combo = ttk.Combobox(content, textvariable=self.disk_var, state='readonly')
+    change _tmp_assign := ttk["Combobox"](content, self["disk_var"], "readonly")
+    make _ := self["disk_combo"]["pack"]("x", 24, [7, 16])
+    make _ := self["disk_combo"]["bind"]("<<ComboboxSelected>>", self["_disk_changed"])
+    make _ := tk["Label"](content, "AVAILABLE UNALLOCATED SPACE", PANEL, MUTED, ["Arial", 9, "bold"])["pack"]("w", 24)
+    # py-assign: self.extent_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.extent_combo = ttk.Combobox(content, textvariable=self.extent_var, state='readonly')
+    change _tmp_assign := ttk["Combobox"](content, self["extent_var"], "readonly")
+    make _ := self["extent_combo"]["pack"]("x", 24, [7, 16])
+    make _ := self["extent_combo"]["bind"]("<<ComboboxSelected>>", self["_invalidate_plan"])
+    make _ := tk["Label"](content, "BACKUP DESTINATION  ·  SEPARATE DRIVE REQUIRED", PANEL, MUTED, ["Arial", 9, "bold"])["pack"]("w", 24)
+    make backup_row := tk["Frame"](content, PANEL)
+    make _ := backup_row["pack"]("x", 24, [7, 16])
+    # py-assign: self.backup_var = tk.StringVar(value=str(Path.home()))
+    change _tmp_assign := tk["StringVar"](str(Path["home"]()))
+    make _ := tk["Entry"](backup_row, self["backup_var"], "solid", 1, 0, ["Arial", 10])["pack"]("left", "x", true, 8)
+    make _ := tk["Button"](backup_row, "Browse", self["pick_backup"], "#F0F1F3", INK, 0, 14, ["Arial", 9, "bold"])["pack"]("left", [8, 0])
+    # py-assign: self.os_frame = tk.Frame(content, bg='#F7F8F9', highlightbackground=LINE, highlightthickness=1)
+    change _tmp_assign := tk["Frame"](content, "#F7F8F9", LINE, 1)
+    make _ := self["os_frame"]["pack"]("x", 24, [0, 18])
+    make _ := tk["Label"](self["os_frame"], "SYSTEMS THAT WILL REMAIN AVAILABLE", "#F7F8F9", MUTED, ["Arial", 9, "bold"])["pack"]("w", 14, [12, 5])
+    # py-assign: self.os_text = tk.Label(self.os_frame, text='Select a disk to inspect existing operating systems.', bg='#F7F8F9', fg=INK, font=('Arial', 10), justify='left', anchor='w', wraplength=760)
+    change _tmp_assign := tk["Label"](self["os_frame"], "Select a disk to inspect existing operating systems.", "#F7F8F9", INK, ["Arial", 10], "left", "w", 760)
+    make _ := self["os_text"]["pack"]("x", 14, [0, 12])
+    # py-assign: self.review = tk.Text(content, height=7, wrap='word', bg='#FBFBFC', fg=INK, relief='solid', bd=1, highlightthickness=0, font=('Courier New', 9), padx=12, pady=10)
+    change _tmp_assign := tk["Text"](content, 7, "word", "#FBFBFC", INK, "solid", 1, 0, ["Courier New", 9], 12, 10)
+    make _ := self["review"]["pack"]("both", true, 24, [0, 14])
+    make _ := self["review"]["insert"]("1.0", "Choose a disk and a free extent, then generate the installation plan.\n")
+    make _ := self["review"]["configure"]("disabled")
+    # py-assign: self.reviewed_var = tk.BooleanVar(value=False)
+    change _tmp_assign := tk["BooleanVar"](false)
+    make _ := ttk["Checkbutton"](content, "I reviewed the exact operations and confirmed my backup is on another drive.", self["reviewed_var"], self["_update_install_state"])["pack"]("w", 24, [0, 8])
+    make confirm_label := tk["Label"](content, "TYPE THE PLAN CONFIRMATION TO ENABLE INSTALL", PANEL, MUTED, ["Arial", 9, "bold"])
+    make _ := confirm_label["pack"]("w", 24)
+    # py-assign: self.confirm_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.confirm_entry = tk.Entry(content, textvariable=self.confirm_var, relief='solid', bd=1, font=('Arial', 10))
+    change _tmp_assign := tk["Entry"](content, self["confirm_var"], "solid", 1, ["Arial", 10])
+    make _ := self["confirm_entry"]["pack"]("x", 24, [7, 16], 8)
+    make _ := self["confirm_entry"]["bind"]("<KeyRelease>", self["_update_install_state"])
+    make footer := tk["Frame"](content, PANEL)
+    make _ := footer["pack"]("x", 24, [0, 22])
+    make _ := ttk["Button"](footer, "Refresh disks", "Secondary.TButton", self["refresh_inventory"])["pack"]("left")
+    make _ := ttk["Button"](footer, "Recover from backup", "Secondary.TButton", self["recover"])["pack"]("left", [8, 0])
+    # py-assign: self.plan_button = ttk.Button(footer, text='Review installation plan', style='Secondary.TButton', command=self.make_plan)
+    change _tmp_assign := ttk["Button"](footer, "Review installation plan", "Secondary.TButton", self["make_plan"])
+    make _ := self["plan_button"]["pack"]("right", [8, 0])
+    # py-assign: self.install_button = ttk.Button(footer, text='Install Duck OS', style='Primary.TButton', command=self.install, state='disabled')
+    change _tmp_assign := ttk["Button"](footer, "Install Duck OS", "Primary.TButton", self["install"], "disabled")
+    make _ := self["install_button"]["pack"]("right")
+    # py-assign: self.status_var = tk.StringVar(value='Ready · read-only storage scan')
+    change _tmp_assign := tk["StringVar"]("Ready · read-only storage scan")
+    make _ := tk["Label"](self["root"], self["status_var"], "#ECEEF0", MUTED, "w", 18, 8, ["Arial", 9])["pack"]("x", "bottom")
+}
+
+craft DuckInstallerApp___backend(self) {
+    yield subprocess["run"]([sys["executable"], str(BACKEND), args], true, subprocess["PIPE"], subprocess["PIPE"], false)
+}
+
+craft DuckInstallerApp___set_review(self, text) {
+    make _ := self["review"]["configure"]("normal")
+    make _ := self["review"]["delete"]("1.0", "end")
+    make _ := self["review"]["insert"]("1.0", text)
+    make _ := self["review"]["configure"]("disabled")
+}
+
+craft DuckInstallerApp__refresh_inventory(self) {
+    # py-assign: self.plan = None
+    vary _tmp_assign := nothing
+    # py-assign: self.plan_path = None
+    change _tmp_assign := nothing
+    make _ := self["confirm_var"]["set"]("")
+    make _ := self["reviewed_var"]["set"](false)
+    make _ := self["install_button"]["configure"]("disabled")
+    make _ := self["status_var"]["set"]("Scanning storage devices…")
+    make _ := self["root"]["update_idletasks"]()
+    make result := self["_backend"]("inventory")
+    if (result["returncode"] != 0) {
+        make _ := self["_set_review"]((result["stderr"] or "Storage inventory failed."))
+        make _ := self["status_var"]["set"]("Storage scan failed")
+        yield nothing
+    }
+    # py-try
+    # py-assign: self.disks = json.loads(result.stdout)
+    change _tmp_assign := json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    make _ := self["_set_review"]("Storage inventory returned invalid data.")
+    make _ := self["status_var"]["set"]("Storage scan failed")
+    yield nothing
+    make _ := self["disk_by_label"]["clear"]()
+    make labels := []
+    each disk in self["disks"] {
+        make label := text(disk["model"]) ++ "  ·  " ++ text((disk["size_bytes"] / (1024 ** 3))) ++ " GB  ·  " ++ text(disk["id"])
+        # py-assign: self.disk_by_label[label] = disk
+        change _tmp_assign := disk
+        make _ := labels["append"](label)
+    }
+    # py-assign: self.disk_combo['values'] = labels
+    change _tmp_assign := labels
+    if labels {
+        make _ := self["disk_combo"]["current"](0)
+        make _ := self["_disk_changed"]()
+        make _ := self["status_var"]["set"](text(len(labels)) ++ " storage device(s) found")
+    } else {
+        # py-assign: self.extent_combo['values'] = []
+        change _tmp_assign := []
+        make _ := self["os_text"]["configure"]("No stable-ID storage device was found.")
+        make _ := self["_set_review"]("No disks are available for safe installation.")
+        make _ := self["status_var"]["set"]("No eligible storage devices")
+    }
+}
+
+craft DuckInstallerApp___disk_changed(self, _event) {
+    make _ := self["_invalidate_plan"]()
+    make disk := self["disk_by_label"]["get"](self["disk_var"]["get"]())
+    make _ := self["extent_by_label"]["clear"]()
+    if (not disk) {
+        yield nothing
+    }
+    make extents := []
+    each extent in disk["free_extents"] {
+        make gib := ((((extent["end"] - extent["start"]) + 1) * disk["sector_size"]) / (1024 ** 3))
+        make label := text(gib) ++ " GiB  ·  sectors " ++ text(extent["start"]) ++ "–" ++ text(extent["end"])
+        # py-assign: self.extent_by_label[label] = extent
+        vary _tmp_assign := extent
+        make _ := extents["append"](label)
+    }
+    # py-assign: self.extent_combo['values'] = extents
+    vary _tmp_assign := extents
+    if extents {
+        make _ := self["extent_combo"]["current"](0)
+    }
+    make existing := disk["existing_os"]
+    if existing {
+        make lines := "[f\"✓ {entry['name']}\" for entry in existing]"
+        make _ := self["os_text"]["configure"]("\n"["join"](lines))
+    } else {
+        make _ := self["os_text"]["configure"]("No bootable existing operating system was detected.")
+    }
+    if (not disk["get"]("eligible")) {
+        make _ := self["status_var"]["set"]("This disk is not eligible for the current firmware/backend profile")
+    }
+}
+
+craft DuckInstallerApp___invalidate_plan(self, _event) {
+    # py-assign: self.plan = None
+    vary _tmp_assign := nothing
+    # py-assign: self.plan_path = None
+    change _tmp_assign := nothing
+    make _ := self["confirm_var"]["set"]("")
+    make _ := self["reviewed_var"]["set"](false)
+    make _ := self["install_button"]["configure"]("disabled")
+    make _ := self["_set_review"]("The disk selection changed. Generate a fresh plan to continue.")
+}
+
+craft DuckInstallerApp__pick_backup(self) {
+    make selected := filedialog["askdirectory"]("Choose a folder on a separate backup drive")
+    if selected {
+        make _ := self["backup_var"]["set"](selected)
+        make _ := self["_invalidate_plan"]()
+    }
+}
+
+craft DuckInstallerApp__make_plan(self) {
+    make disk := self["disk_by_label"]["get"](self["disk_var"]["get"]())
+    make extent := self["extent_by_label"]["get"](self["extent_var"]["get"]())
+    if ((not disk) or (not extent)) {
+        make _ := messagebox["showerror"]("Choose storage", "Select a target disk and a free extent.")
+        yield nothing
+    }
+    make image := next("(path for path in IMAGE_CANDIDATES if path.is_file())", nothing)
+    if (image == nothing) {
+        make _ := messagebox["showerror"]("Live image missing", "The Live ISO filesystem.squashfs was not found.")
+        yield nothing
+    }
+    make _ := self["status_var"]["set"]("Building and revalidating the installation plan…")
+    make result := self["_backend"]("plan", "--disk", disk["id"], "--extent", extent["extent_id"], "--backup-dir", self["backup_var"]["get"](), "--image", str(image))
+    if (result["returncode"] != 0) {
+        make _ := self["_set_review"]((result["stderr"] or "Could not create a safe plan."))
+        make _ := self["status_var"]["set"]("Plan rejected")
+        yield nothing
+    }
+    # py-try
+    # py-assign: self.plan = json.loads(result.stdout)
+    vary _tmp_assign := json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    make _ := self["status_var"]["set"]("Plan error")
+    make _ := self["_set_review"]("The plan returned invalid data.")
+    yield nothing
+    # py-assign: fd, name = tempfile.mkstemp(prefix='duck-install-plan-', suffix='.json')
+    change _tmp_assign := tempfile["mkstemp"]("duck-install-plan-", ".json")
+    make fd := _tmp_assign[0]
+    make name := _tmp_assign[1]
+    make _ := os["close"](fd)
+    # py-assign: self.plan_path = Path(name)
+    change _tmp_assign := Path(name)
+    make _ := self["plan_path"]["write_text"](json["dumps"](self["plan"], 2), "utf-8")
+    make lines := ["REVIEWED TARGET", "Disk: " ++ text(self["plan"]["disk_model"]), "Stable ID: " ++ text(self["plan"]["disk_id"]), "Firmware: " ++ text(self["plan"]["firmware"]["upper"]()) ++ "  /  Partition table: GPT", "New partition: " ++ text((self["plan"]["partition_bytes"] / (1024 ** 3))) ++ " GiB", "Minimum for this image: " ++ text((self["plan"]["minimum_install_bytes"] / (1024 ** 3))) ++ " GiB", "Extent: " ++ text(self["plan"]["extent_id"]) ++ "  [" ++ text(self["plan"]["start_lba"]) ++ "–" ++ text(self["plan"]["end_lba"]) ++ "]", "", "OPERATIONS"]
+    make _ := lines["extend"]("(f'  {index}. {operation}' for index, operation in enumerate(self.plan['operations'], 1))")
+    make _ := lines["extend"](["", "PROTECTED", "  • Existing Windows/Linux partitions are not resized, moved, deleted or formatted.", "  • The EFI System Partition and Microsoft loader are backed up and preserved.", "  • UEFI starts Duck GRUB first; the existing Windows entry remains in the menu.", "  • Only the newly created Duck partition is formatted as ext4.", "", "REQUIRED CONFIRMATION", self["plan"]["confirmation"]])
+    make _ := self["_set_review"]("\n"["join"](lines))
+    make _ := self["reviewed_var"]["set"](false)
+    make _ := self["status_var"]["set"]("Plan ready · review every operation and confirm the backup")
+    make _ := self["_update_install_state"]()
+}
+
+craft DuckInstallerApp___update_install_state(self, _event) {
+    make enabled := bool((self["plan"] and self["plan_path"] and self["reviewed_var"]["get"]() and (self["confirm_var"]["get"]() == self["plan"]["get"]("confirmation"))))
+    make _ := self["install_button"]["configure"](pick(enabled, "normal", "disabled"))
+}
+
+craft DuckInstallerApp__install(self) {
+    if ((not self["plan"]) or (not self["plan_path"])) {
+        yield nothing
+    }
+    make confirm := self["plan"]["confirmation"]
+    if ((not self["reviewed_var"]["get"]()) or (self["confirm_var"]["get"]() != confirm)) {
+        make _ := messagebox["showerror"]("Confirmation required", "Review the plan and enter the exact confirmation.")
+        yield nothing
+    }
+    make message := "The installer will add one partition inside the selected unallocated extent.\n\nNo existing partition will be resized, moved, deleted or formatted.\n\nContinue with the reviewed operation?"
+    if (not messagebox["askyesno"]("Final installation confirmation", message, "warning")) {
+        yield nothing
+    }
+    make plan_path := self["plan_path"]
+    make _ := self["install_button"]["configure"]("disabled")
+    make _ := self["plan_button"]["configure"]("disabled")
+    make _ := self["status_var"]["set"]("Installing Duck OS · the window remains responsive")
+    make _ := threading["Thread"](self["_install_worker"], [plan_path, confirm], true)["start"]()
+}
+
+craft DuckInstallerApp___install_worker(self, plan_path, confirm) {
+    make result := self["_backend"]("install", "--plan-file", str(plan_path), "--confirm", confirm)
+    make _ := self["root"]["after"](0, "lambda: self._install_finished(result)")
+}
+
+craft DuckInstallerApp___install_finished(self, result) {
+    if (result["returncode"] == 0) {
+        make _ := self["_set_review"](("INSTALLATION COMPLETE\n\n" + result["stdout"]))
+        make _ := self["status_var"]["set"]("Duck OS installation completed")
+        make _ := messagebox["showinfo"]("Duck OS installed", "The installation was completed. Restart and choose Duck OS from the firmware boot menu.")
+    } else {
+        make _ := self["_set_review"](("INSTALLATION DID NOT COMPLETE\n\n" + (result["stderr"] or result["stdout"])))
+        make _ := self["status_var"]["set"]("Installation stopped · review recovery status")
+        make _ := messagebox["showerror"]("Installation stopped", (result["stderr"] or "The installer stopped. Keep the backup drive connected and use Recover from backup if needed."))
+    }
+    # py-assign: self.plan = None
+    vary _tmp_assign := nothing
+    # py-assign: self.plan_path = None
+    change _tmp_assign := nothing
+    make _ := self["confirm_var"]["set"]("")
+    make _ := self["reviewed_var"]["set"](false)
+    make _ := self["plan_button"]["configure"]("normal")
+    make _ := self["install_button"]["configure"]("disabled")
+}
+
+craft DuckInstallerApp__recover(self) {
+    make selected := filedialog["askdirectory"]("Select a DuckOS-<transaction-id> recovery folder on the backup drive")
+    if (not selected) {
+        yield nothing
+    }
+    if (not messagebox["askyesno"]("Restore previous boot state", "This will remove only the failed Duck partition and restore the backed-up bootloader state. Continue?", "warning")) {
+        yield nothing
+    }
+    make _ := self["status_var"]["set"]("Verifying backup and restoring boot state…")
+    make _ := self["install_button"]["configure"]("disabled")
+    make _ := self["plan_button"]["configure"]("disabled")
+    make _ := threading["Thread"](self["_recover_worker"], [selected], true)["start"]()
+}
+
+craft DuckInstallerApp___recover_worker(self, backup_dir) {
+    make result := self["_backend"]("recover", "--backup-dir", backup_dir)
+    make _ := self["root"]["after"](0, "lambda: self._recover_finished(result)")
+}
+
+craft DuckInstallerApp___recover_finished(self, result) {
+    if (result["returncode"] == 0) {
+        make _ := self["_set_review"](("RECOVERY VERIFIED\n\n" + result["stdout"]))
+        make _ := self["status_var"]["set"]("Previous boot state restored")
+        make _ := messagebox["showinfo"]("Recovery complete", "The failed Duck partition was removed and the previous boot state was restored.")
+    } else {
+        make _ := self["_set_review"](("RECOVERY NEEDS ATTENTION\n\n" + (result["stderr"] or result["stdout"])))
+        make _ := self["status_var"]["set"]("Recovery could not be independently verified")
+        make _ := messagebox["showerror"]("Recovery required", (result["stderr"] or "Keep the backup drive connected and seek recovery assistance."))
+    }
+    make _ := self["plan_button"]["configure"]("normal")
+    make _ := self["install_button"]["configure"]("disabled")
+}
+
+craft main(argv) {
+    # py-import: import argparse
+    make parser := argparse["ArgumentParser"]("Duck OS graphical installer")
+    make _ := parser["add_argument"]("--smoke-test", "store_true", "open and close the GUI without scanning or modifying storage")
+    make args := parser["parse_args"](argv)
+    if (os["geteuid"]() != 0) {
+        emit "Duck Installer must be started through the authenticated desktop launcher."
+        yield 1
+    }
+    make root := tk["Tk"]()
+    make _ := DuckInstallerApp(root, (not args["smoke_test"]))
+    if args["smoke_test"] {
+        make _ := root["after"](1200, root["destroy"])
+    }
+    make _ := root["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

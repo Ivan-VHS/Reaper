@@ -1,0 +1,9 @@
+import "domain_contract_v1.rpr" as audio
+
+make request := ["ventusample.render-request.v1", 48000, 2, 24, 48000, 120000, 7, "wav", "offline", false]
+make realtime := ["ventusample.render-request.v1", 48000, 2, 24, 48000, 120000, 7, "wav", "offline", true]
+assert(audio["offline_render_request_valid"](request), "bounded offline render must be accepted")
+assert(audio["offline_render_duration_seconds"](request) == 1, "frame count must map to one second")
+assert(not audio["offline_render_request_valid"](realtime), "audio callback execution must be denied by offline contract")
+assert(audio["offline_render_admission"](request)[0] == "ACCEPT-OFFLINE-PLAN", "offline plan must be admitted")
+emit "VENTUSAMPLE_REAPER_ECOSYSTEM_CONTRACT_V1:PASS"

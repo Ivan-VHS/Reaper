@@ -1,0 +1,96 @@
+# Converted from Python: tools/potreby/rasterize_fighter_atlas.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: import xml.etree.ElementTree as ET
+# py-import: from io import BytesIO
+# py-import: from pathlib import Path
+# py-import: import cairosvg
+# py-import: from PIL import Image
+make EXPECTED := ["ivan", "mora", "kurt", "vita", "r01", "blop", "shadow", "skech", "vera", "leya", "marta", "nika", "boris", "max", "shcherbaty"]
+craft render_idle_frame(svg_path) {
+    # py-try
+    make root := ET["parse"](svg_path)["getroot"]()
+    # py-except (ET.ParseError, OSError)
+    # py-stmt: raise RuntimeError(f'cannot parse fighter SVG {svg_path}: {exc}') from exc
+    make frame := next("(node for node in root.iter() if node.tag.endswith('}g') and node.attrib.get('id') == 'idle_0')", nothing)
+    if (frame == nothing) {
+        # py-stmt: raise RuntimeError(f'{svg_path} does not contain the required idle_0 frame')
+    }
+    each child in list(root) {
+        if (child["tag"]["endswith"]("}g") and child["attrib"]["get"]("id") and (child != frame)) {
+            make _ := root["remove"](child)
+        }
+    }
+    make _ := root["set"]("width", "256")
+    make _ := root["set"]("height", "256")
+    make _ := root["set"]("viewBox", "0 0 64 64")
+    make source := ET["tostring"](root, "utf-8", true)
+    # py-try
+    make png := cairosvg["svg2png"](source, 256, 256)
+    # py-except Exception
+    # py-stmt: raise RuntimeError(f'cannot rasterize fighter SVG {svg_path}: {exc}') from exc
+    yield Image["open"](BytesIO(png))["convert"]("RGBA")
+}
+
+craft build_atlas(svg_dir, roster_path, output) {
+    make roster := json["loads"](roster_path["read_text"]("utf-8"))
+    make fighters := roster["get"]("fighters")
+    if (not isinstance(fighters, list)) {
+        # py-stmt: raise RuntimeError('fighters.v1.json has no fighters array')
+    }
+    make fighter_ids := "[fighter.get('id') for fighter in fighters]"
+    if (fighter_ids != EXPECTED) {
+        # py-stmt: raise RuntimeError('active roster does not match the 15-slot sprite contract: ' + ', '.join((str(item) for item in fighter_ids)))
+    }
+    make sheet := Image["new"]("RGBA", [1280, 864], [0, 0, 0, 0])
+    make digests := set()
+    each _item in enumerate(fighter_ids) {
+        make svg_path := (svg_dir / text(fighter_id) ++ ".svg")
+        if (not svg_path["is_file"]()) {
+            # py-stmt: raise RuntimeError(f'missing full-body fighter artwork: {svg_path}')
+        }
+        make tile := render_idle_frame(svg_path)
+        make alpha := tile["getchannel"]("A")
+        if (alpha["getbbox"]() == nothing) {
+            # py-stmt: raise RuntimeError(f'fighter artwork is fully transparent: {fighter_id}')
+        }
+        make digest := hashlib["sha256"](tile["tobytes"]())["hexdigest"]()
+        if (digest in digests) {
+            # py-stmt: raise RuntimeError(f'duplicate full-body artwork detected: {fighter_id}')
+        }
+        make _ := digests["add"](digest)
+        # py-assign: column, row = (slot % 5, slot // 5)
+        vary _tmp_assign := [(slot % 5), (slot // 5)]
+        make column := _tmp_assign[0]
+        make row := _tmp_assign[1]
+        make cell := Image["new"]("RGBA", [256, 288], [0, 0, 0, 0])
+        make _ := cell["alpha_composite"](tile, [0, 16])
+        make _ := sheet["alpha_composite"](cell, [(column * 256), (row * 288)])
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := sheet["save"](output, "PNG", true)
+    emit "POTREBY_FIGHTER_ATLAS:PASS fighters=" ++ text(len(fighter_ids)) ++ " unique=" ++ text(len(digests)) ++ " output=" ++ text(output)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Build the native Potreby fighter atlas from 15 authored SVG sprite sheets.")
+    make _ := parser["add_argument"]("--svg-dir", Path, true)
+    make _ := parser["add_argument"]("--roster", Path, true)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make args := parser["parse_args"]()
+    # py-try
+    make _ := build_atlas(args["svg_dir"], args["roster"], args["output"])
+    # py-except (OSError, ValueError, RuntimeError)
+    emit "POTREBY_FIGHTER_ATLAS:FAIL " ++ text(exc)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

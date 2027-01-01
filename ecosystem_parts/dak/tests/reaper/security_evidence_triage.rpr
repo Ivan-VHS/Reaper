@@ -1,0 +1,13 @@
+import "../../policy/specs/security/evidence_triage.rpr" as triage
+
+make safe := triage.triage_record(0, 0, 0, true, true, true, true)
+make risky := triage.triage_record(8, 8, 8, false, true, true, true)
+make incomplete := triage.triage_record(1, 1, 1, false, true, false, true)
+assert(safe.risk_score == 0 and safe.severity == "low", "trusted clean evidence")
+assert(risky.risk_score == 100 and risky.severity == "critical", "score is bounded")
+assert(risky.disposition == "priority-human-review", "critical evidence requests review")
+assert(incomplete.disposition == "collect-more-evidence", "incomplete coverage is not a clean verdict")
+assert(triage.action_capability_allowed("record-evidence"), "evidence recording is permitted")
+assert(not triage.action_capability_allowed("block-network"), "network enforcement is not permitted")
+assert(triage.privileged_action_denied("delete-file"), "file deletion is denied")
+emit "SECURITY_EVIDENCE_TRIAGE:PASS"

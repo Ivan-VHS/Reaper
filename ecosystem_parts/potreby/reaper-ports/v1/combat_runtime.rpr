@@ -1,0 +1,37 @@
+# Deterministic combat rules. Rendering, input devices and physics are native host responsibilities.
+export craft simulation_rate_valid(ticks_per_second) {
+    yield ticks_per_second == 60
+}
+export craft input_window_open(frame, open_frame, close_frame) {
+    when open_frame < 0 or close_frame < open_frame { yield false }
+    yield frame >= open_frame and frame <= close_frame
+}
+export craft action_allowed(input_present, cooldown_ready, state_allows, stamina, stamina_cost) {
+    when stamina < 0 or stamina_cost < 0 { yield false }
+    yield input_present == true and cooldown_ready == true and state_allows == true and stamina >= stamina_cost
+}
+export craft combo_damage(base_damage, combo_index) {
+    when base_damage < 0 or combo_index < 0 { yield 0 }
+    vary scale := 100 - combo_index * 8
+    when scale < 40 { change scale := 40 }
+    yield (base_damage * scale) / 100
+}
+export craft round_transition_allowed(current, next) {
+    when current == "ready" { yield next == "active" }
+    otherwise {
+        when current == "active" { yield next == "paused" or next == "complete" }
+        otherwise {
+            when current == "paused" { yield next == "active" or next == "complete" }
+            otherwise {
+                when current == "complete" { yield next == "ready" }
+                otherwise { yield false }
+            }
+        }
+    }
+}
+export craft replay_record_valid(seed_present, frame_index, input_digest_present, state_digest_present) {
+    yield seed_present == true and frame_index >= 0 and input_digest_present == true and state_digest_present == true
+}
+export craft simulation_step_valid(delta_microseconds, maximum_delta_microseconds) {
+    yield delta_microseconds > 0 and maximum_delta_microseconds > 0 and delta_microseconds <= maximum_delta_microseconds
+}

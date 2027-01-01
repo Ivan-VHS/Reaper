@@ -1,0 +1,100 @@
+# Converted from Python: tests/test_repository_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.federate_repositories import EXPECTED, _file_inventory, validate_manifest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make EXPECTED := ["Ivan-VHS/Pytyliki", "Ivan-VHS/Reaper", "Ivan-VHS/OPlague", "Ivan-VHS/VentuSample"]
+# class SourcePortfolioTests(unittest.TestCase)
+# @classmethod
+craft SourcePortfolioTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads((ROOT / 'federation' / 'repositories.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "federation") / "repositories.v1.json")["read_text"]("utf-8"))
+}
+
+craft SourcePortfolioTests__test_registry_has_all_eight_sources_and_excludes_kungen(self) {
+    make _ := self["assertEqual"](validate_manifest(self["registry"]), [])
+    make ids := "{item['id'] for item in self.registry['repositories']}"
+    make _ := self["assertEqual"](ids, set(EXPECTED))
+    make _ := self["assertNotIn"]("kungen", ids)
+}
+
+craft SourcePortfolioTests__test_sha1_and_sha256_sources_have_distinct_valid_formats(self) {
+    each item in self["registry"]["repositories"] {
+        make expected := EXPECTED[item["id"]][2]
+        make _ := self["assertEqual"](item["object_format"], expected)
+        make _ := self["assertEqual"](len(item["pinned_commit"]), pick((expected == "sha1"), 40, 64))
+    }
+}
+
+craft SourcePortfolioTests__test_duplicate_upstream_path_is_rejected(self) {
+    make altered := copy["deepcopy"](self["manifest"])
+    # py-assign: altered['repositories'][1]['path'] = 'projects/pytyliki'
+    vary _tmp_assign := "projects/pytyliki"
+    make _ := self["assertTrue"](any("('path' in error or 'duplicate' in error for error in validate_manifest(altered))"))
+}
+
+craft SourcePortfolioTests__test_duplicate_materialization_paths_are_rejected(self) {
+    make altered := copy["deepcopy"](self["registry"])
+    # py-assign: altered['repositories'][1]['path'] = altered['repositories'][0]['path']
+    vary _tmp_assign := altered["repositories"][0]["path"]
+    make _ := self["assertTrue"](any("('duplicated' in error for error in validate_manifest(altered))"))
+}
+
+craft SourcePortfolioTests__test_short_or_branch_name_pins_are_rejected(self) {
+    make altered := copy["deepcopy"](self["registry"])
+    # py-assign: altered['repositories'][0]['pinned_commit'] = 'main'
+    vary _tmp_assign := "main"
+    make _ := self["assertTrue"](any("('object id' in error for error in validate_manifest(altered))"))
+}
+
+craft SourcePortfolioTests__test_automatic_build_and_execution_are_disabled(self) {
+    each item in self["registry"]["repositories"] {
+        make _ := self["assertFalse"](item["auto_build"])
+        make _ := self["assertFalse"](item["auto_execute"])
+    }
+}
+
+craft SourcePortfolioTests__test_all_sources_preserve_upstream_license_file_names(self) {
+    each item in self["registry"]["repositories"] {
+        make _ := self["assertEqual"](item["license_file"], EXPECTED[item["id"]][4])
+    }
+}
+
+craft SourcePortfolioTests__test_dotfiles_are_counted_as_materialized_source_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make _ := (root / ".hidden")["write_text"]("hidden", "utf-8")
+    make _ := (root / "nested")["mkdir"]()
+    make _ := ((root / "nested") / ".config")["write_text"]("config", "utf-8")
+    make _ := (root / "README.md")["write_text"]("readme", "utf-8")
+    make inventory := _file_inventory(root)
+    make _ := self["assertEqual"](inventory["tracked_files"], 3)
+    make _ := self["assertEqual"](inventory["hidden_files"], 2)
+    make _ := self["assertEqual"](inventory["tracked_bytes"], len("hiddenconfigreadme"))
+}
+
+craft SourcePortfolioTests__test_kungen_cannot_be_added_to_the_exact_portfolio(self) {
+    make altered := copy["deepcopy"](self["registry"])
+    make kungen := copy["deepcopy"](altered["repositories"][0])
+    # py-assign: kungen['id'] = 'kungen'
+    vary _tmp_assign := "kungen"
+    make _ := altered["repositories"]["append"](kungen)
+    make _ := self["assertTrue"](any("('exactly 8' in error for error in validate_manifest(altered))"))
+}
+
+craft SourcePortfolioTests__test_no_source_is_declared_a_kernel_module(self) {
+    each item in self["registry"]["repositories"] {
+        make _ := self["assertNotIn"]("kernel-module", item["runtime_boundary"]["lower"]())
+        make _ := self["assertNotIn"]("kernel driver", item["runtime_boundary"]["lower"]())
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

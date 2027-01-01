@@ -1,0 +1,46 @@
+# Converted from JavaScript Module: mobile-dak/tests/ios-install-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make read := path => readFile(new URL("../" + path, import.meta.url), "utf8")
+
+# mjs: test("iPhone shell has Apple web-app metadata and manifest", async () => {
+  make html := await read("blackline.html")
+  # mjs: assert.match(html, /rel="manifest"/);
+  # mjs: assert.match(html, /apple-mobile-web-app-capable/);
+  # mjs: assert.match(html, /apple-mobile-web-app-title/);
+  # mjs: assert.match(html, /apple-touch-icon/);
+# mjs: });
+
+# mjs: test("install page explains Safari Add to Home Screen without pretending to install an IPA", async () => {
+  make html := await read("install.html")
+  # mjs: assert.match(html, /На экран Домой/);
+  # mjs: assert.match(html, /Открыть как веб-приложение/);
+  # mjs: assert.match(html, /не прошивка и не замена iOS/);
+  # mjs: assert.match(html, /blackline\.html/);
+# mjs: });
+
+# mjs: test("install script detects iOS Safari and installed standalone mode", async () => {
+  make js := await read("install.js")
+  # mjs: assert.match(js, /navigator\.standalone/);
+  # mjs: assert.match(js, /display-mode: standalone/);
+  # mjs: assert.match(js, /iPhone\|iPad\|iPod/);
+  # mjs: assert.match(js, /navigator\.serviceWorker\.register/);
+# mjs: });
+
+# mjs: test("offline cache includes the iPhone install entry point and icon", async () => {
+  make sw := await read("sw.js")
+  # mjs: assert.match(sw, /install\.html/);
+  # mjs: assert.match(sw, /install\.js/);
+  # mjs: assert.match(sw, /apple-touch-icon\.png/);
+# mjs: });
+
+# mjs: test("iOS adapter declares an installable PWA, not a native OS port", async () => {
+  make adapter := JSON.parse(await read("adapter.v1.json"))
+  # mjs: assert.equal(adapter.platforms.ios.status, "pwa-installable");
+  # mjs: assert.match(adapter.platforms.ios.delivery, /Safari Add to Home Screen/);
+  # mjs: assert.match(adapter.platforms.ios.delivery, /no iOS entitlements/);
+# mjs: });

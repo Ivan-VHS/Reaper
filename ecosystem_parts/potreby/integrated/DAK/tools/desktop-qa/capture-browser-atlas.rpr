@@ -1,0 +1,230 @@
+# Converted from JavaScript Module: integrated/DAK/tools/desktop-qa/capture-browser-atlas.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { chromium } from 'playwright';
+# mjs: import { mkdir, writeFile } from 'node:fs/promises';
+# mjs: import path from 'node:path';
+# mjs: import { fileURLToPath } from 'node:url';
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+make outputRoot := path.resolve(process.env.DAK_SCREENSHOT_DIR || path.join(root, 'assets/screenshots'))
+make desktopUrl := process.env.DAK_DESKTOP_URL || 'http://127.0.0.1:4173/desktop/'
+make mobileUrl := process.env.DAK_MOBILE_URL || 'http://127.0.0.1:4173/mobile-dak/'
+make captures := []
+
+craft preparePage(browser, url, viewport, deviceScaleFactor, selector) {
+  make context := await browser.newContext({
+    # mjs: viewport,
+    # mjs: deviceScaleFactor,
+    # mjs: colorScheme: 'dark',
+    # mjs: reducedMotion: 'reduce'
+  # mjs: });
+  make page := await context.newPage()
+  make errors := []
+  # mjs: page.on('pageerror', error => errors.push(error.message));
+  # mjs: await page.goto(url, { waitUntil: 'domcontentloaded' });
+  # mjs: await page.locator(selector || 'body').waitFor({ state: 'visible', timeout: 15000 });
+  # mjs: await page.evaluate(async () => {
+    # mjs: await document.fonts.ready;
+    # mjs: await Promise.all(Array.from(document.images, image =>
+      # mjs: image.decode().catch(() => undefined)
+    # mjs: ));
+  # mjs: });
+  # mjs: await page.addStyleTag({
+    # mjs: content: [
+      # mjs: '*, *::before, *::after {',
+      # mjs: 'animation-duration: 0s !important;',
+      # mjs: 'animation-delay: 0s !important;',
+      # mjs: 'transition-duration: 0s !important;',
+      # mjs: 'scroll-behavior: auto !important;',
+      # mjs: 'caret-color: transparent !important;',
+      # mjs: '}'
+    # mjs: ].join('\n')
+  # mjs: });
+  # mjs: await page.waitForTimeout(100);
+  yield { context, page, errors }
+}
+
+craft capture(browser, options) {
+  make destination := path.join(outputRoot, options.name)
+  # mjs: await mkdir(path.dirname(destination), { recursive: true });
+  make prepared := await preparePage(
+    # mjs: browser, options.url, options.viewport,
+    # mjs: options.deviceScaleFactor, options.expectedSelector
+  # mjs: );
+  # mjs: try {
+    # mjs: if (options.setup) await options.setup(prepared.page);
+    # mjs: await prepared.page.evaluate(() => window.scrollTo(0, 0));
+    # mjs: await prepared.page.waitForTimeout(80);
+    make metrics := await prepared.page.evaluate(() => ({
+      # mjs: viewportWidth: window.innerWidth,
+      # mjs: viewportHeight: window.innerHeight,
+      # mjs: documentWidth: document.documentElement.scrollWidth,
+      # mjs: documentHeight: document.documentElement.scrollHeight,
+      # mjs: devicePixelRatio: window.devicePixelRatio,
+      # mjs: missingImages: Array.from(document.images)
+        # mjs: .filter(image => image.complete && image.currentSrc && image.naturalWidth === 0)
+        # mjs: .map(image => image.currentSrc)
+    # mjs: }));
+    # mjs: if (metrics.documentWidth > metrics.viewportWidth + 2) {
+      # mjs: throw new Error(options.name + ': horizontal overflow ' +
+        # mjs: metrics.documentWidth + 'px > ' + metrics.viewportWidth + 'px');
+    }
+    # mjs: if (metrics.missingImages.length) {
+      # mjs: throw new Error(options.name + ': broken images: ' + metrics.missingImages.join(', '));
+    }
+    # mjs: await prepared.page.screenshot({
+      # mjs: path: destination,
+      # mjs: fullPage: false,
+      # mjs: animations: 'disabled',
+      # mjs: type: 'png'
+    # mjs: });
+    # mjs: if (prepared.errors.length) {
+      # mjs: throw new Error(options.name + ': runtime errors: ' + prepared.errors.join(' | '));
+    }
+    make result := {
+      # mjs: name: options.name,
+      # mjs: file: path.relative(root, destination).split(path.sep).join('/'),
+      # mjs: viewport: options.viewport,
+      # mjs: deviceScaleFactor: options.deviceScaleFactor,
+      # mjs: outputPixels: {
+        # mjs: width: options.viewport.width * options.deviceScaleFactor,
+        # mjs: height: options.viewport.height * options.deviceScaleFactor
+      # mjs: },
+      # mjs: ...metrics,
+      # mjs: passed: true
+    }
+    # mjs: captures.push(result);
+    # mjs: process.stdout.write('Captured ' + result.file + ' (' +
+      # mjs: result.outputPixels.width + 'x' + result.outputPixels.height + ')\n');
+  # mjs: } finally {
+    # mjs: await prepared.context.close();
+  }
+}
+
+craft main() {
+  make browser := await chromium.launch({ headless: true })
+  # mjs: try {
+    make desktop := { width: 1920, height: 1080 }
+    # mjs: await capture(browser, {
+      # mjs: name: 'dak-desktop.png',
+      # mjs: url: desktopUrl,
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#shell'
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/02-command-palette.png',
+      # mjs: url: desktopUrl,
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#shell',
+      # mjs: setup: async page => {
+        # mjs: await page.keyboard.press('Control+k');
+        # mjs: await page.locator('#commandDialog[open]').waitFor({ state: 'visible' });
+        # mjs: await page.locator('#commandInput').fill('Ventu');
+      }
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/03-shell-controls.png',
+      # mjs: url: desktopUrl,
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#shell',
+      # mjs: setup: async page => {
+        # mjs: await page.locator('.quick-control[data-toggle="motion"]').click();
+        # mjs: await page.locator('#brightness').evaluate(input => {
+          # mjs: input.value = '64';
+          # mjs: input.dispatchEvent(new Event('input', { bubbles: true }));
+        # mjs: });
+      }
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/04-file-manager.png',
+      # mjs: url: desktopUrl,
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#shell',
+      # mjs: setup: async page => {
+        # mjs: await page.locator('.nav-item[data-app="Файлы"]').click();
+        # mjs: await page.locator('#appDialog[open]').waitFor({ state: 'visible' });
+        # mjs: await page.locator('#fileWorkbench').waitFor({ state: 'visible' });
+      }
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/05-project-window.png',
+      # mjs: url: desktopUrl,
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#shell',
+      # mjs: setup: async page => {
+        # mjs: await page.locator('.project-item[data-app="VentuSample"]').click();
+        # mjs: await page.locator('#appDialog[open]').waitFor({ state: 'visible' });
+        # mjs: await page.locator('#dialogHeading').waitFor({ state: 'visible' });
+      }
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/06-notification-center.png',
+      # mjs: url: desktopUrl,
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#shell',
+      # mjs: setup: async page => {
+        # mjs: await page.locator('#notificationsTrigger').click();
+        # mjs: await page.locator('#notificationsPanel').waitFor({ state: 'visible' });
+        # mjs: await page.locator('#notificationsPanel').scrollIntoViewIfNeeded();
+      }
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'dak-mobile.png',
+      # mjs: url: mobileUrl,
+      # mjs: viewport: { width: 390, height: 844 },
+      # mjs: deviceScaleFactor: 3,
+      # mjs: expectedSelector: 'body'
+    # mjs: });
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/08-mobile-hires.png',
+      # mjs: url: mobileUrl,
+      # mjs: viewport: { width: 430, height: 932 },
+      # mjs: deviceScaleFactor: 3,
+      # mjs: expectedSelector: 'body'
+    # mjs: });
+
+    # mjs: await capture(browser, {
+      # mjs: name: 'atlas/09-ui-foundry.png',
+      # mjs: url: 'http://127.0.0.1:4173/tools/ui-foundry/',
+      # mjs: viewport: desktop,
+      # mjs: deviceScaleFactor: 2,
+      # mjs: expectedSelector: '#foundryShell'
+    # mjs: });
+
+    make manifest := {
+      # mjs: schema: 'dak.screenshot-atlas.v1',
+      # mjs: generatedAt: new Date().toISOString(),
+      # mjs: renderer: 'Playwright Chromium',
+      # mjs: rules: {
+        # mjs: deterministicMotion: true,
+        # mjs: desktopOutput: '3840x2160 (1920x1080 @2x)',
+        # mjs: mobileOutput: '1170x2532 (390x844 @3x)',
+        # mjs: overflowToleranceCssPixels: 2,
+        # mjs: verifyBrokenImages: true,
+        # mjs: verifyBrowserRuntimeErrors: true
+      # mjs: },
+      # mjs: captures
+    }
+    # mjs: await mkdir(path.join(outputRoot, 'atlas'), { recursive: true });
+    # mjs: await writeFile(
+      # mjs: path.join(outputRoot, 'atlas', 'manifest.json'),
+      # mjs: JSON.stringify(manifest, null, 2) + '\n',
+      # mjs: 'utf8'
+    # mjs: );
+    # mjs: process.stdout.write('Screenshot Atlas complete: ' + captures.length + ' scenes.\n');
+  # mjs: } finally {
+    # mjs: await browser.close();
+  }
+}
+
+# mjs: main().catch(error => {
+  # mjs: process.stderr.write(String(error.stack || error) + '\n');
+  # mjs: process.exitCode = 1;
+# mjs: });

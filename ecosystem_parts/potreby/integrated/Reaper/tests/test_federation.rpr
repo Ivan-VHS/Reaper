@@ -1,0 +1,122 @@
+# Converted from Python: integrated/Reaper/tests/test_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.federation import OPLAGE_SNAPSHOT_SCHEMA, REAPER_COMPARISON_SCHEMA, compare_oplage_snapshots, oplage_metrics, read_json, write_json
+# py-import: from reaper import Interpreter, ReaperRuntimeError
+craft snapshot(metrics, digest) {
+    yield {"schema": OPLAGE_SNAPSHOT_SCHEMA, "snapshot_sha256": digest, "metrics": metrics}
+}
+
+# class FederationJsonTests(unittest.TestCase)
+craft FederationJsonTests__test_json_round_trip_and_atomic_output(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "snapshot.json")
+    make value := {"nested": {"ok": true}, "numbers": [0.25, 1.0]}
+    make _ := self["assertEqual"](write_json(path, value), str(path))
+    make _ := self["assertEqual"](read_json(path), value)
+    make _ := self["assertFalse"](list(Path(directory)["glob"]("*.tmp")))
+}
+
+craft FederationJsonTests__test_rejects_duplicate_keys_non_finite_and_symlink(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "bad.json")
+    make _ := path["write_text"]("{\"a\":1,\"a\":2}", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate JSON key')
+    make _ := read_json(path)
+    make _ := path["write_text"]("{\"value\":NaN}", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'non-finite')
+    make _ := read_json(path)
+    make link := (Path(directory) / "link.json")
+    # py-try
+    make _ := link["symlink_to"](path)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic link')
+    make _ := read_json(link)
+}
+
+craft FederationJsonTests__test_write_rejects_non_finite_and_non_json_values(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "output.json")
+    # py-with: self.assertRaisesRegex(ValueError, 'finite JSON')
+    make _ := write_json(path, {"bad": float("nan")})
+    # py-with: self.assertRaisesRegex(ValueError, 'finite JSON')
+    make _ := write_json(path, {"bad": object()})
+}
+
+# class OPlagueContractTests(unittest.TestCase)
+craft OPlagueContractTests__test_extracts_sorted_normalized_metric_map(self) {
+    make result := oplage_metrics(snapshot({"z": 0.5, "a": 1}, "x"))
+    make _ := self["assertEqual"](list(result), ["a", "z"])
+    make _ := self["assertEqual"](result, {"a": 1.0, "z": 0.5})
+}
+
+craft OPlagueContractTests__test_rejects_wrong_schema_invalid_values_and_bool(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'schema')
+    make _ := oplage_metrics({"schema": "other", "metrics": {"x": 0.5}})
+    each invalid in [true, (-0.1), 1.1, float("inf"), "0.5"] {
+        # py-with: self.subTest(invalid=invalid)
+        # py-with: self.assertRaises((TypeError, ValueError))
+        make _ := oplage_metrics(snapshot({"x": invalid}, "x"))
+    }
+}
+
+craft OPlagueContractTests__test_compares_snapshots_and_exposes_component_contributions(self) {
+    make left := snapshot({"cpu": 0.8, "memory": 0.5}, "left")
+    make right := snapshot({"cpu": 0.6, "memory": 1.0}, "right")
+    make result := compare_oplage_snapshots(left, right)
+    make _ := self["assertEqual"](result["schema"], REAPER_COMPARISON_SCHEMA)
+    make _ := self["assertEqual"](result["mode"], "read_only")
+    make _ := self["assertAlmostEqual"](result["euclidean_distance"], (((0.2 ** 2) + (0.5 ** 2)) ** 0.5))
+    make _ := self["assertAlmostEqual"](result["components"]["memory"]["difference"], 0.5)
+    make _ := self["assertEqual"](result["distance_backend"], "reaper-python")
+}
+
+craft OPlagueContractTests__test_rejects_dimension_drift(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'dimensions differ')
+    make _ := compare_oplage_snapshots(snapshot({"cpu": 0.8}, "a"), snapshot({"gpu": 0.8}, "b"))
+}
+
+# class FederationLanguageTests(unittest.TestCase)
+craft FederationLanguageTests__test_rpr_can_load_snapshot_extract_metrics_and_write_report(self) {
+    make source := "\n        make baseline := read_json(\"baseline.json\")\n        make current := read_json(\"current.json\")\n        make metrics := oplage_metrics(current)\n        make report := oplage_compare(baseline, current)\n        emit report[\"schema\"]\n        emit report[\"distance_backend\"]\n        emit text(metrics[\"device_ok_ratio\"])\n        write_json(\"audit.json\", report)\n        "
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := write_json((root / "baseline.json"), snapshot({"device_ok_ratio": 1.0}, "old"))
+    make _ := write_json((root / "current.json"), snapshot({"device_ok_ratio": 0.5}, "new"))
+    make original := Path["cwd"]()
+    # py-try
+    # py-import: import os
+    make _ := os["chdir"](root)
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "federation.rpr")
+    make saved := read_json((root / "audit.json"))
+    # py-finally
+    make _ := os["chdir"](original)
+    make _ := self["assertEqual"](output, [REAPER_COMPARISON_SCHEMA, "reaper-python", "0.5"])
+    make _ := self["assertAlmostEqual"](saved["euclidean_distance"], 0.5)
+}
+
+craft FederationLanguageTests__test_rpr_rejects_invalid_snapshot_with_source_context(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "invalid.json")["write_text"](json["dumps"]({"schema": "wrong", "metrics": {"cpu": 0.5}}), "utf-8")
+    make original := Path["cwd"]()
+    # py-try
+    # py-import: import os
+    make _ := os["chdir"](root)
+    make interpreter := Interpreter("lambda _line: None")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'oplage_metrics\\(\\).*schema')
+    make _ := interpreter["run"]("make invalid := read_json(\"invalid.json\")\nemit oplage_metrics(invalid)")
+    # py-finally
+    make _ := os["chdir"](original)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

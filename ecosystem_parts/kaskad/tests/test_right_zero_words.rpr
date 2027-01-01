@@ -1,0 +1,80 @@
+# Converted from Python: tests/test_right_zero_words.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from kaskad_k3 import right_zero_word
+# class RightZeroWordTests(unittest.TestCase)
+craft RightZeroWordTests__test_returns_right_word_unchanged(self) {
+    make left := ["left", "payload"]
+    make right := ["right", "word"]
+    make result := right_zero_word(left, right)
+    make _ := self["assertEqual"](result, right)
+    make _ := self["assertIs"](result, right)
+}
+
+craft RightZeroWordTests__test_empty_words_are_in_the_universe(self) {
+    make empty := []
+    make word := ["a", "b"]
+    make _ := self["assertEqual"](right_zero_word(empty, word), word)
+    make _ := self["assertEqual"](right_zero_word(word, empty), empty)
+    make _ := self["assertEqual"](right_zero_word(empty, empty), empty)
+}
+
+craft RightZeroWordTests__test_word_tokens_are_not_restricted_to_strings(self) {
+    make right := [1, nothing, ["nested"]]
+    make _ := self["assertIs"](right_zero_word(["left"], right), right)
+}
+
+craft RightZeroWordTests__test_operation_is_associative(self) {
+    make words := [[], ["a"], ["b"], ["a", "b"]]
+    each x in words {
+        each y in words {
+            each z in words {
+                make _ := self["assertEqual"](right_zero_word(right_zero_word(x, y), z), right_zero_word(x, right_zero_word(y, z)))
+            }
+        }
+    }
+}
+
+craft RightZeroWordTests__test_operation_is_idempotent(self) {
+    make words := [[], ["a"], ["b", "a"]]
+    each word in words {
+        make _ := self["assertEqual"](right_zero_word(word, word), word)
+    }
+}
+
+craft RightZeroWordTests__test_every_finite_product_returns_its_last_word(self) {
+    make words := [[], ["a"], ["b", "a"], ["c", "c", "a"]]
+    each first in words {
+        each second in words {
+            each third in words {
+                make _ := self["assertEqual"](right_zero_word(right_zero_word(first, second), third), third)
+            }
+        }
+    }
+}
+
+craft RightZeroWordTests__test_left_translation_is_identity(self) {
+    make fixed_left := ["prefix"]
+    each word in [[], ["a"], ["b", "c"]] {
+        make _ := self["assertEqual"](right_zero_word(fixed_left, word), word)
+    }
+}
+
+craft RightZeroWordTests__test_right_translation_is_constant(self) {
+    make fixed_right := ["suffix", "suffix"]
+    each word in [[], ["a"], ["b", "c"]] {
+        make _ := self["assertIs"](right_zero_word(word, fixed_right), fixed_right)
+    }
+}
+
+craft RightZeroWordTests__test_non_tuple_operands_are_rejected(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := right_zero_word(["a"], ["b"])
+    # py-with: self.assertRaises(TypeError)
+    make _ := right_zero_word(["a"], ["b"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

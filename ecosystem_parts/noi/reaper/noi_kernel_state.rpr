@@ -1,0 +1,42 @@
+# Noi application-kernel lifecycle contract.
+# Reaper defines legal transitions; the native host commits synchronized state.
+
+export craft kernel_state_contract() {
+    yield {
+        "schema": "noi.kernel-state.v2",
+        "initial": "empty",
+        "states": ["empty", "probing", "ready", "playing", "paused", "seeking", "stopping", "failed", "closed"],
+        "invariants": [
+            "generation changes only after a successful open or close",
+            "asynchronous results carry the generation that created them",
+            "stale results are discarded",
+            "rejected transitions never mutate state"
+        ]
+    }
+}
+
+export craft transition_allowed(from_state, to_state) {
+    when from_state == "empty" and to_state == "probing" { yield true }
+    when from_state == "probing" and (to_state == "ready" or to_state == "failed" or to_state == "empty") { yield true }
+    when from_state == "ready" and (to_state == "playing" or to_state == "seeking" or to_state == "closed") { yield true }
+    when from_state == "playing" and (to_state == "paused" or to_state == "seeking" or to_state == "stopping" or to_state == "failed") { yield true }
+    when from_state == "paused" and (to_state == "playing" or to_state == "seeking" or to_state == "stopping" or to_state == "closed") { yield true }
+    when from_state == "seeking" and (to_state == "playing" or to_state == "paused" or to_state == "ready" or to_state == "failed") { yield true }
+    when from_state == "stopping" and (to_state == "ready" or to_state == "closed" or to_state == "failed") { yield true }
+    when from_state == "failed" and (to_state == "probing" or to_state == "closed") { yield true }
+    when from_state == "closed" and to_state == "empty" { yield true }
+    yield false
+}
+
+export craft validate_transition(from_state, to_state, generation) {
+    when kind(from_state) != "string" or kind(to_state) != "string" {
+        yield ["BLOCKED", {"code": "NOI-KERNEL-STATE-001", "reason": "state names must be strings"}]
+    }
+    when kind(generation) != "number" or generation < 0 {
+        yield ["BLOCKED", {"code": "NOI-KERNEL-STATE-002", "reason": "generation must be a non-negative integer"}]
+    }
+    when transition_allowed(from_state, to_state) != true {
+        yield ["REJECTED", {"code": "NOI-KERNEL-STATE-003", "from": from_state, "to": to_state}]
+    }
+    yield ["ALLOWED", {"schema": "noi.kernel-transition.v2", "from": from_state, "to": to_state, "generation": generation}]
+}

@@ -1,0 +1,149 @@
+# DAK kernel reliability policy v1 — reference and VM conformance.
+# No physical device, privileged IO, real disk, NIC or boot record is modified.
+
+import "policy/specs/kernel/reliability.rpr" as reliability
+
+# 1. Deterministic boot, recovery and named platform evidence.
+assert(reliability["hardware_profile_decision"](
+    "x86_64", "uefi", true, true, true, true, true, true, true
+) == "admit-named-platform-profile-policy-only", "complete named platform evidence is admitted as policy only")
+assert(reliability["hardware_profile_decision"](
+    "arm64", "uefi", true, true, true, true, true, true, true
+) == "unknown-architecture", "unknown architecture is never inferred")
+assert(reliability["hardware_profile_decision"](
+    "x86_64", "uefi", true, true, false, true, true, true, true
+) == "deny-incomplete-platform-evidence", "missing DMA evidence blocks target qualification")
+assert(reliability["boot_admission"]("cold", true, true, true, false) ==
+    "boot-normal-profile-policy-only", "cold boot requires verified image and boot metadata")
+assert(reliability["boot_admission"]("warm", true, true, false, true) ==
+    "boot-verified-recovery-policy-only", "warm boot falls back only to verified recovery")
+assert(reliability["boot_admission"]("recovery", true, true, false, false) ==
+    "deny-recovery-image-unverified", "unverified recovery is denied")
+assert(reliability["boot_admission"]("safe", true, false, true, false) ==
+    "deny-no-safe-boot-path", "invalid memory map does not pass safe mode")
+
+# 2. Fatal service handling, memory accounting, bounded soak-window metrics and IPC.
+assert(reliability["service_failure_action"](true, 0, 3, false) ==
+    "deny-restart-until-crash-is-recorded", "crash evidence is required before restart")
+assert(reliability["service_failure_action"](true, 2, 3, true) ==
+    "restart-critical-service-policy-only", "critical service gets bounded restart")
+assert(reliability["service_failure_action"](true, 3, 3, true) ==
+    "enter-recovery-policy-only", "critical restart exhaustion enters recovery")
+assert(reliability["service_failure_action"](false, 3, 3, true) ==
+    "isolate-failed-service-policy-only", "noncritical exhaustion isolates service")
+assert(reliability["memory_accounting_valid"](1000, 200, 600, 200), "memory pages conserve total capacity")
+assert(not reliability["memory_accounting_valid"](1000, 200, 600, 199), "unaccounted memory is rejected")
+assert(not reliability["memory_accounting_valid"](1000, 900, 200, 0), "over-accounting is rejected")
+make stable_samples := [[100, 1000, 20], [200, 1010, 22], [300, 1020, 24]]
+make unstable_samples := [[100, 1000, 20], [200, 1500, 22], [300, 1800, 24]]
+make time_regression_samples := [[100, 1000, 20], [90, 1000, 20]]
+assert(reliability["memory_window_stable"](stable_samples, 100, 10)[0],
+    "bounded memory and latency observations pass their declared window")
+assert(not reliability["memory_window_stable"](unstable_samples, 100, 10)[0],
+    "excessive memory growth fails the declared window")
+assert(not reliability["memory_window_stable"](time_regression_samples, 100, 10)[0],
+    "clock regression invalidates a stress observation")
+assert(reliability["ipc_admission"](2, 8, 128, 1024, 200, 100, true) ==
+    "admit-bounded-ipc-policy-only", "bounded IPC request is admitted")
+assert(reliability["ipc_admission"](9, 8, 128, 1024, 200, 100, true) ==
+    "deny-queue-overflow", "IPC queue is bounded")
+assert(reliability["ipc_admission"](1, 8, 2048, 1024, 200, 100, true) ==
+    "deny-payload-too-large", "IPC payload is bounded")
+assert(reliability["ipc_admission"](1, 8, 128, 1024, 100, 100, true) ==
+    "deny-deadline-expired", "expired IPC deadline is rejected")
+assert(reliability["ipc_admission"](1, 8, 128, 1024, 200, 100, false) ==
+    "deny-deadlock-risk", "cyclic or unknown wait graph is rejected")
+
+# 3. Journal/flush/readback ordering is a policy gate, not a filesystem claim.
+assert(reliability["storage_commit_decision"](true, false, true, true, true) ==
+    "eligible-for-native-atomic-commit-policy-only", "fully flushed and read back transaction reaches native commit gate")
+assert(reliability["storage_commit_decision"](true, true, true, true, true) ==
+    "abort-no-space-policy-only", "disk exhaustion aborts transaction")
+assert(reliability["storage_commit_decision"](true, false, true, false, true) ==
+    "abort-and-restore-previous-state-policy-only", "metadata flush failure prevents commit")
+assert(reliability["storage_commit_decision"](false, false, true, true, true) ==
+    "abort-invalid-journal-policy-only", "invalid journal prevents commit")
+
+# 4. Network packet, route, resolver, firewall and retry limits.
+assert(reliability["network_admission"](1200, 1500, 1, 5, 30, 100, true, true, true) ==
+    "admit-network-policy-only", "valid packet and network policy pass")
+assert(reliability["network_admission"](1600, 1500, 1, 5, 30, 100, true, true, true) ==
+    "deny-packet-too-large", "oversized packet is rejected")
+assert(reliability["network_admission"](1200, 1500, 6, 5, 30, 100, true, true, true) ==
+    "deny-retry-budget-exhausted", "network retries remain bounded")
+assert(reliability["network_admission"](1200, 1500, 1, 5, 200, 100, true, true, true) ==
+    "defer-high-latency-policy-only", "excessive RTT defers admission")
+assert(reliability["network_admission"](1200, 1500, 1, 5, 30, 100, true, true, false) ==
+    "deny-firewall-policy", "firewall denial is authoritative")
+
+# 5. Least privilege, signing, NX/W^X and release image hygiene.
+assert(reliability["privilege_admission"](
+    "user", ["fs.read", "net.connect"], ["fs.read", "net.connect"],
+    true, true, false, true, false
+) == "admit-least-privilege-policy-only", "granted user rights pass under W^X and NX policy")
+assert(reliability["privilege_admission"](
+    "user", ["kernel.memory.write"], ["kernel.memory.write"],
+    true, true, false, false, false
+) == "deny-role-exceeds-privilege-ceiling", "user cannot request kernel authority")
+assert(reliability["privilege_admission"](
+    "driver", ["dma.map"], ["dma.map"], true, true, true, false, false
+) == "deny-writable-executable-memory", "W+X is rejected")
+assert(reliability["privilege_admission"](
+    "service", ["security.admin.audit"], ["security.admin.audit"],
+    true, true, false, false, false
+) == "deny-role-exceeds-privilege-ceiling", "service cannot request administrator-only security capabilities")
+assert(reliability["privilege_admission"](
+    "service", ["fs.read"], ["fs.read"], true, false, false, false, false
+) == "deny-nx-not-enabled", "NX requirement is explicit")
+assert(reliability["privilege_admission"](
+    "user", ["fs.read"], ["fs.read"], true, true, false, true, true
+) == "deny-release-debug-backdoor", "release image cannot contain a debug backdoor")
+assert(reliability["privilege_admission"](
+    "service", ["fs.write"], ["fs.read"], true, true, false, false, false
+) == "deny-capability-not-granted", "ungranted capability fails closed")
+
+# 6. Driver ABI and safe lifecycle boundaries.
+assert(reliability["driver_admission"](
+    [1, 2, 0], [1, 3, 0], true, true, true, false
+) == "admit-driver-lifecycle-policy-only", "compatible ABI and validated driver buffer pass policy")
+assert(reliability["driver_admission"](
+    [1, 2, 0], [2, 0, 0], true, true, true, false
+) == "deny-incompatible-driver-abi", "driver ABI major mismatch is rejected")
+assert(reliability["driver_admission"](
+    [1, 2, 0], [1, 2, 0], true, true, false, true
+) == "deny-unload-with-live-dma", "driver cannot unload while DMA is active")
+assert(reliability["driver_admission"](
+    [1, 2, 0], [1, 2, 0], false, true, true, false
+) == "deny-unsigned-driver", "unsigned driver is rejected")
+
+# 7. A/B decision, telemetry monotonicity and bounded counters.
+assert(reliability["boot_slot_decision"](0, 255, 0, 3, false, false) ==
+    "keep-active-slot-policy-only", "no pending update keeps active slot")
+assert(reliability["boot_slot_decision"](0, 1, 1, 3, true, false) ==
+    "try-pending-slot-policy-only", "verified pending slot may be tried within budget")
+assert(reliability["boot_slot_decision"](0, 1, 2, 3, true, true) ==
+    "promote-pending-slot-policy-only", "health-confirmed pending slot may be promoted")
+assert(reliability["boot_slot_decision"](0, 1, 3, 3, true, false) ==
+    "rollback-to-active-slot-policy-only", "attempt exhaustion returns to active slot")
+assert(reliability["boot_slot_decision"](0, 1, 0, 3, false, false) ==
+    "rollback-to-active-slot-policy-only", "unverified pending image is never tried")
+assert(reliability["observability_sample_valid"](45, 70, 1024, 2048, 100, 110),
+    "CPU/RAM/I/O/network sample with monotonic time is valid")
+assert(not reliability["observability_sample_valid"](101, 70, 1024, 2048, 100, 110),
+    "invalid CPU metric is rejected")
+assert(not reliability["observability_sample_valid"](45, 70, 1024, 2048, 110, 100),
+    "time regression is rejected")
+
+# 8. Release discipline never infers a clean release from missing evidence.
+assert(reliability["release_gate"](0, 0, true, true, true, true, true, true) ==
+    "eligible-for-release-review-policy-only", "clean evidence set can enter release review")
+assert(reliability["release_gate"](1, 0, true, true, true, true, true, true) ==
+    "deny-open-p0-or-p1", "open P0 blocks release")
+assert(reliability["release_gate"](0, 1, true, true, true, true, true, true) ==
+    "deny-open-p0-or-p1", "open P1 blocks release")
+assert(reliability["release_gate"](0, 0, false, true, true, true, true, true) ==
+    "deny-non-reproducible-build", "non-reproducible release is denied")
+assert(reliability["release_gate"](0, 0, true, true, true, false, true, true) ==
+    "deny-release-tests", "failed or unrun tests block release")
+
+emit "DAK_KERNEL_RELIABILITY_V1:PASS"

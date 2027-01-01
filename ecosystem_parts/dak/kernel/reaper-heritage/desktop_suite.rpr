@@ -1,0 +1,480 @@
+# Duck OS Reaper desktop-suite control plane v1.
+# Reaper owns deterministic view models, validation and action admission.
+# Duck/BAV/Ventu/native hosts own the effects; this module never performs them.
+
+export make DESKTOP_SUITE_SCHEMA := "duckos.reaper.desktop-suite.v1"
+export make DESKTOP_SUITE_VERSION := 1
+export make COMMON_PALETTE := ["#050505", "#101010", "#181818", "#FFFFFF", "#E5E5E5", "#A6A6A6", "#FFE600", "#353535"]
+export make BAV_PALETTE := ["#101713", "#1A2420", "#25312B", "#E4ECE7", "#A8B7AE", "#58C889", "#82948A", "#394840"]
+
+export make WIDGET_CATALOG := [
+    ["clock", "Clock", "time.read"],
+    ["calendar", "Calendar", "calendar.read"],
+    ["weather", "Weather", "weather.local-provider"],
+    ["task-list", "Tasks", "tasks.read"],
+    ["notes", "Notes", "notes.read"],
+    ["system-health", "System health", "system.telemetry"],
+    ["cpu-monitor", "CPU monitor", "processor.inspect"],
+    ["memory-monitor", "Memory monitor", "memory.inspect"],
+    ["storage-monitor", "Storage", "storage.inspect"],
+    ["network-status", "Network status", "network.inspect"],
+    ["power-status", "Power", "power.inspect"],
+    ["security-center", "Security center", "security.inspect"],
+    ["scan-queue", "Scan queue", "bav.inspect"],
+    ["package-updates", "Package updates", "package.read"],
+    ["download-queue", "Downloads", "transfer.read"],
+    ["clipboard", "Clipboard", "clipboard.read"],
+    ["timer", "Timer", "time.read"],
+    ["world-clock", "World clock", "time.read"],
+    ["focus-session", "Focus session", "focus.read"],
+    ["recent-files", "Recent files", "filesystem.read"],
+    ["quick-launch", "Quick launch", "app.launch"],
+    ["audio-devices", "Audio devices", "audio.device.inspect"],
+    ["system-log", "System log", "log.read"],
+    ["repository-status", "Repository status", "repo.read"]
+]
+
+# Repository-specific home areas. Each record is:
+# [repo id, product name, domain, simplified panels, developer panels].
+export make REPOSITORY_PROFILES := [
+    ["DAK", "Duck", "operating-system", ["Overview", "Apps", "Files", "Security", "Settings", "Help"], ["Kernel", "Boot", "DABI64", "Services", "VFS", "Drivers", "Desktop", "Tests", "Logs"]],
+    ["Reaper", "Reaper", "language-toolchain", ["Projects", "Recent", "Build", "Diagnostics", "Help"], ["Editor", "Compiler", "Runtime", "LSP", "DAP", "IR", "Tests", "Benchmarks", "Git"]],
+    ["OPlague", "OPlague", "device-evidence", ["Overview", "Devices", "Health", "Reports", "Help"], ["Source", "Device profiles", "Driver analysis", "Package validation", "Evidence", "Tests", "Build"]],
+    ["Pytyliki", "Pytyliki", "processor-workbench", ["Overview", "Processor", "Measurements", "Reports", "Help"], ["Source", "C11 core", "Adapters", "Benchmarks", "Fuzzing", "Tests", "Build"]],
+    ["VentuSample", "VentuSample", "creative-audio", ["Projects", "Samples", "Plugins", "Presets", "Help"], ["Source", "Plugin registry", "DSP", "Host ABI", "Tests", "Benchmarks", "Build"]],
+    ["Potreby", "Potreby", "offline-fighting-game", ["Play", "Fighters", "Training", "Results", "Settings"], ["Game source", "Renderer", "Assets", "Simulation", "Input", "Tests", "Build"]],
+    ["Kaskad", "Kaskad", "research-ledger", ["Overview", "Hypotheses", "Evidence", "Reports", "Help"], ["Source", "Models", "Solvers", "Proofs", "Test vectors", "Build"]],
+    ["SAM", "SAM", "project-workspace", ["Overview", "Files", "Tasks", "Reports", "Help"], ["Source", "Architecture", "Tests", "Build", "Diagnostics", "Git"]],
+    ["Kungen", "Kungen", "creative-workspace", ["Projects", "Library", "Review", "Exports", "Help"], ["Source", "Assets", "Pipeline", "Validation", "Tests", "Build"]],
+    ["DIND", "DIND", "cinematic-production", ["Projects", "Shots", "Characters", "Review", "Help"], ["Pipeline", "References", "Generation", "Render", "Compositing", "QC", "Tests"]]
+]
+
+export make POTREBY_SCREENS := ["title", "fighter-select", "arena", "fight-hud", "pause", "training", "results", "settings"]
+
+export craft text_nonempty(value) {
+    when kind(value) != "text" { yield false }
+    yield size(trim(value)) > 0
+}
+
+export craft list_contains(values, wanted) {
+    when kind(values) != "list" { yield false }
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft common_surface_palette(surface) {
+    when surface == "antivirus" or surface == "security" or surface == "bav" {
+        yield BAV_PALETTE
+    }
+    yield COMMON_PALETTE
+}
+
+export craft widget_catalog_valid() {
+    when kind(WIDGET_CATALOG) != "list" or size(WIDGET_CATALOG) != 24 { yield false }
+    vary outer := 0
+    loop while outer < size(WIDGET_CATALOG) {
+        when kind(WIDGET_CATALOG[outer]) != "list" or size(WIDGET_CATALOG[outer]) != 3 { yield false }
+        when not text_nonempty(WIDGET_CATALOG[outer][0]) or not text_nonempty(WIDGET_CATALOG[outer][1]) or not text_nonempty(WIDGET_CATALOG[outer][2]) { yield false }
+        vary inner := outer + 1
+        loop while inner < size(WIDGET_CATALOG) {
+            when WIDGET_CATALOG[outer][0] == WIDGET_CATALOG[inner][0] { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+export craft widget_mount_decision(widget_id, provider_state, capability_granted) {
+    when not text_nonempty(widget_id) or kind(capability_granted) != "boolean" { yield "deny-invalid-request" }
+    when not list_contains([WIDGET_CATALOG[0][0], WIDGET_CATALOG[1][0], WIDGET_CATALOG[2][0], WIDGET_CATALOG[3][0], WIDGET_CATALOG[4][0], WIDGET_CATALOG[5][0], WIDGET_CATALOG[6][0], WIDGET_CATALOG[7][0], WIDGET_CATALOG[8][0], WIDGET_CATALOG[9][0], WIDGET_CATALOG[10][0], WIDGET_CATALOG[11][0], WIDGET_CATALOG[12][0], WIDGET_CATALOG[13][0], WIDGET_CATALOG[14][0], WIDGET_CATALOG[15][0], WIDGET_CATALOG[16][0], WIDGET_CATALOG[17][0], WIDGET_CATALOG[18][0], WIDGET_CATALOG[19][0], WIDGET_CATALOG[20][0], WIDGET_CATALOG[21][0], WIDGET_CATALOG[22][0], WIDGET_CATALOG[23][0]], widget_id) {
+        yield "deny-unknown-widget"
+    }
+    when provider_state != "ready" { yield "show-provider-unavailable" }
+    when not capability_granted { yield "deny-widget-capability" }
+    yield "mount-from-live-provider"
+}
+
+# BAV is the one Duck antivirus surface. This function renders policy state and
+# gates explicit requests; it is not a malware scanner or a quarantine broker.
+export craft bav_report_valid(report) {
+    when kind(report) != "list" or size(report) != 7 { yield false }
+    when report[0] != "MALICIOUS" and report[0] != "NO_LOCAL_MATCH" and report[0] != "INDETERMINATE" and report[0] != "REVIEW" { yield false }
+    when kind(report[1]) != "boolean" or kind(report[3]) != "boolean" { yield false }
+    when report[2] != "complete" and report[2] != "incomplete" and report[2] != "unavailable" { yield false }
+    when not text_nonempty(report[4]) or not text_nonempty(report[5]) or not text_nonempty(report[6]) { yield false }
+    yield true
+}
+
+export craft bav_action_decision(action, report, capability_granted, confirmed) {
+    when not text_nonempty(action) or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-request" }
+    when action == "overview" or action == "inspect" or action == "scan" or action == "scan-status" {
+        yield "dispatch-to-bav-local-service"
+    }
+    when not bav_report_valid(report) { yield "deny-invalid-or-missing-evidence" }
+    when action == "quarantine" {
+        when report[0] != "MALICIOUS" or report[1] != true or report[2] != "complete" or report[3] != true {
+            yield "deny-quarantine-without-fresh-complete-malicious-evidence"
+        }
+        when not capability_granted { yield "deny-quarantine-capability" }
+        when not confirmed { yield "deny-explicit-approval-required" }
+        yield "dispatch-to-bav-quarantine-broker"
+    }
+    when action == "restore" {
+        when not capability_granted { yield "deny-restore-capability" }
+        when not confirmed { yield "deny-explicit-approval-required" }
+        yield "dispatch-to-bav-recovery-broker"
+    }
+    yield "deny-unknown-bav-action"
+}
+
+# File-manager mutations always require a host capability and confirmation.
+export craft file_manager_view_valid(view_mode, show_hidden, multi_select) {
+    when kind(view_mode) != "text" or kind(show_hidden) != "boolean" or kind(multi_select) != "boolean" { yield false }
+    when view_mode != "grid" and view_mode != "table" and view_mode != "list" and view_mode != "columns" { yield false }
+    yield true
+}
+
+export craft file_manager_selection_valid(selected_count, maximum_count) {
+    when kind(selected_count) != "number" or kind(maximum_count) != "number" { yield false }
+    when selected_count < 0 or maximum_count < 1 or maximum_count > 128 or selected_count > maximum_count { yield false }
+    yield true
+}
+
+export craft file_manager_action_decision(action, filesystem_capability_granted, confirmed) {
+    when not text_nonempty(action) or kind(filesystem_capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-request" }
+    when action == "open" or action == "preview" or action == "refresh" or action == "search" or action == "inspect" {
+        yield "dispatch-read-only-filesystem-provider"
+    }
+    when action == "copy" or action == "move" or action == "rename" or action == "delete" or action == "create-folder" {
+        when not filesystem_capability_granted { yield "deny-filesystem-capability" }
+        when not confirmed { yield "deny-explicit-confirmation" }
+        yield "dispatch-filesystem-mutation-provider"
+    }
+    yield "deny-unknown-filesystem-action"
+}
+
+# Boot and operating-system selection consume verified stage/provider reports.
+# Reaper does not replace the firmware, bootloader or Duck boot manager.
+export craft boot_stage_valid(stage) {
+    when kind(stage) != "list" or size(stage) != 3 { yield false }
+    when stage[0] != "firmware" and stage[0] != "bootloader" and stage[0] != "kernel" and stage[0] != "init" and stage[0] != "desktop" { yield false }
+    when stage[1] != "pending" and stage[1] != "running" and stage[1] != "verified" and stage[1] != "failed" and stage[1] != "skipped" { yield false }
+    when kind(stage[2]) != "text" { yield false }
+    yield true
+}
+
+export craft boot_action_decision(action, stage, retry_available, confirmed) {
+    when not text_nonempty(action) or kind(retry_available) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-request" }
+    when action == "view-logs" or action == "inspect-stage" { yield "dispatch-read-only-boot-status-provider" }
+    when action == "retry" {
+        when not boot_stage_valid(stage) or stage[1] != "failed" { yield "deny-no-failed-stage" }
+        when not retry_available { yield "deny-retry-unavailable" }
+        when not confirmed { yield "deny-explicit-confirmation" }
+        yield "dispatch-boot-recovery-provider"
+    }
+    when action == "select-os" {
+        when not confirmed { yield "deny-explicit-confirmation" }
+        yield "dispatch-to-duck-boot-manager"
+    }
+    yield "deny-unknown-boot-action"
+}
+
+export craft os_option_valid(option) {
+    when kind(option) != "list" or size(option) != 5 { yield false }
+    when not text_nonempty(option[0]) or not text_nonempty(option[1]) or not text_nonempty(option[2]) { yield false }
+    when kind(option[3]) != "boolean" or kind(option[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft os_selection_decision(option, boot_manager_ready, confirmed) {
+    when not os_option_valid(option) or kind(boot_manager_ready) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-os-entry" }
+    when not option[3] { yield "deny-os-disabled" }
+    when not option[4] { yield "deny-unverified-os-signature" }
+    when not boot_manager_ready { yield "deny-boot-manager-unavailable" }
+    when not confirmed { yield "deny-explicit-selection-confirmation" }
+    yield "dispatch-os-selection-to-duck-boot-manager"
+}
+
+# VentuSample owns plugin discovery and loading. Reaper validates admission data
+# and never dlopens a plugin or invents a host ABI result.
+export craft ventu_plugin_record_valid(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 8 { yield false }
+    when not text_nonempty(plugin[0]) or not text_nonempty(plugin[1]) or not text_nonempty(plugin[2]) or not text_nonempty(plugin[3]) { yield false }
+    when plugin[4] != "verified" and plugin[4] != "unsigned" and plugin[4] != "revoked" and plugin[4] != "unknown" { yield false }
+    when plugin[5] != "compatible" and plugin[5] != "incompatible" and plugin[5] != "unknown" { yield false }
+    when kind(plugin[6]) != "list" or kind(plugin[7]) != "boolean" { yield false }
+    yield true
+}
+
+export craft ventu_plugin_action_decision(action, plugin, capability_granted, confirmed) {
+    when not text_nonempty(action) or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-request" }
+    when action == "catalogue" or action == "inspect" or action == "diagnose" { yield "dispatch-read-only-ventu-plugin-registry" }
+    when not ventu_plugin_record_valid(plugin) { yield "deny-invalid-plugin-record" }
+    when action == "enable" or action == "install" or action == "update" {
+        when plugin[4] != "verified" { yield "deny-plugin-signature-not-verified" }
+        when plugin[5] != "compatible" { yield "deny-plugin-host-abi-incompatible" }
+        when not capability_granted { yield "deny-plugin-management-capability" }
+        when not confirmed { yield "deny-explicit-plugin-approval" }
+        yield "dispatch-to-ventu-plugin-service"
+    }
+    when action == "disable" or action == "remove" {
+        when not capability_granted { yield "deny-plugin-management-capability" }
+        when not confirmed { yield "deny-explicit-plugin-approval" }
+        yield "dispatch-to-ventu-plugin-service"
+    }
+    yield "deny-unknown-plugin-action"
+}
+
+# IDE surfaces share editor primitives, but preserve each repository's domain.
+export craft ide_profile(repository_id) {
+    when repository_id == "Reaper" {
+        yield ["Reaper Studio", "language-toolchain", ["source", "diagnostics", "build", "run", "debug", "IR", "tests"], ["compiler", "runtime", "LSP", "DAP", "conformance"]]
+    }
+    when repository_id == "OPlague" {
+        yield ["OPlague Workbench", "device-evidence", ["source", "diagnostics", "build", "tests", "evidence"], ["driver analysis", "package validation", "device profiles", "provenance", "tests"]]
+    }
+    when repository_id == "Pytyliki" {
+        yield ["Pytyliki Workbench", "processor-workbench", ["source", "diagnostics", "build", "tests", "measurements"], ["C11 core", "adapters", "benchmarks", "fuzzing", "reports"]]
+    }
+    yield []
+}
+
+export craft ide_action_decision(repository_id, action, developer_mode, workspace_valid, worker_ready) {
+    when kind(developer_mode) != "boolean" or kind(workspace_valid) != "boolean" or kind(worker_ready) != "boolean" { yield "deny-invalid-ide-request" }
+    when size(ide_profile(repository_id)) == 0 { yield "deny-unknown-ide-profile" }
+    when action == "inspect" or action == "search" or action == "diagnostics" { yield "dispatch-to-read-only-ide-service" }
+    when action == "device-write" or action == "firmware-flash" or action == "driver-install" or action == "voltage-control" {
+        yield "deny-hardware-effect-outside-ide"
+    }
+    when not developer_mode { yield "deny-developer-mode-required" }
+    when not workspace_valid { yield "deny-invalid-workspace" }
+    when action == "open" or action == "edit" or action == "save" or action == "build" or action == "test" or action == "run" or action == "debug" or action == "measure" or action == "validate-package" {
+        when not worker_ready { yield "deny-worker-unavailable" }
+        yield "dispatch-to-ide-worker"
+    }
+    yield "deny-unknown-ide-action"
+}
+
+export craft repository_mode_plan(repository_id, mode) {
+    vary profile := []
+    each candidate in REPOSITORY_PROFILES {
+        when candidate[0] == repository_id { change profile := candidate }
+    }
+    when size(profile) == 0 { yield [false, "unknown-repository"] }
+    when mode == "simplified" {
+        yield [true, profile[0], profile[1], mode, profile[3], ["repo.read", "repo.inspect", "repo.launch", "repo.validate"]]
+    }
+    when mode == "developer" {
+        yield [true, profile[0], profile[1], mode, profile[4], ["repo.read", "repo.write", "repo.build", "repo.test", "repo.branch", "repo.review"]]
+    }
+    yield [false, "unknown-repository-mode"]
+}
+
+export craft repository_action_decision(repository_id, mode, action, capability_granted, confirmed) {
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-repository-action" }
+    vary plan := repository_mode_plan(repository_id, mode)
+    when not plan[0] { yield "deny-unknown-repository-or-mode" }
+    when action == "view" or action == "inspect" or action == "status" or action == "history" {
+        yield "dispatch-read-only-repository-provider"
+    }
+    when mode != "developer" { yield "deny-developer-mode-required" }
+    when action == "edit" or action == "build" or action == "test" or action == "branch" or action == "diff" or action == "review" {
+        when not capability_granted { yield "deny-repository-capability" }
+        when not confirmed { yield "deny-explicit-action-confirmation" }
+        yield "dispatch-to-repository-workbench"
+    }
+    when action == "commit" or action == "pull-request" {
+        when not capability_granted or not confirmed { yield "deny-explicit-review-and-confirmation" }
+        yield "dispatch-to-git-review-provider"
+    }
+    when action == "merge" or action == "release" or action == "deploy" {
+        yield "require-protected-release-workflow"
+    }
+    yield "deny-unknown-repository-action"
+}
+
+# Jora manages composition and manifests. Package installation is a Duck-owned
+# lifecycle, not a side effect of generating a Jora project.
+export craft jora_manager_action_decision(action, request_valid, destination_empty, capability_granted, confirmed) {
+    when kind(request_valid) != "boolean" or kind(destination_empty) != "boolean" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-jora-request" }
+    when action == "catalogue" or action == "inspect" or action == "history" { yield "dispatch-to-jora-read-only-service" }
+    when action == "compose" or action == "generate" {
+        when not request_valid { yield "deny-invalid-jora-composition-request" }
+        when not destination_empty { yield "deny-destination-must-be-new-or-empty" }
+        when not capability_granted { yield "deny-jora-generation-capability" }
+        when not confirmed { yield "deny-explicit-generation-confirmation" }
+        yield "dispatch-to-jora-generator"
+    }
+    when action == "install" or action == "publish" { yield "delegate-to-duck-package-manager-and-trust-policy" }
+    yield "deny-unknown-jora-action"
+}
+
+# Package metadata is inspected before a trusted Duck package provider is called.
+# Record: [id, version, target, digest, signature state, required capabilities, enabled].
+export craft package_record_valid(package) {
+    when kind(package) != "list" or size(package) != 7 { yield false }
+    when not text_nonempty(package[0]) or not text_nonempty(package[1]) or not text_nonempty(package[2]) { yield false }
+    when kind(package[3]) != "text" or size(package[3]) != 64 { yield false }
+    when package[4] != "verified" and package[4] != "unsigned" and package[4] != "revoked" { yield false }
+    when kind(package[5]) != "list" or kind(package[6]) != "boolean" { yield false }
+    yield true
+}
+
+export craft package_manager_action_decision(action, package, policy_valid, capabilities_granted, confirmed) {
+    when kind(policy_valid) != "boolean" or kind(capabilities_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-package-request" }
+    when action == "catalogue" or action == "inspect" or action == "updates" { yield "dispatch-to-read-only-package-index" }
+    when not package_record_valid(package) { yield "deny-invalid-package-record" }
+    when action == "install" or action == "update" {
+        when package[4] != "verified" { yield "deny-package-signature-not-verified" }
+        when not policy_valid { yield "deny-package-policy" }
+        when not capabilities_granted { yield "deny-package-capability" }
+        when not confirmed { yield "deny-explicit-package-approval" }
+        yield "dispatch-to-duck-package-transaction"
+    }
+    when action == "remove" {
+        when not capabilities_granted { yield "deny-package-capability" }
+        when not confirmed { yield "deny-explicit-package-approval" }
+        yield "dispatch-to-duck-package-transaction"
+    }
+    yield "deny-unknown-package-action"
+}
+
+export craft installed_app_action_decision(action, system_application, capability_granted, confirmed) {
+    when kind(system_application) != "boolean" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-installed-app-request" }
+    when action == "list" or action == "inspect" or action == "launch" { yield "dispatch-to-installed-app-registry" }
+    when system_application and (action == "remove" or action == "disable") { yield "deny-protected-system-application" }
+    when action == "enable" or action == "disable" or action == "remove" or action == "repair" {
+        when not capability_granted { yield "deny-installed-app-capability" }
+        when not confirmed { yield "deny-explicit-app-management-confirmation" }
+        yield "dispatch-to-duck-app-lifecycle-provider"
+    }
+    yield "deny-unknown-installed-app-action"
+}
+
+# Application launch requests are rechecked by Duck's signed ELF and DABI64 path.
+# Manifest: [id, name, executable path, SHA-256, architecture, ABI, capabilities, signature verified, enabled].
+export craft application_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 9 { yield false }
+    when not text_nonempty(manifest[0]) or not text_nonempty(manifest[1]) or not text_nonempty(manifest[2]) { yield false }
+    when not text_nonempty(manifest[3]) or size(manifest[3]) != 64 { yield false }
+    when manifest[4] != "x86_64" and manifest[4] != "aarch64" { yield false }
+    when not text_nonempty(manifest[5]) or kind(manifest[6]) != "list" { yield false }
+    when kind(manifest[7]) != "boolean" or kind(manifest[8]) != "boolean" { yield false }
+    when not (starts_with(manifest[2], "/apps/") or starts_with(manifest[2], "/system/apps/")) { yield false }
+    when contains(manifest[2], "..") { yield false }
+    yield true
+}
+
+export craft application_launch_decision(manifest, granted_capabilities, boot_abi_ready, confirmed) {
+    when not application_manifest_valid(manifest) or kind(granted_capabilities) != "list" or kind(boot_abi_ready) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-launch-manifest" }
+    when not manifest[7] { yield "deny-unverified-application-signature" }
+    when not manifest[8] { yield "deny-application-disabled" }
+    when not list_contains(granted_capabilities, "process.spawn") { yield "deny-process-spawn-capability" }
+    each right in manifest[6] {
+        when not list_contains(granted_capabilities, right) { yield "deny-application-capability-escalation" }
+    }
+    when not boot_abi_ready { yield "deny-duck-dabi64-unavailable" }
+    when not confirmed { yield "deny-explicit-launch-confirmation" }
+    yield "dispatch-to-duck-system-manager"
+}
+
+# Calendar data is local-first; synchronization is an optional external provider.
+# Event: [id, title, start, end, time zone, all-day, recurrence, reminder minutes].
+export craft calendar_event_valid(event) {
+    when kind(event) != "list" or size(event) != 8 { yield false }
+    when not text_nonempty(event[0]) or not text_nonempty(event[1]) or not text_nonempty(event[4]) { yield false }
+    when kind(event[2]) != "number" or kind(event[3]) != "number" or event[3] <= event[2] { yield false }
+    when kind(event[5]) != "boolean" { yield false }
+    when event[6] != "none" and event[6] != "daily" and event[6] != "weekly" and event[6] != "monthly" { yield false }
+    when kind(event[7]) != "number" or event[7] < 0 or event[7] > 10080 { yield false }
+    yield true
+}
+
+export craft calendar_action_decision(action, capability_granted, confirmed) {
+    when kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-calendar-request" }
+    when action == "view" or action == "search" or action == "export" { yield "dispatch-to-local-calendar-provider" }
+    when action == "create" or action == "update" or action == "delete" {
+        when not capability_granted { yield "deny-calendar-write-capability" }
+        when not confirmed { yield "deny-explicit-calendar-confirmation" }
+        yield "dispatch-to-local-calendar-provider"
+    }
+    yield "deny-unknown-calendar-action"
+}
+
+# Potreby is local/offline only. Its production asset and renderer gates remain
+# separately validated; screen navigation does not claim they are complete.
+export craft potreby_screen_known(screen) {
+    yield list_contains(POTREBY_SCREENS, screen)
+}
+
+export craft potreby_transition_valid(current, next) {
+    when not potreby_screen_known(current) or not potreby_screen_known(next) { yield false }
+    when current == "title" and (next == "fighter-select" or next == "settings") { yield true }
+    when current == "fighter-select" and (next == "arena" or next == "title" or next == "settings") { yield true }
+    when current == "arena" and (next == "fight-hud" or next == "pause") { yield true }
+    when current == "fight-hud" and (next == "pause" or next == "results") { yield true }
+    when current == "pause" and (next == "fight-hud" or next == "title" or next == "settings") { yield true }
+    when current == "training" and (next == "fight-hud" or next == "settings" or next == "title") { yield true }
+    when current == "results" and (next == "fighter-select" or next == "title") { yield true }
+    when current == "settings" and (next == "title" or next == "fighter-select" or next == "fight-hud" or next == "training") { yield true }
+    yield false
+}
+
+export craft potreby_match_valid(match) {
+    when kind(match) != "list" or size(match) != 5 { yield false }
+    when match[0] != "ivan" and match[0] != "mora" { yield false }
+    when match[1] != "ivan" and match[1] != "mora" { yield false }
+    when not text_nonempty(match[2]) or kind(match[3]) != "boolean" or kind(match[4]) != "boolean" { yield false }
+    when match[3] != false { yield false }
+    yield true
+}
+
+export craft potreby_action_decision(action, offline_match_valid, confirmed) {
+    when kind(offline_match_valid) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-potreby-request" }
+    when action == "view" or action == "settings" or action == "training" { yield "dispatch-to-local-potreby-runtime" }
+    when action == "matchmake" or action == "online-play" or action == "network-session" { yield "deny-potreby-offline-only" }
+    when action == "start-match" {
+        when not offline_match_valid { yield "deny-invalid-or-unapproved-local-match" }
+        when not confirmed { yield "deny-explicit-match-start-confirmation" }
+        yield "dispatch-to-local-potreby-runtime"
+    }
+    yield "deny-unknown-potreby-action"
+}
+
+# Repository validator consumes signed CI/source evidence. It does not infer a
+# clean repository from a README or a list of expected files.
+export craft repository_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 6 { yield false }
+    when not text_nonempty(evidence[0]) or not text_nonempty(evidence[1]) or not text_nonempty(evidence[5]) { yield false }
+    when kind(evidence[2]) != "list" or kind(evidence[3]) != "list" or kind(evidence[4]) != "boolean" { yield false }
+    when size(evidence[2]) == 0 or size(evidence[2]) != size(evidence[3]) { yield false }
+    vary i := 0
+    loop while i < size(evidence[2]) {
+        when kind(evidence[2][i]) != "text" or size(evidence[2][i]) == 0 { yield false }
+        when kind(evidence[3][i]) != "list" or size(evidence[3][i]) != 2 { yield false }
+        when evidence[3][i][0] != evidence[2][i] { yield false }
+        when evidence[3][i][1] != "success" and evidence[3][i][1] != "failure" and evidence[3][i][1] != "pending" and evidence[3][i][1] != "skipped" { yield false }
+        change i := i + 1
+    }
+    yield true
+}
+
+export craft dak_validator_report(evidence) {
+    when not repository_evidence_valid(evidence) { yield [false, "invalid-evidence", 0, 0, 0, 0] }
+    when evidence[0] != "DAK" { yield [false, "wrong-repository", 0, 0, 0, 0] }
+    when not evidence[4] { yield [false, "attestation-unverified", 0, 0, 0, 0] }
+    vary passed := 0
+    vary failed := 0
+    vary pending := 0
+    each result in evidence[3] {
+        when result[1] == "success" { change passed := passed + 1 }
+        when result[1] == "failure" { change failed := failed + 1 }
+        when result[1] == "pending" or result[1] == "skipped" { change pending := pending + 1 }
+    }
+    when failed > 0 { yield [false, "checks-failed", passed, failed, pending, size(evidence[2])] }
+    when pending > 0 { yield [false, "checks-incomplete", passed, failed, pending, size(evidence[2])] }
+    yield [true, "verified", passed, failed, pending, size(evidence[2])]
+}

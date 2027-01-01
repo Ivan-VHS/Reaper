@@ -1,0 +1,13 @@
+# Proxy: [asset_id, proxy_id, width, height, quality, status].
+export craft proxy_valid(proxy) {
+    when kind(proxy) != "list" or size(proxy) != 6 { yield false }
+    when kind(proxy[0]) != "text" or kind(proxy[1]) != "text" { yield false }
+    when kind(proxy[2]) != "number" or kind(proxy[3]) != "number" { yield false }
+    when proxy[2] < 1 or proxy[3] < 1 { yield false }
+    when kind(proxy[4]) != "text" or kind(proxy[5]) != "text" { yield false }
+    yield true
+}
+
+export craft proxy_execution_state() {
+    yield ["backend-required", "Media decoder, scaler, encoder and cache writer."]
+}

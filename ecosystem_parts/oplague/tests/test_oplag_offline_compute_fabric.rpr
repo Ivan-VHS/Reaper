@@ -1,0 +1,50 @@
+# Converted from Python: tests/test_oplag_offline_compute_fabric.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplag.compiler import build_manifest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := ((ROOT / "examples") / "offline-compute-fabric.oplag")
+# class OfflineComputeFabricOplagTests(unittest.TestCase)
+craft OfflineComputeFabricOplagTests__test_static_offline_profile_compiles_deterministically(self) {
+    make source := SOURCE["read_text"]("utf-8")
+    make first := build_manifest(source)
+    make second := build_manifest(source)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first["schema"], "oplag.manifest.v1")
+    make _ := self["assertEqual"](first["project"]["id"], "duck.offline.compute")
+    make _ := self["assertEqual"](first["execution"]["mode"], "static_inspection_only")
+    make _ := self["assertFalse"](first["policy"]["allow_network"])
+    make _ := self["assertFalse"](first["policy"]["allow_driver_install"])
+    make _ := self["assertFalse"](first["policy"]["allow_dll_load"])
+    make _ := self["assertFalse"](first["execution"]["driver_install_attempted"])
+    make _ := self["assertFalse"](first["execution"]["native_library_loaded"])
+    make _ := self["assertFalse"](first["execution"]["payload_executed"])
+    make _ := self["assertFalse"](first["execution"]["network_accessed"])
+}
+
+craft OfflineComputeFabricOplagTests__test_runtime_policy_is_local_first_and_never_claims_acceleration(self) {
+    make profile_path := (((ROOT / "examples") / "compute-fabric") / "offline-runtime.v1.json")
+    make policy_path := (((ROOT / "examples") / "compute-fabric") / "device-policy.v1.json")
+    make profile := json["loads"](profile_path["read_text"]("utf-8"))
+    make policy := json["loads"](policy_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](profile["mode"], "local-only")
+    make _ := self["assertFalse"](profile["cloud_control_plane"])
+    make _ := self["assertFalse"](profile["network_access"])
+    make _ := self["assertFalse"](profile["remote_execution"])
+    make _ := self["assertEqual"](profile["provider_preference"], ["gpu_local", "npu_local", "cpu_simd", "cpu_reference"])
+    make _ := self["assertTrue"](profile["cpu_fallback"]["enabled"])
+    make _ := self["assertFalse"](profile["hardware_acceleration_claims"]["enabled_by_profile"])
+    make _ := self["assertTrue"](profile["hardware_acceleration_claims"]["require_runtime_probe"])
+    make _ := self["assertTrue"](policy["local_devices_only"])
+    make _ := self["assertFalse"](policy["remote_devices_allowed"])
+    make _ := self["assertFalse"](policy["driver_install_allowed"])
+    make _ := self["assertFalse"](policy["dynamic_library_load_allowed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

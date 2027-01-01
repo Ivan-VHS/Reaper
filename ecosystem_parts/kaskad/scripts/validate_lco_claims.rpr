@@ -1,0 +1,122 @@
+# Converted from Python: scripts/validate_lco_claims.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY_PATH := (((ROOT / "research") / "continuity") / "claims.v1.json")
+make CANONICAL_PATH := ((ROOT / "docs") / "LIFE_CONTINUITY_OBSERVATORY_V1.md")
+make EXPECTED_ANCHORS := "{f'H{number}' for number in range(1, 9)}"
+make ALLOWED_STATUS := ["hypothesis"]
+craft validate_lco_claim_registry(registry, canonical_text) {
+    # Validate the LCO hypothesis index against the canonical research text.
+    #
+    #     This checks repository integrity and epistemic boundaries only. It does not
+    #     validate whether a scientific hypothesis is true or whether evidence is
+    #     sufficient for a status promotion.
+    #
+    make errors := []
+    if (not isinstance(registry, dict)) {
+        yield ["registry must be a JSON object"]
+    }
+    if (registry["get"]("schema") != "kaskad.lco-claims.v1") {
+        make _ := errors["append"]("unexpected LCO claim registry schema")
+    }
+    if (registry["get"]("version") != "1.1.0") {
+        make _ := errors["append"]("registry version must be 1.1.0")
+    }
+    make canonical := registry["get"]("canonical_source")
+    if ((not isinstance(canonical, dict)) or (canonical["get"]("path") != "docs/LIFE_CONTINUITY_OBSERVATORY_V1.md")) {
+        make _ := errors["append"]("canonical_source must point to the LCO source document")
+    }
+    make claims := registry["get"]("claims")
+    if (not isinstance(claims, list)) {
+        yield (errors + ["claims must be an array"])
+    }
+    make seen_ids := set()
+    make seen_anchors := set()
+    each _item in enumerate(claims) {
+        make label := "claims[" ++ text(index) ++ "]"
+        if (not isinstance(claim, dict)) {
+            make _ := errors["append"](text(label) ++ " must be an object")
+            continue
+        }
+        make claim_id := claim["get"]("id")
+        make anchor := claim["get"]("anchor")
+        if ((not isinstance(claim_id, str)) or (not re["fullmatch"]("LCO-H[1-8]", claim_id))) {
+            make _ := errors["append"](text(label) ++ ".id must be LCO-H1 through LCO-H8")
+        } else {
+            if (claim_id in seen_ids) {
+                make _ := errors["append"]("duplicate claim id: " ++ text(claim_id))
+            } else {
+                make _ := seen_ids["add"](claim_id)
+            }
+        }
+        if ((not isinstance(anchor, str)) or (not (anchor in EXPECTED_ANCHORS))) {
+            make _ := errors["append"](text(label) ++ ".anchor must be H1 through H8")
+        } else {
+            if (anchor in seen_anchors) {
+                make _ := errors["append"]("duplicate canonical anchor: " ++ text(anchor))
+            } else {
+                make _ := seen_anchors["add"](anchor)
+            }
+        }
+        if (not (claim["get"]("status") in ALLOWED_STATUS)) {
+            make _ := errors["append"](text(label) ++ " may only remain an open hypothesis in this registry")
+        }
+        if ((not isinstance(claim["get"]("statement"), str)) or (not claim["statement"]["strip"]())) {
+            make _ := errors["append"](text(label) ++ ".statement must be non-empty")
+        }
+        each field in ["required_evidence", "falsifiers", "limitations"] {
+            make values := claim["get"](field)
+            if ((not isinstance(values, list)) or (not values) or any("(not isinstance(value, str) or not value.strip() for value in values)")) {
+                make _ := errors["append"](text(label) ++ "." ++ text(field) ++ " must contain non-empty entries")
+            }
+        }
+        if (isinstance(anchor, str) and (anchor in EXPECTED_ANCHORS)) {
+            if (not re["search"]("\\b" ++ text(re["escape"](anchor)) ++ "\\s*[—-]", canonical_text)) {
+                make _ := errors["append"]("canonical LCO document is missing " ++ text(anchor))
+            }
+        }
+    }
+    if (seen_anchors != EXPECTED_ANCHORS) {
+        make missing := sorted((EXPECTED_ANCHORS - seen_anchors))
+        make extra := sorted((seen_anchors - EXPECTED_ANCHORS))
+        if missing {
+            make _ := errors["append"](("missing claim anchors: " + ", "["join"](missing)))
+        }
+        if extra {
+            make _ := errors["append"](("unexpected claim anchors: " + ", "["join"](extra)))
+        }
+    }
+    if (len(claims) != 8) {
+        make _ := errors["append"]("LCO v1 register must contain exactly eight tracked hypotheses")
+    }
+    yield errors
+}
+
+craft main() {
+    # py-try
+    make registry := json["loads"](REGISTRY_PATH["read_text"]("utf-8"))
+    make canonical_text := CANONICAL_PATH["read_text"]("utf-8")
+    # py-except (OSError, json.JSONDecodeError)
+    emit "LCO claim registry: FAIL (" ++ text(error) ++ ")"
+    yield 1
+    make errors := validate_lco_claim_registry(registry, canonical_text)
+    if errors {
+        each error in errors {
+            emit "FAIL: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "LCO claim registry integrity: PASS (H1-H8, unique IDs, falsifiers and limitations)."
+    emit "Epistemic gate: all entries remain hypotheses; no automatic promotion is performed."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,40 @@
+# Converted from Python: source-portfolio/Pytyliki/scripts/meta/collect_telemetry.py
+# Target language: Reaper (.rpr)
+
+# Write deterministic, secret-free CI telemetry.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: from pathlib import Path
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--output", true)
+    make _ := parser["add_argument"]("--shard", true)
+    make _ := parser["add_argument"]("--status", ["success", "failure", "cancelled"], true)
+    make _ := parser["add_argument"]("--check", "append", [])
+    make args := parser["parse_args"]()
+    make checks := {}
+    each item in args["check"] {
+        # py-assign: name, separator, outcome = item.partition('=')
+        vary _tmp_assign := item["partition"]("=")
+        make name := _tmp_assign[0]
+        make separator := _tmp_assign[1]
+        make outcome := _tmp_assign[2]
+        if (separator and name) {
+            # py-assign: checks[name] = outcome or 'unknown'
+            change _tmp_assign := (outcome or "unknown")
+        }
+    }
+    make failed := sorted("(name for name, outcome in checks.items() if outcome != 'success')")
+    make record := {"schema_version": 1, "shard": args["shard"], "result": args["status"], "status": args["status"], "checks": checks, "failed_checks": failed, "platform": platform["system"]()["lower"](), "machine": platform["machine"]()["lower"](), "commit": os["environ"]["get"]("GITHUB_SHA", "local"), "run_id": os["environ"]["get"]("GITHUB_RUN_ID", "local")}
+    make output := Path(args["output"])
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := output["write_text"]((json["dumps"](record, true, 2) + "\n"), "utf-8")
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

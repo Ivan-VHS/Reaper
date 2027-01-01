@@ -1,0 +1,158 @@
+# Converted from Python: tests/test_vectors.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from kaskad_k3 import K3SyntaxError, add, evaluate_coefficients, format_k3, multiply, normalize, parse_k3, parse_k3_pad, parse_k3_raw, subtract, valuation_1000
+make VECTORS_PATH := ((Path(__file__)["parent"] / "vectors") / "k3-vectors.json")
+make THEORY_VECTORS_PATH := ((Path(__file__)["parents"][1] / "docs") / "K3_REFERENCE_VECTORS.json")
+# class SharedConformanceVectors(unittest.TestCase)
+# @classmethod
+craft SharedConformanceVectors__setUpClass(cls) {
+    # py-assign: cls.vectors = json.loads(VECTORS_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](VECTORS_PATH["read_text"]("utf-8"))
+    if (cls["vectors"]["format"] != "K3-CONFORMANCE") {
+        # py-stmt: raise AssertionError('unexpected conformance corpus format')
+    }
+    if ((cls["vectors"]["version"] != 1) or (cls["vectors"]["radix"] != 1000)) {
+        # py-stmt: raise AssertionError('conformance corpus is not for K3 version 1')
+    }
+}
+
+craft SharedConformanceVectors__test_canonical_words(self) {
+    each vector in self["vectors"]["canonical"] {
+        # py-with: self.subTest(word=vector['word'])
+        make value := int(vector["value"])
+        make _ := self["assertEqual"](parse_k3(vector["word"]), value)
+        make _ := self["assertEqual"](format_k3(value), vector["word"])
+        make magnitude := evaluate_coefficients(vector["groups_le"])
+        make _ := self["assertEqual"](magnitude, abs(value))
+        make _ := self["assertEqual"](pick((value < 0), (-magnitude), magnitude), value)
+    }
+}
+
+craft SharedConformanceVectors__test_invalid_words(self) {
+    each word in self["vectors"]["invalid_words"] {
+        # py-with: self.subTest(word=word)
+        # py-with: self.assertRaises(K3SyntaxError)
+        make _ := parse_k3(word)
+    }
+}
+
+craft SharedConformanceVectors__test_normalization(self) {
+    each vector in self["vectors"]["normalization"] {
+        # py-with: self.subTest(coefficients=vector['coefficients_le'])
+        make result := normalize(vector["coefficients_le"])
+        make _ := self["assertEqual"](result, vector["word"])
+        make _ := self["assertEqual"](parse_k3(result), evaluate_coefficients(vector["coefficients_le"]))
+    }
+}
+
+craft SharedConformanceVectors__test_arithmetic(self) {
+    make operations := {"add": add, "subtract": subtract, "multiply": multiply}
+    each vector in self["vectors"]["arithmetic"] {
+        # py-with: self.subTest(vector=vector)
+        make _ := self["assertEqual"](operations[vector["operation"]](vector["left"], vector["right"]), vector["expected"])
+    }
+}
+
+craft SharedConformanceVectors__test_divisibility_depth(self) {
+    each vector in self["vectors"]["divisibility"] {
+        # py-with: self.subTest(value=vector['value'])
+        make actual := valuation_1000(int(vector["value"]))
+        if (vector["depth"] == "infinity") {
+            make _ := self["assertEqual"](str(actual), "inf")
+        } else {
+            make _ := self["assertEqual"](actual, vector["depth"])
+        }
+    }
+}
+
+craft SharedConformanceVectors__test_theory_reference_vectors(self) {
+    make corpus := json["loads"](THEORY_VECTORS_PATH["read_text"]("utf-8"))
+    make _ := self["assertEqual"](corpus["schema_version"], "1.2.0")
+    make _ := self["assertEqual"](corpus["theory"], "K3")
+    make _ := self["assertEqual"](corpus["radix"], 1000)
+    make _ := self["assertEqual"](corpus["coefficient_order"], "least_significant_to_most_significant")
+    make _ := self["assertEqual"](corpus["canonical_coefficient_range"], [0, 999])
+    craft decode_operand(operand) {
+        make mode := operand["get"]("input_mode", operand["get"]("mode", "canonical"))
+        if (mode == "canonical") {
+            yield parse_k3(operand["word"])
+        }
+        if (mode == "K3-PAD") {
+            yield parse_k3_pad(operand["word"])
+        }
+        if (mode == "K3-RAW") {
+            make groups_high_to_low := parse_k3_raw(operand["word"])
+            yield evaluate_coefficients(reversed(groups_high_to_low))
+        }
+        # py-stmt: raise AssertionError(f'unsupported input mode: {mode}')
+    }
+
+    make seen_ids := set()
+    each vector in corpus["vectors"] {
+        # py-with: self.subTest(vector=vector['id'])
+        make _ := self["assertNotIn"](vector["id"], seen_ids)
+        make _ := seen_ids["add"](vector["id"])
+        make decoded := {}
+        each key in ["left", "right", "expected"] {
+            if (not (key in vector)) {
+                continue
+            }
+            make operand := vector[key]
+            make value := int(operand["decimal"])
+            if (key == "expected") {
+                vary actual_value := parse_k3(operand["word"])
+                make _ := self["assertEqual"](format_k3(value), operand["word"])
+            } else {
+                vary actual_value := decode_operand(operand)
+                make canonical_word := operand["get"]("canonical_word")
+                if (canonical_word != nothing) {
+                    make _ := self["assertEqual"](format_k3(value), canonical_word)
+                } else {
+                    if (operand["get"]("input_mode", operand["get"]("mode", "canonical")) == "canonical") {
+                        make _ := self["assertEqual"](format_k3(value), operand["word"])
+                    }
+                }
+            }
+            make _ := self["assertEqual"](actual_value, value)
+            make _ := self["assertEqual"](evaluate_coefficients(operand["coefficients"]), value)
+            # py-assign: decoded[key] = actual_value
+            vary _tmp_assign := actual_value
+        }
+        if (vector["operation"] == "add") {
+            vary actual_value := (decoded["left"] + decoded["right"])
+            make _ := self["assertEqual"](format_k3(actual_value), vector["expected"]["word"])
+        } else {
+            if (vector["operation"] == "multiply") {
+                vary actual_value := (decoded["left"] * decoded["right"])
+                make _ := self["assertEqual"](format_k3(actual_value), vector["expected"]["word"])
+            } else {
+                if (vector["operation"] == "identity") {
+                    make _ := self["assertEqual"](decoded["left"], decoded["expected"])
+                } else {
+                    make _ := self["fail"]("unsupported reference operation: " ++ text(vector["operation"]))
+                }
+            }
+        }
+    }
+}
+
+craft SharedConformanceVectors__test_explicit_pad_and_raw_modes(self) {
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := parse_k3("5k00k")
+    make _ := self["assertEqual"](parse_k3_pad("5k00k"), 5000000)
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := parse_k3_pad("5k0")
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := parse_k3("5k0")
+    make _ := self["assertEqual"](parse_k3_raw("5k0"), [5, 0])
+    # py-with: self.assertRaises(K3SyntaxError)
+    make _ := parse_k3_raw("5k0k")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,40 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-2027-visual-system.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile, readdir } from "node:fs/promises";
+make root := new URL("../",import.meta.url)
+make read := (path)=>readFile(new URL(path,root),"utf8")
+make catalog := JSON.parse(await read("desktop/wallpapers/wallpapers.v1.json"))
+make desktopHtml := await read("desktop/index.html")
+make desktopCss := await read("desktop/mora-2027.css")
+make desktopJs := await read("desktop/app.js")
+make sharedCss := await read("design-system/dak-mora-2027.css")
+make theme := JSON.parse(await read("design-system/dak-mora-2027.json"))
+make mobileHtml := await read("mobile-dak/index.html")
+make mobileCss := await read("mobile-dak/mora-2027.css")
+make mobileWorker := await read("mobile-dak/sw.js")
+make mobileManifest := JSON.parse(await read("mobile-dak/manifest.webmanifest"))
+# mjs: test("Mora 2027 catalogue contains 12 original local vector wallpapers",async()=>{
+ # mjs: assert.equal(catalog.schema,"dak.mora.wallpapers.v1");assert.equal(catalog.wallpapers.length,12);assert.equal(catalog.default,"quiet-orbit");
+ # mjs: assert.equal(new Set(catalog.wallpapers.map(x=>x.id)).size,12);
+ make listed := new Set((await readdir(new URL("desktop/wallpapers/",root))).filter(x=>x.endsWith(".svg")))
+ # mjs: for(const item of catalog.wallpapers){const file=item.file.split("/").at(-1);const src=await read("desktop/wallpapers/"+file);assert.ok(listed.has(file));assert.match(src,/viewBox="0 0 1920 1080"/);assert.match(src,/<title/);assert.doesNotMatch(src,/<image\b|https?:\/\//i);}
+# mjs: });
+# mjs: test("desktop uses a person-free wallpaper selector with local persistence",()=>{
+ # mjs: assert.match(desktopHtml,/data-theme="dark" data-wallpaper="quiet-orbit"/);assert.match(desktopHtml,/id="wallpaperSelect"/);
+ # mjs: assert.match(desktopJs,/dak\.mora\.wallpaper\.v1/);assert.match(desktopCss,/--mora-wallpaper/);assert.match(desktopCss,/prefers-reduced-motion/);
+# mjs: });
+# mjs: test("shared theme contract provides dark/light palettes, AA contrast floor and 44px targets",()=>{
+ # mjs: assert.equal(theme.schema,"dak.mora.visual-system.v1");assert.equal(theme.geometry.minimumTargetPx,44);
+ # mjs: assert.equal(theme.accessibility.normalTextContrastMinimum,4.5);assert.match(sharedCss,/--mora-2027-accent:\s*#CCA000/);assert.match(sharedCss,/data-theme="light"/);
+# mjs: });
+# mjs: test("mobile PWA consumes the same local tokens and caches them offline",()=>{
+ # mjs: assert.match(mobileHtml,/mora-2027\.css/);assert.match(mobileCss,/--mora-2027-accent/);
+ # mjs: assert.match(mobileWorker,/dak-anthem-shell-v4-mora-2027/);assert.match(mobileWorker,/dak-mora-2027\.css/);assert.equal(mobileManifest.theme_color,"#0A0A0A");
+# mjs: });
+# mjs: test("desktop and mobile style adapters avoid remote fonts",async()=>{
+ make oldDesktop := await read("desktop/styles.css"),oldMobile=await read("mobile-dak/styles.css")
+ # mjs: for(const css of [oldDesktop,oldMobile,desktopCss,mobileCss,sharedCss])assert.doesNotMatch(css,/@import\s+url\(['"]?https?:/i);
+# mjs: });

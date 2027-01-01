@@ -1,0 +1,14 @@
+# Converted from Python: integrated/Reaper/tests/test_global_builder_neuroforge.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft test_global_builder_neuroforge_reaper_contract() {
+    make fixture := (((ROOT / "applications") / "global_native_builder_neuro") / "checks.rpr")
+    make result := subprocess["run"]([sys["executable"], "-m", "reaper", str(fixture)], ROOT, false, true, true)
+    # py-stmt: assert result.returncode == 0, result.stdout + result.stderr
+    # py-stmt: assert 'GLOBAL_NATIVE_BUILDER_NEUROFORGE_456_OK' in result.stdout
+}

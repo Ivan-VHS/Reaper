@@ -1,0 +1,91 @@
+# Converted from Python: integrated/Reaper/tests/test_editor_theme.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+make EXTENSION := ((ROOT / "editors") / "vscode")
+# class EditorThemeTests(unittest.TestCase)
+craft EditorThemeTests__test_package_declares_mora_themes_and_preserves_legacy_theme(self) {
+    make package := json["loads"]((EXTENSION / "package.json")["read_text"]("utf-8"))
+    make themes := package["contributes"]["themes"]
+    make by_label := "{theme['label']: theme for theme in themes}"
+    make _ := self["assertIn"]("MORA Dark", by_label)
+    make _ := self["assertIn"]("MORA Light", by_label)
+    make _ := self["assertEqual"](by_label["MORA Dark"]["uiTheme"], "vs-dark")
+    make _ := self["assertEqual"](by_label["MORA Light"]["uiTheme"], "vs")
+    make _ := self["assertIn"]("MOST White Red Blue", by_label)
+    each theme in themes {
+        make _ := self["assertTrue"]((EXTENSION / theme["path"]["removeprefix"]("./"))["is_file"]())
+    }
+}
+
+craft EditorThemeTests__test_reaper_source_ownership_and_grammar_are_preserved(self) {
+    make package := json["loads"]((EXTENSION / "package.json")["read_text"]("utf-8"))
+    make language := next("(item for item in package['contributes']['languages'] if item['id'] == 'most')")
+    make _ := self["assertIn"](".rpr", language["extensions"])
+    make _ := self["assertIn"](".most", language["extensions"])
+    make grammar := next("(item for item in package['contributes']['grammars'] if item['language'] == 'most')")
+    make _ := self["assertEqual"](grammar["scopeName"], "source.reaper")
+    make _ := self["assertTrue"]((EXTENSION / grammar["path"]["removeprefix"]("./"))["is_file"]())
+}
+
+craft EditorThemeTests__test_mora_themes_share_reaper_semantic_scopes(self) {
+    make dark := json["loads"](((EXTENSION / "themes") / "reaper-mora-dark-color-theme.json")["read_text"]("utf-8"))
+    make light := json["loads"](((EXTENSION / "themes") / "reaper-mora-light-color-theme.json")["read_text"]("utf-8"))
+    make dark_scopes := "{entry['scope'] for entry in dark['tokenColors']}"
+    make light_scopes := "{entry['scope'] for entry in light['tokenColors']}"
+    make _ := self["assertEqual"](dark_scopes, light_scopes)
+}
+
+craft EditorThemeTests__test_most_theme_keeps_white_red_blue_palette(self) {
+    make theme := json["loads"](((EXTENSION / "themes") / "most-white-red-blue-color-theme.json")["read_text"]("utf-8"))
+    make colors := theme["colors"]
+    make _ := self["assertEqual"](colors["editor.background"], "#FAFCFF")
+    make _ := self["assertEqual"](colors["editorCursor.foreground"], "#235EA8")
+    make _ := self["assertEqual"](colors["errorForeground"], "#B82C37")
+    make _ := self["assertEqual"](colors["button.foreground"], "#FFFFFF")
+    make _ := self["assertTrue"](theme["tokenColors"])
+}
+
+craft EditorThemeTests__test_reaper_theme_uses_full_ghost_cable_spectrum(self) {
+    make theme := json["loads"](((EXTENSION / "themes") / "reaper-ghost-cable-color-theme.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](theme["colors"]["editor.background"], "#080E14")
+    make scopes := "{scope for rule in theme['tokenColors'] for scope in (rule['scope'] if isinstance(rule['scope'], list) else [rule['scope']])}"
+    each scope in ["keyword.declaration.reaper", "keyword.control.reaper", "keyword.import.reaper", "keyword.other.reserved.reaper", "constant.numeric.reaper", "storage.type.reaper"] {
+        make _ := self["assertIn"](scope, scopes)
+    }
+    make _ := self["assertTrue"](theme["semanticHighlighting"])
+}
+
+# class RetroFutureShellTokenTests(unittest.TestCase)
+craft RetroFutureShellTokenTests__test_kontexa_loads_the_shared_reaper_identity_token_source(self) {
+    make html := (((ROOT / "kontexa") / "web") / "index.html")["read_text"]("utf-8")
+    make css := (((ROOT / "kontexa") / "web") / "app.css")["read_text"]("utf-8")
+    make _ := self["assertIn"]("/assets/identity/tokens.css", html)
+    make _ := self["assertIn"]("--accent:var(--color-brand,#b8ed62)", css)
+    make _ := self["assertIn"]("--text:var(--color-text,#f0f2f4)", css)
+}
+
+craft RetroFutureShellTokenTests__test_retro_future_material_tokens_preserve_reaper_identity(self) {
+    make tokens := (((ROOT / "assets") / "identity") / "tokens.css")["read_text"]("utf-8")
+    make _ := self["assertIn"]("--color-frame: #111923", tokens)
+    make _ := self["assertIn"]("--color-metal-edge: #536575", tokens)
+    make _ := self["assertIn"]("--color-glass-chrome:", tokens)
+    make _ := self["assertIn"]("--target-softkey: 44px", tokens)
+    make _ := self["assertIn"]("--color-brand:#B9E46D", tokens)
+    make _ := self["assertIn"]("--color-accent:#9290FF", tokens)
+}
+
+craft RetroFutureShellTokenTests__test_kontexa_uses_adaptive_tactile_shell_without_touching_content_plane(self) {
+    make css := (((ROOT / "kontexa") / "web") / "app.css")["read_text"]("utf-8")
+    each contract in [".nav-item {", "min-height:44px", ".panel-heading {", ".editor-panel textarea {", "@media (max-width: 900px)", "@media (prefers-reduced-motion:reduce)", "var(--kontexa-metal-edge)"] {
+        make _ := self["assertIn"](contract, css)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

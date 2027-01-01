@@ -1,0 +1,196 @@
+# Bounded service restart policy and crash-loop guard.
+# This is deterministic Reaper policy; the native service manager enforces effects.
+
+export craft decide(exit_code, retries, retry_limit) {
+    when kind(exit_code) != "number" or kind(retries) != "number" or
+         kind(retry_limit) != "number" or retries % 1 != 0 or retry_limit % 1 != 0 {
+        yield ["invalid", retries]
+    }
+    when retries < 0 or retry_limit < 0 or retry_limit > 8 {
+        yield ["invalid", retries]
+    }
+    when exit_code == 0 {
+        yield ["stopped", retries]
+    }
+    when retries >= retry_limit {
+        yield ["failed", retries]
+    }
+    yield ["restart", retries + 1]
+}
+
+# Policy record:
+# [retry_count, retry_limit, failure_count, failure_limit,
+#  window_started_ms, last_failure_ms, fixed-duration failure window,
+#  base_backoff_ms, max_backoff_ms, quarantined].
+export craft create_policy(retry_limit, failure_limit, failure_window_ms,
+                           base_backoff_ms, max_backoff_ms) {
+    make policy := [0, retry_limit, 0, failure_limit, 0, 0,
+                    failure_window_ms, base_backoff_ms, max_backoff_ms, false]
+    when not valid_policy(policy) {
+        yield ["ERR", "invalid-policy"]
+    }
+    yield ["OK", policy]
+}
+
+export craft valid_policy(policy) {
+    when kind(policy) != "list" or size(policy) != 10 {
+        yield false
+    }
+    each index in [0, 1, 2, 3, 4, 5, 6, 7, 8] {
+        when kind(policy[index]) != "number" or policy[index] < 0 or
+             policy[index] % 1 != 0 {
+            yield false
+        }
+    }
+    when kind(policy[9]) != "boolean" {
+        yield false
+    }
+    when policy[1] < 1 or policy[1] > 8 or policy[3] < 1 or policy[3] > 8 or
+         policy[0] > policy[1] + 1 or policy[2] > policy[3] or policy[0] != policy[2] {
+        yield false
+    }
+    when policy[6] < 1 or policy[6] > 3600000 or
+         policy[7] < 1 or policy[7] > 30000 or
+         policy[8] < policy[7] or policy[8] > 300000 or
+         policy[4] > 9223372036854775807 or
+         policy[5] > 9223372036854775807 {
+        yield false
+    }
+    when policy[2] == 0 {
+        yield policy[4] == 0 and policy[5] == 0 and not policy[9]
+    }
+    when policy[4] > policy[5] {
+        yield false
+    }
+    yield policy[9] == (policy[2] >= policy[3])
+}
+
+export craft backoff_delay(retry_number, base_backoff_ms, max_backoff_ms) {
+    when kind(retry_number) != "number" or kind(base_backoff_ms) != "number" or
+         kind(max_backoff_ms) != "number" or retry_number % 1 != 0 or
+         base_backoff_ms % 1 != 0 or max_backoff_ms % 1 != 0 {
+        yield -1
+    }
+    when retry_number < 1 or retry_number > 8 or base_backoff_ms < 1 or
+         base_backoff_ms > 30000 or max_backoff_ms < base_backoff_ms or
+         max_backoff_ms > 300000 {
+        yield -1
+    }
+    vary delay := base_backoff_ms
+    vary step := 1
+    loop while step < retry_number and delay < max_backoff_ms {
+        when delay > max_backoff_ms // 2 {
+            change delay := max_backoff_ms
+        } otherwise {
+            change delay := delay * 2
+            when delay > max_backoff_ms {
+                change delay := max_backoff_ms
+            }
+        }
+        change step := step + 1
+    }
+    yield delay
+}
+
+export craft note_failure(policy, now_ms) {
+    when not valid_policy(policy) or kind(now_ms) != "number" or
+         now_ms < 0 or now_ms > 9223372036854775807 or now_ms % 1 != 0 {
+        yield ["ERR", "invalid-state-or-time"]
+    }
+    when policy[9] {
+        yield ["QUARANTINED", policy]
+    }
+    when policy[2] > policy[1] {
+        yield ["EXHAUSTED", policy]
+    }
+    when policy[2] > 0 and (now_ms < policy[4] or now_ms < policy[5]) {
+        yield ["ERR", "monotonic-time-reversed"]
+    }
+
+    make expired := policy[2] > 0 and now_ms - policy[4] >= policy[6]
+    make retry_count := policy[0]
+    make failure_count := policy[2]
+    make window_started := policy[4]
+    when expired {
+        change retry_count := 0
+        change failure_count := 0
+        change window_started := 0
+    }
+    when failure_count == 0 {
+        change window_started := now_ms
+    }
+
+    change retry_count := retry_count + 1
+    change failure_count := failure_count + 1
+    make quarantined := failure_count >= policy[3]
+    make next_policy := [
+        retry_count, policy[1], failure_count, policy[3],
+        window_started, now_ms, policy[6], policy[7], policy[8], quarantined
+    ]
+    when quarantined {
+        yield ["QUARANTINED", next_policy]
+    }
+    yield ["OK", next_policy]
+}
+
+export craft retry_decision(policy, exit_code, now_ms) {
+    when not valid_policy(policy) or kind(exit_code) != "number" or
+         kind(now_ms) != "number" or now_ms < 0 or
+         now_ms > 9223372036854775807 or now_ms % 1 != 0 {
+        yield ["invalid", 0]
+    }
+    when exit_code == 0 {
+        yield ["stopped", 0]
+    }
+    when policy[9] {
+        yield ["quarantined", 0]
+    }
+    when policy[2] == 0 {
+        yield ["invalid-state", 0]
+    }
+    when now_ms < policy[5] {
+        yield ["invalid-time", 0]
+    }
+    when policy[0] > policy[1] {
+        yield ["exhausted", 0]
+    }
+
+    make delay := backoff_delay(policy[0], policy[7], policy[8])
+    when delay < 0 or policy[5] > 9223372036854775807 - delay {
+        yield ["invalid-state", 0]
+    }
+    make deadline := policy[5] + delay
+    when now_ms < deadline {
+        yield ["wait", deadline - now_ms]
+    }
+    yield ["restart", 0]
+}
+
+export craft record_success(policy) {
+    when not valid_policy(policy) {
+        yield ["ERR", "invalid-policy"]
+    }
+    when policy[9] {
+        yield ["QUARANTINED", policy]
+    }
+    yield ["OK", [
+        0, policy[1], 0, policy[3], 0, 0,
+        policy[6], policy[7], policy[8], false
+    ]]
+}
+
+export craft clear_quarantine(policy, operator_approved) {
+    when not valid_policy(policy) or kind(operator_approved) != "boolean" {
+        yield ["ERR", "invalid-request"]
+    }
+    when not operator_approved {
+        yield ["ERR", "operator-approval-required"]
+    }
+    when not policy[9] {
+        yield ["ERR", "not-quarantined"]
+    }
+    yield ["OK", [
+        0, policy[1], 0, policy[3], 0, 0,
+        policy[6], policy[7], policy[8], false
+    ]]
+}

@@ -1,0 +1,517 @@
+# Converted from Python: integrated/DAK/tools/validate_migration_flow.py
+# Target language: Reaper (.rpr)
+
+# Validate the Ivan-VHS Unified Flow graph and migration packages.
+#
+# This tool validates metadata and evidence references only. It never imports,
+# executes, copies, builds, or loads source code from another repository.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make GRAPH_PATH := ((ROOT / "federation") / "unified-flow.v1.json")
+make PACKAGE_SCHEMA_PATH := ((ROOT / "schemas") / "migration-package.v1.schema.json")
+make PACKAGE_DIR := ((ROOT / "federation") / "packages")
+make REPOSITORIES := {"kaskad": "Ivan-VHS/Kaskad", "reaper": "Ivan-VHS/Reaper", "pytyliki": "Ivan-VHS/Pytyliki", "dak": "Ivan-VHS/DAK", "oplague": "Ivan-VHS/OPlague", "ventusample": "Ivan-VHS/VentuSample", "ynifed": "Ivan-VHS/Ynifed", "memento": "Ivan-VHS/MEMENTO", "sam": "Ivan-VHS/SAM"}
+make ARTIFACT_KINDS := ["mathematical-evidence", "semantic-contract", "native-abi", "diagnostic-profile", "device-evidence", "offline-render-manifest", "ui-projection", "documentation-evidence"]
+make IDENTIFIER := re["compile"]("^[a-z][a-z0-9-]{2,63}$")
+make CONTRACT := re["compile"]("^[a-z][a-z0-9.-]{2,127}$")
+make SEMVER := re["compile"]("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+make COMMIT := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+# class MigrationFlowError(ValueError)
+# Invalid unified-flow graph or migration package.
+craft _object_without_duplicate_keys(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise MigrationFlowError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft read_json(path) {
+    # py-try
+    if path["is_symlink"]() {
+        # py-stmt: raise MigrationFlowError(f'symbolic links are not accepted: {path}')
+    }
+    if (path["stat"]()["st_size"] > ((2 * 1024) * 1024)) {
+        # py-stmt: raise MigrationFlowError(f'JSON file exceeds 2 MiB: {path}')
+    }
+    yield json["loads"](path["read_text"]("utf-8"), _object_without_duplicate_keys, "lambda value: (_ for _ in ()).throw(MigrationFlowError(f'non-finite JSON constant: {value}'))")
+    # py-except OSError
+    # py-stmt: raise MigrationFlowError(f'cannot read {path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise MigrationFlowError(f'invalid JSON in {path}: {error}') from error
+}
+
+craft _text(value, limit) {
+    yield (isinstance(value, str) and bool(value["strip"]()) and (len(value) <= limit))
+}
+
+craft _matches(pattern, value) {
+    yield (isinstance(value, str) and (pattern["fullmatch"](value) != nothing))
+}
+
+craft _safe_relative_path(value) {
+    if ((not _text(value, 512)) or ("\\" in value)) {
+        yield false
+    }
+    make path := PurePosixPath(value)
+    yield ((not path["is_absolute"]()) and (not (value in [".", ".."])) and all("(part not in {'', '.', '..'} for part in path.parts)"))
+}
+
+craft validate_graph(graph) {
+    make errors := []
+    if (not isinstance(graph, dict)) {
+        yield ["unified-flow graph must be a JSON object"]
+    }
+    if ((graph["get"]("schema") != "ivan-vhs.unified-flow.v1") or (graph["get"]("version") != 1)) {
+        make _ := errors["append"]("unsupported unified-flow schema/version")
+    }
+    if (graph["get"]("owner") != "Ivan-VHS") {
+        make _ := errors["append"]("graph owner must be Ivan-VHS")
+    }
+    make coordinator := graph["get"]("coordinator")
+    if (not isinstance(coordinator, dict)) {
+        make _ := errors["append"]("coordinator must be an object")
+    } else {
+        if (coordinator["get"]("repository") != "Ivan-VHS/DAK") {
+            make _ := errors["append"]("DAK must coordinate the unified flow")
+        }
+        if (coordinator["get"]("workflow") != ".github/workflows/unified-migration.yml") {
+            make _ := errors["append"]("coordinator workflow path is invalid")
+        }
+        if (coordinator["get"]("package_schema") != "schemas/migration-package.v1.schema.json") {
+            make _ := errors["append"]("migration package schema path is invalid")
+        }
+    }
+    make repositories := graph["get"]("repositories")
+    if (not isinstance(repositories, list)) {
+        yield (errors + ["repositories must be an array"])
+    }
+    make repo_by_id := {}
+    make seen_names := set()
+    each item in repositories {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("repository entries must be objects")
+            continue
+        }
+        make repo_id := item["get"]("id")
+        make full_name := item["get"]("repository")
+        if ((not isinstance(repo_id, str)) or (not re["fullmatch"]("^[a-z][a-z0-9-]{0,31}$", repo_id))) {
+            make _ := errors["append"]("repository id is invalid")
+            continue
+        }
+        if (repo_id in repo_by_id) {
+            make _ := errors["append"]("duplicate repository id: " ++ text(repo_id))
+        }
+        # py-assign: repo_by_id[repo_id] = item
+        vary _tmp_assign := item
+        if ((not isinstance(full_name, str)) or (REPOSITORIES["get"](repo_id) != full_name)) {
+            make _ := errors["append"](text(repo_id) ++ ": repository identity is not canonical")
+        } else {
+            if (full_name in seen_names) {
+                make _ := errors["append"]("duplicate repository name: " ++ text(full_name))
+            } else {
+                make _ := seen_names["add"](full_name)
+            }
+        }
+        each field in ["role", "responsibility"] {
+            if (not _text(item["get"](field))) {
+                make _ := errors["append"](text(repo_id) ++ ": " ++ text(field) ++ " must be non-empty text")
+            }
+        }
+        if (item["get"]("runtime_dependency") != false) {
+            make _ := errors["append"](text(repo_id) ++ ": cross-repository runtime dependency is forbidden")
+        }
+    }
+    if (set(repo_by_id) != set(REPOSITORIES)) {
+        make _ := errors["append"]("graph must contain exactly the nine canonical Ivan-VHS repositories")
+    }
+    vary components := graph["get"]("components")
+    make component_ids := set()
+    if (not isinstance(components, list)) {
+        make _ := errors["append"]("components must be an array")
+        change components := []
+    }
+    each component in components {
+        if (not isinstance(component, dict)) {
+            make _ := errors["append"]("component entries must be objects")
+            continue
+        }
+        make component_id := component["get"]("id")
+        if ((not isinstance(component_id, str)) or (not re["fullmatch"]("^[a-z][a-z0-9-]{1,31}$", component_id))) {
+            make _ := errors["append"]("component id is invalid")
+            continue
+        }
+        if (component_id in component_ids) {
+            make _ := errors["append"]("duplicate component id: " ++ text(component_id))
+        }
+        make _ := component_ids["add"](component_id)
+        if (component["get"]("owner") != "Ivan-VHS/DAK") {
+            make _ := errors["append"](text(component_id) ++ ": Mora and Portal components must be DAK-owned")
+        }
+        if (not _safe_relative_path(component["get"]("path"))) {
+            make _ := errors["append"](text(component_id) ++ ": component path is not a safe relative path")
+        }
+        each field in ["kind", "role"] {
+            if (not _text(component["get"](field))) {
+                make _ := errors["append"](text(component_id) ++ ": " ++ text(field) ++ " must be non-empty text")
+            }
+        }
+    }
+    if (component_ids != ["mora", "portal"]) {
+        make _ := errors["append"]("graph must model Mora and Portal as DAK-owned components")
+    }
+    make valid_nodes := bin_op("BitOr", set(repo_by_id), component_ids)
+    vary edges := graph["get"]("edges")
+    make edge_index := {}
+    make dependency_graph := "{repo_id: set() for repo_id in repo_by_id}"
+    if ((not isinstance(edges, list)) or (not edges)) {
+        make _ := errors["append"]("edges must be a non-empty array")
+        change edges := []
+    }
+    each edge in edges {
+        if (not isinstance(edge, dict)) {
+            make _ := errors["append"]("edge entries must be objects")
+            continue
+        }
+        make source := edge["get"]("from")
+        make target := edge["get"]("to")
+        make contract := edge["get"]("contract")
+        if ((not isinstance(source, str)) or (not isinstance(target, str)) or (not isinstance(contract, str))) {
+            make _ := errors["append"]("edge endpoints and contract must be strings")
+            continue
+        }
+        make key := [source, target, contract]
+        if (key in edge_index) {
+            make _ := errors["append"]("duplicate migration edge: " ++ text(key))
+        }
+        # py-assign: edge_index[key] = edge
+        vary _tmp_assign := edge
+        if ((not (source in valid_nodes)) or (not (target in valid_nodes)) or (source == target)) {
+            make _ := errors["append"]("invalid edge endpoints: " ++ text(source) ++ " -> " ++ text(target))
+        }
+        if pick(isinstance(contract, str), (not CONTRACT["fullmatch"](contract)), true) {
+            make _ := errors["append"]("invalid edge contract: " ++ text(contract))
+        }
+        each field in ["artifact_kind", "maturity", "transfer"] {
+            if (not _text(edge["get"](field))) {
+                make _ := errors["append"](text(source) ++ "->" ++ text(target) ++ ": " ++ text(field) ++ " must be non-empty text")
+            }
+        }
+        if (edge["get"]("runtime_dependency") != false) {
+            make _ := errors["append"](text(source) ++ "->" ++ text(target) ++ ": runtime dependency is forbidden")
+        }
+        if ((source in dependency_graph) and (target in dependency_graph)) {
+            make _ := dependency_graph[source]["add"](target)
+        }
+    }
+    make marks := {}
+    craft visit(node) {
+        make mark := marks["get"](node, 0)
+        if (mark == 1) {
+            make _ := errors["append"]("repository migration cycle detected at " ++ text(node))
+            yield nothing
+        }
+        if (mark == 2) {
+            yield nothing
+        }
+        # py-assign: marks[node] = 1
+        vary _tmp_assign := 1
+        each child in sorted(dependency_graph["get"](node, [])) {
+            make _ := visit(child)
+        }
+        # py-assign: marks[node] = 2
+        change _tmp_assign := 2
+    }
+
+    each repo_id in sorted(dependency_graph) {
+        make _ := visit(repo_id)
+    }
+    vary stages := graph["get"]("release_stages")
+    if ((not isinstance(stages, list)) or (not stages)) {
+        make _ := errors["append"]("release_stages must be a non-empty array")
+        change stages := []
+    }
+    make seen_stage_orders := []
+    make stage_by_node := {}
+    each stage in stages {
+        if (not isinstance(stage, dict)) {
+            make _ := errors["append"]("release stage entries must be objects")
+            continue
+        }
+        make order := stage["get"]("order")
+        if ((not isinstance(order, int)) or isinstance(order, bool) or (order < 1)) {
+            make _ := errors["append"]("invalid release stage order: " ++ text(order))
+            continue
+        }
+        make _ := seen_stage_orders["append"](order)
+        make members := stage["get"]("members")
+        if ((not isinstance(members, list)) or (not members)) {
+            make _ := errors["append"]("release stage " ++ text(stage["get"]("id")) ++ " has no members")
+            continue
+        }
+        each member in members {
+            if ((not isinstance(member, str)) or (not (member in valid_nodes))) {
+                make _ := errors["append"]("unknown release-stage member: " ++ text(member))
+                continue
+            }
+            if (member in stage_by_node) {
+                make _ := errors["append"]("duplicate release-stage membership: " ++ text(member))
+            }
+            # py-assign: stage_by_node[member] = order
+            vary _tmp_assign := order
+        }
+    }
+    if (sorted(seen_stage_orders) != list(range(1, (len(stages) + 1)))) {
+        make _ := errors["append"]("release stage orders must be contiguous and unique")
+    }
+    if (set(stage_by_node) != valid_nodes) {
+        make _ := errors["append"]("release stages must place every repository and component exactly once")
+    }
+    each edge in edges {
+        # py-assign: source, target = (edge.get('from'), edge.get('to'))
+        vary _tmp_assign := [edge["get"]("from"), edge["get"]("to")]
+        make source := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        if ((source in stage_by_node) and (target in stage_by_node)) {
+            if (stage_by_node[source] > stage_by_node[target]) {
+                make _ := errors["append"]("release stages reverse dependency order: " ++ text(source) ++ "->" ++ text(target))
+            }
+        }
+    }
+    make gates := graph["get"]("release_gates")
+    if ((not isinstance(gates, list)) or (len(gates) < 5) or (not all("(_text(x, 256) for x in gates)"))) {
+        make _ := errors["append"]("release_gates must contain at least five named gates")
+    }
+    make consistency := graph["get"]("consistency_model")
+    if (not isinstance(consistency, dict)) {
+        make _ := errors["append"]("consistency_model must be an object")
+    } else {
+        if (consistency["get"]("distributed_atomic_merge") != false) {
+            make _ := errors["append"]("GitHub cross-repository atomic merge must not be claimed")
+        }
+        if (consistency["get"]("prepare_before_merge") != true) {
+            make _ := errors["append"]("release train must prepare all target PRs before merge")
+        }
+        if (consistency["get"]("publish_only_after_all_required_targets_pass") != true) {
+            make _ := errors["append"]("release publication requires all target gates to pass")
+        }
+        if (not _text(consistency["get"]("failure_policy"))) {
+            make _ := errors["append"]("release failure policy is missing")
+        }
+    }
+    make automation := graph["get"]("automation_policy")
+    if (not isinstance(automation, dict)) {
+        make _ := errors["append"]("automation_policy must be an object")
+    } else {
+        make required_safe_values := {"trigger_marker": "[MIGRATE]", "package_directory": ".migration/packages/", "receipt_directory": ".migration/inbox/", "receipt_pr_draft": true, "source_code_copy": false, "source_execution": false, "direct_default_branch_write": false, "critical_contracts_require_architect_review": true}
+        each _item in required_safe_values["items"]() {
+            if (automation["get"](field) != expected) {
+                make _ := errors["append"]("automation_policy." ++ text(field) ++ " must be " ++ text(expected))
+            }
+        }
+        make permissions := automation["get"]("credential_permissions")
+        if (permissions != ["contents:write", "pull_requests:write"]) {
+            make _ := errors["append"]("migration token permissions must be minimal contents/pull_requests write")
+        }
+    }
+    yield errors
+}
+
+craft validate_package(package, graph, target_repository) {
+    make errors := []
+    if (not isinstance(package, dict)) {
+        yield ["migration package must be a JSON object"]
+    }
+    if (package["get"]("schema") != "ivan-vhs.migration-package.v1") {
+        make _ := errors["append"]("unsupported migration package schema")
+    }
+    if (package["get"]("trigger") != "[MIGRATE]") {
+        make _ := errors["append"]("migration package trigger must be [MIGRATE]")
+    }
+    if (not _matches(IDENTIFIER, package["get"]("package_id"))) {
+        make _ := errors["append"]("package_id must be a lowercase stable identifier")
+    }
+    if (not _matches(SEMVER, package["get"]("version"))) {
+        make _ := errors["append"]("package version must be semantic version X.Y.Z")
+    }
+    make repo_to_id := "{item['repository']: item['id'] for item in graph.get('repositories', [])}"
+    vary source := package["get"]("source")
+    vary source_repo_id := nothing
+    if (not isinstance(source, dict)) {
+        make _ := errors["append"]("source must be an object")
+        change source := {}
+    }
+    make source_repository := source["get"]("repository")
+    change source_repo_id := pick(isinstance(source_repository, str), repo_to_id["get"](source_repository), nothing)
+    if (source_repo_id == nothing) {
+        make _ := errors["append"]("source.repository must name one of the six canonical repositories")
+    }
+    if ((not isinstance(source["get"]("commit"), str)) or (not COMMIT["fullmatch"](source["commit"]))) {
+        make _ := errors["append"]("source.commit must be an exact 40-character Git commit SHA")
+    }
+    make paths := source["get"]("paths")
+    if ((not isinstance(paths, list)) or (not paths) or (not all("(_safe_relative_path(x) for x in paths)"))) {
+        make _ := errors["append"]("source.paths must contain safe, repository-relative paths")
+    } else {
+        if (len(paths) != len(set(paths))) {
+            make _ := errors["append"]("source.paths must not contain duplicates")
+        }
+    }
+    vary artifact := package["get"]("artifact")
+    if (not isinstance(artifact, dict)) {
+        make _ := errors["append"]("artifact must be an object")
+        change artifact := {}
+    }
+    if (not _matches(IDENTIFIER, artifact["get"]("id"))) {
+        make _ := errors["append"]("artifact.id must be a stable lowercase identifier")
+    }
+    if (not (artifact["get"]("kind") in ARTIFACT_KINDS)) {
+        make _ := errors["append"]("artifact.kind is not supported")
+    }
+    make contract := artifact["get"]("contract")
+    if ((not isinstance(contract, str)) or (not CONTRACT["fullmatch"](contract))) {
+        make _ := errors["append"]("artifact.contract is invalid")
+    }
+    if (not _matches(SEMVER, artifact["get"]("contract_version"))) {
+        make _ := errors["append"]("artifact.contract_version must be semantic version X.Y.Z")
+    }
+    if (not _text(artifact["get"]("summary"), 4000)) {
+        make _ := errors["append"]("artifact.summary must be non-empty text")
+    }
+    vary targets := package["get"]("targets")
+    if ((not isinstance(targets, list)) or (not targets)) {
+        make _ := errors["append"]("targets must be a non-empty array")
+        change targets := []
+    }
+    make target_names := set()
+    make edge_index := "{(edge.get('from'), edge.get('to'), edge.get('contract')): edge for edge in graph.get('edges', [])}"
+    each target in targets {
+        if (not isinstance(target, dict)) {
+            make _ := errors["append"]("target entries must be objects")
+            continue
+        }
+        make target_repo := target["get"]("repository")
+        make target_id := pick(isinstance(target_repo, str), repo_to_id["get"](target_repo), nothing)
+        if (target_id == nothing) {
+            make _ := errors["append"]("target repository is not registered: " ++ text(target_repo))
+            continue
+        }
+        if (target_repo in target_names) {
+            make _ := errors["append"]("duplicate package target: " ++ text(target_repo))
+        }
+        make _ := target_names["add"](target_repo)
+        if (target_repo == source_repository) {
+            make _ := errors["append"]("a migration package cannot target its source repository")
+        }
+        make interface := target["get"]("interface")
+        if (interface != contract) {
+            make _ := errors["append"](text(target_repo) ++ ": target interface must match artifact.contract")
+        }
+        if (not _matches(SEMVER, target["get"]("version"))) {
+            make _ := errors["append"](text(target_repo) ++ ": target version must be semantic version X.Y.Z")
+        }
+        make acceptance := target["get"]("acceptance")
+        if ((not isinstance(acceptance, list)) or (not acceptance) or (not all("(_text(x, 1000) for x in acceptance)"))) {
+            make _ := errors["append"](text(target_repo) ++ ": acceptance must be a non-empty text array")
+        }
+        make edge := edge_index["get"]([source_repo_id, target_id, contract])
+        if (edge == nothing) {
+            make _ := errors["append"](text(source_repo_id) ++ "->" ++ text(target_id) ++ ": no graph edge declares contract " ++ text(contract))
+        } else {
+            if (edge["get"]("artifact_kind") != artifact["get"]("kind")) {
+                make _ := errors["append"](text(source_repo_id) ++ "->" ++ text(target_id) ++ ": artifact kind conflicts with migration graph")
+            }
+            if (edge["get"]("runtime_dependency") != false) {
+                make _ := errors["append"](text(source_repo_id) ++ "->" ++ text(target_id) ++ ": runtime dependency is forbidden")
+            }
+        }
+    }
+    if ((target_repository != nothing) and (not (target_repository in target_names))) {
+        make _ := errors["append"]("package does not target this repository: " ++ text(target_repository))
+    }
+    vary evidence := package["get"]("evidence")
+    if (not isinstance(evidence, dict)) {
+        make _ := errors["append"]("evidence must be an object")
+        change evidence := {}
+    }
+    each field in ["claims", "proof_references", "reference_vectors", "invariants", "boundaries"] {
+        make values := evidence["get"](field)
+        if ((not isinstance(values, list)) or (not values) or (not all("(_text(x, 2048) for x in values)"))) {
+            make _ := errors["append"]("evidence." ++ text(field) ++ " must be a non-empty text array")
+        }
+    }
+    make compatibility := package["get"]("compatibility")
+    if (not isinstance(compatibility, dict)) {
+        make _ := errors["append"]("compatibility must be an object")
+    } else {
+        each field in ["breaking_change", "requires_runtime_dependency"] {
+            if (not isinstance(compatibility["get"](field), bool)) {
+                make _ := errors["append"]("compatibility." ++ text(field) ++ " must be boolean")
+            } else {
+                if ((field == "requires_runtime_dependency") and (compatibility[field] != false)) {
+                    make _ := errors["append"]("migration packages must not introduce runtime dependencies")
+                }
+            }
+        }
+    }
+    make policy := package["get"]("policy")
+    make required_policy := {"source_code_transfer": false, "source_execution": false, "direct_main_write": false, "draft_pr_only": true, "preserve_license_notices": true}
+    if (not isinstance(policy, dict)) {
+        make _ := errors["append"]("policy must be an object")
+    } else {
+        each _item in required_policy["items"]() {
+            if (policy["get"](field) != expected) {
+                make _ := errors["append"]("policy." ++ text(field) ++ " must be " ++ text(expected))
+            }
+        }
+    }
+    yield errors
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--check", "store_true", "validate graph and all bundled package examples")
+    make _ := parser["add_argument"]("--package", Path, "validate one migration package JSON file")
+    make _ := parser["add_argument"]("--target-repository", "require a package to target this exact GitHub repository")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make graph := read_json(GRAPH_PATH)
+    make graph_errors := validate_graph(graph)
+    if graph_errors {
+        # py-stmt: raise MigrationFlowError('\n'.join(graph_errors))
+    }
+    make packages := pick(args["package"], [args["package"]], pick(args["check"], sorted(PACKAGE_DIR["glob"]("*.json")), []))
+    if (not packages) {
+        # py-stmt: raise MigrationFlowError('specify --check or --package')
+    }
+    make failures := []
+    each path in packages {
+        make package := read_json(path)
+        make errors := validate_package(package, graph, args["target_repository"])
+        if errors {
+            make _ := failures["extend"]("(f'{path}: {error}' for error in errors)")
+        }
+    }
+    if failures {
+        # py-stmt: raise MigrationFlowError('\n'.join(failures))
+    }
+    emit "Unified Flow validated: " ++ text(len(packages)) ++ " migration package(s)"
+    yield 0
+    # py-except MigrationFlowError
+    emit "ERROR: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

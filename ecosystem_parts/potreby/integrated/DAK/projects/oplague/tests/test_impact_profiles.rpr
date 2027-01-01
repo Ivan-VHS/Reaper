@@ -1,0 +1,88 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_impact_profiles.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.impact import DIMENSIONS, PROFILES, get_profile, rank_profiles, rank_profiles_by_total_native, search_profiles, load_profiles
+# class ImpactProfileTests(unittest.TestCase)
+craft ImpactProfileTests__test_registry_has_twenty_sequential_profiles(self) {
+    make _ := self["assertEqual"](len(PROFILES), 20)
+    make _ := self["assertEqual"]("[item['id'] for item in PROFILES]", list(range(1, 21)))
+}
+
+craft ImpactProfileTests__test_all_dimensions_are_ordinal_and_complete(self) {
+    each profile in PROFILES {
+        make _ := self["assertEqual"](set(profile["ranks"]), set(DIMENSIONS))
+        make _ := self["assertTrue"](all("(1 <= value <= 5 for value in profile['ranks'].values())"))
+    }
+}
+
+craft ImpactProfileTests__test_search_matches_each_lexical_component(self) {
+    make _ := self["assertEqual"](search_profiles("баллистический")[0]["id"], 1)
+    make _ := self["assertEqual"](search_profiles("массивный")[0]["id"], 1)
+    make _ := self["assertEqual"](search_profiles("гиперзвуковой")[0]["id"], 5)
+}
+
+craft ImpactProfileTests__test_get_by_id_and_term(self) {
+    make _ := self["assertEqual"](get_profile(20)["sound"], "Оглушительность")
+    make _ := self["assertEqual"](get_profile("Дальнобойный")["id"], 19)
+}
+
+craft ImpactProfileTests__test_unknown_and_ambiguous_queries_are_rejected(self) {
+    # py-with: self.assertRaises(KeyError)
+    make _ := get_profile("not-a-profile")
+    # py-with: self.assertRaises(ValueError)
+    make _ := get_profile("гром")
+}
+
+craft ImpactProfileTests__test_ranking_is_descending_and_stable(self) {
+    make ordered := rank_profiles("reach")
+    make ranks := "[item['ranks']['reach'] for item in ordered]"
+    make _ := self["assertEqual"](ranks, sorted(ranks, true))
+    make _ := self["assertEqual"](ordered[0]["id"], 5)
+}
+
+craft ImpactProfileTests__test_native_total_ranking_delegates_to_reaper(self) {
+    # py-import: from unittest.mock import patch
+    craft native_score(expression, library_path) {
+        make _ := self["assertEqual"](library_path, "/trusted/reaper/libreaper_ffi.so")
+        yield sum("(int(part.strip()) for part in expression.split('+'))")
+    }
+
+    # py-with: patch('tools.reaper_ffi.evaluate_i64', side_effect=native_score)
+    make ranked := rank_profiles_by_total_native("/trusted/reaper/libreaper_ffi.so")
+    make _ := self["assertEqual"](len(ranked), 20)
+    make scores := "[item['native_total_score'] for item in ranked]"
+    make _ := self["assertEqual"](scores, sorted(scores, true))
+    make _ := self["assertEqual"](evaluator["call_count"], 20)
+    make _ := self["assertEqual"](set(ranked[0]), bin_op("BitOr", set(PROFILES[0]), ["native_total_score"]))
+}
+
+craft ImpactProfileTests__test_native_total_ranking_rejects_malformed_profiles(self) {
+    # py-import: from unittest.mock import patch
+    make invalid := {"id": 1, "ranks": {"acoustic": 2}}
+    # py-with: patch('tools.reaper_ffi.evaluate_i64')
+    # py-with: self.assertRaisesRegex(ValueError, 'incomplete')
+    make _ := rank_profiles_by_total_native("/trusted/reaper/libreaper_ffi.so", [invalid])
+    make _ := evaluator["assert_not_called"]()
+}
+
+craft ImpactProfileTests__test_invalid_dimension_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := rank_profiles("unknown")
+}
+
+craft ImpactProfileTests__test_registry_rejects_missing_ids(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "registry.json")
+    make _ := path["write_text"](json["dumps"]({"schema_version": 1, "profiles": [dict(PROFILES[0])]}), "utf-8")
+    # py-with: self.assertRaises(ValueError)
+    make _ := load_profiles(path)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

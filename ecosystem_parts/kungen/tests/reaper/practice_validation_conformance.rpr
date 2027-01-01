@@ -1,0 +1,42 @@
+import "../../training/practice_validation.rpr" as journal
+
+make valid := journal.kungen_validate_practice_session(
+    60, "kata", "stance and timing notes", "2026-12-25", "solo", true)
+assert(valid.schema == "kungen.practice-session-input.v1" and
+    valid.duration_minutes == 60 and valid.focus == "kata",
+    "KUNGEN-PRACTICE-T001: valid session normalization")
+assert(valid.date_validation_required == false,
+    "KUNGEN-PRACTICE-T002: validated supplied date")
+
+make minimum := journal.kungen_validate_practice_session(
+    1, "kihon", "", "", "solo", false)
+assert(minimum.duration_minutes == 1 and minimum.date_validation_required == true,
+    "KUNGEN-PRACTICE-T003: lower duration boundary and host date assignment")
+make maximum := journal.kungen_validate_practice_session(
+    360, "conditioning", "", "2026-12-25", "supervised", true)
+assert(maximum.duration_minutes == 360 and maximum.mode == "supervised",
+    "KUNGEN-PRACTICE-T004: upper duration boundary")
+
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    0, "kata", "", "", "solo", false)),
+    "KUNGEN-PRACTICE-T005: zero duration")
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    361, "kata", "", "", "solo", false)),
+    "KUNGEN-PRACTICE-T006: duration above cap")
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    true, "kata", "", "", "solo", false)),
+    "KUNGEN-PRACTICE-T007: boolean is not a duration")
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    30, "unknown", "", "", "solo", false)),
+    "KUNGEN-PRACTICE-T008: unknown focus")
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    30, "kata", "", "", "competitive", false)),
+    "KUNGEN-PRACTICE-T009: unsupported practice mode")
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    30, "kata", repeat("x", 2001), "", "solo", false)),
+    "KUNGEN-PRACTICE-T010: notes size cap")
+assert(is_err(try_call(journal.kungen_validate_practice_session,
+    30, "kata", "", "2026-12-25", "solo", false)),
+    "KUNGEN-PRACTICE-T011: date must be validated by the host")
+
+emit "KUNGEN_PRACTICE_VALIDATION_CORE:PASS"

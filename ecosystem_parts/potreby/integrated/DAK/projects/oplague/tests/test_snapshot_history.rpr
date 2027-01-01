@@ -1,0 +1,83 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_snapshot_history.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.federation import build_device_snapshot
+# py-import: from tools.snapshot_history import _write_report_atomically, analyze_snapshot_history
+# class SnapshotHistoryTests(unittest.TestCase)
+craft SnapshotHistoryTests___snapshot(self, captured, problem) {
+    make devices := [{"instance_id": "DEMO\\DEVICE", "friendly_name": "Demo device", "class": "System", "status": pick(problem, "Error", "OK"), "problem": pick(problem, 1, nothing)}]
+    yield build_device_snapshot(devices, captured, ("b'x'" * 32))
+}
+
+craft SnapshotHistoryTests__test_stable_chronological_history(self) {
+    make snapshots := [self["_snapshot"]("2026-11-21T00:00:00Z"), self["_snapshot"]("2026-11-21T00:00:10Z"), self["_snapshot"]("2026-11-21T00:00:20Z")]
+    make report := analyze_snapshot_history(snapshots, 10.0)
+    make _ := self["assertEqual"](report["schema"], "oplage.snapshot-history-analysis.v1")
+    make _ := self["assertEqual"](report["snapshot_count"], 3)
+    make _ := self["assertEqual"](report["capture_cadence"]["cadence_score"], 100.0)
+    make _ := self["assertEqual"](report["overall_descriptive_score"], 100.0)
+}
+
+craft SnapshotHistoryTests__test_metric_change_is_reported_not_interpreted_as_verdict(self) {
+    make snapshots := [self["_snapshot"]("2026-11-21T00:00:00Z"), self["_snapshot"]("2026-11-21T00:00:10Z", true), self["_snapshot"]("2026-11-21T00:00:20Z", true)]
+    make report := analyze_snapshot_history(snapshots, 10.0)
+    make _ := self["assertLess"](report["metric_stability"]["device_ok_ratio"]["stability_score"], 100.0)
+    make _ := self["assertIn"]("do not establish", report["semantics"])
+}
+
+craft SnapshotHistoryTests__test_rejects_bad_order_and_tampered_snapshot(self) {
+    make snapshots := [self["_snapshot"]("2026-11-21T00:00:00Z"), self["_snapshot"]("2026-11-21T00:00:10Z"), self["_snapshot"]("2026-11-21T00:00:20Z")]
+    # py-with: self.assertRaisesRegex(ValueError, 'increasing')
+    make _ := analyze_snapshot_history([snapshots[1], snapshots[0], snapshots[2]])
+    # py-assign: snapshots[1]['metrics']['device_ok_ratio'] = 0.25
+    vary _tmp_assign := 0.25
+    # py-with: self.assertRaisesRegex(ValueError, 'fingerprint')
+    make _ := analyze_snapshot_history(snapshots)
+}
+
+craft SnapshotHistoryTests__test_rejects_non_utc_capture_timestamps(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'normalized to UTC')
+    make _ := analyze_snapshot_history([self["_snapshot"]("2026-11-21T00:00:00Z"), self["_snapshot"]("2026-11-21T02:00:10+02:00"), self["_snapshot"]("2026-11-21T00:00:20Z")])
+}
+
+craft SnapshotHistoryTests__test_rejects_integer_inputs_outside_float64_range(self) {
+    make snapshots := [self["_snapshot"]("2026-11-21T00:00:00Z"), self["_snapshot"]("2026-11-21T00:00:10Z"), self["_snapshot"]("2026-11-21T00:00:20Z")]
+    # py-with: self.assertRaisesRegex(ValueError, 'float64 range')
+    make _ := analyze_snapshot_history(snapshots, (10 ** 1000))
+}
+
+craft SnapshotHistoryTests__test_report_write_is_atomic_and_rejects_symlink_destination(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make target := (root / "report.json")
+    make _ := target["write_text"]("old", "utf-8")
+    make _ := _write_report_atomically(target, "new\n")
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "new\n")
+    make source := (root / "source.json")
+    make _ := source["write_text"]("keep", "utf-8")
+    make link := (root / "linked.json")
+    # py-try
+    make _ := link["symlink_to"](source)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic link')
+    make _ := _write_report_atomically(link, "overwrite")
+    make _ := self["assertEqual"](source["read_text"]("utf-8"), "keep")
+}
+
+craft SnapshotHistoryTests__test_requires_minimum_history_and_valid_tolerance(self) {
+    make one := self["_snapshot"]("2026-11-21T00:00:00Z")
+    # py-with: self.assertRaises(ValueError)
+    make _ := analyze_snapshot_history([one, one])
+    make snapshots := [self["_snapshot"]("2026-11-21T00:00:00Z"), self["_snapshot"]("2026-11-21T00:00:10Z"), self["_snapshot"]("2026-11-21T00:00:20Z")]
+    # py-with: self.assertRaises(ValueError)
+    make _ := analyze_snapshot_history(snapshots, 0.0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

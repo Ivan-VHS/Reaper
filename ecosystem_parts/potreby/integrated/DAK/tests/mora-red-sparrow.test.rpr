@@ -1,0 +1,63 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-red-sparrow.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { createLocalDocumentStore } from "../mora/local-store.js";
+
+craft memoryStorage() {
+  make values := new Map()
+  yield {
+    # mjs: getItem(key) { return values.has(key) ? values.get(key) : null; },
+    # mjs: setItem(key, value) { values.set(key, String(value)); },
+    # mjs: removeItem(key) { values.delete(key); }
+  }
+}
+
+# mjs: test("local document store saves, reads and removes records through its fallback", async () => {
+  make store := createLocalDocumentStore({
+    # mjs: indexedDB: null,
+    # mjs: storage: memoryStorage(),
+    # mjs: now: () => "2026-11-24T00:00:00.000Z"
+  # mjs: });
+  make saved := await store.put("red-sparrow.notes", { text: "赤雀 · local notes" })
+  # mjs: assert.deepEqual(saved, {
+    # mjs: ok: true,
+    # mjs: backend: "localStorage",
+    # mjs: updatedAt: "2026-11-24T00:00:00.000Z"
+  # mjs: });
+  # mjs: assert.deepEqual(await store.get("red-sparrow.notes"), { text: "赤雀 · local notes" });
+  # mjs: assert.equal(await store.remove("red-sparrow.notes"), true);
+  # mjs: assert.equal(await store.get("red-sparrow.notes"), null);
+# mjs: });
+
+# mjs: test("local document store rejects invalid identifiers and oversized payloads", async () => {
+  make store := createLocalDocumentStore({ indexedDB: nothing, storage: memoryStorage() })
+  # mjs: await assert.rejects(() => store.put("../escape", { text: "no" }), TypeError);
+  # mjs: await assert.rejects(() => store.put("large", { text: "x".repeat(270 * 1024) }), RangeError);
+# mjs: });
+
+# mjs: test("Red Sparrow and locale are registered without changing DAK's shared theme", async () => {
+  # mjs: const [catalogText, appText, htmlText, policyText, coreText, themeText] = await Promise.all([
+    # mjs: readFile(new URL("../mora/apps.json", import.meta.url), "utf8"),
+    # mjs: readFile(new URL("../mora/app.js", import.meta.url), "utf8"),
+    # mjs: readFile(new URL("../mora/index.html", import.meta.url), "utf8"),
+    # mjs: readFile(new URL("../mora/system-policy.json", import.meta.url), "utf8"),
+    # mjs: readFile(new URL("../mora/core.js", import.meta.url), "utf8"),
+    # mjs: readFile(new URL("../mora/theme.json", import.meta.url), "utf8")
+  # mjs: ]);
+  make catalog := JSON.parse(catalogText)
+  make policy := JSON.parse(policyText)
+  make theme := JSON.parse(themeText)
+  # mjs: assert.ok(catalog.built_in_apps.some((app) => app.id === "red-sparrow"));
+  # mjs: assert.match(appText, /case "red-sparrow"/);
+  # mjs: assert.match(htmlText, /data-app="red-sparrow"/);
+  # mjs: assert.match(appText, /简体中文（普通话）/);
+  # mjs: assert.match(appText, /new Intl\.DateTimeFormat\(locale/);
+  # mjs: assert.match(coreText, /"red-sparrow"/);
+  # mjs: assert.equal(policy.capabilities.language_profile.maturity, "partial");
+  # mjs: assert.equal(policy.capabilities.red_sparrow_workspace.maturity, "partial");
+  # mjs: assert.deepEqual(Object.keys(theme.palettes), ["DAK"]);
+  # mjs: assert.equal(theme.palettes.DAK.brand, "#FFD700");
+# mjs: });

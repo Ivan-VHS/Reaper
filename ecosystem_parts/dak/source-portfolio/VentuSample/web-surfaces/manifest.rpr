@@ -1,0 +1,11 @@
+make SCHEMA := "reaper.web-surface-manifest.v1"
+make SOURCES := [
+    ["control-center/index.html", "web-surfaces/control-center-index.rpr", "web.ventusample.control.center.index", "6ed10d2013db7e02525b7c1e646ff46ec20e4b54", "Ivan-VHS · System Control Center"],
+    ["docs/resource-allocation-500-uah.html", "web-surfaces/docs-resource-allocation-500-uah.rpr", "web.ventusample.docs.resource.allocation.500.uah", "13ff6bbc563929c96ee69c94dd18d1b1459d4e14", "500 UAH — симулятор распределения бюджета"],
+    ["mini-apps/index.html", "web-surfaces/mini-apps-index.rpr", "web.ventusample.mini.apps.index", "6e6cff0d3fa48fc7303892a1de8d37a4d17c9dbf", "Ventu Crate Kit"],
+    ["site/index.html", "web-surfaces/site-index.rpr", "web.ventusample.site.index", "ac04a2eb91e827d213b6cb06b6c3fb2bb84ea339", "VentuSample — OFFLINE AUDIO · SAMPLE GENERATION · WORKSTATION"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft find(path) { each row in SOURCES { when row[0] == path { yield row } } yield nothing }
+export craft validate() { vary seen := [] each row in SOURCES { when contains(seen, row[0]) { yield false } change seen := push(seen, row[0]) } yield size(seen) == size(SOURCES) }

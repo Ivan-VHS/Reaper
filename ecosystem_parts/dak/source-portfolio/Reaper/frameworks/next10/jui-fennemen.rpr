@@ -1,0 +1,136 @@
+# JUI-fennemen — declarative UI state and interaction transition contracts.
+# State: [state_id, initial_value, allowed_values, writable].
+# Transition: [state_id, from_value, to_value, event_name].
+
+craft find_state(states, state_id) {
+    vary found := nothing
+    each state in states {
+        when kind(state) == "list" and size(state) == 4 and state[0] == state_id {
+            change found := state
+        }
+    }
+    yield found
+}
+
+craft find_value(current, state_id) {
+    vary found := nothing
+    each entry in current {
+        when kind(entry) == "list" and size(entry) == 2 and entry[0] == state_id {
+            change found := entry[1]
+        }
+    }
+    yield found
+}
+
+export craft validate_states(states) {
+    when kind(states) != "list" or size(states) == 0 {
+        yield [false, ["states-must-be-nonempty-list"]]
+    }
+
+    vary ids := []
+    vary errors := []
+    each state in states {
+        when kind(state) != "list" or size(state) != 4 {
+            change errors := push(errors, "invalid-state-record")
+        } otherwise {
+            when kind(state[0]) != "text" or size(state[0]) == 0 {
+                change errors := push(errors, "invalid-state-id")
+            } otherwise {
+                when contains(ids, state[0]) {
+                    change errors := push(errors, "duplicate-state:" ++ state[0])
+                }
+                change ids := push(ids, state[0])
+            }
+            when kind(state[2]) != "list" or size(state[2]) == 0 {
+                change errors := push(errors, "allowed-values-required")
+            } otherwise {
+                when not contains(state[2], state[1]) {
+                    change errors := push(errors, "initial-value-not-allowed:" ++ state[0])
+                }
+                when size(unique(state[2])) != size(state[2]) {
+                    change errors := push(errors, "duplicate-allowed-value:" ++ state[0])
+                }
+            }
+            when kind(state[3]) != "boolean" {
+                change errors := push(errors, "writable-flag-must-be-boolean")
+            }
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft validate_model(states, transitions) {
+    make state_check := validate_states(states)
+    when not state_check[0] { yield [false, state_check[1]] }
+    when kind(transitions) != "list" { yield [false, ["transitions-must-be-list"]] }
+
+    vary signatures := []
+    vary errors := []
+    each transition in transitions {
+        when kind(transition) != "list" or size(transition) != 4 {
+            change errors := push(errors, "invalid-transition-record")
+        } otherwise {
+            make state := find_state(states, transition[0])
+            when state == nothing {
+                change errors := push(errors, "transition-state-not-found")
+            } otherwise {
+                when not state[3] {
+                    change errors := push(errors, "transition-state-is-read-only:" ++ transition[0])
+                }
+                when not contains(state[2], transition[1]) or not contains(state[2], transition[2]) {
+                    change errors := push(errors, "transition-value-not-allowed:" ++ transition[0])
+                }
+                when kind(transition[3]) != "text" or size(transition[3]) == 0 {
+                    change errors := push(errors, "transition-event-required")
+                }
+            }
+            when contains(signatures, transition) {
+                change errors := push(errors, "duplicate-transition")
+            }
+            change signatures := push(signatures, transition)
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft apply_action(states, transitions, current, action) {
+    make checked := validate_model(states, transitions)
+    when not checked[0] { yield [false, [], checked[1]] }
+    when kind(current) != "list" { yield [false, [], ["current-state-must-be-list"]] }
+    when kind(action) != "list" or size(action) != 2 {
+        yield [false, [], ["action-must-be-state-and-event"]]
+    }
+
+    make state := find_state(states, action[0])
+    when state == nothing { yield [false, [], ["action-state-not-found"]] }
+
+    make current_value := find_value(current, action[0])
+    when current_value == nothing { yield [false, [], ["current-value-not-found"]] }
+
+    vary next_value := nothing
+    each transition in transitions {
+        when transition[0] == action[0] and
+            transition[1] == current_value and transition[3] == action[1] {
+            change next_value := transition[2]
+        }
+    }
+
+    when next_value == nothing {
+        yield [false, [], ["transition-not-found"]]
+    }
+
+    vary updated := []
+    vary replaced := false
+    each entry in current {
+        when kind(entry) == "list" and size(entry) == 2 and entry[0] == action[0] {
+            change updated := push(updated, [entry[0], next_value])
+            change replaced := true
+        } otherwise {
+            change updated := push(updated, entry)
+        }
+    }
+    when not replaced {
+        change updated := push(updated, [action[0], next_value])
+    }
+    yield [true, updated, []]
+}

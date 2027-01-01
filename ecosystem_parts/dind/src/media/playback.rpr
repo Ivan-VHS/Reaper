@@ -1,0 +1,105 @@
+# Rational-frame playback scheduler and transport state machine.
+# Clock reads and actual presentation are supplied by the host, never guessed in Reaper.
+
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export make DIND_PLAYBACK_SCHEMA := "dind.playback-session.v1"
+export make DIND_NANOSECONDS_PER_SECOND := 1000000000
+
+export craft dind_playback_session_new(session_id, fps_num, fps_den, first_frame, end_frame_exclusive) {
+    when not core["dind_identifier"](session_id, 96) { yield ["ERR", "DIND-PLAY-0001", "session identifier is invalid"] }
+    when not core["dind_integer"](fps_num, 1, 120000) or not core["dind_integer"](fps_den, 1, 1001) or fps_num > 240 * fps_den {
+        yield ["ERR", "DIND-PLAY-0002", "frame rate is invalid"]
+    }
+    when not core["dind_integer"](first_frame, 0, 100000000) or not core["dind_integer"](end_frame_exclusive, 1, 100000001) or end_frame_exclusive <= first_frame {
+        yield ["ERR", "DIND-PLAY-0003", "playback range is invalid"]
+    }
+    yield ["OK", [
+        DIND_PLAYBACK_SCHEMA, session_id, fps_num, fps_den,
+        first_frame, end_frame_exclusive, "stopped", 0, first_frame,
+        first_frame - 1, 0
+    ]]
+}
+
+export craft dind_playback_session_valid(session) {
+    when kind(session) != "list" or size(session) != 11 or session[0] != DIND_PLAYBACK_SCHEMA { yield false }
+    when not core["dind_identifier"](session[1], 96) { yield false }
+    when not core["dind_integer"](session[2], 1, 120000) or not core["dind_integer"](session[3], 1, 1001) { yield false }
+    when session[2] > 240 * session[3] { yield false }
+    when not core["dind_integer"](session[4], 0, 100000000) or not core["dind_integer"](session[5], 1, 100000001) or session[5] <= session[4] { yield false }
+    when not contains(["stopped", "playing", "paused", "ended", "failed"], session[6]) { yield false }
+    when not core["dind_integer"](session[7], 0, 9223372036854775807) { yield false }
+    when not core["dind_integer"](session[8], session[4], session[5]) { yield false }
+    when not core["dind_integer"](session[9], -1, session[5]) { yield false }
+    yield core["dind_integer"](session[10], 0, 100000000)
+}
+
+export craft dind_playback_start(session, provider, monotonic_ns, audio_enabled) {
+    when not dind_playback_session_valid(session) or session[6] == "failed" { yield ["ERR", "DIND-PLAY-0004", "playback session is invalid"] }
+    when not core["dind_integer"](monotonic_ns, 1, 9223372036854775807) or kind(audio_enabled) != "boolean" {
+        yield ["ERR", "DIND-PLAY-0005", "clock value or audio flag is invalid"]
+    }
+    vary required := ["clock.monotonic_ns", "video.frame.present", "desktop.surface.commit", "media.decode.video"]
+    when audio_enabled { change required := push(required, "ventusample.audio.playback_clock") }
+    make admitted := host["dind_host_admit"](provider, required)
+    when admitted[0] != "ADMITTED" { yield ["BLOCKED", admitted] }
+    yield ["OK", [
+        session[0], session[1], session[2], session[3], session[4],
+        session[5], "playing", monotonic_ns, session[8], session[9], session[10]
+    ]]
+}
+
+export craft dind_playback_pause(session) {
+    when not dind_playback_session_valid(session) or session[6] != "playing" { yield ["ERR", "DIND-PLAY-0006", "only a playing session can pause"] }
+    yield ["OK", [session[0], session[1], session[2], session[3], session[4], session[5], "paused", session[7], session[8], session[9], session[10]]]
+}
+
+export craft dind_playback_resume(session, provider, monotonic_ns, audio_enabled) {
+    when not dind_playback_session_valid(session) or session[6] != "paused" { yield ["ERR", "DIND-PLAY-0007", "only a paused session can resume"] }
+    when not core["dind_integer"](monotonic_ns, 1, 9223372036854775807) { yield ["ERR", "DIND-PLAY-0008", "monotonic clock value is invalid"] }
+    vary required := ["clock.monotonic_ns", "video.frame.present", "desktop.surface.commit", "media.decode.video"]
+    when audio_enabled { change required := push(required, "ventusample.audio.playback_clock") }
+    make admitted := host["dind_host_admit"](provider, required)
+    when admitted[0] != "ADMITTED" { yield ["BLOCKED", admitted] }
+    yield ["OK", [session[0], session[1], session[2], session[3], session[4], session[5], "playing", monotonic_ns, session[8], session[9], session[10]]]
+}
+
+export craft dind_playback_seek(session, frame_index) {
+    when not dind_playback_session_valid(session) or not core["dind_integer"](frame_index, session[4], session[5] - 1) {
+        yield ["ERR", "DIND-PLAY-0009", "seek frame is outside the playback range"]
+    }
+    yield ["OK", [session[0], session[1], session[2], session[3], session[4], session[5], session[6], session[7], frame_index, session[9], session[10]]]
+}
+
+export craft dind_playback_schedule(session, monotonic_ns) {
+    when not dind_playback_session_valid(session) or session[6] != "playing" {
+        yield ["ERR", "DIND-PLAY-0010", "playback session is not playing"]
+    }
+    when not core["dind_integer"](monotonic_ns, session[7], 9223372036854775807) {
+        yield ["ERR", "DIND-PLAY-0011", "monotonic clock moved backwards or is invalid"]
+    }
+    make elapsed_ns := monotonic_ns - session[7]
+    make frame_offset := elapsed_ns * session[2] // (DIND_NANOSECONDS_PER_SECOND * session[3])
+    make target_frame := session[4] + frame_offset
+    when target_frame >= session[5] {
+        yield ["ENDED", [session[0], session[1], session[2], session[3], session[4], session[5], "ended", session[7], session[5], session[9], session[10]], session[5] - 1]
+    }
+    make skipped := target_frame - session[8] - 1
+    when skipped < 0 { change skipped := 0 }
+    yield ["FRAME", [
+        session[0], session[1], session[2], session[3], session[4],
+        session[5], session[6], session[7], target_frame, session[9],
+        session[10] + skipped
+    ], target_frame]
+}
+
+export craft dind_playback_presented(session, frame_index, presented) {
+    when not dind_playback_session_valid(session) or not core["dind_integer"](frame_index, session[4], session[5] - 1) or kind(presented) != "boolean" {
+        yield ["ERR", "DIND-PLAY-0012", "presentation receipt is invalid"]
+    }
+    when presented {
+        yield ["OK", [session[0], session[1], session[2], session[3], session[4], session[5], session[6], session[7], session[8], frame_index, session[10]]]
+    }
+    yield ["OK", [session[0], session[1], session[2], session[3], session[4], session[5], session[6], session[7], session[8], session[9], session[10] + 1]]
+}

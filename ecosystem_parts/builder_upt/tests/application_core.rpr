@@ -1,0 +1,24 @@
+# Builder-UPT Project Foundry application-core checks.
+import "../reaper-ops/application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "builder-upt.project-foundry",
+       "Project Foundry identity is stable")
+assert(app["startup_decision"](true, true, true) == "allow-project-foundry",
+       "valid build workspace is admitted")
+assert(app["startup_decision"](false, true, true) == "deny-invalid-workspace",
+       "invalid build workspace is denied")
+make plan := app["build_plan_decision"](
+    "demo",
+    {"target_id": "host-native", "maturity": "verified"},
+    [["compile", [], "reaper", "sha256:input", "demo.bin"]]
+)
+assert(plan["execution"] == "plan_only" and plan["commands_executed"] == false,
+       "Reaper produces a deterministic plan without executing commands")
+assert(app["execution_admission"](plan, false, false, true) ==
+       "deny-plan-review-required",
+       "a plan must be reviewed before host execution")
+assert(app["execution_admission"](plan, true, false, true) ==
+       "deny-explicit-build-approval",
+       "a plan must be explicitly approved before host execution")
+
+emit "BUILDER_UPT_APPLICATION_CORE: PASS"

@@ -1,0 +1,84 @@
+# Converted from Python: oplague/lang/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line interface for OPL source validation and read-only execution.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from .diagnostics import OplDiagnostic
+# py-import: from .runtime import compile_file, execute, write_report_file
+# py-import: from .web import compile_web_file, serve_web_file
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("python -m oplague.lang", "Validate or run OPL read-only driver and configuration inspections.")
+    make commands := parser["add_subparsers"]("command")
+    make check := commands["add_parser"]("check", "parse, type-check and lower source without opening artifacts")
+    make _ := check["add_argument"]("program", Path, "OPL source file")
+    make run := commands["add_parser"]("run", "run bounded read-only artifact inspections")
+    make _ := run["add_argument"]("program", Path, "OPL source file")
+    make _ := run["add_argument"]("--output", Path, "write the JSON report to this explicit path")
+    make web_check := commands["add_parser"]("web-check", "validate an OPL v2 web application without starting its server")
+    make _ := web_check["add_argument"]("program", Path, "OPL v2 source file")
+    make serve := commands["add_parser"]("serve", "run an OPL v2 web application preview server")
+    make _ := serve["add_argument"]("program", Path, "OPL v2 source file")
+    make _ := serve["add_argument"]("--host", "override the declared bind address; public binds require public true")
+    make _ := serve["add_argument"]("--port", int, "override the declared port")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    if (args["command"] == nothing) {
+        make _ := parser["print_help"]()
+        yield 0
+    }
+    # py-try
+    if (args["command"] == "check") {
+        # py-assign: _, program = compile_file(args.program)
+        vary _tmp_assign := compile_file(args["program"])
+        make _ := _tmp_assign[0]
+        make program := _tmp_assign[1]
+        emit "OPL VALID v" ++ text(program["version"]) ++ " | " ++ text(len(program["instructions"])) ++ " instruction(s)"
+        yield 0
+    }
+    if (args["command"] == "web-check") {
+        # py-assign: source_path, program = compile_web_file(args.program)
+        vary _tmp_assign := compile_web_file(args["program"])
+        make source_path := _tmp_assign[0]
+        make program := _tmp_assign[1]
+        emit "OPL WEB VALID v" ++ text(program["version"]) ++ " | " ++ text(program["name"]) ++ " | " ++ text(len(program["routes"])) ++ " route(s) | " ++ text(len(program["static_mounts"])) ++ " static mount(s)"
+        yield 0
+    }
+    if (args["command"] == "serve") {
+        make _ := serve_web_file(args["program"], args["host"], args["port"])
+        yield 0
+    }
+    if (args["command"] == "run") {
+        # py-assign: source_path, program = compile_file(args.program)
+        vary _tmp_assign := compile_file(args["program"])
+        make source_path := _tmp_assign[0]
+        make program := _tmp_assign[1]
+        make report := execute(program, source_path)
+        if (args["output"] != nothing) {
+            make destination := write_report_file(args["output"], report, source_path, program)
+            emit "OPL REPORT WRITTEN | " ++ text(destination["name"])
+        } else {
+            emit json["dumps"](report, false, 2, true)
+        }
+        yield 0
+    }
+    make _ := parser["error"]("unknown command")
+    # py-except OplDiagnostic
+    emit str(error)
+    yield 2
+    # py-except (OSError, ValueError)
+    emit "OPL-E399: " ++ text(type(error)["__name__"]) ++ ": " ++ text(error)
+    yield 2
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

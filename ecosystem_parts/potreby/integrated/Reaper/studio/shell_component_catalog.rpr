@@ -1,0 +1,124 @@
+# Reaper Studio shell catalog v1.
+# Reaper owns declarative product policy; host adapters own windows and native input.
+
+export craft component_catalog() {
+    yield [
+        {
+            "id": "desktop_navigation",
+            "title": "Desktop and navigation",
+            "components": ["desktop", "dock", "taskbar", "launcher", "global_search", "workspace_switcher", "window_switcher", "system_tray", "quick_settings", "notification_center"]
+        },
+        {
+            "id": "window_surfaces",
+            "title": "Windows and surfaces",
+            "components": ["window", "title_bar", "resize_handle", "snap_zone", "tab_strip", "toolbar", "menu_bar", "context_menu", "dialog", "popover", "toast", "tooltip"]
+        },
+        {
+            "id": "file_workspaces",
+            "title": "Files and workspaces",
+            "components": ["file_browser", "breadcrumb", "folder_tree", "file_table", "file_preview", "metadata_panel", "tag_filter", "search_filter", "properties_sheet", "clipboard_actions"]
+        },
+        {
+            "id": "system_controls",
+            "title": "Settings and devices",
+            "components": ["settings_home", "display_settings", "audio_settings", "network_settings", "power_settings", "input_settings", "accessibility_settings", "account_settings", "device_inventory", "printer_inventory"]
+        },
+        {
+            "id": "system_observability",
+            "title": "System and safety",
+            "components": ["process_view", "service_view", "resource_meter", "event_log", "security_status", "permission_sheet", "update_status", "backup_status", "diagnostic_report", "recovery_entry"]
+        },
+        {
+            "id": "editorial_controls",
+            "title": "Common controls",
+            "components": ["button", "icon_button", "text_field", "search_field", "checkbox", "radio_group", "switch", "slider", "select", "segmented_control", "tree_view", "table", "list", "progress", "empty_state"]
+        },
+        {
+            "id": "studio_workbench",
+            "title": "Reaper Studio",
+            "components": ["project_browser", "source_editor", "diagnostics", "compiler_pipeline", "typed_ir_viewer", "debugger", "conformance_runner", "plugin_inspector", "command_palette", "local_search"]
+        },
+        {
+            "id": "adaptive_materials",
+            "title": "Adaptive presentation",
+            "components": ["breakpoint_layout", "safe_area", "bounded_glass", "solid_fallback", "reduced_motion", "high_contrast", "text_scaling", "focus_ring", "eco_visual_mode"]
+        }
+    ]
+}
+
+export craft studio_profile() {
+    yield {
+        "schema": "ivan-vhs.ui-profile.v1",
+        "id": "reaper.studio",
+        "title": "Reaper Studio",
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "navigation": ["projects", "editor", "compiler", "diagnostics", "debugger", "ir", "conformance", "plugins", "search", "settings"],
+        "panels": [
+            {"id": "project_tree", "dock": "left", "min_width": 220, "max_width": 360},
+            {"id": "source_editor", "dock": "center", "min_width": 480},
+            {"id": "diagnostics", "dock": "bottom", "min_height": 120},
+            {"id": "inspector", "dock": "right", "min_width": 260, "max_width": 440},
+            {"id": "command_palette", "dock": "overlay", "transient": true}
+        ],
+        "actions": ["workspace.open_local", "source.edit", "workspace.save", "compiler.inspect", "compiler.build", "debugger.start", "conformance.run", "plugin.inspect", "preferences.save"],
+        "accessibility": ["keyboard_navigation", "visible_focus", "reduced_motion", "high_contrast", "text_scaling"],
+        "host_boundary": {
+            "window_manager": "host_required",
+            "file_dialogs": "host_required",
+            "process_launch": "explicit_host_capability",
+            "compiler_and_debugger": "existing_studio_services",
+            "remote_code": "deny_by_default"
+        },
+        "layout_contract": {
+            "split_planner": "reaper_ui_split_plan",
+            "minimum_content_preserved": true,
+            "narrow_breakpoint": 820,
+            "medium_breakpoint": 1280
+        }
+    }
+}
+
+export craft profile_valid(profile) {
+    when profile["schema"] != "ivan-vhs.ui-profile.v1" {
+        yield false
+    }
+    when profile["id"] != "reaper.studio" {
+        yield false
+    }
+    when kind(profile["navigation"]) != "list" or size(profile["navigation"]) < 6 {
+        yield false
+    }
+    when kind(profile["panels"]) != "list" or size(profile["panels"]) < 4 {
+        yield false
+    }
+    when profile["host_boundary"]["process_launch"] != "explicit_host_capability" {
+        yield false
+    }
+    yield profile["accessibility"][2] == "reduced_motion"
+}
+
+export craft action_decision(action, capability_granted, confirmed) {
+    when kind(action) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action == "shell.execute" or action == "driver.write" or action == "firmware.flash" or action == "remote.run" {
+        yield "deny-not-exposed"
+    }
+    when action != "workspace.open_local" and action != "source.edit" and action != "workspace.save" and action != "compiler.inspect" and action != "compiler.build" and action != "debugger.start" and action != "conformance.run" and action != "plugin.inspect" and action != "preferences.save" {
+        yield "deny-unknown-action"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when (action == "compiler.build" or action == "debugger.start" or action == "conformance.run") and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-studio-host-service"
+}

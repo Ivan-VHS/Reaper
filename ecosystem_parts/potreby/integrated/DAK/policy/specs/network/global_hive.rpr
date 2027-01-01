@@ -1,0 +1,189 @@
+# Tier 13 / global_hive.
+# Reaper validates federation intent and bounded peer descriptors only.
+# The native network stack, cryptographic verifier, transport and distributed
+# storage provider remain separate. No broadcast or blockchain implementation
+# is performed by this policy module.
+#
+# Peer record:
+# [node_id, protocol_version, trust_permille, cpu_permille, memory_bytes,
+#  capabilities, state, last_seen_tick]
+
+export craft peer_capabilities_valid(capabilities) {
+    when kind(capabilities) != "list" or size(capabilities) > 64 {
+        yield false
+    }
+    vary seen := []
+    each capability in capabilities {
+        when kind(capability) != "text" or capability == "" or size(capability) > 96 {
+            yield false
+        }
+        each known in seen {
+            when known == capability {
+                yield false
+            }
+        }
+        change seen := push(seen, capability)
+    }
+    yield true
+}
+
+export craft peer_valid(peer) {
+    when kind(peer) != "list" or size(peer) != 8 {
+        yield false
+    }
+    when kind(peer[0]) != "text" or peer[0] == "" or size(peer[0]) > 128 {
+        yield false
+    }
+    when kind(peer[1]) != "number" or peer[1] <= 0 {
+        yield false
+    }
+    when kind(peer[2]) != "number" or peer[2] < 0 or peer[2] > 1000 {
+        yield false
+    }
+    when kind(peer[3]) != "number" or peer[3] < 0 or peer[3] > 1000 {
+        yield false
+    }
+    when kind(peer[4]) != "number" or peer[4] < 0 {
+        yield false
+    }
+    when not peer_capabilities_valid(peer[5]) {
+        yield false
+    }
+    when peer[6] != "ready" and peer[6] != "busy" and
+         peer[6] != "offline" and peer[6] != "quarantined" {
+        yield false
+    }
+    yield kind(peer[7]) == "number" and peer[7] >= 0
+}
+
+export craft peer_registry_valid(peers, capacity) {
+    when kind(peers) != "list" or capacity <= 0 or capacity > 4096 or size(peers) > capacity {
+        yield false
+    }
+    vary seen := []
+    each peer in peers {
+        when not peer_valid(peer) {
+            yield false
+        }
+        each node_id in seen {
+            when node_id == peer[0] {
+                yield false
+            }
+        }
+        change seen := push(seen, peer[0])
+    }
+    yield true
+}
+
+export craft has_capability(granted, required) {
+    when kind(granted) != "list" or kind(required) != "text" or required == "" {
+        yield false
+    }
+    vary found := false
+    each capability in granted {
+        when capability == required {
+            change found := true
+        }
+    }
+    yield found
+}
+
+export craft has_all_capabilities(granted, required) {
+    when not peer_capabilities_valid(granted) or not peer_capabilities_valid(required) {
+        yield false
+    }
+    each capability in required {
+        when not has_capability(granted, capability) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft peer_admission(
+    peer, required_capabilities, current_tick, max_age,
+    minimum_trust, minimum_cpu, minimum_memory,
+    remote_consent, signature_verified
+) {
+    when not peer_valid(peer) or not peer_capabilities_valid(required_capabilities) {
+        yield "deny-invalid-peer-or-capabilities"
+    }
+    when current_tick < 0 or max_age < 0 or minimum_trust < 0 or minimum_trust > 1000 or
+         minimum_cpu < 0 or minimum_cpu > 1000 or minimum_memory < 0 {
+        yield "deny-invalid-admission-policy"
+    }
+    when not remote_consent {
+        yield "deny-remote-consent"
+    }
+    when not signature_verified {
+        yield "deny-unverified-peer-identity"
+    }
+    when peer[6] != "ready" {
+        yield "deny-peer-not-ready"
+    }
+    when peer[7] > current_tick or current_tick - peer[7] > max_age {
+        yield "deny-stale-peer"
+    }
+    when peer[2] < minimum_trust {
+        yield "deny-insufficient-trust"
+    }
+    when peer[3] < minimum_cpu or peer[4] < minimum_memory {
+        yield "deny-insufficient-resources"
+    }
+    when not has_all_capabilities(peer[5], required_capabilities) {
+        yield "deny-missing-capability"
+    }
+    yield "admit-route-policy-only"
+}
+
+export craft select_peer(
+    peers, capacity, required_capabilities, current_tick, max_age,
+    minimum_trust, minimum_cpu, minimum_memory,
+    remote_consent, signature_verified
+) {
+    vary empty_candidates := []
+    when not peer_registry_valid(peers, capacity) {
+        yield ["invalid-registry", empty_candidates]
+    }
+    vary selected := []
+    each peer in peers {
+        make decision := peer_admission(
+            peer, required_capabilities, current_tick, max_age,
+            minimum_trust, minimum_cpu, minimum_memory,
+            remote_consent, signature_verified
+        )
+        when decision == "admit-route-policy-only" {
+            when size(selected) == 0 or peer[2] > selected[2] or
+                 (peer[2] == selected[2] and peer[3] > selected[3]) or
+                 (peer[2] == selected[2] and peer[3] == selected[3] and peer[0] < selected[0]) {
+                change selected := peer
+            }
+        }
+    }
+    when size(selected) == 0 {
+        yield ["no-eligible-peer", empty_candidates]
+    }
+    yield ["selected-policy-candidate", selected]
+}
+
+export craft knowledge_merge_decision(
+    source_schema, target_schema, payload_bytes, payload_limit,
+    remote_consent, signature_verified
+) {
+    when source_schema == "" or target_schema == "" or payload_bytes < 0 or payload_limit <= 0 {
+        yield "deny-invalid-merge-request"
+    }
+    when payload_bytes > payload_limit {
+        yield "deny-payload-limit"
+    }
+    when not remote_consent {
+        yield "deny-remote-consent"
+    }
+    when not signature_verified {
+        yield "quarantine-unverified-data"
+    }
+    when source_schema != target_schema {
+        yield "migration-required"
+    }
+    yield "delegate-to-versioned-crdt-provider"
+}

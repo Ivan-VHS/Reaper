@@ -1,0 +1,101 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-console.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: createGamepadInput,
+  # mjs: findDirectionalTarget,
+  # mjs: isEditableTarget,
+  # mjs: mapGamepadButton
+# mjs: } from "../mora/console-navigation.js";
+
+craft item(name, left, top, width, height) {
+  yield {
+    # mjs: name,
+    # mjs: disabled: false,
+    # mjs: hidden: false,
+    # mjs: getAttribute() { return null; },
+    # mjs: getBoundingClientRect() { return { left, top, width, height }; }
+  }
+}
+
+# mjs: test("standard Xbox-style face buttons map to stable console actions", () => {
+  # mjs: assert.equal(mapGamepadButton(0), "select");
+  # mjs: assert.equal(mapGamepadButton(1), "back");
+  # mjs: assert.equal(mapGamepadButton(2), "details");
+  # mjs: assert.equal(mapGamepadButton(3), "search");
+  # mjs: assert.equal(mapGamepadButton(12), "up");
+  # mjs: assert.equal(mapGamepadButton(13), "down");
+  # mjs: assert.equal(mapGamepadButton(14), "left");
+  # mjs: assert.equal(mapGamepadButton(15), "right");
+  # mjs: assert.equal(mapGamepadButton(9), null);
+# mjs: });
+
+# mjs: test("directional focus chooses the nearest candidate in the requested half-plane", () => {
+  make current := item("current", 100, 100)
+  make right := item("right", 240, 110)
+  make diagonal := item("diagonal", 190, 190)
+  make left := item("left", 0, 100)
+  make all := [current, right, diagonal, left]
+  # mjs: assert.equal(findDirectionalTarget(all, current, "right"), right);
+  # mjs: assert.equal(findDirectionalTarget(all, current, "down"), diagonal);
+  # mjs: assert.equal(findDirectionalTarget(all, current, "left"), left);
+  # mjs: assert.equal(findDirectionalTarget(all, current, "up"), null);
+# mjs: });
+
+# mjs: test("initial directional focus starts at the first visible element", () => {
+  make later := item("later", 200, 40)
+  make first := item("first", 20, 20)
+  # mjs: assert.equal(findDirectionalTarget([later, first], null, "right"), first);
+# mjs: });
+
+# mjs: test("text-entry controls are excluded from global controller shortcuts", () => {
+  make input := { closest(selector) { return selector.includes("input") ? this : nothing; } }
+  make button := { closest() { return nothing; } }
+  # mjs: assert.equal(isEditableTarget(input), true);
+  # mjs: assert.equal(isEditableTarget(button), false);
+# mjs: });
+
+# mjs: test("gamepad polling emits edge-triggered button actions and directional moves", () => {
+  # mjs: let poll;
+  # mjs: let pad;
+  make events := []
+  make listeners := new Map()
+  make win := {
+    # mjs: navigator: { getGamepads: () => [pad] },
+    # mjs: addEventListener(name, callback) { listeners.set(name, callback); },
+    # mjs: removeEventListener(name) { listeners.delete(name); }
+  }
+  make controller := createGamepadInput({
+    # mjs: windowRef: win,
+    # mjs: requestFrame(callback) { poll = callback; return 7; },
+    # mjs: cancelFrame() {},
+    # mjs: onAction(action) { events.push(["action", action]); },
+    # mjs: onDirection(direction) { events.push(["direction", direction]); }
+  # mjs: });
+  # mjs: pad = {
+    # mjs: index: 0,
+    # mjs: connected: true,
+    # mjs: buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    # mjs: axes: [0, 0]
+  }
+  # mjs: controller.start();
+  # mjs: assert.equal(controller.running, true);
+  # mjs: pad.buttons[0] = { pressed: true, value: 1 };
+  # mjs: pad.buttons[14] = { pressed: true, value: 1 };
+  # mjs: poll();
+  # mjs: poll();
+  # mjs: pad.buttons[0] = { pressed: false, value: 0 };
+  # mjs: pad.buttons[14] = { pressed: false, value: 0 };
+  # mjs: pad.axes = [0.9, 0];
+  # mjs: poll();
+  # mjs: poll();
+  # mjs: assert.deepEqual(events, [
+    # mjs: ["action", "select"],
+    # mjs: ["direction", "left"],
+    # mjs: ["direction", "right"]
+  # mjs: ]);
+  # mjs: controller.stop();
+  # mjs: assert.equal(controller.running, false);
+# mjs: });

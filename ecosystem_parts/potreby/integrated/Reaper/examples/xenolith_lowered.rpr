@@ -1,0 +1,16 @@
+craft square(value) {
+    yield value * value
+}
+
+craft clamp(value, ceiling) {
+    when value > ceiling {
+        yield ceiling
+    } otherwise {
+        yield value
+    }
+}
+
+make samples := [1, 2, 3, 4]
+make squares := samples :: map(square)
+make total := squares :: sum()
+emit total

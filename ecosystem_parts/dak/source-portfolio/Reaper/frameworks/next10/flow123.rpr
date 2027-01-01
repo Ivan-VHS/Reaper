@@ -1,0 +1,80 @@
+# Flow123 — deterministic, dependency-aware workflow planning.
+# Stage contract: [stage_id, dependencies]. Dependencies must appear earlier.
+
+export craft validate_flow(stages) {
+    when kind(stages) != "list" { yield [false, ["flow-must-be-list"]] }
+    when size(stages) == 0 or size(stages) > 128 {
+        yield [false, ["flow-size-out-of-range"]]
+    }
+
+    vary known := []
+    vary errors := []
+
+    each stage in stages {
+        when kind(stage) != "list" or size(stage) != 2 {
+            change errors := push(errors, "invalid-stage-record")
+        } otherwise {
+            make stage_id := stage[0]
+            make dependencies := stage[1]
+
+            when kind(stage_id) != "text" or size(stage_id) == 0 {
+                change errors := push(errors, "stage-id-must-be-nonempty-text")
+            } otherwise {
+                when contains(known, stage_id) {
+                    change errors := push(errors, "duplicate-stage:" ++ stage_id)
+                }
+
+                when kind(dependencies) != "list" {
+                    change errors := push(errors, "dependencies-must-be-list:" ++ stage_id)
+                } otherwise {
+                    vary dependency_names := []
+                    each dependency in dependencies {
+                        when kind(dependency) != "text" or size(dependency) == 0 {
+                            change errors := push(errors, "invalid-dependency:" ++ stage_id)
+                        } otherwise {
+                            when contains(dependency_names, dependency) {
+                                change errors := push(errors, "duplicate-dependency:" ++ stage_id)
+                            } otherwise {
+                                change dependency_names := push(dependency_names, dependency)
+                                when dependency == stage_id or not contains(known, dependency) {
+                                    change errors := push(errors, "dependency-not-earlier:" ++ stage_id ++ ":" ++ dependency)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                when not contains(known, stage_id) {
+                    change known := push(known, stage_id)
+                }
+            }
+        }
+    }
+
+    yield [size(errors) == 0, errors]
+}
+
+export craft ready_stages(stages, completed) {
+    make checked := validate_flow(stages)
+    when not checked[0] { yield [false, [], checked[1]] }
+    when kind(completed) != "list" { yield [false, [], ["completed-must-be-list"]] }
+
+    vary ready := []
+    each stage in stages {
+        make stage_id := stage[0]
+        make dependencies := stage[1]
+        vary all_complete := true
+
+        each dependency in dependencies {
+            when not contains(completed, dependency) {
+                change all_complete := false
+            }
+        }
+
+        when not contains(completed, stage_id) and all_complete {
+            change ready := push(ready, stage_id)
+        }
+    }
+
+    yield [true, ready, []]
+}

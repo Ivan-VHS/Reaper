@@ -1,0 +1,143 @@
+# Converted from Python: integrated/DAK/scripts/write_boot_manifest.py
+# Target language: Reaper (.rpr)
+
+# Write deterministic build and QEMU boot evidence for a DAK image.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft validate_serial_log(path) {
+    make success_marker := "DAK_BOOT_OK stage=1"
+    make forbidden := ["DAK_BOOT_ERROR", "DAK_EXCEPTION", "KERNEL PANIC", "PANIC", "TRIPLE FAULT", "UNHANDLED EXCEPTION"]
+    vary found_success := false
+    # py-with: path.open('r', encoding='utf-8', errors='replace')
+    each _item in enumerate(stream, 1) {
+        if (success_marker in line) {
+            change found_success := true
+        }
+        make folded := line["casefold"]()
+        each pattern in forbidden {
+            if (pattern["casefold"]() in folded) {
+                # py-stmt: raise ValueError(f'{path}: forbidden boot marker {pattern!r} on line {line_number}')
+            }
+        }
+    }
+    if (not found_success) {
+        # py-stmt: raise ValueError(f'{path}: required marker {success_marker!r} was not found')
+    }
+}
+
+craft relative_name(path) {
+    # py-try
+    yield path["resolve"]()["relative_to"](Path["cwd"]()["resolve"]())["as_posix"]()
+    # py-except ValueError
+    yield path["name"]
+}
+
+craft build_manifest() {
+    if ((not repository["strip"]()) or (not ref["strip"]())) {
+        # py-stmt: raise ValueError('repository and ref must be non-empty')
+    }
+    if (not re["fullmatch"]("[0-9a-fA-F]{7,64}", commit)) {
+        # py-stmt: raise ValueError('commit must be a hexadecimal Git revision')
+    }
+    if (architecture != "x86_64") {
+        # py-stmt: raise ValueError('this DAK boot pipeline currently qualifies x86_64 only')
+    }
+    if ((not boot_modes) or any("(mode not in {'bios', 'uefi'} for mode in boot_modes)")) {
+        # py-stmt: raise ValueError('boot_modes must contain bios and/or uefi')
+    }
+    if (len(set(boot_modes)) != len(boot_modes)) {
+        # py-stmt: raise ValueError('boot_modes must not contain duplicates')
+    }
+    if (not artifact["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(f'boot artifact does not exist: {artifact}')
+    }
+    if (not qemu_version["strip"]()) {
+        # py-stmt: raise ValueError('qemu_version must be non-empty')
+    }
+    vary firmware := {}
+    if ("uefi" in boot_modes) {
+        if ((ovmf_code == nothing) or (ovmf_vars == nothing)) {
+            # py-stmt: raise ValueError('UEFI evidence requires both OVMF CODE and VARS files')
+        }
+        if ((not ovmf_code["is_file"]()) or (not ovmf_vars["is_file"]())) {
+            # py-stmt: raise FileNotFoundError('both OVMF CODE and VARS files must exist')
+        }
+        change firmware := {"ovmf_code": {"file": ovmf_code["name"], "sha256": sha256_file(ovmf_code)}, "ovmf_vars_template": {"file": ovmf_vars["name"], "sha256": sha256_file(ovmf_vars)}}
+    }
+    each log in logs {
+        if (not log["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'QEMU evidence log does not exist: {log}')
+        }
+        make _ := validate_serial_log(log)
+    }
+    make logged_modes := "{mode for mode in boot_modes if any((f'serial-{mode}' in log.name or f'stage1-{mode}.serial' in log.name for log in logs))}"
+    make missing_log_modes := sorted((set(boot_modes) - logged_modes))
+    if missing_log_modes {
+        # py-stmt: raise ValueError('missing serial logs for boot modes: ' + ', '.join(missing_log_modes))
+    }
+    yield {"schema": "dak.build-manifest.v1", "repository": repository, "source": {"commit": commit["lower"](), "ref": ref}, "target": {"architecture": architecture, "boot_modes": boot_modes}, "artifact": {"file": relative_name(artifact), "size_bytes": artifact["stat"]()["st_size"], "sha256": sha256_file(artifact)}, "validation": {"status": "verified_in_qemu", "success_marker": "DAK_BOOT_OK stage=1", "emulator": qemu_version["strip"](), "firmware": firmware, "serial_logs": "[{'file': relative_name(log), 'sha256': sha256_file(log)} for log in logs]"}}
+}
+
+craft write_manifest_and_checksums(manifest, artifact, logs, output, checksum_output) {
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := checksum_output["parent"]["mkdir"](true, true)
+    make payload := (json["dumps"](manifest, 2, true) + "\n")
+    make temporary_manifest := output["with_name"]((output["name"] + ".tmp"))
+    make _ := temporary_manifest["write_text"](payload, "utf-8")
+    make _ := os["replace"](temporary_manifest, output)
+    make checksum_paths := [artifact, logs]
+    make lines := "[f'{sha256_file(path)}  {path.name}' for path in checksum_paths]"
+    make temporary_checksums := checksum_output["with_name"]((checksum_output["name"] + ".tmp"))
+    make _ := temporary_checksums["write_text"](("\n"["join"](lines) + "\n"), "utf-8")
+    make _ := os["replace"](temporary_checksums, checksum_output)
+}
+
+craft parse_args(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--repo", true)
+    make _ := parser["add_argument"]("--commit", true)
+    make _ := parser["add_argument"]("--ref", true)
+    make _ := parser["add_argument"]("--architecture", "x86_64")
+    make _ := parser["add_argument"]("--boot-modes", "bios,uefi")
+    make _ := parser["add_argument"]("--artifact", Path, true)
+    make _ := parser["add_argument"]("--qemu-version", true)
+    make _ := parser["add_argument"]("--ovmf-code", Path)
+    make _ := parser["add_argument"]("--ovmf-vars", Path)
+    make _ := parser["add_argument"]("--log", Path, "append", [])
+    make _ := parser["add_argument"]("--output", Path, true)
+    make _ := parser["add_argument"]("--checksum-output", Path, true)
+    yield parser["parse_args"](argv)
+}
+
+craft main(argv) {
+    make args := parse_args(pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    # py-try
+    make modes := "[mode.strip() for mode in args.boot_modes.split(',') if mode.strip()]"
+    make manifest := build_manifest(args["repo"], args["commit"], args["ref"], args["architecture"], modes, args["artifact"], args["qemu_version"], args["ovmf_code"], args["ovmf_vars"], args["log"])
+    make _ := write_manifest_and_checksums(manifest, args["artifact"], args["log"], args["output"], args["checksum_output"])
+    # py-except (OSError, ValueError)
+    emit "boot manifest: " ++ text(error)
+    yield 1
+    emit "DAK_BUILD_MANIFEST:PASS " ++ text(args["output"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,88 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_native.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the native Reaper Studio workbench services.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from reaper.parser import parse
+# py-import: from reaper.studio_native import inspect_source, serialize_ast, source_flow_rows, source_html_document, write_source_archive
+make STARTER := "craft double(value) {\n    yield value * 2\n}\n\nmake values := [1, 2, 3, 4]\nemit values :: map(double)\n"
+# class NativeAstWorkbenchTests(unittest.TestCase)
+craft NativeAstWorkbenchTests__test_source_inspection_uses_canonical_parser_and_typechecker(self) {
+    make snapshot := inspect_source(STARTER, "main.rpr")
+    make _ := self["assertIsNone"](snapshot["error"])
+    make _ := self["assertIsNotNone"](snapshot["tree"])
+    make _ := self["assertGreater"](snapshot["node_count"], 0)
+    make _ := self["assertGreater"](snapshot["source_bytes"], 0)
+}
+
+craft NativeAstWorkbenchTests__test_ast_serialization_preserves_kinds_values_and_locations(self) {
+    make tree := parse(STARTER, "main.rpr")
+    make record := serialize_ast(tree)
+    make _ := self["assertEqual"](record["kind"], "program")
+    make _ := self["assertTrue"](record["children"])
+    make _ := self["assertIn"]("location", record)
+    make _ := self["assertIn"]("kind", record["children"][0])
+}
+
+craft NativeAstWorkbenchTests__test_ast_serialization_enforces_node_budget(self) {
+    make tree := parse(STARTER, "main.rpr")
+    make record := serialize_ast(tree, 1)
+    make _ := self["assertTrue"](record["children"])
+    make _ := self["assertEqual"](record["children"][0]["kind"], "truncated")
+}
+
+craft NativeAstWorkbenchTests__test_flow_rows_reflect_source_order_and_pipeline_operator(self) {
+    make tree := parse(STARTER, "main.rpr")
+    make rows := source_flow_rows(tree)
+    make _ := self["assertEqual"](len(rows), 3)
+    make _ := self["assertEqual"]("[row['index'] for row in rows]", [1, 2, 3])
+    make _ := self["assertEqual"](rows[(-1)]["pipelines"], 1)
+    make _ := self["assertEqual"](rows[(-1)]["pipeline_lines"], [6])
+}
+
+craft NativeAstWorkbenchTests__test_oversized_source_is_rejected_before_parsing(self) {
+    make snapshot := inspect_source((" " * 262145), "large.rpr")
+    make _ := self["assertIsNone"](snapshot["tree"])
+    make _ := self["assertIn"]("limited", snapshot["error"])
+}
+
+craft NativeAstWorkbenchTests__test_html_export_is_a_escaped_source_viewer(self) {
+    make document := source_html_document("emit \"</code><script>alert(1)</script>\"", "demo.rpr")
+    make _ := self["assertIn"]("<!doctype html>", document["lower"]())
+    make _ := self["assertIn"]("&lt;script&gt;", document)
+    make _ := self["assertNotIn"]("<script>", document)
+    make _ := self["assertIn"]("demo.rpr", document)
+}
+
+# class NativeSourceArchiveTests(unittest.TestCase)
+craft NativeSourceArchiveTests__test_archive_contains_active_unsaved_buffer_and_hash_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make active := (root / "main.rpr")
+    make _ := active["write_text"]("emit \"disk version\"\n", "utf-8")
+    make _ := (root / "notes.txt")["write_text"]("not a source file", "utf-8")
+    make destination := (root / "source.zip")
+    make result := write_source_archive(root, active, "emit \"unsaved buffer\"\n", destination)
+    make _ := self["assertEqual"](result["file_count"], 1)
+    # py-with: zipfile.ZipFile(destination)
+    make _ := self["assertEqual"](archive["read"]("main.rpr")["decode"]("utf-8"), "emit \"unsaved buffer\"\n")
+    make manifest := json["loads"](archive["read"]("reaper-studio-manifest.json"))
+    make _ := self["assertEqual"](manifest["kind"], "source-only")
+    make _ := self["assertEqual"](manifest["files"][0]["path"], "main.rpr")
+    make _ := self["assertEqual"](len(manifest["files"][0]["sha256"]), 64)
+}
+
+craft NativeSourceArchiveTests__test_archive_rejects_missing_project_and_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(ValueError)
+    make _ := write_source_archive(nothing, nothing, "", (Path(directory) / "empty.zip"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

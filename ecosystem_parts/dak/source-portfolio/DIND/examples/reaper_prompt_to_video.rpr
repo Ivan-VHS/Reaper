@@ -1,0 +1,84 @@
+# Reaper-native prompt-to-video example.
+# Replace provider/model descriptors with entries from the qualified DIND Host registry.
+# No API keys or remote credentials are stored in this project source.
+# An empty shot list requests the host's automatic storyboard stage.
+
+import "../generation/brief.rpr" as brief
+import "../generation/orchestrator.rpr" as generation
+
+make video_brief := [
+    "dind.video-brief.v1",
+    "sample-anime-001",
+    "A young courier crosses a rain-soaked neon city, discovers a hidden sky-train station and boards a train as sunrise breaks through the storm.",
+    "Unreadable lettering, watermarks, facial drift, duplicated limbs, broken anatomy, temporal flicker, inconsistent costume.",
+    "anime",
+    "text-to-video",
+    720,
+    24000,
+    1001,
+    1920,
+    1080,
+    "16:9",
+    "cinema",
+    "full",
+    2026,
+    []
+]
+
+make models := [[
+    "replace-with-qualified-video-model",
+    "replace-with-qualified-provider",
+    ["text-to-video"],
+    86400,
+    8192,
+    8192,
+    false,
+    true,
+    "qualified"
+]]
+
+make providers := [
+    [
+        "dind.provider.v1",
+        "replace-with-qualified-provider",
+        "1.0.0",
+        "https",
+        "host-managed",
+        "keychain://dind/providers/video-provider",
+        "qualified",
+        ["video.text_to_video", "video.storyboard_planning"]
+    ],
+    [
+        "dind.provider.v1",
+        "replace-with-qualified-audio-provider",
+        "1.0.0",
+        "https",
+        "host-managed",
+        "keychain://dind/providers/audio-provider",
+        "qualified",
+        ["audio.generation"]
+    ]
+]
+
+make audio_plan := ["full", true, true, true, true, "en", "stereo"]
+
+make manifest := generation.generation_host_manifest(
+    video_brief,
+    [],
+    models,
+    providers,
+    audio_plan,
+    "",
+    "sample-anime-job-001",
+    "deliveries/sample-anime-master.mp4",
+    "mp4"
+)
+
+assert(manifest[0] == "ok", "valid prompt should produce a DIND host dispatch manifest")
+assert(manifest[1]["schema"] == "dind.host_dispatch.v1", "manifest schema must be recognized by the DIND host")
+assert(manifest[1]["jobs"][1]["operation"] == "video.generate_from_prompt", "prompt must route to the video generator")
+
+emit "DIND Reaper prompt-to-video plan"
+emit "Scheduled jobs: " ++ text(len(manifest[1]["jobs"]))
+emit "Dependency policy: " ++ manifest[1]["dependency_policy"]
+emit "State: prepared; a qualified host adapter must execute the jobs and return verified evidence."

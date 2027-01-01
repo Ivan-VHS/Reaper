@@ -1,0 +1,83 @@
+# Converted from Python: tests/test_qcs.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.qcs import DIALECTS, QCSSyntaxError, parse_source, render_report
+# class QCSParserTests(unittest.TestCase)
+craft QCSParserTests__test_catalogue_has_66_unique_dialects_and_domains(self) {
+    make _ := self["assertEqual"](len(DIALECTS), 66)
+    make _ := self["assertEqual"](len("{item['name'] for item in DIALECTS}"), 66)
+    make _ := self["assertEqual"](len("{item['domain'] for item in DIALECTS}"), 66)
+    make _ := self["assertEqual"]("[item['index'] for item in DIALECTS]", list(range(1, 67)))
+}
+
+craft QCSParserTests__test_parses_ascii_frame_and_word_transfer_tokens(self) {
+    make source := "frame domain = mmio(addr = 0x40021000), invariant = bang, arch = arm64, budget = 120ns\nfunc toggle_pin(register: UInt32, bit: UInt8) {\n    register ^= 1 << bit\n    handoff(register, write_mmio(register))\n}\nend\n"
+    make result := parse_source(source)
+    make _ := self["assertEqual"](result["schema"], "oplage.qcs-contour.v2")
+    make _ := self["assertEqual"](result["summary"]["contour_count"], 1)
+    make _ := self["assertEqual"](result["contours"][0]["dialect"], "BareSwift")
+    make _ := self["assertEqual"](result["contours"][0]["attributes"]["budget"], "120ns")
+    make _ := self["assertEqual"](result["contours"][0]["transfers"][0]["operator"], "handoff")
+    make _ := self["assertEqual"](result["contours"][0]["transfers"][0]["line"], 4)
+}
+
+craft QCSParserTests__test_nested_commas_and_strings_do_not_split_attributes(self) {
+    make result := parse_source("frame domain = bus(protocol = \"axi4\", lanes = 4), invariant = tilde, owner = dma\nlet value = 1\nend\n")
+    make _ := self["assertEqual"](result["contours"][0]["domain"], "bus")
+    make _ := self["assertEqual"](result["contours"][0]["attributes"]["domain"], "bus(protocol = \"axi4\", lanes = 4)")
+}
+
+craft QCSParserTests__test_multiple_frames_and_borrow_release_are_counted(self) {
+    make result := parse_source("frame domain = arena, invariant = question\nlet page = allocate()\nborrow_release(page, pool.release)\nend\nframe domain = simd(width = 128), invariant = bang\nlet sum = add(a, b)\nend\n")
+    make _ := self["assertEqual"](result["summary"]["contour_count"], 2)
+    make _ := self["assertEqual"](result["summary"]["transfer_count"], 1)
+    make _ := self["assertEqual"](result["contours"][0]["transfers"][0]["kind"], "borrow-release")
+}
+
+craft QCSParserTests__test_rejects_unknown_domain_and_bad_invariant(self) {
+    # py-with: self.assertRaisesRegex(QCSSyntaxError, 'unknown domain')
+    make _ := parse_source("frame domain = quantumCPU, invariant = bang\nx\nend")
+    # py-with: self.assertRaisesRegex(QCSSyntaxError, 'invariant must')
+    make _ := parse_source("frame domain = mmio, invariant = yes\nx\nend")
+}
+
+craft QCSParserTests__test_rejects_duplicate_missing_and_invalid_attributes(self) {
+    each _item in [["domain = mmio, domain = heap, invariant = bang", "duplicate attribute"], ["domain = mmio", "invariant must"], ["domain = mmio, invariant = bang, budget = soon", "budget must"]] {
+        # py-with: self.subTest(header=header), self.assertRaisesRegex(QCSSyntaxError, message)
+        make _ := parse_source("frame " ++ text(header) ++ "\nx\nend")
+    }
+}
+
+craft QCSParserTests__test_rejects_malformed_frame_boundaries(self) {
+    make invalid := ["end", "frame domain = mmio, invariant = bang\nx", "frame domain = mmio, invariant = bang\nframe domain = heap, invariant = question\nx\nend", "outside text\nframe domain = mmio, invariant = bang\nx\nend", "frame domain = mmio, invariant = bang\nend", "|~ domain:mmio, invariant:! ~|\nx\n|~ end ~|"]
+    each source in invalid {
+        # py-with: self.subTest(source=source), self.assertRaises(QCSSyntaxError)
+        make _ := parse_source(source)
+    }
+}
+
+craft QCSParserTests__test_rejects_non_ascii_syntax_but_allows_utf8_text(self) {
+    # py-with: self.assertRaisesRegex(QCSSyntaxError, 'non-ASCII source syntax')
+    make _ := parse_source("frame domain = café, invariant = bang\nx\nend")
+    make result := parse_source("frame domain = mmio, invariant = bang\nlet label = \"Привіт λ\"\n // comment λ\nend\n")
+    make _ := self["assertEqual"](result["summary"]["contour_count"], 1)
+}
+
+craft QCSParserTests__test_report_is_compact_and_explicit_about_scope(self) {
+    make result := parse_source("frame domain = trng, invariant = tilde\nlet sample = read()\nend")
+    make report := render_report(result)
+    make _ := self["assertIn"]("QCS validation: PASS", report)
+    make _ := self["assertIn"]("RandSwift", report)
+    make _ := self["assertIn"]("no compilation", report)
+}
+
+craft QCSParserTests__test_source_size_is_bounded(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'exceeds')
+    make _ := parse_source(("x" * 1048577))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

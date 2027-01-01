@@ -1,0 +1,274 @@
+# Converted from Python: integrated/Reaper/reaper/os_toolchain.py
+# Target language: Reaper (.rpr)
+
+# Freestanding build driver for Reaper OS projects.
+#
+# This driver compiles native C and assembly system modules. It deliberately
+# does not claim to compile general .rpr programs to machine code yet.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import shlex
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Sequence
+make PROJECT_SCHEMA := "reaper.os-project/v1"
+make TARGETS := {"x86_64-unknown-none-elf": {"architecture": "x86_64", "format": "elf", "compile_flags": ["-mno-red-zone"]}, "aarch64-unknown-none-elf": {"architecture": "aarch64", "format": "elf", "compile_flags": []}, "riscv64-unknown-none-elf": {"architecture": "riscv64", "format": "elf", "compile_flags": []}}
+make _ALLOWED_KEYS := ["schema", "name", "target", "format", "entry", "output", "sources", "include_dirs", "linker_script", "compiler", "linker", "optimization", "compile_flags", "link_flags"]
+# class ProjectError(ValueError)
+# A project manifest is incomplete or internally inconsistent.
+# class OsProject
+# py-ann: manifest: Path
+# py-ann: name: str
+# py-ann: target: str
+# py-ann: output_format: str
+# py-ann: entry: str
+# py-ann: output: Path
+# py-ann: sources: tuple[Path, ...]
+# py-ann: include_dirs: tuple[Path, ...]
+# py-ann: linker_script: Path
+# py-ann: compiler: str
+# py-ann: linker: str
+# py-ann: optimization: str
+# py-ann: compile_flags: tuple[str, ...]
+# py-ann: link_flags: tuple[str, ...]
+craft _resolve(base, value, field) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise ProjectError(f'{field} must be a non-empty path')
+    }
+    yield (base / value)["resolve"]()
+}
+
+craft _string_list(data, key) {
+    make value := data["get"](key, [])
+    if ((not isinstance(value, list)) or (required and (not value))) {
+        make suffix := pick(required, " and must not be empty", "")
+        # py-stmt: raise ProjectError(f'{key} must be a JSON array of strings{suffix}')
+    }
+    if any("(not isinstance(item, str) or not item.strip() or '\\x00' in item for item in value)") {
+        # py-stmt: raise ProjectError(f'{key} entries must be non-empty strings without NUL bytes')
+    }
+    yield tuple(value)
+}
+
+craft load_project(manifest) {
+    make path := Path(manifest)["expanduser"]()["resolve"]()
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise ProjectError(f'cannot read project manifest {path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ProjectError(f'invalid JSON in {path}:{error.lineno}:{error.colno}: {error.msg}') from error
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ProjectError('project manifest must contain a JSON object')
+    }
+    make unknown := sorted((set(data) - _ALLOWED_KEYS))
+    if unknown {
+        # py-stmt: raise ProjectError(f"unknown project field(s): {', '.join(unknown)}")
+    }
+    if (data["get"]("schema") != PROJECT_SCHEMA) {
+        # py-stmt: raise ProjectError(f'schema must be {PROJECT_SCHEMA!r}')
+    }
+    make target := data["get"]("target")
+    if ((not isinstance(target, str)) or (not (target in TARGETS))) {
+        make available := ", "["join"](TARGETS)
+        # py-stmt: raise ProjectError(f'unsupported target {target!r}; supported targets: {available}')
+    }
+    make output_format := data["get"]("format", TARGETS[target]["format"])
+    if (output_format != TARGETS[target]["format"]) {
+        # py-stmt: raise ProjectError(f"target {target!r} currently supports {TARGETS[target]['format']!r}, not {output_format!r}")
+    }
+    make entry := data["get"]("entry", "_start")
+    if ((not isinstance(entry, str)) or (not entry) or any("(char.isspace() for char in entry)")) {
+        # py-stmt: raise ProjectError('entry must be a non-empty symbol name without whitespace')
+    }
+    make name := data["get"]("name", path["parent"]["name"])
+    if ((not isinstance(name, str)) or (not name["strip"]())) {
+        # py-stmt: raise ProjectError('name must be a non-empty string')
+    }
+    make raw_sources := _string_list(data, "sources", true)
+    make sources := tuple("(_resolve(path.parent, item, 'sources') for item in raw_sources)")
+    each source in sources {
+        if (not (source["suffix"] in [".c", ".s", ".S"])) {
+            # py-stmt: raise ProjectError(f'unsupported source type {source.suffix!r}: {source.name}')
+        }
+    }
+    make raw_includes := _string_list(data, "include_dirs")
+    make include_dirs := tuple("(_resolve(path.parent, item, 'include_dirs') for item in raw_includes)")
+    make linker_script_value := data["get"]("linker_script")
+    make linker_script := _resolve(path["parent"], linker_script_value, "linker_script")
+    make output_value := data["get"]("output", "build/kernel.elf")
+    make output := _resolve(path["parent"], output_value, "output")
+    make compiler := data["get"]("compiler", "clang")
+    make linker := data["get"]("linker", "lld")
+    make optimization := data["get"]("optimization", "2")
+    if ((not isinstance(compiler, str)) or (not compiler["strip"]())) {
+        # py-stmt: raise ProjectError('compiler must be a non-empty executable name')
+    }
+    if ((not isinstance(linker, str)) or (linker != "lld")) {
+        # py-stmt: raise ProjectError("linker must be 'lld'; other linker drivers are not wired yet")
+    }
+    if ((not isinstance(optimization, str)) or (not (optimization in ["0", "1", "2", "3", "s", "z"]))) {
+        # py-stmt: raise ProjectError('optimization must be one of: 0, 1, 2, 3, s, z')
+    }
+    make compile_flags := _string_list(data, "compile_flags")
+    make link_flags := _string_list(data, "link_flags")
+    yield OsProject(path, name, target, output_format, entry, output, sources, include_dirs, linker_script, compiler, linker, optimization, compile_flags, link_flags)
+}
+
+craft validate_project_files(project) {
+    make missing := "[path for path in (*project.sources, project.linker_script, *project.include_dirs) if not path.exists()]"
+    if missing {
+        make rendered := "\n  "["join"]("(str(path) for path in missing)")
+        # py-stmt: raise ProjectError(f'project file(s) not found:\n  {rendered}')
+    }
+    if (not project["linker_script"]["is_file"]()) {
+        # py-stmt: raise ProjectError(f'linker_script is not a file: {project.linker_script}')
+    }
+    each source in project["sources"] {
+        if (not source["is_file"]()) {
+            # py-stmt: raise ProjectError(f'source is not a file: {source}')
+        }
+    }
+    each include_dir in project["include_dirs"] {
+        if (not include_dir["is_dir"]()) {
+            # py-stmt: raise ProjectError(f'include_dirs entry is not a directory: {include_dir}')
+        }
+    }
+}
+
+craft resolve_tool(name) {
+    make candidate := Path(name)["expanduser"]()
+    if ((candidate["parent"] != Path(".")) or candidate["is_absolute"]()) {
+        yield pick(candidate["is_file"](), str(candidate["resolve"]()), nothing)
+    }
+    yield shutil["which"](name)
+}
+
+craft build_plan(project) {
+    make target := TARGETS[project["target"]]
+    make compiler := (resolve_tool(project["compiler"]) or project["compiler"])
+    make build_dir := project["output"]["parent"]
+    make commands := []
+    make objects := []
+    each _item in enumerate(project["sources"]) {
+        make object_path := (build_dir / text(index) ++ "-" ++ text(source["stem"]) ++ ".o")
+        make _ := objects["append"](object_path)
+        make command := [compiler, "--target=" ++ text(project["target"]), "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fno-pie", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-O" ++ text(project["optimization"]), target["compile_flags"]]
+        if (source["suffix"] == ".c") {
+            make _ := command["extend"](["-std=c17", "-Wall", "-Wextra", "-Wpedantic"])
+        } else {
+            make _ := command["extend"](["-x", "assembler-with-cpp"])
+        }
+        each include_dir in project["include_dirs"] {
+            make _ := command["extend"](["-I", str(include_dir)])
+        }
+        make _ := command["extend"](project["compile_flags"])
+        make _ := command["extend"](["-c", str(source), "-o", str(object_path)])
+        make _ := commands["append"](command)
+    }
+    make link_command := [compiler, "--target=" ++ text(project["target"]), "-fuse-ld=lld", "-nostdlib", "-static", "-Wl,-T," ++ text(project["linker_script"]), "-Wl,-e," ++ text(project["entry"]), "-Wl,--build-id=none", project["link_flags"], "(str(item) for item in objects)", "-o", str(project["output"])]
+    make _ := commands["append"](link_command)
+    yield commands
+}
+
+craft _print_command(command) {
+    emit ("$ " + shlex["join"](command))
+}
+
+craft build_project(project) {
+    make _ := validate_project_files(project)
+    make commands := build_plan(project)
+    if dry_run {
+        each command in commands {
+            make _ := _print_command(command)
+        }
+        yield 0
+    }
+    make compiler := resolve_tool(project["compiler"])
+    make linker := shutil["which"]("ld.lld")
+    if (compiler == nothing) {
+        emit "reaper os: compiler not found: " ++ text(project["compiler"])
+        yield 127
+    }
+    if (linker == nothing) {
+        emit "reaper os: LLVM lld not found (expected ld.lld on PATH)"
+        yield 127
+    }
+    make _ := project["output"]["parent"]["mkdir"](true, true)
+    each command in commands {
+        make _ := _print_command(command)
+        # py-try
+        make completed := subprocess["run"](command, false)
+        # py-except OSError
+        emit "reaper os: could not start " ++ text(command[0]) ++ ": " ++ text(error)
+        yield 127
+        if (completed["returncode"] != 0) {
+            emit "reaper os: command failed with exit code " ++ text(completed["returncode"])
+            yield completed["returncode"]
+        }
+    }
+    emit "Reaper OS: built " ++ text(project["output"]) ++ " (" ++ text(project["target"]) ++ ", " ++ text(project["output_format"]) ++ ")"
+    yield 0
+}
+
+craft doctor() {
+    make tools := [["clang", "clang"], ["LLVM linker", "ld.lld"]]
+    vary missing := false
+    each _item in tools {
+        make path := shutil["which"](executable)
+        make status := pick(path, path, "not found")
+        emit text(label) ++ " " ++ text(status)
+        # py-aug: missing |= path is None
+    }
+    emit "Supported targets:"
+    each _item in TARGETS["items"]() {
+        emit "  " ++ text(target) ++ " (" ++ text(details["format"]) ++ ")"
+    }
+    yield pick(missing, 1, 0)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper os", "Build freestanding native system modules for Reaper OS projects.")
+    make commands := parser["add_subparsers"]("command", true)
+    make check := commands["add_parser"]("check", "validate a project manifest and its files")
+    make _ := check["add_argument"]("manifest", "?", "reaper-os.json")
+    make build := commands["add_parser"]("build", "compile and link a freestanding ELF image")
+    make _ := build["add_argument"]("manifest", "?", "reaper-os.json")
+    make _ := build["add_argument"]("--dry-run", "store_true", "print the build plan without running tools")
+    make _ := commands["add_parser"]("doctor", "check the installed cross-toolchain")
+    make _ := commands["add_parser"]("targets", "list supported freestanding targets")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    if (args["command"] == "doctor") {
+        yield doctor()
+    }
+    if (args["command"] == "targets") {
+        each target in TARGETS {
+            emit target
+        }
+        yield 0
+    }
+    # py-try
+    make project := load_project(args["manifest"])
+    make _ := validate_project_files(project)
+    # py-except ProjectError
+    emit "reaper os: " ++ text(error)
+    yield 2
+    if (args["command"] == "check") {
+        emit "Reaper OS project OK: " ++ text(project["name"]) ++ " (" ++ text(project["target"]) ++ ", entry=" ++ text(project["entry"]) ++ ", " ++ text(len(project["sources"])) ++ " source(s))"
+        yield 0
+    }
+    yield build_project(project, args["dry_run"])
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

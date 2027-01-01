@@ -1,0 +1,133 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/continuity-panel.js
+# Target language: Reaper (.rpr)
+
+make DEFAULT_API_BASE := "http://127.0.0.1:8765"
+make sessions := new WeakMap()
+
+craft normalizeLocalApiBase(value) {
+  # js: let url;
+  # js: try {
+    # js: url = new URL(value);
+  # js: } catch {
+    # js: throw new Error("Введите корректный URL локального DAK API.");
+  }
+  # js: if (url.protocol !== "http:" ||
+      # js: !["127.0.0.1", "localhost"].includes(url.hostname) ||
+      # js: url.username || url.password || url.search || url.hash ||
+      # js: (url.pathname !== "/" && url.pathname !== "")) {
+    # js: throw new Error("Разрешён только локальный HTTP endpoint 127.0.0.1 или localhost.");
+  }
+  # js: if (!url.port) throw new Error("Укажите явный порт локального API.");
+  yield url.origin
+}
+
+craft renderJson(target, value) {
+  # js: target.textContent = JSON.stringify(value, null, 2);
+}
+
+craft continuityPanelMarkup() {
+  yield `
+    # js: <div class="continuity-panel">
+      # js: <p class="window-kicker">LCO · CRYSTALLINE PACT · DIGITAL NECROPOLIS</p>
+      # js: <h2 class="window-heading">Центр наблюдений и цифрового наследия</h2>
+      # js: <p class="window-copy">Read-only панель к локальному DAK API. Она показывает environmental observations, SASV summaries и межрепозиторные evidence receipts. Панель не управляет датчиками, архивами, моделями или оборудованием.</p>
+      # js: <div class="setting-block">
+        # js: <label for="continuity-api-base"><strong>Локальный API</strong></label>
+        # js: <input id="continuity-api-base" class="text-input" type="url" data-continuity-api-base value="${DEFAULT_API_BASE}" autocomplete="url" spellcheck="false">
+        # js: <label for="continuity-api-token"><strong>Bearer token</strong></label>
+        # js: <input id="continuity-api-token" class="text-input" type="password" data-continuity-api-token autocomplete="off" spellcheck="false" placeholder="Вставьте локальный API token">
+        # js: <p class="window-copy">Токен хранится только в памяти открытого окна. Он не записывается в localStorage, IndexedDB, URL или журнал запросов.</p>
+        # js: <div class="approval-actions">
+          # js: <button class="action-button" type="button" data-continuity-action="summary">Проверить связь и сводку</button>
+          # js: <button class="subtle-button" type="button" data-continuity-action="observations">Наблюдения</button>
+          # js: <button class="subtle-button" type="button" data-continuity-action="evidence">Evidence feed</button>
+        # js: </div>
+      # js: </div>
+      # js: <p class="intent-status" data-continuity-status role="status" aria-live="polite">API не подключён.</p>
+      # js: <pre class="inspection-report" data-continuity-output aria-label="Результат чтения DAK API">Нет данных.</pre>
+      # js: <div class="system-notice warning"><span class="notice-dot"></span><span>Для браузерного подключения запустите backend с точным локальным --cors-origin, совпадающим с адресом MORA. Данные gateway отмечены как producer_asserted_unverified, пока подписи и CI-attestations не проверены.</span></div>
+    # js: </div>`;
+}
+
+craft initializeContinuityPanel(owner) {
+  make state := { busy: false }
+  # js: sessions.set(owner, state);
+  make endpoint := owner.querySelector("[data-continuity-api-base]")
+  make token := owner.querySelector("[data-continuity-api-token]")
+  make status := owner.querySelector("[data-continuity-status]")
+  make output := owner.querySelector("[data-continuity-output]")
+  make buttons := [...owner.querySelectorAll("[data-continuity-action]")]
+
+  craft setStatus(message, kind) {
+    # js: status.textContent = message;
+    # js: status.dataset.status = kind;
+  }
+
+  craft request(path) {
+    make base := normalizeLocalApiBase(endpoint.value.trim())
+    make bearer := token.value
+    # js: if (bearer.length < 32) throw new Error("Bearer token должен содержать не менее 32 символов.");
+    make response := await fetch(base + path, {
+      # js: method: "GET",
+      # js: mode: "cors",
+      # js: credentials: "omit",
+      # js: cache: "no-store",
+      # js: redirect: "error",
+      # js: headers: { Authorization: "Bearer " + bearer, Accept: "application/json" }
+    # js: });
+    make type := response.headers.get("content-type") || ""
+    # js: if (!type.includes("application/json")) throw new Error("Локальный API вернул неожиданный формат.");
+    make body := await response.json()
+    # js: if (!response.ok) {
+      make detail := typeof body.detail === "string" ? body.detail : body.error || "request_failed"
+      # js: throw new Error("HTTP " + response.status + ": " + detail);
+    }
+    yield body
+  }
+
+  craft load(action) {
+    # js: if (state.busy) return;
+    # js: state.busy = true;
+    # js: buttons.forEach((button) => { button.disabled = true; });
+    # js: setStatus("Запрос к локальному DAK API…", "pending");
+    # js: output.textContent = "Загрузка…";
+    # js: try {
+      # js: let result;
+      # js: if (action === "summary") {
+        # js: const [health, summary] = await Promise.all([
+          # js: fetch(normalizeLocalApiBase(endpoint.value.trim()) + "/health", {
+            # js: method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error"
+          # js: }).then(async (response) => {
+            # js: if (!response.ok) throw new Error("Health check failed: HTTP " + response.status);
+            yield response.json()
+          # js: }),
+          # js: request("/v1/lco/summary")
+        # js: ]);
+        # js: result = { health, lco: summary };
+      # js: } else if (action === "observations") {
+        # js: result = await request("/v1/lco/observations?limit=100");
+      # js: } else if (action === "evidence") {
+        # js: result = await request("/v1/ecosystem/evidence?limit=100");
+      # js: } else {
+        # js: throw new Error("Неизвестное действие панели.");
+      }
+      # js: renderJson(output, result);
+      # js: setStatus("Данные получены. Режим чтения; команды устройствам не отправлялись.", "success");
+    # js: } catch (error) {
+      # js: output.textContent = error instanceof Error ? error.message : "Не удалось прочитать локальный API.";
+      # js: setStatus("Нет подтверждённого соединения.", "error");
+    # js: } finally {
+      # js: state.busy = false;
+      # js: buttons.forEach((button) => { button.disabled = false; });
+    }
+  }
+
+  # js: buttons.forEach((button) => {
+    # js: button.addEventListener("click", () => load(button.dataset.continuityAction));
+  # js: });
+  yield () => {
+    # js: state.busy = true;
+    # js: token.value = "";
+    # js: sessions.delete(owner);
+  }
+}

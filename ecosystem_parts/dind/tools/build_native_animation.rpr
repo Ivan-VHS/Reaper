@@ -1,0 +1,233 @@
+# Converted from Python: tools/build_native_animation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ast
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_SOURCE := ((ROOT / "native_gui") / "animation_panel_data.rpr")
+make DEFAULT_OUTPUT := (((ROOT / "build") / "generated") / "animation_controls.generated.h")
+# class AnimationCatalogError(ValueError)
+# pass
+craft parse_data_only_rpr(source, filename) {
+    # Parse only immutable top-level Reaper list literals; never execute source.
+    make normalized := re["sub"]("(?m)^\\s*make\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*:=", "\\1 =", source)
+    # py-try
+    make tree := ast["parse"](normalized, filename, "exec")
+    # py-except SyntaxError
+    # py-stmt: raise AnimationCatalogError(f'invalid data-only Reaper source: {exc}') from exc
+    make declarations := {}
+    each statement in tree["body"] {
+        if ((not isinstance(statement, ast["Assign"])) or (len(statement["targets"]) != 1)) {
+            # py-stmt: raise AnimationCatalogError('only top-level immutable make list declarations are accepted')
+        }
+        make target := statement["targets"][0]
+        if ((not isinstance(target, ast["Name"])) or (not target["id"]["isidentifier"]())) {
+            # py-stmt: raise AnimationCatalogError('Reaper declaration names must be simple identifiers')
+        }
+        if (target["id"] in declarations) {
+            # py-stmt: raise AnimationCatalogError(f'duplicate Reaper declaration: {target.id}')
+        }
+        # py-try
+        make value := ast["literal_eval"](statement["value"])
+        # py-except (ValueError, TypeError, SyntaxError)
+        # py-stmt: raise AnimationCatalogError(f'declaration {target.id} is not a literal value') from exc
+        if (not isinstance(value, list)) {
+            # py-stmt: raise AnimationCatalogError(f'declaration {target.id} must be a list literal')
+        }
+        # py-assign: declarations[target.id] = value
+        vary _tmp_assign := value
+    }
+    yield declarations
+}
+
+craft load_catalog(source_path) {
+    # py-try
+    make source := source_path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise AnimationCatalogError(f'cannot read animation catalogue: {exc}') from exc
+    make declarations := parse_data_only_rpr(source, str(source_path))
+    make groups := declarations["get"]("groups")
+    make controls := declarations["get"]("controls")
+    make menus := declarations["get"]("menus")
+    if ((not isinstance(groups, list)) or (len(groups) != 5)) {
+        # py-stmt: raise AnimationCatalogError('groups must define the five animation rings')
+    }
+    if ((not isinstance(controls, list)) or (len(controls) != 50)) {
+        # py-stmt: raise AnimationCatalogError('controls must contain exactly 50 entries')
+    }
+    if ((not isinstance(menus, list)) or (len(menus) != 10)) {
+        # py-stmt: raise AnimationCatalogError('menus must define exactly ten primary controls')
+    }
+    make expected_counts := "{group[0]: group[1] for group in groups if isinstance(group, list) and len(group) == 2}"
+    if (len(expected_counts) != 5) {
+        # py-stmt: raise AnimationCatalogError('each group must have a unique name and count')
+    }
+    make seen_names := set()
+    make seen_actions := set()
+    make seen_shortcuts := set()
+    make group_counts := "{name: 0 for name in expected_counts}"
+    each _item in enumerate(controls, 1) {
+        if ((not isinstance(row, list)) or (len(row) != 10)) {
+            # py-stmt: raise AnimationCatalogError(f'control {expected_id} must have ten fields')
+        }
+        # py-assign: order, name, group, caption, action, shortcut, tooltip, state, repeat_ms, capability = row
+        vary _tmp_assign := row
+        make order := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make group := _tmp_assign[2]
+        make caption := _tmp_assign[3]
+        make action := _tmp_assign[4]
+        make shortcut := _tmp_assign[5]
+        make tooltip := _tmp_assign[6]
+        make state := _tmp_assign[7]
+        make repeat_ms := _tmp_assign[8]
+        make capability := _tmp_assign[9]
+        if (order != expected_id) {
+            # py-stmt: raise AnimationCatalogError(f'control order must be contiguous at {expected_id}')
+        }
+        if (not all("(isinstance(value, str) and value.strip() for value in (name, group, caption, action, shortcut, tooltip, state, capability))")) {
+            # py-stmt: raise AnimationCatalogError(f'control {expected_id} contains an empty text field')
+        }
+        if (not (group in expected_counts)) {
+            # py-stmt: raise AnimationCatalogError(f'control {name} references unknown group {group}')
+        }
+        if (isinstance(repeat_ms, bool) or (not isinstance(repeat_ms, int)) or (not ((0 <= repeat_ms) and (repeat_ms <= 1000)))) {
+            # py-stmt: raise AnimationCatalogError(f'control {name} has an invalid repeat delay')
+        }
+        if ((name in seen_names) or (action in seen_actions) or (shortcut in seen_shortcuts)) {
+            # py-stmt: raise AnimationCatalogError(f'duplicate control name, action or shortcut at {name}')
+        }
+        make _ := seen_names["add"](name)
+        make _ := seen_actions["add"](action)
+        make _ := seen_shortcuts["add"](shortcut)
+        # py-aug: group_counts[group] += 1
+    }
+    if (group_counts != expected_counts) {
+        # py-stmt: raise AnimationCatalogError(f'group counts do not match: {group_counts!r}')
+    }
+    make mapped_actions := []
+    make menu_ids := set()
+    make control_actions := "{row[4] for row in controls}"
+    each _item in enumerate(menus, 1) {
+        if ((not isinstance(menu, list)) or (len(menu) != 4)) {
+            # py-stmt: raise AnimationCatalogError(f'menu {menu_index} must have four fields')
+        }
+        # py-assign: menu_id, title, tooltip, action_ids = menu
+        vary _tmp_assign := menu
+        make menu_id := _tmp_assign[0]
+        make title := _tmp_assign[1]
+        make tooltip := _tmp_assign[2]
+        make action_ids := _tmp_assign[3]
+        if (not all("(isinstance(value, str) and value.strip() for value in (menu_id, title, tooltip))")) {
+            # py-stmt: raise AnimationCatalogError(f'menu {menu_index} contains an empty label or action ID')
+        }
+        if ((menu_id in menu_ids) or (not isinstance(action_ids, list)) or (not action_ids)) {
+            # py-stmt: raise AnimationCatalogError(f'menu {menu_index} is duplicated or empty')
+        }
+        make _ := menu_ids["add"](menu_id)
+        each action_id in action_ids {
+            if (not (action_id in control_actions)) {
+                # py-stmt: raise AnimationCatalogError(f'menu {title} references unknown command {action_id}')
+            }
+            make _ := mapped_actions["append"](action_id)
+        }
+    }
+    if ((len(mapped_actions) != 50) or (set(mapped_actions) != control_actions) or (len(set(mapped_actions)) != 50)) {
+        # py-stmt: raise AnimationCatalogError('the ten menus must route every one of the 50 actions exactly once')
+    }
+    yield [groups, controls, menus]
+}
+
+craft c_string(value) {
+    make encoded := value["encode"]("utf-8")
+    make pieces := ["\""]
+    each byte in encoded {
+        if (byte == 34) {
+            make _ := pieces["append"]("\\\"")
+        } else {
+            if (byte == 92) {
+                make _ := pieces["append"]("\\\\")
+            } else {
+                if ((32 <= byte) and (byte <= 126)) {
+                    make _ := pieces["append"](chr(byte))
+                } else {
+                    make _ := pieces["append"]("\\" ++ text(byte))
+                }
+            }
+        }
+    }
+    make _ := pieces["append"]("\"")
+    yield ""["join"](pieces)
+}
+
+craft render_header(groups, controls, menus) {
+    make group_indices := "{group[0]: index for index, group in enumerate(groups)}"
+    make lines := ["/* Generated from native_gui/animation_panel_data.rpr. Do not edit. */", "#ifndef DIND_ANIMATION_CONTROLS_GENERATED_H", "#define DIND_ANIMATION_CONTROLS_GENERATED_H", "", "#include <stddef.h>", "#include <stdint.h>", "", "typedef struct {", "    uint32_t id;", "    uint32_t group_index;", "    const char *name;", "    const char *caption;", "    const char *action_id;", "    const char *shortcut;", "    const char *tooltip;", "    uint32_t repeat_delay_ms;", "    const char *host_capability;", "} DindAnimationControl;", "", "#define DIND_ANIMATION_GROUP_COUNT " ++ text(len(groups)) ++ "u", "static const char *const DIND_ANIMATION_GROUPS[DIND_ANIMATION_GROUP_COUNT] = {"]
+    make _ := lines["extend"]("(f'    {c_string(group[0])},' for group in groups)")
+    make _ := lines["extend"](["};", "", "#define DIND_ANIMATION_CONTROL_COUNT " ++ text(len(controls)) ++ "u", "static const DindAnimationControl DIND_ANIMATION_CONTROLS[DIND_ANIMATION_CONTROL_COUNT] = {"])
+    each row in controls {
+        # py-assign: control_id, name, group, caption, action, shortcut, tooltip, state_binding, repeat_ms, capability = row
+        vary _tmp_assign := row
+        make control_id := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make group := _tmp_assign[2]
+        make caption := _tmp_assign[3]
+        make action := _tmp_assign[4]
+        make shortcut := _tmp_assign[5]
+        make tooltip := _tmp_assign[6]
+        make state_binding := _tmp_assign[7]
+        make repeat_ms := _tmp_assign[8]
+        make capability := _tmp_assign[9]
+        # py-stmt: del state_binding
+        make _ := lines["append"]("    {" ++ text(control_id) ++ "u, " ++ text(group_indices[group]) ++ "u, " ++ text(c_string(name)) ++ ", " ++ text(c_string(caption)) ++ ", " ++ text(c_string(action)) ++ ", " ++ text(c_string(shortcut)) ++ ", " ++ text(c_string(tooltip)) ++ ", " ++ text(repeat_ms) ++ "u, " ++ text(c_string(capability)) ++ "},")
+    }
+    make _ := lines["extend"](["};", "", "typedef struct {", "    const char *action_id;", "    const char *title;", "    const char *tooltip;", "    uint32_t action_count;", "    const char *const *actions;", "} DindAnimationMenu;", ""])
+    each _item in enumerate(menus) {
+        make _ := lines["append"]("static const char *const DIND_ANIMATION_MENU_ACTIONS_" ++ text(index) ++ "[" ++ text(len(menu[3])) ++ "u] = {")
+        make _ := lines["extend"]("(f'    {c_string(action_id)},' for action_id in menu[3])")
+        make _ := lines["append"]("};")
+    }
+    make _ := lines["extend"](["", "#define DIND_ANIMATION_MENU_COUNT " ++ text(len(menus)) ++ "u", "static const DindAnimationMenu DIND_ANIMATION_MENUS[DIND_ANIMATION_MENU_COUNT] = {"])
+    each _item in enumerate(menus) {
+        make _ := lines["append"]("    {" ++ text(c_string(action_id)) ++ ", " ++ text(c_string(title)) ++ ", " ++ text(c_string(tooltip)) ++ ", " ++ text(len(actions)) ++ "u, DIND_ANIMATION_MENU_ACTIONS_" ++ text(index) ++ "},")
+    }
+    make _ := lines["extend"](["};", "", "#endif /* DIND_ANIMATION_CONTROLS_GENERATED_H */", ""])
+    yield "\n"["join"](lines)
+}
+
+craft build_header(source_path) {
+    # py-assign: groups, controls, menus = load_catalog(source_path)
+    vary _tmp_assign := load_catalog(source_path)
+    make groups := _tmp_assign[0]
+    make controls := _tmp_assign[1]
+    make menus := _tmp_assign[2]
+    yield render_header(groups, controls, menus)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Generate the native C animation control table from Reaper .rpr data")
+    make _ := parser["add_argument"]("--source", Path, DEFAULT_SOURCE)
+    make _ := parser["add_argument"]("--output", Path, DEFAULT_OUTPUT)
+    make _ := parser["add_argument"]("--check", "store_true", "validate the Reaper data source without writing a header")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make generated := build_header(args["source"])
+    if args["check"] {
+        emit "DIND animation catalogue: 50 commands, ten native menus, unique routes — PASS"
+        yield 0
+    }
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make _ := args["output"]["write_text"](generated, "utf-8", "\n")
+    # py-except (AnimationCatalogError, OSError, ValueError)
+    make _ := parser["exit"](2, "build-native-animation: " ++ text(exc) ++ "\n")
+    emit "Generated " ++ text(args["output"]) ++ " from " ++ text(args["source"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

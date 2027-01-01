@@ -1,0 +1,114 @@
+# Converted from Python: integrated/Reaper/tests/test_environment_modifier_plus.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class EnvironmentModifierPlusTests(unittest.TestCase)
+# @classmethod
+craft EnvironmentModifierPlusTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'environment_modifier_plus.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "environment_modifier_plus.rpr")["resolve"]()
+    # py-assign: cls.limits = '[1000000, 256, 100000, 1000000, 67108864, 64]'
+    change _tmp_assign := "[1000000, 256, 100000, 1000000, 67108864, 64]"
+}
+
+craft EnvironmentModifierPlusTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as envplus\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft EnvironmentModifierPlusTests__test_default_state_is_valid_and_minimal(self) {
+    make _ := self["assertEqual"](self["run_expression"]("envplus[\"environment_modifier_validate_state\"](envplus[\"environment_modifier_default_state\"]())"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("envplus[\"environment_modifier_status\"](envplus[\"environment_modifier_default_state\"](), envplus[\"environment_modifier_new_task\"](\"noop\", [\"cap.console.emit\"], \"reference-runtime\", [], [1000000, 256, 100000, 1000000, 67108864, 64], \"no change\"))"), ["ready"])
+}
+
+craft EnvironmentModifierPlusTests__test_missing_capability_requires_approval(self) {
+    make expression := (("envplus[\"environment_modifier_build_plan\"](envplus[\"environment_modifier_default_state\"](), envplus[\"environment_modifier_new_task\"](\"read\", [\"cap.filesystem.read\"], \"reference-runtime\", [], " + self["limits"]) + ", \"read-only task\"), envplus[\"environment_modifier_default_approval\"]())[4]")
+    make _ := self["assertEqual"](self["run_expression"](expression), ["approval_required"])
+}
+
+craft EnvironmentModifierPlusTests__test_approved_capability_can_be_previewed_verified_and_rolled_back(self) {
+    make expression := (((("make state := envplus[\"environment_modifier_default_state\"]()\nmake task := envplus[\"environment_modifier_new_task\"](\"read\", [\"cap.filesystem.read\"], \"reference-runtime\", [], " + self["limits"]) + ", \"read-only task\")\nmake approval := [[\"cap.filesystem.read\"], [], ") + self["limits"]) + ", [\"allow-capability-grants\"], \"host-review\"]\nmake plan := envplus[\"environment_modifier_build_plan\"](state, task, approval)\nmake preview := envplus[\"environment_modifier_preview\"](state, plan)\nemit plan[4]\nemit envplus[\"environment_modifier_verify\"](preview[0], task)[0]\nemit envplus[\"environment_modifier_rollback\"](preview[0], plan)[2][0]")
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := (("import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as envplus\n" + expression) + "\n")
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    make _ := self["assertEqual"](output, ["ready", "true", "cap.console.emit"])
+}
+
+craft EnvironmentModifierPlusTests__test_physical_device_is_never_a_generic_grant(self) {
+    make expression := (("envplus[\"environment_modifier_validate_task\"](envplus[\"environment_modifier_new_task\"](\"device\", [\"cap.device.physical\"], \"reference-runtime\", [], " + self["limits"]) + ", \"physical access\"))")
+    make _ := self["assertEqual"](self["run_expression"](expression), ["false"])
+}
+
+craft EnvironmentModifierPlusTests__test_planned_feature_blocks_the_task(self) {
+    make expression := (("envplus[\"environment_modifier_build_plan\"](envplus[\"environment_modifier_default_state\"](), envplus[\"environment_modifier_new_task\"](\"elf\", [], \"reference-runtime\", [\"feature.native.elf64\"], " + self["limits"]) + ", \"ELF output\"), envplus[\"environment_modifier_default_approval\"]())[4]")
+    make _ := self["assertEqual"](self["run_expression"](expression), ["blocked"])
+}
+
+craft EnvironmentModifierPlusTests__test_partial_feature_requires_explicit_acceptance(self) {
+    make expression := (((("envplus[\"environment_modifier_build_plan\"](envplus[\"environment_modifier_default_state\"](), envplus[\"environment_modifier_new_task\"](\"native\", [], \"reference-runtime\", [\"feature.native.c17.scalar\"], " + self["limits"]) + ", \"native scalar subset\"), [[], [], ") + self["limits"]) + ", [\"allow-partial-features\"], \"host-review\"])[4]")
+    make _ := self["assertEqual"](self["run_expression"](expression), ["ready"])
+}
+
+craft EnvironmentModifierPlusTests__test_budget_above_approval_ceiling_is_blocked(self) {
+    make expression := "make state := [\"reaper.environment-modifier-plus.v1\", \"reference-runtime\", [\"cap.console.emit\"], [1000, 256, 100000, 1000000, 67108864, 64], 0, [\"deny-implicit-host-effects\"], \"ready\"]\nmake task := envplus[\"environment_modifier_new_task\"](\"larger\", [], \"reference-runtime\", [], [2000, 256, 100000, 1000000, 67108864, 64], \"larger step budget\")\nmake approval := [[], [], [1500, 256, 100000, 1000000, 67108864, 64], [\"allow-budget-growth\"], \"host-review\"]\nemit envplus[\"environment_modifier_build_plan\"](state, task, approval)[4]"
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := (("import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as envplus\n" + expression) + "\n")
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    make _ := self["assertEqual"](output, ["blocked"])
+}
+
+craft EnvironmentModifierPlusTests__test_profile_switch_requires_explicit_approval(self) {
+    make expression := (((("envplus[\"environment_modifier_build_plan\"](envplus[\"environment_modifier_default_state\"](), envplus[\"environment_modifier_new_task\"](\"vm\", [], \"canonical-vm\", [], " + self["limits"]) + ", \"run on canonical VM\"), [[], [\"canonical-vm\"], ") + self["limits"]) + ", [\"allow-profile-switch\"], \"host-review\"])[4]")
+    make _ := self["assertEqual"](self["run_expression"](expression), ["ready"])
+}
+
+craft EnvironmentModifierPlusTests__test_stale_plan_is_rejected(self) {
+    make expression := (((("make state := envplus[\"environment_modifier_default_state\"]()\nmake task := envplus[\"environment_modifier_new_task\"](\"read\", [\"cap.filesystem.read\"], \"reference-runtime\", [], " + self["limits"]) + ", \"read-only task\")\nmake approval := [[\"cap.filesystem.read\"], [], ") + self["limits"]) + ", [\"allow-capability-grants\"], \"host-review\"]\nmake plan := envplus[\"environment_modifier_build_plan\"](state, task, approval)\nmake next := envplus[\"environment_modifier_apply_plan\"](state, plan)\nemit envplus[\"environment_modifier_preview\"](next, plan) == nothing")
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := (("import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as envplus\n" + expression) + "\n")
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    make _ := self["assertEqual"](output, ["true"])
+}
+
+craft EnvironmentModifierPlusTests__test_opt_in_feature_requires_capability_and_acceptance(self) {
+    make expression := (((("make state := envplus[\"environment_modifier_default_state\"]()\nmake task := envplus[\"environment_modifier_new_task\"](\"ffi\", [\"cap.native.ffi\"], \"reference-runtime\", [\"feature.native.ffi\"], " + self["limits"]) + ", \"trusted native bridge\")\nmake approval := [[\"cap.native.ffi\"], [], ") + self["limits"]) + ", [\"allow-capability-grants\", \"allow-opt-in-features\"], \"host-review\"]\nmake cycle := envplus[\"environment_modifier_run_cycle\"](state, task, approval)\nemit cycle[0]\nemit cycle[4][0]")
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := (("import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as envplus\n" + expression) + "\n")
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    make _ := self["assertEqual"](output, ["prepared", "true"])
+}
+
+craft EnvironmentModifierPlusTests__test_budget_growth_stays_inside_hard_limit(self) {
+    make expression := "envplus[\"environment_modifier_validate_task\"](envplus[\"environment_modifier_new_task\"](\"more-steps\", [], \"reference-runtime\", [], [1200000, 256, 100000, 1000000, 67108864, 64], \"step budget\"))"
+    make _ := self["assertEqual"](self["run_expression"](expression), ["false"])
+}
+
+craft EnvironmentModifierPlusTests__test_workflow_rejects_commit_before_verification(self) {
+    make _ := self["assertEqual"](self["run_expression"]("envplus[\"environment_modifier_transition_allowed\"](\"planned\", \"committed\")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("envplus[\"environment_modifier_transition_allowed\"](\"verified\", \"committed\")"), ["true"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

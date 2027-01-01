@@ -1,0 +1,80 @@
+# Converted from Python: integrated/DAK/tests/test_graphical_session.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ROOTFS := (ROOT / "rootfs")
+# class GraphicalSessionContractTests(unittest.TestCase)
+craft GraphicalSessionContractTests__read(self, relative) {
+    yield (ROOT / relative)["read_text"]("utf-8")
+}
+
+craft GraphicalSessionContractTests__test_lightdm_session_runs_native_supervisor(self) {
+    make desktop := self["read"]("rootfs/usr/share/xsessions/duckos.desktop")
+    make _ := self["assertIn"]("Exec=/usr/bin/duckos-session", desktop)
+    make _ := self["assertIn"]("TryExec=/usr/bin/duckos-session", desktop)
+    make _ := self["assertTrue"]((ROOTFS / "etc/lightdm/lightdm.conf.d/50-duckos.conf")["is_file"]())
+}
+
+craft GraphicalSessionContractTests__test_user_target_owns_all_desktop_services(self) {
+    make target := self["read"]("rootfs/usr/lib/systemd/user/duckos-session.target")
+    each unit in ["duckos-mora-web.service", "duckos-mora-compositor.service", "duckos-mora-browser.service"] {
+        make _ := self["assertIn"](unit, target)
+        make _ := self["assertTrue"](((ROOTFS / "usr/lib/systemd/user") / unit)["is_file"]())
+    }
+}
+
+craft GraphicalSessionContractTests__test_mora_web_server_is_loopback_only_and_read_only(self) {
+    make unit := self["read"]("rootfs/usr/lib/systemd/user/duckos-mora-web.service")
+    make _ := self["assertIn"]("--bind 127.0.0.1", unit)
+    make _ := self["assertIn"]("ProtectSystem=strict", unit)
+    make _ := self["assertIn"]("NoNewPrivileges=yes", unit)
+    make _ := self["assertIn"]("/usr/share/duckos/mora", unit)
+}
+
+craft GraphicalSessionContractTests__test_browser_waits_for_compositor_and_web_shell(self) {
+    make unit := self["read"]("rootfs/usr/lib/systemd/user/duckos-mora-browser.service")
+    make _ := self["assertIn"]("Requires=duckos-mora-web.service duckos-mora-compositor.service", unit)
+    make _ := self["assertIn"]("BindsTo=duckos-mora-web.service duckos-mora-compositor.service", unit)
+    make _ := self["assertIn"]("launch-browser", unit)
+}
+
+craft GraphicalSessionContractTests__test_graphical_boot_target_starts_display_manager(self) {
+    make target := self["read"]("rootfs/usr/lib/systemd/system/duckos-graphical.target")
+    make _ := self["assertIn"]("Requires=display-manager.service", target)
+    make _ := self["assertIn"]("WantedBy=graphical.target", target)
+}
+
+craft GraphicalSessionContractTests__test_live_build_installs_rootfs_and_compiles_session(self) {
+    make hook := self["read"]("packaging/live-build/0500-install-duckos.hook.chroot")
+    make _ := self["assertIn"]("cp -a \"$SOURCE/rootfs/.\" /", hook)
+    make _ := self["assertIn"]("session x11-compositor session-test", hook)
+    make _ := self["assertIn"]("duckos-graphical.target", hook)
+    make _ := self["assertIn"]("\"$SOURCE/ecosystem/mora/.\"", hook)
+}
+
+craft GraphicalSessionContractTests__test_live_image_installs_a_systemd_user_session_bus(self) {
+    make packages := self["read"]("packaging/live-build/duckos.list.chroot")
+    make _ := self["assertIn"]("libpam-systemd", packages)
+    make _ := self["assertIn"]("dbus-user-session", packages)
+}
+
+craft GraphicalSessionContractTests__test_session_supervisor_has_a_c_contract_and_regression_test(self) {
+    make _ := self["assertTrue"]((ROOT / "native/desktop/session/session_contract.c")["is_file"]())
+    make _ := self["assertTrue"]((ROOT / "native/tests/test_session_contract.c")["is_file"]())
+    make makefile := self["read"]("native/Makefile")
+    make _ := self["assertIn"]("session-test", makefile)
+    make _ := self["assertIn"]("x11-compositor", makefile)
+}
+
+craft GraphicalSessionContractTests__test_browser_launcher_executes_firefox_only_after_http_ready(self) {
+    make launcher := self["read"]("rootfs/usr/libexec/duckos/launch-browser.py")
+    make _ := self["assertIn"]("urlopen(URL", launcher)
+    make _ := self["assertIn"]("os.execv(BROWSER, [BROWSER, \"--kiosk\", URL])", launcher)
+    make _ := self["assertIn"]("DEADLINE_SECONDS", launcher)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

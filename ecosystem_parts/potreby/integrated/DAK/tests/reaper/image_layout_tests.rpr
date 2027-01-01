@@ -1,0 +1,53 @@
+# Reaper conformance tests for the side-effect-free DAK image-layout planner.
+
+import "../../dak/system/image_layout.rpr" as layout
+
+make planned := layout["plan_image"]([
+    ["efi", 67108864, "system"],
+    ["boot", 134217728, "boot"],
+    ["rootfs", 2147483648]
+], 512, 1048576, 1048576)
+assert(planned[0] == "OK", "valid image components produce a plan")
+make plan := planned[1]
+assert(layout["validate_layout"](plan), "generated image plan validates")
+assert(plan[0] == "dak.image-layout.v1", "the image layout schema is versioned")
+assert(plan[4][0][3] == 1048576, "first partition starts at the aligned first usable byte")
+assert(plan[4][0][2] == "system", "explicit partition type is retained")
+assert(plan[4][2][2] == "data", "missing partition type defaults to data")
+assert(plan[4][2][7] == 2147483648, "partition size is rounded to a sector boundary")
+assert(plan[5] == false and plan[6] == false, "planning never claims a write or boot verification")
+
+make duplicate := layout["plan_image"]([
+    ["boot", 4096], ["boot", 8192]
+], 512, 1048576, 1048576)
+assert(duplicate[0] == "ERR" and duplicate[1] == "duplicate-partition-name", "duplicate names are rejected")
+
+make bad_sector := layout["plan_image"]([["boot", 4096]], 300, 4096, 4096)
+assert(bad_sector[0] == "ERR" and bad_sector[1] == "sector-size-invalid", "unsupported sectors are rejected")
+
+make bad_alignment := layout["plan_image"]([["boot", 4096]], 512, 3000, 4096)
+assert(bad_alignment[0] == "ERR" and bad_alignment[1] == "alignment-invalid", "non-power-of-two alignment is rejected")
+
+make bad_name := layout["plan_image"]([["Boot", 4096]], 512, 4096, 4096)
+assert(bad_name[0] == "ERR" and bad_name[1] == "partition-name-invalid", "non-canonical partition names are rejected")
+
+make too_large := layout["plan_image"]([
+    ["rootfs", 68719476736]
+], 512, 1048576, 1048576)
+assert(too_large[0] == "ERR" and too_large[1] == "image-size-limit-exceeded", "the 64 GiB image limit is enforced")
+
+make overlapping := [
+    "dak.image-layout.v1", 512, 1048576, 3145728,
+    [
+        [1, "boot", "boot", 1048576, 2097152, 2048, 2048, 1048576, 1048576],
+        [2, "rootfs", "linux", 1048576, 2097152, 2048, 2048, 1048576, 1048576]
+    ], false, false
+]
+assert(not layout["validate_layout"](overlapping), "externally supplied overlapping ranges are rejected")
+
+make writing_claim := [
+    "dak.image-layout.v1", 512, 1048576, 2097152,
+    [[1, "boot", "boot", 1048576, 2097152, 2048, 2048, 1048576, 1048576]],
+    true, false
+]
+assert(not layout["validate_layout"](writing_claim), "a dry-run plan cannot claim to have written an image")

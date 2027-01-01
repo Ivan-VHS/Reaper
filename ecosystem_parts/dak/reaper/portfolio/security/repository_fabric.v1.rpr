@@ -1,0 +1,135 @@
+# Duck OS Repository Fabric v1
+# Reaper-side inventory adapter. Size and signatures are intentionally unmeasured.
+# Domain execution remains owned by Duck.
+import "stdlib/repository_fabric.rpr" as fabric
+
+export craft duck_repository_fabric_profile() {
+    make components := [
+    {
+        "id": "43-capability-count",
+        "path": "reaper/portfolio/security/43_capability_count.rpr",
+        "domain": "os",
+        "owner": "Duck",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["x86_64"],
+        "description": "Declared capability-count profile.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "44-privilege-level",
+        "path": "reaper/portfolio/security/44_privilege_level.rpr",
+        "domain": "os",
+        "owner": "Duck",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["x86_64"],
+        "description": "Privilege-level declaration profile.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "45-sandbox-memory-mib",
+        "path": "reaper/portfolio/security/45_sandbox_memory_mib.rpr",
+        "domain": "os",
+        "owner": "Duck",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["x86_64"],
+        "description": "Sandbox memory-budget profile.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "46-seccomp-rule-count",
+        "path": "reaper/portfolio/security/46_seccomp_rule_count.rpr",
+        "domain": "os",
+        "owner": "Duck",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["x86_64"],
+        "description": "Seccomp rule-inventory profile.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "47-denied-syscall-count",
+        "path": "reaper/portfolio/security/47_denied_syscall_count.rpr",
+        "domain": "os",
+        "owner": "Duck",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["x86_64"],
+        "description": "Denied-syscall policy profile.",
+        "docs_ref": "README.md"
+    },
+    {
+        "id": "48-signature-length",
+        "path": "reaper/portfolio/security/48_signature_length.rpr",
+        "domain": "os",
+        "owner": "Duck",
+        "language": "Reaper",
+        "kind": "source",
+        "state": "active",
+        "entrypoint": false,
+        "protected": true,
+        "size_bytes": 0,
+        "signature": "",
+        "depends_on": [],
+        "effects": [],
+        "targets": ["x86_64"],
+        "description": "Signature-length validation profile.",
+        "docs_ref": "README.md"
+    }
+    ]
+    make summary := fabric["registry_summary"](components)
+    when summary[0] != "ok" { yield summary }
+    make nodes := fabric["node_profile"](components)
+    when nodes[0] != "ok" { yield nodes }
+    make bundles := fabric["bundle_plan"](components)
+    when bundles[0] != "ok" { yield bundles }
+    yield ["ok", {
+        "schema": "reaper.domain-fabric-profile.v1",
+        "repository": "DAK",
+        "domain": "os",
+        "scope": "User-space inventory of OS security contracts; no kernel authority or system mutation.",
+        "registry": summary[1],
+        "node_profile": nodes[1],
+        "bundle_plan": bundles[1],
+        "source_measurements": "host_adapter_required",
+        "native_implementation_moved": false,
+        "source_mutation_performed": false
+    }]
+}

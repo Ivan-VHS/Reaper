@@ -1,0 +1,32 @@
+# Converted from Python: source-portfolio/Pytyliki/scripts/meta/evolve_verification_rules.py
+# Target language: Reaper (.rpr)
+
+# Create a human-reviewed proposal; never mutates verification rules.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--summary", true)
+    make _ := parser["add_argument"]("--output", true)
+    make args := parser["parse_args"]()
+    make summary := json["loads"](Path(args["summary"])["read_text"]("utf-8"))
+    make failures := summary["get"]("failed_checks", {})
+    make lines := ["# Verification evolution proposal", "", "Deterministic proposal generated from observed CI outcomes.", "This tool does not modify source code, workflow files, or merge policy.", "", "- Telemetry records: {}"["format"](summary["get"]("records", 0)), "- Failure entropy: {} bits"["format"](summary["get"]("failure_entropy_bits", 0)), "- Telemetry digest: {}"["format"](summary["get"]("digest_sha256", "unknown")), "", "## Findings", ""]
+    if (not failures) {
+        make _ := lines["append"]("- No failed checks were recorded; retain the current verification gates.")
+    } else {
+        make _ := lines["extend"]("('- {} failed {} time(s); inspect raw logs before changing a gate.'.format(k, v) for k, v in sorted(failures.items()))")
+    }
+    make _ := lines["extend"](["", "## Recommended review sequence", "", "1. Classify each failure as a product regression, runner/infrastructure fault, or stale rule.", "2. Reproduce the failure in a clean runner before proposing any configuration change.", "3. Add or update a regression test for the observed failure mode.", "4. Submit a separate branch and pull request; require passing CI and human review.", "5. Merge only through the repository's normal protected-branch process.", "", "## Safety boundary", "", "No LLM-generated patch is applied automatically. No failed test is suppressed automatically.", "No pull request is auto-approved or auto-merged."])
+    make output := Path(args["output"])
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := output["write_text"](("\n"["join"](lines) + "\n"), "utf-8")
+    emit "Proposal written: {}"["format"](output)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

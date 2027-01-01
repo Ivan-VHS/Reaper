@@ -1,0 +1,18 @@
+# BUA diagnostics domain: stable errors, evidence and deterministic telemetry helpers.
+import "../system.rpr" as system
+import "../seam.rpr" as seam
+import "../../reaper/frameworks/22-tooling/diagnostic_record.rpr" as diagnostic_record
+import "../../reaper/frameworks/22-tooling/tool_result.rpr" as tool_result
+
+export system
+export seam
+export diagnostic_record
+export tool_result
+
+export craft diagnostics_error(code, message) {
+    yield ["err", [code, message]]
+}
+
+export craft diagnostics_latency_report() {
+    yield system["latency_report"]()
+}

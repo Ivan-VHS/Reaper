@@ -1,0 +1,138 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/internal/server/server.go
+# Target language: Reaper (.rpr)
+
+# go: package server
+
+# go: import (
+    # go: "crypto/subtle"
+    # go: "encoding/json"
+    # go: "errors"
+    # go: "fmt"
+    # go: "io"
+    # go: "mime"
+    # go: "net"
+    # go: "net/http"
+    # go: "strings"
+    # go: "sync/atomic"
+    # go: "time"
+
+    # go: "github.com/ivan-vhs/duckos-beelzebub-av-bridge/internal/eventintel"
+    # go: "github.com/ivan-vhs/duckos-beelzebub-av-bridge/internal/store"
+# go: )
+
+make maxRequestBytes := 1 << 20
+
+# go: type Config struct {
+    # go: Address string
+    # go: Token   string
+    # go: Store   *store.Store
+}
+
+# go: type Server struct {
+    # go: httpServer *http.Server
+    # go: token      []byte
+    # go: store      *store.Store
+    # go: inFlight   chan struct{}
+    # go: received   atomic.Uint64
+    # go: rejected   atomic.Uint64
+}
+
+craft New(config) {
+    # go: if config.Store == nil { return nil, errors.New("BAV event store is required") }
+    # go: if len(config.Token) < 32 { return nil, errors.New("BAV event token must contain at least 32 bytes") }
+    # go: if config.Address == "" { config.Address = "127.0.0.1:9777" }
+    # go: host, _, err := net.SplitHostPort(config.Address)
+    # go: if err != nil { return nil, fmt.Errorf("invalid BAV listen address: %w", err) }
+    # go: ip := net.ParseIP(host)
+    # go: if ip == nil || !ip.IsLoopback() { return nil, errors.New("BAV event receiver must bind to a loopback IP address only") }
+
+    # go: s := &Server{token: []byte(config.Token), store: config.Store, inFlight: make(chan struct{}, 32)}
+    # go: mux := http.NewServeMux()
+    # go: mux.HandleFunc("GET /healthz", s.health)
+    # go: mux.HandleFunc("POST /v1/events", s.receive)
+    # go: mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
+    # go: s.httpServer = &http.Server{
+        # go: Addr: config.Address, Handler: mux, ReadHeaderTimeout: 2*time.Second,
+        # go: ReadTimeout: 5*time.Second, WriteTimeout: 5*time.Second, IdleTimeout: 30*time.Second,
+        # go: MaxHeaderBytes: 16 << 10,
+    }
+    yield s, nothing
+}
+
+craft Handler() {
+craft ListenAndServe() {
+craft Shutdown(timeout) {
+    # go: ctx, cancel := contextWithTimeout(timeout)
+    # go: defer cancel()
+    yield s.httpServer.Shutdown(ctx)
+}
+craft Counts() {
+
+craft health(w, _) {
+    # go: writeJSON(w, http.StatusOK, map[string]any{
+        # go: "schema": "duckos.beelzebub-av-bridge-health.v1", "status": "ok",
+        # go: "received": s.received.Load(), "rejected": s.rejected.Load(),
+    # go: })
+}
+
+craft receive(w, r) {
+    # go: mediaType, _, mediaErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
+    # go: if mediaErr != nil || mediaType != "application/json" {
+        # go: s.reject(w, http.StatusUnsupportedMediaType, "application/json is required")
+        yield nothing
+    }
+    # go: header := r.Header.Get("Authorization")
+    # go: provided := strings.TrimPrefix(header, "Bearer ")
+    # go: if provided == header || subtle.ConstantTimeCompare([]byte(provided), s.token) != 1 {
+        # go: s.reject(w, http.StatusUnauthorized, "invalid bearer token")
+        yield nothing
+    }
+    # go: select {
+    # go: case s.inFlight <- struct{}{}:
+        # go: defer func() { <-s.inFlight }()
+    # go: default:
+        # go: s.reject(w, http.StatusTooManyRequests, "event intake is busy")
+        yield nothing
+    }
+
+    # go: body := http.MaxBytesReader(w, r.Body, maxRequestBytes)
+    # go: defer body.Close()
+    # go: decoder := json.NewDecoder(body)
+    # go: var incoming eventintel.HoneypotEvent
+    # go: if err := decoder.Decode(&incoming); err != nil {
+        # go: var tooLarge *http.MaxBytesError
+        # go: if errors.As(err, &tooLarge) { s.reject(w, http.StatusRequestEntityTooLarge, "event exceeds 1 MiB"); return }
+        # go: s.reject(w, http.StatusBadRequest, "invalid event JSON")
+        yield nothing
+    }
+    # go: var trailing any
+    # go: if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+        # go: s.reject(w, http.StatusBadRequest, "event body must contain one JSON object")
+        yield nothing
+    }
+    # go: if incoming.Protocol == "" { s.reject(w, http.StatusBadRequest, "event protocol is required"); return }
+
+    # go: now := time.Now().UTC()
+    # go: record := s.store.Enrich(incoming, now)
+    # go: if err := s.store.Append(record); err != nil {
+        # go: s.reject(w, http.StatusServiceUnavailable, "event could not be durably stored")
+        yield nothing
+    }
+    # go: s.received.Add(1)
+    # go: writeJSON(w, http.StatusAccepted, map[string]any{
+        # go: "schema": "duckos.beelzebub-av-ingest-ack.v1", "accepted": true,
+        # go: "event_id": record.EventID, "stored_at": record.ReceivedAt,
+    # go: })
+}
+
+craft reject(w, code, message) {
+    # go: s.rejected.Add(1)
+    # go: writeJSON(w, code, map[string]string{"error": message})
+}
+craft writeJSON(w, code, value) {
+    # go: w.Header().Set("Content-Type", "application/json; charset=utf-8")
+    # go: w.Header().Set("Cache-Control", "no-store")
+    # go: w.WriteHeader(code)
+    # go: _ = json.NewEncoder(w).Encode(value)
+}
+}}}

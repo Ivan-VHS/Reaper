@@ -1,0 +1,12 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_portfolio_entrypoint.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+craft test_portfolio_workspace_is_wired_into_native_studio_menu_palette_and_shortcut() {
+    make source := ((Path(__file__)["resolve"]()["parents"][1] / "reaper") / "desktop.py")["read_text"]("utf-8")
+    # py-stmt: assert 'from reaper.studio_portfolio import PortfolioWorkspaceWindow, detect_workspace_root' in source
+    # py-stmt: assert 'def open_portfolio_workspace(self)' in source
+    # py-stmt: assert 'label="Открыть Portfolio Workspace…"' in source
+    # py-stmt: assert '("Portfolio Workspace · все проекты", self.open_portfolio_workspace)' in source
+    # py-stmt: assert '"<Control-Shift-p>": self.open_portfolio_workspace' in source
+}

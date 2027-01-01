@@ -1,0 +1,63 @@
+# Converted from JavaScript: integrated/DAK/apps/potreby/preview/preview.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+
+  make arena := document.querySelector("#arena-frame")
+  make impactButton := document.querySelector("#impact-button")
+  make statusNote := document.querySelector("#status-note")
+  make modeDescription := document.querySelector("#mode-description")
+  make modeButtons := Array.from(document.querySelectorAll("[data-mode]"))
+
+  # js: if (!arena || !impactButton || !statusNote || !modeDescription || modeButtons.length === 0) {
+    yield nothing
+  }
+
+  make modes := {
+    # js: arcade: {
+      # js: description: "STORY ROUTE <b>／</b> NINE STAGES <b>／</b> ONE DESTINY",
+      # js: status: "Arcade layout selected. This showcase does not launch or advance a match."
+    # js: },
+    # js: versus: {
+      # js: description: "LOCAL DUEL <b>／</b> TWO SIDES <b>／</b> ONE SHARED SCREEN",
+      # js: status: "Versus layout selected. Player input is not connected in this visual preview."
+    # js: },
+    # js: dojo: {
+      # js: description: "TRAINING STUDY <b>／</b> READ THE SHAPE <b>／</b> STUDY THE IMPACT",
+      # js: status: "Dojo layout selected. Frame data and hitboxes are not simulated here."
+    }
+  }
+
+  vary impactTimer := 0
+
+  # js: for (const button of modeButtons) {
+    # js: button.addEventListener("click", () => {
+      make mode := button.dataset.mode
+      make selected := modes[mode]
+      # js: if (!selected) return;
+
+      # js: for (const candidate of modeButtons) {
+        make active := candidate === button
+        # js: candidate.classList.toggle("is-active", active);
+        # js: candidate.setAttribute("aria-pressed", String(active));
+      }
+
+      # js: modeDescription.innerHTML = selected.description;
+      # js: statusNote.textContent = selected.status;
+    # js: });
+  }
+
+  # js: impactButton.addEventListener("click", () => {
+    # js: window.clearTimeout(impactTimer);
+    # js: arena.classList.remove("is-impact");
+    # Force a style boundary so the short preview animation can be replayed.
+    # js: void arena.offsetWidth;
+    # js: arena.classList.add("is-impact");
+
+    # js: statusNote.textContent = "Impact flash previewed. No combat state, health or simulation data was changed.";
+    # js: impactTimer = window.setTimeout(() => {
+      # js: arena.classList.remove("is-impact");
+    # js: }, 800);
+  # js: });
+# js: })();

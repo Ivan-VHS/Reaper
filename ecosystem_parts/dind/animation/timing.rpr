@@ -1,0 +1,62 @@
+# Deterministic, executable timing curves for numeric animation channels.
+# Values are normalized to 0..1. No host renderer is required for evaluation.
+
+export craft timing_curve_valid(mode) {
+    yield mode == "hold" or mode == "linear" or mode == "ease_in" or mode == "ease_out" or mode == "ease_in_out" or mode == "smoothstep" or mode == "smootherstep" or mode == "cubic" or mode == "bezier" or mode == "steps_2" or mode == "steps_3"
+}
+
+export craft timing_curve_catalog() {
+    yield ["hold", "linear", "ease_in", "ease_out", "ease_in_out", "smoothstep", "smootherstep", "cubic", "bezier", "steps_2", "steps_3"]
+}
+
+export craft evaluate_timing_curve(amount, mode) {
+    when kind(amount) != "number" { yield ["error", "DIND-TIME-0001", "Curve input must be numeric."] }
+    when amount < 0 or amount > 1 { yield ["error", "DIND-TIME-0002", "Curve input must be inside 0..1."] }
+    when not timing_curve_valid(mode) { yield ["error", "DIND-TIME-0003", "Unknown timing curve."] }
+
+    when mode == "hold" { yield ["ok", 0] }
+    when mode == "linear" { yield ["ok", amount] }
+    when mode == "ease_in" { yield ["ok", amount * amount] }
+    when mode == "ease_out" {
+        make inverse := 1 - amount
+        yield ["ok", 1 - inverse * inverse]
+    }
+    when mode == "ease_in_out" {
+        when amount < 0.5 {
+            yield ["ok", 4 * amount * amount * amount]
+        }
+        make inverse := 2 - 2 * amount
+        yield ["ok", 1 - (inverse * inverse * inverse) / 2]
+    }
+    when mode == "smoothstep" or mode == "cubic" or mode == "bezier" {
+        yield ["ok", amount * amount * (3 - 2 * amount)]
+    }
+    when mode == "smootherstep" {
+        yield ["ok", amount * amount * amount * (amount * (amount * 6 - 15) + 10)]
+    }
+    when mode == "steps_2" {
+        when amount >= 1 { yield ["ok", 1] }
+        yield ["ok", int(amount * 2) / 2]
+    }
+    when mode == "steps_3" {
+        when amount >= 1 { yield ["ok", 1] }
+        yield ["ok", int(amount * 3) / 3]
+    }
+    yield ["error", "DIND-TIME-0004", "Curve evaluation did not resolve."]
+}
+
+export craft interpolate_number(left, right, amount, mode) {
+    when kind(left) != "number" or kind(right) != "number" {
+        yield ["error", "DIND-TIME-0005", "Interpolation endpoints must be numeric."]
+    }
+    make curve := evaluate_timing_curve(amount, mode)
+    when curve[0] != "ok" { yield curve }
+    when mode == "hold" { yield ["ok", left] }
+    yield ["ok", left + (right - left) * curve[1]]
+}
+
+export craft sample_exposure_frame(frame, start_frame, cadence) {
+    when kind(frame) != "number" or kind(start_frame) != "number" or kind(cadence) != "number" { yield -1 }
+    when frame < start_frame or cadence < 1 or cadence % 1 != 0 { yield -1 }
+    yield start_frame + int((frame - start_frame) / cadence) * cadence
+}

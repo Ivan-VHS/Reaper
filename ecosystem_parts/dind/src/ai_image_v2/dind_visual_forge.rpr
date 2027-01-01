@@ -1,0 +1,204 @@
+# DIND Visual Forge v2 — creative orchestration over Reaper ImageForge.
+# DIND owns visual intent and asset lifecycle; Reaper owns model runtime and inference.
+import "../ai_image_v1/dind_imageforge.rpr" as imageforge
+
+export craft visual_forge_contract() {
+    yield {
+        "schema": "dind.visual_forge.v2",
+        "catalog_id": "reaper.visual_catalog.v2",
+        "catalog_owner": "Ivan-VHS/Reaper",
+        "provider_id": "reaper.imageforge.local.v1",
+        "creative_owner": "DIND",
+        "runtime_owner": "Reaper ImageForge",
+        "pipeline_plan_schema": "reaper.imageforge.visual_generation_plan.v2",
+        "job_schema": "dind.job.v1",
+        "execution": "qualified_host_adapter_required",
+        "review_policy": "human_art_review_required"
+    }
+}
+
+export craft visual_catalog_reference() {
+    yield {
+        "catalog_id": "reaper.visual_catalog.v2",
+        "source_repository": "Ivan-VHS/Reaper",
+        "source_path": "reaper/generative/imageforge_pipeline_v2.rpr",
+        "categories": [
+            "diffusion_models",
+            "samplers_and_guidance",
+            "conditioning_and_geometry",
+            "restoration_and_quality",
+            "pbr_render_and_color",
+            "camera_and_composition",
+            "visual_styles",
+            "traditional_art_and_craft",
+            "materials_and_surfaces",
+            "vfx_and_science_fiction",
+            "environment_and_weather",
+            "architecture_and_locations",
+            "design_and_deliverables",
+            "motion_and_content",
+            "data_trust_and_provenance",
+            "technical_optics_and_graphics"
+        ],
+        "selection_limit": {"categories": 16, "tags": 64, "references": 16}
+    }
+}
+
+export craft validate_visual_brief(brief) {
+    when len(brief["prompt"]) == 0 {
+        yield ["ERR", "DIND-VIS-001: visual brief prompt is required"]
+    }
+    when len(brief["style_categories"]) > 16 or len(brief["visual_tags"]) > 64 {
+        yield ["ERR", "DIND-VIS-002: style or visual tag selection exceeds its limit"]
+    }
+    when len(brief["reference_ids"]) > 16 {
+        yield ["ERR", "DIND-VIS-003: at most 16 approved references may be used"]
+    }
+    when brief["identity_mode"] == "face_swap" and len(brief["identity_permission_ref"]) == 0 {
+        yield ["ERR", "DIND-VIS-004: identity replacement requires documented permission"]
+    }
+    yield ["OK", {
+        "schema": "dind.visual_brief.v2",
+        "style_categories": brief["style_categories"],
+        "visual_tags": brief["visual_tags"],
+        "reference_ids": brief["reference_ids"],
+        "identity_mode": brief["identity_mode"],
+        "review": "human_review_required"
+    }]
+}
+
+export craft validate_visual_pipeline_profile(profile) {
+    when profile["sampler"] != "default" and profile["sampler"] != "dpmpp" and profile["sampler"] != "euler" and profile["sampler"] != "ddim" and profile["sampler"] != "unipc" {
+        yield ["ERR", "DIND-VIS-005: unsupported sampler"]
+    }
+    when profile["noise_schedule"] != "default" and profile["noise_schedule"] != "cosine" and profile["noise_schedule"] != "karras" {
+        yield ["ERR", "DIND-VIS-006: unsupported noise schedule"]
+    }
+    when profile["quantization"] != "none" and profile["quantization"] != "int8" and profile["quantization"] != "int4" {
+        yield ["ERR", "DIND-VIS-007: unsupported quantization"]
+    }
+    when profile["precision"] != "fp32" and profile["precision"] != "fp16" and profile["precision"] != "bf16" {
+        yield ["ERR", "DIND-VIS-008: unsupported precision"]
+    }
+    yield ["OK", profile]
+}
+
+export craft compile_visual_generation_plan(project_id, target_id, target_role, request, brief, profile, approval_id) {
+    make brief_check := validate_visual_brief(brief)
+    when brief_check[0] != "OK" {
+        yield brief_check
+    }
+    make profile_check := validate_visual_pipeline_profile(profile)
+    when profile_check[0] != "OK" {
+        yield profile_check
+    }
+    when len(project_id) == 0 or len(target_id) == 0 or len(target_role) == 0 or len(approval_id) == 0 {
+        yield ["ERR", "DIND-VIS-009: project, target, role and explicit approval are required"]
+    }
+    make composed_prompt := request["prompt"] ++ "\nVisual direction: " ++ str(brief["visual_tags"]) ++ "\nStyle groups: " ++ str(brief["style_categories"])
+    make runtime_request := {
+        "model": request["model"],
+        "task": request["task"],
+        "prompt": composed_prompt,
+        "negative_prompt": request["negative_prompt"],
+        "width": request["width"],
+        "height": request["height"],
+        "steps": request["steps"],
+        "guidance_scale": request["guidance_scale"],
+        "seed": request["seed"],
+        "image": request["image"],
+        "mask": request["mask"],
+        "control_image": request["control_image"],
+        "strength": request["strength"],
+        "scheduler": request["scheduler"],
+        "lora": request["lora"],
+        "controlnet_scale": request["controlnet_scale"],
+        "num_images": request["num_images"]
+    }
+    make base_plan := imageforge["compile_imageforge_job"](project_id, target_id, target_role, runtime_request, approval_id)
+    when base_plan[0] != "PLAN_READY" {
+        yield base_plan
+    }
+    yield ["PLAN_READY", {
+        "schema": "dind.visual_generation_plan.v2",
+        "project_id": project_id,
+        "target_id": target_id,
+        "target_role": target_role,
+        "catalog_id": "reaper.visual_catalog.v2",
+        "job": base_plan[1]["job"],
+        "creative_context": {
+            "prompt": brief["prompt"],
+            "style_categories": brief["style_categories"],
+            "visual_tags": brief["visual_tags"],
+            "reference_ids": brief["reference_ids"],
+            "identity_mode": brief["identity_mode"],
+            "identity_permission_ref": brief["identity_permission_ref"]
+        },
+        "pipeline_profile": profile,
+        "ordered_stages": [
+            "preflight_and_model_eligibility",
+            "text_embedding_and_visual_tokens",
+            "multimodal_reference_conditioning",
+            "diffusion_sampling_and_denoising",
+            "latent_decode_and_neural_render",
+            "restoration_upscale_and_texture_finish",
+            "pbr_lighting_and_color_management",
+            "anatomy_identity_and_artifact_qc",
+            "provenance_and_asset_registration"
+        ],
+        "conditioning_slots": [
+            "pose",
+            "skeleton",
+            "depth",
+            "normal",
+            "edge",
+            "canny",
+            "segmentation",
+            "face_identity",
+            "expression",
+            "reference_image"
+        ],
+        "quality_gates": [
+            "model_and_license_eligibility",
+            "reference_and_identity_consistency",
+            "anatomy_and_hand_integrity",
+            "composition_and_camera_axis",
+            "texture_and_material_coherence",
+            "color_space_and_tone_mapping",
+            "artifact_and_provenance_validation"
+        ],
+        "execution_boundary": {
+            "base_imageforge_api": "v1",
+            "extended_pipeline": "host_capability_manifest",
+            "execution_status": "HOST_ACTION_REQUIRED",
+            "advanced_features_are_not_claimed_as_runtime_supported": true
+        },
+        "approval": {
+            "required": true,
+            "approval_id": approval_id,
+            "identity_permission_ref": brief["identity_permission_ref"]
+        },
+        "asset_status": "GENERATED_CANDIDATE_REVIEW_REQUIRED",
+        "automatic_publish": false
+    }]
+}
+
+export craft validate_visual_generation_candidate(expected, job_response) {
+    make candidate := imageforge["validate_imageforge_result"](expected, job_response)
+    when candidate[0] != "REVIEW" {
+        yield candidate
+    }
+    make result := candidate[1]
+    yield ["REVIEW", {
+        "schema": "dind.visual_asset_candidate.v2",
+        "generation_id": result["generation_id"],
+        "image_path": result["image_path"],
+        "metadata_path": result["metadata_path"],
+        "model": result["model"],
+        "seed": result["seed"],
+        "dimensions": [result["width"], result["height"]],
+        "visual_qc": "PENDING_HOST_MEASUREMENTS",
+        "approval_status": "HUMAN_ART_REVIEW_REQUIRED",
+        "automatic_publish": false
+    }]
+}

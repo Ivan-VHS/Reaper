@@ -1,0 +1,20 @@
+# DAK Reaper-native tests for creative identity payload boundaries.
+import "../applications/creative_identity_contracts.rpr" as identity
+
+make selected_phrase := ["luxe_raw_nyc_anthem", 20, 48, true]
+assert(identity["creative_identity_group_valid"]("mogul"), "known group is accepted")
+assert(not identity["creative_identity_group_valid"]("kernel_policy"), "unknown group is rejected")
+assert(identity["creative_identity_payload_valid"](selected_phrase), "valid selected phrase is accepted")
+assert(identity["creative_identity_export_allowed"](selected_phrase), "explicit consent allows a bounded export request")
+
+make no_consent := ["mogul", 1, 24, false]
+make bad_ordinal := ["mogul", 21, 24, true]
+make bad_size := ["mogul", 1, 8193, true]
+make bad_shape := ["mogul", 1, 24]
+assert(identity["creative_identity_payload_valid"](no_consent), "local use does not require export consent")
+assert(not identity["creative_identity_export_allowed"](no_consent), "export requires explicit consent")
+assert(not identity["creative_identity_payload_valid"](bad_ordinal), "ordinal is bounded to twenty phrases")
+assert(not identity["creative_identity_payload_valid"](bad_size), "serialized content is bounded")
+assert(not identity["creative_identity_payload_valid"](bad_shape), "payload shape is exact")
+
+emit "DAK_CREATIVE_IDENTITY_CONTRACTS_V1_OK"

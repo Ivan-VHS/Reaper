@@ -1,0 +1,31 @@
+# Converted from Python: integrated/Reaper/reaper_desktop.py
+# Target language: Reaper (.rpr)
+
+# Reaper Studio executable entry point with a headless package check.
+# py-import: from __future__ import annotations
+# py-import: import sys
+craft package_smoke_test() {
+    # Validate the frozen desktop entry point without opening a Tk window.
+    # py-import: from reaper.desktop import APP_TITLE, bounded_editor_font_size
+    # py-import: from reaper.language_service import LanguageService
+    if (APP_TITLE != "Reaper Studio · Ivan-VHS") {
+        emit "REAPER_DESKTOP_PACKAGE_SMOKE: application identity mismatch"
+        yield 1
+    }
+    if (bounded_editor_font_size(11, 1) != 12) {
+        emit "REAPER_DESKTOP_PACKAGE_SMOKE: editor zoom contract failed"
+        yield 1
+    }
+    if (not callable(LanguageService)) {
+        emit "REAPER_DESKTOP_PACKAGE_SMOKE: language service is unavailable"
+        yield 1
+    }
+    emit "REAPER_DESKTOP_PACKAGE_SMOKE:PASS"
+    yield 0
+}
+
+if ("--smoke-test" in sys["argv"]) {
+    # py-stmt: raise SystemExit(package_smoke_test())
+}
+# py-import: from reaper.desktop import main
+# py-stmt: raise SystemExit(main())

@@ -1,0 +1,84 @@
+# Converted from Python: integrated/DAK/tests/test_security_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.cli import main
+# class SecurityCliTests(unittest.TestCase)
+craft SecurityCliTests__invoke(self, arguments) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make code := main(arguments)
+    yield [code, json["loads"](output["getvalue"]())]
+}
+
+craft SecurityCliTests__test_status_reports_advisory_user_space_maturity(self) {
+    # py-assign: code, result = self.invoke(['security', 'status'])
+    vary _tmp_assign := self["invoke"](["security", "status"])
+    make code := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](result["schema"], "duckos.security-status.v1")
+    make _ := self["assertEqual"](result["kernel_enforcement"], "not_implemented")
+}
+
+craft SecurityCliTests__test_analyze_command_writes_a_valid_report(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make event_file := (root / "events.json")
+    make report_file := (root / "report.json")
+    make _ := event_file["write_text"](json["dumps"]({"schema": "duckos.security-events.v1", "events": [{"event_id": "e1", "timestamp_ms": 1800000000000, "host_id": "host-a", "source": "test", "kind": "process.start", "actor_id": "proc-a", "attributes": {"image_name": "powershell.exe", "encoded_command": true}}]}), "utf-8")
+    # py-assign: code, result = self.invoke(['security', 'analyze', str(event_file), '--output', str(report_file)])
+    vary _tmp_assign := self["invoke"](["security", "analyze", str(event_file), "--output", str(report_file)])
+    make code := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](result["enforcement"], "advisory_only")
+    make stored := json["loads"](report_file["read_text"]("utf-8"))
+    make _ := self["assertEqual"](stored["events_analyzed"], 1)
+}
+
+craft SecurityCliTests__test_snapshot_cli_restores_a_managed_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make target := (root / "notes.txt")
+    make _ := target["write_text"]("before", "utf-8")
+    # py-assign: _, created = self.invoke(['security', 'snapshot', 'create', str(root), 'notes.txt'])
+    vary _tmp_assign := self["invoke"](["security", "snapshot", "create", str(root), "notes.txt"])
+    make _ := _tmp_assign[0]
+    make created := _tmp_assign[1]
+    make _ := target["write_text"]("after", "utf-8")
+    # py-assign: code, restored = self.invoke(['security', 'snapshot', 'restore', str(root), created['snapshot_id']])
+    change _tmp_assign := self["invoke"](["security", "snapshot", "restore", str(root), created["snapshot_id"]])
+    make code := _tmp_assign[0]
+    make restored := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](restored["restored"])
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "before")
+}
+
+craft SecurityCliTests__test_integrity_cli_verifies_expected_digest_without_repair(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make target := (root / "part.bin")
+    make _ := target["write_bytes"]("b'known payload'")
+    make manifest := (root / "integrity.json")
+    make _ := manifest["write_text"](json["dumps"]({"schema": "duckos.integrity-manifest.v1", "files": [{"path": "part.bin", "sha256": hashlib["sha256"]("b'known payload'")["hexdigest"]()}]}), "utf-8")
+    # py-assign: code, result = self.invoke(['security', 'integrity', str(root), str(manifest)])
+    vary _tmp_assign := self["invoke"](["security", "integrity", str(root), str(manifest)])
+    make code := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertTrue"](result["verified"])
+    make _ := self["assertFalse"](result["repair_performed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

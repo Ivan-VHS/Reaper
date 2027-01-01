@@ -1,0 +1,75 @@
+# DIND Core v1 — bounded, pure Reaper contracts.
+# This module contains no filesystem, network, device or rendering side effects.
+
+export craft dind_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" {
+        yield false
+    }
+    when value != value {
+        yield false
+    }
+    yield value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft dind_identifier_valid(value) {
+    when kind(value) != "text" {
+        yield false
+    }
+    when len(value) < 1 or len(value) > 96 {
+        yield false
+    }
+    make allowed := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+    each character in value {
+        when not contains(allowed, character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dind_has_fields(record_value, required_fields) {
+    when kind(record_value) != "map" or kind(required_fields) != "list" {
+        yield false
+    }
+    when size(required_fields) > 48 {
+        yield false
+    }
+    each field_name in required_fields {
+        when kind(field_name) != "text" or not has_key(record_value, field_name) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dind_unique_ids(records, field_name) {
+    when kind(records) != "list" or kind(field_name) != "text" {
+        yield false
+    }
+    when size(records) > 2048 {
+        yield false
+    }
+    vary seen := []
+    each record_value in records {
+        when kind(record_value) != "map" or not has_key(record_value, field_name) {
+            yield false
+        }
+        make item_id := get(record_value, field_name, nothing)
+        when not dind_identifier_valid(item_id) or contains(seen, item_id) {
+            yield false
+        }
+        change seen := push(seen, item_id)
+    }
+    yield true
+}
+
+export craft dind_boolean(value) {
+    yield kind(value) == "boolean"
+}
+
+export craft dind_nonempty_text(value, maximum_length) {
+    when kind(value) != "text" {
+        yield false
+    }
+    yield len(value) > 0 and len(value) <= maximum_length
+}

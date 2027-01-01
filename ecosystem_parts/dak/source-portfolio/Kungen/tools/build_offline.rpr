@@ -1,0 +1,56 @@
+# Converted from Python: source-portfolio/Kungen/tools/build_offline.py
+# Target language: Reaper (.rpr)
+
+# Build a self-contained offline Kungen handbook and zip archive.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import zipfile
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DIST := (ROOT / "dist")
+make OFFLINE_SITE := (DIST / "offline")
+make ARCHIVE := (DIST / "kungen-offline.zip")
+craft main() {
+    if (not (ROOT / "mkdocs.yml")["is_file"]()) {
+        emit "mkdocs.yml was not found."
+        yield 2
+    }
+    make _ := DIST["mkdir"](true, true)
+    if OFFLINE_SITE["exists"]() {
+        make _ := shutil["rmtree"](OFFLINE_SITE)
+    }
+    make env := os["environ"]["copy"]()
+    # py-assign: env['OFFLINE'] = 'true'
+    vary _tmp_assign := "true"
+    make command := [sys["executable"], "-m", "mkdocs", "build", "--strict", "--clean", "--site-dir", str(OFFLINE_SITE)]
+    emit "Building offline handbook..."
+    make _ := subprocess["run"](command, ROOT, env, true)
+    if (not (OFFLINE_SITE / "index.html")["is_file"]()) {
+        emit "Build completed without index.html."
+        yield 3
+    }
+    if ARCHIVE["exists"]() {
+        make _ := ARCHIVE["unlink"]()
+    }
+    # py-with: zipfile.ZipFile(ARCHIVE, 'w', compression=zipfile.ZIP_DEFLATED)
+    each path in sorted(OFFLINE_SITE["rglob"]("*")) {
+        if path["is_file"]() {
+            make _ := archive["write"](path, path["relative_to"](OFFLINE_SITE))
+        }
+    }
+    emit "Offline folder: " ++ text(OFFLINE_SITE)
+    emit "Offline archive: " ++ text(ARCHIVE)
+    emit "Extract the archive and open index.html."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except subprocess.CalledProcessError
+    emit "MkDocs build failed with exit code " ++ text(error["returncode"]) ++ "."
+    # py-stmt: raise SystemExit(error.returncode)
+}

@@ -1,0 +1,181 @@
+# Converted from Python: tools/dind_core.py
+# Target language: Reaper (.rpr)
+
+# Small, deterministic DIND project and timebase primitives.
+# py-import: from __future__ import annotations
+# py-import: from fractions import Fraction
+# py-import: from typing import Any
+craft frames_to_seconds(frame, numerator, denominator) {
+    if (frame < 0) {
+        # py-stmt: raise ValueError('frame must be non-negative')
+    }
+    if ((numerator <= 0) or (denominator <= 0)) {
+        # py-stmt: raise ValueError('frame-rate numerator and denominator must be positive')
+    }
+    yield Fraction((frame * denominator), numerator)
+}
+
+craft seconds_to_frames(seconds, numerator, denominator) {
+    if ((numerator <= 0) or (denominator <= 0)) {
+        # py-stmt: raise ValueError('frame-rate numerator and denominator must be positive')
+    }
+    make value := pick(isinstance(seconds, float), Fraction(str(seconds)), Fraction(seconds))
+    if (value < 0) {
+        # py-stmt: raise ValueError('seconds must be non-negative')
+    }
+    make exact := (value * Fraction(numerator, denominator))
+    yield (((2 * exact["numerator"]) + exact["denominator"]) // (2 * exact["denominator"]))
+}
+
+craft validate_project(data) {
+    make errors := []
+    if (not isinstance(data, dict)) {
+        yield ["project document must be an object"]
+    }
+    if (data["get"]("schema") != "dind.project.v1") {
+        make _ := errors["append"]("schema must be dind.project.v1")
+    }
+    if (not isinstance(data["get"]("project"), dict)) {
+        make _ := errors["append"]("project metadata is required")
+        yield errors
+    }
+    make meta := data["project"]
+    each key in ["id", "name"] {
+        if ((not isinstance(meta["get"](key), str)) or (not meta[key]["strip"]())) {
+            make _ := errors["append"]("project." ++ text(key) ++ " must be a non-empty string")
+        }
+    }
+    make width := meta["get"]("width")
+    make height := meta["get"]("height")
+    if ((not isinstance(width, int)) or (width < 16) or (width > 16384)) {
+        make _ := errors["append"]("project.width must be an integer from 16 to 16384")
+    }
+    if ((not isinstance(height, int)) or (height < 16) or (height > 16384)) {
+        make _ := errors["append"]("project.height must be an integer from 16 to 16384")
+    }
+    make fps := meta["get"]("fps")
+    if (not isinstance(fps, dict)) {
+        make _ := errors["append"]("project.fps must be a rational frame-rate object")
+    } else {
+        make numerator := fps["get"]("numerator")
+        make denominator := fps["get"]("denominator")
+        if ((not isinstance(numerator, int)) or (numerator <= 0)) {
+            make _ := errors["append"]("project.fps.numerator must be a positive integer")
+        }
+        if ((not isinstance(denominator, int)) or (denominator <= 0)) {
+            make _ := errors["append"]("project.fps.denominator must be a positive integer")
+        }
+    }
+    vary assets := data["get"]("assets")
+    vary tracks := data["get"]("tracks")
+    if (not isinstance(assets, list)) {
+        make _ := errors["append"]("assets must be an array")
+        change assets := []
+    }
+    if (not isinstance(tracks, list)) {
+        make _ := errors["append"]("tracks must be an array")
+        change tracks := []
+    }
+    make asset_ids := set()
+    each _item in enumerate(assets) {
+        if (not isinstance(asset, dict)) {
+            make _ := errors["append"]("assets[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make asset_id := asset["get"]("id")
+        if ((not isinstance(asset_id, str)) or (not asset_id)) {
+            make _ := errors["append"]("assets[" ++ text(index) ++ "].id is required")
+        } else {
+            if (asset_id in asset_ids) {
+                make _ := errors["append"]("duplicate asset id: " ++ text(asset_id))
+            } else {
+                make _ := asset_ids["add"](asset_id)
+            }
+        }
+        if (not (asset["get"]("kind") in ["video", "image", "audio", "sequence"])) {
+            make _ := errors["append"]("assets[" ++ text(index) ++ "].kind is unsupported")
+        }
+    }
+    make track_ids := set()
+    make clip_ids := set()
+    each _item in enumerate(tracks) {
+        if (not isinstance(track, dict)) {
+            make _ := errors["append"]("tracks[" ++ text(ti) ++ "] must be an object")
+            continue
+        }
+        make track_id := track["get"]("id")
+        if ((not isinstance(track_id, str)) or (not track_id)) {
+            make _ := errors["append"]("tracks[" ++ text(ti) ++ "].id is required")
+        } else {
+            if (track_id in track_ids) {
+                make _ := errors["append"]("duplicate track id: " ++ text(track_id))
+            } else {
+                make _ := track_ids["add"](track_id)
+            }
+        }
+        if (not (track["get"]("kind") in ["video", "audio", "animation", "effects"])) {
+            make _ := errors["append"]("tracks[" ++ text(ti) ++ "].kind is unsupported")
+        }
+        make clips := track["get"]("clips", [])
+        if (not isinstance(clips, list)) {
+            make _ := errors["append"]("tracks[" ++ text(ti) ++ "].clips must be an array")
+            continue
+        }
+        each _item in enumerate(clips) {
+            make prefix := "tracks[" ++ text(ti) ++ "].clips[" ++ text(ci) ++ "]"
+            if (not isinstance(clip, dict)) {
+                make _ := errors["append"](text(prefix) ++ " must be an object")
+                continue
+            }
+            make clip_id := clip["get"]("id")
+            if ((not isinstance(clip_id, str)) or (not clip_id)) {
+                make _ := errors["append"](text(prefix) ++ ".id is required")
+            } else {
+                if (clip_id in clip_ids) {
+                    make _ := errors["append"]("duplicate clip id: " ++ text(clip_id))
+                } else {
+                    make _ := clip_ids["add"](clip_id)
+                }
+            }
+            make start := clip["get"]("start_frame")
+            make length := clip["get"]("duration_frames")
+            if ((not isinstance(start, int)) or (start < 0)) {
+                make _ := errors["append"](text(prefix) ++ ".start_frame must be a non-negative integer")
+            }
+            if ((not isinstance(length, int)) or (length <= 0)) {
+                make _ := errors["append"](text(prefix) ++ ".duration_frames must be a positive integer")
+            }
+            make media_id := clip["get"]("media_id")
+            if ((media_id != nothing) and (not (media_id in asset_ids))) {
+                make _ := errors["append"](text(prefix) ++ ".media_id references an unknown asset")
+            }
+            make keyframes := clip["get"]("keyframes", [])
+            if (not isinstance(keyframes, list)) {
+                make _ := errors["append"](text(prefix) ++ ".keyframes must be an array")
+                continue
+            }
+            make seen_frames := set()
+            each _item in enumerate(keyframes) {
+                if (not isinstance(keyframe, dict)) {
+                    make _ := errors["append"](text(prefix) ++ ".keyframes[" ++ text(ki) ++ "] must be an object")
+                    continue
+                }
+                make frame := keyframe["get"]("frame")
+                if ((not isinstance(frame, int)) or (frame < 0)) {
+                    make _ := errors["append"](text(prefix) ++ ".keyframes[" ++ text(ki) ++ "].frame must be non-negative")
+                } else {
+                    if (frame in seen_frames) {
+                        make _ := errors["append"](text(prefix) ++ " has duplicate keyframe frame " ++ text(frame))
+                    } else {
+                        make _ := seen_frames["add"](frame)
+                    }
+                }
+                make opacity := keyframe["get"]("opacity", 1)
+                if ((not isinstance(opacity, [int, float])) or (not ((0 <= opacity) and (opacity <= 1)))) {
+                    make _ := errors["append"](text(prefix) ++ ".keyframes[" ++ text(ki) ++ "].opacity must be between 0 and 1")
+                }
+            }
+        }
+    }
+    yield errors
+}

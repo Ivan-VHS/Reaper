@@ -1,0 +1,109 @@
+# Beppo Grillo — bounded event streams and subscription delivery plans.
+# Event contract: [sequence, topic, payload]. No broker or network connection is opened.
+
+craft event_valid(event) {
+    when kind(event) != "list" or size(event) != 3 { yield false }
+    when kind(event[0]) != "number" or event[0] < 1 { yield false }
+    when kind(event[1]) != "text" or size(event[1]) == 0 { yield false }
+    when kind(event[2]) != "list" { yield false }
+    yield true
+}
+
+export craft validate_stream(events, max_events) {
+    when kind(events) != "list" { yield [false, ["events-must-be-list"]] }
+    when kind(max_events) != "number" or max_events < 1 or size(events) > max_events {
+        yield [false, ["event-limit-exceeded"]]
+    }
+
+    vary previous_sequence := 0
+    vary errors := []
+    each event in events {
+        when not event_valid(event) {
+            change errors := push(errors, "invalid-event")
+        } otherwise {
+            when event[0] <= previous_sequence {
+                change errors := push(errors, "event-sequence-not-increasing")
+            }
+            change previous_sequence := event[0]
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft validate_subscriptions(subscriptions) {
+    when kind(subscriptions) != "list" { yield [false, ["subscriptions-must-be-list"]] }
+
+    vary ids := []
+    vary errors := []
+    each subscription in subscriptions {
+        when kind(subscription) != "list" or size(subscription) != 3 {
+            change errors := push(errors, "invalid-subscription-record")
+        } otherwise {
+            make consumer_id := subscription[0]
+            make topics := subscription[1]
+            make capacity := subscription[2]
+
+            when kind(consumer_id) != "text" or size(consumer_id) == 0 {
+                change errors := push(errors, "invalid-consumer-id")
+            } otherwise {
+                when contains(ids, consumer_id) {
+                    change errors := push(errors, "duplicate-consumer:" ++ consumer_id)
+                }
+                change ids := push(ids, consumer_id)
+            }
+
+            when kind(topics) != "list" or size(topics) == 0 {
+                change errors := push(errors, "subscription-topics-required")
+            } otherwise {
+                vary seen_topics := []
+                each topic in topics {
+                    when kind(topic) != "text" or size(topic) == 0 {
+                        change errors := push(errors, "invalid-subscription-topic")
+                    } otherwise {
+                        when contains(seen_topics, topic) {
+                            change errors := push(errors, "duplicate-subscription-topic:" ++ topic)
+                        }
+                        change seen_topics := push(seen_topics, topic)
+                    }
+                }
+            }
+
+            when kind(capacity) != "number" or capacity < 1 {
+                change errors := push(errors, "invalid-subscription-capacity")
+            }
+        }
+    }
+    yield [size(errors) == 0, errors]
+}
+
+export craft dispatch_plan(events, subscriptions, max_events) {
+    make stream_check := validate_stream(events, max_events)
+    make subscription_check := validate_subscriptions(subscriptions)
+
+    when not stream_check[0] { yield [false, [], stream_check[1]] }
+    when not subscription_check[0] { yield [false, [], subscription_check[1]] }
+
+    vary deliveries := []
+    vary errors := []
+
+    each subscription in subscriptions {
+        make consumer_id := subscription[0]
+        make topics := subscription[1]
+        make capacity := subscription[2]
+        vary matching := []
+
+        each event in events {
+            when contains(topics, event[1]) {
+                change matching := push(matching, event)
+            }
+        }
+
+        when size(matching) > capacity {
+            change errors := push(errors, "consumer-capacity-exceeded:" ++ consumer_id)
+        } otherwise {
+            change deliveries := push(deliveries, [consumer_id, matching])
+        }
+    }
+
+    yield [size(errors) == 0, deliveries, errors]
+}

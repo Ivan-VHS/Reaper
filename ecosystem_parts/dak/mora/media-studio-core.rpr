@@ -1,0 +1,242 @@
+# Converted from JavaScript: mora/media-studio-core.js
+# Target language: Reaper (.rpr)
+
+make MEDIA_PROJECT_SCHEMA := "dak.media-project.v1"
+make MAX_ASSETS := 1000
+make MAX_TRACKS := 32
+make MAX_CLIPS := 10000
+make MAX_PROJECT_DURATION_US := 24 * 60 * 60 * 1_000_000
+
+make MEDIA_KINDS := new Set(["video", "audio", "image"])
+make TRACK_KINDS := new Set(["video", "audio", "overlay"])
+make CONTAINERS := {
+  # js: mp4: { video: new Set(["h264", "hevc", "av1"]), audio: new Set(["aac", "opus"]) },
+  # js: webm: { video: new Set(["vp9", "av1"]), audio: new Set(["opus", "vorbis"]) },
+  # js: mkv: { video: new Set(["h264", "hevc", "av1", "ffv1"]), audio: new Set(["aac", "opus", "flac", "pcm_s24le"]) },
+  # js: mov: { video: new Set(["prores", "h264", "hevc"]), audio: new Set(["aac", "pcm_s24le"]) }
+}
+
+craft finite(value) {
+  yield typeof value === "number" && Number.isFinite(value)
+}
+
+craft positiveInteger(value) {
+  yield Number.isInteger(value) && value > 0
+}
+
+craft clone(value) {
+  yield JSON.parse(JSON.stringify(value))
+}
+
+craft createMediaProject(options) {
+  make now := new Date().toISOString()
+  yield {
+    # js: schema: MEDIA_PROJECT_SCHEMA,
+    # js: version: 1,
+    # js: id: options.id || "media-project",
+    # js: name: options.name || "Новый медиапроект",
+    # js: createdAt: now,
+    # js: updatedAt: now,
+    # js: profile: {
+      # js: width: options.width || 1920,
+      # js: height: options.height || 1080,
+      # js: fpsNumerator: options.fpsNumerator || 30,
+      # js: fpsDenominator: options.fpsDenominator || 1,
+      # js: aspectRatio: options.aspectRatio || "16:9",
+      # js: colorSpace: options.colorSpace || "sRGB"
+    # js: },
+    # js: assets: [],
+    # js: tracks: [
+      # js: { id: "v1", name: "Видео 1", kind: "video", muted: false, locked: false, clips: [] },
+      # js: { id: "a1", name: "Аудио 1", kind: "audio", muted: false, locked: false, clips: [] },
+      # js: { id: "o1", name: "Наложение 1", kind: "overlay", muted: false, locked: false, clips: [] }
+    # js: ],
+    # js: markers: [],
+    # js: notes: []
+  }
+}
+
+craft frameToMicroseconds(frame, fpsNumerator, fpsDenominator) {
+  # js: if (!Number.isInteger(frame) || frame < 0 ||
+      # js: !positiveInteger(fpsNumerator) || !positiveInteger(fpsDenominator)) {
+    # js: throw new TypeError("Invalid frame or frame-rate rational.");
+  }
+  yield Math.round(frame * 1_000_000 * fpsDenominator / fpsNumerator)
+}
+
+craft microsecondsToFrame(timeUs, fpsNumerator, fpsDenominator) {
+  # js: if (!finite(timeUs) || timeUs < 0 ||
+      # js: !positiveInteger(fpsNumerator) || !positiveInteger(fpsDenominator)) {
+    # js: throw new TypeError("Invalid time or frame-rate rational.");
+  }
+  yield Math.round(timeUs * fpsNumerator / (1_000_000 * fpsDenominator))
+}
+
+craft projectDurationUs(project) {
+  yield project.tracks.reduce((end, track) => {
+    make trackEnd := track.clips.reduce((max, clip) => Math.max(max, clip.startUs + clip.durationUs), 0)
+    yield Math.max(end, trackEnd)
+  # js: }, 0);
+}
+
+craft createTimelineClip(options) {
+  # js: if (!options || !options.id || !options.assetId || !options.trackId) {
+    # js: throw new TypeError("Clip id, assetId and trackId are required.");
+  }
+  yield {
+    # js: id: options.id,
+    # js: assetId: options.assetId,
+    # js: trackId: options.trackId,
+    # js: startUs: options.startUs ?? 0,
+    # js: durationUs: options.durationUs,
+    # js: sourceInUs: options.sourceInUs ?? 0,
+    # js: speed: options.speed ?? 1,
+    # js: reverse: options.reverse ?? false,
+    # js: freezeFrameUs: options.freezeFrameUs ?? null,
+    # js: transform: {
+      # js: scale: options.transform?.scale ?? 1,
+      # js: rotation: options.transform?.rotation ?? 0,
+      # js: opacity: options.transform?.opacity ?? 1,
+      # js: crop: options.transform?.crop ?? { left: 0, top: 0, right: 0, bottom: 0 }
+    # js: },
+    # js: transitionIn: options.transitionIn ?? "cut",
+    # js: effects: Array.isArray(options.effects) ? clone(options.effects) : []
+  }
+}
+
+craft splitTimelineClip(clip, splitAtUs, ids) {
+  # js: if (!clip || !finite(splitAtUs)) throw new TypeError("Clip and split position are required.");
+  make offsetUs := splitAtUs - clip.startUs
+  # js: if (offsetUs <= 0 || offsetUs >= clip.durationUs) return null;
+  make sourceOffsetUs := Math.round(offsetUs * clip.speed)
+  make left := clone(clip)
+  make right := clone(clip)
+  # js: left.id = ids.left || clip.id + "-a";
+  # js: right.id = ids.right || clip.id + "-b";
+  # js: left.durationUs = offsetUs;
+  # js: right.startUs = splitAtUs;
+  # js: right.durationUs = clip.durationUs - offsetUs;
+  # js: right.sourceInUs = clip.sourceInUs + sourceOffsetUs;
+  # js: right.transitionIn = "cut";
+  yield [left, right]
+}
+
+craft validateMediaProject(project) {
+  make errors := []
+  # js: if (!project || project.schema !== MEDIA_PROJECT_SCHEMA || project.version !== 1) {
+    yield { ok: false, errors: ["Unsupported media project schema."] }
+  }
+  # js: if (typeof project.id !== "string" || !project.id.trim()) errors.push("Project id is required.");
+  # js: if (typeof project.name !== "string" || project.name.length > 160) errors.push("Project name is invalid.");
+  make profile := project.profile || {}
+  # js: if (!positiveInteger(profile.width) || !positiveInteger(profile.height) ||
+      # js: profile.width > 16384 || profile.height > 16384) errors.push("Project dimensions are outside 1..16384.");
+  # js: if (!positiveInteger(profile.fpsNumerator) || !positiveInteger(profile.fpsDenominator) ||
+      # js: profile.fpsNumerator > 240000 || profile.fpsDenominator > 10000) errors.push("Project frame rate is invalid.");
+  # js: if (!Array.isArray(project.assets) || project.assets.length > MAX_ASSETS) errors.push("Asset count is invalid.");
+  # js: if (!Array.isArray(project.tracks) || project.tracks.length < 1 || project.tracks.length > MAX_TRACKS) errors.push("Track count is invalid.");
+  # js: if (!Array.isArray(project.markers) || project.markers.length > 10000) errors.push("Marker list is invalid.");
+
+  make assetIds := new Set()
+  # js: for (const asset of project.assets || []) {
+    # js: if (!asset || typeof asset.id !== "string" || !asset.id.trim() || assetIds.has(asset.id)) {
+      # js: errors.push("Asset identifiers must be unique and non-empty.");
+      # js: continue;
+    }
+    # js: assetIds.add(asset.id);
+    # js: if (!MEDIA_KINDS.has(asset.kind)) errors.push("Asset kind is unsupported: " + asset.id);
+    # js: if (typeof asset.name !== "string" || asset.name.length > 512) errors.push("Asset name is invalid: " + asset.id);
+    # js: if (!finite(asset.sizeBytes) || asset.sizeBytes < 0) errors.push("Asset size is invalid: " + asset.id);
+  }
+
+  make trackIds := new Set()
+  make clipIds := new Set()
+  vary clipCount := 0
+  # js: for (const track of project.tracks || []) {
+    # js: if (!track || typeof track.id !== "string" || !track.id.trim() || trackIds.has(track.id)) {
+      # js: errors.push("Track identifiers must be unique and non-empty.");
+      # js: continue;
+    }
+    # js: trackIds.add(track.id);
+    # js: if (!TRACK_KINDS.has(track.kind)) errors.push("Track kind is invalid: " + track.id);
+    # js: if (!Array.isArray(track.clips)) {
+      # js: errors.push("Track clips must be an array: " + track.id);
+      # js: continue;
+    }
+    # js: for (const clip of track.clips) {
+      # js: clipCount += 1;
+      # js: if (!clip || typeof clip.id !== "string" || !clip.id.trim() || clipIds.has(clip.id)) {
+        # js: errors.push("Clip identifiers must be unique and non-empty.");
+        # js: continue;
+      }
+      # js: clipIds.add(clip.id);
+      # js: if (!assetIds.has(clip.assetId)) errors.push("Clip references a missing asset: " + clip.id);
+      # js: if (clip.trackId !== track.id) errors.push("Clip trackId does not match its parent track: " + clip.id);
+      # js: if (!finite(clip.startUs) || clip.startUs < 0 ||
+          # js: !finite(clip.durationUs) || clip.durationUs <= 0 ||
+          # js: !finite(clip.sourceInUs) || clip.sourceInUs < 0) errors.push("Clip timing is invalid: " + clip.id);
+      # js: if (!finite(clip.speed) || clip.speed < 0.05 || clip.speed > 16) errors.push("Clip speed is outside 0.05..16: " + clip.id);
+      # js: if (!clip.transform || !finite(clip.transform.scale) || clip.transform.scale < 0.01 ||
+          # js: clip.transform.scale > 16 || !finite(clip.transform.rotation) ||
+          # js: !finite(clip.transform.opacity) || clip.transform.opacity < 0 || clip.transform.opacity > 1) {
+        # js: errors.push("Clip transform is invalid: " + clip.id);
+      }
+      # js: if (clip.transitionIn && !["cut", "fade", "dissolve", "wipe"].includes(clip.transitionIn)) {
+        # js: errors.push("Clip transition is unsupported: " + clip.id);
+      }
+      # js: if (clip.startUs + clip.durationUs > MAX_PROJECT_DURATION_US) errors.push("Clip exceeds the 24-hour project limit: " + clip.id);
+    }
+  }
+  # js: if (clipCount > MAX_CLIPS) errors.push("Clip count exceeds the project limit.");
+  # js: for (const marker of project.markers || []) {
+    # js: if (!marker || typeof marker.id !== "string" || !finite(marker.timeUs) ||
+        # js: marker.timeUs < 0 || marker.timeUs > MAX_PROJECT_DURATION_US) errors.push("Marker is invalid.");
+  }
+  yield { ok: errors.length === 0, errors }
+}
+
+craft buildExportPlan(project, settings) {
+  make validation := validateMediaProject(project)
+  # js: if (!validation.ok) throw new TypeError("Project validation failed: " + validation.errors.join(" "));
+  make container := settings.container || "mp4"
+  make videoCodec := settings.videoCodec || "h264"
+  make audioCodec := settings.audioCodec || "aac"
+  make profile := CONTAINERS[container]
+  # js: if (!profile || !profile.video.has(videoCodec) || !profile.audio.has(audioCodec)) {
+    # js: throw new TypeError("The selected codec combination is not in the declared export profile.");
+  }
+  make width := settings.width || project.profile.width
+  make height := settings.height || project.profile.height
+  make fpsNumerator := settings.fpsNumerator || project.profile.fpsNumerator
+  make fpsDenominator := settings.fpsDenominator || project.profile.fpsDenominator
+  make bitrateKbps := settings.bitrateKbps || 12000
+  # js: if (!positiveInteger(width) || !positiveInteger(height) || width > 16384 || height > 16384 ||
+      # js: !positiveInteger(fpsNumerator) || !positiveInteger(fpsDenominator) ||
+      # js: !positiveInteger(bitrateKbps) || bitrateKbps > 200000) {
+    # js: throw new TypeError("Export dimensions, frame rate or bitrate are outside the supported bounds.");
+  }
+  # js: if (["h264", "hevc", "av1"].includes(videoCodec) && (width % 2 || height % 2)) {
+    # js: throw new TypeError("The selected video profile requires even width and height.");
+  }
+  yield {
+    # js: schema: "dak.media-export-plan.v1",
+    # js: version: 1,
+    # js: projectId: project.id,
+    # js: projectName: project.name,
+    # js: output: {
+      # js: container, videoCodec, audioCodec, width, height,
+      # js: fpsNumerator, fpsDenominator, bitrateKbps,
+      # js: durationUs: projectDurationUs(project),
+      # js: pixelFormat: settings.pixelFormat || "yuv420p"
+    # js: },
+    # js: graph: {
+      # js: trackCount: project.tracks.length,
+      # js: clipCount: project.tracks.reduce((sum, track) => sum + track.clips.length, 0),
+      # js: assetCount: project.assets.length,
+      # js: markerCount: project.markers.length
+    # js: },
+    # js: state: "host_adapter_required",
+    # js: requiredHostCapabilities: ["ffmpeg", "ffprobe", "encoder-capability-probe", "filesystem-write-approval"],
+    # js: note: "This is a validated export plan. It does not encode or create a media master."
+  }
+}

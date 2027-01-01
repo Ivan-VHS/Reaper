@@ -1,0 +1,193 @@
+# Ventu Studio Production Quality Fabric v1.
+# Reaper validates generation, AI, DSP, VST3 and export plans.
+# VentuSample's native engine remains the sole owner of audio rendering.
+import "audio_orchestrator.rpr" as orchestrator
+import "neural_audio_contract.rpr" as neural
+import "audio_shell.rpr" as shell
+
+export craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft generation_spec_valid(spec) {
+    when kind(spec) != "list" or size(spec) != 8 { yield false }
+    when spec[0] != "ventu.generation-spec.v1" { yield false }
+    when kind(spec[1]) != "text" or spec[1] == "" or size(spec[1]) > 64 { yield false }
+    when not valid_integer(spec[2], 20, 400) { yield false }
+    when kind(spec[3]) != "number" or spec[3] < 0 or spec[3] > 1 { yield false }
+    when not valid_integer(spec[4], 1, 256) { yield false }
+    when not valid_integer(spec[5], 1, 64) { yield false }
+    when not valid_integer(spec[6], 0, 4294967295) { yield false }
+    when kind(spec[7]) != "list" or size(spec[7]) != 4 { yield false }
+    each value in spec[7] {
+        when kind(value) != "number" or value < 0 or value > 1 { yield false }
+    }
+    yield true
+}
+
+export craft variation_seed(seed, index) {
+    when not valid_integer(seed, 0, 4294967295) or not valid_integer(index, 0, 63) {
+        yield ["ERR", "VNT-GEN-0001"]
+    }
+    yield ["OK", (seed + index * 2654435761) % 4294967296]
+}
+
+export craft enhancement_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 8 { yield false }
+    when profile[0] != "ventu.living-enhancer-profile.v1" or kind(profile[1]) != "boolean" { yield false }
+    when not contains([2, 4], profile[2]) { yield false }
+    when not valid_integer(profile[3], 0, 100) or not valid_integer(profile[4], 0, 100) or
+         not valid_integer(profile[5], 0, 100) or not valid_integer(profile[6], 0, 100) { yield false }
+    when not valid_integer(profile[7], 80, 200) { yield false }
+    yield true
+}
+
+export craft mastering_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
+    when profile[0] != "ventu.mastering-profile.v1" { yield false }
+    when kind(profile[1]) != "number" or profile[1] < -12 or profile[1] > -0.1 { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 0 or profile[2] > 20 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < 1 or profile[3] > 1000 { yield false }
+    when not contains([2, 4, 8], profile[4]) { yield false }
+    when profile[5] != false { yield false }
+    yield true
+}
+
+export craft signal_quality_report_valid(report) {
+    when kind(report) != "list" or size(report) != 10 { yield false }
+    when report[0] != "ventu.signal-quality-report.v1" { yield false }
+    when not contains([48000, 96000], report[1]) or not contains([1, 2], report[2]) { yield false }
+    when not valid_integer(report[3], -120000, 12000) or
+         not valid_integer(report[4], -120000, 12000) or
+         not valid_integer(report[5], -120000, 0) { yield false }
+    when not valid_integer(report[6], 0, 1000) or
+         not valid_integer(report[7], -1000, 1000) or
+         not valid_integer(report[8], 0, 100) or
+         not valid_integer(report[9], 0, 1000) { yield false }
+    yield true
+}
+
+export craft signal_quality_disposition(report) {
+    when not signal_quality_report_valid(report) { yield "REJECT_INVALID_REPORT" }
+    when report[9] > 0 { yield "REJECT_SIGNAL_ERRORS" }
+    when report[3] > 0 { yield "REJECT_SAMPLE_CLIPPING" }
+    when report[4] > -1000 { yield "REQUIRES_TRUE_PEAK_MASTERING" }
+    when report[8] < 75 { yield "NEEDS_QUALITY_REWORK" }
+    yield "ACCEPT_TECHNICAL_QUALITY"
+}
+
+export craft automatic_remediation_plan(report) {
+    when not signal_quality_report_valid(report) { yield ["REJECT_INVALID_ANALYSIS"] }
+    make actions := []
+    when report[6] > 5 { change actions := push(actions, "remove_dc_offset_per_channel") }
+    when report[4] > -1000 { change actions := push(actions, "apply_linked_true_peak_limiter_8x") }
+    when report[7] < -200 { change actions := push(actions, "reduce_stereo_side_energy_and_remeasure") }
+    when report[8] < 75 { change actions := push(actions, "render_next_deterministic_candidate") }
+    when size(actions) == 0 { change actions := push(actions, "retain_verified_signal") }
+    yield ["AUTOMATIC_REMEDIATION_PLAN", actions, "bounded_offline_execution_then_mandatory_remeasurement"]
+}
+
+export craft local_neural_model_valid(model) {
+    when kind(model) != "list" or size(model) != 12 { yield false }
+    when model[0] != "reaper.neural-network.v1" { yield false }
+    when kind(model[1]) != "text" or size(model[1]) != 64 { yield false }
+    when not contains(["inference", "offline_batch"], model[2]) { yield false }
+    when model[3] != "offline_worker" or model[4] != "user_cpu" { yield false }
+    when not valid_integer(model[5], 1, 512) or not valid_integer(model[6], 1, 512) { yield false }
+    when not valid_integer(model[7], 1, 16777216) or not valid_integer(model[8], 1, 65536) { yield false }
+    when model[9] != false or model[10] != false or model[11] != true { yield false }
+    yield true
+}
+
+export craft local_neural_model_admission(model, audio_profile) {
+    when not local_neural_model_valid(model) { yield "REJECT_NEURAL_MODEL_CONTRACT" }
+    when neural["validate_audio_profile"](audio_profile) != "" { yield "REJECT_NEURAL_AUDIO_PROFILE" }
+    # This combines SAM's bounded model descriptor with DAK's user-CPU,
+    # 16 MiB / 65,536-step admission limits. Ventu's provider policy still
+    # disables model execution until a verified local runtime is shipped.
+    yield "MODEL_POLICY_VALID_RUNTIME_NOT_ENABLED"
+}
+
+export craft ai_assistance_disposition(request, audio_profile) {
+    when kind(request) != "list" or size(request) != 5 { yield "REJECT_AI_REQUEST" }
+    when request[0] != "ventu.ai-assistance-request.v1" { yield "REJECT_AI_SCHEMA" }
+    when request[1] == "local_signal_analysis" {
+        when request[2] != "deterministic_rules" or request[3] != false or request[4] != false {
+            yield "REJECT_AI_PRIVACY_OR_BACKEND"
+        }
+        when neural["validate_audio_profile"](audio_profile) != "" {
+            yield "REJECT_NEURAL_AUDIO_PROFILE"
+        }
+        yield "ADMIT_LOCAL_SIGNAL_ASSISTANCE"
+    }
+    when request[1] == "local_model" {
+        when request[2] != "verified_local_model" or request[3] != true or request[4] != false {
+            yield "REQUIRE_VERIFIED_OFFLINE_MODEL_NO_UPLOAD"
+        }
+        when neural["validate_audio_profile"](audio_profile) != "" {
+            yield "REJECT_NEURAL_AUDIO_PROFILE"
+        }
+        # The current generation policy keeps neural inference disabled.
+        # This is a future admission contract, not evidence of an available model runtime.
+        yield "MODEL_POLICY_VALID_RUNTIME_NOT_ENABLED"
+    }
+    yield "REJECT_AI_MODE"
+}
+
+export craft vst3_effect_disposition(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 8 { yield "REJECT_VST3_DESCRIPTOR" }
+    when plugin[0] != "ventu.vst3-effect-descriptor.v1" or
+         kind(plugin[1]) != "text" or plugin[1] == "" or
+         plugin[2] != "vst3" or plugin[3] != "audio_effect" { yield "REJECT_VST3_DESCRIPTOR" }
+    when plugin[4] != "f32" or plugin[5] != "mono_stereo_main_bus" { yield "UNSUPPORTED_VST3_LAYOUT" }
+    when plugin[6] != true or plugin[7] != true { yield "QUARANTINE_UNTRUSTED_PLUGIN" }
+    yield "ELIGIBLE_FOR_EXPLICIT_USER_SELECTED_IN_PROCESS_LOAD"
+}
+
+export craft self_improvement_disposition(baseline, candidate) {
+    when not signal_quality_report_valid(baseline) or
+         not signal_quality_report_valid(candidate) {
+        yield "REJECT_INVALID_EVIDENCE"
+    }
+    when signal_quality_disposition(candidate) != "ACCEPT_TECHNICAL_QUALITY" {
+        yield "REJECT_CANDIDATE_QUALITY"
+    }
+    when candidate[8] <= baseline[8] { yield "KEEP_CURRENT_PROFILE" }
+    yield ["SAVE_AS_NEW_VERSIONED_PROFILE", "AUTOMATIC_QUALITY_PASS"]
+}
+
+export craft export_admission(request, report) {
+    when kind(request) != "list" or size(request) != 6 { yield "REJECT_EXPORT_REQUEST" }
+    when request[0] != "ventu.export-request.v1" { yield "REJECT_EXPORT_SCHEMA" }
+    when not contains(["wav_pcm16", "wav_pcm24", "wav_float32", "midi_type1", "stem_bundle", "pack_v2"], request[1]) {
+        yield "REJECT_EXPORT_FORMAT"
+    }
+    when request[2] != "local_destination" or request[3] != true or
+         request[4] != true or request[5] != true { yield "REJECT_EXPORT_REQUEST_OR_PROVENANCE" }
+    when signal_quality_disposition(report) != "ACCEPT_TECHNICAL_QUALITY" {
+        yield "REJECT_AUDIO_QUALITY_GATE"
+    }
+    yield "ADMIT_LOCAL_ATOMIC_EXPORT"
+}
+
+export craft production_render_plan(generation, job, audio_profile, enhancement, mastering, local_destination, render_requested) {
+    when not generation_spec_valid(generation) { yield ["REJECT", "generation_spec"] }
+    when not enhancement_profile_valid(enhancement) { yield ["REJECT", "enhancement_profile"] }
+    when not mastering_profile_valid(mastering) { yield ["REJECT", "mastering_profile"] }
+    make profile_result := orchestrator["audio_profile_admission"](audio_profile)
+    when profile_result != "admit-audio-profile-contract" { yield ["REJECT", "audio_profile"] }
+    make render_result := orchestrator["offline_render_request"](job, audio_profile, local_destination, render_requested)
+    when render_result != "dispatch-offline-render-worker" { yield ["REJECT", render_result] }
+    yield ["DISPATCH_NATIVE_OFFLINE_AUDIO", [
+        "freeze_generator_version_and_seed",
+        "generate_bounded_seeded_variations",
+        "apply_genre_and_role_contract",
+        "apply_existing_unified_332_module_rack",
+        "apply_stochastic_routing_if_enabled",
+        "apply_living_audio_enhancer_if_enabled",
+        "apply_existing_offline_mastering",
+        "run_sample_quality_gate",
+        "write_new_local_export",
+        "write_manifest_and_checksums"
+    ]]
+}

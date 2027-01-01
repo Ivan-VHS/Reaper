@@ -1,0 +1,27 @@
+# Converted from PowerShell: integrated/DAK/projects/ventusample/.github/scripts/capture_desktop_screenshot.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param([Parameter(Mandatory=$true)][string]$FilePath,[string[]]$Arguments=@(),[Parameter(Mandatory=$true)][string]$OutputPath,[int]$StartupSeconds=15)
+# ps1: $ErrorActionPreference="Stop"
+# ps1: Add-Type -AssemblyName System.Windows.Forms
+# ps1: Add-Type -AssemblyName System.Drawing
+# ps1: Add-Type @"
+# ps1: using System;
+# ps1: using System.Runtime.InteropServices;
+# ps1: public static class VentuCaptureNative {
+  # ps1: [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  # ps1: [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+# ps1: "@
+# ps1: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Warning "Desktop resolution unchanged; capture will be normalized." }
+# ps1: $target=Join-Path (Get-Location) $OutputPath
+# ps1: New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+# ps1: $p=Start-Process -FilePath $FilePath -ArgumentList $Arguments -PassThru -WindowStyle Normal
+# ps1: $h=[IntPtr]::Zero
+# ps1: for($i=0;$i -lt ($StartupSeconds*4);$i++){Start-Sleep -Milliseconds 250;$p.Refresh();if($p.HasExited){throw "VentuSample exited before capture (code $($p.ExitCode))."};if($p.MainWindowHandle -ne [IntPtr]::Zero){$h=$p.MainWindowHandle;break}}
+# ps1: if($h -eq [IntPtr]::Zero){throw "No visible VentuSample Qt window was created."}
+# ps1: [void][VentuCaptureNative]::ShowWindowAsync($h,3);[void][VentuCaptureNative]::SetForegroundWindow($h);Start-Sleep -Seconds 2
+# ps1: $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+# ps1: $s=New-Object System.Drawing.Bitmap($b.Width,$b.Height);$g=[System.Drawing.Graphics]::FromImage($s);$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size)
+# ps1: $o=New-Object System.Drawing.Bitmap(1920,1080);$og=[System.Drawing.Graphics]::FromImage($o);$og.InterpolationMode=[System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic;$og.DrawImage($s,0,0,1920,1080);$o.Save($target,[System.Drawing.Imaging.ImageFormat]::Png)
+# ps1: $og.Dispose();$o.Dispose();$g.Dispose();$s.Dispose();Write-Host "Captured actual VentuSample desktop window: $OutputPath";try{Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue}catch{}

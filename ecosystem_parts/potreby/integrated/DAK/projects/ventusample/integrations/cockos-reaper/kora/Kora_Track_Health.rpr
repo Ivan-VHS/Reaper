@@ -1,0 +1,16 @@
+# Converted from Lua: integrated/DAK/projects/ventusample/integrations/cockos-reaper/kora/Kora_Track_Health.lua
+# Target language: Reaper (.rpr)
+
+# @description Kora REAPER: Track Health Dashboard
+# @version 1.0
+vary r := reaper
+# lua: if not r or not r.CountTracks then return end
+vary n := r.CountTracks(0);local selected=r.CountSelectedTracks(0);local muted,soloed,empty=0,0,0
+# lua: for i=0,n-1 do
+ vary t := r.GetTrack(0,i)
+ # lua: if r.GetMediaTrackInfo_Value(t,"B_MUTE")>0 then muted=muted+1 end
+ # lua: if r.GetMediaTrackInfo_Value(t,"I_SOLO")>0 then soloed=soloed+1 end
+ # lua: if r.CountTrackMediaItems(t)==0 then empty=empty+1 end
+}
+# lua: local _,name=r.GetProjectName(0,"")
+# lua: r.ShowMessageBox(table.concat({"KORA · TRACK HEALTH","Project: "..(name~="" and name or "(unsaved)"),string.format("Tempo: %.2f BPM",r.Master_GetTempo()),"Tracks: "..n,"Selected: "..selected,"Muted: "..muted,"Soloed: "..soloed,"Without media: "..empty},"\n"),"Kora Track Health",0)

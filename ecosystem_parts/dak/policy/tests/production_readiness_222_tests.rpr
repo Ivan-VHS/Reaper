@@ -1,0 +1,38 @@
+# Run with the repository Reaper policy test runner.
+import "../specs/system/production_readiness_222.rpr" as readiness
+
+assert(readiness["profile_valid"]("os"), "OS profile is accepted")
+assert(readiness["profile_valid"]("app"), "app profile is accepted")
+assert(not readiness["profile_valid"]("kernel"), "unknown profile is rejected")
+
+assert(readiness["item_applies"]("OS", "os"), "OS-only item applies to OS")
+assert(not readiness["item_applies"]("OS", "app"), "OS-only item does not apply to app")
+assert(readiness["item_applies"]("APP", "app"), "APP-only item applies to app")
+assert(readiness["item_applies"]("BOTH", "os"), "shared item applies to OS")
+assert(readiness["item_applies"]("BOTH", "app"), "shared item applies to app")
+
+assert(readiness["evidence_complete"]("planned", "", "", "", ""),
+       "planned status does not claim completed proof")
+assert(readiness["evidence_complete"]("verified", "ctest", "report.txt", "x86_64-qemu", "abc123"),
+       "verified status requires full evidence coordinates")
+assert(not readiness["evidence_complete"]("verified", "ctest", "", "x86_64-qemu", "abc123"),
+       "verified status rejects missing artifact")
+
+assert(readiness["summary_consistent"](10, 2, 1, 1, 5, 1),
+       "summary counts must reconcile")
+assert(not readiness["summary_consistent"](10, 2, 1, 1, 5, 0),
+       "mismatched summary counts are rejected")
+
+assert(readiness["review_decision"]("os", 10, 1, 0, 0, 9, 0, false) == "evidence-incomplete",
+       "unknown items block release review")
+assert(readiness["review_decision"]("app", 10, 0, 0, 0, 9, 1, false) == "blocked-by-unresolved-items",
+       "blocked items take precedence")
+assert(readiness["review_decision"]("os", 10, 0, 0, 0, 10, 0, false) == "awaiting-human-go-no-go-signoff",
+       "complete evidence still requires human signoff")
+assert(readiness["review_decision"]("os", 10, 0, 0, 0, 10, 0, true) == "candidate-for-human-release-review",
+       "human signoff is required before review candidacy")
+assert(not readiness["status_valid"]("green"), "unknown evidence status is rejected")
+assert(not readiness["finite_count"](1.5), "fractional checklist counts are rejected")
+assert(not readiness["finite_count"](0 - 1), "negative checklist counts are rejected")
+assert(readiness["review_decision"]("os", 10, 0, 0, 0, 10, 0, "yes") == "deny-invalid-summary",
+       "signoff must be a boolean")

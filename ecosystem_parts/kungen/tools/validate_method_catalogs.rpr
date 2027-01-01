@@ -1,0 +1,103 @@
+# Converted from Python: tools/validate_method_catalogs.py
+# Target language: Reaper (.rpr)
+
+# Validate Kungen's sketch-derived technique and Renkei catalogues.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TECHNIQUE_PATH := (ROOT / "data/technique-catalog.json")
+make RENKEI_PATH := (ROOT / "data/low-transition-renkei.json")
+make RENKEI_SCHEMA_PATH := (ROOT / "data/schemas/low-transition-renkei.schema.json")
+make EXPECTED_FAMILIES := {"KUN-GD-": 15, "KUN-FW-": 24, "KUN-LV-": 24, "KUN-PV-": 16, "KUN-KN-": 16, "KUN-CR-": 16, "KUN-RC-": 15, "KUN-RH-": 16}
+make EXPECTED_BASE_IDS := ["KUN-MV-004", "KUN-UK-005", "KUN-GR-005", "KUN-MV-005", "KUN-MV-006", "KUN-MV-007"]
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read valid JSON from {path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} must contain a JSON object')
+    }
+    yield value
+}
+
+craft fail(message) {
+    emit "ERROR: " ++ text(message)
+    yield 1
+}
+
+craft main() {
+    # py-try
+    make technique_catalog := read_json(TECHNIQUE_PATH)
+    make renkei := read_json(RENKEI_PATH)
+    make schema := read_json(RENKEI_SCHEMA_PATH)
+    # py-except ValueError
+    yield fail(str(exc))
+    make technique_items := technique_catalog["get"]("items")
+    if (not isinstance(technique_items, list)) {
+        yield fail("technique catalogue must contain an items array")
+    }
+    make technique_ids := "[item.get('id') for item in technique_items if isinstance(item, dict)]"
+    if (len(technique_ids) != len(technique_items)) {
+        yield fail("technique catalogue contains a non-object item")
+    }
+    if (len(technique_ids) != len(set(technique_ids))) {
+        yield fail("technique catalogue contains duplicate IDs")
+    }
+    make sketch_items := "[item for item in technique_items if item.get('id') in EXPECTED_BASE_IDS or any((str(item.get('id', '')).startswith(prefix) for prefix in EXPECTED_FAMILIES))]"
+    if (len(sketch_items) != 148) {
+        yield fail("expected 148 sketch-derived entries, found " ++ text(len(sketch_items)))
+    }
+    make sketch_ids := "{item['id'] for item in sketch_items}"
+    if (sketch_ids["intersection"](EXPECTED_BASE_IDS) != EXPECTED_BASE_IDS) {
+        yield fail("one or more six foundational transition IDs are missing")
+    }
+    each _item in EXPECTED_FAMILIES["items"]() {
+        make actual := sum("(item['id'].startswith(prefix) for item in sketch_items)")
+        if (actual != expected_count) {
+            yield fail(text(prefix) ++ " expected " ++ text(expected_count) ++ " entries, found " ++ text(actual))
+        }
+    }
+    each item in sketch_items {
+        each field in ["category", "name_ru", "practice", "status", "language_status", "note"] {
+            if (not item["get"](field)) {
+                yield fail(text(item["get"]("id")) ++ ": required field " ++ text(field) ++ " is missing")
+            }
+        }
+        if (item["status"] != "candidate") {
+            yield fail(text(item["id"]) ++ ": sketch-derived entry must remain candidate")
+        }
+        if (item["language_status"] != "authorial_kungen_name_no_japanese_claim") {
+            yield fail(text(item["id"]) ++ ": authorial naming status is missing")
+        }
+    }
+    make validator := Draft202012Validator(schema)
+    make errors := sorted(validator["iter_errors"](renkei), "lambda error: list(error.path)")
+    if errors {
+        each error in errors {
+            make location := ("."["join"]("(str(part) for part in error.path)") or "<root>")
+            emit "ERROR: low-transition-renkei " ++ text(location) ++ ": " ++ text(error["message"])
+        }
+        yield 1
+    }
+    make combo_ids := "[item['id'] for item in renkei['items']]"
+    make link_ids := "[item['id'] for item in renkei['links']]"
+    make expected_combo_ids := "[f'RK-{index:02d}' for index in range(1, 25)]"
+    make expected_link_ids := "[f'RL-{index:02d}' for index in range(1, 49)]"
+    if (combo_ids != expected_combo_ids) {
+        yield fail("Renkei items must be ordered RK-01 through RK-24 without gaps")
+    }
+    if (link_ids != expected_link_ids) {
+        yield fail("transition links must be ordered RL-01 through RL-48 without gaps")
+    }
+    emit "OK: 148 unique sketch-derived Kihon candidates; 24 Renkei forms; 48 transition links; JSON schema valid."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

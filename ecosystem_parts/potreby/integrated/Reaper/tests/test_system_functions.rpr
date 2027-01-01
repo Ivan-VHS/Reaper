@@ -1,0 +1,143 @@
+# Converted from Python: integrated/Reaper/tests/test_system_functions.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter, OverrideAuthority, SystemFunctionError
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SYSTEM_MODULE := ((ROOT / "stdlib") / "system.rpr")
+# class ReaperSystemFunctionTests(unittest.TestCase)
+craft ReaperSystemFunctionTests___run_library(self, engine) {
+    # py-with: tempfile.TemporaryDirectory()
+    make work := Path(directory)
+    make payload := {"contracts": [{"id": "base", "fields": {"id": "u64", "mode": "text"}}, {"id": "device", "depends_on": ["base"], "fields": {"mode": "text", "latency": "u32"}}], "before": [{"id": "a", "value": 1}, {"id": "b", "value": 2}], "after": [{"id": "a", "value": 3}, {"id": "c", "value": 4}], "fixtures": [{"before": {"schema": 1, "rows": [1, 2]}}]}
+    make _ := (work / "input.json")["write_text"](json["dumps"](payload, false), "utf-8")
+    make source := "\nimport \"" ++ text(SYSTEM_MODULE["as_posix"]()) ++ "\" as system\nmake input := read_json(\"" ++ text((work / "input.json")["as_posix"]()) ++ "\")\n\ncraft accept(before, after) {\n    yield size(after) == 2\n}\ncraft arena_work() {\n    make scratch := [1, 2, 3, 4]\n    yield 7\n}\ncraft double(value) {\n    yield value * 2\n}\ncraft migrate(state) {\n    yield [state, \"migrated\"]\n}\ncraft rollback(state) {\n    yield state[0]\n}\n\nmake contracts := system[\"contract_graph_check\"](input[\"contracts\"])\nmake arena := system[\"arena_slot\"](65536, arena_work)\nmake budget := system[\"worker_budget\"](1000, 65536, double, [21], input[\"before\"])\nmake plan := system[\"diff_reconcile\"](input[\"before\"], input[\"after\"], \"id\")\nmake applied := system[\"reconcile_apply\"](input[\"before\"], plan, accept)\nmake matched := system[\"ephemeral_match\"](\"temporary-secret\", \"temporary-secret\")\nmake lease := system[\"lease_window\"](0, 2, 86400000)\nmake mutation := system[\"guarded_mutation\"](input[\"before\"], input[\"after\"], \"override\", nothing, manual_token)\nmake measured := system[\"latency_measure\"](\"double\", double, [21])\nmake profile := system[\"latency_report\"]()\nmake local_ok := system[\"local_only_check\"](true, [\"file.read\"], [\"reaper.core\"])\nmake local_bad := system[\"local_only_check\"](true, [\"network.http\"], [\"reaper.core\"])\nmake rollback_result := system[\"rollback_plan_check\"](migrate, rollback, input[\"fixtures\"])\n\nemit contracts[\"ok\"]\nemit contracts[\"phase\"]\nemit arena[\"value\"]\nemit budget[\"status\"]\nemit budget[\"value\"]\nemit applied[\"applied\"]\nemit matched\nemit lease[\"active\"]\nemit mutation[\"mode\"]\nemit size(system[\"revision_log\"]())\nemit measured\nemit profile[\"schema\"]\nemit local_ok[\"ok\"]\nemit local_bad[\"ok\"]\nemit rollback_result[\"ok\"]\n"
+    make path := (work / "main.rpr")
+    make _ := path["write_text"](source, "utf-8")
+    make output := []
+    make authority := OverrideAuthority()
+    make interpreter := Interpreter(output["append"], authority)
+    make _ := interpreter["globals"]["define"]("manual_token", authority["issue"]("mutation:override", 30000))
+    make _ := interpreter["run"](source, str(path), engine)
+    yield output
+}
+
+craft ReaperSystemFunctionTests__test_app_run_dispatches_registered_first_party_handler(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make work := Path(directory)
+    make _ := (work / "payload.json")["write_text"](json["dumps"]({"samples_ms": [3, 1, 2]}), "utf-8")
+    make source := "\nmake payload := read_json(\"payload.json\")\nmake result := app_run(\"latency_probe\", payload)\nemit result[\"schema\"]\nemit result[\"app_id\"]\nemit result[\"ok\"]\n"
+    make output := []
+    make path := (work / "main.rpr")
+    make _ := path["write_text"](source, "utf-8")
+    make _ := Interpreter(output["append"])["run"](source, str(path))
+    make _ := self["assertEqual"](output, ["reaper.application-result.v1", "latency_probe", "true"])
+}
+
+craft ReaperSystemFunctionTests__test_app_run_rejects_unknown_application_ids(self) {
+    # py-with: self.assertRaisesRegex(Exception, 'unknown Reaper application')
+    make _ := Interpreter("lambda _line: None")["run"]("app_run(\"not-a-registered-app\", {})")
+}
+
+craft ReaperSystemFunctionTests__test_public_reaper_functions_work_in_treewalk_and_vm(self) {
+    make expected := ["true", "runtime_preflight", "7", "completed", "42", "true", "true", "true", "override", "1", "42", "reaper.latency-profile.v1", "true", "false", "true"]
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["_run_library"](engine), expected)
+    }
+}
+
+craft ReaperSystemFunctionTests__test_contract_graph_respects_interpreter_collection_limit(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(SystemFunctionError, 'item limit')
+    make _ := interpreter["system_functions"]["contract_graph_check"]([{"id": "one", "fields": {}}, {"id": "two", "fields": {}}, {"id": "three", "fields": {}}])
+}
+
+craft ReaperSystemFunctionTests__test_contract_graph_reports_cycles_and_inherited_field_conflicts(self) {
+    make interpreter := Interpreter("lambda _line: None")
+    make cyclic := interpreter["system_functions"]["contract_graph_check"]([{"id": "alpha", "depends_on": ["beta"], "fields": {"state": "u32"}}, {"id": "beta", "depends_on": ["alpha"], "fields": {"state": "text"}}])
+    make _ := self["assertFalse"](cyclic["ok"])
+    make _ := self["assertTrue"](any("('cycle' in item for item in cyclic['errors'])"))
+    make conflicting_parents := interpreter["system_functions"]["contract_graph_check"]([{"id": "base_a", "fields": {"state": "u32"}}, {"id": "base_b", "fields": {"state": "text"}}, {"id": "child", "depends_on": ["base_a", "base_b"], "fields": {}}])
+    make _ := self["assertFalse"](conflicting_parents["ok"])
+    make _ := self["assertTrue"](any("(\"inherited field 'state' conflicts\" in item for item in conflicting_parents['errors'])"))
+}
+
+craft ReaperSystemFunctionTests__test_script_cannot_issue_its_own_override_token(self) {
+    # py-with: self.assertRaisesRegex(Exception, "unknown name 'override_issue'")
+    make _ := Interpreter("lambda _line: None", OverrideAuthority())["run"]("override_issue(\"mutation:override\", 30000)")
+}
+
+craft ReaperSystemFunctionTests__test_lease_remaining_includes_future_start_delay(self) {
+    make lease := Interpreter("lambda _line: None")["system_functions"]["lease_window"](86400000, 2, 0)
+    make _ := self["assertFalse"](lease["active"])
+    make _ := self["assertEqual"](lease["remaining_ms"], (3 * 86400000))
+}
+
+craft ReaperSystemFunctionTests__test_local_only_detects_url_schemes_and_net_imports(self) {
+    make functions := Interpreter("lambda _line: None")["system_functions"]
+    make _ := self["assertFalse"](functions["local_only_check"](true, ["https://example.test"], [])["ok"])
+    make _ := self["assertFalse"](functions["local_only_check"](true, [], ["net.socket"])["ok"])
+}
+
+craft ReaperSystemFunctionTests__test_worker_memory_budget_halts_without_claiming_process_isolation(self) {
+    make source := "\ncraft allocate() {\n    yield [1, 2, 3, 4, 5, 6]\n}\nmake result := system_worker_budget(1000, 1, allocate, [], nothing)\nemit result[\"status\"]\nemit result[\"isolation\"]\n"
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output[0], "halted")
+    make _ := self["assertEqual"](output[1], "cooperative_reference_runtime")
+}
+
+craft ReaperSystemFunctionTests__test_override_tokens_are_scoped_single_use_and_host_owned(self) {
+    make authority := OverrideAuthority()
+    make interpreter := Interpreter("lambda _line: None", authority)
+    make token := authority["issue"]("mutation:override", 10000)
+    make result := interpreter["system_functions"]["guarded_mutation"]({"value": 1}, {"value": 2}, "override", nothing, token)
+    make _ := self["assertEqual"](result["revision"], 1)
+    # py-with: self.assertRaisesRegex(SystemFunctionError, 'single-use')
+    make _ := interpreter["system_functions"]["guarded_mutation"]({"value": 2}, {"value": 3}, "override", nothing, token)
+}
+
+craft ReaperSystemFunctionTests__test_automatic_mutation_requires_validator(self) {
+    make source := "\ncraft reject(before, after) { yield false }\nmake result := system_guarded_mutation([1], [2], \"auto\", reject, nothing)\n"
+    # py-with: self.assertRaisesRegex(Exception, 'strict validator')
+    make _ := Interpreter("lambda _line: None")["run"](source)
+}
+
+craft ReaperSystemFunctionTests__test_reconcile_rejects_non_scalar_operation_keys(self) {
+    make functions := Interpreter("lambda _line: None")["system_functions"]
+    make malformed := {"schema": "reaper.reconcile-plan.v1", "key_field": "id", "operations": [{"action": "drop", "key": []}], "target_checksum": ("0" * 64)}
+    # py-with: self.assertRaisesRegex(SystemFunctionError, 'invalid key')
+    make _ := functions["reconcile_apply"]([], malformed, nothing)
+}
+
+craft ReaperSystemFunctionTests__test_region_budget_is_enforced_and_released(self) {
+    make source := "\ncraft work() {\n    make scratch := [1, 2, 3]\n    yield 9\n}\nmake result := system_arena_slot(work, 1)\n"
+    make interpreter := Interpreter("lambda _line: None")
+    # py-with: self.assertRaisesRegex(Exception, 'memory limit')
+    make _ := interpreter["run"](source)
+    make _ := self["assertEqual"](interpreter["memory"]["stats"]()["regions"], 0)
+}
+
+craft ReaperSystemFunctionTests__test_ephemeral_comparison_and_local_only_reject_network_effects(self) {
+    make functions := Interpreter("lambda _line: None")["system_functions"]
+    make _ := self["assertTrue"](functions["ephemeral_match"]("same", "b'same'"))
+    make _ := self["assertFalse"](functions["ephemeral_match"]("left", "right"))
+    make _ := self["assertTrue"](functions["local_only_check"](true, ["file.read"], ["reaper.core"])["ok"])
+    make _ := self["assertFalse"](functions["local_only_check"](true, ["network.http"], [])["ok"])
+}
+
+craft ReaperSystemFunctionTests__test_rollback_plan_requires_a_real_inverse(self) {
+    make source := "\ncraft migrate(state) { yield [state, \"next\"] }\ncraft wrong_rollback(state) { yield nothing }\nmake result := _rollback_plan_check(migrate, wrong_rollback, [{\"before\": [1, 2]}])\nemit result[\"ok\"]\n"
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

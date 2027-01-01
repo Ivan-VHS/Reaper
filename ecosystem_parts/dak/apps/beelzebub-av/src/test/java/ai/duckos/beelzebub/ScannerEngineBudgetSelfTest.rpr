@@ -1,0 +1,140 @@
+# Converted from Java: apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/ScannerEngineBudgetSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.nio.file.Files;
+# java: import java.nio.file.Path;
+# java: import java.time.Duration;
+# java: import java.util.Comparator;
+# java: import java.util.concurrent.atomic.AtomicBoolean;
+
+# /** Regression coverage for incomplete scan reporting and resource-budget enforcement. */
+# java: public final class ScannerEngineBudgetSelfTest {
+    # java: private ScannerEngineBudgetSelfTest() { }
+
+    craft main(args) {
+        # java: Path temporary = Files.createTempDirectory("bav-scan-budget-self-test-");
+        # java: String previousData = System.getProperty("duckos.beelzebub.data");
+        # java: System.setProperty("duckos.beelzebub.data", temporary.resolve("data").toString());
+        # java: try {
+            # java: SignatureCatalog signatures = new SignatureCatalog();
+            # java: testVisitedEntryLimit(temporary, signatures);
+            # java: testFileCountLimit(temporary, signatures);
+            # java: testTotalByteLimit(temporary, signatures);
+            # java: testWallClockTimeout(temporary, signatures);
+            # java: testCancellation(temporary, signatures);
+            # java: testSkippedFilesAreIncomplete(temporary, signatures);
+            emit "BAV scan-budget self-test: PASS (entry/file/byte/time limits, cancellation, incomplete coverage)"
+        # java: } finally {
+            # java: if (previousData == null) {
+                # java: System.clearProperty("duckos.beelzebub.data");
+            # java: } else {
+                # java: System.setProperty("duckos.beelzebub.data", previousData);
+            }
+            # java: try (var paths = Files.walk(temporary)) {
+                # java: paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    # java: try {
+                        # java: Files.deleteIfExists(path);
+                    # java: } catch (Exception ignored) {
+                        # Test cleanup only.
+                    }
+                # java: });
+            }
+        }
+    }
+
+    craft testVisitedEntryLimit(temporary, signatures) {
+        # java: Path root = Files.createDirectory(temporary.resolve("entry-limit"));
+        # java: writeFiles(root, 4, "entry");
+        # java: ScannerEngine.Limits limits = limits(1024, 4096, 100, 3, Duration.ofMinutes(1));
+        # java: ScanResult result = new ScannerEngine(signatures, limits).scan(root, new AtomicBoolean(false), null);
+        # java: assertEquals(2L, result.filesScanned(), "visited-entry limit scanned more than the allowed entries");
+        # java: assertTrue(result.budgetExceeded(), "visited-entry limit was not reported");
+        # java: assertFalse(result.coverageComplete(), "entry-limited scan was reported complete");
+    }
+
+    craft testFileCountLimit(temporary, signatures) {
+        # java: Path root = Files.createDirectory(temporary.resolve("file-limit"));
+        # java: writeFiles(root, 4, "file");
+        # java: ScannerEngine.Limits limits = limits(1024, 4096, 1, 100, Duration.ofMinutes(1));
+        # java: ScanResult result = new ScannerEngine(signatures, limits).scan(root, new AtomicBoolean(false), null);
+        # java: assertEquals(1L, result.filesScanned(), "file-count limit was not enforced");
+        # java: assertTrue(result.budgetExceeded(), "file-count limit was not reported");
+        # java: assertFalse(result.coverageComplete(), "file-limited scan was reported complete");
+    }
+
+    craft testTotalByteLimit(temporary, signatures) {
+        # java: Path root = Files.createDirectory(temporary.resolve("byte-limit"));
+        # java: Files.write(root.resolve("large.bin"), new byte[8]);
+        # java: ScannerEngine.Limits limits = limits(16, 4, 10, 100, Duration.ofMinutes(1));
+        # java: ScanResult result = new ScannerEngine(signatures, limits).scan(root, new AtomicBoolean(false), null);
+        # java: assertEquals(0L, result.filesScanned(), "scanner read a file beyond the total-byte budget");
+        # java: assertEquals(0L, result.bytesScanned(), "byte counter exceeded or ignored the configured budget");
+        # java: assertTrue(result.budgetExceeded(), "total-byte limit was not reported");
+        # java: assertFalse(result.coverageComplete(), "byte-limited scan was reported complete");
+    }
+
+    craft testWallClockTimeout(temporary, signatures) {
+        # java: Path root = Files.createDirectory(temporary.resolve("time-limit"));
+        # java: writeFiles(root, 2, "timeout");
+        # java: ScannerEngine.Limits limits = limits(1024, 4096, 10, 100, Duration.ZERO);
+        # java: ScanResult result = new ScannerEngine(signatures, limits).scan(root, new AtomicBoolean(false), null);
+        # java: assertTrue(result.timedOut(), "zero-duration scan did not time out");
+        # java: assertTrue(result.budgetExceeded(), "timeout did not set budget_exceeded");
+        # java: assertFalse(result.coverageComplete(), "timed-out scan was reported complete");
+    }
+
+    craft testCancellation(temporary, signatures) {
+        # java: Path root = Files.createDirectory(temporary.resolve("cancelled"));
+        # java: writeFiles(root, 2, "cancel");
+        # java: AtomicBoolean cancelled = new AtomicBoolean(true);
+        # java: ScanResult result = new ScannerEngine(signatures, limits(1024, 4096, 10, 100, Duration.ofMinutes(1)))
+                # java: .scan(root, cancelled, null);
+        # java: assertTrue(result.cancelled(), "pre-cancelled scan lost its cancellation state");
+        # java: assertFalse(result.coverageComplete(), "cancelled scan was reported complete");
+    }
+
+    craft testSkippedFilesAreIncomplete(temporary, signatures) {
+        # java: Path root = Files.createDirectory(temporary.resolve("oversized"));
+        # java: Files.write(root.resolve("over-limit.bin"), new byte[8]);
+        # java: ScannerEngine.Limits limits = limits(4, 4096, 10, 100, Duration.ofMinutes(1));
+        # java: ScanResult result = new ScannerEngine(signatures, limits).scan(root, new AtomicBoolean(false), null);
+        # java: assertEquals(0L, result.filesScanned(), "oversized file was unexpectedly inspected");
+        # java: assertEquals(1L, result.skipped(), "oversized file was not counted as skipped");
+        # java: assertTrue(result.budgetExceeded(), "per-file size limit was not reported");
+        # java: assertFalse(result.coverageComplete(), "scan with an oversized file was reported complete");
+    }
+
+    # java: private static ScannerEngine.Limits limits(
+            # java: long maxFileBytes,
+            # java: long maxTotalBytes,
+            # java: int maxFiles,
+            # java: int maxEntries,
+            # java: Duration maxDuration
+    # java: ) {
+        yield new ScannerEngine.Limits(maxFileBytes, maxTotalBytes, maxFiles, maxEntries, 64, maxDuration)
+    }
+
+    craft writeFiles(root, count, prefix) {
+        # java: for (int index = 0; index < count; index++) {
+            # java: Files.writeString(root.resolve(prefix + "-" + index + ".bin"), "sample-" + index);
+        }
+    }
+
+    craft assertTrue(condition, message) {
+        # java: if (!condition) {
+            # java: throw new AssertionError(message);
+        }
+    }
+
+    craft assertFalse(condition, message) {
+        # java: assertTrue(!condition, message);
+    }
+
+    craft assertEquals(expected, actual, message) {
+        # java: if (expected != actual) {
+            # java: throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+}

@@ -1,0 +1,17 @@
+# Pytyliki / benchmark / stability_window_count
+# Pure Reaper reference contract for read-only processor profiling and bounded measurement contracts.
+# Accepted integer range: 2..1000. Host adapters must supply verified values.
+export craft validate_stability_window_count(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 2 or value > 1000 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_stability_window_count(2) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_stability_window_count(1000) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_stability_window_count(1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_stability_window_count(1001) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_stability_window_count("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_stability_window_count(2.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "PYTYLIKI_BENCHMARK_STABILITY_WINDOW_COUNT:PASS"

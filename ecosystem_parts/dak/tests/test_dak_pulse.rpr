@@ -1,0 +1,100 @@
+# Converted from Python: tests/test_dak_pulse.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from tools.dak_pulse import _watch_interval, collect_snapshot, main, parse_loadavg, parse_meminfo, parse_uptime
+# class ProcfsParsersTests(unittest.TestCase)
+craft ProcfsParsersTests__test_meminfo_uses_available_memory_and_converts_kib_to_bytes(self) {
+    make parsed := parse_meminfo("MemTotal:       4096 kB\nMemFree:         512 kB\nMemAvailable:   2048 kB\n")
+    make _ := self["assertEqual"](parsed, {"total_bytes": 4194304, "available_bytes": 2097152})
+}
+
+craft ProcfsParsersTests__test_meminfo_rejects_missing_or_impossible_available_memory(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_meminfo("MemTotal: 1024 kB\nMemFree: 512 kB\n")
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_meminfo("MemTotal: 1024 kB\nMemAvailable: 2048 kB\n")
+}
+
+craft ProcfsParsersTests__test_loadavg_reads_exactly_the_three_system_averages(self) {
+    make _ := self["assertEqual"](parse_loadavg("0.50 0.25 0.10 1/42 1234\n"), [0.5, 0.25, 0.1])
+}
+
+craft ProcfsParsersTests__test_loadavg_rejects_nan_and_negative_values(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_loadavg("nan 0.25 0.10 1/42 1234")
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_loadavg("0.50 -0.25 0.10 1/42 1234")
+}
+
+craft ProcfsParsersTests__test_uptime_returns_the_monotonic_seconds_field(self) {
+    make _ := self["assertEqual"](parse_uptime("86400.50 123456.00\n"), 86400.5)
+}
+
+craft ProcfsParsersTests__test_uptime_rejects_invalid_values(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_uptime("-1.0 2.0")
+}
+
+# class SnapshotTests(unittest.TestCase)
+craft SnapshotTests__test_snapshot_reports_only_aggregate_host_metrics(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make proc := (Path(temporary) / "proc")
+    make _ := proc["mkdir"]()
+    make _ := (proc / "meminfo")["write_text"]("MemTotal: 4096 kB\nMemAvailable: 1024 kB\n", "utf-8")
+    make _ := (proc / "uptime")["write_text"]("123.45 678.90\n", "utf-8")
+    make _ := (proc / "loadavg")["write_text"]("0.50 0.25 0.10 1/42 1234\n", "utf-8")
+    # py-with: patch('tools.dak_pulse.platform.system', return_value='Linux'), patch('tools.dak_pulse.platform.release', return_value='test-kernel'), patch('tools.dak_pulse.platform.machine', return_value='x86_64'), patch('tools.dak_pulse.os.cpu_count', return_value=8)
+    make snapshot := collect_snapshot(proc, Path(temporary))
+    make _ := self["assertEqual"](snapshot["schema"], "dak.pulse.snapshot.v1")
+    make _ := self["assertEqual"](snapshot["host"]["system"], "Linux")
+    make _ := self["assertEqual"](snapshot["cpu"]["logical_count"], 8)
+    make _ := self["assertEqual"](snapshot["cpu"]["load_average"], [0.5, 0.25, 0.1])
+    make _ := self["assertEqual"](snapshot["uptime_seconds"], 123.45)
+    make _ := self["assertEqual"](snapshot["memory"]["total_bytes"], 4194304)
+    make _ := self["assertEqual"](snapshot["memory"]["available_bytes"], 1048576)
+    make _ := self["assertEqual"](snapshot["memory"]["used_permille"], 750)
+    make _ := self["assertGreater"](snapshot["filesystem"]["total_bytes"], 0)
+    make _ := self["assertNotIn"]("processes", snapshot)
+    make _ := self["assertNotIn"]("network", snapshot)
+}
+
+craft SnapshotTests__test_missing_procfs_data_is_unavailable_not_fabricated_as_zero(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch('tools.dak_pulse.platform.system', return_value='Linux')
+    make snapshot := collect_snapshot((Path(temporary) / "missing-proc"), Path(temporary))
+    make _ := self["assertIsNone"](snapshot["memory"])
+    make _ := self["assertIsNone"](snapshot["uptime_seconds"])
+    make _ := self["assertIsNone"](snapshot["cpu"]["load_average"])
+}
+
+craft SnapshotTests__test_cli_json_emits_a_versioned_snapshot(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make exit_code := main(["--json"])
+    make snapshot := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](exit_code, 0)
+    make _ := self["assertEqual"](snapshot["schema"], "dak.pulse.snapshot.v1")
+    make _ := self["assertEqual"](snapshot["collection"]["mode"], "read_only")
+    make _ := self["assertFalse"](snapshot["collection"]["network_access"])
+}
+
+craft SnapshotTests__test_watch_interval_is_bounded(self) {
+    make _ := self["assertEqual"](_watch_interval("5"), 5.0)
+    # py-with: self.assertRaises(argparse.ArgumentTypeError)
+    make _ := _watch_interval("0.5")
+    # py-with: self.assertRaises(argparse.ArgumentTypeError)
+    make _ := _watch_interval("61")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

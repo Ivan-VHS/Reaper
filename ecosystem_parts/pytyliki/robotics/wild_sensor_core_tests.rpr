@@ -1,0 +1,21 @@
+import "wild_sensor_core.rpr" as wild
+
+make calibrated := wild["wild_sensor_calibrate_q15"](1200, 32768, 25, -32768, 32768)
+make outside_range := wild["wild_sensor_calibrate_q15"](1200, 32768, 25, -100, 100)
+make invalid_raw := wild["wild_sensor_calibrate_q15"](40000, 32768, 0, -32768, 32768)
+
+assert(calibrated == [0, 1225], "Q15 calibration is deterministic")
+assert(outside_range[0] == 2, "calibrated value outside contract range is reported")
+assert(invalid_raw == [1, 0], "out-of-range raw input is rejected")
+assert(wild["wild_sensor_reading_state"]([100, 0, 200, 1000, 500, true, true, "celsius"], 1200) == "valid", "fresh trusted reading accepted")
+assert(wild["wild_sensor_reading_state"]([100, 0, 200, 1000, 100, true, true, "celsius"], 1200) == "stale", "stale reading identified")
+assert(wild["wild_sensor_reading_state"]([250, 0, 200, 1000, 500, true, true, "celsius"], 1200) == "out_of_range", "out-of-range reading retained as anomaly")
+assert(wild["wild_sensor_reading_state"]([100, 0, 200, 1000, 500, false, true, "celsius"], 1200) == "uncalibrated", "uncalibrated source not trusted")
+assert(wild["wild_sensor_reading_state"]([100, 0, 200, 1000, 500, true, false, "celsius"], 1200) == "untrusted", "untrusted source not admitted")
+assert(wild["wild_sensor_reading_state"]([100, 0, 200, 2000, 500, true, true, "celsius"], 1200) == "invalid", "future timestamp rejected")
+assert(wild["wild_sensor_average_q15"]([10, 20, 30, 40], 3) == [0, 30], "trailing average is deterministic")
+assert(wild["wild_sensor_average_q15"]([10, 20], 0) == [1, 0], "zero window rejected")
+assert(wild["wild_sensor_average_q15"]([10, 20], 3) == [1, 0], "window larger than sample set rejected")
+assert(wild["wild_sensor_average_q15"]([10, "bad"], 2) == [1, 0], "malformed sample rejected")
+
+emit "PYTYLIKI_WILD_SENSOR_CORE:PASS"

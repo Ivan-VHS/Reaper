@@ -1,0 +1,61 @@
+# Converted from Python: integrated/DAK/tests/test_compatibility_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft load_json(relative_path) {
+    # py-with: (ROOT / relative_path).open(encoding='utf-8')
+    yield json["load"](stream)
+}
+
+# class ExecutableCompatibilityCatalogTests(unittest.TestCase)
+# @classmethod
+craft ExecutableCompatibilityCatalogTests__setUpClass(cls) {
+    # py-assign: cls.catalog = load_json('catalogs/compatibility-targets.v1.json')
+    vary _tmp_assign := load_json("catalogs/compatibility-targets.v1.json")
+    # py-assign: cls.schema = load_json('schemas/compatibility-targets.v1.schema.json')
+    change _tmp_assign := load_json("schemas/compatibility-targets.v1.schema.json")
+}
+
+craft ExecutableCompatibilityCatalogTests__test_catalog_matches_its_schema(self) {
+    make _ := Draft202012Validator["check_schema"](self["schema"])
+    make _ := Draft202012Validator(self["schema"], FormatChecker())["validate"](self["catalog"])
+}
+
+craft ExecutableCompatibilityCatalogTests__test_all_fifteen_reference_systems_are_registered_once(self) {
+    make expected := ["macos", "freebsd", "reactos", "haiku", "openbsd", "netbsd", "dragonfly-bsd", "openindiana-illumos", "freedos", "kolibrios", "aros", "morphos", "qnx", "plan9-9front", "redox"]
+    make actual := "{item['id'] for item in self.catalog['targets']}"
+    make _ := self["assertEqual"](actual, expected)
+    make _ := self["assertEqual"](len(self["catalog"]["targets"]), 15)
+}
+
+craft ExecutableCompatibilityCatalogTests__test_four_execution_models_are_complete(self) {
+    make expected := ["native-execution", "api-translation", "binary-translation", "emulation-virtualization"]
+    make actual := "{item['id'] for item in self.catalog['mechanisms']}"
+    make _ := self["assertEqual"](actual, expected)
+}
+
+craft ExecutableCompatibilityCatalogTests__test_duckos_does_not_claim_native_executable_support(self) {
+    make runtime := self["catalog"]["duckos_runtime"]
+    make _ := self["assertEqual"](runtime["host_shell"], "browser")
+    make _ := self["assertEqual"](runtime["pe_execution"], "not_available")
+    make _ := self["assertEqual"](runtime["dos_execution"], "not_available")
+    make _ := self["assertEqual"](runtime["native_bridge"], "not_implemented")
+    make _ := self["assertEqual"](runtime["status"], "analysis_ui_only")
+}
+
+craft ExecutableCompatibilityCatalogTests__test_every_profile_explains_its_limits(self) {
+    each profile in self["catalog"]["targets"] {
+        # py-with: self.subTest(profile=profile['id'])
+        make _ := self["assertTrue"](profile["approach"]["strip"]())
+        make _ := self["assertTrue"](profile["caveat"]["strip"]())
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,25 @@
+# Converted from Python: tests/test_animation_workspace_accessibility.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := (((ROOT / "native") / "src") / "animation_workspace.cpp")
+# class AnimationWorkspaceAccessibilityTests(unittest.TestCase)
+craft AnimationWorkspaceAccessibilityTests__test_generated_action_buttons_are_reachable_and_named(self) {
+    make source := SOURCE["read_text"]("utf-8")
+    make _ := self["assertIn"]("button->setFocusPolicy(Qt::StrongFocus);", source)
+    make _ := self["assertIn"]("button->setAccessibleName(qString(control.caption));", source)
+    make _ := self["assertIn"]("button->setAccessibleDescription(qString(control.tooltip));", source)
+}
+
+craft AnimationWorkspaceAccessibilityTests__test_generated_action_buttons_meet_target_size(self) {
+    make source := SOURCE["read_text"]("utf-8")
+    make _ := self["assertIn"]("button->setMinimumHeight(44);", source)
+    make _ := self["assertNotIn"]("button->setMinimumHeight(42);", source)
+    make _ := self["assertNotIn"]("button->setMinimumHeight(34);", source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,10 @@
+# Converted from Kotlin Script: mobile/android/app/build.gradle.kts
+# Target language: Reaper (.rpr)
+
+# kts: plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
+# kts: android { namespace = "org.ivanvhs.ventusample.mobile"; compileSdk = 35; ndkVersion = "27.2.12479018"
+ # kts: defaultConfig { applicationId = "org.ivanvhs.ventusample.mobile"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "0.1.0-mobile"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; externalNativeBuild { cmake { cppFlags += "-std=c++20"; arguments += listOf("-DVENTU_BUILD_DESKTOP=OFF", "-DVENTU_BUILD_TESTS=OFF") } } }
+ # kts: buildFeatures { compose = true }
+ # kts: externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+}
+# kts: dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("androidx.activity:activity-compose:1.10.0"); implementation(platform("androidx.compose:compose-bom:2024.12.01")); implementation("androidx.compose.ui:ui"); implementation("androidx.compose.ui:ui-tooling-preview"); implementation("androidx.compose.material3:material3"); debugImplementation("androidx.compose.ui:ui-tooling"); testImplementation("junit:junit:4.13.2"); androidTestImplementation("androidx.test:runner:1.6.2"); androidTestImplementation("androidx.test.ext:junit:1.2.1"); androidTestImplementation("androidx.test:rules:1.6.1"); androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0") }

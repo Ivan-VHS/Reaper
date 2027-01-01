@@ -1,0 +1,157 @@
+# Cross-layer executable contract tests for the DAK x86-64 / Reaper boundary.
+# This composes the existing policy modules; it does not duplicate hardware services.
+
+import "memory.rpr" as memory
+import "process.rpr" as process
+import "vm.rpr" as vm
+import "syscall.rpr" as syscall
+import "scheduler.rpr" as scheduler
+import "arch/x86_64.rpr" as x86_64
+import "dabi64.rpr" as dabi64
+
+# Memory layout -> virtual mapping admission.
+assert(memory["align_up"](4097, 4096) == 8192,
+       "unaligned kernel object is advanced to the next page")
+assert(memory["region_fits"](1048576, 4096, 2097152, 4096),
+       "aligned kernel region fits inside the exclusive upper bound")
+assert(not memory["region_fits"](1048576, 1048577, 2097152, 4096),
+       "a range ending beyond the exclusive upper bound is rejected")
+assert(memory["ranges_overlap"](4096, 8192, 8192, 4096),
+       "partially overlapping physical ranges are detected")
+assert(not memory["ranges_overlap"](4096, 4096, 8192, 4096),
+       "adjacent half-open physical ranges do not overlap")
+assert(memory["arena_reserve"](4097, 4096, 16384, 4096) == [12288, true],
+       "arena reservation returns the aligned end cursor")
+
+assert(vm["mapping_valid"](4194304, 2097152, 4096, "rx"),
+       "read-only executable user page mapping is admitted")
+assert(not vm["mapping_valid"](4194304, 2097152, 4096, "rwx"),
+       "writable executable user mappings are rejected")
+assert(vm["page_fault_action"](false, false, true, "zero", true) == "demand-zero-page",
+       "anonymous user fault selects the zero-page path")
+assert(vm["cow_fault_decision"](true, true, true, true, 2, false) == "copy-shared-page-policy-only",
+       "shared COW pages require a copy before retry")
+assert(vm["cow_fault_decision"](true, true, true, true, 1, false) == "promote-exclusive-page-policy-only",
+       "exclusive COW pages can be promoted without copying")
+assert(vm["cow_copy_range_valid"](4194304, 8388608, 8192, 140737488355328, 4096),
+       "page-aligned COW source and destination ranges are admitted")
+assert(not vm["cow_copy_range_valid"](4194304, 4194304, 4096, 140737488355328, 4096),
+       "COW source and destination cannot alias")
+
+# Process descriptor -> attenuated child -> deterministic scheduling.
+make parent := [1, 0, 10, 4096, 80, "running", ["sys.read", "sys.write"]]
+make child := [2, 1, 5, 2048, 50, "created", ["sys.write"]]
+make amplified_child := [3, 1, 5, 2048, 50, "created", ["sys.write", "sys.admin"]]
+assert(process["descriptor_valid"](parent), "parent descriptor is structurally valid")
+assert(process["descriptor_valid"](child), "child descriptor is structurally valid")
+assert(process["spawn_policy"](parent, child) == "admit-policy-only",
+       "child receives only capabilities held by its running parent")
+assert(process["spawn_policy"](parent, amplified_child) == "reject-capability-amplification",
+       "child capability amplification is denied")
+assert(process["transition_valid"]("running", "waiting"),
+       "running process may block")
+assert(not process["transition_valid"]("created", "running"),
+       "new process cannot skip the ready state")
+assert(process["usage_valid"](45, 2048, 60, 4096),
+       "process resource usage within limits is accepted")
+assert(not process["usage_valid"](70, 2048, 60, 4096),
+       "CPU quota overrun is rejected")
+assert(scheduler["pick_ready"]([
+    ["background", 1, 10, "ready"],
+    ["interactive", 9, 20, "ready"],
+    ["deadline", 9, 10, "ready"],
+    ["sleeping", 255, 0, "waiting"]
+]) == "deadline", "scheduler selects priority first and earliest deadline second")
+
+# Syscall descriptor -> DABI64 frame -> trusted kernel dispatch decision.
+make write_descriptor := [1, "write", 1, 1, "sys.write", 4096, true]
+make disabled_descriptor := [2, "debug", 0, 0, "sys.debug", 0, false]
+assert(syscall["descriptor_valid"](write_descriptor),
+       "write syscall descriptor is valid")
+assert(syscall["request_decision"](write_descriptor, [128], 64, "running", ["sys.write"]) == "dispatch-to-kernel-handler",
+       "authorized DABI64-compatible syscall reaches its kernel handler")
+assert(syscall["request_decision"](write_descriptor, [128], 64, "running", []) == "deny-capability",
+       "syscall without its explicit capability is denied")
+assert(syscall["request_decision"](write_descriptor, [], 64, "running", ["sys.write"]) == "deny-argument-count",
+       "syscall argument count is validated before dispatch")
+assert(syscall["request_decision"](disabled_descriptor, [], 0, "running", ["sys.debug"]) == "deny-disabled",
+       "disabled syscall cannot be invoked")
+assert(syscall["result_valid"](["ok", "written", 7], 64),
+       "bounded successful syscall result is valid")
+assert(not syscall["result_valid"](["ok", "written", 65], 64),
+       "oversized syscall result is rejected")
+assert(syscall["abi_version_supported"](1), "DABI64 v1 is supported")
+assert(not syscall["abi_version_supported"](2), "unknown DABI64 version is rejected")
+assert(dabi64["valid_call_frame"]([1, 1, 0, 1]),
+       "valid DABI64 frame can enter the native syscall gate")
+assert(not dabi64["valid_call_frame"]([512, 1, 0, 0]),
+       "call number outside the DABI64 frame range is rejected")
+assert(not dabi64["valid_call_frame"]([1, 7, 0, 0]),
+       "DABI64 frame cannot carry more than six arguments")
+assert(dabi64["valid_process_transition"]("NEW", "READY"),
+       "DABI64 lifecycle admits the first schedulable transition")
+assert(dabi64["valid_process_transition"]("ZOMBIE", "DEAD"),
+       "DABI64 lifecycle admits final reap")
+assert(not dabi64["valid_process_transition"]("NEW", "RUNNING"),
+       "DABI64 lifecycle rejects skipped states")
+
+# CPU profile -> descriptor tables -> privileged-operation policy.
+make cpu_profile := ["intel", 1, true, true, true, true, true, true]
+assert(x86_64["cpu_profile_valid"](cpu_profile),
+       "baseline x86-64 CPU profile is structurally valid")
+assert(x86_64["boot_requirements_met"](cpu_profile),
+       "long mode, PAE and APIC satisfy the declared boot profile")
+assert(x86_64["page_mapping_valid"](4194304, 2097152, 4096, "rx"),
+       "architecture backend accepts an aligned RX page mapping")
+assert(x86_64["idt_gate_valid"]([128, 8, 14, 3, 0, true, true]),
+       "user-callable interrupt gate has a valid descriptor")
+assert(x86_64["context_frame_valid"]([4194304, 8388608, 514, 27, 35, 1048576]),
+       "user context frame has canonical addresses and aligned CR3")
+assert(x86_64["port_io_policy"](0, true) == "kernel-port-io",
+       "granted kernel context may use port I/O")
+assert(x86_64["port_io_policy"](3, true) == "deny-user-port-io",
+       "user context cannot inherit kernel port-I/O authority")
+assert(x86_64["ipi_route_decision"](1, 3, 64, 0, 0, 8) == "queue-ipi-policy-only",
+       "online target and bounded IPI request are admitted to the native controller gate")
+assert(x86_64["ipi_route_decision"](4, 3, 64, 0, 0, 8) == "deny-offline-target",
+       "offline IPI target is rejected")
+
+# Negative cases at the shared boundaries.
+assert(memory["align_up"](9223372036854775800, 16) == -1,
+       "page alignment rejects signed-address overflow")
+assert(not memory["region_fits"](4096, 4096, 4096, 4096),
+       "a non-empty range cannot begin at its exclusive upper limit")
+assert(not memory["ranges_overlap"](-1, 4096, 8192, 4096),
+       "invalid signed address input is rejected")
+
+make waiting_parent := [1, 0, 10, 4096, 80, "waiting", ["sys.read", "sys.write"]]
+make foreign_child := [4, 99, 5, 2048, 50, "created", ["sys.write"]]
+assert(process["spawn_policy"](waiting_parent, child) == "reject-parent-not-running",
+       "waiting process cannot create a child")
+assert(process["spawn_policy"](parent, foreign_child) == "reject-parent-mismatch",
+       "child parent identity must match the spawning process")
+assert(scheduler["pick_ready"]([
+    ["sleeping", 255, 0, "waiting"],
+    ["terminated", 255, 0, "terminated"]
+]) == "", "scheduler returns no task when no task is ready")
+
+assert(syscall["request_decision"](write_descriptor, [128], 4097, "running", ["sys.write"]) == "deny-payload-limit",
+       "syscall payload is bounded before handler dispatch")
+assert(syscall["request_decision"](write_descriptor, [128], 64, "waiting", ["sys.write"]) == "deny-caller-state",
+       "non-running process cannot dispatch a syscall")
+
+make no_long_mode := ["intel", 1, false, true, true, true, true, true]
+assert(not x86_64["boot_requirements_met"](no_long_mode),
+       "CPU without long mode is rejected before boot")
+assert(not x86_64["idt_gate_valid"]([128, 8, 14, 2, 0, true, true]),
+       "IDT gate rejects unsupported privilege level")
+assert(not x86_64["context_frame_valid"]([0, 8388608, 514, 27, 35, 1048576]),
+       "user context cannot return to a null instruction pointer")
+assert(x86_64["port_io_policy"](4, true) == "deny-invalid-privilege",
+       "out-of-range privilege level is rejected")
+assert(x86_64["ipi_route_decision"](1, 3, 64, 3, 0, 8) == "deny-privilege",
+       "userspace cannot queue a hardware IPI")
+assert(x86_64["ipi_route_decision"](1, 3, 64, 0, 8, 8) == "deny-ipi-queue-limit",
+       "full IPI queue rejects additional work")
+
+emit "DAK_REAPER_NATIVE_STACK_CONTRACTS:PASS"

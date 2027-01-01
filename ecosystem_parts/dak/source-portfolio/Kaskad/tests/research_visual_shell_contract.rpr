@@ -1,0 +1,25 @@
+import "../research/experience_shell.rpr" as research
+import "../research/visual_shell_contract.rpr" as visual
+
+assert(research["page_valid"]("proofs"), "proof workflow remains available")
+assert(research["page_valid"]("computational_evidence"), "computation workflow remains available")
+assert(not research["page_valid"]("system_monitor"), "Kaskad has no OS system monitor")
+assert(visual["shell_component_valid"]("claim-graph"), "claim graph component is registered")
+assert(visual["shell_component_valid"]("evidence-label"), "evidence labels are registered")
+assert(not visual["shell_component_valid"]("hardware-dashboard"), "hardware dashboard is outside Kaskad scope")
+assert(visual["layout_profile_valid"]([1440, 900, 1, 12, 44, false]), "research layout is valid")
+assert(visual["evidence_label"]("computational-observation", true, true) == "reproducible-computational-evidence-not-proof", "computation is never labelled proof")
+assert(visual["evidence_label"]("formal-proof", false, true) == "formal-proof-review-pending", "proof review status remains visible")
+assert(visual["evidence_label"]("counterexample", true, true) == "counterexample-under-review", "counterexample remains a separate evidence class")
+assert(visual["export_scope_decision"]("external-url", true, true) == "deny-external-transfer", "external publication transfer is denied")
+assert(visual["export_scope_decision"]("local-publication", true, false) == "deny-confirmation", "local export requires confirmation")
+assert(visual["export_scope_decision"]("local-report", true, true) == "allow-local-research-export", "confirmed local report export is allowed")
+assert(visual["motion_duration"](180, true, false) == 0, "reduced motion is supported")
+emit "KASKAD_RESEARCH_REAPER_SHELL:PASS"
+
+make manifest := visual["shell_manifest"]()
+assert(manifest["schema"] == "vhs.application-shell.v1", "Kaskad shell manifest schema")
+assert(manifest["layout"] == "mathematical-research-workbench", "Kaskad is mathematics-first")
+assert(size(manifest["navigation"]) == 12, "Kaskad research navigation is complete")
+assert(manifest["evidence"]["computation"] == "computational-observation-not-proof", "computation is not proof")
+assert(manifest["interaction"]["external_transfer"] == "deny-by-default", "Kaskad export is local first")

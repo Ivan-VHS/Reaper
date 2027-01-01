@@ -1,0 +1,81 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/QuietDefensePolicySelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# /** Dependency-free regression tests for the conservative BAV response policy. */
+# java: public final class QuietDefensePolicySelfTest {
+    # java: private QuietDefensePolicySelfTest() { }
+
+    craft main(args) {
+        # java: expect(QuietDefensePolicy.Action.NO_LOCAL_MATCH,
+                # java: context(QuietDefensePolicy.Verdict.NO_FINDING, QuietDefensePolicy.Evidence.NONE,
+                        # java: true, true, true, false, false, false),
+                # java: "complete scan with no local match");
+        # java: expect(QuietDefensePolicy.Action.REVIEW_REQUIRED,
+                # java: context(QuietDefensePolicy.Verdict.NO_FINDING, QuietDefensePolicy.Evidence.NONE,
+                        # java: false, true, true, false, false, false),
+                # java: "incomplete scan");
+        # java: expect(QuietDefensePolicy.Action.REVIEW_REQUIRED,
+                # java: context(QuietDefensePolicy.Verdict.SUSPICIOUS, QuietDefensePolicy.Evidence.HEURISTIC,
+                        # java: true, true, true, false, false, false),
+                # java: "heuristic finding");
+        # java: expect(QuietDefensePolicy.Action.REVIEW_REQUIRED,
+                # java: context(QuietDefensePolicy.Verdict.SUSPICIOUS, QuietDefensePolicy.Evidence.UNSIGNED_LOCAL_INDICATOR,
+                        # java: true, true, true, false, false, false),
+                # java: "unsigned local indicator");
+        # java: expect(QuietDefensePolicy.Action.TEST_SIGNAL,
+                # java: context(QuietDefensePolicy.Verdict.TEST_SIGNAL, QuietDefensePolicy.Evidence.EICAR_TEST,
+                        # java: true, true, true, false, false, false),
+                # java: "EICAR test marker");
+        # java: expect(QuietDefensePolicy.Action.CONFIRMED_THREAT_REVIEW,
+                # java: context(QuietDefensePolicy.Verdict.MALICIOUS, QuietDefensePolicy.Evidence.SIGNED_FEED_MATCH,
+                        # java: true, true, true, false, false, false),
+                # java: "confirmed detection without response request");
+        # java: expect(QuietDefensePolicy.Action.QUARANTINE_REQUIRES_APPROVAL,
+                # java: context(QuietDefensePolicy.Verdict.MALICIOUS, QuietDefensePolicy.Evidence.ENGINE_CONFIRMED,
+                        # java: true, true, true, true, false, false),
+                # java: "quarantine requires explicit approval");
+        # java: expect(QuietDefensePolicy.Action.DENY_MISSING_CAPABILITY,
+                # java: context(QuietDefensePolicy.Verdict.MALICIOUS, QuietDefensePolicy.Evidence.SIGNED_FEED_MATCH,
+                        # java: true, true, true, true, true, false),
+                # java: "quarantine without capability");
+        # java: expect(QuietDefensePolicy.Action.USERSPACE_QUARANTINE_READY,
+                # java: context(QuietDefensePolicy.Verdict.MALICIOUS, QuietDefensePolicy.Evidence.ENGINE_CONFIRMED,
+                        # java: true, true, true, true, true, true),
+                # java: "approved user-space quarantine");
+        # java: expect(QuietDefensePolicy.Action.REVIEW_REQUIRED,
+                # java: context(QuietDefensePolicy.Verdict.MALICIOUS, QuietDefensePolicy.Evidence.ENGINE_CONFIRMED,
+                        # java: true, true, false, true, true, true),
+                # java: "stale evidence");
+        # java: expect(QuietDefensePolicy.Action.REVIEW_REQUIRED,
+                # java: context(QuietDefensePolicy.Verdict.MALICIOUS, QuietDefensePolicy.Evidence.ENGINE_CONFIRMED,
+                        # java: true, false, true, true, true, true),
+                # java: "invalid policy");
+        # java: expect(QuietDefensePolicy.Action.REVIEW_REQUIRED, null, "null decision input");
+        emit "BAV quiet-defense policy self-test: PASS"
+    }
+
+    # java: private static QuietDefensePolicy.Context context(
+            # java: QuietDefensePolicy.Verdict verdict,
+            # java: QuietDefensePolicy.Evidence evidence,
+            # java: boolean complete,
+            # java: boolean policyValid,
+            # java: boolean fresh,
+            # java: boolean quarantineRequested,
+            # java: boolean approved,
+            # java: boolean capability
+    # java: ) {
+        yield new QuietDefensePolicy.Context(verdict, evidence, complete, policyValid, fresh,
+                # java: quarantineRequested, approved, capability);
+    }
+
+    # java: private static void expect(QuietDefensePolicy.Action expected,
+                               # java: QuietDefensePolicy.Context context,
+                               # java: String scenario) {
+        # java: QuietDefensePolicy.Decision actual = QuietDefensePolicy.evaluate(context);
+        # java: if (actual.action() != expected) {
+            # java: throw new AssertionError(scenario + ": expected " + expected + ", got " + actual.action());
+        }
+    }
+}

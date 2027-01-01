@@ -1,0 +1,54 @@
+# Converted from Python: integrated/Reaper/tests/test_federated_toolchain.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools import federated_toolchain as toolchain
+# class FederatedToolchainTests(unittest.TestCase)
+craft FederatedToolchainTests__test_inside_rejects_path_escape(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := self["assertTrue"](toolchain["inside"]((root / "build"), root))
+    make _ := self["assertFalse"](toolchain["inside"]((root["parent"] / "outside"), root))
+}
+
+craft FederatedToolchainTests__test_manifest_requires_argv_array_not_shell_string(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / ".vhs")["mkdir"]()
+    make manifest := {"schema": toolchain["MANIFEST_SCHEMA"], "id": "reaper", "stages": [{"id": "unsafe", "argv": "cmake && rm -rf build"}]}
+    make _ := ((root / ".vhs") / "toolchain.json")["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaises(toolchain.ToolchainError)
+    make _ := toolchain["load_manifest"]("reaper", root)
+}
+
+craft FederatedToolchainTests__test_manifest_rejects_unknown_dependency(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / ".vhs")["mkdir"]()
+    make manifest := {"schema": toolchain["MANIFEST_SCHEMA"], "id": "reaper", "stages": [{"id": "build", "argv": ["cmake", "--build", "build"], "depends_on": ["configure"]}]}
+    make _ := ((root / ".vhs") / "toolchain.json")["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaises(toolchain.ToolchainError)
+    make _ := toolchain["load_manifest"]("reaper", root)
+}
+
+craft FederatedToolchainTests__test_argument_expansion_is_literal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make result := toolchain["expand_argv"](["{python}", "-m", "module", "value;not-a-shell"], root, "python-test")
+    make _ := self["assertEqual"](result[0], "python-test")
+    make _ := self["assertEqual"](result[(-1)], "value;not-a-shell")
+}
+
+craft FederatedToolchainTests__test_cwd_cannot_escape_repository(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(toolchain.ToolchainError)
+    make _ := toolchain["resolve_cwd"]({"cwd": "../outside"}, Path(directory))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

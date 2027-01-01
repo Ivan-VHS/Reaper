@@ -1,0 +1,7 @@
+# Converted from Python: packaging/cli_entry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from builder_upt.cli import main
+if (__name__ == "__main__") {
+    make _ := main()
+}

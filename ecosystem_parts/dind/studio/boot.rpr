@@ -1,0 +1,37 @@
+import "../core/capabilities.rpr" as capabilities
+import "layout.rpr" as layout
+import "screens.rpr" as screens
+import "quality.rpr" as quality
+import "ai_readiness.rpr" as ai_readiness
+
+craft needs_backend(item) {
+    yield item[1] == "backend-required"
+}
+
+export craft startup_report() {
+    make declared := layout.panel_catalog()
+    make gates := capabilities.capability_catalog()
+    make ux := quality.visual_quality_report()
+    make ai := ai_readiness.ai_startup_state()
+    yield [
+        "contract-ready",
+        len(declared),
+        len(gates :: filter(needs_backend)),
+        len(screens.screen_catalog()),
+        ux[1],
+        ux[2],
+        ai[0],
+        ai[1],
+        ai[2],
+        ai[3]
+    ]
+}
+
+export craft application_identity() {
+    yield ["DIND", "Digital Image & Narrative Director", "1.1.0", "Reaper", "CINEMATIC NOIR"]
+}
+
+export craft startup_valid() {
+    make report := startup_report()
+    yield size(application_identity()) == 5 and layout.workspace_valid() and screens.studio_application_valid() and report[4] == report[5] and report[6] == "contract-ready" and report[7] >= 20
+}

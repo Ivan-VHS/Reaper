@@ -1,0 +1,31 @@
+# OPlague Reaper-native inspection and evidence regression checks.
+import "inspection_quality.rpr" as inspection
+
+assert(inspection["coverage_basis_points"](9, 10) == 9000, "evidence coverage must use basis points")
+assert(inspection["coverage_basis_points"](0, 10) == 0, "empty evidence coverage must be zero")
+assert(inspection["coverage_basis_points"](1, 0) == -1, "zero expected records must fail")
+assert(inspection["coverage_basis_points"](11, 10) == -1, "invalid coverage count must fail")
+
+assert(inspection["inspection_confidence_gate"](10000, 9500, 0, 0, 0), "complete unambiguous inventory may qualify")
+assert(not inspection["inspection_confidence_gate"](9000, 9500, 0, 0, 0), "low evidence coverage must fail")
+assert(not inspection["inspection_confidence_gate"](10000, 9500, 1, 0, 0), "unknown device IDs must remain visible")
+assert(not inspection["inspection_confidence_gate"](10000, 9500, 0, 1, 0), "ambiguous matches must block confidence")
+assert(not inspection["inspection_confidence_gate"](10000, 9500, 0, 0, 1), "malformed evidence must fail")
+assert(not inspection["inspection_confidence_gate"](10000, -1, 0, 0, 0), "invalid minimum coverage must fail")
+
+assert(inspection["evidence_export_permitted"](true, true, true, false, false, 512, 4096), "requested redacted export may pass")
+assert(not inspection["evidence_export_permitted"](false, true, true, false, false, 512, 4096), "export needs a user action")
+assert(not inspection["evidence_export_permitted"](true, true, true, true, false, 512, 4096), "serial numbers must be excluded")
+assert(not inspection["evidence_export_permitted"](true, true, false, false, false, 512, 4096), "unredacted evidence must fail")
+assert(not inspection["evidence_export_permitted"](true, true, true, false, false, 4097, 4096), "export size must be bounded")
+
+assert(inspection["device_change_preflight"](true, true, true, true, true, true), "scoped confirmed change has all safety preconditions")
+assert(not inspection["device_change_preflight"](true, true, false, true, true, true), "no system changes without confirmation")
+assert(not inspection["device_change_preflight"](false, true, true, true, true, true), "wildcard or missing target must fail")
+assert(not inspection["device_change_preflight"](true, true, true, true, false, true), "recovery plan is mandatory")
+
+assert(inspection["inspection_telemetry_permitted"](true, true, true, false, 7, 30), "anonymous opt-in metrics may pass")
+assert(not inspection["inspection_telemetry_permitted"](false, true, true, false, 7, 30), "no consent denies analytics")
+assert(not inspection["inspection_telemetry_permitted"](true, true, true, true, 7, 30), "opt-out wins")
+
+emit "OPLAGUE_INSPECTION_QUALITY_V1:PASS"

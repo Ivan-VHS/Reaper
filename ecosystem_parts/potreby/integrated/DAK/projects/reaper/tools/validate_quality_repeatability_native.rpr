@@ -1,0 +1,182 @@
+# Converted from Python: integrated/DAK/projects/reaper/tools/validate_quality_repeatability_native.py
+# Target language: Reaper (.rpr)
+
+# Validate the quality, repeatability and native-integration policy manifest.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, sys, tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "anatidae.quality-repeatability-native.v1"
+make PILLARS := ["quality", "multiplicity", "native"]
+make STATES := ["implemented", "planned", "not_applicable"]
+craft evidence_file(root, relative) {
+    if ((not isinstance(relative, str)) or (not relative["strip"]())) {
+        yield false
+    }
+    make path := Path(relative)
+    if (path["is_absolute"]() or (".." in path["parts"])) {
+        yield false
+    }
+    make resolved := (root / path)["resolve"]()
+    # py-try
+    make _ := resolved["relative_to"](root["resolve"]())
+    # py-except ValueError
+    yield false
+    yield resolved["is_file"]()
+}
+
+craft validate_contract(data, root) {
+    make errors := []
+    if (not isinstance(data, dict)) {
+        yield ["contract root must be a JSON object"]
+    }
+    if (data["get"]("schema") != SCHEMA) {
+        make _ := errors["append"]("schema must equal " ++ text(SCHEMA))
+    }
+    vary project := data["get"]("project")
+    if (not isinstance(project, dict)) {
+        make _ := errors["append"]("project must be an object")
+        change project := {}
+    }
+    each key in ["id", "name", "runtime"] {
+        if ((not isinstance(project["get"](key), str)) or (not project[key]["strip"]())) {
+            make _ := errors["append"]("project." ++ text(key) ++ " must be a non-empty string")
+        }
+    }
+    make surfaces := project["get"]("native_surfaces")
+    if ((not isinstance(surfaces, list)) or (not surfaces) or any("(not isinstance(v, str) or not v.strip() for v in surfaces)")) {
+        make _ := errors["append"]("project.native_surfaces must be a non-empty list of strings")
+    }
+    make pillars := data["get"]("pillars")
+    if (not isinstance(pillars, dict)) {
+        yield (errors + ["pillars must be an object"])
+    }
+    each name in pillars {
+        if (not (name in PILLARS)) {
+            make _ := errors["append"]("unknown pillar: " ++ text(name))
+        }
+    }
+    each name in PILLARS {
+        if (not (name in pillars)) {
+            make _ := errors["append"]("missing pillar: " ++ text(name))
+        }
+    }
+    make seen := set()
+    each name in PILLARS {
+        make pillar := pillars["get"](name)
+        if (not isinstance(pillar, dict)) {
+            continue
+        }
+        if ((not isinstance(pillar["get"]("intent"), str)) or (not pillar["intent"]["strip"]())) {
+            make _ := errors["append"](text(name) ++ ".intent must be a non-empty string")
+        }
+        make criteria := pillar["get"]("criteria")
+        if ((not isinstance(criteria, list)) or (len(criteria) < 3)) {
+            make _ := errors["append"](text(name) ++ ".criteria must contain at least 3 entries")
+            continue
+        }
+        each _item in enumerate(criteria) {
+            make label := text(name) ++ ".criteria[" ++ text(i) ++ "]"
+            if (not isinstance(item, dict)) {
+                make _ := errors["append"](text(label) ++ " must be an object")
+                continue
+            }
+            make ident := item["get"]("id")
+            if ((not isinstance(ident, str)) or (not ident["strip"]())) {
+                make _ := errors["append"](text(label) ++ ".id must be a non-empty string")
+            } else {
+                if (ident in seen) {
+                    make _ := errors["append"]("duplicate criterion id: " ++ text(ident))
+                } else {
+                    make _ := seen["add"](ident)
+                }
+            }
+            each key in ["requirement", "verification"] {
+                if ((not isinstance(item["get"](key), str)) or (not item[key]["strip"]())) {
+                    make _ := errors["append"](text(label) ++ "." ++ text(key) ++ " must be a non-empty string")
+                }
+            }
+            if (not (item["get"]("status") in STATES)) {
+                make _ := errors["append"](text(label) ++ ".status must be one of " ++ text(sorted(STATES)))
+            }
+            make evidence := item["get"]("evidence")
+            if (not isinstance(evidence, dict)) {
+                make _ := errors["append"](text(label) ++ ".evidence must contain implementation and verification")
+                continue
+            }
+            each kind in ["implementation", "verification"] {
+                make paths := evidence["get"](kind)
+                if ((not isinstance(paths, list)) or (not paths)) {
+                    make _ := errors["append"](text(label) ++ ".evidence." ++ text(kind) ++ " must be a non-empty list")
+                } else {
+                    each path in paths {
+                        if (not evidence_file(root, path)) {
+                            make _ := errors["append"](text(label) ++ ": missing or unsafe evidence path " ++ text(path))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield errors
+}
+
+craft self_test() {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    each name in ["source.py", "test.py"] {
+        make _ := (root / name)["write_text"]("fixture\n", "utf-8")
+    }
+    craft criterion(ident) {
+        yield {"id": ident, "status": "implemented", "requirement": "A concrete requirement.", "verification": "A test covers the behavior.", "evidence": {"implementation": ["source.py"], "verification": ["test.py"]}}
+    }
+
+    make valid := {"schema": SCHEMA, "project": {"id": "fixture", "name": "Fixture", "runtime": "Python", "native_surfaces": ["Python API"]}, "pillars": "{name: {'intent': 'Explicit intent.', 'criteria': [criterion(f'{name}-{i}') for i in range(3)]} for name in PILLARS}"}
+    # py-stmt: assert not validate_contract(valid, root), 'valid fixture rejected'
+    vary bad := json["loads"](json["dumps"](valid))
+    # py-assign: bad['pillars']['native']['criteria'][0]['evidence']['verification'] = ['../outside']
+    vary _tmp_assign := ["../outside"]
+    # py-stmt: assert validate_contract(bad, root), 'path traversal accepted'
+    change bad := json["loads"](json["dumps"](valid))
+    make _ := bad["pillars"]["quality"]["criteria"]["pop"]()
+    # py-stmt: assert validate_contract(bad, root), 'incomplete pillar accepted'
+    change bad := json["loads"](json["dumps"](valid))
+    # py-assign: bad['pillars']['multiplicity']['criteria'][0]['id'] = 'quality-0'
+    change _tmp_assign := "quality-0"
+    # py-stmt: assert validate_contract(bad, root), 'duplicate criterion accepted'
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"]()
+    if args["self_test"] {
+        make _ := self_test()
+    }
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make manifest := (root / "quality-repeatability-native.v1.json")
+    # py-try
+    make data := json["loads"](manifest["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "manifest load failed: " ++ text(exc)
+    yield 2
+    make errors := validate_contract(data, root)
+    make pillars := pick(isinstance(data, dict), data["get"]("pillars", {}), {})
+    make counts := "{name: len(pillars.get(name, {}).get('criteria', [])) for name in PILLARS}"
+    make report := {"schema": SCHEMA, "project": pick(isinstance(data, dict), data["get"]("project", {})["get"]("id"), nothing), "criteria": counts, "total_criteria": sum(counts["values"]()), "errors": errors, "self_test": pick(args["self_test"], "passed", "not_run")}
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit text(report["project"]) ++ ": " ++ text(report["total_criteria"]) ++ " criteria across " ++ text(len(PILLARS)) ++ " pillars"
+        emit pick(args["self_test"], "self-test: passed", "self-test: not requested")
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+    }
+    yield pick(errors, 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

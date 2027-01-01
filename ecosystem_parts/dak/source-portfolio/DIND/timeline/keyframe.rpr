@@ -1,0 +1,22 @@
+import "../core/limits.rpr" as limits
+
+# Keyframe: [frame, property_id, value, interpolation].
+export craft interpolation_valid(mode) {
+    yield mode == "hold" or mode == "linear" or mode == "bezier" or mode == "cubic"
+}
+
+export craft keyframe_valid(keyframe) {
+    when kind(keyframe) != "list" or size(keyframe) != 4 { yield false }
+    when kind(keyframe[0]) != "number" or keyframe[0] < 0 or keyframe[0] % 1 != 0 { yield false }
+    when kind(keyframe[1]) != "text" or size(trim(keyframe[1])) == 0 { yield false }
+    when not interpolation_valid(keyframe[3]) { yield false }
+    yield true
+}
+
+export craft keyframes_valid(keyframes) {
+    when kind(keyframes) != "list" or len(keyframes) > limits.max_keyframes_per_property() { yield false }
+    each keyframe in keyframes {
+        when not keyframe_valid(keyframe) { yield false }
+    }
+    yield true
+}

@@ -1,0 +1,101 @@
+# Converted from C#: source-portfolio/VentuSample/engines/Ventu.MusicEngine/Model/NeuralModelContract.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Security.Cryptography;
+# cs: using System.Text.Json;
+
+# cs: namespace Ventu.MusicEngine.Model;
+
+# cs: public sealed record NeuralModelManifest
+# cs: {
+    # cs: public string Contract { get; init; } = "ventu.music-model.v1";
+    # cs: public string ModelId { get; init; } = "";
+    # cs: public string Version { get; init; } = "";
+    # cs: public string Format { get; init; } = "";
+    # cs: public string WeightsFile { get; init; } = "";
+    # cs: public string WeightsSha256 { get; init; } = "";
+    # cs: public string License { get; init; } = "";
+    # cs: public string DatasetProvenance { get; init; } = "";
+    # cs: public string Runtime { get; init; } = "";
+    # cs: public string Task { get; init; } = "text-to-music";
+    # cs: public long MaximumMemoryBytes { get; init; }
+    # cs: public int MaximumDurationSeconds { get; init; }
+}
+
+# cs: public sealed record ModelValidationResult(bool Valid, IReadOnlyList<string> Errors);
+
+# cs: public interface INeuralMusicBackend
+# cs: {
+    # cs: string ModelId { get; }
+    # cs: string ModelVersion { get; }
+    # cs: bool IsReady { get; }
+    # cs: ValueTask<float[]> GenerateAudioAsync(
+        # cs: string prompt, int sampleRate, int durationSeconds, int seed,
+        # cs: CancellationToken cancellationToken);
+}
+
+# cs: public static class NeuralModelContract
+# cs: {
+    # cs: public static async Task<ModelValidationResult> ValidateAsync(
+        # cs: string manifestPath, CancellationToken cancellationToken = default)
+    # cs: {
+        vary errors := new List<string>()
+        # cs: if (!File.Exists(manifestPath))
+            yield new ModelValidationResult(false, ["Model manifest does not exist."])
+
+        # cs: NeuralModelManifest? manifest;
+        # cs: try
+        # cs: {
+            # cs: await using var input = File.OpenRead(manifestPath);
+            # cs: manifest = await JsonSerializer.DeserializeAsync<NeuralModelManifest>(input,
+                # cs: new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                # cs: cancellationToken);
+        }
+        # cs: catch (Exception exception) when (exception is IOException or JsonException)
+        # cs: {
+            yield new ModelValidationResult(false, [$"Manifest cannot be read: {exception.Message}"])
+        }
+
+        # cs: if (manifest is null || manifest.Contract != "ventu.music-model.v1")
+            # cs: errors.Add("Unsupported model contract.");
+        # cs: if (string.IsNullOrWhiteSpace(manifest?.ModelId) || manifest.ModelId.Length > 128)
+            # cs: errors.Add("ModelId is missing or exceeds 128 characters.");
+        # cs: if (string.IsNullOrWhiteSpace(manifest?.Version) || manifest.Version.Length > 48)
+            # cs: errors.Add("Model version is missing or invalid.");
+        # cs: if (!string.Equals(manifest?.Format, "onnx", StringComparison.OrdinalIgnoreCase))
+            # cs: errors.Add("Only ONNX model artifacts are accepted by this manifest contract.");
+        # cs: if (string.IsNullOrWhiteSpace(manifest?.License) ||
+            # cs: string.IsNullOrWhiteSpace(manifest?.DatasetProvenance))
+            # cs: errors.Add("Model licence and dataset provenance are mandatory.");
+        # cs: if (manifest?.MaximumMemoryBytes is <= 0 or > 68_719_476_736L)
+            # cs: errors.Add("MaximumMemoryBytes must be between 1 and 64 GiB.");
+        # cs: if (manifest?.MaximumDurationSeconds is < 1 or > 120)
+            # cs: errors.Add("MaximumDurationSeconds must be between 1 and 120 seconds.");
+        # cs: if (manifest is null || errors.Count > 0)
+            yield new ModelValidationResult(false, errors)
+
+        # cs: if (Path.IsPathRooted(manifest.WeightsFile) ||
+            # cs: manifest.WeightsFile.Contains("..", StringComparison.Ordinal) ||
+            # cs: manifest.WeightsFile.Contains('\\'))
+            # cs: errors.Add("WeightsFile must be a relative path inside the model directory.");
+
+        vary weightsPath := Path.GetFullPath(Path.Combine(
+            # cs: Path.GetDirectoryName(Path.GetFullPath(manifestPath))!, manifest.WeightsFile));
+        vary modelDirectory := Path.GetFullPath(Path.GetDirectoryName(Path.GetFullPath(manifestPath))!)
+        # cs: if (!weightsPath.StartsWith(modelDirectory + Path.DirectorySeparatorChar,
+                # cs: OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            # cs: errors.Add("WeightsFile resolves outside its model directory.");
+        # cs: if (!File.Exists(weightsPath))
+            # cs: errors.Add("Model weights file is missing.");
+        # cs: else
+        # cs: {
+            # cs: await using var stream = File.OpenRead(weightsPath);
+            vary hash := Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken))
+                # cs: .ToLowerInvariant();
+            # cs: if (!string.Equals(hash, manifest.WeightsSha256, StringComparison.OrdinalIgnoreCase))
+                # cs: errors.Add("Model weights SHA-256 does not match the manifest.");
+        }
+
+        yield new ModelValidationResult(errors.Count == 0, errors)
+    }
+}

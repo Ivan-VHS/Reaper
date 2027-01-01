@@ -1,0 +1,34 @@
+import "chrono_synapse_core.rpr" as chrono
+
+make valid_packet := [2500000, 93000, 8192, 1]
+make invalid_packet := [2500000, 93000, 40000, 1]
+make period := chrono["chrono_period_us"](1000000, 1008000)
+make backwards := chrono["chrono_period_us"](1008000, 1000000)
+make too_fast := chrono["chrono_period_us"](1000000, 1000500)
+make ema := chrono["chrono_ema_q15"](10000, 20000, 4588)
+make weight_low_drift := chrono["chrono_weight_q15"](0)
+make weight_high_drift := chrono["chrono_weight_q15"](32768)
+make swing := chrono["chrono_swing_offset_us"](93000)
+make desktop := chrono["chrono_resonance_node"](valid_packet, 2000000, 8192)
+make malformed := chrono["chrono_resonance_node"](invalid_packet, 2000000, 8192)
+make mobile := [22, 24000, 5200, 901]
+make fused := chrono["chrono_fuse_nodes"](desktop[1], mobile)
+
+assert(chrono["chrono_validate_packet"](valid_packet) == "valid", "metadata packet accepted")
+assert(chrono["chrono_validate_packet"](invalid_packet) == "out_of_range", "entropy range enforced")
+assert(period == [0, 8000], "monotonic interval is exact")
+assert(backwards[0] == 1, "backwards timestamp rejected")
+assert(too_fast[0] == 2, "sub-millisecond interval rejected")
+assert(ema[0] == 0 and ema[1] >= 10000 and ema[1] <= 20000, "EMA remains bounded")
+assert(weight_low_drift[0] == 0 and weight_low_drift[1] == 32768, "zero drift maximizes Q15 weight")
+assert(weight_high_drift[0] == 0 and weight_high_drift[1] == 0, "maximum drift produces zero Q15 weight")
+assert(swing[0] == 0 and swing[1] >= 0 and swing[1] <= 12500, "swing remains in declared range")
+assert(desktop[0] == 0, "valid packet creates deterministic node")
+assert(desktop[1][0] == 29449272, "canonical node FNV-1a id")
+assert(desktop[1][1] == 28632, "canonical Q15 inverse-smoothstep weight")
+assert(desktop[1][2] == 5964, "canonical millihertz-to-swing conversion")
+assert(desktop[1][3] == 891290364, "canonical cluster FNV-1a hash")
+assert(malformed[0] == 1, "invalid packet cannot create node")
+assert(fused[0] == 0 and fused[1][1] <= 32768, "fusion is bounded")
+
+emit "CHRONO_SYNAPSE_FIXED_POINT:PASS"

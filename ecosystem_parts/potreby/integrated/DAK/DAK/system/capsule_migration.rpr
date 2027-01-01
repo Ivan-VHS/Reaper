@@ -1,0 +1,135 @@
+# DAK OS Capsule Migration v1.
+# Deterministic Reaper policy only. No capsule is unpacked, written, activated,
+# restored or rebooted here. Native providers must re-check capabilities and
+# perform bounded, crash-safe media operations.
+
+import "../../policy/specs/platform/targets.rpr" as targets
+import "restore_points.rpr" as restore_points
+
+export craft capability_granted(grants, capability) {
+    when kind(grants) != "list" or size(grants) > 64 { yield false }
+    vary found := false
+    each grant in grants {
+        when kind(grant) == "text" and grant == capability { change found := true }
+    }
+    yield found
+}
+
+# Capsule:
+# [schema, capsule_id, target_os, architecture, source_generation,
+#  target_generation, payload_bytes, manifest_sha256, publisher, signature_state].
+# "verified" is an attestation from a trusted signature-verification provider.
+export craft capsule_valid(capsule) {
+    when kind(capsule) != "list" or size(capsule) != 10 { yield false }
+    when kind(capsule[0]) != "text" or kind(capsule[1]) != "text" or kind(capsule[2]) != "text" or kind(capsule[3]) != "text" { yield false }
+    when kind(capsule[4]) != "number" or kind(capsule[5]) != "number" or kind(capsule[6]) != "number" { yield false }
+    when kind(capsule[7]) != "text" or kind(capsule[8]) != "text" or kind(capsule[9]) != "text" { yield false }
+    when capsule[0] != "dak.migration-capsule.v1" or capsule[1] == "" or capsule[2] == "" or capsule[8] == "" { yield false }
+    when not targets["architecture_known"](capsule[3]) { yield false }
+    when capsule[4] % 1 != 0 or capsule[5] % 1 != 0 or capsule[6] % 1 != 0 or capsule[4] < 0 or capsule[5] <= capsule[4] or capsule[6] <= 0 or capsule[6] > 1099511627776 {
+        yield false
+    }
+    when size(capsule[7]) != 64 { yield false }
+    when capsule[9] != "verified" and capsule[9] != "unverified" and capsule[9] != "revoked" { yield false }
+    yield true
+}
+
+# Admission authorizes only the next policy phase; it never changes media.
+export craft admission(capsule, target_os, target_arch, current_generation, consent, grants) {
+    when not capsule_valid(capsule) { yield "reject-capsule" }
+    when capsule[9] == "revoked" { yield "reject-revoked-capsule" }
+    when capsule[9] != "verified" { yield "reject-unverified-capsule" }
+    when kind(target_os) != "text" or kind(target_arch) != "text" or capsule[2] != target_os { yield "reject-target-os" }
+    when capsule[3] != target_arch { yield "reject-architecture" }
+    when kind(current_generation) != "number" or current_generation % 1 != 0 or current_generation != capsule[4] {
+        yield "reject-source-generation"
+    }
+    when kind(consent) != "boolean" or not consent { yield "reject-consent" }
+    when not capability_granted(grants, "system.migration.apply") or not capability_granted(grants, "system.recovery.create") {
+        yield "deny-capability"
+    }
+    yield "capsule-verified-restore-point-required"
+}
+
+# Re-run full admission at the restore-point boundary instead of trusting a
+# caller-supplied state string. Storage capacity and provider readiness are live inputs.
+export craft restore_point_creation_policy(capsule, target_os, target_arch,
+    current_generation, consent, storage_state, required_bytes, available_bytes, grants) {
+    make admitted := admission(capsule, target_os, target_arch, current_generation, consent, grants)
+    when admitted != "capsule-verified-restore-point-required" { yield admitted }
+    yield restore_points["creation_policy"](
+        capsule[1], capsule[4], capsule[5], capsule[7],
+        "capsule-verified", consent, storage_state,
+        required_bytes, available_bytes, grants
+    )
+}
+
+export craft restore_point_linked(point, capsule) {
+    when not capsule_valid(capsule) or not restore_points["descriptor_valid"](point) { yield false }
+    when point[3] != capsule[1] or point[4] != capsule[4] or point[5] != capsule[5] or point[6] != capsule[7] {
+        yield false
+    }
+    yield true
+}
+
+# Staging re-checks explicit consent and a dedicated capability. A persisted
+# transaction state is not a substitute for a fresh privileged-boundary check.
+export craft stage_policy(capsule, point, payload_state, target_capacity_state, consent, grants) {
+    when not capsule_valid(capsule) or capsule[9] != "verified" { yield "reject-capsule" }
+    when not restore_point_linked(point, capsule) { yield "reject-restore-point" }
+    when payload_state != "verified" { yield "reject-payload-integrity" }
+    when target_capacity_state != "ready" { yield "reject-target-capacity" }
+    when kind(consent) != "boolean" or not consent { yield "reject-consent" }
+    when not capability_granted(grants, "system.migration.stage") { yield "deny-capability" }
+    yield "stage-capsule-migration-plan-only"
+}
+
+# Commit remains a plan until native storage is atomic-ready and a trusted boot
+# provider has verified the target boot entry.
+export craft commit_policy(state, capsule, point, payload_state, consent,
+    atomic_commit_state, boot_entry_state, grants) {
+    when state != "ready_to_commit" { yield "reject-state" }
+    when not capsule_valid(capsule) or capsule[9] != "verified" { yield "reject-capsule" }
+    when not restore_point_linked(point, capsule) { yield "reject-restore-point" }
+    when payload_state != "staged" { yield "reject-payload-state" }
+    when kind(consent) != "boolean" or not consent { yield "reject-consent" }
+    when atomic_commit_state != "ready" { yield "reject-atomic-storage" }
+    when boot_entry_state != "verified" { yield "reject-boot-entry" }
+    when not capability_granted(grants, "system.migration.commit") { yield "deny-capability" }
+    yield "commit-capsule-migration-plan-only"
+}
+
+export craft confirmation_policy(state, boot_health) {
+    when state != "committed" { yield "reject-state" }
+    when boot_health == "healthy" { yield "confirm-target-generation-plan-only" }
+    when boot_health == "pending" { yield "await-boot-health" }
+    when boot_health == "failed" { yield "restore-point-rollback-required" }
+    yield "reject-boot-health"
+}
+
+export craft rollback_policy(capsule, point, current_generation, consent,
+    storage_state, grants) {
+    when not capsule_valid(capsule) or not restore_point_linked(point, capsule) { yield "reject-restore-point" }
+    make decision := restore_points["restore_policy"](
+        point, current_generation, consent, storage_state, grants
+    )
+    when decision != "restore-source-generation-plan-only" { yield decision }
+    yield "rollback-capsule-to-source-generation-plan-only"
+}
+
+# A migration may never jump from capsule verification directly to staging.
+export craft transition_valid(current, next) {
+    when current == "planned" and next == "capsule_verified" { yield true }
+    when current == "capsule_verified" and next == "restore_point_created" { yield true }
+    when current == "restore_point_created" and next == "staged" { yield true }
+    when current == "staged" and next == "ready_to_commit" { yield true }
+    when current == "ready_to_commit" and next == "committed" { yield true }
+    when current == "committed" and next == "confirmed" { yield true }
+    when current == "committed" and next == "rolling_back" { yield true }
+    when current == "rolling_back" and next == "rolled_back" { yield true }
+    when current == "planned" and next == "failed" { yield true }
+    when current == "capsule_verified" and next == "failed" { yield true }
+    when current == "restore_point_created" and next == "failed" { yield true }
+    when current == "confirmed" and next == "idle" { yield true }
+    yield false
+}

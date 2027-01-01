@@ -1,0 +1,61 @@
+# Converted from Python: tests/test_opl_beelzebul_source.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.lang.runtime import compile_file, execute
+# py-import: from oplague.lang.diagnostics import OplDiagnostic
+# class OplBeelzebulSourceTests(unittest.TestCase)
+craft OplBeelzebulSourceTests__test_typed_source_inspection_detects_java_risk(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "fixture.java")["write_text"]("class Fixture { void run(String input) { Runtime.getRuntime().exec(input); } }\n", "utf-8")
+    make program_path := (root / "audit.opl")
+    make _ := program_path["write_text"]("oplague 1;\nworkspace \"fixture\" { root \".\"; max_files 4; max_file_bytes 2097152; }\npolicy \"read only\" { mode read_only; }\ninspect source \"fixture.java\" as candidate;\nrequire candidate.language == \"java\";\nrequire candidate.dynamic_execution == true;\nreport json;\n", "utf-8")
+    # py-assign: source_path, program = compile_file(program_path)
+    vary _tmp_assign := compile_file(program_path)
+    make source_path := _tmp_assign[0]
+    make program := _tmp_assign[1]
+    make report := execute(program, source_path)
+    make artifact := report["artifacts"][0]
+    make _ := self["assertEqual"](artifact["language"], "java")
+    make _ := self["assertTrue"](artifact["dynamic_execution"])
+    make _ := self["assertTrue"](artifact["process_execution"])
+    make _ := self["assertIn"]("process_execution", artifact["security_signals"])
+}
+
+craft OplBeelzebulSourceTests__test_source_inspection_rejects_oversized_input(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "large.py")["write_text"](("x" * (((2 * 1024) * 1024) + 1)), "utf-8")
+    make program_path := (root / "audit.opl")
+    make _ := program_path["write_text"]("oplague 1;\nworkspace \"fixture\" { root \".\"; max_files 2; max_file_bytes 2097152; }\npolicy \"read only\" { mode read_only; }\ninspect source \"large.py\" as candidate;\nreport json;\n", "utf-8")
+    # py-assign: source_path, program = compile_file(program_path)
+    vary _tmp_assign := compile_file(program_path)
+    make source_path := _tmp_assign[0]
+    make program := _tmp_assign[1]
+    # py-with: self.assertRaisesRegex(OplDiagnostic, 'OPL-E256')
+    make _ := execute(program, source_path)
+}
+
+craft OplBeelzebulSourceTests__test_source_inspection_does_not_modify_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make source := (root / "plain.py")
+    make content := "def safe(value): return value\n"
+    make _ := source["write_text"](content, "utf-8")
+    make program_path := (root / "audit.opl")
+    make _ := program_path["write_text"]("oplague 1;\ninspect source \"plain.py\" as candidate;\nreport json;\n", "utf-8")
+    # py-assign: source_path, program = compile_file(program_path)
+    vary _tmp_assign := compile_file(program_path)
+    make source_path := _tmp_assign[0]
+    make program := _tmp_assign[1]
+    make _ := execute(program, source_path)
+    make _ := self["assertEqual"](source["read_text"]("utf-8"), content)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

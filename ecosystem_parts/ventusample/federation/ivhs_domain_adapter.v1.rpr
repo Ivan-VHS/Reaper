@@ -1,0 +1,60 @@
+# VentuSample -> IVHS domain result adapter.
+# Offline audio-profile and provenance contracts only; DSP remains C++20/C11.
+import "../integrations/reaper/audio_contract.rpr" as audio
+
+craft ivhs_text(value) {
+    yield kind(value) == "text" and size(value) > 0
+}
+
+export craft ivhs_domain_id() {
+    yield "ventusample"
+}
+
+export craft ivhs_domain_result_valid(record) {
+    when kind(record) != "list" or size(record) != 8 { yield false }
+    when record[0] != "ivhs.domain-result.v1" or not ivhs_text(record[1]) { yield false }
+    when record[2] != "Ivan-VHS/VentuSample" or record[3] != "ventusample" { yield false }
+    when not ivhs_text(record[4]) { yield false }
+    when record[5] != "VERIFIED" and record[5] != "PARTIAL" and record[5] != "BLOCKED" and record[5] != "NOT_RUN" { yield false }
+    when kind(record[6]) != "list" or size(record[6]) == 0 or kind(record[7]) != "list" { yield false }
+    each evidence in record[6] {
+        when kind(evidence) != "list" or size(evidence) != 7 { yield false }
+        when not ivhs_text(evidence[0]) or not ivhs_text(evidence[2]) or not ivhs_text(evidence[3]) or not ivhs_text(evidence[4]) { yield false }
+        when evidence[1] != "FACT" and evidence[1] != "MEASUREMENT" and evidence[1] != "INFERENCE" and evidence[1] != "HYPOTHESIS" { yield false }
+        when kind(evidence[5]) != "text" or kind(evidence[6]) != "list" { yield false }
+        when evidence[1] == "MEASUREMENT" and size(evidence[5]) == 0 { yield false }
+    }
+    each limitation in record[7] {
+        when not ivhs_text(limitation) { yield false }
+    }
+    yield true
+}
+
+export craft ivhs_domain_fixture(task_id) {
+    when not ivhs_text(task_id) { yield ["ERR", "task-id-invalid"] }
+    make profile := [48000, 2, "s24le", 512, 35, 65]
+    make offline_origin := audio["iron_audio_origin_admission"]("pytyliki.iron-syntax-ast.v1", "1.0.0", "Pytyliki", false, "offline_worker", false, false, 20)
+    make realtime_origin := audio["iron_audio_origin_admission"]("pytyliki.iron-syntax-ast.v1", "1.0.0", "Pytyliki", false, "audio_callback", false, false, 20)
+    make passed := audio["valid_audio_profile"](profile) and offline_origin == "ACCEPT_OFFLINE_METADATA" and realtime_origin == "REJECT_CONTEXT"
+    make status := if passed { "VERIFIED" } else { "BLOCKED" }
+    make evidence := [
+        task_id ++ ":ventusample:offline-audio-policy",
+        "FACT",
+        "VentuSample offline audio policy",
+        "The deterministic 48 kHz stereo profile and offline-only source-origin policy passed; realtime context was rejected.",
+        "integrations/reaper/audio_contract.rpr",
+        "valid_audio_profile + iron_audio_origin_admission",
+        ["No WAV rendering, DSP kernel execution, realtime audio callback or audio-device access was performed."]
+    ]
+    make result := [
+        "ivhs.domain-result.v1",
+        task_id,
+        "Ivan-VHS/VentuSample",
+        "ventusample",
+        "offline_audio_policy_fixture",
+        status,
+        [evidence],
+        ["This verifies configuration policy only; it is not an audio-quality or performance measurement."]
+    ]
+    yield ["OK", result]
+}

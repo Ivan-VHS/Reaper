@@ -1,0 +1,35 @@
+# Converted from Lua: source-portfolio/VentuSample/integrations/cockos-reaper/Kora_Marker_Region_Report.lua
+# Target language: Reaper (.rpr)
+
+# @description Kora REAPER compatibility entry point
+# @version 1.1
+# The canonical implementation is maintained in the nested kora/ directory.
+
+vary r := reaper
+# lua: if not r then return end
+
+vary source_info := debug.getinfo(1, "S")
+vary source_path := source_info and source_info.source or ""
+# lua: if source_path:sub(1, 1) == "@" then
+    # lua: source_path = source_path:sub(2)
+}
+
+vary script_directory := source_path:match("^(.*[\\/])")
+# lua: if not script_directory then
+    # lua: r.ShowMessageBox("Could not resolve this ReaScript's directory.", "Kora", 0)
+    yield nothing
+}
+
+vary separator := package.config:sub(1, 1)
+vary implementation_path := script_directory .. "kora" .. separator .. "Kora_Marker_Region_Report.lua"
+# lua: local implementation, load_error = loadfile(implementation_path)
+# lua: if not implementation then
+    # lua: r.ShowMessageBox(
+        # lua: "Could not load the canonical Kora script:\n" .. implementation_path .. "\n\n" .. tostring(load_error),
+        # lua: "Kora",
+        # lua: 0
+    # lua: )
+    yield nothing
+}
+
+# lua: implementation()

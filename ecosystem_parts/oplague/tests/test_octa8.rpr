@@ -1,0 +1,33 @@
+# Converted from Python: tests/test_octa8.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from oplague.octa8 import Octa8Error, octa8_pack, octa8_unpack, octa8_digest, octa8_validate, octa8_assert_kind
+# class Octa8AdapterTests(unittest.TestCase)
+craft Octa8AdapterTests__test_eight_kind_wire_round_trip(self) {
+    make values := [nothing, true, (-1), 2.5, "report", "b'hash'", [1, "x"], {"device": "cpu"}]
+    each value in values {
+        make _ := self["assertEqual"](octa8_unpack(octa8_pack(value)), value)
+    }
+}
+
+craft Octa8AdapterTests__test_digest_is_stable_for_record_order(self) {
+    make _ := self["assertEqual"](octa8_digest(octa8_pack({"a": 1, "b": 2})), octa8_digest(octa8_pack({"b": 2, "a": 1})))
+}
+
+craft Octa8AdapterTests__test_validation_rejects_wrong_schema_and_nonfinite_values(self) {
+    make _ := self["assertFalse"](octa8_validate({"schema": "bad", "kind": "text", "value": "x"}))
+    # py-with: self.assertRaises(Octa8Error)
+    make _ := octa8_pack(float("nan"))
+}
+
+craft Octa8AdapterTests__test_kind_assertion(self) {
+    make _ := self["assertTrue"](octa8_assert_kind(octa8_pack({"ok": true}), "record"))
+    # py-with: self.assertRaises(Octa8Error)
+    make _ := octa8_assert_kind(octa8_pack(1), "text")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

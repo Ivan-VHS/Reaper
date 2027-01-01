@@ -1,0 +1,183 @@
+# Converted from JavaScript: os-readiness/app.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make _ := (selector) => document.querySelector(selector)
+  make labels := {
+    # js: planned: "Planned",
+    # js: specified: "Specified",
+    # js: host_tested: "Host tested",
+    # js: native_partial: "Native partial",
+    # js: native_implemented: "Native implemented",
+    # js: qemu_verified: "QEMU verified",
+    # js: hardware_qualified: "Hardware qualified",
+    # js: native_partially_verified: "Native partial",
+    # js: policy_only: "Policy only",
+    # js: host_only: "Host only"
+  }
+  vary domains := []
+  vary releaseGates := []
+
+  craft element(tag, className, content) {
+    make node := document.createElement(tag)
+    # js: if (className) node.className = className;
+    # js: if (content !== undefined) node.textContent = content;
+    yield node
+  }
+  craft append(parent, tag, className, content) {
+    make node := element(tag, className, content)
+    # js: parent.appendChild(node);
+    yield node
+  }
+
+  craft cardFor(domain) {
+    make card := element("article", "domain-card")
+    make top := append(card, "div", "card-top")
+    make heading := append(top, "div")
+    # js: append(heading, "span", "card-number", "DOMAIN / " + String(domain.id).toUpperCase());
+    # js: append(heading, "h3", "", domain.title);
+    # js: append(top, "span", "stage", labels[domain.qualification] || domain.qualification);
+    # js: append(card, "p", "maturity", "Source maturity: " + (labels[domain.maturity] || domain.maturity));
+    # js: append(card, "p", "boundary", domain.current_boundary);
+
+    make meta := append(card, "div", "card-meta")
+    # js: append(meta, "span", "meta-chip", "Depends on: " + (domain.depends_on.length ? domain.depends_on.join(", ") : "none"));
+    # js: append(meta, "span", "meta-chip", "Evidence files: " + domain.current_evidence.length);
+    # js: append(meta, "span", "meta-chip", "Recorded blockers: " + domain.blockers.length);
+
+    make counts := domain.criteria_counts
+    make percentage := counts.total ? Math.round((counts.verified / counts.total) * 100) : 0
+    make meterHead := append(card, "div", "meter-head")
+    # js: append(meterHead, "span", "", "Acceptance evidence");
+    # js: append(meterHead, "span", "", counts.verified + " / " + counts.total + " verified");
+    make meter := append(card, "div", "meter")
+    make fill := append(meter, "span")
+    # js: fill.style.width = percentage + "%";
+    # js: fill.setAttribute("aria-label", percentage + "% acceptance criteria verified");
+
+    make next := append(card, "div", "next-gate")
+    # js: append(next, "b", "", "NEXT IMPLEMENTATION GATE");
+    # js: append(next, "p", "", domain.next_gate);
+    make details := append(card, "details")
+    # js: append(details, "summary", "", "Acceptance checklist (" + counts.not_started + " open · " + counts.in_progress + " in progress · " + counts.verified + " verified)");
+    make list := append(details, "ul", "criteria")
+    # js: for (const criterion of domain.criteria) {
+      make item := append(list, "li", criterion.status === "verified" ? "verified" : "")
+      # js: append(item, "span", "", criterion.requirement);
+      # js: append(item, "em", "", criterion.status.replaceAll("_", " "));
+    }
+    # js: if (domain.blockers.length) {
+      # js: append(card, "div", "blockers", "Recorded blockers: " + domain.blockers.join(" · "));
+    }
+    yield card
+  }
+
+  craft renderDomains() {
+    make host := $("#domains")
+    # js: host.replaceChildren();
+    make query := $("#search").value.trim().toLowerCase()
+    make filter := $("#filter").value
+    make visible := domains.filter((domain) => {
+      make haystack := [
+        # js: domain.id, domain.title, domain.current_boundary, domain.next_gate,
+        # js: domain.depends_on.join(" "), domain.criteria.map((item) => item.requirement).join(" ")
+      # js: ].join(" ").toLowerCase();
+      yield (filter === "all" || domain.qualification === filter) && (!query || haystack.includes(query))
+    # js: });
+    # js: if (!visible.length) {
+      # js: append(host, "p", "empty", "No domains match the current filters.");
+      yield nothing
+    }
+    # js: for (const domain of visible) host.appendChild(cardFor(domain));
+  }
+
+  craft renderReleaseGates() {
+    make host := $("#release-gates")
+    # js: host.replaceChildren();
+    # js: for (const gate of releaseGates) {
+      make card := append(host, "article", "gate")
+      make top := append(card, "div", "gate-top")
+      # js: append(top, "h3", "", gate.title);
+      # js: append(top, "span", "gate-status" + (gate.status === "verified" ? " verified" : ""), gate.status.replaceAll("_", " ").toUpperCase());
+      # js: append(card, "p", "", gate.detail);
+    }
+  }
+
+  craft load() {
+    make responses := await Promise.all([
+      # js: fetch("../.architecture/full-system-roadmap.v1.json"),
+      # js: fetch("../.architecture/os-readiness-progress.v1.json"),
+      # js: fetch("../contracts/os/os_component_inventory.v1.meta.json")
+    # js: ]);
+    # js: for (const response of responses) {
+      # js: if (!response.ok) throw new Error("Could not load a canonical readiness register (" + response.status + ").");
+    }
+    # js: const [roadmap, progress, inventory] = await Promise.all(responses.map((response) => response.json()));
+    make progressDomains := progress.domains || {}
+    make defaults := {
+      # js: native_partially_verified: "native_partial",
+      # js: policy_only: "specified",
+      # js: host_only: "host_tested",
+      # js: planned: "planned"
+    }
+    # js: domains = roadmap.domains.map((domain) => {
+      make state := progressDomains[domain.id] || {}
+      make criteriaState := state.criteria || {}
+      make criteria := domain.acceptance.map((requirement) => ({
+        # js: requirement,
+        # js: status: (criteriaState[requirement] || {}).status || "not_started"
+      # js: }));
+      make counts := { total: criteria.length, not_started: 0, in_progress: 0, verified: 0 }
+      # js: for (const criterion of criteria) counts[criterion.status] = (counts[criterion.status] || 0) + 1;
+      yield {
+        # js: ...domain,
+        # js: qualification: state.qualification || defaults[domain.maturity] || "planned",
+        # js: blockers: state.blockers || [],
+        # js: criteria,
+        # js: criteria_counts: counts
+      }
+    # js: });
+    make releaseDefinitions := [
+      # js: ["boot_to_native_session", "Boot to a native interactive session", "A clean boot reaches the kernel-launched native session."],
+      # js: ["persistent_storage_reboot", "Persistent storage survives reboot", "User data is written, synced and read after a full reboot."],
+      # js: ["device_baseline", "Supported device baseline", "Firmware, PCI and baseline device support pass documented tests."],
+      # js: ["installer_bios_uefi", "Installer on BIOS and UEFI", "Disposable-disk install flows pass with explicit disk selection."],
+      # js: ["secure_boot_chain", "Authenticated boot chain", "Signatures, key enrollment and tamper rejection are verified."],
+      # js: ["atomic_update_rollback", "Atomic update and rollback", "Interrupted updates return to the last known-good slot."],
+      # js: ["recovery_data_preservation", "Recovery preserves user data", "System recovery does not overwrite user data by default."],
+      # js: ["hardware_qualification", "Hardware qualification matrix", "Supported devices and firmware have repeatable qualification evidence."],
+      # js: ["release_provenance", "Reproducible release provenance", "Hashes, SBOM, licenses and build provenance are published."]
+    # js: ];
+    # js: releaseGates = releaseDefinitions.map(([id, title, detail]) => ({
+      # js: id, title, detail,
+      # js: status: (progress.release_gates[id] || {}).status || "not_started"
+    # js: }));
+
+    make acceptanceTotal := domains.reduce((sum, domain) => sum + domain.criteria_counts.total, 0)
+    make acceptanceVerified := domains.reduce((sum, domain) => sum + domain.criteria_counts.verified, 0)
+    make gatesVerified := releaseGates.filter((gate) => gate.status === "verified").length
+    make releaseReady := domains.every((domain) => ["qemu_verified", "hardware_qualified"].includes(domain.qualification))
+      # js: && acceptanceVerified === acceptanceTotal && gatesVerified === releaseGates.length;
+
+    # js: $("#release-state").textContent = releaseReady ? "RELEASE READY" : "NOT RELEASE READY";
+    # js: $("#release-state").parentElement.classList.toggle("ready", releaseReady);
+    # js: $("#generated-at").textContent = "Register snapshot · " + (progress.updated || "date not recorded");
+    # js: $("#metric-domains").textContent = String(domains.length);
+    # js: $("#metric-acceptance").textContent = acceptanceVerified + " / " + acceptanceTotal;
+    # js: $("#metric-acceptance-detail").textContent = (acceptanceTotal - acceptanceVerified) + " criteria still open or in progress";
+    # js: $("#metric-release").textContent = gatesVerified + " / " + releaseGates.length;
+    # js: $("#metric-release-detail").textContent = (releaseGates.length - gatesVerified) + " final gates not yet verified";
+    # js: $("#metric-components").textContent = Number(inventory.item_count || 0).toLocaleString("en-US");
+    # js: renderDomains();
+    # js: renderReleaseGates();
+  }
+
+  # js: $("#search").addEventListener("input", renderDomains);
+  # js: $("#filter").addEventListener("change", renderDomains);
+  # js: load().catch((error) => {
+    # js: $("#domains").replaceChildren(element("p", "empty", "Readiness data could not be loaded: " + error.message));
+    # js: $("#release-state").textContent = "DATA ERROR";
+    # js: $("#generated-at").textContent = "Run the dashboard from the repository root with a local HTTP server.";
+  # js: });
+# js: })();

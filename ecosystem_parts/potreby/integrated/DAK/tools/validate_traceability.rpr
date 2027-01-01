@@ -1,0 +1,148 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_traceability.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make ROOT := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make MATRIX_PATH := "evidence/requirements.v1.json"
+make SCHEMA_PATH := "schemas/requirements-traceability.v1.schema.json"
+
+craft insideRoot(rootDir, relativePath) {
+  # mjs: if (typeof relativePath !== "string" || relativePath.length === 0 || path.isAbsolute(relativePath)) {
+    # mjs: throw new Error(`invalid repository-relative path: ${String(relativePath)}`);
+  }
+  make resolved := path.resolve(rootDir, relativePath)
+  make prefix := rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep
+  # mjs: if (resolved !== rootDir && !resolved.startsWith(prefix)) {
+    # mjs: throw new Error(`path escapes repository root: ${relativePath}`);
+  }
+  yield resolved
+}
+
+craft readRepoFile(rootDir, relativePath) {
+  make absolute := insideRoot(rootDir, relativePath)
+  # mjs: if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+    # mjs: throw new Error(`missing evidence file: ${relativePath}`);
+  }
+  yield fs.readFileSync(absolute, "utf8")
+}
+
+craft validateMatrix(matrix, rootDir) {
+  make errors := []
+  make fail := (message) => errors.push(message)
+  # mjs: if (matrix?.schema !== "dak.release-requirements/v1") fail("unsupported traceability schema");
+  # mjs: if (typeof matrix?.scope !== "string" || matrix.scope.trim() === "") fail("scope must be explicit");
+  # mjs: if (!Array.isArray(matrix?.requirements) || matrix.requirements.length === 0) {
+    # mjs: fail("requirements must be a non-empty array");
+  }
+  make requirements := Array.isArray(matrix?.requirements) ? matrix.requirements : []
+  make ids := new Set()
+  make referencedTests := new Map()
+  make testFiles := new Set()
+
+  # mjs: for (const req of requirements) {
+    # mjs: if (!req || typeof req !== "object") { fail("requirement must be an object"); continue; }
+    # mjs: if (!/^DAK-(?:[A-Z0-9]+-)+[0-9]{3}$/.test(req.id ?? "")) fail(`invalid requirement ID: ${req.id}`);
+    # mjs: if (ids.has(req.id)) fail(`duplicate requirement ID: ${req.id}`);
+    # mjs: ids.add(req.id);
+    # mjs: if (!req.title || !req.statement) fail(`${req.id}: title and statement are required`);
+
+    # mjs: try {
+      make spec := readRepoFile(rootDir, req.normative?.file)
+      # mjs: if (!req.normative?.anchor || !spec.includes(req.normative.anchor)) {
+        # mjs: fail(`${req.id}: normative anchor not found in ${req.normative?.file}`);
+      }
+    # mjs: } catch (error) { fail(`${req.id}: ${error.message}`); }
+
+    # mjs: for (const source of req.implementation ?? []) {
+      # mjs: try { readRepoFile(rootDir, source); }
+      # mjs: catch (error) { fail(`${req.id}: ${error.message}`); }
+    }
+    # mjs: if (!Array.isArray(req.implementation) || req.implementation.length === 0) {
+      # mjs: fail(`${req.id}: at least one implementation path is required`);
+    }
+
+    # mjs: for (const group of ["positive", "negative"]) {
+      make cases := req.tests?.[group]
+      # mjs: if (!Array.isArray(cases) || cases.length === 0) {
+        # mjs: fail(`${req.id}: at least one ${group} test is required`);
+        # mjs: continue;
+      }
+      # mjs: for (const item of cases) {
+        # mjs: if (!item?.path || !/^test_[A-Za-z0-9_]+$/.test(item?.symbol ?? "")) {
+          # mjs: fail(`${req.id}: malformed ${group} test reference`);
+          # mjs: continue;
+        }
+        make key := `${item.path}#${item.symbol}`
+        # mjs: referencedTests.set(key, (referencedTests.get(key) ?? 0) + 1);
+        # mjs: testFiles.add(item.path);
+        # mjs: try {
+          make source := readRepoFile(rootDir, item.path)
+          make declaration := new RegExp(`\\b(?:static\\s+)?(?:int|void)\\s+${item.symbol}\\s*\\(`)
+          # mjs: if (!declaration.test(source)) fail(`${req.id}: test function not declared: ${key}`);
+        # mjs: } catch (error) { fail(`${req.id}: ${error.message}`); }
+      }
+    }
+
+    # mjs: try { readRepoFile(rootDir, req.verification?.workflow); }
+    # mjs: catch (error) { fail(`${req.id}: ${error.message}`); }
+    # mjs: if (!req.verification?.job || !req.verification?.command) {
+      # mjs: fail(`${req.id}: verification job and command must be recorded`);
+    }
+    # mjs: if (req.status === "verified" && (!req.verification?.run_url || !req.verification?.commit_sha)) {
+      # mjs: fail(`${req.id}: verified status requires immutable run_url and commit_sha evidence`);
+    }
+  }
+
+  # mjs: for (const testPath of testFiles) {
+    # mjs: try {
+      make source := readRepoFile(rootDir, testPath)
+      make declarations := [...source.matchAll(/\bstatic\s+(?:int|void)\s+(test_[A-Za-z0-9_]+)\s*\(/g)]
+        # mjs: .map((match) => match[1]);
+      # mjs: for (const symbol of declarations) {
+        # mjs: if (!referencedTests.has(`${testPath}#${symbol}`)) {
+          # mjs: fail(`orphan test without a requirement: ${testPath}#${symbol}`);
+        }
+      }
+    # mjs: } catch (error) { fail(error.message); }
+  }
+
+  # mjs: try {
+    make schema := JSON.parse(readRepoFile(rootDir, SCHEMA_PATH))
+    # mjs: if (schema.$id !== "https://ivan-vhs.github.io/DAK/schemas/requirements-traceability.v1.schema.json") {
+      # mjs: fail("traceability schema has an unexpected $id");
+    }
+    # mjs: readRepoFile(rootDir, MATRIX_PATH);
+  # mjs: } catch (error) { fail(error.message); }
+
+  # mjs: if (errors.length) throw new Error(`Traceability validation failed:\n- ${errors.join("\n- ")}`);
+  yield {
+    # mjs: requirementCount: requirements.length,
+    # mjs: referencedTestCount: referencedTests.size,
+    # mjs: testFileCount: testFiles.size,
+    # mjs: statusCounts: Object.fromEntries(
+      # mjs: [...new Set(requirements.map((item) => item.status))].map((status) => [
+        # mjs: status,
+        # mjs: requirements.filter((item) => item.status === status).length
+      # mjs: ])
+    # mjs: )
+  }
+}
+
+craft validateTraceability(rootDir) {
+  make matrix := JSON.parse(readRepoFile(rootDir, MATRIX_PATH))
+  yield validateMatrix(matrix, rootDir)
+}
+
+# mjs: if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  # mjs: try {
+    make summary := validateTraceability()
+    emit `Traceability OK: ${summary.requirementCount} requirements, ${summary.referencedTestCount} test functions, ${summary.testFileCount} files.`
+    emit `Statuses: ${JSON.stringify(summary.statusCounts)}`
+  # mjs: } catch (error) {
+    # mjs: console.error(error.message);
+    # mjs: process.exitCode = 1;
+  }
+}

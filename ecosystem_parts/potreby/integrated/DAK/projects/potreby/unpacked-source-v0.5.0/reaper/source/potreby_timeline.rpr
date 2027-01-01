@@ -1,0 +1,47 @@
+# Gameplay tick is authoritative; sample and render clocks are derived views.
+import "potreby_determinism.rpr" as deterministic
+
+export craft tick_to_sample_index(tick, sample_rate) {
+    when not deterministic["integer_between"](tick, 0, 9007199254740991) or
+         not deterministic["integer_between"](sample_rate, 8000, 192000) or
+         tick > 9007199254740991 // sample_rate {
+        yield ["invalid", 0]
+    }
+    yield ["ok", (tick * sample_rate) // 60]
+}
+
+export craft sample_index_to_tick(sample_index, sample_rate) {
+    when not deterministic["integer_between"](sample_index, 0, 9007199254740991) or
+         not deterministic["integer_between"](sample_rate, 8000, 192000) or
+         sample_index > 9007199254740991 // 60 {
+        yield ["invalid", 0]
+    }
+    yield ["ok", (sample_index * 60) // sample_rate]
+}
+
+# Presentation-only interpolation: never store the result back into simulation state.
+export craft interpolate_q16(previous_q16, current_q16, alpha_q16) {
+    when not deterministic["integer_between"](previous_q16, -2147483648, 2147483647) or
+         not deterministic["integer_between"](current_q16, -2147483648, 2147483647) or
+         not deterministic["integer_between"](alpha_q16, 0, 65536) {
+        yield ["invalid", 0]
+    }
+    make result := previous_q16 + (((current_q16 - previous_q16) * alpha_q16) // 65536)
+    when not deterministic["integer_between"](result, -2147483648, 2147483647) {
+        yield ["overflow", 0]
+    }
+    yield ["ok", result]
+}
+
+# Cue: [tick,sample_index,cue_id,choke_group,gain_q16,pan_q16,event_kind].
+export craft audio_cue_valid(cue, sample_rate) {
+    when kind(cue) != "list" or size(cue) != 7 { yield false }
+    make expected := tick_to_sample_index(cue[0], sample_rate)
+    when expected[0] != "ok" or expected[1] != cue[1] { yield false }
+    yield deterministic["integer_between"](cue[2], 1, 4294967295) and
+          deterministic["integer_between"](cue[3], 0, 255) and
+          deterministic["integer_between"](cue[4], 0, 65536) and
+          deterministic["integer_between"](cue[5], -65536, 65536) and
+          (cue[6] == "impact" or cue[6] == "voice" or
+           cue[6] == "ui" or cue[6] == "system")
+}

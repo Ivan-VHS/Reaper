@@ -1,0 +1,203 @@
+# Converted from Python: integrated/Reaper/reaper/duck.py
+# Target language: Reaper (.rpr)
+
+# Duck-profile helpers for safe structural inspection in Reaper.
+#
+# The profile deliberately operates on Reaper maps and known runtime value kinds.
+# It does not inspect arbitrary Python attributes or execute user-supplied methods.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+make _CAPABILITIES := {"nothing": ["empty"], "boolean": ["boolean"], "number": ["numeric"], "text": ["indexable", "iterable", "sized", "text"], "list": ["indexable", "iterable", "sized"], "range": ["indexable", "iterable", "sized"], "map": ["indexable", "iterable", "keyed", "sized", "structural"], "craft": ["callable"], "resource": ["resource"], "result": ["inspectable", "matchable", "typed"], "context": ["correlation", "metadata"]}
+craft capabilities(kind) {
+    # Return the stable capability names for a known Reaper value kind.
+    yield list(_CAPABILITIES["get"](kind, []))
+}
+
+craft supports(kind, capability) {
+    # Check a named capability without probing host-language attributes.
+    if (not isinstance(capability, str)) {
+        # py-stmt: raise TypeError('duck_supports capability must be text')
+    }
+    yield (capability in _CAPABILITIES["get"](kind, []))
+}
+
+craft has(value, field) {
+    # Test whether a Reaper map contains a field, including fields set to nothing.
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise TypeError('duck_has expects a map as its first argument')
+    }
+    if (not isinstance(field, str)) {
+        # py-stmt: raise TypeError('duck_has field name must be text')
+    }
+    yield (field in value)
+}
+
+craft _required_fields(required, limit) {
+    if isinstance(required, str) {
+        vary fields := [required]
+    } else {
+        if isinstance(required, list) {
+            vary fields := required
+        } else {
+            # py-stmt: raise TypeError('required fields must be text or a list of text')
+        }
+    }
+    if (len(fields) > limit) {
+        # py-stmt: raise ValueError(f'duck contract field limit ({limit}) exceeded')
+    }
+    if any("(not isinstance(field, str) for field in fields)") {
+        # py-stmt: raise TypeError('every required field name must be text')
+    }
+    yield list(dict["fromkeys"](fields))
+}
+
+craft probe(value, required, kind, limit) {
+    # Return a quiet, deterministic preflight report for a structural map contract.
+    make fields := _required_fields(required, limit)
+    if (not isinstance(value, dict)) {
+        yield {"ok": false, "kind": kind, "missing": fields}
+    }
+    if (len(value) > limit) {
+        # py-stmt: raise ValueError(f'duck map item limit ({limit}) exceeded')
+    }
+    make missing := "[field for field in fields if field not in value]"
+    yield {"ok": (not missing), "kind": kind, "missing": missing}
+}
+
+craft require(value, required, limit) {
+    # Enforce a structural map contract and return the original map unchanged.
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise TypeError('duck_require expects a map as its first argument')
+    }
+    make report := probe(value, required, "map", limit)
+    if (not report["ok"]) {
+        make missing := ", "["join"](report["missing"])
+        # py-stmt: raise ValueError(f'duck contract is missing required field(s): {missing}')
+    }
+    yield value
+}
+
+craft adapt(value, defaults, limit) {
+    # Return a new map with missing defaults added; never overwrite caller values.
+    if ((not isinstance(value, dict)) or (not isinstance(defaults, dict))) {
+        # py-stmt: raise TypeError('duck_adapt expects two maps')
+    }
+    if ((len(value) > limit) or (len(defaults) > limit)) {
+        # py-stmt: raise ValueError(f'duck map item limit ({limit}) exceeded')
+    }
+    if any("(not isinstance(key, str) for key in value)") {
+        # py-stmt: raise TypeError('duck_adapt source map keys must be text')
+    }
+    if any("(not isinstance(key, str) for key in defaults)") {
+        # py-stmt: raise TypeError('duck_adapt defaults map keys must be text')
+    }
+    make result := dict(value)
+    each _item in defaults["items"]() {
+        if (not (key in result)) {
+            # py-assign: result[key] = default
+            vary _tmp_assign := default
+            if (len(result) > limit) {
+                # py-stmt: raise ValueError(f'duck map item limit ({limit}) exceeded')
+            }
+        }
+    }
+    yield result
+}
+
+craft inspect(value, kind, item_limit, text_limit) {
+    # Describe a value without exposing its contents or host object internals.
+    make summary := {"kind": kind, "capabilities": capabilities(kind)}
+    if isinstance(value, dict) {
+        if (len(value) > item_limit) {
+            # py-stmt: raise ValueError(f'duck map item limit ({item_limit}) exceeded')
+        }
+        # py-assign: summary['size'] = len(value)
+        vary _tmp_assign := len(value)
+        if all("(isinstance(key, str) for key in value)") {
+            # py-assign: summary['fields'] = sorted(value)
+            vary _tmp_assign := sorted(value)
+        }
+    } else {
+        if isinstance(value, [list, tuple, range]) {
+            make size := len(value)
+            if (size > item_limit) {
+                # py-stmt: raise ValueError(f'duck collection item limit ({item_limit}) exceeded')
+            }
+            # py-assign: summary['size'] = size
+            vary _tmp_assign := size
+        } else {
+            if isinstance(value, str) {
+                if (len(value) > text_limit) {
+                    # py-stmt: raise ValueError(f'duck text limit ({text_limit}) exceeded')
+                }
+                # py-assign: summary['size'] = len(value)
+                vary _tmp_assign := len(value)
+            }
+        }
+    }
+    yield summary
+}
+
+craft contract(action, value) {
+    # Dispatch structural inspection, preflight, adaptation and capability queries.
+    #
+    #     This is the single high-level entry point for the former small helpers.
+    #     The focused helpers remain module-private implementation primitives.
+    #
+    if (not isinstance(action, str)) {
+        # py-stmt: raise TypeError('map_contract action must be text')
+    }
+    if (action == "capabilities") {
+        if options {
+            # py-stmt: raise TypeError('capabilities expects two arguments')
+        }
+        if (not isinstance(value, str)) {
+            # py-stmt: raise TypeError('capabilities expects a value-kind name')
+        }
+        yield capabilities(value)
+    }
+    if (action == "supports") {
+        if (len(options) != 1) {
+            # py-stmt: raise TypeError('supports expects three arguments')
+        }
+        yield supports(value, options[0])
+    }
+    if (action == "has") {
+        if (len(options) != 1) {
+            # py-stmt: raise TypeError('has expects three arguments')
+        }
+        yield has(value, options[0])
+    }
+    if (action == "probe") {
+        if (not (len(options) in [1, 2])) {
+            # py-stmt: raise TypeError('probe expects three or four arguments')
+        }
+        make kind := pick((len(options) == 2), options[1], "map")
+        if (not isinstance(kind, str)) {
+            # py-stmt: raise TypeError('probe kind must be text')
+        }
+        yield probe(value, options[0], kind, item_limit)
+    }
+    if (action == "require") {
+        if (len(options) != 1) {
+            # py-stmt: raise TypeError('require expects three arguments')
+        }
+        yield require(value, options[0], item_limit)
+    }
+    if (action == "adapt") {
+        if (len(options) != 1) {
+            # py-stmt: raise TypeError('adapt expects three arguments')
+        }
+        yield adapt(value, options[0], item_limit)
+    }
+    if (action == "inspect") {
+        if (len(options) != 1) {
+            # py-stmt: raise TypeError('inspect expects three arguments')
+        }
+        if (not isinstance(options[0], str)) {
+            # py-stmt: raise TypeError('inspect kind must be text')
+        }
+        yield inspect(value, options[0], item_limit, text_limit)
+    }
+    # py-stmt: raise ValueError(f'unknown map_contract action: {action}')
+}

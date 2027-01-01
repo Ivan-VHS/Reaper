@@ -1,0 +1,6 @@
+# Converted from Python: python/dak/life_continuity/__init__.py
+# Target language: Reaper (.rpr)
+
+# LCO environmental observability and CP research-sample qualification.
+# py-import: from .service import LifeContinuityService, LifeContinuityError
+make __all__ := ["LifeContinuityService", "LifeContinuityError"]

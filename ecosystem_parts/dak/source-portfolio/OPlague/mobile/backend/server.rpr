@@ -1,0 +1,95 @@
+# Converted from Python: source-portfolio/OPlague/mobile/backend/server.py
+# Target language: Reaper (.rpr)
+
+# OPlague Mobile Evidence Core mobile-local backend. Python 3.10+, stdlib only; no network dependency.
+# py-import: from __future__ import annotations
+# py-import: import json, os, platform, secrets, threading
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from runtime_v1 import read_json_request, send_json, error_payload, validate_loopback
+make PRODUCT := "OPlague Mobile Evidence Core"
+make VERSION := "0.1.0"
+make ROOT := Path(os["environ"]["get"]("IVAN_VHS_MOBILE_WORKSPACE", str((Path["home"]() / "IvanVHS"))))["resolve"]()
+make MAX_BODY := 65536
+# py-import: import hashlib
+craft execute(req) {
+    if (req["operation"] != "evidence.sha256") {
+        # py-stmt: raise ValueError('unsupported operation')
+    }
+    make name := req["get"]("relative_path")
+    if ((not isinstance(name, str)) or (not name) or ("\\0" in name)) {
+        # py-stmt: raise ValueError('relative_path required')
+    }
+    make p := (ROOT / name)["resolve"]()
+    if ((not p["is_relative_to"](ROOT)) or (not p["is_file"]())) {
+        # py-stmt: raise ValueError('path must resolve to a file inside configured workspace')
+    }
+    if (p["stat"]()["st_size"] > ((64 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('file exceeds 64 MiB evidence limit')
+    }
+    make h := hashlib["sha256"]()
+    # py-with: p.open('rb')
+    each chunk in iter("lambda: f.read(1024 * 1024)", "b''") {
+        make _ := h["update"](chunk)
+    }
+    yield {"path": str(p["relative_to"](ROOT)), "size": p["stat"]()["st_size"], "sha256": h["hexdigest"](), "operation": "read-only", "execution": "none"}
+}
+
+# class Handler(BaseHTTPRequestHandler)
+make server_version := ((PRODUCT["replace"](" ", "-") + "/") + VERSION)
+craft Handler__reply(self, code, data) {
+    yield send_json(self, code, data)
+}
+
+craft Handler__do_GET(self) {
+    if (self["path"] == "/health") {
+        yield self["reply"](200, {"ok": true, "product": PRODUCT, "version": VERSION})
+    }
+    if (self["path"] == "/v1/capabilities") {
+        yield self["reply"](200, {"product": PRODUCT, "version": VERSION, "operations": ["evidence.sha256"], "workspace": str(ROOT)})
+    }
+    yield self["reply"](404, {"error": "not_found"})
+}
+
+craft Handler__do_POST(self) {
+    if (self["path"] != "/v1/execute") {
+        yield self["reply"](404, {"error": "not_found"})
+    }
+    # py-try
+    make req := read_json_request(self, MAX_BODY)
+    make result := execute(req)
+    yield self["reply"](200, {"ok": true, "request_id": secrets["token_hex"](8), "result": result})
+    # py-except Exception
+    # py-assign: status, payload = error_payload(e)
+    vary _tmp_assign := error_payload(e)
+    make status := _tmp_assign[0]
+    make payload := _tmp_assign[1]
+    yield self["reply"](status, payload)
+}
+
+craft Handler__log_message(self, fmt) {
+    # pass
+}
+
+craft main() {
+    make _ := ROOT["mkdir"](true, true)
+    make host := os["environ"]["get"]("IVAN_VHS_BIND", "127.0.0.1")
+    make port := int(os["environ"]["get"]("IVAN_VHS_PORT", "8765"))
+    if (not (host in ["127.0.0.1", "localhost", "::1"])) {
+        # py-stmt: raise SystemExit('Refusing non-loopback bind; configure a reviewed authenticated gateway.')
+    }
+    make server := ThreadingHTTPServer([host, port], Handler)
+    # py-assign: server.daemon_threads = True
+    vary _tmp_assign := true
+    emit text(PRODUCT) ++ " mobile backend listening at http://" ++ text(host) ++ ":" ++ text(port)
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

@@ -1,0 +1,31 @@
+import "../core/limits.rpr" as limits
+import "clip.rpr" as clip
+
+# Track: [track_id, kind, name, muted, locked, clips].
+export craft track_kind_valid(kind_name) {
+    yield kind_name == "video" or kind_name == "image" or kind_name == "animation" or kind_name == "audio" or kind_name == "effects"
+}
+
+export craft track_valid(track) {
+    when kind(track) != "list" or size(track) != 6 { yield false }
+    when kind(track[0]) != "text" or size(trim(track[0])) == 0 { yield false }
+    when not track_kind_valid(track[1]) { yield false }
+    when kind(track[2]) != "text" or kind(track[3]) != "boolean" or kind(track[4]) != "boolean" { yield false }
+    when kind(track[5]) != "list" or len(track[5]) > limits.max_clips_per_track() { yield false }
+    each item in track[5] {
+        when not clip.clip_valid(item) { yield false }
+    }
+    yield true
+}
+
+craft max_value(left, right) {
+    when left > right { yield left }
+    yield right
+}
+
+export craft track_duration(track) {
+    when not track_valid(track) { yield -1 }
+    make ends := track[5] :: map(clip.clip_end_frame)
+    when len(ends) == 0 { yield 0 }
+    yield ends :: fold(0, max_value)
+}

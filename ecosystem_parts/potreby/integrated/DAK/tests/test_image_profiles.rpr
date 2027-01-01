@@ -1,0 +1,64 @@
+# Converted from Python: integrated/DAK/tests/test_image_profiles.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from dak.image_layout import plan_image
+# py-import: from dak.image_profiles import evaluate_image_profile
+# class DuckImageProfileTests(unittest.TestCase)
+craft DuckImageProfileTests___plan(self) {
+    make mib := (1024 * 1024)
+    yield plan_image([{"name": "efi", "type": "system", "size_bytes": (efi * mib)}, {"name": "boot", "type": "boot", "size_bytes": (boot * mib)}, {"name": "rootfs", "type": "linux", "size_bytes": (rootfs * mib)}], sector_size)
+}
+
+craft DuckImageProfileTests__test_workstation_profile_accepts_complete_minimum_layout(self) {
+    make report := evaluate_image_profile(self["_plan"]())
+    make _ := self["assertTrue"](report["passed"])
+    make _ := self["assertTrue"](all("(item['passed'] for item in report['checks'])"))
+    make _ := self["assertFalse"](report["write_performed"])
+    make _ := self["assertFalse"](report["gpt_created"])
+    make _ := self["assertFalse"](report["bootability_verified"])
+}
+
+craft DuckImageProfileTests__test_profile_reports_each_missing_or_undersized_partition(self) {
+    make report := evaluate_image_profile(self["_plan"](64, 32, 512))
+    make _ := self["assertFalse"](report["passed"])
+    make failed := "{item['id'] for item in report['checks'] if not item['passed']}"
+    make _ := self["assertEqual"](failed, ["partition:efi", "partition:boot", "partition:rootfs"])
+}
+
+craft DuckImageProfileTests__test_installed_dak_cli_exposes_named_image_profile(self) {
+    # py-import: import json
+    # py-import: from contextlib import redirect_stdout
+    # py-import: from io import StringIO
+    # py-import: from pathlib import Path
+    # py-import: import tempfile
+    # py-import: from dak.cli import main
+    make mib := (1024 * 1024)
+    make plan := plan_image([{"name": "efi", "type": "system", "size_bytes": (300 * mib)}, {"name": "boot", "type": "boot", "size_bytes": (80 * mib)}, {"name": "rootfs", "type": "linux", "size_bytes": (2048 * mib)}])
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "plan.json")
+    make _ := path["write_text"](json["dumps"](plan), "utf-8")
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(["image-profile", str(path)])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertTrue"](json["loads"](output["getvalue"]())["passed"])
+}
+
+craft DuckImageProfileTests__test_unknown_profile_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown image profile')
+    make _ := evaluate_image_profile(self["_plan"](), "invented")
+}
+
+craft DuckImageProfileTests__test_malformed_layout_is_rejected_before_profile_checks(self) {
+    make plan := self["_plan"]()
+    # py-assign: plan['partitions'][1]['start_byte'] = plan['partitions'][0]['start_byte']
+    vary _tmp_assign := plan["partitions"][0]["start_byte"]
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_image_profile(plan)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

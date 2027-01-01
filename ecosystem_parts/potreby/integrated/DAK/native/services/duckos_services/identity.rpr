@@ -1,0 +1,72 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/identity.py
+# Target language: Reaper (.rpr)
+
+# DuckID adapter for DuckOS user-space services.
+#
+# Importing the core services package does not require DuckID to be installed.
+# Identity features load the optional DuckID package only when invoked.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Callable, Sequence
+# py-import: from .common import ServiceError
+craft _load_cli() {
+    # py-try
+    # py-import: from duckid.cli import main
+    # py-except ImportError
+    # py-stmt: raise ServiceError('DuckID is not installed. Run: python -m pip install ./projects/duckid') from exc
+    yield main
+}
+
+craft _load_sdk() {
+    # py-try
+    # py-import: from duckid.sdk import get_access_token
+    # py-except ImportError
+    # py-stmt: raise ServiceError('DuckID is not installed. Run: python -m pip install ./projects/duckid') from exc
+    yield get_access_token
+}
+
+craft _load_local_sdk() {
+    # py-try
+    # py-import: from duckid.sdk import get_local_access_token
+    # py-except ImportError
+    # py-stmt: raise ServiceError('DuckID is not installed. Run: python -m pip install ./projects/duckid') from exc
+    yield get_local_access_token
+}
+
+craft dispatch(arguments) {
+    # Dispatch an identity subcommand to DuckID without exposing secrets.
+    make argv := (list(arguments) or ["status"])
+    # py-try
+    yield int(_load_cli()(argv))
+    # py-except ServiceError
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise ServiceError(f'DuckID command failed: {exc}') from exc
+}
+
+craft get_access_token(provider) {
+    # Return a provider token in memory for a trusted native application.
+    # py-try
+    make token := _load_sdk()(provider)
+    # py-except ServiceError
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise ServiceError(f'Could not obtain the {provider} identity: {exc}') from exc
+    if ((not isinstance(token, str)) or (not token)) {
+        # py-stmt: raise ServiceError('DuckID returned an empty provider token.')
+    }
+    yield token
+}
+
+craft get_local_access_token(client_id, redirect_uri) {
+    # Return a local Duck identity token for a registered native application.
+    # py-try
+    make token := _load_local_sdk()(client_id, redirect_uri, issuer)
+    # py-except ServiceError
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise ServiceError(f'Could not obtain the local Duck identity: {exc}') from exc
+    if ((not isinstance(token, str)) or (not token)) {
+        # py-stmt: raise ServiceError('DuckID returned an empty local identity token.')
+    }
+    yield token
+}

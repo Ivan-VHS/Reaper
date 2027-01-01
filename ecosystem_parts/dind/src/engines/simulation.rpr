@@ -1,0 +1,256 @@
+# DIND / Reaper dynamics department.
+# Contract: dind.reaper.simulation.v1
+# Implemented here: deterministic particle integration, PBD cloth, bounded SPH fluid step,
+# Voronoi seed plans and blast/rigid-shard motion. Mesh cutting and production solvers are providers.
+
+import "foundation.rpr" as base
+
+export craft dind_particle_step(particles, delta_time, gravity, drag, floor_y, restitution) {
+    when kind(particles) != "list" or size(particles) > 4096 or not base.dind_is_vec3(gravity) {
+        yield ["ERR", "DIND-SIM-001", "particle list or gravity vector is invalid"]
+    }
+    when kind(delta_time) != "number" or delta_time <= 0 or delta_time > 0.05 or drag < 0 or drag > 1 or restitution < 0 or restitution > 1 {
+        yield ["ERR", "DIND-SIM-002", "time step, drag or restitution is outside the stable reference range"]
+    }
+    vary output := []
+    vary expired := 0
+    each particle in particles {
+        when kind(particle) != "list" or size(particle) != 5 or not base.dind_is_vec3(particle[0]) or not base.dind_is_vec3(particle[1]) {
+            yield ["ERR", "DIND-SIM-003", "particle record must be [position, velocity, age, lifetime, mass]"]
+        }
+        make age := particle[2] + delta_time
+        when age < particle[3] and particle[4] > 0 {
+            make velocity := base.dind_v3_scale(base.dind_v3_add(particle[1], base.dind_v3_scale(gravity, delta_time)), drag)
+            make position := base.dind_v3_add(particle[0], base.dind_v3_scale(velocity, delta_time))
+            when position[1] < floor_y {
+                change position := [position[0], floor_y, position[2]]
+                change velocity := [velocity[0], -velocity[1] * restitution, velocity[2]]
+            }
+            change output := push(output, [position, velocity, age, particle[3], particle[4]])
+        }
+        when age >= particle[3] or particle[4] <= 0 {
+            change expired := expired + 1
+        }
+    }
+    yield ["OK", [output, expired, delta_time, "semi_implicit_euler"]]
+}
+
+export craft dind_cloth_step(points, constraints, delta_time, gravity, iterations) {
+    when kind(points) != "list" or size(points) < 3 or size(points) > 4096 or kind(constraints) != "list" or size(constraints) > 16384 or not base.dind_is_vec3(gravity) {
+        yield ["ERR", "DIND-SIM-010", "cloth point or constraint count is outside bounds"]
+    }
+    when kind(delta_time) != "number" or delta_time <= 0 or delta_time > 0.033 or not base.dind_is_integer(iterations, 1, 32) {
+        yield ["ERR", "DIND-SIM-011", "cloth time step or solver iteration count is invalid"]
+    }
+    vary integrated := []
+    each point in points {
+        when kind(point) != "list" or size(point) != 4 or not base.dind_is_vec3(point[0]) or not base.dind_is_vec3(point[1]) or kind(point[2]) != "number" {
+            yield ["ERR", "DIND-SIM-012", "cloth point must be [position, previous_position, inverse_mass, pinned]"]
+        }
+        when point[3] or point[2] <= 0 {
+            change integrated := push(integrated, [point[0], point[0], point[2], true])
+        }
+        when not point[3] and point[2] > 0 {
+            make velocity := base.dind_v3_sub(point[0], point[1])
+            make next_position := base.dind_v3_add(point[0], base.dind_v3_add(velocity, base.dind_v3_scale(gravity, delta_time * delta_time)))
+            change integrated := push(integrated, [next_position, point[0], point[2], false])
+        }
+    }
+    vary broken_constraints := []
+    vary iteration := 0
+    loop while iteration < iterations {
+        each constraint in constraints {
+            when kind(constraint) != "list" or size(constraint) != 5 or not base.dind_is_integer(constraint[0], 0, size(integrated) - 1) or not base.dind_is_integer(constraint[1], 0, size(integrated) - 1) or constraint[0] == constraint[1] {
+                yield ["ERR", "DIND-SIM-013", "cloth constraint must be [point_a, point_b, rest_length, stiffness, break_ratio]"]
+            }
+            make index_a := constraint[0]
+            make index_b := constraint[1]
+            make point_a := integrated[index_a]
+            make point_b := integrated[index_b]
+            make delta := base.dind_v3_sub(point_b[0], point_a[0])
+            make distance := base.dind_v3_length(delta)
+            when distance > 0.000001 and constraint[2] > 0 and constraint[3] >= 0 and constraint[3] <= 1 {
+                when constraint[4] > 1 and distance > constraint[2] * constraint[4] {
+                    when not contains(broken_constraints, constraint[0] * size(integrated) + constraint[1]) {
+                        change broken_constraints := push(broken_constraints, constraint[0] * size(integrated) + constraint[1])
+                    }
+                }
+                when constraint[4] <= 1 or distance <= constraint[2] * constraint[4] {
+                    make inverse_a := point_a[2]
+                    make inverse_b := point_b[2]
+                    when point_a[3] { change inverse_a := 0 }
+                    when point_b[3] { change inverse_b := 0 }
+                    make inverse_sum := inverse_a + inverse_b
+                    when inverse_sum > 0 {
+                        make correction := base.dind_v3_scale(delta, ((distance - constraint[2]) / distance) * constraint[3] / inverse_sum)
+                        when inverse_a > 0 {
+                            make corrected_a := base.dind_v3_add(point_a[0], base.dind_v3_scale(correction, inverse_a))
+                            make replaced_a := base.dind_list_replace(integrated, index_a, [corrected_a, point_a[1], point_a[2], point_a[3]])
+                            change integrated := replaced_a[1]
+                        }
+                        when inverse_b > 0 {
+                            make current_b := integrated[index_b]
+                            make corrected_b := base.dind_v3_sub(current_b[0], base.dind_v3_scale(correction, inverse_b))
+                            make replaced_b := base.dind_list_replace(integrated, index_b, [corrected_b, current_b[1], current_b[2], current_b[3]])
+                            change integrated := replaced_b[1]
+                        }
+                    }
+                }
+            }
+        }
+        change iteration := iteration + 1
+    }
+    yield ["OK", [integrated, broken_constraints, iterations, "verlet_position_based_dynamics"]]
+}
+
+export craft dind_sph_density(particles, particle_index, smoothing_radius) {
+    when not base.dind_is_integer(particle_index, 0, size(particles) - 1) or smoothing_radius <= 0 {
+        yield ["ERR", "DIND-SIM-020", "SPH density query is invalid"]
+    }
+    make h2 := smoothing_radius * smoothing_radius
+    make coefficient := 315 / (64 * 3.141592653589793 * (smoothing_radius ** 9))
+    make center := particles[particle_index][0]
+    vary density := 0
+    each other in particles {
+        make distance_squared := base.dind_v3_length_squared(base.dind_v3_sub(center, other[0]))
+        when distance_squared < h2 {
+            make kernel_distance := h2 - distance_squared
+            change density := density + other[2] * coefficient * (kernel_distance ** 3)
+        }
+    }
+    yield ["OK", density]
+}
+
+export craft dind_fluid_step(particles, delta_time, gravity, smoothing_radius, rest_density, pressure_stiffness, viscosity) {
+    when kind(particles) != "list" or size(particles) < 1 or size(particles) > 64 or not base.dind_is_vec3(gravity) {
+        yield ["ERR", "DIND-SIM-021", "SPH reference solver accepts 1..64 particles and a 3D gravity vector"]
+    }
+    when delta_time <= 0 or delta_time > 0.02 or smoothing_radius <= 0 or rest_density <= 0 or pressure_stiffness < 0 or viscosity < 0 {
+        yield ["ERR", "DIND-SIM-022", "SPH solver parameters are outside stable bounds"]
+    }
+    each particle in particles {
+        when kind(particle) != "list" or size(particle) != 3 or not base.dind_is_vec3(particle[0]) or not base.dind_is_vec3(particle[1]) or particle[2] <= 0 {
+            yield ["ERR", "DIND-SIM-023", "fluid particle must be [position, velocity, mass] with positive mass"]
+        }
+    }
+    vary densities := []
+    vary particle_index := 0
+    each particle in particles {
+        make density_result := dind_sph_density(particles, particle_index, smoothing_radius)
+        change densities := push(densities, density_result[1])
+        change particle_index := particle_index + 1
+    }
+    vary output := []
+    change particle_index := 0
+    each particle in particles {
+        make density_i := densities[particle_index]
+        when density_i < 0.000001 { change density_i := 0.000001 }
+        make pressure_i := pressure_stiffness * (density_i - rest_density)
+        vary force := [0, 0, 0]
+        vary neighbor_index := 0
+        each neighbor in particles {
+            when neighbor_index != particle_index {
+                make offset := base.dind_v3_sub(particle[0], neighbor[0])
+                make distance := base.dind_v3_length(offset)
+                when distance > 0.000001 and distance < smoothing_radius {
+                    make density_j := densities[neighbor_index]
+                    when density_j < 0.000001 { change density_j := 0.000001 }
+                    make pressure_j := pressure_stiffness * (density_j - rest_density)
+                    make gradient_scale := -45 / (3.141592653589793 * (smoothing_radius ** 6)) * ((smoothing_radius - distance) ** 2)
+                    make pressure_scale := -neighbor[2] * (pressure_i + pressure_j) / (2 * density_j) * gradient_scale
+                    make pressure_force := base.dind_v3_scale(base.dind_v3_scale(offset, 1 / distance), pressure_scale)
+                    make laplacian := 45 / (3.141592653589793 * (smoothing_radius ** 6)) * (smoothing_radius - distance)
+                    make velocity_delta := base.dind_v3_sub(neighbor[1], particle[1])
+                    make viscosity_force := base.dind_v3_scale(velocity_delta, viscosity * neighbor[2] / density_j * laplacian)
+                    change force := base.dind_v3_add(force, base.dind_v3_add(pressure_force, viscosity_force))
+                }
+            }
+            change neighbor_index := neighbor_index + 1
+        }
+        make acceleration := base.dind_v3_add(base.dind_v3_scale(force, 1 / density_i), gravity)
+        make velocity := base.dind_v3_add(particle[1], base.dind_v3_scale(acceleration, delta_time))
+        make position := base.dind_v3_add(particle[0], base.dind_v3_scale(velocity, delta_time))
+        change output := push(output, [position, velocity, particle[2]])
+        change particle_index := particle_index + 1
+    }
+    yield ["OK", [output, densities, "sph_poly6_spiky_viscosity_reference"]]
+}
+
+export craft dind_voronoi_fracture_plan(seed, count, bounds_min, bounds_max) {
+    when not base.dind_is_integer(seed, 0, 2147483646) or not base.dind_is_integer(count, 2, 256) or not base.dind_is_vec3(bounds_min) or not base.dind_is_vec3(bounds_max) {
+        yield ["ERR", "DIND-SIM-030", "fracture seed, cell count or bounds are invalid"]
+    }
+    when bounds_max[0] <= bounds_min[0] or bounds_max[1] <= bounds_min[1] or bounds_max[2] <= bounds_min[2] {
+        yield ["ERR", "DIND-SIM-031", "fracture bounds must have positive extents"]
+    }
+    vary state := seed
+    vary centers := []
+    vary index := 0
+    loop while index < count {
+        make rx := base.dind_rng_next(state)
+        change state := rx[1][0]
+        make ry := base.dind_rng_next(state)
+        change state := ry[1][0]
+        make rz := base.dind_rng_next(state)
+        change state := rz[1][0]
+        change centers := push(centers, [
+            bounds_min[0] + (bounds_max[0] - bounds_min[0]) * rx[1][1],
+            bounds_min[1] + (bounds_max[1] - bounds_min[1]) * ry[1][1],
+            bounds_min[2] + (bounds_max[2] - bounds_min[2]) * rz[1][1]
+        ])
+        change index := index + 1
+    }
+    yield ["OK", ["dind.fracture.voronoi-seeds.v1", centers, "voronoi_mesh_cut_provider_required"]]
+}
+
+export craft dind_apply_blast(shards, origin, strength, radius) {
+    when kind(shards) != "list" or size(shards) > 4096 or not base.dind_is_vec3(origin) or strength < 0 or radius <= 0 {
+        yield ["ERR", "DIND-SIM-032", "blast parameters or shard collection are invalid"]
+    }
+    vary output := []
+    each shard in shards {
+        when kind(shard) != "list" or size(shard) != 6 or not base.dind_is_vec3(shard[0]) or not base.dind_is_vec3(shard[1]) or not base.dind_is_vec3(shard[2]) or not base.dind_is_vec3(shard[3]) or shard[4] <= 0 {
+            yield ["ERR", "DIND-SIM-033", "shard record must be [position, velocity, rotation_euler, angular_velocity, mass, geometry_ref]"]
+        }
+        make offset := base.dind_v3_sub(shard[0], origin)
+        make distance := base.dind_v3_length(offset)
+        when distance < radius {
+            make direction := base.dind_v3_normalize(offset)
+            make falloff := 1 - distance / radius
+            make velocity := base.dind_v3_add(shard[1], base.dind_v3_scale(direction, strength * falloff / shard[4]))
+            make spin_axis := base.dind_v3_normalize(base.dind_v3_cross(direction, [0.37, 0.71, 0.19]))
+            make angular := base.dind_v3_add(shard[3], base.dind_v3_scale(spin_axis, strength * falloff * 0.02 / shard[4]))
+            change output := push(output, [shard[0], velocity, shard[2], angular, shard[4], shard[5]])
+        }
+        when distance >= radius {
+            change output := push(output, shard)
+        }
+    }
+    yield ["OK", [output, "prefractured_geometry_required"]]
+}
+
+export craft dind_rigid_shard_step(shards, delta_time, gravity, damping) {
+    when kind(shards) != "list" or size(shards) > 4096 or not base.dind_is_vec3(gravity) or delta_time <= 0 or delta_time > 0.033 or damping < 0 or damping > 1 {
+        yield ["ERR", "DIND-SIM-034", "rigid shard step inputs are invalid"]
+    }
+    vary output := []
+    each shard in shards {
+        when kind(shard) != "list" or size(shard) != 6 or not base.dind_is_vec3(shard[0]) or not base.dind_is_vec3(shard[1]) or not base.dind_is_vec3(shard[2]) or not base.dind_is_vec3(shard[3]) or shard[4] <= 0 {
+            yield ["ERR", "DIND-SIM-035", "shard record must be [position, velocity, rotation_euler, angular_velocity, mass, geometry_ref]"]
+        }
+        make velocity := base.dind_v3_scale(base.dind_v3_add(shard[1], base.dind_v3_scale(gravity, delta_time)), damping)
+        make position := base.dind_v3_add(shard[0], base.dind_v3_scale(velocity, delta_time))
+        make rotation := base.dind_v3_add(shard[2], base.dind_v3_scale(shard[3], delta_time))
+        make angular_velocity := base.dind_v3_scale(shard[3], damping)
+        change output := push(output, [position, velocity, rotation, angular_velocity, shard[4], shard[5]])
+    }
+    yield ["OK", [output, "prefractured_rigid_shard_reference"]]
+}
+
+export craft dind_simulation_scope() {
+    yield [
+        "implemented", ["semi_implicit_particle_integrator", "verlet_pbd_cloth", "bounded_sph_poly6_spiky_fluid", "voronoi_seed_plan", "blast_impulse", "rigid_shard_step"],
+        "host_required", ["mesh_voronoi_cut", "tetrahedral_fracture", "production_cloth_solver", "production_fluid_solver", "gpu_solver", "cache_io"],
+        "limits", ["SPH_particles_64", "cloth_points_4096", "constraints_16384", "simulation_step_seconds_0.05"]
+    ]
+}

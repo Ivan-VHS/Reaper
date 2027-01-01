@@ -1,0 +1,52 @@
+# Converted from Python: integrated/Reaper/tests/test_parser_collections.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter
+# class CollectionParserTests(unittest.TestCase)
+craft CollectionParserTests__test_list_literal_preserves_all_expression_items(self) {
+    make tree := parse("emit [1, 2 + 3, \"four\"]")
+    make expression := tree["children"][0]["children"][0]
+    make _ := self["assertEqual"](expression["kind"], "list")
+    make _ := self["assertEqual"](len((expression["children"] or [])), 3)
+    make _ := self["assertEqual"](expression["children"][1]["kind"], "binary")
+}
+
+craft CollectionParserTests__test_map_literal_preserves_key_value_pairs(self) {
+    make tree := parse("emit {\"one\": 1, \"two\": 2}")
+    make expression := tree["children"][0]["children"][0]
+    make _ := self["assertEqual"](expression["kind"], "map")
+    make _ := self["assertEqual"](len((expression["children"] or [])), 4)
+}
+
+craft CollectionParserTests__test_runtime_evaluates_lists_in_treewalk_and_vm(self) {
+    make source := "make values := [1, 2, 3]\nemit values[1]"
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make result := Interpreter(output["append"])
+        make _ := result["run"](source, engine)
+        make _ := self["assertEqual"](output, ["2"])
+    }
+}
+
+craft CollectionParserTests__test_runtime_evaluates_maps_in_treewalk_and_vm(self) {
+    make source := "make values := {\"one\": 1, \"two\": 2}\nemit values[\"two\"]"
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make result := Interpreter(output["append"])
+        make _ := result["run"](source, engine)
+        make _ := self["assertEqual"](output, ["2"])
+    }
+}
+
+craft CollectionParserTests__test_system_functions_are_installed_before_the_builtin_registry(self) {
+    make interpreter := Interpreter("lambda _value: None")
+    make _ := self["assertTrue"](hasattr(interpreter, "system_functions"))
+    make _ := self["assertTrue"](callable(interpreter["system_functions"]["contract_graph_check"]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,84 @@
+# Japanese-style exposure sheet: genga, douga, holds and cel layers.
+import "../core/contracts.rpr" as core
+
+export make DIND_EXPOSURE_ROLES := ["key", "breakdown", "inbetween", "hold", "blank"]
+
+export craft dind_exposure_cell_valid(cell, timeline_frames, layer_count) {
+    when kind(cell) != "list" or size(cell) != 7 { yield false }
+    when not core["dind_identifier"](cell[0], 96) { yield false }
+    when not core["dind_identifier"](cell[1], 128) { yield false }
+    when not core["dind_integer"](cell[2], 0, layer_count - 1) { yield false }
+    when not core["dind_integer"](cell[3], 0, timeline_frames - 1) { yield false }
+    when not core["dind_integer"](cell[4], 1, timeline_frames) { yield false }
+    when cell[3] + cell[4] > timeline_frames { yield false }
+    when not contains(DIND_EXPOSURE_ROLES, cell[5]) { yield false }
+    when kind(cell[6]) != "text" or size(cell[6]) > 128 { yield false }
+    when cell[5] == "blank" and cell[1] != "blank" { yield false }
+    when cell[5] != "blank" and size(trim(cell[1])) == 0 { yield false }
+    yield true
+}
+
+export craft dind_exposure_sheet_validate(cells, timeline_frames, layer_count) {
+    when kind(cells) != "list" or size(cells) > 16384 {
+        yield ["ERR", "DIND-XSH-001", "exposure sheet may contain at most 16384 cells"]
+    }
+    when not core["dind_integer"](timeline_frames, 1, 10000000) or not core["dind_integer"](layer_count, 1, 128) {
+        yield ["ERR", "DIND-XSH-002", "timeline or layer bounds are invalid"]
+    }
+    vary identifiers := []
+    each cell in cells {
+        when not dind_exposure_cell_valid(cell, timeline_frames, layer_count) {
+            yield ["ERR", "DIND-XSH-003", "exposure cell has invalid fields or frame bounds"]
+        }
+        when contains(identifiers, cell[0]) {
+            yield ["ERR", "DIND-XSH-004", "exposure cell IDs must be unique"]
+        }
+        change identifiers := push(identifiers, cell[0])
+    }
+    vary left_index := 0
+    loop while left_index < size(cells) {
+        make left := cells[left_index]
+        vary right_index := left_index + 1
+        loop while right_index < size(cells) {
+            make right := cells[right_index]
+            when left[2] == right[2] and left[3] < right[3] + right[4] and right[3] < left[3] + left[4] {
+                yield ["ERR", "DIND-XSH-005", "exposure cells overlap on the same cel layer"]
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield ["OK", ["dind.exposure-sheet.v1", timeline_frames, layer_count, size(cells), cells]]
+}
+
+export craft dind_exposure_lookup(cells, layer_index, frame) {
+    when kind(cells) != "list" or not core["dind_integer"](layer_index, 0, 127) or not core["dind_integer"](frame, 0, 10000000) {
+        yield ["ERR", "DIND-XSH-006", "exposure lookup arguments are invalid"]
+    }
+    vary result := nothing
+    each cell in cells {
+        when cell[2] == layer_index and frame >= cell[3] and frame < cell[3] + cell[4] {
+            change result := cell
+        }
+    }
+    yield ["OK", result]
+}
+
+export craft dind_douga_schedule(start_frame, end_frame, step_frames) {
+    when not core["dind_integer"](start_frame, 0, 10000000) or not core["dind_integer"](end_frame, 0, 10000000) or not core["dind_integer"](step_frames, 1, 120) or end_frame < start_frame {
+        yield ["ERR", "DIND-XSH-007", "inbetween schedule bounds are invalid"]
+    }
+    when end_frame - start_frame > 1000000 {
+        yield ["ERR", "DIND-XSH-008", "inbetween schedule exceeds one million frames"]
+    }
+    vary frames := []
+    vary current := start_frame
+    loop while current < end_frame {
+        change frames := push(frames, current)
+        change current := current + step_frames
+    }
+    when size(frames) == 0 or frames[size(frames) - 1] != end_frame {
+        change frames := push(frames, end_frame)
+    }
+    yield ["OK", frames]
+}

@@ -1,0 +1,18 @@
+# Focus Assist / Smart Focus policy.
+# Smart mode is metadata-aware heuristic selection, not an AI autofocus model.
+
+export craft resolve_focus(mode, media) {
+    when mode == "Off" { yield {"mode": "Off", "shader": "", "reason": "No focus overlay."} }
+    when mode == "Smart" {
+        when media["interlaced"] == true or media["bit_depth"] == "8-bit" {
+            yield {"mode": "Low", "shader": "noi_focus_peaking_soft.glsl", "reason": "Protect fragile or interlaced sources from an aggressive edge overlay."}
+        }
+        when media["width"] >= 3840 {
+            yield {"mode": "Strong", "shader": "noi_focus_peaking_strong.glsl", "reason": "High-resolution source allows a stronger inspection overlay."}
+        }
+        yield {"mode": "Standard", "shader": "noi_focus_peaking.glsl", "reason": "Balanced edge inspection."}
+    }
+    when mode == "Low" { yield {"mode": "Low", "shader": "noi_focus_peaking_soft.glsl", "reason": "Soft focus peaking."} }
+    when mode == "Strong" { yield {"mode": "Strong", "shader": "noi_focus_peaking_strong.glsl", "reason": "Strong focus peaking."} }
+    yield {"mode": "Standard", "shader": "noi_focus_peaking.glsl", "reason": "Standard focus peaking."}
+}

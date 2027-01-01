@@ -1,0 +1,107 @@
+# Converted from Python: source-portfolio/Kungen/tools/validate_governance.py
+# Target language: Reaper (.rpr)
+
+# Validate Kungen's governance register against its JSON schema and Markdown metadata.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: import yaml
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTER_PATH := (ROOT / "data/governance/readiness.json")
+make SCHEMA_PATH := (ROOT / "data/schemas/readiness.schema.json")
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read valid JSON from {path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} must contain a JSON object')
+    }
+    yield value
+}
+
+craft read_frontmatter(path) {
+    # py-try
+    make content := path["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise ValueError(f'Cannot read {path.relative_to(ROOT)}: {exc}') from exc
+    if (not content["startswith"]("---\n")) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)} is missing YAML frontmatter')
+    }
+    # py-try
+    # py-assign: _, frontmatter, _body = content.split('---', 2)
+    vary _tmp_assign := content["split"]("---", 2)
+    make _ := _tmp_assign[0]
+    make frontmatter := _tmp_assign[1]
+    make _body := _tmp_assign[2]
+    make metadata := yaml["safe_load"](frontmatter)
+    # py-except (ValueError, yaml.YAMLError)
+    # py-stmt: raise ValueError(f'Invalid YAML frontmatter in {path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(metadata, dict)) {
+        # py-stmt: raise ValueError(f'Frontmatter in {path.relative_to(ROOT)} must be a mapping')
+    }
+    yield metadata
+}
+
+craft main() {
+    # py-try
+    make schema := read_json(SCHEMA_PATH)
+    make register := read_json(REGISTER_PATH)
+    # py-except ValueError
+    emit "ERROR: " ++ text(exc)
+    yield 1
+    make validator := Draft202012Validator(schema, FormatChecker())
+    make errors := sorted(validator["iter_errors"](register), "lambda error: list(error.path)")
+    if errors {
+        each error in errors {
+            make location := ("."["join"]("(str(part) for part in error.path)") or "<root>")
+            emit "ERROR: " ++ text(location) ++ ": " ++ text(error["message"])
+        }
+        yield 1
+    }
+    make seen_ids := set()
+    make seen_paths := set()
+    each item in register["documents"] {
+        make doc_id := item["id"]
+        make relative_path := item["path"]
+        if (doc_id in seen_ids) {
+            emit "ERROR: duplicate document id: " ++ text(doc_id)
+            yield 1
+        }
+        if (relative_path in seen_paths) {
+            emit "ERROR: duplicate document path: " ++ text(relative_path)
+            yield 1
+        }
+        make _ := seen_ids["add"](doc_id)
+        make _ := seen_paths["add"](relative_path)
+        make path := (ROOT / relative_path)
+        if (not path["is_file"]()) {
+            emit "ERROR: registered document does not exist: " ++ text(relative_path)
+            yield 1
+        }
+        # py-try
+        make metadata := read_frontmatter(path)
+        # py-except ValueError
+        emit "ERROR: " ++ text(exc)
+        yield 1
+        each field in ["id", "status"] {
+            if (metadata["get"](field) != item[field]) {
+                emit "ERROR: " ++ text(relative_path) ++ ": frontmatter " ++ text(field) ++ " does not match readiness register"
+                yield 1
+            }
+        }
+        if ((not metadata["get"]("title")) or (not metadata["get"]("version"))) {
+            emit "ERROR: " ++ text(relative_path) ++ ": title and version are required"
+            yield 1
+        }
+    }
+    emit "OK: schema valid; " ++ text(len(register["documents"])) ++ " registered documents exist and their IDs/statuses match frontmatter."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

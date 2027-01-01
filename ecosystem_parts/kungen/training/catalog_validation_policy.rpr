@@ -1,0 +1,168 @@
+# Kungen technique and Renkei catalogue semantic validation.
+# JSON decoding and Draft 2020-12 schema execution remain host adapter duties.
+# Inputs are already parsed Reaper maps/lists.
+
+export make KUNGEN_CATALOG_SCHEMA := "kungen.catalog-validation.v1"
+export make KUNGEN_CATALOG_FAMILIES := [
+    ["KUN-GD-", 15],
+    ["KUN-FW-", 24],
+    ["KUN-LV-", 24],
+    ["KUN-PV-", 16],
+    ["KUN-KN-", 16],
+    ["KUN-CR-", 16],
+    ["KUN-RC-", 15],
+    ["KUN-RH-", 16]
+]
+export make KUNGEN_CATALOG_BASE_IDS := [
+    "KUN-MV-004", "KUN-UK-005", "KUN-GR-005",
+    "KUN-MV-005", "KUN-MV-006", "KUN-MV-007"
+]
+export make KUNGEN_CATALOG_REQUIRED_FIELDS := [
+    "category", "name_ru", "practice", "status", "language_status", "note"
+]
+export make KUNGEN_RENKEI_ITEMS := 24
+export make KUNGEN_RENKEI_LINKS := 48
+
+export craft kungen_catalog_contains_family(id) {
+    each family in KUNGEN_CATALOG_FAMILIES {
+        when starts_with(id, family[0]) { yield true }
+    }
+    yield false
+}
+
+export craft kungen_catalog_is_sketch_item(item) {
+    when kind(item) != "map" { yield false }
+    make item_id := get(item, "id", "")
+    when kind(item_id) != "text" { yield false }
+    when contains(KUNGEN_CATALOG_BASE_IDS, item_id) { yield true }
+    yield kungen_catalog_contains_family(item_id)
+}
+
+export craft kungen_catalog_expected_id(prefix, index) {
+    make suffix := text(index)
+    when index < 10 {
+        change suffix := "0" ++ suffix
+    }
+    yield prefix ++ suffix
+}
+
+export craft kungen_validate_technique_catalogue(catalogue) {
+    when kind(catalogue) != "map" {
+        yield [false, "KUNGEN-CATALOG-E001: technique catalogue must be an object"]
+    }
+    make items := get(catalogue, "items")
+    when kind(items) != "list" {
+        yield [false, "KUNGEN-CATALOG-E002: technique catalogue must contain an items array"]
+    }
+
+    vary all_ids := []
+    vary sketch_ids := []
+    each item in items {
+        when kind(item) != "map" {
+            yield [false, "KUNGEN-CATALOG-E003: technique item must be an object"]
+        }
+        make item_id := get(item, "id")
+        when kind(item_id) != "text" or trim(item_id) == "" {
+            yield [false, "KUNGEN-CATALOG-E004: every technique item needs a non-empty ID"]
+        }
+        change all_ids := push(all_ids, item_id)
+        when kungen_catalog_is_sketch_item(item) {
+            change sketch_ids := push(sketch_ids, item_id)
+            each field in KUNGEN_CATALOG_REQUIRED_FIELDS {
+                make field_value := get(item, field, nothing)
+                when kind(field_value) != "text" or trim(field_value) == "" {
+                    yield [false, "KUNGEN-CATALOG-E005: " ++ item_id ++ " is missing " ++ field]
+                }
+            }
+            when get(item, "status") != "candidate" {
+                yield [false, "KUNGEN-CATALOG-E006: sketch-derived item must remain candidate"]
+            }
+            when get(item, "language_status") != "authorial_kungen_name_no_japanese_claim" {
+                yield [false, "KUNGEN-CATALOG-E007: authorial language status is missing"]
+            }
+        }
+    }
+
+    when size(unique(all_ids)) != size(all_ids) {
+        yield [false, "KUNGEN-CATALOG-E008: duplicate technique IDs"]
+    }
+    when size(sketch_ids) != 148 {
+        yield [false, "KUNGEN-CATALOG-E009: expected exactly 148 sketch-derived entries"]
+    }
+
+    each base_id in KUNGEN_CATALOG_BASE_IDS {
+        when not contains(sketch_ids, base_id) {
+            yield [false, "KUNGEN-CATALOG-E010: missing foundational ID " ++ base_id]
+        }
+    }
+
+    each family in KUNGEN_CATALOG_FAMILIES {
+        vary count := 0
+        each item_id in sketch_ids {
+            when starts_with(item_id, family[0]) {
+                change count := count + 1
+            }
+        }
+        when count != family[1] {
+            yield [false, "KUNGEN-CATALOG-E011: family " ++ family[0] ++ " expected " ++ text(family[1]) ++ " entries"]
+        }
+    }
+
+    yield [true, "KUNGEN-CATALOG-PASS: 148 unique sketch-derived Kihon candidates"]
+}
+
+export craft kungen_validate_renkei_catalogue(renkei) {
+    when kind(renkei) != "map" {
+        yield [false, "KUNGEN-RENKEI-E001: Renkei catalogue must be an object"]
+    }
+    make items := get(renkei, "items")
+    make links := get(renkei, "links")
+    when kind(items) != "list" or kind(links) != "list" {
+        yield [false, "KUNGEN-RENKEI-E002: items and links must be arrays"]
+    }
+    when size(items) != KUNGEN_RENKEI_ITEMS {
+        yield [false, "KUNGEN-RENKEI-E003: expected 24 Renkei forms"]
+    }
+    when size(links) != KUNGEN_RENKEI_LINKS {
+        yield [false, "KUNGEN-RENKEI-E004: expected 48 transition links"]
+    }
+
+    vary item_ids := []
+    vary index := 0
+    each item in items {
+        when kind(item) != "map" {
+            yield [false, "KUNGEN-RENKEI-E005: Renkei item must be an object"]
+        }
+        make expected := kungen_catalog_expected_id("RK-", index + 1)
+        when get(item, "id", "") != expected {
+            yield [false, "KUNGEN-RENKEI-E006: Renkei IDs must be ordered RK-01 through RK-24"]
+        }
+        change item_ids := push(item_ids, get(item, "id"))
+        change index := index + 1
+    }
+
+    vary link_ids := []
+    change index := 0
+    each link in links {
+        when kind(link) != "map" {
+            yield [false, "KUNGEN-RENKEI-E007: transition link must be an object"]
+        }
+        make expected := kungen_catalog_expected_id("RL-", index + 1)
+        when get(link, "id", "") != expected {
+            yield [false, "KUNGEN-RENKEI-E008: transition IDs must be ordered RL-01 through RL-48"]
+        }
+        change link_ids := push(link_ids, get(link, "id"))
+        change index := index + 1
+    }
+    when size(unique(item_ids)) != KUNGEN_RENKEI_ITEMS or
+         size(unique(link_ids)) != KUNGEN_RENKEI_LINKS {
+        yield [false, "KUNGEN-RENKEI-E009: Renkei IDs must be unique"]
+    }
+    yield [true, "KUNGEN-RENKEI-PASS: 24 Renkei forms and 48 transition links"]
+}
+
+export craft kungen_validate_method_catalogues(technique_catalogue, renkei_catalogue) {
+    make techniques := kungen_validate_technique_catalogue(technique_catalogue)
+    when not techniques[0] { yield techniques }
+    yield kungen_validate_renkei_catalogue(renkei_catalogue)
+}

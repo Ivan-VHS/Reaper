@@ -1,0 +1,51 @@
+# Converted from Python: integrated/DAK/native/tests/test_os_component_inventory.py
+# Target language: Reaper (.rpr)
+
+# Validate the source-preserving DAK OS component inventory.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make INVENTORY := (((ROOT / "contracts") / "os") / "os_component_inventory.v1.csv")
+make ALLOWED_OWNERS := ["kernel", "system-service", "desktop-session", "desktop-service", "application", "userland-tool", "ui_toolkit", "compatibility"]
+make ALLOWED_DOMAINS := ["kernel_mechanism", "kernel_service", "filesystem_storage", "desktop_shell", "settings_and_preferences", "input_and_peripherals", "identity_security", "media_and_capture", "command_line_and_admin", "system_app_or_utility", "desktop_or_user_service", "ui_control"]
+make ALLOWED_BOUNDARIES := ["privileged-mechanism", "capability-mediated-service", "vfs-or-storage-service", "device-service", "media-service", "security-service", "user-session", "settings-service", "not-kernel"]
+# class ComponentInventoryTests(unittest.TestCase)
+craft ComponentInventoryTests__load_rows(self) {
+    # py-with: INVENTORY.open(encoding='utf-8', newline='')
+    yield list(csv["DictReader"](stream))
+}
+
+craft ComponentInventoryTests__test_inventory_is_complete_and_ordered(self) {
+    make rows := self["load_rows"]()
+    make _ := self["assertEqual"](len(rows), 1853)
+    make _ := self["assertEqual"]("[row['id'] for row in rows]", "[f'OS-{i:04d}' for i in range(1, 1854)]")
+    make _ := self["assertEqual"]("[int(row['source_index']) for row in rows]", list(range(1, 1854)))
+    make _ := self["assertTrue"](all("(row['name'].strip() for row in rows)"))
+}
+
+craft ComponentInventoryTests__test_every_record_has_a_known_owner_and_boundary(self) {
+    each row in self["load_rows"]() {
+        # py-with: self.subTest(component=row['id'])
+        make _ := self["assertIn"](row["owner_layer"], ALLOWED_OWNERS)
+        make _ := self["assertIn"](row["domain"], ALLOWED_DOMAINS)
+        make _ := self["assertIn"](row["kernel_boundary"], ALLOWED_BOUNDARIES)
+    }
+}
+
+craft ComponentInventoryTests__test_kernel_records_are_privileged_mechanisms_only(self) {
+    each row in self["load_rows"]() {
+        if (row["owner_layer"] == "kernel") {
+            make _ := self["assertEqual"](row["domain"], "kernel_mechanism")
+            make _ := self["assertEqual"](row["kernel_boundary"], "privileged-mechanism")
+        }
+        if (row["owner_layer"] in ["application", "userland-tool", "ui_toolkit", "compatibility"]) {
+            make _ := self["assertEqual"](row["kernel_boundary"], "not-kernel")
+        }
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

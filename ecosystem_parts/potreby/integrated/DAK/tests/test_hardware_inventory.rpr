@@ -1,0 +1,83 @@
+# Converted from Python: integrated/DAK/tests/test_hardware_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from dakos.hardware_inventory import HardwareInventoryError, collect_host_inventory
+# class HardwareInventoryTests(unittest.TestCase)
+craft HardwareInventoryTests__make_sysfs(self, root) {
+    make sysfs := (root / "sys")
+    make pci := (((sysfs / "bus") / "pci") / "devices")
+    make usb := (((sysfs / "bus") / "usb") / "devices")
+    make _ := pci["mkdir"](true)
+    make _ := usb["mkdir"](true)
+    make gpu := (pci / "0000:01:00.0")
+    make _ := gpu["mkdir"]()
+    make _ := (gpu / "vendor")["write_text"]("0x10de\n", "ascii")
+    make _ := (gpu / "device")["write_text"]("0x2f05\n", "ascii")
+    make _ := (gpu / "class")["write_text"]("0x030000\n", "ascii")
+    make driver := ((((sysfs / "bus") / "pci") / "drivers") / "nvidia")
+    make _ := driver["mkdir"](true)
+    make _ := (gpu / "driver")["symlink_to"](driver, true)
+    make unknown := (pci / "0000:02:00.0")
+    make _ := unknown["mkdir"]()
+    make _ := (unknown / "vendor")["write_text"]("0x1234\n", "ascii")
+    make _ := (unknown / "device")["write_text"]("0xabcd\n", "ascii")
+    make _ := (unknown / "class")["write_text"]("0x020000\n", "ascii")
+    make usb_device := (usb / "1-1")
+    make _ := usb_device["mkdir"]()
+    make _ := (usb_device / "idVendor")["write_text"]("046d\n", "ascii")
+    make _ := (usb_device / "idProduct")["write_text"]("c548\n", "ascii")
+    make _ := (usb_device / "bDeviceClass")["write_text"]("00\n", "ascii")
+    make interface := (usb / "1-1:1.0")
+    make _ := interface["mkdir"]()
+    make usb_driver := ((((sysfs / "bus") / "usb") / "drivers") / "usbhid")
+    make _ := usb_driver["mkdir"](true)
+    make _ := (interface / "driver")["symlink_to"](usb_driver, true)
+    yield sysfs
+}
+
+craft HardwareInventoryTests__test_linux_collects_pci_and_usb_driver_state_without_raw_ids(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make sysfs := self["make_sysfs"](Path(temporary))
+    make report := collect_host_inventory(sysfs, "Linux", "x86_64")
+    make _ := self["assertEqual"](report["schema"], "dakos.hardware-inventory.v1")
+    make _ := self["assertEqual"](report["summary"], {"total_devices": 3, "driver_bound": 2, "driver_missing": 1, "device_problem": 0})
+    make _ := self["assertEqual"]("{item['bus'] for item in report['devices']}", ["pci", "usb"])
+    make _ := self["assertEqual"]("{item['status'] for item in report['devices']}", ["driver_bound", "driver_missing"])
+    make encoded := json["dumps"](report)
+    make _ := self["assertNotIn"]("0000:01:00.0", encoded)
+    make _ := self["assertNotIn"]("1-1:1.0", encoded)
+    make digest := report["snapshot_sha256"]
+    make payload := "{key: value for key, value in report.items() if key != 'snapshot_sha256'}"
+    make canonical := json["dumps"](payload, true, [",", ":"], false, false)["encode"]("utf-8")
+    make _ := self["assertEqual"](digest, hashlib["sha256"](canonical)["hexdigest"]())
+}
+
+# @patch('dakos.hardware_inventory.shutil.which', return_value='powershell.exe')
+# @patch('dakos.hardware_inventory.subprocess.run')
+craft HardwareInventoryTests__test_windows_pnp_inventory_hashes_instance_ids(self, run, _which) {
+    # py-assign: run.return_value = subprocess.CompletedProcess(args=['powershell.exe'], returncode=0, stdout=json.dumps([{'Class': 'Display', 'FriendlyName': 'Example GPU', 'InstanceId': 'PCI\\VEN_10DE&DEV_2F05', 'Status': 'OK', 'Driver': 'nvlddmkm'}]), stderr='')
+    vary _tmp_assign := subprocess["CompletedProcess"](["powershell.exe"], 0, json["dumps"]([{"Class": "Display", "FriendlyName": "Example GPU", "InstanceId": "PCI\\VEN_10DE&DEV_2F05", "Status": "OK", "Driver": "nvlddmkm"}]), "")
+    make report := collect_host_inventory("Windows", "amd64")
+    make _ := self["assertEqual"](report["summary"]["driver_bound"], 1)
+    make _ := self["assertEqual"](report["devices"][0]["bus"], "pci")
+    make _ := self["assertEqual"](report["devices"][0]["vendor_id"], "0x10de")
+    make _ := self["assertNotIn"]("VEN_10DE", json["dumps"](report))
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft HardwareInventoryTests__test_unsupported_platform_is_reported(self) {
+    # py-with: self.assertRaisesRegex(HardwareInventoryError, 'Linux and Windows')
+    make _ := collect_host_inventory("Darwin")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,11 @@
+import "domain_contract_v1.rpr" as research
+
+assert(research["exact_magnitude_valid"]([123, 456]), "base-1000 coefficients must be accepted")
+assert(research["exact_magnitude_normalize"]([123, 0, 0]) == [123], "magnitude normalization must trim high zeroes")
+assert(research["exact_magnitude_compare"]([200], [199]) == 1, "exact magnitude comparison must be stable")
+assert(not research["exact_magnitude_valid"]([1000]), "out-of-range coefficient must be denied")
+make claim := ["K3-001", "bounded fixture claim", ["fixture:source-1"], "computation", "supports", "candidate"]
+make duplicate_sources := ["K3-002", "duplicate source fixture", ["fixture:source-1", "fixture:source-1"], "literature-review", "supports", "candidate"]
+assert(research["research_claim_valid"](claim), "well-formed claim provenance must be accepted")
+assert(not research["research_claim_valid"](duplicate_sources), "duplicate source references must be denied")
+emit "KASKAD_REAPER_ECOSYSTEM_CONTRACT_V1:PASS"

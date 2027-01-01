@@ -1,0 +1,43 @@
+# VentuSample offline render and pack quality metrics v1.
+# This module evaluates supplied render evidence; it never starts a renderer.
+
+export craft loss_basis_points(lost_frames, expected_frames) {
+    when expected_frames <= 0 or lost_frames < 0 or lost_frames > expected_frames {
+        yield -1
+    }
+    yield (lost_frames * 10000 + expected_frames // 2) // expected_frames
+}
+
+export craft clipping_basis_points(clipped_frames, analyzed_frames) {
+    yield loss_basis_points(clipped_frames, analyzed_frames)
+}
+
+export craft render_output_verified(render_finished, output_inspected, manifest_valid, checksum_valid, asset_count) {
+    yield render_finished == true and output_inspected == true and
+        manifest_valid == true and checksum_valid == true and asset_count > 0
+}
+
+export craft render_quality_gate(lost_frames, expected_frames, maximum_loss_bp, clipped_frames, analyzed_frames, maximum_clipping_bp, output_verified) {
+    make loss_bp := loss_basis_points(lost_frames, expected_frames)
+    make clipping_bp := clipping_basis_points(clipped_frames, analyzed_frames)
+    yield maximum_loss_bp >= 0 and maximum_loss_bp <= 10000 and
+        maximum_clipping_bp >= 0 and maximum_clipping_bp <= 10000 and
+        loss_bp >= 0 and loss_bp <= maximum_loss_bp and
+        clipping_bp >= 0 and clipping_bp <= maximum_clipping_bp and
+        output_verified == true
+}
+
+export craft pack_publish_permitted(quality_passed, licenses_checked, manifest_valid, checksums_valid, release_approved) {
+    yield quality_passed == true and licenses_checked == true and
+        manifest_valid == true and checksums_valid == true and
+        release_approved == true
+}
+
+export craft render_analytics_permitted(consent_granted, anonymous_only, aggregate_only, opted_out, retention_days, maximum_retention_days) {
+    yield consent_granted == true and anonymous_only == true and
+        aggregate_only == true and opted_out == false and
+        retention_days > 0 and maximum_retention_days > 0 and
+        retention_days <= maximum_retention_days
+}
+
+emit "VENTUSAMPLE_RENDER_QUALITY_V1:READY"

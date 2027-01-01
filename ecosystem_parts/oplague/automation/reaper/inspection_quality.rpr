@@ -1,0 +1,40 @@
+# OPlague read-only inspection quality and privacy policy v1.
+# Only caller-supplied inventory evidence is evaluated; no system state is changed.
+
+export craft coverage_basis_points(records_with_evidence, records_expected) {
+    when records_expected <= 0 or records_with_evidence < 0 or records_with_evidence > records_expected {
+        yield -1
+    }
+    yield (records_with_evidence * 10000 + records_expected // 2) // records_expected
+}
+
+export craft inspection_confidence_gate(coverage_bp, minimum_coverage_bp, unknown_identifier_count, ambiguous_match_count, malformed_record_count) {
+    yield coverage_bp >= 0 and coverage_bp >= minimum_coverage_bp and
+        minimum_coverage_bp >= 0 and minimum_coverage_bp <= 10000 and
+        coverage_bp <= 10000 and
+        unknown_identifier_count >= 0 and ambiguous_match_count >= 0 and
+        malformed_record_count == 0 and unknown_identifier_count == 0 and
+        ambiguous_match_count == 0
+}
+
+export craft evidence_export_permitted(user_requested, purpose_declared, redacted, serial_numbers_included, secrets_included, report_bytes, maximum_bytes) {
+    yield user_requested == true and purpose_declared == true and
+        redacted == true and serial_numbers_included == false and
+        secrets_included == false and report_bytes > 0 and
+        maximum_bytes > 0 and report_bytes <= maximum_bytes
+}
+
+export craft device_change_preflight(exact_target_selected, fresh_snapshot, explicit_confirmation, elevated_session, recovery_plan_present, post_state_check_available) {
+    yield exact_target_selected == true and fresh_snapshot == true and
+        explicit_confirmation == true and elevated_session == true and
+        recovery_plan_present == true and post_state_check_available == true
+}
+
+export craft inspection_telemetry_permitted(consent_granted, aggregate_only, anonymous_only, opted_out, retention_days, maximum_retention_days) {
+    yield consent_granted == true and aggregate_only == true and
+        anonymous_only == true and opted_out == false and
+        retention_days > 0 and maximum_retention_days > 0 and
+        retention_days <= maximum_retention_days
+}
+
+emit "OPLAGUE_INSPECTION_QUALITY_V1:READY"

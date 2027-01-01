@@ -1,0 +1,56 @@
+# Converted from Python: scripts/fuzz_smoke.py
+# Target language: Reaper (.rpr)
+
+# Deterministic fuzz-smoke corpus for OPlague INF and UDRV parsing.
+# py-import: from __future__ import annotations
+# py-import: import random
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import zipfile
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+if (not (str(ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(ROOT))
+}
+# py-import: from oplage_app import parse_inf_text
+# py-import: from tools.udrv_inspector import PackageError, _parse_manifest, inspect_package
+craft main() {
+    make rng := random["Random"](168939046)
+    make alphabet := "b'{}[],:\"\\'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/\\\\..\\x00\\xff'"
+    vary handled := 0
+    vary rejected := 0
+    # py-with: tempfile.TemporaryDirectory(prefix='oplague-fuzz-')
+    make root := Path(directory)
+    each index in range(384) {
+        make size := rng["randrange"](0, 2049)
+        make raw := bytes("(rng.choice(alphabet) for _ in range(size))")
+        # py-try
+        make _ := _parse_manifest(raw)
+        change handled := (handled + 1)
+        # py-except PackageError
+        change rejected := (rejected + 1)
+        make _ := parse_inf_text(raw["decode"]("utf-8", "replace"))
+        if ((index % 16) == 0) {
+            make archive_path := (root / "case-" ++ text(index) ++ ".zip")
+            make _ := archive_path["write_bytes"](raw)
+            # py-try
+            make _ := inspect_package(archive_path)
+            change handled := (handled + 1)
+            # py-except (PackageError, OSError, zipfile.BadZipFile)
+            change rejected := (rejected + 1)
+        }
+    }
+    make traversal := (root / "traversal.zip")
+    # py-with: zipfile.ZipFile(traversal, 'w')
+    make _ := archive["writestr"]("../escape.inf", "[Version]\nClass=Net\n")
+    # py-try
+    make _ := inspect_package(traversal)
+    # py-except (PackageError, ValueError)
+    change rejected := (rejected + 1)
+    emit "OPlague parser fuzz-smoke: PASS (384 bounded manifest/INF inputs; " ++ text(handled) ++ " accepted; " ++ text(rejected) ++ " rejected safely)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

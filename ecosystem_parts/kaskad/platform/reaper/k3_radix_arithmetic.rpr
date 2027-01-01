@@ -1,0 +1,310 @@
+# Kaskad K3 radix arithmetic — exact Reaper API port.
+# Radix 1000 is composite. Zero divisibility depth is represented explicitly
+# as {kind: "infinity"} because Reaper language values reject non-finite numbers.
+# Exact distances are numerator/denominator records, never rounded floats.
+
+export make KASKAD_K3_RADIX := 1000
+export make KASKAD_K3_MAX_DEPTH := 1024
+
+export craft k3_require_integer(value, label) {
+    assert(kind(value) == "integer",
+        "K3-E001: " ++ label ++ " must be an integer (booleans are not integers)")
+    yield value
+}
+
+export craft k3_abs(value) {
+    when value < 0 { yield 0 - value }
+    yield value
+}
+
+export craft k3_pow_radix(depth) {
+    make count := k3_require_integer(depth, "depth")
+    assert(count >= 0 and count <= KASKAD_K3_MAX_DEPTH,
+        "K3-E002: depth must be in 0..1024")
+    vary result := 1
+    vary index := 0
+    loop while index < count {
+        change result := result * KASKAD_K3_RADIX
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft k3_parse_group(group, index) {
+    assert(kind(group) == "text" and size(group) >= 1 and size(group) <= 3,
+        "K3-SYN-E001: group must contain one to three decimal digits")
+    assert(group == "0" or group[0] != "0",
+        "K3-SYN-E002: leading zeroes are not canonical")
+    make digits := "0123456789"
+    vary offset := 0
+    loop while offset < size(group) {
+        assert(contains(digits, group[offset]),
+            "K3-SYN-E003: invalid digit in group " ++ text(index))
+        change offset := offset + 1
+    }
+    make value := to_int(group)
+    assert(value >= 0 and value <= 999,
+        "K3-SYN-E004: group is outside 0..999")
+    when index == 0 {
+        assert(value != 0,
+            "K3-SYN-E005: most-significant group must be nonzero")
+    }
+    yield value
+}
+
+export craft k3_parse(word) {
+    assert(kind(word) == "text" and word != "",
+        "K3-SYN-E006: an empty string is not a K3 word")
+    make negative := starts_with(word, "-")
+    make body := word
+    when negative {
+        change body := slice(body, 1, size(body))
+    }
+    assert(body != "",
+        "K3-SYN-E007: a sign must be followed by a K3 word")
+    when body == "0" {
+        assert(not negative,
+            "K3-SYN-E008: negative zero is not canonical; use 0")
+        yield 0
+    }
+    make has_implicit_zero := ends_with(body, "k")
+    make explicit := body
+    when has_implicit_zero {
+        change explicit := slice(body, 0, size(body) - 1)
+    }
+    make groups := split(explicit, "k")
+    assert(size(groups) > 0,
+        "K3-SYN-E009: K3 word must contain at least one group")
+    vary parsed := []
+    vary index := 0
+    each group in groups {
+        make value := k3_parse_group(group, index)
+        change parsed := push(parsed, value)
+        change index := index + 1
+    }
+    when has_implicit_zero {
+        assert(parsed[size(parsed) - 1] != 0,
+            "K3-SYN-E010: terminal k represents exactly one omitted low zero group")
+    }
+    otherwise {
+        assert(parsed[size(parsed) - 1] != 0,
+            "K3-SYN-E011: zero least-significant group must use terminal k")
+    }
+    vary value := 0
+    each group in parsed {
+        change value := value * KASKAD_K3_RADIX + group
+    }
+    when has_implicit_zero {
+        change value := value * KASKAD_K3_RADIX
+    }
+    when negative {
+        change value := 0 - value
+    }
+    yield value
+}
+
+export craft k3_format(value) {
+    k3_require_integer(value, "value")
+    when value == 0 { yield "0" }
+    make negative := value < 0
+    vary magnitude := k3_abs(value)
+    vary groups_low := []
+    loop while magnitude > 0 {
+        make pair := divmod_radix(magnitude)
+        change magnitude := pair[0]
+        change groups_low := push(groups_low, pair[1])
+    }
+    make groups_high := reverse(groups_low)
+    when groups_low[0] == 0 {
+        make explicit_high := take(groups_high, size(groups_high) - 1)
+        make result := join(map(explicit_high, fn(item) { text(item) }), "k") ++ "k"
+        when negative { yield "-" ++ result }
+        yield result
+    }
+    make result := join(map(groups_high, fn(item) { text(item) }), "k")
+    when negative { yield "-" ++ result }
+    yield result
+}
+
+export craft k3_add(left, right) {
+    yield k3_format(k3_parse(left) + k3_parse(right))
+}
+
+export craft k3_subtract(left, right) {
+    yield k3_format(k3_parse(left) - k3_parse(right))
+}
+
+export craft k3_multiply(left, right) {
+    yield k3_format(k3_parse(left) * k3_parse(right))
+}
+
+export craft k3_valuation_1000(value) {
+    make number := k3_abs(k3_require_integer(value, "value"))
+    when number == 0 {
+        yield {"kind": "infinity"}
+    }
+    vary depth := 0
+    loop while remainder(number, KASKAD_K3_RADIX) == 0 {
+        change number := quotient(number, KASKAD_K3_RADIX)
+        change depth := depth + 1
+    }
+    yield {"kind": "finite", "value": depth}
+}
+
+export craft k3_residue(value, depth) {
+    make number := k3_require_integer(value, "value")
+    make positions := k3_require_integer(depth, "depth")
+    assert(positions >= 0 and positions <= KASKAD_K3_MAX_DEPTH,
+        "K3-E002: depth must be in 0..1024")
+    yield remainder(number, k3_pow_radix(positions))
+}
+
+export craft k3_congruent_mod_radix_power(left, right, depth) {
+    yield k3_residue(
+        k3_require_integer(left, "left") - k3_require_integer(right, "right"),
+        depth
+    ) == 0
+}
+
+export craft k3_distance_1000(left, right) {
+    make difference := k3_require_integer(left, "left") - k3_require_integer(right, "right")
+    when difference == 0 {
+        yield {"kind": "rational", "numerator": 0, "denominator": 1}
+    }
+    make valuation := k3_valuation_1000(difference)
+    yield {
+        "kind": "rational",
+        "numerator": 1,
+        "denominator": k3_pow_radix(valuation.value)
+    }
+}
+
+export craft k3_compare(left, right) {
+    make a := k3_parse(left)
+    make b := k3_parse(right)
+    when a < b { yield -1 }
+    when a > b { yield 1 }
+    yield 0
+}
+
+export craft k3_divmod_radix(value) {
+    yield divmod_euclidean(k3_require_integer(value, "value"), KASKAD_K3_RADIX)
+}
+
+export craft k3_low_groups(value, count) {
+    vary number := k3_abs(k3_require_integer(value, "value"))
+    make length := k3_require_integer(count, "count")
+    assert(length >= 0 and length <= KASKAD_K3_MAX_DEPTH,
+        "K3-E003: group count must be in 0..1024")
+    vary groups := []
+    vary index := 0
+    loop while index < length {
+        make pair := divmod_radix(number)
+        change number := pair[0]
+        change groups := push(groups, pair[1])
+        change index := index + 1
+    }
+    yield groups
+}
+
+export craft k3_shift_coefficients(coefficients, positions) {
+    assert(kind(coefficients) == "list",
+        "K3-E004: coefficients must be a list")
+    make shift := k3_require_integer(positions, "positions")
+    assert(shift >= 0 and shift <= KASKAD_K3_MAX_DEPTH,
+        "K3-E005: positions must be in 0..1024")
+    each coefficient in coefficients {
+        k3_require_integer(coefficient, "coefficient")
+    }
+    yield concat(repeat([0], shift), coefficients)
+}
+
+export craft k3_is_unit_mod_radix(value) {
+    make number := k3_require_integer(value, "value")
+    yield remainder(number, 2) != 0 and remainder(number, 5) != 0
+}
+
+export craft k3_gcd(left, right) {
+    vary a := k3_abs(k3_require_integer(left, "left"))
+    vary b := k3_abs(k3_require_integer(right, "right"))
+    loop while b != 0 {
+        make r := remainder(a, b)
+        change a := b
+        change b := r
+    }
+    yield a
+}
+
+export craft k3_modular_inverse_radix_power(value, depth) {
+    make number := k3_require_integer(value, "value")
+    make positions := k3_require_integer(depth, "depth")
+    assert(positions >= 1 and positions <= KASKAD_K3_MAX_DEPTH,
+        "K3-E006: depth must be between 1 and 1024")
+    assert(k3_is_unit_mod_radix(number),
+        "K3-E007: value is not invertible modulo a power of 1000")
+    make modulus := k3_pow_radix(positions)
+    vary old_r := remainder(number, modulus)
+    vary r := modulus
+    vary old_s := 1
+    vary s := 0
+    loop while r != 0 {
+        make qr := divmod_euclidean(old_r, r)
+        make q := qr[0]
+        make next_r := qr[1]
+        change old_r := r
+        change r := next_r
+        make next_s := old_s - q * s
+        change old_s := s
+        change s := next_s
+    }
+    assert(old_r == 1,
+        "K3-E007: value is not invertible modulo a power of 1000")
+    yield remainder(old_s, modulus)
+}
+
+export craft k3_evaluate_coefficients(coefficients) {
+    assert(kind(coefficients) == "list",
+        "K3-E008: coefficients must be a list")
+    vary total := 0
+    vary place := 1
+    each coefficient in coefficients {
+        k3_require_integer(coefficient, "coefficient")
+        change total := total + coefficient * place
+        change place := place * KASKAD_K3_RADIX
+    }
+    yield total
+}
+
+assert(k3_parse("0") == 0 and k3_format(0) == "0",
+    "K3-T001: canonical zero")
+assert(k3_parse("1k") == 1000 and k3_format(1000) == "1k",
+    "K3-T002: terminal zero group")
+assert(k3_parse("1k0k") == 1000000 and k3_format(1000000) == "1k0k",
+    "K3-T003: single implicit least-significant zero")
+assert(k3_parse("-12k") == -12000 and k3_format(-12000) == "-12k",
+    "K3-T004: signed canonical form")
+assert(k3_add("999", "1") == "1k",
+    "K3-T005: carry into radix group")
+assert(k3_subtract("1k", "1") == "999",
+    "K3-T006: borrow from radix group")
+assert(k3_multiply("12", "10") == "120",
+    "K3-T007: multiplication")
+assert(k3_valuation_1000(0) == {"kind": "infinity"},
+    "K3-T008: zero divisibility depth is infinity")
+assert(k3_valuation_1000(12000000) == {"kind": "finite", "value": 1},
+    "K3-T009: finite divisibility depth")
+assert(k3_residue(-1, 2) == 999999,
+    "K3-T010: negative values use Euclidean residue")
+assert(k3_congruent_mod_radix_power(1001, 1, 1),
+    "K3-T011: radix congruence")
+assert(k3_distance_1000(1000, 0) == {
+    "kind": "rational", "numerator": 1, "denominator": 1000
+}, "K3-T012: exact rational distance")
+assert(k3_distance_1000(7, 7) == {
+    "kind": "rational", "numerator": 0, "denominator": 1
+}, "K3-T013: zero distance")
+assert(k3_is_unit_mod_radix(7) and not k3_is_unit_mod_radix(10),
+    "K3-T014: unit modulo composite radix")
+assert(k3_modular_inverse_radix_power(7, 2) == 714286,
+    "K3-T015: exact modular inverse modulo 1000000")
+emit "KASKAD_K3_RADIX_ARITHMETIC_V1:PASS"

@@ -1,0 +1,26 @@
+# Download Center v1: Reaper owns artifact selection; this module authorizes
+# download only, never installation, firmware changes or raw device writes.
+export craft native_download_decision(artifact, device, architecture, published, checksum_verified, signature_verified) {
+    when not published { yield "deny-not-published" }
+    when not checksum_verified { yield "deny-no-checksum" }
+    when artifact == "dak-iso" {
+        when device != "desktop" { yield "deny-device-mismatch" }
+        when architecture != "x86_64" { yield "deny-architecture-mismatch" }
+        yield "allow-download-only"
+    }
+    when artifact == "anthem-apk" {
+        when device != "android" { yield "deny-device-mismatch" }
+        when architecture != "arm64" and architecture != "x86_64" { yield "deny-architecture-mismatch" }
+        when not signature_verified { yield "deny-no-signature" }
+        yield "allow-download-only"
+    }
+    yield "deny-unknown-artifact"
+}
+export craft pwa_decision(browser_available, pwa_published) {
+    when not pwa_published { yield "deny-not-published" }
+    when not browser_available { yield "deny-browser-unavailable" }
+    yield "allow-web-app-only"
+}
+export craft operation_allowed(operation) {
+    yield operation == "catalog" or operation == "download" or operation == "verify"
+}

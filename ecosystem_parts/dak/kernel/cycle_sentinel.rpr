@@ -1,0 +1,121 @@
+# DAK Cycle Sentinel v1.
+# Reaper owns the deterministic policy contract; native enforcement stays in DAK C/Pytyliki.
+# Records are [sequence, logical_tick, subject_id, event_code, impact_permille].
+
+export make CYCLE_SENTINEL_SCHEMA := "dak.cycle-sentinel.v1"
+export make CYCLE_SENTINEL_VERSION := 1
+export make CYCLE_SENTINEL_WINDOW := 64
+export make CYCLE_SENTINEL_MAX_IMPACT := 1000
+export make CYCLE_SENTINEL_REVIEW_THRESHOLD := 2000
+export make CYCLE_SENTINEL_CONTAINMENT_THRESHOLD := 5000
+
+export craft event_code_id(code) {
+    each item in [
+        ["boot", 1],
+        ["observation", 2],
+        ["access-denied", 3],
+        ["replay-detected", 4],
+        ["integrity-failure", 5],
+        ["resource-pressure", 6],
+        ["recovery-verified", 7]
+    ] {
+        when item[0] == code { yield item[1] }
+    }
+    yield nothing
+}
+
+export craft event_weight(code) {
+    when code == "boot" or code == "observation" or code == "recovery-verified" {
+        yield 0
+    }
+    when code == "access-denied" { yield 250 }
+    when code == "replay-detected" { yield 1250 }
+    when code == "integrity-failure" { yield 2500 }
+    when code == "resource-pressure" { yield 750 }
+    yield nothing
+}
+
+export craft valid_integer(value, minimum, maximum) {
+    when kind(value) != "number" or value != value { yield false }
+    when value % 1 != 0 or value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft event_valid(event) {
+    when kind(event) != "list" or size(event) != 5 { yield false }
+    when not valid_integer(event[0], 1, 9007199254740991) { yield false }
+    when not valid_integer(event[1], 0, 9007199254740991) { yield false }
+    when not valid_integer(event[2], 0, 9007199254740991) { yield false }
+    when kind(event[3]) != "text" { yield false }
+    when event_code_id(event[3]) == nothing { yield false }
+    make weight := event_weight(event[3])
+    when weight == nothing { yield false }
+    when not valid_integer(event[4], 0, CYCLE_SENTINEL_MAX_IMPACT) { yield false }
+    when weight == 0 and event[4] != 0 { yield false }
+    when weight > 0 and (event[4] == 0 or event[2] == 0) { yield false }
+    yield true
+}
+
+export craft events_valid(events) {
+    when kind(events) != "list" or size(events) > CYCLE_SENTINEL_WINDOW { yield false }
+    vary previous_sequence := 0
+    vary previous_tick := 0
+    vary index := 0
+    each event in events {
+        when not event_valid(event) { yield false }
+        when index > 0 and event[0] != previous_sequence + 1 { yield false }
+        when index > 0 and event[1] < previous_tick { yield false }
+        change previous_sequence := event[0]
+        change previous_tick := event[1]
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft event_points(event) {
+    when not event_valid(event) { yield nothing }
+    make weight := event_weight(event[3])
+    yield weight * event[4] // 1000
+}
+
+export craft risk_score(events) {
+    when not events_valid(events) { yield nothing }
+    vary total := 0
+    each event in events {
+        change total := total + event_points(event)
+    }
+    yield total
+}
+
+export craft risk_state(score) {
+    when not valid_integer(score, 0, 160000) { yield nothing }
+    when score >= CYCLE_SENTINEL_CONTAINMENT_THRESHOLD { yield "containment-recommended" }
+    when score >= CYCLE_SENTINEL_REVIEW_THRESHOLD { yield "review-required" }
+    yield "watching"
+}
+
+export craft recommendation(events) {
+    when not events_valid(events) { yield [false, 0, "invalid", "deny-invalid-evidence"] }
+    make score := risk_score(events)
+    make state := risk_state(score)
+    when state == nothing { yield [false, 0, "invalid", "deny-invalid-score"] }
+    when state == "containment-recommended" {
+        yield [true, score, state, "recommend-human-reviewed-containment"]
+    }
+    when state == "review-required" {
+        yield [true, score, state, "require-operator-review"]
+    }
+    yield [true, score, state, "continue-observation"]
+}
+
+export craft retention_decision(event_count, archive_capability) {
+    when not valid_integer(event_count, 0, CYCLE_SENTINEL_WINDOW) { yield "deny-invalid-count" }
+    when event_count < CYCLE_SENTINEL_WINDOW { yield "retain-in-bounded-window" }
+    when archive_capability != true { yield "rolling-window-overwrites-oldest-export-not-authorized" }
+    yield "allow-explicit-export-request"
+}
+
+export craft boot_report() {
+    yield [CYCLE_SENTINEL_SCHEMA, CYCLE_SENTINEL_VERSION, CYCLE_SENTINEL_WINDOW,
+        "advisory-only", "no-hidden-sensors", "no-autonomous-enforcement"]
+}

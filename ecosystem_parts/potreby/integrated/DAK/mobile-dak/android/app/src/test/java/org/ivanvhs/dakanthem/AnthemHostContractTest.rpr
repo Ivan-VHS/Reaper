@@ -1,0 +1,11 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/test/java/org/ivanvhs/dakanthem/AnthemHostContractTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+# kt: import org.junit.Assert.*
+# kt: import org.junit.Test
+# kt: class AnthemHostContractTest {
+ # kt: @Test fun contractIdIsVersioned(){assertEquals("dak-anthem.mobile.v1",AnthemHostContract.CONTRACT)}
+ # kt: @Test fun onlyDeclaredCapabilitiesAreAccepted(){assertTrue(AnthemHostContract.validateCapability("system.session.status"));assertFalse(AnthemHostContract.validateCapability("shell.exec"));assertFalse(AnthemHostContract.validateCapability("*"))}
+ # kt: @Test fun repositoryCapabilitiesAreExplicit(){assertTrue(AnthemHostContract.validateCapability("pytyliki.processor.snapshot"));assertTrue(AnthemHostContract.validateCapability("oplague.evidence.inspect"));assertTrue(AnthemHostContract.validateCapability("kaskad.expression.evaluate"))}
+}

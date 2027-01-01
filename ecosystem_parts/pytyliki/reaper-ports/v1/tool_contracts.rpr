@@ -1,0 +1,19 @@
+# Portable tool contracts; filesystem/process/network access remains host-mediated.
+export craft tool_input_valid(argument_count, maximum_arguments, input_bytes, maximum_bytes) {
+    when argument_count < 0 or maximum_arguments < 1 or input_bytes < 0 or maximum_bytes < 1 { yield false }
+    yield argument_count <= maximum_arguments and input_bytes <= maximum_bytes
+}
+export craft tool_effect_allowed(effect, capability_granted, confirmation_received) {
+    when effect == "read" or effect == "inspect" or effect == "format" or effect == "calculate" { yield true }
+    when capability_granted != true { yield false }
+    when effect == "write" or effect == "install" or effect == "delete" or effect == "process" or effect == "network" {
+        yield confirmation_received == true
+    }
+    yield false
+}
+export craft diagnostic_result_valid(exit_code, bounded, evidence_present) {
+    yield exit_code >= 0 and bounded == true and evidence_present == true
+}
+export craft path_scope_valid(is_relative, traversal_free, allowed_root_match) {
+    yield is_relative == true and traversal_free == true and allowed_root_match == true
+}

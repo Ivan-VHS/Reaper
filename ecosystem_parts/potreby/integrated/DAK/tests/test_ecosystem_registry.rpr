@@ -1,0 +1,25 @@
+# Converted from Python: integrated/DAK/tests/test_ecosystem_registry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.validate_ecosystem import REGISTRY, validate_registry
+# class EcosystemRegistryTests(unittest.TestCase)
+craft EcosystemRegistryTests__test_registry_is_valid(self) {
+    make _ := self["assertEqual"](validate_registry(), [])
+}
+
+craft EcosystemRegistryTests__test_specialist_roles_are_not_mixed(self) {
+    make data := json["loads"](REGISTRY["read_text"]("utf-8"))
+    make roles := "{item['id']: item['role'] for item in data['projects']}"
+    make _ := self["assertEqual"](roles["pytyliki"], "processor_analysis")
+    make _ := self["assertEqual"](roles["reaper"], "language_toolchain")
+    make _ := self["assertEqual"](roles["oplague"], "driver_inspection")
+    make _ := self["assertEqual"](roles["ventusample"], "offline_audio")
+    make _ := self["assertEqual"](roles["beelzebul"], "security_gate")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

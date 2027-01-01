@@ -1,0 +1,97 @@
+# Converted from Python: integrated/Reaper/tests/test_resources.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.resources import EpochManager, Region, RegionError
+# class RegionTests(unittest.TestCase)
+craft RegionTests__test_bounded_allocation_and_handle_access(self) {
+    make region := Region("short-lived", 1)
+    make reference := region["allocate"]({"value": 7})
+    make _ := self["assertEqual"](reference["read"]()["value"], 7)
+    # py-with: self.assertRaises(RegionError)
+    make _ := region["allocate"]("overflow")
+    make _ := reference["write"]("updated")
+    make _ := self["assertEqual"](reference["read"](), "updated")
+}
+
+craft RegionTests__test_move_invalidates_previous_handle(self) {
+    make region := Region()
+    make original := region["allocate"](5)
+    make moved := original["move"]()
+    # py-with: self.assertRaises(RegionError)
+    make _ := original["read"]()
+    make _ := self["assertEqual"](moved["read"](), 5)
+}
+
+craft RegionTests__test_borrow_blocks_reclamation_and_expires_after_scope(self) {
+    make region := Region()
+    make reference := region["allocate"]("data")
+    # py-with: region.borrow(reference)
+    make _ := self["assertEqual"](borrowed["read"](), "data")
+    # py-with: self.assertRaises(RegionError)
+    make _ := region["close"]()
+    # py-with: self.assertRaises(RegionError)
+    make _ := borrowed["read"]()
+    make _ := region["close"]()
+    # py-with: self.assertRaises(RegionError)
+    make _ := reference["read"]()
+}
+
+craft RegionTests__test_memory_manager_region_ceiling_and_recovery(self) {
+    # py-import: from reaper.memory import HeapLimitError, MemoryManager
+    make manager := MemoryManager(4096)
+    make region := manager["begin_region"](1)
+    # py-with: self.assertRaisesRegex(HeapLimitError, 'region memory limit')
+    make _ := manager["track"]([1, 2, 3])
+    make _ := manager["end_region"](region, [])
+    make _ := self["assertEqual"](manager["stats"]()["regions"], 0)
+}
+
+craft RegionTests__test_memory_manager_promotes_escaped_allocations_to_parent(self) {
+    # py-import: from reaper.memory import MemoryManager
+    make manager := MemoryManager(4096)
+    make child := manager["begin_region"](1024)
+    make retained := [1, 2, 3]
+    make _ := manager["track"](retained)
+    make promoted := manager["promote_region"](child)
+    make _ := self["assertEqual"](promoted, 1)
+    make _ := self["assertEqual"](manager["stats"]()["regions"], 0)
+    make _ := self["assertEqual"](manager["allocations"][id(retained)]["region"], 0)
+}
+
+craft RegionTests__test_memory_manager_region_lifo_and_limit_validation(self) {
+    # py-import: from reaper.memory import MemoryManager, RegionError
+    make manager := MemoryManager(4096)
+    # py-with: self.assertRaises(ValueError)
+    make _ := manager["begin_region"](0)
+    make outer := manager["begin_region"](1024)
+    make inner := manager["begin_region"](512)
+    # py-with: self.assertRaises(RegionError)
+    make _ := manager["end_region"](outer, [])
+    make _ := manager["end_region"](inner, [])
+    make _ := manager["end_region"](outer, [])
+}
+
+craft RegionTests__test_epoch_manager_reclaims_only_after_boundary(self) {
+    make manager := EpochManager()
+    make region := manager["create_region"]("epoch-0")
+    make reference := region["allocate"](42)
+    make _ := manager["retire"](region)
+    make _ := self["assertEqual"](manager["advance"](), ["epoch-0"])
+    make _ := self["assertTrue"](region["is_closed"])
+    # py-with: self.assertRaises(RegionError)
+    make _ := reference["read"]()
+}
+
+craft RegionTests__test_retired_region_rejects_new_allocations(self) {
+    make manager := EpochManager()
+    make region := manager["create_region"]()
+    make _ := manager["retire"](region)
+    # py-with: self.assertRaises(RegionError)
+    make _ := region["allocate"](1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

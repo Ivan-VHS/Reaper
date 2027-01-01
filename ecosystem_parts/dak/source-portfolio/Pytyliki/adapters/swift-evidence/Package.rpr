@@ -1,0 +1,19 @@
+# Converted from Swift: source-portfolio/Pytyliki/adapters/swift-evidence/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 5.9
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "PytylikiPlatformEvidence",
+    # swift: platforms: [.macOS(.v13)],
+    # swift: products: [
+        # swift: .library(name: "PlatformEvidence", targets: ["PlatformEvidence"]),
+        # swift: .executable(name: "pytyliki-evidence", targets: ["EvidenceCLI"])
+    # swift: ],
+    # swift: targets: [
+        # swift: .target(name: "PlatformEvidence"),
+        # swift: .executableTarget(name: "EvidenceCLI", dependencies: ["PlatformEvidence"]),
+        # swift: .testTarget(name: "PlatformEvidenceTests", dependencies: ["PlatformEvidence"])
+    # swift: ]
+# swift: )

@@ -1,0 +1,36 @@
+import "driver_evidence.rpr" as audit
+
+make host := {"hardware_id": "PCI\\VEN_1234&DEV_5678", "os_build_family": "win-11-24h2"}
+make valid_package := {
+    "package_id": "vendor.display.1",
+    "sha256": "sha256:fixture",
+    "signature_status": "valid",
+    "catalog_match": true,
+    "hardware_ids": ["PCI\\VEN_1234&DEV_5678"],
+    "supported_os": ["win-11-24h2"]
+}
+make good := audit["inspect_package"](valid_package, host)
+assert(good["status"] == "evidence_matches_declared_host", "matching package evidence accepted")
+
+make unsigned := {
+    "package_id": "vendor.display.1",
+    "sha256": "sha256:fixture",
+    "signature_status": "missing",
+    "catalog_match": true,
+    "hardware_ids": ["PCI\\\\VEN_1234&DEV_5678"],
+    "supported_os": ["win-11-24h2"]
+}
+make bad := audit["inspect_package"](unsigned, host)
+assert(bad["status"] == "review_required", "missing signature fails closed")
+assert(bad["operation"] == "read_only", "inspection never mutates Driver Store")
+
+make drift := audit["compare_driver_inventory"](
+    [["vendor.display.1", "1.0"], ["vendor.audio.1", "2.0"]],
+    [["vendor.display.1", "1.0"], ["unknown.package", "9.0"]]
+)
+assert(size(drift["missing_declared_packages"]) == 1, "missing package detected")
+assert(size(drift["unexpected_packages"]) == 1, "unexpected package detected")
+assert(drift["automatic_remediation"] == false, "drift report does not remediate")
+
+make blocked := audit["prepare_change_review"](bad, "device-01", false)
+assert(blocked[0] == "blocked", "bad evidence blocks device change review")

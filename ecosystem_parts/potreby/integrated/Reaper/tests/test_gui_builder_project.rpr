@@ -1,0 +1,311 @@
+# Converted from Python: integrated/Reaper/tests/test_gui_builder_project.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.gui_builder_project import COMPONENT_NAMES, GuiBuilderProjectError, ProjectHistory, generate_app_source, load_project, new_project, save_project, resolve_project_layout, validate_project
+craft add_panel(project, node_id, parent_id) {
+    make node := {"id": node_id, "parent_id": parent_id, "component": "panel", "layout": "absolute", "frame": {"x": 20, "y": 24, "width": 300, "height": 220}, "min_width": 80, "min_height": 60, "max_width": 1000000, "max_height": 1000000, "gap": 8, "grid_columns": 0, "dock_edge": "none", "visible": true, "enabled": true, "text": "Workspace", "on_click": "", "event_message": ""}
+    make _ := project["nodes"]["append"](node)
+    yield node
+}
+
+craft add_button(project, node_id, parent_id) {
+    make node := {"id": node_id, "parent_id": parent_id, "component": "button", "layout": "absolute", "frame": {"x": 18, "y": 28, "width": 140, "height": 40}, "min_width": 80, "min_height": 28, "max_width": 1000000, "max_height": 1000000, "gap": 0, "grid_columns": 0, "dock_edge": "none", "visible": true, "enabled": true, "text": "Launch \"RGUI\"", "on_click": "show-message", "event_message": "Привет, RGUI!"}
+    make _ := project["nodes"]["append"](node)
+    yield node
+}
+
+# class GuiBuilderProjectTests(unittest.TestCase)
+craft GuiBuilderProjectTests__test_component_catalogue_matches_native_builder_size(self) {
+    make _ := self["assertEqual"](len(COMPONENT_NAMES), 122)
+    make _ := self["assertIn"]("button", COMPONENT_NAMES)
+    make _ := self["assertIn"]("desktop_shell", COMPONENT_NAMES)
+    make _ := self["assertIn"]("security_dashboard", COMPONENT_NAMES)
+}
+
+craft GuiBuilderProjectTests__test_new_document_is_valid_and_versioned(self) {
+    make project := new_project("New Window", 900, 620)
+    make _ := self["assertEqual"](project["schema"], "reaper.gui-builder.v1")
+    make _ := self["assertEqual"](project["root_id"], 1)
+    make _ := self["assertEqual"](project["nodes"][0]["component"], "application_window")
+    make _ := self["assertEqual"](project["viewport"], {"width": 900, "height": 620})
+    make _ := self["assertEqual"](validate_project(project), project)
+}
+
+craft GuiBuilderProjectTests__test_save_and_load_round_trip(self) {
+    make project := new_project("Inspector fixture")
+    make _ := add_panel(project)
+    make _ := add_button(project)
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "fixture.rgui.json")
+    make _ := save_project(project, path)
+    make loaded := load_project(path)
+    make _ := self["assertEqual"](loaded, project)
+}
+
+craft GuiBuilderProjectTests__test_duplicate_json_properties_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "duplicate.rgui.json")
+    make _ := path["write_text"]("{\"schema\":\"reaper.gui-builder.v1\",\"schema\":\"other\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'duplicate JSON property')
+    make _ := load_project(path)
+}
+
+craft GuiBuilderProjectTests__test_unknown_component_and_duplicate_id_are_rejected(self) {
+    make project := new_project()
+    make bad := copy["deepcopy"](project)
+    # py-assign: bad['nodes'][0]['component'] = 'mystery_widget'
+    vary _tmp_assign := "mystery_widget"
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'component catalogue')
+    make _ := validate_project(bad)
+    make _ := add_panel(project)
+    make duplicate := copy["deepcopy"](project["nodes"][1])
+    make _ := project["nodes"]["append"](duplicate)
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'duplicate component id')
+    make _ := validate_project(project)
+}
+
+craft GuiBuilderProjectTests__test_parent_cycles_and_non_container_parents_are_rejected(self) {
+    vary project := new_project()
+    make _ := add_panel(project, 2, 1)
+    make _ := add_panel(project, 3, 2)
+    # py-assign: project['nodes'][1]['parent_id'] = 3
+    vary _tmp_assign := 3
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'cycle')
+    make _ := validate_project(project)
+    change project := new_project()
+    make _ := add_button(project, 2, 1)
+    make _ := add_button(project, 3, 2)
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'non-container parent')
+    make _ := validate_project(project)
+}
+
+craft GuiBuilderProjectTests__test_references_and_root_invariants_are_checked(self) {
+    vary project := new_project()
+    make _ := add_panel(project)
+    # py-assign: project['nodes'][1]['parent_id'] = 99
+    vary _tmp_assign := 99
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'missing parent')
+    make _ := validate_project(project)
+    change project := new_project()
+    # py-assign: project['nodes'][0]['parent_id'] = 8
+    change _tmp_assign := 8
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'root container')
+    make _ := validate_project(project)
+}
+
+craft GuiBuilderProjectTests__test_size_bounds_and_layout_modes_are_checked(self) {
+    vary project := new_project()
+    make _ := add_panel(project)
+    # py-assign: project['nodes'][1]['min_width'] = 500
+    vary _tmp_assign := 500
+    # py-assign: project['nodes'][1]['max_width'] = 100
+    change _tmp_assign := 100
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'inverted')
+    make _ := validate_project(project)
+    change project := new_project()
+    # py-assign: project['nodes'][0]['layout'] = 'magic'
+    change _tmp_assign := "magic"
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'layout')
+    make _ := validate_project(project)
+}
+
+craft GuiBuilderProjectTests__test_event_bindings_are_allowlisted_and_component_scoped(self) {
+    make project := new_project()
+    make _ := add_panel(project)
+    make button := add_button(project)
+    make _ := self["assertEqual"](validate_project(project), project)
+    vary bad := copy["deepcopy"](project)
+    # py-assign: bad['nodes'][2]['on_click'] = 'run-shell-command'
+    vary _tmp_assign := "run-shell-command"
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'allowed action')
+    make _ := validate_project(bad)
+    change bad := copy["deepcopy"](project)
+    # py-assign: bad['nodes'][1]['on_click'] = 'show-message'
+    change _tmp_assign := "show-message"
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'does not support click')
+    make _ := validate_project(bad)
+    change bad := copy["deepcopy"](project)
+    # py-assign: bad['nodes'][2]['event_message'] = 'x' * 513
+    change _tmp_assign := ("x" * 513)
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'event_message')
+    make _ := validate_project(bad)
+}
+
+craft GuiBuilderProjectTests__test_absolute_layout_resolves_nested_coordinates(self) {
+    make project := new_project()
+    make _ := add_panel(project)
+    make _ := add_button(project)
+    make frames := resolve_project_layout(project)
+    make _ := self["assertEqual"](frames[2], [20.0, 24.0, 300.0, 220.0])
+    make _ := self["assertEqual"](frames[3], [38.0, 52.0, 140.0, 40.0])
+}
+
+craft GuiBuilderProjectTests__test_horizontal_and_vertical_flex_layouts(self) {
+    vary project := new_project("Flex", 800, 400)
+    # py-assign: project['nodes'][0]['layout'] = 'horizontal'
+    vary _tmp_assign := "horizontal"
+    # py-assign: project['nodes'][0]['gap'] = 10
+    change _tmp_assign := 10
+    vary first := add_button(project, 2, 1)
+    vary second := add_button(project, 3, 1)
+    # py-assign: second['frame']['width'] = 0
+    change _tmp_assign := 0
+    vary frames := resolve_project_layout(project)
+    make _ := self["assertEqual"](frames[2][0], 0.0)
+    make _ := self["assertEqual"](frames[2][2], 140.0)
+    make _ := self["assertEqual"](frames[3][0], 150.0)
+    make _ := self["assertEqual"](frames[3][2], 650.0)
+    change project := new_project("Vertical", 400, 500)
+    # py-assign: project['nodes'][0]['layout'] = 'vertical'
+    change _tmp_assign := "vertical"
+    # py-assign: project['nodes'][0]['gap'] = 8
+    change _tmp_assign := 8
+    change first := add_button(project, 2, 1)
+    change second := add_button(project, 3, 1)
+    # py-assign: second['frame']['height'] = 0
+    change _tmp_assign := 0
+    change frames := resolve_project_layout(project)
+    make _ := self["assertEqual"](frames[2][3], 40.0)
+    make _ := self["assertEqual"](frames[3][1], 48.0)
+    make _ := self["assertEqual"](frames[3][3], 452.0)
+}
+
+craft GuiBuilderProjectTests__test_grid_and_flow_layouts(self) {
+    vary project := new_project("Grid", 500, 360)
+    # py-assign: project['nodes'][0]['layout'] = 'grid'
+    vary _tmp_assign := "grid"
+    # py-assign: project['nodes'][0]['grid_columns'] = 2
+    change _tmp_assign := 2
+    # py-assign: project['nodes'][0]['gap'] = 10
+    change _tmp_assign := 10
+    each node_id in range(2, 6) {
+        vary button := add_button(project, node_id, 1)
+        # py-assign: button['frame']['width'] = 0
+        change _tmp_assign := 0
+        # py-assign: button['frame']['height'] = 0
+        change _tmp_assign := 0
+    }
+    vary frames := resolve_project_layout(project)
+    make _ := self["assertEqual"](frames[2], [0.0, 0.0, 245.0, 175.0])
+    make _ := self["assertEqual"](frames[3][0], 255.0)
+    make _ := self["assertEqual"](frames[4][1], 185.0)
+    change project := new_project("Flow", 520, 260)
+    # py-assign: project['nodes'][0]['layout'] = 'flow'
+    change _tmp_assign := "flow"
+    # py-assign: project['nodes'][0]['gap'] = 10
+    change _tmp_assign := 10
+    each node_id in range(2, 6) {
+        vary button := add_button(project, node_id, 1)
+        # py-assign: button['frame']['width'] = 0
+        change _tmp_assign := 0
+        # py-assign: button['frame']['height'] = 0
+        change _tmp_assign := 0
+    }
+    change frames := resolve_project_layout(project)
+    make _ := self["assertGreater"](frames[3][0], frames[2][0])
+    make _ := self["assertGreater"](frames[5][1], frames[2][1])
+}
+
+craft GuiBuilderProjectTests__test_dock_layout_and_size_constraints(self) {
+    make project := new_project("Dock", 500, 300)
+    # py-assign: project['nodes'][0]['layout'] = 'dock'
+    vary _tmp_assign := "dock"
+    # py-assign: project['nodes'][0]['gap'] = 10
+    change _tmp_assign := 10
+    make left := add_button(project, 2, 1)
+    # py-assign: left['dock_edge'] = 'left'
+    change _tmp_assign := "left"
+    # py-assign: left['frame']['width'] = 100
+    change _tmp_assign := 100
+    make fill := add_panel(project, 3, 1)
+    # py-assign: fill['dock_edge'] = 'fill'
+    change _tmp_assign := "fill"
+    make frames := resolve_project_layout(project)
+    make _ := self["assertEqual"](frames[2], [0.0, 0.0, 100.0, 300.0])
+    make _ := self["assertEqual"](frames[3], [110.0, 0.0, 390.0, 300.0])
+    # py-assign: fill['min_width'] = 500
+    change _tmp_assign := 500
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'dock width')
+    make _ := resolve_project_layout(project)
+}
+
+craft GuiBuilderProjectTests__test_theme_tokens_are_validated(self) {
+    make project := new_project()
+    # py-assign: project['theme']['accent'] = '#12GG56'
+    vary _tmp_assign := "#12GG56"
+    # py-with: self.assertRaisesRegex(GuiBuilderProjectError, 'theme.accent')
+    make _ := validate_project(project)
+}
+
+craft GuiBuilderProjectTests__test_undo_redo_and_branching_history(self) {
+    make project := new_project()
+    make history := ProjectHistory(project, 2)
+    make first := history["snapshot"]()
+    make _ := history["record"]()
+    make changed := copy["deepcopy"](first)
+    # py-assign: changed['metadata']['title'] = 'Changed'
+    vary _tmp_assign := "Changed"
+    make _ := history["replace"](changed, false)
+    make _ := self["assertTrue"](history["can_undo"])
+    make _ := self["assertEqual"](history["undo"]()["metadata"]["title"], "Untitled Reaper Application")
+    make _ := self["assertTrue"](history["can_redo"])
+    make _ := self["assertEqual"](history["redo"]()["metadata"]["title"], "Changed")
+    make _ := history["record"]()
+    make changed_again := history["snapshot"]()
+    # py-assign: changed_again['metadata']['title'] = 'Third state'
+    change _tmp_assign := "Third state"
+    make _ := history["replace"](changed_again, false)
+    make _ := history["record"]()
+    make final := history["snapshot"]()
+    # py-assign: final['metadata']['title'] = 'Fourth state'
+    change _tmp_assign := "Fourth state"
+    make _ := history["replace"](final, false)
+    make _ := self["assertTrue"](history["can_undo"])
+    make _ := self["assertLessEqual"](len(history["_undo"]), 2)
+    make _ := history["undo"]()
+    make _ := history["record"]()
+    make replacement := history["snapshot"]()
+    # py-assign: replacement['metadata']['title'] = 'New branch'
+    change _tmp_assign := "New branch"
+    make _ := history["replace"](replacement, false)
+    make _ := self["assertFalse"](history["can_redo"])
+}
+
+craft GuiBuilderProjectTests__test_native_c_generator_is_deterministic_and_escapes_user_text(self) {
+    make project := new_project("RGUI \"Demo\"")
+    make _ := add_panel(project)
+    make _ := add_button(project)
+    make first := generate_app_source(project)
+    make second := generate_app_source(project)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertIn"]("int WINAPI WinMain", first)
+    make _ := self["assertIn"]("rgui_win32_run(&document, &options)", first)
+    make _ := self["assertIn"]("RGUI_COMPONENT_BUTTON", first)
+    make _ := self["assertIn"]("node.flags = 3u", first)
+    make _ := self["assertIn"]("RGUI_DOCK_NONE", first)
+    make _ := self["assertIn"]("Launch \\\"RGUI\\\"", first)
+    make _ := self["assertIn"]("\\320\\237", first)
+    make _ := self["assertNotIn"]("system(", first)
+    make _ := self["assertNotIn"]("node.visible", first)
+    make _ := self["assertNotIn"]("node.enabled", first)
+}
+
+craft GuiBuilderProjectTests__test_schema_is_parseable_and_carries_theme_and_events(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make schema := json["loads"](((root / "schemas") / "reaper.gui-builder.v1.schema.json")["read_text"]("utf-8"))
+    make _ := self["assertIn"]("theme", schema["properties"])
+    make node_properties := schema["$defs"]["node"]["properties"]
+    make _ := self["assertIn"]("on_click", node_properties)
+    make _ := self["assertIn"]("event_message", node_properties)
+    make _ := self["assertIn"]("text", node_properties)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

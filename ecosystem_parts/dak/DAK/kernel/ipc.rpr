@@ -1,0 +1,73 @@
+# Bounded FIFO channel contract.
+# A full queue never grows implicitly: it reports backpressure.
+
+export craft send(queue, capacity, value) {
+    when capacity <= 0 {
+        yield ["invalid", queue]
+    }
+    when size(queue) >= capacity {
+        yield ["backpressure", queue]
+    }
+    yield ["sent", push(queue, value)]
+}
+
+export craft receive(queue) {
+    when size(queue) == 0 {
+        yield ["empty", queue, nothing]
+    }
+
+    vary remaining := []
+    each index in range(1, size(queue)) {
+        change remaining := push(remaining, queue[index])
+    }
+    yield ["received", remaining, queue[0]]
+}
+
+# Signal/APC-style asynchronous notification admission.
+# Delivery is queued by the trusted scheduler/IPC backend after this decision.
+export craft notification_decision(sender_pid, target_pid, signal_code, target_state, payload_bytes, may_signal) {
+    when sender_pid <= 0 or target_pid <= 0 or signal_code < 1 or signal_code > 64 { yield "deny-invalid-notification" }
+    when payload_bytes < 0 or payload_bytes > 4096 { yield "deny-payload-limit" }
+    when target_state != "running" and target_state != "ready" and target_state != "blocked" { yield "deny-target-state" }
+    when signal_code > 31 and not may_signal { yield "deny-reserved-signal" }
+    when sender_pid != target_pid and not may_signal { yield "deny-signal-capability" }
+    yield "enqueue-notification-policy-only"
+}
+
+
+# Bounded message admission before the native queue takes ownership.
+# Message: [sender_pid, target_pid, sequence, kind, payload_bytes, transfer_id].
+export craft message_admission(message, queue_items, queue_bytes,
+                               item_limit, byte_limit) {
+    when size(message) != 6 {
+        yield "deny-invalid-message-shape"
+    }
+    when message[0] <= 0 or message[1] <= 0 or message[2] <= 0 {
+        yield "deny-invalid-message-identity"
+    }
+    when message[3] == "" or message[5] == "" {
+        yield "deny-invalid-message-kind-or-transfer"
+    }
+    when message[4] < 0 or message[4] > 4096 {
+        yield "deny-message-size"
+    }
+    when queue_items < 0 or queue_bytes < 0 or
+         item_limit <= 0 or byte_limit <= 0 {
+        yield "deny-invalid-queue-budget"
+    }
+    when queue_items >= item_limit {
+        yield "deny-queue-backpressure"
+    }
+    when queue_bytes > byte_limit or message[4] > byte_limit - queue_bytes {
+        yield "deny-queue-byte-budget"
+    }
+    yield "admit-bounded-message-policy-only"
+}
+
+export craft transfer_transition_valid(current, next) {
+    when current == "sender-owned" and next == "queued" { yield true }
+    when current == "queued" and next == "receiver-owned" { yield true }
+    when current == "receiver-owned" and next == "released" { yield true }
+    when current == "sender-owned" and next == "released" { yield true }
+    yield false
+}

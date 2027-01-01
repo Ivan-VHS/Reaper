@@ -1,0 +1,43 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_ecosystem_cloud_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ADAPTER := json["loads"](((ROOT / "federation") / "ecosystem-cloud-adapter.v1.json")["read_text"]("utf-8"))
+# class EcosystemCloudAdapterContractTests(unittest.TestCase)
+craft EcosystemCloudAdapterContractTests__test_contract_identity_and_read_only_boundary(self) {
+    make _ := self["assertEqual"](ADAPTER["schema"], "ivan-vhs.ecosystem-cloud-adapter.v1")
+    make _ := self["assertEqual"](ADAPTER["version"], 1)
+    make _ := self["assertEqual"](ADAPTER["project"], "oplague")
+    make _ := self["assertEqual"](ADAPTER["project_key"], "oplague")
+    make _ := self["assertEqual"](ADAPTER["shared_contract"], "ivan-vhs.ecosystem-cloud.v1")
+    make _ := self["assertEqual"](ADAPTER["status"], "contract-only")
+    make _ := self["assertEqual"](ADAPTER["security"]["inspection_mode"], "read-only-local-first")
+    make _ := self["assertFalse"](ADAPTER["security"]["automatic_upload"])
+    make _ := self["assertFalse"](ADAPTER["compatibility"]["driver_install_or_execution"])
+}
+
+craft EcosystemCloudAdapterContractTests__test_cloud_and_payload_execution_are_disabled_by_default(self) {
+    make runtime := ADAPTER["runtime"]
+    make _ := self["assertEqual"](runtime["default_network_mode"], "disabled")
+    make _ := self["assertTrue"](runtime["user_opt_in_required"])
+    make _ := self["assertFalse"](runtime["core_requires_network"])
+    make _ := self["assertEqual"](runtime["supabase_transport"], "not-implemented")
+    make _ := self["assertEqual"](ADAPTER["security"]["payload_execution"], "never")
+}
+
+craft EcosystemCloudAdapterContractTests__test_driver_payloads_and_raw_identifiers_are_forbidden(self) {
+    make denied := set(ADAPTER["denylist"])
+    each value in ["driver-binaries", "inf-payloads", "raw-device-identifiers", "serial-numbers", "raw-usb-descriptors", "private-signing-material", "access-tokens", "service-role-keys"] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertIn"](value, denied)
+    }
+    make _ := self["assertEqual"](ADAPTER["security"]["hash_semantics"], "integrity-reference-only-not-authorship-proof")
+    make _ := self["assertTrue"](ADAPTER["synchronization"]["upload_requires_user_action"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

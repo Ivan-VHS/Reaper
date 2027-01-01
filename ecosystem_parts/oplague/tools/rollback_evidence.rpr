@@ -1,0 +1,139 @@
+# Converted from Python: tools/rollback_evidence.py
+# Target language: Reaper (.rpr)
+
+# Read-only evidence that the packages in a device snapshot are archived.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: import sys
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from tools.federation import _read_json, _validated_snapshot
+make ROLLBACK_SCHEMA := "oplage.rollback-evidence.v1"
+make MAX_PACKAGE_FILES := 256
+make MAX_PACKAGE_BYTES := (((2 * 1024) * 1024) * 1024)
+make HASH_CHUNK_BYTES := (1024 * 1024)
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+craft _canonical(value) {
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+}
+
+craft _file_digest(path_value) {
+    if (not isinstance(path_value, [str, os["PathLike"]])) {
+        # py-stmt: raise TypeError('package archive paths must be text or path-like values')
+    }
+    make path := Path(path_value)["expanduser"]()
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError(f'symbolic link package archive paths are not allowed: {path.name}')
+    }
+    make flags := bin_op("BitOr", bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_BINARY", 0)), getattr(os, "O_NOFOLLOW", 0))
+    # py-try
+    make descriptor := os["open"](path, flags)
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot open package archive file {path.name}: {error}') from error
+    # py-try
+    make before := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](before["st_mode"])) {
+        # py-stmt: raise ValueError(f'package archive entry must be a regular file: {path.name}')
+    }
+    if ((before["st_size"] <= 0) or (before["st_size"] > MAX_PACKAGE_BYTES)) {
+        # py-stmt: raise ValueError(f'package archive file size is outside the supported range: {path.name}')
+    }
+    make digest := hashlib["sha256"]()
+    vary total := 0
+    # py-with: os.fdopen(descriptor, 'rb', closefd=False)
+    while stream["read"](HASH_CHUNK_BYTES) {
+        change total := (total + len(chunk))
+        if (total > MAX_PACKAGE_BYTES) {
+            # py-stmt: raise ValueError(f'package archive file exceeds the size limit: {path.name}')
+        }
+        make _ := digest["update"](chunk)
+    }
+    make after := os["fstat"](descriptor)
+    make before_state := [before["st_dev"], before["st_ino"], before["st_size"], before["st_mtime_ns"], before["st_ctime_ns"]]
+    make after_state := [after["st_dev"], after["st_ino"], after["st_size"], after["st_mtime_ns"], after["st_ctime_ns"]]
+    if ((before_state != after_state) or (total != before["st_size"])) {
+        # py-stmt: raise ValueError(f'package archive file changed while it was being inspected: {path.name}')
+    }
+    if ((len(path["name"]) > 255) or any("(ord(char) < 32 or ord(char) == 127 for char in path.name)")) {
+        # py-stmt: raise ValueError('package archive filename is not safe to report')
+    }
+    yield [digest["hexdigest"](), path["name"], total]
+    # py-finally
+    make _ := os["close"](descriptor)
+}
+
+craft build_rollback_evidence(snapshot, package_paths) {
+    # Compare archived package bytes with exact hashes in a prior snapshot.
+    #
+    #     The function only reads the snapshot and package files. It never stages,
+    #     extracts, installs, removes or restores a driver.
+    #
+    make _ := _validated_snapshot(snapshot, "snapshot")
+    if ((not isinstance(package_paths, [list, tuple])) or (len(package_paths) > MAX_PACKAGE_FILES)) {
+        # py-stmt: raise ValueError(f'package_paths must contain at most {MAX_PACKAGE_FILES} files')
+    }
+    make archived_by_digest := {}
+    make seen_names := set()
+    each path in package_paths {
+        # py-assign: digest, name, size = _file_digest(path)
+        vary _tmp_assign := _file_digest(path)
+        make digest := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make size := _tmp_assign[2]
+        if (name in seen_names) {
+            # py-stmt: raise ValueError(f'duplicate package archive filename: {name}')
+        }
+        make _ := seen_names["add"](name)
+        make _ := archived_by_digest["setdefault"](digest, {"file_name": name, "sha256": digest, "size_bytes": size})
+    }
+    make package_evidence := []
+    each _item in enumerate(snapshot["packages"]) {
+        vary package_id := (package["get"]("package_id") or package["get"]("file_name") or "package-" ++ text(index))
+        if ((not isinstance(package_id, str)) or (not package_id["strip"]()) or (len(package_id) > 256)) {
+            # py-stmt: raise ValueError(f'snapshot.packages[{index}].package_id is invalid')
+        }
+        change package_id := package_id["strip"]()
+        make expected := package["get"]("package_sha256")
+        if ((not isinstance(expected, str)) or (_SHA256["fullmatch"](expected) == nothing)) {
+            make _ := package_evidence["append"]({"package_id": package_id, "expected_sha256": nothing, "archive_file": nothing, "status": "baseline_hash_missing"})
+            continue
+        }
+        make archived := archived_by_digest["get"](expected)
+        make _ := package_evidence["append"]({"package_id": package_id, "expected_sha256": expected, "archive_file": archived, "status": pick(archived, "verified", "not_archived")})
+    }
+    make all_verified := (bool(package_evidence) and all("(item['status'] == 'verified' for item in package_evidence)"))
+    make report := {"schema": ROLLBACK_SCHEMA, "mode": "read_only", "baseline_snapshot_sha256": snapshot["snapshot_sha256"], "rollback_ready": all_verified, "rollback_executed": false, "install_attempted": false, "system_modified": false, "archive_file_count": len(package_paths), "baseline_package_count": len(package_evidence), "verified_package_count": sum("(item['status'] == 'verified' for item in package_evidence)"), "packages": package_evidence, "semantics": "Package bytes were hashed and compared with the baseline snapshot. This report does not prove device compatibility, signature trust, restore-point availability or successful rollback execution."}
+    # py-assign: report['evidence_sha256'] = hashlib.sha256(_canonical(report)).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](_canonical(report))["hexdigest"]()
+    yield report
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Verify that prior driver package bytes are available for a later rollback")
+    make _ := parser["add_argument"]("--snapshot", true, "previous read-only device snapshot JSON")
+    make _ := parser["add_argument"]("--package", "append", [], "archived package file; repeat per file")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    make snapshot := _read_json(args["snapshot"])
+    make report := build_rollback_evidence(snapshot, args["package"])
+    # py-except (OSError, TypeError, ValueError)
+    emit "rollback evidence: " ++ text(error)
+    yield 2
+    make rendered := json["dumps"](report, false, true, 2, false)
+    emit rendered
+    yield pick(report["rollback_ready"], 0, 3)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

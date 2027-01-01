@@ -1,0 +1,25 @@
+# Replay dump provenance envelope. The host performs actual file IO.
+import "potreby_replay.rpr" as replay
+
+export craft build_stamp(project_version, source_commit) {
+    assert((project_version :: size()) > 0 and (project_version :: size()) <= 32,
+           "project version must be a bounded non-empty string")
+    assert((source_commit :: size()) == 40 or (source_commit :: size()) == 64,
+           "source commit must be a 40-character SHA-1 or 64-character SHA-256 identifier")
+    yield ["potreby.build-stamp.v1", project_version, source_commit, 60]
+}
+
+export craft dump_envelope(header, frames, stamp) {
+    assert(replay["replay_header_valid"](header), "replay header is invalid")
+    assert((stamp :: size()) == 4 and stamp[0] == "potreby.build-stamp.v1",
+           "build provenance stamp is invalid")
+    assert(stamp[3] == header[1], "build stamp and replay tick rate must match")
+    assert((frames :: size()) > 0, "replay dump must contain at least one frame")
+    vary expected_tick := 1
+    each frame in frames {
+        assert((frame :: size()) == 4, "replay frame must retain the v1 four-field layout")
+        assert(frame[0] == expected_tick, "replay dump frames must be contiguous and ordered")
+        change expected_tick := expected_tick + 1
+    }
+    yield ["potreby.replay-dump.v1", stamp, header, frames]
+}

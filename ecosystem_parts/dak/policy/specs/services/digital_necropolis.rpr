@@ -1,0 +1,125 @@
+# Digital Necropolis supervised service policy v1.
+# This module does not spawn, schedule or supervise a native process.
+
+import "init.rpr" as init
+import "supervisor.rpr" as supervisor
+import "dispatch.rpr" as dispatch
+
+export craft service_identity() {
+    yield ["dak.digital-necropolis", "Digital Necropolis", "internal_system_service", "Reaper"]
+}
+
+# Runtime dependencies:
+# [storage_provider, crypto_provider, capability_broker, ipc_transport,
+#  native_shell_renderer, persistent_journal].
+export craft dependencies_ready(dependencies) {
+    when kind(dependencies) != "list" or size(dependencies) != 6 {
+        yield false
+    }
+    each ready in dependencies {
+        when kind(ready) != "boolean" or ready != true {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Service unit: [name, enabled, dependency_state, active, failed, retries, retry_limit, deadline_ms].
+export craft unit_valid(unit) {
+    when kind(unit) != "list" or size(unit) != 8 {
+        yield false
+    }
+    when unit[0] != "dak.digital-necropolis" or kind(unit[1]) != "boolean" or
+        kind(unit[2]) != "boolean" or kind(unit[3]) != "boolean" or
+        kind(unit[4]) != "boolean" {
+        yield false
+    }
+    when kind(unit[5]) != "number" or kind(unit[6]) != "number" or
+        unit[5] < 0 or unit[6] < 0 or unit[5] > unit[6] {
+        yield false
+    }
+    yield kind(unit[7]) == "number" and unit[7] > 0 and unit[7] <= 300000
+}
+
+export craft start_decision(unit) {
+    when not unit_valid(unit) {
+        yield "deny-invalid-service-unit"
+    }
+    yield init["start_decision"](
+        unit[1], unit[2], unit[3], unit[4]
+    )
+}
+
+export craft restart_decision(unit, exit_code) {
+    when not unit_valid(unit) or kind(exit_code) != "number" {
+        yield ["invalid", unit[5]]
+    }
+    yield supervisor["decide"](exit_code, unit[5], unit[6])
+}
+
+export craft activation_gate(
+    process_model_ready, supervisor_ready, ipc_authenticated,
+    kernel_capabilities_enforced, storage_provider_ready,
+    crypto_provider_ready, renderer_ready, persistent_journal_ready,
+    reference_and_vm_tests_passed
+) {
+    when not process_model_ready {
+        yield "blocked-process-model"
+    }
+    when not supervisor_ready {
+        yield "blocked-service-supervisor"
+    }
+    when not ipc_authenticated {
+        yield "blocked-authenticated-ipc"
+    }
+    when not kernel_capabilities_enforced {
+        yield "blocked-kernel-capabilities"
+    }
+    when not storage_provider_ready or not persistent_journal_ready {
+        yield "blocked-durable-storage-provider"
+    }
+    when not crypto_provider_ready {
+        yield "blocked-cryptographic-provider"
+    }
+    when not renderer_ready {
+        yield "blocked-native-shell-renderer"
+    }
+    when not reference_and_vm_tests_passed {
+        yield "blocked-conformance-evidence"
+    }
+    yield "eligible-for-separate-implementation-review"
+}
+
+export craft worker_admission(active_workers, requested_workers) {
+    yield dispatch["worker_admission"](active_workers, 8, requested_workers)
+}
+
+export craft job_submit(queue, job) {
+    when not dispatch["job_valid"](job, 65536) {
+        yield ["invalid-job", queue]
+    }
+    yield dispatch["submit"](queue, 64, job, 65536)
+}
+
+export craft job_cancel(job) {
+    when not dispatch["job_valid"](job, 65536) {
+        yield "deny-invalid-job"
+    }
+    yield dispatch["cancellation_action"](job[5])
+}
+
+export craft service_status(unit, dependencies) {
+    when not unit_valid(unit) or kind(dependencies) != "list" {
+        yield ["invalid", "unknown"]
+    }
+    when not dependencies_ready(dependencies) {
+        yield ["blocked", "native-provider-or-shell-missing"]
+    }
+    when unit[3] {
+        yield ["active", "host-supervisor-confirmed"]
+    }
+    when unit[4] {
+        yield ["failed", "manual-review-required"]
+    }
+    yield ["stopped", "ready-for-host-supervisor"]
+}

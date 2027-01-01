@@ -1,0 +1,98 @@
+# Converted from Python: integrated/Reaper/reaper/debugger.py
+# Target language: Reaper (.rpr)
+
+# Statement-boundary debugger hooks shared by Reaper Studio and the VM.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# class DebuggerStopped(Exception)
+# Raised when a user stops a paused debug session.
+# class DebugSnapshot
+# py-ann: filename: str
+# py-ann: line: int
+# py-ann: column: int
+# py-ann: call_stack: list[str]
+# py-ann: variables: dict[str, Any]
+craft _visible_variables(environment) {
+    make result := {}
+    make chain := []
+    vary current := environment
+    while (current != nothing) {
+        make _ := chain["append"](current)
+        change current := getattr(current, "parent", nothing)
+    }
+    each scope in reversed(chain) {
+        each _item in getattr(scope, "values", {})["items"]() {
+            # py-assign: result[name] = getattr(binding, 'value', binding)
+            vary _tmp_assign := getattr(binding, "value", binding)
+        }
+    }
+    yield dict(sorted(result["items"]()))
+}
+
+# class RuntimeDebugger
+craft RuntimeDebugger____init__(self, breakpoints, pause_hook) {
+    # py-assign: self.breakpoints = set(breakpoints or ())
+    vary _tmp_assign := set((breakpoints or []))
+    # py-assign: self.pause_hook = pause_hook
+    change _tmp_assign := pause_hook
+    # py-assign: self.step_mode = False
+    change _tmp_assign := false
+    # py-assign: self.stop_requested = False
+    change _tmp_assign := false
+    # py-assign: self.paused = False
+    change _tmp_assign := false
+    # py-ann: self.last_snapshot: DebugSnapshot | None = None
+}
+
+craft RuntimeDebugger__add_breakpoint(self, line) {
+    if (line < 1) {
+        # py-stmt: raise ValueError('breakpoint line must be positive')
+    }
+    make _ := self["breakpoints"]["add"](line)
+}
+
+craft RuntimeDebugger__remove_breakpoint(self, line) {
+    make _ := self["breakpoints"]["discard"](line)
+}
+
+craft RuntimeDebugger__before_statement(self, token, environment, call_stack, filename) {
+    if self["stop_requested"] {
+        # py-stmt: raise DebuggerStopped()
+    }
+    if ((not (token["line"] in self["breakpoints"])) and (not self["step_mode"])) {
+        yield nothing
+    }
+    make snapshot := DebugSnapshot(filename, token["line"], token["column"], list(call_stack), _visible_variables(environment))
+    # py-assign: self.last_snapshot = snapshot
+    vary _tmp_assign := snapshot
+    # py-assign: self.paused = True
+    change _tmp_assign := true
+    # py-assign: self.step_mode = False
+    change _tmp_assign := false
+    # py-try
+    if (self["pause_hook"] != nothing) {
+        make _ := self["pause_hook"](snapshot)
+    }
+    # py-finally
+    # py-assign: self.paused = False
+    change _tmp_assign := false
+    if self["stop_requested"] {
+        # py-stmt: raise DebuggerStopped()
+    }
+}
+
+craft RuntimeDebugger__continue_execution(self) {
+    # py-assign: self.step_mode = False
+    vary _tmp_assign := false
+}
+
+craft RuntimeDebugger__step(self) {
+    # py-assign: self.step_mode = True
+    vary _tmp_assign := true
+}
+
+craft RuntimeDebugger__stop(self) {
+    # py-assign: self.stop_requested = True
+    vary _tmp_assign := true
+}

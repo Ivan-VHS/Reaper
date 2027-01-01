@@ -1,0 +1,34 @@
+# Converted from Python: integrated/Reaper/reaper/compiler_cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line entry point for the portable Reaper compiler front end.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from .compile_session import compile_session
+# py-import: from .errors import ReaperError
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaperc", "Compile Reaper source into verified portable Quarry IR.")
+    make _ := parser["add_argument"]("source", "path to a .rpr source file")
+    make _ := parser["add_argument"]("--optimize", "store_true", "fold safe literal expressions")
+    make _ := parser["add_argument"]("--allow-type-errors", "store_true", "emit IR with diagnostics instead of rejecting type errors")
+    make args := parser["parse_args"](argv)
+    make path := Path(args["source"])
+    # py-try
+    make source := path["read_text"]("utf-8")
+    make session := compile_session(source, str(path), (not args["allow_type_errors"]), args["optimize"])
+    emit json["dumps"](session["as_dict"](), false, true, 2)
+    yield 0
+    # py-except (OSError, UnicodeError)
+    emit "reaperc: cannot read " ++ text(path) ++ ": " ++ text(error)
+    yield 2
+    # py-except (ReaperError, ValueError)
+    emit "reaperc: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

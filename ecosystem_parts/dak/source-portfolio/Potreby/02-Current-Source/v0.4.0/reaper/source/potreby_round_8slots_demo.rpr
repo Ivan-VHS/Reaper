@@ -1,0 +1,19 @@
+# Deterministic eight-slot Potreby round demonstration.
+import "potreby_round_8slots.rpr" as round8
+
+make p1 := round8["make_fighter_body"](1, 100, 350.0, 20.0, 24.0, 40.0)
+make p2 := round8["make_fighter_body"](2, 100, 650.0, 20.0, 24.0, 40.0)
+make draft := round8["make_round_state"](p1, p2, 2.0)
+
+make p1_slots := [0, 1, 2, 0, 1, 2, 0, 1]
+make p2_slots := [2, 0, 1, 2, 0, 1, 2, 0]
+vary round := round8["start_round"](draft, p1_slots, p2_slots)
+vary ticks := 0
+
+loop while round[1] != "RoundEnd" and ticks < 1800 {
+    change round := round8["step_round"](round, 1.0 / 60.0)
+    change ticks := ticks + 1
+}
+
+emit "POTREBY_ROUND_8SLOTS_DEMO"
+emit [round[1], round[8], round[5][1], round[6][1], round[7], ticks]

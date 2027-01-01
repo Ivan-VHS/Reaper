@@ -1,0 +1,135 @@
+# DIND timeline editing primitives.
+# All ranges are half-open: [start_frame, end_frame).
+import "dind_core.rpr" as core
+
+export make DIND_TIMELINE_SCHEMA := "dind.timeline-edit.v1"
+
+export craft dind_clip_move(state, clip_id, new_start) {
+    when not core["dind_state_valid"](state) { yield ["ERR", "project state is invalid"] }
+    make clip := core["dind_find_record"](state[6], clip_id)
+    when clip == nothing { yield ["ERR", "clip does not exist"] }
+    when not core["dind_integer_valid"](new_start, 0, core["DIND_MAX_FRAME"] - clip[6]) {
+        yield ["ERR", "new clip start is outside the supported frame range"]
+    }
+    make updated := [
+        clip[0], clip[1], clip[2], clip[3], clip[4],
+        new_start, clip[6], clip[7], clip[8]
+    ]
+    make clips := core["dind_replace_record"](state[6], clip_id, updated)
+    make next_state := core["dind_next_state"](
+        state, state[3], state[4], state[5], clips, state[7],
+        state[8], state[9], state[10], state[11],
+        "clip_moved", "clip", clip_id, text(clip[5]) ++ "->" ++ text(new_start)
+    )
+    when not core["dind_state_valid"](next_state) { yield ["ERR", "move produced invalid project state"] }
+    yield ["OK", next_state]
+}
+
+export craft dind_clip_trim_left(state, clip_id, new_start) {
+    when not core["dind_state_valid"](state) { yield ["ERR", "project state is invalid"] }
+    make clip := core["dind_find_record"](state[6], clip_id)
+    when clip == nothing { yield ["ERR", "clip does not exist"] }
+    make old_end := clip[5] + clip[6]
+    when not core["dind_integer_valid"](new_start, clip[5] + 1, old_end - 1) {
+        yield ["ERR", "left trim must leave at least one frame"]
+    }
+    make delta := new_start - clip[5]
+    make updated := [
+        clip[0], clip[1], clip[2], clip[3], clip[4],
+        new_start, clip[6] - delta, clip[7] + delta, clip[8]
+    ]
+    make clips := core["dind_replace_record"](state[6], clip_id, updated)
+    make next_state := core["dind_next_state"](
+        state, state[3], state[4], state[5], clips, state[7],
+        state[8], state[9], state[10], state[11],
+        "clip_trimmed_left", "clip", clip_id, text(delta)
+    )
+    when not core["dind_state_valid"](next_state) { yield ["ERR", "left trim produced invalid project state"] }
+    yield ["OK", next_state]
+}
+
+export craft dind_clip_trim_right(state, clip_id, new_end) {
+    when not core["dind_state_valid"](state) { yield ["ERR", "project state is invalid"] }
+    make clip := core["dind_find_record"](state[6], clip_id)
+    when clip == nothing { yield ["ERR", "clip does not exist"] }
+    make old_end := clip[5] + clip[6]
+    when not core["dind_integer_valid"](new_end, clip[5] + 1, old_end - 1) {
+        yield ["ERR", "right trim must leave at least one frame"]
+    }
+    make updated := [
+        clip[0], clip[1], clip[2], clip[3], clip[4],
+        clip[5], new_end - clip[5], clip[7], clip[8]
+    ]
+    make clips := core["dind_replace_record"](state[6], clip_id, updated)
+    make next_state := core["dind_next_state"](
+        state, state[3], state[4], state[5], clips, state[7],
+        state[8], state[9], state[10], state[11],
+        "clip_trimmed_right", "clip", clip_id, text(old_end - new_end)
+    )
+    when not core["dind_state_valid"](next_state) { yield ["ERR", "right trim produced invalid project state"] }
+    yield ["OK", next_state]
+}
+
+export craft dind_clip_split(state, clip_id, split_frame, left_id, right_id) {
+    when not core["dind_state_valid"](state) { yield ["ERR", "project state is invalid"] }
+    make clip := core["dind_find_record"](state[6], clip_id)
+    when clip == nothing { yield ["ERR", "clip does not exist"] }
+    when not core["dind_text_valid"](left_id, 96) or not core["dind_text_valid"](right_id, 96) {
+        yield ["ERR", "new clip ids must be non-empty"]
+    }
+    when left_id == right_id or core["dind_id_exists"](state, left_id) or core["dind_id_exists"](state, right_id) {
+        yield ["ERR", "new clip ids must be unique and unused"]
+    }
+    make clip_end := clip[5] + clip[6]
+    when not core["dind_integer_valid"](split_frame, clip[5] + 1, clip_end - 1) {
+        yield ["ERR", "split point must be inside the clip"]
+    }
+    make left_duration := split_frame - clip[5]
+    make right_duration := clip_end - split_frame
+    make left_clip := [
+        core["DIND_CLIP_SCHEMA"], left_id, clip[2], clip[3], clip[4],
+        clip[5], left_duration, clip[7], clip[8]
+    ]
+    make right_clip := [
+        core["DIND_CLIP_SCHEMA"], right_id, clip[2], clip[3], clip[4],
+        split_frame, right_duration, clip[7] + left_duration, clip[8]
+    ]
+    vary clips := []
+    each current in state[6] {
+        when current[1] == clip_id {
+            change clips := push(clips, left_clip)
+            change clips := push(clips, right_clip)
+        } otherwise {
+            change clips := push(clips, current)
+        }
+    }
+    make next_state := core["dind_next_state"](
+        state, state[3], state[4], state[5], clips, state[7],
+        state[8], state[9], state[10], state[11],
+        "clip_split", "clip", clip_id, left_id ++ "+" ++ right_id
+    )
+    when not core["dind_state_valid"](next_state) { yield ["ERR", "split produced invalid project state"] }
+    yield ["OK", next_state]
+}
+
+export craft dind_clip_remove(state, clip_id) {
+    when not core["dind_state_valid"](state) { yield ["ERR", "project state is invalid"] }
+    make clip := core["dind_find_record"](state[6], clip_id)
+    when clip == nothing { yield ["ERR", "clip does not exist"] }
+    vary clips := []
+    each current in state[6] {
+        when current[1] != clip_id { change clips := push(clips, current) }
+    }
+    make next_state := core["dind_next_state"](
+        state, state[3], state[4], state[5], clips, state[7],
+        state[8], state[9], state[10], state[11],
+        "clip_removed", "clip", clip_id, "removed_without_ripple"
+    )
+    when not core["dind_state_valid"](next_state) { yield ["ERR", "remove produced invalid project state"] }
+    yield ["OK", next_state]
+}
+
+export craft dind_timeline_range(clip) {
+    when not core["dind_clip_valid"](clip) { yield ["ERR", "clip descriptor is invalid"] }
+    yield ["OK", [clip[5], clip[5] + clip[6]]]
+}

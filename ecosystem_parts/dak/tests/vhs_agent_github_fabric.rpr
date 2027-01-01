@@ -1,0 +1,9 @@
+# DAK / Duck OS ChatGPT-GitHub policy conformance.
+import "../integrations/chatgpt_github_fabric.rpr" as fabric
+assert(fabric["cghf_module_known"]("boot_contract_auditor"), "boot review exists")
+assert(fabric["cghf_module_known"]("kernel_boundary_reviewer"), "kernel review exists")
+assert(fabric["cghf_action_allowed"]("read.repository"), "repository inspection is allowed")
+assert(not fabric["cghf_action_allowed"]("write.firmware"), "firmware modification is denied")
+assert(not fabric["cghf_action_allowed"]("write.mmio"), "MMIO writes are denied")
+assert(not fabric["cghf_action_allowed"]("change.host_services"), "host service changes are denied")
+emit "CHATGPT_GITHUB_FABRIC_DAK:PASS"

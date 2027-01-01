@@ -1,0 +1,27 @@
+# Vertical Wardrobe Studio — DAK-owned reference policy.
+# Browser preview handles rendering; these predicates define future service policy.
+export craft layer_role_valid(role) {
+    yield role == "base" or role == "mid" or role == "shell" or role == "bottom"
+}
+export craft vertical_build_valid(roles) {
+    when size(roles) == 0 or size(roles) > 12 { yield false }
+    vary base_count := 0
+    vary mid_count := 0
+    vary shell_count := 0
+    each role in roles {
+        when not layer_role_valid(role) { yield false }
+        when role == "base" { change base_count := base_count + 1 }
+        when role == "mid" { change mid_count := mid_count + 1 }
+        when role == "shell" { change shell_count := shell_count + 1 }
+    }
+    yield base_count <= 1 and mid_count <= 2 and shell_count <= 1
+}
+export craft graphic_profile_valid(print_count, stripe_system_count) {
+    yield print_count <= 1 and stripe_system_count <= 1
+}
+export craft photo_import_admission(format, byte_size, width, height) {
+    when format != "image/jpeg" and format != "image/png" and format != "image/webp" { yield "reject-format" }
+    when byte_size <= 0 or byte_size > 20971520 { yield "reject-size" }
+    when width < 480 or height < 600 or width > 8192 or height > 8192 { yield "reject-dimensions" }
+    yield "admit-local-preview-only"
+}

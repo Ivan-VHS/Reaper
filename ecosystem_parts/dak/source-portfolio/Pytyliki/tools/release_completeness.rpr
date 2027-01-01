@@ -1,0 +1,412 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/release_completeness.py
+# Target language: Reaper (.rpr)
+
+# Release-readiness audit for Pytyliki.
+#
+# The audit is read-only: it never edits project files, invokes a shell, downloads
+# dependencies, or guesses that a configured tool is installed. It emits stable
+# findings so local development and CI can apply the same release gate.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import sys
+# py-try
+# py-import: import tomllib
+# py-except ModuleNotFoundError
+make tomllib := nothing
+# py-import: from collections import Counter
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Sequence
+make SCHEMA := "pytyliki.release-readiness.v1"
+make DEFAULT_IGNORES := [".git", ".venv", "venv", "__pycache__", "build", "dist", "vendor", "node_modules", ".pytest_cache", ".mypy_cache", ".ruff_cache"]
+make REQUIRED_FILES := ["README.md", "LICENSE", "CMakeLists.txt", "pyproject.toml"]
+make EXPECTED_LOCALES := ["README.ru.md", "README.uk.md", "README.zh-CN.md"]
+make SOURCE_SUFFIXES := [".c", ".h", ".cpp", ".hpp", ".cc", ".py", ".mjs", ".js", ".rpr"]
+make MAX_TEXT_BYTES := ((2 * 1024) * 1024)
+# class Finding
+# py-ann: code: str
+# py-ann: severity: str
+# py-ann: path: str
+# py-ann: message: str
+# py-ann: remediation: str
+craft Finding__as_dict(self) {
+    yield asdict(self)
+}
+
+# class AuditOptions
+# py-ann: root: Path
+make strict := false
+make max_files := 25000
+make max_text_bytes := MAX_TEXT_BYTES
+make include_hidden := true
+# class ReleaseAuditor
+# Collect deterministic repository findings without mutating the tree.
+craft ReleaseAuditor____init__(self, options) {
+    # py-assign: self.options = options
+    vary _tmp_assign := options
+    # py-assign: self.root = options.root.resolve()
+    change _tmp_assign := options["root"]["resolve"]()
+    # py-ann: self.findings: list[Finding] = []
+    # py-ann: self.files: list[Path] = []
+    # py-ann: self.directories: set[Path] = set()
+}
+
+craft ReleaseAuditor__add(self, code, severity, path, message, remediation) {
+    # py-try
+    vary relative := Path(path)["resolve"]()["relative_to"](self["root"])["as_posix"]()
+    # py-except (ValueError, OSError)
+    change relative := str(path)
+    make _ := self["findings"]["append"](Finding(code, severity, relative, message, remediation))
+}
+
+craft ReleaseAuditor__inventory(self) {
+    if ((not self["root"]["exists"]()) or (not self["root"]["is_dir"]())) {
+        make _ := self["add"]("PYT-REL-0001", "error", ".", "Repository root is not a directory.", "Pass --root with the checked-out repository directory.")
+        yield nothing
+    }
+    vary count := 0
+    each _item in os["walk"](self["root"], true, false) {
+        make base := Path(current)
+        make kept := []
+        each name in sorted(dirs) {
+            if (name in DEFAULT_IGNORES) {
+                continue
+            }
+            if (name["startswith"](".") and (not self["options"]["include_hidden"])) {
+                continue
+            }
+            vary candidate := (base / name)
+            if candidate["is_symlink"]() {
+                make _ := self["add"]("PYT-REL-0002", "warning", candidate, "Directory symlink is not traversed.", "Keep repository-owned source trees as ordinary directories.")
+                continue
+            }
+            make _ := kept["append"](name)
+            make _ := self["directories"]["add"](candidate)
+        }
+        # py-assign: dirs[:] = kept
+        vary _tmp_assign := kept
+        each name in sorted(names) {
+            vary candidate := (base / name)
+            if candidate["is_symlink"]() {
+                # py-try
+                make target := candidate["resolve"](true)
+                make _ := target["relative_to"](self["root"])
+                # py-except (OSError, ValueError)
+                make _ := self["add"]("PYT-REL-0003", "error", candidate, "File symlink is broken or escapes the repository.", "Remove the link or point it to a repository-owned target.")
+                continue
+            }
+            if candidate["is_file"]() {
+                make _ := self["files"]["append"](candidate)
+                change count := (count + 1)
+                if (count > self["options"]["max_files"]) {
+                    make _ := self["add"]("PYT-REL-0004", "error", ".", "Inventory exceeded the " ++ text(self["options"]["max_files"]) ++ " file safety limit.", "Raise --max-files deliberately after reviewing repository size.")
+                    yield nothing
+                }
+            }
+        }
+    }
+    make _ := self["files"]["sort"]("lambda item: item.relative_to(self.root).as_posix()")
+}
+
+craft ReleaseAuditor__read_text(self, path) {
+    # py-try
+    if (path["stat"]()["st_size"] > self["options"]["max_text_bytes"]) {
+        make _ := self["add"]("PYT-REL-0010", "warning", path, "Text check skipped because the file exceeds the configured size limit.", "Inspect this large file separately or raise --max-text-bytes.")
+        yield nothing
+    }
+    yield path["read_text"]("utf-8")
+    # py-except UnicodeDecodeError
+    make _ := self["add"]("PYT-REL-0011", "warning", path, "File is not valid UTF-8 text.", "Declare a binary format or normalize source and documentation to UTF-8.")
+    # py-except OSError
+    make _ := self["add"]("PYT-REL-0012", "error", path, "File could not be read: " ++ text(exc) ++ ".", "Check permissions and ensure the working tree is complete.")
+    yield nothing
+}
+
+craft ReleaseAuditor__check_required_files(self) {
+    each name in REQUIRED_FILES {
+        if (not (self["root"] / name)["is_file"]()) {
+            make _ := self["add"]("PYT-REL-0100", "error", name, "Required project file is missing.", "Restore the canonical project file or update the release contract.")
+        }
+    }
+    each name in EXPECTED_LOCALES {
+        if (not (self["root"] / name)["is_file"]()) {
+            make _ := self["add"]("PYT-REL-0101", "warning", name, "Expected localized README is missing.", "Add a localized overview or document why this locale is not shipped.")
+        }
+    }
+}
+
+craft ReleaseAuditor__check_json_files(self) {
+    each path in self["files"] {
+        if (path["suffix"]["lower"]() != ".json") {
+            continue
+        }
+        make text := self["read_text"](path)
+        if (text == nothing) {
+            continue
+        }
+        # py-try
+        make _ := json["loads"](text)
+        # py-except json.JSONDecodeError
+        make _ := self["add"]("PYT-REL-0200", "error", path, "Invalid JSON at line " ++ text(exc["lineno"]) ++ ", column " ++ text(exc["colno"]) ++ ": " ++ text(exc["msg"]) ++ ".", "Fix the JSON syntax and preserve the schema version.")
+    }
+}
+
+craft ReleaseAuditor__check_toml_manifests(self) {
+    each name in ["pyproject.toml", "Cargo.toml", "package.json"] {
+        make path := (self["root"] / name)
+        if (not path["exists"]()) {
+            continue
+        }
+        make text := self["read_text"](path)
+        if (text == nothing) {
+            continue
+        }
+        # py-try
+        if name["endswith"](".toml") {
+            make parser := tomllib
+            if (parser == nothing) {
+                # py-try
+                # py-import: import tomli as parser
+                # py-except ModuleNotFoundError
+                make _ := self["add"]("PYT-REL-0211", "info", path, "TOML syntax check skipped because tomllib/tomli is unavailable.", "Run the audit with Python 3.11+ or install tomli on Python 3.10.")
+                continue
+            }
+            make _ := parser["loads"](text)
+        } else {
+            make _ := json["loads"](text)
+        }
+        # py-except Exception
+        make _ := self["add"]("PYT-REL-0210", "error", path, "Manifest cannot be parsed: " ++ text(exc) ++ ".", "Correct the manifest before publishing an artifact.")
+    }
+}
+
+# @staticmethod
+craft ReleaseAuditor___strip_cmake_comments(text) {
+    make output := []
+    vary in_quote := false
+    vary escaped := false
+    each line in text["splitlines"]() {
+        make buffer := []
+        each char in line {
+            if escaped {
+                make _ := buffer["append"](char)
+                change escaped := false
+                continue
+            }
+            if ((char == "\\") and in_quote) {
+                make _ := buffer["append"](char)
+                change escaped := true
+                continue
+            }
+            if (char == "\"") {
+                change in_quote := (not in_quote)
+                make _ := buffer["append"](char)
+                continue
+            }
+            if ((char == "#") and (not in_quote)) {
+                break
+            }
+            make _ := buffer["append"](char)
+        }
+        make _ := output["append"](""["join"](buffer))
+    }
+    yield "\n"["join"](output)
+}
+
+craft ReleaseAuditor__check_cmake(self) {
+    each path in "(p for p in self.files if p.name == 'CMakeLists.txt')" {
+        make text := self["read_text"](path)
+        if (text == nothing) {
+            continue
+        }
+        make cleaned := self["_strip_cmake_comments"](text)
+        vary depth := 0
+        vary in_quote := false
+        vary escaped := false
+        each char in cleaned {
+            if escaped {
+                change escaped := false
+            } else {
+                if ((char == "\\") and in_quote) {
+                    change escaped := true
+                } else {
+                    if (char == "\"") {
+                        change in_quote := (not in_quote)
+                    } else {
+                        if ((not in_quote) and (char == "(")) {
+                            change depth := (depth + 1)
+                        } else {
+                            if ((not in_quote) and (char == ")")) {
+                                change depth := (depth - 1)
+                                if (depth < 0) {
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if ((depth != 0) or in_quote) {
+            make _ := self["add"]("PYT-REL-0220", "error", path, "CMake parentheses or quoted strings are unbalanced.", "Repair the CMake command structure and run cmake -S . -B build.")
+        }
+    }
+}
+
+craft ReleaseAuditor__check_workflows(self) {
+    make workflow_dir := ((self["root"] / ".github") / "workflows")
+    if (not workflow_dir["is_dir"]()) {
+        make _ := self["add"]("PYT-REL-0300", "error", ".github/workflows", "No GitHub Actions workflow directory exists.", "Add CI that builds the native targets and runs repository tests.")
+        yield nothing
+    }
+    make workflows := (sorted(workflow_dir["glob"]("*.yml")) + sorted(workflow_dir["glob"]("*.yaml")))
+    if (not workflows) {
+        make _ := self["add"]("PYT-REL-0301", "error", workflow_dir, "Workflow directory contains no YAML workflows.", "Add at least one pull-request and push validation workflow.")
+    }
+    each path in workflows {
+        make text := self["read_text"](path)
+        if (text == nothing) {
+            continue
+        }
+        if (not re["search"]("(?m)^\\s*on\\s*:", text)) {
+            make _ := self["add"]("PYT-REL-0302", "warning", path, "Workflow has no recognizable event declaration.", "Declare push and pull_request triggers explicitly.")
+        }
+        if (not re["search"]("(?m)^\\s*jobs\\s*:", text)) {
+            make _ := self["add"]("PYT-REL-0303", "error", path, "Workflow has no jobs block.", "Define jobs with pinned or deliberately maintained actions.")
+        }
+        if re["search"]("uses:\\s*[^\\s@]+@main\\b", text) {
+            make _ := self["add"]("PYT-REL-0304", "warning", path, "An action is referenced through a moving main branch.", "Pin actions to a reviewed release tag or immutable commit SHA.")
+        }
+    }
+}
+
+craft ReleaseAuditor__check_source_hygiene(self) {
+    each path in self["files"] {
+        make relative := path["relative_to"](self["root"])["as_posix"]()
+        if (not (path["suffix"]["lower"]() in SOURCE_SUFFIXES)) {
+            continue
+        }
+        make text := self["read_text"](path)
+        if (text == nothing) {
+            continue
+        }
+        if (" " in text) {
+            make _ := self["add"]("PYT-REL-0400", "error", path, "Source-like file contains a NUL byte.", "Restore the intended text source or declare a binary asset.")
+        }
+        if (text and (not text["endswith"]("\n"))) {
+            make _ := self["add"]("PYT-REL-0401", "warning", path, "Text source has no final newline.", "Add a final LF newline to keep diffs and formatters predictable.")
+        }
+        if re["search"]("\\b(TODO|FIXME|XXX)\\b", text, re["IGNORECASE"]) {
+            make _ := self["add"]("PYT-REL-0402", "info", path, "Unresolved work marker is present.", "Convert the marker into an issue or record its acceptance criteria.")
+        }
+        if (relative["startswith"]("src/") and (path["suffix"]["lower"]() in [".c", ".h"])) {
+            if (("strcpy(" in text) or ("sprintf(" in text)) {
+                make _ := self["add"]("PYT-REL-0403", "warning", path, "Unbounded string-copy/format routine appears in C source.", "Use bounded operations and validate the destination capacity.")
+            }
+        }
+    }
+}
+
+craft ReleaseAuditor__check_test_inventory(self) {
+    make test_files := "[p for p in self.files if p.suffix.lower() in {'.py', '.c', '.cpp', '.mjs', '.js', '.rpr'} and any((part in {'tests', 'test', 'conformance'} for part in p.relative_to(self.root).parts))]"
+    if (not test_files) {
+        make _ := self["add"]("PYT-REL-0500", "error", "tests", "No recognizable test or conformance source was found.", "Add executable regression tests for the critical public contracts.")
+    }
+    make source_count := sum("(1 for p in self.files if p.suffix.lower() in SOURCE_SUFFIXES and p.relative_to(self.root).parts[0] in {'src', 'modules'})")
+    if (source_count and (not test_files)) {
+        make _ := self["add"]("PYT-REL-0501", "error", "tests", "Runtime sources exist without a test inventory.", "Pair each critical subsystem with direct and failure-path tests.")
+    }
+}
+
+craft ReleaseAuditor__check_readme_and_security(self) {
+    make readme := (self["root"] / "README.md")
+    if readme["is_file"]() {
+        make text := (self["read_text"](readme) or "")
+        if (len(text["strip"]()) < 300) {
+            make _ := self["add"]("PYT-REL-0600", "warning", readme, "README is too short to establish installation and verification steps.", "Document supported targets, build commands, tests, and known limitations.")
+        }
+        each _item in [["cmake -S", "native configuration"], ["ctest", "native test execution"]] {
+            if (not (marker in text["lower"]())) {
+                make _ := self["add"]("PYT-REL-0601", "info", readme, "README does not mention " ++ text(explanation) ++ ".", "Add a reproducible example containing " ++ text(marker) ++ ".")
+            }
+        }
+    }
+    if (not (self["root"] / "SECURITY.md")["is_file"]()) {
+        make _ := self["add"]("PYT-REL-0602", "warning", "SECURITY.md", "Security reporting guidance is missing.", "Publish a private vulnerability reporting route and supported-version policy.")
+    }
+}
+
+craft ReleaseAuditor__check_toolchain(self) {
+    if (not shutil["which"]("cmake")) {
+        make _ := self["add"]("PYT-REL-0700", "warning", "environment", "CMake is not installed in the current audit environment.", "Run the build gate in a runner that provides CMake.")
+    }
+    if (not (shutil["which"]("clang") or shutil["which"]("gcc") or shutil["which"]("cc"))) {
+        make _ := self["add"]("PYT-REL-0701", "warning", "environment", "No C compiler is installed in the current audit environment.", "Run native build checks on a supported C toolchain.")
+    }
+    if ((self["root"] / "pyproject.toml")["exists"]() and (sys["version_info"] < [3, 10])) {
+        make _ := self["add"]("PYT-REL-0702", "error", "environment", "Python is older than the project's configured minimum.", "Use Python 3.10 or newer for Python-side tooling.")
+    }
+}
+
+craft ReleaseAuditor__run(self) {
+    make _ := self["inventory"]()
+    make _ := self["check_required_files"]()
+    make _ := self["check_json_files"]()
+    make _ := self["check_toml_manifests"]()
+    make _ := self["check_cmake"]()
+    make _ := self["check_workflows"]()
+    make _ := self["check_source_hygiene"]()
+    make _ := self["check_test_inventory"]()
+    make _ := self["check_readme_and_security"]()
+    make _ := self["check_toolchain"]()
+    make _ := self["findings"]["sort"]("lambda item: (item.severity, item.code, item.path, item.message)")
+    make counts := Counter("(item.severity for item in self.findings)")
+    make blocking := (counts["error"] + pick(self["options"]["strict"], counts["warning"], 0))
+    yield {"schema": SCHEMA, "root": str(self["root"]), "inventory": {"files": len(self["files"]), "directories": len(self["directories"]), "source_files": sum("(1 for p in self.files if p.suffix.lower() in SOURCE_SUFFIXES)")}, "summary": {"errors": counts["error"], "warnings": counts["warning"], "info": counts["info"], "exit_code": pick(blocking, 1, 0)}, "findings": "[item.as_dict() for item in self.findings]"}
+}
+
+craft render_text(report) {
+    make summary := report["summary"]
+    make inventory := report["inventory"]
+    make lines := ["Pytyliki release-readiness audit", "Files: " ++ text(inventory["files"]) ++ " | Sources: " ++ text(inventory["source_files"]) ++ " | Directories: " ++ text(inventory["directories"]), "Errors: " ++ text(summary["errors"]) ++ " | Warnings: " ++ text(summary["warnings"]) ++ " | Info: " ++ text(summary["info"])]
+    each finding in report["findings"] {
+        make _ := lines["extend"](["[" ++ text(finding["severity"]["upper"]()) ++ "] " ++ text(finding["code"]) ++ " " ++ text(finding["path"]), "  " ++ text(finding["message"]), "  Fix: " ++ text(finding["remediation"])])
+    }
+    make _ := lines["append"]("Exit code: " ++ text(summary["exit_code"]))
+    yield "\n"["join"](lines)
+}
+
+craft parse_args(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path["cwd"](), "repository root (default: current directory)")
+    make _ := parser["add_argument"]("--format", ["text", "json"], "text")
+    make _ := parser["add_argument"]("--strict", "store_true", "treat warnings as release-blocking")
+    make _ := parser["add_argument"]("--max-files", int, 25000)
+    make _ := parser["add_argument"]("--max-text-bytes", int, MAX_TEXT_BYTES)
+    make _ := parser["add_argument"]("--exclude-hidden", "store_true")
+    make args := parser["parse_args"](argv)
+    if ((args["max_files"] < 1) or (args["max_text_bytes"] < 1)) {
+        make _ := parser["error"]("size limits must be positive")
+    }
+    yield args
+}
+
+craft main(argv) {
+    make args := parse_args(argv)
+    make options := AuditOptions(args["root"], args["strict"], args["max_files"], args["max_text_bytes"], (not args["exclude_hidden"]))
+    make report := ReleaseAuditor(options)["run"]()
+    if (args["format"] == "json") {
+        emit json["dumps"](report, false, 2, true)
+    } else {
+        emit render_text(report)
+    }
+    yield int(report["summary"]["exit_code"])
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

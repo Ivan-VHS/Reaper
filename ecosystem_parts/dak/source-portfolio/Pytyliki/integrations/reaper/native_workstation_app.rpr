@@ -1,0 +1,31 @@
+# Reaper application layer for Pytyliki's bounded native workstation.
+# Native probes, measurements and ABI mechanisms stay in Pytyliki-owned services.
+# This module admits requests only; it cannot write firmware or execute source.
+import "../../automation/reaper/workstation_shell.rpr" as workstation
+
+export craft native_resource_budget_valid(memory_bytes, time_budget_ms) {
+    when kind(memory_bytes) != "number" or kind(time_budget_ms) != "number" { yield false }
+    when memory_bytes < 1 or memory_bytes > 268435456 { yield false }
+    when time_budget_ms < 1 or time_budget_ms > 30000 { yield false }
+    yield true
+}
+
+export craft native_workstation_request_valid(request) {
+    when kind(request) != "list" or size(request) != 7 { yield false }
+    when kind(request[0]) != "text" or kind(request[1]) != "text" or kind(request[2]) != "boolean" or kind(request[3]) != "text" { yield false }
+    when kind(request[4]) != "number" or kind(request[5]) != "number" or kind(request[6]) != "boolean" { yield false }
+    when request[6] != true { yield false }
+    when not native_resource_budget_valid(request[4], request[5]) { yield false }
+    yield true
+}
+
+export craft native_workstation_request_decision(request) {
+    when not native_workstation_request_valid(request) { yield "deny-invalid-or-unbounded-request" }
+    make policy := workstation["action_decision"](request[0], request[1], request[2], request[3])
+    when policy != "dispatch-read-only-workstation-service" { yield policy }
+    yield "dispatch-pytyliki-native-service"
+}
+
+export craft mutation_boundary(operation) {
+    yield workstation["hardware_mutation_decision"](operation)
+}

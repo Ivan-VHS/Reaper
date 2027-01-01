@@ -1,0 +1,33 @@
+# Converted from Python: source-portfolio/Builder-UPT/tests/test_safety.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import pytest
+# py-import: from builder_upt.errors import SafetyError
+# py-import: from builder_upt.safety import validate_command, safe_output_root, clean_environment, validate_relative_artifact
+craft test_shell_is_blocked_by_default() {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_command(["bash", "-c", "echo unsafe"])
+}
+
+craft test_direct_tool_is_allowed() {
+    make _ := validate_command(["cmake", "--build", "."])
+}
+
+craft test_source_tree_cannot_be_used_as_output(tmp_path) {
+    make project := (tmp_path / "source")
+    make _ := project["mkdir"]()
+    # py-with: pytest.raises(SafetyError)
+    make _ := safe_output_root((tmp_path / "cache"), project, (project / "build"))
+}
+
+craft test_env_injection_variables_are_removed() {
+    make env := clean_environment({"PATH": "/bin", "LD_PRELOAD": "evil.so", "PYTHONPATH": "/tmp"})
+    # py-stmt: assert 'LD_PRELOAD' not in env and 'PYTHONPATH' not in env
+    # py-stmt: assert env['PYTHONNOUSERSITE'] == '1'
+}
+
+craft test_artifact_path_traversal_is_blocked(tmp_path) {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_relative_artifact(tmp_path, "../../outside")
+}

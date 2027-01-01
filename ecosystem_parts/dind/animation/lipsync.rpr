@@ -1,0 +1,48 @@
+# Deterministic phoneme-to-viseme exposure scheduling.
+# Input cue: [ARPAbet phoneme, start_ms, end_ms].
+import "../timeline/timebase.rpr" as timebase
+import "exposure.rpr" as exposure
+
+export craft phoneme_to_viseme(phoneme) {
+    make code := upper(trim(phoneme))
+    when code == "P" or code == "B" or code == "M" { yield "closed" }
+    when code == "F" or code == "V" { yield "teeth" }
+    when code == "TH" or code == "DH" or code == "L" or code == "T" or code == "D" or code == "N" or code == "S" or code == "Z" or code == "SH" or code == "CH" or code == "JH" or code == "R" { yield "tongue" }
+    when code == "IY" or code == "IH" or code == "EY" or code == "EH" { yield "wide" }
+    when code == "UW" or code == "UH" or code == "OW" or code == "OY" or code == "W" or code == "Y" { yield "round" }
+    when code == "AA" or code == "AE" or code == "AH" or code == "AO" or code == "AW" or code == "AY" { yield "open" }
+    when code == "SIL" or code == "SP" or code == "PAUSE" { yield "rest" }
+    yield "neutral"
+}
+
+export craft build_lipsync_sheet(cues, fps_num, fps_den, layer_id) {
+    when kind(cues) != "list" or kind(layer_id) != "text" or size(trim(layer_id)) == 0 { yield ["error", "DIND-LIP-0001", "Cue list and mouth layer ID are required."] }
+    when not timebase.timebase_valid(fps_num, fps_den) { yield ["error", "DIND-LIP-0002", "Frame rate is invalid."] }
+    vary exposures := []
+    vary records := []
+    vary previous_end := 0
+    each cue in cues {
+        when kind(cue) != "list" or len(cue) != 3 { yield ["error", "DIND-LIP-0003", "Each phoneme cue must contain phoneme, start_ms and end_ms."] }
+        when kind(cue[0]) != "text" or kind(cue[1]) != "number" or kind(cue[2]) != "number" { yield ["error", "DIND-LIP-0004", "Phoneme cue fields have invalid types."] }
+        when cue[1] < 0 or cue[2] <= cue[1] { yield ["error", "DIND-LIP-0005", "Phoneme cue time range is invalid."] }
+        make start_frame := timebase.milliseconds_to_frame(cue[1], fps_num, fps_den)
+        make end_frame := timebase.milliseconds_to_frame(cue[2], fps_num, fps_den)
+        when start_frame < previous_end or end_frame <= start_frame { yield ["error", "DIND-LIP-0006", "Phoneme cues overlap or collapse below one frame."] }
+        make viseme := phoneme_to_viseme(cue[0])
+        make cell := [viseme, start_frame, end_frame, layer_id]
+        when not exposure.exposure_valid(cell) { yield ["error", "DIND-LIP-0007", "Generated viseme exposure is invalid."] }
+        change exposures := push(exposures, cell)
+        change records := push(records, {"phoneme": upper(cue[0]), "viseme": viseme, "start_frame": start_frame, "end_frame_exclusive": end_frame})
+        change previous_end := end_frame
+    }
+    yield ["ok", {
+        "schema": "dind.lipsync_sheet.v1",
+        "fps_num": fps_num,
+        "fps_den": fps_den,
+        "layer_id": layer_id,
+        "records": records,
+        "exposures": exposures,
+        "source": "operator_supplied_phoneme_timestamps",
+        "frame_numbering": "zero_based; end_exclusive"
+    }]
+}

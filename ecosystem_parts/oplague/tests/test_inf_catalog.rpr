@@ -1,0 +1,53 @@
+# Converted from Python: tests/test_inf_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.inf_catalog import parse_inf_document
+# py-import: from tools.driver_compatibility import match_device_to_inf, rank_inf_candidates
+make SAMPLE := "[Version]\nSignature=\"$Windows NT$\"\nClass=Net\nProvider=%Vendor%\nDriverVer=01/02/2026,1.2.3.4\nCatalogFile=net.cat\n\n[Manufacturer]\n%Vendor%=Models,NTamd64.10.0\n\n[Models.NTamd64.10.0]\n%Device%=Install, PCI\\VEN_1234&DEV_5678, PCI\\VEN_1234\n\n[Strings]\nVendor=\"Example\"\nDevice=\"Example Network Adapter\"\n"
+# class InfCatalogTests(unittest.TestCase)
+craft InfCatalogTests__test_parses_version_and_decorated_models(self) {
+    make parsed := parse_inf_document(SAMPLE)
+    make _ := self["assertEqual"](parsed["version"]["class"], "Net")
+    make _ := self["assertEqual"](parsed["version"]["driverver"], "01/02/2026,1.2.3.4")
+    make _ := self["assertEqual"](parsed["model_sections"], ["models", "models.ntamd64.10.0"])
+    make _ := self["assertEqual"](parsed["device_ids"], ["PCI\\VEN_1234&DEV_5678", "PCI\\VEN_1234"])
+}
+
+craft InfCatalogTests__test_continuations_and_comment_stripping(self) {
+    make parsed := parse_inf_document("[Manufacturer]\n%M%=Models ; comment\n[Models]\n%X%=Install, PCI\\VEN_A \\\n  , PCI\\VEN_B ; trailing\n")
+    make _ := self["assertEqual"](parsed["device_ids"], ["PCI\\VEN_A", "PCI\\VEN_B"])
+}
+
+craft InfCatalogTests__test_hardware_ids_outrank_compatible_ids(self) {
+    make parsed := parse_inf_document(SAMPLE)
+    make device := {"hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": ["PCI\\VEN_1234"]}
+    make result := match_device_to_inf(device, parsed)
+    make _ := self["assertEqual"](result["match_type"], "hardware-id")
+    make _ := self["assertEqual"](result["evidence_score"], 100)
+}
+
+craft InfCatalogTests__test_compatible_id_and_candidate_order(self) {
+    make inf := {"device_ids": ["PCI\\VEN_1234"]}
+    make device := {"hardware_ids": ["PCI\\VEN_9999"], "compatible_ids": ["PCI\\VEN_1234"]}
+    make match_py := match_device_to_inf(device, inf)
+    make _ := self["assertEqual"](match_py["match_type"], "compatible-id")
+    make ranked := rank_inf_candidates(device, [{"name": "other", "inf_evidence": {"device_ids": []}}, {"name": "yes", "inf_evidence": inf}])
+    make _ := self["assertEqual"](ranked[0]["package"]["name"], "yes")
+}
+
+craft InfCatalogTests__test_no_match_is_explicit_and_missing_models_warn(self) {
+    make parsed := parse_inf_document("[Version]\nClass=Net\n")
+    make _ := self["assertFalse"](match_device_to_inf({"hardware_ids": ["PCI\\VEN_X"]}, parsed)["matched"])
+    make _ := self["assertTrue"](parsed["warnings"])
+}
+
+craft InfCatalogTests__test_rejects_oversized_input(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'limit')
+    make _ := parse_inf_document(("x" * (((2 * 1024) * 1024) + 1)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

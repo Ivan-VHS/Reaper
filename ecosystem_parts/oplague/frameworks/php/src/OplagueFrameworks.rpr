@@ -1,0 +1,388 @@
+# Converted from PHP: frameworks/php/src/OplagueFrameworks.php
+# Target language: Reaper (.rpr)
+
+# <?php
+# php: declare(strict_types=1);
+
+# php: namespace OPlague\Frameworks;
+
+# php: use JsonException;
+# php: use RuntimeException;
+
+# php: final class FrameworkError extends RuntimeException
+# php: {
+    craft __construct(public, string) {
+    # php: {
+        # php: parent::__construct($message);
+    }
+}
+
+# php: final class OplagueFrameworks
+# php: {
+    # php: public const SCHEMA = 'oplague.frameworks.v1';
+    # php: public const MAX_ITEMS = 4096;
+    # php: public const MAX_PAYLOAD_BYTES = 1048576;
+
+    # php: private const ALLOWED_ACTIONS = [
+        # php: 'inspect', 'compare', 'export-report', 'validate-package', 'verify-evidence',
+    # php: ];
+
+    craft importJson(string) {
+    # php: {
+        # php: if (strlen($json) > 16777216) {
+            # php: throw new FrameworkError('OPF-P001', 'Input exceeds 16 MiB.');
+        }
+
+        # php: self::assertNoDuplicateKeys($json);
+        # php: try {
+            # php: $value = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+        # php: } catch (JsonException $error) {
+            # php: throw new FrameworkError('OPF-P002', 'Input is not valid bounded JSON.');
+        }
+
+        # php: if (!is_array($value) || array_is_list($value)) {
+            # php: throw new FrameworkError('OPF-P003', 'Evidence envelope must be a JSON object.');
+        }
+        yield $value
+    }
+
+    craft validateObservation(array) {
+    # php: {
+        # php: foreach (['schema', 'provider', 'sourceId', 'kind', 'capturedAt', 'payloadBytes', 'sha256', 'validationState', 'hardwareId', 'subject'] as $requiredField) {
+            # php: if (!array_key_exists($requiredField, $item)) {
+                # php: throw new FrameworkError('OPF-P009', 'Missing canonical observation field: ' . $requiredField);
+            }
+        }
+        # php: if (($item['schema'] ?? null) !== self::SCHEMA) {
+            # php: throw new FrameworkError('OPF-P010', 'Unsupported evidence schema.');
+        }
+        # php: foreach (['provider', 'sourceId', 'kind'] as $field) {
+            # php: $value = $item[$field] ?? null;
+            # php: if (!is_string($value) || !self::validToken($value, $field === 'kind' ? 128 : 256)) {
+                # php: throw new FrameworkError('OPF-P011', 'Invalid provenance field: ' . $field);
+            }
+        }
+        # php: $bytes = $item['payloadBytes'] ?? null;
+        # php: if (!is_int($bytes) || $bytes < 0 || $bytes > self::MAX_PAYLOAD_BYTES) {
+            # php: throw new FrameworkError('OPF-P012', 'Payload size is invalid or exceeds the limit.');
+        }
+        # php: $digest = $item['sha256'] ?? null;
+        # php: if (!is_string($digest) || !preg_match('/^[0-9a-f]{64}$/D', $digest)) {
+            # php: throw new FrameworkError('OPF-P013', 'SHA-256 must be 64 lowercase hexadecimal characters.');
+        }
+        # php: $capturedAt = $item['capturedAt'] ?? null;
+        # php: if (!is_string($capturedAt) ||
+            # php: preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}(?:Z|[+-]\d{2}:\d{2})$/D', $capturedAt) !== 1) {
+            # php: throw new FrameworkError('OPF-P015', 'Capture timestamp must use the bounded RFC3339 profile.');
+        }
+        # php: if (($item['hardwareId'] !== null &&
+                # php: (!is_string($item['hardwareId']) || preg_match('/^[\x21-\x7E]{1,512}$/D', $item['hardwareId']) !== 1)) ||
+            # php: ($item['subject'] !== null &&
+                # php: (!is_string($item['subject']) || preg_match('/^[\x20-\x7E]{0,256}$/D', $item['subject']) !== 1))) {
+            # php: throw new FrameworkError('OPF-P016', 'Optional evidence fields must be bounded printable ASCII or null.');
+        }
+        # php: $state = $item['validationState'] ?? null;
+        # php: if (!in_array($state, ['valid', 'invalid', 'unknown', 'unavailable'], true)) {
+            # php: throw new FrameworkError('OPF-P014', 'Unknown validation state.');
+        }
+    }
+
+    craft isAllowedAction(string) {
+    # php: {
+        yield in_array($action, self::ALLOWED_ACTIONS, true)
+    }
+
+    craft summarize(array) {
+    # php: {
+        # php: if (!array_is_list($observations) || count($observations) > self::MAX_ITEMS) {
+            # php: throw new FrameworkError('OPF-P020', 'Evidence must be a list containing at most 4096 entries.');
+        }
+
+        # php: $providers = [];
+        # php: $states = [];
+        # php: foreach ($observations as $item) {
+            # php: if (!is_array($item)) {
+                # php: throw new FrameworkError('OPF-P021', 'Each observation must be an object.');
+            }
+            # php: self::validateObservation($item);
+            # php: $providers[$item['provider']] = true;
+            # php: $state = $item['validationState'];
+            # php: $states[$state] = ($states[$state] ?? 0) + 1;
+        }
+        # php: ksort($states, SORT_STRING);
+
+        yield [
+            # php: 'schema' => self::SCHEMA,
+            # php: 'count' => count($observations),
+            # php: 'providerCount' => count($providers),
+            # php: 'states' => $states,
+            # php: 'driverMutationAllowed' => false,
+        # php: ];
+    }
+
+    craft auditChain(array) {
+    # php: {
+        # php: if (!array_is_list($observations) || count($observations) > self::MAX_ITEMS) {
+            # php: throw new FrameworkError('OPF-P030', 'Audit input must be a list containing at most 4096 entries.');
+        }
+
+        # php: $previous = str_repeat('0', 64);
+        # php: $entries = [];
+        # php: foreach ($observations as $index => $item) {
+            # php: if (!is_array($item)) {
+                # php: throw new FrameworkError('OPF-P031', 'Audit payload must be an object.');
+            }
+            # php: self::validateObservation($item);
+            # php: $payload = self::canonicalJson($item);
+            # php: $sequence = $index + 1;
+            # php: $hash = hash('sha256', $sequence . "\n" . $previous . "\n" . $payload);
+            # php: $entries[] = [
+                # php: 'sequence' => $sequence,
+                # php: 'previousHash' => $previous,
+                # php: 'payloadJson' => $payload,
+                # php: 'entryHash' => $hash,
+            # php: ];
+            # php: $previous = $hash;
+        }
+
+        yield [
+            # php: 'schema' => 'oplague.gfar-chain.v1',
+            # php: 'entries' => $entries,
+            # php: 'head' => $previous,
+            # php: 'isDigitalSignature' => false,
+        # php: ];
+    }
+
+    craft verifyAuditChain(array) {
+    # php: {
+        # php: if (($chain['schema'] ?? null) !== 'oplague.gfar-chain.v1' ||
+            # php: !is_array($chain['entries'] ?? null) ||
+            # php: !array_is_list($chain['entries']) ||
+            # php: count($chain['entries']) > self::MAX_ITEMS) {
+            yield false
+        }
+
+        # php: $previous = str_repeat('0', 64);
+        # php: foreach ($chain['entries'] as $index => $entry) {
+            # php: if (!is_array($entry) ||
+                # php: ($entry['sequence'] ?? null) !== $index + 1 ||
+                # php: ($entry['previousHash'] ?? null) !== $previous ||
+                # php: !is_string($entry['payloadJson'] ?? null) ||
+                # php: !is_string($entry['entryHash'] ?? null)) {
+                yield false
+            }
+
+            # php: try {
+                # php: $payload = json_decode($entry['payloadJson'], true, 32, JSON_THROW_ON_ERROR);
+            # php: } catch (JsonException $error) {
+                yield false
+            }
+            # php: if (!is_array($payload) || array_is_list($payload) ||
+                # php: self::canonicalJson($payload) !== $entry['payloadJson']) {
+                yield false
+            }
+
+            # php: $expected = hash(
+                # php: 'sha256',
+                # php: ($index + 1) . "\n" . $previous . "\n" . $entry['payloadJson']
+            # php: );
+            # php: if (!hash_equals($expected, $entry['entryHash'])) {
+                yield false
+            }
+            # php: $previous = $expected;
+        }
+
+        yield is_string($chain['head'] ?? nothing) &&
+            # php: hash_equals($previous, $chain['head']);
+    }
+
+    craft assertNoDuplicateKeys(string) {
+    # php: {
+        # php: $offset = 0;
+        # php: self::skipJsonWhitespace($json, $offset);
+        # php: self::scanJsonValue($json, $offset, 0);
+        # php: self::skipJsonWhitespace($json, $offset);
+        # php: if ($offset !== strlen($json)) {
+            # php: throw new FrameworkError('OPF-P004', 'Trailing data follows the JSON value.');
+        }
+    }
+
+    craft skipJsonWhitespace(string, int) {
+    # php: {
+        # php: $length = strlen($json);
+        # php: while ($offset < $length && str_contains(" \t\r\n", $json[$offset])) {
+            # php: ++$offset;
+        }
+    }
+
+    craft scanJsonValue(string, int, int) {
+    # php: {
+        # php: if ($depth > 32) {
+            # php: throw new FrameworkError('OPF-P005', 'JSON nesting exceeds the depth limit.');
+        }
+        # php: self::skipJsonWhitespace($json, $offset);
+        # php: $character = $json[$offset] ?? '';
+        # php: if ($character === '{') {
+            # php: self::scanJsonObject($json, $offset, $depth + 1);
+            yield nothing
+        }
+        # php: if ($character === '[') {
+            # php: self::scanJsonArray($json, $offset, $depth + 1);
+            yield nothing
+        }
+        # php: if ($character === '"') {
+            # php: self::scanJsonString($json, $offset);
+            yield nothing
+        }
+
+        # php: $length = strlen($json);
+        # php: $start = $offset;
+        # php: while ($offset < $length &&
+            # php: !str_contains(",]} \t\r\n", $json[$offset])) {
+            # php: ++$offset;
+        }
+        # php: if ($offset === $start) {
+            # php: throw new FrameworkError('OPF-P006', 'Malformed JSON value.');
+        }
+    }
+
+    craft scanJsonObject(string, int, int) {
+    # php: {
+        # php: ++$offset; // opening brace
+        # php: self::skipJsonWhitespace($json, $offset);
+        # php: if (($json[$offset] ?? '') === '}') {
+            # php: ++$offset;
+            yield nothing
+        }
+
+        # php: $seen = [];
+        # php: while (true) {
+            # php: self::skipJsonWhitespace($json, $offset);
+            # php: if (($json[$offset] ?? '') !== '"') {
+                # php: throw new FrameworkError('OPF-P007', 'JSON object key must be a string.');
+            }
+            # php: $key = self::scanJsonString($json, $offset);
+            # php: $marker = 'key:' . $key;
+            # php: if (isset($seen[$marker])) {
+                # php: throw new FrameworkError('OPF-P008', 'Duplicate JSON object key detected.');
+            }
+            # php: $seen[$marker] = true;
+
+            # php: self::skipJsonWhitespace($json, $offset);
+            # php: if (($json[$offset] ?? '') !== ':') {
+                # php: throw new FrameworkError('OPF-P006', 'JSON object key is missing a colon.');
+            }
+            # php: ++$offset;
+            # php: self::scanJsonValue($json, $offset, $depth);
+
+            # php: self::skipJsonWhitespace($json, $offset);
+            # php: $separator = $json[$offset] ?? '';
+            # php: if ($separator === '}') {
+                # php: ++$offset;
+                yield nothing
+            }
+            # php: if ($separator !== ',') {
+                # php: throw new FrameworkError('OPF-P006', 'Malformed JSON object separator.');
+            }
+            # php: ++$offset;
+        }
+    }
+
+    craft scanJsonArray(string, int, int) {
+    # php: {
+        # php: ++$offset; // opening bracket
+        # php: self::skipJsonWhitespace($json, $offset);
+        # php: if (($json[$offset] ?? '') === ']') {
+            # php: ++$offset;
+            yield nothing
+        }
+
+        # php: while (true) {
+            # php: self::scanJsonValue($json, $offset, $depth);
+            # php: self::skipJsonWhitespace($json, $offset);
+            # php: $separator = $json[$offset] ?? '';
+            # php: if ($separator === ']') {
+                # php: ++$offset;
+                yield nothing
+            }
+            # php: if ($separator !== ',') {
+                # php: throw new FrameworkError('OPF-P006', 'Malformed JSON array separator.');
+            }
+            # php: ++$offset;
+        }
+    }
+
+    craft scanJsonString(string, int) {
+    # php: {
+        # php: $length = strlen($json);
+        # php: $start = $offset;
+        # php: if (($json[$offset] ?? '') !== '"') {
+            # php: throw new FrameworkError('OPF-P006', 'Expected JSON string.');
+        }
+        # php: ++$offset;
+        # php: while ($offset < $length) {
+            # php: $character = $json[$offset];
+            # php: if ($character === '\\') {
+                # php: $offset += 2;
+                # php: continue;
+            }
+            # php: if ($character === '"') {
+                # php: ++$offset;
+                # php: try {
+                    # php: $decoded = json_decode(substr($json, $start, $offset - $start), true, 2, JSON_THROW_ON_ERROR);
+                # php: } catch (JsonException $error) {
+                    # php: throw new FrameworkError('OPF-P006', 'Malformed JSON string.');
+                }
+                # php: if (!is_string($decoded)) {
+                    # php: throw new FrameworkError('OPF-P006', 'Malformed JSON string.');
+                }
+                yield $decoded
+            }
+            # php: if (ord($character) < 0x20) {
+                # php: throw new FrameworkError('OPF-P006', 'Control character inside JSON string.');
+            }
+            # php: ++$offset;
+        }
+        # php: throw new FrameworkError('OPF-P006', 'Unterminated JSON string.');
+    }
+
+    craft validToken(string, int) {
+    # php: {
+        yield $value !== '' && strlen($value) <= $maxLength &&
+            # php: preg_match('/^[A-Za-z0-9._-]+$/D', $value) === 1;
+    }
+
+    craft canonicalJson(mixed) {
+    # php: {
+        # php: $normalized = self::sortObjectKeys($value);
+        # php: try {
+            yield json_encode(
+                # php: $normalized,
+                # php: JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+            # php: );
+        # php: } catch (JsonException $error) {
+            # php: throw new FrameworkError('OPF-P032', 'Payload cannot be canonically encoded.');
+        }
+    }
+
+    craft sortObjectKeys(mixed) {
+    # php: {
+        # php: if (!is_array($value)) {
+            # php: if (is_float($value) && !is_finite($value)) {
+                # php: throw new FrameworkError('OPF-P033', 'Non-finite numbers are not supported.');
+            }
+            yield $value
+        }
+
+        # php: if (array_is_list($value)) {
+            yield array_map(self::sortObjectKeys(...), $value)
+        }
+
+        # php: ksort($value, SORT_STRING);
+        # php: foreach ($value as $key => $item) {
+            # php: $value[$key] = self::sortObjectKeys($item);
+        }
+        yield $value
+    }
+}
+}}}}}}}}}}}}}}

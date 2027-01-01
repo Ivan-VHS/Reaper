@@ -1,0 +1,183 @@
+# Converted from Python: integrated/DAK/tests/test_security.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.security.engine import SecurityEngine
+# py-import: from duckos.security.events import SecurityEvent, SecurityEventError
+# py-import: from duckos.security.forensics import FlightRecorder
+# py-import: from duckos.security.governor import recommend_profile
+# py-import: from duckos.security.integrity import verify_integrity_manifest
+# py-import: from duckos.security.mesh import MeshVerifier, create_alert
+# py-import: from duckos.security.service import analyze_event_document, security_status
+# py-import: from duckos.security.snapshots import SnapshotError, SnapshotStore
+craft event(event_id, kind) {
+    make record := {"event_id": event_id, "timestamp_ms": kwargs["pop"]("timestamp_ms", 1800000000000), "host_id": kwargs["pop"]("host_id", "host-a"), "source": "test-sensor", "kind": kind, "actor_id": kwargs["pop"]("actor_id", "proc-a"), "attributes": kwargs["pop"]("attributes", {})}
+    make _ := record["update"](kwargs)
+    yield SecurityEvent["from_mapping"](record)
+}
+
+# class SecurityEventTests(unittest.TestCase)
+craft SecurityEventTests__test_rejects_unknown_event_kind_and_unbounded_attributes(self) {
+    # py-with: self.assertRaises(SecurityEventError)
+    make _ := SecurityEvent["from_mapping"]({"event_id": "1", "timestamp_ms": 1, "host_id": "h", "source": "s", "kind": "unknown", "actor_id": "p"})
+    # py-with: self.assertRaises(SecurityEventError)
+    make _ := SecurityEvent["from_mapping"]({"event_id": "1", "timestamp_ms": 1, "host_id": "h", "source": "s", "kind": "process.start", "actor_id": "p", "attributes": {"x": {"nested": true}}})
+}
+
+# class SecurityEngineTests(unittest.TestCase)
+craft SecurityEngineTests__test_correlates_ransomware_style_burst_with_causal_parent(self) {
+    make engine := SecurityEngine()
+    make parent := event("p1", "process.start", {"image_name": "explorer.exe"})
+    make _ := engine["ingest"](parent)
+    make first := event("f1", "file.modify", "p1", {"entropy_delta": 0.6})
+    make second := event("f2", "file.modify", 1800000000010, "p1", {"entropy_delta": 0.6})
+    make third := event("f3", "file.modify", 1800000000020, "p1", {"entropy_delta": 0.6})
+    make _ := engine["ingest"](first)
+    make _ := engine["ingest"](second)
+    make result := engine["ingest"](third)
+    make _ := self["assertGreaterEqual"](result["risk_score"], 35)
+    make _ := self["assertEqual"](result["causal_root"], "p1")
+    make _ := self["assertIn"]("burst_file_mutation", "{item['code'] for item in result.indicators}")
+    make _ := self["assertTrue"](result["snapshot_recommended"])
+    make _ := self["assertEqual"](result["enforcement"], "advisory_only")
+}
+
+craft SecurityEngineTests__test_credential_access_is_critical(self) {
+    make result := SecurityEngine()["ingest"](event("cred1", "identity.access", {"target_type": "session_token", "authorized": false}))
+    make _ := self["assertEqual"](result["risk_score"], 60)
+    make _ := self["assertEqual"](result["recommendation"], "isolate")
+}
+
+craft SecurityEngineTests__test_lolbin_context_requires_more_than_binary_name(self) {
+    make engine := SecurityEngine()
+    make benign := engine["ingest"](event("l1", "process.start", {"image_name": "powershell.exe"}))
+    make suspicious := engine["ingest"](event("l2", "process.start", 1800000000001, {"image_name": "powershell.exe", "encoded_command": true}))
+    make _ := self["assertEqual"](benign["risk_score"], 0)
+    make _ := self["assertEqual"](suspicious["risk_score"], 25)
+    make _ := self["assertTrue"](suspicious["sandbox_recommended"])
+}
+
+craft SecurityEngineTests__test_indicator_cluster_counts_distinct_hosts(self) {
+    make engine := SecurityEngine()
+    make _ := engine["ingest"](event("m1", "network.connect", {"indicator_hash": "sha256:abc"}))
+    make result := engine["ingest"](event("m2", "network.connect", "host-b", 1800000000001, {"indicator_hash": "sha256:abc"}))
+    make _ := self["assertIn"]("cross_host_threat_cluster", "{item['code'] for item in result.indicators}")
+}
+
+craft SecurityEngineTests__test_duplicate_event_id_is_rejected(self) {
+    make engine := SecurityEngine()
+    make first := event("same", "process.start")
+    make _ := engine["ingest"](first)
+    # py-with: self.assertRaises(ValueError)
+    make _ := engine["ingest"](first)
+}
+
+# class MeshTests(unittest.TestCase)
+craft MeshTests__test_signed_alert_is_verified_once_and_replay_is_rejected(self) {
+    make key := ("b'k'" * 32)
+    make alert := create_alert("host-a", ["sha256:abc"], "high", key, 100000, "alert_123456789012345")
+    make verifier := MeshVerifier(key)
+    make _ := self["assertEqual"](verifier["verify"](alert, 110000), [true, "verified"])
+    make _ := self["assertEqual"](verifier["verify"](alert, 110000), [false, "replay"])
+}
+
+craft MeshTests__test_tampered_or_expired_mesh_alert_is_rejected(self) {
+    make key := ("b'm'" * 32)
+    make alert := create_alert("host-a", ["ioc"], "medium", key, 100000)
+    make changed := dict(alert)
+    # py-assign: changed['severity'] = 'critical'
+    vary _tmp_assign := "critical"
+    make _ := self["assertEqual"](MeshVerifier(key)["verify"](changed, 101000), [false, "signature_mismatch"])
+    make _ := self["assertEqual"](MeshVerifier(key)["verify"](alert, 400000), [false, "expired_or_invalid_ttl"])
+}
+
+# class SnapshotTests(unittest.TestCase)
+craft SnapshotTests__test_snapshot_and_restore_are_atomic_and_hash_verified(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make target := (root / "document.txt")
+    make _ := target["write_text"]("original", "utf-8")
+    make store := SnapshotStore(root)
+    make metadata := store["create"]("document.txt")
+    make _ := target["write_text"]("damaged", "utf-8")
+    make result := store["restore"](metadata["snapshot_id"])
+    make _ := self["assertTrue"](result["restored"])
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "original")
+}
+
+craft SnapshotTests__test_rejects_parent_traversal_and_symlinks(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make target := (root / "outside.txt")
+    make _ := target["write_text"]("safe", "utf-8")
+    make _ := (root / "link.txt")["symlink_to"](target)
+    make store := SnapshotStore(root)
+    # py-with: self.assertRaises(SnapshotError)
+    make _ := store["create"]("../outside.txt")
+    # py-with: self.assertRaises(SnapshotError)
+    make _ := store["create"]("link.txt")
+}
+
+# class IntegrityAndForensicsTests(unittest.TestCase)
+craft IntegrityAndForensicsTests__test_integrity_manifest_checks_digest_without_repair(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make item := (root / "component.bin")
+    make _ := item["write_bytes"]("b'known'")
+    make report := verify_integrity_manifest(root, {"schema": "duckos.integrity-manifest.v1", "files": [{"path": "component.bin", "sha256": hashlib["sha256"]("b'known'")["hexdigest"]()}]})
+    make _ := self["assertTrue"](report["verified"])
+    make _ := self["assertFalse"](report["repair_performed"])
+}
+
+craft IntegrityAndForensicsTests__test_flight_recorder_redacts_secrets_and_bounds_context(self) {
+    make recorder := FlightRecorder(16)
+    make _ := recorder["record"]({"event_id": "e1", "attributes": {"session_token": "do-not-leak", "image_name": "safe.exe"}}, {"risk_score": 0, "recommendation": "monitor"})
+    make report := recorder["export"]()
+    make serialized := json["dumps"](report)
+    make _ := self["assertNotIn"]("do-not-leak", serialized)
+    make _ := self["assertIn"]("[REDACTED]", serialized)
+}
+
+# class GovernorAndServiceTests(unittest.TestCase)
+craft GovernorAndServiceTests__test_suspicious_activity_overrides_quiet_context_without_suppressing_protection(self) {
+    make result := recommend_profile(true, true, true)
+    make _ := self["assertEqual"](result["profile"], "security_critical")
+    make _ := self["assertFalse"](result["protection_suppressed"])
+    make _ := self["assertEqual"](result["event_collection"], "unchanged")
+}
+
+craft GovernorAndServiceTests__test_offline_analysis_produces_causal_evidence_and_discloses_limits(self) {
+    make payload := {"schema": "duckos.security-events.v1", "events": [{"event_id": "p1", "timestamp_ms": 1800000000000, "host_id": "host-a", "source": "sensor", "kind": "process.start", "actor_id": "p1", "attributes": {"image_name": "powershell.exe", "encoded_command": true}}, {"event_id": "f1", "timestamp_ms": 1800000000001, "host_id": "host-a", "source": "sensor", "kind": "file.modify", "actor_id": "p1", "parent_event_id": "p1", "attributes": {"entropy_delta": 0.6}}, {"event_id": "f2", "timestamp_ms": 1800000000002, "host_id": "host-a", "source": "sensor", "kind": "file.modify", "actor_id": "p1", "parent_event_id": "p1", "attributes": {"entropy_delta": 0.6}}, {"event_id": "f3", "timestamp_ms": 1800000000003, "host_id": "host-a", "source": "sensor", "kind": "file.modify", "actor_id": "p1", "parent_event_id": "p1", "attributes": {"entropy_delta": 0.6}}]}
+    make report := analyze_event_document(payload)
+    make _ := self["assertEqual"](report["events_analyzed"], 4)
+    make _ := self["assertEqual"](report["incidents_detected"], 1)
+    make _ := self["assertEqual"](report["enforcement"], "advisory_only")
+    make _ := self["assertTrue"](any("('No live kernel' in item for item in report['limitations'])"))
+}
+
+craft GovernorAndServiceTests__test_status_does_not_claim_kernel_enforcement(self) {
+    make status := security_status()
+    make _ := self["assertEqual"](status["kernel_enforcement"], "not_implemented")
+    make _ := self["assertEqual"](status["live_sensor_collection"], "not_connected")
+    make _ := self["assertEqual"](status["system_service_policy"], "registered_in_reaper_service_lifecycle_contract")
+    make _ := self["assertEqual"](status["native_event_engine"], "compiled_c11_static_library")
+    make _ := self["assertEqual"](status["native_event_capacity"], 128)
+    make _ := self["assertEqual"](status["native_event_allocation"], "fixed_capacity_no_heap_in_ingest")
+    make _ := self["assertEqual"](status["kernel_image_linkage"], "not_connected")
+    make _ := self["assertEqual"](status["kernel_authorization_policy"], "reaper_contract_only")
+    make _ := self["assertEqual"](status["trusted_telemetry_contract"], "reaper_contract_only")
+    make _ := self["assertEqual"](status["security_sensor_driver_admission"], "reaper_contract_only")
+    make _ := self["assertEqual"](status["native_service_process"], "not_implemented")
+    make _ := self["assertEqual"](status["native_kernel_enforcement"], "not_implemented")
+    make _ := self["assertEqual"](status["native_sensor_runtime"], "not_connected")
+    make _ := self["assertEqual"](status["native_driver_loader"], "not_implemented")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

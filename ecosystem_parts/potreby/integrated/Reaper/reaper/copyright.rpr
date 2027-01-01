@@ -1,0 +1,157 @@
+# Converted from Python: integrated/Reaper/reaper/copyright.py
+# Target language: Reaper (.rpr)
+
+# Conservative source-license and attribution inventory for Reaper projects.
+#
+# This is a review aid, not a plagiarism detector or legal opinion. It reads source
+# headers and repository-level notice files; it cannot establish provenance,
+# ownership, permission, or license compatibility.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SPDX_RE := re["compile"]("SPDX-License-Identifier:\\s*([^\\r\\n*]+)", re["IGNORECASE"])
+make COPYRIGHT_RE := re["compile"]("(?:copyright|©|\\(c\\))", re["IGNORECASE"])
+make SOURCE_EXTENSIONS := [".rpr", ".ka", ".py", ".pyi", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".rs", ".zig", ".d", ".di", ".nim", ".adb", ".ads", ".mod", ".obn", ".v", ".vh", ".sv", ".svh", ".vhd", ".vhdl", ".scala", ".sc", ".bsv", ".wat", ".ll", ".bc", ".java", ".kt", ".smali", ".lua", ".fs", ".forth", ".4th", ".ps", ".bf", ".b", ".bliss", ".asm", ".s", ".inc", ".glsl", ".vert", ".frag", ".comp", ".hlsl", ".ptx"]
+make IGNORED_DIRS := [".git", ".hg", ".svn", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules", "dist", "build"]
+make DEFAULT_MAX_FILES := 20000
+make DEFAULT_MAX_FILE_BYTES := ((2 * 1024) * 1024)
+make DEFAULT_MAX_TOTAL_BYTES := ((64 * 1024) * 1024)
+craft _root_notices(root) {
+    make licenses := []
+    make notices := []
+    # py-try
+    each child in root["iterdir"]() {
+        if ((not child["is_file"]()) or child["is_symlink"]()) {
+            continue
+        }
+        make name := child["name"]["casefold"]()
+        if ((name in ["license", "license.txt", "copying", "copying.txt"]) or name["startswith"](["license.", "copying."])) {
+            make _ := licenses["append"](child["name"])
+        } else {
+            if ((name == "notice") or name["startswith"]("notice.")) {
+                make _ := notices["append"](child["name"])
+            }
+        }
+    }
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot inspect project root: {error}') from error
+    yield [sorted(licenses), sorted(notices)]
+}
+
+craft scan_project(project) {
+    make root := Path(project)["expanduser"]()["resolve"]()
+    if ((not root["exists"]()) or (not root["is_dir"]())) {
+        # py-stmt: raise ValueError(f'project path is not a directory: {root}')
+    }
+    each _item in [["max_files", max_files], ["max_file_bytes", max_file_bytes], ["max_total_bytes", max_total_bytes]] {
+        if ((type(value) != int) or (value < 1)) {
+            # py-stmt: raise ValueError(f'{name} must be a positive integer')
+        }
+    }
+    # py-assign: license_files, notice_files = _root_notices(root)
+    vary _tmp_assign := _root_notices(root)
+    make license_files := _tmp_assign[0]
+    make notice_files := _tmp_assign[1]
+    make records := []
+    make warnings := []
+    vary total_bytes := 0
+    vary scanned := 0
+    each _item in os["walk"](root, true, false) {
+        make current_path := Path(current)
+        # py-assign: directories[:] = [directory for directory in directories if directory not in IGNORED_DIRS and (not (current_path / directory).is_symlink())]
+        change _tmp_assign := "[directory for directory in directories if directory not in IGNORED_DIRS and (not (current_path / directory).is_symlink())]"
+        each filename in sorted(filenames) {
+            make path := (current_path / filename)
+            if (path["is_symlink"]() or (not (path["suffix"]["casefold"]() in SOURCE_EXTENSIONS))) {
+                continue
+            }
+            if (scanned >= max_files) {
+                make _ := warnings["append"]("scan stopped at max_files=" ++ text(max_files))
+                break
+            }
+            # py-try
+            make size := path["stat"]()["st_size"]
+            if (size > max_file_bytes) {
+                make _ := warnings["append"]("skipped oversized source file: " ++ text(path["relative_to"](root)["as_posix"]()))
+                continue
+            }
+            if ((total_bytes + size) > max_total_bytes) {
+                make _ := warnings["append"]("scan stopped at max_total_bytes=" ++ text(max_total_bytes))
+                break
+            }
+            make raw := path["read_bytes"]()
+            # py-except OSError
+            make _ := warnings["append"]("could not read " ++ text(path["relative_to"](root)["as_posix"]()) ++ ": " ++ text(error))
+            continue
+            change total_bytes := (total_bytes + len(raw))
+            change scanned := (scanned + 1)
+            vary header := raw[slice_range(0, min(len(raw), 16384))]["decode"]("utf-8", "replace")
+            change header := "\n"["join"](header["splitlines"]()[slice_range(0, 80)])
+            make match_py := SPDX_RE["search"](header)
+            make expression := pick(match_py, match_py["group"](1)["strip"]()["rstrip"]("*/")["strip"](), nothing)
+            make has_copyright := bool(COPYRIGHT_RE["search"](header))
+            if expression {
+                vary classification := "spdx-declared"
+            } else {
+                if license_files {
+                    vary classification := "repository-license-present"
+                } else {
+                    vary classification := "needs-license-review"
+                }
+            }
+            make _ := records["append"]({"path": path["relative_to"](root)["as_posix"](), "bytes": len(raw), "spdx_expression": expression, "copyright_notice": has_copyright, "classification": classification})
+        }
+        break
+    }
+    make counts := {"spdx_declared": sum("(item['classification'] == 'spdx-declared' for item in records)"), "missing_file_spdx": sum("(item['spdx_expression'] is None for item in records)"), "repository_license_present": sum("(item['classification'] == 'repository-license-present' for item in records)"), "needs_license_review": sum("(item['classification'] == 'needs-license-review' for item in records)"), "copyright_notices": sum("(item['copyright_notice'] for item in records)")}
+    yield {"schema": "reaper.copyright-inventory/v1", "project": str(root), "license_files": license_files, "notice_files": notice_files, "source_files_scanned": scanned, "source_bytes_scanned": total_bytes, "counts": counts, "warnings": warnings, "files": records, "limitations": ["A notice or SPDX identifier is recorded, not legally validated.", "A repository-level LICENSE file is reported as present; license inheritance is not legally inferred.", "The scan cannot detect copied code, establish authorship, prove permission, or determine license compatibility.", "Review vendored code, generated files, binary assets, dependencies and external toolchains separately."]}
+}
+
+craft render_text(report) {
+    make counts := report["counts"]
+    make lines := ["Copyright inventory: " ++ text(report["project"]), "Source files scanned: " ++ text(report["source_files_scanned"]) ++ " (" ++ text(report["source_bytes_scanned"]) ++ " bytes)", "Root license files: " ++ text((", "["join"](report["license_files"]) or "none found")), "Root notice files: " ++ text((", "["join"](report["notice_files"]) or "none found")), "SPDX-declared: {spdx_declared}; missing file-level SPDX: {missing_file_spdx}; repository LICENSE present: {repository_license_present}; review needed: {needs_license_review}; copyright notices: {copyright_notices}"["format"]()]
+    each item in report["files"] {
+        make expression := (item["spdx_expression"] or "no file-level SPDX identifier")
+        make _ := lines["append"]("  " ++ text(item["classification"]) ++ ": " ++ text(item["path"]) ++ " [" ++ text(expression) ++ "]")
+    }
+    if report["warnings"] {
+        make _ := lines["append"]("Warnings:")
+        make _ := lines["extend"]("(f'  - {warning}' for warning in report['warnings'])")
+    }
+    make _ := lines["extend"](["", "This inventory is not a plagiarism detector or legal opinion.", "It does not certify ownership, permission, attribution completeness or license compatibility."])
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper copyright-scan", "Inventory source SPDX identifiers and repository-level copyright notices.")
+    make _ := parser["add_argument"]("project", "?", ".", "project directory to inspect")
+    make _ := parser["add_argument"]("--json", "store_true", "emit the complete inventory as JSON")
+    make _ := parser["add_argument"]("--require-spdx", "store_true", "return failure if any scanned source file lacks an explicit SPDX header")
+    make _ := parser["add_argument"]("--max-files", int, DEFAULT_MAX_FILES)
+    make _ := parser["add_argument"]("--max-file-bytes", int, DEFAULT_MAX_FILE_BYTES)
+    make _ := parser["add_argument"]("--max-total-bytes", int, DEFAULT_MAX_TOTAL_BYTES)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := scan_project(args["project"], args["max_files"], args["max_file_bytes"], args["max_total_bytes"])
+    # py-except (OSError, ValueError)
+    emit "reaper-copyright-scan: FAIL: " ++ text(error)
+    yield 2
+    if args["json"] {
+        emit json["dumps"](report, false, 2)
+    } else {
+        emit render_text(report)
+    }
+    if (args["require_spdx"] and report["counts"]["missing_file_spdx"]) {
+        yield 1
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

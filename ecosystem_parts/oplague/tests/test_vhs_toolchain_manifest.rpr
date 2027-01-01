@@ -1,0 +1,54 @@
+# Converted from Python: tests/test_vhs_toolchain_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# class VhsToolchainManifestTests(unittest.TestCase)
+# @classmethod
+craft VhsToolchainManifestTests__setUpClass(cls) {
+    make path := ((Path(__file__)["resolve"]()["parents"][1] / ".vhs") / "toolchain.json")
+    # py-assign: cls.manifest = json.loads(path.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](path["read_text"]("utf-8"))
+}
+
+craft VhsToolchainManifestTests__test_manifest_is_versioned_and_project_specific(self) {
+    make _ := self["assertEqual"](self["manifest"]["schema"], "vhs.component-toolchain.v1")
+    make _ := self["assertEqual"](self["manifest"]["id"], "oplague")
+    make _ := self["assertEqual"](self["manifest"]["name"], "OPlague")
+}
+
+craft VhsToolchainManifestTests__test_stage_ids_and_argv_are_valid(self) {
+    make stages := self["manifest"]["stages"]
+    make ids := "[stage['id'] for stage in stages]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    each stage in stages {
+        make _ := self["assertIsInstance"](stage["argv"], list)
+        make _ := self["assertTrue"](stage["argv"])
+        make _ := self["assertTrue"](all("(isinstance(part, str) and part for part in stage['argv'])"))
+        make _ := self["assertNotIn"]("shell", stage)
+    }
+}
+
+craft VhsToolchainManifestTests__test_rust_and_opl_gates_are_present(self) {
+    make stages := "{stage['id']: stage for stage in self.manifest['stages']}"
+    make _ := self["assertIn"]("rust-format", stages)
+    make _ := self["assertIn"]("rust-tests", stages)
+    make _ := self["assertIn"]("rust-clippy", stages)
+    make _ := self["assertIn"]("opl-plan-check", stages)
+    make _ := self["assertIn"]("opl-plan-run", stages)
+    make _ := self["assertIn"]("rust-tests", stages["rust-clippy"]["depends_on"])
+    make _ := self["assertIn"]("opl-plan-check", stages["opl-plan-run"]["depends_on"])
+}
+
+craft VhsToolchainManifestTests__test_manifest_contains_no_driver_mutation_commands(self) {
+    make tokens := " "["join"]("(part.lower() for stage in self.manifest['stages'] for part in stage['argv'])")
+    each forbidden in ["pnputil", "devcon", "sc.exe", "driver-install", "modprobe"] {
+        make _ := self["assertNotIn"](forbidden, tokens)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

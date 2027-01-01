@@ -1,0 +1,15 @@
+import "../integrations/reaper/audio_orchestrator.rpr" as orchestrator
+
+make profile := [48000, 2, "s24le", 512, 35, 65]
+make job := ["render-1", 48000, 2, 60000, true, false]
+assert(orchestrator["audio_profile_admission"](profile) == "admit-audio-profile-contract", "valid offline profile")
+assert(orchestrator["audio_profile_admission"]([44100, 2, "s24le", 512, 35, 65]) == "deny-invalid-audio-profile", "unsupported rate rejected")
+assert(orchestrator["offline_render_request"](job, profile, true, true) == "dispatch-offline-render-worker", "approved render routes to offline engine")
+assert(orchestrator["offline_render_request"](job, profile, false, true) == "deny-external-destination", "external render destination denied")
+assert(orchestrator["offline_render_request"](job, profile, true, false) == "deny-user-approval", "render requires explicit approval")
+assert(orchestrator["callback_policy"]([false, false, false, false, 512, 5000]) == "admit-realtime-safe-callback", "callback profile is validated without DSP execution")
+assert(orchestrator["callback_policy"]([true, false, false, false, 512, 5000]) == "deny-allocation-in-callback", "allocation in callback denied")
+make pipeline := orchestrator["render_pipeline_plan"](job, profile, true, true)
+assert(pipeline[0] == "dispatch-native-dsp-engine", "Reaper emits a native render request")
+assert(size(pipeline[1]) == 5 and pipeline[1][2] == "render-offline", "offline pipeline stages are ordered")
+emit "VENTUSAMPLE_REAPER_AUDIO_ORCHESTRATOR:PASS"

@@ -1,0 +1,141 @@
+# DIND core conformance — no host UI, media or codec success is simulated.
+import "../src/dind_core.rpr" as core
+import "../src/dind_app.rpr" as app
+
+assert(app["dind_app_contract_valid"](), "app command contract must be unique and complete")
+
+make created := core["dind_state_new"](
+    "film-001", "DIND Conformance Short", 24, 1, 1920, 1080, "rec709"
+)
+assert(created[0] == "OK", "project creation")
+vary state := created[1]
+assert(core["dind_state_valid"](state), "empty state is valid")
+assert(state[2][3] == 24 and state[2][4] == 1, "rational timebase persisted")
+
+make timecode := core["dind_timecode_to_frames"](0, 0, 1, 0, 24, 1)
+assert(timecode == ["OK", 24], "timecode to frame conversion")
+make from_frames := core["dind_frames_to_timecode"](150, 25, 1)
+assert(from_frames == ["OK", [0, 0, 6, 0]], "frame to timecode conversion")
+make rescaled := core["dind_rescale_frames"](24, 24, 1, 30000, 1001)
+assert(rescaled == ["OK", 30], "rational frame-rate rescale")
+assert(core["dind_frame_rate_valid"](24000, 1001), "fractional cinema rate")
+assert(not core["dind_frame_rate_valid"](23, 1), "unsupported frame rate rejected")
+
+make scene_result := core["dind_scene_add"](state, "scene-001", 1, "Opening", "The opening scene")
+assert(scene_result[0] == "OK", "scene creation")
+change state := scene_result[1]
+
+make shot_result := core["dind_shot_add"](
+    state, "shot-001", "scene-001", 1, "Opening wide", 0, 240, "Establishing shot"
+)
+assert(shot_result[0] == "OK", "shot creation")
+change state := shot_result[1]
+
+make duplicate_scene := core["dind_scene_add"](
+    state, "scene-001", 2, "Duplicate", "Must be rejected"
+)
+assert(duplicate_scene[0] == "ERR", "duplicate identity rejected")
+
+make track_result := core["dind_track_add"](
+    state, "track-001", "animation", "Character animation", 1
+)
+assert(track_result[0] == "OK", "track creation")
+change state := track_result[1]
+
+make asset_result := core["dind_asset_add"](
+    state, "asset-001", "image_sequence", "Opening frames",
+    "media/opening/shot001", "png_sequence", ""
+)
+assert(asset_result[0] == "OK", "asset declaration")
+change state := asset_result[1]
+
+make clip_result := core["dind_clip_add"](
+    state, "clip-001", "track-001", "shot-001", "asset-001",
+    0, 240, 0, 0
+)
+assert(clip_result[0] == "OK", "clip creation")
+change state := clip_result[1]
+assert(core["dind_state_valid"](state), "timeline and asset references validate")
+assert(app["dind_timeline_overlap_count"](state) == 0, "one clip has no overlap")
+
+make overlap_result := core["dind_clip_add"](
+    state, "clip-002", "track-001", "shot-001", "asset-001",
+    180, 60, 240, 1
+)
+assert(overlap_result[0] == "OK", "second clip creation")
+change state := overlap_result[1]
+assert(app["dind_timeline_overlap_count"](state) == 1, "overlapping half-open intervals are detected")
+
+make departments := [
+    "storyboard", "layout", "key_animation", "inbetween",
+    "clean_line", "color", "compositing", "quality_control"
+]
+vary task_index := 0
+each department in departments {
+    make task_id := "task-" ++ text(task_index)
+    make task_result := core["dind_task_add"](
+        state, task_id, "shot-001", department,
+        "Complete " ++ department, "artist", 3
+    )
+    assert(task_result[0] == "OK", "department task creation")
+    change state := task_result[1]
+
+    make started := core["dind_task_transition"](state, task_id, "in_progress")
+    assert(started[0] == "OK", "planned to in_progress")
+    change state := started[1]
+
+    make submitted := core["dind_task_transition"](state, task_id, "review")
+    assert(submitted[0] == "OK", "in_progress to review")
+    change state := submitted[1]
+
+    make approved := core["dind_task_transition"](state, task_id, "approved")
+    assert(approved[0] == "OK", "review to approved")
+    change state := approved[1]
+
+    make done := core["dind_task_transition"](state, task_id, "done")
+    assert(done[0] == "OK", "approved to done")
+    change state := done[1]
+
+    change task_index := task_index + 1
+}
+
+make review_result := core["dind_review_add"](
+    state, "review-001", "shot-001", 1, "supervisor", "Approved after review"
+)
+assert(review_result[0] == "OK", "review record creation")
+change state := review_result[1]
+make review_approved := core["dind_review_resolve"](
+    state, "review-001", "approved", "Picture approved"
+)
+assert(review_approved[0] == "OK", "review approval")
+change state := review_approved[1]
+
+make gate := core["dind_shot_gate"](state, "shot-001")
+assert(gate == ["READY", []], "shot readiness requires all eight departments, review and timeline clip")
+
+make job_result := core["dind_job_add"](
+    state, "render-001", "shot-001", "cinema_4k", 0, 240, 100,
+    "renders/shot-001"
+)
+assert(job_result[0] == "OK", "render plan creation")
+change state := job_result[1]
+make job := core["dind_find_record"](state[10], "render-001")
+assert(job[7] == "blocked_backend", "render execution cannot be reported without a backend")
+make chunks := core["dind_job_chunks"](job)
+assert(size(chunks) == 3, "deterministic render chunk count")
+assert(chunks[0] == [0, 0, 100], "first chunk range")
+assert(chunks[1] == [1, 100, 200], "second chunk range")
+assert(chunks[2] == [2, 200, 240], "last short chunk")
+
+make manifest_result := core["dind_delivery_manifest"](state, "cinema_4k")
+assert(manifest_result[0] == "OK", "delivery manifest creation")
+assert(manifest_result[1][9] == "manifest_only", "delivery manifest is not a rendered master")
+
+assert(core["dind_state_valid"](state), "final state validates")
+make summary := core["dind_project_summary"](state)
+assert(summary[3] == 1 and summary[4] == 1, "scene and shot counts")
+assert(summary[5] == 1 and summary[6] == 2, "track and clip counts")
+assert(summary[8] == 8 and summary[9] == 1, "department tasks and review counts")
+assert(summary[10] == 1 and summary[11] == 1, "planned but blocked render count")
+
+emit "DIND_CORE_CONFORMANCE:PASS"

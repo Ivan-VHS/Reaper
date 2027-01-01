@@ -1,0 +1,14 @@
+# Reaper integration contract checks for Pytyliki Workbench.
+import "../integrations/reaper/workbench_ui_profile.rpr" as profile
+
+make model := profile["ui_profile"]()
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(profile["profile_valid"](model), "Workbench profile is structurally valid")
+assert(model["host_boundary"]["native_engine"] == "pytyliki", "native measurement ownership remains in Pytyliki")
+assert(profile["action_decision"]("processor.profile.read", true, false) == "dispatch-pytyliki-host-service", "processor inspection is read-only")
+assert(profile["action_decision"]("measurement.run", true, false) == "deny-confirmation", "measurements require explicit user start")
+assert(profile["action_decision"]("measurement.run", true, true) == "dispatch-pytyliki-host-service", "confirmed measurement is delegated")
+assert(profile["action_decision"]("voltage.write", true, true) == "deny-read-only-workbench", "no voltage tuning is exposed")
+assert(profile["action_decision"]("unknown", true, true) == "deny-unknown-action", "unknown commands fail closed")
+emit "PYTYLIKI_WORKBENCH_UI_PROFILE:PASS"

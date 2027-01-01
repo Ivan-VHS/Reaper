@@ -1,0 +1,33 @@
+# Temporal Filesystem policy built on the existing journal and history contracts.
+# Snapshot durability, atomic metadata, and rollback execution belong to native storage.
+
+import "./history.rpr" as history
+import "./journal.rpr" as journal
+
+export craft snapshot_record_valid(record) {
+    yield history["record_valid"](record)
+}
+
+export craft snapshot_plan(records, revision, parent, branch, digest) {
+    when not history["history_valid"](records) { yield ["deny-invalid-history", records] }
+    when kind(digest) != "text" or size(digest) == 0 or size(digest) > 128 {
+        yield ["deny-invalid-snapshot-digest", records]
+    }
+    make result := history["append_revision"](records, revision, parent, branch, "snapshot", digest)
+    when result[0] != "appended" { yield result }
+    yield ["snapshot-plan-ready-native-persistence-required", result[1]]
+}
+
+export craft commit_policy(entry, payload_flushed, metadata_flushed) {
+    yield journal["commit_decision"](entry, payload_flushed, metadata_flushed)
+}
+
+export craft restore_decision(records, journal_entries, revision) {
+    when not history["history_valid"](records) or not journal["journal_valid"](journal_entries) {
+        yield ["deny-corrupt-history-or-journal"]
+    }
+    when journal["recovery_index"](journal_entries) < 0 { yield ["deny-no-committed-journal-state"] }
+    make target := history["checkout"](records, revision)
+    when target[0] != "found" { yield ["deny-unknown-revision"] }
+    yield ["restore-through-native-vfs-transaction", target[1]]
+}

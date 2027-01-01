@@ -1,0 +1,412 @@
+# Converted from JavaScript: integrated/DAK/desktop/newsroom/newsroom.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+
+  make API := "http://127.0.0.1:8765"
+  make READ_KEY := "duckos.news.read.v1"
+  make SAVED_KEY := "duckos.news.saved.v1"
+  make CATEGORIES := ["Все", "Украина", "Мир", "Политика", "Экономика", "Технологии", "Наука", "Спорт", "Культура", "Другое"]
+
+  make elements := {
+    # js: date: document.getElementById("dateLine"),
+    # js: live: document.getElementById("liveText"),
+    # js: liveWrap: document.querySelector(".live-indicator"),
+    # js: tabs: document.getElementById("tabs"),
+    # js: search: document.getElementById("searchInput"),
+    # js: unread: document.getElementById("unreadButton"),
+    # js: saved: document.getElementById("savedButton"),
+    # js: refresh: document.getElementById("refreshButton"),
+    # js: sources: document.getElementById("sourceList"),
+    # js: updated: document.getElementById("updatedAt"),
+    # js: banner: document.getElementById("statusBanner"),
+    # js: feed: document.getElementById("feed"),
+    # js: count: document.getElementById("countLine"),
+    # js: dialog: document.getElementById("articleDialog"),
+    # js: close: document.getElementById("closeArticle"),
+    # js: articleCategory: document.getElementById("articleCategory"),
+    # js: articleTitle: document.getElementById("articleTitle"),
+    # js: articleMeta: document.getElementById("articleMeta"),
+    # js: articleSummary: document.getElementById("articleSummary"),
+    # js: articleLink: document.getElementById("originalLink")
+  }
+
+  make state := {
+    # js: category: "Все",
+    # js: query: "",
+    # js: items: [],
+    # js: sources: [],
+    # js: updatedAt: null,
+    # js: read: loadSet(READ_KEY),
+    # js: saved: loadSet(SAVED_KEY),
+    # js: unreadOnly: false,
+    # js: savedOnly: false,
+    # js: loading: false,
+    # js: online: false,
+    # js: refreshSeconds: 300,
+    # js: activeArticle: null
+  }
+
+  craft loadSet(key) {
+    # js: try {
+      make value := JSON.parse(localStorage.getItem(key) || "[]")
+      yield new Set(Array.isArray(value) ? value.filter(item => typeof item === "string") : [])
+    # js: } catch {
+      yield new Set()
+    }
+  }
+
+  craft saveSet(key, value) {
+    # js: try {
+      # js: localStorage.setItem(key, JSON.stringify(Array.from(value)));
+    # js: } catch {
+      # Reading the newspaper remains available when browser storage is disabled.
+    }
+  }
+
+  craft formatDate(value, options) {
+    # js: if (!value) return "дата не указана";
+    make date := new Date(value)
+    # js: if (Number.isNaN(date.getTime())) return "дата не указана";
+    yield new Intl.DateTimeFormat("ru-RU", options || {
+      # js: day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
+    # js: }).format(date);
+  }
+
+  craft setConnection(online, label) {
+    # js: state.online = online;
+    # js: elements.live.textContent = label;
+    # js: elements.liveWrap.classList.toggle("online", online);
+  }
+
+  craft showBanner(title, message, command) {
+    # js: elements.banner.replaceChildren();
+    make strong := document.createElement("strong")
+    # js: strong.textContent = title;
+    make paragraph := document.createElement("span")
+    # js: paragraph.textContent = message;
+    # js: elements.banner.append(strong, paragraph);
+    # js: if (command) {
+      make code := document.createElement("code")
+      # js: code.textContent = command;
+      # js: elements.banner.append(document.createElement("br"), code);
+    }
+    # js: elements.banner.hidden = false;
+  }
+
+  craft hideBanner() {
+    # js: elements.banner.hidden = true;
+    # js: elements.banner.replaceChildren();
+  }
+
+  craft request(path, options) {
+    make response := await fetch(API + path, {
+      # js: mode: "cors",
+      # js: credentials: "omit",
+      # js: cache: "no-store",
+      # js: referrerPolicy: "no-referrer",
+      # js: ...options
+    # js: });
+    make payload := await response.json()
+    # js: if (!response.ok) throw new Error(payload.error || ("HTTP " + response.status));
+    yield payload
+  }
+
+  craft renderTabs() {
+    # js: elements.tabs.replaceChildren();
+    # js: CATEGORIES.forEach(category => {
+      make button := document.createElement("button")
+      # js: button.type = "button";
+      # js: button.className = "tab";
+      # js: button.setAttribute("role", "tab");
+      # js: button.setAttribute("aria-selected", String(state.category === category));
+      # js: button.textContent = category;
+      # js: button.addEventListener("click", () => {
+        # js: state.category = category;
+        # js: renderTabs();
+        # js: loadNews();
+      # js: });
+      # js: elements.tabs.append(button);
+    # js: });
+  }
+
+  craft renderSources() {
+    # js: elements.sources.replaceChildren();
+    # js: if (!state.sources.length) {
+      make empty := document.createElement("span")
+      # js: empty.className = "source-chip muted";
+      # js: empty.textContent = "Источники ещё не проверены";
+      # js: elements.sources.append(empty);
+      yield nothing
+    }
+
+    # js: state.sources.forEach(source => {
+      make chip := document.createElement("span")
+      # js: chip.className = "source-chip " + (source.status === "ok" ? "ok" : "error");
+      # js: chip.title = source.error || (source.article_count + " материалов в источнике");
+      # js: chip.textContent = source.name;
+      # js: elements.sources.append(chip);
+    # js: });
+  }
+
+  craft makeStory(item, index) {
+    make article := document.createElement("article")
+    # js: article.className = "story" + (index === 0 ? " lead" : "");
+    # js: article.dataset.id = item.id;
+
+    # js: if (state.read.has(item.id)) {
+      make stamp := document.createElement("span")
+      # js: stamp.className = "read-stamp";
+      # js: stamp.textContent = "ПРОЧИТАНО";
+      # js: article.append(stamp);
+    }
+
+    make open := document.createElement("button")
+    # js: open.type = "button";
+    # js: open.className = "story-open" + (index === 0 ? " lead-open" : "");
+    # js: open.setAttribute("aria-label", "Открыть материал: " + item.title);
+
+    make content := document.createElement("div")
+    make kicker := document.createElement("div")
+    # js: kicker.className = "kicker";
+    # js: kicker.textContent = item.category || "Новости";
+
+    make title := document.createElement("h2")
+    # js: title.textContent = item.title;
+
+    make deck := document.createElement("p")
+    # js: deck.className = "deck";
+    # js: deck.textContent = item.summary || "Краткий анонс не предоставлен. Откройте оригинальную публикацию.";
+
+    make meta := document.createElement("div")
+    # js: meta.className = "byline";
+    make author := item.author ? item.author + " · " : ""
+    # js: meta.textContent = author + formatDate(item.published_at);
+
+    # js: content.append(kicker, title, deck, meta);
+
+    make photo := document.createElement("div")
+    # js: photo.className = "photo";
+    # js: photo.setAttribute("aria-label", "Декоративная газетная полутоновая иллюстрация");
+
+    # js: if (index === 0) {
+      # js: open.append(content, photo);
+    # js: } else {
+      # js: open.append(photo, content);
+    }
+    # js: open.addEventListener("click", () => openArticle(item));
+    # js: article.append(open);
+
+    make footer := document.createElement("div")
+    # js: footer.className = "story-footer";
+    make source := document.createElement("span")
+    # js: source.className = "story-source";
+    # js: source.textContent = item.source || "Источник не указан";
+    make favorite := document.createElement("button")
+    # js: favorite.type = "button";
+    # js: favorite.className = "favorite-button";
+    # js: favorite.textContent = state.saved.has(item.id) ? "★ В избранном" : "☆ Сохранить";
+    # js: favorite.setAttribute("aria-pressed", String(state.saved.has(item.id)));
+    # js: favorite.setAttribute("aria-label", state.saved.has(item.id) ? "Убрать из сохранённого" : "Сохранить материал");
+    # js: favorite.addEventListener("click", () => toggleSaved(item.id));
+    # js: footer.append(source, favorite);
+    # js: article.append(footer);
+
+    yield article
+  }
+
+  craft visibleItems() {
+    yield state.items.filter(item => {
+      # js: if (state.unreadOnly && state.read.has(item.id)) return false;
+      # js: if (state.savedOnly && !state.saved.has(item.id)) return false;
+      yield true
+    # js: });
+  }
+
+  craft renderFeed() {
+    make items := visibleItems()
+    # js: elements.feed.replaceChildren();
+    # js: elements.feed.setAttribute("aria-busy", String(state.loading));
+
+    # js: if (!items.length) {
+      make empty := document.createElement("div")
+      # js: empty.className = "empty-state";
+      make icon := document.createElement("span")
+      # js: icon.className = "empty-icon";
+      # js: icon.textContent = state.savedOnly ? "★" : "📰";
+      make title := document.createElement("strong")
+      make note := document.createElement("small")
+      # js: if (state.loading) {
+        # js: title.textContent = "Получаем свежие материалы";
+        # js: note.textContent = "Служба опрашивает подключённые источники.";
+      # js: } else if (state.savedOnly) {
+        # js: title.textContent = "Сохранённых материалов пока нет";
+        # js: note.textContent = "Нажмите «☆ Сохранить» у интересной публикации.";
+      # js: } else if (state.unreadOnly) {
+        # js: title.textContent = "Непрочитанных материалов нет";
+        # js: note.textContent = "Вы просмотрели все материалы в этом разделе.";
+      # js: } else if (state.online) {
+        # js: title.textContent = "В этом разделе пока пусто";
+        # js: note.textContent = "Выберите другую рубрику или обновите ленту.";
+      # js: } else {
+        # js: title.textContent = "Лента пока не подключена";
+        # js: note.textContent = "Запустите локальную службу новостей DuckOS.";
+      }
+      # js: empty.append(icon, title, note);
+      # js: elements.feed.append(empty);
+    # js: } else {
+      # js: items.forEach((item, index) => elements.feed.append(makeStory(item, index)));
+    }
+
+    make readCount := state.items.filter(item => state.read.has(item.id)).length
+    # js: elements.count.textContent =
+      # js: "Источников: " + state.sources.length +
+      # js: " · Материалов: " + state.items.length +
+      # js: " · Прочитано: " + readCount +
+      # js: " · Показано: " + items.length;
+  }
+
+  craft renderUpdatedAt() {
+    # js: elements.updated.textContent = state.updatedAt
+      # js: ? "Последняя синхронизация: " + formatDate(state.updatedAt)
+      # js: : "Обновление ещё не выполнено";
+  }
+
+  craft loadNews() {
+    make params := new URLSearchParams({
+      # js: category: state.category,
+      # js: q: state.query,
+      # js: limit: "100"
+    # js: });
+    # js: state.loading = true;
+    # js: renderFeed();
+
+    # js: try {
+      make payload := await request("/api/news?" + params.toString())
+      # js: state.items = Array.isArray(payload.items) ? payload.items : [];
+      # js: state.sources = Array.isArray(payload.sources) ? payload.sources : [];
+      # js: state.updatedAt = payload.updated_at || null;
+      # js: state.refreshSeconds = Math.max(60, Math.min(3600, Number(payload.refresh_seconds) || 300));
+      # js: setConnection(true, state.sources.some(source => source.status === "ok") ? "Источники активны" : "Кэш доступен");
+      # js: hideBanner();
+    # js: } catch (error) {
+      # js: setConnection(false, "Нет соединения");
+      # js: showBanner(
+        # js: "Служба новостей не отвечает",
+        # js: "Интерфейс работает, но для получения актуальных публикаций нужно запустить локальный backend.",
+        # js: "PYTHONPATH=native/services python -m duckos_services news serve"
+      # js: );
+      # js: state.sources = [];
+      # js: state.items = [];
+    # js: } finally {
+      # js: state.loading = false;
+      # js: renderSources();
+      # js: renderUpdatedAt();
+      # js: renderFeed();
+    }
+  }
+
+  craft refreshNews() {
+    # js: if (state.loading && !state.online) return;
+    # js: state.refresh.disabled = true;
+    # js: state.refresh.classList.add("loading");
+    # js: try {
+      # js: await request("/api/news/refresh", { method: "POST" });
+      # js: await loadNews();
+    # js: } catch (error) {
+      # js: setConnection(false, "Нет соединения");
+      # js: showBanner(
+        # js: "Не удалось обновить ленту",
+        # js: error.message || "Локальная служба недоступна.",
+        # js: "PYTHONPATH=native/services python -m duckos_services news serve"
+      # js: );
+    # js: } finally {
+      # js: state.refresh.disabled = false;
+      # js: state.refresh.classList.remove("loading");
+    }
+  }
+
+  craft toggleSaved(identifier) {
+    # js: if (state.saved.has(identifier)) state.saved.delete(identifier);
+    # js: else state.saved.add(identifier);
+    # js: saveSet(SAVED_KEY, state.saved);
+    # js: renderFeed();
+  }
+
+  craft openArticle(item) {
+    # js: state.activeArticle = item;
+    # js: state.read.add(item.id);
+    # js: saveSet(READ_KEY, state.read);
+
+    # js: elements.articleCategory.textContent = item.category || "Новости";
+    # js: elements.articleTitle.textContent = item.title;
+    # js: elements.articleMeta.textContent =
+      # js: (item.source || "Источник не указан") + " · " +
+      # js: (item.author ? item.author + " · " : "") +
+      # js: formatDate(item.published_at);
+    # js: elements.articleSummary.textContent = item.summary || "Издатель не предоставил краткое описание.";
+    # js: elements.articleLink.href = item.url;
+    # js: elements.articleLink.textContent = "Читать оригинал у издателя ↗";
+
+    # js: if (typeof elements.dialog.showModal === "function" && !elements.dialog.open) {
+      # js: elements.dialog.showModal();
+    }
+    # js: renderFeed();
+  }
+
+  craft closeArticle() {
+    # js: if (elements.dialog.open) elements.dialog.close();
+  }
+
+  craft setFilterButton(button, enabled) {
+    # js: button.setAttribute("aria-pressed", String(enabled));
+  }
+
+  # js: elements.close.addEventListener("click", closeArticle);
+  # js: elements.dialog.addEventListener("click", event => {
+    # js: if (event.target === elements.dialog) closeArticle();
+  # js: });
+
+  # js: elements.unread.addEventListener("click", () => {
+    # js: state.unreadOnly = !state.unreadOnly;
+    # js: setFilterButton(elements.unread, state.unreadOnly);
+    # js: renderFeed();
+  # js: });
+
+  # js: elements.saved.addEventListener("click", () => {
+    # js: state.savedOnly = !state.savedOnly;
+    # js: setFilterButton(elements.saved, state.savedOnly);
+    # js: renderFeed();
+  # js: });
+
+  # js: elements.refresh.addEventListener("click", refreshNews);
+
+  # js: let searchTimer;
+  # js: elements.search.addEventListener("input", () => {
+    # js: window.clearTimeout(searchTimer);
+    # js: searchTimer = window.setTimeout(() => {
+      # js: state.query = elements.search.value.trim();
+      # js: loadNews();
+    # js: }, 260);
+  # js: });
+
+  # js: document.addEventListener("keydown", event => {
+    # js: if (event.key === "/" && !event.ctrlKey && !event.metaKey &&
+        # js: !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+      # js: event.preventDefault();
+      # js: elements.search.focus();
+    }
+  # js: });
+
+  # js: elements.date.textContent = new Intl.DateTimeFormat("ru-RU", {
+    # js: weekday: "long", day: "numeric", month: "long", year: "numeric"
+  # js: }).format(new Date());
+
+  # js: renderTabs();
+  # js: renderSources();
+  # js: loadNews();
+
+  # The backend refreshes publishers on its own schedule; this timer only refreshes the view.
+  # js: window.setInterval(loadNews, 60 * 1000);
+# js: })();

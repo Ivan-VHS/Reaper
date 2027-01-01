@@ -1,0 +1,93 @@
+# AETHER-2X kernel power policy v1.
+# Pure deterministic policy only. No MSR, MMIO, firmware, process or IRQ access.
+
+export make POWER_POLICY_SCHEMA := "dak.kernel.power-policy.v1"
+export make POWER_POLICY_VERSION := 1
+
+export craft pressure_index(cpu, memory, thermal, io) {
+    when cpu < 0 or cpu > 1000 or memory < 0 or memory > 1000 or
+         thermal < 0 or thermal > 1000 or io < 0 or io > 1000 {
+        yield -1
+    }
+    yield (cpu * 35 + memory * 25 + thermal * 30 + io * 10 + 50) / 100
+}
+
+# Inputs are normalized, OS-originated aggregate values. Battery and thermal
+# values may be -1 when unavailable; missing values are never interpreted as 0.
+export craft choose_profile(pressure, thermal, battery, discharging,
+                             thermal_critical, latency_sensitive,
+                             thermal_limit, battery_limit, eco_limit) {
+    when pressure < -1 or pressure > 1000 { yield "invalid" }
+    when thermal < -1 or thermal > 1000 or battery < -1 or battery > 1000 {
+        yield "invalid"
+    }
+    when thermal_critical or (thermal >= 0 and thermal >= thermal_limit) {
+        yield "thermal_guard"
+    }
+    when latency_sensitive { yield "performance" }
+    when battery >= 0 and discharging and battery <= battery_limit {
+        yield "ultra_survival"
+    }
+    when pressure >= 0 and pressure >= eco_limit { yield "eco" }
+    yield "balanced"
+}
+
+# Timer coalescing applies only to DAK-owned software timers. Never to IRQs,
+# input devices, audio DMA, network interrupt moderation or device deadlines.
+export craft timer_slack_ms(profile, deadline_pending, configured_max_ms) {
+    when configured_max_ms < 0 or configured_max_ms > 250 { yield -1 }
+    when deadline_pending or profile == "performance" { yield 0 }
+    when profile == "thermal_guard" {
+        when configured_max_ms < 5 { yield configured_max_ms }
+        yield 5
+    }
+    when profile == "eco" {
+        when configured_max_ms < 20 { yield configured_max_ms }
+        yield 20
+    }
+    when profile == "ultra_survival" {
+        when configured_max_ms < 100 { yield configured_max_ms }
+        yield 100
+    }
+    when profile == "balanced" {
+        when configured_max_ms < 2 { yield configured_max_ms }
+        yield 2
+    }
+    yield -1
+}
+
+# Only DAK-owned non-critical worker groups are eligible. Other processes and
+# kernel services are outside this policy's authority.
+export craft owned_worker_quantization_allowed(enabled, worker_count,
+                                                max_worker_count, capability) {
+    when not enabled or worker_count <= 0 { yield false }
+    when worker_count > max_worker_count or max_worker_count > 4096 { yield false }
+    yield capability == "power.owned-workers"
+}
+
+export craft idle_admission(online_cpu, runnable, current_active,
+                            active_irqs, pending_irqs, held_locks,
+                            preempt_depth, dma_leases, activity_blocked,
+                            now_ns, wake_ns) {
+    when not online_cpu or runnable != 0 or current_active or
+         active_irqs != 0 or pending_irqs != 0 or held_locks != 0 or
+         preempt_depth != 0 or dma_leases != 0 or activity_blocked or
+         now_ns <= 0 or wake_ns <= now_ns {
+        yield "deny-idle"
+    }
+    yield "idle-backend-recheck-required"
+}
+
+# Applying a recommendation requires an explicit capability-bearing adapter.
+# This function never applies a setting and never emits hardware instructions.
+export craft apply_admission(user_confirmed, auto_apply_enabled,
+                             adapter_capability, transaction_ready,
+                             manager_generation, request_generation) {
+    when manager_generation <= 0 or request_generation != manager_generation {
+        yield "deny-stale-generation"
+    }
+    when not user_confirmed and not auto_apply_enabled { yield "deny-no-consent" }
+    when adapter_capability != "power.policy.apply" { yield "deny-capability" }
+    when not transaction_ready { yield "deny-no-rollback" }
+    yield "allow-adapter-validation"
+}

@@ -1,0 +1,70 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tools/assemble_fighter_sprite_atlas.py
+# Target language: Reaper (.rpr)
+
+# Assemble and verify the checked-in Potreby combat sprite atlas.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import base64
+# py-import: import binascii
+# py-import: import hashlib
+# py-import: import struct
+# py-import: import sys
+# py-import: from pathlib import Path
+make EXPECTED_SHA256 := "475b498b007edfee27f1ad9020d4f02195e56bc4fdff8f0e766100d564cc62ec"
+make EXPECTED_SIZE := [640, 384]
+craft read_parts(parts_dir) {
+    make parts := sorted(parts_dir["glob"]("part-*.txt"))
+    if (not parts) {
+        # py-stmt: raise ValueError(f'no part-*.txt files found in {parts_dir}')
+    }
+    make expected := "[f'part-{index:02d}.txt' for index in range(1, len(parts) + 1)]"
+    make actual := "[part.name for part in parts]"
+    if (actual != expected) {
+        # py-stmt: raise ValueError(f'atlas parts must be contiguous and ordered: expected {expected}, got {actual}')
+    }
+    make encoded := ""["join"]("(part.read_text(encoding='ascii').strip() for part in parts)")
+    # py-try
+    yield base64["b64decode"](encoded, true)
+    # py-except (binascii.Error, ValueError)
+    # py-stmt: raise ValueError(f'atlas source is not valid base64: {error}') from error
+}
+
+craft validate_png(data) {
+    if ((len(data) < 24) or (data[slice_range(0, 8)] != "b'\\x89PNG\\r\\n\\x1a\\n'")) {
+        # py-stmt: raise ValueError('assembled atlas is not a PNG file')
+    }
+    # py-assign: width, height = struct.unpack('>II', data[16:24])
+    vary _tmp_assign := struct["unpack"](">II", data[slice_range(16, 24)])
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    if ([width, height] != EXPECTED_SIZE) {
+        # py-stmt: raise ValueError(f'expected atlas {EXPECTED_SIZE[0]}x{EXPECTED_SIZE[1]}, got {width}x{height}')
+    }
+    make actual := hashlib["sha256"](data)["hexdigest"]()
+    if (actual != EXPECTED_SHA256) {
+        # py-stmt: raise ValueError(f'atlas SHA-256 mismatch: expected {EXPECTED_SHA256}, got {actual}')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--parts-dir", Path, true)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make args := parser["parse_args"]()
+    # py-try
+    make data := read_parts(args["parts_dir"])
+    make _ := validate_png(data)
+    make _ := args["output"]["parent"]["mkdir"](true, true)
+    make temporary := args["output"]["with_suffix"]((args["output"]["suffix"] + ".tmp"))
+    make _ := temporary["write_bytes"](data)
+    make _ := temporary["replace"](args["output"])
+    # py-except (OSError, ValueError)
+    emit "assemble_fighter_sprite_atlas: " ++ text(error)
+    yield 1
+    emit "assembled " ++ text(args["output"]) ++ " (" ++ text(len(data)) ++ " bytes, SHA-256 " ++ text(EXPECTED_SHA256) ++ ")"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

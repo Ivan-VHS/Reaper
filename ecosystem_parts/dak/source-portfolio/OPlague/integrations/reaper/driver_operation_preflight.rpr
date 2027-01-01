@@ -1,0 +1,91 @@
+# Reaper admission policy for a driver-operation plan.
+# This policy validates evidence flags only. It never installs or removes drivers.
+#
+# Descriptor:
+# [plan_id_valid, criticality_known, service_authenticated, elevated,
+#  exact_user_confirmation, recovery_snapshot_verified, artifact_hash_verified,
+#  package_signature_verified, compatibility_verified, disk_space_available,
+#  target_files_unlocked, offline_artifact_available, power_window_safe,
+#  active_network_target, alternate_network_path]
+
+craft boolean_value(value) {
+    yield kind(value) == "boolean"
+}
+
+craft driver_plan_disposition(flags) {
+    when kind(flags) != "list" or size(flags) != 15 {
+        yield "INVALID_DESCRIPTOR"
+    }
+    when not boolean_value(flags[0]) or not boolean_value(flags[1]) or not boolean_value(flags[2]) or not boolean_value(flags[3]) or not boolean_value(flags[4]) or not boolean_value(flags[5]) or not boolean_value(flags[6]) or not boolean_value(flags[7]) or not boolean_value(flags[8]) or not boolean_value(flags[9]) or not boolean_value(flags[10]) or not boolean_value(flags[11]) or not boolean_value(flags[12]) or not boolean_value(flags[13]) or not boolean_value(flags[14]) {
+        yield "INVALID_BOOLEAN_FIELD"
+    }
+    when not flags[0] {
+        yield "INVALID_PLAN_ID"
+    }
+    when not flags[1] {
+        yield "UNKNOWN_DEVICE_CRITICALITY"
+    }
+    when not flags[2] {
+        yield "LOCAL_SERVICE_NOT_AUTHENTICATED"
+    }
+    when not flags[3] {
+        yield "ELEVATION_REQUIRED"
+    }
+    when not flags[4] {
+        yield "USER_CONFIRMATION_REQUIRED"
+    }
+    when not flags[5] {
+        yield "RECOVERY_SNAPSHOT_REQUIRED"
+    }
+    when not flags[6] {
+        yield "ARTIFACT_HASH_UNVERIFIED"
+    }
+    when not flags[7] {
+        yield "PACKAGE_SIGNATURE_UNVERIFIED"
+    }
+    when not flags[8] {
+        yield "COMPATIBILITY_UNVERIFIED"
+    }
+    when not flags[9] {
+        yield "INSUFFICIENT_DISK_SPACE"
+    }
+    when not flags[10] {
+        yield "TARGET_FILES_LOCKED"
+    }
+    when not flags[11] {
+        yield "OFFLINE_ARTIFACT_MISSING"
+    }
+    when not flags[12] {
+        yield "MAINTENANCE_WINDOW_UNSAFE"
+    }
+    when flags[13] {
+        when not flags[14] {
+            yield "NETWORK_RECOVERY_PATH_MISSING"
+        }
+    }
+    yield "PLAN_ONLY_READY"
+}
+
+make ordinary_ready := [true, true, true, true, true, true, true, true, true, true, true, true, true, false, false]
+make network_ready := [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+make invalid_identity := [false, true, true, true, true, true, true, true, true, true, true, true, true, false, false]
+make unknown_device := [true, false, true, true, true, true, true, true, true, true, true, true, true, false, false]
+make missing_confirmation := [true, true, true, true, false, true, true, true, true, true, true, true, true, false, false]
+make no_snapshot := [true, true, true, true, true, false, true, true, true, true, true, true, true, false, false]
+make unsigned_package := [true, true, true, true, true, true, true, false, true, true, true, true, true, false, false]
+make network_without_fallback := [true, true, true, true, true, true, true, true, true, true, true, true, true, true, false]
+make malformed_descriptor := "not-a-list"
+make malformed_flag := [true, true, true, true, true, true, true, true, true, true, true, true, "yes", false, false]
+
+assert(driver_plan_disposition(ordinary_ready) == "PLAN_ONLY_READY", "ordinary request is admitted for plan display only")
+assert(driver_plan_disposition(network_ready) == "PLAN_ONLY_READY", "network request needs and has a fallback path")
+assert(driver_plan_disposition(invalid_identity) == "INVALID_PLAN_ID", "invalid plan identity must fail")
+assert(driver_plan_disposition(unknown_device) == "UNKNOWN_DEVICE_CRITICALITY", "unknown device class must fail closed")
+assert(driver_plan_disposition(missing_confirmation) == "USER_CONFIRMATION_REQUIRED", "confirmation is mandatory")
+assert(driver_plan_disposition(no_snapshot) == "RECOVERY_SNAPSHOT_REQUIRED", "verified recovery is mandatory")
+assert(driver_plan_disposition(unsigned_package) == "PACKAGE_SIGNATURE_UNVERIFIED", "package signature is mandatory")
+assert(driver_plan_disposition(network_without_fallback) == "NETWORK_RECOVERY_PATH_MISSING", "active network path needs an alternative")
+assert(driver_plan_disposition(malformed_descriptor) == "INVALID_DESCRIPTOR", "descriptor shape must be checked")
+assert(driver_plan_disposition(malformed_flag) == "INVALID_BOOLEAN_FIELD", "flag types must be checked")
+
+emit "OPLAGUE_REAPER_DRIVER_PREFLIGHT:PASS"

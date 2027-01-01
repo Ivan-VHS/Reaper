@@ -1,0 +1,13 @@
+import "saas_compute_policy.rpr" as policy
+
+make context := ["tenant-pytyliki", "subject-1", 3, "workspace-local", "local_workstation", "active"]
+make bounded := ["compute.bounded", 100000, 200000, 67108864, 134217728, true]
+assert(policy["pytyliki_saas_context_valid"](context), "active tenant context")
+assert(policy["pytyliki_saas_compute_decision"](context, bounded) == "dispatch-bounded-local-native-operation", "bounded local compute admitted")
+assert(policy["pytyliki_saas_compute_decision"](context, ["benchmark.run", 10, 100, 1024, 4096, false]) == "deny-user-approval", "benchmark requires user approval")
+assert(policy["pytyliki_saas_compute_decision"](context, ["compute.bounded", 100001, 100000, 1024, 4096, true]) == "deny-step-budget", "step budget enforced")
+assert(policy["pytyliki_saas_compute_decision"](context, ["compute.bounded", 10, 100, 4097, 4096, true]) == "deny-memory-budget", "memory budget enforced")
+assert(policy["pytyliki_saas_compute_decision"](["tenant-pytyliki", "subject-1", 3, "workspace-local", "remote", "active"], bounded) == "deny-invalid-tenant-context", "remote scope rejected")
+assert(policy["pytyliki_saas_transport_decision"]("network.connect") == "deny-outside-workstation-boundary", "no implicit network access")
+assert(policy["pytyliki_saas_transport_decision"]("firmware.write") == "deny-outside-workstation-boundary", "no firmware mutation")
+emit "PYTYLIKI_SAAS_COMPUTE_POLICY_V1:PASS"

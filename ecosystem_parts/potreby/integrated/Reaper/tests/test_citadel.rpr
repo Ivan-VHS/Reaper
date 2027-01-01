@@ -1,0 +1,60 @@
+# Converted from Python: integrated/Reaper/tests/test_citadel.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.citadel import CitadelRouter, RelayError, RelayNotFoundError, RelayPayloadError
+# class CitadelRouterTests(unittest.TestCase)
+craft CitadelRouterTests__test_dispatch_passes_the_original_object_reference(self) {
+    make router := CitadelRouter()
+    make payload := {"items": [1, 2]}
+    make _ := router["register"]("worker", "lambda value: value", dict)
+    make _ := self["assertIs"](router["dispatch"]("worker", payload), payload)
+}
+
+craft CitadelRouterTests__test_type_mismatch_is_rejected_and_counted(self) {
+    make router := CitadelRouter()
+    make _ := router["register"]("numbers", "lambda value: value + 1", int)
+    make _ := self["assertEqual"](router["dispatch"]("numbers", 4), 5)
+    # py-with: self.assertRaises(RelayPayloadError)
+    make _ := router["dispatch"]("numbers", "4")
+    make _ := self["assertEqual"](router["stats"]()[0]["dispatches"], 1)
+    make _ := self["assertEqual"](router["stats"]()[0]["rejected"], 1)
+}
+
+craft CitadelRouterTests__test_duplicate_unknown_and_capacity_paths(self) {
+    make router := CitadelRouter(1)
+    make _ := router["register"]("one", "lambda value: value")
+    # py-with: self.assertRaises(RelayError)
+    make _ := router["register"]("one", "lambda value: value")
+    # py-with: self.assertRaises(RelayError)
+    make _ := router["register"]("two", "lambda value: value")
+    # py-with: self.assertRaises(RelayNotFoundError)
+    make _ := router["dispatch"]("missing", nothing)
+    make _ := self["assertEqual"](router["destinations"](), ["one"])
+    make _ := self["assertTrue"](router["unregister"]("one"))
+    make _ := self["assertFalse"](router["unregister"]("one"))
+}
+
+craft CitadelRouterTests__test_handler_failure_is_reported_in_stats_and_propagated(self) {
+    make router := CitadelRouter()
+    craft fail(_value) {
+        # py-stmt: raise RuntimeError('handler failed')
+    }
+
+    make _ := router["register"]("fail", fail)
+    # py-with: self.assertRaisesRegex(RuntimeError, 'handler failed')
+    make _ := router["dispatch"]("fail", nothing)
+    make _ := self["assertEqual"](router["stats"]()[0]["failures"], 1)
+}
+
+craft CitadelRouterTests__test_configuration_is_validated(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := CitadelRouter(0)
+    # py-with: self.assertRaises(TypeError)
+    make _ := CitadelRouter()["register"]("bad", "lambda value: value", [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

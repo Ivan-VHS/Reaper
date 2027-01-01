@@ -1,0 +1,16 @@
+# Embedded Reaper Ecosystem Part: Ivan-VHS/DAK
+# Imported directly into Ivan-VHS/Reaper under ecosystem_parts/dak/
+
+make PART_SCHEMA := "reaper.ecosystem-part.v1"
+make PART_SLUG := "dak"
+make SOURCE_REPO := "Ivan-VHS/DAK"
+make EMBEDDED_FILE_COUNT := 6906
+
+craft part_info() {
+    yield {
+        "schema": PART_SCHEMA,
+        "slug": PART_SLUG,
+        "source_repo": SOURCE_REPO,
+        "embedded_files": EMBEDDED_FILE_COUNT
+    }
+}

@@ -1,0 +1,23 @@
+# Converted from Python: tests/test_precision.py
+# Target language: Reaper (.rpr)
+
+# py-import: from decimal import Decimal
+# py-import: import pytest
+# py-import: from noi.precision import quantize_dither, rec709_luma, validate_monotonic_lut
+craft test_rec709_luma_uses_decimal_precision() {
+    # py-stmt: assert rec709_luma((1, 1, 1)) == Decimal('1.0000')
+    # py-stmt: assert rec709_luma((0, 0, 0)) == Decimal('0.0000')
+}
+
+craft test_deterministic_quantization_is_bounded() {
+    # py-stmt: assert quantize_dither(0.5, 8) == 128
+    # py-stmt: assert quantize_dither(1.2, 10) == 1023
+    # py-stmt: assert quantize_dither(-0.5, 8) == 0
+    # py-with: pytest.raises(ValueError)
+    make _ := quantize_dither(0.5, 24)
+}
+
+craft test_monotonic_lut_qc() {
+    # py-stmt: assert validate_monotonic_lut([(0, 0, 0), (0.5, 0.5, 0.5), (1, 1, 1)])[0]
+    # py-stmt: assert not validate_monotonic_lut([(0, 0, 0), (0.8, 0.8, 0.8), (0.1, 0.1, 0.1)])[0]
+}

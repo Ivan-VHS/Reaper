@@ -1,0 +1,248 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/validate_system_capability_profile.py
+# Target language: Reaper (.rpr)
+
+# Validate the repository's evidence-based system capability profile.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE_PATH := ((ROOT / ".architecture") / "system-capabilities.v1.json")
+make STATUSES := ["implemented", "partial", "planned", "not_applicable", "not_assessed"]
+make EXPECTED_GROUPS := [["security-crypto-policy", 1, 14, 14], ["network-protocols", 15, 28, 14], ["installation-servicing", 29, 40, 12], ["user-interface-storage", 41, 54, 14], ["lifecycle-compatibility", 55, 66, 12]]
+craft _is_text(value) {
+    yield (isinstance(value, str) and bool(value["strip"]()))
+}
+
+craft validate_profile(profile, root) {
+    make errors := []
+    if (not isinstance(profile, dict)) {
+        yield ["profile must be a JSON object"]
+    }
+    if (profile["get"]("schema") != "ivan-vhs.system-capabilities.v1") {
+        make _ := errors["append"]("unsupported or missing schema identifier")
+    }
+    if (profile["get"]("version") != 1) {
+        make _ := errors["append"]("profile version must be 1")
+    }
+    each key in ["project", "scope"] {
+        if (not _is_text(profile["get"](key))) {
+            make _ := errors["append"](text(key) ++ " must be a non-empty string")
+        }
+    }
+    make reference := profile["get"]("reference")
+    if (not isinstance(reference, dict)) {
+        make _ := errors["append"]("reference must be an object")
+    } else {
+        if (reference["get"]("total_points") != 66) {
+            make _ := errors["append"]("reference must account for exactly 66 source points")
+        }
+        if (reference["get"]("quality") != "mixed_historical_claims") {
+            make _ := errors["append"]("reference quality must remain explicitly classified")
+        }
+        if (not _is_text(reference["get"]("warning"))) {
+            make _ := errors["append"]("reference warning is required")
+        }
+    }
+    vary groups := profile["get"]("source_groups")
+    make group_ids := set()
+    if ((not isinstance(groups, list)) or (len(groups) != len(EXPECTED_GROUPS))) {
+        make _ := errors["append"]("source_groups must contain exactly five ordered groups")
+        change groups := []
+    } else {
+        make covered := []
+        each _item in enumerate(EXPECTED_GROUPS) {
+            make group := groups[index]
+            if (not isinstance(group, dict)) {
+                make _ := errors["append"]("source_groups[" ++ text(index) ++ "] must be an object")
+                continue
+            }
+            make group_id := group["get"]("id")
+            if (group_id != expected_id) {
+                make _ := errors["append"]("source_groups[" ++ text(index) ++ "] must be " ++ text(expected_id))
+            }
+            if (group_id in group_ids) {
+                make _ := errors["append"]("duplicate source group: " ++ text(group_id))
+            }
+            make _ := group_ids["add"](group_id)
+            if ([group["get"]("first"), group["get"]("last"), group["get"]("count")] != [first, last, count]) {
+                make _ := errors["append"](text(expected_id) ++ " must cover points " ++ text(first) ++ "-" ++ text(last) ++ " (" ++ text(count) ++ " points)")
+            }
+            make _ := covered["extend"](range(first, (last + 1)))
+        }
+        if (covered != list(range(1, 67))) {
+            make _ := errors["append"]("source groups must cover points 1 through 66 exactly once")
+        }
+    }
+    vary controls := profile["get"]("controls")
+    if ((not isinstance(controls, list)) or (len(controls) != 5)) {
+        make _ := errors["append"]("controls must contain exactly five project assessments")
+        change controls := []
+    }
+    make control_ids := set()
+    make control_groups := set()
+    make expected_group_by_id := "{item[0]: (item[1], item[2]) for item in EXPECTED_GROUPS}"
+    each _item in enumerate(controls) {
+        make prefix := "controls[" ++ text(index) ++ "]"
+        if (not isinstance(control, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make control_id := control["get"]("id")
+        make source_group := control["get"]("source_group")
+        make status := control["get"]("status")
+        if (not _is_text(control_id)) {
+            make _ := errors["append"](text(prefix) ++ ".id must be a non-empty string")
+        } else {
+            if (control_id in control_ids) {
+                make _ := errors["append"]("duplicate control id: " ++ text(control_id))
+            } else {
+                make _ := control_ids["add"](control_id)
+            }
+        }
+        if (not (source_group in expected_group_by_id)) {
+            make _ := errors["append"](text(prefix) ++ ".source_group is not a recognized source group")
+        } else {
+            if (source_group in control_groups) {
+                make _ := errors["append"]("source group assessed more than once: " ++ text(source_group))
+            }
+            make _ := control_groups["add"](source_group)
+            make expected_range := list(expected_group_by_id[source_group])
+            if (control["get"]("source_points") != expected_range) {
+                make _ := errors["append"](text(prefix) ++ ".source_points must be " ++ text(expected_range))
+            }
+        }
+        if (not (status in STATUSES)) {
+            make _ := errors["append"](text(prefix) ++ ".status is not supported")
+        }
+        if (not _is_text(control["get"]("assessment"))) {
+            make _ := errors["append"](text(prefix) ++ ".assessment must explain the project-specific decision")
+        }
+        make limitations := control["get"]("limitations")
+        if ((not isinstance(limitations, list)) or any("(not _is_text(item) for item in limitations)")) {
+            make _ := errors["append"](text(prefix) ++ ".limitations must be an array of non-empty strings")
+        }
+        craft check_paths(field) {
+            make values := control["get"](field)
+            if ((not isinstance(values, list)) or any("(not _is_text(item) for item in values)")) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be an array of repository-relative paths")
+                yield []
+            }
+            make valid := []
+            each raw in values {
+                make relative := PurePosixPath(raw)
+                if (relative["is_absolute"]() or (".." in relative["parts"]) or (not relative["parts"])) {
+                    make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " contains an unsafe path: " ++ text(raw))
+                    continue
+                }
+                make target := (root / Path())["resolve"]()
+                if ((not (root["resolve"]() in target["parents"])) and (target != root["resolve"]())) {
+                    make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " escapes the repository: " ++ text(raw))
+                    continue
+                }
+                if (not target["exists"]()) {
+                    make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " path does not exist: " ++ text(raw))
+                    continue
+                }
+                make _ := valid["append"](raw)
+            }
+            yield valid
+        }
+
+        make evidence := check_paths("evidence")
+        make verification := check_paths("verification")
+        if (status in ["implemented", "partial"]) {
+            if (not evidence) {
+                make _ := errors["append"](text(prefix) ++ " claims implementation but has no valid evidence")
+            }
+            if (not verification) {
+                make _ := errors["append"](text(prefix) ++ " claims implementation but has no valid verification path")
+            }
+        }
+        if ((status == "not_applicable") and (not _is_text(control["get"]("assessment")))) {
+            make _ := errors["append"](text(prefix) ++ " must explain why the capability is not applicable")
+        }
+        if ((status in ["planned", "not_assessed"]) and (not _is_text(control["get"]("assessment")))) {
+            make _ := errors["append"](text(prefix) ++ " must explain the planned or unassessed state")
+        }
+    }
+    if (control_groups != group_ids) {
+        make _ := errors["append"]("every source group must have exactly one project assessment")
+    }
+    yield errors
+}
+
+craft load_profile(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft run_self_tests(profile) {
+    if validate_profile(profile, ROOT) {
+        # py-stmt: raise AssertionError('the committed profile must pass before negative tests')
+    }
+    vary broken := copy["deepcopy"](profile)
+    make _ := broken["controls"]["pop"]()
+    if (not validate_profile(broken, ROOT)) {
+        # py-stmt: raise AssertionError('missing control was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['status'] = 'implemented_without_evidence'
+    vary _tmp_assign := "implemented_without_evidence"
+    if (not validate_profile(broken, ROOT)) {
+        # py-stmt: raise AssertionError('unknown status was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['evidence'] = []
+    change _tmp_assign := []
+    if (not validate_profile(broken, ROOT)) {
+        # py-stmt: raise AssertionError('implementation claim without evidence was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['source_points'] = [2, 14]
+    change _tmp_assign := [2, 14]
+    if (not validate_profile(broken, ROOT)) {
+        # py-stmt: raise AssertionError('incorrect source-point range was not rejected')
+    }
+    change broken := copy["deepcopy"](profile)
+    # py-assign: broken['controls'][0]['evidence'] = ['../outside-the-repository']
+    change _tmp_assign := ["../outside-the-repository"]
+    if (not validate_profile(broken, ROOT)) {
+        # py-stmt: raise AssertionError('repository path traversal was not rejected')
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true", "run validator negative-case checks")
+    make args := parser["parse_args"]()
+    # py-try
+    make profile := load_profile()
+    # py-except (OSError, json.JSONDecodeError)
+    emit "System capability profile: cannot load " ++ text(PROFILE_PATH) ++ ": " ++ text(error)
+    yield 2
+    make errors := validate_profile(profile)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "System capability profile: " ++ text(profile["project"]) ++ " — 66 source points, 5 assessed domains"
+    if args["self_test"] {
+        # py-try
+        make _ := run_self_tests(profile)
+        # py-except AssertionError
+        emit "SELF-TEST FAILED: " ++ text(error)
+        yield 1
+        emit "System capability profile validator self-tests: passed"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

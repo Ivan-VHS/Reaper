@@ -1,0 +1,48 @@
+# Converted from JavaScript Module: integrated/Reaper/tests/project-ladder.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { validateProjectLadder } from "../tools/validate_project_ladder.mjs";
+
+make ROOT := resolve(dirname(fileURLToPath(import.meta.url)), "..")
+make record := JSON.parse(readFileSync(resolve(ROOT, ".github/project-ladder.v1.json"), "utf8"))
+
+# mjs: test("the repository maturity record satisfies cumulative gates and evidence paths", () => {
+  # mjs: assert.deepEqual(validateProjectLadder(record, ROOT), []);
+# mjs: });
+
+# mjs: test("stage names and order are canonical", () => {
+  make changed := structuredClone(record)
+  # mjs: changed.stages[2].name = "Vanguard";
+  # mjs: assert.ok(validateProjectLadder(changed, ROOT).some(error => error.includes("canonical order")));
+# mjs: });
+
+# mjs: test("a completed stage cannot follow a pending stage", () => {
+  make changed := structuredClone(record)
+  # mjs: changed.stages[0].status = "pending";
+  # mjs: assert.ok(validateProjectLadder(changed, ROOT).some(error => error.includes("completed stage cannot follow")));
+# mjs: });
+
+# mjs: test("missing evidence paths are rejected", () => {
+  make changed := structuredClone(record)
+  make stage := changed.stages.find(item => item.number === changed.current_stage)
+  # mjs: stage.evidence[0].path = "this-path-must-not-exist";
+  # mjs: assert.ok(validateProjectLadder(changed, ROOT).some(error => error.includes("does not exist")));
+# mjs: });
+
+# mjs: test("a completed stage cannot omit one of its required evidence categories", () => {
+  make changed := structuredClone(record)
+  make stage := changed.stages.find(item => item.number === 3)
+  # mjs: stage.evidence = stage.evidence.filter(item => item.kind !== "tests");
+  # mjs: assert.ok(validateProjectLadder(changed, ROOT).some(error => error.includes("missing required evidence kind tests")));
+# mjs: });
+
+# mjs: test("verified status requires a pinned CI run and test evidence", () => {
+  make changed := structuredClone(record)
+  # mjs: changed.assessment = "verified";
+  # mjs: assert.ok(validateProjectLadder(changed, ROOT).some(error => error.includes("verified assessment requires")));
+# mjs: });

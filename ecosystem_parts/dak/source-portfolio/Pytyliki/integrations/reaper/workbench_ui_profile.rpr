@@ -1,0 +1,68 @@
+# Pytyliki Workbench UI profile v1.
+# Reaper owns product workflow; Pytyliki owns bounded native measurement evidence.
+
+export craft ui_profile() {
+    yield {
+        "schema": "ivan-vhs.ui-profile.v1",
+        "id": "pytyliki.workbench",
+        "title": "Pytyliki Workbench",
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "shared_shell": "https://github.com/Ivan-VHS/Reaper/blob/main/studio/shell_component_catalog.rpr",
+        "navigation": ["overview", "processor", "memory", "benchmarks", "reports", "diagnostics", "settings"],
+        "panels": [
+            {"id": "host_summary", "purpose": "read_only_processor_and_memory_identity"},
+            {"id": "processor_topology", "purpose": "logical_topology_and_reported_isa"},
+            {"id": "measurement_runner", "purpose": "bounded_repeatable_cpu_memory_numerical_workloads"},
+            {"id": "run_evidence", "purpose": "checksums_statistics_and_host_configuration"},
+            {"id": "report_compare", "purpose": "same_host_run_comparison"}
+        ],
+        "capabilities": ["processor.profile.read", "memory.topology.read", "measurement.run", "report.read", "report.export"],
+        "restrictions": ["no_clock_tuning", "no_voltage_changes", "no_affinity_changes", "no_firmware_access", "no_device_writes"],
+        "visualization": {"primary": "measurement_timeline", "secondary": "processor_topology", "evidence_label": "host_and_run_scoped"},
+        "host_boundary": {"native_engine": "pytyliki", "unknown_backend": "deny", "measurement": "bounded_and_user_started"}
+    }
+}
+
+export craft profile_valid(profile) {
+    when profile["schema"] != "ivan-vhs.ui-profile.v1" or profile["id"] != "pytyliki.workbench" {
+        yield false
+    }
+    when size(profile["panels"]) != 5 or size(profile["navigation"]) < 6 {
+        yield false
+    }
+    yield profile["host_boundary"]["unknown_backend"] == "deny"
+}
+
+export craft action_decision(action, capability_granted, confirmed) {
+    when kind(action) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action == "processor.tune" or action == "voltage.write" or action == "firmware.flash" or action == "device.write" {
+        yield "deny-read-only-workbench"
+    }
+    when action != "processor.profile.read" and action != "memory.topology.read" and action != "measurement.run" and action != "report.read" and action != "report.export" {
+        yield "deny-unknown-action"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when action == "measurement.run" and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-pytyliki-host-service"
+}

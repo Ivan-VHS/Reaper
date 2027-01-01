@@ -1,0 +1,90 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-compatibility.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: COMPATIBILITY_ENTRIES,
+  # mjs: buildCompatibilityCommand
+# mjs: } from "../mora/compatibility.js";
+
+# mjs: test("the compatibility catalogue includes runtimes, launchers, graphics layers and macOS tools", () => {
+  make names := new Set(COMPATIBILITY_ENTRIES.map((entry) => entry.name))
+  # mjs: for (const name of [
+    # mjs: "Wine", "Proton", "DOSBox / Staging", "Winetricks", "DXVK",
+    # mjs: "vkd3d-proton", "CrossOver", "Bottles", "Lutris", "Heroic",
+    # mjs: "PortProton", "PlayOnLinux", "PlayOnMac", "Whisky", "Kegworks",
+    # mjs: "Game Porting Toolkit", "ReactOS"
+  # mjs: ]) {
+    # mjs: assert.ok(names.has(name), name + " must be documented");
+  }
+# mjs: });
+
+# mjs: test("command builder only emits bounded DuckOS compatibility commands", () => {
+  # mjs: assert.equal(buildCompatibilityCommand("status"), "duckos compatibility status");
+  # mjs: assert.equal(buildCompatibilityCommand("prefixes"), "duckos compatibility prefixes");
+  # mjs: assert.equal(
+    # mjs: buildCompatibilityCommand("create-prefix", { prefix: "games", architecture: "win64" }),
+    # mjs: "duckos compatibility create-prefix --name 'games' --arch win64"
+  # mjs: );
+  # mjs: assert.equal(
+    # mjs: buildCompatibilityCommand("install-component", { prefix: "games", component: "dxvk" }),
+    # mjs: "duckos compatibility install-component --prefix 'games' --component 'dxvk'"
+  # mjs: );
+# mjs: });
+
+# mjs: test("third-party managers and ReactOS QEMU commands are allowlisted", () => {
+  # mjs: assert.equal(
+    # mjs: buildCompatibilityCommand("open-manager", { manager: "bottles" }),
+    # mjs: "duckos compatibility open-manager --name 'bottles'"
+  # mjs: );
+  # mjs: assert.throws(() => buildCompatibilityCommand("open-manager", { manager: "../shell" }), /разрешённом списке/);
+  # mjs: assert.equal(
+    # mjs: buildCompatibilityCommand("create-reactos-disk", {
+      # mjs: diskPath: "/home/user/VM/reactos.qcow2", sizeGiB: 32
+    # mjs: }),
+    # mjs: "duckos compatibility create-reactos-disk --path '/home/user/VM/reactos.qcow2' --size-gib 32"
+  # mjs: );
+  # mjs: assert.match(
+    # mjs: buildCompatibilityCommand("launch-reactos", {
+      # mjs: reactosDisk: "/home/user/VM/reactos.qcow2",
+      # mjs: reactosIso: "/home/user/Downloads/ReactOS.iso",
+      # mjs: reactosMemory: 4096,
+      # mjs: reactosCpus: 4
+    # mjs: }),
+    # mjs: /--iso '\/home\/user\/Downloads\/ReactOS\.iso' --memory-mib 4096 --cpus 4$/
+  # mjs: );
+  # mjs: assert.throws(() => buildCompatibilityCommand("create-reactos-disk", {
+    # mjs: diskPath: "/tmp/reactos.img", sizeGiB: 32
+  # mjs: }), /qcow2/);
+  # mjs: assert.throws(() => buildCompatibilityCommand("launch-reactos", {
+    # mjs: reactosDisk: "/tmp/reactos.qcow2", reactosMemory: 512, reactosCpus: 2
+  # mjs: }), /Память ReactOS/);
+# mjs: });
+
+# mjs: test("launch paths are shell-quoted and engine-specific prefix arguments are required", () => {
+  # mjs: assert.equal(
+    # mjs: buildCompatibilityCommand("launch", {
+      # mjs: engine: "wine", prefix: "games", executable: "/home/user/My Game's setup.exe"
+    # mjs: }),
+    # mjs: "duckos compatibility launch --engine wine --prefix 'games' -- '/home/user/My Game'\\''s setup.exe'"
+  # mjs: );
+  # mjs: assert.throws(() => buildCompatibilityCommand("launch", {
+    # mjs: engine: "wine", prefix: "../outside", executable: "/tmp/game.exe"
+  # mjs: }), /Имя префикса/);
+  # mjs: assert.throws(() => buildCompatibilityCommand("launch", {
+    # mjs: engine: "proton", executable: "/tmp/game.exe"
+  # mjs: }), /Steam compatdata path/);
+  # mjs: assert.throws(() => buildCompatibilityCommand("install-component", {
+    # mjs: prefix: "games", component: "arbitrary"
+  # mjs: }), /разрешённом списке/);
+# mjs: });
+
+# mjs: test("Proton and DOSBox command lines are distinct from Wine prefix commands", () => {
+  # mjs: assert.match(buildCompatibilityCommand("launch", {
+    # mjs: engine: "proton", compatData: "/home/user/Steam/steamapps/compatdata/123", executable: "/games/title.exe"
+  # mjs: }), /--compat-data/);
+  # mjs: assert.match(buildCompatibilityCommand("launch", {
+    # mjs: engine: "dosbox", executable: "/games/OLDGAME.EXE"
+  # mjs: }), /--engine dosbox/);
+# mjs: });

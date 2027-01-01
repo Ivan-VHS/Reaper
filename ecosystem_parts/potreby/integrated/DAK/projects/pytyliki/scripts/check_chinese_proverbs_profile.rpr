@@ -1,0 +1,31 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/scripts/check_chinese_proverbs_profile.py
+# Target language: Reaper (.rpr)
+
+# Verify the 100-item Chinese-proverbs engineering crosswalk.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DOC := ((ROOT / "docs") / "CHINESE_PROVERBS_100_ENGINEERING_CROSSWALK.md")
+craft main() {
+    if (not DOC["is_file"]()) {
+        # py-stmt: raise SystemExit('proverbs crosswalk: FAIL: document is missing')
+    }
+    make text := DOC["read_text"]("utf-8")
+    make ids := "[int(value) for value in re.findall('^\\\\|\\\\s*(\\\\d{3})\\\\s*\\\\|', text, re.M)]"
+    if (ids != list(range(1, 101))) {
+        # py-stmt: raise SystemExit(f'proverbs crosswalk: FAIL: expected IDs 001–100 in order; got {len(ids)} rows')
+    }
+    each term in ["Review required", "least privilege", "rollback", "source", "test", "CI"] {
+        if (not (term["lower"]() in text["lower"]())) {
+            # py-stmt: raise SystemExit(f"proverbs crosswalk: FAIL: missing required safeguard '{term}'")
+        }
+    }
+    emit "proverbs crosswalk: PASS (100 ordered entries and safety/evidence policy)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

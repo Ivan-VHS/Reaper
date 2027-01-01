@@ -1,0 +1,390 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_backend.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.studio_backend import DOCUMENT_SCHEMA, PROJECT_MANIFEST, StudioBackend, StudioBackendError
+# class StudioBackendProjectTests(unittest.TestCase)
+craft StudioBackendProjectTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.workspace = Path(self.temporary.name) / 'workspace'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "workspace")
+    # py-assign: self.backend = StudioBackend(self.workspace)
+    change _tmp_assign := StudioBackend(self["workspace"])
+}
+
+craft StudioBackendProjectTests__create_project(self) {
+    yield self["backend"]["create_project"]("demo", "Studio Demo")
+}
+
+craft StudioBackendProjectTests__test_create_open_list_and_read_starter_project(self) {
+    make created := self["create_project"]()
+    make _ := self["assertEqual"](created["project_id"], "demo")
+    make _ := self["assertEqual"](created["name"], "Studio Demo")
+    make _ := self["assertEqual"](created["revision"], 1)
+    make _ := self["assertEqual"](created["entrypoint"], "src/main.rpr")
+    make _ := self["assertEqual"](self["backend"]["open_project"]("demo"), created)
+    make _ := self["assertEqual"](self["backend"]["list_projects"](), [created])
+    make document := self["backend"]["read_document"]("demo", created["entrypoint"])
+    make _ := self["assertIn"]("make answer := 42", document["text"])
+    make _ := self["assertEqual"](len(document["sha256"]), 64)
+    make _ := self["assertEqual"](document["as_contract"]()["schema"], DOCUMENT_SCHEMA)
+    make _ := self["assertEqual"](document["revision"], 1)
+}
+
+craft StudioBackendProjectTests__test_project_identifier_and_name_are_validated(self) {
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["create_project"]("../escape", "Bad Project")
+    make _ := self["assertEqual"](invalid_id["exception"]["code"], "invalid_project_id")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["create_project"]("bad-name", "  ")
+    make _ := self["assertEqual"](invalid_name["exception"]["code"], "invalid_project_name")
+}
+
+craft StudioBackendProjectTests__test_duplicate_project_creation_is_rejected_without_overwrite(self) {
+    make _ := self["create_project"]()
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["create_project"]("demo", "Different Name")
+    make _ := self["assertEqual"](conflict["exception"]["code"], "project_exists")
+    make _ := self["assertEqual"](self["backend"]["open_project"]("demo")["name"], "Studio Demo")
+}
+
+craft StudioBackendProjectTests__test_project_manifest_rejects_duplicate_keys_and_unknown_shape(self) {
+    make project := self["create_project"]()
+    make manifest_path := (project["root"] / PROJECT_MANIFEST)
+    make _ := manifest_path["write_text"]("{\"schema\":\"reaper.studio-project.v1\",\"schema\":\"other\",\"project_id\":\"demo\",\"name\":\"Studio Demo\",\"revision\":1,\"entrypoint\":\"src/main.rpr\"}", "utf-8")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["open_project"]("demo")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_project")
+}
+
+craft StudioBackendProjectTests__test_project_manifest_rejects_mismatched_identity(self) {
+    make project := self["create_project"]()
+    make manifest := project["as_manifest"]()
+    # py-assign: manifest['project_id'] = 'other'
+    vary _tmp_assign := "other"
+    make _ := (project["root"] / PROJECT_MANIFEST)["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["open_project"]("demo")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_project")
+}
+
+craft StudioBackendProjectTests__test_project_manifest_rejects_unknown_schema(self) {
+    make project := self["create_project"]()
+    make manifest := project["as_manifest"]()
+    # py-assign: manifest['schema'] = 'reaper.studio-project.v99'
+    vary _tmp_assign := "reaper.studio-project.v99"
+    make _ := (project["root"] / PROJECT_MANIFEST)["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["open_project"]("demo")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "unsupported_project_schema")
+}
+
+craft StudioBackendProjectTests__test_project_manifest_rejects_missing_entrypoint(self) {
+    make project := self["create_project"]()
+    make _ := ((project["root"] / "src") / "main.rpr")["unlink"]()
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["open_project"]("demo")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_project")
+}
+
+craft StudioBackendProjectTests__test_workspace_listing_skips_unrelated_files_and_symlinks(self) {
+    make project := self["create_project"]()
+    make _ := (self["workspace"] / "notes.txt")["write_text"]("not a project", "utf-8")
+    make outside := (Path(self["temporary"]["name"]) / "outside")
+    make _ := outside["mkdir"]()
+    make link := (self["workspace"] / "linked-project")
+    # py-try
+    make _ := link["symlink_to"](outside, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this host")
+    make _ := self["assertEqual"]("[item.project_id for item in self.backend.list_projects()]", [project["project_id"]])
+}
+
+craft StudioBackendProjectTests__test_parent_traversal_and_absolute_paths_are_rejected(self) {
+    make _ := self["create_project"]()
+    each bad_path in ["../outside.rpr", "src/../main.rpr", "/tmp/evil.rpr", "C:/evil.rpr", "src\\evil.rpr"] {
+        # py-with: self.subTest(path=bad_path)
+        # py-with: self.assertRaises(StudioBackendError)
+        make _ := self["backend"]["read_document"]("demo", bad_path)
+        make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_path")
+    }
+}
+
+craft StudioBackendProjectTests__test_symlink_document_and_symlink_parent_are_rejected(self) {
+    make project := self["create_project"]()
+    make outside := (Path(self["temporary"]["name"]) / "outside")
+    make _ := outside["mkdir"]()
+    make secret := (outside / "secret.rpr")
+    make _ := secret["write_text"]("say(\"outside\")\n", "utf-8")
+    # py-try
+    make _ := ((project["root"] / "src") / "linked.rpr")["symlink_to"](secret)
+    make _ := (project["root"] / "linked-dir")["symlink_to"](outside, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable on this host")
+    each relative_path in ["src/linked.rpr", "linked-dir/secret.rpr"] {
+        # py-with: self.subTest(path=relative_path)
+        # py-with: self.assertRaises(StudioBackendError)
+        make _ := self["backend"]["read_document"]("demo", relative_path)
+        make _ := self["assertEqual"](invalid["exception"]["code"], "unsafe_document_path")
+    }
+}
+
+craft StudioBackendProjectTests__test_non_regular_document_is_rejected(self) {
+    make project := self["create_project"]()
+    make directory := ((project["root"] / "src") / "nested.rpr")
+    make _ := directory["mkdir"]()
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["read_document"]("demo", "src/nested.rpr")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "unsafe_document_path")
+}
+
+# class StudioBackendDocumentTests(unittest.TestCase)
+craft StudioBackendDocumentTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.backend = StudioBackend(Path(self.temporary.name) / 'workspace')
+    change _tmp_assign := StudioBackend((Path(self["temporary"]["name"]) / "workspace"))
+    # py-assign: self.project = self.backend.create_project('demo', 'Studio Demo')
+    change _tmp_assign := self["backend"]["create_project"]("demo", "Studio Demo")
+}
+
+craft StudioBackendDocumentTests__test_save_uses_sha256_optimistic_concurrency_and_increments_session_revision(self) {
+    make first := self["backend"]["read_document"]("demo", "src/main.rpr")
+    make saved := self["backend"]["save_document"]("demo", "src/main.rpr", "make answer := 84\nsay(answer)\n", first["sha256"], first["revision"])
+    make _ := self["assertEqual"](saved["revision"], (first["revision"] + 1))
+    make _ := self["assertNotEqual"](saved["sha256"], first["sha256"])
+    make _ := self["assertEqual"](self["backend"]["read_document"]("demo", "src/main.rpr")["text"], saved["text"])
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["save_document"]("demo", "src/main.rpr", "make answer := 21\n", first["sha256"], first["revision"])
+    make _ := self["assertEqual"](conflict["exception"]["code"], "write_conflict")
+}
+
+craft StudioBackendDocumentTests__test_existing_document_requires_expected_hash(self) {
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["save_document"]("demo", "src/main.rpr", "make answer := 21\n", nothing, 1)
+    make _ := self["assertEqual"](conflict["exception"]["code"], "write_conflict")
+}
+
+craft StudioBackendDocumentTests__test_new_document_is_created_with_safe_parent_directories(self) {
+    make saved := self["backend"]["save_document"]("demo", "src/modules/example.rpr", "make value := 7\n", nothing, 1)
+    make _ := self["assertEqual"](saved["revision"], 2)
+    make _ := self["assertTrue"]((self["project"]["root"] / "src/modules/example.rpr")["is_file"]())
+}
+
+craft StudioBackendDocumentTests__test_missing_document_cannot_be_resurrected_with_old_hash(self) {
+    make path := ((self["project"]["root"] / "src") / "main.rpr")
+    make digest := self["backend"]["read_document"]("demo", "src/main.rpr")["sha256"]
+    make _ := path["unlink"]()
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["save_document"]("demo", "src/main.rpr", "make answer := 21\n", digest, 1)
+    make _ := self["assertEqual"](conflict["exception"]["code"], "write_conflict")
+}
+
+craft StudioBackendDocumentTests__test_document_revision_cannot_overflow(self) {
+    make snapshot := self["backend"]["read_document"]("demo", "src/main.rpr")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["save_document"]("demo", "src/main.rpr", snapshot["text"], snapshot["sha256"], 2147483647)
+    make _ := self["assertEqual"](exhausted["exception"]["code"], "revision_exhausted")
+}
+
+craft StudioBackendDocumentTests__test_read_only_document_cannot_be_saved(self) {
+    make snapshot := self["backend"]["read_document"]("demo", "src/main.rpr", true)
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["save_document"]("demo", snapshot["relative_path"], "make answer := 21\n", snapshot["sha256"], snapshot["revision"], true)
+    make _ := self["assertEqual"](denied["exception"]["code"], "read_only_document")
+}
+
+craft StudioBackendDocumentTests__test_document_size_limit_is_enforced_before_write(self) {
+    make first := self["backend"]["save_document"]("demo", "src/tiny.rpr", "x\\n", nothing, 1)
+    # py-assign: self.backend.max_document_bytes = 12
+    vary _tmp_assign := 12
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["save_document"]("demo", "src/tiny.rpr", ("x" * 13), first["sha256"], first["revision"])
+    make _ := self["assertEqual"](limit["exception"]["code"], "size_limit")
+    make _ := self["assertEqual"](self["backend"]["read_document"]("demo", "src/tiny.rpr")["sha256"], first["sha256"])
+}
+
+craft StudioBackendDocumentTests__test_invalid_utf8_is_rejected(self) {
+    make path := ((self["project"]["root"] / "src") / "main.rpr")
+    make _ := path["write_bytes"]("b'\\xff\\xfe'")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["read_document"]("demo", "src/main.rpr")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_encoding")
+}
+
+craft StudioBackendDocumentTests__test_language_check_delegates_to_existing_reaper_service(self) {
+    # py-assign: status, result = self.backend.check_document('demo', 'src/main.rpr')
+    vary _tmp_assign := self["backend"]["check_document"]("demo", "src/main.rpr")
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["operation"], "language.check")
+    make _ := self["assertEqual"](result["project_id"], "demo")
+}
+
+craft StudioBackendDocumentTests__test_language_service_rejects_non_reaper_sources(self) {
+    make _ := self["backend"]["save_document"]("demo", "src/app.js", "console.log('not Reaper source')\n", nothing, 1)
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["check_document"]("demo", "src/app.js")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "unsupported_source_type")
+}
+
+craft StudioBackendDocumentTests__test_check_source_text_uses_unsaved_editor_buffer(self) {
+    make original := self["backend"]["read_document"]("demo", "src/main.rpr")
+    make source := "make answer := 84\nsay(answer)\n"
+    # py-assign: status, result = self.backend.check_source_text('demo', 'src/main.rpr', source, revision=original.revision + 1)
+    vary _tmp_assign := self["backend"]["check_source_text"]("demo", "src/main.rpr", source, (original["revision"] + 1))
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["document_revision"], (original["revision"] + 1))
+    make _ := self["assertNotEqual"](result["document_sha256"], original["sha256"])
+    make _ := self["assertEqual"](self["backend"]["read_document"]("demo", "src/main.rpr")["sha256"], original["sha256"])
+}
+
+craft StudioBackendDocumentTests__test_check_source_text_enforces_source_limit_and_type(self) {
+    # py-assign: self.backend.max_document_bytes = 16
+    vary _tmp_assign := 16
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["check_source_text"]("demo", "src/main.rpr", ("x" * 17))
+    make _ := self["assertEqual"](limit["exception"]["code"], "size_limit")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["check_source_text"]("demo", "src/main.rpr", "x ")
+    make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_document")
+}
+
+craft StudioBackendDocumentTests__test_reaper_policy_rejects_unsafe_operation_paths(self) {
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["authorize_operation"]("editor", "save", "studio.source.edit", 1, "src/../outside.rpr")
+    make _ := self["assertEqual"](denied["exception"]["code"], "invalid_path")
+}
+
+craft StudioBackendDocumentTests__test_reaper_policy_denies_missing_capability(self) {
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["authorize_operation"]("editor", "save", "studio.project.read", 1)
+    make _ := self["assertEqual"](denied["exception"]["code"], "capability_denied")
+}
+
+craft StudioBackendDocumentTests__test_reaper_policy_requires_confirmation_for_compiler_operations(self) {
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["authorize_operation"]("compiler", "compile", "reaper.compiler.inspect", false, 1)
+    make _ := self["assertEqual"](denied["exception"]["code"], "confirmation_required")
+}
+
+craft StudioBackendDocumentTests__test_reaper_policy_rejects_unknown_actions(self) {
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := self["backend"]["authorize_operation"]("editor", "delete-project-root", "studio.source.edit", 1)
+    make _ := self["assertEqual"](denied["exception"]["code"], "operation_denied")
+}
+
+# class StudioBackendExecutionTests(unittest.TestCase)
+craft StudioBackendExecutionTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.workspace = Path(self.temporary.name) / 'workspace'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "workspace")
+}
+
+craft StudioBackendExecutionTests__test_execution_is_disabled_by_default(self) {
+    make backend := StudioBackend(self["workspace"])
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := backend["run_document"]("demo", "src/main.rpr", true)
+    make _ := self["assertEqual"](denied["exception"]["code"], "execution_disabled")
+}
+
+craft StudioBackendExecutionTests__test_execution_requires_per_operation_confirmation(self) {
+    make backend := StudioBackend(self["workspace"], true)
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := backend["run_document"]("demo", "src/main.rpr", false)
+    make _ := self["assertEqual"](denied["exception"]["code"], "confirmation_required")
+}
+
+craft StudioBackendExecutionTests__test_explicitly_enabled_restricted_execution_works(self) {
+    make backend := StudioBackend(self["workspace"], true)
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    # py-assign: status, result = backend.run_document('demo', 'src/main.rpr', confirmed=True)
+    vary _tmp_assign := backend["run_document"]("demo", "src/main.rpr", true)
+    make status := _tmp_assign[0]
+    make result := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](result["operation"], "language.run")
+    make _ := self["assertIn"]("result", result)
+}
+
+craft StudioBackendExecutionTests__test_execution_engine_is_validated(self) {
+    make backend := StudioBackend(self["workspace"], true)
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    # py-with: self.assertRaises(StudioBackendError)
+    make _ := backend["run_document"]("demo", "src/main.rpr", "shell", true)
+    make _ := self["assertEqual"](invalid["exception"]["code"], "invalid_engine")
+}
+
+craft StudioBackendExecutionTests__test_restricted_execution_rejects_maza_links(self) {
+    make backend := StudioBackend(self["workspace"], true)
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    make source := "maza \"src/library.rpr\" as library\nsay(\"blocked\")\n"
+    make original := backend["read_document"]("demo", "src/main.rpr")
+    make _ := backend["save_document"]("demo", "src/main.rpr", source, original["sha256"], original["revision"])
+    # py-assign: status, response = backend.run_document('demo', 'src/main.rpr', confirmed=True)
+    vary _tmp_assign := backend["run_document"]("demo", "src/main.rpr", true)
+    make status := _tmp_assign[0]
+    make response := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 422)
+    make _ := self["assertEqual"](response["result"]["error"]["code"], "restricted_effect")
+}
+
+craft StudioBackendExecutionTests__test_restricted_execution_uses_reaper_pure_builtin_allowlist(self) {
+    make backend := StudioBackend(self["workspace"], true)
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    make allowlist := backend["_studio_runtime_builtin_allowlist"]
+    make _ := self["assertIsNotNone"](allowlist)
+    make _ := self["assertIn"]("say", allowlist)
+    make _ := self["assertIn"]("map", allowlist)
+    each forbidden in ["file_open", "app_run", "ffi_open", "maza_refresh", "consent_revoke"] {
+        # py-with: self.subTest(builtin=forbidden)
+        make _ := self["assertNotIn"](forbidden, allowlist)
+    }
+}
+
+craft StudioBackendExecutionTests__test_restricted_execution_cannot_call_filesystem_builtins(self) {
+    make backend := StudioBackend(self["workspace"], true)
+    make _ := backend["create_project"]("demo", "Studio Demo")
+    make source := "say(file_open(\"src/private.txt\"))\n"
+    make original := backend["read_document"]("demo", "src/main.rpr")
+    make _ := backend["save_document"]("demo", "src/main.rpr", source, original["sha256"], original["revision"])
+    # py-assign: status, response = backend.run_document('demo', 'src/main.rpr', confirmed=True)
+    vary _tmp_assign := backend["run_document"]("demo", "src/main.rpr", true)
+    make status := _tmp_assign[0]
+    make response := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 422)
+    make _ := self["assertEqual"](response["result"]["error"]["code"], "runtime_error")
+    make _ := self["assertIn"]("file_open", response["result"]["error"]["message"])
+}
+
+craft StudioBackendExecutionTests__test_capability_report_does_not_claim_missing_native_services(self) {
+    make backend := StudioBackend(self["workspace"])
+    make report := "{item['id']: item['status'] for item in backend.capability_report()}"
+    make _ := self["assertEqual"](report["projects.create"], "implemented")
+    make _ := self["assertEqual"](report["documents.save"], "implemented")
+    make _ := self["assertEqual"](report["language.check"], "implemented")
+    make _ := self["assertEqual"](report["language.run"], "opt_in")
+    make _ := self["assertEqual"](report["compiler.build"], "not_bound")
+    make _ := self["assertEqual"](report["debug.session"], "not_bound")
+    make _ := self["assertEqual"](report["desktop.windowing"], "not_bound")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

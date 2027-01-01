@@ -1,0 +1,216 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/tokenizer.py
+# Target language: Reaper (.rpr)
+
+# Deterministic UTF-8 byte-level BPE tokenizer owned by the RVoid runtime.
+# py-import: from __future__ import annotations
+# py-import: from collections import Counter
+# py-import: from dataclasses import dataclass
+# py-import: import heapq
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Iterable, Sequence
+make TOKENIZER_SCHEMA := "rvoid.byte-bpe.v1"
+make BASE_VOCAB_SIZE := 256
+# class ByteBPETokenizer
+# py-ann: merges: tuple[tuple[int, int], ...]
+craft ByteBPETokenizer____post_init__(self) {
+    vary available := BASE_VOCAB_SIZE
+    each _item in enumerate(self["merges"]) {
+        if ((len(pair) != 2) or any("(not isinstance(item, int) for item in pair)")) {
+            # py-stmt: raise ValueError('each BPE merge must contain two integer token IDs')
+        }
+        if ((pair[0] < 0) or (pair[1] < 0) or (pair[0] >= available) or (pair[1] >= available)) {
+            # py-stmt: raise ValueError(f'merge {index} references a token that does not exist yet')
+        }
+        change available := (available + 1)
+    }
+}
+
+# @property
+craft ByteBPETokenizer__eos_id(self) {
+    yield (BASE_VOCAB_SIZE + len(self["merges"]))
+}
+
+# @property
+craft ByteBPETokenizer__vocab_size(self) {
+    yield (self["eos_id"] + 1)
+}
+
+# @classmethod
+craft ByteBPETokenizer__train(cls, texts, vocab_size, min_pair_frequency) {
+    if (not ((257 <= vocab_size) and (vocab_size <= 65536))) {
+        # py-stmt: raise ValueError('vocab_size must be between 257 and 65536')
+    }
+    if (min_pair_frequency < 2) {
+        # py-stmt: raise ValueError('min_pair_frequency must be at least 2')
+    }
+    make sequences := "[list(text.encode('utf-8')) for text in texts if text]"
+    if (not sequences) {
+        # py-stmt: raise ValueError('cannot train a tokenizer on an empty corpus')
+    }
+    make merges := []
+    vary next_id := BASE_VOCAB_SIZE
+    while (next_id < vocab_size) {
+        make counts := Counter()
+        each sequence in sequences {
+            make _ := counts["update"](zip(sequence, sequence[slice_range(1, nothing)]))
+        }
+        if (not counts) {
+            break
+        }
+        # py-assign: best_pair, frequency = min(counts.items(), key=lambda item: (-item[1], item[0][0], item[0][1]))
+        vary _tmp_assign := min(counts["items"](), "lambda item: (-item[1], item[0][0], item[0][1])")
+        make best_pair := _tmp_assign[0]
+        make frequency := _tmp_assign[1]
+        if (frequency < min_pair_frequency) {
+            break
+        }
+        make _ := merges["append"](best_pair)
+        each _item in enumerate(sequences) {
+            make merged := []
+            vary cursor := 0
+            while (cursor < len(sequence)) {
+                if (((cursor + 1) < len(sequence)) and ([sequence[cursor], sequence[(cursor + 1)]] == best_pair)) {
+                    make _ := merged["append"](next_id)
+                    change cursor := (cursor + 2)
+                } else {
+                    make _ := merged["append"](sequence[cursor])
+                    change cursor := (cursor + 1)
+                }
+            }
+            # py-assign: sequences[index] = merged
+            vary _tmp_assign := merged
+        }
+        change next_id := (next_id + 1)
+    }
+    yield cls(tuple(merges))
+}
+
+craft ByteBPETokenizer__encode(self, text, add_eos) {
+    if (not isinstance(text, str)) {
+        # py-stmt: raise TypeError('text must be str')
+    }
+    vary tokens := list(text["encode"]("utf-8"))
+    if (tokens and self["merges"]) {
+        make ranks := "{pair: rank for rank, pair in enumerate(self.merges)}"
+        make previous := "[index - 1 for index in range(len(tokens))]"
+        make following := "[index + 1 if index + 1 < len(tokens) else -1 for index in range(len(tokens))]"
+        make active := ([true] * len(tokens))
+        make heap := []
+        craft push_pair(left, right) {
+            make rank := ranks["get"]([tokens[left], tokens[right]])
+            if (rank != nothing) {
+                make _ := heapq["heappush"](heap, [rank, left, right])
+            }
+        }
+
+        each index in range((len(tokens) - 1)) {
+            make _ := push_pair(index, (index + 1))
+        }
+        while heap {
+            # py-assign: rank, left, right = heapq.heappop(heap)
+            vary _tmp_assign := heapq["heappop"](heap)
+            make rank := _tmp_assign[0]
+            make left := _tmp_assign[1]
+            make right := _tmp_assign[2]
+            if ((not active[left]) or (not active[right]) or (following[left] != right)) {
+                continue
+            }
+            if (ranks["get"]([tokens[left], tokens[right]]) != rank) {
+                continue
+            }
+            # py-assign: tokens[left] = BASE_VOCAB_SIZE + rank
+            vary _tmp_assign := (BASE_VOCAB_SIZE + rank)
+            # py-assign: active[right] = False
+            vary _tmp_assign := false
+            # py-assign: following[left] = following[right]
+            vary _tmp_assign := following[right]
+            if (following[right] != (-1)) {
+                # py-assign: previous[following[right]] = left
+                vary _tmp_assign := left
+            }
+            make before := previous[left]
+            make after := following[left]
+            if (before != (-1)) {
+                make _ := push_pair(before, left)
+            }
+            if (after != (-1)) {
+                make _ := push_pair(left, after)
+            }
+        }
+        make encoded := []
+        vary cursor := 0
+        while (cursor != (-1)) {
+            make _ := encoded["append"](tokens[cursor])
+            vary cursor := following[cursor]
+        }
+        change tokens := encoded
+    }
+    if add_eos {
+        make _ := tokens["append"](self["eos_id"])
+    }
+    yield tokens
+}
+
+craft ByteBPETokenizer__decode(self, token_ids, skip_special_tokens) {
+    make pieces := "[bytes((index,)) for index in range(BASE_VOCAB_SIZE)]"
+    each _item in self["merges"] {
+        make _ := pieces["append"]((pieces[left] + pieces[right]))
+    }
+    make output := bytearray()
+    each token_id in token_ids {
+        if ((token_id == self["eos_id"]) and skip_special_tokens) {
+            continue
+        }
+        if ((not isinstance(token_id, int)) or (token_id < 0) or (token_id >= self["eos_id"])) {
+            # py-stmt: raise ValueError(f'token ID {token_id!r} is outside the tokenizer vocabulary')
+        }
+        make _ := output["extend"](pieces[token_id])
+    }
+    yield output["decode"]("utf-8", "replace")
+}
+
+craft ByteBPETokenizer__to_dict(self) {
+    yield {"schema": TOKENIZER_SCHEMA, "base_vocab_size": BASE_VOCAB_SIZE, "eos_id": self["eos_id"], "merges": "[[left, right] for left, right in self.merges]"}
+}
+
+# @classmethod
+craft ByteBPETokenizer__from_dict(cls, data) {
+    if ((data["get"]("schema") != TOKENIZER_SCHEMA) or (data["get"]("base_vocab_size") != BASE_VOCAB_SIZE)) {
+        # py-stmt: raise ValueError('unsupported RVoid tokenizer schema')
+    }
+    make raw_merges := data["get"]("merges")
+    if (not isinstance(raw_merges, list)) {
+        # py-stmt: raise ValueError('tokenizer merges must be a list')
+    }
+    make merges := []
+    each item in raw_merges {
+        if ((not isinstance(item, list)) or (len(item) != 2)) {
+            # py-stmt: raise ValueError('malformed BPE merge')
+        }
+        if (not all("(isinstance(value, int) for value in item)")) {
+            # py-stmt: raise ValueError('BPE merge IDs must be integers')
+        }
+        make _ := merges["append"]([item[0], item[1]])
+    }
+    make tokenizer := cls(tuple(merges))
+    if (data["get"]("eos_id") != tokenizer["eos_id"]) {
+        # py-stmt: raise ValueError('tokenizer EOS ID does not match its merge table')
+    }
+    yield tokenizer
+}
+
+craft ByteBPETokenizer__save(self, path) {
+    make destination := Path(path)
+    make _ := destination["parent"]["mkdir"](true, true)
+    make _ := destination["write_text"]((json["dumps"](self["to_dict"](), false, true, 2) + "\n"), "utf-8")
+}
+
+# @classmethod
+craft ByteBPETokenizer__load(cls, path) {
+    make data := json["loads"](Path(path)["read_text"]("utf-8"))
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('tokenizer file must contain a JSON object')
+    }
+    yield cls["from_dict"](data)
+}

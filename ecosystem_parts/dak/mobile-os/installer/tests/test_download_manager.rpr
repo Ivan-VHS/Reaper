@@ -1,0 +1,110 @@
+# Converted from Python: mobile-os/installer/tests/test_download_manager.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: import download_manager as manager
+make PAYLOAD := "b'test DAK image bytes'"
+# class FakeResponse
+craft FakeResponse____init__(self, body, final_url) {
+    # py-assign: self._stream = io.BytesIO(body)
+    vary _tmp_assign := io["BytesIO"](body)
+    # py-assign: self._final_url = final_url
+    change _tmp_assign := final_url
+}
+
+craft FakeResponse____enter__(self) {
+    yield self
+}
+
+craft FakeResponse____exit__(self) {
+    make _ := self["_stream"]["close"]()
+}
+
+craft FakeResponse__read(self, size) {
+    yield self["_stream"]["read"](size)
+}
+
+craft FakeResponse__geturl(self) {
+    yield self["_final_url"]
+}
+
+craft api_release(tag, published, assets) {
+    yield {"tag_name": tag, "name": tag, "published_at": published, "created_at": published, "draft": false, "assets": assets}
+}
+
+craft api_asset(name, body, url) {
+    yield {"name": name, "size": len(body), "digest": ("sha256:" + hashlib["sha256"](body)["hexdigest"]()), "browser_download_url": (url or "https://github.com/Ivan-VHS/DAK/releases/download/old/" ++ text(name))}
+}
+
+# class DownloadManagerTests(unittest.TestCase)
+craft DownloadManagerTests__test_archival_assets_are_visible_but_never_silently_selected(self) {
+    make payload := [api_release("newest", "2026-12-23T10:00:00Z", []), api_release("old", "2026-11-25T10:00:00Z", [api_asset("DAK-preview.iso.zst")])]
+    make response := FakeResponse(json["dumps"](payload)["encode"](), manager["API_URL"])
+    # py-with: patch.object(manager, '_open_request', return_value=response)
+    make catalog := manager["load_release_catalog"]()
+    make _ := self["assertEqual"](len(catalog), 1)
+    make _ := self["assertTrue"](catalog[0]["archival"])
+    make _ := self["assertEqual"](catalog[0]["kind"], "dak-desktop-image")
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch.object(manager, '_open_request')
+    # py-with: self.assertRaises(manager.DownloadError)
+    make _ := manager["download_asset"](catalog[0], directory)
+    make _ := opener["assert_not_called"]()
+}
+
+craft DownloadManagerTests__test_download_checks_digest_and_writes_atomically(self) {
+    make asset := manager["ReleaseAsset"]("anthem-test.dakbundle", "anthem-android-bundle", "v-test", "Test", "2026-12-23T10:00:00Z", false, len(PAYLOAD), hashlib["sha256"](PAYLOAD)["hexdigest"](), "https://github.com/Ivan-VHS/DAK/releases/download/v-test/anthem-test.dakbundle")
+    make response := FakeResponse(PAYLOAD, "https://release-assets.githubusercontent.com/asset.bin")
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch.object(manager, '_open_request', return_value=response)
+    make saved := manager["download_asset"](asset, directory)
+    make _ := self["assertEqual"](saved["read_bytes"](), PAYLOAD)
+    make _ := self["assertEqual"](list(Path(directory)["glob"]("*.part")), [])
+}
+
+craft DownloadManagerTests__test_digest_mismatch_does_not_leave_a_partial_file(self) {
+    make asset := manager["ReleaseAsset"]("broken.iso", "dak-desktop-image", "v-test", "Test", "2026-12-23T10:00:00Z", false, len(PAYLOAD), ("0" * 64), "https://github.com/Ivan-VHS/DAK/releases/download/v-test/broken.iso")
+    make response := FakeResponse(PAYLOAD, "https://release-assets.githubusercontent.com/asset.bin")
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: patch.object(manager, '_open_request', return_value=response)
+    # py-with: self.assertRaisesRegex(manager.DownloadError, 'SHA-256')
+    make _ := manager["download_asset"](asset, directory)
+    make _ := self["assertEqual"](list(Path(directory)["iterdir"]()), [])
+}
+
+craft DownloadManagerTests__test_rejects_untrusted_redirect_and_existing_file(self) {
+    make asset := manager["ReleaseAsset"]("DAK.iso", "dak-desktop-image", "v-test", "Test", "2026-12-23T10:00:00Z", false, len(PAYLOAD), hashlib["sha256"](PAYLOAD)["hexdigest"](), "https://github.com/Ivan-VHS/DAK/releases/download/v-test/DAK.iso")
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(directory) / asset["name"])
+    make _ := target["write_bytes"]("b'keep'")
+    # py-with: self.assertRaisesRegex(manager.DownloadError, 'overwrite')
+    make _ := manager["download_asset"](asset, directory)
+    make response := FakeResponse(PAYLOAD, "https://example.com/redirect")
+    # py-with: patch.object(manager, '_open_request', return_value=response)
+    # py-with: self.assertRaisesRegex(manager.DownloadError, 'redirected')
+    make _ := manager["download_asset"](asset, directory, true)
+    make _ := self["assertEqual"](target["read_bytes"](), "b'keep'")
+}
+
+craft DownloadManagerTests__test_release_parser_ignores_missing_digest_and_untrusted_urls(self) {
+    make missing_digest := api_asset("unsigned.iso")
+    make _ := missing_digest["pop"]("digest")
+    make wrong_host := api_asset("elsewhere.iso", "https://example.com/Ivan-VHS/DAK/releases/download/v/elsewhere.iso")
+    make valid := api_asset("signed-by-metadata.iso")
+    make payload := [api_release("v2", "2026-12-23T10:00:00Z", [missing_digest, wrong_host, valid, api_asset("notes.txt")])]
+    make response := FakeResponse(json["dumps"](payload)["encode"](), manager["API_URL"])
+    # py-with: patch.object(manager, '_open_request', return_value=response)
+    make catalog := manager["load_release_catalog"]()
+    make _ := self["assertEqual"]("[item.name for item in catalog]", ["signed-by-metadata.iso"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

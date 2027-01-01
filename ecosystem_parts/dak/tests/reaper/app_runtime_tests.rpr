@@ -1,0 +1,172 @@
+# DAK application runtime policy conformance.
+# These tests cover admission and routing only; no process is launched.
+
+import "../../DAK/system/app_runtime.rpr" as app_runtime
+
+make manifest := [
+    "com.ivhs.editor", "1.0.0", "publisher.ivhs", "sandbox.editor",
+    "installed", 134217728, 25, "disabled", ["fs.read", "ui.surface"]
+]
+make binding := [
+    "dabi64.native.v1", "dak-native", "x86_64", "editor.main", true, true
+]
+make grants := ["fs.read", "ui.surface"]
+
+assert(app_runtime["binding_valid"](binding), "valid DABI64 binding is accepted")
+assert(not app_runtime["binding_valid"]([
+    "runtime", "unknown-runtime", "x86_64", "editor.main", true, true
+]), "unknown runtime kind is rejected")
+assert(not app_runtime["binding_valid"]([
+    "runtime", "dak-native", "any", "editor.main", true, true
+]), "architecture wildcard is restricted to WASM")
+assert(not app_runtime["binding_valid"]([
+    "runtime", "dak-native", "x86_64", "../escape", true, true
+]), "entrypoint traversal is rejected")
+assert(not app_runtime["binding_valid"]([
+    "runtime", "dak-native", "x86_64", "editor.main", "yes", true
+]), "runtime availability must be boolean")
+
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, true, true, true, grants, true, "x86_64"
+    ) == "ready-for-launch-broker",
+    "verified native app reaches the broker handoff gate"
+)
+assert(
+    app_runtime["launch_handoff_decision"]("ready-for-launch-broker", true) ==
+        "dispatch-to-dak-process-broker",
+    "ready request routes to the native broker"
+)
+assert(
+    app_runtime["launch_handoff_decision"]("ready-for-launch-broker", false) ==
+        "blocked-process-broker-unavailable",
+    "missing broker blocks launch"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, false, true, true, grants, true, "x86_64"
+    ) == "deny-unverified-catalog",
+    "unverified catalog is denied"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, true, false, true, grants, true, "x86_64"
+    ) == "deny-unverified-signature",
+    "unverified publisher signature is denied"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, true, true, false, grants, true, "x86_64"
+    ) == "deny-sandbox-unavailable",
+    "missing isolation provider is denied"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, true, true, true, ["fs.read"], true, "x86_64"
+    ) == "deny-capability-escalation",
+    "undelegated UI capability is denied"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, true, true, true, grants, false, "x86_64"
+    ) == "deny-user-approval",
+    "launch requires explicit user approval"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, binding, true, true, true, grants, true, "elbrus"
+    ) == "deny-architecture-mismatch",
+    "foreign architecture cannot bypass target matching"
+)
+
+make windows_binding := [
+    "windows.nt.compat.v1", "windows-pe", "x86_64", "notepad.exe", false, false
+]
+assert(
+    app_runtime["windows_runtime_state"](windows_binding) ==
+        "blocked-windows-runtime-unavailable",
+    "PE inspection does not imply a working NT/Win32 runtime"
+)
+assert(
+    app_runtime["launch_decision"](
+        manifest, windows_binding, true, true, true, grants, true, "x86_64"
+    ) == "blocked-windows-runtime-unavailable",
+    "Windows application launch remains blocked without its runtime"
+)
+make wasm_binding := [
+    "wasm.sandbox.v1", "wasm-sandbox", "any", "editor.start", true, true
+]
+assert(app_runtime["binding_valid"](wasm_binding), "WASM may use an architecture-neutral binding")
+
+make network_manifest := [
+    "com.ivhs.sync", "1.0.0", "publisher.ivhs", "sandbox.sync",
+    "installed", 67108864, 15, "disabled", ["net.access"]
+]
+assert(
+    app_runtime["launch_decision"](
+        network_manifest, binding, true, true, true, ["net.access"], true, "x86_64"
+    ) == "deny-network-policy",
+    "network access cannot bypass the brokered-network policy"
+)
+
+assert(app_runtime["lifecycle_transition_valid"]("registered", "verified"), "registered app can be verified")
+assert(app_runtime["lifecycle_transition_valid"]("verified", "ready"), "verified app can become ready")
+assert(app_runtime["lifecycle_transition_valid"]("ready", "starting"), "ready app can start")
+assert(app_runtime["lifecycle_transition_valid"]("starting", "running"), "started app can become running")
+assert(app_runtime["lifecycle_transition_valid"]("running", "suspended"), "running app can suspend")
+assert(app_runtime["lifecycle_transition_valid"]("suspended", "stopping"), "suspended app can stop")
+assert(app_runtime["lifecycle_transition_valid"]("stopping", "stopped"), "stopping app can stop cleanly")
+assert(not app_runtime["lifecycle_transition_valid"]("registered", "running"), "app cannot skip verification")
+assert(not app_runtime["lifecycle_transition_valid"]("stopped", "running"), "stopped app cannot revive implicitly")
+
+assert(
+    app_runtime["stop_decision"]("running", false, true, true) ==
+        "dispatch-to-dak-process-broker",
+    "owned user process can be stopped through the broker"
+)
+assert(
+    app_runtime["stop_decision"]("running", true, true, true) == "deny-system-process",
+    "desktop app cannot stop a system process"
+)
+assert(
+    app_runtime["stop_decision"]("running", false, false, true) == "deny-owner-mismatch",
+    "cross-owner process control is denied"
+)
+assert(
+    app_runtime["stop_decision"]("running", false, true, false) ==
+        "deny-process-control-capability",
+    "process control requires an explicit capability"
+)
+
+assert(
+    app_runtime["resource_admission"](
+        134217728, 25, 0, 0, 536870912, 80
+    ) == "admit-resource-reservation",
+    "available memory and CPU budget are admitted"
+)
+assert(
+    app_runtime["resource_admission"](
+        600000000, 25, 0, 0, 536870912, 80
+    ) == "defer-memory-pressure",
+    "memory pressure defers launch"
+)
+assert(
+    app_runtime["resource_admission"](
+        134217728, 50, 0, 40, 536870912, 80
+    ) == "defer-cpu-pressure",
+    "CPU pressure defers launch"
+)
+assert(
+    app_runtime["resource_admission"](
+        134217728, 25, 0, 0, 536870912, 101
+    ) == "deny-invalid-cpu-budget",
+    "CPU budget cannot exceed one hundred percent"
+)
+assert(
+    app_runtime["resource_admission"](
+        "134217728", 25, 0, 0, 536870912, 80
+    ) == "deny-invalid-resource-values",
+    "string resource values are rejected"
+)
+
+emit "DAK_REAPER_APPLICATION_RUNTIME_V1:PASS"

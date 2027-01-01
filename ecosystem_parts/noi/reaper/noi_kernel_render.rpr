@@ -1,0 +1,70 @@
+# Render and post-processing capability negotiation.
+# A device being present is not the same as a qualified renderer/surface adapter.
+
+export craft resolve_render_plan(media, preferences, host) {
+    vary renderer := "ffplay_sdl"
+    when host["vulkan_available"] == true and host["vulkan_surface_ready"] == true and host["vulkan_renderer_ready"] == true {
+        change renderer := "vulkan"
+    }
+
+    vary hdr_enabled := false
+    when preferences["hdr_enabled"] == true and host["hdr_output"] == true and host["hdr_metadata"] == true and host["hdr_renderer_ready"] == true {
+        change hdr_enabled := true
+    }
+
+    vary upscale_mode := "off"
+    vary upscale_reason := "No upscaler requested."
+    when preferences["upscale_mode"] == "spatial" {
+        when host["spatial_scaler_ready"] == true {
+            change upscale_mode := "spatial"
+            change upscale_reason := "Host spatial scaler is available."
+        }
+        when host["spatial_scaler_ready"] != true {
+            change upscale_reason := "Spatial scaling is unavailable; preserve source resolution."
+        }
+    }
+    when preferences["upscale_mode"] == "neural" {
+        when host["neural_upscaler_ready"] == true {
+            change upscale_mode := "neural"
+            change upscale_reason := "Neural backend and model were both verified by the host."
+        }
+        when host["spatial_scaler_ready"] == true {
+            change upscale_mode := "spatial"
+            change upscale_reason := "Neural backend is unavailable; use the verified spatial fallback."
+        }
+        when host["spatial_scaler_ready"] != true {
+            change upscale_reason := "Neural and spatial backends are unavailable; preserve source resolution."
+        }
+    }
+
+    vary shader_execution := "not-available"
+    when host["shader_executor_ready"] == true {
+        change shader_execution := "host-verified"
+    }
+    when host["shader_assets_present"] == true and host["shader_executor_ready"] != true {
+        change shader_execution := "assets-discovered-not-executed"
+    }
+
+    vary frame_slots := 2
+    when kind(host["gpu_budget_mb"]) == "number" and host["gpu_budget_mb"] >= 512 {
+        change frame_slots := 3
+    }
+    when kind(host["gpu_budget_mb"]) == "number" and host["gpu_budget_mb"] >= 2048 {
+        change frame_slots := 4
+    }
+
+    yield ["READY", {
+        "schema": "noi.render-plan.v2",
+        "renderer": renderer,
+        "hdr_enabled": hdr_enabled,
+        "upscale_mode": upscale_mode,
+        "upscale_reason": upscale_reason,
+        "shader_execution": shader_execution,
+        "max_inflight_frames": frame_slots,
+        "present_mode": "host-negotiated",
+        "device_loss_policy": "recreate-generation-and-fall-back",
+        "format_conversion": "explicit-when-zero-copy-contract-is-not-satisfied",
+        "width": media["width"],
+        "height": media["height"]
+    }]
+}

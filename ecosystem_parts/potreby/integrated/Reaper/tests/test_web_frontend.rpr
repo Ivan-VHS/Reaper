@@ -1,0 +1,20 @@
+# Converted from Python: integrated/Reaper/tests/test_web_frontend.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class WebFrontendTests(unittest.TestCase)
+craft WebFrontendTests__test_reaper_web_frontend_contract_executes(self) {
+    make source_path := ((ROOT / "examples") / "web_frontend_smoke.rpr")
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"](source_path["read_text"]("utf-8"), str(source_path))
+    make _ := self["assertEqual"](output, ["Reaper web frontend smoke checks passed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

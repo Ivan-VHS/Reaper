@@ -1,0 +1,371 @@
+# Digital Necropolis app entrypoint v1.
+# All domain decisions and view models are Reaper-authored.
+# The shell renderer and privileged host provider remain explicit DAK adapters.
+
+import "service.rpr" as service
+import "capsules.rpr" as capsules
+import "workers.rpr" as workers
+import "../../../policy/specs/security/capability_broker.rpr" as capabilities
+import "../../../policy/specs/ui/digital_necropolis.rpr" as presentation
+
+export craft app_manifest() {
+    yield [
+        "dak.digital-necropolis.app.v1",
+        "1.0.0",
+        "dak.digital-necropolis",
+        "Digital Necropolis",
+        "dak/system/digital_necropolis/app.rpr",
+        "dak/system/digital_necropolis/service.rpr",
+        "policy/specs/ui/digital_necropolis.rpr",
+        ["desktop", "tablet", "mobile"],
+        "Reaper",
+        "native-shell-view-model",
+        "schemas/dak.digital-necropolis-view-model.v1.schema.json",
+        "schemas/dak.digital-necropolis-capsule.v1.schema.json"
+    ]
+}
+
+export craft app_manifest_valid(manifest) {
+    when kind(manifest) != "list" or size(manifest) != 12 {
+        yield false
+    }
+    when manifest[0] != "dak.digital-necropolis.app.v1" or manifest[1] != "1.0.0" {
+        yield false
+    }
+    when manifest[2] != "dak.digital-necropolis" or manifest[8] != "Reaper" {
+        yield false
+    }
+    when manifest[4] == "" or manifest[5] == "" or manifest[6] == "" or
+        manifest[10] != "schemas/dak.digital-necropolis-view-model.v1.schema.json" or
+        manifest[11] != "schemas/dak.digital-necropolis-capsule.v1.schema.json" {
+        yield false
+    }
+    when kind(manifest[7]) != "list" or size(manifest[7]) != 3 {
+        yield false
+    }
+    yield contains(manifest[7], "desktop") and
+        contains(manifest[7], "tablet") and contains(manifest[7], "mobile")
+}
+
+export craft service_status() {
+    yield [
+        "dak.digital-necropolis",
+        "policy-ready",
+        "native-storage-provider-required",
+        "native-shell-renderer-required",
+        "network-replication-disabled-by-default"
+    ]
+}
+
+export craft open_screen(screen_id, width, height, touch_mode, text_scale, summary) {
+    yield presentation["view_model"](
+        screen_id, width, height, touch_mode, text_scale, summary
+    )
+}
+
+export craft operation_for_action(action) {
+    when action == "list" or action == "open" or action == "read" {
+        yield "archive.read"
+    }
+    when action == "search" or action == "open-capsules" {
+        yield "archive.index"
+    }
+    when action == "export" {
+        yield "archive.export"
+    }
+    when action == "stage" {
+        yield "archive.stage"
+    }
+    when action == "validate-source" {
+        yield "archive.stage.validate"
+    }
+    when action == "verify" {
+        yield "archive.verify"
+    }
+    when action == "verify-journal" {
+        yield "archive.journal.audit"
+    }
+    when action == "scrub" {
+        yield "archive.scrub"
+    }
+    when action == "open-integrity" or action == "open-retention" {
+        yield "archive.read"
+    }
+    when action == "seal" {
+        yield "archive.seal"
+    }
+    when action == "replicate" {
+        yield "archive.replicate"
+    }
+    when action == "restore" {
+        yield "archive.restore"
+    }
+    when action == "preview" {
+        yield "archive.read"
+    }
+    when action == "quarantine" {
+        yield "archive.quarantine"
+    }
+    when action == "create-worker" {
+        yield "archive.worker.create"
+    }
+    when action == "revoke-worker" {
+        yield "archive.worker.revoke"
+    }
+    when action == "place-legal-hold" or action == "release-legal-hold" {
+        yield "archive.retention.manage"
+    }
+    when action == "review-expiry" {
+        yield "archive.expire"
+    }
+    when action == "delete" {
+        yield "archive.delete"
+    }
+    yield ""
+}
+
+# Typed plan forwarding preserves operation-specific parameters.
+# A trusted DAK provider must verify the schema, principal, generation,
+# capability ticket and request sequence again before any durable effect.
+export craft forward_typed_plan(plan, operation, archive_id, grants, principal, confirmed, sequence, request_id) {
+    when kind(plan) != "list" or size(plan) < 3 or plan[0] != "PLAN_ONLY" or plan[1] != operation {
+        yield ["DENY", "invalid-reaper-provider-plan"]
+    }
+    when kind(archive_id) != "text" or size(archive_id) == 0 or
+        kind(principal) != "text" or size(principal) == 0 or kind(confirmed) != "boolean" {
+        yield ["DENY", "invalid-provider-plan-identity"]
+    }
+    make required := service["operation_capability"](operation)
+    when required == "" {
+        yield ["DENY", "operation-has-no-capability"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:" ++ archive_id, required) {
+        yield ["DENY", "capability-required", required]
+    }
+    make envelope := [
+        "dak.archive-service.typed-request.v1", 1, request_id, sequence,
+        operation, archive_id, principal, confirmed, plan
+    ]
+    when not service["typed_request_valid"](envelope) {
+        yield ["DENY", "typed-host-request-failed-validation"]
+    }
+    make admission := service["typed_request_admission"](envelope, grants)
+    when admission[0] != "HOST_RECHECK_REQUIRED" {
+        yield admission
+    }
+    yield ["DISPATCH_TO_DAK_HOST", envelope, admission]
+}
+
+export craft prepare_stage(capsule_collection, candidate, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["stage_request"](capsule_collection, candidate, grants, principal)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.stage", candidate[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_validate_source(candidate, grants, principal, sequence, request_id) {
+    make plan := service["stage_validation_request"](candidate, grants, principal)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.stage.validate", candidate[1], grants, principal, false, sequence, request_id)
+}
+
+export craft prepare_scrub(capsule, grants, principal, sequence, request_id) {
+    make plan := service["scrub_request"](capsule, grants, principal)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.scrub", capsule[1], grants, principal, false, sequence, request_id)
+}
+
+export craft prepare_journal_audit(entries, audit_archive_id, grants, principal, sequence, request_id) {
+    make plan := service["journal_audit_request"](entries)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.journal.audit", audit_archive_id, grants, principal, false, sequence, request_id)
+}
+
+export craft prepare_verify(capsule, provider_result, grants, principal, sequence, request_id) {
+    make plan := service["verify_request"](capsule, provider_result, grants, principal)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.verify", capsule[1], grants, principal, false, sequence, request_id)
+}
+
+export craft prepare_transition(capsule, next_state, grants, principal, confirmed, sequence, request_id) {
+    make operation := capsules["operation_for_state"](next_state)
+    when operation == "" {
+        yield ["DENY", "unsupported-lifecycle-operation"]
+    }
+    make plan := service["transition_request"](capsule, next_state, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, operation, capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_restore(
+    capsule, new_archive_id, new_locator, new_generation,
+    grants, principal, confirmed, sequence, request_id
+) {
+    make plan := service["restore_request"](
+        capsule, new_archive_id, new_locator, new_generation,
+        grants, principal, confirmed
+    )
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.restore", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_restore_activate(capsule, provider_result, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["restore_activate_request"](
+        capsule, provider_result, grants, principal, confirmed
+    )
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.restore.activate", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_delete(capsule, current_day_utc, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["remove_request"](capsule, current_day_utc, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.delete", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_expire(capsule, current_day_utc, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["expire_request"](capsule, current_day_utc, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.expire", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_replicate(
+    capsule, replica_id, destination_locator, destination_storage_class,
+    grants, principal, confirmed, sequence, request_id
+) {
+    make plan := service["replication_request"](
+        capsule, replica_id, destination_locator, destination_storage_class,
+        grants, principal, confirmed
+    )
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.replicate", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_replication_commit(capsule, replica, provider_result, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["replication_commit_request"](
+        capsule, replica, provider_result, grants, principal, confirmed
+    )
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.replicate.commit", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_quarantine(capsule, reason, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["quarantine_request"](capsule, reason, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.quarantine", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_retention_hold(capsule, hold, grants, principal, confirmed, sequence, request_id) {
+    make plan := service["retention_hold_request"](capsule, hold, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.retention.manage", capsule[1], grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_worker(request, parent_capabilities, current_day_utc, grants, principal, confirmed, sequence, request_id) {
+    make plan := workers["worker_create_plan"](
+        request, parent_capabilities, current_day_utc, grants, principal, confirmed
+    )
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.worker.create", "workers", grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_worker_activate(worker, grants, principal, confirmed, sequence, request_id) {
+    make plan := workers["worker_activate_decision"](worker, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.worker.activate", "workers", grants, principal, confirmed, sequence, request_id)
+}
+
+export craft prepare_worker_revoke(worker, grants, principal, confirmed, sequence, request_id) {
+    make plan := workers["worker_revoke_decision"](worker, grants, principal, confirmed)
+    when kind(plan) != "list" or plan[0] != "PLAN_ONLY" {
+        yield plan
+    }
+    yield forward_typed_plan(plan, "archive.worker.revoke", "workers", grants, principal, confirmed, sequence, request_id)
+}
+
+# This is the sole UI-to-service path. The native shell must authenticate
+# the session and the kernel capability broker must re-check the operation.
+export craft route_action(
+    screen_id, action, archive_id, grants, principal,
+    confirmed, sequence, request_id, generation, payload_bytes
+) {
+    when action == "cancel" {
+        yield ["LOCAL_UI_ACTION", "cancel"]
+    }
+    make ui_decision := presentation["route_decision"](
+        screen_id, action, archive_id, grants, principal, confirmed
+    )
+    when ui_decision[0] != "DISPATCH_TO_REAPER_SERVICE" {
+        yield ui_decision
+    }
+    when action == "stage" or action == "validate-source" or
+        action == "verify" or action == "verify-journal" or action == "scrub" or action == "seal" or action == "replicate" or
+        action == "restore" or action == "quarantine" or action == "delete" or
+        action == "create-worker" or action == "revoke-worker" or
+        action == "review-expiry" or action == "place-legal-hold" or
+        action == "release-legal-hold" {
+        yield ["DENY", "typed-operation-payload-required"]
+    }
+    make operation := operation_for_action(action)
+    when operation == "" {
+        yield ["DENY", "action-has-no-service-operation"]
+    }
+    make request := [
+        1, sequence, request_id, principal, operation,
+        archive_id, generation, payload_bytes, confirmed
+    ]
+    yield service["dispatch_decision"](request, grants)
+}
+
+export craft worker_request(request, parent_capabilities, current_day_utc, grants, principal) {
+    yield workers["worker_create_plan"](
+        request, parent_capabilities, current_day_utc, grants, principal
+    )
+}
+
+export craft launch_decision(manifest, shell_ready, provider_ready, renderer_ready) {
+    when not app_manifest_valid(manifest) {
+        yield "deny-invalid-app-manifest"
+    }
+    when not shell_ready {
+        yield "wait-for-native-shell"
+    }
+    when not provider_ready {
+        yield "wait-for-native-storage-provider"
+    }
+    when not renderer_ready {
+        yield "wait-for-reaper-view-model-renderer"
+    }
+    yield "eligible-for-native-integration-review"
+}

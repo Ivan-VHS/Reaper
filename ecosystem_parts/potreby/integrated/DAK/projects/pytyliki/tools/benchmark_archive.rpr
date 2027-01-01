@@ -1,0 +1,207 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tools/benchmark_archive.py
+# Target language: Reaper (.rpr)
+
+# Archive and compare Pytyliki benchmark reports without changing the measured host.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from datetime import datetime, timezone
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from typing import Any
+make REPORT_SCHEMA := "pytyliki.report.v1"
+make SUITE_SCHEMA := "pytyliki.suite.v1"
+make ARCHIVE_SCHEMA := "pytyliki.benchmark-archive.v1"
+make MAX_REPORT_BYTES := ((16 * 1024) * 1024)
+make METRICS := ["integer_ms", "memory_ms", "matrix_ms"]
+# class ReportError(ValueError)
+# Raised when a benchmark report is invalid or incomplete.
+craft _read_json(path) {
+    # py-try
+    make size := path["stat"]()["st_size"]
+    if (size > MAX_REPORT_BYTES) {
+        # py-stmt: raise ReportError(f'{path} exceeds the {MAX_REPORT_BYTES}-byte report limit')
+    }
+    make raw := path["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise ReportError(f'cannot read {path}: {error}') from error
+    # py-try
+    make value := json["loads"](raw["decode"]("utf-8-sig"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ReportError(f'{path} is not valid UTF-8 JSON: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ReportError(f'{path} must contain a JSON object')
+    }
+    yield [value, raw]
+}
+
+craft _finite_positive(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise ReportError(f'{label} must be a number')
+    }
+    make number := float(value)
+    if ((not math["isfinite"](number)) or (number <= 0)) {
+        # py-stmt: raise ReportError(f'{label} must be finite and greater than zero')
+    }
+    yield number
+}
+
+craft _unwrap_report(value, label) {
+    if (value["get"]("schema") == ARCHIVE_SCHEMA) {
+        make nested := value["get"]("report")
+        if (not isinstance(nested, dict)) {
+            # py-stmt: raise ReportError(f'{label} has no embedded report')
+        }
+        change value := nested
+    }
+    if (value["get"]("schema") != REPORT_SCHEMA) {
+        # py-stmt: raise ReportError(f'{label} must use schema {REPORT_SCHEMA!r}')
+    }
+    make suite := value["get"]("suite")
+    if ((not isinstance(suite, dict)) or (suite["get"]("schema") != SUITE_SCHEMA)) {
+        # py-stmt: raise ReportError(f'{label} does not contain a {SUITE_SCHEMA!r} suite')
+    }
+    make measured := suite["get"]("measured_runs")
+    make runs := suite["get"]("runs")
+    if (isinstance(measured, bool) or (not isinstance(measured, int)) or (measured < 1)) {
+        # py-stmt: raise ReportError(f'{label} must contain at least one measured run')
+    }
+    if ((not isinstance(runs, list)) or (len(runs) < measured)) {
+        # py-stmt: raise ReportError(f'{label} contains an incomplete run list')
+    }
+    if (sum("(1 for run in runs if isinstance(run, dict) and run.get('warmup') is False)") != measured) {
+        # py-stmt: raise ReportError(f'{label} measured_runs does not match the run records')
+    }
+    make statistics := suite["get"]("statistics")
+    if (not isinstance(statistics, dict)) {
+        # py-stmt: raise ReportError(f'{label} has no benchmark statistics')
+    }
+    each metric in METRICS {
+        make group := statistics["get"](metric)
+        if (not isinstance(group, dict)) {
+            # py-stmt: raise ReportError(f'{label} is missing statistics for {metric}')
+        }
+        make _ := _finite_positive(group["get"]("mean"), text(label) ++ " " ++ text(metric) ++ ".mean")
+        make _ := _finite_positive(group["get"]("median"), text(label) ++ " " ++ text(metric) ++ ".median")
+    }
+    yield value
+}
+
+craft load_report(path) {
+    # Load either a raw Pytyliki report or a previously saved archive.
+    make source := Path(path)["expanduser"]()
+    # py-assign: value, raw = _read_json(source)
+    vary _tmp_assign := _read_json(source)
+    make value := _tmp_assign[0]
+    make raw := _tmp_assign[1]
+    yield [_unwrap_report(value, str(source)), raw]
+}
+
+craft _write_json(path, value, overwrite) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make payload := (json["dumps"](value, false, 2, true) + "\n")["encode"]("utf-8")
+    if overwrite {
+        vary temporary_name := nothing
+        # py-try
+        # py-with: tempfile.NamedTemporaryFile('wb', dir=path.parent, prefix=f'.{path.name}.', suffix='.tmp', delete=False)
+        vary temporary_name := stream["name"]
+        make _ := stream["write"](payload)
+        make _ := stream["flush"]()
+        make _ := os["fsync"](stream["fileno"]())
+        make _ := os["replace"](temporary_name, path)
+        # py-except OSError
+        if temporary_name {
+            # py-try
+            make _ := os["unlink"](temporary_name)
+            # py-except OSError
+            # pass
+        }
+        # py-stmt: raise ReportError(f'cannot write {path}: {error}') from error
+        yield nothing
+    }
+    # py-try
+    # py-with: path.open('xb')
+    make _ := stream["write"](payload)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    # py-except FileExistsError
+    # py-stmt: raise ReportError(f'{path} already exists; pass --overwrite to replace it') from error
+    # py-except OSError
+    # py-stmt: raise ReportError(f'cannot write {path}: {error}') from error
+}
+
+craft save_archive(input_path, output_path, label, overwrite) {
+    # py-assign: report, raw = load_report(input_path)
+    vary _tmp_assign := load_report(input_path)
+    make report := _tmp_assign[0]
+    make raw := _tmp_assign[1]
+    change label := label["strip"]()
+    if (len(label) > 80) {
+        # py-stmt: raise ReportError('archive label must be 80 characters or fewer')
+    }
+    make archive := {"schema": ARCHIVE_SCHEMA, "created_utc": datetime["now"](timezone["utc"])["isoformat"]("seconds"), "label": label, "source_sha256": hashlib["sha256"](raw)["hexdigest"](), "report": report}
+    make _ := _write_json(Path(output_path)["expanduser"](), archive, overwrite)
+    yield archive
+}
+
+craft compare_reports(baseline_path, candidate_path) {
+    # py-assign: baseline, _ = load_report(baseline_path)
+    vary _tmp_assign := load_report(baseline_path)
+    make baseline := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    # py-assign: candidate, _ = load_report(candidate_path)
+    change _tmp_assign := load_report(candidate_path)
+    make candidate := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make base_profile := pick(isinstance(baseline["get"]("profile"), dict), baseline["get"]("profile"), {})
+    make next_profile := pick(isinstance(candidate["get"]("profile"), dict), candidate["get"]("profile"), {})
+    craft identity(profile) {
+        yield tuple("(str(profile.get(key, '')).strip().casefold() for key in ('architecture', 'vendor', 'cpu'))")
+    }
+
+    make same_host := bool(((identity(base_profile) == identity(next_profile)) and any(identity(base_profile))))
+    make base_suite := baseline["suite"]
+    make next_suite := candidate["suite"]
+    make results := {}
+    each metric in METRICS {
+        make before := _finite_positive(base_suite["statistics"][metric]["mean"], "baseline " ++ text(metric))
+        make after := _finite_positive(next_suite["statistics"][metric]["mean"], "candidate " ++ text(metric))
+        make delta := (((after - before) / before) * 100.0)
+        # py-assign: results[metric] = {'baseline_mean_ms': before, 'candidate_mean_ms': after, 'change_percent': round(delta, 3), 'faster': after < before}
+        change _tmp_assign := {"baseline_mean_ms": before, "candidate_mean_ms": after, "change_percent": round(delta, 3), "faster": (after < before)}
+    }
+    yield {"schema": "pytyliki.benchmark-comparison.v1", "same_host_profile": same_host, "interpretation": pick(same_host, "Same reported CPU profile; still compare power mode, thermal state and background load.", "Host identity is missing or differs; treat absolute timing differences as cross-host observations."), "lower_time_is_better": true, "metrics": results}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Archive and compare local Pytyliki benchmark reports.")
+    make commands := parser["add_subparsers"]("command", true)
+    make save := commands["add_parser"]("save", "save a validated report as an immutable archive")
+    make _ := save["add_argument"]("input", Path, "JSON produced by pytyliki --suite --json")
+    make _ := save["add_argument"]("output", Path, "destination archive JSON")
+    make _ := save["add_argument"]("--label", "", "optional label (up to 80 characters)")
+    make _ := save["add_argument"]("--overwrite", "store_true", "replace an existing archive")
+    make compare := commands["add_parser"]("compare", "compare two raw reports or saved archives")
+    make _ := compare["add_argument"]("baseline", Path)
+    make _ := compare["add_argument"]("candidate", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "save") {
+        make result := save_archive(args["input"], args["output"], args["label"], args["overwrite"])
+        emit json["dumps"]({"schema": result["schema"], "output": str(args["output"]), "label": result["label"], "source_sha256": result["source_sha256"]}, false, 2)
+    } else {
+        emit json["dumps"](compare_reports(args["baseline"], args["candidate"]), false, 2)
+    }
+    # py-except ReportError
+    emit "benchmark archive: " ++ text(error)
+    yield 2
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

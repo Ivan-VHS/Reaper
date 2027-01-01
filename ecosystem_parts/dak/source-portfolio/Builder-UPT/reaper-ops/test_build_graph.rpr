@@ -1,0 +1,28 @@
+import "build_graph.rpr" as builder
+
+make steps := [
+    ["configure", [], "cmake", "input-a", "build-cache"],
+    ["compile", ["configure"], "clang", "input-b", "app.exe"],
+    ["package", ["compile"], "zip", "input-c", "installer"]
+]
+make plan := builder["build_plan"](
+    "demo-app",
+    {"target_id": "windows-x64", "maturity": "verified"},
+    steps
+)
+assert(plan["execution"] == "plan_only", "build graph never launches tools")
+assert(plan["commands_executed"] == false, "no hidden command execution")
+assert(plan["ordered_steps"][0]["step_id"] == "configure", "dependency-first order")
+assert(plan["ordered_steps"][2]["step_id"] == "package", "final package is last")
+
+make cyclic := builder["resolve_order"]([
+    ["a", ["b"], "tool", "d1", "a"],
+    ["b", ["a"], "tool", "d2", "b"]
+])
+assert(cyclic[0] == "error", "cyclic build graph rejected")
+
+make mismatch := builder["verify_artifact_receipt"](
+    {"artifact_id": "app", "target_id": "windows-x64", "digest": "sha-a"},
+    {"artifact_id": "app", "target_id": "windows-x64", "digest": "sha-b", "status": "verified"}
+)
+assert(mismatch[0] == "mismatch", "artifact digest mismatch is rejected")

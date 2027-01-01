@@ -1,0 +1,10 @@
+# OPlague compatibility host reuses the shared inspection shell.
+import "experience_shell.rpr" as shell
+
+assert(shell["app_id"]() == "oplague", "canonical OPlague app identity")
+assert(shell["page_valid"]("inventory") and shell["page_valid"]("evidence"), "shared read-only pages")
+assert(shell["command_decision"]("devices", "scan-read-only", true, false) == "allow-read-only", "Tk/Slint scan decision parity")
+assert(shell["driver_mutation_allowed"]("remove") == false, "both hosts deny driver removal")
+assert(shell["compatibility_certification_allowed"]() == false, "matching candidate is not a certification")
+
+emit "OPLAGUE_SHARED_HOST_SHELL:PASS"

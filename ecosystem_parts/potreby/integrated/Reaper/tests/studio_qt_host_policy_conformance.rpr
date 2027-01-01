@@ -1,0 +1,92 @@
+# Reaper Studio Qt Host Policy v1 — conformance.
+assert(studio_qt_tool_catalog_valid(), "Qt tool catalog malformed")
+assert(studio_qt_tool_permitted("qt_widgets"), "Qt Widgets should be permitted as native host")
+assert(studio_qt_tool_permitted("cmake") and studio_qt_tool_permitted("qmake"), "build systems missing")
+assert(not studio_qt_tool_permitted("pyside6"), "PySide6 violates Reaper-only application policy")
+assert(not studio_qt_tool_permitted("pyqt6"), "PyQt6 violates Reaper-only application policy")
+assert(not studio_qt_tool_permitted("qml_app_logic"), "QML application logic violates Reaper-only policy")
+assert(studio_qt_tool_permitted("qt_quick_controls"), "Qt Quick Controls host controls missing")
+assert(studio_qt_tool_permitted("qt_design_studio") and studio_qt_tool_permitted("qt_linguist"),
+    "Qt design/localization tools missing")
+assert(studio_qt_tool_permitted("per_monitor_v2") and studio_qt_tool_permitted("wm_dpichanged"),
+    "Per-Monitor-V2 DPI host requirements missing")
+assert(studio_qt_tool_permitted("qscreen") and studio_qt_tool_permitted("qwindow"),
+    "Qt display topology APIs missing")
+assert(studio_qt_tool_permitted("xrandr") and studio_qt_tool_permitted("kscreen_doctor"),
+    "Linux display diagnostics missing")
+assert(studio_qt_tool_permitted("display_fusion_free") and studio_qt_tool_permitted("parsec_vdd"),
+    "optional display lab diagnostics missing")
+
+make qt6_widgets := studio_qt_host_profile_make(
+    "qt6", "qt_widgets", "cmake", "msvc", "ninja", "aqtinstall"
+)
+assert(qt6_widgets[0] == "OK" and studio_qt_host_profile_valid(qt6_widgets[1]),
+    "Qt 6 Widgets / CMake / Ninja / MSVC profile rejected")
+
+make qt515_compat := studio_qt_host_profile_make(
+    "qt5_15_compat", "qt_widgets", "qmake", "clang", "make", "maintenance_tool"
+)
+assert(qt515_compat[0] == "OK", "Qt 5.15 compatibility profile rejected")
+assert(not studio_qt_host_profile_valid([
+    STUDIO_QT_HOST_SCHEMA, "qt6", "qt_widgets", "cmake", "msvc",
+    "ninja", "aqtinstall", "pyside6", false
+]), "foreign language binding accepted")
+assert(not studio_qt_host_profile_valid([
+    STUDIO_QT_HOST_SCHEMA, "qt6", "qt_quick_renderer", "cmake", "clang",
+    "ninja", "conan", "reaper_only", true
+]), "QML business logic accepted")
+
+make build_matrix := [
+    ["windows-msvc-qt6", "windows", "qt6", "msvc", "cmake", "ninja", "windeployqt"],
+    ["windows-mingw-qt6", "windows", "qt6", "mingw", "cmake", "ninja", "windeployqt"],
+    ["linux-clang-qt6", "linux", "qt6", "clang", "cmake", "ninja", "appimage"],
+    ["linux-gcc-qt515", "linux", "qt5_15_compat", "gcc", "qmake", "make", "flatpak"],
+    ["macos-clang-qt6", "macos", "qt6", "appleclang", "cmake", "ninja", "macdeployqt"]
+]
+assert(studio_qt_build_matrix_valid(build_matrix), "valid Qt build matrix rejected")
+assert(not studio_qt_build_matrix_valid([
+    ["invalid-windows", "windows", "qt6", "gcc", "cmake", "ninja", "linuxdeployqt"]
+]), "wrong deployment tool for Windows accepted")
+
+assert(studio_qt_display_event_valid("wm_dpichanged"), "Windows DPI event absent")
+assert(studio_qt_display_event_valid("window_screen_changed"), "per-monitor screen change absent")
+assert(studio_qt_display_event_valid("monitor_hotplug"), "hot-plug event absent")
+assert(not studio_qt_display_event_valid("invented_event"), "unknown display event accepted")
+
+make host_matrix := [
+    ["windows-physical", "real_hardware", "physical", true],
+    ["windows-vm", "hyper_v", "virtualized", true],
+    ["linux-x11", "x11", "interactive", true],
+    ["linux-wayland", "wayland", "interactive", true],
+    ["linux-xwayland", "xwayland", "interactive", true],
+    ["linux-xvfb", "xvfb", "headless", true],
+    ["linux-xephyr", "xephyr", "interactive", true],
+    ["windows-wslg", "wslg", "interactive", true],
+    ["windows-wine", "wine", "virtualized", true],
+    ["windows-sandbox", "windows_sandbox", "virtualized", true],
+    ["windows-qemu", "qemu", "virtualized", true],
+    ["windows-vbox", "virtualbox", "virtualized", true],
+    ["windows-vmware", "vmware_player", "virtualized", true],
+    ["macos-physical", "real_hardware", "physical", true]
+]
+each environment in host_matrix {
+    assert(studio_qt_test_environment_valid(environment), "test environment descriptor rejected")
+}
+
+make absent_evidence := [
+    "reaper.studio.qt-native-evidence.v1",
+    false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false
+]
+make complete_evidence := [
+    "reaper.studio.qt-native-evidence.v1",
+    true, true, true, true, true, true, true, true,
+    true, true, true, true, true, true
+]
+assert(studio_qt_acceptance_status(absent_evidence) == "native-qt-evidence-incomplete",
+    "policy-only tests were accepted as real native evidence")
+assert(studio_qt_native_evidence_valid(complete_evidence), "complete host evidence rejected")
+assert(studio_qt_acceptance_status(complete_evidence) == "native-qt-acceptance-evidence-complete",
+    "complete native Qt evidence not accepted")
+
+emit "REAPER_STUDIO_QT_HOST_POLICY_V1_OK"

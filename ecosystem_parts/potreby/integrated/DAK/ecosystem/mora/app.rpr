@@ -1,0 +1,3204 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/app.js
+# Target language: Reaper (.rpr)
+
+# js: import { initializeContinuityPanel, continuityPanelMarkup } from "./continuity-panel.js";
+# js: import { initializeSettingsCenter } from "./settings-center.js";
+# js: import { initializeMoraCategories } from "./category-shell.js";
+# js: import { MORA_COMMONS_APPS, MORA_COMMONS_CATEGORIES, filterCommonsApps } from "./commons-catalog.js";
+# js: import { createAetherWin03Markup, initializeAetherWin03Panel } from "./aether-win03.js";
+# js: import { COMPONENTS as JORA_COMPONENTS, composeJoraRequest } from "./jora.js";
+# js: import { MORA_V3_APP_DEFINITIONS, moraV3PanelMarkup, initializeMoraV3Panel, disposeMoraV3Panel } from "./mora-v3-system-apps.js";
+
+# js: import {
+  # js: RECOVERY_KEY,
+  # js: buildIntentPlan,
+  # js: createRecoverySnapshot,
+  # js: hashFile,
+  # js: inspectExecutable,
+  # js: loadPreferences,
+  # js: normalizePreferences,
+  # js: savePreferences,
+  # js: validateRecoverySnapshot
+# js: } from "./core.js";
+# js: import {
+  # js: applyResolvedShellConfig,
+  # js: createDefaultShellControlConfig,
+  # js: detectShellEnvironment,
+  # js: exportShellControlConfig,
+  # js: loadShellControlConfig,
+  # js: normalizeShellControlConfig,
+  # js: resolveShellControlConfig,
+  # js: saveShellControlConfig,
+  # js: SHELL_CONTROL_FIELDS,
+  # js: updateShellControlConfig
+# js: } from "./shell-control.js";
+
+make DUCK_ACCENT := "#FFD700"
+
+make appDefinitions := {
+  # js: cockos: { name: "Cockos", subtitle: "Звук и запись", color: DUCK_ACCENT, icon: "cockos" },
+  # js: kavun: { name: "Kavun", subtitle: "Фотографии", color: DUCK_ACCENT, icon: "kavun" },
+  # js: kabon: { name: "Ka-bon", subtitle: "Финансы", color: DUCK_ACCENT, icon: "kabon" },
+  # js: gloverty: { name: "Gloverty", subtitle: "Сценарии", color: DUCK_ACCENT, icon: "gloverty" },
+  # js: po: { name: "Po", subtitle: "Компас", color: DUCK_ACCENT, icon: "po" },
+  # js: illidia: { name: "Illidia", subtitle: "Игры", color: DUCK_ACCENT, icon: "illidia" },
+  # js: potreby: { name: "Potreby", subtitle: "Авторский файтинг", color: DUCK_ACCENT, icon: "potreby" },
+  # js: unify: { name: "Unify", subtitle: "Устройства", color: DUCK_ACCENT, icon: "unify" },
+  # js: sestem: { name: "Sestem", subtitle: "Статус системы", color: DUCK_ACCENT, icon: "sestem" },
+  # js: setupup: { name: "SetupUP", subtitle: "Первичная настройка", color: DUCK_ACCENT, icon: "setupup" },
+  # js: orriganize: { name: "ORGze", subtitle: "Задачи и проекты", color: DUCK_ACCENT, icon: "orriganize" },
+  # js: abriganza: { name: "Abriganza", subtitle: "Архивы и файлы", color: DUCK_ACCENT, icon: "abriganza" },
+  # js: olaab: { name: "Olaab", subtitle: "Медиатека", color: DUCK_ACCENT, icon: "olaab" },
+  # js: "concrete-thump": { name: "Concrete Thump", subtitle: "Ритм и темп", color: DUCK_ACCENT, icon: "concrete-thump" },
+  # js: "seu-beu": { name: "Seu-Beu", subtitle: "Проверка обмена", color: DUCK_ACCENT, icon: "seu-beu" },
+  # js: "love-il": { name: "Love-IL", subtitle: "Личный дневник", color: DUCK_ACCENT, icon: "love-il" },
+  # js: poi: { name: "Poi", subtitle: "Быстрые заметки", color: DUCK_ACCENT, icon: "poi" },
+  # js: "poi-2": { name: "Poi-2", subtitle: "База знаний", color: DUCK_ACCENT, icon: "poi-2" },
+  # js: "po-2": { name: "Po-2", subtitle: "Маршруты и точки", color: DUCK_ACCENT, icon: "po-2" },
+  # js: gamecharager: { name: "GameCharager", subtitle: "Игровая библиотека", color: DUCK_ACCENT, icon: "gamecharager" },
+  # js: exedotexe: { name: "EXEdotEXE", subtitle: "EXE-инспектор", color: DUCK_ACCENT, icon: "exedotexe" },
+  # js: jora: { name: "Jora", subtitle: "Синтез приложений", color: DUCK_ACCENT, icon: "jora" },
+  # js: "beelzebub-av": { name: "Beelzebub AV", subtitle: "Проверка и защита файлов", color: DUCK_ACCENT, icon: "beelzebub-av" },
+  # js: "mora-ai": { name: "Duck AI", subtitle: "Намерения и планы", color: DUCK_ACCENT, icon: "mora-ai" },
+  # js: security: { name: "Sentinel", subtitle: "Права и доверие", color: DUCK_ACCENT, icon: "security" },
+  # js: updates: { name: "Restore", subtitle: "Обновления и откат", color: DUCK_ACCENT, icon: "updates" },
+  # js: runtime: { name: "Bridge", subtitle: "Windows compatibility", color: DUCK_ACCENT, icon: "runtime" },
+  # js: workspace: { name: "Control", subtitle: "Быстрые параметры среды", color: DUCK_ACCENT, icon: "workspace" },
+  # js: settings: { name: "Настройки", subtitle: "13 системных доменов", color: DUCK_ACCENT, icon: "settings" },
+  # js: provenance: { name: "Proof", subtitle: "Файлы и SHA-256", color: DUCK_ACCENT, icon: "provenance" },
+  # js: continuity: { name: "Continuity", subtitle: "LCO · Архив · Evidence", color: DUCK_ACCENT, icon: "continuity" },
+  # js: "mora-boost": { name: "Duck Boost", subtitle: "Игровая производительность", color: DUCK_ACCENT, icon: "mora-boost" },
+  # js: desktop: { name: "Duck Desktop", subtitle: "Оптимизация рабочего пространства", color: DUCK_ACCENT, icon: "desktop" },
+  # js: "red-sparrow": { name: "赤雀 · Red Sparrow", subtitle: "Wuxia · постановочная лаборатория", color: DUCK_ACCENT, icon: "red-sparrow" },
+  # js: "mora-commons": { name: "Duck Commons", subtitle: "Единый центр приложений", color: DUCK_ACCENT, icon: "mora-commons" },
+  # js: "reaper-workbench": { name: "Reaper", subtitle: "Язык и toolchain", color: DUCK_ACCENT, icon: "reaper-workbench" },
+  # js: "pytyliki-workbench": { name: "Pytyliki", subtitle: "Вычисления и диагностика", color: DUCK_ACCENT, icon: "pytyliki-workbench" },
+  # js: "oplague-workbench": { name: "OPlague", subtitle: "Инспекция устройств", color: DUCK_ACCENT, icon: "oplague-workbench" },
+  # js: "ventusample-workbench": { name: "VentuSample", subtitle: "Аудио и DSP", color: DUCK_ACCENT, icon: "ventusample-workbench" },
+  # js: "kaskad-k3-workbench": { name: "Kaskad K3", subtitle: "Точная radix-1000 арифметика", color: DUCK_ACCENT, icon: "kaskad-k3-workbench" }
+}
+make APP_ICON_SPRITE := new URL("./artwork/app-icons.svg", import.meta.url).href
+craft appIconSvgMarkup(iconId) {
+  make safeId := /^[a-z0-9-]+$/.test(iconId || "") ? iconId : "duck-default"
+  yield `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="${APP_ICON_SPRITE}#app-${safeId}"></use></svg>`
+}
+craft appIconMarkup(iconId, className) {
+  yield `<span class="${className}" aria-hidden="true">${appIconSvgMarkup(iconId)}</span>`
+}
+
+
+make EMBEDDED_PAGE_DEFINITIONS := Object.freeze({
+  # js: workspace: {
+    # js: title: "Mora — рабочее пространство",
+    # js: label: "Главное рабочее пространство",
+    # js: path: "../../index.html",
+    # js: description: "Единая домашняя страница Mora и подключённые рабочие проекты."
+  # js: },
+  # js: "desktop-preview": {
+    # js: title: "DAK · Mora Desktop",
+    # js: label: "DAK Desktop preview",
+    # js: path: "../../desktop/index.html",
+    # js: description: "Предпросмотр оболочки DAK Desktop. Демонстрационные показатели не являются телеметрией компьютера."
+  # js: },
+  # js: "newsroom-page": {
+    # js: title: "Вечерний курьер · Duck",
+    # js: label: "Вечерний курьер",
+    # js: path: "../../desktop/newsroom/index.html",
+    # js: description: "Встроенная новостная лента Duck на основе настроенных RSS/Atom-источников."
+  # js: },
+  # js: "desktop-demo": {
+    # js: title: "DAK Desktop — preview",
+    # js: label: "DAK Desktop concept",
+    # js: path: "../desktop-demo/index.html",
+    # js: description: "Отдельная концепция рабочего стола DAK."
+  # js: },
+  # js: "mora-home": {
+    # js: title: "Mora OS — рабочий стол и приложения",
+    # js: label: "Mora Home concept",
+    # js: path: "../desktop-demo/mora-home.html",
+    # js: description: "Крупноформатный концепт домашнего экрана Mora."
+  # js: },
+  # js: "ecosystem-portal": {
+    # js: title: "Ivan-VHS — Systems Ecosystem",
+    # js: label: "Systems Ecosystem",
+    # js: path: "../portal/site/index.html",
+    # js: description: "Обзор архитектуры и семейства проектов Ivan-VHS."
+  # js: },
+  # js: "project-portal": {
+    # js: title: "Ivan-VHS Portal — Unified Flow",
+    # js: label: "Unified Flow portal",
+    # js: path: "../../portal/index.html",
+    # js: description: "Портал владения проектами, интеграционных контрактов и релизов."
+  # js: },
+  # js: "mobile-companion": {
+    # js: title: "DAK ANTHEM",
+    # js: label: "DAK Mobile",
+    # js: path: "../../mobile-dak/index.html",
+    # js: description: "Сенсорная мобильная оболочка-компаньон DAK."
+  # js: },
+  # js: anthem: {
+    # js: title: "IVAN-VHS / DAK ANTHEM",
+    # js: label: "DAK Anthem",
+    # js: path: "../../mobile-dak/blackline.html",
+    # js: description: "Отдельный экран DAK Anthem с локальным хост-адаптером."
+  # js: },
+  # js: "hardware-suite": {
+    # js: title: "DAK Hardware Performance Suite",
+    # js: label: "Hardware Performance Suite",
+    # js: path: "../../mora/hardware/index.html",
+    # js: description: "Панель аппаратной производительности; доступность реальных датчиков зависит от native host."
+  # js: },
+  # js: "budget-planner": {
+    # js: title: "500 UAH — бюджетный симулятор",
+    # js: label: "Ka-bon · бюджет 500 грн",
+    # js: path: "../../projects/pytyliki/docs/resource-allocation-500-uah.html",
+    # js: description: "Интерактивный калькулятор распределения тестового бюджета. Это локальная модель, а не подключение к банку."
+  # js: },
+  # js: "control-center": {
+    # js: title: "DAK · System Control Center",
+    # js: label: "System Control Center",
+    # js: path: "../../control-center/index.html",
+    # js: description: "Каталог системных компонентов и инженерных слоёв DAK."
+  }
+# js: });
+
+craft embeddedPageMarkup(pageId, includePicker) {
+  make page := EMBEDDED_PAGE_DEFINITIONS[pageId] || EMBEDDED_PAGE_DEFINITIONS["desktop-preview"]
+  make options := Object.entries(EMBEDDED_PAGE_DEFINITIONS).map(([id, entry]) =>
+    # js: '<option value="' + id + '"' + (id === pageId ? " selected" : "") + '>' + entry.label + '</option>'
+  # js: ).join("");
+  yield '<section class="embedded-page-panel">' +
+    # js: (includePicker
+      # js: ? '<div class="embedded-page-toolbar"><label class="embedded-page-picker">Встроенный экран<select data-embedded-page-select>' + options + '</select></label><span class="embedded-page-hint">Локальные страницы DAK · без отдельного окна браузера</span></div>'
+      # js: : '<div class="embedded-page-toolbar"><span class="embedded-page-current">' + page.label + '</span><span class="embedded-page-hint">Встроенное приложение Mora</span></div>') +
+    # js: '<iframe class="embedded-page-frame" data-embedded-page-frame src="' + page.path + '" title="' + page.title + '" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-same-origin allow-popups"></iframe>' +
+    # js: '<p class="embedded-page-status" data-embedded-page-status>' + page.description + '</p>' +
+    # js: '</section>';
+}
+
+craft initializeEmbeddedPagePanel(appWindow) {
+  make frame := appWindow.querySelector("[data-embedded-page-frame]")
+  make selector := appWindow.querySelector("[data-embedded-page-select]")
+  make status := appWindow.querySelector("[data-embedded-page-status]")
+  # js: if (!frame) return;
+
+  make loadPage := (pageId) => {
+    make page := EMBEDDED_PAGE_DEFINITIONS[pageId]
+    # js: if (!page) return;
+    # js: frame.title = page.title;
+    # js: if (frame.getAttribute("src") !== page.path) frame.setAttribute("src", page.path);
+    # js: if (status) status.textContent = page.description;
+  }
+
+  # js: if (selector) {
+    # js: selector.addEventListener("change", () => loadPage(selector.value));
+    # js: loadPage(selector.value);
+  # js: } else {
+    make pageId := Object.keys(EMBEDDED_PAGE_DEFINITIONS).find((id) =>
+      # js: EMBEDDED_PAGE_DEFINITIONS[id].path === frame.getAttribute("src")
+    # js: );
+    # js: if (pageId) loadPage(pageId);
+  }
+
+  # js: frame.addEventListener("load", () => {
+    # js: if (status) status.textContent += " · Экран загружен внутри Mora.";
+  # js: }, { once: true });
+}
+
+make concreteThumpSessions := new WeakMap()
+
+make windowLayer := document.getElementById("window-layer")
+make activeAppLabel := document.getElementById("active-app")
+make toastElement := document.getElementById("toast")
+
+make bladeLauncher := document.getElementById("blade-launcher")
+make bladeStrip := document.getElementById("blade-strip")
+make bladeCounter := document.getElementById("blade-counter")
+make bladeStatus := document.getElementById("blade-status")
+make bladeDetails := document.getElementById("blade-details")
+make BLADE_FAVORITES_KEY := "duckos.mora.launcher-favorites.v1"
+
+make BLADE_CHANNELS := Object.freeze({
+  # js: all: { label: "Все", appIds: null },
+  # js: favorites: { label: "Избранное", appIds: null },
+  # js: creation: {
+    # js: label: "Создание",
+    # js: appIds: ["cockos", "kavun", "moi", "gloverty", "olaab", "concrete-thump", "orriganize", "poi", "poi-2", "love-il"]
+  # js: },
+  # js: games: { label: "Игры", appIds: ["illidia", "potreby", "gamecharager", "mora-boost"] },
+  # js: media: { label: "Медиа", appIds: ["kavun", "olaab", "cockos"] },
+  # js: tools: { label: "Инструменты", appIds: ["kabon", "po", "unify", "abriganza", "seu-beu", "po-2", "exedotexe", "aether-win03"] },
+  # js: system: {
+    # js: label: "Система",
+    # js: appIds: ["sestem", "setupup", "mora-ai", "security", "updates", "runtime", "settings", "workspace", "provenance", "desktop", "mora-commons"]
+  }
+# js: });
+
+craft loadBladeFavorites() {
+  # js: try {
+    make saved := JSON.parse(localStorage.getItem(BLADE_FAVORITES_KEY) || "[]")
+    # js: if (!Array.isArray(saved)) return new Set();
+    yield new Set(saved.filter((id) => Object.prototype.hasOwnProperty.call(appDefinitions, id)))
+  # js: } catch {
+    yield new Set()
+  }
+}
+
+make bladeState := {
+  # js: channel: "all",
+  # js: index: 0,
+  # js: apps: [],
+  # js: favorites: loadBladeFavorites()
+}
+
+vary nextZIndex := 10
+vary toastTimeout := nothing
+
+
+vary preferences := loadPreferences()
+vary pendingIntentPlan := nothing
+
+make LOCALE_KEY := "dakos.mora.locale.v1"
+make LOCALE_TEXT := {
+  # js: "ru-RU": { desktop:"Рабочий стол", system:"Система", systemStatus:"Состояние системы", dateContext:"РАБОЧЕЕ ПРОСТРАНСТВО", welcome:"Спокойный вечер начинается с порядка.", yourSpace:"ВАШЕ ПРОСТРАНСТВО", applications:"Приложения", appsCount:"36 ПРИЛОЖЕНИЙ И ИНСТРУМЕНТОВ", dock:"Панель приложений", audio:"Звук и запись", photos:"Фотографии", finance:"Финансы", routines:"Сценарии", compass:"Компас", games:"Игры", devices:"Устройства", expensesToday:"РАСХОДЫ СЕГОДНЯ", devicesLabel:"УСТРОЙСТВА", connected:"подключено", offline:"ОФЛАЙН" },
+  # js: "zh-CN": { desktop:"桌面", system:"系统", systemStatus:"系统状态", dateContext:"工作空间", welcome:"让宁静的夜晚从井然有序开始。", yourSpace:"您的空间", applications:"应用程序", appsCount:"36 个应用与工具", dock:"应用程序坞", audio:"音频与录音", photos:"照片", finance:"财务", routines:"场景", compass:"指南针", games:"游戏", devices:"设备", expensesToday:"今日支出", devicesLabel:"设备", connected:"已连接", offline:"离线" }
+}
+craft readLocale() {
+  # js: try { const value = localStorage.getItem(LOCALE_KEY); return value === "zh-CN" || value === "ru-RU" ? value : "ru-RU"; }
+  # js: catch { return "ru-RU"; }
+}
+vary currentLocale := readLocale()
+vary shellControlConfig := loadShellControlConfig()
+vary shellControlEnvironment := detectShellEnvironment(window)
+vary resolvedShellControl := resolveShellControlConfig(shellControlConfig, shellControlEnvironment)
+craft applyChromeLocale() {
+  # js: document.documentElement.lang = currentLocale;
+  # js: document.documentElement.dir = getMoraDirection();
+  # js: document.querySelectorAll("[data-i18n]").forEach((element) => {
+    # js: element.textContent = getMoraMessage(element.dataset.i18n);
+  # js: });
+  # js: document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+    # js: element.setAttribute("aria-label", getMoraMessage(element.dataset.i18nAria));
+  # js: });
+  # js: document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+    make value := dictionary[element.dataset.i18nPlaceholder]
+    # js: if (typeof value === "string") element.setAttribute("placeholder", value);
+  # js: });
+  # js: if (windowLayer.querySelectorAll(".app-window").length === 0) activeAppLabel.textContent = dictionary.desktop;
+}
+
+craft setLocale(locale) {
+  # js: if (!setMoraLocale(locale)) {
+    # js: showToast(getMoraMessage("localeSaveError"));
+    yield false
+  }
+  # js: applyChromeLocale();
+  # js: updateClock();
+  make control := windowLayer.querySelector('[data-window="workspace"]')
+  # js: if (control) control.querySelector(".window-body").innerHTML = panelMarkup("workspace");
+  # js: updateWorkspacePanel();
+  make sparrow := windowLayer.querySelector('[data-window="red-sparrow"]')
+  # js: if (sparrow) {
+    make note := sparrow.querySelector("[data-red-sparrow-note]")?.value || ""
+    # js: sparrow.querySelector(".window-body").innerHTML = redSparrowPanelMarkup();
+    make input := sparrow.querySelector("[data-red-sparrow-note]")
+    # js: if (input) input.value = note;
+    # js: initRedSparrowPanel(sparrow);
+  }
+  # js: showToast(getMoraMessage("localeChanged"));
+  yield true
+}
+
+vary moraThemeDocument := nothing
+
+craft applyThemeDocument(themeDocument) {
+  # js: if (!themeDocument || themeDocument.schema !== "mora.theme.v1" ||
+      # js: !themeDocument.palettes || !themeDocument.shape || !themeDocument.motion) return false;
+  make mode := preferences.appearance.theme === "light" ? "light" : "dark"
+  make palette := themeDocument.palettes[mode]
+  # js: if (!palette) return false;
+  make root := document.documentElement
+  # js: root.dataset.theme = mode;
+  # js: root.style.colorScheme = mode;
+  make set := (key, value) => {
+    # js: if (typeof value === "string" && value.length > 0) root.style.setProperty(key, value);
+  }
+  make bounded := (value, min, max, fallback) =>
+    # js: Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  make materialColor := (material, fallback) => {
+    make color := typeof material?.fill === "string" ? material.fill : fallback
+    make alpha := bounded(material?.opacity, 0, 1, 0.9)
+    make match := /^#([0-9a-f]{6})$/i.exec(color)
+    # js: if (!match) return color;
+    make value := Number.parseInt(match[1], 16)
+    yield "rgba(" + ((value >> 16) & 255) + "," + ((value >> 8) & 255) + "," + (value & 255) + "," + alpha + ")"
+  }
+  # Shell theme/profile owns semantic colors through the MORA token cascade.
+  # The legacy theme document may still tune material response, shape and motion,
+  # but must not write inline palette values that would defeat MORA Light/Dark
+  # or the user's selected Classic/Tactical/Explorer/Sovereign profile.
+  # js: void palette;
+  # js: set("--mora-glass-background", materialColor(materials.backgroundGlass, "rgba(7,7,7,.88)"));
+  # js: set("--mora-glass-content", materialColor(materials.contentGlass, "rgba(17,17,17,.88)"));
+  # js: set("--mora-glass-modal", materialColor(materials.modalGlass, "rgba(17,17,17,.94)"));
+  # js: set("--mora-background-blur", bounded(materials.backgroundGlass.blurPx, 0, 36, 28) + "px");
+  # js: set("--mora-content-blur", bounded(materials.contentGlass.blurPx, 0, 36, 18) + "px");
+  # js: set("--mora-modal-blur", bounded(materials.modalGlass.blurPx, 0, 36, 32) + "px");
+  # js: set("--mora-grain-opacity", String(bounded(materials.modalGlass.grainOpacity, 0, 0.05, 0.03)));
+  # js: set("--mora-specular-opacity", String(bounded(materials.modalGlass.specularOpacity, 0, 0.25, 0.12)));
+  # js: set("--mora-radius-window", bounded(shape.windowRadius, 4, 8, 6) + "px");
+  # js: set("--mora-radius-card", bounded(shape.cardRadius, 4, 8, 6) + "px");
+  # js: set("--mora-radius-control", bounded(shape.controlRadius, 4, 8, 4) + "px");
+  # js: set("--motion-fast", bounded(motion.fastMs, 0, 300, 120) + "ms");
+  # js: set("--motion-standard", bounded(motion.standardMs, 0, 300, 180) + "ms");
+  # js: set("--motion-spatial", bounded(motion.spatialMs, 0, 300, 220) + "ms");
+  # js: set("--motion-emphasis", bounded(motion.emphasisMs, 0, 300, 280) + "ms");
+  # js: set("--ease-spring", motion.easing.spring);
+  # js: set("--ease-snappy", motion.easing.snappy);
+  # js: set("--ease-strict", motion.easing.strict);
+}
+
+craft loadThemeDocument() {
+  # js: try {
+    make response := await fetch("./theme.json", { cache: "no-cache", credentials: "same-origin" })
+    # js: if (!response.ok) return;
+    make themeDocument := await response.json()
+    # js: if (applyThemeDocument(themeDocument)) moraThemeDocument = themeDocument;
+  # js: } catch {
+    # /* Built-in CSS tokens remain available offline and in static previews. */
+  }
+}
+craft prefersReducedMotion() {
+  yield preferences.appearance.reducedMotion ||
+    # js: (typeof window.matchMedia === "function" &&
+     # js: window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+craft applyPreferences() {
+  make root := document.documentElement
+  # js: root.dataset.theme = preferences.appearance.theme === "light" ? "light" : "dark";
+  # js: root.classList.toggle("reduce-motion", preferences.appearance.reducedMotion);
+  # js: root.classList.toggle("reduce-transparency", preferences.appearance.reducedTransparency);
+  # js: root.dataset.density = preferences.appearance.density;
+  # js: document.body.classList.toggle("focus-mode", preferences.focusMode);
+  # js: root.dataset.powerProfile = preferences.powerProfile;
+  # js: if (moraThemeDocument) applyThemeDocument(moraThemeDocument);
+}
+
+craft persistPreferences() {
+  # js: preferences = normalizePreferences(preferences);
+  # js: savePreferences(preferences);
+  # js: applyPreferences();
+  # js: refreshShellControlEnvironment();
+}
+
+make SHELL_CONTROL_CHOICES := Object.freeze({
+  # js: theme: [["auto", "Системная"], ["light", "MORA Light"], ["dark", "MORA Dark"]],
+  # js: layout: [["auto", "Авто"], ["mobile", "Mobile"], ["tablet", "Tablet"], ["desktop", "Desktop"]],
+  # js: density: [["auto", "Авто"], ["compact", "Компактная"], ["comfortable", "Комфортная"], ["relaxed", "Свободная"]],
+  # js: navigation: [["auto", "Авто"], ["classic", "Классическая"], ["rail", "Боковая"], ["bottom", "Нижняя"]],
+  # js: windowing: [["auto", "Авто"], ["single", "Одно окно"], ["tiled", "Плитка"], ["floating", "Свободные окна"]],
+  # js: material: [["auto", "Авто"], ["glass", "Стекло"], ["matte", "Матовая"], ["solid", "Сплошная"]],
+  # js: motion: [["system", "Система"], ["full", "Полная"], ["reduced", "Сниженная"]],
+  # js: wallpaper: [["auto", "Авто"], ["xp", "XP Blue"], ["graphite", "Графит"], ["field", "Field"], ["minimal", "Чистая"]],
+  # js: icons: [["auto", "Авто"], ["classic", "Классика"], ["outline", "Контур"], ["solid", "Заливка"], ["minimal", "Минимум"]],
+  # js: typography: [["auto", "Авто"], ["compact", "Компактная"], ["standard", "Стандарт"], ["large", "Крупная"]],
+  # js: windowChrome: [["auto", "Авто"], ["classic", "Классическая"], ["minimal", "Минимальная"], ["compact", "Компактная"]],
+  # js: dockPosition: [["auto", "Авто"], ["bottom", "Снизу"], ["left", "Слева"], ["right", "Справа"], ["top", "Сверху"]],
+  # js: dockSize: [["auto", "Авто"], ["compact", "Маленькая"], ["standard", "Стандарт"], ["large", "Крупная"]],
+  # js: inputMode: [["auto", "Авто"], ["touch", "Сенсор"], ["pointer", "Указатель"], ["hybrid", "Смешанный"]]
+# js: });
+
+make SHELL_FIELD_LABELS := Object.freeze({
+  # js: theme: "Тема",
+  # js: layout: "Компоновка",
+  # js: density: "Плотность",
+  # js: navigation: "Навигация",
+  # js: windowing: "Окна",
+  # js: material: "Материалы",
+  # js: motion: "Движение",
+  # js: wallpaper: "Обои",
+  # js: icons: "Иконки",
+  # js: typography: "Типографика",
+  # js: windowChrome: "Оформление окон",
+  # js: dockPosition: "Положение панели",
+  # js: dockSize: "Размер панели",
+  # js: inputMode: "Режим ввода"
+# js: });
+
+make SHELL_PROFILE_LABELS := Object.freeze({
+  # js: classic: "Classic XP",
+  # js: tactical: "Tactical",
+  # js: explorer: "Explorer",
+  # js: sovereign: "Sovereign"
+# js: });
+
+craft shellChoiceGroup(field) {
+  make selected := shellControlConfig.selections[field]
+  make choices := SHELL_CONTROL_CHOICES[field] || []
+  make lockButton := '<button type="button" class="shell-lock-button" data-shell-lock="' + field +
+    # js: '" aria-pressed="' + String(shellControlConfig.locks.includes(field)) + '" aria-label="Закрепить настройку ' +
+    # js: SHELL_FIELD_LABELS[field] + '">' + (shellControlConfig.locks.includes(field) ? "Закреплено" : "Авто") + '</button>';
+  yield '<section class="shell-control-group"><div class="shell-control-group-head"><div><strong>' +
+    # js: SHELL_FIELD_LABELS[field] + '</strong><small>' + (resolvedShellControl[field] || "—") +
+    # js: ' · ' + (resolvedShellControl.sourceByField[field] === "manual" ? "ручное" : "автоматическое") +
+    # js: '</small></div>' + (shellControlConfig.mode === "hybrid" ? lockButton : '') + '</div>' +
+    # js: '<div class="shell-choice-list" role="group" aria-label="' + SHELL_FIELD_LABELS[field] + '">' +
+    # js: choices.map(([value, label]) => '<button type="button" class="shell-choice' +
+      # js: (selected === value ? ' is-selected' : '') + '" data-shell-field="' + field +
+      # js: '" data-shell-value="' + value + '" aria-pressed="' + String(selected === value) + '">' +
+      # js: label + '</button>').join("") + '</div></section>';
+}
+
+craft shellControlPanelMarkup() {
+  make modeChoices := [["auto", "Автоматически"], ["hybrid", "Смешанно"], ["manual", "Вручную"]]
+  make profileCopy := {
+    # js: classic: "Голубая глубина, чистые панели и объёмная ясность Windows XP.",
+    # js: tactical: "Графит, сталь и строгая инженерная геометрия.",
+    # js: explorer: "Навигация, природные оттенки и исследовательская подача.",
+    # js: sovereign: "Сдержанная композиция, контраст и глубокий красный акцент."
+  }
+  yield '<section class="mora-shell-control" aria-labelledby="mora-shell-control-title">' +
+    # js: '<div class="shell-control-heading"><div><p class="window-kicker">MORA · SHELL ORCHESTRATOR</p>' +
+    # js: '<h3 id="mora-shell-control-title">Контроль оболочки</h3><p>Один визуальный язык для Desktop, Mobile и Tablet. Перестроение применяется к оболочке, не меняя системные службы или оборудование.</p></div>' +
+    # js: '<span class="shell-live-indicator">LOCAL</span></div>' +
+    # js: '<div class="shell-control-group"><div class="shell-control-group-head"><div><strong>Режим управления</strong><small>Автоматически, вручную или с фиксацией отдельных слоёв</small></div></div>' +
+    # js: '<div class="shell-choice-list shell-mode-list" role="group" aria-label="Режим управления">' +
+    # js: modeChoices.map(([value, label]) => '<button type="button" class="shell-choice' +
+      # js: (shellControlConfig.mode === value ? ' is-selected' : '') + '" data-shell-mode="' + value +
+      # js: '" aria-pressed="' + String(shellControlConfig.mode === value) + '">' + label + '</button>').join("") +
+    # js: '</div></div>' +
+    # js: '<div class="shell-control-group"><div class="shell-control-group-head"><div><strong>Визуальный профиль MORA</strong><small>' +
+    # js: (profileCopy[shellControlConfig.profile] || "") + '</small></div></div>' +
+    # js: '<div class="shell-profile-grid">' +
+    # js: Object.entries(SHELL_PROFILE_LABELS).map(([value, label]) => '<button type="button" class="shell-profile-card profile-' + value +
+      # js: (shellControlConfig.profile === value ? ' is-selected' : '') + '" data-shell-profile="' + value +
+      # js: '" aria-pressed="' + String(shellControlConfig.profile === value) + '"><strong>' + label +
+      # js: '</strong><span>' + profileCopy[value] + '</span></button>').join("") +
+    # js: '</div></div>' +
+    # js: '<div class="shell-control-grid">' +
+    # js: SHELL_CONTROL_FIELDS.map(shellChoiceGroup).join("") +
+    # js: '</div>' +
+    # js: (shellControlConfig.mode === "hybrid"
+      # js: ? '<div class="shell-control-note">В режиме «Смешанно» нажмите «Закрепить» у параметров, которые автоматике нельзя менять. Остальные слои продолжат адаптироваться.</div>'
+      # js: : '') +
+    # js: '<div class="shell-resolved-state" data-shell-resolved role="status" aria-live="polite"></div>' +
+    # js: '<div class="shell-control-actions"><button type="button" class="action-button" data-shell-action="reset">Сбросить к Auto</button>' +
+    # js: '<button type="button" class="subtle-button" data-shell-action="export">Экспорт</button>' +
+    # js: '<button type="button" class="subtle-button" data-shell-action="import">Импорт</button>' +
+    # js: '<input type="file" data-shell-import accept="application/json,.json" hidden></div>' +
+    # js: '<p class="shell-control-boundary">Автоперестройка MORA работает на уровне интерфейса. Реальное переключение системной сессии, композитора, драйверов и служб требует отдельного нативного capability-контракта DAK и здесь не имитируется.</p>' +
+    # js: '</section>';
+}
+
+craft refreshShellControlEnvironment() {
+  # js: shellControlEnvironment = detectShellEnvironment(window);
+  # js: shellControlEnvironment.powerSave = preferences.powerProfile === "saver";
+  # js: resolvedShellControl = resolveShellControlConfig(shellControlConfig, shellControlEnvironment);
+  # js: applyResolvedShellConfig(document.documentElement, resolvedShellControl);
+}
+
+craft applyShellControlChange(patch, message) {
+  make next := updateShellControlConfig(shellControlConfig, patch)
+  make persisted := saveShellControlConfig(next)
+  # js: shellControlConfig = next;
+  # js: refreshShellControlEnvironment();
+  # js: updateWorkspacePanel();
+  # js: showToast(message + (persisted ? " · сохранено" : " · действует до закрытия сессии"));
+}
+
+craft updateShellControlPanel() {
+  make panel := windowLayer.querySelector('[data-window="workspace"]')
+  # js: if (!panel) return;
+  # js: panel.querySelectorAll("[data-shell-mode]").forEach((button) => {
+    make active := button.dataset.shellMode === shellControlConfig.mode
+    # js: button.classList.toggle("is-selected", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: panel.querySelectorAll("[data-shell-profile]").forEach((button) => {
+    make active := button.dataset.shellProfile === shellControlConfig.profile
+    # js: button.classList.toggle("is-selected", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: panel.querySelectorAll("[data-shell-field]").forEach((button) => {
+    make active := button.dataset.shellValue === shellControlConfig.selections[button.dataset.shellField]
+    # js: button.classList.toggle("is-selected", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: panel.querySelectorAll("[data-shell-lock]").forEach((button) => {
+    make active := shellControlConfig.locks.includes(button.dataset.shellLock)
+    # js: button.classList.toggle("is-selected", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+    # js: button.textContent = active ? "Закреплено" : "Авто";
+  # js: });
+  make status := panel.querySelector("[data-shell-resolved]")
+  # js: if (status) {
+    make labels := {
+      # js: theme: resolvedShellControl.theme === "light" ? "MORA Light" : "MORA Dark",
+      # js: layout: resolvedShellControl.layout,
+      # js: density: resolvedShellControl.density,
+      # js: navigation: resolvedShellControl.navigation,
+      # js: windowing: resolvedShellControl.windowing,
+      # js: material: resolvedShellControl.material,
+      # js: motion: resolvedShellControl.motion,
+      # js: wallpaper: resolvedShellControl.wallpaper,
+      # js: icons: resolvedShellControl.icons,
+      # js: typography: resolvedShellControl.typography,
+      # js: windowChrome: resolvedShellControl.windowChrome,
+      # js: dockPosition: resolvedShellControl.dockPosition,
+      # js: dockSize: resolvedShellControl.dockSize,
+      # js: inputMode: resolvedShellControl.inputMode
+    }
+    # js: status.textContent = "Сейчас: " + Object.entries(labels).map(([key, value]) =>
+      # js: SHELL_FIELD_LABELS[key] + " — " + value
+    # js: ).join(" · ") + " · окно " + Math.round(shellControlEnvironment.width) + " px";
+  }
+}
+
+craft capabilityRow(id, title, description) {
+  make enabled := preferences.permissions[id] === true
+  yield '<div class="permission-row"><div class="permission-copy"><strong>' + title +
+    # js: '</strong><span>' + description + '</span></div><button class="permission-toggle" data-capability="' +
+    # js: id + '" aria-pressed="' + String(enabled) + '">' + (enabled ? "Разрешено в профиле" : "Запрещено") + '</button></div>';
+}
+
+craft profileButton(id, title) {
+  make active := preferences.powerProfile === id
+  yield '<button class="profile-choice' + (active ? ' active' : '') +
+    # js: '" data-power-profile="' + id + '" aria-pressed="' + String(active) + '">' + title + '</button>';
+}
+
+craft recoveryStatus() {
+  # js: try {
+    make raw := localStorage.getItem(RECOVERY_KEY)
+    # js: if (!raw) return "Точка восстановления оболочки ещё не создана.";
+    make snapshot := validateRecoverySnapshot(JSON.parse(raw))
+    yield snapshot ? "Последняя точка оболочки: " + new Date(snapshot.createdAt).toLocaleString("ru-RU") : "Сохранённая точка повреждена или имеет неизвестную версию."
+  # js: } catch {
+    yield "Хранилище браузера недоступно."
+  }
+}
+
+craft renderIntentPlan(appWindow, plan) {
+  make preview := appWindow.querySelector("[data-intent-preview]")
+  make steps := appWindow.querySelector("[data-intent-steps]")
+  make status := appWindow.querySelector("[data-intent-status]")
+  make approve := appWindow.querySelector('[data-action="approve-intent"]')
+  # js: steps.replaceChildren();
+
+  # js: if (!plan || !plan.ok) {
+    # js: preview.hidden = true;
+    # js: approve.disabled = true;
+    # js: status.textContent = plan ? plan.message : "План не подготовлен.";
+    yield nothing
+  }
+
+  # js: for (const action of plan.actions) {
+    make item := document.createElement("li")
+    # js: item.textContent = action.label;
+    # js: steps.appendChild(item);
+  }
+  # js: preview.hidden = false;
+  # js: approve.disabled = false;
+  # js: status.textContent = plan.summary;
+}
+
+craft executeApprovedPlan() {
+  # js: if (!pendingIntentPlan || !pendingIntentPlan.ok) return;
+  make appsToOpen := []
+
+  # js: for (const action of pendingIntentPlan.actions) {
+    # js: if (action.type === "open-app" && appDefinitions[action.appId]) {
+      # js: appsToOpen.push(action.appId);
+    # js: } else if (action.type === "set" && action.setting === "focusMode") {
+      # js: preferences.focusMode = action.value === true;
+    # js: } else if (action.type === "set" && action.setting === "powerProfile" &&
+               # js: ["saver", "balanced", "performance"].includes(action.value)) {
+      # js: preferences.powerProfile = action.value;
+    # js: } else if (action.type === "set" && action.setting === "reducedMotion") {
+      # js: preferences.appearance.reducedMotion = action.value === true;
+    # js: } else if (action.type === "set" && action.setting === "reducedTransparency") {
+      # js: preferences.appearance.reducedTransparency = action.value === true;
+    }
+  }
+
+  # js: persistPreferences();
+  # js: pendingIntentPlan = null;
+  make agentWindow := windowLayer.querySelector('[data-window="mora-ai"]')
+  # js: if (agentWindow) {
+    # js: renderIntentPlan(agentWindow, null);
+    # js: agentWindow.querySelector("[data-intent-status]").textContent = "Подтверждённые локальные настройки применены.";
+  }
+  # js: for (const appId of appsToOpen) openApp(appId);
+  # js: showToast("План DAK выполнен");
+}
+
+craft setRecoveryStatus(message) {
+  make status := windowLayer.querySelector('[data-window="updates"] [data-recovery-status]')
+  # js: if (status) status.textContent = message;
+}
+
+craft updateSecurityPanel() {
+  make panel := windowLayer.querySelector('[data-window="security"]')
+  # js: if (!panel) return;
+  # js: panel.querySelectorAll("[data-capability]").forEach((button) => {
+    make enabled := preferences.permissions[button.dataset.capability] === true
+    # js: button.setAttribute("aria-pressed", String(enabled));
+    # js: button.textContent = enabled ? "Разрешено в профиле" : "Запрещено";
+  # js: });
+}
+
+craft updateWorkspacePanel() {
+  make panel := windowLayer.querySelector('[data-window="workspace"]')
+  # js: if (!panel) return;
+  make localeSelect := panel.querySelector("[data-locale-select]")
+  # js: if (localeSelect) localeSelect.value = currentLocale;
+  # js: panel.querySelectorAll("[data-power-profile]").forEach((button) => {
+    make active := button.dataset.powerProfile === preferences.powerProfile
+    # js: button.classList.toggle("active", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: panel.querySelectorAll("[data-density]").forEach((button) => {
+    make active := button.dataset.density === preferences.appearance.density
+    # js: button.classList.toggle("active", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: panel.querySelectorAll("[data-theme-mode]").forEach((button) => {
+    make active := button.dataset.themeMode === preferences.appearance.theme
+    # js: button.classList.toggle("active", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: panel.querySelectorAll("[data-setting]").forEach((button) => {
+    make enabled := button.dataset.setting === "focusMode"
+      # js: ? preferences.focusMode
+      # js: : button.dataset.setting === "reducedTransparency"
+        # js: ? preferences.appearance.reducedTransparency
+        # js: : preferences.appearance.reducedMotion;
+    # js: button.setAttribute("aria-pressed", String(enabled));
+    # js: button.textContent = enabled
+      # js: ? (isChinese() ? "已开启" : "Включено")
+      # js: : (isChinese() ? "已关闭" : "Выключено");
+  # js: });
+  # js: updateShellControlPanel();
+}
+
+
+make EXTENSION_STORAGE_PREFIX := "dakos.mora.extension."
+make EXTENSION_APP_IDS := new Set([
+  # js: "orriganize", "olaab", "love-il", "poi", "poi-2", "po-2", "gamecharager"
+# js: ]);
+
+craft extensionStorageKey(appId) {
+  yield EXTENSION_STORAGE_PREFIX + appId + ".v1"
+}
+
+craft loadExtensionEntries(appId) {
+  # js: try {
+    make value := JSON.parse(localStorage.getItem(extensionStorageKey(appId)) || "[]")
+    yield Array.isArray(value) ? value.filter((entry) => typeof entry === "string").slice(0, 100) : []
+  # js: } catch {
+    yield []
+  }
+}
+
+craft saveExtensionEntries(appId, entries) {
+  # js: try {
+    # js: localStorage.setItem(extensionStorageKey(appId), JSON.stringify(entries.slice(0, 100)));
+    yield true
+  # js: } catch {
+    yield false
+  }
+}
+
+craft renderExtensionEntries(appWindow) {
+  make list := appWindow.querySelector("[data-extension-list]")
+  # js: if (!list) return;
+  make appId := list.dataset.extensionList
+  make entries := loadExtensionEntries(appId)
+  # js: list.replaceChildren();
+
+  # js: if (entries.length === 0) {
+    make empty := document.createElement("li")
+    # js: empty.className = "extension-empty";
+    # js: empty.textContent = "Пока пусто. Записи сохраняются только в этом профиле DAK.";
+    # js: list.append(empty);
+    yield nothing
+  }
+
+  # js: entries.forEach((entry, index) => {
+    make item := document.createElement("li")
+    # js: item.className = "extension-entry";
+    make value := document.createElement("span")
+    # js: value.className = "extension-entry-text";
+    # js: value.textContent = entry;
+    make remove := document.createElement("button")
+    # js: remove.type = "button";
+    # js: remove.className = "extension-entry-remove";
+    # js: remove.dataset.extensionRemove = String(index);
+    # js: remove.dataset.extensionApp = appId;
+    # js: remove.textContent = "Удалить";
+    # js: remove.setAttribute("aria-label", "Удалить запись");
+    # js: item.append(value, remove);
+    # js: list.append(item);
+  # js: });
+}
+
+craft localCollectionPanel(appId, kicker, title, description, placeholder, label) {
+  yield '<p class="window-kicker">' + kicker + '</p><h2 class="window-heading">' + title + '</h2>' +
+    # js: '<p class="window-copy">' + description + '</p>' +
+    # js: '<form class="extension-form" data-extension-form data-extension-app="' + appId + '">' +
+    # js: '<label for="extension-entry-' + appId + '">' + label + '</label>' +
+    # js: '<div class="intent-input-row"><input id="extension-entry-' + appId + '" data-extension-input maxlength="160" autocomplete="off" placeholder="' + placeholder + '">' +
+    # js: '<button class="action-button" type="submit">Добавить</button></div></form>' +
+    # js: '<ul class="extension-entry-list" data-extension-list="' + appId + '" aria-live="polite"></ul>' +
+    # js: '<p class="extension-status" data-extension-status>Записи доступны только в текущем профиле браузера.</p>';
+}
+
+craft extensionPanelMarkup(appId) {
+  # js: switch (appId) {
+    # js: case "aether-win03":
+      yield createAetherWin03Markup()
+    # js: case "sestem":
+      yield '<p class="window-kicker">SESTEM · ОБЗОР СИСТЕМЫ</p><h2 class="window-heading">Состояние DAK</h2>' +
+        # js: '<div class="extension-status-grid"><div class="extension-status-card"><strong>Mora Desktop</strong><span>Браузерная оболочка · активна</span></div>' +
+        # js: '<div class="extension-status-card"><strong>Контракты ядра</strong><span>Reaper reference runtime · проверяемая политика</span></div>' +
+        # js: '<div class="extension-status-card"><strong>DAKBridge</strong><span>Инспекция и планы запуска · без выполнения</span></div>' +
+        # js: '<div class="extension-status-card"><strong>Native boot</strong><span>Нативный загрузочный образ ещё не готов</span></div></div>' +
+        # js: '<div class="approval-actions"><button class="action-button" data-app="workspace">Открыть Control</button><button class="subtle-button" data-app="security">Открыть Sentinel</button></div>' +
+        # js: '<p class="window-copy">Панель показывает подтверждённую зрелость компонентов. Она не читает аппаратные датчики и не выдаёт статус оболочки за состояние ядра.</p>';
+    # js: case "setupup": {
+      vary complete := false
+      # js: try { complete = Boolean(localStorage.getItem("dakos.mora.setupup.v1")); } catch {}
+      yield '<p class="window-kicker">SETUPUP · МАСТЕР MORA</p><h2 class="window-heading">Настройте рабочее пространство</h2>' +
+        # js: '<p class="window-copy">Отметьте завершение локальной настройки. Установка ОС, разметка диска и настройка загрузчика здесь не выполняются.</p>' +
+        # js: '<div class="setting-block"><strong>Цветовая схема</strong><span>Единая палитра DAK: чёрный, белый и жёлтый.</span></div><div class="approval-actions"><button class="action-button" data-action="setup-complete">Завершить настройку</button></div>' +
+        # js: '<p class="extension-status" data-setup-status>' + (complete ? 'Первичная настройка Mora уже завершена.' : 'Настройка ещё не завершена.') + '</p>';
+    }
+    # js: case "orriganize":
+      yield localCollectionPanel("orriganize","ORRIGANIZE · ПОРЯДОК ДЕЛ","Проекты и задачи","Собирайте рабочие пункты и идеи в локальном списке. Gloverty остаётся отдельным центром автоматизаций; системное расписание и синхронизация не подключены.","Новая задача или проект","Добавить пункт")
+    # js: case "seamvault":
+      yield seamvaultPanelMarkup()
+    # js: case "abriganza":
+      yield '<p class="window-kicker">ABRIGANZA · АРХИВНЫЙ ИНСПЕКТОР</p><h2 class="window-heading">Проверка архивного файла</h2>' +
+        # js: '<p class="window-copy">Прочитать имя, формат и размер выбранного архива. Содержимое не извлекается, не изменяется и не отправляется в сеть.</p>' +
+        # js: '<label class="file-picker">Выбрать архив<input type="file" data-archive-file accept=".zip,.7z,.rar,.tar,.gz,.bz2,.xz"></label>' +
+        # js: '<div class="inspection-report" data-archive-report>Архив ещё не выбран.</div>' +
+        # js: '<p class="window-copy">Полноценный распаковщик требует отдельного безопасного системного сервиса.</p>';
+    # js: case "olaab":
+      yield localCollectionPanel("olaab","OLAAB · МЕДИАТЕКА","Подборки и медиатеги","Создавайте названия альбомов и подборок. Здесь сохраняются текстовые ссылки и метки, а не сами медиафайлы.","Название альбома или подборки","Новая подборка")
+    # js: case "concrete-thump": {
+      vary bpm := 150, swing = 57
+      # js: try {
+        make saved := JSON.parse(localStorage.getItem("dakos.mora.concrete-thump.v1") || "nothing")
+        # js: if (saved && Number.isInteger(saved.bpm) && saved.bpm >= 40 && saved.bpm <= 240 &&
+            # js: Number.isInteger(saved.swing) && saved.swing >= 50 && saved.swing <= 75) ({bpm,swing} = saved);
+      # js: } catch {}
+      yield '<p class="window-kicker">CONCRETE THUMP · RHYTHM LAB</p><h2 class="window-heading">Ритмический профиль</h2>' +
+        # js: '<div class="extension-range-row"><div class="extension-range-heading"><label for="beat-bpm">Темп</label><output data-beat-value="bpm">' + bpm + ' BPM</output></div>' +
+        # js: '<input id="beat-bpm" type="range" min="40" max="240" value="' + bpm + '" data-beat-range="bpm"></div>' +
+        # js: '<div class="extension-range-row"><div class="extension-range-heading"><label for="beat-swing">Swing</label><output data-beat-value="swing">' + swing + '%</output></div>' +
+        # js: '<input id="beat-swing" type="range" min="50" max="75" value="' + swing + '" data-beat-range="swing"></div>' +
+        # js: '<button class="action-button" data-action="save-beat-profile">Сохранить профиль</button>' +
+        # js: '<button class="subtle-button" data-action="export-beat-profile">Экспорт JSON</button>' +
+        # js: '<button class="subtle-button" data-action="export-prompt">Экспорт промпта</button>' +
+        # js: '<button class="subtle-button" data-action="export-reaper-grid">Экспорт сетки Reaper</button>' +
+        # js: '</div>' +
+        # js: '<p class="extension-status" data-beat-status>Профиль хранится локально. В JSON сохраняются параметры и метаданные, но не сами аудиофайлы.</p>' +
+        # js: '</section></div>';
+    }
+    # js: case "seu-beu":
+      yield '<p class="window-kicker">SEU-BEU · SHARE REVIEW</p><h2 class="window-heading">Проверка перед обменом</h2>' +
+        # js: '<p class="window-copy">Ручной список для проверки получателя, состава передачи и срока хранения. Это не шифрование и не системная защита.</p>' +
+        # js: '<div class="extension-checklist"><label class="extension-check"><input type="checkbox" data-share-check> Получатель и адрес передачи проверены</label>' +
+        # js: '<label class="extension-check"><input type="checkbox" data-share-check> Выбраны только нужные материалы</label>' +
+        # js: '<label class="extension-check"><input type="checkbox" data-share-check> Срок хранения и использование понятны</label></div>' +
+        # js: '<button class="action-button" data-action="review-share">Проверить список</button><p class="extension-status" data-share-status>Проверка ещё не запускалась.</p>';
+    # js: case "love-il":
+      yield localCollectionPanel("love-il","LOVE-IL · ЛИЧНОЕ ПРОСТРАНСТВО","Заметки для себя","Личные текстовые записи остаются в профиле браузера. Облачная синхронизация и медицинские функции не предполагаются.","Новая личная запись","Сохранить заметку")
+    # js: case "poi":
+      yield localCollectionPanel("poi","POI · QUICK CAPTURE","Быстрые заметки","Сохраняйте короткие мысли отдельно от проектных списков Orriganize.","Быстрая заметка","Добавить заметку")
+    # js: case "poi-2":
+      yield localCollectionPanel("poi-2","POI-2 · KNOWLEDGE CARDS","Карточки знаний","Личная база коротких справок в текущем браузерном профиле; системная индексация не подключена.","Новая карточка знаний","Добавить карточку")
+    # js: case "po-2":
+      yield localCollectionPanel("po-2","PO-2 · ROUTE PLANNER","Маршрут и точки","Ручной список остановок без GPS, геолокации и навигации в реальном времени.","Название точки или остановки","Добавить точку")
+    # js: case "gamecharager":
+      yield localCollectionPanel("gamecharager","GAMECHARAGER · GAME DESK","Игровая библиотека","Локальные игровые профили и read-only инспекция выбранного файла. Запуск игр и установка драйверов не выполняются.","Название игры или профиль","Добавить игру") +
+        # js: '<div class="setting-block"><strong>Проверка исполняемого файла</strong><label class="file-picker">Выбрать EXE или ELF<input type="file" data-executable-file accept=".exe,.dll,.elf"></label><div class="inspection-report" data-runtime-report>Файл ещё не выбран.</div></div>';
+    # js: case "exedotexe":
+      yield '<p class="window-kicker">EXEDOTEXE · EXECUTABLE INSPECTOR</p><h2 class="window-heading">Инспекция EXE и DLL</h2>' +
+        # js: '<p class="window-copy">Локальная проверка заголовка PE/ELF и контрольной суммы файла. Файл не запускается и не отправляется на сервер.</p>' +
+        # js: '<label class="file-picker">Выбрать исполняемый файл<input type="file" data-executable-file accept=".exe,.dll,.elf"></label>' +
+        # js: '<div class="inspection-report" data-runtime-report>Файл ещё не выбран.</div>' +
+        # js: '<div class="system-notice warning"><span class="notice-dot"></span><span>Это не антивирус, не проверка подписи издателя и не Windows runtime.</span></div>';
+    # js: default:
+      yield renderBaseAppPanel(appId) || extensionPanelMarkup(appId)
+  }
+}
+
+
+
+craft seamvaultPanelMarkup() {
+  make copy := isChinese() ? {
+    # js: kicker: "SEAMVAULT · SEALED COMMITMENTS",
+    # js: title: "带有证据的承诺",
+    # js: intro: "承诺以不可变契约保存。每个契约在履行前都要经过校验；完成必须附带证据。",
+    # js: create: "创建契约草稿",
+    # js: titleLabel: "承诺内容",
+    # js: weight: "权重",
+    # js: deadline: "截止节拍",
+    # js: dependencies: "依赖的已封存契约",
+    # js: add: "创建草稿",
+    # js: tick: "推进一个节拍",
+    # js: export: "导出 .svl",
+    # js: import: "导入 .svl",
+    # js: graph: "因果图与契约状态",
+    # js: tickLabel: "当前节拍",
+    # js: score: "已履行权重",
+    # js: count: "契约数量",
+    # js: status: "数据只保存在此设备的浏览器配置中。",
+    # js: integrity: "SHA-256 只验证文件完整性，不证明作者身份。设备同步、后台提醒和系统服务尚未连接。"
+  # js: } : {
+    # js: kicker: "SEAMVAULT · SEALED COMMITMENTS",
+    # js: title: "Обязательства с доказательствами",
+    # js: intro: "Решения хранятся как запечатанные контракты. Перед исполнением каждый пакт проходит проверку; завершение требует доказательства.",
+    # js: create: "Новый пакт",
+    # js: titleLabel: "Формулировка обязательства",
+    # js: weight: "Вес",
+    # js: deadline: "Дедлайн (такт)",
+    # js: dependencies: "Зависит от запечатанных пактов",
+    # js: add: "Создать черновик",
+    # js: tick: "Следующий такт",
+    # js: export: "Экспорт .svl",
+    # js: import: "Импорт .svl",
+    # js: graph: "Граф причинности и состояние пактов",
+    # js: tickLabel: "Текущий такт",
+    # js: score: "Вес исполненных",
+    # js: count: "Всего пактов",
+    # js: status: "Журнал хранится только в локальном профиле этого устройства.",
+    # js: integrity: "SHA-256 проверяет целостность файла, но не подтверждает автора. Синхронизация устройств, фоновые напоминания и системный сервис не подключены."
+  }
+  yield '<div class="seamvault-panel">' +
+    # js: '<p class="window-kicker">' + copy.kicker + '</p><h2 class="window-heading">' + copy.title + '</h2>' +
+    # js: '<p class="window-copy">' + copy.intro + '</p>' +
+    # js: '<div class="seamvault-summary">' +
+      # js: '<div class="seamvault-stat"><span>' + copy.tickLabel + '</span><strong data-seamvault-tick>0</strong></div>' +
+      # js: '<div class="seamvault-stat"><span>' + copy.score + '</span><strong data-seamvault-score>0</strong></div>' +
+      # js: '<div class="seamvault-stat"><span>' + copy.count + '</span><strong data-seamvault-count>0</strong></div>' +
+    # js: '</div>' +
+    # js: '<div class="seamvault-layout">' +
+      # js: '<section class="seamvault-create"><h3>' + copy.create + '</h3>' +
+        # js: '<form data-seamvault-create>' +
+          # js: '<label>' + copy.titleLabel + '<input name="title" maxlength="120" required autocomplete="off"></label>' +
+          # js: '<div class="seamvault-fields">' +
+            # js: '<label>' + copy.weight + '<input name="weight" type="number" min="1" max="100" step="1" value="50" required></label>' +
+            # js: '<label>' + copy.deadline + '<input name="deadlineTick" type="number" min="1" step="1" value="5" required></label>' +
+          # js: '</div>' +
+          # js: '<label>' + copy.dependencies + '<select name="dependencies" data-seamvault-dependencies multiple size="3"></select></label>' +
+          # js: '<button class="action-button" type="submit">' + copy.add + '</button>' +
+        # js: '</form>' +
+      # js: '</section>' +
+      # js: '<section class="seamvault-graph"><h3>' + copy.graph + '</h3><ol data-seamvault-pacts class="seamvault-pacts" aria-live="polite"></ol></section>' +
+    # js: '</div>' +
+    # js: '<div class="seamvault-toolbar">' +
+      # js: '<button class="action-button" type="button" data-seamvault-tick>' + copy.tick + '</button>' +
+      # js: '<button class="subtle-button" type="button" data-seamvault-export>' + copy.export + '</button>' +
+      # js: '<label class="file-picker">' + copy.import + '<input type="file" accept=".svl,application/json" data-seamvault-import></label>' +
+    # js: '</div>' +
+    # js: '<p class="seamvault-status" data-seamvault-status role="status" aria-live="polite">' + copy.status + '</p>' +
+    # js: '<p class="window-copy seamvault-integrity">' + copy.integrity + '</p>' +
+  # js: '</div>';
+}
+
+craft initializeSeamvaultPanel(owner) {
+  make form := owner.querySelector("[data-seamvault-create]")
+  make pactsList := owner.querySelector("[data-seamvault-pacts]")
+  make dependencies := owner.querySelector("[data-seamvault-dependencies]")
+  make status := owner.querySelector("[data-seamvault-status]")
+  make tickButton := owner.querySelector("[data-seamvault-tick]")
+  make exportButton := owner.querySelector("[data-seamvault-export]")
+  make importInput := owner.querySelector("[data-seamvault-import]")
+  # js: if (!form || !pactsList || !dependencies || !status || !tickButton || !exportButton || !importInput) return;
+
+  make storageKey := "dak.mora.seamvault.v1"
+  vary ledger := createLedger()
+  vary storageBlocked := false
+  # js: try {
+    make saved := localStorage.getItem(storageKey)
+    # js: if (saved) {
+      make parsed := JSON.parse(saved)
+      make checked := validateLedger(parsed)
+      # js: if (!checked.ok) throw new Error(checked.error.message);
+      # js: ledger = parsed;
+    # js: } else {
+      # js: localStorage.setItem(storageKey, JSON.stringify(ledger));
+    }
+  # js: } catch (error) {
+    # js: storageBlocked = true;
+    # js: status.textContent = "Локальный журнал недоступен или повреждён: " + (error.message || "ошибка хранилища") + ". Исправьте хранилище или импортируйте проверенную капсулу.";
+  }
+
+  craft saveLedger() {
+    # js: try {
+      make checked := validateLedger(ledger)
+      # js: if (!checked.ok) throw new Error(checked.error.message);
+      make serialized := JSON.stringify(ledger)
+      # js: if (new TextEncoder().encode(serialized).byteLength > 4 * 1024 * 1024) {
+        # js: throw new Error("Локальный журнал превысил предел 4 MiB.");
+      }
+      # js: localStorage.setItem(storageKey, serialized);
+      # js: storageBlocked = false;
+      # js: status.textContent = "Изменения сохранены в локальном хранилище DAK.";
+      yield true
+    # js: } catch (error) {
+      # js: storageBlocked = true;
+      # js: status.textContent = "Не удалось сохранить журнал: " + (error.message || "ошибка хранилища");
+      yield false
+    }
+  }
+
+  craft makeText(tag, className, value) {
+    make element := document.createElement(tag)
+    # js: if (className) element.className = className;
+    # js: element.textContent = value;
+    yield element
+  }
+
+  craft render() {
+    make score := ledgerScore(ledger)
+    # js: owner.querySelector("[data-seamvault-tick]").textContent = String(ledger[2]);
+    # js: owner.querySelector("[data-seamvault-score]").textContent = score.ok ? String(score.value) : "—";
+    # js: owner.querySelector("[data-seamvault-count]").textContent = String(ledger[3].length);
+    # js: dependencies.replaceChildren();
+    # js: ledger[3].filter((pact) => pact[5]).forEach((pact) => {
+      make option := document.createElement("option")
+      # js: option.value = pact[1];
+      # js: option.textContent = pact[1] + " · " + pact[2];
+      # js: dependencies.append(option);
+    # js: });
+
+    # js: pactsList.replaceChildren();
+    # js: if (ledger[3].length === 0) {
+      # js: pactsList.append(makeText("li", "seamvault-empty", "Пока нет пактов. Создайте черновик, затем отдельно запечатайте его."));
+    }
+    # js: ledger[3].forEach((pact) => {
+      make state := pactState(ledger, pact)
+      make item := document.createElement("li")
+      # js: item.className = "seamvault-node";
+      make heading := document.createElement("div")
+      # js: heading.className = "seamvault-node-heading";
+      # js: heading.append(makeText("strong", "", pact[2]), makeText("span", "seamvault-state seamvault-state-" + state, state.toUpperCase()));
+      # js: item.append(heading);
+      # js: item.append(makeText("p", "seamvault-node-meta",
+        # js: pact[1] + " · вес " + pact[3] + " · дедлайн " + pact[4] + " · такт " + ledger[2]));
+      # js: if (pact[7].length) {
+        # js: item.append(makeText("p", "seamvault-node-dependencies", "Зависит от: " + pact[7].join(", ")));
+      }
+      # js: if (state === "draft") {
+        make seal := document.createElement("button")
+        # js: seal.type = "button";
+        # js: seal.className = "action-button";
+        # js: seal.dataset.seamvaultSeal = pact[1];
+        # js: seal.textContent = "Запечатать условия";
+        # js: item.append(seal);
+      # js: } else if (state === "sealed") {
+        make evidenceForm := document.createElement("form")
+        # js: evidenceForm.className = "seamvault-evidence-form";
+        # js: evidenceForm.dataset.seamvaultEvidenceForm = pact[1];
+        make evidence := document.createElement("input")
+        # js: evidence.name = "evidence";
+        # js: evidence.maxLength = 4096;
+        # js: evidence.required = true;
+        # js: evidence.autocomplete = "off";
+        # js: evidence.placeholder = "Доказательство исполнения";
+        make fulfill := document.createElement("button")
+        # js: fulfill.type = "submit";
+        # js: fulfill.className = "subtle-button";
+        # js: fulfill.textContent = "Подтвердить исполнение";
+        # js: evidenceForm.append(evidence, fulfill);
+        # js: item.append(evidenceForm);
+      # js: } else if (state === "fulfilled") {
+        make result := ledger[4].find((entry) => entry[1] === pact[1])
+        # js: item.append(makeText("p", "seamvault-evidence", "Доказательство: " + result[4]));
+      # js: } else {
+        # js: item.append(makeText("p", "seamvault-expired", "Дедлайн прошёл. Пакт недействителен."));
+      }
+      # js: pactsList.append(item);
+    # js: });
+
+    # js: form.querySelectorAll("input,select,button").forEach((control) => {
+      # js: control.disabled = storageBlocked;
+    # js: });
+    # js: tickButton.disabled = storageBlocked;
+    # js: exportButton.disabled = !validateLedger(ledger).ok;
+  }
+
+  # js: form.addEventListener("submit", (event) => {
+    # js: event.preventDefault();
+    # js: if (storageBlocked) return;
+    make data := new FormData(form)
+    make title := String(data.get("title") || "").trim()
+    make weight := Number(data.get("weight"))
+    make deadlineTick := Number(data.get("deadlineTick"))
+    make selectedDependencies := Array.from(dependencies.selectedOptions, (option) => option.value)
+    make drafted := forgePact({
+      # js: id: nextPactId(ledger),
+      # js: title,
+      # js: weight,
+      # js: deadlineTick,
+      # js: originSeed: ledger[1],
+      # js: dependencies: selectedDependencies
+    # js: });
+    # js: if (!drafted.ok) {
+      # js: status.textContent = drafted.error.message;
+      yield nothing
+    }
+    make registered := registerPact(ledger, drafted.value)
+    # js: if (!registered.ok) {
+      # js: status.textContent = registered.error.message;
+      yield nothing
+    }
+    make previous := ledger
+    # js: ledger = registered.value;
+    # js: if (!saveLedger()) {
+      # js: ledger = previous;
+      # js: render();
+      yield nothing
+    }
+    # js: form.reset();
+    # js: form.elements.weight.value = "50";
+    # js: form.elements.deadlineTick.value = String(Math.max(5, ledger[2] + 1));
+    # js: render();
+  # js: });
+
+  # js: pactsList.addEventListener("click", (event) => {
+    make button := event.target.closest("[data-seamvault-seal]")
+    # js: if (!button || storageBlocked) return;
+    make sealed := sealLedgerPact(ledger, button.dataset.seamvaultSeal)
+    # js: if (!sealed.ok) {
+      # js: status.textContent = sealed.error.message;
+      yield nothing
+    }
+    make previous := ledger
+    # js: ledger = sealed.value;
+    # js: if (!saveLedger()) ledger = previous;
+    # js: render();
+  # js: });
+
+  # js: pactsList.addEventListener("submit", (event) => {
+    make evidenceForm := event.target.closest("[data-seamvault-evidence-form]")
+    # js: if (!evidenceForm || storageBlocked) return;
+    # js: event.preventDefault();
+    make evidence := String(new FormData(evidenceForm).get("evidence") || "").trim()
+    make fulfilled := fulfillLedgerPact(ledger, evidenceForm.dataset.seamvaultEvidenceForm, evidence)
+    # js: if (!fulfilled.ok) {
+      # js: status.textContent = fulfilled.error.message;
+      yield nothing
+    }
+    make previous := ledger
+    # js: ledger = fulfilled.value;
+    # js: if (!saveLedger()) ledger = previous;
+    # js: render();
+  # js: });
+
+  # js: tickButton.addEventListener("click", () => {
+    # js: if (storageBlocked) return;
+    make advanced := advanceTick(ledger)
+    # js: if (!advanced.ok) {
+      # js: status.textContent = advanced.error.message;
+      yield nothing
+    }
+    make previous := ledger
+    # js: ledger = advanced.value;
+    # js: if (!saveLedger()) ledger = previous;
+    # js: render();
+  # js: });
+
+  # js: exportButton.addEventListener("click", async () => {
+    make capsule := await exportCapsule(ledger)
+    # js: if (!capsule.ok) {
+      # js: status.textContent = capsule.error.message;
+      yield nothing
+    }
+    make url := URL.createObjectURL(new Blob([capsule.value], { type: "application/json" }))
+    make anchor := document.createElement("a")
+    # js: anchor.href = url;
+    # js: anchor.download = "seamvault-" + ledger[1] + ".svl";
+    # js: document.body.append(anchor);
+    # js: anchor.click();
+    # js: anchor.remove();
+    # js: URL.revokeObjectURL(url);
+    # js: status.textContent = "Капсула .svl сформирована. SHA-256 проверяет целостность, но не авторство.";
+  # js: });
+
+  # js: importInput.addEventListener("change", async () => {
+    make file := importInput.files && importInput.files[0]
+    # js: if (!file) return;
+    # js: if (file.size > 16 * 1024 * 1024) {
+      # js: status.textContent = "Капсула превышает предел 16 MiB.";
+      # js: importInput.value = "";
+      yield nothing
+    }
+    make imported := await importCapsule(await file.text())
+    # js: if (!imported.ok) {
+      # js: status.textContent = imported.error.message;
+      # js: importInput.value = "";
+      yield nothing
+    }
+    # js: if (!window.confirm("Заменить текущий локальный журнал данными проверенной капсулы?")) {
+      # js: importInput.value = "";
+      yield nothing
+    }
+    make previous := ledger
+    # js: ledger = imported.value;
+    # js: if (!saveLedger()) ledger = previous;
+    # js: else status.textContent = "Капсула проверена и импортирована. Подлинность автора не подтверждается.";
+    # js: render();
+    # js: importInput.value = "";
+  # js: });
+
+  # js: render();
+}
+
+craft commonsPanelMarkup() {
+  make filters := MORA_COMMONS_CATEGORIES.map((category) =>
+    # js: '<button class="commons-filter" type="button" data-commons-filter="' + category.id +
+    # js: '" aria-pressed="false">' + category.title + '</button>'
+  # js: ).join("");
+  make escapeMarkup := (value) => String(value).replace(/[&<>"']/gu, (character) => ({
+    # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  # js: })[character]);
+  make defaultComponents := new Set(["text.editor", "audio.editor", "translation.workspace"])
+  make componentOptions := Object.entries(JORA_COMPONENTS).map(([id, component]) =>
+    # js: '<label class="jora-option"><input type="checkbox" data-jora-component="' +
+    # js: escapeMarkup(id) + '"' + (defaultComponents.has(id) ? " checked" : "") +
+    # js: '><span><strong>' + escapeMarkup(component.label) + '</strong><small>' +
+    # js: escapeMarkup(component.description) + '</small></span></label>'
+  # js: ).join("") || '<p class="jora-copy">Модуль фабрики Jora не подключён в этой сборке. Остальные приложения Mora работают независимо.</p>';
+
+  yield '<p class="window-kicker">JORA · ЕДИНЫЙ МАГАЗИН И ФАБРИКА ПРИЛОЖЕНИЙ</p>' +
+    # js: '<h2 class="window-heading">Соберите приложение из возможностей</h2>' +
+    # js: '<p class="commons-intro">Выбирайте готовые продуктовые концепции в каталоге или объединяйте функциональные модули в собственное приложение. Jora разрешает зависимости и готовит проект на Reaper.</p>' +
+    # js: '<section class="jora-factory" aria-labelledby="jora-factory-title">' +
+      # js: '<div class="jora-section-head"><span class="jora-kicker">JORA</span><span class="jora-status">Reaper · flow</span></div>' +
+      # js: '<h3 id="jora-factory-title">Формула вашего приложения</h3>' +
+      # js: '<p class="jora-copy">21 базовый пакет возможностей. Компонуйте формулу от одной до 24 позиций; большие графы автоматически группируются по доменам.</p>' +
+      # js: '<fieldset class="jora-fieldset"><legend>Функциональные модули</legend>' +
+        # js: componentOptions +
+      # js: '</fieldset>' +
+      # js: '<div class="jora-settings">' +
+        # js: '<label class="jora-label">Название приложения <input type="text" maxlength="80" pattern="^(?!.*[Jj][Oo][Rr][Aa]).+$" title="Название приложения не должно содержать Jora — это имя платформы" data-jora-app-name placeholder="Например, Sonaris" autocomplete="off"></label>' +
+        # js: '<label class="jora-label">Стиль описания <select data-jora-name-style><option value="compact">Краткий</option><option value="balanced" selected>Сбалансированный</option><option value="descriptive">Подробный</option><option value="formula">Формульный</option></select></label>' +
+        # js: '<label class="jora-label">Основной язык <select data-jora-preferred><option value="en">English</option><option value="ru" selected>Русский</option><option value="uk">Українська</option><option value="most">MOST</option></select></label>' +
+      # js: '</div>' +
+      # js: '<fieldset class="jora-fieldset jora-locale-fieldset"><legend>Языки интерфейса</legend>' +
+        # js: '<label class="jora-locale"><input type="checkbox" data-jora-locale="en" checked> EN</label>' +
+        # js: '<label class="jora-locale"><input type="checkbox" data-jora-locale="ru" checked> RU</label>' +
+        # js: '<label class="jora-locale"><input type="checkbox" data-jora-locale="uk" checked> UK</label>' +
+        # js: '<label class="jora-locale"><input type="checkbox" data-jora-locale="most" checked> MOST</label>' +
+      # js: '</fieldset>' +
+      # js: '<fieldset class="jora-fieldset jora-target-fieldset"><legend>Дополнительные языки исходников</legend>' +
+        # js: '<label class="jora-option"><input type="checkbox" data-jora-target="java"><span><strong>Java</strong><small>Адаптер генерации ожидает реализации</small></span></label>' +
+        # js: '<label class="jora-option"><input type="checkbox" data-jora-target="kotlin"><span><strong>Kotlin</strong><small>Адаптер генерации ожидает реализации</small></span></label>' +
+        # js: '<label class="jora-option"><input type="checkbox" data-jora-target="python"><span><strong>Python</strong><small>Адаптер генерации ожидает реализации</small></span></label>' +
+        # js: '<label class="jora-option"><input type="checkbox" data-jora-target="typescript"><span><strong>TypeScript</strong><small>Адаптер генерации ожидает реализации</small></span></label>' +
+        # js: '<label class="jora-option"><input type="checkbox" data-jora-target="rust"><span><strong>Rust</strong><small>Адаптер генерации ожидает реализации</small></span></label>' +
+        # js: '<label class="jora-option"><input type="checkbox" data-jora-target="c"><span><strong>C</strong><small>Адаптер генерации ожидает реализации</small></span></label>' +
+      # js: '</fieldset>' +
+      # js: '<fieldset class="jora-fieldset jora-graph-fieldset"><legend>Архитектура графа приложения</legend>' +
+        # js: '<div class="jora-graph-settings">' +
+          # js: '<label class="jora-label">Топология <select data-jora-topology>' +
+            # js: '<option value="auto" selected>Автоматический подбор</option>' +
+            # js: '<option value="layered">Многослойная</option>' +
+            # js: '<option value="pipeline">Последовательная</option>' +
+            # js: '<option value="hub_spoke">Общий координатор</option>' +
+            # js: '<option value="plugin_mesh">Сеть возможностей</option>' +
+            # js: '<option value="event_driven">Событийная</option>' +
+            # js: '<option value="hybrid">Гибридная</option>' +
+          # js: '</select></label>' +
+          # js: '<label class="jora-label">Цель архитектуры <select data-jora-objective>' +
+            # js: '<option value="balanced" selected>Сбалансированная</option>' +
+            # js: '<option value="low_latency">Минимальная задержка</option>' +
+            # js: '<option value="modularity">Модульность</option>' +
+            # js: '<option value="extensibility">Расширяемость</option>' +
+            # js: '<option value="minimal_complexity">Минимальная сложность</option>' +
+          # js: '</select></label>' +
+          # js: '<label class="jora-label">Количество вариантов <select data-jora-variants><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></label>' +
+        # js: '</div>' +
+        # js: '<label class="jora-label">Степень архитектурной вариативности <span data-jora-variation-value>50%</span><input type="range" min="0" max="100" step="5" value="50" data-jora-variation></label>' +
+        # js: '<label class="jora-label">Seed графов (необязательно) <input type="text" maxlength="64" data-jora-graph-seed placeholder="Автоматически из формулы и параметров"></label>' +
+        # js: '<p class="jora-copy">Jora строит несколько графов с разными способами соединения модулей. Жёсткие зависимости остаются ацикличными; обратные события допускаются только через асинхронную шину.</p>' +
+      # js: '</fieldset>' +
+      # js: '<div class="jora-actions"><button class="action-button" type="button" data-action="jora-compose">Сформировать формулу</button><button class="subtle-button" type="button" data-action="jora-export" disabled>Экспортировать JSON</button></div>' +
+      # js: '<div class="jora-preview" data-jora-preview role="status" aria-live="polite" aria-atomic="true">Выберите модули и сформируйте комбинацию. Jora предложит имя и покажет итоговую формулу.</div>' +
+      # js: '<p class="jora-footnote">Экспорт создаёт запрос для локальной сборки. Браузерная Mora не запускает процессы на компьютере и не устанавливает приложения самостоятельно.</p>' +
+      # js: '<p class="jora-command">duckos jora build ./jora-request.json ./Jora</p>' +
+    # js: '</section>' +
+    # js: '<div class="jora-catalog-heading"><div><span class="jora-kicker">CURATED CATALOGUE</span><h3>Каталог приложений</h3></div><span class="commons-count" data-commons-count aria-live="polite">Загрузка каталога</span></div>' +
+    # js: '<label class="commons-search"><span aria-hidden="true">⌕</span><input type="search" data-commons-search placeholder="Поиск по названию, функциям и ключевым словам" aria-label="Поиск приложений Jora"></label>' +
+    # js: '<div class="commons-filters" data-commons-filters aria-label="Категории приложений">' +
+      # js: '<button class="commons-filter" type="button" data-commons-filter="all" aria-pressed="true">Все приложения</button>' +
+      # js: filters +
+    # js: '</div>' +
+    # js: '<div class="commons-grid" data-commons-grid></div>' +
+    # js: '<section class="commons-detail" data-commons-detail aria-live="polite" hidden></section>' +
+    # js: '<p class="window-copy">Каталог сохраняет карточки и избранное локально. Публикация и установка требуют проверенных исполняемых модулей, подписанных пакетов и системного менеджера приложений.</p>';
+}
+
+craft loadCommonsFavorites() {
+  # js: try {
+    make stored := JSON.parse(localStorage.getItem("mora.commons.favorites.v1") || "[]")
+    make knownIds := new Set(MORA_COMMONS_APPS.map((app) => app.id))
+    yield new Set(Array.isArray(stored) ? stored.filter((id) => knownIds.has(id)) : [])
+  # js: } catch {
+    yield new Set()
+  }
+}
+
+vary commonsFavorites := loadCommonsFavorites()
+make joraDrafts := new WeakMap()
+
+craft saveCommonsFavorites() {
+  # js: try {
+    # js: localStorage.setItem("mora.commons.favorites.v1", JSON.stringify([...commonsFavorites]));
+    yield true
+  # js: } catch {
+    # js: showToast("Избранное недоступно в этом профиле браузера");
+    yield false
+  }
+}
+
+craft makeCommonsText(tagName, className, value) {
+  make element := document.createElement(tagName)
+  # js: if (className) element.className = className;
+  # js: element.textContent = value;
+  yield element
+}
+
+craft renderCommonsDetails(detailPanel, app) {
+  # js: detailPanel.replaceChildren();
+
+  make category := MORA_COMMONS_CATEGORIES.find((item) => item.id === app.category)
+  make header := document.createElement("div")
+  # js: header.className = "commons-detail-head";
+  # js: header.appendChild(makeCommonsText("h3", "", app.name));
+
+  make close := makeCommonsText("button", "commons-detail-close", "×")
+  # js: close.type = "button";
+  # js: close.dataset.commonsCloseDetail = "true";
+  # js: close.setAttribute("aria-label", "Закрыть описание приложения");
+  # js: header.appendChild(close);
+  # js: detailPanel.appendChild(header);
+
+  # js: detailPanel.appendChild(makeCommonsText("p", "commons-card-category", category ? category.title : ""));
+  # js: detailPanel.appendChild(makeCommonsText("p", "", app.description));
+
+  make list := document.createElement("ul")
+  # js: for (const capability of app.capabilities) {
+    # js: list.appendChild(makeCommonsText("li", "", capability));
+  }
+  # js: detailPanel.appendChild(list);
+
+  # js: if (appDefinitions[app.id]) {
+    make launch := makeCommonsText("button", "action-button commons-launch", "Открыть приложение")
+    # js: launch.type = "button";
+    # js: launch.dataset.commonsLaunch = app.id;
+    # js: detailPanel.appendChild(launch);
+  }
+  # js: detailPanel.appendChild(makeCommonsText(
+    # js: "p",
+    # js: "commons-detail-status",
+    # js: "Статус: спецификация. Каталог Jora показывает продуктовые концепции; отдельный исполняемый модуль этого приложения ещё не подключён."
+  # js: ));
+  # js: detailPanel.hidden = false;
+}
+
+craft initializeCommonsPanel(appWindow) {
+  make search := appWindow.querySelector("[data-commons-search]")
+  make filters := appWindow.querySelector("[data-commons-filters]")
+  make grid := appWindow.querySelector("[data-commons-grid]")
+  make count := appWindow.querySelector("[data-commons-count]")
+  make details := appWindow.querySelector("[data-commons-detail]")
+  vary activeCategory := "all"
+
+  craft renderGrid() {
+    make matches := filterCommonsApps(search.value, activeCategory)
+    # js: grid.replaceChildren();
+
+    # js: count.textContent = "Показано " + matches.length + " из " + MORA_COMMONS_APPS.length;
+
+    # js: if (!matches.length) {
+      # js: grid.appendChild(makeCommonsText("p", "commons-empty", "Ничего не найдено. Измените запрос или выберите другую категорию."));
+      # js: details.hidden = true;
+      yield nothing
+    }
+
+    # js: for (const app of matches) {
+      make category := MORA_COMMONS_CATEGORIES.find((item) => item.id === app.category)
+      make card := document.createElement("article")
+      # js: card.className = "commons-card";
+
+      make top := document.createElement("div")
+      # js: top.className = "commons-card-top";
+      # js: top.appendChild(makeCommonsText("span", "commons-card-glyph", app.glyph));
+
+      make isFavorite := commonsFavorites.has(app.id)
+      make favorite := makeCommonsText("button", "commons-favorite", isFavorite ? "★" : "☆")
+      # js: favorite.type = "button";
+      # js: favorite.dataset.commonsFavorite = app.id;
+      # js: favorite.setAttribute("aria-pressed", String(isFavorite));
+      # js: favorite.setAttribute(
+        # js: "aria-label",
+        # js: (isFavorite ? "Убрать из избранного: " : "Добавить в избранное: ") + app.name
+      # js: );
+      # js: top.appendChild(favorite);
+      # js: card.appendChild(top);
+
+      # js: card.appendChild(makeCommonsText("h3", "", app.name));
+      # js: card.appendChild(makeCommonsText("span", "commons-card-category", category ? category.title : ""));
+      # js: card.appendChild(makeCommonsText("p", "", app.subtitle));
+      # js: card.appendChild(makeCommonsText("p", "", app.description));
+
+      make actions := document.createElement("div")
+      # js: actions.className = "commons-card-actions";
+      make detailsButton := makeCommonsText("button", "", "Подробнее")
+      # js: detailsButton.type = "button";
+      # js: detailsButton.dataset.commonsDetails = app.id;
+      # js: actions.appendChild(detailsButton);
+      # js: card.appendChild(actions);
+      # js: grid.appendChild(card);
+    }
+  }
+
+  # js: filters.addEventListener("click", (event) => {
+    make button := event.target.closest("[data-commons-filter]")
+    # js: if (!button) return;
+    # js: activeCategory = button.dataset.commonsFilter;
+    # js: filters.querySelectorAll("[data-commons-filter]").forEach((item) => {
+      # js: item.setAttribute("aria-pressed", String(item === button));
+    # js: });
+    # js: renderGrid();
+  # js: });
+
+  # js: search.addEventListener("input", renderGrid);
+
+  # js: grid.addEventListener("click", (event) => {
+    make favorite := event.target.closest("[data-commons-favorite]")
+    # js: if (favorite) {
+      make appId := favorite.dataset.commonsFavorite
+      # js: if (commonsFavorites.has(appId)) commonsFavorites.delete(appId);
+      # js: else commonsFavorites.add(appId);
+      make saved := saveCommonsFavorites()
+      # js: renderGrid();
+      # js: if (saved) {
+        # js: showToast(commonsFavorites.has(appId) ? "Добавлено в избранное" : "Убрано из избранного");
+      }
+      yield nothing
+    }
+
+    make detailsButton := event.target.closest("[data-commons-details]")
+    # js: if (detailsButton) {
+      make app := MORA_COMMONS_APPS.find((item) => item.id === detailsButton.dataset.commonsDetails)
+      # js: if (app) renderCommonsDetails(details, app);
+    }
+  # js: });
+
+  # js: details.addEventListener("click", (event) => {
+    # js: if (event.target.closest("[data-commons-close-detail]")) {
+      # js: details.hidden = true;
+      yield nothing
+    }
+    make launch := event.target.closest("[data-commons-launch]")
+    # js: if (launch && appDefinitions[launch.dataset.commonsLaunch]) {
+      # js: openApp(launch.dataset.commonsLaunch);
+    }
+  # js: });
+
+  # js: renderGrid();
+}
+
+craft federatedProjectPanel(projectId) {
+  make projects := {
+    # js: reaper: {
+      # js: name: "Reaper", kind: "НАТИВНЫЙ C17 TOOLCHAIN",
+      # js: summary: "Язык Reaper, компиляторная инфраструктура, CLI и FFI для пользовательских инструментов.",
+      # js: boundary: "User-space only. Это не freestanding kernel compiler и не исполняемая часть ядра DAK.",
+      # js: source: "../projects/reaper/README.md", license: "../projects/reaper/LICENSE",
+      # js: build: "cmake -S projects/reaper -B build/reaper -DCMAKE_BUILD_TYPE=Release -DREAPER_BUILD_TESTS=ON",
+      # js: test: "ctest --test-dir build/reaper --output-on-failure", command: "release/bin/reaper-c"
+    # js: },
+    # js: pytyliki: {
+      # js: name: "Pytyliki", kind: "НАТИВНЫЙ C11 COMPUTE",
+      # js: summary: "Инструменты измерений, профилирования, системных отчётов и локальной диагностики.",
+      # js: boundary: "Пользовательский уровень. Инвентаризация хоста ограничена read-only операциями.",
+      # js: source: "../projects/pytyliki/README.md", license: "../projects/pytyliki/LICENSE",
+      # js: build: "cmake -S projects/pytyliki -B build/pytyliki -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON",
+      # js: test: "ctest --test-dir build/pytyliki --output-on-failure", command: "release/bin/pytyliki"
+    # js: },
+    # js: oplague: {
+      # js: name: "OPlague", kind: "READ-ONLY DEVICE WORKBENCH",
+      # js: summary: "Инспекция устройств, PE/INF и driver package evidence, хешей и совместимости.",
+      # js: boundary: "Python/Tk user-space. Не устанавливает, не включает и не выгружает драйверы.",
+      # js: source: "../projects/oplague/README.md", license: "../projects/oplague/LICENSE",
+      # js: build: "python3 -m compileall -q projects/oplague/oplague_app.py projects/oplague/oplague",
+      # js: test: "cd projects/oplague && python3 -m unittest discover -s tests -v",
+      # js: command: "python3 projects/oplague/oplague_app.py"
+    # js: },
+    # js: ventusample: {
+      # js: name: "VentuSample", kind: "C++20 · C11 DSP · QT 6",
+      # js: summary: "Генерация и обработка сэмплов, WAV/MIDI, офлайн-DSP и локальные пресеты.",
+      # js: boundary: "Пользовательский аудиосервис, offline-by-default. Не заменяет kernel audio/driver stack.",
+      # js: source: "../projects/ventusample/README.md", license: "../projects/ventusample/LICENSE",
+      # js: build: "cmake -S projects/ventusample -B build/ventusample -DVENTU_BUILD_DESKTOP=ON -DVENTU_BUILD_TESTS=ON -DREAPER_SOURCE_DIR=$PWD/projects/reaper",
+      # js: test: "ctest --test-dir build/ventusample --output-on-failure", command: "release/bin/VentuSample"
+    }
+  }
+  make project := projects[projectId]
+  # js: if (!project) return '<h2 class="window-heading">Workbench not found</h2>';
+  yield '<p class="window-kicker">' + project.kind + '</p>' +
+    # js: '<h2 class="window-heading">' + project.name + '</h2>' +
+    # js: '<p class="window-copy">' + project.summary + '</p>' +
+    # js: '<div class="system-notice"><span class="notice-dot"></span><span>' + project.boundary + '</span></div>' +
+    # js: '<div class="setting-block"><strong>В релизном образе</strong><span>Полные исходники, документация и лицензия включены в каталог projects/. Сборки находятся в release/bin/ и предназначены для Linux x86_64 host.</span></div>' +
+    # js: '<div class="system-notice"><span class="notice-dot"></span><span><code>' + project.build + '</code></span></div>' +
+    # js: '<div class="system-notice"><span class="notice-dot"></span><span><code>' + project.test + '</code></span></div>' +
+    # js: '<div class="system-notice"><span class="notice-dot"></span><span>Исполняемая точка: <code>' + project.command + '</code>. Mora показывает команду как справку и не запускает её.</span></div>' +
+    # js: '<div class="approval-actions"><a class="action-button" href="' + project.source + '" target="_blank" rel="noopener">Открыть локальный README</a>' +
+    # js: '<a class="subtle-button" href="' + project.license + '" target="_blank" rel="noopener">Лицензия</a></div>' +
+    # js: '<p class="window-copy">Внешнее выполнение отключено. Запускать host-программы следует вручную после проверки целевой платформы и разрешений.</p>';
+}
+
+craft panelMarkup(appId) {
+  make moraV3Markup := moraV3PanelMarkup(appId)
+  # js: if (moraV3Markup) return moraV3Markup;
+  # js: switch (appId) {
+    # js: case "news":
+      yield '<p class="window-kicker">ВЕЧЕРНИЙ КУРЬЕР · RSS / ATOM</p>' +
+        # js: '<h2 class="window-heading">Новости Украины и мира</h2>' +
+        # js: '<p class="window-copy">Локальная служба агрегирует только настроенные публичные HTTPS RSS/Atom-источники. Прочитанное и избранное хранятся в профиле браузера; полные материалы остаются у издателей.</p>' +
+        # js: '<div class="newsroom-embed" style="min-height:680px;overflow:hidden;border:1px solid var(--mora-border);border-radius:12px;background:#2e1c10">' +
+        # js: '<iframe title="Вечерний курьер — новостная лента" src="../../desktop/newsroom/index.html" loading="lazy" style="display:block;width:100%;height:680px;border:0"></iframe></div>' +
+        # js: '<p class="window-copy">Служба ленты работает отдельно на 127.0.0.1:8765. Если она не запущена, окно покажет инструкцию подключения и не подставит вымышленные новости. См. docs/NEWSROOM.md.</p>';
+    # js: case "cockos":
+      yield '<p class="window-kicker">АУДИОЦЕНТР · ДЕМО</p>' +
+        # js: '<h2 class="window-heading">Звук под контролем</h2>' +
+        # js: '<div class="control-row"><div class="control-copy"><strong>Системная громкость</strong><span>Общий уровень выхода</span></div><input type="range" min="0" max="100" value="72" data-range="volume"><span class="value-label" data-range-value="volume">72%</span></div>' +
+        # js: '<div class="control-row"><div class="control-copy"><strong>Микрофон</strong><span>Входной уровень</span></div><input type="range" min="0" max="100" value="58" data-range="mic"><span class="value-label" data-range-value="mic">58%</span></div>' +
+        # js: '<div class="control-row"><div class="control-copy"><strong>Запись</strong><span data-record-status>Готово к записи · 00:00</span></div><button class="action-button" data-action="record"><span class="record-dot"></span><span data-record-label>Начать запись</span></button></div>' +
+        # js: '<p class="window-copy">Показатели демонстрационные. Управление реальными аудиоустройствами появится через системный аудиосервис DAK.</p>';
+    # js: case "kavun":
+      yield '<p class="window-kicker">ГАЛЕРЕЯ · ДЕМОАЛЬБОМ</p><h2 class="window-heading">Сохранённые моменты</h2>' +
+        # js: '<div class="photo-grid">' +
+        # js: '<button class="photo-tile" data-photo="Закат над холмами">Закат над холмами</button><button class="photo-tile" data-photo="Лиловый горизонт">Лиловый горизонт</button><button class="photo-tile" data-photo="Тёплый берег">Тёплый берег</button>' +
+        # js: '<button class="photo-tile" data-photo="Тихий залив">Тихий залив</button><button class="photo-tile" data-photo="Старый город">Старый город</button><button class="photo-tile" data-photo="Вечерний свет">Вечерний свет</button></div>' +
+        # js: '<p class="window-copy" data-photo-status>Выберите плитку, чтобы отметить фотографию.</p>';
+    # js: case "kabon":
+      yield '<p class="window-kicker">KA-BON · ЛИЧНЫЙ БЮДЖЕТ</p>' +
+        # js: '<h2 class="window-heading">Распределение и планирование расходов</h2>' +
+        # js: embeddedPageMarkup("budget-planner") +
+        # js: '<p class="window-copy">Симулятор встроен в Ka-bon. Вводимые значения остаются в локальной странице; банковские счета и платёжные сервисы не подключены.</p>';
+    # js: case "gloverty":
+      yield '<p class="window-kicker">АВТОМАТИЗАЦИЯ · ДЕМО</p><h2 class="window-heading">Сценарии дня</h2>' +
+        # js: '<div class="scene-list">' +
+        # js: '<div class="scene-row"><span class="scene-symbol">☀</span><div class="scene-copy"><strong>Доброе утро</strong><small>Свет, погода и календарь</small></div><button class="switch" role="switch" aria-checked="true" aria-label="Доброе утро"></button></div>' +
+        # js: '<div class="scene-row"><span class="scene-symbol">⌂</span><div class="scene-copy"><strong>Рабочий режим</strong><small>Фокус и уведомления</small></div><button class="switch" role="switch" aria-checked="false" aria-label="Рабочий режим"></button></div>' +
+        # js: '<div class="scene-row"><span class="scene-symbol">☾</span><div class="scene-copy"><strong>Тихий вечер</strong><small>Приглушённый свет и звук</small></div><button class="switch" role="switch" aria-checked="false" aria-label="Тихий вечер"></button></div>' +
+        # js: '</div><p class="window-copy" data-scene-status>Активен сценарий «Доброе утро». Переключатели меняют только демонстрационное состояние.</p>';
+    # js: case "po":
+      yield '<p class="window-kicker">ОРИЕНТИР · ДЕМО</p><h2 class="window-heading">Компас и направления</h2>' +
+        # js: '<div class="compass-layout"><div class="compass-rose"><span class="compass-north">N</span><span class="compass-needle">✦</span></div><div class="compass-details"><strong data-direction>Северо-восток</strong><span data-bearing>Азимут 045°</span><div class="compass-tabs"><button class="compass-tab active" data-direction-tab="Северо-восток" data-bearing-value="045">Северо-восток</button><button class="compass-tab" data-direction-tab="Юго-восток" data-bearing-value="135">Юго-восток</button><button class="compass-tab" data-direction-tab="Юго-запад" data-bearing-value="225">Юго-запад</button><button class="compass-tab" data-direction-tab="Северо-запад" data-bearing-value="315">Северо-запад</button></div></div></div>' +
+        # js: '<p class="window-copy">Направления иллюстративные. Геолокация и датчики компаса не используются.</p>';
+    # js: case "potreby":
+      yield '<p class="window-kicker">POTREBY · DAK GAMEWORKS</p>' +
+        # js: '<h2 class="window-heading">Авторская боевая система</h2>' +
+        # js: '<div class="game-list">' +
+        # js: '<div class="game-card"><div class="game-top"><strong>8 оригинальных архетипов</strong><span>ROSTER v1</span></div><div class="game-bottom"><span>Arven · Neris · Mael · Droma</span><span>Siven · Orna · Rauk · Tessa</span></div></div>' +
+        # js: '<div class="game-card"><div class="game-top"><strong>Тактическое боевое ядро</strong><span>60 Гц · Q16.16</span></div><div class="game-bottom"><span>Startup / recovery · stamina · guard</span><span>Combos · anti-spam · first-to-two</span></div></div>' +
+        # js: '</div>' +
+        # js: '<p class="window-copy">Reaper проверяет команды и тактические решения; C17 разрешает бой через общий DAK Game Engine. Эта панель пока является карточкой продукта: нативный запуск, игровое окно, графический рендерер, аудиобэкенд и онлайн-сервисы ещё не подключены. Внешние процессы отсюда не запускаются.</p>';
+    # js: case "illidia":
+      yield '<p class="window-kicker">БИБЛИОТЕКА · ДЕМО</p><h2 class="window-heading">Продолжить приключение</h2>' +
+        # js: '<div class="game-list">' +
+        # js: '<div class="game-card"><div class="game-top"><strong>Echoes of Aster</strong><span>68%</span></div><div class="progress-track"><i style="width:68%"></i></div><div class="game-bottom"><span>Последняя игра: вчера</span><span>Глава 08</span></div></div>' +
+        # js: '<div class="game-card"><div class="game-top"><strong>Moonfall Keep</strong><span>34%</span></div><div class="progress-track"><i style="width:34%"></i></div><div class="game-bottom"><span>Сохранение найдено</span><span>Глава 03</span></div></div>' +
+        # js: '<div class="game-card"><div class="game-top"><strong>Wild Meridian</strong><span>12%</span></div><div class="progress-track"><i style="width:12%"></i></div><div class="game-bottom"><span>Новое приключение</span><span>Глава 01</span></div></div>' +
+        # js: '</div><div class="control-row"><div class="control-copy"><strong>Игровой режим</strong><span>Профиль производительности (демо)</span></div><button class="action-button" data-action="game-mode">Включить</button></div>';
+    # js: case "unify":
+      yield '<p class="window-kicker">ПОДКЛЮЧЕНИЯ · ДЕМО</p><h2 class="window-heading">Ваши устройства</h2>' +
+        # js: '<div class="device-list">' +
+        # js: '<div class="device-row"><span class="device-symbol">▣</span><div class="device-copy"><strong>Ноутбук DAK</strong><span>Основное устройство · Wi-Fi</span></div><span class="device-state">ONLINE</span></div>' +
+        # js: '<div class="device-row"><span class="device-symbol">♫</span><div class="device-copy"><strong>Беспроводные наушники</strong><span>Аудио · Bluetooth</span></div><button class="switch" role="switch" aria-checked="true" aria-label="Беспроводные наушники"></button></div>' +
+        # js: '<div class="device-row"><span class="device-symbol">⌘</span><div class="device-copy"><strong>Геймпад</strong><span>Игровой контроллер · Bluetooth</span></div><button class="switch" role="switch" aria-checked="false" aria-label="Геймпад"></button></div>' +
+        # js: '<div class="device-row"><span class="device-symbol">▤</span><div class="device-copy"><strong>Внешний дисплей</strong><span>Экран · HDMI</span></div><button class="switch" role="switch" aria-checked="true" aria-label="Внешний дисплей"></button></div>' +
+        # js: '</div><p class="window-copy" data-device-status>Подключённые устройства показаны условно. Сканирование оборудования не выполняется.</p>';
+    # js: case "mora-boost":
+      yield '<p class="window-kicker">MORA BOOST · OPLAGUE GAMING LAB</p>' +
+        # js: '<h2 class="window-heading">Игровая производительность под контролем</h2>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>Здесь собраны реальные локальные измерения OPlague. DAK остаётся единым рабочим столом, но браузер не притворяется драйвером или аппаратным брокером.</span></div>' +
+        # js: '<div class="setting-block"><strong>Точное состояние оборудования</strong><span>Полные PCI/USB PnP ID, SUBSYS, REV, INF и версии драйверов; локальный SHA-256 отпечаток и атомарный снимок перед изменениями.</span></div>' +
+        # js: '<div class="setting-block"><strong>Обратимый игровой сеанс</strong><span>Нативный OPlague после подтверждения временно включает штатный план питания Windows и восстанавливает прежний, если он не менялся извне.</span></div>' +
+        # js: '<div class="setting-block"><strong>Телеметрия и стабильность</strong><span>NVIDIA nvidia-smi: температура, загрузка, VRAM, мощность и частоты; Windows WHEA/Display 4101; CSV frametime, средний FPS, 1%/0.1% low и p99.</span></div>' +
+        # js: '<div class="setting-block"><strong>Проверенные профили</strong><span>Локальный кэш только подтверждённых профилей по точной связке «игра + железо + версия драйвера». Деградация бенчмарка вызывает guarded restore плана питания.</span></div>' +
+        # js: '<div class="system-notice warning"><span class="notice-dot"></span><span>Прямой доступ Mora к PCI/GPU, установке драйверов, реестру, BIOS, IRQ/MSI, службам и сетевому стеку не включён. Нативный IPC DAK пока описан контрактом, но не реализован.</span></div>' +
+        # js: '<div class="approval-actions">' +
+        # js: '<a class="action-button" href="https://github.com/Ivan-VHS/OPlague" target="_blank" rel="noopener noreferrer">Открыть OPlague ↗</a>' +
+        # js: '<a class="subtle-button" href="https://github.com/Ivan-VHS/OPlague/blob/main/docs/GAMING_PERFORMANCE_WORKBENCH.md" target="_blank" rel="noopener noreferrer">Документация ↗</a>' +
+        # js: '</div>' +
+        # js: '<p class="window-copy">Сама браузерная панель не меняет настройки компьютера. Для снимка, телеметрии и игрового режима откройте нативное Windows-приложение OPlague.</p>';
+    # js: case "desktop":
+      yield '<p class="window-kicker">DAK DESKTOP · НАТИВНЫЙ ИНСТРУМЕНТ</p>' +
+        # js: '<h2 class="window-heading">Рабочее пространство под контролем</h2>' +
+        # js: '<p class="window-copy">DAK остаётся графической оболочкой. Настоящая диагностика и управление пользовательской автозагрузкой выполняются отдельным приложением DAK Desktop на стороне DAK, а не браузерным JavaScript.</p>' +
+        # js: '<div class="setting-block"><strong>Нативное приложение</strong><span>Аудит файлов, пользовательской автозагрузки и процессов.</span></div>' +
+        # js: '<div class="setting-block"><strong>Команда запуска</strong><span>Откройте терминал установленной среды DAK и выполните: <code>dakos desktop gui</code>.</span></div>' +
+        # js: '<div class="setting-block"><strong>Безопасная организация</strong><span>Перенос выбранных файлов в Inbox без удаления и перезаписи; операции выполняются после подтверждения.</span></div>' +
+        # js: '<div class="setting-block"><strong>Автозагрузка</strong><span>Только текущий пользователь; отключение можно восстановить.</span></div>' +
+        # js: '<p class="window-copy">Браузерная DAK показывает только точку входа. Она не изображает системный монитор, оконный менеджер или привилегированный доступ.</p>';
+    # js: case "mora-commons":
+      yield commonsPanelMarkup()
+    # js: case "jora":
+      yield '<div data-jora-root></div>'
+    # js: case "mora-ai":
+      yield '<p class="window-kicker">MORA INTENT ENGINE · ЛОКАЛЬНЫЙ РЕЖИМ</p>' +
+        # js: '<h2 class="window-heading">Сформулируйте задачу</h2>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>Локальные сценарии доступны. Внешняя модель и NPU не подключены.</span></div>' +
+        # js: '<form class="intent-form" data-intent-form><label for="mora-intent-input">Что нужно сделать?</label>' +
+        # js: '<div class="intent-input-row"><input id="mora-intent-input" data-intent-input maxlength="320" placeholder="Например: включи фокус и экономию энергии" autocomplete="off">' +
+        # js: '<button class="action-button" type="submit">Подготовить план</button></div></form>' +
+        # js: '<div class="intent-status" data-intent-status>Агент распознаёт только ограниченный список безопасных локальных действий.</div>' +
+        # js: '<div class="intent-preview" data-intent-preview hidden><p class="window-kicker">ПЛАН НА ПРОВЕРКУ</p><ol data-intent-steps></ol>' +
+        # js: '<div class="approval-actions"><button class="action-button" data-action="approve-intent">Подтвердить план</button>' +
+        # js: '<button class="subtle-button" data-action="deny-intent">Отклонить</button></div></div>' +
+        # js: '<p class="window-copy">Подтверждение обязательно. Агент не исполняет shell-команды, не меняет системные файлы и не отправляет запросы в сеть.</p>';
+    # js: case "klipot":
+      yield '<p class="window-kicker">KLIPOT · SECURITY CENTER</p>' +
+        # js: '<h2 class="window-heading">Единый центр защиты</h2>' +
+        # js: '<div class="security-summary"><strong>Одна картина безопасности</strong><span>Антивирус, сетевой экран, аудит и доверие к компонентам.</span></div>' +
+        # js: '<div class="device-list">' +
+        # js: '<div class="device-row"><span class="device-symbol">◈</span><div class="device-copy"><strong>Endpoint antivirus</strong><span>Microsoft Defender / ClamAV · локальный статус и сканирование</span></div><span class="device-state">HOST</span></div>' +
+        # js: '<div class="device-row"><span class="device-symbol">⌁</span><div class="device-copy"><strong>Firewall</strong><span>Windows Firewall / UFW / firewalld / nftables / PF</span></div><span class="device-state">HOST</span></div>' +
+        # js: '<div class="device-row"><span class="device-symbol">◇</span><div class="device-copy"><strong>Beelzebul · BAV</strong><span>66-rule audit, Java Guard и отчёты сканеров</span></div><span class="device-state">REPORT</span></div>' +
+        # js: '<div class="device-row"><span class="device-symbol">▣</span><div class="device-copy"><strong>OPlague</strong><span>Инвентаризация устройств, драйверов и подписей</span></div><span class="device-state">REPORT</span></div>' +
+        # js: '</div>' +
+        # js: '<div class="approval-actions"><button class="action-button" data-klipot-copy="python -m klipot status --json">Копировать проверку защиты</button>' +
+        # js: '<button class="subtle-button" data-klipot-copy="python -m klipot scan PATH --json">Команда сканирования</button>' +
+        # js: '<button class="subtle-button" data-klipot-copy="python -m klipot ingest bav-report.json beelzebul-report.json oplague-report.json">Свести отчёты модулей</button></div>' +
+        # js: '<p class="window-copy" data-klipot-status>Панель Mora не имеет прямого доступа к защитным службам. Команды запускаются локально через Klipot CLI; PATH и имена отчётов нужно заменить реальными путями.</p>' +
+        # js: '<p class="window-copy">Klipot v1 не меняет правила файервола, не удаляет файлы и не выполняет карантин. Недоступный провайдер остаётся UNKNOWN, а не CLEAR.</p>';
+    # js: case "security":
+      yield '<p class="window-kicker">SENTINEL · МОДЕЛЬ ДОВЕРИЯ</p><h2 class="window-heading">Доступы и изоляция</h2>' +
+        # js: '<div class="security-summary"><strong>По умолчанию — запрет</strong><span>Каждое право должно быть запрошено отдельно.</span></div>' +
+        # js: capabilityRow("microphone", "Микрофон", "Для приложений, которым нужен аудиоввод") +
+        # js: capabilityRow("camera", "Камера", "Для фото, видео и конференций") +
+        # js: capabilityRow("location", "Геолокация", "Только при явном разрешении") +
+        # js: capabilityRow("files", "Личные файлы", "Доступ к выбранным папкам и документам") +
+        # js: capabilityRow("network", "Сеть", "Исходящие соединения приложений") +
+        # js: capabilityRow("clipboard", "Буфер обмена", "Чтение и запись скопированного содержимого") +
+        # js: '<div class="system-notice warning"><span class="notice-dot"></span><span>Это сохранённые предпочтения оболочки. Нативный capability broker и реальные песочницы ещё не подключены.</span></div>' +
+        # js: '<p class="window-copy">Профиль не выдаёт разрешения процессам браузера и не заменяет системную защиту.</p>';
+    # js: case "updates":
+      yield '<p class="window-kicker">RESTORE · ВОССТАНОВЛЕНИЕ</p><h2 class="window-heading">Обновления без сюрпризов</h2>' +
+        # js: '<div class="update-state"><span class="state-mark">↶</span><div><strong>Системный updater не подключён</strong><span>Атомарные A/B-образы и откат — целевая архитектура DAK.</span></div></div>' +
+        # js: '<div class="recovery-card"><strong>Точка восстановления Mora</strong><span data-recovery-status>' + recoveryStatus() + '</span>' +
+        # js: '<div class="approval-actions"><button class="action-button" data-action="save-recovery">Сохранить профиль</button>' +
+        # js: '<button class="subtle-button" data-action="restore-recovery">Восстановить</button></div></div>' +
+        # js: '<button class="wide-action" data-action="preview-update">Проверить план обновления</button>' +
+        # js: '<div class="intent-status" data-update-preview>Проверка только сформирует локальный план. Скачивания и установки не будет.</div>' +
+        # js: '<p class="window-copy">Сейчас сохраняются только настройки DAK в локальном хранилище браузера — не раздел ОС, приложения или пользовательские файлы.</p>';
+    # js: case "runtime":
+      yield '<p class="window-kicker">BRIDGE · WINDOWS COMPATIBILITY</p><h2 class="window-heading">Совместимость Windows-приложений</h2>' +
+        # js: '<p class="window-copy">Bridge проверяет выбранные EXE/DLL локально. В Mora доступна быстрая проверка заголовка; расширенный PE-анализ, список импортируемых DLL, профили приложений и диагностика доступны через инструменты DAK CLI.</p>' +
+        # js: '<label class="file-picker">Проверить EXE или DLL<input type="file" data-executable-file accept=".exe,.dll"></label>' +
+        # js: '<div class="inspection-report" data-runtime-report>Файл ещё не выбран.</div>' +
+        # js: '<div class="setting-block"><strong>Инструменты DAK</strong><span>После установки пакета dakos-build-tools в среде разработки:</span>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>dakos inspect-pe ./game.exe — заголовки PE32/PE32+, секции и импортируемые DLL</span></div>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>dakos prefix-create ./prefixes game --architecture x86_64 — отдельный профиль игры</span></div>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>dakos compat-diagnose ./game.exe --prefix ./prefixes/game — поиск отсутствующих DLL</span></div>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>dakos compat-plan ./game.exe --prefix ./prefixes/game — отчёт о блокерах запуска</span></div>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>dakos bridge runtimes — поиск Wine, Proton, CrossOver, Bottles, Box64 и QEMU без запуска этих программ</span></div>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>dakos bridge plan ./game.exe --purpose game --compat-data PATH — подготовка структуры команды Proton без её выполнения</span></div></div>' +
+        # js: '<div class="system-notice warning"><span class="notice-dot"></span><span>Реальный запуск EXE пока заблокирован: в DAK ещё нет NT process manager, Win32 API runtime и DirectX/Vulkan backend. Автозагрузка DLL, драйверов и обход античитов не выполняются.</span></div>' +
+        # js: '<p class="window-copy">Создание профиля пока формирует только изолированную структуру и manifest. Это фундамент совместимости, а не готовая замена Wine.</p>';
+    # js: case "settings":
+      yield '<div class="settings-loading" role="status">Загружается центр системных настроек…</div>'
+    # js: case "workspace":
+      yield '<p class="window-kicker">CONTROL · WORKSPACE</p><h2 class="window-heading">' + (currentLocale === "zh-CN" ? "DAK 工作空间" : "Рабочая среда DAK") + '</h2>' +
+        # js: '<div class="setting-block"><strong>' + (currentLocale === "zh-CN" ? "界面语言" : "Язык интерфейса") + '</strong><span>' + (currentLocale === "zh-CN" ? "独立的简体中文（普通话）或俄语界面配置。" : "Отдельная настройка русского или упрощённого китайского интерфейса.") + '</span>' +
+        # js: '<select class="locale-select" data-locale-select aria-label="Interface language"><option value="ru-RU"' + (currentLocale === "ru-RU" ? " selected" : "") + '>Русский</option><option value="zh-CN"' + (currentLocale === "zh-CN" ? " selected" : "") + '>简体中文（普通话）</option></select></div>' +
+        # js: '<div class="setting-block"><strong>' + (currentLocale === "zh-CN" ? "外观" : "Внешний вид") + '</strong><span>' + (currentLocale === "zh-CN" ? "MORA Light 或 MORA Dark" : "Единая система MORA: светлая или тёмная тема") + '</span><div class="profile-options"><button type="button" class="profile-option" data-theme-mode="dark" aria-pressed="' + String(preferences.appearance.theme === "dark") + '">MORA Dark</button><button type="button" class="profile-option" data-theme-mode="light" aria-pressed="' + String(preferences.appearance.theme === "light") + '">MORA Light</button></div></div>' +
+        # js: '<div class="setting-block"><strong>' + (currentLocale === "zh-CN" ? "资源配置" : "Профиль ресурсов") + '</strong><span>' + (currentLocale === "zh-CN" ? "仅调整桌面偏好，不控制内核调度。" : "Локальная настройка оболочки, не планировщик ядра") + '</span>' +
+        # js: '<div class="profile-options">' + profileButton("saver", currentLocale === "zh-CN" ? "节能" : "Экономия") + profileButton("balanced", currentLocale === "zh-CN" ? "均衡" : "Баланс") + profileButton("performance", currentLocale === "zh-CN" ? "性能" : "Производительность") + '</div></div>' +
+        # js: '<div class="permission-row"><div class="permission-copy"><strong>' + (currentLocale === "zh-CN" ? "专注模式" : "Режим фокуса") + '</strong><span>' + (currentLocale === "zh-CN" ? "弱化次要界面元素" : "Приглушить второстепенные элементы оболочки") + '</span></div><button class="permission-toggle" data-setting="focusMode" aria-pressed="' + String(preferences.focusMode) + '">' + (preferences.focusMode ? (currentLocale === "zh-CN" ? "已开启" : "Включено") : (currentLocale === "zh-CN" ? "已关闭" : "Выключено")) + '</button></div>' +
+        # js: '<div class="permission-row"><div class="permission-copy"><strong>' + (currentLocale === "zh-CN" ? "减少动态效果" : "Снижение движения") + '</strong><span>' + (currentLocale === "zh-CN" ? "减少装饰性过渡和移动" : "Убрать декоративные переходы и перемещения") + '</span></div><button class="permission-toggle" data-setting="reducedMotion" aria-pressed="' + String(preferences.appearance.reducedMotion) + '">' + (preferences.appearance.reducedMotion ? (currentLocale === "zh-CN" ? "已开启" : "Включено") : (currentLocale === "zh-CN" ? "已关闭" : "Выключено")) + '</button></div>' +
+        # js: '<div class="permission-row"><div class="permission-copy"><strong>' + (currentLocale === "zh-CN" ? "降低透明度" : "Снижение прозрачности") + '</strong><span>' + (currentLocale === "zh-CN" ? "使用更致密的表面并关闭背景模糊" : "Плотные поверхности без фонового размытия") + '</span></div><button class="permission-toggle" data-setting="reducedTransparency" aria-pressed="' + String(preferences.appearance.reducedTransparency) + '">' + (preferences.appearance.reducedTransparency ? (currentLocale === "zh-CN" ? "已开启" : "Включено") : (currentLocale === "zh-CN" ? "已关闭" : "Выключено")) + '</button></div>' +
+        # js: shellControlPanelMarkup() +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>' + (currentLocale === "zh-CN" ? "自适应布局和无障碍偏好在桌面外壳中生效。硬件配置、VRR 与 NPU 调度仍需原生系统服务。" : "Адаптивная сетка и настройки доступности работают в оболочке. Аппаратные профили, VRR и NPU-планирование требуют native services.") + '</span></div>' +
+        # js: '<p class="window-copy">' + (currentLocale === "zh-CN" ? "设置保存在当前浏览器配置中。" : "Настройки хранятся локально в профиле браузера и могут быть сброшены очисткой данных сайта.") + '</p>';
+    # js: case "red-sparrow":
+      yield redSparrowPanelMarkup()
+    # js: case "html-library":
+      yield '<p class="window-kicker">MORA · ВСТРОЕННЫЕ ПРИЛОЖЕНИЯ</p>' +
+        # js: '<h2 class="window-heading">Все HTML-экраны DAK — внутри рабочего стола</h2>' +
+        # js: embeddedPageMarkup("desktop-preview", true) +
+        # js: '<p class="window-copy">Выберите рабочее приложение, страницу или концепт. Внешние ссылки остаются внешними; неизвестные адреса не принимаются.</p>';
+    # js: case "newsroom":
+      yield embeddedPageMarkup("newsroom-page")
+    # js: case "hardware-suite":
+      yield embeddedPageMarkup("hardware-suite")
+    # js: case "mobile-companion":
+      yield embeddedPageMarkup("mobile-companion")
+    # js: case "continuity":
+      yield continuityPanelMarkup()
+    # js: case "provenance":
+      yield '<p class="window-kicker">PROOF · FILE ORIGIN</p><h2 class="window-heading">Проверка файла</h2>' +
+        # js: '<p class="window-copy">SHA-256 вычисляется локально в браузере. Это помогает сравнить контрольные суммы, но не подтверждает автора или подлинность содержимого.</p>' +
+        # js: '<label class="file-picker">Выбрать файл для проверки<input type="file" data-provenance-file></label>' +
+        # js: '<div class="inspection-report" data-provenance-report>Файл ещё не выбран.</div>' +
+        # js: '<div class="system-notice warning"><span class="notice-dot"></span><span>Проверка подписей и C2PA provenance manifest пока не реализована. Не считайте хеш криптографическим подтверждением происхождения.</span></div>';
+    # js: case "moi":
+      yield '<p class="window-kicker">MOI · AI VIRTUAL FITTING</p>' +
+        # js: '<h2 class="window-heading">Moi · виртуальная примерочная</h2>' +
+        # js: '<p class="window-copy">Ручной режим и каталог одежды работают независимо от AI. Для распознавания позы, сегментации и генеративной примерки можно включить отдельный локальный runtime; браузерная оболочка сама процессы не запускает.</p>' +
+        # js: '<div class="moi-workbench-frame"><iframe src="../../projects/vertical-wardrobe/index.html" title="Moi — виртуальная примерочная" loading="lazy" referrerpolicy="no-referrer"></iframe></div>' +
+        # js: '<div class="system-notice warning"><span class="notice-dot"></span><span>AI-провайдер экспериментальный. Проверь лицензии и запусти только локальный сервис на 127.0.0.1; модельные веса не входят в DAK.</span></div>';
+    # js: case "reaper-workbench":
+      yield federatedProjectPanel("reaper")
+    # js: case "pytyliki-workbench":
+      yield federatedProjectPanel("pytyliki")
+    # js: case "oplague-workbench":
+      yield federatedProjectPanel("oplague")
+    # js: case "ventusample-workbench":
+      yield federatedProjectPanel("ventusample")
+    # js: case "kaskad-k3-workbench":
+      yield '<p class="window-kicker">KASKAD K3 · PYTYLIKI C11</p>' +
+        # js: '<h2 class="window-heading">Точная арифметика в системе счисления 1000</h2>' +
+        # js: '<p class="window-copy">Строгий канонический разбор, кодирование, сложение, вычитание и умножение. Нативная реализация работает в пределах signed int64 и явно сообщает о переполнении.</p>' +
+        # js: '<div class="setting-block"><strong>Команды</strong><span><code>pytyliki-k3 parse 50k0k</code><br><code>pytyliki-k3 add 999k999 1</code><br><code>pytyliki-k3 mul 50k0k 25</code></span></div>' +
+        # js: '<div class="system-notice"><span class="notice-dot"></span><span>Интерактивный вычислитель доступен в нативной Qt-оболочке Mora. Браузерная оболочка остаётся информационной и не запускает внешние процессы.</span></div>' +
+        # js: '<p class="window-copy">Область точности: signed int64. Произвольная точность, K3-PAD, K3-RAW и доказательство теорем не заявляются.</p>' +
+        # js: '<div class="approval-actions"><a class="action-button" href="../projects/pytyliki/docs/KASKAD_K3_BOUNDED_NATIVE_V1.md" target="_blank" rel="noopener">Спецификация K3</a></div>';
+    # js: default:
+      yield '<h2 class="window-heading">Приложение не найдено</h2>'
+  }
+}
+
+craft redSparrowPanelMarkup() {
+  # js: if (isChinese()) {
+    yield '<div class="red-sparrow-panel"><p class="window-kicker">赤雀 · CHÌQUÈ · WUXIA WORKSHOP</p>' +
+      # js: '<h2 class="window-heading">赤雀 · 红色雀鸟</h2>' +
+      # js: '<p class="window-copy">原创银幕武侠与安全动作编排工作室：融合手工艺的精准、雀鸟般的轻盈、翡翠梦魇的视觉隐喻与 UK Grime 节奏。</p>' +
+      # js: '<div class="red-sparrow-hero"><span>赤雀</span><strong>手艺的精确 · 翅膀的轻盈 · 梦魇的低语</strong><small>原创创作设定，不是历史武术流派，也不是现实格斗教程。</small></div>' +
+      # js: '<div class="red-sparrow-grid"><article><small>01 · 工艺</small><h3>静而准确</h3><p>观察、整理、修复与专注。角色的气质来自耐心和克制。</p></article>' +
+      # js: '<article><small>02 · 武侠</small><h3>轻而有形</h3><p>清晰轮廓、斜线构图、节奏停顿、转身与非接触式银幕动作。</p></article>' +
+      # js: '<article><small>03 · 梦魇</small><h3>翡翠与绯红</h3><p>腐化树根、深红雾、裂纹反射与不可靠的影子作为视觉隐喻。</p></article>' +
+      # js: '<article><small>04 · 声音</small><h3>UK Grime</h3><p>重低音、切分鼓组、短暂停顿、快速段落与中国传统打击乐音色。</p></article></div>' +
+      # js: '<div class="red-sparrow-note-wrap"><label for="red-sparrow-note">本地创作笔记</label><textarea id="red-sparrow-note" data-red-sparrow-note maxlength="6000" placeholder="记录角色、场景、镜头、音乐与世界观……"></textarea>' +
+      # js: '<div class="red-sparrow-actions"><button class="action-button" data-action="save-red-sparrow" type="button">保存到本机</button><span data-red-sparrow-status role="status" aria-live="polite">笔记仅保存在本机。</span></div></div>' +
+      # js: '<p class="window-copy">不提供真实伤害技巧、危险武器操作或攻击要害的指导。跌倒、接触与道具动作须由合格特技指导设计和排练。</p></div>';
+  }
+  yield '<div class="red-sparrow-panel"><p class="window-kicker">赤雀 · CHÌQUÈ · WUXIA WORKSHOP</p>' +
+    # js: '<h2 class="window-heading">Красный воробей</h2>' +
+    # js: '<p class="window-copy">Оригинальная лаборатория экранного Wuxia и безопасной постановочной хореографии: ремесленная точность, лёгкость воробья, метафизика Изумрудного Кошмара и ритмика UK Grime.</p>' +
+    # js: '<div class="red-sparrow-hero"><span>赤雀</span><strong>Точность ремесла · Лёгкость крыла · Багровый шёпот Кошмара</strong><small>Авторская концепция, не историческая школа ушу и не руководство по реальной драке.</small></div>' +
+    # js: '<div class="red-sparrow-grid"><article><small>01 · РЕМЕСЛО</small><h3>Спокойная точность</h3><p>Наблюдение, порядок, починка, внимание к материалу и ясность жеста.</p></article>' +
+    # js: '<article><small>02 · WUXIA</small><h3>Лёгкая выразительность</h3><p>Чистый силуэт, диагонали, паузы, повороты и бесконтактная экранная пластика.</p></article>' +
+    # js: '<article><small>03 · КОШМАР</small><h3>Изумруд и багрянец</h3><p>Искажённые корни, тёмный туман, трещины отражений и ненадёжные тени как метафоры.</p></article>' +
+    # js: '<article><small>04 · ЗВУК</small><h3>UK Grime</h3><p>Тяжёлый саб, синкопированные барабаны, стопы, быстрые фрагменты и китайская перкуссия.</p></article></div>' +
+    # js: '<div class="red-sparrow-note-wrap"><label for="red-sparrow-note">Локальные творческие заметки</label><textarea id="red-sparrow-note" data-red-sparrow-note maxlength="6000" placeholder="Персонажи, сцены, камера, музыка и мир…"></textarea>' +
+    # js: '<div class="red-sparrow-actions"><button class="action-button" data-action="save-red-sparrow" type="button">Сохранить локально</button><span data-red-sparrow-status role="status" aria-live="polite">Заметки остаются в локальном профиле браузера.</span></div></div>' +
+    # js: '<p class="window-copy">Без инструкций по причинению травм, применению реального оружия или поражению уязвимых зон. Контакт, падения и реквизит проектируются квалифицированным постановщиком трюков.</p></div>';
+}
+
+craft initRedSparrowPanel(appWindow) {
+  make input := appWindow.querySelector("[data-red-sparrow-note]")
+  make status := appWindow.querySelector("[data-red-sparrow-status]")
+  # js: if (!input || !status) return;
+  # js: input.addEventListener("input", () => { input.dataset.dirty = "true"; }, { once: true });
+  # js: try {
+    make saved := await readLocalDocument("red-sparrow.notes")
+    # js: if (!input.dataset.dirty && saved && typeof saved.text === "string") input.value = saved.text.slice(0, 6000);
+  # js: } catch {
+    # js: status.textContent = isChinese()
+      # js: ? "本地存储不可用，请先复制重要内容。"
+      # js: : "Локальное хранилище недоступно; скопируйте важный текст перед закрытием.";
+  }
+}
+
+craft updateClock() {
+  make now := new Date()
+  make locale := currentLocale || "ru-RU"
+  make time := new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(now)
+  make date := new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now)
+  # js: document.getElementById("hero-clock").textContent = time;
+  # js: document.getElementById("status-time").textContent = time;
+  # js: document.getElementById("hero-date").textContent = isChinese() ? date : date.charAt(0).toLocaleUpperCase(locale) + date.slice(1);
+}
+
+craft showToast(message) {
+  # js: toastElement.textContent = message;
+  # js: toastElement.classList.add("visible");
+  # js: window.clearTimeout(toastTimeout);
+  # js: toastTimeout = window.setTimeout(() => toastElement.classList.remove("visible"), 2200);
+}
+
+craft updateActiveApp() {
+  make windows := Array.from(windowLayer.querySelectorAll(".app-window"))
+    # js: .filter((item) => !item.classList.contains("is-closing"));
+  # js: if (windows.length === 0) {
+    # js: activeAppLabel.textContent = getMoraMessage("desktop");
+  # js: } else {
+    # js: windows.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex));
+    make topWindow := windows[0]
+    # js: activeAppLabel.textContent = appDefinitions[topWindow.dataset.window].name;
+  }
+  # js: document.querySelectorAll(".dock-item").forEach((item) => {
+    # js: item.classList.toggle("is-running", Boolean(windowLayer.querySelector('[data-window="' + item.getAttribute("data-app") + '"]')));
+  # js: });
+  make runningCount := document.getElementById("blade-running-count")
+  # js: if (runningCount) runningCount.textContent = String(windows.length);
+  # js: updateBladeRunningIndicators();
+}
+
+craft focusWindow(appWindow) {
+  # js: windowLayer.querySelectorAll(".app-window.is-focused").forEach((item) => {
+    # js: item.classList.remove("is-focused");
+  # js: });
+  # js: appWindow.classList.add("is-focused");
+  # js: appWindow.style.zIndex = String(++nextZIndex);
+  # js: updateActiveApp();
+}
+
+craft restoreTopRemainingWindow() {
+  make remaining := Array.from(windowLayer.querySelectorAll(".app-window"))
+    # js: .filter((item) => !item.classList.contains("is-closing"));
+  # js: remaining.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex));
+  # js: if (remaining[0]) focusWindow(remaining[0]);
+  # js: else updateActiveApp();
+}
+
+craft openApp(appId) {
+  # js: if (!Object.prototype.hasOwnProperty.call(appDefinitions, appId)) return;
+  make definition := appDefinitions[appId]
+  # js: if (!definition) return;
+  vary appWindow := windowLayer.querySelector('[data-window="' + appId + '"]')
+  # js: if (appWindow) {
+    # js: if (appWindow.classList.contains("is-closing")) {
+      # js: appWindow.classList.remove("is-closing");
+      # js: appWindow.classList.add("is-reopening");
+      make reopenEnd := (event) => {
+        # js: if (event.target === appWindow && event.animationName === "duck-window-in") {
+          # js: appWindow.classList.remove("is-reopening");
+          # js: appWindow.removeEventListener("animationend", reopenEnd);
+        }
+      }
+      # js: appWindow.addEventListener("animationend", reopenEnd);
+    }
+    # js: appWindow.removeAttribute("aria-hidden");
+    # js: focusWindow(appWindow);
+    yield nothing
+  }
+
+  make launchTarget := document.activeElement
+  # js: appWindow = document.createElement("section");
+  # js: appWindow._launchTarget = launchTarget;
+  # js: appWindow.className = definition.embedded ? "app-window app-window-embedded" : "app-window";
+  # js: appWindow.dataset.window = appId;
+  # js: appWindow.setAttribute("role", "dialog");
+  # js: appWindow.setAttribute("aria-modal", "false");
+  # js: appWindow.setAttribute("aria-label", definition.name);
+  # js: appWindow.style.setProperty("--accent", definition.color);
+  # js: appWindow.style.zIndex = String(++nextZIndex);
+  # js: appWindow.innerHTML =
+    # js: '<header class="window-titlebar" tabindex="0" aria-label="Панель окна. Стрелки перемещают окно; Shift ускоряет шаг.">' + appIconMarkup(definition.icon, "window-app-icon") + '<span class="window-title">' + definition.name + '</span><button class="window-close" data-action="close" aria-label="Закрыть окно">×</button></header>' +
+    # js: '<div class="window-body">' + panelMarkup(appId) + '</div>';
+  # js: windowLayer.appendChild(appWindow);
+  # js: renderExtensionEntries(appWindow);
+  # js: initializeMoraV3Panel(appWindow, appId);
+  # js: if (BASE_APP_DEFINITIONS[appId]) initializeBaseAppPanel(appWindow);
+  # js: if (appId === "mora-commons") initializeCommonsPanel(appWindow);
+  # js: if (definition.embedded) initializeEmbeddedPagePanel(appWindow);
+  # js: if (appId === "red-sparrow") initRedSparrowPanel(appWindow);
+  # js: if (appId === "continuity") initializeContinuityPanel(appWindow);
+  # js: if (appId === "settings") {
+    # js: initializeSettingsCenter(appWindow, {
+      # js: getApplied: () => ({
+        # js: powerProfile: preferences.powerProfile,
+        # js: focusMode: preferences.focusMode,
+        # js: reducedMotion: preferences.appearance.reducedMotion,
+        # js: reducedTransparency: preferences.appearance.reducedTransparency,
+        # js: density: preferences.appearance.density,
+        # js: locale: currentLocale,
+        # js: "permission:camera": preferences.permissions.camera,
+        # js: "permission:microphone": preferences.permissions.microphone,
+        # js: "permission:location": preferences.permissions.location,
+        # js: "permission:files": preferences.permissions.files,
+        # js: "permission:network": preferences.permissions.network,
+        # js: "permission:clipboard": preferences.permissions.clipboard
+      # js: }),
+      # js: onApply: async (changes) => {
+        # js: if (["saver", "balanced", "performance"].includes(changes.powerProfile)) {
+          # js: preferences.powerProfile = changes.powerProfile;
+        }
+        # js: if (changes.focusMode !== undefined) preferences.focusMode = changes.focusMode === true;
+        # js: if (changes.reducedMotion !== undefined) preferences.appearance.reducedMotion = changes.reducedMotion === true;
+        # js: if (changes.reducedTransparency !== undefined) preferences.appearance.reducedTransparency = changes.reducedTransparency === true;
+        # js: if (["comfortable", "compact"].includes(changes.density)) preferences.appearance.density = changes.density;
+        # js: for (const capability of ["camera", "microphone", "location", "files", "network", "clipboard"]) {
+          make key := "permission:" + capability
+          # js: if (changes[key] !== undefined) preferences.permissions[capability] = changes[key] === true;
+        }
+        # js: persistPreferences();
+        # js: updateSecurityPanel();
+        # js: updateWorkspacePanel();
+        # js: if (changes.locale !== undefined && changes.locale !== currentLocale) {
+          make changed := await setLocale(changes.locale)
+          # js: if (!changed) throw new Error("Не удалось применить язык интерфейса.");
+        }
+      }
+    # js: });
+  }
+
+  make left := Math.max(16, Math.round((window.innerWidth - appWindow.offsetWidth) / 2))
+  make top := Math.max(16, Math.round((window.innerHeight - appWindow.offsetHeight) / 2) - 14)
+  # js: appWindow.style.left = left + "px";
+  # js: appWindow.style.top = top + "px";
+  # js: appWindow.style.transform = "none";
+  # js: focusWindow(appWindow);
+  # js: appWindow.querySelector(".window-close").focus();
+  # js: showToast(definition.name + " открыто");
+}
+
+# js: windowLayer.addEventListener("mora-v3-open-app", (event) => {
+  make appId := event.detail && event.detail.appId
+  # js: if (typeof appId === "string" && Object.prototype.hasOwnProperty.call(appDefinitions, appId)) {
+    # js: openApp(appId);
+  }
+# js: });
+
+craft initializeConcreteThumpPanel(owner) {
+  # js: sampleSession(owner);
+  # js: renderConcreteThumpSamples(owner);
+  # js: refreshConcreteThumpPrompt(owner);
+}
+
+craft sampleSession(owner) {
+  vary samples := concreteThumpSessions.get(owner)
+  # js: if (!samples) {
+    # js: samples = loadConcreteThumpProfile().samples.map((sample) => ({
+      # js: ...sample,
+      # js: file: null,
+      # js: url: null
+    # js: }));
+    # js: concreteThumpSessions.set(owner, samples);
+  }
+  yield samples
+}
+
+craft renderConcreteThumpSamples(owner) {
+  make list := owner.querySelector("[data-choir-sample-list]")
+  # js: if (!list) return;
+  make samples := sampleSession(owner)
+  # js: list.replaceChildren();
+  make sourceSelect := owner.querySelector("[data-choir-playback-source]")
+  # js: if (sourceSelect) {
+    make selected := sourceSelect.value
+    # js: sourceSelect.replaceChildren();
+    make empty := document.createElement("option")
+    # js: empty.value = "";
+    # js: empty.textContent = "Нет сэмпла";
+    # js: sourceSelect.append(empty);
+    # js: samples.forEach((sample, index) => {
+      make option := document.createElement("option")
+      # js: option.value = String(index);
+      # js: option.textContent = sample.name;
+      # js: sourceSelect.append(option);
+    # js: });
+    # js: if (samples.some((sample, index) => String(index) === selected)) sourceSelect.value = selected;
+    # js: else if (samples.length) sourceSelect.value = "0";
+  }
+
+  # js: if (!samples.length) {
+    make empty := document.createElement("li")
+    # js: empty.className = "concrete-sample-empty";
+    # js: empty.textContent = "Сэмплы ещё не добавлены.";
+    # js: list.append(empty);
+    yield nothing
+  }
+
+  # js: samples.forEach((sample, index) => {
+    make item := document.createElement("li")
+    # js: item.className = "concrete-sample-card";
+    # js: item.dataset.sampleIndex = String(index);
+
+    make heading := document.createElement("strong")
+    # js: heading.textContent = sample.name;
+    make details := document.createElement("span")
+    # js: details.className = "concrete-sample-meta";
+    # js: details.textContent = (sample.type || "audio") + " · " +
+      # js: Number(sample.size || 0).toLocaleString("ru-RU") + " байт";
+    # js: item.append(heading, details);
+
+    # js: if (sample.url) {
+      make player := document.createElement("audio")
+      # js: player.controls = true;
+      # js: player.preload = "metadata";
+      # js: player.src = sample.url;
+      # js: player.setAttribute("aria-label", "Предпрослушать " + sample.name);
+      # js: item.append(player);
+    # js: } else {
+      make note := document.createElement("span")
+      # js: note.className = "concrete-sample-meta";
+      # js: note.textContent = "Метаданные сохранены. Для предпрослушивания выберите файл повторно.";
+      # js: item.append(note);
+    }
+
+    make creditLabel := document.createElement("label")
+    # js: creditLabel.textContent = "Источник / автор";
+    make credit := document.createElement("input")
+    # js: credit.type = "text";
+    # js: credit.maxLength = 200;
+    # js: credit.placeholder = "Источник, автор или ссылка на лицензию";
+    # js: credit.value = sample.credit || "";
+    # js: credit.dataset.sampleCredit = "";
+    # js: creditLabel.append(credit);
+
+    make rightsLabel := document.createElement("label")
+    # js: rightsLabel.textContent = "Основание использования";
+    make rights := document.createElement("select")
+    # js: rights.dataset.sampleRights = "";
+    # js: [
+      # js: ["unspecified", "Не указано"],
+      # js: ["user-owned", "Моя запись"],
+      # js: ["public-domain", "Общественное достояние"],
+      # js: ["licensed", "Лицензия"],
+      # js: ["permission-granted", "Есть разрешение"]
+    # js: ].forEach(([value, label]) => {
+      make option := document.createElement("option")
+      # js: option.value = value;
+      # js: option.textContent = label;
+      # js: rights.append(option);
+    # js: });
+    # js: rights.value = sample.rights || "unspecified";
+    # js: rightsLabel.append(rights);
+    # js: item.append(creditLabel, rightsLabel);
+    # js: list.append(item);
+  # js: });
+}
+
+craft collectConcreteThumpProfile(owner) {
+  make base := loadConcreteThumpProfile()
+  make samples := sampleSession(owner).map((sample, index) => {
+    make item := owner.querySelector('[data-sample-index="' + index + '"]')
+    yield {
+      # js: name: sample.name,
+      # js: type: sample.type || "",
+      # js: size: Number(sample.size || 0),
+      # js: credit: item ? item.querySelector("[data-sample-credit]").value : (sample.credit || ""),
+      # js: rights: item ? item.querySelector("[data-sample-rights]").value : (sample.rights || "unspecified")
+    }
+  # js: });
+  yield normalizeConcreteThumpProfile({
+    # js: ...base,
+    # js: bpm: Number(owner.querySelector('[data-beat-range="bpm"]').value),
+    # js: swing: Number(owner.querySelector('[data-beat-range="swing"]').value),
+    # js: vocalTradition: owner.querySelector('[data-ritual-control="tradition"]').value,
+    # js: sampleTreatment: owner.querySelector('[data-ritual-control="treatment"]').value,
+    # js: chantSources: Array.from(owner.querySelectorAll("[data-chant-source]:checked"), (input) => input.value),
+    # js: samples,
+    # js: sequence: Object.fromEntries(Array.from(owner.querySelectorAll("[data-sequence-track]"), (row) => [
+      # js: row.dataset.sequenceTrack,
+      # js: Array.from(row.querySelectorAll("[data-sequence-step]"), (button) =>
+        # js: button.getAttribute("aria-pressed") === "true"
+      # js: )
+    # js: ]))
+  # js: });
+}
+
+craft selectedConcreteThumpFile(owner) {
+  make picker := owner.querySelector("[data-choir-playback-source]")
+  # js: if (!picker || picker.value === "") return null;
+  make sample := sampleSession(owner)[Number(picker.value)]
+  yield sample && sample.file ? sample.file : nothing
+}
+
+craft refreshConcreteThumpPrompt(owner) {
+  # js: if (!owner) return;
+  make output := owner.querySelector("[data-concrete-prompt]")
+  # js: if (!output) return;
+  # js: output.value = buildConcreteThumpPrompt(collectConcreteThumpProfile(owner));
+}
+
+craft releaseConcreteThumpSamples(owner) {
+  make samples := concreteThumpSessions.get(owner) || []
+  # js: samples.forEach((sample) => {
+    # js: if (sample.url) URL.revokeObjectURL(sample.url);
+  # js: });
+  # js: concreteThumpSessions.delete(owner);
+}
+
+craft downloadConcreteThumpFile(fileName, source, mimeType) {
+  make blob := new Blob([source], { type: mimeType })
+  make url := URL.createObjectURL(blob)
+  make link := document.createElement("a")
+  # js: link.href = url;
+  # js: link.download = fileName;
+  # js: link.hidden = true;
+  # js: document.body.append(link);
+  # js: link.click();
+  # js: link.remove();
+  # js: window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+craft restoreWindowFocus(closingWindow) {
+  make remaining := Array.from(windowLayer.querySelectorAll(".app-window"))
+    # js: .filter((item) => item !== closingWindow && !item.classList.contains("is-closing"))
+    # js: .sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex));
+  make nextWindow := remaining[0]
+  make target := nextWindow
+    # js: ? (nextWindow._lastFocusedElement?.isConnected
+        # js: ? nextWindow._lastFocusedElement
+        # js: : nextWindow.querySelector(".window-close, .window-titlebar"))
+    # js: : closingWindow._launchTarget;
+  # js: if (target?.isConnected && typeof target.focus === "function") {
+    # js: target.focus({ preventScroll: true });
+  }
+}
+
+craft closeWindow(appWindow) {
+  # js: if (!appWindow || appWindow.classList.contains("is-closing")) return;
+  # js: appWindow.setAttribute("aria-hidden", "true");
+  # js: restoreWindowFocus(appWindow);
+  # js: if (prefersReducedMotion()) {
+    # js: disposeMoraV3Panel(appWindow);
+    # js: appWindow.remove();
+    # js: restoreTopRemainingWindow();
+    yield nothing
+  }
+  # js: appWindow.classList.add("is-closing");
+  make finishClose := (event) => {
+    # js: if (event.target !== appWindow || event.animationName !== "duck-window-out") return;
+    # js: appWindow.removeEventListener("animationend", finishClose);
+    # js: appWindow.removeEventListener("animationcancel", cancelClose);
+    # js: disposeMoraV3Panel(appWindow);
+    # js: appWindow.remove();
+    # js: restoreTopRemainingWindow();
+  }
+  make cancelClose := () => appWindow.removeEventListener("animationend", finishClose)
+  # js: appWindow.addEventListener("animationend", finishClose);
+  # js: appWindow.addEventListener("animationcancel", cancelClose, { once: true });
+  # js: updateActiveApp();
+}
+
+craft closeTopWindow() {
+  make windows := Array.from(windowLayer.querySelectorAll(".app-window"))
+  # js: if (!windows.length) return;
+  # js: windows.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex));
+  # js: closeWindow(windows[0]);
+}
+
+
+craft getBladeAppIds() {
+  # js: if (bladeState.channel === "favorites") {
+    yield Object.keys(appDefinitions).filter((appId) => bladeState.favorites.has(appId))
+  }
+  make channel := BLADE_CHANNELS[bladeState.channel]
+  # js: if (!channel) return Object.keys(appDefinitions);
+  yield channel.appIds
+    # js: ? channel.appIds.filter((appId) => Object.prototype.hasOwnProperty.call(appDefinitions, appId))
+    # js: : Object.keys(appDefinitions);
+}
+
+craft updateBladeRunningIndicators() {
+  # js: if (!bladeStrip) return;
+  # js: bladeStrip.querySelectorAll("[data-blade-app]").forEach((card) => {
+    make appId := card.dataset.bladeApp
+    make running := Boolean(windowLayer.querySelector('[data-window="' + appId + '"]'))
+    # js: card.classList.toggle("is-running", running);
+    make stateLabel := card.querySelector(".blade-card-state")
+    # js: if (stateLabel) {
+      # js: stateLabel.textContent = running ? "ОТКРЫТО" : (bladeState.favorites.has(appId) ? "ИЗБРАННОЕ" : "ПРИЛОЖЕНИЕ");
+      # js: stateLabel.classList.toggle("is-running", running);
+    }
+  # js: });
+}
+
+craft selectBladeCard(index, focusCard, scrollCard) {
+  make cards := bladeStrip.querySelectorAll("[data-blade-app]")
+  # js: if (!cards.length) {
+    # js: bladeState.index = 0;
+    # js: bladeCounter.textContent = "00 / 00";
+    yield nothing
+  }
+
+  # js: bladeState.index = (index + cards.length) % cards.length;
+  make selectedCard := cards[bladeState.index]
+
+  # js: cards.forEach((card, cardIndex) => {
+    make selected := cardIndex === bladeState.index
+    # js: card.classList.toggle("is-selected", selected);
+    # js: card.setAttribute("aria-pressed", String(selected));
+  # js: });
+
+  make appId := selectedCard.dataset.bladeApp
+  make definition := appDefinitions[appId]
+  # js: bladeCounter.textContent =
+    # js: String(bladeState.index + 1).padStart(2, "0") + " / " +
+    # js: String(cards.length).padStart(2, "0");
+  # js: bladeStatus.textContent = definition.name + " · " + definition.subtitle;
+
+  # js: if (scrollCard) {
+    make reduceMotion := document.documentElement.classList.contains("reduce-motion") ||
+      # js: window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    # js: selectedCard.scrollIntoView({
+      # js: behavior: reduceMotion ? "auto" : "smooth",
+      # js: inline: "center",
+      # js: block: "nearest"
+    # js: });
+  }
+  # js: if (focusCard) selectedCard.focus({ preventScroll: true });
+}
+
+craft renderBladeStrip(options) {
+  # js: bladeState.apps = getBladeAppIds();
+  # js: bladeStrip.replaceChildren();
+
+  # js: bladeState.apps.forEach((appId, index) => {
+    make definition := appDefinitions[appId]
+    make card := document.createElement("button")
+    # js: card.type = "button";
+    # js: card.className = "blade-card";
+    # js: card.dataset.bladeApp = appId;
+    # js: card.dataset.bladeIndex = String(index);
+    # js: card.dataset.app = appId;
+    # js: card.setAttribute("aria-pressed", "false");
+    # js: card.setAttribute("aria-label", definition.name + ". " + definition.subtitle);
+
+    make top := document.createElement("span")
+    # js: top.className = "blade-card-top";
+
+    make glyph := document.createElement("span")
+    # js: glyph.className = "blade-card-glyph";
+    # js: glyph.setAttribute("aria-hidden", "true");
+    # js: glyph.innerHTML = appIconSvgMarkup(definition.icon);
+
+    make stateLabel := document.createElement("span")
+    # js: stateLabel.className = "blade-card-state";
+    # js: stateLabel.textContent = bladeState.favorites.has(appId) ? "ИЗБРАННОЕ" : "ПРИЛОЖЕНИЕ";
+    # js: top.append(glyph, stateLabel);
+
+    make copy := document.createElement("span")
+    # js: copy.className = "blade-card-copy";
+    make title := document.createElement("strong")
+    # js: title.textContent = definition.name;
+    make subtitle := document.createElement("span")
+    # js: subtitle.textContent = definition.subtitle;
+    # js: copy.append(title, subtitle);
+
+    make bottom := document.createElement("span")
+    # js: bottom.className = "blade-card-bottom";
+    make marker := document.createElement("span")
+    # js: marker.className = "blade-card-index";
+    # js: marker.textContent = String(index + 1).padStart(2, "0");
+    make indicator := document.createElement("span")
+    # js: indicator.className = "blade-card-index";
+    # js: indicator.textContent = "DUCK";
+    # js: bottom.append(marker, indicator);
+
+    # js: card.append(top, copy, bottom);
+    # js: bladeStrip.appendChild(card);
+  # js: });
+
+  # js: if (!bladeState.apps.length) {
+    make empty := document.createElement("div")
+    # js: empty.className = "blade-empty";
+    # js: empty.textContent = "Избранных приложений пока нет. Перейдите в раздел «Все» и нажмите X, чтобы сохранить приложение здесь.";
+    # js: bladeStrip.appendChild(empty);
+    # js: bladeCounter.textContent = "00 / 00";
+    # js: bladeStatus.textContent = "Список избранного пуст";
+    yield nothing
+  }
+
+  # js: bladeState.index = Math.min(bladeState.index, bladeState.apps.length - 1);
+  # js: selectBladeCard(bladeState.index, options.focus === true, options.scroll === true);
+  # js: updateBladeRunningIndicators();
+}
+
+craft saveBladeFavorites() {
+  # js: try {
+    # js: localStorage.setItem(BLADE_FAVORITES_KEY, JSON.stringify(Array.from(bladeState.favorites)));
+    yield true
+  # js: } catch {
+    yield false
+  }
+}
+
+craft toggleBladeFavorite(appId) {
+  # js: if (!Object.prototype.hasOwnProperty.call(appDefinitions, appId)) return false;
+
+  make wasFavorite := bladeState.favorites.has(appId)
+  # js: if (wasFavorite) bladeState.favorites.delete(appId);
+  # js: else bladeState.favorites.add(appId);
+
+  # js: if (!saveBladeFavorites()) {
+    # js: if (wasFavorite) bladeState.favorites.add(appId);
+    # js: else bladeState.favorites.delete(appId);
+    # js: showToast("Не удалось сохранить избранное: локальное хранилище недоступно");
+    yield false
+  }
+
+  # js: showToast(wasFavorite ? "Убрано из избранного" : "Добавлено в избранное");
+  # js: if (bladeState.channel === "favorites") {
+    # js: renderBladeStrip();
+  # js: } else {
+    # js: updateBladeRunningIndicators();
+  }
+
+  # js: if (bladeDetails.open && bladeDetails.dataset.app === appId) {
+    # js: updateBladeDetailsFavorite();
+  }
+  yield true
+}
+
+craft updateBladeDetailsFavorite() {
+  make favoriteButton := bladeDetails.querySelector("[data-blade-favorite]")
+  make appId := bladeDetails.dataset.app
+  # js: if (!favoriteButton || !appId) return;
+  # js: favoriteButton.textContent = bladeState.favorites.has(appId) ? "Убрать из избранного" : "В избранное";
+}
+
+craft openBladeDetails() {
+  make appId := bladeState.apps[bladeState.index]
+  make definition := appDefinitions[appId]
+  # js: if (!definition) return;
+
+  # js: bladeDetails.dataset.app = appId;
+  # js: bladeDetails.querySelector("#blade-details-title").textContent = definition.name;
+  # js: bladeDetails.querySelector("#blade-details-subtitle").textContent = definition.subtitle;
+
+  make categories := Object.entries(BLADE_CHANNELS)
+    # js: .filter(([key, channel]) => key !== "all" && key !== "favorites" && channel.appIds.includes(appId))
+    # js: .map(([, channel]) => channel.label);
+  # js: bladeDetails.querySelector("#blade-details-category").textContent = categories.length
+    # js: ? categories.join(" · ")
+    # js: : "Все приложения";
+
+  make isRunning := Boolean(windowLayer.querySelector('[data-window="' + appId + '"]'))
+  # js: bladeDetails.querySelector("#blade-details-state").textContent = isRunning ? "Открыто" : "Закрыто";
+  make openButton := bladeDetails.querySelector("#blade-details-open")
+  # js: openButton.dataset.app = appId;
+  # js: updateBladeDetailsFavorite();
+
+  # js: if (typeof bladeDetails.showModal === "function") bladeDetails.showModal();
+  # js: else bladeDetails.setAttribute("open", "");
+}
+
+craft closeBladeDetails() {
+  # js: if (bladeDetails.open && typeof bladeDetails.close === "function") bladeDetails.close();
+  # js: else bladeDetails.removeAttribute("open");
+}
+
+craft setBladeChannel(channelName) {
+  # js: if (!Object.prototype.hasOwnProperty.call(BLADE_CHANNELS, channelName)) return;
+  # js: bladeState.channel = channelName;
+  # js: bladeState.index = 0;
+  # js: bladeLauncher.querySelectorAll("[data-launch-channel]").forEach((button) => {
+    make active := button.dataset.launchChannel === channelName
+    # js: button.classList.toggle("is-active", active);
+    # js: button.setAttribute("aria-pressed", String(active));
+  # js: });
+  # js: renderBladeStrip({ scroll: true });
+}
+
+craft initializeBladeLauncher() {
+  # js: bladeLauncher.addEventListener("click", (event) => {
+    make channelButton := event.target.closest("[data-launch-channel]")
+    # js: if (channelButton) {
+      # js: setBladeChannel(channelButton.dataset.launchChannel);
+      yield nothing
+    }
+
+    make card := event.target.closest("[data-blade-index]")
+    # js: if (card) {
+      # js: selectBladeCard(Number(card.dataset.bladeIndex));
+      yield nothing
+    }
+
+    make actionButton := event.target.closest("[data-blade-action]")
+    # js: if (!actionButton) return;
+
+    make appId := bladeState.apps[bladeState.index]
+    # js: if (!appId) return;
+
+    # js: if (actionButton.dataset.bladeAction === "open") openApp(appId);
+    # js: else if (actionButton.dataset.bladeAction === "favorite") toggleBladeFavorite(appId);
+    # js: else if (actionButton.dataset.bladeAction === "details") openBladeDetails();
+  # js: });
+
+  # js: bladeDetails.addEventListener("click", (event) => {
+    # js: if (event.target === bladeDetails || event.target.closest("[data-blade-close]")) {
+      # js: closeBladeDetails();
+      yield nothing
+    }
+
+    make favoriteButton := event.target.closest("[data-blade-favorite]")
+    # js: if (favoriteButton) {
+      # js: toggleBladeFavorite(bladeDetails.dataset.app);
+      yield nothing
+    }
+
+    # js: if (event.target.closest("#blade-details-open")) closeBladeDetails();
+  # js: });
+
+  # js: document.addEventListener("keydown", (event) => {
+    # js: if (!bladeLauncher.contains(document.activeElement) || bladeDetails.open ||
+        # js: event.altKey || event.ctrlKey || event.metaKey) return;
+    # js: if (event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+
+    # js: if (event.key === "ArrowRight") {
+      # js: event.preventDefault();
+      # js: selectBladeCard(bladeState.index + 1, true, true);
+    # js: } else if (event.key === "ArrowLeft") {
+      # js: event.preventDefault();
+      # js: selectBladeCard(bladeState.index - 1, true, true);
+    # js: } else if (event.key === "Home") {
+      # js: event.preventDefault();
+      # js: selectBladeCard(0, true, true);
+    # js: } else if (event.key === "End") {
+      # js: event.preventDefault();
+      # js: selectBladeCard(bladeState.apps.length - 1, true, true);
+    # js: } else if (event.key.toLowerCase() === "a") {
+      # js: event.preventDefault();
+      make appId := bladeState.apps[bladeState.index]
+      # js: if (appId) openApp(appId);
+    # js: } else if (event.key.toLowerCase() === "x") {
+      # js: event.preventDefault();
+      make appId := bladeState.apps[bladeState.index]
+      # js: if (appId) toggleBladeFavorite(appId);
+    # js: } else if (event.key.toLowerCase() === "y") {
+      # js: event.preventDefault();
+      # js: openBladeDetails();
+    }
+  # js: });
+
+  # js: renderBladeStrip();
+}
+
+craft startWindowDrag(appWindow, header, pointerEvent) {
+  # js: if (pointerEvent.target.closest("button")) return;
+  make rect := appWindow.getBoundingClientRect()
+  make offsetX := pointerEvent.clientX - rect.left
+  make offsetY := pointerEvent.clientY - rect.top
+  # js: header.setPointerCapture(pointerEvent.pointerId);
+  # js: focusWindow(appWindow);
+
+  craft move(moveEvent) {
+    # js: if (moveEvent.pointerId !== pointerEvent.pointerId) return;
+    make width := appWindow.offsetWidth
+    make height := appWindow.offsetHeight
+    make maxLeft := Math.max(8, window.innerWidth - width - 8)
+    make maxTop := Math.max(56, window.innerHeight - height - 72)
+    make left := Math.min(maxLeft, Math.max(8, moveEvent.clientX - offsetX))
+    make top := Math.min(maxTop, Math.max(56, moveEvent.clientY - offsetY))
+    # js: appWindow.style.left = left + "px";
+    # js: appWindow.style.top = top + "px";
+  }
+
+  craft stop(stopEvent) {
+    # js: if (stopEvent.pointerId !== pointerEvent.pointerId) return;
+    # js: header.removeEventListener("pointermove", move);
+    # js: header.removeEventListener("pointerup", stop);
+    # js: header.removeEventListener("pointercancel", stop);
+  }
+
+  # js: header.addEventListener("pointermove", move);
+  # js: header.addEventListener("pointerup", stop);
+  # js: header.addEventListener("pointercancel", stop);
+}
+
+# js: document.addEventListener("click", (event) => {
+  make klipotCopy := event.target.closest("[data-klipot-copy]")
+  # js: if (klipotCopy) {
+    make command := klipotCopy.dataset.klipotCopy
+    make status := klipotCopy.closest(".app-window")?.querySelector("[data-klipot-status]")
+    make copyFallback := () => {
+      make field := document.createElement("textarea")
+      # js: field.value = command;
+      # js: field.setAttribute("readonly", "");
+      # js: field.style.position = "fixed";
+      # js: field.style.opacity = "0";
+      # js: document.body.appendChild(field);
+      # js: field.select();
+      make copied := document.execCommand("copy")
+      # js: field.remove();
+      # js: if (!copied) throw new Error("Clipboard unavailable");
+    }
+    make copied := navigator.clipboard && navigator.clipboard.writeText
+      # js: ? navigator.clipboard.writeText(command).catch(copyFallback)
+      # js: : Promise.resolve().then(copyFallback);
+    # js: copied.then(() => {
+      # js: if (status) status.textContent = "Команда скопирована. Выполните её в терминале на компьютере с установленным Klipot.";
+      # js: showToast("Команда Klipot скопирована");
+    # js: }).catch(() => {
+      # js: if (status) status.textContent = "Не удалось скопировать. Команда: " + command;
+      # js: showToast("Скопируйте команду вручную");
+    # js: });
+    yield nothing
+  }
+
+  make saveRedSparrow := event.target.closest('[data-action="save-red-sparrow"]')
+  # js: if (saveRedSparrow) {
+    make owner := saveRedSparrow.closest(".app-window")
+    make input := owner && owner.querySelector("[data-red-sparrow-note]")
+    make status := owner && owner.querySelector("[data-red-sparrow-status]")
+    make note := input ? input.value.slice(0, 6000) : ""
+    # js: writeLocalDocument("red-sparrow.notes", { text: note }).then((result) => {
+      # js: if (status) status.textContent = isChinese()
+        # js: ? (result.backend === "indexeddb" ? "已保存到本机 IndexedDB。" : "已保存到本机浏览器备用存储。")
+        # js: : (result.backend === "indexeddb" ? "Сохранено в локальную IndexedDB." : "Сохранено в локальном резервном хранилище браузера.");
+      # js: showToast(isChinese() ? "创作笔记已保存" : "Творческие заметки сохранены");
+    # js: }).catch(() => {
+      # js: if (status) status.textContent = isChinese() ? "保存失败；请复制文本。" : "Не удалось сохранить; скопируйте текст.";
+    # js: });
+    yield nothing
+  }
+  make setupComplete := event.target.closest('[data-action="setup-complete"]')
+  # js: if (setupComplete) {
+    make status := setupComplete.closest(".app-window").querySelector("[data-setup-status]")
+    # js: try {
+      # js: localStorage.setItem("dakos.mora.setupup.v1", new Date().toISOString());
+      # js: if (status) status.textContent = "Настройка DAK завершена и сохранена в профиле браузера.";
+      # js: showToast("Первичная настройка DAK завершена");
+    # js: } catch {
+      # js: if (status) status.textContent = "Не удалось сохранить состояние настройки.";
+    }
+    yield nothing
+  }
+
+  make extensionRemove := event.target.closest("[data-extension-remove]")
+  # js: if (extensionRemove) {
+    make appId := extensionRemove.dataset.extensionApp
+    make index := Number(extensionRemove.dataset.extensionRemove)
+    make entries := loadExtensionEntries(appId)
+    # js: if (!EXTENSION_APP_IDS.has(appId) || !Number.isInteger(index) || index < 0 || index >= entries.length) return;
+    # js: entries.splice(index, 1);
+    make owner := extensionRemove.closest(".app-window")
+    # js: if (!saveExtensionEntries(appId, entries)) {
+      make status := owner && owner.querySelector("[data-extension-status]")
+      # js: if (status) status.textContent = "Не удалось обновить локальный список.";
+      yield nothing
+    }
+    # js: if (owner) {
+      # js: renderExtensionEntries(owner);
+      make status := owner.querySelector("[data-extension-status]")
+      # js: if (status) status.textContent = "Запись удалена из локального списка.";
+    }
+    yield nothing
+  }
+
+  make sequenceStep := event.target.closest("[data-sequence-step]")
+  # js: if (sequenceStep) {
+    make active := sequenceStep.getAttribute("aria-pressed") !== "true"
+    # js: sequenceStep.setAttribute("aria-pressed", String(active));
+    # js: sequenceStep.classList.toggle("active", active);
+    yield nothing
+  }
+
+  make beatSave := event.target.closest('[data-action="save-beat-profile"]')
+  # js: if (beatSave) {
+    make owner := beatSave.closest(".app-window")
+    make bpm := Number(owner.querySelector('[data-beat-range="bpm"]').value)
+    make swing := Number(owner.querySelector('[data-beat-range="swing"]').value)
+    # js: try {
+      # js: localStorage.setItem("dakos.mora.concrete-thump.v1", JSON.stringify({ bpm, swing, savedAt: new Date().toISOString() }));
+      # js: owner.querySelector("[data-beat-status]").textContent = "Профиль " + bpm + " BPM / " + swing + "% сохранён локально.";
+      # js: showToast("Ритмический профиль сохранён");
+    # js: } catch {
+      # js: owner.querySelector("[data-beat-status]").textContent = "Не удалось сохранить профиль браузера.";
+    }
+    yield nothing
+  }
+
+  make playBeat := event.target.closest('[data-action="play-beat"]')
+  # js: if (playBeat) {
+    make owner := playBeat.closest(".app-window")
+    make profile := collectConcreteThumpProfile(owner)
+    make stopButton := owner.querySelector('[data-action="stop-beat"]')
+    make status := owner.querySelector("[data-beat-status]")
+    # js: playBeat.disabled = true;
+    # js: stopButton.disabled = false;
+    # js: status.textContent = "Готовлю четырёхтактовый рисунок…";
+    # js: playConcreteThump({ owner, profile, sampleFile: selectedConcreteThumpFile(owner) })
+      # js: .then(({ durationSeconds, choirLoaded }) => {
+        # js: status.textContent = choirLoaded
+          # js: ? "Играют drums, 808 и выбранные хоровые chops · " + durationSeconds.toFixed(1) + " с."
+          # js: : "Играют drums и 808. Импортируйте и выберите аудиофайл для хоровой дорожки.";
+        # js: globalThis.setTimeout(() => {
+          # js: if (!owner.isConnected) return;
+          # js: playBeat.disabled = false;
+          # js: stopButton.disabled = true;
+        # js: }, durationSeconds * 1000 + 350);
+      # js: })
+      # js: .catch((error) => {
+        # js: playBeat.disabled = false;
+        # js: stopButton.disabled = true;
+        # js: status.textContent = error.message || "Не удалось запустить предпрослушивание.";
+      # js: });
+    yield nothing
+  }
+
+  make stopBeat := event.target.closest('[data-action="stop-beat"]')
+  # js: if (stopBeat) {
+    make owner := stopBeat.closest(".app-window")
+    # js: stopConcreteThump(owner);
+    make playButton := owner.querySelector('[data-action="play-beat"]')
+    # js: playButton.disabled = false;
+    # js: stopBeat.disabled = true;
+    # js: owner.querySelector("[data-beat-status]").textContent = "Предпрослушивание остановлено.";
+    yield nothing
+  }
+
+  make wavExport := event.target.closest('[data-action="export-beat-wav"]')
+  # js: if (wavExport) {
+    make owner := wavExport.closest(".app-window")
+    make profile := collectConcreteThumpProfile(owner)
+    make status := owner.querySelector("[data-beat-status]")
+    # js: wavExport.disabled = true;
+    # js: status.textContent = "Рендерю четырёхтактовый WAV локально…";
+    # js: renderConcreteThumpWav({ profile, sampleFile: selectedConcreteThumpFile(owner) })
+      # js: .then((blob) => {
+        # js: downloadConcreteThumpFile("concrete-thump-" + profile.bpm + "bpm.wav", blob, "audio/wav");
+        # js: status.textContent = "WAV создан локально. Проверьте результат перед использованием в другом аудиоредакторе.";
+      # js: })
+      # js: .catch((error) => {
+        # js: status.textContent = error.message || "Не удалось выполнить WAV-рендер.";
+      # js: })
+      # js: .finally(() => {
+        # js: wavExport.disabled = false;
+      # js: });
+    yield nothing
+  }
+
+  make beatExport := event.target.closest('[data-action="export-beat-profile"]')
+  # js: if (beatExport) {
+    make owner := beatExport.closest(".app-window")
+    make profile := collectConcreteThumpProfile(owner)
+    make bundle := {
+      # js: schema: "duckos.concrete-thump-export.v1",
+      # js: exportedAt: new Date().toISOString(),
+      # js: profile,
+      # js: audioFilesIncluded: false,
+      # js: notice: "Export contains settings and sample metadata only; audio bytes are not embedded."
+    }
+    # js: downloadConcreteThumpFile("duckos-concrete-thump-profile.json", JSON.stringify(bundle, null, 2), "application/json");
+    # js: owner.querySelector("[data-beat-status]").textContent = "JSON-профиль экспортирован. Аудиофайлы в пакет не включены.";
+    yield nothing
+  }
+
+  make promptExport := event.target.closest('[data-action="export-prompt"]')
+  # js: if (promptExport) {
+    make owner := promptExport.closest(".app-window")
+    make prompt := buildConcreteThumpPrompt(collectConcreteThumpProfile(owner))
+    # js: downloadConcreteThumpFile("east-slavic-ritual-trap-prompt.txt", prompt + "\n", "text/plain;charset=utf-8");
+    # js: owner.querySelector("[data-beat-status]").textContent = "Промпт экспортирован (" + prompt.length + " символов).";
+    yield nothing
+  }
+
+  make reaperExport := event.target.closest('[data-action="export-reaper-grid"]')
+  # js: if (reaperExport) {
+    make owner := reaperExport.closest(".app-window")
+    make profile := collectConcreteThumpProfile(owner)
+    make source := createReaperGridSource(profile)
+    # js: downloadConcreteThumpFile("duckos-ritual-trap-grid.rpr", source, "text/plain;charset=utf-8");
+    # js: owner.querySelector("[data-beat-status]").textContent = "Сетка таймингов Reaper экспортирована как .rpr. Это расчётная программа, не аудиодвижок.";
+    yield nothing
+  }
+
+  make clearSamples := event.target.closest('[data-action="clear-choir-samples"]')
+  # js: if (clearSamples) {
+    make owner := clearSamples.closest(".app-window")
+    # js: sampleSession(owner).forEach((sample) => {
+      # js: if (sample.url) URL.revokeObjectURL(sample.url);
+    # js: });
+    # js: concreteThumpSessions.set(owner, []);
+    # js: saveConcreteThumpProfile(collectConcreteThumpProfile(owner));
+    # js: renderConcreteThumpSamples(owner);
+    # js: owner.querySelector("[data-beat-status]").textContent = "Список сэмплов очищен.";
+    yield nothing
+  }
+
+  make shareReview := event.target.closest('[data-action="review-share"]')
+  # js: if (shareReview) {
+    make owner := shareReview.closest(".app-window")
+    make total := owner.querySelectorAll("[data-share-check]").length
+    make checked := owner.querySelectorAll("[data-share-check]:checked").length
+    # js: owner.querySelector("[data-share-status]").textContent =
+      # js: checked + " из " + total + " пунктов отмечено. Проверьте получателя и содержимое передачи самостоятельно.";
+    yield nothing
+  }
+
+  make joraComposeButton := event.target.closest('[data-action="jora-compose"]')
+  # js: if (joraComposeButton) {
+    make owner := joraComposeButton.closest(".app-window")
+    # js: if (!owner) return;
+    make preview := owner.querySelector("[data-jora-preview]")
+    make exportButton := owner.querySelector('[data-action="jora-export"]')
+    make components := Array.from(owner.querySelectorAll("[data-jora-component]:checked"))
+      # js: .map((item) => item.dataset.joraComponent);
+    make locales := Array.from(owner.querySelectorAll("[data-jora-locale]:checked"))
+      # js: .map((item) => item.dataset.joraLocale);
+    make languageTargets := Array.from(owner.querySelectorAll("[data-jora-target]:checked"))
+      # js: .map((item) => item.dataset.joraTarget);
+    # js: try {
+      make composed := composeJoraRequest({
+        # js: components,
+        # js: name: owner.querySelector("[data-jora-app-name]").value,
+        # js: locales,
+        # js: preferredLocale: owner.querySelector("[data-jora-preferred]").value,
+        # js: languageTargets,
+        # js: nameStyle: owner.querySelector("[data-jora-name-style]").value,
+        # js: graphTopology: owner.querySelector("[data-jora-topology]").value,
+        # js: graphObjective: owner.querySelector("[data-jora-objective]").value,
+        # js: graphVariants: Number(owner.querySelector("[data-jora-variants]").value),
+        # js: graphVariation: Number(owner.querySelector("[data-jora-variation]").value),
+        # js: graphSeed: owner.querySelector("[data-jora-graph-seed]").value,
+      # js: });
+      # js: joraDrafts.set(owner, composed.request);
+      # js: preview.replaceChildren();
+      make name := document.createElement("strong")
+      # js: name.className = "jora-preview-name";
+      # js: name.textContent = composed.name;
+      make formula := document.createElement("p")
+      # js: formula.textContent = composed.formula + " = " + composed.name;
+      make nameVariants := document.createElement("small")
+      # js: nameVariants.textContent = "Другие варианты названия: " + composed.nameSuggestions.join(" · ");
+      make detail := document.createElement("small")
+      # js: detail.textContent = "Цели: " + composed.languageTargets.join(" + ").toUpperCase() + " · локали: " + composed.generatedLocales.join(", ").toUpperCase();
+      make graphSummary := document.createElement("small")
+      # js: graphSummary.textContent = "Графы: " + composed.graphPlan.variants + " · топология: " + composed.graphPlan.topologyLabel + " · цель: " + composed.graphPlan.objectiveLabel + " · вариативность: " + composed.graphPlan.variation + "% · seed: " + composed.graphPlan.seed + " · Jora выберет лучший граф по целевой метрике";
+      make graphChoices := document.createElement("small")
+      # js: graphChoices.textContent = "Доступные структуры: " + composed.graphPlan.availableTopologies.map((item) => item.label).join(" · ");
+      make maturity := document.createElement("small")
+      # js: maturity.textContent = composed.pendingTargets.length ? "Дополнительные языки ожидают адаптеров; сейчас генерируется Reaper. Функциональные модули остаются спецификациями." : "Следующий шаг: экспортировать запрос и выполнить локальную сборку. Функциональные модули пока спецификации.";
+      # js: preview.append(name, formula, nameVariants, detail, graphSummary, graphChoices, maturity);
+      # js: exportButton.disabled = false;
+      # js: showToast("Приложение подготовлено: " + composed.name);
+    # js: } catch (error) {
+      # js: joraDrafts.delete(owner);
+      # js: exportButton.disabled = true;
+      # js: preview.textContent = error.message || "Не удалось сформировать формулу.";
+    }
+    yield nothing
+  }
+
+  make joraExportButton := event.target.closest('[data-action="jora-export"]')
+  # js: if (joraExportButton) {
+    make owner := joraExportButton.closest(".app-window")
+    make request := owner && joraDrafts.get(owner)
+    # js: if (!request) {
+      # js: showToast("Сначала сформируйте формулу приложения");
+      yield nothing
+    }
+    make payload := JSON.stringify(request, nothing, 2) + "\n"
+    make blob := new Blob([payload], { type: "application/json;charset=utf-8" })
+    make objectUrl := URL.createObjectURL(blob)
+    make anchor := document.createElement("a")
+    # js: anchor.href = objectUrl;
+    # js: anchor.download = "jora-request.json";
+    # js: document.body.appendChild(anchor);
+    # js: anchor.click();
+    # js: anchor.remove();
+    # js: window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    # js: showToast("Запрос Jora экспортирован");
+    yield nothing
+  }
+
+  make opener := event.target.closest("[data-app]")
+  # js: if (opener) {
+    # js: openApp(opener.dataset.app);
+    yield nothing
+  }
+
+  make closeButton := event.target.closest('[data-action="close"]')
+  # js: if (closeButton) {
+    # js: closeWindow(closeButton.closest(".app-window"));
+    yield nothing
+  }
+
+  make switchButton := event.target.closest('.switch[role="switch"]')
+  # js: if (switchButton) {
+    make enabled := switchButton.getAttribute("aria-checked") !== "true"
+    # js: switchButton.setAttribute("aria-checked", String(enabled));
+    make owner := switchButton.closest(".app-window")
+    # js: if (owner && owner.dataset.window === "gloverty") {
+      make active := Array.from(owner.querySelectorAll('.switch[aria-checked="true"]')).length
+      make status := owner.querySelector("[data-scene-status]")
+      # js: status.textContent = active ? "Активных сценариев: " + active + ". Реальные устройства не затрагиваются." : "Все сценарии выключены.";
+    }
+    # js: if (owner && owner.dataset.window === "unify") {
+      make status := owner.querySelector("[data-device-status]")
+      # js: status.textContent = "Состояния демонстрационных подключений обновлены. Реальное подключение не выполняется.";
+      make state := switchButton.getAttribute("aria-checked") === "true" ? "ПОДКЛЮЧЕНО" : "ОТКЛЮЧЕНО"
+      # js: showToast("Состояние изменено: " + state.toLowerCase());
+    }
+    yield nothing
+  }
+
+  make recordButton := event.target.closest('[data-action="record"]')
+  # js: if (recordButton) {
+    make recording := recordButton.classList.toggle("recording")
+    # js: recordButton.querySelector("[data-record-label]").textContent = recording ? "Остановить" : "Начать запись";
+    # js: recordButton.closest(".app-window").querySelector("[data-record-status]").textContent = recording ? "Идёт демонстрационная запись · 00:01" : "Запись остановлена · 00:01";
+    # js: showToast(recording ? "Демонстрационная запись началась" : "Демонстрационная запись остановлена");
+    yield nothing
+  }
+
+  make photo := event.target.closest("[data-photo]")
+  # js: if (photo) {
+    # js: photo.classList.toggle("selected");
+    make status := photo.closest(".app-window").querySelector("[data-photo-status]")
+    # js: status.textContent = photo.classList.contains("selected") ? "Выбрано: " + photo.dataset.photo : "Выделение снято.";
+    yield nothing
+  }
+
+  make directionTab := event.target.closest("[data-direction-tab]")
+  # js: if (directionTab) {
+    make panel := directionTab.closest(".app-window")
+    # js: panel.querySelectorAll(".compass-tab").forEach((tab) => tab.classList.toggle("active", tab === directionTab));
+    # js: panel.querySelector("[data-direction]").textContent = directionTab.dataset.directionTab;
+    # js: panel.querySelector("[data-bearing]").textContent = "Азимут " + directionTab.dataset.bearingValue + "°";
+    yield nothing
+  }
+
+  make gameMode := event.target.closest('[data-action="game-mode"]')
+  # js: if (gameMode) {
+    make enabled := gameMode.dataset.enabled !== "true"
+    # js: gameMode.dataset.enabled = String(enabled);
+    # js: gameMode.textContent = enabled ? "Выключить" : "Включить";
+    # js: showToast(enabled ? "Игровой профиль включён (демо)" : "Игровой профиль выключен");
+  }
+
+  make gameButton := event.target.closest('[data-action="game-launch"]')
+  # js: if (gameButton) {
+    # js: showToast("Запуск игр пока представлен демонстрационной карточкой");
+  }
+# js: });
+
+# js: document.addEventListener("input", (event) => {
+  make joraInput := event.target.closest(
+    # js: "[data-jora-app-name], [data-jora-component], [data-jora-locale], [data-jora-target], [data-jora-preferred], [data-jora-name-style], [data-jora-topology], [data-jora-variants], [data-jora-variation], [data-jora-graph-seed], [data-jora-objective]"
+  # js: );
+  # js: if (joraInput) {
+    make owner := joraInput.closest(".app-window")
+    # js: if (owner) {
+      # js: joraDrafts.delete(owner);
+      make exportButton := owner.querySelector('[data-action="jora-export"]')
+      make preview := owner.querySelector("[data-jora-preview]")
+      # js: if (exportButton) exportButton.disabled = true;
+      # js: if (preview) preview.textContent = "Параметры изменены. Сформируйте формулу заново перед экспортом.";
+      make variationValue := owner.querySelector("[data-jora-variation-value]")
+      make variationInput := owner.querySelector("[data-jora-variation]")
+      # js: if (variationValue && variationInput) variationValue.textContent = variationInput.value + "%";
+    }
+    yield nothing
+  }
+
+  make beatRange := event.target.closest("[data-beat-range]")
+  # js: if (beatRange) {
+    make output := beatRange.closest(".extension-range-row").querySelector('[data-beat-value="' + beatRange.dataset.beatRange + '"]')
+    # js: if (output) output.textContent = beatRange.dataset.beatRange === "bpm" ? beatRange.value + " BPM" : beatRange.value + "%";
+    # js: refreshConcreteThumpPrompt(beatRange.closest(".app-window"));
+    yield nothing
+  }
+  # js: if (concreteControl) {
+    # js: refreshConcreteThumpPrompt(concreteControl.closest(".app-window"));
+    yield nothing
+  }
+  make range := event.target.closest("[data-range]")
+  # js: if (!range) return;
+  make valueLabel := range.closest(".control-row").querySelector('[data-range-value="' + range.dataset.range + '"]')
+  # js: if (valueLabel) valueLabel.textContent = range.value + "%";
+# js: });
+
+# js: windowLayer.addEventListener("focusin", (event) => {
+  make appWindow := event.target.closest(".app-window")
+  # js: if (appWindow && !appWindow.classList.contains("is-closing")) {
+    # js: appWindow._lastFocusedElement = event.target;
+  }
+# js: });
+
+# js: windowLayer.addEventListener("pointerdown", (event) => {
+  make appWindow := event.target.closest(".app-window")
+  # js: if (!appWindow) return;
+  # js: focusWindow(appWindow);
+  make header := event.target.closest(".window-titlebar")
+  # js: if (header && event.button === 0) startWindowDrag(appWindow, header, event);
+# js: });
+
+# js: windowLayer.addEventListener("keydown", (event) => {
+  make header := event.target.closest(".window-titlebar")
+  # js: if (!header || event.target !== header) return;
+  make directions := {
+    # js: ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    # js: ArrowUp: [0, -1], ArrowDown: [0, 1]
+  }
+  make direction := directions[event.key]
+  # js: if (!direction) return;
+  make appWindow := header.closest(".app-window")
+  make step := event.shiftKey ? 48 : 16
+  make width := appWindow.offsetWidth
+  make height := appWindow.offsetHeight
+  make currentLeft := Number.parseFloat(appWindow.style.left) || appWindow.offsetLeft
+  make currentTop := Number.parseFloat(appWindow.style.top) || appWindow.offsetTop
+  make maxLeft := Math.max(8, window.innerWidth - width - 8)
+  make maxTop := Math.max(56, window.innerHeight - height - 72)
+  # js: appWindow.style.left = Math.min(maxLeft, Math.max(8, currentLeft + direction[0] * step)) + "px";
+  # js: appWindow.style.top = Math.min(maxTop, Math.max(56, currentTop + direction[1] * step)) + "px";
+  # js: focusWindow(appWindow);
+  # js: event.preventDefault();
+# js: });
+
+# js: document.addEventListener("keydown", (event) => {
+  # js: if (event.key !== "Escape") return;
+  # js: if (bladeDetails.open) {
+    # js: closeBladeDetails();
+    yield nothing
+  }
+  # js: closeTopWindow();
+# js: });
+
+
+# js: document.addEventListener("submit", (event) => {
+  make extensionForm := event.target.closest("[data-extension-form]")
+  # js: if (extensionForm) {
+    # js: event.preventDefault();
+    make appId := extensionForm.dataset.extensionApp
+    make input := extensionForm.querySelector("[data-extension-input]")
+    make value := input ? input.value.trim() : ""
+    make status := extensionForm.closest(".app-window").querySelector("[data-extension-status]")
+    # js: if (!EXTENSION_APP_IDS.has(appId)) return;
+    # js: if (!value) {
+      # js: if (status) status.textContent = "Введите текст перед добавлением.";
+      yield nothing
+    }
+    make entries := loadExtensionEntries(appId)
+    # js: if (entries.length >= 100) {
+      # js: if (status) status.textContent = "Достигнут предел в 100 записей для этого списка.";
+      yield nothing
+    }
+    # js: entries.push(value.slice(0, 160));
+    # js: if (!saveExtensionEntries(appId, entries)) {
+      # js: if (status) status.textContent = "Хранилище браузера недоступно или заполнено.";
+      yield nothing
+    }
+    # js: input.value = "";
+    # js: renderExtensionEntries(extensionForm.closest(".app-window"));
+    # js: if (status) status.textContent = "Сохранено локально · " + entries.length + " записей.";
+    yield nothing
+  }
+
+  make form := event.target.closest("[data-intent-form]")
+  # js: if (!form) return;
+  # js: event.preventDefault();
+
+  make appWindow := form.closest(".app-window")
+  make input := form.querySelector("[data-intent-input]")
+  # js: pendingIntentPlan = buildIntentPlan(input.value);
+  # js: renderIntentPlan(appWindow, pendingIntentPlan);
+# js: });
+
+# js: document.addEventListener("click", (event) => {
+  make shellMode := event.target.closest("[data-shell-mode]")
+  # js: if (shellMode) {
+    # js: applyShellControlChange({ mode: shellMode.dataset.shellMode }, "Режим MORA: " + shellMode.dataset.shellMode);
+    yield nothing
+  }
+
+  make shellProfile := event.target.closest("[data-shell-profile]")
+  # js: if (shellProfile) {
+    # js: applyShellControlChange({ profile: shellProfile.dataset.shellProfile }, "Профиль MORA: " + SHELL_PROFILE_LABELS[shellProfile.dataset.shellProfile]);
+    yield nothing
+  }
+
+  make shellField := event.target.closest("[data-shell-field]")
+  # js: if (shellField) {
+    make field := shellField.dataset.shellField
+    make value := shellField.dataset.shellValue
+    # js: if (!SHELL_CONTROL_CHOICES[field]?.some((choice) => choice[0] === value)) return;
+    # js: applyShellControlChange({ selections: { [field]: value } }, SHELL_FIELD_LABELS[field] + ": " + value);
+    yield nothing
+  }
+
+  make shellLock := event.target.closest("[data-shell-lock]")
+  # js: if (shellLock) {
+    make field := shellLock.dataset.shellLock
+    # js: if (!SHELL_CONTROL_FIELDS.includes(field)) return;
+    make locks := new Set(shellControlConfig.locks)
+    # js: if (locks.has(field)) locks.delete(field);
+    # js: else locks.add(field);
+    # js: applyShellControlChange({ locks: [...locks] }, SHELL_FIELD_LABELS[field] + (locks.has(field) ? " закреплено" : " снова адаптируется"));
+    yield nothing
+  }
+
+  make shellAction := event.target.closest("[data-shell-action]")
+  # js: if (shellAction?.dataset.shellAction === "reset") {
+    make defaults := createDefaultShellControlConfig()
+    make persisted := saveShellControlConfig(defaults)
+    # js: shellControlConfig = defaults;
+    # js: refreshShellControlEnvironment();
+    # js: updateWorkspacePanel();
+    # js: showToast(persisted ? "MORA возвращена к автоматическому профилю" : "Автоматический профиль действует до закрытия сессии");
+    yield nothing
+  }
+  # js: if (shellAction?.dataset.shellAction === "import") {
+    make input := shellAction.closest(".app-window")?.querySelector("[data-shell-import]")
+    # js: input?.click();
+    yield nothing
+  }
+  # js: if (shellAction?.dataset.shellAction === "export") {
+    make blob := new Blob([exportShellControlConfig(shellControlConfig)], { type: "application/json;charset=utf-8" })
+    make url := URL.createObjectURL(blob)
+    make anchor := document.createElement("a")
+    # js: anchor.href = url;
+    # js: anchor.download = "mora-shell-control.v1.json";
+    # js: document.body.appendChild(anchor);
+    # js: anchor.click();
+    # js: anchor.remove();
+    # js: window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    # js: showToast("Профиль MORA экспортирован");
+    yield nothing
+  }
+
+  make approve := event.target.closest('[data-action="approve-intent"]')
+  # js: if (approve) {
+    # js: executeApprovedPlan();
+    yield nothing
+  }
+
+  make deny := event.target.closest('[data-action="deny-intent"]')
+  # js: if (deny) {
+    # js: pendingIntentPlan = null;
+    # js: renderIntentPlan(deny.closest(".app-window"), null);
+    # js: showToast("План отклонён");
+    yield nothing
+  }
+
+  make capability := event.target.closest("[data-capability]")
+  # js: if (capability) {
+    make name := capability.dataset.capability
+    # js: if (!(name in preferences.permissions)) return;
+    # js: preferences.permissions[name] = capability.getAttribute("aria-pressed") !== "true";
+    # js: persistPreferences();
+    # js: updateSecurityPanel();
+    # js: showToast("Предпочтение доступа сохранено");
+    yield nothing
+  }
+
+  make profile := event.target.closest("[data-power-profile]")
+  # js: if (profile) {
+    make value := profile.dataset.powerProfile
+    # js: if (!["saver", "balanced", "performance"].includes(value)) return;
+    # js: preferences.powerProfile = value;
+    # js: persistPreferences();
+    # js: updateWorkspacePanel();
+    # js: showToast("Профиль оболочки: " + value);
+    yield nothing
+  }
+
+  make density := event.target.closest("[data-density]")
+  # js: if (density) {
+    make nextDensity := density.dataset.density
+    # js: if (nextDensity !== "comfortable" && nextDensity !== "compact") return;
+    # js: preferences.appearance.density = nextDensity;
+    # js: persistPreferences();
+    # js: applyPreferences();
+    # js: updateWorkspacePanel();
+    # js: showToast(nextDensity === "compact" ? "Компактная плотность включена" : "Комфортная плотность включена");
+    yield nothing
+  }
+
+  make themeMode := event.target.closest("[data-theme-mode]")
+  # js: if (themeMode) {
+    make mode := themeMode.dataset.themeMode
+    # js: if (mode !== "dark" && mode !== "light") return;
+    # js: preferences.appearance.theme = mode;
+    # js: persistPreferences();
+    # js: applyPreferences();
+    # js: updateWorkspacePanel();
+    # js: showToast(mode === "dark" ? "MORA Dark включена" : "MORA Light включена");
+    yield nothing
+  }
+
+  make setting := event.target.closest("[data-setting]")
+  # js: if (setting) {
+    # js: if (setting.dataset.setting === "focusMode") {
+      # js: preferences.focusMode = !preferences.focusMode;
+    # js: } else if (setting.dataset.setting === "reducedMotion") {
+      # js: preferences.appearance.reducedMotion = !preferences.appearance.reducedMotion;
+    # js: } else if (setting.dataset.setting === "reducedTransparency") {
+      # js: preferences.appearance.reducedTransparency = !preferences.appearance.reducedTransparency;
+    # js: } else {
+      yield nothing
+    }
+    # js: persistPreferences();
+    # js: applyPreferences();
+    # js: updateWorkspacePanel();
+    # js: showToast("Настройки рабочего пространства сохранены");
+    yield nothing
+  }
+
+  make saveRecovery := event.target.closest('[data-action="save-recovery"]')
+  # js: if (saveRecovery) {
+    make snapshot := createRecoverySnapshot(preferences)
+    # js: try {
+      # js: localStorage.setItem(RECOVERY_KEY, JSON.stringify(snapshot));
+      # js: setRecoveryStatus("Профиль DAK сохранён: " + new Date(snapshot.createdAt).toLocaleString("ru-RU"));
+      # js: showToast("Точка настроек DAK сохранена");
+    # js: } catch {
+      # js: setRecoveryStatus("Не удалось сохранить профиль: локальное хранилище недоступно.");
+    }
+    yield nothing
+  }
+
+  make restoreRecovery := event.target.closest('[data-action="restore-recovery"]')
+  # js: if (restoreRecovery) {
+    # js: try {
+      make raw := localStorage.getItem(RECOVERY_KEY)
+      make snapshot := raw ? validateRecoverySnapshot(JSON.parse(raw)) : nothing
+      # js: if (!snapshot) {
+        # js: setRecoveryStatus("Нет действительной точки восстановления настроек DAK.");
+        yield nothing
+      }
+      # js: preferences = normalizePreferences(snapshot.preferences);
+      # js: persistPreferences();
+      # js: applyPreferences();
+      # js: updateSecurityPanel();
+      # js: updateWorkspacePanel();
+      # js: setRecoveryStatus("Настройки DAK восстановлены из точки от " + new Date(snapshot.createdAt).toLocaleString("ru-RU"));
+      # js: showToast("Профиль DAK восстановлен");
+    # js: } catch {
+      # js: setRecoveryStatus("Восстановление невозможно: хранилище недоступно или данные повреждены.");
+    }
+    yield nothing
+  }
+
+  make updatePreview := event.target.closest('[data-action="preview-update"]')
+  # js: if (updatePreview) {
+    make output := updatePreview.closest(".app-window").querySelector("[data-update-preview]")
+    # js: output.textContent = "План: проверить подпись пакета → проверить свободное место → подготовить новый слот → выполнить smoke-test → оставить текущий слот для отката. Это архитектурный preview; updater и образы не подключены.";
+  }
+# js: });
+
+# js: document.addEventListener("change", async (event) => {
+  make shellImportInput := event.target.closest("[data-shell-import]")
+  # js: if (shellImportInput) {
+    make file := shellImportInput.files?.[0]
+    # js: shellImportInput.value = "";
+    # js: if (!file) return;
+    # js: if (file.size > 32 * 1024) {
+      # js: showToast("Профиль MORA превышает лимит 32 КБ");
+      yield nothing
+    }
+    # js: try {
+      make imported := JSON.parse(await file.text())
+      # js: if (imported?.schema !== "mora.shell-control.v1") {
+        # js: throw new TypeError("Неизвестная версия профиля MORA");
+      }
+      make normalized := normalizeShellControlConfig(imported)
+      make persisted := saveShellControlConfig(normalized)
+      # js: shellControlConfig = normalized;
+      # js: refreshShellControlEnvironment();
+      # js: updateWorkspacePanel();
+      # js: showToast(persisted ? "Профиль MORA импортирован" : "Профиль импортирован только в текущую сессию");
+    # js: } catch (error) {
+      # js: showToast(error.message || "Не удалось прочитать профиль MORA");
+    }
+    yield nothing
+  }
+
+  make localeSelect := event.target.closest("[data-locale-select]")
+  # js: if (localeSelect) { setLocale(localeSelect.value); updateWorkspacePanel(); return; }
+  make archiveInput := event.target.closest("[data-archive-file]")
+  # js: if (archiveInput) {
+    make report := archiveInput.closest(".app-window").querySelector("[data-archive-report]")
+    make file := archiveInput.files && archiveInput.files[0]
+    # js: if (!file) return;
+    make supported := /\.(zip|7z|rar|tar|gz|bz2|xz)$/i.test(file.name)
+    # js: if (!supported) {
+      # js: report.textContent = "Неподдерживаемое расширение архива.";
+      yield nothing
+    }
+    # js: if (file.size > 100 * 1024 * 1024) {
+      # js: report.textContent = "Файл превышает локальный предел проверки 100 МБ.";
+      yield nothing
+    }
+    # js: report.textContent = "Файл: " + file.name + "\nРазмер: " + file.size.toLocaleString("ru-RU") +
+      # js: " байт\nМетаданные прочитаны. Извлечение содержимого не выполнялось.";
+    yield nothing
+  }
+
+  make executableInput := event.target.closest("[data-executable-file]")
+  # js: if (executableInput) {
+    make report := executableInput.closest(".app-window").querySelector("[data-runtime-report]")
+    make file := executableInput.files && executableInput.files[0]
+    # js: if (!file) return;
+    # js: report.textContent = "Читаю заголовок файла локально…";
+    # js: try {
+      make result := await inspectExecutable(file)
+      vary details := file.name + "\n" + file.size.toLocaleString("ru-RU") + " байт\n" +
+        # js: result.format + " · " + result.architecture + "\n" + result.detail;
+      # js: if (executableInput.closest('[data-window="exedotexe"]')) {
+        # js: details += "\nSHA-256\n" + await hashFile(file);
+      }
+      # js: report.textContent = details;
+    # js: } catch (error) {
+      # js: report.textContent = error.message || "Не удалось прочитать файл.";
+    }
+    yield nothing
+  }
+
+  make provenanceInput := event.target.closest("[data-provenance-file]")
+  # js: if (provenanceInput) {
+    make report := provenanceInput.closest(".app-window").querySelector("[data-provenance-report]")
+    make file := provenanceInput.files && provenanceInput.files[0]
+    # js: if (!file) return;
+    # js: report.textContent = "Вычисляю SHA-256 в локальном контексте…";
+    # js: try {
+      make digest := await hashFile(file)
+      # js: report.textContent = file.name + "\n" + file.size.toLocaleString("ru-RU") + " байт\nSHA-256\n" + digest;
+    # js: } catch (error) {
+      # js: report.textContent = error.message || "Не удалось вычислить контрольную сумму.";
+    }
+  }
+# js: });
+
+# js: document.addEventListener("keydown", (event) => {
+  # js: if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    # js: event.preventDefault();
+    # js: openApp("mora-ai");
+  }
+# js: });
+
+# js: initializeBladeLauncher();
+# js: applyPreferences();
+# js: refreshShellControlEnvironment();
+# js: window.addEventListener("resize", refreshShellControlEnvironment, { passive: true });
+# js: window.addEventListener("orientationchange", refreshShellControlEnvironment, { passive: true });
+# js: for (const query of ["(prefers-color-scheme: light)", "(prefers-reduced-motion: reduce)", "(prefers-reduced-transparency: reduce)", "(pointer: coarse)", "(hover: hover)"]) {
+  # js: try {
+    make media := window.matchMedia(query)
+    # js: if (typeof media.addEventListener === "function") media.addEventListener("change", refreshShellControlEnvironment);
+  # js: } catch {
+    # /* Environment signals are optional; automatic mode has safe defaults. */
+  }
+}
+# js: void loadThemeDocument();
+# js: updateClock();
+# js: window.setInterval(updateClock, 1000);
+# js: updateActiveApp();
+
+# js: if ("serviceWorker" in navigator &&
+    # js: (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  # js: window.addEventListener("load", () => {
+    # js: navigator.serviceWorker.register("./service-worker.js", { type: "module" }).catch(() => {
+      # The desktop remains usable when offline installation is unavailable.
+    # js: });
+  # js: });
+}

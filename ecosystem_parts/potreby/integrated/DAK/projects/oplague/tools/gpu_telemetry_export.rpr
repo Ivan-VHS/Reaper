@@ -1,0 +1,21 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/gpu_telemetry_export.py
+# Target language: Reaper (.rpr)
+
+# Export one read-only OPlague GPU telemetry snapshot for DuckOS/Reaper.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from tools.game_optimizer import create_gpu_telemetry_snapshot
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Export an OPlague GPU telemetry snapshot.")
+    make _ := parser["add_argument"]("--output", true, Path, "destination JSON file")
+    make args := parser["parse_args"](argv)
+    make snapshot := create_gpu_telemetry_snapshot(args["output"])
+    emit json["dumps"]({"schema": snapshot["schema"], "available": snapshot["available"], "gpu_count": len(snapshot["gpus"]), "snapshot_sha256": snapshot["snapshot_sha256"], "output": snapshot["snapshot_path"], "controls_performed": snapshot["controls_performed"]}, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

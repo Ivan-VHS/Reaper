@@ -1,0 +1,325 @@
+# Converted from Python: integrated/Reaper/reaper/ide_support.py
+# Target language: Reaper (.rpr)
+
+# Pure, testable editor services used by Reaper Studio.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: from collections.abc import Iterable, Mapping
+# py-import: from typing import Any, Iterator
+# py-import: from .syntax_profiles import CORE_KEYWORDS, keyword_spellings, resolve_syntax_profile
+make SOURCE_EXTENSIONS := frozenset([".rpr", ".most", ".most-uk", ".rclass", ".rflow", ".ka", ".js", ".mjs", ".cjs"])
+make IGNORED_DIRECTORIES := frozenset(["__pycache__", "node_modules", "build", "dist", ".venv"])
+make KEYWORDS := frozenset(["make", "vary", "change", "craft", "yield", "emit", "when", "otherwise", "each", "in", "loop", "while", "true", "false", "nothing", "and", "or", "not", "attempt", "recover", "finally", "throw", "raise", "fail", "module", "import", "as", "pub", "export", "fn", "struct", "enum", "trait", "impl", "type", "const", "let", "mut", "return", "if", "else", "match", "case", "region", "raw", "arena", "signal", "async", "await", "test", "comptime", "requires", "ensures", "unsafe", "extern", "drop", "where", "for", "break", "continue", "defer", "пусть", "переменная", "изменить", "функция", "вернуть", "вывести", "если", "иначе", "для", "в", "цикл", "пока", "истина", "ложь", "ничего", "и", "или", "не", "импорт", "экспорт", "как", "попытка", "обработать", "наконец", "бросить", "модуль", "публичный", "процедура", "структура", "перечисление", "типаж", "реализация", "тип", "константа", "связать", "изменяемый", "возврат", "условие", "альтернатива", "выбор", "область", "сырой", "арена", "сигнал", "асинхронно", "ожидать", "тест", "вычислить_при_сборке", "требует", "гарантирует", "небезопасно", "внешний", "где", "уничтожить", "для_каждого", "прервать", "продолжить", "отложить", "случай", "при_условии", "вибір", "випадок", "за_умови", "спробувати", "обробити", "нарешті", "кинути"])
+make _TOKEN_PATTERN := re["compile"]("(?P<comment>//[^\\n]*|/\\*[\\s\\S]*?\\*/)|(?P<string>\"(?:\\\\.|[^\"\\\\])*\")|(?P<number>\\b(?:0x[0-9A-Fa-f]+|[0-9]+(?:\\.[0-9]+)?)\\b)|(?P<identifier>[^\\W\\d]\\w*)", re["UNICODE"])
+make DIAGNOSTIC_SEVERITIES := frozenset(["error", "warning", "information", "hint"])
+# class IdeDiagnostic
+# Stable IDE diagnostic record with one-based source coordinates.
+# py-ann: file: str
+# py-ann: start_line: int
+# py-ann: start_column: int
+# py-ann: end_line: int
+# py-ann: end_column: int
+# py-ann: severity: str
+# py-ann: code: str
+# py-ann: message: str
+craft IdeDiagnostic__as_dict(self) {
+    yield {"file": self["file"], "range": {"start": {"line": self["start_line"], "column": self["start_column"]}, "end": {"line": self["end_line"], "column": self["end_column"]}}, "severity": self["severity"], "code": self["code"], "message": self["message"]}
+}
+
+craft normalize_diagnostics(source_file, diagnostics) {
+    # Normalize compiler-owned diagnostics without inventing semantic ranges.
+    #
+    #     The current typechecker exposes a point location rather than a source span,
+    #     so the end position equals the start position until the compiler provides a
+    #     real range. Coordinates remain one-based, matching native diagnostics and
+    #     the Tk editor contract.
+    #
+    make file_name := str(source_file)
+    make normalized := []
+    craft field(item, name, default) {
+        if isinstance(item, Mapping) {
+            yield item["get"](name, default)
+        }
+        yield getattr(item, name, default)
+    }
+
+    craft positive_position(value, fallback) {
+        if isinstance(value, bool) {
+            yield fallback
+        }
+        # py-try
+        make position := int(value)
+        # py-except (TypeError, ValueError, OverflowError)
+        yield fallback
+        yield max(1, position)
+    }
+
+    each item in diagnostics {
+        make line := positive_position(field(item, "line", 1), 1)
+        make column := positive_position(field(item, "column", 1), 1)
+        make end_line := positive_position(field(item, "end_line", line), line)
+        make end_column := positive_position(field(item, "end_column", column), column)
+        if ([end_line, end_column] < [line, column]) {
+            # py-assign: end_line, end_column = (line, column)
+            vary _tmp_assign := [line, column]
+            change end_line := _tmp_assign[0]
+            change end_column := _tmp_assign[1]
+        }
+        vary severity := str(field(item, "severity", "error"))["lower"]()
+        if (not (severity in DIAGNOSTIC_SEVERITIES)) {
+            change severity := "error"
+        }
+        make code := (str(field(item, "code", "RPR-UNKNOWN"))["strip"]() or "RPR-UNKNOWN")
+        make message := str(field(item, "message", ""))
+        make _ := normalized["append"](IdeDiagnostic(file_name, line, column, end_line, end_column, severity, code, message))
+    }
+    yield tuple(sorted(normalized, "lambda diagnostic: (diagnostic.start_line, diagnostic.start_column, diagnostic.severity, diagnostic.code, diagnostic.message)"))
+}
+
+# class HighlightSpan
+# py-ann: kind: str
+# py-ann: start: int
+# py-ann: end: int
+make role := nothing
+# class ProjectEntry
+# py-ann: path: Path
+# py-ann: is_directory: bool
+# py-ann: depth: int
+make _REAPER_TOKEN_PATTERN := re["compile"]("(?P<comment>\\#[^\\n]*)|(?P<string>\"(?:\\\\.|[^\"\\\\\\n])*\")|(?P<number>[0-9]+(?:\\.[0-9]+)?)|(?P<identifier>[^\\W\\d]\\w*)|(?P<operator>::|:=|==|!=|<=|>=|//|\\*\\*|\\+\\+|\\.\\.|->|[+\\-*/%<>=!])|(?P<punctuation>[()\\[\\]{},;.:])", re["UNICODE"])
+craft _reaper_highlight_spans(source, filename, syntax) {
+    # Color implemented Reaper syntax separately from catalogued reserved words.
+    make profile := resolve_syntax_profile(syntax, filename)
+    make aliases := profile["keyword_aliases"]
+    make spans := []
+    vary previous_word := ""
+    vary awaiting_function_name := false
+    vary awaiting_parameters := false
+    vary parameter_depth := 0
+    vary type_context := false
+    vary generic_depth := 0
+    each match_py in _REAPER_TOKEN_PATTERN["finditer"](source) {
+        make value := match_py["group"]()
+        make kind := (match_py["lastgroup"] or "identifier")
+        make canonical := aliases["get"](value, value)
+        vary role := nothing
+        if (kind == "comment") {
+            change role := "comment"
+        } else {
+            if (kind == "string") {
+                vary cursor := 0
+                each escape in re["finditer"]("\\\\.", value) {
+                    if (escape["start"]() > cursor) {
+                        make _ := spans["append"](HighlightSpan("string", (match_py["start"]() + cursor), (match_py["start"]() + escape["start"]()), "string"))
+                    }
+                    make escape_value := escape["group"]()
+                    make escape_role := pick(re["fullmatch"]("\\\\[nrt\"\\\\]", escape_value), "escape", "invalid")
+                    make _ := spans["append"](HighlightSpan(escape_role, (match_py["start"]() + escape["start"]()), (match_py["start"]() + escape["end"]()), escape_role))
+                    vary cursor := escape["end"]()
+                }
+                if (cursor == 0) {
+                    make _ := spans["append"](HighlightSpan("string", match_py["start"](), match_py["end"](), "string"))
+                } else {
+                    if (cursor < len(value)) {
+                        make _ := spans["append"](HighlightSpan("string", (match_py["start"]() + cursor), match_py["end"](), "string"))
+                    }
+                }
+                change previous_word := ""
+                continue
+            } else {
+                if (kind == "number") {
+                    change role := "number"
+                } else {
+                    if (kind == "operator") {
+                        change role := pick((value == "::"), "pipeline", "operator")
+                        if (value == "->") {
+                            change type_context := true
+                            change generic_depth := 0
+                        } else {
+                            if (type_context and (value == "<")) {
+                                change generic_depth := (generic_depth + 1)
+                            } else {
+                                if (type_context and (value == ">") and generic_depth) {
+                                    change generic_depth := (generic_depth - 1)
+                                } else {
+                                    if (value == ":=") {
+                                        change type_context := false
+                                        change generic_depth := 0
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if (kind == "punctuation") {
+                            change role := "punctuation"
+                            if (value == ":") {
+                                change type_context := true
+                                change generic_depth := 0
+                            } else {
+                                if (value == "{") {
+                                    change type_context := false
+                                    change generic_depth := 0
+                                } else {
+                                    if (type_context and (value in [",", ")"]) and (generic_depth == 0)) {
+                                        change type_context := false
+                                    }
+                                }
+                            }
+                            if ((value == "(") and awaiting_parameters) {
+                                change parameter_depth := 1
+                                change awaiting_parameters := false
+                            } else {
+                                if ((value == "(") and parameter_depth) {
+                                    change parameter_depth := (parameter_depth + 1)
+                                } else {
+                                    if ((value == ")") and parameter_depth) {
+                                        change parameter_depth := (parameter_depth - 1)
+                                    }
+                                }
+                            }
+                        } else {
+                            if (kind == "identifier") {
+                                if (canonical in _REAPER_CONSTANTS) {
+                                    change role := "constant"
+                                } else {
+                                    if (canonical in _REAPER_DECLARATIONS) {
+                                        change role := "declaration"
+                                        change awaiting_function_name := (canonical in ["craft", "scenario"])
+                                    } else {
+                                        if (canonical in _REAPER_CONTROL) {
+                                            change role := "control"
+                                        } else {
+                                            if (canonical in _REAPER_IMPORTS) {
+                                                change role := "import"
+                                            } else {
+                                                if (type_context or (canonical in _REAPER_TYPES) or (canonical[slice_range(0, 1)]["isupper"]() and (canonical in ["Int", "Float", "Number", "Text", "Bool", "Unit", "Result", "Option", "List", "Map"]))) {
+                                                    change role := "type"
+                                                } else {
+                                                    if ((canonical in CORE_KEYWORDS) or (value in KEYWORDS)) {
+                                                        change role := "reserved"
+                                                    } else {
+                                                        if (canonical in _REAPER_BUILTINS) {
+                                                            change role := "builtin"
+                                                        } else {
+                                                            if awaiting_function_name {
+                                                                change role := "function"
+                                                                change awaiting_function_name := false
+                                                                change awaiting_parameters := true
+                                                            } else {
+                                                                if parameter_depth {
+                                                                    change role := "parameter"
+                                                                } else {
+                                                                    if (previous_word == ".") {
+                                                                        change role := "property"
+                                                                    } else {
+                                                                        if re["match"]("\\s*\\(", source[slice_range(match_py["end"](), nothing)]) {
+                                                                            change role := "function"
+                                                                        } else {
+                                                                            change role := "identifier"
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (role != nothing) {
+            make broad_kind := pick((role in ["declaration", "control", "import", "reserved"]), "keyword", role)
+            make _ := spans["append"](HighlightSpan(broad_kind, match_py["start"](), match_py["end"](), role))
+        }
+        if (kind == "identifier") {
+            change previous_word := canonical
+        } else {
+            if ((kind == "punctuation") and (value == ".")) {
+                change previous_word := "."
+            } else {
+                if ((kind == "punctuation") and (value in [",", ";", "(", ")", "[", "]", "{", "}"])) {
+                    change previous_word := ""
+                } else {
+                    if (kind == "operator") {
+                        change previous_word := ""
+                    }
+                }
+            }
+        }
+    }
+    yield tuple(spans)
+}
+
+craft highlight_spans(source, filename, syntax) {
+    # Return profile-aware, non-overlapping spans with optional semantic roles.
+    #
+    #     The historical generic highlighter remains unchanged for in-memory and
+    #     non-Reaper documents. Reaper-family files use the canonical lexical comment
+    #     marker (#) and distinguish executable syntax from catalog-only reserved words.
+    #
+    make extension := Path(filename)["suffix"]["casefold"]()
+    make selected := str((syntax or ""))["casefold"]()
+    if ((extension in [".rpr", ".most", ".most-uk", ".rflow"]) or (selected in ["reaper", "reaper-flow", "most-ru", "most-uk"])) {
+        yield _reaper_highlight_spans(source, filename, syntax)
+    }
+    make spans := []
+    make active_keywords := bin_op("BitOr", KEYWORDS, keyword_spellings(syntax, filename))
+    each match_py in _TOKEN_PATTERN["finditer"](source) {
+        vary kind := match_py["lastgroup"]
+        if ((kind == "identifier") and (match_py["group"]() in active_keywords)) {
+            change kind := "keyword"
+        }
+        if (kind in ["keyword", "string", "number", "comment"]) {
+            make _ := spans["append"](HighlightSpan(kind, match_py["start"](), match_py["end"]()))
+        }
+    }
+    yield tuple(spans)
+}
+
+craft iter_project_entries(root) {
+    # Yield a deterministic, bounded source-file tree without following symlinks.
+    if ((max_depth < 0) or (max_entries < 1)) {
+        # py-stmt: raise ValueError('project tree limits must be non-negative depth and positive entries')
+    }
+    change root := Path(root)
+    make emitted := 0
+    craft walk(folder, depth) {
+        # py-stmt: nonlocal emitted
+        if ((depth >= max_depth) or (emitted >= max_entries)) {
+            yield nothing
+        }
+        # py-try
+        make children := sorted(folder["iterdir"](), "lambda item: (not item.is_dir(), item.name.casefold())")
+        # py-except OSError
+        yield nothing
+        each child in children {
+            if (emitted >= max_entries) {
+                yield nothing
+            }
+            if (child["name"]["startswith"](".") or child["is_symlink"]()) {
+                continue
+            }
+            make is_directory := child["is_dir"]()
+            if (is_directory and (child["name"] in IGNORED_DIRECTORIES)) {
+                continue
+            }
+            if ((not is_directory) and (not (child["suffix"]["lower"]() in SOURCE_EXTENSIONS))) {
+                continue
+            }
+            change emitted := (emitted + 1)
+            make _ := "(yield ProjectEntry(child, is_directory, depth + 1))"
+            if is_directory {
+                make _ := "(yield from walk(child, depth + 1))"
+            }
+        }
+    }
+
+    make _ := "(yield from walk(root, 0))"
+}

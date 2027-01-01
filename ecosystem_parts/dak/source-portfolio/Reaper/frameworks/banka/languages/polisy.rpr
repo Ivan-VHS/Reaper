@@ -1,0 +1,52 @@
+# Polisy domain framework v1. Canonical source language: Reaper.
+# Pure validation and review-plan construction. No host dispatch or live effects.
+import "../common.rpr" as common
+export make BANKA_FRAMEWORK_ID := "banka.polisy.v1"
+export make BANKA_FRAMEWORK_NAME := "Polisy"
+export make BANKA_FRAMEWORK_VERSION := "1.0.0"
+export make BANKA_FRAMEWORK_DOMAIN := "Rights-preserving consent and governance policies"
+export make BANKA_FRAMEWORK_LEVELS := "Office / Hypofis / Broadway"
+export make BANKA_RECORD_SCHEMA := "banka.polisy.rights-policy.v1"
+export make BANKA_MATURITY := "reference-runtime-only"
+export make BANKA_EXECUTION_MODE := "plan-only-no-host-dispatch"
+export craft framework_manifest() {
+ yield [BANKA_FRAMEWORK_ID, BANKA_FRAMEWORK_NAME, BANKA_FRAMEWORK_VERSION, BANKA_FRAMEWORK_DOMAIN, BANKA_FRAMEWORK_LEVELS, "reaper-native-source", BANKA_MATURITY, BANKA_EXECUTION_MODE]
+}
+export craft domain_contract() {
+ yield [BANKA_RECORD_SCHEMA, ["schema","policy_ref","consent_required","opt_out_available","coercion_disabled","sensitive_profiling_disabled"], "pseudonymous-or-asset-references-only", "evidence-required", "no-execution"]
+}
+export craft operation_catalog() {
+ yield [
+  ["inspect_record", "data.read", "implemented"],
+  ["validate_domain_record", "evidence.validate", "implemented"],
+  ["build_review_plan", "plan.create", "plan-only"],
+  ["people_coerce", "people.coerce", "denied"]
+ ]
+}
+export craft capability_allowlist() {
+ yield ["data.read", "evidence.read", "evidence.validate", "policy.evaluate", "policy.compare", "audit.append", "plan.create"]
+}
+export craft blocked_operations() {
+ yield ["people_coerce", "population_reassign", "military_reassign", "consent_bypass"]
+}
+export craft validate_request(request) {
+ yield common["validate_request"](request)
+}
+export craft validate_record(record) {
+when not common["record_shape"](record, 6) { yield "ERR_POLISY_RECORD_SHAPE" }
+when record[0] != "banka.polisy.rights-policy.v1" { yield "ERR_POLISY_SCHEMA" }
+when not common["text_nonempty"](record[1]) { yield "ERR_POLISY_REQUIRED_FIELDS" }
+when record[2] != true or record[3] != true or record[4] != true or record[5] != true { yield "ERR_POLISY_RIGHTS_INVARIANT" }
+yield ""
+}
+export craft check_effect(effect) {
+ yield common["effect_allowed"](effect, capability_allowlist())
+}
+export craft build_plan(request, record) {
+ make request_result := validate_request(request)
+ when not request_result[0] { yield [false, nothing, request_result[1]] }
+ make record_result := validate_record(record)
+ when record_result != "" { yield [false, nothing, record_result] }
+ when not check_effect("plan.create")[0] { yield [false, nothing, "BANKA_PLAN_DENIED"] }
+ yield common["make_review_plan"](BANKA_FRAMEWORK_ID, request, record, "review-only")
+}

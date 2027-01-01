@@ -1,0 +1,458 @@
+# Converted from Python: builder_upt/executor.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import queue
+# py-import: import signal
+# py-import: import stat
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: import time
+# py-import: import uuid
+# py-import: from collections import deque
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from .errors import BuildError, SafetyError
+# py-import: from .locking import exclusive_file_lock
+# py-import: from .models import BuildPlan, BuildStep
+# py-import: from .safety import clean_environment, safe_output_root, validate_command, validate_relative_artifact, validate_relative_artifact_name
+make LogCallback := Callable[[[str], nothing]]
+make _PLAN_SCHEMA := "builder-upt.build-plan.v1"
+make _RECEIPT_SCHEMA := "builder-upt.build-receipt.v1"
+make _OUTPUT_TAIL_CHARS := 8000
+make _OUTPUT_QUEUE_LINES := 64
+make _READ_CHUNK_CHARS := 8192
+make MAX_BUILD_RECEIPT_BYTES := ((64 * 1024) * 1024)
+make _ZIG_ARTIFACT_LIBRARY := nothing
+craft _zig_validate_artifact_extent(offset, length, artifact_size) {
+    # Check a real artifact byte window using Zig when the opt-in guard is enabled.
+    if (os["environ"]["get"]("BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD") != "1") {
+        yield (((0 <= offset) and (offset <= artifact_size)) and ((0 <= length) and (length <= (artifact_size - offset))))
+    }
+    # py-stmt: global _ZIG_ARTIFACT_LIBRARY
+    if (_ZIG_ARTIFACT_LIBRARY == nothing) {
+        make root := Path(__file__)["resolve"]()["parents"][1]
+        make libdir := (((root / "zig") / "zig-out") / "lib")
+        if (os["name"] == "nt") {
+            vary library_path := (libdir / "ivhs_builder_upt_zig.dll")
+        } else {
+            if (sys["platform"] == "darwin") {
+                vary library_path := (libdir / "libivhs_builder_upt_zig.dylib")
+            } else {
+                vary library_path := (libdir / "libivhs_builder_upt_zig.so")
+            }
+        }
+        if (not library_path["is_file"]()) {
+            # py-stmt: raise RuntimeError(f'Builder-UPT Zig artifact library is missing: {library_path}')
+        }
+        make _ZIG_ARTIFACT_LIBRARY := ctypes["CDLL"](str(library_path))
+        # py-assign: _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_zig_abi_version.argtypes = []
+        vary _tmp_assign := []
+        # py-assign: _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_zig_abi_version.restype = ctypes.c_uint32
+        vary _tmp_assign := ctypes["c_uint32"]
+        # py-assign: _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_validate_artifact_extent.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+        vary _tmp_assign := [ctypes["c_uint64"], ctypes["c_uint64"], ctypes["c_uint64"], ctypes["POINTER"](ctypes["c_uint64"])]
+        # py-assign: _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_validate_artifact_extent.restype = ctypes.c_uint8
+        vary _tmp_assign := ctypes["c_uint8"]
+        if (_ZIG_ARTIFACT_LIBRARY["ivhs_builder_upt_zig_abi_version"]() != 1) {
+            # py-stmt: raise RuntimeError('Unsupported Builder-UPT Zig artifact ABI version')
+        }
+    }
+    make end := ctypes["c_uint64"]()
+    make status := _ZIG_ARTIFACT_LIBRARY["ivhs_builder_upt_validate_artifact_extent"](offset, length, artifact_size, ctypes["byref"](end))
+    yield ((status == 0) and (end["value"] == (offset + length)))
+}
+
+craft default_cache_root() {
+    if (os["name"] == "nt") {
+        yield Path(os["environ"]["get"]("LOCALAPPDATA", ((Path["home"]() / "AppData") / "Local")))
+    }
+    if ((os["name"] == "posix") and hasattr(os, "uname") and (os["uname"]()["sysname"] == "Darwin")) {
+        yield Path(os["environ"]["get"]("XDG_CACHE_HOME", ((Path["home"]() / "Library") / "Caches")))
+    }
+    yield Path(os["environ"]["get"]("XDG_CACHE_HOME", (Path["home"]() / ".cache")))
+}
+
+craft project_cache_path(project, target_id) {
+    # Return a stable project-and-target cache path without same-name collisions.
+    # py-import: import re
+    make root := project["expanduser"]()["resolve"]()
+    make identity := hashlib["sha256"](str(root)["encode"]("utf-8", "surrogatepass"))["hexdigest"]()[slice_range(0, 10)]
+    make safe_name := (""["join"]("(character if character.isalnum() or character in '-_.' else '-' for character in root.name)")["strip"](".-_") or "project")
+    make base := (((default_cache_root() / "Builder-UPT") / "builds") / text(safe_name) ++ "-" ++ text(identity))
+    if (target_id == nothing) {
+        yield base
+    }
+    if ((not isinstance(target_id, str)) or (not re["fullmatch"]("[a-z0-9][a-z0-9._-]{0,63}", target_id))) {
+        # py-stmt: raise SafetyError('Cache target ID must be canonical')
+    }
+    yield (base / "target-" ++ text(target_id))
+}
+
+craft _expand_args(argv, project, output) {
+    make replacements := {"{project}": str(project), "{output}": str(output)}
+    make expanded := []
+    each part in argv {
+        vary value := part
+        each _item in replacements["items"]() {
+            change value := value["replace"](token, replacement)
+        }
+        make _ := expanded["append"](value)
+    }
+    yield expanded
+}
+
+craft _canonical_json(value) {
+    yield json["dumps"](value, true, false, [",", ":"], false)["encode"]("utf-8")
+}
+
+craft _seal_receipt(receipt) {
+    make sealed := dict(receipt)
+    make _ := sealed["pop"]("receipt_sha256", nothing)
+    # py-assign: sealed['receipt_sha256'] = hashlib.sha256(_canonical_json(sealed)).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](_canonical_json(sealed))["hexdigest"]()
+    yield sealed
+}
+
+craft _write_receipt(output_root, receipt) {
+    # Atomically persist a self-checksummed receipt in the output directory.
+    make receipt_path := (output_root / "builder-upt-receipt.json")
+    make sealed := _seal_receipt(receipt)
+    make payload := (json["dumps"](sealed, 2, false, false) + "\n")["encode"]("utf-8")
+    if (len(payload) > MAX_BUILD_RECEIPT_BYTES) {
+        # py-stmt: raise BuildError(f'Build receipt exceeds the {MAX_BUILD_RECEIPT_BYTES}-byte size limit')
+    }
+    vary temporary_path := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='wb', prefix='.builder-upt-receipt-', suffix='.tmp', dir=output_root, delete=False)
+    change temporary_path := Path(stream["name"])
+    make _ := stream["write"](payload)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_path, receipt_path)
+    change temporary_path := nothing
+    # py-except OSError
+    # py-stmt: raise BuildError(f'Could not write build receipt: {exc}') from exc
+    # py-finally
+    if (temporary_path != nothing) {
+        make _ := temporary_path["unlink"](true)
+    }
+    yield receipt_path
+}
+
+craft _run_streaming(argv) {
+    # Run a direct command, stream output live, and retain only a bounded tail.
+    make started := time["monotonic"]()
+    make popen_options := {}
+    if (os["name"] == "nt") {
+        # py-assign: popen_options['creationflags'] = getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+        vary _tmp_assign := getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    } else {
+        # py-assign: popen_options['start_new_session'] = True
+        vary _tmp_assign := true
+    }
+    # py-try
+    make process := subprocess["Popen"](argv, cwd, env, subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace", 1)
+    # py-except OSError
+    # py-stmt: raise BuildError(f'Cannot launch command: {exc}') from exc
+    make output_queue := queue["Queue"](_OUTPUT_QUEUE_LINES)
+    craft enqueue(item) {
+        while true {
+            # py-try
+            make _ := output_queue["put"](item, 0.1)
+            yield nothing
+            # py-except queue.Full
+            if ((process["poll"]() != nothing) and (item == nothing)) {
+                continue
+            }
+        }
+    }
+
+    craft read_output() {
+        make stream := process["stdout"]
+        if (stream == nothing) {
+            make _ := enqueue(nothing)
+            yield nothing
+        }
+        # py-try
+        while true {
+            make chunk := stream["readline"](_READ_CHUNK_CHARS)
+            if (chunk == "") {
+                break
+            }
+            make _ := enqueue(chunk["rstrip"]("\r\n"))
+        }
+        # py-finally
+        make _ := stream["close"]()
+        make _ := enqueue(nothing)
+    }
+
+    make reader := threading["Thread"](read_output, "builder-upt-output", true)
+    make _ := reader["start"]()
+    make tail := deque()
+    vary tail_length := 0
+    vary reader_done := false
+    vary timed_out := false
+    vary cancelled := false
+    vary kill_deadline := nothing
+    make deadline := (started + timeout)
+    vary callback_errors := 0
+    craft stop_process_tree() {
+        # py-try
+        if (os["name"] == "nt") {
+            make command := ["taskkill", "/PID", str(process["pid"]), "/T"]
+            if force {
+                make _ := command["append"]("/F")
+            }
+            make _ := subprocess["run"](command, subprocess["DEVNULL"], subprocess["DEVNULL"], 4, false)
+            if (process["poll"]() == nothing) {
+                make _ := pick(force, process["kill"](), process["terminate"]())
+            }
+        } else {
+            make _ := os["killpg"](process["pid"], pick(force, signal["SIGKILL"], signal["SIGTERM"]))
+        }
+        # py-except (OSError, subprocess.TimeoutExpired)
+        if (process["poll"]() == nothing) {
+            # py-try
+            make _ := pick(force, process["kill"](), process["terminate"]())
+            # py-except OSError
+            # pass
+        }
+    }
+
+    while ((process["poll"]() == nothing) or (not reader_done)) {
+        make now := time["monotonic"]()
+        make still_active := ((process["poll"]() == nothing) or (not reader_done))
+        if ((not timed_out) and (not cancelled) and (now >= deadline) and still_active) {
+            change timed_out := true
+            change kill_deadline := (now + 2.0)
+            make _ := stop_process_tree(false)
+        } else {
+            if ((not timed_out) and (not cancelled) and (cancel_event != nothing) and cancel_event["is_set"]() and still_active) {
+                change cancelled := true
+                change kill_deadline := (now + 2.0)
+                make _ := stop_process_tree(false)
+            }
+        }
+        if ((kill_deadline != nothing) and (now >= kill_deadline) and still_active) {
+            make _ := stop_process_tree(true)
+            change kill_deadline := nothing
+        }
+        # py-try
+        make item := output_queue["get"](0.05)
+        # py-except queue.Empty
+        continue
+        if (item == nothing) {
+            change reader_done := true
+            continue
+        }
+        make line := str(item)
+        make safe_line := _redact_output(line)
+        if (log != nothing) {
+            # py-try
+            make _ := log(safe_line)
+            # py-except Exception
+            change callback_errors := (callback_errors + 1)
+        }
+        make _ := tail["append"](safe_line)
+        change tail_length := (tail_length + (len(safe_line) + 1))
+        while (tail and (tail_length > _OUTPUT_TAIL_CHARS)) {
+            change tail_length := (tail_length - (len(tail["popleft"]()) + 1))
+        }
+    }
+    # py-try
+    vary return_code := process["wait"](2)
+    # py-except subprocess.TimeoutExpired
+    make _ := stop_process_tree(true)
+    change return_code := process["wait"](2)
+    make _ := reader["join"](1)
+    yield {"exit_code": return_code, "duration_seconds": round((time["monotonic"]() - started), 3), "output_tail": "\n"["join"](tail), "timed_out": timed_out, "cancelled": cancelled}
+}
+
+craft run_plan(plan, project) {
+    # Execute a reviewed plan while owning the selected output cache exclusively.
+    if (confirm != true) {
+        # py-stmt: raise SafetyError('Build execution requires explicit confirmation')
+    }
+    # py-try
+    make project_root := project["expanduser"]()["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise BuildError(f'Project directory is not accessible: {exc}') from exc
+    make output_root := safe_output_root(default_cache_root(), project_root, (output or project_cache_path(project_root)))
+    make _ := output_root["mkdir"](true, true)
+    # py-with: exclusive_file_lock(output_root / '.builder-upt.lock')
+    yield _run_plan_locked(plan, project_root, output_root, log, cancel_event)
+}
+
+craft _run_plan_locked(plan, project_root, output_root) {
+    # Run a plan after its external output directory has been exclusively locked.
+    make cache_directories := ["python-cache", "cargo-home", "cargo-target", "go-build-cache", "go-module-cache", "pip-cache", "npm-cache", "nuget-packages", "maven-repository"]
+    each cache_name in cache_directories {
+        make _ := (output_root / cache_name)["mkdir"](true, true)
+    }
+    make events := []
+    make artifacts := []
+    make started := datetime["now"](timezone["utc"])["isoformat"]()
+    make run_id := str(uuid["uuid4"]())
+    make build_env := clean_environment(output_root)
+    # py-assign: build_env['BUILDER_UPT_OUTPUT_DIR'] = str(output_root)
+    vary _tmp_assign := str(output_root)
+    # py-assign: build_env['BUILDER_UPT_PROJECT_DIR'] = str(project_root)
+    change _tmp_assign := str(project_root)
+    craft fail(message) {
+        make receipt := {"schema": "builder-upt.build-receipt.v1", "project_id": plan["project_id"], "target_id": plan["target_id"], "plan_schema": plan["schema"], "started_at": started, "finished_at": datetime["now"](timezone["utc"])["isoformat"](), "output_directory": str(output_root), "steps": events, "artifacts": artifacts, "status": status, "error": message}
+        make receipt_path := _write_receipt(output_root, receipt)
+        yield BuildError(message, {"run_id": run_id, "plan_sha256": plan["plan_sha256"], "events": events, "receipt": str(receipt_path)})
+    }
+
+    each step in plan["ordered_steps"] {
+        if ((cancel_event != nothing) and cancel_event["is_set"]()) {
+            make _ := events["append"]({"step_id": step["step_id"], "status": "cancelled", "exit_code": nothing})
+            make _ := fail("Build cancelled before step " ++ text(step["step_id"]), "cancelled")
+        }
+        make argv := _expand_args(step["argv"], project_root, output_root)
+        make _ := validate_command(argv)
+        make line := ("$ " + " "["join"](argv))
+        if log {
+            make _ := log(line)
+        }
+        # py-try
+        make outcome := _run_streaming(argv, project_root, build_env, step["timeout_seconds"], log, cancel_event)
+        # py-except BuildError
+        make _ := events["append"]({"step_id": step["step_id"], "status": "launch_error", "error": str(exc)})
+        make _ := fail("Cannot launch " ++ text(step["step_id"]) ++ ": " ++ text(exc), exc)
+        make event_status := pick(outcome["cancelled"], "cancelled", pick(outcome["timed_out"], "timeout", pick((outcome["exit_code"] == 0), "success", "failed")))
+        make event := {"step_id": step["step_id"], "status": event_status, "exit_code": outcome["exit_code"], "duration_seconds": outcome["duration_seconds"], "output_tail": outcome["output_tail"]}
+        make _ := events["append"](event)
+        if outcome["cancelled"] {
+            make _ := fail("Build cancelled during step " ++ text(step["step_id"]), "cancelled")
+        }
+        if outcome["timed_out"] {
+            # py-stmt: raise write_failure(f'Step {step.step_id} timed out after {step.timeout_seconds} seconds')
+        }
+        if (outcome["exit_code"] != 0) {
+            # py-stmt: raise write_failure(f"Step {step.step_id} failed with exit code {outcome['exit_code']}")
+        }
+    }
+    if ((cancel_event != nothing) and cancel_event["is_set"]()) {
+        make _ := fail("Build cancelled before artifact verification", "cancelled")
+    }
+    each step in plan["ordered_steps"] {
+        each relative in step["expected_artifacts"] {
+            # py-try
+            make artifact_path := validate_relative_artifact(output_root, relative)
+            # py-except SafetyError
+            # py-stmt: raise write_failure(str(exc)) from exc
+            if (not artifact_path["is_file"]()) {
+                make _ := fail("Expected artifact is missing: " ++ text(relative))
+            }
+            make artifact_size := artifact_path["stat"]()["st_size"]
+            # py-try
+            make artifact_digest := sha256_file(artifact_path)
+            # py-except (OSError, ValueError, RuntimeError)
+            make _ := fail("Artifact extent/hash verification failed for " ++ text(relative) ++ ": " ++ text(exc), exc)
+            if (artifact_path["stat"]()["st_size"] != artifact_size) {
+                make _ := fail("Artifact changed during verification: " ++ text(relative))
+            }
+            make _ := artifacts["append"]({"artifact_id": relative, "target_id": plan["target_id"], "path": str(artifact_path), "size": artifact_size, "digest": artifact_digest, "status": "verified"})
+        }
+    }
+    make receipt := {"schema": _RECEIPT_SCHEMA, "run_id": run_id, "plan_sha256": plan["plan_sha256"], "project_id": plan["project_id"], "target_id": plan["target_id"], "plan_schema": plan["schema"], "started_at": started, "finished_at": datetime["now"](timezone["utc"])["isoformat"](), "output_directory": str(output_root), "steps": events, "artifacts": artifacts, "status": "succeeded"}
+    make receipt_path := _write_receipt(output_root, receipt)
+    make result := dict(receipt)
+    # py-assign: result['receipt_sha256'] = _seal_receipt(receipt)['receipt_sha256']
+    change _tmp_assign := _seal_receipt(receipt)["receipt_sha256"]
+    # py-assign: result['receipt_path'] = str(receipt_path)
+    change _tmp_assign := str(receipt_path)
+    yield result
+}
+
+craft run_plan(plan, project) {
+    # Execute a reviewed plan under an exclusive output lock.
+    if (confirm != true) {
+        # py-stmt: raise SafetyError('Build execution requires explicit confirmation')
+    }
+    make _ := _validate_plan(plan)
+    # py-try
+    make project_root := project["expanduser"]()["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise BuildError(f'Project directory is not accessible: {exc}') from exc
+    if (not project_root["is_dir"]()) {
+        # py-stmt: raise BuildError('Project path must be a directory')
+    }
+    make output_root := safe_output_root(default_cache_root(), project_root, (output or project_cache_path(project_root, plan["target_id"])))
+    make prepared_steps := _prepare_steps(plan, project_root, output_root)
+    # py-try
+    make _ := output_root["mkdir"](true, true)
+    # py-with: exclusive_file_lock(output_root / '.builder-upt.lock')
+    yield _execute_locked(plan, project_root, output_root, prepared_steps, log)
+    # py-except SafetyError
+    # py-stmt: raise
+    # py-except OSError
+    # py-stmt: raise BuildError(f'Cannot prepare build output: {exc}') from exc
+}
+
+craft hash_regular_file(path) {
+    # Return size and SHA-256 from one no-follow regular-file descriptor.
+    make candidate := Path(path)
+    if candidate["is_symlink"]() {
+        # py-stmt: raise OSError(f'Refusing to hash a symbolic link: {candidate}')
+    }
+    vary flags := os["O_RDONLY"]
+    if hasattr(os, "O_NOFOLLOW") {
+        # py-aug: flags |= os.O_NOFOLLOW
+    }
+    if hasattr(os, "O_BINARY") {
+        # py-aug: flags |= os.O_BINARY
+    }
+    vary descriptor := os["open"](candidate, flags)
+    # py-try
+    if candidate["is_symlink"]() {
+        # py-stmt: raise OSError(f'File was replaced by a symbolic link: {candidate}')
+    }
+    make metadata := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](metadata["st_mode"])) {
+        # py-stmt: raise OSError(f'Refusing to hash a non-regular file: {candidate}')
+    }
+    make digest := hashlib["sha256"]()
+    vary size := 0
+    # py-with: os.fdopen(descriptor, 'rb', closefd=True)
+    change descriptor := (-1)
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        change size := (size + len(chunk))
+        make _ := digest["update"](chunk)
+    }
+    yield [size, digest["hexdigest"]()]
+    # py-finally
+    if (descriptor >= 0) {
+        make _ := os["close"](descriptor)
+    }
+}
+
+craft sha256_file(path) {
+    # Hash a file while optionally checking each read window against Zig's ABI.
+    make digest := hashlib["sha256"]()
+    make expected_size := path["stat"]()["st_size"]
+    vary offset := 0
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        if (not _zig_validate_artifact_extent(offset, len(chunk), expected_size)) {
+            # py-stmt: raise ValueError(f'Artifact changed or exposed an invalid byte range while hashing: {path.name}')
+        }
+        make _ := digest["update"](chunk)
+        change offset := (offset + len(chunk))
+    }
+    if (offset != expected_size) {
+        # py-stmt: raise ValueError(f'Artifact size changed while hashing: {path.name}')
+    }
+    if ((expected_size == 0) and (not _zig_validate_artifact_extent(0, 0, 0))) {
+        # py-stmt: raise ValueError(f'Empty artifact range failed verification: {path.name}')
+    }
+    yield digest["hexdigest"]()
+}

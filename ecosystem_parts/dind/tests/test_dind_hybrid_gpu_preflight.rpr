@@ -1,0 +1,77 @@
+# Converted from Python: tests/test_dind_hybrid_gpu_preflight.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.dind_hybrid_gpu_preflight import PreflightError, inspect_model_files, parse_nvidia_smi_rows, parse_amd_smi_rows, safe_asset_path
+# class HybridGpuPreflightTests(unittest.TestCase)
+craft HybridGpuPreflightTests__test_parse_nvidia_smi_rows(self) {
+    make rows := parse_nvidia_smi_rows("NVIDIA RTX 4090, 24564, 18120\nNVIDIA RTX 6000 Ada, 49140, 40000\n")
+    make _ := self["assertEqual"](len(rows), 2)
+    make _ := self["assertEqual"](rows[0]["name"], "NVIDIA RTX 4090")
+    make _ := self["assertEqual"](rows[0]["memory_total_mib"], 24564)
+    make _ := self["assertEqual"](rows[1]["memory_free_mib"], 40000)
+}
+
+craft HybridGpuPreflightTests__test_parse_amd_smi_rows_uses_explicit_units_and_free_vram(self) {
+    make static_output := "[\n          {\"gpu\": 0, \"asic\": {\"market_name\": \"AMD Radeon RX 7900 XTX\"}}\n        ]"
+    make metric_output := "[\n          {\"gpu\": 0, \"mem_usage\": {\n            \"total_vram\": {\"value\": 24576, \"unit\": \"MiB\"},\n            \"free_vram\": {\"value\": 18432, \"unit\": \"MiB\"}\n          }}\n        ]"
+    make rows := parse_amd_smi_rows(static_output, metric_output)
+    make _ := self["assertEqual"](len(rows), 1)
+    make _ := self["assertEqual"](rows[0]["vendor"], "amd")
+    make _ := self["assertEqual"](rows[0]["provider"], "amd-smi")
+    make _ := self["assertEqual"](rows[0]["name"], "AMD Radeon RX 7900 XTX")
+    make _ := self["assertEqual"](rows[0]["memory_total_mib"], 24576)
+    make _ := self["assertEqual"](rows[0]["memory_free_mib"], 18432)
+}
+
+craft HybridGpuPreflightTests__test_amd_smi_rows_do_not_guess_missing_units(self) {
+    make static_output := "[{\"gpu\": 0, \"name\": \"AMD GPU\"}]"
+    make metric_output := "[{\"gpu\": 0, \"mem_usage\": {\"total_vram\": 24576, \"free_vram\": 18000}}]"
+    make _ := self["assertEqual"](parse_amd_smi_rows(static_output, metric_output), [])
+}
+
+craft HybridGpuPreflightTests__test_nvidia_smi_rows_keep_vendor_identity(self) {
+    make rows := parse_nvidia_smi_rows("NVIDIA RTX 4090, 24564, 18120\\n")
+    make _ := self["assertEqual"](rows[0]["vendor"], "nvidia")
+    make _ := self["assertEqual"](rows[0]["provider"], "nvidia-smi")
+}
+
+craft HybridGpuPreflightTests__test_model_inventory_hashes_present_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make model_file := ((root / "diffusion_models") / "model.safetensors")
+    make _ := model_file["parent"]["mkdir"](true)
+    make _ := model_file["write_bytes"]("b'actual-model-bytes'")
+    make registry := {"models": {"test_model": {"files": ["diffusion_models/model.safetensors"]}}}
+    # py-assign: inspected, missing = inspect_model_files(root, registry, ['test_model'])
+    vary _tmp_assign := inspect_model_files(root, registry, ["test_model"])
+    make inspected := _tmp_assign[0]
+    make missing := _tmp_assign[1]
+    make _ := self["assertEqual"](missing, [])
+    make _ := self["assertEqual"](inspected[0]["bytes"], len("b'actual-model-bytes'"))
+    make _ := self["assertEqual"](len(inspected[0]["sha256"]), 64)
+}
+
+craft HybridGpuPreflightTests__test_missing_model_file_is_reported(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make registry := {"models": {"test_model": {"files": ["diffusion_models/missing.safetensors"]}}}
+    # py-assign: inspected, missing = inspect_model_files(Path(temp), registry, ['test_model'])
+    vary _tmp_assign := inspect_model_files(Path(temp), registry, ["test_model"])
+    make inspected := _tmp_assign[0]
+    make missing := _tmp_assign[1]
+    make _ := self["assertEqual"](inspected, [])
+    make _ := self["assertIn"]("test_model: diffusion_models/missing.safetensors", missing)
+}
+
+craft HybridGpuPreflightTests__test_model_path_escape_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(PreflightError)
+    make _ := safe_asset_path(Path(temp), "../outside.safetensors")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,55 @@
+# Converted from JavaScript Module: integrated/DAK/tests/ui-foundry.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from 'node:test';
+# mjs: import assert from 'node:assert/strict';
+# mjs: import { readFile } from 'node:fs/promises';
+
+make read := (path) => readFile(new URL(path, import.meta.url), 'utf8')
+
+# mjs: test('UI Foundry exposes a bounded native layout contract', async () => {
+  make header := await read('../desktop-native/ui-foundry/include/dak/ui_foundry_layout.h')
+  make source := await read('../desktop-native/ui-foundry/src/ui_foundry_layout.c')
+
+  # mjs: assert.match(header, /DAK_UI_FOUNDRY_MAX_NODES\s+256u/);
+  # mjs: assert.match(header, /DAK_UI_FLOW_GRID/);
+  # mjs: assert.match(header, /pixel_width/);
+  # mjs: assert.match(source, /node_count > DAK_UI_FOUNDRY_MAX_NODES/);
+  # mjs: assert.match(source, /memcpy\(output, temporary/);
+  # mjs: assert.doesNotMatch(source, /\b(malloc|calloc|realloc)\s*\(/);
+# mjs: });
+
+# mjs: test('native scene studio contains reusable material and interaction primitives', async () => {
+  # mjs: const [cmake, main, surface, depth, fold, button, adapter, theme] = await Promise.all([
+    # mjs: read('../desktop-native/ui-foundry/CMakeLists.txt'),
+    # mjs: read('../desktop-native/ui-foundry/qml/Main.qml'),
+    # mjs: read('../desktop-native/ui-foundry/qml/components/MaterialSurface.qml'),
+    # mjs: read('../desktop-native/ui-foundry/qml/components/DepthCard.qml'),
+    # mjs: read('../desktop-native/ui-foundry/qml/components/FoldSurface.qml'),
+    # mjs: read('../desktop-native/ui-foundry/qml/components/PrismButton.qml'),
+    # mjs: read('../desktop-native/ui-foundry/src/foundry_layout_engine.cpp'),
+    # mjs: read('../desktop-native/ui-foundry/qml/components/Theme.qml'),
+  # mjs: ]);
+
+  # mjs: assert.match(cmake, /Qt6::Quick/);
+  # mjs: assert.match(main, /LayoutEngine/);
+  # mjs: assert.match(surface, /property string material/);
+  # mjs: assert.match(depth, /elevation/);
+  # mjs: assert.match(fold, /ShapePath/);
+  # mjs: assert.match(button, /Accessible\.role/);
+  # mjs: assert.match(adapter, /dak_ui_foundry_layout/);
+  # mjs: assert.match(theme, /property color accent: "#FFE600"/);
+  # mjs: assert.match(adapter, /sourceNodes\.size\(\) > static_cast<qsizetype>\(DAK_UI_FOUNDRY_MAX_NODES\)/);
+# mjs: });
+
+# mjs: test('scene studio remains explicitly host-side and respects reduced visual noise', async () => {
+  make docs := await read('../docs/UI_FOUNDRY_RENDERER_V1.md')
+  make main := await read('../desktop-native/ui-foundry/qml/Main.qml')
+
+  # mjs: assert.match(docs, /host-side/);
+  # mjs: assert.match(docs, /kernel compositor/i);
+  # mjs: assert.match(docs, /C11/);
+  # mjs: assert.match(main, /theme\.accent/);
+  # mjs: assert.match(main, /theme\.page/);
+  # mjs: assert.doesNotMatch(main, /NumberAnimation|RotationAnimation|SequentialAnimation/);
+# mjs: });

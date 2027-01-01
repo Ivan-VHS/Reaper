@@ -1,0 +1,17 @@
+import "../research/reaper_evidence_workflow.rpr" as workflow
+
+make proof := ["KASKAD-C001", "proof-1", "formal-proof", true, true]
+make computation := ["KASKAD-C001", "run-1", "computational-observation", true, true]
+make missing_trace := ["KASKAD-C001", "run-2", "finite-verification", false, true]
+assert(workflow["evidence_record_valid"](proof), "reviewed proof record is complete")
+assert(workflow["evidence_admission"](proof) == "admit-formal-proof-evidence", "formal proof uses proof-specific admission")
+assert(workflow["evidence_admission"](computation) == "admit-computational-evidence-only", "computation is not proof")
+assert(workflow["evidence_admission"](missing_trace) == "deny-incomplete-or-untraceable-evidence", "untraceable computation is rejected")
+assert(workflow["claim_status"]("formal-proof", true, true, false) == "proof-reviewed", "independent proof review is explicit")
+assert(workflow["claim_status"]("computational-observation", true, true, false) == "computationally-supported-not-proven", "computation never becomes a theorem")
+assert(workflow["claim_status"]("formal-proof", false, true, false) == "proof-awaiting-independent-review", "unreviewed proof is not promoted")
+assert(workflow["claim_status"]("formal-proof", true, true, true) == "boundary-unresolved", "a reviewed proof cannot bypass an unresolved boundary")
+assert(workflow["claim_status"]("counterexample", true, true, true) == "counterexample-recorded", "counterexample evidence remains recorded while claim boundaries stay distinct")
+assert(workflow["claim_status"]("numerical-approximation", true, true, true) == "boundary-unresolved", "unresolved boundary remains visible")
+assert(not workflow["evidence_kind_valid"]("theorem-by-computation"), "unsupported evidence kind rejected")
+emit "KASKAD_REAPER_EVIDENCE_WORKFLOW:PASS"

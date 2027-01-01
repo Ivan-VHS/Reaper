@@ -1,0 +1,248 @@
+# Converted from Python: integrated/Reaper/reaper/plan_ir.py
+# Target language: Reaper (.rpr)
+
+# Bootstrap validator for the normative reaper.plan-ir/v1 contract.
+#
+# The JSON Schema and specification define the contract. This module is a
+# read-only compatibility validator; it does not execute policies or acquire
+# host capabilities.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any
+make _EFFECTS := ["file.read", "file.write", "process", "clock", "network", "device.read", "device.write", "randomness"]
+make _NONDETERMINISTIC_EFFECTS := ["process", "clock", "network", "randomness"]
+make _NODE_KINDS := ["source", "policy_check", "compatibility_check", "transform", "state_transition", "sink"]
+make _IDENTIFIER := re["compile"]("^[a-z][a-z0-9._-]{0,63}$")
+make _CONTRACT_ID := re["compile"]("^[a-z][a-z0-9._-]{0,95}$")
+make _SEMVER := re["compile"]("^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$")
+# class PlanIRValidationError(ValueError)
+# Stable Plan IR validation failure.
+craft PlanIRValidationError____init__(self, code, path, message) {
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.path = path
+    change _tmp_assign := path
+    make _ := super()["__init__"](text(code) ++ " at " ++ text(path) ++ ": " ++ text(message))
+}
+
+craft _fail(code, path, message) {
+    # py-stmt: raise PlanIRValidationError(code, path, message)
+}
+
+craft _object(value, path, code) {
+    if (not isinstance(value, Mapping)) {
+        make _ := _fail(code, path, "expected object")
+    }
+    yield value
+}
+
+craft _only_keys(value, path, allowed, code) {
+    # Reject fields outside the exact v1 object shape.
+    make unknown := next("(key for key in value if key not in allowed)", nothing)
+    if (unknown != nothing) {
+        make _ := _fail(code, text(path) ++ "." ++ text(unknown), "unknown field")
+    }
+}
+
+craft _string(value, path, pattern, code) {
+    if ((not isinstance(value, str)) or (pattern["fullmatch"](value) == nothing)) {
+        make _ := _fail(code, path, "invalid identifier")
+    }
+    yield value
+}
+
+craft _uint(value, path, minimum, code) {
+    if ((type(value) != int) or (value < minimum) or (value > ((2 ** 64) - 1))) {
+        make _ := _fail(code, path, "expected bounded unsigned integer")
+    }
+    yield value
+}
+
+craft _string_set(value, path, allowed, code) {
+    if (not isinstance(value, list)) {
+        make _ := _fail(code, path, "expected array")
+    }
+    make result := set()
+    each _item in enumerate(value) {
+        if ((not isinstance(item, str)) or (not (item in allowed))) {
+            make _ := _fail(code, text(path) ++ "[" ++ text(index) ++ "]", "unknown value")
+        }
+        if (item in result) {
+            make _ := _fail(code, text(path) ++ "[" ++ text(index) ++ "]", "duplicate value")
+        }
+        make _ := result["add"](item)
+    }
+    yield result
+}
+
+craft canonical_plan_bytes(plan) {
+    # Return the deterministic UTF-8 representation used for golden hashes.
+    yield (json["dumps"](plan, false, true, [",", ":"]) + "\n")["encode"]("utf-8")
+}
+
+craft validate_plan(plan) {
+    # Validate a Plan IR document and return its deterministic topological order.
+    make root := _object(plan, "$")
+    make _ := _only_keys(root, "$", ["schema", "plan_id", "version", "deterministic", "budgets", "declared_effects", "granted_effects", "compatibility", "nodes"], "RPR-PLAN-0001")
+    if ((root["get"]("schema") != "reaper.plan-ir/v1") or (type(root["get"]("version")) != int) or (root["get"]("version") != 1)) {
+        make _ := _fail("RPR-PLAN-0001", "$.schema", "unsupported Plan IR schema or version")
+    }
+    make _ := _string(root["get"]("plan_id"), "$.plan_id", _IDENTIFIER, "RPR-PLAN-0001")
+    if (root["get"]("deterministic") != true) {
+        make _ := _fail("RPR-PLAN-0008", "$.deterministic", "v1 requires deterministic=true")
+    }
+    make budgets := _object(root["get"]("budgets"), "$.budgets", "RPR-PLAN-0005")
+    make _ := _only_keys(budgets, "$.budgets", ["max_steps", "max_memory_bytes"], "RPR-PLAN-0005")
+    make max_steps := _uint(budgets["get"]("max_steps"), "$.budgets.max_steps", 1, "RPR-PLAN-0005")
+    make max_memory := _uint(budgets["get"]("max_memory_bytes"), "$.budgets.max_memory_bytes", 0, "RPR-PLAN-0005")
+    make declared := _string_set(root["get"]("declared_effects"), "$.declared_effects", _EFFECTS, "RPR-PLAN-0004")
+    make granted := _string_set(root["get"]("granted_effects"), "$.granted_effects", _EFFECTS, "RPR-PLAN-0004")
+    if (not declared["issubset"](granted)) {
+        make _ := _fail("RPR-PLAN-0004", "$.declared_effects", "declared effect is not granted")
+    }
+    make compatibility := _object(root["get"]("compatibility"), "$.compatibility", "RPR-PLAN-0007")
+    make _ := _only_keys(compatibility, "$.compatibility", ["requires"], "RPR-PLAN-0007")
+    make requirements := compatibility["get"]("requires")
+    if (not isinstance(requirements, list)) {
+        make _ := _fail("RPR-PLAN-0007", "$.compatibility.requires", "expected array")
+    }
+    make required_versions := {}
+    each _item in enumerate(requirements) {
+        make requirement := _object(requirement_value, "$.compatibility.requires[" ++ text(index) ++ "]", "RPR-PLAN-0007")
+        make _ := _only_keys(requirement, "$.compatibility.requires[" ++ text(index) ++ "]", ["id", "version"], "RPR-PLAN-0007")
+        make contract_id := _string(requirement["get"]("id"), "$.compatibility.requires[" ++ text(index) ++ "].id", _CONTRACT_ID, "RPR-PLAN-0007")
+        make version := requirement["get"]("version")
+        if ((not isinstance(version, str)) or (_SEMVER["fullmatch"](version) == nothing)) {
+            make _ := _fail("RPR-PLAN-0007", "$.compatibility.requires[" ++ text(index) ++ "].version", "expected SemVer triple")
+        }
+        if (contract_id in required_versions) {
+            make _ := _fail("RPR-PLAN-0007", "$.compatibility.requires[" ++ text(index) ++ "].id", "duplicate contract requirement")
+        }
+        # py-assign: required_versions[contract_id] = version
+        vary _tmp_assign := version
+    }
+    make nodes_value := root["get"]("nodes")
+    if ((not isinstance(nodes_value, list)) or (not ((1 <= len(nodes_value)) and (len(nodes_value) <= 256)))) {
+        make _ := _fail("RPR-PLAN-0002", "$.nodes", "expected 1..256 nodes")
+    }
+    make nodes := {}
+    make dependency_map := {}
+    vary total_steps := 0
+    vary total_memory := 0
+    each _item in enumerate(nodes_value) {
+        make path := "$.nodes[" ++ text(index) ++ "]"
+        make node := _object(node_value, path, "RPR-PLAN-0002")
+        make _ := _only_keys(node, path, ["id", "kind", "depends_on", "effects", "cost", "contract_ref", "accepted_versions", "transition"], "RPR-PLAN-0002")
+        make node_id := _string(node["get"]("id"), text(path) ++ ".id", _IDENTIFIER, "RPR-PLAN-0002")
+        if (node_id in nodes) {
+            make _ := _fail("RPR-PLAN-0002", text(path) ++ ".id", "duplicate node identifier")
+        }
+        make kind := node["get"]("kind")
+        if ((not isinstance(kind, str)) or (not (kind in _NODE_KINDS))) {
+            make _ := _fail("RPR-PLAN-0002", text(path) ++ ".kind", "unknown node kind")
+        }
+        make deps_value := node["get"]("depends_on")
+        if ((not isinstance(deps_value, list)) or any("(not isinstance(dep, str) for dep in deps_value)")) {
+            make _ := _fail("RPR-PLAN-0003", text(path) ++ ".depends_on", "expected identifier array")
+        }
+        make deps := tuple(deps_value)
+        if ((len(deps) != len(set(deps))) or (node_id in deps)) {
+            make _ := _fail("RPR-PLAN-0003", text(path) ++ ".depends_on", "duplicate or self dependency")
+        }
+        make effects := _string_set(node["get"]("effects"), text(path) ++ ".effects", _EFFECTS, "RPR-PLAN-0004")
+        if (not effects["issubset"](declared)) {
+            make _ := _fail("RPR-PLAN-0004", text(path) ++ ".effects", "node effect was not declared by the plan")
+        }
+        if (root["deterministic"] and effects["intersection"](_NONDETERMINISTIC_EFFECTS)) {
+            make _ := _fail("RPR-PLAN-0008", text(path) ++ ".effects", "effect is not allowed in deterministic v1")
+        }
+        make cost := _object(node["get"]("cost"), text(path) ++ ".cost", "RPR-PLAN-0005")
+        make _ := _only_keys(cost, text(path) ++ ".cost", ["steps", "memory_bytes"], "RPR-PLAN-0005")
+        make steps := _uint(cost["get"]("steps"), text(path) ++ ".cost.steps", 0, "RPR-PLAN-0005")
+        make memory := _uint(cost["get"]("memory_bytes"), text(path) ++ ".cost.memory_bytes", 0, "RPR-PLAN-0005")
+        change total_steps := (total_steps + steps)
+        change total_memory := (total_memory + memory)
+        if ((total_steps > ((2 ** 64) - 1)) or (total_memory > ((2 ** 64) - 1))) {
+            make _ := _fail("RPR-PLAN-0005", path, "budget sum overflow")
+        }
+        if (kind == "state_transition") {
+            make transition := _object(node["get"]("transition"), text(path) ++ ".transition", "RPR-PLAN-0006")
+            make _ := _only_keys(transition, text(path) ++ ".transition", ["from", "to", "guard"], "RPR-PLAN-0006")
+            make old_state := transition["get"]("from")
+            make new_state := transition["get"]("to")
+            make guard := transition["get"]("guard")
+            if ((not isinstance(old_state, str)) or (not old_state) or (len(old_state) > 64)) {
+                make _ := _fail("RPR-PLAN-0006", text(path) ++ ".transition.from", "invalid source state")
+            }
+            if ((not isinstance(new_state, str)) or (not new_state) or (len(new_state) > 64) or (old_state == new_state)) {
+                make _ := _fail("RPR-PLAN-0006", text(path) ++ ".transition.to", "invalid target state")
+            }
+            make _ := _string(guard, text(path) ++ ".transition.guard", _CONTRACT_ID, "RPR-PLAN-0006")
+        } else {
+            if ("transition" in node) {
+                make _ := _fail("RPR-PLAN-0006", text(path) ++ ".transition", "only state_transition nodes may carry transitions")
+            }
+        }
+        if (kind == "compatibility_check") {
+            make contract_ref := _string(node["get"]("contract_ref"), text(path) ++ ".contract_ref", _CONTRACT_ID, "RPR-PLAN-0007")
+            make accepted := node["get"]("accepted_versions")
+            if ((not isinstance(accepted, list)) or (not accepted)) {
+                make _ := _fail("RPR-PLAN-0007", text(path) ++ ".accepted_versions", "expected non-empty version array")
+            }
+            if (not (contract_ref in required_versions)) {
+                make _ := _fail("RPR-PLAN-0007", text(path) ++ ".contract_ref", "contract is not declared in compatibility.requires")
+            }
+            each _item in enumerate(accepted) {
+                if ((not isinstance(accepted_version, str)) or (_SEMVER["fullmatch"](accepted_version) == nothing)) {
+                    make _ := _fail("RPR-PLAN-0007", text(path) ++ ".accepted_versions[" ++ text(version_index) ++ "]", "expected SemVer triple")
+                }
+            }
+            if (len(accepted) != len(set(accepted))) {
+                make _ := _fail("RPR-PLAN-0007", text(path) ++ ".accepted_versions", "duplicate accepted version")
+            }
+            if (not (required_versions[contract_ref] in accepted)) {
+                make _ := _fail("RPR-PLAN-0007", text(path) ++ ".accepted_versions", "required version is not accepted")
+            }
+        }
+        # py-assign: nodes[node_id] = node
+        vary _tmp_assign := node
+        # py-assign: dependency_map[node_id] = deps
+        change _tmp_assign := deps
+    }
+    if ((total_steps > max_steps) or (total_memory > max_memory)) {
+        make _ := _fail("RPR-PLAN-0005", "$.budgets", "declared node costs exceed plan budget")
+    }
+    each _item in dependency_map["items"]() {
+        each dependency in deps {
+            if (not (dependency in nodes)) {
+                make _ := _fail("RPR-PLAN-0003", "$.nodes." ++ text(node_id) ++ ".depends_on", "unknown dependency: " ++ text(dependency))
+            }
+        }
+    }
+    make pending := "{node_id: len(deps) for node_id, deps in dependency_map.items()}"
+    make dependents := "{node_id: [] for node_id in nodes}"
+    each _item in dependency_map["items"]() {
+        each dependency in deps {
+            make _ := dependents[dependency]["append"](node_id)
+        }
+    }
+    make ready := sorted("(node_id for node_id, count in pending.items() if count == 0)")
+    make order := []
+    while ready {
+        make current := ready["pop"](0)
+        make _ := order["append"](current)
+        each dependent in sorted(dependents[current]) {
+            # py-aug: pending[dependent] -= 1
+            if (pending[dependent] == 0) {
+                make _ := ready["append"](dependent)
+                make _ := ready["sort"]()
+            }
+        }
+    }
+    if (len(order) != len(nodes)) {
+        make _ := _fail("RPR-PLAN-0003", "$.nodes", "dependency cycle detected")
+    }
+    yield tuple(order)
+}

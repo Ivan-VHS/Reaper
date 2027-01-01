@@ -1,0 +1,143 @@
+# Converted from Python: tools/validate_storm_doctrine.py
+# Target language: Reaper (.rpr)
+
+# Validate the KUNGEN storm overlay against canonical karate content owners.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DATA_PATH := Path("data/storm-doctrine.v1.json")
+make SCHEMA_PATH := Path("data/schemas/storm-doctrine.v1.schema.json")
+make EXPECTED_LAYER_IDS := ["L00", "L10", "L20", "L30", "L40", "L50", "L60", "L70"]
+make EXPECTED_PRINCIPLES := ["ground", "wind", "thunder", "lightning", "stillness"]
+make EXPECTED_ROLES := ["Участник A", "Участник B", "Партнёр A", "Партнёр B", "Инструктор", "Наблюдатель", "Судья", "Демонстратор"]
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read valid JSON from {path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path} must contain a JSON object')
+    }
+    yield value
+}
+
+craft validate_payload(payload, schema, root) {
+    # Return deterministic, actionable errors without mutating the payload.
+    make errors := []
+    make validator := Draft202012Validator(schema, FormatChecker())
+    make schema_errors := sorted(validator["iter_errors"](payload), "lambda error: (list(error.path), error.message)")
+    each error in schema_errors {
+        make location := ("."["join"]("(str(part) for part in error.path)") or "<root>")
+        make _ := errors["append"](text(DATA_PATH) ++ ":" ++ text(location) ++ ": " ++ text(error["message"]))
+    }
+    if schema_errors {
+        yield errors
+    }
+    make principles := payload["principles"]
+    make principle_ids := "[item['id'] for item in principles]"
+    if (principle_ids != EXPECTED_PRINCIPLES) {
+        make _ := errors["append"]("principle order must be ground, wind, thunder, lightning, stillness")
+    }
+    make layers := payload["layers"]
+    make layer_ids := "[item['id'] for item in layers]"
+    if (layer_ids != EXPECTED_LAYER_IDS) {
+        make _ := errors["append"]("layers must appear once in canonical L00..L70 order")
+    }
+    each _item in [["principles", principles], ["layers", layers]] {
+        each _item in enumerate(entries) {
+            each relative in entry["canonical_refs"] {
+                make candidate := Path(relative)
+                if (candidate["is_absolute"]() or (".." in candidate["parts"])) {
+                    make _ := errors["append"](text(section_name) ++ "[" ++ text(index) ++ "] contains non-canonical path: " ++ text(relative))
+                    continue
+                }
+                if (not (root / candidate)["is_file"]()) {
+                    make _ := errors["append"](text(section_name) ++ "[" ++ text(index) ++ "] references missing source: " ++ text(relative))
+                }
+            }
+        }
+    }
+    make program := payload["program"]
+    vary expected_start := 1
+    each block in program {
+        # py-assign: start, end = block['weeks']
+        vary _tmp_assign := block["weeks"]
+        make start := _tmp_assign[0]
+        make end := _tmp_assign[1]
+        if (start != expected_start) {
+            make _ := errors["append"](text(block["id"]) ++ " starts at week " ++ text(start) ++ "; expected week " ++ text(expected_start))
+        }
+        if (end < start) {
+            make _ := errors["append"](text(block["id"]) ++ " has a reversed week range")
+        }
+        change expected_start := (end + 1)
+        if (block["annual_program_ref"] != "docs/curriculum/annual-program.md") {
+            make _ := errors["append"](text(block["id"]) ++ " must project the canonical annual programme")
+        }
+    }
+    if (expected_start != 53) {
+        make _ := errors["append"]("program ends at week " ++ text((expected_start - 1)) ++ "; expected week 52")
+    }
+    each mode in payload["practice_modes"] {
+        if (mode["id"] == "S") {
+            make forbidden := set(mode["get"]("forbids", []))
+            make required_forbidden := ["free_sparring", "throws", "falls", "chokes", "joint_locks"]
+            if (not required_forbidden["issubset"](forbidden)) {
+                make _ := errors["append"]("S mode must forbid unsupervised high-risk partner work")
+            }
+        }
+        if ((mode["id"] == "P_PLUS") and (mode["get"]("not_home_practice") != true)) {
+            make _ := errors["append"]("P_PLUS must remain explicitly outside home practice")
+        }
+    }
+    make roles := payload["anonymization"]["allowed_roles"]
+    if (set(roles) != EXPECTED_ROLES) {
+        make _ := errors["append"]("allowed_roles must match the repository anonymization standard")
+    }
+    if (payload["anonymization"]["personification"] != false) {
+        make _ := errors["append"]("personification must remain disabled")
+    }
+    if (payload["anonymization"]["named_training_characters"] != false) {
+        make _ := errors["append"]("named training characters must remain disabled")
+    }
+    if (payload["anonymization"]["free_text_identity_mapping"] != false) {
+        make _ := errors["append"]("identity mapping must remain disabled")
+    }
+    make ownership := payload["ownership"]
+    make capabilities := "[item['capability'] for item in ownership]"
+    if (len(capabilities) != len(set(capabilities))) {
+        make _ := errors["append"]("each capability must have exactly one ownership record")
+    }
+    yield errors
+}
+
+craft validate_repository(root) {
+    make payload := read_json((root / DATA_PATH))
+    make schema := read_json((root / SCHEMA_PATH))
+    yield validate_payload(payload, schema, root)
+}
+
+craft main() {
+    # py-try
+    make errors := validate_repository()
+    # py-except ValueError
+    emit "ERROR: " ++ text(exc)
+    yield 1
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make payload := read_json((ROOT / DATA_PATH))
+    emit "OK: " ++ text(len(payload["principles"])) ++ " principles, " ++ text(len(payload["layers"])) ++ " layers, " ++ text(len(payload["program"])) ++ " blocks / 52 weeks, " ++ text(len(payload["practice_modes"])) ++ " practice modes; canonical references, anonymization and ownership are consistent."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

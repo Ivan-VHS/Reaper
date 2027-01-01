@@ -1,0 +1,46 @@
+# Reaper application layer for OPlague's static evidence workbench.
+# All evidence collection is delegated to bounded local inspectors.
+# No driver, DLL, archive payload, device or firmware mutation is permitted.
+import "device_inventory_governor.rpr" as governor
+import "workbench_shell.rpr" as workbench
+
+export craft inspection_report_valid(report) {
+    when kind(report) != "list" or size(report) != 6 { yield false }
+    when kind(report[0]) != "text" or kind(report[1]) != "text" or kind(report[2]) != "text" { yield false }
+    when kind(report[3]) != "number" or kind(report[4]) != "boolean" or kind(report[5]) != "boolean" { yield false }
+    when report[0] == "" or report[1] == "" or report[2] == "" { yield false }
+    when report[3] < 1 or report[3] > 10000 { yield false }
+    yield report[4] == true and report[5] == true
+}
+
+export craft inspection_report_decision(report) {
+    when not inspection_report_valid(report) { yield "deny-invalid-or-unproven-report" }
+    make route := workbench["action_decision"]("evidence", "inspect", true, "user_session")
+    when route != "dispatch-static-inspector" { yield route }
+    yield "admit-local-evidence-assembly"
+}
+
+export craft inspection_operation_decision(operation) {
+    yield workbench["forbidden_operation"](operation)
+}
+
+export craft local_export_decision(report) {
+    when not inspection_report_valid(report) { yield "deny-invalid-or-unproven-report" }
+    yield workbench["evidence_export_decision"](report[4], report[5], true)
+}
+
+
+# Retry support is restricted to read-only device inventory; driver mutations
+# remain behind the existing explicit approval and recovery preflight.
+export craft inventory_retry_advice(operation, status, attempt, max_attempts) {
+    yield governor["device_inventory_retry_disposition"](
+        operation, status, attempt, max_attempts
+    )
+}
+
+export craft evidence_governor_decision(identity_known, signature_known,
+                                         compatibility_known, recovery_known) {
+    yield governor["device_evidence_disposition"](
+        identity_known, signature_known, compatibility_known, recovery_known
+    )
+}

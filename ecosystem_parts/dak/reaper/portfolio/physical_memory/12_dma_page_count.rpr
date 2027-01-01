@@ -1,0 +1,17 @@
+# DAK / physical_memory / dma_page_count
+# Pure Reaper reference contract for experimental kernel, memory, driver and MORA host-shell reference contracts.
+# Accepted integer range: 0..65536. Host adapters must supply verified values.
+export craft validate_dma_page_count(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 65536 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_dma_page_count(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_dma_page_count(65536) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_dma_page_count(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_dma_page_count(65537) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_dma_page_count("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_dma_page_count(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "DAK_PHYSICAL_MEMORY_DMA_PAGE_COUNT:PASS"

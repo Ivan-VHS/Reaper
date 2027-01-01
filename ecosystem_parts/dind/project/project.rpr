@@ -1,0 +1,23 @@
+import "../core/limits.rpr" as limits
+import "scene.rpr" as scene
+
+# Project: [schema, id, title, fps_num, fps_den, width, height, scenes].
+export craft project_valid(project) {
+    when kind(project) != "list" or size(project) != 8 { yield false }
+    when project[0] != "dind.project.v1" { yield false }
+    when kind(project[1]) != "text" or size(trim(project[1])) == 0 { yield false }
+    when kind(project[2]) != "text" or size(trim(project[2])) == 0 { yield false }
+    when not limits.integer_in_range(project[3], 1, limits.max_fps() * 1000) { yield false }
+    when not limits.integer_in_range(project[4], 1, 1000) { yield false }
+    when not limits.integer_in_range(project[5], 16, limits.max_project_width()) { yield false }
+    when not limits.integer_in_range(project[6], 16, limits.max_project_height()) { yield false }
+    when kind(project[7]) != "list" { yield false }
+    each item in project[7] {
+        when not scene.scene_valid(item) { yield false }
+    }
+    yield true
+}
+
+export craft project_create(id, title, fps_num, fps_den, width, height) {
+    yield ["dind.project.v1", id, title, fps_num, fps_den, width, height, []]
+}

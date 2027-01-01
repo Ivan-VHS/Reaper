@@ -1,0 +1,185 @@
+# Converted from Lua: integrated/Reaper/reaper_scripts/clife/CLife_Snapshot_Project.lua
+# Target language: Reaper (.rpr)
+
+# @description CLife: Save a verified snapshot of the active REAPER project
+# @version 1.0
+# @author Ivan-VHS
+# @about Saves the current .RPP file into .clife/snapshots with a manifest.
+# CLife REAPER helper: bounded RPP-only copies with an Adler-32 corruption check.
+craft fail(message) {
+  # lua: reaper.ShowMessageBox(message, "CLife", 0)
+}
+
+craft paths() {
+  # lua: local _, project_file = reaper.EnumProjects(-1, "")
+  # lua: if not project_file or project_file == "" then
+    yield nothing, nothing, nothing, "Save the current REAPER project before using CLife."
+  }
+  vary separator := package.config:sub(1, 1)
+  vary directory := project_file:match("^(.*)[/\\][^/\\]+$")
+  vary filename := project_file:match("([^/\\]+)$")
+  # lua: if not directory or not filename or not filename:lower():match("%.rpp$") then
+    yield nothing, nothing, nothing, "CLife supports saved .RPP project files only."
+  }
+  yield project_file, directory, filename, nothing, separator
+}
+
+craft ensure_snapshot_dir(directory, separator) {
+  vary folder := directory .. separator .. ".clife" .. separator .. "snapshots"
+  vary ok := reaper.RecursiveCreateDirectory(folder, 0)
+  # lua: if type(ok) ~= "number" or ok <= 0 then return nil, "Could not create the CLife snapshot directory: " .. folder end
+  yield folder, nothing
+}
+
+craft copy_and_fingerprint(source_path, destination_path) {
+  # lua: local input, err = io.open(source_path, "rb")
+  # lua: if not input then return nil, nil, "Cannot read source project: " .. tostring(err) end
+  # lua: local output
+  # lua: if destination_path then
+    # lua: output, err = io.open(destination_path, "wb")
+    # lua: if not output then input:close(); return nil, nil, "Cannot create output file: " .. tostring(err) end
+  }
+  # lua: local a, b, bytes = 1, 0, 0
+  # lua: local ok, message = pcall(function()
+    # lua: while true do
+      vary chunk := input:read(1024 * 1024)
+      # lua: if not chunk then break end
+      # lua: bytes = bytes + #chunk
+      # lua: if bytes > 268435456 then error("RPP snapshot exceeds the 256 MiB safety limit") end
+      # lua: for i = 1, #chunk do
+        # lua: a = (a + chunk:byte(i)) % 65521
+        # lua: b = (b + a) % 65521
+      }
+      # lua: if output then
+        # lua: local written, write_error = output:write(chunk)
+        # lua: if not written then error(write_error or "write failed") end
+      }
+    }
+  # lua: end)
+  # lua: input:close()
+  # lua: if output then
+    # lua: local closed, close_error = output:close()
+    # lua: if not closed and ok then ok, message = false, close_error end
+  }
+  # lua: if not ok then
+    # lua: if destination_path then os.remove(destination_path) end
+    yield nothing, nothing, "File operation failed: " .. tostring(message)
+  }
+  yield bytes, string.format("%08x", b * 65536 + a), nothing
+}
+
+craft write_manifest(path, filename, bytes, checksum) {
+  # lua: local file, err = io.open(path .. ".tmp", "wb")
+  # lua: if not file then return false, tostring(err) end
+  vary content := table.concat({
+    # lua: "schema=clife.reaper.v1",
+    # lua: "snapshot_file=" .. filename,
+    # lua: "size_bytes=" .. tostring(bytes),
+    # lua: "adler32=" .. checksum,
+    # lua: "created_utc=" .. os.date("!%Y-%m-%dT%H:%M:%SZ"),
+    # lua: ""
+  # lua: }, "\n")
+  # lua: local ok, write_error = file:write(content)
+  # lua: local closed, close_error = file:close()
+  # lua: if not ok or not closed then
+    # lua: os.remove(path .. ".tmp")
+    yield false, tostring(write_error or close_error)
+  }
+  # lua: local renamed, rename_error = os.rename(path .. ".tmp", path)
+  # lua: if not renamed then os.remove(path .. ".tmp"); return false, tostring(rename_error) end
+  yield true
+}
+
+craft read_manifest(path) {
+  vary file := io.open(path, "rb")
+  # lua: if not file then return nil, "Snapshot manifest is missing." end
+  vary content := file:read("*a") or ""
+  # lua: file:close()
+  # lua: if #content > 4096 then return nil, "Snapshot manifest is unexpectedly large." end
+  vary fields := {}
+  # lua: for key, value in content:gmatch("([%w_]+)=([^\r\n]*)") do fields[key] = value end
+  # lua: if fields.schema ~= "clife.reaper.v1" then return nil, "Unsupported or invalid CLife manifest." end
+  # lua: if not fields.snapshot_file or fields.snapshot_file:find("[/\\]") or fields.snapshot_file:find("..", 1, true) then
+    yield nothing, "Manifest contains an unsafe snapshot filename."
+  }
+  # lua: if not fields.size_bytes or not fields.size_bytes:match("^%d+$") then
+    yield nothing, "Manifest contains an invalid file size."
+  }
+  # lua: if not fields.adler32 or not fields.adler32:match("^%x%x%x%x%x%x%x%x$") then
+    yield nothing, "Manifest contains an invalid checksum."
+  }
+  yield fields, nothing
+}
+
+craft find_latest(folder) {
+  vary latest := nothing
+  vary index := 0
+  # lua: while true do
+    vary filename := reaper.EnumerateFiles(folder, index)
+    # lua: if not filename then break end
+    # lua: if filename:lower():match("%.rpp$") then
+      vary manifest_path := folder .. package.config:sub(1, 1) .. filename .. ".manifest"
+      vary fields := read_manifest(manifest_path)
+      # lua: if fields and fields.snapshot_file == filename and (not latest or filename > latest.filename) then
+        # lua: latest = { filename = filename, manifest_path = manifest_path, fields = fields }
+      }
+    }
+    # lua: index = index + 1
+  }
+  # lua: if not latest then return nil, "No valid CLife project snapshot was found." end
+  yield latest, nothing
+}
+
+craft verify_snapshot(folder, entry) {
+  vary snapshot_path := folder .. package.config:sub(1, 1) .. entry.filename
+  # lua: local bytes, checksum, err = copy_and_fingerprint(snapshot_path, nil)
+  # lua: if err then return nil, err end
+  # lua: if tostring(bytes) ~= entry.fields.size_bytes or checksum:lower() ~= entry.fields.adler32:lower() then
+    yield nothing, "Snapshot verification failed: size or checksum mismatch."
+  }
+  yield { path = snapshot_path, bytes = bytes, checksum = checksum }, nothing
+}
+
+# lua: local project_file, directory, filename, path_error, separator = paths()
+# lua: if path_error then fail(path_error); return end
+
+# Saving is explicit and occurs before the snapshot is made.
+# lua: reaper.Main_SaveProject(0)
+vary input := io.open(project_file, "rb")
+# lua: if not input then fail("The project file is not available after Save. Save the project and retry."); return end
+# lua: input:close()
+
+# lua: local folder, folder_error = ensure_snapshot_dir(directory, separator)
+# lua: if not folder then fail(folder_error); return end
+
+vary stamp := os.date("!%Y%m%dT%H%M%S") .. string.format("%03d", math.floor((os.clock() % 1) * 1000)) .. "Z"
+vary snapshot_name := stamp .. "_" .. filename
+vary snapshot_path := folder .. separator .. snapshot_name
+vary existing := io.open(snapshot_path, "rb")
+# lua: if existing then existing:close(); fail("A snapshot with this timestamp already exists; retry the action."); return end
+vary temp_path := snapshot_path .. ".tmp"
+# lua: local bytes, checksum, copy_error = copy_and_fingerprint(project_file, temp_path)
+# lua: if copy_error then fail(copy_error); return end
+
+# lua: local copied_bytes, copied_checksum, verify_error = copy_and_fingerprint(temp_path, nil)
+# lua: if verify_error or copied_bytes ~= bytes or copied_checksum ~= checksum then
+  # lua: os.remove(temp_path)
+  # lua: fail(verify_error or "Temporary snapshot did not pass integrity verification.")
+  yield nothing
+}
+
+# lua: local renamed, rename_error = os.rename(temp_path, snapshot_path)
+# lua: if not renamed then os.remove(temp_path); fail("Could not finalize snapshot: " .. tostring(rename_error)); return end
+# lua: local manifest_ok, manifest_error = write_manifest(snapshot_path .. ".manifest", snapshot_name, bytes, checksum)
+# lua: if not manifest_ok then
+  # lua: os.remove(snapshot_path)
+  # lua: fail("Snapshot manifest could not be written: " .. tostring(manifest_error))
+  yield nothing
+}
+
+# lua: reaper.ShowMessageBox(
+  # lua: "CLife snapshot created and verified.\n\nFile: " .. snapshot_name ..
+  # lua: "\nBytes: " .. tostring(bytes) .. "\nAdler-32: " .. checksum ..
+  # lua: "\n\nThis snapshot contains the .RPP project file only; referenced media is not copied.",
+  # lua: "CLife — Savepoint", 0
+# lua: )

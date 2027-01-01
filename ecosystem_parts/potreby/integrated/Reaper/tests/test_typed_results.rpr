@@ -1,0 +1,45 @@
+# Converted from Python: integrated/Reaper/tests/test_typed_results.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter, OptionValue, ResultValue
+# class TypedResultRuntimeTests(unittest.TestCase)
+craft TypedResultRuntimeTests__run_source(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    yield output
+}
+
+craft TypedResultRuntimeTests__test_result_composition_preserves_first_failure(self) {
+    make output := self["run_source"]("\ncraft double(value) {\n    yield value * 2\n}\ncraft annotate(message) {\n    yield \"parse-error: \" ++ message\n}\nmake good := map_ok(ok(21), double)\nmake bad := map_err(err(\"missing\"), annotate)\nmake combined := zip3_ok(ok(1), err(\"first\"), err(\"second\"))\nemit result_is_ok(good)\nemit result_value(good)\nemit result_is_err(bad)\nemit result_error(bad)\nemit result_error(combined)\n")
+    make _ := self["assertEqual"](output, ["true", "42", "true", "parse-error: missing", "first"])
+}
+
+craft TypedResultRuntimeTests__test_result_unwrap_rejects_the_wrong_variant(self) {
+    make output := self["run_source"]("\nemit result_is_err(err(\"no\"))\nemit result_is_ok(ok(1))\n")
+    make _ := self["assertEqual"](output, ["true", "true"])
+    # py-with: self.assertRaisesRegex(Exception, 'cannot unwrap Err')
+    make _ := self["run_source"]("emit result_value(err(\"no\"))")
+}
+
+craft TypedResultRuntimeTests__test_option_values_have_explicit_presence(self) {
+    make output := self["run_source"]("\nmake available := some(\"ready\")\nmake missing := none()\nemit option_is_some(available)\nemit option_is_none(missing)\nemit option_value(available)\nemit option_or(missing, \"fallback\")\n")
+    make _ := self["assertEqual"](output, ["true", "true", "ready", "fallback"])
+}
+
+craft TypedResultRuntimeTests__test_option_unwrap_rejects_none(self) {
+    # py-with: self.assertRaisesRegex(Exception, 'cannot unwrap None')
+    make _ := self["run_source"]("emit option_value(none())")
+}
+
+craft TypedResultRuntimeTests__test_public_values_are_immutable_tagged_records(self) {
+    make _ := self["assertEqual"](ResultValue["ok"](3)["is_ok"], true)
+    make _ := self["assertEqual"](ResultValue["err"]("failed")["error"], "failed")
+    make _ := self["assertEqual"](OptionValue["some"](4)["value"], 4)
+    make _ := self["assertEqual"](OptionValue["none"]()["is_some"], false)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

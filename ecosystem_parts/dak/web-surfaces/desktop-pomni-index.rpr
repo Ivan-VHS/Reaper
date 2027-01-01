@@ -1,0 +1,67 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.desktop-pomni-index", "Pomni · DuckOS", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.desktop.pomni.index.root", "", "window", "root", "Pomni · DuckOS", "", "visible", 0, "p.desktop.pomni.index.session"],
+            ["p.desktop.pomni.index.header", "p.desktop.pomni.index.root", "header", "topbar", "Pomni · DuckOS", "", "visible", 0, ""],
+            ["p.desktop.pomni.index.main", "p.desktop.pomni.index.root", "workspace_grid", "content", "Content area for Pomni · DuckOS", "", "visible", 0, ""],
+            ["p.desktop.pomni.index.heading.1", "p.desktop.pomni.index.main", "article", "primary", "Pomni / личное пространство", "", "visible", 0, ""],
+            ["p.desktop.pomni.index.heading.2", "p.desktop.pomni.index.main", "article", "secondary", "Новая задача", "", "visible", 0, ""],
+            ["p.desktop.pomni.index.heading.3", "p.desktop.pomni.index.main", "article", "secondary", "'+escape(x.title)+'", "", "visible", 0, ""],
+            ["p.desktop.pomni.index.control.1", "p.desktop.pomni.index.main", "button", "toolbar", "Экспорт JSON", "p.desktop.pomni.index.action.1", "visible", 1, ""],
+            ["p.desktop.pomni.index.control.2", "p.desktop.pomni.index.main", "button", "toolbar", "Импорт", "p.desktop.pomni.index.action.2", "visible", 2, ""],
+            ["p.desktop.pomni.index.control.3", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.3", "visible", 3, ""],
+            ["p.desktop.pomni.index.control.4", "p.desktop.pomni.index.main", "button", "toolbar", "Задачи", "p.desktop.pomni.index.action.4", "visible", 4, ""],
+            ["p.desktop.pomni.index.control.5", "p.desktop.pomni.index.main", "button", "toolbar", "Заметки", "p.desktop.pomni.index.action.5", "visible", 5, ""],
+            ["p.desktop.pomni.index.control.6", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.6", "visible", 6, ""],
+            ["p.desktop.pomni.index.control.7", "p.desktop.pomni.index.main", "button", "toolbar", "Все", "p.desktop.pomni.index.action.7", "visible", 7, ""],
+            ["p.desktop.pomni.index.control.8", "p.desktop.pomni.index.main", "button", "toolbar", "Активные", "p.desktop.pomni.index.action.8", "visible", 8, ""],
+            ["p.desktop.pomni.index.control.9", "p.desktop.pomni.index.main", "button", "toolbar", "Завершённые", "p.desktop.pomni.index.action.9", "visible", 9, ""],
+            ["p.desktop.pomni.index.control.10", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.10", "visible", 10, ""],
+            ["p.desktop.pomni.index.control.11", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.11", "visible", 11, ""],
+            ["p.desktop.pomni.index.control.12", "p.desktop.pomni.index.main", "textarea", "primary", "textarea", "p.desktop.pomni.index.action.12", "visible", 12, ""],
+            ["p.desktop.pomni.index.control.13", "p.desktop.pomni.index.main", "select", "toolbar", "Задача Заметка", "p.desktop.pomni.index.action.13", "visible", 13, ""],
+            ["p.desktop.pomni.index.control.14", "p.desktop.pomni.index.main", "select", "toolbar", "Обычный Низкий Высокий Критический", "p.desktop.pomni.index.action.14", "visible", 14, ""],
+            ["p.desktop.pomni.index.control.15", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.15", "visible", 15, ""],
+            ["p.desktop.pomni.index.control.16", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.16", "visible", 16, ""],
+            ["p.desktop.pomni.index.control.17", "p.desktop.pomni.index.main", "button", "toolbar", "Сохранить", "p.desktop.pomni.index.action.17", "visible", 17, ""],
+            ["p.desktop.pomni.index.control.18", "p.desktop.pomni.index.main", "button", "toolbar", "Очистить", "p.desktop.pomni.index.action.18", "visible", 18, ""],
+            ["p.desktop.pomni.index.control.19", "p.desktop.pomni.index.main", "text_input", "primary", "input", "p.desktop.pomni.index.action.19", "visible", 19, ""],
+            ["p.desktop.pomni.index.control.20", "p.desktop.pomni.index.main", "button", "toolbar", "Изменить", "p.desktop.pomni.index.action.20", "visible", 20, ""],
+            ["p.desktop.pomni.index.control.21", "p.desktop.pomni.index.main", "button", "toolbar", "Удалить", "p.desktop.pomni.index.action.21", "visible", 21, ""]
+        ],
+        [
+            ["p.desktop.pomni.index.action.1", "export", "filesystem.write", true, "", "p.desktop.pomni.index.control.1"],
+            ["p.desktop.pomni.index.action.2", "import", "filesystem.read", true, "", "p.desktop.pomni.index.control.2"],
+            ["p.desktop.pomni.index.action.3", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.3"],
+            ["p.desktop.pomni.index.action.4", "command", "ui.write", false, "", "p.desktop.pomni.index.control.4"],
+            ["p.desktop.pomni.index.action.5", "command", "ui.write", false, "", "p.desktop.pomni.index.control.5"],
+            ["p.desktop.pomni.index.action.6", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.6"],
+            ["p.desktop.pomni.index.action.7", "command", "ui.write", false, "", "p.desktop.pomni.index.control.7"],
+            ["p.desktop.pomni.index.action.8", "command", "ui.write", false, "", "p.desktop.pomni.index.control.8"],
+            ["p.desktop.pomni.index.action.9", "command", "ui.write", false, "", "p.desktop.pomni.index.control.9"],
+            ["p.desktop.pomni.index.action.10", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.10"],
+            ["p.desktop.pomni.index.action.11", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.11"],
+            ["p.desktop.pomni.index.action.12", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.12"],
+            ["p.desktop.pomni.index.action.13", "select", "ui.write", false, "", "p.desktop.pomni.index.control.13"],
+            ["p.desktop.pomni.index.action.14", "select", "ui.write", false, "", "p.desktop.pomni.index.control.14"],
+            ["p.desktop.pomni.index.action.15", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.15"],
+            ["p.desktop.pomni.index.action.16", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.16"],
+            ["p.desktop.pomni.index.action.17", "save", "filesystem.write", true, "", "p.desktop.pomni.index.control.17"],
+            ["p.desktop.pomni.index.action.18", "reset", "ui.write", true, "", "p.desktop.pomni.index.control.18"],
+            ["p.desktop.pomni.index.action.19", "adjust", "ui.write", false, "", "p.desktop.pomni.index.control.19"],
+            ["p.desktop.pomni.index.action.20", "command", "ui.write", false, "", "p.desktop.pomni.index.control.20"],
+            ["p.desktop.pomni.index.action.21", "reset", "ui.write", true, "", "p.desktop.pomni.index.control.21"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "desktop/pomni/index.html", "e3c496a58e025b0da456f99d3e27fabff65ad54a", "Pomni · DuckOS"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

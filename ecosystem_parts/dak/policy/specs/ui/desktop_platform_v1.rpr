@@ -1,0 +1,77 @@
+# DAK desktop platform policy.
+# Reuses DAK's canonical shell, session, window-manager and native-bridge contracts.
+# This module adds cross-platform profile and admission policy; it is not a second WM.
+
+import "./cross_platform_contract_v1.rpr" as common
+import "./window_manager.rpr" as windows
+import "./shell_policy.rpr" as shell
+import "./session.rpr" as sessions
+import "./native_bridge.rpr" as bridge
+
+export craft desktop_profile_valid(profile) {
+    when size(profile) != 9 { yield false }
+    when profile[0] != "dak.desktop.profile.v1" { yield false }
+    when not shell["workspace_id_valid"](profile[1]) { yield false }
+    when not shell["density_profile_valid"](profile[2]) { yield false }
+    when not common["ui_theme_valid"](profile[3]) { yield false }
+    when profile[4] < 750 or profile[4] > 3000 { yield false }
+    when profile[5] < 1 or profile[5] > 16 { yield false }
+    when not common["ui_motion_valid"](profile[6]) { yield false }
+    when profile[7] < 1 or profile[7] > 64 { yield false }
+    when profile[8] < 1048576 or profile[8] > 268435456 { yield false }
+    yield true
+}
+
+export craft desktop_session_admit(profile, session) {
+    when not desktop_profile_valid(profile) { yield ["ERR", "desktop profile is invalid"] }
+    when not sessions["descriptor_valid"](session) { yield ["ERR", "DAK session descriptor is invalid"] }
+    when session[2] != "active" or session[6] == true {
+        yield ["ERR", "desktop session is not active or is locked"]
+    }
+    when session[4] < profile[5] or session[3] >= profile[5] {
+        yield ["ERR", "profile workspace range is incompatible with the active session"]
+    }
+    yield ["OK", "admit-policy-only"]
+}
+
+export craft desktop_window_admit(window, bounds, caller_pid, active_modal_id, sender_is_system) {
+    when not windows["descriptor_valid"](window) { yield ["ERR", "DAK window descriptor is invalid"] }
+    when caller_pid < 1 or kind(sender_is_system) != "boolean" {
+        yield ["ERR", "caller identity evidence is invalid"]
+    }
+    when sender_is_system != true and caller_pid != window[1] {
+        yield ["ERR", "window owner mismatch"]
+    }
+    when not windows["geometry_within_bounds"](window, bounds) {
+        yield ["ERR", "window geometry is outside the output"]
+    }
+    make focus := windows["focus_decision"](window, active_modal_id, sender_is_system)
+    when focus != "allow-policy-only" { yield ["ERR", focus] }
+    yield ["OK", "focus-policy-only"]
+}
+
+export craft desktop_surface_admit(surface, window, max_bytes) {
+    when not windows["descriptor_valid"](window) { yield ["ERR", "DAK window descriptor is invalid"] }
+    when not common["ui_surface_valid"](surface, max_bytes) {
+        yield ["ERR", "surface descriptor or memory budget is invalid"]
+    }
+    when surface[2] != window[1] { yield ["ERR", "surface owner does not match window owner"] }
+    yield ["OK", true]
+}
+
+export craft desktop_event_admit(event, previous_sequence, caller_pid, sender_is_system, granted_capabilities) {
+    when not bridge["event_valid"](event) { yield ["ERR", "native bridge event is invalid"] }
+    when caller_pid < 1 or event[3] != caller_pid {
+        yield ["ERR", "event sender identity mismatch"]
+    }
+    when not bridge["next_sequence"](previous_sequence, event[1]) {
+        yield ["ERR", "event sequence is stale or out of order"]
+    }
+    make route := bridge["route_decision"](event, sender_is_system, granted_capabilities)
+    when route == "deny-invalid-event" or route == "deny-invalid-authority-evidence" or
+        route == "deny-system-origin" or route == "deny-capability" or
+        route == "deny-unsupported-event" {
+        yield ["ERR", route]
+    }
+    yield ["OK", route, event[1]]
+}

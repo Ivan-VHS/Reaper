@@ -1,0 +1,88 @@
+# Converted from Python: integrated/Reaper/tests/test_code_wellbeing.py
+# Target language: Reaper (.rpr)
+
+# Tests for the read-only codebase wellbeing inventory.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.code_wellbeing import CodeWellbeingError, load_charter, scan_project
+# class CodeWellbeingTests(unittest.TestCase)
+craft CodeWellbeingTests__test_empty_project_reports_missing_evidence_without_score(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make report := scan_project(directory)
+    make _ := self["assertEqual"](report["inventory"]["total_files"], 0)
+    make _ := self["assertNotIn"]("score", report)
+    make _ := self["assertTrue"](report["scan"]["read_only"])
+}
+
+craft CodeWellbeingTests__test_inventory_detects_source_tests_readme_and_workflow(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "src")["mkdir"]()
+    make _ := (root / "tests")["mkdir"]()
+    make _ := ((root / ".github") / "workflows")["mkdir"](true)
+    make _ := (root / "README.md")["write_text"]("# Demo", "utf-8")
+    make _ := ((root / "src") / "main.py")["write_text"]("# TODO: review\nprint('ok')\n", "utf-8")
+    make _ := ((root / "tests") / "test_main.py")["write_text"]("def test_ok(): pass\n", "utf-8")
+    make _ := (((root / ".github") / "workflows") / "ci.yml")["write_text"]("name: CI\n", "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertEqual"](report["inventory"]["source_files"], 2)
+    make _ := self["assertEqual"](report["inventory"]["test_files"], 1)
+    make _ := self["assertEqual"](report["inventory"]["readme_files"], 1)
+    make _ := self["assertEqual"](report["inventory"]["ci_workflow_files"], 1)
+    make _ := self["assertEqual"](report["inventory"]["maintenance_markers"]["TODO"], 1)
+}
+
+craft CodeWellbeingTests__test_ignored_build_and_vendor_trees_are_not_scanned(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    each folder in ["build", "vendor", "node_modules", ".git"] {
+        make _ := (root / folder)["mkdir"]()
+        make _ := ((root / folder) / "generated.py")["write_text"]("pass\n", "utf-8")
+    }
+    make report := scan_project(root)
+    make _ := self["assertEqual"](report["inventory"]["total_files"], 0)
+}
+
+craft CodeWellbeingTests__test_missing_or_invalid_root_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(CodeWellbeingError)
+    make _ := scan_project((Path(directory) / "missing"))
+}
+
+craft CodeWellbeingTests__test_charter_is_explicitly_engineering_only(self) {
+    make concept := load_charter()["concept"]
+    make _ := self["assertTrue"](concept["is_engineering_metaphor"])
+    make _ := self["assertFalse"](concept["clinical_equivalence"])
+}
+
+craft CodeWellbeingTests__test_maintenance_markers_are_not_defects(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "main.py")["write_text"]("# FIXME: context needed\n", "utf-8")
+    make report := scan_project(root)
+    make finding := next("(x for x in report['signals'] if x['id'] == 'maintainability-review-cues')")
+    make _ := self["assertIn"]("not automatic defects", finding["note"])
+    make _ := self["assertEqual"](report["inventory"]["maintenance_markers"]["FIXME"], 1)
+}
+
+craft CodeWellbeingTests__test_large_source_file_is_reported_as_partial_scan(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "large.py")["write_text"](("x" * ((1024 * 1024) + 16)), "utf-8")
+    make report := scan_project(root)
+    make _ := self["assertTrue"](report["scan"]["source_text_scan_truncated"])
+    make _ := self["assertLessEqual"](report["inventory"]["source_bytes_scanned"], ((32 * 1024) * 1024))
+}
+
+craft CodeWellbeingTests__test_json_report_is_serializable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make report := scan_project(directory)
+    make _ := self["assertIsInstance"](json["dumps"](report), str)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

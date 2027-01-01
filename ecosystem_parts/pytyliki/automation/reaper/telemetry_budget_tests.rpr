@@ -1,0 +1,31 @@
+# Reaper-native regression suite for bounded Pytyliki telemetry.
+import "telemetry_budget.rpr" as budget
+
+assert(budget["loss_basis_points"](1, 4) == 2500, "sample loss ratio must be deterministic")
+assert(budget["loss_basis_points"](0, 8) == 0, "no loss must be zero")
+assert(budget["loss_basis_points"](1, 0) == -1, "empty observation must fail closed")
+assert(budget["loss_basis_points"](5, 4) == -1, "invalid loss count must fail")
+
+assert(budget["queue_pressure_basis_points"](2, 8) == 2500, "queue pressure must be normalized")
+assert(budget["queue_pressure_basis_points"](8, 8) == 10000, "full queue must report saturation")
+assert(budget["queue_pressure_basis_points"](12, 8) == 10000, "overfull queue must remain saturated")
+assert(budget["queue_pressure_basis_points"](0, 0) == -1, "zero capacity must fail")
+assert(budget["buffer_pressure_basis_points"](1, 4) == 2500, "buffer pressure uses shared ratio semantics")
+
+assert(budget["native_diagnostic_permitted"](true, true, true, true, false, 14, 60), "consented anonymous diagnostics may pass")
+assert(not budget["native_diagnostic_permitted"](false, true, true, true, false, 14, 60), "missing consent must deny diagnostics")
+assert(not budget["native_diagnostic_permitted"](true, true, true, true, true, 14, 60), "opt-out must deny diagnostics")
+assert(not budget["native_diagnostic_permitted"](true, true, false, true, false, 14, 60), "unredacted diagnostics must fail")
+assert(not budget["native_diagnostic_permitted"](true, true, true, true, false, 61, 60), "retention must be bounded")
+
+assert(budget["bounded_sample_permitted"](128, 1024, 4, 16), "bounded sample must pass")
+assert(not budget["bounded_sample_permitted"](1025, 1024, 4, 16), "sample byte ceiling must hold")
+assert(not budget["bounded_sample_permitted"](128, 1024, 17, 16), "sample count ceiling must hold")
+
+assert(budget["native_health_gate"](120, 200, 8000, 9000, true), "healthy telemetry window must pass")
+assert(not budget["native_health_gate"](250, 200, 8000, 9000, true), "loss regression must fail the health gate")
+assert(not budget["native_health_gate"](120, 200, 9100, 9000, true), "queue saturation must fail the health gate")
+assert(not budget["native_health_gate"](120, 200, 8000, 9000, false), "invalid diagnostic evidence must fail")
+assert(not budget["native_health_gate"](120, 10001, 8000, 9000, true), "invalid loss budget must fail")
+
+emit "PYTYLIKI_TELEMETRY_BUDGET_V1:PASS"

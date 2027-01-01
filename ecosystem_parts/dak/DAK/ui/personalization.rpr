@@ -1,0 +1,183 @@
+# Duck Mora personalization policy v1.
+# Reaper validates user-owned profiles and produces bounded adapter decisions.
+# It does not write display settings, install fonts, decode wallpapers or run effects.
+#
+# Theme tuple:
+# [schema, profile_id, mode, palette, density, material, corner_radius,
+#  display_scale_percent, motion, taskbar_position, dock_enabled,
+#  icon_pack, cursor_theme, sound_scheme].
+#
+# Font tuple:
+# [schema, family_id, format, weight, size_px, tracking, hinting, smoothing,
+#  fallback_families, unicode_coverage, install_scope, sha256].
+#
+# Wallpaper tuple:
+# [schema, wallpaper_id, mode, source_scope, path_parts, format, fit,
+#  monitor_layout, schedule, motion, parallax_percent, sha256].
+
+import "DAK/compat/game_launch_policy.rpr" as paths
+import "DAK/ui/theme.rpr" as base_theme
+
+export make PERSONALIZATION_THEME_SCHEMA := "duck.personalization.theme.v1"
+export make PERSONALIZATION_FONT_SCHEMA := "duck.personalization.font.v1"
+export make PERSONALIZATION_WALLPAPER_SCHEMA := "duck.personalization.wallpaper.v1"
+
+craft one_of(value, choices) {
+    yield contains(choices, value)
+}
+
+craft integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+craft text_list_valid(values, maximum_count, maximum_text) {
+    when kind(values) != "list" or size(values) == 0 or size(values) > maximum_count { yield false }
+    each value in values {
+        when not paths["text_valid"](value, maximum_text) { yield false }
+    }
+    yield true
+}
+
+export craft theme_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 14 { yield false }
+    when profile[0] != PERSONALIZATION_THEME_SCHEMA { yield false }
+    when not paths["text_valid"](profile[1], 96) { yield false }
+    when not base_theme["theme_mode_valid"](profile[2]) { yield false }
+    when profile[3] != "duck-noir-yellow" { yield false }
+    when not one_of(profile[4], ["comfortable", "standard", "compact"]) { yield false }
+    when not one_of(profile[5], ["none", "acrylic", "mica", "frosted-glass"]) { yield false }
+    when not integer_in_range(profile[6], 0, 24) { yield false }
+    when not integer_in_range(profile[7], 100, 300) or profile[7] % 25 != 0 { yield false }
+    when not one_of(profile[8], ["normal", "reduced", "off"]) { yield false }
+    when not one_of(profile[9], ["bottom", "left", "top", "hidden"]) { yield false }
+    when kind(profile[10]) != "boolean" { yield false }
+    when not paths["text_valid"](profile[11], 96) or not paths["text_valid"](profile[12], 96) or not paths["text_valid"](profile[13], 96) { yield false }
+    yield true
+}
+
+export craft theme_color_token(mode, role) {
+    when not base_theme["theme_mode_valid"](mode) or not base_theme["role_valid"](role) { yield "" }
+    when role == "accent" or role == "navigation" { yield "#FFD700" }
+    when role == "focus" { yield "#FFE6A3" }
+    when role == "on-accent" { yield "#050505" }
+    when mode == "light" {
+        when role == "canvas" or role == "page" or role == "text-primary" { 
+            when role == "text-primary" { yield "#050505" }
+            yield "#FFFFFF"
+        }
+        when role == "shell" { yield "#F5F5F5" }
+        when role == "surface" { yield "#FFFFFF" }
+        when role == "elevated" { yield "#F0F0F0" }
+        when role == "border" { yield "#A3A3A3" }
+        when role == "text-secondary" { yield "#343434" }
+    }
+    when role == "canvas" or role == "page" { yield "#050505" }
+    when role == "shell" { yield "#070707" }
+    when role == "surface" { yield "#101010" }
+    when role == "elevated" { yield "#171717" }
+    when role == "border" { yield "#343434" }
+    when role == "text-primary" { yield "#FFFFFF" }
+    when role == "text-secondary" { yield "#D8D8D8" }
+    yield ""
+}
+
+export craft theme_commit_decision(profile, granted_capabilities, user_approved, settings_service_ready, material_adapter_ready) {
+    when not theme_profile_valid(profile) { yield ["deny", "invalid-theme-profile"] }
+    when kind(granted_capabilities) != "list" or not contains(granted_capabilities, "settings.write") {
+        yield ["deny", "settings-write-capability-required"]
+    }
+    when user_approved != true { yield ["preview-only", "explicit-user-approval-required"] }
+    when settings_service_ready != true { yield ["deny", "settings-service-unavailable"] }
+    when profile[5] != "none" and material_adapter_ready != true {
+        yield ["dispatch-settings-adapter-required", "opaque-material-fallback", profile[1]]
+    }
+    yield ["dispatch-settings-adapter-required", "theme-profile", profile[1]]
+}
+
+export craft font_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 12 { yield false }
+    when profile[0] != PERSONALIZATION_FONT_SCHEMA { yield false }
+    when not paths["text_valid"](profile[1], 128) { yield false }
+    when not one_of(profile[2], ["ttf", "otf", "ttc", "woff", "woff2"]) { yield false }
+    when not integer_in_range(profile[3], 100, 900) or profile[3] % 100 != 0 { yield false }
+    when kind(profile[4]) != "number" or profile[4] < 8 or profile[4] > 96 { yield false }
+    when kind(profile[5]) != "number" or profile[5] < -2 or profile[5] > 8 { yield false }
+    when not one_of(profile[6], ["default", "none", "slight", "medium", "full"]) { yield false }
+    when not one_of(profile[7], ["grayscale", "subpixel", "cleartype-compatible", "aliased"]) { yield false }
+    when kind(profile[8]) != "list" or size(profile[8]) > 16 { yield false }
+    each family in profile[8] {
+        when not paths["text_valid"](family, 128) { yield false }
+    }
+    when not text_list_valid(profile[9], 16, 48) { yield false }
+    each coverage in profile[9] {
+        when not one_of(coverage, ["latin", "cyrillic", "cjk", "emoji", "symbols", "arabic"]) { yield false }
+    }
+    when not one_of(profile[10], ["user-fonts", "system-fonts", "web-assets"]) { yield false }
+    when kind(profile[11]) != "text" or size(profile[11]) != 64 { yield false }
+    when (profile[2] == "woff" or profile[2] == "woff2") and profile[10] != "web-assets" { yield false }
+    when profile[10] == "web-assets" and profile[2] != "woff" and profile[2] != "woff2" { yield false }
+    yield true
+}
+
+export craft font_install_decision(profile, digest_verified, user_approved, font_service_ready, granted_capabilities) {
+    when not font_profile_valid(profile) { yield ["deny", "invalid-font-profile"] }
+    when digest_verified != true { yield ["deny", "font-digest-not-verified"] }
+    when profile[10] == "web-assets" { yield ["web-font-only", "not-a-system-font"] }
+    when profile[10] == "system-fonts" { yield ["deny", "system-font-install-requires-privileged-broker"] }
+    when kind(granted_capabilities) != "list" or not contains(granted_capabilities, "font.install.user") {
+        yield ["deny", "user-font-install-capability-required"]
+    }
+    when user_approved != true { yield ["approval-required", "font-install-confirmation"] }
+    when font_service_ready != true { yield ["deny", "font-service-unavailable"] }
+    yield ["dispatch-font-service-adapter-required", profile[1], profile[2]]
+}
+
+export craft font_cache_decision(action, font_service_ready, user_approved) {
+    when action != "inspect" and action != "rebuild-user-cache" { yield ["deny", "unsupported-font-cache-action"] }
+    when action == "inspect" { yield ["inspect-policy-only", "font-cache-adapter-required"] }
+    when user_approved != true { yield ["approval-required", "font-cache-rebuild"] }
+    when font_service_ready != true { yield ["deny", "font-service-unavailable"] }
+    yield ["dispatch-font-service-adapter-required", "rebuild-user-cache"]
+}
+
+export craft wallpaper_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 12 { yield false }
+    when profile[0] != PERSONALIZATION_WALLPAPER_SCHEMA { yield false }
+    when not paths["text_valid"](profile[1], 96) { yield false }
+    when not one_of(profile[2], ["static", "slideshow", "daypart", "dynamic", "animated", "live", "parallax"]) { yield false }
+    when not one_of(profile[3], ["system-wallpapers", "user-wallpapers"]) { yield false }
+    when not paths["path_parts_valid"](profile[4], false) or size(profile[4]) > 32 { yield false }
+    when not one_of(profile[5], ["png", "jpg", "jpeg", "webp", "avif", "svg", "mp4"]) { yield false }
+    when not one_of(profile[6], ["fill", "contain", "tile", "stretch", "center"]) { yield false }
+    when not one_of(profile[7], ["per-monitor", "span", "mirror"]) { yield false }
+    when not one_of(profile[8], ["none", "hourly", "daily", "time-of-day"]) { yield false }
+    when not one_of(profile[9], ["off", "subtle", "full"]) { yield false }
+    when not integer_in_range(profile[10], 0, 100) { yield false }
+    when kind(profile[11]) != "text" or size(profile[11]) != 64 { yield false }
+    when profile[2] == "static" and profile[8] != "none" { yield false }
+    when profile[2] != "static" and profile[8] == "none" and profile[2] != "live" and profile[2] != "animated" and profile[2] != "parallax" and profile[2] != "dynamic" { yield false }
+    yield true
+}
+
+export craft wallpaper_apply_decision(profile, digest_verified, user_approved, wallpaper_service_ready, reduced_motion) {
+    when not wallpaper_profile_valid(profile) { yield ["deny", "invalid-wallpaper-profile"] }
+    when digest_verified != true { yield ["deny", "wallpaper-digest-not-verified"] }
+    when user_approved != true { yield ["preview-only", "explicit-wallpaper-approval-required"] }
+    when reduced_motion == true and (profile[2] == "animated" or profile[2] == "live" or profile[2] == "dynamic" or profile[2] == "parallax") {
+        yield ["dispatch-wallpaper-adapter-required", "degraded-static", profile[1]]
+    }
+    when wallpaper_service_ready != true { yield ["deny", "wallpaper-service-unavailable"] }
+    yield ["dispatch-wallpaper-adapter-required", profile[2], profile[1]]
+}
+
+export craft personalization_bundle_valid(theme_profile, font_profile, wallpaper_profile) {
+    yield theme_profile_valid(theme_profile) and font_profile_valid(font_profile) and wallpaper_profile_valid(wallpaper_profile)
+}
+
+export craft profile_export_decision(bundle_valid, user_approved, destination_scope) {
+    when bundle_valid != true { yield ["deny", "invalid-personalization-bundle"] }
+    when destination_scope != "local-user-profile" { yield ["deny", "unsupported-profile-destination"] }
+    when user_approved != true { yield ["approval-required", "profile-export-confirmation"] }
+    yield ["dispatch-profile-store-adapter-required", "local-user-profile"]
+}

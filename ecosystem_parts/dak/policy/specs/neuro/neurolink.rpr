@@ -1,0 +1,273 @@
+# DAK NeuroLink v1 — Reaper policy for user-space neural work admission.
+# Policy only: native DAK admission and service providers revalidate every request.
+# No model loading, inference, GPU dispatch or kernel system call is performed here.
+
+export make DAK_NEUROLINK_SCHEMA := "dak.neurolink-request.v1"
+export make DAK_NEUROLINK_MAX_BATCH := 16
+export make DAK_NEUROLINK_MAX_DEADLINE_MS := 600000
+export make DAK_NEUROLINK_MAX_MEMORY_MIB := 65536
+export make DAK_NEUROLINK_MAX_ELEMENTS := 1048576
+export make DAK_NEUROLINK_MAX_EPOCHS := 1000
+
+export craft provider_contract() {
+    yield {
+        "schema": "dak.neuro-runtime.v1",
+        "service_id": "dak.neurolink.v1",
+        "execution_layer": "user_space",
+        "native_primitives": "native/reaper/src/neuro_runtime.c",
+        "native_admission": "native/reaper/src/neuro_job.c",
+        "native_tensor_dispatch": "native/reaper/src/neurolink_host.c",
+        "tensor_host_abi": "dak.neurolink-host.v1",
+        "tensor_request_schema": "dak.neurolink-tensor-request.v1",
+        "model_runtime": "separate_trusted_provider",
+        "kernel_dependency": false,
+        "kernel_gpu_execution_claim": false,
+        "default_privacy": "local_only",
+        "default_external_transfer": false,
+        "capability_enforcement": "trusted_native_service_and_kernel_broker"
+    }
+}
+
+craft _nl_text(value, maximum) {
+    yield kind(value) == "text" and size(trim(value)) > 0 and size(value) <= maximum
+}
+
+craft _nl_digest(value) {
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft validate_request(request) {
+    when request["schema"] != DAK_NEUROLINK_SCHEMA {
+        yield ["ERR", "DAK-NL-0001", "Unsupported NeuroLink request schema."]
+    }
+    when not _nl_text(request["request_id"], 96) or
+         not _nl_text(request["model_id"], 128) or
+         not _nl_digest(request["model_sha256"]) or
+         not _nl_digest(request["input_sha256"]) {
+        yield ["ERR", "DAK-NL-0002", "Request identity and model/input digests are required."]
+    }
+    when not contains(["infer", "train"], request["operation"]) {
+        yield ["ERR", "DAK-NL-0003", "NeuroLink operation must be infer or train."]
+    }
+    when request["privacy_mode"] != "local_only" and request["privacy_mode"] != "remote_allowed" {
+        yield ["ERR", "DAK-NL-0004", "Invalid privacy mode."]
+    }
+    when request["privacy_mode"] != "local_only" or request["external_transfer"] {
+        yield ["ERR", "DAK-NL-0005", "DAK NeuroLink v1 admits local-only requests; remote adapters require a later reviewed contract."]
+    }
+    when kind(request["batch_size"]) != "number" or request["batch_size"] < 1 or
+         request["batch_size"] > DAK_NEUROLINK_MAX_BATCH {
+        yield ["ERR", "DAK-NL-0006", "Batch size is outside the NeuroLink v1 limit."]
+    }
+    when kind(request["deadline_ms"]) != "number" or request["deadline_ms"] < 100 or
+         request["deadline_ms"] > DAK_NEUROLINK_MAX_DEADLINE_MS or
+         kind(request["memory_mib"]) != "number" or request["memory_mib"] < 1 or
+         request["memory_mib"] > DAK_NEUROLINK_MAX_MEMORY_MIB {
+        yield ["ERR", "DAK-NL-0007", "Deadline or memory budget is outside the NeuroLink v1 limit."]
+    }
+    when kind(request["shape"]) != "list" or size(request["shape"]) < 1 or size(request["shape"]) > 8 {
+        yield ["ERR", "DAK-NL-0008", "Tensor shape must have one to eight dimensions."]
+    }
+    vary elements := 1
+    each dimension in request["shape"] {
+        when kind(dimension) != "number" or dimension < 1 or dimension % 1 != 0 {
+            yield ["ERR", "DAK-NL-0009", "Tensor dimensions must be positive integers."]
+        }
+        change elements := elements * dimension
+        when elements > DAK_NEUROLINK_MAX_ELEMENTS {
+            yield ["ERR", "DAK-NL-0010", "Tensor element budget exceeded."]
+        }
+    }
+    when elements * request["batch_size"] > DAK_NEUROLINK_MAX_ELEMENTS {
+        yield ["ERR", "DAK-NL-0011", "Batch tensor element budget exceeded."]
+    }
+    when request["operation"] == "train" {
+        when not _nl_digest(request["dataset_sha256"]) or
+             not _nl_digest(request["train_split_sha256"]) or
+             not _nl_digest(request["validation_split_sha256"]) or
+             not _nl_digest(request["test_split_sha256"]) or
+             request["train_split_sha256"] == request["validation_split_sha256"] or
+             request["train_split_sha256"] == request["test_split_sha256"] or
+             request["validation_split_sha256"] == request["test_split_sha256"] {
+            yield ["ERR", "DAK-NL-0014", "Training requires distinct, digest-identified data splits."]
+        }
+        when not request["operator_approved"] or not request["consent_verified"] or
+             not request["rights_verified"] or not request["provenance_verified"] or
+             not request["train_validation_test_distinct"] or not request["test_held_out"] {
+            yield ["ERR", "DAK-NL-0012", "Training lacks approval, consent, provenance, rights or isolated evaluation splits."]
+        }
+        when kind(request["epochs"]) != "number" or request["epochs"] < 1 or
+             request["epochs"] > DAK_NEUROLINK_MAX_EPOCHS {
+            yield ["ERR", "DAK-NL-0013", "Training epoch budget is invalid."]
+        }
+    }
+    yield ["OK", {
+        "request_id": request["request_id"],
+        "service_id": "dak.neurolink.v1",
+        "operation": request["operation"],
+        "elements": elements * request["batch_size"],
+        "execution": "HOST_ACTION_REQUIRED",
+        "kernel_dependency": false,
+        "required_capabilities": ["compute.tensor", "mem.region"],
+        "gpu_capability_required_only_for_verified_gpu_backend": true,
+        "external_transfer": false
+    }]
+}
+
+export craft prepare_host_action(request, capability_evidence) {
+    make validation := validate_request(request)
+    when validation[0] != "OK" { yield validation }
+    when kind(capability_evidence["compute_tensor"]) != "boolean" or
+         kind(capability_evidence["memory_region"]) != "boolean" or
+         not capability_evidence["compute_tensor"] or not capability_evidence["memory_region"] {
+        yield ["ERR", "DAK-NL-0020", "CPU tensor and memory-region capabilities are not admitted."]
+    }
+    vary backend := "cpu"
+    vary required := ["compute.tensor", "mem.region"]
+    when request["backend"] == "gpu" or request["backend"] == "auto" {
+        when capability_evidence["gpu_profile"] == "verified" and
+             capability_evidence["device_accelerator"] and
+             capability_evidence["device_dma"] and
+             capability_evidence["gpu_budget_reserved"] {
+            change backend := "gpu"
+            change required := ["compute.tensor", "mem.region", "device.accelerator", "device.dma"]
+        } otherwise {
+            when request["backend"] == "gpu" and not request["allow_cpu_fallback"] {
+                yield ["ERR", "DAK-NL-0021", "GPU/NPU dispatch requires a verified profile, accelerator and DMA capabilities, and a reserved memory budget."]
+            }
+            change backend := "cpu"
+        }
+    }
+    when request["backend"] != "cpu" and request["backend"] != "gpu" and request["backend"] != "auto" {
+        yield ["ERR", "DAK-NL-0022", "Unknown NeuroLink backend preference."]
+    }
+    yield ["HOST_ACTION_REQUIRED", {
+        "schema": "dak.neurolink-host-action.v1",
+        "action": "neuro.submit",
+        "request_id": request["request_id"],
+        "model_id": request["model_id"],
+        "model_sha256": request["model_sha256"],
+        "input_sha256": request["input_sha256"],
+        "operation": request["operation"],
+        "backend": backend,
+        "shape": request["shape"],
+        "batch_size": request["batch_size"],
+        "deadline_ms": request["deadline_ms"],
+        "memory_mib": request["memory_mib"],
+        "required_capabilities": required,
+        "requires_user_approval": true,
+        "external_transfer": false,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "native_abi": "dak.neuro-job.v1",
+        "result_contract": "dak.neurolink-result.v1"
+    }]
+}
+
+
+# Direct native tensor primitive path shared with DIND.
+# The trusted host resolves opaque buffer refs, then populates the native ABI
+# with broker-backed capabilities and the trusted runtime artifact identity.
+export make DAK_NEUROLINK_TENSOR_SCHEMA := "dak.neurolink-tensor-request.v1"
+export make DAK_NEUROLINK_TENSOR_OPERATIONS := [
+    "matmul_f32", "softmax_f32", "layer_norm_f32",
+    "attention_f32", "conv1d_valid_f32", "max_pool1d_f32"
+]
+
+export craft validate_tensor_request(request) {
+    when request["schema"] != DAK_NEUROLINK_TENSOR_SCHEMA {
+        yield ["ERR", "DAK-NL-TENSOR-0001", "Unsupported native tensor request schema."]
+    }
+    when not _nl_text(request["request_id"], 96) or
+         not _nl_text(request["output_ref"], 512) or
+         not _nl_digest(request["input_sha256"]) {
+        yield ["ERR", "DAK-NL-TENSOR-0002", "Tensor request identity, input digest or output reference is invalid."]
+    }
+    when not contains(DAK_NEUROLINK_TENSOR_OPERATIONS, request["operation"]) {
+        yield ["ERR", "DAK-NL-TENSOR-0003", "Unsupported native tensor operation."]
+    }
+    when kind(request["input_refs"]) != "list" or
+         kind(request["output_shape"]) != "list" or
+         size(request["output_shape"]) < 1 or size(request["output_shape"]) > 8 {
+        yield ["ERR", "DAK-NL-TENSOR-0004", "Tensor references or output shape are invalid."]
+    }
+    vary required_inputs := 1
+    when request["operation"] == "matmul_f32" or request["operation"] == "conv1d_valid_f32" {
+        change required_inputs := 2
+    }
+    when request["operation"] == "attention_f32" {
+        change required_inputs := 3
+    }
+    when size(request["input_refs"]) != required_inputs {
+        yield ["ERR", "DAK-NL-TENSOR-0005", "Input reference count does not match the native operation."]
+    }
+    each reference in request["input_refs"] {
+        when not _nl_text(reference, 512) {
+            yield ["ERR", "DAK-NL-TENSOR-0006", "Input references must be bounded opaque handles."]
+        }
+    }
+    vary output_elements := 1
+    each dimension in request["output_shape"] {
+        when kind(dimension) != "number" or dimension < 1 or dimension % 1 != 0 {
+            yield ["ERR", "DAK-NL-TENSOR-0007", "Output shape dimensions must be positive integers."]
+        }
+        change output_elements := output_elements * dimension
+        when output_elements > DAK_NEUROLINK_MAX_ELEMENTS {
+            yield ["ERR", "DAK-NL-TENSOR-0008", "Output exceeds the native tensor element budget."]
+        }
+    }
+    when kind(request["aggregate_elements"]) != "number" or
+         request["aggregate_elements"] < output_elements or
+         request["aggregate_elements"] > DAK_NEUROLINK_MAX_ELEMENTS or
+         request["aggregate_elements"] % 1 != 0 {
+        yield ["ERR", "DAK-NL-TENSOR-0009", "Aggregate tensor elements must bound all input and output buffers."]
+    }
+    when kind(request["deadline_ms"]) != "number" or request["deadline_ms"] < 100 or
+         request["deadline_ms"] > DAK_NEUROLINK_MAX_DEADLINE_MS or
+         kind(request["memory_mib"]) != "number" or request["memory_mib"] < 1 or
+         request["memory_mib"] > DAK_NEUROLINK_MAX_MEMORY_MIB {
+        yield ["ERR", "DAK-NL-TENSOR-0010", "Tensor deadline or memory budget is invalid."]
+    }
+    when request["privacy_mode"] != "local_only" {
+        yield ["ERR", "DAK-NL-TENSOR-0011", "Native tensor primitive dispatch is local-only."]
+    }
+    yield ["OK", {
+        "request_id": request["request_id"],
+        "operation": request["operation"],
+        "output_elements": output_elements,
+        "aggregate_elements": request["aggregate_elements"],
+        "required_capabilities": ["compute.tensor", "mem.region"]
+    }]
+}
+
+export craft prepare_tensor_host_action(request, capability_evidence) {
+    make validation := validate_tensor_request(request)
+    when validation[0] != "OK" { yield validation }
+    when kind(capability_evidence["compute_tensor"]) != "boolean" or
+         kind(capability_evidence["memory_region"]) != "boolean" or
+         not capability_evidence["compute_tensor"] or not capability_evidence["memory_region"] {
+        yield ["ERR", "DAK-NL-TENSOR-0020", "Native tensor and memory-region capabilities are not admitted."]
+    }
+    yield ["HOST_ACTION_REQUIRED", {
+        "schema": "dak.neurolink-tensor-host-action.v1",
+        "action": "neuro.tensor_op",
+        "request_id": request["request_id"],
+        "provider_id": "dak.neuro.runtime.v1",
+        "operation": request["operation"],
+        "input_refs": request["input_refs"],
+        "input_sha256": request["input_sha256"],
+        "output_ref": request["output_ref"],
+        "output_shape": request["output_shape"],
+        "aggregate_elements": request["aggregate_elements"],
+        "deadline_ms": request["deadline_ms"],
+        "memory_mib": request["memory_mib"],
+        "privacy_mode": "local_only",
+        "required_capabilities": ["compute.tensor", "mem.region"],
+        "requires_user_approval": true,
+        "execution_status": "HOST_ACTION_REQUIRED",
+        "native_abi": "dak.neurolink-host.v1",
+        "admission_abi": "dak.neuro-job.v1",
+        "tensor_abi": "dak.neuro-runtime.v1",
+        "result_contract": "dak.neurolink-tensor-result.v1"
+    }]
+}
+

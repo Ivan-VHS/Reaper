@@ -1,0 +1,54 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_report_export.py
+# Target language: Reaper (.rpr)
+
+# Tests for portable OPlague report exports.
+# py-import: import csv
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.report_export import anonymize_report, render_report, render_report_csv, render_report_json, render_report_markdown
+# class ReportExportTests(unittest.TestCase)
+craft ReportExportTests__setUp(self) {
+    # py-assign: self.report = {'schema': 'oplage.inspection-bundle.v1', 'packages': [{'file_name': 'sample.zip', 'sha256': 'a' * 64, 'pnp_id': 'USB\\VID_1234&PID_5678', 'hardware_ids': ['PCI\\VEN_1234&DEV_5678'], 'path': 'C:/Users/Alice/Downloads/sample.zip', 'inf_metadata': {'provider': 'Example'}}], 'totals': {'packages': 1, 'reported_bytes': 512}}
+    vary _tmp_assign := {"schema": "oplage.inspection-bundle.v1", "packages": [{"file_name": "sample.zip", "sha256": ("a" * 64), "pnp_id": "USB\\VID_1234&PID_5678", "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "path": "C:/Users/Alice/Downloads/sample.zip", "inf_metadata": {"provider": "Example"}}], "totals": {"packages": 1, "reported_bytes": 512}}
+}
+
+craft ReportExportTests__test_json_round_trip_is_stable(self) {
+    make rendered := render_report_json(self["report"])
+    make _ := self["assertEqual"](rendered, render_report_json(self["report"]))
+    make _ := self["assertEqual"](json["loads"](rendered), self["report"])
+}
+
+craft ReportExportTests__test_csv_contains_one_row_per_package(self) {
+    make rendered := render_report_csv(self["report"])
+    make rows := list(csv["DictReader"](io["StringIO"](rendered)))
+    make _ := self["assertEqual"](len(rows), 1)
+    make _ := self["assertEqual"](rows[0]["file_name"], "sample.zip")
+    make _ := self["assertEqual"](rows[0]["inf_metadata"], "{\"provider\": \"Example\"}")
+}
+
+craft ReportExportTests__test_markdown_explains_evidence_limits(self) {
+    make rendered := render_report_markdown(self["report"])
+    make _ := self["assertIn"]("not a driver-installation recommendation", rendered)
+    make _ := self["assertIn"]("sample.zip", rendered)
+    make _ := self["assertIn"]("publisher trust", rendered)
+}
+
+craft ReportExportTests__test_anonymization_is_stable_and_does_not_mutate_input(self) {
+    make private := anonymize_report(self["report"])
+    make _ := self["assertEqual"](private["packages"][0]["pnp_id"], anonymize_report(self["report"])["packages"][0]["pnp_id"])
+    make _ := self["assertNotIn"]("VID_1234", private["packages"][0]["pnp_id"])
+    make _ := self["assertNotIn"]("VEN_1234", private["packages"][0]["hardware_ids"][0])
+    make _ := self["assertEqual"](private["packages"][0]["path"], "<redacted>")
+    make _ := self["assertEqual"](self["report"]["packages"][0]["pnp_id"], "USB\\VID_1234&PID_5678")
+    make _ := self["assertEqual"](private["packages"][0]["sha256"], self["report"]["packages"][0]["sha256"])
+}
+
+craft ReportExportTests__test_unknown_format_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := render_report(self["report"], "pdf")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

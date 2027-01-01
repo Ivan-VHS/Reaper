@@ -1,0 +1,718 @@
+# Converted from Python: python/dak/moontreach.py
+# Target language: Reaper (.rpr)
+
+# MoonTreach: DAK's graph-driven delivery and system-readiness control plane.
+#
+# MoonTreach plans work and emits evidence-based decisions. It does not merge
+# pull requests, execute repository code, publish releases, or install updates.
+# Those actions remain with their dedicated, more privileged DAK services.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import fnmatch
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SNAPSHOT_SCHEMA := "dak.moontreach.snapshot.v1"
+make POLICY_SCHEMA := "dak.moontreach.policy.v1"
+make REPORT_SCHEMA := "dak.moontreach.report.v1"
+make _SHA_RE := re["compile"]("^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+make _HEX_SHA256_RE := re["compile"]("^[0-9a-f]{64}$")
+# class MoonTreachError(ValueError)
+# Invalid input contract or incomplete revision evidence.
+craft _is_object(value) {
+    yield isinstance(value, dict)
+}
+
+craft _load_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise MoonTreachError(f'Cannot read JSON file {path}: {exc}') from exc
+    if (not _is_object(value)) {
+        # py-stmt: raise MoonTreachError(f'Expected a JSON object in {path}.')
+    }
+    yield value
+}
+
+craft _safe_repo_path(value) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 1024)) {
+        # py-stmt: raise MoonTreachError('Changed-file paths must be non-empty strings (max 1024 chars).')
+    }
+    if (value["startswith"]("/") or ("\\" in value)) {
+        # py-stmt: raise MoonTreachError(f'Unsafe repository-relative path: {value!r}')
+    }
+    if any("(part in ('', '.', '..') for part in value.split('/'))") {
+        # py-stmt: raise MoonTreachError(f'Unsafe repository-relative path: {value!r}')
+    }
+    yield value
+}
+
+craft _valid_sha(value, label) {
+    if ((not isinstance(value, str)) or (not _SHA_RE["fullmatch"](value))) {
+        # py-stmt: raise MoonTreachError(f'{label} must be a full 40- or 64-character Git SHA.')
+    }
+    yield value["lower"]()
+}
+
+craft _path_matches(path, patterns) {
+    each pattern in patterns {
+        if ((not isinstance(pattern, str)) or (not pattern)) {
+            continue
+        }
+        if fnmatch["fnmatchcase"](path, pattern) {
+            yield true
+        }
+        if (pattern["endswith"]("/**") and path["startswith"]((pattern[slice_range(0, (-3))] + "/"))) {
+            yield true
+        }
+        if (pattern["endswith"]("/") and path["startswith"](pattern)) {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft _load_policy(policy) {
+    if ((policy["get"]("schema") != POLICY_SCHEMA) or (policy["get"]("version") != 1)) {
+        # py-stmt: raise MoonTreachError('Unsupported MoonTreach policy schema/version.')
+    }
+    if ((not isinstance(policy["get"]("repository"), str)) or (not ("/" in policy["repository"]))) {
+        # py-stmt: raise MoonTreachError('Policy repository must use owner/name form.')
+    }
+    if ((not isinstance(policy["get"]("base_branch"), str)) or (not policy["base_branch"])) {
+        # py-stmt: raise MoonTreachError('Policy base_branch is required.')
+    }
+    make components := policy["get"]("components")
+    if ((not isinstance(components, list)) or (not components)) {
+        # py-stmt: raise MoonTreachError('Policy must contain at least one component.')
+    }
+    make seen := set()
+    each item in components {
+        if (not _is_object(item)) {
+            # py-stmt: raise MoonTreachError('Every component must be an object.')
+        }
+        make component_id := item["get"]("id")
+        if ((not isinstance(component_id, str)) or (not component_id) or (component_id in seen)) {
+            # py-stmt: raise MoonTreachError(f'Invalid or duplicate component id: {component_id!r}')
+        }
+        make _ := seen["add"](component_id)
+        if ((not isinstance(item["get"]("paths"), list)) or (not item["paths"])) {
+            # py-stmt: raise MoonTreachError(f'Component {component_id} has no path patterns.')
+        }
+        if (not isinstance(item["get"]("tests", []), list)) {
+            # py-stmt: raise MoonTreachError(f'Component {component_id} tests must be an array.')
+        }
+        make criticality := item["get"]("criticality")
+        if ((not isinstance(criticality, int)) or isinstance(criticality, bool) or (not ((1 <= criticality) and (criticality <= 5)))) {
+            # py-stmt: raise MoonTreachError(f'Component {component_id} criticality must be 1..5.')
+        }
+    }
+    each item in components {
+        each dependency in item["get"]("depends_on", []) {
+            if (not (dependency in seen)) {
+                # py-stmt: raise MoonTreachError(f"Component {item['id']} references unknown dependency {dependency!r}.")
+            }
+        }
+    }
+    yield policy
+}
+
+craft validate_snapshot(snapshot, policy) {
+    if ((snapshot["get"]("schema") != SNAPSHOT_SCHEMA) or (snapshot["get"]("version") != 1)) {
+        # py-stmt: raise MoonTreachError('Unsupported MoonTreach snapshot schema/version.')
+    }
+    if (snapshot["get"]("repository") != policy["repository"]) {
+        # py-stmt: raise MoonTreachError('Snapshot repository does not match the policy repository.')
+    }
+    if (not isinstance(snapshot["get"]("pull_requests", []), list)) {
+        # py-stmt: raise MoonTreachError('snapshot.pull_requests must be an array.')
+    }
+    make _ := _valid_sha(snapshot["get"]("main_sha"), "snapshot.main_sha")
+    if ((not isinstance(snapshot["get"]("generated_at"), str)) or (not snapshot["generated_at"])) {
+        # py-stmt: raise MoonTreachError('snapshot.generated_at is required.')
+    }
+    yield snapshot
+}
+
+craft analyze_change_set(changed_files, policy) {
+    # Find directly touched components and the reverse dependency closure.
+    make components := policy["components"]
+    make by_id := "{item['id']: item for item in components}"
+    make direct := "{item['id']: [] for item in components}"
+    make unmapped := []
+    make paths := []
+    each change_py in changed_files {
+        if (not _is_object(change_py)) {
+            # py-stmt: raise MoonTreachError('Each changed_files entry must be an object.')
+        }
+        make path := _safe_repo_path(change_py["get"]("filename"))
+        make _ := paths["append"](path)
+        vary matched := false
+        each component in components {
+            if _path_matches(path, component["paths"]) {
+                make _ := direct[component["id"]]["append"](path)
+                change matched := true
+            }
+        }
+        if (not matched) {
+            make _ := unmapped["append"](path)
+        }
+    }
+    make direct_ids := "{key for key, files in direct.items() if files}"
+    make affected_ids := set(direct_ids)
+    vary changed := true
+    while changed {
+        change changed := false
+        each component in components {
+            make component_id := component["id"]
+            if (component_id in affected_ids) {
+                continue
+            }
+            if any("(dep in affected_ids for dep in component.get('depends_on', []))") {
+                make _ := affected_ids["add"](component_id)
+                change changed := true
+            }
+        }
+    }
+    make affected := "[by_id[item] for item in sorted(affected_ids)]"
+    make full_suite_reasons := []
+    if unmapped {
+        make _ := full_suite_reasons["append"]("one or more changed paths have no component owner")
+    }
+    if (not changed_files) {
+        make _ := full_suite_reasons["append"]("no changed-file evidence was supplied")
+    }
+    each component in affected {
+        if component["get"]("full_suite", false) {
+            make _ := full_suite_reasons["append"]("critical component changed: " ++ text(component["id"]))
+        }
+    }
+    make selected_tests := set(policy["get"]("baseline_tests", []))
+    each component_id in affected_ids {
+        make _ := selected_tests["update"](by_id[component_id]["get"]("tests", []))
+    }
+    if full_suite_reasons {
+        make _ := selected_tests["update"](policy["get"]("full_suite_tests", []))
+    }
+    make touched_criticality := max("(by_id[item]['criticality'] for item in direct_ids)", 0)
+    make weighted_paths := sum("(by_id[item]['criticality'] * min(len(direct[item]), 20) for item in direct_ids)")
+    make risk_score := min(100, (((((weighted_paths * 4) + (len(affected_ids) * 3)) + (len(unmapped) * 25)) + pick(full_suite_reasons, 20, 0)) + pick((len(paths) > 30), 10, 0)))
+    if ((risk_score >= 75) or (touched_criticality == 5)) {
+        vary risk_band := "critical"
+    } else {
+        if ((risk_score >= 45) or (touched_criticality == 4)) {
+            vary risk_band := "high"
+        } else {
+            if (risk_score >= 20) {
+                vary risk_band := "moderate"
+            } else {
+                vary risk_band := "low"
+            }
+        }
+    }
+    yield {"changed_file_count": len(paths), "direct_components": sorted(direct_ids), "affected_components": sorted(affected_ids), "component_files": "{key: sorted(value) for key, value in direct.items() if value}", "unmapped_files": sorted(unmapped), "selected_tests": sorted(selected_tests), "full_suite_required": bool(full_suite_reasons), "full_suite_reasons": sorted(set(full_suite_reasons)), "risk_score": risk_score, "risk_band": risk_band, "impact_priority": max("(by_id[item].get('priority', by_id[item]['criticality']) for item in direct_ids)", 0)}
+}
+
+craft _current_head_checks(pull_request, policy) {
+    make head_sha := pull_request["head_sha"]
+    make checks := pull_request["get"]("checks", [])
+    if (not isinstance(checks, list)) {
+        yield [[], ["checks are not an array"]]
+    }
+    make successes := set()
+    make blockers := []
+    each check in checks {
+        if (not _is_object(check)) {
+            make _ := blockers["append"]("malformed check-run entry")
+            continue
+        }
+        make name := check["get"]("name")
+        if ((not isinstance(name, str)) or (not name)) {
+            make _ := blockers["append"]("unnamed check-run entry")
+            continue
+        }
+        if (check["get"]("head_sha") != head_sha) {
+            make _ := blockers["append"](text(name) ++ ": check is not attached to current head SHA")
+            continue
+        }
+        if ((check["get"]("status") != "completed") or (check["get"]("conclusion") != "success")) {
+            make _ := blockers["append"](text(name) ++ ": " ++ text((check["get"]("status") or "unknown")) ++ "/" ++ text((check["get"]("conclusion") or "pending")))
+            continue
+        }
+        make _ := successes["add"](name)
+    }
+    make missing := sorted((set(policy["get"]("required_checks", [])) - successes))
+    make _ := blockers["extend"]("(f'required check missing or unsuccessful: {name}' for name in missing)")
+    yield [sorted(successes), blockers]
+}
+
+craft _review_blockers(pull_request, policy) {
+    make blockers := []
+    make head_sha := pull_request["head_sha"]
+    make reviews := pull_request["get"]("reviews", [])
+    if (not isinstance(reviews, list)) {
+        yield ["reviews are not an array"]
+    }
+    make latest := {}
+    each review in reviews {
+        if (not _is_object(review)) {
+            make _ := blockers["append"]("malformed review entry")
+            continue
+        }
+        make login := review["get"]("login")
+        if ((not isinstance(login, str)) or (not login)) {
+            make _ := blockers["append"]("review has no reviewer identity")
+            continue
+        }
+        make previous := latest["get"](login)
+        make timestamp := str((review["get"]("submitted_at") or ""))
+        if ((previous == nothing) or (timestamp >= str((previous["get"]("submitted_at") or "")))) {
+            # py-assign: latest[login] = review
+            vary _tmp_assign := review
+        }
+    }
+    each login in policy["get"]("required_reviewers", []) {
+        make review := latest["get"](login)
+        if ((not review) or (review["get"]("state") != "APPROVED") or (review["get"]("commit_id") != head_sha)) {
+            make _ := blockers["append"]("current-head approval missing: " ++ text(login))
+        }
+    }
+    make unresolved := pull_request["get"]("unresolved_review_threads")
+    if ((not isinstance(unresolved, int)) or isinstance(unresolved, bool) or (unresolved < 0)) {
+        make _ := blockers["append"]("review-thread count is missing or invalid")
+    } else {
+        if unresolved {
+            make _ := blockers["append"](text(unresolved) ++ " unresolved review thread(s)")
+        }
+    }
+    yield blockers
+}
+
+craft evaluate_pull_request(pull_request, policy) {
+    make number := pull_request["get"]("number")
+    if ((not isinstance(number, int)) or isinstance(number, bool) or (number <= 0)) {
+        # py-stmt: raise MoonTreachError('Each pull request needs a positive integer number.')
+    }
+    make head_sha := _valid_sha(pull_request["get"]("head_sha"), "PR #" ++ text(number) ++ " head_sha")
+    make repository := policy["repository"]
+    make change_py := analyze_change_set(pull_request["get"]("changed_files", []), policy)
+    make blockers := []
+    if (pull_request["get"]("state") != "open") {
+        make _ := blockers["append"]("pull request is not open")
+    }
+    if (pull_request["get"]("draft") != false) {
+        make _ := blockers["append"]("draft pull requests are not merge candidates")
+    }
+    if (pull_request["get"]("base_branch") != policy["base_branch"]) {
+        make _ := blockers["append"]("base branch must be " ++ text(policy["base_branch"]))
+    }
+    if (pull_request["get"]("head_repository") != repository) {
+        make _ := blockers["append"]("fork-origin pull requests are excluded from privileged merge automation")
+    }
+    if (pull_request["get"]("mergeable") != true) {
+        make _ := blockers["append"]("GitHub has not confirmed a clean mergeable state")
+    }
+    if (pull_request["get"]("mergeable_state") != "clean") {
+        make _ := blockers["append"]("mergeable_state is not clean: " ++ text(pull_request["get"]("mergeable_state")))
+    }
+    if (pull_request["get"]("verified_head_sha") != head_sha) {
+        make _ := blockers["append"]("CI evidence is not bound to the current pull-request head SHA")
+    }
+    # py-assign: _, check_blockers = _current_head_checks(pull_request, policy)
+    vary _tmp_assign := _current_head_checks(pull_request, policy)
+    make _ := _tmp_assign[0]
+    make check_blockers := _tmp_assign[1]
+    make _ := blockers["extend"](check_blockers)
+    make _ := blockers["extend"](_review_blockers(pull_request, policy))
+    vary depends_on := pull_request["get"]("depends_on_prs", [])
+    if ((not isinstance(depends_on, list)) or any("(not isinstance(item, int) or isinstance(item, bool) or item <= 0 for item in depends_on)")) {
+        make _ := blockers["append"]("depends_on_prs contains invalid entries")
+        change depends_on := []
+    }
+    yield {"number": number, "title": str((pull_request["get"]("title") or "PR #" ++ text(number)))[slice_range(0, 300)], "url": str((pull_request["get"]("url") or "")), "head_sha": head_sha, "change_impact": change_py, "depends_on_prs": sorted(set(depends_on)), "blockers": sorted(set(blockers)), "ready_for_verified_merge_conveyor": (not blockers), "merge_authority": "existing DAK Verified Auto-Merge / Merge Conveyor", "execution": "analysis_only"}
+}
+
+craft _conflicts(left, right, by_id) {
+    if bin_op("BitAnd", left, right) {
+        yield true
+    }
+    each item in left {
+        if ((item in by_id) and bin_op("BitAnd", set(by_id[item]["get"]("depends_on", [])), right)) {
+            yield true
+        }
+    }
+    each item in right {
+        if ((item in by_id) and bin_op("BitAnd", set(by_id[item]["get"]("depends_on", [])), left)) {
+            yield true
+        }
+    }
+    yield false
+}
+
+craft build_merge_waves(evaluated, policy) {
+    # Greedily pack eligible PRs into bounded, non-conflicting waves.
+    make by_id := "{item['id']: item for item in policy['components']}"
+    make limit := policy["get"]("max_parallel_merges", 3)
+    if ((not isinstance(limit, int)) or isinstance(limit, bool) or (not ((1 <= limit) and (limit <= 16)))) {
+        # py-stmt: raise MoonTreachError('max_parallel_merges must be between 1 and 16.')
+    }
+    make eligible := "[item for item in evaluated if item['ready_for_verified_merge_conveyor']]"
+    make _ := eligible["sort"]("lambda item: (-item['change_impact']['impact_priority'], item['change_impact']['risk_score'], item['number'])")
+    make waves := []
+    each candidate in eligible {
+        make components := set(candidate["change_impact"]["affected_components"])
+        vary placed := false
+        each wave in waves {
+            if (len(wave) >= limit) {
+                continue
+            }
+            if any("(_conflicts(components, set(existing['change_impact']['affected_components']), by_id) for existing in wave)") {
+                continue
+            }
+            make _ := wave["append"](candidate)
+            change placed := true
+            break
+        }
+        if (not placed) {
+            make _ := waves["append"]([candidate])
+        }
+    }
+    yield "[[item['number'] for item in wave] for wave in waves]"
+}
+
+craft evaluate_release_evidence(evidence, snapshot, policy) {
+    # Evaluate signed-build and target evidence before release/update admission.
+    make requirements := policy["get"]("release_requirements", {})
+    if (not _is_object(evidence)) {
+        change evidence := {}
+    }
+    make blockers := []
+    make source_sha := evidence["get"]("source_sha")
+    if (source_sha != snapshot["main_sha"]) {
+        make _ := blockers["append"]("release source SHA does not match the current main SHA")
+    }
+    if (evidence["get"]("repository") != policy["repository"]) {
+        make _ := blockers["append"]("release repository identity does not match policy")
+    }
+    if (evidence["get"]("source_branch") != policy["base_branch"]) {
+        make _ := blockers["append"]("release source branch is not the protected main branch")
+    }
+    make digest := evidence["get"]("artifact_sha256")
+    if ((not isinstance(digest, str)) or (not _HEX_SHA256_RE["fullmatch"](digest))) {
+        make _ := blockers["append"]("artifact SHA-256 digest is missing or invalid")
+    }
+    each _item in [["signature_verified", "artifact signature is not verified"], ["provenance_verified", "build provenance is not verified"], ["target_profile_verified", "target profile is not verified"]] {
+        if (requirements["get"](key, true) and (evidence["get"](key) != true)) {
+            make _ := blockers["append"](message)
+        }
+    }
+    each _item in [["qemu_boot_passed", "required QEMU boot evidence is missing"], ["rollback_test_passed", "required rollback evidence is missing"]] {
+        if (requirements["get"](key, false) and (evidence["get"](key) != true)) {
+            make _ := blockers["append"](message)
+        }
+    }
+    make expected_identity := policy["get"]("trusted_workflow_identity")
+    if (expected_identity and (evidence["get"]("workflow_identity") != expected_identity)) {
+        make _ := blockers["append"]("build workflow identity is not trusted")
+    }
+    if (not (evidence["get"]("release_state") in ["candidate", "published"])) {
+        make _ := blockers["append"]("release is not an explicitly declared candidate or published artifact")
+    }
+    make ready := (not blockers)
+    yield {"status": pick(ready, "admitted", "blocked"), "stable_update_admission": ready, "source_sha": pick(isinstance(source_sha, str), source_sha, nothing), "artifact_sha256": pick(isinstance(digest, str), digest, nothing), "blockers": sorted(set(blockers)), "activation": "signed-artifact-only; inactive-slot staging remains a separate privileged step", "automatic_reboot": false}
+}
+
+craft analyze_snapshot(snapshot, policy) {
+    change policy := _load_policy(policy)
+    change snapshot := validate_snapshot(snapshot, policy)
+    make evaluated := "[evaluate_pull_request(item, policy) for item in snapshot.get('pull_requests', [])]"
+    make numbers := "[item['number'] for item in evaluated]"
+    if (len(numbers) != len(set(numbers))) {
+        # py-stmt: raise MoonTreachError('Snapshot contains duplicate pull request numbers.')
+    }
+    make by_number := "{item['number']: item for item in evaluated}"
+    each item in evaluated {
+        each dependency in item["depends_on_prs"] {
+            make dependency_item := by_number["get"](dependency)
+            if ((dependency_item == nothing) or (not dependency_item["ready_for_verified_merge_conveyor"])) {
+                make _ := item["blockers"]["append"]("dependent PR #" ++ text(dependency) ++ " is not verified/merged")
+            }
+        }
+        # py-assign: item['blockers'] = sorted(set(item['blockers']))
+        vary _tmp_assign := sorted(set(item["blockers"]))
+        # py-assign: item['ready_for_verified_merge_conveyor'] = not item['blockers']
+        change _tmp_assign := (not item["blockers"])
+    }
+    make waves := build_merge_waves(evaluated, policy)
+    make queued := "{number for wave in waves for number in wave}"
+    each item in evaluated {
+        # py-assign: item['queue_state'] = 'admitted_to_planned_wave' if item['number'] in queued else 'blocked_pending_evidence'
+        vary _tmp_assign := pick((item["number"] in queued), "admitted_to_planned_wave", "blocked_pending_evidence")
+    }
+    make release := evaluate_release_evidence(snapshot["get"]("release_evidence"), snapshot, policy)
+    make direct_components := sorted("{component for item in evaluated for component in item['change_impact']['direct_components']}")
+    make critical_prs := "[item['number'] for item in evaluated if item['change_impact']['risk_band'] == 'critical']"
+    make total := len(evaluated)
+    make ready_count := sum("(item['ready_for_verified_merge_conveyor'] for item in evaluated)")
+    yield {"schema": REPORT_SCHEMA, "version": 1, "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "repository": policy["repository"], "main_sha": snapshot["main_sha"], "collection": snapshot["get"]("collection", {"source": "normalized_snapshot", "warnings": []}), "system_seller": {"name": "MoonTreach Delivery Intelligence", "outcome": "Turn repository changes into explainable, test-selected, verified DAK system releases.", "pull_requests_analyzed": total, "pull_requests_ready": ready_count, "pull_requests_blocked": (total - ready_count), "critical_risk_pull_requests": critical_prs, "directly_changed_system_components": direct_components, "release_admission": release["status"]}, "pull_requests": sorted(evaluated, "lambda item: item['number']"), "merge_waves": waves, "release_admission": release, "invariants": {"moon_treach_does_not_merge": true, "moon_treach_does_not_execute_repository_code": true, "moon_treach_does_not_install_or_reboot": true, "live_collection_uses_read_only_github_apis": true, "all_ci_evidence_is_bound_to_exact_head_sha": true, "unmapped_changes_require_full_suite": true, "overlapping_component_changes_are_not_parallelized": true, "existing_verified_merge_conveyor_is_final_authority": true}}
+}
+
+craft write_report(path, report) {
+    change path := path["expanduser"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    make payload := (json["dumps"](report, false, 2, true) + "\n")
+    vary temporary := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, prefix=f'.{path.name}.', suffix='.tmp', delete=False)
+    make _ := stream["write"](payload)
+    make _ := stream["flush"]()
+    change temporary := Path(stream["name"])
+    make _ := temporary["replace"](path)
+    # py-finally
+    if (temporary and temporary["exists"]()) {
+        make _ := temporary["unlink"]()
+    }
+}
+
+craft _github_request_json(method, path) {
+    if ((not path["startswith"]("/")) or path["startswith"]("//")) {
+        # py-stmt: raise MoonTreachError('GitHub API paths must be absolute API paths.')
+    }
+    make headers := {"Accept": "application/vnd.github+json", "User-Agent": "DAK-MoonTreach/1.0", "X-GitHub-Api-Version": "2022-11-28"}
+    if token {
+        # py-assign: headers['Authorization'] = f'Bearer {token}'
+        vary _tmp_assign := "Bearer " ++ text(token)
+    }
+    make data := pick((body != nothing), json["dumps"](body)["encode"]("utf-8"), nothing)
+    if (data != nothing) {
+        # py-assign: headers['Content-Type'] = 'application/json'
+        vary _tmp_assign := "application/json"
+    }
+    make request := urllib["request"]["Request"](("https://api.github.com" + path), data, headers, method)
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=30)
+    yield json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except urllib.error.HTTPError
+    make detail := exc["read"](4096)["decode"]("utf-8", "replace")
+    # py-stmt: raise MoonTreachError(f'GitHub API returned HTTP {exc.code} for {path}: {detail}') from exc
+    # py-except (urllib.error.URLError, TimeoutError)
+    # py-stmt: raise MoonTreachError(f'GitHub API request failed for {path}: {exc}') from exc
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise MoonTreachError(f'GitHub API returned invalid JSON for {path}.') from exc
+}
+
+craft _github_list(path) {
+    make values := []
+    each page in range(1, (maximum_pages + 1)) {
+        make separator := pick(("?" in path), "&", "?")
+        make query := urllib["parse"]["urlencode"]({"per_page": 100, "page": page})
+        make payload := _github_request_json("GET", text(path) ++ text(separator) ++ text(query), token)
+        if (response_key == nothing) {
+            vary page_values := payload
+        } else {
+            vary page_values := pick(_is_object(payload), payload["get"](response_key), nothing)
+        }
+        if (not isinstance(page_values, list)) {
+            # py-stmt: raise MoonTreachError(f'GitHub list endpoint returned an invalid array: {path}')
+        }
+        if (not all("(_is_object(item) for item in page_values)")) {
+            # py-stmt: raise MoonTreachError(f'GitHub list endpoint contains malformed rows: {path}')
+        }
+        make _ := values["extend"](page_values)
+        if (len(values) > 5000) {
+            # py-stmt: raise MoonTreachError(f'GitHub list exceeded the 5000-row safety limit: {path}')
+        }
+        if (len(page_values) < 100) {
+            yield values
+        }
+    }
+    # py-stmt: raise MoonTreachError(f'GitHub pagination exceeded {maximum_pages} pages: {path}')
+}
+
+make _REVIEW_THREADS_QUERY := "query($owner:String!,$name:String!,$number:Int!,$cursor:String) {\n  repository(owner:$owner,name:$name) {\n    pullRequest(number:$number) {\n      reviewThreads(first:100,after:$cursor) {\n        nodes { isResolved }\n        pageInfo { hasNextPage endCursor }\n      }\n    }\n  }\n}"
+craft _collect_unresolved_threads(owner, name, number, token) {
+    vary cursor := nothing
+    vary unresolved := 0
+    vary pages := 0
+    while true {
+        change pages := (pages + 1)
+        if (pages > 100) {
+            # py-stmt: raise MoonTreachError(f'PR #{number} review thread pagination exceeded its limit.')
+        }
+        make payload := _github_request_json("POST", "/graphql", token, {"query": _REVIEW_THREADS_QUERY, "variables": {"owner": owner, "name": name, "number": number, "cursor": cursor}})
+        if ((not _is_object(payload)) or payload["get"]("errors")) {
+            # py-stmt: raise MoonTreachError(f'Cannot verify review threads for PR #{number}.')
+        }
+        # py-try
+        make connection := payload["data"]["repository"]["pullRequest"]["reviewThreads"]
+        make nodes := connection["nodes"]
+        make page_info := connection["pageInfo"]
+        # py-except (KeyError, TypeError)
+        # py-stmt: raise MoonTreachError(f'GitHub returned incomplete review-thread data for PR #{number}.') from exc
+        if ((not isinstance(nodes, list)) or (not _is_object(page_info))) {
+            # py-stmt: raise MoonTreachError(f'GitHub returned malformed review-thread data for PR #{number}.')
+        }
+        change unresolved := (unresolved + sum("(1 for node in nodes if not _is_object(node) or node.get('isResolved') is not True)"))
+        if (page_info["get"]("hasNextPage") != true) {
+            yield unresolved
+        }
+        make next_cursor := page_info["get"]("endCursor")
+        if ((not isinstance(next_cursor, str)) or (not next_cursor) or (next_cursor == cursor)) {
+            # py-stmt: raise MoonTreachError(f'GitHub returned an invalid review-thread cursor for PR #{number}.')
+        }
+        change cursor := next_cursor
+    }
+}
+
+craft collect_live_snapshot(policy) {
+    # Collect a read-only, exact-head snapshot from GitHub's REST/GraphQL APIs.
+    change policy := _load_policy(policy)
+    make token := (token or os["environ"]["get"]("GITHUB_TOKEN") or os["environ"]["get"]("GH_TOKEN"))
+    # py-assign: owner, name = policy['repository'].split('/', 1)
+    vary _tmp_assign := policy["repository"]["split"]("/", 1)
+    make owner := _tmp_assign[0]
+    make name := _tmp_assign[1]
+    make repository_path := "/repos/" ++ text(owner) ++ "/" ++ text(name)
+    make branch := urllib["parse"]["quote"](policy["base_branch"], "")
+    make branch_data := _github_request_json("GET", text(repository_path) ++ "/branches/" ++ text(branch), token)
+    if ((not _is_object(branch_data)) or (not _is_object(branch_data["get"]("commit")))) {
+        # py-stmt: raise MoonTreachError('GitHub did not return the protected base branch commit.')
+    }
+    make main_sha := _valid_sha(branch_data["commit"]["get"]("sha"), "GitHub main branch SHA")
+    make pull_rows := _github_list(text(repository_path) ++ "/pulls?state=open&base=" ++ text(urllib["parse"]["quote"](policy["base_branch"], "")), token)
+    if (len(pull_rows) > 500) {
+        # py-stmt: raise MoonTreachError('Open pull-request count exceeds the 500-item safety limit.')
+    }
+    make pull_requests := []
+    make warnings := []
+    each raw_pr in pull_rows {
+        make number := raw_pr["get"]("number")
+        vary head := raw_pr["get"]("head")
+        vary base := raw_pr["get"]("base")
+        if ((not isinstance(number, int)) or isinstance(number, bool) or (not _is_object(head)) or (not _is_object(base))) {
+            # py-stmt: raise MoonTreachError('GitHub returned a malformed pull-request record.')
+        }
+        make detail := _github_request_json("GET", text(repository_path) ++ "/pulls/" ++ text(number), token)
+        if _is_object(detail) {
+            change raw_pr := detail
+            change head := raw_pr["get"]("head")
+            change base := raw_pr["get"]("base")
+            if ((not _is_object(head)) or (not _is_object(base))) {
+                # py-stmt: raise MoonTreachError(f'GitHub returned incomplete detail for PR #{number}.')
+            }
+        }
+        make head_sha := _valid_sha(head["get"]("sha"), "PR #" ++ text(number) ++ " head SHA")
+        make head_repo := head["get"]("repo")
+        make head_repository := pick(_is_object(head_repo), head_repo["get"]("full_name"), nothing)
+        make files := _github_list(text(repository_path) ++ "/pulls/" ++ text(number) ++ "/files", token)
+        make changed_files := "[{'filename': _safe_repo_path(item.get('filename')), 'status': item.get('status')} for item in files]"
+        make checks := _github_list(text(repository_path) ++ "/commits/" ++ text(head_sha) ++ "/check-runs", token, "check_runs")
+        make statuses := _github_list(text(repository_path) ++ "/commits/" ++ text(head_sha) ++ "/statuses", token)
+        make latest_check_runs := {}
+        each item in checks {
+            make name_value := str((item["get"]("name") or ""))
+            make app := pick(_is_object(item["get"]("app")), item["get"]("app"), {})
+            make key := [name_value, app["get"]("id")]
+            vary stamp := str((item["get"]("completed_at") or item["get"]("started_at") or ""))
+            vary previous := latest_check_runs["get"](key)
+            if ((previous == nothing) or (stamp >= str((previous["get"]("_moontreach_stamp") or "")))) {
+                # py-assign: latest_check_runs[key] = {**item, '_moontreach_stamp': stamp}
+                change _tmp_assign := {"_moontreach_stamp": stamp}
+            }
+        }
+        make normalized_checks := "[{'name': name_value, 'head_sha': head_sha, 'status': item.get('status'), 'conclusion': item.get('conclusion')} for (name_value, _), item in latest_check_runs.items()]"
+        make latest_statuses := {}
+        each item in statuses {
+            make context := str((item["get"]("context") or ""))
+            vary stamp := str((item["get"]("updated_at") or item["get"]("created_at") or ""))
+            vary previous := latest_statuses["get"](context)
+            if ((previous == nothing) or (stamp >= str((previous["get"]("_moontreach_stamp") or "")))) {
+                # py-assign: latest_statuses[context] = {**item, '_moontreach_stamp': stamp}
+                change _tmp_assign := {"_moontreach_stamp": stamp}
+            }
+        }
+        make _ := normalized_checks["extend"]("({'name': context, 'head_sha': head_sha, 'status': 'completed', 'conclusion': item.get('state')} for context, item in latest_statuses.items())")
+        make reviews := _github_list(text(repository_path) ++ "/pulls/" ++ text(number) ++ "/reviews", token)
+        make normalized_reviews := "[{'login': item.get('user', {}).get('login') if _is_object(item.get('user')) else None, 'state': item.get('state'), 'commit_id': item.get('commit_id'), 'submitted_at': item.get('submitted_at')} for item in reviews]"
+        # py-try
+        vary unresolved_threads := pick(token, _collect_unresolved_threads(owner, name, number, token), nothing)
+        if (unresolved_threads == nothing) {
+            make _ := warnings["append"]("PR #" ++ text(number) ++ ": GITHUB_TOKEN/GH_TOKEN missing; review threads were not verified.")
+        }
+        # py-except MoonTreachError
+        change unresolved_threads := nothing
+        make _ := warnings["append"](str(exc))
+        make _ := pull_requests["append"]({"number": number, "title": str((raw_pr["get"]("title") or "PR #" ++ text(number))), "url": raw_pr["get"]("html_url"), "state": raw_pr["get"]("state"), "draft": raw_pr["get"]("draft"), "head_repository": head_repository, "base_branch": base["get"]("ref"), "head_sha": head_sha, "verified_head_sha": head_sha, "mergeable": raw_pr["get"]("mergeable"), "mergeable_state": raw_pr["get"]("mergeable_state"), "changed_files": changed_files, "checks": normalized_checks, "reviews": normalized_reviews, "unresolved_review_threads": unresolved_threads, "depends_on_prs": []})
+    }
+    make snapshot := {"schema": SNAPSHOT_SCHEMA, "version": 1, "repository": policy["repository"], "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "main_sha": main_sha, "pull_requests": pull_requests, "release_evidence": nothing, "collection": {"source": "GitHub REST and GraphQL read-only APIs", "warnings": warnings, "review_threads_verified": (not warnings)}}
+    yield validate_snapshot(snapshot, policy)
+}
+
+craft _render_summary(report) {
+    make seller := report["system_seller"]
+    make lines := ["MOONTREACH — DAK DELIVERY INTELLIGENCE", "Repository: " ++ text(report["repository"]), "Main SHA: " ++ text(report["main_sha"]), "", "PRs analyzed: " ++ text(seller["pull_requests_analyzed"]), "Ready for verified conveyor: " ++ text(seller["pull_requests_ready"]), "Blocked on evidence: " ++ text(seller["pull_requests_blocked"]), "Critical-risk PRs: " ++ text(len(seller["critical_risk_pull_requests"])), "Stable release admission: " ++ text(seller["release_admission"]), "Collection warnings: " ++ text(len(report["get"]("collection", {})["get"]("warnings", []))), "", "Planned non-conflicting waves:"]
+    if report["merge_waves"] {
+        make _ := lines["extend"]("(f'  Wave {index}: ' + ', '.join((f'#{number}' for number in wave)) for index, wave in enumerate(report['merge_waves'], start=1))")
+    } else {
+        make _ := lines["append"]("  (none — current evidence does not admit a PR)")
+    }
+    each item in report["pull_requests"] {
+        make state := pick(item["ready_for_verified_merge_conveyor"], "READY", "BLOCKED")
+        make _ := lines["append"]("  PR #" ++ text(item["number"]) ++ " [" ++ text(state) ++ "] risk=" ++ text(item["change_impact"]["risk_band"]))
+        make _ := lines["extend"]("(f'    - {reason}' for reason in item['blockers'])")
+    }
+    if report["release_admission"]["blockers"] {
+        make _ := lines["extend"](["", "Release blockers:"])
+        make _ := lines["extend"]("(f'  - {reason}' for reason in report['release_admission']['blockers'])")
+    }
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Plan risk-aware DAK delivery, tests, merge waves and release admission.")
+    make source_group := parser["add_mutually_exclusive_group"](true)
+    make _ := source_group["add_argument"]("--snapshot", Path, "normalized GitHub snapshot JSON")
+    make _ := source_group["add_argument"]("--collect-live", "store_true", "collect current open PRs from GitHub read-only APIs")
+    make _ := parser["add_argument"]("--policy", Path, Path("distribution/moontreach-system-seller-policy.v1.json"), "MoonTreach component graph and gate policy")
+    make _ := parser["add_argument"]("--token", "optional read-only GitHub token; otherwise GITHUB_TOKEN or GH_TOKEN is used")
+    make _ := parser["add_argument"]("--report-only", "store_true", "return success after writing a report, even when evidence gates are blocked")
+    make _ := parser["add_argument"]("--output", Path, "atomically write full JSON report")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make selected_policy := _load_json(args["policy"])
+    if args["collect_live"] {
+        vary snapshot := collect_live_snapshot(selected_policy, args["token"])
+    } else {
+        vary snapshot := _load_json(args["snapshot"])
+    }
+    make report := analyze_snapshot(snapshot, selected_policy)
+    if args["output"] {
+        make _ := write_report(args["output"], report)
+    }
+    emit _render_summary(report)
+    if args["report_only"] {
+        yield 0
+    }
+    if report["system_seller"]["pull_requests_blocked"] {
+        yield 1
+    }
+    if (not report["release_admission"]["stable_update_admission"]) {
+        yield 2
+    }
+    yield 0
+    # py-except (MoonTreachError, OSError)
+    emit "moontreach: " ++ text(exc)
+    yield 3
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

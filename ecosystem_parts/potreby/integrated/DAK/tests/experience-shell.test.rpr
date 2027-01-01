@@ -1,0 +1,112 @@
+# Converted from JavaScript Module: integrated/DAK/tests/experience-shell.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: UndoJournal,
+  # mjs: normalizeUiState,
+  # mjs: createSemanticSnapshot,
+  # mjs: validateSemanticSnapshot,
+  # mjs: buildIntentPlan,
+  # mjs: intentExecutionDecision,
+  # mjs: ephemeralActionsFor,
+  # mjs: adaptiveRenderProfile,
+  # mjs: gazeIntentDecision,
+  # mjs: privacyFlowDecision,
+# mjs: } from "../desktop/experience-shell.js";
+
+# mjs: test("journal provides bounded undo and redo and clears redo on new branch", () => {
+  make journal := new UndoJournal(2)
+  vary value := 0
+  make push := (next, label) => {
+    make previous := value
+    # mjs: value = next;
+    # mjs: journal.record({ label, undo: () => { value = previous; }, redo: () => { value = next; } });
+  }
+  # mjs: push(1, "one");
+  # mjs: push(2, "two");
+  # mjs: push(3, "three");
+  # mjs: assert.equal(journal.status().undoDepth, 2);
+  # mjs: assert.equal(journal.undo().applied, true);
+  # mjs: assert.equal(value, 2);
+  # mjs: assert.equal(journal.redo().applied, true);
+  # mjs: assert.equal(value, 3);
+  # mjs: journal.undo();
+  # mjs: push(9, "branch");
+  # mjs: assert.equal(journal.status().canRedo, false);
+  # mjs: assert.equal(value, 9);
+# mjs: });
+
+# mjs: test("UI state is normalized to a safe, bounded allowlist", () => {
+  # mjs: assert.deepEqual(normalizeUiState({
+    # mjs: theme: "remote", brightness: 999, activeApp: "../../etc/passwd",
+    # mjs: reducedMotion: "yes", ecoMode: true,
+  # mjs: }), {
+    # mjs: theme: "dark", brightness: 100, activeApp: "Обзор",
+    # mjs: reducedMotion: false, ecoMode: true,
+  # mjs: });
+# mjs: });
+
+# mjs: test("semantic snapshot only accepts same local owner and UI-only state", () => {
+  make snapshot := createSemanticSnapshot({
+    # mjs: state: { theme: "light", brightness: 75, activeApp: "Файлы" },
+    # mjs: ownerId: "local-session-1",
+    # mjs: capturedAt: 123456,
+  # mjs: });
+  # mjs: assert.equal(validateSemanticSnapshot(snapshot, "local-session-1"), true);
+  # mjs: assert.equal(validateSemanticSnapshot(snapshot, "other-session"), false);
+  # mjs: assert.equal(validateSemanticSnapshot({
+    # mjs: ...snapshot, externalResourcesIncluded: true,
+  # mjs: }, "local-session-1"), false);
+  # mjs: assert.equal(snapshot.credentialsIncluded, false);
+# mjs: });
+
+# mjs: test("intent plan is preview-only until explicitly approved and fresh", () => {
+  make state := normalizeUiState({ theme: "dark" })
+  make plan := buildIntentPlan("включи экономичный режим", state, 7)
+  # mjs: assert.equal(plan.valid, true);
+  # mjs: assert.equal(plan.status, "awaiting-approval");
+  # mjs: assert.equal(plan.localOnly, true);
+  # mjs: assert.equal(intentExecutionDecision(plan, {
+    # mjs: approved: false, currentRevision: 7, sameLocalSession: true,
+  # mjs: }), "deny-user-approval");
+  # mjs: assert.equal(intentExecutionDecision(plan, {
+    # mjs: approved: true, currentRevision: 6, sameLocalSession: true,
+  # mjs: }), "deny-stale-preview");
+  # mjs: assert.equal(intentExecutionDecision(plan, {
+    # mjs: approved: true, currentRevision: 7, sameLocalSession: true,
+  # mjs: }), "dispatch-approved-local-action");
+  # mjs: assert.equal(buildIntentPlan("выполни произвольную команду", state).valid, false);
+# mjs: });
+
+# mjs: test("ephemeral actions are context-bound and do not expose arbitrary execution", () => {
+  make actions := ephemeralActionsFor("files")
+  # mjs: assert.deepEqual(actions.map((item) => item.id), ["snapshot", "privacy"]);
+  # mjs: assert.ok(actions.every((item) => item.capability.includes(".")));
+# mjs: });
+
+# mjs: test("adaptive rendering degrades safely for reduced motion and eco mode", () => {
+  # mjs: assert.equal(adaptiveRenderProfile({ reducedMotion: true }).animation, "disabled");
+  # mjs: assert.equal(adaptiveRenderProfile({ ecoMode: true }).optionalFramesPerSecond, 15);
+  # mjs: assert.equal(adaptiveRenderProfile({}).glassFallback, "opaque-readable-surface");
+# mjs: });
+
+# mjs: test("gaze requires explicit opt-in, dwell, confidence and separate confirmation", () => {
+  # mjs: assert.equal(gazeIntentDecision({ fixationMs: 900, confidence: 0.95 }), "deny-no-consent");
+  # mjs: assert.equal(gazeIntentDecision({ optedIn: true, fixationMs: 300, confidence: 0.99 }), "deny-dwell-threshold");
+  # mjs: assert.equal(gazeIntentDecision({ optedIn: true, fixationMs: 900, confidence: 0.6 }), "deny-low-confidence");
+  # mjs: assert.equal(gazeIntentDecision({ optedIn: true, fixationMs: 900, confidence: 0.95 }), "require-independent-confirmation");
+# mjs: });
+
+# mjs: test("privacy flow is deny-by-default and never exports remotely", () => {
+  # mjs: assert.equal(privacyFlowDecision({ localOnly: true }), "deny-by-default");
+  # mjs: assert.equal(privacyFlowDecision({
+    # mjs: source: "clipboard", destination: "remote-network", localOnly: true,
+    # mjs: explicitConsent: true, capabilityGranted: true,
+  # mjs: }), "deny-external-transfer");
+  # mjs: assert.equal(privacyFlowDecision({
+    # mjs: source: "workspace", destination: "local-index", localOnly: true,
+    # mjs: explicitConsent: true, capabilityGranted: true,
+  # mjs: }), "allow-declared-local-flow");
+# mjs: });

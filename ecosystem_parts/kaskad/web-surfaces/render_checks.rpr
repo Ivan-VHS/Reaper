@@ -1,0 +1,15 @@
+import "../vendor/Reaper/frameworks/native_ui_web_adapter_v1.rpr" as adapter
+import "control-center-index.rpr" as scene_1
+import "mini-apps-index.rpr" as scene_2
+import "site-index.rpr" as scene_3
+
+make plan_1 := adapter["render_scene"](scene_1["scene"]())
+assert(plan_1[0], "Kaskad scene web.kaskad.control-center-index converts to Reaper render plan")
+assert(plan_1[1][0] == "reaper.web.render-plan.v1", "Kaskad scene web.kaskad.control-center-index keeps canonical schema")
+make plan_2 := adapter["render_scene"](scene_2["scene"]())
+assert(plan_2[0], "Kaskad scene web.kaskad.mini-apps-index converts to Reaper render plan")
+assert(plan_2[1][0] == "reaper.web.render-plan.v1", "Kaskad scene web.kaskad.mini-apps-index keeps canonical schema")
+make plan_3 := adapter["render_scene"](scene_3["scene"]())
+assert(plan_3[0], "Kaskad scene web.kaskad.site-index converts to Reaper render plan")
+assert(plan_3[1][0] == "reaper.web.render-plan.v1", "Kaskad scene web.kaskad.site-index keeps canonical schema")
+emit "KASKAD_REAPER_WEB_RENDER:PASS"

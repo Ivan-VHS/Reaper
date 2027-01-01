@@ -1,0 +1,121 @@
+# Converted from Python: integrated/DAK/projects/reaper/tools/validate_most_keywords.py
+# Target language: Reaper (.rpr)
+
+# Validate that the МОСТ alias manifest matches Python and C17 lexers.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+if (not (str(ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(ROOT))
+}
+# py-import: from reaper.lexer import KEYWORD_ALIASES, KEYWORDS
+craft _initializer_body(source, declaration) {
+    # Return a C initializer body while allowing ordinary source formatting.
+    make match_py := re["search"]((declaration + "\\s*=\\s*\\{(?P<body>.*?)\\}\\s*;"), source, re["DOTALL"])
+    yield pick((match_py != nothing), match_py["group"]("body"), nothing)
+}
+
+craft validate(root) {
+    make errors := []
+    make manifest_path := ((root / "language") / "most_keyword_aliases.json")
+    make profile_path := ((root / "language") / "most_russian_native_profile.json")
+    make c_path := ((root / "src") / "lexer.c")
+    # py-try
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    make profile := json["loads"](profile_path["read_text"]("utf-8"))
+    make c_source := c_path["read_text"]("utf-8")
+    # py-except (OSError, json.JSONDecodeError)
+    yield ["cannot load МОСТ contract: " ++ text(exc)]
+    make entries := manifest["get"]("aliases")
+    if (not isinstance(entries, list)) {
+        yield ["manifest.aliases must be a list"]
+    }
+    make expected := "{entry['source']: entry['canonical'] for entry in entries}"
+    if (len(expected) != len(entries)) {
+        make _ := errors["append"]("manifest contains duplicate source spellings")
+    }
+    if (expected != KEYWORD_ALIASES) {
+        make _ := errors["append"]("Python KEYWORD_ALIASES differs from the JSON manifest")
+    }
+    make runtime_canonical := "{entry['canonical'] for entry in entries if entry.get('support') == 'runtime'}"
+    make reserved_canonical := "{entry['canonical'] for entry in entries if entry.get('support') == 'lexical_reserved'}"
+    if (not runtime_canonical["issubset"](KEYWORDS)) {
+        make _ := errors["append"]("runtime aliases must map to existing Python parser keywords")
+    }
+    if (bin_op("BitOr", runtime_canonical, reserved_canonical) != set(expected["values"]())) {
+        make _ := errors["append"]("manifest support classes do not cover all canonical aliases")
+    }
+    make alias_declaration := "static\\s+const\\s+ReaperKeywordAlias\\s+russian_aliases\\s*\\[\\s*\\]"
+    make alias_body := _initializer_body(c_source, alias_declaration)
+    if (alias_body == nothing) {
+        make _ := errors["append"]("C17 alias table is missing")
+    } else {
+        make alias_pairs := re["findall"]("\\{\\s*\"([^\"]+)\"\\s*,\\s*\"([^\"]+)\"\\s*\\}", alias_body)
+        make native_aliases := dict(alias_pairs)
+        if (len(native_aliases) != len(alias_pairs)) {
+            make _ := errors["append"]("C17 alias table contains duplicate source spellings")
+        }
+        if (native_aliases != expected) {
+            make _ := errors["append"]("C17 russian_aliases differs from the JSON manifest")
+        }
+    }
+    make keyword_declaration := "static\\s+const\\s+char\\s*\\*\\s*const\\s+keywords\\s*\\[\\s*\\]"
+    make keyword_body := _initializer_body(c_source, keyword_declaration)
+    if (keyword_body == nothing) {
+        make _ := errors["append"]("C17 keyword table is missing")
+    } else {
+        make native_keywords := set(re["findall"]("\"([^\"]+)\"", keyword_body))
+        if (not set(expected)["issubset"](native_keywords)) {
+            make _ := errors["append"]("one or more Russian aliases are absent from C17 keywords")
+        }
+        if (not set(expected["values"]())["issubset"](native_keywords)) {
+            make _ := errors["append"]("one or more canonical keywords are absent from C17 keywords")
+        }
+    }
+    if (manifest["get"]("schema") != "most-keyword-aliases/v1") {
+        make _ := errors["append"]("unsupported alias manifest schema")
+    }
+    if (len(entries) != 54) {
+        make _ := errors["append"]("expected 54 aliases, found " ++ text(len(entries)))
+    }
+    if (sum("(entry.get('support') == 'runtime' for entry in entries)") != 21) {
+        make _ := errors["append"]("expected exactly 21 runtime-supported aliases")
+    }
+    if (sum("(entry.get('support') == 'lexical_reserved' for entry in entries)") != 33) {
+        make _ := errors["append"]("expected exactly 33 lexically reserved aliases")
+    }
+    make principles := profile["get"]("principles")
+    if ((profile["get"]("principle_count") != 20) or (not isinstance(principles, list)) or (len(principles) != 20)) {
+        make _ := errors["append"]("Russian native profile must contain exactly 20 principles")
+    } else {
+        if (len("{item.get('id') for item in principles}") != 20) {
+            make _ := errors["append"]("Russian native profile principle IDs must be unique")
+        }
+    }
+    make rights := profile["get"]("rights", {})
+    each key in ["author_and_contributor_rights", "third_party_rights", "ownership_boundary"] {
+        if (not rights["get"](key)) {
+            make _ := errors["append"]("rights." ++ text(key) ++ " must be documented")
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make errors := validate()
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "МОСТ contract valid: 54 exact aliases, 21 runtime aliases, 33 lexical reservations, 20 principles."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

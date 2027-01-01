@@ -1,0 +1,42 @@
+# DAK boot-media and installer policy conformance.
+import "../../DAK/system/boot_media.rpr" as media
+
+make digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make image := ["dak-preview", "iso9660", "x86_64", 1073741824, digest, "verified"]
+
+assert(media["sha256_valid"](digest), "64 hexadecimal characters are accepted")
+assert(not media["sha256_valid"]("abc"), "short digest is rejected")
+assert(media["image_descriptor_valid"](image), "valid ISO descriptor is accepted")
+assert(not media["image_descriptor_valid"](["bad", "iso9660", "x86_64", 0, digest, "verified"]), "zero-sized image is rejected")
+assert(media["image_trust_decision"](image, true, true, false) == "verified-source", "digest and trusted signature are required")
+assert(media["image_trust_decision"](image, false, true, false) == "deny-sha256-mismatch", "digest mismatch is rejected")
+assert(media["image_trust_decision"](image, true, false, false) == "digest-valid-but-publisher-untrusted", "digest alone is not publisher trust")
+assert(media["image_trust_decision"](image, true, true, true) == "deny-revoked-source", "revoked signer is rejected")
+
+assert(media["native_iso_boot_decision"]("uefi", "x86_64", "limine", false) == "allow-preview-uefi-iso-boot", "Limine UEFI x86_64 profile")
+assert(media["native_iso_boot_decision"]("bios", "x86_64", "limine", false) == "allow-preview-bios-iso-boot", "Limine BIOS x86_64 profile")
+assert(media["native_iso_boot_decision"]("uefi", "aarch64", "limine", false) == "deny-iso-architecture-not-qualified", "AArch64 ISO boot is not qualified")
+assert(media["native_iso_boot_decision"]("uefi", "x86_64", "grub", false) == "external-bootloader-chainload-only", "alternate bootloader is not silently claimed native")
+assert(media["native_iso_boot_decision"]("uefi", "x86_64", "limine", true) == "deny-secure-boot-path-not-qualified", "Secure Boot signing path is not qualified")
+
+assert(media["installation_profile_decision"]("x86_64", "uefi", 4294967296, 34359738368, false, false) == "eligible-for-nondestructive-installer-preflight", "minimum install profile is admitted for preflight")
+assert(media["installation_profile_decision"]("x86_64", "bios", 8589934592, 68719476736, false, false) == "deny-install-profile-requires-uefi", "legacy BIOS install is not admitted")
+assert(media["installation_profile_decision"]("x86_64", "uefi", 2147483648, 34359738368, false, false) == "deny-insufficient-memory", "minimum RAM is enforced")
+assert(media["installation_profile_decision"]("x86_64", "uefi", 8589934592, 17179869184, false, false) == "deny-insufficient-free-space", "minimum free space is enforced")
+assert(media["installation_profile_decision"]("x86_64", "uefi", 8589934592, 68719476736, true, true) == "deny-secure-boot-signing-not-qualified", "unqualified signed boot path is rejected")
+
+assert(media["partition_scheme_decision"]("gpt", "uefi") == "allow-gpt-layout-plan-only", "UEFI GPT is the planned install layout")
+assert(media["partition_scheme_decision"]("mbr", "bios") == "deny-mbr-installation-not-in-current-profile", "MBR installation is not admitted")
+assert(media["media_writer_status"]("rufus") == "external-tool-user-operated", "Rufus remains an external media writer")
+assert(media["media_writer_status"]("ventoy") == "external-tool-user-operated", "Ventoy remains external")
+assert(media["media_writer_status"]("dd") == "external-tool-user-operated", "raw block writing requires an external explicit operator action")
+
+assert(media["boot_transition_valid"]("power_on", "post"), "POST follows power-on")
+assert(media["boot_transition_valid"]("bootloader", "kernel"), "bootloader hands off to kernel")
+assert(media["boot_transition_valid"]("initramfs", "recovery"), "boot may enter recovery")
+assert(not media["boot_transition_valid"]("firmware", "live_session"), "boot phases cannot be skipped")
+
+assert(media["recovery_admission"](true, true, true, true) == "eligible-for-explicit-recovery-review", "complete recovery evidence is eligible for review")
+assert(media["recovery_admission"](true, false, true, true) == "deny-recovery-not-proven", "unverified recovery image is rejected")
+
+emit "DAK_BOOT_MEDIA_V1:PASS"

@@ -1,0 +1,12 @@
+# Seamvault mobile presentation policy: one-column pocket seal flow.
+make MOBILE_MAX_COMPACT_WIDTH := 539
+
+export craft mobile_layout(width) {
+    when kind(width) != "number" or width < 1 {
+        yield ["err", "SV-Mobile-0001", "width must be a positive number"]
+    }
+    when width <= MOBILE_MAX_COMPACT_WIDTH {
+        yield ["ok", ["compact", 1, "gesture-bar"]]
+    }
+    yield ["ok", ["expanded", 2, "button-bar"]]
+}

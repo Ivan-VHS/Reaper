@@ -1,0 +1,174 @@
+# Converted from SQL: integrated/DAK/ecosystem/portal/supabase/tests/database/002_saas_common_v1.test.sql
+# Target language: Reaper (.rpr)
+
+# sql: begin;
+
+# sql: create extension if not exists pgtap with schema extensions;
+# sql: select plan(33);
+
+# sql: select extensions.has_table('public', 'ecosystem_rate_limit_buckets', 'rate-limit bucket table exists');
+# sql: select extensions.has_table('public', 'ecosystem_idempotency_keys', 'idempotency table exists');
+# sql: select extensions.has_table('public', 'ecosystem_feature_flags', 'feature-flag table exists');
+# sql: select extensions.has_table('public', 'ecosystem_tenant_quotas', 'tenant quota table exists');
+# sql: select extensions.has_table('public', 'ecosystem_usage_counters', 'usage counter table exists');
+# sql: select extensions.has_table('public', 'ecosystem_job_queue', 'persistent job queue exists');
+# sql: select extensions.has_table('public', 'ecosystem_webhook_subscriptions', 'webhook subscription table exists');
+# sql: select extensions.has_table('public', 'ecosystem_webhook_deliveries', 'webhook outbox exists');
+
+# sql: select extensions.ok((select relrowsecurity from pg_class where oid = 'public.ecosystem_rate_limit_buckets'::regclass), 'rate limits are RLS protected');
+# sql: select extensions.ok((select relrowsecurity from pg_class where oid = 'public.ecosystem_idempotency_keys'::regclass), 'idempotency data is RLS protected');
+# sql: select extensions.ok((select relrowsecurity from pg_class where oid = 'public.ecosystem_job_queue'::regclass), 'job queue is RLS protected');
+# sql: select extensions.ok(not has_table_privilege('authenticated', 'public.ecosystem_rate_limit_buckets', 'SELECT'), 'clients cannot read internal rate-limit buckets');
+# sql: select extensions.ok(not has_table_privilege('authenticated', 'public.ecosystem_idempotency_keys', 'INSERT'), 'clients cannot forge idempotency state');
+
+# sql: insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+# sql: values ('30000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'saas-common@example.invalid', '', now(), now(), now());
+
+# sql: insert into public.ecosystem_organizations (id, slug, display_name, created_by)
+# sql: values ('30000000-0000-4000-8000-000000000030', 'saas-common', 'SaaS Common', '30000000-0000-4000-8000-000000000003');
+
+# sql: insert into public.ecosystem_projects (id, organization_id, project_key, display_name, created_by)
+# sql: values ('30000000-0000-4000-8000-000000000031', '30000000-0000-4000-8000-000000000030', 'reaper', 'Reaper Cloud', '30000000-0000-4000-8000-000000000003');
+
+# sql: insert into public.ecosystem_feature_flags (
+  # sql: organization_id, project_key, flag_key, enabled, allowed_user_ids
+# sql: ) values (
+  # sql: '30000000-0000-4000-8000-000000000030', 'reaper', 'common-v1', true,
+  # sql: array['30000000-0000-4000-8000-000000000003'::uuid]
+# sql: );
+
+# sql: insert into public.ecosystem_tenant_quotas (
+  # sql: organization_id, project_key, metric, hard_limit, period_start, period_end
+# sql: ) values
+  # sql: ('30000000-0000-4000-8000-000000000030', 'reaper', 'api.calls', 3,
+   # sql: now() - interval '1 hour', now() + interval '1 hour'),
+  # sql: ('30000000-0000-4000-8000-000000000030', 'reaper', 'api.overflow', 5,
+   # sql: now() - interval '1 hour', now() + interval '1 hour'),
+  # sql: ('30000000-0000-4000-8000-000000000030', 'reaper', 'api.max', 9223372036854775807,
+   # sql: now() - interval '1 hour', now() + interval '1 hour');
+
+# sql: insert into public.ecosystem_webhook_subscriptions (
+  # sql: id, organization_id, project_key, event_name, endpoint_url, secret_reference
+# sql: ) values (
+  # sql: '30000000-0000-4000-8000-000000000032',
+  # sql: '30000000-0000-4000-8000-000000000030',
+  # sql: 'reaper', 'artifact.created', 'https://hooks.example.invalid/reaper',
+  # sql: 'vault://ecosystem/reaper/webhook'
+# sql: );
+
+# sql: select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
+# sql: select set_config('request.jwt.claims', '{"sub":"30000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+# sql: set local role authenticated;
+
+# sql: select extensions.is(
+  # sql: (select allowed from public.consume_ecosystem_rate_limit('30000000-0000-4000-8000-000000000030', 'api.request', 2, 60)),
+  # sql: true, 'first rate-limited request is allowed'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select allowed from public.consume_ecosystem_rate_limit('30000000-0000-4000-8000-000000000030', 'api.request', 2, 60)),
+  # sql: true, 'request at configured capacity is allowed'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select allowed from public.consume_ecosystem_rate_limit('30000000-0000-4000-8000-000000000030', 'api.request', 2, 60)),
+  # sql: false, 'request above configured rate limit is denied'
+# sql: );
+
+# sql: select extensions.is(
+  # sql: (select disposition from public.reserve_ecosystem_idempotency('30000000-0000-4000-8000-000000000030', 'request-0001', repeat('a', 64))),
+  # sql: 'reserved', 'first idempotency attempt reserves the key'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select disposition from public.reserve_ecosystem_idempotency('30000000-0000-4000-8000-000000000030', 'request-0001', repeat('a', 64))),
+  # sql: 'in_progress', 'duplicate in-flight request is not executed twice'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select disposition from public.reserve_ecosystem_idempotency('30000000-0000-4000-8000-000000000030', 'request-0001', repeat('b', 64))),
+  # sql: 'conflict', 'same key with different payload digest is rejected'
+# sql: );
+# sql: select extensions.is(
+  # sql: public.complete_ecosystem_idempotency('30000000-0000-4000-8000-000000000030', 'request-0001', '{"ok":true}'::jsonb),
+  # sql: true, 'actor can complete their pending idempotency reservation'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select disposition from public.reserve_ecosystem_idempotency('30000000-0000-4000-8000-000000000030', 'request-0001', repeat('a', 64))),
+  # sql: 'replay', 'completed idempotent request is identified for response replay'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select response->>'ok' from public.reserve_ecosystem_idempotency('30000000-0000-4000-8000-000000000030', 'request-0001', repeat('a', 64))),
+  # sql: 'true', 'stored response is returned on replay'
+# sql: );
+
+# sql: select extensions.is(
+  # sql: (public.consume_ecosystem_quota('30000000-0000-4000-8000-000000000030', 'reaper', 'api.calls', 2)->>'allowed')::boolean,
+  # sql: true, 'quota permits usage within hard limit'
+# sql: );
+# sql: select extensions.is(
+  # sql: (public.consume_ecosystem_quota('30000000-0000-4000-8000-000000000030', 'reaper', 'api.calls', 2)->>'allowed')::boolean,
+  # sql: false, 'quota denies usage above hard limit'
+# sql: );
+
+# sql: reset role;
+# sql: insert into public.ecosystem_usage_counters (
+  # sql: organization_id, project_key, metric, period_start, used_units
+# sql: )
+# sql: select q.organization_id, q.project_key, q.metric, q.period_start,
+       # sql: case q.metric
+         # sql: when 'api.overflow' then 9223372036854775805::bigint
+         # sql: when 'api.max' then 9223372036854775804::bigint
+       }
+# sql: from public.ecosystem_tenant_quotas q
+# sql: where q.organization_id = '30000000-0000-4000-8000-000000000030'
+  # sql: and q.project_key = 'reaper'
+  # sql: and q.metric in ('api.overflow', 'api.max');
+# sql: set local role authenticated;
+
+# sql: select extensions.is(
+  # sql: (public.consume_ecosystem_quota('30000000-0000-4000-8000-000000000030', 'reaper', 'api.overflow', 3)->>'allowed')::boolean,
+  # sql: false, 'quota rejects additions that exceed the signed BIGINT counter range'
+# sql: );
+# sql: select extensions.is(
+  # sql: (public.consume_ecosystem_quota('30000000-0000-4000-8000-000000000030', 'reaper', 'api.overflow', 3)->>'overage')::numeric,
+  # sql: 9223372036854775803::numeric, 'quota reports exact numeric overage without BIGINT overflow'
+# sql: );
+# sql: select extensions.is(
+  # sql: (public.consume_ecosystem_quota('30000000-0000-4000-8000-000000000030', 'reaper', 'api.max', 3)->>'allowed')::boolean,
+  # sql: true, 'quota accepts an exact BIGINT_MAX boundary total'
+# sql: );
+# sql: select extensions.is(
+  # sql: (public.consume_ecosystem_quota('30000000-0000-4000-8000-000000000030', 'reaper', 'api.max', 1)->>'remaining')::bigint,
+  # sql: 0::bigint, 'quota leaves zero remaining at the maximum representable total'
+# sql: );
+# sql: select extensions.is(
+  # sql: public.ecosystem_feature_enabled('30000000-0000-4000-8000-000000000030', 'reaper', 'common-v1'),
+  # sql: true, 'feature flag is enabled only for allowlisted member'
+# sql: );
+
+# sql: select extensions.ok(
+  # sql: public.enqueue_ecosystem_job('30000000-0000-4000-8000-000000000030', 'reaper', 'audit.export', '{"format":"json"}'::jsonb, 10, 3) is not null,
+  # sql: 'authorized contributor can enqueue a bounded job'
+# sql: );
+
+# sql: reset role;
+# sql: set local role service_role;
+
+# sql: select extensions.is(
+  # sql: (select count(*)::integer from public.claim_ecosystem_jobs(10)),
+  # sql: 1, 'trusted service role atomically claims available jobs'
+# sql: );
+# sql: select extensions.is(
+  # sql: public.enqueue_ecosystem_webhook_event(
+    # sql: '30000000-0000-4000-8000-000000000030',
+    # sql: 'reaper',
+    # sql: '30000000-0000-4000-8000-000000000033',
+    # sql: 'artifact.created',
+    # sql: '{"artifact_id":"a-1"}'::jsonb
+  # sql: ),
+  # sql: 1, 'matching webhook envelope enters durable outbox'
+# sql: );
+# sql: select extensions.is(
+  # sql: (select count(*)::integer from public.ecosystem_webhook_deliveries),
+  # sql: 1, 'webhook outbox delivery is deduplicated and persisted'
+# sql: );
+
+# sql: select * from extensions.finish();
+# sql: rollback;

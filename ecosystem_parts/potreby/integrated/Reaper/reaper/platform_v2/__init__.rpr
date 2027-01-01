@@ -1,0 +1,12 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/__init__.py
+# Target language: Reaper (.rpr)
+
+# Reaper Language Platform v2: versioned syntax, semantics and execution contracts.
+# py-import: from .core import CoreCompilation, compile_source
+# py-import: from .effects import EffectReport, analyze_effects
+# py-import: from .environment import Workspace, WorkspaceConfig
+# py-import: from .runtime import ExecutionResult, RuntimePolicy, RuntimePolicyError, RuntimeSession
+# py-import: from .types import TypeParseError, TypeRef, TypeSystem, parse_type
+# py-import: from .typed_ast import TypedAstResult, build_typed_ast, validate_typed_ast
+make __all__ := ["CoreCompilation", "ExecutionResult", "EffectReport", "RuntimePolicy", "RuntimeSession", "RuntimePolicyError", "TypeParseError", "TypeRef", "TypeSystem", "TypedAstResult", "Workspace", "WorkspaceConfig", "analyze_effects", "build_typed_ast", "compile_source", "parse_type", "validate_typed_ast"]
+make __version__ := "2.0.0"

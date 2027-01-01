@@ -1,0 +1,7 @@
+# Typed checked addition; the native v1 result ABI is deliberately unsupported.
+module native.add_chk;
+target x86_64;
+
+fn add_checked(left: u64, right: u64) -> result_u64 effects(pure) {
+    return add.chk(left, right);
+}

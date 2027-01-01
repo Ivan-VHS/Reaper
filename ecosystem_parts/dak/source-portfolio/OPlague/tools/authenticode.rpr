@@ -1,0 +1,104 @@
+# Converted from Python: source-portfolio/OPlague/tools/authenticode.py
+# Target language: Reaper (.rpr)
+
+# Read-only Authenticode inspection for local Windows driver artifacts.
+#
+# The module asks Windows to verify signatures of selected files. It never
+# installs, extracts, loads, modifies, or executes the inspected artifacts.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable, Sequence
+make MAX_FILES := 128
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make MAX_TOTAL_BYTES := (((2 * 1024) * 1024) * 1024)
+make SUPPORTED_SUFFIXES := [".cat", ".sys", ".dll", ".exe", ".efi"]
+make _POWERSHELL_SCRIPT := "\n$ErrorActionPreference = 'Stop'\n$payload = [Console]::In.ReadToEnd() | ConvertFrom-Json\n$results = @(\n    foreach ($candidate in @($payload.paths)) {\n        $file = Get-Item -LiteralPath ([string]$candidate) -Force -ErrorAction Stop\n        if ($file.PSIsContainer) { throw \"Not a regular file: $candidate\" }\n        $signature = Get-AuthenticodeSignature -FilePath $file.FullName\n        $signer = $signature.SignerCertificate\n        $timestamp = $signature.TimeStamperCertificate\n        $signerSubject = $null\n        $signerIssuer = $null\n        $signerThumbprint = $null\n        $timestampSubject = $null\n        if ($signer) {\n            $signerSubject = [string]$signer.Subject\n            $signerIssuer = [string]$signer.Issuer\n            $signerThumbprint = [string]$signer.Thumbprint\n        }\n        if ($timestamp) { $timestampSubject = [string]$timestamp.Subject }\n        [pscustomobject]@{\n            path = $file.FullName\n            status = [string]$signature.Status\n            status_message = [string]$signature.StatusMessage\n            signer_subject = $signerSubject\n            signer_issuer = $signerIssuer\n            signer_thumbprint = $signerThumbprint\n            timestamp_subject = $timestampSubject\n        }\n    }\n)\n[pscustomobject]@{\n    schema = 'oplage.authenticode-audit.v1'\n    results = @($results)\n} | ConvertTo-Json -Depth 5 -Compress\n"
+# class AuthenticodeAuditError(RuntimeError)
+# The local operating system could not complete signature inspection.
+craft _preflight(paths) {
+    if ((not isinstance(paths, [list, tuple])) or (not paths)) {
+        # py-stmt: raise ValueError('select at least one file for signature inspection')
+    }
+    if (len(paths) > MAX_FILES) {
+        # py-stmt: raise ValueError(f'select no more than {MAX_FILES} files')
+    }
+    make selected := []
+    make seen := set()
+    vary total_bytes := 0
+    each value in paths {
+        make path := Path(value)["expanduser"]()
+        if path["is_symlink"]() {
+            # py-stmt: raise ValueError(f'symbolic-link paths are not allowed: {path}')
+        }
+        if (not (path["suffix"]["casefold"]() in SUPPORTED_SUFFIXES)) {
+            # py-stmt: raise ValueError(f"unsupported Authenticode file type: {path.suffix or '<none>'}")
+        }
+        if (not path["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'not a regular file: {path}')
+        }
+        make resolved := path["resolve"](true)
+        if (resolved in seen) {
+            # py-stmt: raise ValueError(f'duplicate file selected: {path}')
+        }
+        make _ := seen["add"](resolved)
+        make size := resolved["stat"]()["st_size"]
+        if (size > MAX_FILE_BYTES) {
+            # py-stmt: raise ValueError(f'file exceeds the {MAX_FILE_BYTES}-byte limit: {path.name}')
+        }
+        change total_bytes := (total_bytes + size)
+        if (total_bytes > MAX_TOTAL_BYTES) {
+            # py-stmt: raise ValueError('selected files exceed the aggregate byte limit')
+        }
+        make _ := selected["append"](resolved)
+    }
+    yield selected
+}
+
+craft inspect_authenticode_files(paths) {
+    # Return OS signature status for selected files without changing the system.
+    if (platform_name != "nt") {
+        # py-stmt: raise AuthenticodeAuditError('Authenticode inspection requires Windows PowerShell and is unavailable on this platform')
+    }
+    if (isinstance(timeout_seconds, bool) or (not isinstance(timeout_seconds, int)) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 300)))) {
+        # py-stmt: raise ValueError('timeout_seconds must be between 1 and 300')
+    }
+    make selected := _preflight(paths)
+    make payload := json["dumps"]({"paths": "[str(path) for path in selected]"}, false)
+    # py-try
+    make completed := runner(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _POWERSHELL_SCRIPT], payload, true, true, "utf-8", "replace", timeout_seconds, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise AuthenticodeAuditError('Windows signature inspection timed out') from error
+    # py-except OSError
+    # py-stmt: raise AuthenticodeAuditError(f'could not start Windows PowerShell: {error}') from error
+    if (completed["returncode"] != 0) {
+        make detail := ((completed["stderr"] or "")["strip"]() or "PowerShell exited with code " ++ text(completed["returncode"]))
+        # py-stmt: raise AuthenticodeAuditError(detail)
+    }
+    # py-try
+    make response := json["loads"](completed["stdout"]["lstrip"]("﻿"))
+    # py-except (TypeError, json.JSONDecodeError)
+    # py-stmt: raise AuthenticodeAuditError('PowerShell returned invalid signature audit JSON') from error
+    if ((not isinstance(response, dict)) or (response["get"]("schema") != "oplage.authenticode-audit.v1")) {
+        # py-stmt: raise AuthenticodeAuditError('PowerShell returned an unexpected signature audit schema')
+    }
+    make rows := response["get"]("results")
+    if ((not isinstance(rows, list)) or (len(rows) != len(selected))) {
+        # py-stmt: raise AuthenticodeAuditError('PowerShell returned an incomplete signature audit')
+    }
+    make normalized := []
+    each _item in enumerate(rows) {
+        if ((not isinstance(row, dict)) or (not isinstance(row["get"]("status"), str))) {
+            # py-stmt: raise AuthenticodeAuditError(f'invalid signature result at index {index}')
+        }
+        make _ := normalized["append"]({"path": str((row["get"]("path") or selected[index])), "status": row["status"], "status_message": str((row["get"]("status_message") or "")), "signer_subject": row["get"]("signer_subject"), "signer_issuer": row["get"]("signer_issuer"), "signer_thumbprint": row["get"]("signer_thumbprint"), "timestamp_subject": row["get"]("timestamp_subject")})
+    }
+    make counts := {}
+    each row in normalized {
+        # py-assign: counts[row['status']] = counts.get(row['status'], 0) + 1
+        vary _tmp_assign := (counts["get"](row["status"], 0) + 1)
+    }
+    yield {"schema": "oplage.authenticode-audit.v1", "mode": "read_only", "platform": "Windows Authenticode", "installation_attempted": false, "system_modified": false, "results": normalized, "summary": {"files": len(normalized), "statuses": dict(sorted(counts["items"]()))}, "semantics": "Reports the local Windows trust-provider status at inspection time. A valid signature is not a driver compatibility, quality, or safety verdict."}
+}

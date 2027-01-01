@@ -1,0 +1,18 @@
+# Converted from Python: integrated/Reaper/tests/test_language_frontier.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class LanguageFrontierTests(unittest.TestCase)
+craft LanguageFrontierTests__test_reaper_language_frontier_contracts(self) {
+    make program := (Path(__file__)["resolve"]()["parents"][1] / "selfhost/language_frontier_tests.rpr")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](program["read_text"]("utf-8"), str(program))
+    make _ := self["assertEqual"](output, ["SELFHOST_LANGUAGE_FRONTIER_OK"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,128 @@
+# DIND — Digital Image & Narrative Director
+# Canonical source repository: Reaper (.rpr) only.
+#
+# PRODUCT
+# A cinematic production workspace for anime, frame animation, motion design,
+# editing, AI-assisted video creation, compositing, CGI and finishing.
+#
+# SOURCE POLICY
+# - All tracked project source, contracts, tests and product documentation are .rpr.
+# - Reaper owns application logic, workflow policy and semantic UI descriptors.
+# - No parallel Python / JavaScript / TypeScript / C / C++ / Rust implementation.
+# - Native GPU, windowing, codecs, inference and persistent storage remain explicit
+#   host capabilities; declared capability is never misrepresented as executed.
+#
+# REPOSITORY MAP
+# core/          results, limits and capability maturity
+# studio/        brand, design system, UI screens, layout, workspaces and UX QA
+# native_gui/    native window, Reaper RGUI scene, theme, action map, lifecycle and FFI
+# project/       project, scene, shot and sequence models
+# timeline/      rational timebase, tracks, clips, keyframes and edit operations
+# animation/     drawing metadata, exposure, interpolation, rigs and cameras
+# story/         storyboard and shot planning
+# media/         asset metadata, import, proxy and audio clip contracts
+# generation/    prompt brief, scene and shot planning, model routing, continuity,
+#                character/world bibles, creative direction, storyboard supervision,
+#                temporal QC, finishing profiles, feature-film orchestration and host bridge
+# src/           DIND prompt-video registry, dependency job graph, host contract and FFI
+# compositing/   layers, node graph, masks and color contracts
+# render/        settings, queue, validation and export profiles
+# pipeline/      production stages and delivery gates
+# storage/       manifests and recovery snapshots
+# security/      workspace path and destructive action policy
+# integrations/  versioned boundaries to the Ivan-VHS project family
+# tests/         executable Reaper assertions, including native GUI scene checks
+# examples/      native .rpr production examples
+# docs/          Reaper-native product vision, production pipeline and roadmap
+#
+# VISUAL DIRECTION — CINEMATIC NOIR
+# Deep black surfaces, crisp white content, restrained gray metadata and one
+# signal-yellow accent. Yellow is reserved for selection, focus and primary
+# actions. The viewer and timeline lead the hierarchy; panels stay quiet.
+# Inter Display carries hierarchy; IBM Plex Mono carries frame/timecode data.
+# Use a 4px spacing rhythm, thin separators, compact metadata and low-noise motion.
+#
+# NATIVE GUI
+# main.rpr offers an opt-in native-window launch. The Reaper source builds a
+# bounded RGUI scene and submits it through src/dind_host_ffi.rpr to a trusted
+# DIND Host Adapter. The adapter must implement the Reaper RGUI native host ABI
+# v1 callbacks and return a validated dind.native-ui.result.v1 acknowledgement.
+# No native library is auto-loaded. Without that external platform host, the
+# native scene is validated but no OS window is claimed to be open.
+#
+# PROMPT-TO-VIDEO
+# generation/brief.rpr validates content type, prompt, mode, duration, exact timebase,
+# dimensions, quality, audio mode and reference assets.
+# generation/director.rpr compiles shot prompts, camera/motion direction and continuity.
+# generation/story_plan.rpr validates scene order, frame ranges and shot assignment.
+# generation/model_router.rpr rejects models that do not satisfy mode, duration,
+# dimensions, references or audio requirements.
+# generation/orchestrator.rpr exposes generation_host_manifest() as the Reaper entry.
+# generation/host_bridge.rpr converts the Reaper brief to dind.video_request.v1 and
+# uses src/dind_main.rpr to build a dependency-ordered dind.host_dispatch.v1 manifest.
+# Video models are routed independently from audio/subtitle providers; auxiliary jobs
+# use capability-based provider selection instead of inheriting the video model.
+# The native job graph can schedule preflight, video/shot generation, sequence assembly,
+# temporal consistency and repair, upscale, audio, captions, master render and QC.
+# examples/reaper_prompt_to_video.rpr demonstrates a single prompt with auto-storyboard.
+# examples/full_film_request.rpr demonstrates a multi-shot production request.
+# generation/feature_pipeline.rpr adds canonical Character/World Bibles, shared
+# creative direction, storyboard coverage, approved-keyframe preparation and a
+# feature-production manifest that gates generation on the preparation job.
+# generation/temporal_qc.rpr validates host-measured identity/anatomy/flicker/motion
+# metrics and permits at most two targeted repair passes before manual review.
+# The generation graph schedules VFX graph execution, ACEScg/OCIO transforms,
+# dialogue/music/effects generation, dialogue-aware audio mix/master and final QC.
+# Supported rational cinema timebases include 24000/1001, 30000/1001 and 60000/1001.
+#
+# EXECUTION BOUNDARY
+# A Reaper plan is not generated media. Actual inference, secret lookup, provider routing,
+# job polling, file transfer, sandboxed decode, GPU work and encoding require a separately
+# installed and qualified DIND Host Adapter. The optional FFI is never loaded automatically.
+# Provider credentials stay in the OS-backed host secret store, never in .rpr source.
+# Import completion only after matching provider provenance, input digest and output evidence.
+#
+# WORKSPACE MODES
+# Overview / Edit / Animate / Generate / Composite / Deliver.
+# The inspector follows selection. The viewer remains image-first.
+# Timeline lanes distinguish video, images, animation exposure and audio.
+#
+# ACCESSIBILITY
+# Keyboard-first workflows, visible focus, readable labels, non-color status
+# signals, scalable panels and a reduced-motion mode are product requirements.
+#
+# CAPABILITY HONESTY
+# Reaper modules implement domain contracts, semantic screens and deterministic
+# validation. Native viewer rasterization, GPU compositor, codecs, audio device,
+# AI inference, event loop and production renderer require separate qualified hosts.
+#
+# ENTRY
+# main.rpr
+#
+export craft repository_profile() {
+    yield ["DIND", "Digital Image & Narrative Director", "CINEMATIC NOIR", "Reaper", ".rpr", "dind.source.v1", "source-only"]
+}
+
+export craft repository_departments() {
+    yield [
+        ["story", "Storyboard / sequence / shot planning"],
+        ["animation", "Frame-by-frame / exposure / drawing / camera"],
+        ["motion", "Keyframes / interpolation / transforms"],
+        ["editing", "Video / image / audio timeline"],
+        ["cgi", "Scene / camera / lighting / render adapters"],
+        ["compositing", "Layers / graph / masks / color"],
+        ["generation", "Prompt-to-video / scene and shot plans / model routing / references / audio"],
+        ["audio", "Dialogue / Foley / music / mix planning"],
+        ["finishing", "Render validation / delivery / QC"]
+    ]
+}
+
+export craft source_policy_valid(extension, language) {
+    yield extension == ".rpr" and language == "Reaper"
+}
+
+export craft repository_profile_valid() {
+    make profile := repository_profile()
+    make departments := repository_departments()
+    yield len(profile) == 7 and len(departments) == 9 and source_policy_valid(profile[4], profile[3])
+}

@@ -1,0 +1,52 @@
+# Converted from Swift: adapters/swift-evidence/Tests/PlatformEvidenceTests/PlatformEvidenceTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import PlatformEvidence
+
+# swift: final class PlatformEvidenceTests: XCTestCase {
+    craft fixture(sourceIdentity) {
+        vary payload := String(repeating: "a", count: 64)
+        vary event := String(repeating: "b", count: 64)
+        vary chain := String(repeating: "c", count: 64)
+        vary object := [
+            # swift: "schema": "pytyliki.platform-evidence.v1",
+            # swift: "sequence": "1",
+            # swift: "timestamp_epoch_ns": "1700000000000000000",
+            # swift: "provider": "linux-edac",
+            # swift: "event_code": 1,
+            # swift: "event_kind": "corrected",
+            # swift: "severity": "warning",
+            # swift: "cpu_id": NSNull(),
+            # swift: "source_record_id": "0",
+            # swift: "counter_total": "7",
+            # swift: "source_identity": sourceIdentity,
+            # swift: "payload_sha256": payload,
+            # swift: "event_sha256": event,
+            # swift: "chain_sha256": chain
+        # swift: ]
+        vary data := try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        yield String(decoding: data, as: UTF8.self)
+    }
+
+    craft testReadsVersionedEvidenceAndSummarizesCounters() {
+        vary records := try EvidenceReader.decodeJSONL(fixture())
+        vary summary := try EvidenceReader.summarize(records)
+        # swift: XCTAssertEqual(summary.total, 1)
+        # swift: XCTAssertEqual(summary.providers["linux-edac"], 1)
+        # swift: XCTAssertEqual(summary.correctedCounterTotal, 7)
+    }
+
+    craft testRejectsUnknownSchema() {
+        vary source := try fixture().replacingOccurrences(
+            # swift: of: "pytyliki.platform-evidence.v1",
+            # swift: with: "wrong.schema"
+        # swift: )
+        # swift: XCTAssertThrowsError(try EvidenceReader.decodeJSONL(source))
+    }
+
+    craft testRejectsPathTraversalIdentity() {
+        vary source := try fixture(sourceIdentity: "../../etc/passwd")
+        # swift: XCTAssertThrowsError(try EvidenceReader.decodeJSONL(source))
+    }
+}

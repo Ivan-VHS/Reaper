@@ -1,0 +1,12 @@
+# Positive and boundary conformance for the compass source-level profile.
+import "domains/compass/navigation.rpr" as compass
+
+assert(compass["compass_normalize_degrees"](-10) == 350, "negative bearing wraps clockwise")
+assert(compass["compass_normalize_degrees"](360) == 0, "full revolution becomes north")
+assert(compass["compass_course_error"](350, 10) == 20, "short clockwise course correction")
+assert(compass["compass_course_error"](10, 350) == -20, "short counter-clockwise course correction")
+assert(compass["compass_course_error"](0, 180) == -180, "half-turn tie is deterministic")
+assert(compass["compass_map_distance_meters"](2, 25000) == 50, "1:25000 map conversion")
+assert(compass["compass_map_distance_meters"](-1, 25000) == 0, "negative map distance is rejected")
+
+emit "COMPASS_NAVIGATION_V1:PASS"

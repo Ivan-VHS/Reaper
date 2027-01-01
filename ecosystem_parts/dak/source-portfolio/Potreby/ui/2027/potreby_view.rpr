@@ -1,0 +1,53 @@
+# Potreby — tactical fighting planning board, eight cells.
+# Run: python -m reaper ui/2027/potreby_view.rpr
+import "frameworks/ivhs_ui_2027.rpr" as ui
+
+make heading := ui["text"]("pot.heading", "Potreby heading", 24, 18, 1000, 36, "POTREBY / TACTICAL FIGHTING", "primary", "bold")
+make subtitle := ui["text"]("pot.subtitle", "Potreby subtitle", 24, 58, 1200, 24, "Plan the sequence · assign eight cells · inspect adjacency · resolve in the game host", "secondary", "regular")
+
+make n1 := ui["menu_item"]("pot.nav.fight", "Fight desk", 12, 18, 196, 40, "potreby.navigate.fight", true, "")
+make n2 := ui["menu_item"]("pot.nav.fighters", "Fighter select", 12, 66, 196, 40, "potreby.navigate.fighters", false, "")
+make n3 := ui["menu_item"]("pot.nav.plan", "Planning", 12, 114, 196, 40, "potreby.navigate.plan", false, "")
+make n4 := ui["menu_item"]("pot.nav.arena", "Arena", 12, 162, 196, 40, "potreby.navigate.arena", false, "")
+make nav := ui["panel"]("pot.navigation", "Potreby navigation", 24, 100, 220, 680, "elevated", [n1[1], n2[1], n3[1], n4[1]])
+
+make board_title := ui["text"]("pot.board.title", "Tactical board title", 18, 18, 800, 28, "TACTICAL BOARD · 8 CELLS", "primary", "bold")
+make c1t := ui["text"]("pot.cell1.title", "Cell one", 14, 12, 170, 22, "CELL 01 · HAND", "primary", "semibold")
+make c1s := ui["badge"]("pot.cell1.state", "ATTACK", 14, 42, 92, 24, "info")
+make c1 := ui["panel"]("pot.cell1", "Combat cell one", 18, 66, 190, 110, "surface", [c1t[1], c1s[1]])
+make c2t := ui["text"]("pot.cell2.title", "Cell two", 14, 12, 170, 22, "CELL 02 · GUARD", "primary", "semibold")
+make c2s := ui["badge"]("pot.cell2.state", "DEFENSE", 14, 42, 92, 24, "success")
+make c2 := ui["panel"]("pot.cell2", "Combat cell two", 220, 66, 190, 110, "surface", [c2t[1], c2s[1]])
+make c3t := ui["text"]("pot.cell3.title", "Cell three", 14, 12, 170, 22, "CELL 03 · FOOT", "primary", "semibold")
+make c3s := ui["badge"]("pot.cell3.state", "ATTACK", 14, 42, 92, 24, "info")
+make c3 := ui["panel"]("pot.cell3", "Combat cell three", 422, 66, 190, 110, "surface", [c3t[1], c3s[1]])
+make c4t := ui["text"]("pot.cell4.title", "Cell four", 14, 12, 170, 22, "CELL 04 · HAND", "primary", "semibold")
+make c4s := ui["badge"]("pot.cell4.state", "ATTACK", 14, 42, 92, 24, "info")
+make c4 := ui["panel"]("pot.cell4", "Combat cell four", 624, 66, 190, 110, "surface", [c4t[1], c4s[1]])
+make c5t := ui["text"]("pot.cell5.title", "Cell five", 14, 12, 170, 22, "CELL 05 · GUARD", "primary", "semibold")
+make c5s := ui["badge"]("pot.cell5.state", "DEFENSE", 14, 42, 92, 24, "success")
+make c5 := ui["panel"]("pot.cell5", "Combat cell five", 18, 194, 190, 110, "surface", [c5t[1], c5s[1]])
+make c6t := ui["text"]("pot.cell6.title", "Cell six", 14, 12, 170, 22, "CELL 06 · FOOT", "primary", "semibold")
+make c6s := ui["badge"]("pot.cell6.state", "ATTACK", 14, 42, 92, 24, "info")
+make c6 := ui["panel"]("pot.cell6", "Combat cell six", 220, 194, 190, 110, "surface", [c6t[1], c6s[1]])
+make c7t := ui["text"]("pot.cell7.title", "Cell seven", 14, 12, 170, 22, "CELL 07 · HAND", "primary", "semibold")
+make c7s := ui["badge"]("pot.cell7.state", "ATTACK", 14, 42, 92, 24, "info")
+make c7 := ui["panel"]("pot.cell7", "Combat cell seven", 422, 194, 190, 110, "surface", [c7t[1], c7s[1]])
+make c8t := ui["text"]("pot.cell8.title", "Cell eight", 14, 12, 170, 22, "CELL 08 · GUARD", "primary", "semibold")
+make c8s := ui["badge"]("pot.cell8.state", "DEFENSE", 14, 42, 92, 24, "success")
+make c8 := ui["panel"]("pot.cell8", "Combat cell eight", 624, 194, 190, 110, "surface", [c8t[1], c8s[1]])
+make board_note := ui["text"]("pot.board.note", "Board note", 18, 340, 800, 58, "Cell actions are semantic planning data. Adjacent-cell combo validation and turn resolution remain in the native Potreby game engine.", "secondary", "regular")
+make board := ui["panel"]("pot.board", "Eight-cell tactical planner", 264, 100, 870, 680, "surface", [board_title[1], c1[1], c2[1], c3[1], c4[1], c5[1], c6[1], c7[1], c8[1], board_note[1]])
+
+make combo_title := ui["text"]("pot.combo.title", "Combo panel title", 18, 18, 340, 28, "COMBO ANALYSIS", "primary", "bold")
+make combo1 := ui["text"]("pot.combo.route", "Combo route", 18, 66, 340, 44, "HAND → GUARD → FOOT", "info", "mono")
+make combo2 := ui["text"]("pot.combo.inputs", "Input sequence", 18, 126, 340, 72, "10 input slots · plan preview\nNo damage or winner is simulated here.", "secondary", "regular")
+make combo3 := ui["badge"]("pot.combo.state", "PENDING VALIDATION", 18, 218, 210, 24, "warning")
+make combo4 := ui["button"]("pot.combo.resolve", "Resolve in game host", 18, 270, 260, 40, "potreby.round.resolve.host", "secondary")
+make combo := ui["panel"]("pot.combo", "Combo inspector", 1154, 100, 422, 680, "elevated", [combo_title[1], combo1[1], combo2[1], combo3[1], combo4[1]])
+
+make packet := ui["shell"]("potreby", "Potreby Tactical Fighting", "icon.potreby", "theme:potreby.arena.2027", [heading[1], subtitle[1], nav[1], board[1], combo[1]])
+assert(packet[0] == "OK", "Potreby scene packet must validate")
+assert(packet[1][3] == "not_rendered", "Potreby must not claim native rendering")
+assert(packet[1][2][5][2] * 9 == packet[1][2][5][3] * 16, "Potreby scene must be 16:9")
+emit "POTREBY_UI_2027_RPR_PACKET_READY"

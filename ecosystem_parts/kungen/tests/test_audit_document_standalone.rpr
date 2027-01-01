@@ -1,0 +1,66 @@
+# Converted from Python: tests/test_audit_document_standalone.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.audit_document_standalone import audit_document, audit_tree
+# class StandaloneDocumentAuditTests(unittest.TestCase)
+craft StandaloneDocumentAuditTests__test_complete_reference_page_has_full_core_score(self) {
+    vary source := "# Example API Contract\n\nThis page specifies the bounded input and output behavior of the Example API for application developers.\n\n## Purpose\nExplain how a caller should use the interface.\n\n## Scope\nOnly version 1 is covered; network transport is excluded.\n\n## Status\nImplemented and verified on the listed host profile.\n\n## Source of truth\nSee the implementation and schema.\n\n## Verification\nRun the focused tests.\n\n| Field | Type |\n|---|---|\n| count | integer |\n\nCOMMAND = chr(96) * 3\n"
+    change source := source["replace"]("COMMAND = chr(96) * 3", (((chr(96) * 3) + "sh\nexample --check\n") + (chr(96) * 3)))
+    make report := audit_document("docs/example.md", source)
+    make _ := self["assertEqual"](report["score"], 5)
+    make _ := self["assertEqual"](report["missing"], [])
+    make _ := self["assertTrue"](report["signals"]["authority"])
+    make _ := self["assertTrue"](report["signals"]["visual"])
+    make _ := self["assertTrue"](report["signals"]["examples"])
+}
+
+craft StandaloneDocumentAuditTests__test_sparse_note_reports_missing_context_without_rewriting(self) {
+    make source := "# Short note\n\nA short technical note with no scope or status metadata.\n"
+    make report := audit_document("docs/note.md", source)
+    make _ := self["assertEqual"](report["score"], 2)
+    make _ := self["assertIn"]("purpose", report["missing"])
+    make _ := self["assertIn"]("scope", report["missing"])
+    make _ := self["assertIn"]("status", report["missing"])
+    make _ := self["assertIn"]("summary", report["missing"])
+}
+
+craft StandaloneDocumentAuditTests__test_fenced_code_does_not_create_false_headings(self) {
+    make tick := (chr(96) * 3)
+    make source := (((("# Parser reference\n\nA self-contained reference page explaining the valid parser input forms and output contract.\n\n" + tick) + "text\n## Scope\n## Status\n") + tick) + "\n")
+    make report := audit_document("docs/parser.md", source)
+    make _ := self["assertFalse"](report["signals"]["scope"])
+    make _ := self["assertFalse"](report["signals"]["status"])
+}
+
+craft StandaloneDocumentAuditTests__test_missing_audit_root_is_reported_as_unreadable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make missing := (Path(directory) / "not-a-repository")
+    make report := audit_tree(missing)
+    make _ := self["assertEqual"](report["summary"]["documents"], 0)
+    make _ := self["assertEqual"](report["summary"]["unreadable"], 1)
+    make _ := self["assertEqual"](report["unreadable"][0]["path"], ".")
+    make _ := self["assertIn"]("not a directory", report["unreadable"][0]["error"])
+}
+
+craft StandaloneDocumentAuditTests__test_tree_report_is_deterministic_and_ignores_build_folders(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "docs")["mkdir"]()
+    make _ := (root / "site")["mkdir"]()
+    make _ := ((root / "docs") / "b.md")["write_text"]("# B\n\nA document explaining B in sufficient context for a reader.\n", "utf-8")
+    make _ := ((root / "docs") / "a.md")["write_text"]("# A\n\nA document explaining A in sufficient context for a reader.\n", "utf-8")
+    make _ := ((root / "site") / "generated.md")["write_text"]("# Generated\n", "utf-8")
+    make first := audit_tree(root)
+    make second := audit_tree(root)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"]("[item['path'] for item in first['documents']]", ["docs/a.md", "docs/b.md"])
+    make _ := self["assertEqual"](first["summary"]["documents"], 2)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

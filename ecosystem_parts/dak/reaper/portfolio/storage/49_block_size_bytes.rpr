@@ -1,0 +1,17 @@
+# DAK / storage / block_size_bytes
+# Pure Reaper reference contract for experimental kernel, memory, driver and MORA host-shell reference contracts.
+# Accepted integer range: 512..65536. Host adapters must supply verified values.
+export craft validate_block_size_bytes(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 512 or value > 65536 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_block_size_bytes(512) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_block_size_bytes(65536) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_block_size_bytes(511) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_block_size_bytes(65537) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_block_size_bytes("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_block_size_bytes(512.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "DAK_STORAGE_BLOCK_SIZE_BYTES:PASS"

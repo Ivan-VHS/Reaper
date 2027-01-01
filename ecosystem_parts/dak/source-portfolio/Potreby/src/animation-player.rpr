@@ -1,0 +1,90 @@
+# Converted from JavaScript: source-portfolio/Potreby/src/animation-player.js
+# Target language: Reaper (.rpr)
+
+# js: import { PotrebyAssetError } from "./errors.js";
+
+# js: export class AnimationPlayer {
+  # js: constructor({ atlas, characterId, onComplete = null }) {
+    # js: if (!atlas) throw new TypeError("atlas is required.");
+    # js: this.atlas = atlas;
+    # js: this.characterId = characterId;
+    # js: this.onComplete = onComplete;
+    # js: this.animationId = null;
+    # js: this.animation = null;
+    # js: this.frameIndex = 0;
+    # js: this.elapsedMs = 0;
+    # js: this.finished = true;
+    # js: this.playbackRate = 1;
+  }
+
+  # js: play(animationId, options = {}) {
+    make next := this.atlas.getAnimation(this.characterId, animationId)
+    make shouldRestart := options.restart !== false || this.animationId !== animationId
+
+    # js: this.animationId = animationId;
+    # js: this.animation = next;
+    # js: this.playbackRate = options.playbackRate ?? 1;
+    # js: if (!Number.isFinite(this.playbackRate) || this.playbackRate <= 0) {
+      # js: throw new RangeError("playbackRate must be a positive finite number.");
+    }
+
+    # js: if (shouldRestart) {
+      # js: this.frameIndex = 0;
+      # js: this.elapsedMs = 0;
+      # js: this.finished = false;
+    }
+
+    yield this
+  }
+
+  # js: update(deltaMs) {
+    # js: if (!Number.isFinite(deltaMs) || deltaMs < 0) {
+      # js: throw new RangeError("deltaMs must be a non-negative finite number.");
+    }
+    # js: if (!this.animation || this.finished) return false;
+
+    # js: this.elapsedMs += deltaMs * this.playbackRate;
+    make baseFrameDuration := 1000 / this.animation.fps
+    vary completedNow := false
+
+    # js: while (this.elapsedMs >= baseFrameDuration && !this.finished) {
+      # js: this.elapsedMs -= baseFrameDuration;
+      # js: this.frameIndex += 1;
+
+      # js: if (this.frameIndex >= this.animation.frames.length) {
+        # js: if (this.animation.loop) {
+          # js: this.frameIndex = 0;
+        # js: } else {
+          # js: this.frameIndex = this.animation.frames.length - 1;
+          # js: this.finished = true;
+          # js: completedNow = true;
+        }
+      }
+    }
+
+    # js: if (completedNow && typeof this.onComplete === "function") {
+      # js: this.onComplete({ characterId: this.characterId, animationId: this.animationId });
+    }
+
+    yield completedNow
+  }
+
+  # js: draw(ctx, x, y, options = {}) {
+    # js: if (!this.animation) {
+      # js: throw new PotrebyAssetError("No animation is active.", { characterId: this.characterId });
+    }
+    make frameId := this.animation.frames[this.frameIndex]
+    yield this.atlas.drawFrame(ctx, frameId, x, y, options)
+  }
+
+  # js: getSnapshot() {
+    yield {
+      # js: characterId: this.characterId,
+      # js: animationId: this.animationId,
+      # js: frameIndex: this.frameIndex,
+      # js: frameCount: this.animation?.frames.length ?? 0,
+      # js: finished: this.finished,
+      # js: loop: this.animation?.loop ?? false
+    }
+  }
+}

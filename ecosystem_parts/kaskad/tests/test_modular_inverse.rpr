@@ -1,0 +1,45 @@
+# Converted from Python: tests/test_modular_inverse.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from kaskad_k3 import modular_inverse_radix_power
+# class ModularInverseTests(unittest.TestCase)
+craft ModularInverseTests__test_inverse_is_exact_for_successive_radix_powers(self) {
+    each depth in range(1, 6) {
+        make modulus := (1000 ** depth)
+        each value in [7, 13, 999, (-7), 1001] {
+            make inverse := modular_inverse_radix_power(value, depth)
+            make _ := self["assertGreaterEqual"](inverse, 0)
+            make _ := self["assertLess"](inverse, modulus)
+            make _ := self["assertEqual"](((value * inverse) % modulus), 1)
+        }
+    }
+}
+
+craft ModularInverseTests__test_composite_radix_requires_a_unit(self) {
+    each value in [0, 2, 5, 10, 250, 1000] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaisesRegex(ValueError, 'not invertible')
+        make _ := modular_inverse_radix_power(value, 3)
+    }
+}
+
+craft ModularInverseTests__test_depth_is_strictly_positive_and_bounded(self) {
+    each depth in [0, (-1), 1025] {
+        # py-with: self.subTest(depth=depth)
+        # py-with: self.assertRaises(ValueError)
+        make _ := modular_inverse_radix_power(7, depth)
+    }
+}
+
+craft ModularInverseTests__test_boolean_inputs_are_not_accepted_as_integers(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := modular_inverse_radix_power(true, 1)
+    # py-with: self.assertRaises(TypeError)
+    make _ := modular_inverse_radix_power(7, false)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,92 @@
+# Converted from Python: native/installer/test_duck_installer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import importlib.util
+# py-import: import sys
+make MODULE_PATH := Path(__file__)["with_name"]("duck_installer.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("duck_installer", MODULE_PATH)
+# py-stmt: assert SPEC and SPEC.loader
+make duck_installer := importlib["util"]["module_from_spec"](SPEC)
+# py-assign: sys.modules[SPEC.name] = duck_installer
+vary _tmp_assign := duck_installer
+make _ := SPEC["loader"]["exec_module"](duck_installer)
+# class DuckInstallerTests(unittest.TestCase)
+craft DuckInstallerTests__test_layout_is_aligned_and_non_overlapping(self) {
+    make parts := duck_installer["layout_for_bytes"]((8 * (1024 ** 3)))
+    make _ := self["assertEqual"](len(parts), 2)
+    make _ := self["assertEqual"]((parts[0]["first_lba"] % 2048), 0)
+    make _ := self["assertEqual"]((parts[1]["first_lba"] % 2048), 0)
+    make _ := self["assertEqual"]((parts[0]["last_lba"] + 1), parts[1]["first_lba"])
+    make _ := self["assertLess"](parts[1]["last_lba"], ((8 * (1024 ** 3)) // 512))
+}
+
+craft DuckInstallerTests__test_rejects_too_small_or_unaligned_targets(self) {
+    # py-with: self.assertRaises(duck_installer.InstallerError)
+    make _ := duck_installer["layout_for_bytes"]((1024 ** 3))
+    # py-with: self.assertRaises(duck_installer.InstallerError)
+    make _ := duck_installer["layout_for_bytes"](((4 * (1024 ** 3)) + 1))
+}
+
+craft DuckInstallerTests__test_writes_and_verifies_primary_and_backup_gpt(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make image := (Path(folder) / "duck.img")
+    # py-with: image.open('wb')
+    make _ := stream["truncate"]((4 * (1024 ** 3)))
+    make partitions := duck_installer["write_gpt_image"](image, 128)
+    make _ := self["assertEqual"]("[p.name for p in partitions]", ["Duck EFI", "Duck System"])
+    make result := duck_installer["verify_gpt_image"](image)
+    make _ := self["assertEqual"](result["status"], "gpt-verified")
+    make _ := self["assertEqual"](result["sectors"], ((4 * (1024 ** 3)) // 512))
+}
+
+craft DuckInstallerTests__test_corrupt_gpt_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make image := (Path(folder) / "duck.img")
+    # py-with: image.open('wb')
+    make _ := stream["truncate"]((4 * (1024 ** 3)))
+    make _ := duck_installer["write_gpt_image"](image, 128)
+    # py-with: image.open('r+b')
+    make _ := stream["seek"]((512 + 20))
+    make _ := stream["write"]("b'bad!'")
+    # py-with: self.assertRaises(duck_installer.InstallerError)
+    make _ := duck_installer["verify_gpt_image"](image)
+}
+
+craft DuckInstallerTests__test_refuses_device_targets(self) {
+    # py-with: self.assertRaises(duck_installer.InstallerError)
+    make _ := duck_installer["verify_gpt_image"](Path("/dev/null"))
+}
+
+craft DuckInstallerTests__test_partitioning_requires_explicit_apply(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make image := (Path(folder) / "duck.img")
+    # py-with: image.open('wb')
+    make _ := stream["truncate"]((4 * (1024 ** 3)))
+    make result := duck_installer["main"](["partition-image", "--image", str(image), "--confirm-image-write"])
+    make _ := self["assertEqual"](result, 2)
+    # py-with: self.assertRaises(duck_installer.InstallerError)
+    make _ := duck_installer["verify_gpt_image"](image)
+}
+
+craft DuckInstallerTests__test_stages_uefi_fallback_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(folder)
+    make loader := (root / "BOOTX64.EFI")
+    make conf := (root / "limine.conf")
+    make kernel := (root / "dak.elf")
+    make _ := loader["write_bytes"]("b'efi'")
+    make _ := conf["write_text"]("timeout: 3\n", "utf-8")
+    make _ := kernel["write_bytes"]("b'kernel'")
+    make staged := duck_installer["stage_efi"]((root / "esp"), loader, conf, kernel)
+    make _ := self["assertIn"]("EFI/BOOT/BOOTX64.EFI", staged)
+    make _ := self["assertEqual"]((root / "esp/EFI/BOOT/BOOTX64.EFI")["read_bytes"](), "b'efi'")
+    make _ := self["assertEqual"]((root / "esp/boot/dak.elf")["read_bytes"](), "b'kernel'")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,73 @@
+# Duck OS 563 system-program catalog conformance.
+# Reaper reference runtime and VM only; no host command or privileged action is executed.
+
+import "../specs/system/system_program_catalog_563.rpr" as programs
+
+assert(programs["program_count"]() == 563, "catalog contains exactly 563 programs")
+assert(programs["catalog_valid"](), "all descriptors are valid and IDs/commands are unique")
+assert(size(programs["program_domains"]()) == 14, "catalog exposes fourteen system domains")
+assert(size(programs["program_groups"]()) == 14, "catalog includes fourteen domain summaries")
+
+assert(programs["program_domain_count"]("system.health") == 35, "system health domain contains 35 programs")
+assert(programs["program_domain_count"]("processes") == 41, "process domain contains 41 programs")
+assert(programs["program_domain_count"]("filesystem.storage") == 58, "filesystem domain contains 58 programs")
+assert(programs["program_domain_count"]("memory.virtual") == 35, "memory domain contains 35 programs")
+assert(programs["program_domain_count"]("network") == 48, "network domain contains 48 programs")
+assert(programs["program_domain_count"]("devices") == 40, "device domain contains 40 programs")
+assert(programs["program_domain_count"]("security") == 44, "security domain contains 44 programs")
+assert(programs["program_domain_count"]("services.ipc") == 42, "service and IPC domain contains 42 programs")
+assert(programs["program_domain_count"]("packages.updates") == 38, "package domain contains 38 programs")
+assert(programs["program_domain_count"]("boot.kernel") == 38, "boot and kernel domain contains 38 programs")
+assert(programs["program_domain_count"]("logs.telemetry") == 38, "logs domain contains 38 programs")
+assert(programs["program_domain_count"]("desktop.session") == 38, "desktop domain contains 38 programs")
+assert(programs["program_domain_count"]("developer.tools") == 34, "developer domain contains 34 programs")
+assert(programs["program_domain_count"]("recovery.backup") == 34, "recovery domain contains 34 programs")
+
+assert(programs["program_find"]("duck.system.health.uptime") != nothing, "uptime program has a stable ID")
+assert(programs["program_find"]("duck.filesystem.storage.file-hash") != nothing, "file hash program is registered")
+assert(programs["program_find"]("duck.network.wifi-connect-request") != nothing, "network connection request is registered")
+assert(programs["program_find"]("duck.security.capability-audit") != nothing, "capability audit program is registered")
+assert(programs["program_find"]("duck.boot.kernel.kernel-version") != nothing, "kernel version program is registered")
+assert(programs["program_find"]("duck.recovery.backup.recovery-report") != nothing, "recovery report program has a stable ID")
+assert(programs["program_find"]("duck.unknown.missing") == nothing, "unknown program IDs do not resolve")
+
+make read_only := programs["dispatch_decision"]("duck.system.health.uptime", [], ["system.status.read"], "running", false)
+assert(read_only == "policy-only-no-effect-executed", "read-only admission never executes a command")
+make no_capability := programs["dispatch_decision"]("duck.system.health.uptime", [], [], "running", false)
+assert(no_capability == "deny-capability", "missing exact capability is denied")
+make stopped_caller := programs["dispatch_decision"]("duck.system.health.uptime", [], ["system.status.read"], "stopped", false)
+assert(stopped_caller == "deny-caller-state", "non-running callers cannot dispatch")
+make unknown_program := programs["dispatch_decision"]("duck.unknown.missing", [], ["system.status.read"], "running", false)
+assert(unknown_program == "deny-unknown-program", "unknown programs are denied")
+make invalid_args := programs["dispatch_decision"]("duck.system.health.uptime", "not-an-argv-list", ["system.status.read"], "running", false)
+assert(invalid_args == "deny-invalid-arguments", "argv must be a bounded vector")
+make missing_consent := programs["dispatch_decision"]("duck.desktop.session.theme-change-request", [], ["desktop.preferences.write"], "running", false)
+assert(missing_consent == "deny-user-consent", "user preference mutation requires consent")
+make approved_user_write := programs["dispatch_decision"]("duck.desktop.session.theme-change-request", [], ["desktop.preferences.write"], "running", true)
+assert(approved_user_write == "policy-only-no-effect-executed", "approved user mutation still requires a native provider")
+make privileged_request := programs["dispatch_decision"]("duck.packages.updates.package-install-request", [], ["packages.install.request"], "running", true)
+assert(privileged_request == "require-reviewed-privileged-service", "package installation is never run by the policy module")
+make privileged_without_consent := programs["dispatch_decision"]("duck.packages.updates.package-install-request", [], ["packages.install.request"], "running", false)
+assert(privileged_without_consent == "deny-user-consent", "privileged package changes require explicit consent first")
+
+
+
+
+
+
+
+
+make uptime_plan := programs["system_health_uptime"]([], ["system.status.read"], "running", false)
+assert(uptime_plan == ["provider-request-v1", "duck.system.health.uptime", "duck-uptime", "duck.provider.system-status.v1", [], "system.status.read", "read-only", 1048576, "provider-must-revalidate", "policy-only-no-effect-executed"], "health entry point returns a bounded provider request envelope")
+make storage_plan := programs["filesystem_storage_file_hash"]([], ["files.read.selected"], "running", false)
+assert(storage_plan[0] == "provider-request-v1" and storage_plan[3] == "duck.provider.storage.v1", "storage entry point targets its declared provider")
+make network_denied := programs["network_wifi_connect_request"]([], ["network.configure.request"], "running", false)
+assert(network_denied == ["denied", "deny-user-consent"], "network mutation entry point requires consent")
+make audit_plan := programs["security_capability_audit"]([], ["security.audit.read"], "running", false)
+assert(audit_plan[0] == "provider-request-v1", "security audit entry point is callable")
+make package_denied := programs["packages_updates_package_install_request"]([], ["packages.install.request"], "running", true)
+assert(package_denied == ["denied", "require-reviewed-privileged-service"], "package entry point cannot execute privileged work")
+make recovery_plan := programs["recovery_backup_recovery_report"]([], ["recovery.inspect"], "running", false)
+assert(recovery_plan[0] == "provider-request-v1", "recovery entry point is callable")
+
+emit "DUCK_SYSTEM_PROGRAM_CATALOG_563:PASS"

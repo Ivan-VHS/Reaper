@@ -1,0 +1,58 @@
+# Unified assistant profile. Public craft names are preserved; sections remain grouped by responsibility.
+
+# This file is the canonical home for memory, repository context and review policy.
+
+# Kungen: preserve source provenance; never store credentials or unredacted private content.
+craft assistant_memory_fields() {
+    yield ["repository", "source_url", "author", "publication_date", "license", "claim_type", "confidence", "recorded_at"]
+}
+
+craft assistant_never_store() {
+    yield ["api_keys", "access_tokens", "passwords", "private_keys", "session_cookies", "personal_secrets", "unredacted_private_payloads"]
+}
+
+craft assistant_memory_retention_mode() {
+    yield "explicit_repository_evidence_only"
+}
+
+# Kungen: repository identity and source integrity boundary.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Kungen"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Kungen is a personal learning and reference system, not an official federation, certification body or authenticated lineage authority.",
+        "Separate sourced references, personal observations, experimental notes and instructor-dependent material.",
+        "Preserve source attribution, media licensing and consent boundaries.",
+        "Use practical, verifiable instruction and clearly label uncertainty."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "PRODUCT_SYSTEM.md", "repository source and references"]
+}
+
+# Kungen: factual, instructional and media review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Source quality, date, authorship and attribution.",
+        "Separation of documented facts, personal interpretation and experimental notes.",
+        "Clearly identify drills requiring a qualified instructor or training partner.",
+        "Media licensing, consent and provenance of images and videos.",
+        "Avoid unsupported safety, medical or lineage claims."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "source_url",
+        "author",
+        "publication_date",
+        "license",
+        "consent_status",
+        "instructor_requirement",
+        "claim_type",
+        "confidence"
+    ]
+}

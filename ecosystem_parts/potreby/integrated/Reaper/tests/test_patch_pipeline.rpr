@@ -1,0 +1,166 @@
+# Converted from Python: integrated/Reaper/tests/test_patch_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: import hashlib
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make MODULE := ((Path(__file__)["parents"][1] / "tools") / "reaper_patch.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("reaper_patch", MODULE)
+make patcher := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](patcher)
+# class PatchPipelineTests(unittest.TestCase)
+craft PatchPipelineTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := self["git"]("init", "-q")
+    make _ := self["git"]("config", "core.autocrlf", "false")
+    make _ := self["git"]("config", "user.email", "tests@example.invalid")
+    make _ := self["git"]("config", "user.name", "REAPER tests")
+    make _ := self["git"]("config", "core.autocrlf", "false")
+    make _ := (self["root"] / "sample.txt")["write_bytes"]("b'before\\n'")
+    make _ := self["git"]("add", "sample.txt")
+    make _ := self["git"]("commit", "-qm", "base")
+    # py-assign: self.base = self.git('rev-parse', 'HEAD').strip()
+    change _tmp_assign := self["git"]("rev-parse", "HEAD")["strip"]()
+    make _ := (self["root"] / "sample.txt")["write_bytes"]("b'after\\n'")
+    make _ := self["git"]("commit", "-qam", "change")
+    # py-assign: self.head = self.git('rev-parse', 'HEAD').strip()
+    change _tmp_assign := self["git"]("rev-parse", "HEAD")["strip"]()
+    # py-assign: self.proposal = self.root / 'proposal'
+    change _tmp_assign := (self["root"] / "proposal")
+    make _ := patcher["create_proposal"](self["root"], self["base"], self["head"], self["proposal"])
+}
+
+craft PatchPipelineTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PatchPipelineTests__git(self) {
+    yield subprocess["check_output"](["git", "-C", str(self["root"]), args], true)
+}
+
+craft PatchPipelineTests__test_verify_apply_and_rollback(self) {
+    make _ := self["git"]("checkout", "-q", self["base"])
+    make _ := patcher["verify"](self["root"], self["proposal"])
+    make _ := patcher["apply"](self["root"], self["proposal"])
+    make _ := self["assertEqual"]((self["root"] / "sample.txt")["read_bytes"](), "b'after\\n'")
+    make _ := patcher["rollback"](self["root"], self["proposal"])
+    make _ := self["assertEqual"]((self["root"] / "sample.txt")["read_bytes"](), "b'before\\n'")
+}
+
+craft PatchPipelineTests__test_crlf_base_hash_uses_exact_blob_bytes(self) {
+    make _ := self["git"]("config", "core.autocrlf", "false")
+    make path := (self["root"] / "crlf.txt")
+    make _ := path["write_bytes"]("b'before\\r\\n'")
+    make _ := self["git"]("add", "crlf.txt")
+    make _ := self["git"]("commit", "-qm", "add CRLF file")
+    make base := self["git"]("rev-parse", "HEAD")["strip"]()
+    make _ := path["write_bytes"]("b'after\\r\\n'")
+    make _ := self["git"]("add", "crlf.txt")
+    make _ := self["git"]("commit", "-qm", "change CRLF file")
+    make head := self["git"]("rev-parse", "HEAD")["strip"]()
+    make proposal := (self["root"] / "crlf-proposal")
+    make _ := patcher["create_proposal"](self["root"], base, head, proposal)
+    make manifest := json["loads"]((proposal / "manifest.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](manifest["files"][0]["base_sha256"], hashlib["sha256"]("b'before\\r\\n'")["hexdigest"]())
+    make _ := self["git"]("checkout", "-q", base)
+    make _ := patcher["verify"](self["root"], proposal)
+    make _ := patcher["apply"](self["root"], proposal)
+    make _ := self["assertEqual"](path["read_bytes"](), "b'after\\r\\n'")
+}
+
+craft PatchPipelineTests__test_binary_file_is_manifested_and_applied(self) {
+    make path := (self["root"] / "asset.bin")
+    make _ := path["write_bytes"](bytes([0, 1, 2, 255]))
+    make _ := self["git"]("add", "asset.bin")
+    make _ := self["git"]("commit", "-qm", "add binary")
+    make base := self["git"]("rev-parse", "HEAD")["strip"]()
+    make _ := path["write_bytes"](bytes([0, 9, 2, 254]))
+    make _ := self["git"]("add", "asset.bin")
+    make _ := self["git"]("commit", "-qm", "change binary")
+    make head := self["git"]("rev-parse", "HEAD")["strip"]()
+    make proposal := (self["root"] / "binary-proposal")
+    make _ := patcher["create_proposal"](self["root"], base, head, proposal)
+    make manifest := json["loads"]((proposal / "manifest.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"]("[item['path'] for item in manifest['files']]", ["asset.bin"])
+    make _ := self["git"]("checkout", "-q", base)
+    make _ := patcher["verify"](self["root"], proposal)
+    make _ := patcher["apply"](self["root"], proposal)
+    make _ := self["assertEqual"](path["read_bytes"](), bytes([0, 9, 2, 254]))
+}
+
+craft PatchPipelineTests__test_new_and_deleted_files_have_explicit_base_presence(self) {
+    make base := self["base"]
+    make _ := (self["root"] / "sample.txt")["unlink"]()
+    make _ := (self["root"] / "new.txt")["write_bytes"]("b'new\\n'")
+    make _ := self["git"]("add", "-A")
+    make _ := self["git"]("commit", "-qm", "create and delete files")
+    make head := self["git"]("rev-parse", "HEAD")["strip"]()
+    make proposal := (self["root"] / "create-delete-proposal")
+    make _ := patcher["create_proposal"](self["root"], base, head, proposal)
+    make manifest := json["loads"]((proposal / "manifest.json")["read_text"]("utf-8"))
+    make by_path := "{item['path']: item for item in manifest['files']}"
+    make _ := self["assertTrue"](by_path["sample.txt"]["base_exists"])
+    make _ := self["assertFalse"](by_path["new.txt"]["base_exists"])
+    make _ := self["git"]("checkout", "-q", base)
+    make _ := patcher["verify"](self["root"], proposal)
+    make _ := patcher["apply"](self["root"], proposal)
+    make _ := self["assertFalse"]((self["root"] / "sample.txt")["exists"]())
+    make _ := self["assertEqual"]((self["root"] / "new.txt")["read_bytes"](), "b'new\\n'")
+}
+
+craft PatchPipelineTests__test_tampered_patch_is_rejected(self) {
+    make path := (self["proposal"] / "proposal.patch")
+    make _ := path["write_bytes"]((path["read_bytes"]() + "b'# tamper\\n'"))
+    # py-with: self.assertRaisesRegex(ValueError, 'digest mismatch')
+    make _ := patcher["load_proposal"](self["root"], self["proposal"])
+}
+
+craft PatchPipelineTests__test_manifest_cannot_omit_a_patch_section(self) {
+    make manifest_path := (self["proposal"] / "manifest.json")
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-assign: manifest['files'] = []
+    vary _tmp_assign := []
+    make _ := manifest_path["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'manifest file list')
+    make _ := patcher["load_proposal"](self["root"], self["proposal"])
+}
+
+craft PatchPipelineTests__test_base_drift_is_rejected(self) {
+    make _ := self["git"]("checkout", "-q", self["base"])
+    make _ := (self["root"] / "sample.txt")["write_bytes"]("b'unexpected\\n'")
+    # py-with: self.assertRaisesRegex(ValueError, 'base content changed')
+    make _ := patcher["verify"](self["root"], self["proposal"])
+}
+
+craft PatchPipelineTests__test_path_traversal_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'unsafe patch path')
+    make _ := patcher["safe_path"]("../outside.txt")
+}
+
+craft PatchPipelineTests__test_windows_path_forms_are_rejected(self) {
+    each path in ["..\\outside.txt", "C:\\outside.txt", "C:relative.txt", "\\\\server\\share\\outside.txt", "src/file.txt:alternate-stream", ".GIT/config"] {
+        # py-with: self.subTest(path=path)
+        # py-with: self.assertRaises(ValueError)
+        make _ := patcher["safe_path"](path)
+    }
+}
+
+craft PatchPipelineTests__test_symlink_target_is_rejected(self) {
+    make outside := (self["root"] / "outside")
+    make _ := outside["mkdir"](true)
+    make link := (self["root"] / "linked")
+    make _ := link["symlink_to"](outside, true)
+    # py-with: self.assertRaisesRegex(ValueError, 'symlink path component')
+    make _ := patcher["ensure_no_symlink"](self["root"], "linked/escape.txt")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

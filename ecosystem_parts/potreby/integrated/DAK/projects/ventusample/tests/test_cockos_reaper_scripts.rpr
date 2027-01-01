@@ -1,0 +1,35 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tests/test_cockos_reaper_scripts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DIR := (((ROOT / "integrations") / "cockos-reaper") / "kora")
+# class CockosReaScriptTests(unittest.TestCase)
+craft CockosReaScriptTests__test_three_reaper_actions(self) {
+    make files := sorted(DIR["glob"]("*.lua"))
+    make _ := self["assertEqual"](len(files), 3)
+    each p in files {
+        make s := p["read_text"]("utf-8")
+        make _ := self["assertIn"]("-- @description", s)
+        make _ := self["assertIn"]("reaper", s)
+        make _ := self["assertNotIn"]("os.execute", s)
+        make _ := self["assertNotIn"]("io.popen", s)
+    }
+}
+
+craft CockosReaScriptTests__test_mutation_is_undoable(self) {
+    make s := (DIR / "Kora_Prefix_Selected_Tracks.lua")["read_text"]()
+    make _ := self["assertIn"]("Undo_BeginBlock", s)
+    make _ := self["assertIn"]("Undo_EndBlock", s)
+}
+
+craft CockosReaScriptTests__test_read_only_apps(self) {
+    each n in ["Kora_Track_Health.lua", "Kora_Marker_Region_Report.lua"] {
+        make _ := self["assertNotIn"]("Undo_BeginBlock", (DIR / n)["read_text"]())
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

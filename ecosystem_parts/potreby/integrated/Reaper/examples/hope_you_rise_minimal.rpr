@@ -1,0 +1,24 @@
+# HopeYouRise — minimal Reaper-native graphics-core example.
+import "../stdlib/hope_you_rise.rpr" as hyr
+
+make origin := hyr["hyr_vec3_make"](0.0, 0.0, 0.0)
+make right := hyr["hyr_vec3_make"](1.0, 0.0, 0.0)
+make up := hyr["hyr_vec3_make"](0.0, 1.0, 0.0)
+make forward := hyr["hyr_vec3_make"](0.0, 0.0, 1.0)
+
+make view := hyr["hyr_view_matrix"](right[1], up[1], forward[1], origin[1])
+make projection := hyr["hyr_perspective_projection"](1.0, 16.0 / 9.0, 0.1, 1000.0)
+make identity := hyr["hyr_matrix4_identity"]()
+make viewport := hyr["hyr_viewport_make"](0, 0, 1920, 1080, 1920, 1080)
+
+assert(view[0] == "OK", "camera view must validate")
+assert(projection[0] == "OK", "camera projection must validate")
+assert(viewport[0] == "OK", "viewport must fit the render target")
+
+make camera := hyr["hyr_camera_make"](view[1], projection[1], viewport[1], 0.1, 1000.0)
+make profile := hyr["hyr_default_profile"]()
+
+assert(camera[0] == "OK", "camera descriptor must validate")
+assert(hyr["hyr_profile_valid"](profile), "engine profile must validate")
+emit hyr["HYR_ENGINE_NAME"]
+emit "HopeYouRise graphics core ready"

@@ -1,0 +1,35 @@
+# Converted from PowerShell: integrated/Reaper/scripts/install-runtime.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: $ErrorActionPreference = "Stop"
+
+# ps1: $Root = Split-Path -Parent $PSScriptRoot
+# ps1: $Python = if ($env:PYTHON) { $env:PYTHON } else { "python" }
+# ps1: $VenvPath = if ($env:REAPER_VENV) { $env:REAPER_VENV } else { Join-Path $Root ".venv" }
+# ps1: $VenvPython = Join-Path $VenvPath "Scripts\python.exe"
+# ps1: $Reaper = Join-Path $VenvPath "Scripts\reaper.exe"
+
+# ps1: & $Python -m venv $VenvPath
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Python virtual-environment creation failed" }
+
+# ps1: & $VenvPython -m pip install --upgrade pip setuptools
+# ps1: if ($LASTEXITCODE -ne 0) { throw "pip/setuptools bootstrap failed" }
+
+# ps1: & $VenvPython -m pip install --no-deps $Root
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Reaper package installation failed" }
+
+# ps1: & $Reaper --version
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Reaper CLI did not start" }
+
+# ps1: & $Reaper --check (Join-Path $Root "examples/flow.rpr")
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Reaper source check failed" }
+
+# ps1: & $Reaper (Join-Path $Root "examples/flow.rpr")
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Tree-walk smoke test failed" }
+
+# ps1: & $Reaper --engine vm (Join-Path $Root "examples/flow.rpr")
+# ps1: if ($LASTEXITCODE -ne 0) { throw "VM smoke test failed" }
+
+emit ""
+emit "Reaper Runtime is installed in: $VenvPath"
+emit "Activate it with: & '$VenvPath\Scripts\Activate.ps1'"

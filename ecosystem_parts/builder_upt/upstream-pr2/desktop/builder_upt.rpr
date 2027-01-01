@@ -1,0 +1,254 @@
+# Converted from Python: upstream-pr2/desktop/builder_upt.py
+# Target language: Reaper (.rpr)
+
+# Builder-UPT — native local build and toolchain workbench.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import queue
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# class BuilderUPT(tk.Tk)
+craft BuilderUPT____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("Builder-UPT / Project Foundry")
+    make _ := self["geometry"]("1380x860")
+    make _ := self["minsize"](1080, 700)
+    make _ := self["configure"]("#EAF0F8")
+    # py-ann: self.project: Path | None = None
+    # py-assign: self.project_kind = ''
+    vary _tmp_assign := ""
+    # py-assign: self.busy = False
+    change _tmp_assign := false
+    # py-ann: self.events: queue.Queue[tuple[str, str]] = queue.Queue()
+    make _ := self["_build"]()
+    make _ := self["_refresh_toolchains"]()
+    make _ := self["after"](100, self["_poll_events"])
+}
+
+craft BuilderUPT___build(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"](".", ["Segoe UI", 10], "#F3F6FB", "#182A45")
+    make _ := style["configure"]("TFrame", "#F3F6FB")
+    make _ := style["configure"]("Panel.TFrame", "#FFFFFF", "ridge", 1)
+    make _ := style["configure"]("TLabel", "#FFFFFF", "#182A45")
+    make _ := style["configure"]("Muted.TLabel", "#647A98")
+    make _ := style["configure"]("Hero.TLabel", "#102443", "#F4F8FF", ["Segoe UI Semibold", 23])
+    make _ := style["configure"]("TButton", "#DFE8F4", "#173355", [12, 9], "#B8C9DE")
+    make _ := style["map"]("TButton", [["active", "#CFDDF0"], ["pressed", "#BED0E7"]])
+    make _ := style["configure"]("Accent.TButton", "#F0A64B", "#211B13", [14, 10], ["Segoe UI Semibold", 10])
+    make _ := style["map"]("Accent.TButton", [["active", "#FFC16F"], ["pressed", "#D78A32"]])
+    make shell := ttk["Frame"](self, 18)
+    make _ := shell["pack"]("both", true)
+    make banner := tk["Canvas"](shell, 84, "#102443", 0)
+    make _ := banner["pack"]("x", [0, 14])
+    each x in range(0, 1400, 24) {
+        make _ := banner["create_line"](x, 0, (x - 84), 84, "#1E3D64")
+    }
+    make _ := banner["create_text"](22, 22, "BUILDER-UPT", "nw", "#FFFFFF", ["Segoe UI Semibold", 22])
+    make _ := banner["create_text"](24, 58, "PROJECT FOUNDRY   /   LOCAL TOOLCHAIN · REPRODUCIBLE OUTPUT", "nw", "#AFC7E5", ["Cascadia Mono", 9])
+    make _ := ttk["Button"](shell, "Open project folder", "Accent.TButton", self["open_project"])["pack"]("e", [0, 12])
+    make body := ttk["Frame"](shell)
+    make _ := body["pack"]("both", true)
+    make source := ttk["Frame"](body, "Panel.TFrame", 16)
+    make _ := source["pack"]("left", "y")
+    make _ := source["configure"](310)
+    make _ := source["pack_propagate"](false)
+    make _ := ttk["Label"](source, "SOURCE PACKAGE", ["Segoe UI Semibold", 11])["pack"]("w")
+    # py-assign: self.project_name = ttk.Label(source, text='No project selected', font=('Segoe UI Semibold', 15), wraplength=260)
+    vary _tmp_assign := ttk["Label"](source, "No project selected", ["Segoe UI Semibold", 15], 260)
+    make _ := self["project_name"]["pack"]("w", [16, 7])
+    # py-assign: self.project_path = ttk.Label(source, text='Choose a local project folder containing CMakeLists.txt or Cargo.toml.', style='Muted.TLabel', wraplength=260)
+    change _tmp_assign := ttk["Label"](source, "Choose a local project folder containing CMakeLists.txt or Cargo.toml.", "Muted.TLabel", 260)
+    make _ := self["project_path"]["pack"]("w")
+    make _ := ttk["Separator"](source)["pack"]("x", 16)
+    make _ := ttk["Label"](source, "DETECTED BUILD SYSTEM", "Muted.TLabel")["pack"]("w")
+    # py-assign: self.kind_label = ttk.Label(source, text='—', font=('Segoe UI Semibold', 13))
+    change _tmp_assign := ttk["Label"](source, "—", ["Segoe UI Semibold", 13])
+    make _ := self["kind_label"]["pack"]("w", [4, 12])
+    make _ := ttk["Label"](source, "OUTPUT DESTINATION", "Muted.TLabel")["pack"]("w")
+    # py-assign: self.output_label = ttk.Label(source, text='Per-user build cache', wraplength=260)
+    change _tmp_assign := ttk["Label"](source, "Per-user build cache", 260)
+    make _ := self["output_label"]["pack"]("w", [4, 12])
+    # py-assign: self.build_button = ttk.Button(source, text='Configure + Build', style='Accent.TButton', command=self.start_build, state='disabled')
+    change _tmp_assign := ttk["Button"](source, "Configure + Build", "Accent.TButton", self["start_build"], "disabled")
+    make _ := self["build_button"]["pack"]("x", [12, 6])
+    make _ := ttk["Button"](source, "Refresh toolchains", self["_refresh_toolchains"])["pack"]("x")
+    make _ := ttk["Label"](source, "Source files are not rewritten. Build output is placed in the user's cache directory.", "Muted.TLabel", 260)["pack"]("w", [18, 0])
+    make centre := ttk["Frame"](body, "Panel.TFrame", 16)
+    make _ := centre["pack"]("left", "both", true, 12)
+    make _ := ttk["Label"](centre, "BUILD MATRIX", ["Segoe UI Semibold", 11])["pack"]("w")
+    make _ := ttk["Label"](centre, "Choose the matching host toolchain; cross-compilers are reported separately.", "Muted.TLabel")["pack"]("w", [4, 12])
+    make matrix := ttk["Frame"](centre)
+    make _ := matrix["pack"]("x")
+    # py-assign: self.matrix_values = {}
+    change _tmp_assign := {}
+    each _item in [["HOST", "Detected host architecture"], ["CMAKE", "Configure and compile"], ["CARGO", "Rust release profile"]] {
+        make card := ttk["Frame"](matrix, "Panel.TFrame", 12)
+        make _ := card["pack"]("left", "x", true, [0, 8])
+        make _ := ttk["Label"](card, name, "Muted.TLabel")["pack"]("w")
+        make value := ttk["Label"](card, "Not checked", ["Segoe UI Semibold", 12])
+        make _ := value["pack"]("w", [5, 2])
+        make _ := ttk["Label"](card, detail, "Muted.TLabel", 145)["pack"]("w")
+        # py-assign: self.matrix_values[name] = value
+        change _tmp_assign := value
+    }
+    make _ := ttk["Label"](centre, "BUILD LOG", ["Segoe UI Semibold", 11])["pack"]("w", [22, 8])
+    # py-assign: self.log = tk.Text(centre, bg='#0E1D31', fg='#DCE9FA', insertbackground='#F0A64B', relief='flat', padx=12, pady=12, wrap='word', font=('Cascadia Mono', 9))
+    change _tmp_assign := tk["Text"](centre, "#0E1D31", "#DCE9FA", "#F0A64B", "flat", 12, 12, "word", ["Cascadia Mono", 9])
+    make _ := self["log"]["pack"]("both", true)
+    make _ := self["log"]["insert"]("1.0", "Builder-UPT is ready. Open a local CMake or Cargo project to inspect its build plan.\n")
+    make _ := self["log"]["configure"]("disabled")
+    make tools := ttk["Frame"](body, "Panel.TFrame", 14)
+    make _ := tools["pack"]("left", "y")
+    make _ := tools["configure"](230)
+    make _ := tools["pack_propagate"](false)
+    make _ := ttk["Label"](tools, "TOOLCHAIN STATUS", ["Segoe UI Semibold", 11])["pack"]("w")
+    # py-assign: self.tool_list = tk.Listbox(tools, bg='#F5F8FD', fg='#1D3555', relief='flat', highlightthickness=0, font=('Cascadia Mono', 9), activestyle='none')
+    change _tmp_assign := tk["Listbox"](tools, "#F5F8FD", "#1D3555", "flat", 0, ["Cascadia Mono", 9], "none")
+    make _ := self["tool_list"]["pack"]("both", true, [12, 10])
+    # py-assign: self.status = ttk.Label(shell, text='READY  ·  NO BUILD RUNNING', style='Muted.TLabel')
+    change _tmp_assign := ttk["Label"](shell, "READY  ·  NO BUILD RUNNING", "Muted.TLabel")
+    make _ := self["status"]["pack"]("w", [12, 0])
+}
+
+craft BuilderUPT___refresh_toolchains(self) {
+    make tools := ["cmake", "ninja", "clang", "gcc", "cargo", "rustc", "dotnet"]
+    make found := "{name: shutil.which(name) for name in tools}"
+    make _ := self["tool_list"]["delete"](0, "end")
+    each _item in found["items"]() {
+        make _ := self["tool_list"]["insert"]("end", text(pick(path, "●", "○")) ++ "  " ++ text(name) ++ " " ++ text(pick(path, "available", "not found")))
+    }
+    make _ := self["matrix_values"]["CMAKE"]["configure"](pick(found["cmake"], "Available", "Missing"))
+    make _ := self["matrix_values"]["CARGO"]["configure"](pick(found["cargo"], "Available", "Missing"))
+    make _ := self["matrix_values"]["HOST"]["configure"](os["environ"]["get"]("PROCESSOR_ARCHITECTURE", pick(hasattr(os, "uname"), os["uname"]()["machine"], "Unknown")))
+}
+
+craft BuilderUPT__open_project(self) {
+    make selected := filedialog["askdirectory"]("Select a local project folder")
+    if (not selected) {
+        yield nothing
+    }
+    make path := Path(selected)
+    if (path / "CMakeLists.txt")["is_file"]() {
+        vary kind := "CMake"
+    } else {
+        if (path / "Cargo.toml")["is_file"]() {
+            vary kind := "Cargo"
+        } else {
+            make _ := messagebox["showwarning"]("Unsupported project", "This first native profile accepts a CMakeLists.txt or Cargo.toml project.", self)
+            yield nothing
+        }
+    }
+    # py-assign: self.project = path
+    vary _tmp_assign := path
+    # py-assign: self.project_kind = kind
+    change _tmp_assign := kind
+    make _ := self["project_name"]["configure"](path["name"])
+    make _ := self["project_path"]["configure"](str(path))
+    make _ := self["kind_label"]["configure"](kind)
+    make _ := self["output_label"]["configure"](str(self["_build_root"]()))
+    make tool := shutil["which"](pick((kind == "CMake"), "cmake", "cargo"))
+    make _ := self["build_button"]["configure"](pick(tool, "normal", "disabled"))
+    make _ := self["_append"]("\nPROJECT  " ++ text(path) ++ "\nSYSTEM   " ++ text(kind) ++ "\nOUTPUT   " ++ text(self["_build_root"]()) ++ "\n")
+    make _ := self["status"]["configure"](pick(tool, "PROJECT INSPECTED  ·  READY TO BUILD", text(kind["upper"]()) ++ " TOOLCHAIN MISSING"))
+}
+
+craft BuilderUPT___build_root(self) {
+    if (os["name"] == "nt") {
+        vary base := Path(os["environ"]["get"]("LOCALAPPDATA", ((Path["home"]() / "AppData") / "Local")))
+    } else {
+        vary base := Path(os["environ"]["get"]("XDG_CACHE_HOME", (Path["home"]() / ".cache")))
+    }
+    yield (((base / "Builder-UPT") / "builds") / pick(self["project"], self["project"]["name"], "unassigned"))
+}
+
+craft BuilderUPT___append(self, value) {
+    make _ := self["log"]["configure"]("normal")
+    make _ := self["log"]["insert"]("end", value)
+    make _ := self["log"]["see"]("end")
+    make _ := self["log"]["configure"]("disabled")
+}
+
+craft BuilderUPT__start_build(self) {
+    if (self["busy"] or (not self["project"])) {
+        yield nothing
+    }
+    make command := pick((self["project_kind"] == "CMake"), "CMake configure + build", "Cargo release build")
+    if (not messagebox["askyesno"]("Confirm local build", "Run " ++ text(command) ++ "?\n\nBuild outputs are written outside the source tree.", self)) {
+        yield nothing
+    }
+    # py-assign: self.busy = True
+    vary _tmp_assign := true
+    make _ := self["build_button"]["configure"]("disabled")
+    make _ := self["status"]["configure"]("BUILD RUNNING  ·  SOURCE TREE LEFT UNCHANGED")
+    make _ := threading["Thread"](self["_build_worker"], true)["start"]()
+}
+
+craft BuilderUPT___run_step(self, command, env) {
+    make _ := self["events"]["put"](["line", ("$ " + " "["join"](command))])
+    make process := subprocess["Popen"](command, str(self["project"]), env, subprocess["PIPE"], subprocess["STDOUT"], true, "utf-8", "replace")
+    # py-stmt: assert process.stdout is not None
+    each line in process["stdout"] {
+        make _ := self["events"]["put"](["line", line["rstrip"]()])
+    }
+    yield process["wait"]()
+}
+
+craft BuilderUPT___build_worker(self) {
+    # py-stmt: assert self.project is not None
+    vary ok := true
+    # py-try
+    make output := self["_build_root"]()
+    make _ := output["mkdir"](true, true)
+    make env := os["environ"]["copy"]()
+    if (self["project_kind"] == "CMake") {
+        vary steps := [["cmake", "-S", str(self["project"]), "-B", str(output), "-DCMAKE_BUILD_TYPE=Release"], ["cmake", "--build", str(output), "--config", "Release", "--parallel"]]
+    } else {
+        # py-assign: env['CARGO_TARGET_DIR'] = str(output / 'target')
+        vary _tmp_assign := str((output / "target"))
+        vary steps := [["cargo", "build", "--manifest-path", str((self["project"] / "Cargo.toml")), "--release"]]
+    }
+    each command in steps {
+        make code := self["_run_step"](command, env)
+        if (code != 0) {
+            make _ := self["events"]["put"](["line", "STEP FAILED  ·  exit code " ++ text(code)])
+            change ok := false
+            break
+        }
+    }
+    # py-except OSError
+    make _ := self["events"]["put"](["line", "BUILD ERROR  ·  " ++ text(error)])
+    change ok := false
+    make _ := self["events"]["put"](["done", pick(ok, "BUILD SUCCEEDED", "BUILD FAILED")])
+}
+
+craft BuilderUPT___poll_events(self) {
+    # py-try
+    while true {
+        # py-assign: kind, value = self.events.get_nowait()
+        vary _tmp_assign := self["events"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (kind == "line") {
+            make _ := self["_append"]((value + "\n"))
+        } else {
+            # py-assign: self.busy = False
+            vary _tmp_assign := false
+            make _ := self["build_button"]["configure"](pick(self["project"], "normal", "disabled"))
+            make _ := self["status"]["configure"](value)
+            make _ := self["_append"]((("\n" + value) + "\n"))
+        }
+    }
+    # py-except queue.Empty
+    # pass
+    make _ := self["after"](100, self["_poll_events"])
+}
+
+if (__name__ == "__main__") {
+    make _ := BuilderUPT()["mainloop"]()
+}

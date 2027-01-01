@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/projects/klipot/klipot/__init__.py
+# Target language: Reaper (.rpr)
+
+# Klipot — unified local-first security center.
+make __version__ := "0.1.0"

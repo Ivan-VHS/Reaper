@@ -1,0 +1,178 @@
+# Converted from Python: tools/validate_karate_scope.py
+# Target language: Reaper (.rpr)
+
+# Enforce KUNGEN's karate-only style, curriculum and machine-data contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE := "data/karate/style-profile.v1.json"
+make PROFILE_SCHEMA := "data/schemas/karate-style-profile.schema.json"
+make TAXONOMY := "data/technique-taxonomy.json"
+make TECHNIQUES := "data/technique-catalog.json"
+make RENKEI := "data/renkei-index.json"
+make COMBINATIONS := "docs/method/combination-catalog.md"
+make MKDOCS := "mkdocs.yml"
+make ARCHIVE := "docs/research/comparative-martial-arts-150.md"
+make ACTIVE_CORE_DOCS := ["README.md", "README.ru.md", "README.uk.md", "README.zh-CN.md", "docs/index.md", "docs/method/kungen-karate-style-standard.md", "docs/method/okinawan-new-school-shotokan.md", "docs/method/technique-library.md", "docs/method/technique-system.md", "docs/method/combination-catalog.md", "docs/method/core-methodology.md", "docs/method/architecture.md", "docs/method/karate-movement-and-maai.md", "docs/method/maai-and-initiative.md", "docs/method/close-range-principles.md", "docs/method/soft-power-contour.md", "docs/method/bamboo-principle.md", "docs/method/torikomu.md", "docs/method/kungen-18-principles.md", "docs/method/five-boundary-conditions.md", "docs/method/resolve-control.md", "docs/method/low-transition-renkei-24-48.md", "docs/method/movement-functions.md", "docs/school/identity.md", "docs/school/history.md", "docs/school/plague-flyte-standard.md", "docs/school/five-functional-pillars.md", "docs/curriculum/karate-core-syllabus.md", "docs/curriculum/learning-map.md", "docs/curriculum/annual-program.md", "docs/practice/home-practice.md", "docs/practice/practical-complex.md"]
+make LEGACY_MODULES := [re["compile"]("\\bMotaseta\\b", re["IGNORECASE"]), re["compile"]("\\bSelective Combat Synthesis\\b", re["IGNORECASE"]), re["compile"]("адаптивн\\w*\\s+тайдзюцу", re["IGNORECASE"]), re["compile"]("\\bUKM\\b")]
+make FOREIGN_STYLES := [re["compile"]("\\bboxing\\b", re["IGNORECASE"]), re["compile"]("\\bmuay[ -]?thai\\b", re["IGNORECASE"]), re["compile"]("\\bjudo\\b", re["IGNORECASE"]), re["compile"]("\\bjujutsu\\b", re["IGNORECASE"]), re["compile"]("\\baikido\\b", re["IGNORECASE"]), re["compile"]("\\btaekwondo\\b", re["IGNORECASE"]), re["compile"]("\\bkung[ -]?fu\\b", re["IGNORECASE"]), re["compile"]("\\bMMA\\b"), re["compile"]("\\bwrestling\\b", re["IGNORECASE"]), re["compile"]("\\bsambo\\b", re["IGNORECASE"]), re["compile"]("\\bBJJ\\b"), re["compile"]("\\bsanda\\b", re["IGNORECASE"]), re["compile"]("\\bwing[ -]?chun\\b", re["IGNORECASE"]), re["compile"]("\\bkickboxing\\b", re["IGNORECASE"]), re["compile"]("\\bpanantukan\\b", re["IGNORECASE"]), re["compile"]("\\bGoju(?:-ryu)?\\b", re["IGNORECASE"]), re["compile"]("\\bShorin(?:-ryu)?\\b", re["IGNORECASE"])]
+make FORBIDDEN_DATA_TERMS := [re["compile"]("\\bMotaseta\\b", re["IGNORECASE"]), re["compile"]("\\bukemi\\b", re["IGNORECASE"]), re["compile"]("\\bkuzushi\\b", re["IGNORECASE"]), re["compile"]("\\bnage-waza\\b", re["IGNORECASE"]), re["compile"]("\\bde-ashi-barai\\b", re["IGNORECASE"]), re["compile"]("X-MOTASETA", re["IGNORECASE"])]
+make EXPECTED_DOMAINS := ["KUN-ST", "KUN-TS", "KUN-UC", "KUN-UK", "KUN-GR", "KUN-MV", "KUN-DT", "KUN-PT", "KUN-SR"]
+make EXPECTED_CURRICULUM := ["kihon", "kata", "bunkai", "renkei", "maai", "taisabaki", "kumite", "shinsa"]
+make RETAINED_TECHNIQUE_IDS := ["KUN-MO-001", "KUN-MO-002", "KUN-MO-003"]
+craft read_json(relative) {
+    # py-try
+    make value := json["loads"]((ROOT / relative)["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'{relative}: cannot read valid JSON: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{relative}: expected a JSON object')
+    }
+    yield value
+}
+
+craft validate_scope_text(relative_path, content) {
+    # Return policy violations for an active document; archives are not scanned.
+    if relative_path["startswith"](["docs/research/", "docs/archive/"]) {
+        yield []
+    }
+    make violations := []
+    each pattern in LEGACY_MODULES {
+        each match_py in pattern["finditer"](content) {
+            make _ := violations["append"](text(relative_path) ++ ": retired module reference " ++ text(match_py["group"](0)))
+        }
+    }
+    if (relative_path in ACTIVE_CORE_DOCS) {
+        each pattern in FOREIGN_STYLES {
+            each match_py in pattern["finditer"](content) {
+                make _ := violations["append"](text(relative_path) ++ ": external martial art in active core " ++ text(match_py["group"](0)))
+            }
+        }
+    }
+    yield violations
+}
+
+craft main() {
+    make errors := []
+    # py-try
+    make profile := read_json(PROFILE)
+    make schema := read_json(PROFILE_SCHEMA)
+    make profile_errors := sorted(Draft202012Validator(schema)["iter_errors"](profile), "lambda error: list(error.path)")
+    each error in profile_errors {
+        make location := ("."["join"]("(str(part) for part in error.path)") or "<root>")
+        make _ := errors["append"](text(PROFILE) ++ ":" ++ text(location) ++ ": " ++ text(error["message"]))
+    }
+    make taxonomy := read_json(TAXONOMY)
+    make techniques := read_json(TECHNIQUES)
+    make renkei := read_json(RENKEI)
+    make domain_ids := "{item['id'] for item in taxonomy.get('domains', [])}"
+    if (domain_ids != EXPECTED_DOMAINS) {
+        make _ := errors["append"](text(TAXONOMY) ++ ": domain IDs mismatch; expected=" ++ text(sorted(EXPECTED_DOMAINS)) ++ ", actual=" ++ text(sorted(domain_ids)))
+    }
+    make layers := "{item['id'] for item in taxonomy.get('curriculum_layers', [])}"
+    if ((not ("karate_close_range" in layers)) or ("motaseta" in layers)) {
+        make _ := errors["append"](text(TAXONOMY) ++ ": active curriculum layers contain a legacy branch")
+    }
+    if (set(profile["get"]("active_scope", {})["get"]("taxonomy_domains", [])) != EXPECTED_DOMAINS) {
+        make _ := errors["append"](text(PROFILE) ++ ": taxonomy_domains must match the active technique taxonomy")
+    }
+    make curriculum := profile["get"]("active_scope", {})["get"]("curriculum")
+    if (curriculum != EXPECTED_CURRICULUM) {
+        make _ := errors["append"](text(PROFILE) ++ ": active curriculum order/content is not canonical")
+    }
+    make technique_items := techniques["get"]("items", [])
+    make technique_by_id := "{item.get('id'): item for item in technique_items}"
+    if (len(technique_by_id) != len(technique_items)) {
+        make _ := errors["append"](text(TECHNIQUES) ++ ": duplicate technique IDs")
+    }
+    each technique_id in RETAINED_TECHNIQUE_IDS {
+        make item := technique_by_id["get"](technique_id)
+        if (item == nothing) {
+            make _ := errors["append"](text(TECHNIQUES) ++ ": compatibility ID missing: " ++ text(technique_id))
+        } else {
+            if (not (item["get"]("category") in ["movement", "distance", "movement-transition", "recovery-control"])) {
+                make _ := errors["append"](text(TECHNIQUES) ++ ": " ++ text(technique_id) ++ " must resolve to a karate movement/distance study")
+            }
+        }
+    }
+    if any("(item.get('category') in {'grappling-principle', 'falling', 'throw-category'} for item in technique_items)") {
+        make _ := errors["append"](text(TECHNIQUES) ++ ": non-karate grappling/fall/throw category is active")
+    }
+    make entries := renkei["get"]("entries", [])
+    make entry_ids := "[item.get('id') for item in entries]"
+    make expected_ids := "{f'{family}-{number:02d}' for family in ('F', 'X') for number in range(1, 51)}"
+    if ((len(entry_ids) != 100) or (set(entry_ids) != expected_ids)) {
+        make _ := errors["append"](text(RENKEI) ++ ": expected exactly 100 stable Renkei IDs (F-01..50, X-01..50)")
+    }
+    if any("(item.get('group_id') == 'X-MOTASETA' for item in entries)") {
+        make _ := errors["append"](text(RENKEI) ++ ": retired X-MOTASETA group remains active")
+    }
+    each item in entries {
+        make item_text := " "["join"]("(str(item.get(key, '')) for key in ('title', 'source_group', 'source_note', 'primary_domain', 'group_id'))")
+        each pattern in FORBIDDEN_DATA_TERMS {
+            if pattern["search"](item_text) {
+                make _ := errors["append"](text(RENKEI) ++ ":" ++ text(item["get"]("id")) ++ ": legacy technique marker " ++ text(pattern["pattern"]))
+            }
+        }
+    }
+    make combination_source := (ROOT / COMBINATIONS)["read_text"]("utf-8")
+    each item in entries {
+        make heading := "### " ++ text(item["id"]) ++ " · "
+        if (not (heading in combination_source)) {
+            make _ := errors["append"](text(COMBINATIONS) ++ ": source heading missing: " ++ text(item["id"]))
+        }
+    }
+    each relative in ACTIVE_CORE_DOCS {
+        make path := (ROOT / relative)
+        if (not path["is_file"]()) {
+            make _ := errors["append"]("required active karate document missing: " ++ text(relative))
+            continue
+        }
+        vary content := path["read_text"]("utf-8")
+        make _ := errors["extend"](validate_scope_text(relative, content))
+    }
+    each relative in [TECHNIQUES, RENKEI] {
+        vary content := (ROOT / relative)["read_text"]("utf-8")
+        each pattern in FORBIDDEN_DATA_TERMS {
+            if pattern["search"](content) {
+                make _ := errors["append"](text(relative) ++ ": legacy data marker " ++ text(pattern["pattern"]))
+            }
+        }
+    }
+    make navigation := (ROOT / MKDOCS)["read_text"]("utf-8")
+    each retired in ["adaptive-taijutsu.md", "selective-combat-synthesis.md", "motaseta.md"] {
+        if (retired in navigation) {
+            make _ := errors["append"](text(MKDOCS) ++ ": retired module is still in active navigation: " ++ text(retired))
+        }
+    }
+    if (not ("karate-core-syllabus.md" in navigation)) {
+        make _ := errors["append"](text(MKDOCS) ++ ": the karate core syllabus is not in navigation")
+    }
+    if (not ("kungen-karate-style-standard.md" in navigation)) {
+        make _ := errors["append"](text(MKDOCS) ++ ": the official karate style standard is not in navigation")
+    }
+    make archive := (ROOT / ARCHIVE)["read_text"]("utf-8")
+    if (not ("АРХИВ — НЕ НОРМАТИВ KUNGEN" in archive)) {
+        make _ := errors["append"](text(ARCHIVE) ++ ": comparative research must carry the archive-only notice")
+    }
+    # py-except (OSError, KeyError, ValueError, TypeError)
+    make _ := errors["append"](str(exc))
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "FAILED: " ++ text(len(errors)) ++ " karate-scope issue(s)."
+        yield 1
+    }
+    emit "OK: KUNGEN style profile, karate-only curriculum, taxonomy, 100 Renkei forms, active documentation and archive boundary agree."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

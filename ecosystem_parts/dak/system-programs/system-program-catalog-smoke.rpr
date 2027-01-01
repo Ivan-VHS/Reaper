@@ -1,0 +1,26 @@
+# Safe host/reference-runtime test; no hardware or privileged effect is accessed.
+import "system-program-catalog.rpr" as system_catalog
+
+make programs := system_catalog["DUCK_SYSTEM_PROGRAMS"]
+assert(system_catalog["DUCK_SYSTEM_PROGRAM_COUNT"] == 563, "catalogue must declare 563 programs")
+assert(system_catalog["duck_system_catalog_valid"](programs), "all catalogue records must validate")
+assert(size(programs) == 563, "source catalogue must contain 563 records")
+
+make first := system_catalog["duck_system_program_find"]("DUCK-SYS-001")
+make last := system_catalog["duck_system_program_find"]("DUCK-SYS-563")
+assert(first != nothing, "first stable identifier must exist")
+assert(last != nothing, "last stable identifier must exist")
+assert(system_catalog["duck_system_program_find"]("DUCK-SYS-000") == nothing, "unknown ID must not resolve")
+
+make boot_plan := system_catalog["duck_sys_001"](["system.boot.inspect"], ["boot-manager"], "hosted")
+assert(boot_plan[0] == "DENY" and boot_plan[1] == "provider-not-integrated", "unintegrated native provider must be denied")
+make no_capability := system_catalog["duck_sys_001"]([], ["boot-manager"], "hosted")
+assert(no_capability[1] == "capability-denied", "missing capability must be denied")
+make no_provider := system_catalog["duck_sys_001"](["system.boot.inspect"], [], "hosted")
+assert(no_provider[1] == "provider-unavailable", "missing provider must be denied")
+make wrong_profile := system_catalog["duck_sys_001"](["system.boot.inspect"], ["boot-manager"], "kernel")
+assert(wrong_profile[1] == "profile-denied", "unknown profile must be denied")
+
+make process_tools := system_catalog["duck_system_programs_in_category"]("process")
+assert(size(process_tools) > 0, "process category must be populated")
+emit "DUCK_SYSTEM_PROGRAM_CATALOG_563_V1:PASS"

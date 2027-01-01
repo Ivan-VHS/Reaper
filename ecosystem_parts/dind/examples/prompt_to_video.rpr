@@ -1,0 +1,19 @@
+# DIND prompt-to-video example.
+# Run from the package root: python -m reaper examples/prompt_to_video.rpr
+
+import "../src/dind_main.rpr" as dind
+
+make request := dind["request_template"]()
+make compiled := dind["compile_prompt_to_video"](request)
+assert(compiled[0], "default prompt request should compile")
+
+make plan := compiled[2]
+make manifest := dind["make_dispatch_manifest"](plan)
+
+emit dind["dind_version"]()
+emit "plan = " ++ plan["plan_id"]
+emit "jobs = " ++ text(plan["job_count"])
+emit "first operation = " ++ plan["jobs"][0]["operation"]
+emit "video operation = " ++ plan["jobs"][1]["operation"]
+emit "dispatch schema = " ++ manifest["schema"]
+emit "host adapter required = " ++ text(plan["requires_host_adapter"])

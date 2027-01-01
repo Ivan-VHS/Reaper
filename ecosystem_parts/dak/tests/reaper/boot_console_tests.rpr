@@ -1,0 +1,17 @@
+# DAK boot-console Reaper policy conformance.
+import "../../dak/kernel/boot_console.rpr" as boot_console
+
+assert(boot_console["vga_width"]() == 80, "console width is 80 cells")
+assert(boot_console["vga_height"]() == 25, "console height is 25 cells")
+assert(boot_console["format_cell"](65, 10, 0) == 2625, "VGA-compatible A cell packs to 0x0A41")
+assert(boot_console["format_cell"](256, 10, 0)[0] == "ERR", "character overflow is rejected")
+assert(boot_console["format_cell"](65, 16, 0)[0] == "ERR", "foreground overflow is rejected")
+assert(boot_console["next_cursor"](0, 79, 80, 25) == [1, 0], "cursor advances to the next row")
+assert(boot_console["next_cursor"](24, 79, 80, 25) == [24, 0], "cursor saturates at the last row")
+assert(boot_console["next_cursor"](25, 0, 80, 25)[0] == "ERR", "out-of-range cursor is rejected")
+
+make lines := boot_console["diagnostic_lines"](2097152, 65536, 7, 1280, 720, 32)
+assert(size(lines) == 9, "boot facts are rendered as nine bounded lines")
+assert(lines[0] == "protocol: limine", "diagnostics identify the real boot protocol")
+assert(lines[1] == "boot_info: v1", "diagnostics identify the versioned boot handoff")
+assert(lines[8] == "sample_cell: 2625", "diagnostics expose the encoded sample cell")

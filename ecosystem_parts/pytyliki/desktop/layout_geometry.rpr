@@ -1,0 +1,26 @@
+# Converted from Python: desktop/layout_geometry.py
+# Target language: Reaper (.rpr)
+
+# Pure helpers for the native workbench's 16:9 window geometry.
+# py-import: from __future__ import annotations
+craft landscape_geometry(screen_width, screen_height) {
+    # Return the largest bounded 16:9 window for the supplied screen size.
+    #
+    #     The result uses whole 16:9 units, so the aspect ratio is exact rather than
+    #     a floating-point approximation. Invalid dimensions and coverage values
+    #     fail explicitly instead of producing a zero-sized or inverted window.
+    #
+    if (isinstance(screen_width, bool) or isinstance(screen_height, bool) or (screen_width <= 0) or (screen_height <= 0)) {
+        # py-stmt: raise ValueError('screen dimensions must be positive integers')
+    }
+    if ((not ((0.0 < width_coverage) and (width_coverage <= 1.0))) or (not ((0.0 < height_coverage) and (height_coverage <= 1.0))) or (maximum_width <= 0) or (maximum_height <= 0)) {
+        # py-stmt: raise ValueError('coverage and maximum window dimensions must be positive')
+    }
+    make width_limit := min(maximum_width, int((screen_width * width_coverage)))
+    make height_limit := min(maximum_height, int((screen_height * height_coverage)))
+    make aspect_units := min((width_limit // 16), (height_limit // 9))
+    if (aspect_units < 1) {
+        # py-stmt: raise ValueError('available screen is too small for a 16:9 desktop window')
+    }
+    yield [(aspect_units * 16), (aspect_units * 9)]
+}

@@ -1,0 +1,71 @@
+# Kaskad exact-model and research-provenance contract, Reaper v1.
+# This layer validates bounded coefficient and claim records; it does not prove theorems.
+
+export make KASKAD_REAPER_CONTRACT_SCHEMA := "kaskad.reaper-research-contract.v1"
+export make KASKAD_MAX_COEFFICIENT_GROUPS := 128
+
+# Base-1000, least-significant coefficient first.
+export craft exact_magnitude_valid(digits) {
+    when kind(digits) != "list" or size(digits) == 0 or
+         size(digits) > KASKAD_MAX_COEFFICIENT_GROUPS { yield false }
+    each digit in digits {
+        when kind(digit) != "number" or digit % 1 != 0 or
+             digit < 0 or digit > 999 { yield false }
+    }
+    yield true
+}
+
+export craft exact_magnitude_normalize(digits) {
+    when not exact_magnitude_valid(digits) { yield [] }
+    vary last := size(digits) - 1
+    loop while last > 0 and digits[last] == 0 {
+        change last := last - 1
+    }
+    vary result := []
+    vary index := 0
+    loop while index <= last {
+        change result := push(result, digits[index])
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft exact_magnitude_compare(left, right) {
+    when not exact_magnitude_valid(left) or not exact_magnitude_valid(right) { yield -2 }
+    make a := exact_magnitude_normalize(left)
+    make b := exact_magnitude_normalize(right)
+    when size(a) > size(b) { yield 1 }
+    when size(a) < size(b) { yield -1 }
+    vary index := size(a) - 1
+    loop while index >= 0 {
+        when a[index] > b[index] { yield 1 }
+        when a[index] < b[index] { yield -1 }
+        change index := index - 1
+    }
+    yield 0
+}
+
+# Claim: [claim_id, statement, source_refs[], method, relation, review_status].
+export craft research_claim_valid(claim) {
+    when kind(claim) != "list" or size(claim) != 6 { yield false }
+    when kind(claim[0]) != "text" or size(claim[0]) == 0 { yield false }
+    when kind(claim[1]) != "text" or size(claim[1]) == 0 { yield false }
+    when kind(claim[2]) != "list" or size(claim[2]) == 0 { yield false }
+    when not contains(["formal-proof", "computation", "experiment", "literature-review"], claim[3]) {
+        yield false
+    }
+    when not contains(["supports", "refutes", "uncertain"], claim[4]) { yield false }
+    when not contains(["unverified", "candidate", "independently-reviewed"], claim[5]) { yield false }
+    vary seen_sources := []
+    each source in claim[2] {
+        when kind(source) != "text" or size(source) == 0 { yield false }
+        when contains(seen_sources, source) { yield false }
+        change seen_sources := push(seen_sources, source)
+    }
+    yield true
+}
+
+export craft research_claim_disposition(claim) {
+    when not research_claim_valid(claim) { yield ["DENY", "invalid-claim-record"] }
+    yield ["REVIEWABLE", "claim-status-is-provenance-not-a-proof"]
+}

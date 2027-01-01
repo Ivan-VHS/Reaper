@@ -1,0 +1,185 @@
+# Reaper-authored top-level parser recovery.
+# Successful roots are independent program ASTs. Failed units produce stable
+# RPR-E0013 diagnostics; synchronization is limited to balanced top-level
+# newlines and semicolons, matching the C17 recovery boundary.
+
+import "program_parser.rpr" as program_parser
+
+export craft parse_program_recovering(tokens, maximum_diagnostics) {
+    vary roots := []
+    vary diagnostics := []
+    vary diagnostic_limit := maximum_diagnostics
+    vary segments_seen := 0
+    vary tokens_skipped := 0
+    vary diagnostics_dropped := 0
+    vary diagnostics_truncated := false
+    vary segment_start := 0
+    vary index := 0
+    vary parentheses := 0
+    vary brackets := 0
+    vary braces := 0
+    make token_count := size(tokens)
+
+    when diagnostic_limit <= 0 {
+        change diagnostic_limit := 64
+    }
+    when diagnostic_limit > 256 {
+        change diagnostic_limit := 256
+    }
+
+    craft collect_segment(start_index, end_index, at_eof) {
+        when end_index <= start_index {
+            yield nothing
+        }
+
+        change segments_seen := segments_seen + 1
+        vary segment := []
+        vary cursor := start_index
+        loop while cursor < end_index {
+            change segment := push(segment, tokens[cursor])
+            change cursor := cursor + 1
+        }
+
+        when at_eof {
+            change segment := push(segment, tokens[end_index])
+        } otherwise {
+            make last_token := tokens[end_index - 1]
+            make eof_column := last_token[3] + size(last_token[1])
+            change segment := push(segment, ["EOF", "", last_token[2], eof_column])
+        }
+
+        make parsed := program_parser["parse_program"](segment)
+        when parsed[0] == "OK" {
+            change roots := push(roots, parsed[1])
+        } otherwise {
+            change tokens_skipped := tokens_skipped + end_index - start_index
+            when size(diagnostics) < diagnostic_limit {
+                change diagnostics := push(diagnostics, [
+                    "RPR-E0013", parsed[1], parsed[2], parsed[3]
+                ])
+            } otherwise {
+                change diagnostics_dropped := diagnostics_dropped + 1
+                change diagnostics_truncated := true
+            }
+        }
+        yield nothing
+    }
+
+    when token_count == 0 {
+        yield ["ERROR", "token stream is empty", 1, 1]
+    }
+    when tokens[token_count - 1][0] != "EOF" {
+        yield ["ERROR", "token stream must end in EOF", 1, 1]
+    }
+
+    vary validation_index := 0
+    loop while validation_index < token_count - 1 {
+        when tokens[validation_index][0] == "EOF" {
+            yield [
+                "ERROR", "EOF may only be the final token",
+                tokens[validation_index][2], tokens[validation_index][3]
+            ]
+        }
+        change validation_index := validation_index + 1
+    }
+
+    loop while index < token_count {
+        make token := tokens[index]
+        when token[0] == "EOF" {
+            make ignored := collect_segment(segment_start, index, true)
+            change index := token_count
+        } otherwise {
+            when parentheses == 0 and brackets == 0 and braces == 0 and
+                (token[0] == "NEWLINE" or token[0] == ";") {
+                make ignored := collect_segment(segment_start, index, false)
+                change segment_start := index + 1
+                change index := index + 1
+            } otherwise {
+                when token[0] == "(" {
+                    change parentheses := parentheses + 1
+                } otherwise {
+                    when token[0] == ")" and parentheses > 0 {
+                        change parentheses := parentheses - 1
+                    } otherwise {
+                        when token[0] == "[" {
+                            change brackets := brackets + 1
+                        } otherwise {
+                            when token[0] == "]" and brackets > 0 {
+                                change brackets := brackets - 1
+                            } otherwise {
+                                when token[0] == "{" {
+                                    change braces := braces + 1
+                                } otherwise {
+                                    when token[0] == "}" and braces > 0 {
+                                        change braces := braces - 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                change index := index + 1
+            }
+        }
+    }
+
+    yield [
+        "REPORT",
+        roots,
+        diagnostics,
+        [segments_seen, tokens_skipped, diagnostics_dropped, diagnostics_truncated]
+    ]
+}
+
+make recovered := parse_program_recovering([
+    ["MAKE", "make", 1, 1], ["IDENT", "first", 1, 6],
+    [":=", ":=", 1, 12], ["NUMBER", "1", 1, 15],
+    ["NEWLINE", "\n", 1, 16],
+    ["MAKE", "make", 2, 1], ["IDENT", "broken", 2, 6],
+    [":=", ":=", 2, 13], ["NEWLINE", "\n", 2, 15],
+    ["EMIT", "emit", 3, 1], ["IDENT", "first", 3, 6],
+    ["+", "+", 3, 12], ["NEWLINE", "\n", 3, 13],
+    ["MAKE", "make", 4, 1], ["IDENT", "later", 4, 6],
+    [":=", ":=", 4, 12], ["NUMBER", "3", 4, 15],
+    ["EOF", "", 4, 16]
+], 8)
+assert(recovered[0] == "REPORT", "parser recovery result shape mismatch")
+assert(size(recovered[1]) == 2, "later valid top-level unit was lost")
+assert(size(recovered[2]) == 2, "independent syntax errors were not collected")
+assert(recovered[3][0] == 4, "recovery segment count mismatch")
+assert(recovered[2][0][0] == "RPR-E0013" and recovered[2][0][2] == 2, "first recovery diagnostic mismatch")
+assert(recovered[2][1][0] == "RPR-E0013" and recovered[2][1][2] == 3, "second recovery diagnostic mismatch")
+
+make bounded := parse_program_recovering([
+    ["MAKE", "make", 1, 1], ["IDENT", "a", 1, 6],
+    [":=", ":=", 1, 8], ["NEWLINE", "\n", 1, 10],
+    ["EMIT", "emit", 2, 1], ["+", "+", 2, 6],
+    ["NEWLINE", "\n", 2, 7],
+    ["MAKE", "make", 3, 1], ["IDENT", "b", 3, 6],
+    [":=", ":=", 3, 8], ["NEWLINE", "\n", 3, 10],
+    ["EMIT", "emit", 4, 1], ["*", "*", 4, 6],
+    ["NEWLINE", "\n", 4, 7], ["EOF", "", 5, 1]
+], 2)
+assert(size(bounded[2]) == 2, "diagnostic bound was ignored")
+assert(bounded[3][2] == 2 and bounded[3][3], "dropped diagnostics were not reported")
+
+make nested := parse_program_recovering([
+    ["MAKE", "make", 1, 1], ["IDENT", "broken", 1, 6],
+    [":=", ":=", 1, 13], ["(", "(", 1, 16],
+    ["NUMBER", "1", 1, 17], ["+", "+", 1, 19],
+    ["NUMBER", "2", 1, 21], ["NEWLINE", "\n", 1, 22],
+    ["MAKE", "make", 2, 1], ["IDENT", "later", 2, 6],
+    [":=", ":=", 2, 12], ["NUMBER", "3", 2, 15],
+    ["NEWLINE", "\n", 2, 16], ["EOF", "", 3, 1]
+], 4)
+assert(nested[3][0] == 1 and size(nested[1]) == 0, "unclosed grouping must remain one recovery unit")
+assert(size(nested[2]) == 1 and nested[2][0][2] == 3, "EOF diagnostic coordinate mismatch")
+
+emit "SELFHOST_PARSER_RECOVERY_OK"
+
+make missing_eof := parse_program_recovering([
+    ["MAKE", "make", 1, 1], ["IDENT", "value", 1, 6],
+    [":=", ":=", 1, 12], ["NUMBER", "1", 1, 15]
+], 4)
+assert(missing_eof[0] == "ERROR", "stream without EOF must be rejected")
+

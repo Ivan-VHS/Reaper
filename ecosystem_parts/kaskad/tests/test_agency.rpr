@@ -1,0 +1,65 @@
+# Converted from Python: tests/test_agency.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from kaskad_k3.agency import ResearchAgencyError, ResearchOperation, ResearchWorkspace
+# class ResearchAgencyTests(unittest.TestCase)
+craft ResearchAgencyTests__test_revisions_preview_and_restore(self) {
+    make ws := ResearchWorkspace({"claim:K3-1": {"status": "conjecture"}})
+    make first := ws["commit"]({"claim:K3-1": {"status": "under-review"}}, "reviewer", "opened review", 5)
+    make token := ws["preview"]({"claim:K3-1": {"status": "proved"}}, first)
+    make _ := self["assertEqual"](ws["state"]["claim:K3-1"]["status"], "under-review")
+    make _ := ws["apply_preview"](token, "reviewer", 8)
+    make _ := ws["undo_to"](first, "reviewer", 9)
+    make _ := self["assertEqual"](ws["state"]["claim:K3-1"]["status"], "under-review")
+    make _ := self["assertEqual"](len(ws["timeline"]()), 4)
+}
+
+craft ResearchAgencyTests__test_stale_preview_is_rejected(self) {
+    make ws := ResearchWorkspace({"x": 1})
+    make token := ws["preview"]({"x": 2})
+    make _ := ws["commit"]({"x": 3}, "a", "new edit", 1)
+    # py-with: self.assertRaises(ResearchAgencyError)
+    make _ := ws["apply_preview"](token, "a", 2)
+}
+
+craft ResearchAgencyTests__test_export_import_and_hash(self) {
+    make ws := ResearchWorkspace({"formula": "K3"})
+    make _ := ws["commit"]({"source": "paper-1"}, "a", "cite", 2)
+    make restored := ResearchWorkspace["import_open"](ws["export_open"]())
+    make _ := self["assertEqual"](restored["state"], ws["state"])
+    # py-with: self.assertRaises(ResearchAgencyError)
+    make _ := ResearchWorkspace["import_open"](ws["export_open"]()["replace"]("\"K3\"", "\"bad\""))
+}
+
+craft ResearchAgencyTests__test_explanations_keep_evidence_sources(self) {
+    make report := ResearchWorkspace["explain_claim"]("conjecture", [{"source_id": "calc-2", "contribution": 0.2}, {"source_id": "proof-idea-1", "contribution": (-0.8), "role": "counterexample"}])
+    make _ := self["assertEqual"](report["strongest_source"], "proof-idea-1")
+    make _ := self["assertIsNotNone"](report["warning"])
+}
+
+craft ResearchAgencyTests__test_merge_privacy_context_and_attention(self) {
+    make ws := ResearchWorkspace()
+    make merged := ws["merge_operations"]([ResearchOperation("claim-1", "draft-B", "zoe", 4), ResearchOperation("claim-1", "draft-A", "amy", 4)])
+    make _ := self["assertEqual"](merged["claim-1"], "draft-B")
+    make _ := ws["privacy_receipt"]("s1", "search-query", "local lookup", "local", 10)
+    make _ := ws["remember_context"]("topic", "K3 radix", "s1", "kaskad", 20)
+    make _ := self["assertEqual"](ws["recall_context"]("topic", "kaskad", 15), "K3 radix")
+    make _ := self["assertEqual"](ws["admit_review_notice"]("n1", "day", 1), "deliver")
+    make _ := self["assertEqual"](ws["admit_review_notice"]("n2", "day", 1), "defer")
+    make _ := ws["forget_subject"]("s1")
+    make _ := self["assertEqual"](ws["privacy_report"]("s1"), [])
+    make _ := self["assertIsNone"](ws["recall_context"]("topic", "kaskad", 15))
+}
+
+craft ResearchAgencyTests__test_extension_is_bounded_and_read_only_vocabulary(self) {
+    make manifest := {"schema": "kaskad.research-extension.v1", "capabilities": ["research.read"], "actions": ["read_claim", "compare_evidence"]}
+    make _ := self["assertEqual"](ResearchWorkspace["validate_extension"](manifest, ["research.read"]), ["read_claim", "compare_evidence"])
+    make _ := manifest["actions"]["append"]("edit_kernel")
+    # py-with: self.assertRaises(ResearchAgencyError)
+    make _ := ResearchWorkspace["validate_extension"](manifest, ["research.read"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

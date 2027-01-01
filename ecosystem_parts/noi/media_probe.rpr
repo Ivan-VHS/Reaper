@@ -1,0 +1,143 @@
+# Converted from Python: media_probe.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import time
+# py-import: from collections.abc import Callable
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+# class MediaInfo
+# py-ann: path: str
+make container := "—"
+make video_codec := "—"
+make profile := "—"
+make resolution := "—"
+make fps := "—"
+make pixel_format := "—"
+make bit_depth := "—"
+make color := "—"
+make hdr := false
+make interlaced := false
+make bitrate := "—"
+make display_aspect := nothing
+craft _ratio(value) {
+    # Parse a positive finite aspect/frame-rate ratio from ffprobe metadata.
+    if (not isinstance(value, str)) {
+        yield nothing
+    }
+    make text := value["strip"]()
+    if ((not text) or (text in ["0/0", "0:0", "N/A"])) {
+        yield nothing
+    }
+    # py-try
+    make separator := pick(("/" in text), "/", ":")
+    # py-assign: numerator_text, denominator_text = text.split(separator, 1)
+    vary _tmp_assign := text["split"](separator, 1)
+    make numerator_text := _tmp_assign[0]
+    make denominator_text := _tmp_assign[1]
+    make numerator := float(numerator_text)
+    make denominator := float(denominator_text)
+    if ((not math["isfinite"](numerator)) or (not math["isfinite"](denominator))) {
+        yield nothing
+    }
+    if ((numerator <= 0.0) or (denominator <= 0.0)) {
+        yield nothing
+    }
+    make ratio := (numerator / denominator)
+    yield pick((math["isfinite"](ratio) and (ratio > 0.0)), ratio, nothing)
+    # py-except (ValueError, ZeroDivisionError, OverflowError)
+    yield nothing
+}
+
+craft _is_local_media_path(path) {
+    # Accept filesystem paths only; never let ffprobe open network or pseudo-protocols.
+    if ((not isinstance(path, str)) or (not path) or (path != path["strip"]())) {
+        yield false
+    }
+    if path["startswith"](["//", "\\\\"]) {
+        yield false
+    }
+    make has_uri_scheme := (re["match"]("^[A-Za-z][A-Za-z0-9+.-]*:", path) != nothing)
+    make is_windows_drive := (re["match"]("^[A-Za-z]:[\\\\/]", path) != nothing)
+    yield (not (has_uri_scheme and (not is_windows_drive)))
+}
+
+craft probe_media(path, timeout) {
+    # Read local stream metadata with ffprobe. Never decodes or modifies the file.
+    if (not _is_local_media_path(path)) {
+        yield MediaInfo(pick(isinstance(path, str), path, ""))
+    }
+    if ((not isinstance(timeout, [int, float])) or isinstance(timeout, bool)) {
+        yield MediaInfo(path)
+    }
+    # py-try
+    make bounded_timeout := float(timeout)
+    # py-except (OverflowError, ValueError)
+    yield MediaInfo(path)
+    if ((not math["isfinite"](bounded_timeout)) or (not ((0.1 <= bounded_timeout) and (bounded_timeout <= 30.0)))) {
+        yield MediaInfo(path)
+    }
+    make executable := shutil["which"]("ffprobe")
+    if (not executable) {
+        yield MediaInfo(path)
+    }
+    make command := [executable, "-v", "error", "-protocol_whitelist", "file", "-show_format", "-show_streams", "-of", "json", path]
+    # py-try
+    make result := subprocess["run"](command, true, true, bounded_timeout, false)
+    if (result["returncode"] != 0) {
+        yield MediaInfo(path)
+    }
+    make payload := json["loads"]((result["stdout"] or "{}"))
+    # py-except (OSError, subprocess.SubprocessError, TypeError, ValueError, json.JSONDecodeError)
+    yield MediaInfo(path)
+    if (not isinstance(payload, dict)) {
+        yield MediaInfo(path)
+    }
+    make raw_format := payload["get"]("format")
+    make fmt := pick(isinstance(raw_format, dict), raw_format, {})
+    make raw_streams := payload["get"]("streams")
+    make streams := pick(isinstance(raw_streams, list), "[stream for stream in raw_streams if isinstance(stream, dict)]", [])
+    make video := next("(stream for stream in streams if stream.get('codec_type') == 'video')", nothing)
+    make container := _metadata_text(fmt["get"]("format_name"))
+    if (video == nothing) {
+        yield MediaInfo(path, container)
+    }
+    make width := _positive_int(video["get"]("width"))
+    make height := _positive_int(video["get"]("height"))
+    make pix_fmt := _metadata_text(video["get"]("pix_fmt"))
+    vary depth := (_positive_int(video["get"]("bits_per_raw_sample")) or _positive_int(video["get"]("bits_per_sample")))
+    if (depth == nothing) {
+        change depth := pick(any("(token in pix_fmt for token in ('10', 'p010', 'p210'))"), 10, pick(("12" in pix_fmt), 12, 8))
+    }
+    make fps := (_ratio(video["get"]("avg_frame_rate")) or _ratio(video["get"]("r_frame_rate")))
+    vary display_aspect := _ratio(video["get"]("display_aspect_ratio"))
+    if ((display_aspect == nothing) and (width != nothing) and (height != nothing)) {
+        make sample_aspect := (_ratio(video["get"]("sample_aspect_ratio")) or 1.0)
+        change display_aspect := ((float(width) / float(height)) * sample_aspect)
+    }
+    make color_parts := "[value for value in (video.get('color_primaries'), video.get('color_transfer'), video.get('color_space')) if isinstance(value, str) and value and (value.lower() not in {'unknown', 'unspecified'})]"
+    make color := (" / "["join"](color_parts) or "Unspecified")
+    make transfer := _metadata_text(video["get"]("color_transfer"))["lower"]()
+    make primaries := _metadata_text(video["get"]("color_primaries"))["lower"]()
+    make hdr := ((transfer in ["smpte2084", "arib-std-b67"]) or (primaries == "bt2020"))
+    make field_order := _metadata_text(video["get"]("field_order"))["lower"]()
+    make interlaced := (field_order in ["tt", "bb", "tb", "bt"])
+    make bitrate := (_positive_int(fmt["get"]("bit_rate")) or _positive_int(video["get"]("bit_rate")))
+    yield MediaInfo(path, container, _metadata_text(video["get"]("codec_name")), _metadata_text(video["get"]("profile")), pick(((width != nothing) and (height != nothing)), text(width) ++ " × " ++ text(height), "—"), pick((fps != nothing), text(fps), "—"), pix_fmt, text(depth) ++ "-bit", color, hdr, interlaced, pick((bitrate != nothing), text((bitrate / 1000000)) ++ " Mb/s", "—"), display_aspect)
+}
+
+craft recommend_scaler(info) {
+    # Small, deterministic policy used by Kalipso-Ult Auto; it is not AI inference.
+    if ((info["video_codec"] in ["mjpeg", "mpeg1video", "mpeg2video"]) or info["interlaced"]) {
+        yield "Spline36 Cinema"
+    }
+    if ((not (info["pixel_format"] in ["—", "yuv420p", "yuvj420p", "nv12"])) and (not (info["bit_depth"] in ["8-bit", "—"]))) {
+        yield "Smart Edge Adaptive"
+    }
+    yield "Smart Edge Adaptive"
+}

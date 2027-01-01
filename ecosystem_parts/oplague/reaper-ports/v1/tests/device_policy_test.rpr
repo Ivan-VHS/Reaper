@@ -1,0 +1,18 @@
+import "../device_policy.rpr" as policy
+
+assert(policy["clamp_risk"](-1) == 0, "risk lower bound failed")
+assert(policy["clamp_risk"](101) == 100, "risk upper bound failed")
+assert(policy["calculate_risk"](1, 1, 1, false) == 100, "untrusted risk calculation mismatch")
+assert(policy["calculate_risk"](1, 1, 1, true) == 85, "trusted signer adjustment mismatch")
+assert(policy["calculate_risk"](-1, 0, 0, true) == -1, "invalid risk input must fail")
+assert(policy["risk_band"](95) == "critical", "critical band mismatch")
+assert(policy["risk_band"](65) == "high", "high band mismatch")
+assert(policy["risk_band"](40) == "medium", "medium band mismatch")
+assert(policy["risk_band"](10) == "low", "low band mismatch")
+assert(policy["device_change_allowed"](true, false, false, false, false, false, false), "read-only review should remain available")
+assert(not policy["device_change_allowed"](false, true, true, true, true, false, true), "change without rollback must fail")
+assert(policy["device_change_allowed"](false, true, true, true, true, true, true), "complete change preflight rejected")
+assert(policy["package_integrity_valid"](true, true, true, true), "valid package rejected")
+assert(not policy["package_integrity_valid"](true, false, true, true), "invalid file hash must reject package")
+assert(policy["response_class"](10, true, false) == "deny-and-review", "known-bad indicator must deny")
+emit "DEVICE_POLICY_V1:PASS"

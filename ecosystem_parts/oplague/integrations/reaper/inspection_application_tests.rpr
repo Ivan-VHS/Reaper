@@ -1,0 +1,12 @@
+import "inspection_application.rpr" as app
+
+make report := ["case-001", "driver-inventory", "local://snapshot/001", 12, true, true]
+assert(app["inspection_report_valid"](report), "complete local report with provenance")
+assert(not app["inspection_report_valid"](["case-002", "package", "", 4, true, true]), "missing source reference rejected")
+assert(not app["inspection_report_valid"](["case-003", "package", "local://003", 4, false, true]), "unproven report rejected")
+assert(app["inspection_report_decision"](report) == "admit-local-evidence-assembly", "validated report uses local inspection route")
+assert(app["inspection_operation_decision"]("driver.install") == "deny-non-inspection-operation", "driver install denied")
+assert(app["inspection_operation_decision"]("dll.load") == "deny-non-inspection-operation", "DLL load denied")
+assert(app["local_export_decision"](report) == "dispatch-local-evidence-export", "provenance-safe local report export")
+assert(app["local_export_decision"](["bad", "package", "local://x", 1, false, true]) == "deny-invalid-or-unproven-report", "invalid report cannot export")
+emit "OPLAGUE_REAPER_INSPECTION_APP:PASS"

@@ -1,0 +1,95 @@
+# Converted from Python: tests/test_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from argparse import Namespace
+# py-import: import pytest
+# py-import: from builder_upt.cli import _cmd_build, build_parser
+# py-import: from builder_upt.errors import BuilderError
+craft test_unconfirmed_build_does_not_create_output_directory(tmp_path) {
+    make project := (tmp_path / "demo")
+    make _ := project["mkdir"]()
+    make manifest := {"schema": "builder-upt.project.v1", "project_id": "demo", "name": "Demo", "version": "0.1.0", "targets": [{"target_id": "local", "maturity": "partial", "steps": [{"step_id": "test", "toolchain": "python", "argv": ["python", "-V"], "dependencies": []}]}]}
+    make _ := (project / "builder-upt.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make output := (tmp_path / "build-output")
+    make args := Namespace(str(project), nothing, str(output), false)
+    # py-with: pytest.raises(BuilderError, match='Build not started')
+    make _ := _cmd_build(args)
+    # py-stmt: assert not output.exists()
+}
+
+craft test_cli_verify_build_receipt_and_artifact_bytes(tmp_path, capsys) {
+    # py-import: from builder_upt.executor import run_plan
+    # py-import: from builder_upt.models import BuildPlan, BuildStep
+    make source := (tmp_path / "src")
+    make _ := source["mkdir"]()
+    make output := (tmp_path / "cache")
+    make code := "from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(b'cli verified')"
+    make plan := BuildPlan("builder-upt.build-plan.v1", "demo", "local", "verified", [BuildStep("build", [], "python", ["python", "-c", code, "{output}/cli.bin"], ["cli.bin"])])
+    make _ := run_plan(plan, source, output, true)
+    make args := build_parser()["parse_args"](["verify", "--receipt", str((output / "builder-upt-receipt.json"))])
+    # py-stmt: assert args.func(args) == 0
+    make report := json["loads"](capsys["readouterr"]()["out"])
+    # py-stmt: assert report['valid'] is True
+    # py-stmt: assert report['artifacts_verified'] == 1
+}
+
+craft test_cli_verify_portable_package_and_recursive_checksums(tmp_path, capsys) {
+    # py-import: from builder_upt.packaging import create_portable_zip, write_checksums
+    make source := (tmp_path / "source")
+    make _ := source["mkdir"]()
+    make _ := (source / "app.txt")["write_text"]("hello", "utf-8")
+    make release := (tmp_path / "release")
+    make package := (release / "demo.zip")
+    make _ := create_portable_zip(source, package, "Demo", "1.0")
+    make _ := write_checksums(release)
+    vary args := build_parser()["parse_args"](["verify", "--package", str(package)])
+    # py-stmt: assert args.func(args) == 0
+    # py-stmt: assert json.loads(capsys.readouterr().out)['valid'] is True
+    change args := build_parser()["parse_args"](["verify", "--checksums", str(release)])
+    # py-stmt: assert args.func(args) == 0
+    make report := json["loads"](capsys["readouterr"]()["out"])
+    # py-stmt: assert report['valid'] is True
+    # py-stmt: assert report['files'] == 1
+}
+
+craft test_package_cli_supports_explicit_reproducible_mode() {
+    make args := build_parser()["parse_args"](["package", ".", "--reproducible"])
+    # py-stmt: assert args.reproducible is True
+}
+
+craft test_verify_cli_requires_exactly_one_verification_subject() {
+    make parser := build_parser()
+    # py-with: pytest.raises(SystemExit)
+    make _ := parser["parse_args"](["verify"])
+    # py-with: pytest.raises(SystemExit)
+    make _ := parser["parse_args"](["verify", "--receipt", "receipt.json", "--package", "app.zip"])
+}
+
+craft test_cli_build_receipt_uses_the_exact_reviewed_plan_fingerprint(tmp_path, capsys) {
+    # py-import: from builder_upt.cli import _load_plan
+    make project := (tmp_path / "fingerprinted-project")
+    make _ := project["mkdir"]()
+    make manifest := {"schema": "builder-upt.project.v1", "project_id": "fingerprinted-project", "name": "Fingerprint check", "version": "1.0.0", "targets": [{"target_id": "local", "maturity": "partial", "steps": [{"step_id": "build", "dependencies": [], "toolchain": "python", "argv": ["python", "-c", "print('fingerprint-stable')"]}]}]}
+    make _ := (project / "builder-upt.json")["write_text"](json["dumps"](manifest), "utf-8")
+    # py-assign: _, reviewed_plan = _load_plan(project, None)
+    vary _tmp_assign := _load_plan(project, nothing)
+    make _ := _tmp_assign[0]
+    make reviewed_plan := _tmp_assign[1]
+    make expected_fingerprint := reviewed_plan["plan_sha256"]
+    make output := (tmp_path / "build-output")
+    make args := Namespace(str(project), nothing, str(output), true)
+    # py-stmt: assert _cmd_build(args) == 0
+    make rendered := capsys["readouterr"]()["out"]
+    make receipt_start := rendered["find"]("{\n")
+    # py-stmt: assert receipt_start >= 0
+    make receipt := json["loads"](rendered[slice_range(receipt_start, nothing)])
+    # py-stmt: assert receipt['plan_sha256'] == expected_fingerprint
+    # py-stmt: assert receipt['status'] == 'succeeded'
+}
+
+craft test_package_cli_defaults_to_the_canonical_application_version() {
+    # py-import: from builder_upt import __version__
+    make args := build_parser()["parse_args"](["package", "."])
+    # py-stmt: assert args.version == __version__
+}

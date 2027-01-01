@@ -1,0 +1,61 @@
+# Converted from Python: integrated/Reaper/tests/test_duck_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from types import SimpleNamespace
+# py-import: from reaper import Interpreter
+# py-import: from reaper.typecheck import check_source
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROGRAM := ((ROOT / "examples") / "duck_pipeline.rpr")
+# class DuckPipelineTests(unittest.TestCase)
+craft DuckPipelineTests__test_example_passes_static_analysis(self) {
+    make source := PROGRAM["read_text"]("utf-8")
+    make result := check_source(source, str(PROGRAM))
+    make _ := self["assertTrue"](result["ok"], "[item.as_dict() for item in result.diagnostics]")
+}
+
+craft DuckPipelineTests__test_example_normalizes_filters_and_reports_records(self) {
+    make source := PROGRAM["read_text"]("utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(PROGRAM))
+    make _ := self["assertEqual"](output, ["Valid count: 2", "Issue count: 2", "Active channels: [audio.main]", "Issues: [[EMPTY_NAME, channel name is empty, []], [OUT_OF_RANGE, level must be 0..100, [sys.temp, 140]]]"])
+}
+
+craft DuckPipelineTests__test_non_map_records_become_diagnostics(self) {
+    vary source := PROGRAM["read_text"]("utf-8")
+    change source := source["split"]("make raw_channels :=", 1)[0]
+    change source := (source + "\nmake results := [\"not-a-map\"] :: map(inspect_one)\nemit results\n")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(PROGRAM))
+    make _ := self["assertEqual"](output, ["[[false, [INVALID_RECORD, channel record must be a map or plain record, []]]]"])
+}
+
+craft DuckPipelineTests__test_plain_record_instance_uses_instance_fields(self) {
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["globals"]["define"]("channel", SimpleNamespace(" Audio.Main ", 75))
+    make _ := interpreter["run"]("\n            emit kind(channel)\n            emit has_key(channel, \"level\")\n            emit get(channel, \"name\", \"\")\n            emit to_int(get(channel, \"level\", -1), -1)\n            ", "<duck-record-test>")
+    make _ := self["assertEqual"](output, ["map", "true", " Audio.Main ", "75"])
+}
+
+craft DuckPipelineTests__test_map_access_and_conversion_builtins(self) {
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["globals"]["define"]("channel", {"name": "  UI.Glass  ", "value": "0"})
+    make _ := interpreter["run"]("\n            emit has_key(channel, \"value\")\n            emit has_key(channel, \"level\")\n            emit get(channel, \"name\", \"\")\n            emit get(channel, \"missing\", \"fallback\")\n            emit to_int(get(channel, \"value\", \"-1\"), -1)\n            emit to_int(\"not-a-number\", -1)\n            emit len(channel)\n            ", "<duck-builtins-test>")
+    make _ := self["assertEqual"](output, ["true", "false", "  UI.Glass  ", "fallback", "0", "-1", "2"])
+}
+
+craft DuckPipelineTests__test_to_int_rejects_lossy_and_boolean_conversions(self) {
+    each expression in ["to_int(4.5)", "to_int(true)", "to_int(\"4.5\")"] {
+        # py-with: self.subTest(expression=expression)
+        # py-with: self.assertRaisesRegex(Exception, 'to_int')
+        make _ := Interpreter("lambda _line: None")["run"]("emit " ++ text(expression), "<strict-integer-test>")
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

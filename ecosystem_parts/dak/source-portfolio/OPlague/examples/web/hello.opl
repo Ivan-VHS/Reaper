@@ -1,0 +1,30 @@
+oplague 2;
+
+application "hello-web" {
+    server {
+        // Loopback is the default. Set public true only when the deployment
+        // environment intentionally exposes this listener to the network.
+        bind "127.0.0.1";
+        port 8080;
+        max_request_bytes 1048576;
+        public false;
+    }
+
+    static "/assets" from "public/assets";
+
+    route GET "/" {
+        file "public/index.html" as "text/html; charset=utf-8" status 200;
+    }
+
+    route GET "/api/health" {
+        json "{\"ok\":true,\"language\":\"OPL\",\"runtime\":\"web-preview\"}" status 200;
+    }
+
+    route GET "/api/hello/:name" {
+        json "{\"hello\":\"{{param.name}}\",\"source\":\"{{query.from}}\"}" status 200;
+    }
+
+    route POST "/api/echo" {
+        echo json status 200;
+    }
+}

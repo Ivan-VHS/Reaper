@@ -1,0 +1,1280 @@
+# Converted from Python: integrated/DAK/tools/ivhs_release_orchestrator.py
+# Target language: Reaper (.rpr)
+
+# Evidence-first Ivan-VHS ecosystem catalog, dependency graph and release gate.
+#
+# This is repository tooling only. It does not build, execute, install, publish or
+# modify peer repositories. GitHub API data is captured at exact commit SHAs.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import time
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping, Sequence
+make API := "https://api.github.com"
+make OWNER := "Ivan-VHS"
+make HEX40 := re["compile"]("^[0-9a-f]{40}$")
+make SEMVER := re["compile"]("^v?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$")
+make RELEASE_ID := re["compile"]("^IVHS-(20[0-9]{2})\\.(0[1-9]|1[0-2])\\.(0|[1-9][0-9]*)$")
+make DEFAULT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY_PATH := Path("federation/ivhs-release-policy.v1.json")
+make MIGRATION_PATH := Path("federation/ivhs-migration-registry.v1.json")
+# class ReleaseError(RuntimeError)
+# Invalid release input or incomplete authoritative evidence.
+# class GitHubAPI
+# Small bounded GitHub REST client with pagination and injectable transport.
+craft GitHubAPI____init__(self, token, timeout, retries) {
+    # py-assign: self.token = token or os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+    vary _tmp_assign := (token or os["environ"]["get"]("GITHUB_TOKEN") or os["environ"]["get"]("GH_TOKEN"))
+    # py-assign: self.timeout = timeout
+    change _tmp_assign := timeout
+    # py-assign: self.retries = retries
+    change _tmp_assign := retries
+}
+
+craft GitHubAPI__get(self, url) {
+    if (not url["startswith"]((API + "/"))) {
+        # py-stmt: raise ReleaseError('only api.github.com repository endpoints are permitted')
+    }
+    make headers := {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ivhs-ecosystem-release-orchestrator/1.0"}
+    if self["token"] {
+        # py-assign: headers['Authorization'] = 'Bearer ' + self.token
+        vary _tmp_assign := ("Bearer " + self["token"])
+    }
+    make request := urllib["request"]["Request"](url, headers, "GET")
+    vary last_error := nothing
+    each attempt in range((self["retries"] + 1)) {
+        # py-try
+        # py-with: urllib.request.urlopen(request, timeout=self.timeout)
+        make payload := response["read"]((((20 * 1024) * 1024) + 1))
+        if (len(payload) > ((20 * 1024) * 1024)) {
+            # py-stmt: raise ReleaseError('GitHub API response exceeds the 20 MiB safety limit')
+        }
+        yield [json["loads"](payload["decode"]("utf-8")), dict(response["headers"]["items"]())]
+        # py-except urllib.error.HTTPError
+        if (error["code"] == 404) {
+            yield [nothing, dict(error["headers"]["items"]())]
+        }
+        if ((error["code"] in [403, 429]) and (attempt < self["retries"])) {
+            make retry_after := error["headers"]["get"]("Retry-After")
+            make delay := pick((retry_after and retry_after["isdigit"]()), min(10, int(retry_after)), (2 ** attempt))
+            make _ := time["sleep"](delay)
+            change last_error := error
+            continue
+        }
+        make detail := error["read"](4000)["decode"]("utf-8", "replace")
+        # py-stmt: raise ReleaseError(f'GitHub API HTTP {error.code} for {url}: {detail}') from error
+        # py-except (urllib.error.URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError)
+        change last_error := error
+        if (attempt < self["retries"]) {
+            make _ := time["sleep"]((2 ** attempt))
+            continue
+        }
+        break
+    }
+    # py-stmt: raise ReleaseError(f'GitHub API request failed for {url}: {last_error}')
+}
+
+craft GitHubAPI__paginate(self, url, max_pages) {
+    make values := []
+    vary current := url
+    vary pages := 0
+    while current {
+        change pages := (pages + 1)
+        if (pages > max_pages) {
+            # py-stmt: raise ReleaseError(f'pagination exceeded configured maximum ({max_pages})')
+        }
+        # py-assign: payload, headers = self.get(current)
+        vary _tmp_assign := self["get"](current)
+        make payload := _tmp_assign[0]
+        make headers := _tmp_assign[1]
+        if (payload == nothing) {
+            break
+        }
+        if (not isinstance(payload, list)) {
+            # py-stmt: raise ReleaseError(f'expected a JSON array from {current}')
+        }
+        make _ := values["extend"](payload)
+        if (len(values) > 5000) {
+            # py-stmt: raise ReleaseError('repository inventory exceeded the 5000-item safety limit')
+        }
+        change current := _next_link(headers["get"]("Link", ""))
+    }
+    yield values
+}
+
+craft _paginate_check_runs(client, url, max_pages) {
+    make result := []
+    vary current := url
+    vary pages := 0
+    while current {
+        change pages := (pages + 1)
+        if (pages > max_pages) {
+            # py-stmt: raise ReleaseError('check-run pagination exceeded configured maximum')
+        }
+        # py-assign: payload, headers = client.get(current)
+        vary _tmp_assign := client["get"](current)
+        make payload := _tmp_assign[0]
+        make headers := _tmp_assign[1]
+        if (payload == nothing) {
+            break
+        }
+        if ((not isinstance(payload, dict)) or (not isinstance(payload["get"]("check_runs"), list))) {
+            # py-stmt: raise ReleaseError('GitHub check-runs endpoint returned an invalid response')
+        }
+        make _ := result["extend"](payload["check_runs"])
+        if (len(result) > 5000) {
+            # py-stmt: raise ReleaseError('check-run inventory exceeded the safety limit')
+        }
+        change current := _next_link(headers["get"]("Link", ""))
+    }
+    yield result
+}
+
+craft _next_link(header) {
+    each part in header["split"](",") {
+        make match_py := re["search"]("<([^>]+)>\\s*;\\s*rel=\\\"next\\\"", part)
+        if match_py {
+            yield match_py["group"](1)
+        }
+    }
+    yield nothing
+}
+
+craft _utc_now() {
+    yield datetime["now"](timezone["utc"])["replace"](0)["isoformat"]()["replace"]("+00:00", "Z")
+}
+
+craft _canonical_sha256(value) {
+    make payload := json["dumps"](value, false, true, [",", ":"])["encode"]("utf-8")
+    yield hashlib["sha256"](payload)["hexdigest"]()
+}
+
+craft _safe_repo_path(path) {
+    if ((not isinstance(path, str)) or (not path) or path["startswith"]("/") or ("\\" in path)) {
+        yield false
+    }
+    make parts := path["split"]("/")
+    yield all("(part not in ('', '.', '..') for part in parts)")
+}
+
+craft _decode_content(payload) {
+    if (not isinstance(payload, dict)) {
+        yield nothing
+    }
+    if ((payload["get"]("encoding") != "base64") or (not isinstance(payload["get"]("content"), str))) {
+        yield nothing
+    }
+    # py-try
+    make compact := ""["join"](payload["content"]["split"]())
+    yield base64["b64decode"](compact, true)["decode"]("utf-8")
+    # py-except (ValueError, UnicodeDecodeError)
+    yield nothing
+}
+
+craft _project_id(contract, full_name, override) {
+    make project := (contract or {})["get"]("project")
+    vary value := pick(isinstance(project, dict), project["get"]("id"), nothing)
+    change value := (value or override["get"]("project_id") or full_name["split"]("/", 1)[(-1)]["lower"]())
+    make normalized := re["sub"]("[^a-z0-9-]+", "-", str(value)["lower"]())["strip"]("-")
+    yield (normalized or full_name["split"]("/", 1)[(-1)]["lower"]())
+}
+
+craft _version_parts(value) {
+    if (not isinstance(value, str)) {
+        yield nothing
+    }
+    make match_py := SEMVER["fullmatch"](value["strip"]())
+    if (not match_py) {
+        yield nothing
+    }
+    yield [int(match_py["group"](1)), int(match_py["group"](2)), int(match_py["group"](3)), (match_py["group"](4) or "")]
+}
+
+craft _select_version(tags, contract, override, policy, head_commit) {
+    make candidates := []
+    make project := (contract or {})["get"]("project", {})
+    make declared := pick(isinstance(project, dict), project["get"]("version"), nothing)
+    if (isinstance(declared, str) and _version_parts(declared)) {
+        make _ := candidates["append"]([_version_parts(declared), declared, "project-contract", head_commit])
+    }
+    make source_path := override["get"]("version_source")
+    if isinstance(source_path, str) {
+        make version_value := override["get"]("resolved_version")
+        if (isinstance(version_value, str) and _version_parts(version_value)) {
+            make _ := candidates["append"]([_version_parts(version_value), version_value, source_path, head_commit])
+        }
+    }
+    vary semver_tags_seen := false
+    each item in tags {
+        make name := pick(isinstance(item, dict), item["get"]("name"), nothing)
+        make parts := _version_parts(name)
+        if (not parts) {
+            continue
+        }
+        change semver_tags_seen := true
+        make tag_commit := pick(isinstance(item, dict), (item["get"]("commit") or {})["get"]("sha"), nothing)
+        if (isinstance(tag_commit, str) and (tag_commit == head_commit)) {
+            make _ := candidates["append"]([parts, name, "git-tag", tag_commit])
+        }
+    }
+    if (not candidates) {
+        yield {"value": nothing, "source": nothing, "status": pick(semver_tags_seen, "stale-tags-only", "missing"), "commit_sha": nothing}
+    }
+    make allow_prerelease := bool(policy["get"]("allow_prerelease_component_versions", false))
+    make eligible := "[item for item in candidates if allow_prerelease or not item[0][3]]"
+    if (not eligible) {
+        yield {"value": nothing, "source": nothing, "status": "prerelease-only", "commit_sha": nothing}
+    }
+    make selected := max(eligible, "lambda item: (item[0][0], item[0][1], item[0][2], bool(item[0][3]), item[0][3])")
+    yield {"value": selected[1]["lstrip"]("v"), "source": selected[2], "status": "confirmed", "commit_sha": selected[3]}
+}
+
+craft _check_summary(check_runs, policy, expected_commit) {
+    make allowed := set(policy["get"]("allowed_check_conclusions", ["success", "neutral", "skipped"]))
+    make latest := {}
+    each run in check_runs {
+        if (not isinstance(run, dict)) {
+            continue
+        }
+        make name := str((run["get"]("name") or "unnamed-check"))
+        make stamp := str((run["get"]("started_at") or run["get"]("created_at") or run["get"]("id") or ""))
+        make previous := latest["get"](name)
+        make previous_stamp := str(((previous or {})["get"]("started_at") or (previous or {})["get"]("created_at") or (previous or {})["get"]("id") or ""))
+        if ((previous == nothing) or (stamp >= previous_stamp)) {
+            # py-assign: latest[name] = run
+            vary _tmp_assign := run
+        }
+    }
+    make pending := []
+    make failures := []
+    make successes := []
+    make names := []
+    make evidence_runs := []
+    make mismatched := []
+    each _item in sorted(latest["items"]()) {
+        make _ := names["append"](name)
+        make status := run["get"]("status")
+        make conclusion := run["get"]("conclusion")
+        make head_sha := run["get"]("head_sha")
+        if (expected_commit and (head_sha != expected_commit)) {
+            make _ := mismatched["append"]({"name": name, "head_sha": head_sha})
+        }
+        make _ := evidence_runs["append"]({"id": run["get"]("id"), "name": name, "status": status, "conclusion": conclusion, "head_sha": head_sha, "started_at": run["get"]("started_at"), "completed_at": run["get"]("completed_at"), "html_url": run["get"]("html_url")})
+        if (status != "completed") {
+            make _ := pending["append"]({"name": name, "status": status})
+        } else {
+            if (not (conclusion in allowed)) {
+                make _ := failures["append"]({"name": name, "conclusion": conclusion})
+            } else {
+                if (conclusion == "success") {
+                    make _ := successes["append"](name)
+                }
+            }
+        }
+    }
+    make minimum := int(policy["get"]("minimum_successful_check_runs", 1))
+    if mismatched {
+        vary state := "mismatched-sha"
+    } else {
+        if pending {
+            vary state := "pending"
+        } else {
+            if failures {
+                vary state := "failed"
+            } else {
+                if (len(successes) < minimum) {
+                    vary state := "unknown"
+                } else {
+                    vary state := "passed"
+                }
+            }
+        }
+    }
+    yield {"status": state, "total": len(check_runs), "successful": len(successes), "pending": pending, "failures": failures, "successful_names": sorted(set(successes)), "observed_names": sorted(set(names)), "mismatched_sha": mismatched, "runs": evidence_runs}
+}
+
+craft _collect_evidence_paths(contract) {
+    if (not isinstance(contract, Mapping)) {
+        yield []
+    }
+    make found := set()
+    each collection_name in ["capabilities", "interfaces", "integrations"] {
+        make collection := contract["get"](collection_name, [])
+        if (not isinstance(collection, list)) {
+            continue
+        }
+        each item in collection {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            make evidence := item["get"]("evidence", [])
+            if isinstance(evidence, list) {
+                each path in evidence {
+                    if (isinstance(path, str) and _safe_repo_path(path)) {
+                        make _ := found["add"](path)
+                    }
+                }
+            }
+        }
+    }
+    yield sorted(found)
+}
+
+craft _fetch_file_json(client, full_name, path, ref) {
+    make encoded := urllib["parse"]["quote"](path, "/")
+    make url := text(API) ++ "/repos/" ++ text(full_name) ++ "/contents/" ++ text(encoded) ++ "?ref=" ++ text(urllib["parse"]["quote"](ref, ""))
+    # py-assign: payload, _ = client.get(url)
+    vary _tmp_assign := client["get"](url)
+    make payload := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    if (payload == nothing) {
+        yield [nothing, nothing]
+    }
+    make raw := _decode_content(payload)
+    if (raw == nothing) {
+        # py-stmt: raise ReleaseError(f'cannot decode {full_name}:{path} at {ref}')
+    }
+    # py-try
+    yield [json["loads"](raw), payload["get"]("sha")]
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ReleaseError(f'invalid JSON in {full_name}:{path} at {ref}: {error}') from error
+}
+
+craft discover_catalog(client, policy) {
+    make owner := str((policy["get"]("owner") or OWNER))
+    make max_pages := int(policy["get"]("max_repository_pages", 20))
+    make repositories := client["paginate"](text(API) ++ "/users/" ++ text(urllib["parse"]["quote"](owner)) ++ "/repos?per_page=100&type=owner&sort=full_name", max_pages)
+    make overrides := policy["get"]("repository_overrides", {})
+    if (not isinstance(overrides, dict)) {
+        # py-stmt: raise ReleaseError('repository_overrides must be an object')
+    }
+    make normalized := []
+    each metadata in sorted(repositories, "lambda row: str(row.get('full_name', '')).casefold()") {
+        if (not isinstance(metadata, dict)) {
+            continue
+        }
+        make repo_owner := (metadata["get"]("owner") or {})["get"]("login")
+        if (str(repo_owner)["casefold"]() != owner["casefold"]()) {
+            continue
+        }
+        make full_name := metadata["get"]("full_name")
+        make branch := metadata["get"]("default_branch")
+        if ((not isinstance(full_name, str)) or (not isinstance(branch, str)) or (not branch)) {
+            continue
+        }
+        if (full_name in set(policy["get"]("excluded_repositories", []))) {
+            continue
+        }
+        vary override := overrides["get"](full_name, {})
+        if (not isinstance(override, dict)) {
+            change override := {}
+        }
+        make repo_api := text(API) ++ "/repos/" ++ text(full_name)
+        # py-assign: commit_payload, _ = client.get(f"{repo_api}/commits/{urllib.parse.quote(branch, safe='')}")
+        vary _tmp_assign := client["get"](text(repo_api) ++ "/commits/" ++ text(urllib["parse"]["quote"](branch, "")))
+        make commit_payload := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        make commit_sha := pick(isinstance(commit_payload, dict), commit_payload["get"]("sha"), nothing)
+        if ((not isinstance(commit_sha, str)) or (not HEX40["fullmatch"](commit_sha))) {
+            make _ := normalized["append"]({"id": _project_id(nothing, full_name, override), "full_name": full_name, "default_branch": branch, "commit_sha": nothing, "catalog_status": "commit-unavailable", "archived": bool(metadata["get"]("archived")), "private": bool(metadata["get"]("private")), "visibility": metadata["get"]("visibility"), "html_url": metadata["get"]("html_url")})
+            continue
+        }
+        # py-assign: tree_payload, _ = client.get(f'{repo_api}/git/trees/{commit_sha}?recursive=1')
+        change _tmp_assign := client["get"](text(repo_api) ++ "/git/trees/" ++ text(commit_sha) ++ "?recursive=1")
+        make tree_payload := _tmp_assign[0]
+        change _ := _tmp_assign[1]
+        make tree_rows := pick(isinstance(tree_payload, dict), tree_payload["get"]("tree", []), [])
+        make tree_paths := "{row.get('path') for row in tree_rows if isinstance(row, dict) and isinstance(row.get('path'), str)}"
+        make tree_truncated := pick(isinstance(tree_payload, dict), bool(tree_payload["get"]("truncated")), true)
+        make contract_source := str((override["get"]("contract_source") or "project-contract.json"))
+        # py-assign: contract, contract_sha = _fetch_file_json(client, full_name, contract_source, commit_sha)
+        change _tmp_assign := _fetch_file_json(client, full_name, contract_source, commit_sha)
+        make contract := _tmp_assign[0]
+        make contract_sha := _tmp_assign[1]
+        vary contract_status := pick((contract == nothing), "missing", "present")
+        if ((contract != nothing) and (not isinstance(contract, dict))) {
+            change contract_status := "invalid"
+        }
+        if (override["get"]("contract_mode") == "policy-only") {
+            change contract_status := "policy-only"
+        } else {
+            if (isinstance(contract, dict) and (contract["get"]("schema") == "unified.project-contract.v1")) {
+                change contract_status := "standard-v1"
+            } else {
+                if (isinstance(contract, dict) and contract["get"]("schema_version")) {
+                    change contract_status := "custom"
+                } else {
+                    if (isinstance(contract, dict) and (contract_status == "present")) {
+                        change contract_status := "unrecognized"
+                    }
+                }
+            }
+        }
+        make evidence_paths := _collect_evidence_paths(pick(isinstance(contract, dict), contract, nothing))
+        make missing_evidence := pick(tree_truncated, [], "[path for path in evidence_paths if path not in tree_paths]")
+        make tags := client["paginate"](text(repo_api) ++ "/tags?per_page=100", max_pages)
+        make resolved_override := dict(override)
+        make version_source := override["get"]("version_source")
+        if isinstance(version_source, str) {
+            # py-assign: version_doc, _ = _fetch_file_json(client, full_name, version_source, commit_sha)
+            change _tmp_assign := _fetch_file_json(client, full_name, version_source, commit_sha)
+            make version_doc := _tmp_assign[0]
+            change _ := _tmp_assign[1]
+            if isinstance(version_doc, dict) {
+                vary version_value := version_doc
+                make pointer := override["get"]("version_pointer", "version")
+                if isinstance(pointer, str) {
+                    each part in pointer["split"](".") {
+                        vary version_value := pick(isinstance(version_value, dict), version_value["get"](part), nothing)
+                    }
+                }
+                # py-assign: resolved_override['resolved_version'] = version_value
+                change _tmp_assign := version_value
+            }
+        }
+        make version := _select_version(tags, pick(isinstance(contract, dict), contract, nothing), resolved_override, policy, commit_sha)
+        make check_runs := _paginate_check_runs(client, text(repo_api) ++ "/commits/" ++ text(commit_sha) ++ "/check-runs?per_page=100&page=1")
+        make checks := _check_summary(check_runs, policy, commit_sha)
+        make contract_project := pick(isinstance(contract, dict), contract["get"]("project", {}), {})
+        make project_name := pick(isinstance(contract_project, dict), contract_project["get"]("name"), nothing)
+        make scope_boundary := pick(isinstance(contract, dict), contract["get"]("scope_boundary", []), [])
+        vary dependency_scope := override["get"]("dependency_scope")
+        if ((not dependency_scope) and isinstance(scope_boundary, list) and ("cross_repository_relationships_are_mathematical_only" in scope_boundary)) {
+            change dependency_scope := "mathematical-only"
+        }
+        if (not dependency_scope) {
+            change dependency_scope := "runtime-and-contracts"
+        }
+        make _ := normalized["append"]({"id": _project_id(pick(isinstance(contract, dict), contract, nothing), full_name, override), "full_name": full_name, "name": metadata["get"]("name"), "display_name": (project_name or metadata["get"]("name")), "html_url": metadata["get"]("html_url"), "default_branch": branch, "commit_sha": commit_sha, "tree_sha": pick(isinstance(tree_payload, dict), (tree_payload or {})["get"]("sha"), nothing), "tree_complete": (not tree_truncated), "tree_path_count": len(tree_paths), "tree_paths": pick((not tree_truncated), sorted(tree_paths), []), "catalog_status": pick((not tree_truncated), "complete", "tree-truncated"), "archived": bool(metadata["get"]("archived")), "private": bool(metadata["get"]("private")), "visibility": metadata["get"]("visibility"), "pushed_at": metadata["get"]("pushed_at"), "contract": {"status": contract_status, "source": pick((contract != nothing), contract_source, nothing), "sha": contract_sha, "schema": pick(isinstance(contract, dict), (contract or {})["get"]("schema"), nothing), "project_id": (pick(isinstance(contract_project, dict), contract_project["get"]("id"), nothing) or override["get"]("project_id")), "summary": (pick(isinstance(contract_project, dict), contract_project["get"]("summary"), nothing) or pick(isinstance(contract_project, dict), contract_project["get"]("mission"), nothing)), "interfaces": pick((isinstance(contract, dict) and isinstance(contract["get"]("interfaces", []), list)), contract["get"]("interfaces", []), []), "integrations": pick((isinstance(contract, dict) and isinstance(contract["get"]("integrations", []), list)), contract["get"]("integrations", []), []), "evidence_paths": evidence_paths, "missing_evidence_paths": missing_evidence, "scope_boundary": pick(isinstance(scope_boundary, list), scope_boundary, [])}, "version": {"kind": override["get"]("version_kind", "repository")}, "checks": checks, "release_role": override["get"]("role", "independent-component"), "dependency_scope": dependency_scope, "release_participant": override["get"]("release_participant", true)})
+    }
+    make ids := "[row['id'] for row in normalized]"
+    make duplicates := sorted("{value for value in ids if ids.count(value) > 1}")
+    yield {"schema": "ivhs.repository-catalog.v1", "owner": owner, "generated_at": _utc_now(), "discovery_source": "GitHub REST API /users/{owner}/repos", "inventory_scope": "repositories visible to the authenticated GitHub API identity; private-repository completeness is not asserted", "repository_count": len(normalized), "duplicate_ids": duplicates, "repositories": normalized}
+}
+
+craft _repo_lookup(catalog) {
+    yield "{row['id']: row for row in catalog.get('repositories', []) if isinstance(row, dict) and isinstance(row.get('id'), str)}"
+}
+
+craft _target_id(value, lookup) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        yield nothing
+    }
+    make text := value["strip"]()
+    if (text in lookup) {
+        yield text
+    }
+    make low := text["casefold"]()
+    each _item in lookup["items"]() {
+        if ((str(row["get"]("full_name", ""))["casefold"]() == low) or (str(row["get"]("name", ""))["casefold"]() == low)) {
+            yield project_id
+        }
+        if (project_id["casefold"]() == low) {
+            yield project_id
+        }
+    }
+    yield re["sub"]("[^a-z0-9-]+", "-", text["lower"]())["strip"]("-")
+}
+
+craft _interface_direction(repo, interface_id) {
+    make contract := repo["get"]("contract", {})
+    each interface in pick(isinstance(contract, dict), contract["get"]("interfaces", []), []) {
+        if (isinstance(interface, dict) and (interface["get"]("id") == interface_id)) {
+            yield interface["get"]("direction")
+        }
+    }
+    yield nothing
+}
+
+craft _interface_evidence(repo, interface_id) {
+    make contract := repo["get"]("contract", {})
+    make found := set()
+    each key in ["interfaces", "capabilities"] {
+        each item in pick(isinstance(contract, dict), contract["get"](key, []), []) {
+            if (isinstance(item, dict) and (item["get"]("id") == interface_id)) {
+                make evidence := item["get"]("evidence", [])
+                if isinstance(evidence, list) {
+                    make _ := found["update"]("(path for path in evidence if isinstance(path, str) and _safe_repo_path(path))")
+                }
+            }
+        }
+    }
+    yield sorted(found)
+}
+
+craft build_dependency_graph(catalog, host_graph) {
+    make lookup := _repo_lookup(catalog)
+    make edges := {}
+    each _item in lookup["items"]() {
+        if (repo["get"]("dependency_scope") == "mathematical-only") {
+            continue
+        }
+        make contract := repo["get"]("contract", {})
+        make integrations := pick(isinstance(contract, dict), contract["get"]("integrations", []), [])
+        if (not isinstance(integrations, list)) {
+            continue
+        }
+        each _item in enumerate(integrations) {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            vary interface_id := item["get"]("interface")
+            if ((not isinstance(interface_id, str)) or (not interface_id)) {
+                continue
+            }
+            make target_value := (item["get"]("project") or item["get"]("peer") or item["get"]("repository"))
+            make target_id := _target_id(target_value, lookup)
+            if ((not target_id) or (not (target_id in lookup)) or (target_id == repo_id)) {
+                continue
+            }
+            make mode := str((item["get"]("mode") or item["get"]("transport") or "unspecified"))
+            vary status := str((item["get"]("status") or "unspecified"))
+            make local_direction := _interface_direction(repo, interface_id)
+            make target_direction := _interface_direction(lookup[target_id], interface_id)
+            make shared := (("shared-contract" in mode) or ((local_direction == "both") and (target_direction == "both")))
+            if shared {
+                # py-assign: source, target, direction, kind = (sorted((repo_id, target_id))[0], sorted((repo_id, target_id))[1], 'undirected', 'shared-contract')
+                vary _tmp_assign := [sorted([repo_id, target_id])[0], sorted([repo_id, target_id])[1], "undirected", "shared-contract"]
+                make source := _tmp_assign[0]
+                make target := _tmp_assign[1]
+                make direction := _tmp_assign[2]
+                make kind := _tmp_assign[3]
+            } else {
+                if ((local_direction == "provides") or (local_direction == "both")) {
+                    # py-assign: source, target, direction, kind = (repo_id, target_id, 'directed', 'integration')
+                    vary _tmp_assign := [repo_id, target_id, "directed", "integration"]
+                    make source := _tmp_assign[0]
+                    make target := _tmp_assign[1]
+                    make direction := _tmp_assign[2]
+                    make kind := _tmp_assign[3]
+                } else {
+                    if (local_direction == "consumes") {
+                        # py-assign: source, target, direction, kind = (target_id, repo_id, 'directed', 'integration')
+                        vary _tmp_assign := [target_id, repo_id, "directed", "integration"]
+                        make source := _tmp_assign[0]
+                        make target := _tmp_assign[1]
+                        make direction := _tmp_assign[2]
+                        make kind := _tmp_assign[3]
+                    } else {
+                        if (target_direction == "provides") {
+                            # py-assign: source, target, direction, kind = (target_id, repo_id, 'directed', 'integration')
+                            vary _tmp_assign := [target_id, repo_id, "directed", "integration"]
+                            make source := _tmp_assign[0]
+                            make target := _tmp_assign[1]
+                            make direction := _tmp_assign[2]
+                            make kind := _tmp_assign[3]
+                        } else {
+                            if (target_direction == "consumes") {
+                                # py-assign: source, target, direction, kind = (repo_id, target_id, 'directed', 'integration')
+                                vary _tmp_assign := [repo_id, target_id, "directed", "integration"]
+                                make source := _tmp_assign[0]
+                                make target := _tmp_assign[1]
+                                make direction := _tmp_assign[2]
+                                make kind := _tmp_assign[3]
+                            } else {
+                                # py-assign: source, target, direction, kind = (repo_id, target_id, 'undetermined', 'unresolved')
+                                vary _tmp_assign := [repo_id, target_id, "undetermined", "unresolved"]
+                                make source := _tmp_assign[0]
+                                make target := _tmp_assign[1]
+                                make direction := _tmp_assign[2]
+                                make kind := _tmp_assign[3]
+                            }
+                        }
+                    }
+                }
+            }
+            vary key := [str(source), str((target or "")), interface_id]
+            make edge := edges["setdefault"](key, {"id": text(source) ++ "->" ++ text((target or repo_id)) ++ ":" ++ text(interface_id), "provider": pick((direction == "directed"), source, nothing), "consumer": pick((direction == "directed"), target, nothing), "members": pick((direction == "undirected"), [source, target], nothing), "direction": direction, "kind": kind, "interface": interface_id, "status": status, "declarations": [], "opt_in": bool(item["get"]("opt_in", false)), "required": bool((item["get"]("required", false) or (item["get"]("dependency") == "required"))), "evidence": [], "contract_version": _contract_version(interface_id), "source_pin_status": "not-applicable"})
+            make _ := edge["declarations"]["append"]({"repository": repo_id, "path": ("project-contract.json#/integrations/" + str(index)), "mode": mode, "status": status})
+            # py-assign: edge['evidence'] = sorted(set(edge['evidence']) | set(_interface_evidence(repo, interface_id)))
+            vary _tmp_assign := sorted(bin_op("BitOr", set(edge["evidence"]), set(_interface_evidence(repo, interface_id))))
+            # py-assign: edge['required'] = edge.get('required', False) or bool(item.get('required', False) or item.get('dependency') == 'required')
+            change _tmp_assign := (edge["get"]("required", false) or bool((item["get"]("required", false) or (item["get"]("dependency") == "required"))))
+            # py-assign: edge['opt_in'] = edge.get('opt_in', False) or bool(item.get('opt_in', False))
+            change _tmp_assign := (edge["get"]("opt_in", false) or bool(item["get"]("opt_in", false)))
+            if (status in ["not_applicable", "planned", "partial"]) {
+                # py-assign: edge['status'] = status
+                change _tmp_assign := status
+            } else {
+                if ((edge["status"] in ["implemented", "optional"]) and (status in ["implemented", "optional"])) {
+                    # py-assign: edge['status'] = 'declared'
+                    change _tmp_assign := "declared"
+                }
+            }
+        }
+    }
+    if (isinstance(host_graph, dict) and isinstance(host_graph["get"]("interfaces"), list)) {
+        make project_pins := "{row.get('id'): row.get('pinned_commit') for row in host_graph.get('projects', []) if isinstance(row, dict)}"
+        each item in host_graph["interfaces"] {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            vary producer := item["get"]("producer")
+            vary consumer := item["get"]("consumer")
+            vary interface_id := (item["get"]("contract") or item["get"]("id"))
+            if ((not isinstance(producer, str)) or (not isinstance(consumer, str)) or (not isinstance(interface_id, str))) {
+                continue
+            }
+            vary host_id := (host_graph["get"]("host") or {})["get"]("id", "duckos")
+            if (producer == host_id) {
+                change producer := "dak"
+            }
+            if (consumer == host_id) {
+                change consumer := "dak"
+            }
+            if ((not (producer in lookup)) or (not (consumer in lookup))) {
+                continue
+            }
+            # py-assign: source, target = (producer, consumer)
+            vary _tmp_assign := [producer, consumer]
+            make source := _tmp_assign[0]
+            make target := _tmp_assign[1]
+            vary key := [source, target, interface_id]
+            make original_producer := item["get"]("producer")
+            make original_consumer := item["get"]("consumer")
+            change host_id := (host_graph["get"]("host") or {})["get"]("id", "duckos")
+            make producer_pin := pick((original_producer == host_id), nothing, project_pins["get"](original_producer))
+            make consumer_pin := pick((original_consumer == host_id), nothing, project_pins["get"](original_consumer))
+            vary pin_status := "matches"
+            each _item in [[producer, original_producer, producer_pin], [consumer, original_consumer, consumer_pin]] {
+                if (endpoint != "dak") {
+                    if ((not isinstance(pin, str)) or (not HEX40["fullmatch"](pin))) {
+                        change pin_status := "missing"
+                    } else {
+                        if (pin != lookup[endpoint]["get"]("commit_sha")) {
+                            change pin_status := "stale"
+                        }
+                    }
+                }
+            }
+            vary status := item["get"]("status", "unspecified")
+            vary row := edges["get"](key)
+            if (row == nothing) {
+                change row := {"id": text(source) ++ "->" ++ text(target) ++ ":" ++ text(interface_id), "provider": source, "consumer": target, "members": nothing, "direction": "directed", "kind": "host-integration", "interface": interface_id, "status": status, "declarations": [], "opt_in": false, "evidence": list(item["get"]("artifacts", [])), "contract_version": (item["get"]("version") or _contract_version(interface_id)), "source_pin_status": pin_status, "pinned_commits": {text(producer): producer_pin, text(consumer): consumer_pin}, "host_graph_evidence": list(item["get"]("artifacts", [])), "boundary": item["get"]("boundary")}
+                # py-assign: edges[key] = row
+                change _tmp_assign := row
+            } else {
+                # py-assign: row['source_pin_status'] = pin_status
+                change _tmp_assign := pin_status
+                # py-assign: row['host_graph_status'] = status
+                change _tmp_assign := status
+                # py-assign: row['host_graph_id'] = item.get('id')
+                change _tmp_assign := item["get"]("id")
+                # py-assign: row['pinned_commits'] = {producer: producer_pin, consumer: consumer_pin}
+                change _tmp_assign := {text(producer): producer_pin, text(consumer): consumer_pin}
+                # py-assign: row['host_graph_evidence'] = sorted(set(row.get('host_graph_evidence', [])) | set(item.get('artifacts', [])))
+                change _tmp_assign := sorted(bin_op("BitOr", set(row["get"]("host_graph_evidence", [])), set(item["get"]("artifacts", []))))
+            }
+        }
+    }
+    make nodes := "[{'id': repo_id, 'repository': row.get('full_name'), 'commit_sha': row.get('commit_sha'), 'dependency_scope': row.get('dependency_scope'), 'release_role': row.get('release_role')} for repo_id, row in sorted(lookup.items())]"
+    yield {"schema": "ivhs.dependency-graph.v1", "generated_at": catalog["get"]("generated_at"), "nodes": nodes, "edges": sorted(edges["values"](), "lambda item: item['id']"), "edge_count": len(edges), "hard_dependency_count": sum("(1 for edge in edges.values() if edge.get('required') is True)"), "host_graph_source": pick(isinstance(host_graph, dict), (host_graph or {})["get"]("_orchestrator_source", {"status": "not-required"}), {"status": "not-required"}), "policy": "Only declared interfaces create edges; shared meshes are undirected governance links, not runtime dependencies."}
+}
+
+craft _contract_version(interface_id) {
+    make match_py := re["search"]("\\.v([0-9]+)(?:$|\\.)", interface_id)
+    yield pick(match_py, match_py["group"](1), nothing)
+}
+
+craft build_compatibility_matrix(catalog, graph) {
+    make nodes := sorted("(row.get('id') for row in catalog.get('repositories', []) if isinstance(row, dict) and row.get('id'))")
+    make edges_by_pair := {}
+    each edge in graph["get"]("edges", []) {
+        if (not isinstance(edge, dict)) {
+            continue
+        }
+        if (edge["get"]("direction") == "undirected") {
+            make members := (edge["get"]("members") or [])
+            if (len(members) == 2) {
+                vary pair := tuple(sorted(members))
+                make _ := edges_by_pair["setdefault"](pair, [])["append"](edge)
+            }
+        } else {
+            vary pair := [edge["get"]("provider"), edge["get"]("consumer")]
+            if all("(isinstance(part, str) for part in pair)") {
+                make _ := edges_by_pair["setdefault"](pair, [])["append"](edge)
+            }
+        }
+    }
+    make cells := []
+    each provider in nodes {
+        each consumer in nodes {
+            if (provider == consumer) {
+                continue
+            }
+            make edges := edges_by_pair["get"]([provider, consumer], [])
+            make reverse_shared := edges_by_pair["get"]([consumer, provider], [])
+            make combined := (edges + "[edge for edge in reverse_shared if edge.get('direction') == 'undirected']")
+            if (not combined) {
+                vary state := "independent"
+            } else {
+                if any("(edge.get('source_pin_status') == 'stale' for edge in combined)") {
+                    vary state := "stale-source-pin"
+                } else {
+                    if any("(edge.get('source_pin_status') == 'missing' for edge in combined)") {
+                        vary state := "unverified"
+                    } else {
+                        if any("(edge.get('status') in ('declared', 'implemented_interop') for edge in combined)") {
+                            vary state := "declared-contract"
+                        } else {
+                            if any("(edge.get('status') == 'partial' or edge.get('status') == 'policy_adapter_only' for edge in combined)") {
+                                vary state := "partial"
+                            } else {
+                                if any("(edge.get('status') == 'planned' or edge.get('status') == 'specified_only' for edge in combined)") {
+                                    vary state := "planned"
+                                } else {
+                                    if any("(edge.get('status') == 'not_applicable' for edge in combined)") {
+                                        vary state := "not-applicable"
+                                    } else {
+                                        vary state := "unverified"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            make _ := cells["append"]({"provider": provider, "consumer": consumer, "status": state, "contracts": sorted("{str(edge.get('interface')) for edge in combined}"), "edge_ids": sorted("{str(edge.get('id')) for edge in combined}")})
+        }
+    }
+    yield {"schema": "ivhs.compatibility-matrix.v1", "generated_at": catalog["get"]("generated_at"), "repositories": nodes, "cells": cells, "semantics": {"independent": "No directed runtime or data contract is declared.", "declared-contract": "Both the integration relation and contract identity are recorded; this is not a substitute for a cross-repository runtime test.", "partial": "The integration is explicitly partial or policy-adapter-only.", "planned": "A future/specification-only relation; not an active dependency.", "stale-source-pin": "The DAK host integration graph pins a different peer commit than the current catalog head.", "unverified": "A relation is declared but its endpoints or contract declarations cannot be reconciled."}}
+}
+
+craft compatibility_markdown(matrix) {
+    make repos := matrix["get"]("repositories", [])
+    make cells := "{(row.get('provider'), row.get('consumer')): row for row in matrix.get('cells', []) if isinstance(row, dict)}"
+    make lines := ["# Ivan-VHS compatibility matrix", "", "Rows are providers; columns are consumers. Shared contracts are reported as governance links in the dependency graph and are not runtime dependencies.", "", (("| Provider / consumer | " + " | "["join"](repos)) + " |"), ("|---|" + ("---|" * len(repos)))]
+    each provider in repos {
+        make values := [provider]
+        each consumer in repos {
+            if (provider == consumer) {
+                make _ := values["append"]("—")
+            } else {
+                make _ := values["append"](cells["get"]([provider, consumer], {})["get"]("status", "unknown"))
+            }
+        }
+        make _ := lines["append"]((("| " + " | "["join"](values)) + " |"))
+    }
+    make _ := lines["extend"](["", "## Interpretation", "", "- `independent` means no declared direct interface.", "- `declared-contract` means the interface is declared; it does not claim runtime compatibility without cross-repository test evidence.", "- `partial` and `planned` are not silently upgraded to implemented.", "- `stale-source-pin` identifies a mismatch between DAK's pinned integration snapshot and the current repository head.", ""])
+    yield "\n"["join"](lines)
+}
+
+craft catalog_migration_fingerprint(catalog) {
+    # Fingerprint repository identity and source/contract revisions for migration review.
+    make rows := []
+    each repo in catalog["get"]("repositories", []) {
+        if (not isinstance(repo, dict)) {
+            continue
+        }
+        make contract := pick(isinstance(repo["get"]("contract"), dict), repo["get"]("contract"), {})
+        make _ := rows["append"]({"id": repo["get"]("id"), "full_name": repo["get"]("full_name"), "commit_sha": repo["get"]("commit_sha"), "contract_sha": contract["get"]("sha"), "contract_status": contract["get"]("status"), "dependency_scope": repo["get"]("dependency_scope"), "release_participant": repo["get"]("release_participant", true)})
+    }
+    make _ := rows["sort"]("lambda item: str(item.get('id', ''))")
+    yield _canonical_sha256(rows)
+}
+
+craft migration_items_fingerprint(registry) {
+    yield _canonical_sha256(registry["get"]("migrations", []))
+}
+
+craft validate_migration_registry(registry, known_ids) {
+    make errors := []
+    if ((not isinstance(registry, dict)) or (registry["get"]("schema") != "ivhs.migration-registry.v1") or (registry["get"]("version") != 1)) {
+        yield ["migration registry must use ivhs.migration-registry.v1"]
+    }
+    make migrations := registry["get"]("migrations")
+    if (not isinstance(migrations, list)) {
+        yield ["migrations must be an array"]
+    }
+    make review := registry["get"]("review")
+    if ((not isinstance(review, dict)) or (not (review["get"]("status") in ["pending", "complete"]))) {
+        make _ := errors["append"]("review.status must be pending or complete")
+    } else {
+        if (review["get"]("status") == "complete") {
+            if ((not isinstance(review["get"]("catalog_fingerprint"), str)) or (not re["fullmatch"]("[0-9a-f]{64}", review["get"]("catalog_fingerprint", "")))) {
+                make _ := errors["append"]("complete migration review requires a SHA-256 catalog_fingerprint")
+            }
+            if ((not isinstance(review["get"]("migrations_fingerprint"), str)) or (not re["fullmatch"]("[0-9a-f]{64}", review["get"]("migrations_fingerprint", "")))) {
+                make _ := errors["append"]("complete migration review requires a SHA-256 migrations_fingerprint")
+            }
+            if ((not isinstance(review["get"]("reviewed_at"), str)) or (not review["get"]("reviewed_at"))) {
+                make _ := errors["append"]("complete migration review requires reviewed_at")
+            } else {
+                # py-try
+                make _ := datetime["fromisoformat"](review["reviewed_at"]["replace"]("Z", "+00:00"))
+                # py-except ValueError
+                make _ := errors["append"]("complete migration review reviewed_at must be ISO-8601")
+            }
+            if ((not isinstance(review["get"]("reviewed_by"), str)) or (not review["get"]("reviewed_by"))) {
+                make _ := errors["append"]("complete migration review requires reviewed_by")
+            }
+        }
+    }
+    make allowed := ["proposed", "in_progress", "evidence_pending", "verified", "blocked", "retired", "excluded"]
+    make seen := set()
+    each _item in enumerate(migrations) {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("migrations[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make feature_id := item["get"]("feature_id")
+        make prefix := "migrations[" ++ text(index) ++ "]"
+        if ((not isinstance(feature_id, str)) or (not re["fullmatch"]("[A-Z][A-Z0-9-]{2,63}", feature_id))) {
+            make _ := errors["append"]((prefix + ": feature_id must be a stable uppercase identifier"))
+        } else {
+            if (feature_id in seen) {
+                make _ := errors["append"]((prefix + ": duplicate feature_id " ++ text(feature_id)))
+            } else {
+                make _ := seen["add"](feature_id)
+            }
+        }
+        each field in ["source_repository", "target_repository", "canonical_owner"] {
+            make value := item["get"](field)
+            if ((not isinstance(value, str)) or (not value["startswith"]((OWNER + "/")))) {
+                make _ := errors["append"]((prefix + ": " ++ text(field) ++ " must be a full repository name"))
+            }
+        }
+        if (item["get"]("source_repository") == item["get"]("target_repository")) {
+            make _ := errors["append"]((prefix + ": migration source and target must differ"))
+        }
+        if (not (item["get"]("canonical_owner") in [item["get"]("source_repository"), item["get"]("target_repository")])) {
+            make _ := errors["append"]((prefix + ": canonical_owner must be the source or target repository"))
+        }
+        if (not (item["get"]("status") in allowed)) {
+            make _ := errors["append"]((prefix + ": invalid migration status"))
+        }
+        make consumers := item["get"]("consumers", [])
+        if ((not isinstance(consumers, list)) or (not all("(isinstance(value, str) and value.startswith(OWNER + '/') for value in consumers)"))) {
+            make _ := errors["append"]((prefix + ": consumers must be full repository names"))
+        }
+        if (item["get"]("status") == "verified") {
+            make evidence := item["get"]("evidence")
+            if (not isinstance(evidence, dict)) {
+                make _ := errors["append"]((prefix + ": verified migration requires evidence"))
+                continue
+            }
+            make commit := evidence["get"]("owner_commit_sha")
+            if ((not isinstance(commit, str)) or (not HEX40["fullmatch"](commit))) {
+                make _ := errors["append"]((prefix + ": verified migration requires owner_commit_sha"))
+            }
+            make paths := evidence["get"]("files")
+            if ((not isinstance(paths, list)) or (not paths) or (not all("(_safe_repo_path(path) for path in paths)"))) {
+                make _ := errors["append"]((prefix + ": verified migration requires safe evidence file paths"))
+            }
+            make tests := evidence["get"]("tests")
+            if ((not isinstance(tests, list)) or (not tests)) {
+                make _ := errors["append"]((prefix + ": verified migration requires tests"))
+            }
+            if ((not isinstance(evidence["get"]("ci_url"), str)) or (not ("github.com/" in evidence["get"]("ci_url", "")))) {
+                make _ := errors["append"]((prefix + ": verified migration requires a GitHub CI URL"))
+            }
+            make run_ids := evidence["get"]("check_run_ids")
+            if ((not isinstance(run_ids, list)) or (not run_ids) or (not all("(isinstance(value, int) and value > 0 for value in run_ids)"))) {
+                make _ := errors["append"]((prefix + ": verified migration requires successful check_run_ids"))
+            }
+            if (item["get"]("all_consumers_migrated") != true) {
+                make _ := errors["append"]((prefix + ": verified migration requires all_consumers_migrated=true"))
+            }
+        }
+    }
+    if (known_ids != nothing) {
+        make unknown := sorted(("{item.get('feature_id') for item in migrations if isinstance(item, dict)}" - known_ids))
+        if unknown {
+            make _ := errors["append"](("unknown migration IDs are not allowed: " + ", "["join"]("(str(value) for value in unknown)")))
+        }
+    }
+    yield errors
+}
+
+craft migration_blockers(registry) {
+    make blockers := []
+    make migrations := pick(isinstance(registry, Mapping), registry["get"]("migrations", []), [])
+    each item in pick(isinstance(migrations, list), migrations, []) {
+        if (isinstance(item, dict) and (not (item["get"]("status") in ["verified", "retired", "excluded"]))) {
+            make _ := blockers["append"]({"code": "migration-not-closed", "feature_id": str(item["get"]("feature_id", "unknown")), "status": str(item["get"]("status", "unknown"))})
+        }
+    }
+    yield blockers
+}
+
+craft evaluate_release(catalog, graph, migrations, release_version, policy) {
+    vary blockers := []
+    make known_ids := set(_repo_lookup(catalog))
+    make required_repositories := set(policy["get"]("required_repositories", []))
+    make discovered_repositories := "{row.get('full_name') for row in catalog.get('repositories', []) if isinstance(row, dict)}"
+    each missing_repository in sorted((required_repositories - discovered_repositories)) {
+        make _ := blockers["append"]({"code": "required-repository-not-visible", "repository": missing_repository})
+    }
+    make classified := bin_op("BitOr", set((policy["get"]("repository_overrides") or {})["keys"]()), set(policy["get"]("excluded_repositories", [])))
+    each unclassified_repository in sorted((discovered_repositories - classified)) {
+        make _ := blockers["append"]({"code": "repository-classification-missing", "repository": unclassified_repository})
+    }
+    if (not RELEASE_ID["fullmatch"](release_version)) {
+        make _ := blockers["append"]({"code": "invalid-release-version", "message": "release version must match IVHS-YYYY.MM.PATCH"})
+    }
+    if (not catalog["get"]("repositories")) {
+        make _ := blockers["append"]({"code": "empty-catalog", "message": "GitHub returned no repositories for the configured owner"})
+    }
+    if catalog["get"]("duplicate_ids") {
+        make _ := blockers["append"]({"code": "duplicate-repository-ids", "ids": catalog["get"]("duplicate_ids")})
+    }
+    each repo in catalog["get"]("repositories", []) {
+        if ((not isinstance(repo, dict)) or (not repo["get"]("release_participant", true))) {
+            continue
+        }
+        make full_name := repo["get"]("full_name", "unknown")
+        if (not HEX40["fullmatch"]((repo["get"]("commit_sha") or ""))) {
+            make _ := blockers["append"]({"code": "commit-unconfirmed", "repository": full_name})
+        }
+        if (not repo["get"]("tree_complete")) {
+            make _ := blockers["append"]({"code": "repository-tree-unverified", "repository": full_name})
+        }
+        if (not HEX40["fullmatch"]((repo["get"]("tree_sha") or ""))) {
+            make _ := blockers["append"]({"code": "repository-tree-sha-unconfirmed", "repository": full_name})
+        }
+        make contract := repo["get"]("contract", {})
+        make contract_status := pick(isinstance(contract, dict), contract["get"]("status"), "missing")
+        if (contract_status in ["missing", "invalid", "unrecognized"]) {
+            make _ := blockers["append"]({"code": "contract-unconfirmed", "repository": full_name, "status": contract_status})
+        } else {
+            if ((contract_status in ["standard-v1", "custom", "policy-only"]) and (not HEX40["fullmatch"]((contract["get"]("sha") or "")))) {
+                make _ := blockers["append"]({"code": "contract-source-sha-unconfirmed", "repository": full_name, "status": contract_status})
+            }
+        }
+        if ((contract_status == "policy-only") and (not policy["get"]("allow_policy_only_contracts", false))) {
+            make _ := blockers["append"]({"code": "policy-contract-not-allowed", "repository": full_name})
+        }
+        if contract["get"]("missing_evidence_paths") {
+            make _ := blockers["append"]({"code": "missing-contract-evidence", "repository": full_name, "paths": contract["missing_evidence_paths"][slice_range(0, 30)]})
+        }
+        make version := repo["get"]("version", {})
+        if ((version["get"]("status") != "confirmed") or (not version["get"]("value"))) {
+            make _ := blockers["append"]({"code": "component-version-unconfirmed", "repository": full_name, "version_status": version["get"]("status")})
+        } else {
+            if (version["get"]("commit_sha") != repo["get"]("commit_sha")) {
+                make _ := blockers["append"]({"code": "component-version-commit-mismatch", "repository": full_name, "version_commit": version["get"]("commit_sha"), "release_commit": repo["get"]("commit_sha")})
+            }
+        }
+        make checks := repo["get"]("checks", {})
+        if (checks["get"]("status") != "passed") {
+            make _ := blockers["append"]({"code": "ci-evidence-unconfirmed", "repository": full_name, "status": checks["get"]("status"), "pending": checks["get"]("pending", [])[slice_range(0, 10)], "failures": checks["get"]("failures", [])[slice_range(0, 10)], "mismatched_sha": checks["get"]("mismatched_sha", [])[slice_range(0, 10)]})
+        }
+        if repo["get"]("archived") {
+            make _ := blockers["append"]({"code": "archived-repository-in-release", "repository": full_name})
+        }
+    }
+    make migration_errors := validate_migration_registry(migrations, known_ids)
+    each error in migration_errors {
+        make _ := blockers["append"]({"code": "invalid-migration-registry", "message": error})
+    }
+    make review := pick(isinstance(migrations, dict), migrations["get"]("review", {}), {})
+    if policy["get"]("require_migration_review", true) {
+        if ((not isinstance(review, dict)) or (review["get"]("status") != "complete")) {
+            make _ := blockers["append"]({"code": "migration-inventory-not-reviewed", "message": "An empty or pending registry is not proof that all feature migrations were inventoried."})
+        } else {
+            make current_catalog_fingerprint := catalog_migration_fingerprint(catalog)
+            make current_migrations_fingerprint := migration_items_fingerprint(migrations)
+            if (review["get"]("catalog_fingerprint") != current_catalog_fingerprint) {
+                make _ := blockers["append"]({"code": "migration-inventory-out-of-date", "expected_fingerprint": current_catalog_fingerprint, "reviewed_fingerprint": review["get"]("catalog_fingerprint")})
+            }
+            if (review["get"]("migrations_fingerprint") != current_migrations_fingerprint) {
+                make _ := blockers["append"]({"code": "migration-review-content-mismatch", "expected_fingerprint": current_migrations_fingerprint, "reviewed_fingerprint": review["get"]("migrations_fingerprint")})
+            }
+        }
+    }
+    if policy["get"]("host_integration_graph") {
+        make host_source := graph["get"]("host_graph_source", {})
+        make host_repository := policy["get"]("host_repository")
+        make host_row := next("(row for row in catalog.get('repositories', []) if isinstance(row, dict) and row.get('full_name') == host_repository)", nothing)
+        if ((not isinstance(host_source, dict)) or (host_source["get"]("status") != "loaded")) {
+            make _ := blockers["append"]({"code": "host-integration-graph-unconfirmed", "source": host_source})
+        } else {
+            if ((not host_row) or (host_source["get"]("commit_sha") != host_row["get"]("commit_sha")) or (not HEX40["fullmatch"]((host_source["get"]("blob_sha") or "")))) {
+                make _ := blockers["append"]({"code": "host-integration-graph-provenance-mismatch", "source": host_source, "host_commit": pick(host_row, host_row["get"]("commit_sha"), nothing)})
+            } else {
+                make by_id := _repo_lookup(catalog)
+                each edge in graph["get"]("edges", []) {
+                    if (not isinstance(edge, dict)) {
+                        continue
+                    }
+                    vary host_artifacts := edge["get"]("host_graph_evidence", [])
+                    if ((edge["get"]("kind") == "host-integration") and (not host_artifacts)) {
+                        change host_artifacts := edge["get"]("evidence", [])
+                    }
+                    each artifact in host_artifacts {
+                        if (not _safe_repo_path(artifact)) {
+                            make _ := blockers["append"]({"code": "host-integration-evidence-path-invalid", "edge": edge["get"]("id"), "path": artifact})
+                            continue
+                        }
+                        make parts := artifact["split"]("/")
+                        vary evidence_owner := host_row
+                        vary relative_path := artifact
+                        if ((len(parts) >= 3) and (parts[0] == "projects")) {
+                            change evidence_owner := by_id["get"](parts[1])
+                            change relative_path := "/"["join"](parts[slice_range(2, nothing)])
+                        }
+                        if (not evidence_owner) {
+                            make _ := blockers["append"]({"code": "host-integration-evidence-owner-unknown", "edge": edge["get"]("id"), "path": artifact})
+                            continue
+                        }
+                        make evidence_paths := set(evidence_owner["get"]("tree_paths", []))
+                        if (not (relative_path in evidence_paths)) {
+                            make _ := blockers["append"]({"code": "host-integration-evidence-path-missing", "edge": edge["get"]("id"), "repository": evidence_owner["get"]("full_name"), "path": relative_path})
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make _ := blockers["extend"](migration_blockers(migrations))
+    each migration in pick(isinstance(migrations, dict), migrations["get"]("migrations", []), []) {
+        if ((not isinstance(migration, dict)) or (migration["get"]("status") != "verified")) {
+            continue
+        }
+        make owner_id := migration["get"]("canonical_owner")
+        make owner_repo := _repo_lookup(catalog)["get"](owner_id)
+        vary evidence := migration["get"]("evidence", {})
+        if (not isinstance(evidence, dict)) {
+            change evidence := {}
+        }
+        if (not owner_repo) {
+            make _ := blockers["append"]({"code": "migration-owner-not-in-catalog", "feature_id": migration["get"]("feature_id"), "owner": owner_id})
+            continue
+        }
+        if (evidence["get"]("owner_commit_sha") != owner_repo["get"]("commit_sha")) {
+            make _ := blockers["append"]({"code": "migration-evidence-stale-commit", "feature_id": migration["get"]("feature_id"), "owner": owner_id})
+        }
+        make tree_paths := set(owner_repo["get"]("tree_paths", []))
+        each path in pick(isinstance(evidence["get"]("files"), list), evidence["get"]("files", []), []) {
+            if (not (path in tree_paths)) {
+                make _ := blockers["append"]({"code": "migration-evidence-path-missing", "feature_id": migration["get"]("feature_id"), "owner": owner_id, "path": path})
+            }
+        }
+        make passed_ids := set()
+        each run in owner_repo["get"]("checks", {})["get"]("runs", []) {
+            if ((run["get"]("status") == "completed") and (run["get"]("conclusion") == "success") and (run["get"]("head_sha") == owner_repo["get"]("commit_sha"))) {
+                make _ := passed_ids["add"](run["get"]("id"))
+            }
+        }
+        each run_id in evidence["get"]("check_run_ids", []) {
+            if (not (run_id in passed_ids)) {
+                make _ := blockers["append"]({"code": "migration-ci-evidence-unconfirmed", "feature_id": migration["get"]("feature_id"), "check_run_id": run_id, "owner": owner_id})
+            }
+        }
+    }
+    each edge in graph["get"]("edges", []) {
+        if (edge["get"]("required") and (edge["get"]("direction") == "undetermined")) {
+            make _ := blockers["append"]({"code": "required-dependency-direction-unknown", "edge": edge["get"]("id")})
+        }
+        if (edge["get"]("source_pin_status") in ["stale", "missing"]) {
+            make _ := blockers["append"]({"code": "stale-or-missing-source-pin", "edge": edge["get"]("id"), "status": edge["get"]("source_pin_status")})
+        }
+        if (edge["get"]("required") and (edge["get"]("status") in ["planned", "partial", "specified_only", "policy_adapter_only", "not_applicable"])) {
+            make _ := blockers["append"]({"code": "required-dependency-not-implemented", "edge": edge["get"]("id"), "status": edge["get"]("status")})
+        }
+    }
+    make unique := "{_canonical_sha256(item): item for item in blockers}"
+    change blockers := "[unique[key] for key in sorted(unique)]"
+    yield {"schema": "ivhs.release-audit.v1", "release_version": release_version, "generated_at": _utc_now(), "status": pick((not blockers), "eligible", "blocked"), "blocker_count": len(blockers), "blockers": blockers, "catalog_sha256": _canonical_sha256(catalog), "dependency_graph_sha256": _canonical_sha256(graph), "compatibility_matrix_sha256": nothing, "migration_registry_sha256": _canonical_sha256(migrations), "migration_catalog_fingerprint": catalog_migration_fingerprint(catalog), "migration_review_status": pick(isinstance(review, dict), review["get"]("status"), "missing")}
+}
+
+craft validate_release_policy(policy) {
+    make errors := []
+    if ((not isinstance(policy, dict)) or (policy["get"]("schema") != "ivhs.ecosystem-release-policy.v1") or (policy["get"]("version") != 1)) {
+        yield ["release policy must use ivhs.ecosystem-release-policy.v1"]
+    }
+    if (policy["get"]("owner") != OWNER) {
+        make _ := errors["append"]("release policy owner must be Ivan-VHS")
+    }
+    make required := policy["get"]("required_repositories")
+    make excluded := policy["get"]("excluded_repositories", [])
+    if ((not isinstance(required, list)) or (not required) or (not all("(isinstance(x, str) and x.startswith(OWNER + '/') for x in required)"))) {
+        make _ := errors["append"]("required_repositories must be a non-empty array of owner-qualified repository names")
+    }
+    if ((not isinstance(excluded, list)) or (not all("(isinstance(x, str) and x.startswith(OWNER + '/') for x in excluded)"))) {
+        make _ := errors["append"]("excluded_repositories must be an array of owner-qualified repository names")
+    }
+    if (isinstance(required, list) and isinstance(excluded, list)) {
+        vary overlap := sorted(bin_op("BitAnd", set(required), set(excluded)))
+        if overlap {
+            make _ := errors["append"](("required_repositories and excluded_repositories overlap: " + ", "["join"](overlap)))
+        }
+    }
+    make overrides := policy["get"]("repository_overrides")
+    if (not isinstance(overrides, dict)) {
+        make _ := errors["append"]("repository_overrides must be an object")
+    } else {
+        each _item in overrides["items"]() {
+            if ((not isinstance(repository, str)) or (not repository["startswith"]((OWNER + "/"))) or (not isinstance(override, dict))) {
+                make _ := errors["append"]("repository_overrides entries must be keyed by Ivan-VHS full name and contain objects")
+                continue
+            }
+            if ((not isinstance(override["get"]("project_id"), str)) or (not re["fullmatch"]("[a-z][a-z0-9-]*", override["project_id"]))) {
+                make _ := errors["append"](text(repository) ++ ": project_id must be a lowercase identifier")
+            }
+            if ((not isinstance(override["get"]("role"), str)) or (not override["role"]["strip"]())) {
+                make _ := errors["append"](text(repository) ++ ": role must be non-empty text")
+            }
+            if (not (override["get"]("version_kind", "repository") in ["repository", "specification", "host-edition"])) {
+                make _ := errors["append"](text(repository) ++ ": invalid version_kind")
+            }
+            each source_field in ["contract_source", "version_source"] {
+                if ((source_field in override) and (not _safe_repo_path(override[source_field]))) {
+                    make _ := errors["append"](text(repository) ++ ": " ++ text(source_field) ++ " must be a safe repository-relative path")
+                }
+            }
+        }
+        if isinstance(required, list) {
+            make missing_classifications := sorted((set(required) - set(overrides)))
+            if missing_classifications {
+                make _ := errors["append"](("required repositories need explicit classification: " + ", "["join"](missing_classifications)))
+            }
+        }
+        if isinstance(excluded, list) {
+            vary overlap := sorted(bin_op("BitAnd", set(excluded), set(overrides)))
+            if overlap {
+                make _ := errors["append"](("excluded repositories cannot also have overrides: " + ", "["join"](overlap)))
+            }
+        }
+    }
+    if ((not isinstance(policy["get"]("minimum_successful_check_runs"), int)) or (policy["minimum_successful_check_runs"] < 1)) {
+        make _ := errors["append"]("minimum_successful_check_runs must be a positive integer")
+    }
+    if (not isinstance(policy["get"]("allow_prerelease_component_versions"), bool)) {
+        make _ := errors["append"]("allow_prerelease_component_versions must be boolean")
+    }
+    if (not isinstance(policy["get"]("allow_policy_only_contracts"), bool)) {
+        make _ := errors["append"]("allow_policy_only_contracts must be boolean")
+    }
+    if (not isinstance(policy["get"]("require_migration_review"), bool)) {
+        make _ := errors["append"]("require_migration_review must be boolean")
+    }
+    yield errors
+}
+
+craft load_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise ReleaseError(f'cannot read {path}: {error}') from error
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ReleaseError(f'invalid JSON in {path}: {error}') from error
+}
+
+craft write_json(path, value) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make temporary := path["with_name"]((path["name"] + ".tmp"))
+    make _ := temporary["write_text"]((json["dumps"](value, false, 2, true) + "\n"), "utf-8")
+    make _ := temporary["replace"](path)
+}
+
+craft _load_local_host_graph(client, catalog, policy) {
+    make host := str((policy["get"]("host_repository") or ""))
+    make host_row := next("(row for row in catalog.get('repositories', []) if row.get('full_name') == host)", nothing)
+    make graph_path := policy["get"]("host_integration_graph")
+    if ((not host_row) or (not isinstance(graph_path, str)) or (not host_row["get"]("commit_sha"))) {
+        yield {"_orchestrator_source": {"status": "host-unavailable", "repository": host, "path": graph_path}}
+    }
+    # py-assign: payload, blob_sha = _fetch_file_json(client, host, graph_path, host_row['commit_sha'])
+    vary _tmp_assign := _fetch_file_json(client, host, graph_path, host_row["commit_sha"])
+    make payload := _tmp_assign[0]
+    make blob_sha := _tmp_assign[1]
+    if (not isinstance(payload, dict)) {
+        yield {"_orchestrator_source": {"status": "missing", "repository": host, "path": graph_path, "commit_sha": host_row["commit_sha"]}}
+    }
+    make result := dict(payload)
+    # py-assign: result['_orchestrator_source'] = {'status': 'loaded', 'repository': host, 'path': graph_path, 'commit_sha': host_row['commit_sha'], 'blob_sha': blob_sha}
+    change _tmp_assign := {"status": "loaded", "repository": host, "path": graph_path, "commit_sha": host_row["commit_sha"], "blob_sha": blob_sha}
+    yield result
+}
+
+craft run_audit(root, release_version, output_dir, client, create_manifest) {
+    change client := (client or GitHubAPI())
+    make policy := load_json((root / POLICY_PATH))
+    make migrations := load_json((root / MIGRATION_PATH))
+    make policy_errors := validate_release_policy(policy)
+    if policy_errors {
+        # py-stmt: raise ReleaseError('invalid release policy:\n' + '\n'.join(policy_errors))
+    }
+    make catalog := discover_catalog(client, policy)
+    make host_graph := _load_local_host_graph(client, catalog, policy)
+    make graph := build_dependency_graph(catalog, host_graph)
+    make matrix := build_compatibility_matrix(catalog, graph)
+    make audit := evaluate_release(catalog, graph, migrations, release_version, policy)
+    make _ := output_dir["mkdir"](true, true)
+    make safe_release_name := pick(RELEASE_ID["fullmatch"](release_version), release_version, "invalid-release-version")
+    make manifest_path := (output_dir / text(safe_release_name) ++ ".manifest.json")
+    make _ := write_json((output_dir / "repository-catalog.v1.json"), catalog)
+    make _ := write_json((output_dir / "dependency-graph.v1.json"), graph)
+    make _ := write_json((output_dir / "compatibility-matrix.v1.json"), matrix)
+    make _ := (output_dir / "compatibility-matrix.v1.md")["write_text"](compatibility_markdown(matrix), "utf-8")
+    make _ := write_json((output_dir / "release-audit.v1.json"), audit)
+    if ((audit["status"] == "eligible") and create_manifest) {
+        if manifest_path["exists"]() {
+            # py-stmt: raise ReleaseError(f'immutable release manifest already exists: {manifest_path}; use a new ecosystem release ID')
+        }
+        make manifest := {"schema": "ivhs.ecosystem-release.v1", "release": {"id": release_version, "status": "verified", "created_at": _utc_now()}, "owner": catalog["get"]("owner"), "components": "[{'id': row['id'], 'repository': row['full_name'], 'version': row['version']['value'], 'version_kind': row['version'].get('kind', 'repository'), 'version_source': row['version']['source'], 'version_commit_sha': row['version']['commit_sha'], 'commit_sha': row['commit_sha'], 'default_branch': row['default_branch'], 'contract_sha': (row.get('contract') or {}).get('sha'), 'checks': row.get('checks')} for row in sorted(catalog.get('repositories', []), key=lambda item: item['id']) if row.get('release_participant', True)]", "dependency_graph_sha256": audit["dependency_graph_sha256"], "compatibility_matrix_sha256": _canonical_sha256(matrix), "migration_registry_sha256": audit["migration_registry_sha256"], "migration_catalog_fingerprint": audit["migration_catalog_fingerprint"], "evidence": {"catalog_sha256": audit["catalog_sha256"], "release_audit_sha256": _canonical_sha256(audit)}}
+        # py-assign: manifest['manifest_sha256'] = _canonical_sha256(manifest)
+        vary _tmp_assign := _canonical_sha256(manifest)
+        make _ := write_json(manifest_path, manifest)
+    }
+    yield audit
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("command", ["audit", "release", "validate-migrations"])
+    make _ := parser["add_argument"]("--root", Path, DEFAULT_ROOT)
+    make _ := parser["add_argument"]("--release-version", "")
+    make _ := parser["add_argument"]("--output-dir", Path, Path("build/ivhs-release"))
+    make args := parser["parse_args"](argv)
+    # py-try
+    make root := args["root"]["resolve"]()
+    if (args["command"] == "validate-migrations") {
+        make registry := load_json((root / MIGRATION_PATH))
+        make errors := validate_migration_registry(registry)
+        if errors {
+            each error in errors {
+                emit ("ERROR: " + error)
+            }
+            yield 1
+        }
+        emit "Migration registry valid"
+        yield 0
+    }
+    if (not args["release_version"]) {
+        # py-stmt: raise ReleaseError('--release-version is required (IVHS-YYYY.MM.PATCH)')
+    }
+    make audit := run_audit(root, args["release_version"], (root / args["output_dir"])["resolve"](), (args["command"] == "release"))
+    emit json["dumps"]({"status": audit["status"], "blocker_count": audit["blocker_count"], "audit": str(((root / args["output_dir"]) / "release-audit.v1.json")["resolve"]())}, false)
+    if (audit["status"] != "eligible") {
+        if (args["command"] == "release") {
+            emit "Stable manifest was not written: evidence gates are not satisfied."
+            yield 2
+        }
+        yield 0
+    }
+    if (args["command"] == "release") {
+        emit "Verified ecosystem manifest written"
+    } else {
+        emit "Audit eligible; no release manifest was created"
+    }
+    yield 0
+    # py-except ReleaseError
+    emit ("ERROR: " + str(error))
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

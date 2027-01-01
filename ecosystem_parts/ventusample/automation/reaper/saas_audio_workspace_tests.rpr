@@ -1,0 +1,13 @@
+import "saas_audio_workspace.rpr" as audio
+
+make workspace := ["tenant-audio-a", "workspace-1", 3, "active", "offline"]
+make render := ["tenant-audio-a", "workspace-1", "project-1", "render-1", 48000, 2, 600000, 7, "local", true, "offline_worker"]
+assert(audio["ventu_saas_workspace_valid"](workspace), "offline tenant workspace")
+assert(audio["ventu_saas_render_job_valid"](render), "valid deterministic render job")
+assert(audio["ventu_saas_render_admission"](workspace, render, 2, 4) == "dispatch-approved-offline-render", "approved local render admitted")
+assert(audio["ventu_saas_render_admission"](workspace, ["tenant-b", "workspace-1", "project-1", "render-1", 48000, 2, 600000, 7, "local", true, "offline_worker"], 2, 4) == "deny-tenant-workspace-scope", "cross-tenant project job denied")
+assert(audio["ventu_saas_render_admission"](workspace, render, 4, 4) == "deny-render-queue-quota", "render queue quota enforced")
+assert(audio["ventu_saas_render_admission"](workspace, ["tenant-audio-a", "workspace-1", "project-1", "render-1", 48000, 2, 600000, 7, "external", true, "offline_worker"], 2, 4) == "deny-invalid-or-nonlocal-render", "external destination denied")
+assert(audio["ventu_saas_execution_context_decision"]("audio_callback") == "deny-work-not-allowed-in-audio-callback", "callback must not run jobs")
+assert(audio["ventu_saas_execution_context_decision"]("remote_worker") == "deny-remote-audio-not-in-product-scope", "remote renderer is outside scope")
+emit "VENTUSAMPLE_SAAS_AUDIO_WORKSPACE_V1:PASS"

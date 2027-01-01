@@ -1,0 +1,73 @@
+# DAK extended kernel admission facade v1.
+# Composes existing DAK Reaper policy modules. Every successful answer is policy-only; no privileged action is performed.
+
+import "policy/specs/storage/vfs.rpr" as vfs
+import "policy/specs/kernel/elf64_exec.rpr" as elf
+import "policy/specs/kernel/user_exec.rpr" as user_exec
+import "policy/specs/network/stack.rpr" as network
+import "policy/specs/network/ipv4.rpr" as ipv4
+import "policy/specs/network/tcp.rpr" as tcp
+import "policy/specs/network/udp.rpr" as udp
+import "policy/specs/network/dns.rpr" as dns
+import "policy/specs/graphics/compositor.rpr" as graphics
+
+export craft vfs_path_admission(components) {
+    yield vfs["components_valid"](components)
+}
+
+export craft vfs_mount_admission(mount, operation, grants) {
+    yield vfs["access_policy"](mount, operation, grants)
+}
+
+export craft elf64_exec_admission(header, program_headers, maximum_file_bytes, user_base, user_limit) {
+    yield elf["elf64_image_decision"](header, program_headers, maximum_file_bytes, user_base, user_limit)
+}
+
+export craft userspace_exec_admission(context, image_decision, page_size, minimum_stack_bytes, maximum_stack_bytes, maximum_argv_bytes, maximum_argv_count) {
+    yield user_exec["process_exec_decision"](context, image_decision, page_size, minimum_stack_bytes, maximum_stack_bytes, maximum_argv_bytes, maximum_argv_count)
+}
+
+export craft syscall_buffer_admission(address, byte_count, direction, user_base, user_limit, transfer_limit, required_alignment) {
+    yield user_exec["syscall_buffer_valid"](address, byte_count, direction, user_base, user_limit, transfer_limit, required_alignment)
+}
+
+export craft network_endpoint_admission(endpoint) {
+    when network["endpoint_valid"](endpoint) { yield ["admit-policy-only", endpoint[0], endpoint[2]] }
+    yield ["deny", "invalid-network-endpoint"]
+}
+
+export craft ipv4_packet_admission(packet, verify_checksum) {
+    when ipv4["packet_valid"](packet, verify_checksum) { yield ["admit-policy-only", size(packet)] }
+    yield ["deny", "invalid-ipv4-packet"]
+}
+
+export craft tcp_segment_admission(segment, state, expected_sequence, window_end, receive_limit) {
+    yield tcp["receive_decision"](segment, state, expected_sequence, window_end, receive_limit)
+}
+
+export craft udp_datagram_admission(segment, socket_bound, datagram_limit) {
+    when udp["delivery_decision"](segment, socket_bound, datagram_limit) == "deliver-datagram" {
+        yield ["admit-policy-only", size(segment)]
+    }
+    yield ["deny", udp["delivery_decision"](segment, socket_bound, datagram_limit)]
+}
+
+export craft dns_question_admission(question) {
+    when dns["question_valid"](question) { yield ["admit-policy-only", question[0]] }
+    yield ["deny", "invalid-dns-question"]
+}
+
+export craft framebuffer_admission(descriptor) {
+    when graphics["framebuffer_valid"](descriptor) { yield ["admit-policy-only", descriptor[0], descriptor[1]] }
+    yield ["deny", "invalid-framebuffer-descriptor"]
+}
+
+export craft maturity_boundary() {
+    yield [
+        ["vfs", "path-and-mount-policy-only"],
+        ["elf64", "static-et-exec-admission-only"],
+        ["userspace", "descriptor-admission-only-no-ring3"],
+        ["network", "packet-and-endpoint-policy-only-no-nic"],
+        ["graphics", "framebuffer-descriptor-policy-only-no-gpu"]
+    ]
+}

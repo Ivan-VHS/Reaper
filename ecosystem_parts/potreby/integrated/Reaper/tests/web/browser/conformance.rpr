@@ -1,0 +1,228 @@
+# Converted from JavaScript Module: integrated/Reaper/tests/web/browser/conformance.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import { createServer } from "node:http";
+# mjs: import { readFile, stat } from "node:fs/promises";
+# mjs: import { extname, resolve, sep, dirname } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { chromium, firefox, webkit } from "playwright";
+
+make repositoryRoot := resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
+make packageRoot := resolve(process.env.REAPER_WEB_PACKAGE_DIR || resolve(repositoryRoot, "build", "web"))
+make mimeTypes := new Map([
+  # mjs: [".html", "text/html; charset=utf-8"],
+  # mjs: [".js", "text/javascript; charset=utf-8"],
+  # mjs: [".css", "text/css; charset=utf-8"],
+  # mjs: [".json", "application/json; charset=utf-8"],
+  # mjs: [".wasm", "application/wasm"]
+# mjs: ]);
+
+make manifestPath := resolve(packageRoot, "reaper_web_package.v1.json")
+make packageManifest := JSON.parse(await readFile(manifestPath, "utf-8"))
+make planPath := resolve(packageRoot, packageManifest.render_plan.path)
+make plan := JSON.parse(await readFile(planPath, "utf-8"))
+# mjs: assert.equal(packageManifest.schema, "reaper.web.package.v1", "browser package manifest is versioned");
+# mjs: assert.equal(plan[0], "reaper.web.render-plan.v1", "browser plan uses the canonical schema");
+# mjs: assert.equal(plan[1], "browser.conformance", "browser plan came from the Reaper conformance source");
+# mjs: assert.equal(packageManifest.render_plan.application_id, plan[1], "manifest identifies the Reaper application");
+# mjs: assert.equal(packageManifest.wasm.abi, "reaper.web.wasm/1", "WASM artifact declares its ABI");
+
+
+craft servePackage() {
+  make server := createServer(async (request, response) => {
+    # mjs: try {
+      make pathname := decodeURIComponent(new URL(request.url || "/", "http://127.0.0.1").pathname)
+      make relative := pathname === "/" ? "index.html" : pathname.slice(1)
+      make target := resolve(packageRoot, relative)
+      # mjs: if (target !== packageRoot && !target.startsWith(packageRoot + sep)) {
+        # mjs: response.writeHead(403).end("Forbidden");
+        yield nothing
+      }
+      make metadata := await stat(target)
+      # mjs: if (!metadata.isFile()) {
+        # mjs: response.writeHead(404).end("Not found");
+        yield nothing
+      }
+      make body := await readFile(target)
+      # mjs: response.writeHead(200, {
+        # mjs: "content-type": mimeTypes.get(extname(target)) || "application/octet-stream",
+        # mjs: "content-length": body.length,
+        # mjs: "cache-control": "no-store"
+      # mjs: });
+      # mjs: response.end(body);
+    # mjs: } catch {
+      # mjs: response.writeHead(404).end("Not found");
+    }
+  # mjs: });
+  # mjs: await new Promise((resolveListen, reject) => {
+    # mjs: server.once("error", reject);
+    # mjs: server.listen(0, "127.0.0.1", resolveListen);
+  # mjs: });
+  make address := server.address()
+  yield {
+    # mjs: url: "http://127.0.0.1:" + address.port + "/",
+    # mjs: close: () => new Promise((resolveClose, reject) =>
+      # mjs: server.close(error => error ? reject(error) : resolveClose()))
+  }
+}
+
+craft runBrowser(name, browserType, baseUrl) {
+  make browser := await browserType.launch({ headless: true })
+  # mjs: try {
+    make page := await browser.newPage({ viewport: { width: 390, height: 844 } })
+    # mjs: await page.addInitScript(() => {
+      # mjs: window.reaperEvents = [];
+      # mjs: window.addEventListener("reaper:action", event => window.reaperEvents.push(event.detail));
+    # mjs: });
+    # mjs: await page.goto(baseUrl, { waitUntil: "load" });
+    # mjs: await page.waitForFunction(() => Boolean(window.ReaperApp && window.ReaperApp.root),
+      # mjs: null, { timeout: 15000 });
+
+    make heading := page.getByRole("heading", { name: "Renderer safety test" })
+    # mjs: await heading.waitFor({ state: "visible" });
+    # mjs: assert.equal(
+      # mjs: await heading.evaluate(element => element.textContent),
+      # mjs: "<script>window.reaperInjected = true</script>",
+      # mjs: name + ": text is rendered literally"
+    # mjs: );
+    # mjs: assert.equal(await page.evaluate(() => window.reaperInjected), undefined,
+      # mjs: name + ": text does not execute as script");
+    # mjs: assert.equal(await page.locator("[data-rpr-node=title] script").count(), 0,
+      # mjs: name + ": no markup injection occurred");
+
+    # mjs: await page.getByRole("button", { name: "Run action" }).click();
+    # mjs: await page.getByRole("textbox", { name: "Search" }).fill("reaper compiler");
+    make dispatched := await page.evaluate(() => window.reaperEvents)
+    # mjs: assert.deepEqual(dispatched.map(event => event.handler), ["run_action", "search_changed"],
+      # mjs: name + ": event handlers dispatch to Reaper symbols");
+    # mjs: assert.equal(dispatched[0].kind, "click");
+    # mjs: assert.equal(dispatched[1].payload.value, "reaper compiler");
+
+    # mjs: assert.equal(await page.locator("#search").count(), 0, name + ": node ids stay data-bound");
+    # mjs: assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "initial",
+      # mjs: name + ": the signal's initial value is applied");
+    make signalUpdated := await page.evaluate(() => window.ReaperApp.setSignal("query", "updated"))
+    # mjs: assert.equal(signalUpdated, true);
+    # mjs: assert.equal(await page.locator("[data-rpr-node=search]").inputValue(), "updated",
+      # mjs: name + ": signal updates reconcile a bound property");
+
+    # mjs: await page.waitForFunction(() =>
+      # mjs: document.querySelector("[data-rpr-node=app]")?.dataset.rprViewport === "compact");
+    make compactDirection := await page.locator("[data-rpr-node=main-row]")
+      # mjs: .evaluate(element => getComputedStyle(element).flexDirection);
+    # mjs: assert.equal(compactDirection, "column", name + ": compact layout stacks rows");
+    make compactGridColumns := await page.locator("[data-rpr-node=tile-grid]")
+      # mjs: .evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length);
+    # mjs: assert.equal(compactGridColumns, 1, name + ": compact grid collapses to one column");
+
+    # mjs: await page.setViewportSize({ width: 1280, height: 900 });
+    # mjs: await page.waitForFunction(() =>
+      # mjs: document.querySelector("[data-rpr-node=app]")?.dataset.rprViewport === "wide");
+    make wideDirection := await page.locator("[data-rpr-node=main-row]")
+      # mjs: .evaluate(element => getComputedStyle(element).flexDirection);
+    # mjs: assert.equal(wideDirection, "row", name + ": wide layout restores horizontal rows");
+    make wideGridColumns := await page.locator("[data-rpr-node=tile-grid]")
+      # mjs: .evaluate(element => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length);
+    # mjs: assert.equal(wideGridColumns, 2, name + ": wide grid restores two columns");
+
+    # mjs: await page.getByRole("link", { name: "Open details" }).click();
+    # mjs: assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), true,
+      # mjs: name + ": anchor navigation displays its route target");
+    # mjs: assert.equal(await page.locator("[data-rpr-node=main-view]").isVisible(), false,
+      # mjs: name + ": anchor navigation hides the previous route view");
+    # mjs: assert.equal(await page.locator("[data-rpr-node=app]").isVisible(), true,
+      # mjs: name + ": root application shell remains mounted");
+    # mjs: await page.goBack();
+    # mjs: await page.waitForFunction(() =>
+      # mjs: document.querySelector("[data-rpr-node=main-view]")?.hidden === false);
+    # mjs: assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), false,
+      # mjs: name + ": history navigation restores the previous route");
+    make navigation := await page.evaluate(() => window.ReaperApp.navigate("/details"))
+    # mjs: assert.equal(navigation, true);
+    # mjs: assert.equal(await page.locator("[data-rpr-node=detail-screen]").isVisible(), true,
+      # mjs: name + ": programmatic route switching displays the target");
+    # mjs: assert.equal(await page.locator("[data-rpr-node=app]").isVisible(), true,
+      # mjs: name + ": programmatic routing preserves the root shell");
+
+    make unsafePlan := structuredClone(plan)
+    make unsafeUrl := unsafePlan[2].find(instruction =>
+      # mjs: instruction[0] === "set_property" && instruction[1] === "details-link" && instruction[2] === "url");
+    # mjs: unsafeUrl[3] = "javascript:window.reaperInjected = true";
+    make invalidMount := await page.evaluate(renderPlan => {
+      make target := document.createElement("div")
+      # mjs: try {
+        # mjs: window.ReaperWeb.mount(target, renderPlan, { dispatch: () => {} });
+        yield { rejected: false, childCount: target.childElementCount }
+      # mjs: } catch (error) {
+        yield { rejected: true, message: error.message, childCount: target.childElementCount }
+      }
+    # mjs: }, unsafePlan);
+    # mjs: assert.equal(invalidMount.rejected, true, name + ": unsafe URL is rejected");
+    # mjs: assert.equal(invalidMount.childCount, 0, name + ": failed validation does not partially mount DOM");
+
+    make wasm := await page.evaluate(async expectedSha256 => {
+      make runtime := await window.ReaperWeb.loadWasm("./reaper_web_plan.wasm", {}, expectedSha256)
+      yield {
+        # mjs: abiVersion: runtime.abiVersion,
+        # mjs: layoutCount: runtime.layout.length,
+        # mjs: smokeStatus: runtime.exports.reaper_web_wasm_plan_smoke(),
+        # mjs: invalidPointerStatus: runtime.buildPlan({
+          # mjs: document: 0,
+          # mjs: instructions: 0,
+          # mjs: instructionCapacity: 0,
+          # mjs: scratch: 0,
+          # mjs: scratchCapacity: 0,
+          # mjs: plan: 0,
+          # mjs: diagnostic: 0
+        # mjs: })
+      }
+    # mjs: }, packageManifest.wasm.sha256);
+    # mjs: assert.equal(wasm.abiVersion, 1, name + ": WebAssembly ABI version");
+    # mjs: assert.equal(wasm.layoutCount, 48, name + ": exported C memory layout table");
+    # mjs: assert.equal(wasm.smokeStatus, 0, name + ": WebAssembly backend executes its plan self-check");
+    # mjs: assert.equal(wasm.invalidPointerStatus, 1, name + ": invalid linear-memory offsets fail closed");
+
+    # mjs: await page.evaluate(() => window.ReaperApp.unmount());
+    # mjs: assert.equal(await page.locator("[data-reaper-app-root] > *").count(), 0,
+      # mjs: name + ": unmount releases the DOM subtree");
+  # mjs: } finally {
+    # mjs: await browser.close();
+  }
+}
+
+craft main() {
+  make wasmPath := resolve(packageRoot, "reaper_web_plan.wasm")
+  # mjs: try {
+    # mjs: await stat(wasmPath);
+  # mjs: } catch {
+    # mjs: throw new Error("Missing reaper_web_plan.wasm in the generated Reaper browser package; build the CMake reaper-web-wasm target first.");
+  }
+  make server := await servePackage()
+  make browsers := [
+    # mjs: ["Chromium", chromium],
+    # mjs: ["Firefox", firefox],
+    # mjs: ["WebKit", webkit]
+  # mjs: ];
+  make failures := []
+  # mjs: try {
+    # mjs: for (const [name, browserType] of browsers) {
+      # mjs: try {
+        # mjs: await runBrowser(name, browserType, server.url);
+        emit name + ": Reaper DOM, event, route, responsive and WASM conformance passed"
+      # mjs: } catch (error) {
+        # mjs: failures.push({ name, error });
+        # mjs: console.error(name + ": FAILED\n" + (error.stack || error));
+      }
+    }
+  # mjs: } finally {
+    # mjs: await server.close();
+  }
+  # mjs: if (failures.length > 0) {
+    # mjs: process.exitCode = 1;
+    yield nothing
+  }
+  emit "Reaper browser conformance passed in Chromium, Firefox and WebKit."
+}
+
+# mjs: await main();

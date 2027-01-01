@@ -1,0 +1,124 @@
+# Converted from C#: host/resource-orchestrator/Memory.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Dak.ResourceOrchestrator;
+
+# cs: public sealed class MemoryWaveController
+# cs: {
+    # cs: private readonly object _gate = new();
+    # cs: private readonly long _maximumCacheBytes;
+    # cs: private MemoryPressure _pressure = MemoryPressure.Normal;
+    # cs: private ulong _lastSequence;
+
+    # cs: public MemoryWaveController(long maximumCacheBytes)
+    # cs: {
+        # cs: if (maximumCacheBytes <= 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(maximumCacheBytes));
+        # cs: _maximumCacheBytes = maximumCacheBytes;
+    }
+
+    craft Evaluate(sample) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(sample);
+        # cs: if (sample.TotalBytes <= 0 || sample.UsedBytes < 0 || sample.UsedBytes > sample.TotalBytes)
+            # cs: throw new ArgumentOutOfRangeException(nameof(sample), "Memory sample must satisfy 0 <= used <= total.");
+
+        # cs: lock (_gate)
+        # cs: {
+            # cs: if (sample.Sequence == 0 || sample.Sequence <= _lastSequence)
+                # cs: throw new InvalidOperationException("Memory sample sequence must increase monotonically.");
+
+            vary utilization := (ushort)(((decimal)sample.UsedBytes * 1000m) / sample.TotalBytes)
+            # cs: _pressure = NativeResourcePolicy.NextPressure(utilization, _pressure);
+            # cs: _lastSequence = sample.Sequence;
+
+            vary cacheBudget := _pressure switch
+            # cs: {
+                # cs: MemoryPressure.Normal => _maximumCacheBytes - (_maximumCacheBytes / 4),
+                # cs: MemoryPressure.Warning => _maximumCacheBytes / 3,
+                # cs: MemoryPressure.Critical => _maximumCacheBytes / 10,
+                # cs: _ => 0
+            }
+            yield new MemoryWaveDecision(_pressure, utilization, cacheBudget, sample.Sequence)
+        }
+    }
+}
+
+# cs: public sealed class RamRevolver
+# cs: {
+    # cs: private sealed record CacheEntry(string Key, byte[] Data);
+
+    # cs: private readonly object _gate = new();
+    # cs: private readonly Dictionary<string, LinkedListNode<CacheEntry>> _entries = new(StringComparer.Ordinal);
+    # cs: private readonly LinkedList<CacheEntry> _recency = new();
+    # cs: private long _capacityBytes;
+    # cs: private long _usedBytes;
+
+    # cs: public RamRevolver(long capacityBytes) => SetCapacity(capacityBytes);
+
+    # cs: public long CapacityBytes { get { lock (_gate) return _capacityBytes; } }
+    # cs: public long UsedBytes { get { lock (_gate) return _usedBytes; } }
+
+    craft Store(key, data) {
+    # cs: {
+        # cs: if (string.IsNullOrWhiteSpace(key) || key.Length > 256)
+            # cs: throw new ArgumentException("Cache keys must contain 1..256 characters.", nameof(key));
+        # cs: if (data.Length == 0)
+            yield false
+
+        # cs: lock (_gate)
+        # cs: {
+            # cs: if (data.Length > _capacityBytes)
+                yield false
+            # cs: RemoveUnsafe(key);
+            # cs: while (_usedBytes > _capacityBytes - data.Length)
+            # cs: {
+                vary oldest := _recency.Last
+                # cs: if (oldest is null) return false;
+                # cs: RemoveUnsafe(oldest.Value.Key);
+            }
+
+            vary entry := new CacheEntry(key, data.ToArray())
+            vary node := _recency.AddFirst(entry)
+            # cs: _entries.Add(key, node);
+            # cs: _usedBytes += entry.Data.Length;
+            yield true
+        }
+    }
+
+    craft TryRead(key, ReadOnlyMemory_byte_) {
+    # cs: {
+        # cs: lock (_gate)
+        # cs: {
+            # cs: if (!_entries.TryGetValue(key, out var node))
+            # cs: {
+                # cs: data = ReadOnlyMemory<byte>.Empty;
+                yield false
+            }
+            # cs: _recency.Remove(node);
+            # cs: _recency.AddFirst(node);
+            # cs: data = new ReadOnlyMemory<byte>(node.Value.Data.ToArray());
+            yield true
+        }
+    }
+
+    craft SetCapacity(capacityBytes) {
+    # cs: {
+        # cs: if (capacityBytes < 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(capacityBytes));
+        # cs: lock (_gate)
+        # cs: {
+            # cs: _capacityBytes = capacityBytes;
+            # cs: while (_usedBytes > _capacityBytes && _recency.Last is not null)
+                # cs: RemoveUnsafe(_recency.Last.Value.Key);
+        }
+    }
+
+    craft RemoveUnsafe(key) {
+    # cs: {
+        # cs: if (!_entries.Remove(key, out var node)) return;
+        # cs: _recency.Remove(node);
+        # cs: _usedBytes -= node.Value.Data.Length;
+    }
+}
+}}}}}

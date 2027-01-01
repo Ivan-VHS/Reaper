@@ -1,0 +1,190 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/pe_inspector.py
+# Target language: Reaper (.rpr)
+
+# Read-only PE/COFF header inspection for local driver and application files.
+#
+# The parser reads headers and section metadata only. It never loads or executes
+# the inspected image and does not treat a certificate directory as a trust verdict.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import struct
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "oplague.pe-inspection.v1"
+make MAX_FILE_BYTES := (((2 * 1024) * 1024) * 1024)
+make MAX_PE_HEADER_OFFSET := (1024 * 1024)
+make MAX_SECTIONS := 96
+make MAX_OPTIONAL_HEADER := 4096
+make _MACHINE := {text(332): "x86", text(34404): "x64", text(448): "ARM", text(452): "ARMv7", text(43620): "ARM64", text(42561): "ARM64EC"}
+# class PEFormatError(ValueError)
+# Raised when an input is not a supported, bounded PE image.
+craft _unpack(fmt, data, offset, label) {
+    make size := struct["calcsize"](fmt)
+    if ((offset < 0) or ((offset + size) > len(data))) {
+        # py-stmt: raise PEFormatError(f'{label} extends beyond the available PE header')
+    }
+    yield struct["unpack_from"](fmt, data, offset)
+}
+
+craft inspect_pe_bytes(data) {
+    if (not isinstance(data, bytes)) {
+        # py-stmt: raise TypeError('PE input must be bytes')
+    }
+    make actual_size := pick((file_size == nothing), len(data), file_size)
+    if (isinstance(actual_size, bool) or (not isinstance(actual_size, int)) or (actual_size < len(data))) {
+        # py-stmt: raise PEFormatError('file_size must be an integer at least as large as the supplied header')
+    }
+    if (actual_size > MAX_FILE_BYTES) {
+        # py-stmt: raise PEFormatError('PE file exceeds the 2 GiB inspection limit')
+    }
+    if ((len(data) < 64) or (data[slice_range(0, 2)] != "b'MZ'")) {
+        # py-stmt: raise PEFormatError('missing DOS MZ header')
+    }
+    make pe_offset := _unpack("<I", data, 60, "e_lfanew")[0]
+    if ((pe_offset < 64) or (pe_offset > MAX_PE_HEADER_OFFSET)) {
+        # py-stmt: raise PEFormatError('PE header offset is outside the supported range')
+    }
+    if (((pe_offset + 24) > len(data)) or (data[slice_range(pe_offset, (pe_offset + 4))] != "b'PE\\x00\\x00'")) {
+        # py-stmt: raise PEFormatError('missing PE signature or truncated COFF header')
+    }
+    # py-assign: machine, section_count, timestamp, _, _, optional_size, characteristics = _unpack('<HHIIIHH', data, pe_offset + 4, 'COFF header')
+    vary _tmp_assign := _unpack("<HHIIIHH", data, (pe_offset + 4), "COFF header")
+    make machine := _tmp_assign[0]
+    make section_count := _tmp_assign[1]
+    make timestamp := _tmp_assign[2]
+    make _ := _tmp_assign[3]
+    change _ := _tmp_assign[4]
+    make optional_size := _tmp_assign[5]
+    make characteristics := _tmp_assign[6]
+    if (section_count > MAX_SECTIONS) {
+        # py-stmt: raise PEFormatError(f'section count exceeds the {MAX_SECTIONS}-section limit')
+    }
+    if (optional_size > MAX_OPTIONAL_HEADER) {
+        # py-stmt: raise PEFormatError('optional header exceeds the supported 4096-byte limit')
+    }
+    make optional_offset := (pe_offset + 24)
+    make section_table := (optional_offset + optional_size)
+    if (section_table > len(data)) {
+        # py-stmt: raise PEFormatError('optional header extends beyond the available header bytes')
+    }
+    make optional := data[slice_range(optional_offset, section_table)]
+    make magic := _unpack("<H", optional, 0, "optional-header magic")[0]
+    if (magic == 267) {
+        # py-assign: pe_kind, image_base_fmt, image_base_offset, directory_count_offset, directories_offset = ('PE32', '<I', 28, 92, 96)
+        change _tmp_assign := ["PE32", "<I", 28, 92, 96]
+        make pe_kind := _tmp_assign[0]
+        make image_base_fmt := _tmp_assign[1]
+        make image_base_offset := _tmp_assign[2]
+        make directory_count_offset := _tmp_assign[3]
+        make directories_offset := _tmp_assign[4]
+    } else {
+        if (magic == 523) {
+            # py-assign: pe_kind, image_base_fmt, image_base_offset, directory_count_offset, directories_offset = ('PE32+', '<Q', 24, 108, 112)
+            change _tmp_assign := ["PE32+", "<Q", 24, 108, 112]
+            make pe_kind := _tmp_assign[0]
+            make image_base_fmt := _tmp_assign[1]
+            make image_base_offset := _tmp_assign[2]
+            make directory_count_offset := _tmp_assign[3]
+            make directories_offset := _tmp_assign[4]
+        } else {
+            # py-stmt: raise PEFormatError(f'unsupported optional-header magic 0x{magic:04X}')
+        }
+    }
+    if (len(optional) < directories_offset) {
+        # py-stmt: raise PEFormatError('optional header is too short for its standard fields')
+    }
+    make entry_point := _unpack("<I", optional, 16, "AddressOfEntryPoint")[0]
+    make image_base := _unpack(image_base_fmt, optional, image_base_offset, "ImageBase")[0]
+    make section_alignment := _unpack("<I", optional, 32, "SectionAlignment")[0]
+    make file_alignment := _unpack("<I", optional, 36, "FileAlignment")[0]
+    make subsystem := _unpack("<H", optional, 68, "Subsystem")[0]
+    make directory_count := min(_unpack("<I", optional, directory_count_offset, "NumberOfRvaAndSizes")[0], 16)
+    if ((directories_offset + (directory_count * 8)) > len(optional)) {
+        # py-stmt: raise PEFormatError('data-directory table is truncated')
+    }
+    make directories := []
+    each index in range(directory_count) {
+        # py-assign: address, size = _unpack('<II', optional, directories_offset + index * 8, 'data directory')
+        change _tmp_assign := _unpack("<II", optional, (directories_offset + (index * 8)), "data directory")
+        make address := _tmp_assign[0]
+        make size := _tmp_assign[1]
+        make _ := directories["append"]({"index": index, "address": address, "size": size})
+    }
+    make sections := []
+    make section_end := (section_table + (section_count * 40))
+    if (section_end > len(data)) {
+        # py-stmt: raise PEFormatError('section table extends beyond the available header bytes')
+    }
+    each index in range(section_count) {
+        make offset := (section_table + (index * 40))
+        make raw_name := data[slice_range(offset, (offset + 8))]["split"]("b'\\x00'", 1)[0]
+        make name := raw_name["decode"]("ascii", "replace")
+        # py-assign: virtual_size, virtual_address, raw_size, raw_pointer = _unpack('<IIII', data, offset + 8, 'section dimensions')
+        change _tmp_assign := _unpack("<IIII", data, (offset + 8), "section dimensions")
+        make virtual_size := _tmp_assign[0]
+        make virtual_address := _tmp_assign[1]
+        make raw_size := _tmp_assign[2]
+        make raw_pointer := _tmp_assign[3]
+        make section_characteristics := _unpack("<I", data, (offset + 36), "section characteristics")[0]
+        if (raw_size and ((raw_pointer > actual_size) or (raw_size > (actual_size - raw_pointer)))) {
+            # py-stmt: raise PEFormatError(f'section {name!r} raw data extends beyond the file')
+        }
+        make _ := sections["append"]({"name": name, "virtual_size": virtual_size, "virtual_address": virtual_address, "raw_size": raw_size, "raw_pointer": raw_pointer, "characteristics": section_characteristics})
+    }
+    make certificate := next("(item for item in directories if item['index'] == 4)", nothing)
+    vary certificate_valid_bounds := nothing
+    if (certificate and certificate["address"] and certificate["size"]) {
+        # py-assign: start, size = (certificate['address'], certificate['size'])
+        change _tmp_assign := [certificate["address"], certificate["size"]]
+        make start := _tmp_assign[0]
+        make size := _tmp_assign[1]
+        change certificate_valid_bounds := ((start <= actual_size) and (size <= (actual_size - start)))
+    }
+    yield {"schema": SCHEMA, "file_size": actual_size, "format": pe_kind, "machine": _MACHINE["get"](machine, "unknown-0x" ++ text(machine)), "machine_code": machine, "section_count": section_count, "timestamp_unix": timestamp, "characteristics": characteristics, "entry_point_rva": entry_point, "image_base": image_base, "section_alignment": section_alignment, "file_alignment": file_alignment, "subsystem_code": subsystem, "data_directories": directories, "certificate_table": {"present": bool((certificate and certificate["address"] and certificate["size"])), "file_range_valid": certificate_valid_bounds, "verified": false}, "sections": sections, "execution_performed": false, "signature_verdict": "not-checked"}
+}
+
+craft inspect_pe(path) {
+    make source := Path(path)["expanduser"]()
+    if (source["is_symlink"]() or (not source["is_file"]())) {
+        # py-stmt: raise PEFormatError('input must be a regular, non-symlink file')
+    }
+    make size := source["stat"]()["st_size"]
+    if (size > MAX_FILE_BYTES) {
+        # py-stmt: raise PEFormatError('PE file exceeds the 2 GiB inspection limit')
+    }
+    # py-with: source.open('rb')
+    make prefix := stream["read"](64)
+    if ((len(prefix) < 64) or (prefix[slice_range(0, 2)] != "b'MZ'")) {
+        # py-stmt: raise PEFormatError('missing DOS MZ header')
+    }
+    make pe_offset := struct["unpack_from"]("<I", prefix, 60)[0]
+    if ((pe_offset < 64) or (pe_offset > MAX_PE_HEADER_OFFSET)) {
+        # py-stmt: raise PEFormatError('PE header offset is outside the supported range')
+    }
+    make _ := stream["seek"](0)
+    make header := stream["read"](min(size, (((pe_offset + 24) + MAX_OPTIONAL_HEADER) + (MAX_SECTIONS * 40))))
+    yield inspect_pe_bytes(header, size)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Inspect PE/COFF headers without executing the file.")
+    make _ := parser["add_argument"]("file", Path)
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := inspect_pe(args["file"])
+    make output := (json["dumps"](report, false, 2) + "\n")
+    if args["output"] {
+        make _ := args["output"]["write_text"](output, "utf-8", "\n")
+    } else {
+        emit output
+    }
+    yield 0
+    # py-except (OSError, PEFormatError)
+    make _ := parser["exit"](2, "PE inspection failed: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

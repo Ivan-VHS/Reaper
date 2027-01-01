@@ -1,0 +1,17 @@
+# VentuSample: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/VentuSample"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "VentuSample owns offline music, sample-pack, stem and audio-render workflows.",
+        "Reaper owns project, preset, genre and render orchestration policy.",
+        "Existing C++20 DSP remains domain-owned until a verified replacement demonstrates behavioral parity.",
+        "New project features and helper tools must not introduce Python."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}

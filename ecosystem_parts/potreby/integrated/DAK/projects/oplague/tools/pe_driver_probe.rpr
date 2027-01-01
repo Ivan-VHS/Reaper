@@ -1,0 +1,310 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/pe_driver_probe.py
+# Target language: Reaper (.rpr)
+
+# OPlague PE Workbench: bounded, read-only executable and driver-package auditing.
+# py-import: from __future__ import annotations
+# py-import: import argparse, hashlib, json, math, os, struct, sys
+# py-import: from collections import defaultdict
+# py-import: from pathlib import Path
+# py-import: from typing import Any, BinaryIO
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make MAX_FILES := 50000
+make ENTROPY_SAMPLE_BYTES := (1024 * 1024)
+make MACHINE_NAMES := {text(332): "x86", text(34404): "x86_64", text(448): "arm", text(452): "armv7", text(43620): "arm64", text(512): "ia64", text(42561): "arm64ec"}
+make SUBSYSTEM_NAMES := {text(1): "native", text(2): "windows_gui", text(3): "windows_console", text(7): "posix_console", text(9): "windows_ce_gui", text(10): "efi_application", text(11): "efi_boot_service_driver", text(12): "efi_runtime_driver", text(13): "efi_rom", text(14): "xbox", text(16): "windows_boot_application"}
+make IMAGE_FILE_MACHINE_UNKNOWN := 0
+make IMAGE_FILE_DLL := 8192
+make IMAGE_FILE_EXECUTABLE_IMAGE := 2
+# class PEFormatError(ValueError)
+# A malformed or unsupported Portable Executable header.
+craft _read_at(stream, offset, size, file_size) {
+    if ((offset < 0) or (size < 0) or (size > 4096) or ((offset + size) > file_size)) {
+        # py-stmt: raise PEFormatError('PE header field falls outside the file')
+    }
+    make _ := stream["seek"](offset)
+    make data := stream["read"](size)
+    if (len(data) != size) {
+        # py-stmt: raise PEFormatError('truncated PE header')
+    }
+    yield data
+}
+
+craft _entropy(stream, offset, size) {
+    make sample_size := min(size, ENTROPY_SAMPLE_BYTES)
+    if (sample_size <= 0) {
+        yield nothing
+    }
+    make _ := stream["seek"](offset)
+    make data := stream["read"](sample_size)
+    if (len(data) != sample_size) {
+        yield nothing
+    }
+    make frequencies := ([0] * 256)
+    each value in data {
+        # py-aug: frequencies[value] += 1
+    }
+    vary entropy := 0.0
+    each count in frequencies {
+        if count {
+            make probability := (count / sample_size)
+            change entropy := (entropy - (probability * math["log2"](probability)))
+        }
+    }
+    yield round(entropy, 3)
+}
+
+craft _sha256(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    while stream["read"]((1024 * 1024)) {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft inspect_pe(path) {
+    make file_path := Path(path)
+    make file_size := file_path["stat"]()["st_size"]
+    if ((file_size <= 0) or (file_size > MAX_FILE_BYTES)) {
+        # py-stmt: raise PEFormatError(f'file size must be between 1 byte and {MAX_FILE_BYTES} bytes')
+    }
+    make warnings := []
+    make sections_info := []
+    # py-with: file_path.open('rb')
+    if (_read_at(stream, 0, 2, file_size) != "b'MZ'") {
+        # py-stmt: raise PEFormatError('missing DOS MZ signature')
+    }
+    make pe_offset := struct["unpack"]("<I", _read_at(stream, 60, 4, file_size))[0]
+    if (pe_offset < 64) {
+        # py-stmt: raise PEFormatError('PE header offset overlaps the DOS header')
+    }
+    if (_read_at(stream, pe_offset, 4, file_size) != "b'PE\\x00\\x00'") {
+        # py-stmt: raise PEFormatError('missing PE signature')
+    }
+    make coff := _read_at(stream, (pe_offset + 4), 20, file_size)
+    # py-assign: machine, section_count, timestamp, _symbols, _symbol_count, optional_size, characteristics = struct.unpack('<HHIIIHH', coff)
+    vary _tmp_assign := struct["unpack"]("<HHIIIHH", coff)
+    make machine := _tmp_assign[0]
+    make section_count := _tmp_assign[1]
+    make timestamp := _tmp_assign[2]
+    make _symbols := _tmp_assign[3]
+    make _symbol_count := _tmp_assign[4]
+    make optional_size := _tmp_assign[5]
+    make characteristics := _tmp_assign[6]
+    if (machine == IMAGE_FILE_MACHINE_UNKNOWN) {
+        make _ := warnings["append"]("unknown_machine_type")
+    }
+    if (section_count > 96) {
+        # py-stmt: raise PEFormatError('section count exceeds the PE specification limit')
+    }
+    if ((optional_size < 70) or (optional_size > 4096)) {
+        # py-stmt: raise PEFormatError('invalid optional-header size')
+    }
+    make optional_offset := (pe_offset + 24)
+    make optional := _read_at(stream, optional_offset, optional_size, file_size)
+    make magic := struct["unpack_from"]("<H", optional, 0)[0]
+    if (magic == 267) {
+        # py-assign: directory_count_offset, directory_table_offset = (92, 96)
+        change _tmp_assign := [92, 96]
+        make directory_count_offset := _tmp_assign[0]
+        make directory_table_offset := _tmp_assign[1]
+        vary pe_format := "PE32"
+    } else {
+        if (magic == 523) {
+            # py-assign: directory_count_offset, directory_table_offset = (108, 112)
+            change _tmp_assign := [108, 112]
+            make directory_count_offset := _tmp_assign[0]
+            make directory_table_offset := _tmp_assign[1]
+            vary pe_format := "PE32+"
+        } else {
+            # py-stmt: raise PEFormatError('unsupported PE optional-header format')
+        }
+    }
+    make subsystem := struct["unpack_from"]("<H", optional, 68)[0]
+    # py-assign: certificate_offset = certificate_size = 0
+    change _tmp_assign := 0
+    make certificate_offset := _tmp_assign
+    make certificate_size := _tmp_assign
+    if (optional_size >= (directory_count_offset + 4)) {
+        make directory_count := struct["unpack_from"]("<I", optional, directory_count_offset)[0]
+        if ((directory_count > 4) and (optional_size >= (directory_table_offset + (5 * 8)))) {
+            # py-assign: certificate_offset, certificate_size = struct.unpack_from('<II', optional, directory_table_offset + 4 * 8)
+            change _tmp_assign := struct["unpack_from"]("<II", optional, (directory_table_offset + (4 * 8)))
+            change certificate_offset := _tmp_assign[0]
+            change certificate_size := _tmp_assign[1]
+        }
+    }
+    make certificate_present := ((certificate_offset > 0) and (certificate_size > 0))
+    make certificate_bounds_valid := pick(certificate_present, (certificate_present and ((certificate_offset + certificate_size) <= file_size)), nothing)
+    if (certificate_present and (not certificate_bounds_valid)) {
+        make _ := warnings["append"]("certificate_table_out_of_file_bounds")
+    } else {
+        if (not certificate_present) {
+            make _ := warnings["append"]("no_authenticode_certificate_table")
+        }
+    }
+    make section_table_offset := (optional_offset + optional_size)
+    if ((section_table_offset + (section_count * 40)) > file_size) {
+        # py-stmt: raise PEFormatError('section table extends beyond the file')
+    }
+    each index in range(section_count) {
+        make raw := _read_at(stream, (section_table_offset + (index * 40)), 40, file_size)
+        make name := raw[slice_range(0, 8)]["split"]("b'\\x00'", 1)[0]["decode"]("ascii", "replace")
+        # py-assign: virtual_size, virtual_address, raw_size, raw_offset = struct.unpack_from('<IIII', raw, 8)
+        change _tmp_assign := struct["unpack_from"]("<IIII", raw, 8)
+        make virtual_size := _tmp_assign[0]
+        make virtual_address := _tmp_assign[1]
+        make raw_size := _tmp_assign[2]
+        make raw_offset := _tmp_assign[3]
+        make section_flags := struct["unpack_from"]("<I", raw, 36)[0]
+        make raw_valid := ((raw_size == 0) or ((raw_offset > 0) and ((raw_offset + raw_size) <= file_size)))
+        vary section_entropy := nothing
+        if (raw_size and raw_valid) {
+            change section_entropy := _entropy(stream, raw_offset, raw_size)
+        } else {
+            if (raw_size and (not raw_valid)) {
+                make _ := warnings["append"]("section_" ++ text((index + 1)) ++ "_raw_range_out_of_bounds")
+            }
+        }
+        if ((section_entropy != nothing) and (section_entropy >= 7.2)) {
+            make _ := warnings["append"]("section_" ++ text((index + 1)) ++ "_high_entropy_review")
+        }
+        make _ := sections_info["append"]({"index": (index + 1), "name": name, "virtual_size": virtual_size, "virtual_address": "0x" ++ text(virtual_address), "raw_size": raw_size, "raw_offset": raw_offset, "raw_range_valid": raw_valid, "entropy_sample_bits_per_byte": section_entropy, "executable": bool(bin_op("BitAnd", section_flags, 536870912)), "writable": bool(bin_op("BitAnd", section_flags, 2147483648))})
+    }
+    make suffix := file_path["suffix"]["lower"]()
+    make reasons := []
+    if (suffix == ".sys") {
+        make _ := reasons["append"]("sys_extension")
+    }
+    if (subsystem == 1) {
+        make _ := reasons["append"]("native_subsystem")
+    }
+    make driver_candidate := bool(reasons)
+    yield {"path": str(file_path), "size_bytes": file_size, "sha256": _sha256(file_path), "machine": MACHINE_NAMES["get"](machine, "unknown_0x" ++ text(machine)), "machine_code": "0x" ++ text(machine), "subsystem": SUBSYSTEM_NAMES["get"](subsystem, "unknown_" ++ text(subsystem)), "subsystem_code": subsystem, "pe_format": pe_format, "section_count": section_count, "sections": sections_info, "timestamp": timestamp, "is_dll": bool(bin_op("BitAnd", characteristics, IMAGE_FILE_DLL)), "is_executable_image": bool(bin_op("BitAnd", characteristics, IMAGE_FILE_EXECUTABLE_IMAGE)), "driver_candidate": driver_candidate, "candidate_reasons": reasons, "authenticode": {"certificate_table_present": certificate_present, "certificate_table_bounds_valid": certificate_bounds_valid, "certificate_table_offset": certificate_offset, "certificate_table_size": certificate_size, "trust": "not_verified"}, "warnings": warnings, "classification_note": "candidate classification is heuristic; signature trust and device compatibility are not established"}
+}
+
+craft scan_directory(root, max_files) {
+    if (not ((1 <= max_files) and (max_files <= MAX_FILES))) {
+        # py-stmt: raise ValueError(f'max_files must be between 1 and {MAX_FILES}')
+    }
+    make base := Path(root)["resolve"](true)
+    if (not base["is_dir"]()) {
+        # py-stmt: raise NotADirectoryError(str(base))
+    }
+    make results := []
+    vary scanned := 0
+    vary truncated := false
+    each _item in os["walk"](base, false) {
+        # py-assign: directories[:] = sorted((name for name in directories if not (Path(current) / name).is_symlink()))
+        vary _tmp_assign := sorted("(name for name in directories if not (Path(current) / name).is_symlink())")
+        each name in sorted(filenames) {
+            make candidate := (Path(current) / name)
+            if (candidate["is_symlink"]() or (not (candidate["suffix"]["lower"]() in [".sys", ".dll", ".exe"]))) {
+                continue
+            }
+            if (scanned >= max_files) {
+                change truncated := true
+                break
+            }
+            change scanned := (scanned + 1)
+            # py-try
+            make report := inspect_pe(candidate)
+            # py-assign: report['path'] = str(candidate.relative_to(base))
+            change _tmp_assign := str(candidate["relative_to"](base))
+            make _ := results["append"](report)
+            # py-except (OSError, PEFormatError)
+            make _ := results["append"]({"path": str(candidate["relative_to"](base)), "error": str(exc), "warnings": []})
+        }
+        if truncated {
+            break
+        }
+    }
+    if truncated {
+        make _ := results["append"]({"scan_warning": "max_file_limit_reached", "max_files": max_files})
+    }
+    yield results
+}
+
+craft build_inventory_report(records, target) {
+    make valid := "[record for record in records if 'sha256' in record]"
+    make hashes := defaultdict(list)
+    make architectures := {}
+    each record in valid {
+        make _ := hashes[record["sha256"]]["append"](record["path"])
+        make arch := record["machine"]
+        # py-assign: architectures[arch] = architectures.get(arch, 0) + 1
+        vary _tmp_assign := (architectures["get"](arch, 0) + 1)
+    }
+    make duplicates := "[{'sha256': digest, 'paths': sorted(paths)} for digest, paths in sorted(hashes.items()) if len(paths) > 1]"
+    yield {"schema": "oplague.pe-inventory.v1", "target": target, "summary": {"records": len(records), "valid_pe_files": len(valid), "driver_candidates": sum("(bool(item['driver_candidate']) for item in valid)"), "parse_errors": sum("('error' in item for item in records)"), "warning_count": sum("(len(item.get('warnings', [])) for item in records)"), "duplicate_groups": len(duplicates), "scan_truncated": any("(item.get('scan_warning') for item in records)")}, "architectures": dict(sorted(architectures["items"]())), "duplicates": duplicates, "records": records, "trust_boundary": {"signature_verification": "not_performed", "driver_installation": "not_performed", "payload_execution": "not_performed", "compatibility_verdict": "not_performed"}}
+}
+
+craft render_table(report) {
+    make lines := ["ARCH     SUBSYSTEM                TYPE       PATH", ("-" * 78)]
+    each item in report["records"] {
+        if ("scan_warning" in item) {
+            make _ := lines["append"]("WARNING: " ++ text(item["scan_warning"]) ++ " (" ++ text(item["max_files"]) ++ ")")
+        } else {
+            if ("error" in item) {
+                make _ := lines["append"]("ERROR    " ++ text(item["path"]) ++ ": " ++ text(item["error"]))
+            } else {
+                make kind := pick(item["driver_candidate"], "candidate", "image")
+                make _ := lines["append"](text(item["machine"]) ++ " " ++ text(item["subsystem"]) ++ " " ++ text(kind) ++ " " ++ text(item["path"]))
+                each warning in item["warnings"] {
+                    make _ := lines["append"]("  ! " ++ text(warning))
+                }
+            }
+        }
+    }
+    make summary := report["summary"]
+    make _ := lines["extend"](["", text(summary["valid_pe_files"]) ++ " valid PE · " ++ text(summary["driver_candidates"]) ++ " candidates · " ++ text(summary["parse_errors"]) ++ " errors · " ++ text(summary["duplicate_groups"]) ++ " duplicate groups"])
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only PE and driver-package inventory")
+    make _ := parser["add_argument"]("path", "PE file or directory to inspect")
+    make _ := parser["add_argument"]("--format", ["table", "json", "markdown"], "table")
+    make _ := parser["add_argument"]("--json", "store_true", "compatibility alias for --format json")
+    make _ := parser["add_argument"]("--max-files", int, 5000, "directory scan ceiling (1–" ++ text(MAX_FILES) ++ ")")
+    make _ := parser["add_argument"]("--output", "write the selected report to a file")
+    make _ := parser["add_argument"]("--strict", "store_true", "return exit code 1 when any file failed inspection")
+    make args := parser["parse_args"](argv)
+    make target := Path(args["path"])
+    # py-try
+    make records := pick(target["is_file"](), [inspect_pe(target)], scan_directory(target, args["max_files"]))
+    # py-except (OSError, PEFormatError, ValueError)
+    emit "oplague-pe-probe: " ++ text(exc)
+    yield 2
+    make report := build_inventory_report(records, str(target))
+    make output_format := pick(args["json"], "json", args["format"])
+    if (output_format == "json") {
+        vary rendered := (json["dumps"](report, false, 2) + "\n")
+    } else {
+        if (output_format == "markdown") {
+            make summary := report["summary"]
+            make lines := ["# OPlague PE Inventory", "", "Target: " ++ text(target), "", "Valid files: " ++ text(summary["valid_pe_files"]) ++ " · candidates: " ++ text(summary["driver_candidates"]) ++ " · parse errors: " ++ text(summary["parse_errors"]), "", "| File | Architecture | Subsystem | Candidate | Warnings |", "|---|---|---|---:|---:|"]
+            each item in records {
+                if ("sha256" in item) {
+                    make _ := lines["append"]("| " ++ text(item["path"]) ++ " | " ++ text(item["machine"]) ++ " | " ++ text(item["subsystem"]) ++ " | " ++ text(pick(item["driver_candidate"], "yes", "no")) ++ " | " ++ text(len(item["warnings"])) ++ " |")
+                }
+            }
+            vary rendered := ("\n"["join"](lines) + "\n")
+        } else {
+            vary rendered := (render_table(report) + "\n")
+        }
+    }
+    if args["output"] {
+        make out := Path(args["output"])
+        make _ := out["parent"]["mkdir"](true, true)
+        make _ := out["write_text"](rendered, "utf-8")
+    } else {
+        make _ := sys["stdout"]["write"](rendered)
+    }
+    make errors := report["summary"]["parse_errors"]
+    yield pick((args["strict"] and errors), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,9 @@
+# DAK / Duck OS VHS Agent-GitHub policy conformance.
+import "../integrations/vhs-agent_github_fabric.rpr" as fabric
+assert(fabric["vagf_module_known"]("boot_contract_auditor"), "boot review exists")
+assert(fabric["vagf_module_known"]("kernel_boundary_reviewer"), "kernel review exists")
+assert(fabric["vagf_action_allowed"]("read.repository"), "repository inspection is allowed")
+assert(not fabric["vagf_action_allowed"]("write.firmware"), "firmware modification is denied")
+assert(not fabric["vagf_action_allowed"]("write.mmio"), "MMIO writes are denied")
+assert(not fabric["vagf_action_allowed"]("change.host_services"), "host service changes are denied")
+emit "VHS_AGENT_GITHUB_FABRIC_DAK:PASS"

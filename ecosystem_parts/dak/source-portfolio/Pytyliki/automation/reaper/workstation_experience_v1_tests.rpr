@@ -1,0 +1,14 @@
+import "workstation_experience_v1.rpr" as ux
+assert(size(ux["command_catalog"]()) == 7, "workstation palette")
+assert(ux["command_decision"]("inventory.refresh", "hardware.inventory.read", "user_session", false) == "dispatch-bounded-workstation-service", "inventory is read-only")
+assert(ux["command_decision"]("benchmark.run", "benchmark.run.bounded", "user_session", false) == "deny-user-approval", "benchmark needs confirmation")
+assert(ux["search_query_valid"]("L3 cache") and not ux["search_query_valid"](" "), "bounded search")
+assert(ux["workspace_profile_valid"]([3, true, false, 110]), "workspace profile")
+assert(not ux["workspace_profile_valid"]([9, true, false, 110]), "profile is bounded")
+assert(ux["motion_duration"](240, true, false) == 0, "reduced motion")
+assert(ux["notification_bucket"]("thermal-critical", true) == "urgent", "thermal alert")
+assert(ux["undo_decision"]("local-profile", true, true) == "allow-local-undo", "local undo")
+assert(ux["undo_decision"]("firmware", true, true) == "deny-read-only-boundary", "hardware stays read-only")
+assert(ux["agent_capability_decision"]("write", "repository.branch.write", "feature_branch", true) == "allow-feature-branch-write", "agent branch scope")
+assert(ux["agent_capability_decision"]("read-secret", "repository.secret.read", "repository", true) == "deny-owner-only", "no secrets")
+emit "PYTYLIKI_WORKSTATION_EXPERIENCE_V1:PASS"

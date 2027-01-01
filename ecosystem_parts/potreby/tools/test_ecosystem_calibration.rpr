@@ -1,0 +1,56 @@
+# Converted from Python: tools/test_ecosystem_calibration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: import unittest
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parent"]))
+# py-import: import validate_ecosystem_calibration as calibration
+# class EcosystemCalibrationTests(unittest.TestCase)
+craft EcosystemCalibrationTests__setUp(self) {
+    # py-assign: self.data = calibration.load_manifest()
+    vary _tmp_assign := calibration["load_manifest"]()
+}
+
+craft EcosystemCalibrationTests__test_current_eight_repository_snapshot_is_valid(self) {
+    make _ := calibration["validate"](self["data"])
+}
+
+craft EcosystemCalibrationTests__test_rejects_missing_peer_repository(self) {
+    make changed := copy["deepcopy"](self["data"])
+    # py-assign: changed['repositories'] = [r for r in changed['repositories'] if r['name'] != 'DAK']
+    vary _tmp_assign := "[r for r in changed['repositories'] if r['name'] != 'DAK']"
+    # py-with: self.assertRaisesRegex(ValueError, 'all eight peer repositories')
+    make _ := calibration["validate"](changed)
+}
+
+craft EcosystemCalibrationTests__test_rejects_audio_production_module_import(self) {
+    make changed := copy["deepcopy"](self["data"])
+    # py-assign: changed['policy']['allow_audio_production_modules'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ValueError, 'audio-production modules')
+    make _ := calibration["validate"](changed)
+}
+
+craft EcosystemCalibrationTests__test_rejects_unpinned_repository_revision(self) {
+    make changed := copy["deepcopy"](self["data"])
+    # py-assign: changed['repositories'][0]['source_revision']['sha'] = 'main'
+    vary _tmp_assign := "main"
+    # py-with: self.assertRaisesRegex(ValueError, 'invalid pinned Git object ID')
+    make _ := calibration["validate"](changed)
+}
+
+craft EcosystemCalibrationTests__test_rejects_dak_certification_claim_without_platform_evidence(self) {
+    make changed := copy["deepcopy"](self["data"])
+    # py-assign: changed['policy']['dak_desktop_certification_claimed'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ValueError, 'must not claim DAK certification')
+    make _ := calibration["validate"](changed)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

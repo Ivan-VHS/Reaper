@@ -1,0 +1,78 @@
+# DAK GPU render/compute policy contracts.
+import "render_compute.rpr" as gpu
+
+make unverified := [gpu["GPU_POLICY_SCHEMA"], "vulkan", "driver-1", "unverified", 3, 16384, [], 0]
+make verified := [
+    gpu["GPU_POLICY_SCHEMA"], "vulkan", "driver-1", "verified", 3, 16384,
+    [
+        "compute", "graphics", "command_queues", "fences", "committed_resources",
+        "placed_resources", "swap_chain", "vsync", "dxil", "spirv",
+        "hardware_ray_tracing", "bvh_tlas", "bvh_blas", "intersection_shader",
+        "closest_hit_shader", "miss_shader", "shader_binding_table", "root_signatures",
+        "motion_vectors", "depth_buffer", "temporal_accumulation", "super_resolution",
+        "frame_generation", "denoiser", "global_illumination", "ray_reflections",
+        "ray_shadows", "tone_mapping", "post_processing", "hdr", "rec2020_pq"
+    ],
+    8589934592
+]
+assert(gpu["device_profile_valid"](unverified), "unverified profile has no granted features")
+assert(not gpu["feature_available"](unverified, "compute"), "unverified drivers expose no executable capabilities")
+assert(gpu["device_profile_valid"](verified), "verified profile accepts known unique capabilities")
+assert(gpu["feature_available"](verified, "compute"), "verified compute feature is available")
+assert(not gpu["feature_available"](verified, "direct_storage"), "unqualified DirectStorage remains unavailable")
+assert(not gpu["device_profile_valid"]([
+    gpu["GPU_POLICY_SCHEMA"], "vulkan", "driver-1", "unverified", 3, 16384, ["compute"], 0
+]), "unverified profile cannot claim hardware features")
+
+make texture_request := [1, "texture2d", 16777216, "process-12", "domain-A", "committed", "srv", false]
+assert(gpu["resource_request_valid"](texture_request, verified), "bounded committed texture resource is accepted")
+assert(not gpu["resource_request_valid"]([
+    1, "texture2d", 9999999999999, "process-12", "domain-A", "committed", "srv", false
+], verified), "oversized resource request is rejected")
+assert(not gpu["resource_request_valid"]([
+    1, "acceleration_structure", 4096, "process-12", "domain-A", "committed", "as", false
+], unverified), "ray acceleration storage needs a verified RT driver")
+assert(not gpu["resource_request_valid"]([
+    2, "buffer", 17179869184, "process-12", "domain-A", "committed", "common", false
+], verified), "resource requests cannot exceed the declared VRAM budget")
+
+make command_batch := ["compute", 4, 10, 11, "process-12", "domain-A"]
+assert(gpu["submission_valid"](command_batch, verified), "ordered submission with increasing fence is accepted")
+assert(not gpu["submission_valid"](["compute", 4, 12, 11, "process-12", "domain-A"], verified),
+       "non-monotonic fence value is rejected")
+
+make shader := ["spirv", "main", 4096, true, true]
+assert(gpu["shader_artifact_valid"](shader, verified), "shader artifact requires reflection and verification")
+assert(not gpu["shader_artifact_valid"](["dxil", "main", 0, true, true], verified),
+       "empty shader binaries are rejected")
+
+make ray_pipeline := [1, 1, 1, 1, 1, 64]
+assert(gpu["ray_pipeline_valid"](ray_pipeline, verified),
+       "ray pipeline requires all RT stages, BVH and SBT declarations")
+assert(not gpu["ray_pipeline_valid"](ray_pipeline, unverified), "RT pipeline denied for unverified driver")
+
+make temporal_effect := ["temporal_accumulation", 1920, 1080, 11, 12, 13, 14, 15, 9001]
+assert(gpu["frame_effect_valid"](temporal_effect, verified),
+       "temporal accumulation requires color, motion, depth and history resources")
+make upscale_effect := ["super_resolution", 1920, 1080, 11, 12, 13, 14, 15, 9002]
+assert(gpu["frame_effect_valid"](upscale_effect, verified),
+       "super resolution requires its explicitly advertised feature")
+assert(not gpu["frame_effect_valid"]([
+    "frame_generation", 1920, 1080, 11, 12, 13, 14, 15, 9003
+], unverified), "frame generation is blocked for unverified devices")
+
+make hdr_present := [1920, 1080, 3, "fifo", "rec2020_pq", true, false]
+assert(gpu["presentation_valid"](hdr_present, verified), "HDR/Rec2020/PQ requires explicit backend capabilities")
+assert(not gpu["presentation_valid"]([1920, 1080, 3, "fifo", "srgb", true, true], verified),
+       "VRR cannot be inferred from V-Sync support")
+
+assert(gpu["inference_deadline_valid"]([65536, 16667, 8000, 1]),
+       "inference budget fits within the frame deadline")
+assert(not gpu["inference_deadline_valid"]([65536, 8000, 12000, 1]),
+       "inference exceeding the deadline is rejected")
+assert(gpu["safe_power_request"](["oem_balanced", 60, 82]),
+       "only OEM qualified performance envelopes are accepted")
+assert(not gpu["safe_power_request"](["force_voltage", 60, 82]),
+       "raw voltage control is rejected")
+
+emit "DAK_GPU_RENDER_COMPUTE:PASS"

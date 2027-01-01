@@ -1,0 +1,60 @@
+import "policy/specs/system/aether_pulse.rpr" as pulse
+
+# Valid aggregate record; no human or device identity fields exist in the shape.
+assert(pulse["sample_valid"]([1, 5000, 400, 350, 250, 200]), "valid aggregate sample is accepted")
+assert(not pulse["sample_valid"]([1, 5000, 400, 350, 250, 1001]), "out-of-range pressure is rejected")
+assert(not pulse["sample_valid"]([1, 5000, 400]), "short sample is rejected")
+assert(not pulse["sample_valid"]([0, 5000, 400, 350, 250, 200]), "zero sequence is rejected")
+
+# Deterministic v1 weighted pressure and bounded recommendation.
+assert(pulse["resource_pressure_index"](600, 400, 300, 500) == 450, "weighted pressure is deterministic")
+assert(pulse["resource_pressure_index"](1001, 400, 300, 500) == -1, "invalid pressure input is indeterminate")
+assert(pulse["recommend_profile"](900, 400, 300, 500, false) == "power_save_recommended", "high pressure recommends power saving")
+assert(pulse["recommend_profile"](400, 350, 250, 200, true) == "responsive_user_requested", "responsive mode requires an explicit request")
+assert(pulse["recommend_profile"](400, 350, 750, 200, true) == "balanced_recommended", "thermal headroom bounds responsive mode")
+assert(pulse["recommend_profile"](-1, 350, 250, 200, false) == "indeterminate", "missing metric stays indeterminate")
+
+# Sync is deny-by-default and requires bilateral consent plus authenticated RMSP.
+assert(pulse["sync_admission"](true, true, true, true, true) == "allow-aggregate-sync", "fully authorized aggregate sync is admitted")
+assert(pulse["sync_admission"](true, false, true, true, true) == "deny-consent", "remote consent is mandatory")
+assert(pulse["sync_admission"](true, true, false, true, true) == "deny-peer-identity", "unauthenticated peer is denied")
+assert(pulse["sync_admission"](true, true, true, false, true) == "deny-session", "missing RMSP session is denied")
+assert(pulse["sync_admission"](true, true, true, true, false) == "deny-capability", "missing capability is denied")
+
+# There is no global scheduler/power-plan action in the pure policy module.
+assert(pulse["profile_action_allowed"](true, true, "aether_pulse_owned_worker", "lower_owned_worker_priority"), "owned worker action requires confirmation and capability")
+assert(not pulse["profile_action_allowed"](false, true, "aether_pulse_owned_worker", "lower_owned_worker_priority"), "missing confirmation is denied")
+assert(not pulse["profile_action_allowed"](true, true, "other_process", "lower_owned_worker_priority"), "other process is out of scope")
+assert(not pulse["profile_action_allowed"](true, true, "aether_pulse_owned_worker", "system_power_plan"), "global OS policy is not allowed")
+
+# Freshness is explicit and based only on caller-supplied monotonic time.
+make window_first := [1, 5000, 600, 400, 300, 500]
+make window_second := [2, 10000, 850, 850, 850, 850]
+assert(pulse["sample_fresh"](window_first, 10000, 5000), "sample at age limit is fresh")
+assert(not pulse["sample_fresh"](window_first, 10001, 5000), "sample beyond age limit is stale")
+assert(not pulse["sample_fresh"](window_second, 9999, 5000), "future sample is rejected")
+assert(not pulse["sample_fresh"](window_first, 10000, 300001), "age bound cannot exceed retention")
+
+# The in-memory window is bounded, monotonic and respects the configured cadence.
+assert(pulse["window_valid"]([window_first, window_second], 10000, 5000), "ordered fresh window is accepted")
+assert(not pulse["window_valid"]([window_first, [1, 10000, 850, 850, 850, 850]], 10000, 5000), "duplicate sequence is rejected")
+assert(not pulse["window_valid"]([window_first, [2, 4000, 850, 850, 850, 850]], 10000, 1000), "timestamp regression is rejected")
+assert(not pulse["window_valid"]([window_first, [2, 9000, 850, 850, 850, 850]], 10000, 5000), "sample cadence cannot exceed configured rate")
+assert(not pulse["window_valid"]([window_first, window_second], 9999, 5000), "future window tail is rejected")
+assert(not pulse["window_valid"]([window_first, window_second], 305001, 5000), "window older than retention is rejected")
+assert(not pulse["window_valid"]([window_first], 10000, 999), "sub-second sampling is rejected")
+assert(not pulse["window_valid"]([window_first], 10000, 60001), "sampling interval above one minute is rejected")
+
+# The summary is deterministic and keeps the latest recommendation advisory.
+assert(
+    pulse["window_summary"]([window_first, window_second], 10000, 5000) ==
+        ["ok", 650, 850, "power_save_recommended", 2],
+    "window summary returns mean, peak, latest recommendation and count"
+)
+assert(
+    pulse["window_summary"]([window_first], 305001, 5000) ==
+        ["invalid", 0, 0, "indeterminate", 0],
+    "invalid window has an explicit indeterminate summary"
+)
+
+emit("AETHER_PULSE_CONTRACTS_V1:PASS")

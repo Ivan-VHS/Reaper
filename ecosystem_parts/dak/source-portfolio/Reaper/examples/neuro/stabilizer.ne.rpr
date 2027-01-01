@@ -1,0 +1,4 @@
+# @neuro function=stabilizer stage=2 input=Number output=Number
+export craft stabilizer(value) {
+    yield value + 1
+}

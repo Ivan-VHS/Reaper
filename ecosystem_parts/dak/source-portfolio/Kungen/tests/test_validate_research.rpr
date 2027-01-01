@@ -1,0 +1,159 @@
+# Converted from Python: source-portfolio/Kungen/tests/test_validate_research.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make PROJECT_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(PROJECT_ROOT))
+# py-import: from tools.validate_research import validate_repository
+# class ResearchValidationTests(unittest.TestCase)
+craft ResearchValidationTests__setUp(self) {
+    # py-assign: self.temp_dir = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp_dir.name)
+    change _tmp_assign := Path(self["temp_dir"]["name"])
+    make _ := (self["root"] / "data/research")["mkdir"](true)
+    make _ := (self["root"] / "data/schemas")["mkdir"](true)
+    make _ := (self["root"] / "research/slices/proposals")["mkdir"](true)
+    make _ := (self["root"] / "research/slices/analysis")["mkdir"](true)
+    make _ := (self["root"] / "research/slices/verified")["mkdir"](true)
+    make _ := (self["root"] / "research/slices/archive")["mkdir"](true)
+    make _ := shutil["copy2"]((PROJECT_ROOT / "data/research/anchors.json"), (self["root"] / "data/research/anchors.json"))
+    make _ := shutil["copy2"]((PROJECT_ROOT / "data/schemas/research-slice.schema.json"), (self["root"] / "data/schemas/research-slice.schema.json"))
+    make _ := shutil["copy2"]((PROJECT_ROOT / "data/schemas/research-invariant.schema.json"), (self["root"] / "data/schemas/research-invariant.schema.json"))
+    make _ := shutil["copy2"]((PROJECT_ROOT / "data/schemas/research-ontology.schema.json"), (self["root"] / "data/schemas/research-ontology.schema.json"))
+    make _ := self["write_json"]("data/research/ontology.json", {"schema_version": 1, "entities": [{"id": "principle:balance-control", "title": "Тестовая сущность равновесия", "description": "Сущность используется только как фикстура теста.", "status": "candidate"}]})
+}
+
+craft ResearchValidationTests__tearDown(self) {
+    make _ := self["temp_dir"]["cleanup"]()
+}
+
+craft ResearchValidationTests__write_json(self, relative_path, value) {
+    make path := (self["root"] / relative_path)
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](json["dumps"](value, false, 2), "utf-8")
+}
+
+craft ResearchValidationTests__write_yaml(self, relative_path, value) {
+    # py-import: import yaml
+    make path := (self["root"] / relative_path)
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](yaml["safe_dump"](value, true, false), "utf-8")
+}
+
+craft ResearchValidationTests__proposal(self) {
+    yield {"id": slice_id, "title": "Контроль равновесия в разных условиях", "anchors": (anchors or ["biomechanics", "distance-management"]), "question": "Какие факторы меняют контроль равновесия при разных дистанциях и типах контакта?", "boundaries": {"participants": "Совершеннолетние практикующие с подтверждённым допуском.", "conditions": "Контролируемые учебные условия; без свободного травмоопасного контакта.", "included": "Наблюдаемые признаки устойчивости и восстановления позиции.", "excluded": "Медицинская диагностика и выводы о превосходстве стилей."}, "rationale": "Проверить, какие параметры можно сопоставлять без рейтинга школ.", "status": "proposed", "author": "Kungen research team", "date_proposed": "2026-12-13", "estimated_effort": "2-3 weeks", "required_expertise": ["biomechanics", "karate pedagogy"], "sources": [{"id": "src-balance-01", "type": "secondary_research", "title": "Reference study", "creator": "Research group", "published": "2024", "locator": "https://example.org/study", "accessed_on": "2026-12-13", "notes": "Fixture used only in tests."}], "success_criteria": "Question is answerable and all claims are traceable to evidence.", "risks": "Overgeneralizing from one school, rule set, or participant group."}
+}
+
+craft ResearchValidationTests__analysis_document(self, slice_id) {
+    make proposal := self["proposal"](slice_id)
+    # py-import: import yaml
+    make frontmatter := yaml["safe_dump"](proposal, true, false)["strip"]()
+    make body := "\n\n"["join"](["## Контекст", "Обоснование исследовательского вопроса.", "## Данные", "Описание наблюдений и источников.", "## Анализ", "Сопоставление параметров без рейтинга.", "## Кандидаты в инварианты", "Пока не подтверждены.", "## Ограничения", "Границы применимости.", "## Практические следствия", "Требуют очной проверки.", "## Источники", "Список источников."])
+    yield "---\n" ++ text(frontmatter) ++ "\n---\n\n" ++ text(body) ++ "\n"
+}
+
+craft ResearchValidationTests__test_accepts_a_well_formed_proposal_with_two_registered_anchors(self) {
+    make proposal := self["proposal"]()
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(proposal["id"]) ++ ".yaml", proposal)
+    make _ := self["assertEqual"](validate_repository(self["root"]), [])
+}
+
+craft ResearchValidationTests__test_rejects_more_than_two_anchors(self) {
+    make proposal := self["proposal"](["biomechanics", "distance-management", "timing-rhythm"])
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(proposal["id"]) ++ ".yaml", proposal)
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('anchors' in error.lower() and '2' in error for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_rejects_unknown_anchor(self) {
+    make proposal := self["proposal"](["biomechanics", "invented-anchor"])
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(proposal["id"]) ++ ".yaml", proposal)
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('invented-anchor' in error for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_rejects_duplicate_research_questions_for_the_same_anchors(self) {
+    make first := self["proposal"]("slice-balance-control-001", ["biomechanics"])
+    make second := self["proposal"]("slice-balance-control-002", ["biomechanics"])
+    # py-assign: second['title'] = 'Повторное исследование того же вопроса'
+    vary _tmp_assign := "Повторное исследование того же вопроса"
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(first["id"]) ++ ".yaml", first)
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(second["id"]) ++ ".yaml", second)
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('duplicate' in error.lower() and 'question' in error.lower() for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_rejects_an_invariant_with_an_unknown_ontology_entity(self) {
+    make slice_id := "slice-balance-control-001"
+    make proposal := self["proposal"](slice_id)
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(slice_id) ++ ".yaml", proposal)
+    make _ := (self["root"] / "research/slices/analysis/" ++ text(slice_id) ++ ".md")["write_text"](self["analysis_document"](slice_id), "utf-8")
+    make invariant := {"id": "invariant-balance-control", "title": "Контроль равновесия", "statement": "Кандидат в принцип с ограниченной областью применимости.", "evidence": [{"slice_id": slice_id, "source_ids": ["src-balance-01"]}], "limitations": ["Проверено только в условиях учебного наблюдения."], "practical_application": "Использовать только как предмет дальнейшего анализа.", "ontology_reference": "principle:not-registered", "verification_status": "partially_verified", "independence_rationale": "Пока доступен один срез; независимость дополнительных оснований не установлена.", "reviewers": [{"reviewer_id": "reviewer-a", "expertise": "biomechanics", "decision": "accepted", "reviewed_on": "2026-12-13"}, {"reviewer_id": "reviewer-b", "expertise": "karate pedagogy", "decision": "accepted", "reviewed_on": "2026-12-13"}]}
+    make _ := self["write_yaml"]("research/slices/verified/" ++ text(invariant["id"]) ++ ".yaml", invariant)
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('principle:not-registered' in error for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_analysis_must_have_a_matching_proposal(self) {
+    make slice_id := "slice-orphan-analysis-001"
+    make path := (self["root"] / "research/slices/analysis/" ++ text(slice_id) ++ ".md")
+    make _ := path["write_text"](self["analysis_document"](slice_id), "utf-8")
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('proposal' in error.lower() and slice_id in error for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_rejects_an_invariant_with_an_unregistered_source(self) {
+    make slice_id := "slice-balance-control-001"
+    make proposal := self["proposal"](slice_id)
+    make _ := self["write_yaml"]("research/slices/proposals/" ++ text(slice_id) ++ ".yaml", proposal)
+    make _ := (self["root"] / "research/slices/analysis/" ++ text(slice_id) ++ ".md")["write_text"](self["analysis_document"](slice_id), "utf-8")
+    make invariant := {"id": "invariant-balance-control", "title": "Контроль равновесия", "statement": "Кандидат в принцип с ограниченной областью применимости.", "evidence": [{"slice_id": slice_id, "source_ids": ["src-not-registered"]}], "limitations": ["Проверено только в условиях учебного наблюдения."], "practical_application": "Использовать только как предмет дальнейшего анализа.", "ontology_reference": "principle:balance-control", "verification_status": "partially_verified", "independence_rationale": "Пока доступен один срез; независимость дополнительных оснований не установлена.", "reviewers": [{"reviewer_id": "reviewer-a", "expertise": "biomechanics", "decision": "accepted", "reviewed_on": "2026-12-13"}, {"reviewer_id": "reviewer-b", "expertise": "karate pedagogy", "decision": "accepted", "reviewed_on": "2026-12-13"}]}
+    make _ := self["write_yaml"]("research/slices/verified/" ++ text(invariant["id"]) ++ ".yaml", invariant)
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('src-not-registered' in error for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_fully_verified_invariant_requires_two_reviewers_two_slices_and_two_sources(self) {
+    make invariant := {"id": "invariant-balance-control", "title": "Контроль равновесия", "statement": "Формулировка принципа, подтверждённого независимыми срезами.", "evidence": [{"slice_id": "slice-balance-control-001", "source_ids": ["src-balance-01"]}], "limitations": ["Действует только в рамках исследованных условий."], "practical_application": "Учитывать устойчивость и возможность безопасного восстановления позиции.", "ontology_reference": "principle:balance-control", "verification_status": "fully_verified", "independence_rationale": "Два среза основаны на различных условиях наблюдения и независимых наборах данных.", "reviewers": [{"reviewer_id": "reviewer-a", "expertise": "biomechanics", "decision": "accepted", "reviewed_on": "2026-12-13"}, {"reviewer_id": "reviewer-b", "expertise": "karate pedagogy", "decision": "accepted", "reviewed_on": "2026-12-13"}]}
+    make _ := self["write_yaml"]("research/slices/verified/" ++ text(invariant["id"]) ++ ".yaml", invariant)
+    make errors := validate_repository(self["root"])
+    make _ := self["assertTrue"](any("('fully_verified' in error for error in errors)"), errors)
+}
+
+craft ResearchValidationTests__test_fully_verified_invariant_accepts_two_reviewers_two_slices_and_two_sources(self) {
+    each slice_id in ["slice-balance-control-001", "slice-balance-control-002"] {
+        make proposal := self["proposal"](slice_id)
+        # py-assign: proposal['question'] = f'Какие наблюдаемые факторы меняют контроль равновесия в условиях среза {slice_id[-3:]}?'
+        vary _tmp_assign := "Какие наблюдаемые факторы меняют контроль равновесия в условиях среза " ++ text(slice_id[slice_range((-3), nothing)]) ++ "?"
+        # py-assign: proposal['sources'] = [{'id': f'src-{slice_id[-3:]}-a', 'type': 'secondary_research', 'title': 'Reference study A', 'creator': 'Research group A', 'published': '2024', 'locator': 'https://example.org/a', 'accessed_on': '2026-12-13', 'notes': 'Fixture used only in tests.'}, {'id': f'src-{slice_id[-3:]}-b', 'type': 'primary_observation', 'title': 'Controlled observation B', 'creator': 'Research team B', 'published': '2026', 'locator': 'internal:observation-log-b', 'accessed_on': '2026-12-13', 'notes': 'Fixture used only in tests.'}]
+        change _tmp_assign := [{"id": "src-" ++ text(slice_id[slice_range((-3), nothing)]) ++ "-a", "type": "secondary_research", "title": "Reference study A", "creator": "Research group A", "published": "2024", "locator": "https://example.org/a", "accessed_on": "2026-12-13", "notes": "Fixture used only in tests."}, {"id": "src-" ++ text(slice_id[slice_range((-3), nothing)]) ++ "-b", "type": "primary_observation", "title": "Controlled observation B", "creator": "Research team B", "published": "2026", "locator": "internal:observation-log-b", "accessed_on": "2026-12-13", "notes": "Fixture used only in tests."}]
+        make _ := self["write_yaml"]("research/slices/proposals/" ++ text(slice_id) ++ ".yaml", proposal)
+        vary analysis := self["analysis_document"](slice_id)
+        # py-import: import yaml
+        # py-assign: metadata, body = analysis.split('---', 2)[1:]
+        change _tmp_assign := analysis["split"]("---", 2)[slice_range(1, nothing)]
+        make metadata := _tmp_assign[0]
+        make body := _tmp_assign[1]
+        make parsed_metadata := yaml["safe_load"](metadata)
+        # py-assign: parsed_metadata['sources'] = proposal['sources']
+        change _tmp_assign := proposal["sources"]
+        # py-assign: parsed_metadata['question'] = proposal['question']
+        change _tmp_assign := proposal["question"]
+        change analysis := "---\n" ++ text(yaml["safe_dump"](parsed_metadata, true, false)) ++ "---" ++ text(body)
+        make _ := (self["root"] / "research/slices/analysis/" ++ text(slice_id) ++ ".md")["write_text"](analysis, "utf-8")
+    }
+    make invariant := {"id": "invariant-balance-control", "title": "Контроль равновесия", "statement": "Формулировка принципа, поддержанная несколькими независимыми срезами.", "evidence": [{"slice_id": "slice-balance-control-001", "source_ids": ["src-001-a", "src-001-b"]}, {"slice_id": "slice-balance-control-002", "source_ids": ["src-002-a", "src-002-b"]}], "limitations": ["Не распространять вывод за пределы исследованных условий."], "practical_application": "Использовать как наблюдаемый критерий при очной проверке.", "ontology_reference": "principle:balance-control", "verification_status": "fully_verified", "independence_rationale": "Два среза основаны на различных условиях наблюдения и независимых наборах данных.", "reviewers": [{"reviewer_id": "reviewer-a", "expertise": "biomechanics", "decision": "accepted", "reviewed_on": "2026-12-13"}, {"reviewer_id": "reviewer-b", "expertise": "karate pedagogy", "decision": "accepted", "reviewed_on": "2026-12-13"}]}
+    make _ := self["write_yaml"]("research/slices/verified/" ++ text(invariant["id"]) ++ ".yaml", invariant)
+    make _ := self["assertEqual"](validate_repository(self["root"]), [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

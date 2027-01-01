@@ -1,0 +1,351 @@
+# Converted from Python: integrated/Reaper/reaper/retro_studio.py
+# Target language: Reaper (.rpr)
+
+# Native Tk workbench for Reaper Retro.
+# py-import: from __future__ import annotations
+# py-import: import time
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from reaper.retro import CHIP8_HEIGHT, CHIP8_WIDTH, SYSTEMS, RetroError, RetroLibrary, RetroSession
+make KEY_MAP := {"1": 1, "2": 2, "3": 3, "4": 12, "q": 4, "w": 5, "e": 6, "r": 13, "a": 7, "s": 8, "d": 9, "f": 14, "z": 10, "x": 0, "c": 11, "v": 15}
+# class RetroStudioWindow(tk.Toplevel)
+# Focused native frontend; guest CPU work is split into bounded UI ticks.
+craft RetroStudioWindow____init__(self, master) {
+    make _ := super()["__init__"](master)
+    make _ := self["title"]("Reaper Retro · Game Workbench")
+    make _ := self["geometry"]("1120x760")
+    make _ := self["minsize"](900, 620)
+    make _ := self["transient"](master)
+    # py-ann: self._session: RetroSession | None = None
+    # py-ann: self._library: RetroLibrary | None = None
+    # py-assign: self._running = False
+    vary _tmp_assign := false
+    # py-ann: self._frame_job: str | None = None
+    # py-ann: self._rom_path: Path | None = None
+    # py-ann: self._held_keys: set[str] = set()
+    # py-assign: self._timer_accumulator = 0.0
+    change _tmp_assign := 0.0
+    # py-assign: self._last_tick = time.perf_counter()
+    change _tmp_assign := time["perf_counter"]()
+    # py-ann: self._image: tk.PhotoImage | None = None
+    # py-ann: self._scaled_image: tk.PhotoImage | None = None
+    # py-assign: self._library_error = ''
+    change _tmp_assign := ""
+    # py-try
+    # py-assign: self._library = RetroLibrary()
+    change _tmp_assign := RetroLibrary()
+    # py-assign: self._session = self._library.create_session()
+    change _tmp_assign := self["_library"]["create_session"]()
+    # py-except RetroError
+    # py-assign: self._library_error = str(error)
+    change _tmp_assign := str(error)
+    make _ := self["_build_shell"]()
+    make _ := self["_populate_platforms"]()
+    make _ := self["_refresh"]()
+    make _ := self["bind"]("<KeyPress>", self["_key_down"])
+    make _ := self["bind"]("<KeyRelease>", self["_key_up"])
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["_close"])
+    make _ := self["after"](16, self["_tick"])
+}
+
+craft RetroStudioWindow___build_shell(self) {
+    make _ := self["configure"]("#101318")
+    make top := ttk["Frame"](self, [14, 12])
+    make _ := top["pack"]("x")
+    make _ := ttk["Label"](top, "REAPER RETRO", ["Segoe UI Semibold", 16])["pack"]("left")
+    make _ := ttk["Label"](top, "NATIVE GAME WORKBENCH / ABI 1", "#84909d")["pack"]("left", 14)
+    make _ := ttk["Button"](top, "Открыть ROM…", self["open_rom"])["pack"]("right")
+    make _ := ttk["Button"](top, "Сброс", self["reset"])["pack"]("right", 6)
+    # py-assign: self._play = ttk.Button(top, text='▶ Запустить', command=self.toggle_run)
+    vary _tmp_assign := ttk["Button"](top, "▶ Запустить", self["toggle_run"])
+    make _ := self["_play"]["pack"]("right", 6)
+    make panes := ttk["Panedwindow"](self, "horizontal")
+    make _ := panes["pack"]("both", true, 12, [0, 10])
+    # py-assign: left, center, right = (ttk.Frame(panes, padding=8), ttk.Frame(panes, padding=8), ttk.Frame(panes, padding=8))
+    change _tmp_assign := [ttk["Frame"](panes, 8), ttk["Frame"](panes, 8), ttk["Frame"](panes, 8)]
+    make left := _tmp_assign[0]
+    make center := _tmp_assign[1]
+    make right := _tmp_assign[2]
+    make _ := panes["add"](left, 1)
+    make _ := panes["add"](center, 4)
+    make _ := panes["add"](right, 2)
+    make _ := ttk["Label"](left, "ПЛАТФОРМЫ", ["Segoe UI Semibold", 10])["pack"]("w", [0, 8])
+    # py-assign: self._systems = ttk.Treeview(left, show='tree', selectmode='browse', height=18)
+    change _tmp_assign := ttk["Treeview"](left, "tree", "browse", 18)
+    make _ := self["_systems"]["pack"]("both", true)
+    make _ := self["_systems"]["bind"]("<<TreeviewSelect>>", self["_select_platform"])
+    make heading := ttk["Frame"](center)
+    make _ := heading["pack"]("x", [0, 8])
+    # py-assign: self._title = tk.StringVar(value='Нет загруженной игры')
+    change _tmp_assign := tk["StringVar"]("Нет загруженной игры")
+    make _ := ttk["Label"](heading, self["_title"], ["Segoe UI Semibold", 11])["pack"]("left")
+    # py-assign: self._state = tk.StringVar(value='ОЖИДАНИЕ ROM')
+    change _tmp_assign := tk["StringVar"]("ОЖИДАНИЕ ROM")
+    make _ := ttk["Label"](heading, self["_state"], "#84909d")["pack"]("right")
+    # py-assign: self._screen = tk.Canvas(center, background='#050608', highlightthickness=1, highlightbackground='#303843', takefocus=True)
+    change _tmp_assign := tk["Canvas"](center, "#050608", 1, "#303843", true)
+    make _ := self["_screen"]["pack"]("both", true)
+    make _ := self["_screen"]["bind"]("<Configure>", "lambda _e: self._render()")
+    make _ := self["_screen"]["bind"]("<Button-1>", "lambda _e: self._screen.focus_set()")
+    make controls := ttk["Frame"](center, [0, 8, 0, 0])
+    make _ := controls["pack"]("x")
+    make _ := ttk["Label"](controls, "Клавиатура CHIP-8: 1234 / QWER / ASDF / ZXCV", "#84909d")["pack"]("left")
+    make _ := ttk["Button"](controls, "Шаг", self["step"])["pack"]("right")
+    make _ := ttk["Label"](right, "СОСТОЯНИЕ МАШИНЫ", ["Segoe UI Semibold", 10])["pack"]("w", [0, 8])
+    # py-assign: self._rom_info = tk.StringVar(value='ROM: —')
+    change _tmp_assign := tk["StringVar"]("ROM: —")
+    # py-assign: self._profile_info = tk.StringVar(value='Профиль: CHIP-8')
+    change _tmp_assign := tk["StringVar"]("Профиль: CHIP-8")
+    # py-assign: self._stats = tk.StringVar(value='CPU: —\nPC: —\nI: —\nStack: —\nDT / ST: —')
+    change _tmp_assign := tk["StringVar"]("CPU: —\nPC: —\nI: —\nStack: —\nDT / ST: —")
+    make _ := ttk["Label"](right, self["_rom_info"], 240)["pack"]("w", 3)
+    make _ := ttk["Label"](right, self["_profile_info"], 240)["pack"]("w", 3)
+    make _ := ttk["Separator"](right)["pack"]("x", 8)
+    make _ := ttk["Label"](right, "РЕГИСТРЫ", ["Segoe UI Semibold", 9])["pack"]("w")
+    # py-assign: self._registers = tk.Text(right, height=12, width=25, relief='flat', wrap='none', font=('Cascadia Code', 9), state='disabled')
+    change _tmp_assign := tk["Text"](right, 12, 25, "flat", "none", ["Cascadia Code", 9], "disabled")
+    make _ := self["_registers"]["pack"]("both", true, [5, 8])
+    make _ := ttk["Label"](right, self["_stats"], "#84909d", "left")["pack"]("w")
+    make footer := ttk["Frame"](self, [14, 7])
+    make _ := footer["pack"]("x")
+    # py-assign: self._status = tk.StringVar(value='CHIP-8 готов к загрузке ROM.' if self._session else self._library_error)
+    change _tmp_assign := tk["StringVar"](pick(self["_session"], "CHIP-8 готов к загрузке ROM.", self["_library_error"]))
+    make _ := ttk["Label"](footer, self["_status"], "#84909d", 1000)["pack"]("w")
+    if (self["_session"] == nothing) {
+        make _ := self["_play"]["configure"]("disabled")
+    }
+    # py-assign: self._image = tk.PhotoImage(width=CHIP8_WIDTH, height=CHIP8_HEIGHT)
+    change _tmp_assign := tk["PhotoImage"](CHIP8_WIDTH, CHIP8_HEIGHT)
+}
+
+craft RetroStudioWindow___populate_platforms(self) {
+    each system in SYSTEMS {
+        make state := {"ready": "ГОТОВО", "planned": "В ПЛАНЕ", "external": "ВНЕШНИЙ ХОСТ"}[system["state"]]
+        make _ := self["_systems"]["insert"]("", "end", system["id"], text(system["name"]) ++ " · " ++ text(state))
+    }
+    make _ := self["_systems"]["selection_set"]("chip8")
+    make _ := self["_systems"]["focus"]("chip8")
+    make _ := self["_systems"]["tag_configure"]("ready", "#1f8a52")
+    make _ := self["_systems"]["item"]("chip8", ["ready"])
+}
+
+craft RetroStudioWindow___select_platform(self, _event) {
+    make selected := self["_systems"]["selection"]()
+    make item := next("(x for x in SYSTEMS if selected and x['id'] == selected[0])", nothing)
+    if (item == nothing) {
+        yield nothing
+    }
+    make _ := self["_profile_info"]["set"]("Профиль: " ++ text(item["name"]) ++ "\nСтатус: " ++ text(item["state"]))
+    make _ := self["_status"]["set"](pick((item["id"] == "chip8"), "CHIP-8 — действующий нативный C17 профиль.", text(item["detail"]) ++ ". Ядро пока не подключено; этот ROM не будет ошибочно запущен как другой формат."))
+}
+
+craft RetroStudioWindow__open_rom(self) {
+    make name := filedialog["askopenfilename"](self, "Открыть ROM", [["CHIP-8 images", "*.ch8 *.c8"], ["Все ROM-кандидаты", "*.ch8 *.c8 *.gb *.gbc *.nes *.sfc *.sms *.md *.a26 *.gba *.rom"]])
+    if (not name) {
+        yield nothing
+    }
+    make path := Path(name)
+    if (not (path["suffix"]["casefold"]() in [".ch8", ".c8"])) {
+        make _ := messagebox["showinfo"]("Профиль ещё не реализован", "Сейчас исполняются только CHIP-8 .ch8/.c8 образы. Другие платформы находятся в каталоге со статусом «в плане».", self)
+        yield nothing
+    }
+    if (self["_session"] == nothing) {
+        make _ := messagebox["showerror"]("Reaper Retro", self["_library_error"], self)
+        yield nothing
+    }
+    # py-try
+    make _ := self["_session"]["load_file"](path)
+    # py-except (OSError, RetroError)
+    make _ := messagebox["showerror"]("Не удалось открыть ROM", str(error), self)
+    make _ := self["_status"]["set"](str(error))
+    yield nothing
+    # py-assign: self._rom_path = path
+    vary _tmp_assign := path
+    # py-assign: self._running = False
+    change _tmp_assign := false
+    make _ := self["_play"]["configure"]("▶ Запустить")
+    make _ := self["_title"]["set"](path["stem"])
+    make _ := self["_rom_info"]["set"]("ROM: " ++ text(path["name"]) ++ "\nРазмер: " ++ text(path["stat"]()["st_size"]) ++ " байт")
+    make _ := self["_systems"]["selection_set"]("chip8")
+    make _ := self["_state"]["set"]("CHIP-8 · PAUSED")
+    make _ := self["_status"]["set"]("ROM загружен в нативное ядро. Нажмите «Запустить» или «Шаг».")
+    make _ := self["_refresh"]()
+}
+
+craft RetroStudioWindow__toggle_run(self) {
+    if ((self["_session"] == nothing) or (self["_session"]["rom_name"] == nothing)) {
+        make _ := self["_status"]["set"]("Сначала откройте CHIP-8 ROM (.ch8/.c8).")
+        yield nothing
+    }
+    # py-assign: self._running = not self._running
+    vary _tmp_assign := (not self["_running"])
+    make _ := self["_play"]["configure"](pick(self["_running"], "Ⅱ Пауза", "▶ Запустить"))
+    make _ := self["_state"]["set"](pick(self["_running"], "CHIP-8 · RUNNING", "CHIP-8 · PAUSED"))
+    make _ := self["_screen"]["focus_set"]()
+}
+
+craft RetroStudioWindow__step(self) {
+    if ((self["_session"] == nothing) or (self["_session"]["rom_name"] == nothing)) {
+        make _ := self["_status"]["set"]("Нет загруженной игры.")
+        yield nothing
+    }
+    # py-assign: self._running = False
+    vary _tmp_assign := false
+    make _ := self["_play"]["configure"]("▶ Запустить")
+    # py-try
+    make result := self["_session"]["step"]()
+    make _ := self["_status"]["set"]("Шаг: opcode 0x" ++ text(result["opcode"]))
+    # py-except RetroError
+    make _ := self["_status"]["set"](str(error))
+    make _ := self["_refresh"]()
+}
+
+craft RetroStudioWindow__reset(self) {
+    if (self["_session"] == nothing) {
+        yield nothing
+    }
+    if (self["_rom_path"] == nothing) {
+        make _ := self["_session"]["reset"]()
+        make _ := self["_status"]["set"]("Машина сброшена; загрузите ROM.")
+    } else {
+        # py-try
+        make _ := self["_session"]["load_file"](self["_rom_path"])
+        # py-except (OSError, RetroError)
+        make _ := self["_status"]["set"]("Не удалось перечитать ROM: " ++ text(error))
+        yield nothing
+        make _ := self["_status"]["set"]("Машина сброшена к начальному состоянию ROM.")
+    }
+    # py-assign: self._running = False
+    vary _tmp_assign := false
+    make _ := self["_play"]["configure"]("▶ Запустить")
+    make _ := self["_state"]["set"]("CHIP-8 · PAUSED")
+    make _ := self["_refresh"]()
+}
+
+craft RetroStudioWindow___key_down(self, event) {
+    make key := str(event["keysym"])["casefold"]()
+    make mapped := KEY_MAP["get"](key)
+    if ((mapped != nothing) and (self["_session"] != nothing) and (not (key in self["_held_keys"]))) {
+        make _ := self["_held_keys"]["add"](key)
+        # py-try
+        make _ := self["_session"]["set_key"](mapped, true)
+        # py-except RetroError
+        make _ := self["_status"]["set"](str(error))
+    }
+}
+
+craft RetroStudioWindow___key_up(self, event) {
+    make key := str(event["keysym"])["casefold"]()
+    make mapped := KEY_MAP["get"](key)
+    make _ := self["_held_keys"]["discard"](key)
+    if ((mapped != nothing) and (self["_session"] != nothing)) {
+        # py-try
+        make _ := self["_session"]["set_key"](mapped, false)
+        # py-except RetroError
+        make _ := self["_status"]["set"](str(error))
+    }
+}
+
+craft RetroStudioWindow___tick(self) {
+    if (not self["winfo_exists"]()) {
+        yield nothing
+    }
+    make now := time["perf_counter"]()
+    make elapsed := min(max((now - self["_last_tick"]), 0.0), 0.25)
+    # py-assign: self._last_tick = now
+    vary _tmp_assign := now
+    if (self["_running"] and (self["_session"] != nothing)) {
+        # py-try
+        make result := self["_session"]["run_cycles"](9)
+        # py-aug: self._timer_accumulator += elapsed
+        make ticks := int((self["_timer_accumulator"] * 60.0))
+        if ticks {
+            make _ := self["_session"]["advance_timers"](ticks)
+            # py-aug: self._timer_accumulator -= ticks / 60.0
+        }
+        if result["halted"] {
+            # py-assign: self._running = False
+            change _tmp_assign := false
+            make _ := self["_play"]["configure"]("▶ Запустить")
+            make _ := self["_state"]["set"]("CHIP-8 · HALTED")
+        }
+        make _ := self["_refresh"]()
+        # py-except RetroError
+        # py-assign: self._running = False
+        change _tmp_assign := false
+        make _ := self["_play"]["configure"]("▶ Запустить")
+        make _ := self["_state"]["set"]("CHIP-8 · FAULT")
+        make _ := self["_status"]["set"]("Остановка ядра: " ++ text(error))
+    }
+    # py-assign: self._frame_job = self.after(16, self._tick)
+    change _tmp_assign := self["after"](16, self["_tick"])
+}
+
+craft RetroStudioWindow___render(self) {
+    if ((self["_screen"] == nothing) or (self["_image"] == nothing)) {
+        yield nothing
+    }
+    vary pixels := bytes((CHIP8_WIDTH * CHIP8_HEIGHT))
+    if ((self["_session"] != nothing) and (self["_session"]["rom_name"] != nothing)) {
+        # py-try
+        change pixels := self["_session"]["framebuffer"]()
+        # py-except RetroError
+        make _ := self["_status"]["set"](str(error))
+        yield nothing
+    }
+    each row in range(CHIP8_HEIGHT) {
+        make line := " "["join"]("('#f2f2e8' if pixels[row * CHIP8_WIDTH + col] else '#11151a' for col in range(CHIP8_WIDTH))")
+        make _ := self["_image"]["put"]((("{" + line) + "}"), [0, row])
+    }
+    # py-assign: self._scaled_image = self._image.zoom(8, 8)
+    vary _tmp_assign := self["_image"]["zoom"](8, 8)
+    make _ := self["_screen"]["delete"]("retro-frame")
+    make _ := self["_screen"]["create_image"](max(1, (self["_screen"]["winfo_width"]() // 2)), max(1, (self["_screen"]["winfo_height"]() // 2)), self["_scaled_image"], "center", ["retro-frame"])
+}
+
+craft RetroStudioWindow___refresh(self) {
+    make _ := self["_render"]()
+    if ((self["_session"] == nothing) or (self["_session"]["rom_name"] == nothing)) {
+        vary text := " "["join"]("(f'V{i:X}  —' for i in range(16))")
+        make _ := self["_stats"]["set"]("CPU: —\nPC: —\nI: —\nStack: —\nDT / ST: —")
+    } else {
+        make info := self["_session"]["debug_info"]()
+        vary text := "\n"["join"]("(f'V{i:X}  {info.registers[i]:02X}' for i in range(16))")
+        make _ := self["_stats"]["set"]("CPU: " ++ text(info["total_instructions"]) ++ " инструкций\nPC: 0x" ++ text(info["pc"]) ++ "  I: 0x" ++ text(info["index"]) ++ "\nStack: " ++ text(info["stack_depth"]) ++ "/16\nDT / ST: " ++ text(info["delay_timer"]) ++ " / " ++ text(info["sound_timer"]))
+    }
+    make _ := self["_registers"]["configure"]("normal")
+    make _ := self["_registers"]["delete"]("1.0", "end")
+    make _ := self["_registers"]["insert"]("1.0", text)
+    make _ := self["_registers"]["configure"]("disabled")
+}
+
+craft RetroStudioWindow___close(self) {
+    # py-assign: self._running = False
+    vary _tmp_assign := false
+    if (self["_frame_job"] != nothing) {
+        # py-try
+        make _ := self["after_cancel"](self["_frame_job"])
+        # py-except tk.TclError
+        # pass
+    }
+    if (self["_session"] != nothing) {
+        make _ := self["_session"]["close"]()
+        # py-assign: self._session = None
+        change _tmp_assign := nothing
+    }
+    make _ := self["destroy"]()
+}
+
+craft main() {
+    make root := tk["Tk"]()
+    make _ := root["withdraw"]()
+    make window := RetroStudioWindow(root)
+    make _ := window["protocol"]("WM_DELETE_WINDOW", "lambda: (window._close(), root.destroy())")
+    make _ := root["mainloop"]()
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

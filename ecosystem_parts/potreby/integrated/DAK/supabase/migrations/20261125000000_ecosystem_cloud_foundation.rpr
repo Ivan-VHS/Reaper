@@ -1,0 +1,437 @@
+# Converted from SQL: integrated/DAK/supabase/migrations/20261125000000_ecosystem_cloud_foundation.sql
+# Target language: Reaper (.rpr)
+
+# Ecosystem Cloud Foundation v1
+# Local-first contract. No client receives a service-role credential.
+
+# sql: create schema if not exists private;
+
+# sql: create table if not exists public.ecosystem_organizations (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: slug text not null unique check (slug ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'),
+  # sql: display_name text not null check (length(trim(display_name)) between 1 and 120),
+  # sql: created_by uuid not null references auth.users(id) on delete restrict,
+  # sql: created_at timestamptz not null default now()
+# sql: );
+
+# sql: create table if not exists public.ecosystem_memberships (
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: user_id uuid not null references auth.users(id) on delete cascade,
+  # sql: role text not null check (role in ('owner', 'admin', 'editor', 'contributor', 'viewer')),
+  # sql: created_at timestamptz not null default now(),
+  # sql: primary key (organization_id, user_id)
+# sql: );
+
+# sql: create index if not exists ecosystem_memberships_user_org_idx
+  # sql: on public.ecosystem_memberships (user_id, organization_id);
+
+# sql: create or replace function private.attach_ecosystem_creator_as_owner()
+# sql: returns trigger
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: begin
+  # sql: insert into public.ecosystem_memberships (organization_id, user_id, role)
+  # sql: values (new.id, new.created_by, 'owner');
+  yield new
+}
+# sql: $$;
+
+# sql: revoke all on function private.attach_ecosystem_creator_as_owner() from public, anon, authenticated;
+
+# sql: drop trigger if exists ecosystem_organizations_attach_owner on public.ecosystem_organizations;
+# sql: create trigger ecosystem_organizations_attach_owner
+# sql: after insert on public.ecosystem_organizations
+# sql: for each row execute function private.attach_ecosystem_creator_as_owner();
+
+# sql: create table if not exists public.ecosystem_projects (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_key text not null check (project_key ~ '^[a-z][a-z0-9-]{1,47}$'),
+  # sql: display_name text not null check (length(trim(display_name)) between 1 and 120),
+  # sql: repository_full_name text check (repository_full_name is null or repository_full_name ~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'),
+  # sql: created_by uuid not null references auth.users(id) on delete restrict,
+  # sql: created_at timestamptz not null default now(),
+  # sql: unique (organization_id, project_key),
+  # sql: unique (id, organization_id, project_key)
+# sql: );
+
+# sql: create index if not exists ecosystem_projects_org_idx
+  # sql: on public.ecosystem_projects (organization_id);
+
+# sql: create table if not exists public.ecosystem_artifacts (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_id uuid not null,
+  # sql: project_key text not null,
+  # sql: owner_id uuid not null references auth.users(id) on delete restrict,
+  # sql: artifact_kind text not null check (artifact_kind in ('document', 'manifest', 'report', 'preset-pack', 'release-metadata')),
+  # sql: visibility text not null check (visibility in ('private', 'organization')),
+  # sql: object_key text unique,
+  # sql: content_type text not null check (length(content_type) between 1 and 120),
+  # sql: sha256 text not null check (sha256 ~ '^[a-f0-9]{64}$'),
+  # sql: size_bytes bigint not null check (size_bytes between 0 and 104857600),
+  # sql: created_at timestamptz not null default now(),
+  # sql: foreign key (project_id, organization_id, project_key)
+    # sql: references public.ecosystem_projects (id, organization_id, project_key) on delete cascade,
+  # sql: check (object_key is null or object_key = organization_id::text || '/' || project_key || '/' || id::text)
+# sql: );
+
+# sql: create index if not exists ecosystem_artifacts_org_project_idx
+  # sql: on public.ecosystem_artifacts (organization_id, project_id);
+# sql: create index if not exists ecosystem_artifacts_owner_idx
+  # sql: on public.ecosystem_artifacts (owner_id);
+
+# sql: create table if not exists public.ecosystem_sync_receipts (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_id uuid not null references public.ecosystem_projects(id) on delete cascade,
+  # sql: actor_id uuid not null references auth.users(id) on delete restrict,
+  # sql: client_instance_id uuid not null,
+  # sql: event_id uuid not null,
+  # sql: payload_sha256 text not null check (payload_sha256 ~ '^[a-f0-9]{64}$'),
+  # sql: occurred_at timestamptz not null,
+  # sql: received_at timestamptz not null default now(),
+  # sql: unique (actor_id, client_instance_id, event_id)
+# sql: );
+
+# sql: create index if not exists ecosystem_sync_receipts_org_received_idx
+  # sql: on public.ecosystem_sync_receipts (organization_id, received_at desc);
+
+# sql: create table if not exists public.ecosystem_audit_events (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: actor_id uuid references auth.users(id) on delete set null,
+  # sql: project_key text not null,
+  # sql: action text not null check (action ~ '^[a-z][a-z0-9_.-]{1,63}$'),
+  # sql: subject_type text not null check (length(subject_type) between 1 and 64),
+  # sql: subject_id text check (subject_id is null or length(subject_id) <= 128),
+  # sql: request_id uuid,
+  # sql: occurred_at timestamptz not null default now(),
+  # sql: metadata jsonb not null default '{}'::jsonb check (
+    # sql: jsonb_typeof(metadata) = 'object' and octet_length(metadata::text) <= 4096
+  # sql: )
+# sql: );
+
+# sql: create index if not exists ecosystem_audit_events_org_time_idx
+  # sql: on public.ecosystem_audit_events (organization_id, occurred_at desc);
+# sql: create index if not exists ecosystem_audit_events_actor_time_idx
+  # sql: on public.ecosystem_audit_events (actor_id, occurred_at desc);
+
+# sql: create or replace function private.append_ecosystem_audit_event()
+# sql: returns trigger
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: row_data jsonb;
+  # sql: v_organization_id uuid;
+  # sql: v_project_key text;
+  # sql: v_subject_type text;
+  # sql: v_subject_id text;
+# sql: begin
+  # sql: if tg_op = 'DELETE' then
+    # sql: row_data := to_jsonb(old);
+  # sql: else
+    # sql: row_data := to_jsonb(new);
+  # sql: end if;
+
+  # sql: if tg_table_name = 'ecosystem_organizations' then
+    # sql: v_organization_id := (row_data ->> 'id')::uuid;
+    # sql: v_project_key := 'ecosystem';
+    # sql: v_subject_type := 'organization';
+    # sql: v_subject_id := row_data ->> 'id';
+  # sql: elsif tg_table_name = 'ecosystem_memberships' then
+    # sql: v_organization_id := (row_data ->> 'organization_id')::uuid;
+    # sql: v_project_key := 'ecosystem';
+    # sql: v_subject_type := 'membership';
+    # sql: v_subject_id := row_data ->> 'user_id';
+  # sql: elsif tg_table_name = 'ecosystem_projects' then
+    # sql: v_organization_id := (row_data ->> 'organization_id')::uuid;
+    # sql: v_project_key := row_data ->> 'project_key';
+    # sql: v_subject_type := 'project';
+    # sql: v_subject_id := row_data ->> 'id';
+  # sql: elsif tg_table_name = 'ecosystem_artifacts' then
+    # sql: v_organization_id := (row_data ->> 'organization_id')::uuid;
+    # sql: v_project_key := row_data ->> 'project_key';
+    # sql: v_subject_type := 'artifact';
+    # sql: v_subject_id := row_data ->> 'id';
+  # sql: else
+    # sql: raise exception 'Unsupported ecosystem audit source: %', tg_table_name;
+  # sql: end if;
+
+  # sql: insert into public.ecosystem_audit_events (
+    # sql: organization_id,
+    # sql: actor_id,
+    # sql: project_key,
+    # sql: action,
+    # sql: subject_type,
+    # sql: subject_id,
+    # sql: metadata
+  # sql: )
+  # sql: values (
+    # sql: v_organization_id,
+    # sql: auth.uid(),
+    # sql: v_project_key,
+    # sql: lower(tg_table_name || '.' || tg_op),
+    # sql: v_subject_type,
+    # sql: v_subject_id,
+    # sql: jsonb_build_object('source_table', tg_table_name, 'operation', tg_op)
+  # sql: );
+
+  yield nothing
+}
+# sql: $$;
+
+# sql: revoke all on function private.append_ecosystem_audit_event() from public, anon, authenticated;
+
+# sql: drop trigger if exists ecosystem_organizations_audit on public.ecosystem_organizations;
+# sql: create trigger ecosystem_organizations_audit
+# sql: after insert or update or delete on public.ecosystem_organizations
+# sql: for each row execute function private.append_ecosystem_audit_event();
+
+# sql: drop trigger if exists ecosystem_memberships_audit on public.ecosystem_memberships;
+# sql: create trigger ecosystem_memberships_audit
+# sql: after insert or update or delete on public.ecosystem_memberships
+# sql: for each row execute function private.append_ecosystem_audit_event();
+
+# sql: drop trigger if exists ecosystem_projects_audit on public.ecosystem_projects;
+# sql: create trigger ecosystem_projects_audit
+# sql: after insert or update or delete on public.ecosystem_projects
+# sql: for each row execute function private.append_ecosystem_audit_event();
+
+# sql: drop trigger if exists ecosystem_artifacts_audit on public.ecosystem_artifacts;
+# sql: create trigger ecosystem_artifacts_audit
+# sql: after insert or update or delete on public.ecosystem_artifacts
+# sql: for each row execute function private.append_ecosystem_audit_event();
+
+# sql: alter table public.ecosystem_organizations enable row level security;
+# sql: alter table public.ecosystem_memberships enable row level security;
+# sql: alter table public.ecosystem_projects enable row level security;
+# sql: alter table public.ecosystem_artifacts enable row level security;
+# sql: alter table public.ecosystem_sync_receipts enable row level security;
+# sql: alter table public.ecosystem_audit_events enable row level security;
+
+# sql: revoke all on public.ecosystem_organizations from anon, authenticated;
+# sql: revoke all on public.ecosystem_memberships from anon, authenticated;
+# sql: revoke all on public.ecosystem_projects from anon, authenticated;
+# sql: revoke all on public.ecosystem_artifacts from anon, authenticated;
+# sql: revoke all on public.ecosystem_sync_receipts from anon, authenticated;
+# sql: revoke all on public.ecosystem_audit_events from anon, authenticated;
+
+# sql: grant select, insert, update on public.ecosystem_organizations to authenticated;
+# sql: grant select on public.ecosystem_memberships to authenticated;
+# sql: grant select, insert, update, delete on public.ecosystem_projects to authenticated;
+# sql: grant select, insert, update, delete on public.ecosystem_artifacts to authenticated;
+# sql: grant select, insert on public.ecosystem_sync_receipts to authenticated;
+# sql: grant select on public.ecosystem_audit_events to authenticated;
+# sql: grant select, insert on public.ecosystem_audit_events to service_role;
+# sql: grant all on public.ecosystem_organizations, public.ecosystem_memberships,
+  # sql: public.ecosystem_projects, public.ecosystem_artifacts,
+  # sql: public.ecosystem_sync_receipts, public.ecosystem_audit_events to service_role;
+
+# sql: create policy ecosystem_organizations_select_member
+# sql: on public.ecosystem_organizations for select to authenticated
+# sql: using (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = id and m.user_id = (select auth.uid())
+# sql: ));
+
+# sql: create policy ecosystem_organizations_insert_creator
+# sql: on public.ecosystem_organizations for insert to authenticated
+# sql: with check (created_by = (select auth.uid()));
+
+# sql: create policy ecosystem_organizations_update_owner
+# sql: on public.ecosystem_organizations for update to authenticated
+# sql: using (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = id and m.user_id = (select auth.uid()) and m.role in ('owner', 'admin')
+# sql: ))
+# sql: with check (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = ecosystem_organizations.id
+    # sql: and m.user_id = (select auth.uid()) and m.role in ('owner', 'admin')
+# sql: ));
+
+# sql: create policy ecosystem_memberships_select_self
+# sql: on public.ecosystem_memberships for select to authenticated
+# sql: using (user_id = (select auth.uid()));
+
+# sql: create policy ecosystem_projects_select_member
+# sql: on public.ecosystem_projects for select to authenticated
+# sql: using (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = ecosystem_projects.organization_id and m.user_id = (select auth.uid())
+# sql: ));
+
+# sql: create policy ecosystem_projects_insert_contributor
+# sql: on public.ecosystem_projects for insert to authenticated
+# sql: with check (
+  # sql: created_by = (select auth.uid())
+  # sql: and exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_projects.organization_id and m.user_id = (select auth.uid())
+      # sql: and m.role in ('owner', 'admin', 'editor', 'contributor')
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_projects_update_editor
+# sql: on public.ecosystem_projects for update to authenticated
+# sql: using (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = ecosystem_projects.organization_id and m.user_id = (select auth.uid())
+    # sql: and m.role in ('owner', 'admin', 'editor')
+# sql: ))
+# sql: with check (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = ecosystem_projects.organization_id and m.user_id = (select auth.uid())
+    # sql: and m.role in ('owner', 'admin', 'editor')
+# sql: ));
+
+# sql: create policy ecosystem_projects_delete_admin
+# sql: on public.ecosystem_projects for delete to authenticated
+# sql: using (exists (
+  # sql: select 1 from public.ecosystem_memberships m
+  # sql: where m.organization_id = ecosystem_projects.organization_id and m.user_id = (select auth.uid())
+    # sql: and m.role in ('owner', 'admin')
+# sql: ));
+
+# sql: create policy ecosystem_artifacts_select_member
+# sql: on public.ecosystem_artifacts for select to authenticated
+# sql: using (
+  # sql: exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_artifacts.organization_id and m.user_id = (select auth.uid())
+  # sql: )
+  # sql: and (visibility = 'organization' or owner_id = (select auth.uid()))
+# sql: );
+
+# sql: create policy ecosystem_artifacts_insert_contributor
+# sql: on public.ecosystem_artifacts for insert to authenticated
+# sql: with check (
+  # sql: owner_id = (select auth.uid())
+  # sql: and exists (
+    # sql: select 1 from public.ecosystem_projects p
+    # sql: where p.id = project_id and p.organization_id = ecosystem_artifacts.organization_id
+  # sql: )
+  # sql: and exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_artifacts.organization_id and m.user_id = (select auth.uid())
+      # sql: and m.role in ('owner', 'admin', 'editor', 'contributor')
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_artifacts_update_owner
+# sql: on public.ecosystem_artifacts for update to authenticated
+# sql: using (
+  # sql: owner_id = (select auth.uid())
+  # sql: or exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_artifacts.organization_id and m.user_id = (select auth.uid())
+      # sql: and m.role in ('owner', 'admin', 'editor')
+  # sql: )
+# sql: )
+# sql: with check (
+  # sql: exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_artifacts.organization_id and m.user_id = (select auth.uid())
+      # sql: and (owner_id = (select auth.uid()) or m.role in ('owner', 'admin'))
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_artifacts_delete_owner
+# sql: on public.ecosystem_artifacts for delete to authenticated
+# sql: using (
+  # sql: owner_id = (select auth.uid())
+  # sql: or exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_artifacts.organization_id and m.user_id = (select auth.uid())
+      # sql: and m.role in ('owner', 'admin')
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_sync_receipts_select_actor
+# sql: on public.ecosystem_sync_receipts for select to authenticated
+# sql: using (actor_id = (select auth.uid()));
+
+# sql: create policy ecosystem_sync_receipts_insert_actor
+# sql: on public.ecosystem_sync_receipts for insert to authenticated
+# sql: with check (
+  # sql: actor_id = (select auth.uid())
+  # sql: and exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = ecosystem_sync_receipts.organization_id and m.user_id = (select auth.uid())
+  # sql: )
+  # sql: and exists (
+    # sql: select 1 from public.ecosystem_projects p
+    # sql: where p.id = project_id and p.organization_id = ecosystem_sync_receipts.organization_id
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_audit_events_select_actor
+# sql: on public.ecosystem_audit_events for select to authenticated
+# sql: using (actor_id = (select auth.uid()));
+
+# sql: insert into storage.buckets (id, name, public, file_size_limit)
+# sql: values ('ecosystem-artifacts', 'ecosystem-artifacts', false, 104857600)
+# sql: on conflict (id) do nothing;
+
+# sql: create policy ecosystem_storage_select_artifact
+# sql: on storage.objects for select to authenticated
+# sql: using (
+  # sql: bucket_id = 'ecosystem-artifacts'
+  # sql: and array_length(storage.foldername(name), 1) = 2
+  # sql: and exists (
+    # sql: select 1
+    # sql: from public.ecosystem_artifacts a
+    # sql: where a.object_key = name
+      # sql: and a.organization_id::text = (storage.foldername(name))[1]
+      # sql: and a.project_key = (storage.foldername(name))[2]
+      # sql: and (a.visibility = 'organization' or a.owner_id = (select auth.uid()))
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_storage_insert_owned_artifact
+# sql: on storage.objects for insert to authenticated
+# sql: with check (
+  # sql: bucket_id = 'ecosystem-artifacts'
+  # sql: and array_length(storage.foldername(name), 1) = 2
+  # sql: and exists (
+    # sql: select 1
+    # sql: from public.ecosystem_artifacts a
+    # sql: where a.object_key = name
+      # sql: and a.organization_id::text = (storage.foldername(name))[1]
+      # sql: and a.project_key = (storage.foldername(name))[2]
+      # sql: and a.owner_id = (select auth.uid())
+      # sql: and exists (
+        # sql: select 1 from public.ecosystem_memberships m
+        # sql: where m.organization_id = a.organization_id
+          # sql: and m.user_id = (select auth.uid())
+          # sql: and m.role in ('owner', 'admin', 'editor', 'contributor')
+      # sql: )
+  # sql: )
+# sql: );
+
+# sql: create policy ecosystem_storage_delete_owner_or_admin
+# sql: on storage.objects for delete to authenticated
+# sql: using (
+  # sql: bucket_id = 'ecosystem-artifacts'
+  # sql: and array_length(storage.foldername(name), 1) = 2
+  # sql: and (
+    # sql: exists (
+      # sql: select 1 from public.ecosystem_artifacts a
+      # sql: where a.object_key = name
+        # sql: and a.organization_id::text = (storage.foldername(name))[1]
+        # sql: and a.project_key = (storage.foldername(name))[2]
+        # sql: and a.owner_id = (select auth.uid())
+    # sql: )
+    # sql: or exists (
+      # sql: select 1 from public.ecosystem_memberships m
+      # sql: where m.organization_id::text = (storage.foldername(name))[1]
+        # sql: and m.user_id = (select auth.uid())
+        # sql: and m.role in ('owner', 'admin')
+    # sql: )
+  # sql: )
+# sql: );

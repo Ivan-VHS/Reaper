@@ -1,0 +1,25 @@
+# Converted from Python: tools/test_reaper_project_store.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REAPER_ROOT := ((ROOT / "_deps") / "Reaper")
+make _ := sys["path"]["insert"](0, str(REAPER_ROOT))
+# py-import: from reaper import Interpreter
+craft main() {
+    make fixture := ((ROOT / "reaper-ops") / "test_project_store.rpr")
+    make output := []
+    make source := fixture["read_text"]("utf-8")
+    make _ := Interpreter(output["append"], 20000)["run"](source, str(fixture))
+    make expected := ["VENTU_DAW_PROJECT_STORE:PASS"]
+    if (output != expected) {
+        # py-stmt: raise SystemExit(f'Reaper project-store conformance failed: expected {expected!r}, got {output!r}')
+    }
+    emit output[0]
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

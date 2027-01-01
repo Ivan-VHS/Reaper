@@ -1,0 +1,104 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_systems_architectures.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from reaper.cli import main as reaper_cli_main
+# py-import: from reaper.systems_architectures import describe_toolchains, load_matrix, main, select_architectures, validate_matrix
+# class SystemsArchitectureMatrixTests(unittest.TestCase)
+craft SystemsArchitectureMatrixTests__test_catalogue_has_14_ordered_targets(self) {
+    make data := load_matrix()
+    make _ := self["assertEqual"](validate_matrix(data), 14)
+    make _ := self["assertEqual"]("[item['index'] for item in data['architectures']]", list(range(1, 15)))
+}
+
+craft SystemsArchitectureMatrixTests__test_windows_driver_target_families_are_explicit(self) {
+    make data := load_matrix()
+    make decorations := "{item['name']: item['windows_inf_decoration'] for item in data['architectures']}"
+    make _ := self["assertEqual"](decorations["x86"], "NTx86")
+    make _ := self["assertEqual"](decorations["x86_64"], "NTamd64")
+    make _ := self["assertEqual"](decorations["aarch64"], "NTarm64")
+    make _ := self["assertEqual"](decorations["armv7-m"], nothing)
+}
+
+craft SystemsArchitectureMatrixTests__test_project_profiles_rank_relevant_targets(self) {
+    make data := load_matrix()
+    make reaper := select_architectures(data, "reaper", "lambda _: None")
+    make oplague := select_architectures(data, "oplague", "lambda _: None")
+    make _ := self["assertTrue"](reaper)
+    make _ := self["assertTrue"](oplague)
+    make _ := self["assertGreaterEqual"](reaper[0]["profile_score"], reaper[(-1)]["profile_score"])
+    make _ := self["assertIn"]("wasm32", "{item['name'] for item in reaper}")
+    make _ := self["assertIn"]("x86_64", "{item['name'] for item in oplague}")
+    make _ := self["assertNotIn"]("riscv64", "{item['name'] for item in oplague}")
+}
+
+craft SystemsArchitectureMatrixTests__test_toolchain_probe_is_injectable_and_path_only(self) {
+    make data := load_matrix()
+    make target := next("(item for item in data['architectures'] if item['name'] == 'x86_64')")
+    # py-assign: state, found = describe_toolchains(target, which=lambda command: f'/mock/bin/{command}' if command == 'clang' else None)
+    vary _tmp_assign := describe_toolchains(target, "lambda command: f'/mock/bin/{command}' if command == 'clang' else None")
+    make state := _tmp_assign[0]
+    make found := _tmp_assign[1]
+    make _ := self["assertEqual"](state, "available")
+    make _ := self["assertEqual"](found, {"clang": "/mock/bin/clang"})
+    make available := select_architectures(data, true, "lambda command: '/mock/bin/tool' if command == 'avr-gcc' else None")
+    make _ := self["assertEqual"]("[item['name'] for item in available]", ["avr"])
+}
+
+craft SystemsArchitectureMatrixTests__test_filter_and_bad_profile(self) {
+    make data := load_matrix()
+    make embedded := select_architectures(data, ["bare-metal"], "lambda _: None")
+    make _ := self["assertIn"]("riscv64", "{item['name'] for item in embedded}")
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown project profile')
+    make _ := select_architectures(data, "not-a-project")
+}
+
+craft SystemsArchitectureMatrixTests__test_validation_rejects_duplicates_and_invalid_width(self) {
+    make data := load_matrix()
+    vary broken := json["loads"](json["dumps"](data))
+    # py-assign: broken['architectures'][1]['id'] = broken['architectures'][0]['id']
+    vary _tmp_assign := broken["architectures"][0]["id"]
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate architecture id')
+    make _ := validate_matrix(broken)
+    change broken := json["loads"](json["dumps"](data))
+    # py-assign: broken['architectures'][0]['word_bits'] = 24
+    change _tmp_assign := 24
+    # py-with: self.assertRaisesRegex(ValueError, 'word_bits')
+    make _ := validate_matrix(broken)
+}
+
+craft SystemsArchitectureMatrixTests__test_reaper_cli_exposes_the_architecture_catalogue(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    vary result := reaper_cli_main(["--systems-architectures"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("Systems architecture matrix: 14 result(s)", output["getvalue"]())
+    # py-with: redirect_stdout(StringIO())
+    change result := reaper_cli_main(["--architecture-profile", "oplague"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("x86_64", sink["getvalue"]())
+}
+
+craft SystemsArchitectureMatrixTests__test_cli_and_external_matrix_path(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(["--profile", "oplague", "--json"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("systems-architecture-matrix/v1", output["getvalue"]())
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "matrix.json")
+    make _ := path["write_text"](json["dumps"](load_matrix()), "utf-8")
+    # py-with: redirect_stdout(StringIO())
+    make _ := self["assertEqual"](main(["--verify"], path), 0)
+    make _ := self["assertIn"]("PASS (14 profiles)", sink["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

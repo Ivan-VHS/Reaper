@@ -1,0 +1,155 @@
+# Approval Workflow v1 conformance: Reaper policy reference contract.
+import "services/approval/money.rpr" as money
+import "services/approval/approval_workflow.rpr" as approval
+
+make tie_down := money["rescale_minor"](1245, 3, 2)
+make tie_up := money["rescale_minor"](1255, 3, 2)
+make negative_tie := money["rescale_minor"](-1255, 3, 2)
+assert(tie_down == ["OK", 124], "positive half-to-even rounds to even down")
+assert(tie_up == ["OK", 126], "positive half-to-even rounds to even up")
+assert(negative_tie == ["OK", -126], "negative half-to-even preserves sign")
+assert(money["compare"]([1234,2,"USD"],[12340,3,"USD"]) == ["OK",0])
+assert(money["integer"](123), "integer numeric values are accepted")
+assert(not money["integer"](123.0), "floating-point numeric values are rejected")
+assert(not money["valid_money"]([123.0,2,"USD"]), "money amounts cannot use floating-point values")
+assert(money["valid_currency"]("USD"), "uppercase currency codes are accepted")
+assert(not money["valid_currency"]("usd"), "lowercase currency codes are rejected")
+assert(money["rescale_minor"](9223372036854775807,0,1)[0] == "ERR", "rescale overflow is rejected")
+assert(money["apply_ratio"](
+    9223372036854775806,9223372036854775806,9223372036854775807
+) == ["OK",9223372036854775805], "large rational operands keep exact int64 result")
+assert(money["add"]([1234,2,"EUR"],[5660,3,"EUR"]) == ["OK",[18000,3,"EUR"]])
+assert(money["compare"]([100,2,"USD"],[100,2,"EUR"])[0] == "ERR")
+
+make manager := ["MANAGER","ANY",1,["manager-1","manager-2"],86400,[],"NONE"]
+make finance := ["FINANCE","ALL",1,["finance-1"],172800,[],"NONE"]
+make rule_small := ["OPEX_SMALL",1,10,"EUR",2,0,50000,"","","",[manager]]
+make rule_large := ["OPEX_LARGE",3,20,"EUR",2,50001,9223372036854775807,"","","",[manager,finance]]
+make rules := [rule_small,rule_large]
+make request := [
+    "dak.approval-request.v1","INV-2026-77","employee-19",
+    125050,2,"EUR","OPS","TRAVEL","LOW",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","",
+    "DRAFT",100,10000,
+    [300000,1000000,2,"EUR","2026-12"],
+    [],[], "",0,0,0,[]
+]
+assert(approval["request_valid"](request), "request tuple is valid")
+make submitted := approval["submit"](request,rules,200)
+assert(submitted[0] == "PENDING", "submission selects a matching rule")
+assert(submitted[2] == "OPEX_LARGE" and submitted[3] == 3, "highest priority and version are frozen")
+assert(submitted[4] == 0 and submitted[5] == ["manager-1","manager-2"], "ANY stage waits for manager quorum")
+
+make manager_approval := approval["record_decision"](
+    submitted[1],rules,"manager-1","APPROVE",210,"approved","","",false,0
+)
+assert(manager_approval[0] == "PENDING", "ANY stage completes but finance stage remains pending")
+assert(manager_approval[4] == 1 and manager_approval[5] == ["finance-1"], "sequential stage transition is deterministic")
+
+make finance_approval := approval["record_decision"](
+    manager_approval[1],rules,"finance-1","APPROVE",220,"budget confirmed","",false,0
+)
+assert(finance_approval[0] == "APPROVED", "all stages produce approved status")
+assert(size(finance_approval[1][21]) >= 4, "audit trail records submit and decisions")
+
+make budget_request := [
+    "dak.approval-request.v1","INV-OVER","employee-19",
+    900000,2,"EUR","OPS","TRAVEL","LOW",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","",
+    "DRAFT",100,10000,
+    [300000,1000000,2,"EUR","2026-12"],
+    [],[],"",0,0,0,[]
+]
+make budget_result := approval["submit"](budget_request,rules,200)
+assert(budget_result[0] == "REJECTED", "cumulative period budget prevents over-commit")
+
+make payload_changed := manager_approval[1]
+make changed_request := [
+    payload_changed[0],payload_changed[1],payload_changed[2],
+    payload_changed[3] + 100,payload_changed[4],payload_changed[5],
+    payload_changed[6],payload_changed[7],payload_changed[8],
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    payload_changed[10],payload_changed[11],payload_changed[12],payload_changed[13],
+    payload_changed[14],payload_changed[15],payload_changed[16],payload_changed[17],
+    payload_changed[18],payload_changed[19],payload_changed[20],payload_changed[21]
+]
+make reset_result := approval["evaluate"](changed_request,rules,230)
+assert(reset_result[0] == "DRAFT", "payload hash change invalidates prior approvals")
+assert(size(reset_result[1][15]) == 0, "approval decisions are cleared while audit is retained")
+
+make expiring := [
+    "dak.approval-request.v1","INV-EXP","employee-19",
+    1000,2,"EUR","OPS","TRAVEL","LOW",
+    "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "PENDING",100,200,
+    [],[],[],"OPEX_SMALL",1,0,100,[]
+]
+make expired_result := approval["evaluate"](expiring,rules,200)
+assert(expired_result[0] == "EXPIRED", "request TTL is enforced")
+
+make reject_request := [
+    "dak.approval-request.v1","INV-REJ","employee-19",
+    1000,2,"EUR","OPS","TRAVEL","LOW",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","",
+    "DRAFT",100,10000,[],[],[],"",0,0,0,[]
+]
+make reject_submitted := approval["submit"](reject_request,rules,200)
+make first_rejection := approval["record_decision"](
+    reject_submitted[1],rules,"manager-1","REJECT",210,"policy violation","",false,0
+)
+assert(first_rejection[0] == "PENDING", "ANY stage continues while another approver may approve")
+assert(first_rejection[5] == ["manager-2"], "rejected actor is removed from pending approvers")
+make rejected := approval["record_decision"](
+    first_rejection[1],rules,"manager-2","REJECT",220,"second approver also rejects","",false,0
+)
+assert(rejected[0] == "REJECTED", "stage is rejected once its quorum becomes impossible")
+
+make cancel_request := [
+    "dak.approval-request.v1","INV-CAN","employee-19",
+    1000,2,"EUR","OPS","TRAVEL","LOW",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","",
+    "DRAFT",100,10000,[],[],[],"",0,0,0,[]
+]
+make cancelled := approval["cancel"](cancel_request,"employee-19",150)
+assert(cancelled[0] == "CANCELLED", "requester can cancel a draft")
+
+make delegation_request := [
+    "dak.approval-request.v1","INV-DEL","employee-19",
+    1000,2,"EUR","OPS","TRAVEL","LOW",
+    "abababababababababababababababababababababababababababababababab","",
+    "DRAFT",100,10000,[],[],[],"",0,0,0,[]
+]
+make delegation_submitted := approval["submit"](delegation_request,rules,200)
+make delegation_created := approval["record_decision"](
+    delegation_submitted[1],rules,"manager-1","DELEGATE",210,
+    "delegate approval","delegate-1",true,500
+)
+assert(delegation_created[0] == "PENDING", "authorized delegation keeps the stage pending")
+assert(approval["list_contains"](delegation_created[5],"delegate-1"), "active delegate is surfaced as pending")
+make delegate_approved := approval["record_decision"](
+    delegation_created[1],rules,"delegate-1","APPROVE",220,
+    "delegated approval accepted","",false,0
+)
+assert(delegate_approved[0] == "APPROVED", "active delegate decision counts for the original approver")
+
+make escalated_stage := ["ESCALATED_MANAGER","ANY",1,["manager-sla"],10,["manager-escalation"],"ESCALATE"]
+make escalated_rule := ["OPEX_ESCALATE",1,30,"EUR",2,0,9223372036854775807,"","","",[escalated_stage]]
+make escalated_rules := [escalated_rule]
+make escalated_request := [
+    "dak.approval-request.v1","INV-SLA","employee-19",
+    1000,2,"EUR","OPS","TRAVEL","LOW",
+    "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd","",
+    "DRAFT",100,10000,[],[],[],"",0,0,0,[]
+]
+make escalated_submitted := approval["submit"](escalated_request,escalated_rules,200)
+make escalated_pending := approval["evaluate"](escalated_submitted[1],escalated_rules,210)
+assert(escalated_pending[0] == "PENDING", "SLA escalation leaves the approval stage pending")
+assert(escalated_pending[5] == ["manager-sla","manager-escalation"], "escalation actor is added after SLA")
+assert(escalated_pending[8] == "escalated-after-sla", "SLA outcome is explicit")
+make escalation_approved := approval["record_decision"](
+    escalated_pending[1],escalated_rules,"manager-escalation","APPROVE",211,
+    "escalation approved","",false,0
+)
+assert(escalation_approved[0] == "APPROVED", "escalation approver may satisfy ANY stage")
+
+emit "DAK Approval Workflow Reaper contracts passed."

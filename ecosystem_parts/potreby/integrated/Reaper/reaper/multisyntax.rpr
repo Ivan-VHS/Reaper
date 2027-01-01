@@ -1,0 +1,1898 @@
+# Converted from Python: integrated/Reaper/reaper/multisyntax.py
+# Target language: Reaper (.rpr)
+
+# Multi-syntax execution frontends for Reaper.
+#
+# The registry keeps Reaper's native language intact while adding bounded,
+# isolated frontends for a documented Python subset, data pipelines, Lisp,
+# Forth, Brainfuck and Befunge-93. Polyglot files execute named blocks in source
+# order. No frontend delegates learner code to Python exec/eval or a shell.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ast
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import operator
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make MAX_SOURCE_CHARS := 1000000
+make MAX_COLLECTION_ITEMS := 100000
+make MAX_POLYGLOT_BLOCKS := 128
+make POLYGLOT_HEADER := re["compile"]("^\\s*%%\\s+([a-z][a-z0-9_-]*)\\s*$", re["I"])
+# class MultiSyntaxError(ValueError)
+# A syntax, validation or execution error from a registered frontend.
+# class SyntaxSpec
+# py-ann: name: str
+# py-ann: paradigm: str
+# py-ann: description: str
+# py-ann: status: str
+# py-ann: extensions: tuple[str, ...]
+# class _Budget
+# py-ann: limit: int
+make steps := 0
+craft _Budget__tick(self, amount) {
+    # py-aug: self.steps += amount
+    if (self["steps"] > self["limit"]) {
+        # py-stmt: raise MultiSyntaxError(f'execution step limit ({self.limit}) exceeded')
+    }
+}
+
+make SPECS := [SyntaxSpec("reaper", "structured / flow-first", "Native Reaper syntax and runtime.", "native", [".rpr", ".most"]), SyntaxSpec("python", "imperative / dynamic", "A safe, documented Python-like subset; not CPython.", "implemented_subset", [".py"]), SyntaxSpec("pipeline", "functional / dataflow", "Left-to-right :: data transformation chains.", "implemented_subset", [".pipe", ".ppl"]), SyntaxSpec("lisp", "homoiconic / functional", "Small S-expression language with lexical closures and list primitives.", "implemented_subset", [".lisp", ".lsp", ".scm"]), SyntaxSpec("forth", "concatenative / stack", "Bounded Forth-style data and return stacks with colon definitions.", "implemented_subset", [".forth", ".fs"]), SyntaxSpec("brainfuck", "minimal / tape machine", "Eight-command Brainfuck with validated loops and bounded tape.", "implemented", [".bf", ".b"]), SyntaxSpec("befunge93", "two-dimensional / self-modifying", "Bounded Befunge-93 grid, stack, directions and playfield writes.", "implemented_subset", [".bf93", ".befunge"])]
+make ALIASES := {"native": "reaper", "rpr": "reaper", "py": "python", "pipe": "pipeline", "dataflow": "pipeline", "scheme": "lisp", "sexpr": "lisp", "s-expression": "lisp", "stack": "forth", "bf": "brainfuck", "brain-fuck": "brainfuck", "befunge": "befunge93", "befunge-93": "befunge93"}
+craft list_syntaxes() {
+    yield "[{'name': item.name, 'paradigm': item.paradigm, 'description': item.description, 'status': item.status, 'extensions': list(item.extensions)} for item in SPECS]"
+}
+
+craft normalize_syntax(name) {
+    vary value := str((name or ""))["strip"]()["casefold"]()
+    change value := ALIASES["get"](value, value)
+    if (not (value in "{item.name for item in SPECS}")) {
+        # py-stmt: raise MultiSyntaxError(f"unknown syntax {name!r}; available: {', '.join((item.name for item in SPECS))}")
+    }
+    yield value
+}
+
+craft detect_syntax(filename, explicit, source) {
+    if (explicit["casefold"]() != "auto") {
+        yield normalize_syntax(explicit)
+    }
+    make marker := re["match"]("\\s*#!syntax\\s+([a-z0-9_-]+)\\s*(?:\\n|$)", source, re["I"])
+    if marker {
+        yield normalize_syntax(marker["group"](1))
+    }
+    make suffix := Path(filename)["suffix"]["casefold"]()
+    each spec in SPECS {
+        if (suffix in spec["extensions"]) {
+            yield spec["name"]
+        }
+    }
+    yield "reaper"
+}
+
+craft _text(value) {
+    if (value == nothing) {
+        yield "None"
+    }
+    if (value == true) {
+        yield "True"
+    }
+    if (value == false) {
+        yield "False"
+    }
+    if isinstance(value, [list, tuple]) {
+        yield (("[" + ", "["join"]("(_text(item) for item in value)")) + "]")
+    }
+    yield str(value)
+}
+
+# class _ReturnSignal(Exception)
+craft _ReturnSignal____init__(self, value) {
+    # py-assign: self.value = value
+    vary _tmp_assign := value
+}
+
+# class _BreakSignal(Exception)
+# pass
+# class _ContinueSignal(Exception)
+# pass
+# class _PythonFunction
+# py-ann: interpreter: '_PythonSubset'
+# py-ann: node: ast.FunctionDef | ast.Lambda
+# py-ann: closure: list[dict[str, Any]]
+craft _PythonFunction____call__(self) {
+    yield self["interpreter"]["call_function"](self, arguments, keywords)
+}
+
+# class _PythonSubset
+# Interpreter for a strict AST whitelist; never calls Python exec/eval.
+make _binary := {text(ast["Add"]): operator["add"], text(ast["Sub"]): operator["sub"], text(ast["Mult"]): operator["mul"], text(ast["Div"]): operator["truediv"], text(ast["FloorDiv"]): operator["floordiv"], text(ast["Mod"]): operator["mod"], text(ast["Pow"]): operator["pow"]}
+make _unary := {text(ast["UAdd"]): operator["pos"], text(ast["USub"]): operator["neg"], text(ast["Not"]): operator["not_"]}
+make _compare := {text(ast["Eq"]): operator["eq"], text(ast["NotEq"]): operator["ne"], text(ast["Lt"]): operator["lt"], text(ast["LtE"]): operator["le"], text(ast["Gt"]): operator["gt"], text(ast["GtE"]): operator["ge"], text(ast["In"]): "lambda left, right: left in right", text(ast["NotIn"]): "lambda left, right: left not in right", text(ast["Is"]): operator["is_"], text(ast["IsNot"]): operator["is_not"]}
+make _annotations := ["int", "float", "str", "bool", "list", "tuple", "dict", "set", "Any", "object"]
+craft _PythonSubset____init__(self, source, filename, output, budget) {
+    # py-assign: self.source = source
+    vary _tmp_assign := source
+    # py-assign: self.filename = filename
+    change _tmp_assign := filename
+    # py-assign: self.output = output
+    change _tmp_assign := output
+    # py-assign: self.budget = budget
+    change _tmp_assign := budget
+    # py-ann: self.scopes: list[dict[str, Any]] = [{}]
+    # py-assign: self.collection_limit = MAX_COLLECTION_ITEMS
+    change _tmp_assign := MAX_COLLECTION_ITEMS
+    make _ := self["_install_builtins"]()
+}
+
+craft _PythonSubset___install_builtins(self) {
+    craft emit_py() {
+        if (len(values) > 128) {
+            # py-stmt: raise MultiSyntaxError('print accepts at most 128 values')
+        }
+        make _ := self["output"]((sep["join"]("(_text(value) for value in values)") + end))
+    }
+
+    make builtins := {"print": emit_py, "len": len, "range": range, "sum": sum, "min": min, "max": max, "abs": abs, "round": round, "str": str, "int": int, "float": float, "bool": bool, "list": list, "tuple": tuple, "set": set, "dict": dict, "sorted": sorted, "reversed": reversed, "enumerate": enumerate, "zip": zip, "any": any, "all": all}
+    make _ := self["scopes"][0]["update"](builtins)
+}
+
+craft _PythonSubset__lookup(self, name) {
+    each scope in reversed(self["scopes"]) {
+        if (name in scope) {
+            yield scope[name]
+        }
+    }
+    # py-stmt: raise MultiSyntaxError(f'{self.filename}: unknown name {name!r}')
+}
+
+craft _PythonSubset___store(self, name, value) {
+    # py-assign: self.scopes[-1][name] = value
+    vary _tmp_assign := value
+}
+
+craft _PythonSubset___bounded(self, value) {
+    if (isinstance(value, str) and (len(value) > MAX_SOURCE_CHARS)) {
+        # py-stmt: raise MultiSyntaxError('text value exceeds the 1,000,000-character limit')
+    }
+    if (isinstance(value, float) and (not math["isfinite"](value))) {
+        # py-stmt: raise MultiSyntaxError('non-finite floating-point results are not supported')
+    }
+    if isinstance(value, [list, tuple, set, dict, range]) {
+        # py-try
+        make size := len(value)
+        # py-except OverflowError
+        # py-stmt: raise MultiSyntaxError('collection size cannot be represented safely') from error
+        if (size > self["collection_limit"]) {
+            # py-stmt: raise MultiSyntaxError('collection item limit exceeded')
+        }
+    }
+    yield value
+}
+
+craft _PythonSubset__evaluate(self, node) {
+    make _ := self["budget"]["tick"]()
+    if isinstance(node, ast["Constant"]) {
+        if (not isinstance(node["value"], [str, int, float, bool, type(nothing)])) {
+            # py-stmt: raise MultiSyntaxError('only string, numeric, boolean and None literals are supported')
+        }
+        if (isinstance(node["value"], float) and (not math["isfinite"](node["value"]))) {
+            # py-stmt: raise MultiSyntaxError('non-finite numeric literals are not supported')
+        }
+        yield node["value"]
+    }
+    if isinstance(node, ast["Name"]) {
+        yield self["lookup"](node["id"])
+    }
+    if isinstance(node, [ast["List"], ast["Tuple"], ast["Set"]]) {
+        make values := "[self.evaluate(item) for item in node.elts]"
+        make _ := self["_bounded"](values)
+        if isinstance(node, ast["List"]) {
+            yield values
+        }
+        if isinstance(node, ast["Tuple"]) {
+            yield tuple(values)
+        }
+        yield set(values)
+    }
+    if isinstance(node, ast["Dict"]) {
+        if (len(node["keys"]) > self["collection_limit"]) {
+            # py-stmt: raise MultiSyntaxError('dictionary item limit exceeded')
+        }
+        yield "{self.evaluate(key): self.evaluate(value) for key, value in zip(node.keys, node.values)}"
+    }
+    if (isinstance(node, ast["BinOp"]) and (type(node["op"]) in self["_binary"])) {
+        vary left := self["evaluate"](node["left"])
+        vary right := self["evaluate"](node["right"])
+        if (isinstance(node["op"], ast["Pow"]) and isinstance(right, [int, float]) and (abs(right) > 1024)) {
+            # py-stmt: raise MultiSyntaxError('power exponent exceeds the safe limit')
+        }
+        yield self["_bounded"](self["_binary"][type(node["op"])](left, right))
+    }
+    if (isinstance(node, ast["UnaryOp"]) and (type(node["op"]) in self["_unary"])) {
+        yield self["_unary"][type(node["op"])](self["evaluate"](node["operand"]))
+    }
+    if isinstance(node, ast["BoolOp"]) {
+        if isinstance(node["op"], ast["And"]) {
+            vary value := self["evaluate"](node["values"][0])
+            each child in node["values"][slice_range(1, nothing)] {
+                if (not value) {
+                    yield value
+                }
+                vary value := self["evaluate"](child)
+            }
+            yield value
+        }
+        if isinstance(node["op"], ast["Or"]) {
+            vary value := self["evaluate"](node["values"][0])
+            each child in node["values"][slice_range(1, nothing)] {
+                if value {
+                    yield value
+                }
+                vary value := self["evaluate"](child)
+            }
+            yield value
+        }
+    }
+    if isinstance(node, ast["Compare"]) {
+        vary left := self["evaluate"](node["left"])
+        each _item in zip(node["ops"], node["comparators"]) {
+            if (not (type(operation) in self["_compare"])) {
+                # py-stmt: raise MultiSyntaxError('comparison operator is not supported')
+            }
+            vary right := self["evaluate"](comparator)
+            if (not self["_compare"][type(operation)](left, right)) {
+                yield false
+            }
+            vary left := right
+        }
+        yield true
+    }
+    if isinstance(node, ast["IfExp"]) {
+        yield self["evaluate"](pick(self["evaluate"](node["test"]), node["body"], node["orelse"]))
+    }
+    if isinstance(node, ast["Subscript"]) {
+        yield self["evaluate"](node["value"])[self["evaluate"](node["slice"])]
+    }
+    if isinstance(node, ast["Slice"]) {
+        yield slice(pick(node["lower"], self["evaluate"](node["lower"]), nothing), pick(node["upper"], self["evaluate"](node["upper"]), nothing), pick(node["step"], self["evaluate"](node["step"]), nothing))
+    }
+    if isinstance(node, ast["Call"]) {
+        make function := self["evaluate"](node["func"])
+        if (not callable(function)) {
+            # py-stmt: raise MultiSyntaxError('attempted to call a non-callable value')
+        }
+        if any("(keyword.arg is None for keyword in node.keywords)") {
+            # py-stmt: raise MultiSyntaxError('argument unpacking is not supported')
+        }
+        make arguments := "[self.evaluate(item) for item in node.args]"
+        make keywords := "{item.arg: self.evaluate(item.value) for item in node.keywords}"
+        # py-try
+        yield self["_bounded"](function())
+        # py-except MultiSyntaxError
+        # py-stmt: raise
+        # py-except (TypeError, ValueError, ZeroDivisionError, OverflowError, KeyError, IndexError)
+        # py-stmt: raise MultiSyntaxError(f'call failed: {error}') from error
+    }
+    if isinstance(node, ast["Lambda"]) {
+        yield _PythonFunction(self, node, list(self["scopes"]))
+    }
+    if isinstance(node, ast["JoinedStr"]) {
+        make parts := []
+        each value in node["values"] {
+            make _ := parts["append"](pick(isinstance(value, ast["Constant"]), value["value"], _text(self["evaluate"](value["value"]))))
+        }
+        yield ""["join"](parts)
+    }
+    if isinstance(node, ast["FormattedValue"]) {
+        yield self["evaluate"](node["value"])
+    }
+    # py-stmt: raise MultiSyntaxError(f'Python subset does not support {type(node).__name__}')
+}
+
+craft _PythonSubset___check_annotation(self, annotation) {
+    if (annotation == nothing) {
+        yield nothing
+    }
+    if (isinstance(annotation, ast["Name"]) and (annotation["id"] in self["_annotations"])) {
+        yield nothing
+    }
+    if (isinstance(annotation, ast["Constant"]) and (annotation["value"] == "Any")) {
+        yield nothing
+    }
+    if (isinstance(annotation, ast["Subscript"]) and isinstance(annotation["value"], ast["Name"])) {
+        if (annotation["value"]["id"] in ["list", "tuple", "dict", "set"]) {
+            yield nothing
+        }
+    }
+    # py-stmt: raise MultiSyntaxError('only built-in boundary annotations (int/float/str/bool/list/dict/tuple/set/Any) are supported')
+}
+
+craft _PythonSubset__run(self) {
+    if (len(self["source"]) > MAX_SOURCE_CHARS) {
+        # py-stmt: raise MultiSyntaxError('source exceeds the 1,000,000-character limit')
+    }
+    # py-try
+    make tree := ast["parse"](self["source"], self["filename"], "exec")
+    # py-except SyntaxError
+    # py-stmt: raise MultiSyntaxError(f'{self.filename}:{error.lineno}:{error.offset}: {error.msg}') from error
+    # py-except RecursionError
+    # py-stmt: raise MultiSyntaxError('Python syntax nesting limit exceeded') from error
+    yield self["execute_block"](tree["body"])
+}
+
+craft _PythonSubset__call_function(self, function, arguments, keywords) {
+    make node := function["node"]
+    make args := node["args"]
+    if (args["vararg"] or args["kwarg"] or args["kwonlyargs"] or args["posonlyargs"]) {
+        # py-stmt: raise MultiSyntaxError('variadic, keyword-only and positional-only function parameters are not supported')
+    }
+    make parameters := "[item.arg for item in args.args]"
+    make defaults := "[self.evaluate(item) for item in args.defaults]"
+    make required := (len(parameters) - len(defaults))
+    if ((len(arguments) < required) or (len(arguments) > len(parameters))) {
+        # py-stmt: raise MultiSyntaxError(f'function expects {required}..{len(parameters)} arguments')
+    }
+    if (set(keywords) - set(parameters)) {
+        # py-stmt: raise MultiSyntaxError('unknown keyword argument')
+    }
+    make values := dict(zip(parameters, arguments))
+    make offset := (len(parameters) - len(defaults))
+    each _item in zip(parameters[slice_range(offset, nothing)], defaults) {
+        make _ := values["setdefault"](parameter, default)
+    }
+    make _ := values["update"](keywords)
+    each parameter in args["args"] {
+        make _ := self["_check_annotation"](parameter["annotation"])
+    }
+    make _ := self["_check_annotation"](pick(isinstance(node, ast["FunctionDef"]), node["returns"], nothing))
+    make previous := self["scopes"]
+    # py-assign: self.scopes = [*function.closure, values]
+    vary _tmp_assign := [function["closure"], values]
+    # py-try
+    if isinstance(node, ast["Lambda"]) {
+        yield self["evaluate"](node["body"])
+    }
+    make _ := self["execute_block"](node["body"])
+    yield nothing
+    # py-except _ReturnSignal
+    yield signal["value"]
+    # py-finally
+    # py-assign: self.scopes = previous
+    change _tmp_assign := previous
+}
+
+craft _PythonSubset___assign(self, target, value) {
+    make _ := self["budget"]["tick"]()
+    if isinstance(target, ast["Name"]) {
+        make _ := self["_store"](target["id"], value)
+        yield nothing
+    }
+    if isinstance(target, [ast["Tuple"], ast["List"]]) {
+        # py-try
+        make values := list(value)
+        # py-except TypeError
+        # py-stmt: raise MultiSyntaxError('cannot destructure a non-iterable value') from error
+        if (len(values) != len(target["elts"])) {
+            # py-stmt: raise MultiSyntaxError('destructuring length mismatch')
+        }
+        each _item in zip(target["elts"], values) {
+            make _ := self["_assign"](child, item)
+        }
+        yield nothing
+    }
+    if isinstance(target, ast["Subscript"]) {
+        make container := self["evaluate"](target["value"])
+        # py-assign: container[self.evaluate(target.slice)] = value
+        vary _tmp_assign := value
+        yield nothing
+    }
+    # py-stmt: raise MultiSyntaxError(f'assignment to {type(target).__name__} is not supported')
+}
+
+craft _PythonSubset___matches(self, pattern, value) {
+    if isinstance(pattern, ast["MatchAs"]) {
+        if (pattern["pattern"] == nothing) {
+            yield [true, pick(pattern["name"], {text(pattern["name"]): value}, {})]
+        }
+        # py-assign: matched, bindings = self._matches(pattern.pattern, value)
+        vary _tmp_assign := self["_matches"](pattern["pattern"], value)
+        make matched := _tmp_assign[0]
+        make bindings := _tmp_assign[1]
+        if (matched and pattern["name"]) {
+            # py-assign: bindings[pattern.name] = value
+            vary _tmp_assign := value
+        }
+        yield [matched, bindings]
+    }
+    if isinstance(pattern, ast["MatchValue"]) {
+        yield [(value == self["evaluate"](pattern["value"])), {}]
+    }
+    if isinstance(pattern, ast["MatchSingleton"]) {
+        yield [(value == pattern["value"]), {}]
+    }
+    if isinstance(pattern, ast["MatchSequence"]) {
+        if ((not isinstance(value, [list, tuple])) or (len(value) != len(pattern["patterns"]))) {
+            yield [false, {}]
+        }
+        make bindings := {}
+        each _item in zip(pattern["patterns"], value) {
+            # py-assign: matched, found = self._matches(item_pattern, item)
+            vary _tmp_assign := self["_matches"](item_pattern, item)
+            make matched := _tmp_assign[0]
+            make found := _tmp_assign[1]
+            if (not matched) {
+                yield [false, {}]
+            }
+            make _ := bindings["update"](found)
+        }
+        yield [true, bindings]
+    }
+    if isinstance(pattern, ast["MatchOr"]) {
+        each item in pattern["patterns"] {
+            # py-assign: matched, bindings = self._matches(item, value)
+            vary _tmp_assign := self["_matches"](item, value)
+            make matched := _tmp_assign[0]
+            make bindings := _tmp_assign[1]
+            if matched {
+                yield [true, bindings]
+            }
+        }
+        yield [false, {}]
+    }
+    # py-stmt: raise MultiSyntaxError('only literal, wildcard, capture, sequence and OR match patterns are supported')
+}
+
+craft _PythonSubset__execute_block(self, statements) {
+    vary result := nothing
+    each statement in statements {
+        change result := self["execute_statement"](statement)
+    }
+    yield result
+}
+
+craft _PythonSubset__execute_statement(self, node) {
+    make _ := self["budget"]["tick"]()
+    if isinstance(node, ast["Expr"]) {
+        yield self["evaluate"](node["value"])
+    }
+    if isinstance(node, ast["Assign"]) {
+        vary value := self["evaluate"](node["value"])
+        each target in node["targets"] {
+            make _ := self["_assign"](target, value)
+        }
+        yield value
+    }
+    if isinstance(node, ast["AnnAssign"]) {
+        make _ := self["_check_annotation"](node["annotation"])
+        if (node["value"] != nothing) {
+            vary value := self["evaluate"](node["value"])
+            make _ := self["_assign"](node["target"], value)
+            yield value
+        }
+        yield nothing
+    }
+    if isinstance(node, ast["AugAssign"]) {
+        if (not isinstance(node["target"], ast["Name"])) {
+            # py-stmt: raise MultiSyntaxError('augmented assignment currently requires a name')
+        }
+        make operation := self["_binary"]["get"](type(node["op"]))
+        if (operation == nothing) {
+            # py-stmt: raise MultiSyntaxError('augmented operator is not supported')
+        }
+        vary value := operation(self["lookup"](node["target"]["id"]), self["evaluate"](node["value"]))
+        make _ := self["_store"](node["target"]["id"], value)
+        yield value
+    }
+    if isinstance(node, ast["FunctionDef"]) {
+        if node["decorator_list"] {
+            # py-stmt: raise MultiSyntaxError('decorators are not enabled in the safe Python subset')
+        }
+        make _ := self["_check_annotation"](node["returns"])
+        make function := _PythonFunction(self, node, list(self["scopes"]))
+        make _ := self["_store"](node["name"], function)
+        yield function
+    }
+    if isinstance(node, ast["Return"]) {
+        # py-stmt: raise _ReturnSignal(self.evaluate(node.value) if node.value else None)
+    }
+    if isinstance(node, ast["If"]) {
+        yield self["execute_block"](pick(self["evaluate"](node["test"]), node["body"], node["orelse"]))
+    }
+    if isinstance(node, ast["While"]) {
+        vary result := nothing
+        vary broke := false
+        while self["evaluate"](node["test"]) {
+            make _ := self["budget"]["tick"]()
+            # py-try
+            vary result := self["execute_block"](node["body"])
+            # py-except _ContinueSignal
+            continue
+            # py-except _BreakSignal
+            vary broke := true
+            break
+        }
+        if (node["orelse"] and (not broke)) {
+            vary result := self["execute_block"](node["orelse"])
+        }
+        yield result
+    }
+    if isinstance(node, ast["For"]) {
+        vary iterable := self["evaluate"](node["iter"])
+        # py-try
+        if (len(iterable) > self["collection_limit"]) {
+            # py-stmt: raise MultiSyntaxError('for-loop iterable exceeds the collection limit')
+        }
+        # py-except TypeError
+        vary iterable := list(iterable)
+        if (len(iterable) > self["collection_limit"]) {
+            # py-stmt: raise MultiSyntaxError('for-loop iterable exceeds the collection limit')
+        }
+        vary result := nothing
+        vary broke := false
+        each item in iterable {
+            make _ := self["budget"]["tick"]()
+            make _ := self["_assign"](node["target"], item)
+            # py-try
+            vary result := self["execute_block"](node["body"])
+            # py-except _ContinueSignal
+            continue
+            # py-except _BreakSignal
+            vary broke := true
+            break
+        }
+        if (node["orelse"] and (not broke)) {
+            vary result := self["execute_block"](node["orelse"])
+        }
+        yield result
+    }
+    if isinstance(node, ast["Match"]) {
+        make subject := self["evaluate"](node["subject"])
+        each case_py in node["cases"] {
+            # py-assign: matched, bindings = self._matches(case.pattern, subject)
+            vary _tmp_assign := self["_matches"](case_py["pattern"], subject)
+            make matched := _tmp_assign[0]
+            make bindings := _tmp_assign[1]
+            if matched {
+                make _ := self["scopes"]["append"](bindings)
+                # py-try
+                if ((case_py["guard"] == nothing) or self["evaluate"](case_py["guard"])) {
+                    yield self["execute_block"](case_py["body"])
+                }
+                # py-finally
+                make _ := self["scopes"]["pop"]()
+            }
+        }
+        yield nothing
+    }
+    if isinstance(node, ast["Break"]) {
+        # py-stmt: raise _BreakSignal()
+    }
+    if isinstance(node, ast["Continue"]) {
+        # py-stmt: raise _ContinueSignal()
+    }
+    if isinstance(node, ast["Assert"]) {
+        if (not self["evaluate"](node["test"])) {
+            make detail := pick(node["msg"], self["evaluate"](node["msg"]), "assertion failed")
+            # py-stmt: raise MultiSyntaxError(_text(detail))
+        }
+        yield nothing
+    }
+    if isinstance(node, ast["Pass"]) {
+        yield nothing
+    }
+    # py-stmt: raise MultiSyntaxError(f'Python subset does not support statement {type(node).__name__}')
+}
+
+craft _split_pipeline(source) {
+    make stages := []
+    # py-assign: start = depth = 0
+    vary _tmp_assign := 0
+    vary start := _tmp_assign
+    vary depth := _tmp_assign
+    vary quote := ""
+    vary escaped := false
+    vary index := 0
+    while (index < len(source)) {
+        make char := source[index]
+        if quote {
+            if escaped {
+                change escaped := false
+            } else {
+                if (char == "\\") {
+                    change escaped := true
+                } else {
+                    if (char == quote) {
+                        change quote := ""
+                    }
+                }
+            }
+        } else {
+            if (char in ["'", "\""]) {
+                change quote := char
+            } else {
+                if (char in "([{") {
+                    change depth := (depth + 1)
+                } else {
+                    if (char in ")]}") {
+                        change depth := (depth - 1)
+                        if (depth < 0) {
+                            # py-stmt: raise MultiSyntaxError('unbalanced delimiter in pipeline')
+                        }
+                    } else {
+                        if ((depth == 0) and (source[slice_range(index, (index + 2))] in ["::", "|>", "->"])) {
+                            make separator := source[slice_range(index, (index + 2))]
+                            if (separator != "::") {
+                                # py-stmt: raise MultiSyntaxError(f"unsupported pipeline separator {separator!r}; use '::'")
+                            }
+                            make _ := stages["append"](source[slice_range(start, index)]["strip"]())
+                            change start := (index + 2)
+                            change index := (index + 1)
+                        }
+                    }
+                }
+            }
+        }
+        change index := (index + 1)
+    }
+    if (quote or (depth != 0)) {
+        # py-stmt: raise MultiSyntaxError('unterminated quote or unbalanced delimiter in pipeline')
+    }
+    make _ := stages["append"](source[slice_range(start, nothing)]["strip"]())
+    if ((len(stages) < 2) or any("(not item for item in stages)")) {
+        # py-stmt: raise MultiSyntaxError('pipeline requires a value and at least one non-empty stage')
+    }
+    yield stages
+}
+
+craft _run_pipeline(source, output, budget) {
+    make stages := _split_pipeline(source)
+    make evaluator := _PythonSubset("", "<pipeline>", output, budget)
+    # py-try
+    vary value := evaluator["evaluate"](ast["parse"](stages[0], "eval")["body"])
+    # py-except SyntaxError
+    # py-stmt: raise MultiSyntaxError(f'invalid pipeline input expression: {error.msg}') from error
+    each stage in stages[slice_range(1, nothing)] {
+        make _ := budget["tick"]()
+        # py-try
+        make expression := ast["parse"](stage, "eval")["body"]
+        # py-except SyntaxError
+        # py-stmt: raise MultiSyntaxError(f'invalid pipeline stage {stage!r}: {error.msg}') from error
+        if isinstance(expression, ast["Name"]) {
+            # py-assign: name, arguments = (expression.id, [])
+            vary _tmp_assign := [expression["id"], []]
+            make name := _tmp_assign[0]
+            make arguments := _tmp_assign[1]
+        } else {
+            if (isinstance(expression, ast["Call"]) and isinstance(expression["func"], ast["Name"])) {
+                make name := expression["func"]["id"]
+                make arguments := "[evaluator.evaluate(item) for item in expression.args]"
+                if expression["keywords"] {
+                    # py-stmt: raise MultiSyntaxError('pipeline stages do not accept keyword arguments')
+                }
+            } else {
+                # py-stmt: raise MultiSyntaxError('pipeline stages must be a function name or a function call')
+            }
+        }
+        if (name == "upper") {
+            change value := str(value)["upper"]()
+        } else {
+            if (name == "lower") {
+                change value := str(value)["lower"]()
+            } else {
+                if (name == "trim") {
+                    change value := str(value)["strip"]()
+                } else {
+                    if (name == "reverse") {
+                        change value := value[slice_range(0, nothing)]
+                    } else {
+                        if (name == "sort") {
+                            change value := sorted(value)
+                        } else {
+                            if (name == "unique") {
+                                change value := list(dict["fromkeys"](value))
+                            } else {
+                                if (name == "sum") {
+                                    change value := sum(value)
+                                } else {
+                                    if (name == "count") {
+                                        change value := len(value)
+                                    } else {
+                                        if (name == "join") {
+                                            change value := str(pick(arguments, arguments[0], ""))["join"]("(_text(item) for item in value)")
+                                        } else {
+                                            if (name == "split") {
+                                                change value := str(value)["split"](pick(arguments, arguments[0], nothing))
+                                            } else {
+                                                if (name == "take") {
+                                                    change value := list(value)[slice_range(0, int(arguments[0]))]
+                                                } else {
+                                                    if (name == "drop") {
+                                                        change value := list(value)[slice_range(int(arguments[0]), nothing)]
+                                                    } else {
+                                                        if (name in ["map", "filter"]) {
+                                                            if ((len(arguments) != 1) or (not callable(arguments[0]))) {
+                                                                # py-stmt: raise MultiSyntaxError(f'{name} requires one lambda/function argument')
+                                                            }
+                                                            change value := pick((name == "map"), list(map(arguments[0], value)), list(filter(arguments[0], value)))
+                                                        } else {
+                                                            if (name == "add") {
+                                                                if (len(arguments) != 1) {
+                                                                    # py-stmt: raise MultiSyntaxError('add requires one argument')
+                                                                }
+                                                                change value := (value + arguments[0])
+                                                            } else {
+                                                                if (name == "multiply") {
+                                                                    if (len(arguments) != 1) {
+                                                                        # py-stmt: raise MultiSyntaxError('multiply requires one argument')
+                                                                    }
+                                                                    change value := (value * arguments[0])
+                                                                } else {
+                                                                    if (name == "emit") {
+                                                                        make _ := output(_text(value))
+                                                                    } else {
+                                                                        # py-stmt: raise MultiSyntaxError(f'unknown pipeline operation {name!r}')
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (isinstance(value, [list, tuple, dict, str]) and (len(value) > MAX_COLLECTION_ITEMS)) {
+            # py-stmt: raise MultiSyntaxError('pipeline result exceeds the collection limit')
+        }
+    }
+    yield value
+}
+
+# class _Symbol
+# py-ann: value: str
+# class _LispFunction
+# py-ann: parameters: list[str]
+# py-ann: body: list[Any]
+# py-ann: closure: dict[str, Any]
+craft _read_lisp(source) {
+    make tokens := re["findall"]((("\"(?:\\\\.|[^\"\\\\])*\"|[()]|" + "'") + "|[^()\\s]+"), source)
+    make result := []
+    make stack := []
+    vary current := result
+    vary pending_quotes := 0
+    craft append_form(value) {
+        # py-stmt: nonlocal pending_quotes
+        while pending_quotes {
+            change value := [_Symbol("quote"), value]
+            change pending_quotes := (pending_quotes - 1)
+        }
+        make _ := current["append"](value)
+    }
+
+    each token in tokens {
+        if (token == "'") {
+            change pending_quotes := (pending_quotes + 1)
+            if (pending_quotes > 256) {
+                # py-stmt: raise MultiSyntaxError('Lisp quote nesting limit exceeded')
+            }
+        } else {
+            if (token == "(") {
+                if (len(stack) >= 256) {
+                    # py-stmt: raise MultiSyntaxError('Lisp nesting limit (256) exceeded')
+                }
+                make child := []
+                make _ := append_form(child)
+                make _ := stack["append"](current)
+                change current := child
+            } else {
+                if (token == ")") {
+                    if pending_quotes {
+                        # py-stmt: raise MultiSyntaxError('quote marker has no following Lisp expression')
+                    }
+                    if (not stack) {
+                        # py-stmt: raise MultiSyntaxError("unexpected ')' in Lisp source")
+                    }
+                    change current := stack["pop"]()
+                } else {
+                    if token["startswith"]("\"") {
+                        # py-try
+                        make _ := append_form(json["loads"](token))
+                        # py-except json.JSONDecodeError
+                        # py-stmt: raise MultiSyntaxError('invalid Lisp string literal') from error
+                    } else {
+                        if re["fullmatch"]("-?(?:\\d+\\.\\d+|\\d+)", token) {
+                            make _ := append_form(pick(("." in token), float(token), int(token)))
+                        } else {
+                            if (token in ["#t", "true"]) {
+                                make _ := append_form(true)
+                            } else {
+                                if (token in ["#f", "false"]) {
+                                    make _ := append_form(false)
+                                } else {
+                                    if (token in ["nil", "null"]) {
+                                        make _ := append_form(nothing)
+                                    } else {
+                                        make _ := append_form(_Symbol(token))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if pending_quotes {
+        # py-stmt: raise MultiSyntaxError('quote marker has no following Lisp expression')
+    }
+    if stack {
+        # py-stmt: raise MultiSyntaxError("unclosed '(' in Lisp source")
+    }
+    yield result
+}
+
+craft _run_lisp(source, output, budget) {
+    make environment := {}
+    craft invoke(function, arguments) {
+        if isinstance(function, _LispFunction) {
+            if (len(arguments) != len(function["parameters"])) {
+                # py-stmt: raise MultiSyntaxError('Lisp function arity mismatch')
+            }
+            make local := dict(function["closure"])
+            make _ := local["update"](zip(function["parameters"], arguments))
+            vary result := nothing
+            each expression in function["body"] {
+                vary result := evaluate(expression, local)
+            }
+            yield result
+        }
+        if (not callable(function)) {
+            # py-stmt: raise MultiSyntaxError('Lisp expression is not callable')
+        }
+        # py-try
+        yield function()
+        # py-except MultiSyntaxError
+        # py-stmt: raise
+        # py-except (TypeError, ValueError, ZeroDivisionError, IndexError, OverflowError)
+        # py-stmt: raise MultiSyntaxError(f'Lisp call failed: {error}') from error
+    }
+
+    craft display(value) {
+        if isinstance(value, _Symbol) {
+            yield value["value"]
+        }
+        if isinstance(value, list) {
+            yield (("(" + " "["join"]("(display(item) for item in value)")) + ")")
+        }
+        if (value == true) {
+            yield "#t"
+        }
+        if (value == false) {
+            yield "#f"
+        }
+        if (value == nothing) {
+            yield "nil"
+        }
+        yield str(value)
+    }
+
+    make _ := environment["update"]({"+": "lambda *items: sum(items)", "-": "lambda first, *rest: -first if not rest else first - sum(rest)", "*": "lambda *items: math.prod(items)", "/": "lambda first, *rest: math.prod([first]) / math.prod(rest) if rest else 1 / first", "=": "lambda left, right: left == right", "<": "lambda left, right: left < right", "<=": "lambda left, right: left <= right", ">": "lambda left, right: left > right", ">=": "lambda left, right: left >= right", "list": "lambda *items: list(items)", "car": "lambda items: items[0] if items else None", "cdr": "lambda items: items[1:] if items else []", "cons": "lambda item, items: [item, *items]", "length": len, "append": "lambda left, right: [*left, *right]", "not": "lambda value: not value", "display": "lambda value: output(display(value))", "newline": "lambda: output('')", "map": "lambda function, items: [invoke(function, [item]) for item in items]", "filter": "lambda function, items: [item for item in items if invoke(function, [item])]", "fold": "lambda function, initial, items: _fold(lambda accumulated, item: invoke(function, [accumulated, item]), initial, items)"})
+    craft evaluate(expression, scope) {
+        make _ := budget["tick"]()
+        if isinstance(expression, _Symbol) {
+            if (not (expression["value"] in scope)) {
+                # py-stmt: raise MultiSyntaxError(f'unknown Lisp symbol {expression.value!r}')
+            }
+            yield scope[expression["value"]]
+        }
+        if (not isinstance(expression, list)) {
+            yield expression
+        }
+        if (not expression) {
+            yield []
+        }
+        make head := expression[0]
+        if isinstance(head, _Symbol) {
+            make operation := head["value"]
+            if (operation == "quote") {
+                if (len(expression) != 2) {
+                    # py-stmt: raise MultiSyntaxError('quote expects one expression')
+                }
+                yield expression[1]
+            }
+            if (operation == "if") {
+                if (not (len(expression) in [3, 4])) {
+                    # py-stmt: raise MultiSyntaxError('if expects 2 or 3 branches')
+                }
+                make condition := evaluate(expression[1], scope)
+                yield pick((condition or (len(expression) == 4)), evaluate(pick(condition, expression[2], expression[3]), scope), nothing)
+            }
+            if (operation == "begin") {
+                vary result := nothing
+                each item in expression[slice_range(1, nothing)] {
+                    vary result := evaluate(item, scope)
+                }
+                yield result
+            }
+            if (operation == "define") {
+                if (len(expression) < 3) {
+                    # py-stmt: raise MultiSyntaxError('define expects a name and value')
+                }
+                make target := expression[1]
+                if (isinstance(target, list) and target and isinstance(target[0], _Symbol)) {
+                    make name := target[0]["value"]
+                    vary function := _LispFunction("[item.value for item in target[1:]]", expression[slice_range(2, nothing)], scope)
+                    # py-assign: scope[name] = function
+                    vary _tmp_assign := function
+                    yield function
+                }
+                if ((not isinstance(target, _Symbol)) or (len(expression) != 3)) {
+                    # py-stmt: raise MultiSyntaxError('invalid define form')
+                }
+                # py-assign: scope[target.value] = evaluate(expression[2], scope)
+                vary _tmp_assign := evaluate(expression[2], scope)
+                yield scope[target["value"]]
+            }
+            if (operation == "lambda") {
+                if ((len(expression) < 3) or (not isinstance(expression[1], list))) {
+                    # py-stmt: raise MultiSyntaxError('lambda expects a parameter list and body')
+                }
+                if any("(not isinstance(item, _Symbol) for item in expression[1])") {
+                    # py-stmt: raise MultiSyntaxError('lambda parameter names must be symbols')
+                }
+                yield _LispFunction("[item.value for item in expression[1]]", expression[slice_range(2, nothing)], scope)
+            }
+            if (operation == "let") {
+                if ((len(expression) < 3) or (not isinstance(expression[1], list))) {
+                    # py-stmt: raise MultiSyntaxError('let expects bindings and a body')
+                }
+                make local := dict(scope)
+                each pair in expression[1] {
+                    if ((not isinstance(pair, list)) or (len(pair) != 2) or (not isinstance(pair[0], _Symbol))) {
+                        # py-stmt: raise MultiSyntaxError('invalid let binding')
+                    }
+                    # py-assign: local[pair[0].value] = evaluate(pair[1], local)
+                    vary _tmp_assign := evaluate(pair[1], local)
+                }
+                vary result := nothing
+                each item in expression[slice_range(2, nothing)] {
+                    vary result := evaluate(item, local)
+                }
+                yield result
+            }
+        }
+        vary function := evaluate(head, scope)
+        make arguments := "[evaluate(item, scope) for item in expression[1:]]"
+        yield invoke(function, arguments)
+    }
+
+    make parsed := _read_lisp(source)
+    vary result := nothing
+    each expression in parsed {
+        change result := evaluate(expression, environment)
+    }
+    yield result
+}
+
+craft _fold(function, initial, items) {
+    vary value := initial
+    each item in items {
+        change value := function(value, item)
+    }
+    yield value
+}
+
+craft _run_forth(source, output, budget) {
+    make tokens := re["findall"]("\"(?:\\\\.|[^\"\\\\])*\"|[^\\s]+", re["sub"]("\\\\[^\\n]*", "", source))
+    make words := {}
+    make data := []
+    make returns := []
+    make index := 0
+    make recursion := 0
+    craft pop() {
+        if (not data) {
+            # py-stmt: raise MultiSyntaxError('Forth data stack underflow')
+        }
+        yield data["pop"]()
+    }
+
+    craft need(count) {
+        if (len(data) < count) {
+            # py-stmt: raise MultiSyntaxError(f'Forth word needs {count} stack item(s)')
+        }
+    }
+
+    craft execute(sequence) {
+        # py-stmt: nonlocal recursion
+        vary position := 0
+        while (position < len(sequence)) {
+            make _ := budget["tick"]()
+            make token := sequence[position]
+            change position := (position + 1)
+            if (token == ":") {
+                if (position >= len(sequence)) {
+                    # py-stmt: raise MultiSyntaxError("missing Forth word name after ':'")
+                }
+                vary name := sequence[position]["casefold"]()
+                change position := (position + 1)
+                # py-try
+                make finish := sequence["index"](";", position)
+                # py-except ValueError
+                # py-stmt: raise MultiSyntaxError(f"Forth definition {name!r} is missing ';'") from error
+                # py-assign: words[name] = sequence[position:finish]
+                vary _tmp_assign := sequence[slice_range(position, finish)]
+                change position := (finish + 1)
+                continue
+            }
+            if token["startswith"]("\"") {
+                # py-try
+                make _ := data["append"](json["loads"](token))
+                # py-except json.JSONDecodeError
+                # py-stmt: raise MultiSyntaxError('invalid Forth string literal') from error
+            } else {
+                if re["fullmatch"]("-?(?:\\d+\\.\\d+|\\d+)", token) {
+                    make _ := data["append"](pick(("." in token), float(token), int(token)))
+                } else {
+                    vary name := token["casefold"]()
+                    if (name in words) {
+                        change recursion := (recursion + 1)
+                        if (recursion > 128) {
+                            # py-stmt: raise MultiSyntaxError('Forth word recursion limit exceeded')
+                        }
+                        # py-try
+                        make _ := execute(words[name])
+                        # py-finally
+                        change recursion := (recursion - 1)
+                    } else {
+                        if (name == "dup") {
+                            make _ := need(1)
+                            make _ := data["append"](data[(-1)])
+                        } else {
+                            if (name == "drop") {
+                                make _ := need(1)
+                                make _ := pop()
+                            } else {
+                                if (name == "swap") {
+                                    make _ := need(2)
+                                    # py-assign: data[-1], data[-2] = (data[-2], data[-1])
+                                    vary _tmp_assign := [data[(-2)], data[(-1)]]
+                                } else {
+                                    if (name == "over") {
+                                        make _ := need(2)
+                                        make _ := data["append"](data[(-2)])
+                                    } else {
+                                        if (name == "rot") {
+                                            make _ := need(3)
+                                            # py-assign: data[-3:] = [data[-2], data[-1], data[-3]]
+                                            vary _tmp_assign := [data[(-2)], data[(-1)], data[(-3)]]
+                                        } else {
+                                            if (name == "nip") {
+                                                make _ := need(2)
+                                                make _ := data["pop"]((-2))
+                                            } else {
+                                                if (name == "tuck") {
+                                                    make _ := need(2)
+                                                    # py-assign: data[-2:] = [data[-1], data[-2], data[-1]]
+                                                    vary _tmp_assign := [data[(-1)], data[(-2)], data[(-1)]]
+                                                } else {
+                                                    if (name == "2dup") {
+                                                        make _ := need(2)
+                                                        make _ := data["extend"](data[slice_range((-2), nothing)])
+                                                    } else {
+                                                        if (name == "2drop") {
+                                                            make _ := need(2)
+                                                            # py-stmt: del data[-2:]
+                                                        } else {
+                                                            if (name in ["+", "-", "*", "/", "mod", "=", "<", ">", "and", "or", "xor"]) {
+                                                                make _ := need(2)
+                                                                # py-assign: right, left = (pop(), pop())
+                                                                vary _tmp_assign := [pop(), pop()]
+                                                                make right := _tmp_assign[0]
+                                                                make left := _tmp_assign[1]
+                                                                make operations := {"+": operator["add"], "-": operator["sub"], "*": operator["mul"], "/": operator["truediv"], "mod": operator["mod"], "=": operator["eq"], "<": operator["lt"], ">": operator["gt"], "and": "lambda a, b: bool(a) and bool(b)", "or": "lambda a, b: bool(a) or bool(b)", "xor": operator["xor"]}
+                                                                make _ := data["append"](operations[name](left, right))
+                                                            } else {
+                                                                if (name == "negate") {
+                                                                    make _ := need(1)
+                                                                    make _ := data["append"]((-pop()))
+                                                                } else {
+                                                                    if (name == "abs") {
+                                                                        make _ := need(1)
+                                                                        make _ := data["append"](abs(pop()))
+                                                                    } else {
+                                                                        if (name == "1+") {
+                                                                            make _ := need(1)
+                                                                            make _ := data["append"]((pop() + 1))
+                                                                        } else {
+                                                                            if (name == "1-") {
+                                                                                make _ := need(1)
+                                                                                make _ := data["append"]((pop() - 1))
+                                                                            } else {
+                                                                                if (name == "emit") {
+                                                                                    make _ := need(1)
+                                                                                    make _ := output(chr(bin_op("BitAnd", int(pop()), 255)))
+                                                                                } else {
+                                                                                    if (name == ".") {
+                                                                                        make _ := need(1)
+                                                                                        make _ := output((_text(pop()) + " "))
+                                                                                    } else {
+                                                                                        if (name == ".s") {
+                                                                                            make _ := output((("<" + " "["join"]("(_text(item) for item in data)")) + ">"))
+                                                                                        } else {
+                                                                                            if (name == "cr") {
+                                                                                                make _ := output("")
+                                                                                            } else {
+                                                                                                if (name == ">r") {
+                                                                                                    make _ := need(1)
+                                                                                                    make _ := returns["append"](pop())
+                                                                                                } else {
+                                                                                                    if (name == "r>") {
+                                                                                                        if (not returns) {
+                                                                                                            # py-stmt: raise MultiSyntaxError('Forth return stack underflow')
+                                                                                                        }
+                                                                                                        make _ := data["append"](returns["pop"]())
+                                                                                                    } else {
+                                                                                                        if (name == "r@") {
+                                                                                                            if (not returns) {
+                                                                                                                # py-stmt: raise MultiSyntaxError('Forth return stack underflow')
+                                                                                                            }
+                                                                                                            make _ := data["append"](returns[(-1)])
+                                                                                                        } else {
+                                                                                                            if (name == "depth") {
+                                                                                                                make _ := data["append"](len(data))
+                                                                                                            } else {
+                                                                                                                if (name == "clear") {
+                                                                                                                    make _ := data["clear"]()
+                                                                                                                } else {
+                                                                                                                    # py-stmt: raise MultiSyntaxError(f'unknown Forth word {token!r}')
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (len(data) > MAX_COLLECTION_ITEMS) {
+                # py-stmt: raise MultiSyntaxError('Forth data stack limit exceeded')
+            }
+        }
+    }
+
+    make _ := execute(tokens)
+    yield data
+}
+
+craft analyze_brainfuck(source) {
+    make commands := "[(index, char) for index, char in enumerate(source) if char in '><+-.,[]']"
+    make pairs := {}
+    make stack := []
+    each _item in enumerate(commands) {
+        if (command == "[") {
+            make _ := stack["append"](position)
+        } else {
+            if (command == "]") {
+                if (not stack) {
+                    # py-stmt: raise MultiSyntaxError(f"unmatched ']' at source offset {source_index}")
+                }
+                make opening := stack["pop"]()
+                # py-assign: pairs[opening] = position
+                vary _tmp_assign := position
+                # py-assign: pairs[position] = opening
+                vary _tmp_assign := opening
+            }
+        }
+    }
+    if stack {
+        make offset := commands[stack[(-1)]][0]
+        # py-stmt: raise MultiSyntaxError(f"unmatched '[' at source offset {offset}")
+    }
+    make pointer_prefix := [0]
+    each _item in commands {
+        make delta := pick((command == ">"), 1, pick((command == "<"), (-1), 0))
+        make _ := pointer_prefix["append"]((pointer_prefix[(-1)] + delta))
+    }
+    make warnings := []
+    each _item in enumerate(commands) {
+        if (command != "[") {
+            continue
+        }
+        make closing := pairs[opening]
+        make displacement := (pointer_prefix[closing] - pointer_prefix[(opening + 1)])
+        if displacement {
+            make _ := warnings["append"]({"code": "BF-W001", "opening_offset": commands[opening][0], "closing_offset": commands[closing][0], "textual_pointer_delta": displacement, "message": "loop body has a non-zero textual pointer displacement; verify the loop's pointer invariant"})
+        }
+    }
+    yield {"schema": "reaper.brainfuck-analysis.v1", "command_count": len(commands), "loop_count": sum("(1 for _source_index, command in commands if command == '[')"), "loop_pairs": (len(pairs) // 2), "pointer_balance_warnings": warnings, "validated": true}
+}
+
+craft _run_brainfuck(source, output, budget, input_text, tape_size, cell_bits, eof_mode) {
+    if (not ((1 <= tape_size) and (tape_size <= 1000000))) {
+        # py-stmt: raise MultiSyntaxError('Brainfuck tape size must be 1..1000000')
+    }
+    if (not (cell_bits in [8, 16, 32])) {
+        # py-stmt: raise MultiSyntaxError('Brainfuck cell width must be 8, 16 or 32 bits')
+    }
+    if (not (eof_mode in ["zero", "keep", "max"])) {
+        # py-stmt: raise MultiSyntaxError('Brainfuck EOF mode must be zero, keep or max')
+    }
+    make analysis := analyze_brainfuck(source)
+    make commands := "[char for char in source if char in '><+-.,[]']"
+    make jump := {}
+    make stack := []
+    each _item in enumerate(commands) {
+        if (command == "[") {
+            make _ := stack["append"](index)
+        } else {
+            if (command == "]") {
+                make opening := stack["pop"]()
+                # py-assign: jump[opening] = index
+                vary _tmp_assign := index
+                # py-assign: jump[index] = opening
+                vary _tmp_assign := opening
+            }
+        }
+    }
+    make tape := ([0] * tape_size)
+    vary pointer := 0
+    vary instruction := 0
+    if (len(input_text) > MAX_SOURCE_CHARS) {
+        # py-stmt: raise MultiSyntaxError('input text exceeds the 1,000,000-character limit')
+    }
+    make input_bytes := input_text["encode"]("utf-8")
+    vary input_pointer := 0
+    make output_bytes := bytearray()
+    make mask := (bin_op("LShift", 1, cell_bits) - 1)
+    while (instruction < len(commands)) {
+        make _ := budget["tick"]()
+        make command := commands[instruction]
+        if (command == ">") {
+            change pointer := (pointer + 1)
+            if (pointer >= tape_size) {
+                # py-stmt: raise MultiSyntaxError('Brainfuck pointer moved beyond the right edge of the tape')
+            }
+        } else {
+            if (command == "<") {
+                change pointer := (pointer - 1)
+                if (pointer < 0) {
+                    # py-stmt: raise MultiSyntaxError('Brainfuck pointer moved left of tape cell zero')
+                }
+            } else {
+                if (command == "+") {
+                    # py-assign: tape[pointer] = tape[pointer] + 1 & mask
+                    vary _tmp_assign := bin_op("BitAnd", (tape[pointer] + 1), mask)
+                } else {
+                    if (command == "-") {
+                        # py-assign: tape[pointer] = tape[pointer] - 1 & mask
+                        vary _tmp_assign := bin_op("BitAnd", (tape[pointer] - 1), mask)
+                    } else {
+                        if (command == ".") {
+                            make _ := output_bytes["append"](bin_op("BitAnd", tape[pointer], 255))
+                        } else {
+                            if (command == ",") {
+                                if (input_pointer < len(input_bytes)) {
+                                    # py-assign: tape[pointer] = input_bytes[input_pointer] & mask
+                                    vary _tmp_assign := bin_op("BitAnd", input_bytes[input_pointer], mask)
+                                    change input_pointer := (input_pointer + 1)
+                                } else {
+                                    if (eof_mode == "zero") {
+                                        # py-assign: tape[pointer] = 0
+                                        vary _tmp_assign := 0
+                                    } else {
+                                        if (eof_mode == "max") {
+                                            # py-assign: tape[pointer] = mask
+                                            vary _tmp_assign := mask
+                                        }
+                                    }
+                                }
+                            } else {
+                                if ((command == "[") and (tape[pointer] == 0)) {
+                                    change instruction := jump[instruction]
+                                } else {
+                                    if ((command == "]") and (tape[pointer] != 0)) {
+                                        change instruction := jump[instruction]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        change instruction := (instruction + 1)
+    }
+    make decoded := output_bytes["decode"]("utf-8", "replace")
+    if decoded {
+        make _ := output(decoded)
+    }
+    yield {"pointer": pointer, "nonzero_cells": sum("(value != 0 for value in tape)"), "output_bytes": list(output_bytes), "analysis": analysis}
+}
+
+craft _run_befunge(source, output, budget, input_text) {
+    make rows := (source["splitlines"]() or [""])
+    if ((len(rows) > 25) or any("(len(row) > 80 for row in rows)")) {
+        # py-stmt: raise MultiSyntaxError('Befunge-93 playfield is limited to 80 columns by 25 rows')
+    }
+    make grid := "[[' ' for _ in range(80)] for _ in range(25)]"
+    each _item in enumerate(rows) {
+        each _item in enumerate(row) {
+            # py-assign: grid[y][x] = char
+            vary _tmp_assign := char
+        }
+    }
+    make stack := []
+    # py-assign: x = y = 0
+    vary _tmp_assign := 0
+    make x := _tmp_assign
+    make y := _tmp_assign
+    # py-assign: dx, dy = (1, 0)
+    change _tmp_assign := [1, 0]
+    make dx := _tmp_assign[0]
+    make dy := _tmp_assign[1]
+    vary string_mode := false
+    vary halted := false
+    make outputs := []
+    vary deterministic_turn := 0
+    make input_tokens := iter(input_text["split"]())
+    make input_bytes := iter(input_text["encode"]("utf-8"))
+    craft pop() {
+        yield pick(stack, stack["pop"](), 0)
+    }
+
+    craft push(value) {
+        make _ := stack["append"](int(value))
+        if (len(stack) > MAX_COLLECTION_ITEMS) {
+            # py-stmt: raise MultiSyntaxError('Befunge stack limit exceeded')
+        }
+    }
+
+    while (not halted) {
+        make _ := budget["tick"]()
+        make command := grid[y][x]
+        vary advance := true
+        if (string_mode and (command != "\"")) {
+            make _ := push(ord(command))
+        } else {
+            if command["isdigit"]() {
+                make _ := push(int(command))
+            } else {
+                if (command == "\"") {
+                    change string_mode := (not string_mode)
+                } else {
+                    if (command == "+") {
+                        # py-assign: right, left = (pop(), pop())
+                        change _tmp_assign := [pop(), pop()]
+                        make right := _tmp_assign[0]
+                        make left := _tmp_assign[1]
+                        make _ := push((left + right))
+                    } else {
+                        if (command == "-") {
+                            # py-assign: right, left = (pop(), pop())
+                            change _tmp_assign := [pop(), pop()]
+                            make right := _tmp_assign[0]
+                            make left := _tmp_assign[1]
+                            make _ := push((left - right))
+                        } else {
+                            if (command == "*") {
+                                # py-assign: right, left = (pop(), pop())
+                                change _tmp_assign := [pop(), pop()]
+                                make right := _tmp_assign[0]
+                                make left := _tmp_assign[1]
+                                make _ := push((left * right))
+                            } else {
+                                if (command == "/") {
+                                    # py-assign: right, left = (pop(), pop())
+                                    change _tmp_assign := [pop(), pop()]
+                                    make right := _tmp_assign[0]
+                                    make left := _tmp_assign[1]
+                                    make _ := push(pick((right == 0), 0, int((left / right))))
+                                } else {
+                                    if (command == "%") {
+                                        # py-assign: right, left = (pop(), pop())
+                                        change _tmp_assign := [pop(), pop()]
+                                        make right := _tmp_assign[0]
+                                        make left := _tmp_assign[1]
+                                        make _ := push(pick((right == 0), 0, (left % right)))
+                                    } else {
+                                        if (command == "!") {
+                                            make _ := push(pick(pop(), 0, 1))
+                                        } else {
+                                            if (command == "`") {
+                                                # py-assign: right, left = (pop(), pop())
+                                                change _tmp_assign := [pop(), pop()]
+                                                make right := _tmp_assign[0]
+                                                make left := _tmp_assign[1]
+                                                make _ := push(pick((left > right), 1, 0))
+                                            } else {
+                                                if (command == ">") {
+                                                    # py-assign: dx, dy = (1, 0)
+                                                    change _tmp_assign := [1, 0]
+                                                    change dx := _tmp_assign[0]
+                                                    change dy := _tmp_assign[1]
+                                                } else {
+                                                    if (command == "<") {
+                                                        # py-assign: dx, dy = (-1, 0)
+                                                        change _tmp_assign := [(-1), 0]
+                                                        change dx := _tmp_assign[0]
+                                                        change dy := _tmp_assign[1]
+                                                    } else {
+                                                        if (command == "^") {
+                                                            # py-assign: dx, dy = (0, -1)
+                                                            change _tmp_assign := [0, (-1)]
+                                                            change dx := _tmp_assign[0]
+                                                            change dy := _tmp_assign[1]
+                                                        } else {
+                                                            if (command == "v") {
+                                                                # py-assign: dx, dy = (0, 1)
+                                                                change _tmp_assign := [0, 1]
+                                                                change dx := _tmp_assign[0]
+                                                                change dy := _tmp_assign[1]
+                                                            } else {
+                                                                if (command == "?") {
+                                                                    make directions := [[1, 0], [0, 1], [(-1), 0], [0, (-1)]]
+                                                                    # py-assign: dx, dy = directions[deterministic_turn % 4]
+                                                                    change _tmp_assign := directions[(deterministic_turn % 4)]
+                                                                    change dx := _tmp_assign[0]
+                                                                    change dy := _tmp_assign[1]
+                                                                    change deterministic_turn := (deterministic_turn + 1)
+                                                                } else {
+                                                                    if (command == "_") {
+                                                                        # py-assign: dx, dy = (1, 0) if pop() == 0 else (-1, 0)
+                                                                        change _tmp_assign := pick((pop() == 0), [1, 0], [(-1), 0])
+                                                                        change dx := _tmp_assign[0]
+                                                                        change dy := _tmp_assign[1]
+                                                                    } else {
+                                                                        if (command == "|") {
+                                                                            # py-assign: dx, dy = (0, 1) if pop() == 0 else (0, -1)
+                                                                            change _tmp_assign := pick((pop() == 0), [0, 1], [0, (-1)])
+                                                                            change dx := _tmp_assign[0]
+                                                                            change dy := _tmp_assign[1]
+                                                                        } else {
+                                                                            if (command == ":") {
+                                                                                make value := pop()
+                                                                                make _ := push(value)
+                                                                                make _ := push(value)
+                                                                            } else {
+                                                                                if (command == "\\") {
+                                                                                    # py-assign: right, left = (pop(), pop())
+                                                                                    change _tmp_assign := [pop(), pop()]
+                                                                                    make right := _tmp_assign[0]
+                                                                                    make left := _tmp_assign[1]
+                                                                                    make _ := push(right)
+                                                                                    make _ := push(left)
+                                                                                } else {
+                                                                                    if (command == "$") {
+                                                                                        make _ := pop()
+                                                                                    } else {
+                                                                                        if (command == ".") {
+                                                                                            make _ := outputs["append"]((str(pop()) + " "))
+                                                                                        } else {
+                                                                                            if (command == ",") {
+                                                                                                make _ := outputs["append"](chr(bin_op("BitAnd", pop(), 255)))
+                                                                                            } else {
+                                                                                                if (command == "#") {
+                                                                                                    # py-assign: x, y = ((x + dx) % 80, (y + dy) % 25)
+                                                                                                    change _tmp_assign := [((x + dx) % 80), ((y + dy) % 25)]
+                                                                                                    change x := _tmp_assign[0]
+                                                                                                    change y := _tmp_assign[1]
+                                                                                                } else {
+                                                                                                    if (command == "p") {
+                                                                                                        # py-assign: row, column, value = (pop(), pop(), pop())
+                                                                                                        change _tmp_assign := [pop(), pop(), pop()]
+                                                                                                        make row := _tmp_assign[0]
+                                                                                                        make column := _tmp_assign[1]
+                                                                                                        make value := _tmp_assign[2]
+                                                                                                        if ((not ((0 <= column) and (column < 80))) or (not ((0 <= row) and (row < 25)))) {
+                                                                                                            # py-stmt: raise MultiSyntaxError("Befunge 'p' target is outside the playfield")
+                                                                                                        }
+                                                                                                        # py-assign: grid[row][column] = chr(value & 255)
+                                                                                                        change _tmp_assign := chr(bin_op("BitAnd", value, 255))
+                                                                                                    } else {
+                                                                                                        if (command == "g") {
+                                                                                                            # py-assign: row, column = (pop(), pop())
+                                                                                                            change _tmp_assign := [pop(), pop()]
+                                                                                                            make row := _tmp_assign[0]
+                                                                                                            make column := _tmp_assign[1]
+                                                                                                            if ((not ((0 <= column) and (column < 80))) or (not ((0 <= row) and (row < 25)))) {
+                                                                                                                # py-stmt: raise MultiSyntaxError("Befunge 'g' target is outside the playfield")
+                                                                                                            }
+                                                                                                            make _ := push(ord(grid[row][column]))
+                                                                                                        } else {
+                                                                                                            if (command == "&") {
+                                                                                                                # py-try
+                                                                                                                make _ := push(int(next(input_tokens)))
+                                                                                                                # py-except StopIteration
+                                                                                                                make _ := push(0)
+                                                                                                                # py-except ValueError
+                                                                                                                # py-stmt: raise MultiSyntaxError("Befunge '&' input must be an integer") from error
+                                                                                                            } else {
+                                                                                                                if (command == "~") {
+                                                                                                                    # py-try
+                                                                                                                    make _ := push(next(input_bytes))
+                                                                                                                    # py-except StopIteration
+                                                                                                                    make _ := push(0)
+                                                                                                                } else {
+                                                                                                                    if (command == "@") {
+                                                                                                                        change halted := true
+                                                                                                                        vary advance := false
+                                                                                                                    } else {
+                                                                                                                        if (command in [" ", "\n", "\r", "\t"]) {
+                                                                                                                            # pass
+                                                                                                                        } else {
+                                                                                                                            # py-stmt: raise MultiSyntaxError(f'unsupported Befunge-93 instruction {command!r} at ({x},{y})')
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if advance {
+            # py-assign: x, y = ((x + dx) % 80, (y + dy) % 25)
+            change _tmp_assign := [((x + dx) % 80), ((y + dy) % 25)]
+            change x := _tmp_assign[0]
+            change y := _tmp_assign[1]
+        }
+    }
+    make rendered := ""["join"](outputs)
+    if rendered {
+        make _ := output(rendered)
+    }
+    yield {"x": x, "y": y, "stack": stack, "output": rendered, "halted": halted}
+}
+
+craft run_source(syntax, source) {
+    if ((not isinstance(source, str)) or (len(source) > MAX_SOURCE_CHARS)) {
+        # py-stmt: raise MultiSyntaxError('source must be text no longer than 1,000,000 characters')
+    }
+    make selected := normalize_syntax(syntax)
+    if ((not isinstance(input_text, str)) or (len(input_text) > MAX_SOURCE_CHARS)) {
+        # py-stmt: raise MultiSyntaxError('input text must be text no longer than 1,000,000 characters')
+    }
+    make budget := (_budget or _Budget(max_steps))
+    make lines := []
+    craft emit_line(value) {
+        make _ := lines["append"](value)
+        if (output != nothing) {
+            make _ := output(value)
+        }
+    }
+
+    make emit_py := emit_line
+    # py-try
+    if (selected == "reaper") {
+        # py-import: from .runtime import Interpreter
+        make remaining_steps := (budget["limit"] - budget["steps"])
+        if (remaining_steps < 1) {
+            # py-stmt: raise MultiSyntaxError(f'execution step limit ({budget.limit}) exceeded')
+        }
+        make runtime := Interpreter(emit_py, remaining_steps)
+        make _ := runtime["run"](source, filename)
+        make _ := budget["tick"](runtime["steps"])
+        vary result := nothing
+    } else {
+        if (selected == "python") {
+            make engine := _PythonSubset(source, filename, emit_py, budget)
+            vary result := engine["run"]()
+        } else {
+            if (selected == "pipeline") {
+                vary result := _run_pipeline(source, emit_py, budget)
+            } else {
+                if (selected == "lisp") {
+                    vary result := _run_lisp(source, emit_py, budget)
+                } else {
+                    if (selected == "forth") {
+                        vary result := _run_forth(source, emit_py, budget)
+                    } else {
+                        if (selected == "brainfuck") {
+                            vary result := _run_brainfuck(source, emit_py, budget, input_text, tape_size, cell_bits, eof_mode)
+                        } else {
+                            if (selected == "befunge93") {
+                                vary result := _run_befunge(source, emit_py, budget, input_text)
+                            } else {
+                                # py-stmt: raise MultiSyntaxError(f'syntax frontend {selected!r} is not available')
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    # py-except MultiSyntaxError
+    # py-stmt: raise
+    # py-except Exception
+    # py-import: from .errors import ReaperError
+    make expected := [ReaperError, ArithmeticError, TypeError, ValueError, IndexError, KeyError, NameError, RecursionError]
+    if isinstance(error, expected) {
+        # py-stmt: raise MultiSyntaxError(f'{selected} execution failed: {type(error).__name__}: {error}') from error
+    }
+    # py-stmt: raise
+    yield {"schema": "reaper.multi-syntax-result.v1", "syntax": selected, "filename": filename, "output": lines, "result": result, "steps": budget["steps"], "execution_performed": true}
+}
+
+craft parse_polyglot(source) {
+    if (len(source) > MAX_SOURCE_CHARS) {
+        # py-stmt: raise MultiSyntaxError('polyglot source exceeds the 1,000,000-character limit')
+    }
+    make blocks := []
+    vary current_syntax := nothing
+    vary current_lines := []
+    each _item in enumerate(source["splitlines"](), 1) {
+        make match_py := POLYGLOT_HEADER["match"](line)
+        if match_py {
+            if (current_syntax != nothing) {
+                make _ := blocks["append"]([current_syntax, "\n"["join"](current_lines)])
+            }
+            change current_syntax := normalize_syntax(match_py["group"](1))
+            change current_lines := []
+        } else {
+            if (current_syntax == nothing) {
+                if line["strip"]() {
+                    # py-stmt: raise MultiSyntaxError(f"polyglot file must start with '%% syntax' (line {line_number})")
+                }
+            } else {
+                make _ := current_lines["append"](line)
+            }
+        }
+    }
+    if (current_syntax != nothing) {
+        make _ := blocks["append"]([current_syntax, "\n"["join"](current_lines)])
+    }
+    if (not blocks) {
+        # py-stmt: raise MultiSyntaxError('polyglot file contains no syntax blocks')
+    }
+    if (len(blocks) > MAX_POLYGLOT_BLOCKS) {
+        # py-stmt: raise MultiSyntaxError(f'polyglot file exceeds {MAX_POLYGLOT_BLOCKS} syntax blocks')
+    }
+    yield blocks
+}
+
+craft run_polyglot(source) {
+    make budget := _Budget(max_steps)
+    make blocks := parse_polyglot(source)
+    make emitted := []
+    make results := []
+    make emit_py := (output or emitted["append"])
+    each _item in enumerate(blocks) {
+        make result := run_source(syntax, body, text(filename) ++ "#" ++ text((index + 1)) ++ ":" ++ text(syntax), input_text, max_steps, emit_py, budget)
+        make _ := results["append"]({"index": index, "syntax": syntax, "steps": result["steps"], "output": result["output"], "result": result["result"]})
+    }
+    yield {"schema": "reaper.polyglot-program.v1", "filename": filename, "block_count": len(results), "blocks": results, "output": emitted, "steps": budget["steps"], "execution_performed": true, "execution_order": "source", "state_isolation": "each block has its own language state; output is shared in source order"}
+}
+
+craft _validate_python_tree(tree) {
+    make allowed := [ast["Module"], ast["Expr"], ast["Constant"], ast["Name"], ast["Load"], ast["Store"], ast["List"], ast["Tuple"], ast["Set"], ast["Dict"], ast["BinOp"], ast["UnaryOp"], ast["BoolOp"], ast["Compare"], ast["IfExp"], ast["Subscript"], ast["Slice"], ast["Call"], ast["keyword"], ast["Lambda"], ast["JoinedStr"], ast["FormattedValue"], ast["Assign"], ast["AnnAssign"], ast["AugAssign"], ast["FunctionDef"], ast["arguments"], ast["arg"], ast["Return"], ast["If"], ast["While"], ast["For"], ast["Match"], ast["match_case"], ast["MatchAs"], ast["MatchValue"], ast["MatchSingleton"], ast["MatchSequence"], ast["MatchOr"], ast["Break"], ast["Continue"], ast["Pass"], ast["Assert"], ast["Add"], ast["Sub"], ast["Mult"], ast["Div"], ast["FloorDiv"], ast["Mod"], ast["Pow"], ast["UAdd"], ast["USub"], ast["Not"], ast["And"], ast["Or"], ast["Eq"], ast["NotEq"], ast["Lt"], ast["LtE"], ast["Gt"], ast["GtE"], ast["In"], ast["NotIn"], ast["Is"], ast["IsNot"]]
+    each node in ast["walk"](tree) {
+        if (not (type(node) in allowed)) {
+            # py-stmt: raise MultiSyntaxError(f'Python subset does not support {type(node).__name__}')
+        }
+        if (isinstance(node, ast["FunctionDef"]) and node["decorator_list"]) {
+            # py-stmt: raise MultiSyntaxError('decorators are not enabled in the safe Python subset')
+        }
+        if isinstance(node, ast["arg"]) {
+            if (node["annotation"] != nothing) {
+                make annotation := node["annotation"]
+                if (not ((isinstance(annotation, ast["Name"]) and (annotation["id"] in _PythonSubset["_annotations"])) or (isinstance(annotation, ast["Constant"]) and (annotation["value"] == "Any")) or (isinstance(annotation, ast["Subscript"]) and isinstance(annotation["value"], ast["Name"]) and (annotation["value"]["id"] in ["list", "tuple", "dict", "set"])))) {
+                    # py-stmt: raise MultiSyntaxError('unsupported Python boundary type annotation')
+                }
+            }
+        }
+    }
+}
+
+craft validate_source(syntax, source) {
+    # Validate syntax and structure without executing user code.
+    if ((not isinstance(source, str)) or (len(source) > MAX_SOURCE_CHARS)) {
+        # py-stmt: raise MultiSyntaxError('source must be text no longer than 1,000,000 characters')
+    }
+    make selected := normalize_syntax(syntax)
+    vary analysis := {}
+    if (selected == "reaper") {
+        # py-import: from .errors import ReaperError
+        # py-import: from .parser import parse
+        # py-try
+        make _ := parse(source, filename)
+        # py-except ReaperError
+        # py-stmt: raise MultiSyntaxError(str(error)) from error
+    } else {
+        if (selected == "python") {
+            # py-try
+            vary tree := ast["parse"](source, filename, "exec")
+            # py-except SyntaxError
+            # py-stmt: raise MultiSyntaxError(f'{filename}:{error.lineno}:{error.offset}: {error.msg}') from error
+            # py-except RecursionError
+            # py-stmt: raise MultiSyntaxError('Python syntax nesting limit exceeded') from error
+            make _ := _validate_python_tree(tree)
+        } else {
+            if (selected == "pipeline") {
+                make stages := _split_pipeline(source)
+                each _item in enumerate(stages) {
+                    # py-try
+                    vary tree := ast["parse"](stage, "eval")
+                    # py-except SyntaxError
+                    # py-stmt: raise MultiSyntaxError(f'invalid pipeline stage {index + 1}: {error.msg}') from error
+                    make _ := _validate_python_tree(ast["Module"]([ast["Expr"](tree["body"])], []))
+                    if ((index > 0) and (not isinstance(tree["body"], [ast["Name"], ast["Call"]]))) {
+                        # py-stmt: raise MultiSyntaxError('pipeline stages must be function names or function calls')
+                    }
+                }
+            } else {
+                if (selected == "lisp") {
+                    make _ := _read_lisp(source)
+                } else {
+                    if (selected == "forth") {
+                        make tokens := re["findall"]("\"(?:\\\\.|[^\"\\\\])*\"|[^\\s]+", re["sub"]("\\\\[^\\n]*", "", source))
+                        vary definition_open := false
+                        each token in tokens {
+                            if (token == ":") {
+                                if definition_open {
+                                    # py-stmt: raise MultiSyntaxError("nested Forth ':' definition")
+                                }
+                                vary definition_open := true
+                            } else {
+                                if (token == ";") {
+                                    if (not definition_open) {
+                                        # py-stmt: raise MultiSyntaxError("Forth ';' has no matching ':'")
+                                    }
+                                    vary definition_open := false
+                                }
+                            }
+                        }
+                        if definition_open {
+                            # py-stmt: raise MultiSyntaxError("Forth definition is missing ';'")
+                        }
+                    } else {
+                        if (selected == "brainfuck") {
+                            change analysis := analyze_brainfuck(source)
+                        } else {
+                            if (selected == "befunge93") {
+                                make rows := (source["splitlines"]() or [""])
+                                if ((len(rows) > 25) or any("(len(row) > 80 for row in rows)")) {
+                                    # py-stmt: raise MultiSyntaxError('Befunge-93 playfield is limited to 80 columns by 25 rows')
+                                }
+                                make supported := set("0123456789+-*/%!`><^v?_|\"\\:$.,#pg&~@ ")
+                                each _item in enumerate(rows) {
+                                    each _item in enumerate(row) {
+                                        if (not (character in supported)) {
+                                            # py-stmt: raise MultiSyntaxError(f'unsupported Befunge-93 instruction {character!r} at ({column},{row_index})')
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield {"schema": "reaper.syntax-validation.v1", "syntax": selected, "filename": filename, "source_sha256": hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"](), "valid": true, "analysis": analysis, "execution_performed": false}
+}
+
+craft validate_polyglot(source) {
+    make blocks := parse_polyglot(source)
+    make reports := "[validate_source(syntax, body, filename=f'{filename}#{index + 1}:{syntax}') for index, (syntax, body) in enumerate(blocks)]"
+    yield {"schema": "reaper.polyglot-validation.v1", "filename": filename, "source_sha256": hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"](), "valid": true, "block_count": len(reports), "blocks": reports, "execution_performed": false}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper-multisyntax", "Run Reaper and registered alternative syntax frontends.")
+    make _ := parser["add_argument"]("source", "?", Path)
+    make _ := parser["add_argument"]("--syntax", "auto", "reaper, python, pipeline, lisp, forth, brainfuck or befunge93")
+    make _ := parser["add_argument"]("--polyglot", "store_true", "execute or validate %% syntax blocks in source order")
+    make _ := parser["add_argument"]("--check", "store_true", "validate syntax without executing the program")
+    make _ := parser["add_argument"]("--list", "store_true", "list registered syntax frontends")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make _ := parser["add_argument"]("--steps", int, 1000000)
+    make _ := parser["add_argument"]("--input", "", "text input for Brainfuck/Befunge programs")
+    make _ := parser["add_argument"]("--tape-size", int, 30000)
+    make _ := parser["add_argument"]("--cell-bits", int, [8, 16, 32], 8)
+    make _ := parser["add_argument"]("--eof", ["zero", "keep", "max"], "zero")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if args["list"] {
+        if (args["source"] or args["polyglot"] or args["check"]) {
+            make _ := parser["error"]("--list cannot be combined with a source, --polyglot or --check")
+        }
+        vary result := {"schema": "reaper.syntax-registry.v1", "syntaxes": list_syntaxes()}
+    } else {
+        if (args["source"] == nothing) {
+            make _ := parser["error"]("source is required unless --list is used")
+        }
+        if (args["steps"] < 1) {
+            make _ := parser["error"]("--steps must be positive")
+        }
+        vary source := args["source"]["read_text"]("utf-8")
+        if args["check"] {
+            vary result := pick(args["polyglot"], validate_polyglot(source, str(args["source"])), validate_source(detect_syntax(args["source"], args["syntax"], source), re["sub"]("^\\s*#!syntax\\s+[a-z0-9_-]+\\s*(?:\\n|$)", "", source, 1, re["I"]), str(args["source"])))
+        } else {
+            if args["polyglot"] {
+                vary result := run_polyglot(source, str(args["source"]), args["input"], args["steps"])
+            } else {
+                make syntax := detect_syntax(args["source"], args["syntax"], source)
+                make marker := re["match"]("\\s*#!syntax\\s+[a-z0-9_-]+\\s*(?:\\n|$)", source, re["I"])
+                if marker {
+                    vary source := source[slice_range(marker["end"](), nothing)]
+                }
+                vary result := run_source(syntax, source, str(args["source"]), args["input"], args["steps"], args["tape_size"], args["cell_bits"], args["eof"])
+            }
+        }
+    }
+    if args["json"] {
+        emit json["dumps"](result, false, 2, str)
+    } else {
+        if args["list"] {
+            each item in result["syntaxes"] {
+                emit text(item["name"]) ++ " " ++ text(item["paradigm"]) ++ " " ++ text(item["status"])
+            }
+        } else {
+            if args["check"] {
+                emit "Reaper syntax check: " ++ text(result["get"]("block_count", 1)) ++ " block(s) valid"
+            } else {
+                each line in result["get"]("output", []) {
+                    emit line
+                }
+                if args["polyglot"] {
+                    emit "Reaper polyglot: " ++ text(result["block_count"]) ++ " blocks, " ++ text(result["steps"]) ++ " steps"
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except (OSError, UnicodeError, MultiSyntaxError, SyntaxError)
+    emit "reaper-multisyntax: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

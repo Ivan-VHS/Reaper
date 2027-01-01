@@ -1,0 +1,392 @@
+# Converted from Python: integrated/DAK/tools/validate_repository_mesh.py
+# Target language: Reaper (.rpr)
+
+# Validate the owner-preserving repository mesh and compute its A^4 view.
+#
+# The tool reads one local JSON registry and invokes one explicitly supplied
+# local C matrix operator. It does not contact GitHub, scan peer repositories,
+# load peer code, or grant a path any runtime authority.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Sequence
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY_PATH := ((ROOT / "federation") / "ivan-vhs-ecosystem-mesh.v1.json")
+make SCHEMA_ID := "ivan-vhs.repository-mesh.v1"
+make EXPECTED_REPOSITORIES := {"dak": "Ivan-VHS/DAK", "reaper": "Ivan-VHS/Reaper", "pytyliki": "Ivan-VHS/Pytyliki", "oplague": "Ivan-VHS/OPlague", "ventusample": "Ivan-VHS/VentuSample", "kaskad": "Ivan-VHS/Kaskad", "ynifed": "Ivan-VHS/Ynifed", "memento": "Ivan-VHS/MEMENTO"}
+make VALID_MATURITIES := ["implemented-interop", "partial", "policy-adapter-only", "specified-only", "specified-not-runtime-certified", "planned"]
+# class MeshValidationError(ValueError)
+# Raised when the mesh registry violates its versioned contract.
+craft load_registry(path) {
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise MeshValidationError(f'cannot read mesh registry: {exc}') from exc
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise MeshValidationError('mesh registry root must be an object')
+    }
+    yield data
+}
+
+craft validate_registry(data) {
+    make errors := []
+    if (data["get"]("schema") != SCHEMA_ID) {
+        make _ := errors["append"]("unsupported mesh registry schema")
+    }
+    if (data["get"]("version") != "1.0.0") {
+        make _ := errors["append"]("unsupported mesh registry version")
+    }
+    if (data["get"]("authority") != "Ivan-VHS/DAK") {
+        make _ := errors["append"]("DAK must remain the canonical system-level registry owner")
+    }
+    if (data["get"]("topology") != "sparse-directed-mesh") {
+        make _ := errors["append"]("topology must remain sparse and directed")
+    }
+    vary nodes := data["get"]("nodes")
+    if (not isinstance(nodes, list)) {
+        make _ := errors["append"]("nodes must be an array")
+        change nodes := []
+    }
+    make node_map := {}
+    each node in nodes {
+        if (not isinstance(node, dict)) {
+            make _ := errors["append"]("node entries must be objects")
+            continue
+        }
+        make node_id := node["get"]("id")
+        if ((not isinstance(node_id, str)) or (not node_id)) {
+            make _ := errors["append"]("every node needs a non-empty id")
+            continue
+        }
+        if (node_id in node_map) {
+            make _ := errors["append"]("duplicate node id: " ++ text(node_id))
+        }
+        # py-assign: node_map[node_id] = node
+        vary _tmp_assign := node
+    }
+    make actual_repositories := "{key: value.get('repository') for key, value in node_map.items()}"
+    if (actual_repositories != EXPECTED_REPOSITORIES) {
+        make _ := errors["append"]("the eight canonical repository identities changed")
+    }
+    each _item in node_map["items"]() {
+        make local_mesh := node["get"]("local_mesh")
+        if (not isinstance(local_mesh, dict)) {
+            make _ := errors["append"](text(node_id) ++ ": local_mesh must be an object")
+            continue
+        }
+        make domains := local_mesh["get"]("domains")
+        if ((not isinstance(domains, list)) or (not domains) or (not all("(isinstance(item, str) and item.strip() for item in domains)"))) {
+            make _ := errors["append"](text(node_id) ++ ": local_mesh.domains must be non-empty text entries")
+        }
+        if (local_mesh["get"]("horizontal_exchange") != "required-through-owner-defined-contracts") {
+            make _ := errors["append"](text(node_id) ++ ": horizontal exchange must remain owner-defined")
+        }
+        if (not isinstance(local_mesh["get"]("topology_evidence"), str)) {
+            make _ := errors["append"](text(node_id) ++ ": topology evidence must be explicit")
+        }
+    }
+    vary links := data["get"]("links")
+    if (not isinstance(links, list)) {
+        make _ := errors["append"]("links must be an array")
+        change links := []
+    }
+    make link_ids := set()
+    make declared_pairs := set()
+    each link in links {
+        if (not isinstance(link, dict)) {
+            make _ := errors["append"]("link entries must be objects")
+            continue
+        }
+        make link_id := link["get"]("id")
+        if ((not isinstance(link_id, str)) or (not link_id)) {
+            make _ := errors["append"]("each link needs an id")
+        } else {
+            if (link_id in link_ids) {
+                make _ := errors["append"]("duplicate link id: " ++ text(link_id))
+            } else {
+                make _ := link_ids["add"](link_id)
+            }
+        }
+        make source := link["get"]("from")
+        make target := link["get"]("to")
+        if ((not isinstance(source, str)) or (not isinstance(target, str)) or (not (source in node_map)) or (not (target in node_map))) {
+            make _ := errors["append"](text(link_id) ++ ": link endpoint is not a canonical repository")
+        } else {
+            if (source == target) {
+                make _ := errors["append"](text(link_id) ++ ": inter-repository links cannot be self-edges")
+            } else {
+                make _ := declared_pairs["add"]([source, target])
+            }
+        }
+        if ((not isinstance(link["get"]("contract"), str)) or (not link["contract"]["strip"]())) {
+            make _ := errors["append"](text(link_id) ++ ": explicit contract id is required")
+        }
+        if ((not isinstance(link["get"]("transport"), str)) or (not link["transport"]["strip"]())) {
+            make _ := errors["append"](text(link_id) ++ ": explicit transport is required")
+        }
+        make maturity := link["get"]("maturity")
+        if ((not isinstance(maturity, str)) or (not (maturity in VALID_MATURITIES))) {
+            make _ := errors["append"](text(link_id) ++ ": unsupported maturity")
+        }
+        make axis := link["get"]("axis")
+        if ((not isinstance(axis, str)) or (not (axis in ["horizontal", "vertical", "diagonal", "mesh-to-mesh"]))) {
+            make _ := errors["append"](text(link_id) ++ ": unsupported exchange axis")
+        }
+        if ((not isinstance(link["get"]("source_ref"), str)) or (not link["source_ref"]["strip"]())) {
+            make _ := errors["append"](text(link_id) ++ ": source provenance is required")
+        }
+        make effects := link["get"]("effects")
+        if ((not isinstance(effects, list)) or (not effects) or (not all("(isinstance(item, str) and item.strip() for item in effects)"))) {
+            make _ := errors["append"](text(link_id) ++ ": effects must be explicitly declared")
+        }
+    }
+    vary excluded := data["get"]("excluded_links")
+    if (not isinstance(excluded, list)) {
+        make _ := errors["append"]("excluded_links must be an array")
+        change excluded := []
+    }
+    each item in excluded {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("excluded link entries must be objects")
+            continue
+        }
+        # py-assign: source, target = (item.get('from'), item.get('to'))
+        vary _tmp_assign := [item["get"]("from"), item["get"]("to")]
+        make source := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        if ((not isinstance(source, str)) or (not isinstance(target, str)) or (not (source in node_map)) or (not (target in node_map)) or (source == target)) {
+            make _ := errors["append"]("excluded link has invalid endpoints")
+        } else {
+            if ([source, target] in declared_pairs) {
+                make _ := errors["append"]("excluded pair is also admitted: " ++ text(source) ++ " -> " ++ text(target))
+            }
+        }
+        if ((not isinstance(item["get"]("reason"), str)) or (not item["reason"]["strip"]())) {
+            make _ := errors["append"]("every excluded link needs a policy reason")
+        }
+    }
+    make recursion := data["get"]("recursion")
+    if (not isinstance(recursion, dict)) {
+        make _ := errors["append"]("recursion must be an object")
+    } else {
+        if (recursion["get"]("operator") != "directed-adjacency-matrix-power") {
+            make _ := errors["append"]("recursion operator must be directed adjacency matrix power")
+        }
+        if ((recursion["get"]("power") != 4) or (recursion["get"]("notation") != "A^4")) {
+            make _ := errors["append"]("the mesh must apply exactly four self-compositions")
+        }
+        if (recursion["get"]("path_semantics") != "exactly-four-directed-edges") {
+            make _ := errors["append"]("A^4 must count exactly-four-edge directed walks")
+        }
+        if (recursion["get"]("apply_same_operator_at_each_scope") != true) {
+            make _ := errors["append"]("the same operator must apply recursively at each scope")
+        }
+        make levels := recursion["get"]("levels")
+        make required_levels := ["component", "subsystem", "repository", "federation-mesh"]
+        if ((not isinstance(levels, list)) or ("[item.get('scope') for item in levels if isinstance(item, dict)]" != required_levels)) {
+            make _ := errors["append"]("recursion must declare component, subsystem, repository and federation-mesh levels")
+        } else {
+            if ("[item.get('depth') for item in levels]" != [1, 2, 3, 4]) {
+                make _ := errors["append"]("recursion depths must be ordered 1 through 4")
+            }
+        }
+        make rules := recursion["get"]("matrix_rules")
+        if (not isinstance(rules, dict)) {
+            make _ := errors["append"]("matrix_rules must be an object")
+        } else {
+            if (rules["get"]("authority_escalation") != false) {
+                make _ := errors["append"]("composed paths cannot escalate authority")
+            }
+            if (rules["get"]("runtime_execution_from_path") != false) {
+                make _ := errors["append"]("graph paths cannot trigger runtime execution")
+            }
+            if (rules["get"]("side_effects") != "none") {
+                make _ := errors["append"]("matrix composition must be side-effect free")
+            }
+            if (rules["get"]("overflow") != "saturate-at-u64-max-and-report") {
+                make _ := errors["append"]("matrix arithmetic must use reported saturation")
+            }
+            make precedence := rules["get"]("maturity_precedence")
+            if ((not isinstance(precedence, list)) or (not all("(isinstance(value, str) for value in precedence)")) or (set(precedence) != VALID_MATURITIES) or (len(precedence) != len(VALID_MATURITIES))) {
+                make _ := errors["append"]("maturity_precedence must order every supported maturity exactly once")
+            }
+        }
+    }
+    make execution := data["get"]("execution_policy")
+    if (not isinstance(execution, dict)) {
+        make _ := errors["append"]("execution_policy must be an object")
+    } else {
+        each flag in ["automatic_discovery", "automatic_source_mutation", "automatic_build", "automatic_execution", "automatic_merge", "runtime_gateway", "kernel_authority_from_mesh"] {
+            if (execution["get"](flag) != false) {
+                make _ := errors["append"]("execution_policy." ++ text(flag) ++ " must remain false")
+            }
+        }
+    }
+    make governance := data["get"]("governance")
+    if (not isinstance(governance, dict)) {
+        make _ := errors["append"]("governance must be an object")
+    } else {
+        each flag in ["preserve_single_owner_per_module", "preserve_language_and_domain_ownership", "require_versioned_contracts", "require_exact_revision_and_provenance", "no_mechanical_source_copy", "no_implicit_runtime_dependency"] {
+            if (governance["get"](flag) != true) {
+                make _ := errors["append"]("governance." ++ text(flag) ++ " must remain true")
+            }
+        }
+    }
+    yield errors
+}
+
+craft build_adjacency(data) {
+    make nodes := "[item['id'] for item in data['nodes']]"
+    make indexes := "{node_id: index for index, node_id in enumerate(nodes)}"
+    make included := set(data["recursion"]["matrix_rules"]["include_maturities"])
+    make matrix := "[[0 for _ in nodes] for _ in nodes]"
+    each link in data["links"] {
+        if (link["maturity"] in included) {
+            # py-aug: matrix[indexes[link['from']]][indexes[link['to']]] += 1
+        }
+    }
+    yield matrix
+}
+
+craft collect_four_hop_routes(data, max_routes, example_limit) {
+    # Enumerate a bounded evidence ledger for exactly-four-edge paths.
+    make maturity_rank := "{value: index for index, value in enumerate(data['recursion']['matrix_rules']['maturity_precedence'])}"
+    make outgoing := "{item['id']: [] for item in data['nodes']}"
+    each edge in data["links"] {
+        if (edge["maturity"] in data["recursion"]["matrix_rules"]["include_maturities"]) {
+            make _ := outgoing[edge["from"]]["append"](edge)
+        }
+    }
+    make count := 0
+    make truncated := false
+    make examples := []
+    make maturity_counts := Counter()
+    craft visit(start, current, node_path, edge_path) {
+        # py-stmt: nonlocal count, truncated
+        if (len(edge_path) == 4) {
+            if (count >= max_routes) {
+                make truncated := true
+                yield nothing
+            }
+            change count := (count + 1)
+            make weakest := min("(edge['maturity'] for edge in edge_path)", "lambda value: maturity_rank[value]")
+            # py-aug: maturity_counts[weakest] += 1
+            make common_effects := set(edge_path[0]["effects"])
+            each edge in edge_path[slice_range(1, nothing)] {
+                make _ := common_effects["intersection_update"](edge["effects"])
+            }
+            if (len(examples) < example_limit) {
+                make _ := examples["append"]({"from": start, "to": current, "nodes": node_path, "link_ids": "[edge['id'] for edge in edge_path]", "maturity": weakest, "effects": sorted(common_effects), "provenance": "[{'contract': edge['contract'], 'source_ref': edge['source_ref']} for edge in edge_path]", "runtime_authorized": false})
+            }
+            yield nothing
+        }
+        each edge in outgoing["get"](current, []) {
+            if truncated {
+                yield nothing
+            }
+            make _ := visit(start, edge["to"], (node_path + [edge["to"]]), (edge_path + [edge]))
+        }
+    }
+
+    each node in data["nodes"] {
+        make _ := visit(node["id"], node["id"], [node["id"]], [])
+        if truncated {
+            break
+        }
+    }
+    yield {"count": count, "count_is_exact": (not truncated), "truncated": truncated, "maturity_counts": dict(sorted(maturity_counts["items"]())), "examples": examples}
+}
+
+craft matrix_input(matrix) {
+    make size := len(matrix)
+    make rows := [str(size)]
+    make _ := rows["extend"]("(' '.join((str(value) for value in row)) for row in matrix)")
+    yield ("\n"["join"](rows) + "\n")
+}
+
+craft compute_with_native_operator(matrix, binary) {
+    make executable := binary["resolve"]()
+    if (not executable["is_file"]()) {
+        # py-stmt: raise MeshValidationError(f'native A^4 executable not found: {executable}')
+    }
+    # py-try
+    make completed := subprocess["run"]([str(executable)], matrix_input(matrix), true, true, false, 5)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise MeshValidationError(f'native A^4 operator failed: {exc}') from exc
+    if (completed["returncode"] != 0) {
+        # py-stmt: raise MeshValidationError(f'native A^4 operator returned {completed.returncode}: {completed.stderr.strip()}')
+    }
+    make lines := completed["stdout"]["splitlines"]()
+    if ((not lines) or (not (lines[0] in ["EXACT", "SATURATED"]))) {
+        # py-stmt: raise MeshValidationError('native A^4 operator returned an invalid report header')
+    }
+    make size := len(matrix)
+    if (len(lines) != (size + 1)) {
+        # py-stmt: raise MeshValidationError('native A^4 operator returned the wrong matrix height')
+    }
+    make result := []
+    # py-try
+    each line in lines[slice_range(1, nothing)] {
+        make row := "[int(item) for item in line.split()]"
+        if ((len(row) != size) or any("(value < 0 for value in row)")) {
+            # py-stmt: raise ValueError('invalid result row')
+        }
+        make _ := result["append"](row)
+    }
+    # py-except ValueError
+    # py-stmt: raise MeshValidationError(f'native A^4 operator returned invalid matrix data: {exc}') from exc
+    yield [result, (lines[0] == "SATURATED")]
+}
+
+craft validate_and_compute(registry_path, binary) {
+    make data := load_registry(registry_path)
+    make errors := validate_registry(data)
+    if errors {
+        # py-stmt: raise MeshValidationError('; '.join(errors))
+    }
+    make matrix := build_adjacency(data)
+    make route_evidence := collect_four_hop_routes(data)
+    make result := {"schema": SCHEMA_ID, "registry": str(registry_path), "nodes": "[item['id'] for item in data['nodes']]", "declared_links": len(data["links"]), "maturity_counts": dict(sorted(Counter("(link['maturity'] for link in data['links'])")["items"]())), "composition": "A^4", "path_semantics": "exactly-four-directed-edges", "adjacency": matrix, "execution_mode": "read-only architecture analysis", "runtime_authorized": false, "four_hop_routes": route_evidence}
+    if (binary != nothing) {
+        # py-assign: powered, saturated = compute_with_native_operator(matrix, binary)
+        vary _tmp_assign := compute_with_native_operator(matrix, binary)
+        make powered := _tmp_assign[0]
+        make saturated := _tmp_assign[1]
+        # py-assign: result['four_hop_walk_counts'] = powered
+        vary _tmp_assign := powered
+        # py-assign: result['saturated'] = saturated
+        vary _tmp_assign := saturated
+        # py-assign: result['nonzero_source_target_pairs'] = sum((1 for row in powered for value in row if value > 0))
+        vary _tmp_assign := sum("(1 for row in powered for value in row if value > 0)")
+        make native_walk_count := sum("(value for row in powered for value in row)")
+        # py-assign: result['native_four_hop_walk_count'] = native_walk_count
+        vary _tmp_assign := native_walk_count
+        if ((not saturated) and route_evidence["count_is_exact"] and (native_walk_count != route_evidence["count"])) {
+            # py-stmt: raise MeshValidationError('native A^4 walk count does not match the contract-provenance route ledger')
+        }
+    }
+    yield result
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--registry", Path, REGISTRY_PATH)
+    make _ := parser["add_argument"]("--binary", Path, nothing, "path to the locally built dak_mesh4_cli executable")
+    make _ := parser["add_argument"]("--json", "store_true", "emit compact JSON")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := validate_and_compute(args["registry"], args["binary"])
+    # py-except MeshValidationError
+    emit "ERROR: " ++ text(exc)
+    yield 1
+    emit json["dumps"](report, false, pick(args["json"], nothing, 2), true)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

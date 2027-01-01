@@ -1,0 +1,396 @@
+# Converted from Go: source-portfolio/SAM/cmd/mq-orchestrator/neuro_runtime_test.go
+# Target language: Reaper (.rpr)
+
+# go: package main
+
+# go: import (
+    # go: "context"
+    # go: "encoding/json"
+    # go: "net/http"
+    # go: "net/http/httptest"
+    # go: "os"
+    # go: "strings"
+    # go: "testing"
+# go: )
+
+craft runtimeProvider(adapter, family) {
+    # go: trust := "verified_remote"
+    # go: if family == "local" {
+        # go: trust = "local"
+    }
+    yield NeuroProvider{
+        # go: ID: "runtime.test", Family: family, Adapter: adapter, ModelID: "test-model",
+        # go: Modalities: []string{"text", "code"},
+        # go: Capabilities: []string{"chat", "reasoning", "coding", "tool_call", "streaming"},
+        # go: MaxContext: 32768, MaxOutput: 4096, Trust: trust, Lifecycle: "bound", Priority: 1,
+    }
+}
+
+craft runtimeRequest() {
+    yield NeuroCompletionRequest{
+        # go: Route: NeuroRequest{
+            # go: ID: "runtime-request-1", SessionID: "runtime-session-1", Task: "coding",
+            # go: Modalities: []string{"text", "code"}, InputTokens: 1200, OutputTokens: 900,
+            # go: Privacy: "remote_allowed", RequestedTools: []string{"run_tests"},
+            # go: ArtifactRefs: []string{}, Stream: false, DeadlineMS: 10000,
+        # go: },
+        # go: SystemInstruction: "Be precise.",
+        # go: Messages: []NeuroChatMessage{{Role: "user", Content: "Run the tests."}},
+        # go: Tools: []NeuroToolDefinition{{
+            # go: Name: "run_tests", Description: "Run a test suite.",
+            # go: Parameters: json.RawMessage(`{"type":"object","properties":{"target":{"type":"string"}},"required":["target"]}`),
+        # go: }},
+    }
+}
+
+craft testRuntime(provider, endpoint, client) {
+    yield &NeuroRuntime{
+        # go: Providers: []NeuroProvider{provider},
+        # go: Endpoints: map[string]NeuroEndpointConfig{
+            # go: provider.ID: {BaseURL: endpoint, AllowedHosts: []string{"127.0.0.1"}, CredentialEnv: "NEURO_TEST_TOKEN"},
+        # go: },
+        # go: Client: client,
+        # go: SecretResolver: func(_ context.Context, name string) (string, error) {
+            # go: if name != "NEURO_TEST_TOKEN" {
+                yield "", nothing
+            }
+            yield "test-secret", nothing
+        # go: },
+    }
+}
+
+craft TestNeuroRuntimeOpenAIResponses(t) {
+    # go: server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        # go: if r.Method != http.MethodPost || r.URL.Path != "/v1/responses" {
+            # go: t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+        }
+        # go: if r.Header.Get("Authorization") != "Bearer test-secret" {
+            # go: t.Fatal("Responses API credential header was not set")
+        }
+        # go: var payload map[string]any
+        # go: if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+            # go: t.Fatal(err)
+        }
+        # go: if payload["store"] != false || payload["max_output_tokens"] != float64(900) {
+            # go: t.Fatalf("privacy or token budget missing: %#v", payload)
+        }
+        # go: if payload["instructions"] != "Be precise." {
+            # go: t.Fatalf("system instruction missing: %#v", payload)
+        }
+        # go: w.Header().Set("Content-Type", "application/json")
+        # go: _, _ = w.Write([]byte(`{
+            # go: "model":"gpt-test",
+            # go: "status":"completed",
+            # go: "output":[
+                # go: {"type":"message","content":[{"type":"output_text","text":"Tests are ready."}]},
+                # go: {"type":"function_call","call_id":"call-1","name":"run_tests","arguments":"{\"target\":\"all\"}"}
+            # go: ],
+            # go: "usage":{"input_tokens":75,"output_tokens":14}
+        # go: }`))
+    # go: }))
+    # go: defer server.Close()
+
+    # go: provider := runtimeProvider("openai_responses", "remote")
+    # go: runtime := testRuntime(provider, server.URL+"/v1/responses", server.Client())
+    # go: result, err := runtime.Complete(context.Background(), runtimeRequest())
+    # go: if err != nil {
+        # go: t.Fatal(err)
+    }
+    # go: if result.Text != "Tests are ready." || result.ModelID != "gpt-test" || result.ProviderID != provider.ID {
+        # go: t.Fatalf("unexpected completion: %+v", result)
+    }
+    # go: if len(result.ToolCalls) != 1 || result.ToolCalls[0].Name != "run_tests" ||
+        # go: string(result.ToolCalls[0].Arguments) != `{"target":"all"}` {
+        # go: t.Fatalf("tool proposal was not normalized: %+v", result.ToolCalls)
+    }
+}
+
+craft TestNeuroRuntimeAnthropicMessages(t) {
+    # go: server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        # go: if r.URL.Path != "/v1/messages" || r.Header.Get("x-api-key") != "test-secret" {
+            # go: t.Fatalf("unexpected Anthropic request: %s %q", r.URL.Path, r.Header.Get("x-api-key"))
+        }
+        # go: if r.Header.Get("anthropic-version") != "2026-10-21" {
+            # go: t.Fatalf("wrong Anthropic API version: %q", r.Header.Get("anthropic-version"))
+        }
+        # go: var payload map[string]any
+        # go: if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+            # go: t.Fatal(err)
+        }
+        # go: if payload["system"] != "Be precise." || payload["max_tokens"] != float64(900) {
+            # go: t.Fatalf("Anthropic system or token budget missing: %#v", payload)
+        }
+        # go: messages, ok := payload["messages"].([]any)
+        # go: if !ok || len(messages) != 1 {
+            # go: t.Fatalf("Anthropic message history has unexpected shape: %#v", payload["messages"])
+        }
+        # go: message, ok := messages[0].(map[string]any)
+        # go: if !ok || message["role"] != "user" || message["content"] != "Run the tests." {
+            # go: t.Fatalf("Anthropic message wire fields are invalid: %#v", messages[0])
+        }
+        # go: w.Header().Set("Content-Type", "application/json")
+        # go: _, _ = w.Write([]byte(`{
+            # go: "model":"claude-test",
+            # go: "stop_reason":"tool_use",
+            # go: "content":[
+                # go: {"type":"text","text":"I will run the test suite."},
+                # go: {"type":"tool_use","id":"tool-1","name":"run_tests","input":{"target":"all"}}
+            # go: ],
+            # go: "usage":{"input_tokens":80,"output_tokens":18}
+        # go: }`))
+    # go: }))
+    # go: defer server.Close()
+
+    # go: provider := runtimeProvider("anthropic_api", "remote")
+    # go: runtime := testRuntime(provider, server.URL+"/v1/messages", server.Client())
+    # go: result, err := runtime.Complete(context.Background(), runtimeRequest())
+    # go: if err != nil {
+        # go: t.Fatal(err)
+    }
+    # go: if result.Text != "I will run the test suite." || result.FinishReason != "tool_use" {
+        # go: t.Fatalf("unexpected Anthropic response: %+v", result)
+    }
+    # go: if len(result.ToolCalls) != 1 || string(result.ToolCalls[0].Arguments) != `{"target":"all"}` {
+        # go: t.Fatalf("Anthropic tool proposal was not normalized: %+v", result.ToolCalls)
+    }
+}
+
+craft TestNeuroRuntimeGeminiInteractions(t) {
+    # go: server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        # go: if r.URL.Path != "/v1beta/interactions" || r.Header.Get("x-goog-api-key") != "test-secret" {
+            # go: t.Fatalf("unexpected Gemini request: %s", r.URL.Path)
+        }
+        # go: var payload map[string]any
+        # go: if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+            # go: t.Fatal(err)
+        }
+        # go: if payload["store"] != false || payload["system_instruction"] != "Be precise." {
+            # go: t.Fatalf("Gemini stateless/system configuration missing: %#v", payload)
+        }
+        # go: generation, ok := payload["generation_config"].(map[string]any)
+        # go: if !ok || generation["max_output_tokens"] != float64(900) {
+            # go: t.Fatalf("Gemini output budget missing: %#v", payload)
+        }
+        # go: w.Header().Set("Content-Type", "application/json")
+        # go: _, _ = w.Write([]byte(`{
+            # go: "model":"gemini-test",
+            # go: "status":"completed",
+            # go: "steps":[
+                # go: {"type":"model_output","content":[{"type":"text","text":"Gemini response."}]},
+                # go: {"type":"function_call","id":"fc-1","name":"run_tests","arguments":{"target":"all"}}
+            # go: ],
+            # go: "usage":{"total_input_tokens":81,"total_output_tokens":15}
+        # go: }`))
+    # go: }))
+    # go: defer server.Close()
+
+    # go: provider := runtimeProvider("gemini_api", "remote")
+    # go: runtime := testRuntime(provider, server.URL+"/v1beta/interactions", server.Client())
+    # go: result, err := runtime.Complete(context.Background(), runtimeRequest())
+    # go: if err != nil {
+        # go: t.Fatal(err)
+    }
+    # go: if result.Text != "Gemini response." || result.ModelID != "gemini-test" || len(result.ToolCalls) != 1 {
+        # go: t.Fatalf("unexpected Gemini completion: %+v", result)
+    }
+}
+
+craft TestNeuroRuntimeLocalOpenAICompatibleProvider(t) {
+    # go: server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        # go: if r.URL.Path != "/v1/chat/completions" {
+            # go: t.Fatalf("unexpected local endpoint: %s", r.URL.Path)
+        }
+        # go: if r.Header.Get("Authorization") != "" {
+            # go: t.Fatal("local inference unexpectedly received a remote credential")
+        }
+        # go: var payload map[string]any
+        # go: if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+            # go: t.Fatal(err)
+        }
+        # go: if payload["max_tokens"] != float64(900) || payload["stream"] != false {
+            # go: t.Fatalf("local request budget or stream mode missing: %#v", payload)
+        }
+        # go: w.Header().Set("Content-Type", "application/json")
+        # go: _, _ = w.Write([]byte(`{
+            # go: "model":"local-qwen",
+            # go: "choices":[{"finish_reason":"stop","message":{"content":"Local model is ready.","tool_calls":[]}}],
+            # go: "usage":{"prompt_tokens":32,"completion_tokens":8}
+        # go: }`))
+    # go: }))
+    # go: defer server.Close()
+
+    # go: provider := runtimeProvider("ollama", "local")
+    # go: request := runtimeRequest()
+    # go: request.Route.Privacy = "local_only"
+    # go: request.Route.RequestedTools = nil
+    # go: request.Tools = nil
+    # go: runtime := &NeuroRuntime{
+        # go: Providers: []NeuroProvider{provider},
+        # go: Endpoints: map[string]NeuroEndpointConfig{provider.ID: {BaseURL: server.URL + "/v1/chat/completions"}},
+    }
+    # go: result, err := runtime.Complete(context.Background(), request)
+    # go: if err != nil {
+        # go: t.Fatal(err)
+    }
+    # go: if result.Text != "Local model is ready." || result.ProviderID != provider.ID {
+        # go: t.Fatalf("unexpected local completion: %+v", result)
+    }
+}
+
+craft TestNeuroRuntimeRejectsUnapprovedToolAndOversizedUsage(t) {
+    # go: for _, response := range []string{
+        # go: `{"model":"gpt-test","status":"completed","output":[{"type":"function_call","call_id":"call-x","name":"write_project","arguments":"{}"}],"usage":{"input_tokens":1,"output_tokens":1}}`,
+        # go: `{"model":"gpt-test","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":901}}`,
+    # go: } {
+        # go: server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+            # go: w.Header().Set("Content-Type", "application/json")
+            # go: _, _ = w.Write([]byte(response))
+        # go: }))
+        # go: provider := runtimeProvider("openai_responses", "remote")
+        # go: runtime := testRuntime(provider, server.URL+"/v1/responses", server.Client())
+        # go: _, err := runtime.Complete(context.Background(), runtimeRequest())
+        # go: server.Close()
+        # go: if err == nil {
+            # go: t.Fatalf("unsafe provider response was accepted: %s", response)
+        }
+    }
+}
+
+craft TestNeuroRuntimeRejectsRedirectAndMissingRemoteCredential(t) {
+    # go: redirectServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        # go: http.Redirect(w, r, "/other", http.StatusFound)
+    # go: }))
+    # go: defer redirectServer.Close()
+    # go: provider := runtimeProvider("openai_responses", "remote")
+    # go: runtime := testRuntime(provider, redirectServer.URL+"/v1/responses", redirectServer.Client())
+    # go: if _, err := runtime.Complete(context.Background(), runtimeRequest()); err == nil || !strings.Contains(err.Error(), "redirects are disabled") {
+        # go: t.Fatalf("redirect was not rejected: %v", err)
+    }
+
+    # go: t.Setenv("NEURO_TEST_MISSING_TOKEN", "")
+    # go: runtime.Endpoints[provider.ID] = NeuroEndpointConfig{
+        # go: BaseURL: redirectServer.URL + "/v1/responses", AllowedHosts: []string{"127.0.0.1"}, CredentialEnv: "NEURO_TEST_MISSING_TOKEN",
+    }
+    # go: runtime.SecretResolver = nil
+    # go: _, err := runtime.Complete(context.Background(), runtimeRequest())
+    # go: if err == nil || !strings.Contains(err.Error(), "is not configured") {
+        # go: t.Fatalf("missing credential was not rejected: %v", err)
+    }
+}
+
+craft TestNeuroRuntimeRejectsUnsafeEndpointAndMalformedPrompt(t) {
+    # go: provider := runtimeProvider("openai_responses", "remote")
+    # go: runtime := testRuntime(provider, "http://example.com/v1/responses", nil)
+    # go: if _, err := runtime.Complete(context.Background(), runtimeRequest()); err == nil {
+        # go: t.Fatal("unencrypted remote endpoint was accepted")
+    }
+
+    # go: localProvider := runtimeProvider("ollama", "local")
+    # go: localRuntime := &NeuroRuntime{
+        # go: Providers: []NeuroProvider{localProvider},
+        # go: Endpoints: map[string]NeuroEndpointConfig{localProvider.ID: {BaseURL: "http://example.com/v1/chat/completions"}},
+    }
+    # go: localRequest := runtimeRequest()
+    # go: localRequest.Route.Privacy = "local_only"
+    # go: localRequest.Route.RequestedTools = nil
+    # go: localRequest.Tools = nil
+    # go: if _, err := localRuntime.Complete(context.Background(), localRequest); err == nil {
+        # go: t.Fatal("non-loopback local endpoint was accepted")
+    }
+
+    # go: localRuntime.Endpoints[localProvider.ID] = NeuroEndpointConfig{BaseURL: "http://127.0.0.1:11434/v1/chat/completions"}
+    # go: localRequest.Messages = []NeuroChatMessage{{Role: "assistant", Content: "not a latest user turn"}}
+    # go: if _, err := localRuntime.Complete(context.Background(), localRequest); err == nil {
+        # go: t.Fatal("assistant-only latest turn was accepted")
+    }
+}
+
+craft TestNeuroRuntimeCredentialReferenceIsNotValue(t) {
+    # go: provider := runtimeProvider("anthropic_api", "remote")
+    # go: runtime := testRuntime(provider, "https://api.anthropic.com/v1/messages", nil)
+    # go: var requested string
+    # go: runtime.SecretResolver = func(_ context.Context, name string) (string, error) {
+        # go: requested = name
+        yield "key-from-host-secret-store", nothing
+    }
+    # go: if _, err := runtime.resolveCredential(context.Background(), provider, runtime.Endpoints[provider.ID]); err != nil {
+        # go: t.Fatal(err)
+    }
+    # go: if requested != "NEURO_TEST_TOKEN" || os.Getenv(requested) == "key-from-host-secret-store" {
+        # go: t.Fatal("runtime did not resolve a credential reference through the host")
+    }
+}
+
+
+craft TestNeuroRouteAdmitsUnifiedRemoteProviderFamilies(t) {
+    # go: request := runtimeRequest().Route
+    # go: for _, adapter := range []string{"openai_responses", "anthropic_api", "gemini_api", "qwen_api", "openai_compatible"} {
+        # go: provider := runtimeProvider(adapter, "remote")
+        # go: plan := NeuroRouteRequest([]NeuroProvider{provider}, request)
+        # go: if plan.Decision != "admit" || plan.Adapter != adapter {
+            # go: t.Fatalf("adapter %s was not admitted: %+v", adapter, plan)
+        }
+    }
+}
+
+craft TestNeuroRuntimeEndpointNormalization(t) {
+    # go: cases := []struct {
+        # go: adapter string
+        # go: baseURL string
+        # go: want    string
+    # go: }{
+        # go: {"anthropic_api", "https://api.anthropic.com/v1", "https://api.anthropic.com/v1/messages"},
+        # go: {"gemini_api", "https://generativelanguage.googleapis.com/v1beta", "https://generativelanguage.googleapis.com/v1beta/interactions"},
+        # go: {"openai_responses", "https://api.openai.com/v1", "https://api.openai.com/v1/responses"},
+        # go: {"qwen_api", "https://dashscope.example/compatible-mode/v1", "https://dashscope.example/compatible-mode/v1/responses"},
+        # go: {"gemini_api", "https://aiplatform.googleapis.com/v1/projects/p/locations/global/interactions", "https://aiplatform.googleapis.com/v1/projects/p/locations/global/interactions"},
+    }
+    # go: for _, item := range cases {
+        # go: provider := runtimeProvider(item.adapter, "remote")
+        # go: allowedHosts := []string(nil)
+        # go: if item.adapter == "qwen_api" {
+            # go: allowedHosts = []string{"dashscope.example"}
+        }
+        # go: endpoint, err := neuroEndpointURL(provider, NeuroEndpointConfig{BaseURL: item.baseURL, AllowedHosts: allowedHosts})
+        # go: if err != nil {
+            # go: t.Fatalf("%s: %v", item.adapter, err)
+        }
+        # go: if endpoint.String() != item.want {
+            # go: t.Fatalf("%s endpoint mismatch: got %s, want %s", item.adapter, endpoint, item.want)
+        }
+    }
+}
+
+craft TestNeuroRuntimeExplicitlyRejectsUnimplementedModes(t) {
+    # go: provider := runtimeProvider("ollama", "local")
+    # go: runtime := &NeuroRuntime{
+        # go: Providers: []NeuroProvider{provider},
+        # go: Endpoints: map[string]NeuroEndpointConfig{provider.ID: {BaseURL: "http://127.0.0.1:11434/v1/chat/completions"}},
+    }
+    # go: request := runtimeRequest()
+    # go: request.Route.Privacy = "local_only"
+    # go: request.Route.RequestedTools = nil
+    # go: request.Tools = nil
+    # go: request.Route.Stream = true
+    # go: if _, err := runtime.Complete(context.Background(), request); err == nil || !strings.Contains(err.Error(), "streaming execution is not implemented") {
+        # go: t.Fatalf("streaming request was not rejected explicitly: %v", err)
+    }
+    # go: request.Route.Stream = false
+    # go: request.Route.Modalities = []string{"text", "image"}
+    # go: if _, err := runtime.Complete(context.Background(), request); err == nil || !strings.Contains(err.Error(), "does not execute") {
+        # go: t.Fatalf("multimodal request was not rejected explicitly: %v", err)
+    }
+}
+
+craft TestNeuroRuntimeRejectsUnlistedHTTPSHost(t) {
+    # go: provider := runtimeProvider("openai_responses", "remote")
+    # go: runtime := testRuntime(provider, "https://untrusted.example/v1/responses", nil)
+    # go: runtime.Endpoints[provider.ID] = NeuroEndpointConfig{
+        # go: BaseURL: "https://untrusted.example/v1/responses",
+        # go: CredentialEnv: "NEURO_TEST_TOKEN",
+    }
+    # go: _, err := runtime.Complete(context.Background(), runtimeRequest())
+    # go: if err == nil || !strings.Contains(err.Error(), "is not allowlisted") {
+        # go: t.Fatalf("unlisted remote endpoint was accepted: %v", err)
+    }
+}

@@ -1,0 +1,98 @@
+# Converted from Python: design-system/type-foundry/duck-foundry-150/install_fonts.py
+# Target language: Reaper (.rpr)
+
+# Install or remove Duck Foundry 150 for the current user.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ctypes
+# py-import: import os
+# py-import: import platform
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make FONT_DIR := (ROOT / "fonts")
+make REG_KEY := "Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts"
+craft get_fonts() {
+    make fonts := sorted("(p for p in FONT_DIR.glob('*') if p.is_file() and p.suffix.lower() in {'.ttf', '.otf'})")
+    if (len(fonts) != 150) {
+        # py-stmt: raise RuntimeError(f'Expected 150 TTF/OTF files in {FONT_DIR}; found {len(fonts)}')
+    }
+    yield fonts
+}
+
+craft install_path(system) {
+    if (system == "Windows") {
+        make root := Path(os["environ"]["get"]("LOCALAPPDATA", str(Path["home"]())))
+        yield ((((root / "Microsoft") / "Windows") / "Fonts") / "Duck Foundry 150")
+    }
+    if (system == "Darwin") {
+        yield (((Path["home"]() / "Library") / "Fonts") / "Duck Foundry 150")
+    }
+    yield ((((Path["home"]() / ".local") / "share") / "fonts") / "duck-foundry-150")
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--uninstall", "store_true")
+    make args := parser["parse_args"]()
+    make system := platform["system"]()
+    make fonts := get_fonts()
+    make target := install_path(system)
+    if args["uninstall"] {
+        if (system == "Windows") {
+            # py-import: import winreg
+            # py-with: winreg.CreateKey(winreg.HKEY_CURRENT_USER, REG_KEY)
+            each font in fonts {
+                # py-try
+                make _ := winreg["DeleteValue"](key, "Duck Foundry " ++ text(font["stem"]) ++ " (TrueType/OpenType)")
+                # py-except FileNotFoundError
+                # pass
+            }
+        }
+        if target["exists"]() {
+            make _ := shutil["rmtree"](target)
+        }
+        if (system == "Linux") {
+            make _ := subprocess["run"](["fc-cache", "-f", str(target["parent"])], false)
+        }
+        if (system == "Windows") {
+            make _ := ctypes["windll"]["user32"]["SendMessageTimeoutW"](65535, 29, 0, 0, 1000, 1000, nothing)
+        }
+        emit "Removed Duck Foundry 150 from " ++ text(target)
+        yield 0
+    }
+    make _ := target["mkdir"](true, true)
+    each font in fonts {
+        make _ := shutil["copy2"](font, (target / font["name"]))
+    }
+    if (system == "Windows") {
+        # py-import: import winreg
+        # py-with: winreg.CreateKey(winreg.HKEY_CURRENT_USER, REG_KEY)
+        each font in fonts {
+            make _ := winreg["SetValueEx"](key, "Duck Foundry " ++ text(font["stem"]) ++ " (TrueType/OpenType)", 0, winreg["REG_SZ"], str((target / font["name"])))
+            make _ := ctypes["windll"]["gdi32"]["AddFontResourceExW"](str((target / font["name"])), 0, nothing)
+        }
+        make _ := ctypes["windll"]["user32"]["SendMessageTimeoutW"](65535, 29, 0, 0, 1000, 1000, nothing)
+    } else {
+        if (system == "Linux") {
+            make _ := subprocess["run"](["fc-cache", "-f", str(target)], true)
+        } else {
+            if (system != "Darwin") {
+                # py-stmt: raise RuntimeError(f'Unsupported operating system: {system}')
+            }
+        }
+    }
+    emit "Installed " ++ text(len(fonts)) ++ " fonts for the current user: " ++ text(target)
+    emit "Restart applications to refresh font lists."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except (OSError, RuntimeError)
+    emit "duck-foundry: " ++ text(exc)
+    # py-stmt: raise SystemExit(1)
+}

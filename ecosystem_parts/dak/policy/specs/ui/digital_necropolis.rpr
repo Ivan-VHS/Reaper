@@ -1,0 +1,270 @@
+# Digital Necropolis Reaper-owned desktop/mobile presentation contract v1.
+# This is an executable view-model and route policy, not a widget renderer.
+# Native DAK shell surfaces render approved view models and invoke the broker.
+
+import "../security/capability_broker.rpr" as capabilities
+
+export craft screen_catalog() {
+    yield [
+        ["dashboard", "Обзор", "overview", "archive.read", 3, "summary-cards", "main"],
+        ["capsules", "Капсулы", "archive", "archive.read", 3, "capsule-list", "main"],
+        ["capsule_detail", "Карточка капсулы", "archive", "archive.read", 2, "capsule-detail", "detail"],
+        ["ingest", "Импорт", "archive", "archive.stage", 2, "import-wizard", "form"],
+        ["integrity", "Целостность", "maintenance", "archive.verify", 2, "integrity-queue", "main"],
+        ["recovery", "Восстановление", "maintenance", "archive.restore", 2, "restore-wizard", "form"],
+        ["workers", "Рабочие процессы", "maintenance", "archive.worker.manage", 2, "worker-console", "main"],
+        ["retention", "Хранение", "governance", "archive.expire", 2, "retention-policy", "main"],
+        ["audit", "Журнал", "governance", "archive.read", 2, "audit-timeline", "main"]
+    ]
+}
+
+export craft screen_valid(screen) {
+    when kind(screen) != "list" or size(screen) != 7 {
+        yield false
+    }
+    when kind(screen[0]) != "text" or kind(screen[1]) != "text" or
+        kind(screen[2]) != "text" or kind(screen[3]) != "text" {
+        yield false
+    }
+    when screen[0] == "" or screen[1] == "" or screen[3] == "" {
+        yield false
+    }
+    when kind(screen[4]) != "number" or screen[4] < 1 or screen[4] > 3 {
+        yield false
+    }
+    yield screen[5] == "summary-cards" or screen[5] == "capsule-list" or
+        screen[5] == "capsule-detail" or screen[5] == "import-wizard" or
+        screen[5] == "integrity-queue" or screen[5] == "restore-wizard" or
+        screen[5] == "worker-console" or screen[5] == "retention-policy" or
+        screen[5] == "audit-timeline"
+}
+
+export craft screen_find(screen_id) {
+    each screen in screen_catalog() {
+        when screen[0] == screen_id {
+            yield ["FOUND", screen]
+        }
+    }
+    yield ["NOT_FOUND"]
+}
+
+export craft screen_catalog_valid() {
+    vary ids := []
+    each screen in screen_catalog() {
+        when not screen_valid(screen) or contains(ids, screen[0]) {
+            yield false
+        }
+        change ids := push(ids, screen[0])
+    }
+    yield size(ids) == 9
+}
+
+export craft layout_for(width, height, touch_mode, text_scale) {
+    when kind(width) != "number" or kind(height) != "number" or
+        kind(touch_mode) != "boolean" or kind(text_scale) != "number" {
+        yield ["DENY", "invalid-viewport"]
+    }
+    when width < 320 or width > 16384 or height < 240 or height > 16384 {
+        yield ["DENY", "viewport-out-of-range"]
+    }
+    when text_scale < 750 or text_scale > 2000 {
+        yield ["DENY", "text-scale-out-of-range"]
+    }
+    when width >= 1280 {
+        when touch_mode {
+            yield ["desktop-touch", "adaptive-rail", 3, 48, text_scale, 24]
+        }
+        yield ["desktop", "side-rail", 3, 40, text_scale, 24]
+    }
+    when width >= 768 {
+        yield ["tablet", "compact-rail", 2, 48, text_scale, 20]
+    }
+    yield ["mobile", "bottom-navigation", 1, 56, text_scale, 16]
+}
+
+export craft panels_for(screen_id) {
+    when screen_id == "dashboard" {
+        yield ["storage-pools", "capsule-summary", "integrity-health", "retention-alerts", "recent-events"]
+    }
+    when screen_id == "capsules" {
+        yield ["search-filter", "capsule-list", "generation-badge", "lineage-preview"]
+    }
+    when screen_id == "capsule_detail" {
+        yield ["metadata", "provenance", "integrity", "lineage", "retention", "available-actions"]
+    }
+    when screen_id == "ingest" {
+        yield ["source-picker", "metadata-form", "integrity-preview", "parent-selection", "stage-confirmation"]
+    }
+    when screen_id == "integrity" {
+        yield ["verification-queue", "digest-comparison", "signature-state", "quarantine-results"]
+    }
+    when screen_id == "recovery" {
+        yield ["restore-source", "target-generation", "restore-preview", "capability-summary", "confirmation"]
+    }
+    when screen_id == "workers" {
+        yield ["worker-list", "purpose", "capability-scope", "expiry", "quota", "revoke-action"]
+    }
+    when screen_id == "retention" {
+        yield ["storage-tiers", "retention-calendar", "legal-holds", "expiry-review", "delete-confirmation"]
+    }
+    when screen_id == "audit" {
+        yield ["append-only-timeline", "journal-sequence", "digest-chain", "provider-results", "export-report"]
+    }
+    yield []
+}
+
+export craft actions_for(screen_id) {
+    when screen_id == "dashboard" {
+        yield ["list", "search", "open-capsules", "open-integrity", "open-retention"]
+    }
+    when screen_id == "capsules" {
+        yield ["list", "search", "open", "stage"]
+    }
+    when screen_id == "capsule_detail" {
+        yield ["read", "verify", "seal", "replicate", "restore", "quarantine", "export"]
+    }
+    when screen_id == "ingest" {
+        yield ["validate-source", "stage", "cancel"]
+    }
+    when screen_id == "integrity" {
+        yield ["list", "verify", "scrub", "quarantine"]
+    }
+    when screen_id == "recovery" {
+        yield ["preview", "restore", "cancel"]
+    }
+    when screen_id == "workers" {
+        yield ["list", "create-worker", "revoke-worker"]
+    }
+    when screen_id == "retention" {
+        yield ["list", "place-legal-hold", "release-legal-hold", "review-expiry", "delete"]
+    }
+    when screen_id == "audit" {
+        yield ["list", "verify-journal", "export"]
+    }
+    yield []
+}
+
+export craft action_valid(screen_id, action) {
+    when screen_find(screen_id)[0] != "FOUND" {
+        yield false
+    }
+    yield contains(actions_for(screen_id), action)
+}
+
+export craft action_capability(action) {
+    when action == "search" or action == "open-capsules" {
+        yield "archive.index"
+    }
+    when action == "export" {
+        yield "archive.export"
+    }
+    when action == "list" or action == "open" or action == "read" or
+        action == "open-integrity" or action == "open-retention" or action == "preview" {
+        yield "archive.read"
+    }
+    when action == "stage" or action == "validate-source" {
+        yield "archive.stage"
+    }
+    when action == "verify" or action == "scrub" or action == "verify-journal" {
+        yield "archive.verify"
+    }
+    when action == "seal" {
+        yield "archive.seal"
+    }
+    when action == "replicate" {
+        yield "archive.replicate"
+    }
+    when action == "restore" {
+        yield "archive.restore"
+    }
+    when action == "quarantine" {
+        yield "archive.quarantine"
+    }
+    when action == "create-worker" or action == "revoke-worker" {
+        yield "archive.worker.manage"
+    }
+    when action == "place-legal-hold" or action == "release-legal-hold" {
+        yield "archive.retention.manage"
+    }
+    when action == "review-expiry" {
+        yield "archive.expire"
+    }
+    when action == "delete" {
+        yield "archive.delete"
+    }
+    yield ""
+}
+
+export craft confirmation_required(action) {
+    yield action == "stage" or action == "seal" or action == "replicate" or
+        action == "restore" or action == "quarantine" or
+        action == "create-worker" or action == "revoke-worker" or
+        action == "place-legal-hold" or action == "release-legal-hold" or
+        action == "delete"
+}
+
+export craft view_model(screen_id, width, height, touch_mode, text_scale, summary) {
+    make found := screen_find(screen_id)
+    when found[0] != "FOUND" {
+        yield ["DENY", "unknown-screen"]
+    }
+    when kind(summary) != "list" or size(summary) != 6 {
+        yield ["DENY", "invalid-summary"]
+    }
+    each metric in summary {
+        when kind(metric) != "number" or metric < 0 {
+            yield ["DENY", "invalid-summary-metric"]
+        }
+    }
+    make layout := layout_for(width, height, touch_mode, text_scale)
+    when layout[0] == "DENY" {
+        yield layout
+    }
+    yield [
+        "dak.digital-necropolis.view.v1",
+        screen_id,
+        layout,
+        found[1][1],
+        panels_for(screen_id),
+        actions_for(screen_id),
+        summary,
+        ["heading", "main", "navigation", "status", "alert"],
+        ["keyboard-navigation", "visible-focus", "reduced-motion", "text-scale"]
+    ]
+}
+
+export craft route_decision(screen_id, action, archive_id, grants, principal, confirmed) {
+    when not action_valid(screen_id, action) {
+        yield ["DENY", "unknown-screen-or-action"]
+    }
+    when kind(archive_id) != "text" or size(archive_id) == 0 or size(archive_id) > 128 {
+        yield ["DENY", "invalid-archive-id"]
+    }
+    when kind(confirmed) != "boolean" {
+        yield ["DENY", "invalid-confirmation"]
+    }
+    when confirmation_required(action) and confirmed != true {
+        yield ["DENY", "explicit-confirmation-required"]
+    }
+    make required := action_capability(action)
+    when required == "" {
+        yield ["DENY", "unsupported-action"]
+    }
+    when not capabilities["authorize"](grants, principal, "archive:" ++ archive_id, required) {
+        yield ["DENY", "capability-required", required]
+    }
+    yield ["DISPATCH_TO_REAPER_SERVICE", action, archive_id, required]
+}
+
+export craft navigation_for(surface) {
+    when surface == "desktop" {
+        yield ["dashboard", "capsules", "ingest", "integrity", "recovery", "workers", "retention", "audit"]
+    }
+    when surface == "tablet" {
+        yield ["dashboard", "capsules", "integrity", "recovery", "more"]
+    }
+    when surface == "mobile" {
+        yield ["dashboard", "capsules", "integrity", "recovery", "more"]
+    }
+    yield []
+}

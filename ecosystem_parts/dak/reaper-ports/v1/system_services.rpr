@@ -1,0 +1,36 @@
+# System service and process contracts. Privileged operations stay behind the native host ABI.
+export craft service_transition_allowed(current, next) {
+    when current == "stopped" { yield next == "starting" or next == "disabled" }
+    otherwise {
+        when current == "starting" { yield next == "running" or next == "failed" or next == "stopped" }
+        otherwise {
+            when current == "running" { yield next == "stopping" or next == "degraded" or next == "failed" }
+            otherwise {
+                when current == "degraded" { yield next == "running" or next == "stopping" or next == "failed" }
+                otherwise {
+                    when current == "stopping" { yield next == "stopped" or next == "failed" }
+                    otherwise { yield false }
+                }
+            }
+        }
+    }
+}
+export craft service_start_allowed(binary_verified, policy_allowed, dependencies_ready, resources_ready) {
+    yield binary_verified == true and policy_allowed == true and dependencies_ready == true and resources_ready == true
+}
+export craft process_launch_allowed(image_verified, abi_compatible, capability_granted, user_scope_valid) {
+    yield image_verified == true and abi_compatible == true and capability_granted == true and user_scope_valid == true
+}
+export craft driver_load_allowed(signature_valid, package_hash_valid, target_match, abi_match, approval, recovery_ready) {
+    yield signature_valid == true and package_hash_valid == true and target_match == true and abi_match == true and approval == true and recovery_ready == true
+}
+export craft package_install_allowed(manifest_valid, dependencies_valid, signature_valid, target_writable, approval) {
+    yield manifest_valid == true and dependencies_valid == true and signature_valid == true and target_writable == true and approval == true
+}
+export craft memory_reservation_allowed(requested_bytes, available_bytes, safety_margin_bytes) {
+    when requested_bytes < 0 or available_bytes < 0 or safety_margin_bytes < 0 { yield false }
+    yield requested_bytes <= available_bytes and available_bytes - requested_bytes >= safety_margin_bytes
+}
+export craft recovery_ready(snapshot_valid, boot_entry_valid, rollback_available, operator_confirmed) {
+    yield snapshot_valid == true and boot_entry_valid == true and rollback_available == true and operator_confirmed == true
+}

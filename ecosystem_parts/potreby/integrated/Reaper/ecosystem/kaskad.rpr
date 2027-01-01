@@ -1,0 +1,553 @@
+# Kaskad adapter: exact finite K3 records and research evidence.
+# Numerical results are not presented as proofs of open mathematical claims.
+
+export make REPOSITORY_ID := "kaskad"
+export make REPOSITORY_SCHEMA := "reaper.peer.kaskad.v2"
+export make SYSTEMS := [
+    ["K3-01", "K3 group validator", "Validate canonical finite radix-1000 coefficients", "kaskad.k3-groups.v1", "k3_groups_valid", "reference_runtime_contract"],
+    ["K3-02", "K3 addition", "Perform bounded exact radix-1000 addition on least-significant-first groups", "kaskad.k3-sum.v1", "k3_add", "reference_runtime_contract"],
+    ["K3-03", "Claim ledger", "Validate claims and their supporting/refuting evidence links", "kaskad.claim.v1", "claim_record_valid", "reference_runtime_contract"],
+    ["K3-04", "Experiment record", "Validate reproducible finite computational experiments", "kaskad.experiment.v1", "experiment_record_valid", "reference_runtime_contract"],
+    ["K3-05", "Proof-result gate", "Accept only source/config-bound PROVEN results at strict gates", "kaskad.proof-result.v1", "proof_result_gate", "reference_runtime_contract"],
+    ["K3-006", "K3 Parse", "Validate the versioned K3 / K3 Parse handoff record; peer execution remains authoritative.", "kaskad.system.006.v2", "system_006_k3_parse", "reference_runtime_contract"],
+    ["K3-007", "K3 Format", "Validate the versioned K3 / K3 Format handoff record; peer execution remains authoritative.", "kaskad.system.007.v2", "system_007_k3_format", "reference_runtime_contract"],
+    ["K3-008", "K3 Normalize", "Validate the versioned K3 / K3 Normalize handoff record; peer execution remains authoritative.", "kaskad.system.008.v2", "system_008_k3_normalize", "reference_runtime_contract"],
+    ["K3-009", "K3 Group", "Validate the versioned K3 / K3 Group handoff record; peer execution remains authoritative.", "kaskad.system.009.v2", "system_009_k3_group", "reference_runtime_contract"],
+    ["K3-010", "K3 Zero", "Validate the versioned K3 / K3 Zero handoff record; peer execution remains authoritative.", "kaskad.system.010.v2", "system_010_k3_zero", "reference_runtime_contract"],
+    ["K3-011", "K3 Compare", "Validate the versioned K3 / K3 Compare handoff record; peer execution remains authoritative.", "kaskad.system.011.v2", "system_011_k3_compare", "reference_runtime_contract"],
+    ["K3-012", "K3 Order", "Validate the versioned K3 / K3 Order handoff record; peer execution remains authoritative.", "kaskad.system.012.v2", "system_012_k3_order", "reference_runtime_contract"],
+    ["K3-013", "K3 Serialize", "Validate the versioned K3 / K3 Serialize handoff record; peer execution remains authoritative.", "kaskad.system.013.v2", "system_013_k3_serialize", "reference_runtime_contract"],
+    ["K3-014", "K3 Roundtrip", "Validate the versioned K3 / K3 Roundtrip handoff record; peer execution remains authoritative.", "kaskad.system.014.v2", "system_014_k3_roundtrip", "reference_runtime_contract"],
+    ["K3-015", "K3 Addition", "Validate the versioned K3 / K3 Addition handoff record; peer execution remains authoritative.", "kaskad.system.015.v2", "system_015_k3_addition", "reference_runtime_contract"],
+    ["K3-016", "K3 Subtraction", "Validate the versioned K3 / K3 Subtraction handoff record; peer execution remains authoritative.", "kaskad.system.016.v2", "system_016_k3_subtraction", "reference_runtime_contract"],
+    ["K3-017", "K3 Multiplication", "Validate the versioned K3 / K3 Multiplication handoff record; peer execution remains authoritative.", "kaskad.system.017.v2", "system_017_k3_multiplication", "reference_runtime_contract"],
+    ["K3-018", "K3 Division", "Validate the versioned K3 / K3 Division handoff record; peer execution remains authoritative.", "kaskad.system.018.v2", "system_018_k3_division", "reference_runtime_contract"],
+    ["K3-019", "K3 Remainder", "Validate the versioned K3 / K3 Remainder handoff record; peer execution remains authoritative.", "kaskad.system.019.v2", "system_019_k3_remainder", "reference_runtime_contract"],
+    ["K3-020", "K3 Carry", "Validate the versioned K3 / K3 Carry handoff record; peer execution remains authoritative.", "kaskad.system.020.v2", "system_020_k3_carry", "reference_runtime_contract"],
+    ["K3-021", "K3 Borrow", "Validate the versioned K3 / K3 Borrow handoff record; peer execution remains authoritative.", "kaskad.system.021.v2", "system_021_k3_borrow", "reference_runtime_contract"],
+    ["K3-022", "K3 Magnitude", "Validate the versioned K3 / K3 Magnitude handoff record; peer execution remains authoritative.", "kaskad.system.022.v2", "system_022_k3_magnitude", "reference_runtime_contract"],
+    ["K3-023", "K3 Integer", "Validate the versioned K3 / K3 Integer handoff record; peer execution remains authoritative.", "kaskad.system.023.v2", "system_023_k3_integer", "reference_runtime_contract"],
+    ["K3-024", "Rational Value", "Validate the versioned Rational / Rational Value handoff record; peer execution remains authoritative.", "kaskad.system.024.v2", "system_024_rational_value", "reference_runtime_contract"],
+    ["K3-025", "Rational Numerator", "Validate the versioned Rational / Rational Numerator handoff record; peer execution remains authoritative.", "kaskad.system.025.v2", "system_025_rational_numerator", "reference_runtime_contract"],
+    ["K3-026", "Rational Denominator", "Validate the versioned Rational / Rational Denominator handoff record; peer execution remains authoritative.", "kaskad.system.026.v2", "system_026_rational_denominator", "reference_runtime_contract"],
+    ["K3-027", "Rational Reduce", "Validate the versioned Rational / Rational Reduce handoff record; peer execution remains authoritative.", "kaskad.system.027.v2", "system_027_rational_reduce", "reference_runtime_contract"],
+    ["K3-028", "Rational Compare", "Validate the versioned Rational / Rational Compare handoff record; peer execution remains authoritative.", "kaskad.system.028.v2", "system_028_rational_compare", "reference_runtime_contract"],
+    ["K3-029", "Rational Sum", "Validate the versioned Rational / Rational Sum handoff record; peer execution remains authoritative.", "kaskad.system.029.v2", "system_029_rational_sum", "reference_runtime_contract"],
+    ["K3-030", "Rational Product", "Validate the versioned Rational / Rational Product handoff record; peer execution remains authoritative.", "kaskad.system.030.v2", "system_030_rational_product", "reference_runtime_contract"],
+    ["K3-031", "Rational Bound", "Validate the versioned Rational / Rational Bound handoff record; peer execution remains authoritative.", "kaskad.system.031.v2", "system_031_rational_bound", "reference_runtime_contract"],
+    ["K3-032", "Rational Measure", "Validate the versioned Rational / Rational Measure handoff record; peer execution remains authoritative.", "kaskad.system.032.v2", "system_032_rational_measure", "reference_runtime_contract"],
+    ["K3-033", "Sequence Definition", "Validate the versioned Sequence / Sequence Definition handoff record; peer execution remains authoritative.", "kaskad.system.033.v2", "system_033_sequence_definition", "reference_runtime_contract"],
+    ["K3-034", "Sequence Term", "Validate the versioned Sequence / Sequence Term handoff record; peer execution remains authoritative.", "kaskad.system.034.v2", "system_034_sequence_term", "reference_runtime_contract"],
+    ["K3-035", "Sequence Window", "Validate the versioned Sequence / Sequence Window handoff record; peer execution remains authoritative.", "kaskad.system.035.v2", "system_035_sequence_window", "reference_runtime_contract"],
+    ["K3-036", "Sequence Prefix", "Validate the versioned Sequence / Sequence Prefix handoff record; peer execution remains authoritative.", "kaskad.system.036.v2", "system_036_sequence_prefix", "reference_runtime_contract"],
+    ["K3-037", "Sequence Recurrence", "Validate the versioned Sequence / Sequence Recurrence handoff record; peer execution remains authoritative.", "kaskad.system.037.v2", "system_037_sequence_recurrence", "reference_runtime_contract"],
+    ["K3-038", "Sequence Boundary", "Validate the versioned Sequence / Sequence Boundary handoff record; peer execution remains authoritative.", "kaskad.system.038.v2", "system_038_sequence_boundary", "reference_runtime_contract"],
+    ["K3-039", "Sequence Comparison", "Validate the versioned Sequence / Sequence Comparison handoff record; peer execution remains authoritative.", "kaskad.system.039.v2", "system_039_sequence_comparison", "reference_runtime_contract"],
+    ["K3-040", "Sequence Summary", "Validate the versioned Sequence / Sequence Summary handoff record; peer execution remains authoritative.", "kaskad.system.040.v2", "system_040_sequence_summary", "reference_runtime_contract"],
+    ["K3-041", "Sequence Evidence", "Validate the versioned Sequence / Sequence Evidence handoff record; peer execution remains authoritative.", "kaskad.system.041.v2", "system_041_sequence_evidence", "reference_runtime_contract"],
+    ["K3-042", "Claim Identity", "Validate the versioned Claim / Claim Identity handoff record; peer execution remains authoritative.", "kaskad.system.042.v2", "system_042_claim_identity", "reference_runtime_contract"],
+    ["K3-043", "Claim Statement", "Validate the versioned Claim / Claim Statement handoff record; peer execution remains authoritative.", "kaskad.system.043.v2", "system_043_claim_statement", "reference_runtime_contract"],
+    ["K3-044", "Claim Assumption", "Validate the versioned Claim / Claim Assumption handoff record; peer execution remains authoritative.", "kaskad.system.044.v2", "system_044_claim_assumption", "reference_runtime_contract"],
+    ["K3-045", "Claim Status", "Validate the versioned Claim / Claim Status handoff record; peer execution remains authoritative.", "kaskad.system.045.v2", "system_045_claim_status", "reference_runtime_contract"],
+    ["K3-046", "Claim Dependency", "Validate the versioned Claim / Claim Dependency handoff record; peer execution remains authoritative.", "kaskad.system.046.v2", "system_046_claim_dependency", "reference_runtime_contract"],
+    ["K3-047", "Claim Obligation", "Validate the versioned Claim / Claim Obligation handoff record; peer execution remains authoritative.", "kaskad.system.047.v2", "system_047_claim_obligation", "reference_runtime_contract"],
+    ["K3-048", "Claim Counterexample", "Validate the versioned Claim / Claim Counterexample handoff record; peer execution remains authoritative.", "kaskad.system.048.v2", "system_048_claim_counterexample", "reference_runtime_contract"],
+    ["K3-049", "Claim Review", "Validate the versioned Claim / Claim Review handoff record; peer execution remains authoritative.", "kaskad.system.049.v2", "system_049_claim_review", "reference_runtime_contract"],
+    ["K3-050", "Claim Publication", "Validate the versioned Claim / Claim Publication handoff record; peer execution remains authoritative.", "kaskad.system.050.v2", "system_050_claim_publication", "reference_runtime_contract"],
+    ["K3-051", "Proof Obligation", "Validate the versioned Proof / Proof Obligation handoff record; peer execution remains authoritative.", "kaskad.system.051.v2", "system_051_proof_obligation", "reference_runtime_contract"],
+    ["K3-052", "Proof Assumption", "Validate the versioned Proof / Proof Assumption handoff record; peer execution remains authoritative.", "kaskad.system.052.v2", "system_052_proof_assumption", "reference_runtime_contract"],
+    ["K3-053", "Proof Goal", "Validate the versioned Proof / Proof Goal handoff record; peer execution remains authoritative.", "kaskad.system.053.v2", "system_053_proof_goal", "reference_runtime_contract"],
+    ["K3-054", "Proof Step", "Validate the versioned Proof / Proof Step handoff record; peer execution remains authoritative.", "kaskad.system.054.v2", "system_054_proof_step", "reference_runtime_contract"],
+    ["K3-055", "Proof Dependency", "Validate the versioned Proof / Proof Dependency handoff record; peer execution remains authoritative.", "kaskad.system.055.v2", "system_055_proof_dependency", "reference_runtime_contract"],
+    ["K3-056", "Proof Result", "Validate the versioned Proof / Proof Result handoff record; peer execution remains authoritative.", "kaskad.system.056.v2", "system_056_proof_result", "reference_runtime_contract"],
+    ["K3-057", "Proof Digest", "Validate the versioned Proof / Proof Digest handoff record; peer execution remains authoritative.", "kaskad.system.057.v2", "system_057_proof_digest", "reference_runtime_contract"],
+    ["K3-058", "Proof Configuration", "Validate the versioned Proof / Proof Configuration handoff record; peer execution remains authoritative.", "kaskad.system.058.v2", "system_058_proof_configuration", "reference_runtime_contract"],
+    ["K3-059", "Proof Certificate Metadata", "Validate the versioned Proof / Proof Certificate Metadata handoff record; peer execution remains authoritative.", "kaskad.system.059.v2", "system_059_proof_certificate_metadata", "reference_runtime_contract"],
+    ["K3-060", "Counterexample Identity", "Validate the versioned Counterexample / Counterexample Identity handoff record; peer execution remains authoritative.", "kaskad.system.060.v2", "system_060_counterexample_identity", "reference_runtime_contract"],
+    ["K3-061", "Counterexample Input", "Validate the versioned Counterexample / Counterexample Input handoff record; peer execution remains authoritative.", "kaskad.system.061.v2", "system_061_counterexample_input", "reference_runtime_contract"],
+    ["K3-062", "Counterexample Output", "Validate the versioned Counterexample / Counterexample Output handoff record; peer execution remains authoritative.", "kaskad.system.062.v2", "system_062_counterexample_output", "reference_runtime_contract"],
+    ["K3-063", "Counterexample Condition", "Validate the versioned Counterexample / Counterexample Condition handoff record; peer execution remains authoritative.", "kaskad.system.063.v2", "system_063_counterexample_condition", "reference_runtime_contract"],
+    ["K3-064", "Counterexample Trace", "Validate the versioned Counterexample / Counterexample Trace handoff record; peer execution remains authoritative.", "kaskad.system.064.v2", "system_064_counterexample_trace", "reference_runtime_contract"],
+    ["K3-065", "Counterexample Minimality", "Validate the versioned Counterexample / Counterexample Minimality handoff record; peer execution remains authoritative.", "kaskad.system.065.v2", "system_065_counterexample_minimality", "reference_runtime_contract"],
+    ["K3-066", "Counterexample Relation", "Validate the versioned Counterexample / Counterexample Relation handoff record; peer execution remains authoritative.", "kaskad.system.066.v2", "system_066_counterexample_relation", "reference_runtime_contract"],
+    ["K3-067", "Counterexample Review", "Validate the versioned Counterexample / Counterexample Review handoff record; peer execution remains authoritative.", "kaskad.system.067.v2", "system_067_counterexample_review", "reference_runtime_contract"],
+    ["K3-068", "Counterexample Archive", "Validate the versioned Counterexample / Counterexample Archive handoff record; peer execution remains authoritative.", "kaskad.system.068.v2", "system_068_counterexample_archive", "reference_runtime_contract"],
+    ["K3-069", "Experiment Identity", "Validate the versioned Experiment / Experiment Identity handoff record; peer execution remains authoritative.", "kaskad.system.069.v2", "system_069_experiment_identity", "reference_runtime_contract"],
+    ["K3-070", "Experiment Parameters", "Validate the versioned Experiment / Experiment Parameters handoff record; peer execution remains authoritative.", "kaskad.system.070.v2", "system_070_experiment_parameters", "reference_runtime_contract"],
+    ["K3-071", "Experiment Seed", "Validate the versioned Experiment / Experiment Seed handoff record; peer execution remains authoritative.", "kaskad.system.071.v2", "system_071_experiment_seed", "reference_runtime_contract"],
+    ["K3-072", "Experiment Domain", "Validate the versioned Experiment / Experiment Domain handoff record; peer execution remains authoritative.", "kaskad.system.072.v2", "system_072_experiment_domain", "reference_runtime_contract"],
+    ["K3-073", "Experiment Range", "Validate the versioned Experiment / Experiment Range handoff record; peer execution remains authoritative.", "kaskad.system.073.v2", "system_073_experiment_range", "reference_runtime_contract"],
+    ["K3-074", "Experiment Result", "Validate the versioned Experiment / Experiment Result handoff record; peer execution remains authoritative.", "kaskad.system.074.v2", "system_074_experiment_result", "reference_runtime_contract"],
+    ["K3-075", "Experiment Checksum", "Validate the versioned Experiment / Experiment Checksum handoff record; peer execution remains authoritative.", "kaskad.system.075.v2", "system_075_experiment_checksum", "reference_runtime_contract"],
+    ["K3-076", "Experiment Replay", "Validate the versioned Experiment / Experiment Replay handoff record; peer execution remains authoritative.", "kaskad.system.076.v2", "system_076_experiment_replay", "reference_runtime_contract"],
+    ["K3-077", "Experiment Summary", "Validate the versioned Experiment / Experiment Summary handoff record; peer execution remains authoritative.", "kaskad.system.077.v2", "system_077_experiment_summary", "reference_runtime_contract"],
+    ["K3-078", "Research Source", "Validate the versioned Research / Research Source handoff record; peer execution remains authoritative.", "kaskad.system.078.v2", "system_078_research_source", "reference_runtime_contract"],
+    ["K3-079", "Research Reference", "Validate the versioned Research / Research Reference handoff record; peer execution remains authoritative.", "kaskad.system.079.v2", "system_079_research_reference", "reference_runtime_contract"],
+    ["K3-080", "Research Revision", "Validate the versioned Research / Research Revision handoff record; peer execution remains authoritative.", "kaskad.system.080.v2", "system_080_research_revision", "reference_runtime_contract"],
+    ["K3-081", "Research Dataset", "Validate the versioned Research / Research Dataset handoff record; peer execution remains authoritative.", "kaskad.system.081.v2", "system_081_research_dataset", "reference_runtime_contract"],
+    ["K3-082", "Research Table", "Validate the versioned Research / Research Table handoff record; peer execution remains authoritative.", "kaskad.system.082.v2", "system_082_research_table", "reference_runtime_contract"],
+    ["K3-083", "Research Figure", "Validate the versioned Research / Research Figure handoff record; peer execution remains authoritative.", "kaskad.system.083.v2", "system_083_research_figure", "reference_runtime_contract"],
+    ["K3-084", "Research Derivation", "Validate the versioned Research / Research Derivation handoff record; peer execution remains authoritative.", "kaskad.system.084.v2", "system_084_research_derivation", "reference_runtime_contract"],
+    ["K3-085", "Research Review", "Validate the versioned Research / Research Review handoff record; peer execution remains authoritative.", "kaskad.system.085.v2", "system_085_research_review", "reference_runtime_contract"],
+    ["K3-086", "Research Release", "Validate the versioned Research / Research Release handoff record; peer execution remains authoritative.", "kaskad.system.086.v2", "system_086_research_release", "reference_runtime_contract"]
+]
+
+export craft systems() {
+    yield SYSTEMS
+}
+
+export craft k3_groups_valid(groups) {
+    when kind(groups) != "list" or size(groups) == 0 or size(groups) > 10000 {
+        yield false
+    }
+    each coefficient in groups {
+        when kind(coefficient) != "number" or coefficient < 0 or coefficient > 999 or coefficient % 1 != 0 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft k3_add(left_groups, right_groups) {
+    when not k3_groups_valid(left_groups) or not k3_groups_valid(right_groups) {
+        yield [false, "K3-E1001", []]
+    }
+    vary width := size(left_groups)
+    when size(right_groups) > width {
+        change width := size(right_groups)
+    }
+    vary result := []
+    vary carry := 0
+    each index in range(0, width) {
+        vary left_value := 0
+        vary right_value := 0
+        when index < size(left_groups) {
+            change left_value := left_groups[index]
+        }
+        when index < size(right_groups) {
+            change right_value := right_groups[index]
+        }
+        make total := left_value + right_value + carry
+        change result := push(result, total % 1000)
+        change carry := total // 1000
+    }
+    when carry > 0 {
+        change result := push(result, carry)
+    }
+    yield [true, "kaskad.k3-sum.v1", result]
+}
+
+export craft claim_record_valid(claim) {
+    when kind(claim) != "list" or size(claim) != 5 {
+        yield [false, "K3-E1101"]
+    }
+    when claim[0] != "kaskad.claim.v1" {
+        yield [false, "K3-E1102"]
+    }
+    when kind(claim[1]) != "text" or size(claim[1]) == 0 or kind(claim[2]) != "text" or size(claim[2]) == 0 {
+        yield [false, "K3-E1103"]
+    }
+    when not contains(["open", "supported", "refuted", "unknown"], claim[3]) {
+        yield [false, "K3-E1104"]
+    }
+    when kind(claim[4]) != "list" {
+        yield [false, "K3-E1105"]
+    }
+    when (claim[3] == "supported" or claim[3] == "refuted") and size(claim[4]) == 0 {
+        yield [false, "K3-E1106"]
+    }
+    yield [true, "claim record shape valid"]
+}
+
+export craft experiment_record_valid(experiment) {
+    when kind(experiment) != "list" or size(experiment) != 7 {
+        yield [false, "K3-E1201"]
+    }
+    when experiment[0] != "kaskad.experiment.v1" or experiment[2] != 1000 {
+        yield [false, "K3-E1202"]
+    }
+    when kind(experiment[1]) != "text" or size(experiment[1]) == 0 {
+        yield [false, "K3-E1203"]
+    }
+    when not k3_groups_valid(experiment[3]) or not k3_groups_valid(experiment[4]) {
+        yield [false, "K3-E1204"]
+    }
+    when kind(experiment[5]) != "number" or experiment[5] < 0 {
+        yield [false, "K3-E1205"]
+    }
+    when kind(experiment[6]) != "text" or size(experiment[6]) == 0 {
+        yield [false, "K3-E1206"]
+    }
+    yield [true, "finite experiment record"]
+}
+
+export craft proof_result_gate(proof) {
+    when kind(proof) != "list" or size(proof) != 5 {
+        yield [false, "K3-E1301"]
+    }
+    when proof[0] != "kaskad.proof-result.v1" {
+        yield [false, "K3-E1302"]
+    }
+    when not contains(["PROVEN", "REFUTED", "UNKNOWN"], proof[1]) {
+        yield [false, "K3-E1303"]
+    }
+    when kind(proof[2]) != "text" or size(proof[2]) != 64 or kind(proof[3]) != "text" or size(proof[3]) != 64 {
+        yield [false, "K3-E1304"]
+    }
+    when kind(proof[4]) != "number" or proof[4] <= 0 {
+        yield [false, "K3-E1305"]
+    }
+    yield [proof[1] == "PROVEN", "proof status is evidence-bound; UNKNOWN and REFUTED fail strict admission"]
+}
+
+
+# Every additional federation entry has its own versioned record contract.
+# This bounded envelope validator is intentionally separate from peer execution.
+craft system_record_valid(record, expected_schema, error_code) {
+    when kind(record) != "list" {
+        yield [false, error_code]
+    }
+    when size(record) != 5 {
+        yield [false, error_code]
+    }
+    when record[0] != expected_schema {
+        yield [false, error_code]
+    }
+    when record[1] != REPOSITORY_ID {
+        yield [false, error_code]
+    }
+    when kind(record[2]) != "number" or record[2] < 1 or record[2] % 1 != 0 {
+        yield [false, error_code]
+    }
+    when kind(record[3]) != "list" or size(record[3]) > 10000 {
+        yield [false, error_code]
+    }
+    when kind(record[4]) != "text" or size(record[4]) == 0 {
+        yield [false, error_code]
+    }
+    yield [true, expected_schema]
+}
+
+export craft system_006_k3_parse(record) {
+    yield system_record_valid(record, "kaskad.system.006.v2", "K3-E0006")
+}
+
+export craft system_007_k3_format(record) {
+    yield system_record_valid(record, "kaskad.system.007.v2", "K3-E0007")
+}
+
+export craft system_008_k3_normalize(record) {
+    yield system_record_valid(record, "kaskad.system.008.v2", "K3-E0008")
+}
+
+export craft system_009_k3_group(record) {
+    yield system_record_valid(record, "kaskad.system.009.v2", "K3-E0009")
+}
+
+export craft system_010_k3_zero(record) {
+    yield system_record_valid(record, "kaskad.system.010.v2", "K3-E0010")
+}
+
+export craft system_011_k3_compare(record) {
+    yield system_record_valid(record, "kaskad.system.011.v2", "K3-E0011")
+}
+
+export craft system_012_k3_order(record) {
+    yield system_record_valid(record, "kaskad.system.012.v2", "K3-E0012")
+}
+
+export craft system_013_k3_serialize(record) {
+    yield system_record_valid(record, "kaskad.system.013.v2", "K3-E0013")
+}
+
+export craft system_014_k3_roundtrip(record) {
+    yield system_record_valid(record, "kaskad.system.014.v2", "K3-E0014")
+}
+
+export craft system_015_k3_addition(record) {
+    yield system_record_valid(record, "kaskad.system.015.v2", "K3-E0015")
+}
+
+export craft system_016_k3_subtraction(record) {
+    yield system_record_valid(record, "kaskad.system.016.v2", "K3-E0016")
+}
+
+export craft system_017_k3_multiplication(record) {
+    yield system_record_valid(record, "kaskad.system.017.v2", "K3-E0017")
+}
+
+export craft system_018_k3_division(record) {
+    yield system_record_valid(record, "kaskad.system.018.v2", "K3-E0018")
+}
+
+export craft system_019_k3_remainder(record) {
+    yield system_record_valid(record, "kaskad.system.019.v2", "K3-E0019")
+}
+
+export craft system_020_k3_carry(record) {
+    yield system_record_valid(record, "kaskad.system.020.v2", "K3-E0020")
+}
+
+export craft system_021_k3_borrow(record) {
+    yield system_record_valid(record, "kaskad.system.021.v2", "K3-E0021")
+}
+
+export craft system_022_k3_magnitude(record) {
+    yield system_record_valid(record, "kaskad.system.022.v2", "K3-E0022")
+}
+
+export craft system_023_k3_integer(record) {
+    yield system_record_valid(record, "kaskad.system.023.v2", "K3-E0023")
+}
+
+export craft system_024_rational_value(record) {
+    yield system_record_valid(record, "kaskad.system.024.v2", "K3-E0024")
+}
+
+export craft system_025_rational_numerator(record) {
+    yield system_record_valid(record, "kaskad.system.025.v2", "K3-E0025")
+}
+
+export craft system_026_rational_denominator(record) {
+    yield system_record_valid(record, "kaskad.system.026.v2", "K3-E0026")
+}
+
+export craft system_027_rational_reduce(record) {
+    yield system_record_valid(record, "kaskad.system.027.v2", "K3-E0027")
+}
+
+export craft system_028_rational_compare(record) {
+    yield system_record_valid(record, "kaskad.system.028.v2", "K3-E0028")
+}
+
+export craft system_029_rational_sum(record) {
+    yield system_record_valid(record, "kaskad.system.029.v2", "K3-E0029")
+}
+
+export craft system_030_rational_product(record) {
+    yield system_record_valid(record, "kaskad.system.030.v2", "K3-E0030")
+}
+
+export craft system_031_rational_bound(record) {
+    yield system_record_valid(record, "kaskad.system.031.v2", "K3-E0031")
+}
+
+export craft system_032_rational_measure(record) {
+    yield system_record_valid(record, "kaskad.system.032.v2", "K3-E0032")
+}
+
+export craft system_033_sequence_definition(record) {
+    yield system_record_valid(record, "kaskad.system.033.v2", "K3-E0033")
+}
+
+export craft system_034_sequence_term(record) {
+    yield system_record_valid(record, "kaskad.system.034.v2", "K3-E0034")
+}
+
+export craft system_035_sequence_window(record) {
+    yield system_record_valid(record, "kaskad.system.035.v2", "K3-E0035")
+}
+
+export craft system_036_sequence_prefix(record) {
+    yield system_record_valid(record, "kaskad.system.036.v2", "K3-E0036")
+}
+
+export craft system_037_sequence_recurrence(record) {
+    yield system_record_valid(record, "kaskad.system.037.v2", "K3-E0037")
+}
+
+export craft system_038_sequence_boundary(record) {
+    yield system_record_valid(record, "kaskad.system.038.v2", "K3-E0038")
+}
+
+export craft system_039_sequence_comparison(record) {
+    yield system_record_valid(record, "kaskad.system.039.v2", "K3-E0039")
+}
+
+export craft system_040_sequence_summary(record) {
+    yield system_record_valid(record, "kaskad.system.040.v2", "K3-E0040")
+}
+
+export craft system_041_sequence_evidence(record) {
+    yield system_record_valid(record, "kaskad.system.041.v2", "K3-E0041")
+}
+
+export craft system_042_claim_identity(record) {
+    yield system_record_valid(record, "kaskad.system.042.v2", "K3-E0042")
+}
+
+export craft system_043_claim_statement(record) {
+    yield system_record_valid(record, "kaskad.system.043.v2", "K3-E0043")
+}
+
+export craft system_044_claim_assumption(record) {
+    yield system_record_valid(record, "kaskad.system.044.v2", "K3-E0044")
+}
+
+export craft system_045_claim_status(record) {
+    yield system_record_valid(record, "kaskad.system.045.v2", "K3-E0045")
+}
+
+export craft system_046_claim_dependency(record) {
+    yield system_record_valid(record, "kaskad.system.046.v2", "K3-E0046")
+}
+
+export craft system_047_claim_obligation(record) {
+    yield system_record_valid(record, "kaskad.system.047.v2", "K3-E0047")
+}
+
+export craft system_048_claim_counterexample(record) {
+    yield system_record_valid(record, "kaskad.system.048.v2", "K3-E0048")
+}
+
+export craft system_049_claim_review(record) {
+    yield system_record_valid(record, "kaskad.system.049.v2", "K3-E0049")
+}
+
+export craft system_050_claim_publication(record) {
+    yield system_record_valid(record, "kaskad.system.050.v2", "K3-E0050")
+}
+
+export craft system_051_proof_obligation(record) {
+    yield system_record_valid(record, "kaskad.system.051.v2", "K3-E0051")
+}
+
+export craft system_052_proof_assumption(record) {
+    yield system_record_valid(record, "kaskad.system.052.v2", "K3-E0052")
+}
+
+export craft system_053_proof_goal(record) {
+    yield system_record_valid(record, "kaskad.system.053.v2", "K3-E0053")
+}
+
+export craft system_054_proof_step(record) {
+    yield system_record_valid(record, "kaskad.system.054.v2", "K3-E0054")
+}
+
+export craft system_055_proof_dependency(record) {
+    yield system_record_valid(record, "kaskad.system.055.v2", "K3-E0055")
+}
+
+export craft system_056_proof_result(record) {
+    yield system_record_valid(record, "kaskad.system.056.v2", "K3-E0056")
+}
+
+export craft system_057_proof_digest(record) {
+    yield system_record_valid(record, "kaskad.system.057.v2", "K3-E0057")
+}
+
+export craft system_058_proof_configuration(record) {
+    yield system_record_valid(record, "kaskad.system.058.v2", "K3-E0058")
+}
+
+export craft system_059_proof_certificate_metadata(record) {
+    yield system_record_valid(record, "kaskad.system.059.v2", "K3-E0059")
+}
+
+export craft system_060_counterexample_identity(record) {
+    yield system_record_valid(record, "kaskad.system.060.v2", "K3-E0060")
+}
+
+export craft system_061_counterexample_input(record) {
+    yield system_record_valid(record, "kaskad.system.061.v2", "K3-E0061")
+}
+
+export craft system_062_counterexample_output(record) {
+    yield system_record_valid(record, "kaskad.system.062.v2", "K3-E0062")
+}
+
+export craft system_063_counterexample_condition(record) {
+    yield system_record_valid(record, "kaskad.system.063.v2", "K3-E0063")
+}
+
+export craft system_064_counterexample_trace(record) {
+    yield system_record_valid(record, "kaskad.system.064.v2", "K3-E0064")
+}
+
+export craft system_065_counterexample_minimality(record) {
+    yield system_record_valid(record, "kaskad.system.065.v2", "K3-E0065")
+}
+
+export craft system_066_counterexample_relation(record) {
+    yield system_record_valid(record, "kaskad.system.066.v2", "K3-E0066")
+}
+
+export craft system_067_counterexample_review(record) {
+    yield system_record_valid(record, "kaskad.system.067.v2", "K3-E0067")
+}
+
+export craft system_068_counterexample_archive(record) {
+    yield system_record_valid(record, "kaskad.system.068.v2", "K3-E0068")
+}
+
+export craft system_069_experiment_identity(record) {
+    yield system_record_valid(record, "kaskad.system.069.v2", "K3-E0069")
+}
+
+export craft system_070_experiment_parameters(record) {
+    yield system_record_valid(record, "kaskad.system.070.v2", "K3-E0070")
+}
+
+export craft system_071_experiment_seed(record) {
+    yield system_record_valid(record, "kaskad.system.071.v2", "K3-E0071")
+}
+
+export craft system_072_experiment_domain(record) {
+    yield system_record_valid(record, "kaskad.system.072.v2", "K3-E0072")
+}
+
+export craft system_073_experiment_range(record) {
+    yield system_record_valid(record, "kaskad.system.073.v2", "K3-E0073")
+}
+
+export craft system_074_experiment_result(record) {
+    yield system_record_valid(record, "kaskad.system.074.v2", "K3-E0074")
+}
+
+export craft system_075_experiment_checksum(record) {
+    yield system_record_valid(record, "kaskad.system.075.v2", "K3-E0075")
+}
+
+export craft system_076_experiment_replay(record) {
+    yield system_record_valid(record, "kaskad.system.076.v2", "K3-E0076")
+}
+
+export craft system_077_experiment_summary(record) {
+    yield system_record_valid(record, "kaskad.system.077.v2", "K3-E0077")
+}
+
+export craft system_078_research_source(record) {
+    yield system_record_valid(record, "kaskad.system.078.v2", "K3-E0078")
+}
+
+export craft system_079_research_reference(record) {
+    yield system_record_valid(record, "kaskad.system.079.v2", "K3-E0079")
+}
+
+export craft system_080_research_revision(record) {
+    yield system_record_valid(record, "kaskad.system.080.v2", "K3-E0080")
+}
+
+export craft system_081_research_dataset(record) {
+    yield system_record_valid(record, "kaskad.system.081.v2", "K3-E0081")
+}
+
+export craft system_082_research_table(record) {
+    yield system_record_valid(record, "kaskad.system.082.v2", "K3-E0082")
+}
+
+export craft system_083_research_figure(record) {
+    yield system_record_valid(record, "kaskad.system.083.v2", "K3-E0083")
+}
+
+export craft system_084_research_derivation(record) {
+    yield system_record_valid(record, "kaskad.system.084.v2", "K3-E0084")
+}
+
+export craft system_085_research_review(record) {
+    yield system_record_valid(record, "kaskad.system.085.v2", "K3-E0085")
+}
+
+export craft system_086_research_release(record) {
+    yield system_record_valid(record, "kaskad.system.086.v2", "K3-E0086")
+}

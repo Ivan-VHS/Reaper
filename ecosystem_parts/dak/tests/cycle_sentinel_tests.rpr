@@ -1,0 +1,74 @@
+# Reaper policy conformance for DAK Cycle Sentinel v1.
+import "../kernel/cycle_sentinel.rpr" as sentinel
+import "../kernel/system.rpr" as system
+
+make boot := [1, 0, 0, "boot", 0]
+make observe := [2, 1, 0, "observation", 0]
+make invalid_impact := [3, 2, 41, "access-denied", 0]
+make invalid_subject := [3, 2, 0, "integrity-failure", 1000]
+make invalid_code := [3, 2, 41, "mind-control", 1000]
+make bad_sequence := [4, 2, 41, "access-denied", 1000]
+make reversed_tick := [3, 0, 41, "access-denied", 1000]
+
+assert(system["name"]() == "DAK", "system identity is DAK")
+assert(system["cycle_sentinel_report"]()[0] == "dak.cycle-sentinel.v1", "system exposes the sentinel report")
+assert(sentinel["event_code_id"]("boot") == 1, "boot event keeps the native event code")
+assert(sentinel["event_code_id"]("recovery-verified") == 7, "recovery event keeps the native event code")
+assert(sentinel["event_code_id"]("unknown") == nothing, "unknown event has no native code")
+assert(sentinel["event_valid"](boot), "boot event is valid")
+assert(sentinel["event_valid"](observe), "observation event is valid")
+assert(not sentinel["event_valid"](invalid_impact), "incident impact must be positive")
+assert(not sentinel["event_valid"](invalid_subject), "incident must have a subject")
+assert(not sentinel["event_valid"](invalid_code), "unknown event code is rejected")
+assert(sentinel["events_valid"]([boot, observe]), "ordered event window is valid")
+assert(not sentinel["events_valid"]([boot, bad_sequence]), "sequence gaps are rejected")
+assert(not sentinel["events_valid"]([boot, reversed_tick]), "logical time cannot move backwards")
+
+make access_events := [
+    [1, 1, 7, "access-denied", 1000],
+    [2, 2, 7, "access-denied", 1000],
+    [3, 3, 7, "access-denied", 1000],
+    [4, 4, 7, "access-denied", 1000],
+    [5, 5, 7, "access-denied", 1000],
+    [6, 6, 7, "access-denied", 1000],
+    [7, 7, 7, "access-denied", 1000],
+    [8, 8, 7, "access-denied", 1000]
+]
+make replay_events := [
+    [1, 1, 9, "replay-detected", 1000],
+    [2, 2, 9, "replay-detected", 1000],
+    [3, 3, 9, "replay-detected", 1000],
+    [4, 4, 9, "replay-detected", 1000]
+]
+make combined_events := [
+    [1, 1, 7, "access-denied", 1000],
+    [2, 2, 7, "access-denied", 1000],
+    [3, 3, 7, "access-denied", 1000],
+    [4, 4, 7, "access-denied", 1000],
+    [5, 5, 7, "access-denied", 1000],
+    [6, 6, 7, "access-denied", 1000],
+    [7, 7, 7, "access-denied", 1000],
+    [8, 8, 7, "access-denied", 1000],
+    [9, 9, 9, "replay-detected", 1000],
+    [10, 10, 9, "replay-detected", 1000],
+    [11, 11, 9, "replay-detected", 1000],
+    [12, 12, 9, "replay-detected", 1000]
+]
+make recovery_events := [
+    [1, 1, 7, "integrity-failure", 1000],
+    [2, 2, 0, "recovery-verified", 0]
+]
+
+assert(sentinel["risk_score"](access_events) == 2000, "repeated access denials require review")
+assert(sentinel["risk_score"](replay_events) == 5000, "replay sequence reaches containment advisory threshold")
+assert(sentinel["risk_score"](combined_events) == 7000, "risk weights accumulate across event classes")
+assert(sentinel["risk_score"](recovery_events) == 2500, "verified recovery is recorded, not used to erase evidence")
+assert(sentinel["recommendation"](access_events) == [true, 2000, "review-required", "require-operator-review"], "review recommendation is stable")
+assert(sentinel["recommendation"](replay_events) == [true, 5000, "containment-recommended", "recommend-human-reviewed-containment"], "containment remains human reviewed")
+assert(sentinel["recommendation"]([boot, observe]) == [true, 0, "watching", "continue-observation"], "neutral evidence does not trigger intervention")
+assert(sentinel["recommendation"]([boot, bad_sequence])[0] == false, "invalid evidence fails closed")
+
+assert(sentinel["retention_decision"](63, false) == "retain-in-bounded-window", "partial journal remains in the volatile window")
+assert(sentinel["retention_decision"](64, false) == "rolling-window-overwrites-oldest-export-not-authorized", "full volatile ring cannot claim durable retention")
+assert(sentinel["retention_decision"](64, true) == "allow-explicit-export-request", "authorized export remains an explicit request")
+assert(sentinel["retention_decision"](65, true) == "deny-invalid-count", "history count cannot exceed capacity")

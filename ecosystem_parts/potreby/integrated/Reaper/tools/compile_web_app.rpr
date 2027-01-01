@@ -1,0 +1,90 @@
+# Converted from Python: integrated/Reaper/tools/compile_web_app.py
+# Target language: Reaper (.rpr)
+
+# Export a Reaper-authored render plan using the bounded reference runtime.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+if (not (str(ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(ROOT))
+}
+# py-import: from reaper.runtime import Interpreter
+make PLAN_SCHEMA := "reaper.web.render-plan.v1"
+craft require_json_value(value, location) {
+    if ((value == nothing) or (type(value) in [str, bool, int])) {
+        yield nothing
+    }
+    if (type(value) == float) {
+        if ((value != value) or (value in [float("inf"), float("-inf")])) {
+            # py-stmt: raise ValueError(f'{location} contains a non-finite number')
+        }
+        yield nothing
+    }
+    if isinstance(value, list) {
+        each _item in enumerate(value) {
+            make _ := require_json_value(item, text(location) ++ "[" ++ text(index) ++ "]")
+        }
+        yield nothing
+    }
+    # py-stmt: raise TypeError(f'{location} contains unsupported value type {type(value).__name__}')
+}
+
+craft compile_plan(source_path, variable, output_dir) {
+    change source_path := source_path["resolve"]()
+    if (not source_path["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(f'Reaper source file does not exist: {source_path}')
+    }
+    make output_log := []
+    make interpreter := Interpreter(output_log["append"], 250000, 96, 16384, 1000000, false, ((16 * 1024) * 1024), 8)
+    make _ := interpreter["run"](source_path["read_text"]("utf-8"), str(source_path), "treewalk")
+    make result := interpreter["globals"]["get"](variable)
+    if ((not isinstance(result, list)) or (len(result) != 3) or (result[0] != true)) {
+        make reason := pick((isinstance(result, list) and (len(result) > 2)), result[2], "no successful result")
+        # py-stmt: raise ValueError(f'Reaper render-plan compilation failed: {reason}')
+    }
+    make plan := result[1]
+    if ((not isinstance(plan, list)) or (len(plan) != 6) or (plan[0] != PLAN_SCHEMA) or (not isinstance(plan[1], str)) or (not isinstance(plan[2], list))) {
+        # py-stmt: raise ValueError('Reaper returned an invalid or unsupported render-plan descriptor')
+    }
+    make _ := require_json_value(plan)
+    make encoded := (json["dumps"](plan, false, false, [",", ":"]) + "\n")
+    make payload := encoded["encode"]("utf-8")
+    make _ := output_dir["mkdir"](true, true)
+    make output_path := (output_dir / "reaper_web_plan.v1.json")
+    make _ := output_path["write_bytes"](payload)
+    make manifest_path := (output_dir / "reaper_web_package.v1.json")
+    if manifest_path["is_file"]() {
+        vary manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    } else {
+        vary manifest := {"schema": "reaper.web.package.v1", "version": "1.0.0", "render_plan_schema": PLAN_SCHEMA, "entry": "index.html"}
+    }
+    # py-assign: manifest['render_plan'] = {'path': output_path.name, 'sha256': hashlib.sha256(payload).hexdigest(), 'schema': PLAN_SCHEMA, 'application_id': plan[1], 'source': str(source_path.relative_to(ROOT)) if source_path.is_relative_to(ROOT) else source_path.name, 'producer': 'Reaper .rpr reference runtime', 'native_aot': False}
+    vary _tmp_assign := {"path": output_path["name"], "sha256": hashlib["sha256"](payload)["hexdigest"](), "schema": PLAN_SCHEMA, "application_id": plan[1], "source": pick(source_path["is_relative_to"](ROOT), str(source_path["relative_to"](ROOT)), source_path["name"]), "producer": "Reaper .rpr reference runtime", "native_aot": false}
+    make _ := manifest_path["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8", "\n")
+    yield output_path
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("source", Path, "Reaper .rpr application source")
+    make _ := parser["add_argument"]("--variable", "compiled_plan", "Global variable containing render_plan() result")
+    make _ := parser["add_argument"]("--output-dir", Path, ((ROOT / "build") / "web"))
+    make args := parser["parse_args"]()
+    # py-try
+    make output := compile_plan(args["source"], args["variable"], args["output_dir"]["resolve"]())
+    # py-except (OSError, RuntimeError, ValueError, TypeError)
+    emit "Reaper web application build failed: " ++ text(error)
+    yield 1
+    emit "Compiled Reaper render plan: " ++ text(output)
+    emit "Bytes: " ++ text(output["stat"]()["st_size"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

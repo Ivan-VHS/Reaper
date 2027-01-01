@@ -1,0 +1,85 @@
+# Converted from Python: integrated/Reaper/tests/test_ivhs_release.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from argparse import Namespace
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from scripts import ivhs_release
+# class ReproducibleReleaseManifestTests(unittest.TestCase)
+craft ReproducibleReleaseManifestTests___make_package(self, directory) {
+    make archive := (directory / "ivhs-reaper-studio-windows-x64.zip")
+    make manifest := {"schema": "ivhs.application-release", "schema_version": 1, "publisher": "Ivan-VHS", "product_id": "reaper-studio", "product_name": "Reaper Studio", "version": "1.0.0", "repository": "Ivan-VHS/Reaper", "source": {"ref": "refs/tags/v1.0.0", "commit": "abcdef0123456789"}, "platform": {"os": "windows", "architecture": "x86_64", "id": "windows-x64"}, "entrypoints": {"windows": "Reaper-Studio.exe"}}
+    # py-with: zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED)
+    make _ := bundle["writestr"]("ivhs-app.json", json["dumps"](manifest))
+    make _ := bundle["writestr"]("Reaper-Studio.exe", "b'test binary fixture'")
+    yield archive
+}
+
+craft ReproducibleReleaseManifestTests__test_finalize_is_deterministic_for_same_inputs(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make directory := Path(temporary)
+    make _ := self["_make_package"](directory)
+    make args := Namespace(str(directory), "Ivan-VHS/Reaper", "1.0.0", "abcdef0123456789")
+    # py-with: patch.dict(os.environ, {'SOURCE_DATE_EPOCH': '1760000000'})
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make _ := ivhs_release["finalize"](args)
+    make first_manifest := (directory / "IVHS-RELEASE-MANIFEST.json")["read_bytes"]()
+    make first_sums := (directory / "SHA256SUMS.txt")["read_bytes"]()
+    make _ := ivhs_release["finalize"](args)
+    make second_manifest := (directory / "IVHS-RELEASE-MANIFEST.json")["read_bytes"]()
+    make second_sums := (directory / "SHA256SUMS.txt")["read_bytes"]()
+    make _ := self["assertEqual"](first_manifest, second_manifest)
+    make _ := self["assertEqual"](first_sums, second_sums)
+    make manifest := json["loads"](first_manifest)
+    make expected := datetime["fromtimestamp"](1760000000, timezone["utc"])["replace"](0)["isoformat"]()
+    make _ := self["assertEqual"](manifest["created_at_utc"], expected)
+    make _ := self["assertEqual"]("[item['name'] for item in manifest['artifacts']]", ["ivhs-reaper-studio-windows-x64.zip"])
+}
+
+craft ReproducibleReleaseManifestTests__test_package_archive_is_deterministic(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source := (root / "source")
+    make output := (root / "output")
+    make _ := source["mkdir"]()
+    make _ := (source / "Reaper-Studio.exe")["write_bytes"]("b'stable binary fixture'")
+    make _ := (source / "README.md")["write_text"]("Reaper Studio\\n", "utf-8")
+    make _ := (source / "LICENSE")["write_text"]("test license\\n", "utf-8")
+    make args := Namespace(str(source), str(output), "reaper-studio", "Reaper Studio", "1.0.0", "windows-x64", "Ivan-VHS/Reaper", "refs/tags/v1.0.0", "abcdef0123456789", "Reaper-Studio.exe")
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make _ := ivhs_release["package"](args)
+    make archive := (output / "ivhs-reaper-studio-windows-x64.zip")
+    make first_bytes := archive["read_bytes"]()
+    make _ := ivhs_release["package"](args)
+    make second_bytes := archive["read_bytes"]()
+    make _ := self["assertEqual"](first_bytes, second_bytes)
+    # py-with: zipfile.ZipFile(archive)
+    make names := bundle["namelist"]()
+    make _ := self["assertEqual"](names, sorted(names))
+    make _ := self["assertIn"]("ivhs-app.json", names)
+    make _ := self["assertTrue"](all("(info.date_time == (1980, 1, 1, 0, 0, 0) for info in bundle.infolist())"))
+}
+
+craft ReproducibleReleaseManifestTests__test_invalid_source_date_epoch_is_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make directory := Path(temporary)
+    make _ := self["_make_package"](directory)
+    make args := Namespace(str(directory), "Ivan-VHS/Reaper", "1.0.0", "abcdef0123456789")
+    # py-with: patch.dict(os.environ, {'SOURCE_DATE_EPOCH': 'not-an-integer'})
+    # py-with: contextlib.redirect_stderr(io.StringIO())
+    # py-with: self.assertRaises(SystemExit)
+    make _ := ivhs_release["finalize"](args)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

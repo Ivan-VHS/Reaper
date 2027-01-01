@@ -1,0 +1,39 @@
+import "domains/akira/contract.rpr" as akira
+
+make valid_order := [
+    ["esper_research_begins", 10],
+    ["tokyo_1988_incident", 20],
+    ["third_world_war", 30],
+    ["neo_tokyo_reconstruction", 40],
+    ["neo_tokyo_2019", 50],
+    ["tetsuo_accident", 60],
+    ["tetsuo_awakening", 70],
+    ["akira_stadium_confrontation", 80]
+]
+
+make duplicate_order := [
+    ["first", 10],
+    ["second", 10]
+]
+
+make malformed_order := [
+    ["first", 10],
+    ["not-a-pair"]
+]
+
+assert(akira.akira_world_identity_valid("reaper.akira-world-ir/v1", 1),
+       "canonical Akira Story IR identity is accepted")
+assert(not akira.akira_world_identity_valid("reaper.akira-world-ir/v9", 9),
+       "unsupported Story IR identity is rejected")
+assert(akira.akira_references_valid(["kaneda", "tetsuo"], akira.AKIRA_CHARACTER_IDS),
+       "known character references resolve")
+assert(not akira.akira_references_valid(["unknown_character"], akira.AKIRA_CHARACTER_IDS),
+       "unknown character references are rejected")
+assert(akira.akira_timeline_order_valid(valid_order),
+       "strictly increasing timeline order is accepted")
+assert(not akira.akira_timeline_order_valid(duplicate_order),
+       "duplicate timeline order is rejected")
+assert(not akira.akira_timeline_order_valid(malformed_order),
+       "malformed event tuples are rejected")
+
+emit "AKIRA_WORLD_POLICY_V1:PASS"

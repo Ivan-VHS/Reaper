@@ -1,0 +1,157 @@
+# Converted from C#: projects/orbital-breach/Core/ReplayBuffer.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Buffers.Binary;
+
+# cs: namespace OrbitalBreach.Core;
+
+# / <summary>
+# / Bounded, allocation-free input recorder. The file format is versioned and
+# / carries the sector seed and packed plan alongside the exact host-tick input.
+# / </summary>
+# cs: public sealed class ReplayBuffer
+# cs: {
+    # cs: public const int DefaultCapacity = 8192;
+    # cs: private const int Magic = 0x3152424F; // "OBR1" in little-endian byte order.
+    # cs: private const ushort Version = 1;
+
+    # cs: private readonly ReplayFrame[] _frames;
+    # cs: private int _writeIndex;
+    # cs: private int _count;
+
+    # cs: public ReplayBuffer(ulong seed, SlotPlan plan, int capacity = DefaultCapacity)
+    # cs: {
+        # cs: if (capacity < 1 || capacity > 1_000_000)
+            # cs: throw new ArgumentOutOfRangeException(nameof(capacity));
+
+        # cs: Seed = seed;
+        # cs: Plan = plan;
+        # cs: _frames = new ReplayFrame[capacity];
+    }
+
+    # cs: public ulong Seed { get; }
+    # cs: public SlotPlan Plan { get; }
+    # cs: public int Count => _count;
+    # cs: public int Capacity => _frames.Length;
+
+    craft Record(hostTick, pressed, held) {
+    # cs: {
+        # cs: _frames[_writeIndex] = new ReplayFrame(hostTick, pressed, held);
+        # cs: _writeIndex = (_writeIndex + 1) % _frames.Length;
+        # cs: if (_count < _frames.Length)
+            # cs: _count++;
+    }
+
+    craft TryGetFrame(index, ReplayFrame) {
+    # cs: {
+        # cs: if ((uint)index >= (uint)_count)
+        # cs: {
+            # cs: frame = default;
+            yield false
+        }
+
+        # cs: int oldest = (_writeIndex - _count + _frames.Length) % _frames.Length;
+        # cs: frame = _frames[(oldest + index) % _frames.Length];
+        yield true
+    }
+
+    craft Clone() {
+    # cs: {
+        vary copy := new ReplayBuffer(Seed, Plan, Math.Max(1, _count))
+        # cs: for (int i = 0; i < _count; i++)
+        # cs: {
+            # cs: TryGetFrame(i, out ReplayFrame frame);
+            # cs: copy.Record(frame.HostTick, frame.Pressed, frame.Held);
+        }
+        yield copy
+    }
+
+    craft WriteTo(destination) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(destination);
+        # cs: using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
+        # cs: writer.Write(Magic);
+        # cs: writer.Write(Version);
+        # cs: writer.Write(Seed);
+        # cs: writer.Write(Plan.Packed);
+        # cs: writer.Write(_count);
+
+        # cs: for (int i = 0; i < _count; i++)
+        # cs: {
+            # cs: TryGetFrame(i, out ReplayFrame frame);
+            # cs: writer.Write(frame.HostTick);
+            # cs: writer.Write(frame.Pressed);
+            # cs: writer.Write(frame.Held);
+        }
+
+        # cs: writer.Write(ComputeChecksum());
+        # cs: writer.Flush();
+    }
+
+    craft ReadFrom(source) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(source);
+        # cs: using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
+
+        # cs: if (reader.ReadInt32() != Magic)
+            # cs: throw new InvalidDataException("Not an ORBITAL BREACH replay.");
+        # cs: if (reader.ReadUInt16() != Version)
+            # cs: throw new InvalidDataException("Unsupported replay version.");
+
+        # cs: ulong seed = reader.ReadUInt64();
+        # cs: SlotPlan plan = SlotPlan.FromPacked(reader.ReadUInt64());
+        # cs: int count = reader.ReadInt32();
+        # cs: if (count < 0 || count > DefaultCapacity)
+            # cs: throw new InvalidDataException("Replay frame count is outside the supported bound.");
+
+        vary replay := new ReplayBuffer(seed, plan, Math.Max(1, count))
+        # cs: int previousTick = 0;
+        # cs: for (int i = 0; i < count; i++)
+        # cs: {
+            # cs: int tick = reader.ReadInt32();
+            # cs: bool pressed = reader.ReadBoolean();
+            # cs: bool held = reader.ReadBoolean();
+            # cs: if (tick <= previousTick)
+                # cs: throw new InvalidDataException("Replay ticks must be strictly increasing.");
+            # cs: previousTick = tick;
+            # cs: replay.Record(tick, pressed, held);
+        }
+
+        # cs: ulong expected = reader.ReadUInt64();
+        # cs: if (replay.ComputeChecksum() != expected)
+            # cs: throw new InvalidDataException("Replay checksum mismatch.");
+
+        yield replay
+    }
+
+    craft ComputeChecksum() {
+    # cs: {
+        # cs: const ulong offset = 14695981039346656037UL;
+        # cs: const ulong prime = 1099511628211UL;
+        # cs: ulong hash = offset;
+
+        # cs: Mix(Seed);
+        # cs: Mix(Plan.Packed);
+        # cs: Mix((ulong)_count);
+        # cs: for (int i = 0; i < _count; i++)
+        # cs: {
+            # cs: TryGetFrame(i, out ReplayFrame frame);
+            # cs: Mix((uint)frame.HostTick);
+            # cs: Mix(frame.Pressed ? 1UL : 0UL);
+            # cs: Mix(frame.Held ? 1UL : 0UL);
+        }
+
+        yield hash
+
+        # cs: void Mix(ulong value)
+        # cs: {
+            # cs: for (int b = 0; b < 8; b++)
+            # cs: {
+                # cs: hash ^= (byte)(value & 0xFF);
+                # cs: hash *= prime;
+                # cs: value >>= 8;
+            }
+        }
+    }
+}
+}}}}}}

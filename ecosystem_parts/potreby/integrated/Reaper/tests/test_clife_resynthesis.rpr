@@ -1,0 +1,112 @@
+# Converted from Python: integrated/Reaper/tests/test_clife_resynthesis.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.validate_clife_resynthesis import LABEL_RE, ROOT, create_checkpoint, create_recovery_branch, inspect_git, validate_policy
+# class CLifePolicyTests(unittest.TestCase)
+# @classmethod
+craft CLifePolicyTests__setUpClass(cls) {
+    # py-assign: cls.policy = json.loads((ROOT / '.clife/resynthesis-policy.v1.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / ".clife/resynthesis-policy.v1.json")["read_text"]("utf-8"))
+}
+
+craft CLifePolicyTests__test_repository_policy_is_valid(self) {
+    make _ := self["assertEqual"](validate_policy(self["policy"], ROOT), [])
+}
+
+craft CLifePolicyTests__test_rejects_automatic_source_rewrite(self) {
+    make policy := json["loads"](json["dumps"](self["policy"]))
+    # py-assign: policy['safety']['automatic_source_rewrite'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](any("('automatic_source_rewrite' in issue for issue in validate_policy(policy, ROOT))"))
+}
+
+craft CLifePolicyTests__test_rejects_wrong_policy_schema_dialect(self) {
+    make policy := json["loads"](json["dumps"](self["policy"]))
+    # py-assign: policy['$schema'] = 'not-a-schema'
+    vary _tmp_assign := "not-a-schema"
+    make _ := self["assertTrue"](any("('schema dialect' in issue for issue in validate_policy(policy, ROOT))"))
+}
+
+craft CLifePolicyTests__test_rejects_force_push(self) {
+    make policy := json["loads"](json["dumps"](self["policy"]))
+    # py-assign: policy['safety']['force_push'] = True
+    vary _tmp_assign := true
+    make _ := self["assertTrue"](any("('force_push' in issue for issue in validate_policy(policy, ROOT))"))
+}
+
+craft CLifePolicyTests__test_rejects_incomplete_lifecycle(self) {
+    make policy := json["loads"](json["dumps"](self["policy"]))
+    # py-assign: policy['adoption']['stages'] = ['inventory', 'transform']
+    vary _tmp_assign := ["inventory", "transform"]
+    make _ := self["assertTrue"](any("('adoption.stages' in issue for issue in validate_policy(policy, ROOT))"))
+}
+
+craft CLifePolicyTests__test_checkpoint_label_is_bounded(self) {
+    make _ := self["assertTrue"](LABEL_RE["fullmatch"]("pre-refactor"))
+    make _ := self["assertFalse"](LABEL_RE["fullmatch"]("../overwrite-main"))
+}
+
+# class CLifeGitRecoveryTests(unittest.TestCase)
+craft CLifeGitRecoveryTests__make_repository(self, path) {
+    make _ := subprocess["run"](["git", "init", "-q", str(path)], true)
+    make _ := subprocess["run"](["git", "-C", str(path), "config", "user.name", "CLife Test"], true)
+    make _ := subprocess["run"](["git", "-C", str(path), "config", "user.email", "clife-test@example.invalid"], true)
+    make _ := (path / "README.md")["write_text"]("checkpoint fixture\n", "utf-8")
+    make _ := subprocess["run"](["git", "-C", str(path), "add", "README.md"], true)
+    make _ := subprocess["run"](["git", "-C", str(path), "commit", "-q", "-m", "fixture"], true)
+}
+
+craft CLifeGitRecoveryTests__test_audit_reports_clean_repository_without_mutation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make repo := Path(directory)
+    make _ := self["make_repository"](repo)
+    make before := subprocess["check_output"](["git", "-C", str(repo), "rev-parse", "HEAD"], true)["strip"]()
+    make status := inspect_git(repo)
+    make after := subprocess["check_output"](["git", "-C", str(repo), "rev-parse", "HEAD"], true)["strip"]()
+    make _ := self["assertTrue"](status["worktree_clean"])
+    make _ := self["assertEqual"](status["commit"], before)
+    make _ := self["assertEqual"](after, before)
+}
+
+craft CLifeGitRecoveryTests__test_checkpoint_and_recovery_branch_are_non_destructive(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make repo := Path(directory)
+    make _ := self["make_repository"](repo)
+    make initial_branch := subprocess["check_output"](["git", "-C", str(repo), "branch", "--show-current"], true)["strip"]()
+    make tag := create_checkpoint(repo, "known-good")
+    make _ := self["assertTrue"](tag["startswith"]("clife/checkpoint-known-good-"))
+    make branch := create_recovery_branch(repo, tag, "clife/recovery-known-good")
+    make _ := self["assertEqual"](branch, "clife/recovery-known-good")
+    make current_branch := subprocess["check_output"](["git", "-C", str(repo), "branch", "--show-current"], true)["strip"]()
+    make _ := self["assertEqual"](current_branch, initial_branch)
+    make _ := self["assertEqual"](subprocess["check_output"](["git", "-C", str(repo), "rev-parse", text(branch) ++ "^{commit}"], true)["strip"](), subprocess["check_output"](["git", "-C", str(repo), "rev-parse", text(tag) ++ "^{commit}"], true)["strip"]())
+}
+
+craft CLifeGitRecoveryTests__test_checkpoint_refuses_dirty_worktree(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make repo := Path(directory)
+    make _ := self["make_repository"](repo)
+    make _ := (repo / "uncommitted.txt")["write_text"]("do not include implicitly\n", "utf-8")
+    # py-with: self.assertRaisesRegex(RuntimeError, 'clean worktree')
+    make _ := create_checkpoint(repo, "must-not-snapshot")
+}
+
+craft CLifeGitRecoveryTests__test_recovery_refuses_existing_branch(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make repo := Path(directory)
+    make _ := self["make_repository"](repo)
+    make tag := create_checkpoint(repo, "recovery")
+    make _ := subprocess["run"](["git", "-C", str(repo), "branch", "clife/already-exists", tag], true)
+    # py-with: self.assertRaisesRegex(RuntimeError, 'already exists')
+    make _ := create_recovery_branch(repo, tag, "clife/already-exists")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

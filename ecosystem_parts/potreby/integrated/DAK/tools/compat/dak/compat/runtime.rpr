@@ -1,0 +1,84 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/compat/runtime.py
+# Target language: Reaper (.rpr)
+
+# Compatibility diagnostics and dry-run launch planning.
+#
+# The current milestone deliberately stops before process creation. This keeps a
+# PE file from being mistaken for a loadable Windows process until DAK has a
+# real NT/Win32 runtime and kernel process ABI.
+# py-import: from __future__ import annotations
+# py-import: import platform
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .pe import inspect_pe_file
+# py-import: from .prefix import read_prefix
+make SCHEMA := "dak.windows-compat-report.v1"
+make _NATIVE_REQUIREMENTS := ["pe-image-loader", "nt-process-manager", "ntdll-and-win32-api", "wow64-and-x86-abi", "seh-veh-and-tls", "win32-handle-table", "registry-and-windows-installer", "directx-to-vulkan-backends", "wasapi-xaudio2-audio-bridge", "raw-input-xinput-bridge", "winsock2-and-iocp-bridge", "process-sandbox-and-device-broker"]
+craft host_architecture(machine) {
+    make value := (machine or platform["machine"]())["casefold"]()
+    make aliases := {"amd64": "x86_64", "x86_64": "x86_64", "x64": "x86_64", "i386": "x86", "i486": "x86", "i586": "x86", "i686": "x86", "x86": "x86", "aarch64": "aarch64", "arm64": "aarch64"}
+    yield aliases["get"](value, "unknown")
+}
+
+craft _has_casefolded_name(folder, file_name) {
+    # py-try
+    yield any("(entry.name.casefold() == file_name.casefold() and entry.is_file() for entry in folder.iterdir())")
+    # py-except OSError
+    yield false
+}
+
+craft diagnose_binary(binary, prefix_path) {
+    make pe := inspect_pe_file(binary)
+    vary prefix := nothing
+    make search_dirs := [Path(binary)["resolve"]()["parent"]]
+    if (prefix_path != nothing) {
+        change prefix := read_prefix(prefix_path)
+        make prefix_root := Path(prefix["path"])
+        make _ := search_dirs["extend"]([(prefix_root / "drive_c/windows/system32"), (prefix_root / "drive_c/windows/syswow64"), (prefix_root / "drive_c/windows")])
+    }
+    make available := []
+    make missing := []
+    make api_sets := []
+    each imported in pe["imports"] {
+        make normalized := imported["casefold"]()
+        if normalized["startswith"](["api-ms-win-", "ext-ms-win-"]) {
+            make _ := api_sets["append"](imported)
+        } else {
+            if any("((folder / imported).is_file() or _has_casefolded_name(folder, imported) for folder in search_dirs)") {
+                make _ := available["append"](imported)
+            } else {
+                make _ := missing["append"](imported)
+            }
+        }
+    }
+    make host := host_architecture()
+    make architecture_matches := (pe["architecture"] == host)
+    yield {"schema": SCHEMA, "binary": pe, "prefix": prefix, "host_architecture": host, "architecture_matches_host": architecture_matches, "imports": {"available_in_search_paths": sorted(available, str["casefold"]), "missing_from_search_paths": sorted(missing, str["casefold"]), "api_set_contracts": sorted(api_sets, str["casefold"])}, "native_runtime": {"state": "not_implemented", "missing_components": list(_NATIVE_REQUIREMENTS)}, "verdict": "inspectable_not_runnable", "launch_performed": false}
+}
+
+craft plan_launch(binary, prefix_path) {
+    # Describe blockers for a future launch without ever starting the file.
+    make report := diagnose_binary(binary, prefix_path)
+    make blockers := ["DAK does not yet contain a native NT/Win32 process runtime."]
+    if (report["binary"]["architecture"] == "unknown") {
+        make _ := blockers["append"]("The PE machine type is not supported by the compatibility profile.")
+    }
+    if report["imports"]["missing_from_search_paths"] {
+        make _ := blockers["append"]("One or more imported DLLs are not present in the inspected search paths.")
+    }
+    if (report["prefix"] == nothing) {
+        make _ := blockers["append"]("No isolated application prefix was selected.")
+    } else {
+        make binary_arch := report["binary"]["architecture"]
+        make prefix_arch := report["prefix"]["architecture"]
+        make compatible_prefix := ((prefix_arch == binary_arch) or ((binary_arch == "x86") and (prefix_arch == "x86_64")))
+        if (not compatible_prefix) {
+            make _ := blockers["append"]("The selected prefix architecture does not match the executable.")
+        }
+    }
+    yield {"schema": "dak.windows-launch-plan.v1", "binary": str(Path(binary)["expanduser"]()), "prefix": pick(report["prefix"], report["prefix"]["path"], nothing), "status": "blocked_native_runtime_unavailable", "blockers": blockers, "next_step": "Implement and validate the native NT/Win32 runtime before enabling process creation.", "execution_performed": false, "disk_writes_performed": false}
+}
+
+craft compatibility_status() {
+    yield {"schema": "dak.windows-compat-status.v1", "implemented": ["bounded PE32/PE32+ header and section inspection", "static import-DLL inventory", "file SHA-256 during local inspection", "isolated per-prefix directory creation and manifest validation", "static DLL search-path diagnostics", "dry-run launch blocker report"], "not_implemented": list(_NATIVE_REQUIREMENTS), "launch_enabled": false, "kernel_integration": false, "driver_installation": false, "automatic_downloads": false}
+}

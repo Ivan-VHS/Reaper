@@ -1,0 +1,83 @@
+# Kaskad Exact Compute Governor v1
+# Schedules finite exact jobs under an explicit work budget.
+# Exact rational/K3 results remain distinct from approximation and conjecture.
+
+export craft kaskad_local_pulse_interval_ms() {
+    yield 730
+}
+
+# Job: [job_id, priority(0..100), estimated_cost, exact_input, queued].
+export craft kaskad_job_valid(job) {
+    when kind(job) != "list" or size(job) != 5 { yield false }
+    when kind(job[0]) != "text" or size(job[0]) == 0 { yield false }
+    when kind(job[1]) != "number" or job[1] < 0 or job[1] > 100 { yield false }
+    when kind(job[2]) != "number" or job[2] < 1 or job[2] % 1 != 0 { yield false }
+    when kind(job[3]) != "boolean" or kind(job[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft kaskad_job_set_valid(jobs) {
+    when kind(jobs) != "list" { yield false }
+    vary index := 0
+    loop while index < size(jobs) {
+        when not kaskad_job_valid(jobs[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when jobs[previous][0] == jobs[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Highest priority wins; ties preserve original queue order.
+# Non-exact jobs are not admitted to the exact K3 lane.
+export craft kaskad_select_exact_job(jobs, remaining_budget) {
+    when not kaskad_job_set_valid(jobs) or kind(remaining_budget) != "number" or
+         remaining_budget < 0 {
+        yield ["invalid", -1, 0]
+    }
+    vary selected := -1
+    vary priority := -1
+    vary cost := 0
+    vary index := 0
+    loop while index < size(jobs) {
+        make job := jobs[index]
+        when job[4] and job[3] and job[2] <= remaining_budget {
+            when job[1] > priority {
+                change selected := index
+                change priority := job[1]
+                change cost := job[2]
+            }
+        }
+        change index := index + 1
+    }
+    when selected < 0 { yield ["backpressure", -1, 0] }
+    yield ["selected", selected, cost]
+}
+
+# Cache admission requires a canonical exact key and bounded storage.
+export craft kaskad_cache_admission(canonical_key, exact_result, result_bytes,
+                                    remaining_bytes) {
+    when kind(canonical_key) != "text" or size(canonical_key) == 0 or
+         kind(exact_result) != "boolean" or kind(result_bytes) != "number" or
+         kind(remaining_bytes) != "number" or result_bytes < 0 or remaining_bytes < 0 {
+        yield "deny-invalid-cache-entry"
+    }
+    when not exact_result { yield "deny-approximate-result" }
+    when result_bytes > remaining_bytes { yield "deny-cache-budget" }
+    yield "cache-exact-result"
+}
+
+assert(kaskad_local_pulse_interval_ms() == 730, "local progress pulse")
+assert(kaskad_job_valid(["k3-7", 80, 5, true, true]), "well-formed exact job")
+assert(kaskad_select_exact_job([
+    ["a", 20, 2, true, true],
+    ["b", 90, 4, true, true],
+    ["c", 100, 1, false, true]
+], 5) == ["selected", 1, 4], "exact highest-priority job selected")
+assert(kaskad_select_exact_job([["approx", 100, 1, false, true]], 5) == ["backpressure", -1, 0],
+       "approximate job cannot enter exact lane")
+assert(kaskad_cache_admission("k3:canonical:01", false, 64, 128) == "deny-approximate-result",
+       "approximate result is not cached as exact")

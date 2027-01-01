@@ -1,0 +1,335 @@
+# Converted from JavaScript: control-center/system-atlas.js
+# Target language: Reaper (.rpr)
+
+make SYSTEM_SPINE := Object.freeze([
+  # js: { id: "boot", name: "Boot / Platform", detail: "Handoff, architecture setup, discovery and early memory ownership." },
+  # js: { id: "kernel", name: "Kernel", detail: "CPU, memory, interrupts, processes, VFS and syscall enforcement." },
+  # js: { id: "contracts", name: "DABI64 / Contracts", detail: "Stable application ABI, runtime, device, service and capability interfaces." },
+  # js: { id: "services", name: "User Services", detail: "IPC, files, settings, network, packages, notifications and lifecycle." },
+  # js: { id: "mora", name: "Mora Shell", detail: "Desktop session, navigation, windowing, system overview and app presentation." },
+  # js: { id: "apps", name: "Apps / Workbenches", detail: "First-party apps and separately owned projects behind manifests and adapters." }
+# js: ]);
+
+make EXPECTED_SCHEMAS := Object.freeze({
+  # js: sourcePortfolio: "dak.source-portfolio.v4",
+  # js: integrationGraph: "DAK.ecosystem-integration-graph.v1",
+  # js: moraWorkbenches: "dakos.mora-workbenches.v1",
+  # js: externalWorkbenches: "mora.external-workbenches.v1"
+# js: });
+
+make MATURITY := Object.freeze({
+  # js: implemented_interop: "INTEROP РЕАЛИЗОВАН",
+  # js: policy_adapter_only: "ТОЛЬКО POLICY-АДАПТЕР",
+  # js: specified_only: "КОНТРАКТ ОПИСАН",
+  # js: external_reference_only: "ВНЕШНЯЯ ССЫЛКА"
+# js: });
+
+craft asArray(value, label) {
+  # js: if (!Array.isArray(value)) throw new Error(label + " must be an array");
+  yield value
+}
+
+craft normalizeId(value) {
+  yield String(value || "").trim().toLowerCase()
+}
+
+craft repoLabel(repository) {
+  yield String(repository || "").split("/").pop() || String(repository || "UNKNOWN")
+}
+
+craft buildAtlasModel(sources) {
+  # js: if (!sources || typeof sources !== "object") throw new Error("Atlas sources are missing");
+  # js: for (const [key, schema] of Object.entries(EXPECTED_SCHEMAS)) {
+    # js: if (!sources[key] || sources[key].schema !== schema) {
+      # js: throw new Error(key + " has an unsupported schema; expected " + schema);
+    }
+  }
+
+  make portfolio := asArray(sources.sourcePortfolio.repositories, "sourcePortfolio.repositories")
+  make graphProjects := asArray(sources.integrationGraph.projects, "integrationGraph.projects")
+  make interfaces := asArray(sources.integrationGraph.interfaces, "integrationGraph.interfaces")
+  make localWorkbenches := asArray(sources.moraWorkbenches.workbenches, "moraWorkbenches.workbenches")
+  make externalWorkbenches := asArray(sources.externalWorkbenches.workbenches, "externalWorkbenches.workbenches")
+
+  make graphById := new Map(graphProjects.map((item) => [normalizeId(item.id), item]))
+  make localById := new Map(localWorkbenches.map((item) => [normalizeId(item.project || item.id), item]))
+  make externalByRepository := new Map(externalWorkbenches.map((item) => [
+    # js: String(item.project || item.repository || "").toLowerCase(), item
+  # js: ]));
+
+  make projects := portfolio.map((item) => {
+    make id := normalizeId(item.id)
+    make graphProject := graphById.get(id)
+    make local := localById.get(id)
+    make external := externalByRepository.get(String(item.repository || "").toLowerCase())
+    make graphPin := graphProject && graphProject.pinned_commit ? graphProject.pinned_commit : nothing
+    make portfolioPin := item.pinned_commit
+    vary pinState := "not_in_interface_graph"
+    # js: if (graphPin) pinState = graphPin === portfolioPin ? "aligned" : "drift";
+    yield {
+      # js: ...item,
+      # js: id,
+      # js: label: repoLabel(item.repository),
+      # js: graphPin,
+      # js: pinState,
+      # js: localWorkbench: local || null,
+      # js: externalWorkbench: external || null
+    }
+  # js: });
+
+  make projectNames := new Map(projects.map((item) => [item.id, item.label]))
+  # js: projectNames.set("dak", "DAK");
+  make normalizedInterfaces := interfaces.map((item) => ({
+    # js: ...item,
+    # js: producerId: normalizeId(item.producer),
+    # js: consumerId: normalizeId(item.consumer),
+    # js: producerName: projectNames.get(normalizeId(item.producer)) || String(item.producer),
+    # js: consumerName: projectNames.get(normalizeId(item.consumer)) || String(item.consumer),
+    # js: maturityLabel: MATURITY[item.status] || String(item.status || "UNKNOWN").toUpperCase()
+  # js: }));
+
+  make portfolioRepos := new Set(projects.map((item) => String(item.repository).toLowerCase()))
+  make extraExternal := externalWorkbenches.filter((item) =>
+    # js: !portfolioRepos.has(String(item.project || item.repository || "").toLowerCase())
+  # js: );
+  make missingExternal := projects.filter((item) => !item.externalWorkbench)
+  make pinDrift := projects.filter((item) => item.pinState === "drift")
+  make unlinked := projects.filter((item) => item.pinState === "not_in_interface_graph")
+  make aligned := projects.filter((item) => item.pinState === "aligned")
+
+  yield {
+    # js: projects,
+    # js: interfaces: normalizedInterfaces,
+    # js: extraExternal,
+    # js: missingExternal,
+    # js: pinDrift,
+    # js: unlinked,
+    # js: aligned,
+    # js: localWorkbenches,
+    # js: externalWorkbenches,
+    # js: stats: {
+      # js: projectCount: projects.length,
+      # js: interfaceCount: normalizedInterfaces.length,
+      # js: pinDriftCount: pinDrift.length,
+      # js: alignedCount: aligned.length,
+      # js: unlinkedCount: unlinked.length,
+      # js: moraWorkbenchCount: localWorkbenches.length,
+      # js: externalWorkbenchCount: externalWorkbenches.length
+    }
+  }
+}
+
+craft make(tag, className, text) {
+  make node := document.createElement(tag)
+  # js: if (className) node.className = className;
+  # js: if (text !== undefined) node.textContent = text;
+  yield node
+}
+
+craft githubPath(path) {
+  make safe := String(path || "")
+  # js: if (!safe || safe.startsWith("/") || safe.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\"))) {
+    yield nothing
+  }
+  yield "https://github.com/Ivan-VHS/DAK/blob/main/" + safe.split("/").map(encodeURIComponent).join("/")
+}
+
+craft addExternalLink(parent, href, label) {
+  # js: if (!href) return;
+  make anchor := make("a", "", label)
+  # js: anchor.href = href;
+  # js: anchor.target = "_blank";
+  # js: anchor.rel = "noopener noreferrer";
+  # js: parent.append(anchor);
+}
+
+craft renderSpine() {
+  make root := document.getElementById("system-spine")
+  # js: root.replaceChildren();
+  # js: SYSTEM_SPINE.forEach((layer, index) => {
+    make node := make("article", "spine-node")
+    make top := make("div", "spine-index")
+    # js: top.append(make("span", "", "SYSTEM LAYER"), make("b", "", String(index + 1).padStart(2, "0")));
+    # js: node.append(top, make("h3", "", layer.name), make("p", "", layer.detail));
+    # js: root.append(node);
+  # js: });
+}
+
+craft renderMetrics(model) {
+  # js: document.getElementById("metric-projects").textContent = String(model.stats.projectCount);
+  # js: document.getElementById("metric-interfaces").textContent = String(model.stats.interfaceCount);
+  # js: document.getElementById("metric-drift").textContent = String(model.stats.pinDriftCount);
+  # js: document.getElementById("metric-workbenches").textContent = String(model.stats.moraWorkbenchCount);
+  # js: document.getElementById("portfolio-summary").replaceChildren();
+  make labels := [
+    # js: [model.stats.alignedCount, "PIN ALIGNED"],
+    # js: [model.stats.pinDriftCount, "PIN SPLIT"],
+    # js: [model.stats.unlinkedCount, "NO INTERFACE EDGE"],
+    # js: [model.stats.externalWorkbenchCount, "EXTERNAL WORKBENCH REFS"]
+  # js: ];
+  # js: for (const [value, label] of labels) {
+    make item := make("span")
+    # js: item.append(make("b", "", String(value)), document.createTextNode(" " + label));
+    # js: document.getElementById("portfolio-summary").append(item);
+  }
+}
+
+craft projectMatches(project, query) {
+  make haystack := [
+    # js: project.label, project.id, project.domain, project.responsibility,
+    # js: project.runtime_boundary, project.build_system, project.path, project.repository
+  # js: ].join(" ").toLocaleLowerCase();
+  yield haystack.includes(query)
+}
+
+craft renderProjects(model, query) {
+  make root := document.getElementById("portfolio-grid")
+  # js: root.replaceChildren();
+  make filtered := model.projects.filter((project) => projectMatches(project, query))
+  # js: if (!filtered.length) {
+    # js: root.append(make("div", "empty-state", "Совпадений нет. Измени поисковый запрос."));
+    yield nothing
+  }
+
+  # js: for (const project of filtered) {
+    make card := make("article", "project-card")
+    make top := make("div", "project-top")
+    # js: top.append(make("span", "project-domain", project.domain || project.id));
+    make pinLabel := project.pinState === "aligned" ? "PIN ALIGNED"
+      # js: : project.pinState === "drift" ? "PIN SPLIT" : "NO GRAPH EDGE";
+    make pinClass := project.pinState === "aligned" ? "flag flag--good" : "flag flag--warning"
+    # js: top.append(make("span", pinClass, pinLabel));
+    # js: card.append(top, make("h3", "", project.label), make("p", "project-role", project.responsibility || "Responsibility not recorded."));
+    # js: card.append(make("p", "project-boundary", project.runtime_boundary || "Runtime boundary not recorded."));
+
+    make meta := make("div", "project-meta")
+    make rows := [
+      # js: ["SOURCE", project.path],
+      # js: ["PIN", String(project.pinned_commit || "UNPINNED").slice(0, 12)],
+      # js: ["BUILD", project.build_system || "NOT DECLARED"],
+      # js: ["MORA", project.localWorkbench ? "LOCAL WORKBENCH" : "NO LOCAL LAUNCH ENTRY"]
+    # js: ];
+    # js: for (const [label, value] of rows) {
+      make line := make("div", "meta-line")
+      # js: line.append(make("span", "", label), make("span", "", value));
+      # js: meta.append(line);
+    }
+    # js: card.append(meta);
+
+    make links := make("div", "project-links")
+    # js: addExternalLink(links, githubPath(project.path), "SOURCE ↗");
+    # js: addExternalLink(links, "https://github.com/" + project.repository, "REPOSITORY ↗");
+    # js: if (project.externalWorkbench) links.append(make("span", "flag flag--good", "EXTERNAL CATALOG"));
+    # js: card.append(links);
+    # js: root.append(card);
+  }
+}
+
+craft renderInterfaces(model) {
+  make root := document.getElementById("interface-list")
+  # js: root.replaceChildren();
+  # js: for (const item of model.interfaces) {
+    make row := make("article", "interface-row")
+    make route := make("div", "interface-route")
+    # js: route.append(make("span", "", item.producerName), make("span", "arrow", "→"), make("span", "", item.consumerName));
+
+    make contract := make("div", "interface-contract")
+    # js: contract.append(make("strong", "", item.contract || item.id), make("small", "", item.id));
+    make artifacts := make("div", "interface-artifacts")
+    # js: for (const artifact of (Array.isArray(item.artifacts) ? item.artifacts : [])) {
+      # js: addExternalLink(artifacts, githubPath(artifact), "EVIDENCE ↗");
+    }
+    # js: contract.append(artifacts);
+
+    # js: row.append(route, contract, make("div", "interface-transport", item.transport || "TRANSPORT NOT DECLARED"));
+    make status := make("div", "interface-state")
+    make implemented := item.status === "implemented_interop"
+    # js: status.append(make("span", implemented ? "flag flag--good" : "flag flag--warning", item.maturityLabel));
+    # js: row.append(status);
+    # js: root.append(row);
+  }
+  # js: if (!model.interfaces.length) root.append(make("div", "empty-state", "В integration graph пока нет интерфейсов."));
+}
+
+craft renderAudit(model) {
+  make root := document.getElementById("audit-grid")
+  # js: root.replaceChildren();
+
+  make drift := make("article", "audit-card audit-card--focus")
+  # js: drift.append(make("span", "audit-number", String(model.stats.pinDriftCount).padStart(2, "0")), make("h3", "", "Разные закреплённые версии"));
+  # js: drift.append(make("p", "", "Portfolio v4 и integration graph указывают на разные commit для общих проектов. Связь не считается автоматически синхронизированной."));
+  make driftList := make("ul")
+  # js: for (const item of model.pinDrift) driftList.append(make("li", "", item.label + " · " + String(item.graphPin).slice(0, 8) + " ≠ " + String(item.pinned_commit).slice(0, 8)));
+  # js: drift.append(driftList);
+  # js: root.append(drift);
+
+  make unlinked := make("article", "audit-card")
+  # js: unlinked.append(make("span", "audit-number", String(model.stats.unlinkedCount).padStart(2, "0")), make("h3", "", "Нет ребра интерфейса"));
+  # js: unlinked.append(make("p", "", "Проект находится в source portfolio, но не имеет записи в текущем integration graph."));
+  make unlinkedList := make("ul")
+  # js: for (const item of model.unlinked) unlinkedList.append(make("li", "", item.label + " · " + item.path));
+  # js: unlinked.append(unlinkedList);
+  # js: root.append(unlinked);
+
+  make coverage := make("article", "audit-card")
+  # js: coverage.append(make("span", "audit-number", String(model.stats.moraWorkbenchCount) + " / " + String(model.stats.projectCount)), make("h3", "", "Mora launch registry"));
+  # js: coverage.append(make("p", "", "Количество локальных записей workbench не означает, что остальные проекты сломаны: часть из них — developer control planes, research или отдельные host-инструменты."));
+  make coverageList := make("ul")
+  # js: coverageList.append(make("li", "", String(model.extraExternal.length) + " external references отсутствуют в source portfolio."));
+  # js: coverageList.append(make("li", "", String(model.missingExternal.length) + " portfolio entries не перечислены в external-workbench registry."));
+  # js: coverage.append(coverageList);
+  # js: root.append(coverage);
+
+  # js: if (model.extraExternal.length || model.missingExternal.length) {
+    make registry := make("article", "audit-card")
+    # js: registry.append(make("h3", "", "Различия между каталогами Mora"));
+    # js: registry.append(make("p", "", "Список внешних workbenches и source portfolio имеют разный охват. Это отдельный вопрос каталога, а не доказательство отсутствия исходников."));
+    make list := make("ul")
+    # js: for (const item of model.extraExternal) list.append(make("li", "", "Внешняя ссылка без source pin: " + (item.name || item.project || item.id)));
+    # js: for (const item of model.missingExternal) list.append(make("li", "", "Нет external-workbench записи: " + item.label));
+    # js: registry.append(list);
+    # js: root.append(registry);
+  }
+}
+
+craft fetchJson(path) {
+  make response := await fetch(path, { cache: "no-store", headers: { Accept: "application/json" } })
+  # js: if (!response.ok) throw new Error(path + " → HTTP " + response.status);
+  yield response.json()
+}
+
+craft start() {
+  make state := document.getElementById("data-source-state")
+  # js: state.textContent = "ПРОВЕРКА РЕЕСТРОВ…";
+  # js: try {
+    # js: const [sourcePortfolio, integrationGraph, moraWorkbenches, externalWorkbenches] = await Promise.all([
+      # js: fetchJson("../federation/repositories.v4.json"),
+      # js: fetchJson("../federation/integration-graph.v1.json"),
+      # js: fetchJson("../federation/mora-workbenches.v1.json"),
+      # js: fetchJson("../federation/mora-external-workbenches.v1.json")
+    # js: ]);
+    make model := buildAtlasModel({ sourcePortfolio, integrationGraph, moraWorkbenches, externalWorkbenches })
+    # js: renderSpine();
+    # js: renderMetrics(model);
+    # js: renderProjects(model);
+    # js: renderInterfaces(model);
+    # js: renderAudit(model);
+    # js: document.getElementById("project-search").oninput = (event) =>
+      # js: renderProjects(model, event.target.value.trim().toLocaleLowerCase());
+    # js: state.textContent = "4 РЕЕСТРА ПРОЧИТАНЫ · " + new Date().toLocaleString();
+    yield model
+  # js: } catch (error) {
+    # js: state.textContent = "РЕЕСТРЫ НЕ ПРОВЕРЕНЫ";
+    make root := document.getElementById("portfolio-grid")
+    # js: root.replaceChildren(make("div", "load-error",
+      # js: "Не удалось собрать System Atlas. " + error.message +
+      # js: " Открой страницу через локальный HTTP-сервер из корня репозитория: python -m http.server 8080, затем /control-center/system-atlas.html."));
+    # js: throw error;
+  }
+}
+
+# js: if (typeof document !== "undefined") {
+  # js: renderSpine();
+  # js: document.getElementById("refresh")?.addEventListener("click", () => { start().catch(() => {}); });
+  # js: start().catch(() => {});
+}

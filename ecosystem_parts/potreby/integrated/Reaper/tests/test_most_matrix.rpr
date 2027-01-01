@@ -1,0 +1,67 @@
+# Converted from Python: integrated/Reaper/tests/test_most_matrix.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util, json, unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("validate_most_matrix", ((ROOT / "tools") / "validate_most_matrix.py"))
+make validator := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](validator)
+# class MostCombinatorialMatrixTests(unittest.TestCase)
+craft MostCombinatorialMatrixTests__setUp(self) {
+    # py-assign: self.data = json.loads((ROOT / 'language' / 'most_matrix_20x20.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](((ROOT / "language") / "most_matrix_20x20.json")["read_text"]("utf-8"))
+}
+
+craft MostCombinatorialMatrixTests__clone(self) {
+    yield json["loads"](json["dumps"](self["data"]))
+}
+
+craft MostCombinatorialMatrixTests__test_repository_matrix_has_all_400_directed_pairs(self) {
+    make _ := self["assertEqual"](validator["validate"](self["data"]), 400)
+}
+
+craft MostCombinatorialMatrixTests__test_missing_projection_is_rejected(self) {
+    make data := self["clone"]()
+    make _ := data["projections"]["pop"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 400')
+    make _ := validator["validate"](data)
+}
+
+craft MostCombinatorialMatrixTests__test_duplicate_pair_is_rejected(self) {
+    make data := self["clone"]()
+    # py-assign: data['projections'][1]['column_id'] = 'E01'
+    vary _tmp_assign := "E01"
+    # py-assign: data['projections'][1]['id'] = 'MOST-M20-01-01'
+    change _tmp_assign := "MOST-M20-01-01"
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate')
+    make _ := validator["validate"](data)
+}
+
+craft MostCombinatorialMatrixTests__test_unknown_basis_reference_is_rejected(self) {
+    make data := self["clone"]()
+    # py-assign: data['projections'][0]['column_id'] = 'E21'
+    vary _tmp_assign := "E21"
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown basis')
+    make _ := validator["validate"](data)
+}
+
+craft MostCombinatorialMatrixTests__test_action_drift_is_rejected(self) {
+    make data := self["clone"]()
+    # py-assign: data['projections'][0]['target_action'] = 'другое действие'
+    vary _tmp_assign := "другое действие"
+    # py-with: self.assertRaisesRegex(ValueError, 'target_action')
+    make _ := validator["validate"](data)
+}
+
+craft MostCombinatorialMatrixTests__test_projected_entries_do_not_claim_execution(self) {
+    make data := self["clone"]()
+    # py-assign: data['projections'][0]['execution_claim'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ValueError, 'specified')
+    make _ := validator["validate"](data)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,63 @@
+# Converted from Python: scripts/prepare_assets.py
+# Target language: Reaper (.rpr)
+
+# Copy authored runtime resources into the package's assets directory.
+# py-import: from __future__ import annotations
+# py-import: import shutil
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ROOT_ASSETS := ["color-covenant-2026.v1.json", "feature_catalog.v1.json", "interaction-pact-2026.v1.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "noi-cinema-atmosphere.png", "noi-cinema-placeholder.png", "noi_pipeline_contract.v1.json", "studio_fabric_contract.v1.json", "ui_contract.v1.json", "ui_tokens.json"]
+make FOCUS_SHADERS := ["noi_focus_peaking.glsl", "noi_focus_peaking_soft.glsl", "noi_focus_peaking_strong.glsl"]
+craft prepare_assets(root) {
+    change root := Path(root)["resolve"]()
+    make asset_root := (root / "assets")
+    make _ := asset_root["mkdir"](true, true)
+    vary copied_root_files := 0
+    each filename in ROOT_ASSETS {
+        vary source := (root / filename)
+        if (not source["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'Required Noi runtime resource is missing: {source}')
+        }
+        make _ := shutil["copy2"](source, (asset_root / filename))
+        change copied_root_files := (copied_root_files + 1)
+    }
+    make source_shaders := (root / "shaders")
+    make shader_root := (asset_root / "shaders")
+    make _ := shader_root["mkdir"](true, true)
+    each filename in FOCUS_SHADERS {
+        vary source := (source_shaders / filename)
+        if (not source["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'Required focus shader is missing: {source}')
+        }
+        make _ := shutil["copy2"](source, (shader_root / filename))
+    }
+    make source_reaper := (root / "reaper")
+    make reaper_root := (asset_root / "reaper")
+    make _ := reaper_root["mkdir"](true, true)
+    make reaper_files := sorted(source_reaper["glob"]("*.rpr"))
+    if (not reaper_files) {
+        # py-stmt: raise FileNotFoundError(f'No Reaper modules found in {source_reaper}')
+    }
+    each source in reaper_files {
+        make _ := shutil["copy2"](source, (reaper_root / source["name"]))
+    }
+    make mod_root := (asset_root / "mods")
+    make mod_count := pick(mod_root["is_dir"](), len(list(mod_root["glob"]("*.noi-mod"))), 0)
+    if ((root == ROOT["resolve"]()) and (mod_count != 33)) {
+        # py-stmt: raise FileNotFoundError(f'Expected 33 generated .noi-mod packages in {mod_root}, found {mod_count}')
+    }
+    make package_asset_root := (((root / "src") / "noi") / "assets")
+    make _ := package_asset_root["parent"]["mkdir"](true, true)
+    make _ := shutil["copytree"](asset_root, package_asset_root, true)
+    yield {"root_resources": copied_root_files, "focus_shaders": len(FOCUS_SHADERS), "reaper_assets": len(reaper_files)}
+}
+
+craft main() {
+    make result := prepare_assets()
+    emit "Prepared Noi runtime assets: " ++ text(result["root_resources"]) ++ " root resources, " ++ text(result["focus_shaders"]) ++ " focus shaders, " ++ text(result["reaper_assets"]) ++ " Reaper modules."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

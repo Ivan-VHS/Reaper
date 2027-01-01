@@ -1,0 +1,188 @@
+# Converted from Python: integrated/Reaper/tests/test_context_fractal.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.context_fractal import ActionEffect, ContextAxis, ContextDepthError, ContextFractalEngine, ContextGranularity, ContextObjectKind, ContextOptions, ContextSnapshot, InvalidContextError, PreviewState, StaleContextError, StaleContextTargetError, UnavailableActionError
+# class ContextFractalTests(unittest.TestCase)
+craft ContextFractalTests__setUp(self) {
+    # py-assign: self.engine = ContextFractalEngine()
+    vary _tmp_assign := ContextFractalEngine()
+}
+
+craft ContextFractalTests__test_root_has_four_ordered_axes_and_exactly_two_levels(self) {
+    make session := self["engine"]["build"](ContextSnapshot("paragraph-1", ContextObjectKind["TEXT"], "A short paragraph."))
+    make _ := self["assertEqual"]("[axis.axis for axis in session.root.axes]", [ContextAxis["ACTION"], ContextAxis["RELATIONS"], ContextAxis["TRANSFORM"], ContextAxis["STATE"]])
+    make _ := self["assertEqual"](session["root"]["depth"], 1)
+    make _ := self["assertEqual"](session["root"]["max_depth"], 2)
+    make micro := self["engine"]["expand"](session, ContextAxis["RELATIONS"])
+    make _ := self["assertEqual"](micro["depth"], 2)
+    make _ := self["assertTrue"](micro["terminal"])
+    make _ := self["assertEqual"](micro["max_depth"], 2)
+}
+
+craft ContextFractalTests__test_word_context_gets_word_level_micro_actions(self) {
+    make session := self["engine"]["build"](ContextSnapshot("word-1", "text", "resilient"))
+    make _ := self["assertEqual"](session["root"]["granularity"], ContextGranularity["WORD"])
+    make micro := self["engine"]["expand"](session, ContextAxis["TRANSFORM"])
+    make _ := self["assertIn"]("suggest_synonyms", "{action.action_id for action in micro.actions}")
+    make _ := self["assertIn"]("change_register", "{action.action_id for action in micro.actions}")
+    make _ := self["assertNotIn"]("condense_text", "{action.action_id for action in micro.actions}")
+}
+
+craft ContextFractalTests__test_block_context_gets_block_level_actions(self) {
+    make text := "First idea, with detail.\nSecond idea, with evidence.\nThird idea, with a conclusion."
+    make session := self["engine"]["build"](ContextSnapshot("block-1", "text", text))
+    make _ := self["assertEqual"](session["root"]["granularity"], ContextGranularity["BLOCK"])
+    make micro := self["engine"]["expand"](session, ContextAxis["TRANSFORM"])
+    make _ := self["assertIn"]("condense_text", "{action.action_id for action in micro.actions}")
+    make _ := self["assertIn"]("split_into_points", "{action.action_id for action in micro.actions}")
+}
+
+craft ContextFractalTests__test_preview_uses_supplied_local_counters_without_running_action(self) {
+    make session := self["engine"]["build"](ContextSnapshot("paragraph-2", "text", "Claim one. Claim two.", true, 3, true, 2))
+    make relations := self["engine"]["expand"](session, ContextAxis["RELATIONS"])
+    make matches := next("(action for action in relations.actions if action.action_id == 'find_mentions')")
+    make sources := next("(action for action in relations.actions if action.action_id == 'show_sources')")
+    make _ := self["assertEqual"](matches["preview"]["state"], PreviewState["READY"])
+    make _ := self["assertEqual"](dict(matches["preview"]["values"])["match_count"], 3)
+    make _ := self["assertEqual"](dict(sources["preview"]["values"])["source_count"], 2)
+    make _ := self["assertEqual"](session["snapshot"]["selected_text"], "Claim one. Claim two.")
+    make _ := self["assertNotIn"]("Claim one", str(session["root"]["to_dict"]()))
+}
+
+craft ContextFractalTests__test_missing_index_disables_relation_action_with_reason(self) {
+    make session := self["engine"]["build"](ContextSnapshot("text-3", "text", "A statement."))
+    make micro := self["engine"]["expand"](session, ContextAxis["RELATIONS"])
+    make action := next("(item for item in micro.actions if item.action_id == 'find_mentions')")
+    make _ := self["assertFalse"](action["enabled"])
+    make _ := self["assertEqual"](action["disabled_reason"], "missing_relations_index")
+    make _ := self["assertEqual"](action["preview"]["state"], PreviewState["UNAVAILABLE"])
+    # py-with: self.assertRaises(UnavailableActionError)
+    make _ := self["engine"]["resolve"](session, micro, "find_mentions", 0, "text-3")
+}
+
+craft ContextFractalTests__test_stale_document_version_is_rejected(self) {
+    make session := self["engine"]["build"](ContextSnapshot("text-4", "text", 7, "A sentence."))
+    make micro := self["engine"]["expand"](session, ContextAxis["TRANSFORM"])
+    # py-with: self.assertRaises(StaleContextError)
+    make _ := self["engine"]["resolve"](session, micro, "condense_text", 8, "text-4")
+    make _ := self["assertEqual"](raised["exception"]["expected_version"], 7)
+    make _ := self["assertEqual"](raised["exception"]["actual_version"], 8)
+}
+
+craft ContextFractalTests__test_stale_selection_target_is_rejected_without_document_edit(self) {
+    make session := self["engine"]["build"](ContextSnapshot("selected-range-1", "text", 12, "Original range"))
+    make micro := self["engine"]["expand"](session, ContextAxis["TRANSFORM"])
+    # py-with: self.assertRaises(StaleContextTargetError)
+    make _ := self["engine"]["resolve"](session, micro, "suggest_synonyms", 12, "different-range-2")
+}
+
+craft ContextFractalTests__test_transform_resolves_to_confirmation_intent_not_execution(self) {
+    make session := self["engine"]["build"](ContextSnapshot("text-5", "text", 2, "A paragraph to refine."))
+    make micro := self["engine"]["expand"](session, ContextAxis["TRANSFORM"])
+    make intent := self["engine"]["resolve"](session, micro, "condense_text", 2, "text-5")
+    make _ := self["assertEqual"](intent["effect"], ActionEffect["TRANSFORM"])
+    make _ := self["assertTrue"](intent["requires_confirmation"])
+    make _ := self["assertEqual"](intent["expected_document_version"], 2)
+    make _ := self["assertTrue"](intent["idempotency_key"])
+    make _ := self["assertEqual"](intent["action_id"], "condense_text")
+}
+
+craft ContextFractalTests__test_non_editable_context_disables_transformations(self) {
+    make session := self["engine"]["build"](ContextSnapshot("readonly-1", "text", "Read only text", false))
+    make micro := self["engine"]["expand"](session, ContextAxis["TRANSFORM"])
+    make _ := self["assertTrue"](micro["actions"])
+    make _ := self["assertTrue"](all("(not action.enabled for action in micro.actions)"))
+    make _ := self["assertTrue"](all("(action.disabled_reason == 'object_not_editable' for action in micro.actions)"))
+}
+
+craft ContextFractalTests__test_external_effect_requires_host_capability(self) {
+    make snapshot := ContextSnapshot("sales-q1", "table_column", 120, 4, 93)
+    make external_policy := frozenset([ActionEffect["INSPECT"], ActionEffect["TRANSFORM"], ActionEffect["STATE"], ActionEffect["EXTERNAL"]])
+    make blocked_options := ContextOptions(external_policy)
+    make blocked := self["engine"]["expand"](self["engine"]["build"](snapshot, blocked_options), ContextAxis["TRANSFORM"])
+    vary export := next("(action for action in blocked.actions if action.action_id == 'export_column')")
+    make _ := self["assertFalse"](export["enabled"])
+    make _ := self["assertEqual"](export["disabled_reason"], "missing_host_capability")
+    make options := ContextOptions(external_policy, frozenset(["filesystem.write"]))
+    make allowed := self["engine"]["expand"](self["engine"]["build"](snapshot, options), ContextAxis["TRANSFORM"])
+    change export := next("(action for action in allowed.actions if action.action_id == 'export_column')")
+    make _ := self["assertTrue"](export["enabled"])
+    make _ := self["assertTrue"](export["requires_confirmation"])
+    make _ := self["assertEqual"](export["required_capabilities"], ["filesystem.write"])
+}
+
+craft ContextFractalTests__test_resolver_rejects_forged_micro_scene(self) {
+    # py-import: from dataclasses import replace
+    make session := self["engine"]["build"](ContextSnapshot("forged-1", "text", "A sentence."))
+    make micro := self["engine"]["expand"](session, ContextAxis["ACTION"])
+    make forged := replace(micro, [])
+    # py-with: self.assertRaises(InvalidContextError)
+    make _ := self["engine"]["resolve"](session, forged, "inspect_selection", 0, "forged-1")
+}
+
+craft ContextFractalTests__test_external_effect_is_denied_by_default(self) {
+    make snapshot := ContextSnapshot("sales-q2", "table_column", 4, 4)
+    make micro := self["engine"]["expand"](self["engine"]["build"](snapshot), ContextAxis["TRANSFORM"])
+    make export := next("(action for action in micro.actions if action.action_id == 'export_column')")
+    make _ := self["assertFalse"](export["enabled"])
+    make _ := self["assertEqual"](export["disabled_reason"], "effect_not_allowed")
+}
+
+craft ContextFractalTests__test_table_column_preview_contains_profile_counts(self) {
+    make snapshot := ContextSnapshot("sales-q1", "table_column", 120, 4, 93)
+    make session := self["engine"]["build"](snapshot)
+    make micro := self["engine"]["expand"](session, ContextAxis["ACTION"])
+    make statistics := next("(action for action in micro.actions if action.action_id == 'column_statistics')")
+    make _ := self["assertEqual"](dict(statistics["preview"]["values"]), {"row_count": 120, "null_count": 4, "distinct_count": 93})
+}
+
+craft ContextFractalTests__test_action_intent_is_deterministic_for_same_context_version(self) {
+    make snapshot := ContextSnapshot("code-1", "code", 4, "value + 1")
+    make session_a := self["engine"]["build"](snapshot)
+    make session_b := self["engine"]["build"](snapshot)
+    make micro_a := self["engine"]["expand"](session_a, ContextAxis["ACTION"])
+    make micro_b := self["engine"]["expand"](session_b, ContextAxis["ACTION"])
+    make action_a := micro_a["actions"][0]
+    make action_b := micro_b["actions"][0]
+    make intent_a := self["engine"]["resolve"](session_a, micro_a, action_a["action_id"], 4, "code-1")
+    make intent_b := self["engine"]["resolve"](session_b, micro_b, action_b["action_id"], 4, "code-1")
+    make _ := self["assertEqual"](intent_a["intent_id"], intent_b["intent_id"])
+    make _ := self["assertEqual"](intent_a["idempotency_key"], intent_b["idempotency_key"])
+}
+
+craft ContextFractalTests__test_second_level_cannot_be_expanded_again(self) {
+    make session := self["engine"]["build"](ContextSnapshot("generic-1", "generic"))
+    make micro := self["engine"]["expand"](session, ContextAxis["ACTION"])
+    make _ := self["assertEqual"](micro["depth"], 2)
+    # py-with: self.assertRaises(ContextDepthError)
+    make _ := self["engine"]["expand"](micro, ContextAxis["ACTION"])
+}
+
+craft ContextFractalTests__test_invalid_inputs_and_counter_bounds_are_rejected(self) {
+    # py-with: self.assertRaises(InvalidContextError)
+    make _ := ContextSnapshot("", "text")
+    # py-with: self.assertRaises(InvalidContextError)
+    make _ := ContextSnapshot("x", "unknown-kind")
+    # py-with: self.assertRaises(InvalidContextError)
+    make _ := ContextSnapshot("x", "text", (-1))
+    # py-with: self.assertRaises(InvalidContextError)
+    make _ := ContextSnapshot("x", "text", 1, 2)
+    # py-with: self.assertRaises(InvalidContextError)
+    make _ := ContextSnapshot("x", "text", ("x" * 16385))
+}
+
+craft ContextFractalTests__test_scene_serialization_is_stable_and_does_not_leak_selection_text(self) {
+    make snapshot := ContextSnapshot("text-6", "text", "private selected words")
+    make first := self["engine"]["build"](snapshot)["root"]["to_dict"]()
+    make second := self["engine"]["build"](snapshot)["root"]["to_dict"]()
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertNotIn"]("selected_text", first)
+    make _ := self["assertNotIn"]("private selected words", str(first))
+    make _ := self["assertEqual"](first["schema_version"], "1.0")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

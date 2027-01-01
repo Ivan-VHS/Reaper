@@ -1,0 +1,310 @@
+# Converted from Python: integrated/DAK/tools/validate_ecosystem_mesh.py
+# Target language: Reaper (.rpr)
+
+# Validate DAK's eight-repository ecosystem mesh without network access.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any, Mapping
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MESH_PATH := "federation/ivan-vhs-ecosystem-mesh.v1.json"
+make SCHEMA_PATH := "schemas/ivan-vhs-ecosystem-mesh.v1.schema.json"
+make REPOSITORY_IDS := {"dak": "Ivan-VHS/DAK", "reaper": "Ivan-VHS/Reaper", "pytyliki": "Ivan-VHS/Pytyliki", "oplague": "Ivan-VHS/OPlague", "ventusample": "Ivan-VHS/VentuSample", "kaskad": "Ivan-VHS/Kaskad", "ynifed": "Ivan-VHS/Ynifed", "memento": "Ivan-VHS/MEMENTO"}
+make LOCAL_SOURCES := {"reaper": ["projects/reaper", "projects/reaper/docs/NEXUS_FEDERATION_PROFILE_V1.md"], "pytyliki": ["projects/pytyliki", "projects/pytyliki/docs/NEXUS_DIAGNOSTICS_PROFILE_V1.md"], "oplague": ["projects/oplague", "projects/oplague/docs/NEXUS_DEVICE_PROFILE_V1.md"], "ventusample": ["projects/ventusample", "projects/ventusample/docs/NEXUS_AUDIO_PROFILE_V1.md"]}
+make EXTERNAL_PROFILES := {"kaskad": ["https://github.com/Ivan-VHS/Kaskad/blob/main/docs/DAK_FORMAL_CONTRACTS.md", "https://github.com/Ivan-VHS/Kaskad/blob/main/federation/ivan-vhs-ecosystem-mesh-peer.v1.json"], "ynifed": ["https://github.com/Ivan-VHS/Ynifed/blob/main/docs/IVAN_VHS_EIGHT_REPOSITORY_MESH_V1.md", "https://github.com/Ivan-VHS/Ynifed/blob/main/federation/ivan-vhs-ecosystem-mesh-peer.v1.json"], "memento": ["https://github.com/Ivan-VHS/MEMENTO/blob/main/docs/IVAN_VHS_EIGHT_REPOSITORY_MESH_V1.md", "https://github.com/Ivan-VHS/MEMENTO/blob/main/federation/ivan-vhs-ecosystem-mesh-peer.v1.json"]}
+make EXPECTED_LINKS := {"pytyliki.reaper.c-abi.v1": ["pytyliki", "reaper", "implemented_interoperability"], "oplague.reaper.device-snapshot.v1": ["oplague", "reaper", "implemented_interoperability"], "dak.reaper.hardware-inventory.v1": ["dak", "reaper", "implemented_interoperability"], "oplague.dak.gpu-telemetry.v1": ["oplague", "dak", "policy_adapter_only"], "ventusample.reaper.pack.v1": ["ventusample", "reaper", "specified_only"], "reaper.dak.system-contract.v1": ["reaper", "dak", "specified_only"], "pytyliki.dak.diagnostic-profile.v1": ["pytyliki", "dak", "planned"], "oplague.dak.device-evidence.v1": ["oplague", "dak", "planned"], "kaskad.dak.mathematical-reference.v1": ["kaskad", "dak", "documentation_reference_only"], "ynifed.dak.context-handoff.v1": ["ynifed", "dak", "specified_not_runtime_certified"], "memento.dak.rift-workspace.v1": ["memento", "dak", "specified_not_runtime_certified"]}
+make LOCAL_LINK_EVIDENCE := ["federation/integration-graph.v1.json", "federation/unified-flow.v1.json", ".migration/profile.v1.json", "schemas/hardware-inventory.v1.schema.json", "projects/pytyliki/src/interop.h", "projects/reaper/reaper/native.py", "projects/oplague/schemas/oplage.device-snapshot.v1.schema.json", "projects/reaper/reaper/federation.py", "projects/reaper/tests/test_federation.py", "projects/reaper/reaper/dakos_bridge.py", "projects/reaper/tests/test_dakos_bridge.py", "projects/oplague/tools/gpu_telemetry_export.py", "projects/oplague/docs/GPU_TELEMETRY_BRIDGE_V1.md", "projects/ventusample/docs/NEXUS_AUDIO_PROFILE_V1.md"]
+make GITHUB_URL := re["compile"]("^https://github\\.com/Ivan-VHS/[A-Za-z0-9_.-]+/blob/main/.+$")
+craft _safe_local_file(root, value) {
+    if ((not isinstance(value, str)) or (not value)) {
+        yield "local evidence path must be non-empty text"
+    }
+    make parsed := PurePosixPath(value)
+    if (parsed["is_absolute"]() or ("\\" in value) or any("(part in ('', '.', '..') for part in value.split('/'))")) {
+        yield "unsafe local evidence path: " ++ text(value)
+    }
+    make absolute := (root / Path())["resolve"]()
+    make base := root["resolve"]()
+    if ((absolute == base) or (not (base in absolute["parents"]))) {
+        yield "local evidence escapes repository: " ++ text(value)
+    }
+    if (not absolute["is_file"]()) {
+        yield "local evidence file is missing: " ++ text(value)
+    }
+    yield nothing
+}
+
+craft validate_mesh(data, root) {
+    # Return all mesh consistency errors. This function never contacts peers.
+    make errors := []
+    if (not isinstance(data, Mapping)) {
+        yield ["mesh registry must be a JSON object"]
+    }
+    if ((data["get"]("schema") != "ivan-vhs.ecosystem-mesh.v1") or (data["get"]("version") != 1)) {
+        make _ := errors["append"]("unsupported ecosystem mesh schema/version")
+    }
+    make coordinator := data["get"]("coordinator")
+    if ((not isinstance(coordinator, Mapping)) or (coordinator["get"]("id") != "dak") or (coordinator["get"]("repository") != REPOSITORY_IDS["dak"])) {
+        make _ := errors["append"]("DAK must remain the ecosystem coordinator")
+    }
+    make policy := data["get"]("policy")
+    make required_policy := {"peer_optional": true, "cross_repository_runtime_dependencies": false, "automatic_peer_build": false, "automatic_peer_execution": false, "implicit_network_access": false, "implicit_privilege_grant": false, "kernel_loads_peer_code": false, "device_access_default": "read-only", "audio_processing_default": "offline"}
+    if (not isinstance(policy, Mapping)) {
+        make _ := errors["append"]("mesh policy must be an object")
+    } else {
+        each _item in required_policy["items"]() {
+            if (policy["get"](field) != expected) {
+                make _ := errors["append"]("policy " ++ text(field) ++ " must be " ++ text(expected))
+            }
+        }
+    }
+    make raw_repositories := data["get"]("repositories")
+    if (not isinstance(raw_repositories, list)) {
+        make _ := errors["append"]("repositories must be an array")
+        vary repositories := []
+    } else {
+        vary repositories := "[item for item in raw_repositories if isinstance(item, Mapping)]"
+        if (len(repositories) != len(raw_repositories)) {
+            make _ := errors["append"]("every repository entry must be an object")
+        }
+    }
+    make by_id := {}
+    each repo in repositories {
+        vary identifier := repo["get"]("id")
+        if ((not isinstance(identifier, str)) or (not (identifier in REPOSITORY_IDS))) {
+            make _ := errors["append"]("unknown repository id: " ++ text(identifier))
+            continue
+        }
+        if (identifier in by_id) {
+            make _ := errors["append"]("duplicate repository id: " ++ text(identifier))
+        }
+        # py-assign: by_id[identifier] = repo
+        vary _tmp_assign := repo
+        if (repo["get"]("repository") != REPOSITORY_IDS[identifier]) {
+            make _ := errors["append"](text(identifier) ++ ": repository identity mismatch")
+        }
+        if ((repo["get"]("automatic_peer_build") != false) or (repo["get"]("automatic_peer_execution") != false)) {
+            make _ := errors["append"](text(identifier) ++ ": automatic peer build/execution must remain disabled")
+        }
+        make source := repo["get"]("source")
+        if (not isinstance(source, Mapping)) {
+            make _ := errors["append"](text(identifier) ++ ": source descriptor must be an object")
+            continue
+        }
+        if (identifier == "dak") {
+            if ((source["get"]("kind") != "coordinator") or (source["get"]("path") != ".")) {
+                make _ := errors["append"]("dak: invalid coordinator source descriptor")
+            }
+            make profile_error := _safe_local_file(root, source["get"]("profile"))
+            if profile_error {
+                make _ := errors["append"]("dak: " ++ text(profile_error))
+            }
+        } else {
+            if (identifier in LOCAL_SOURCES) {
+                # py-assign: expected_path, expected_profile = LOCAL_SOURCES[identifier]
+                change _tmp_assign := LOCAL_SOURCES[identifier]
+                make expected_path := _tmp_assign[0]
+                make expected_profile := _tmp_assign[1]
+                if ((source["get"]("kind") != "vendored-snapshot") or (source["get"]("path") != expected_path)) {
+                    make _ := errors["append"](text(identifier) ++ ": local snapshot path/kind mismatch")
+                }
+                if (source["get"]("profile") != expected_profile) {
+                    make _ := errors["append"](text(identifier) ++ ": peer profile path mismatch")
+                }
+                if (source["get"]("revision_manifest") != "federation/integration-graph.v1.json") {
+                    make _ := errors["append"](text(identifier) ++ ": source revision must come from integration-graph.v1.json")
+                }
+                each field in ["path", "profile"] {
+                    vary value := source["get"](field)
+                    if ((not isinstance(value, str)) or (not value)) {
+                        make _ := errors["append"](text(identifier) ++ ": source " ++ text(field) ++ " must be non-empty text")
+                        continue
+                    }
+                    vary path := (root / value)["resolve"]()
+                    make base := root["resolve"]()
+                    if ((path != base) and (not (base in path["parents"]))) {
+                        make _ := errors["append"](text(identifier) ++ ": source " ++ text(field) ++ " escapes repository")
+                    } else {
+                        if ((field == "path") and (not path["is_dir"]())) {
+                            make _ := errors["append"](text(identifier) ++ ": local snapshot directory is missing")
+                        } else {
+                            if ((field == "profile") and (not path["is_file"]())) {
+                                make _ := errors["append"](text(identifier) ++ ": local peer profile is missing")
+                            }
+                        }
+                    }
+                }
+                if (source["get"]("revision_policy") != "exact-snapshot-pin-in-integration-graph") {
+                    make _ := errors["append"](text(identifier) ++ ": snapshot revision policy mismatch")
+                }
+            } else {
+                # py-assign: expected_profile, expected_peer_profile = EXTERNAL_PROFILES[identifier]
+                change _tmp_assign := EXTERNAL_PROFILES[identifier]
+                make expected_profile := _tmp_assign[0]
+                make expected_peer_profile := _tmp_assign[1]
+                if (source["get"]("kind") != "external-reference") {
+                    make _ := errors["append"](text(identifier) ++ ": external peer must remain a reference, not a vendored runtime")
+                }
+                if ((source["get"]("profile_url") != expected_profile) or (source["get"]("peer_profile_url") != expected_peer_profile)) {
+                    make _ := errors["append"](text(identifier) ++ ": external peer profile URL mismatch")
+                }
+                if (source["get"]("revision_policy") != "unpinned-document-reference; not-buildable") {
+                    make _ := errors["append"](text(identifier) ++ ": external peer must remain unpinned and non-buildable")
+                }
+                each field in ["profile_url", "peer_profile_url"] {
+                    vary value := source["get"](field)
+                    if ((not isinstance(value, str)) or (not GITHUB_URL["fullmatch"](value))) {
+                        make _ := errors["append"](text(identifier) ++ ": " ++ text(field) ++ " must be an Ivan-VHS GitHub main-branch document URL")
+                    }
+                }
+            }
+        }
+    }
+    if (set(by_id) != set(REPOSITORY_IDS)) {
+        vary missing := sorted((set(REPOSITORY_IDS) - set(by_id)))
+        vary extra := sorted((set(by_id) - set(REPOSITORY_IDS)))
+        make _ := errors["append"]("repository set mismatch; missing=" ++ text(missing) ++ ", extra=" ++ text(extra))
+    }
+    make raw_links := data["get"]("links")
+    if (not isinstance(raw_links, list)) {
+        make _ := errors["append"]("links must be an array")
+        vary links := []
+    } else {
+        vary links := "[item for item in raw_links if isinstance(item, Mapping)]"
+        if (len(links) != len(raw_links)) {
+            make _ := errors["append"]("every link entry must be an object")
+        }
+    }
+    make by_link := {}
+    each link in links {
+        vary identifier := link["get"]("id")
+        if ((not isinstance(identifier, str)) or (not (identifier in EXPECTED_LINKS))) {
+            make _ := errors["append"]("unknown link id: " ++ text(identifier))
+            continue
+        }
+        if (identifier in by_link) {
+            make _ := errors["append"]("duplicate link id: " ++ text(identifier))
+        }
+        # py-assign: by_link[identifier] = link
+        vary _tmp_assign := link
+        # py-assign: expected_from, expected_to, expected_status = EXPECTED_LINKS[identifier]
+        change _tmp_assign := EXPECTED_LINKS[identifier]
+        make expected_from := _tmp_assign[0]
+        make expected_to := _tmp_assign[1]
+        make expected_status := _tmp_assign[2]
+        if ((link["get"]("from") != expected_from) or (link["get"]("to") != expected_to)) {
+            make _ := errors["append"](text(identifier) ++ ": link endpoints mismatch")
+        }
+        if (link["get"]("status") != expected_status) {
+            make _ := errors["append"](text(identifier) ++ ": maturity must remain " ++ text(expected_status))
+        }
+        if ((not (link["get"]("from") in by_id)) or (not (link["get"]("to") in by_id))) {
+            make _ := errors["append"](text(identifier) ++ ": link endpoint is not registered")
+        }
+        if (link["get"]("runtime_dependency") != false) {
+            make _ := errors["append"](text(identifier) ++ ": runtime dependency is forbidden")
+        }
+        if ((not isinstance(link["get"]("contract"), str)) or (not link["contract"]["strip"]())) {
+            make _ := errors["append"](text(identifier) ++ ": contract identifier is required")
+        }
+        if ((not isinstance(link["get"]("channel"), str)) or (not link["channel"]["strip"]())) {
+            make _ := errors["append"](text(identifier) ++ ": exchange channel is required")
+        }
+        make limits := link["get"]("limits")
+        if ((not isinstance(limits, list)) or (not limits) or (not all("(isinstance(x, str) and x.strip() for x in limits)"))) {
+            make _ := errors["append"](text(identifier) ++ ": explicit limits are required")
+        }
+        make evidence := link["get"]("evidence")
+        if ((not isinstance(evidence, list)) or (not evidence)) {
+            make _ := errors["append"](text(identifier) ++ ": evidence references are required")
+            continue
+        }
+        each item in evidence {
+            if (not isinstance(item, Mapping)) {
+                make _ := errors["append"](text(identifier) ++ ": each evidence reference must be an object")
+                continue
+            }
+            if (item["get"]("kind") == "local") {
+                vary path := item["get"]("path")
+                if ((not (path in LOCAL_LINK_EVIDENCE)) and (not (path in [".migration/profile.v1.json", "federation/unified-flow.v1.json", "federation/integration-graph.v1.json"]))) {
+                    make _ := errors["append"](text(identifier) ++ ": unapproved local evidence path: " ++ text(path))
+                }
+                make path_error := _safe_local_file(root, path)
+                if path_error {
+                    make _ := errors["append"](text(identifier) ++ ": " ++ text(path_error))
+                }
+            } else {
+                if (item["get"]("kind") == "remote") {
+                    make url := item["get"]("url")
+                    if ((not isinstance(url, str)) or (not GITHUB_URL["fullmatch"](url))) {
+                        make _ := errors["append"](text(identifier) ++ ": remote evidence must be an Ivan-VHS GitHub main-branch document URL")
+                    }
+                } else {
+                    make _ := errors["append"](text(identifier) ++ ": evidence kind must be local or remote")
+                }
+            }
+        }
+    }
+    if (set(by_link) != set(EXPECTED_LINKS)) {
+        vary missing := sorted((set(EXPECTED_LINKS) - set(by_link)))
+        vary extra := sorted((set(by_link) - set(EXPECTED_LINKS)))
+        make _ := errors["append"]("link set mismatch; missing=" ++ text(missing) ++ ", extra=" ++ text(extra))
+    }
+    # py-try
+    make graph := json["loads"]((root / "federation/integration-graph.v1.json")["read_text"]("utf-8"))
+    make graph_projects := "{item.get('id'): item for item in graph.get('projects', []) if isinstance(item, Mapping)}"
+    each _item in LOCAL_SOURCES["items"]() {
+        make item := graph_projects["get"](identifier)
+        if ((not isinstance(item, Mapping)) or (item["get"]("path") != path) or (not re["fullmatch"]("[0-9a-f]{40}", str(item["get"]("pinned_commit", ""))))) {
+            make _ := errors["append"](text(identifier) ++ ": exact source snapshot pin is missing from integration graph")
+        }
+    }
+    # py-except (OSError, json.JSONDecodeError, AttributeError)
+    make _ := errors["append"]("cannot read the source pin manifest federation/integration-graph.v1.json")
+    yield errors
+}
+
+craft validate_repository(root) {
+    # py-try
+    make mesh := json["loads"]((root / MESH_PATH)["read_text"]("utf-8"))
+    make schema := json["loads"]((root / SCHEMA_PATH)["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield ["cannot read mesh or schema: " ++ text(error)]
+    make errors := validate_mesh(mesh, root)
+    if (schema["get"]("$id") != ("https://github.com/Ivan-VHS/DAK/blob/main/" + SCHEMA_PATH)) {
+        make _ := errors["append"]("mesh JSON Schema $id does not match its canonical repository path")
+    }
+    if (schema["get"]("properties", {})["get"]("schema", {})["get"]("const") != mesh["get"]("schema")) {
+        make _ := errors["append"]("mesh JSON Schema identifier does not match the registry")
+    }
+    if (schema["get"]("properties", {})["get"]("version", {})["get"]("const") != mesh["get"]("version")) {
+        make _ := errors["append"]("mesh JSON Schema version does not match the registry")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable validation output")
+    make args := parser["parse_args"]()
+    make errors := validate_repository()
+    if args["json"] {
+        emit json["dumps"]({"schema": "dak.ecosystem-mesh-validation.v1", "valid": (not errors), "errors": errors}, 2)
+    } else {
+        if errors {
+            each error in errors {
+                emit "ERROR: " ++ text(error)
+            }
+        } else {
+            emit "DAK eight-repository ecosystem mesh: validated"
+        }
+    }
+    yield pick(errors, 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

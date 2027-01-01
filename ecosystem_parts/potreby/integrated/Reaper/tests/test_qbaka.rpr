@@ -1,0 +1,128 @@
+# Converted from Python: integrated/Reaper/tests/test_qbaka.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.qbaka import QbakaEngine, QbakaError, QbakaProposal, ensure_installed_profiles
+# py-import: from reaper.parser import parse
+# py-import: from reaper.syntax_profiles import get_syntax_profile
+# class QbakaProfileTests(unittest.TestCase)
+# @classmethod
+craft QbakaProfileTests___ast_shape(cls, node) {
+    yield [node["kind"], node["value"], tuple("(cls._ast_shape(child) for child in node.children or [])")]
+}
+
+craft QbakaProfileTests___proposal(self) {
+    make data := {"profile_id": profile_id, "version": "1.0.0", "extensions": [extension], "extends": ["ka", "classic"], "keyword_aliases": {"створити": "make", "показати": "emit"}, "description": "Ukrainian and classic syntax composed through Q-baka.", "locale": "uk", "unicode_identifiers": true}
+    make _ := data["update"](overrides)
+    yield QbakaProposal["from_mapping"](data)
+}
+
+craft QbakaProfileTests__test_qbaka_composes_two_profiles_into_the_canonical_ast(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make engine := QbakaEngine((Path(temporary) / "registry.v1.json"))
+    make report := engine["validate"](self["_proposal"]())
+    make _ := self["assertTrue"](report["valid"], report["errors"])
+    make _ := self["assertEqual"](report["effective_keyword_aliases"]["let"], "make")
+    make _ := self["assertEqual"](report["effective_keyword_aliases"]["нехай"], "make")
+    make _ := self["assertEqual"](report["effective_keyword_aliases"]["показати"], "emit")
+    make installed := engine["install"](self["_proposal"]())
+    make _ := self["assertTrue"](installed["installed"])
+    make profile := get_syntax_profile("qbaka-uk-classic-test")
+    make _ := self["assertEqual"](profile["grammar_id"], "reaper-core-v1")
+    make source := "створити result := 40 + 2\nпоказати result\n"
+    make composed_ast := parse(source, "program.qbk")
+    make canonical_ast := parse("make result := 40 + 2\nemit result\n", "program.rpr")
+    make _ := self["assertEqual"](self["_ast_shape"](composed_ast), self["_ast_shape"](canonical_ast))
+}
+
+craft QbakaProfileTests__test_alias_cannot_change_an_inherited_meaning(self) {
+    make proposal := self["_proposal"]({"нехай": "emit"})
+    make report := QbakaEngine("unused-registry.json")["validate"](proposal)
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("('conflicts with inherited' in item for item in report['errors'])"))
+}
+
+craft QbakaProfileTests__test_aliases_must_resolve_to_existing_reaper_keywords(self) {
+    make proposal := self["_proposal"]({"нове_слово": "invented_statement"})
+    make report := QbakaEngine("unused-registry.json")["validate"](proposal)
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("('supported by the current Reaper parser' in item for item in report['errors'])"))
+}
+
+craft QbakaProfileTests__test_new_alias_cannot_shadow_a_builtin_keyword(self) {
+    make proposal := self["_proposal"]({"make": "emit"})
+    make report := QbakaEngine("unused-registry.json")["validate"](proposal)
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("('cannot shadow a reserved Reaper spelling' in item for item in report['errors'])"))
+}
+
+craft QbakaProfileTests__test_existing_extensions_cannot_be_taken_over(self) {
+    make proposal := self["_proposal"]([".rpr"])
+    make report := QbakaEngine("unused-registry.json")["validate"](proposal)
+    make _ := self["assertFalse"](report["valid"])
+    make _ := self["assertTrue"](any("('already assigned' in item for item in report['errors'])"))
+}
+
+craft QbakaProfileTests__test_validation_does_not_write_or_register_a_profile(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "registry.v1.json")
+    make proposal := self["_proposal"]("uk-validation-only", ".qbv")
+    make report := QbakaEngine(path)["validate"](proposal)
+    make _ := self["assertTrue"](report["valid"], report["errors"])
+    make _ := self["assertFalse"](path["exists"]())
+}
+
+craft QbakaProfileTests__test_registry_is_data_only_and_can_be_loaded_by_a_fresh_engine(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "registry.v1.json")
+    make _ := QbakaEngine(path)["install"](self["_proposal"]("uk-classic-roundtrip", ".qbr"))
+    make stored := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](stored["schema"], "reaper.qbaka.registry.v1")
+    make _ := self["assertNotIn"]("entrypoint", stored["profiles"][0])
+    make result := ensure_installed_profiles(path, true)
+    make _ := self["assertIn"]("qbaka-uk-classic-roundtrip", result["loaded"])
+    make _ := self["assertEqual"](get_syntax_profile("qbaka-uk-classic-roundtrip")["extensions"], [".qbr"])
+}
+
+craft QbakaProfileTests__test_qbaka_profiles_compose_recursively_into_the_canonical_ast(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make engine := QbakaEngine((Path(temporary) / "registry.v1.json"))
+    make base := QbakaProposal["from_mapping"]({"profile_id": "uk-first-generation", "version": "1.0.0", "extensions": [".qbg"], "extends": ["ka"], "keyword_aliases": {"створювати": "make"}, "locale": "uk", "unicode_identifiers": true})
+    make _ := engine["install"](base)
+    make child := QbakaProposal["from_mapping"]({"profile_id": "uk-second-generation", "version": "1.0.0", "extensions": [".qbh"], "extends": ["qbaka-uk-first-generation", "classic"], "keyword_aliases": {"показувати": "emit"}, "locale": "uk", "unicode_identifiers": true})
+    make report := engine["validate"](child)
+    make _ := self["assertTrue"](report["valid"], report["errors"])
+    make _ := self["assertEqual"](report["effective_keyword_aliases"]["створювати"], "make")
+    make _ := engine["install"](child)
+    make source := "створювати number := 21\nпоказувати number\n"
+    make composed_ast := parse(source, "program.qbh")
+    make canonical_ast := parse("make number := 21\nemit number\n", "program.rpr")
+    make _ := self["assertEqual"](self["_ast_shape"](composed_ast), self["_ast_shape"](canonical_ast))
+}
+
+craft QbakaProfileTests__test_malformed_registry_profile_is_reported_and_skipped(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "registry.v1.json")
+    make _ := path["write_text"](json["dumps"]({"schema": "reaper.qbaka.registry.v1", "profiles": [{"profile_id": " invalid id ", "version": "not-semver", "extensions": [".qbi"], "extends": [], "keyword_aliases": {}, "description": "Malformed profile for loader test.", "locale": "en", "unicode_identifiers": false}]}), "utf-8")
+    make report := ensure_installed_profiles(path, true)
+    make _ := self["assertEqual"](report["loaded"], [])
+    make _ := self["assertTrue"](report["errors"])
+    make _ := self["assertIn"]("profile_id", report["errors"][0])
+}
+
+craft QbakaProfileTests__test_duplicate_profile_ids_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make engine := QbakaEngine((Path(temporary) / "registry.v1.json"))
+    make proposal := self["_proposal"]("uk-classic-duplicate", ".qbd")
+    make _ := engine["install"](proposal)
+    # py-with: self.assertRaises(QbakaError)
+    make _ := engine["install"](proposal)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

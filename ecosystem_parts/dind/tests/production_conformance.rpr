@@ -1,0 +1,41 @@
+# DIND storyboard, animatic and production workflow conformance.
+import "../src/dind/storyboard.rpr" as storyboard
+import "../src/dind/production.rpr" as production
+
+make panel_a := ["dind.storyboard-panel.v1", "panel-001", "sequence-001", 0, 0, 48, "WS", "pan", "Establishing shot", "boarded"]
+make panel_b := ["dind.storyboard-panel.v1", "panel-002", "sequence-001", 1, 48, 84, "CU", "static", "Character reaction", "approved"]
+make board := ["dind.storyboard.v1", "board-001", "sequence-001", [panel_a, panel_b]]
+assert(storyboard["dind_storyboard_valid"](board), "contiguous storyboard panels must pass")
+assert(storyboard["dind_storyboard_duration"](board) == 84, "animatic duration must use final panel end frame")
+assert(storyboard["dind_storyboard_ready_for_animatic"](board), "boarded and approved panels may enter animatic timing")
+make draft_panel := ["dind.storyboard-panel.v1", "panel-003", "sequence-001", 2, 84, 120, "MS", "dolly", "Draft action shot", "draft"]
+make draft_board := ["dind.storyboard.v1", "board-001", "sequence-001", [panel_a, panel_b, draft_panel]]
+assert(not storyboard["dind_storyboard_ready_for_animatic"](draft_board), "draft panels must not pass animatic readiness")
+make gap_panel := ["dind.storyboard-panel.v1", "panel-002", "sequence-001", 1, 50, 84, "CU", "static", "Character reaction", "approved"]
+assert(not storyboard["dind_storyboard_valid"](["dind.storyboard.v1", "board-001", "sequence-001", [panel_a, gap_panel]]), "gaps in animatic frame ranges must be rejected")
+
+make task := ["dind.production-task.v1", "task-001", "project-001", "shot-010", "key-animation", "animator-a", "in_progress", 3]
+assert(production["dind_task_valid"](task), "valid production task must pass")
+assert(production["dind_task_transition_allowed"]("in_progress", "review"), "in-progress task may enter review")
+assert(not production["dind_task_transition_allowed"]("queued", "approved"), "queued task cannot skip to approval")
+assert(production["dind_task_transition_decision"](task, "review", "supervisor-a", true) == "host-persistence-adapter-required", "valid transition must be delegated to persistence host")
+assert(production["dind_task_transition_decision"](task, "review", "supervisor-a", false) == "deny-confirmation-required", "unconfirmed transition must be denied")
+
+make review_task := ["dind.production-task.v1", "task-002", "project-001", "shot-011", "compositing", "artist-b", "review", 5]
+make approval := ["dind.production-approval.v1", "task-002", 5, "supervisor-b", "changes_requested", "Fix the edge matte around the hair."]
+assert(production["dind_approval_valid"](approval), "revision-bound review with notes must pass")
+assert(production["dind_approval_matches_task"](approval, review_task), "approval must match the exact task revision")
+make stale_approval := ["dind.production-approval.v1", "task-002", 4, "supervisor-b", "approved", ""]
+assert(not production["dind_approval_matches_task"](stale_approval, review_task), "stale review must not approve a newer task revision")
+make empty_rejection := ["dind.production-approval.v1", "task-002", 5, "supervisor-b", "rejected", ""]
+assert(not production["dind_approval_valid"](empty_rejection), "rejection must include actionable notes")
+
+make task_queue := [
+    ["dind.production-task.v1", "task-a", "project-001", "shot-a", "storyboard", "artist-a", "queued", 1],
+    ["dind.production-task.v1", "task-b", "project-001", "shot-b", "layout", "artist-b", "in_progress", 2],
+    ["dind.production-task.v1", "task-c", "project-001", "shot-c", "color-di", "artist-c", "approved", 1]
+]
+make summary := production["dind_task_queue_summary"](task_queue)
+assert(summary[0] == "OK" and summary[1] == 1 and summary[3] == 1 and summary[5] == 1, "task queue status summary must be deterministic")
+
+emit "DIND_PRODUCTION_CONFORMANCE:PASS"

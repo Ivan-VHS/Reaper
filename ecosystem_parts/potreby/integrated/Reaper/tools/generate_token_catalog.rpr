@@ -1,0 +1,47 @@
+# Converted from Python: integrated/Reaper/tools/generate_token_catalog.py
+# Target language: Reaper (.rpr)
+
+# Regenerate the packaged JSON and native C table from the canonical catalogue.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := ((ROOT / "language") / "token_catalog.json")
+craft render_c(data) {
+    make rows := []
+    each item in data["tokens"] {
+        make values := [text(item["ordinal"]) ++ "u", item["lexeme"], item["group"], item["category"], item["name"], item["description"]]
+        make encoded := [values[0], "(json.dumps(v, ensure_ascii=False) for v in values[1:])"]
+        make _ := rows["append"]((("    {" + ", "["join"](encoded)) + "}"))
+    }
+    yield (("#include \"reaper/token_catalog.h\"\n#include <string.h>\n\nstatic const ReaperCatalogEntry CATALOG[] = {\n" + ",\n"["join"](rows)) + "\n};\n\nsize_t reaper_token_catalog_count(void) { return sizeof CATALOG / sizeof CATALOG[0]; }\nconst ReaperCatalogEntry *reaper_token_catalog_at(size_t index) {\n    return index < reaper_token_catalog_count() ? &CATALOG[index] : NULL;\n}\nconst ReaperCatalogEntry *reaper_token_catalog_lookup(const char *lexeme) {\n    if (lexeme == NULL) return NULL;\n    for (size_t i = 0; i < reaper_token_catalog_count(); ++i)\n        if (strcmp(CATALOG[i].lexeme, lexeme) == 0) return &CATALOG[i];\n    return NULL;\n}\nint reaper_token_catalog_validate(void) {\n    static const char alphabet[] = \":;[{]}+=_-*\";\n    if (reaper_token_catalog_count() != 666u) return 0;\n    for (size_t i = 0; i < reaper_token_catalog_count(); ++i) {\n        const char *token = CATALOG[i].lexeme;\n        if (token == NULL || strlen(token) != 3u || CATALOG[i].ordinal != i + 1u) return 0;\n        for (size_t j = 0; j < 3u; ++j)\n            if (strchr(alphabet, token[j]) == NULL) return 0;\n        for (size_t k = i + 1u; k < reaper_token_catalog_count(); ++k)\n            if (strcmp(token, CATALOG[k].lexeme) == 0) return 0;\n    }\n    return 1;\n}\n")
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--check", "store_true")
+    make args := parser["parse_args"]()
+    make data := json["loads"](SOURCE["read_text"]("utf-8"))
+    make expected := {text(((ROOT / "reaper") / "token_catalog.json")): (json["dumps"](data, false, 2) + "\n"), text(((ROOT / "src") / "token_catalog.c")): render_c(data)}
+    make stale := []
+    each _item in expected["items"]() {
+        if args["check"] {
+            if ((not path["exists"]()) or (path["read_text"]("utf-8") != content)) {
+                make _ := stale["append"](str(path["relative_to"](ROOT)))
+            }
+        } else {
+            make _ := path["write_text"](content, "utf-8")
+        }
+    }
+    if stale {
+        emit ("Generated files are stale: " + ", "["join"](stale))
+        yield 1
+    }
+    emit "Token catalogue generated files are up to date."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

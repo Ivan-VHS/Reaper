@@ -1,0 +1,56 @@
+# Telemetry tuple: [schema, session_id, sequence, captured_monotonic_ns,
+# provider_id, provider_version, sample_count, frame_time_us, p99_us,
+# p0_1_tail_us, shader_stall_us, validity].
+# p0_1_tail_us is 0.1%-low-equivalent frame duration (worst-tail time).
+# Sequence and session identity are checked before any hysteresis state advances.
+import "services/game-loop-scheduler/profile_loader.rpr" as profile_loader
+export craft telemetry_valid(t) {
+    when kind(t) != "list" or size(t) != 12 { yield false }
+    when kind(t[0]) != "text" or t[0] != "dak.frame-telemetry.v1" { yield false }
+    when kind(t[1]) != "text" or size(t[1]) == 0 { yield false }
+    when kind(t[2]) != "number" or t[2] <= 0 or kind(t[3]) != "number" or t[3] < 0 { yield false }
+    when kind(t[4]) != "text" or size(t[4]) == 0 or kind(t[5]) != "text" or size(t[5]) == 0 { yield false }
+    when kind(t[6]) != "number" or t[6] < 0 or t[6] > 10000000 { yield false }
+    when t[11] != "valid" and t[11] != "partial" and t[11] != "unavailable" { yield false }
+    when t[11] == "valid" {
+        when t[6] < 1000 or kind(t[7]) != "number" or t[7] <= 0 or t[7] > 1000000 { yield false }
+        when kind(t[8]) != "number" or t[8] <= 0 or t[8] > 1000000 { yield false }
+        when kind(t[9]) != "number" or t[9] < t[8] or t[9] > 1000000 { yield false }
+        when kind(t[10]) != "number" or t[10] < 0 or t[10] > 10000000 { yield false }
+    }
+    yield true
+}
+export craft evaluate_window(profile, telemetry, expected_session_id, last_sequence, mode, bad_windows, stable_windows) {
+    when not profile_loader["profile_valid"](profile) or not telemetry_valid(telemetry) {
+        yield ["ERR", mode, bad_windows, stable_windows, "invalid-profile-or-telemetry"]
+    }
+    when kind(expected_session_id) != "text" or telemetry[1] != expected_session_id {
+        yield ["OBSERVE", mode, bad_windows, stable_windows, "telemetry-session-mismatch"]
+    }
+    when kind(last_sequence) != "number" or last_sequence < 0 or telemetry[2] <= last_sequence {
+        yield ["OBSERVE", mode, bad_windows, stable_windows, "duplicate-or-stale-telemetry"]
+    }
+    when mode != "gaming" and mode != "cap-cpu" and mode != "workstation" { yield ["ERR", mode, bad_windows, stable_windows, "invalid-mode"] }
+    when bad_windows < 0 or bad_windows > 8 or stable_windows < 0 or stable_windows > 8 { yield ["ERR", mode, bad_windows, stable_windows, "invalid-hysteresis-state"] }
+    when telemetry[11] != "valid" or telemetry[6] < 1000 {
+        yield ["OBSERVE", mode, bad_windows, stable_windows, "telemetry-not-control-grade"]
+    }
+    make over_budget := telemetry[7] > profile[5] or telemetry[8] > profile[6] or telemetry[9] > profile[7]
+    when over_budget {
+        make next_bad := bad_windows + 1
+        when mode == "gaming" and next_bad >= 3 { yield ["RECOMMEND", "cap-cpu", next_bad, 0, "three-tail-budget-violations"] }
+        when mode == "cap-cpu" and next_bad >= 3 { yield ["RECOMMEND", "workstation", next_bad, 0, "degraded-mode-did-not-recover"] }
+        yield ["OBSERVE", mode, next_bad, 0, "frame-tail-budget-exceeded"]
+    }
+    make p99_limit := quotient(profile[6] * 85, 100)
+    make p0_1_limit := quotient(profile[7] * 85, 100)
+    make stable := telemetry[8] <= p99_limit and telemetry[9] <= p0_1_limit
+    when stable {
+        make next_stable := stable_windows + 1
+        when mode == "cap-cpu" and next_stable >= 5 { yield ["RECOMMEND", "gaming", 0, next_stable, "five-recovery-windows"] }
+        when mode == "workstation" and next_stable >= 5 { yield ["RECOMMEND", "cap-cpu", 0, next_stable, "five-recovery-windows"] }
+        when telemetry[10] > 0 { yield ["OBSERVE", mode, 0, next_stable, "shader-stall-observed"] }
+        yield ["OBSERVE", mode, 0, next_stable, "within-recovery-margin"]
+    }
+    yield ["OBSERVE", mode, 0, 0, "hysteresis-hold"]
+}

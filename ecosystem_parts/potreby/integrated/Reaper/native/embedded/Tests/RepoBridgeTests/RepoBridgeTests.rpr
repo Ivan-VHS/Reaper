@@ -1,0 +1,14 @@
+# Converted from Swift: integrated/Reaper/native/embedded/Tests/RepoBridgeTests/RepoBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import ReaperNativeBridge
+
+# swift: final class RepoBridgeTests: XCTestCase {
+    craft testExportedSymbolRules() {
+        # swift: XCTAssertTrue(ReaperNativeBridge.isValidExportedSymbol("compile_unit::lower"))
+        # swift: XCTAssertTrue(ReaperNativeBridge.isValidExportedSymbol("_entry"))
+        # swift: XCTAssertFalse(ReaperNativeBridge.isValidExportedSymbol("9entry"))
+        # swift: XCTAssertFalse(ReaperNativeBridge.isValidExportedSymbol("bad symbol"))
+    }
+}

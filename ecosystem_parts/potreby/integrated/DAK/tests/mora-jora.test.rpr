@@ -1,0 +1,52 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-jora.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+
+# mjs: import {
+  # mjs: analyzeJora,
+  # mjs: analyzeJoraFormula,
+  # mjs: buildJoraGraph
+# mjs: } from "../mora/jora.js";
+
+# mjs: test("Russian and English aliases resolve to a canonical formula", () => {
+  make result := analyzeJoraFormula("текстовый редактор + audio editor + переводчик")
+  # mjs: assert.equal(result.ok, true);
+  # mjs: assert.deepEqual(result.ids, ["text_editor", "audio_editor", "translator"]);
+# mjs: });
+
+# mjs: test("the canonical three-component composition proposes SlovoVolna", () => {
+  make result := analyzeJora("текстовый редактор + аудиоредактор + переводчик")
+  # mjs: assert.equal(result.ok, true);
+  # mjs: assert.equal(result.identity.name, "Слововолна");
+  # mjs: assert.equal(result.identity.slug, "slovovolna");
+  # mjs: assert.equal(result.status, "browser_preview_only");
+  # mjs: assert.match(result.command, /duckos jora create/);
+# mjs: });
+
+# mjs: test("duplicate components and incompatible offline/cloud requirements are rejected", () => {
+  # mjs: assert.equal(analyzeJoraFormula("заметки + notes").ok, false);
+  # mjs: assert.match(
+    # mjs: analyzeJoraFormula("строго офлайн + облачный стриминг").error,
+    # mjs: /несовместим/
+  # mjs: );
+# mjs: });
+
+# mjs: test("graph expansion is bounded by the configured local neighborhood", () => {
+  make formula := analyzeJoraFormula(
+    # mjs: "текстовый редактор + аудиоредактор + переводчик + глоссарий + субтитры + заметки + канбан"
+  # mjs: );
+  # mjs: assert.equal(formula.ok, true);
+  make graph := buildJoraGraph(formula.components, 2)
+  # mjs: assert.equal(graph.nodes.length, formula.components.length + 1);
+  # mjs: assert.ok(graph.edges.length <= formula.components.length * 3);
+  # mjs: assert.equal(graph.growth, "O(N*M*K)");
+# mjs: });
+
+# mjs: test("the profile includes Reaper and explains optional helper toolchains", () => {
+  make result := analyzeJora("аудиоредактор + переводчик", "desktop")
+  # mjs: assert.equal(result.languages[0].language, "Reaper");
+  # mjs: assert.ok(result.languages.some((row) => row.language === "Python"));
+  # mjs: assert.ok(result.languages.some((row) => row.language === "Rust or C"));
+# mjs: });

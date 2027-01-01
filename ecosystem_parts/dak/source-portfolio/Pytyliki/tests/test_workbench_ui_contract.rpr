@@ -1,0 +1,78 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_workbench_ui_contract.py
+# Target language: Reaper (.rpr)
+
+# Static contract checks for the shipped Pytyliki desktop Workbench.
+# py-import: from __future__ import annotations
+# py-import: import ast
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DESKTOP := ((ROOT / "desktop") / "pytyliki_desktop.py")
+make NATIVE_CLI := ((ROOT / "src") / "workbench_cli.c")
+# class WorkbenchUiContractTests(unittest.TestCase)
+# @classmethod
+craft WorkbenchUiContractTests__setUpClass(cls) {
+    # py-assign: cls.source = DESKTOP.read_text(encoding='utf-8')
+    vary _tmp_assign := DESKTOP["read_text"]("utf-8")
+    # py-assign: cls.tree = ast.parse(cls.source)
+    change _tmp_assign := ast["parse"](cls["source"])
+    # py-assign: cls.native_source = NATIVE_CLI.read_text(encoding='utf-8')
+    change _tmp_assign := NATIVE_CLI["read_text"]("utf-8")
+    # py-assign: cls.workbench = next((node for node in cls.tree.body if isinstance(node, ast.ClassDef) and node.name == 'PytylikiWorkbench'))
+    change _tmp_assign := next("(node for node in cls.tree.body if isinstance(node, ast.ClassDef) and node.name == 'PytylikiWorkbench')")
+    # py-assign: cls.methods = {node.name for node in cls.workbench.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    change _tmp_assign := "{node.name for node in cls.workbench.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}"
+    # py-assign: cls.constants = {}
+    change _tmp_assign := {}
+    each node in cls["tree"]["body"] {
+        if isinstance(node, ast["Assign"]) {
+            each target in node["targets"] {
+                if (isinstance(target, ast["Name"]) and (target["id"] in ["DEFAULT_REPEAT", "MIN_REPEAT", "MAX_REPEAT"])) {
+                    # py-assign: cls.constants[target.id] = ast.literal_eval(node.value)
+                    change _tmp_assign := ast["literal_eval"](node["value"])
+                }
+            }
+        }
+    }
+}
+
+craft WorkbenchUiContractTests__test_repeat_range_matches_native_cli(self) {
+    make _ := self["assertEqual"](self["constants"]["MIN_REPEAT"], 1)
+    make _ := self["assertEqual"](self["constants"]["DEFAULT_REPEAT"], 3)
+    make _ := self["assertEqual"](self["constants"]["MAX_REPEAT"], 10)
+    make match_py := re["search"]("#define\\s+WORKBENCH_MAX_REPEAT\\s+(\\d+)u", self["native_source"])
+    make _ := self["assertIsNotNone"](match_py)
+    make _ := self["assertEqual"](int(match_py["group"](1)), self["constants"]["MAX_REPEAT"])
+}
+
+craft WorkbenchUiContractTests__test_supported_workbench_actions_remain_available(self) {
+    make required := ["create_project", "open_project", "configure_toolchain", "start_build", "cancel_build", "inspect_profile", "run_suite", "configure_measurements", "open_report", "save_report", "copy_report", "copy_selection", "select_all", "_poll_results", "_show_about"]
+    make _ := self["assertTrue"](required["issubset"](self["methods"]), sorted((required - self["methods"])))
+}
+
+craft WorkbenchUiContractTests__test_measurement_suite_uses_the_saved_repeat_count(self) {
+    make _ := self["assertIn"]("[\"--suite\", \"--repeat\", str(self.repeat_count), \"--json\"]", self["source"])
+    make _ := self["assertIn"]("self.repeat_count = int(self._ui_preferences.get(\"repeat_count\", DEFAULT_REPEAT))", self["source"])
+}
+
+craft WorkbenchUiContractTests__test_measurement_preferences_stay_inside_the_native_limit(self) {
+    make _ := self["assertIn"]("MIN_REPEAT <= repeat_count <= MAX_REPEAT", self["source"])
+    make _ := self["assertIn"]("minvalue=MIN_REPEAT", self["source"])
+    make _ := self["assertIn"]("maxvalue=MAX_REPEAT", self["source"])
+}
+
+craft WorkbenchUiContractTests__test_native_cli_commands_remain_argument_vectors(self) {
+    make _ := self["assertIn"]("[\"--profile\", \"--json\"]", self["source"])
+    make _ := self["assertIn"]("shell=False", self["source"])
+}
+
+craft WorkbenchUiContractTests__test_host_status_reports_the_real_exit_code(self) {
+    make _ := self["assertIn"]("code == 0", self["source"])
+    make _ := self["assertIn"]("f'exit {code}'", self["source"])
+    make _ := self["assertNotIn"]("ttk.Progressbar", self["source"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

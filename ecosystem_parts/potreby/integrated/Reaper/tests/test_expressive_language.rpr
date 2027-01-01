@@ -1,0 +1,115 @@
+# Converted from Python: integrated/Reaper/tests/test_expressive_language.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter, ReaperRuntimeError
+# class ExpressiveLanguageTests(unittest.TestCase)
+craft ExpressiveLanguageTests__run_source(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft ExpressiveLanguageTests__assert_both_engines(self, source, expected) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["run_source"](source, engine), expected)
+    }
+}
+
+craft ExpressiveLanguageTests__test_match_literal_binding_variant_and_guard(self) {
+    make source := "\n        craft classify(result) {\n            match result {\n                case Ok(value) if value > 10 { yield \"large=\" ++ text(value) }\n                case Ok(value) { yield \"small=\" ++ text(value) }\n                case Err(message) { yield \"error=\" ++ message }\n                case _ { yield \"unknown\" }\n            }\n        }\n        emit classify(Ok(42))\n        emit classify(Ok(3))\n        emit classify(Err(\"offline\"))\n        "
+    make _ := self["assert_both_engines"](source, ["large=42", "small=3", "error=offline"])
+}
+
+craft ExpressiveLanguageTests__test_option_variants_and_capitalized_constructors(self) {
+    make source := "\n        craft unwrap_or(value) {\n            match value {\n                case Some(payload) { yield payload }\n                case None { yield \"empty\" }\n            }\n        }\n        emit unwrap_or(Some(\"present\"))\n        emit unwrap_or(None())\n        emit unwrap_or(some(\"lowercase\"))\n        emit unwrap_or(none())\n        "
+    make _ := self["assert_both_engines"](source, ["present", "empty", "lowercase", "empty"])
+}
+
+craft ExpressiveLanguageTests__test_match_list_and_map_destructuring(self) {
+    make source := "\n        match [7, 9] {\n            case [first, second] { emit first + second }\n            case _ { emit 0 }\n        }\n        match {profile: {avatar: \"bird\"}} {\n            case {profile: {avatar: image}} { emit image }\n            case _ { emit \"missing\" }\n        }\n        "
+    make _ := self["assert_both_engines"](source, ["16", "bird"])
+}
+
+craft ExpressiveLanguageTests__test_let_else_returns_from_function_when_pattern_fails(self) {
+    make source := "\n        craft head_or_default(values) {\n            let [head, tail] := values else { yield \"empty\" }\n            yield head\n        }\n        emit head_or_default([5, 6])\n        emit head_or_default([])\n        "
+    make _ := self["assert_both_engines"](source, ["5", "empty"])
+}
+
+craft ExpressiveLanguageTests__test_ternary_and_null_coalescing_are_lazy_and_null_specific(self) {
+    make source := "\n        vary calls := 0\n        craft fallback() {\n            change calls := calls + 1\n            yield \"fallback\"\n        }\n        emit true ? \"yes\" : \"no\"\n        emit false ? \"bad\" : \"chosen\"\n        emit 0 ?? 9\n        emit nothing ?? fallback()\n        emit calls\n        "
+    make _ := self["assert_both_engines"](source, ["yes", "chosen", "0", "fallback", "1"])
+}
+
+craft ExpressiveLanguageTests__test_null_coalescing_assignment_is_mutable_and_lazy(self) {
+    make source := "\n        vary value := nothing\n        value ??= 12\n        value ??= 99\n        make stable := 4\n        stable ??= 5\n        emit value\n        emit stable\n        "
+    make _ := self["assert_both_engines"](source, ["12", "4"])
+}
+
+craft ExpressiveLanguageTests__test_optional_chaining_and_map_values(self) {
+    make source := "\n        make user := {profile: {avatar: \"duck\"}, labels: [\"a\", \"b\"]}\n        make absent := nothing\n        emit user?.profile?.avatar\n        emit user?.labels?.length\n        emit absent?.profile?.avatar ?? \"no-avatar\"\n        emit user?.labels?.[9] ?? \"out-of-range\"\n        "
+    make _ := self["assert_both_engines"](source, ["duck", "2", "no-avatar", "out-of-range"])
+}
+
+craft ExpressiveLanguageTests__test_membership_exclusive_and_inclusive_ranges(self) {
+    make source := "\n        emit 3 in 1..5\n        emit 5 in 1..5\n        emit 5 in 1..=5\n        emit 2 in 4..=1\n        emit [1, 2, 3] :: map(number) :: sum()\n        "
+    make _ := self["assert_both_engines"](source, ["true", "false", "true", "true", "6"])
+}
+
+craft ExpressiveLanguageTests__test_list_comprehension_with_filter(self) {
+    make source := "\n        emit [item * 3 for item in 1..7 if item % 2 == 0]\n        emit [text(item) ++ \"!\" for item in [\"a\", \"b\"]]\n        "
+    make _ := self["assert_both_engines"](source, ["[6, 12, 18]", "[a!, b!]"])
+}
+
+craft ExpressiveLanguageTests__test_zip_and_enumerate(self) {
+    make source := "\n        emit zip([1, 2, 3], [\"a\", \"b\"])\n        emit enumerate([\"x\", \"y\"], 4)\n        "
+    make _ := self["assert_both_engines"](source, ["[[1, a], [2, b]]", "[[4, x], [5, y]]"])
+}
+
+craft ExpressiveLanguageTests__test_compose_pipe_partial_and_curry(self) {
+    make source := "\n        craft double(x) { yield x * 2 }\n        craft increment(x) { yield x + 1 }\n        craft add(a, b) { yield a + b }\n        emit compose(double, increment)(3)\n        emit pipe_fn(double, increment)(3)\n        emit partial(add, 4)(5)\n        emit curry(add, 2)(4)(5)\n        "
+    make _ := self["assert_both_engines"](source, ["8", "7", "9", "9"])
+}
+
+craft ExpressiveLanguageTests__test_bounded_memoize_and_ttl_cache(self) {
+    make source := "\n        vary calls := 0\n        craft counted(x) {\n            change calls := calls + 1\n            yield x * 10\n        }\n        make cached := memoize(counted, 4)\n        emit cached(2)\n        emit cached(2)\n        emit calls\n        make short_cache := memo_ttl(counted, 60000, 4)\n        emit short_cache(3)\n        emit short_cache(3)\n        emit calls\n        "
+    make _ := self["assert_both_engines"](source, ["20", "20", "1", "30", "30", "2"])
+}
+
+craft ExpressiveLanguageTests__test_transducer_pipeline_runs_without_intermediate_collections(self) {
+    make source := "\n        craft even(x) { yield x % 2 == 0 }\n        craft double(x) { yield x * 2 }\n        emit transduce(1..10, filtering(even), mapping(double), taking(3))\n        "
+    make _ := self["assert_both_engines"](source, ["[4, 8, 12]"])
+}
+
+craft ExpressiveLanguageTests__test_result_option_helpers_and_guard_invariants(self) {
+    make source := "\n        craft recover(message) { yield \"recovered:\" ++ message }\n        emit is_ok(Ok(5))\n        emit unwrap(Ok(5))\n        emit is_err(Err(\"disk\"))\n        emit or_else(Err(\"disk\"), recover)\n        emit unwrap(Some(\"value\"))\n        emit invariant_guard(2 + 2 == 4, \"math invariant\")\n        "
+    make _ := self["assert_both_engines"](source, ["true", "5", "true", "recovered:disk", "value", "true"])
+}
+
+craft ExpressiveLanguageTests__test_failed_invariant_reports_language_error(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine), self.assertRaisesRegex(ReaperRuntimeError, 'invariant')
+        make _ := self["run_source"]("emit invariant_guard(false, \"invariant failed\")", engine)
+    }
+}
+
+craft ExpressiveLanguageTests__test_comprehension_and_transducer_obey_collection_limits(self) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine), self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+        make _ := self["run_source"]("emit [x for x in 0..5]", engine, 3)
+    }
+}
+
+craft ExpressiveLanguageTests__test_let_else_requires_diverging_fallback(self) {
+    make source := "\n        craft invalid(values) {\n            let [one, two] := values else { emit \"invalid\" }\n            yield one\n        }\n        emit invalid([])\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine), self.assertRaisesRegex(ReaperRuntimeError, 'must leave')
+        make _ := self["run_source"](source, engine)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

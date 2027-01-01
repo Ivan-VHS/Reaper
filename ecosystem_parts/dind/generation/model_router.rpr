@@ -1,0 +1,66 @@
+import "brief.rpr" as brief
+
+# Qualified model descriptor v1:
+# [model_id, provider_id, supported_modes, max_duration_frames, max_width,
+#  max_height, supports_audio (advisory), supports_references, state].
+# Audio generation may be delegated to a different capability-qualified provider.
+
+export craft model_descriptor_valid(model) {
+    when kind(model) != "list" or size(model) != 9 { yield false }
+    when kind(model[0]) != "text" or size(trim(model[0])) == 0 { yield false }
+    when kind(model[1]) != "text" or size(trim(model[1])) == 0 { yield false }
+    when kind(model[2]) != "list" or len(model[2]) == 0 { yield false }
+    when kind(model[3]) != "number" or model[3] < 1 { yield false }
+    when kind(model[4]) != "number" or model[4] < 16 { yield false }
+    when kind(model[5]) != "number" or model[5] < 16 { yield false }
+    when kind(model[6]) != "boolean" or kind(model[7]) != "boolean" { yield false }
+    when model[8] != "qualified" and model[8] != "unconfigured" and model[8] != "disabled" { yield false }
+    each mode in model[2] {
+        when not brief.input_mode_valid(mode) { yield false }
+    }
+    yield true
+}
+
+export craft model_supports_mode(model, mode) {
+    when not model_descriptor_valid(model) { yield false }
+    vary found := false
+    each item in model[2] {
+        when item == mode { change found := true }
+    }
+    yield found
+}
+
+export craft model_compatible(model, video_brief) {
+    when not model_descriptor_valid(model) or not brief.video_brief_valid(video_brief) { yield false }
+    when model[8] != "qualified" { yield false }
+    when not model_supports_mode(model, video_brief[5]) { yield false }
+    when video_brief[6] > model[3] { yield false }
+    when video_brief[9] > model[4] or video_brief[10] > model[5] { yield false }
+    when len(video_brief[15]) > 0 and not model[7] { yield false }
+    yield true
+}
+
+export craft resolve_model(models, video_brief, preferred_model_id) {
+    when kind(models) != "list" or not brief.video_brief_valid(video_brief) {
+        yield ["error", "DIND-GEN-0301", "Model registry or video brief is invalid.", []]
+    }
+    when kind(preferred_model_id) != "text" { yield ["error", "DIND-GEN-0302", "Preferred model identifier must be text.", []] }
+    vary selected := []
+    when size(trim(preferred_model_id)) > 0 {
+        each model in models {
+            when not model_descriptor_valid(model) { yield ["error", "DIND-GEN-0303", "Model registry contains an invalid descriptor.", []] }
+            when model[0] == preferred_model_id {
+                when model_compatible(model, video_brief) { change selected := model }
+                when not model_compatible(model, video_brief) { yield ["error", "DIND-GEN-0304", "The requested model is not qualified for this brief.", [preferred_model_id]] }
+            }
+        }
+        when len(selected) == 9 { yield ["ok", selected] }
+        yield ["error", "DIND-GEN-0305", "The requested model is not registered.", [preferred_model_id]]
+    }
+    each model in models {
+        when not model_descriptor_valid(model) { yield ["error", "DIND-GEN-0303", "Model registry contains an invalid descriptor.", []] }
+        when len(selected) == 0 and model_compatible(model, video_brief) { change selected := model }
+    }
+    when len(selected) == 9 { yield ["ok", selected] }
+    yield ["error", "DIND-GEN-0306", "No qualified model supports the requested video mode, duration, resolution and reference requirements.", []]
+}

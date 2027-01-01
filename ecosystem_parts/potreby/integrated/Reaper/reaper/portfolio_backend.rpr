@@ -1,0 +1,499 @@
+# Converted from Python: integrated/Reaper/reaper/portfolio_backend.py
+# Target language: Reaper (.rpr)
+
+# Evidence-driven product portfolio backend.
+#
+# Reaper owns the canonical assessment and pricing rules in
+# backend/product_portfolio.v1.rpr. This module is a bounded host adapter:
+# it reads local manifests, normalizes them, exposes a loopback-only HTTP API,
+# and never executes code from inspected repositories.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import math
+# py-import: import socket
+# py-import: import sys
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from urllib.parse import unquote, urlsplit
+# py-import: from .runtime import Interpreter
+make SCHEMA := "reaper.product-portfolio-report/v1"
+make ENGINE_PATH := ((Path(__file__)["resolve"]()["parent"]["parent"] / "backend") / "product_portfolio.v1.rpr")
+make MAX_MANIFEST_BYTES := ((2 * 1024) * 1024)
+make MAX_HTTP_BODY_BYTES := (16 * 1024)
+make MAX_CANDIDATES := 256
+make GATE_IDS := ["market_validation", "pricing", "unit_economics", "licensing", "support", "distribution"]
+make IGNORED_DIRS := [".git", ".venv", "__pycache__", "node_modules", "build", "dist", "target", "vendor", "third_party", "cmake-build-debug", "cmake-build-release", "CMakeFiles"]
+# class PortfolioError(ValueError)
+# Invalid portfolio input or unsupported backend operation.
+craft _is_finite_number(value) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        yield false
+    }
+    # py-try
+    yield math["isfinite"](value)
+    # py-except OverflowError
+    yield false
+}
+
+craft _read_json(path, root) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        yield nothing
+    }
+    make resolved_root := root["resolve"]()
+    make resolved_path := path["resolve"]()
+    if (not (resolved_root in resolved_path["parents"])) {
+        # py-stmt: raise PortfolioError(f'manifest escapes project root: {path.name}')
+    }
+    make size := resolved_path["stat"]()["st_size"]
+    if (size > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise PortfolioError(f'manifest exceeds {MAX_MANIFEST_BYTES} bytes: {path.name}')
+    }
+    # py-try
+    make value := json["loads"](resolved_path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise PortfolioError(f'cannot read {path.name}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise PortfolioError(f'manifest root must be an object: {path.name}')
+    }
+    yield value
+}
+
+craft _candidate_roots(workspace) {
+    make root := workspace["resolve"](true)
+    if (not root["is_dir"]()) {
+        # py-stmt: raise PortfolioError(f'workspace is not a directory: {root}')
+    }
+    make found := {text(str(root)): root}
+    craft add_children(parent) {
+        if ((not parent["is_dir"]()) or parent["is_symlink"]()) {
+            yield nothing
+        }
+        # py-try
+        make children := sorted(parent["iterdir"](), "lambda item: item.name.casefold()")
+        # py-except OSError
+        # py-stmt: raise PortfolioError(f'cannot inspect workspace directory {parent}: {error}') from error
+        each child in children {
+            if ((child["name"] in IGNORED_DIRS) or child["is_symlink"]() or (not child["is_dir"]())) {
+                continue
+            }
+            make resolved := child["resolve"]()
+            # py-assign: found[str(resolved)] = resolved
+            vary _tmp_assign := resolved
+            if (len(found) > MAX_CANDIDATES) {
+                # py-stmt: raise PortfolioError(f'workspace candidate limit ({MAX_CANDIDATES}) exceeded')
+            }
+        }
+    }
+
+    make _ := add_children(root)
+    each name in ["projects", "ecosystem", "federation", "repositories"] {
+        make _ := add_children((root / name))
+    }
+    make candidates := []
+    each candidate in found["values"]() {
+        if (candidate["is_symlink"]() or (not candidate["is_dir"]())) {
+            continue
+        }
+        make markers := ["quality-commercial.v1.json", "market-development.v1.json", "project-hierarchy.v1.json", "project-contract.json"]
+        make has_profile := any("((candidate / name).is_file() for name in markers)")
+        make is_federation_root := (((candidate / "federation") / "repositories.v1.json")["is_file"]() or ((candidate / "ecosystem") / "registry.v1.json")["is_file"]())
+        if (has_profile or is_federation_root) {
+            make _ := candidates["append"](candidate)
+        }
+    }
+    yield sorted(candidates, "lambda item: str(item).casefold()")
+}
+
+craft _text() {
+    each value in values {
+        if (isinstance(value, str) and value["strip"]()) {
+            yield value["strip"]()
+        }
+    }
+    yield default
+}
+
+craft _status(control) {
+    if (not isinstance(control, dict)) {
+        yield "not_assessed"
+    }
+    make value := control["get"]("status")
+    yield pick((isinstance(value, str) and value), value, "not_assessed")
+}
+
+craft _project_row(root) {
+    make quality := _read_json((root / "quality-commercial.v1.json"), root)
+    make market := _read_json((root / "market-development.v1.json"), root)
+    make hierarchy := _read_json((root / "project-hierarchy.v1.json"), root)
+    make contract := _read_json((root / "project-contract.json"), root)
+    make quality_project := pick(quality, quality["get"]("project", {}), {})
+    make market_project := pick(market, market["get"]("project", {}), {})
+    make product := pick(market, market["get"]("product", {}), {})
+    make contract_project := pick(contract, contract["get"]("project", {}), {})
+    make hierarchy_project := pick(hierarchy, hierarchy["get"]("project", {}), {})
+    make project_id := _text(quality_project["get"]("id"), market_project["get"]("id"), hierarchy_project["get"]("id"), contract_project["get"]("id"), root["name"]["casefold"]()["replace"]("_", "-"))
+    make name := _text(quality_project["get"]("name"), market_project["get"]("name"), contract_project["get"]("name"), hierarchy_project["get"]("name"), root["name"])
+    make repository := _text(market_project["get"]("repository"), contract_project["get"]("repository"), hierarchy_project["get"]("repository"), "local/" ++ text(root["name"]))
+    make category := _text(product["get"]("category"), "Unclassified project")
+    make domain := _text(contract_project["get"]("domain"), quality_project["get"]("scope"), category)
+    make summary := _text(product["get"]("summary"), quality_project["get"]("scope"), contract_project["get"]("summary"), contract_project["get"]("purpose"), "Local project profile for " ++ text(name) ++ ".")
+    make criteria := []
+    make raw_criteria := pick(quality, quality["get"]("criteria", []), [])
+    if isinstance(raw_criteria, list) {
+        each item in raw_criteria {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            vary controls := item["get"]("controls", {})
+            if (not isinstance(controls, dict)) {
+                change controls := {}
+            }
+            make _ := criteria["append"]([_text(item["get"]("id"), "unnamed-criterion"), _text(item["get"]("intent"), "No intent supplied."), _status(controls["get"]("quality")), _status(controls["get"]("execution")), _status(controls["get"]("commercial"))])
+        }
+    }
+    vary commercial_gates := pick(market, market["get"]("commercial_gates", {}), {})
+    if (not isinstance(commercial_gates, dict)) {
+        change commercial_gates := {}
+    }
+    make gates := []
+    each gate_id in GATE_IDS {
+        vary gate := commercial_gates["get"](gate_id, {})
+        if (not isinstance(gate, dict)) {
+            change gate := {}
+        }
+        make _ := gates["append"]([gate_id, _status(gate), _text(gate["get"]("notes"), "No evidence note supplied.")])
+    }
+    vary sections := []
+    vary roots := []
+    if hierarchy {
+        change roots := hierarchy["get"]("directoryRoots", hierarchy["get"]("directory_roots", []))
+    }
+    if isinstance(roots, list) {
+        each _item in enumerate(roots, 1) {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            make _ := sections["append"]([text(index), _text(item["get"]("path"), "section-" ++ text(index)), _text(item["get"]("purpose"), "Project area; purpose not documented.")])
+        }
+    }
+    if (not sections) {
+        change sections := [["01", ".", "Repository root; decompose using the project-specific architecture."]]
+    }
+    make audiences := []
+    make raw_audiences := pick(market, market["get"]("audiences", []), [])
+    if isinstance(raw_audiences, list) {
+        each item in raw_audiences {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            make _ := audiences["append"]([_text(item["get"]("id"), "general"), _text(item["get"]("audience"), "Unspecified audience"), _text(item["get"]("need"), "Need not yet evidenced."), _text(item["get"]("value"), "Value proposition not yet evidenced.")])
+        }
+    }
+    vary proof_points := pick(isinstance(product, dict), product["get"]("proof_points", []), [])
+    vary non_claims := pick(isinstance(product, dict), product["get"]("non_claims", []), [])
+    change proof_points := pick(isinstance(proof_points, list), "[value for value in proof_points if isinstance(value, str)]", [])
+    change non_claims := pick(isinstance(non_claims, list), "[value for value in non_claims if isinstance(value, str)]", [])
+    yield [project_id, name, repository, domain, category, summary, criteria, gates, sections, audiences, proof_points, non_claims, (market != nothing), (quality != nothing), str(root)]
+}
+
+craft discover_projects(workspace) {
+    make root := Path(workspace)["expanduser"]()
+    if (not root["exists"]()) {
+        # py-stmt: raise PortfolioError(f'workspace does not exist: {root}')
+    }
+    make rows := "[_project_row(candidate) for candidate in _candidate_roots(root)]"
+    make _ := rows["sort"]("lambda row: (row[1].casefold(), row[0])")
+    if (not rows) {
+        # py-stmt: raise PortfolioError('no project profiles found; expected quality-commercial.v1.json, market-development.v1.json, project-hierarchy.v1.json or project-contract.json')
+    }
+    yield rows
+}
+
+craft _run_engine(rows, extra_source) {
+    if (not ENGINE_PATH["is_file"]()) {
+        # py-stmt: raise PortfolioError(f'Reaper portfolio engine is missing: {ENGINE_PATH}')
+    }
+    vary source := ENGINE_PATH["read_text"]("utf-8")
+    change source := (source + "\nmake portfolio_output := portfolio_assess(portfolio_input)\n")
+    if extra_source {
+        change source := (source + (("\n" + extra_source) + "\n"))
+    }
+    make interpreter := Interpreter("lambda _line: None", 1000000, 128, 100000, 2000000)
+    make _ := interpreter["globals"]["define"]("portfolio_input", rows)
+    make _ := interpreter["run"](source, str(ENGINE_PATH), "treewalk")
+    yield interpreter["globals"]["get"]("portfolio_output")
+}
+
+craft _assessment_dict(row) {
+    yield {"id": row[0], "name": row[1], "repository": row[2], "domain": row[3], "category": row[4], "summary": row[5], "scores": {"quality": row[6], "execution": row[7], "commercial_controls": row[8], "overall_maturity": row[9], "market_readiness": row[10]}, "stage": row[11], "gaps": "[{'kind': gap[0], 'id': gap[1], 'dimension_or_status': gap[2], 'status': gap[3], 'action': gap[4]} for gap in row[12]]", "sections": "[{'number': section[0], 'path': section[1], 'purpose': section[2]} for section in row[13]]", "segments": "[{'id': audience[0], 'audience': audience[1], 'need': audience[2], 'value': audience[3]} for audience in row[14]]", "proof_points": row[15], "non_claims": row[16], "proposed_offers": "[{'tier': tier[0], 'eligibility': tier[1], 'status': tier[2], 'scope': tier[3]} for tier in row[17]]", "profiles": {"market_development": row[18], "quality_commercial": row[19]}, "local_path": row[20]}
+}
+
+craft build_report(workspace) {
+    make inputs := discover_projects(workspace)
+    make results := _run_engine(inputs)
+    if ((not isinstance(results, list)) or (len(results) != len(inputs))) {
+        # py-stmt: raise PortfolioError('Reaper rejected the normalized project catalogue; check unique project IDs, repository identities and manifest shapes')
+    }
+    make projects := "[_assessment_dict(row) for row in results]"
+    make count := len(projects)
+    make maturity := (sum("(float(item['scores']['overall_maturity']) for item in projects)") / count)
+    make market := (sum("(float(item['scores']['market_readiness']) for item in projects)") / count)
+    make stages := {}
+    each item in projects {
+        # py-assign: stages[item['stage']] = stages.get(item['stage'], 0) + 1
+        vary _tmp_assign := (stages["get"](item["stage"], 0) + 1)
+    }
+    yield {"schema": SCHEMA, "version": 1, "workspace": str(Path(workspace)["expanduser"]()["resolve"]()), "summary": {"project_count": count, "average_maturity_score": maturity, "average_market_readiness": market, "stage_counts": dict(sorted(stages["items"]())), "projects_with_quality_profiles": sum("(1 for item in projects if item['profiles']['quality_commercial'])"), "projects_with_market_profiles": sum("(1 for item in projects if item['profiles']['market_development'])"), "open_gap_count": sum("(len(item['gaps']) for item in projects)")}, "projects": projects, "financial_assumptions": {"prices_published": false, "revenue_claimed": false, "market_demand_claimed": false, "valuation_calculated": false, "note": "Readiness scores describe supplied evidence; they are not revenue, valuation or demand estimates."}}
+}
+
+craft get_project(workspace, project_id) {
+    make report := build_report(workspace)
+    each project in report["projects"] {
+        if (project["id"] == project_id) {
+            yield project
+        }
+    }
+    # py-stmt: raise PortfolioError(f'project not found in workspace: {project_id}')
+}
+
+craft calculate_target_price(unit_cost, target_gross_margin) {
+    if (not _is_finite_number(unit_cost)) {
+        # py-stmt: raise PortfolioError('unit_cost must be a finite number')
+    }
+    if (not _is_finite_number(target_gross_margin)) {
+        # py-stmt: raise PortfolioError('target_gross_margin must be a finite number')
+    }
+    if (unit_cost < 0) {
+        # py-stmt: raise PortfolioError('unit_cost cannot be negative')
+    }
+    if ((target_gross_margin < 0) or (target_gross_margin >= 0.95)) {
+        # py-stmt: raise PortfolioError('target_gross_margin must be in [0, 0.95)')
+    }
+    make interpreter := Interpreter("lambda _line: None", 100000)
+    make _ := interpreter["globals"]["define"]("portfolio_input", [])
+    make _ := interpreter["globals"]["define"]("unit_cost", unit_cost)
+    make _ := interpreter["globals"]["define"]("target_gross_margin", target_gross_margin)
+    vary source := ENGINE_PATH["read_text"]("utf-8")
+    change source := (source + "\nmake portfolio_output := portfolio_assess(portfolio_input)\n")
+    change source := (source + "make portfolio_price_output := portfolio_target_price(unit_cost, target_gross_margin)\n")
+    make _ := interpreter["run"](source, str(ENGINE_PATH), "treewalk")
+    make price := interpreter["globals"]["get"]("portfolio_price_output")
+    if ((price == nothing) or (not _is_finite_number(price))) {
+        # py-stmt: raise PortfolioError('Reaper pricing engine rejected the supplied economics or exceeded finite numeric range')
+    }
+    yield {"basis": "unit-cost plus target gross margin", "unit_cost": unit_cost, "target_gross_margin": target_gross_margin, "cost_floor_price": price, "unit_contribution_before_fixed_costs": (price - unit_cost), "market_price_recommendation": false, "note": "This is a cost-derived floor only; validate willingness to pay, taxes, fees and channel costs separately."}
+}
+
+craft calculate_unit_economics(unit_cost, fixed_costs, quantity, selling_price, channel_fee_rate) {
+    make values := {"unit_cost": unit_cost, "fixed_costs": fixed_costs, "selling_price": selling_price, "channel_fee_rate": channel_fee_rate}
+    each _item in values["items"]() {
+        if (not _is_finite_number(value)) {
+            # py-stmt: raise PortfolioError(f'{name} must be a finite number')
+        }
+    }
+    if (isinstance(quantity, bool) or (not isinstance(quantity, int))) {
+        # py-stmt: raise PortfolioError('quantity must be a positive integer')
+    }
+    if ((unit_cost < 0) or (fixed_costs < 0)) {
+        # py-stmt: raise PortfolioError('unit_cost and fixed_costs cannot be negative')
+    }
+    if (quantity < 1) {
+        # py-stmt: raise PortfolioError('quantity must be at least one')
+    }
+    if (selling_price <= 0) {
+        # py-stmt: raise PortfolioError('selling_price must be greater than zero')
+    }
+    if ((channel_fee_rate < 0) or (channel_fee_rate >= 0.95)) {
+        # py-stmt: raise PortfolioError('channel_fee_rate must be in [0, 0.95)')
+    }
+    make interpreter := Interpreter("lambda _line: None", 100000)
+    vary source := ENGINE_PATH["read_text"]("utf-8")
+    change source := (source + "\nmake portfolio_economics_output := portfolio_unit_economics(unit_cost, fixed_costs, quantity, selling_price, channel_fee_rate)\n")
+    each _item in values["items"]() {
+        make _ := interpreter["globals"]["define"](name, value)
+    }
+    make _ := interpreter["globals"]["define"]("quantity", quantity)
+    make _ := interpreter["run"](source, str(ENGINE_PATH), "treewalk")
+    make result := interpreter["globals"]["get"]("portfolio_economics_output")
+    if ((not isinstance(result, list)) or (len(result) != 16)) {
+        # py-stmt: raise PortfolioError('Reaper economics engine rejected the supplied scenario')
+    }
+    if any("(not _is_finite_number(value) for value in result if isinstance(value, (int, float)) and (not isinstance(value, bool)))") {
+        # py-stmt: raise PortfolioError('economics scenario exceeds finite numeric range')
+    }
+    yield {"basis": "single-period contribution model before tax and financing", "unit_cost": result[1], "fixed_costs": result[7], "planned_quantity": result[8], "selling_price": result[0], "channel_fee_rate": result[2], "channel_fee_per_unit": result[3], "contribution_per_unit_before_fixed_costs": result[4], "contribution_margin_after_channel_fee": result[5], "gross_margin_before_channel_fee": result[6], "projected_revenue": result[9], "projected_variable_cost": result[10], "projected_channel_fees": result[11], "projected_contribution_before_fixed_costs": result[12], "projected_operating_result_before_tax": result[13], "break_even_possible": result[14], "break_even_units_exact": result[15], "market_demand_validated": false, "taxes_included": false, "note": "Scenario arithmetic only; excludes taxes, financing, refunds, inventory loss and unmodeled channel/support costs."}
+}
+
+craft _loopback_host(host) {
+    # py-try
+    yield ipaddress["ip_address"](host)["is_loopback"]
+    # py-except ValueError
+    yield false
+}
+
+craft _make_handler(workspace) {
+    # class Handler(BaseHTTPRequestHandler)
+    make server_version := "ReaperPortfolioBackend/1"
+    craft Handler___send(self, status, payload) {
+        make body := json["dumps"](payload, false, [",", ":"])["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["send_header"]("Content-Type", "application/json; charset=utf-8")
+        make _ := self["send_header"]("Content-Length", str(len(body)))
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](body)
+    }
+
+    craft Handler___error(self, status, message) {
+        make _ := self["_send"](status, {"error": {"message": message}})
+    }
+
+    craft Handler__do_GET(self) {
+        make path := (urlsplit(self["path"])["path"]["rstrip"]("/") or "/")
+        # py-try
+        if (path in ["/health", "/v1/health"]) {
+            make _ := self["_send"](200, {"ok": true, "service": "reaper-product-portfolio", "version": 1})
+            yield nothing
+        }
+        if ((path == "/v1/portfolio") or (path == "/v1/projects")) {
+            make report := build_report(workspace)
+            make _ := self["_send"](200, pick((path == "/v1/portfolio"), report, {"schema": SCHEMA, "projects": report["projects"], "summary": report["summary"]}))
+            yield nothing
+        }
+        make prefix := "/v1/projects/"
+        if path["startswith"](prefix) {
+            make project_id := unquote(path[slice_range(len(prefix), nothing)])["split"]("/", 1)[0]
+            make _ := self["_send"](200, get_project(workspace, project_id))
+            yield nothing
+        }
+        make _ := self["_error"](404, "route not found")
+        # py-except PortfolioError
+        make _ := self["_error"](422, str(error))
+        # py-except (OSError, RuntimeError, TypeError, IndexError)
+        make _ := self["_error"](500, "portfolio backend failure: " ++ text(error))
+    }
+
+    craft Handler__do_POST(self) {
+        make path := urlsplit(self["path"])["path"]["rstrip"]("/")
+        make allowed := ["/v1/economics/target-price", "/v1/economics/unit-economics"]
+        if (not (path in allowed)) {
+            make _ := self["_error"](404, "route not found")
+            yield nothing
+        }
+        # py-try
+        make length := int(self["headers"]["get"]("Content-Length", "0"))
+        if ((length < 1) or (length > MAX_HTTP_BODY_BYTES)) {
+            make _ := self["_error"](413, "request body must be between 1 and " ++ text(MAX_HTTP_BODY_BYTES) ++ " bytes")
+            yield nothing
+        }
+        make raw := self["rfile"]["read"](length)
+        make payload := json["loads"](raw["decode"]("utf-8"))
+        if (not isinstance(payload, dict)) {
+            # py-stmt: raise PortfolioError('request body must be a JSON object')
+        }
+        if (path == "/v1/economics/target-price") {
+            vary result := calculate_target_price(payload["get"]("unit_cost"), payload["get"]("target_gross_margin"))
+        } else {
+            vary result := calculate_unit_economics(payload["get"]("unit_cost"), payload["get"]("fixed_costs"), payload["get"]("quantity"), payload["get"]("selling_price"), payload["get"]("channel_fee_rate", 0.0))
+        }
+        make _ := self["_send"](200, result)
+        # py-except (UnicodeError, json.JSONDecodeError)
+        make _ := self["_error"](400, "invalid JSON request: " ++ text(error))
+        # py-except PortfolioError
+        make _ := self["_error"](422, str(error))
+        # py-except ValueError
+        make _ := self["_error"](400, "invalid request metadata: " ++ text(error))
+        # py-except (OSError, RuntimeError)
+        make _ := self["_error"](500, "economics backend failure: " ++ text(error))
+    }
+
+    craft Handler__log_message(self, _format) {
+        yield nothing
+    }
+
+    yield Handler
+}
+
+craft serve(workspace, host, port) {
+    if (not _loopback_host(host)) {
+        # py-stmt: raise PortfolioError('the portfolio API may bind only to a loopback address')
+    }
+    if (not ((0 <= port) and (port <= 65535))) {
+        # py-stmt: raise PortfolioError('port must be between 0 and 65535')
+    }
+    make root := Path(workspace)["expanduser"]()["resolve"](true)
+    vary server_type := ThreadingHTTPServer
+    if (ipaddress["ip_address"](host)["version"] == 6) {
+        # class IPv6ThreadingHTTPServer(ThreadingHTTPServer)
+        make address_family := socket["AF_INET6"]
+        change server_type := IPv6ThreadingHTTPServer
+    }
+    make server := server_type([host, port], _make_handler(root))
+    emit "Reaper Product Portfolio API: http://" ++ text(host) ++ ":" ++ text(server["server_address"][1]) ++ "/v1/portfolio"
+    # py-try
+    make _ := server["serve_forever"]()
+    # py-except KeyboardInterrupt
+    # pass
+    # py-finally
+    make _ := server["server_close"]()
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("reaper portfolio")
+    make subparsers := parser["add_subparsers"]("command", true)
+    make report_parser := subparsers["add_parser"]("report", "audit project profiles and build a portfolio report")
+    make _ := report_parser["add_argument"]("--workspace", ".", "workspace containing project checkouts")
+    make project_parser := subparsers["add_parser"]("project", "inspect one project by stable ID")
+    make _ := project_parser["add_argument"]("project_id")
+    make _ := project_parser["add_argument"]("--workspace", ".")
+    make serve_parser := subparsers["add_parser"]("serve", "start the local portfolio HTTP API")
+    make _ := serve_parser["add_argument"]("--workspace", ".")
+    make _ := serve_parser["add_argument"]("--host", "127.0.0.1")
+    make _ := serve_parser["add_argument"]("--port", int, 8765)
+    make price_parser := subparsers["add_parser"]("target-price", "calculate a cost floor from measured unit cost and target margin")
+    make _ := price_parser["add_argument"]("--unit-cost", float, true)
+    make _ := price_parser["add_argument"]("--gross-margin", float, true)
+    make economics_parser := subparsers["add_parser"]("unit-economics", "calculate contribution, operating result and break-even for an explicit scenario")
+    make _ := economics_parser["add_argument"]("--unit-cost", float, true)
+    make _ := economics_parser["add_argument"]("--fixed-costs", float, true)
+    make _ := economics_parser["add_argument"]("--quantity", int, true)
+    make _ := economics_parser["add_argument"]("--selling-price", float, true)
+    make _ := economics_parser["add_argument"]("--channel-fee-rate", float, 0.0)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "report") {
+        vary result := build_report(args["workspace"])
+    } else {
+        if (args["command"] == "project") {
+            vary result := get_project(args["workspace"], args["project_id"])
+        } else {
+            if (args["command"] == "serve") {
+                make _ := serve(args["workspace"], args["host"], args["port"])
+                yield 0
+            } else {
+                if (args["command"] == "target-price") {
+                    vary result := calculate_target_price(args["unit_cost"], args["gross_margin"])
+                } else {
+                    if (args["command"] == "unit-economics") {
+                        vary result := calculate_unit_economics(args["unit_cost"], args["fixed_costs"], args["quantity"], args["selling_price"], args["channel_fee_rate"])
+                    } else {
+                        make _ := parser["error"]("unsupported command")
+                        yield 2
+                    }
+                }
+            }
+        }
+    }
+    emit json["dumps"](result, false, 2)
+    yield 0
+    # py-except (PortfolioError, OSError, UnicodeError, RuntimeError, ValueError)
+    emit "reaper portfolio: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

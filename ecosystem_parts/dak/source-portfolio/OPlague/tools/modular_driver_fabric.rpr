@@ -1,0 +1,179 @@
+# Converted from Python: source-portfolio/OPlague/tools/modular_driver_fabric.py
+# Target language: Reaper (.rpr)
+
+# Deterministic, evidence-gated composition of reusable driver components.
+#
+# This module composes metadata only. It never loads, installs, extracts, or
+# executes driver payloads. Compatibility is deliberately stricter than a
+# hardware-ID candidate match.
+# py-import: from __future__ import annotations
+# py-import: from collections import defaultdict, deque
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+make SCHEMA := "oplage.modular-driver-bundle"
+make VERSION := 1
+make MAX_COMPONENTS := 4096
+make _REQUIRED := ["component_id", "role", "abi", "architecture", "bus", "digest"]
+# class CompositionError(ValueError)
+# Invalid component metadata or an unsafe composition request.
+craft _text(record, key, limit) {
+    make value := record["get"](key)
+    if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > limit)) {
+        # py-stmt: raise CompositionError(f'{key} must be non-empty text up to {limit} characters')
+    }
+    yield value["strip"]()
+}
+
+craft validate_component(component) {
+    if (not isinstance(component, Mapping)) {
+        # py-stmt: raise CompositionError('component must be an object')
+    }
+    make result := "{key: _text(component, key, 512 if key == 'digest' else 256) for key in _REQUIRED}"
+    if (not (result["role"] in ["core", "bus", "device", "protocol", "feature"])) {
+        # py-stmt: raise CompositionError('unsupported component role')
+    }
+    make digest := result["digest"]["lower"]()
+    if ((len(digest) != 64) or any("(ch not in '0123456789abcdef' for ch in digest)")) {
+        # py-stmt: raise CompositionError('digest must be a SHA-256 hex string')
+    }
+    # py-assign: result['digest'] = digest
+    vary _tmp_assign := digest
+    # py-assign: result['requires'] = sorted(set(_string_list(component.get('requires', []), 'requires')))
+    change _tmp_assign := sorted(set(_string_list(component["get"]("requires", []), "requires")))
+    # py-assign: result['provides'] = sorted(set(_string_list(component.get('provides', []), 'provides')))
+    change _tmp_assign := sorted(set(_string_list(component["get"]("provides", []), "provides")))
+    # py-assign: result['replaces'] = sorted(set(_string_list(component.get('replaces', []), 'replaces')))
+    change _tmp_assign := sorted(set(_string_list(component["get"]("replaces", []), "replaces")))
+    # py-assign: result['source'] = _text(component, 'source', 1024) if component.get('source') else 'unknown'
+    change _tmp_assign := pick(component["get"]("source"), _text(component, "source", 1024), "unknown")
+    # py-assign: result['trust'] = component.get('trust', 'unknown')
+    change _tmp_assign := component["get"]("trust", "unknown")
+    if (not (result["trust"] in ["verified", "unverified", "revoked", "unknown"])) {
+        # py-stmt: raise CompositionError('invalid trust state')
+    }
+    # py-assign: result['evidence'] = sorted(set(_string_list(component.get('evidence', []), 'evidence')))
+    change _tmp_assign := sorted(set(_string_list(component["get"]("evidence", []), "evidence")))
+    yield result
+}
+
+craft _string_list(value, label) {
+    if ((not isinstance(value, [list, tuple])) or (len(value) > 256)) {
+        # py-stmt: raise CompositionError(f'{label} must be a list with at most 256 entries')
+    }
+    if any("(not isinstance(item, str) or not item.strip() or len(item) > 256 for item in value)") {
+        # py-stmt: raise CompositionError(f'{label} contains an invalid value')
+    }
+    yield "[item.strip() for item in value]"
+}
+
+craft _compatible(component, target) {
+    each field in ["abi", "architecture", "bus"] {
+        make wanted := target["get"](field)
+        make actual := component[field]
+        if ((not isinstance(wanted, str)) or (not wanted)) {
+            yield [false, "target-" ++ text(field) ++ "-unknown"]
+        }
+        if (not (actual in [wanted, "any"])) {
+            yield [false, text(field) ++ "-mismatch"]
+        }
+    }
+    if (component["trust"] != "verified") {
+        yield [false, "trust-" ++ text(component["trust"])]
+    }
+    yield [true, "exact-contract-match"]
+}
+
+craft compose_bundle(components, target, required_roles) {
+    # Select verified compatible components and report minimal replacement.
+    #
+    #     Existing digest IDs are retained only when their component still passes
+    #     every target gate. A missing role or capability remains unresolved.
+    #
+    if ((not isinstance(components, [list, tuple])) or (len(components) > MAX_COMPONENTS)) {
+        # py-stmt: raise CompositionError(f'components must contain at most {MAX_COMPONENTS} records')
+    }
+    make normalized := "[validate_component(item) for item in components]"
+    make by_id := {}
+    each item in normalized {
+        make key := item["component_id"]
+        if (key in by_id) {
+            # py-stmt: raise CompositionError(f'duplicate component_id: {key}')
+        }
+        # py-assign: by_id[key] = item
+        vary _tmp_assign := item
+    }
+    make current_ids := set(_string_list(list(current), "current"))
+    make required := _string_list(list(required_roles), "required_roles")
+    make eligible := defaultdict(list)
+    make rejected := []
+    each item in normalized {
+        # py-assign: ok, reason = _compatible(item, target)
+        vary _tmp_assign := _compatible(item, target)
+        make ok := _tmp_assign[0]
+        make reason := _tmp_assign[1]
+        if ok {
+            make _ := eligible[item["role"]]["append"](item)
+        } else {
+            make _ := rejected["append"]({"component_id": item["component_id"], "reason": reason})
+        }
+    }
+    make selected := []
+    make unresolved := []
+    each role in required {
+        make candidates := sorted(eligible["get"](role, []), "lambda item: (item['component_id'], item['digest'])")
+        if (not candidates) {
+            make _ := unresolved["append"](role)
+            continue
+        }
+        make existing := next("(item for item in candidates if item['component_id'] in current_ids)", nothing)
+        make _ := selected["append"]((existing or candidates[0]))
+    }
+    make selected_ids := "{item['component_id'] for item in selected}"
+    make capabilities := "{cap for item in selected for cap in item['provides']}"
+    make required_capabilities := "{cap for item in selected for cap in item['requires']}"
+    make missing_capabilities := sorted((required_capabilities - capabilities))
+    # py-assign: selected, cycle = _dependency_order(selected)
+    vary _tmp_assign := _dependency_order(selected)
+    change selected := _tmp_assign[0]
+    make cycle := _tmp_assign[1]
+    if cycle {
+        make _ := unresolved["append"]("dependency-cycle")
+    }
+    if missing_capabilities {
+        make _ := unresolved["extend"]("(f'capability:{item}' for item in missing_capabilities)")
+    }
+    make retained := sorted(bin_op("BitAnd", current_ids, selected_ids))
+    make replaced := sorted((current_ids - selected_ids))
+    make added := sorted((selected_ids - current_ids))
+    make ready := ((not unresolved) and all("(item['trust'] == 'verified' for item in selected)"))
+    yield {"schema": SCHEMA, "version": VERSION, "target": "{key: target.get(key, 'unknown') for key in ('abi', 'architecture', 'bus')}", "status": pick(ready, "composition-ready", "review-required"), "selected": selected, "retained": retained, "replaced": replaced, "added": added, "unresolved": sorted(set(unresolved)), "rejected": sorted(rejected, "lambda row: row['component_id']"), "side_effects": {"payload_loaded": false, "driver_installed": false, "system_modified": false}}
+}
+
+craft _dependency_order(items) {
+    make providers := "{cap: item['component_id'] for item in items for cap in item['provides']}"
+    make by_id := "{item['component_id']: item for item in items}"
+    make outgoing := "{key: set() for key in by_id}"
+    make indegree := "{key: 0 for key in by_id}"
+    each item in items {
+        each capability in item["requires"] {
+            make provider := providers["get"](capability)
+            if (provider and (not (item["component_id"] in outgoing[provider]))) {
+                make _ := outgoing[provider]["add"](item["component_id"])
+                # py-aug: indegree[item['component_id']] += 1
+            }
+        }
+    }
+    make ready := deque(sorted("(key for key, degree in indegree.items() if degree == 0)"))
+    make ordered := []
+    while ready {
+        make key := ready["popleft"]()
+        make _ := ordered["append"](by_id[key])
+        each child in sorted(outgoing[key]) {
+            # py-aug: indegree[child] -= 1
+            if (indegree[child] == 0) {
+                make _ := ready["append"](child)
+            }
+        }
+    }
+    yield [ordered, (len(ordered) != len(items))]
+}

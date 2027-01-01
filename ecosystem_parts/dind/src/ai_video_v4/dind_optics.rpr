@@ -1,0 +1,25 @@
+# Vintage lens and film-character metadata. These settings are render instructions,
+# not a claim that the current Reaper runtime performs pixel processing.
+
+export craft lens_profile(lens_id) {
+    when lens_id == "helios_44_2" {
+        yield {"focal_mm": 58, "aperture": 2.0, "mount": "M42", "bokeh": "swirl_biotar", "halation": 0.08}
+    }
+    when lens_id == "helios_40" {
+        yield {"focal_mm": 85, "aperture": 1.5, "mount": "M39", "bokeh": "heavy_swirl", "halation": 0.10}
+    }
+    when lens_id == "industar_50_2" {
+        yield {"focal_mm": 50, "aperture": 3.5, "mount": "M42", "bokeh": "tessar_micro_contrast", "halation": 0.03}
+    }
+    when lens_id == "industar_61_lz" {
+        yield {"focal_mm": 52, "aperture": 2.8, "mount": "M39", "bokeh": "six_point_star", "halation": 0.04}
+    }
+    yield {"focal_mm": 50, "aperture": 2.8, "mount": "custom", "bokeh": "neutral", "halation": 0.02}
+}
+
+export craft film_look(stock_id) {
+    when stock_id == "35mm" { yield {"grain": "fine_35mm", "halation": "subtle", "contrast": "filmic"} }
+    when stock_id == "70mm" { yield {"grain": "fine_70mm", "halation": "subtle", "contrast": "wide_dynamic_range"} }
+    when stock_id == "anime_paint" { yield {"grain": "paper_texture", "halation": "controlled_glow", "contrast": "painted_background"} }
+    yield {"grain": "off", "halation": "off", "contrast": "neutral"}
+}

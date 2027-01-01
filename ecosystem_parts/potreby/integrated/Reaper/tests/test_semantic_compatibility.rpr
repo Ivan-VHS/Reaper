@@ -1,0 +1,74 @@
+# Converted from Python: integrated/Reaper/tests/test_semantic_compatibility.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: import contextlib
+# py-import: import io
+# py-import: from reaper.compatibility import CompatibilityError, build_profile, default_vectors, evaluate, run_conformance, I64_MAX, I64_MIN
+# class SemanticCompatibilityTests(unittest.TestCase)
+craft SemanticCompatibilityTests__test_reference_implementation_passes_all_profile_vectors(self) {
+    make result := run_conformance("python-reference", evaluate)
+    make _ := self["assertEqual"](result["status"], "PASS")
+    make _ := self["assertEqual"](result["vectors_total"], len(default_vectors()))
+    make _ := self["assertEqual"](result["vectors_passed"], result["vectors_total"])
+    make _ := self["assertEqual"](result["vectors_failed"], 0)
+    make _ := self["assertEqual"](len(result["report_sha256"]), 64)
+}
+
+craft SemanticCompatibilityTests__test_overflow_and_division_are_explicit_errors(self) {
+    # py-with: self.assertRaisesRegex(CompatibilityError, 'integer_overflow')
+    make _ := evaluate("i64.add", [{"type": "i64", "value": I64_MAX}, {"type": "i64", "value": 1}])
+    # py-with: self.assertRaisesRegex(CompatibilityError, 'integer_overflow')
+    make _ := evaluate("i64.div_trunc", [{"type": "i64", "value": I64_MIN}, {"type": "i64", "value": (-1)}])
+    # py-with: self.assertRaisesRegex(CompatibilityError, 'division_by_zero')
+    make _ := evaluate("i64.div_trunc", [{"type": "i64", "value": 4}, {"type": "i64", "value": 0}])
+}
+
+craft SemanticCompatibilityTests__test_bool_does_not_coerce_to_integer(self) {
+    # py-with: self.assertRaises(CompatibilityError)
+    make _ := evaluate("i64.add", [{"type": "i64", "value": true}, {"type": "i64", "value": 1}])
+}
+
+craft SemanticCompatibilityTests__test_unicode_scalar_count_does_not_normalize(self) {
+    vary result := evaluate("string.scalar_length", [{"type": "string", "value": "é"}])
+    make _ := self["assertEqual"](result, {"type": "i64", "value": 2})
+    change result := evaluate("string.scalar_length", [{"type": "string", "value": "🧊"}])
+    make _ := self["assertEqual"](result, {"type": "i64", "value": 1})
+}
+
+craft SemanticCompatibilityTests__test_profile_marks_external_targets_unverified(self) {
+    make profile := build_profile()
+    make _ := self["assertEqual"](profile["profile_id"], "ivan-vhs.typed-core.v1")
+    make _ := self["assertTrue"](profile["support_policy"]["semantic_claim_requires_executed_adapter"])
+    make _ := self["assertTrue"](all("(t['status'] == 'not_verified' for t in profile['targets'] if t['language'] != 'Python')"))
+}
+
+craft SemanticCompatibilityTests__test_cli_reference_verification(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make status := main(["verify-reference"])
+    make _ := self["assertEqual"](status, 0)
+    make _ := self["assertIn"]("\"status\": \"PASS\"", output["getvalue"]())
+}
+
+craft SemanticCompatibilityTests__test_broken_adapter_fails_conformance(self) {
+    craft wrong(operation, arguments) {
+        yield {"type": "i64", "value": 0}
+    }
+
+    make result := run_conformance("broken-adapter", wrong, default_vectors()[slice_range(0, 1)])
+    make _ := self["assertEqual"](result["status"], "FAIL")
+    make _ := self["assertEqual"](result["vectors_failed"], 1)
+}
+
+craft SemanticCompatibilityTests__test_rejects_unpaired_surrogates_and_noncanonical_base64(self) {
+    # py-with: self.assertRaises(CompatibilityError)
+    make _ := evaluate("string.scalar_length", [{"type": "string", "value": "\ud800"}])
+    # py-with: self.assertRaises(CompatibilityError)
+    make _ := evaluate("bytes.concat", [{"type": "bytes", "value": "YQ"}, {"type": "bytes", "value": "Yg=="}])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

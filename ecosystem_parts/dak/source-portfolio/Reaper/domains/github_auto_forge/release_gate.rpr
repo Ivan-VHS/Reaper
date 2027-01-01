@@ -1,0 +1,27 @@
+# Fail-closed GitHub Auto-Forge release gate.
+import "plan.rpr" as plan
+
+export make FORGE_RELEASE_GATE_SCHEMA := "reaper.github-auto-forge.release-gate.v1"
+
+# [schema, base-revision-verified, final-revision-verified, check-summary,
+#  ci-state, patch-guard-state, secret-scan-state, rollback-available,
+#  trusted-human-approval]
+export craft forge_release_gate(evidence) {
+    when kind(evidence) != "list" { yield [FORGE_RELEASE_GATE_SCHEMA, "blocked", ["evidence-must-be-list"]] }
+    when size(evidence) != 9 { yield [FORGE_RELEASE_GATE_SCHEMA, "blocked", ["evidence-field-count-must-be-9"]] }
+
+    vary blockers := []
+    when evidence[0] != FORGE_RELEASE_GATE_SCHEMA { change blockers := push(blockers, "evidence-schema-mismatch") }
+    when kind(evidence[1]) != "boolean" or not evidence[1] { change blockers := push(blockers, "base-revision-not-verified") }
+    when kind(evidence[2]) != "boolean" or not evidence[2] { change blockers := push(blockers, "final-revision-not-verified") }
+    when not plan["forge_check_summary_valid"](evidence[3]) { change blockers := push(blockers, "required-checks-not-green") }
+    when evidence[4] != "passed" and evidence[4] != "not-required" { change blockers := push(blockers, "github-actions-not-green") }
+    when evidence[5] != "passed" { change blockers := push(blockers, "patch-guard-not-passed") }
+    when evidence[6] != "passed" { change blockers := push(blockers, "secret-scan-not-passed") }
+    when kind(evidence[7]) != "boolean" or not evidence[7] { change blockers := push(blockers, "rollback-capability-missing") }
+    when kind(evidence[8]) != "boolean" { change blockers := push(blockers, "human-approval-evidence-invalid") }
+
+    when size(blockers) > 0 { yield [FORGE_RELEASE_GATE_SCHEMA, "blocked", blockers] }
+    when not evidence[8] { yield [FORGE_RELEASE_GATE_SCHEMA, "review-required", ["awaiting-independent-human-approval"]] }
+    yield [FORGE_RELEASE_GATE_SCHEMA, "eligible-for-manual-promotion", []]
+}

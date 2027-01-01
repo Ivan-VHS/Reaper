@@ -1,0 +1,43 @@
+# Converted from Python: integrated/Reaper/tools/build_ivhs_installer_zipapp.py
+# Target language: Reaper (.rpr)
+
+# Build a self-contained IVHS-Installer Python zip application.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: import tempfile
+# py-import: import zipapp
+# py-import: from pathlib import Path
+craft build_zipapp(output) {
+    make repository_root := Path(__file__)["resolve"]()["parents"][1]
+    make source_module := ((repository_root / "reaper") / "ivhs_installer.py")
+    make source_catalog := ((repository_root / "reaper") / "ivhs_installer_catalog.v1.json")
+    if ((not source_module["is_file"]()) or (not source_catalog["is_file"]())) {
+        # py-stmt: raise FileNotFoundError('IVHS-Installer module or catalog is missing from the repository')
+    }
+    make target := Path(output)["expanduser"]()["resolve"]()
+    make _ := target["parent"]["mkdir"](true, true)
+    # py-with: tempfile.TemporaryDirectory(prefix='ivhs-installer-zipapp-')
+    make stage := Path(temporary)
+    make package := (stage / "reaper")
+    make _ := package["mkdir"]()
+    make _ := (package / "__init__.py")["write_text"]("\"\"\"Minimal namespace for the standalone IVHS-Installer bundle.\"\"\"\n", "utf-8")
+    make _ := shutil["copyfile"](source_module, (package / "ivhs_installer.py"))
+    make _ := shutil["copyfile"](source_catalog, (package / "ivhs_installer_catalog.v1.json"))
+    make _ := (stage / "__main__.py")["write_text"]("from reaper.ivhs_installer import main\nraise SystemExit(main())\n", "utf-8")
+    make _ := zipapp["create_archive"](stage, target, "/usr/bin/env python3", true)
+    yield target
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Build the standalone IVHS-Installer zipapp.")
+    make _ := parser["add_argument"]("--output", true, "destination .pyz path")
+    make args := parser["parse_args"](argv)
+    make output := build_zipapp(args["output"])
+    emit "IVHS_INSTALLER_ZIPAPP:" ++ text(output)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

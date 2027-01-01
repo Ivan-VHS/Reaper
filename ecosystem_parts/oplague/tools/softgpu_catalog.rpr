@@ -1,0 +1,138 @@
+# Converted from Python: tools/softgpu_catalog.py
+# Target language: Reaper (.rpr)
+
+# Select software-GPU compatibility targets from a bounded per-vendor catalog.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make DEFAULT_CATALOG := ((Path(__file__)["resolve"]()["parents"][1] / "catalogs") / "software_gpu_targets.v1.json")
+make SCHEMA := "oplage.softgpu-target-catalog.v1"
+# class CatalogError(ValueError)
+# Catalog or target selection violates the compatibility policy.
+craft _is_int(value) {
+    yield (isinstance(value, int) and (not isinstance(value, bool)))
+}
+
+craft validate_catalog(payload) {
+    make required := ["schema", "catalog_observed_on", "max_generation_lag", "generation_scope", "profiles"]
+    if ((not isinstance(payload, dict)) or (set(payload) != required)) {
+        # py-stmt: raise CatalogError('catalog root fields do not match v1 contract')
+    }
+    if ((payload["schema"] != SCHEMA) or (payload["generation_scope"] != "vendor_family")) {
+        # py-stmt: raise CatalogError('unsupported catalog schema or generation scope')
+    }
+    if (payload["max_generation_lag"] != 2) {
+        # py-stmt: raise CatalogError('policy requires a two-generation compatibility window')
+    }
+    if (not isinstance(payload["catalog_observed_on"], str)) {
+        # py-stmt: raise CatalogError('catalog_observed_on must be text')
+    }
+    make profiles := payload["profiles"]
+    if ((not isinstance(profiles, list)) or (not profiles)) {
+        # py-stmt: raise CatalogError('catalog must contain profiles')
+    }
+    make seen := set()
+    make heads := {}
+    make fields := ["id", "vendor", "family", "architecture", "generation", "catalog_head_generation", "source_url"]
+    each _item in enumerate(profiles) {
+        if ((not isinstance(profile, dict)) or (set(profile) != bin_op("BitOr", fields, ["models"]))) {
+            # py-stmt: raise CatalogError(f'profile {index} has unexpected fields')
+        }
+        each name in ["id", "vendor", "family", "architecture", "source_url"] {
+            if ((not isinstance(profile[name], str)) or (not profile[name]["strip"]())) {
+                # py-stmt: raise CatalogError(f'profile {index} has empty {name}')
+            }
+        }
+        if ((not isinstance(profile["models"], list)) or (not profile["models"]) or any("(not isinstance(model, str) or not model.strip() for model in profile['models'])")) {
+            # py-stmt: raise CatalogError(f"invalid model list in {profile['id']}")
+        }
+        if (len(set(profile["models"])) != len(profile["models"])) {
+            # py-stmt: raise CatalogError(f"duplicate model in {profile['id']}")
+        }
+        if (profile["id"] in seen) {
+            # py-stmt: raise CatalogError(f"duplicate profile id: {profile['id']}")
+        }
+        make _ := seen["add"](profile["id"])
+        if (not (profile["vendor"] in ["nvidia", "amd"])) {
+            # py-stmt: raise CatalogError(f"unsupported vendor in {profile['id']}")
+        }
+        if ((not _is_int(profile["generation"])) or (profile["generation"] < 1)) {
+            # py-stmt: raise CatalogError(f"invalid generation in {profile['id']}")
+        }
+        make head := profile["catalog_head_generation"]
+        if ((not _is_int(head)) or (head < profile["generation"])) {
+            # py-stmt: raise CatalogError(f"invalid catalog head in {profile['id']}")
+        }
+        make previous := heads["setdefault"](profile["vendor"], head)
+        if (previous != head) {
+            # py-stmt: raise CatalogError(f"inconsistent head for {profile['vendor']}")
+        }
+    }
+    yield payload
+}
+
+craft load_catalog(path) {
+    # py-try
+    yield validate_catalog(json["loads"](path["read_text"]("utf-8")))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise CatalogError(f'cannot read catalog {path}: {exc}') from exc
+}
+
+craft selectable_profiles(vendor, catalog) {
+    make checked := pick((catalog != nothing), validate_catalog(catalog), load_catalog())
+    make key := vendor["strip"]()["lower"]()
+    make entries := "[item for item in checked['profiles'] if item['vendor'] == key]"
+    if (not entries) {
+        # py-stmt: raise CatalogError(f'no catalog entries for vendor: {key}')
+    }
+    make head := entries[0]["catalog_head_generation"]
+    make oldest := (head - checked["max_generation_lag"])
+    yield sorted("(item for item in entries if oldest <= item['generation'] <= head)", "lambda item: item['generation']", true)
+}
+
+craft select_profile(vendor, profile_id, catalog) {
+    each item in selectable_profiles(vendor, catalog) {
+        if (item["id"] == profile_id) {
+            yield item
+        }
+    }
+    # py-stmt: raise CatalogError(f'profile {profile_id!r} is outside the current plus two predecessor generations')
+}
+
+craft select_model(vendor, profile_id, model_name, catalog) {
+    # Select one exact SKU from an eligible architecture profile.
+    make profile := select_profile(vendor, profile_id, catalog)
+    if (not (model_name in profile["models"])) {
+        # py-stmt: raise CatalogError(f'model {model_name!r} is not listed under eligible profile {profile_id!r}')
+    }
+    yield {"selected_model": model_name, "selection_kind": "compatibility_target_only"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("List architecture targets up to two generations behind the catalog head.")
+    make _ := parser["add_argument"]("--vendor", true, ["nvidia", "amd"])
+    make _ := parser["add_argument"]("--catalog", Path, DEFAULT_CATALOG)
+    make _ := parser["add_argument"]("--profile-id")
+    make _ := parser["add_argument"]("--model", "select an exact SKU within --profile-id")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make catalog := load_catalog(args["catalog"])
+    if (args["model"] and (not args["profile_id"])) {
+        make _ := parser["error"]("--model requires --profile-id")
+    }
+    if args["model"] {
+        vary result := select_model(args["vendor"], args["profile_id"], args["model"], catalog)
+    } else {
+        vary result := pick(args["profile_id"], select_profile(args["vendor"], args["profile_id"], catalog), selectable_profiles(args["vendor"], catalog))
+    }
+    # py-except CatalogError
+    make _ := parser["error"](str(exc))
+    emit json["dumps"](result, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

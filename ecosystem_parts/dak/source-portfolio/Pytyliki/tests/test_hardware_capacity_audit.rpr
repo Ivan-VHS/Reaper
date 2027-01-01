@@ -1,0 +1,19 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_hardware_capacity_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class HardwareCapacityAuditTests(unittest.TestCase)
+craft HardwareCapacityAuditTests__test_hardware_and_workspace_capacities_match_implementation(self) {
+    make result := subprocess["run"]([sys["executable"], str((ROOT / "tools/validate_hardware_capacity.py"))], ROOT, true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"]("PYTYLIKI_HARDWARE_CAPACITY_AUDIT:PASS", result["stdout"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

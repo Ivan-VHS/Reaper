@@ -1,0 +1,57 @@
+# Unified assistant profile. Public craft names are preserved; sections remain grouped by responsibility.
+
+# This file is the canonical home for memory, repository context and review policy.
+
+# DAK: durable repository evidence; no credentials or private prompts.
+craft assistant_memory_fields() {
+    yield ["repository", "commit_sha", "issue_number", "pull_request_number", "decision", "evidence_status", "source_url", "recorded_at"]
+}
+
+craft assistant_never_store() {
+    yield ["api_keys", "access_tokens", "passwords", "private_keys", "session_cookies", "personal_secrets", "unredacted_private_payloads"]
+}
+
+craft assistant_memory_retention_mode() {
+    yield "explicit_repository_evidence_only"
+}
+
+# DAK: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/DAK"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "DAK is the operating-system product; this repository owns OS, kernel, boot, filesystem, process and desktop integration.",
+        "Reaper owns new application policy, service contracts and orchestration.",
+        "Pytyliki owns bounded native mechanisms; OPlague remains read-only inspection.",
+        "Preserve boot protocol, ELF layout, driver ABI, syscall contracts and on-disk formats."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}
+
+# DAK: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Boot-chain and kernel invariants, memory-map validation and address-range overflow.",
+        "Syscall, process, scheduler, VFS and driver ABI compatibility.",
+        "Freestanding versus hosted target separation and dependency boundaries.",
+        "Recovery behavior, panic containment, resource limits and deterministic tests.",
+        "User-space service permissions and least-privilege interfaces."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "target_triple",
+        "boot_fixture",
+        "kernel_test",
+        "abi_version",
+        "test_result",
+        "hardware_evidence_status"
+    ]
+}

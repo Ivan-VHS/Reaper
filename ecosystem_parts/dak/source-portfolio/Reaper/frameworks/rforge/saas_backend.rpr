@@ -1,0 +1,22 @@
+# RForge SaaS backend policy bundle v1.
+# Aggregates deterministic identity, capacity, job and evidence contracts.
+import "saas_identity.rpr" as identity
+import "saas_capacity.rpr" as capacity
+import "saas_jobs.rpr" as jobs
+import "saas_evidence.rpr" as evidence
+
+export make SAAS_BACKEND_ID := "rforge.saas_backend"
+export make SAAS_BACKEND_VERSION := "1.0.0"
+export make SAAS_BACKEND_CONTRACT := "rforge.saas-control-plane.v1"
+
+export craft saas_backend_module_ids() {
+    yield [identity["SAAS_IDENTITY_ID"], capacity["SAAS_CAPACITY_ID"], jobs["SAAS_JOBS_ID"], evidence["SAAS_EVIDENCE_ID"]]
+}
+
+export craft saas_backend_module_count() {
+    yield size(saas_backend_module_ids())
+}
+
+export craft saas_backend_contract_valid(contract_id) {
+    yield contract_id == SAAS_BACKEND_CONTRACT
+}

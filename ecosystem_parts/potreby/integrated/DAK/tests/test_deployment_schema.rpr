@@ -1,0 +1,63 @@
+# Converted from Python: integrated/DAK/tests/test_deployment_schema.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from jsonschema import Draft202012Validator
+# py-import: from referencing import Registry, Resource
+# py-import: from dakos.deployment import build_release_bundle, create_deployment_plan
+# py-import: from dakos.manifest import SCHEMA
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class DeploymentSchemaTests(unittest.TestCase)
+craft DeploymentSchemaTests__test_release_metadata_matches_schema(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make root := (base / "root")
+    make _ := root["mkdir"]()
+    make components := []
+    each name in ["bootloader", "kernel", "initramfs", "rootfs"] {
+        make payload := (name + "-schema-test")["encode"]("ascii")
+        make path := (root / text(name) ++ ".bin")
+        make _ := path["write_bytes"](payload)
+        make _ := components["append"]({"name": name, "path": path["name"], "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()})
+    }
+    make manifest := {"schema": SCHEMA, "name": "Dak", "version": "schema-test", "architecture": "x86_64", "kernel_abi": "dakos-reaper-abi-test", "components": components}
+    make archive_path := (base / "release.tar.gz")
+    make _ := build_release_bundle(manifest, root, archive_path)
+    # py-with: tarfile.open(archive_path, 'r:gz')
+    make release := json["load"](archive["extractfile"]("dakos-release/release.json"))
+    make schema := json["loads"]((ROOT / "schemas/release.v1.schema.json")["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := Draft202012Validator(schema)["validate"](release)
+}
+
+craft DeploymentSchemaTests__test_deployment_plan_matches_schema(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make base := Path(temporary)
+    make root := (base / "root")
+    make _ := root["mkdir"]()
+    make components := []
+    each name in ["bootloader", "kernel", "initramfs", "rootfs"] {
+        make payload := (name + "-schema-test")["encode"]("ascii")
+        make path := (root / text(name) ++ ".bin")
+        make _ := path["write_bytes"](payload)
+        make _ := components["append"]({"name": name, "path": path["name"], "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"]()})
+    }
+    make manifest := {"schema": SCHEMA, "name": "Dak", "version": "schema-test", "architecture": "x86_64", "kernel_abi": "dakos-reaper-abi-test", "components": components}
+    make plan := create_deployment_plan(manifest, root, "pxe", "https://boot.example.test/dakos")
+    make layout_schema := json["loads"]((ROOT / "schemas/image-layout.v1.schema.json")["read_text"]("utf-8"))
+    make schema := json["loads"]((ROOT / "schemas/deployment-plan.v1.schema.json")["read_text"]("utf-8"))
+    make _ := Draft202012Validator["check_schema"](layout_schema)
+    make _ := Draft202012Validator["check_schema"](schema)
+    make registry := Registry()["with_resource"]("https://github.com/Ivan-VHS/Dak/blob/main/schemas/image-layout.v1.schema.json", Resource["from_contents"](layout_schema))
+    make _ := Draft202012Validator(schema, registry)["validate"](plan)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,8 @@
+# Converted from Python: tools/beelzebul_polyglot.py
+# Target language: Reaper (.rpr)
+
+# CLI entry point for the Beelzebul 33-module polyglot scanner.
+# py-import: from security.beelzebul.polyglot import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

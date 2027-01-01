@@ -1,0 +1,58 @@
+# Layer contract: Delivery & Engineering Governance.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "delivery-governance",
+        "Delivery & Engineering Governance",
+        "Build pipelines, environments, version control, review, release, licensing and documentation.",
+        "domains/technical_vocabulary/layers/delivery-governance.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0031",
+            "RPR-TVT-0040",
+            "RPR-TVT-0044",
+            "RPR-TVT-0174",
+            "RPR-TVT-0347",
+            "RPR-TVT-0348",
+            "RPR-TVT-0349",
+            "RPR-TVT-0350",
+            "RPR-TVT-0382",
+            "RPR-TVT-0383",
+            "RPR-TVT-0384",
+            "RPR-TVT-0385",
+            "RPR-TVT-0387",
+            "RPR-TVT-0388",
+            "RPR-TVT-0389",
+            "RPR-TVT-0390",
+            "RPR-TVT-0391",
+            "RPR-TVT-0392",
+            "RPR-TVT-0393",
+            "RPR-TVT-0394",
+            "RPR-TVT-0395",
+            "RPR-TVT-0396",
+            "RPR-TVT-0397",
+            "RPR-TVT-0398",
+            "RPR-TVT-0399"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "delivery-governance" or layer[5] != "metadata_only" or size(layer[6]) != 25 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

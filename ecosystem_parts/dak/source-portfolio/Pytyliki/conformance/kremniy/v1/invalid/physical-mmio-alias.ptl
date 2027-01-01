@@ -1,0 +1,11 @@
+module invalid.alias
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+region ram: phys<u8> at 0xfee00000 size 4096 align 4096 rw;
+region device: mmio<u32> at 0xfee00000 size 4096 align 4 device_rw;

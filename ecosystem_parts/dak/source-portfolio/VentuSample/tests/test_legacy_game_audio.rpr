@@ -1,0 +1,45 @@
+# Converted from Python: source-portfolio/VentuSample/tests/test_legacy_game_audio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.legacy_game_audio import plan_legacy_game_audio
+# class LegacyGameAudioTests(unittest.TestCase)
+craft LegacyGameAudioTests__test_directsound_44100_stereo_can_use_stereo_float_buffer(self) {
+    make report := plan_legacy_game_audio({"api": "directsound", "sample_rate": 44100, "bits_per_sample": 16, "channels": 2}, {"sample_rates": [44100, 48000], "max_channels": 2})
+    make _ := self["assertEqual"](report["schema"], "ventusample.legacy-game-audio-plan.v1")
+    make _ := self["assertEqual"](report["target"]["buffer_format"], "float32")
+    make _ := self["assertFalse"](report["conversion"]["resampling_required"])
+    make _ := self["assertFalse"](report["conversion"]["downmix_required"])
+    make _ := self["assertFalse"](report["device_opened"])
+    make _ := self["assertFalse"](report["windows_api_emulated"])
+}
+
+craft LegacyGameAudioTests__test_resampling_and_downmix_are_reported_not_performed(self) {
+    make report := plan_legacy_game_audio({"api": "winmm", "sample_rate": 22050, "bits_per_sample": 8, "channels": 6}, {"sample_rates": [44100, 48000], "max_channels": 2})
+    make _ := self["assertTrue"](report["conversion"]["resampling_required"])
+    make _ := self["assertTrue"](report["conversion"]["sample_format_conversion_required"])
+    make _ := self["assertTrue"](report["conversion"]["downmix_required"])
+    make _ := self["assertEqual"](report["target"]["sample_rate"], 44100)
+    make _ := self["assertEqual"](report["target"]["channels"], 2)
+}
+
+craft LegacyGameAudioTests__test_eax_is_only_reported_when_host_declares_it(self) {
+    make missing := plan_legacy_game_audio({"api": "eax", "eax_enabled": true})
+    make available := plan_legacy_game_audio({"api": "eax", "eax_enabled": true}, {"sample_rates": [44100], "max_channels": 2, "eax_available": true})
+    make _ := self["assertFalse"](missing["conversion"]["eax_emulation_available"])
+    make _ := self["assertTrue"](available["conversion"]["eax_emulation_available"])
+}
+
+craft LegacyGameAudioTests__test_rejects_invalid_legacy_format(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := plan_legacy_game_audio({"api": "directsound", "sample_rate": 12345})
+    # py-with: self.assertRaises(ValueError)
+    make _ := plan_legacy_game_audio({"api": "unknown"})
+    # py-with: self.assertRaises(ValueError)
+    make _ := plan_legacy_game_audio({"api": "winmm"}, {"sample_rates": []})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

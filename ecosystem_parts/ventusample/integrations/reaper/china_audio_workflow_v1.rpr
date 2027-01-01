@@ -1,0 +1,79 @@
+# VentuSample China audio workflow v1.
+# Offline DSP and metadata policy; Reaper does not execute audio work in a callback.
+export craft ventu_cn_profile() { yield {"locale":"zh-CN","timezone":"Asia/Shanghai","currency":"CNY","units":"SI","project_encoding":"UTF-8","render_mode":"offline"} }
+export craft ventu_cn_locale_valid(locale) { yield locale == "zh-CN" or locale == "zh-Hans" or locale == "en-US" }
+export craft ventu_cn_scale_catalog() { yield ["gong","shang","jue","zhi","yu"] }
+export craft ventu_cn_scale_valid(root, mode) {
+    when kind(root) != "number" or root != (root // 1) or root < 0 or root > 11 { yield false }
+    yield mode == "gong" or mode == "shang" or mode == "jue" or mode == "zhi" or mode == "yu"
+}
+export craft ventu_cn_pentatonic(root, mode) {
+    assert(ventu_cn_scale_valid(root,mode), "invalid Chinese pentatonic root or mode")
+    when mode == "gong" { yield [(root+0)%12,(root+2)%12,(root+4)%12,(root+7)%12,(root+9)%12] }
+    when mode == "shang" { yield [(root+0)%12,(root+2)%12,(root+5)%12,(root+7)%12,(root+10)%12] }
+    when mode == "jue" { yield [(root+0)%12,(root+3)%12,(root+5)%12,(root+8)%12,(root+10)%12] }
+    when mode == "zhi" { yield [(root+0)%12,(root+2)%12,(root+5)%12,(root+7)%12,(root+9)%12] }
+    yield [(root+0)%12,(root+3)%12,(root+5)%12,(root+7)%12,(root+10)%12]
+}
+export craft ventu_cn_instrument_catalog() {
+    yield [["guzheng","古筝"],["erhu","二胡"],["dizi","笛子"],["pipa","琵琶"],["yangqin","扬琴"],["suona","唢呐"]]
+}
+export craft ventu_cn_instrument_valid(instrument) {
+    yield instrument == "guzheng" or instrument == "erhu" or instrument == "dizi" or instrument == "pipa" or instrument == "yangqin" or instrument == "suona"
+}
+export craft ventu_cn_sample_rate_valid(rate) { yield rate == 44100 or rate == 48000 or rate == 88200 or rate == 96000 or rate == 192000 }
+export craft ventu_cn_bit_depth_valid(depth) { yield depth == 16 or depth == 24 or depth == 32 }
+export craft ventu_cn_tempo_valid(bpm) { yield kind(bpm) == "number" and bpm >= 30 and bpm <= 300 }
+export craft ventu_cn_meter_valid(numerator, denominator) {
+    yield numerator >= 1 and numerator <= 16 and (denominator == 2 or denominator == 4 or denominator == 8 or denominator == 16)
+}
+export craft ventu_cn_sample_metadata_valid(title, source, license_known, checksum_known, tags_valid) {
+    yield kind(title) == "text" and size(trim(title)) > 0 and kind(source) == "text" and size(trim(source)) > 0 and license_known == true and checksum_known == true and tags_valid == true
+}
+export craft ventu_cn_name_policy(hanzi_present, transliteration_present, stable_id_present) {
+    yield stable_id_present == true and (hanzi_present == true or transliteration_present == true)
+}
+export craft ventu_cn_preset_tags() { yield ["国风","器乐","五声音阶","影视配乐","氛围","打击乐","低频","人声"] }
+export craft ventu_cn_preset_visible(tags, locale_ready, license_cleared) {
+    yield kind(tags) == "list" and size(tags) > 0 and locale_ready == true and license_cleared == true
+}
+export craft ventu_cn_dsp_context_allowed(context, operation) {
+    when context == "audio_callback" and (operation == "allocate" or operation == "filesystem" or operation == "network" or operation == "render" or operation == "plugin_load") { yield false }
+    when context == "offline_worker" { yield operation == "render" or operation == "analyze" or operation == "convert" or operation == "pack" }
+    yield false
+}
+export craft ventu_cn_render_admission(confirmed, graph_valid, output_path_safe, offline_worker, resource_bounded) {
+    yield confirmed == true and graph_valid == true and output_path_safe == true and offline_worker == true and resource_bounded == true
+}
+export craft ventu_cn_batch_limit(items, maximum_items, duration_seconds, maximum_duration) {
+    yield items > 0 and maximum_items > 0 and items <= maximum_items and duration_seconds > 0 and maximum_duration > 0 and duration_seconds <= maximum_duration
+}
+export craft ventu_cn_loudness_profile(unit, target_known, limiter_true_peak) {
+    yield unit == "LUFS" and target_known == true and limiter_true_peak == true
+}
+export craft ventu_cn_peak_policy(ceiling_dbfs, ceiling_valid) {
+    yield ceiling_valid == true and ceiling_dbfs <= 0 and ceiling_dbfs >= -12
+}
+export craft ventu_cn_channel_layout_valid(layout) {
+    yield layout == "mono" or layout == "stereo" or layout == "5.1" or layout == "7.1"
+}
+export craft ventu_cn_local_library_policy(local_only, user_selected_root, path_confined) {
+    yield local_only == true and user_selected_root == true and path_confined == true
+}
+export craft ventu_cn_plugin_trust(plugin_signed, user_enabled, architecture_matched) {
+    yield plugin_signed == true and user_enabled == true and architecture_matched == true
+}
+export craft ventu_cn_network_source_policy(explicit_opt_in, host_allowlisted, tls_valid, bounded_transfer) {
+    yield explicit_opt_in == true and host_allowlisted == true and tls_valid == true and bounded_transfer == true
+}
+export craft ventu_cn_export_policy(metadata_complete, license_cleared, path_confined, digest_created) {
+    yield metadata_complete == true and license_cleared == true and path_confined == true and digest_created == true
+}
+export craft ventu_cn_locale_fallback(zh_available, en_available) {
+    when zh_available == true { yield "zh-CN" }
+    when en_available == true { yield "en-US" }
+    yield "stable-key"
+}
+export craft ventu_cn_release_gate(dsp_tests, render_tests, pack_tests, determinism_tests) {
+    yield dsp_tests == true and render_tests == true and pack_tests == true and determinism_tests == true
+}

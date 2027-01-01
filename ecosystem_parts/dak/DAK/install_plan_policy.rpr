@@ -1,0 +1,277 @@
+# DAK install preflight — pure Reaper policy port.
+# The caller supplies already parsed profile and host evidence maps.
+# JSON reading, canonical SHA-256 and host probing remain provider concerns.
+# This module never partitions disks, writes boot sectors or changes firmware.
+
+export make DAK_INSTALL_PROFILE_SCHEMA := "DAK.install-profile.v1"
+export make DAK_INSTALL_HOST_SCHEMA := "DAK.install-host.v1"
+export make DAK_INSTALL_PLAN_SCHEMA := "DAK.install-plan.v1"
+export make DAK_INSTALL_ARCHITECTURES := ["x86_64", "aarch64", "riscv64"]
+export make DAK_INSTALL_FIRMWARE_MODES := ["uefi", "bios"]
+export make DAK_INSTALL_PROFILE_FIELDS := [
+    "schema", "product", "version", "architectures",
+    "minimum_memory_bytes", "minimum_free_bytes", "firmware_modes",
+    "require_secure_boot", "require_tpm", "preserve_existing_data",
+    "offline_media_supported"
+]
+export make DAK_INSTALL_HOST_FIELDS := [
+    "schema", "architecture", "memory_bytes", "free_storage_bytes",
+    "firmware_mode", "secure_boot", "tpm_present", "has_existing_data",
+    "backup_confirmed", "network_available"
+]
+export make DAK_INSTALL_SEQUENCE := [
+    "verify-install-media",
+    "confirm-target-device",
+    "review-partition-plan",
+    "prepare-encrypted-target-if-selected",
+    "stage-boot-and-root-components",
+    "verify-staged-component-hashes",
+    "register-first-boot-entry",
+    "run-first-boot-health-check",
+    "retain-previous-deployment-for-rollback"
+]
+export make DAK_INSTALL_BOOT_CHAIN := [
+    "UEFI/BIOS", "DAKBoot", "DAKKernel", "DABI64", "Mora"
+]
+
+export craft dak_install_positive_integer(value) {
+    yield kind(value) == "number" and is_finite(value) and
+        value % 1 == 0 and value >= 1
+}
+
+export craft dak_install_exact_fields(data, fields) {
+    when kind(data) != "map" or size(keys(data)) != size(fields) {
+        yield false
+    }
+    each field in fields {
+        when not has_key(data, field) { yield false }
+    }
+    yield true
+}
+
+export craft dak_install_validate_profile(profile) {
+    when not dak_install_exact_fields(profile, DAK_INSTALL_PROFILE_FIELDS) {
+        yield [false, "DAK-INSTALL-E001: profile fields are missing or unexpected"]
+    }
+    when get(profile, "schema") != DAK_INSTALL_PROFILE_SCHEMA {
+        yield [false, "DAK-INSTALL-E002: profile schema is invalid"]
+    }
+    each field in ["product", "version"] {
+        make value := get(profile, field)
+        when kind(value) != "text" or trim(value) == "" {
+            yield [false, "DAK-INSTALL-E003: " ++ field ++ " must be non-empty text"]
+        }
+    }
+    make architectures := get(profile, "architectures")
+    when kind(architectures) != "list" or size(architectures) == 0 {
+        yield [false, "DAK-INSTALL-E004: architectures must be a non-empty list"]
+    }
+    each architecture in architectures {
+        when not contains(DAK_INSTALL_ARCHITECTURES, architecture) {
+            yield [false, "DAK-INSTALL-E005: unsupported architecture"]
+        }
+    }
+    when size(unique(architectures)) != size(architectures) {
+        yield [false, "DAK-INSTALL-E006: duplicate architecture"]
+    }
+    make firmware := get(profile, "firmware_modes")
+    when kind(firmware) != "list" or size(firmware) == 0 {
+        yield [false, "DAK-INSTALL-E007: firmware_modes must be a non-empty list"]
+    }
+    each mode in firmware {
+        when not contains(DAK_INSTALL_FIRMWARE_MODES, mode) {
+            yield [false, "DAK-INSTALL-E008: firmware mode must be uefi or bios"]
+        }
+    }
+    when size(unique(firmware)) != size(firmware) {
+        yield [false, "DAK-INSTALL-E009: duplicate firmware mode"]
+    }
+    each field in ["minimum_memory_bytes", "minimum_free_bytes"] {
+        when not dak_install_positive_integer(get(profile, field)) {
+            yield [false, "DAK-INSTALL-E010: " ++ field ++ " must be a positive whole number"]
+        }
+    }
+    each field in [
+        "require_secure_boot", "require_tpm",
+        "preserve_existing_data", "offline_media_supported"
+    ] {
+        when kind(get(profile, field)) != "boolean" {
+            yield [false, "DAK-INSTALL-E011: " ++ field ++ " must be boolean"]
+        }
+    }
+    yield [true, "DAK-INSTALL-PROFILE-PASS"]
+}
+
+export craft dak_install_validate_host(host) {
+    when not dak_install_exact_fields(host, DAK_INSTALL_HOST_FIELDS) {
+        yield [false, "DAK-INSTALL-E020: host fields are missing or unexpected"]
+    }
+    when get(host, "schema") != DAK_INSTALL_HOST_SCHEMA {
+        yield [false, "DAK-INSTALL-E021: host schema is invalid"]
+    }
+    when not contains(DAK_INSTALL_ARCHITECTURES, get(host, "architecture")) {
+        yield [false, "DAK-INSTALL-E022: unsupported host architecture"]
+    }
+    when not contains(["uefi", "bios", "unknown"], get(host, "firmware_mode")) {
+        yield [false, "DAK-INSTALL-E023: firmware mode must be uefi, bios or unknown"]
+    }
+    each field in ["memory_bytes", "free_storage_bytes"] {
+        make value := get(host, field)
+        when kind(value) != "nothing" and not dak_install_positive_integer(value) {
+            yield [false, "DAK-INSTALL-E024: " ++ field ++ " must be null or a positive whole number"]
+        }
+    }
+    each field in [
+        "secure_boot", "tpm_present", "has_existing_data",
+        "backup_confirmed", "network_available"
+    ] {
+        make value := get(host, field)
+        when kind(value) != "nothing" and kind(value) != "boolean" {
+            yield [false, "DAK-INSTALL-E025: " ++ field ++ " must be boolean or nothing"]
+        }
+    }
+    yield [true, "DAK-INSTALL-HOST-PASS"]
+}
+
+export craft dak_install_check(name, status, detail) {
+    yield {"name": name, "status": status, "detail": detail}
+}
+
+export craft dak_install_plan(profile, host) {
+    make profile_result := dak_install_validate_profile(profile)
+    when not profile_result[0] { yield [false, profile_result[1]] }
+    make host_result := dak_install_validate_host(host)
+    when not host_result[0] { yield [false, host_result[1]] }
+
+    vary checks := []
+    vary failures := 0
+    vary unknowns := 0
+
+    make architecture_ok := contains(
+        get(profile, "architectures"), get(host, "architecture")
+    )
+    when architecture_ok {
+        change checks := push(checks, dak_install_check(
+            "architecture", "pass", text(get(host, "architecture"))))
+    } otherwise {
+        change checks := push(checks, dak_install_check(
+            "architecture", "fail", "host architecture is not supported"))
+        change failures := failures + 1
+    }
+
+    each requirement in [
+        ["memory_bytes", "minimum_memory_bytes"],
+        ["free_storage_bytes", "minimum_free_bytes"]
+    ] {
+        make actual := get(host, requirement[0])
+        make minimum := get(profile, requirement[1])
+        when kind(actual) == "nothing" {
+            change checks := push(checks, dak_install_check(
+                requirement[0], "unknown", "host capacity was not inspected"))
+            change unknowns := unknowns + 1
+        } otherwise {
+            when actual >= minimum {
+                change checks := push(checks, dak_install_check(
+                    requirement[0], "pass", text(actual)))
+            } otherwise {
+                change checks := push(checks, dak_install_check(
+                    requirement[0], "fail", "actual capacity is below required minimum"))
+                change failures := failures + 1
+            }
+        }
+    }
+
+    make firmware := get(host, "firmware_mode")
+    when firmware == "unknown" {
+        change checks := push(checks, dak_install_check(
+            "firmware_mode", "unknown", "firmware mode is not known"))
+        change unknowns := unknowns + 1
+    } otherwise {
+        when contains(get(profile, "firmware_modes"), firmware) {
+            change checks := push(checks, dak_install_check(
+                "firmware_mode", "pass", firmware))
+        } otherwise {
+            change checks := push(checks, dak_install_check(
+                "firmware_mode", "fail", "host firmware mode is not supported"))
+            change failures := failures + 1
+        }
+    }
+
+    each requirement in [
+        ["secure_boot", "require_secure_boot"],
+        ["tpm_present", "require_tpm"]
+    ] {
+        when get(profile, requirement[1]) == false {
+            change checks := push(checks, dak_install_check(
+                requirement[0], "pass", "optional"))
+        } otherwise {
+            make actual := get(host, requirement[0])
+            when kind(actual) == "nothing" {
+                change checks := push(checks, dak_install_check(
+                    requirement[0], "unknown", "required security capability was not inspected"))
+                change unknowns := unknowns + 1
+            } otherwise {
+                when actual {
+                    change checks := push(checks, dak_install_check(
+                        requirement[0], "pass", "required capability is present"))
+                } otherwise {
+                    change checks := push(checks, dak_install_check(
+                        requirement[0], "fail", "required capability is absent"))
+                    change failures := failures + 1
+                }
+            }
+        }
+    }
+
+    make existing_data := get(host, "has_existing_data")
+    when kind(existing_data) == "nothing" {
+        change checks := push(checks, dak_install_check(
+            "existing_data", "unknown", "target data state was not inspected"))
+        change unknowns := unknowns + 1
+    } otherwise {
+        when existing_data and get(profile, "preserve_existing_data") {
+            make backup := get(host, "backup_confirmed")
+            when kind(backup) == "nothing" {
+                change checks := push(checks, dak_install_check(
+                    "data_backup", "unknown", "backup confirmation is required"))
+                change unknowns := unknowns + 1
+            } otherwise {
+                when backup {
+                    change checks := push(checks, dak_install_check(
+                        "data_backup", "pass", "existing data is marked for preservation"))
+                } otherwise {
+                    change checks := push(checks, dak_install_check(
+                        "data_backup", "fail", "existing data exists but backup was declined"))
+                    change failures := failures + 1
+                }
+            }
+        } otherwise {
+            change checks := push(checks, dak_install_check(
+                "data_backup", "pass", "no preservation backup is required"))
+        }
+    }
+
+    vary status := "ready"
+    when unknowns > 0 { change status := "incomplete" }
+    when failures > 0 { change status := "blocked" }
+
+    make install_sequence := []
+    when status == "ready" {
+        change install_sequence := DAK_INSTALL_SEQUENCE
+    }
+
+    yield [true, {
+        "schema": DAK_INSTALL_PLAN_SCHEMA,
+        "product": get(profile, "product"),
+        "version": get(profile, "version"),
+        "status": status,
+        "checks": checks,
+        "install_sequence": install_sequence,
+        "boot_chain": DAK_INSTALL_BOOT_CHAIN,
+        "network_required": not get(profile, "offline_media_supported"),
+        "disk_writes_performed": false,
+        "firmware_changes_performed": false,
+        "plan_sha256": nothing,
+        "plan_sha256_provider_required": true
+    }]
+}

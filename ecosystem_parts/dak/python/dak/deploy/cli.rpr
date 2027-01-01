@@ -1,0 +1,421 @@
+# Converted from Python: python/dak/deploy/cli.py
+# Target language: Reaper (.rpr)
+
+# Profile-aware DAK / DAK Anthem release downloader and verifier.
+#
+# v1 downloads and verifies release bundles only. It never writes media,
+# installs an operating system, changes partitions, flashes firmware, extracts
+# archives or executes downloaded files.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make PROFILE_FILE := (ROOT / "profiles.v1.json")
+make TRUST_FILE := (ROOT / "trusted-keys.v1.json")
+make API_ROOT := "https://api.github.com/repos/Ivan-VHS/DAK/releases"
+make MANIFEST_NAME := "DAK-DEPLOY-MANIFEST.v1.json"
+make SIGNATURE_NAME := "DAK-DEPLOY-MANIFEST.v1.sig"
+make MAX_JSON := (1024 * 1024)
+make MAX_SIGNATURE := 4096
+make MAX_IMAGE := (((2 * 1024) * 1024) * 1024)
+make TIMEOUT := 30
+make _SHA256 := re["compile"]("^[0-9a-f]{64}$")
+make _COMMIT := re["compile"]("^[0-9a-f]{40}$")
+make _SAFE_NAME := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._+-]{0,180}$")
+make _SAFE_VERSION := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+make _PRODUCTS := ["dak", "dak-anthem"]
+# class DeployError(ValueError)
+# A release, trust or target contract was violated.
+craft read_json(path, limit) {
+    # py-try
+    make raw := path["read_bytes"]()
+    if (len(raw) > limit) {
+        # py-stmt: raise DeployError(f'{path.name} exceeds {limit} bytes')
+    }
+    yield json["loads"](raw["decode"]("utf-8"))
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DeployError(f'cannot read valid JSON from {path}: {error}') from error
+}
+
+craft load_profiles(path) {
+    make data := read_json(path)
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != "dak.deploy.target-catalog.v1") or (data["get"]("version") != 1) or (data["get"]("publisher") != "Ivan-VHS")) {
+        # py-stmt: raise DeployError('target catalog schema, version or publisher is invalid')
+    }
+    make targets := data["get"]("targets")
+    if ((not isinstance(targets, list)) or (not targets)) {
+        # py-stmt: raise DeployError('target catalog is empty or malformed')
+    }
+    make found := {}
+    make statuses := ["experimental", "adapter-pending", "verified", "blocked"]
+    each item in targets {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise DeployError('target record must be an object')
+        }
+        make target_id := item["get"]("id")
+        if ((not isinstance(target_id, str)) or (not re["fullmatch"]("[a-z0-9_-]{2,64}", target_id)) or (target_id in found)) {
+            # py-stmt: raise DeployError('target ID is invalid or duplicated')
+        }
+        if ((not (item["get"]("status") in statuses)) or (not isinstance(item["get"]("reason"), str))) {
+            # py-stmt: raise DeployError(f'target {target_id} has invalid status or reason')
+        }
+        if ((not isinstance(item["get"]("architecture"), str)) or (not isinstance(item["get"]("boot_protocol"), str))) {
+            # py-stmt: raise DeployError(f'target {target_id} is missing architecture or boot protocol')
+        }
+        make actions := item["get"]("actions")
+        if ((not isinstance(actions, list)) or (not ("inspect" in actions)) or any("(a not in {'inspect', 'fetch', 'verify'} for a in actions)")) {
+            # py-stmt: raise DeployError(f'target {target_id} has an unsupported action')
+        }
+        # py-assign: found[target_id] = item
+        vary _tmp_assign := item
+    }
+    yield found
+}
+
+craft detect_host() {
+    make raw_os := platform["system"]()["lower"]()
+    make host_os := pick(raw_os["startswith"]("win"), "windows", pick((raw_os == "darwin"), "macos", (raw_os or "unknown")))
+    make raw_arch := platform["machine"]()["lower"]()["replace"]("-", "_")
+    make arch := {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64", "i386": "x86", "i686": "x86"}["get"](raw_arch, (raw_arch or "unknown"))
+    yield {"os": host_os, "architecture": arch, "target": text(host_os) ++ "-" ++ text(arch)}
+}
+
+craft make_plan(product, target_id, profiles) {
+    if (not (product in _PRODUCTS)) {
+        # py-stmt: raise DeployError(f'unknown product: {product}')
+    }
+    make target := profiles["get"](target_id)
+    if (target == nothing) {
+        # py-stmt: raise DeployError(f'unknown target profile: {target_id}')
+    }
+    make status := target["status"]
+    make plan_status := {"blocked": "blocked", "verified": "download-verify-only", "experimental": "experimental-download-only", "adapter-pending": "adapter-pending"}[status]
+    yield {"schema": "dak.deploy.plan.v1", "product_id": product, "repository": "Ivan-VHS/DAK", "target_id": target_id, "architecture": target["architecture"], "boot_protocol": target["boot_protocol"], "target_status": status, "status": plan_status, "allowed_actions": list(target["actions"]), "write_media_allowed": false, "install_allowed": false, "firmware_flash_allowed": false, "reason": target["reason"]}
+}
+
+craft validate_manifest(value, product, target_id, release_tag, profiles) {
+    make required := ["schema", "publisher", "key_id", "product_id", "version", "source_commit", "target", "artifact"]
+    if ((not isinstance(value, dict)) or (set(value) != required) or (value["get"]("schema") != "dak.deploy.manifest.v1")) {
+        # py-stmt: raise DeployError('unsupported or malformed deploy manifest')
+    }
+    if ((not (product in _PRODUCTS)) or (value["product_id"] != product) or (value["publisher"] != "Ivan-VHS")) {
+        # py-stmt: raise DeployError('manifest publisher or product does not match')
+    }
+    make version := value["version"]
+    if ((not isinstance(version, str)) or (not _SAFE_VERSION["fullmatch"](version)) or (version != release_tag)) {
+        # py-stmt: raise DeployError('manifest version and release tag do not match safely')
+    }
+    if ((not isinstance(value["key_id"], str)) or (not re["fullmatch"]("[a-z0-9][a-z0-9._-]{2,63}", value["key_id"]))) {
+        # py-stmt: raise DeployError('manifest key identifier is invalid')
+    }
+    if ((not isinstance(value["source_commit"], str)) or (not _COMMIT["fullmatch"](value["source_commit"]))) {
+        # py-stmt: raise DeployError('manifest source_commit must be a full commit SHA')
+    }
+    make profile := profiles["get"](target_id)
+    if ((profile == nothing) or (profile["status"] == "blocked")) {
+        # py-stmt: raise DeployError('target is not eligible for artifact retrieval')
+    }
+    make target := value["target"]
+    make expected_target := {"id": target_id, "architecture": profile["architecture"], "boot_protocol": profile["boot_protocol"]}
+    if (target != expected_target) {
+        # py-stmt: raise DeployError('manifest target does not match the registered hardware profile')
+    }
+    make artifact := value["artifact"]
+    if ((not isinstance(artifact, dict)) or (set(artifact) != ["name", "format", "sha256", "size_bytes"])) {
+        # py-stmt: raise DeployError('manifest artifact fields are invalid')
+    }
+    make name := artifact["name"]
+    if ((not isinstance(name, str)) or (not _SAFE_NAME["fullmatch"](name)) or (".." in name)) {
+        # py-stmt: raise DeployError('artifact name is unsafe')
+    }
+    if (not (artifact["format"] in ["iso", "img", "zip", "tar.gz", "tar.xz"])) {
+        # py-stmt: raise DeployError('artifact format is unsupported')
+    }
+    if ((not isinstance(artifact["sha256"], str)) or (not _SHA256["fullmatch"](artifact["sha256"]))) {
+        # py-stmt: raise DeployError('artifact SHA-256 is invalid')
+    }
+    make size := artifact["size_bytes"]
+    if (isinstance(size, bool) or (not isinstance(size, int)) or (not ((1 <= size) and (size <= MAX_IMAGE)))) {
+        # py-stmt: raise DeployError('artifact size is outside the configured limit')
+    }
+    yield value
+}
+
+craft _request(url, limit, api) {
+    make headers := {"User-Agent": "DAK-Boot-Deploy/0.1", "Accept": pick(api, "application/vnd.github+json", "application/octet-stream"), "X-GitHub-Api-Version": "2022-11-28"}
+    # py-try
+    # py-with: urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT)
+    make final := urllib["parse"]["urlparse"](response["geturl"]())
+    if ((final["scheme"] != "https") or (not (final["hostname"] in ["api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]))) {
+        # py-stmt: raise DeployError('HTTP redirect left the GitHub allowlist')
+    }
+    make payload := response["read"]((limit + 1))
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise DeployError(f'HTTPS request failed: {error}') from error
+    if (len(payload) > limit) {
+        # py-stmt: raise DeployError('remote object exceeds its size limit')
+    }
+    yield payload
+}
+
+craft _asset(release, name) {
+    make assets := release["get"]("assets")
+    make matches := pick(isinstance(assets, list), "[item for item in assets if isinstance(item, dict) and item.get('name') == name]", [])
+    if (len(matches) != 1) {
+        # py-stmt: raise DeployError(f'release must contain exactly one {name}')
+    }
+    yield matches[0]
+}
+
+craft _asset_url(asset) {
+    make url := asset["get"]("browser_download_url")
+    make parsed := pick(isinstance(url, str), urllib["parse"]["urlparse"](url), nothing)
+    if ((parsed == nothing) or (parsed["scheme"] != "https") or (parsed["hostname"] != "github.com")) {
+        # py-stmt: raise DeployError('release asset URL is not an allowlisted GitHub URL')
+    }
+    yield url
+}
+
+craft _check_api_digest(asset, actual) {
+    make api_digest := asset["get"]("digest")
+    if ((api_digest != nothing) and ((not isinstance(api_digest, str)) or (api_digest != ("sha256:" + actual)))) {
+        # py-stmt: raise DeployError('GitHub asset digest does not match downloaded bytes')
+    }
+}
+
+craft _trusted_key(key_id, trust_path) {
+    make trust := read_json(trust_path)
+    if ((not isinstance(trust, dict)) or (trust["get"]("schema") != "dak.deploy.trusted-keys.v1") or (trust["get"]("version") != 1) or (not isinstance(trust["get"]("keys"), list))) {
+        # py-stmt: raise DeployError('trusted key ring is malformed')
+    }
+    each item in trust["keys"] {
+        if ((not isinstance(item, dict)) or (set(item) != ["key_id", "algorithm", "public_key_b64"])) {
+            # py-stmt: raise DeployError('trusted key entry is malformed')
+        }
+        if (item["key_id"] == key_id) {
+            if (item["algorithm"] != "ed25519") {
+                # py-stmt: raise DeployError('release signing key must use Ed25519')
+            }
+            # py-try
+            make key := base64["b64decode"](item["public_key_b64"], true)
+            # py-except (ValueError, TypeError)
+            # py-stmt: raise DeployError('trusted public key is not valid base64') from error
+            if (len(key) != 32) {
+                # py-stmt: raise DeployError('Ed25519 public key must be 32 bytes')
+            }
+            yield key
+        }
+    }
+    # py-stmt: raise DeployError(f'no trusted release key configured for key_id={key_id!r}')
+}
+
+craft _verify_signature(manifest, signature_text, public_key) {
+    # py-try
+    make signature := base64["b64decode"](signature_text["decode"]("ascii")["strip"](), true)
+    # py-except (UnicodeDecodeError, ValueError)
+    # py-stmt: raise DeployError('detached signature must be base64 Ed25519 data') from error
+    if (len(signature) != 64) {
+        # py-stmt: raise DeployError('Ed25519 signature must be 64 bytes')
+    }
+    # py-try
+    # py-import: from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    # py-except ImportError
+    # py-stmt: raise DeployError("install 'cryptography' to verify the Ed25519 release signature") from error
+    # py-try
+    make _ := Ed25519PublicKey["from_public_bytes"](public_key)["verify"](signature, manifest)
+    # py-except Exception
+    # py-stmt: raise DeployError('release manifest signature verification failed') from error
+}
+
+craft _download_asset(asset, destination, expected_size, expected_sha) {
+    make request := urllib["request"]["Request"](_asset_url(asset), {"User-Agent": "DAK-Boot-Deploy/0.1", "Accept": "application/octet-stream"})
+    make digest := hashlib["sha256"]()
+    vary size := 0
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=TIMEOUT)
+    make final := urllib["parse"]["urlparse"](response["geturl"]())
+    if ((final["scheme"] != "https") or (not (final["hostname"] in ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]))) {
+        # py-stmt: raise DeployError('artifact redirect left the GitHub allowlist')
+    }
+    # py-with: destination.open('xb')
+    while true {
+        make chunk := response["read"]((1024 * 1024))
+        if (not chunk) {
+            break
+        }
+        change size := (size + len(chunk))
+        if ((size > MAX_IMAGE) or (size > expected_size)) {
+            # py-stmt: raise DeployError('artifact exceeds its signed size limit')
+        }
+        make _ := digest["update"](chunk)
+        make _ := stream["write"](chunk)
+    }
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    make _ := destination["unlink"](true)
+    # py-stmt: raise
+    if ((size != expected_size) or (digest["hexdigest"]() != expected_sha)) {
+        make _ := destination["unlink"](true)
+        # py-stmt: raise DeployError('artifact size or SHA-256 does not match the signed manifest')
+    }
+    make _ := _check_api_digest(asset, digest["hexdigest"]())
+}
+
+craft fetch_release(product, target_id, output, tag, trust_path) {
+    make profiles := load_profiles()
+    make plan := make_plan(product, target_id, profiles)
+    if (not ("fetch" in plan["allowed_actions"])) {
+        # py-stmt: raise DeployError(f"target is inspection-only: {plan['reason']}")
+    }
+    make endpoint := (API_ROOT + pick(tag, ("/tags/" + urllib["parse"]["quote"](tag, "")), "/latest"))
+    make release := json["loads"](_request(endpoint, MAX_JSON, true)["decode"]("utf-8"))
+    if ((not isinstance(release, dict)) or (release["get"]("draft") == true)) {
+        # py-stmt: raise DeployError('GitHub did not return a published release')
+    }
+    make release_tag := release["get"]("tag_name")
+    if ((not isinstance(release_tag, str)) or (not _SAFE_VERSION["fullmatch"](release_tag)) or (tag and (tag != release_tag))) {
+        # py-stmt: raise DeployError('release tag is invalid or does not match the requested tag')
+    }
+    make manifest_asset := _asset(release, MANIFEST_NAME)
+    make signature_asset := _asset(release, SIGNATURE_NAME)
+    make manifest_bytes := _request(_asset_url(manifest_asset), MAX_JSON)
+    make signature_bytes := _request(_asset_url(signature_asset), MAX_SIGNATURE)
+    make _ := _check_api_digest(manifest_asset, hashlib["sha256"](manifest_bytes)["hexdigest"]())
+    make _ := _check_api_digest(signature_asset, hashlib["sha256"](signature_bytes)["hexdigest"]())
+    make manifest := json["loads"](manifest_bytes["decode"]("utf-8"))
+    if ((not isinstance(manifest, dict)) or (not isinstance(manifest["get"]("key_id"), str))) {
+        # py-stmt: raise DeployError('manifest does not declare a signing key')
+    }
+    make _ := _verify_signature(manifest_bytes, signature_bytes, _trusted_key(manifest["key_id"], trust_path))
+    make _ := validate_manifest(manifest, product, target_id, release_tag, profiles)
+    make artifact := manifest["artifact"]
+    make image_asset := _asset(release, artifact["name"])
+    if (isinstance(image_asset["get"]("size"), int) and (image_asset["size"] != artifact["size_bytes"])) {
+        # py-stmt: raise DeployError('GitHub release asset size differs from the signed manifest')
+    }
+    make target_dir := ((output["expanduser"]()["resolve"]() / product) / target_id)
+    make _ := target_dir["mkdir"](true, true)
+    make final_dir := (target_dir / release_tag)
+    if final_dir["exists"]() {
+        # py-stmt: raise DeployError(f'refusing to overwrite existing bundle: {final_dir}')
+    }
+    make staging := Path(tempfile["mkdtemp"](".dak-deploy-", target_dir))
+    # py-try
+    make _ := (staging / MANIFEST_NAME)["write_bytes"](manifest_bytes)
+    make _ := (staging / SIGNATURE_NAME)["write_bytes"](signature_bytes)
+    make _ := _download_asset(image_asset, (staging / artifact["name"]), artifact["size_bytes"], artifact["sha256"])
+    make receipt := {"schema": "dak.deploy.receipt.v1", "publisher": "Ivan-VHS", "product_id": product, "target_id": target_id, "release_tag": release_tag, "source_commit": manifest["source_commit"], "manifest_signature": "ed25519-verified", "artifact_sha256": artifact["sha256"], "artifact_bytes": artifact["size_bytes"], "operation": "download-and-verify-only", "booted_or_installed": false}
+    make _ := (staging / "DAK-DEPLOY-RECEIPT.v1.json")["write_text"]((json["dumps"](receipt, 2) + "\n"), "utf-8")
+    make _ := os["replace"](staging, final_dir)
+    # py-except Exception
+    make _ := shutil["rmtree"](staging, true)
+    # py-stmt: raise
+    yield final_dir
+}
+
+craft verify_file(path, expected) {
+    if (not _SHA256["fullmatch"](expected)) {
+        # py-stmt: raise DeployError('expected SHA-256 must be 64 lowercase hexadecimal characters')
+    }
+    make digest := hashlib["sha256"]()
+    vary size := 0
+    # py-try
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        change size := (size + len(chunk))
+        if (size > MAX_IMAGE) {
+            # py-stmt: raise DeployError('local image exceeds the size limit')
+        }
+        make _ := digest["update"](chunk)
+    }
+    # py-except OSError
+    # py-stmt: raise DeployError(f'cannot read image: {error}') from error
+    make actual := digest["hexdigest"]()
+    yield {"path": str(path), "size_bytes": size, "sha256": actual, "matches": (actual == expected)}
+}
+
+craft _emit(value, as_json) {
+    emit pick(as_json, json["dumps"](value, false, 2), pick(isinstance(value, str), value, "\n"["join"]("(f'{k}: {v}' for k, v in value.items())")))
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("dak-deploy", "Verified DAK and DAK Anthem image retrieval.")
+    make commands := parser["add_subparsers"]("command", true)
+    each name in ["host", "profiles", "selftest"] {
+        make sub := commands["add_parser"](name)
+        if (name != "selftest") {
+            make _ := sub["add_argument"]("--json", "store_true")
+        }
+    }
+    make plan := commands["add_parser"]("plan")
+    make _ := plan["add_argument"]("--product", sorted(_PRODUCTS), true)
+    make _ := plan["add_argument"]("--target", true)
+    make _ := plan["add_argument"]("--json", "store_true")
+    make fetch := commands["add_parser"]("fetch")
+    make _ := fetch["add_argument"]("--product", sorted(_PRODUCTS), true)
+    make _ := fetch["add_argument"]("--target", true)
+    make _ := fetch["add_argument"]("--tag")
+    make _ := fetch["add_argument"]("--output", Path, Path("dist/dak-deploy"))
+    make _ := fetch["add_argument"]("--trust-file", Path, TRUST_FILE)
+    make verify := commands["add_parser"]("verify")
+    make _ := verify["add_argument"]("image", Path)
+    make _ := verify["add_argument"]("--sha256", true)
+    make _ := verify["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "host") {
+        make _ := _emit(detect_host(), args["json"])
+    } else {
+        if (args["command"] == "profiles") {
+            vary profiles := load_profiles()
+            make _ := _emit(pick(args["json"], list(profiles["values"]()), "\n"["join"]("(f\"{k}: {v['status']} — {v['reason']}\" for k, v in profiles.items())")), args["json"])
+        } else {
+            if (args["command"] == "plan") {
+                make _ := _emit(make_plan(args["product"], args["target"], load_profiles()), args["json"])
+            } else {
+                if (args["command"] == "fetch") {
+                    make destination := fetch_release(args["product"], args["target"], args["output"], args["tag"], args["trust_file"])
+                    emit "Downloaded and verified; not installed or booted: " ++ text(destination)
+                } else {
+                    if (args["command"] == "verify") {
+                        make result := verify_file(args["image"], args["sha256"])
+                        make _ := _emit(result, args["json"])
+                        yield pick(result["matches"], 0, 3)
+                    } else {
+                        if (args["command"] == "selftest") {
+                            vary profiles := load_profiles()
+                            make trust := read_json(TRUST_FILE)
+                            if ((not isinstance(trust, dict)) or (trust["get"]("schema") != "dak.deploy.trusted-keys.v1") or (trust["get"]("version") != 1) or (not isinstance(trust["get"]("keys"), list))) {
+                                # py-stmt: raise DeployError('trusted key ring is invalid')
+                            }
+                            emit "OK: " ++ text(len(profiles)) ++ " target profiles; " ++ text(len(trust["keys"])) ++ " trusted release keys configured"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield 0
+    # py-except DeployError
+    emit "dak-deploy: " ++ text(error)
+    yield 2
+    # py-except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError)
+    emit "dak-deploy: request or data error: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

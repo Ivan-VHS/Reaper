@@ -1,0 +1,72 @@
+# Converted from Python: integrated/Reaper/reaper/token_catalog.py
+# Target language: Reaper (.rpr)
+
+# Canonical reserved Reaper symbolic-token catalogue.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from importlib.resources import files
+# py-import: from typing import Any
+make _DATA := json["loads"](files(__package__)["joinpath"]("token_catalog.json")["read_text"]("utf-8"))
+make TOKEN_ALPHABET := tuple(_DATA["alphabet"])
+make TOKEN_WIDTH := int(_DATA["token_width"])
+make TOKEN_CATALOG_SIZE := int(_DATA["entry_count"])
+make CATALOG_GROUPS := tuple("(group['key'] for group in _DATA['groups'])")
+make _ENTRIES := tuple(_DATA["tokens"])
+make _BY_LEXEME := "{entry['lexeme']: entry for entry in _ENTRIES}"
+craft validate_token_catalog() {
+    make alphabet := set(TOKEN_ALPHABET)
+    if ((len(TOKEN_ALPHABET) != 11) or (len(alphabet) != 11)) {
+        # py-stmt: raise ValueError('token alphabet must contain exactly eleven unique symbols')
+    }
+    if (len(_ENTRIES) != TOKEN_CATALOG_SIZE) {
+        # py-stmt: raise ValueError(f'expected {TOKEN_CATALOG_SIZE} catalogue entries, got {len(_ENTRIES)}')
+    }
+    make seen := set()
+    each _item in enumerate(_ENTRIES, 1) {
+        make lexeme := entry["get"]("lexeme")
+        if (entry["get"]("ordinal") != expected) {
+            # py-stmt: raise ValueError(f'catalogue ordinal gap at position {expected}')
+        }
+        if ((not isinstance(lexeme, str)) or (len(lexeme) != TOKEN_WIDTH)) {
+            # py-stmt: raise ValueError(f'invalid token width at ordinal {expected}')
+        }
+        if any("(symbol not in alphabet for symbol in lexeme)") {
+            # py-stmt: raise ValueError(f'token {lexeme!r} contains a character outside the alphabet')
+        }
+        if any("(char.isdigit() for char in lexeme)") {
+            # py-stmt: raise ValueError(f'token {lexeme!r} must not contain digits')
+        }
+        if (lexeme in seen) {
+            # py-stmt: raise ValueError(f'duplicate token lexeme {lexeme!r}')
+        }
+        make _ := seen["add"](lexeme)
+        if (entry["get"]("status") != "reserved") {
+            # py-stmt: raise ValueError(f'unexpected initial status for {lexeme!r}')
+        }
+    }
+}
+
+craft token_catalog(group) {
+    if ((group != nothing) and (not (group in CATALOG_GROUPS))) {
+        # py-stmt: raise ValueError(f'unknown token catalogue group {group!r}')
+    }
+    yield "[dict(entry) for entry in _ENTRIES if group is None or entry['group'] == group]"
+}
+
+craft token_info(lexeme) {
+    if (not isinstance(lexeme, str)) {
+        # py-stmt: raise TypeError('token_info() expects text')
+    }
+    make entry := _BY_LEXEME["get"](lexeme)
+    yield pick((entry != nothing), dict(entry), nothing)
+}
+
+craft token_is_reserved(lexeme) {
+    yield (lexeme in _BY_LEXEME)
+}
+
+craft catalog_summary() {
+    yield {"schema": _DATA["schema"], "language": _DATA["language"], "edition": _DATA["edition"], "alphabet": list(TOKEN_ALPHABET), "token_width": TOKEN_WIDTH, "entry_count": TOKEN_CATALOG_SIZE, "groups": "[dict(group) for group in _DATA['groups']]"}
+}
+
+make _ := validate_token_catalog()

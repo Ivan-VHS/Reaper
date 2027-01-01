@@ -1,0 +1,125 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/github.py
+# Target language: Reaper (.rpr)
+
+# GitHub OAuth Device Flow and small API helpers.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import time
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: from duckid.errors import ProviderError
+make DEVICE_CODE_URL := "https://github.com/login/device/code"
+make ACCESS_TOKEN_URL := "https://github.com/login/oauth/access_token"
+make API_USER_URL := "https://api.github.com/user"
+make DEVICE_GRANT := "urn:ietf:params:oauth:grant-type:device_code"
+# class DeviceAuthorization
+# py-ann: device_code: str
+# py-ann: user_code: str
+# py-ann: verification_uri: str
+# py-ann: expires_in: int
+# py-ann: interval: int
+craft _post_form(url, values) {
+    make body := urllib["parse"]["urlencode"](values)["encode"]("utf-8")
+    make request := urllib["request"]["Request"](url, body, {"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "DuckID/0.1"}, "POST")
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=20)
+    make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except urllib.error.HTTPError
+    # py-stmt: raise ProviderError(f'GitHub authorization request failed (HTTP {exc.code}).') from exc
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise ProviderError('Could not reach GitHub. Check the network and try again.') from exc
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ProviderError('GitHub returned an unreadable authorization response.') from exc
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ProviderError('GitHub returned an invalid authorization response.')
+    }
+    yield payload
+}
+
+craft begin_device_authorization(client_id, scopes, post_form) {
+    if (not client_id["strip"]()) {
+        # py-stmt: raise ProviderError('Set DUCKID_GITHUB_CLIENT_ID before signing in.')
+    }
+    make values := {"client_id": client_id}
+    if scopes["strip"]() {
+        # py-assign: values['scope'] = scopes.strip()
+        vary _tmp_assign := scopes["strip"]()
+    }
+    make payload := post_form(DEVICE_CODE_URL, values)
+    if payload["get"]("error") {
+        # py-stmt: raise ProviderError(_provider_error(payload))
+    }
+    # py-try
+    make authorization := DeviceAuthorization(str(payload["device_code"]), str(payload["user_code"]), str(payload["verification_uri"]), int(payload["expires_in"]), max(1, int(payload["get"]("interval", 5))))
+    # py-except (KeyError, TypeError, ValueError)
+    # py-stmt: raise ProviderError('GitHub returned an incomplete device authorization.') from exc
+    if ((not authorization["device_code"]) or (not authorization["user_code"])) {
+        # py-stmt: raise ProviderError('GitHub returned an empty device authorization code.')
+    }
+    if (authorization["expires_in"] <= 0) {
+        # py-stmt: raise ProviderError('GitHub returned an expired device authorization.')
+    }
+    if (authorization["verification_uri"] != "https://github.com/login/device") {
+        # py-stmt: raise ProviderError('GitHub returned an unexpected verification address.')
+    }
+    yield authorization
+}
+
+craft _provider_error(payload) {
+    make error := str(payload["get"]("error", "unknown_error"))
+    make messages := {"authorization_pending": "Authorization is still pending.", "slow_down": "GitHub asked the client to slow down polling.", "expired_token": "The device code expired. Start a new login.", "access_denied": "GitHub authorization was denied.", "device_flow_disabled": "Enable Device Flow in the GitHub App/OAuth App settings."}
+    yield messages["get"](error, "GitHub authorization failed (" ++ text(error) ++ ").")
+}
+
+craft wait_for_device_token(client_id, authorization, post_form, sleep, monotonic) {
+    make deadline := (monotonic() + authorization["expires_in"])
+    vary interval := authorization["interval"]
+    while (monotonic() < deadline) {
+        make _ := sleep(min(interval, max(0.0, (deadline - monotonic()))))
+        make payload := post_form(ACCESS_TOKEN_URL, {"client_id": client_id, "device_code": authorization["device_code"], "grant_type": DEVICE_GRANT})
+        if (isinstance(payload["get"]("access_token"), str) and payload["access_token"]) {
+            yield payload
+        }
+        make error := str(payload["get"]("error", ""))
+        if (error == "authorization_pending") {
+            continue
+        }
+        if (error == "slow_down") {
+            change interval := (interval + 5)
+            continue
+        }
+        # py-stmt: raise ProviderError(_provider_error(payload))
+    }
+    # py-stmt: raise ProviderError('GitHub device authorization timed out. Start a new login.')
+}
+
+craft refresh_access_token(client_id, refresh_token, post_form) {
+    make payload := post_form(ACCESS_TOKEN_URL, {"client_id": client_id, "grant_type": "refresh_token", "refresh_token": refresh_token})
+    if (payload["get"]("error") or (not payload["get"]("access_token"))) {
+        # py-stmt: raise ProviderError(_provider_error(payload))
+    }
+    yield payload
+}
+
+craft fetch_user(access_token) {
+    make request := urllib["request"]["Request"](API_USER_URL, {"Accept": "application/vnd.github+json", "Authorization": "Bearer " ++ text(access_token), "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "DuckID/0.1"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=20)
+    make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except urllib.error.HTTPError
+    if (exc["code"] == 401) {
+        # py-stmt: raise ProviderError('GitHub rejected the stored credential. Sign in again.') from exc
+    }
+    # py-stmt: raise ProviderError(f'GitHub profile request failed (HTTP {exc.code}).') from exc
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise ProviderError('Could not reach the GitHub API.') from exc
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ProviderError('GitHub returned an unreadable profile response.') from exc
+    if ((not isinstance(payload, dict)) or (not isinstance(payload["get"]("login"), str))) {
+        # py-stmt: raise ProviderError('GitHub returned an invalid profile response.')
+    }
+    yield payload
+}

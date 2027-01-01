@@ -1,0 +1,6 @@
+# Converted from Python: source-portfolio/Noi/__init__.py
+# Target language: Reaper (.rpr)
+
+# Noi — a focused desktop video player.
+make __version__ := "1.5.2"
+make APP_NAME := "Noi"

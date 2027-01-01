@@ -1,0 +1,13 @@
+# Compatibility tests for the OPlague Steward Station facade.
+import "../integrations/vhs-agent_github_fabric.rpr" as fabric
+
+assert(fabric["vagf_module_known"]("driver_plan_builder"), "driver planning module exists")
+assert(fabric["vagf_module_known"]("patch_author"), "repository patch author exists")
+assert(fabric["vagf_action_allowed"]("read.file", "review"), "review can read files")
+assert(not fabric["vagf_action_allowed"]("write.feature_file", "review"), "review cannot write")
+assert(fabric["vagf_action_allowed"]("write.feature_file", "implement"), "implement can write a feature branch")
+assert(not fabric["vagf_action_allowed"]("merge.pull_request", "implement"), "agent cannot merge")
+assert(not fabric["vagf_action_allowed"]("write.workflow", "implement"), "agent cannot rewrite workflows")
+assert(fabric["vagf_action_requires_explicit_command"]("create.pull_request"), "PR creation requires explicit implement command")
+
+emit "VHS_AGENT_GITHUB_FABRIC_OPLAGUE_STATION:PASS"

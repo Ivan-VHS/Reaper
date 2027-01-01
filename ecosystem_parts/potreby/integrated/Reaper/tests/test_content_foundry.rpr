@@ -1,0 +1,146 @@
+# Converted from Python: integrated/Reaper/tests/test_content_foundry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import unittest
+# py-import: from reaper.apps import ApplicationInputError, run_app
+# class ContentFoundryTests(unittest.TestCase)
+craft ContentFoundryTests__run_task(self, task) {
+    yield run_app("content_foundry", {"task": task})["result"]
+}
+
+craft ContentFoundryTests__test_catalog_and_tool_inventory_are_offline_and_read_only(self) {
+    make catalog := self["run_task"]("catalog")
+    make _ := self["assertEqual"](catalog["schema"], "reaper.content-foundry.catalog.v1")
+    make _ := self["assertIn"]("neural", "[item['id'] for item in catalog['tasks']]")
+    make inventory := self["run_task"]("toolchain")
+    make _ := self["assertFalse"](inventory["network_used"])
+    make _ := self["assertFalse"](inventory["executables_invoked"])
+    make _ := self["assertGreaterEqual"](len(inventory["tools"]), 20)
+}
+
+craft ContentFoundryTests__test_font_task_builds_local_css_and_unicode_coverage(self) {
+    make result := self["run_task"]("font", ["Inter", "Noto Sans", "JetBrains Mono"], [{"family": "Inter", "file": "assets/fonts/inter.woff2", "weight": "400"}], "AБЯ")
+    make _ := self["assertIn"]("@font-face", result["css"])
+    make _ := self["assertIn"]("font-display: swap", result["css"])
+    make _ := self["assertEqual"](result["coverage"]["unique_codepoints"], 3)
+    make _ := self["assertFalse"](result["binary_font_created"])
+}
+
+craft ContentFoundryTests__test_font_manifest_rejects_path_traversal(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'safe relative asset path')
+    make _ := self["run_task"]("font", [{"family": "Bad", "file": "../outside.ttf"}])
+}
+
+craft ContentFoundryTests__test_svg_is_escaped_and_rejects_raw_script_shapes(self) {
+    make result := self["run_task"]("svg", 64, 64, [{"type": "rect", "x": 2, "y": 2, "width": 60, "height": 60, "fill": "#112233"}, {"type": "text", "x": 8, "y": 32, "text": "<script>alert(1)</script>", "fill": "#ffffff"}])
+    make _ := self["assertIn"]("&lt;script&gt;", result["svg"])
+    make _ := self["assertNotIn"]("<script>", result["svg"])
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'must be rect')
+    make _ := self["run_task"]("svg", [{"type": "script"}])
+}
+
+craft ContentFoundryTests__test_raster_task_emits_valid_png_bytes(self) {
+    make result := self["run_task"]("raster", 32, 16, "checker", 7)
+    make png := base64["b64decode"](result["base64"], true)
+    make _ := self["assertEqual"](png[slice_range(0, 8)], "b'\\x89PNG\\r\\n\\x1a\\n'")
+    make _ := self["assertEqual"](result["mime_type"], "image/png")
+    make _ := self["assertEqual"]([result["width"], result["height"]], [32, 16])
+}
+
+craft ContentFoundryTests__test_audio_generation_is_rejected_outside_ventusample(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'VentuSample')
+    make _ := self["run_task"]("audio", "confirm", 16000)
+}
+
+craft ContentFoundryTests__test_audio_intent_routes_to_ventusample_without_local_renderer(self) {
+    make result := self["run_task"]("route", "generate an audio SFX WAV")
+    make _ := self["assertEqual"](result["category"], "audio")
+    make _ := self["assertEqual"](result["owner_repository"], "Ivan-VHS/VentuSample")
+    make _ := self["assertFalse"](result["local_dispatch_available"])
+    make _ := self["assertFalse"](result["automatic_external_execution"])
+    make _ := self["assertNotIn"]("preferred_builtin", result)
+}
+
+craft ContentFoundryTests__test_video_task_returns_argv_without_executing_or_using_shell(self) {
+    make result := self["run_task"]("video", "clip.mov", "render.mp4", 1280, 720)
+    make _ := self["assertFalse"](result["shell"])
+    make _ := self["assertFalse"](result["executed"])
+    make _ := self["assertFalse"](result["network_used"])
+    make _ := self["assertTrue"](result["requires_user_approval"])
+    make _ := self["assertIn"]("-i", result["argv"])
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'must not begin')
+    make _ := self["run_task"]("video", "clip.mov", "-bad.mp4")
+}
+
+craft ContentFoundryTests__test_text_generators_are_deterministic_and_export_open_formats(self) {
+    make first := self["run_task"]("text", "records", 8, 17)
+    make second := self["run_task"]("text", "records", 8, 17)
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertTrue"](first["records"][0]["email"]["endswith"]("@example.test"))
+    make csv_result := self["run_task"]("text", "csv", [{"name": "A", "count": 2}])
+    make _ := self["assertIn"]("name,count", csv_result["text"])
+    make markdown := self["run_task"]("text", "markdown", "Brief", [{"heading": "Scope", "body": "Offline-first"}])
+    make _ := self["assertIn"]("# Brief", markdown["text"])
+}
+
+craft ContentFoundryTests__test_dictionary_substitution_is_local_and_route_selects_builtin(self) {
+    make translated := self["run_task"]("text", "dictionary", "hello world", {"hello": "привет"})
+    make _ := self["assertEqual"](translated["text"], "привет world")
+    make route := self["run_task"]("route", "make a video animation from clips")
+    make _ := self["assertEqual"](route["category"], "video")
+    make _ := self["assertEqual"](route["preferred_builtin"], "video")
+    make _ := self["assertFalse"](route["automatic_external_execution"])
+}
+
+craft ContentFoundryTests__test_invalid_option_types_fail_with_application_input_errors(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'pattern')
+    make _ := self["run_task"]("raster", [])
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'generic')
+    make _ := self["run_task"]("font", [])
+}
+
+craft ContentFoundryTests__test_route_prefers_an_explicit_neural_image_intent(self) {
+    make route := self["run_task"]("route", "generate an image with stable diffusion")
+    make _ := self["assertEqual"](route["category"], "neural-image")
+    make _ := self["assertEqual"](route["preferred_builtin"], "neural")
+}
+
+craft ContentFoundryTests__test_neural_task_routes_all_six_generation_modalities_without_execution(self) {
+    each capability in ["text", "image", "audio", "video", "code", "multimodal"] {
+        # py-with: self.subTest(capability=capability)
+        make result := self["run_task"]("neural", capability, "local-model", "Create a bounded sample")
+        make _ := self["assertEqual"](result["framework"], "jora.framework.odin-odin.v1")
+        make _ := self["assertEqual"](result["policy_gate"], "jora.framework.pzero.v1")
+        make _ := self["assertEqual"](result["orchestrator"], "jora.framework.estromo.v1")
+        make _ := self["assertFalse"](result["executed"])
+        make _ := self["assertFalse"](result["network_used"])
+        make _ := self["assertFalse"](result["model_artifact_verified"])
+        make _ := self["assertEqual"](result["provider_adapter_status"], "discovery_only")
+    }
+}
+
+craft ContentFoundryTests__test_neural_capability_rejects_unknown_modalities_and_remote_model_paths(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'capability')
+    make _ := self["run_task"]("neural", "telepathy", "x", "x")
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'not a URL')
+    make _ := self["run_task"]("neural", "code", "x", "x", "https://example.invalid/model.gguf")
+}
+
+craft ContentFoundryTests__test_route_recognizes_neural_video_generation(self) {
+    make route := self["run_task"]("route", "generate a video with a local video model")
+    make _ := self["assertEqual"](route["category"], "neural-video")
+    make _ := self["assertEqual"](route["preferred_builtin"], "neural")
+}
+
+craft ContentFoundryTests__test_neural_task_only_discovers_and_prepares_local_route(self) {
+    make result := self["run_task"]("neural", "text", "local-model", "Draft a project summary")
+    make _ := self["assertFalse"](result["executed"])
+    make _ := self["assertFalse"](result["network_used"])
+    make _ := self["assertIn"]("kind", result)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

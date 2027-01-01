@@ -1,0 +1,49 @@
+# Converted from Python: integrated/Reaper/tests/test_evolution_pack.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+# class EvolutionLanguagePackTests(unittest.TestCase)
+craft EvolutionLanguagePackTests__capture(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    yield output
+}
+
+craft EvolutionLanguagePackTests__test_result_and_option_constructions(self) {
+    make _ := self["assertEqual"](self["capture"]("craft double(x) { yield x * 2 }\nmake success := ok(21)\nemit unwrap(result_map(success, double))\nemit unwrap_or(err(\"offline\"), 7)\nemit some_value(some(\"ready\"))\nemit coalesce(nothing, \"fallback\")"), ["42", "7", "ready", "fallback"])
+}
+
+craft EvolutionLanguagePackTests__test_functional_collection_constructions(self) {
+    make _ := self["assertEqual"](self["capture"]("craft even(x) { yield x % 2 == 0 }\ncraft add(a, b) { yield a + b }\ncraft pair(x) { yield [x, x] }\nemit zip([1, 2], [\"a\", \"b\"])\nemit enumerate([\"x\", \"y\"], 4)\nemit find([1, 3, 4, 6], even)\nemit take_while([2, 4, 5, 6], even)\nemit scan([1, 2, 3], 0, add)\nemit flat_map([1, 2], pair)"), ["[[1, a], [2, b]]", "[[4, x], [5, y]]", "4", "[2, 4]", "[1, 3, 6]", "[1, 1, 2, 2]"])
+}
+
+craft EvolutionLanguagePackTests__test_snapshot_and_reflash(self) {
+    make _ := self["assertEqual"](self["capture"]("craft double(x) { yield x * 2 }\ncraft increment(x) { yield x + 1 }\nmake state := snapshot([1, [2, 3]])\nemit state\nemit reflash(3, double, increment)"), ["[1, [2, 3]]", "7"])
+}
+
+craft EvolutionLanguagePackTests__test_numeric_and_text_extensions(self) {
+    make _ := self["assertEqual"](self["capture"]("emit clamp(12, 0, 10)\nemit lerp(10, 20, 0.25)\nemit gcd(42, 30)\nemit mean([2, 4, 6])\nemit median([9, 1, 4])\nemit words(\"reaper has flow\")\nemit pad_left(\"7\", 3, \"0\")\nemit repeat_text(\"ab\", 3)\nemit count_text(\"banana\", \"an\")\nemit slice_text(\"reaper\", 1, 4)"), ["10", "12.5", "6", "4.0", "4", "[reaper, has, flow]", "007", "ababab", "2", "eap"])
+}
+
+craft EvolutionLanguagePackTests__test_try_call_captures_runtime_error(self) {
+    make _ := self["assertEqual"](self["capture"]("craft divide(a, b) { yield a / b }\nmake outcome := try_call(divide, 4, 0)\nemit is_err(outcome)\nemit recover(outcome, \"recovered\")"), ["true", "recovered"])
+}
+
+craft EvolutionLanguagePackTests__test_map_constructors_and_copy_on_write_updates(self) {
+    make _ := self["assertEqual"](self["capture"]("make source := map_of(\"a\", 1, \"b\", 2)\nmake changed := put(source, \"c\", 3)\nemit keys(changed)\nemit get_or(changed, \"missing\", 9)\nemit remove_key(changed, \"a\")\nemit rebind(source, map_of(\"b\", 20, \"d\", 4))"), ["[a, b, c]", "9", "{'b': 2, 'c': 3}", "{'a': 1, 'b': 20, 'd': 4}"])
+}
+
+craft EvolutionLanguagePackTests__test_flow_coalescing_and_membership_operators(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [1, 2, 3] :: size()\nemit 2 in [1, 2, 3]\nemit \"a\" in \"reaper\"\nemit 9 ?? missing_name\nemit nothing ?? \"fallback\""), ["3", "true", "true", "9", "fallback"])
+}
+
+craft EvolutionLanguagePackTests__test_collection_bounds_are_enforced(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(Exception, 'collection item limit')
+    make _ := interpreter["run"]("emit interleave([1, 2], [3, 4])")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,193 @@
+# Ventu ProSpec 2026 — executable conformance fixtures.
+import "prospec_2026.rpr" as prospec
+
+craft make_asset(path, asset_kind, clipped, true_peak, boundary_measured,
+                 boundary_dbfs, lufs_available, integrated_lufs, true_peak_method,
+                 loudness_method, has_bwf, has_bwf_loudness, score, signal_errors,
+                 stem_group, start_frame, bpm) {
+    vary duration := 10.322583
+    when asset_kind == "one_shot" { change duration := 0.08 }
+    when asset_kind == "music_master" { change duration := 180.0 }
+    when asset_kind == "sfx" { change duration := 1.25 }
+    vary frames := 495484
+    when asset_kind == "one_shot" { change frames := 3840 }
+    when asset_kind == "music_master" { change frames := 8640000 }
+    when asset_kind == "sfx" { change frames := 60000 }
+    yield [
+        "ventusample.asset-quality-evidence.v1",
+        path, asset_kind, 48000, 2, "pcm24", frames, duration,
+        -1.3, true_peak, -18.0, 0.0002, clipped, 0.95, 0.94,
+        lufs_available, integrated_lufs, true_peak_method, loudness_method,
+        true, true,
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        has_bwf, has_bwf_loudness, boundary_measured, boundary_dbfs,
+        bpm, "F minor", true, score, signal_errors, stem_group,
+        start_frame, "ventusample-meter-bs1770-6-v1", true
+    ]
+}
+
+craft make_receipt(asset_count, rights, replay) {
+    yield [
+        "ventusample.pack-receipt.v1", 40918, "VentuSample.NativeOfflineRenderer",
+        "2026.12.31+test", 
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        true, rights, replay, "exact_bytes", asset_count,
+        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ]
+}
+
+make one_shot_profile := prospec.profile_for("one_shot_pro")
+make loop_profile := prospec.profile_for("loop_pro")
+make stem_profile := prospec.profile_for("stem_pro")
+make master_profile := prospec.profile_for("music_master")
+make broadcast_profile := prospec.profile_for("broadcast_delivery")
+make cinematic_profile := prospec.profile_for("cinematic_sfx")
+make stream_profile := prospec.streaming_profile(-14.0, -1.0)
+
+assert(prospec.profile_valid(one_shot_profile), "One-Shot Pro profile is valid")
+assert(prospec.profile_valid(loop_profile), "Loop Pro profile is valid")
+assert(prospec.profile_valid(stem_profile), "Stem Pro profile is valid")
+assert(prospec.profile_valid(master_profile), "Music Master profile is valid")
+assert(prospec.profile_valid(broadcast_profile), "Broadcast profile is valid")
+assert(prospec.profile_valid(cinematic_profile), "Cinematic SFX profile is valid")
+assert(prospec.profile_valid(stream_profile), "explicit streaming target profile is valid")
+assert(prospec.streaming_profile(0.0, -1.0)[0] == "ERR", "streaming target outside range is rejected")
+assert(prospec.profile_for("unknown_profile")[0] == "ERR", "unknown profile is rejected")
+
+make clean_one_shot := make_asset("OneShots/kick_01.wav", "one_shot", 0, -1.2,
+    false, -120.0, false, -120.0, "itu-r-bs.1770-6", "unavailable",
+    false, false, 96, 0, "", 0, 0)
+make one_shot_result := prospec.asset_disposition(clean_one_shot, one_shot_profile)
+assert(one_shot_result[0] == "PASS", "short one-shot passes without integrated LUFS")
+
+make clean_loop := make_asset("Music/Loop_01.wav", "loop", 0, -1.2,
+    true, -82.0, true, -13.5, "itu-r-bs.1770-6", "itu-r-bs.1770-6",
+    false, false, 96, 0, "", 0, 93)
+make loop_result := prospec.asset_disposition(clean_loop, loop_profile)
+assert(loop_result[0] == "PASS", "measured loop passes its delivery profile")
+
+make clipped_asset := make_asset("OneShots/clipped.wav", "one_shot", 1, -0.1,
+    false, -120.0, false, -120.0, "itu-r-bs.1770-6", "unavailable",
+    false, false, 96, 0, "", 0, 0)
+assert(prospec.asset_disposition(clipped_asset, one_shot_profile)[0] == "FAIL",
+    "sample clipping is a hard failure")
+
+make hot_asset := make_asset("OneShots/hot.wav", "one_shot", 0, -0.2,
+    false, -120.0, false, -120.0, "itu-r-bs.1770-6", "unavailable",
+    false, false, 96, 0, "", 0, 0)
+assert(prospec.asset_disposition(hot_asset, one_shot_profile)[0] == "FAIL",
+    "true-peak ceiling is enforced")
+
+make estimated_asset := make_asset("OneShots/estimated.wav", "one_shot", 0, -1.2,
+    false, -120.0, false, -120.0, "estimated", "unavailable",
+    false, false, 96, 0, "", 0, 0)
+assert(prospec.asset_disposition(estimated_asset, one_shot_profile)[0] == "HOLD",
+    "an estimate cannot satisfy the BS.1770-6 measurement requirement")
+
+make discontinuous_loop := make_asset("Music/BadLoop.wav", "loop", 0, -1.2,
+    true, -22.0, true, -13.5, "itu-r-bs.1770-6", "itu-r-bs.1770-6",
+    false, false, 96, 0, "", 0, 93)
+assert(prospec.asset_disposition(discontinuous_loop, loop_profile)[0] == "FAIL",
+    "loop boundary discontinuity is a hard failure")
+
+make wrong_bpm_loop := make_asset("Music/WrongBpm.wav", "loop", 0, -1.2,
+    true, -82.0, true, -13.5, "itu-r-bs.1770-6", "itu-r-bs.1770-6",
+    false, false, 96, 0, "", 0, 110)
+make expected_93_profile := [prospec.PROSPEC_PROFILE_SCHEMA, "loop_pro_bpm93",
+    48000, 2, "pcm24", -1.0, 0.005, 0.05, 120.0, 75, true, false,
+    -120, 0.0, false, false, true, true, true, true, -48.0,
+    true, 93, 1.0, false]
+assert(prospec.asset_disposition(wrong_bpm_loop, expected_93_profile)[0] == "FAIL",
+    "profile-specific tempo mismatch is rejected")
+
+make phase_asset := [
+    "ventusample.asset-quality-evidence.v1", "Music/Phase.wav", "loop",
+    48000, 2, "pcm24", 495484, 10.322583, -1.3, -1.2, -18.0,
+    0.0002, 0, -0.95, 0.03, true, -13.5,
+    "itu-r-bs.1770-6", "itu-r-bs.1770-6", true, true,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    false, false, true, -82.0, 93, "F minor", true, 96, 0, "", 0,
+    "ventusample-meter-bs1770-6-v1", true
+]
+assert(prospec.asset_disposition(phase_asset, loop_profile)[0] == "FAIL",
+    "severe mono cancellation is rejected")
+
+make clean_broadcast := make_asset("Masters/Broadcast.wav", "music_master", 0, -1.2,
+    false, -120.0, true, -23.0, "itu-r-bs.1770-6", "itu-r-bs.1770-6",
+    true, true, 98, 0, "", 0, 93)
+make broadcast_result := prospec.asset_disposition(clean_broadcast, broadcast_profile)
+assert(broadcast_result[0] == "PASS", "BWF and R128/BS.1770-6 delivery evidence passes")
+
+make bad_broadcast := make_asset("Masters/BroadcastBad.wav", "music_master", 0, -1.2,
+    false, -120.0, true, -18.0, "itu-r-bs.1770-6", "itu-r-bs.1770-6",
+    false, false, 98, 0, "", 0, 93)
+assert(prospec.asset_disposition(bad_broadcast, broadcast_profile)[0] == "FAIL",
+    "broadcast loudness and BWF requirements are enforced")
+
+make pack_paths := ["Music/Loop_01.wav"]
+make delivered_paths := ["Music/Loop_01.wav"]
+make pack_assets := [clean_loop]
+make clean_receipt := make_receipt(1, "owned", "exact_match")
+make pack_result := prospec.audit_pack(pack_paths, delivered_paths, pack_assets,
+    loop_profile, clean_receipt)
+assert(pack_result[1] == "PASS", "complete pack passes all asset and provenance gates")
+assert(pack_result[2] == 1 and pack_result[4] == 1, "pack counts expected and audited assets")
+make attestation := prospec.attestation_document(pack_result, loop_profile)
+assert(attestation["status"] == "PASS", "attestation carries the final gate status")
+assert(attestation["assets"]["audited"] == 1, "attestation records audited asset count")
+assert(size(json_text(attestation)) > 0, "attestation serializes as JSON")
+emit json_text(attestation)
+
+make missing_result := prospec.audit_pack(
+    ["Music/Loop_01.wav", "Music/Loop_02.wav"],
+    ["Music/Loop_01.wav"],
+    pack_assets, loop_profile, make_receipt(2, "owned", "exact_match"))
+assert(missing_result[1] == "HOLD", "missing delivered audio blocks certification")
+
+make unexpected_result := prospec.audit_pack(
+    ["Music/Loop_01.wav"],
+    ["Music/Loop_01.wav", "Music/Unlisted.wav"],
+    pack_assets, loop_profile, clean_receipt)
+assert(unexpected_result[1] == "HOLD", "undeclared extra audio blocks certification")
+
+make rights_unknown := prospec.audit_pack(pack_paths, delivered_paths, pack_assets,
+    loop_profile, make_receipt(1, "unknown", "exact_match"))
+assert(rights_unknown[1] == "HOLD", "unknown source rights keep the pack on hold")
+
+make rights_restricted := prospec.audit_pack(pack_paths, delivered_paths, pack_assets,
+    loop_profile, make_receipt(1, "restricted", "exact_match"))
+assert(rights_restricted[1] == "FAIL", "restricted source rights fail the release gate")
+
+make replay_mismatch := prospec.audit_pack(pack_paths, delivered_paths, pack_assets,
+    loop_profile, make_receipt(1, "owned", "mismatch"))
+assert(replay_mismatch[1] == "FAIL", "reproducibility mismatch fails the release gate")
+
+make replay_not_run := prospec.audit_pack(pack_paths, delivered_paths, pack_assets,
+    loop_profile, make_receipt(1, "owned", "not_run"))
+assert(replay_not_run[1] == "PASS_WITH_WARNINGS", "unreplayed output cannot claim the strongest pass")
+
+make first_stem := make_asset("Stems/Drums.wav", "stem", 0, -1.2,
+    false, -120.0, false, -120.0, "itu-r-bs.1770-6", "unavailable",
+    false, false, 95, 0, "variation-01", 0, 93)
+make second_stem := make_asset("Stems/Bass.wav", "stem", 0, -1.2,
+    false, -120.0, false, -120.0, "itu-r-bs.1770-6", "unavailable",
+    false, false, 95, 0, "variation-01", 0, 93)
+make stem_pack := prospec.audit_pack(
+    ["Stems/Drums.wav", "Stems/Bass.wav"],
+    ["Stems/Drums.wav", "Stems/Bass.wav"],
+    [first_stem, second_stem], stem_profile,
+    make_receipt(2, "owned", "exact_match"))
+assert(stem_pack[1] == "PASS", "aligned stems pass")
+
+make misaligned_stem := make_asset("Stems/BassBad.wav", "stem", 0, -1.2,
+    false, -120.0, false, -120.0, "itu-r-bs.1770-6", "unavailable",
+    false, false, 95, 0, "variation-01", 512, 93)
+make bad_stem_pack := prospec.audit_pack(
+    ["Stems/Drums.wav", "Stems/BassBad.wav"],
+    ["Stems/Drums.wav", "Stems/BassBad.wav"],
+    [first_stem, misaligned_stem], stem_profile,
+    make_receipt(2, "owned", "exact_match"))
+assert(bad_stem_pack[1] == "FAIL", "misaligned stems fail")
+
+emit "VENTUSAMPLE_PROSPEC_2026:PASS"

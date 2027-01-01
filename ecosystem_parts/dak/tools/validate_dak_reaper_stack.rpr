@@ -1,0 +1,176 @@
+# Converted from Python: tools/validate_dak_reaper_stack.py
+# Target language: Reaper (.rpr)
+
+# Validate that DAK's kernel, DABI64/Reaper backend and native domains stay integrated.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MANIFEST := "integration/dak-reaper-machine-stack.v1.json"
+make EXPECTED_DOMAINS := ["ai_ml", "cloud", "fintech", "data_engineering", "devtools"]
+# class StackValidationError(RuntimeError)
+# pass
+craft _repo_file(root, relative) {
+    if ((not isinstance(relative, str)) or (not relative)) {
+        # py-stmt: raise StackValidationError(f'invalid repository path: {relative!r}')
+    }
+    make relative_path := Path(relative)
+    if (relative_path["is_absolute"]() or (".." in relative_path["parts"])) {
+        # py-stmt: raise StackValidationError(f'path must stay inside repository: {relative}')
+    }
+    make candidate := (root / relative_path)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise StackValidationError(f'path escapes repository root: {relative}') from exc
+    if (not candidate["is_file"]()) {
+        # py-stmt: raise StackValidationError(f'required file is missing: {relative}')
+    }
+    yield candidate
+}
+
+craft _read(root, relative) {
+    yield _repo_file(root, relative)["read_text"]("utf-8")
+}
+
+craft _assert_target(cmake_text, target, where) {
+    make pattern := "\\badd_(?:library|executable)\\s*\\(\\s*" ++ text(re["escape"](target)) ++ "\\b"
+    if (re["search"](pattern, cmake_text, re["IGNORECASE"]) == nothing) {
+        # py-stmt: raise StackValidationError(f'CMake target {target!r} is not declared in {where}')
+    }
+}
+
+craft _assert_test(cmake_text, test_name, where) {
+    make pattern := "\\bNAME\\s+" ++ text(re["escape"](test_name)) ++ "\\b"
+    if (re["search"](pattern, cmake_text) == nothing) {
+        # py-stmt: raise StackValidationError(f'CTest {test_name!r} is not registered in {where}')
+    }
+}
+
+craft validate(root_dir) {
+    make root := root_dir["resolve"]()
+    make manifest := json["loads"](_read(root, MANIFEST))
+    if (manifest["get"]("schema") != "dak.native-machine-stack.v1") {
+        # py-stmt: raise StackValidationError('unsupported machine-stack manifest schema')
+    }
+    if (manifest["get"]("product") != "DAK") {
+        # py-stmt: raise StackValidationError('machine-stack owner must be DAK')
+    }
+    make target := manifest["get"]("target", {})
+    if ((target["get"]("architecture") != "x86_64") or (target["get"]("object_format") != "ELF64")) {
+        # py-stmt: raise StackValidationError('the initial native target must be x86_64/ELF64')
+    }
+    if (target["get"]("boot_protocol") != "Limine") {
+        # py-stmt: raise StackValidationError("DAK's existing Limine boot contract must remain canonical")
+    }
+    make root_cmake := _read(root, "CMakeLists.txt")
+    each relative in manifest["get"]("required_subdirectories", []) {
+        make _ := _repo_file(root, text(relative) ++ "/CMakeLists.txt")
+        if (re["search"]("\\badd_subdirectory\\s*\\(\\s*" ++ text(re["escape"](relative)) ++ "\\s*\\)", root_cmake) == nothing) {
+            # py-stmt: raise StackValidationError(f'{relative} is present but not connected to the root CMake graph')
+        }
+    }
+    vary checked_sources := 0
+    vary checked_tests := 0
+    make boot := manifest["boot"]
+    each source in boot["get"]("sources", []) {
+        make _ := _repo_file(root, source)
+        change checked_sources := (checked_sources + 1)
+    }
+    each item in boot["get"]("tests", []) {
+        make _ := _assert_test(_read(root, item["cmake"]), item["name"], item["cmake"])
+        change checked_tests := (checked_tests + 1)
+    }
+    each group in manifest["get"]("kernel", {})["values"]() {
+        each source in group["get"]("sources", []) {
+            make _ := _repo_file(root, source)
+            change checked_sources := (checked_sources + 1)
+        }
+        each item in group["get"]("tests", []) {
+            make _ := _assert_test(_read(root, item["cmake"]), item["name"], item["cmake"])
+            change checked_tests := (checked_tests + 1)
+        }
+    }
+    make abi := manifest["get"]("abi", {})
+    make abi_header := _read(root, abi["get"]("header", ""))
+    make required_abi_fragments := ["#define DUCK_DABI64_MAJOR " ++ text(abi["get"]("major")) ++ "u", "#define DUCK_DABI64_MINOR " ++ text(abi["get"]("minor")) ++ "u", "#define DUCK_DABI64_ELF_OSABI " ++ text(abi["get"]("elf_osabi")) ++ "u", "#define DUCK_DABI64_REQUIRED_ALIGNMENT " ++ text(abi["get"]("pointer_alignment_bytes")) ++ "u", "R10 = call frame", "R11 = result", "RAX = status", "32 bytes before CALL"]
+    each fragment in required_abi_fragments {
+        if (not (fragment in abi_header)) {
+            # py-stmt: raise StackValidationError(f'DABI64 contract drift: missing {fragment!r}')
+        }
+    }
+    make reaper := manifest["get"]("reaper", {})
+    make gitmodules := _read(root, ".gitmodules")
+    if (not ("path = " ++ text(reaper["get"]("submodule")) in gitmodules)) {
+        # py-stmt: raise StackValidationError('the canonical Reaper compiler submodule is not declared')
+    }
+    if (reaper["get"]("compiler_owner") != "Reaper") {
+        # py-stmt: raise StackValidationError('Reaper must remain the owner of compiler semantics')
+    }
+    if (not ("add_subdirectory(ecosystem/Reaper reaper-toolchain-build EXCLUDE_FROM_ALL)" in root_cmake)) {
+        # py-stmt: raise StackValidationError('the pinned Reaper compiler is not part of the DAK build graph')
+    }
+    if (not ("target_link_libraries(dak_reaper_dabi64_codegen PUBLIC dak_reaper_system_abi PRIVATE reaper_core)" in root_cmake)) {
+        # py-stmt: raise StackValidationError('the DAK DABI64 backend is not linked to the Reaper core')
+    }
+    make _ := _assert_target(root_cmake, reaper["get"]("dak_backend_target", ""), "CMakeLists.txt")
+    each source in reaper["get"]("dak_owned_sources", []) {
+        make _ := _repo_file(root, source)
+        change checked_sources := (checked_sources + 1)
+    }
+    each item in reaper["get"]("tests", []) {
+        make _ := _assert_test(_read(root, item["cmake"]), item["name"], item["cmake"])
+        change checked_tests := (checked_tests + 1)
+    }
+    make domains := manifest["get"]("domains", [])
+    make domain_ids := "[item.get('id') for item in domains]"
+    if ((set(domain_ids) != EXPECTED_DOMAINS) or (len(domain_ids) != len(EXPECTED_DOMAINS))) {
+        # py-stmt: raise StackValidationError('all five isolated native domains must be declared exactly once')
+    }
+    each domain in domains {
+        each source in domain["get"]("source_files", []) {
+            make _ := _repo_file(root, source)
+            change checked_sources := (checked_sources + 1)
+        }
+        make cmake_files := "{item['cmake'] for item in domain.get('tests', [])}"
+        make cmake_texts := "{path: _read(root, path) for path in cmake_files}"
+        each build_target in domain["get"]("build_targets", []) {
+            if (not any("(re.search(f'\\\\badd_(?:library|executable)\\\\s*\\\\(\\\\s*{re.escape(build_target)}\\\\b', text) for text in cmake_texts.values())")) {
+                if ((domain["get"]("id") != "devtools") or (build_target != "dak_reaper_dabi64_codegen")) {
+                    # py-stmt: raise StackValidationError(f"domain {domain.get('id')}: target {build_target!r} missing from its CMake component")
+                }
+            }
+        }
+        each item in domain["get"]("tests", []) {
+            make _ := _assert_test(cmake_texts[item["cmake"]], item["name"], item["cmake"])
+            change checked_tests := (checked_tests + 1)
+        }
+    }
+    make cloud := next("(item for item in domains if item['id'] == 'cloud')")
+    if (cloud["get"]("availability") != "conditional-on-sqlite3-3.35-or-newer") {
+        # py-stmt: raise StackValidationError('Cloud dependency condition must be explicit')
+    }
+    if ((not ("find_package(SQLite3 3.35 QUIET)" in root_cmake)) or (not ("if(SQLite3_FOUND)" in root_cmake))) {
+        # py-stmt: raise StackValidationError('Cloud root integration must be conditional on SQLite 3.35+')
+    }
+    yield {"sources": checked_sources, "tests": checked_tests, "domains": len(domains), "abi": "DABI64 v" ++ text(abi["major"]) ++ "." ++ text(abi["minor"]), "target": text(target["architecture"]) ++ "/" ++ text(target["object_format"])}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make args := parser["parse_args"]()
+    # py-try
+    make summary := validate(args["root"])
+    # py-except (OSError, json.JSONDecodeError, KeyError, TypeError, StackValidationError)
+    emit "DAK native machine-stack validation failed: " ++ text(error)
+    yield 1
+    emit "DAK native machine-stack OK: " ++ text(summary["sources"]) ++ " source references, " ++ text(summary["tests"]) ++ " CTest contracts, " ++ text(summary["domains"]) ++ " domains, " ++ text(summary["abi"]) ++ ", " ++ text(summary["target"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

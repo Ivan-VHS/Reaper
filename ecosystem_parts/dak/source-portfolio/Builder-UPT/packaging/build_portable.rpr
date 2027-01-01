@@ -1,0 +1,15 @@
+# Converted from PowerShell: source-portfolio/Builder-UPT/packaging/build_portable.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+    # ps1: [string]$Source = ".",
+    # ps1: [string]$Output = ".\dist",
+    # ps1: [string]$Name = "Builder-UPT",
+    # ps1: [string]$Version = "1.0.0"
+# ps1: )
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: python -m pytest
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Tests failed; refusing to package." }
+# ps1: python -m builder_upt.cli package $Source --output $Output --name $Name --version $Version --platform windows --arch $env:PROCESSOR_ARCHITECTURE
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Packaging failed." }
+emit "Portable package created in $Output"

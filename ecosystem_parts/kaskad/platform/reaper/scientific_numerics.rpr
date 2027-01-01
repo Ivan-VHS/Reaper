@@ -1,0 +1,136 @@
+# Kaskad Studio - Reaper numerical starter module.
+# Contract: kaskad.scientific-numerics/v1
+#
+# This file intentionally stays inside the implemented Reaper syntax profile.
+# Callers provide dimensions explicitly; the current language/runtime slice
+# does not yet provide a complete typed array or matrix library.
+#
+# All vectors use zero-based indexing. Matrix values are lists of row lists.
+# Callers must pass a nonnegative count no larger than every input vector length.
+# Matrix callers must pass valid row/column indexes and conforming dimensions.
+# Means and variances return nothing for count <= 0; interpolation returns
+# nothing for a zero-width interval; trapezoid integration needs count >= 2.
+# Polynomial coefficients are ordered from the constant term upward.
+# The K3 group accessor accepts a nonnegative integer and a nonnegative position.
+
+craft vector_sum(values, count) {
+    vary total := 0
+    each index in range(0, count) {
+        change total := total + values[index]
+    }
+    yield total
+}
+
+craft vector_dot(left, right, count) {
+    vary total := 0
+    each index in range(0, count) {
+        change total := total + left[index] * right[index]
+    }
+    yield total
+}
+
+craft vector_mean(values, count) {
+    when count <= 0 {
+        yield nothing
+    }
+    yield vector_sum(values, count) / count
+}
+
+craft population_variance(values, count) {
+    when count <= 0 {
+        yield nothing
+    }
+    make average := vector_mean(values, count)
+    vary squared_error := 0
+    each index in range(0, count) {
+        make delta := values[index] - average
+        change squared_error := squared_error + delta * delta
+    }
+    yield squared_error / count
+}
+
+craft least_squares_error(predicted, observed, count) {
+    vary total := 0
+    each index in range(0, count) {
+        make residual := predicted[index] - observed[index]
+        change total := total + residual * residual
+    }
+    yield total
+}
+
+craft matrix_element(matrix, row, column) {
+    yield matrix[row][column]
+}
+
+craft matrix_product_element(left, right, row, column, inner_count) {
+    vary total := 0
+    each index in range(0, inner_count) {
+        change total := total + left[row][index] * right[index][column]
+    }
+    yield total
+}
+
+craft matrix_trace(matrix, dimension) {
+    vary total := 0
+    each index in range(0, dimension) {
+        change total := total + matrix[index][index]
+    }
+    yield total
+}
+
+craft matrix_frobenius_squared(matrix, rows, columns) {
+    vary total := 0
+    each row in range(0, rows) {
+        each column in range(0, columns) {
+            make value := matrix[row][column]
+            change total := total + value * value
+        }
+    }
+    yield total
+}
+
+craft determinant_2x2(matrix) {
+    yield matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0]
+}
+
+craft interpolate_linear(x0, y0, x1, y1, x) {
+    when x0 == x1 {
+        yield nothing
+    }
+    yield y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+}
+
+craft trapezoid_uniform(samples, count, step) {
+    when count < 2 {
+        yield nothing
+    }
+    vary interior_sum := 0
+    each index in range(1, count - 1) {
+        change interior_sum := interior_sum + samples[index]
+    }
+    make endpoints := (samples[0] + samples[count - 1]) / 2
+    yield step * (endpoints + interior_sum)
+}
+
+craft polynomial_horner(coefficients, degree, x) {
+    vary index := degree
+    vary value := 0
+    loop while index >= 0 {
+        change value := value * x + coefficients[index]
+        change index := index - 1
+    }
+    yield value
+}
+
+craft k3_group_at(nonnegative_value, position) {
+    # K3 group accessor for a nonnegative integer; position zero is the low group.
+    yield (nonnegative_value // (1000 ** position)) % 1000
+}
+
+# Small deterministic smoke example; results are illustrative, not a proof.
+make sample_left := [1, 2, 3]
+make sample_right := [4, 5, 6]
+emit "dot = " ++ text(vector_dot(sample_left, sample_right, 3))
+emit "mean = " ++ text(vector_mean(sample_left, 3))
+emit "2x2 determinant = " ++ text(determinant_2x2([[4, 7], [2, 6]]))
+emit "flow sum = " ++ text(sample_left :: vector_sum(3))

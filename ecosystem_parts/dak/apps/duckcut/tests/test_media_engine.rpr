@@ -1,0 +1,75 @@
+# Converted from Python: apps/duckcut/tests/test_media_engine.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckcut.media_engine import MediaEngineError, build_ffmpeg_command, escape_drawtext, probe_media
+# py-import: from test_project import sample_project
+# class MediaEngineTests(unittest.TestCase)
+craft MediaEngineTests__test_drawtext_escapes_filter_delimiters_and_line_breaks(self) {
+    make escaped := escape_drawtext("A:B, C'[D];\nnext")
+    make _ := self["assertNotIn"](";", escaped["replace"]("\\;", ""))
+    make _ := self["assertIn"]("\\:", escaped)
+    make _ := self["assertIn"]("\\,", escaped)
+    make _ := self["assertIn"]("\\n", escaped)
+}
+
+craft MediaEngineTests__test_command_uses_argument_vector_and_composes_video_audio_tracks(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "source file.mp4")
+    make _ := source["write_bytes"]("b'media'")
+    make project := sample_project()
+    # py-assign: project['tracks'][0]['clips'][0]['path'] = str(source)
+    vary _tmp_assign := str(source)
+    # py-assign: project['tracks'][0]['clips'][0]['title'] = 'Title: one, two'
+    change _tmp_assign := "Title: one, two"
+    make _ := project["tracks"][2]["clips"]["append"]({"id": "music-1", "kind": "audio", "path": str(source), "position": 1.0, "source_in": 0.0, "source_out": 3.0, "volume_db": (-6.0), "fade_in": 0.25, "fade_out": 0.25, "title": "", "effects": [], "has_audio": true})
+    make infos := {"clip-1": {"has_video": true, "has_audio": true}, "music-1": {"has_video": false, "has_audio": true}}
+    make command := build_ffmpeg_command(project, "ffmpeg-test", str((Path(directory) / "out.mp4")), infos)
+    make _ := self["assertEqual"](command[0], "ffmpeg-test")
+    make _ := self["assertIn"](str(source), command)
+    make _ := self["assertIn"]("-filter_complex", command)
+    make graph := command[(command["index"]("-filter_complex") + 1)]
+    make _ := self["assertIn"]("overlay=", graph)
+    make _ := self["assertIn"]("amix=", graph)
+    make _ := self["assertIn"]("drawtext=", graph)
+    make _ := self["assertIn"]("expansion=none", graph)
+    make _ := self["assertIsInstance"](command, list)
+}
+
+craft MediaEngineTests__test_rejects_missing_media_probe_information(self) {
+    # py-with: self.assertRaises(MediaEngineError)
+    make _ := build_ffmpeg_command(sample_project(), "ffmpeg", "out.mp4", {})
+}
+
+craft MediaEngineTests__test_probe_media_parses_a_bounded_ffprobe_response(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make media := (Path(directory) / "clip.mp4")
+    make _ := media["write_bytes"]("b'x'")
+    make probe := (Path(directory) / "fake-ffprobe")
+    make payload := {"streams": [{"codec_type": "video", "width": 1920, "height": 1080}, {"codec_type": "audio", "sample_rate": "48000", "channels": 2}], "format": {"duration": "12.5", "format_name": "mov,mp4"}}
+    make _ := probe["write_text"]((("#!/usr/bin/env python3\nimport json\nprint(" + repr(json["dumps"](payload))) + ")\n"), "utf-8")
+    make _ := probe["chmod"](493)
+    make result := probe_media(str(media), str(probe))
+    make _ := self["assertEqual"](result["duration"], 12.5)
+    make _ := self["assertTrue"](result["has_video"])
+    make _ := self["assertTrue"](result["has_audio"])
+    make _ := self["assertEqual"](result["width"], 1920)
+}
+
+craft MediaEngineTests__test_rejects_unreadable_probe_and_zero_duration(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make media := (Path(directory) / "clip.mp4")
+    make _ := media["write_bytes"]("b'x'")
+    make probe := (Path(directory) / "fake-ffprobe")
+    make _ := probe["write_text"]("#!/usr/bin/env python3\nprint('{\\\"streams\\\":[],\\\"format\\\":{\\\"duration\\\":\\\"0\\\"}}')\n", "utf-8")
+    make _ := probe["chmod"](493)
+    # py-with: self.assertRaises(MediaEngineError)
+    make _ := probe_media(str(media), str(probe))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

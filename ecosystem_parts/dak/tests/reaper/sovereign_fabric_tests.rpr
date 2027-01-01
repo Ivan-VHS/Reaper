@@ -1,0 +1,137 @@
+# DAK Sovereign Fabric v1 — positive and negative policy conformance.
+# These tests do not execute hardware, install drivers or persist snapshots.
+
+import "../../DAK/system/sovereign_fabric.rpr" as fabric
+import "../../DAK/system/media_fabric.rpr" as media
+import "../../DAK/system/hidv.rpr" as hidv
+import "../../DAK/drivers/udrv_package.rpr" as udrv
+import "../../DAK/kernel/zanosa_penalty.rpr" as zanosa
+import "../../DAK/security/neural_sovereign.rpr" as nss
+import "../../DAK/storage/temporal_fs.rpr" as temporal_fs
+
+assert(fabric["contracts_valid"](), "all sovereign policy modules must compose")
+
+make media_grants := [
+    ["media", "display.compositor", "submit_frame"],
+    ["media", "dma.engine", "map"]
+]
+make hdr := ["hdr10", 1000, 0.005, 1000, 400, false]
+make frame := [1920, 1080, 7680, 32, 8294400]
+make dma_buffer := [1, 1048576, 8294400, 4096, "bidirectional", 42, "allocated"]
+assert(media["hdr_metadata_valid"](hdr), "valid HDR10 metadata is accepted")
+assert(not media["hdr_metadata_valid"](["hdr10", 12000, 0.005, 1000, 400, false]), "out-of-range mastering peak is rejected")
+assert(not media["hdr_metadata_valid"](["hdr10+", 1000, 0.005, 1000, 400, false]), "dynamic HDR without dynamic metadata is rejected")
+assert(media["frame_buffer_valid"](frame, dma_buffer), "frame and DMA allocation agree")
+assert(media["frame_submit_decision"](media_grants, "media", 42, frame, dma_buffer, hdr, true, 1200, true) ==
+       ["zero-copy-submit-policy-only", "hdr-pass-through-policy"], "authorized DMA frame receives a policy admission")
+assert(media["frame_submit_decision"](media_grants, "media", 41, frame, dma_buffer, hdr, true, 1200, true) ==
+       "deny-dma-owner-mismatch", "DMA owner mismatch is denied")
+assert(media["frame_submit_decision"](media_grants, "media", 42, frame, dma_buffer, hdr, true, 1200, false) ==
+       "deny-dma-mapping-policy", "DMA without IOMMU isolation is denied")
+assert(media["tone_map_decision"](["hdr10", 1000, 0.005, 1000, 400, false], false, 100) ==
+       "tone-map-native-backend-required", "SDR output requires native tone mapping")
+assert(media["tone_map_decision"](["dolby-vision", 1000, 0.005, 1000, 400, true], true, 1200) ==
+       "dynamic-metadata-native-adapter-required", "dynamic HDR requires a dedicated native adapter")
+assert(media["audio_realtime_decision"]([48000, 2, 24, 256, 8192], 500) ==
+       "realtime-audio-native-backend-evidence-required", "sub-millisecond audio is a qualification target, not a claim")
+assert(media["audio_realtime_decision"]([48000, 2, 24, 8, 16], 500) ==
+       "reject-invalid-audio-profile", "invalid audio buffers are rejected")
+
+make cpu0 := [0, "x86_64", "GenuineIntel", 0, "online", ["avx2", "avx512f"], 1000, 200]
+make cpu1 := [1, "x86_64", "GenuineIntel", 1, "online", ["avx2"], 500, 100]
+make cpus := [cpu0, cpu1]
+make inventory := hidv["efficiency_map"](cpus)
+assert(inventory[0] == "normalized-inventory-only" and size(inventory[1]) == 2, "HIDV creates a normalized CPU efficiency map")
+assert(not hidv["cpu_inventory_valid"]([cpu0, cpu0]), "duplicate logical CPU identifiers are rejected")
+make gpu_row := ["reference-gpu", "1.0", 55, 30, 1024, 8192, 120, 1500, 7000]
+make gpu_snapshot := [
+    "oplage.gpu-telemetry.v1", "snapshot-1", "2026-12-28T19:00:00Z",
+    "nvidia-smi", "read_only", true, "", false, true, [gpu_row]
+]
+assert(hidv["gpu_snapshot_valid"](gpu_snapshot), "HIDV accepts OPlague's verified read-only GPU inventory")
+make gpu_samples := hidv["gpu_telemetry_samples"](gpu_snapshot, 0, 1000)
+assert(gpu_samples[0] == "ready" and size(gpu_samples[1]) == 7, "GPU metrics become sequenced monotonic telemetry samples")
+assert(hidv["gpu_telemetry_samples"]([
+    "oplage.gpu-telemetry.v1", "snapshot-2", "2026-12-28T19:01:00Z",
+    "nvidia-smi", "read_only", false, "provider-unavailable", false, true, []
+], 0, 2000)[0] == "unavailable", "unavailable GPU providers emit no fabricated zero metrics")
+make diagnostic_grants := [["diagnostics", "system.memory", "run_diagnostic"]]
+make memory_plan := [65536, 4, 2, 500]
+assert(hidv["memory_test_plan_valid"](memory_plan), "bounded memory test plan is accepted")
+assert(not hidv["memory_test_plan_valid"]([536870912, 4, 2, 500]), "oversized memory test plan is rejected")
+assert(hidv["memory_test_decision"](memory_plan, true, true, true, diagnostic_grants, "diagnostics") ==
+       "native-pre-rootfs-test-backend-required", "memory testing requires reservation, operator consent and pre-rootfs timing")
+assert(hidv["memory_test_decision"](memory_plan, true, false, true, diagnostic_grants, "diagnostics") ==
+       "deny-explicit-confirmation-required", "memory diagnostics cannot start without confirmation")
+assert(hidv["memory_test_decision"](memory_plan, true, true, false, diagnostic_grants, "diagnostics") ==
+       "deny-rootfs-already-mounted", "memory stress is blocked after root filesystem mount")
+
+make driver_manifest := [
+    "nvme-reference", 1, 1, 1, 2, "x86_64", "pci", 65536,
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ed25519", ["storage.nvme"]
+]
+make driver_target := ["x86_64", 2, 1, "pci"]
+make driver_grants := [
+    ["package-manager", "driver.packages", "install"],
+    ["package-manager", "storage.nvme", "bind"]
+]
+assert(udrv["manifest_valid"](driver_manifest), ".udrv manifest contract is valid")
+assert(udrv["install_decision"](driver_manifest, driver_target, driver_grants, "package-manager", [true, true, true]) ==
+       "stage-via-native-signed-transaction-manager", "verified compatible driver is staged only through native transaction manager")
+assert(udrv["install_decision"](driver_manifest, ["aarch64", 2, 1, "pci"], driver_grants, "package-manager", [true, true, true]) ==
+       "deny-target-incompatible", "wrong architecture is rejected")
+assert(udrv["install_decision"](driver_manifest, driver_target, driver_grants, "package-manager", [true, false, true]) ==
+       "deny-untrusted-or-unverified-package", "unverified payload digest is rejected")
+assert(udrv["remediation_decision"](true, true, true, true) ==
+       "propose-signed-package-for-operator-approval", "CRI remediation proposes but does not auto-install")
+assert(udrv["remediation_decision"](true, true, true, false) ==
+       "untrusted-candidate-rejected", "untrusted driver candidates are rejected")
+
+make over_budget := ["render-worker", 80, 1000, "ready", 100, 250, 20]
+make normal_budget := ["system-worker", 79, 1200, "ready", 100, 50, 20]
+assert(zanosa["task_valid"](over_budget), "ZPS task descriptor validates")
+assert(zanosa["budget_penalty"](over_budget) == 2, "overrun produces a deterministic priority penalty")
+assert(zanosa["scheduled_record"](over_budget) == ["render-worker", 78, 1000, "ready"], "penalty is reflected in scheduler priority")
+assert(zanosa["pick_next"]([over_budget, normal_budget]) == "system-worker", "scheduler selects the task with higher effective priority")
+assert(zanosa["pick_next"](["not-a-task"]) == "", "invalid task batches fail closed")
+
+make neural_pact := [
+    "npu-service", "npu0",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    true, true, true, 1048576, 5000
+]
+make neural_grants := [["npu-service", "npu0", "npu.execute"]]
+assert(nss["pact_valid"](neural_pact), "bounded signed NPU pact validates")
+assert(nss["admission_decision"](neural_pact, neural_grants) ==
+       "admit-bounded-npu-session-policy-only", "NPU request requires verified pact and explicit capability")
+assert(nss["admission_decision"](neural_pact, []) == "deny-npu-capability", "NPU access without grant is denied")
+assert(nss["admission_decision"]([
+    "npu-service", "npu0",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    false, true, true, 1048576, 5000
+], neural_grants) == "deny-unsigned-npu-pact", "unsigned NPU pact is denied")
+
+make history_records := [
+    [1, 0, "system", "initial", "sha256:one"],
+    [2, 1, "system", "update", "sha256:two"]
+]
+make journal_entries := [
+    [1, "snapshot", "sha256:one", "committed"],
+    [2, "snapshot", "sha256:two", "committed"]
+]
+assert(temporal_fs["snapshot_record_valid"]([3, 2, "system", "checkpoint", "sha256:three"]), "snapshot record validates")
+assert(temporal_fs["snapshot_plan"](history_records, 3, 2, "system", "sha256:three")[0] ==
+       "snapshot-plan-ready-native-persistence-required", "snapshot append creates a persistence plan")
+assert(temporal_fs["snapshot_plan"](history_records, 2, 1, "system", "sha256:duplicate")[0] ==
+       "duplicate", "duplicate snapshot revision identifiers are rejected")
+assert(temporal_fs["commit_policy"]([3, "snapshot", "sha256:three", "prepared"], false, false) ==
+       "retry-payload-flush", "snapshot commit waits for payload durability")
+assert(temporal_fs["restore_decision"](history_records, journal_entries, 1)[0] ==
+       "restore-through-native-vfs-transaction", "restore resolves a committed history target")
+assert(temporal_fs["restore_decision"](history_records, journal_entries, 99)[0] ==
+       "deny-unknown-revision", "unknown restore target is rejected")
+assert(temporal_fs["restore_decision"](history_records, [[1, "snapshot", "sha256:one", "prepared"]], 1)[0] ==
+       "deny-no-committed-journal-state", "uncommitted journal state cannot be restored")
+
+emit "DAK_SOVEREIGN_FABRIC_V1:PASS"

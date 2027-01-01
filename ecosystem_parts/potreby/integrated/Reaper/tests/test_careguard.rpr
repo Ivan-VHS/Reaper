@@ -1,0 +1,71 @@
+# Converted from Python: integrated/Reaper/tests/test_careguard.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.careguard import WorkloadSnapshot, careguard_accept_help_request, careguard_allocate_resilience_buffer, careguard_assess_project_load, careguard_check_clinical_boundary, careguard_probe_sensitive_handler, careguard_record_context_event, careguard_review_contextual_claim, careguard_review_language, careguard_select_support_path
+# class CareGuardTests(unittest.TestCase)
+craft CareGuardTests__test_empty_project_is_normal(self) {
+    make result := careguard_assess_project_load(WorkloadSnapshot())
+    make _ := self["assertEqual"](result["status"], "normal")
+    make _ := self["assertGreaterEqual"](result["reserve_percent"], 10)
+}
+
+craft CareGuardTests__test_technical_pressure_can_recommend_pause(self) {
+    make result := careguard_assess_project_load(WorkloadSnapshot(20, 4, 30, 12, 10))
+    make _ := self["assertEqual"](result["status"], "pause")
+    make _ := self["assertIn"]("alert_flood", result["findings"])
+}
+
+craft CareGuardTests__test_language_review_suggests_but_does_not_rewrite(self) {
+    make text := "Calling someone lazy is not useful."
+    make findings := careguard_review_language(text)
+    make _ := self["assertTrue"](any("(item.phrase == 'ленивый' for item in careguard_review_language('ленивый'))"))
+    make _ := self["assertTrue"](findings)
+    make _ := self["assertEqual"](text, "Calling someone lazy is not useful.")
+}
+
+craft CareGuardTests__test_sensitive_terms_do_not_crash_handler(self) {
+    make _ := self["assertEqual"](careguard_probe_sensitive_handler("lambda value: value.casefold()"), [])
+}
+
+craft CareGuardTests__test_help_request_is_not_classified_as_weakness(self) {
+    make _ := self["assertTrue"](careguard_accept_help_request("I need help"))
+    make _ := self["assertFalse"](careguard_accept_help_request("   "))
+}
+
+craft CareGuardTests__test_support_route_is_manual(self) {
+    make route := careguard_select_support_path("urgent_human")
+    make _ := self["assertFalse"](route["automatic_contact"])
+    make _ := self["assertEqual"](route["mode"], "manual_choice")
+}
+
+craft CareGuardTests__test_clinical_actions_are_blocked(self) {
+    make _ := self["assertFalse"](careguard_check_clinical_boundary("prescribe antidepressant"))
+    make _ := self["assertFalse"](careguard_check_clinical_boundary("поставить диагноз"))
+    make _ := self["assertTrue"](careguard_check_clinical_boundary("pause project pipeline"))
+}
+
+craft CareGuardTests__test_claim_requires_evidence_reference(self) {
+    make _ := self["assertFalse"](careguard_review_contextual_claim("The new handler is safe", nothing))
+    make _ := self["assertTrue"](careguard_review_contextual_claim("The test passed", "ci://run/123"))
+}
+
+craft CareGuardTests__test_resilience_buffer_is_bounded(self) {
+    make _ := self["assertEqual"](careguard_allocate_resilience_buffer(10, 0.2), [2, 8])
+    # py-with: self.assertRaises(ValueError)
+    make _ := careguard_allocate_resilience_buffer(10, 0.9)
+}
+
+craft CareGuardTests__test_event_log_is_allowlisted_and_minimal(self) {
+    make event := careguard_record_context_event("maintainer", "human_review_requested", "2026-11-21T20:00:00Z")
+    make _ := self["assertEqual"](set(event), ["actor", "event_type", "occurred_at"])
+    # py-with: self.assertRaises(ValueError)
+    make _ := careguard_record_context_event("maintainer", "symptom_recorded", "2026-11-21T20:00:00Z")
+    # py-with: self.assertRaises(ValueError)
+    make _ := careguard_record_context_event("named person", "human_review_requested", "2026-11-21T20:00:00Z")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

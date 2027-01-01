@@ -1,0 +1,64 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_metric_analysis.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.metric_analysis import analyze_device_profiles, aggregate_device_profiles, compare_profile_matrix, combine_uncorrelated_variances, parseval_energy, summarize_repeated_measurements
+# class DeviceMetricAnalysisTests(unittest.TestCase)
+craft DeviceMetricAnalysisTests__test_compares_normalized_profiles(self) {
+    make result := analyze_device_profiles({"cpu": 0.8, "memory": 0.7, "thermal": 0.6}, {"cpu": 0.9, "memory": 0.6, "thermal": 0.8}, {"memory": 2.0})
+    make _ := self["assertEqual"](result["schema"], "oplage.device-metric-comparison.v1")
+    make _ := self["assertAlmostEqual"](result["euclidean_distance"], (((0.01 + 0.01) + 0.04) ** 0.5))
+    make _ := self["assertAlmostEqual"](result["quadratic_form"], 0.07)
+    make _ := self["assertAlmostEqual"](result["weighted_distance"], (0.07 ** 0.5))
+    make _ := self["assertEqual"](result["dimension_count"], 3)
+    make _ := self["assertEqual"](set(result["components"]), ["cpu", "memory", "thermal"])
+}
+
+craft DeviceMetricAnalysisTests__test_orthogonality_is_scale_independent(self) {
+    make result := analyze_device_profiles({"axis_a": 1.0, "axis_b": 0.0}, {"axis_a": 0.0, "axis_b": 1.0})
+    make _ := self["assertEqual"](result["cosine_similarity"], 0.0)
+    make _ := self["assertTrue"](result["orthogonal"])
+}
+
+craft DeviceMetricAnalysisTests__test_repeated_measurements_and_variance_composition(self) {
+    make summary := summarize_repeated_measurements([10.0, 12.0, 14.0])
+    make _ := self["assertEqual"](summary["count"], 3)
+    make _ := self["assertEqual"](summary["mean"], 12.0)
+    make _ := self["assertEqual"](summary["sample_variance"], 4.0)
+    make _ := self["assertEqual"](combine_uncorrelated_variances([4.0, 9.0, 3.0]), 16.0)
+}
+
+craft DeviceMetricAnalysisTests__test_parseval_energy(self) {
+    make _ := self["assertEqual"](parseval_energy([1.0, 2.0, 2.0]), 9.0)
+}
+
+craft DeviceMetricAnalysisTests__test_batch_profile_aggregation(self) {
+    make result := aggregate_device_profiles([{"cpu": 0.8, "memory": 0.6}, {"cpu": 0.6, "memory": 0.8}])
+    make _ := self["assertEqual"](result["schema"], "oplage.device-metric-aggregate.v1")
+    make _ := self["assertEqual"](result["record_count"], 2)
+    make _ := self["assertAlmostEqual"](result["metrics"]["cpu"]["mean"], 0.7)
+    make _ := self["assertAlmostEqual"](result["metrics"]["cpu"]["product"], 0.48)
+    make _ := self["assertAlmostEqual"](result["metrics"]["memory"]["sample_variance"], 0.02)
+}
+
+craft DeviceMetricAnalysisTests__test_cartesian_profile_comparison_matrix(self) {
+    make result := compare_profile_matrix([{"cpu": 0.8}, {"cpu": 0.5}], [{"cpu": 0.7}, {"cpu": 0.9}])
+    make _ := self["assertEqual"](result["pair_count"], 4)
+    make _ := self["assertEqual"]("[(item['reference_index'], item['candidate_index']) for item in result['comparisons']]", [[0, 0], [0, 1], [1, 0], [1, 1]])
+}
+
+craft DeviceMetricAnalysisTests__test_rejects_mismatched_dimensions_and_bad_values(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'dimensions differ')
+    make _ := analyze_device_profiles({"cpu": 0.5}, {"gpu": 0.5})
+    # py-with: self.assertRaisesRegex(ValueError, 'normalized')
+    make _ := analyze_device_profiles({"cpu": 2.0}, {"cpu": 0.5})
+    # py-with: self.assertRaisesRegex(ValueError, 'negative')
+    make _ := analyze_device_profiles({"cpu": 0.5}, {"cpu": 0.6}, {"cpu": (-1.0)})
+    # py-with: self.assertRaisesRegex(ValueError, 'negative')
+    make _ := combine_uncorrelated_variances([1.0, (-0.1)])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

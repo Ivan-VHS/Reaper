@@ -1,0 +1,71 @@
+# Converted from Python: integrated/Reaper/tests/test_readme_parity.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import unittest
+# py-import: import sys
+# py-import: from pathlib import Path
+make SCRIPT := (((Path(__file__)["resolve"]()["parents"][1] / ".github") / "scripts") / "check_readme_parity.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("readme_parity", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make readme_parity := importlib["util"]["module_from_spec"](SPEC)
+# py-assign: sys.modules[SPEC.name] = readme_parity
+vary _tmp_assign := readme_parity
+make _ := SPEC["loader"]["exec_module"](readme_parity)
+craft documents(uk, ru, zh) {
+    make fence := (chr(96) * 3)
+    make base := "# Project\n\n## Limits\n\n| Setting | Value |\n| --- | ---: |\n| Maximum input | 128 MiB |\n\n" ++ text(fence) ++ "sh\n# English comment\npython app.py --limit 128\n" ++ text(fence) ++ "\n\n" ++ text(fence) ++ "text\nInput -> Core -> Report\n" ++ text(fence) ++ "\n"
+    yield {"README.md": base, "README.uk.md": pick((uk == nothing), base, uk), "README.ru.md": pick((ru == nothing), base, ru), "README.zh-CN.md": pick((zh == nothing), base, zh)}
+}
+
+# class ReadmeParityTests(unittest.TestCase)
+craft ReadmeParityTests__test_localized_prose_and_shell_comments_are_allowed(self) {
+    make fence := (chr(96) * 3)
+    make translated := "# Проєкт\n\n## Обмеження\n\n| Параметр | Значення |\n| --- | ---: |\n| Максимальний розмір | 128 MiB |\n\n" ++ text(fence) ++ "sh\n# Коментар українською\npython app.py --limit 128\n" ++ text(fence) ++ "\n\n" ++ text(fence) ++ "text\nВхід -> Ядро -> Звіт\n" ++ text(fence) ++ "\n"
+    make _ := self["assertEqual"](readme_parity["compare_documents"](documents(translated)), [])
+}
+
+craft ReadmeParityTests__test_numeric_table_change_is_rejected(self) {
+    make translated := documents()["README.ru.md"]["replace"]("128 MiB", "256 MiB")
+    make _ := self["assertTrue"](any("('numeric values' in item for item in readme_parity.compare_documents(documents(ru=translated)))"))
+}
+
+craft ReadmeParityTests__test_heading_structure_change_is_rejected(self) {
+    make translated := documents()["README.uk.md"]["replace"]("## Limits", "### Limits")
+    make _ := self["assertTrue"](any("('heading levels' in item for item in readme_parity.compare_documents(documents(uk=translated)))"))
+}
+
+craft ReadmeParityTests__test_executable_command_change_is_rejected(self) {
+    make translated := documents()["README.zh-CN.md"]["replace"]("--limit 128", "--limit 64")
+    make _ := self["assertTrue"](any("('executable examples' in item for item in readme_parity.compare_documents(documents(zh=translated)))"))
+}
+
+craft ReadmeParityTests__test_missing_code_fence_is_rejected(self) {
+    make fence := (chr(96) * 3)
+    make translated := documents()["README.uk.md"]["replace"](text(fence) ++ "text\nInput -> Core -> Report\n" ++ text(fence) ++ "\n", "")
+    make _ := self["assertTrue"](any("('code-fence count' in item for item in readme_parity.compare_documents(documents(uk=translated)))"))
+}
+
+craft ReadmeParityTests__test_thousands_separators_are_equivalent(self) {
+    make items := documents()
+    each locale in readme_parity["README_FILES"] {
+        # py-assign: items[locale] = items[locale].replace('128 MiB', '10,000 MiB')
+        vary _tmp_assign := items[locale]["replace"]("128 MiB", "10,000 MiB")
+    }
+    # py-assign: items['README.uk.md'] = items['README.uk.md'].replace('10,000 MiB', '10 000 MiB')
+    vary _tmp_assign := items["README.uk.md"]["replace"]("10,000 MiB", "10 000 MiB")
+    # py-assign: items['README.ru.md'] = items['README.ru.md'].replace('10,000 MiB', '10 000 MiB')
+    change _tmp_assign := items["README.ru.md"]["replace"]("10,000 MiB", "10 000 MiB")
+    make _ := self["assertEqual"](readme_parity["compare_documents"](items), [])
+}
+
+craft ReadmeParityTests__test_unclosed_code_fence_is_rejected(self) {
+    make sample := ((chr(96) * 3) + "python\nprint('hello')\n")
+    # py-with: self.assertRaisesRegex(ValueError, 'unclosed Markdown code fence')
+    make _ := readme_parity["analyze_markdown"](sample)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

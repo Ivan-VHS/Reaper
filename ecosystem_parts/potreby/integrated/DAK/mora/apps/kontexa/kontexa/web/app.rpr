@@ -1,0 +1,70 @@
+# Converted from JavaScript: integrated/DAK/mora/apps/kontexa/kontexa/web/app.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  make _ := (id) => document.getElementById(id)
+  make state := {jobId:nothing, jobTimer:nothing, report:nothing, analysis:nothing, glossary:[], history:[], alternatives:{}, sourceLang:'Auto-detect', targetLang:'Ukrainian', style:'Faithful, clear, professional', domain:'General', lastSaved:0, currentView:'translate'}
+  make storeKey := 'kontexa.workspace.v1'
+  make mapping := {'Автоопределение':'Auto-detect','Английский':'English','Русский':'Russian','Украинский':'Ukrainian','Немецкий':'German','Французский':'French','Испанский':'Spanish','Китайский (упрощённый)':'Chinese (Simplified)','Японский':'Japanese','Польский':'Polish','Итальянский':'Italian','Португальский':'Portuguese','Арабский':'Arabic','Болгарский':'Bulgarian','Венгерский':'Hungarian','Вьетнамский':'Vietnamese','Греческий':'Greek','Датский':'Danish','Иврит':'Hebrew','Индонезийский':'Indonesian','Корейский':'Korean','Нидерландский':'Dutch','Норвежский':'Norwegian','Румынский':'Romanian','Сербский':'Serbian','Словацкий':'Slovak','Тайский':'Thai','Турецкий':'Turkish','Финский':'Finnish','Чешский':'Czech','Шведский':'Swedish','Точный, профессиональный':'Faithful, clear, professional','Строгий технический':'Strict technical','Юридический, нормативный':'Legal and normative','Академический':'Academic','Деловой, нейтральный':'Business neutral','Естественный, литературный':'Natural literary','Дружелюбный продуктовый':'Friendly product copy','Общий':'General','Разработка ПО':'Software engineering','Право и договоры':'Law and contracts','Инженерия':'Engineering','Наука':'Science','Медицина':'Medicine','Маркетинг':'Marketing','Финансы':'Finance'}
+  make source := $('source-text'); const target = $('target-text')
+  make charCount := (text) => Array.from(text).length
+  make wordCount := (text) => (text.match(/[\p{L}\p{N}_'-]+/gu) || []).length
+  make escapeHtml := (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  make formatNumber := n => new Intl.NumberFormat('ru-RU').format(n)
+  make toast := (message) => { const node=$('toast'); node.textContent=message; node.classList.add('visible'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>node.classList.remove('visible'),2600); }
+  craft api(path, options) {
+    make response := await fetch(path,{headers:{'Content-Type':'application/json'},...options})
+    vary data := {}; try{data=await response.json()}catch{}
+    # js: if(!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    yield data
+  }
+  craft saveWorkspace() {
+    make data := {name:$('document-name').value,source:source.value,target:target.value,sourceLanguage:$('source-language').value,targetLanguage:$('target-language').value,style:$('translation-style').selectedIndex,domain:$('translation-domain').selectedIndex,glossary:state.glossary}
+    # js: try{localStorage.setItem(storeKey,JSON.stringify(data));$('saved-indicator').textContent='● сохранено локально';state.lastSaved=Date.now()}catch{$('saved-indicator').textContent='● память недоступна'}
+  }
+  craft restoreLanguage(select, value) {
+  craft loadWorkspace() {
+  craft updateCounters() {
+  craft setView(name) {
+  craft glossaryRow(item, index) {
+  craft renderGlossary() {
+  craft readGlossaryRows() {
+  craft renderInsights(a) {
+  craft renderReport(r) {
+  craft saveHistory() {
+  craft renderHistory() {
+  craft download(name, text, mime) {
+  craft addCandidates() {
+  craft analyze() {
+  craft setTranslating(active) {
+  craft startTranslation() {
+  craft pollJob() {
+  craft cancelTranslation() {
+  craft updateTargetStats() {
+  craft loadSettings() {
+  craft openSettings() {
+  craft saveSettings() {
+  craft testProvider() {
+  craft clearProviderKey() {
+  craft exportReport() {
+  # js: document.querySelectorAll('.nav-item').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.view==='history')renderHistory();setView(button.dataset.view)}));
+  # js: source.addEventListener('input',()=>{updateCounters();clearTimeout(source.timer);source.timer=setTimeout(saveWorkspace,400)});target.addEventListener('input',()=>{updateTargetStats();saveWorkspace()});$('document-name').addEventListener('input',saveWorkspace);
+  # js: $('translate-button').addEventListener('click',startTranslation);$('cancel-translation').addEventListener('click',cancelTranslation);$('analyze-button').addEventListener('click',analyze);$('swap-languages').addEventListener('click',()=>{const a=$('source-language'),b=$('target-language');if(a.selectedIndex===0){toast('Сначала выберите исходный язык');return}[a.selectedIndex,b.selectedIndex]=[b.selectedIndex,a.selectedIndex]});
+  # js: $('clear-source').addEventListener('click',()=>{if(source.value&&!confirm('Очистить исходный документ?'))return;source.value='';target.value='';state.report=null;updateCounters();updateTargetStats();saveWorkspace()});$('new-document').addEventListener('click',()=>{if((source.value||target.value)&&!confirm('Создать новый документ?'))return;source.value='';target.value='';$('document-name').value='Untitled document';state.report=null;state.analysis=null;state.glossary=[];renderGlossary();updateCounters();updateTargetStats();saveWorkspace();setView('translate')});
+  craft importDocumentFile(file) {
+  # js: $('file-import').addEventListener('change',async e=>{try{await importDocumentFile(e.target.files?.[0])}catch(err){toast(err.message)}e.target.value=''});
+  make sourcePanel := source.closest('.editor-panel')
+  # js: ['dragenter','dragover'].forEach(name=>sourcePanel.addEventListener(name,e=>{e.preventDefault();sourcePanel.classList.add('drag-active')}));
+  # js: ['dragleave','dragend'].forEach(name=>sourcePanel.addEventListener(name,e=>{if(!sourcePanel.contains(e.relatedTarget))sourcePanel.classList.remove('drag-active')}));
+  # js: sourcePanel.addEventListener('drop',async e=>{e.preventDefault();sourcePanel.classList.remove('drag-active');const file=e.dataTransfer?.files?.[0];try{if(file){await importDocumentFile(file);return}const dropped=e.dataTransfer?.getData('text/plain')||'';if(!dropped)return;if(charCount(dropped)>60000)throw new Error('Перетащенный текст превышает лимит 60 000 символов');source.value=dropped;updateCounters();saveWorkspace();toast('Текст добавлен из перетаскивания')}catch(error){toast(error.message)}});
+  craft activateCustomLanguage(select) {
+  # js: $('source-language').addEventListener('change',e=>activateCustomLanguage(e.target));$('target-language').addEventListener('change',e=>activateCustomLanguage(e.target));
+  # js: $('export-source').addEventListener('click',()=>download(($('document-name').value||'document')+'-source.md',source.value));$('export-output').addEventListener('click',()=>{if(!target.value)return toast('Перевод пока пуст');download(($('document-name').value||'document')+'-translation.md',target.value)});$('copy-output').addEventListener('click',async()=>{if(!target.value)return toast('Перевод пока пуст');try{await navigator.clipboard.writeText(target.value);toast('Перевод скопирован')}catch{toast('Браузер заблокировал доступ к буферу обмена')}});
+  # js: $('add-term').addEventListener('click',()=>{state.glossary.push({source:'',target:'',mode:'hard_lock'});renderGlossary()});$('glossary-rows').addEventListener('input',readGlossaryRows);$('glossary-rows').addEventListener('change',()=>{readGlossaryRows();saveWorkspace()});$('glossary-rows').addEventListener('click',e=>{const button=e.target.closest('.remove-term');if(!button)return;const row=button.closest('.term-row');readGlossaryRows();state.glossary.splice(Number(row.dataset.index),1);renderGlossary();saveWorkspace()});document.addEventListener('click',e=>{if(e.target.id==='import-candidates')addCandidates()});
+  # js: $('report-content').addEventListener('click',async e=>{const button=e.target.closest('[data-ambiguity]');if(button){const index=Number(button.dataset.ambiguity);const item=state.report?.ambiguities?.[index];const targetBox=$(`ambiguity-options-${index}`);if(!item||!targetBox)return;button.disabled=true;button.textContent='Подбираем варианты…';try{const pos=source.value.indexOf(item.snippet||'');const context=pos>=0?source.value.slice(Math.max(0,pos-500),Math.min(source.value.length,pos+1300)):item.snippet;const result=await api('/api/alternatives',{method:'POST',body:JSON.stringify({term:item.term,snippet:item.snippet,context,source_lang:state.sourceLang,target_lang:state.targetLang,style:state.style,domain:state.domain})});const options=result.alternatives||[];options.forEach((option,j)=>{state.alternatives[`${index}:${j}`]=option.text});targetBox.innerHTML=options.map((option,j)=>`<div class="alternative-option"><div class="alternative-number">OPTION 0${j+1}</div><strong>${escapeHtml(option.text)}</strong><p>${escapeHtml(option.nuance)}</p><small>${escapeHtml(option.when_to_use)}</small><button class="subtle-button" data-copy-alt="${index}:${j}">Копировать вариант</button></div>`).join('');button.textContent='Варианты готовы'}catch(error){targetBox.textContent=error.message;button.textContent='Повторить запрос'}finally{button.disabled=false}}const copy=e.target.closest('[data-copy-alt]');if(copy){const value=state.alternatives[copy.dataset.copyAlt];if(value){try{await navigator.clipboard.writeText(value);toast('Вариант скопирован')}catch{toast('Браузер заблокировал буфер обмена')}}}});
+  # js: $('download-report').addEventListener('click',exportReport);$('clear-history').addEventListener('click',()=>{if(!confirm('Очистить историю документов?'))return;state.history=[];localStorage.removeItem('kontexa.history.v1');renderHistory()});$('history-content').addEventListener('click',e=>{const button=e.target.closest('[data-history]');if(!button)return;const h=state.history[Number(button.dataset.history)];if(!h)return;$('document-name').value=h.name;source.value=h.source||'';target.value=h.target||'';state.report=h.report||null;updateCounters();updateTargetStats();saveWorkspace();setView('translate')});
+  # js: $('clear-key').addEventListener('click',clearProviderKey);$('settings-open').addEventListener('click',openSettings);$('footer-settings').addEventListener('click',e=>{e.preventDefault();openSettings()});$('settings-close').addEventListener('click',()=>$('settings-modal').classList.add('hidden'));$('save-settings').addEventListener('click',saveSettings);$('test-provider').addEventListener('click',testProvider);$('clear-cache').addEventListener('click',async()=>{try{const r=await api('/api/cache/clear',{method:'POST',body:'{}'});toast(r.cleared?'Локальный кэш очищен':'Не удалось очистить кэш')}catch(e){toast(e.message)}});$('settings-modal').addEventListener('click',e=>{if(e.target.id==='settings-modal')$('settings-modal').classList.add('hidden')});$('help-button').addEventListener('click',()=>toast('Сначала добавьте документ, выполните анализ и настройте API-провайдер.'));
+  # js: document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();startTranslation()}if(e.key==='Escape')$('settings-modal').classList.add('hidden')});
+  # js: loadWorkspace();renderHistory();api('/api/health').then(()=>loadSettings()).catch(()=>{$('provider-status').textContent='Сервис недоступен'});updateTargetStats();
+# js: })();
+}}}}}}}}}}}}}}}}}}}}}}}}}}}

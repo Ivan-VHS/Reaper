@@ -1,0 +1,216 @@
+# Converted from Python: integrated/Reaper/reaper/apps/workspace_apply.py
+# Target language: Reaper (.rpr)
+
+# Explicit, create-only materialization of Application Forge scaffold artifacts.
+#
+# This app performs bounded file writes only after a caller supplies a
+# plan-bound approval record. It does not execute build tools, scripts, tests,
+# installers, network requests or arbitrary commands.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import os
+# py-import: import re
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+# py-import: from .common import ApplicationInputError, require_object, require_text
+make _MAX_FILES := 64
+make _MAX_FILE_BYTES := ((2 * 1024) * 1024)
+make _MAX_TOTAL_BYTES := ((16 * 1024) * 1024)
+make _PLAN_ID := re["compile"]("^[0-9a-f]{24}$")
+craft _timestamp(value) {
+    make raw := require_text(value, "approval.approved_at_utc")
+    # py-try
+    make parsed := datetime["fromisoformat"](pick(raw["endswith"]("Z"), (raw[slice_range(0, (-1))] + "+00:00"), raw))
+    # py-except ValueError
+    # py-stmt: raise ApplicationInputError('approval.approved_at_utc must be ISO-8601') from error
+    if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+        # py-stmt: raise ApplicationInputError('approval.approved_at_utc must include a timezone')
+    }
+    yield parsed["astimezone"](timezone["utc"])["isoformat"]()["replace"]("+00:00", "Z")
+}
+
+craft _safe_path(value) {
+    make raw := require_text(value, "artifact.path", false)
+    if ((len(raw) > 240) or ("\\" in raw) or raw["startswith"]("/")) {
+        # py-stmt: raise ApplicationInputError('artifact.path must be a bounded relative POSIX path')
+    }
+    make path := PurePosixPath(raw)
+    if ((not path["parts"]) or any("(part in {'', '.', '..'} for part in path.parts)")) {
+        # py-stmt: raise ApplicationInputError('artifact.path contains an unsafe path segment')
+    }
+    if (path["parts"][0]["lower"]() in [".git", ".hg", ".svn"]) {
+        # py-stmt: raise ApplicationInputError('repository metadata paths are never writable')
+    }
+    yield path["as_posix"]()
+}
+
+craft _validate_parent_chain(root, parent) {
+    # py-try
+    make relative := parent["relative_to"](root)
+    # py-except ValueError
+    # py-stmt: raise ApplicationInputError('artifact parent escapes the approved workspace') from error
+    vary current := root
+    each part in relative["parts"] {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            # py-stmt: raise ApplicationInputError(f'workspace path contains a symbolic link: {current.name}')
+        }
+        if (current["exists"]() and (not current["is_dir"]())) {
+            # py-stmt: raise ApplicationInputError(f'workspace path component is not a directory: {current.name}')
+        }
+        if current["exists"]() {
+            make resolved := current["resolve"](true)
+            if (not (root in [resolved, resolved["parents"]])) {
+                # py-stmt: raise ApplicationInputError('workspace path resolves outside the approved root')
+            }
+        }
+    }
+}
+
+craft run(payload) {
+    # Apply verified scaffold files to an existing workspace using create-only writes.
+    make data := require_object(payload)
+    if (set(data) != ["workspace_root", "scaffold", "approval"]) {
+        # py-stmt: raise ApplicationInputError('workspace_apply requires exactly workspace_root, scaffold and approval')
+    }
+    make raw_root := Path(require_text(data["workspace_root"], "workspace_root"))["expanduser"]()
+    if raw_root["is_symlink"]() {
+        # py-stmt: raise ApplicationInputError('workspace_root must not be a symbolic link')
+    }
+    # py-try
+    make root := raw_root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ApplicationInputError(f'workspace_root cannot be resolved: {error}') from error
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ApplicationInputError('workspace_root must be an existing directory')
+    }
+    make scaffold := require_object(data["scaffold"], "scaffold")
+    if (scaffold["get"]("schema") != "reaper.application-forge.scaffold.v1") {
+        # py-stmt: raise ApplicationInputError('unsupported scaffold schema')
+    }
+    make project_id := require_text(scaffold["get"]("project_id"), "scaffold.project_id")
+    make plan := require_object(scaffold["get"]("plan"), "scaffold.plan")
+    make plan_id := require_text(plan["get"]("plan_id"), "scaffold.plan.plan_id")
+    if (not _PLAN_ID["fullmatch"](plan_id)) {
+        # py-stmt: raise ApplicationInputError('scaffold.plan.plan_id is malformed')
+    }
+    make files := scaffold["get"]("files")
+    if ((not isinstance(files, list)) or (not ((1 <= len(files)) and (len(files) <= _MAX_FILES)))) {
+        # py-stmt: raise ApplicationInputError(f'scaffold.files must contain 1..{_MAX_FILES} files')
+    }
+    if (scaffold["get"]("write_policy") != "no-write-performed; host must validate paths and require explicit approval") {
+        # py-stmt: raise ApplicationInputError('scaffold write-policy marker is missing or unsupported')
+    }
+    make approval := require_object(data["approval"], "approval")
+    make required_approval := ["approved", "plan_id", "approved_by", "approved_at_utc", "scope", "acknowledged_risks"]
+    if (set(approval) != required_approval) {
+        # py-stmt: raise ApplicationInputError('approval record has missing or unknown fields')
+    }
+    if ((approval["approved"] != true) or (approval["acknowledged_risks"] != true)) {
+        # py-stmt: raise ApplicationInputError('explicit approval and risk acknowledgement are required')
+    }
+    if (approval["scope"] != "create-only") {
+        # py-stmt: raise ApplicationInputError('approval scope must be create-only')
+    }
+    if (approval["plan_id"] != plan_id) {
+        # py-stmt: raise ApplicationInputError('approval plan_id does not match the scaffold plan')
+    }
+    make approved_by := require_text(approval["approved_by"], "approval.approved_by")
+    make approved_at := _timestamp(approval["approved_at_utc"])
+    make normalized := []
+    make seen := set()
+    vary total_bytes := 0
+    each _item in enumerate(files) {
+        make item := require_object(raw, "scaffold.files[" ++ text(index) ++ "]")
+        if (set(item) != ["path", "content", "sha256"]) {
+            # py-stmt: raise ApplicationInputError(f'scaffold.files[{index}] has missing or unknown fields')
+        }
+        make relative := _safe_path(item["path"])
+        if (relative in seen) {
+            # py-stmt: raise ApplicationInputError(f'duplicate scaffold artifact path: {relative}')
+        }
+        make _ := seen["add"](relative)
+        make content := item["content"]
+        if (not isinstance(content, str)) {
+            # py-stmt: raise ApplicationInputError(f'scaffold.files[{index}].content must be text')
+        }
+        make encoded := content["encode"]("utf-8")
+        if (len(encoded) > _MAX_FILE_BYTES) {
+            # py-stmt: raise ApplicationInputError(f'scaffold artifact exceeds {_MAX_FILE_BYTES} bytes: {relative}')
+        }
+        make expected := item["sha256"]
+        vary actual := hashlib["sha256"](encoded)["hexdigest"]()
+        if ((not isinstance(expected, str)) or (not re["fullmatch"]("[0-9a-f]{64}", expected)) or (expected != actual)) {
+            # py-stmt: raise ApplicationInputError(f'scaffold artifact hash mismatch: {relative}')
+        }
+        change total_bytes := (total_bytes + len(encoded))
+        if (total_bytes > _MAX_TOTAL_BYTES) {
+            # py-stmt: raise ApplicationInputError(f'scaffold exceeds {_MAX_TOTAL_BYTES} total bytes')
+        }
+        make _ := normalized["append"]([relative, encoded, actual])
+    }
+    make paths := "[PurePosixPath(item[0]) for item in normalized]"
+    each _item in enumerate(paths) {
+        if (any("(path in other.parents for other in paths[index + 1:])") or any("(path in other.parents for other in paths[:index])")) {
+            # py-stmt: raise ApplicationInputError('scaffold has a file/directory path collision')
+        }
+    }
+    make destinations := []
+    each _item in normalized {
+        make target := root["joinpath"]()
+        make _ := _validate_parent_chain(root, target["parent"])
+        if target["is_symlink"]() {
+            # py-stmt: raise ApplicationInputError(f'refusing symbolic-link destination: {relative}')
+        }
+        if target["exists"]() {
+            # py-stmt: raise ApplicationInputError(f'create-only policy refuses existing path: {relative}')
+        }
+        make _ := destinations["append"]([relative, target, encoded, digest])
+    }
+    make created_files := []
+    make created_dirs := []
+    # py-try
+    each _item in destinations {
+        make missing := []
+        vary parent := target["parent"]
+        while ((parent != root) and (not parent["exists"]())) {
+            make _ := missing["append"](parent)
+            change parent := parent["parent"]
+        }
+        make _ := target["parent"]["mkdir"](true, true, 448)
+        make _ := created_dirs["extend"](reversed(missing))
+        make _ := _validate_parent_chain(root, target["parent"])
+        vary flags := bin_op("BitOr", bin_op("BitOr", os["O_WRONLY"], os["O_CREAT"]), os["O_EXCL"])
+        if hasattr(os, "O_NOFOLLOW") {
+            # py-aug: flags |= os.O_NOFOLLOW
+        }
+        make descriptor := os["open"](target, flags, 384)
+        make _ := created_files["append"](target)
+        # py-try
+        # py-with: os.fdopen(descriptor, 'wb')
+        make _ := output["write"](encoded)
+        make _ := output["flush"]()
+        make _ := os["fsync"](output["fileno"]())
+        # py-except Exception
+        make _ := target["unlink"](true)
+        make _ := created_files["remove"](target)
+        # py-stmt: raise
+        vary actual := hashlib["sha256"](target["read_bytes"]())["hexdigest"]()
+        if (actual != digest) {
+            # py-stmt: raise ApplicationInputError(f'post-write verification failed: {relative}')
+        }
+    }
+    # py-except Exception
+    each path in reversed(created_files) {
+        make _ := path["unlink"](true)
+    }
+    each directory in reversed(created_dirs) {
+        # py-try
+        make _ := directory["rmdir"]()
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise
+    yield {"schema": "reaper.application-forge.workspace-application.v1", "project_id": project_id, "plan_id": plan_id, "created_file_count": len(created_files), "created_total_bytes": total_bytes, "files": "[{'path': relative, 'sha256': digest, 'byte_size': len(encoded)} for relative, _target, encoded, digest in destinations]", "approval": {"mode": "caller-asserted-explicit-approval", "approved_by": approved_by, "approved_at_utc": approved_at, "scope": "create-only", "cryptographic_identity_verified": false}, "execution_policy": {"files_written": true, "existing_files_overwritten": false, "processes_started": false, "tests_executed": false, "network_accessed": false, "arbitrary_commands_executed": false, "rollback_on_write_failure": true}}
+}

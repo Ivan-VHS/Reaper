@@ -1,0 +1,79 @@
+# Reaper-owned admission policy for bounded UDRV package inspection.
+# Budget record: [manifest bytes, declared payload entries, container entries,
+# largest payload file, total declared payload, hash buffer bytes, encrypted].
+# This policy validates limits only; it never parses, extracts, hashes or installs.
+
+craft valid_integer(value) {
+    when kind(value) != "number" {
+        yield false
+    }
+    yield value % 1 == 0
+}
+
+craft udrv_inspection_disposition(budget) {
+    when kind(budget) != "list" or size(budget) != 7 {
+        yield "INVALID_DESCRIPTOR"
+    }
+    when not valid_integer(budget[0]) or not valid_integer(budget[1]) or not valid_integer(budget[2]) or not valid_integer(budget[3]) or not valid_integer(budget[4]) or not valid_integer(budget[5]) {
+        yield "INVALID_INTEGER_FIELD"
+    }
+    when kind(budget[6]) != "boolean" {
+        yield "INVALID_ENCRYPTION_FLAG"
+    }
+    when budget[0] < 1 or budget[0] > 4194304 {
+        yield "MANIFEST_LIMIT_EXCEEDED"
+    }
+    when budget[1] < 1 or budget[1] > 10000 {
+        yield "DECLARED_PAYLOAD_ENTRY_LIMIT_EXCEEDED"
+    }
+    when budget[2] < budget[1] or budget[2] > 10000 {
+        yield "CONTAINER_ENTRY_LIMIT_EXCEEDED"
+    }
+    when budget[3] < 0 or budget[3] > 536870912 {
+        yield "FILE_LIMIT_EXCEEDED"
+    }
+    when budget[4] < budget[3] or budget[4] > 2147483648 {
+        yield "TOTAL_PAYLOAD_LIMIT_EXCEEDED"
+    }
+    when budget[5] != 1048576 {
+        yield "INVALID_HASH_BUFFER_SIZE"
+    }
+    when budget[6] {
+        yield "ENCRYPTED_ENTRY_DENIED"
+    }
+    yield "ALLOW_READ_ONLY_INSPECTION"
+}
+
+craft valid_udrv_budget(budget) {
+    yield udrv_inspection_disposition(budget) == "ALLOW_READ_ONLY_INSPECTION"
+}
+
+make valid_budget := [65536, 128, 129, 1048576, 8388608, 1048576, false]
+make large_manifest := [4194305, 128, 129, 1024, 8192, 1048576, false]
+make too_many_payload_entries := [65536, 10001, 10001, 1024, 8192, 1048576, false]
+make too_many_container_entries := [65536, 128, 10001, 1024, 8192, 1048576, false]
+make oversized_file := [65536, 128, 129, 536870913, 536870913, 1048576, false]
+make oversized_total := [65536, 128, 129, 1024, 2147483649, 1048576, false]
+make total_smaller_than_file := [65536, 128, 129, 4096, 2048, 1048576, false]
+make wrong_buffer := [65536, 128, 129, 1024, 8192, 1048575, false]
+make encrypted_entry := [65536, 128, 129, 1024, 8192, 1048576, true]
+make fractional_count := [65536, 1.5, 2, 1024, 8192, 1048576, false]
+make invalid_type := [65536, 128, 129, "1024", 8192, 1048576, false]
+make malformed_container := "not-a-budget"
+
+assert(valid_udrv_budget(valid_budget), "bounded UDRV budget should be admitted")
+assert(udrv_inspection_disposition(valid_budget) == "ALLOW_READ_ONLY_INSPECTION", "valid package should be read-only admitted")
+assert(not valid_udrv_budget(large_manifest), "oversized manifest must be rejected")
+assert(udrv_inspection_disposition(large_manifest) == "MANIFEST_LIMIT_EXCEEDED", "manifest failure reason must be stable")
+assert(udrv_inspection_disposition(too_many_payload_entries) == "DECLARED_PAYLOAD_ENTRY_LIMIT_EXCEEDED", "declared payload count limit must be enforced")
+assert(udrv_inspection_disposition(too_many_container_entries) == "CONTAINER_ENTRY_LIMIT_EXCEEDED", "physical container entry limit must be enforced")
+assert(udrv_inspection_disposition(oversized_file) == "FILE_LIMIT_EXCEEDED", "per-file limit must be enforced")
+assert(udrv_inspection_disposition(oversized_total) == "TOTAL_PAYLOAD_LIMIT_EXCEEDED", "aggregate limit must be enforced")
+assert(udrv_inspection_disposition(total_smaller_than_file) == "TOTAL_PAYLOAD_LIMIT_EXCEEDED", "aggregate size cannot be smaller than largest file")
+assert(udrv_inspection_disposition(wrong_buffer) == "INVALID_HASH_BUFFER_SIZE", "hash buffer must match the documented bound")
+assert(udrv_inspection_disposition(encrypted_entry) == "ENCRYPTED_ENTRY_DENIED", "encrypted ZIP entries must be denied")
+assert(udrv_inspection_disposition(fractional_count) == "INVALID_INTEGER_FIELD", "fractional entry counts must be rejected")
+assert(udrv_inspection_disposition(invalid_type) == "INVALID_INTEGER_FIELD", "numeric field types must be checked")
+assert(udrv_inspection_disposition(malformed_container) == "INVALID_DESCRIPTOR", "descriptor container type must be checked")
+
+emit "OPLAGUE_REAPER_UDRV_POLICY:PASS"

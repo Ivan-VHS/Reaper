@@ -1,0 +1,130 @@
+# Converted from Python: tests/test_music_style_catalog.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from tools.validate_music_style_catalog import CATALOG_PATH, validate_catalog
+# class MusicStyleCatalogTests(unittest.TestCase)
+# @classmethod
+craft MusicStyleCatalogTests__setUpClass(cls) {
+    # py-assign: cls.catalog = json.loads(CATALOG_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+}
+
+craft MusicStyleCatalogTests__test_catalog_has_a_three_column_hierarchy(self) {
+    # py-assign: errors, metrics = validate_catalog(self.catalog)
+    vary _tmp_assign := validate_catalog(self["catalog"])
+    make errors := _tmp_assign[0]
+    make metrics := _tmp_assign[1]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](metrics["families"], 16)
+    make _ := self["assertGreaterEqual"](metrics["genres"], 60)
+    make _ := self["assertEqual"](metrics["source_labels"], 757)
+    make _ := self["assertEqual"](metrics["native_profiles"], 14)
+    make _ := self["assertEqual"](metrics["browser_rows"], 2493)
+}
+
+craft MusicStyleCatalogTests__test_musicbrainz_snapshot_contains_all_source_genres(self) {
+    # py-assign: errors, metrics = validate_catalog(self.catalog)
+    vary _tmp_assign := validate_catalog(self["catalog"])
+    make errors := _tmp_assign[0]
+    make metrics := _tmp_assign[1]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](metrics["musicbrainz_genres"], 2233)
+    make genres := self["catalog"]["musicbrainz_genres"]
+    make _ := self["assertEqual"](len("{item['id'] for item in genres}"), 2233)
+    make _ := self["assertEqual"](len("{item['name'].casefold() for item in genres}"), 2233)
+    make known_genres := "{item['id'] for item in self.catalog['genres']}"
+    make _ := self["assertTrue"](all("(item['genre_id'] in known_genres for item in genres)"))
+}
+
+craft MusicStyleCatalogTests__test_browser_merges_both_sources_without_duplicate_rows(self) {
+    # py-assign: errors, metrics = validate_catalog(self.catalog)
+    vary _tmp_assign := validate_catalog(self["catalog"])
+    make errors := _tmp_assign[0]
+    make metrics := _tmp_assign[1]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](metrics["styles"], 768)
+    make _ := self["assertEqual"](metrics["musicbrainz_genres"], 2233)
+    make _ := self["assertEqual"](metrics["browser_rows"], 2493)
+}
+
+craft MusicStyleCatalogTests__test_missing_musicbrainz_term_is_rejected(self) {
+    make broken := copy["deepcopy"](self["catalog"])
+    make _ := broken["musicbrainz_genres"]["pop"]()
+    # py-assign: errors, _ = validate_catalog(broken)
+    vary _tmp_assign := validate_catalog(broken)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := self["assertTrue"](any("('expected 2233 MusicBrainz IDs' in error for error in errors)"))
+}
+
+craft MusicStyleCatalogTests__test_all_existing_renderer_styles_are_mapped(self) {
+    # py-assign: errors, _ = validate_catalog(self.catalog)
+    vary _tmp_assign := validate_catalog(self["catalog"])
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := self["assertEqual"](errors, [])
+    make native_ids := "{profile['renderer_style_id'] for profile in self.catalog['native_profiles']}"
+    make _ := self["assertEqual"](native_ids, ["BoomBap", "EastCoast", "HarlemDipTrap", "GUnit", "ModernTrap", "AtlantaTrap", "UKDrill", "UKGrime", "Memphis", "JazzRap", "Gfunk", "BoomTrap", "CrippleTrill", "BillionaireGoldenEra"])
+}
+
+craft MusicStyleCatalogTests__test_duplicate_style_ids_are_rejected(self) {
+    make broken := copy["deepcopy"](self["catalog"])
+    make _ := broken["styles"]["append"](copy["deepcopy"](broken["styles"][0]))
+    # py-assign: errors, _ = validate_catalog(broken)
+    vary _tmp_assign := validate_catalog(broken)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := self["assertTrue"](any("('duplicate id' in error for error in errors)"))
+}
+
+craft MusicStyleCatalogTests__test_missing_genre_parent_is_rejected(self) {
+    make broken := copy["deepcopy"](self["catalog"])
+    # py-assign: broken['styles'][0]['genre_id'] = 'genre_that_does_not_exist'
+    vary _tmp_assign := "genre_that_does_not_exist"
+    # py-assign: errors, _ = validate_catalog(broken)
+    change _tmp_assign := validate_catalog(broken)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := self["assertTrue"](any("('references missing genre' in error for error in errors)"))
+}
+
+craft MusicStyleCatalogTests__test_catalog_only_style_cannot_claim_native_renderer(self) {
+    make broken := copy["deepcopy"](self["catalog"])
+    make catalog_only := next("(style for style in broken['styles'] if style['generation_support'] == 'catalog_only')")
+    # py-assign: catalog_only['native_renderer_style_id'] = 'PretendNativeStyle'
+    vary _tmp_assign := "PretendNativeStyle"
+    # py-assign: errors, _ = validate_catalog(broken)
+    change _tmp_assign := validate_catalog(broken)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := self["assertTrue"](any("('must not claim a native renderer id' in error for error in errors)"))
+}
+
+craft MusicStyleCatalogTests__test_missing_source_row_is_rejected(self) {
+    make broken := copy["deepcopy"](self["catalog"])
+    make discogs_style := next("(style for style in broken['styles'] if style['source']['origin'] == 'discogs-data-dump')")
+    make _ := discogs_style["source"]["source_indices"]["pop"]()
+    # py-assign: errors, _ = validate_catalog(broken)
+    vary _tmp_assign := validate_catalog(broken)
+    make errors := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make _ := self["assertTrue"](any("('source index/label counts differ' in error for error in errors)"))
+}
+
+craft MusicStyleCatalogTests__test_source_label_case_variant_is_preserved_as_alias(self) {
+    make style := next("(style for style in self.catalog['styles'] if style['label'] == 'Crossover Thrash')")
+    make _ := self["assertIn"]("Crossover thrash", style["aliases"])
+    make _ := self["assertIn"]("Crossover thrash", style["source"]["source_labels"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

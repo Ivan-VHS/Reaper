@@ -1,0 +1,58 @@
+# Reaper contract for the freestanding DAK kernel build profile.
+# The module validates build intent; it does not invoke a compiler or linker.
+
+export craft target_profile_valid(profile) {
+    # [arch, os, abi, freestanding, position_independent, red_zone,
+    #  stack_protector, native_codegen_verified, toolchain_verified].
+    when size(profile) != 9 { yield false }
+    when profile[0] != "x86_64" or profile[1] != "none" or profile[2] != "sysv" {
+        yield false
+    }
+    when profile[3] != true or profile[4] != false or profile[5] != false {
+        yield false
+    }
+    when profile[6] != false { yield false }
+    each index in range(7, 9) {
+        when profile[index] != true and profile[index] != false {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft build_decision(profile, source_manifest_valid, linker_script_valid, reproducible_inputs) {
+    when not target_profile_valid(profile) { yield "deny-invalid-freestanding-profile" }
+    when not source_manifest_valid { yield "deny-invalid-source-manifest" }
+    when not linker_script_valid { yield "deny-invalid-linker-contract" }
+    when not reproducible_inputs { yield "deny-unpinned-build-inputs" }
+    when not profile[8] { yield "deny-unverified-native-toolchain" }
+    when not profile[7] { yield "contract-only-no-reaper-native-codegen" }
+    yield "eligible-for-reviewed-native-build"
+}
+
+export craft artifact_promotion_decision(build_passed, tests_passed, boot_smoke_passed, digest_valid, provenance_valid) {
+    when not build_passed or not tests_passed {
+        yield "deny-build-or-test-failure"
+    }
+    when not digest_valid or not provenance_valid {
+        yield "deny-unverified-artifact"
+    }
+    when not boot_smoke_passed {
+        yield "tested-artifact-no-boot-qualification"
+    }
+    yield "boot-smoke-qualified-for-declared-target"
+}
+
+export craft required_kernel_flags() {
+    yield [
+        "x86_64-unknown-none-elf",
+        "freestanding",
+        "no-red-zone",
+        "no-pic",
+        "no-pie",
+        "no-stack-protector",
+        "no-hosted-runtime",
+        "static-link",
+        "explicit-linker-script"
+    ]
+}

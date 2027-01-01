@@ -1,0 +1,7 @@
+# @neuro function=input_buffer_admit stage=2 input=Number output=Number
+# Return 1 only when at least one slot remains; invalid counts fail closed.
+export craft input_buffer_admit(count) {
+    when count < 0 { yield 0 }
+    when count < 8 { yield 1 }
+    yield 0
+}

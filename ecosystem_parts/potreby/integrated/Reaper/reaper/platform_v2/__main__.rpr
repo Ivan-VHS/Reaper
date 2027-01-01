@@ -1,0 +1,89 @@
+# Converted from Python: integrated/Reaper/reaper/platform_v2/__main__.py
+# Target language: Reaper (.rpr)
+
+# Command line entry point for Reaper Language Platform v2.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import sys
+# py-import: from .core import compile_source
+# py-import: from .environment import Workspace
+# py-import: from .runtime import DEFAULT_EFFECTS, RuntimePolicy, RuntimeSession
+craft _print_compilation(result, as_json) {
+    make payload := result["as_dict"](as_json)
+    if as_json {
+        emit json["dumps"](payload, false, 2)
+    } else {
+        each item in result["diagnostics"] {
+            emit text(item["get"]("line", 1)) ++ ":" ++ text(item["get"]("column", 1)) ++ ": " ++ text(item["get"]("severity", "error")) ++ " " ++ text(item["get"]("code")) ++ ": " ++ text(item["get"]("message"))
+        }
+        emit ("Reaper Core v2: " + pick(result["ok"], "PASS", "FAIL"))
+    }
+    yield pick(result["ok"], 0, 1)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-core", "Reaper Language Core v2 developer environment")
+    make _ := parser["add_argument"]("--version", "version", "Reaper Language Core 2.0.0")
+    make commands := parser["add_subparsers"]("command", true)
+    make check := commands["add_parser"]("check", "parse, type-check and validate effects")
+    make _ := check["add_argument"]("source", Path)
+    make _ := check["add_argument"]("--json", "store_true")
+    make run := commands["add_parser"]("run", "check and execute a source file")
+    make _ := run["add_argument"]("source", Path)
+    make _ := run["add_argument"]("--engine", ["treewalk", "vm"], "treewalk")
+    make _ := run["add_argument"]("--allow-effect", "append", "effects")
+    make _ := run["add_argument"]("--steps", int, 1000000)
+    make formatter := commands["add_parser"]("format", "format a source file")
+    make _ := formatter["add_argument"]("source", Path)
+    make _ := formatter["add_argument"]("--write", "store_true")
+    make project_check := commands["add_parser"]("project-check", "check a workspace entry")
+    make _ := project_check["add_argument"]("root", Path, "?", Path("."))
+    make project_run := commands["add_parser"]("project-run", "run a workspace entry")
+    make _ := project_run["add_argument"]("root", Path, "?", Path("."))
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    if (args["command"] == "check") {
+        vary source := args["source"]["read_text"]("utf-8")
+        yield _print_compilation(compile_source(source, str(args["source"])), args["json"])
+    }
+    if (args["command"] == "run") {
+        vary source := args["source"]["read_text"]("utf-8")
+        make grants := pick((args["effects"] == nothing), DEFAULT_EFFECTS, frozenset(args["effects"]))
+        make policy := RuntimePolicy(frozenset(grants), args["engine"], args["steps"])
+        make _ := RuntimeSession(policy, print)["execute"](source, str(args["source"]))
+        yield 0
+    }
+    if (args["command"] == "format") {
+        # py-import: from ..formatter import format_document
+        make original := args["source"]["read_text"]("utf-8")
+        make formatted := format_document(original)
+        if args["write"] {
+            make _ := args["source"]["write_text"](formatted, "utf-8")
+        } else {
+            make _ := sys["stdout"]["write"](formatted)
+        }
+        yield 0
+    }
+    if (args["command"] == "project-check") {
+        make workspace := Workspace["open"](args["root"])
+        yield _print_compilation(workspace["check"](), false)
+    }
+    if (args["command"] == "project-run") {
+        make _ := Workspace["open"](args["root"])["run"](print)
+        yield 0
+    }
+    # py-except (OSError, UnicodeError, ValueError, RuntimeError)
+    emit "reaper-core: " ++ text(error)
+    yield 2
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

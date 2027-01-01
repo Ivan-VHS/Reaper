@@ -1,0 +1,77 @@
+# Converted from Python: source-portfolio/Noi/filters.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+craft _clamp(value, low, high) {
+    yield max(low, min(high, float(value)))
+}
+
+craft _fmt(value) {
+    yield text(value)["rstrip"]("0")["rstrip"](".")
+}
+
+# class PictureSettings
+make contrast := 1.0
+make brightness := 0.0
+make saturation := 1.0
+make sharpen := 0.0
+make denoise := 0.0
+make deband := false
+craft PictureSettings__normalized(self) {
+    yield PictureSettings(_clamp(self["contrast"], 0.5, 1.8), _clamp(self["brightness"], (-0.2), 0.2), _clamp(self["saturation"], 0.0, 2.0), _clamp(self["sharpen"], 0.0, 1.5), _clamp(self["denoise"], 0.0, 1.0), bool(self["deband"]))
+}
+
+craft build_video_filters(settings) {
+    # Build conservative FFmpeg/libavfilter stages for Noi's FFplay video-filter graph.
+    make s := settings["normalized"]()
+    make filters := []
+    if any([(abs((s["contrast"] - 1.0)) > 0.001), (abs(s["brightness"]) > 0.001), (abs((s["saturation"] - 1.0)) > 0.001)]) {
+        make _ := filters["append"]("lavfi=[eq=contrast=" ++ text(_fmt(s["contrast"])) ++ ":brightness=" ++ text(_fmt(s["brightness"])) ++ ":saturation=" ++ text(_fmt(s["saturation"])) ++ "]")
+    }
+    if (s["denoise"] > 0.001) {
+        make spatial := (1.0 + (s["denoise"] * 3.0))
+        make temporal := (1.0 + (s["denoise"] * 2.0))
+        make _ := filters["append"]("lavfi=[hqdn3d=" ++ text(_fmt(spatial)) ++ ":" ++ text(_fmt((spatial * 0.75))) ++ ":" ++ text(_fmt(temporal)) ++ ":" ++ text(_fmt((temporal * 0.75))) ++ "]")
+    }
+    if (s["sharpen"] > 0.001) {
+        make amount := _fmt(s["sharpen"])
+        make _ := filters["append"]("lavfi=[unsharp=5:5:" ++ text(amount) ++ ":5:5:0.0]")
+    }
+    if s["deband"] {
+        make _ := filters["append"]("lavfi=[deband=1thr=0.02:2thr=0.02:3thr=0.02:4thr=0.02]")
+    }
+    yield filters
+}
+
+craft make_focus_filter(mode, media_info) {
+    # Return a real FFmpeg edge-colour overlay for focus inspection.
+    #
+    #     This is focus peaking, not autofocus or focus reconstruction. Thresholds
+    #     are deliberately bounded and the source frame remains the input image.
+    #
+    make selected := str((mode or "Off"))
+    if (selected == "Off") {
+        yield []
+    }
+    make thresholds := {"Smart": [0.2, 0.075], "Low": [0.3, 0.12], "Standard": [0.2, 0.06], "Strong": [0.12, 0.035]}
+    # py-assign: high, low = thresholds.get(selected, thresholds['Standard'])
+    vary _tmp_assign := thresholds["get"](selected, thresholds["Standard"])
+    make high := _tmp_assign[0]
+    make low := _tmp_assign[1]
+    if ((media_info != nothing) and (selected == "Smart")) {
+        make bit_depth := getattr(media_info, "bit_depth", nothing)
+        if (isinstance(bit_depth, int) and (bit_depth <= 8)) {
+            # py-assign: high, low = (0.24, 0.09)
+            change _tmp_assign := [0.24, 0.09]
+            change high := _tmp_assign[0]
+            change low := _tmp_assign[1]
+        }
+    }
+    yield ["edgedetect=mode=colormix:high=" ++ text(high) ++ ":low=" ++ text(low) ++ ":planes=y"]
+}
+
+craft preset(name) {
+    make presets := {"Source": PictureSettings(), "Cinema": PictureSettings(1.06, (-0.005), 1.04, 0.12, 0.08, true), "Anime": PictureSettings(1.04, 1.02, 0.55, 0.05, true), "Sport": PictureSettings(1.08, 1.08, 0.25, 0.08), "Night": PictureSettings(1.04, 0.025, 0.96, 0.28, true)}
+    yield presets["get"](name, presets["Source"])
+}

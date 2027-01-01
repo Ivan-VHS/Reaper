@@ -1,0 +1,36 @@
+# Converted from Python: integrated/Reaper/tests/test_pure_effect_policy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.parser import parse
+# py-import: from reaper.pure_effect_policy import evaluate_pure_policy
+# class PureEffectPolicyTests(unittest.TestCase)
+craft PureEffectPolicyTests__test_local_pure_function_is_accepted(self) {
+    make tree := parse("craft twice(value) { yield value * 2 }\nmake answer := twice(21)")
+    make result := evaluate_pure_policy(tree)
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+}
+
+craft PureEffectPolicyTests__test_output_effect_is_rejected(self) {
+    make result := evaluate_pure_policy(parse("emit \"not pure\""))
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertTrue"](result["effects"])
+}
+
+craft PureEffectPolicyTests__test_unknown_host_call_is_rejected(self) {
+    make result := evaluate_pure_policy(parse("make answer := unknown_host_operation(1)"))
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("unknown_host_operation", result["unknown_calls"])
+}
+
+craft PureEffectPolicyTests__test_unresolved_import_is_rejected(self) {
+    make tree := parse("import \"unresolved.module\"")
+    make result := evaluate_pure_policy(tree)
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertTrue"](any("(item.code == 'RPR-EFF0006' for item in result.diagnostics)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

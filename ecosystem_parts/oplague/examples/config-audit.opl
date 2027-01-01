@@ -1,0 +1,14 @@
+oplague 1;
+
+workspace "sample-config-audit" {
+    root "sample-config";
+    max_files 8;
+    max_file_bytes 1048576;
+}
+
+inspect config "workstation.json" as workstation;
+require workstation.format == "json";
+require workstation.string("graphics.quality") == "high";
+require workstation.integer("graphics.refresh_hz") >= 120;
+require workstation.boolean("features.hdr") == true;
+report json;

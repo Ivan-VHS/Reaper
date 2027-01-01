@@ -1,0 +1,65 @@
+# Canonical short-anime request authored in Reaper.
+# The host performs media side effects but does not rewrite this creative brief.
+
+export craft short_anime_request() {
+    yield {
+        "schema": "dind.video_request.v1",
+        "project_id": "dind_short_anime_001",
+        "request_id": "moonlit_courier_v1",
+        "prompt": "A compact cinematic anime sequence about a young courier carrying a tiny amber signal lantern through a rain-soaked old city at night. The story moves from discovery to resolve to a decisive leap. Keep the same character, face, haircut, costume, proportions, lantern and color palette in every shot. Hand-painted anime backgrounds, precise linework, nuanced cel shading, controlled perspective, elegant 2D motion, atmospheric rain, deep blue night with amber practical light, cinematic staging.",
+        "negative_prompt": "photorealism, 3D plastic look, inconsistent face, identity drift, costume change, extra fingers, missing fingers, malformed hands, duplicate limbs, broken anatomy, warped perspective, flicker, jitter, temporal discontinuity, random camera cuts, text, subtitles, logos, watermark, compression artifacts",
+        "mode": "text_to_video",
+        "style_id": "anime_cinematic",
+        "provider_id": "comfyui.local",
+        "model_id": "wan22_t2v_configured_workflow",
+        "width": 1280,
+        "height": 720,
+        "fps": 24,
+        "fps_num": 24,
+        "fps_den": 1,
+        "duration_frames": 243,
+        "seed": 241225,
+        "auto_storyboard": false,
+        "shot_plan": [
+            {
+                "shot_id": "shot_01_discovery",
+                "start_frame": 0,
+                "end_frame": 81,
+                "seed": 241225,
+                "prompt": "ESTABLISHING SHOT. The same young anime courier: short wind-tossed dark hair, warm brown eyes, small pale scar over the left eyebrow, charcoal short coat with a muted crimson scarf, dark trousers, worn boots, and a tiny brass-and-amber signal lantern in the left hand. The courier stands on a narrow tiled rooftop above a rain-soaked old city. Slow crane-in from a wide skyline to a medium silhouette. Rain drifts diagonally, distant paper lanterns glow, puddles shimmer. Restrained suspense, readable silhouette, hand-painted background, elegant 2D anime cinematography.",
+                "negative_prompt": "different character design, changed scarf, changed lantern, extra people in foreground, unstable building geometry, low-detail face, flicker, text, watermark"
+            },
+            {
+                "shot_id": "shot_02_signal",
+                "start_frame": 81,
+                "end_frame": 162,
+                "seed": 241226,
+                "prompt": "MATCH THE PREVIOUS SHOT'S EXACT COURIER DESIGN: short wind-tossed dark hair, warm brown eyes, small pale scar over the left eyebrow, charcoal short coat, muted crimson scarf, tiny brass-and-amber signal lantern in the left hand. MEDIUM CLOSE-UP. The courier notices a pulsing blue signal far across the rooftops, turns their eyes first and then the head, and shields the amber lantern from the rain. Slow lateral camera drift, subtle blink, scarf and coat move naturally in the wind. Maintain identical face, costume, proportions, lantern and screen direction. Expressive hand-drawn anime key-animation feel, precise linework and soft cel shading.",
+                "negative_prompt": "face redesign, eye color change, missing scar, costume variation, lantern switching hands, stiff expression, warped hands, flicker, jitter, text, watermark"
+            },
+            {
+                "shot_id": "shot_03_leap",
+                "start_frame": 162,
+                "end_frame": 243,
+                "seed": 241227,
+                "prompt": "THE SAME COURIER WITH IDENTICAL FACE, SHORT DARK HAIR, LEFT EYEBROW SCAR, CHARCOAL COAT, CRIMSON SCARF AND AMBER LANTERN. DYNAMIC WIDE ACTION SHOT. The courier takes two grounded steps and leaps across a narrow alley toward the distant blue signal. Camera tracks left-to-right with clear screen direction. Coat and scarf trail with believable follow-through, rain streaks catch amber and blue light, the lantern remains in the left hand. Finish on a strong readable silhouette against the luminous night sky. Premium hand-drawn cinematic anime, clean anatomy, coherent motion, controlled motion blur, painted city background.",
+                "negative_prompt": "character identity drift, changed costume, lantern in right hand, impossible body twist, extra limbs, broken anatomy, camera axis reversal, flicker, jitter, text, watermark"
+            }
+        ],
+        "references": [],
+        "camera_prompt": "cinematic anime camera language; preserve screen direction across the edit",
+        "lens_profile": "virtual_35mm_anime_cinema",
+        "lighting_prompt": "cool moonlit blue ambience, amber practical lantern key, restrained wet-surface reflections",
+        "motion_prompt": "clear key poses, grounded starts, controlled ease-in/ease-out, natural cloth follow-through, no temporal jitter",
+        "color_prompt": "hand-painted midnight blue shadows, restrained cyan signal, warm amber lantern, deep but readable blacks, soft highlight rolloff",
+        "mood": "mysterious, intimate, then decisive",
+        "audio_mode": "music",
+        "consistency_check": true,
+        "repair_flicker": false,
+        "upscale": false,
+        "captions": false,
+        "output_format": "mp4",
+        "output_path": "deliveries/short_anime.mp4",
+        "max_retries": 2
+    }
+}

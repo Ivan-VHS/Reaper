@@ -1,0 +1,188 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/snapshot_history.py
+# Target language: Reaper (.rpr)
+
+# Validated, read-only history analysis for OPlague device snapshots.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import statistics
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from datetime import datetime, timedelta
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from tools.federation import _read_json, _validated_metrics
+make MAX_HISTORY := 5000
+craft _timestamp(snapshot, label) {
+    make value := snapshot["get"]("captured_utc")
+    if (not isinstance(value, str)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must be date-time text')
+    }
+    # py-try
+    make parsed := datetime["fromisoformat"](value["replace"]("Z", "+00:00"))
+    # py-except ValueError
+    # py-stmt: raise ValueError(f'{label}.captured_utc must be ISO 8601') from error
+    if ((parsed["tzinfo"] == nothing) or (parsed["utcoffset"]() == nothing)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must include a timezone')
+    }
+    if (parsed["utcoffset"]() != timedelta(0)) {
+        # py-stmt: raise ValueError(f'{label}.captured_utc must be normalized to UTC')
+    }
+    yield parsed
+}
+
+craft _finite_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a real number')
+    }
+    # py-try
+    make number := float(value)
+    # py-except OverflowError
+    # py-stmt: raise ValueError(f'{label} exceeds the float64 range') from error
+    if (not math["isfinite"](number)) {
+        # py-stmt: raise ValueError(f'{label} must be finite')
+    }
+    yield number
+}
+
+craft analyze_snapshot_history(snapshots) {
+    # Validate snapshots and describe device-metric stability and capture cadence.
+    if ((not isinstance(snapshots, [list, tuple])) or (not ((3 <= len(snapshots)) and (len(snapshots) <= MAX_HISTORY)))) {
+        # py-stmt: raise ValueError(f'snapshots must contain 3..{MAX_HISTORY} records')
+    }
+    make timestamps := []
+    make profiles := []
+    make digests := []
+    each _item in enumerate(snapshots) {
+        make label := "snapshots[" ++ text(index) ++ "]"
+        make metrics := _validated_metrics(snapshot, label)
+        make timestamp := _timestamp(snapshot, label)
+        if (timestamps and (timestamp <= timestamps[(-1)])) {
+            # py-stmt: raise ValueError('snapshots must be supplied in strictly increasing capture-time order')
+        }
+        make _ := timestamps["append"](timestamp)
+        make _ := profiles["append"](dict(metrics))
+        make _ := digests["append"](str(snapshot["snapshot_sha256"]))
+    }
+    make dimensions := sorted(profiles[0])
+    make expected_dimensions := set(dimensions)
+    each _item in enumerate(profiles[slice_range(1, nothing)], 1) {
+        if (set(profile) != expected_dimensions) {
+            # py-stmt: raise ValueError(f'snapshots[{index}] metric dimensions differ from snapshots[0]')
+        }
+    }
+    make intervals := "[(timestamps[index] - timestamps[index - 1]).total_seconds() for index in range(1, len(timestamps))]"
+    if any("(not math.isfinite(value) or value <= 0.0 for value in intervals)") {
+        # py-stmt: raise ValueError('capture intervals must be positive and finite')
+    }
+    if (expected_interval_seconds == nothing) {
+        vary expected_interval := float(statistics["median"](intervals))
+    } else {
+        vary expected_interval := _finite_number(expected_interval_seconds, "expected_interval_seconds")
+    }
+    make tolerance := _finite_number(tolerance_ratio, "tolerance_ratio")
+    if (not ((1e-06 <= expected_interval) and (expected_interval <= (((365 * 24) * 60) * 60)))) {
+        # py-stmt: raise ValueError('expected_interval_seconds is outside supported bounds')
+    }
+    if (not ((0.0 < tolerance) and (tolerance <= 1.0))) {
+        # py-stmt: raise ValueError('tolerance_ratio must be within (0, 1]')
+    }
+    make mean_interval := (math["fsum"](intervals) / len(intervals))
+    make variance := pick((len(intervals) > 1), (math["fsum"]("((value - mean_interval) ** 2 for value in intervals)") / (len(intervals) - 1)), 0.0)
+    make deviation := math["sqrt"](variance)
+    make coefficient := (deviation / mean_interval)
+    make bias := ((mean_interval - expected_interval) / expected_interval)
+    make split := (len(intervals) // 2)
+    make first_mean := (math["fsum"](intervals[slice_range(0, split)]) / split)
+    make second_mean := (math["fsum"](intervals[slice_range(split, nothing)]) / (len(intervals) - split))
+    make drift := ((second_mean - first_mean) / expected_interval)
+    make cadence_penalty := ((coefficient + abs(bias)) + (0.5 * abs(drift)))
+    make cadence_score := (100.0 * (1.0 - min(1.0, (cadence_penalty / tolerance))))
+    if (not all("(math.isfinite(value) for value in (mean_interval, variance, deviation, coefficient, bias, drift, cadence_score))")) {
+        # py-stmt: raise ValueError('capture cadence calculation exceeded the finite numeric range')
+    }
+    make metric_stability := {}
+    make stability_scores := []
+    each name in dimensions {
+        make values := "[profile[name] for profile in profiles]"
+        make mean := (math["fsum"](values) / len(values))
+        make metric_variance := (math["fsum"]("((value - mean) ** 2 for value in values)") / (len(values) - 1))
+        make span := (max(values) - min(values))
+        make score := (100.0 * (1.0 - min(1.0, span)))
+        # py-assign: metric_stability[name] = {'count': len(values), 'mean': mean, 'sample_standard_deviation': math.sqrt(metric_variance), 'minimum': min(values), 'maximum': max(values), 'range': span, 'first_to_last_delta': values[-1] - values[0], 'stability_score': score}
+        vary _tmp_assign := {"count": len(values), "mean": mean, "sample_standard_deviation": math["sqrt"](metric_variance), "minimum": min(values), "maximum": max(values), "range": span, "first_to_last_delta": (values[(-1)] - values[0]), "stability_score": score}
+        make _ := stability_scores["append"](score)
+    }
+    make average_stability := (math["fsum"](stability_scores) / len(stability_scores))
+    make overall_score := math["sqrt"]((max(0.0, cadence_score) * max(0.0, average_stability)))
+    yield {"schema": "oplage.snapshot-history-analysis.v1", "mode": "read_only", "snapshot_count": len(snapshots), "first_captured_utc": timestamps[0]["isoformat"](), "last_captured_utc": timestamps[(-1)]["isoformat"](), "snapshot_sha256": digests, "capture_cadence": {"interval_count": len(intervals), "expected_interval_seconds": expected_interval, "mean_interval_seconds": mean_interval, "sample_standard_deviation_seconds": deviation, "coefficient_of_variation": coefficient, "relative_bias": bias, "relative_drift": drift, "cadence_score": cadence_score}, "metric_stability": metric_stability, "average_metric_stability_score": average_stability, "overall_descriptive_score": overall_score, "semantics": "Descriptive history analysis only. Stable metrics do not establish driver authenticity, compatibility, safety or a recommended action."}
+}
+
+craft _write_report_atomically(destination, rendered) {
+    # Replace a report atomically without following or overwriting a symlink.
+    if destination["is_symlink"]() {
+        # py-stmt: raise ValueError(f'refusing to write through a symbolic link: {destination}')
+    }
+    if (destination["exists"]() and (not destination["is_file"]())) {
+        # py-stmt: raise ValueError(f'report destination must be a regular file: {destination}')
+    }
+    if (not destination["parent"]["is_dir"]()) {
+        # py-stmt: raise ValueError(f'output directory does not exist: {destination.parent}')
+    }
+    vary temporary_path := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', prefix=f'.{destination.name}.', suffix='.tmp', dir=destination.parent, delete=False)
+    change temporary_path := Path(handle["name"])
+    make _ := handle["write"](rendered)
+    make _ := handle["flush"]()
+    make _ := os["fsync"](handle["fileno"]())
+    if (os["name"] == "posix") {
+        make _ := temporary_path["chmod"](384)
+    }
+    make _ := os["replace"](temporary_path, destination)
+    change temporary_path := nothing
+    if (os["name"] == "posix") {
+        make directory_fd := os["open"](destination["parent"], bin_op("BitOr", os["O_RDONLY"], getattr(os, "O_DIRECTORY", 0)))
+        # py-try
+        make _ := os["fsync"](directory_fd)
+        # py-finally
+        make _ := os["close"](directory_fd)
+    }
+    # py-finally
+    if (temporary_path != nothing) {
+        make _ := temporary_path["unlink"](true)
+    }
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Validate and analyze a chronological series of OPlague snapshots")
+    make _ := parser["add_argument"]("--snapshot", "append", true, "snapshot JSON path; provide at least three in chronological order")
+    make _ := parser["add_argument"]("--expected-interval-seconds", float, "expected capture interval; defaults to the observed median")
+    make _ := parser["add_argument"]("--tolerance-ratio", float, 0.25)
+    make _ := parser["add_argument"]("--output", "also write the report to this path")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    make snapshots := "[_read_json(path) for path in args.snapshot]"
+    make report := analyze_snapshot_history(snapshots, args["expected_interval_seconds"], args["tolerance_ratio"])
+    make rendered := (json["dumps"](report, false, 2, false) + "\n")
+    if args["output"] {
+        make destination := Path(args["output"])
+        make _ := _write_report_atomically(destination, rendered)
+    }
+    make _ := sys["stdout"]["write"](rendered)
+    # py-except (OSError, ValueError, TypeError, OverflowError)
+    emit "OPlague snapshot history: " ++ text(error)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

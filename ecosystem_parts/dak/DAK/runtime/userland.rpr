@@ -1,0 +1,65 @@
+# Reaper policy for the minimal DAK userland I/O surface.
+# This is an ABI/admission contract, not a hosted libc implementation.
+
+import "../kernel/syscall.rpr" as syscall
+import "../security/capabilities.rpr" as capabilities
+
+export craft path_valid(path) {
+    when path == "" or size(path) > 4096 { yield false }
+    when path[0] != "/" { yield false }
+    yield true
+}
+
+export craft open_decision(path, flags, caller_state, grants, descriptor) {
+    when not path_valid(path) { yield "deny-invalid-path" }
+    when flags < 0 or flags > 15 { yield "deny-invalid-open-flags" }
+    when caller_state != "running" { yield "deny-caller-state" }
+    when not capabilities["permits"](grants, "fs.open") {
+        yield "deny-filesystem-capability"
+    }
+    when not syscall["descriptor_valid"](descriptor) {
+        yield "deny-invalid-syscall-descriptor"
+    }
+    yield "open-through-native-vfs-policy-only"
+}
+
+export craft io_decision(operation, descriptor, args, payload_bytes, caller_state, grants) {
+    when operation != "read" and operation != "write" and operation != "close" {
+        yield "deny-unsupported-stdio-operation"
+    }
+    when operation == "close" and payload_bytes != 0 {
+        yield "deny-close-with-payload"
+    }
+    when operation == "read" or operation == "write" {
+        when payload_bytes <= 0 or payload_bytes > 1048576 {
+            yield "deny-io-size-limit"
+        }
+    }
+    make required_capability := "fs.read"
+    when operation == "write" {
+        change required_capability := "fs.write"
+    }
+    when not capabilities["permits"](grants, required_capability) {
+        yield "deny-filesystem-capability"
+    }
+    when syscall["request_decision"](descriptor, args, payload_bytes, caller_state, grants) != "dispatch-to-kernel-handler" {
+        yield "deny-syscall-admission"
+    }
+    yield "dispatch-through-dabi64-policy-only"
+}
+
+export craft userland_runtime_profile(profile) {
+    # [abi_version, pointer_width, little_endian, max_path_bytes,
+    #  max_io_bytes, implicit_host_access].
+    when size(profile) != 6 { yield false }
+    when profile[0] != 1 or profile[1] != 64 or not profile[2] {
+        yield false
+    }
+    when profile[3] <= 0 or profile[3] > 4096 {
+        yield false
+    }
+    when profile[4] <= 0 or profile[4] > 1048576 {
+        yield false
+    }
+    yield profile[5] == false
+}

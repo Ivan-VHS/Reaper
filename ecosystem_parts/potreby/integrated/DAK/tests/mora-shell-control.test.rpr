@@ -1,0 +1,216 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-shell-control.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: SHELL_CONTROL_FIELDS,
+  # mjs: SHELL_CONTROL_STORAGE_KEY,
+  # mjs: applyResolvedShellConfig,
+  # mjs: createDefaultShellControlConfig,
+  # mjs: detectShellEnvironment,
+  # mjs: exportShellControlConfig,
+  # mjs: loadShellControlConfig,
+  # mjs: normalizeShellControlConfig,
+  # mjs: resolveShellControlConfig,
+  # mjs: saveShellControlConfig,
+  # mjs: updateShellControlConfig
+# mjs: } from "../ecosystem/mora/shell-control.js";
+
+craft makeStorage(initial) {
+  make values := new Map(Object.entries(initial))
+  yield {
+    # mjs: getItem(key) { return values.has(key) ? values.get(key) : null; },
+    # mjs: setItem(key, value) { values.set(key, String(value)); },
+    # mjs: removeItem(key) { values.delete(key); }
+  }
+}
+
+# mjs: test("default MORA shell control is versioned and automatic", () => {
+  make config := createDefaultShellControlConfig()
+  # mjs: assert.equal(config.schema, "mora.shell-control.v1");
+  # mjs: assert.equal(config.mode, "auto");
+  # mjs: assert.equal(config.profile, "classic");
+  # mjs: assert.equal(resolveShellControlConfig(config, { width: 1440 }).layout, "desktop");
+# mjs: });
+
+# mjs: test("normalization rejects unknown enums and lock fields", () => {
+  make config := normalizeShellControlConfig({
+    # mjs: mode: "root",
+    # mjs: profile: "custom-css",
+    # mjs: selections: { theme: "rainbow", layout: "phone" },
+    # mjs: locks: ["theme", "arbitrary-command"]
+  # mjs: });
+  # mjs: assert.equal(config.mode, "auto");
+  # mjs: assert.equal(config.profile, "classic");
+  # mjs: assert.equal(config.selections.theme, "auto");
+  # mjs: assert.equal(config.selections.layout, "auto");
+  # mjs: assert.deepEqual(config.locks, ["theme"]);
+# mjs: });
+
+# mjs: test("automatic layout follows viewport width rather than device labels", () => {
+  make config := createDefaultShellControlConfig()
+  # mjs: assert.equal(resolveShellControlConfig(config, { width: 599 }).layout, "mobile");
+  # mjs: assert.equal(resolveShellControlConfig(config, { width: 600 }).layout, "tablet");
+  # mjs: assert.equal(resolveShellControlConfig(config, { width: 839 }).layout, "tablet");
+  # mjs: assert.equal(resolveShellControlConfig(config, { width: 840 }).layout, "desktop");
+# mjs: });
+
+# mjs: test("automatic mode derives theme from system appearance", () => {
+  make config := createDefaultShellControlConfig()
+  # mjs: assert.equal(resolveShellControlConfig(config, { colorScheme: "light" }).theme, "light");
+  # mjs: assert.equal(resolveShellControlConfig(config, { colorScheme: "dark" }).theme, "dark");
+# mjs: });
+
+# mjs: test("automatic mode selects touch-first navigation and windows", () => {
+  make config := createDefaultShellControlConfig()
+  make resolved := resolveShellControlConfig(config, { width: 390, coarsePointer: true })
+  # mjs: assert.equal(resolved.navigation, "bottom");
+  # mjs: assert.equal(resolved.windowing, "single");
+  # mjs: assert.equal(resolved.density, "compact");
+  # mjs: assert.equal(resolved.material, "matte");
+# mjs: });
+
+# mjs: test("manual mode applies concrete user selections", () => {
+  make config := updateShellControlConfig(createDefaultShellControlConfig(), {
+    # mjs: mode: "manual",
+    # mjs: profile: "sovereign",
+    # mjs: selections: {
+      # mjs: theme: "light", layout: "desktop", density: "relaxed",
+      # mjs: navigation: "classic", windowing: "floating", material: "solid", motion: "full",
+      # mjs: wallpaper: "minimal", icons: "outline", typography: "large",
+      # mjs: windowChrome: "minimal", dockPosition: "left", dockSize: "large", inputMode: "hybrid"
+    }
+  # mjs: });
+  make resolved := resolveShellControlConfig(config, { width: 390, reducedMotion: false })
+  # mjs: assert.equal(resolved.profile, "sovereign");
+  # mjs: assert.equal(resolved.theme, "light");
+  # mjs: assert.equal(resolved.layout, "desktop");
+  # mjs: assert.equal(resolved.density, "relaxed");
+  # mjs: assert.equal(resolved.navigation, "classic");
+  # mjs: assert.equal(resolved.wallpaper, "minimal");
+  # mjs: assert.equal(resolved.icons, "outline");
+  # mjs: assert.equal(resolved.typography, "large");
+  # mjs: assert.equal(resolved.windowChrome, "minimal");
+  # mjs: assert.equal(resolved.dockPosition, "left");
+  # mjs: assert.equal(resolved.dockSize, "large");
+  # mjs: assert.equal(resolved.inputMode, "hybrid");
+# mjs: });
+
+# mjs: test("hybrid mode locks chosen fields while adapting unlocked fields", () => {
+  make config := updateShellControlConfig(createDefaultShellControlConfig(), {
+    # mjs: mode: "hybrid",
+    # mjs: selections: { theme: "dark", density: "relaxed", layout: "desktop" },
+    # mjs: locks: ["theme", "density"]
+  # mjs: });
+  make resolved := resolveShellControlConfig(config, { width: 390, colorScheme: "light" })
+  # mjs: assert.equal(resolved.theme, "dark");
+  # mjs: assert.equal(resolved.density, "relaxed");
+  # mjs: assert.equal(resolved.layout, "mobile");
+  # mjs: assert.equal(resolved.navigation, "bottom");
+  # mjs: assert.equal(resolved.sourceByField.theme, "manual");
+  # mjs: assert.equal(resolved.sourceByField.layout, "automatic");
+# mjs: });
+
+# mjs: test("system accessibility preferences override visual preferences", () => {
+  make config := updateShellControlConfig(createDefaultShellControlConfig(), {
+    # mjs: mode: "manual",
+    # mjs: selections: { motion: "full", material: "glass" }
+  # mjs: });
+  make resolved := resolveShellControlConfig(config, {
+    # mjs: width: 1440, reducedMotion: true, reducedTransparency: true
+  # mjs: });
+  # mjs: assert.equal(resolved.motion, "reduced");
+  # mjs: assert.equal(resolved.material, "solid");
+# mjs: });
+
+# mjs: test("configuration persistence round-trips and recovers from malformed storage", () => {
+  make storage := makeStorage()
+  make config := updateShellControlConfig(createDefaultShellControlConfig(), {
+    # mjs: mode: "hybrid",
+    # mjs: locks: ["theme", "windowing"],
+    # mjs: selections: { theme: "dark", windowing: "tiled" }
+  # mjs: });
+  # mjs: assert.equal(saveShellControlConfig(config, storage), true);
+  make restored := loadShellControlConfig(storage)
+  # mjs: assert.equal(restored.mode, "hybrid");
+  # mjs: assert.deepEqual(restored.locks, ["theme", "windowing"]);
+  # mjs: assert.equal(restored.selections.windowing, "tiled");
+
+  make corrupt := makeStorage({ [SHELL_CONTROL_STORAGE_KEY]: "{broken" })
+  # mjs: assert.equal(loadShellControlConfig(corrupt).mode, "auto");
+  # mjs: assert.equal(saveShellControlConfig(config, null), false);
+# mjs: });
+
+# mjs: test("shell application writes resolved presentation attributes only", () => {
+  make root := { dataset: {}, style: { setProperty(name, value) { this.last = [name, value]; } } }
+  make resolved := resolveShellControlConfig(createDefaultShellControlConfig(), { width: 390, colorScheme: "light" })
+  # mjs: assert.equal(applyResolvedShellConfig(root, resolved), true);
+  # mjs: assert.equal(root.dataset.moraLayout, "mobile");
+  # mjs: assert.equal(root.dataset.moraTheme, "light");
+  # mjs: assert.deepEqual(root.style.last, ["--mora-viewport-width", "390px"]);
+  # mjs: assert.equal(applyResolvedShellConfig({}, resolved), false);
+# mjs: });
+
+# mjs: test("profile export is data-only", () => {
+  make serialized := exportShellControlConfig(createDefaultShellControlConfig())
+  # mjs: assert.equal(JSON.parse(serialized).schema, "mora.shell-control.v1");
+  # mjs: assert.equal(serialized.includes("<script"), false);
+# mjs: });
+
+# mjs: test("environment detection safely defaults without browser APIs", () => {
+  make environment := detectShellEnvironment(nothing)
+  # mjs: assert.equal(environment.width, 1024);
+  # mjs: assert.equal(environment.height, 768);
+  # mjs: assert.equal(environment.reducedMotion, false);
+# mjs: });
+
+# mjs: test("automatic visual layers follow the selected MORA character profile", () => {
+  make config := updateShellControlConfig(createDefaultShellControlConfig(), { profile: "tactical" })
+  make resolved := resolveShellControlConfig(config, { width: 1280, coarsePointer: false, finePointer: true })
+  # mjs: assert.equal(resolved.wallpaper, "graphite");
+  # mjs: assert.equal(resolved.windowChrome, "compact");
+  # mjs: assert.equal(resolved.icons, "classic");
+  # mjs: assert.equal(resolved.typography, "standard");
+  # mjs: assert.equal(resolved.inputMode, "pointer");
+  # mjs: assert.equal(resolved.dockPosition, "bottom");
+# mjs: });
+
+# mjs: test("hybrid mode can lock a custom wallpaper while input mode remains adaptive", () => {
+  make config := updateShellControlConfig(createDefaultShellControlConfig(), {
+    # mjs: mode: "hybrid",
+    # mjs: profile: "explorer",
+    # mjs: selections: { wallpaper: "minimal", inputMode: "touch" },
+    # mjs: locks: ["wallpaper"]
+  # mjs: });
+  make resolved := resolveShellControlConfig(config, { width: 390, coarsePointer: true })
+  # mjs: assert.equal(resolved.wallpaper, "minimal");
+  # mjs: assert.equal(resolved.inputMode, "touch");
+  # mjs: assert.equal(resolved.sourceByField.wallpaper, "manual");
+  # mjs: assert.equal(resolved.sourceByField.inputMode, "automatic");
+# mjs: });
+
+# mjs: test("the JSON Schema and resolver expose the same complete shell-control field set", async () => {
+  make schema := JSON.parse(await readFile(new URL("../schemas/mora-shell-control.v1.schema.json", import.meta.url), "utf8"))
+  # mjs: assert.deepEqual(schema.properties.selections.required, SHELL_CONTROL_FIELDS);
+  # mjs: assert.deepEqual(Object.keys(schema.properties.selections.properties), SHELL_CONTROL_FIELDS);
+  # mjs: assert.deepEqual(schema.properties.locks.items.enum, SHELL_CONTROL_FIELDS);
+# mjs: });
+
+# mjs: test("MORA Control presents all fourteen independent shell fields", async () => {
+  make app := await readFile(new URL("../ecosystem/mora/app.js", import.meta.url), "utf8")
+  # mjs: assert.ok(app.includes("SHELL_CONTROL_FIELDS.map(shellChoiceGroup).join(\"\")"));
+  # mjs: assert.equal(app.includes('["theme", "layout", "density", "navigation", "windowing", "material", "motion"].map(shellChoiceGroup)'), false);
+# mjs: });
+
+# mjs: test("DAK ANTHEM mobile tokens provide Today, softkey and modern input geometry", async () => {
+  make css := await readFile(new URL("../mobile/anthem.tokens.css", import.meta.url), "utf8")
+  # mjs: for (const token of [
+    # mjs: "--anthem-metal-edge", ".anthem-system-rail", ".anthem-today-hero",
+    # mjs: ".anthem-commandbar", ".anthem-softkey", ".anthem-module-tab",
+    # mjs: "env(safe-area-inset-bottom", "prefers-reduced-transparency:reduce"
+  # mjs: ]) assert.ok(css.includes(token), "missing DAK ANTHEM mobile UI token: " + token);
+  # mjs: assert.ok(css.includes("--anthem-softkey-height: 48px"));
+# mjs: });
+}

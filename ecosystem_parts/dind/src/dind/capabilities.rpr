@@ -1,0 +1,39 @@
+# Capability ledger. "Implemented" is limited to the exact source contracts described.
+
+export craft dind_capabilities() {
+    yield [
+        ["project-record", "implemented", "versioned project and track model"],
+        ["frame-timeline", "implemented", "clip ranges, visibility and duration"],
+        ["scalar-keyframes", "implemented", "hold, linear and smooth segment evaluation"],
+        ["render-profile", "implemented", "validated metadata only; no frame rendering"],
+        ["project-persistence", "planned", "atomic native project save/load"],
+        ["media-probe", "planned", "container and codec identification"],
+        ["media-decode", "planned", "real-time video and image decoding"],
+        ["proxy-playback", "planned", "preview cache, proxies and frame-accurate scrub"],
+        ["desktop-editor-ui", "planned", "viewer, media bin, timeline and inspectors"],
+        ["audio-engine", "planned", "playback, mixing and synchronization"],
+        ["color-management", "planned", "actual transforms, ACES conformance and HDR output"],
+        ["compositor", "planned", "pixel graph, masks, keying and color-correct blending"],
+        ["camera-tools", "planned", "tracking, stabilization and virtual camera"],
+        ["vfx-simulation", "planned", "particles, fluids, cloth and rigid bodies"],
+        ["cgi-renderer", "planned", "3D scene graph, lighting and path tracing"],
+        ["anime-workbench", "planned", "exposure sheets, genga/douga and onion skin"],
+        ["video-encoder", "planned", "real codecs, containers and export"],
+        ["release-packaging", "planned", "installers, signing and reproducible release"]
+    ]
+}
+
+export craft dind_capability_find(identifier) {
+    vary found := nothing
+    each capability in dind_capabilities() {
+        when capability[0] == identifier {
+            change found := capability
+        }
+    }
+    yield found
+}
+
+export craft dind_capability_implemented(identifier) {
+    make capability := dind_capability_find(identifier)
+    yield capability != nothing and capability[1] == "implemented"
+}

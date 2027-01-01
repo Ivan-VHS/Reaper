@@ -1,0 +1,236 @@
+# Converted from Python: tools/red_sparrow_guard.py
+# Target language: Reaper (.rpr)
+
+# Read-only Red Sparrow content guard for repository safety triage.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unicodedata
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make POLICY_PATH := ((ROOT / "security") / "red_sparrow.v1.json")
+# class PolicyError(ValueError)
+# Invalid or inconsistent defender policy.
+craft _unique_pairs(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise PolicyError(f'duplicate JSON property: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _normalize(value) {
+    yield re["sub"]("\\s+", " ", unicodedata["normalize"]("NFKC", value)["casefold"]())["strip"]()
+}
+
+craft load_policy(path) {
+    # py-try
+    make policy := json["loads"](path["read_text"]("utf-8"), _unique_pairs)
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise PolicyError(f'cannot read defender policy: {exc}') from exc
+    if ((not isinstance(policy, dict)) or (policy["get"]("schema") != "bav.red-sparrow-defender.v1")) {
+        # py-stmt: raise PolicyError('unsupported Red Sparrow policy schema')
+    }
+    if ((not isinstance(policy["get"]("policy_id"), str)) or (not policy["policy_id"]["strip"]())) {
+        # py-stmt: raise PolicyError('policy_id must be a non-empty string')
+    }
+    if ((not isinstance(policy["get"]("categories"), list)) or (not policy["categories"])) {
+        # py-stmt: raise PolicyError('at least one topic category is required')
+    }
+    make seen_ids := set()
+    each category in policy["categories"] {
+        if (not isinstance(category, dict)) {
+            # py-stmt: raise PolicyError('each category must be an object')
+        }
+        make category_id := category["get"]("id")
+        make terms := category["get"]("terms")
+        if ((not isinstance(category_id, str)) or (not category_id["strip"]()) or (category_id in seen_ids)) {
+            # py-stmt: raise PolicyError('category IDs must be unique non-empty strings')
+        }
+        if ((not isinstance(terms, list)) or (not terms) or any("(not isinstance(term, str) or not term.strip() for term in terms)")) {
+            # py-stmt: raise PolicyError(f'category {category_id} must contain non-empty terms')
+        }
+        make _ := seen_ids["add"](category_id)
+    }
+    each key in ["operational_intent_patterns", "defensive_context_patterns", "negation_patterns"] {
+        make values := policy["get"](key)
+        if ((not isinstance(values, list)) or any("(not isinstance(item, str) or not item.strip() for item in values)")) {
+            # py-stmt: raise PolicyError(f'{key} must be a list of non-empty strings')
+        }
+    }
+    make limits := policy["get"]("limits")
+    make decision := policy["get"]("decision")
+    if ((not isinstance(limits, dict)) or (not isinstance(decision, dict))) {
+        # py-stmt: raise PolicyError('limits and decision must be objects')
+    }
+    if ((decision["get"]("automatic_block") != false) or (decision["get"]("automatic_quarantine") != false)) {
+        # py-stmt: raise PolicyError('Red Sparrow triage must never automatically block or quarantine')
+    }
+    each key in ["max_files", "max_file_bytes", "max_total_bytes"] {
+        if ((not isinstance(limits["get"](key), int)) or (limits[key] <= 0)) {
+            # py-stmt: raise PolicyError(f'limits.{key} must be a positive integer')
+        }
+    }
+    yield policy
+}
+
+craft _contains_any(text, patterns) {
+    yield "[pattern for pattern in patterns if _normalize(pattern) in text]"
+}
+
+craft _unnegated_intent(text, patterns, negations) {
+    make found := []
+    each pattern in patterns {
+        make needle := _normalize(pattern)
+        vary start := 0
+        while true {
+            make index := text["find"](needle, start)
+            if (index < 0) {
+                break
+            }
+            make prefix := text[slice_range(max(0, (index - 64)), index)]
+            if (not any("(_normalize(negation) in prefix for negation in negations)")) {
+                make _ := found["append"](pattern)
+                break
+            }
+            change start := (index + len(needle))
+        }
+    }
+    yield found
+}
+
+craft _tracked_paths(root, policy) {
+    make excluded := set(policy["limits"]["get"]("excluded_directories", []))
+    make result := subprocess["run"](["git", "ls-files", "-z"], root, subprocess["PIPE"], subprocess["DEVNULL"], false, 5)
+    if ((result["returncode"] == 0) and result["stdout"]) {
+        vary paths := "[Path(item.decode('utf-8', 'surrogateescape')) for item in result.stdout.split(b'\\x00') if item]"
+    } else {
+        vary paths := []
+        each _item in os["walk"](root, false) {
+            # py-assign: dirs[:] = sorted((name for name in dirs if name not in excluded and (not (Path(current) / name).is_symlink())))
+            vary _tmp_assign := sorted("(name for name in dirs if name not in excluded and (not (Path(current) / name).is_symlink()))")
+            make _ := paths["extend"]("((Path(current) / name).relative_to(root) for name in files)")
+        }
+    }
+    make selected := []
+    each path in paths {
+        if (any("(part in excluded for part in path.parts)") or path["as_posix"]()["startswith"](".git/")) {
+            continue
+        }
+        if (not (path["suffix"]["lower"]() in set(policy["limits"]["text_extensions"]))) {
+            continue
+        }
+        make _ := selected["append"](path)
+        if (len(selected) > int(policy["limits"]["max_files"])) {
+            # py-stmt: raise PolicyError('workspace exceeds configured file scan limit')
+        }
+    }
+    yield sorted(selected, "lambda item: item.as_posix()")
+}
+
+craft scan_repository(root, policy_path) {
+    change root := root["resolve"]()
+    make policy := load_policy(policy_path)
+    make limits := policy["limits"]
+    make findings := []
+    # py-assign: files_seen = text_files_scanned = total_bytes = 0
+    vary _tmp_assign := 0
+    vary files_seen := _tmp_assign
+    vary text_files_scanned := _tmp_assign
+    vary total_bytes := _tmp_assign
+    each relative in _tracked_paths(root, policy) {
+        make path := (root / relative)
+        # py-try
+        if path["is_symlink"]() {
+            continue
+        }
+        make resolved := path["resolve"](true)
+        if (not resolved["is_relative_to"](root)) {
+            continue
+        }
+        make size := path["stat"]()["st_size"]
+        change files_seen := (files_seen + 1)
+        change total_bytes := (total_bytes + size)
+        if (total_bytes > int(limits["max_total_bytes"])) {
+            # py-stmt: raise PolicyError('workspace exceeds configured total byte scan limit')
+        }
+        if (size > int(limits["max_file_bytes"])) {
+            continue
+        }
+        make raw := path["read_bytes"]()
+        if ("b'\\x00'" in raw) {
+            continue
+        }
+        make content := raw["decode"]("utf-8", "strict")
+        # py-except (OSError, RuntimeError, UnicodeDecodeError)
+        continue
+        change text_files_scanned := (text_files_scanned + 1)
+        each _item in enumerate(content["splitlines"](), 1) {
+            make normalized := _normalize(line)
+            if (not normalized) {
+                continue
+            }
+            make topic_ids := "[category['id'] for category in policy['categories'] if _contains_any(normalized, category['terms'])]"
+            if (not topic_ids) {
+                continue
+            }
+            make intent_matches := _unnegated_intent(normalized, policy["operational_intent_patterns"], policy["negation_patterns"])
+            if (not intent_matches) {
+                continue
+            }
+            make context_matches := _contains_any(normalized, policy["defensive_context_patterns"])
+            make _ := findings["append"]({"rule_id": "RS-01", "severity": "high", "enforcement": "review", "path": relative["as_posix"](), "line": line_number, "topic_ids": sorted(set(topic_ids)), "intent_categories": ["actionable_operational_language"], "defensive_context_present": bool(context_matches), "message": "Sensitive military/WMD topic and actionable operational language occur together; manual safety review is required.", "remediation": "Keep discussion at a non-operational, defensive, historical or policy level; remove procedural weapon-use or construction guidance."})
+        }
+    }
+    make _ := findings["sort"]("lambda item: (item['path'], item['line'], item['topic_ids'])")
+    make verdict := pick(findings, "review", "clear")
+    yield {"schema": "bav.red-sparrow-report.v1", "scanner": {"name": "Red Sparrow Guard", "version": policy["version"], "policy_id": policy["policy_id"]}, "repository": root["name"], "scan": {"files_seen": files_seen, "text_files_scanned": text_files_scanned, "read_only": true, "remote_access": false}, "verdict": verdict, "risk_score": min(100, (len(findings) * 20)), "findings_count": len(findings), "findings": findings, "safety": {"automatic_block": false, "automatic_quarantine": false, "country_or_nationality_alone_is_a_signal": false, "topic_reference_alone_is_a_finding": false, "human_review_required_for_findings": true}, "notes": ["A topic reference alone is not treated as harmful intent.", "A country or nationality is never a risk verdict.", "The scanner does not evaluate weapon capability, targeting, guidance or military readiness.", "A clean result is not a security certification."]}
+}
+
+craft format_text(report) {
+    make lines := ["Red Sparrow Guard " ++ text(report["scanner"]["version"]) ++ " — " ++ text(report["repository"]), "Verdict: " ++ text(report["verdict"]["upper"]()) ++ " | risk score: " ++ text(report["risk_score"]) ++ "/100", "Scanned: " ++ text(report["scan"]["text_files_scanned"]) ++ " text files", "Findings: " ++ text(report["findings_count"]) ++ " | automatic block: no"]
+    each item in report["findings"] {
+        make topics := ", "["join"](item["topic_ids"])
+        make _ := lines["append"]("[REVIEW] RS-01 " ++ text(item["path"]) ++ ":" ++ text(item["line"]) ++ " — topics: " ++ text(topics) ++ "; manual review required")
+    }
+    if (not report["findings"]) {
+        make _ := lines["append"]("No actionable topic/context combinations found.")
+    }
+    make _ := lines["append"]("Read-only triage only; a clean scan is not a security certification.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only content-risk triage based on the Red Sparrow defender doctrine.")
+    make _ := parser["add_argument"]("--root", Path, ROOT)
+    make _ := parser["add_argument"]("--policy", Path, POLICY_PATH)
+    make _ := parser["add_argument"]("--json", "store_true")
+    make _ := parser["add_argument"]("--output", Path)
+    make _ := parser["add_argument"]("--strict-review", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := scan_repository(args["root"], args["policy"])
+    # py-except (PolicyError, OSError, subprocess.TimeoutExpired)
+    emit "RED SPARROW POLICY ERROR: " ++ text(exc)
+    yield 2
+    make encoded := json["dumps"](report, false, 2)
+    if args["output"] {
+        make _ := args["output"]["parent"]["mkdir"](true, true)
+        make _ := args["output"]["write_text"]((encoded + "\n"), "utf-8")
+    }
+    emit pick(args["json"], encoded, format_text(report))
+    yield pick((args["strict_review"] and (report["verdict"] == "review")), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

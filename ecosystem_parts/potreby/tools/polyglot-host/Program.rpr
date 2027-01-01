@@ -1,0 +1,363 @@
+# Converted from C#: tools/polyglot-host/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Diagnostics;
+# cs: using System.Globalization;
+# cs: using System.Text.Json;
+
+# cs: internal static class Program
+# cs: {
+    # cs: private const string ManifestRelativePath = "Manifests/potreby-four-core-fabric.v1.json";
+    # cs: private static readonly HashSet<string> RequiredLanguages = new(StringComparer.Ordinal)
+    # cs: {
+        # cs: "C++20",
+        # cs: "Reaper",
+        # cs: "C# / .NET 10",
+        # cs: "C17 / TensorCompute"
+    }
+
+    # cs: private sealed record Options(
+        # cs: bool DryRun,
+        # cs: bool EmitJson,
+        # cs: bool SelfTest,
+        # cs: int Jobs,
+        # cs: int TimeoutSeconds,
+        # cs: string? Python,
+        # cs: string? Root);
+
+    craft Main(args) {
+    # cs: {
+        # cs: try
+        # cs: {
+            # cs: if (args.Contains("--help", StringComparer.Ordinal))
+            # cs: {
+                # cs: PrintUsage();
+                yield 0
+            }
+
+            # cs: Options options = ParseOptions(args);
+            # cs: string root = FindRepositoryRoot(options.Root);
+            # cs: string manifestPath = Path.Combine(root, ManifestRelativePath);
+
+            # cs: if (options.SelfTest)
+                yield RunSelfTest(manifestPath)
+
+            # cs: string python = options.Python ?? FindPythonExecutable();
+            # cs: string runnerPath = Path.Combine(root, "tools", "polyglot_fabric.py");
+            # cs: if (!File.Exists(runnerPath))
+                # cs: throw new FileNotFoundException("The repository Polyglot Fabric runner is missing.", runnerPath);
+            # cs: if (!File.Exists(manifestPath))
+                # cs: throw new FileNotFoundException("The four-core lane manifest is missing.", manifestPath);
+
+            vary startInfo := new ProcessStartInfo
+            # cs: {
+                # cs: FileName = python,
+                # cs: WorkingDirectory = root,
+                # cs: UseShellExecute = false,
+                # cs: RedirectStandardOutput = true,
+                # cs: RedirectStandardError = true,
+                # cs: CreateNoWindow = true
+            }
+
+            # cs: startInfo.ArgumentList.Add("-u");
+            # cs: startInfo.ArgumentList.Add(runnerPath);
+            # cs: startInfo.ArgumentList.Add("--manifest");
+            # cs: startInfo.ArgumentList.Add(ManifestRelativePath);
+            # cs: startInfo.ArgumentList.Add("--jobs");
+            # cs: startInfo.ArgumentList.Add(options.Jobs.ToString(CultureInfo.InvariantCulture));
+            # cs: startInfo.ArgumentList.Add("--timeout");
+            # cs: startInfo.ArgumentList.Add(options.TimeoutSeconds.ToString(CultureInfo.InvariantCulture));
+            # cs: startInfo.ArgumentList.Add("--json");
+            # cs: if (options.DryRun)
+                # cs: startInfo.ArgumentList.Add("--dry-run");
+
+            # cs: using var process = new Process { StartInfo = startInfo };
+            # cs: using var userCancellation = new CancellationTokenSource();
+            # cs: ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+            # cs: {
+                # cs: eventArgs.Cancel = true;
+                # cs: userCancellation.Cancel();
+            }
+
+            # cs: Console.CancelKeyPress += cancelHandler;
+            # cs: try
+            # cs: {
+                # cs: if (!process.Start())
+                    # cs: throw new InvalidOperationException("Could not start the repository Polyglot Fabric.");
+
+                # cs: Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+                # cs: Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+
+                # cs: using var timeout = new CancellationTokenSource(
+                    # cs: TimeSpan.FromSeconds(options.TimeoutSeconds + 60));
+                # cs: using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                    # cs: userCancellation.Token, timeout.Token);
+
+                # cs: try
+                # cs: {
+                    # cs: await process.WaitForExitAsync(linked.Token);
+                }
+                # cs: catch (OperationCanceledException)
+                # cs: {
+                    # cs: if (!process.HasExited)
+                        # cs: process.Kill(entireProcessTree: true);
+
+                    # cs: await Task.WhenAll(stdoutTask, stderrTask);
+                    # cs: Console.Error.WriteLine(userCancellation.IsCancellationRequested
+                        # cs: ? "Four-core execution cancelled."
+                        # cs: : "Four-core execution exceeded the coordinator timeout.");
+                    yield userCancellation.IsCancellationRequested ? 130 : 124
+                }
+
+                # cs: string stdout = await stdoutTask;
+                # cs: string stderr = await stderrTask;
+
+                # cs: if (!string.IsNullOrWhiteSpace(stderr))
+                    # cs: Console.Error.WriteLine(stderr.TrimEnd());
+
+                # cs: using JsonDocument report = JsonDocument.Parse(stdout);
+                # cs: JsonElement rootElement = report.RootElement;
+                # cs: string status = rootElement.GetProperty("status").GetString() ?? "unknown";
+                # cs: JsonElement lanes = rootElement.GetProperty("lanes");
+
+                # cs: bool allLanesPassed = true;
+                # cs: foreach (JsonElement lane in lanes.EnumerateArray())
+                # cs: {
+                    # cs: string laneStatus = lane.GetProperty("status").GetString() ?? "unknown";
+                    # cs: string expected = options.DryRun ? "planned" : "passed";
+                    # cs: if (!string.Equals(laneStatus, expected, StringComparison.Ordinal))
+                        # cs: allLanesPassed = false;
+                }
+
+                # cs: if (options.EmitJson)
+                # cs: {
+                    # cs: Console.WriteLine(JsonSerializer.Serialize(
+                        # cs: rootElement,
+                        # cs: new JsonSerializerOptions { WriteIndented = true }));
+                }
+                # cs: else
+                # cs: {
+                    # cs: PrintSummary(rootElement, status);
+                }
+
+                # cs: if (process.ExitCode != 0 || !allLanesPassed)
+                # cs: {
+                    # cs: Console.Error.WriteLine(
+                        # cs: $"Four-core fabric did not complete cleanly (fabric={status}, exit={process.ExitCode}).");
+                    yield process.ExitCode == 0 ? 1 : process.ExitCode
+                }
+
+                yield 0
+            }
+            # cs: finally
+            # cs: {
+                # cs: Console.CancelKeyPress -= cancelHandler;
+            }
+        }
+        # cs: catch (Exception error)
+        # cs: {
+            # cs: Console.Error.WriteLine($"Potreby Polyglot Host: {error.Message}");
+            yield 2
+        }
+    }
+
+    craft ParseOptions(args) {
+    # cs: {
+        # cs: bool dryRun = false;
+        # cs: bool emitJson = false;
+        # cs: bool selfTest = false;
+        # cs: int jobs = 4;
+        # cs: int timeoutSeconds = 1800;
+        # cs: string? python = null;
+        # cs: string? root = null;
+
+        # cs: for (int index = 0; index < args.Length; index++)
+        # cs: {
+            # cs: string argument = args[index];
+            # cs: switch (argument)
+            # cs: {
+                # cs: case "--dry-run":
+                    # cs: dryRun = true;
+                    # cs: break;
+                # cs: case "--json":
+                    # cs: emitJson = true;
+                    # cs: break;
+                # cs: case "--self-test":
+                    # cs: selfTest = true;
+                    # cs: break;
+                # cs: case "--jobs":
+                    # cs: jobs = ParsePositiveInt(NextValue(args, ref index, argument), argument);
+                    # cs: break;
+                # cs: case "--timeout":
+                    # cs: timeoutSeconds = ParsePositiveInt(NextValue(args, ref index, argument), argument);
+                    # cs: break;
+                # cs: case "--python":
+                    # cs: python = NextValue(args, ref index, argument);
+                    # cs: break;
+                # cs: case "--root":
+                    # cs: root = NextValue(args, ref index, argument);
+                    # cs: break;
+                # cs: default:
+                    # cs: throw new ArgumentException($"Unknown argument: {argument}");
+            }
+        }
+
+        # cs: if (jobs > 16)
+            # cs: throw new ArgumentOutOfRangeException(nameof(jobs), "The fabric supports at most 16 workers.");
+
+        yield new Options(dryRun, emitJson, selfTest, jobs, timeoutSeconds, python, root)
+    }
+
+    craft NextValue(args, int, option) {
+    # cs: {
+        # cs: index++;
+        # cs: if (index >= args.Length || args[index].StartsWith("--", StringComparison.Ordinal))
+            # cs: throw new ArgumentException($"{option} requires a value.");
+        yield args[index]
+    }
+
+    craft ParsePositiveInt(value, option) {
+    # cs: {
+        # cs: if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int result) ||
+            # cs: result <= 0)
+            # cs: throw new ArgumentException($"{option} requires a positive integer.");
+        yield result
+    }
+
+    craft FindRepositoryRoot(requestedRoot) {
+    # cs: {
+        # cs: if (!string.IsNullOrWhiteSpace(requestedRoot))
+        # cs: {
+            # cs: string fullPath = Path.GetFullPath(requestedRoot);
+            # cs: if (IsRepositoryRoot(fullPath))
+                yield fullPath
+            # cs: throw new DirectoryNotFoundException($"Not a Potreby repository root: {fullPath}");
+        }
+
+        # cs: string[] startingPaths = [Directory.GetCurrentDirectory(), AppContext.BaseDirectory];
+        # cs: foreach (string start in startingPaths)
+        # cs: {
+            # cs: DirectoryInfo? directory = new(Path.GetFullPath(start));
+            # cs: while (directory is not null)
+            # cs: {
+                # cs: if (IsRepositoryRoot(directory.FullName))
+                    yield directory.FullName
+                # cs: directory = directory.Parent;
+            }
+        }
+
+        # cs: throw new DirectoryNotFoundException(
+            # cs: "Could not find the Potreby root. Run from the repository or pass --root PATH.");
+    }
+
+    craft IsRepositoryRoot(path) {
+    # cs: {
+        yield File.Exists(Path.Combine(path, "tools", "polyglot_fabric.py")) &&
+               # cs: File.Exists(Path.Combine(path, ManifestRelativePath));
+    }
+
+    craft FindPythonExecutable() {
+    # cs: {
+        # cs: string[] candidates = OperatingSystem.IsWindows()
+            # cs: ? ["python", "python3"]
+            # cs: : ["python3", "python"];
+
+        # cs: foreach (string candidate in candidates)
+        # cs: {
+            # cs: if (IsOnPath(candidate))
+                yield candidate
+        }
+
+        # cs: throw new FileNotFoundException(
+            # cs: "Python was not found on PATH. Install Python 3 or pass --python EXECUTABLE.");
+    }
+
+    craft IsOnPath(executable) {
+    # cs: {
+        # cs: if (Path.IsPathRooted(executable))
+            yield File.Exists(executable)
+
+        # cs: string[] extensions = OperatingSystem.IsWindows()
+            # cs: ? ["", ".exe", ".cmd", ".bat"]
+            # cs: : [""];
+        # cs: string pathValue = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+
+        # cs: foreach (string directory in pathValue.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        # cs: {
+            # cs: foreach (string extension in extensions)
+            # cs: {
+                # cs: string candidate = Path.Combine(directory, executable + extension);
+                # cs: if (File.Exists(candidate))
+                    yield true
+            }
+        }
+
+        yield false
+    }
+
+    craft RunSelfTest(manifestPath) {
+    # cs: {
+        # cs: using JsonDocument document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        # cs: JsonElement root = document.RootElement;
+
+        # cs: if (root.GetProperty("schema").GetString() != "vhs.polyglot-fabric.v1")
+            # cs: throw new InvalidDataException("Unexpected four-core fabric schema.");
+
+        vary ids := new HashSet<string>(StringComparer.Ordinal)
+        vary languages := new HashSet<string>(StringComparer.Ordinal)
+        # cs: foreach (JsonElement lane in root.GetProperty("lanes").EnumerateArray())
+        # cs: {
+            # cs: string id = lane.GetProperty("id").GetString() ?? string.Empty;
+            # cs: string language = lane.GetProperty("language").GetString() ?? string.Empty;
+            # cs: if (id.Length == 0 || !ids.Add(id))
+                # cs: throw new InvalidDataException("Lane IDs must be unique and non-empty.");
+            # cs: languages.Add(language);
+        }
+
+        # cs: if (!languages.SetEquals(RequiredLanguages))
+            # cs: throw new InvalidDataException(
+                # cs: "The profile must contain exactly C++20, Reaper, C#/.NET 10 and C17/TensorCompute lanes.");
+
+        emit "POTREBY_FOUR_CORE_POLYGLOT_HOST_V1:PASS"
+        emit $"Validated {ids.Count} lanes across {languages.Count} technology cores."
+        yield 0
+    }
+
+    craft PrintSummary(report, status) {
+    # cs: {
+        emit $"Potreby Four-Core Polyglot Fabric · {status.ToUpperInvariant()}"
+        # cs: foreach (JsonElement lane in report.GetProperty("lanes").EnumerateArray())
+        # cs: {
+            # cs: string id = lane.GetProperty("id").GetString() ?? "unknown";
+            # cs: string language = lane.GetProperty("language").GetString() ?? "unknown";
+            # cs: string laneStatus = lane.GetProperty("status").GetString() ?? "unknown";
+            # cs: double duration = lane.TryGetProperty("duration_seconds", out JsonElement durationValue)
+                # cs: ? durationValue.GetDouble()
+                # cs: : 0.0;
+            emit $"[{laneStatus.ToUpperInvariant(),8}] {language} · {id} · {duration:F2}s"
+
+            # cs: if (lane.TryGetProperty("reason", out JsonElement reason))
+                emit $"  {reason.GetString()}"
+        }
+
+        # cs: double wallSeconds = report.GetProperty("wall_seconds").GetDouble();
+        # cs: int workers = report.GetProperty("parallel_workers").GetInt32();
+        emit $"Wall time: {wallSeconds:F2}s · parallel workers: {workers}"
+    }
+
+    craft PrintUsage() {
+    # cs: {
+        # cs: Console.WriteLine("""
+            # cs: Potreby Polyglot Host
+
+            # cs: --self-test          Validate the four-core manifest without launching workers.
+            # cs: --dry-run            Validate and print the four-core execution plan.
+            # cs: --jobs N             Maximum concurrent fabric workers (default: 4, max: 16).
+            # cs: --timeout N          Per-lane timeout in seconds (default: 1800).
+            # cs: --python PATH        Python executable used to launch the repository fabric.
+            # cs: --root PATH          Potreby repository root.
+            # cs: --json               Emit the versioned JSON fabric report.
+            # cs: """);
+    }
+}
+}}}}}}}}}}}

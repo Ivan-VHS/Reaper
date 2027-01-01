@@ -1,0 +1,61 @@
+# Converted from Python: integrated/Reaper/tests/test_vanguard.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.vanguard import VanguardSentinel
+# class VanguardSentinelTests(unittest.TestCase)
+craft VanguardSentinelTests__test_healthy_probe_and_actor_status(self) {
+    make sentinel := VanguardSentinel()
+    make _ := sentinel["watch"]("database", "lambda: True")
+    make report := sentinel["inspect"]([{"name": "worker", "failed": false, "done": false}])
+    make _ := self["assertTrue"](report["healthy"])
+    make _ := self["assertEqual"]("[item.state for item in report.findings]", ["healthy", "healthy"])
+}
+
+craft VanguardSentinelTests__test_unhealthy_probe_is_reported_and_recovery_is_explicit(self) {
+    make recovered := []
+    make sentinel := VanguardSentinel()
+    make _ := sentinel["watch"]("cache", "lambda: False", "lambda: recovered.append('reset')", 1)
+    make report := sentinel["inspect"]()
+    make _ := self["assertFalse"](report["healthy"])
+    make _ := self["assertEqual"](len(report["unhealthy"]), 1)
+    make _ := self["assertEqual"](recovered, [])
+    make _ := self["assertTrue"](sentinel["recover"]("cache"))
+    make _ := self["assertEqual"](recovered, ["reset"])
+    make _ := self["assertFalse"](sentinel["recover"]("cache"))
+}
+
+craft VanguardSentinelTests__test_probe_exception_and_actor_failure_are_critical(self) {
+    make sentinel := VanguardSentinel()
+    craft broken() {
+        # py-stmt: raise OSError('probe unavailable')
+    }
+
+    make _ := sentinel["watch"]("disk", broken)
+    make report := sentinel["inspect"]([{"name": "worker", "failed": true, "failure": "handler crashed"}])
+    make _ := self["assertEqual"]("[item.state for item in report.findings]", ["critical", "critical"])
+    make _ := self["assertIn"]("OSError", report["findings"][0]["detail"])
+}
+
+craft VanguardSentinelTests__test_restart_history_marks_actor_degraded(self) {
+    make sentinel := VanguardSentinel()
+    make report := sentinel["inspect"]([{"name": "worker", "failed": false, "restarts": 2, "done": false}])
+    make _ := self["assertEqual"](report["findings"][0]["state"], "degraded")
+}
+
+craft VanguardSentinelTests__test_recovery_budget_and_watch_limits_are_enforced(self) {
+    make sentinel := VanguardSentinel(1)
+    make _ := sentinel["watch"]("one", "lambda: False", "lambda: None", 1)
+    # py-with: self.assertRaises(ValueError)
+    make _ := sentinel["watch"]("two", "lambda: True")
+    make _ := sentinel["inspect"]()
+    make _ := self["assertTrue"](sentinel["recover"]("one"))
+    make _ := self["assertFalse"](sentinel["recover"]("one"))
+    # py-with: self.assertRaises(ValueError)
+    make _ := sentinel["watch"]("invalid", "lambda: True", 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

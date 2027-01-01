@@ -1,0 +1,220 @@
+# DIND animation timing, keyframes and exposure-sheet model.
+# This module evaluates animation values; pixel drawing and rig deformation
+# remain responsibilities of a qualified animation host.
+export make DIND_ANIMATION_TAKE_SCHEMA := "dind.animation-take.v1"
+export make DIND_ANIMATION_CHANNEL_SCHEMA := "dind.animation-channel.v1"
+export make DIND_ANIMATION_KEY_SCHEMA := "dind.animation-key.v1"
+export make DIND_EXPOSURE_SCHEMA := "dind.exposure.v1"
+
+export craft dind_animation_property_valid(property) {
+    yield contains([
+        "position_x", "position_y", "scale_x", "scale_y",
+        "rotation", "opacity", "anchor_x", "anchor_y",
+        "camera_x", "camera_y", "camera_zoom", "camera_rotation",
+        "mouth_open", "eye_blink", "custom_scalar"
+    ], property)
+}
+
+export craft dind_interpolation_valid(mode) {
+    yield contains(["hold", "linear", "smooth"], mode)
+}
+
+export craft dind_animation_key_valid(key, duration_frames) {
+    when kind(key) != "list" or size(key) != 5 { yield false }
+    when key[0] != DIND_ANIMATION_KEY_SCHEMA { yield false }
+    when kind(key[1]) != "text" or size(trim(key[1])) == 0 { yield false }
+    when kind(key[2]) != "number" or key[2] % 1 != 0 { yield false }
+    when key[2] < 0 or key[2] >= duration_frames { yield false }
+    when kind(key[3]) != "number" { yield false }
+    yield dind_interpolation_valid(key[4])
+}
+
+export craft dind_animation_channel_valid(channel, duration_frames) {
+    when kind(channel) != "list" or size(channel) != 4 { yield false }
+    when channel[0] != DIND_ANIMATION_CHANNEL_SCHEMA { yield false }
+    when kind(channel[1]) != "text" or size(trim(channel[1])) == 0 { yield false }
+    when not dind_animation_property_valid(channel[2]) or kind(channel[3]) != "list" { yield false }
+    when size(channel[3]) == 0 { yield false }
+    vary previous_frame := -1
+    each key in channel[3] {
+        when not dind_animation_key_valid(key, duration_frames) { yield false }
+        when key[2] <= previous_frame { yield false }
+        change previous_frame := key[2]
+    }
+    yield true
+}
+
+export craft dind_exposure_valid(exposure, duration_frames) {
+    when kind(exposure) != "list" or size(exposure) != 5 { yield false }
+    when exposure[0] != DIND_EXPOSURE_SCHEMA { yield false }
+    when kind(exposure[1]) != "text" or size(trim(exposure[1])) == 0 { yield false }
+    when kind(exposure[2]) != "number" or exposure[2] % 1 != 0 or exposure[2] < 0 { yield false }
+    when kind(exposure[3]) != "number" or exposure[3] % 1 != 0 or exposure[3] < 1 { yield false }
+    when exposure[2] + exposure[3] > duration_frames { yield false }
+    yield kind(exposure[4]) == "text" and size(trim(exposure[4])) > 0
+}
+
+export craft dind_animation_take_valid(take) {
+    when kind(take) != "list" or size(take) != 7 { yield false }
+    when take[0] != DIND_ANIMATION_TAKE_SCHEMA { yield false }
+    when kind(take[1]) != "text" or size(trim(take[1])) == 0 { yield false }
+    when kind(take[2]) != "text" or size(trim(take[2])) == 0 { yield false }
+    when kind(take[3]) != "number" or take[3] % 1 != 0 or take[3] < 1 { yield false }
+    when kind(take[4]) != "text" or kind(take[5]) != "list" or kind(take[6]) != "list" { yield false }
+    vary channel_ids := []
+    vary properties := []
+    each channel in take[5] {
+        when not dind_animation_channel_valid(channel, take[3]) { yield false }
+        when contains(channel_ids, channel[1]) or contains(properties, channel[2]) { yield false }
+        change channel_ids := push(channel_ids, channel[1])
+        change properties := push(properties, channel[2])
+    }
+    vary exposure_ids := []
+    each exposure in take[6] {
+        when not dind_exposure_valid(exposure, take[3]) { yield false }
+        when contains(exposure_ids, exposure[1]) { yield false }
+        change exposure_ids := push(exposure_ids, exposure[1])
+    }
+    each index in range(0, size(take[6])) {
+        each other in range(index + 1, size(take[6])) {
+            make left := take[6][index]
+            make right := take[6][other]
+            when left[2] < right[2] + right[3] and right[2] < left[2] + left[3] {
+                yield false
+            }
+        }
+    }
+    yield true
+}
+
+export craft dind_animation_take_new(take_id, shot_id, duration_frames, layer_name) {
+    when kind(take_id) != "text" or size(trim(take_id)) == 0 { yield ["ERR", "take id is required"] }
+    when kind(shot_id) != "text" or size(trim(shot_id)) == 0 { yield ["ERR", "shot id is required"] }
+    when kind(duration_frames) != "number" or duration_frames % 1 != 0 or duration_frames < 1 or duration_frames > 2000000000 {
+        yield ["ERR", "duration must be a positive integer frame count"]
+    }
+    when kind(layer_name) != "text" or size(trim(layer_name)) == 0 { yield ["ERR", "layer name is required"] }
+    yield ["OK", [DIND_ANIMATION_TAKE_SCHEMA, take_id, shot_id, duration_frames, layer_name, [], []]]
+}
+
+export craft dind_animation_keyframe_add(take, channel_id, property, key_id, frame, value, mode) {
+    when not dind_animation_take_valid(take) { yield ["ERR", "animation take is invalid"] }
+    when kind(channel_id) != "text" or size(trim(channel_id)) == 0 { yield ["ERR", "channel id is required"] }
+    when not dind_animation_property_valid(property) { yield ["ERR", "unsupported animation property"] }
+    when kind(key_id) != "text" or size(trim(key_id)) == 0 { yield ["ERR", "keyframe id is required"] }
+    when kind(frame) != "number" or frame % 1 != 0 or frame < 0 or frame >= take[3] { yield ["ERR", "keyframe frame is outside the take"] }
+    when kind(value) != "number" { yield ["ERR", "keyframe value must be numeric"] }
+    when not dind_interpolation_valid(mode) { yield ["ERR", "unsupported interpolation mode"] }
+
+    each channel in take[5] {
+        each key in channel[3] {
+            when key[1] == key_id { yield ["ERR", "keyframe id is already used"] }
+        }
+    }
+    each exposure in take[6] {
+        when exposure[1] == key_id { yield ["ERR", "keyframe id conflicts with an exposure id"] }
+    }
+
+    vary channels := []
+    vary channel_found := false
+    each channel in take[5] {
+        when channel[1] == channel_id {
+            change channel_found := true
+            when channel[2] != property { yield ["ERR", "channel property cannot change"] }
+            make last_key := channel[3][size(channel[3]) - 1]
+            when frame <= last_key[2] { yield ["ERR", "keyframes in a channel must be appended in increasing frame order"] }
+            make key := [DIND_ANIMATION_KEY_SCHEMA, key_id, frame, value, mode]
+            change channels := push(channels, [
+                channel[0], channel[1], channel[2], push(channel[3], key)
+            ])
+        } otherwise {
+            change channels := push(channels, channel)
+        }
+    }
+    when not channel_found {
+        make key := [DIND_ANIMATION_KEY_SCHEMA, key_id, frame, value, mode]
+        make channel := [DIND_ANIMATION_CHANNEL_SCHEMA, channel_id, property, [key]]
+        change channels := push(channels, channel)
+    }
+    make updated := [
+        take[0], take[1], take[2], take[3], take[4], channels, take[6]
+    ]
+    when not dind_animation_take_valid(updated) { yield ["ERR", "keyframe update violated animation contract"] }
+    yield ["OK", updated]
+}
+
+export craft dind_animation_evaluate(take, channel_id, frame) {
+    when not dind_animation_take_valid(take) { yield ["ERR", "animation take is invalid"] }
+    when kind(frame) != "number" or frame % 1 != 0 or frame < 0 or frame >= take[3] {
+        yield ["ERR", "sample frame is outside the take"]
+    }
+    make channel := dind_animation_find_channel(take, channel_id)
+    when channel == nothing { yield ["ERR", "animation channel does not exist"] }
+    make keys := channel[3]
+    when frame <= keys[0][2] { yield ["OK", keys[0][3]] }
+    make last_key := keys[size(keys) - 1]
+    when frame >= last_key[2] { yield ["OK", last_key[3]] }
+
+    vary left_key := keys[0]
+    vary right_key := nothing
+    each key in keys {
+        when key[2] <= frame { change left_key := key }
+        when key[2] > frame and right_key == nothing { change right_key := key }
+    }
+    when right_key == nothing { yield ["OK", left_key[3]] }
+    when left_key[4] == "hold" { yield ["OK", left_key[3]] }
+
+    make span := right_key[2] - left_key[2]
+    make linear_t := (frame - left_key[2]) / span
+    vary amount := linear_t
+    when left_key[4] == "smooth" {
+        change amount := linear_t * linear_t * (3 - 2 * linear_t)
+    }
+    yield ["OK", left_key[3] + (right_key[3] - left_key[3]) * amount]
+}
+
+export craft dind_animation_find_channel(take, channel_id) {
+    each channel in take[5] {
+        when channel[1] == channel_id { yield channel }
+    }
+    yield nothing
+}
+
+export craft dind_exposure_add(take, exposure_id, start_frame, duration_frames, asset_ref) {
+    when not dind_animation_take_valid(take) { yield ["ERR", "animation take is invalid"] }
+    when kind(exposure_id) != "text" or size(trim(exposure_id)) == 0 { yield ["ERR", "exposure id is required"] }
+    when kind(start_frame) != "number" or start_frame % 1 != 0 or start_frame < 0 { yield ["ERR", "exposure start must be a non-negative frame"] }
+    when kind(duration_frames) != "number" or duration_frames % 1 != 0 or duration_frames < 1 { yield ["ERR", "exposure duration must be positive"] }
+    when kind(asset_ref) != "text" or size(trim(asset_ref)) == 0 { yield ["ERR", "exposure asset reference is required"] }
+    when start_frame + duration_frames > take[3] { yield ["ERR", "exposure exceeds the take duration"] }
+    each exposure in take[6] {
+        when exposure[1] == exposure_id { yield ["ERR", "exposure id is already used"] }
+        when start_frame < exposure[2] + exposure[3] and exposure[2] < start_frame + duration_frames {
+            yield ["ERR", "exposure overlaps an existing cel on this sheet"]
+        }
+    }
+    each channel in take[5] {
+        each key in channel[3] {
+            when key[1] == exposure_id { yield ["ERR", "exposure id conflicts with a keyframe id"] }
+        }
+    }
+    make exposure := [DIND_EXPOSURE_SCHEMA, exposure_id, start_frame, duration_frames, asset_ref]
+    make updated := [
+        take[0], take[1], take[2], take[3], take[4], take[5], push(take[6], exposure)
+    ]
+    when not dind_animation_take_valid(updated) { yield ["ERR", "exposure update violated animation contract"] }
+    yield ["OK", updated]
+}
+
+export craft dind_exposure_at(take, frame) {
+    when not dind_animation_take_valid(take) { yield ["ERR", "animation take is invalid"] }
+    when kind(frame) != "number" or frame % 1 != 0 or frame < 0 or frame >= take[3] {
+        yield ["ERR", "sample frame is outside the take"]
+    }
+    each exposure in take[6] {
+        when frame >= exposure[2] and frame < exposure[2] + exposure[3] {
+            yield ["OK", exposure[4]]
+        }
+    }
+    yield ["OK", nothing]
+}

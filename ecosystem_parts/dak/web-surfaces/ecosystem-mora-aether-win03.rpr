@@ -1,0 +1,25 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.ecosystem-mora-aether-win03", "AETHER-WIN03 · MORA", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.ecosystem.mora.aether.win03.root", "", "window", "root", "AETHER-WIN03 · MORA", "", "visible", 0, "p.ecosystem.mora.aether.win03.session"],
+            ["p.ecosystem.mora.aether.win03.header", "p.ecosystem.mora.aether.win03.root", "header", "topbar", "AETHER-WIN03 · MORA", "", "visible", 0, ""],
+            ["p.ecosystem.mora.aether.win03.main", "p.ecosystem.mora.aether.win03.root", "workspace_grid", "content", "Content area for AETHER-WIN03 · MORA", "", "visible", 0, ""],
+            ["p.ecosystem.mora.aether.win03.heading.1", "p.ecosystem.mora.aether.win03.main", "article", "primary", "AETHER-WIN03 — локальный трекер задач и маршрутных узлов в MORA.", "", "visible", 0, ""],
+            ["p.ecosystem.mora.aether.win03.control.1", "p.ecosystem.mora.aether.win03.main", "link", "navigation", "← MORA / DESKTOP", "p.ecosystem.mora.aether.win03.action.1", "visible", 1, ""]
+        ],
+        [
+            ["p.ecosystem.mora.aether.win03.action.1", "navigate", "ui.navigate", false, "", "p.ecosystem.mora.aether.win03.control.1"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "ecosystem/mora/aether-win03.html", "2f0b2c33ca23bd3a2eb5c66d0fba13c33ad5a85d", "AETHER-WIN03 · MORA"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

@@ -1,0 +1,239 @@
+# Potreby release installer — Reaper policy layer.
+# Network transport, archive byte decoding and filesystem mutations are
+# supplied by a trusted host provider. This module returns decisions/plans only.
+
+import "validate_project_data.rpr" as paths
+import "validate_asset_manifests.rpr" as asset_checks
+
+export make POTREBY_INSTALL_ARCHIVE_SUFFIX := "-Linux-x86_64.tar.gz"
+export make POTREBY_INSTALL_ARCHIVE_PREFIX := "Potreby-"
+
+export craft potreby_install_strip_prefix(value, prefix) {
+    when kind(value) != "text" or kind(prefix) != "text" or
+         not starts_with(value, prefix) {
+        yield ""
+    }
+    vary result := ""
+    each index in range(size(prefix), size(value)) {
+        change result := result ++ value[index]
+    }
+    yield result
+}
+
+export craft potreby_install_archive_name_valid(name) {
+    when kind(name) != "text" or
+         not starts_with(name, POTREBY_INSTALL_ARCHIVE_PREFIX) or
+         not ends_with(name, POTREBY_INSTALL_ARCHIVE_SUFFIX) {
+        yield false
+    }
+    make middle := potreby_install_strip_prefix(name, POTREBY_INSTALL_ARCHIVE_PREFIX)
+    make pieces := split(middle, POTREBY_INSTALL_ARCHIVE_SUFFIX)
+    when size(pieces) != 2 or pieces[1] != "" { yield false }
+    make version := pieces[0]
+    when size(version) == 0 or
+         not contains("0123456789", version[0]) {
+        yield false
+    }
+    make allowed := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+-"
+    vary index := 0
+    loop while index < size(version) {
+        when not contains(allowed, version[index]) { yield false }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft potreby_install_platform_supported(system_name, machine_name) {
+    when kind(system_name) != "text" or kind(machine_name) != "text" {
+        yield false
+    }
+    yield lower(system_name) == "linux" and
+        (lower(machine_name) == "x86_64" or lower(machine_name) == "amd64")
+}
+
+export craft potreby_install_select_release(
+    releases, requested_tag, include_prereleases
+) {
+    when kind(releases) != "list" or kind(include_prereleases) != "boolean" {
+        yield [false, "POTREBY-INSTALL-E001: release list or prerelease flag is invalid"]
+    }
+    when kind(requested_tag) != "nothing" and kind(requested_tag) != "text" {
+        yield [false, "POTREBY-INSTALL-E002: requested release tag must be text or nothing"]
+    }
+
+    vary found := false
+    vary best_date := ""
+    vary best_release := {}
+    vary best_archive := {}
+    vary best_checksums := {}
+    each release in releases {
+        when kind(release) == "map" {
+            vary eligible := true
+            when get(release, "draft", false) != false {
+                change eligible := false
+            }
+            when kind(requested_tag) == "text" and requested_tag != "" and
+                 get(release, "tag_name", "") != requested_tag {
+                change eligible := false
+            }
+            when (kind(requested_tag) != "text" or requested_tag == "") and
+                 get(release, "prerelease", false) == true and
+                 include_prereleases == false {
+                change eligible := false
+            }
+
+            make assets := get(release, "assets", [])
+            vary archive := {}
+            vary checksums := {}
+            when kind(assets) == "list" {
+                each asset in assets {
+                    when kind(asset) == "map" {
+                        make asset_name := get(asset, "name", "")
+                        when potreby_install_archive_name_valid(asset_name) {
+                            change archive := asset
+                        }
+                        when asset_name == "SHA256SUMS" {
+                            change checksums := asset
+                        }
+                    }
+                }
+            }
+
+            when kind(archive) != "map" or kind(checksums) != "map" {
+                change eligible := false
+            }
+            when eligible {
+                make published_at := get(release, "published_at", "")
+                when not found or published_at > best_date {
+                    change found := true
+                    change best_date := published_at
+                    change best_release := release
+                    change best_archive := archive
+                    change best_checksums := checksums
+                }
+            }
+        }
+    }
+
+    when not found {
+        yield [false, "POTREBY-INSTALL-E003: no eligible release with Linux x86_64 archive and SHA256SUMS"]
+    }
+    yield [true, best_release, best_archive, best_checksums]
+}
+
+export craft potreby_install_checksum_digest(checksum_text, asset_name) {
+    when kind(checksum_text) != "text" or
+         kind(asset_name) != "text" or size(asset_name) == 0 {
+        yield [false, "POTREBY-INSTALL-E004: checksum text or asset name is invalid"]
+    }
+    make lines := split(checksum_text, "\n")
+    each line in lines {
+        make normalized_tabs := replace(trim(line), "\t", " ")
+        vary normalized := normalized_tabs
+        loop while contains(normalized, "  ") {
+            change normalized := replace(normalized, "  ", " ")
+        }
+        when size(normalized) > 0 {
+            make raw_parts := split(normalized, " ")
+            vary parts := []
+            each part in raw_parts {
+                when part != "" {
+                    change parts := push(parts, part)
+                }
+            }
+            when size(parts) >= 2 {
+                vary filename := parts[size(parts) - 1]
+                when starts_with(filename, "*") {
+                    change filename := potreby_install_strip_prefix(filename, "*")
+                }
+                when filename == asset_name {
+                    make digest := lower(parts[0])
+                    when asset_checks["potreby_asset_sha256_valid"](digest) {
+                        yield [true, digest]
+                    }
+                }
+            }
+        }
+    }
+    yield [false, "POTREBY-INSTALL-E005: SHA256SUMS has no valid entry for the selected archive"]
+}
+
+export craft potreby_install_archive_entry_valid(entry) {
+    when kind(entry) != "map" {
+        yield [false, "", "POTREBY-INSTALL-E006: archive entry evidence must be an object"]
+    }
+    make name := get(entry, "name")
+    when not paths["potreby_data_path_canonical"](name) {
+        yield [false, "", "POTREBY-INSTALL-E007: archive path is unsafe"]
+    }
+    when get(entry, "is_symlink", false) == true or
+         get(entry, "is_hardlink", false) == true or
+         get(entry, "is_device", false) == true or
+         get(entry, "is_fifo", false) == true {
+        yield [false, name, "POTREBY-INSTALL-E008: archive link/device/FIFO entries are forbidden"]
+    }
+    make is_directory := get(entry, "is_directory", false)
+    make is_file := get(entry, "is_file", false)
+    when kind(is_directory) != "boolean" or kind(is_file) != "boolean" or
+         is_directory == is_file {
+        yield [false, name, "POTREBY-INSTALL-E009: only regular files and directories may be extracted"]
+    }
+    when is_directory {
+        yield [true, name, "directory"]
+    }
+    yield [true, name, "file"]
+}
+
+export craft potreby_install_activation_plan(evidence, executable_relative_path) {
+    when kind(evidence) != "map" {
+        yield [false, "POTREBY-INSTALL-E010: activation evidence must be an object"]
+    }
+    when not paths["potreby_data_path_canonical"](executable_relative_path) {
+        yield [false, "POTREBY-INSTALL-E011: executable path must be canonical and relative"]
+    }
+    when get(evidence, "payload_is_symlink") != false or
+         get(evidence, "payload_is_directory") != true {
+        yield [false, "POTREBY-INSTALL-E012: staged payload must be a real directory"]
+    }
+    when get(evidence, "target_parent_exists") != true or
+         get(evidence, "same_filesystem") != true {
+        yield [false, "POTREBY-INSTALL-E013: destination parent and same-filesystem preconditions are required"]
+    }
+    when get(evidence, "destination_exists") != false or
+         get(evidence, "destination_is_symlink") != false {
+        yield [false, "POTREBY-INSTALL-E014: release destination must not exist"]
+    }
+    when get(evidence, "payload_inside_install_root") != true {
+        yield [false, "POTREBY-INSTALL-E015: staged payload must be inside install root"]
+    }
+    when get(evidence, "executable_exists") != true or
+         get(evidence, "executable_is_symlink") != false {
+        yield [false, "POTREBY-INSTALL-E016: staged executable must be a regular non-symlink file"]
+    }
+
+    make launcher_exists := get(evidence, "launcher_exists", false)
+    make launcher_is_symlink := get(evidence, "launcher_is_symlink", false)
+    when kind(launcher_exists) != "boolean" or
+         kind(launcher_is_symlink) != "boolean" {
+        yield [false, "POTREBY-INSTALL-E017: launcher evidence is invalid"]
+    }
+    make replace_launcher := not launcher_exists or launcher_is_symlink
+    vary actions := ["atomic_move_staged_payload"]
+    when replace_launcher {
+        change actions := push(actions, "create_temporary_launcher_symlink")
+        change actions := push(actions, "atomic_replace_launcher")
+    }
+    change actions := push(actions, "rollback_payload_move_if_launcher_replacement_fails")
+    change actions := push(actions, "remove_temporary_link_on_failure")
+
+    yield [true, {
+        "schema": "potreby.install-activation-plan.v1",
+        "executable_relative_path": executable_relative_path,
+        "replace_launcher": replace_launcher,
+        "preserve_existing_regular_launcher": not replace_launcher,
+        "actions": actions,
+        "application_launch_performed": false,
+        "filesystem_mutation_performed": false,
+        "user_data_path": "~/.local/share/potreby"
+    }]
+}

@@ -1,0 +1,110 @@
+# CGI source-level geometry. The numerical helper must converge on the bounded coordinate domain.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+
+export craft dind_vec3_valid(value) {
+    when kind(value) != "list" or size(value) != 3 { yield false }
+    each component in value {
+        when not core["dind_number"](component, -1000000000, 1000000000) { yield false }
+    }
+    yield true
+}
+export craft dind_vec3_add(left, right) {
+    when not dind_vec3_valid(left) or not dind_vec3_valid(right) { yield nothing }
+    yield [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
+}
+export craft dind_vec3_subtract(left, right) {
+    when not dind_vec3_valid(left) or not dind_vec3_valid(right) { yield nothing }
+    yield [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
+}
+export craft dind_vec3_dot(left, right) {
+    when not dind_vec3_valid(left) or not dind_vec3_valid(right) { yield nothing }
+    yield left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
+}
+export craft dind_vec3_cross(left, right) {
+    when not dind_vec3_valid(left) or not dind_vec3_valid(right) { yield nothing }
+    yield [
+        left[1] * right[2] - left[2] * right[1],
+        left[2] * right[0] - left[0] * right[2],
+        left[0] * right[1] - left[1] * right[0]
+    ]
+}
+export craft dind_sqrt_nonnegative(value) {
+    when kind(value) != "number" or value < 0 or value > 3000000000000000000 { yield nothing }
+    when value == 0 { yield 0 }
+    vary guess := value
+    when guess < 1 { change guess := 1 }
+    vary iteration := 0
+    loop while iteration < 64 {
+        change guess := (guess + value / guess) / 2
+        change iteration := iteration + 1
+    }
+    yield guess
+}
+export craft dind_vec3_length(value) {
+    when not dind_vec3_valid(value) { yield nothing }
+    yield dind_sqrt_nonnegative(dind_vec3_dot(value, value))
+}
+export craft dind_vec3_normalize(value) {
+    make length := dind_vec3_length(value)
+    when length == nothing or length <= 0.000000001 { yield nothing }
+    yield [value[0] / length, value[1] / length, value[2] / length]
+}
+export craft dind_mat4_valid(matrix) {
+    when kind(matrix) != "list" or size(matrix) != 16 { yield false }
+    each value in matrix {
+        when not core["dind_number"](value, -1000000000, 1000000000) { yield false }
+    }
+    yield true
+}
+export craft dind_mat4_project(matrix, vertex) {
+    when not dind_mat4_valid(matrix) or not dind_vec3_valid(vertex) {
+        yield ["ERR", "DIND-CGI-0001", "projection matrix or vertex is invalid"]
+    }
+    make x := matrix[0] * vertex[0] + matrix[1] * vertex[1] + matrix[2] * vertex[2] + matrix[3]
+    make y := matrix[4] * vertex[0] + matrix[5] * vertex[1] + matrix[6] * vertex[2] + matrix[7]
+    make z := matrix[8] * vertex[0] + matrix[9] * vertex[1] + matrix[10] * vertex[2] + matrix[11]
+    make w := matrix[12] * vertex[0] + matrix[13] * vertex[1] + matrix[14] * vertex[2] + matrix[15]
+    when w == 0 { yield ["ERR", "DIND-CGI-0002", "projected homogeneous coordinate has zero w"] }
+    yield ["OK", [x / w, y / w, z / w]]
+}
+export craft dind_mesh_valid(mesh) {
+    when kind(mesh) != "map" or size(mesh) != 3 { yield false }
+    when not core["dind_identifier"](mesh.mesh_id, 96) { yield false }
+    when kind(mesh.vertices) != "list" or size(mesh.vertices) < 3 or size(mesh.vertices) > 10000 { yield false }
+    when kind(mesh.triangles) != "list" or size(mesh.triangles) < 1 or size(mesh.triangles) > 20000 { yield false }
+    each vertex in mesh.vertices {
+        when not dind_vec3_valid(vertex) { yield false }
+    }
+    each triangle in mesh.triangles {
+        when kind(triangle) != "list" or size(triangle) != 3 { yield false }
+        each index in triangle {
+            when not core["dind_integer"](index, 0, size(mesh.vertices) - 1) { yield false }
+        }
+        when triangle[0] == triangle[1] or triangle[1] == triangle[2] or triangle[0] == triangle[2] { yield false }
+    }
+    yield true
+}
+export craft dind_mesh_project(matrix, mesh) {
+    when not dind_mat4_valid(matrix) or not dind_mesh_valid(mesh) { yield ["ERR", "DIND-CGI-0003", "mesh or camera matrix is invalid"] }
+    vary projected := []
+    each vertex in mesh.vertices {
+        make point := dind_mat4_project(matrix, vertex)
+        when point[0] != "OK" { yield point }
+        change projected := push(projected, point[1])
+    }
+    yield ["OK", projected]
+}
+export craft dind_triangle_normal(a, b, c) {
+    when not dind_vec3_valid(a) or not dind_vec3_valid(b) or not dind_vec3_valid(c) { yield nothing }
+    make edge_a := dind_vec3_subtract(b, a)
+    make edge_b := dind_vec3_subtract(c, a)
+    yield dind_vec3_normalize(dind_vec3_cross(edge_a, edge_b))
+}
+export craft dind_cgi_preflight(provider, render_mode) {
+    when not contains(["raster", "pathtrace"], render_mode) { yield ["DENY", "DIND-CGI-0004", "CGI render mode is invalid"] }
+    vary required := ["gpu.device.enumerate", "gpu.resource.create", "gpu.command.submit", "gpu.fence.wait", "gpu.shader.compile"]
+    when render_mode == "raster" { change required := push(required, "cgi.raster") }
+    when render_mode == "pathtrace" { change required := push(required, "cgi.pathtrace") }
+    yield host["dind_host_admit"](provider, required)
+}

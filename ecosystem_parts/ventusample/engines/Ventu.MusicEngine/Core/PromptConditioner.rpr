@@ -1,0 +1,102 @@
+# Converted from C#: engines/Ventu.MusicEngine/Core/PromptConditioner.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text.RegularExpressions;
+# cs: using Ventu.MusicEngine.Contracts;
+
+# cs: namespace Ventu.MusicEngine.Core;
+
+# cs: public sealed record MusicalConditioning(
+    # cs: string Style,
+    # cs: string Mood,
+    # cs: double Energy,
+    # cs: double Swing,
+    # cs: double Density,
+    # cs: double HarmonicColor,
+    # cs: double VocalIntensity,
+    # cs: IReadOnlyList<string> Tags);
+
+# / <summary>
+# / Converts a free-form prompt into explicit, inspectable controls.
+# / This is deterministic prompt conditioning, not a trained language model.
+# / </summary>
+# cs: public static class PromptConditioner
+# cs: {
+    # cs: private static readonly string[] MoodWords =
+    # cs: [
+        # cs: "dark", "uplifting", "melancholic", "aggressive", "warm",
+        # cs: "hopeful", "cinematic", "romantic", "tense", "dreamy"
+    # cs: ];
+
+    craft Condition(request) {
+    # cs: {
+        vary text := $"{request.Prompt} {request.Style} {request.Mood}".ToLowerInvariant()
+        vary tags := Regex.Split(text, @"[^\p{L}\p{N}]+")
+            # cs: .Where(token => token.Length > 1)
+            # cs: .Distinct(StringComparer.Ordinal)
+            # cs: .Take(96)
+            # cs: .ToArray();
+
+        vary style := ResolveStyle(request.Style, text)
+        vary mood := ResolveMood(request.Mood, text)
+
+        vary energy := 0.52
+        # cs: if (ContainsAny(text, "aggressive", "heavy", "hard", "anthem", "energetic", "club"))
+            # cs: energy += 0.28;
+        # cs: if (ContainsAny(text, "ambient", "soft", "intimate", "slow", "gentle"))
+            # cs: energy -= 0.22;
+
+        vary swing := style.Contains("boom bap", StringComparison.Ordinal) ? 0.60 : 0.52
+        # cs: if (ContainsAny(text, "swung", "shuffle", "swing")) swing += 0.13;
+        # cs: if (ContainsAny(text, "straight", "quantized", "rigid")) swing -= 0.10;
+
+        vary density := style.Contains("drill", StringComparison.Ordinal) ||
+                      # cs: style.Contains("trap", StringComparison.Ordinal) ? 0.72 : 0.58;
+        # cs: if (ContainsAny(text, "minimal", "sparse", "space")) density -= 0.20;
+        # cs: if (ContainsAny(text, "busy", "maximal", "layered", "dense")) density += 0.15;
+
+        vary harmonicColor := 0.50
+        # cs: if (ContainsAny(text, "soul", "gospel", "jazz", "neo-soul")) harmonicColor += 0.28;
+        # cs: if (ContainsAny(text, "industrial", "cold", "minimal")) harmonicColor -= 0.18;
+
+        vary vocalIntensity := request.GenerateVocals ? 0.75 : 0.0
+        # cs: if (ContainsAny(text, "choir", "harmonies", "backing vocals")) vocalIntensity = 1.0;
+        # cs: if (ContainsAny(text, "instrumental", "no vocals", "no voice")) vocalIntensity = 0.0;
+
+        yield new MusicalConditioning(
+            # cs: style,
+            # cs: mood,
+            # cs: Math.Clamp(energy, 0.15, 1.0),
+            # cs: Math.Clamp(swing, 0.35, 0.75),
+            # cs: Math.Clamp(density, 0.20, 0.95),
+            # cs: Math.Clamp(harmonicColor, 0.05, 0.95),
+            # cs: vocalIntensity,
+            # cs: tags);
+    }
+
+    craft ResolveStyle(configured, text) {
+    # cs: {
+        # cs: if (!string.IsNullOrWhiteSpace(configured) &&
+            # cs: !configured.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            yield configured.Trim()
+
+        # cs: string[] styles = ["uk drill", "boom bap", "neo soul", "r&b", "afrobeats",
+            # cs: "house", "ambient", "cinematic", "jazz", "trap", "hip hop"];
+        yield styles.FirstOrDefault(style => text.Contains(style, StringComparison.Ordinal))
+               # cs: ?? "cinematic hip hop";
+    }
+
+    craft ResolveMood(configured, text) {
+    # cs: {
+        # cs: if (!string.IsNullOrWhiteSpace(configured) &&
+            # cs: !configured.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            yield configured.Trim()
+
+        yield MoodWords.FirstOrDefault(word => text.Contains(word, StringComparison.Ordinal))
+               # cs: ?? "expressive";
+    }
+
+    craft ContainsAny(text, string__) {
+        # cs: terms.Any(term => text.Contains(term, StringComparison.Ordinal));
+}
+}}}}

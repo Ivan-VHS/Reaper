@@ -1,0 +1,103 @@
+# DAK MORA desktop shell contract.
+# Host desktop rendering is separate from the experimental kernel/compositor.
+# This module governs only user-session navigation and explicitly authorized host actions.
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "apps" or page == "files" or page == "windows" or page == "processes" or page == "notifications" or page == "quick_settings" or page == "display" or page == "network" or page == "devices" or page == "security" or page == "accessibility" or page == "users" or page == "session" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "overview" or page == "apps" { yield "mora.apps.read" }
+    when page == "files" { yield "mora.files.local" }
+    when page == "windows" { yield "mora.windows.manage" }
+    when page == "processes" { yield "mora.processes.inspect" }
+    when page == "notifications" { yield "mora.notifications.read" }
+    when page == "quick_settings" or page == "display" { yield "mora.preferences.display" }
+    when page == "network" { yield "mora.network.inspect" }
+    when page == "devices" { yield "mora.devices.inspect" }
+    when page == "security" { yield "mora.security.inspect" }
+    when page == "accessibility" { yield "mora.accessibility.write" }
+    when page == "users" { yield "mora.users.inspect" }
+    when page == "session" { yield "mora.session.control" }
+    yield "mora.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" { yield action == "search-local" or action == "open-pinned-app" or action == "show-workspaces" }
+    when page == "apps" { yield action == "list-apps" or action == "open-app" or action == "pin-app" or action == "unpin-app" }
+    when page == "files" { yield action == "browse-local" or action == "search-local" or action == "copy-local" or action == "move-local" or action == "rename-local" or action == "delete-local" or action == "inspect-properties" }
+    when page == "windows" { yield action == "focus-window" or action == "minimize-window" or action == "maximize-window" or action == "snap-window" or action == "move-workspace" }
+    when page == "processes" { yield action == "inspect-processes" or action == "inspect-resources" or action == "inspect-services" }
+    when page == "notifications" { yield action == "list-notices" or action == "dismiss-notice" or action == "set-focus-mode" }
+    when page == "quick_settings" { yield action == "inspect-connectivity" or action == "set-theme" or action == "set-volume" or action == "set-brightness" }
+    when page == "display" { yield action == "inspect-displays" or action == "set-scale" or action == "set-layout" }
+    when page == "network" { yield action == "inspect-network" or action == "inspect-known-networks" or action == "forget-network" }
+    when page == "devices" { yield action == "inspect-device" or action == "eject-removable" }
+    when page == "security" { yield action == "inspect-security-status" or action == "inspect-firewall-rules" }
+    when page == "accessibility" { yield action == "set-reduced-motion" or action == "set-contrast" or action == "set-text-scale" or action == "inspect-accessibility" }
+    when page == "users" { yield action == "inspect-user" or action == "switch-user" }
+    when page == "session" { yield action == "lock-session" or action == "sleep-session" or action == "restart-host" or action == "shutdown-host" or action == "sign-out" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft command_decision(page, action, scope, capability_granted, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "mora_desktop_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "delete-local" or action == "move-local" or action == "forget-network" or action == "eject-removable" or action == "switch-user" or action == "sleep-session" or action == "restart-host" or action == "shutdown-host" or action == "sign-out") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-approved-session-service"
+}
+
+export craft shell_component_valid(component) {
+    when kind(component) != "text" { yield false }
+    yield component == "start-menu" or component == "taskbar" or component == "dock" or component == "system-tray" or component == "quick-settings" or component == "notification-center" or component == "window-switcher" or component == "workspace-overview" or component == "file-manager" or component == "settings-center" or component == "lock-screen" or component == "accessibility-panel" or component == "command-palette"
+}
+
+export craft power_action_decision(action, scope, capability_granted, confirmed) {
+    when kind(action) != "text" or kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "mora_desktop_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when action != "lock-session" and action != "sleep-session" and action != "restart-host" and action != "shutdown-host" and action != "sign-out" { yield "deny-unknown-power-action" }
+    when (action == "sleep-session" or action == "restart-host" or action == "shutdown-host" or action == "sign-out") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-explicit-session-action"
+}
+
+export craft layout_profile_valid(layout) {
+    when kind(layout) != "list" or size(layout) != 6 { yield false }
+    when kind(layout[0]) != "number" or kind(layout[1]) != "number" or kind(layout[2]) != "number" or kind(layout[3]) != "number" or kind(layout[4]) != "number" or kind(layout[5]) != "boolean" { yield false }
+    when layout[0] < 640 or layout[0] > 16384 or layout[1] < 480 or layout[1] > 16384 { yield false }
+    when layout[2] < 0.75 or layout[2] > 2.5 or layout[3] < 1 or layout[3] > 12 or layout[4] < 44 or layout[4] > 128 { yield false }
+    yield true
+}
+
+export craft accessibility_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "boolean" or kind(profile[1]) != "boolean" or kind(profile[2]) != "boolean" or kind(profile[3]) != "number" or kind(profile[4]) != "number" { yield false }
+    when profile[3] < 0.75 or profile[3] > 2.5 or profile[4] < 44 or profile[4] > 128 { yield false }
+    yield true
+}
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "DAK MORA Desktop",
+        "layout": "operating-system-desktop",
+        "navigation": ["overview", "apps", "files", "windows", "processes", "notifications", "quick_settings", "display", "network", "devices", "security", "accessibility", "users", "session", "settings"],
+        "chrome": ["desktop", "start-menu", "taskbar", "dock", "system-tray", "global-search", "workspace-overview", "notification-center", "quick-settings"],
+        "panels": [
+            {"id": "desktop-surface", "dock": "center", "role": "wallpaper-icons-widgets"},
+            {"id": "start-menu", "dock": "left", "role": "app-launcher-local-search"},
+            {"id": "taskbar", "dock": "bottom", "role": "pinned-running-windows"},
+            {"id": "system-tray", "dock": "right", "role": "clock-connectivity-volume-power"},
+            {"id": "notification-center", "dock": "right", "role": "session-notices"}
+        ],
+        "theme": {"surface": "#080808", "surface_raised": "#181818", "text": "#FFFFFF", "text_muted": "#BDBDBD", "accent": "#FFD400", "danger": "#FF5A52", "material": "restrained-glass-with-opaque-fallback"},
+        "interaction": {"minimum_target_px": 44, "confirm_destructive_actions": true, "unknown_actions": "deny"},
+        "accessibility": {"reduced_motion": true, "high_contrast": true, "text_scale": true, "keyboard_navigation": true}
+    }
+}

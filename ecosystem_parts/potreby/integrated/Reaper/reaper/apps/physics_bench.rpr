@@ -1,0 +1,44 @@
+# Converted from Python: integrated/Reaper/reaper/apps/physics_bench.py
+# Target language: Reaper (.rpr)
+
+# Calculate kinetic energy, mechanical work and an energy-efficiency ratio.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: import math
+# py-import: from .application_input import ApplicationInputError, optional_number, require_number, require_object
+craft run(payload) {
+    make run_data := require_object(payload["get"]("run"), "run")
+    make mass := require_number(run_data["get"]("mass_kg"), "run.mass_kg", 0.0)
+    if (mass == 0.0) {
+        # py-stmt: raise ApplicationInputError('run.mass_kg must be greater than zero')
+    }
+    make speed := require_number(run_data["get"]("speed_m_s"), "run.speed_m_s", 0.0)
+    make input_energy := require_number(run_data["get"]("input_energy_j"), "run.input_energy_j", 0.0)
+    if (input_energy == 0.0) {
+        # py-stmt: raise ApplicationInputError('zero_input_energy')
+    }
+    make kinetic := (((0.5 * mass) * speed) * speed)
+    if (not math["isfinite"](kinetic)) {
+        # py-stmt: raise ApplicationInputError('kinetic_energy_overflow')
+    }
+    if (kinetic > input_energy) {
+        # py-stmt: raise ApplicationInputError('invalid_output_energy')
+    }
+    make efficiency := ((kinetic / input_energy) * 100.0)
+    vary work := nothing
+    if (("force_n" in run_data) != ("distance_m" in run_data)) {
+        # py-stmt: raise ApplicationInputError('force_n and distance_m must be supplied together')
+    }
+    if ("force_n" in run_data) {
+        make force := require_number(run_data["get"]("force_n"), "run.force_n")
+        make distance := require_number(run_data["get"]("distance_m"), "run.distance_m")
+        change work := (force * distance)
+        if (not math["isfinite"](work)) {
+            # py-stmt: raise ApplicationInputError('mechanical_work_overflow')
+        }
+    }
+    if (not math["isfinite"](efficiency)) {
+        # py-stmt: raise ApplicationInputError('efficiency_overflow')
+    }
+    yield {"kinetic_energy_j": round(kinetic, 9), "work_j": pick((work == nothing), nothing, round(work, 9)), "efficiency_pct": round(efficiency, 6), "input_energy_j": input_energy, "valid": true}
+}

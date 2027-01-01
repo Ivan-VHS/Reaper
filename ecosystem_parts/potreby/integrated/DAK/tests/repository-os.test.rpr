@@ -1,0 +1,10 @@
+# Converted from JavaScript Module: integrated/DAK/tests/repository-os.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { validateRepositoryOs } from "../tools/validate_repository_os.mjs";
+
+# mjs: test("Repository OS registry and all local adapter contracts are present", () => {
+  # mjs: assert.deepEqual(validateRepositoryOs(), []);
+# mjs: });

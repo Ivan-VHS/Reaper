@@ -1,0 +1,34 @@
+import "../specs/gaming/potreby.rpr" as potreby
+
+assert(potreby["potreby_action_valid"](0), "neutral action is valid")
+assert(potreby["potreby_action_valid"](1), "light action is valid")
+assert(potreby["potreby_action_valid"](2), "heavy action is valid")
+assert(potreby["potreby_action_valid"](3), "special action is valid")
+assert(potreby["potreby_action_valid"](4), "guard action is valid")
+assert(not potreby["potreby_action_valid"](-1), "negative action is rejected")
+assert(not potreby["potreby_action_valid"](5), "unknown action is rejected")
+assert(not potreby["potreby_action_valid"](1.5), "fractional action is rejected")
+assert(potreby["potreby_archetype_valid"](0), "first archetype is valid")
+assert(potreby["potreby_archetype_valid"](7), "last archetype is valid")
+assert(not potreby["potreby_archetype_valid"](8), "unknown archetype is rejected")
+
+assert(potreby["potreby_input_valid"]([1, nothing]), "valid action packet is accepted")
+assert(not potreby["potreby_input_valid"]([1]), "short packet is rejected")
+assert(not potreby["potreby_input_valid"]([99, nothing]), "invalid action packet is rejected")
+
+assert(potreby["potreby_cpu_action"](0, 0, 900, 70, 800, 65536, 0) == 1,
+    "novice CPU uses a readable light action")
+assert(potreby["potreby_cpu_action"](5, 1, 900, 70, 800, 65536, 0) == 2,
+    "tank archetype selects a heavy action at close range")
+assert(potreby["potreby_cpu_action"](1, 1, 900, 70, 800, 196608, 0) == 3,
+    "zoner may use a ranged special")
+assert(potreby["potreby_cpu_action"](0, 1, 900, 70, 800, 65536, 3) == 4,
+    "tactical CPU guards an opponent special")
+assert(potreby["potreby_cpu_action"](0, 2, 180, 70, 800, 65536, 0) == 3,
+    "advanced CPU may use a comeback special")
+assert(potreby["potreby_cpu_action"](99, 2, 900, 70, 800, 65536, 0) == 0,
+    "unknown archetype fails closed to neutral")
+assert(potreby["potreby_cpu_action"](0, 9, 900, 70, 800, 65536, 0) == 0,
+    "unknown difficulty fails closed to neutral")
+
+emit("POTREBY_REAPER_POLICY_V1:PASS")

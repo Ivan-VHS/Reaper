@@ -1,0 +1,162 @@
+# DIND peer runtime bridge v1.
+# All adapters below call the peer-owned Reaper modules from sibling checkouts.
+# No source is copied into DIND and no peer runtime is reported as a completed
+# render, audio export, model inference, driver operation or GitHub merge.
+
+import "../DAK/integrations/reaper/desktop_shell_profile.rpr" as mora
+import "../DAK/DAK/graphics/compositor.rpr" as dak_graphics
+
+import "../Reaper/reaper/generative/glyphloom.rpr" as glyphloom
+import "../Reaper/reaper/generative/markforge.rpr" as markforge
+import "../Reaper/reaper/generative/surfacecraft.rpr" as surfacecraft
+import "../Reaper/reaper/generative/diagramica.rpr" as diagramica
+import "../Reaper/reaper/generative/kinetica.rpr" as kinetica
+
+import "../Pytyliki/reaper/portfolio/processor/01_logical_threads.rpr" as pytyliki_cpu
+import "../VentuSample/integrations/reaper/audio_orchestrator.rpr" as ventu_audio
+import "../VentuSample/integrations/reaper/audio_shell.rpr" as ventu_shell
+import "../OPlague/reaper/portfolio/read_only_guard/37_read_capability_count.rpr" as oplague_readonly
+import "../Kaskad/reaper/chromatic_harmony.rpr" as kaskad_colour
+import "../Potreby/reaper/presentation_contracts.rpr" as potreby_presentation
+import "../SAM/reaper/portfolio/merge_gate/13_required_approvals.rpr" as sam_approvals
+import "../Kungen/reaper/portfolio/learning_materials/61_source_count.rpr" as kungen_sources
+
+export make DIND_PEER_RUNTIME_SCHEMA := "dind.peer-runtime.v1"
+
+export craft dind_peer_mora_profile_valid() {
+    make profile := mora["desktop_profile"]()
+    yield mora["profile_valid"](profile)
+}
+
+export craft dind_peer_framebuffer_valid(width, height, pitch, bits, bytes) {
+    yield dak_graphics["framebuffer_valid"]([width, height, pitch, bits, bytes])
+}
+
+export craft dind_peer_backend_select(candidates) {
+    yield dak_graphics["backend_select"](candidates)
+}
+
+export craft dind_peer_title_bitmap_svg() {
+    yield glyphloom["glyphloom_bitmap_svg"]([[1, 1, 0, 1], [1, 0, 1, 0], [1, 1, 0, 1]], 12, "#ffffff")
+}
+
+export craft dind_peer_mark_identicon(seed) {
+    yield markforge["markforge_identicon"](seed, 7, 8, "#ffffff")
+}
+
+export craft dind_peer_surface_pattern(seed) {
+    yield surfacecraft["surfacecraft_pattern_svg"]("checker", 4, 4, 16, seed, "#ffffff", "#202020")
+}
+
+export craft dind_peer_motion_particles(seed, frame_width, frame_height) {
+    yield kinetica["kinetica_particle_system"](seed, 24, frame_width, frame_height, 1800, 2, 12)
+}
+
+export craft dind_peer_storyboard_graph_valid() {
+    make result := diagramica["diagramica_graph_validate"](
+        ["ingest", "layout", "composite", "deliver"],
+        [[0, 1], [1, 2], [2, 3]]
+    )
+    yield result[0] == "OK"
+}
+
+export craft dind_peer_cpu_profile_valid(logical_threads) {
+    yield pytyliki_cpu["validate_logical_threads"](logical_threads) == "ACCEPT"
+}
+
+export craft dind_peer_audio_profile_valid(profile) {
+    yield ventu_audio["audio_profile_admission"](profile) == "admit-audio-profile-contract"
+}
+
+export craft dind_peer_audio_callback_policy() {
+    yield ventu_shell["audio_callback_admission"]([false, false, false, false, 512, 64])
+}
+
+# This returns VentuSample's bounded native-worker plan only. It does not invoke
+# the C++ DSP engine or claim that a WAV file was rendered.
+export craft dind_peer_audio_render_plan(local_destination, user_approved) {
+    make profile := [48000, 2, "s24le", 512, 35, 65]
+    make job := ["dind-audio-preview", 48000, 2, 30000, true, false]
+    yield ventu_audio["render_pipeline_plan"](job, profile, local_destination, user_approved)
+}
+
+export craft dind_peer_oplague_read_limit_valid(read_capabilities) {
+    yield oplague_readonly["validate_read_capability_count"](read_capabilities) == "ACCEPT"
+}
+
+export craft dind_peer_colour_palette(lightness, chroma, hue) {
+    yield kaskad_colour["ch_triadic_palette"](lightness, chroma, hue)
+}
+
+export craft dind_peer_colour_engine_test() {
+    make report := kaskad_colour["ch_self_test"]()
+    yield report[0] == "CASCADE-H" and report[2] == 53 and report[4] == 0
+}
+
+export craft dind_peer_potreby_visual_profile_valid() {
+    make profile := potreby_presentation["potreby_default_visual_profile"]()
+    make result := potreby_presentation["potreby_validate_visual_profile"](profile)
+    yield result[0]
+}
+
+export craft dind_peer_sam_approval_threshold_valid(required_approvals) {
+    yield sam_approvals["validate_required_approvals"](required_approvals) == "ACCEPT"
+}
+
+export craft dind_peer_kungen_source_count_valid(source_count) {
+    yield kungen_sources["validate_source_count"](source_count) == "ACCEPT"
+}
+
+# This smoke validates source imports and bounded peer contracts only.
+# It does not execute media decode, GPU rendering, audio DSP, inference,
+# device mutation, physical animation playback or GitHub merge actions.
+export craft dind_peer_runtime_smoke() {
+    when DIND_PEER_RUNTIME_SCHEMA != "dind.peer-runtime.v1" {
+        yield ["ERR", "DIND-PEER-0001: peer runtime schema mismatch"]
+    }
+    when not dind_peer_mora_profile_valid() {
+        yield ["ERR", "DIND-PEER-0002: Mora desktop profile failed validation"]
+    }
+    when not dind_peer_framebuffer_valid(1920, 1080, 7680, 32, 8294400) {
+        yield ["ERR", "DIND-PEER-0003: DAK framebuffer descriptor failed validation"]
+    }
+    when dind_peer_backend_select(["vulkan", "framebuffer"]) != "vulkan" {
+        yield ["ERR", "DIND-PEER-0004: DAK backend preference order changed"]
+    }
+    make title := dind_peer_title_bitmap_svg()
+    when title[0] != "OK" { yield ["ERR", "DIND-PEER-0005: Glyphloom SVG generation failed"] }
+    make mark := dind_peer_mark_identicon(42)
+    when mark[0] != "OK" { yield ["ERR", "DIND-PEER-0006: Markforge identicon generation failed"] }
+    make surface := dind_peer_surface_pattern(42)
+    when surface[0] != "OK" { yield ["ERR", "DIND-PEER-0007: Surfacecraft pattern generation failed"] }
+    when not dind_peer_storyboard_graph_valid() {
+        yield ["ERR", "DIND-PEER-0008: Diagramica graph contract failed"]
+    }
+    make particles := dind_peer_motion_particles(42, 1920, 1080)
+    when particles[0] != "OK" { yield ["ERR", "DIND-PEER-0009: Kinetica particle plan failed"] }
+    when not dind_peer_cpu_profile_valid(16) {
+        yield ["ERR", "DIND-PEER-0010: Pytyliki host profile value rejected"]
+    }
+    when not dind_peer_audio_profile_valid([48000, 2, "s24le", 512, 40, 60]) {
+        yield ["ERR", "DIND-PEER-0011: VentuSample audio profile rejected"]
+    }
+    when dind_peer_audio_callback_policy() != "admit-realtime-safe-callback" {
+        yield ["ERR", "DIND-PEER-0012: VentuSample callback policy changed"]
+    }
+    when not dind_peer_oplague_read_limit_valid(8) {
+        yield ["ERR", "DIND-PEER-0013: OPlague read-only profile rejected"]
+    }
+    when not dind_peer_colour_engine_test() {
+        yield ["ERR", "DIND-PEER-0014: Kaskad CASCADE-H self-test failed"]
+    }
+    when not dind_peer_potreby_visual_profile_valid() {
+        yield ["ERR", "DIND-PEER-0015: Potreby visual profile rejected"]
+    }
+    when not dind_peer_sam_approval_threshold_valid(2) {
+        yield ["ERR", "DIND-PEER-0016: SAM approval threshold rejected"]
+    }
+    when not dind_peer_kungen_source_count_valid(4) {
+        yield ["ERR", "DIND-PEER-0017: Kungen source count rejected"]
+    }
+    yield ["OK", DIND_PEER_RUNTIME_SCHEMA, 9, 5, "peer modules imported and bounded contracts passed"]
+}

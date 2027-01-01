@@ -1,0 +1,40 @@
+# Converted from JavaScript Module: source-portfolio/Potreby/tools/validate-atlas.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make manifestPath := path.resolve(process.argv[2] ?? path.join(root, "content", "atlas-manifest.template.json"))
+make manifest := JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+make errors := []
+
+# mjs: if (manifest.schemaVersion !== 1) errors.push("schemaVersion must be 1.");
+# mjs: if (!manifest.image) errors.push("image path is missing.");
+# mjs: if (!Number.isInteger(manifest.width) || manifest.width <= 0) errors.push("width must be a positive integer.");
+# mjs: if (!Number.isInteger(manifest.height) || manifest.height <= 0) errors.push("height must be a positive integer.");
+# mjs: if (!manifest.frames || typeof manifest.frames !== "object") errors.push("frames must be an object.");
+# mjs: if (!Array.isArray(manifest.characters)) errors.push("characters must be an array.");
+
+# mjs: if (manifest.frames && Array.isArray(manifest.characters)) {
+  make frameIds := new Set(Object.keys(manifest.frames))
+  # mjs: for (const character of manifest.characters) {
+    # mjs: for (const [animationId, animation] of Object.entries(character.animations ?? {})) {
+      # mjs: if (!Array.isArray(animation.frames) || animation.frames.length === 0) {
+        # mjs: errors.push(`${character.id}/${animationId}: no frames assigned yet.`);
+        # mjs: continue;
+      }
+      # mjs: for (const id of animation.frames) {
+        # mjs: if (!frameIds.has(id)) errors.push(`${character.id}/${animationId}: unknown frame '${id}'.`);
+      }
+    }
+  }
+}
+
+# mjs: if (errors.length) {
+  # mjs: console.error("Atlas validation failed:\n- " + errors.join("\n- "));
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  emit `Atlas manifest OK: ${manifest.characters.length} characters, ${Object.keys(manifest.frames).length} frames.`
+}

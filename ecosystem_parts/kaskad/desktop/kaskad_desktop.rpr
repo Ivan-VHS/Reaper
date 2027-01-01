@@ -1,0 +1,9 @@
+# Converted from Python: desktop/kaskad_desktop.py
+# Target language: Reaper (.rpr)
+
+# Kaskad Workbench desktop entry point.
+# py-import: from __future__ import annotations
+# py-import: from kaskad_k3.workbench_studio import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

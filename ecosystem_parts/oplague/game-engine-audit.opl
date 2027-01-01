@@ -1,0 +1,29 @@
+oplague 1;
+workspace "dak-game-engine-manifest-audit" {
+    root ".";
+    max_files 8;
+    max_file_bytes 1048576;
+}
+inspect config "contracts/game-engine/subsystems.v1.json" as runtime;
+require runtime.string("schema") == "ivan-vhs.game-engine-subsystems.v1";
+require runtime.string("runtime") == "DAK";
+require runtime.string("maturity") == "partial_vertical_slices";
+require runtime.integer("limits.physics2d_max_bodies") == 256;
+require runtime.integer("limits.spatial_audio_max_voices") == 128;
+require runtime.boolean("safety.read_only_manifest_audit") == true;
+require runtime.boolean("safety.no_device_mutation") == true;
+require runtime.boolean("safety.offline_audio_only") == true;
+require runtime.boolean("safety.no_unverified_hardware_backend") == true;
+require runtime.string("subsystems.ecs") == "dak-ecs-registry-archetype-query-v1-standalone";
+require runtime.string("subsystems.scene_graph") == "dak-scene-2d-hierarchy-transform-camera-v1";
+require runtime.string("subsystems.physics") == "pytyliki-physics2d-aabb-broadphase-v1";
+require runtime.string("subsystems.rendering") == "dak-render-graph-plan-only";
+require runtime.string("subsystems.assets") == "dak-generation-safe-asset-lifecycle-v1";
+require runtime.string("subsystems.animation") == "dak-2d-skeletal-keyframe-state-graph-crossfade-v1";
+require runtime.string("subsystems.audio") == "ventusample-spatial-audio-offline-v1";
+require runtime.string("subsystems.input") == "dak-controller-profile-hotplug-routing-v1";
+require runtime.string("subsystems.networking") == "dak-lockstep-peer-input-and-rollback-ring-v1";
+require runtime.string("subsystems.replay") == "dak-append-only-memory-journal-v1";
+require runtime.string("subsystems.scripting") == "reaper-policy-only-no-sandbox-runtime";
+require runtime.string("subsystems.editor") == "dak-editor-selection-inspection-undo-redo-v1";
+report json;

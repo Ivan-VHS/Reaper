@@ -1,0 +1,165 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/desktop/reaper.py
+# Target language: Reaper (.rpr)
+
+# Native launcher and read-only workflow bridge for the Reaper source checkout.
+#
+# DAK does not import Reaper into the OS process. It discovers the pinned
+# specialist repository and invokes its Python CLI with an explicit argument
+# vector, bounded output, a timeout and no shell interpretation.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make MAX_OUTPUT_CHARS := 1000000
+make COMMAND_TIMEOUT_SECONDS := 30
+make SOURCE_SUFFIXES := [".rpr", ".most"]
+# class ReaperIntegrationError(ValueError)
+# Raised when the Reaper checkout or a selected source file is invalid.
+# class ReaperWorkbench
+craft ReaperWorkbench____init__(self, repository_root) {
+    # py-assign: self.python_executable = python_executable or sys.executable
+    vary _tmp_assign := (python_executable or sys["executable"])
+    # py-assign: self.repository_root = self._find_repository(repository_root)
+    change _tmp_assign := self["_find_repository"](repository_root)
+}
+
+# @staticmethod
+craft ReaperWorkbench___is_repository(path) {
+    yield (path["is_dir"]() and (path / "pyproject.toml")["is_file"]() and ((path / "reaper") / "__main__.py")["is_file"]() and ((path / "reaper") / "cli.py")["is_file"]())
+}
+
+# @classmethod
+craft ReaperWorkbench___validated_repository(cls, candidate) {
+    # py-try
+    make resolved := Path(candidate)["expanduser"]()["resolve"](true)
+    # py-except OSError
+    yield nothing
+    yield pick(cls["_is_repository"](resolved), resolved, nothing)
+}
+
+# @classmethod
+craft ReaperWorkbench___find_repository(cls, explicit) {
+    if (explicit != nothing) {
+        yield cls["_validated_repository"](explicit)
+    }
+    make configured := os["environ"]["get"]("DAK_REAPER_ROOT")
+    if configured {
+        yield cls["_validated_repository"](configured)
+    }
+    make package_root := Path(__file__)["resolve"]()["parents"][2]
+    make candidates := [((package_root / "projects") / "reaper"), ((Path["cwd"]() / "projects") / "reaper"), Path["cwd"]()]
+    make seen := set()
+    each candidate in candidates {
+        # py-try
+        make resolved := candidate["resolve"](true)
+        # py-except OSError
+        continue
+        if (resolved in seen) {
+            continue
+        }
+        make _ := seen["add"](resolved)
+        if cls["_is_repository"](resolved) {
+            yield resolved
+        }
+    }
+    yield nothing
+}
+
+# @property
+craft ReaperWorkbench__available(self) {
+    yield (self["repository_root"] != nothing)
+}
+
+craft ReaperWorkbench__inspect(self) {
+    make root := self["repository_root"]
+    if (root == nothing) {
+        yield {"schema": "dak.reaper-workbench.v1", "available": false, "status": "not_found", "repository": nothing, "python": self["python_executable"], "capabilities": [], "message": "Reaper source checkout was not found. Initialize the projects/reaper submodule or set DAK_REAPER_ROOT."}
+    }
+    make typecheck_file := ((root / "reaper") / "typecheck.py")
+    make cli_file := ((root / "reaper") / "cli.py")
+    # py-try
+    vary cli_source := cli_file["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    change cli_source := ""
+    make capabilities := ["reference_runtime", "cli"]
+    if ((root / "reaper") / "desktop.py")["is_file"]() {
+        make _ := capabilities["append"]("native_studio")
+    }
+    if (typecheck_file["is_file"]() and ("\"typecheck\"" in cli_source)) {
+        make _ := capabilities["append"]("static_typecheck")
+    }
+    if ((root / "reaper") / "native_compiler.py")["is_file"]() {
+        make _ := capabilities["append"]("native_aot_subset")
+    }
+    yield {"schema": "dak.reaper-workbench.v1", "available": true, "status": "ready", "repository": str(root), "python": self["python_executable"], "capabilities": capabilities, "message": "Reaper is available as a local DAK developer tool."}
+}
+
+craft ReaperWorkbench___require_repository(self) {
+    if ((self["repository_root"] == nothing) or (not self["_is_repository"](self["repository_root"]))) {
+        # py-stmt: raise ReaperIntegrationError('Reaper checkout is unavailable; initialize projects/reaper or set DAK_REAPER_ROOT')
+    }
+    yield self["repository_root"]
+}
+
+# @staticmethod
+craft ReaperWorkbench___source_path(source) {
+    make path := Path(source)["expanduser"]()
+    if path["is_symlink"]() {
+        # py-stmt: raise ReaperIntegrationError('source files selected for checking must not be symbolic links')
+    }
+    # py-try
+    make resolved := path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ReaperIntegrationError(f'cannot open Reaper source file: {error}') from error
+    if ((not resolved["is_file"]()) or (not (resolved["suffix"]["lower"]() in SOURCE_SUFFIXES))) {
+        # py-stmt: raise ReaperIntegrationError('select an existing .rpr or .most source file')
+    }
+    yield resolved
+}
+
+craft ReaperWorkbench___run(self, arguments) {
+    make root := self["_require_repository"]()
+    make command := [self["python_executable"], "-m", "reaper", arguments]
+    # py-try
+    make completed := subprocess["run"](command, root, true, true, "utf-8", "replace", timeout, false, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise ReaperIntegrationError(f'Reaper command exceeded the {timeout}-second time limit') from error
+    # py-except OSError
+    # py-stmt: raise ReaperIntegrationError(f'cannot start Reaper: {error}') from error
+    make stdout := (completed["stdout"] or "")[slice_range(0, MAX_OUTPUT_CHARS)]
+    make stderr := (completed["stderr"] or "")[slice_range(0, MAX_OUTPUT_CHARS)]
+    vary payload := nothing
+    if stdout["strip"]() {
+        # py-try
+        change payload := json["loads"](stdout)
+        # py-except json.JSONDecodeError
+        change payload := nothing
+    }
+    yield {"ok": (completed["returncode"] == 0), "exit_code": completed["returncode"], "command": command, "stdout": stdout, "stderr": stderr, "result": payload, "truncated": ((len((completed["stdout"] or "")) > MAX_OUTPUT_CHARS) or (len((completed["stderr"] or "")) > MAX_OUTPUT_CHARS))}
+}
+
+craft ReaperWorkbench__check(self, source) {
+    make path := self["_source_path"](source)
+    yield self["_run"](["--check", "--json", str(path)])
+}
+
+craft ReaperWorkbench__typecheck(self, source) {
+    make path := self["_source_path"](source)
+    make state := self["inspect"]()
+    if (not ("static_typecheck" in state["capabilities"])) {
+        # py-stmt: raise ReaperIntegrationError('this Reaper checkout predates the integrated static type checker; update the projects/reaper submodule')
+    }
+    yield self["_run"](["typecheck", str(path), "--json"])
+}
+
+craft ReaperWorkbench__open_studio(self) {
+    make root := self["_require_repository"]()
+    make command := [self["python_executable"], "-m", "reaper.desktop"]
+    # py-try
+    yield subprocess["Popen"](command, root, subprocess["DEVNULL"], subprocess["DEVNULL"], subprocess["DEVNULL"], false, true)
+    # py-except OSError
+    # py-stmt: raise ReaperIntegrationError(f'cannot open Reaper Studio: {error}') from error
+}

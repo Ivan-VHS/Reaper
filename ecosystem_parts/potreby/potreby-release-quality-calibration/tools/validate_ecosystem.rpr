@@ -1,0 +1,213 @@
+# Converted from Python: potreby-release-quality-calibration/tools/validate_ecosystem.py
+# Target language: Reaper (.rpr)
+
+# Validate pinned Potreby ecosystem contracts and capability boundaries.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_MANIFEST := ((ROOT / "Manifests") / "ecosystem-calibration.v1.json")
+make EXPECTED := ["Reaper", "Pytyliki", "OPlague", "VentuSample", "DAK", "Kaskad", "SAM", "Kungen"]
+# class CalibrationError(ValueError)
+# A repository pin or integration contract is inconsistent.
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise CalibrationError(message)
+    }
+}
+
+craft load_json(path) {
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise CalibrationError(f'cannot read {path}: {exc}') from exc
+    make _ := require(isinstance(data, dict), text(path) ++ ": expected an object")
+    yield data
+}
+
+craft safe_relative_path(value) {
+    make _ := require((isinstance(value, str) and bool(value["strip"]())), "empty repository path")
+    make _ := require((not ("\\" in value)), "Windows path separator is not allowed: " ++ text(value))
+    make path := PurePosixPath(value)
+    make _ := require(((not path["is_absolute"]()) and (not (".." in path["parts"]))), "unsafe repository path: " ++ text(value))
+    make _ := require(bool(path["parts"]), "empty normalized repository path: " ++ text(value))
+    yield path
+}
+
+craft validate_manifest(data) {
+    make _ := require((data["get"]("schema") == "potreby.ecosystem-calibration.v1"), "unexpected calibration schema")
+    make _ := require((data["get"]("schema_version") == 1), "unsupported calibration version")
+    make target := data["get"]("target")
+    make _ := require(isinstance(target, dict), "calibration target metadata is missing")
+    make _ := require((target["get"]("repository") == "Ivan-VHS/Potreby"), "wrong calibration target")
+    make _ := require((target["get"]("canonical_runtime") == "Reaper"), "Reaper must remain canonical")
+    make _ := require((target["get"]("release_platform") == "Linux x86_64"), "unsupported release platform")
+    make policy := data["get"]("calibration_policy")
+    make _ := require(isinstance(policy, dict), "calibration policy is missing")
+    make _ := require((policy["get"]("copy_external_runtime_modules") == false), "peer runtime modules must not be vendored")
+    make _ := require((policy["get"]("audio_runtime_owner") == "VentuSample"), "audio ownership must remain with VentuSample")
+    make _ := require((policy["get"]("potreby_audio_runtime") == "prohibited"), "Potreby audio runtime must remain prohibited")
+    make _ := require((policy["get"]("privileged_host_access") == false), "privileged host access is not allowed")
+    make _ := require((policy["get"]("native_dak_process_launch") == "not-implemented"), "DAK launch must remain unimplemented")
+    make repositories := data["get"]("repositories")
+    make _ := require((isinstance(repositories, list) and repositories), "repository matrix is empty")
+    make names := "[item.get('name') for item in repositories if isinstance(item, dict)]"
+    make _ := require(((len(names) == len(repositories)) and (len(names) == len(set(names)))), "invalid or duplicate repository entry")
+    make _ := require((set(names) == EXPECTED), "matrix must cover exactly the eight peer repositories")
+    each item in repositories {
+        make name := item["name"]
+        make _ := require((item["get"]("repository") == "Ivan-VHS/" ++ text(name)), text(name) ++ ": repository name mismatch")
+        make _ := require((item["get"]("runtime_import") == false), text(name) ++ ": external runtime import must remain disabled")
+        make revision := item["get"]("revision", "")
+        make object_format := item["get"]("object_format")
+        make expected_length := pick((object_format == "sha1"), 40, pick((object_format == "sha256"), 64, 0))
+        make _ := require((expected_length > 0), text(name) ++ ": unsupported Git object format")
+        make _ := require((isinstance(revision, str) and (re["fullmatch"]("[0-9a-f]{" ++ text(expected_length) ++ "}", revision) != nothing)), text(name) ++ ": revision does not match " ++ text(object_format))
+        each field in ["domains", "module_surfaces", "required_paths", "adoption"] {
+            make _ := require((isinstance(item["get"](field), list) and item[field]), text(name) ++ ": " ++ text(field) ++ " is required")
+        }
+        each path in (item["module_surfaces"] + item["required_paths"]) {
+            make _ := safe_relative_path(path)
+        }
+    }
+    make ventu := next("(item for item in repositories if item['name'] == 'VentuSample')")
+    make adoption := " "["join"](ventu["adoption"])["lower"]()
+    make _ := require((("ventusample" in adoption) and ("do not add audio" in adoption)), "VentuSample audio modules must remain outside Potreby")
+}
+
+craft validate_local_contracts(project_root, manifest) {
+    make project := load_json((project_root / "02-Current-Source/v0.4.0/project.json"))
+    make dak := load_json((project_root / "03-DAK-Integration/manifest.v1.json"))
+    make _ := require((project["get"]("schema") == "potreby.project.v1"), "Potreby project schema changed")
+    make _ := require((project["get"]("version") == manifest["target"]["get"]("product_version")), "project version mismatch")
+    make runtime := project["get"]("canonical_runtime", {})
+    make _ := require(((runtime["get"]("language") == "Reaper") and (runtime["get"]("simulation_rate_hz") == 60)), "canonical Reaper 60 Hz contract changed")
+    make policy := project["get"]("content_policy", {})
+    make _ := require((policy["get"]("allow_audio_production_modules") == false), "audio production modules are prohibited")
+    make _ := require((policy["get"]("runtime_audio_claimed") == false), "runtime audio must not be claimed")
+    make _ := require((policy["get"]("online_pvp_claimed") == false), "online PvP must not be claimed")
+    make execution := dak["get"]("execution", {})
+    make maturity := dak["get"]("maturity", {})
+    make _ := require((execution["get"]("requires_user_consent") == true), "DAK launch must require user consent")
+    make _ := require((execution["get"]("privileged_access") == false), "DAK privileged access must remain disabled")
+    make _ := require((execution["get"]("native_process_launch") == "not-implemented"), "DAK process launch is not implemented")
+    each key in ["native_session_service", "renderer", "online_services"] {
+        make _ := require((maturity["get"](key) == "not-implemented"), "DAK " ++ text(key) ++ " must not be reported as shipped")
+    }
+}
+
+make MODULE_SUFFIXES := [".c", ".h", ".hpp", ".hh", ".hxx", ".cpp", ".cc", ".cxx", ".rs", ".rpr", ".py", ".pyi", ".js", ".jsx", ".ts", ".tsx", ".go", ".cs", ".java", ".swift", ".m", ".mm", ".sh", ".ps1", ".bat", ".cmake", ".toml", ".yml", ".yaml", ".json", ".txt", ".md", ".html", ".css", ".xml"]
+make IGNORED_DIRECTORIES := [".git", ".venv", "venv", "node_modules", "build", "dist", "__pycache__", ".pytest_cache", ".mypy_cache", "target"]
+craft inventory_source_modules(checkout) {
+    make all_files := []
+    make module_files := []
+    each _item in os["walk"](checkout) {
+        # py-assign: directories[:] = sorted((name for name in directories if name not in IGNORED_DIRECTORIES))
+        vary _tmp_assign := sorted("(name for name in directories if name not in IGNORED_DIRECTORIES)")
+        each filename in filenames {
+            make path := (Path(current) / filename)
+            if ((not path["is_file"]()) or path["is_symlink"]()) {
+                continue
+            }
+            make relative := path["relative_to"](checkout)["as_posix"]()
+            make _ := all_files["append"](relative)
+            if (path["suffix"]["lower"]() in MODULE_SUFFIXES) {
+                make _ := module_files["append"](relative)
+            }
+        }
+    }
+    make _ := all_files["sort"]()
+    make _ := module_files["sort"]()
+    make module_index := "\n"["join"](module_files)["encode"]("utf-8")
+    make tree_index := "\n"["join"](all_files)["encode"]("utf-8")
+    yield {"source_tree_file_count": len(all_files), "module_path_count": len(module_files), "source_tree_path_sha256": hashlib["sha256"](tree_index)["hexdigest"](), "module_path_sha256": hashlib["sha256"](module_index)["hexdigest"](), "module_paths": module_files}
+}
+
+craft verify_sources(sources_root, manifest) {
+    make root := sources_root["resolve"]()
+    make results := []
+    each item in manifest["repositories"] {
+        make name := item["name"]
+        make checkout := (root / name)["resolve"]()
+        make _ := require((checkout["is_relative_to"](root) and checkout["is_dir"]()), text(name) ++ ": peer checkout missing")
+        each relative in item["required_paths"] {
+            make candidate := (checkout / Path())["resolve"]()
+            make _ := require((candidate["is_relative_to"](checkout) and candidate["exists"]()), text(name) ++ ": required module missing or unsafe: " ++ text(relative))
+        }
+        make object_format := subprocess["run"](["git", "-C", str(checkout), "rev-parse", "--show-object-format"], true, true, false)
+        make _ := require((object_format["returncode"] == 0), text(name) ++ ": cannot read Git object format")
+        make actual_format := object_format["stdout"]["strip"]()["lower"]()
+        make _ := require((actual_format == item["object_format"]), text(name) ++ ": expected " ++ text(item["object_format"]) ++ " Git objects, got " ++ text(actual_format))
+        make result := subprocess["run"](["git", "-C", str(checkout), "rev-parse", "HEAD"], true, true, false)
+        make _ := require((result["returncode"] == 0), text(name) ++ ": cannot read checkout revision")
+        make actual := result["stdout"]["strip"]()["lower"]()
+        make _ := require((actual == item["revision"]), text(name) ++ ": expected " ++ text(item["revision"]) ++ ", got " ++ text(actual))
+        make _ := results["append"]({"repository": name, "revision": actual, "object_format": actual_format, "status": "verified", "capability_domains": item["domains"], "module_surfaces": item["module_surfaces"], "integration_rules": item["adoption"]})
+    }
+    yield results
+}
+
+craft self_test() {
+    make sample := {"schema": "potreby.ecosystem-calibration.v1", "schema_version": 1, "target": {"repository": "Ivan-VHS/Potreby", "product_version": "0.4.0", "canonical_runtime": "Reaper", "release_platform": "Linux x86_64"}, "calibration_policy": {"copy_external_runtime_modules": false, "audio_runtime_owner": "VentuSample", "potreby_audio_runtime": "prohibited", "privileged_host_access": false, "native_dak_process_launch": "not-implemented"}, "repositories": []}
+    each name in sorted(EXPECTED) {
+        vary adoption := ["verify source contracts"]
+        if (name == "VentuSample") {
+            change adoption := ["Keep audio modules in VentuSample.", "Do not add audio runtime to Potreby."]
+        }
+        make object_format := pick((name in ["SAM", "Kungen"]), "sha256", "sha1")
+        make _ := sample["repositories"]["append"]({"name": name, "repository": "Ivan-VHS/" ++ text(name), "revision": ("a" * pick((object_format == "sha256"), 64, 40)), "object_format": object_format, "domains": ["contract"], "module_surfaces": ["src/"], "required_paths": ["src/"], "adoption": adoption, "runtime_import": false})
+    }
+    make _ := validate_manifest(sample)
+    make _ := require((safe_relative_path("src/module.cpp")["as_posix"]() == "src/module.cpp"), "path test failed")
+    each invalid in ["../escape", "/absolute", "folder\\file"] {
+        # py-try
+        make _ := safe_relative_path(invalid)
+        # py-except CalibrationError
+        continue
+        # py-stmt: raise CalibrationError(f'unsafe path accepted: {invalid}')
+    }
+    emit "POTREBY_ECOSYSTEM_VALIDATOR_SELF_TEST:PASS"
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--manifest", Path, DEFAULT_MANIFEST)
+    make _ := parser["add_argument"]("--project-root", Path, ROOT)
+    make _ := parser["add_argument"]("--sources-root", Path)
+    make _ := parser["add_argument"]("--report", Path)
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if args["self_test"] {
+        make _ := self_test()
+        yield 0
+    }
+    make manifest := load_json(args["manifest"])
+    make _ := validate_manifest(manifest)
+    make _ := validate_local_contracts(args["project_root"]["resolve"](), manifest)
+    make verified := pick(args["sources_root"], verify_sources(args["sources_root"], manifest), [])
+    make report := {"schema": "potreby.ecosystem-calibration-report.v1", "target": manifest["target"], "repositories": verified, "source_checkout_verification": pick(args["sources_root"], "complete", "not-requested"), "status": "pass"}
+    if args["report"] {
+        make _ := args["report"]["parent"]["mkdir"](true, true)
+        make _ := args["report"]["write_text"]((json["dumps"](report, 2) + "\n"), "utf-8")
+    }
+    emit "POTREBY_ECOSYSTEM_CALIBRATION:PASS (" ++ text(len(manifest["repositories"])) ++ " peer repositories)"
+    each item in verified {
+        emit "  " ++ text(item["repository"]) ++ " " ++ text(item["revision"]) ++ ": " ++ text(item["status"])
+    }
+    yield 0
+    # py-except (CalibrationError, OSError, ValueError)
+    emit "POTREBY_ECOSYSTEM_CALIBRATION:FAIL " ++ text(exc)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

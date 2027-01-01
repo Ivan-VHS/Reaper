@@ -1,0 +1,119 @@
+# DIND short-anime production — Reaper runtime guide.
+#
+# PURPOSE
+# Compile a real production graph for an original short anime and dispatch that
+# graph to qualified, permissioned media hosts. Reaper is the only language for
+# DIND application logic. Peer repositories remain separate subsystem owners.
+#
+# FIXTURE
+# examples/anime_short_production.rpr defines "Last Light Courier":
+# - 20 seconds, 24 fps, 1920x1080, MP4/H.264 delivery.
+# - Four shots with non-overlapping half-open frame ranges.
+# - Canonical character and world bibles, shared creative direction and storyboard.
+# - Full dialogue/music/effects/subtitle plan and stereo finishing profile.
+#
+# REAPER VALIDATION
+# From the DIND repository root, with the Reaper runtime installed:
+#   python -m reaper --check tests/anime_pipeline_smoke.rpr
+#   python -m reaper --check examples/anime_short_production.rpr
+#
+# The smoke test uses explicitly named test model/provider registries. They are
+# contract fixtures only; they do not submit network requests or imply that a
+# real inference service is configured.
+#
+# PRODUCTION DISPATCH
+# A production caller supplies qualified model/provider descriptors and calls:
+#   sample.compile_sample_anime_short(models, providers, preferred_model_id, motion_library_ref)
+# The result is a dind.host_dispatch.v1 manifest. It must be submitted only by
+# the trusted DIND Host Adapter after host preflight and capability negotiation.
+#
+# PRODUCTION JOB ORDER
+# 1. host.validate_request
+# 2. ecosystem.validate_production_mesh
+# 3. optional animation.import_potreby_motion_library
+# 4. production.prepare_feature
+# 5. video shot generation / reference conditioning
+# 6. sequence assembly and temporal identity/anatomy/flicker analysis
+# 7. bounded targeted repair, only when QC requests it
+# 8. compositing.render_graph and color.transform_sequence
+# 9. VentuSample audio generation, WAV-stem exchange and mix/master
+# 10. render.timeline_master to the project-relative MP4 delivery path
+# 11. render.validate_master, including duration, frame count, A/V sync and checksum
+# 12. Kaskad measured evidence, SAM fail-closed release policy and Kungen production record
+#
+# REPOSITORY RESPONSIBILITIES
+# DAK owns the Duck platform host, qualified GPU execution, presentation and codecs.
+# Reaper owns application logic, project policies, request compiler and job graph.
+# Pytyliki contributes read-only host profile and bounded benchmark evidence.
+# Potreby currently publishes a fighter-specific vector skeletal pose library:
+# 60 Hz logical pose ticks, 12 fps native render profile, and no authored PNG sheets.
+# Import is opt-in, requires matching character rig identity, and may be retimed to
+# the anime project cadence only through an explicit adapter. It is not a generic
+# animation pack; the Aya courier fixture therefore leaves it disabled by default.
+# VentuSample alone owns audio synthesis/DSP/mixing and supplies WAV stems.
+# OPlague contributes read-only device and driver evidence.
+# Kaskad records reproducible numeric/render evidence; it does not certify aesthetics.
+# SAM supplies a release decision; this pipeline never bypasses branch protection.
+# Kungen receives the approved production record as an optional documentation projection.
+# Kungen declares documentation_only maturity and has no Reaper runtime/backend;
+# its adapter is non-blocking and is not a prerequisite for the MP4 media file.
+#
+# HOST ADAPTER REQUIREMENTS
+# - Provider discovery and supported-mode/model capability qualification.
+# - Credential retrieval only from the host secret store; never from .rpr source.
+# - Idempotent queue, job polling, cancellation, retry policy and dependency enforcement.
+# - GPU/model execution, image/video/audio I/O, sequence assembly and codec muxing.
+# - Sandboxed media probing, checksum and project-root path validation.
+# - Evidence receipts containing provider/model revisions, input digest, output assets,
+#   checksums, codec/container metadata and independent playback/QC results.
+#
+# ACCEPTANCE
+# A queued plan is not a rendered film. Do not mark the delivery complete until:
+# - each required job has a matching completed host receipt;
+# - video and audio assets resolve within the selected project root;
+# - provider/model provenance and input digest are present;
+# - MP4 container probe, independent playback and audio-sync checks pass;
+# - temporal QC meets project thresholds or escalates to manual review;
+# - master QC and Kaskad evidence are attached;
+# - SAM returns an allowed release decision.
+#
+# SECURITY / RIGHTS
+# Keep API keys out of source, manifests and logs. Import only licensed, original
+# or consented assets. Rights status is carried in the character/asset bibles.
+#
+# STATUS
+# The current Reaper code compiles the production plan and its acceptance rules.
+# Real provider inference, GPU rendering, VentuSample execution, DAK codec
+# execution and peer runtime adapters remain host integration work until each
+# adapter returns verified evidence. runtime_connected remains false by default.
+#
+export craft production_runtime_requirements() {
+    yield [
+        "Reaper reference compiler/runtime",
+        "DIND Host Adapter with secure secret store",
+        "Qualified video inference provider",
+        "Duck/DAK GPU and media codec host",
+        "VentuSample audio host when audio is enabled",
+        "OPlague read-only device evidence adapter",
+        "Pytyliki hardware evidence adapter",
+        "Kaskad evidence adapter",
+        "SAM release policy adapter"
+    ]
+}
+
+export craft optional_post_release_integrations() {
+    yield ["Kungen documentation-only production record adapter"]
+}
+
+export craft production_runtime_acceptance_gates() {
+    yield [
+        "provider and model provenance",
+        "completed job receipts and dependency closure",
+        "valid MP4 container metadata",
+        "independent playback validation",
+        "audio-video sync and mix report",
+        "temporal consistency and master QC",
+        "checksum and project-root media paths",
+        "Kaskad evidence and SAM release decision"
+    ]
+}

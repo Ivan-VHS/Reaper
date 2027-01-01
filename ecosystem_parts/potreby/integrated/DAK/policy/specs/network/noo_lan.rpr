@@ -1,0 +1,143 @@
+# DAK NOO LAN admission policy v1.
+# These functions decide policy only. The native kernel/network provider must
+# classify IP addresses, enforce decisions and disable physical radios for Air Gap.
+
+export craft mode_valid(mode) {
+    yield mode == "connected" or mode == "noo_lan" or
+          mode == "noo_lan_mesh" or mode == "air_gap"
+}
+
+export craft route_decision(
+    mode, destination_scope, capability_granted,
+    lan_enabled, discovery_enabled,
+    peer_paired, peer_authenticated, user_consent,
+    multicast_group_approved
+) {
+    when not mode_valid(mode) {
+        yield "deny-invalid-mode"
+    }
+    when destination_scope != "loopback" and
+         destination_scope != "lan" and
+         destination_scope != "wan" and
+         destination_scope != "multicast" {
+        yield "deny-unknown-destination"
+    }
+    when mode == "connected" {
+        yield "defer-connected-provider-policy"
+    }
+    when destination_scope == "wan" {
+        yield "deny-wan-egress"
+    }
+    when destination_scope == "loopback" {
+        when not capability_granted {
+            yield "deny-capability"
+        }
+        yield "allow-loopback-policy-only"
+    }
+    when mode == "air_gap" {
+        yield "deny-air-gap"
+    }
+    when destination_scope == "multicast" {
+        when mode != "noo_lan_mesh" or not lan_enabled or
+             not discovery_enabled or not multicast_group_approved {
+            yield "deny-discovery-disabled"
+        }
+        when not capability_granted {
+            yield "deny-capability"
+        }
+        when not user_consent {
+            yield "deny-user-consent"
+        }
+        yield "allow-discovery-policy-only"
+    }
+    when destination_scope == "lan" {
+        when mode != "noo_lan_mesh" or not lan_enabled {
+            yield "deny-lan-disabled"
+        }
+        when not capability_granted {
+            yield "deny-capability"
+        }
+        when not peer_paired {
+            yield "deny-unpaired-peer"
+        }
+        when not peer_authenticated {
+            yield "deny-unauthenticated-peer"
+        }
+        when not user_consent {
+            yield "deny-user-consent"
+        }
+        yield "allow-paired-lan-policy-only"
+    }
+    yield "deny-unknown-destination"
+}
+
+export craft dns_resolver_decision(
+    mode, resolver_scope, external_resolver,
+    resolver_paired, resolver_authenticated, capability_granted
+) {
+    when not mode_valid(mode) {
+        yield "deny-invalid-mode"
+    }
+    when mode == "connected" {
+        yield "defer-connected-provider-policy"
+    }
+    when external_resolver or resolver_scope == "wan" {
+        yield "deny-external-dns"
+    }
+    when resolver_scope == "loopback" {
+        when not capability_granted {
+            yield "deny-capability"
+        }
+        yield "allow-local-resolver-policy-only"
+    }
+    when resolver_scope == "lan" {
+        when mode != "noo_lan_mesh" {
+            yield "deny-lan-disabled"
+        }
+        when not resolver_paired or not resolver_authenticated {
+            yield "deny-untrusted-resolver"
+        }
+        when not capability_granted {
+            yield "deny-capability"
+        }
+        yield "allow-paired-resolver-policy-only"
+    }
+    yield "deny-unknown-resolver"
+}
+
+export craft cloud_effect_decision(
+    mode, user_requested_sync, durable_encrypted_outbox
+) {
+    when not mode_valid(mode) {
+        yield "deny-invalid-mode"
+    }
+    when mode == "connected" {
+        yield "defer-connected-provider-policy"
+    }
+    when not user_requested_sync {
+        yield "deny-unrequested-cloud-sync"
+    }
+    when not durable_encrypted_outbox {
+        yield "deny-outbox-unavailable"
+    }
+    yield "queue-local-policy-only"
+}
+
+export craft peer_pairing_decision(
+    mode, lan_enabled, user_consent,
+    identity_verified, challenge_fresh, key_pinned
+) {
+    when mode != "noo_lan_mesh" or not lan_enabled {
+        yield "deny-lan-disabled"
+    }
+    when not user_consent {
+        yield "deny-user-consent"
+    }
+    when not identity_verified or not key_pinned {
+        yield "deny-unverified-peer-identity"
+    }
+    when not challenge_fresh {
+        yield "deny-replayed-or-stale-challenge"
+    }
+    yield "admit-pairing-policy-only"
+}

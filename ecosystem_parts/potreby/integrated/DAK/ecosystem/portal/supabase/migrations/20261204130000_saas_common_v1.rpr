@@ -1,0 +1,596 @@
+# Converted from SQL: integrated/DAK/ecosystem/portal/supabase/migrations/20261204130000_saas_common_v1.sql
+# Target language: Reaper (.rpr)
+
+# SaaS Common v1 persistent adapter for the DAK Ecosystem Cloud.
+# The Reaper module remains the canonical pure-policy implementation.
+# This migration supplies the atomic storage/transaction primitives that RPR itself does not.
+# No payment gateway calls, HTTP delivery, secret material or service-role credentials are exposed.
+
+# sql: create table if not exists public.ecosystem_rate_limit_buckets (
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: actor_id uuid not null references auth.users(id) on delete cascade,
+  # sql: scope text not null check (scope ~ '^[a-z][a-z0-9_.:-]{0,79}$'),
+  # sql: window_started_at timestamptz not null,
+  # sql: request_count integer not null default 0 check (request_count >= 0),
+  # sql: updated_at timestamptz not null default now(),
+  # sql: primary key (organization_id, actor_id, scope)
+# sql: );
+
+# sql: create table if not exists public.ecosystem_idempotency_keys (
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: actor_id uuid not null references auth.users(id) on delete cascade,
+  # sql: idempotency_key text not null check (length(idempotency_key) between 8 and 128),
+  # sql: payload_sha256 text not null check (payload_sha256 ~ '^[a-f0-9]{64}$'),
+  # sql: state text not null default 'pending' check (state in ('pending', 'completed', 'failed')),
+  # sql: response jsonb check (response is null or octet_length(response::text) <= 65536),
+  # sql: created_at timestamptz not null default now(),
+  # sql: expires_at timestamptz not null,
+  # sql: primary key (organization_id, actor_id, idempotency_key)
+# sql: );
+
+# sql: create table if not exists public.ecosystem_feature_flags (
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_key text not null,
+  # sql: flag_key text not null check (flag_key ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  # sql: enabled boolean not null default false,
+  # sql: allowed_user_ids uuid[] not null default '{}'::uuid[],
+  # sql: blocked_user_ids uuid[] not null default '{}'::uuid[],
+  # sql: configuration jsonb not null default '{}'::jsonb check (
+    # sql: jsonb_typeof(configuration) = 'object' and octet_length(configuration::text) <= 8192
+  # sql: ),
+  # sql: updated_at timestamptz not null default now(),
+  # sql: primary key (organization_id, project_key, flag_key),
+  # sql: foreign key (organization_id, project_key)
+    # sql: references public.ecosystem_projects (organization_id, project_key) on delete cascade,
+  # sql: check (not (allowed_user_ids && blocked_user_ids))
+# sql: );
+
+# sql: create table if not exists public.ecosystem_tenant_quotas (
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_key text not null,
+  # sql: metric text not null check (metric ~ '^[a-z][a-z0-9_.-]{0,63}$'),
+  # sql: hard_limit bigint not null check (hard_limit >= 0),
+  # sql: period_start timestamptz not null,
+  # sql: period_end timestamptz not null,
+  # sql: updated_at timestamptz not null default now(),
+  # sql: primary key (organization_id, project_key, metric),
+  # sql: foreign key (organization_id, project_key)
+    # sql: references public.ecosystem_projects (organization_id, project_key) on delete cascade,
+  # sql: check (period_end > period_start)
+# sql: );
+
+# sql: create table if not exists public.ecosystem_usage_counters (
+  # sql: organization_id uuid not null,
+  # sql: project_key text not null,
+  # sql: metric text not null,
+  # sql: period_start timestamptz not null,
+  # sql: used_units bigint not null default 0 check (used_units >= 0),
+  # sql: updated_at timestamptz not null default now(),
+  # sql: primary key (organization_id, project_key, metric, period_start),
+  # sql: foreign key (organization_id, project_key, metric)
+    # sql: references public.ecosystem_tenant_quotas (organization_id, project_key, metric) on delete cascade
+# sql: );
+
+# sql: create table if not exists public.ecosystem_job_queue (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_key text not null,
+  # sql: job_kind text not null check (job_kind ~ '^[a-z][a-z0-9_.-]{0,63}$'),
+  # sql: payload jsonb not null default '{}'::jsonb check (
+    # sql: jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 65536
+  # sql: ),
+  # sql: priority integer not null default 0,
+  # sql: state text not null default 'pending' check (state in ('pending', 'running', 'retrying', 'completed', 'dead_letter')),
+  # sql: attempts integer not null default 0 check (attempts >= 0),
+  # sql: max_attempts integer not null default 5 check (max_attempts between 1 and 100),
+  # sql: available_at timestamptz not null default now(),
+  # sql: claimed_at timestamptz,
+  # sql: last_error text check (last_error is null or length(last_error) <= 2048),
+  # sql: created_at timestamptz not null default now(),
+  # sql: updated_at timestamptz not null default now(),
+  # sql: foreign key (organization_id, project_key)
+    # sql: references public.ecosystem_projects (organization_id, project_key) on delete cascade
+# sql: );
+
+# sql: create index if not exists ecosystem_job_queue_claim_idx
+  # sql: on public.ecosystem_job_queue (priority desc, available_at, created_at)
+  # sql: where state in ('pending', 'retrying');
+
+# sql: create table if not exists public.ecosystem_webhook_subscriptions (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: project_key text not null,
+  # sql: event_name text not null check (event_name ~ '^[a-z][a-z0-9_.-]{0,95}$'),
+  # sql: endpoint_url text not null check (endpoint_url ~ '^https://'),
+  # sql: secret_reference text not null check (length(secret_reference) between 1 and 256),
+  # sql: active boolean not null default true,
+  # sql: created_at timestamptz not null default now(),
+  # sql: updated_at timestamptz not null default now(),
+  # sql: foreign key (organization_id, project_key)
+    # sql: references public.ecosystem_projects (organization_id, project_key) on delete cascade,
+  # sql: unique (organization_id, project_key, event_name, endpoint_url)
+# sql: );
+
+# sql: create table if not exists public.ecosystem_webhook_deliveries (
+  # sql: id uuid primary key default gen_random_uuid(),
+  # sql: subscription_id uuid not null references public.ecosystem_webhook_subscriptions(id) on delete cascade,
+  # sql: organization_id uuid not null references public.ecosystem_organizations(id) on delete cascade,
+  # sql: event_id uuid not null,
+  # sql: envelope jsonb not null check (
+    # sql: jsonb_typeof(envelope) = 'object' and octet_length(envelope::text) <= 65536
+  # sql: ),
+  # sql: state text not null default 'pending' check (state in ('pending', 'delivering', 'delivered', 'retrying', 'dead_letter')),
+  # sql: attempts integer not null default 0 check (attempts >= 0),
+  # sql: next_attempt_at timestamptz not null default now(),
+  # sql: last_http_status integer check (last_http_status between 100 and 599),
+  # sql: last_error text check (last_error is null or length(last_error) <= 2048),
+  # sql: created_at timestamptz not null default now(),
+  # sql: updated_at timestamptz not null default now(),
+  # sql: unique (subscription_id, event_id)
+# sql: );
+
+# sql: create index if not exists ecosystem_webhook_deliveries_due_idx
+  # sql: on public.ecosystem_webhook_deliveries (next_attempt_at, created_at)
+  # sql: where state in ('pending', 'retrying');
+
+# sql: alter table public.ecosystem_rate_limit_buckets enable row level security;
+# sql: alter table public.ecosystem_idempotency_keys enable row level security;
+# sql: alter table public.ecosystem_feature_flags enable row level security;
+# sql: alter table public.ecosystem_tenant_quotas enable row level security;
+# sql: alter table public.ecosystem_usage_counters enable row level security;
+# sql: alter table public.ecosystem_job_queue enable row level security;
+# sql: alter table public.ecosystem_webhook_subscriptions enable row level security;
+# sql: alter table public.ecosystem_webhook_deliveries enable row level security;
+
+# sql: revoke all on public.ecosystem_rate_limit_buckets from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_idempotency_keys from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_feature_flags from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_tenant_quotas from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_usage_counters from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_job_queue from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_webhook_subscriptions from public, anon, authenticated;
+# sql: revoke all on public.ecosystem_webhook_deliveries from public, anon, authenticated;
+
+# sql: grant all on public.ecosystem_rate_limit_buckets to service_role;
+# sql: grant all on public.ecosystem_idempotency_keys to service_role;
+# sql: grant all on public.ecosystem_feature_flags to service_role;
+# sql: grant all on public.ecosystem_tenant_quotas to service_role;
+# sql: grant all on public.ecosystem_usage_counters to service_role;
+# sql: grant all on public.ecosystem_job_queue to service_role;
+# sql: grant all on public.ecosystem_webhook_subscriptions to service_role;
+# sql: grant all on public.ecosystem_webhook_deliveries to service_role;
+
+# sql: create or replace function public.consume_ecosystem_rate_limit(
+  # sql: p_organization_id uuid,
+  # sql: p_scope text,
+  # sql: p_limit integer,
+  # sql: p_window_seconds integer,
+  # sql: p_now timestamptz default clock_timestamp()
+# sql: )
+# sql: returns table (allowed boolean, remaining integer, reset_at timestamptz)
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_actor uuid := auth.uid();
+  # sql: v_now timestamptz := coalesce(p_now, clock_timestamp());
+  # sql: v_started_at timestamptz;
+  # sql: v_count integer;
+# sql: begin
+  # sql: if v_actor is null or not exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = p_organization_id and m.user_id = v_actor
+  # sql: ) then
+    # sql: raise exception 'organization membership required' using errcode = '42501';
+  # sql: end if;
+  # sql: if p_scope is null or p_scope !~ '^[a-z][a-z0-9_.:-]{0,79}$'
+     # sql: or p_limit < 1 or p_limit > 100000
+     # sql: or p_window_seconds < 1 or p_window_seconds > 86400 then
+    # sql: raise exception 'invalid rate-limit policy' using errcode = '22023';
+  # sql: end if;
+
+  # sql: insert into public.ecosystem_rate_limit_buckets (
+    # sql: organization_id, actor_id, scope, window_started_at, request_count
+  # sql: ) values (p_organization_id, v_actor, p_scope, v_now, 0)
+  # sql: on conflict (organization_id, actor_id, scope) do nothing;
+
+  # sql: select b.window_started_at, b.request_count
+    # sql: into v_started_at, v_count
+  # sql: from public.ecosystem_rate_limit_buckets b
+  # sql: where b.organization_id = p_organization_id
+    # sql: and b.actor_id = v_actor
+    # sql: and b.scope = p_scope
+  # sql: for update;
+
+  # sql: if v_started_at + make_interval(secs => p_window_seconds) <= v_now then
+    # sql: v_started_at := v_now;
+    # sql: v_count := 0;
+  # sql: end if;
+
+  # sql: if v_count >= p_limit then
+    # sql: update public.ecosystem_rate_limit_buckets
+      # sql: set window_started_at = v_started_at, request_count = v_count, updated_at = v_now
+    # sql: where organization_id = p_organization_id and actor_id = v_actor and scope = p_scope;
+    yield query select false, 0, v_started_at + make_interval(secs => p_window_seconds)
+    yield nothing
+  # sql: end if;
+
+  # sql: update public.ecosystem_rate_limit_buckets
+    # sql: set window_started_at = v_started_at, request_count = v_count + 1, updated_at = v_now
+  # sql: where organization_id = p_organization_id and actor_id = v_actor and scope = p_scope;
+
+  yield query select true, p_limit - v_count - 1, v_started_at + make_interval(secs => p_window_seconds)
+}
+# sql: $$;
+
+# sql: create or replace function public.reserve_ecosystem_idempotency(
+  # sql: p_organization_id uuid,
+  # sql: p_idempotency_key text,
+  # sql: p_payload_sha256 text
+# sql: )
+# sql: returns table (disposition text, response jsonb)
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_actor uuid := auth.uid();
+  # sql: v_inserted integer;
+  # sql: v_existing public.ecosystem_idempotency_keys%rowtype;
+# sql: begin
+  # sql: if v_actor is null or not exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = p_organization_id and m.user_id = v_actor
+  # sql: ) then
+    # sql: raise exception 'organization membership required' using errcode = '42501';
+  # sql: end if;
+  # sql: if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 128
+     # sql: or p_payload_sha256 is null or p_payload_sha256 !~ '^[a-f0-9]{64}$' then
+    # sql: raise exception 'invalid idempotency key or payload digest' using errcode = '22023';
+  # sql: end if;
+
+  # sql: insert into public.ecosystem_idempotency_keys (
+    # sql: organization_id, actor_id, idempotency_key, payload_sha256, state, expires_at
+  # sql: ) values (
+    # sql: p_organization_id, v_actor, p_idempotency_key, p_payload_sha256, 'pending', now() + interval '24 hours'
+  # sql: )
+  # sql: on conflict (organization_id, actor_id, idempotency_key) do nothing;
+  # sql: get diagnostics v_inserted = row_count;
+
+  # sql: if v_inserted = 1 then
+    yield query select 'reserved'::text, nothing::jsonb
+    yield nothing
+  # sql: end if;
+
+  # sql: select k.* into v_existing
+  # sql: from public.ecosystem_idempotency_keys k
+  # sql: where k.organization_id = p_organization_id
+    # sql: and k.actor_id = v_actor
+    # sql: and k.idempotency_key = p_idempotency_key
+  # sql: for update;
+
+  # sql: if v_existing.expires_at <= now() then
+    # sql: update public.ecosystem_idempotency_keys
+      # sql: set payload_sha256 = p_payload_sha256,
+          # sql: state = 'pending',
+          # sql: response = null,
+          # sql: created_at = now(),
+          # sql: expires_at = now() + interval '24 hours'
+    # sql: where organization_id = p_organization_id and actor_id = v_actor and idempotency_key = p_idempotency_key;
+    yield query select 'reserved'::text, nothing::jsonb
+    yield nothing
+  # sql: end if;
+
+  # sql: if v_existing.payload_sha256 <> p_payload_sha256 then
+    yield query select 'conflict'::text, nothing::jsonb
+  # sql: elsif v_existing.state = 'completed' then
+    yield query select 'replay'::text, v_existing.response
+  # sql: else
+    yield query select 'in_progress'::text, nothing::jsonb
+  # sql: end if;
+}
+# sql: $$;
+
+# sql: create or replace function public.complete_ecosystem_idempotency(
+  # sql: p_organization_id uuid,
+  # sql: p_idempotency_key text,
+  # sql: p_response jsonb
+# sql: )
+# sql: returns boolean
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_actor uuid := auth.uid();
+  # sql: v_updated integer;
+# sql: begin
+  # sql: if v_actor is null or not exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = p_organization_id and m.user_id = v_actor
+  # sql: ) then
+    # sql: raise exception 'organization membership required' using errcode = '42501';
+  # sql: end if;
+  # sql: if p_response is null or octet_length(p_response::text) > 65536 then
+    # sql: raise exception 'invalid idempotency response' using errcode = '22023';
+  # sql: end if;
+
+  # sql: update public.ecosystem_idempotency_keys
+    # sql: set state = 'completed', response = p_response
+  # sql: where organization_id = p_organization_id
+    # sql: and actor_id = v_actor
+    # sql: and idempotency_key = p_idempotency_key
+    # sql: and state = 'pending'
+    # sql: and expires_at > now();
+  # sql: get diagnostics v_updated = row_count;
+  yield v_updated = 1
+}
+# sql: $$;
+
+# sql: create or replace function public.consume_ecosystem_quota(
+  # sql: p_organization_id uuid,
+  # sql: p_project_key text,
+  # sql: p_metric text,
+  # sql: p_units bigint default 1,
+  # sql: p_now timestamptz default clock_timestamp()
+# sql: )
+# sql: returns jsonb
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_actor uuid := auth.uid();
+  # sql: v_now timestamptz := coalesce(p_now, clock_timestamp());
+  # sql: v_limit bigint;
+  # sql: v_period_start timestamptz;
+  # sql: v_period_end timestamptz;
+  # sql: v_used bigint;
+# sql: begin
+  # sql: if v_actor is null or not exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = p_organization_id and m.user_id = v_actor
+  # sql: ) then
+    # sql: raise exception 'organization membership required' using errcode = '42501';
+  # sql: end if;
+  # sql: if p_units < 1 or p_units > 1000000 then
+    # sql: raise exception 'invalid quota units' using errcode = '22023';
+  # sql: end if;
+
+  # sql: select q.hard_limit, q.period_start, q.period_end
+    # sql: into v_limit, v_period_start, v_period_end
+  # sql: from public.ecosystem_tenant_quotas q
+  # sql: where q.organization_id = p_organization_id
+    # sql: and q.project_key = p_project_key
+    # sql: and q.metric = p_metric
+  # sql: for update;
+
+  # sql: if not found or v_now < v_period_start or v_now >= v_period_end then
+    yield jsonb_build_object('allowed', false, 'reason', 'quota_not_configured_or_expired')
+  # sql: end if;
+
+  # sql: insert into public.ecosystem_usage_counters (
+    # sql: organization_id, project_key, metric, period_start, used_units
+  # sql: ) values (p_organization_id, p_project_key, p_metric, v_period_start, 0)
+  # sql: on conflict (organization_id, project_key, metric, period_start) do nothing;
+
+  # sql: select c.used_units into v_used
+  # sql: from public.ecosystem_usage_counters c
+  # sql: where c.organization_id = p_organization_id
+    # sql: and c.project_key = p_project_key
+    # sql: and c.metric = p_metric
+    # sql: and c.period_start = v_period_start
+  # sql: for update;
+
+  # Compare in NUMERIC so a near-BIGINT_MAX counter cannot overflow before
+  # the quota denial path has a chance to return a bounded result.
+  # sql: if v_used::numeric + p_units::numeric > v_limit::numeric then
+    yield jsonb_build_object(
+      # sql: 'allowed', false, 'used', v_used, 'limit', v_limit,
+      # sql: 'remaining', greatest(v_limit - v_used, 0),
+      # sql: 'overage', (v_used::numeric + p_units::numeric) - v_limit::numeric
+    # sql: );
+  # sql: end if;
+
+  # sql: update public.ecosystem_usage_counters
+    # sql: set used_units = v_used + p_units, updated_at = v_now
+  # sql: where organization_id = p_organization_id
+    # sql: and project_key = p_project_key
+    # sql: and metric = p_metric
+    # sql: and period_start = v_period_start;
+
+  yield jsonb_build_object(
+    # sql: 'allowed', true, 'used', v_used + p_units, 'limit', v_limit,
+    # sql: 'remaining', v_limit - (v_used + p_units), 'overage', 0
+  # sql: );
+}
+# sql: $$;
+
+# sql: create or replace function public.ecosystem_feature_enabled(
+  # sql: p_organization_id uuid,
+  # sql: p_project_key text,
+  # sql: p_flag_key text
+# sql: )
+# sql: returns boolean
+# sql: language plpgsql
+# sql: stable
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_actor uuid := auth.uid();
+  # sql: v_flag public.ecosystem_feature_flags%rowtype;
+# sql: begin
+  # sql: if v_actor is null or not exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = p_organization_id and m.user_id = v_actor
+  # sql: ) then
+    yield false
+  # sql: end if;
+
+  # sql: select f.* into v_flag
+  # sql: from public.ecosystem_feature_flags f
+  # sql: where f.organization_id = p_organization_id
+    # sql: and f.project_key = p_project_key
+    # sql: and f.flag_key = p_flag_key;
+
+  # sql: if not found or not v_flag.enabled then
+    yield false
+  # sql: end if;
+  # sql: if v_actor = any(v_flag.blocked_user_ids) then
+    yield false
+  # sql: end if;
+  # sql: if cardinality(v_flag.allowed_user_ids) > 0
+     # sql: and not (v_actor = any(v_flag.allowed_user_ids)) then
+    yield false
+  # sql: end if;
+  yield true
+}
+# sql: $$;
+
+# sql: create or replace function public.enqueue_ecosystem_job(
+  # sql: p_organization_id uuid,
+  # sql: p_project_key text,
+  # sql: p_job_kind text,
+  # sql: p_payload jsonb default '{}'::jsonb,
+  # sql: p_priority integer default 0,
+  # sql: p_max_attempts integer default 5
+# sql: )
+# sql: returns uuid
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_actor uuid := auth.uid();
+  # sql: v_job_id uuid;
+# sql: begin
+  # sql: if v_actor is null or not exists (
+    # sql: select 1 from public.ecosystem_memberships m
+    # sql: where m.organization_id = p_organization_id
+      # sql: and m.user_id = v_actor
+      # sql: and m.role in ('owner', 'admin', 'editor', 'contributor')
+  # sql: ) then
+    # sql: raise exception 'contributor membership required' using errcode = '42501';
+  # sql: end if;
+  # sql: if p_job_kind is null or p_job_kind !~ '^[a-z][a-z0-9_.-]{0,63}$'
+     # sql: or p_max_attempts not between 1 and 100
+     # sql: or p_payload is null or jsonb_typeof(p_payload) <> 'object'
+     # sql: or octet_length(p_payload::text) > 65536 then
+    # sql: raise exception 'invalid job envelope' using errcode = '22023';
+  # sql: end if;
+
+  # sql: insert into public.ecosystem_job_queue (
+    # sql: organization_id, project_key, job_kind, payload, priority, max_attempts
+  # sql: ) values (p_organization_id, p_project_key, p_job_kind, p_payload, p_priority, p_max_attempts)
+  # sql: returning id into v_job_id;
+  yield v_job_id
+}
+# sql: $$;
+
+# sql: create or replace function public.claim_ecosystem_jobs(p_limit integer default 10)
+# sql: returns setof public.ecosystem_job_queue
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: begin
+  # sql: if p_limit not between 1 and 100 then
+    # sql: raise exception 'claim limit must be between 1 and 100' using errcode = '22023';
+  # sql: end if;
+
+  # sql: update public.ecosystem_job_queue
+    # sql: set state = 'dead_letter', updated_at = now()
+  # sql: where state in ('pending', 'retrying') and attempts >= max_attempts;
+
+  yield query
+  # sql: with candidates as (
+    # sql: select q.id
+    # sql: from public.ecosystem_job_queue q
+    # sql: where q.state in ('pending', 'retrying')
+      # sql: and q.available_at <= now()
+      # sql: and q.attempts < q.max_attempts
+    # sql: order by q.priority desc, q.available_at asc, q.created_at asc
+    # sql: for update skip locked
+    # sql: limit p_limit
+  # sql: )
+  # sql: update public.ecosystem_job_queue q
+    # sql: set state = 'running', attempts = q.attempts + 1, claimed_at = now(), updated_at = now()
+  # sql: from candidates c
+  # sql: where q.id = c.id
+  # sql: returning q.*;
+}
+# sql: $$;
+
+# sql: create or replace function public.enqueue_ecosystem_webhook_event(
+  # sql: p_organization_id uuid,
+  # sql: p_project_key text,
+  # sql: p_event_id uuid,
+  # sql: p_event_name text,
+  # sql: p_payload jsonb
+# sql: )
+# sql: returns integer
+# sql: language plpgsql
+# sql: security definer
+# sql: set search_path = ''
+# sql: as $$
+# sql: declare
+  # sql: v_inserted integer;
+# sql: begin
+  # sql: if p_event_id is null or p_event_name is null
+     # sql: or p_event_name !~ '^[a-z][a-z0-9_.-]{0,95}$'
+     # sql: or p_payload is null or jsonb_typeof(p_payload) <> 'object'
+     # sql: or octet_length(p_payload::text) > 65536 then
+    # sql: raise exception 'invalid webhook envelope' using errcode = '22023';
+  # sql: end if;
+
+  # sql: insert into public.ecosystem_webhook_deliveries (
+    # sql: subscription_id, organization_id, event_id, envelope
+  # sql: )
+  # sql: select s.id, s.organization_id, p_event_id,
+    # sql: jsonb_build_object(
+      # sql: 'id', p_event_id,
+      # sql: 'event', p_event_name,
+      # sql: 'tenant_id', p_organization_id,
+      # sql: 'created_at', now(),
+      # sql: 'api_version', '2026-12',
+      # sql: 'data', p_payload
+    # sql: )
+  # sql: from public.ecosystem_webhook_subscriptions s
+  # sql: where s.organization_id = p_organization_id
+    # sql: and s.project_key = p_project_key
+    # sql: and s.active
+    # sql: and (s.event_name = p_event_name or s.event_name = '*')
+  # sql: on conflict (subscription_id, event_id) do nothing;
+  # sql: get diagnostics v_inserted = row_count;
+  yield v_inserted
+}
+# sql: $$;
+
+# sql: revoke all on function public.consume_ecosystem_rate_limit(uuid, text, integer, integer, timestamptz) from public, anon;
+# sql: revoke all on function public.reserve_ecosystem_idempotency(uuid, text, text) from public, anon;
+# sql: revoke all on function public.complete_ecosystem_idempotency(uuid, text, jsonb) from public, anon;
+# sql: revoke all on function public.consume_ecosystem_quota(uuid, text, text, bigint, timestamptz) from public, anon;
+# sql: revoke all on function public.ecosystem_feature_enabled(uuid, text, text) from public, anon;
+# sql: revoke all on function public.enqueue_ecosystem_job(uuid, text, text, jsonb, integer, integer) from public, anon;
+# sql: revoke all on function public.claim_ecosystem_jobs(integer) from public, anon, authenticated;
+# sql: revoke all on function public.enqueue_ecosystem_webhook_event(uuid, text, uuid, text, jsonb) from public, anon, authenticated;
+
+# sql: grant execute on function public.consume_ecosystem_rate_limit(uuid, text, integer, integer, timestamptz) to authenticated;
+# sql: grant execute on function public.reserve_ecosystem_idempotency(uuid, text, text) to authenticated;
+# sql: grant execute on function public.complete_ecosystem_idempotency(uuid, text, jsonb) to authenticated;
+# sql: grant execute on function public.consume_ecosystem_quota(uuid, text, text, bigint, timestamptz) to authenticated;
+# sql: grant execute on function public.ecosystem_feature_enabled(uuid, text, text) to authenticated;
+# sql: grant execute on function public.enqueue_ecosystem_job(uuid, text, text, jsonb, integer, integer) to authenticated;
+# sql: grant execute on function public.claim_ecosystem_jobs(integer) to service_role;
+# sql: grant execute on function public.enqueue_ecosystem_webhook_event(uuid, text, uuid, text, jsonb) to service_role;
+
+# sql: comment on table public.ecosystem_rate_limit_buckets is
+  # sql: 'Atomic fixed-window request counters. Access is through the membership-checking RPC only.';
+# sql: comment on table public.ecosystem_idempotency_keys is
+  # sql: 'Per-actor idempotency reservations and replay responses; raw secrets are never stored.';
+# sql: comment on table public.ecosystem_job_queue is
+  # sql: 'Persistent queue metadata. A separate trusted worker must perform and acknowledge jobs.';
+# sql: comment on table public.ecosystem_webhook_deliveries is
+  # sql: 'Durable webhook delivery outbox. No network delivery is performed by this migration.';

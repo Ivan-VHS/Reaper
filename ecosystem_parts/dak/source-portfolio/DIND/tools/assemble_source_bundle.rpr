@@ -1,0 +1,53 @@
+# Converted from Python: source-portfolio/DIND/tools/assemble_source_bundle.py
+# Target language: Reaper (.rpr)
+
+# Reassemble and optionally extract the DIND host adapter source bundle.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import io
+# py-import: import tarfile
+# py-import: from pathlib import Path, PurePosixPath
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TOOLS := Path(__file__)["resolve"]()["parent"]
+make PARTS := "[TOOLS / f'source_bundle.part-{index:02d}' for index in range(5)]"
+make ARCHIVE := (TOOLS / "dind_reaper_source.tar.gz")
+make EXPECTED := ["tools/dind_host_adapter.py", "tests/test_dind_host_adapter.py"]
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--extract", "store_true", "extract verified sources into this DIND checkout")
+    make args := parser["parse_args"]()
+    make missing := "[str(path.relative_to(ROOT)) for path in PARTS if not path.is_file()]"
+    if missing {
+        make _ := parser["error"](("missing source archive part(s): " + ", "["join"](missing)))
+    }
+    make payload := "b''"["join"]("(path.read_bytes() for path in PARTS)")
+    # py-try
+    # py-with: tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz')
+    make members := archive["getmembers"]()
+    make names := "{member.name for member in members if member.isfile()}"
+    if (names != EXPECTED) {
+        # py-stmt: raise ValueError(f'archive members do not match expected source set: {sorted(names)}')
+    }
+    each member in members {
+        make pure := PurePosixPath(member["name"])
+        if (pure["is_absolute"]() or (".." in pure["parts"]) or (not member["isfile"]())) {
+            # py-stmt: raise ValueError(f'unsafe or unexpected archive member: {member.name}')
+        }
+    }
+    # py-except (OSError, tarfile.TarError, ValueError)
+    # py-stmt: raise SystemExit(f'DIND source bundle verification failed: {error}') from error
+    make _ := ARCHIVE["write_bytes"](payload)
+    emit "Verified source archive: " ++ text(ARCHIVE["relative_to"](ROOT)) ++ " (" ++ text(len(payload)) ++ " bytes)"
+    if args["extract"] {
+        # py-with: tarfile.open(ARCHIVE, mode='r:gz')
+        make _ := archive["extractall"](ROOT, "data")
+        emit "Extracted tools/dind_host_adapter.py and tests/test_dind_host_adapter.py"
+    } else {
+        emit "Run: python tools/assemble_source_bundle.py --extract"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

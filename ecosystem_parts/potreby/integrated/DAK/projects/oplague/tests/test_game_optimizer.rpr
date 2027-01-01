@@ -1,0 +1,273 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_game_optimizer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from tools import game_optimizer as gaming
+# class GameOptimizerTests(unittest.TestCase)
+craft GameOptimizerTests__test_normalizes_complete_pci_identity_without_dropping_subsystem(self) {
+    make value := "pci/ven_10de&dev_2c05&subsys_12345678&rev_a1"
+    make _ := self["assertEqual"](gaming["normalize_hardware_id"](value), "PCI\\VEN_10DE&DEV_2C05&SUBSYS_12345678&REV_A1")
+}
+
+craft GameOptimizerTests__test_rejects_unsafe_hardware_ids(self) {
+    make _ := self["assertEqual"](gaming["normalize_hardware_id"]("PCI\\VEN_10DE"), "PCI\\VEN_10DE")
+    make _ := self["assertEqual"](gaming["normalize_hardware_id"]("PCI\\VEN_10DE*"), "")
+    make _ := self["assertEqual"](gaming["normalize_hardware_id"]("../escape"), "")
+    make _ := self["assertEqual"](gaming["normalize_hardware_id"](""), "")
+}
+
+craft GameOptimizerTests__test_preserves_full_pnp_instance_suffix(self) {
+    make device_id := "PCI\\VEN_8086&DEV_15F3&SUBSYS_00008086&REV_03\\4&2A3B4C5D&0&00E0"
+    make _ := self["assertEqual"](gaming["normalize_hardware_id"](device_id), device_id["upper"]())
+    make identity := gaming["hardware_identity"](device_id)
+    make _ := self["assertEqual"](identity["vendor_id"], "8086")
+    make _ := self["assertEqual"](identity["device_code"], "15F3")
+}
+
+craft GameOptimizerTests__test_extracts_pci_and_usb_fields(self) {
+    make pci := gaming["hardware_identity"]("PCI\\VEN_10DE&DEV_2C05&SUBSYS_12345678&REV_A1")
+    make _ := self["assertEqual"](pci["vendor_id"], "10DE")
+    make _ := self["assertEqual"](pci["device_code"], "2C05")
+    make _ := self["assertEqual"](pci["subsystem_id"], "12345678")
+    make _ := self["assertEqual"](pci["revision"], "A1")
+    make usb := gaming["hardware_identity"]("USB\\VID_046D&PID_C548&REV_1200")
+    make _ := self["assertEqual"](usb["usb_vendor_id"], "046D")
+    make _ := self["assertEqual"](usb["usb_product_id"], "C548")
+}
+
+craft GameOptimizerTests__test_fingerprint_is_stable_and_driver_sensitive(self) {
+    make first := [{"pnp_id": "PCI\\VEN_1234&DEV_ABCD", "driver_version": "1.0", "inf_name": "oem1.inf"}]
+    make second := [{"pnp_id": "pci\\ven_1234&dev_abcd", "driver_version": "1.0", "inf_name": "oem1.inf"}]
+    make changed := [{"pnp_id": "PCI\\VEN_1234&DEV_ABCD", "driver_version": "2.0", "inf_name": "oem2.inf"}]
+    make _ := self["assertEqual"](gaming["hardware_fingerprint"](first), gaming["hardware_fingerprint"](second))
+    make _ := self["assertNotEqual"](gaming["hardware_fingerprint"](first), gaming["hardware_fingerprint"](changed))
+}
+
+craft GameOptimizerTests__test_snapshot_is_written_atomically_and_contains_identity(self) {
+    make devices := [{"name": "GPU", "pnp_id": "PCI\\VEN_10DE&DEV_2C05", "driver_version": "1.2"}]
+    # py-with: tempfile.TemporaryDirectory()
+    make telemetry := {"gpu": {"provider": "nvidia-smi", "available": true, "gpus": []}}
+    make result := gaming["create_snapshot"](devices, nothing, telemetry, Path(folder))
+    make stored := json["loads"](Path(result["snapshot_path"])["read_text"]("utf-8"))
+    make _ := self["assertEqual"](stored["schema"], gaming["SCHEMA_VERSION"])
+    make _ := self["assertEqual"](stored["devices"][0]["driver_version"], "1.2")
+    make _ := self["assertEqual"](stored["telemetry"]["gpu"]["provider"], "nvidia-smi")
+    make _ := self["assertEqual"](len(stored["hardware_fingerprint"]), 64)
+}
+
+craft GameOptimizerTests__test_nvidia_telemetry_parses_real_sensor_values_and_unknowns(self) {
+    # class Completed
+    make returncode := 0
+    make stdout := "NVIDIA GeForce RTX 5070, 572.16, 43, 24, 4096, 12282, 93.5, 2505, 9001\n"
+    make stderr := ""
+    # py-with: patch.object(gaming.shutil, 'which', return_value='nvidia-smi')
+    make result := gaming["collect_nvidia_telemetry"]("lambda *args, **kwargs: Completed()")
+    make gpu := result["gpus"][0]
+    make _ := self["assertTrue"](result["available"])
+    make _ := self["assertEqual"](gpu["name"], "NVIDIA GeForce RTX 5070")
+    make _ := self["assertEqual"](gpu["temperature_c"], 43)
+    make _ := self["assertEqual"](gpu["memory_used_mib"], 4096)
+    make _ := self["assertEqual"](gpu["power_w"], 93.5)
+}
+
+craft GameOptimizerTests__test_nvidia_telemetry_keeps_missing_values_unknown(self) {
+    # class Completed
+    make returncode := 0
+    make stdout := "GPU,1.0,N/A,N/A,N/A,N/A,N/A,N/A,N/A\n"
+    make stderr := ""
+    # py-with: patch.object(gaming.shutil, 'which', return_value='nvidia-smi')
+    make result := gaming["collect_nvidia_telemetry"]("lambda *args, **kwargs: Completed()")
+    make _ := self["assertTrue"](result["available"])
+    make _ := self["assertIsNone"](result["gpus"][0]["temperature_c"])
+    make _ := self["assertIsNone"](result["gpus"][0]["memory_used_mib"])
+}
+
+craft GameOptimizerTests__test_windows_reliability_events_are_read_without_modifying_settings(self) {
+    # class Completed
+    make returncode := 0
+    make stdout := "[{\"TimeCreated\":\"2026-11-23T12:00:00Z\",\"ProviderName\":\"Microsoft-Windows-WHEA-Logger\",\"Id\":17,\"LevelDisplayName\":\"Warning\",\"Message\":\"PCIe corrected error\"}]"
+    make stderr := ""
+    # py-with: patch.object(gaming.os, 'name', 'nt')
+    make result := gaming["collect_windows_reliability_events"](24, "lambda *args, **kwargs: Completed()")
+    make _ := self["assertTrue"](result["available"])
+    make _ := self["assertEqual"](result["event_count"], 1)
+    make _ := self["assertEqual"](result["events"][0]["event_id"], 17)
+}
+
+craft GameOptimizerTests__test_windows_event_lookback_is_bounded(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := gaming["collect_windows_reliability_events"](1000)
+}
+
+craft GameOptimizerTests__test_power_scheme_parser_uses_guid_and_keeps_description(self) {
+    # class Completed
+    make returncode := 0
+    make stdout := "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)\n"
+    make stderr := ""
+    # py-with: patch.object(gaming.os, 'name', 'nt')
+    make result := gaming["active_power_scheme"]("lambda *args, **kwargs: Completed()")
+    make _ := self["assertEqual"](result["guid"], "381b4222-f694-41f0-9685-ff5bb260df2e")
+    make _ := self["assertIn"]("Balanced", result["description"])
+}
+
+craft GameOptimizerTests__test_power_scheme_rejects_alias_before_running_command(self) {
+    make called := []
+    # py-with: patch.object(gaming.os, 'name', 'nt')
+    # py-with: self.assertRaises(ValueError)
+    make _ := gaming["set_active_power_scheme"]("SCHEME_MIN", "lambda *args, **kwargs: called.append(args)")
+    make _ := self["assertEqual"](called, [])
+}
+
+craft GameOptimizerTests__test_restore_does_not_override_a_power_plan_changed_elsewhere(self) {
+    make previous := "381b4222-f694-41f0-9685-ff5bb260df2e"
+    make applied := "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+    make external := "a1841308-3541-4fab-bc81-f71556f20b4a"
+    # py-with: tempfile.TemporaryDirectory()
+    make session_path := (Path(folder) / "active-session.json")
+    make _ := session_path["write_text"](json["dumps"]({"schema": gaming["SCHEMA_VERSION"], "status": "active", "previous_power_scheme": {"guid": previous}, "applied_power_scheme_guid": applied}), "utf-8")
+    make commands := []
+    # class Completed
+    make returncode := 0
+    make stdout := "Power Scheme GUID: " ++ text(external) ++ " (User selected)\n"
+    make stderr := ""
+    craft runner(command) {
+        make _ := commands["append"](command)
+        yield Completed()
+    }
+
+    # py-with: patch.object(gaming, 'active_power_scheme', return_value={'guid': external})
+    # py-with: patch.object(gaming, 'set_active_power_scheme')
+    make result := gaming["restore_game_session"](Path(folder), runner)
+    make _ := self["assertFalse"](result["restored"])
+    make _ := self["assertEqual"](result["reason"], "external_power_plan_change")
+    make _ := set_active["assert_not_called"]()
+}
+
+craft GameOptimizerTests__test_frametime_csv_reports_average_and_low_percentiles(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(folder) / "frames.csv")
+    make _ := source["write_text"](("Application,MsBetweenPresents\n" + "\n"["join"]("(f'game.exe,{value}' for value in [10.0] * 999 + [50.0])")), "utf-8")
+    make result := gaming["summarize_frametime_csv"](source)
+    make _ := self["assertEqual"](result["sample_count"], 1000)
+    make _ := self["assertGreater"](result["average_fps"], 90)
+    make _ := self["assertAlmostEqual"](result["one_percent_low_fps"], 71.43, 2)
+    make _ := self["assertEqual"](result["point_one_percent_low_fps"], 20.0)
+}
+
+craft GameOptimizerTests__test_0_1_percent_low_is_unavailable_for_short_capture(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(folder) / "short.csv")
+    make _ := source["write_text"](("MsBetweenPresents\n" + "\n"["join"](((["10.0"] * 99) + ["50.0"]))), "utf-8")
+    make result := gaming["summarize_frametime_csv"](source)
+    make _ := self["assertIsNone"](result["point_one_percent_low_fps"])
+}
+
+craft GameOptimizerTests__test_frametime_csv_rejects_unknown_header(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(folder) / "bad.csv")
+    make _ := source["write_text"]("FPS,CPU\n120,40\n", "utf-8")
+    # py-with: self.assertRaises(ValueError)
+    make _ := gaming["summarize_frametime_csv"](source)
+}
+
+craft GameOptimizerTests__test_regression_comparison_uses_low_percentiles_and_p99(self) {
+    make baseline := {"one_percent_low_fps": 100.0, "point_one_percent_low_fps": 80.0, "p99_frametime_ms": 20.0}
+    make candidate := {"one_percent_low_fps": 92.0, "point_one_percent_low_fps": 70.0, "p99_frametime_ms": 22.0}
+    make result := gaming["compare_benchmarks"](baseline, candidate)
+    make _ := self["assertTrue"](result["regression_detected"])
+    make _ := self["assertIn"]("1% low dropped beyond threshold", result["reasons"])
+    make _ := self["assertFalse"](result["automatic_rollback"])
+}
+
+craft GameOptimizerTests__test_profile_cache_requires_manual_validation_and_exact_tuple(self) {
+    make devices := [{"pnp_id": "PCI\\VEN_10DE&DEV_2C05", "driver_version": "1.0"}]
+    make fingerprint := gaming["hardware_fingerprint"](devices)
+    # py-with: tempfile.TemporaryDirectory()
+    make cache := (Path(folder) / "profiles.json")
+    # py-with: self.assertRaises(ValueError)
+    make _ := gaming["save_game_profile"]("sample.exe", "Sample", fingerprint, "1.0", {"mode": "competitive"}, cache)
+    make saved := gaming["save_game_profile"]("sample.exe", "Sample", fingerprint, "1.0", {"mode": "competitive"}, true, cache)
+    make found := gaming["find_game_profile"]("sample.exe", fingerprint, "1.0", cache)
+    make missed := gaming["find_game_profile"]("sample.exe", fingerprint, "2.0", cache)
+    make _ := self["assertEqual"](saved["profile"]["validation"], "operator_confirmed")
+    make _ := self["assertIsNotNone"](found)
+    make _ := self["assertIsNone"](missed)
+}
+
+# class GpuTelemetryExportTests(unittest.TestCase)
+craft GpuTelemetryExportTests___sample(self) {
+    yield {"provider": "nvidia-smi", "captured_at": "2026-11-25T12:00:00+00:00", "available": true, "reason": nothing, "gpus": [{"name": "NVIDIA GeForce RTX 5070", "driver_version": "572.16", "temperature_c": 43, "utilization_pct": 24, "memory_used_mib": 4096, "memory_total_mib": 12282, "power_w": 93.5, "graphics_clock_mhz": 2505, "memory_clock_mhz": 9001}]}
+}
+
+craft GpuTelemetryExportTests__test_exports_canonical_hashed_read_only_snapshot(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make destination := (Path(folder) / "gpu.json")
+    make result := gaming["create_gpu_telemetry_snapshot"](self["_sample"](), destination)
+    make stored := json["loads"](destination["read_text"]("utf-8"))
+    make digest := stored["pop"]("snapshot_sha256")
+    make canonical := json["dumps"](stored, true, true, [",", ":"])
+    make _ := self["assertEqual"](hashlib["sha256"](canonical["encode"]("utf-8"))["hexdigest"](), digest)
+    make _ := self["assertEqual"](result["schema"], "oplage.gpu-telemetry.v1")
+    make _ := self["assertFalse"](result["controls_performed"])
+    make _ := self["assertEqual"](result["source"]["mode"], "read_only")
+    make _ := self["assertEqual"](result["gpus"][0]["memory_total_mib"], 12282)
+    make _ := self["assertNotIn"]("voltage", result["gpus"][0])
+}
+
+craft GpuTelemetryExportTests__test_keeps_unsupported_sensors_as_null(self) {
+    make sample := self["_sample"]()
+    # py-assign: sample['gpus'][0]['temperature_c'] = 'N/A'
+    vary _tmp_assign := "N/A"
+    # py-assign: sample['gpus'][0]['power_w'] = None
+    change _tmp_assign := nothing
+    # py-with: tempfile.TemporaryDirectory()
+    make result := gaming["create_gpu_telemetry_snapshot"](sample, (Path(folder) / "gpu.json"))
+    make _ := self["assertIsNone"](result["gpus"][0]["temperature_c"])
+    make _ := self["assertIsNone"](result["gpus"][0]["power_w"])
+    make _ := self["assertTrue"](result["available"])
+}
+
+craft GpuTelemetryExportTests__test_rejects_out_of_range_telemetry(self) {
+    each _item in [["temperature_c", 250], ["utilization_pct", 101]] {
+        make sample := self["_sample"]()
+        # py-assign: sample['gpus'][0][field] = value
+        vary _tmp_assign := value
+        # py-with: self.subTest(field=field), tempfile.TemporaryDirectory()
+        # py-with: self.assertRaises(ValueError)
+        make _ := gaming["create_gpu_telemetry_snapshot"](sample, (Path(folder) / "gpu.json"))
+    }
+}
+
+craft GpuTelemetryExportTests__test_rejects_memory_use_above_physical_total(self) {
+    make sample := self["_sample"]()
+    # py-assign: sample['gpus'][0]['memory_used_mib'] = 13000
+    vary _tmp_assign := 13000
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(ValueError)
+    make _ := gaming["create_gpu_telemetry_snapshot"](sample, (Path(folder) / "gpu.json"))
+}
+
+craft GpuTelemetryExportTests__test_unavailable_provider_exports_explicit_unknown_state(self) {
+    make sample := {"provider": "nvidia-smi", "captured_at": "2026-11-25T12:00:00+00:00", "available": false, "reason": "nvidia-smi was not found", "gpus": []}
+    # py-with: tempfile.TemporaryDirectory()
+    make result := gaming["create_gpu_telemetry_snapshot"](sample, (Path(folder) / "gpu.json"))
+    make _ := self["assertFalse"](result["available"])
+    make _ := self["assertEqual"](result["gpus"], [])
+    make _ := self["assertEqual"](result["reason"], "nvidia-smi was not found")
+}
+
+craft GpuTelemetryExportTests__test_rejects_ambiguous_destination_arguments(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(ValueError)
+    make _ := gaming["create_gpu_telemetry_snapshot"](self["_sample"](), (Path(folder) / "gpu.json"), Path(folder))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

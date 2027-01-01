@@ -1,0 +1,86 @@
+# Converted from Python: source-portfolio/Noi/tests/test_ffmpeg_player.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: from noi.ffmpeg_player import FFmpegPlayer, _filter_text, find_ffmpeg, find_ffplay, find_ffprobe
+craft test_ffmpeg_runtime_discovery_returns_existing_executables_or_none() {
+    each executable in [find_ffplay(), find_ffmpeg(), find_ffprobe()] {
+        # py-stmt: assert executable is None or Path(executable).is_file()
+    }
+}
+
+craft test_filter_text_converts_legacy_wrapper_to_real_ffmpeg_graph() {
+    # py-stmt: assert _filter_text('lavfi=[eq=contrast=1.1]') == 'eq=contrast=1.1'
+    # py-stmt: assert _filter_text('unsharp=5:5:0.2') == 'unsharp=5:5:0.2'
+}
+
+craft test_ffplay_args_include_real_video_and_audio_filter_graphs() {
+    make player := FFmpegPlayer()
+    # py-assign: player.binary = 'ffplay'
+    vary _tmp_assign := "ffplay"
+    # py-assign: player.path = 'sample.mkv'
+    change _tmp_assign := "sample.mkv"
+    # py-assign: player.video_filters = ['eq=contrast=1.1', 'unsharp=5:5:0.2']
+    change _tmp_assign := ["eq=contrast=1.1", "unsharp=5:5:0.2"]
+    # py-assign: player.audio_filters = ['highpass=f=55']
+    change _tmp_assign := ["highpass=f=55"]
+    # py-assign: player.interpolation = True
+    change _tmp_assign := true
+    # py-assign: player.volume = 65
+    change _tmp_assign := 65
+    make args := player["_build_args"](4.5)
+    # py-stmt: assert args[0] == 'ffplay'
+    # py-stmt: assert '-i' in args and args[args.index('-i') + 1] == 'sample.mkv'
+    # py-stmt: assert '-ss' in args and args[args.index('-ss') + 1] == '4.500'
+    make vf := args[(args["index"]("-vf") + 1)]
+    # py-stmt: assert 'eq=contrast=1.1' in vf
+    # py-stmt: assert 'unsharp=5:5:0.2' in vf
+    # py-stmt: assert 'minterpolate=fps=60' in vf
+    make af := args[(args["index"]("-af") + 1)]
+    # py-stmt: assert af == 'highpass=f=55'
+    # py-stmt: assert 'mpv' not in ' '.join(args).lower()
+}
+
+craft test_audio_speed_filters_cover_ffmpeg_atempo_bounds() {
+    # py-stmt: assert FFmpegPlayer._atempo_filters(0.25) == ['atempo=0.5', 'atempo=0.5000']
+    # py-stmt: assert FFmpegPlayer._atempo_filters(4.0) == ['atempo=2.0', 'atempo=2.0000']
+    # py-stmt: assert FFmpegPlayer._atempo_filters(1.0) == []
+}
+
+craft test_ffplay_backend_does_not_claim_mpvs_shader_fbo_properties(caplog) {
+    # py-import: import logging
+    make _ := caplog["set_level"](logging["DEBUG"], "noi.ffmpeg_player")
+    make player := FFmpegPlayer()
+    # py-stmt: assert player.set_property('options/fbo-format', 'rgba16f') is None
+    # py-stmt: assert 'does not expose MPV-only property' in caplog.text
+}
+
+craft test_atomic_video_graph_does_not_restart_for_identical_filters(monkeypatch) {
+    make player := FFmpegPlayer()
+    make restarts := []
+    make _ := monkeypatch["setattr"](player, "_schedule_restart", "lambda: restarts.append('restart')")
+    # py-assign: player.path = 'sample.mkv'
+    vary _tmp_assign := "sample.mkv"
+    # py-stmt: assert player.set_video_filters(['lavfi=[eq=contrast=1.1]', 'unsharp=5:5:0.2']) is True
+    # py-stmt: assert player.video_filters == ['eq=contrast=1.1', 'unsharp=5:5:0.2']
+    # py-stmt: assert restarts == ['restart']
+    # py-stmt: assert player.set_video_filters(['eq=contrast=1.1', 'unsharp=5:5:0.2']) is False
+    # py-stmt: assert restarts == ['restart']
+}
+
+craft test_scaler_and_hwdec_properties_are_idempotent(monkeypatch) {
+    make player := FFmpegPlayer()
+    make restarts := []
+    make _ := monkeypatch["setattr"](player, "_schedule_restart", "lambda: restarts.append('restart')")
+    make _ := player["set_property"]("options/hwdec", "software")
+    make _ := player["set_property"]("options/scale", "bicubic")
+    # py-stmt: assert restarts == ['restart']
+    make _ := player["set_property"]("options/scale", "bicubic")
+    # py-stmt: assert restarts == ['restart']
+    make _ := player["set_property"]("options/hwdec", "vaapi")
+    make _ := player["set_property"]("options/hwdec", "vaapi")
+    make _ := player["set_property"]("options/scale", "lanczos")
+    make _ := player["set_property"]("options/scale", "lanczos")
+    # py-stmt: assert restarts == ['restart', 'restart', 'restart']
+}

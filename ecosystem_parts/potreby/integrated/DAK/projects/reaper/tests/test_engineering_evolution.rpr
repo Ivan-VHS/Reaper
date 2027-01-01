@@ -1,0 +1,103 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_engineering_evolution.py
+# Target language: Reaper (.rpr)
+
+# Contract tests for the Engineering Evolution Framework.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_engineering_evolution import POLICY_PATH, SCHEMA_PATH, validate_policy
+# class EngineeringEvolutionTests(unittest.TestCase)
+# @classmethod
+craft EngineeringEvolutionTests__setUpClass(cls) {
+    # py-assign: cls.policy = json.loads(POLICY_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](POLICY_PATH["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+}
+
+craft EngineeringEvolutionTests__test_reference_manifest_passes(self) {
+    make _ := self["assertEqual"](validate_policy(self["policy"], self["schema"]), [])
+}
+
+craft EngineeringEvolutionTests__test_exactly_twenty_domains_are_required(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    make _ := candidate["pillars"]["pop"]()
+    make _ := self["assertTrue"](any("('exactly 20' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_canonical_term_order_is_enforced(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['pillars'][0]['terms'][1] = 'Калибровка'
+    vary _tmp_assign := "Калибровка"
+    make _ := self["assertTrue"](any("('canonical ordered triple' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_duplicate_domain_ids_are_rejected(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['pillars'][1]['id'] = candidate['pillars'][0]['id']
+    vary _tmp_assign := candidate["pillars"][0]["id"]
+    make _ := self["assertTrue"](any("('duplicate pillar id' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_each_domain_needs_two_methods(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    make _ := candidate["pillars"][0]["practices"]["pop"]()
+    make _ := self["assertTrue"](any("('exactly two practice records' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_acceptance_checks_must_be_testable(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['pillars'][0]['acceptance'] = ['ok']
+    vary _tmp_assign := ["ok"]
+    make _ := self["assertTrue"](any("('at least two testable checks' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_safety_guardrails_are_present(self) {
+    make joined := " "["join"](self["policy"]["guardrails"])["lower"]()
+    make _ := self["assertIn"]("telemetry", joined)
+    make _ := self["assertIn"]("untrusted", joined)
+    make _ := self["assertIn"]("rollback", joined)
+}
+
+craft EngineeringEvolutionTests__test_exactly_twenty_execution_directives_are_required(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    make _ := candidate["execution_directives"]["pop"]()
+    make _ := self["assertTrue"](any("('exactly 20 execution directives' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_canonical_directive_wording_and_order_are_enforced(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['execution_directives'][0]['source_text'] = 'Разработать всё сразу'
+    vary _tmp_assign := "Разработать всё сразу"
+    make _ := self["assertTrue"](any("('canonical wording and order' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_directive_domain_mapping_is_enforced(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['execution_directives'][0]['domains'] = ['perspective']
+    vary _tmp_assign := ["perspective"]
+    make _ := self["assertTrue"](any("('canonical domain mapping' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_directives_need_testable_acceptance_checks(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['execution_directives'][0]['acceptance'] = ['ok']
+    vary _tmp_assign := ["ok"]
+    make _ := self["assertTrue"](any("('two or three testable checks' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+craft EngineeringEvolutionTests__test_duplicate_directive_ids_are_rejected(self) {
+    make candidate := copy["deepcopy"](self["policy"])
+    # py-assign: candidate['execution_directives'][1]['id'] = candidate['execution_directives'][0]['id']
+    vary _tmp_assign := candidate["execution_directives"][0]["id"]
+    make _ := self["assertTrue"](any("('duplicate execution directive id' in x for x in validate_policy(candidate, self.schema))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

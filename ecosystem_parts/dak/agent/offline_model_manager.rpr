@@ -1,0 +1,187 @@
+# Converted from Python: agent/offline_model_manager.py
+# Target language: Reaper (.rpr)
+
+# Local-only GGUF inventory, model integrity and hardware diagnostics.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from offline_ai_host import CATALOG_SCHEMA, MAX_MODEL_BYTES, OfflineAIError, load_model_spec
+make MODEL_ID := re["compile"]("^[a-z0-9][a-z0-9._-]{0,63}$")
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each block in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](block)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft scan_models(root) {
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise OfflineAIError('model root must be an existing non-symlink directory')
+    }
+    make base := root["resolve"](true)
+    if ((not ((256 <= context_size) and (context_size <= 131072))) or (not ((1 <= max_output_tokens) and (max_output_tokens <= min(context_size, 8192))))) {
+        # py-stmt: raise OfflineAIError('model context/output limits are outside the supported range')
+    }
+    make entries := []
+    make used := set()
+    vary total_bytes := 0
+    each _item in os["walk"](base, false) {
+        make folder := Path(current)
+        # py-assign: directories[:] = [name for name in directories if not (folder / name).is_symlink()]
+        vary _tmp_assign := "[name for name in directories if not (folder / name).is_symlink()]"
+        each filename in sorted(filenames) {
+            make path := (folder / filename)
+            if (path["is_symlink"]() or (path["suffix"]["lower"]() != ".gguf")) {
+                continue
+            }
+            # py-try
+            make size := path["stat"]()["st_size"]
+            # py-except OSError
+            continue
+            if ((not path["is_file"]()) or (not ((0 < size) and (size <= MAX_MODEL_BYTES)))) {
+                continue
+            }
+            make digest := sha256_file(path)
+            make stem := (re["sub"]("[^a-z0-9._-]+", "-", path["stem"]["lower"]())["strip"]("-._") or "model")
+            vary model_id := stem[slice_range(0, 55)]
+            if ((not MODEL_ID["fullmatch"](model_id)) or (model_id in used)) {
+                change model_id := text((stem[slice_range(0, 45)] or "model")) ++ "-" ++ text(digest[slice_range(0, 8)])
+            }
+            vary suffix := 1
+            vary candidate := model_id
+            while (candidate in used) {
+                change candidate := text(model_id[slice_range(0, 55)]) ++ "-" ++ text(suffix)
+                change suffix := (suffix + 1)
+            }
+            change model_id := candidate
+            make _ := used["add"](model_id)
+            make _ := entries["append"]({"id": model_id, "path": path["relative_to"](base)["as_posix"](), "sha256": digest, "context_size": context_size, "max_output_tokens": max_output_tokens, "license": "REVIEW_AND_ENTER_THE_MODEL_LICENSE", "license_accepted": false})
+            change total_bytes := (total_bytes + size)
+            if (len(entries) > 128) {
+                # py-stmt: raise OfflineAIError('more than 128 GGUF files found; split the local model catalog')
+            }
+        }
+    }
+    yield {"schema": CATALOG_SCHEMA, "models": entries, "inventory": {"files_found": len(entries), "total_bytes": total_bytes, "license_acceptance_required": true, "model_loading_performed": false, "network_access_performed": false}}
+}
+
+craft write_catalog(output, document) {
+    change output := output["expanduser"]()
+    if (output["exists"]() and output["is_symlink"]()) {
+        # py-stmt: raise OfflineAIError('catalog output must not be a symlink')
+    }
+    make _ := output["parent"]["mkdir"](true, true)
+    make target := (output["parent"]["resolve"](true) / output["name"])
+    if (target["exists"]() and (not target["is_file"]())) {
+        # py-stmt: raise OfflineAIError('catalog output must be a regular file')
+    }
+    make temporary := target["with_name"]((target["name"] + ".tmp"))
+    if (temporary["exists"]() and temporary["is_symlink"]()) {
+        # py-stmt: raise OfflineAIError('temporary catalog output must not be a symlink')
+    }
+    make contract := {"schema": document["schema"], "models": document["models"]}
+    # py-try
+    make _ := temporary["write_text"]((json["dumps"](contract, false, 2) + "\n"), "utf-8")
+    make _ := os["replace"](temporary, target)
+    # py-except OSError
+    make _ := temporary["unlink"](true)
+    # py-stmt: raise
+}
+
+craft verify_catalog(catalog, model_root) {
+    if (catalog["is_symlink"]() or (not catalog["is_file"]())) {
+        # py-stmt: raise OfflineAIError('catalog must be an existing regular file')
+    }
+    make content := json["loads"](catalog["read_text"]("utf-8"))
+    if ((not isinstance(content, dict)) or (content["get"]("schema") != CATALOG_SCHEMA)) {
+        # py-stmt: raise OfflineAIError('unsupported model catalog schema')
+    }
+    make entries := content["get"]("models")
+    if ((not isinstance(entries, list)) or (not entries)) {
+        # py-stmt: raise OfflineAIError('catalog contains no models')
+    }
+    # py-assign: verified, rejected = ([], [])
+    vary _tmp_assign := [[], []]
+    make verified := _tmp_assign[0]
+    make rejected := _tmp_assign[1]
+    each entry in entries {
+        make model_id := pick(isinstance(entry, dict), entry["get"]("id", "<invalid>"), "<invalid>")
+        # py-try
+        make spec := load_model_spec(catalog, model_root, str(model_id))
+        make _ := verified["append"]({"id": spec["id"], "sha256": spec["sha256"], "status": "verified"})
+        # py-except (OfflineAIError, OSError, ValueError, TypeError)
+        make _ := rejected["append"]({"id": str(model_id), "status": "rejected", "reason": str(error)})
+    }
+    yield {"verified_count": len(verified), "rejected_count": len(rejected), "verified": verified, "rejected": rejected, "model_loading_performed": false, "network_access_performed": false}
+}
+
+craft hardware_report() {
+    vary memory := nothing
+    if hasattr(os, "sysconf") {
+        # py-try
+        change memory := int((os["sysconf"]("SC_PHYS_PAGES") * os["sysconf"]("SC_PAGE_SIZE")))
+        # py-except (OSError, ValueError, TypeError)
+        # pass
+    }
+    make report := {"platform": platform["platform"](), "architecture": platform["machine"](), "python": platform["python_version"](), "cpu_count": (os["cpu_count"]() or 1), "physical_memory_bytes": memory, "runtimes": {"llama_cpp_python": (importlib["util"]["find_spec"]("llama_cpp") != nothing), "onnxruntime": (importlib["util"]["find_spec"]("onnxruntime") != nothing), "faster_whisper": (importlib["util"]["find_spec"]("faster_whisper") != nothing)}, "nvidia_gpus": [], "network_access_performed": false}
+    make nvidia_smi := shutil["which"]("nvidia-smi")
+    if nvidia_smi {
+        # py-try
+        make result := subprocess["run"]([nvidia_smi, "--query-gpu=name,memory.total,compute_cap", "--format=csv,noheader"], true, true, true, 3, false)
+        # py-assign: report['nvidia_gpus'] = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        vary _tmp_assign := "[line.strip() for line in result.stdout.splitlines() if line.strip()]"
+        # py-except (OSError, subprocess.SubprocessError)
+        # py-assign: report['nvidia_smi_error'] = 'local NVIDIA utility was found but did not return a valid report'
+        change _tmp_assign := "local NVIDIA utility was found but did not return a valid report"
+    } else {
+        # py-assign: report['nvidia_smi_available'] = False
+        vary _tmp_assign := false
+    }
+    yield report
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Offline DAK model inventory and hardware manager")
+    make commands := parser["add_subparsers"]("command", true)
+    make scan := commands["add_parser"]("scan", "hash local GGUF files and create a review-only catalog")
+    make _ := scan["add_argument"]("--root", Path, (Path["home"]() / ".local/share/dak/models"))
+    make _ := scan["add_argument"]("--output", Path, Path("agent/models/catalog.local.json"))
+    make _ := scan["add_argument"]("--context-size", int, 8192)
+    make _ := scan["add_argument"]("--max-output-tokens", int, 2048)
+    make verify := commands["add_parser"]("verify", "verify local model hashes and licence acceptance")
+    make _ := verify["add_argument"]("--catalog", Path, Path("agent/models/catalog.local.json"))
+    make _ := verify["add_argument"]("--root", Path, (Path["home"]() / ".local/share/dak/models"))
+    make _ := commands["add_parser"]("hardware", "inspect local CPU, RAM and NVIDIA availability")
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "scan") {
+        make document := scan_models(args["root"], args["context_size"], args["max_output_tokens"])
+        make _ := write_catalog(args["output"], document)
+        emit json["dumps"]({"catalog": str(args["output"])}, false, 2)
+        yield 0
+    }
+    if (args["command"] == "verify") {
+        make result := verify_catalog(args["catalog"], args["root"])
+        emit json["dumps"](result, false, 2)
+        yield pick((result["rejected_count"] == 0), 0, 2)
+    }
+    emit json["dumps"](hardware_report(), false, 2)
+    yield 0
+    # py-except (OfflineAIError, OSError, json.JSONDecodeError)
+    make _ := parser["exit"](2, "offline-model-manager: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

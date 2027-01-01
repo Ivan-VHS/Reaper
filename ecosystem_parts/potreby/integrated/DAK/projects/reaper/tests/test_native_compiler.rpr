@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_native_compiler.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.native_compiler import NativeCompileError, NativeToolchainError, build_executable, compile_source, find_c_compiler
+make PROGRAM := "make seed := 5\nvary total := 0\ncraft add(a, b) {\n    yield a + b\n}\nchange total := add(seed, 7)\nwhen total > 10 {\n    emit total\n} otherwise {\n    emit 0\n}\nloop while total > 10 {\n    change total := total - 1\n}\nemit total\nemit \"native ✓\"\n"
+# class NativeCompilerTests(unittest.TestCase)
+craft NativeCompilerTests__test_emits_deterministic_c17(self) {
+    make first := compile_source(PROGRAM, "native.rpr")
+    make second := compile_source(PROGRAM, "native.rpr")
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertIn"]("#include <inttypes.h>", first)
+    make _ := self["assertIn"]("static inline int64_t rpr_fn_0", first)
+    make _ := self["assertIn"]("rpr_add(", first)
+    make _ := self["assertIn"]("rpr_tick()", first)
+}
+
+craft NativeCompilerTests__test_compiles_and_runs_native_executable(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-test-')
+    make executable := build_executable(PROGRAM, (Path(folder) / pick((os["name"] == "nt"), "sample.exe", "sample")), "native.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "12\n10\nnative ✓\n")
+}
+
+craft NativeCompilerTests__test_rejects_unknown_names_and_immutable_assignment(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, "unknown name 'missing'")
+    make _ := compile_source("emit missing\n", "bad-name.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'cannot be changed')
+    make _ := compile_source("make fixed := 1\nchange fixed := 2\n", "immutable.rpr")
+}
+
+craft NativeCompilerTests__test_requires_a_value_return_on_every_function_path(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'yield on every control-flow path')
+    make _ := compile_source("craft unfinished() { make value := 1\n}\n", "missing-return.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'must yield an integer')
+    make _ := compile_source("craft flag() { yield true\n}\n", "boolean-return.rpr")
+}
+
+craft NativeCompilerTests__test_rejects_effects_inside_native_functions(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'cannot emit output')
+    make _ := compile_source("craft noisy() { emit 1\n yield 0\n}\n", "effect.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'cannot mutate global bindings')
+    make _ := compile_source("vary count := 0\ncraft change_count() { change count := 1\n yield count\n}\n", "global-write.rpr")
+}
+
+craft NativeCompilerTests__test_rejects_unsupported_dynamic_features_explicitly(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'outside the native scalar subset')
+    make _ := compile_source("emit [1, 2, 3]\n", "list.rpr")
+}
+
+craft NativeCompilerTests__test_native_output_cannot_overwrite_source(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-path-')
+    make source := (Path(folder) / "program.rpr")
+    make _ := source["write_text"](PROGRAM, "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'must not overwrite')
+    make _ := build_executable(PROGRAM, source, str(source))
+}
+
+craft NativeCompilerTests__test_floor_division_and_modulo_match_language_semantics(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "emit -7 // 3\nemit -7 % 3\nemit 7 // -3\nemit 7 % -3\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-division-')
+    make executable := build_executable(source, (Path(folder) / "division"), "division.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "-3\n2\n-3\n-2\n")
+}
+
+craft NativeCompilerTests__test_minimum_signed_integer_literal_is_supported(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-min-i64-')
+    make executable := build_executable("emit -9223372036854775808\n", (Path(folder) / "minimum"), "minimum.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "-9223372036854775808\n")
+}
+
+craft NativeCompilerTests__test_overflow_is_reported_at_runtime(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "emit 9223372036854775807 + 1\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-overflow-')
+    make executable := build_executable(source, (Path(folder) / "overflow"), "overflow.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 1)
+    make _ := self["assertEqual"](result["stdout"], "")
+    make _ := self["assertIn"]("signed integer overflow", result["stderr"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

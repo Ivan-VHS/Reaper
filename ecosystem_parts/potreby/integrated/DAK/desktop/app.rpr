@@ -1,0 +1,944 @@
+# Converted from JavaScript: integrated/DAK/desktop/app.js
+# Target language: Reaper (.rpr)
+
+# js: import * as ExperienceShell from "./experience-shell.js";
+
+# js: (() => {
+  make shell := document.getElementById('shell')
+  make appDialog := document.getElementById('appDialog')
+  make commandDialog := document.getElementById('commandDialog')
+  make toast := document.getElementById('toast')
+  make commandInput := document.getElementById('commandInput')
+  make commandResults := document.getElementById('commandResults')
+  make fileWorkbench := document.getElementById('fileWorkbench')
+  make fileFolderInput := document.getElementById('fileFolderInput')
+  make fileList := document.getElementById('fileList')
+  make fileInspector := document.getElementById('fileInspector')
+  make fileSearch := document.getElementById('fileSearch')
+  make fileCurrentPath := document.getElementById('fileCurrentPath')
+  make fileStatus := document.getElementById('fileStatus')
+  # js: let toastTimer;
+  make journal := new ExperienceShell.UndoJournal()
+  make snapshotStorageKey := "dak.semantic-workspace.snapshot.v1"
+  make ownerStorageKey := "dak.local-owner.v1"
+  vary stateRevision := 0
+  vary activeApp := "Обзор"
+  vary activeIntentPlan := nothing
+  vary brightnessStart := nothing
+
+  craft localOwnerId() {
+    # js: try {
+      vary id := window.localStorage.getItem(ownerStorageKey)
+      # js: if (!id) {
+        # js: id = window.crypto?.randomUUID?.() || `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        # js: window.localStorage.setItem(ownerStorageKey, id);
+      }
+      yield id
+    # js: } catch {
+      yield "ephemeral-local-session"
+    }
+  }
+
+  make ownerId := localOwnerId()
+
+  craft readUiState() {
+    yield ExperienceShell.normalizeUiState({
+      # js: theme: shell.dataset.theme,
+      # js: reducedMotion: shell.dataset.reducedMotion === "true",
+      # js: ecoMode: shell.dataset.ecoMode === "true",
+      # js: brightness: Number(document.getElementById("brightness")?.value ?? 100),
+      # js: activeApp,
+    # js: });
+  }
+
+  craft captureView() {
+    make notices := document.querySelector(".notification-list")
+    yield {
+      # js: state: readUiState(),
+      # js: noticeNodes: notices ? Array.from(notices.children, (node) => node.cloneNode(true)) : [],
+    }
+  }
+
+  craft applyUiState(state) {
+    make safe := ExperienceShell.normalizeUiState(state)
+    # js: setTheme(safe.theme);
+    # js: shell.dataset.reducedMotion = String(safe.reducedMotion);
+    # js: shell.dataset.ecoMode = String(safe.ecoMode);
+    make brightness := document.getElementById("brightness")
+    make brightnessValue := document.getElementById("brightnessValue")
+    # js: if (brightness) brightness.value = String(safe.brightness);
+    # js: if (brightnessValue) brightnessValue.textContent = safe.brightness + "%";
+    # js: activeApp = safe.activeApp;
+    # js: document.querySelectorAll(".nav-item").forEach((item) => {
+      # js: item.classList.toggle("active", item.dataset.app === activeApp);
+    # js: });
+    # js: document.querySelectorAll(".dock-app").forEach((item) => {
+      # js: item.classList.toggle("selected", item.dataset.app === activeApp);
+    # js: });
+  }
+
+  craft applyView(view) {
+    # js: applyUiState(view.state);
+    make notices := document.querySelector(".notification-list")
+    # js: if (notices) notices.replaceChildren(...view.noticeNodes.map((node) => node.cloneNode(true)));
+    # js: stateRevision += 1;
+    # js: refreshJournalControls();
+  }
+
+  craft refreshJournalControls() {
+    make status := journal.status()
+    make undo := document.getElementById("undoAction")
+    make redo := document.getElementById("redoAction")
+    make restoreSnapshot := document.getElementById("restoreSnapshotTrigger")
+    # js: if (restoreSnapshot) restoreSnapshot.disabled = !hasSavedSemanticSnapshot();
+    # js: if (undo) {
+      # js: undo.disabled = !status.canUndo;
+      # js: undo.setAttribute("aria-label", status.canUndo ? "Отменить: " + journalLabel("undo") : "Нет действий для отмены");
+    }
+    # js: if (redo) {
+      # js: redo.disabled = !status.canRedo;
+      # js: redo.setAttribute("aria-label", status.canRedo ? "Повторить последнее действие" : "Нет действий для повтора");
+    }
+  }
+
+  craft journalLabel(direction) {
+    yield direction === "undo" ? "последнее изменение" : "изменение"
+  }
+
+  craft recordViewChange(label, mutation) {
+    make before := captureView()
+    # js: mutation();
+    make after := captureView()
+    # js: journal.record({
+      # js: label,
+      # js: undo: () => applyView(before),
+      # js: redo: () => applyView(after),
+    # js: });
+    # js: stateRevision += 1;
+    # js: refreshJournalControls();
+    yield after
+  }
+
+  craft renderEphemeralActions(appName) {
+    make surface := document.getElementById("contextSurface")
+    # js: if (!surface) return;
+    make context := appName === "Настройки" ? "settings"
+      # js: : appName === "Файлы" ? "files"
+      # js: : appName === "Система" ? "system" : "default";
+    make actions := ExperienceShell.ephemeralActionsFor(context)
+    # js: surface.replaceChildren();
+    make heading := document.createElement("strong")
+    # js: heading.textContent = "ДЕЙСТВИЯ ДЛЯ ТЕКУЩЕГО КОНТЕКСТА";
+    # js: surface.appendChild(heading);
+    # js: for (const action of actions) {
+      make button := document.createElement("button")
+      # js: button.type = "button";
+      # js: button.dataset.action = action.id;
+      # js: button.textContent = action.label;
+      # js: button.addEventListener("click", () => {
+        # js: if (action.id === "snapshot") saveSemanticSnapshot();
+        # js: else if (action.id === "privacy") openPrivacyPreview();
+        # js: else if (action.id === "eco") recordViewChange("Экономичный режим", () => { shell.dataset.ecoMode = "true"; });
+        # js: else if (action.id === "motion") recordViewChange("Уменьшение движения", () => { shell.dataset.reducedMotion = "true"; });
+        # js: else openIntentPreview();
+      # js: });
+      # js: surface.appendChild(button);
+    }
+    # js: surface.hidden = false;
+  }
+
+  craft hasSavedSemanticSnapshot() {
+    # js: try {
+      make snapshot := JSON.parse(window.localStorage.getItem(snapshotStorageKey) || "nothing")
+      yield ExperienceShell.validateSemanticSnapshot(snapshot, ownerId)
+    # js: } catch {
+      yield false
+    }
+  }
+
+  craft saveSemanticSnapshot() {
+    # js: try {
+      make snapshot := ExperienceShell.createSemanticSnapshot({
+        # js: state: readUiState(),
+        # js: ownerId,
+        # js: workspaceId: "main",
+      # js: });
+      make serialized := JSON.stringify(snapshot)
+      make previous := window.localStorage.getItem(snapshotStorageKey)
+      # js: window.localStorage.setItem(snapshotStorageKey, serialized);
+      # js: journal.record({
+        # js: label: "Создать снимок состояния",
+        # js: undo: () => previous === null
+          # js: ? window.localStorage.removeItem(snapshotStorageKey)
+          # js: : window.localStorage.setItem(snapshotStorageKey, previous),
+        # js: redo: () => window.localStorage.setItem(snapshotStorageKey, serialized),
+      # js: });
+      # js: stateRevision += 1;
+      # js: refreshJournalControls();
+      # js: showToast("Локальный снимок сохранён. Файлы и учётные данные не включены.");
+    # js: } catch {
+      # js: showToast("Не удалось сохранить локальный снимок: хранилище недоступно.");
+    }
+  }
+
+  craft restoreSemanticSnapshot() {
+    # js: let snapshot;
+    # js: try {
+      # js: snapshot = JSON.parse(window.localStorage.getItem(snapshotStorageKey) || "null");
+    # js: } catch {
+      # js: showToast("Снимок повреждён или недоступен.");
+      yield nothing
+    }
+    # js: if (!ExperienceShell.validateSemanticSnapshot(snapshot, ownerId)) {
+      # js: showToast("Нет действительного снимка для этой локальной учётной записи.");
+      yield nothing
+    }
+    # js: if (!window.confirm("Восстановить только параметры оболочки и активный раздел?")) return;
+    # js: recordViewChange("Восстановить снимок оболочки", () => applyUiState(snapshot.state));
+    # js: showToast("Снимок оболочки восстановлен.");
+  }
+
+  craft openIntentPreview() {
+    make dialog := document.getElementById("intentDialog")
+    # js: if (!dialog) return;
+    # js: activeIntentPlan = null;
+    # js: document.getElementById("intentInput").value = "";
+    # js: renderIntentPlan();
+    # js: if (!dialog.open) dialog.showModal();
+    # js: document.getElementById("intentInput").focus();
+  }
+
+  craft renderIntentPlan() {
+    make input := document.getElementById("intentInput")
+    make preview := document.getElementById("intentPreview")
+    make approve := document.getElementById("intentApprove")
+    # js: if (!input || !preview || !approve) return;
+    # js: activeIntentPlan = ExperienceShell.buildIntentPlan(input.value, readUiState(), stateRevision);
+    # js: preview.replaceChildren();
+    make title := document.createElement("strong")
+    make description := document.createElement("p")
+    make boundary := document.createElement("small")
+    # js: if (activeIntentPlan.valid) {
+      # js: title.textContent = activeIntentPlan.title;
+      # js: description.textContent = activeIntentPlan.description;
+      # js: boundary.textContent = "LOCAL · 1 шаг · предварительный просмотр · требуется подтверждение";
+    # js: } else {
+      # js: title.textContent = "Ничего не выполняется";
+      # js: description.textContent = activeIntentPlan.explanation || "Поддерживается ограниченный набор локальных действий.";
+      # js: boundary.textContent = activeIntentPlan.reason === "unsupported-intent"
+        # js: ? "Нет безопасного обработчика для этой команды."
+        # js: : "Введите команду длиной до 160 символов.";
+    }
+    # js: preview.append(title, description, boundary);
+    # js: approve.disabled = !activeIntentPlan.valid;
+  }
+
+  craft executeIntentPlan() {
+    # js: if (!activeIntentPlan) return;
+    make decision := ExperienceShell.intentExecutionDecision(activeIntentPlan, {
+      # js: approved: true,
+      # js: currentRevision: stateRevision,
+      # js: sameLocalSession: true,
+    # js: });
+    # js: if (decision !== "dispatch-approved-local-action") {
+      # js: showToast("План устарел или не прошёл проверку. Сформируйте его заново.");
+      # js: renderIntentPlan();
+      yield nothing
+    }
+    make action := activeIntentPlan.steps[0].action
+    # js: if (action.type === "snapshot.create") {
+      # js: document.getElementById("intentDialog").close();
+      # js: saveSemanticSnapshot();
+      yield nothing
+    }
+    # js: recordViewChange(activeIntentPlan.title, () => {
+      # js: if (action.type === "preference.ecoMode") shell.dataset.ecoMode = String(action.value);
+      # js: else if (action.type === "preference.reducedMotion") shell.dataset.reducedMotion = "true";
+      # js: else if (action.type === "preference.theme.toggle") setTheme(shell.dataset.theme === "dark" ? "light" : "dark");
+      # js: else if (action.type === "navigation.open") {
+        # js: activeApp = action.target;
+        # js: document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.app === activeApp));
+        # js: document.querySelectorAll(".dock-app").forEach((item) => item.classList.toggle("selected", item.dataset.app === activeApp));
+      }
+    # js: });
+    # js: document.getElementById("intentDialog").close();
+    # js: showToast("Подтверждённое локальное действие выполнено.");
+  }
+
+  craft openPrivacyPreview() {
+    make dialog := document.getElementById("privacyDialog")
+    # js: if (dialog && !dialog.open) dialog.showModal();
+  }
+
+  make appDetails := {
+    # js: 'DAK Everyday': 'Десять локальных приложений для расходов, чеков, поездок, смен, осмотров, еды, подписок, заметок, питомцев и событий.',
+    # js: 'Обзор': 'Сводка рабочего пространства DAK.',
+    # js: 'Примерочная': 'Moi — локальная виртуальная примерочная, каталог одежды и кодекс вертикальной сборки.',
+    # js: 'Moi': 'AI-примерочная DAK: ручной резервный режим и дополнительный локальный AI-контур.',
+    # js: 'Новости': 'Вечерний курьер — актуальные новости из открытых RSS/Atom-источников с автообновлением, поиском и избранным.',
+    # js: 'Файлы': 'Локальные пространства, документы и недавние файлы.',
+    # js: 'Приложения': 'Каталог приложений федерации Ivan-VHS.',
+    # js: 'Система': 'Системные метрики, диагностика и пользовательские инструменты DAK.',
+    # js: 'Настройки': 'Внешний вид, доступность и поведение оболочки.',
+    # js: 'Pytyliki': 'Процессорная рабочая станция: CPU, память и ограниченные измерения.',
+    # js: 'Reaper': 'Язык программирования, reference runtime и локальная Studio.',
+    # js: 'OPlague': 'Инвентаризация устройств, проверка пакетов и подготовка контролируемых планов изменений.',
+    # js: 'VentuSample': 'Генерация сэмплов и офлайн-обработка аудио.',
+    # js: 'Kaskad': 'Точная математическая среда K3: вычисления, конечные эксперименты и воспроизводимые результаты.',
+    # js: 'Ynifed': 'Локальная система решений и доказательств: альтернативы, источники и пересмотр решений.',
+    # js: 'MEMENTO': 'Локальная рабочая станция задач, заметок, напоминаний и восстановления.',
+    # js: 'SAM': 'Gatehouse: проверка политик pull request, планирование очередей и подтверждённые действия.',
+    # js: 'Kungen': 'Цифровой учебник Kungen: kihon, kata, bunkai, kumite и аттестация.',
+    # js: 'Kavun': 'Фотогалерея и библиотека воспоминаний: альбомы, визуальный поиск и недеструктивная обработка.',
+    # js: 'Ka-bon': 'Локальный учёт доходов и расходов, категории, квитанции и планирование бюджета; финансовые действия не выполняются.',
+    # js: 'Gloverty': 'Автоматизация и жесты: правила if/then, триггеры, макросы и явные границы разрешений.',
+    # js: 'Po': 'Браузер и рабочее пространство веб-навигации: вертикальные вкладки, чтение и контроль разрешений сайтов.',
+    # js: 'Illidia': 'Игровая библиотека и DuckBridge: запуск совместимых игр зависит от установленных провайдеров и слоёв совместимости.',
+    # js: 'Unify': 'Связь устройств: аутентифицированное сопряжение, передача файлов и выборочная синхронизация.',
+    # js: 'Профиль': 'Локальная учётная запись и настройки пользовательской сессии.',
+    # js: 'Проект DAK': 'Архитектура и пользовательская оболочка DAK.'
+  }
+
+  make projectRepositories := {
+    # js: Pytyliki: 'https://github.com/Ivan-VHS/Pytyliki',
+    # js: Reaper: 'https://github.com/Ivan-VHS/Reaper',
+    # js: OPlague: 'https://github.com/Ivan-VHS/OPlague',
+    # js: VentuSample: 'https://github.com/Ivan-VHS/VentuSample',
+    # js: Kaskad: 'https://github.com/Ivan-VHS/Kaskad',
+    # js: Ynifed: 'https://github.com/Ivan-VHS/Ynifed',
+    # js: MEMENTO: 'https://github.com/Ivan-VHS/MEMENTO',
+    # js: SAM: 'https://github.com/Ivan-VHS/SAM',
+    # js: Kungen: 'https://github.com/Ivan-VHS/Kungen'
+  }
+
+  make coreServiceApps := new Set(['Kavun', 'Ka-bon', 'Gloverty', 'Po', 'Illidia', 'Unify'])
+  make productThemes := {
+    # js: DAK: 'mora',
+    # js: Reaper: 'reaper',
+    # js: Pytyliki: 'pytyliki',
+    # js: OPlague: 'security',
+    # js: VentuSample: 'ventusample',
+    # js: Kaskad: 'kaskad',
+    # js: Ynifed: 'ledger',
+    # js: MEMENTO: 'memento',
+    # js: SAM: 'sam',
+    # js: Kungen: 'kungen',
+    # js: Potreby: 'potreby',
+    # js: Kavun: 'kavun',
+    # js: 'Ka-bon': 'finance',
+    # js: Gloverty: 'automation',
+    # js: Po: 'browser',
+    # js: Illidia: 'gaming',
+    # js: Unify: 'connectivity',
+    # js: Sestem: 'mora',
+    # js: SetupUP: 'mora',
+    # js: ORGze: 'finance',
+    # js: Abriganza: 'ledger',
+    # js: Olaab: 'ventusample',
+    # js: 'Seu-Beu': 'security',
+    # js: 'Love-IL': 'kungen',
+    # js: Poi: 'browser',
+    # js: 'Poi-2': 'kungen',
+    # js: 'Po-2': 'browser',
+    # js: GameCharager: 'gaming',
+    # js: EXEdotEXE: 'security',
+    # js: 'Red Sparrow / 赤雀': 'ventusample',
+    # js: 'Mora AI': 'automation',
+    # js: Sentinel: 'security',
+    # js: Restore: 'security',
+    # js: Bridge: 'connectivity',
+    # js: Control: 'mora',
+    # js: Proof: 'ledger',
+    # js: Continuity: 'security',
+    # js: 'Mora Boost': 'gaming',
+    # js: 'DAK Desktop': 'mora',
+    # js: 'Mora Commons': 'mora',
+    # js: Jora: 'reaper',
+    # js: 'Beelzebub AV': 'security',
+    # js: Klipot: 'security',
+    # js: Cockos: 'ventusample',
+    # js: CineForge: 'ventusample',
+    # js: SAMBU: 'reaper',
+    # js: ToolNG: 'mora',
+    # js: ReaperCripple: 'reaper',
+    # js: Kloz: 'mora',
+    # js: CO: 'mora',
+    # js: SaintSI: 'reaper',
+    # js: NUN: 'mora',
+    # js: NUNLauncher: 'mora',
+    # js: 'Fragile-Baby': 'kungen',
+    # js: Luci: 'automation',
+    # js: Hellduck: 'gaming',
+    # js: BlopScore: 'gaming',
+    # js: '9circ': 'mora',
+    # js: 'Jungelist-Massive': 'ventusample',
+    # js: Weelzevul: 'security',
+    # js: Potreby: 'potreby'
+  }
+
+
+  craft showToast(message) {
+    # js: toast.textContent = message;
+    # js: toast.classList.add('visible');
+    # js: window.clearTimeout(toastTimer);
+    # js: toastTimer = window.setTimeout(() => toast.classList.remove('visible'), 2600);
+  }
+
+  craft openApp(name, description) {
+    # js: activeApp = name === "Обзор" ? "Обзор" : name;
+    # js: stateRevision += 1;
+    # js: if (name === 'Обзор') {
+      # js: showToast('Вы уже на главном экране DAK.');
+      yield nothing
+    }
+
+    make details := description || appDetails[name] || 'Локальное приложение DAK.'
+    make isWardrobe := name === 'Примерочная' || name === 'Moi'
+    make wardrobeFrame := document.getElementById('wardrobeFrame')
+    make isNewsroom := name === 'Новости'
+    make isFileManager := name === 'Файлы'
+    make isDuckEveryday := name === 'DAK Everyday'
+    make genericBody := document.querySelector('#appDialog .dialog-body')
+    make newsroomFrame := document.getElementById('newsroomFrame')
+    # js: genericBody.hidden = isNewsroom || isFileManager || isWardrobe;
+    # js: if (wardrobeFrame) wardrobeFrame.hidden = !isWardrobe;
+    # js: newsroomFrame.hidden = !isNewsroom;
+    # js: duckEverydayFrame.hidden = !isDuckEveryday;
+    # js: fileWorkbench.hidden = !isFileManager;
+    # js: appDialog.classList.toggle('wardrobe-open', isWardrobe);
+    # js: appDialog.classList.toggle('newsroom-open', isNewsroom);
+    # js: appDialog.classList.toggle('file-workbench-open', isFileManager);
+    # js: appDialog.classList.toggle('duck-everyday-open', isDuckEveryday);
+    # js: if (isDuckEveryday && duckEverydayFrame.dataset.loaded !== 'true') {
+      # js: duckEverydayFrame.src = duckEverydayFrame.dataset.src;
+      # js: duckEverydayFrame.dataset.loaded = 'true';
+    # js: } else if (!isDuckEveryday && duckEverydayFrame.dataset.loaded === 'true') {
+      # js: duckEverydayFrame.src = 'about:blank';
+      # js: duckEverydayFrame.dataset.loaded = 'false';
+    }
+    # js: document.getElementById('dialogTitle').textContent = isNewsroom
+      # js: ? 'Вечерний курьер'
+      # js: : isWardrobe ? 'Moi'
+      # js: : isFileManager ? 'DAK Files' : name;
+    # js: document.getElementById('dialogSubtitle').textContent = isNewsroom
+      # js: ? 'DAK Newsroom · live RSS/Atom'
+      # js: : isWardrobe
+        # js: ? 'Moi · ручная 2D-примерка и optional local AI'
+        # js: : isFileManager
+        # js: ? 'Файловый менеджер · локальный просмотр'
+        # js: : isDuckEveryday
+          # js: ? '10 локальных приложений · пользовательский PWA'
+          # js: : (coreServiceApps.has(name)
+            # js: ? 'DAK Core Services · пользовательский прототип'
+            # js: : 'Приложение DAK');
+    # js: document.getElementById('dialogHeading').textContent = name;
+    # js: document.getElementById('dialogDescription').textContent = details;
+    make projectRepoLink := document.getElementById('projectRepoLink')
+    make projectUrl := projectRepositories[name]
+    # js: if (projectRepoLink) {
+      # js: projectRepoLink.hidden = !projectUrl;
+      # js: if (projectUrl) projectRepoLink.href = projectUrl;
+      # js: else projectRepoLink.removeAttribute('href');
+    }
+    # js: if (isFileManager) renderLocalFiles();
+    # js: if (typeof appDialog.showModal === 'function' && !appDialog.open) appDialog.showModal();
+    # js: renderEphemeralActions(name);
+
+    # js: document.querySelectorAll('.nav-item').forEach((item) => {
+      # js: item.classList.toggle('active', item.dataset.app === name);
+    # js: });
+    # js: document.querySelectorAll('.dock-app').forEach((item) => {
+      # js: item.classList.toggle('selected', item.dataset.app === name);
+    # js: });
+  }
+
+  craft relativeFilePath(file) {
+    yield file.webkitRelativePath || file.name
+  }
+
+  craft formatFileSize(bytes) {
+    # js: if (bytes < 1024) return bytes + ' Б';
+    make units := ['КиБ', 'МиБ', 'ГиБ']
+    vary value := bytes / 1024
+    vary unit := units[0]
+    # js: for (let index = 1; value >= 1024 && index < units.length; index += 1) {
+      # js: value /= 1024;
+      # js: unit = units[index];
+    }
+    yield value.toFixed(value >= 10 ? 1 : 2) + ' ' + unit
+  }
+
+  craft renderFileInspector(file) {
+    # js: fileInspector.replaceChildren();
+    # js: if (!file) {
+      make icon := document.createElement('span')
+      # js: icon.className = 'fm-inspector-icon';
+      # js: icon.textContent = '◈';
+      make title := document.createElement('strong')
+      # js: title.textContent = 'Сведения о файле';
+      make note := document.createElement('p')
+      # js: note.textContent = 'Выберите элемент списка, чтобы увидеть его тип, размер и время изменения.';
+      # js: fileInspector.append(icon, title, note);
+      yield nothing
+    }
+    make icon := document.createElement('span')
+    # js: icon.className = 'fm-inspector-icon';
+    # js: icon.textContent = '▤';
+    make title := document.createElement('strong')
+    # js: title.textContent = file.name;
+    make rows := [
+      # js: ['Путь', relativeFilePath(file)],
+      # js: ['Тип', file.type || 'Не определён'],
+      # js: ['Размер', formatFileSize(file.size)],
+      # js: ['Изменён', new Date(file.lastModified).toLocaleString('ru-RU')],
+    # js: ];
+    # js: fileInspector.append(icon, title);
+    # js: rows.forEach(([label, value]) => {
+      make item := document.createElement('div')
+      # js: item.className = 'fm-detail-row';
+      make key := document.createElement('small')
+      # js: key.textContent = label;
+      make valueNode := document.createElement('span')
+      # js: valueNode.textContent = value;
+      # js: item.append(key, valueNode);
+      # js: fileInspector.append(item);
+    # js: });
+    # js: if (file.sha256) {
+      make digest := document.createElement('div')
+      # js: digest.className = 'fm-hash';
+      # js: digest.textContent = 'SHA-256 · ' + file.sha256;
+      # js: fileInspector.append(digest);
+    }
+  }
+
+  craft renderLocalFiles() {
+    # js: if (!fileList) return;
+    make query := (fileSearch?.value || '').trim().toLocaleLowerCase()
+    make files := localFiles.filter((file) => relativeFilePath(file).toLocaleLowerCase().includes(query))
+    # js: files.sort((left, right) => {
+      # js: if (fileSort === 'size') return right.size - left.size || left.name.localeCompare(right.name, 'ru');
+      # js: if (fileSort === 'modified') return right.lastModified - left.lastModified;
+      yield relativeFilePath(left).localeCompare(relativeFilePath(right), 'ru')
+    # js: });
+    # js: fileList.replaceChildren();
+    # js: fileList.classList.toggle('grid', fileView === 'grid');
+
+    # js: if (!files.length) {
+      make empty := document.createElement('div')
+      # js: empty.className = 'fm-empty';
+      make icon := document.createElement('span')
+      # js: icon.textContent = localFiles.length ? '⌕' : '▤';
+      make title := document.createElement('strong')
+      # js: title.textContent = localFiles.length ? 'Ничего не найдено' : 'Папка не выбрана';
+      make note := document.createElement('small')
+      # js: note.textContent = localFiles.length
+        # js: ? 'Измените поисковый запрос.'
+        # js: : 'Откройте локальную папку. Доступ ограничен выбранными вами файлами.';
+      make button := document.createElement('button')
+      # js: button.type = 'button';
+      # js: button.dataset.fmAction = 'choose-folder';
+      # js: button.textContent = 'Выбрать папку';
+      # js: empty.append(icon, title, note, button);
+      # js: fileList.append(empty);
+    # js: } else {
+      make folders := new Map()
+      # js: files.forEach((file) => {
+        make relativePath := relativeFilePath(file)
+        make separator := relativePath.indexOf('/')
+        make folderName := separator >= 0 ? relativePath.slice(0, separator) : 'Основная папка'
+        # js: if (!folders.has(folderName)) folders.set(folderName, []);
+        # js: folders.get(folderName).push(file);
+      # js: });
+
+      # js: folders.forEach((folderFiles, folderName) => {
+        make folder := document.createElement('details')
+        # js: folder.className = 'cv-accordion cv-fold fm-folder-accordion';
+        # js: folder.open = true;
+
+        make summary := document.createElement('summary')
+        make folderTitle := document.createElement('span')
+        # js: folderTitle.textContent = folderName;
+        make folderCount := document.createElement('small')
+        # js: folderCount.className = 'fm-folder-count';
+        # js: folderCount.textContent = folderFiles.length + ' элементов';
+        # js: summary.append(folderTitle, folderCount);
+
+        make contents := document.createElement('div')
+        # js: contents.className = 'cv-accordion__body fm-folder-contents';
+
+        # js: folderFiles.forEach((file) => {
+          make row := document.createElement('button')
+          # js: row.type = 'button';
+          # js: row.className = 'fm-file-row';
+          # js: row.setAttribute('role', 'option');
+          # js: row.setAttribute('aria-selected', String(file === selectedLocalFile));
+          # js: row.classList.toggle('selected', file === selectedLocalFile);
+          make name := document.createElement('span')
+          # js: name.className = 'fm-file-name';
+          # js: name.textContent = relativeFilePath(file);
+          make type := document.createElement('span')
+          # js: type.textContent = file.type || (file.name.includes('.') ? file.name.split('.').pop().toUpperCase() : 'Файл');
+          make size := document.createElement('span')
+          # js: size.textContent = formatFileSize(file.size);
+          make modified := document.createElement('span')
+          # js: modified.textContent = new Date(file.lastModified).toLocaleDateString('ru-RU');
+          # js: row.append(name, type, size, modified);
+          # js: row.addEventListener('click', () => {
+            # js: selectedLocalFile = file;
+            # js: renderLocalFiles();
+            # js: renderFileInspector(file);
+          # js: });
+          # js: contents.append(row);
+        # js: });
+
+        # js: folder.append(summary, contents);
+        # js: fileList.append(folder);
+      # js: });
+    }
+
+    make count := localFiles.length
+    make visible := files.length
+    # js: fileStatus.textContent = count
+      # js: ? visible + ' из ' + count + ' файлов · только чтение'
+      # js: : 'Откройте папку для просмотра её содержимого';
+    # js: renderFileInspector(selectedLocalFile);
+  }
+
+  craft hashSelectedLocalFile() {
+    # js: if (!selectedLocalFile) {
+      # js: showToast('Сначала выберите файл.');
+      yield nothing
+    }
+    # js: if (selectedLocalFile.size > 64 * 1024 * 1024) {
+      # js: showToast('Для preview SHA-256 ограничен файлами до 64 МиБ.');
+      yield nothing
+    }
+    # js: if (!window.crypto?.subtle) {
+      # js: showToast('SHA-256 недоступен в текущем контексте браузера.');
+      yield nothing
+    }
+    # js: try {
+      # js: showToast('Вычисляется SHA-256…');
+      make bytes := await selectedLocalFile.arrayBuffer()
+      make digest := await window.crypto.subtle.digest('SHA-256', bytes)
+      # js: selectedLocalFile.sha256 = Array.from(new Uint8Array(digest))
+        # js: .map((byte) => byte.toString(16).padStart(2, '0'))
+        # js: .join('');
+      # js: renderFileInspector(selectedLocalFile);
+      # js: showToast('SHA-256 рассчитан.');
+    # js: } catch (error) {
+      # js: showToast('Не удалось вычислить SHA-256: ' + error.message);
+    }
+  }
+
+  craft copyLocalFileValue(value) {
+    # js: if (!value) {
+      # js: showToast('Сначала выберите файл.');
+      yield nothing
+    }
+    # js: if (!navigator.clipboard?.writeText) {
+      # js: showToast('Буфер обмена недоступен: используйте HTTPS или локальный контекст.');
+      yield nothing
+    }
+    # js: navigator.clipboard.writeText(value)
+      # js: .then(() => showToast('Скопировано в буфер обмена.'))
+      # js: .catch(() => showToast('Браузер запретил доступ к буферу обмена.'));
+  }
+
+  craft installFileWorkbench() {
+    # js: if (!fileWorkbench) return;
+    # js: fileFolderInput?.addEventListener('change', () => {
+      # js: localFiles = Array.from(fileFolderInput.files || []);
+      # js: selectedLocalFile = null;
+      make folderName := localFiles[0]?.webkitRelativePath?.split('/')[0]
+      # js: fileCurrentPath.textContent = folderName || (localFiles.length ? 'Выбранные файлы' : 'Локальная папка не выбрана');
+      # js: renderLocalFiles();
+      # js: showToast(localFiles.length
+        # js: ? 'Загружен список файлов. Исходные файлы не изменяются.'
+        # js: : 'В выбранной папке файлов не найдено.');
+    # js: });
+    # js: fileSearch?.addEventListener('input', renderLocalFiles);
+    # js: fileWorkbench.addEventListener('click', (event) => {
+      make action := event.target.closest('[data-fm-action]')?.dataset.fmAction
+      # js: if (!action) return;
+      # js: fileWorkbench.querySelectorAll('.fm-menu[open]').forEach((menu) => menu.removeAttribute('open'));
+      # js: if (action === 'choose-folder') fileFolderInput?.click();
+      # js: else if (action === 'refresh') renderLocalFiles();
+      # js: else if (action === 'close') appDialog.close();
+      # js: else if (action === 'copy-name') copyLocalFileValue(selectedLocalFile?.name);
+      # js: else if (action === 'copy-path') copyLocalFileValue(selectedLocalFile ? relativeFilePath(selectedLocalFile) : '');
+      # js: else if (action === 'clear-selection') {
+        # js: selectedLocalFile = null;
+        # js: renderLocalFiles();
+      # js: } else if (action === 'view-list') {
+        # js: fileView = 'list';
+        # js: renderLocalFiles();
+      # js: } else if (action === 'view-grid') {
+        # js: fileView = 'grid';
+        # js: renderLocalFiles();
+      # js: } else if (action === 'sort-name') {
+        # js: fileSort = 'name';
+        # js: renderLocalFiles();
+      # js: } else if (action === 'sort-size') {
+        # js: fileSort = 'size';
+        # js: renderLocalFiles();
+      # js: } else if (action === 'details') {
+        # js: if (!selectedLocalFile) showToast('Сначала выберите файл.');
+        # js: else renderFileInspector(selectedLocalFile);
+      # js: } else if (action === 'hash') hashSelectedLocalFile();
+      # js: else if (action === 'about') {
+        # js: showToast('DAK Files · локальный просмотр выбранной папки, без записи и запуска файлов.');
+      }
+    # js: });
+    # js: renderLocalFiles();
+  }
+
+  craft openSearch() {
+    # js: if (typeof commandDialog.showModal === 'function' && !commandDialog.open) {
+      # js: commandDialog.showModal();
+      # js: commandInput.value = '';
+      # js: filterCommands('');
+      # js: window.setTimeout(() => commandInput.focus(), 40);
+    }
+  }
+
+  craft filterCommands(query) {
+    make term := query.trim().toLocaleLowerCase()
+    # js: commandResults.querySelectorAll('button').forEach((button) => {
+      make haystack := (button.dataset.app || '') + ' ' +
+        # js: (button.dataset.description || '') + ' ' + button.textContent;
+      # js: button.hidden = !haystack.toLocaleLowerCase().includes(term);
+    # js: });
+  }
+
+  # js: document.addEventListener('click', (event) => {
+    make appButton := event.target.closest('[data-app]')
+    # js: if (!appButton || appButton.closest('#commandResults')) return;
+    # js: event.preventDefault();
+    # js: openApp(appButton.dataset.app, appButton.dataset.description);
+    # js: if (commandDialog.open) commandDialog.close();
+  # js: });
+
+  # js: document.getElementById('searchTrigger').addEventListener('click', openSearch);
+  # js: document.getElementById('dockSearch').addEventListener('click', openSearch);
+  # js: commandInput.addEventListener('input', () => filterCommands(commandInput.value));
+
+  # js: commandResults.addEventListener('click', (event) => {
+    make button := event.target.closest('button[data-app]')
+    # js: if (!button) return;
+    # js: openApp(button.dataset.app, button.dataset.description);
+    # js: if (commandDialog.open) commandDialog.close();
+  # js: });
+
+  # js: document.addEventListener('keydown', (event) => {
+    # js: if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      # js: event.preventDefault();
+      make result := event.shiftKey ? journal.redo() : journal.undo()
+      # js: if (result.applied) {
+        # js: stateRevision += 1;
+        # js: refreshJournalControls();
+        # js: showToast((event.shiftKey ? "Повторено: " : "Отменено: ") + result.label);
+      }
+      yield nothing
+    }
+    # js: if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      # js: event.preventDefault();
+      # js: if (window.DAKShellUX && typeof window.DAKShellUX.openPalette === 'function') {
+        # js: window.DAKShellUX.openPalette();
+      # js: } else {
+        # js: openSearch();
+      }
+    }
+  # js: });
+
+  craft setTheme(theme) {
+    # js: if (window.DAKShellUX && typeof window.DAKShellUX.setTheme === 'function') {
+      # js: window.DAKShellUX.setTheme(theme);
+    # js: } else {
+      # js: shell.dataset.theme = theme;
+    }
+    make darkEnabled := theme === 'dark'
+    # js: document.querySelectorAll('[data-toggle="dark"]').forEach((button) => {
+      # js: button.classList.toggle('selected', darkEnabled);
+      # js: button.setAttribute('aria-pressed', String(darkEnabled));
+      make note := button.querySelector('small')
+      # js: if (note) note.textContent = darkEnabled ? 'Midnight blue' : 'Светлая тема';
+    # js: });
+    # Keep the persisted shell-UX preference in sync with this legacy toggle.
+    # js: shell.dispatchEvent(new CustomEvent('dak:themechange', { detail: { theme } }));
+  }
+
+  # js: document.getElementById("undoAction").addEventListener("click", () => {
+    make result := journal.undo()
+    # js: if (result.applied) {
+      # js: stateRevision += 1;
+      # js: refreshJournalControls();
+      # js: showToast("Отменено: " + result.label);
+    }
+  # js: });
+  # js: document.getElementById("redoAction").addEventListener("click", () => {
+    make result := journal.redo()
+    # js: if (result.applied) {
+      # js: stateRevision += 1;
+      # js: refreshJournalControls();
+      # js: showToast("Повторено: " + result.label);
+    }
+  # js: });
+
+  # js: document.getElementById("intentTrigger").addEventListener("click", openIntentPreview);
+  # js: document.getElementById("intentClose").addEventListener("click", () => document.getElementById("intentDialog").close());
+  # js: document.getElementById("intentCancel").addEventListener("click", () => document.getElementById("intentDialog").close());
+  # js: document.getElementById("intentInput").addEventListener("input", renderIntentPlan);
+  # js: document.getElementById("intentInput").addEventListener("keydown", (event) => {
+    # js: if (event.key === "Enter") {
+      # js: event.preventDefault();
+      # js: renderIntentPlan();
+    }
+  # js: });
+  # js: document.getElementById("intentApprove").addEventListener("click", executeIntentPlan);
+  # js: document.getElementById("snapshotTrigger").addEventListener("click", saveSemanticSnapshot);
+  # js: document.getElementById("restoreSnapshotTrigger").addEventListener("click", restoreSemanticSnapshot);
+  # js: document.getElementById("privacyTrigger").addEventListener("click", openPrivacyPreview);
+  # js: document.getElementById("privacyClose").addEventListener("click", () => document.getElementById("privacyDialog").close());
+  # js: document.getElementById("privacyCloseButton").addEventListener("click", () => document.getElementById("privacyDialog").close());
+
+  # js: document.getElementById('themeToggle').addEventListener('click', () => {
+    # js: recordViewChange("Изменение темы", () => setTheme(shell.dataset.theme === "dark" ? "light" : "dark"));
+    # js: showToast(shell.dataset.theme === 'dark' ? 'Тёмная тема включена.' : 'Светлая тема включена.');
+  # js: });
+
+  # js: document.querySelectorAll('[data-toggle]').forEach((button) => {
+    # js: button.addEventListener('click', () => {
+      make setting := button.dataset.toggle
+      make enabled := button.getAttribute('aria-pressed') !== 'true'
+
+      # js: if (setting === 'dark') {
+        # js: setTheme(enabled ? 'dark' : 'light');
+      # js: } else if (setting === 'motion') {
+        # js: if (window.DAKShellUX && typeof window.DAKShellUX.setReducedMotion === 'function') {
+          # js: window.DAKShellUX.setReducedMotion(enabled);
+        # js: } else {
+          # js: shell.dataset.reducedMotion = String(enabled);
+        }
+        # js: button.classList.toggle('selected', enabled);
+        # js: button.setAttribute('aria-pressed', String(enabled));
+        # js: showToast(enabled ? 'Уменьшение анимации включено.' : 'Обычная анимация включена.');
+      # js: } else {
+        # js: button.classList.toggle('selected', enabled);
+        # js: button.setAttribute('aria-pressed', String(enabled));
+        make note := button.querySelector('small')
+        # js: if (note) {
+          make label := setting === 'wifi' ? 'Wi-Fi' : 'Bluetooth'
+          # js: note.textContent = enabled ? 'Включён' : 'Выключен';
+          # js: showToast(label + ': ' + (enabled ? 'включён' : 'выключен') + ' в демонстрации.');
+        }
+      # js: });
+      # js: if (setting === "motion") {
+        # js: showToast(enabled ? "Уменьшение анимации включено." : "Обычная анимация включена.");
+      # js: } else if (setting === "wifi" || setting === "bluetooth") {
+        make label := setting === "wifi" ? "Wi-Fi" : "Bluetooth"
+        # js: showToast(label + ": " + (enabled ? "включён" : "выключен") + " в демонстрации.");
+      }
+    # js: });
+  # js: });
+
+  make brightnessControl := document.getElementById("brightness")
+  # js: brightnessControl.addEventListener("pointerdown", () => { brightnessStart = captureView(); });
+  # js: brightnessControl.addEventListener("keydown", () => { if (!brightnessStart) brightnessStart = captureView(); });
+  # js: brightnessControl.addEventListener("input", (event) => {
+    # js: document.getElementById("brightnessValue").textContent = event.target.value + "%";
+  # js: });
+  # js: brightnessControl.addEventListener("change", () => {
+    make before := brightnessStart || captureView()
+    # js: brightnessStart = null;
+    make after := captureView()
+    # js: journal.record({
+      # js: label: "Яркость интерфейса",
+      # js: undo: () => applyView(before),
+      # js: redo: () => applyView(after),
+    # js: });
+    # js: stateRevision += 1;
+    # js: refreshJournalControls();
+  # js: });
+
+  # js: document.getElementById('dialogClose').addEventListener('click', () => appDialog.close());
+  # js: appDialog.addEventListener('close', () => {
+    make frame := document.getElementById('duckEverydayFrame')
+    # js: if (frame.dataset.loaded === 'true') {
+      # js: frame.src = 'about:blank';
+      # js: frame.dataset.loaded = 'false';
+    }
+  # js: });
+  # js: document.getElementById('dialogOk').addEventListener('click', () => appDialog.close());
+  # js: appDialog.addEventListener('close', () => {
+    # js: appDialog.classList.remove('newsroom-open', 'file-workbench-open', 'wardrobe-open');
+    make wardrobeFrame := document.getElementById('wardrobeFrame')
+    # js: if (wardrobeFrame) wardrobeFrame.hidden = true;
+    # js: document.getElementById('newsroomFrame').hidden = true;
+    # js: document.getElementById('pomniFrame').hidden = true;
+    # js: document.querySelector('#appDialog .dialog-body').hidden = false;
+    make surface := document.getElementById("contextSurface")
+    # js: if (surface) {
+      # js: surface.replaceChildren();
+      # js: surface.hidden = true;
+    }
+  # js: });
+  # js: appDialog.addEventListener('click', (event) => {
+    # js: if (event.target === appDialog) appDialog.close();
+  # js: });
+
+  # js: document.getElementById('notificationsTrigger').addEventListener('click', () => {
+    make panel := document.getElementById('notificationsPanel')
+    # js: panel.scrollIntoView({ behavior: shell.dataset.reducedMotion === 'true' ? 'auto' : 'smooth', block: 'center' });
+    # js: panel.classList.add('notification-focus');
+    # js: window.setTimeout(() => panel.classList.remove('notification-focus'), 850);
+  # js: });
+
+  # js: document.getElementById("clearNotifications").addEventListener("click", () => {
+    # js: recordViewChange("Очистить уведомления", () => {
+      make list := document.querySelector(".notification-list")
+      # js: list.replaceChildren();
+      make empty := document.createElement("div")
+      # js: empty.className = "empty-notices";
+      make icon := document.createElement("span")
+      # js: icon.textContent = "✓";
+      make title := document.createElement("strong")
+      # js: title.textContent = "Всё просмотрено";
+      make note := document.createElement("small")
+      # js: note.textContent = "Новых уведомлений нет";
+      # js: empty.append(icon, title, note);
+      # js: list.appendChild(empty);
+    # js: });
+    # js: showToast("Уведомления очищены. Действие можно отменить.");
+  # js: });
+
+  craft updateClock() {
+    make now := new Date()
+    # js: document.getElementById('clock').textContent = new Intl.DateTimeFormat('ru-RU', {
+      # js: hour: '2-digit',
+      # js: minute: '2-digit'
+    # js: }).format(now);
+  }
+
+  # js: updateClock();
+  # js: window.setInterval(updateClock, 15000);
+  # js: filterCommands('');
+  # js: installFileWorkbench();
+
+  # Local-only wallpaper preference. The accepted IDs come from this shell's catalogue.
+  make wallpaperPicker := document.getElementById('wallpaperSelect')
+  # js: if(wallpaperPicker&&shell){
+    make wallpaperKey := 'dak.mora.wallpaper.v1'
+    make allowedWallpapers := new Set(Array.from(wallpaperPicker.options,option=>option.value))
+    make applyWallpaper := (value,persist)=>{
+      # js: if(!allowedWallpapers.has(value))return;
+      # js: shell.dataset.wallpaper=value;wallpaperPicker.value=value;
+      # js: if(persist){try{localStorage.setItem(wallpaperKey,value)}catch(_){showToast('Обои применены только на эту сессию.')}}
+    }
+    vary savedWallpaper := 'quiet-orbit'
+    # js: try{const stored=localStorage.getItem(wallpaperKey);if(stored&&allowedWallpapers.has(stored))savedWallpaper=stored}catch(_){}
+    # js: applyWallpaper(savedWallpaper,false);
+    # js: wallpaperPicker.addEventListener('change',()=>applyWallpaper(wallpaperPicker.value,true));
+  }
+
+# js: })();

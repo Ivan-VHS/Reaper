@@ -1,0 +1,17 @@
+# DIND pipeline arithmetic example for the canonical Reaper runtime.
+# Uses only the documented reference-language subset.
+# No file, hardware, GPU or network effects are requested.
+
+craft frames_for_seconds(seconds, fps_numerator, fps_denominator) {
+    yield seconds * fps_numerator / fps_denominator
+}
+
+craft clip_end_frame(start_frame, duration_frames) {
+    yield start_frame + duration_frames
+}
+
+make cinema_frames := frames_for_seconds(10, 24, 1)
+make ntsc_frames := frames_for_seconds(10, 24000, 1001)
+
+emit "24 fps / 10 s frames = " ++ text(cinema_frames)
+emit "24000/1001 fps / 10 s frames = " ++ text(ntsc_frames)

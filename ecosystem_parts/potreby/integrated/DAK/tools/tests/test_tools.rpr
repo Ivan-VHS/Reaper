@@ -1,0 +1,133 @@
+# Converted from Python: integrated/DAK/tools/tests/test_tools.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos_tools import filesystem, system
+# class FilesystemToolTests(unittest.TestCase)
+craft FilesystemToolTests__test_dir_tree_diff_reports_new_and_changed_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make left := (Path(temporary) / "left")
+    make right := (Path(temporary) / "right")
+    make _ := left["mkdir"]()
+    make _ := right["mkdir"]()
+    make _ := (left / "same.txt")["write_text"]("before", "utf-8")
+    make _ := (right / "same.txt")["write_text"]("after", "utf-8")
+    make _ := (right / "new.txt")["write_text"]("new", "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := filesystem["dir_tree_diff"](str(left), str(right))
+    make rendered := output["getvalue"]()
+    make _ := self["assertIn"]("same.txt", rendered)
+    make _ := self["assertIn"]("new.txt", rendered)
+    make _ := self["assertIn"]("Изменений: 2", rendered)
+}
+
+craft FilesystemToolTests__test_dir_tree_diff_json_is_valid(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make left := (Path(temporary) / "left")
+    make right := (Path(temporary) / "right")
+    make _ := left["mkdir"]()
+    make _ := right["mkdir"]()
+    make _ := (right / "added.txt")["write_text"]("hello", "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := filesystem["dir_tree_diff"](str(left), str(right), true)
+    make result := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](result["schema"], "duckos.dir-tree-diff.v1")
+    make _ := self["assertEqual"](result["changes"][0]["status"], "added")
+}
+
+craft FilesystemToolTests__test_atomic_write_replaces_file_and_leaves_no_temp_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temporary) / "settings.conf")
+    make _ := target["write_text"]("old", "utf-8")
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make _ := filesystem["atomic_write"](str(target), "new value")
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "new value")
+    make _ := self["assertEqual"]("[path.name for path in Path(temporary).iterdir()]", ["settings.conf"])
+}
+
+craft FilesystemToolTests__test_atomic_write_refuses_symlink(self) {
+    if (not hasattr(os, "symlink")) {
+        make _ := self["skipTest"]("symlinks are not supported")
+    }
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(temporary) / "real.txt")
+    make link := (Path(temporary) / "alias.txt")
+    make _ := target["write_text"]("keep", "utf-8")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except OSError
+    make _ := self["skipTest"]("creating symlinks is not permitted")
+    # py-with: self.assertRaises(ValueError)
+    make _ := filesystem["atomic_write"](str(link), "do not follow")
+    make _ := self["assertEqual"](target["read_text"]("utf-8"), "keep")
+}
+
+craft FilesystemToolTests__test_file_age_hist_includes_all_buckets(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := Path(temporary, "today.txt")["write_text"]("fresh", "utf-8")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := filesystem["file_age_hist"](temporary)
+    make _ := self["assertIn"]("до 1 дня", output["getvalue"]())
+    make _ := self["assertIn"]("старше года", output["getvalue"]())
+}
+
+craft FilesystemToolTests__test_symlink_loop_find_includes_directory_links(self) {
+    if (not hasattr(os, "symlink")) {
+        make _ := self["skipTest"]("symlinks are not supported")
+    }
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make target := (root / "folder")
+    make _ := target["mkdir"]()
+    make _ := (target / "note.txt")["write_text"]("hello", "utf-8")
+    make loop := (root / "folder-loop")
+    make broken := (root / "broken-link")
+    # py-try
+    make _ := loop["symlink_to"]("folder-loop", true)
+    make _ := broken["symlink_to"]("missing-target")
+    # py-except OSError
+    make _ := self["skipTest"]("creating symlinks is not permitted")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := filesystem["symlink_loop_find"](temporary)
+    make rendered := output["getvalue"]()
+    make _ := self["assertIn"]("LOOP", rendered)
+    make _ := self["assertIn"]("folder-loop", rendered)
+    make _ := self["assertIn"]("BROKEN", rendered)
+    make _ := self["assertIn"]("broken-link", rendered)
+}
+
+# class SystemToolTests(unittest.TestCase)
+craft SystemToolTests__test_secret_arguments_are_masked(self) {
+    make arguments := ["service", "--token", "private", "--mode=fast", "--api-key=abc"]
+    make _ := self["assertEqual"](system["_redact_arguments"](arguments), ["service", "--token", "[REDACTED]", "--mode=fast", "--api-key=[REDACTED]"])
+}
+
+craft SystemToolTests__test_system_snapshot_outputs_schema(self) {
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := system["sysinfo_snapshot"]()
+    make payload := json["loads"](output["getvalue"]())
+    make _ := self["assertEqual"](payload["schema"], "duckos.sysinfo.v1")
+    make _ := self["assertIn"]("captured_at", payload)
+    make _ := self["assertIn"]("cpu", payload)
+}
+
+craft SystemToolTests__test_byte_formatter_scales_values(self) {
+    make _ := self["assertEqual"](system["_format_bytes"](1024), "1.0 KiB")
+    make _ := self["assertEqual"](system["_format_bytes"]((1024 * 1024)), "1.0 MiB")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

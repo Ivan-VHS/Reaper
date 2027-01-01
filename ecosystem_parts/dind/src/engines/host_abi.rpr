@@ -1,0 +1,75 @@
+# DIND versioned host ABI and least-authority admission.
+# A Reaper record describes a request; only a trusted host may grant capabilities.
+import "../core/contracts.rpr" as core
+
+export make DIND_HOST_SCHEMA := "dind.host-provider.v1"
+export make DIND_HOST_REQUEST_SCHEMA := "dind.host-request.v1"
+export make DIND_HOST_RESPONSE_SCHEMA := "dind.host-response.v1"
+
+export craft dind_host_capability_catalogue() {
+    yield [
+        "media.probe", "media.decode.video", "media.frame.handle", "media.frame.read",
+        "media.encode", "media.audio-mux", "filesystem.write",
+        "clock.monotonic_ns", "video.frame.present",
+        "desktop.window.create", "desktop.window.control", "desktop.surface.create",
+        "desktop.surface.commit", "desktop.input.read", "ui.event.dispatch",
+        "gpu.device.enumerate", "gpu.resource.create", "gpu.resource.destroy",
+        "gpu.command.submit", "gpu.fence.wait", "gpu.shader.compile",
+        "gpu.resource.upload", "gpu.pipeline.create", "gpu.pipeline.destroy",
+        "gpu.timestamp.query", "gpu.memory_budget.query", "gpu.device.recover",
+        "display.output.enumerate", "display.hdr_metadata.read", "gpu.present.configure",
+        "cgi.raster", "cgi.pathtrace", "physics.rigid", "physics.cloth", "physics.fluid",
+        "color.aces.rrt_odt", "color.output.transform",
+        "ventusample.audio.offline_render", "ventusample.audio.preview",
+        "ventusample.audio.playback_clock"
+    ]
+}
+
+export craft dind_host_provider_valid(provider) {
+    when kind(provider) != "map" or size(provider) != 7 { yield false }
+    when not ("schema" in provider) or provider.schema != DIND_HOST_SCHEMA { yield false }
+    when not ("provider_id" in provider) or not core["dind_identifier"](provider.provider_id, 96) { yield false }
+    when not ("abi_major" in provider) or not core["dind_integer"](provider.abi_major, 1, 65535) { yield false }
+    when not ("abi_minor" in provider) or not core["dind_integer"](provider.abi_minor, 0, 65535) { yield false }
+    when not ("generation" in provider) or not core["dind_integer"](provider.generation, 1, 2147483647) { yield false }
+    when not ("capabilities" in provider) or not core["dind_unique_text_list"](provider.capabilities, 128, 128) { yield false }
+    when not ("limits" in provider) or kind(provider.limits) != "map" { yield false }
+    yield true
+}
+
+export craft dind_host_admit(provider, required_capabilities) {
+    when not dind_host_provider_valid(provider) { yield ["DENY", "DIND-HOST-0001", "host provider record is invalid"] }
+    when not core["dind_unique_text_list"](required_capabilities, 64, 128) { yield ["DENY", "DIND-HOST-0002", "required capability list is invalid"] }
+    vary missing := []
+    each capability in required_capabilities {
+        when not contains(provider.capabilities, capability) { change missing := push(missing, capability) }
+    }
+    when size(missing) > 0 { yield ["BLOCKED", missing, provider.provider_id, provider.generation] }
+    yield ["ADMITTED", [], provider.provider_id, provider.generation]
+}
+
+export craft dind_host_request_new(request_id, operation, payload) {
+    when not core["dind_identifier"](request_id, 96) or not core["dind_text"](operation, 128) {
+        yield ["ERR", "DIND-HOST-0003", "request identity or operation is invalid"]
+    }
+    when kind(payload) != "map" or size(payload) > 32 { yield ["ERR", "DIND-HOST-0004", "host payload must be a bounded map"] }
+    yield ["OK", {"schema": DIND_HOST_REQUEST_SCHEMA, "request_id": request_id, "operation": operation, "payload": payload}]
+}
+
+export craft dind_host_response_valid(response, expected_request_id) {
+    when kind(response) != "map" or size(response) != 5 { yield false }
+    when not ("schema" in response) or response.schema != DIND_HOST_RESPONSE_SCHEMA { yield false }
+    when not ("request_id" in response) or response.request_id != expected_request_id { yield false }
+    when not ("state" in response) or not contains(["completed", "failed", "cancelled", "unsupported"], response.state) { yield false }
+    when not ("error_code" in response) or kind(response.error_code) != "text" { yield false }
+    when not ("result" in response) or kind(response.result) != "map" { yield false }
+    yield true
+}
+
+export craft dind_host_capabilities_known(provider) {
+    when not dind_host_provider_valid(provider) { yield false }
+    each capability in provider.capabilities {
+        when not contains(dind_host_capability_catalogue(), capability) { yield false }
+    }
+    yield true
+}

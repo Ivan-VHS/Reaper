@@ -1,0 +1,75 @@
+import "../src/dind_host_ffi.rpr" as ffi
+import "window.rpr" as window
+import "theme.rpr" as theme
+import "scene.rpr" as scene
+import "events.rpr" as events
+import "host_contract.rpr" as host_contract
+
+export craft native_open_request(request_id) {
+    make request := [
+        "dind.native-ui.request.v1",
+        request_id,
+        "surface.open",
+        window.main_window_spec(),
+        theme.native_theme(),
+        scene.scene_contract(),
+        scene.native_scene_nodes()
+    ]
+    when not window.window_spec_valid(request[3]) { yield ["error", "DIND-NGUI-0001", "Native window spec is invalid.", []] }
+    when not theme.native_theme_valid(request[4]) { yield ["error", "DIND-NGUI-0002", "Native theme is invalid.", []] }
+    when not scene.scene_valid(request[6]) { yield ["error", "DIND-NGUI-0003", "Native scene tree is invalid.", []] }
+    when not host_contract.host_request_valid(request) { yield ["error", "DIND-NGUI-0004", "Native host request is invalid.", []] }
+    yield ["ok", json_encode(request)]
+}
+
+export craft open_native_bridge(library_path) {
+    when kind(library_path) != "text" or size(trim(library_path)) == 0 {
+        yield ["error", "DIND-NGUI-0005", "A trusted native host library path is required.", []]
+    }
+    yield ["ok", ffi.open_host_bridge(library_path)]
+}
+
+export craft submit_native_open(bridge, request_id) {
+    make request := native_open_request(request_id)
+    when request[0] != "ok" { yield request }
+    make reply := ffi.submit_serialized_manifest(bridge[1], request[1])
+    when host_contract.host_open_reply_valid(reply, request_id) {
+        yield ["opened", reply]
+    }
+    yield ["unconfirmed", reply]
+}
+
+export craft poll_native_surface(bridge, plan_id) {
+    when kind(plan_id) != "text" or size(trim(plan_id)) == 0 {
+        yield ["error", "DIND-NGUI-0006", "A native surface plan ID is required.", []]
+    }
+    yield ["host-event-stream", ffi.poll_plan(bridge[1], plan_id)]
+}
+
+export craft poll_native_event(bridge, surface_id, last_sequence) {
+    when kind(surface_id) != "text" or size(trim(surface_id)) == 0 or kind(last_sequence) != "number" or last_sequence < 0 {
+        yield ["error", "DIND-NGUI-0007", "Native event cursor is invalid.", []]
+    }
+    make raw := ffi.poll_plan(bridge[1], "native-ui:" ++ surface_id)
+    make event := events.native_event_record(raw, surface_id, last_sequence)
+    when len(event) == 0 { yield ["idle-or-invalid", raw] }
+    yield ["event", event, events.native_event_decision(event)]
+}
+
+export craft close_native_surface(bridge, request_id, surface_id) {
+    make request := [
+        "dind.native-ui.request.v1",
+        request_id,
+        "surface.close",
+        [],
+        [],
+        [],
+        [surface_id]
+    ]
+    when not host_contract.host_request_valid(request) { yield ["error", "DIND-NGUI-0008", "Native close request is invalid.", []] }
+    yield ffi.submit_serialized_manifest(bridge[1], json_encode(request))
+}
+
+export craft close_native_bridge(bridge) {
+    yield ffi.close_host_bridge(bridge[1])
+}

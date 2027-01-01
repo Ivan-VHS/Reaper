@@ -1,0 +1,32 @@
+# Research evidence and proof-status gates. Finite computation is not a proof by itself.
+export craft evidence_record_reproducible(source_hash, input_hash, tool_version, environment_id) {
+    yield source_hash != "" and input_hash != "" and tool_version != "" and environment_id != ""
+}
+export craft claim_status(proof_artifact_count, counterexample_count, assumptions_complete, reproduced) {
+    when proof_artifact_count < 0 or counterexample_count < 0 { yield "invalid" }
+    when assumptions_complete != true { yield "blocked-assumptions" }
+    when counterexample_count > 0 { yield "counterexample-found" }
+    otherwise {
+        when proof_artifact_count > 0 and reproduced == true { yield "proven-with-evidence" }
+        otherwise {
+            when reproduced == true { yield "finite-support" }
+            otherwise { yield "conjecture" }
+        }
+    }
+}
+export craft proof_transition_allowed(current, next, proof_present, assumptions_complete, no_unresolved_counterexamples) {
+    when current == "draft" { yield next == "conjecture" }
+    when current == "conjecture" { yield next == "supported" or next == "rejected" }
+    when current == "supported" {
+        yield (next == "proven" and proof_present == true and assumptions_complete == true and no_unresolved_counterexamples == true) or next == "reopened"
+    }
+    when current == "proven" { yield next == "reopened" }
+    when current == "reopened" { yield next == "conjecture" or next == "rejected" }
+    yield false
+}
+export craft computation_claim_allowed(input_hash_present, output_hash_present, bounded_runtime, independent_reproduction) {
+    yield input_hash_present == true and output_hash_present == true and bounded_runtime == true and independent_reproduction == true
+}
+export craft claim_label_is_proof(status) {
+    yield status == "proven-with-evidence"
+}

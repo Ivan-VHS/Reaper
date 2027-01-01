@@ -1,0 +1,51 @@
+# Converted from Python: builder_upt/models.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: from dataclasses import dataclass, field
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class Toolchain
+# py-ann: name: str
+# py-ann: executable: str | None
+make version := nothing
+make available := false
+# class Project
+# py-ann: root: Path
+# py-ann: name: str
+# py-ann: kind: str
+make manifest := nothing
+make metadata := field(dict)
+# class BuildStep
+# py-ann: step_id: str
+# py-ann: dependencies: tuple[str, ...]
+# py-ann: toolchain: str
+# py-ann: argv: tuple[str, ...]
+make expected_artifacts := []
+make timeout_seconds := 1800
+# class BuildPlan
+# py-ann: schema: str
+# py-ann: project_id: str
+# py-ann: target_id: str
+# py-ann: target_maturity: str
+# py-ann: ordered_steps: tuple[BuildStep, ...]
+make execution := "plan_only"
+make commands_executed := false
+craft BuildPlan___payload(self) {
+    yield {"schema": self["schema"], "project_id": self["project_id"], "target_id": self["target_id"], "target_maturity": self["target_maturity"], "ordered_steps": "[{'step_id': step.step_id, 'dependencies': list(step.dependencies), 'toolchain': step.toolchain, 'argv': list(step.argv), 'expected_artifacts': list(step.expected_artifacts), 'timeout_seconds': step.timeout_seconds, 'execution': 'not_started'} for step in self.ordered_steps]", "execution": self["execution"], "commands_executed": self["commands_executed"]}
+}
+
+# @property
+craft BuildPlan__plan_sha256(self) {
+    make canonical := json["dumps"](self["_payload"](), false, true, [",", ":"])["encode"]("utf-8")
+    yield hashlib["sha256"](canonical)["hexdigest"]()
+}
+
+craft BuildPlan__as_dict(self) {
+    make payload := self["_payload"]()
+    # py-assign: payload['plan_sha256'] = self.plan_sha256
+    vary _tmp_assign := self["plan_sha256"]
+    yield payload
+}

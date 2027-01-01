@@ -1,0 +1,59 @@
+# DIND cinematic production contract smoke tests.
+import "../generation/character_bible.rpr" as characters
+import "../generation/world_bible.rpr" as worlds
+import "../generation/creative_direction.rpr" as direction
+import "../generation/storyboard_supervisor.rpr" as storyboard
+import "../generation/temporal_qc.rpr" as qc
+import "../generation/finishing_profile.rpr" as finishing
+
+export craft run_cinematic_production_smoke() {
+    make character := [
+        "dind.character-bible.v1", "character-test", 1, "Test Character",
+        "A fixed character identity.", "Stable silhouette.", "Stable face.",
+        "Stable hair.", "Stable costume.", "Stable materials.", "palette-test",
+        ["model-sheet"], ["turnaround"], ["expressions"], "", "original"
+    ]
+    assert(characters.character_bible_valid(character), "character bible must validate")
+    assert(characters.character_bibles_valid([character]), "character bible set must validate")
+
+    make world := [
+        "dind.world-bible.v1", "world-test", 1, "Test World",
+        "Coastal geography.", "Brutalist architecture.", "Concrete and steel.",
+        "Blue-hour lighting.", "Cold rain.", "palette-world",
+        ["environment-ref"], ["prop-ref"], "Atmospheric perspective."
+    ]
+    assert(worlds.world_bible_valid(world), "world bible must validate")
+    assert(worlds.world_bibles_valid([world]), "world bible set must validate")
+
+    make creative_direction := [
+        "dind.creative-direction.v1", "project-test", "cinematic anime",
+        "Hand-authored feature animation.", "Motivated camera and strong staging.",
+        "35mm spherical base.", "Motivated practical lighting.",
+        "Controlled cool palette with warm accents.", "Readable primary action.",
+        "Measured dramatic pacing.", "16:9", "strict"
+    ]
+    assert(direction.creative_direction_valid(creative_direction), "creative direction must validate")
+    assert(direction.direction_matches_project(creative_direction, "project-test"), "direction must belong to the project")
+
+    make shot := ["shot-test", "Synopsis", 0, 24, "Visual prompt", "", "anime", "continuity", "35mm dolly", "slow push-in", 7, ["model-sheet"]]
+    make shots := [shot]
+    make panel := ["shot-test", "panel-test", 0, "wide", "subject left", "looks right", "dolly", "blue hour", "turns to signal", "environment-ref"]
+    assert(storyboard.storyboard_coverage_valid(shots, [panel]), "storyboard must cover every shot")
+    assert(not storyboard.storyboard_coverage_valid(shots, []), "missing storyboard coverage must fail")
+
+    make report := ["dind.temporal-qc.v1", "shot-test", 0.99, 0.98, 0.98, 0.95, 0.96, 0.97, 0.96, [], "asset-test", "model-rev-1"]
+    assert(qc.temporal_report_valid(report), "temporal QC report must validate")
+    assert(qc.quality_decision(report, 0, 2)[0] == "accept", "passing QC must be accepted")
+    make failed_report := ["dind.temporal-qc.v1", "shot-test", 0.70, 0.98, 0.98, 0.95, 0.96, 0.97, 0.96, ["identity"], "asset-test", "model-rev-1"]
+    assert(qc.quality_decision(failed_report, 0, 2)[0] == "targeted-repair", "failed identity must route to targeted repair")
+    assert(qc.quality_decision(failed_report, 2, 2)[0] == "manual-review", "repair budget exhaustion must escalate")
+
+    make profile := [
+        "dind.finishing-profile.v1", "test-master", "mov", "prores_422_hq",
+        1920, 1080, 24, 1, "rec709", "acescg", "rec709", 10,
+        48000, "stereo", -23.0, -1.0, "srt"
+    ]
+    assert(finishing.finishing_profile_valid(profile), "cinema finishing profile must validate")
+    assert(finishing.cinema_master_profile_valid(profile), "cinema master profile must validate")
+    yield true
+}

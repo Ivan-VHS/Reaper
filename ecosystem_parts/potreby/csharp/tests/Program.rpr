@@ -1,0 +1,95 @@
+# Converted from C#: csharp/tests/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using Potreby.Presentation;
+
+# cs: static void Require(bool condition, string message)
+# cs: {
+    # cs: if (!condition)
+        # cs: throw new InvalidOperationException(message);
+}
+
+# cs: static PotrebyConfirmedImpact SampleImpact(ulong sequence = 1, ImpactKind kind = ImpactKind.CounterHit)
+# cs: {
+    yield new PotrebyConfirmedImpact(
+        # cs: MatchId: 17,
+        # cs: MatchSeed: 0xA51CEUL,
+        # cs: EventSequence: sequence,
+        # cs: SimulationTick: 120,
+        # cs: AttackerSlot: 0,
+        # cs: DefenderSlot: 1,
+        # cs: Kind: kind,
+        # cs: Zone: HitZone.UpperBody,
+        # cs: Material: SurfaceMaterial.Flesh,
+        # cs: ContactXpx: 318,
+        # cs: ContactYpx: 76,
+        # cs: ContactNormalXQ15: -32767,
+        # cs: ContactNormalYQ15: 0,
+        # cs: RelativeSpeedQ8: 740,
+        # cs: ImpulseQ8: 1024,
+        # cs: ComboIndex: 3,
+        # cs: NativeHitStopFrames: 8,
+        # cs: DefenderHasController: true);
+}
+
+vary runtime := new PotrebyPresentationRuntime()
+# cs: runtime.BeginMatch(17, 0xA51CEUL);
+# cs: PotrebyPresentationCue cue = runtime.Consume(SampleImpact());
+
+# cs: Require(cue.ImpactFrames == 3, "Counter-hit must use three impact frames.");
+# cs: Require(cue.NativeHitStopFrames == 8 && cue.FreezePresentationDuringNativeHitStop,
+    # cs: "Presentation must mirror native hit-stop without replacing it.");
+# cs: Require(cue.Vfx.Any(item => item.Kind == VfxKind.HitSparks), "Hit sparks were not emitted.");
+# cs: Require(cue.Camera.Any(item => item.Kind == CameraEffectKind.Shake), "Camera shake cue was not emitted.");
+# cs: Require(cue.Audio.Any(item => item.Layer == AudioLayerKind.SubBassDrop), "Heavy-impact sub-bass cue was not emitted.");
+# cs: Require(cue.Haptics is { LeftIntensityPermille: > 0 }, "Directional left-side haptic cue was not emitted.");
+# cs: Require(cue.DefenderVisualState.Bruise > 0 && cue.DefenderVisualState.Sweat > 0,
+    # cs: "Persistent fighter visual state was not updated.");
+
+# cs: bool rejectedDuplicate = false;
+# cs: try
+# cs: {
+    # cs: runtime.Consume(SampleImpact());
+}
+# cs: catch (InvalidOperationException)
+# cs: {
+    # cs: rejectedDuplicate = true;
+}
+# cs: Require(rejectedDuplicate, "Duplicate event sequence must be rejected.");
+
+# cs: bool rejectedWrongMatch = false;
+# cs: try
+# cs: {
+    # cs: runtime.Consume(SampleImpact(sequence: 2) with { MatchId = 99 });
+}
+# cs: catch (InvalidOperationException)
+# cs: {
+    # cs: rejectedWrongMatch = true;
+}
+# cs: Require(rejectedWrongMatch, "Events from another match must be rejected.");
+
+# cs: bool rejectedBadStop = false;
+# cs: try
+# cs: {
+    # cs: runtime.Consume(SampleImpact(sequence: 2) with { NativeHitStopFrames = 31 });
+}
+# cs: catch (ArgumentOutOfRangeException)
+# cs: {
+    # cs: rejectedBadStop = true;
+}
+# cs: Require(rejectedBadStop, "Native hit-stop must respect the C17 ABI limit.");
+
+vary blockRuntime := new PotrebyPresentationRuntime(new PotrebyVisualProfile { EnableHaptics = false })
+# cs: blockRuntime.BeginMatch(17, 0xA51CEUL);
+# cs: PotrebyPresentationCue blockCue = blockRuntime.Consume(SampleImpact(kind: ImpactKind.Block));
+# cs: Require(blockCue.Haptics is null, "Disabled haptics must stay silent.");
+# cs: Require(blockCue.Vfx.Any(item => item.Kind == VfxKind.BlockEnergy), "Block energy cue was not emitted.");
+# cs: Require(!blockCue.Vfx.Any(item => item.Kind == VfxKind.BloodSplatter), "Block must not emit blood splatter.");
+
+vary profile := new PotrebyVisualProfile()
+# cs: profile.Validate();
+# cs: Require(profile.SourceTextureMaxEdge == 8192, "The source-asset profile must keep the 8K ceiling.");
+# cs: Require(profile.PreservePixelGrid && profile.UseNearestSamplingForPixelArt,
+    # cs: "The project pixel-art sampling contract must remain intact.");
+
+emit "POTREBY_CSHARP_PRESENTATION_V1:PASS"

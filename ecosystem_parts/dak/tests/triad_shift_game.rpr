@@ -1,0 +1,72 @@
+# TRI//SHIFT Reaper acceptance tests — all three game pillars run together.
+import "../applications/illidia/games/triad_shift.rpr" as triad
+
+make initial := triad["triad_new_game"]()
+assert(triad["triad_state_valid"](initial), "initial combined state must validate")
+assert(triad["triad_hazard_lane"](0) == 1, "first road gate targets the centre lane")
+assert(triad["triad_ceiling_gate"](0), "first circus gate is high")
+assert(triad["triad_boss_gate"](4), "every fifth gate is an orbital boss")
+
+# One PULSE: radial fire + lane shift + gravity inversion on the same rising edge.
+make spawned := triad["triad_advance"](initial, false)
+assert(spawned[11] and spawned[12] == 1, "orbit target spawns on tick one")
+make pulse := triad["triad_advance"](spawned, true)
+assert(pulse[5] == 2, "one pulse shifts the racer one lane")
+assert(pulse[8] == -1 and pulse[7] < 0, "one pulse flips gravity and launches the acrobat")
+assert(pulse[11] == false and pulse[13] == true, "one pulse clears the radial target")
+assert(pulse[14] == 18 and pulse[15] > 0, "one pulse opens drift and radial-flash windows")
+make held := triad["triad_advance"](pulse, true)
+assert(held[5] == pulse[5] and held[8] == pulse[8], "holding cannot repeat lane or gravity actions")
+
+# Clear all three parallel systems at the same 120-tick gate.
+make released := triad["triad_advance"](pulse, false)
+vary run := released
+loop while run[1] < 29 {
+    change run := triad["triad_advance"](run, false)
+}
+change run := triad["triad_advance"](run, true)
+change run := triad["triad_advance"](run, false)
+loop while run[1] < 120 {
+    change run := triad["triad_advance"](run, false)
+}
+assert(run[4] == 0, "shared gate resolves at tick 120")
+assert(run[16] == triad["TRIAD_ALL_MASK"] and run[17] == 0,
+    "one gate records Orbit, Road and Circus clean together")
+assert(run[3] == 3 and run[2] > 100, "perfect gate preserves lives and awards a shared score")
+assert(run[21] == triad["TRIAD_SHIELD_TICKS"], "a perfect triad gate grants a shared shield")
+assert(run[19] == 30 and run[22] > 0, "clean driving charges nitro and the run accumulates distance")
+
+# Boss core requires three radial hits; every shot still shifts and flips.
+make boss_seed := [triad["TRIAD_SCHEMA"],480,10,3,0,1,420,0,1,
+    false,0,false,0,false,0,0,0,0,8,0,0,0,0]
+make boss_spawn := triad["triad_advance"](boss_seed, false)
+assert(boss_spawn[11] and boss_spawn[12] == 3, "fifth shared gate spawns a three-hit boss")
+make boss_hit := triad["triad_advance"](boss_spawn, true)
+assert(boss_hit[12] == 2 and boss_hit[5] == 2 and boss_hit[8] == -1,
+    "boss damage, lane shift and gravity flip share one pulse")
+
+# A clean road gate fills nitro and starts its automatic boost.
+make nitro_seed := [triad["TRIAD_SCHEMA"],119,100,3,119,2,420,0,1,
+    false,0,false,0,true,18,0,0,0,8,70,0,0,0]
+make nitro_gate := triad["triad_advance"](nitro_seed, false)
+assert(nitro_gate[19] == 0 and nitro_gate[20] == triad["TRIAD_NITRO_TICKS"],
+    "full nitro charge starts a bounded automatic speed burst")
+
+# Automatic speed and shared shield are independent of manual mode changes.
+make speed_seed := [triad["TRIAD_SCHEMA"],299,0,3,59,1,420,0,1,
+    false,0,false,0,false,0,0,0,0,8,0,0,0,0]
+make accelerated := triad["triad_advance"](speed_seed, false)
+assert(accelerated[18] == 9, "racing speed increases automatically every five seconds")
+
+make shield_seed := [triad["TRIAD_SCHEMA"],120,0,3,0,1,420,0,1,
+    false,0,false,0,false,0,0,7,0,8,0,0,180,0]
+vary shield_run := shield_seed
+loop while shield_run[1] < 240 {
+    change shield_run := triad["triad_advance"](shield_run, false)
+}
+assert(shield_run[3] == 3 and shield_run[21] == 0 and shield_run[17] != 0,
+    "one shared shield absorbs an otherwise damaging checkpoint")
+
+make invalid_input := triad["triad_advance"](initial, "tap")
+assert(invalid_input == [], "invalid host input fails closed")
+emit "TRI_SHIFT_SIMULTANEOUS_RULES:PASS"

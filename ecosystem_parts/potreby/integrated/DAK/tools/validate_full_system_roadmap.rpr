@@ -1,0 +1,146 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_full_system_roadmap.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFileSync, existsSync } from "node:fs";
+# mjs: import { resolve, relative, sep } from "node:path";
+
+make root := resolve(new URL("..", import.meta.url).pathname)
+make file := resolve(root, ".architecture/full-system-roadmap.v1.json")
+make expectedIds := [
+  # mjs: "memory-management",
+  # mjs: "interrupts-time-scheduler",
+  # mjs: "processes-ring3-dabi64",
+  # mjs: "filesystem-user-profiles",
+  # mjs: "acpi-pci-usb-drivers",
+  # mjs: "reaper-runtime-services",
+  # mjs: "native-duck-desktop",
+  # mjs: "device-platform-services",
+  # mjs: "jora-duckbridge-bav",
+  # mjs: "installer-secure-boot-updates-recovery",
+# mjs: ];
+make maturities := new Set([
+  # mjs: "native_partially_verified",
+  # mjs: "policy_only",
+  # mjs: "host_only",
+  # mjs: "planned",
+# mjs: ]);
+
+craft validate(data) {
+  make errors := []
+  # mjs: if (!data || data.schema !== "ivan-vhs.duckos-full-system-roadmap.v1" || data.version !== 1) {
+    yield ["unsupported or missing roadmap schema/version"]
+  }
+  # mjs: if (data.project !== "Duck") errors.push("project must be Duck");
+  # mjs: if (data.baseline?.architecture?.primary !== "x86_64") errors.push("primary architecture must remain x86_64");
+  make vendors := data.baseline?.architecture?.primary_vendors ?? []
+  # mjs: if (!vendors.includes("Intel") || !vendors.includes("AMD")) errors.push("primary target must include Intel and AMD");
+  # mjs: if (!(data.baseline?.architecture?.preserved_compatibility ?? []).includes("Elbrus")) {
+    # mjs: errors.push("Elbrus compatibility track must be preserved");
+  }
+  # mjs: if (!Array.isArray(data.domains) || data.domains.length !== 10) {
+    yield [...errors, "exactly ten implementation domains are required"]
+  }
+
+  make byId := new Map()
+  # mjs: data.domains.forEach((domain, index) => {
+    # mjs: if (!domain || domain.id !== expectedIds[index]) errors.push(`domains[${index}] has an unexpected id/order`);
+    # mjs: if (byId.has(domain?.id)) errors.push(`duplicate domain id: ${domain.id}`);
+    # mjs: if (domain?.id) byId.set(domain.id, domain);
+    # mjs: if (!maturities.has(domain?.maturity)) errors.push(`${domain?.id ?? index}: unsupported maturity`);
+    # mjs: if (!domain?.title?.trim() || !domain?.current_boundary?.trim() || !domain?.next_gate?.trim()) {
+      # mjs: errors.push(`${domain?.id ?? index}: title, current boundary and next gate are required`);
+    }
+    # mjs: if (!Array.isArray(domain?.depends_on) || !Array.isArray(domain?.acceptance) || domain.acceptance.length === 0) {
+      # mjs: errors.push(`${domain?.id ?? index}: dependencies and acceptance gates must be arrays`);
+    }
+    # mjs: for (const field of ["current_evidence", "verification"]) {
+      make items := domain?.[field]
+      # mjs: if (!Array.isArray(items)) {
+        # mjs: errors.push(`${domain?.id ?? index}: ${field} must be an array`);
+        # mjs: continue;
+      }
+      # mjs: if (["native_partially_verified", "policy_only", "host_only"].includes(domain.maturity) && items.length === 0) {
+        # mjs: errors.push(`${domain.id}: ${field} is required for a non-planned maturity`);
+      }
+      # mjs: for (const item of items) {
+        # mjs: if (typeof item !== "string" || !item.trim() || item.includes("\\\\") ||
+            # mjs: item.startsWith("/") || item.split("/").includes("..")) {
+          # mjs: errors.push(`${domain.id}: unsafe ${field} path: ${item}`);
+          # mjs: continue;
+        }
+        make target := resolve(root, item)
+        make rel := relative(root, target)
+        # mjs: if (rel === ".." || rel.startsWith(`..${sep}`) || !existsSync(target)) {
+          # mjs: errors.push(`${domain.id}: missing or escaping ${field} path: ${item}`);
+        }
+      }
+    }
+    # mjs: if (domain.maturity !== "native_partially_verified" && domain.current_boundary.toLowerCase().includes("native implementation verified")) {
+      # mjs: errors.push(`${domain.id}: non-native maturity cannot claim verified native implementation`);
+    }
+  # mjs: });
+
+  # mjs: for (const domain of data.domains) {
+    # mjs: for (const dependency of domain.depends_on ?? []) {
+      # mjs: if (!byId.has(dependency)) errors.push(`${domain.id}: unknown dependency ${dependency}`);
+      # mjs: if (dependency === domain.id) errors.push(`${domain.id}: self-dependency is invalid`);
+    }
+  }
+
+  make visiting := new Set()
+  make visited := new Set()
+  craft visit(id) {
+    # mjs: if (visiting.has(id)) {
+      # mjs: errors.push(`dependency cycle detected at ${id}`);
+      yield nothing
+    }
+    # mjs: if (visited.has(id) || !byId.has(id)) return;
+    # mjs: visiting.add(id);
+    # mjs: for (const dependency of byId.get(id).depends_on ?? []) visit(dependency);
+    # mjs: visiting.delete(id);
+    # mjs: visited.add(id);
+  }
+  # mjs: for (const id of byId.keys()) visit(id);
+
+  # mjs: if (!Array.isArray(data.delivery_waves) || data.delivery_waves.length !== 5) {
+    # mjs: errors.push("five ordered delivery waves are required");
+  }
+  yield errors
+}
+
+craft runSelfTests(data) {
+  make duplicate := structuredClone(data)
+  # mjs: duplicate.domains[1].id = duplicate.domains[0].id;
+  # mjs: if (!validate(duplicate).some((item) => item.includes("duplicate domain id"))) throw new Error("duplicate id was not rejected");
+
+  make unsafe := structuredClone(data)
+  # mjs: unsafe.domains[0].current_evidence[0] = "../outside";
+  # mjs: if (!validate(unsafe).some((item) => item.includes("unsafe current_evidence path"))) throw new Error("path traversal was not rejected");
+
+  make cycle := structuredClone(data)
+  # mjs: cycle.domains[0].depends_on = [cycle.domains[1].id];
+  # mjs: if (!validate(cycle).some((item) => item.includes("dependency cycle"))) throw new Error("dependency cycle was not rejected");
+
+  make unverified := structuredClone(data)
+  # mjs: unverified.domains[0].verification = [];
+  # mjs: if (!validate(unverified).some((item) => item.includes("verification is required"))) throw new Error("missing verification was not rejected");
+}
+
+# mjs: try {
+  make data := JSON.parse(readFileSync(file, "utf8"))
+  make errors := validate(data)
+  # mjs: if (errors.length) {
+    # mjs: for (const error of errors) console.error(`ERROR: ${error}`);
+    # mjs: process.exitCode = 1;
+  # mjs: } else {
+    emit "Duck full-system roadmap: 10 domains, 5 delivery waves, dependency graph and evidence paths valid."
+  }
+  # mjs: if (process.argv.includes("--self-test")) {
+    # mjs: runSelfTests(data);
+    emit "Duck full-system roadmap validator negative-case tests: passed."
+  }
+# mjs: } catch (error) {
+  # mjs: console.error(`Duck full-system roadmap validation failed: ${error.message}`);
+  # mjs: process.exitCode = 1;
+}

@@ -1,0 +1,116 @@
+# Compatibility entrypoint retained from the original DIND Studio package.
+# Canonical application/domain logic lives in dind_main.rpr.
+import "dind_main.rpr" as dind
+
+export craft studio_version() {
+    yield dind["studio_version"]()
+}
+
+export craft package_manifest() {
+    yield dind["package_manifest"]()
+}
+
+export craft studio_capabilities() {
+    yield dind["studio_capabilities"]()
+}
+
+export craft supported_styles() {
+    yield dind["supported_styles"]()
+}
+
+export craft validate_project(project, shots) {
+    yield dind["validate_project"](project, shots)
+}
+
+export craft preview_shot_prompt(project, shot) {
+    yield dind["preview_shot_prompt"](project, shot)
+}
+
+export craft build_storyboard(project, shots) {
+    yield dind["build_storyboard"](project, shots)
+}
+
+export craft build_animation_chunks(project, shot, max_frames_per_job) {
+    yield dind["build_animation_chunks"](project, shot, max_frames_per_job)
+}
+
+export craft prepare_video_generation(project, shots, provider_settings, workflow_template) {
+    yield dind["prepare_video_generation"](project, shots, provider_settings, workflow_template)
+}
+
+export craft provider_contract(provider_id) {
+    yield dind["provider_contract"](provider_id)
+}
+
+export craft validate_workflow_template(template, provider_id) {
+    yield dind["validate_workflow_template"](template, provider_id)
+}
+
+export craft build_provider_upload_action(provider_id, project_id, shot_id, reference_images) {
+    yield dind["build_provider_upload_action"](provider_id, project_id, shot_id, reference_images)
+}
+
+export craft build_provider_poll_action(provider_id, job_id) {
+    yield dind["build_provider_poll_action"](provider_id, job_id)
+}
+
+export craft build_provider_fetch_action(provider_id, job_id) {
+    yield dind["build_provider_fetch_action"](provider_id, job_id)
+}
+
+export craft build_provider_cancel_action(provider_id, job_id) {
+    yield dind["build_provider_cancel_action"](provider_id, job_id)
+}
+
+export craft prepare_anime_keying_plan(shot) {
+    yield dind["prepare_anime_keying_plan"](shot)
+}
+
+export craft prepare_composite_plan(shot) {
+    yield dind["prepare_composite_plan"](shot)
+}
+
+export craft prepare_vfx_simulation_request(shot) {
+    yield dind["prepare_vfx_simulation_request"](shot)
+}
+
+export craft build_anatomy_review_request(shot) {
+    yield dind["build_anatomy_review_request"](shot)
+}
+
+export craft validate_anatomy_output(report) {
+    yield dind["validate_anatomy_output"](report)
+}
+
+export craft prepare_edit_plan(project, shots) {
+    yield dind["prepare_edit_plan"](project, shots)
+}
+
+export craft prepare_delivery_plan(project, codec_id) {
+    yield dind["prepare_delivery_plan"](project, codec_id)
+}
+
+export craft describe_lens(lens_id) {
+    yield dind["describe_lens"](lens_id)
+}
+
+export craft validate_rendered_clip(expected, result) {
+    yield dind["validate_rendered_clip"](expected, result)
+}
+
+export craft validate_temporal_output(expected, report) {
+    yield dind["validate_temporal_output"](expected, report)
+}
+
+
+export craft build_prompt_to_storyboard_action(project, prompt_text, negative_prompt, target_duration_seconds, shot_count_hint, reference_assets) {
+    yield dind["build_prompt_to_storyboard_action"](project, prompt_text, negative_prompt, target_duration_seconds, shot_count_hint, reference_assets)
+}
+
+export craft validate_storyboard_result(project, storyboard_result) {
+    yield dind["validate_storyboard_result"](project, storyboard_result)
+}
+
+export craft prepare_video_from_storyboard_result(project, storyboard_result, provider_settings, workflow_template) {
+    yield dind["prepare_video_from_storyboard_result"](project, storyboard_result, provider_settings, workflow_template)
+}

@@ -1,0 +1,49 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.potreby.product-site-index",
+        "POTREBY — Tactical Fighting", "web", 360, 560,
+        "potreby-arena-2027", "document",
+        [
+            ["potreby.product.root", "", "window", "root", "POTREBY product page", "", "visible", 0, "potreby.product.session"],
+            ["potreby.product.header", "potreby.product.root", "header", "topbar", "POTREBY Tactical Fighting", "", "visible", 0, ""],
+            ["potreby.product.brand", "potreby.product.header", "brand", "topbar", "POTREBY", "", "visible", 0, ""],
+            ["potreby.product.navigation", "potreby.product.header", "navigation", "navigation", "Product navigation", "", "visible", 0, ""],
+            ["potreby.product.nav.game", "potreby.product.navigation", "link", "navigation", "Game systems", "potreby.product.nav.game", "visible", 1, ""],
+            ["potreby.product.nav.engine", "potreby.product.navigation", "link", "navigation", "Native engine", "potreby.product.nav.engine", "visible", 2, ""],
+            ["potreby.product.nav.install", "potreby.product.navigation", "link", "navigation", "Installation", "potreby.product.nav.install", "visible", 3, ""],
+            ["potreby.product.main", "potreby.product.root", "workspace_grid", "content", "Potreby product information", "", "visible", 0, ""],
+            ["potreby.product.hero.kicker", "potreby.product.main", "article", "primary", "TACTICAL FIGHTING · NATIVE GAME", "", "visible", 0, ""],
+            ["potreby.product.hero.title", "potreby.product.main", "article", "primary", "Тактический ритм. Читаемое решение.", "", "visible", 0, ""],
+            ["potreby.product.hero.body", "potreby.product.main", "article", "secondary", "Native tactical fighting game for Linux x86_64", "", "visible", 0, ""],
+            ["potreby.product.hero.readme", "potreby.product.main", "link", "primary", "Инструкция проекта", "potreby.product.open.readme", "visible", 4, ""],
+            ["potreby.product.hero.releases", "potreby.product.main", "link", "primary", "Официальные релизы", "potreby.product.open.releases", "visible", 5, ""],
+            ["potreby.product.game", "potreby.product.main", "article", "secondary", "Три действия, восемь ячеек, один тактический раунд", "", "visible", 0, ""],
+            ["potreby.product.game.plan", "potreby.product.game", "tile", "secondary", "Планирование последовательности", "", "visible", 0, ""],
+            ["potreby.product.game.resolve", "potreby.product.game", "tile", "secondary", "Разрешение раунда в игровом host", "", "visible", 0, ""],
+            ["potreby.product.engine", "potreby.product.main", "article", "secondary", "Нативная архитектура и проверяемые состояния", "", "visible", 0, ""],
+            ["potreby.product.engine.build", "potreby.product.engine", "tile", "secondary", "Воспроизводимая сборка Linux x86_64", "", "visible", 0, ""],
+            ["potreby.product.engine.tests", "potreby.product.engine", "tile", "secondary", "Регрессионные и контрактные проверки", "", "visible", 0, ""],
+            ["potreby.product.install", "potreby.product.main", "article", "secondary", "Установка и распространение", "", "visible", 0, ""],
+            ["potreby.product.install.guide", "potreby.product.install", "link", "secondary", "README и инструкция установки", "potreby.product.open.readme", "visible", 6, ""],
+            ["potreby.product.install.releases", "potreby.product.install", "link", "secondary", "Скачать опубликованный релиз", "potreby.product.open.releases", "visible", 7, ""],
+            ["potreby.product.footer", "potreby.product.root", "status_bar", "footer", "Potreby · Native game project", "", "visible", 0, ""]
+        ],
+        [
+            ["potreby.product.nav.game", "navigate", "ui.navigate", false, "", "potreby.game"],
+            ["potreby.product.nav.engine", "navigate", "ui.navigate", false, "", "potreby.engine"],
+            ["potreby.product.nav.install", "navigate", "ui.navigate", false, "", "potreby.install"],
+            ["potreby.product.open.readme", "open", "network.read", false, "", "https://github.com/Ivan-VHS/Potreby/blob/main/README.md"],
+            ["potreby.product.open.releases", "open", "network.read", false, "", "https://github.com/Ivan-VHS/Potreby/releases"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/Potreby", "product-site/index.html", "42e8ea52793f875d97c750f52fabccfa9245c64f46db969798a539d36ccc7ddf", "POTREBY — Tactical Fighting"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

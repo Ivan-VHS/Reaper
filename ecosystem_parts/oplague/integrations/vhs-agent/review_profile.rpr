@@ -1,0 +1,22 @@
+# OPlague: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Read-only guarantees and explicit inspection capability boundaries.",
+        "Package metadata validation, archive bounds and path traversal resistance.",
+        "Device identifiers, evidence provenance and confidence labels.",
+        "Parser hardening, malformed input, duplicate records and partial-data handling.",
+        "Separate candidate match, compatibility evidence and certification."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "package_digest",
+        "device_id_source",
+        "inspection_mode",
+        "parser_version",
+        "evidence_status",
+        "test_result"
+    ]
+}

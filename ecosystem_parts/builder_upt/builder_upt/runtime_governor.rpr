@@ -1,0 +1,162 @@
+# Converted from Python: builder_upt/runtime_governor.py
+# Target language: Reaper (.rpr)
+
+# Resource-aware runtime policies for Builder-UPT.
+#
+# The module is intentionally side-effect free. It helps the planner/executor decide
+# when to throttle and whether a retry is safe; it does not launch commands or turn
+# the local build runner into a sandbox.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import math
+# py-import: from typing import Literal
+make POLL_INTERVAL_MS := 730
+make DEFAULT_RETRY_BASE_MS := 250
+make MAX_RETRY_DELAY_MS := 30000
+# class RuntimeSnapshot
+# py-ann: cpu_percent: float
+# py-ann: memory_percent: float
+# py-ann: io_wait_percent: float
+make queue_depth := 0
+make gpu_utilization_percent := nothing
+make gpu_memory_percent := nothing
+make gpu_vendor := nothing
+craft RuntimeSnapshot____post_init__(self) {
+    each _item in [["cpu_percent", self["cpu_percent"]], ["memory_percent", self["memory_percent"]], ["io_wait_percent", self["io_wait_percent"]]] {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](value)) or (not ((0.0 <= value) and (value <= 100.0)))) {
+            # py-stmt: raise ValueError(f'{label} must be a finite number in the range 0..100')
+        }
+    }
+    each _item in [["gpu_utilization_percent", self["gpu_utilization_percent"]], ["gpu_memory_percent", self["gpu_memory_percent"]]] {
+        if ((value != nothing) and (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](value)) or (not ((0.0 <= value) and (value <= 100.0))))) {
+            # py-stmt: raise ValueError(f'{label} must be None or a finite number in the range 0..100')
+        }
+    }
+    if (not (self["gpu_vendor"] in [nothing, "nvidia", "amd", "other"])) {
+        # py-stmt: raise ValueError('gpu_vendor must be nvidia, amd, other or None')
+    }
+    if (isinstance(self["queue_depth"], bool) or (not isinstance(self["queue_depth"], int)) or (self["queue_depth"] < 0)) {
+        # py-stmt: raise ValueError('queue_depth must be a non-negative integer')
+    }
+}
+
+craft heat_band(snapshot) {
+    # Return the hottest observed resource band.
+    make observed := [snapshot["cpu_percent"], snapshot["memory_percent"], snapshot["io_wait_percent"]]
+    if (snapshot["gpu_utilization_percent"] != nothing) {
+        make _ := observed["append"](snapshot["gpu_utilization_percent"])
+    }
+    if (snapshot["gpu_memory_percent"] != nothing) {
+        make _ := observed["append"](snapshot["gpu_memory_percent"])
+    }
+    make peak := max(observed)
+    if (peak >= 95.0) {
+        yield "critical"
+    }
+    if (peak >= 85.0) {
+        yield "hot"
+    }
+    if (peak >= 65.0) {
+        yield "warm"
+    }
+    yield "cool"
+}
+
+craft worker_budget(snapshot) {
+    # Calculate a deterministic worker ceiling; never returns less than one.
+    if (isinstance(cpu_count, bool) or (not isinstance(cpu_count, int)) or (cpu_count < 1)) {
+        # py-stmt: raise ValueError('cpu_count must be a positive integer')
+    }
+    if (isinstance(configured_limit, bool) or (not isinstance(configured_limit, int)) or (configured_limit < 1)) {
+        # py-stmt: raise ValueError('configured_limit must be a positive integer')
+    }
+    make ceiling := min(cpu_count, configured_limit)
+    make band := heat_band(snapshot)
+    if (band == "critical") {
+        yield 1
+    }
+    if (band == "hot") {
+        yield max(1, (ceiling // 2))
+    }
+    if (band == "warm") {
+        yield max(1, ((ceiling * 3) // 4))
+    }
+    yield ceiling
+}
+
+craft retry_delay_ms(attempt) {
+    # Capped exponential backoff. attempt=1 returns the base delay.
+    if (isinstance(attempt, bool) or (not isinstance(attempt, int)) or (attempt < 1)) {
+        # py-stmt: raise ValueError('attempt must be a positive integer')
+    }
+    if (isinstance(base_delay_ms, bool) or (not isinstance(base_delay_ms, int)) or isinstance(max_delay_ms, bool) or (not isinstance(max_delay_ms, int)) or (base_delay_ms < 0) or (max_delay_ms < 0)) {
+        # py-stmt: raise ValueError('retry delays must be non-negative integers')
+    }
+    vary delay := min(base_delay_ms, max_delay_ms)
+    each _ in range((attempt - 1)) {
+        if (delay >= max_delay_ms) {
+            break
+        }
+        change delay := min((delay * 2), max_delay_ms)
+    }
+    yield delay
+}
+
+craft retry_disposition() {
+    # Only retry operations explicitly declared idempotent.
+    #
+    #     An ambiguous side effect always requires reconciliation before retrying.
+    #     Build commands remain non-retryable unless their manifest explicitly opts in.
+    #
+    if ((not isinstance(operation, str)) or (not operation["strip"]())) {
+        # py-stmt: raise ValueError('operation is required')
+    }
+    if ((not isinstance(idempotent, bool)) or (not isinstance(transient_failure, bool)) or (not isinstance(ambiguous_side_effect, bool))) {
+        # py-stmt: raise ValueError('retry policy flags must be booleans')
+    }
+    if (isinstance(attempt, bool) or (not isinstance(attempt, int)) or isinstance(max_attempts, bool) or (not isinstance(max_attempts, int)) or (attempt < 1) or (max_attempts < 1) or (attempt > max_attempts)) {
+        # py-stmt: raise ValueError('attempt counters are outside the configured integer budget')
+    }
+    if ambiguous_side_effect {
+        yield "reconcile-first"
+    }
+    if ((not idempotent) or (not transient_failure) or (attempt >= max_attempts)) {
+        yield "stop"
+    }
+    yield "retry"
+}
+
+craft should_emit_snapshot(now_ms, last_emit_ms) {
+    # Throttle local telemetry to 730 ms; callers must use monotonic time.
+    if (isinstance(now_ms, bool) or (not isinstance(now_ms, int)) or (now_ms < 0)) {
+        # py-stmt: raise ValueError('now_ms must be a non-negative integer')
+    }
+    if ((last_emit_ms != nothing) and (isinstance(last_emit_ms, bool) or (not isinstance(last_emit_ms, int)) or (last_emit_ms < 0))) {
+        # py-stmt: raise ValueError('last_emit_ms must be a non-negative integer')
+    }
+    yield ((last_emit_ms == nothing) or ((now_ms - last_emit_ms) >= POLL_INTERVAL_MS))
+}
+
+craft _self_test() {
+    make cool := RuntimeSnapshot(20.0, 35.0, 10.0, 0)
+    make hot := RuntimeSnapshot(92.0, 70.0, 30.0, 4)
+    # py-stmt: assert heat_band(cool) == 'cool'
+    # py-stmt: assert heat_band(hot) == 'hot'
+    make accelerator_hot := RuntimeSnapshot(20.0, 35.0, 10.0, 96.0, 92.0, "amd")
+    # py-stmt: assert heat_band(accelerator_hot) == 'critical'
+    # py-stmt: assert worker_budget(accelerator_hot, cpu_count=16, configured_limit=8) == 1
+    # py-stmt: assert worker_budget(cool, cpu_count=8, configured_limit=6) == 6
+    # py-stmt: assert worker_budget(hot, cpu_count=8, configured_limit=6) == 3
+    # py-stmt: assert retry_delay_ms(5) == 4000
+    # py-stmt: assert retry_delay_ms(99) == MAX_RETRY_DELAY_MS
+    # py-stmt: assert retry_disposition(operation='cmake-build', idempotent=False, attempt=1, max_attempts=3, transient_failure=True) == 'stop'
+    # py-stmt: assert retry_disposition(operation='read-toolchain-version', idempotent=True, attempt=1, max_attempts=3, transient_failure=True) == 'retry'
+    # py-stmt: assert retry_disposition(operation='publish-artifact', idempotent=True, attempt=1, max_attempts=3, transient_failure=True, ambiguous_side_effect=True) == 'reconcile-first'
+    # py-stmt: assert should_emit_snapshot(730, 0)
+    # py-stmt: assert not should_emit_snapshot(729, 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := _self_test()
+    emit "BUILDER_UPT_RUNTIME_GOVERNOR:PASS"
+}

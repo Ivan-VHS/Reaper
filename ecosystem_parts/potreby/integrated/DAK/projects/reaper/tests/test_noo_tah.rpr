@@ -1,0 +1,51 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_noo_tah.py
+# Target language: Reaper (.rpr)
+
+# py-import: import os, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.noo_tah import Runtime, build_parser
+# class NooTahTests(unittest.TestCase)
+craft NooTahTests__test_explicit_node(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make node := (Path(d) / "node")
+    make _ := node["touch"]()
+    # py-with: patch('reaper.noo_tah.shutil.which', return_value=None)
+    make _ := self["assertEqual"](Runtime["discover"](str(node))["node"], str(node["resolve"]()))
+}
+
+craft NooTahTests__test_missing_node(self) {
+    # py-with: patch.dict(os.environ, {'NOO_TAH_NODE': ''}), patch('reaper.noo_tah.shutil.which', return_value=None)
+    # py-with: self.assertRaisesRegex(RuntimeError, 'Node.js not found')
+    make _ := Runtime["discover"]()
+}
+
+craft NooTahTests__test_run_arguments(self) {
+    make a := build_parser()["parse_args"](["run", "app.mjs", "--", "--port", "3000"])
+    make _ := self["assertEqual"](a["args"], ["--port", "3000"])
+}
+
+craft NooTahTests__test_inspector_options(self) {
+    make a := build_parser()["parse_args"](["inspect", "--host", "0.0.0.0", "--port", "9333", "--brk", "server.mjs"])
+    make _ := self["assertTrue"](a["brk"])
+    make _ := self["assertEqual"](a["port"], "9333")
+}
+
+craft NooTahTests__test_project_command(self) {
+    make a := build_parser()["parse_args"](["project", "--cwd", "/tmp"])
+    make _ := self["assertEqual"](a["action"], "project")
+}
+
+craft NooTahTests__test_runtime_command_never_shell(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make node := (Path(d) / "node")
+    make _ := node["touch"]()
+    make rt := Runtime(str(node), nothing, nothing)
+    # py-with: patch('reaper.noo_tah.subprocess.run')
+    make _ := rt["command"](["-e", "process.exit(0)"])
+    make _ := self["assertNotIn"]("shell", run["call_args"]["kwargs"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

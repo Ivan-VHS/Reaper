@@ -1,0 +1,12 @@
+import "audio_view.rpr" as view
+import "audio_shell.rpr" as audio
+
+assert(view["view_model_valid"](), "VentuSample studio view tree must validate")
+assert(view["navigation_valid"](), "all audio pages must map to domain capabilities")
+assert(size(view["navigation_catalog"]()) == 12, "all twelve audio pages are present")
+assert(view["action_decision"]("render_queue", "enqueue", true, "audio_session", false) == "deny-confirmation", "render queue requires explicit confirmation")
+assert(view["action_decision"]("render_queue", "enqueue", true, "kernel", true) == "deny-scope", "audio workspace cannot request kernel scope")
+assert(view["callback_admission"]([false, false, false, false, 512, 5000]) == "admit-realtime-safe-callback", "view boundary retains real-time callback rules")
+assert(view["callback_admission"]([false, false, false, true, 512, 5000]) == "deny-ui-access-in-callback", "GUI access is forbidden from audio callback")
+assert(audio["audio_transport_decision"]("network.send", "audio_callback") == "deny-realtime-unsafe-operation", "network operations stay outside callbacks")
+emit "VENTUSAMPLE_AUDIO_VIEW:PASS"

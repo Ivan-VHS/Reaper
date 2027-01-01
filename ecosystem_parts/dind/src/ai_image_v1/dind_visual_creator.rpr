@@ -1,0 +1,209 @@
+# DIND Visual Creator v1 — structured art direction over local Reaper ImageForge.
+# Builds auditable generation plans. The host adapter remains responsible for inference.
+
+import "ai_image_v1/dind_imageforge.rpr" as imageforge
+
+export craft visual_creator_version() {
+    yield "1.0.0"
+}
+
+export craft validate_visual_brief(brief) {
+    when len(brief["model"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-001: a locally installed model id is required"]
+    }
+    when len(brief["subject"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-002: the visual subject is required"]
+    }
+    when len(brief["project_id"]) == 0 or len(brief["target_id"]) == 0 or len(brief["target_role"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-003: project, target and target role are required"]
+    }
+    when brief["task"] != "text2img" and brief["task"] != "img2img" and brief["task"] != "inpaint" and brief["task"] != "outpaint" and brief["task"] != "controlnet" and brief["task"] != "upscale" {
+        yield ["ERR", "DIND-VISUAL-004: unsupported ImageForge task"]
+    }
+    when brief["width"] < 64 or brief["width"] > 4096 or brief["height"] < 64 or brief["height"] > 4096 {
+        yield ["ERR", "DIND-VISUAL-005: dimensions must be within 64..4096"]
+    }
+    when brief["width"] % 8 != 0 or brief["height"] % 8 != 0 {
+        yield ["ERR", "DIND-VISUAL-006: dimensions must be divisible by 8"]
+    }
+    when brief["width"] * brief["height"] > 16000000 {
+        yield ["ERR", "DIND-VISUAL-007: single image exceeds 16 megapixels"]
+    }
+    when brief["width"] * brief["height"] * brief["num_images"] > 64000000 {
+        yield ["ERR", "DIND-VISUAL-008: aggregate batch exceeds 64 megapixels"]
+    }
+    when brief["steps"] < 1 or brief["steps"] > 150 {
+        yield ["ERR", "DIND-VISUAL-009: steps must be within 1..150"]
+    }
+    when brief["guidance_scale"] < 0 or brief["guidance_scale"] > 30 {
+        yield ["ERR", "DIND-VISUAL-010: guidance scale must be within 0..30"]
+    }
+    when brief["seed"] < -1 {
+        yield ["ERR", "DIND-VISUAL-011: seed must be -1 or non-negative"]
+    }
+    when brief["num_images"] < 1 or brief["num_images"] > 8 {
+        yield ["ERR", "DIND-VISUAL-012: batch size must be within 1..8"]
+    }
+    when brief["strength"] <= 0 or brief["strength"] > 1 {
+        yield ["ERR", "DIND-VISUAL-013: strength must be greater than 0 and at most 1"]
+    }
+    when brief["controlnet_scale"] < 0 or brief["controlnet_scale"] > 2 {
+        yield ["ERR", "DIND-VISUAL-014: ControlNet scale must be within 0..2"]
+    }
+    when (brief["task"] == "img2img" or brief["task"] == "inpaint" or brief["task"] == "outpaint" or brief["task"] == "upscale") and len(brief["image"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-015: selected task requires a local source image"]
+    }
+    when brief["task"] == "inpaint" and len(brief["mask"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-016: inpainting requires a mask"]
+    }
+    when brief["task"] == "controlnet" and len(brief["control_image"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-017: ControlNet requires a conditioning image"]
+    }
+    when len(brief["approval_id"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-018: generation requires a plan-bound approval reference"]
+    }
+    yield ["OK", {
+        "schema": "dind.visual_brief.v1",
+        "project_id": brief["project_id"],
+        "target_id": brief["target_id"],
+        "target_role": brief["target_role"],
+        "task": brief["task"],
+        "model": brief["model"],
+        "resolution": [brief["width"], brief["height"]],
+        "seed": brief["seed"],
+        "execution_status": "VALIDATED_NOT_SUBMITTED"
+    }]
+}
+
+export craft compose_visual_prompt(brief) {
+    make checked := validate_visual_brief(brief)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    vary prompt := brief["subject"]
+    each field in ["action", "environment", "composition", "camera", "lighting", "color", "medium", "style", "materials", "atmosphere", "quality"] {
+        when len(brief[field]) > 0 {
+            change prompt := prompt ++ ", " ++ brief[field]
+        }
+    }
+    each tag in brief["tags"] {
+        when len(tag) > 0 {
+            change prompt := prompt ++ ", " ++ tag
+        }
+    }
+    when len(brief["identity_lock"]) > 0 {
+        change prompt := prompt ++ ". Preserve canonical identity and approved design: " ++ brief["identity_lock"]
+    }
+    vary negative := brief["negative_prompt"]
+    each tag in brief["negative_tags"] {
+        when len(tag) > 0 {
+            when len(negative) == 0 {
+                change negative := tag
+            }
+            else {
+                change negative := negative ++ ", " ++ tag
+            }
+        }
+    }
+    yield ["OK", {
+        "prompt": prompt,
+        "negative_prompt": negative,
+        "schema": "dind.visual_prompt.v1",
+        "prompt_order": ["subject", "action", "environment", "composition", "camera", "lighting", "color", "medium", "style", "materials", "atmosphere", "quality", "tags", "identity_lock"]
+    }]
+}
+
+export craft build_visual_generation_job(brief) {
+    make composed := compose_visual_prompt(brief)
+    when composed[0] != "OK" {
+        yield composed
+    }
+    make request := {
+        "model": brief["model"],
+        "task": brief["task"],
+        "prompt": composed[1]["prompt"],
+        "negative_prompt": composed[1]["negative_prompt"],
+        "width": brief["width"],
+        "height": brief["height"],
+        "steps": brief["steps"],
+        "guidance_scale": brief["guidance_scale"],
+        "seed": brief["seed"],
+        "image": brief["image"],
+        "mask": brief["mask"],
+        "control_image": brief["control_image"],
+        "strength": brief["strength"],
+        "scheduler": brief["scheduler"],
+        "lora": brief["lora"],
+        "controlnet_scale": brief["controlnet_scale"],
+        "num_images": brief["num_images"]
+    }
+    make compiled := imageforge["compile_imageforge_job"](
+        brief["project_id"], brief["target_id"], brief["target_role"],
+        request, brief["approval_id"]
+    )
+    when compiled[0] != "PLAN_READY" {
+        yield compiled
+    }
+    yield ["PLAN_READY", {
+        "schema": "dind.visual_generation_plan.v1",
+        "creative_brief": {
+            "project_id": brief["project_id"],
+            "target_id": brief["target_id"],
+            "target_role": brief["target_role"],
+            "visual_prompt": composed[1],
+            "conditioning_mode": brief["conditioning_mode"],
+            "style_tags": brief["tags"],
+            "negative_tags": brief["negative_tags"],
+            "identity_lock": brief["identity_lock"]
+        },
+        "job": compiled[1]["job"],
+        "provenance_contract": compiled[1]["provenance_contract"],
+        "asset_status": "GENERATED_CANDIDATE_REVIEW_REQUIRED",
+        "review_contract": {
+            "required": true,
+            "checks": ["composition", "style_match", "face_identity", "anatomy", "hands_and_fingers", "lighting", "material_response", "artifacts", "watermark_and_text", "source_reference_match"],
+            "approved_reference_is_immutable": true,
+            "auto_approve": false
+        },
+        "execution_status": "HOST_ACTION_REQUIRED"
+    }]
+}
+
+export craft build_visual_asset_review(asset, expected) {
+    when len(asset["generation_id"]) == 0 or len(asset["image_path"]) == 0 {
+        yield ["ERR", "DIND-VISUAL-019: generation id and image path are required"]
+    }
+    when len(asset["model"]) == 0 or asset["seed"] < -1 {
+        yield ["ERR", "DIND-VISUAL-020: model provenance and valid seed are required"]
+    }
+    yield ["REVIEW_REQUIRED", {
+        "schema": "dind.visual_asset_review.v1",
+        "asset_id": asset["generation_id"],
+        "image_path": asset["image_path"],
+        "metadata_path": asset["metadata_path"],
+        "model": asset["model"],
+        "seed": asset["seed"],
+        "expected_style": expected["style"],
+        "expected_identity": expected["identity_lock"],
+        "checks": ["visual_brief_match", "style_match", "identity", "anatomy", "composition", "lighting", "materials", "artifact_scan"],
+        "approval_status": "HUMAN_ART_REVIEW_REQUIRED",
+        "publish_allowed": false
+    }]
+}
+
+export craft visual_creator_capabilities() {
+    yield [
+        "structured_visual_briefs",
+        "prompt_composition",
+        "negative_prompt_composition",
+        "composition_camera_lighting_color_art_direction",
+        "traditional_and_digital_media_tags",
+        "character_and_environment_concept_art",
+        "local_imageforge_text_to_image",
+        "image_to_image_and_masked_editing",
+        "controlnet_sketch_conditioning",
+        "seed_and_model_provenance",
+        "approval_bound_host_jobs",
+        "human_art_review_before_publish"
+    ]
+}

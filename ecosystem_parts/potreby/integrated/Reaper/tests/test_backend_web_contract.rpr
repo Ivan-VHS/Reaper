@@ -1,0 +1,20 @@
+# Converted from Python: integrated/Reaper/tests/test_backend_web_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+# class BackendWebContractTests(unittest.TestCase)
+craft BackendWebContractTests__test_reaper_native_route_and_feature_registry(self) {
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make source := ((root / "backend") / "web.v1.rpr")["read_text"]("utf-8")
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"](source, "backend/web.v1.rpr", "treewalk")
+    make _ := self["assertIn"]("REAPER_WEB_BACKEND_V1:PASS", output)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

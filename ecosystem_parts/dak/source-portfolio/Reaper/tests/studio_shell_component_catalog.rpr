@@ -1,0 +1,17 @@
+# Reaper-native checks for the Studio shell component catalog.
+import "../studio/shell_component_catalog.rpr" as shell
+
+make groups := shell["component_catalog"]()
+make profile := shell["studio_profile"]()
+
+assert(size(groups) == 8, "all eight shared component groups are registered")
+assert(shell["profile_valid"](profile), "Studio profile obeys the shared UI contract")
+assert(profile["theme"]["token_set"] == "ivhs-triad-22", "Studio uses the shared visual token set")
+assert(profile["layout_contract"]["split_planner"] == "reaper_ui_split_plan", "panel geometry is owned by the native extent library")
+assert(shell["action_decision"]("workspace.open_local", true, false) == "dispatch-studio-host-service", "local workspace navigation is delegated to the host")
+assert(shell["action_decision"]("compiler.build", true, false) == "deny-confirmation", "build requires explicit user intent")
+assert(shell["action_decision"]("compiler.build", true, true) == "dispatch-studio-host-service", "confirmed build reaches the Studio host service")
+assert(shell["action_decision"]("driver.write", true, true) == "deny-not-exposed", "Studio cannot mutate devices")
+assert(shell["action_decision"]("remote.run", true, true) == "deny-not-exposed", "remote execution is not exposed")
+assert(shell["action_decision"]("plugin.inspect", false, false) == "deny-capability", "plugin inspection requires an explicit capability")
+emit "REAPER_STUDIO_SHELL_COMPONENT_CATALOG:PASS"

@@ -1,0 +1,385 @@
+# ClipVault kernel policy for Reaper-native DAK integration.
+# All return values are admission plans. A trusted kernel/storage adapter must
+# perform the authorized effect and provide a durable commit receipt.
+
+export craft clipvault_limits() {
+    yield [512, 16384, 8388608, 4096, 128, 1048576]
+}
+
+export craft clipvault_entry_valid(entry) {
+    when size(entry) != 11 { yield false }
+    when size(entry[0]) == 0 or size(entry[1]) == 0 { yield false }
+    when entry[2] < 1 or size(entry[3]) == 0 or size(entry[4]) == 0 { yield false }
+    when entry[5] < 1 or entry[5] > 16384 or size(entry[6]) == 0 { yield false }
+    when entry[7] != true and entry[7] != false { yield false }
+    when entry[8] < 1 or entry[9] < entry[8] { yield false }
+    when entry[10] != "active" and entry[10] != "tombstone" { yield false }
+    yield true
+}
+
+export craft clipvault_entries_bytes(entries) {
+    when size(entries) > 512 { yield -1 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(entries) {
+        make entry := entries[index]
+        when not clipvault_entry_valid(entry) { yield -1 }
+        when entry[10] == "active" {
+            when entry[5] > 8388608 - total { yield -1 }
+            change total := total + entry[5]
+        }
+        change index := index + 1
+    }
+    yield total
+}
+
+export craft clipvault_entries_valid(entries) {
+    when size(entries) > 512 { yield false }
+    when clipvault_entries_bytes(entries) < 0 { yield false }
+    vary index := 0
+    loop while index < size(entries) {
+        vary previous := 0
+        loop while previous < index {
+            when entries[previous][0] == entries[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft clipvault_find(entries, clip_id) {
+    vary index := 0
+    loop while index < size(entries) {
+        when entries[index][0] == clip_id and entries[index][10] == "active" {
+            yield ["OK", index, entries[index]]
+        }
+        change index := index + 1
+    }
+    yield ["NOT_FOUND"]
+}
+
+export craft clipvault_find_any(entries, clip_id) {
+    vary index := 0
+    loop while index < size(entries) {
+        when entries[index][0] == clip_id {
+            yield ["OK", index, entries[index]]
+        }
+        change index := index + 1
+    }
+    yield ["NOT_FOUND"]
+}
+
+export craft clipvault_oldest_unpinned(entries) {
+    vary selected := -1
+    vary oldest_sequence := 9223372036854775807
+    vary index := 0
+    loop while index < size(entries) {
+        make entry := entries[index]
+        when entry[10] == "active" and not entry[7] and entry[8] < oldest_sequence {
+            change selected := index
+            change oldest_sequence := entry[8]
+        }
+        change index := index + 1
+    }
+    yield selected
+}
+
+export craft clipvault_remove_at(entries, remove_index) {
+    vary result := []
+    vary index := 0
+    loop while index < size(entries) {
+        when index != remove_index {
+            change result := push(result, entries[index])
+        }
+        change index := index + 1
+    }
+    yield result
+}
+
+export craft clipvault_eviction_plan(entries, candidate) {
+    when not clipvault_entries_valid(entries) or not clipvault_entry_valid(candidate) {
+        yield ["DENY", "invalid-store-or-entry", []]
+    }
+    when candidate[10] != "active" { yield ["DENY", "new-entry-must-be-active", []] }
+    when clipvault_find_any(entries, candidate[0])[0] == "OK" {
+        yield ["DENY", "duplicate-clip-id", []]
+    }
+    when candidate[5] > 8388608 { yield ["DENY", "single-entry-over-store-budget", []] }
+
+    vary survivors := entries
+    vary victims := []
+    vary current_bytes := clipvault_entries_bytes(survivors)
+    loop while size(survivors) >= 512 or candidate[5] > 8388608 - current_bytes {
+        make victim_index := clipvault_oldest_unpinned(survivors)
+        when victim_index < 0 {
+            yield ["BACKPRESSURE", "all-retained-entries-pinned-or-protected", victims]
+        }
+        change victims := push(victims, survivors[victim_index][0])
+        change survivors := clipvault_remove_at(survivors, victim_index)
+        change current_bytes := clipvault_entries_bytes(survivors)
+    }
+    yield ["ADMIT_AFTER_DURABLE_COMMIT", victims, survivors]
+}
+
+export craft clipvault_capability_granted(context, requested) {
+    when size(context) != 5 or size(requested) == 0 { yield false }
+    when context[0] <= 0 or context[1] <= 0 or size(context[2]) == 0 { yield false }
+    vary index := 0
+    loop while index < size(context[3]) {
+        when context[3][index] == requested { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+export craft clipvault_owner_or_admin(entry, context) {
+    when not clipvault_entry_valid(entry) or size(context) != 5 { yield false }
+    when context[2] == entry[1] { yield true }
+    yield clipvault_capability_granted(context, "clipvault.admin")
+}
+
+export craft clipvault_read_decision(entries, clip_id, context) {
+    when not clipvault_entries_valid(entries) { yield ["DENY", "store-invariant"] }
+    when not clipvault_capability_granted(context, "clipvault.read") {
+        yield ["DENY", "missing-clipvault.read"]
+    }
+    make found := clipvault_find(entries, clip_id)
+    when found[0] != "OK" { yield ["NOT_FOUND"] }
+    when not clipvault_owner_or_admin(found[2], context) {
+        yield ["DENY", "profile-boundary"]
+    }
+    yield ["ADMIT_POLICY_ONLY", found[2]]
+}
+
+export craft clipvault_add_decision(entries, candidate, context) {
+    when not clipvault_capability_granted(context, "clipvault.write") {
+        yield ["DENY", "missing-clipvault.write"]
+    }
+    when not clipvault_entry_valid(candidate) or candidate[1] != context[2] {
+        yield ["DENY", "entry-owner-must-match-kernel-profile"]
+    }
+    yield clipvault_eviction_plan(entries, candidate)
+}
+
+export craft clipvault_update_decision(entries, clip_id, expected_revision, replacement, context) {
+    when not clipvault_capability_granted(context, "clipvault.write") {
+        yield ["DENY", "missing-clipvault.write"]
+    }
+    make found := clipvault_find(entries, clip_id)
+    when found[0] != "OK" { yield ["NOT_FOUND"] }
+    make previous := found[2]
+    when not clipvault_owner_or_admin(previous, context) {
+        yield ["DENY", "profile-boundary"]
+    }
+    when previous[2] != expected_revision {
+        yield ["CONFLICT", previous[2], "revision-mismatch"]
+    }
+    when previous[2] >= 2147483647 { yield ["DENY", "revision-exhausted"] }
+    when not clipvault_entry_valid(replacement) or replacement[0] != previous[0] {
+        yield ["DENY", "replacement-identity-invalid"]
+    }
+    when replacement[1] != previous[1] or replacement[2] != previous[2] + 1 {
+        yield ["DENY", "owner-or-generation-change"]
+    }
+    when replacement[8] != previous[8] or replacement[9] <= previous[9] {
+        yield ["DENY", "creation-sequence-or-update-sequence-invalid"]
+    }
+    when replacement[7] != previous[7] or replacement[10] != previous[10] {
+        yield ["DENY", "use-dedicated-pin-or-delete-operation"]
+    }
+    yield ["ADMIT_AFTER_DURABLE_COMMIT", previous, replacement]
+}
+
+export craft clipvault_pin_decision(entries, clip_id, expected_revision, pin_value, context) {
+    when not clipvault_capability_granted(context, "clipvault.pin") {
+        yield ["DENY", "missing-clipvault.pin"]
+    }
+    when pin_value != true and pin_value != false { yield ["DENY", "pin-value-invalid"] }
+    make found := clipvault_find(entries, clip_id)
+    when found[0] != "OK" { yield ["NOT_FOUND"] }
+    make previous := found[2]
+    when not clipvault_owner_or_admin(previous, context) { yield ["DENY", "profile-boundary"] }
+    when previous[2] != expected_revision { yield ["CONFLICT", previous[2]] }
+    when previous[2] >= 2147483647 { yield ["DENY", "revision-exhausted"] }
+    make replacement := [
+        previous[0], previous[1], previous[2] + 1, previous[3],
+        previous[4], previous[5], previous[6], pin_value,
+        previous[8], previous[9] + 1, previous[10]
+    ]
+    yield ["ADMIT_AFTER_DURABLE_COMMIT", replacement]
+}
+
+export craft clipvault_delete_decision(entries, clip_id, expected_revision, context) {
+    when not clipvault_capability_granted(context, "clipvault.delete") {
+        yield ["DENY", "missing-clipvault.delete"]
+    }
+    make found := clipvault_find(entries, clip_id)
+    when found[0] != "OK" { yield ["NOT_FOUND"] }
+    make previous := found[2]
+    when not clipvault_owner_or_admin(previous, context) { yield ["DENY", "profile-boundary"] }
+    when previous[2] != expected_revision { yield ["CONFLICT", previous[2]] }
+    when previous[2] >= 2147483647 { yield ["DENY", "revision-exhausted"] }
+    make tombstone := [
+        previous[0], previous[1], previous[2] + 1, previous[3],
+        previous[4], previous[5], previous[6], false,
+        previous[8], previous[9] + 1, "tombstone"
+    ]
+    yield ["ADMIT_AFTER_DURABLE_COMMIT", tombstone]
+}
+
+export craft clipvault_commit_receipt_valid(receipt, expected_id, expected_revision, expected_operation, expected_digest) {
+    when size(receipt) != 9 { yield false }
+    when receipt[0] <= 0 or size(receipt[1]) == 0 { yield false }
+    when receipt[2] != expected_id or receipt[3] != expected_revision { yield false }
+    when receipt[4] != expected_operation or receipt[5] != expected_digest { yield false }
+    when receipt[6] != "commit-flushed" or not receipt[7] { yield false }
+    yield receipt[8] > 0
+}
+
+export craft clipvault_apply_add(entries, candidate, plan, receipt) {
+    when size(plan) != 3 or plan[0] != "ADMIT_AFTER_DURABLE_COMMIT" {
+        yield ["DENY", "missing-admission-plan"]
+    }
+    when not clipvault_commit_receipt_valid(
+        receipt, candidate[0], candidate[2], "add", candidate[6]
+    ) {
+        yield ["DENY", "durable-commit-receipt-required"]
+    }
+    vary result := plan[2]
+    change result := push(result, candidate)
+    when not clipvault_entries_valid(result) { yield ["DENY", "post-commit-store-invariant"] }
+    yield ["COMMITTED", result]
+}
+
+export craft clipvault_apply_mutation(entries, clip_id, replacement, operation, receipt) {
+    when not clipvault_entries_valid(entries) or not clipvault_entry_valid(replacement) {
+        yield ["DENY", "invalid-store-or-replacement"]
+    }
+    make found := clipvault_find_any(entries, clip_id)
+    when found[0] != "OK" { yield ["NOT_FOUND"] }
+    make previous := found[2]
+    when replacement[0] != previous[0] or replacement[1] != previous[1] {
+        yield ["DENY", "identity-or-profile-change"]
+    }
+    when replacement[2] != previous[2] + 1 or replacement[8] != previous[8] or replacement[9] <= previous[9] {
+        yield ["DENY", "revision-sequence-invalid"]
+    }
+    when operation != "update" and operation != "pin" and operation != "unpin" and operation != "delete" {
+        yield ["DENY", "unknown-mutation-operation"]
+    }
+    when operation == "update" and (previous[10] != "active" or replacement[10] != "active" or replacement[7] != previous[7]) {
+        yield ["DENY", "update-may-not-change-lifecycle-or-pin"]
+    }
+    when operation == "pin" and (previous[10] != "active" or not replacement[7]) {
+        yield ["DENY", "pin-transition-invalid"]
+    }
+    when operation == "unpin" and (previous[10] != "active" or replacement[7]) {
+        yield ["DENY", "unpin-transition-invalid"]
+    }
+    when operation == "delete" and (previous[10] != "active" or replacement[10] != "tombstone" or replacement[7]) {
+        yield ["DENY", "delete-must-create-unpinned-tombstone"]
+    }
+    when not clipvault_commit_receipt_valid(
+        receipt, replacement[0], replacement[2], operation, replacement[6]
+    ) {
+        yield ["DENY", "durable-commit-receipt-required"]
+    }
+    vary result := []
+    vary index := 0
+    loop while index < size(entries) {
+        when index == found[1] {
+            change result := push(result, replacement)
+        } otherwise {
+            change result := push(result, entries[index])
+        }
+        change index := index + 1
+    }
+    when not clipvault_entries_valid(result) { yield ["DENY", "post-commit-store-invariant"] }
+    yield ["COMMITTED", result]
+}
+
+export craft clipvault_tombstone_reclaimable(entry, checkpoint_watermark, oldest_reader_sequence) {
+    when not clipvault_entry_valid(entry) or entry[10] != "tombstone" { yield false }
+    when checkpoint_watermark < 0 or oldest_reader_sequence <= 0 { yield false }
+    yield entry[9] <= checkpoint_watermark and entry[9] < oldest_reader_sequence
+}
+
+export craft clipvault_gc_decision(entries, checkpoint_watermark, oldest_reader_sequence, compaction_committed) {
+    when not clipvault_entries_valid(entries) { yield ["DENY", "store-invariant"] }
+    when not compaction_committed { yield ["DEFER", "checkpoint-not-durable"] }
+    vary reclaim := []
+    vary index := 0
+    loop while index < size(entries) {
+        when clipvault_tombstone_reclaimable(entries[index], checkpoint_watermark, oldest_reader_sequence) {
+            change reclaim := push(reclaim, entries[index][0])
+        }
+        change index := index + 1
+    }
+    yield ["RECLAIM_ONLY_AFTER_DURABLE_CHECKPOINT", reclaim]
+}
+
+export craft clipvault_id_in(ids, clip_id) {
+    vary index := 0
+    loop while index < size(ids) {
+        when ids[index] == clip_id { yield true }
+        change index := index + 1
+    }
+    yield false
+}
+
+export craft clipvault_apply_gc(entries, reclaim_ids, checkpoint_committed,
+                                checkpoint_watermark, oldest_reader_sequence) {
+    when not clipvault_entries_valid(entries) or size(reclaim_ids) > 512 {
+        yield ["DENY", "invalid-gc-input"]
+    }
+    when not checkpoint_committed { yield ["DEFER", "checkpoint-not-durable"] }
+    vary index := 0
+    loop while index < size(reclaim_ids) {
+        make found := clipvault_find_any(entries, reclaim_ids[index])
+        when found[0] != "OK" or not clipvault_tombstone_reclaimable(
+            found[2], checkpoint_watermark, oldest_reader_sequence
+        ) {
+            yield ["DENY", "requested-entry-not-safely-reclaimable", reclaim_ids[index]]
+        }
+        change index := index + 1
+    }
+    vary result := []
+    vary entry_index := 0
+    loop while entry_index < size(entries) {
+        when not clipvault_id_in(reclaim_ids, entries[entry_index][0]) {
+            change result := push(result, entries[entry_index])
+        }
+        change entry_index := entry_index + 1
+    }
+    when not clipvault_entries_valid(result) { yield ["DENY", "post-gc-store-invariant"] }
+    yield ["RECLAIMED_AFTER_CHECKPOINT", result]
+}
+
+export craft clipvault_recovery_visibility(entry, receipt) {
+    when not clipvault_entry_valid(entry) { yield "QUARANTINE_INVALID_ENTRY" }
+    when size(receipt) != 9 or receipt[2] != entry[0] or receipt[3] != entry[2] or
+         receipt[5] != entry[6] or receipt[6] != "commit-flushed" or not receipt[7] {
+        yield "HIDE_UNTIL_COMMIT_VERIFIED"
+    }
+    when receipt[4] != "add" and receipt[4] != "update" and receipt[4] != "pin" and
+         receipt[4] != "unpin" and receipt[4] != "delete" {
+        yield "QUARANTINE_UNKNOWN_COMMIT_OPERATION"
+    }
+    when entry[10] == "tombstone" { yield "HIDE_DURABLE_TOMBSTONE" }
+    yield "VISIBLE_AFTER_RECOVERY"
+}
+
+export craft clipvault_load_shed_action(queue_depth, queue_limit, memory_bytes, memory_limit, storage_healthy) {
+    when queue_limit <= 0 or memory_limit <= 0 or queue_depth < 0 or memory_bytes < 0 {
+        yield "FAULT_INVALID_METRICS"
+    }
+    when not storage_healthy { yield "READ_ONLY_DEGRADED" }
+    when queue_depth >= queue_limit or memory_bytes >= memory_limit {
+        yield "BACKPRESSURE_REJECT_NEW_WRITES"
+    }
+    when queue_depth * 4 >= queue_limit * 3 or memory_bytes * 4 >= memory_limit * 3 {
+        yield "SHED_NONCRITICAL_SEARCH_AND_PREVIEW"
+    }
+    yield "NORMAL"
+}

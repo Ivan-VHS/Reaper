@@ -1,0 +1,28 @@
+oplague 2;
+
+application "hello-api" {
+    server {
+        // Loopback-only test API. This example contains no browser client,
+        // static files, HTML, CSS or JavaScript.
+        bind "127.0.0.1";
+        port 8080;
+        max_request_bytes 1048576;
+        public false;
+    }
+
+    route GET "/" {
+        json "{\"service\":\"OPL\",\"profile\":\"headless-api\",\"health\":\"/api/health\"}" status 200;
+    }
+
+    route GET "/api/health" {
+        json "{\"ok\":true,\"language\":\"OPL\",\"runtime\":\"api-preview\"}" status 200;
+    }
+
+    route GET "/api/hello/:name" {
+        json "{\"hello\":\"{{param.name}}\",\"source\":\"{{query.from}}\"}" status 200;
+    }
+
+    route POST "/api/echo" {
+        echo json status 200;
+    }
+}

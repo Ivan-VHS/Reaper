@@ -1,0 +1,69 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-host-bridge.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: createNativeHostBridge,
+  # mjs: normalizeHostEndpoint
+# mjs: } from "../mora/host-bridge.js";
+
+make token := "a".repeat(43)
+
+craft response(payload, status) {
+  yield {
+    # mjs: ok: status >= 200 && status < 300,
+    # mjs: status,
+    # mjs: async json() { return payload; }
+  }
+}
+
+# mjs: test("native host URL is restricted to loopback HTTP endpoints", () => {
+  # mjs: assert.equal(normalizeHostEndpoint(), "http://127.0.0.1:8765");
+  # mjs: assert.equal(normalizeHostEndpoint("http://localhost:8765"), "http://localhost:8765");
+  # mjs: assert.throws(() => normalizeHostEndpoint("https://127.0.0.1:8765"), /loopback/);
+  # mjs: assert.throws(() => normalizeHostEndpoint("http://example.com:8765"), /loopback/);
+  # mjs: assert.throws(() => normalizeHostEndpoint("http://127.0.0.1:8765/path"), /loopback/);
+# mjs: });
+
+# mjs: test("bridge authenticates health and JSON-RPC requests without shell payloads", async () => {
+  make calls := []
+  make store := new Map()
+  make fetcher := async (url, options) => {
+    # mjs: calls.push({ url, options });
+    # mjs: if (url.endsWith("/health")) {
+      yield response({ service: "duckos-native-host", status: "ready" })
+    }
+    yield response({
+      # mjs: jsonrpc: "2.0",
+      # mjs: id: 1,
+      # mjs: result: { host: "Linux", display_backend: "x11", native_x11_compositor_installed: true }
+    # mjs: });
+  }
+  make bridge := createNativeHostBridge({
+    # mjs: fetcher,
+    # mjs: storage: {
+      # mjs: getItem: key => store.get(key) || null,
+      # mjs: setItem: (key, value) => store.set(key, value),
+      # mjs: removeItem: key => store.delete(key)
+    }
+  # mjs: });
+  make host := await bridge.connect(token)
+  # mjs: assert.equal(host.host, "Linux");
+  # mjs: assert.equal(bridge.isConnected(), true);
+  # mjs: assert.equal(store.size, 1);
+  # mjs: assert.equal(calls[0].options.credentials, "omit");
+  # mjs: assert.equal(calls[1].options.headers.Authorization, "Bearer " + token);
+  make request := JSON.parse(calls[1].options.body)
+  # mjs: assert.deepEqual(request, { id: 1, method: "host.status", params: {} });
+  # mjs: assert.equal("command" in request, false);
+  # mjs: bridge.disconnect();
+  # mjs: assert.equal(bridge.isConnected(), false);
+  # mjs: assert.equal(store.size, 0);
+# mjs: });
+
+# mjs: test("bridge rejects malformed tokens and non-loopback endpoints before a request", async () => {
+  # mjs: assert.throws(() => createNativeHostBridge({ endpoint: "http://duckos.example" }), /loopback/);
+  make bridge := createNativeHostBridge({ fetcher: async () => { throw new Error("must not run"); } })
+  # mjs: await assert.rejects(() => bridge.connect("too-short"), /формат/);
+# mjs: });

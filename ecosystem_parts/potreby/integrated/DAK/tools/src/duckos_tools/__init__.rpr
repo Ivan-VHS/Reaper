@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/tools/src/duckos_tools/__init__.py
+# Target language: Reaper (.rpr)
+
+# Legacy import compatibility. New applications should import dak_tools.
+# py-import: from pathlib import Path
+# py-import: from dak_tools import __version__
+make __path__ := [str((Path(__file__)["resolve"]()["parent"]["parent"] / "dak_tools"))]

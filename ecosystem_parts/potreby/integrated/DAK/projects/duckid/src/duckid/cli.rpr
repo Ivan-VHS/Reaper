@@ -1,0 +1,340 @@
+# Converted from Python: integrated/DAK/projects/duckid/src/duckid/cli.py
+# Target language: Reaper (.rpr)
+
+# DuckID command-line control plane.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import getpass
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: import webbrowser
+# py-import: from pathlib import Path
+# py-import: from typing import Sequence
+# py-import: from duckid.errors import DuckIDError, ProviderError
+# py-import: from duckid.bootstrap import run_github_app_bootstrap
+# py-import: from duckid.github import begin_device_authorization, fetch_user, wait_for_device_token
+# py-import: from duckid.github_app import fetch_installation
+# py-import: from duckid.identity_store import IdentityStore
+# py-import: from duckid.oidc_client import LocalOIDCClient
+# py-import: from duckid.oidc_external import ExternalOIDCProvider
+# py-import: from duckid.oidc_server import DuckIDOIDCServer
+# py-import: from duckid.provider_catalog import ProviderCatalog
+# py-import: from duckid.sdk import get_access_token
+# py-import: from duckid.vault import CredentialVault
+craft _vault() {
+    make vault := CredentialVault()
+    make _ := vault["check_available"]()
+    yield vault
+}
+
+craft _configure_github_app(args) {
+    # py-try
+    make private_key := Path(args["private_key_file"])["expanduser"]()["read_text"]("utf-8")
+    # py-except OSError
+    # py-stmt: raise ProviderError('Could not read the GitHub App private key file.') from exc
+    if ((not args["app_id"]["isdigit"]()) or (not args["installation_id"]["isdigit"]())) {
+        # py-stmt: raise ProviderError('App ID and installation ID must be numeric.')
+    }
+    if ((not ("-----BEGIN" in private_key)) or (not ("PRIVATE KEY-----" in private_key))) {
+        # py-stmt: raise ProviderError('The selected file does not look like a PEM private key.')
+    }
+    make vault := _vault()
+    make _ := vault["put"]("github-app", {"app_id": args["app_id"], "installation_id": args["installation_id"], "private_key": private_key})
+    make _ := vault["delete"]("github-installation")
+    emit "GitHub App configured in the OS credential manager."
+    yield 0
+}
+
+craft _login_github() {
+    make client_id := os["environ"]["get"]("DUCKID_GITHUB_CLIENT_ID", "")["strip"]()
+    if (not client_id) {
+        # py-stmt: raise ProviderError('Set DUCKID_GITHUB_CLIENT_ID to your GitHub OAuth App Client ID.')
+    }
+    make scopes := os["environ"]["get"]("DUCKID_GITHUB_SCOPES", "read:user public_repo")
+    make authorization := begin_device_authorization(client_id, scopes)
+    emit text("Approve DuckID at:") ++ " " ++ text(authorization["verification_uri"])
+    emit text("Device code:") ++ " " ++ text(authorization["user_code"])
+    # py-try
+    make _ := webbrowser["open"](authorization["verification_uri"])
+    # py-except Exception
+    # pass
+    make token_payload := wait_for_device_token(client_id, authorization)
+    make expires_at := pick(token_payload["get"]("expires_in"), (time["time"]() + int(token_payload["expires_in"])), nothing)
+    make _ := _vault()["put"]("github", {"access_token": token_payload["access_token"], "refresh_token": token_payload["get"]("refresh_token"), "expires_at": expires_at, "refresh_token_expires_in": token_payload["get"]("refresh_token_expires_in"), "token_type": token_payload["get"]("token_type", "bearer"), "scope": token_payload["get"]("scope", scopes)})
+    emit "GitHub user identity connected."
+    yield 0
+}
+
+craft _initialize_identity(args) {
+    make profile := IdentityStore(_vault())["initialize"](args["name"])
+    emit "DuckID local identity initialized: " ++ text(profile["display_name"]) ++ " (" ++ text(profile["sub"]) ++ ")"
+    emit "This identity is stored in the OS credential manager and does not depend on a cloud provider."
+    yield 0
+}
+
+craft _register_app(args) {
+    make record := IdentityStore(_vault())["register_client"](args["name"], args["redirect_uri"], args["scope"])
+    emit json["dumps"]({"client_id": record["client_id"], "client_name": record["client_name"], "redirect_uri": record["redirect_uri"], "scope": record["scope"]}, 2)
+    emit "The client ID is public configuration. The app must use Authorization Code + PKCE S256."
+    yield 0
+}
+
+craft _list_apps() {
+    emit json["dumps"](IdentityStore(_vault())["list_clients"](), false, 2)
+    yield 0
+}
+
+craft _revoke_app(client_id) {
+    make changed := IdentityStore(_vault())["revoke_client"](client_id)
+    emit pick(changed, "Application revoked; local refresh grants removed.", "Application was not active.")
+    yield 0
+}
+
+craft _login_app(client_id) {
+    make store := IdentityStore(_vault())
+    make client := store["get_client"](client_id)
+    if (client == nothing) {
+        # py-stmt: raise DuckIDError('Unknown or revoked local application.')
+    }
+    make token := LocalOIDCClient(client_id, client["redirect_uri"], store)["get_access_token"]()
+    emit "Local DuckID sign-in completed. Token stored in the OS credential manager."
+    # py-stmt: del token
+    yield 0
+}
+
+craft _configure_provider(args) {
+    make secret := getpass["getpass"]("OIDC client secret (leave blank for a public PKCE client): ")
+    make record := ProviderCatalog(_vault())["configure"](args["name"], args["issuer"], args["client_id"], args["redirect_uri"], args["scope"], (secret or nothing))
+    emit json["dumps"](record, false, 2)
+    emit "Provider configuration saved. Run 'duckid login " ++ text(args["name"]) ++ "' to connect."
+    yield 0
+}
+
+craft _provider_list() {
+    emit json["dumps"](ProviderCatalog(_vault())["list"](), false, 2)
+    yield 0
+}
+
+craft _provider_remove(name) {
+    make catalog := ProviderCatalog(_vault())
+    # py-try
+    make _ := ExternalOIDCProvider(name, catalog)["logout"]()
+    # py-except DuckIDError
+    # pass
+    make removed := catalog["revoke"](name)
+    emit pick(removed, "Provider disabled and local tokens removed.", "Provider was not configured.")
+    yield 0
+}
+
+craft _status() {
+    make vault := _vault()
+    make store := IdentityStore(vault)
+    make status := store["status"]()
+    make github_app := vault["get"]("github-app")
+    make github_user := vault["get"]("github")
+    # py-assign: status['github'] = 'app-installed' if github_app and github_app.get('installation_id') else 'app-created-install-pending' if github_app else 'user-oauth' if github_user else 'not-connected'
+    vary _tmp_assign := pick((github_app and github_app["get"]("installation_id")), "app-installed", pick(github_app, "app-created-install-pending", pick(github_user, "user-oauth", "not-connected")))
+    # py-assign: status['external_oidc_providers'] = [item['name'] for item in ProviderCatalog(vault).list()]
+    change _tmp_assign := "[item['name'] for item in ProviderCatalog(vault).list()]"
+    # py-assign: status['issuer'] = 'http://127.0.0.1:8768' if status['identity_initialized'] else None
+    change _tmp_assign := pick(status["identity_initialized"], "http://127.0.0.1:8768", nothing)
+    emit json["dumps"](status, false, 2)
+    yield 0
+}
+
+craft _whoami(provider) {
+    if (provider == "local") {
+        vary profile := IdentityStore(_vault())["profile"]()
+        emit text(profile["display_name"]) ++ " (" ++ text(profile["sub"]) ++ ")"
+        yield 0
+    }
+    if (provider == "github") {
+        make vault := _vault()
+        make app_config := vault["get"]("github-app")
+        if (app_config != nothing) {
+            make installation_id := app_config["get"]("installation_id")
+            if ((not isinstance(installation_id, str)) or (not installation_id["isdigit"]())) {
+                # py-stmt: raise ProviderError('GitHub App is not installed yet. Finish the App installation flow first.')
+            }
+            make installation := fetch_installation(str(app_config["app_id"]), installation_id, str(app_config["private_key"]))
+            make account := (installation["get"]("account") or {})
+            make account_name := (account["get"]("login") or account["get"]("name") or "GitHub account")
+            emit "GitHub App installation for " ++ text(account_name) ++ " (installation " ++ text(installation_id) ++ ")"
+            yield 0
+        }
+        vary profile := fetch_user(get_access_token(provider))
+        emit text((profile["get"]("name") or profile["login"])) ++ " (@" ++ text(profile["login"]) ++ ")"
+        yield 0
+    }
+    make result := ExternalOIDCProvider(provider, ProviderCatalog(_vault()))["whoami"]()
+    emit json["dumps"](result, false, 2)
+    yield 0
+}
+
+craft _login_provider(provider) {
+    if (provider == "github") {
+        yield _login_github()
+    }
+    make result := ExternalOIDCProvider(provider, ProviderCatalog(_vault()))["login"]()
+    emit "Connected " ++ text(provider) ++ ": " ++ text((result["get"]("profile") or result["get"]("subject")))
+    yield 0
+}
+
+craft _logout(provider) {
+    make vault := _vault()
+    if (provider == "github") {
+        vary removed := false
+        each key in ["github", "github-app", "github-installation"] {
+            vary removed := (vault["delete"](key) or removed)
+        }
+        emit pick(removed, "Local GitHub credentials removed.", "GitHub was already disconnected.")
+        yield 0
+    }
+    if (provider == "local") {
+        # py-stmt: raise DuckIDError('The local DuckID authority is the root identity. Revoke individual apps instead of logging out the authority.')
+    }
+    vary removed := ExternalOIDCProvider(provider, ProviderCatalog(vault))["logout"]()
+    emit pick(removed, "Provider session removed.", "No provider session was stored.")
+    yield 0
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("duckid", "DuckID local identity authority and provider broker.")
+    make commands := parser["add_subparsers"]("command_name", true)
+    make init := commands["add_parser"]("init", "Create the independent local Duck identity.")
+    make _ := init["add_argument"]("--name", true, "Local profile display name")
+    make identity := commands["add_parser"]("identity", "Manage the local Duck identity profile.")
+    make identity_commands := identity["add_subparsers"]("identity_command", true)
+    make rename := identity_commands["add_parser"]("rename")
+    make _ := rename["add_argument"]("--name", true)
+    make app := commands["add_parser"]("app", "Register and control native Duck applications.")
+    make app_commands := app["add_subparsers"]("app_command", true)
+    make register := app_commands["add_parser"]("register")
+    make _ := register["add_argument"]("--name", true)
+    make _ := register["add_argument"]("--redirect-uri", true)
+    make _ := register["add_argument"]("--scope", "+", ["openid", "profile"])
+    make _ := app_commands["add_parser"]("list")
+    make revoke := app_commands["add_parser"]("revoke")
+    make _ := revoke["add_argument"]("client_id")
+    make login_app := app_commands["add_parser"]("login")
+    make _ := login_app["add_argument"]("client_id")
+    make provider := commands["add_parser"]("provider", "Add and manage external OIDC providers.")
+    make provider_commands := provider["add_subparsers"]("provider_command", true)
+    make provider_add := provider_commands["add_parser"]("add")
+    make _ := provider_add["add_argument"]("name")
+    make _ := provider_add["add_argument"]("--issuer", true)
+    make _ := provider_add["add_argument"]("--client-id", true)
+    make _ := provider_add["add_argument"]("--redirect-uri", true)
+    make _ := provider_add["add_argument"]("--scope", "+", ["openid", "profile", "email"])
+    make _ := provider_commands["add_parser"]("list")
+    make provider_remove := provider_commands["add_parser"]("remove")
+    make _ := provider_remove["add_argument"]("name")
+    make serve := commands["add_parser"]("serve", "Run the local loopback-only DuckID OIDC authority.")
+    make _ := serve["add_argument"]("--host", "127.0.0.1")
+    make _ := serve["add_argument"]("--port", int, 8768)
+    make configure := commands["add_parser"]("configure", "Configure a non-interactive provider.")
+    make configure_sub := configure["add_subparsers"]("configure_provider", true)
+    make github_app := configure_sub["add_parser"]("github-app")
+    make _ := github_app["add_argument"]("--app-id", true)
+    make _ := github_app["add_argument"]("--installation-id", true)
+    make _ := github_app["add_argument"]("--private-key-file", true)
+    make bootstrap := commands["add_parser"]("bootstrap", "Create and install the DuckID GitHub App.")
+    make _ := bootstrap["add_subparsers"]("bootstrap_provider", true)["add_parser"]("github-app")
+    make login := commands["add_parser"]("login", "Connect an external provider.")
+    make _ := login["add_argument"]("provider")
+    make _ := commands["add_parser"]("status", "Show the local identity and all active integrations.")
+    make whoami := commands["add_parser"]("whoami", "Show the active identity.")
+    make _ := whoami["add_argument"]("provider", "local, github, or configured OIDC provider id")
+    make run := commands["add_parser"]("run", "Run an integrated command with a provider token.")
+    make _ := run["add_argument"]("provider")
+    make _ := run["add_argument"]("argv", argparse["REMAINDER"])
+    make logout := commands["add_parser"]("logout", "Remove a provider session.")
+    make _ := logout["add_argument"]("provider")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command_name"] == "init") {
+        yield _initialize_identity(args)
+    }
+    if (args["command_name"] == "identity") {
+        make profile := IdentityStore(_vault())["rename"](args["name"])
+        emit "Updated local identity: " ++ text(profile["display_name"])
+        yield 0
+    }
+    if (args["command_name"] == "app") {
+        if (args["app_command"] == "register") {
+            yield _register_app(args)
+        }
+        if (args["app_command"] == "list") {
+            yield _list_apps()
+        }
+        if (args["app_command"] == "revoke") {
+            yield _revoke_app(args["client_id"])
+        }
+        yield _login_app(args["client_id"])
+    }
+    if (args["command_name"] == "provider") {
+        if (args["provider_command"] == "add") {
+            yield _configure_provider(args)
+        }
+        if (args["provider_command"] == "list") {
+            yield _provider_list()
+        }
+        yield _provider_remove(args["name"])
+    }
+    if (args["command_name"] == "serve") {
+        make _ := DuckIDOIDCServer(IdentityStore(_vault()), args["host"], args["port"])["serve_forever"]()
+        yield 0
+    }
+    if (args["command_name"] == "bootstrap") {
+        yield run_github_app_bootstrap()
+    }
+    if (args["command_name"] == "configure") {
+        yield _configure_github_app(args)
+    }
+    if (args["command_name"] == "login") {
+        yield _login_provider(args["provider"])
+    }
+    if (args["command_name"] == "status") {
+        yield _status()
+    }
+    if (args["command_name"] == "whoami") {
+        yield _whoami(args["provider"])
+    }
+    if (args["command_name"] == "run") {
+        make command := pick((args["argv"] and (args["argv"][0] == "--")), args["argv"][slice_range(1, nothing)], args["argv"])
+        if (not command) {
+            # py-stmt: raise DuckIDError("Provide a command after '--'.")
+        }
+        make token := get_access_token(args["provider"])
+        make env := os["environ"]["copy"]()
+        # py-assign: env['DUCKID_TOKEN'] = token
+        vary _tmp_assign := token
+        if (args["provider"] == "github") {
+            # py-assign: env['GITHUB_TOKEN'] = token
+            vary _tmp_assign := token
+            # py-assign: env['GH_TOKEN'] = token
+            vary _tmp_assign := token
+        }
+        yield int(subprocess["run"](command, env, false)["returncode"])
+    }
+    if (args["command_name"] == "logout") {
+        yield _logout(args["provider"])
+    }
+    make _ := parser["error"]("Unknown command.")
+    # py-except DuckIDError
+    emit "duckid: " ++ text(exc)
+    yield 2
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

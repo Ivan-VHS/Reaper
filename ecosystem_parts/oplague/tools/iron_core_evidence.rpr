@@ -1,0 +1,134 @@
+# Converted from Python: tools/iron_core_evidence.py
+# Target language: Reaper (.rpr)
+
+# Read-only validation for Pytyliki Iron Core structural AST evidence.
+#
+# This module validates a caller-supplied AST envelope. It does not parse or
+# execute Pytyliki source and does not treat source-authored seals as CI proof.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import re
+# py-import: from typing import Any, Mapping
+make SCHEMA_ID := "pytyliki.iron-core-ast.v1"
+make MAX_SOURCE_BYTES := (1024 * 1024)
+make MAX_BLOCKS := 64
+make LABEL_RE := re["compile"]("^[A-Za-z0-9_.-]{1,95}$")
+make MARKERS := {"module.begin": "begin iron )", "core.context": "() core --", "system.context": "[ system ]-", "block.end": "stop option ;", "level.context": "] level .", "selection.filter": "{ selective /", "operation.unit": "} operation P)-", "work.massive": "?? massive <>", "startup.plan": "< start >?", "work.spawn.plan": "grown new-work >/", "implementation.binding": "> concrete //*", "utility.helper": "## utility _", "layout.unify": "# unify TAB", "branchpass.plan": "setup brachpass ^^", "tournament.rank": "!+ hyper tournament ^", "consistency.rules": "CC based rules ^^^", "execution.jump.plan": "level jump to run *(", "logic.true_connective": "TRUE connective *+", "module.version": "verison ///. *", "source.verification_claim": "verificated /// !!"}
+make BLOCK_IDS := ["core.context", "system.context", "level.context", "selection.filter", "operation.unit", "work.massive", "startup.plan", "work.spawn.plan", "implementation.binding", "utility.helper", "layout.unify", "branchpass.plan", "tournament.rank", "execution.jump.plan", "logic.true_connective"]
+make TOP_LEVEL_KEYS := ["schema", "source_bytes", "root_seen", "version", "version_declarations", "policy_declarations", "source_seal_asserted", "verification_claim", "verification_claims_are_ci_evidence", "semantic_validation_performed", "execution_performed", "hardware_access_performed", "blocks", "marker_counts"]
+make BLOCK_KEYS := ["marker", "semantic_id", "start_offset", "body_offset", "body_length", "end_offset", "line", "closed"]
+# class IronCoreEvidenceError(ValueError)
+# The supplied AST is not a valid, bounded Iron Core v1 envelope.
+# class IronCoreEvidence
+# py-ann: version: str
+# py-ann: source_bytes: int
+# py-ann: block_count: int
+# py-ann: semantic_ids: tuple[str, ...]
+# py-ann: source_claim: str
+make ci_verified := false
+make hardware_effects_performed := false
+make provenance := "caller-supplied-untrusted-json"
+craft _integer(value, label, minimum) {
+    if ((type(value) != int) or (value < minimum)) {
+        # py-stmt: raise IronCoreEvidenceError(f'{label} must be an integer >= {minimum}')
+    }
+    yield value
+}
+
+craft _label(value, label) {
+    if ((not isinstance(value, str)) or (not LABEL_RE["fullmatch"](value))) {
+        # py-stmt: raise IronCoreEvidenceError(f'{label} is not a valid Iron Core identifier')
+    }
+    yield value
+}
+
+craft validate_iron_core_ast(payload) {
+    # Validate the Pytyliki structural AST and return a read-only evidence record.
+    if (not isinstance(payload, Mapping)) {
+        # py-stmt: raise IronCoreEvidenceError('AST root must be an object')
+    }
+    if (set(payload["keys"]()) != TOP_LEVEL_KEYS) {
+        # py-stmt: raise IronCoreEvidenceError('AST keys do not match the v1 contract')
+    }
+    if (payload["schema"] != SCHEMA_ID) {
+        # py-stmt: raise IronCoreEvidenceError('unsupported Iron Core AST schema')
+    }
+    if (payload["root_seen"] != true) {
+        # py-stmt: raise IronCoreEvidenceError('Iron Core root marker is missing')
+    }
+    make source_bytes := _integer(payload["source_bytes"], "source_bytes", 1)
+    if (source_bytes > MAX_SOURCE_BYTES) {
+        # py-stmt: raise IronCoreEvidenceError('source_bytes exceeds the one-megabyte limit')
+    }
+    make version := _label(payload["version"], "version")
+    make claim := _label(payload["verification_claim"], "verification_claim")
+    make version_count := _integer(payload["version_declarations"], "version_declarations", 1)
+    make policy_count := _integer(payload["policy_declarations"], "policy_declarations", 1)
+    if (payload["source_seal_asserted"] != true) {
+        # py-stmt: raise IronCoreEvidenceError('source verification claim is absent')
+    }
+    if (payload["verification_claims_are_ci_evidence"] != false) {
+        # py-stmt: raise IronCoreEvidenceError('source claims must never be promoted to CI evidence')
+    }
+    each field in ["semantic_validation_performed", "execution_performed", "hardware_access_performed"] {
+        if (payload[field] != false) {
+            # py-stmt: raise IronCoreEvidenceError(f'{field} must remain false for structural AST v1')
+        }
+    }
+    make blocks := payload["blocks"]
+    if ((not isinstance(blocks, list)) or (not ((1 <= len(blocks)) and (len(blocks) <= MAX_BLOCKS)))) {
+        # py-stmt: raise IronCoreEvidenceError('blocks must contain between 1 and 64 entries')
+    }
+    make counts := payload["marker_counts"]
+    if ((not isinstance(counts, Mapping)) or (set(counts["keys"]()) != set(MARKERS))) {
+        # py-stmt: raise IronCoreEvidenceError('marker_counts must contain the complete v1 marker catalogue')
+    }
+    make normalized_counts := "{marker_id: _integer(counts[marker_id], f'marker_counts.{marker_id}') for marker_id in MARKERS}"
+    if (normalized_counts["module.begin"] != 1) {
+        # py-stmt: raise IronCoreEvidenceError('exactly one module root is required')
+    }
+    if (normalized_counts["module.version"] != version_count) {
+        # py-stmt: raise IronCoreEvidenceError('version declaration count does not match the marker catalogue')
+    }
+    if (normalized_counts["consistency.rules"] != policy_count) {
+        # py-stmt: raise IronCoreEvidenceError('policy declaration count does not match the marker catalogue')
+    }
+    if (normalized_counts["source.verification_claim"] < 1) {
+        # py-stmt: raise IronCoreEvidenceError('verification claim marker is absent')
+    }
+    make semantic_ids := []
+    vary previous_start := (-1)
+    each _item in enumerate(blocks) {
+        if ((not isinstance(block, Mapping)) or (set(block["keys"]()) != BLOCK_KEYS)) {
+            # py-stmt: raise IronCoreEvidenceError(f'block {index} does not match the v1 block contract')
+        }
+        make semantic_id := block["semantic_id"]
+        if ((not (semantic_id in BLOCK_IDS)) or (MARKERS["get"](semantic_id) != block["marker"])) {
+            # py-stmt: raise IronCoreEvidenceError(f'block {index} has an unknown marker or semantic ID')
+        }
+        make start := _integer(block["start_offset"], "blocks[" ++ text(index) ++ "].start_offset")
+        make body := _integer(block["body_offset"], "blocks[" ++ text(index) ++ "].body_offset")
+        make length := _integer(block["body_length"], "blocks[" ++ text(index) ++ "].body_length")
+        make end := _integer(block["end_offset"], "blocks[" ++ text(index) ++ "].end_offset")
+        make line := _integer(block["line"], "blocks[" ++ text(index) ++ "].line", 1)
+        if (block["closed"] != true) {
+            # py-stmt: raise IronCoreEvidenceError(f'block {index} is not closed')
+        }
+        if ((start < previous_start) or (not ((start <= body) and (body <= end) and (end <= source_bytes)))) {
+            # py-stmt: raise IronCoreEvidenceError(f'block {index} has an invalid or unordered source range')
+        }
+        if ((body + length) != end) {
+            # py-stmt: raise IronCoreEvidenceError(f'block {index} body length does not match its end offset')
+        }
+        change previous_start := start
+        make _ := semantic_ids["append"](semantic_id)
+    }
+    make block_marker_total := sum("(normalized_counts[marker_id] for marker_id in BLOCK_IDS)")
+    if (block_marker_total != len(blocks)) {
+        # py-stmt: raise IronCoreEvidenceError('block records do not match the opener marker counts')
+    }
+    if (normalized_counts["block.end"] != len(blocks)) {
+        # py-stmt: raise IronCoreEvidenceError('each block must have one closing marker')
+    }
+    yield IronCoreEvidence(version, source_bytes, len(blocks), tuple(semantic_ids), claim)
+}

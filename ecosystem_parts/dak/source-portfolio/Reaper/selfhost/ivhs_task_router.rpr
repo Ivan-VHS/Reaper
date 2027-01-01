@@ -1,0 +1,175 @@
+# Reaper-native IVHS task router.
+# Request: ["ivhs.task-request.v1", task_id, domain, flags].
+# Route:   ["ivhs.route.v1", task_id, domain, flags, ordered_profile_ids].
+# Routing is deterministic. Handoff IDs describe consultation edges, not auto-run fanout.
+
+import "ivhs_agent_registry.rpr" as agents
+
+craft route_domain_valid(domain) {
+    when kind(domain) != "text" { yield false }
+    yield domain == "general" or domain == "reaper" or domain == "dak" or domain == "pytyliki" or domain == "kaskad" or domain == "oplague" or domain == "ventusample" or domain == "harw" or domain == "translation" or domain == "ui" or domain == "contracts" or domain == "artifact" or domain == "audit" or domain == "context" or domain == "edge_cases" or domain == "integration" or domain == "requirements" or domain == "architecture" or domain == "research" or domain == "repository" or domain == "refactor" or domain == "api" or domain == "security" or domain == "performance" or domain == "observability" or domain == "build" or domain == "migration" or domain == "quality" or domain == "documentation" or domain == "incident" or domain == "ecosystem"
+}
+
+craft route_flag_valid(flag) {
+    when kind(flag) != "text" { yield false }
+    yield flag == "security" or flag == "performance" or flag == "compatibility" or flag == "edge_cases" or flag == "integration" or flag == "architecture" or flag == "repository" or flag == "refactor" or flag == "api" or flag == "research" or flag == "observability" or flag == "build" or flag == "migration" or flag == "quality" or flag == "documentation" or flag == "incident" or flag == "context" or flag == "artifact" or flag == "ui" or flag == "cross_repo" or flag == "requirements" or flag == "audit" or flag == "runtime"
+}
+
+craft route_request_valid(request) {
+    when kind(request) != "list" or size(request) != 4 { yield false }
+    when kind(request[0]) != "text" or request[0] != "ivhs.task-request.v1" { yield false }
+    when kind(request[1]) != "text" or size(request[1]) == 0 { yield false }
+    when not route_domain_valid(request[2]) { yield false }
+    when kind(request[3]) != "list" { yield false }
+
+    vary index := 0
+    loop while index < size(request[3]) {
+        when not route_flag_valid(request[3][index]) { yield false }
+        vary prior := 0
+        loop while prior < index {
+            when request[3][prior] == request[3][index] { yield false }
+            change prior := prior + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+craft route_append_unique(values, requested) {
+    each value in values {
+        when value == requested { yield values }
+    }
+    yield push(values, requested)
+}
+
+craft route_append_many(values, additions) {
+    vary result := values
+    each item in additions {
+        change result := route_append_unique(result, item)
+    }
+    yield result
+}
+
+craft route_domain_profiles(domain) {
+    when domain == "reaper" { yield [1, 21] }
+    when domain == "dak" { yield [17, 21, 22, 23, 25, 27] }
+    when domain == "pytyliki" { yield [3, 23, 24] }
+    when domain == "kaskad" { yield [4, 18] }
+    when domain == "oplague" { yield [5, 22] }
+    when domain == "ventusample" { yield [6, 23] }
+    when domain == "harw" { yield [7, 21] }
+    when domain == "translation" { yield [8, 13, 28] }
+    when domain == "ui" { yield [9, 12] }
+    when domain == "contracts" { yield [10] }
+    when domain == "artifact" { yield [11, 28] }
+    when domain == "audit" { yield [12, 19] }
+    when domain == "context" { yield [13] }
+    when domain == "edge_cases" { yield [14] }
+    when domain == "integration" { yield [15, 17, 21] }
+    when domain == "requirements" { yield [16] }
+    when domain == "architecture" { yield [17] }
+    when domain == "research" { yield [18, 4] }
+    when domain == "repository" { yield [19, 20, 25, 28] }
+    when domain == "refactor" { yield [20] }
+    when domain == "api" { yield [21] }
+    when domain == "security" { yield [22] }
+    when domain == "performance" { yield [23] }
+    when domain == "observability" { yield [24] }
+    when domain == "build" { yield [25] }
+    when domain == "migration" { yield [26] }
+    when domain == "quality" { yield [27] }
+    when domain == "documentation" { yield [28] }
+    when domain == "incident" { yield [29, 14, 24] }
+    when domain == "ecosystem" { yield [15, 17, 30] }
+    yield []
+}
+
+craft route_flag_profiles(flag) {
+    when flag == "security" { yield [22] }
+    when flag == "performance" { yield [23] }
+    when flag == "compatibility" { yield [10, 21, 26] }
+    when flag == "edge_cases" { yield [14] }
+    when flag == "integration" { yield [15, 21] }
+    when flag == "architecture" { yield [17] }
+    when flag == "repository" { yield [19] }
+    when flag == "refactor" { yield [20] }
+    when flag == "api" { yield [21] }
+    when flag == "research" { yield [18] }
+    when flag == "observability" { yield [24] }
+    when flag == "build" { yield [25] }
+    when flag == "migration" { yield [26] }
+    when flag == "quality" { yield [27] }
+    when flag == "documentation" { yield [28] }
+    when flag == "incident" { yield [29] }
+    when flag == "context" { yield [13] }
+    when flag == "artifact" { yield [11] }
+    when flag == "ui" { yield [9] }
+    when flag == "cross_repo" { yield [15, 17, 21, 26] }
+    when flag == "requirements" { yield [16] }
+    when flag == "audit" { yield [12] }
+    when flag == "runtime" { yield [1, 3, 24] }
+    yield []
+}
+
+craft route_resolve(request) {
+    when not route_request_valid(request) {
+        yield ["ERR", "invalid IVHS task request"]
+    }
+
+    make catalog := agents["agent_catalog"]()
+    make registry_status := agents["agent_registry_validate"](catalog)
+    when registry_status[0] != "OK" {
+        yield ["ERR", "agent registry contract failed", registry_status]
+    }
+
+    # Universal roles: requirements, process reflection, reliability and QA.
+    vary selected := [16, 2, 10, 27]
+    change selected := route_append_many(selected, route_domain_profiles(request[2]))
+
+    each flag in request[3] {
+        change selected := route_append_many(selected, route_flag_profiles(flag))
+    }
+
+    # The governor is always the final profile in the route.
+    change selected := route_append_unique(selected, 30)
+
+    vary index := 0
+    loop while index < size(selected) {
+        make agent_status := agents["agent_get"](catalog, selected[index])
+        when agent_status[0] != "OK" {
+            yield ["ERR", "route contains unknown agent", selected[index]]
+        }
+        change index := index + 1
+    }
+
+    yield ["OK", ["ivhs.route.v1", request[1], request[2], request[3], selected]]
+}
+
+craft route_validate(route) {
+    when kind(route) != "list" or size(route) != 5 { yield ["ERR", "route must contain five fields"] }
+    when kind(route[0]) != "text" or route[0] != "ivhs.route.v1" { yield ["ERR", "unsupported route schema"] }
+    when kind(route[1]) != "text" or size(route[1]) == 0 or not route_domain_valid(route[2]) { yield ["ERR", "invalid route identity"] }
+    when kind(route[3]) != "list" or kind(route[4]) != "list" { yield ["ERR", "route flags and selected profiles must be lists"] }
+
+    make reconstructed := route_resolve(["ivhs.task-request.v1", route[1], route[2], route[3]])
+    when reconstructed[0] != "OK" { yield ["ERR", "route request cannot be reconstructed"] }
+    when reconstructed[1][4] != route[4] { yield ["ERR", "route profile list does not match deterministic policy"] }
+
+    make catalog := agents["agent_catalog"]()
+    vary index := 0
+    loop while index < size(route[4]) {
+        make profile := agents["agent_get"](catalog, route[4][index])
+        when profile[0] != "OK" { yield ["ERR", "route references unknown profile", route[4][index]] }
+        change index := index + 1
+    }
+
+    yield ["OK", ["ivhs.route.v1", route[1], size(route[4])]]
+}
+
+export route_domain_valid
+export route_flag_valid
+export route_request_valid
+export route_domain_profiles
+export route_flag_profiles
+export route_resolve
+export route_validate

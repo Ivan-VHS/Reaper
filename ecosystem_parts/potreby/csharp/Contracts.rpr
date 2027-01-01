@@ -1,0 +1,252 @@
+# Converted from C#: csharp/Contracts.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Potreby.Presentation;
+
+# cs: public enum ImpactKind : byte
+# cs: {
+    # cs: LightHit,
+    # cs: HeavyHit,
+    # cs: SpecialHit,
+    # cs: Block,
+    # cs: CounterHit,
+    # cs: Trade,
+    # cs: Throw,
+    # cs: GuardCrush,
+    # cs: WallBounce,
+    # cs: FloorBreak,
+    # cs: Knockout,
+    # cs: Environmental,
+    # cs: AirToAir,
+    # cs: GrappleClash,
+    # cs: ArmoredHit,
+    # cs: JuggleImpact
+}
+
+# cs: public enum HitZone : byte
+# cs: {
+    # cs: Head,
+    # cs: UpperBody,
+    # cs: Abdomen,
+    # cs: Arm,
+    # cs: Leg,
+    # cs: Guard,
+    # cs: Weapon,
+    # cs: Ground,
+    # cs: Environment
+}
+
+# cs: public enum SurfaceMaterial : byte
+# cs: {
+    # cs: Flesh,
+    # cs: Fabric,
+    # cs: Armor,
+    # cs: Metal,
+    # cs: Wood,
+    # cs: Stone,
+    # cs: Energy,
+    # cs: Guard,
+    # cs: Ground
+}
+
+# cs: [Flags]
+# cs: public enum AnimationCueFlags : uint
+# cs: {
+    # cs: None = 0,
+    # cs: ContactIk = 1U << 0,
+    # cs: FootPlant = 1U << 1,
+    # cs: SoftBodyDeform = 1U << 2,
+    # cs: Recoil = 1U << 3,
+    # cs: BlockStun = 1U << 4,
+    # cs: Pushback = 1U << 5,
+    # cs: WeightTransfer = 1U << 6,
+    # cs: ActiveRagdollBlend = 1U << 7,
+    # cs: PrecisionGrapple = 1U << 8,
+    # cs: AirCollision = 1U << 9,
+    # cs: ClothWind = 1U << 10,
+    # cs: Anticipation = 1U << 11,
+    # cs: EyeTracking = 1U << 12,
+    # cs: Flinch = 1U << 13,
+    # cs: FingerCurl = 1U << 14,
+    # cs: AsymmetricFall = 1U << 15,
+    # cs: CounterHitExtension = 1U << 16,
+    # cs: SurfaceDrag = 1U << 17,
+    # cs: MuscleFlex = 1U << 18,
+    # cs: VeinPulse = 1U << 19,
+    # cs: GuardReaction = 1U << 20,
+    # cs: JuggleWeightDecay = 1U << 21,
+    # cs: ArmorImpact = 1U << 22
+}
+
+# cs: public enum VfxKind : byte
+# cs: {
+    # cs: HitSparks,
+    # cs: ShockwaveRing,
+    # cs: ImpactFrame,
+    # cs: EnvironmentDebris,
+    # cs: SweatSpray,
+    # cs: BloodSplatter,
+    # cs: GroundScuff,
+    # cs: EmissiveFlash,
+    # cs: HeatHaze,
+    # cs: MotionRibbon,
+    # cs: DustVortex,
+    # cs: BlockEnergy,
+    # cs: ArmorFragments,
+    # cs: ChromaticAberration,
+    # cs: CriticalVignette,
+    # cs: LensSplatter,
+    # cs: RimLightFlash,
+    # cs: HotMetalGlow,
+    # cs: FrozenParticles,
+    # cs: PersistentDecal,
+    # cs: ArenaDamage,
+    # cs: PerObjectMotionBlur,
+    # cs: VolumetricDust,
+    # cs: RefractionParticles,
+    # cs: AmbientOcclusionPulse,
+    # cs: FluidImpact
+}
+
+# cs: public enum CameraEffectKind : byte
+# cs: {
+    # cs: Shake,
+    # cs: DirectionalPush,
+    # cs: ImpactZoom,
+    # cs: DutchTilt,
+    # cs: RackFocus,
+    # cs: KnockoutSlowMotion,
+    # cs: ShutterChange,
+    # cs: CinematicCutaway,
+    # cs: GroundLevelAngle,
+    # cs: HandheldShake,
+    # cs: OrbitSweep,
+    # cs: MacroImpact,
+    # cs: InertiaPan,
+    # cs: DepthOfFieldJitter,
+    # cs: LimbTracking
+}
+
+# cs: public enum AudioLayerKind : byte
+# cs: {
+    # cs: BodyBass,
+    # cs: BoneCrack,
+    # cs: SkinTransient,
+    # cs: AirWhoosh,
+    # cs: PunchTransient,
+    # cs: CrowdDuck,
+    # cs: SubBassDrop,
+    # cs: MaterialImpact,
+    # cs: FighterGrunt,
+    # cs: GroundFriction,
+    # cs: SpatialEcho,
+    # cs: SonicPop,
+    # cs: Tinnitus,
+    # cs: WeaponMaterial,
+    # cs: FluidImpact,
+    # cs: SlowMotionPitch
+}
+
+# cs: public readonly record struct PotrebyConfirmedImpact(
+    # cs: ulong MatchId,
+    # cs: ulong MatchSeed,
+    # cs: ulong EventSequence,
+    # cs: ulong SimulationTick,
+    # cs: byte AttackerSlot,
+    # cs: byte DefenderSlot,
+    # cs: ImpactKind Kind,
+    # cs: HitZone Zone,
+    # cs: SurfaceMaterial Material,
+    # cs: int ContactXpx,
+    # cs: int ContactYpx,
+    # cs: short ContactNormalXQ15,
+    # cs: short ContactNormalYQ15,
+    # cs: ushort RelativeSpeedQ8,
+    # cs: ushort ImpulseQ8,
+    # cs: byte ComboIndex,
+    # cs: byte NativeHitStopFrames,
+    # cs: bool DefenderHasController);
+
+# cs: public readonly record struct VfxCue(
+    # cs: VfxKind Kind,
+    # cs: ushort IntensityPermille,
+    # cs: ushort DurationFrames,
+    # cs: int Xpx,
+    # cs: int Ypx,
+    # cs: ulong Seed);
+
+# cs: public readonly record struct CameraCue(
+    # cs: CameraEffectKind Kind,
+    # cs: ushort IntensityPermille,
+    # cs: ushort DurationFrames,
+    # cs: int ParameterQ8);
+
+# cs: public readonly record struct AudioCue(
+    # cs: AudioLayerKind Layer,
+    # cs: ushort GainPermille,
+    # cs: ushort DurationFrames,
+    # cs: short PitchCents,
+    # cs: byte MaterialVariant);
+
+# cs: public readonly record struct HapticCue(
+    # cs: ushort LeftIntensityPermille,
+    # cs: ushort RightIntensityPermille,
+    # cs: ushort DurationMilliseconds,
+    # cs: ushort TriggerResistancePermille);
+
+# cs: public readonly record struct FighterVisualState(
+    # cs: byte Bruise,
+    # cs: byte Cuts,
+    # cs: byte ClothDamage,
+    # cs: byte ArmorDamage,
+    # cs: byte Sweat,
+    # cs: HitZone LastHitZone,
+    # cs: ulong LastImpactTick);
+
+# cs: public sealed record PotrebyPresentationCue(
+    # cs: ulong EventSequence,
+    # cs: ulong SimulationTick,
+    # cs: byte AttackerSlot,
+    # cs: byte DefenderSlot,
+    # cs: byte ImpactFrames,
+    # cs: byte NativeHitStopFrames,
+    # cs: bool FreezePresentationDuringNativeHitStop,
+    # cs: AnimationCueFlags Animation,
+    # cs: IReadOnlyList<VfxCue> Vfx,
+    # cs: IReadOnlyList<CameraCue> Camera,
+    # cs: IReadOnlyList<AudioCue> Audio,
+    # cs: HapticCue? Haptics,
+    # cs: FighterVisualState DefenderVisualState);
+
+# cs: public sealed record PotrebyVisualProfile
+# cs: {
+    # cs: public const int MaxSourceTextureEdge = 8192;
+    # cs: public const int SimulationRateHz = 60;
+
+    # cs: public int SourceTextureMaxEdge { get; init; } = MaxSourceTextureEdge;
+    # cs: public bool PreservePixelGrid { get; init; } = true;
+    # cs: public bool UseNearestSamplingForPixelArt { get; init; } = true;
+    # cs: public bool AllowHdrWhenHostSupportsIt { get; init; } = true;
+    # cs: public bool RequestRayTracing { get; init; }
+    # cs: public bool RequestPathTracing { get; init; }
+    # cs: public bool RequestNanite { get; init; }
+    # cs: public bool EnableBloodAndSweat { get; init; } = true;
+    # cs: public bool EnableCameraLensSplatter { get; init; }
+    # cs: public bool EnableHaptics { get; init; } = true;
+
+    craft Validate() {
+    # cs: {
+        # cs: if (SourceTextureMaxEdge is < 64 or > MaxSourceTextureEdge)
+            # cs: throw new ArgumentOutOfRangeException(nameof(SourceTextureMaxEdge));
+
+        # cs: if (!PreservePixelGrid || !UseNearestSamplingForPixelArt)
+            # cs: throw new InvalidOperationException(
+                # cs: "Potreby pixel-art assets require a stable pixel grid and nearest sampling.");
+
+        # These are optional renderer capabilities, not promises of the current HYR backend.
+        # cs: if (RequestNanite || RequestPathTracing || RequestRayTracing)
+            # cs: throw new InvalidOperationException(
+                # cs: "The current Potreby 2D renderer does not advertise Nanite or ray/path tracing.");
+    }
+}
+}

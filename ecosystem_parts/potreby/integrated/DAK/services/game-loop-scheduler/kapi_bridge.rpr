@@ -1,0 +1,54 @@
+# KAPI request gate: emits plans only; no syscall, IPC or privileged command.
+# Native providers authenticate the caller and furnish the capability grants.
+import "duckos/gaming/session.rpr" as gaming
+import "services/game-loop-scheduler/profile_loader.rpr" as profile_loader
+export craft capability_set_valid(items) {
+    when kind(items) != "list" or size(items) > 32 { yield false }
+    vary i := 0
+    loop while i < size(items) {
+        make cap := items[i]
+        when kind(cap) != "text" or size(cap) == 0 or size(cap) > 128 { yield false }
+        when cap != "sched.profile.apply" and cap != "sched.profile.restore" and cap != "sched.affinity.apply" and cap != "sched.background.policy" and cap != "sched.background.cap" and cap != "memory.vram.prefetch" and cap != "io.direct-queues" and cap != "irq.coalescing" and cap != "input.polling" and cap != "network.qos" { yield false }
+        vary j := 0
+        loop while j < i {
+            when items[j] == cap { yield false }
+            change j := j + 1
+        }
+        change i := i + 1
+    }
+    yield true
+}
+export craft has_capability(items, requested) {
+    each cap in items { when cap == requested { yield true } }
+    yield false
+}
+export craft optional_gaps(profile, caps, placement) {
+    vary gaps := []
+    when profile[9] == true and placement[1] == "hybrid-p-e-partition" and not has_capability(caps, "sched.affinity.apply") { change gaps := push(gaps, "sched.affinity.apply") }
+    when profile[10] != "allow" and not has_capability(caps, "sched.background.policy") { change gaps := push(gaps, "sched.background.policy") }
+    when profile[10] == "cap-cpu" and not has_capability(caps, "sched.background.cap") { change gaps := push(gaps, "sched.background.cap") }
+    when profile[12] > 0 and not has_capability(caps, "memory.vram.prefetch") { change gaps := push(gaps, "memory.vram.prefetch") }
+    when profile[13] > 0 and not has_capability(caps, "io.direct-queues") { change gaps := push(gaps, "io.direct-queues") }
+    when profile[14] > 0 and not has_capability(caps, "irq.coalescing") { change gaps := push(gaps, "irq.coalescing") }
+    when profile[15] > 0 and not has_capability(caps, "input.polling") { change gaps := push(gaps, "input.polling") }
+    when profile[16] != "default" and not has_capability(caps, "network.qos") { change gaps := push(gaps, "network.qos") }
+    yield gaps
+}
+export craft apply_decision(profile, session, placement, caps, consent, current_generation) {
+    when not profile_loader["profile_valid"](profile) or not gaming["session_descriptor_valid"](session) { yield ["DENY", "invalid-profile-or-session"] }
+    when session[6] != "starting" and session[6] != "active" and session[6] != "background" { yield ["DENY", "session-not-applicable"] }
+    when session[7] != true or profile[17] != true or profile[18] != true or kind(consent) != "boolean" or consent != true { yield ["DENY", "consent-and-prechange-snapshot-required"] }
+    when not capability_set_valid(caps) { yield ["DENY", "invalid-capability-set"] }
+    when not has_capability(caps, "sched.profile.apply") or not has_capability(caps, "sched.profile.restore") { yield ["DENY", "mandatory-apply-or-restore-capability-unavailable"] }
+    when kind(placement) != "list" or size(placement) != 7 or (placement[0] != "OK" and placement[0] != "DEGRADED") { yield ["DENY", "invalid-affinity-plan"] }
+    when kind(placement[2]) != "list" or kind(placement[3]) != "list" or kind(placement[4]) != "list" { yield ["DENY", "invalid-placement-cpu-pools"] }
+    when kind(placement[5]) != "number" or kind(current_generation) != "number" or placement[5] != current_generation { yield ["DENY", "stale-topology-generation"] }
+    make gaps := optional_gaps(profile, caps, placement)
+    when size(gaps) > 0 or placement[0] == "DEGRADED" { yield ["PLAN_ONLY", "DEGRADED", "dak-kapi.profile.apply", profile[1], placement[5], placement[2], placement[3], gaps] }
+    yield ["PLAN_ONLY", "READY", "dak-kapi.profile.apply", profile[1], placement[5], placement[2], placement[3], []]
+}
+export craft restore_decision(session, caps) {
+    when not gaming["session_descriptor_valid"](session) or session[6] != "restoring" or session[7] != true { yield ["DENY", "restore-requires-restoring-session-and-snapshot"] }
+    when not capability_set_valid(caps) or not has_capability(caps, "sched.profile.restore") { yield ["DENY", "restore-capability-unavailable"] }
+    yield ["PLAN_ONLY", "dak-kapi.profile.restore", session[0], session[5]]
+}

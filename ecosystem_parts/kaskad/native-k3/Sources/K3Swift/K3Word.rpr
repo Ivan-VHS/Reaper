@@ -1,0 +1,43 @@
+# Converted from Swift: native-k3/Sources/K3Swift/K3Word.swift
+# Target language: Reaper (.rpr)
+
+# swift: import K3Core
+
+# swift: public enum K3ImportMode: Sendable { case strict, padded }
+# swift: public enum K3ParseError: Error, Equatable { case invalidSyntax, canonicalizationFailed }
+# swift: public struct K3Word: Sendable, Equatable {
+    # swift: public let coefficients: [UInt16]
+    # swift: public let sourceWidths: [UInt8]
+    # swift: public let hasImplicitTrailingZero: Bool
+    # swift: public let canonical: String
+    # swift: public let integerValue: UInt64?
+
+    craft parse(_, mode) {
+        vary byteCount := source.utf8.count
+        vary native := K3Value()
+        vary parsed := source.withCString {
+            # swift: k3_parse_n($0, byteCount, mode == .strict ? 0 : 1, &native)
+        }
+        # swift: guard parsed == 0 else { throw K3ParseError.invalidSyntax }
+
+        vary count := Int(k3_group_count(&native))
+        vary coefficients := (0..<count).map { UInt16(k3_group_at(&native, $0)) }
+        vary widths := (0..<count).map { UInt8(k3_group_width_at(&native, $0)) }
+        vary output := [CChar](repeating: 0, count: 256)
+        vary canonicalStatus := output.withUnsafeMutableBufferPointer { buffer in
+            # swift: k3_canonicalize(&native, buffer.baseAddress, buffer.count)
+        }
+        # swift: guard canonicalStatus == 0 else { throw K3ParseError.canonicalizationFailed }
+
+        vary canonical := output.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+        vary numeric := 0
+        vary numericStatus := k3_to_uint64(&native, &numeric)
+        yield K3Word(
+            # swift: coefficients: coefficients,
+            # swift: sourceWidths: widths,
+            # swift: hasImplicitTrailingZero: k3_has_implicit_trailing_zero(&native) == 1,
+            # swift: canonical: canonical,
+            # swift: integerValue: numericStatus == 0 ? numeric : nil
+        # swift: )
+    }
+}

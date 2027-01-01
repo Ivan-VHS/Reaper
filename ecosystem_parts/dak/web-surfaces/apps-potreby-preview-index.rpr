@@ -1,0 +1,42 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield ["reaper.native-ui.scene.v1", "web.dak.potreby-preview", "Potreby — Arcade Visual Showcase", "web", 360, 640, "dak-noir-yellow", "document", [
+        ["p.preview.root","","window","root","Potreby visual showcase","","visible",0,""],
+        ["p.preview.header","p.preview.root","header","topbar","POTREBY / FIGHTING SYSTEMS","","visible",0,""],
+        ["p.preview.brand","p.preview.header","brand","topbar","POTREBY","","visible",0,""],
+        ["p.preview.main","p.preview.root","workspace_grid","content","Arcade visual showcase","","visible",0,""],
+        ["p.preview.hero","p.preview.main","article","primary","THE ART OF THE FIGHT","","visible",0,""],
+        ["p.preview.title","p.preview.hero","article","primary","CONTROL THE MOMENT.","","visible",0,""],
+        ["p.preview.lede","p.preview.hero","article","secondary","Two impossible forms. One arena. Every move has a read.","","visible",0,""],
+        ["p.preview.enter","p.preview.hero","button","toolbar","ENTER THE ARENA","p.preview.act.enter","visible",1,""],
+        ["p.preview.fighters.link","p.preview.hero","link","toolbar","MEET THE FIGHTERS","p.preview.act.fighters","visible",2,""],
+        ["p.preview.edition","p.preview.main","stat_card","secondary","NEO ARCADE · 60 HZ · 480 × 270 · TWO FORMS","","visible",0,""],
+        ["p.preview.arena","p.preview.main","article","primary","THE AFTERLIGHT DOJO · STAGE 09 · NOCTURNE DISTRICT","","visible",0,""],
+        ["p.preview.axis","p.preview.arena","metric","primary","AXIS-7 · PLAYER 01 · 100% INTEGRITY · OBELISK","","visible",0,""],
+        ["p.preview.loom","p.preview.arena","metric","primary","LOOM-3 · PLAYER 02 · 100% INTEGRITY · TIDAL","","visible",0,""],
+        ["p.preview.fighter.axis","p.preview.arena","article","primary","AXIS-7 · Five asymmetric basalt and ceramic plates","","visible",0,""],
+        ["p.preview.fighter.loom","p.preview.arena","article","primary","LOOM-3 · Opaline torus-knot ribbon and three prisms","","visible",0,""],
+        ["p.preview.modes","p.preview.main","navigation","toolbar","SHOWCASE MODES","","visible",0,""],
+        ["p.preview.arcade","p.preview.modes","button","toolbar","ARCADE 01","p.preview.act.arcade","visible",3,"showcase.mode"],
+        ["p.preview.versus","p.preview.modes","button","toolbar","VERSUS 02","p.preview.act.versus","visible",4,"showcase.mode"],
+        ["p.preview.dojo","p.preview.modes","button","toolbar","DOJO 03","p.preview.act.dojo","visible",5,"showcase.mode"],
+        ["p.preview.mode.description","p.preview.main","status_bar","status","STORY ROUTE / NINE STAGES / ONE DESTINY","","visible",0,""],
+        ["p.preview.impact","p.preview.main","button","toolbar","PREVIEW IMPACT","p.preview.act.impact","visible",6,""],
+        ["p.preview.status","p.preview.main","status_bar","status","Visual effect only. No combat state or health is simulated.","","visible",0,""],
+        ["p.preview.roster","p.preview.main","article","secondary","THE CANONICAL ROSTER · TWO FORMS. ZERO LIMITS.","","visible",0,""],
+        ["p.preview.system","p.preview.main","metric_grid","secondary","480 × 270 · INTEGER SCALE 3× · 60 HZ · 24 COLOR BUDGET","","visible",0,""],
+        ["p.preview.footer","p.preview.root","article","footer","POTREBY / DAK FIGHTING-GAME PACKAGE · VISUAL CONCEPT V2.0 · NOT A GAMEPLAY BUILD","","visible",0,""]
+    ], [
+        ["p.preview.act.enter","navigate","ui.navigate",false,"","preview.arena"],
+        ["p.preview.act.fighters","navigate","ui.navigate",false,"","preview.fighters"],
+        ["p.preview.act.arcade","select","ui.write",false,"","showcase.mode.arcade"],
+        ["p.preview.act.versus","select","ui.write",false,"","showcase.mode.versus"],
+        ["p.preview.act.dojo","select","ui.write",false,"","showcase.mode.dojo"],
+        ["p.preview.act.impact","command","ui.write",false,"","showcase.preview_impact"]
+    ]]
+}
+export craft provenance() { yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "apps/potreby/preview/index.html", "37c5538b26cd822fc27ec5ef70b007669a8817c5", "Potreby — Arcade Visual Showcase"] }
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

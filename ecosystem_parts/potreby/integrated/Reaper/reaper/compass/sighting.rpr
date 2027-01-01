@@ -1,0 +1,75 @@
+# Converted from Python: integrated/Reaper/reaper/compass/sighting.py
+# Target language: Reaper (.rpr)
+
+# Optical sighting and alignment components.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import math
+# py-import: from .common import CompassError, finite_number, normalize_degrees
+# class Sight
+make earth_radius_m := 6371000.0
+craft Sight__bearing_between(self, start_latitude, start_longitude, target_latitude, target_longitude) {
+    make lat1 := math["radians"](finite_number(start_latitude, "start latitude", (-90.0), 90.0))
+    make lon1 := math["radians"](finite_number(start_longitude, "start longitude", (-180.0), 180.0))
+    make lat2 := math["radians"](finite_number(target_latitude, "target latitude", (-90.0), 90.0))
+    make lon2 := math["radians"](finite_number(target_longitude, "target longitude", (-180.0), 180.0))
+    make delta_lon := (lon2 - lon1)
+    make y := (math["sin"](delta_lon) * math["cos"](lat2))
+    make x := ((math["cos"](lat1) * math["sin"](lat2)) - ((math["sin"](lat1) * math["cos"](lat2)) * math["cos"](delta_lon)))
+    if (math["hypot"](x, y) <= 1e-12) {
+        # py-stmt: raise CompassError('geographic bearing is undefined for coincident or antipodal points')
+    }
+    yield normalize_degrees(math["degrees"](math["atan2"](y, x)))
+}
+
+# class FrontSight
+make horizontal_offset_mm := 0.0
+craft FrontSight__adjust(self, delta_mm) {
+    # py-assign: self.horizontal_offset_mm = finite_number(self.horizontal_offset_mm + finite_number(delta_mm, 'front sight adjustment'), 'front sight offset', -100.0, 100.0)
+    vary _tmp_assign := finite_number((self["horizontal_offset_mm"] + finite_number(delta_mm, "front sight adjustment")), "front sight offset", (-100.0), 100.0)
+    yield self["horizontal_offset_mm"]
+}
+
+# class RearSight
+make alignment_tolerance_degrees := 1.0
+craft RearSight__aligned(self, front_bearing, rear_bearing) {
+    make tolerance := finite_number(self["alignment_tolerance_degrees"], "sight tolerance", 0.0, 45.0)
+    yield (abs(((((normalize_degrees(front_bearing) - normalize_degrees(rear_bearing)) + 180.0) % 360.0) - 180.0)) <= tolerance)
+}
+
+# class SightingThread
+make angular_offset_degrees := 0.0
+craft SightingThread__bearing(self, observed_bearing) {
+    yield normalize_degrees((normalize_degrees(observed_bearing) + finite_number(self["angular_offset_degrees"], "thread offset", (-90.0), 90.0)))
+}
+
+# class Magnifier
+make magnification := 2.0
+craft Magnifier__magnify(self, detail_size) {
+    make size := finite_number(detail_size, "detail size", 0.0, 1000000.0)
+    make factor := finite_number(self["magnification"], "magnification", 1.0, 20.0)
+    yield (size * factor)
+}
+
+# class Prism
+make angular_offset_degrees := 0.0
+craft Prism__read_bearing(self, card_bearing) {
+    yield normalize_degrees((normalize_degrees(card_bearing) + finite_number(self["angular_offset_degrees"], "prism offset", (-45.0), 45.0)))
+}
+
+# class Diopter
+make tolerance_mm := 0.5
+craft Diopter__in_tolerance(self, focus_error_mm) {
+    make error := abs(finite_number(focus_error_mm, "focus error", (-100.0), 100.0))
+    make tolerance := finite_number(self["tolerance_mm"], "diopter tolerance", 0.0, 20.0)
+    yield (error <= tolerance)
+}
+
+# class BubbleLevel
+make maximum_tilt_degrees := 1.5
+craft BubbleLevel__is_level(self, pitch_degrees, roll_degrees) {
+    make pitch := abs(finite_number(pitch_degrees, "pitch", (-90.0), 90.0))
+    make roll := abs(finite_number(roll_degrees, "roll", (-90.0), 90.0))
+    make limit := finite_number(self["maximum_tilt_degrees"], "level tolerance", 0.0, 45.0)
+    yield (max(pitch, roll) <= limit)
+}

@@ -1,0 +1,422 @@
+# Converted from Python: integrated/Reaper/reaper/capabilities.py
+# Target language: Reaper (.rpr)
+
+# Object-capability primitives for Reaper's trusted extension host.
+#
+# Requests are parsed into immutable, refined values. Grants are opaque in-process
+# objects authenticated with HMAC-SHA-256, scoped to one resource subtree and a
+# finite action set, bounded by expiry, and revocable under a thread-safe authority.
+# This is an application-level authorization boundary, not an operating-system sandbox.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import re
+# py-import: import secrets
+# py-import: import threading
+# py-import: import time
+# py-import: from contextlib import contextmanager
+# py-import: import unicodedata
+# py-import: from collections.abc import Iterator, Mapping
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any, Callable, Generic, TypeVar
+make T := TypeVar("T")
+make R := TypeVar("R")
+make _REFINEMENT_PROOF := object()
+make _MAX_ACTIONS := 64
+make _MAX_PRINCIPAL := 128
+make _MAX_RESOURCE := 512
+make _MAX_ACTION_LENGTH := 80
+make _CLOCK_SKEW_NS := 5000000000
+# class CapabilityError(ValueError)
+# Invalid capability request or authority configuration.
+# class CapabilityDenied(PermissionError)
+# A capability is missing, invalid, expired, out of scope or revoked.
+# class TaintedValue(Generic[T])
+# Value entering from a boundary which has not yet been refined.
+make value := field(false)
+make source := "untrusted boundary"
+craft TaintedValue____repr__(self) {
+    yield "TaintedValue(source=" ++ text(self["source"]) ++ ", value=<redacted>)"
+}
+
+# class RefinedValue(Generic[R])
+# Immutable value produced only through an explicit refinement parser.
+make value := field(false)
+# py-ann: refinement: str
+craft RefinedValue____init__(self, value, refinement) {
+    if (_proof != _REFINEMENT_PROOF) {
+        # py-stmt: raise TypeError('RefinedValue must be created by refine_tainted()')
+    }
+    make _ := object["__setattr__"](self, "value", value)
+    make _ := object["__setattr__"](self, "refinement", refinement)
+}
+
+craft RefinedValue____repr__(self) {
+    yield "RefinedValue(refinement=" ++ text(self["refinement"]) ++ ", value=<redacted>)"
+}
+
+craft refine_tainted(value, parser) {
+    # Parse untrusted input once and return an immutable refined value.
+    if (not isinstance(value, TaintedValue)) {
+        # py-stmt: raise TypeError('refinement requires a TaintedValue')
+    }
+    if ((not isinstance(refinement, str)) or (not refinement["strip"]()) or (len(refinement) > 100)) {
+        # py-stmt: raise CapabilityError('refinement label must be non-empty bounded text')
+    }
+    # py-try
+    make parsed := parser(value["value"])
+    # py-except (TypeError, ValueError, UnicodeError)
+    # py-stmt: raise CapabilityError(f'{refinement} refinement failed') from exc
+    yield RefinedValue(parsed, refinement["strip"](), _REFINEMENT_PROOF)
+}
+
+craft _clean_text(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise CapabilityError(f'{name} must be text')
+    }
+    make normalized := unicodedata["normalize"]("NFC", value["strip"]())
+    if ((not normalized) or (len(normalized) > maximum)) {
+        # py-stmt: raise CapabilityError(f'{name} must contain 1..{maximum} characters')
+    }
+    if any("(unicodedata.category(char) in {'Cc', 'Cf', 'Cs'} for char in normalized)") {
+        # py-stmt: raise CapabilityError(f'{name} contains a control or hidden Unicode character')
+    }
+    yield normalized
+}
+
+craft _parse_principal(value) {
+    make text := _clean_text(value, "principal", _MAX_PRINCIPAL)
+    if (not re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}", text)) {
+        # py-stmt: raise CapabilityError('principal contains unsupported characters')
+    }
+    yield text["casefold"]()
+}
+
+craft _parse_resource(value) {
+    make text := _clean_text(value, "resource", _MAX_RESOURCE)
+    if (("\\" in text) or text["startswith"]("/") or text["endswith"]("/") or ("//" in text)) {
+        # py-stmt: raise CapabilityError('resource must be a canonical relative scope')
+    }
+    make components := text["split"]("/")
+    if any("(part in {'', '.', '..'} for part in components)") {
+        # py-stmt: raise CapabilityError('resource cannot contain empty, dot or parent path segments')
+    }
+    if any("(not re.fullmatch('[A-Za-z0-9_.:@-]{1,128}', part) for part in components)") {
+        # py-stmt: raise CapabilityError('resource contains unsupported path characters')
+    }
+    yield "/"["join"]("(part.casefold() for part in components)")
+}
+
+craft _parse_action(value) {
+    make text := _clean_text(value, "action", _MAX_ACTION_LENGTH)
+    vary normalized := re["sub"]("[\\s_]+", "-", text["casefold"]())
+    change normalized := re["sub"]("-{2,}", "-", normalized)
+    if (not re["fullmatch"]("[a-z0-9][a-z0-9.:-]{0,79}", normalized)) {
+        # py-stmt: raise CapabilityError('action must be a specific name; wildcards are forbidden')
+    }
+    yield normalized
+}
+
+# class CapabilityRequest
+# Parsed request; raw mappings never reach the authority.
+# py-ann: principal: str
+# py-ann: resource: str
+# py-ann: actions: tuple[str, ...]
+# py-ann: ttl_seconds: int
+craft CapabilityRequest____init__(self, principal, resource, actions, ttl_seconds) {
+    if (_proof != _REFINEMENT_PROOF) {
+        # py-stmt: raise TypeError('CapabilityRequest must be created by parse()')
+    }
+    make _ := object["__setattr__"](self, "principal", principal)
+    make _ := object["__setattr__"](self, "resource", resource)
+    make _ := object["__setattr__"](self, "actions", actions)
+    make _ := object["__setattr__"](self, "ttl_seconds", ttl_seconds)
+}
+
+# @classmethod
+craft CapabilityRequest__parse(cls, raw) {
+    if (not isinstance(raw, Mapping)) {
+        # py-stmt: raise CapabilityError('capability request must be a mapping')
+    }
+    make allowed := ["principal", "resource", "actions", "ttl_seconds"]
+    make unknown := (set(raw) - allowed)
+    if unknown {
+        # py-stmt: raise CapabilityError(f"unsupported capability request field(s): {', '.join(sorted(map(str, unknown)))}")
+    }
+    make required := ["principal", "resource", "actions"]
+    make missing := (required - set(raw))
+    if missing {
+        # py-stmt: raise CapabilityError(f"missing capability request field(s): {', '.join(sorted(missing))}")
+    }
+    make principal := refine_tainted(TaintedValue(raw["principal"], "capability principal"), _parse_principal, "principal")["value"]
+    make resource := refine_tainted(TaintedValue(raw["resource"], "capability resource"), _parse_resource, "resource")["value"]
+    make raw_actions := raw["actions"]
+    if (isinstance(raw_actions, [str, bytes]) or (not isinstance(raw_actions, [list, tuple, set, frozenset]))) {
+        # py-stmt: raise CapabilityError('actions must be a list or set of specific action names')
+    }
+    if (not ((1 <= len(raw_actions)) and (len(raw_actions) <= _MAX_ACTIONS))) {
+        # py-stmt: raise CapabilityError(f'actions must contain 1..{_MAX_ACTIONS} entries')
+    }
+    make actions := tuple(sorted("{refine_tainted(TaintedValue(item, 'capability action'), _parse_action, refinement='action').value for item in raw_actions}"))
+    make ttl := raw["get"]("ttl_seconds", 900)
+    if (isinstance(ttl, bool) or (not isinstance(ttl, int))) {
+        # py-stmt: raise CapabilityError('ttl_seconds must be an integer')
+    }
+    if ((not isinstance(max_ttl_seconds, int)) or isinstance(max_ttl_seconds, bool) or (max_ttl_seconds < 1)) {
+        # py-stmt: raise CapabilityError('authority maximum TTL is invalid')
+    }
+    if (not ((1 <= ttl) and (ttl <= max_ttl_seconds))) {
+        # py-stmt: raise CapabilityError(f'ttl_seconds must be within 1..{max_ttl_seconds}')
+    }
+    yield cls(principal, resource, actions, ttl, _REFINEMENT_PROOF)
+}
+
+craft CapabilityRequest____repr__(self) {
+    yield "CapabilityRequest(principal=" ++ text(self["principal"]) ++ ", resource=" ++ text(self["resource"]) ++ ", actions=" ++ text(self["actions"]) ++ ", ttl_seconds=" ++ text(self["ttl_seconds"]) ++ ")"
+}
+
+# class CapabilityToken
+# Opaque signed grant. Its signature is deliberately omitted from repr.
+# py-ann: token_id: str
+# py-ann: authority_id: str
+# py-ann: principal: str
+# py-ann: resource: str
+# py-ann: actions: tuple[str, ...]
+# py-ann: issued_at_ns: int
+# py-ann: expires_at_ns: int
+make _signature := field(false)
+craft CapabilityToken____repr__(self) {
+    yield "CapabilityToken(id=" ++ text(self["token_id"]) ++ ", principal=" ++ text(self["principal"]) ++ ", resource=" ++ text(self["resource"]) ++ ", actions=" ++ text(self["actions"]) ++ ", expires_at_ns=" ++ text(self["expires_at_ns"]) ++ ", signature=<redacted>)"
+}
+
+craft CapabilityToken____reduce_ex__(self, protocol) {
+    # py-stmt: raise TypeError('capability tokens are intentionally non-serializable')
+}
+
+# class AuthorizationDecision
+# py-ann: principal: str
+# py-ann: resource: str
+# py-ann: action: str
+# py-ann: token_id: str
+# py-ann: expires_at_ns: int
+# class CapabilityAuthority
+# Thread-safe HMAC authority with expiry, scope checks and revocation.
+make __slots__ := ["_key", "_authority_id", "_clock_ns", "_max_ttl_seconds", "_max_active_tokens", "_issued", "_lock", "_closed"]
+craft CapabilityAuthority____init__(self, secret) {
+    if ((secret != nothing) and ((not isinstance(secret, bytes)) or (len(secret) < 32))) {
+        # py-stmt: raise CapabilityError('capability authority secret must contain at least 32 bytes')
+    }
+    if (isinstance(max_ttl_seconds, bool) or (not isinstance(max_ttl_seconds, int)) or (not ((1 <= max_ttl_seconds) and (max_ttl_seconds <= 86400)))) {
+        # py-stmt: raise CapabilityError('max_ttl_seconds must be within 1..86400')
+    }
+    if (isinstance(max_active_tokens, bool) or (not isinstance(max_active_tokens, int)) or (not ((1 <= max_active_tokens) and (max_active_tokens <= 100000)))) {
+        # py-stmt: raise CapabilityError('max_active_tokens must be within 1..100000')
+    }
+    # py-assign: self._key = secret if secret is not None else secrets.token_bytes(32)
+    vary _tmp_assign := pick((secret != nothing), secret, secrets["token_bytes"](32))
+    # py-assign: self._authority_id = secrets.token_urlsafe(18)
+    change _tmp_assign := secrets["token_urlsafe"](18)
+    # py-assign: self._clock_ns = clock_ns or time.time_ns
+    change _tmp_assign := (clock_ns or time["time_ns"])
+    # py-assign: self._max_ttl_seconds = max_ttl_seconds
+    change _tmp_assign := max_ttl_seconds
+    # py-assign: self._max_active_tokens = max_active_tokens
+    change _tmp_assign := max_active_tokens
+    # py-ann: self._issued: dict[str, tuple[str, int]] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+}
+
+# @property
+craft CapabilityAuthority__max_ttl_seconds(self) {
+    yield self["_max_ttl_seconds"]
+}
+
+craft CapabilityAuthority___ensure_open(self) {
+    if self["_closed"] {
+        # py-stmt: raise CapabilityDenied('capability authority is closed')
+    }
+}
+
+craft CapabilityAuthority___purge_expired_locked(self, now) {
+    make expired := "[token_id for token_id, (_, expires) in self._issued.items() if now >= expires]"
+    each token_id in expired {
+        make _ := self["_issued"]["pop"](token_id, nothing)
+    }
+}
+
+# @staticmethod
+craft CapabilityAuthority___canonical_payload(authority_id, token_id, principal, resource, actions, issued_at_ns, expires_at_ns) {
+    make payload := {"v": 1, "authority": authority_id, "id": token_id, "principal": principal, "resource": resource, "actions": list(actions), "issued_at_ns": issued_at_ns, "expires_at_ns": expires_at_ns}
+    yield json["dumps"](payload, true, true, [",", ":"])["encode"]("ascii")
+}
+
+craft CapabilityAuthority___signature(self, token) {
+    make payload := self["_canonical_payload"](token["authority_id"], token["token_id"], token["principal"], token["resource"], token["actions"], token["issued_at_ns"], token["expires_at_ns"])
+    yield hmac["new"](self["_key"], payload, hashlib["sha256"])["digest"]()
+}
+
+craft CapabilityAuthority__issue(self, request) {
+    if (not isinstance(request, CapabilityRequest)) {
+        # py-stmt: raise CapabilityError('issue() requires a parsed CapabilityRequest')
+    }
+    if (request["ttl_seconds"] > self["_max_ttl_seconds"]) {
+        # py-stmt: raise CapabilityError("request TTL exceeds this authority's configured maximum")
+    }
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make now := self["_clock_ns"]()
+    make _ := self["_purge_expired_locked"](now)
+    if (len(self["_issued"]) >= self["_max_active_tokens"]) {
+        # py-stmt: raise CapabilityError('authority active-token limit reached')
+    }
+    make token_id := secrets["token_urlsafe"](24)
+    make unsigned := CapabilityToken(token_id, self["_authority_id"], request["principal"], request["resource"], request["actions"], now, (now + (request["ttl_seconds"] * 1000000000)), "b''")
+    make token := CapabilityToken(unsigned["token_id"], unsigned["authority_id"], unsigned["principal"], unsigned["resource"], unsigned["actions"], unsigned["issued_at_ns"], unsigned["expires_at_ns"], self["_signature"](unsigned))
+    # py-assign: self._issued[token.token_id] = (token.principal, token.expires_at_ns)
+    vary _tmp_assign := [token["principal"], token["expires_at_ns"]]
+    yield token
+}
+
+# @staticmethod
+craft CapabilityAuthority___resource_contains(granted, requested) {
+    yield ((requested == granted) or requested["startswith"]((granted + "/")))
+}
+
+craft CapabilityAuthority__verify(self, token) {
+    if (not isinstance(token, CapabilityToken)) {
+        # py-stmt: raise CapabilityDenied('no valid capability token supplied')
+    }
+    # py-try
+    make expected_principal := _parse_principal(principal)
+    make requested_resource := _parse_resource(resource)
+    make requested_action := _parse_action(action)
+    # py-except CapabilityError
+    # py-stmt: raise CapabilityDenied('authorization request did not pass refinement') from exc
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make now := self["_clock_ns"]()
+    make _ := self["_purge_expired_locked"](now)
+    make issued := self["_issued"]["get"](token["token_id"])
+    if ((token["authority_id"] != self["_authority_id"]) or (issued == nothing)) {
+        # py-stmt: raise CapabilityDenied('capability was not issued by this authority or has been revoked')
+    }
+    if (issued != [token["principal"], token["expires_at_ns"]]) {
+        # py-stmt: raise CapabilityDenied('capability registry state does not match the grant')
+    }
+    if (now < (token["issued_at_ns"] - _CLOCK_SKEW_NS)) {
+        # py-stmt: raise CapabilityDenied('capability issue time is in the future')
+    }
+    if ((now >= token["expires_at_ns"]) or (token["expires_at_ns"] <= token["issued_at_ns"])) {
+        # py-stmt: raise CapabilityDenied('capability has expired or has an invalid lifetime')
+    }
+    if ((token["expires_at_ns"] - token["issued_at_ns"]) > (self["_max_ttl_seconds"] * 1000000000)) {
+        # py-stmt: raise CapabilityDenied('capability lifetime exceeds authority policy')
+    }
+    if ((not isinstance(token["_signature"], bytes)) or (len(token["_signature"]) != hashlib["sha256"]()["digest_size"])) {
+        # py-stmt: raise CapabilityDenied('capability signature has an invalid representation')
+    }
+    if (not hmac["compare_digest"](token["_signature"], self["_signature"](token))) {
+        # py-stmt: raise CapabilityDenied('capability signature is invalid')
+    }
+    if (token["principal"] != expected_principal) {
+        # py-stmt: raise CapabilityDenied('capability principal mismatch')
+    }
+    if (not self["_resource_contains"](token["resource"], requested_resource)) {
+        # py-stmt: raise CapabilityDenied('requested resource is outside the granted scope')
+    }
+    if (not (requested_action in token["actions"])) {
+        # py-stmt: raise CapabilityDenied('requested action is not granted')
+    }
+    yield AuthorizationDecision(expected_principal, requested_resource, requested_action, token["token_id"], token["expires_at_ns"])
+}
+
+# @contextmanager
+craft CapabilityAuthority__authorized(self, token) {
+    # Hold the authority lock across a protected operation.
+    #
+    #         Revocation waits for an in-flight authorized operation to finish. Once
+    #         revoke() returns, that grant cannot start or continue another operation.
+    #
+    make _ := self["_lock"]["acquire"]()
+    # py-try
+    make decision := self["verify"](token, principal, resource, action)
+    make _ := "(yield decision)"
+    # py-finally
+    make _ := self["_lock"]["release"]()
+}
+
+craft CapabilityAuthority__revoke(self, token) {
+    if ((not isinstance(token, CapabilityToken)) or (token["authority_id"] != self["_authority_id"])) {
+        yield false
+    }
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make issued := self["_issued"]["get"](token["token_id"])
+    if ((issued == nothing) or (issued != [token["principal"], token["expires_at_ns"]])) {
+        yield false
+    }
+    if ((not isinstance(token["_signature"], bytes)) or (len(token["_signature"]) != hashlib["sha256"]()["digest_size"])) {
+        yield false
+    }
+    if (not hmac["compare_digest"](token["_signature"], self["_signature"](token))) {
+        yield false
+    }
+    make _ := self["_issued"]["pop"](token["token_id"], nothing)
+    yield true
+}
+
+craft CapabilityAuthority__revoke_principal(self, principal) {
+    # py-try
+    make normalized := _parse_principal(principal)
+    # py-except CapabilityError
+    # py-stmt: raise CapabilityError('principal could not be refined for revocation') from exc
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make targets := "[token_id for token_id, (owner, _) in self._issued.items() if owner == normalized]"
+    each token_id in targets {
+        make _ := self["_issued"]["pop"](token_id, nothing)
+    }
+    yield len(targets)
+}
+
+craft CapabilityAuthority__revoke_all(self) {
+    # py-with: self._lock
+    make _ := self["_ensure_open"]()
+    make count := len(self["_issued"])
+    make _ := self["_issued"]["clear"]()
+    yield count
+}
+
+# @property
+craft CapabilityAuthority__active_count(self) {
+    # py-with: self._lock
+    if self["_closed"] {
+        yield 0
+    }
+    make _ := self["_purge_expired_locked"](self["_clock_ns"]())
+    yield len(self["_issued"])
+}
+
+craft CapabilityAuthority__close(self) {
+    # py-with: self._lock
+    make _ := self["_issued"]["clear"]()
+    # py-assign: self._key = bytes(len(self._key))
+    vary _tmp_assign := bytes(len(self["_key"]))
+    # py-assign: self._closed = True
+    change _tmp_assign := true
+}
+
+craft CapabilityAuthority____enter__(self) {
+    make _ := self["_ensure_open"]()
+    yield self
+}
+
+craft CapabilityAuthority____exit__(self, exc_type, exc, traceback) {
+    make _ := self["close"]()
+}
+
+make __all__ := ["AuthorizationDecision", "CapabilityAuthority", "CapabilityDenied", "CapabilityError", "CapabilityRequest", "CapabilityToken", "RefinedValue", "TaintedValue", "refine_tainted"]

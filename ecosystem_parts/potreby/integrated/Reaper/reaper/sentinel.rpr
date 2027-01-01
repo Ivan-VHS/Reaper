@@ -1,0 +1,117 @@
+# Converted from Python: integrated/Reaper/reaper/sentinel.py
+# Target language: Reaper (.rpr)
+
+# In-process health observation and advisory recovery decisions.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from dataclasses import dataclass
+# class HealthSample
+# py-ann: cpu_load: float
+# py-ann: memory_pressure: float
+# py-ann: error_rate: float
+# py-ann: latency_ms: float
+make mailbox_depth := 0
+# class SentinelPolicy
+make cpu_warning := 0.85
+make cpu_critical := 0.97
+make memory_warning := 0.85
+make memory_critical := 0.97
+make error_warning := 0.02
+make error_critical := 0.1
+make latency_warning_ms := 500.0
+make latency_critical_ms := 2000.0
+make mailbox_warning := 1000
+make mailbox_critical := 10000
+make sustained_critical_samples := 3
+craft SentinelPolicy____post_init__(self) {
+    make ratios := [self["cpu_warning"], self["cpu_critical"], self["memory_warning"], self["memory_critical"], self["error_warning"], self["error_critical"]]
+    if any("(not math.isfinite(value) or not 0 <= value <= 1 for value in ratios)") {
+        # py-stmt: raise ValueError('ratio thresholds must be finite values between 0 and 1')
+    }
+    if ((self["cpu_warning"] > self["cpu_critical"]) or (self["memory_warning"] > self["memory_critical"])) {
+        # py-stmt: raise ValueError('warning thresholds cannot exceed critical thresholds')
+    }
+    if (self["error_warning"] > self["error_critical"]) {
+        # py-stmt: raise ValueError('error warning threshold cannot exceed critical threshold')
+    }
+    if ((self["latency_warning_ms"] < 0) or (self["latency_critical_ms"] < self["latency_warning_ms"])) {
+        # py-stmt: raise ValueError('latency thresholds are invalid')
+    }
+    if ((self["mailbox_warning"] < 0) or (self["mailbox_critical"] < self["mailbox_warning"])) {
+        # py-stmt: raise ValueError('mailbox thresholds are invalid')
+    }
+    if (self["sustained_critical_samples"] < 1) {
+        # py-stmt: raise ValueError('sustained_critical_samples must be positive')
+    }
+}
+
+# class SentinelReport
+# py-ann: sequence: int
+# py-ann: severity: str
+# py-ann: action: str
+# py-ann: reasons: tuple[str, ...]
+# py-ann: consecutive_critical: int
+# class VanguardSentinel
+# Classifies supplied samples; it never restarts processes or scales services.
+craft VanguardSentinel____init__(self, policy) {
+    # py-assign: self.policy = policy or SentinelPolicy()
+    vary _tmp_assign := (policy or SentinelPolicy())
+    # py-assign: self.sequence = 0
+    change _tmp_assign := 0
+    # py-assign: self._consecutive_critical = 0
+    change _tmp_assign := 0
+}
+
+craft VanguardSentinel__observe(self, sample) {
+    if (not isinstance(sample, HealthSample)) {
+        # py-stmt: raise TypeError('sample must be a HealthSample')
+    }
+    make ratios := [sample["cpu_load"], sample["memory_pressure"], sample["error_rate"]]
+    if any("(not math.isfinite(value) or not 0 <= value <= 1 for value in ratios)") {
+        # py-stmt: raise ValueError('CPU, memory and error rates must be finite values between 0 and 1')
+    }
+    if ((not math["isfinite"](sample["latency_ms"])) or (sample["latency_ms"] < 0)) {
+        # py-stmt: raise ValueError('latency_ms must be a finite non-negative number')
+    }
+    if (isinstance(sample["mailbox_depth"], bool) or (not isinstance(sample["mailbox_depth"], int)) or (sample["mailbox_depth"] < 0)) {
+        # py-stmt: raise ValueError('mailbox_depth must be a non-negative integer')
+    }
+    make p := self["policy"]
+    make warning := []
+    make critical := []
+    each _item in [[sample["cpu_load"], p["cpu_warning"], p["cpu_critical"], "cpu"], [sample["memory_pressure"], p["memory_warning"], p["memory_critical"], "memory"], [sample["error_rate"], p["error_warning"], p["error_critical"], "error_rate"], [sample["latency_ms"], p["latency_warning_ms"], p["latency_critical_ms"], "latency_ms"], [sample["mailbox_depth"], p["mailbox_warning"], p["mailbox_critical"], "mailbox_depth"]] {
+        if (value >= hard) {
+            make _ := critical["append"](label)
+        } else {
+            if (value >= warn) {
+                make _ := warning["append"](label)
+            }
+        }
+    }
+    # py-aug: self.sequence += 1
+    if critical {
+        # py-aug: self._consecutive_critical += 1
+        make severity := "critical"
+        make action := pick((self["_consecutive_critical"] >= p["sustained_critical_samples"]), "review-restart-or-scale", "investigate")
+        make reasons := tuple((critical + warning))
+    } else {
+        if warning {
+            # py-assign: self._consecutive_critical = 0
+            vary _tmp_assign := 0
+            # py-assign: severity, action, reasons = ('warning', 'investigate', tuple(warning))
+            vary _tmp_assign := ["warning", "investigate", tuple(warning)]
+            make severity := _tmp_assign[0]
+            make action := _tmp_assign[1]
+            make reasons := _tmp_assign[2]
+        } else {
+            # py-assign: self._consecutive_critical = 0
+            vary _tmp_assign := 0
+            # py-assign: severity, action, reasons = ('healthy', 'none', ())
+            vary _tmp_assign := ["healthy", "none", []]
+            make severity := _tmp_assign[0]
+            make action := _tmp_assign[1]
+            make reasons := _tmp_assign[2]
+        }
+    }
+    yield SentinelReport(self["sequence"], severity, action, reasons, self["_consecutive_critical"])
+}

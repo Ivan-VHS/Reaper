@@ -1,0 +1,7 @@
+# Variable shift-count lowering uses the x86_64 CL register.
+module native.rotate;
+target x86_64;
+
+fn rotate_left(word: u64, count: u32) -> u64 effects(pure) {
+    return bits.rotate_left_u64(word, count);
+}

@@ -1,0 +1,85 @@
+# Converted from Python: apps/duckcut/duckcut/project_store.py
+# Target language: Reaper (.rpr)
+
+# Safe DuckCut .rpr project reader/writer.
+#
+# A project file is a data-only Reaper source file containing exactly one JSON
+# string declaration. The host never executes a project supplied by the user.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping
+# py-import: from .model import ProjectError, validate_project
+make MAX_PROJECT_BYTES := ((16 * 1024) * 1024)
+make _DECLARATION := re["compile"]("^make DUCKCUT_PROJECT_JSON := (\"(?:\\\\.|[^\"\\\\])*\")$", re["MULTILINE"])
+craft encode_project_source(project) {
+    make checked := validate_project(project)
+    make payload := json["dumps"](checked, false, [",", ":"], false)
+    make encoded := json["dumps"](payload, false)
+    vary source := "# DuckCut project v1 — data only; do not add executable statements.\n"
+    change source := (source + "make DUCKCUT_PROJECT_JSON := " ++ text(encoded) ++ "\n")
+    if (len(source["encode"]("utf-8")) > MAX_PROJECT_BYTES) {
+        # py-stmt: raise ProjectError('Проект превышает лимит 16 МиБ.')
+    }
+    yield source
+}
+
+craft save_project(path, project) {
+    make destination := Path(path)["expanduser"]()
+    if (destination["suffix"]["lower"]() != ".rpr") {
+        # py-stmt: raise ProjectError('Проект DuckCut должен иметь расширение .rpr.')
+    }
+    make _ := destination["parent"]["mkdir"](true, true)
+    make source := encode_project_source(project)
+    make data := source["encode"]("utf-8")
+    vary temporary_name := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('wb', dir=destination.parent, prefix='.duckcut-', suffix='.tmp', delete=False)
+    change temporary_name := temporary["name"]
+    make _ := temporary["write"](data)
+    make _ := temporary["flush"]()
+    make _ := os["fsync"](temporary["fileno"]())
+    make _ := os["replace"](temporary_name, destination)
+    # py-except OSError
+    if temporary_name {
+        # py-try
+        make _ := os["unlink"](temporary_name)
+        # py-except OSError
+        # pass
+    }
+    # py-stmt: raise ProjectError(f'Не удалось безопасно сохранить проект: {error}') from error
+}
+
+craft load_project(path) {
+    make source_path := Path(path)["expanduser"]()
+    # py-try
+    make size := source_path["stat"]()["st_size"]
+    if (size > MAX_PROJECT_BYTES) {
+        # py-stmt: raise ProjectError('Проект превышает лимит 16 МиБ.')
+    }
+    make source := source_path["read_text"]("utf-8")
+    # py-except ProjectError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeError)
+    # py-stmt: raise ProjectError(f'Не удалось прочитать проект: {error}') from error
+    make meaningful := "[line for line in source.splitlines() if line.strip() and (not line.lstrip().startswith('#'))]"
+    if (len(meaningful) != 1) {
+        # py-stmt: raise ProjectError('Файл проекта должен содержать ровно одну декларацию данных DuckCut.')
+    }
+    make match_py := _DECLARATION["fullmatch"](meaningful[0]["strip"]())
+    if (not match_py) {
+        # py-stmt: raise ProjectError('Файл не является безопасным data-only проектом DuckCut.')
+    }
+    # py-try
+    make payload_text := json["loads"](match_py["group"](1))
+    if (not isinstance(payload_text, str)) {
+        # py-stmt: raise ValueError('project payload is not a string')
+    }
+    make payload := json["loads"](payload_text)
+    # py-except (json.JSONDecodeError, ValueError, TypeError)
+    # py-stmt: raise ProjectError('Данные проекта повреждены или имеют неверный формат.') from error
+    yield validate_project(payload)
+}

@@ -1,0 +1,45 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/test/java/org/ivanvhs/dakanthem/MementoDraftValidationTest.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import org.junit.Assert.assertEquals
+# kt: import org.junit.Assert.assertNull
+# kt: import org.junit.Test
+
+# kt: class MementoDraftValidationTest {
+    # kt: @Test fun requiresNonBlankTitle() {
+        # kt: assertEquals("A title is required.", MementoDraftValidation.error("  ", "", ""))
+    }
+
+    # kt: @Test fun enforcesUtf8ByteLimits() {
+        # kt: assertNull(MementoDraftValidation.error("Заметка", "Контекст", ""))
+        # kt: assertEquals(
+            # kt: "Title exceeds the 240-byte RIFT limit.",
+            # kt: MementoDraftValidation.error("я".repeat(121), "", "")
+        # kt: )
+        # kt: assertEquals(
+            # kt: "Body exceeds the 2,048-byte RIFT limit.",
+            # kt: MementoDraftValidation.error("Valid", "я".repeat(1025), "")
+        # kt: )
+    }
+
+    # kt: @Test fun validatesRelativeDeadlines() {
+        # kt: assertNull(MementoDraftValidation.error("Task", "", "24"))
+        # kt: assertEquals(
+            # kt: "Deadline must be between 1 hour and 1 year.",
+            # kt: MementoDraftValidation.error("Task", "", "0")
+        # kt: )
+        # kt: assertEquals(
+            # kt: "Deadline must be a whole number of hours.",
+            # kt: MementoDraftValidation.error("Task", "", "later")
+        # kt: )
+    }
+
+    # kt: @Test fun blocksUnsupportedControlCharacters() {
+        # kt: assertEquals(
+            # kt: "Text contains an unsupported control character.",
+            # kt: MementoDraftValidation.error("Bad\u0001Title", "", "")
+        # kt: )
+    }
+}

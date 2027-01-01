@@ -1,0 +1,106 @@
+# Converted from Python: tools/emit_vra26_policy_input.py
+# Target language: Reaper (.rpr)
+
+# Generate a safe Reaper policy invocation from a VRA-26 release report.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REPORT_SCHEMA := "ventusample.industry-release-report.vra26"
+# class PolicyInputError(ValueError)
+# The release report cannot be trusted as Reaper policy input.
+craft _canonical(report) {
+    make payload := "{key: value for key, value in report.items() if key != 'report_sha256'}"
+    yield json["dumps"](payload, true, [",", ":"], true, false)["encode"]("utf-8")
+}
+
+craft _render(value) {
+    if isinstance(value, bool) {
+        yield pick(value, "true", "false")
+    }
+    if isinstance(value, int) {
+        yield str(value)
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise PolicyInputError('non-finite numeric policy evidence is forbidden')
+        }
+        yield repr(value)
+    }
+    if isinstance(value, str) {
+        yield json["dumps"](value, true)
+    }
+    if isinstance(value, list) {
+        yield (("[" + ", "["join"]("(_render(item) for item in value)")) + "]")
+    }
+    # py-stmt: raise PolicyInputError(f'unsupported policy value type: {type(value).__name__}')
+}
+
+craft render_policy_source(report) {
+    if (report["get"]("schema") != REPORT_SCHEMA) {
+        # py-stmt: raise PolicyInputError('unsupported VRA-26 report schema')
+    }
+    make supplied_digest := report["get"]("report_sha256")
+    if ((not isinstance(supplied_digest, str)) or (hashlib["sha256"](_canonical(report))["hexdigest"]() != supplied_digest)) {
+        # py-stmt: raise PolicyInputError('release report SHA-256 verification failed')
+    }
+    make policy := report["get"]("policy_input")
+    if (not isinstance(policy, dict)) {
+        # py-stmt: raise PolicyInputError('release report does not contain policy_input')
+    }
+    make profile := policy["get"]("profile")
+    make assets := policy["get"]("assets")
+    make pack := policy["get"]("pack")
+    if ((not isinstance(profile, list)) or (not isinstance(assets, list)) or (not isinstance(pack, list))) {
+        # py-stmt: raise PolicyInputError('release report policy_input is malformed')
+    }
+    if (not assets) {
+        # py-stmt: raise PolicyInputError('release report has no per-asset evidence')
+    }
+    make expected_ready := (report["get"]("release_allowed") == true)
+    make lines := ["# Generated from a SHA-256 verified VRA-26 release report.", "# Do not hand-edit; regenerate after changing the report.", "import \"reaper-ports/v1/sample_pipeline.rpr\" as vra26", "", "make vra26_profile := " ++ text(_render(profile)), "make vra26_assets := " ++ text(_render(assets)), "make vra26_pack := " ++ text(_render(pack)), "make vra26_decision := vra26[\"industry_pack_release_admission\"](vra26_profile, vra26_assets, vra26_pack)"]
+    if expected_ready {
+        make _ := lines["append"]("assert(vra26_decision == \"admit-industry-pack-2026\", \"VRA-26 scanner report was READY but Reaper policy denied the pack\")")
+        make _ := lines["append"]("emit \"VENTUSAMPLE_VRA26_RELEASE_POLICY:READY\"")
+    } else {
+        make _ := lines["append"]("assert(vra26_decision != \"admit-industry-pack-2026\", \"VRA-26 scanner report was BLOCKED but Reaper policy admitted the pack\")")
+        make _ := lines["append"]("emit \"VENTUSAMPLE_VRA26_RELEASE_POLICY:BLOCKED\"")
+    }
+    yield ("\n"["join"](lines) + "\n")
+}
+
+craft write_policy_source(report_path, output_path) {
+    make report_file := Path(report_path)
+    # py-try
+    make report := json["loads"](report_file["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise PolicyInputError(f'cannot read release report: {error}') from error
+    if (not isinstance(report, dict)) {
+        # py-stmt: raise PolicyInputError('release report must be a JSON object')
+    }
+    make source := render_policy_source(report)
+    make output := Path(output_path)
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := output["write_text"](source, "utf-8", "\n")
+    yield output
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("report", Path)
+    make _ := parser["add_argument"]("--output", Path, true)
+    make args := parser["parse_args"]()
+    # py-try
+    make output := write_policy_source(args["report"], args["output"])
+    # py-except (PolicyInputError, OSError)
+    make _ := parser["error"](str(error))
+    emit output
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

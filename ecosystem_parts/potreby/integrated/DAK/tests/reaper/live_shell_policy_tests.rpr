@@ -1,0 +1,94 @@
+# Reaper conformance tests for DAK live-shell policy v1.
+import "duckos/ui/live_shell.rpr" as shell
+import "duckos/ui/theme.rpr" as theme
+
+make engineering := [
+    "context.compiler", "engineering", "edit-source", "reaper", 1, "src/main.rpr",
+    ["reaper-studio", "pytyliki-workbench"],
+    ["README.md", "src/main.rpr"],
+    ["compiler-watch", "local-index"],
+    ["build-events", "diagnostics"]
+]
+assert(shell["context_valid"](engineering), "engineering context is valid")
+assert(shell["context_profile"](engineering) == "editor-diagnostics-inspector", "engineering context selects the IDE composition")
+assert(shell["context_bundle_decision"](engineering, ["reaper-studio"], ["src/main.rpr"], ["compiler-watch"], ["build-events"]) == "admit-context-bundle-policy-only", "linked resources are admitted")
+assert(shell["context_bundle_decision"](engineering, ["unlisted-app"], [], [], []) == "deny-unlinked-application", "unlinked applications are rejected")
+assert(not shell["context_valid"](["bad"]), "malformed context is rejected")
+
+make audio := [
+    "context.audio", "audio", "edit-arrangement", "ventusample", 2, "kick.wav",
+    ["ventusample-workbench"], ["kick.wav", "session.json"],
+    ["audio-engine", "meter-bridge"], ["audio-output", "analysis"]
+]
+assert(shell["context_profile"](audio) == "session-mixer-timeline", "audio context selects the mixer composition")
+
+make object := ["object.source", "code", "src/main.rpr", 0, 1, "trusted", 1, false, true]
+make object_grants := ["object.inspect", "object.metadata.write"]
+assert(shell["object_descriptor_valid"](object), "code object descriptor is valid")
+assert(shell["object_inspect_decision"](object, object_grants) == "allow-read-only-inspection-policy", "inspector admits read-only inspection")
+assert(shell["object_property_write_decision"](object, "notes", "metadata", object_grants) == "allow-metadata-write-policy-only", "user metadata is editable")
+assert(shell["object_property_write_decision"](object, "permissions", "metadata", object_grants) == "deny-protected-property", "host permissions are not mutable metadata")
+assert(shell["object_property_write_decision"](object, "notes", "host-permissions", object_grants) == "deny-native-broker-required", "host ACL changes require a native broker")
+make system_object := ["object.kernel", "process", "kernel", 0, 0, "trusted", 1, true, false]
+assert(shell["object_property_write_decision"](system_object, "notes", "metadata", object_grants) == "deny-immutable-object", "system object cannot be edited")
+
+make task := ["build.reaper", "build", "running", 75, 1073741824, 3000000, "checkpoint.1", true]
+make task_grants := ["chronograph.task.pause", "chronograph.task.resume", "chronograph.task.budget", "chronograph.task.rollback"]
+assert(shell["task_descriptor_valid"](task), "task descriptor is valid")
+assert(shell["task_control_decision"](task, "pause", task_grants) == "allow-pause-policy-only", "running task may request pause")
+assert(shell["task_control_decision"](task, "resume", task_grants) == "deny-invalid-state", "running task cannot be resumed twice")
+make paused_task := ["build.reaper", "build", "paused", 75, 1073741824, 3000000, "checkpoint.1", true]
+assert(shell["task_control_decision"](paused_task, "rollback", task_grants) == "allow-rollback-policy-only", "reversible task with checkpoint may request rollback")
+make uncheckpointed := ["build.reaper", "build", "paused", 75, 1073741824, 3000000, "", true]
+assert(shell["task_control_decision"](uncheckpointed, "rollback", task_grants) == "deny-missing-reversible-checkpoint", "rollback without checkpoint is denied")
+assert(shell["task_budget_decision"](task, 50, 536870912, task_grants) == "allow-budget-policy-only", "bounded task budget is admitted")
+assert(not shell["task_transition_valid"]("completed", "running"), "completed task cannot silently resume")
+
+make timeline := [
+    [1, "build.reaper", "started", "queued", "running", 1000, ""],
+    [2, "build.reaper", "checkpoint", "running", "running", 2000, "checkpoint.1"],
+    [3, "build.reaper", "paused", "running", "paused", 3000, "checkpoint.1"]
+]
+assert(shell["timeline_valid"](timeline), "monotonic timeline is valid")
+assert(not shell["timeline_valid"]([timeline[0], [2, "build.reaper", "paused", "running", "paused", 900, ""]]), "timeline sequence remains monotonic")
+
+make command := ["keyboard", "build.start", "reaper-project", 1, 11, 128]
+make command_grants := ["build.start", "ui.app.open", "graph.read", "data.pipe"]
+assert(shell["command_valid"](command), "build command envelope is valid")
+assert(shell["command_route_decision"](command, "user_session", command_grants) == "route-build-service-policy", "build command routes to the build service")
+assert(shell["command_route_decision"](command, "machine", command_grants) == "deny-scope", "machine-wide command scope is denied")
+assert(not shell["command_valid"](["text", "shell.exec", "format c:", 0, 12, 32]), "arbitrary shell execution is not a command intent")
+make profile_command := ["text", "profile.set", "eco", 0, 13, 0]
+assert(shell["command_valid"](profile_command), "known energy profile is valid")
+assert(not shell["command_valid"](["text", "profile.set", "overclock", 0, 14, 0]), "unknown system profile is rejected")
+
+make audio_pipeline := ["ventusample.out", "meter.in", "audio", "audio", 4096]
+make bad_pipeline := ["ventusample.out", "file.in", "audio", "file", 4096]
+assert(shell["pipeline_valid"](audio_pipeline), "matching typed streams can be connected")
+assert(shell["pipeline_route_decision"](audio_pipeline, ["data.pipe"]) == "allow-typed-route-policy-only", "typed pipeline needs a grant")
+assert(not shell["pipeline_valid"](bad_pipeline), "mismatched stream types are rejected")
+
+make nodes := [
+    ["repo.reaper", "repository", "active", "Reaper repository"],
+    ["file.main", "file", "active", "main.rpr"],
+    ["process.build", "process", "running", "Build"]
+]
+make edges := [
+    ["repo.reaper", "file.main", "contains"],
+    ["file.main", "process.build", "executes"]
+]
+assert(shell["graph_valid"](nodes, edges), "dependency graph is valid")
+assert(shell["graph_open_decision"](nodes, edges, "repo.reaper", 4, ["graph.read"]) == "allow-graph-read-policy-only", "bounded graph traversal is admitted")
+assert(shell["graph_open_decision"](nodes, edges, "missing.node", 4, ["graph.read"]) == "deny-unknown-start-node", "unknown graph origin is rejected")
+assert(not shell["graph_valid"](nodes, [["repo.reaper", "missing.node", "contains"]]), "dangling graph edge is rejected")
+assert(not shell["graph_traversal_budget_valid"](257, 1025, 9), "graph traversal budget is bounded")
+
+make warning_event := [1, 1, "build.reaper", "warning", 91, "percent", 5000]
+make critical_event := [1, 2, "build.reaper", "critical", 99, "percent", 6000]
+assert(shell["state_event_valid"](warning_event), "semantic state event is valid")
+assert(shell["state_publish_decision"](warning_event, 0, ["shell.state.publish"]) == "publish-state-policy-only", "state event passes capability and sequence checks")
+assert(shell["semantic_accent_role"]("warning") == "warning", "warning maps to ochre semantic role")
+assert(shell["semantic_accent_role"]("critical") == "danger", "critical maps to danger semantic role")
+assert(theme["status_color"]("warning") == "#D69E36", "theme supplies a dedicated ochre warning token")
+
+print("DAK_LIVE_SHELL_POLICY:PASS")

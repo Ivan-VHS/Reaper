@@ -1,0 +1,193 @@
+# Converted from Python: integrated/DAK/projects/reaper/tools/reaper_patch.py
+# Target language: Reaper (.rpr)
+
+# Create, verify, apply and reverse review-gated REAPER patch proposals.
+# py-import: from __future__ import annotations
+# py-import: import argparse, hashlib, json, re, subprocess, sys
+# py-import: from pathlib import Path, PurePosixPath
+make SCHEMA := "reaper.patch-proposal/v1"
+make DIFF_PATH := re["compile"]("^diff --git a/(.+) b/(.+)$")
+craft run_git(root) {
+    make result := subprocess["run"](["git", "-C", str(root), args], input_text, true, subprocess["PIPE"], subprocess["PIPE"], false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or f"git {' '.join(args)} failed")
+    }
+    yield result["stdout"]
+}
+
+craft run_git_bytes(root) {
+    # Run Git without newline decoding or text-mode translation.
+    make result := subprocess["run"](["git", "-C", str(root), args], subprocess["PIPE"], subprocess["PIPE"], false)
+    if result["returncode"] {
+        make message := result["stderr"]["decode"]("utf-8", "replace")["strip"]()
+        # py-stmt: raise RuntimeError(message or f"git {' '.join(args)} failed")
+    }
+    yield result["stdout"]
+}
+
+craft sha256(data) {
+    yield hashlib["sha256"](data)["hexdigest"]()
+}
+
+craft safe_path(value) {
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or (not value) or any("(part in ('', '.', '..') for part in path.parts)")) {
+        # py-stmt: raise ValueError(f'unsafe patch path: {value!r}')
+    }
+    if (path["parts"][0] == ".git") {
+        # py-stmt: raise ValueError('patches may not modify .git')
+    }
+    yield value
+}
+
+craft ensure_no_symlink(root, value) {
+    vary current := root
+    each part in PurePosixPath(safe_path(value))["parts"] {
+        change current := (current / part)
+        if current["is_symlink"]() {
+            # py-stmt: raise ValueError(f'symlink path component is not allowed: {value}')
+        }
+    }
+}
+
+craft changed_paths(patch) {
+    make found := []
+    each line in patch["splitlines"]() {
+        make match_py := DIFF_PATH["match"](line)
+        if match_py {
+            # py-assign: left, right = (safe_path(match.group(1)), safe_path(match.group(2)))
+            vary _tmp_assign := [safe_path(match_py["group"](1)), safe_path(match_py["group"](2))]
+            make left := _tmp_assign[0]
+            make right := _tmp_assign[1]
+            if (left != right) {
+                # py-stmt: raise ValueError('renames are not supported by v1')
+            }
+            make _ := found["append"](left)
+        }
+    }
+    if (not found) {
+        # py-stmt: raise ValueError('patch contains no tracked file changes')
+    }
+    if (len(found) != len(set(found))) {
+        # py-stmt: raise ValueError('patch contains duplicate file sections')
+    }
+    yield found
+}
+
+craft create_proposal(root, base, head, output) {
+    make patch := run_git(root, "diff", "--no-ext-diff", "--binary", "--no-renames", base, head, "--")
+    make paths := changed_paths(patch)
+    make files := []
+    each path in paths {
+        # py-try
+        vary original := run_git_bytes(root, "cat-file", "--filters", text(base) ++ ":" ++ text(path))
+        # py-except RuntimeError
+        change original := "b''"
+        make _ := files["append"]({"path": path, "base_sha256": sha256(original)})
+    }
+    make manifest := {"schema": SCHEMA, "base": base, "head": head, "patch_sha256": sha256(patch["encode"]()), "files": files, "test_plan": ["cmake -S . -B build", "cmake --build build --parallel", "ctest --test-dir build --output-on-failure"], "policy": {"automatic_apply": false, "automatic_execution": false, "review_required": true, "rollback": "git apply --reverse after reverse-check"}}
+    make _ := output["mkdir"](true, true)
+    make _ := (output / "proposal.patch")["write_text"](patch, "utf-8")
+    make _ := (output / "manifest.json")["write_text"]((json["dumps"](manifest, 2) + "\n"), "utf-8")
+    emit "proposal created: " ++ text(output) ++ " (" ++ text(len(paths)) ++ " files)"
+}
+
+craft load_proposal(root, proposal) {
+    make manifest := json["loads"]((proposal / "manifest.json")["read_text"]("utf-8"))
+    make patch := (proposal / "proposal.patch")["read_text"]("utf-8")
+    if (manifest["get"]("schema") != SCHEMA) {
+        # py-stmt: raise ValueError('unsupported proposal schema')
+    }
+    if (sha256(patch["encode"]()) != manifest["get"]("patch_sha256")) {
+        # py-stmt: raise ValueError('patch digest mismatch; proposal may have been modified')
+    }
+    make paths := changed_paths(patch)
+    if (paths != "[item['path'] for item in manifest.get('files', [])]") {
+        # py-stmt: raise ValueError('manifest file list does not match patch')
+    }
+    each item in manifest["files"] {
+        make _ := ensure_no_symlink(root, item["path"])
+        # py-try
+        vary current := (root / item["path"])["read_bytes"]()
+        # py-except FileNotFoundError
+        change current := "b''"
+        if (sha256(current) != item["base_sha256"]) {
+            # py-stmt: raise ValueError(f"base content changed: {item['path']}")
+        }
+    }
+    yield [manifest, patch]
+}
+
+craft verify(root, proposal) {
+    # py-assign: _, patch = load_proposal(root, proposal)
+    vary _tmp_assign := load_proposal(root, proposal)
+    make _ := _tmp_assign[0]
+    make patch := _tmp_assign[1]
+    make _ := run_git(root, "apply", "--check", patch)
+    emit "PASS: digest, paths, base hashes and git apply check"
+}
+
+craft apply(root, proposal) {
+    # py-assign: _, patch = load_proposal(root, proposal)
+    vary _tmp_assign := load_proposal(root, proposal)
+    make _ := _tmp_assign[0]
+    make patch := _tmp_assign[1]
+    make _ := run_git(root, "apply", "--check", patch)
+    make _ := run_git(root, "apply", patch)
+    emit "patch applied; retain proposal directory for rollback"
+}
+
+craft rollback(root, proposal) {
+    make manifest := json["loads"]((proposal / "manifest.json")["read_text"]("utf-8"))
+    make patch := (proposal / "proposal.patch")["read_text"]("utf-8")
+    if ((manifest["get"]("schema") != SCHEMA) or (sha256(patch["encode"]()) != manifest["get"]("patch_sha256"))) {
+        # py-stmt: raise ValueError('invalid proposal or patch digest mismatch')
+    }
+    if (changed_paths(patch) != "[item['path'] for item in manifest.get('files', [])]") {
+        # py-stmt: raise ValueError('manifest file list does not match patch')
+    }
+    each item in manifest["files"] {
+        make _ := ensure_no_symlink(root, item["path"])
+    }
+    make _ := run_git(root, "apply", "--check", "--reverse", patch)
+    make _ := run_git(root, "apply", "--reverse", patch)
+    emit "rollback applied"
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--repo", Path, Path["cwd"]())
+    make sub := parser["add_subparsers"]("command", true)
+    make create := sub["add_parser"]("propose")
+    make _ := create["add_argument"]("--base", true)
+    make _ := create["add_argument"]("--head", true)
+    make _ := create["add_argument"]("--out", Path, true)
+    each name in ["verify", "apply", "rollback"] {
+        make command := sub["add_parser"](name)
+        make _ := command["add_argument"]("proposal", Path)
+    }
+    make args := parser["parse_args"](argv)
+    make root := args["repo"]["resolve"]()
+    # py-try
+    if (args["command"] == "propose") {
+        make _ := create_proposal(root, args["base"], args["head"], args["out"]["resolve"]())
+    } else {
+        if (args["command"] == "verify") {
+            make _ := verify(root, args["proposal"]["resolve"]())
+        } else {
+            if (args["command"] == "apply") {
+                make _ := apply(root, args["proposal"]["resolve"]())
+            } else {
+                make _ := rollback(root, args["proposal"]["resolve"]())
+            }
+        }
+    }
+    # py-except (OSError, ValueError, RuntimeError, json.JSONDecodeError)
+    emit "reaper-patch: error: " ++ text(exc)
+    yield 1
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

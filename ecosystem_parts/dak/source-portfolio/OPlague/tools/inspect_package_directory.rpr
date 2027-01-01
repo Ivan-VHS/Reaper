@@ -1,0 +1,32 @@
+# Converted from Python: source-portfolio/OPlague/tools/inspect_package_directory.py
+# Target language: Reaper (.rpr)
+
+# Inspect every INF/ZIP package in a directory without extracting content.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from oplague.inspection import inspect_package
+# py-import: from tools.inspection_batch import BatchInspectionBudget, inspect_directory
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only bounded inspection of every INF/ZIP driver package in a directory.")
+    make _ := parser["add_argument"]("directory", Path)
+    make _ := parser["add_argument"]("--max-depth", int, 8)
+    make _ := parser["add_argument"]("--max-packages", int, 64)
+    make _ := parser["add_argument"]("--max-package-bytes", int, ((512 * 1024) * 1024))
+    make _ := parser["add_argument"]("--max-total-bytes", int, (((8 * 1024) * 1024) * 1024))
+    make args := parser["parse_args"](argv)
+    # py-try
+    make budget := BatchInspectionBudget(args["max_packages"], args["max_package_bytes"], args["max_total_bytes"])
+    make reports := inspect_directory(args["directory"], inspect_package, budget, args["max_depth"])
+    # py-except (OSError, ValueError, TypeError)
+    emit "oplague directory inspection: " ++ text(error)
+    yield 2
+    emit json["dumps"]({"schema": "oplague.directory-inspection.v1", "root": str(args["directory"]["resolve"]()), "packages_inspected": len(reports), "read_only": true, "extracted": false, "executed": false, "reports": reports}, false, true, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

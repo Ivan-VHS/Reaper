@@ -1,0 +1,150 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tools/quality_remediation.py
+# Target language: Reaper (.rpr)
+
+# Validate the repository's 20x3 correction/coverage/defect profile.
+#
+# The evaluator checks structure, exact vocabulary and repository-local evidence paths.
+# It intentionally does not claim that file presence proves behavior correctness.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path, PurePosixPath, PureWindowsPath
+# py-import: from typing import Any, Mapping
+make SCHEMA := "anatidae.quality-remediation.v1"
+make CORRECTIONS := ["Исправление", "Корректировка", "Устранение", "Поправка", "Налаживание", "Отладка", "Доработка", "Оптимизация", "Реконструкция", "Модернизация", "Обновление", "Ревизия", "Восстановление", "Регулировка", "Совершенствование", "Рефакторинг", "Стабилизация", "Согласование", "Унификация", "Безошибочность"]
+make COVERAGE := ["Всеобъемлемость", "Всесторонность", "Комплексность", "Полнота", "Исчерпывающесть", "Универсальность", "Многогранность", "Масштабность", "Охватность", "Многоаспектность", "Многопрофильность", "Разносторонность", "Всеохватность", "Целостность", "Совокупность", "Глобальность", "Безграничность", "Исчерпывающесть", "Фундаментальность", "Энциклопедичность"]
+make DEFECTS := ["Ошибки", "Погрешности", "Неточности", "Недочёты", "Просчёты", "Отклонения", "Дефекты", "Изъяны", "Недостатки", "Оплошности", "Промахи", "Сбои", "Нарушения", "Упущения", "Несоответствия", "Дисфункции", "Неисправности", "Оговорки", "Ляпы", "Деформации"]
+make EXPECTED_TERMS := tuple(zip(CORRECTIONS, COVERAGE, DEFECTS))
+# class QualityRemediationError(ValueError)
+# Raised when a remediation profile violates its contract.
+craft _load(source) {
+    if isinstance(source, Mapping) {
+        yield dict(source)
+    }
+    # py-try
+    make value := json["loads"](Path(source)["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise QualityRemediationError(f'cannot load profile: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise QualityRemediationError('profile root must be a JSON object')
+    }
+    yield value
+}
+
+craft _safe_evidence_path(root, value) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise QualityRemediationError('evidence paths must be non-empty strings')
+    }
+    make posix := PurePosixPath(value)
+    make windows := PureWindowsPath(value)
+    if (posix["is_absolute"]() or windows["is_absolute"]() or windows["drive"] or ("\\" in value) or any("(part in {'', '.', '..'} for part in posix.parts)")) {
+        # py-stmt: raise QualityRemediationError(f'unsafe evidence path: {value}')
+    }
+    make candidate := (root / Path())["resolve"]()
+    if (not candidate["is_relative_to"](root)) {
+        # py-stmt: raise QualityRemediationError(f'evidence path escapes repository root: {value}')
+    }
+    yield candidate
+}
+
+craft assess_profile(source) {
+    make profile := _load(source)
+    make repository_root := Path(root)["resolve"]()
+    if (not repository_root["is_dir"]()) {
+        # py-stmt: raise QualityRemediationError(f'repository root is not a directory: {repository_root}')
+    }
+    if (profile["get"]("schema") != SCHEMA) {
+        # py-stmt: raise QualityRemediationError(f'schema must be {SCHEMA!r}')
+    }
+    make project := profile["get"]("project")
+    if ((not isinstance(project, dict)) or (not all("(isinstance(project.get(key), str) and project[key].strip() for key in ('id', 'name', 'scope'))"))) {
+        # py-stmt: raise QualityRemediationError('project must define non-empty id, name and scope')
+    }
+    make entries := profile["get"]("entries")
+    if ((not isinstance(entries, list)) or (len(entries) != len(EXPECTED_TERMS))) {
+        # py-stmt: raise QualityRemediationError(f'entries must contain exactly {len(EXPECTED_TERMS)} rows')
+    }
+    make seen_ids := set()
+    vary references := 0
+    vary found := 0
+    make missing := []
+    each _item in enumerate(entries) {
+        make row := (index + 1)
+        if (not isinstance(entry, dict)) {
+            # py-stmt: raise QualityRemediationError(f'entry {row} must be an object')
+        }
+        make entry_id := entry["get"]("id")
+        if ((not isinstance(entry_id, str)) or (not entry_id["strip"]())) {
+            # py-stmt: raise QualityRemediationError(f'entry {row} needs a non-empty id')
+        }
+        if (entry_id in seen_ids) {
+            # py-stmt: raise QualityRemediationError(f'duplicate entry id: {entry_id}')
+        }
+        make _ := seen_ids["add"](entry_id)
+        make terms := entry["get"]("terms")
+        make expected := EXPECTED_TERMS[index]
+        make actual := pick(isinstance(terms, dict), [terms["get"]("correction"), terms["get"]("coverage"), terms["get"]("defect")], nothing)
+        if (actual != expected) {
+            # py-stmt: raise QualityRemediationError(f'entry {row} terms must match the supplied triplet exactly')
+        }
+        each key in ["target", "acceptance"] {
+            if ((not isinstance(entry["get"](key), str)) or (not entry[key]["strip"]())) {
+                # py-stmt: raise QualityRemediationError(f'entry {row} needs non-empty {key}')
+            }
+        }
+        make evidence := entry["get"]("evidence")
+        if ((not isinstance(evidence, list)) or (not evidence)) {
+            # py-stmt: raise QualityRemediationError(f'entry {row} needs at least one evidence path')
+        }
+        each raw_path in evidence {
+            make candidate := _safe_evidence_path(repository_root, raw_path)
+            change references := (references + 1)
+            if candidate["is_file"]() {
+                change found := (found + 1)
+            } else {
+                make _ := missing["append"](str(raw_path))
+            }
+        }
+    }
+    make limitations := profile["get"]("limitations")
+    if ((not isinstance(limitations, list)) or (not limitations) or (not all("(isinstance(item, str) and item.strip() for item in limitations)"))) {
+        # py-stmt: raise QualityRemediationError('limitations must be a non-empty list of statements')
+    }
+    make issues := "[f'missing evidence file: {path}' for path in missing]"
+    yield {"schema": SCHEMA, "project": {"id": project["id"], "name": project["name"]}, "criteria_count": len(entries), "term_triplets_preserved": true, "evidence": {"references": references, "files_found": found, "files_missing": len(missing), "coverage_percent": pick(references, round(((100 * found) / references), 1), 100.0)}, "issues": issues, "limitations": limitations}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, Path(__file__)["resolve"]()["parents"][1])
+    make _ := parser["add_argument"]("--profile", Path)
+    make _ := parser["add_argument"]("--format", ["text", "json"], "text")
+    make args := parser["parse_args"](argv)
+    make profile_path := (args["profile"] or (args["root"] / "quality-remediation.v1.json"))
+    # py-try
+    make report := assess_profile(profile_path, args["root"])
+    # py-except QualityRemediationError
+    emit "ERROR " ++ text(error)
+    yield 2
+    if (args["format"] == "json") {
+        emit json["dumps"](report, false, 2)
+    } else {
+        make project := report["project"]["name"]
+        make evidence := report["evidence"]
+        emit text(project) ++ ": " ++ text(report["criteria_count"]) ++ "/20 remediation triplets validated"
+        emit "Evidence files: " ++ text(evidence["files_found"]) ++ "/" ++ text(evidence["references"]) ++ " (" ++ text(evidence["coverage_percent"]) ++ "% present)"
+        each issue in report["issues"] {
+            emit "ERROR " ++ text(issue)
+        }
+        if (not report["issues"]) {
+            emit "Profile structure, vocabulary and evidence paths are valid."
+        }
+        emit "Note: file presence is not proof of behavioral correctness."
+    }
+    yield pick(report["issues"], 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

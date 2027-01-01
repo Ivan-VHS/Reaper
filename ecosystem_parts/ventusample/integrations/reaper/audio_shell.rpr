@@ -1,0 +1,188 @@
+import "saas_common.rpr" as saas
+# VentuSample workstation shell — Reaper policy, native DSP execution boundary.
+# C++20/C17 engines own synthesis, processing and rendering.
+# Shell and Reaper never perform DSP work in the audio callback.
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "generator" or page == "samples" or page == "arrangement" or page == "plugin_rack" or page == "audio_matrix" or page == "spectrum" or page == "mastering" or page == "presets" or page == "render_queue" or page == "telemetry" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "overview" { yield "ventu.session.read" }
+    when page == "generator" { yield "ventu.generator.configure" }
+    when page == "samples" { yield "ventu.sample.catalog.read" }
+    when page == "arrangement" { yield "ventu.arrangement.edit" }
+    when page == "plugin_rack" { yield "ventu.plugin.inspect" }
+    when page == "audio_matrix" { yield "ventu.routing.edit" }
+    when page == "spectrum" or page == "telemetry" { yield "ventu.audio.telemetry.read" }
+    when page == "mastering" { yield "ventu.mastering.configure" }
+    when page == "presets" { yield "ventu.preset.local.manage" }
+    when page == "render_queue" { yield "ventu.render.offline" }
+    yield "ventu.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" { yield action == "inspect" or action == "open-session" }
+    when page == "generator" { yield action == "configure" or action == "preview" or action == "generate-offline" or action == "cancel" }
+    when page == "samples" { yield action == "search-local" or action == "inspect" or action == "audition" or action == "add-to-session" }
+    when page == "arrangement" { yield action == "inspect" or action == "edit-region" or action == "move-region" or action == "save-arrangement" }
+    when page == "plugin_rack" { yield action == "inspect" or action == "validate-contract" or action == "enable-approved" or action == "disable" }
+    when page == "audio_matrix" { yield action == "inspect" or action == "connect" or action == "disconnect" or action == "validate-graph" }
+    when page == "spectrum" { yield action == "inspect" or action == "analyze-offline" or action == "export-local" }
+    when page == "mastering" { yield action == "inspect" or action == "measure" or action == "preview" or action == "apply-profile" }
+    when page == "presets" { yield action == "inspect" or action == "save-local" or action == "load-local" or action == "compare" }
+    when page == "render_queue" { yield action == "preview" or action == "enqueue" or action == "cancel" or action == "export-render" }
+    when page == "telemetry" { yield action == "inspect" or action == "refresh" or action == "export-local" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft action_decision(page, action, capability_granted, scope, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "audio_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "generate-offline" or action == "enable-approved" or action == "apply-profile" or action == "enqueue" or action == "export-render") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-native-audio-service"
+}
+
+export craft audio_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 6 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "text" or kind(profile[3]) != "number" or kind(profile[4]) != "number" or kind(profile[5]) != "number" { yield false }
+    when profile[0] != 48000 and profile[0] != 96000 { yield false }
+    when profile[1] != 1 and profile[1] != 2 { yield false }
+    when profile[2] != "s24le" and profile[2] != "f32le" { yield false }
+    when profile[3] < 64 or profile[3] > 8192 or profile[3] % 16 != 0 { yield false }
+    when profile[4] < 0 or profile[4] > 100 or profile[5] < 0 or profile[5] > 100 { yield false }
+    yield profile[4] + profile[5] == 100
+}
+
+export craft audio_callback_admission(callback_profile) {
+    when kind(callback_profile) != "list" or size(callback_profile) != 6 { yield "deny-invalid-callback-profile" }
+    when kind(callback_profile[0]) != "boolean" or kind(callback_profile[1]) != "boolean" or kind(callback_profile[2]) != "boolean" or kind(callback_profile[3]) != "boolean" or kind(callback_profile[4]) != "number" or kind(callback_profile[5]) != "number" { yield "deny-invalid-callback-profile" }
+    when callback_profile[0] != false { yield "deny-allocation-in-callback" }
+    when callback_profile[1] != false { yield "deny-blocking-io-in-callback" }
+    when callback_profile[2] != false { yield "deny-network-in-callback" }
+    when callback_profile[3] != false { yield "deny-ui-access-in-callback" }
+    when callback_profile[4] < 1 or callback_profile[4] > 8192 or callback_profile[5] < 1 or callback_profile[5] > 1000000 { yield "deny-invalid-callback-budget" }
+    yield "admit-realtime-safe-callback"
+}
+
+export craft render_job_valid(job) {
+    when kind(job) != "list" or size(job) != 6 { yield false }
+    when kind(job[0]) != "text" or kind(job[1]) != "number" or kind(job[2]) != "number" or kind(job[3]) != "number" or kind(job[4]) != "boolean" or kind(job[5]) != "boolean" { yield false }
+    when job[0] == "" or job[1] < 1 or job[1] > 96000 or job[2] < 1 or job[2] > 64 or job[3] < 1 or job[3] > 3600000 { yield false }
+    yield job[4] == true and job[5] == false
+}
+
+export craft audio_intent_decision(plan, current_revision, session_matches) {
+    when kind(plan) != "list" or size(plan) != 6 {
+        yield "deny-invalid-audio-intent"
+    }
+    when kind(plan[0]) != "text" or
+         kind(plan[1]) != "boolean" or
+         kind(plan[2]) != "boolean" or
+         kind(plan[3]) != "boolean" or
+         kind(plan[4]) != "number" or
+         kind(plan[5]) != "boolean" {
+        yield "deny-invalid-audio-intent"
+    }
+    when plan[0] != "generate-offline" and plan[0] != "enqueue" {
+        yield "deny-unknown-audio-intent"
+    }
+    when plan[1] != true or plan[2] != true {
+        yield "deny-unsafe-audio-intent"
+    }
+    when plan[3] != true {
+        yield "deny-render-not-user-initiated"
+    }
+    when plan[4] != current_revision {
+        yield "deny-stale-preview"
+    }
+    when session_matches != true or plan[5] != true {
+        yield "deny-session-mismatch"
+    }
+    when plan[0] == "generate-offline" {
+        yield "dispatch-offline-audio-service"
+    }
+    yield "dispatch-offline-render-worker"
+}
+
+export craft render_admission(job, destination_local, render_requested) {
+    when not render_job_valid(job) { yield "deny-invalid-render-job" }
+    when kind(destination_local) != "boolean" or kind(render_requested) != "boolean" { yield "deny-invalid-render-authority" }
+    when destination_local != true { yield "deny-external-destination" }
+    when render_requested != true { yield "deny-render-not-user-initiated" }
+    yield "dispatch-offline-render-worker"
+}
+
+export craft plugin_admission(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 5 { yield "deny-invalid-plugin" }
+    when kind(plugin[0]) != "text" or kind(plugin[1]) != "boolean" or kind(plugin[2]) != "boolean" or kind(plugin[3]) != "boolean" or kind(plugin[4]) != "boolean" { yield "deny-invalid-plugin" }
+    when plugin[0] == "" or plugin[1] != true { yield "deny-unverified-plugin" }
+    when plugin[2] != true { yield "deny-nonlocal-plugin" }
+    when plugin[3] != true { yield "deny-missing-realtime-contract" }
+    when plugin[4] != false { yield "deny-external-data-transfer" }
+    yield "admit-verified-local-plugin"
+}
+
+export craft routing_graph_valid(graph) {
+    when kind(graph) != "list" or size(graph) > 256 { yield false }
+    each edge in graph {
+        when kind(edge) != "list" or size(edge) != 3 { yield false }
+        when kind(edge[0]) != "text" or kind(edge[1]) != "text" or kind(edge[2]) != "number" { yield false }
+        when edge[0] == "" or edge[1] == "" or edge[2] < 1 or edge[2] > 64 { yield false }
+        when edge[0] == edge[1] { yield false }
+    }
+    yield true
+}
+
+export craft preset_valid(preset) {
+    when kind(preset) != "list" or size(preset) != 6 { yield false }
+    when kind(preset[0]) != "text" or kind(preset[1]) != "text" or kind(preset[2]) != "number" or kind(preset[3]) != "number" or kind(preset[4]) != "number" or kind(preset[5]) != "boolean" { yield false }
+    when preset[0] == "" or preset[1] == "" or preset[2] < 1 or preset[2] > 96000 or preset[3] < 1 or preset[3] > 64 or preset[4] < 0 or preset[4] > 16777216 { yield false }
+    yield preset[5] == true
+}
+
+export craft mastering_metrics_valid(metrics) {
+    when kind(metrics) != "list" or size(metrics) != 4 { yield false }
+    when kind(metrics[0]) != "number" or kind(metrics[1]) != "number" or kind(metrics[2]) != "number" or kind(metrics[3]) != "number" { yield false }
+    when metrics[0] < -60 or metrics[0] > 0 or metrics[1] < -60 or metrics[1] > 0 or metrics[2] < 0 or metrics[2] > 20 or metrics[3] < 0 or metrics[3] > 20 { yield false }
+    yield true
+}
+
+export craft job_transition_valid(current_state, next_state) {
+    when current_state == "queued" and (next_state == "rendering" or next_state == "cancelled") { yield true }
+    when current_state == "rendering" and (next_state == "completed" or next_state == "failed" or next_state == "cancelled") { yield true }
+    when current_state == "failed" and next_state == "queued" { yield true }
+    yield false
+}
+
+export craft audio_transport_decision(operation, context) {
+    when kind(operation) != "text" or kind(context) != "text" { yield "deny-invalid-transport-request" }
+    when context == "audio_callback" and (operation == "filesystem.read" or operation == "filesystem.write" or operation == "network.send" or operation == "ui.update" or operation == "blocking.wait" or operation == "allocate") { yield "deny-realtime-unsafe-operation" }
+    when context != "audio_callback" and context != "offline_worker" and context != "ui_thread" { yield "deny-unknown-context" }
+    yield "route-to-context-owner"
+}
+
+# SaaS Common v1 adapters: bounded offline metadata helpers only; no cloud services.
+export craft saas_audio_manifest_valid(manifest, required_keys) {
+    make validation := saas["validate_required_fields"](manifest, required_keys)
+    yield result_is_ok(validation)
+}
+export craft saas_audio_source_label(raw_text) {
+    yield saas["sanitize_text"](raw_text)
+}
+export craft saas_audio_asset_page(records, page, page_size) {
+    make active := saas["filter_active_records"](records)
+    yield saas["paginate_items"](active, page, page_size)
+}
+export craft saas_audio_public_metadata(record, allowed_fields) {
+    yield saas["pick_public_fields"](record, allowed_fields)
+}
+export craft saas_offline_render_budget(used_units, budget_limit) {
+    yield saas["check_quota_usage"](used_units, budget_limit)
+}

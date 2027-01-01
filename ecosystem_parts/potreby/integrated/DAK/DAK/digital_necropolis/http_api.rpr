@@ -1,0 +1,316 @@
+# Converted from Python: integrated/DAK/DAK/digital_necropolis/http_api.py
+# Target language: Reaper (.rpr)
+
+# Loopback-only authenticated JSON API for the Digital Necropolis archive.
+#
+# The API accepts bounded file uploads and returns metadata/fixity reports. It
+# never serves archive bytes, runs personas, or exposes host filesystem paths.
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import binascii
+# py-import: import hmac
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import os
+# py-import: import tempfile
+# py-import: from dataclasses import asdict
+# py-import: from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from urllib.parse import parse_qs, urlsplit
+# py-import: from dak.ecosystem import EvidenceGateway, EvidenceGatewayError
+# py-import: from dak.life_continuity import LifeContinuityService, LifeContinuityError
+# py-import: from .service import ArchiveError, AuthorizationError, DigitalNecropolisService
+make MAX_BODY_BYTES := ((8 * 1024) * 1024)
+make MAX_DECODED_UPLOAD_BYTES := ((5 * 1024) * 1024)
+# class ApiConfigurationError(ValueError)
+# Unsafe host, token, or API configuration.
+craft _unique_object(pairs) {
+    make value := {}
+    each _item in pairs {
+        if (key in value) {
+            # py-stmt: raise ValueError(f'duplicate JSON field: {key}')
+        }
+        # py-assign: value[key] = item
+        vary _tmp_assign := item
+    }
+    yield value
+}
+
+craft create_server(service) {
+    # py-try
+    make address := ipaddress["ip_address"](host)
+    # py-except ValueError
+    # py-stmt: raise ApiConfigurationError('host must be an explicit loopback IP address') from error
+    if ((not address["is_loopback"]) or (address["version"] != 4)) {
+        # py-stmt: raise ApiConfigurationError('Digital Necropolis API may bind only to an IPv4 loopback address')
+    }
+    if (isinstance(port, bool) or (not isinstance(port, int)) or (not ((0 <= port) and (port <= 65535)))) {
+        # py-stmt: raise ApiConfigurationError('port must be an integer in 0..65535')
+    }
+    if ((not isinstance(token, str)) or (len(token) < 32)) {
+        # py-stmt: raise ApiConfigurationError('API bearer token must contain at least 32 characters')
+    }
+    make normalized_origins := set()
+    if (not isinstance(allowed_origins, tuple)) {
+        # py-stmt: raise ApiConfigurationError('allowed_origins must be an immutable tuple of exact local origins')
+    }
+    each origin in allowed_origins {
+        make parsed_origin := urlsplit(origin)
+        if ((parsed_origin["scheme"] != "http") or (not (parsed_origin["hostname"] in ["127.0.0.1", "localhost"])) or (parsed_origin["username"] != nothing) or (parsed_origin["password"] != nothing) or (not (parsed_origin["path"] in ["", "/"])) or parsed_origin["query"] or parsed_origin["fragment"]) {
+            # py-stmt: raise ApiConfigurationError('CORS origins must be exact http://127.0.0.1:<port> or http://localhost:<port> origins')
+        }
+        if ((parsed_origin["port"] == nothing) or (not ((1 <= parsed_origin["port"]) and (parsed_origin["port"] <= 65535)))) {
+            # py-stmt: raise ApiConfigurationError('CORS origin must declare an explicit port')
+        }
+        make _ := normalized_origins["add"](origin["rstrip"]("/"))
+    }
+    if (lco_service == nothing) {
+        make lco_service := LifeContinuityService((service["root"] / "lco"))
+    }
+    if (evidence_gateway == nothing) {
+        make evidence_gateway := EvidenceGateway((service["root"] / "ecosystem-evidence"))
+    }
+    # class Handler(BaseHTTPRequestHandler)
+    make server_version := "DigitalNecropolisAPI/1"
+    make sys_version := ""
+    craft Handler__log_message(self, fmt) {
+        yield nothing
+    }
+
+    craft Handler___cors(self) {
+        make origin := self["headers"]["get"]("Origin", "")["rstrip"]("/")
+        if (origin and (origin in normalized_origins)) {
+            make _ := self["send_header"]("Access-Control-Allow-Origin", origin)
+            make _ := self["send_header"]("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            make _ := self["send_header"]("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            make _ := self["send_header"]("Access-Control-Max-Age", "300")
+            make _ := self["send_header"]("Vary", "Origin")
+        }
+    }
+
+    craft Handler___send(self, status, payload) {
+        make body := json["dumps"](payload, false, true, [",", ":"])["encode"]("utf-8")
+        make _ := self["send_response"](status)
+        make _ := self["_cors"]()
+        make _ := self["send_header"]("Content-Type", "application/json; charset=utf-8")
+        make _ := self["send_header"]("Content-Length", str(len(body)))
+        make _ := self["send_header"]("Cache-Control", "no-store")
+        make _ := self["send_header"]("X-Content-Type-Options", "nosniff")
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](body)
+    }
+
+    craft Handler___authorized(self) {
+        make supplied := self["headers"]["get"]("Authorization", "")
+        make expected := ("Bearer " + token)
+        yield hmac["compare_digest"](supplied["encode"]("utf-8"), expected["encode"]("utf-8"))
+    }
+
+    craft Handler___body(self) {
+        make raw_length := self["headers"]["get"]("Content-Length")
+        if ((raw_length == nothing) or (not raw_length["isdecimal"]())) {
+            # py-stmt: raise ValueError('Content-Length is required')
+        }
+        make length := int(raw_length)
+        if ((length <= 0) or (length > MAX_BODY_BYTES)) {
+            # py-stmt: raise ValueError('request body is empty or exceeds the configured limit')
+        }
+        make raw := self["rfile"]["read"](length)
+        if (len(raw) != length) {
+            # py-stmt: raise ValueError('request body was truncated')
+        }
+        make value := json["loads"](raw["decode"]("utf-8"), _unique_object)
+        if (not isinstance(value, dict)) {
+            # py-stmt: raise ValueError('JSON body must be an object')
+        }
+        yield value
+    }
+
+    craft Handler__do_OPTIONS(self) {
+        make origin := self["headers"]["get"]("Origin", "")["rstrip"]("/")
+        if (not (origin in normalized_origins)) {
+            make _ := self["_send"](403, {"error": "cors_origin_not_allowed"})
+            yield nothing
+        }
+        make _ := self["send_response"](204)
+        make _ := self["_cors"]()
+        make _ := self["send_header"]("Content-Length", "0")
+        make _ := self["end_headers"]()
+    }
+
+    craft Handler__do_GET(self) {
+        make parsed := urlsplit(self["path"])
+        make path := parsed["path"]
+        if (path == "/health") {
+            make _ := self["_send"](200, {"status": "ok", "schema": "digital-necropolis.api.v1"})
+            yield nothing
+        }
+        if (not self["_authorized"]()) {
+            make _ := self["_send"](401, {"error": "unauthorized"})
+            yield nothing
+        }
+        # py-try
+        make parts := "[part for part in path.split('/') if part]"
+        if ((len(parts) == 4) and (parts[slice_range(0, 2)] == ["v1", "estates"]) and (parts[3] == "assets")) {
+            make _ := self["_send"](200, {"estate_id": parts[2], "assets": service["list_assets"](parts[2])})
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 2)] == ["v1", "assets"]) and (parts[3] == "fixity")) {
+            make _ := self["_send"](200, asdict(service["verify_asset"](parts[2])))
+            yield nothing
+        }
+        if (parts == ["v1", "lco", "summary"]) {
+            make _ := self["_send"](200, lco_service["dashboard_summary"]())
+            yield nothing
+        }
+        if (parts == ["v1", "ecosystem", "evidence"]) {
+            vary query := parse_qs(parsed["query"])
+            make producer := query["get"]("producer_id", [nothing])[0]
+            make contract := query["get"]("contract_id", [nothing])[0]
+            vary limit := int(query["get"]("limit", ["100"])[0])
+            make _ := self["_send"](200, {"events": evidence_gateway["list"](producer, contract, limit)})
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 3)] == ["v1", "ecosystem", "evidence"])) {
+            make _ := self["_send"](200, evidence_gateway["get"](parts[3]))
+            yield nothing
+        }
+        if (parts == ["v1", "lco", "observations"]) {
+            vary query := parse_qs(parsed["query"])
+            make domain := query["get"]("domain", [nothing])[0]
+            vary limit := int(query["get"]("limit", ["100"])[0])
+            make _ := self["_send"](200, {"observations": lco_service["list_observations"](domain, limit)})
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 3)] == ["v1", "lco", "observations"])) {
+            make _ := self["_send"](200, lco_service["get_observation"](parts[3]))
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 3)] == ["v1", "lco", "sasv"])) {
+            make _ := self["_send"](200, lco_service["get_sasv_result"](parts[3]))
+            yield nothing
+        }
+        if ((len(parts) == 3) and (parts[slice_range(0, 2)] == ["v1", "personas"])) {
+            make _ := self["_send"](200, service["get_persona_manifest"](parts[2]))
+            yield nothing
+        }
+        make _ := self["_send"](404, {"error": "not_found"})
+        # py-except LifeContinuityError
+        make _ := self["_send"](400, {"error": "lco_error", "detail": str(error)})
+        # py-except EvidenceGatewayError
+        make _ := self["_send"](400, {"error": "evidence_error", "detail": str(error)})
+        # py-except (ValueError, TypeError)
+        make _ := self["_send"](400, {"error": "invalid_request", "detail": str(error)})
+        # py-except AuthorizationError
+        make _ := self["_send"](403, {"error": "forbidden", "detail": str(error)})
+        # py-except ArchiveError
+        make _ := self["_send"](404, {"error": "archive_error", "detail": str(error)})
+    }
+
+    craft Handler__do_POST(self) {
+        if (not self["_authorized"]()) {
+            make _ := self["_send"](401, {"error": "unauthorized"})
+            yield nothing
+        }
+        make path := urlsplit(self["path"])["path"]
+        make parts := "[part for part in path.split('/') if part]"
+        # py-try
+        make body := self["_body"]()
+        if (path == "/v1/estates") {
+            if (set(body) != ["estate_id", "directive"]) {
+                # py-stmt: raise ValueError('estate request requires exactly estate_id and directive')
+            }
+            make _ := service["create_estate"](body["estate_id"], body["directive"])
+            make _ := self["_send"](201, {"created": true, "estate_id": body["estate_id"]})
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 2)] == ["v1", "estates"]) and (parts[3] == "personas")) {
+            vary allowed := ["persona_id", "model_source_ref", "capabilities"]
+            if ((set(body) - allowed) or (not ["persona_id", "model_source_ref"]["issubset"](body))) {
+                # py-stmt: raise ValueError('persona request has missing or unknown fields')
+            }
+            make capabilities := body["get"]("capabilities", ["archive.read_metadata", "response.draft"])
+            if ((not isinstance(capabilities, list)) or (len(capabilities) > 8)) {
+                # py-stmt: raise ValueError('capabilities must be a bounded list')
+            }
+            make manifest := service["create_persona_manifest"](parts[2], body["persona_id"], body["model_source_ref"], tuple(capabilities))
+            make _ := self["_send"](201, manifest)
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 2)] == ["v1", "personas"]) and (parts[3] == "revoke")) {
+            if body {
+                # py-stmt: raise ValueError('persona revocation does not accept a request body')
+            }
+            make _ := service["revoke_persona"](parts[2])
+            make _ := self["_send"](200, {"persona_id": parts[2], "revoked": true})
+            yield nothing
+        }
+        if (parts == ["v1", "ecosystem", "evidence"]) {
+            vary result := evidence_gateway["submit"](body)
+            make _ := self["_send"](201, result)
+            yield nothing
+        }
+        if (parts == ["v1", "lco", "observations"]) {
+            vary result := lco_service["record_observation"](body)
+            make _ := self["_send"](201, result)
+            yield nothing
+        }
+        if (parts == ["v1", "lco", "sasv"]) {
+            # py-try
+            vary result := lco_service["assess_sasv"]()
+            # py-except TypeError
+            # py-stmt: raise ValueError(f'invalid SASV request fields: {error}') from error
+            make _ := self["_send"](201, result)
+            yield nothing
+        }
+        if ((len(parts) == 4) and (parts[slice_range(0, 2)] == ["v1", "estates"]) and (parts[3] == "assets")) {
+            vary allowed := ["label", "media_type", "content_base64", "purpose", "modality", "includes_third_party_data", "provenance", "asset_id"]
+            if ((set(body) - allowed) or (not ["label", "media_type", "content_base64"]["issubset"](body))) {
+                # py-stmt: raise ValueError('asset request has missing or unknown fields')
+            }
+            make encoded := body["content_base64"]
+            if ((not isinstance(encoded, str)) or (len(encoded) > (((MAX_DECODED_UPLOAD_BYTES + 2) // 3) * 4))) {
+                # py-stmt: raise ValueError('base64 upload exceeds the request limit')
+            }
+            # py-try
+            make content := base64["b64decode"](encoded, true)
+            # py-except (binascii.Error, ValueError)
+            # py-stmt: raise ValueError('content_base64 is invalid') from error
+            if ((not content) or (len(content) > MAX_DECODED_UPLOAD_BYTES)) {
+                # py-stmt: raise ValueError('decoded upload is empty or too large')
+            }
+            # py-assign: descriptor, name = tempfile.mkstemp(prefix='api-upload-', dir=service.temporary)
+            vary _tmp_assign := tempfile["mkstemp"]("api-upload-", service["temporary"])
+            make descriptor := _tmp_assign[0]
+            make name := _tmp_assign[1]
+            make temporary := Path(name)
+            # py-try
+            # py-with: os.fdopen(descriptor, 'wb')
+            make _ := output["write"](content)
+            make _ := output["flush"]()
+            make _ := os["fsync"](output["fileno"]())
+            make record := service["ingest_file"](parts[2], temporary, body["label"], body["media_type"], body["get"]("purpose", "preservation"), body["get"]("modality", "file_archive"), body["get"]("includes_third_party_data", false), body["get"]("provenance"), body["get"]("asset_id"))
+            # py-finally
+            make _ := temporary["unlink"](true)
+            make _ := self["_send"](201, record)
+            yield nothing
+        }
+        make _ := self["_send"](404, {"error": "not_found"})
+        # py-except LifeContinuityError
+        make _ := self["_send"](400, {"error": "lco_error", "detail": str(error)})
+        # py-except EvidenceGatewayError
+        make _ := self["_send"](400, {"error": "evidence_error", "detail": str(error)})
+        # py-except AuthorizationError
+        make _ := self["_send"](403, {"error": "forbidden", "detail": str(error)})
+        # py-except ArchiveError
+        make _ := self["_send"](400, {"error": "archive_error", "detail": str(error)})
+        # py-except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError)
+        make _ := self["_send"](400, {"error": "invalid_request", "detail": str(error)})
+    }
+
+    make server := ThreadingHTTPServer([str(address), port], Handler)
+    # py-assign: server.daemon_threads = True
+    vary _tmp_assign := true
+    yield server
+}

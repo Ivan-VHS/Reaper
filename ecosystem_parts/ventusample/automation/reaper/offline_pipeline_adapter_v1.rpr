@@ -1,0 +1,25 @@
+# VentuSample-side integration smoke test for Reaper's canonical RPR-FED-005 module.
+# In CI, Reaper is checked out at _deps/Reaper and its exact source is imported here.
+import "../../_deps/Reaper/federation/ventusample/offline_pipeline_v1.rpr" as pipeline
+
+make effects := [
+    ["slot-eq", "eq", true, true, true, 8, 0],
+    ["slot-limiter", "limiter", true, true, true, 12, 0]
+]
+make routes := [["generator", "bus_a", 2], ["bus_a", "master", 2], ["master", "output", 2]]
+make request := [
+    "ventusample.offline-render.v2", "ventu-ci-smoke-001", 1,
+    "ci-project", "ci-preset", 48000, 2, "wav_pcm24", 96000, 4242,
+    93000, 2, 256, 4, 30000, "local_project", "renders/ci/smoke.wav",
+    false, false, true, true, effects, routes
+]
+make policy := [4, 2048, 32, 600000, 128]
+
+assert(pipeline["binding_valid"](), "VentuSample must resolve through canonical Reaper federation")
+assert(pipeline["render_request_valid"](request), "native offline render request contract must accept the fixture")
+assert(pipeline["request_admission"](request, "enqueue")[0] == "ADMIT", "confirmed local render may be queued")
+assert(pipeline["queue_admission"](request, policy, 0, 0) == "admit-bounded-queue", "render queue admission must honor budgets")
+assert(pipeline["request_admission"](request, "remote-upload")[0] == "DENY", "remote upload remains outside this binding")
+assert(pipeline["job_transition_valid"]("rendering", "completed"), "native worker completion maps to the canonical lifecycle")
+
+emit "VENTUSAMPLE_REAPER_FEDERATION_V1:PASS"

@@ -1,0 +1,209 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/MementoRiftStore.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import org.json.JSONArray
+# kt: import org.json.JSONObject
+# kt: import java.io.Closeable
+# kt: import java.io.File
+# kt: import java.util.UUID
+
+# kt: internal data class MementoRiftRecord(
+    # kt: val id: String,
+    # kt: val title: String,
+    # kt: val body: String,
+    # kt: val type: Int,
+    # kt: val status: Int,
+    # kt: val priority: Int,
+    # kt: val createdMs: Long,
+    # kt: val updatedMs: Long,
+    # kt: val dueEpochMs: Long
+# kt: ) {
+    craft typeLabel() {
+        # kt: TYPE_TASK -> "TASK"
+        # kt: TYPE_MEMO -> "MEMO"
+        # kt: TYPE_ALERT -> "ALERT"
+        # kt: else -> "UNKNOWN"
+    }
+
+    craft statusLabel() {
+        # kt: STATUS_ACTIVE -> "ACTIVE"
+        # kt: STATUS_ARCHIVED -> "ARCHIVED"
+        # kt: STATUS_CRYSTALLIZED -> "CRYSTALLIZED"
+        # kt: else -> "UNKNOWN"
+    }
+
+    # kt: companion object {
+        # kt: const val TYPE_TASK = 0
+        # kt: const val TYPE_MEMO = 1
+        # kt: const val TYPE_ALERT = 2
+        # kt: const val STATUS_ACTIVE = 0
+        # kt: const val STATUS_ARCHIVED = 1
+        # kt: const val STATUS_CRYSTALLIZED = 2
+    }
+}
+
+# kt: internal data class MementoRiftNotice(
+    # kt: val id: String,
+    # kt: val title: String,
+    # kt: val dueEpochMs: Long,
+    # kt: val remainingMs: Long,
+    # kt: val overdue: Boolean,
+    # kt: val urgency: Int
+# kt: )
+
+# kt: internal data class MementoRiftSnapshot(
+    # kt: val revision: Long,
+    # kt: val records: List<MementoRiftRecord>
+# kt: )
+
+# /**
+ # * Mobile adapter for MEMENTO's versioned C11 RIFT and Capsule library.
+ # *
+ # * The Capsule is stored in Android's private files directory. Mutations use a
+ # * copy-validate-persist-publish sequence in native code, so failed writes do
+ # * not replace the process-local workspace. This class deliberately does not
+ # * create Android notifications or start background polling.
+ # */
+# kt: internal class MementoRiftStore(file: File) : Closeable {
+    # kt: private var handle: Long = nativeCreate(file.absolutePath)
+
+    # kt: init {
+        # kt: require(file.absolutePath.isNotBlank()) { "MEMENTO_CAPSULE_PATH_REQUIRED" }
+        # kt: check(handle != 0L) { "MEMENTO_WORKSPACE_CREATE_FAILED" }
+    }
+
+    # kt: @Synchronized
+    craft snapshot(query) {
+        # kt: check(handle != 0L) { "MEMENTO_WORKSPACE_CLOSED" }
+        # kt: require(query.toByteArray(Charsets.UTF_8).size <= MAX_QUERY_BYTES) {
+            # kt: "MEMENTO_QUERY_TOO_LONG"
+        }
+        make json := JSONObject(requireNotNull(nativeSnapshot(handle, query)))
+        make items := json.optJSONArray("items") ?: JSONArray()
+        make records := buildList(items.length()) {
+            # kt: for (index in 0 until items.length()) {
+                make item := items.optJSONObject(index) ?: continue
+                # kt: add(
+                    # kt: MementoRiftRecord(
+                        # kt: id = item.optString("id"),
+                        # kt: title = item.optString("title"),
+                        # kt: body = item.optString("body"),
+                        # kt: type = item.optInt("type", -1),
+                        # kt: status = item.optInt("status", -1),
+                        # kt: priority = item.optInt("priority", 0),
+                        # kt: createdMs = item.optLong("createdMs", 0L),
+                        # kt: updatedMs = item.optLong("updatedMs", 0L),
+                        # kt: dueEpochMs = item.optLong("dueEpochMs", 0L)
+                    # kt: )
+                # kt: )
+            }
+        }
+        yield MementoRiftSnapshot(
+            # kt: revision = json.optLong("revision", 0L),
+            # kt: records = records
+        # kt: )
+    }
+
+    # kt: @Synchronized
+    # kt: fun add(
+        # kt: title: String,
+        # kt: body: String,
+        # kt: type: Int,
+        # kt: priority: Int = 3,
+        # kt: dueEpochMs: Long = 0L,
+        # kt: createdMs: Long
+    # kt: ): Long {
+        # kt: check(handle != 0L) { "MEMENTO_WORKSPACE_CLOSED" }
+        # kt: require(title.isNotBlank()) { "MEMENTO_TITLE_REQUIRED" }
+        # kt: require(title.toByteArray(Charsets.UTF_8).size <= MAX_TITLE_BYTES) {
+            # kt: "MEMENTO_TITLE_TOO_LONG"
+        }
+        # kt: require(body.toByteArray(Charsets.UTF_8).size <= MAX_BODY_BYTES) {
+            # kt: "MEMENTO_BODY_TOO_LONG"
+        }
+        # kt: require(type in 0..2 && priority in 0..10) { "MEMENTO_RECORD_METADATA_INVALID" }
+        # kt: require(createdMs >= 0L && dueEpochMs >= 0L) { "MEMENTO_RECORD_TIME_INVALID" }
+        make id := "ant-" + UUID.randomUUID().toString()
+        yield nativeAdd(handle, id, title.trim(), body, type, priority, createdMs, dueEpochMs)
+    }
+
+    # kt: @Synchronized
+    craft transition(id, targetStatus, eventTimeMs) {
+        # kt: check(handle != 0L) { "MEMENTO_WORKSPACE_CLOSED" }
+        # kt: require(id.isNotBlank() && id.toByteArray(Charsets.UTF_8).size < 129) {
+            # kt: "MEMENTO_ID_INVALID"
+        }
+        # kt: require(targetStatus in 0..2 && eventTimeMs >= 0L) {
+            # kt: "MEMENTO_TRANSITION_ARGUMENT_INVALID"
+        }
+        yield nativeTransition(handle, id, targetStatus, eventTimeMs)
+    }
+
+    # kt: @Synchronized
+    craft projectNotifications(nowMs, horizonMs) {
+        # kt: check(handle != 0L) { "MEMENTO_WORKSPACE_CLOSED" }
+        # kt: require(nowMs >= 0L && horizonMs >= 0L) { "MEMENTO_TIME_WINDOW_INVALID" }
+        make values := JSONArray(requireNotNull(nativeNotifications(handle, nowMs, horizonMs)))
+        yield buildList(values.length()) {
+            # kt: for (index in 0 until values.length()) {
+                make item := values.optJSONObject(index) ?: continue
+                # kt: add(
+                    # kt: MementoRiftNotice(
+                        # kt: id = item.optString("id"),
+                        # kt: title = item.optString("title"),
+                        # kt: dueEpochMs = item.optLong("dueEpochMs", 0L),
+                        # kt: remainingMs = item.optLong("remainingMs", 0L),
+                        # kt: overdue = item.optBoolean("overdue", false),
+                        # kt: urgency = item.optInt("urgency", 0)
+                    # kt: )
+                # kt: )
+            }
+        }
+    }
+
+    # kt: @Synchronized
+    craft close() {
+        make current := handle
+        # kt: if (current != 0L) {
+            # kt: handle = 0L
+            # kt: nativeClose(current)
+        }
+    }
+
+    # kt: private external fun nativeCreate(path: String): Long
+    # kt: private external fun nativeClose(handle: Long)
+    # kt: private external fun nativeSnapshot(handle: Long, query: String): String?
+    # kt: private external fun nativeAdd(
+        # kt: handle: Long,
+        # kt: id: String,
+        # kt: title: String,
+        # kt: body: String,
+        # kt: type: Int,
+        # kt: priority: Int,
+        # kt: createdMs: Long,
+        # kt: dueEpochMs: Long
+    # kt: ): Long
+    # kt: private external fun nativeTransition(
+        # kt: handle: Long,
+        # kt: id: String,
+        # kt: targetStatus: Int,
+        # kt: eventTimeMs: Long
+    # kt: ): Long
+    # kt: private external fun nativeNotifications(
+        # kt: handle: Long,
+        # kt: nowMs: Long,
+        # kt: horizonMs: Long
+    # kt: ): String?
+
+    # kt: companion object {
+        # kt: init {
+            # kt: System.loadLibrary("dak_anthem_native")
+        }
+
+        # kt: private const val MAX_QUERY_BYTES = 512
+        # kt: private const val MAX_TITLE_BYTES = 240
+        # kt: private const val MAX_BODY_BYTES = 2048
+    }
+}

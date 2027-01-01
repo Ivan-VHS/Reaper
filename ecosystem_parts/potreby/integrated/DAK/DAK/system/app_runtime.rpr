@@ -1,0 +1,213 @@
+# Unified DAK application admission and lifecycle policy.
+# Reaper decides whether a request may reach a trusted host broker.
+# This module never creates processes, loads PE images or grants capabilities.
+
+import "../security/desktop_sandbox.rpr" as sandbox
+import "../platform/targets.rpr" as targets
+
+export craft runtime_kind_valid(runtime_kind) {
+    yield runtime_kind == "dak-native" or
+        runtime_kind == "web-isolated" or
+        runtime_kind == "windows-pe" or
+        runtime_kind == "linux-elf" or
+        runtime_kind == "wasm-sandbox"
+}
+
+export craft entrypoint_valid(entrypoint) {
+    when kind(entrypoint) != "text" or size(entrypoint) == 0 or size(entrypoint) > 256 {
+        yield false
+    }
+    when contains(entrypoint, "/") or contains(entrypoint, "\\") or
+         contains(entrypoint, "..") or contains(entrypoint, ":") or
+         contains(entrypoint, "\\0") {
+        yield false
+    }
+    yield true
+}
+
+# Runtime binding:
+# [runtime_id, runtime_kind, architecture, entrypoint_id,
+#  runtime_available, process_provider_ready].
+export craft binding_valid(binding) {
+    when kind(binding) != "list" or size(binding) != 6 {
+        yield false
+    }
+    when kind(binding[0]) != "text" or kind(binding[1]) != "text" or
+         kind(binding[2]) != "text" or kind(binding[4]) != "boolean" or
+         kind(binding[5]) != "boolean" {
+        yield false
+    }
+    when binding[0] == "" or not runtime_kind_valid(binding[1]) or
+         not entrypoint_valid(binding[3]) {
+        yield false
+    }
+    when binding[2] == "any" and binding[1] != "wasm-sandbox" {
+        yield false
+    }
+    when binding[2] != "any" and not targets["architecture_known"](binding[2]) {
+        yield false
+    }
+    yield true
+}
+
+export craft windows_runtime_state(binding) {
+    when not binding_valid(binding) {
+        yield "invalid-runtime-binding"
+    }
+    when binding[1] != "windows-pe" {
+        yield "not-windows-runtime"
+    }
+    when binding[4] != true {
+        yield "blocked-windows-runtime-unavailable"
+    }
+    when binding[5] != true {
+        yield "blocked-process-provider-unavailable"
+    }
+    yield "provider-ready-but-not-launched"
+}
+
+# Manifest is the same nine-field descriptor consumed by desktop_sandbox.
+# Launch is admitted only after all independent trust inputs are supplied.
+export craft launch_decision(manifest, binding, catalog_verified,
+                             signature_verified, sandbox_ready,
+                             granted_capabilities, explicit_approval,
+                             current_architecture) {
+    when not sandbox["manifest_valid"](manifest) {
+        yield "deny-invalid-manifest"
+    }
+    when not binding_valid(binding) {
+        yield "deny-invalid-runtime-binding"
+    }
+    when kind(current_architecture) != "text" or
+         not targets["architecture_known"](current_architecture) {
+        yield "deny-unsupported-host-architecture"
+    }
+    when catalog_verified != true {
+        yield "deny-unverified-catalog"
+    }
+    when signature_verified != true {
+        yield "deny-unverified-signature"
+    }
+    when manifest[4] != "installed" {
+        yield "deny-not-installed"
+    }
+    when sandbox_ready != true {
+        yield "deny-sandbox-unavailable"
+    }
+    when binding[2] != "any" and binding[2] != current_architecture {
+        yield "deny-architecture-mismatch"
+    }
+    make sandbox_decision := sandbox["admission"](
+        manifest, catalog_verified, signature_verified,
+        sandbox_ready, granted_capabilities
+    )
+    when sandbox_decision != "admit-policy-only" {
+        yield sandbox_decision
+    }
+    when binding[4] != true {
+        when binding[1] == "windows-pe" {
+            yield "blocked-windows-runtime-unavailable"
+        }
+        yield "blocked-runtime-unavailable"
+    }
+    when binding[5] != true {
+        yield "blocked-process-provider-unavailable"
+    }
+    when explicit_approval != true {
+        yield "deny-user-approval"
+    }
+    yield "ready-for-launch-broker"
+}
+
+# The native broker must independently repeat trust and capability checks.
+# A Reaper decision is a handoff request, never a process-creation primitive.
+export craft launch_handoff_decision(policy_decision, broker_ready) {
+    when policy_decision != "ready-for-launch-broker" {
+        yield policy_decision
+    }
+    when broker_ready != true {
+        yield "blocked-process-broker-unavailable"
+    }
+    yield "dispatch-to-dak-process-broker"
+}
+
+export craft lifecycle_transition_valid(current_state, next_state) {
+    when current_state == "registered" and
+         (next_state == "verified" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "verified" and
+         (next_state == "ready" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "ready" and
+         (next_state == "starting" or next_state == "stopping") {
+        yield true
+    }
+    when current_state == "starting" and
+         (next_state == "running" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "running" and
+         (next_state == "suspended" or next_state == "stopping" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "suspended" and
+         (next_state == "running" or next_state == "stopping" or next_state == "failed") {
+        yield true
+    }
+    when current_state == "stopping" and
+         (next_state == "stopped" or next_state == "failed") {
+        yield true
+    }
+    yield false
+}
+
+export craft stop_decision(state, system_owned, owner_matches, capability_granted) {
+    when kind(system_owned) != "boolean" or
+         kind(owner_matches) != "boolean" or
+         kind(capability_granted) != "boolean" {
+        yield "deny-invalid-stop-request"
+    }
+    when state != "running" and state != "suspended" {
+        yield "deny-invalid-process-state"
+    }
+    when system_owned == true {
+        yield "deny-system-process"
+    }
+    when owner_matches != true {
+        yield "deny-owner-mismatch"
+    }
+    when capability_granted != true {
+        yield "deny-process-control-capability"
+    }
+    yield "dispatch-to-dak-process-broker"
+}
+
+# CPU values are percentages. Memory values are bytes.
+# Budgets are bounded before subtraction to avoid unsafe arithmetic.
+export craft resource_admission(memory_request, cpu_request,
+                                memory_in_use, cpu_in_use,
+                                memory_budget, cpu_budget) {
+    when kind(memory_request) != "number" or kind(cpu_request) != "number" or
+         kind(memory_in_use) != "number" or kind(cpu_in_use) != "number" or
+         kind(memory_budget) != "number" or kind(cpu_budget) != "number" {
+        yield "deny-invalid-resource-values"
+    }
+    when memory_request <= 0 or memory_budget <= 0 or
+         memory_budget > 1099511627776 or memory_in_use < 0 or
+         memory_in_use > memory_budget {
+        yield "deny-invalid-memory-budget"
+    }
+    when cpu_request <= 0 or cpu_request > 100 or cpu_budget <= 0 or
+         cpu_budget > 100 or cpu_in_use < 0 or cpu_in_use > cpu_budget {
+        yield "deny-invalid-cpu-budget"
+    }
+    when memory_request > memory_budget - memory_in_use {
+        yield "defer-memory-pressure"
+    }
+    when cpu_request > cpu_budget - cpu_in_use {
+        yield "defer-cpu-pressure"
+    }
+    yield "admit-resource-reservation"
+}

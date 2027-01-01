@@ -1,0 +1,59 @@
+# Converted from Python: design-system/type-foundry/duck-foundry-150/tools/verify_fonts.py
+# Target language: Reaper (.rpr)
+
+# Verify Duck Foundry catalog hashes and Cyrillic glyph coverage.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from fontTools.ttLib import TTFont
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REQUIRED := set(map(ord, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяІіЇїЄєҐґ"))
+craft main() {
+    make catalog_path := (ROOT / "font-catalog.v1.json")
+    if (not catalog_path["is_file"]()) {
+        # py-stmt: raise RuntimeError('Unpack Duck-Foundry-150.zip into this directory first.')
+    }
+    make catalog := json["loads"](catalog_path["read_text"]("utf-8"))
+    make entries := catalog["get"]("fonts", [])
+    if (len(entries) != 150) {
+        # py-stmt: raise RuntimeError(f'Expected 150 catalog entries, found {len(entries)}')
+    }
+    make seen := set()
+    each item in entries {
+        make path := (ROOT / item["file"])
+        if (not path["is_file"]()) {
+            # py-stmt: raise RuntimeError(f'Missing font: {path}')
+        }
+        make digest := hashlib["sha256"](path["read_bytes"]())["hexdigest"]()
+        if (digest != item["sha256"]) {
+            # py-stmt: raise RuntimeError(f'SHA-256 mismatch: {path.name}')
+        }
+        if (digest in seen) {
+            # py-stmt: raise RuntimeError(f'Duplicate binary: {path.name}')
+        }
+        make _ := seen["add"](digest)
+        make font := TTFont(path, true)
+        make cmap := set()
+        each table in font["cmap"]["tables"] {
+            make _ := cmap["update"](table["cmap"]["keys"]())
+        }
+        make missing := (REQUIRED - cmap)
+        make _ := font["close"]()
+        if missing {
+            make chars := ", "["join"]("(f'U+{point:04X}' for point in sorted(missing)[:12])")
+            # py-stmt: raise RuntimeError(f'{path.name} lacks glyphs: {chars}')
+        }
+    }
+    emit "PASS: " ++ text(len(entries)) ++ " unique binaries; Latin, Russian and Ukrainian glyphs verified."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except Exception
+    emit "FAIL: " ++ text(exc)
+    # py-stmt: raise SystemExit(1)
+}

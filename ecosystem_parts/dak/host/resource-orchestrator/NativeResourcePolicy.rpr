@@ -1,0 +1,40 @@
+# Converted from C#: host/resource-orchestrator/NativeResourcePolicy.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+
+# cs: namespace Dak.ResourceOrchestrator;
+
+# cs: internal static class NativeResourcePolicy
+# cs: {
+    # cs: private const string LibraryName = "dak_resource_policy";
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_ro_memory_pressure_next", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern int MemoryPressureNext(
+        # cs: ushort utilizationPermille, byte currentState,
+        # cs: ushort warningEnterPermille, ushort criticalEnterPermille,
+        # cs: ushort warningExitPermille, ushort criticalExitPermille,
+        # cs: out byte nextState);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_ro_worker_load_permille", CallingConvention = CallingConvention.Cdecl)]
+    # cs: private static extern uint WorkerLoadPermille(
+        # cs: uint activeTasks, uint taskCapacity, ushort memoryPressurePermille);
+
+    craft NextPressure(utilizationPermille, current) {
+    # cs: {
+        vary status := MemoryPressureNext(utilizationPermille, (byte)current, 700, 900, 650, 850, out var next)
+        # cs: if (status != 0 || next > (byte)MemoryPressure.Critical)
+            # cs: throw new InvalidOperationException("The native DAK policy rejected the memory sample.");
+        yield (MemoryPressure)next
+    }
+
+    craft WorkerLoad(worker) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(worker);
+        vary score := WorkerLoadPermille(worker.ActiveTasks, worker.TaskCapacity, worker.MemoryPressurePermille)
+        # cs: if (score == uint.MaxValue)
+            # cs: throw new ArgumentOutOfRangeException(nameof(worker), "Worker capacity or memory pressure is invalid.");
+        yield score
+    }
+}
+}}

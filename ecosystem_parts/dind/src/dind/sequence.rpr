@@ -1,0 +1,229 @@
+# DIND Frame Sequence and Sprite Atlas v1 — export contracts and host preflight.
+import "core.rpr" as core
+import "timebase.rpr" as timebase
+
+export craft dind_sequence_manifest_valid(manifest) {
+    when not core["dind_has_fields"](manifest, [
+        "schema", "version", "id", "frame_start", "frame_count", "total_frames",
+        "fps_num", "fps_den", "width", "height", "image_format",
+        "color_space", "bit_depth", "alpha", "sequence_uri", "manifest_uri"
+    ]) {
+        yield false
+    }
+    when manifest.schema != "dind.frame-sequence.v1" or manifest.version != 1 {
+        yield false
+    }
+    when not core["dind_identifier_valid"](manifest.id) or
+         not timebase["dind_frame_span_valid"](manifest.frame_start, manifest.frame_count, manifest.total_frames) {
+        yield false
+    }
+    when not timebase["dind_frame_rate_valid"](manifest.fps_num, manifest.fps_den) {
+        yield false
+    }
+    when not core["dind_integer_between"](manifest.width, 16, 8192) or
+         not core["dind_integer_between"](manifest.height, 16, 8192) {
+        yield false
+    }
+    when not contains(["png", "exr", "webp"], manifest.image_format) or
+         not contains(["rec709", "acescct", "acescg", "hdr10"], manifest.color_space) {
+        yield false
+    }
+    when not contains([8, 10, 12, 16], manifest.bit_depth) or
+         not core["dind_boolean"](manifest.alpha) {
+        yield false
+    }
+    when not core["dind_nonempty_text"](manifest.sequence_uri, 4096) or
+         not core["dind_nonempty_text"](manifest.manifest_uri, 4096) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_spritesheet_profile_valid(profile) {
+    when not core["dind_has_fields"](profile, [
+        "schema", "version", "frame_count", "columns", "rows",
+        "cell_width", "cell_height", "padding", "max_texture_size",
+        "image_format", "alpha"
+    ]) {
+        yield false
+    }
+    when profile.schema != "dind.spritesheet-profile.v1" or profile.version != 1 {
+        yield false
+    }
+    when not core["dind_integer_between"](profile.frame_count, 1, 65536) or
+         not core["dind_integer_between"](profile.columns, 1, 256) or
+         not core["dind_integer_between"](profile.rows, 1, 256) {
+        yield false
+    }
+    when profile.columns * profile.rows < profile.frame_count {
+        yield false
+    }
+    when not core["dind_integer_between"](profile.cell_width, 1, 8192) or
+         not core["dind_integer_between"](profile.cell_height, 1, 8192) or
+         not core["dind_integer_between"](profile.padding, 0, 256) {
+        yield false
+    }
+    when not core["dind_integer_between"](profile.max_texture_size, 256, 32768) {
+        yield false
+    }
+    when not contains(["png", "webp"], profile.image_format) or
+         not core["dind_boolean"](profile.alpha) {
+        yield false
+    }
+    make atlas_width := profile.columns * profile.cell_width + (profile.columns + 1) * profile.padding
+    make atlas_height := profile.rows * profile.cell_height + (profile.rows + 1) * profile.padding
+    when atlas_width > profile.max_texture_size or atlas_height > profile.max_texture_size {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_spritesheet_dimensions(profile) {
+    when not dind_spritesheet_profile_valid(profile) {
+        yield {valid: false, code: "DIND_SPRITESHEET_PROFILE_INVALID"}
+    }
+    yield {
+        valid: true,
+        width: profile.columns * profile.cell_width + (profile.columns + 1) * profile.padding,
+        height: profile.rows * profile.cell_height + (profile.rows + 1) * profile.padding,
+        frame_slots: profile.columns * profile.rows,
+        frame_count: profile.frame_count,
+        padding: profile.padding,
+        image_format: profile.image_format,
+        alpha: profile.alpha
+    }
+}
+
+export craft dind_export_profile_valid(profile) {
+    when not core["dind_has_fields"](profile, [
+        "id", "sequence_format", "include_alpha", "include_manifest",
+        "include_spritesheet", "include_exr", "include_webp",
+        "include_audio", "color_space", "bit_depth"
+    ]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](profile.id) or
+         not contains(["png", "exr", "webp"], profile.sequence_format) or
+         not contains(["rec709", "acescct", "acescg", "hdr10"], profile.color_space) {
+        yield false
+    }
+    when not contains([8, 10, 12, 16], profile.bit_depth) {
+        yield false
+    }
+    each flag in ["include_alpha", "include_manifest", "include_spritesheet", "include_exr", "include_webp", "include_audio"] {
+        when not core["dind_boolean"](get(profile, flag, nothing)) {
+            yield false
+        }
+    }
+    when profile.color_space == "hdr10" and profile.bit_depth < 10 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_export_backend_missing(profile, backend) {
+    vary missing := []
+    when kind(backend) != "map" {
+        yield ["image_sequence_writer", "manifest_writer"]
+    }
+    when profile.sequence_format == "png" and get(backend, "png_sequence_writer", false) != true {
+        change missing := push(missing, "png_sequence_writer")
+    }
+    when profile.sequence_format == "exr" and get(backend, "exr_sequence_writer", false) != true {
+        change missing := push(missing, "exr_sequence_writer")
+    }
+    when profile.sequence_format == "webp" and get(backend, "webp_sequence_writer", false) != true {
+        change missing := push(missing, "webp_sequence_writer")
+    }
+    when profile.include_alpha and get(backend, "alpha_writer", false) != true {
+        change missing := push(missing, "alpha_writer")
+    }
+    when profile.include_manifest and get(backend, "json_manifest_writer", false) != true {
+        change missing := push(missing, "json_manifest_writer")
+    }
+    when profile.include_spritesheet and get(backend, "spritesheet_packer", false) != true {
+        change missing := push(missing, "spritesheet_packer")
+    }
+    when profile.include_exr and get(backend, "exr_sequence_writer", false) != true {
+        when not contains(missing, "exr_sequence_writer") {
+            change missing := push(missing, "exr_sequence_writer")
+        }
+    }
+    when profile.include_webp and get(backend, "webp_sequence_writer", false) != true {
+        when not contains(missing, "webp_sequence_writer") {
+            change missing := push(missing, "webp_sequence_writer")
+        }
+    }
+    when profile.include_audio and get(backend, "audio_muxer", false) != true {
+        change missing := push(missing, "audio_muxer")
+    }
+    when profile.color_space != "rec709" and get(backend, "color_management", false) != true {
+        change missing := push(missing, "color_management")
+    }
+    yield missing
+}
+
+export craft dind_export_plan(manifest, profile, spritesheet, backend, confirmed) {
+    when not dind_sequence_manifest_valid(manifest) {
+        yield {accepted: false, status: "blocked_invalid_sequence_manifest", executed: false}
+    }
+    when not dind_export_profile_valid(profile) {
+        yield {accepted: false, status: "blocked_invalid_export_profile", executed: false}
+    }
+    when profile.sequence_format != manifest.image_format or
+         profile.color_space != manifest.color_space {
+        yield {accepted: false, status: "blocked_sequence_profile_mismatch", executed: false}
+    }
+    when profile.include_alpha and not manifest.alpha {
+        yield {accepted: false, status: "blocked_alpha_not_available", executed: false}
+    }
+    when profile.include_spritesheet {
+        when not dind_spritesheet_profile_valid(spritesheet) or
+             spritesheet.frame_count != manifest.frame_count {
+            yield {accepted: false, status: "blocked_invalid_spritesheet", executed: false}
+        }
+    }
+    make missing := dind_export_backend_missing(profile, backend)
+    when size(missing) > 0 {
+        yield {
+            accepted: false,
+            status: "blocked_export_backend_unavailable",
+            missing_capabilities: missing,
+            executed: false
+        }
+    }
+    when kind(confirmed) != "boolean" or confirmed != true {
+        yield {
+            accepted: false,
+            status: "awaiting_confirmation",
+            sequence_id: manifest.id,
+            frames: manifest.frame_count,
+            executed: false
+        }
+    }
+    vary artifacts := ["frame_sequence"]
+    when profile.include_manifest {
+        change artifacts := push(artifacts, "json_manifest")
+    }
+    when profile.include_spritesheet {
+        change artifacts := push(artifacts, "spritesheet")
+    }
+    when profile.include_exr {
+        change artifacts := push(artifacts, "exr_sequence")
+    }
+    when profile.include_webp {
+        change artifacts := push(artifacts, "webp_sequence")
+    }
+    when profile.include_audio {
+        change artifacts := push(artifacts, "audio_mux")
+    }
+    yield {
+        accepted: true,
+        status: "ready_for_export_dispatch",
+        sequence_id: manifest.id,
+        frames: manifest.frame_count,
+        artifacts: artifacts,
+        executed: false,
+        note: "Validated package plan only; the export host must write and verify every artifact."
+    }
+}

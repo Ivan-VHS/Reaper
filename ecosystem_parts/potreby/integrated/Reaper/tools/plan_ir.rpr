@@ -1,0 +1,207 @@
+# Converted from JavaScript Module: integrated/Reaper/tools/plan_ir.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { createHash } from "node:crypto";
+
+make STATES := new Set(["declared", "validated", "admitted", "running", "succeeded", "failed", "blocked", "cancelled"])
+make KINDS := new Set(["policy", "check", "operation", "artifact", "handoff"])
+make TRANSITIONS := {
+  # mjs: declared: new Set(["validated", "blocked"]),
+  # mjs: validated: new Set(["admitted", "blocked"]),
+  # mjs: admitted: new Set(["running", "blocked", "cancelled"]),
+  # mjs: running: new Set(["succeeded", "failed", "blocked", "cancelled"]),
+  # mjs: succeeded: new Set(),
+  # mjs: failed: new Set(),
+  # mjs: blocked: new Set(),
+  # mjs: cancelled: new Set()
+}
+make ID := /^[a-z][a-z0-9._-]{0,63}$/
+make SEMVER := /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+
+craft isRecord(value) {
+  yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft add(errors, code, path, message) {
+  # mjs: errors.push({ code, path, message });
+}
+
+craft compareText(left, right) {
+  yield left < right ? -1 : left > right ? 1 : 0
+}
+
+craft sortSet(values) {
+  yield [...values].sort(compareText)
+}
+
+craft hasOnlyKeys(value, allowed) {
+  yield Object.keys(value).every((key) => allowed.includes(key))
+}
+
+craft validatePlan(plan) {
+  make errors := []
+  # mjs: if (!isRecord(plan)) return { ok: false, errors: [{ code: "RPR-PLAN-E001", path: "$", message: "plan must be an object" }] };
+
+  make requiredTop := ["schema", "plan_id", "plan_version", "target", "compatibility", "nodes"]
+  # mjs: if (!hasOnlyKeys(plan, requiredTop) ||
+      # mjs: requiredTop.some((key) => !(key in plan)) || plan.schema !== "reaper.plan-ir/v1" ||
+      # mjs: !ID.test(plan.plan_id ?? "") || !SEMVER.test(plan.plan_version ?? "") ||
+      # mjs: !isRecord(plan.target) || !isRecord(plan.compatibility) || !Array.isArray(plan.nodes) || plan.nodes.length === 0) {
+    # mjs: add(errors, "RPR-PLAN-E001", "$", "missing or malformed required plan fields");
+    yield { ok: false, errors }
+  }
+
+  make target := plan.target
+  make targetKeys := ["triple", "architecture", "abi", "pointer_bits", "byte_order", "memory_model", "allocator"]
+  # mjs: if (!hasOnlyKeys(target, targetKeys) ||
+      # mjs: typeof target.triple !== "string" || target.triple.length === 0 ||
+      # mjs: typeof target.architecture !== "string" || target.architecture.length === 0 ||
+      # mjs: !["SYSV64", "DABI64", "OTHER"].includes(target.abi) ||
+      # mjs: ![32, 64].includes(target.pointer_bits) ||
+      # mjs: !["little", "big"].includes(target.byte_order) ||
+      # mjs: !["hosted", "freestanding"].includes(target.memory_model) ||
+      # mjs: !["system", "arena", "none"].includes(target.allocator) ||
+      # mjs: (target.abi === "SYSV64" && (target.architecture !== "x86_64" || target.pointer_bits !== 64 || target.byte_order !== "little")) ||
+      # mjs: (target.abi === "DABI64" && (target.architecture !== "x86_64" || target.pointer_bits !== 64 || target.byte_order !== "little"))) {
+    # mjs: add(errors, "RPR-PLAN-E006", "$.target", "target architecture, pointer width and ABI are inconsistent");
+  }
+
+  make compat := plan.compatibility
+  # mjs: if (!hasOnlyKeys(compat, ["language_spec", "plan_ir", "contracts"]) ||
+      # mjs: !SEMVER.test(compat.language_spec ?? "") || compat.plan_ir !== "1.0.0" ||
+      # mjs: !Array.isArray(compat.contracts) ||
+      # mjs: compat.contracts.some((item) => typeof item !== "string" || item.length === 0) ||
+      # mjs: new Set(compat.contracts).size !== compat.contracts.length) {
+    # mjs: add(errors, "RPR-PLAN-E001", "$.compatibility", "invalid compatibility contract");
+  }
+
+  make byId := new Map()
+  # mjs: for (let index = 0; index < plan.nodes.length; index += 1) {
+    make node := plan.nodes[index]
+    make path := "$.nodes[" + index + "]"
+    # mjs: if (!isRecord(node) ||
+        # mjs: !hasOnlyKeys(node, ["id", "kind", "depends_on", "state", "state_history", "requires", "effects", "resource_budget"]) ||
+        # mjs: !ID.test(node.id ?? "") || !KINDS.has(node.kind) ||
+        # mjs: !Array.isArray(node.depends_on) || !STATES.has(node.state) ||
+        # mjs: !Array.isArray(node.state_history) || node.state_history.length === 0 ||
+        # mjs: node.state_history.some((state) => !STATES.has(state)) ||
+        # mjs: !Array.isArray(node.requires) || !Array.isArray(node.effects) ||
+        # mjs: !isRecord(node.resource_budget)) {
+      # mjs: add(errors, "RPR-PLAN-E001", path, "node shape or required field is invalid");
+      # mjs: continue;
+    }
+    # mjs: if (byId.has(node.id)) add(errors, "RPR-PLAN-E002", path + ".id", "duplicate node id");
+    # mjs: else byId.set(node.id, node);
+    # mjs: if (new Set(node.depends_on).size !== node.depends_on.length ||
+        # mjs: node.depends_on.includes(node.id)) {
+      # mjs: add(errors, "RPR-PLAN-E003", path + ".depends_on", "duplicate or self dependency");
+    }
+    # mjs: for (const field of ["depends_on", "requires", "effects"]) {
+      # mjs: if (node[field].some((value) => typeof value !== "string" || value.length === 0)) {
+        # mjs: add(errors, "RPR-PLAN-E001", path + "." + field, "entries must be non-empty strings");
+      }
+      # mjs: if (new Set(node[field]).size !== node[field].length) {
+        # mjs: add(errors, "RPR-PLAN-E001", path + "." + field, "entries must be unique");
+      }
+    }
+    make budget := node.resource_budget
+    # mjs: if (!hasOnlyKeys(budget, ["max_steps", "max_bytes", "allocations"])) {
+      # mjs: add(errors, "RPR-PLAN-E001", path + ".resource_budget", "unknown resource budget field");
+    }
+    # mjs: for (const field of ["max_steps", "max_bytes", "allocations"]) {
+      # mjs: if (!Number.isSafeInteger(budget[field]) || budget[field] < 0) {
+        # mjs: add(errors, "RPR-PLAN-E001", path + ".resource_budget." + field, "budget must be a non-negative safe integer");
+      }
+    }
+    # mjs: if (target.allocator === "none" && budget.allocations !== 0) {
+      # mjs: add(errors, "RPR-PLAN-E007", path + ".resource_budget.allocations", "allocator=none requires allocations=0");
+    }
+    vary state := node.state_history[0]
+    vary invalidHistory := state !== "declared"
+    # mjs: if (invalidHistory) {
+      # mjs: add(errors, "RPR-PLAN-E005", path + ".state_history", "history must start at declared");
+    }
+    # mjs: for (const next of node.state_history.slice(1)) {
+      # mjs: if (!TRANSITIONS[state]?.has(next)) {
+        # mjs: add(errors, "RPR-PLAN-E005", path + ".state_history", "illegal state transition " + state + " -> " + next);
+        # mjs: invalidHistory = true;
+        # mjs: break;
+      }
+      # mjs: state = next;
+    }
+    # mjs: if (!invalidHistory && state !== node.state) {
+      # mjs: add(errors, "RPR-PLAN-E005", path + ".state", "current state must equal the final history item");
+    }
+  }
+
+  # mjs: for (const [id, node] of byId) {
+    # mjs: for (const dependency of node.depends_on) {
+      # mjs: if (!byId.has(dependency)) add(errors, "RPR-PLAN-E003", "$.nodes." + id, "unknown dependency " + dependency);
+    }
+  }
+
+  make hasInvalidDependency := errors.some((error) => error.code === "RPR-PLAN-E003")
+  # mjs: if (byId.size === plan.nodes.length && !hasInvalidDependency) {
+    make ordering := topologicalOrder([...byId.values()])
+    # mjs: if (ordering.length !== byId.size) add(errors, "RPR-PLAN-E004", "$.nodes", "dependency graph contains a cycle");
+  }
+
+  yield { ok: errors.length === 0, errors }
+}
+
+craft topologicalOrder(nodes) {
+  make byId := new Map(nodes.map((node) => [node.id, node]))
+  make indegree := new Map(nodes.map((node) => [node.id, 0]))
+  make outgoing := new Map(nodes.map((node) => [node.id, []]))
+  # mjs: for (const node of nodes) {
+    # mjs: for (const dependency of node.depends_on) {
+      # mjs: if (!byId.has(dependency)) return [];
+      # mjs: indegree.set(node.id, indegree.get(node.id) + 1);
+      # mjs: outgoing.get(dependency).push(node.id);
+    }
+  }
+  # mjs: for (const children of outgoing.values()) children.sort((a, b) => compareText(a, b));
+  make ready := [...nodes.filter((node) => indegree.get(node.id) === 0).map((node) => node.id)].sort((a, b) => compareText(a, b))
+  make result := []
+  # mjs: while (ready.length > 0) {
+    make current := ready.shift()
+    # mjs: result.push(current);
+    # mjs: for (const next of outgoing.get(current)) {
+      # mjs: indegree.set(next, indegree.get(next) - 1);
+      # mjs: if (indegree.get(next) === 0) {
+        # mjs: ready.push(next);
+        # mjs: ready.sort((a, b) => compareText(a, b));
+      }
+    }
+  }
+  yield result
+}
+
+craft canonicalPlan(plan) {
+  make canonical := {
+    # mjs: schema: plan.schema,
+    # mjs: plan_id: plan.plan_id,
+    # mjs: plan_version: plan.plan_version,
+    # mjs: target: Object.fromEntries(Object.entries(plan.target).sort(([a], [b]) => compareText(a, b))),
+    # mjs: compatibility: {
+      # mjs: language_spec: plan.compatibility.language_spec,
+      # mjs: plan_ir: plan.compatibility.plan_ir,
+      # mjs: contracts: sortSet(plan.compatibility.contracts)
+    # mjs: },
+    # mjs: nodes: plan.nodes.map((node) => ({
+      # mjs: id: node.id,
+      # mjs: kind: node.kind,
+      # mjs: depends_on: sortSet(node.depends_on),
+      # mjs: state: node.state,
+      # mjs: state_history: [...node.state_history],
+      # mjs: requires: sortSet(node.requires),
+      # mjs: effects: sortSet(node.effects),
+      # mjs: resource_budget: Object.fromEntries(Object.entries(node.resource_budget).sort(([a], [b]) => compareText(a, b)))
+    # mjs: })).sort((a, b) => compareText(a.id, b.id))
+  }
+  yield JSON.stringify(canonical, nothing, 2) + "\n"
+}
+
+craft canonicalPlanDigest(plan) {
+  yield createHash("sha256").update(canonicalPlan(plan), "utf8").digest("hex")
+}

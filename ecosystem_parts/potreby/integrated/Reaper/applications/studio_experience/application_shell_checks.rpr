@@ -1,0 +1,16 @@
+# Studio Experience shell regressions.
+import "application_shell.rpr" as shell
+
+assert(shell["app_id"]() == "reaper.studio-experience", "studio identity")
+assert(shell["page_valid"]("profiles") and shell["page_valid"]("dimensions"), "profile and dimension pages")
+assert(shell["page_valid"]("evolution") and shell["page_valid"]("host-boundaries"), "governance pages")
+assert(not shell["page_valid"]("kernel-write"), "unknown page rejected")
+assert(shell["command_decision"]("components", "validate", true, false) == "request-pure-contract-validation", "contract validation")
+assert(shell["command_decision"]("evolution", "preview-proposal", true, false) == "allow-preview-only", "proposal preview")
+assert(shell["command_decision"]("evolution", "promote-stage", true, false) == "deny-confirmation-required", "stage promotion requires approval")
+assert(shell["command_decision"]("evolution", "promote-stage", true, true) == "request-human-reviewed-host-operation", "promotion requires host review")
+assert(shell["contract_state"]() == true, "current design contracts pass")
+assert(shell["render_host_state"]() == "native-rendering-host-adapter-required", "renderer is not falsely claimed")
+assert(shell["ambient_effects_allowed"]() == false, "no ambient effects")
+
+emit "STUDIO_EXPERIENCE_SHELL:PASS"

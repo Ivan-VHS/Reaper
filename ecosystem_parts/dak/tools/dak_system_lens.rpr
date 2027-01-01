@@ -1,0 +1,348 @@
+# Converted from Python: tools/dak_system_lens.py
+# Target language: Reaper (.rpr)
+
+# Read-only integrity audit for DAK's project graph and source federation.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import html
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ATLAS_PATH := "project-atlas/atlas.json"
+make FEDERATION_PATH := "federation/repositories.v4.json"
+make SCHEMA := "dak.system-lens.v1"
+make MAX_JSON_BYTES := ((2 * 1024) * 1024)
+make EXPECTED_REPOSITORY := "Ivan-VHS/DAK"
+# class Check
+# py-ann: id: str
+# py-ann: status: str
+# py-ann: title: str
+# py-ann: detail: str
+make evidence := []
+craft Check__to_dict(self) {
+    yield asdict(self)
+}
+
+craft safe_repo_path(root, raw) {
+    # Resolve a manifest path and reject traversal or symlink escapes.
+    if ((not isinstance(raw, str)) or (not raw["strip"]()) or ("\\" in raw)) {
+        yield nothing
+    }
+    make relative := PurePosixPath(raw)
+    if (relative["is_absolute"]() or (not relative["parts"]) or (".." in relative["parts"])) {
+        yield nothing
+    }
+    make base := root["resolve"]()
+    make candidate := (base / Path())["resolve"]()
+    yield pick(((candidate == base) or (base in candidate["parents"])), candidate, nothing)
+}
+
+craft read_json(root, relative) {
+    make path := safe_repo_path(root, relative)
+    if (path == nothing) {
+        yield [nothing, "unsafe repository path: " ++ text(relative)]
+    }
+    # py-try
+    if (path["stat"]()["st_size"] > MAX_JSON_BYTES) {
+        yield [nothing, text(relative) ++ " exceeds the 2 MiB safety limit"]
+    }
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except FileNotFoundError
+    yield [nothing, text(relative) ++ " is missing"]
+    # py-except (OSError, UnicodeError)
+    yield [nothing, "cannot read " ++ text(relative) ++ ": " ++ text(error)]
+    # py-except json.JSONDecodeError
+    yield [nothing, "invalid JSON in " ++ text(relative) ++ ": " ++ text(error)]
+    if (not isinstance(value, dict)) {
+        yield [nothing, text(relative) ++ " must contain a JSON object"]
+    }
+    yield [value, nothing]
+}
+
+craft section_items(data, section) {
+    make value := data["get"](section, [])
+    yield pick(isinstance(value, list), value, [])
+}
+
+craft validate_atlas(data, root) {
+    # Validate Atlas structure, unique module IDs and safe existing references.
+    make errors := []
+    if (not isinstance(data, dict)) {
+        yield ["atlas root must be a JSON object"]
+    }
+    if ((data["get"]("schema") != "project-atlas.v1") or (data["get"]("version") != 1)) {
+        make _ := errors["append"]("atlas schema/version must be project-atlas.v1 / 1")
+    }
+    make repository := data["get"]("repository")
+    if (not isinstance(repository, dict)) {
+        make _ := errors["append"]("repository must be an object")
+    } else {
+        if (repository["get"]("name") != "DAK") {
+            make _ := errors["append"]("repository.name must be DAK")
+        }
+        if (repository["get"]("full_name") != EXPECTED_REPOSITORY) {
+            make _ := errors["append"]("repository.full_name must be " ++ text(EXPECTED_REPOSITORY))
+        }
+        each field in ["kind", "subtitle"] {
+            if ((not isinstance(repository["get"](field), str)) or (not repository[field]["strip"]())) {
+                make _ := errors["append"]("repository." ++ text(field) ++ " must be non-empty text")
+            }
+        }
+    }
+    if ((not isinstance(data["get"]("summary"), str)) or (not data["summary"]["strip"]())) {
+        make _ := errors["append"]("summary must be non-empty text")
+    }
+    make sections := ["flow", "modules", "sources", "verification", "boundaries", "ecosystem"]
+    each section in sections {
+        if ((not isinstance(data["get"](section), list)) or (not data[section])) {
+            make _ := errors["append"](text(section) ++ " must be a non-empty array")
+        }
+    }
+    each section in ["modules", "sources"] {
+        make values := data["get"](section)
+        if (not isinstance(values, list)) {
+            continue
+        }
+        make seen := set()
+        each _item in enumerate(values) {
+            make label := text(section) ++ "[" ++ text(index) ++ "]"
+            if (not isinstance(item, dict)) {
+                make _ := errors["append"](text(label) ++ " must be an object")
+                continue
+            }
+            if (section == "modules") {
+                make item_id := item["get"]("id")
+                if ((not isinstance(item_id, str)) or (not item_id["strip"]())) {
+                    make _ := errors["append"](text(label) ++ ".id must be non-empty text")
+                } else {
+                    if (item_id in seen) {
+                        make _ := errors["append"]("duplicate module id: " ++ text(item_id))
+                    } else {
+                        make _ := seen["add"](item_id)
+                    }
+                }
+            }
+            make path := safe_repo_path(root, item["get"]("path"))
+            if (path == nothing) {
+                make _ := errors["append"](text(label) ++ " has an unsafe or invalid path: " ++ text(item["get"]("path")))
+            } else {
+                if (not path["exists"]()) {
+                    make _ := errors["append"](text(label) ++ " references a missing path: " ++ text(item["get"]("path")))
+                }
+            }
+        }
+    }
+    each _item in enumerate(section_items(data, "flow")) {
+        if ((not isinstance(item, dict)) or any("(not isinstance(item.get(key), str) or not item[key].strip() for key in ('label', 'detail'))")) {
+            make _ := errors["append"]("flow[" ++ text(index) ++ "] needs non-empty label and detail")
+        }
+    }
+    each _item in [["verification", ["label", "command"]], ["boundaries", ["title", "detail"]]] {
+        each _item in enumerate(section_items(data, section)) {
+            if ((not isinstance(item, dict)) or any("(not isinstance(item.get(key), str) or not item[key].strip() for key in fields)")) {
+                make _ := errors["append"](text(section) ++ "[" ++ text(index) ++ "] needs non-empty " ++ text(", "["join"](fields)))
+            }
+        }
+    }
+    make owner_repo := re["compile"]("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    each _item in enumerate(section_items(data, "ecosystem")) {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("ecosystem[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        each key in ["name", "role"] {
+            if ((not isinstance(item["get"](key), str)) or (not item[key]["strip"]())) {
+                make _ := errors["append"]("ecosystem[" ++ text(index) ++ "]." ++ text(key) ++ " must be non-empty text")
+            }
+        }
+        if (not owner_repo["fullmatch"](str(item["get"]("full_name", "")))) {
+            make _ := errors["append"]("ecosystem[" ++ text(index) ++ "].full_name must use owner/repository form")
+        }
+    }
+    yield errors
+}
+
+craft validate_cmake_contract(contents) {
+    # Check the declared native C11 baseline without compiling anything.
+    make requirements := {"CMAKE_C_STANDARD 11": "\\bCMAKE_C_STANDARD\\s+11\\b", "CMAKE_C_STANDARD_REQUIRED ON": "\\bCMAKE_C_STANDARD_REQUIRED\\s+ON\\b", "CMAKE_C_EXTENSIONS OFF": "\\bCMAKE_C_EXTENSIONS\\s+OFF\\b"}
+    make errors := "[f'CMake is missing {name}' for name, pattern in requirements.items() if not re.search(pattern, contents, flags=re.IGNORECASE)]"
+    make targets := re["findall"]("add_library\\s*\\(\\s*[A-Za-z0-9_.+-]+\\s+(?:STATIC|SHARED|MODULE|OBJECT|INTERFACE)\\b", contents, re["IGNORECASE"])
+    if (not targets) {
+        make _ := errors["append"]("CMake declares no explicit library targets")
+    }
+    yield errors
+}
+
+craft federation_errors(data) {
+    # Use the source-federation tool's canonical registry policy.
+    make root_text := str(ROOT)
+    if (not (root_text in sys["path"])) {
+        make _ := sys["path"]["insert"](0, root_text)
+    }
+    # py-try
+    # py-import: from tools.federate_repositories import validate_manifest
+    # py-except ImportError
+    yield ["cannot load federation validator: " ++ text(error)]
+    yield list(validate_manifest(data))
+}
+
+craft atlas_html_missing(data, html_path) {
+    if (not html_path["is_file"]()) {
+        yield ["PROJECT_ATLAS.html is missing"]
+    }
+    # py-try
+    make rendered := html_path["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    yield ["cannot read PROJECT_ATLAS.html: " ++ text(error)]
+    make required := []
+    make repository := data["get"]("repository", {})
+    make _ := required["extend"]("(str(repository.get(key, '')) for key in ('name', 'full_name', 'subtitle'))")
+    make _ := required["append"](str(data["get"]("summary", "")))
+    make fields := {"flow": ["label", "detail"], "modules": ["title", "layer", "description", "path"], "sources": ["label", "path", "kind", "note"], "verification": ["label", "command", "scope"], "boundaries": ["title", "detail"], "ecosystem": ["name", "full_name", "role"]}
+    each _item in fields["items"]() {
+        each item in section_items(data, section) {
+            each key in keys {
+                if (key in item) {
+                    make _ := required["append"](str(item[key]))
+                }
+            }
+        }
+    }
+    yield "[value for value in required if value and html.escape(value, quote=True) not in rendered]"
+}
+
+craft build_report(root) {
+    # Build a deterministic report; this function never writes or executes code.
+    change root := root["resolve"]()
+    make checks := []
+    make core := ["README.md", "ARCHITECTURE.md", "CMakeLists.txt"]
+    make missing := "[path for path in core if not (root / path).is_file()]"
+    make _ := checks["append"](Check("core-files", pick(missing, "FAIL", "PASS"), "Core project files", pick((not missing), "Required overview, architecture and native build files are present.", "Required project files are missing."), tuple((missing or core))))
+    # py-assign: atlas, error = read_json(root, ATLAS_PATH)
+    vary _tmp_assign := read_json(root, ATLAS_PATH)
+    make atlas := _tmp_assign[0]
+    make error := _tmp_assign[1]
+    if error {
+        make _ := checks["append"](Check("project-atlas", "FAIL", "Project Atlas", error))
+    } else {
+        vary problems := validate_atlas(atlas, root)
+        if problems {
+            make _ := checks["append"](Check("project-atlas", "FAIL", "Project Atlas", text(len(problems)) ++ " contract violation(s) found.", tuple(problems[slice_range(0, 12)])))
+        } else {
+            make _ := checks["append"](Check("project-atlas", "PASS", "Project Atlas", "Schema valid; " ++ text(len(atlas["modules"])) ++ " modules and " ++ text(len(atlas["sources"])) ++ " source references resolve."))
+        }
+        make missing_html := atlas_html_missing(atlas, (root / "PROJECT_ATLAS.html"))
+        if missing_html {
+            make _ := checks["append"](Check("atlas-render", "WARN", "Generated Atlas", "Committed HTML may be stale; rebuild it from project-atlas/atlas.json.", tuple("(f'missing rendered content: {item[:100]}' for item in missing_html[:8])")))
+        } else {
+            make _ := checks["append"](Check("atlas-render", "PASS", "Generated Atlas", "Committed HTML contains the current manifest content."))
+        }
+    }
+    # py-assign: registry, error = read_json(root, FEDERATION_PATH)
+    change _tmp_assign := read_json(root, FEDERATION_PATH)
+    make registry := _tmp_assign[0]
+    change error := _tmp_assign[1]
+    if error {
+        make _ := checks["append"](Check("source-federation", "FAIL", "Source federation", error))
+    } else {
+        vary problems := federation_errors(registry)
+        make entries := registry["get"]("repositories", [])
+        if isinstance(entries, list) {
+            each item in entries {
+                if (not isinstance(item, dict)) {
+                    continue
+                }
+                make path := safe_repo_path(root, item["get"]("path"))
+                if ((path == nothing) or (not path["is_dir"]())) {
+                    make _ := problems["append"]("materialized source tree is missing: " ++ text(item["get"]("path")))
+                }
+            }
+        }
+        if problems {
+            make _ := checks["append"](Check("source-federation", "FAIL", "Source federation", text(len(problems)) ++ " registry/materialization issue(s) found.", tuple(problems[slice_range(0, 12)])))
+        } else {
+            make _ := checks["append"](Check("source-federation", "PASS", "Source federation", "All " ++ text(len(entries)) ++ " pinned source trees are registered and materialized."))
+        }
+    }
+    # py-try
+    vary cmake := (root / "CMakeLists.txt")["read_text"]("utf-8")
+    # py-except (OSError, UnicodeError)
+    change cmake := ""
+    vary problems := ["cannot read CMakeLists.txt: " ++ text(error)]
+    if problems {
+        make _ := checks["append"](Check("native-build", "FAIL", "Native build contract", text(len(problems)) ++ " CMake contract issue(s) found.", tuple(problems)))
+    } else {
+        make count := len(re["findall"]("add_library\\s*\\(\\s*[A-Za-z0-9_.+-]+\\s+(?:STATIC|SHARED|MODULE|OBJECT|INTERFACE)\\b", cmake, re["IGNORECASE"]))
+        make _ := checks["append"](Check("native-build", "PASS", "Native build contract", "C11 baseline is explicit; " ++ text(count) ++ " library targets are declared."))
+    }
+    make required_lens := ["tools/dak_system_lens.py", "docs/DAK_SYSTEM_LENS.md", "docs/REPO_MAP.md"]
+    make missing_lens := "[path for path in required_lens if not (root / path).is_file()]"
+    if missing_lens {
+        make _ := checks["append"](Check("system-lens", "FAIL", "System Lens integration", "The tool or companion documentation is missing.", tuple(missing_lens)))
+    } else {
+        # py-try
+        vary readme := (root / "README.md")["read_text"]("utf-8")
+        # py-except (OSError, UnicodeError)
+        change readme := ""
+        if ((not ("DAK System Lens" in readme)) or (not ("tools/dak_system_lens.py" in readme))) {
+            make _ := checks["append"](Check("system-lens", "WARN", "System Lens integration", "The tool exists but is not discoverable from README.md."))
+        } else {
+            make _ := checks["append"](Check("system-lens", "PASS", "System Lens integration", "CLI and repository map are present and discoverable."))
+        }
+    }
+    make summary := "{key: sum((item.status == key.upper() for item in checks)) for key in ('pass', 'warn', 'fail')}"
+    yield {"schema": SCHEMA, "repository": EXPECTED_REPOSITORY, "summary": summary, "checks": "[item.to_dict() for item in checks]"}
+}
+
+craft format_text(report) {
+    make summary := report["summary"]
+    make lines := ["DAK SYSTEM LENS", text(report["repository"]) ++ " · " ++ text(report["schema"]), ""]
+    each item in report["checks"] {
+        make _ := lines["append"]("[" ++ text(item["status"]) ++ "] " ++ text(item["title"]) ++ ": " ++ text(item["detail"]))
+        make _ := lines["extend"]("(f'       - {entry}' for entry in item.get('evidence', []))")
+    }
+    make _ := lines["extend"](["", "RESULT  " ++ text(summary["pass"]) ++ " passed · " ++ text(summary["warn"]) ++ " warnings · " ++ text(summary["fail"]) ++ " failed"])
+    yield "\n"["join"](lines)
+}
+
+craft format_markdown(report) {
+    make summary := report["summary"]
+    make lines := ["# DAK System Lens", "", "Repository: `" ++ text(report["repository"]) ++ "`", "", "**" ++ text(summary["pass"]) ++ " passed · " ++ text(summary["warn"]) ++ " warnings · " ++ text(summary["fail"]) ++ " failed**", "", "| Status | Check | Result |", "|---|---|---|"]
+    each item in report["checks"] {
+        make _ := lines["append"]("| " ++ text(item["status"]) ++ " | " ++ text(item["title"]) ++ " | " ++ text(item["detail"]) ++ " |")
+        make _ := lines["extend"]("(f'|  | Evidence | {entry} |' for entry in item.get('evidence', []))")
+    }
+    yield ("\n"["join"](lines) + "\n")
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only DAK audit across Project Atlas, source federation and CMake contracts.")
+    make _ := parser["add_argument"]("--format", ["text", "json", "markdown"], "text")
+    make _ := parser["add_argument"]("--strict", "store_true", "return non-zero for warnings as well as failures")
+    make args := parser["parse_args"](argv)
+    make report := build_report()
+    if (args["format"] == "json") {
+        emit json["dumps"](report, false, 2, true)
+    } else {
+        if (args["format"] == "markdown") {
+            emit format_markdown(report)
+        } else {
+            emit format_text(report)
+        }
+    }
+    if report["summary"]["fail"] {
+        yield 1
+    }
+    if (args["strict"] and report["summary"]["warn"]) {
+        yield 2
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

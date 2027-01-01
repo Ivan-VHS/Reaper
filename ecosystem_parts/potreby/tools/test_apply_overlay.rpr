@@ -1,0 +1,76 @@
+# Converted from Python: tools/test_apply_overlay.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+make MODULE_PATH := (Path(__file__)["resolve"]()["parents"][1] / "apply_overlay.py")
+make spec := importlib["util"]["spec_from_file_location"]("apply_overlay", MODULE_PATH)
+# py-stmt: assert spec and spec.loader
+make apply_overlay := importlib["util"]["module_from_spec"](spec)
+make _ := spec["loader"]["exec_module"](apply_overlay)
+# class OverlayInstallerTests(unittest.TestCase)
+craft OverlayInstallerTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.overlay = self.root / 'overlay'
+    change _tmp_assign := (self["root"] / "overlay")
+    # py-assign: self.repo = self.root / 'repo'
+    change _tmp_assign := (self["root"] / "repo")
+    make _ := self["overlay"]["mkdir"]()
+    make _ := self["repo"]["mkdir"]()
+}
+
+craft OverlayInstallerTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft OverlayInstallerTests__make_layout(self, existing) {
+    each relative in apply_overlay["OVERLAY_FILES"] {
+        make source := (self["overlay"] / relative)
+        make _ := source["parent"]["mkdir"](true, true)
+        make _ := source["write_text"]("overlay:" ++ text(relative) ++ "\n", "utf-8")
+        if (existing or (relative in apply_overlay["REPLACED_BASE_BLOBS"])) {
+            make target := (self["repo"] / relative)
+            make _ := target["parent"]["mkdir"](true, true)
+            make _ := target["write_text"]("original:" ++ text(relative) ++ "\n", "utf-8")
+        }
+    }
+}
+
+craft OverlayInstallerTests__test_collects_expected_new_and_replacement_files(self) {
+    make _ := self["make_layout"]()
+    make changes := apply_overlay["collect_changes"](self["overlay"], self["repo"])
+    make _ := self["assertEqual"](len(changes), len(apply_overlay["OVERLAY_FILES"]))
+    make replacements := "{path for path, _, old in changes if old is not None}"
+    make _ := self["assertEqual"](replacements, set(apply_overlay["REPLACED_BASE_BLOBS"]))
+}
+
+craft OverlayInstallerTests__test_refuses_to_overwrite_untracked_new_file(self) {
+    make _ := self["make_layout"]()
+    make extra := "ecosystem-calibration.v1.json"
+    make _ := (self["repo"] / extra)["write_text"]("locally authored\n", "utf-8")
+    # py-with: self.assertRaisesRegex(apply_overlay.ApplyError, 'already exists with different content')
+    make _ := apply_overlay["collect_changes"](self["overlay"], self["repo"])
+}
+
+craft OverlayInstallerTests__test_apply_writes_files_and_backs_up_replacements(self) {
+    make _ := self["make_layout"]()
+    make changes := apply_overlay["collect_changes"](self["overlay"], self["repo"])
+    make backup := (self["root"] / "backup")
+    make _ := apply_overlay["apply_changes"](self["repo"], changes, backup)
+    each relative in apply_overlay["OVERLAY_FILES"] {
+        make _ := self["assertEqual"]((self["repo"] / relative)["read_text"]("utf-8"), "overlay:" ++ text(relative) ++ "\n")
+    }
+    each relative in apply_overlay["REPLACED_BASE_BLOBS"] {
+        make _ := self["assertEqual"]((backup / relative)["read_text"]("utf-8"), "original:" ++ text(relative) ++ "\n")
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

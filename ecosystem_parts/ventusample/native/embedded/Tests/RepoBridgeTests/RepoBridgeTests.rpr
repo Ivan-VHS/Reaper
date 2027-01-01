@@ -1,0 +1,13 @@
+# Converted from Swift: native/embedded/Tests/RepoBridgeTests/RepoBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import VentuEmbeddedDSPBridge
+
+# swift: final class RepoBridgeTests: XCTestCase {
+    craft testDeterministicSaturatingGain() {
+        # swift: XCTAssertEqual(try VentuEmbeddedDSPBridge.applyGain(sample: 1000, gainQ15: 32768), 1000)
+        # swift: XCTAssertEqual(try VentuEmbeddedDSPBridge.applyGain(sample: 20000, gainQ15: 131072), Int16.max)
+        # swift: XCTAssertThrowsError(try VentuEmbeddedDSPBridge.applyGain(sample: 1, gainQ15: -1))
+    }
+}

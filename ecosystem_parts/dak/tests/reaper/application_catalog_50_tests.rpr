@@ -1,0 +1,81 @@
+# Duck unified application catalogue v1 — Reaper policy conformance.
+# Reference runtime and VM only. No process, package, network, archive or device effect runs.
+
+import "../../applications/runtime.rpr" as apps
+import "../../applications/domain_contracts.rpr" as domains
+import "../../applications/workflows.rpr" as workflows
+
+assert(apps["app_count"]() == 51, "canonical Reaper runtime registers fifty-one applications")
+assert(apps["catalog_valid"](), "all fifty-one descriptors have unique canonical identities")
+assert(apps["find_app"]("dak.news") != [], "News is a registered system application")
+assert(apps["find_app"]("seamvault") != [], "Seamvault is a registered application")
+assert(apps["find_app"]("beelzebub-av") != [], "Beelzebub AV is a registered application")
+assert(apps["find_app"]("jora") != [], "Jora is a registered application")
+assert(apps["find_app"]("potreby") != [], "Potreby is a registered application")
+assert(apps["find_app"]("mora-office") != [], "Mora Office is a registered application")
+assert(apps["capability_declared"]("mora-office", "files.read.selected"), "Mora Office declares selected-file read capability")
+assert(apps["capability_declared"]("mora-office", "documents.export"), "Mora Office declares document export capability")
+assert(apps["operation_declared"]("mora-office", "export"), "Mora Office declares export operation")
+
+make office_read_payload := ["read", true, 1024, false]
+assert(domains["payload_valid"]("mora-office", office_read_payload), "Mora Office reuses the bounded document payload contract")
+make office_export_without_consent := ["export", true, 1024, false]
+assert(not domains["payload_valid"]("mora-office", office_export_without_consent), "Mora Office export requires explicit consent")
+
+assert(apps["resolve_app_id"]("settings") == "dak.settings", "legacy Settings ID resolves to canonical identity")
+assert(apps["resolve_app_id"]("sys-settings") == "dak.settings", "system settings alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("pkg-center") == "dak.software-center", "package centre alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("file-manager") == "dak.files", "file manager alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("dak.seamvault") == "seamvault", "qualified Seamvault alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("dak.beelzebub-av") == "beelzebub-av", "qualified BAV alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("dak.jora") == "jora", "qualified Jora alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("dak.potreby") == "potreby", "qualified Potreby alias resolves to canonical identity")
+assert(apps["resolve_app_id"]("unknown-app") == "", "unknown application IDs are rejected")
+
+assert(apps["capability_declared"]("dak.news", "network.access"), "News declares its network capability")
+assert(not apps["capability_declared"]("dak.news", "system.admin"), "News cannot acquire undeclared admin capability")
+assert(apps["operation_declared"]("seamvault", "seal"), "Seamvault declares its seal operation")
+assert(apps["operation_declared"]("beelzebub-av", "scan"), "BAV declares its scan operation")
+assert(apps["operation_declared"]("jora", "validate"), "Jora declares its validate operation")
+assert(apps["operation_declared"]("potreby", "play-local"), "Potreby declares its local play operation")
+
+make news_payload := ["daily-feed", 10, 1024, false, true]
+assert(domains["payload_valid"]("dak.news", news_payload), "News accepts bounded offline refresh metadata")
+make denied_live_news := ["daily-feed", 10, 1024, true, false]
+assert(not domains["payload_valid"]("dak.news", denied_live_news), "News live refresh without explicit consent is denied")
+
+make seamvault_payload := ["pact-01", "seal", 4096, true, true]
+assert(domains["payload_valid"]("seamvault", seamvault_payload), "Seamvault accepts a bounded local seal request")
+make denied_seamvault := ["pact-01", "export", 4096, true, false]
+assert(not domains["payload_valid"]("seamvault", denied_seamvault), "Seamvault export without consent is denied")
+
+make bav_payload := [true, 1048576, "quick", "available", false, true]
+assert(domains["payload_valid"]("beelzebub-av", bav_payload), "BAV accepts a selected bounded user-space scan")
+make denied_quarantine := [true, 1048576, "quick", "available", true, false]
+assert(not domains["payload_valid"]("beelzebub-av", denied_quarantine), "BAV cannot quarantine without a second explicit approval")
+
+make jora_payload := ["package-01", 16, 4096, 65536, "experimental", false]
+assert(domains["payload_valid"]("jora", jora_payload), "Jora accepts a bounded experimental source package request")
+make denied_public_publish := ["package-01", 16, 4096, 65536, "experimental", true]
+assert(not domains["payload_valid"]("jora", denied_public_publish), "Jora does not imply public store publication")
+
+make potreby_payload := ["profile-01", "arcade", "season-a", 60000, false]
+assert(domains["payload_valid"]("potreby", potreby_payload), "Potreby accepts a bounded local game profile")
+make denied_online_game := ["profile-01", "local-versus", "season-a", 60000, true]
+assert(not domains["payload_valid"]("potreby", denied_online_game), "Potreby does not imply network multiplayer")
+
+assert(workflows["workflow_catalog_valid"](), "ten workflow descriptors are unique and bounded")
+assert(size(workflows["workflow_catalog"]()) == 10, "the unified catalogue exposes ten cross-app workflows")
+make security_workflow := workflows["workflow_find"]("security.executable-to-beelzebub-av.v1")
+assert(security_workflow[1] == "exedotexe" and security_workflow[2] == "beelzebub-av", "executable inspection routes to BAV")
+make scan_event := ["event-01", "exedotexe", "beelzebub-av", "request_user_approved_scan", 1024, true, "idem-01", 1]
+assert(workflows["workflow_event_valid"]("security.executable-to-beelzebub-av.v1", scan_event), "security workflow accepts a bounded consented event")
+make unconsented_scan_event := ["event-02", "exedotexe", "beelzebub-av", "request_user_approved_scan", 1024, false, "idem-02", 1]
+assert(not workflows["workflow_event_valid"]("security.executable-to-beelzebub-av.v1", unconsented_scan_event), "security workflow rejects missing consent")
+
+make news_request := ["news-request-01", "dak.news", "refresh", "network.access", 1024, "network-opt-in", true]
+assert(apps["request_decision"](news_request, ["network.access"]) == "admit-policy-only", "News request is admitted as policy only")
+make news_without_capability := ["news-request-02", "dak.news", "refresh", "network.access", 1024, "network-opt-in", true]
+assert(apps["request_decision"](news_without_capability, []) == "deny-capability", "News request requires its exact declared capability")
+
+emit "DUCK_APPLICATION_CATALOG_V1:PASS"

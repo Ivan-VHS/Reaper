@@ -1,0 +1,1601 @@
+# Converted from JavaScript: mora/concept-apps.js
+# Target language: Reaper (.rpr)
+
+make STORE_PREFIX := "duck.mora.concept."
+make MAX_ROWS := 250
+make MAX_TEXT_BYTES := 128 * 1024
+make OPENABLE_APPS := new Set([
+  # js: "files", "terminal", "git", "projects", "documents", "trash",
+  # js: "disk", "downloads", "duckbridge", "kaskad-studio", "kavun",
+  # js: "kabon", "gloverty", "illidia", "unify", "po", "poi", "poi-2", "seu-beu",
+  # js: "love-il", "red-sparrow", "potreby", "mora-workspaces",
+  # js: "mora-monitor", "vhs-visual-studio", "dak-cloud",
+  # js: "mora-ai", "security", "updates", "workspace", "abriganza", "provenance",
+  # js: "desktop", "dak-store", "reaper-terminal", "expedition", "mora-control-center", "settings",
+  # js: "reaper-workbench", "pytyliki-workbench", "oplague-workbench", "ventusample-workbench"
+# js: ]);
+
+make CONCEPT_APP_IDS := new Set([
+  # js: "files", "terminal", "git", "projects", "documents", "trash",
+  # js: "disk", "downloads", "duckbridge", "kaskad-studio",
+  # js: "kavun", "kabon", "gloverty", "illidia", "unify", "po", "poi", "poi-2",
+  # js: "seu-beu", "love-il", "red-sparrow", "potreby", "mora-workspaces",
+  # js: "mora-monitor", "vhs-visual-studio", "dak-cloud",
+  # js: "reaper-workbench", "pytyliki-workbench", "oplague-workbench", "ventusample-workbench"
+# js: ]);
+
+make LEGACY_SUITE_MODULE_IDS := new Set([
+  # js: "mora-ai", "security", "updates", "workspace", "abriganza",
+  # js: "provenance", "desktop"
+# js: ]);
+
+make _ := (selector, root) => root.querySelector(selector)
+
+craft escapeHTML(value) {
+  yield String(value).replace(/[&<>"']/g, (character) => ({
+    # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  # js: })[character]);
+}
+
+craft storageKey(appId) {
+  yield STORE_PREFIX + appId + ".v1"
+}
+
+craft readState(appId, fallback) {
+  # js: try {
+    make value := JSON.parse(localStorage.getItem(storageKey(appId)) || "nothing")
+    yield value === nothing ? fallback : value
+  # js: } catch {
+    yield fallback
+  }
+}
+
+craft writeState(appId, value) {
+  # js: try {
+    # js: localStorage.setItem(storageKey(appId), JSON.stringify(value));
+    yield true
+  # js: } catch {
+    yield false
+  }
+}
+
+craft heading(kicker, title, description) {
+  yield '<div class="duck-concept-heading"><span>' + escapeHTML(kicker) +
+    # js: '</span><h2>' + escapeHTML(title) + '</h2><p>' +
+    # js: escapeHTML(description) + '</p></div>';
+}
+
+craft notice(message, tone) {
+  yield '<p class="duck-concept-notice ' + (tone || "neutral") + '" role="status">' +
+    # js: escapeHTML(message) + '</p>';
+}
+
+craft emptyState(message) {
+  yield '<p class="duck-concept-empty">' + escapeHTML(message) + '</p>'
+}
+
+craft localDate() {
+  yield new Date().toISOString().slice(0, 10)
+}
+
+craft fileSize(bytes) {
+  # js: if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  # js: if (bytes < 1024) return bytes + " Б";
+  # js: if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " КиБ";
+  yield (bytes / (1024 * 1024)).toFixed(1) + " МиБ"
+}
+
+craft parseConceptCommand(input) {
+  # js: if (typeof input !== "string" || input.length > 180) {
+    yield { ok: false, message: "Команда слишком длинная или имеет неверный формат." }
+  }
+  make parts := input.trim().split(/\s+/u).filter(Boolean)
+  # js: if (parts.length === 0) return { ok: false, message: "Введите help для списка команд." };
+  make command := parts[0].toLocaleLowerCase("en-US")
+  # js: if (command === "help" && parts.length === 1) {
+    yield { ok: true, action: "help", message: "help · status · apps · open <app-id> · clear" }
+  }
+  # js: if (command === "status" && parts.length === 1) {
+    yield { ok: true, action: "status", message: "Mora browser session is active. Privileged host operations are unavailable." }
+  }
+  # js: if (command === "apps" && parts.length === 1) {
+    yield { ok: true, action: "apps", message: Array.from(OPENABLE_APPS).join(", ") }
+  }
+  # js: if (command === "clear" && parts.length === 1) {
+    yield { ok: true, action: "clear", message: "" }
+  }
+  # js: if (command === "open" && parts.length === 2 && OPENABLE_APPS.has(parts[1])) {
+    yield { ok: true, action: "open", appId: parts[1], message: "Opening " + parts[1] + " in Mora." }
+  }
+  yield { ok: false, message: "Команда не входит в локальный allow-list. Используйте help." }
+}
+
+craft readU16(bytes, offset, littleEndian) {
+  # js: if (offset < 0 || offset + 2 > bytes.length) return null;
+  yield littleEndian
+    # js: ? bytes[offset] | (bytes[offset + 1] << 8)
+    # js: : (bytes[offset] << 8) | bytes[offset + 1];
+}
+
+craft readU32(bytes, offset) {
+  # js: if (offset < 0 || offset + 4 > bytes.length) return null;
+  yield (bytes[offset] | (bytes[offset + 1] << 8) |
+    # js: (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
+}
+
+craft inspectBinaryHeader(input) {
+  make bytes := input instanceof Uint8Array
+    # js: ? input
+    # js: : input instanceof ArrayBuffer ? new Uint8Array(input) : null;
+  # js: if (!bytes || bytes.length < 20) {
+    yield { ok: false, format: "unknown", message: "Файл слишком мал для распознавания заголовка." }
+  }
+
+  # js: if (bytes[0] === 0x4D && bytes[1] === 0x5A) {
+    # js: if (bytes.length < 64) {
+      yield { ok: false, format: "PE", message: "Есть сигнатура MZ, но заголовок PE обрезан." }
+    }
+    make peOffset := readU32(bytes, 0x3C)
+    # js: if (peOffset === null || peOffset + 24 > bytes.length ||
+        # js: bytes[peOffset] !== 0x50 || bytes[peOffset + 1] !== 0x45 ||
+        # js: bytes[peOffset + 2] !== 0 || bytes[peOffset + 3] !== 0) {
+      yield { ok: false, format: "MZ", message: "MZ найден; корректная сигнатура PE не подтверждена." }
+    }
+    make machine := readU16(bytes, peOffset + 4, true)
+    make sections := readU16(bytes, peOffset + 6, true)
+    make optionalMagic := readU16(bytes, peOffset + 24, true)
+    make machineName := ({ 0x014C: "x86", 0x8664: "x86_64", 0xAA64: "ARM64" })[machine] || "unknown"
+    yield {
+      # js: ok: true,
+      # js: format: "PE",
+      # js: machine: machineName,
+      # js: machineCode: machine,
+      # js: sections,
+      # js: optionalHeader: optionalMagic === 0x20B ? "PE32+" :
+        # js: optionalMagic === 0x10B ? "PE32" : "unknown",
+      # js: message: "Заголовок PE прочитан без запуска файла."
+    }
+  }
+
+  # js: if (bytes[0] === 0x7F && bytes[1] === 0x45 && bytes[2] === 0x4C && bytes[3] === 0x46) {
+    make elfClass := bytes[4]
+    make encoding := bytes[5]
+    # js: if ((elfClass !== 1 && elfClass !== 2) || (encoding !== 1 && encoding !== 2)) {
+      yield { ok: false, format: "ELF", message: "Некорректный класс или порядок байтов ELF." }
+    }
+    make littleEndian := encoding === 1
+    make machine := readU16(bytes, 18, littleEndian)
+    make machineName := ({ 3: "x86", 62: "x86_64", 183: "AArch64" })[machine] || "unknown"
+    yield {
+      # js: ok: true,
+      # js: format: "ELF",
+      # js: class: elfClass === 2 ? "64-bit" : "32-bit",
+      # js: endian: littleEndian ? "little-endian" : "big-endian",
+      # js: machine: machineName,
+      # js: machineCode: machine,
+      # js: message: "Заголовок ELF прочитан без запуска файла."
+    }
+  }
+
+  yield { ok: false, format: "unknown", message: "Формат не распознан как PE или ELF." }
+}
+
+craft pushToTrash(record) {
+  make items := readState("trash", [])
+  make safeItems := Array.isArray(items) ? items.slice(0, MAX_ROWS - 1) : []
+  # js: safeItems.unshift({
+    # js: id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    # js: deletedAt: new Date().toISOString(),
+    # js: ...record
+  # js: });
+  yield writeState("trash", safeItems)
+}
+
+craft renderFileList(target, files, preview) {
+  make list := $("[data-files-list]", target)
+  make output := $("[data-files-preview]", target)
+  # js: list.replaceChildren();
+  # js: if (!files.length) {
+    # js: list.textContent = "Файлы не выбраны.";
+    # js: output.textContent = "Предпросмотр выбранного текстового файла появится здесь.";
+    yield nothing
+  }
+  # js: for (const file of files) {
+    make row := document.createElement("div")
+    # js: row.className = "duck-concept-row";
+    make name := document.createElement("strong")
+    # js: name.textContent = file.name;
+    make meta := document.createElement("span")
+    # js: meta.textContent = fileSize(file.size) + " · " + (file.type || "тип не указан");
+    # js: row.append(name, meta);
+    # js: list.append(row);
+  }
+  # js: output.textContent = preview || "Содержимое не загружено. Выберите небольшой текстовый файл для локального просмотра.";
+}
+
+craft renderTrash(target) {
+  make items := readState("trash", [])
+  make list := Array.isArray(items) ? items : []
+  make host := $("[data-trash-list]", target)
+  # js: host.replaceChildren();
+  # js: if (!list.length) {
+    # js: host.innerHTML = emptyState("Корзина пуста. Удалённые здесь записи можно восстановить до окончательной очистки.");
+    yield nothing
+  }
+  # js: list.forEach((item) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong")
+    # js: title.textContent = item.title || "Без названия";
+    make detail := document.createElement("span")
+    # js: detail.textContent = item.kind + " · " + new Date(item.deletedAt).toLocaleString("ru-RU");
+    # js: info.append(title, detail);
+    make restore := document.createElement("button")
+    # js: restore.type = "button";
+    # js: restore.dataset.restoreTrash = item.id;
+    # js: restore.textContent = "Восстановить";
+    make remove := document.createElement("button")
+    # js: remove.type = "button";
+    # js: remove.dataset.removeTrash = item.id;
+    # js: remove.className = "secondary";
+    # js: remove.textContent = "Удалить навсегда";
+    # js: row.append(info, restore, remove);
+    # js: host.append(row);
+  # js: });
+}
+
+craft defaultWorkspaces() {
+  make createdAt := new Date().toISOString()
+  yield { version: 1, activeId: "ws-main", workspaces: [
+    # js: { id: "ws-main", name: "Основное", createdAt }
+  # js: ] };
+}
+
+make BACKUP_ARRAY_KEYS := new Set([
+  # js: "projects", "trash", "kabon", "gloverty", "illidia", "unify", "po",
+  # js: "poi", "poi-2", "love-il"
+# js: ]);
+make BACKUP_OBJECT_KEYS := new Set([
+  # js: "documents", "seu-beu", "red-sparrow", "mora-workspaces"
+# js: ]);
+make BACKUP_ALLOWED_KEYS := new Set([...BACKUP_ARRAY_KEYS, ...BACKUP_OBJECT_KEYS])
+make MAX_BACKUP_BYTES := 4 * 1024 * 1024
+
+craft validateWorkspaceSnapshot(value) {
+  # js: if (!value || typeof value !== "object" || Array.isArray(value) ||
+      # js: value.schema !== "duck.mora.workspace-export.v1" ||
+      # js: !value.data || typeof value.data !== "object" || Array.isArray(value.data)) {
+    yield { ok: false, message: "Неверная схема резервной копии Duck Suite." }
+  }
+
+  make keys := Object.keys(value.data)
+  # js: if (keys.length === 0 || keys.some((key) => !BACKUP_ALLOWED_KEYS.has(key))) {
+    yield { ok: false, message: "Снимок содержит неизвестные или отсутствующие разделы." }
+  }
+
+  # js: for (const key of keys) {
+    make item := value.data[key]
+    # js: if (BACKUP_ARRAY_KEYS.has(key)) {
+      # js: if (!Array.isArray(item) || item.length > MAX_ROWS ||
+          # js: item.some((entry) => !entry || typeof entry !== "object" || Array.isArray(entry))) {
+        yield { ok: false, message: "Повреждён список: " + key + "." }
+      }
+    # js: } else if (!item || typeof item !== "object" || Array.isArray(item)) {
+      yield { ok: false, message: "Повреждён объект раздела: " + key + "." }
+    }
+
+    # js: if (key === "mora-workspaces") {
+      make spaces := Array.isArray(item.workspaces) ? item.workspaces : []
+      make ids := new Set()
+      make validSpaces := spaces.every((space) => {
+        # js: if (!space || typeof space.id !== "string" ||
+            # js: !/^[a-z0-9-]{3,64}$/u.test(space.id) ||
+            # js: typeof space.name !== "string" || !space.name.trim() ||
+            # js: space.name.length > 48 ||
+            # js: typeof space.createdAt !== "string" ||
+            # js: !Number.isFinite(Date.parse(space.createdAt)) ||
+            # js: ids.has(space.id)) return false;
+        # js: ids.add(space.id);
+        yield true
+      # js: });
+      # js: if (item.version !== 1 || !Array.isArray(item.workspaces) ||
+          # js: spaces.length < 1 || spaces.length > 20 || !validSpaces ||
+          # js: !spaces.some((space) => space.id === item.activeId)) {
+        yield { ok: false, message: "Повреждён список рабочих пространств." }
+      }
+    }
+    # js: if (key === "documents" && typeof item.body !== "string") {
+      yield { ok: false, message: "Содержимое документа должно быть текстом." }
+    }
+    # js: if (key === "red-sparrow" && typeof item.text !== "string") {
+      yield { ok: false, message: "Творческие заметки должны быть текстом." }
+    }
+  }
+
+  yield { ok: true, data: value.data }
+}
+
+craft applyWorkspaceSnapshot(value) {
+  make validation := validateWorkspaceSnapshot(value)
+  # js: if (!validation.ok) return validation;
+
+  make keys := Object.keys(validation.data)
+  make previous := new Map()
+  # js: try {
+    # js: for (const id of keys) previous.set(id, localStorage.getItem(storageKey(id)));
+    # js: for (const id of keys) {
+      # js: localStorage.setItem(storageKey(id), JSON.stringify(validation.data[id]));
+    }
+    yield { ok: true, message: keys.length + " разделов восстановлено из резервной копии." }
+  # js: } catch {
+    # js: for (const [id, raw] of previous) {
+      # js: try {
+        # js: if (raw === null) localStorage.removeItem(storageKey(id));
+        # js: else localStorage.setItem(storageKey(id), raw);
+      # js: } catch {}
+    }
+    yield { ok: false, message: "Хранилище отказало при импорте. Предыдущие данные восстановлены." }
+  }
+}
+
+craft createSnapshot() {
+  make keys := [
+    # js: "projects", "documents", "trash", "kabon", "gloverty", "illidia", "unify",
+    # js: "po", "poi", "poi-2", "love-il", "seu-beu", "red-sparrow", "mora-workspaces"
+  # js: ];
+  make data := {}
+  # js: for (const id of keys) {
+    # js: data[id] = readState(id, id === "documents" ? { title: "Новая заметка", body: "" } :
+      # js: id === "red-sparrow" ? { text: "" } :
+      # js: id === "seu-beu" ? {} :
+      # js: id === "mora-workspaces" ? defaultWorkspaces() : []);
+  }
+  yield {
+    # js: schema: "duck.mora.workspace-export.v1",
+    # js: exportedAt: new Date().toISOString(),
+    # js: data
+  }
+}
+
+craft mountConceptAppPanel(appId, target, options) {
+  # js: if (!CONCEPT_APP_IDS.has(appId) || !target) return null;
+  make openApp := typeof options.openApp === "function" ? options.openApp : () => {}
+  make notify := typeof options.notify === "function" ? options.notify : () => {}
+  make objectUrls := new Set()
+  vary selectedFiles := []
+
+  # js: if (appId === "files") {
+    # js: target.innerHTML = heading("FILES / LOCAL PICKER", "Файловый менеджер",
+      # js: "Выберите файлы вручную. Браузер не получает доступ ко всему диску и не изменяет оригиналы.") +
+      # js: '<div class="duck-concept-toolbar"><label class="duck-concept-button">Выбрать файлы<input data-files-input type="file" multiple hidden></label><button type="button" data-action="clear-files" class="secondary">Очистить выбор</button></div>' +
+      # js: '<div class="duck-concept-columns"><section><h3>Выбранные файлы</h3><div data-files-list></div></section><section><h3>Текстовый предпросмотр</h3><pre data-files-preview></pre></section></div>' +
+      # js: notice("Доступ ограничен только теми файлами, которые выбрал пользователь.", "neutral");
+    # js: renderFileList(target, [], "");
+  # js: } else if (appId === "terminal") {
+    # js: target.innerHTML = heading("MORA / SAFE COMMANDS", "Терминал Duck",
+      # js: "Командная палитра управляет только окнами и локальным интерфейсом Mora. Shell и произвольное выполнение отключены.") +
+      # js: '<div class="duck-terminal"><div data-terminal-output class="duck-terminal-output">Duck Terminal · browser session\nВведите help для списка безопасных команд.</div><form data-terminal-form><label for="duck-terminal-input">mora $</label><input id="duck-terminal-input" data-terminal-input maxlength="180" autocomplete="off" spellcheck="false" required><button type="submit">Выполнить</button></form></div>' +
+      # js: notice("Нет доступа к Bash, PowerShell, cmd.exe, процессам, системным файлам или ядру.", "warning");
+  # js: } else if (appId === "git") {
+    make repos := [
+      # js: ["DAK", "Система и Mora", "https://github.com/Ivan-VHS/DAK"],
+      # js: ["Kaskad", "Математика и K3", "https://github.com/Ivan-VHS/Kaskad"],
+      # js: ["Reaper", "Язык и toolchain", "https://github.com/Ivan-VHS/Reaper"],
+      # js: ["Pytyliki", "Нативные вычисления", "https://github.com/Ivan-VHS/Pytyliki"],
+      # js: ["VentuSample", "Аудио и DSP", "https://github.com/Ivan-VHS/VentuSample"],
+      # js: ["OPlague", "Инспекция устройств", "https://github.com/Ivan-VHS/OPlague"]
+    # js: ];
+    # js: target.innerHTML = heading("GIT / PROJECT LINKS", "Git и проекты",
+      # js: "Быстрый доступ к репозиториям и командам. Эта панель не хранит токены и не выполняет git-команды.") +
+      # js: '<div class="duck-concept-list" data-git-list></div>' +
+      # js: notice("Для клонирования используйте установленный Git в доверенном терминале. Удалённая авторизация здесь не подключена.", "neutral");
+    make list := $("[data-git-list]", target)
+    # js: repos.forEach(([name, description, url]) => {
+      make row := document.createElement("article")
+      # js: row.className = "duck-concept-row duck-concept-row-actions";
+      make copy := document.createElement("div")
+      make title := document.createElement("strong")
+      # js: title.textContent = name;
+      make detail := document.createElement("span")
+      # js: detail.textContent = description;
+      # js: copy.append(title, detail);
+      make open := document.createElement("a")
+      # js: open.href = url;
+      # js: open.target = "_blank";
+      # js: open.rel = "noopener noreferrer";
+      # js: open.textContent = "GitHub ↗";
+      make clone := document.createElement("button")
+      # js: clone.type = "button";
+      # js: clone.dataset.copyClone = "git clone " + url + ".git";
+      # js: clone.textContent = "Копировать clone";
+      # js: row.append(copy, open, clone);
+      # js: list.append(row);
+    # js: });
+  # js: } else if (appId === "projects") {
+    # js: target.innerHTML = heading("PROJECTS / LOCAL BOARD", "Проекты",
+      # js: "Локальная доска проектов Mora. Записи сохраняются в профиле браузера.") +
+      # js: '<form data-project-form class="duck-concept-form"><label>Название проекта<input name="title" maxlength="80" required></label><label>Краткое описание<input name="description" maxlength="180"></label><button type="submit">Добавить проект</button></form>' +
+      # js: '<div data-project-list class="duck-concept-list"></div>';
+    # js: renderProjectList(target);
+  # js: } else if (appId === "documents") {
+    make documentState := readState("documents", { title: "Новая заметка", body: "" })
+    make doc := documentState && typeof documentState === "object" ? documentState : { title: "Новая заметка", body: "" }
+    # js: target.innerHTML = heading("DOCUMENTS / MARKDOWN", "Документы",
+      # js: "Локальный Markdown-блокнот с сохранением и экспортом. Файлы не отправляются в сеть.") +
+      # js: '<label class="duck-concept-label">Название<input data-doc-title maxlength="100"></label>' +
+      # js: '<label class="duck-concept-label">Содержание<textarea data-doc-body rows="12" maxlength="50000" spellcheck="true"></textarea></label>' +
+      # js: '<div class="duck-concept-toolbar"><button type="button" data-action="save-doc">Сохранить</button><button type="button" data-action="export-doc" class="secondary">Экспорт .md</button><button type="button" data-action="trash-doc" class="danger">В корзину</button></div>' +
+      # js: '<p data-doc-status class="duck-concept-status">Локальная заметка.</p>';
+    # js: $("[data-doc-title]", target).value = String(doc.title || "Новая заметка");
+    # js: $("[data-doc-body]", target).value = String(doc.body || "");
+  # js: } else if (appId === "trash") {
+    # js: target.innerHTML = heading("TRASH / RECOVERY", "Корзина",
+      # js: "Здесь находятся только записи, удалённые из локальных модулей Mora. Удаление файлов ОС не выполняется.") +
+      # js: '<div data-trash-list class="duck-concept-list"></div><button type="button" data-action="empty-trash" class="secondary">Очистить корзину</button>';
+    # js: renderTrash(target);
+  # js: } else if (appId === "disk") {
+    # js: target.innerHTML = heading("STORAGE / ORIGIN QUOTA", "Хранилище",
+      # js: "Показывает только квоту хранилища текущего сайта, не свободное место физических дисков.") +
+      # js: '<div class="duck-concept-metrics" data-disk-metrics></div><div class="duck-concept-toolbar"><button type="button" data-action="refresh-disk">Обновить</button><button type="button" data-action="persist-storage" class="secondary">Запросить постоянное хранение</button></div><p data-disk-status class="duck-concept-status" role="status">Читаю доступную оценку браузера…</p>';
+    # js: refreshDisk(target);
+  # js: } else if (appId === "downloads") {
+    # js: target.innerHTML = heading("DOWNLOADS / EXPORT", "Экспорт и загрузки",
+      # js: "Создайте резервный JSON-снимок локальных данных приложений. Браузер не может просматривать системную папку Downloads.") +
+      # js: '<div class="duck-concept-panel"><strong>Снимок рабочего пространства</strong><p>В архив включаются проекты, заметки, корзина, локальные расходы, библиотека игр и ручной реестр устройств.</p><button type="button" data-action="export-workspace">Скачать JSON-снимок</button></div><p data-download-status class="duck-concept-status" role="status"></p>';
+  # js: } else if (appId === "duckbridge") {
+    # js: target.innerHTML = heading("DUCKBRIDGE / READ-ONLY INSPECTOR", "DuckBridge",
+      # js: "Инспекция заголовков PE и ELF выбранного файла без загрузки DLL, запуска процесса или изменения файла.") +
+      # js: '<label class="duck-concept-button">Выбрать EXE / DLL / ELF<input data-bridge-file type="file" accept=".exe,.dll,.elf,.so" hidden></label><pre data-bridge-report class="duck-concept-output">Файл не выбран.</pre>' +
+      # js: notice("Запуск Windows-приложений требует нативного процесса, Win32 API compatibility runtime и графического backend. Браузер их не подменяет.", "warning");
+  # js: } else if (appId === "kaskad-studio") {
+    # js: target.innerHTML = heading("KASKAD / MATHEMATICAL RESEARCH", "Kaskad Mat Studio",
+      # js: "Нативная математическая среда: точная арифметика K3, исследовательские записи, Reaper source, CSV evidence и графики.") +
+      # js: '<div class="duck-concept-metrics"><article><span>K3 radix</span><strong>1000</strong><small>Канонические позиционные группы</small></article><article><span>Native</span><strong>C11</strong><small>Точное целочисленное ядро</small></article><article><span>Evidence</span><strong>Separate</strong><small>Вычисление не равно доказательству</small></article></div>' +
+      # js: '<div class="duck-concept-panel"><strong>Пример точного вычисления</strong><pre>1k + 1 = 1k1</pre><p>Калькулятор K3 встроен в нативную сборку Studio. Браузерная оболочка здесь служит безопасной точкой запуска и документации.</p><a href="https://github.com/Ivan-VHS/Kaskad" target="_blank" rel="noopener noreferrer">Открыть исходники Kaskad ↗</a></div>' +
+      # js: '<div class="duck-concept-command"><code>cmake -S native/studio -B build/studio</code><button type="button" data-copy-text="cmake -S native/studio -B build/studio">Копировать</button></div>' +
+      # js: '<div class="duck-concept-command"><code>cmake --build build/studio --parallel</code><button type="button" data-copy-text="cmake --build build/studio --parallel">Копировать</button></div>' +
+      # js: '<div class="duck-concept-command"><code>ctest --test-dir build/studio --output-on-failure</code><button type="button" data-copy-text="ctest --test-dir build/studio --output-on-failure">Копировать</button></div>' +
+      # js: notice("Не выдаём браузерный макет за нативную среду и не меняем статусы математических утверждений.", "neutral");
+  # js: } else if (appId === "mora-workspaces") {
+    # js: target.innerHTML = heading("MORA / WORKSPACE PROFILES", "Рабочие пространства",
+      # js: "Именованные профили для контекста работы. Переключение меняет локальный активный профиль Mora, но не изолирует процессы и файлы ОС.") +
+      # js: '<div class="duck-concept-panel"><span class="duck-concept-status-label">АКТИВНОЕ ПРОСТРАНСТВО</span><strong data-workspace-current>Основное</strong><p>Список хранится в текущем профиле браузера.</p></div>' +
+      # js: '<form data-workspace-form class="duck-concept-form"><label>Название профиля<input name="name" maxlength="48" required placeholder="Например, Разработка"></label><button type="submit">Создать пространство</button></form><div data-workspace-list class="duck-concept-list"></div>' +
+      # js: notice("Профили не создают отдельные системные учётные записи и не дают доступа к процессам или папкам ОС.", "warning");
+    # js: renderWorkspaces(target);
+  # js: } else if (appId === "mora-monitor") {
+    # js: target.innerHTML = heading("MORA MONITOR / BROWSER TELEMETRY", "Mora Monitor",
+      # js: "Только показатели, которые текущий браузер реально предоставляет странице. Не выдаём приблизительную оценку за датчики CPU, GPU, температуру или физическую память.") +
+      # js: '<div class="duck-concept-toolbar"><button type="button" data-action="refresh-host">Обновить показатели</button></div><div data-host-metrics class="duck-concept-metrics"></div><p data-host-metrics-status class="duck-concept-status">Доступность отдельных полей зависит от браузера и политики приватности.</p>' +
+      # js: notice("Нет доступа к температуре CPU/GPU, SMART дисков, PCI, драйверам и системным счётчикам.", "warning");
+    # js: renderHostMetrics(target);
+  # js: } else if (appId === "vhs-visual-studio") {
+    # js: target.innerHTML = heading("VHS VISUAL STUDIO / LOCAL MEDIA BOARD", "VHS Visual Studio",
+      # js: "Локальная доска изображений и беззвучного предпросмотра видео. Аудиопроигрыватель и звуковые модули остаются в VentuSample.") +
+      # js: '<div class="duck-concept-toolbar"><label class="duck-concept-button">Добавить изображения и видео<input data-vhs-files type="file" accept="image/*,video/*" multiple hidden></label><span class="duck-concept-status">Видео открывается только в muted preview.</span></div><div data-vhs-grid class="duck-concept-gallery"></div>' +
+      # js: notice("Оригиналы не загружаются в сеть; предпросмотр работает только пока окно открыто. Видео принудительно muted.", "neutral");
+  # js: } else if (appId === "dak-cloud") {
+    # js: target.innerHTML = heading("DUCK CLOUD / LOCAL BACKUP", "Duck Cloud",
+      # js: "Резервный JSON-снимок данных Duck Suite. Это экспорт/импорт профиля браузера, а не удалённая синхронизация или облачный сервер.") +
+      # js: '<div class="duck-concept-panel"><strong>Резервная копия профиля</strong><p>В снимок входят проекты, заметки, локальный журнал расходов, библиотека игр, устройства, маршруты, творческие записи и рабочие профили.</p><div class="duck-concept-toolbar"><button type="button" data-action="export-cloud">Экспортировать снимок</button><label class="duck-concept-button">Импортировать JSON<input data-cloud-import type="file" accept="application/json,.json" hidden></label></div><p data-cloud-status class="duck-concept-status" role="status">Импорт сначала проверяет схему и размер файла. При ошибке текущие данные сохраняются.</p></div>' +
+      # js: notice("Нет удалённого аккаунта и автоматической синхронизации. Файл резервной копии хранится там, куда его сохранит пользователь.", "warning");
+  # js: } else if (appId === "potreby") {
+    # js: target.innerHTML = heading("POTREBY / FIGHTING GAME", "Potreby",
+      # js: "Отдельный игровой раздел Duck: тактический бой, оригинальные арены и музыкальные темы внутри игры. Здесь показан встроенный visual showcase, а не симуляция матча.") +
+      # js: '<div class="duck-potreby-metrics"><article><span>RECOVERED NATIVE HOST</span><strong>0.2.0</strong><small>Linux / X11 · Qt 6 host documented</small></article><article><span>VISUAL SHOWCASE</span><strong>V2</strong><small>Neo Arcade · stage and fighter concepts</small></article><article><span>COMBAT AUTHORITY</span><strong>DAK</strong><small>Deterministic C17/C++ combat core</small></article></div>' +
+      # js: '<div class="duck-potreby-frame"><iframe title="Potreby — Neo Arcade visual showcase" src="../apps/potreby/preview/index.html" loading="lazy" referrerpolicy="same-origin"></iframe></div>' +
+      # js: '<div class="duck-concept-panel"><strong>Нативная игровая сборка</strong><p>Проект <code>projects/potreby</code> содержит recovered native host для Linux/X11. Он собирается отдельно; браузерная Mora не запускает исполняемые файлы и не подменяет нативный игровой процесс.</p>' +
+      # js: '<div class="duck-concept-command"><code>cmake -S . -B build/potreby -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DDAK_BUILD_NATIVE=OFF -DPOTREBY_BUILD_NATIVE=ON</code><button type="button" data-copy-text="cmake -S . -B build/potreby -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DDAK_BUILD_NATIVE=OFF -DPOTREBY_BUILD_NATIVE=ON">Копировать</button></div>' +
+      # js: '<div class="duck-concept-command"><code>cmake --build build/potreby --target potreby_native --parallel</code><button type="button" data-copy-text="cmake --build build/potreby --target potreby_native --parallel">Копировать</button></div>' +
+      # js: '<div class="duck-concept-toolbar"><a class="duck-concept-link" href="https://github.com/Ivan-VHS/DAK/tree/main/projects/potreby" target="_blank" rel="noopener noreferrer">Исходники игры ↗</a><a class="duck-concept-link secondary" href="https://github.com/Ivan-VHS/DAK/tree/main/apps/potreby" target="_blank" rel="noopener noreferrer">Visual profile ↗</a></div></div>' +
+      # js: notice("Showcase не запускает бой и не воспроизводит игровой рендерер. Нативный host, production sprite atlases и отдельная проверка аудио/ввода остаются реальными границами сборки.", "warning");
+  # js: } else if (appId === "reaper-workbench" || appId === "pytyliki-workbench" ||
+             # js: appId === "oplague-workbench" || appId === "ventusample-workbench") {
+    make workbenches := {
+      # js: "reaper-workbench": {
+        # js: title: "Reaper",
+        # js: area: "Language & Native Toolchain",
+        # js: detail: "Язык Reaper и user-space toolchain. Панель открывает документацию и репозиторий, не запускает команды автоматически.",
+        # js: repository: "https://github.com/Ivan-VHS/Reaper",
+        # js: docs: "https://github.com/Ivan-VHS/Reaper/blob/main/README.md",
+        # js: boundary: "Нативные и reference runtime-пути остаются раздельными. Никакого скрытого запуска или shell-доступа."
+      # js: },
+      # js: "pytyliki-workbench": {
+        # js: title: "Pytyliki",
+        # js: area: "Computing & Diagnostics",
+        # js: detail: "Инструменты вычислений, профили диагностики и нативная CLI/Win32 инфраструктура.",
+        # js: repository: "https://github.com/Ivan-VHS/Pytyliki",
+        # js: docs: "https://github.com/Ivan-VHS/Pytyliki/blob/main/README.md",
+        # js: boundary: "Диагностические операции запускаются только в нативной среде с явными ограничениями."
+      # js: },
+      # js: "oplague-workbench": {
+        # js: title: "OPlague",
+        # js: area: "Hardware Evidence",
+        # js: detail: "Инвентаризация устройств, проверяемые измерения и обратимые профили производительности.",
+        # js: repository: "https://github.com/Ivan-VHS/OPlague",
+        # js: docs: "https://github.com/Ivan-VHS/OPlague/blob/main/README.md",
+        # js: boundary: "Браузер не получает доступ к драйверам, PCI, реестру или системному плану питания."
+      # js: },
+      # js: "ventusample-workbench": {
+        # js: title: "VentuSample",
+        # js: area: "Audio & DSP",
+        # js: detail: "Единственная точка аудиоинструментов в экосистеме Duck: sample design, DSP и работа со звуковыми наборами.",
+        # js: repository: "https://github.com/Ivan-VHS/VentuSample",
+        # js: docs: "https://github.com/Ivan-VHS/VentuSample/blob/main/README.md",
+        # js: boundary: "Аудиомодули не дублируются в других приложениях. Реальные аудиопроцессы остаются в нативной сборке VentuSample."
+      }
+    }
+    make workbench := workbenches[appId]
+    # js: target.innerHTML = heading(workbench.area, workbench.title, workbench.detail) +
+      # js: '<div class="duck-concept-panel"><strong>Проект</strong><p>' + escapeHTML(workbench.boundary) + '</p>' +
+      # js: '<div class="duck-concept-toolbar"><a class="duck-concept-link" href="' + workbench.repository + '" target="_blank" rel="noopener noreferrer">Репозиторий ↗</a>' +
+      # js: '<a class="duck-concept-link secondary" href="' + workbench.docs + '" target="_blank" rel="noopener noreferrer">Документация ↗</a></div></div>' +
+      # js: notice("Команды показываются как справка. Автоматический запуск и привилегированные операции отключены.", "neutral");
+  # js: } else if (appId === "kavun") {
+    # js: target.innerHTML = heading("KAVUN / LOCAL PHOTO GALLERY", "Kavun",
+      # js: "Выберите изображения для локальной галереи. Оригиналы остаются на устройстве и не отправляются на сервер.") +
+      # js: '<label class="duck-concept-button">Добавить фотографии<input data-kavun-files type="file" accept="image/*" multiple hidden></label><div data-kavun-grid class="duck-concept-gallery"></div><p data-kavun-status class="duck-concept-status">Пока нет выбранных фотографий.</p>';
+  # js: } else if (appId === "kabon") {
+    # js: target.innerHTML = heading("KA-BON / PERSONAL BUDGET", "Ka-bon",
+      # js: "Личный бюджет с ручным вводом. Здесь нет фиктивных банковских подключений и придуманных расходов.") +
+      # js: '<form data-expense-form class="duck-concept-form"><label>Сумма<input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label><label>Категория<input name="category" maxlength="48" placeholder="Продукты, транспорт…" required></label><label>Дата<input name="date" type="date" required></label><button type="submit">Добавить расход</button></form><div data-expense-summary class="duck-concept-metrics"></div><div data-expense-list class="duck-concept-list"></div>';
+    # js: $("[name=date]", target).value = localDate();
+    # js: renderExpenses(target);
+  # js: } else if (appId === "gloverty") {
+    # js: target.innerHTML = heading("GLOVERTY / LOCAL SCENES", "Gloverty",
+      # js: "Сценарии интерфейса Mora. Переключатели сохраняют локальный профиль и не управляют физическими устройствами.") +
+      # js: '<div class="duck-concept-list" data-scene-list></div><p data-scene-status class="duck-concept-status">Сценарии управляют только предпочтениями оболочки.</p>';
+    # js: renderScenes(target);
+  # js: } else if (appId === "illidia") {
+    # js: target.innerHTML = heading("ILLIDIA / GAME LIBRARY", "Illidia",
+      # js: "Локальная библиотека игр. Регистрация и ссылки работают; запуск EXE и управление игровыми процессами остаются задачей нативного DuckBridge.") +
+      # js: '<form data-game-form class="duck-concept-form"><label>Название игры<input name="title" maxlength="80" required></label><label>Магазин / источник<input name="store" maxlength="48" placeholder="Steam, GOG, Epic…"></label><label>Официальная ссылка<input name="url" type="url" maxlength="300" placeholder="https://…"></label><button type="submit">Добавить игру</button></form><div data-game-list class="duck-concept-list"></div>';
+    # js: renderGames(target);
+  # js: } else if (appId === "unify") {
+    # js: target.innerHTML = heading("UNIFY / DEVICE REGISTER", "Unify",
+      # js: "Ручной реестр устройств. Сканирование Bluetooth, USB, драйверов и подключение устройств требуют нативного системного сервиса.") +
+      # js: '<form data-device-form class="duck-concept-form"><label>Устройство<input name="name" maxlength="80" required></label><label>Тип<input name="kind" maxlength="40" placeholder="Дисплей, контроллер…"></label><button type="submit">Добавить в реестр</button></form><div data-device-list class="duck-concept-list"></div>' +
+      # js: notice("Состояние устройств вводится вручную и не является телеметрией в реальном времени.", "warning");
+    # js: renderDevices(target);
+  # js: } else if (appId === "po") {
+    # js: target.innerHTML = heading("PO / ROUTE NOTES", "Po — маршруты и точки",
+      # js: "Собирайте локальные точки и заметки маршрута. Реальная навигация требует отдельного геосервиса.") +
+      # js: '<form data-waypoint-form class="duck-concept-form"><label>Название точки<input name="name" maxlength="80" required></label><label>Адрес или ориентир<input name="place" maxlength="160"></label><label>Заметка<input name="note" maxlength="180"></label><button type="submit">Добавить точку</button></form><div data-waypoint-list class="duck-concept-list"></div>' +
+      # js: notice("Геолокация не запрашивается автоматически; записи вводятся вручную.", "neutral");
+    # js: renderWaypoints(target);
+  # js: } else if (appId === "poi" || appId === "poi-2" || appId === "love-il") {
+    make contentId := appId
+    make labels := {
+      # js: poi: ["POI / QUICK CAPTURE", "Быстрые заметки", "Короткие мысли и записи в одном локальном списке.", "Добавить заметку"],
+      # js: "poi-2": ["POI-2 / KNOWLEDGE BASE", "База знаний", "Собирайте справки, выдержки и ссылки в локальную базу.", "Добавить карточку"],
+      # js: "love-il": ["LOVE-IL / PRIVATE JOURNAL", "Личный дневник", "Личные записи хранятся локально в профиле текущего браузера.", "Сохранить запись"]
+    }
+    # js: const [kicker,title,description,action] = labels[contentId];
+    # js: target.innerHTML = heading(kicker, title, description) +
+      # js: '<form data-note-form class="duck-concept-form"><label>Заголовок<input name="title" maxlength="100" required></label><label>Текст<textarea name="body" rows="4" maxlength="4000" required></textarea></label><button type="submit">' + action + '</button></form><div data-note-list data-note-app="' + contentId + '" class="duck-concept-list"></div>';
+    # js: renderNoteEntries(target, contentId);
+  # js: } else if (appId === "seu-beu") {
+    # js: target.innerHTML = heading("SEU-BEU / SHARE REVIEW", "Проверка перед обменом",
+      # js: "Контрольный список перед передачей файлов. Он помогает не забыть шаги, но не является шифрованием или DLP.") +
+      # js: '<div class="duck-concept-list" data-share-checks></div><p data-share-status class="duck-concept-status" role="status">Отметьте выполненные проверки.</p>';
+    # js: renderShareChecklist(target);
+  # js: } else if (appId === "red-sparrow") {
+    make saved := readState("red-sparrow", { text: "" })
+    # js: target.innerHTML = heading("RED SPARROW / CREATIVE WORKSHOP", "赤雀 · Red Sparrow",
+      # js: "Творческая лаборатория персонажей, сцен, визуальных концепций и безопасной экранной постановки.") +
+      # js: '<label class="duck-concept-label">Творческие заметки<textarea data-sparrow-note rows="12" maxlength="12000" spellcheck="true"></textarea></label><div class="duck-concept-toolbar"><button type="button" data-action="save-sparrow">Сохранить</button><button type="button" class="secondary" data-action="export-sparrow">Экспорт .md</button></div><p data-sparrow-status class="duck-concept-status">Заметки остаются в локальном профиле.</p>';
+    # js: $("[data-sparrow-note]", target).value = String(saved.text || "");
+  }
+
+  make handleSubmit := (event) => {
+    make form := event.target
+    # js: event.preventDefault();
+    # js: if (form.matches("[data-terminal-form]")) {
+      make input := $("[data-terminal-input]", form)
+      make output := $("[data-terminal-output]", target)
+      make command := input.value
+      # js: input.value = "";
+      make result := parseConceptCommand(command)
+      # js: if (result.action === "clear") { output.textContent = ""; return; }
+      # js: output.textContent += "\n\nmora $ " + command + "\n" + result.message;
+      # js: if (result.ok && result.action === "open") openApp(result.appId);
+      yield nothing
+    }
+    # js: if (form.matches("[data-project-form]")) {
+      make data := new FormData(form)
+      make items := readState("projects", [])
+      make list := Array.isArray(items) ? items.slice(0, MAX_ROWS - 1) : []
+      # js: list.unshift({ id: Date.now().toString(36), title: String(data.get("title")).trim(), description: String(data.get("description") || "").trim(), createdAt: new Date().toISOString() });
+      # js: if (writeState("projects", list)) { form.reset(); renderProjectList(target); notify("Проект сохранён локально."); }
+      # js: else notify("Не удалось сохранить проект: хранилище недоступно.");
+      yield nothing
+    }
+    # js: if (form.matches("[data-expense-form]")) {
+      make data := new FormData(form)
+      make amount := Number(data.get("amount"))
+      make category := String(data.get("category") || "").trim()
+      make date := String(data.get("date") || "")
+      # js: if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000 || !category || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
+        # js: notify("Проверьте сумму, категорию и дату.");
+        yield nothing
+      }
+      make items := readState("kabon", [])
+      make list := Array.isArray(items) ? items.slice(0, MAX_ROWS - 1) : []
+      # js: list.unshift({ id: Date.now().toString(36), amount: Math.round(amount * 100) / 100, category, date });
+      # js: if (writeState("kabon", list)) { form.reset(); $("[name=date]", target).value = localDate(); renderExpenses(target); notify("Расход сохранён локально."); }
+      yield nothing
+    }
+    # js: if (form.matches("[data-game-form]")) {
+      make data := new FormData(form)
+      make title := String(data.get("title") || "").trim()
+      make store := String(data.get("store") || "").trim()
+      make url := String(data.get("url") || "").trim()
+      # js: if (!title || (url && !/^https:\/\//iu.test(url))) { notify("Название обязательно; ссылка должна использовать HTTPS."); return; }
+      make items := readState("illidia", [])
+      make list := Array.isArray(items) ? items.slice(0, MAX_ROWS - 1) : []
+      # js: list.unshift({ id: Date.now().toString(36), title, store, url, addedAt: new Date().toISOString() });
+      # js: if (writeState("illidia", list)) { form.reset(); renderGames(target); notify("Игра добавлена в локальную библиотеку."); }
+      yield nothing
+    }
+    # js: if (form.matches("[data-device-form]")) {
+      make data := new FormData(form)
+      make name := String(data.get("name") || "").trim()
+      make kind := String(data.get("kind") || "").trim()
+      # js: if (!name) return;
+      make items := readState("unify", [])
+      make list := Array.isArray(items) ? items.slice(0, MAX_ROWS - 1) : []
+      # js: list.unshift({ id: Date.now().toString(36), name, kind, addedAt: new Date().toISOString() });
+      # js: if (writeState("unify", list)) { form.reset(); renderDevices(target); notify("Устройство добавлено вручную."); }
+      yield nothing
+    }
+    # js: if (form.matches("[data-waypoint-form]")) {
+      make data := new FormData(form)
+      make name := String(data.get("name") || "").trim()
+      # js: if (!name) return;
+      make entries := readState("po", [])
+      make list := Array.isArray(entries) ? entries.slice(0, MAX_ROWS - 1) : []
+      # js: list.push({ id: Date.now().toString(36), name, place: String(data.get("place") || "").trim(), note: String(data.get("note") || "").trim() });
+      # js: if (writeState("po", list)) { form.reset(); renderWaypoints(target); notify("Точка маршрута сохранена."); }
+      yield nothing
+    }
+    # js: if (form.matches("[data-note-form]")) {
+      make data := new FormData(form)
+      make appId := $("[data-note-list]", target)?.dataset.noteApp
+      make title := String(data.get("title") || "").trim()
+      make body := String(data.get("body") || "").trim()
+      # js: if (!appId || !title || !body) return;
+      make entries := readState(appId, [])
+      make list := Array.isArray(entries) ? entries.slice(0, MAX_ROWS - 1) : []
+      # js: list.unshift({ id: Date.now().toString(36), title, body, createdAt: new Date().toISOString() });
+      # js: if (writeState(appId, list)) { form.reset(); renderNoteEntries(target, appId); notify("Запись сохранена локально."); }
+      yield nothing
+    }
+    # js: if (form.matches("[data-workspace-form]")) {
+      make name := String(new FormData(form).get("name") || "").trim()
+      # js: if (!name) return;
+      make state := readWorkspaceState()
+      # js: if (state.workspaces.length >= 20) {
+        # js: notify("Достигнут предел в 20 рабочих пространств.");
+        yield nothing
+      }
+      # js: if (state.workspaces.some((space) => space.name.toLocaleLowerCase("ru-RU") === name.toLocaleLowerCase("ru-RU"))) {
+        # js: notify("Пространство с таким названием уже существует.");
+        yield nothing
+      }
+      make id := "ws-" + Date.now().toString(36)
+      # js: state.workspaces.push({ id, name: name.slice(0, 48), createdAt: new Date().toISOString() });
+      # js: state.activeId = id;
+      # js: if (writeState("mora-workspaces", state)) {
+        # js: form.reset();
+        # js: renderWorkspaces(target);
+        # js: notify("Рабочее пространство создано.");
+      # js: } else {
+        # js: notify("Не удалось сохранить рабочее пространство.");
+      }
+    }
+  }
+
+  make handleClick := (event) => {
+    make button := event.target.closest("button")
+    # js: if (!button) return;
+    # js: if (button.dataset.vhsToggle) {
+      make video := Array.from(target.querySelectorAll("video[data-vhs-id]"))
+        # js: .find((item) => item.dataset.vhsId === button.dataset.vhsToggle);
+      # js: if (video) {
+        # js: video.muted = true;
+        # js: video.defaultMuted = true;
+        # js: video.volume = 0;
+        # js: if (video.paused) {
+          # js: video.play().then(() => {
+            # js: button.textContent = "Остановить";
+          # js: }).catch(() => {
+            # js: notify("Браузер не разрешил воспроизвести выбранное видео.");
+          # js: });
+        # js: } else {
+          # js: video.pause();
+          # js: button.textContent = "Просмотреть без звука";
+        }
+      }
+      yield nothing
+    }
+    # js: if (button.dataset.action === "clear-files") {
+      # js: selectedFiles = [];
+      # js: renderFileList(target, [], "");
+    # js: } else if (button.dataset.action === "refresh-host") {
+      # js: renderHostMetrics(target);
+    # js: } else if (button.dataset.action === "export-cloud") {
+      # js: downloadBlob(JSON.stringify(createSnapshot(), null, 2),
+        # js: "duck-suite-backup-" + localDate() + ".json", "application/json;charset=utf-8");
+      make status := $("[data-cloud-status]", target)
+      # js: if (status) status.textContent = "Локальная резервная копия подготовлена к сохранению.";
+    # js: } else if (button.dataset.selectWorkspace) {
+      make state := readWorkspaceState()
+      # js: if (state.workspaces.some((space) => space.id === button.dataset.selectWorkspace)) {
+        # js: state.activeId = button.dataset.selectWorkspace;
+        # js: if (writeState("mora-workspaces", state)) {
+          # js: renderWorkspaces(target);
+          # js: notify("Активное рабочее пространство изменено.");
+        }
+      }
+    # js: } else if (button.dataset.removeWorkspace) {
+      make state := readWorkspaceState()
+      # js: if (state.workspaces.length <= 1) return;
+      # js: state.workspaces = state.workspaces.filter((space) => space.id !== button.dataset.removeWorkspace);
+      # js: if (!state.workspaces.some((space) => space.id === state.activeId)) {
+        # js: state.activeId = state.workspaces[0].id;
+      }
+      # js: if (writeState("mora-workspaces", state)) {
+        # js: renderWorkspaces(target);
+        # js: notify("Рабочее пространство удалено.");
+      }
+    # js: } else if (button.dataset.action === "save-doc") {
+      make doc := { title: $("[data-doc-title]", target).value.trim() || "Без названия", body: $("[data-doc-body]", target).value, updatedAt: new Date().toISOString() }
+      make status := $("[data-doc-status]", target)
+      # js: status.textContent = writeState("documents", doc) ? "Сохранено в локальном профиле браузера." : "Не удалось сохранить: хранилище недоступно.";
+    # js: } else if (button.dataset.action === "export-doc") {
+      make doc := { title: $("[data-doc-title]", target).value.trim() || "document", body: $("[data-doc-body]", target).value }
+      # js: downloadBlob(doc.body, safeFileName(doc.title) + ".md", "text/markdown;charset=utf-8");
+      # js: $("[data-doc-status]", target).textContent = "Markdown-файл подготовлен к загрузке браузером.";
+    # js: } else if (button.dataset.action === "trash-doc") {
+      make doc := { title: $("[data-doc-title]", target).value.trim() || "Без названия", body: $("[data-doc-body]", target).value }
+      # js: if (pushToTrash({ kind: "document", ...doc }) && writeState("documents", { title: "Новая заметка", body: "" })) {
+        # js: $("[data-doc-title]", target).value = "Новая заметка";
+        # js: $("[data-doc-body]", target).value = "";
+        # js: $("[data-doc-status]", target).textContent = "Документ перемещён в локальную корзину.";
+      }
+    # js: } else if (button.dataset.action === "empty-trash") {
+      # js: writeState("trash", []);
+      # js: renderTrash(target);
+    # js: } else if (button.dataset.action === "refresh-disk") {
+      # js: refreshDisk(target);
+    # js: } else if (button.dataset.action === "persist-storage") {
+      # js: requestPersistentStorage(target);
+    # js: } else if (button.dataset.action === "export-workspace") {
+      # js: downloadBlob(JSON.stringify(createSnapshot(), null, 2), "duck-workspace-" + localDate() + ".json", "application/json;charset=utf-8");
+      # js: $("[data-download-status]", target).textContent = "Снимок сформирован из локальных данных текущего браузерного профиля.";
+    # js: } else if (button.dataset.copyText) {
+      # js: copyText(button.dataset.copyText).then((ok) => notify(ok ? "Команда скопирована." : "Не удалось скопировать текст."));
+    # js: } else if (button.dataset.copyClone) {
+      # js: copyText(button.dataset.copyClone).then((ok) => notify(ok ? "Команда Git скопирована." : "Не удалось скопировать команду."));
+    # js: } else if (button.dataset.restoreTrash) {
+      # js: restoreTrashItem(button.dataset.restoreTrash, target);
+    # js: } else if (button.dataset.removeTrash) {
+      make list := readState("trash", [])
+      # js: writeState("trash", (Array.isArray(list) ? list : []).filter((item) => item.id !== button.dataset.removeTrash));
+      # js: renderTrash(target);
+    # js: } else if (button.dataset.removeExpense) {
+      # js: removeEntry("kabon", button.dataset.removeExpense);
+      # js: renderExpenses(target);
+    # js: } else if (button.dataset.removeGame) {
+      # js: removeEntry("illidia", button.dataset.removeGame);
+      # js: renderGames(target);
+    # js: } else if (button.dataset.removeDevice) {
+      # js: removeEntry("unify", button.dataset.removeDevice);
+      # js: renderDevices(target);
+    # js: } else if (button.dataset.removeWaypoint) {
+      make entries := readState("po", [])
+      # js: if (writeState("po", (Array.isArray(entries) ? entries : []).filter((item) => item.id !== button.dataset.removeWaypoint))) renderWaypoints(target);
+    # js: } else if (button.dataset.removeNote) {
+      make appId := $("[data-note-list]", target)?.dataset.noteApp
+      # js: if (!appId) return;
+      make entries := readState(appId, [])
+      make selected := (Array.isArray(entries) ? entries : []).find((item) => item.id === button.dataset.removeNote)
+      # js: if (selected && pushToTrash({ kind: appId, ...selected })) {
+        # js: writeState(appId, entries.filter((item) => item.id !== button.dataset.removeNote));
+        # js: renderNoteEntries(target, appId);
+      }
+    # js: } else if (button.dataset.action === "save-sparrow") {
+      make text := $("[data-sparrow-note]", target).value.slice(0, 12000)
+      # js: if (writeState("red-sparrow", { text, updatedAt: new Date().toISOString() })) {
+        # js: $("[data-sparrow-status]", target).textContent = "Сохранено локально.";
+        # js: notify("Творческие заметки сохранены.");
+      }
+    # js: } else if (button.dataset.action === "export-sparrow") {
+      # js: downloadBlob($("[data-sparrow-note]", target).value, "red-sparrow-notes.md", "text/markdown;charset=utf-8");
+    # js: } else if (button.dataset.sceneId) {
+      make scenes := readState("gloverty", defaultScenes())
+      make updated := scenes.map((scene) => scene.id === button.dataset.sceneId ? { ...scene, enabled: !scene.enabled } : scene)
+      # js: if (writeState("gloverty", updated)) renderScenes(target);
+    }
+  }
+
+  make handleChange := async (event) => {
+    # js: if (event.target.matches("[data-files-input]")) {
+      # js: selectedFiles = Array.from(event.target.files || []).slice(0, 100);
+      vary preview := ""
+      make textFile := selectedFiles.find((file) => /\.(txt|md|csv|json|log)$/iu.test(file.name))
+      # js: if (textFile && textFile.size <= MAX_TEXT_BYTES) {
+        # js: try { preview = (await textFile.text()).slice(0, MAX_TEXT_BYTES); }
+        # js: catch { preview = "Не удалось прочитать выбранный текстовый файл."; }
+      # js: } else if (textFile) {
+        # js: preview = "Предпросмотр ограничен размером 128 КиБ; файл не загружен в память.";
+      }
+      # js: renderFileList(target, selectedFiles, preview);
+    # js: } else if (event.target.matches("[data-bridge-file]")) {
+      make file := event.target.files && event.target.files[0]
+      make report := $("[data-bridge-report]", target)
+      # js: if (!file) return;
+      # js: if (file.size > 100 * 1024 * 1024) { report.textContent = "Файл больше лимита инспектора (100 МиБ)."; return; }
+      # js: try {
+        make buffer := await file.slice(0, 4096).arrayBuffer()
+        make result := inspectBinaryHeader(buffer)
+        # js: report.textContent = file.name + "\n" + fileSize(file.size) + "\n" + JSON.stringify(result, null, 2);
+      # js: } catch {
+        # js: report.textContent = "Не удалось прочитать заголовок выбранного файла.";
+      }
+    # js: } else if (event.target.matches("[data-share-check]")) {
+      make saved := readState("seu-beu", {})
+      make state := saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {}
+      # js: state[event.target.dataset.shareCheck] = event.target.checked;
+      # js: writeState("seu-beu", state);
+      # js: renderShareChecklist(target);
+    # js: } else if (event.target.matches("[data-vhs-files]")) {
+      make grid := $("[data-vhs-grid]", target)
+      # js: grid.replaceChildren();
+      # js: objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      # js: objectUrls.clear();
+      make files := Array.from(event.target.files || [])
+        # js: .filter((file) => (file.type.startsWith("image/") || file.type.startsWith("video/")) &&
+          # js: file.size <= 100 * 1024 * 1024)
+        # js: .slice(0, 40);
+      # js: for (const file of files) {
+        make url := URL.createObjectURL(file)
+        # js: objectUrls.add(url);
+        make figure := document.createElement("figure")
+        # js: let media;
+        # js: if (file.type.startsWith("video/")) {
+          # js: media = document.createElement("video");
+          # js: media.muted = true;
+          # js: media.defaultMuted = true;
+          # js: media.volume = 0;
+          # js: media.playsInline = true;
+          # js: media.preload = "metadata";
+          # js: media.controls = false;
+        # js: } else {
+          # js: media = document.createElement("img");
+          # js: media.alt = file.name;
+        }
+        # js: media.src = url;
+        # js: if (file.type.startsWith("video/")) {
+          make previewId := "vhs-" + objectUrls.size.toString(36)
+          # js: media.dataset.vhsId = previewId;
+          make toggle := document.createElement("button")
+          # js: toggle.type = "button";
+          # js: toggle.dataset.vhsToggle = previewId;
+          # js: toggle.className = "duck-vhs-play";
+          # js: toggle.textContent = "Просмотреть без звука";
+          # js: media.addEventListener("ended", () => { toggle.textContent = "Просмотреть без звука"; });
+          # js: figure.append(media, toggle);
+        # js: } else {
+          # js: figure.append(media);
+        }
+        make caption := document.createElement("figcaption")
+        # js: caption.textContent = file.name + " · " + fileSize(file.size) +
+          # js: (file.type.startsWith("video/") ? " · muted preview" : "");
+        # js: figure.append(caption);
+        # js: grid.append(figure);
+      }
+    # js: } else if (event.target.matches("[data-cloud-import]")) {
+      make file := event.target.files && event.target.files[0]
+      make status := $("[data-cloud-status]", target)
+      # js: if (!file || !status) return;
+      # js: if (file.size > MAX_BACKUP_BYTES) {
+        # js: status.textContent = "Файл превышает лимит резервной копии (4 МиБ).";
+        # js: event.target.value = "";
+        yield nothing
+      }
+      # js: try {
+        make parsed := JSON.parse(await file.text())
+        make result := applyWorkspaceSnapshot(parsed)
+        # js: status.textContent = result.message;
+        # js: if (result.ok) notify(result.message);
+      # js: } catch {
+        # js: status.textContent = "Не удалось прочитать JSON. Данные профиля не изменены.";
+      }
+      # js: event.target.value = "";
+    # js: } else if (event.target.matches("[data-kavun-files]")) {
+      make grid := $("[data-kavun-grid]", target)
+      # js: grid.replaceChildren();
+      # js: objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      # js: objectUrls.clear();
+      make files := Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/")).slice(0, 60)
+      # js: for (const file of files) {
+        make url := URL.createObjectURL(file)
+        # js: objectUrls.add(url);
+        make figure := document.createElement("figure")
+        make image := document.createElement("img")
+        # js: image.src = url;
+        # js: image.alt = file.name;
+        make caption := document.createElement("figcaption")
+        # js: caption.textContent = file.name + " · " + fileSize(file.size);
+        # js: figure.append(image, caption);
+        # js: grid.append(figure);
+      }
+      # js: $("[data-kavun-status]", target).textContent = files.length + " изображений доступны только в этой сессии галереи.";
+    }
+  }
+
+  make handleInput := (event) => {
+    # js: if (event.target.matches("[data-doc-title], [data-doc-body]")) {
+      make status := $("[data-doc-status]", target)
+      # js: if (status) status.textContent = "Есть несохранённые изменения.";
+    }
+  }
+
+  # js: target.addEventListener("submit", handleSubmit);
+  # js: target.addEventListener("click", handleClick);
+  # js: target.addEventListener("change", handleChange);
+  # js: target.addEventListener("input", handleInput);
+
+  yield () => {
+    # js: target.removeEventListener("submit", handleSubmit);
+    # js: target.removeEventListener("click", handleClick);
+    # js: target.removeEventListener("change", handleChange);
+    # js: target.removeEventListener("input", handleInput);
+    # js: objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    # js: objectUrls.clear();
+  }
+}
+
+craft renderProjectList(target) {
+  make host := $("[data-project-list]", target)
+  make items := readState("projects", [])
+  # js: host.replaceChildren();
+  # js: if (!Array.isArray(items) || !items.length) {
+    # js: host.innerHTML = emptyState("Проекты ещё не добавлены.");
+    yield nothing
+  }
+  # js: items.forEach((item) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make title := document.createElement("strong")
+    # js: title.textContent = item.title;
+    make description := document.createElement("span")
+    # js: description.textContent = item.description || "Без описания";
+    make remove := document.createElement("button")
+    # js: remove.type = "button";
+    # js: remove.className = "danger";
+    # js: remove.dataset.removeProject = item.id;
+    # js: remove.textContent = "В корзину";
+    # js: row.append(title, description, remove);
+    # js: host.append(row);
+  # js: });
+  # js: host.addEventListener("click", (event) => {
+    make button := event.target.closest("[data-remove-project]")
+    # js: if (!button) return;
+    make list := readState("projects", [])
+    make item := (Array.isArray(list) ? list : []).find((entry) => entry.id === button.dataset.removeProject)
+    # js: if (item && pushToTrash({ kind: "project", ...item })) {
+      # js: writeState("projects", list.filter((entry) => entry.id !== item.id));
+      # js: renderProjectList(target);
+    }
+  # js: }, { once: true });
+}
+
+craft renderExpenses(target) {
+  make list := readState("kabon", [])
+  make items := Array.isArray(list) ? list : []
+  make total := items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  # js: $("[data-expense-summary]", target).innerHTML =
+    # js: '<article><span>Записей</span><strong>' + items.length + '</strong><small>Локальный журнал</small></article>' +
+    # js: '<article><span>Всего</span><strong>' + new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(total) + '</strong><small>Введённые суммы</small></article>';
+  make host := $("[data-expense-list]", target)
+  # js: host.replaceChildren();
+  # js: if (!items.length) { host.innerHTML = emptyState("Добавьте первую запись о расходе."); return; }
+  # js: items.forEach((item) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong")
+    # js: title.textContent = item.category;
+    make detail := document.createElement("span")
+    # js: detail.textContent = item.date;
+    # js: info.append(title, detail);
+    make amount := document.createElement("strong")
+    # js: amount.textContent = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(item.amount);
+    make remove := document.createElement("button")
+    # js: remove.type = "button";
+    # js: remove.dataset.removeExpense = item.id;
+    # js: remove.className = "danger";
+    # js: remove.textContent = "Удалить";
+    # js: row.append(info, amount, remove);
+    # js: host.append(row);
+  # js: });
+}
+
+craft renderGames(target) {
+  make items := readState("illidia", [])
+  make host := $("[data-game-list]", target)
+  # js: host.replaceChildren();
+  # js: if (!Array.isArray(items) || !items.length) { host.innerHTML = emptyState("Добавьте игру, чтобы собрать собственную библиотеку."); return; }
+  # js: items.forEach((game) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong")
+    # js: title.textContent = game.title;
+    make detail := document.createElement("span")
+    # js: detail.textContent = game.store || "Локальная запись";
+    # js: info.append(title, detail);
+    # js: if (game.url) {
+      make link := document.createElement("a")
+      # js: link.href = game.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      # js: link.textContent = "Открыть магазин ↗"; row.append(info, link);
+    # js: } else row.append(info);
+    make remove := document.createElement("button")
+    # js: remove.type = "button"; remove.dataset.removeGame = game.id; remove.className = "danger"; remove.textContent = "Удалить";
+    # js: row.append(remove); host.append(row);
+  # js: });
+}
+
+craft renderWaypoints(target) {
+  make entries := readState("po", [])
+  make host := $("[data-waypoint-list]", target)
+  # js: host.replaceChildren();
+  # js: if (!Array.isArray(entries) || !entries.length) {
+    # js: host.innerHTML = emptyState("Точки маршрута ещё не добавлены.");
+    yield nothing
+  }
+  # js: entries.forEach((point) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong")
+    # js: title.textContent = point.name;
+    make detail := document.createElement("span")
+    # js: detail.textContent = [point.place, point.note].filter(Boolean).join(" · ") || "Без дополнительной информации";
+    # js: info.append(title, detail);
+    make remove := document.createElement("button")
+    # js: remove.type = "button"; remove.className = "danger";
+    # js: remove.dataset.removeWaypoint = point.id; remove.textContent = "Удалить";
+    # js: row.append(info, remove); host.append(row);
+  # js: });
+}
+
+craft renderNoteEntries(target, appId) {
+  make entries := readState(appId, [])
+  make host := $("[data-note-list]", target)
+  # js: host.replaceChildren();
+  # js: if (!Array.isArray(entries) || !entries.length) {
+    # js: host.innerHTML = emptyState("Записей пока нет.");
+    yield nothing
+  }
+  # js: entries.forEach((entry) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong"); title.textContent = entry.title
+    make body := document.createElement("span"); body.textContent = String(entry.body || "").slice(0, 220)
+    # js: info.append(title, body);
+    make remove := document.createElement("button")
+    # js: remove.type = "button"; remove.className = "danger";
+    # js: remove.dataset.removeNote = entry.id; remove.textContent = "В корзину";
+    # js: row.append(info, remove); host.append(row);
+  # js: });
+}
+
+craft renderShareChecklist(target) {
+  make checks := [
+    # js: ["recipient", "Проверен получатель и адрес передачи"],
+    # js: ["scope", "Выбраны только нужные материалы"],
+    # js: ["permissions", "Проверены права доступа"],
+    # js: ["retention", "Уточнён срок хранения и дальнейшее использование"]
+  # js: ];
+  make saved := readState("seu-beu", {})
+  make state := saved && typeof saved === "object" ? saved : {}
+  make host := $("[data-share-checks]", target)
+  # js: host.replaceChildren();
+  # js: checks.forEach(([id,label]) => {
+    make row := document.createElement("label")
+    # js: row.className = "duck-concept-row";
+    make copy := document.createElement("strong"); copy.textContent = label
+    make input := document.createElement("input")
+    # js: input.type = "checkbox"; input.dataset.shareCheck = id;
+    # js: input.checked = state[id] === true; input.setAttribute("aria-label", label);
+    # js: row.append(copy,input); host.append(row);
+  # js: });
+  # js: $("[data-share-status]", target).textContent =
+    # js: checks.filter(([id]) => state[id] === true).length + " из " + checks.length + " проверок отмечено.";
+}
+
+craft readWorkspaceState() {
+  make value := readState("mora-workspaces", defaultWorkspaces())
+  # js: if (!value || typeof value !== "object" || Array.isArray(value) ||
+      # js: value.version !== 1 || !Array.isArray(value.workspaces)) {
+    yield defaultWorkspaces()
+  }
+  make workspaces := value.workspaces.filter((space) =>
+    # js: space && typeof space.id === "string" && typeof space.name === "string"
+  # js: ).slice(0, 20);
+  # js: if (!workspaces.length) return defaultWorkspaces();
+  make activeId := workspaces.some((space) => space.id === value.activeId)
+    # js: ? value.activeId : workspaces[0].id;
+  yield { version: 1, activeId, workspaces }
+}
+
+craft renderWorkspaces(target) {
+  make state := readWorkspaceState()
+  make current := state.workspaces.find((space) => space.id === state.activeId) || state.workspaces[0]
+  make currentLabel := $("[data-workspace-current]", target)
+  # js: if (currentLabel) currentLabel.textContent = current.name;
+  make host := $("[data-workspace-list]", target)
+  # js: host.replaceChildren();
+
+  # js: state.workspaces.forEach((space) => {
+    make active := space.id === state.activeId
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions" + (active ? " is-active" : "");
+    make info := document.createElement("div")
+    make name := document.createElement("strong")
+    # js: name.textContent = space.name;
+    make detail := document.createElement("span")
+    # js: detail.textContent = active ? "Активное пространство" : "Локальный профиль · " +
+      # js: new Date(space.createdAt).toLocaleDateString("ru-RU");
+    # js: info.append(name, detail);
+
+    make select := document.createElement("button")
+    # js: select.type = "button";
+    # js: select.dataset.selectWorkspace = space.id;
+    # js: select.textContent = active ? "Активно" : "Открыть";
+    # js: select.disabled = active;
+
+    make remove := document.createElement("button")
+    # js: remove.type = "button";
+    # js: remove.className = "danger";
+    # js: remove.dataset.removeWorkspace = space.id;
+    # js: remove.textContent = "Удалить";
+    # js: remove.disabled = state.workspaces.length <= 1;
+
+    # js: row.append(info, select, remove);
+    # js: host.append(row);
+  # js: });
+  make form := $("[data-workspace-form]", target)
+  make submit := form && form.querySelector('button[type="submit"]')
+  # js: if (submit) submit.disabled = state.workspaces.length >= 20;
+}
+
+craft appendHostMetric(host, label, value, detail) {
+  make card := document.createElement("article")
+  make title := document.createElement("span")
+  # js: title.textContent = label;
+  make amount := document.createElement("strong")
+  # js: amount.textContent = value;
+  make description := document.createElement("small")
+  # js: description.textContent = detail;
+  # js: card.append(title, amount, description);
+  # js: host.append(card);
+}
+
+craft renderHostMetrics(target) {
+  make host := $("[data-host-metrics]", target)
+  make status := $("[data-host-metrics-status]", target)
+  # js: host.replaceChildren();
+
+  make cores := Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0
+    # js: ? String(navigator.hardwareConcurrency) : "Недоступно";
+  # js: appendHostMetric(host, "Логические потоки", cores, "navigator.hardwareConcurrency · подсказка браузера");
+
+  make memory := Number.isFinite(navigator.deviceMemory) && navigator.deviceMemory > 0
+    # js: ? navigator.deviceMemory + " ГиБ" : "Недоступно";
+  # js: appendHostMetric(host, "Оценка RAM", memory, "navigator.deviceMemory · округлённая оценка");
+
+  # js: appendHostMetric(host, "Сетевое состояние", navigator.onLine ? "Онлайн" : "Офлайн",
+    # js: "navigator.onLine · состояние соединения страницы");
+
+  make width := Number.isFinite(screen.width) ? screen.width : nothing
+  make height := Number.isFinite(screen.height) ? screen.height : nothing
+  make ratio := Number.isFinite(window.devicePixelRatio) ? window.devicePixelRatio.toFixed(2) : "—"
+  # js: appendHostMetric(host, "Экран", width && height ? width + " × " + height : "Недоступно",
+    # js: "CSS px · DPR " + ratio);
+
+  make connection := navigator.connection || navigator.mozConnection || navigator.webkitConnection
+  make connectionValue := connection
+    # js: ? [connection.effectiveType, Number.isFinite(connection.downlink) ? connection.downlink + " Мбит/с" : null]
+        # js: .filter(Boolean).join(" · ") || "Часть полей скрыта"
+    # js: : "Недоступно";
+  # js: appendHostMetric(host, "Сеть", connectionValue,
+    # js: connection ? "Network Information API · ориентировочные данные" : "Network Information API не предоставлен");
+
+  make heap := performance && performance.memory &&
+    # js: Number.isFinite(performance.memory.usedJSHeapSize)
+    # js: ? fileSize(performance.memory.usedJSHeapSize) : "Недоступно";
+  # js: appendHostMetric(host, "JS heap", heap,
+    # js: "Память JavaScript текущей вкладки · не вся RAM");
+
+  # js: if (status) status.textContent =
+    # js: "Снято " + new Date().toLocaleTimeString("ru-RU") +
+    # js: ". Отсутствующие датчики помечены как недоступные.";
+}
+
+craft renderDevices(target) {
+  make items := readState("unify", [])
+  make host := $("[data-device-list]", target)
+  # js: host.replaceChildren();
+  # js: if (!Array.isArray(items) || !items.length) { host.innerHTML = emptyState("Реестр устройств пуст. Добавьте устройство вручную."); return; }
+  # js: items.forEach((device) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong")
+    # js: title.textContent = device.name;
+    make detail := document.createElement("span")
+    # js: detail.textContent = device.kind || "Тип не указан";
+    # js: info.append(title, detail);
+    make remove := document.createElement("button")
+    # js: remove.type = "button"; remove.dataset.removeDevice = device.id; remove.className = "danger"; remove.textContent = "Удалить";
+    # js: row.append(info, remove); host.append(row);
+  # js: });
+}
+
+craft defaultScenes() {
+  yield [
+    # js: { id: "focus", title: "Рабочий режим", detail: "Режим фокуса Mora", enabled: false },
+    # js: { id: "quiet", title: "Тихий вечер", detail: "Снижение движения интерфейса", enabled: false },
+    # js: { id: "compact", title: "Компактное рабочее место", detail: "Сценарий для локальных приложений", enabled: false }
+  # js: ];
+}
+
+craft renderScenes(target) {
+  vary items := readState("gloverty", nothing)
+  # js: if (!Array.isArray(items)) { items = defaultScenes(); writeState("gloverty", items); }
+  make host := $("[data-scene-list]", target)
+  # js: host.replaceChildren();
+  # js: items.forEach((scene) => {
+    make row := document.createElement("article")
+    # js: row.className = "duck-concept-row duck-concept-row-actions";
+    make info := document.createElement("div")
+    make title := document.createElement("strong")
+    # js: title.textContent = scene.title;
+    make detail := document.createElement("span")
+    # js: detail.textContent = scene.detail;
+    # js: info.append(title, detail);
+    make toggle := document.createElement("button")
+    # js: toggle.type = "button";
+    # js: toggle.dataset.sceneId = scene.id;
+    # js: toggle.setAttribute("aria-pressed", String(scene.enabled));
+    # js: toggle.textContent = scene.enabled ? "Включено" : "Выключено";
+    # js: row.append(info, toggle); host.append(row);
+  # js: });
+}
+
+craft removeEntry(appId, id) {
+  make list := readState(appId, [])
+  make item := (Array.isArray(list) ? list : []).find((entry) => entry.id === id)
+  # js: if (item && pushToTrash({ kind: appId, ...item })) {
+    # js: writeState(appId, list.filter((entry) => entry.id !== id));
+  }
+}
+
+craft restoreTrashItem(id, target) {
+  make items := readState("trash", [])
+  make list := Array.isArray(items) ? items : []
+  make item := list.find((entry) => entry.id === id)
+  # js: if (!item) return;
+  # js: const { deletedAt, kind, id: itemId, ...rest } = item;
+  # js: if (kind === "document") {
+    # js: if (!writeState("documents", { title: rest.title || "Восстановленный документ", body: rest.body || "", restoredAt: new Date().toISOString() })) return;
+  # js: } else {
+    make destinations := new Set([
+      # js: "project", "kabon", "illidia", "unify", "po", "poi", "poi-2", "love-il"
+    # js: ]);
+    # js: if (!destinations.has(kind)) {
+      # js: notify("Для этого типа записи восстановление из корзины пока не поддерживается.");
+      yield nothing
+    }
+    make destination := kind === "project" ? "projects" : kind
+    make current := readState(destination, [])
+    make restored := { id: Date.now().toString(36), ...rest }
+    # js: if (!writeState(destination, [restored, ...(Array.isArray(current) ? current : [])].slice(0, MAX_ROWS))) return;
+  }
+  # js: writeState("trash", list.filter((entry) => entry.id !== itemId));
+  # js: renderTrash(target);
+  # js: notify("Запись восстановлена.");
+}
+
+craft refreshDisk(target) {
+  make host := $("[data-disk-metrics]", target)
+  make status := $("[data-disk-status]", target)
+  # js: if (!navigator.storage || typeof navigator.storage.estimate !== "function") {
+    # js: host.innerHTML = emptyState("Браузер не предоставил оценку квоты сайта.");
+    # js: status.textContent = "Доступность Storage API зависит от браузера.";
+    yield nothing
+  }
+  # js: try {
+    make estimate := await navigator.storage.estimate()
+    make usage := Number(estimate.usage) || 0
+    make quota := Number(estimate.quota) || 0
+    make percent := quota > 0 ? Math.min(100, usage / quota * 100) : 0
+    # js: host.innerHTML =
+      # js: '<article><span>Занято</span><strong>' + fileSize(usage) + '</strong><small>Данные этого origin</small></article>' +
+      # js: '<article><span>Оценка квоты</span><strong>' + fileSize(quota) + '</strong><small>Не физический диск</small></article>' +
+      # js: '<article><span>Использовано</span><strong>' + percent.toFixed(1) + '%</strong><small>Приблизительная доля</small></article>';
+    # js: status.textContent = "Оценка относится только к текущему браузерному хранилищу.";
+  # js: } catch {
+    # js: host.innerHTML = emptyState("Не удалось получить оценку браузерного хранилища.");
+  }
+}
+
+craft requestPersistentStorage(target) {
+  make status := $("[data-disk-status]", target)
+  # js: if (!navigator.storage || typeof navigator.storage.persist !== "function") {
+    # js: status.textContent = "Запрос постоянного хранения не поддерживается этим браузером.";
+    yield nothing
+  }
+  # js: try {
+    make granted := await navigator.storage.persist()
+    # js: status.textContent = granted
+      # js: ? "Браузер разрешил постоянное хранение данных этого сайта."
+      # js: : "Браузер не предоставил постоянное хранение. Данные могут быть очищены политикой браузера.";
+  # js: } catch {
+    # js: status.textContent = "Не удалось запросить постоянное хранение.";
+  }
+}
+
+craft safeFileName(value) {
+  yield String(value || "document").trim().replace(/[\\/:*?"<>|]+/gu, "-").slice(0, 64) || "document"
+}
+
+craft downloadBlob(content, filename, type) {
+  make blob := new Blob([content], { type })
+  make url := URL.createObjectURL(blob)
+  make anchor := document.createElement("a")
+  # js: anchor.href = url;
+  # js: anchor.download = filename;
+  # js: document.body.append(anchor);
+  # js: anchor.click();
+  # js: anchor.remove();
+  # js: window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+craft copyText(value) {
+  # js: try {
+    # js: if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      # js: await navigator.clipboard.writeText(value);
+      yield true
+    }
+  # js: } catch {}
+  yield false
+}
+
+make SUITE_GROUPS := [
+  # js: {
+    # js: title: "РАБОЧЕЕ ПРОСТРАНСТВО",
+    # js: items: [
+      # js: ["files", "Файлы", "▤"], ["projects", "Проекты", "▣"],
+      # js: ["mora-workspaces", "Пространства", "◫"], ["documents", "Документы", "▤"],
+      # js: ["downloads", "Экспорт", "↓"], ["dak-cloud", "Duck Cloud", "☁"],
+      # js: ["trash", "Корзина", "⌫"]
+    # js: ]
+  # js: },
+  # js: {
+    # js: title: "ИНСТРУМЕНТЫ",
+    # js: items: [
+      # js: ["terminal", "Терминал", ">_"], ["git", "Git", "⑂"],
+      # js: ["disk", "Хранилище", "▱"], ["duckbridge", "DuckBridge", "⇄"],
+      # js: ["abriganza", "Архивы", "▤"], ["provenance", "Proof", "⌁"],
+      # js: ["mora-monitor", "Mora Monitor", "⌁"], ["kaskad-studio", "Kaskad Mat Studio", "∑"]
+    # js: ]
+  # js: },
+  # js: {
+    # js: title: "ПРИЛОЖЕНИЯ",
+    # js: items: [
+      # js: ["kavun", "Kavun", "◒"], ["kabon", "Ka-bon", "₴"],
+      # js: ["gloverty", "Gloverty", "ϟ"], ["illidia", "Illidia", "⌘"],
+      # js: ["unify", "Unify", "∞"], ["po", "Po · Маршруты", "⌖"],
+      # js: ["potreby", "Potreby · Fighting", "⚔"], ["vhs-visual-studio", "VHS Visual Studio", "▨"]
+    # js: ]
+  # js: },
+  # js: {
+    # js: title: "ЗАМЕТКИ И КОЛЛЕКЦИИ",
+    # js: items: [
+      # js: ["poi", "Быстрые заметки", "✎"], ["poi-2", "База знаний", "▧"],
+      # js: ["love-il", "Личный дневник", "♡"], ["seu-beu", "Проверка обмена", "◇"],
+      # js: ["red-sparrow", "Red Sparrow", "雀"]
+    # js: ]
+  # js: },
+  # js: {
+    # js: title: "СИСТЕМА И ДОСТУП",
+    # js: items: [
+      # js: ["mora-ai", "Duck AI", "✦"], ["security", "Sentinel", "◇"],
+      # js: ["updates", "Restore", "↶"], ["workspace", "Control", "⌘"],
+      # js: ["desktop", "Duck Desktop", "▦"]
+    # js: ]
+  # js: },
+  # js: {
+    # js: title: "WORKBENCHES",
+    # js: items: [
+      # js: ["reaper-workbench", "Reaper", "R"], ["pytyliki-workbench", "Pytyliki", "P"],
+      # js: ["oplague-workbench", "OPlague", "O"], ["ventusample-workbench", "VentuSample", "V"]
+    # js: ]
+  }
+# js: ];
+
+make SUITE_MODULES := SUITE_GROUPS.flatMap((group) =>
+  # js: group.items.map(([id, name, glyph]) => ({ id, name, glyph, group: group.title }))
+# js: );
+
+craft suiteOverviewMarkup() {
+  make projects := readState("projects", [])
+  make expenses := readState("kabon", [])
+  make games := readState("illidia", [])
+  make projectCount := Array.isArray(projects) ? projects.length : 0
+  make expenseCount := Array.isArray(expenses) ? expenses.length : 0
+  make gameCount := Array.isArray(games) ? games.length : 0
+  make documentState := readState("documents", nothing)
+  make hasDocument := Boolean(documentState && String(documentState.body || "").trim())
+  make quick := [
+    # js: ["projects", "Создать проект", "Локальная доска задач и инициатив"],
+    # js: ["documents", "Открыть заметки", "Документы и экспорт Markdown"],
+    # js: ["kaskad-studio", "Математическая студия", "Точное ядро K3 и научные данные"],
+    # js: ["duckbridge", "Проверить файл", "Безопасная инспекция PE и ELF"]
+  # js: ];
+  yield '<div class="duck-suite-overview">' +
+    # js: '<section class="duck-suite-welcome"><div><span class="duck-suite-eyebrow">DUCK OS · MORA WORKSPACE</span>' +
+    # js: '<h2>Одна среда. Все инструменты.</h2><p>Рабочее пространство объединяет файлы, проекты, вычисления и приложения в одном окне.</p></div>' +
+    # js: '<span class="duck-suite-mark">D</span></section>' +
+    # js: '<div class="duck-suite-stats">' +
+    # js: '<article><span>Проекты</span><strong>' + projectCount + '</strong><small>Локальные записи</small></article>' +
+    # js: '<article><span>Расходы</span><strong>' + expenseCount + '</strong><small>Ручной журнал Ka-bon</small></article>' +
+    # js: '<article><span>Игры</span><strong>' + gameCount + '</strong><small>Локальная библиотека</small></article>' +
+    # js: '<article><span>Заметки</span><strong>' + (hasDocument ? "1" : "0") + '</strong><small>Документ в профиле</small></article>' +
+    # js: '</div><div class="duck-suite-section-heading"><div><span>БЫСТРЫЙ ДОСТУП</span><h3>Продолжить работу</h3></div><small>Выберите инструмент</small></div>' +
+    # js: '<div class="duck-suite-quick">' + quick.map(([id, title, detail]) =>
+      # js: '<button type="button" data-suite-open="' + id + '"><span>' +
+      # js: escapeHTML(SUITE_MODULES.find((module) => module.id === id)?.glyph || "◇") +
+      # js: '</span><strong>' + escapeHTML(title) + '</strong><small>' + escapeHTML(detail) +
+      # js: '</small><i>Открыть ↗</i></button>'
+    # js: ).join("") + '</div>' +
+    # js: '<div class="duck-suite-footnote">Данные хранятся локально в профиле браузера. Нативные процессы запускаются только через соответствующие приложения Duck и не имитируются браузерной оболочкой.</div>' +
+    # js: '</div>';
+}
+
+craft mountConceptSuite(target, options) {
+  # js: if (!target) return null;
+  make openApp := typeof options.openApp === "function" ? options.openApp : () => {}
+  make notify := typeof options.notify === "function" ? options.notify : () => {}
+  make renderLegacyPanel := typeof options.renderLegacyPanel === "function"
+    # js: ? options.renderLegacyPanel : null;
+  vary activeModule := "overview"
+  vary disposeModule := nothing
+  vary disposed := false
+
+  # js: target.classList.add("duck-suite-host");
+  # js: target.innerHTML =
+    # js: '<div class="duck-suite">' +
+      # js: '<aside class="duck-suite-sidebar">' +
+        # js: '<div class="duck-suite-brand"><span class="duck-suite-brand-mark">D</span><div><strong>Duck Suite</strong><small>MORA WORKSPACE</small></div></div>' +
+        # js: '<label class="duck-suite-search"><span>⌕</span><input data-suite-search type="search" placeholder="Найти приложение…" autocomplete="off" aria-label="Найти приложение"></label>' +
+        # js: '<nav class="duck-suite-nav" aria-label="Разделы Duck Suite">' +
+          # js: '<button type="button" class="duck-suite-nav-item overview active" data-suite-id="overview" aria-current="page"><span>⌂</span><strong>Обзор</strong></button>' +
+          # js: SUITE_GROUPS.map((group) =>
+            # js: '<div class="duck-suite-nav-group"><span class="duck-suite-nav-caption">' +
+            # js: escapeHTML(group.title) + '</span>' +
+            # js: group.items.map(([id, name, glyph]) =>
+              # js: '<button type="button" class="duck-suite-nav-item" data-suite-id="' + id + '" data-suite-label="' +
+              # js: escapeHTML(name.toLocaleLowerCase("ru-RU")) + '"><span>' + escapeHTML(glyph) +
+              # js: '</span><strong>' + escapeHTML(name) + '</strong></button>'
+            # js: ).join("") + '</div>'
+          # js: ).join("") +
+        # js: '</nav>' +
+        # js: '<div class="duck-suite-sidebar-foot"><span class="duck-suite-live-dot"></span><span>Локальная среда Duck</span></div>' +
+      # js: '</aside>' +
+      # js: '<main class="duck-suite-main">' +
+        # js: '<header class="duck-suite-topbar"><div><span class="duck-suite-topbar-kicker">MORA / WORKSPACE</span><strong data-suite-title>Обзор</strong></div>' +
+          # js: '<div class="duck-suite-topbar-meta"><span>LOCAL FIRST</span><span class="duck-suite-topbar-mark">D</span></div></header>' +
+        # js: '<section class="duck-suite-content" data-suite-content tabindex="-1"></section>' +
+      # js: '</main>' +
+    # js: '</div>';
+
+  make nav := $("[data-suite-nav]", target) || $(".duck-suite-nav", target)
+  make content := $("[data-suite-content]", target)
+  make title := $("[data-suite-title]", target)
+  make search := $("[data-suite-search]", target)
+
+  craft activate(moduleId) {
+    # js: if (disposed) return false;
+    make selected := moduleId === "overview" ? nothing : SUITE_MODULES.find((module) => module.id === moduleId)
+    # js: if (moduleId !== "overview" && !selected) return false;
+    # js: if (disposeModule) {
+      # js: disposeModule();
+      # js: disposeModule = null;
+    }
+    # js: activeModule = moduleId;
+    # js: content.dataset.suiteModule = moduleId;
+    # js: target.querySelectorAll("[data-suite-id]").forEach((button) => {
+      make active := button.dataset.suiteId === moduleId
+      # js: button.classList.toggle("active", active);
+      # js: if (active) button.setAttribute("aria-current", "page");
+      # js: else button.removeAttribute("aria-current");
+    # js: });
+    # js: title.textContent = selected ? selected.name : "Обзор";
+    # js: content.replaceChildren();
+    # js: if (moduleId === "overview") {
+      # js: content.innerHTML = suiteOverviewMarkup();
+    # js: } else if (LEGACY_SUITE_MODULE_IDS.has(moduleId) && renderLegacyPanel) {
+      # js: renderLegacyPanel(moduleId, content);
+    # js: } else {
+      # js: disposeModule = mountConceptAppPanel(moduleId, content, { openApp, notify });
+    }
+    yield true
+  }
+
+  craft filterNavigation(query) {
+    make needle := query.trim().toLocaleLowerCase("ru-RU")
+    # js: target.querySelectorAll(".duck-suite-nav-item[data-suite-id]").forEach((button) => {
+      # js: if (button.dataset.suiteId === "overview") {
+        # js: button.hidden = Boolean(needle);
+        yield nothing
+      }
+      make label := button.dataset.suiteLabel || button.textContent.toLocaleLowerCase("ru-RU")
+      # js: button.hidden = Boolean(needle) && !label.includes(needle);
+    # js: });
+    # js: target.querySelectorAll(".duck-suite-nav-group").forEach((group) => {
+      # js: group.hidden = !group.querySelector(".duck-suite-nav-item:not([hidden])");
+    # js: });
+  }
+
+  craft onClick(event) {
+    make moduleButton := event.target.closest("[data-suite-id], [data-suite-open]")
+    # js: if (!moduleButton || !target.contains(moduleButton)) return;
+    make moduleId := moduleButton.dataset.suiteId || moduleButton.dataset.suiteOpen
+    # js: if (activate(moduleId)) {
+      # js: search.value = "";
+      # js: filterNavigation("");
+    }
+  }
+  craft onSearch() {
+  craft onKeyDown(event) {
+    # js: if (event.key === "Escape" && search.value) {
+      # js: search.value = "";
+      # js: filterNavigation("");
+    }
+    # js: if (event.key === "Enter" && search.value.trim()) {
+      make first := target.querySelector(".duck-suite-nav-item[data-suite-id]:not([hidden]):not(.overview)")
+      # js: if (first) activate(first.dataset.suiteId);
+    }
+  }
+
+  # js: target.addEventListener("click", onClick);
+  # js: search.addEventListener("input", onSearch);
+  # js: search.addEventListener("keydown", onKeyDown);
+
+  make initial := SUITE_MODULES.some((module) => module.id === options.initialModule)
+    # js: ? options.initialModule : "overview";
+  # js: activate(initial);
+
+  make dispose := () => {
+    # js: if (disposed) return;
+    # js: disposed = true;
+    # js: if (disposeModule) disposeModule();
+    # js: target.removeEventListener("click", onClick);
+    # js: search.removeEventListener("input", onSearch);
+    # js: search.removeEventListener("keydown", onKeyDown);
+    # js: target.classList.remove("duck-suite-host");
+    # js: target.replaceChildren();
+  }
+  # js: dispose.openSection = (moduleId) => activate(moduleId);
+  # js: dispose.getActiveModule = () => activeModule;
+  yield dispose
+}
+}

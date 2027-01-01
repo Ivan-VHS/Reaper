@@ -1,0 +1,67 @@
+# DAK bundle delivery policy.
+# This module classifies delivery only; installer writes remain owned by the
+# existing installer core and a separately qualified platform backend.
+
+export craft artifact_route(product, artifact_kind, platform, architecture) {
+    when kind(product) != "text" or kind(artifact_kind) != "text" or kind(platform) != "text" or kind(architecture) != "text" {
+        yield "reject-invalid-descriptor"
+    }
+
+    when product == "DAK" {
+        when artifact_kind != "iso" or platform != "pc" or architecture != "x86_64" {
+            yield "reject-unsupported-dak-target"
+        }
+        yield "pc-iso-download-only"
+    }
+
+    when product == "DAK_ANTHEM" {
+        when platform == "android" and (artifact_kind == "apk" or artifact_kind == "aab") {
+            when architecture != "android-multiabi" and architecture != "arm64-v8a" and architecture != "x86_64" {
+                yield "reject-unsupported-android-abi"
+            }
+            when artifact_kind == "aab" {
+                yield "android-store-bundle-only"
+            }
+            yield "android-apk-download-only"
+        }
+        when (platform == "web" or platform == "ios") and artifact_kind == "pwa" and architecture == "browser" {
+            yield "browser-pwa-only"
+        }
+        yield "reject-unsupported-anthem-target"
+    }
+
+    yield "reject-unknown-product"
+}
+
+export craft trusted_bundle_ready(manifest_digest_ok, provenance_ok, artifact_digest_ok) {
+    when kind(manifest_digest_ok) != "boolean" or kind(provenance_ok) != "boolean" or kind(artifact_digest_ok) != "boolean" {
+        yield false
+    }
+    yield manifest_digest_ok and provenance_ok and artifact_digest_ok
+}
+
+export craft installer_handoff_allowed(route, trusted, profile_qualified, backend_ready, consent) {
+    when route != "pc-iso-download-only" {
+        yield "reject-non-os-artifact"
+    }
+    when kind(trusted) != "boolean" or not trusted {
+        yield "reject-untrusted-bundle"
+    }
+    when kind(profile_qualified) != "boolean" or not profile_qualified {
+        yield "reject-unqualified-profile"
+    }
+    when kind(backend_ready) != "boolean" or not backend_ready {
+        yield "reject-installer-backend-unavailable"
+    }
+    when kind(consent) != "boolean" or not consent {
+        yield "reject-explicit-consent-required"
+    }
+    yield "handoff-to-existing-installer-core"
+}
+
+export craft ios_delivery_policy(product, artifact_kind, platform, architecture) {
+    when product == "DAK_ANTHEM" and artifact_kind == "pwa" and (platform == "web" or platform == "ios") and architecture == "browser" {
+        yield "add-to-home-screen"
+    }
+    yield "no-ios-native-os-install"
+}

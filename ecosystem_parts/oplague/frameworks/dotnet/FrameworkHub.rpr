@@ -1,0 +1,443 @@
+# Converted from C#: frameworks/dotnet/FrameworkHub.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Globalization;
+# cs: using System.Security.Cryptography;
+# cs: using System.Text;
+# cs: using System.Text.Json;
+# cs: using System.Text.Encodings.Web;
+# cs: using System.Text.Json.Serialization;
+
+# cs: namespace OPlague.Frameworks;
+
+# / <summary>Common contract version for the OPlague framework stack.</summary>
+# cs: public static class FrameworkContract
+# cs: {
+    # cs: public const string Schema = "oplague.frameworks.v1";
+    # cs: public const int Version = 1;
+    # cs: public const int MaxEvidenceItems = 4096;
+    # cs: public const int MaxPayloadBytes = 1_048_576;
+    # cs: public const int MaxSourceChars = 256;
+    # cs: public const int MaxHardwareIdChars = 512;
+}
+
+# cs: public sealed record EvidenceObservation(
+    # cs: string Schema, string Provider, string SourceId, string Kind,
+    # cs: DateTimeOffset CapturedAt, int PayloadBytes, string Sha256,
+    # cs: string ValidationState, string? HardwareId = null, string? Subject = null);
+
+# cs: public sealed record DeviceFact(
+    # cs: string DeviceKey, string? HardwareId, string? Manufacturer,
+    # cs: string? Status, string SourceId);
+
+# cs: public sealed record TelemetryValue(
+    # cs: string Metric, double? Value, string? Unit, string Provider,
+    # cs: DateTimeOffset CapturedAt, string Quality);
+
+# cs: public sealed record CandidateEdge(
+    # cs: string DeviceKey, string PackageId, string HardwareId,
+    # cs: string Meaning = "exact_identifier_candidate_only");
+
+# cs: public sealed record AuditEntry(int Sequence, string PreviousHash, string PayloadJson, string EntryHash);
+
+# cs: public sealed record SubsystemDescriptor(string Id, string Capability, string State, bool ReadOnly);
+
+# cs: public sealed class FrameworkException(string code, string message) : Exception(message)
+# cs: {
+    # cs: public string Code { get; } = code;
+}
+
+# / <summary>Utilai Viop: common bounded validation primitives.</summary>
+# cs: public static class UtilaiViop
+# cs: {
+    craft IsSha256(value) {
+        # cs: value is { Length: 64 } && value.All(Uri.IsHexDigit) && value == value.ToLowerInvariant();
+
+    craft IsToken(value, max) {
+    # cs: {
+        # cs: if (string.IsNullOrWhiteSpace(value) || value.Length > max) return false;
+        yield value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
+    }
+
+    craft NormalizeHardwareId(value) {
+    # cs: {
+        # cs: if (string.IsNullOrWhiteSpace(value) || value.Length > FrameworkContract.MaxHardwareIdChars)
+            # cs: throw new FrameworkException("OPF-E1001", "Hardware identifier is empty or exceeds the limit.");
+        vary normalized := value.Trim(' ')
+        # cs: if (normalized.Length == 0 || normalized.Any(c => c <= ' ' || c > '~'))
+            # cs: throw new FrameworkException("OPF-E1002", "Hardware identifier must be printable ASCII without embedded whitespace.");
+        yield normalized.ToUpperInvariant()
+    }
+
+    craft IsFinite(value) {
+}
+
+# / <summary>SOBA: validates provenance before downstream analysis.</summary>
+# cs: public static class Soba
+# cs: {
+    craft Validate(item) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(item);
+        # cs: if (item.Schema != FrameworkContract.Schema)
+            # cs: throw new FrameworkException("OPF-E2001", "Unsupported evidence schema.");
+        # cs: if (!UtilaiViop.IsToken(item.Provider) || !UtilaiViop.IsToken(item.SourceId))
+            # cs: throw new FrameworkException("OPF-E2002", "Provider and source identifiers must be bounded tokens.");
+        # cs: if (!UtilaiViop.IsToken(item.Kind))
+            # cs: throw new FrameworkException("OPF-E2003", "Evidence kind is invalid.");
+        # cs: if (item.PayloadBytes < 0 || item.PayloadBytes > FrameworkContract.MaxPayloadBytes)
+            # cs: throw new FrameworkException("OPF-E2004", "Payload exceeds the SOBA byte limit.");
+        # cs: if (!UtilaiViop.IsSha256(item.Sha256))
+            # cs: throw new FrameworkException("OPF-E2005", "A lowercase SHA-256 digest is required.");
+        # cs: if (item.ValidationState is not ("valid" or "invalid" or "unknown" or "unavailable"))
+            # cs: throw new FrameworkException("OPF-E2006", "Unknown validation state.");
+        # cs: if (item.HardwareId is not null &&
+            # cs: (item.HardwareId.Length is 0 or > FrameworkContract.MaxHardwareIdChars ||
+             # cs: item.HardwareId.Any(c => c <= ' ' || c > '~')))
+            # cs: throw new FrameworkException("OPF-E2007", "Evidence hardware ID must be printable ASCII without whitespace.");
+        # cs: if (item.Subject is { Length: > 256 } ||
+            # cs: (item.Subject is not null && item.Subject.Any(c => c < ' ' || c > '~')))
+            # cs: throw new FrameworkException("OPF-E2008", "Evidence subject must be bounded printable ASCII.");
+    }
+}
+
+# / <summary>Pen7: allowlist-only admission. Unknown actions fail closed.</summary>
+# cs: public static class Pen7
+# cs: {
+    # cs: private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal)
+    # cs: {
+        # cs: "inspect", "compare", "export-report", "validate-package", "verify-evidence"
+    }
+
+    craft IsAllowed(action) {
+
+    craft Demand(action) {
+    # cs: {
+        # cs: if (!IsAllowed(action))
+            # cs: throw new FrameworkException("OPF-E3001", "Action is outside the read-only policy.");
+    }
+}
+
+# / <summary>Height GG: summarizes supplied device facts without probing the host.</summary>
+# cs: public static class HeightGg
+# cs: {
+    # cs: public static IReadOnlyDictionary<string, int> Summarize(IEnumerable<DeviceFact> facts)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(facts);
+        vary rows := facts.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        # cs: if (rows.Length > FrameworkContract.MaxEvidenceItems)
+            # cs: throw new FrameworkException("OPF-E4001", "Device fact count exceeds the limit.");
+
+        yield new SortedDictionary<string, int>(StringComparer.Ordinal)
+        # cs: {
+            # cs: ["devices"] = rows.Length,
+            # cs: ["with_hardware_id"] = rows.Count(x => !string.IsNullOrWhiteSpace(x.HardwareId)),
+            # cs: ["with_manufacturer"] = rows.Count(x => !string.IsNullOrWhiteSpace(x.Manufacturer)),
+            # cs: ["status_unknown"] = rows.Count(x => string.IsNullOrWhiteSpace(x.Status)),
+            # cs: ["sources"] = rows.Select(x => x.SourceId).Distinct(StringComparer.Ordinal).Count()
+        }
+    }
+}
+
+# / <summary>Retriver: searches only the finite collection supplied by the caller.</summary>
+# cs: public static class Retriver
+# cs: {
+    # cs: public static IReadOnlyList<EvidenceObservation> Search(
+        # cs: IEnumerable<EvidenceObservation> evidence, string query, int limit = 100)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(evidence);
+        # cs: if (string.IsNullOrWhiteSpace(query) || query.Length > 256 || limit is < 1 or > 500)
+            # cs: throw new FrameworkException("OPF-E5001", "Invalid retrieval query or result limit.");
+
+        vary rows := evidence.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        # cs: if (rows.Length > FrameworkContract.MaxEvidenceItems)
+            # cs: throw new FrameworkException("OPF-E5002", "Evidence set exceeds the retrieval limit.");
+
+        # cs: foreach (var row in rows) Soba.Validate(row);
+        yield rows.Where(x =>
+                # cs: x.Kind.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                # cs: x.Provider.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                # cs: x.SourceId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                # cs: (x.Subject?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false))
+            # cs: .OrderByDescending(x => x.CapturedAt).Take(limit).ToArray();
+    }
+}
+
+# / <summary>HGP: exact hardware-ID candidate edges, never a compatibility verdict.</summary>
+# cs: public static class Hgp
+# cs: {
+    # cs: public static IReadOnlyList<CandidateEdge> BuildCandidates(
+        # cs: IEnumerable<DeviceFact> devices,
+        # cs: IEnumerable<(string PackageId, IEnumerable<string> HardwareIds)> packages)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(devices);
+        # cs: ArgumentNullException.ThrowIfNull(packages);
+        vary deviceRows := devices.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        vary packageRows := packages.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        # cs: if (deviceRows.Length > FrameworkContract.MaxEvidenceItems ||
+            # cs: packageRows.Length > FrameworkContract.MaxEvidenceItems)
+            # cs: throw new FrameworkException("OPF-E6001", "Graph input exceeds the record limit.");
+
+        vary index := new Dictionary<string, List<DeviceFact>>(StringComparer.Ordinal)
+        # cs: foreach (var device in deviceRows)
+        # cs: {
+            # cs: if (string.IsNullOrWhiteSpace(device.HardwareId)) continue;
+            vary id := UtilaiViop.NormalizeHardwareId(device.HardwareId)
+            # cs: if (!index.TryGetValue(id, out var bucket)) index[id] = bucket = [];
+            # cs: bucket.Add(device);
+        }
+
+        vary edges := new List<CandidateEdge>()
+        vary inspectedHardwareIds := 0
+        # cs: foreach (var package in packageRows)
+        # cs: {
+            # cs: if (!UtilaiViop.IsToken(package.PackageId))
+                # cs: throw new FrameworkException("OPF-E6002", "Invalid package identifier.");
+            # cs: if (package.HardwareIds is null)
+                # cs: throw new FrameworkException("OPF-E6005", "Package hardware ID collection is missing.");
+            # cs: foreach (var rawId in package.HardwareIds)
+            # cs: {
+                # cs: if (++inspectedHardwareIds > 65_536)
+                    # cs: throw new FrameworkException("OPF-E6004", "Total hardware-ID input exceeds the limit.");
+                vary id := UtilaiViop.NormalizeHardwareId(rawId)
+                # cs: if (!index.TryGetValue(id, out var matched)) continue;
+                # cs: foreach (var device in matched)
+                # cs: {
+                    # cs: edges.Add(new CandidateEdge(device.DeviceKey, package.PackageId, id));
+                    # cs: if (edges.Count > FrameworkContract.MaxEvidenceItems)
+                        # cs: throw new FrameworkException("OPF-E6003", "Candidate edge count exceeds the limit.");
+                }
+            }
+        }
+        yield edges.Distinct().OrderBy(x => x.DeviceKey, StringComparer.Ordinal)
+            # cs: .ThenBy(x => x.PackageId, StringComparer.Ordinal)
+            # cs: .ThenBy(x => x.HardwareId, StringComparer.Ordinal).ToArray();
+    }
+}
+
+# / <summary>Ne Te Ne Tam: source-attributed telemetry; null remains unknown.</summary>
+# cs: public static class NeTeNeTam
+# cs: {
+    craft Normalize(item) {
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(item);
+        # cs: if (!UtilaiViop.IsToken(item.Metric, 128) ||
+            # cs: !UtilaiViop.IsToken(item.Provider) || !UtilaiViop.IsFinite(item.Value))
+            # cs: throw new FrameworkException("OPF-E7001", "Telemetry identity or numeric value is invalid.");
+        # cs: if (item.Unit is { Length: > 32 })
+            # cs: throw new FrameworkException("OPF-E7002", "Telemetry unit exceeds the limit.");
+        # cs: if (item.Quality is not ("valid" or "qualified" or "stale" or "invalid" or "unknown"))
+            # cs: throw new FrameworkException("OPF-E7003", "Unknown telemetry quality.");
+        yield item with { Metric = item.Metric.Trim(), Unit = item.Unit?.Trim() }
+    }
+}
+
+# / <summary>GFAR: deterministic SHA-256 linked audit chain. Not a digital signature.</summary>
+# cs: public sealed class Gfar
+# cs: {
+    # cs: private readonly List<AuditEntry> _entries = [];
+    # cs: public IReadOnlyList<AuditEntry> Entries => _entries.AsReadOnly();
+    # cs: public string Head => _entries.Count == 0 ? new string('0', 64) : _entries[^1].EntryHash;
+
+    craft Append(observation) {
+    # cs: {
+        # cs: Soba.Validate(observation);
+        # cs: if (_entries.Count >= FrameworkContract.MaxEvidenceItems)
+            # cs: throw new FrameworkException("OPF-E8001", "Audit chain entry limit reached.");
+        vary payload := CanonicalJson(observation)
+        vary sequence := _entries.Count + 1
+        vary previous := Head
+        vary material := Encoding.UTF8.GetBytes($"{sequence}\n{previous}\n{payload}")
+        vary digest := Convert.ToHexString(SHA256.HashData(material)).ToLowerInvariant()
+        vary entry := new AuditEntry(sequence, previous, payload, digest)
+        # cs: _entries.Add(entry);
+        yield entry
+    }
+
+    # cs: private static readonly JsonSerializerOptions CanonicalOptions = CreateCanonicalOptions();
+
+    craft CreateCanonicalOptions() {
+    # cs: {
+        vary options := new JsonSerializerOptions
+        # cs: {
+            # cs: PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            # cs: Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        }
+        # cs: options.Converters.Add(new CanonicalDateTimeOffsetConverter());
+        yield options
+    }
+
+    # cs: private sealed class CanonicalDateTimeOffsetConverter : JsonConverter<DateTimeOffset>
+    # cs: {
+        # cs: public override DateTimeOffset Read(
+            # cs: ref Utf8JsonReader reader,
+            # cs: Type typeToConvert,
+            # cs: JsonSerializerOptions options) => reader.GetDateTimeOffset();
+
+        # cs: public override void Write(
+            # cs: Utf8JsonWriter writer,
+            # cs: DateTimeOffset value,
+            # cs: JsonSerializerOptions options) =>
+            # cs: writer.WriteStringValue(value.ToString("O", CultureInfo.InvariantCulture));
+    }
+
+    # cs: private static string CanonicalJson<T>(T value)
+    # cs: {
+        # cs: using var document = JsonDocument.Parse(JsonSerializer.Serialize(value, CanonicalOptions));
+        # cs: using var stream = new MemoryStream();
+        # cs: using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        # cs: {
+            # cs: WriteCanonical(document.RootElement, writer);
+        }
+        yield Encoding.UTF8.GetString(stream.ToArray())
+    }
+
+    craft WriteCanonical(element, writer) {
+    # cs: {
+        # cs: switch (element.ValueKind)
+        # cs: {
+            # cs: case JsonValueKind.Object:
+                # cs: writer.WriteStartObject();
+                # cs: foreach (var property in element.EnumerateObject().OrderBy(x => x.Name, StringComparer.Ordinal))
+                # cs: {
+                    # cs: writer.WritePropertyName(property.Name);
+                    # cs: WriteCanonical(property.Value, writer);
+                }
+                # cs: writer.WriteEndObject();
+                # cs: break;
+            # cs: case JsonValueKind.Array:
+                # cs: writer.WriteStartArray();
+                # cs: foreach (var item in element.EnumerateArray()) WriteCanonical(item, writer);
+                # cs: writer.WriteEndArray();
+                # cs: break;
+            # cs: case JsonValueKind.String:
+                # cs: writer.WriteStringValue(element.GetString());
+                # cs: break;
+            # cs: case JsonValueKind.Number:
+                # cs: writer.WriteRawValue(element.GetRawText());
+                # cs: break;
+            # cs: case JsonValueKind.True:
+                # cs: writer.WriteBooleanValue(true);
+                # cs: break;
+            # cs: case JsonValueKind.False:
+                # cs: writer.WriteBooleanValue(false);
+                # cs: break;
+            # cs: case JsonValueKind.Null:
+                # cs: writer.WriteNullValue();
+                # cs: break;
+            # cs: default:
+                # cs: throw new FrameworkException("OPF-E8002", "Unsupported canonical JSON value.");
+        }
+    }
+
+    craft Verify() {
+    # cs: {
+        vary previous := new string('0', 64)
+        # cs: for (var i = 0; i < _entries.Count; i++)
+        # cs: {
+            vary row := _entries[i]
+            # cs: if (row.Sequence != i + 1 || row.PreviousHash != previous) return false;
+            vary material := Encoding.UTF8.GetBytes($"{row.Sequence}\n{row.PreviousHash}\n{row.PayloadJson}")
+            vary expected := Convert.ToHexString(SHA256.HashData(material)).ToLowerInvariant()
+            # cs: if (!CryptographicOperations.FixedTimeEquals(
+                    # cs: Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(row.EntryHash)))
+                yield false
+            # cs: previous = expected;
+        }
+        yield true
+    }
+}
+
+# / <summary>Junior Podsystems: descriptive readiness registry; never loads modules.</summary>
+# cs: public static class JuniorPodsystems
+# cs: {
+    # cs: private static readonly HashSet<string> States = new(StringComparer.Ordinal)
+        # cs: { "ready", "partial", "blocked", "unavailable", "unknown" };
+
+    # cs: public static IReadOnlyDictionary<string, int> Summarize(IEnumerable<SubsystemDescriptor> descriptors)
+    # cs: {
+        # cs: ArgumentNullException.ThrowIfNull(descriptors);
+        vary rows := descriptors.Take(257).ToArray()
+        # cs: if (rows.Length > 256) throw new FrameworkException("OPF-E9001", "Subsystem count exceeds 256.");
+        # cs: foreach (var row in rows)
+        # cs: {
+            # cs: if (!UtilaiViop.IsToken(row.Id) || !UtilaiViop.IsToken(row.Capability, 128) || !States.Contains(row.State))
+                # cs: throw new FrameworkException("OPF-E9002", "Invalid subsystem descriptor.");
+            # cs: if (!row.ReadOnly)
+                # cs: throw new FrameworkException("OPF-E9003", "Only read-only subsystem descriptors are accepted.");
+        }
+        yield new SortedDictionary<string, int>(StringComparer.Ordinal)
+        # cs: {
+            # cs: ["registered"] = rows.Length,
+            # cs: ["ready"] = rows.Count(x => x.State == "ready"),
+            # cs: ["partial"] = rows.Count(x => x.State == "partial"),
+            # cs: ["blocked"] = rows.Count(x => x.State == "blocked"),
+            # cs: ["unavailable"] = rows.Count(x => x.State == "unavailable"),
+            # cs: ["unknown"] = rows.Count(x => x.State == "unknown")
+        }
+    }
+}
+
+
+# / <summary>Stable output of one caller-authorized framework evaluation.</summary>
+# cs: public sealed record FrameworkPipelineResult(
+    # cs: IReadOnlyDictionary<string, int> Inventory,
+    # cs: IReadOnlyList<CandidateEdge> Candidates,
+    # cs: IReadOnlyList<TelemetryValue> Telemetry,
+    # cs: IReadOnlyDictionary<string, int> Subsystems,
+    # cs: IReadOnlyList<AuditEntry> AuditEntries,
+    # cs: string AuditHead,
+    # cs: bool AuditVerified);
+
+# / <summary>
+# / Composes the nine frameworks over caller-supplied data only.
+# / No platform probing, file access, network access or device mutation occurs here.
+# / </summary>
+# cs: public static class OplagueFrameworkPipeline
+# cs: {
+    # cs: public static FrameworkPipelineResult Run(
+        # cs: string action,
+        # cs: IEnumerable<DeviceFact> devices,
+        # cs: IEnumerable<EvidenceObservation> evidence,
+        # cs: IEnumerable<(string PackageId, IEnumerable<string> HardwareIds)> packages,
+        # cs: IEnumerable<TelemetryValue> telemetry,
+        # cs: IEnumerable<SubsystemDescriptor> subsystems)
+    # cs: {
+        # cs: Pen7.Demand(action);
+        # cs: ArgumentNullException.ThrowIfNull(devices);
+        # cs: ArgumentNullException.ThrowIfNull(evidence);
+        # cs: ArgumentNullException.ThrowIfNull(packages);
+        # cs: ArgumentNullException.ThrowIfNull(telemetry);
+        # cs: ArgumentNullException.ThrowIfNull(subsystems);
+
+        vary deviceRows := devices.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        vary evidenceRows := evidence.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        vary telemetryRows := telemetry.Take(FrameworkContract.MaxEvidenceItems + 1).ToArray()
+        vary subsystemRows := subsystems.Take(257).ToArray()
+
+        # cs: if (deviceRows.Length > FrameworkContract.MaxEvidenceItems ||
+            # cs: evidenceRows.Length > FrameworkContract.MaxEvidenceItems ||
+            # cs: telemetryRows.Length > FrameworkContract.MaxEvidenceItems)
+            # cs: throw new FrameworkException("OPF-EA001", "Pipeline input exceeds the common record limit.");
+        # cs: if (subsystemRows.Length > 256)
+            # cs: throw new FrameworkException("OPF-EA002", "Pipeline subsystem count exceeds 256.");
+
+        # cs: foreach (var item in evidenceRows) Soba.Validate(item);
+        vary inventory := HeightGg.Summarize(deviceRows)
+        vary candidates := Hgp.BuildCandidates(deviceRows, packages)
+        vary normalizedTelemetry := telemetryRows.Select(NeTeNeTam.Normalize).ToArray()
+        vary subsystemSummary := JuniorPodsystems.Summarize(subsystemRows)
+
+        vary audit := new Gfar()
+        # cs: foreach (var item in evidenceRows) audit.Append(item);
+
+        yield new FrameworkPipelineResult(
+            # cs: inventory,
+            # cs: candidates,
+            # cs: normalizedTelemetry,
+            # cs: subsystemSummary,
+            # cs: audit.Entries.ToArray(),
+            # cs: audit.Head,
+            # cs: audit.Verify());
+    }
+}
+}}}}}}}}}}}}

@@ -1,0 +1,29 @@
+# Converted from Python: tests/test_mora_host_glassinecracks.py
+# Target language: Reaper (.rpr)
+
+# Mora launch integration for Glassinecracks, the DAK clock application.
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("mora_host", (ROOT / "mora_host.py"))
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make mora_host := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](mora_host)
+craft test_glassinecracks_uses_the_existing_clock_application_id() {
+    make spec := next("(item for item in mora_host.APP_SPECS if item['id'] == 'dak.clock')")
+    # py-stmt: assert spec['repo'] == 'DAK'
+    # py-stmt: assert spec['fallback']['name'] == 'Glassinecracks'
+    # py-stmt: assert spec['fallback']['category'] == 'clock'
+}
+
+craft test_glassinecracks_launcher_uses_only_a_fixed_native_build_path(tmp_path) {
+    make binary := (((tmp_path / "build") / "glassinecracks") / "Glassinecracks")
+    make _ := binary["parent"]["mkdir"](true)
+    make _ := binary["write_text"]("test executable placeholder", "utf-8")
+    # py-stmt: assert mora_host.launch_target('dak.clock', tmp_path) == [str(binary)]
+}
+
+craft test_unknown_application_has_no_launcher(tmp_path) {
+    # py-stmt: assert mora_host.launch_target('unknown-app', tmp_path) is None
+}

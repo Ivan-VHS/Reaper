@@ -1,0 +1,17 @@
+import "domain_contract_v1.rpr" as dak
+
+make stages := [
+    ["firmware", [], 1000, "read-only"],
+    ["memory", ["firmware"], 2000, "bounded-init"],
+    ["scheduler", ["memory"], 3000, "bounded-init"]
+]
+assert(dak["boot_plan_valid"](stages), "valid boot order must be accepted")
+assert(not dak["boot_plan_valid"]([["scheduler", ["memory"], 1000, "bounded-init"]]), "missing boot dependency must be denied")
+assert(not dak["boot_stage_valid"](["memory", ["firmware", "firmware"], 2000, "bounded-init"]), "duplicate boot dependencies must be denied")
+
+make valid_map := [[4096, 4096, 4096, "rw"], [8192, 4096, 4096, "rx"]]
+make invalid_map := [[4096, 8192, 4096, "rw"], [8192, 4096, 4096, "rx"]]
+assert(dak["memory_map_valid"](valid_map), "adjacent aligned memory regions must be accepted")
+assert(not dak["memory_map_valid"](invalid_map), "overlapping memory regions must be denied")
+assert(not dak["memory_region_valid"]([4096, 4096, 4096, "rwx"]), "W+X memory must be denied")
+emit "DAK_REAPER_ECOSYSTEM_CONTRACT_V1:PASS"

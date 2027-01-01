@@ -1,0 +1,81 @@
+# Converted from Python: integrated/DAK/projects/klipot/klipot/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line entry point for Klipot.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from .core import aggregate_reports, center_status, load_external_report, scan_path
+craft _print(data, as_json) {
+    if as_json {
+        emit json["dumps"](data, false, 2, true)
+        yield nothing
+    }
+    if (isinstance(data, dict) and (data["get"]("schema") == "klipot.center-status.v1")) {
+        emit "Klipot — Security Center"
+        emit "State: " ++ text(data["overall_state"]) ++ " (provider coverage " ++ text(data["coverage"]["ready_components"]) ++ "/" ++ text(data["coverage"]["total_components"]) ++ ")"
+        emit ""
+        each item in data["components"] {
+            emit text(item["component"]) ++ ": " ++ text(item["status"]) ++ " — " ++ text(item["provider"])
+            each finding in item["get"]("findings", []) {
+                emit "  ! " ++ text(finding["get"]("message", "Review required"))
+            }
+        }
+        emit ""
+        emit data["notice"]
+        yield nothing
+    }
+    emit json["dumps"](data, false, 2)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("klipot", "Klipot local-first security center. Observation is read-only; no firewall rules or files are changed.")
+    make subparsers := parser["add_subparsers"]("command", true)
+    make status := subparsers["add_parser"]("status", "Inspect antivirus and firewall provider readiness")
+    make _ := status["add_argument"]("--json", "store_true", "Print machine-readable JSON")
+    make scan := subparsers["add_parser"]("scan", "Run an on-demand scan with an installed host provider")
+    make _ := scan["add_argument"]("path", Path, "File or directory to scan")
+    make _ := scan["add_argument"]("--timeout", int, 600, "Scan timeout in seconds (5..3600)")
+    make _ := scan["add_argument"]("--json", "store_true", "Print machine-readable JSON")
+    make ingest := subparsers["add_parser"]("ingest", "Import specialist JSON reports and aggregate their verdicts")
+    make _ := ingest["add_argument"]("reports", "+", Path)
+    make _ := ingest["add_argument"]("--json", "store_true", "Print machine-readable JSON")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "status") {
+        make _ := _print(center_status(), args["json"])
+        yield 0
+    }
+    if (args["command"] == "scan") {
+        make report := scan_path(args["path"], args["timeout"])
+        make _ := _print(report, args["json"])
+        if (report["verdict"] == "review") {
+            yield 1
+        }
+        if ((report["verdict"] == "unknown") or (report["status"] != "completed")) {
+            yield 2
+        }
+        yield 0
+    }
+    if (args["command"] == "ingest") {
+        make reports := "[load_external_report(path) for path in args.reports]"
+        make _ := _print(aggregate_reports(reports), args["json"])
+        yield 0
+    }
+    # py-except (OSError, ValueError, json.JSONDecodeError)
+    emit "klipot: " ++ text(exc)
+    yield 2
+    make _ := parser["error"]("unsupported command")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

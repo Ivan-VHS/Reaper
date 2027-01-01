@@ -1,0 +1,217 @@
+# Converted from Python: tests/test_reaper_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from DAK.desktop.reaper import ReaperIntegrationError, ReaperWorkbench
+# class ReaperWorkbenchTests(unittest.TestCase)
+craft ReaperWorkbenchTests__setUp(self) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    # py-assign: self.root = Path(temporary.name)
+    vary _tmp_assign := Path(temporary["name"])
+    make package := (self["root"] / "reaper")
+    make _ := package["mkdir"]()
+    make apps := (package / "apps")
+    make _ := apps["mkdir"]()
+    make _ := (apps / "__init__.py")["write_text"]("", "utf-8")
+    make _ := (apps / "manifest.json")["write_text"]("{\"schema\":\"reaper.application-suite.v1\",\"applications\":[]}", "utf-8")
+    make _ := (package / "apps_cli.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    make _ := (self["root"] / "pyproject.toml")["write_text"]("[project]\nname='reaper'\n", "utf-8")
+    make _ := (package / "__main__.py")["write_text"]("from .cli import main\n", "utf-8")
+    make _ := (package / "cli.py")["write_text"]("if arguments and arguments[0] == \"typecheck\":\n    pass\n", "utf-8")
+    make _ := (package / "jora.py")["write_text"]("def main(argv=None):\n    if argv and argv[0] in {\"audit\", \"repair\"}:\n        return 0\n", "utf-8")
+    make _ := (package / "jora_quality.py")["write_text"]("QUALITY_ENGINE = True\n", "utf-8")
+    make _ := (package / "desktop.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    make _ := (package / "typecheck.py")["write_text"]("def main():\n    pass\n", "utf-8")
+    make _ := (package / "native_compiler.py")["write_text"]("COMPILER = True\n", "utf-8")
+    make _ := (package / "multisyntax.py")["write_text"]("FRONTENDS = ('reaper', 'brainfuck')\n", "utf-8")
+    # py-assign: self.source = self.root / 'example.rpr'
+    change _tmp_assign := (self["root"] / "example.rpr")
+    make _ := self["source"]["write_text"]("emit 42\n", "utf-8")
+    # py-assign: self.workbench = ReaperWorkbench(self.root, python_executable='python-test')
+    change _tmp_assign := ReaperWorkbench(self["root"], "python-test")
+}
+
+craft ReaperWorkbenchTests__test_inspect_reports_available_native_capabilities(self) {
+    make result := self["workbench"]["inspect"]()
+    make _ := self["assertTrue"](result["available"])
+    make _ := self["assertEqual"](result["status"], "ready")
+    make _ := self["assertEqual"](result["repository"], str(self["root"]))
+    make _ := self["assertEqual"](result["capabilities"], ["reference_runtime", "cli", "native_studio", "static_typecheck", "native_aot_subset", "jora_app_factory", "jora_completeness_engine"])
+}
+
+craft ReaperWorkbenchTests__test_inspect_does_not_advertise_jora_completeness_without_quality_dispatch(self) {
+    make _ := ((self["root"] / "reaper") / "jora.py")["write_text"]("def main(argv=None):\n    return 0\n", "utf-8")
+    make _ := self["assertNotIn"]("jora_completeness_engine", self["workbench"]["inspect"]()["capabilities"])
+}
+
+craft ReaperWorkbenchTests__test_jora_audit_uses_bounded_non_shell_cli(self) {
+    make project := (self["root"] / "generated")
+    make _ := project["mkdir"]()
+    make completed := subprocess["CompletedProcess"]([], 0, "{\"schema\":\"reaper.jora.quality-report.v1\"}", "")
+    # py-with: patch('dakos.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["jora_audit"](project)
+    make _ := self["assertTrue"](result["ok"])
+    make command := run["call_args"]["args"][0]
+    make _ := self["assertEqual"](command[slice_range(2, 6)], ["reaper", "jora", "audit", "--project"])
+    make _ := self["assertEqual"](command[6], str(project["resolve"]()))
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["timeout"], 120)
+}
+
+craft ReaperWorkbenchTests__test_jora_repair_is_dry_run_unless_apply_is_explicit(self) {
+    make project := (self["root"] / "generated")
+    make _ := project["mkdir"]()
+    make completed := subprocess["CompletedProcess"]([], 0, "{\"schema\":\"reaper.jora.repair-result.v1\"}", "")
+    # py-with: patch('dakos.desktop.reaper.subprocess.run', return_value=completed)
+    make _ := self["workbench"]["jora_repair"](project)
+    make _ := self["assertNotIn"]("--apply", run["call_args"]["args"][0])
+    # py-with: patch('dakos.desktop.reaper.subprocess.run', return_value=completed)
+    make _ := self["workbench"]["jora_repair"](project, true)
+    make _ := self["assertIn"]("--apply", run["call_args"]["args"][0])
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft ReaperWorkbenchTests__test_jora_bridge_rejects_a_symbolic_link_project_path(self) {
+    make target := (self["root"] / "generated")
+    make _ := target["mkdir"]()
+    make link := (self["root"] / "generated-link")
+    # py-try
+    make _ := link["symlink_to"](target, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symbolic links are unavailable")
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'symbolic links')
+    make _ := self["workbench"]["jora_audit"](link)
+}
+
+craft ReaperWorkbenchTests__test_inspect_does_not_advertise_jora_without_generator_and_dispatch(self) {
+    make _ := ((self["root"] / "reaper") / "jora.py")["unlink"]()
+    make _ := ((self["root"] / "reaper") / "cli.py")["write_text"]("if arguments and arguments[0] == \"typecheck\":\n    pass\n", "utf-8")
+    make _ := self["assertNotIn"]("jora_app_factory", self["workbench"]["inspect"]()["capabilities"])
+}
+
+craft ReaperWorkbenchTests__test_check_invokes_reaper_cli_without_a_shell(self) {
+    make response := {"ok": true, "mode": "static-check", "diagnostics": []}
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"](response, false), "")
+    # py-with: patch('DAK.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["check"](self["source"])
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["result"], response)
+    make arguments := run["call_args"]["args"][0]
+    make _ := self["assertEqual"](arguments[slice_range(0, 4)], ["python-test", "-m", "reaper", "--check"])
+    make _ := self["assertIn"]("--json", arguments)
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["shell"], false)
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["cwd"], self["root"])
+}
+
+craft ReaperWorkbenchTests__test_typecheck_invokes_the_shared_reaper_checker(self) {
+    make response := {"ok": true, "diagnostics": [], "summary": {"errors": 0}}
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"](response, false), "")
+    # py-with: patch('DAK.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["typecheck"](self["source"])
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](run["call_args"]["args"][0][slice_range(2, 4)], ["reaper", "typecheck"])
+    make _ := self["assertIn"](str(self["source"]["resolve"]()), run["call_args"]["args"][0])
+}
+
+craft ReaperWorkbenchTests__test_syntax_registry_uses_the_local_reaper_checkout(self) {
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"]({"syntaxes": [{"name": "brainfuck"}]}), "")
+    # py-with: patch('DAK.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["syntax_registry"]()
+    make _ := self["assertEqual"](result["result"]["syntaxes"][0]["name"], "brainfuck")
+    make _ := self["assertEqual"](run["call_args"]["args"][0][slice_range(2, nothing)], ["reaper", "syntax", "--list", "--json"])
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft ReaperWorkbenchTests__test_syntax_check_accepts_python_subset_and_uses_validation_only(self) {
+    make source := (self["root"] / "sample.py")
+    make _ := source["write_text"]("print(42)\n", "utf-8")
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"]({"valid": true, "execution_performed": false}), "")
+    # py-with: patch('DAK.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["check_syntax"](source, "python")
+    make _ := self["assertTrue"](result["ok"])
+    make arguments := run["call_args"]["args"][0]
+    make _ := self["assertEqual"](arguments[slice_range(2, 7)], ["reaper", "syntax", "--check", "--json", "--syntax"])
+    make _ := self["assertIn"]("python", arguments)
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft ReaperWorkbenchTests__test_polyglot_run_preserves_steps_and_uses_the_shared_runtime(self) {
+    make source := (self["root"] / "demo.polyglot")
+    make _ := source["write_text"]("%% brainfuck\n+.", "utf-8")
+    make completed := subprocess["CompletedProcess"]([], 0, json["dumps"]({"block_count": 1, "steps": 2}), "")
+    # py-with: patch('DAK.desktop.reaper.subprocess.run', return_value=completed)
+    make result := self["workbench"]["run_syntax"](source, true, 500)
+    make _ := self["assertEqual"](result["result"]["block_count"], 1)
+    make _ := self["assertIn"]("--polyglot", run["call_args"]["args"][0])
+    make _ := self["assertIn"]("500", run["call_args"]["args"][0])
+}
+
+craft ReaperWorkbenchTests__test_syntax_source_extensions_are_validated_without_trusting_symlinks(self) {
+    make unsupported := (self["root"] / "sample.exe")
+    make _ := unsupported["write_text"]("not source", "utf-8")
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'supported syntax extension')
+    make _ := self["workbench"]["check_syntax"](unsupported)
+    make link := (self["root"] / "linked.py")
+    make _ := link["symlink_to"]((self["root"] / "sample.py"))
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'symbolic links')
+    make _ := self["workbench"]["run_syntax"](link)
+}
+
+craft ReaperWorkbenchTests__test_studio_launch_uses_a_separate_process(self) {
+    make fake_process := object()
+    # py-with: patch('DAK.desktop.reaper.subprocess.Popen', return_value=fake_process)
+    make result := self["workbench"]["open_studio"]()
+    make _ := self["assertIs"](result, fake_process)
+    make _ := self["assertEqual"](launch["call_args"]["args"][0], ["python-test", "-m", "reaper.desktop"])
+    make _ := self["assertFalse"](launch["call_args"]["kwargs"]["shell"])
+}
+
+craft ReaperWorkbenchTests__test_missing_repository_is_reported_without_launching(self) {
+    make workbench := ReaperWorkbench((self["root"] / "not-a-repository"))
+    make result := workbench["inspect"]()
+    make _ := self["assertFalse"](result["available"])
+    make _ := self["assertEqual"](result["status"], "not_found")
+    # py-with: self.assertRaises(ReaperIntegrationError)
+    make _ := workbench["open_studio"]()
+}
+
+craft ReaperWorkbenchTests__test_invalid_environment_override_does_not_fall_back_to_checkout(self) {
+    # py-with: patch.dict('os.environ', {'DAK_REAPER_ROOT': str(self.root / 'not-a-repository')})
+    make workbench := ReaperWorkbench()
+    make _ := self["assertFalse"](workbench["inspect"]()["available"])
+    make _ := self["assertEqual"](workbench["inspect"]()["status"], "not_found")
+}
+
+craft ReaperWorkbenchTests__test_typecheck_requires_a_checkout_with_the_checker(self) {
+    make _ := ((self["root"] / "reaper") / "typecheck.py")["unlink"]()
+    make result := self["workbench"]["inspect"]()
+    make _ := self["assertNotIn"]("static_typecheck", result["capabilities"])
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'predates')
+    make _ := self["workbench"]["typecheck"](self["source"])
+}
+
+craft ReaperWorkbenchTests__test_source_file_extension_and_file_kind_are_checked(self) {
+    make wrong := (self["root"] / "notes.txt")
+    make _ := wrong["write_text"]("not source", "utf-8")
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, '\\.rpr or \\.most')
+    make _ := self["workbench"]["check"](wrong)
+    # py-with: self.assertRaises(ReaperIntegrationError)
+    make _ := self["workbench"]["check"](self["root"])
+}
+
+craft ReaperWorkbenchTests__test_timeout_is_reported_as_an_integration_error(self) {
+    # py-with: patch('DAK.desktop.reaper.subprocess.run', side_effect=subprocess.TimeoutExpired(cmd=['python'], timeout=1))
+    # py-with: self.assertRaisesRegex(ReaperIntegrationError, 'time limit')
+    make _ := self["workbench"]["check"](self["source"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

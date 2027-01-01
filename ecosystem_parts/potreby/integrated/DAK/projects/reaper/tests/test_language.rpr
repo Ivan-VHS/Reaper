@@ -1,0 +1,238 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_language.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import ExecutionLimitError, Interpreter, LexError, ParseError, ReaperRuntimeError
+# py-import: from reaper.lexer import tokenize
+# py-import: from reaper.parser import parse
+# class LexerTests(unittest.TestCase)
+craft LexerTests__test_russian_keyword_aliases(self) {
+    make tokens := tokenize("пусть число := истина\nпеременная сумма := 0\nесли не ложь и число { вывести сумма }")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:15]]", ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "VARY", "IDENT", ":=", "NUMBER", "NEWLINE", "WHEN", "NOT", "FALSE", "AND", "IDENT"])
+}
+
+craft LexerTests__test_extended_russian_keywords_are_reserved_and_exact(self) {
+    make aliases := [["модуль", "module"], ["публичный", "pub"], ["процедура", "fn"], ["структура", "struct"], ["перечисление", "enum"], ["типаж", "trait"], ["реализация", "impl"], ["тип", "type"], ["константа", "const"], ["связать", "let"], ["изменяемый", "mut"], ["возврат", "return"], ["условие", "if"], ["альтернатива", "else"], ["выбор", "match"], ["область", "region"], ["сырой", "raw"], ["арена", "arena"], ["сигнал", "signal"], ["асинхронно", "async"], ["ожидать", "await"], ["тест", "test"], ["вычислить_при_сборке", "comptime"], ["требует", "requires"], ["гарантирует", "ensures"], ["небезопасно", "unsafe"], ["внешний", "extern"], ["где", "where"], ["уничтожить", "drop"], ["для_каждого", "for"], ["прервать", "break"], ["продолжить", "continue"], ["отложить", "defer"]]
+    make words := "[alias for alias, _canonical in aliases]"
+    make expected := "[canonical.upper() for _alias, canonical in aliases]"
+    make tokens := tokenize(" "["join"](words))
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", expected)
+    make _ := self["assertEqual"]("[token.value for token in tokens[:-1]]", words)
+    make unknown := tokenize("структуры модулем")
+    make _ := self["assertEqual"]("[token.kind for token in unknown]", ["IDENT", "IDENT", "EOF"])
+}
+
+craft LexerTests__test_reserved_native_vocabulary_has_no_false_runtime_claim(self) {
+    make tokens := tokenize("модуль структура асинхронно вычислить_при_сборке")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", ["MODULE", "STRUCT", "ASYNC", "COMPTIME"])
+}
+
+craft LexerTests__test_keywords_and_unicode_identifiers(self) {
+    make tokens := tokenize("make утка := true # comment\nemit утка")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:6]]", ["MAKE", "IDENT", ":=", "TRUE", "NEWLINE", "EMIT"])
+}
+
+craft LexerTests__test_string_escapes(self) {
+    make _ := self["assertEqual"](tokenize("emit \"a\\nb\"")[1]["value"], "a\nb")
+}
+
+craft LexerTests__test_unterminated_string_is_reported(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("emit \"unfinished")
+}
+
+# class ParserTests(unittest.TestCase)
+craft ParserTests__test_malformed_declaration_has_location(self) {
+    # py-with: self.assertRaisesRegex(ParseError, '<memory>:1:')
+    make _ := parse("make x = 2")
+}
+
+# class RuntimeTests(unittest.TestCase)
+craft RuntimeTests__capture(self, source, max_steps) {
+    make output := []
+    make _ := Interpreter(output["append"], max_steps)["run"](source)
+    yield output
+}
+
+craft RuntimeTests__test_russian_program_subset_executes(self) {
+    make source := "\n        функция удвоить(значение) {\n            вернуть значение * 2\n        }\n        пусть значение := 5\n        переменная итог := 0\n        для элемент в range(1, 4) {\n            изменить итог := итог + удвоить(элемент)\n        }\n        если итог == 12 {\n            вывести \"готово\"\n        } иначе {\n            вывести \"ошибка\"\n        }\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["готово"])
+}
+
+craft RuntimeTests__test_hello_and_string_join(self) {
+    make _ := self["assertEqual"](self["capture"]("make who := \"world\"\nemit \"hello \" ++ who"), ["hello world"])
+}
+
+craft RuntimeTests__test_function_and_lexical_scope(self) {
+    make source := "\n        make factor := 3\n        craft scale(value) {\n            yield value * factor\n        }\n        emit scale(7)\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["21"])
+}
+
+craft RuntimeTests__test_make_is_immutable(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'cannot be changed')
+    make _ := self["capture"]("make x := 1\nchange x := 2")
+}
+
+craft RuntimeTests__test_vary_can_change(self) {
+    make _ := self["assertEqual"](self["capture"]("vary x := 1\nchange x := x + 4\nemit x"), ["5"])
+}
+
+craft RuntimeTests__test_condition_and_otherwise(self) {
+    make source := "\n        make n := 4\n        when n > 5 {\n            emit \"large\"\n        } otherwise {\n            emit \"small\"\n        }\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["small"])
+}
+
+craft RuntimeTests__test_each_and_range(self) {
+    make source := "\n        vary total := 0\n        each n in range(1, 5) {\n            change total := total + n\n        }\n        emit total\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["10"])
+}
+
+craft RuntimeTests__test_while_loop(self) {
+    make source := "\n        vary n := 0\n        loop while n < 3 {\n            change n := n + 1\n        }\n        emit n\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["3"])
+}
+
+craft RuntimeTests__test_flow_map_keep_fold(self) {
+    make source := "\n        craft double(x) { yield x * 2 }\n        craft large(x) { yield x >= 6 }\n        craft add(a, b) { yield a + b }\n        emit [1, 2, 3, 4] :: map(double) :: keep(large) :: fold(0, add)\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["14"])
+}
+
+craft RuntimeTests__test_old_flow_operator_is_rejected(self) {
+    # py-with: self.assertRaises(LexError)
+    make _ := tokenize("emit [1, 2] |> size()")
+}
+
+craft RuntimeTests__test_pipeline_accepts_single_argument_call(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [1, 2, 3] :: size()"), ["3"])
+}
+
+craft RuntimeTests__test_indexing(self) {
+    make _ := self["assertEqual"](self["capture"]("make xs := [10, 20]\nemit xs[1]"), ["20"])
+}
+
+craft RuntimeTests__test_division_by_zero_has_location(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'division by zero')
+    make _ := self["capture"]("emit 4 / 0")
+}
+
+craft RuntimeTests__test_euclidean_division_for_all_sign_combinations(self) {
+    make _ := self["assertEqual"](self["capture"]("emit divmod_euclidean(-7, 3)\nemit divmod_euclidean(7, -3)\nemit divmod_euclidean(-7, -3)"), ["[-3, 2]", "[-2, 1]", "[3, 2]"])
+}
+
+craft RuntimeTests__test_division_helpers_and_exactness(self) {
+    make _ := self["assertEqual"](self["capture"]("emit quotient(-17, 5)\nemit remainder(-17, 5)\nemit is_divisible(42, 7)\nemit is_divisible(43, 7)"), ["-4", "3", "true", "false"])
+}
+
+craft RuntimeTests__test_division_helpers_reject_zero_and_non_integer_inputs(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'division by zero')
+    make _ := self["capture"]("emit remainder(5, 0)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'whole number')
+    make _ := self["capture"]("emit quotient(5.5, 2)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'whole number')
+    make _ := self["capture"]("emit quotient(true, 2)")
+}
+
+craft RuntimeTests__test_balanced_partition_and_existing_text_split(self) {
+    make _ := self["assertEqual"](self["capture"]("emit partition([1, 2, 3, 4, 5, 6, 7], 3)\nemit partition(\"abcdef\", 4)\nemit split(\"a,b\", \",\")"), ["[[1, 2, 3], [4, 5], [6, 7]]", "[ab, cd, e, f]", "[a, b]"])
+}
+
+craft RuntimeTests__test_equal_and_proportional_distribution(self) {
+    make _ := self["assertEqual"](self["capture"]("emit distribute(10, 3)\nemit distribute(-7, 3)\nemit proportional_split(10, [1, 2, 3])"), ["[4, 3, 3]", "[-2, -2, -3]", "[2, 3, 5]"])
+}
+
+craft RuntimeTests__test_distribution_limits_and_invalid_weights(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit partition([1, 2], 3)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'positive')
+    make _ := self["capture"]("emit distribute(10, 0)")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'positive')
+    make _ := self["capture"]("emit proportional_split(10, [0, 0])")
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'non-negative')
+    make _ := self["capture"]("emit proportional_split(10, [1, -1])")
+}
+
+craft RuntimeTests__test_zero_to_negative_power_is_a_language_error(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'numeric operation failed')
+    make _ := self["capture"]("emit 0 ** -1")
+}
+
+craft RuntimeTests__test_complex_power_result_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'real numbers')
+    make _ := self["capture"]("emit (-1) ** 0.5")
+}
+
+craft RuntimeTests__test_execution_budget_stops_infinite_loop(self) {
+    # py-with: self.assertRaises(ExecutionLimitError)
+    make _ := self["capture"]("loop while true {\n    emit 1\n}", 20)
+}
+
+craft RuntimeTests__test_strict_text_concatenation(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'joins text')
+    make _ := self["capture"]("emit \"count=\" ++ 5")
+}
+
+craft RuntimeTests__test_collection_limit_rejects_large_list_literal(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit [1, 2, 3]")
+}
+
+craft RuntimeTests__test_collection_limit_rejects_large_range_before_iteration(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("each n in range(0, 3) {\n    emit n\n}")
+}
+
+craft RuntimeTests__test_push_cannot_exceed_collection_limit(self) {
+    make interpreter := Interpreter("lambda _line: None", 2)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'collection item limit')
+    make _ := interpreter["run"]("emit [1, 2] :: push(3)")
+}
+
+craft RuntimeTests__test_text_concatenation_limit(self) {
+    make interpreter := Interpreter("lambda _line: None", 4)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'text length limit')
+    make _ := interpreter["run"]("emit \"abc\" ++ \"de\"")
+}
+
+craft RuntimeTests__test_resource_limits_must_be_positive(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'must be positive')
+    make _ := Interpreter(0)
+    # py-with: self.assertRaisesRegex(ValueError, 'must be positive')
+    make _ := Interpreter(0)
+}
+
+craft RuntimeTests__test_assert_builtin(self) {
+    make _ := self["assertEqual"](self["capture"]("assert(2 + 2 == 4)\nemit \"ok\""), ["ok"])
+}
+
+craft RuntimeTests__test_yield_outside_function_is_a_language_error(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'inside a craft')
+    make _ := self["capture"]("yield 1")
+}
+
+craft RuntimeTests__test_recursive_functions(self) {
+    make source := "\n        craft factorial(n) {\n            when n <= 1 {\n                yield 1\n            }\n            yield n * factorial(n - 1)\n        }\n        emit factorial(6)\n        "
+    make _ := self["assertEqual"](self["capture"](source), ["720"])
+}
+
+craft RuntimeTests__test_recursive_call_depth_is_bounded(self) {
+    make interpreter := Interpreter("lambda _line: None", 10000, 12)
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'call-depth limit')
+    make _ := interpreter["run"]("craft descend(n) { yield descend(n + 1) }\nemit descend(0)")
+}
+
+craft RuntimeTests__test_nested_list_equality_is_strict(self) {
+    make _ := self["assertEqual"](self["capture"]("emit [true] == [1]\nemit [1, 2] == [1, 2]"), ["false", "true"])
+}
+
+craft RuntimeTests__test_when_without_otherwise_can_be_followed_by_statement(self) {
+    make source := "when false {\n    emit \"wrong\"\n}\nemit \"right\""
+    make _ := self["assertEqual"](self["capture"](source), ["right"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

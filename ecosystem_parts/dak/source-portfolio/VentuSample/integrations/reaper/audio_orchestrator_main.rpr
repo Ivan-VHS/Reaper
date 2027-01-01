@@ -1,0 +1,10 @@
+# Reaper CLI entry point for VentuSample offline audio orchestration.
+import "audio_orchestrator.rpr" as audio
+
+make profile := [48000, 2, "s24le", 512, 35, 65]
+make job := ["offline-demo", 48000, 2, 30000, true, false]
+make plan := audio["render_pipeline_plan"](job, profile, true, true)
+emit "VENTUSAMPLE REAPER AUDIO ORCHESTRATOR"
+emit plan[0]
+emit "DSP owner: VentuSample native offline engine"
+emit "VENTUSAMPLE_REAPER_AUDIO_APP:REQUEST_ONLY"

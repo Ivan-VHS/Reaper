@@ -1,0 +1,85 @@
+# DAK / DAK ANTHEM delivery route policy v1.
+# This contract selects a verified delivery path. It does not flash devices.
+
+export craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 9 {
+        yield false
+    }
+    when kind(request[0]) != "text" or kind(request[1]) != "text" {
+        yield false
+    }
+    when request[0] != "desktop" and request[0] != "android" and
+         request[0] != "ios" and request[0] != "other" {
+        yield false
+    }
+    when request[1] != "x86_64" and request[1] != "aarch64" and
+         request[1] != "other" {
+        yield false
+    }
+    each index in [2, 3, 4, 5, 6, 7, 8] {
+        when kind(request[index]) != "boolean" {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Request:
+# [platform, architecture, artifact_available, digest_verified,
+#  signature_verified, exact_device_profile, recovery_qualified,
+#  bootloader_authorized, pwa_ready]
+export craft select_route(request) {
+    when not request_valid(request) {
+        yield "reject-invalid-request"
+    }
+
+    when request[0] == "desktop" and request[1] == "x86_64" {
+        when not request[2] {
+            yield "dak-desktop-artifact-unavailable"
+        }
+        when not request[3] or not request[4] {
+            yield "dak-desktop-download-only"
+        }
+        yield "dak-desktop-download-human-review"
+    }
+
+    when request[0] == "android" and request[1] == "aarch64" {
+        when request[2] and request[3] and request[4] and request[5] and
+             request[6] and request[7] {
+            yield "anthem-android-download-human-review"
+        }
+        when request[8] {
+            yield "anthem-pwa-only"
+        }
+        when not request[5] {
+            yield "anthem-device-profile-required"
+        }
+        when not request[6] {
+            yield "anthem-recovery-qualification-required"
+        }
+        when not request[7] {
+            yield "anthem-authorized-bootloader-required"
+        }
+        when not request[2] {
+            yield "anthem-native-bundle-unavailable"
+        }
+        yield "anthem-bundle-trust-required"
+    }
+
+    when request[0] == "ios" {
+        when request[8] {
+            yield "anthem-ios-pwa-only"
+        }
+        yield "anthem-ios-native-firmware-unsupported"
+    }
+
+    when request[8] {
+        yield "anthem-pwa-only"
+    }
+    yield "unsupported-device-profile"
+}
+
+export craft native_write_allowed(route) {
+    # Route selection never grants raw device-write authority.
+    yield false
+}

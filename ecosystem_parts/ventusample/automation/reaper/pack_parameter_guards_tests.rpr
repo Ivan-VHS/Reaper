@@ -1,0 +1,35 @@
+# VentuSample pack parameter validator regression fixtures.
+import "pack_parameter_guards.rpr" as guards
+
+make styles := ["Boom Bap", "East Coast", "Harlem Dip-Trap", "Modern Trap"]
+make targets := ["Full Loop", "Melody", "Drums", "Bass", "One-Shot Kit"]
+
+assert(guards["ventu_pack_integer_valid"](140, 40, 300), "valid BPM integer must pass")
+assert(guards["ventu_pack_integer_valid"](0, 0, 100), "inclusive minimum must pass")
+assert(guards["ventu_pack_integer_valid"](100, 0, 100), "inclusive maximum must pass")
+assert(not guards["ventu_pack_integer_valid"](301, 40, 300), "integer above the range must fail")
+assert(not guards["ventu_pack_integer_valid"](120.0, 40, 300), "integral float must not pass integer validation")
+assert(not guards["ventu_pack_integer_valid"](true, 0, 100), "boolean must not pass integer validation")
+assert(not guards["ventu_pack_integer_valid"](2, 10, 1), "reversed bounds must fail")
+
+assert(guards["ventu_pack_real_valid"](0.85, 0.0, 1.0), "finite normalized value must pass")
+assert(guards["ventu_pack_real_valid"](140, 40, 300), "integer values may be used in real-valued ranges")
+assert(not guards["ventu_pack_real_valid"](1.1, 0.0, 1.0), "real value above the range must fail")
+assert(not guards["ventu_pack_real_valid"](true, 0.0, 1.0), "boolean must not pass real validation")
+assert(not guards["ventu_pack_real_valid"](0.5, 2.0, 1.0), "reversed real bounds must fail")
+
+assert(guards["ventu_pack_choice_valid"]("East Coast", styles), "known style must pass")
+assert(guards["ventu_pack_choice_valid"]("Full Loop", targets), "known target must pass")
+assert(not guards["ventu_pack_choice_valid"]("Unknown Style", styles), "unknown style must fail")
+
+assert(guards["ventu_pack_filename_valid"]("loop.wav"), "simple asset filename must pass")
+assert(guards["ventu_pack_filename_valid"]("kick_01.wav"), "safe filename punctuation must pass")
+assert(not guards["ventu_pack_filename_valid"](""), "empty filename must fail")
+assert(not guards["ventu_pack_filename_valid("."), "dot filename must fail")
+assert(not guards["ventu_pack_filename_valid"](".."), "parent filename must fail")
+assert(not guards["ventu_pack_filename_valid"]("../loop.wav"), "relative path traversal must fail")
+assert(not guards["ventu_pack_filename_valid"]("folder\\loop.wav"), "Windows path separator must fail")
+assert(not guards["ventu_pack_filename_valid"]("folder/loop.wav"), "POSIX path separator must fail")
+assert(not guards["ventu_pack_filename_valid"]("bad\nname.wav"), "line break must fail")
+
+emit "VENTUSAMPLE_PACK_PARAMETER_GUARDS_V1:PASS"

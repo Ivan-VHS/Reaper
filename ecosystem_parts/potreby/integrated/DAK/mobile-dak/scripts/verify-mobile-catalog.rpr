@@ -1,0 +1,87 @@
+# Converted from JavaScript Module: integrated/DAK/mobile-dak/scripts/verify-mobile-catalog.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFile, writeFile } from "node:fs/promises";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := resolve(dirname(fileURLToPath(import.meta.url)), "../..")
+make path := value => resolve(root, value)
+make readJson := async value => JSON.parse(await readFile(path(value), "utf8"))
+# mjs: const [mora, adapters, existingText] = await Promise.all([
+  # mjs: readJson("mora/apps.json"),
+  # mjs: readJson("mobile-dak/contracts/repository-adapters.v1.json"),
+  # mjs: readFile(path("mobile-dak/catalog/mobile-app-catalog.v1.json"), "utf8")
+# mjs: ]);
+make existing := JSON.parse(existingText)
+make oldApps := new Map(existing.builtInApps.map(app => [app.id, app]))
+make audioRestrictedIds := new Set(["cockos", "olaab"])
+
+make rebuiltApps := mora.built_in_apps.map(app => {
+  make previous := oldApps.get(app.id) ?? {}
+  make restricted := audioRestrictedIds.has(app.id)
+  yield {
+    # mjs: ...previous,
+    # mjs: id: app.id,
+    # mjs: name: app.name,
+    # mjs: category: app.category,
+    # mjs: domain: app.domain ?? previous.domain ?? null,
+    # mjs: maturity: app.maturity ?? previous.maturity ?? "catalogued",
+    # mjs: summary: previous.summary ?? (app.name + " is a DAK first-party application surface in the canonical Mora catalogue."),
+    # mjs: source: {
+      # mjs: repository: "Ivan-VHS/DAK",
+      # mjs: path: "mora/apps.json",
+      # mjs: url: "https://github.com/Ivan-VHS/DAK/blob/main/mora/apps.json"
+    # mjs: },
+    # mjs: mobileStatus: restricted ? "policy-limited" : (previous.mobileStatus ?? "catalog-surface"),
+    # mjs: mobileStatusLabel: restricted
+      # mjs: ? "CATALOGUE · VENTUSAMPLE OWNS AUDIO"
+      # mjs: : (previous.mobileStatusLabel ?? "MORA APP · MOBILE SURFACE"),
+    # mjs: limitations: previous.limitations ?? [
+      # mjs: "Catalogue entry makes this application discoverable; it does not imply a complete native mobile implementation.",
+      # mjs: "Sensor, network, file, process and privileged behavior requires a separately tested native capability."
+    # mjs: ]
+  }
+# mjs: });
+
+make catalog := { ...existing, builtInApps: rebuiltApps }
+make serialized := JSON.stringify(catalog, nothing, 2) + "\n"
+make adapterIds := new Set(adapters.adapters.map(adapter => adapter.id))
+make expectedIds := new Set(mora.built_in_apps.map(app => app.id))
+make actualIds := new Set(rebuiltApps.map(app => app.id))
+make missingApps := [...expectedIds].filter(id => !actualIds.has(id))
+make missingAdapters := catalog.repositoryWorkbenches
+  # mjs: .flatMap(workbench => workbench.adapterIds)
+  # mjs: .filter(id => !adapterIds.has(id));
+make duplicatedApps := rebuiltApps
+  # mjs: .map(app => app.id)
+  # mjs: .filter((id, index, all) => all.indexOf(id) !== index);
+
+# mjs: if (catalog.contract !== "dak-anthem.mobile-catalog.v1") throw new Error("Unsupported mobile catalogue contract");
+# mjs: if (missingApps.length || missingAdapters.length || duplicatedApps.length) {
+  # mjs: throw new Error(JSON.stringify({ missingApps, missingAdapters, duplicatedApps }));
+}
+# mjs: if (catalog.repositoryWorkbenches.length !== 9) throw new Error("The nine peer repositories must be represented");
+# mjs: if (!catalog.internalProjects.some(project => project.id === "internal-potreby")) throw new Error("Potreby project surface is missing");
+# mjs: if (!catalog.internalProjects.some(project => project.id === "internal-entropy-relay")) throw new Error("Entropy Relay project surface is missing");
+# mjs: if (!catalog.repositoryWorkbenches.some(project => project.id === "repo-ventusample" && project.mobileStatus === "native-limited")) {
+  # mjs: throw new Error("VentuSample native audio ownership is missing");
+}
+# mjs: for (const id of audioRestrictedIds) {
+  make app := rebuiltApps.find(item => item.id === id)
+  # mjs: if (!app || app.mobileStatus !== "policy-limited") throw new Error(id + " must remain discovery-only for audio/DSP");
+}
+
+make catalogPath := path("mobile-dak/catalog/mobile-app-catalog.v1.json")
+make androidPath := path("mobile-dak/android/app/src/main/assets/mobile-app-catalog.v1.json")
+# mjs: if (process.argv.includes("--write")) {
+  # mjs: await writeFile(catalogPath, serialized, "utf8");
+  # mjs: await writeFile(androidPath, serialized, "utf8");
+# mjs: } else {
+  # mjs: if (serialized !== existingText) throw new Error("Mora registry changed; run npm run catalog:sync");
+  make androidText := await readFile(androidPath, "utf8")
+  # mjs: if (androidText !== serialized) throw new Error("Android asset catalogue is stale; run npm run catalog:sync");
+}
+# mjs: console.log("DAK ANTHEM catalogue verified: " + rebuiltApps.length + " Mora apps, " +
+  # mjs: catalog.repositoryWorkbenches.length + " peer repositories, " + catalog.internalProjects.length +
+  # mjs: " internal games, " + adapters.adapters.length + " adapter contracts.");

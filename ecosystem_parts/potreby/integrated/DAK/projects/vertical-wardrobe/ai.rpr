@@ -1,0 +1,325 @@
+# Converted from JavaScript: integrated/DAK/projects/vertical-wardrobe/ai.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: 'use strict';
+
+  make _ := (selector) => document.querySelector(selector)
+  make MAX_PERSON_BYTES := 20 * 1024 * 1024
+  make MAX_GARMENT_BYTES := 12 * 1024 * 1024
+  make IMAGE_TYPES := new Set(['image/jpeg', 'image/png', 'image/webp'])
+  make DEFAULT_API := 'http://127.0.0.1:8765'
+
+  vary personFile := nothing
+  vary garmentFile := nothing
+  vary garmentSource := 'photograph'
+  vary generatedBlob := nothing
+  vary personPreviewUrl := nothing
+  vary garmentPreviewUrl := nothing
+  vary resultPreviewUrl := nothing
+
+  make elements := {
+    # js: api: $('#aiApiBase'),
+    # js: health: $('#aiCheck'),
+    # js: healthState: $('#aiModelStatus'),
+    # js: person: $('#aiPersonPhoto'),
+    # js: garment: $('#aiGarmentPhoto'),
+    # js: personPreview: $('#aiPersonPreview'),
+    # js: garmentPreview: $('#aiGarmentPreview'),
+    # js: category: $('#aiCategory'),
+    # js: garmentType: $('#aiGarmentType'),
+    # js: steps: $('#aiSteps'),
+    # js: consent: $('#aiConsent'),
+    # js: adult: $('#aiAdultConfirm'),
+    # js: rights: $('#aiRightsConfirmed'),
+    # js: analyze: $('#aiAnalyze'),
+    # js: tryOn: $('#aiTryOn'),
+    # js: status: $('#aiStatus'),
+    # js: segmentation: $('#aiSegmentation'),
+    # js: pose: $('#aiPose'),
+    # js: analysisPanel: $('#aiAnalysisResults'),
+    # js: resultPanel: $('#aiTryOnResult'),
+    # js: result: $('#aiResultImage'),
+    # js: download: $('#aiDownload'),
+    # js: useResult: $('#aiUseResult'),
+    # js: useSelectedGarment: $('#aiUseSelectedGarment'),
+    # js: busy: $('#aiBusy')
+  }
+
+  craft setStatus(message, kind) {
+    # js: elements.status.textContent = message;
+    # js: elements.status.dataset.state = kind;
+  }
+
+  craft setHealth(message, kind) {
+    # js: elements.healthState.textContent = message;
+    # js: elements.healthState.dataset.state = kind;
+  }
+
+  craft apiBase() {
+    make raw := (elements.api.value || DEFAULT_API).trim()
+    # js: let url;
+    # js: try {
+      # js: url = new URL(raw);
+    # js: } catch {
+      # js: throw new Error('Некорректный адрес локального Moi AI сервиса.');
+    }
+    # js: if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname) ||
+        # js: url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+      # js: throw new Error('Разрешён только HTTP loopback адрес 127.0.0.1 или localhost.');
+    }
+    yield url.origin
+  }
+
+  craft revoke(url) {
+    # js: if (url) URL.revokeObjectURL(url);
+  }
+
+  craft bindImage(input, isPerson) {
+    # js: input.addEventListener('change', () => {
+      make file := input.files && input.files[0]
+      # js: if (!file) return;
+      make maxBytes := isPerson ? MAX_PERSON_BYTES : MAX_GARMENT_BYTES
+      # js: if (!IMAGE_TYPES.has(file.type)) {
+        # js: setStatus('Поддерживаются только JPEG, PNG и WebP.', 'error');
+        # js: input.value = '';
+        yield nothing
+      }
+      # js: if (file.size === 0 || file.size > maxBytes) {
+        # js: setStatus(isPerson ? 'Фото должно быть не больше 20 МБ.' : 'Фото одежды должно быть не больше 12 МБ.', 'error');
+        # js: input.value = '';
+        yield nothing
+      }
+
+      make nextUrl := URL.createObjectURL(file)
+      make preview := isPerson ? elements.personPreview : elements.garmentPreview
+      make previousUrl := isPerson ? personPreviewUrl : garmentPreviewUrl
+      # js: revoke(previousUrl);
+      # js: preview.src = nextUrl;
+      # js: preview.hidden = false;
+      # js: if (isPerson) {
+        # js: personFile = file;
+        # js: personPreviewUrl = nextUrl;
+      # js: } else {
+        # js: garmentFile = file;
+        # js: garmentSource = 'photograph';
+        # js: garmentPreviewUrl = nextUrl;
+      }
+      # js: setStatus(isPerson ? 'Фото человека подготовлено локально.' : 'Фото одежды подготовлено локально.');
+    # js: });
+  }
+
+  craft fileToBase64(file) {
+    make bytes := new Uint8Array(await file.arrayBuffer())
+    vary binary := ''
+    make chunkSize := 0x8000
+    # js: for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      # js: binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    }
+    yield btoa(binary)
+  }
+
+  craft consentPayload() {
+    yield {
+      # js: local_consent: elements.consent.checked,
+      # js: adult_subject: elements.adult.checked,
+      # js: photo_rights_confirmed: elements.rights.checked
+    }
+  }
+
+  craft validateUserInput(requireGarment) {
+    # js: if (!personFile) throw new Error('Сначала загрузи фото человека.');
+    # js: if (requireGarment && !garmentFile) throw new Error('Сначала загрузи фото одежды.');
+    # js: if (!elements.consent.checked || !elements.adult.checked || !elements.rights.checked) {
+      # js: throw new Error('Подтверди локальную обработку, совершеннолетие человека и право использовать фото.');
+    }
+  }
+
+  craft postLocal(path, payload) {
+    make response := await fetch(apiBase() + path, {
+      # js: method: 'POST',
+      # js: mode: 'cors',
+      # js: credentials: 'omit',
+      # js: cache: 'no-store',
+      # js: headers: {
+        # js: 'Content-Type': 'application/json',
+        # js: 'X-Moi-Consent': 'true'
+      # js: },
+      # js: body: JSON.stringify(payload)
+    # js: });
+    # js: let data;
+    # js: try {
+      # js: data = await response.json();
+    # js: } catch {
+      # js: throw new Error('Локальный AI-сервис вернул некорректный ответ.');
+    }
+    # js: if (!response.ok) throw new Error(data.message || 'Ошибка локального AI: HTTP ' + response.status);
+    yield data
+  }
+
+  craft checkHealth() {
+    # js: elements.health.disabled = true;
+    # js: setHealth('Проверяем локальный runtime…', 'pending');
+    # js: try {
+      make response := await fetch(apiBase() + '/v1/health', {
+        # js: method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store'
+      # js: });
+      make data := await response.json()
+      # js: if (!response.ok) throw new Error(data.message || 'HTTP ' + response.status);
+      # js: if (!data.research_evaluation_allowed) {
+        # js: setHealth('AI заблокирован: текущий parser разрешён только для non-commercial research/evaluation', 'warning');
+      # js: } else if (!data.package_available) {
+        # js: setHealth('Локальный runtime не установлен', 'warning');
+      # js: } else if (!data.weights_available || !data.parser_cache_available) {
+        # js: setHealth('Не все веса модели загружены в локальный cache', 'warning');
+      # js: } else if (data.ready) {
+        # js: setHealth('Модель загружена · ' + (data.device || 'локальное устройство'), 'success');
+      # js: } else if (data.can_infer && data.runtime_state === 'ready_to_load') {
+        # js: setHealth('Модель и веса найдены; загрузка начнётся при первом запросе', 'warning');
+      # js: } else {
+        # js: setHealth('Локальный AI runtime пока не готов', 'warning');
+      }
+      # js: setStatus('Фото обрабатываются только локальным сервисом 127.0.0.1.');
+    # js: } catch (error) {
+      # js: setHealth('Локальный AI-сервис недоступен', 'error');
+      # js: setStatus(error.message + ' Запусти локальный runtime по инструкции ниже.', 'error');
+    # js: } finally {
+      # js: elements.health.disabled = false;
+    }
+  }
+
+  craft runAnalysis() {
+    # js: try {
+      # js: validateUserInput(false);
+      # js: elements.analyze.disabled = true;
+      # js: elements.tryOn.disabled = true;
+      # js: elements.busy.hidden = false;
+      # js: setStatus('Распознаём силуэт, области тела и опорные точки позы…', 'pending');
+      make payload := {
+        # js: ...consentPayload(),
+        # js: person_image: await fileToBase64(personFile),
+        # js: person_mime: personFile.type
+      }
+      make data := await postLocal('/v1/analyze', payload)
+      # js: elements.segmentation.src = 'data:image/png;base64,' + data.segmentation_preview;
+      # js: elements.pose.src = 'data:image/png;base64,' + data.pose_preview;
+      # js: elements.analysisPanel.hidden = false;
+      # js: setStatus('Сегментация тела и оценка позы выполнены локально.', 'success');
+    # js: } catch (error) {
+      # js: setStatus(error.message, 'error');
+    # js: } finally {
+      # js: elements.analyze.disabled = false;
+      # js: elements.tryOn.disabled = false;
+      # js: elements.busy.hidden = true;
+    }
+  }
+
+  craft runTryOn() {
+    # js: try {
+      # js: validateUserInput(true);
+      # js: elements.analyze.disabled = true;
+      # js: elements.tryOn.disabled = true;
+      # js: elements.busy.hidden = false;
+      # js: setStatus('AI подгоняет выбранную вещь по позе и контуру фигуры…', 'pending');
+      make payload := {
+        # js: ...consentPayload(),
+        # js: person_image: await fileToBase64(personFile),
+        # js: person_mime: personFile.type,
+        # js: garment_image: await fileToBase64(garmentFile),
+        # js: garment_mime: garmentFile.type,
+        # js: category: elements.category.value,
+        # js: garment_photo_type: elements.garmentType.value,
+        # js: num_timesteps: Number(elements.steps.value),
+        # js: seed: 42,
+        # js: garment_source: garmentSource
+      }
+      make data := await postLocal('/v1/try-on', payload)
+      make binary := atob(data.image)
+      make bytes := new Uint8Array(binary.length)
+      # js: for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      # js: generatedBlob = new Blob([bytes], { type: data.mime_type || 'image/png' });
+      # js: revoke(resultPreviewUrl);
+      # js: resultPreviewUrl = URL.createObjectURL(generatedBlob);
+      # js: elements.result.src = resultPreviewUrl;
+      # js: elements.resultPanel.hidden = false;
+      # js: setStatus('AI-примерка готова. Результат создан локально и пока существует только в этой вкладке.', 'success');
+    # js: } catch (error) {
+      # js: setStatus(error.message, 'error');
+    # js: } finally {
+      # js: elements.analyze.disabled = false;
+      # js: elements.tryOn.disabled = false;
+      # js: elements.busy.hidden = true;
+    }
+  }
+
+  craft useSelectedGarment() {
+    make studio := window.VerticalWardrobeStudio
+    make selected := studio && typeof studio.getSelectedGarmentReference === 'function'
+      # js: ? studio.getSelectedGarmentReference()
+      # js: : null;
+    # js: if (!selected) {
+      # js: setStatus('Сначала выбери в ручной примерочной одну из десяти встроенных моделей одежды. Пользовательские слои пока нужно передавать отдельным фото.', 'error');
+      yield nothing
+    }
+
+    # js: elements.useSelectedGarment.disabled = true;
+    # js: try {
+      make blob := await studio.renderGarmentReference(selected.id)
+      make file := new File([blob], 'moi-' + selected.id + '-catalog-reference.png', { type: 'image/png' })
+      make nextUrl := URL.createObjectURL(file)
+      # js: revoke(garmentPreviewUrl);
+      # js: garmentPreviewUrl = nextUrl;
+      # js: garmentFile = file;
+      # js: garmentSource = 'catalog_svg_reference';
+      # js: elements.garment.value = '';
+      # js: elements.garmentPreview.src = nextUrl;
+      # js: elements.garmentPreview.hidden = false;
+      # js: elements.category.value = selected.category;
+      # js: elements.garmentType.value = 'flat-lay';
+      # js: setStatus('Эскиз «' + selected.name + '» подключён как визуальный референс. Это SVG-модель каталога, не фото ткани или изделия; AI-результат остаётся иллюстративным.', 'warning');
+    # js: } catch (error) {
+      # js: setStatus(error.message || 'Не удалось подготовить эскиз каталога.', 'error');
+    # js: } finally {
+      # js: elements.useSelectedGarment.disabled = false;
+    }
+  }
+
+  craft downloadResult() {
+    # js: if (!generatedBlob) return;
+    make url := URL.createObjectURL(generatedBlob)
+    make anchor := document.createElement('a')
+    # js: anchor.href = url;
+    # js: anchor.download = 'moi-ai-try-on-' + new Date().toISOString().replace(/[:.]/gu, '-') + '.png';
+    # js: document.body.appendChild(anchor);
+    # js: anchor.click();
+    # js: anchor.remove();
+    # js: window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  craft useResultAsBase() {
+    # js: if (!generatedBlob) return;
+    # js: personFile = new File([generatedBlob], 'moi-generated-base.png', { type: 'image/png' });
+    # js: revoke(personPreviewUrl);
+    # js: personPreviewUrl = URL.createObjectURL(personFile);
+    # js: elements.personPreview.src = personPreviewUrl;
+    # js: elements.personPreview.hidden = false;
+    # js: setStatus('Результат выбран как новая основа. Следующая AI-примерка может накапливать генеративные артефакты.', 'warning');
+  }
+
+  # js: if (!elements.api) return;
+  # js: elements.api.value = DEFAULT_API;
+  # js: bindImage(elements.person, true);
+  # js: bindImage(elements.garment, false);
+  # js: elements.health.addEventListener('click', checkHealth);
+  # js: elements.analyze.addEventListener('click', runAnalysis);
+  # js: elements.tryOn.addEventListener('click', runTryOn);
+  # js: elements.download.addEventListener('click', downloadResult);
+  # js: elements.useResult.addEventListener('click', useResultAsBase);
+  # js: elements.useSelectedGarment.addEventListener('click', useSelectedGarment);
+  # js: window.addEventListener('pagehide', () => {
+    # js: revoke(personPreviewUrl);
+    # js: revoke(garmentPreviewUrl);
+    # js: revoke(resultPreviewUrl);
+  # js: }, { once: true });
+  # js: setHealth('AI runtime не проверен', 'neutral');
+# js: })();

@@ -1,0 +1,336 @@
+# Converted from Python: integrated/Reaper/reaper/reaper2_ui.py
+# Target language: Reaper (.rpr)
+
+# Reaper2 desktop catalog and installer UI.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import queue
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from tkinter import messagebox, ttk
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+# py-import: from .reaper2 import Reaper2Error, Reaper2Installer
+make PALETTE := {"background": "#0B0D10", "sidebar": "#111419", "surface": "#171B21", "card": "#1C2128", "card_hover": "#232A33", "text": "#F6F7F9", "muted": "#A5ADB8", "line": "#303741", "accent": "#F3D34A", "accent_text": "#171717", "good": "#8ED6A5", "warning": "#E7B66A"}
+# class Reaper2Launcher(tk.Tk)
+craft Reaper2Launcher____init__(self, root) {
+    make _ := super()["__init__"]()
+    # py-assign: self.installer = Reaper2Installer(root)
+    vary _tmp_assign := Reaper2Installer(root)
+    make _ := self["title"]("Reaper2")
+    make _ := self["geometry"]("1180x780")
+    make _ := self["minsize"](900, 620)
+    make _ := self["configure"](PALETTE["background"])
+    # py-assign: self._page = 'catalog'
+    change _tmp_assign := "catalog"
+    # py-assign: self._query = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self._category = tk.StringVar(value='Все категории')
+    change _tmp_assign := tk["StringVar"]("Все категории")
+    # py-ann: self._selected: dict[str, tk.BooleanVar] = {}
+    # py-assign: self._busy = False
+    change _tmp_assign := false
+    # py-ann: self._jobs: queue.Queue[tuple[str, Any]] = queue.Queue()
+    # py-ann: self._package_rows: list[dict[str, Any]] = []
+    # py-ann: self._action_buttons: list[tk.Button] = []
+    make _ := self["_configure_styles"]()
+    make _ := self["_build_shell"]()
+    make _ := self["_refresh"]()
+    make _ := self["after"](120, self["_drain_jobs"])
+}
+
+craft Reaper2Launcher___configure_styles(self) {
+    make style := ttk["Style"](self)
+    # py-try
+    make _ := style["theme_use"]("clam")
+    # py-except tk.TclError
+    # pass
+    make _ := style["configure"]("Reaper2.TCombobox", PALETTE["surface"], PALETTE["surface"], PALETTE["text"], PALETTE["accent"], PALETTE["line"], PALETTE["line"], PALETTE["line"])
+    make _ := style["map"]("Reaper2.TCombobox", [["readonly", PALETTE["surface"]]], [["readonly", PALETTE["text"]]])
+    make _ := style["configure"]("Reaper2.Vertical.TScrollbar", PALETTE["surface"], PALETTE["background"], PALETTE["background"], PALETTE["muted"])
+}
+
+craft Reaper2Launcher___build_shell(self) {
+    make shell := tk["Frame"](self, PALETTE["background"])
+    make _ := shell["pack"]("both", true)
+    make sidebar := tk["Frame"](shell, 224, PALETTE["sidebar"])
+    make _ := sidebar["pack"]("left", "y")
+    make _ := sidebar["pack_propagate"](false)
+    make brand := tk["Frame"](sidebar, PALETTE["sidebar"], 22, 25)
+    make _ := brand["pack"]("x")
+    make _ := tk["Label"](brand, "Reaper2", PALETTE["sidebar"], PALETTE["text"], ["Segoe UI", 22, "bold"])["pack"]("w")
+    make _ := tk["Label"](brand, "ECOSYSTEM CLIENT", PALETTE["sidebar"], PALETTE["accent"], ["Segoe UI", 8, "bold"])["pack"]("w", [3, 0])
+    make _ := tk["Frame"](sidebar, PALETTE["accent"], 2)["pack"]("x", 22, [0, 20])
+    make _ := self["_nav_button"](sidebar, "Каталог", "catalog")
+    make _ := self["_nav_button"](sidebar, "Установлено", "installed")
+    make _ := tk["Frame"](sidebar, PALETTE["sidebar"])["pack"]("both", true)
+    make _ := tk["Label"](sidebar, "REAPER ECOSYSTEM", PALETTE["sidebar"], PALETTE["muted"], ["Segoe UI", 8, "bold"])["pack"]("w", 22, [14, 5])
+    make _ := tk["Button"](sidebar, "Открыть Reaper Studio", self["_launch_studio"], PALETTE["accent"], PALETTE["accent_text"], "#FFE47A", PALETTE["accent_text"], "flat", 0, "hand2", 12, 10, ["Segoe UI", 9, "bold"])["pack"]("x", 18, [0, 18])
+    make main := tk["Frame"](shell, PALETTE["background"])
+    make _ := main["pack"]("left", "both", true)
+    make top := tk["Frame"](main, PALETTE["background"], 28, 24)
+    make _ := top["pack"]("x")
+    make title_area := tk["Frame"](top, PALETTE["background"])
+    make _ := title_area["pack"]("left", "x", true)
+    # py-assign: self.page_title = tk.Label(title_area, text='Каталог программ', background=PALETTE['background'], foreground=PALETTE['text'], font=('Segoe UI', 21, 'bold'))
+    vary _tmp_assign := tk["Label"](title_area, "Каталог программ", PALETTE["background"], PALETTE["text"], ["Segoe UI", 21, "bold"])
+    make _ := self["page_title"]["pack"]("w")
+    # py-assign: self.page_subtitle = tk.Label(title_area, text='Выбирайте компоненты экосистемы и собирайте собственную установку.', background=PALETTE['background'], foreground=PALETTE['muted'], font=('Segoe UI', 9))
+    change _tmp_assign := tk["Label"](title_area, "Выбирайте компоненты экосистемы и собирайте собственную установку.", PALETTE["background"], PALETTE["muted"], ["Segoe UI", 9])
+    make _ := self["page_subtitle"]["pack"]("w", [5, 0])
+    # py-assign: self.search = tk.Entry(top, textvariable=self._query, width=24, relief='flat', background=PALETTE['surface'], foreground=PALETTE['text'], insertbackground=PALETTE['accent'], highlightthickness=1, highlightbackground=PALETTE['line'], highlightcolor=PALETTE['accent'], font=('Segoe UI', 9))
+    change _tmp_assign := tk["Entry"](top, self["_query"], 24, "flat", PALETTE["surface"], PALETTE["text"], PALETTE["accent"], 1, PALETTE["line"], PALETTE["accent"], ["Segoe UI", 9])
+    make _ := self["search"]["pack"]("right", [12, 0], 8, 7)
+    make _ := self["_query"]["trace_add"]("write", "lambda *_: self._render_cards()")
+    # py-assign: self.category_box = ttk.Combobox(top, textvariable=self._category, state='readonly', width=21, style='Reaper2.TCombobox', values=('Все категории',))
+    change _tmp_assign := ttk["Combobox"](top, self["_category"], "readonly", 21, "Reaper2.TCombobox", ["Все категории"])
+    make _ := self["category_box"]["pack"]("right", 4)
+    make _ := self["category_box"]["bind"]("<<ComboboxSelected>>", "lambda _event: self._render_cards()")
+    make _ := tk["Frame"](main, PALETTE["line"], 1)["pack"]("x", 28)
+    # py-assign: self.cards_host = tk.Frame(main, background=PALETTE['background'])
+    change _tmp_assign := tk["Frame"](main, PALETTE["background"])
+    make _ := self["cards_host"]["pack"]("both", true, 24, [16, 10])
+    make footer := tk["Frame"](main, PALETTE["sidebar"], 24, 13)
+    make _ := footer["pack"]("x", "bottom")
+    # py-assign: self.status_text = tk.StringVar(value='Reaper2 готов')
+    change _tmp_assign := tk["StringVar"]("Reaper2 готов")
+    make _ := tk["Label"](footer, self["status_text"], PALETTE["sidebar"], PALETTE["muted"], ["Segoe UI", 9])["pack"]("left")
+    # py-assign: self.install_button = tk.Button(footer, text='УСТАНОВИТЬ ВЫБРАННОЕ', command=self._install_selected, background=PALETTE['accent'], foreground=PALETTE['accent_text'], activebackground='#FFE47A', activeforeground=PALETTE['accent_text'], relief='flat', bd=0, cursor='hand2', padx=18, pady=10, font=('Segoe UI', 9, 'bold'))
+    change _tmp_assign := tk["Button"](footer, "УСТАНОВИТЬ ВЫБРАННОЕ", self["_install_selected"], PALETTE["accent"], PALETTE["accent_text"], "#FFE47A", PALETTE["accent_text"], "flat", 0, "hand2", 18, 10, ["Segoe UI", 9, "bold"])
+    make _ := self["install_button"]["pack"]("right")
+}
+
+craft Reaper2Launcher___nav_button(self, parent, label, page) {
+    make _ := tk["Button"](parent, label, "w", "lambda: self._show_page(page)", PALETTE["sidebar"], PALETTE["text"], PALETTE["card"], PALETTE["accent"], "flat", 0, "hand2", 24, 13, ["Segoe UI", 10])["pack"]("x")
+}
+
+craft Reaper2Launcher___show_page(self, page) {
+    # py-assign: self._page = page
+    vary _tmp_assign := page
+    if (page == "installed") {
+        make _ := self["page_title"]["configure"]("Установленные программы")
+        make _ := self["page_subtitle"]["configure"]("Управляйте подключёнными компонентами и локальными исходниками.")
+    } else {
+        make _ := self["page_title"]["configure"]("Каталог программ")
+        make _ := self["page_subtitle"]["configure"]("Выбирайте компоненты экосистемы и собирайте собственную установку.")
+    }
+    make _ := self["_refresh"]()
+}
+
+craft Reaper2Launcher___refresh(self) {
+    # py-try
+    # py-assign: self._package_rows = self.installer.catalog()
+    vary _tmp_assign := self["installer"]["catalog"]()
+    make categories := (["Все категории"] + sorted("{str(item['category']) for item in self._package_rows}"))
+    make _ := self["category_box"]["configure"](categories)
+    if (not (self["_category"]["get"]() in categories)) {
+        make _ := self["_category"]["set"]("Все категории")
+    }
+    make installed_count := sum("(1 for item in self._package_rows if item['installed'])")
+    make _ := self["status_text"]["set"](text(installed_count) ++ " компонентов подключено · " ++ text(len(self["_package_rows"])) ++ " доступно")
+    make _ := self["install_button"]["configure"](pick((self["_busy"] or (self["_page"] == "installed")), "disabled", "normal"))
+    make _ := self["_render_cards"]()
+    # py-except (Reaper2Error, OSError)
+    make _ := self["status_text"]["set"]("Ошибка каталога: " ++ text(error))
+    make _ := messagebox["showerror"]("Reaper2", str(error), self)
+}
+
+craft Reaper2Launcher___render_cards(self) {
+    # py-assign: self._action_buttons = []
+    vary _tmp_assign := []
+    each child in self["cards_host"]["winfo_children"]() {
+        make _ := child["destroy"]()
+    }
+    make query := self["_query"]["get"]()["strip"]()["casefold"]()
+    make category := self["_category"]["get"]()
+    make rows := "[item for item in self._package_rows if (self._page != 'installed' or item['installed']) and (category == 'Все категории' or item['category'] == category) and (not query or query in item['title'].casefold() or query in item['description'].casefold() or (query in item['id'].casefold()))]"
+    make canvas := tk["Canvas"](self["cards_host"], PALETTE["background"], 0, 0)
+    make scrollbar := ttk["Scrollbar"](self["cards_host"], "vertical", canvas["yview"], "Reaper2.Vertical.TScrollbar")
+    make _ := canvas["configure"](scrollbar["set"])
+    make _ := scrollbar["pack"]("right", "y")
+    make _ := canvas["pack"]("left", "both", true)
+    make inner := tk["Frame"](canvas, PALETTE["background"])
+    make window_id := canvas["create_window"]([0, 0], inner, "nw")
+    make _ := inner["bind"]("<Configure>", "lambda _event: canvas.configure(scrollregion=canvas.bbox('all'))")
+    make _ := canvas["bind"]("<Configure>", "lambda event: canvas.itemconfigure(window_id, width=event.width)")
+    make _ := canvas["bind_all"]("<MouseWheel>", "lambda event: canvas.yview_scroll(int(-event.delta / 120), 'units')")
+    if (not rows) {
+        make _ := tk["Label"](inner, "Ничего не найдено", PALETTE["background"], PALETTE["muted"], ["Segoe UI", 12])["pack"]("w", 18, 28)
+        yield nothing
+    }
+    each _item in enumerate(rows) {
+        make card := self["_create_card"](inner, item)
+        make _ := card["grid"]((index // 2), (index % 2), "nsew", 8, 8)
+    }
+    make _ := inner["grid_columnconfigure"](0, 1, "reaper2-cards")
+    make _ := inner["grid_columnconfigure"](1, 1, "reaper2-cards")
+}
+
+craft Reaper2Launcher___create_card(self, parent, item) {
+    make card := tk["Frame"](parent, PALETTE["card"], 1, PALETTE["line"], 16, 15)
+    make heading := tk["Frame"](card, PALETTE["card"])
+    make _ := heading["pack"]("x")
+    vary selected := self["_selected"]["get"](item["id"])
+    if (selected == nothing) {
+        change selected := tk["BooleanVar"](false)
+        # py-assign: self._selected[item['id']] = selected
+        vary _tmp_assign := selected
+    }
+    make _ := tk["Checkbutton"](heading, selected, PALETTE["card"], PALETTE["card"], PALETTE["surface"], PALETTE["text"], PALETTE["text"], "flat", 0, "hand2", pick(((self["_page"] == "catalog") and (not item["installed"])), "normal", "disabled"))["pack"]("right")
+    make kind := pick((item["kind"] == "source"), "ИСХОДНИКИ GIT", "ВСТРОЕННЫЙ КОМПОНЕНТ")
+    make _ := tk["Label"](heading, kind, PALETTE["card"], PALETTE["accent"], ["Segoe UI", 7, "bold"])["pack"]("left")
+    make _ := tk["Label"](card, item["title"], PALETTE["card"], PALETTE["text"], ["Segoe UI", 14, "bold"])["pack"]("w", [9, 4])
+    make _ := tk["Label"](card, item["description"], PALETTE["card"], PALETTE["muted"], ["Segoe UI", 9], "left", 400, "w")["pack"]("x", "w")
+    vary meta := text(item["category"]) ++ "  ·  " ++ text(item["get"]("version", ""))
+    if (item["kind"] == "source") {
+        change meta := (meta + "  ·  " ++ text(item["commit"][slice_range(0, 10)]))
+    }
+    make _ := tk["Label"](card, meta, PALETTE["card"], PALETTE["muted"], ["Segoe UI", 8])["pack"]("w", [12, 11])
+    make actions := tk["Frame"](card, PALETTE["card"])
+    make _ := actions["pack"]("x")
+    if item["installed"] {
+        if (item["kind"] == "source") {
+            make _ := self["_action_button"](actions, "ОТКРЫТЬ ПАПКУ", "lambda p=item: self._open_source(p)", true)
+            make _ := self["_action_button"](actions, "ОБНОВИТЬ", "lambda p=item: self._update_package(p)", false)
+        } else {
+            if (item["id"] == "reaper-studio") {
+                make _ := self["_action_button"](actions, "ЗАПУСТИТЬ", self["_launch_studio"], true)
+            } else {
+                make _ := self["_action_button"](actions, "ПОДКЛЮЧЕНО", "lambda: None", true, false)
+            }
+        }
+        make _ := self["_action_button"](actions, "УДАЛИТЬ", "lambda p=item: self._remove_package(p)", false)
+        vary state := pick((item["kind"] == "source"), "Исходники установлены", "Компонент подключён")
+        vary color := PALETTE["good"]
+    } else {
+        make label := pick((item["kind"] == "source"), "УСТАНОВИТЬ ИСХОДНИКИ", "ПОДКЛЮЧИТЬ")
+        make _ := self["_action_button"](actions, label, "lambda p=item: self._install_one(p)", true)
+        vary state := "Доступно для установки"
+        vary color := PALETTE["warning"]
+    }
+    make _ := tk["Label"](actions, state, PALETTE["card"], color, ["Segoe UI", 8])["pack"]("right", [8, 0])
+    yield card
+}
+
+craft Reaper2Launcher___action_button(self, parent, label, command) {
+    make button := tk["Button"](parent, label, command, pick(primary, PALETTE["accent"], PALETTE["surface"]), pick(primary, PALETTE["accent_text"], PALETTE["muted"]), pick(primary, "#FFE47A", PALETTE["card_hover"]), pick(primary, PALETTE["accent_text"], PALETTE["text"]), PALETTE["muted"], pick((enabled and (not self["_busy"])), "normal", "disabled"), "flat", 0, "hand2", 12, 8, ["Segoe UI", 8, "bold"])
+    make _ := button["pack"]("left", [0, 6])
+    make _ := self["_action_buttons"]["append"](button)
+}
+
+craft Reaper2Launcher___install_one(self, item) {
+    make _ := self["_run_job"]("Установка " ++ text(item["title"]), "lambda: self.installer.install_many([item['id']])")
+}
+
+craft Reaper2Launcher___install_selected(self) {
+    make selected := "[item['id'] for item in self._package_rows if self._selected.get(item['id']) is not None and self._selected[item['id']].get() and (not item['installed'])]"
+    if (not selected) {
+        make _ := self["status_text"]["set"]("Сначала выберите компоненты для установки")
+        yield nothing
+    }
+    make _ := self["_run_job"]("Установка " ++ text(len(selected)) ++ " компонентов", "lambda: self.installer.install_many(selected)")
+}
+
+craft Reaper2Launcher___update_package(self, item) {
+    make _ := self["_run_job"]("Обновление " ++ text(item["title"]), "lambda: self.installer.update([item['id']])")
+}
+
+craft Reaper2Launcher___remove_package(self, item) {
+    make action := pick((item["kind"] == "source"), "удалить исходники", "отключить компонент")
+    if (not messagebox["askyesno"]("Reaper2", "Точно " ++ text(action) ++ ": " ++ text(item["title"]) ++ "?", self)) {
+        yield nothing
+    }
+    make _ := self["_run_job"]("Удаление " ++ text(item["title"]), "lambda: self.installer.uninstall(item['id'])")
+}
+
+craft Reaper2Launcher___open_source(self, item) {
+    make source := (self["installer"]["sources_dir"] / item["id"])
+    # py-try
+    make resolved := source["resolve"](true)
+    if (source["is_symlink"]() or (resolved["parent"] != self["installer"]["sources_dir"]["resolve"](true))) {
+        # py-stmt: raise Reaper2Error('source path is not inside the managed Reaper2 directory')
+    }
+    if (os["name"] == "nt") {
+        make _ := os["startfile"](str(resolved))
+    } else {
+        if (sys["platform"] == "darwin") {
+            make _ := subprocess["Popen"](["open", str(resolved)])
+        } else {
+            make _ := subprocess["Popen"](["xdg-open", str(resolved)])
+        }
+    }
+    # py-except (OSError, Reaper2Error)
+    make _ := messagebox["showerror"]("Reaper2", str(error), self)
+}
+
+craft Reaper2Launcher___launch_studio(self) {
+    # py-try
+    make installed := self["installer"]["installed"]()
+    if (not ("reaper-studio" in installed)) {
+        make _ := self["status_text"]["set"]("Сначала подключите Reaper Studio в каталоге")
+        yield nothing
+    }
+    make _ := subprocess["Popen"]([sys["executable"], "-m", "reaper.desktop"])
+    # py-except OSError
+    make _ := messagebox["showerror"]("Reaper2", str(error), self)
+}
+
+craft Reaper2Launcher___run_job(self, label, action) {
+    if self["_busy"] {
+        yield nothing
+    }
+    # py-assign: self._busy = True
+    vary _tmp_assign := true
+    make _ := self["install_button"]["configure"]("disabled")
+    each button in self["_action_buttons"] {
+        make _ := button["configure"]("disabled")
+    }
+    make _ := self["status_text"]["set"]((label + "…"))
+    craft worker() {
+        # py-try
+        make result := action()
+        # py-except Exception
+        make _ := self["_jobs"]["put"](["error", str(error)])
+    }
+
+    make _ := threading["Thread"](worker, "reaper2-installer", true)["start"]()
+}
+
+craft Reaper2Launcher___drain_jobs(self) {
+    # py-try
+    while true {
+        # py-assign: kind, payload = self._jobs.get_nowait()
+        vary _tmp_assign := self["_jobs"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make payload := _tmp_assign[1]
+        # py-assign: self._busy = False
+        vary _tmp_assign := false
+        if (kind == "error") {
+            make _ := self["status_text"]["set"]("Операция завершилась с ошибкой")
+            make _ := messagebox["showerror"]("Reaper2", str(payload), self)
+        } else {
+            make _ := self["status_text"]["set"]("Операция завершена")
+        }
+        make _ := self["_refresh"]()
+    }
+    # py-except queue.Empty
+    # pass
+    if self["winfo_exists"]() {
+        make _ := self["after"](120, self["_drain_jobs"])
+    }
+}
+
+craft main(root) {
+    # py-try
+    make _ := Reaper2Launcher(root)["mainloop"]()
+    # py-except (Reaper2Error, tk.TclError, OSError)
+    emit "Reaper2: " ++ text(error)
+    yield 2
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

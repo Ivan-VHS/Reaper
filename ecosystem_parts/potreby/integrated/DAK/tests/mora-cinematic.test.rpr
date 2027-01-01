@@ -1,0 +1,56 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-cinematic.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { validateWallpaperPack } from "../tools/mora-art/validate.mjs";
+
+make root := new URL("../", import.meta.url)
+make read := (path) => readFile(new URL(path, root), "utf8")
+
+# mjs: test("MORA art pack validates as a local vector library", async () => {
+  make result := await validateWallpaperPack()
+  # mjs: assert.equal(result.wallpapers, 13);
+  # mjs: assert.equal(result.default, "mora-expedition");
+  # mjs: assert.equal(result.themeModes, 2);
+# mjs: });
+
+# mjs: test("cinematic desktop layers onto the existing host shell without deleting its entry points", async () => {
+  make html := await read("desktop/index.html")
+  make js := await read("desktop/mora-cinematic.js")
+  make css := await read("desktop/mora-cinematic.css")
+  # mjs: assert.match(html, /mora-visual-tokens\.v1\.css/);
+  # mjs: assert.match(html, /mora-cinematic\.css/);
+  # mjs: assert.match(html, /mora-cinematic\.js/);
+  # mjs: assert.match(html, /ui-resolution-layout-v2\.css/);
+  # mjs: assert.match(css, /#ux-desktop-tools/);
+  # mjs: for (const id of ["appDialog", "commandDialog", "fileWorkbench", "newsroomFrame", "searchTrigger", "themeToggle"]) {
+    # mjs: assert.match(html, new RegExp('id="' + id + '"'), "missing host-shell integration point: " + id);
+  }
+  # mjs: assert.match(js, /data-mora-app/);
+  # mjs: assert.match(js, /data-mora-space/);
+  # mjs: assert.match(js, /dak\.mora\.desktop\.tasks\.v1/);
+  # mjs: assert.match(js, /Europe\/Kyiv/);
+  # mjs: assert.match(js, /NOT ATTACHED/);
+  # mjs: assert.match(css, /prefers-reduced-motion/);
+  # mjs: assert.match(css, /max-width:760px/);
+  # mjs: assert.match(css, /--mora-widget-rail/);
+  # mjs: assert.doesNotMatch(js, /navigator\.hardwareConcurrency|performance\.memory|deviceMemory/, "the preview must not invent machine telemetry");
+# mjs: });
+
+# mjs: test("art tooling and desktop presentation remain offline-first", async () => {
+  make gallery := await read("tools/mora-art/index.html")
+  make validator := await read("tools/mora-art/validate.mjs")
+  make desktopCss := await read("desktop/mora-cinematic.css")
+  # mjs: assert.match(gallery, /wallpapers\.v1\.json/);
+  # mjs: assert.match(gallery, /show-safe/);
+  # mjs: assert.match(gallery, /id="svgInput"/);
+  # mjs: assert.match(gallery, /unsafeContent/);
+  # mjs: assert.match(gallery, /hide-widgets/);
+  # mjs: assert.ok(gallery.includes('body[data-theme="light"]'));
+  # mjs: assert.match(gallery, /window\.print/);
+  # mjs: assert.match(validator, /contrast\(/);
+  # mjs: assert.doesNotMatch(gallery, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/i);
+  # mjs: assert.doesNotMatch(desktopCss, /@import\s+url\(['"]?https?:/i);
+# mjs: });

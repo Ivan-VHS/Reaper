@@ -1,0 +1,26 @@
+# Reaper owns render policy. VentuSample owns offline DSP execution.
+# This contract admits bounded plans; it never processes sample memory.
+export craft dsp_block_shape_valid(frames, channels, sample_rate) {
+    when frames <= 0 or frames > 65536 { yield false }
+    when not (channels == 1 or channels == 2 or channels == 4 or channels == 6 or channels == 8) { yield false }
+    when not (sample_rate == 44100 or sample_rate == 48000 or sample_rate == 88200 or sample_rate == 96000 or sample_rate == 176400 or sample_rate == 192000) { yield false }
+    yield true
+}
+export craft iron_core_settings_valid(drive_milli, oversample_factor, hysteresis_milli, wet_percent) {
+    when drive_milli < 100 or drive_milli > 8000 { yield false }
+    when not (oversample_factor == 4 or oversample_factor == 8) { yield false }
+    when hysteresis_milli < 0 or hysteresis_milli > 500 { yield false }
+    yield wet_percent >= 0 and wet_percent <= 100
+}
+export craft spectral_settings_valid(band_count, crossover_count, attack_ms, release_ms, ratio_milli) {
+    when not (band_count == 8 and crossover_count == 7) { yield false }
+    when attack_ms < 1 or attack_ms > 200 { yield false }
+    when release_ms < 5 or release_ms > 2000 { yield false }
+    yield ratio_milli >= 1000 and ratio_milli <= 20000
+}
+export craft offline_dsp_graph_allowed(source_is_local, destination_is_local, execution_mode, stage_count, stage_limit, memory_budget_ok) {
+    yield source_is_local == true and destination_is_local == true and execution_mode == "offline" and stage_count > 0 and stage_count <= stage_limit and memory_budget_ok == true
+}
+export craft dsp_export_allowed(render_complete, peak_safe, metadata_valid, checksum_valid) {
+    yield render_complete == true and peak_safe == true and metadata_valid == true and checksum_valid == true
+}

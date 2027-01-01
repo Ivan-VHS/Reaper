@@ -1,0 +1,43 @@
+# Reaper workflow support for Kaskad's mathematics-first research corpus.
+# Formal claims, proofs, counterexamples and computational observations remain
+# distinct. A successful finite computation is never promoted to a theorem.
+import "experience_shell.rpr" as research
+
+export craft research_action_admission(page, action, capability, scope, confirmed) {
+    yield research["action_decision_for_principal"](page, action, capability, scope, confirmed)
+}
+
+export craft evidence_kind_valid(kind_name) {
+    yield kind(kind_name) == "text" and contains(["formal-proof", "counterexample", "finite-verification", "computational-observation", "numerical-approximation"], kind_name)
+}
+
+export craft evidence_record_valid(record) {
+    when kind(record) != "list" or size(record) != 5 { yield false }
+    when kind(record[0]) != "text" or record[0] == "" or kind(record[1]) != "text" or record[1] == "" { yield false }
+    when not evidence_kind_valid(record[2]) or kind(record[3]) != "boolean" or kind(record[4]) != "boolean" { yield false }
+    when record[3] != true or record[4] != true { yield false }
+    yield true
+}
+
+export craft evidence_admission(record) {
+    when not evidence_record_valid(record) { yield "deny-incomplete-or-untraceable-evidence" }
+    when record[2] == "formal-proof" {
+        yield research["proof_admission"]([record[1], record[0], "formal-proof", true, true])
+    }
+    when record[2] == "computational-observation" or record[2] == "finite-verification" or record[2] == "numerical-approximation" {
+        yield "admit-computational-evidence-only"
+    }
+    yield "admit-counterexample-candidate"
+}
+
+export craft claim_status(evidence_kind, independently_reviewed, source_trace_valid, boundary_unresolved) {
+    when not evidence_kind_valid(evidence_kind) { yield "unknown-evidence-kind" }
+    when evidence_kind == "formal-proof" {
+        when boundary_unresolved == true { yield "boundary-unresolved" }
+        when independently_reviewed == true and source_trace_valid == true { yield "proof-reviewed" }
+        yield "proof-awaiting-independent-review"
+    }
+    when evidence_kind == "counterexample" { yield "counterexample-recorded" }
+    when boundary_unresolved == true { yield "boundary-unresolved" }
+    yield "computationally-supported-not-proven"
+}

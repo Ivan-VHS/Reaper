@@ -1,0 +1,67 @@
+# Converted from Python: integrated/Reaper/tests/test_kontexa_linguistics.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from kontexa.linguistics import analyze_text, concordance, linguistic_catalog, normalize_text, parse_task_response, tokenize_text, transliterate_text, unicode_profile
+# class LinguisticsTests(unittest.TestCase)
+craft LinguisticsTests__test_unicode_token_offsets(self) {
+    make text := "Мова, language!"
+    make rows := tokenize_text(text)["tokens"]
+    make _ := self["assertEqual"](text[slice_range(rows[0]["start"], rows[0]["end"])], "Мова")
+    make _ := self["assertEqual"](rows[1]["kind"], "punctuation")
+}
+
+craft LinguisticsTests__test_scripts_are_not_language_id(self) {
+    make result := analyze_text("Український text 日本語")
+    make _ := self["assertTrue"]((["CYRILLIC", "LATIN", "CJK"] <= "{x['script'] for x in result['scripts']}"))
+    make _ := self["assertTrue"](any("('not language identification' in x for x in result['review_notes'])"))
+}
+
+craft LinguisticsTests__test_nfc_normalization(self) {
+    make _ := self["assertEqual"](normalize_text("é")["result"], "é")
+}
+
+craft LinguisticsTests__test_ukrainian_romanization(self) {
+    make _ := self["assertEqual"](transliterate_text("Європа, Україна, Київ")["result"], "Yevropa, Ukraina, Kyiv")
+}
+
+craft LinguisticsTests__test_russian_romanization(self) {
+    make _ := self["assertEqual"](transliterate_text("Щука и Ёж", "russian_gost")["result"], "Shchuka i Yozh")
+}
+
+craft LinguisticsTests__test_reverse_is_lossy(self) {
+    make result := transliterate_text("Shchuka", "russian_gost", "to_cyrillic")
+    make _ := self["assertEqual"](result["result"], "Щука")
+    make _ := self["assertTrue"](result["lossy"])
+}
+
+craft LinguisticsTests__test_concordance_literal(self) {
+    make _ := self["assertEqual"](concordance("a.b axb a.b", "a.b")["match_count_returned"], 2)
+}
+
+craft LinguisticsTests__test_unicode_profile(self) {
+    make _ := self["assertEqual"]("[x['code_point'] for x in unicode_profile('AБ🙂')['characters']]", ["U+0041", "U+0411", "U+1F642"])
+}
+
+craft LinguisticsTests__test_task_catalog(self) {
+    make catalog := linguistic_catalog()
+    make ids := "{x['id'] for x in catalog['tasks']}"
+    make _ := self["assertTrue"]((["morphology", "syntax", "semantics", "pragmatics", "phonetics", "subtitles", "dubbing"] <= ids))
+    make _ := self["assertFalse"](catalog["speech_io"]["recognition_available"])
+}
+
+craft LinguisticsTests__test_structured_provider_response(self) {
+    make result := parse_task_response(json["dumps"]({"result": "Edited", "items": [], "notes": [], "warnings": []}))
+    make _ := self["assertTrue"](result["review_required"])
+}
+
+craft LinguisticsTests__test_provider_json_is_required(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'valid linguistic-task JSON')
+    make _ := parse_task_response("bad")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

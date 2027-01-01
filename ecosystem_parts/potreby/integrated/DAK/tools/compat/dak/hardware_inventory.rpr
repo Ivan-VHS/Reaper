@@ -1,0 +1,210 @@
+# Converted from Python: integrated/DAK/tools/compat/dak/hardware_inventory.py
+# Target language: Reaper (.rpr)
+
+# Read-only PCI/USB and Windows PnP inventory for DAK diagnostics.
+#
+# The collector never installs, removes, enables, disables or updates a driver.
+# Device instance identifiers are represented only by per-snapshot keyed hashes.
+# py-import: from __future__ import annotations
+# py-import: from datetime import datetime, timezone
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import platform
+# py-import: import re
+# py-import: import secrets
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: from typing import Any
+make SCHEMA := "dak.hardware-inventory.v1"
+make MAX_DEVICES := 10000
+make MAX_OUTPUT_BYTES := ((16 * 1024) * 1024)
+make _HEX_ID := re["compile"]("^(?:0x)?[0-9a-f]{4}$", re["IGNORECASE"])
+make _WINDOWS_SCRIPT := "\n$ErrorActionPreference = 'Stop'\n$rows = @(Get-PnpDevice -PresentOnly | ForEach-Object {\n    $service = $null\n    try {\n        $property = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_Service' -ErrorAction Stop\n        if ($property) { $service = [string]$property.Data }\n    } catch { }\n    [pscustomobject]@{\n        Class = [string]$_.Class\n        FriendlyName = [string]$_.FriendlyName\n        InstanceId = [string]$_.InstanceId\n        Status = [string]$_.Status\n        Driver = $service\n    }\n})\nConvertTo-Json -InputObject $rows -Depth 3 -Compress\n"
+# class HardwareInventoryError(ValueError)
+# Raised when a host device inventory cannot be collected safely.
+craft _clean_text(value, limit) {
+    if (not isinstance(value, str)) {
+        yield nothing
+    }
+    make cleaned := ""["join"]("(char for char in value.strip() if ord(char) >= 32 and ord(char) != 127)")
+    yield (cleaned[slice_range(0, limit)] or nothing)
+}
+
+craft _read_text(path) {
+    # py-try
+    yield _clean_text(path["read_text"]("ascii", "strict"), 128)
+    # py-except (OSError, UnicodeError)
+    yield nothing
+}
+
+craft _normalise_id(value) {
+    if ((value == nothing) or (not _HEX_ID["fullmatch"](value))) {
+        yield nothing
+    }
+    yield ("0x" + value["removeprefix"]("0x")["removeprefix"]("0X")["lower"]())
+}
+
+craft _driver_name(path) {
+    # py-try
+    if (not path["is_symlink"]()) {
+        yield nothing
+    }
+    yield _clean_text(Path(os["readlink"](path))["name"], 128)
+    # py-except OSError
+    yield nothing
+}
+
+craft _fingerprint(identifier, salt) {
+    yield hmac["new"](salt, identifier["encode"]("utf-8", "replace"), hashlib["sha256"])["hexdigest"]()
+}
+
+craft _record(identifier, salt) {
+    if device_problem {
+        vary status := "device_problem"
+    } else {
+        if driver {
+            vary status := "driver_bound"
+        } else {
+            vary status := "driver_missing"
+        }
+    }
+    yield {"identity_sha256": _fingerprint(identifier, salt), "bus": bus, "vendor_id": _normalise_id(vendor_id), "device_id": _normalise_id(device_id), "device_class": (_clean_text(device_class, 128) or "unknown"), "friendly_name": (_clean_text(friendly_name, 256) or text(bus["upper"]()) ++ " device"), "driver": _clean_text(driver, 128), "status": status}
+}
+
+craft _linux_devices(sysfs_root, salt) {
+    make pci_root := (((sysfs_root / "bus") / "pci") / "devices")
+    make usb_root := (((sysfs_root / "bus") / "usb") / "devices")
+    if ((not pci_root["is_dir"]()) and (not usb_root["is_dir"]())) {
+        # py-stmt: raise HardwareInventoryError(f'{sysfs_root} does not expose PCI or USB sysfs devices')
+    }
+    make devices := []
+    if pci_root["is_dir"]() {
+        # py-try
+        vary entries := sorted(pci_root["iterdir"](), "lambda item: item.name")
+        # py-except OSError
+        # py-stmt: raise HardwareInventoryError(f'cannot enumerate PCI sysfs devices: {error}') from error
+        each entry in entries {
+            if (not entry["is_dir"]()) {
+                continue
+            }
+            make _ := devices["append"](_record(entry["name"], salt, "pci", _read_text((entry / "vendor")), _read_text((entry / "device")), _read_text((entry / "class")), nothing, _driver_name((entry / "driver"))))
+            if (len(devices) > MAX_DEVICES) {
+                # py-stmt: raise HardwareInventoryError(f'device inventory exceeds {MAX_DEVICES} entries')
+            }
+        }
+    }
+    if usb_root["is_dir"]() {
+        # py-try
+        vary entries := sorted(usb_root["iterdir"](), "lambda item: item.name")
+        # py-except OSError
+        # py-stmt: raise HardwareInventoryError(f'cannot enumerate USB sysfs devices: {error}') from error
+        each entry in entries {
+            make vendor_id := _read_text((entry / "idVendor"))
+            make device_id := _read_text((entry / "idProduct"))
+            if ((not entry["is_dir"]()) or (not vendor_id) or (not device_id)) {
+                continue
+            }
+            make drivers := set()
+            # py-try
+            vary interfaces := sorted(entry["parent"]["iterdir"](), "lambda item: item.name")
+            # py-except OSError
+            change interfaces := []
+            make prefix := (entry["name"] + ":")
+            each interface in interfaces {
+                if interface["name"]["startswith"](prefix) {
+                    make name := _driver_name((interface / "driver"))
+                    if name {
+                        make _ := drivers["add"](name)
+                    }
+                }
+            }
+            make _ := devices["append"](_record(entry["name"], salt, "usb", vendor_id, device_id, _read_text((entry / "bDeviceClass")), nothing, pick(drivers, ", "["join"](sorted(drivers)), nothing)))
+            if (len(devices) > MAX_DEVICES) {
+                # py-stmt: raise HardwareInventoryError(f'device inventory exceeds {MAX_DEVICES} entries')
+            }
+        }
+    }
+    yield devices
+}
+
+craft _windows_devices(salt) {
+    make executable := (shutil["which"]("powershell.exe") or shutil["which"]("pwsh.exe"))
+    if (not executable) {
+        # py-stmt: raise HardwareInventoryError('PowerShell is required for read-only Windows PnP inventory')
+    }
+    # py-try
+    make completed := subprocess["run"]([executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_SCRIPT], true, true, "utf-8", "replace", 20, false, false)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise HardwareInventoryError(f'Windows PnP inventory failed: {error}') from error
+    if (completed["returncode"] != 0) {
+        make detail := (_clean_text(completed["stderr"], 512) or "PowerShell returned a non-zero exit code")
+        # py-stmt: raise HardwareInventoryError(detail)
+    }
+    if (len(completed["stdout"]["encode"]("utf-8")) > MAX_OUTPUT_BYTES) {
+        # py-stmt: raise HardwareInventoryError('Windows PnP output exceeds the 16 MiB limit')
+    }
+    # py-try
+    vary payload := json["loads"]((completed["stdout"] or "[]"))
+    # py-except json.JSONDecodeError
+    # py-stmt: raise HardwareInventoryError(f'PowerShell returned invalid PnP JSON: {error}') from error
+    if isinstance(payload, dict) {
+        change payload := [payload]
+    }
+    if ((not isinstance(payload, list)) or (len(payload) > MAX_DEVICES)) {
+        # py-stmt: raise HardwareInventoryError(f'Windows PnP result must contain at most {MAX_DEVICES} devices')
+    }
+    make devices := []
+    each item in payload {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise HardwareInventoryError('Windows PnP result contains a non-object device')
+        }
+        make instance_id := _clean_text(item["get"]("InstanceId"), 1024)
+        if (not instance_id) {
+            continue
+        }
+        make status_text := _clean_text(item["get"]("Status"), 64)
+        make bus := pick(instance_id["upper"]()["startswith"]("PCI\\"), "pci", pick(instance_id["upper"]()["startswith"]("USB\\"), "usb", "pnp"))
+        make vendor_match := re["search"]("(?:VEN|VID)_([0-9A-F]{4})", instance_id, re["IGNORECASE"])
+        make device_match := re["search"]("(?:DEV|PID)_([0-9A-F]{4})", instance_id, re["IGNORECASE"])
+        make driver := _clean_text(item["get"]("Driver"), 128)
+        make _ := devices["append"](_record(instance_id, salt, bus, pick(vendor_match, ("0x" + vendor_match["group"](1)), nothing), pick(device_match, ("0x" + device_match["group"](1)), nothing), _clean_text(item["get"]("Class"), 128), _clean_text(item["get"]("FriendlyName"), 256), driver, (not (status_text in ["OK"]))))
+    }
+    yield devices
+}
+
+craft _snapshot_digest(payload) {
+    make encoded := json["dumps"](payload, true, [",", ":"], false, false)["encode"]("utf-8")
+    yield hashlib["sha256"](encoded)["hexdigest"]()
+}
+
+craft collect_host_inventory() {
+    # Collect a bounded, read-only inventory for Linux or Windows.
+    make system := (platform_name or platform["system"]())["strip"]()["casefold"]()
+    make machine := (_clean_text((architecture or platform["machine"]() or "unknown"), 64) or "unknown")
+    make salt := secrets["token_bytes"](32)
+    if (system == "linux") {
+        vary devices := _linux_devices(Path((sysfs_root or "/sys")), salt)
+        vary system_name := "linux"
+    } else {
+        if (system == "windows") {
+            vary devices := _windows_devices(salt)
+            vary system_name := "windows"
+        } else {
+            # py-stmt: raise HardwareInventoryError('supported inventory platforms are Linux and Windows')
+        }
+    }
+    make _ := devices["sort"]("lambda item: (item['bus'], item['vendor_id'] or '', item['device_id'] or '', item['friendly_name'], item['identity_sha256'])")
+    make counts := "{status: sum((item['status'] == status for item in devices)) for status in ('driver_bound', 'driver_missing', 'device_problem')}"
+    make moment := (captured_at or datetime["now"](timezone["utc"]))
+    if (moment["tzinfo"] == nothing) {
+        # py-stmt: raise HardwareInventoryError('captured_at must include a timezone')
+    }
+    make captured_utc := moment["astimezone"](timezone["utc"])["replace"](0)["isoformat"]()["replace"]("+00:00", "Z")
+    make snapshot := {"schema": SCHEMA, "captured_utc": captured_utc, "source": {"provider": "dak-host-inventory", "mode": "read_only", "platform": system_name, "architecture": machine}, "summary": {"total_devices": len(devices)}, "devices": devices}
+    # py-assign: snapshot['snapshot_sha256'] = _snapshot_digest(snapshot)
+    vary _tmp_assign := _snapshot_digest(snapshot)
+    yield snapshot
+}

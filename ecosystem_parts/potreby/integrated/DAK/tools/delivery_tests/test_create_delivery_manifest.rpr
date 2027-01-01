@@ -1,0 +1,77 @@
+# Converted from Python: integrated/DAK/tools/delivery_tests/test_create_delivery_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make MODULE_PATH := (Path(__file__)["resolve"]()["parents"][1] / "create_delivery_manifest.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("create_delivery_manifest", MODULE_PATH)
+make MODULE := importlib["util"]["module_from_spec"](SPEC)
+# py-stmt: assert SPEC and SPEC.loader
+make _ := SPEC["loader"]["exec_module"](MODULE)
+# class DeliveryManifestTests(unittest.TestCase)
+craft DeliveryManifestTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.source = self.root / 'source'
+    change _tmp_assign := (self["root"] / "source")
+    make _ := self["source"]["mkdir"]()
+    make _ := (self["source"] / "nested")["mkdir"]()
+    make _ := ((self["source"] / "nested") / "payload.bin")["write_bytes"]("b'immutable-release-payload'")
+    make _ := (self["source"] / "README.txt")["write_text"]("release evidence\n", "utf-8")
+}
+
+craft DeliveryManifestTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft DeliveryManifestTests__test_inventory_is_sorted_and_hashed(self) {
+    make items := MODULE["inventory"](self["source"])
+    make _ := self["assertEqual"]("[item['path'] for item in items]", ["README.txt", "nested/payload.bin"])
+    make _ := self["assertTrue"](all("(len(item['sha256']) == 64 for item in items)"))
+}
+
+craft DeliveryManifestTests__test_bundle_is_byte_deterministic(self) {
+    make items := MODULE["inventory"](self["source"])
+    make first := (self["root"] / "first.tar.gz")
+    make second := (self["root"] / "second.tar.gz")
+    make _ := MODULE["write_bundle"](self["source"], items, first)
+    make _ := MODULE["write_bundle"](self["source"], items, second)
+    make _ := self["assertEqual"](first["read_bytes"](), second["read_bytes"]())
+}
+
+craft DeliveryManifestTests__test_symlinks_are_rejected(self) {
+    make link := (self["source"] / "outside-link")
+    make _ := link["symlink_to"]((self["root"] / "not-present"))
+    # py-with: self.assertRaises(ValueError)
+    make _ := MODULE["inventory"](self["source"])
+}
+
+craft DeliveryManifestTests__test_cli_emits_consistent_manifest_and_checksums(self) {
+    # py-import: import contextlib
+    # py-import: import io
+    # py-import: import sys
+    make old_argv := sys["argv"]
+    make output := (self["root"] / "output")
+    # py-try
+    # py-assign: sys.argv = ['create_delivery_manifest.py', '--source-dir', str(self.source), '--output-dir', str(output), '--project', 'dak', '--channel', 'nightly', '--version', 'nightly-test-001', '--repository', 'Ivan-VHS/DAK', '--source-ref', 'refs/heads/main', '--source-sha', 'a' * 40, '--source-run-id', '123456']
+    vary _tmp_assign := ["create_delivery_manifest.py", "--source-dir", str(self["source"]), "--output-dir", str(output), "--project", "dak", "--channel", "nightly", "--version", "nightly-test-001", "--repository", "Ivan-VHS/DAK", "--source-ref", "refs/heads/main", "--source-sha", ("a" * 40), "--source-run-id", "123456"]
+    # py-with: contextlib.redirect_stdout(io.StringIO())
+    make _ := self["assertEqual"](MODULE["main"](), 0)
+    # py-finally
+    # py-assign: sys.argv = old_argv
+    change _tmp_assign := old_argv
+    # py-import: import hashlib, json
+    make manifest := json["loads"]((output / "delivery-manifest.json")["read_text"]("utf-8"))
+    make bundle := (output / "release-bundle.tar.gz")
+    make _ := self["assertEqual"](manifest["bundle"]["sha256"], hashlib["sha256"](bundle["read_bytes"]())["hexdigest"]())
+    make _ := self["assertIn"]("README.txt", "[item['path'] for item in manifest['files']]")
+    make _ := self["assertTrue"]((output / "SHA256SUMS")["is_file"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

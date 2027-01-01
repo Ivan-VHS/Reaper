@@ -1,0 +1,341 @@
+# Converted from Python: integrated/Reaper/tests/test_native_compiler.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from pathlib import Path
+# py-import: import reaper.native_compiler as native_compiler
+# py-import: from reaper.native_compiler import NativeCompileError, NativeToolchainError, build_executable, compile_source, find_c_compiler
+make PROGRAM := "make seed := 5\nvary total := 0\ncraft add(a, b) {\n    yield a + b\n}\nchange total := add(seed, 7)\nwhen total > 10 {\n    emit total\n} otherwise {\n    emit 0\n}\nloop while total > 10 {\n    change total := total - 1\n}\nemit total\nemit \"native ✓\"\n"
+# class NativeCompilerTests(unittest.TestCase)
+craft NativeCompilerTests__test_zdmo_numeric_operators_compile_and_execute_as_c17(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "emit 24 +- 24\nemit 17 -- 5\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-zdmo-native-')
+    make executable := build_executable(source, (Path(folder) / pick((os["name"] == "nt"), "zdmo.exe", "zdmo")), "zdmo.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "0\n7\n")
+}
+
+craft NativeCompilerTests__test_emits_deterministic_c17(self) {
+    make first := compile_source(PROGRAM, "native.rpr")
+    make second := compile_source(PROGRAM, "native.rpr")
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertIn"]("#include <inttypes.h>", first)
+    make _ := self["assertIn"]("static inline int64_t rpr_fn_0", first)
+    make _ := self["assertIn"]("rpr_add(", first)
+    make _ := self["assertIn"]("rpr_tick()", first)
+}
+
+craft NativeCompilerTests__test_compiles_and_runs_native_executable(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-test-')
+    make executable := build_executable(PROGRAM, (Path(folder) / pick((os["name"] == "nt"), "sample.exe", "sample")), "native.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "12\n10\nnative ✓\n")
+}
+
+craft NativeCompilerTests__test_verified_native_build_cache_reuses_identical_artifacts(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-cache-')
+    make root := Path(folder)
+    make cache := (root / "cache")
+    make first := build_executable(PROGRAM, (root / pick((os["name"] == "nt"), "first.exe", "first")), "cached.rpr", compiler, cache)
+    make entries := "[path for path in cache.iterdir() if path.is_dir()]"
+    make _ := self["assertEqual"](len(entries), 1)
+    make second := (root / pick((os["name"] == "nt"), "second.exe", "second"))
+    # py-with: patch('reaper.native_compiler.subprocess.run', side_effect=AssertionError('cache miss'))
+    make _ := build_executable(PROGRAM, second, "cached.rpr", compiler, cache)
+    make _ := run["assert_not_called"]()
+    make _ := self["assertEqual"](first["read_bytes"](), second["read_bytes"]())
+}
+
+craft NativeCompilerTests__test_corrupt_native_cache_entry_is_rebuilt(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-cache-corrupt-')
+    make root := Path(folder)
+    make cache := (root / "cache")
+    make output := (root / pick((os["name"] == "nt"), "program.exe", "program"))
+    make _ := build_executable(PROGRAM, output, "cached.rpr", compiler, cache)
+    make entries := "[path for path in cache.iterdir() if path.is_dir()]"
+    make _ := self["assertEqual"](len(entries), 1)
+    make cached_name := pick((os["name"] == "nt"), "program.exe", "program")
+    make _ := (entries[0] / cached_name)["write_bytes"]("b'corrupt cache payload'")
+    # py-with: patch('reaper.native_compiler.subprocess.run', wraps=native_compiler.subprocess.run)
+    make _ := build_executable(PROGRAM, output, "cached.rpr", compiler, cache)
+    make _ := self["assertEqual"](run["call_count"], 1)
+    make result := subprocess["run"]([str(output)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "12\n10\nnative ✓\n")
+}
+
+craft NativeCompilerTests__test_native_link_flags_are_ordered_and_skip_unfingerprinted_cache(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-link-')
+    make root := Path(folder)
+    make output := (root / pick((os["name"] == "nt"), "program.exe", "program"))
+    make cache := (root / "cache")
+    make observed := []
+    craft fake_compiler(command) {
+        make _ := observed["extend"](command)
+        make executable := Path(command[(command["index"]("-o") + 1)])
+        make _ := executable["write_bytes"]("b'test executable'")
+        yield subprocess["CompletedProcess"](command, 0, "", "")
+    }
+
+    # py-with: patch('reaper.native_compiler.find_c_compiler', return_value='fakecc'), patch('reaper.native_compiler.shutil.which', return_value=str(root / 'fakecc')), patch('reaper.native_compiler.subprocess.run', side_effect=fake_compiler)
+    make _ := build_executable("emit 1\n", output, "linked.rpr", [root], [root], ["sqlite3"], cache)
+    make _ := self["assertIn"]("-I" ++ text(root["resolve"]()), observed)
+    make _ := self["assertIn"]("-L" ++ text(root["resolve"]()), observed)
+    make _ := self["assertIn"]("-lsqlite3", observed)
+    make c_source := next("(item for item in observed if item.endswith('.c'))")
+    make _ := self["assertLess"](observed["index"](c_source), observed["index"]("-lsqlite3"))
+    make _ := self["assertFalse"](cache["exists"]())
+}
+
+craft NativeCompilerTests__test_native_link_library_names_reject_compiler_flags(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-link-invalid-')
+    make output := (Path(folder) / "program")
+    # py-with: self.assertRaisesRegex(ValueError, 'invalid link library name')
+    make _ := build_executable("emit 1\n", output, ["-Wl,--as-needed"])
+}
+
+craft NativeCompilerTests__test_rejects_unknown_names_and_immutable_assignment(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, "unknown name 'missing'")
+    make _ := compile_source("emit missing\n", "bad-name.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'cannot be changed')
+    make _ := compile_source("make fixed := 1\nchange fixed := 2\n", "immutable.rpr")
+}
+
+craft NativeCompilerTests__test_requires_a_value_return_on_every_function_path(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'yield on every control-flow path')
+    make _ := compile_source("craft unfinished() { make value := 1\n}\n", "missing-return.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'must yield an integer')
+    make _ := compile_source("craft flag() { yield true\n}\n", "boolean-return.rpr")
+}
+
+craft NativeCompilerTests__test_rejects_effects_inside_native_functions(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'cannot emit output')
+    make _ := compile_source("craft noisy() { emit 1\n yield 0\n}\n", "effect.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'cannot mutate global bindings')
+    make _ := compile_source("vary count := 0\ncraft change_count() { change count := 1\n yield count\n}\n", "global-write.rpr")
+}
+
+craft NativeCompilerTests__test_native_text_formats_i64_and_preserves_existing_text(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "craft square(value) {\n    yield value * value\n}\nmake answer := square(9)\nmake rendered := text(answer)\nemit \"square(9) = \" ++ rendered\nemit text(-42)\nemit text(true)\nemit text(\"already text\")\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-text-')
+    make executable := build_executable(source, (Path(folder) / pick((os["name"] == "nt"), "text.exe", "text")), "native-text.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "square(9) = 81\n-42\ntrue\nalready text\n")
+}
+
+craft NativeCompilerTests__test_native_utf8_string_search_matches_reference_semantics(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "emit contains(\"ёжик\", \"ёж\")\nemit contains(\"ёжик\", \"кот\")\nemit starts_with(\"Київський Reaper\", \"Київ\")\nemit starts_with(\"Київ\", \"\")\nemit ends_with(\"source.rpr\", \".rpr\")\nemit ends_with(\"Reaper\", \"\")\nemit ends_with(\"Reaper\", \"reap\")\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-utf8-search-')
+    make executable := build_executable(source, (Path(folder) / pick((os["name"] == "nt"), "search.exe", "search")), "utf8-search.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "true\nfalse\ntrue\ntrue\ntrue\ntrue\nfalse\n")
+}
+
+craft NativeCompilerTests__test_native_string_search_rejects_non_text_membership(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'accepts text and text')
+    make _ := compile_source("emit contains([1, 2], 1)", "native-list-contains.rpr")
+}
+
+craft NativeCompilerTests___run_native_source(self, source, filename) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-short-circuit-')
+    make executable := (Path(folder) / pick((os["name"] == "nt"), "program.exe", "program"))
+    make _ := build_executable(source, executable, filename, compiler)
+    yield subprocess["run"]([str(executable)], true, true, false)
+}
+
+craft NativeCompilerTests__test_operand_valued_short_circuit_preserves_values_and_laziness(self) {
+    make source := "emit 0 or 5\nemit 1 and 7\nemit false and (1 // 0 == 0)\nemit 0 and 99\nvary left := 0\nvary one := 1\nemit 0 or one\nemit left or 9\nemit one and 8\n"
+    make result := self["_run_native_source"](source, "short-circuit.rpr")
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "5\n7\nfalse\n0\n1\n9\n8\n")
+    make _ := self["assertEqual"](result["stderr"], "")
+}
+
+craft NativeCompilerTests__test_short_circuit_loop_condition_is_recomputed_each_iteration(self) {
+    make source := "vary index := 0\nloop while index < 3 and (10 // (3 - index) > 0) {\n    change index := index + 1\n}\nemit index\n"
+    make result := self["_run_native_source"](source, "short-circuit-loop.rpr")
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "3\n")
+    make _ := self["assertEqual"](result["stderr"], "")
+}
+
+craft NativeCompilerTests__test_native_short_circuit_rejects_mixed_static_operand_types(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'matching operand types')
+    make _ := compile_source("emit 0 or true\n", "short-circuit-types.rpr")
+}
+
+craft NativeCompilerTests__test_rejects_unsupported_dynamic_features_explicitly(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'decimal or nothing literals')
+    make _ := compile_source("emit 1.5\n", "decimal.rpr")
+}
+
+craft NativeCompilerTests__test_native_output_cannot_overwrite_source(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-path-')
+    make source := (Path(folder) / "program.rpr")
+    make _ := source["write_text"](PROGRAM, "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'must not overwrite')
+    make _ := build_executable(PROGRAM, source, str(source))
+}
+
+craft NativeCompilerTests__test_floor_division_and_modulo_match_language_semantics(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "emit -7 // 3\nemit -7 % 3\nemit 7 // -3\nemit 7 % -3\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-division-')
+    make executable := build_executable(source, (Path(folder) / "division"), "division.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "-3\n2\n-3\n-2\n")
+}
+
+craft NativeCompilerTests__test_minimum_signed_integer_literal_is_supported(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-min-i64-')
+    make executable := build_executable("emit -9223372036854775808\n", (Path(folder) / "minimum"), "minimum.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"], "-9223372036854775808\n")
+}
+
+craft NativeCompilerTests__test_native_strings_arrays_maps_and_scoped_drops(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "vary values := [7, 8]\nemit len(values)\nemit values[1]\nchange values := push(values, 9)\nemit values\n\nvary stock := {\"apples\": 4, \"pears\": 2}\nemit stock[\"pears\"]\nchange stock := put(stock, \"pears\", 5)\nemit has(stock, \"apples\")\nemit len(stock)\nemit stock\nemit \"Reaper\" ++ \" Native\"\n\nwhen true {\n    make temporary := [4, 5]\n    emit len(temporary)\n}\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-collections-')
+    make executable := build_executable(source, (Path(folder) / "collections"), "collections.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 0, result["stderr"])
+    make _ := self["assertEqual"](result["stdout"]["splitlines"](), ["2", "8", "[7, 8, 9]", "2", "true", "2", "{\"apples\": 4, \"pears\": 5}", "Reaper Native", "2"])
+}
+
+craft NativeCompilerTests__test_native_collections_reject_unsupported_element_types(self) {
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'contain i64')
+    make _ := compile_source("emit [\"text\"]\n", "array-type.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'keys must be strings')
+    make _ := compile_source("emit {1: 2}\n", "map-key-type.rpr")
+    # py-with: self.assertRaisesRegex(NativeCompileError, 'values must be integers')
+    make _ := compile_source("emit {\"name\": \"value\"}\n", "map-value-type.rpr")
+}
+
+craft NativeCompilerTests__test_overflow_is_reported_at_runtime(self) {
+    # py-try
+    make compiler := find_c_compiler()
+    # py-except NativeToolchainError
+    make _ := self["skipTest"]("GCC-compatible C compiler is not installed")
+    make source := "emit 9223372036854775807 + 1\n"
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-overflow-')
+    make executable := build_executable(source, (Path(folder) / "overflow"), "overflow.rpr", compiler)
+    make result := subprocess["run"]([str(executable)], true, true, false)
+    make _ := self["assertEqual"](result["returncode"], 1)
+    make _ := self["assertEqual"](result["stdout"], "")
+    make _ := self["assertIn"]("signed integer overflow", result["stderr"])
+}
+
+# @staticmethod
+craft NativeCompilerTests___minimal_pe32_plus_image() {
+    make image := bytearray(512)
+    # py-assign: image[0:2] = b'MZ'
+    vary _tmp_assign := "b'MZ'"
+    # py-assign: image[60:64] = 128 .to_bytes(4, 'little')
+    change _tmp_assign := 128["to_bytes"](4, "little")
+    # py-assign: image[128:132] = b'PE\x00\x00'
+    change _tmp_assign := "b'PE\\x00\\x00'"
+    # py-assign: image[132:134] = 34404 .to_bytes(2, 'little')
+    change _tmp_assign := 34404["to_bytes"](2, "little")
+    # py-assign: image[134:136] = 1 .to_bytes(2, 'little')
+    change _tmp_assign := 1["to_bytes"](2, "little")
+    # py-assign: image[148:150] = 240 .to_bytes(2, 'little')
+    change _tmp_assign := 240["to_bytes"](2, "little")
+    # py-assign: image[150:152] = 2 .to_bytes(2, 'little')
+    change _tmp_assign := 2["to_bytes"](2, "little")
+    # py-assign: image[152:154] = b'\x0b\x02'
+    change _tmp_assign := "b'\\x0b\\x02'"
+    yield bytes(image)
+}
+
+craft NativeCompilerTests__test_windows_pe32_plus_verifier_rejects_host_executable_bytes(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-pe-reject-')
+    make candidate := (Path(folder) / "not-windows.exe")
+    make _ := candidate["write_bytes"](("b'\\x7fELF'" + bytes(256)))
+    # py-with: self.assertRaisesRegex(NativeToolchainError, 'MZ signature')
+    make _ := native_compiler["_verify_windows_pe32_plus"](candidate)
+}
+
+craft NativeCompilerTests__test_windows_pe32_plus_verifier_accepts_amd64_image(self) {
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-pe-verify-')
+    make candidate := (Path(folder) / "valid.exe")
+    make _ := candidate["write_bytes"](self["_minimal_pe32_plus_image"]())
+    make _ := native_compiler["_verify_windows_pe32_plus"](candidate)
+}
+
+craft NativeCompilerTests__test_windows_target_requires_exe_extension(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'ending in .exe')
+    make _ := build_executable("emit 42\n", "program.bin", "windows-x64")
+}
+
+craft NativeCompilerTests__test_windows_target_build_verifies_pe_output_and_links_statically(self) {
+    make image := self["_minimal_pe32_plus_image"]()
+    craft fake_compiler(command) {
+        make _ := Path(command[(-1)])["write_bytes"](image)
+        yield subprocess["CompletedProcess"](command, 0, "", "")
+    }
+
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-windows-aot-')
+    make output := (Path(folder) / "program.exe")
+    # py-with: patch('reaper.native_compiler.find_windows_c_compiler', return_value='x86_64-w64-mingw32-gcc'), patch('reaper.native_compiler.shutil.which', return_value='/usr/bin/cc'), patch('reaper.native_compiler.subprocess.run', side_effect=fake_compiler)
+    make result := build_executable("emit 42\n", output, "program.rpr", "windows-x64")
+    make _ := self["assertEqual"](result, output["resolve"]())
+    make _ := self["assertEqual"](output["read_bytes"](), image)
+    make command := run["call_args"]["args"][0]
+    make _ := self["assertIn"]("-static", command)
+    make _ := self["assertIn"]("-static-libgcc", command)
+    make _ := self["assertNotIn"]("--target=x86_64-w64-windows-gnu", command)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,85 @@
+# Potreby Combat Runtime Governor v1
+# Keeps the 60 Hz deterministic simulation contract separate from telemetry.
+# Telemetry may be sampled every 730 ms; simulation ticks are never skipped or retimed.
+
+export craft potreby_simulation_hz() {
+    yield 60
+}
+
+export craft potreby_frame_budget_us() {
+    yield 16667
+}
+
+export craft potreby_telemetry_interval_ms() {
+    yield 730
+}
+
+# Frame sample: [tick, update_us, render_us, queue_depth, state_checksum].
+export craft potreby_frame_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 5 { yield false }
+    when kind(sample[0]) != "number" or sample[0] < 0 or sample[0] % 1 != 0 { yield false }
+    when kind(sample[1]) != "number" or sample[1] < 0 { yield false }
+    when kind(sample[2]) != "number" or sample[2] < 0 { yield false }
+    when kind(sample[3]) != "number" or sample[3] < 0 or sample[3] % 1 != 0 { yield false }
+    when kind(sample[4]) != "text" or size(sample[4]) == 0 { yield false }
+    yield true
+}
+
+export craft potreby_frame_band(sample) {
+    when not potreby_frame_sample_valid(sample) { yield "invalid" }
+    make total_us := sample[1] + sample[2]
+    when total_us > potreby_frame_budget_us() { yield "over-budget" }
+    when total_us >= 13334 { yield "hot" }
+    when total_us >= 10000 { yield "warm" }
+    yield "cool"
+}
+
+# Fixed-capacity history is for diagnostics only; the combat state is untouched.
+export craft potreby_frame_history_push(history, sample, capacity) {
+    when kind(history) != "list" or kind(capacity) != "number" or
+         capacity < 1 or capacity > 600 or capacity % 1 != 0 or
+         not potreby_frame_sample_valid(sample) {
+        yield ["invalid", history]
+    }
+    vary next := []
+    when size(history) < capacity {
+        each item in history {
+            when not potreby_frame_sample_valid(item) { yield ["invalid", history] }
+            change next := push(next, item)
+        }
+    } otherwise {
+        when size(history) == 0 { yield ["invalid", history] }
+        vary index := 1
+        loop while index < size(history) {
+            when not potreby_frame_sample_valid(history[index]) { yield ["invalid", history] }
+            change next := push(next, history[index])
+            change index := index + 1
+        }
+    }
+    change next := push(next, sample)
+    yield ["ok", next]
+}
+
+# Replay verification is exact: no tolerance, interpolation, or silent repair.
+export craft potreby_replay_guard(expected_tick, actual_tick,
+                                  expected_checksum, actual_checksum) {
+    when kind(expected_tick) != "number" or kind(actual_tick) != "number" or
+         kind(expected_checksum) != "text" or kind(actual_checksum) != "text" {
+        yield "invalid-replay-descriptor"
+    }
+    when expected_tick != actual_tick { yield "replay-tick-diverged" }
+    when expected_checksum != actual_checksum { yield "replay-state-diverged" }
+    yield "replay-state-match"
+}
+
+assert(potreby_simulation_hz() == 60, "fixed simulation rate")
+assert(potreby_frame_budget_us() == 16667, "60 Hz frame budget")
+assert(potreby_telemetry_interval_ms() == 730, "independent telemetry pulse")
+assert(potreby_frame_band([10, 5000, 3000, 0, "abc"]) == "cool", "frame load band")
+assert(potreby_frame_band([11, 10000, 8000, 0, "def"]) == "over-budget", "over-budget visible")
+assert(potreby_replay_guard(120, 120, "state-a", "state-a") == "replay-state-match",
+       "identical deterministic replay")
+assert(potreby_replay_guard(120, 121, "state-a", "state-a") == "replay-tick-diverged",
+       "tick divergence is not concealed")
+assert(potreby_replay_guard(120, 120, "state-a", "state-b") == "replay-state-diverged",
+       "state divergence is not concealed")

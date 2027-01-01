@@ -1,0 +1,8 @@
+# Converted from Python: integrated/DAK/native/pkg/dakpkg.py
+# Target language: Reaper (.rpr)
+
+# Canonical DAK package manager entry point.
+# py-import: from duckpkg import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

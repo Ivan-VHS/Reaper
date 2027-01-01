@@ -1,0 +1,65 @@
+# Converted from C#: integrated/Reaper/polyglot/csharp/VhsPolyglot.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Reflection;
+# cs: using System.Runtime.InteropServices;
+
+# cs: namespace Vhs.Polyglot;
+
+# cs: [StructLayout(LayoutKind.Sequential)]
+# cs: internal struct VhsPolyglotModuleV1
+# cs: {
+    # cs: internal uint AbiVersion;
+    # cs: internal uint StructSize;
+    # cs: internal nint ModuleIdUtf8;
+    # cs: internal nint ModuleVersionUtf8;
+    # cs: internal ulong Capabilities;
+}
+
+# cs: internal static class VhsPolyglotNative
+# cs: {
+    # cs: private const string LibraryName = "vhs_polyglot";
+
+    # cs: static VhsPolyglotNative()
+    # cs: {
+        # cs: NativeLibrary.SetDllImportResolver(typeof(VhsPolyglotNative).Assembly, ResolveLibrary);
+    }
+
+    # cs: [DllImport(LibraryName, EntryPoint = "vhs_polyglot_abi_version", ExactSpelling = true,
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: internal static extern uint AbiVersion();
+
+    # cs: [DllImport(LibraryName, EntryPoint = "vhs_polyglot_validate_module_v1", ExactSpelling = true,
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: internal static extern int ValidateModule(ref VhsPolyglotModuleV1 module);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "vhs_polyglot_status_name", ExactSpelling = true,
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: internal static extern nint StatusName(int status);
+
+    # cs: private static nint ResolveLibrary(
+        # cs: string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
+    # cs: {
+        # cs: _ = assembly;
+        # cs: _ = searchPath;
+
+        # cs: if (!string.Equals(libraryName, LibraryName, StringComparison.Ordinal))
+        # cs: {
+            yield nint.Zero
+        }
+
+        # cs: string? directory = Environment.GetEnvironmentVariable("VHS_POLYGLOT_NATIVE_DIR");
+        # cs: if (string.IsNullOrWhiteSpace(directory))
+        # cs: {
+            yield nint.Zero
+        }
+
+        # cs: string fileName = OperatingSystem.IsWindows()
+            # cs: ? "vhs_polyglot.dll"
+            # cs: : OperatingSystem.IsMacOS()
+                # cs: ? "libvhs_polyglot.dylib"
+                # cs: : "libvhs_polyglot.so";
+
+        yield NativeLibrary.Load(Path.Combine(directory, fileName))
+    }
+}

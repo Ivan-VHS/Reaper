@@ -1,0 +1,412 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/duckos/beelzebub/BeelzebubAV.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import javax.swing.*;
+# java: import javax.swing.filechooser.FileNameExtensionFilter;
+# java: import java.awt.*;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.LinkOption;
+# java: import java.nio.file.Path;
+# java: import java.util.*;
+# java: import java.io.BufferedReader;
+# java: import java.util.concurrent.ExecutorService;
+# java: import java.util.concurrent.Executors;
+# java: import java.util.concurrent.atomic.AtomicBoolean;
+
+# java: final class BeelzebubAV {
+    # java: private static final Color BLACK = new Color(8,8,8), PANEL = new Color(21,21,21),
+            # java: RAISED = new Color(36,36,36), YELLOW = new Color(255,212,0),
+            # java: WHITE = Color.WHITE, MUTED = new Color(166,166,166), BORDER = new Color(58,58,58);
+    # java: private final JFrame frame = new JFrame("Beelzebub AV · DAK");
+    # java: private final CardLayout pageLayout = new CardLayout();
+    # java: private final JPanel pages = new JPanel(pageLayout);
+    # java: private final JLabel state = label("READY · Защита по запросу", 12, YELLOW);
+    # java: private final JLabel files = label("0", 26, WHITE), detections = label("0", 26, YELLOW), indicators = label("0", 26, WHITE);
+    # java: private final JLabel selectedPath = label("Папка не выбрана", 12, MUTED);
+    # java: private final JLabel liveState = label("Наблюдение выключено", 13, MUTED);
+    # java: private final JLabel progressText = label("Ожидание сканирования", 12, MUTED);
+    # java: private final JProgressBar progress = new JProgressBar();
+    # java: private final JTextArea log = new JTextArea();
+    # java: private final DefaultListModel<ScanResult.Finding> findingModel = new DefaultListModel<>();
+    # java: private final JList<ScanResult.Finding> findingList = new JList<>(findingModel);
+    # java: private final DefaultListModel<QuarantineService.Entry> quarantineModel = new DefaultListModel<>();
+    # java: private final JList<QuarantineService.Entry> quarantineList = new JList<>(quarantineModel);
+    # java: private JTextArea intelOutput;
+    # java: private final ExecutorService workers = Executors.newFixedThreadPool(2, task -> {
+        # java: Thread thread = new Thread(task, "beelzebub-av-worker"); thread.setDaemon(true); return thread;
+    # java: });
+    # java: private final AtomicBoolean cancelled = new AtomicBoolean(false);
+    # java: private final SignatureCatalog signatures;
+    # java: private final ScannerEngine engine;
+    # java: private final QuarantineService quarantine;
+    # java: private final ScanWatcher watcher;
+    # java: private Path directory;
+    # java: private boolean scanning;
+
+    # java: static void open() {
+        # java: SwingUtilities.invokeLater(() -> {
+            # java: try { new BeelzebubAV().show(); }
+            # java: catch (Exception error) { JOptionPane.showMessageDialog(null, error.getMessage(), "Beelzebub AV", JOptionPane.ERROR_MESSAGE); }
+        # java: });
+    }
+
+    # java: private BeelzebubAV() throws Exception {
+        # java: signatures = new SignatureCatalog();
+        # java: engine = new ScannerEngine(signatures);
+        # java: quarantine = new QuarantineService();
+        # java: watcher = new ScanWatcher(engine, finding -> SwingUtilities.invokeLater(() -> {
+            # java: detections.setText(Integer.toString(Integer.parseInt(detections.getText()) + 1));
+            # java: append("LIVE · " + finding.severity() + " · " + finding.path() + " · " + finding.reason());
+            # java: state.setText("ALERT · Найден объект для проверки");
+        # java: }));
+        # java: UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        # java: frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        # java: frame.addWindowListener(new java.awt.event.WindowAdapter() {
+            # java: @Override public void windowClosing(java.awt.event.WindowEvent event) { close(); }
+        # java: });
+        # java: frame.setMinimumSize(new Dimension(920,620));
+        # java: frame.setSize(1160,740);
+        # java: frame.setLocationRelativeTo(null);
+        # java: build();
+        # java: refreshQuarantine();
+        # java: indicators.setText(Integer.toString(signatures.size()));
+    }
+
+    craft show() {
+
+    craft build() {
+        # java: JPanel root = new JPanel(new BorderLayout()); root.setBackground(BLACK);
+        # java: JPanel sidebar = new JPanel(); sidebar.setBackground(PANEL); sidebar.setPreferredSize(new Dimension(218,0));
+        # java: sidebar.setBorder(BorderFactory.createMatteBorder(0,0,0,1,BORDER));
+        # java: sidebar.setLayout(new BoxLayout(sidebar,BoxLayout.Y_AXIS));
+        # java: JPanel brand = new JPanel(new BorderLayout(12,0)); brand.setOpaque(false);
+        # java: brand.setBorder(BorderFactory.createEmptyBorder(24,18,28,18));
+        # java: brand.add(new Mark(),BorderLayout.WEST);
+        # java: JPanel brandText = new JPanel(new GridLayout(2,1)); brandText.setOpaque(false);
+        # java: brandText.add(label("BEELZEBUB",16,WHITE)); brandText.add(label("DAK SECURITY",9,MUTED));
+        # java: brand.add(brandText,BorderLayout.CENTER); sidebar.add(brand);
+        # java: nav(sidebar,"OVERVIEW","overview"); nav(sidebar,"SCANNER","scanner");
+        # java: nav(sidebar,"FIREWALL","firewall"); nav(sidebar,"LIVE GUARD","guard");
+        # java: nav(sidebar,"QUARANTINE","quarantine"); nav(sidebar,"SIGNATURES","signatures");
+        # java: nav(sidebar,"HONEYPOT INTEL","intel");
+        # java: sidebar.add(Box.createVerticalGlue());
+        # java: JPanel footer = new JPanel(new GridLayout(2,1,0,6)); footer.setOpaque(false);
+        # java: footer.setBorder(BorderFactory.createEmptyBorder(18,18,22,18));
+        # java: footer.add(label("JAVA 17+ · LOCAL ENGINE",9,MUTED)); footer.add(label("DAK MORA · BLACK / WHITE / YELLOW",8,YELLOW)); sidebar.add(footer);
+
+        # java: JPanel header = new JPanel(new BorderLayout()); header.setBackground(BLACK);
+        # java: header.setBorder(BorderFactory.createEmptyBorder(20,26,16,26));
+        # java: JPanel heading = new JPanel(new GridLayout(2,1,0,5)); heading.setOpaque(false);
+        # java: heading.add(label("BEELZEBUB AV",22,WHITE));
+        # java: heading.add(label("Endpoint protection · локальное сканирование",12,MUTED));
+        # java: header.add(heading,BorderLayout.WEST); header.add(state,BorderLayout.EAST);
+        # java: pages.add(overview(),"overview"); pages.add(scanner(),"scanner");
+        # java: pages.add(new FirewallPage(this::append),"firewall"); pages.add(guard(),"guard");
+        # java: pages.add(quarantinePage(),"quarantine"); pages.add(signaturesPage(),"signatures"); pages.add(intelPage(),"intel");
+        # java: root.add(sidebar,BorderLayout.WEST); root.add(header,BorderLayout.NORTH); root.add(pages,BorderLayout.CENTER);
+        # java: frame.setContentPane(root);
+    }
+
+    craft nav(sidebar, text, page) {
+        # java: JButton button=button(text,false); button.setHorizontalAlignment(SwingConstants.LEFT);
+        # java: button.setMaximumSize(new Dimension(210,46));
+        # java: button.addActionListener(event->pageLayout.show(pages,page)); sidebar.add(button);
+    }
+
+    craft overview() {
+        # java: JPanel panel=content(); panel.setLayout(new BorderLayout(0,20));
+        # java: JPanel intro=new JPanel(new BorderLayout(18,0)); intro.setOpaque(false);
+        # java: JPanel copy=new JPanel(new GridLayout(3,1,0,8)); copy.setOpaque(false);
+        # java: copy.add(label("Ваши файлы. Под вашим контролем.",23,WHITE));
+        # java: copy.add(label("Потоковая проверка, локальные индикаторы и обратимый карантин.",13,MUTED));
+        # java: copy.add(label("Без скрытых удалений и отправки файлов в облако.",12,YELLOW));
+        # java: intro.add(copy,BorderLayout.CENTER); intro.add(new Mark(),BorderLayout.EAST); panel.add(intro,BorderLayout.NORTH);
+        # java: JPanel metrics=new JPanel(new GridLayout(2,2,14,14)); metrics.setOpaque(false);
+        # java: metrics.add(metric("ФАЙЛЫ ПРОВЕРЕНО",files)); metrics.add(metric("НАХОДКИ",detections));
+        # java: metrics.add(metric("ЛОКАЛЬНЫЕ SHA-256 ИНДИКАТОРЫ",indicators));
+        # java: JPanel action=card(); action.setLayout(new BorderLayout(0,10));
+        # java: action.add(label("БЫСТРОЕ ДЕЙСТВИЕ",10,YELLOW),BorderLayout.NORTH);
+        # java: JButton scan=button("Выбрать папку и сканировать",true);
+        # java: scan.addActionListener(event->{chooseDirectory(); if(directory!=null){pageLayout.show(pages,"scanner");startScan();}});
+        # java: action.add(scan,BorderLayout.CENTER); metrics.add(action); panel.add(metrics,BorderLayout.CENTER);
+        # java: JPanel note=card(); note.setLayout(new GridLayout(2,1,0,7));
+        # java: note.add(label("СТАТУС ЗАЩИТЫ",10,YELLOW));
+        # java: note.add(label("Локальный сканер, карантин и отдельный firewall. Нативный фильтр ядра DAK пока не подключён.",12,MUTED));
+        # java: panel.add(note,BorderLayout.SOUTH); return panel;
+    }
+
+    craft scanner() {
+        # java: JPanel panel=content(); panel.setLayout(new BorderLayout(0,12));
+        # java: panel.add(section("СКАНЕР","Рекурсивная проверка без запуска исследуемых файлов"),BorderLayout.NORTH);
+        # java: JPanel top=card(); top.setLayout(new BorderLayout(10,9));
+        # java: top.add(label("ЦЕЛЕВАЯ ПАПКА",10,YELLOW),BorderLayout.NORTH); top.add(selectedPath,BorderLayout.CENTER);
+        # java: JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0)); actions.setOpaque(false);
+        # java: JButton choose=button("Выбрать папку",false); choose.addActionListener(e->chooseDirectory()); actions.add(choose);
+        # java: JButton start=button("Начать сканирование",true); start.addActionListener(e->startScan()); actions.add(start);
+        # java: JButton stop=button("Остановить",false); stop.addActionListener(e->cancelled.set(true)); actions.add(stop);
+        # java: JButton isolate=button("Поместить выбранную находку в карантин",false); isolate.addActionListener(e->quarantineFinding()); actions.add(isolate);
+        # java: top.add(actions,BorderLayout.SOUTH); panel.add(top,BorderLayout.NORTH);
+        # java: JPanel lower=new JPanel(new BorderLayout(0,8)); lower.setOpaque(false);
+        # java: progress.setForeground(YELLOW); progress.setBackground(RAISED); lower.add(progress,BorderLayout.NORTH);
+        # java: lower.add(progressText,BorderLayout.CENTER);
+        # java: findingList.setBackground(PANEL); findingList.setForeground(WHITE);
+        # java: findingList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        # java: findingList.setCellRenderer(new DefaultListCellRenderer(){
+            # java: @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){
+                # java: JLabel item=(JLabel)super.getListCellRendererComponent(list,value,index,selected,focus);
+                # java: if(value instanceof ScanResult.Finding f) item.setText(f.severity()+" · "+f.name()+" · "+f.path());
+                # java: item.setBorder(BorderFactory.createEmptyBorder(8,10,8,10));
+                # java: item.setBackground(selected?new Color(58,49,0):PANEL); item.setForeground(WHITE); return item;
+            }
+        # java: });
+        # java: lower.add(new JScrollPane(findingList),BorderLayout.CENTER);
+        # java: log.setEditable(false); log.setBackground(BLACK); log.setForeground(MUTED); log.setFont(new Font("Monospaced",Font.PLAIN,11));
+        # java: log.setRows(5); lower.add(new JScrollPane(log),BorderLayout.SOUTH);
+        # java: panel.add(lower,BorderLayout.CENTER); return panel;
+    }
+
+    craft guard() {
+        # java: JPanel panel=content(); panel.setLayout(new BorderLayout(0,14));
+        # java: panel.add(section("LIVE GUARD","Наблюдение за выбранной папкой через Java WatchService"),BorderLayout.NORTH);
+        # java: JPanel body=card(); body.setLayout(new GridLayout(5,1,0,12));
+        # java: body.add(label("Выберите каталоги, которые нужно отслеживать при создании и изменении файлов.",13,WHITE));
+        # java: body.add(liveState);
+        # java: JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0)); actions.setOpaque(false);
+        # java: JButton choose=button("Выбрать папку",false); choose.addActionListener(e->chooseDirectory()); actions.add(choose);
+        # java: JButton start=button("Включить наблюдение",true); start.addActionListener(e->startWatcher()); actions.add(start);
+        # java: JButton stop=button("Остановить",false); stop.addActionListener(e->{watcher.close();liveState.setText("Наблюдение выключено");}); actions.add(stop);
+        # java: body.add(actions);
+        # java: body.add(label("Это не kernel minifilter и не перехватчик всех файловых операций ОС.",11,MUTED));
+        # java: body.add(label("Найденные объекты не удаляются автоматически.",11,YELLOW));
+        # java: panel.add(body,BorderLayout.NORTH); return panel;
+    }
+
+    craft quarantinePage() {
+        # java: JPanel panel=content(); panel.setLayout(new BorderLayout(0,12));
+        # java: panel.add(section("QUARANTINE","Хеш-проверка, безопасное восстановление, запрет перезаписи"),BorderLayout.NORTH);
+        # java: quarantineList.setBackground(PANEL); quarantineList.setForeground(WHITE);
+        # java: quarantineList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        # java: quarantineList.setCellRenderer(new DefaultListCellRenderer(){
+            # java: @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){
+                # java: JLabel item=(JLabel)super.getListCellRendererComponent(list,value,index,selected,focus);
+                # java: if(value instanceof QuarantineService.Entry entry)
+                    # java: item.setText(entry.name()+" · "+entry.sha256().substring(0,12)+"… · "+entry.originalPath());
+                # java: item.setBorder(BorderFactory.createEmptyBorder(9,12,9,12));
+                # java: item.setBackground(selected?new Color(58,49,0):PANEL); item.setForeground(WHITE); return item;
+            }
+        # java: });
+        # java: panel.add(new JScrollPane(quarantineList),BorderLayout.CENTER);
+        # java: JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0)); actions.setOpaque(false);
+        # java: JButton refresh=button("Обновить список",false); refresh.addActionListener(e->refreshQuarantine()); actions.add(refresh);
+        # java: JButton restore=button("Восстановить выбранное",true); restore.addActionListener(e->restoreSelected()); actions.add(restore);
+        # java: panel.add(actions,BorderLayout.SOUTH); return panel;
+    }
+
+    craft intelPage() {
+        # java: JPanel panel=content(); panel.setLayout(new BorderLayout(0,12));
+        # java: panel.add(section("HONEYPOT INTELLIGENCE","События Go Beelzebub · локальная аналитика · отдельный поток от файлового сканера"),BorderLayout.NORTH);
+        # java: JPanel top=card(); top.setLayout(new BorderLayout(0,8));
+        # java: top.add(label("Данные поступают от локального BAV Event Bridge. Учитываются только нормализованные события; исходные команды, пароли, cookies, заголовки и тела запросов не сохраняются.",12,MUTED),BorderLayout.CENTER);
+        # java: JButton refresh=button("Обновить события",true); refresh.addActionListener(e->refreshIntel());
+        # java: top.add(refresh,BorderLayout.SOUTH); panel.add(top,BorderLayout.NORTH);
+        # java: intelOutput=new JTextArea(); intelOutput.setEditable(false); intelOutput.setBackground(PANEL);
+        # java: intelOutput.setForeground(WHITE); intelOutput.setCaretColor(YELLOW);
+        # java: intelOutput.setFont(new Font("Monospaced",Font.PLAIN,12));
+        # java: intelOutput.setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
+        # java: panel.add(new JScrollPane(intelOutput),BorderLayout.CENTER);
+        # java: panel.add(label("Важно: honeypot-событие показывает поведение клиента на приманке, а не подтверждённое заражение файла. Такие события не запускают карантин и не меняют файлы пользователя.",11,YELLOW),BorderLayout.SOUTH);
+        # java: refreshIntel(); return panel;
+    }
+
+    craft refreshIntel() {
+        # java: if(intelOutput==null)return;
+        # java: Path root=AppPaths.events();
+        # java: StringBuilder display=new StringBuilder("BEELZEBUB AV · HONEYPOT INTELLIGENCE\n");
+        # java: display.append("Источник: ").append(root).append("\n\n");
+        # java: if(Files.isSymbolicLink(root)) {
+            # java: display.append("Отказ: каталог событий является символической ссылкой.");
+            # java: intelOutput.setText(display.toString()); return;
+        }
+        # java: if(!Files.isDirectory(root,LinkOption.NOFOLLOW_LINKS)) {
+            # java: display.append("Пока нет событий. Запустите локальный Go-мост и подключите к нему Beelzebub.\n");
+            # java: intelOutput.setText(display.toString()); return;
+        }
+        # java: java.util.List<Path> logs=new ArrayList<>();
+        # java: try(var stream=Files.list(root)) {
+            # java: stream.filter(path->!Files.isSymbolicLink(path) && Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)
+                    # java: && path.getFileName().toString().matches("events-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}\\.ndjson"))
+                    # java: .sorted(Comparator.comparing(path->path.getFileName().toString(),Comparator.reverseOrder()))
+                    # java: .limit(8).forEach(logs::add);
+        # java: } catch(Exception error) {
+            # java: display.append("Ошибка чтения каталога событий: ").append(error.getMessage());
+            # java: intelOutput.setText(display.toString()); return;
+        }
+        # java: Deque<String> rows=new ArrayDeque<>();
+        # java: int inspected=0;
+        # java: for(Path file:logs) {
+            # java: try(BufferedReader reader=Files.newBufferedReader(file,java.nio.charset.StandardCharsets.UTF_8)) {
+                # java: String line;
+                # java: while((line=reader.readLine())!=null) {
+                    # java: if(++inspected>10_000) break;
+                    # java: if(line.length()>48*1024)continue;
+                    # java: if(line.contains("\"Password\"") || line.contains("\"Cookies\"") || line.contains("\"HeadersMap\"")
+                            # java: || line.contains("\"CommandOutput\"") || line.contains("\"Body\"")) {
+                        # java: rows.addLast("REJECTED · raw/unredacted event schema in "+file.getFileName());
+                    # java: } else {
+                        # java: String severity=jsonString(line,"severity");
+                        # java: String protocol=jsonString(line,"protocol");
+                        # java: String source=jsonString(line,"source_ip");
+                        # java: String host=jsonString(line,"host");
+                        # java: String path=jsonString(line,"request_path");
+                        # java: String received=jsonString(line,"received_at");
+                        # java: String labels=jsonArray(line,"classifications");
+                        # java: rows.addLast(String.format(Locale.ROOT,"%s · %-8s %-6s %-21s %s %s %s",
+                                # java: received,severity,protocol,source,host,path,labels));
+                    }
+                    # java: if(rows.size()>300)rows.removeFirst();
+                }
+            # java: } catch(Exception error) {
+                # java: rows.addLast("READ ERROR · "+file.getFileName()+" · "+error.getMessage());
+            }
+        }
+        # java: if(rows.isEmpty())display.append("Событий пока нет.\n");
+        # java: else for(String row:rows)display.append(row).append('\n');
+        # java: display.append("\nВсего показано последних записей: ").append(rows.size());
+        # java: intelOutput.setText(display.toString()); intelOutput.setCaretPosition(0);
+    }
+
+    craft jsonString(json, key) {
+        # java: String marker="\""+key+"\":";
+        # java: int start=json.indexOf(marker); if(start<0)return "-";
+        # java: start+=marker.length();
+        # java: while(start<json.length() && Character.isWhitespace(json.charAt(start)))start++;
+        # java: if(start>=json.length() || json.charAt(start)!='"')return "-";
+        # java: start++; StringBuilder value=new StringBuilder(); boolean escaped=false;
+        # java: for(int index=start;index<json.length();index++) {
+            # java: char ch=json.charAt(index);
+            # java: if(escaped){value.append(ch);escaped=false;continue;}
+            # java: if(ch=='\\'){escaped=true;continue;}
+            # java: if(ch=='"')break;
+            # java: if(ch>=0x20)value.append(ch);
+        }
+        yield value.toString()
+    }
+
+    craft jsonArray(json, key) {
+        # java: String marker="\""+key+"\":[";
+        # java: int start=json.indexOf(marker); if(start<0)return "[]";
+        # java: start+=marker.length(); int end=json.indexOf(']',start);
+        # java: if(end<0)return "[]";
+        yield json.substring(start,end).replace('"',' ').trim()
+    }
+
+    craft signaturesPage() {
+        # java: JPanel panel=content(); panel.setLayout(new BorderLayout(0,14));
+        # java: panel.add(section("LOCAL INTELLIGENCE","Пользовательская база SHA-256 · без автообновления из сети"),BorderLayout.NORTH);
+        # java: JPanel body=card(); body.setLayout(new GridLayout(5,1,0,12));
+        # java: body.add(label("Загружено индикаторов: "+signatures.size(),18,WHITE));
+        # java: body.add(label("Формат: SHA256|HIGH|label или SHA256|CRITICAL|label",12,MUTED));
+        # java: body.add(label("Импортируйте только базы, которым доверяете. Файл списка локально валидируется.",12,WHITE));
+        # java: JButton load=button("Импортировать базу индикаторов",true); load.addActionListener(e->importSignatures()); body.add(load);
+        # java: body.add(label("Встроено: EICAR test string и ограниченные эвристики подозрительных команд.",11,YELLOW));
+        # java: panel.add(body,BorderLayout.NORTH); return panel;
+    }
+
+    craft chooseDirectory() {
+        # java: JFileChooser chooser=new JFileChooser(System.getProperty("user.home"));
+        # java: chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        # java: if(chooser.showOpenDialog(frame)==JFileChooser.APPROVE_OPTION){
+            # java: directory=chooser.getSelectedFile().toPath(); selectedPath.setText(directory.toString());
+        }
+    }
+
+    craft startScan() {
+        # java: if(scanning){JOptionPane.showMessageDialog(frame,"Сканирование уже выполняется.");return;}
+        # java: if(directory==null){chooseDirectory();if(directory==null)return;}
+        # java: scanning=true; cancelled.set(false); progress.setIndeterminate(true);
+        # java: progressText.setText("Сканирование запущено…"); state.setText("SCANNING · Анализ файлов");
+        # java: findingModel.clear();
+        # java: workers.submit(()->{
+            # java: try{
+                # java: ScanResult result=engine.scan(directory,cancelled,(count,bytes,current)->SwingUtilities.invokeLater(()->{
+                    # java: files.setText(Long.toString(count)); progressText.setText(count+" файлов · "+bytes+" байт · "+current.getFileName());
+                # java: }));
+                # java: SwingUtilities.invokeLater(()->{
+                    # java: scanning=false; progress.setIndeterminate(false); detections.setText(Long.toString(result.threatsFound()));
+                    # java: state.setText(result.threatsFound()==0?"CLEAN · Совпадений не найдено":"ALERT · Нужна проверка");
+                    # java: progressText.setText("Готово · "+result.filesScanned()+" файлов · "+result.threatsFound()+" находок · "+result.duration().toSeconds()+" сек.");
+                    # java: result.findings().forEach(f->{findingModel.addElement(f);append(f.severity()+" · "+f.name()+" · "+f.path()+" · "+f.reason());});
+                    # java: if(result.cancelled()) append("SCAN · Остановлено пользователем");
+                    # java: if(result.failures()>0) append("SCAN · Ошибок чтения: "+result.failures());
+                # java: });
+            # java: }catch(Exception error){
+                # java: SwingUtilities.invokeLater(()->{scanning=false;progress.setIndeterminate(false);state.setText("ERROR · Проверка прервана");append(String.valueOf(error.getMessage()));});
+            }
+        # java: });
+    }
+
+    craft quarantineFinding() {
+        # java: ScanResult.Finding finding=findingList.getSelectedValue(); if(finding==null)return;
+        # java: int answer=JOptionPane.showConfirmDialog(frame,
+                # java: "Переместить найденный файл в карантин?\n"+finding.path()+"\nФайл не будет удалён.",
+                # java: "Подтвердить карантин",JOptionPane.YES_NO_OPTION);
+        # java: if(answer!=JOptionPane.YES_OPTION)return;
+        # java: try{
+            # java: QuarantineService.Entry entry=quarantine.quarantine(finding.path());
+            # java: refreshQuarantine(); append("QUARANTINED · "+entry.name()+" · "+entry.sha256());
+            # java: findingModel.removeElement(finding);
+        # java: }catch(Exception error){JOptionPane.showMessageDialog(frame,error.getMessage(),"Карантин не выполнен",JOptionPane.ERROR_MESSAGE);}
+    }
+
+    craft startWatcher() {
+        # java: if(directory==null){chooseDirectory();if(directory==null)return;}
+        # java: try{watcher.start(directory);liveState.setText("Наблюдение включено: "+directory);state.setText("LIVE GUARD · Активно");}
+        # java: catch(Exception error){JOptionPane.showMessageDialog(frame,error.getMessage(),"Live Guard",JOptionPane.ERROR_MESSAGE);}
+    }
+
+    craft importSignatures() {
+        # java: JFileChooser chooser=new JFileChooser();
+        # java: chooser.setFileFilter(new FileNameExtensionFilter("SHA-256 indicator list","txt","sha256","db"));
+        # java: if(chooser.showOpenDialog(frame)!=JFileChooser.APPROVE_OPTION)return;
+        # java: try{
+            # java: int count=signatures.importFile(chooser.getSelectedFile().toPath());
+            # java: indicators.setText(Integer.toString(signatures.size()));
+            # java: JOptionPane.showMessageDialog(frame,"Импортировано индикаторов: "+count,"Beelzebub AV",JOptionPane.INFORMATION_MESSAGE);
+        # java: }catch(Exception error){JOptionPane.showMessageDialog(frame,error.getMessage(),"Ошибка базы",JOptionPane.ERROR_MESSAGE);}
+    }
+
+    craft refreshQuarantine() {
+        # java: try{quarantineModel.clear();for(var entry:quarantine.list())quarantineModel.addElement(entry);}
+        # java: catch(Exception error){append("QUARANTINE ERROR · "+error.getMessage());}
+    }
+
+    craft restoreSelected() {
+        # java: QuarantineService.Entry entry=quarantineList.getSelectedValue();if(entry==null)return;
+        # java: int answer=JOptionPane.showConfirmDialog(frame,"Восстановить в исходный путь?\n"+entry.originalPath(),
+                # java: "Подтверждение восстановления",JOptionPane.YES_NO_OPTION);
+        # java: if(answer!=JOptionPane.YES_OPTION)return;
+        # java: try{Path restored=quarantine.restore(entry.id());refreshQuarantine();append("RESTORED · "+restored);}
+        # java: catch(Exception error){JOptionPane.showMessageDialog(frame,error.getMessage(),"Восстановление отменено",JOptionPane.ERROR_MESSAGE);}
+    }
+
+    craft append(line) {
+    craft close() {
+    craft content() {
+    craft card() {
+    craft metric(title, value) {
+    craft section(title, subtitle) {
+    craft label(text, size, color) {
+    craft button(text, primary) {
+
+    # java: private static final class Mark extends JPanel {
+        # java: Mark(){setOpaque(false);setPreferredSize(new Dimension(62,62));}
+        # java: @Override protected void paintComponent(Graphics graphics){
+            # java: Graphics2D g=(Graphics2D)graphics.create();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            # java: g.setColor(YELLOW);g.fillRoundRect(4,4,54,54,16,16);g.setColor(BLACK);g.setFont(new Font("Serif",Font.BOLD,38));g.drawString("B",17,45);
+            # java: g.setColor(BLACK);g.drawOval(42,8,8,8);g.dispose();
+        }
+    }
+}
+}}}}}}}}}

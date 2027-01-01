@@ -1,0 +1,105 @@
+# RCC v1 reference-policy tests.
+# These tests validate decisions only; they do not generate or load executable code.
+import "../../policy/specs/services/runtime_capability_completion.rpr" as completion
+
+make required_evidence := ["ui-action-schema", "versioned-service-api", "device-capability-report"]
+make complete_evidence := ["ui-action-schema", "versioned-service-api", "device-capability-report", "existing-settings"]
+make incomplete_evidence := ["ui-action-schema", "versioned-service-api"]
+
+assert(completion["contract_synthesis_decision"](required_evidence, complete_evidence) == "synthesize-contract",
+       "complete evidence lets the system synthesize an underspecified contract")
+assert(completion["contract_synthesis_decision"](required_evidence, incomplete_evidence) == "clarification-required",
+       "missing evidence requires clarification instead of invented behavior")
+assert(completion["contract_synthesis_decision"](required_evidence, "not-a-list") == "invalid",
+       "malformed evidence is rejected")
+
+assert(completion["gap_decision"]("implemented", true, false, true, true) == "use-existing",
+       "implemented feature reuses its existing implementation")
+assert(completion["gap_decision"]("partial", true, false, true, true) == "complete-userland-gap",
+       "partial feature is eligible for bounded user-space completion")
+assert(completion["gap_decision"]("missing", true, false, true, true) == "complete-userland-gap",
+       "missing feature with a complete contract can enter the completion path")
+assert(completion["gap_decision"]("missing", false, true, true, true) == "synthesize-contract",
+       "underspecified feature is completed from sufficient trusted context")
+assert(completion["gap_decision"]("missing", false, false, true, true) == "clarification-required",
+       "underspecified feature with insufficient context asks for clarification")
+assert(completion["gap_decision"]("missing", true, false, false, true) == "wait-for-dependency",
+       "missing dependencies block generation")
+assert(completion["gap_decision"]("missing", true, false, true, false) == "unsupported-hardware",
+       "unsupported hardware is never simulated as available")
+assert(completion["gap_decision"]("unknown", true, false, true, true) == "reject-unknown-state",
+       "unknown maturity labels fail closed")
+assert(completion["gap_decision"]("missing", 1, false, true, true) == "invalid",
+       "malformed policy inputs are rejected")
+
+make advertised := ["equalizer", "channel_balance", "spatial_audio"]
+make requested_supported := ["equalizer", "spatial_audio"]
+make requested_unknown := ["equalizer", "active_noise_cancellation"]
+assert(completion["control_set_supported"](advertised, requested_supported),
+       "only controls advertised by the selected device are accepted")
+assert(not completion["control_set_supported"](advertised, requested_unknown),
+       "unsupported headphone controls are rejected")
+assert(not completion["control_set_supported"]("not-a-list", requested_supported),
+       "malformed hardware descriptors are rejected")
+
+make valid_stage := completion["module_admission"](
+    "userland", true, true, true, true, true, true, true, true, true
+)
+assert(valid_stage == ["stage", "userland-module"],
+       "verified and approved user-space module can be staged")
+
+make awaiting_approval := completion["module_admission"](
+    "userland", true, true, true, true, true, true, true, true, false
+)
+assert(awaiting_approval == ["awaiting-approval", "explicit-user-approval-required"],
+       "new module activation waits for explicit approval")
+
+assert(completion["module_admission"](
+    "kernel", true, true, true, true, true, true, true, true, true
+)[0] == "deny", "generated kernel code cannot be activated at runtime")
+assert(completion["module_admission"](
+    "driver", true, true, true, true, true, true, true, true, true
+)[0] == "deny", "generated drivers require a reviewed release path")
+assert(completion["module_admission"](
+    "userland", true, true, true, false, true, true, true, true, true
+)[1] == "sandbox-check-failed", "sandbox failure blocks activation")
+assert(completion["module_admission"](
+    "userland", true, true, true, true, false, true, true, true, true
+)[1] == "required-capability-not-granted", "missing capability blocks activation")
+assert(completion["module_admission"](
+    "userland", true, true, true, true, true, true, false, true, true
+)[1] == "rollback-not-ready", "activation without rollback is rejected")
+assert(completion["module_admission"](
+    "userland", true, true, true, true, true, true, true, false, true
+)[1] == "resource-budget-exceeded", "resource exhaustion blocks activation")
+
+assert(completion["next_state"]("requested", "resolve") == "resolving",
+       "request enters resolution")
+assert(completion["next_state"]("resolving", "synthesize-contract") == "contracting",
+       "incomplete contract enters evidence-based synthesis")
+assert(completion["next_state"]("contracting", "contract-ready") == "generating",
+       "synthesized contract enters candidate generation")
+assert(completion["next_state"]("contracting", "needs-clarification") == "awaiting-clarification",
+       "ambiguous requirements pause for a targeted clarification")
+assert(completion["next_state"]("awaiting-clarification", "supply-evidence") == "contracting",
+       "new evidence resumes contract synthesis")
+assert(completion["next_state"]("resolving", "generate") == "generating",
+       "complete contract skips synthesis")
+assert(completion["next_state"]("generating", "build") == "building",
+       "generated candidate enters isolated build")
+assert(completion["next_state"]("building", "verify") == "verifying",
+       "built candidate enters verification")
+assert(completion["next_state"]("verifying", "checks-passed") == "awaiting-approval",
+       "successful verification still requires approval")
+assert(completion["next_state"]("awaiting-approval", "approve") == "staging",
+       "approval permits staging")
+assert(completion["next_state"]("staging", "commit") == "active",
+       "only staged candidate can become active")
+assert(completion["next_state"]("staging", "commit-failed") == "rolled-back",
+       "failed activation enters rollback")
+assert(completion["next_state"]("active", "revoke") == "rolled-back",
+       "revocation restores the prior module")
+assert(completion["next_state"]("requested", "commit") == "reject-transition",
+       "illegal state jumps are rejected")
+
+emit "DAK_RUNTIME_CAPABILITY_COMPLETION_V1:PASS"

@@ -1,0 +1,88 @@
+# Layer-stack operations on the canonical compositing/layer.rpr record.
+# Stack order is bottom-to-top. Every operation returns a new list.
+import "layer.rpr" as layer_contract
+import "../core/limits.rpr" as limits
+
+export craft layer_stack_valid(layers) {
+    when kind(layers) != "list" or len(layers) > limits.max_tracks() { yield false }
+    vary seen := []
+    each item in layers {
+        when not layer_contract.layer_valid(item) { yield false }
+        vary duplicate := false
+        each layer_id in seen { when layer_id == item[0] { change duplicate := true } }
+        when duplicate { yield false }
+        change seen := push(seen, item[0])
+    }
+    yield true
+}
+
+export craft layer_index(layers, layer_id) {
+    each index in range(0, len(layers)) {
+        when layers[index][0] == layer_id { yield index }
+    }
+    yield -1
+}
+
+export craft set_layer_visibility(layers, layer_id, visible) {
+    when not layer_stack_valid(layers) or kind(visible) != "boolean" { yield ["error", "DIND-LAYER-0001", "Layer stack or visibility value is invalid."] }
+    make target := layer_index(layers, layer_id)
+    when target < 0 { yield ["error", "DIND-LAYER-0002", "Layer ID was not found."] }
+    vary result := []
+    each index in range(0, len(layers)) {
+        make current := layers[index]
+        when index == target {
+            change result := push(result, [current[0], current[1], visible, current[3], current[4], current[5]])
+        } otherwise {
+            change result := push(result, current)
+        }
+    }
+    yield ["ok", result]
+}
+
+export craft set_layer_opacity(layers, layer_id, opacity) {
+    when not layer_stack_valid(layers) or kind(opacity) != "number" or opacity < 0 or opacity > 1 { yield ["error", "DIND-LAYER-0003", "Opacity must be in 0..1 and the stack must be valid."] }
+    make target := layer_index(layers, layer_id)
+    when target < 0 { yield ["error", "DIND-LAYER-0004", "Layer ID was not found."] }
+    vary result := []
+    each index in range(0, len(layers)) {
+        make current := layers[index]
+        when index == target {
+            change result := push(result, [current[0], current[1], current[2], opacity, current[4], current[5]])
+        } otherwise {
+            change result := push(result, current)
+        }
+    }
+    yield ["ok", result]
+}
+
+export craft move_layer(layers, from_index, to_index) {
+    when not layer_stack_valid(layers) { yield ["error", "DIND-LAYER-0005", "Layer stack is invalid."] }
+    when kind(from_index) != "number" or kind(to_index) != "number" or from_index < 0 or to_index < 0 or from_index >= len(layers) or to_index >= len(layers) or from_index % 1 != 0 or to_index % 1 != 0 {
+        yield ["error", "DIND-LAYER-0006", "Layer move indices are outside the stack."]
+    }
+    make moving := layers[from_index]
+    vary remaining := []
+    each index in range(0, len(layers)) {
+        when index != from_index { change remaining := push(remaining, layers[index]) }
+    }
+    vary result := []
+    vary remaining_index := 0
+    each index in range(0, len(layers)) {
+        when index == to_index {
+            change result := push(result, moving)
+        } otherwise {
+            change result := push(result, remaining[remaining_index])
+            change remaining_index := remaining_index + 1
+        }
+    }
+    yield ["ok", result]
+}
+
+export craft visible_layer_ids(layers) {
+    when not layer_stack_valid(layers) { yield ["error", "DIND-LAYER-0007", "Layer stack is invalid."] }
+    vary ids := []
+    each item in layers {
+        when item[2] { change ids := push(ids, item[0]) }
+    }
+    yield ["ok", ids]
+}

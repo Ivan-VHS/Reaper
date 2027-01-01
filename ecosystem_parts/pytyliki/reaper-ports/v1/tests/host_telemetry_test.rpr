@@ -1,0 +1,17 @@
+import "../host_telemetry.rpr" as host
+
+assert(host["cpu_usage_percent"](100, 25) == 75, "CPU delta calculation mismatch")
+assert(host["cpu_usage_percent"](0, 0) == -1, "zero interval must be invalid")
+assert(host["cpu_usage_percent"](10, 11) == -1, "idle delta cannot exceed total delta")
+assert(host["memory_usage_percent"](50, 200) == 25, "memory percentage mismatch")
+assert(host["memory_usage_percent"](201, 200) == -1, "memory range violation not detected")
+assert(host["pressure_band"](95) == "critical-pressure", "critical pressure threshold mismatch")
+assert(host["pressure_band"](80) == "high-pressure", "high pressure threshold mismatch")
+assert(host["pressure_band"](61) == "moderate-pressure", "moderate pressure threshold mismatch")
+assert(host["pressure_band"](40) == "normal-pressure", "normal pressure threshold mismatch")
+assert(not host["sample_order_valid"](5, 5, 120, 5), "sample ticks must increase")
+assert(host["sample_order_valid"](5, 6, 120, 5), "valid monotonic sample rejected")
+assert(host["metric_provenance_valid"]("host-memory", "bytes", 7, true), "valid provenance rejected")
+assert(not host["health_claim_allowed"](false, true, true), "unsupported wear claim must be denied")
+assert(host["benchmark_result_valid"](10, 1000, true, true), "valid bounded benchmark rejected")
+emit "HOST_TELEMETRY_V1:PASS"

@@ -1,0 +1,30 @@
+import "research_integrity.rpr" as research
+
+make claims := [
+    ["claim-a", "proven", ["proof-a"]],
+    ["claim-b", "conjecture", ["example-b"]],
+    ["claim-c", "proven", ["missing-proof"]]
+]
+make evidence := [
+    ["proof-a", "proof"],
+    ["example-b", "computation"]
+]
+make audit := research["audit_claim_evidence"](claims, evidence)
+assert(size(audit["unsupported_proven_claims"]) == 1, "proven claim without proof is flagged")
+assert(size(audit["missing_evidence_references"]) == 1, "missing citation target is flagged")
+
+make graph := research["validate_research_graph"]([
+    ["definition", []],
+    ["theorem", ["definition"]],
+    ["corollary", ["theorem"]]
+])
+assert(graph["valid_references"] == true, "complete research graph accepted")
+
+make computation := research["validate_computation_record"]({
+    "algorithm_id": "k3.normalization.v1",
+    "input_digest": "sha256:input",
+    "implementation_version": "1.2.0",
+    "environment_id": "python-3.12-exact",
+    "result_digest": "sha256:result"
+})
+assert(computation[0] == "ok", "reproducible computation envelope accepted")

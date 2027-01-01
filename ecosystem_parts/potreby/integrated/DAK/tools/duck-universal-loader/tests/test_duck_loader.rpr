@@ -1,0 +1,103 @@
+# Converted from Python: integrated/DAK/tools/duck-universal-loader/tests/test_duck_loader.py
+# Target language: Reaper (.rpr)
+
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str((Path(__file__)["resolve"]()["parents"][1] / "scripts")))
+# py-import: import duck_loader as loader
+# class LoaderTests(unittest.TestCase)
+craft LoaderTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make payload := "b'Duck test package bytes\\n'"
+    make _ := (self["root"] / "duck-test.bin")["write_bytes"](payload)
+    # py-assign: self.manifest = {'schema_version': 1, 'product': 'Duck', 'bundle_version': 'test-1', 'images': [{'name': 'test-image', 'file': 'duck-test.bin', 'platform': 'linux', 'arch': 'x86_64', 'download_url': 'https://downloads.example.invalid/duck-test.bin', 'size_bytes': len(payload), 'sha256': hashlib.sha256(payload).hexdigest(), 'target_id': 'download-only-host', 'partition': 'download-only', 'slot_policy': 'host-package-no-device-write', 'required_for_dry_run': True}], 'provenance': {'build_origin': 'unit-test', 'tool_version': 'test', 'security_class': 'UNSIGNED_DEV_ONLY', 'sbom': {'format': 'Duck-SBOM-v1', 'generated_utc': '2026-12-23T18:00:00Z', 'artifacts': [{'name': 'test-image', 'build_origin': 'unit-test', 'tool_version': 'test', 'license_classification': 'UNSIGNED_DEV_ONLY'}]}}}
+    change _tmp_assign := {"schema_version": 1, "product": "Duck", "bundle_version": "test-1", "images": [{"name": "test-image", "file": "duck-test.bin", "platform": "linux", "arch": "x86_64", "download_url": "https://downloads.example.invalid/duck-test.bin", "size_bytes": len(payload), "sha256": hashlib["sha256"](payload)["hexdigest"](), "target_id": "download-only-host", "partition": "download-only", "slot_policy": "host-package-no-device-write", "required_for_dry_run": true}], "provenance": {"build_origin": "unit-test", "tool_version": "test", "security_class": "UNSIGNED_DEV_ONLY", "sbom": {"format": "Duck-SBOM-v1", "generated_utc": "2026-12-23T18:00:00Z", "artifacts": [{"name": "test-image", "build_origin": "unit-test", "tool_version": "test", "license_classification": "UNSIGNED_DEV_ONLY"}]}}}
+}
+
+craft LoaderTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft LoaderTests__test_valid_manifest_and_payload(self) {
+    make names := loader["verify_files"](self["manifest"], self["root"], "Duck")
+    make _ := self["assertEqual"](names, ["test-image"])
+}
+
+craft LoaderTests__test_truncated_payload_rejected(self) {
+    make _ := (self["root"] / "duck-test.bin")["write_bytes"]("b'short'")
+    # py-with: self.assertRaises(loader.LoaderError)
+    make _ := loader["verify_files"](self["manifest"], self["root"])
+    make _ := self["assertEqual"](caught["exception"]["code"], "E_SIZE_MISMATCH")
+}
+
+craft LoaderTests__test_hash_mismatch_rejected(self) {
+    make _ := (self["root"] / "duck-test.bin")["write_bytes"]("b'Duck changed package bytes\\n'")
+    # py-assign: self.manifest['images'][0]['size_bytes'] = (self.root / 'duck-test.bin').stat().st_size
+    vary _tmp_assign := (self["root"] / "duck-test.bin")["stat"]()["st_size"]
+    # py-with: self.assertRaises(loader.LoaderError)
+    make _ := loader["verify_files"](self["manifest"], self["root"])
+    make _ := self["assertEqual"](caught["exception"]["code"], "E_HASH_MISMATCH")
+}
+
+craft LoaderTests__test_path_traversal_rejected(self) {
+    # py-assign: self.manifest['images'][0]['file'] = '../outside.bin'
+    vary _tmp_assign := "../outside.bin"
+    # py-with: self.assertRaises(loader.LoaderError)
+    make _ := loader["validate_manifest"](self["manifest"])
+    make _ := self["assertEqual"](caught["exception"]["code"], "E_MANIFEST_INVALID")
+}
+
+craft LoaderTests__test_uppercase_hash_rejected(self) {
+    # py-assign: self.manifest['images'][0]['sha256'] = self.manifest['images'][0]['sha256'].upper()
+    vary _tmp_assign := self["manifest"]["images"][0]["sha256"]["upper"]()
+    # py-with: self.assertRaises(loader.LoaderError)
+    make _ := loader["validate_manifest"](self["manifest"])
+    make _ := self["assertEqual"](caught["exception"]["code"], "E_MANIFEST_INVALID")
+}
+
+craft LoaderTests__test_duplicate_json_keys_rejected(self) {
+    make p := (self["root"] / "duplicate.json")
+    make _ := p["write_text"]("{\"schema_version\":1,\"schema_version\":1}", "utf-8")
+    # py-with: self.assertRaises(loader.LoaderError)
+    make _ := loader["read_json"](p)
+    make _ := self["assertEqual"](caught["exception"]["code"], "E_MANIFEST_INVALID")
+}
+
+craft LoaderTests__test_https_only(self) {
+    # py-with: self.assertRaises(loader.LoaderError)
+    make _ := loader["validate_https_url"]("http://example.com/manifest.json", "url")
+    make _ := self["assertEqual"](caught["exception"]["code"], "E_SOURCE_INVALID")
+}
+
+craft LoaderTests__test_ios_or_unknown_profile_never_implicitly_supported(self) {
+    make matrix := (self["root"] / "matrix.json")
+    make _ := matrix["write_text"](json["dumps"]({"schema_version": 1, "profiles": []}), "utf-8")
+    make report := loader["run_plan"](self["manifest"], self["root"], matrix, "iphone-unknown", "dry_run")
+    make _ := self["assertEqual"](report["error_code"], "E_UNLISTED_TARGET")
+    make _ := self["assertEqual"](report["device_mutations"], 0)
+}
+
+craft LoaderTests__test_staged_dev_is_blocked_even_on_allowlisted_download_only_profile(self) {
+    make matrix := ((Path(__file__)["resolve"]()["parents"][1] / "config") / "target_matrix.example.json")
+    make report := loader["run_plan"](self["manifest"], self["root"], matrix, "download-only-host", "staged_dev")
+    make _ := self["assertEqual"](report["error_code"], "E_LOCKED_CHAIN")
+    make _ := self["assertEqual"](report["device_mutations"], 0)
+}
+
+craft LoaderTests__test_dry_run_passes_download_only_profile(self) {
+    make matrix := ((Path(__file__)["resolve"]()["parents"][1] / "config") / "target_matrix.example.json")
+    make report := loader["run_plan"](self["manifest"], self["root"], matrix, "download-only-host", "dry_run")
+    make _ := self["assertEqual"](report["error_code"], "E_OK")
+    make _ := self["assertEqual"](report["device_mutations"], 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,26 @@
+# Runnable Potreby eight-cell BO3 example. Run with --steps 40000000.
+import "match_cycle_v1.rpr" as cycle
+
+make ivan_plan := [0, 0, 1, 0, 2, 0, 1, 2]
+make mora_plan := [1, 0, 2, 1, 0, 2, 0, 1]
+make round_seconds := 99
+make seed := 20261224
+
+make replay := cycle["potreby_match_replay_create"](
+    ivan_plan, mora_plan, round_seconds, seed
+)
+assert(size(replay) == 15, "match replay was created with complete result summary")
+make replay_ok := cycle["potreby_match_replay_verify"](replay)
+
+emit "Potreby BO3 — Иван vs Мора"
+emit "Rounds played: " ++ text(replay[6])
+emit "Timer remaining in last round (seconds): " ++ text(replay[7][replay[6] - 1][9] // 60)
+emit "P1 round wins: " ++ text(replay[9])
+emit "P2 round wins: " ++ text(replay[10])
+emit "Draws: " ++ text(replay[11])
+emit "Best streak P1: " ++ text(replay[13])
+emit "Best streak P2: " ++ text(replay[14])
+emit "Match winner: " ++ text(replay[12])
+emit "Replay hash: " ++ cycle["potreby_match_replay_hash_text"](replay)
+emit "Replay verification: " ++ text(replay_ok)
+assert(replay_ok, "replay hash and deterministic round outcomes verify")

@@ -1,0 +1,28 @@
+# Converted from Python: integrated/Reaper/tests/test_visual_system.py
+# Target language: Reaper (.rpr)
+
+# py-import: from reaper.ui_theme import ECO_VISUALS_MAX_MS, FOCUS_RING_WIDTH_PX, MATERIAL_BLUR_DEFAULT_PX, MINIMUM_INTERACTIVE_TARGET_PX, MOTION_CONTEXT_MS, MOTION_FEEDBACK_MS, MOTION_PANEL_MS, VISUAL_SPACING_SCALE_PX, spacing_px
+craft test_visual_geometry_matches_ecosystem_contract() {
+    # py-stmt: assert VISUAL_SPACING_SCALE_PX == (4, 8, 12, 16, 24, 32, 48)
+    # py-stmt: assert [spacing_px(index) for index in range(7)] == list(VISUAL_SPACING_SCALE_PX)
+    # py-stmt: assert spacing_px(999) == 48
+    # py-stmt: assert MINIMUM_INTERACTIVE_TARGET_PX == 44
+    # py-stmt: assert FOCUS_RING_WIDTH_PX == 2
+    # py-stmt: assert MATERIAL_BLUR_DEFAULT_PX == 18
+}
+
+craft test_motion_ranges_match_ecosystem_contract() {
+    # py-stmt: assert MOTION_FEEDBACK_MS == (80, 140)
+    # py-stmt: assert MOTION_PANEL_MS == (160, 240)
+    # py-stmt: assert MOTION_CONTEXT_MS == (260, 380)
+    # py-stmt: assert ECO_VISUALS_MAX_MS == 80
+}
+
+craft test_spacing_index_rejects_invalid_values() {
+    each value in [(-1), true, 1.5, "2"] {
+        # py-try
+        make _ := spacing_px(value)
+        # py-except ValueError
+        # pass
+    }
+}

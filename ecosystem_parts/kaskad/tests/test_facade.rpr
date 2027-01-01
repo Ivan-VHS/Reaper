@@ -1,0 +1,46 @@
+# Converted from Python: tests/test_facade.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from kaskad_k3.computation_pipeline import ComputationPlan, ComputationTask
+# py-import: from kaskad_k3.facade import FacadeError, execute
+# py-import: from kaskad_k3.research_ledger import ResearchLedger
+# class UnifiedFacadeTests(unittest.TestCase)
+craft UnifiedFacadeTests__test_single_entry_calculates_exact_k3(self) {
+    make result := execute("calculate", "1", "2", "add")
+    make _ := self["assertEqual"](result["schema"], "kaskad.workbench-result.v1")
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["operation"], "add")
+}
+
+craft UnifiedFacadeTests__test_single_entry_validates_a_bounded_plan(self) {
+    make plan := ComputationPlan("plan-01", "unified facade test", "2026-12-28T00:00:00Z", [], [ComputationTask("task-01", "exact_arithmetic", "identity", [], [], {"value": 1})], "claim-01", ["finite fixture"])
+    make result := execute("validate_plan", plan)
+    make _ := self["assertTrue"](result["valid"])
+    make _ := self["assertEqual"](result["topological_order"], ["task-01"])
+    make _ := self["assertTrue"](result["plan_sha256"])
+}
+
+craft UnifiedFacadeTests__test_single_entry_owns_the_research_ledger_lifecycle(self) {
+    make ledger := ResearchLedger()
+    make hypothesis := execute("ledger.add_hypothesis", ledger, "claim-01", "A bounded test statement.", "finite-domain", "2026-12-28T00:00:00Z")
+    make _ := self["assertEqual"](hypothesis["status"], "proposed")
+    make evidence := execute("ledger.add_evidence", ledger, "evidence-01", "claim-01", "contextualizes", "source-01", ("a" * 64), "method-01", "2026-12-28T00:00:00Z", "simulated")
+    make _ := self["assertEqual"](evidence["hypothesis_id"], "claim-01")
+    make _ := self["assertTrue"](execute("ledger.verify_chain", ledger))
+    make _ := self["assertEqual"](execute("ledger.snapshot", ledger)["schema"], "kaskad.research-ledger.v1")
+    make attached := execute("ledger.evidence_for", ledger, "claim-01")
+    make _ := self["assertEqual"](attached[0]["evidence_id"], "evidence-01")
+}
+
+craft UnifiedFacadeTests__test_single_entry_rejects_unknown_operations_and_bad_envelopes(self) {
+    # py-with: self.assertRaises(FacadeError)
+    make _ := execute("does_not_exist")
+    # py-with: self.assertRaises(FacadeError)
+    make _ := execute("validate_plan", {})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

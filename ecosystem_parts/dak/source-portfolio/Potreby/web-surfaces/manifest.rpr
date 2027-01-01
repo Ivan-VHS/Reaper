@@ -1,0 +1,6 @@
+make SOURCES := [
+    ["Potreby_Combo_Arena.html", "web-surfaces/potreby-combo-arena.rpr", "web.potreby.combo-arena", "c80422db844214a13a3add8d3334aa02532b147ed8d22b1e11d66ac676cd9e9f"]
+]
+export craft source_count() { yield size(SOURCES) }
+export craft sources() { yield SOURCES }
+export craft validate() { yield size(SOURCES) == 1 }

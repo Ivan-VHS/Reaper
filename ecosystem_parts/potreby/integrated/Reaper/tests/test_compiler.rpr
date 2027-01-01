@@ -1,0 +1,56 @@
+# Converted from Python: integrated/Reaper/tests/test_compiler.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.compiler import StaticTypeError, compile_source, optimize, verify_ir
+# class CompilerFrontEndTests(unittest.TestCase)
+craft CompilerFrontEndTests__test_emits_deterministic_source_mapped_ir(self) {
+    make source := "make answer := 20 + 22\nemit answer\n"
+    make first := compile_source(source, "example.rpr", true)
+    make second := compile_source(source, "example.rpr", true)
+    make _ := self["assertEqual"](first["ir_digest"], second["ir_digest"])
+    make _ := self["assertEqual"](first["source_digest"], second["source_digest"])
+    make _ := self["assertEqual"](first["root"]["opcode"], "program")
+    make _ := verify_ir(first["root"])
+}
+
+craft CompilerFrontEndTests__test_type_checker_rejects_invalid_numeric_and_text_operations(self) {
+    # py-with: self.assertRaises(StaticTypeError)
+    make _ := compile_source("emit \"count=\" ++ 4", true)
+    # py-with: self.assertRaises(StaticTypeError)
+    make _ := compile_source("emit true * 3", true)
+}
+
+craft CompilerFrontEndTests__test_type_checker_accepts_current_language_example(self) {
+    make source := "\n        craft double(value) { yield value * 2 }\n        make data := [1, 2, 3]\n        make result := data ~> map(double) ~> sum()\n        emit result\n        "
+    make unit := compile_source(source, true)
+    make _ := self["assertEqual"](unit["diagnostics"], [])
+}
+
+craft CompilerFrontEndTests__test_function_calls_are_checked_for_arity(self) {
+    # py-with: self.assertRaises(StaticTypeError)
+    make _ := compile_source("craft add(a, b) { yield a + b }\nemit add(1)", true)
+}
+
+craft CompilerFrontEndTests__test_optimizer_folds_only_safe_literal_expressions(self) {
+    make unit := compile_source("emit (2 + 3) * 4\nemit 1 / 0")
+    # py-assign: optimized, stats = optimize(unit)
+    vary _tmp_assign := optimize(unit)
+    make optimized := _tmp_assign[0]
+    make stats := _tmp_assign[1]
+    make _ := self["assertGreaterEqual"](stats["folded_expressions"], 2)
+    make first_emit := optimized["root"]["children"][0]["children"][0]
+    make _ := self["assertEqual"](first_emit["opcode"], "literal")
+    make _ := self["assertEqual"](first_emit["value"], 20)
+    make second_emit := optimized["root"]["children"][1]["children"][0]
+    make _ := self["assertEqual"](second_emit["opcode"], "binary")
+}
+
+craft CompilerFrontEndTests__test_source_digest_changes_with_source(self) {
+    make _ := self["assertNotEqual"](compile_source("emit 1")["source_digest"], compile_source("emit 2")["source_digest"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

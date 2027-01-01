@@ -1,0 +1,53 @@
+# DIND Timebase v1 — integer frame arithmetic only.
+import "core.rpr" as core
+
+export craft dind_frame_rate_valid(fps_num, fps_den) {
+    when not core["dind_integer_between"](fps_num, 1, 240000) {
+        yield false
+    }
+    when not core["dind_integer_between"](fps_den, 1, 10000) {
+        yield false
+    }
+    yield fps_num >= fps_den and fps_num <= fps_den * 240
+}
+
+export craft dind_frame_span_valid(start_frame, frame_count, total_frames) {
+    when not core["dind_integer_between"](start_frame, 0, 1000000000) {
+        yield false
+    }
+    when not core["dind_integer_between"](frame_count, 1, 1000000000) {
+        yield false
+    }
+    when not core["dind_integer_between"](total_frames, 1, 1000000000) {
+        yield false
+    }
+    yield start_frame + frame_count <= total_frames
+}
+
+export craft dind_milliseconds_to_frames(milliseconds, fps_num, fps_den) {
+    when not core["dind_integer_between"](milliseconds, 0, 8640000000) {
+        yield [false, 0]
+    }
+    when not dind_frame_rate_valid(fps_num, fps_den) {
+        yield [false, 0]
+    }
+    yield [true, milliseconds * fps_num // (1000 * fps_den)]
+}
+
+export craft dind_frames_to_milliseconds(frame_count, fps_num, fps_den) {
+    when not core["dind_integer_between"](frame_count, 0, 1000000000) {
+        yield [false, 0]
+    }
+    when not dind_frame_rate_valid(fps_num, fps_den) {
+        yield [false, 0]
+    }
+    yield [true, frame_count * 1000 * fps_den // fps_num]
+}
+
+export craft dind_same_rate(left_num, left_den, right_num, right_den) {
+    when not dind_frame_rate_valid(left_num, left_den) or
+         not dind_frame_rate_valid(right_num, right_den) {
+        yield false
+    }
+    yield left_num * right_den == right_num * left_den
+}

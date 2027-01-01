@@ -1,0 +1,412 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/seamvault.js
+# Target language: Reaper (.rpr)
+
+make PACT_SCHEMA := "seamvault.pact.v1"
+make RESULT_SCHEMA := "seamvault.result.v1"
+make LEDGER_SCHEMA := "seamvault.ledger.v1"
+make EVENT_SCHEMA := "seamvault.event.v1"
+make CAPSULE_SCHEMA := "seamvault.capsule.v1"
+make CAPSULE_VERSION := "1.0.0"
+make RELEASE_CODE := "SV-100-OMEGA"
+make DEFAULT_SEED := 20261205
+make MAX_PACTS := 10000
+make MAX_RESULTS := 10000
+make MAX_HISTORY := 50000
+make MAX_CAPSULE_BYTES := 16 * 1024 * 1024
+make MAX_TITLE_LENGTH := 120
+make MAX_EVIDENCE_LENGTH := 4096
+
+make ok := (value) => ({ ok: true, value })
+make fail := (code, message) => ({ ok: false, error: { code, message } })
+make isInteger := (value, min, max) =>
+  # js: Number.isSafeInteger(value) && value >= min && value <= max;
+make isText := (value, max) =>
+  # js: typeof value === "string" && value.length > 0 && value.length <= max;
+
+craft createLedger(seed) {
+  # js: if (!isInteger(seed, 0, Number.MAX_SAFE_INTEGER)) {
+    # js: throw new TypeError("Seed must be a non-negative safe integer.");
+  }
+  yield [LEDGER_SCHEMA, seed, 0, [], [], []]
+}
+
+craft nextPactId(ledger) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) throw new TypeError(checked.error.message);
+  yield "sv-" + ledger[1] + "-" + String(ledger[3].length + 1).padStart(6, "0")
+}
+
+craft validatePact(pact) {
+  # js: if (!Array.isArray(pact) || pact.length !== 8 || pact[0] !== PACT_SCHEMA) {
+    yield fail("SV-Pact-0001", "Unsupported pact schema or field count.")
+  }
+  # js: if (!isText(pact[1], 128) || !/^[a-zA-Z0-9._-]+$/.test(pact[1])) {
+    yield fail("SV-Pact-0002", "Pact identifier is invalid.")
+  }
+  # js: if (!isText(pact[2], MAX_TITLE_LENGTH) || pact[2].trim() !== pact[2]) {
+    yield fail("SV-Pact-0003", "Pact title must contain 1..120 trimmed characters.")
+  }
+  # js: if (!isInteger(pact[3], 1, 100)) {
+    yield fail("SV-Pact-0004", "Pact weight must be an integer from 1 through 100.")
+  }
+  # js: if (!isInteger(pact[4], 1, Number.MAX_SAFE_INTEGER)) {
+    yield fail("SV-Pact-0005", "Deadline must be a positive safe tick.")
+  }
+  # js: if (typeof pact[5] !== "boolean") {
+    yield fail("SV-Pact-0006", "Pact seal state must be boolean.")
+  }
+  # js: if (!isInteger(pact[6], 0, Number.MAX_SAFE_INTEGER)) {
+    yield fail("SV-Pact-0007", "Origin seed must be a non-negative safe integer.")
+  }
+  # js: if (!Array.isArray(pact[7]) || pact[7].length > 64 ||
+      # js: pact[7].some((id) => !isText(id, 128) || !/^[a-zA-Z0-9._-]+$/.test(id)) ||
+      # js: new Set(pact[7]).size !== pact[7].length) {
+    yield fail("SV-Pact-0008", "Dependencies must be a unique list of at most 64 valid identifiers.")
+  }
+  yield ok(pact)
+}
+
+craft forgePact(_, title, weight, deadlineTick, originSeed, dependencies) {
+  make pact := [
+    # js: PACT_SCHEMA,
+    # js: id,
+    # js: typeof title === "string" ? title.trim() : title,
+    # js: weight,
+    # js: deadlineTick,
+    # js: false,
+    # js: originSeed,
+    # js: Array.isArray(dependencies) ? [...dependencies] : dependencies
+  # js: ];
+  make checked := validatePact(pact)
+  yield checked.ok ? ok(pact) : checked
+}
+
+craft sealPact(pact) {
+  make checked := validatePact(pact)
+  # js: if (!checked.ok) return checked;
+  # js: if (pact[5]) return fail("SV-Pact-0010", "Pact is already sealed.");
+  make sealed := [...pact]
+  # js: sealed[5] = true;
+  yield ok(sealed)
+}
+
+craft adjudicatePact(pact, currentTick) {
+  make checked := validatePact(pact)
+  # js: if (!checked.ok) return checked;
+  # js: if (!isInteger(currentTick, 0, Number.MAX_SAFE_INTEGER)) {
+    yield fail("SV-Pact-0011", "Current tick must be a non-negative safe integer.")
+  }
+  # js: if (!pact[5]) return fail("SV-Pact-0012", "Unsealed pact has no force.");
+  # js: if (currentTick > pact[4]) return fail("SV-Pact-0013", "Deadline exceeded; pact is void.");
+  yield ok("admitted-for-fulfillment")
+}
+
+craft fulfillPact(pact, currentTick, evidence) {
+  make admitted := adjudicatePact(pact, currentTick)
+  # js: if (!admitted.ok) return admitted;
+  # js: if (!isText(evidence, MAX_EVIDENCE_LENGTH) || evidence.trim() !== evidence) {
+    yield fail("SV-Pact-0014", "Fulfillment requires concise, non-empty evidence.")
+  }
+  yield ok([
+    # js: RESULT_SCHEMA,
+    # js: pact[1],
+    # js: currentTick,
+    # js: pact[3],
+    # js: evidence,
+    # js: "fulfilled"
+  # js: ]);
+}
+
+craft appendEvent(ledger, kind, pactId) {
+  make history := [...ledger[5], [
+    # js: EVENT_SCHEMA,
+    # js: ledger[5].length + 1,
+    # js: ledger[2],
+    # js: kind,
+    # js: pactId
+  # js: ]];
+  yield [ledger[0], ledger[1], ledger[2], ledger[3], ledger[4], history]
+}
+
+craft validateLedger(ledger) {
+  # js: if (!Array.isArray(ledger) || ledger.length !== 6 || ledger[0] !== LEDGER_SCHEMA) {
+    yield fail("SV-Ledger-0001", "Unsupported ledger schema or field count.")
+  }
+  # js: if (!isInteger(ledger[1], 0, Number.MAX_SAFE_INTEGER) ||
+      # js: !isInteger(ledger[2], 0, Number.MAX_SAFE_INTEGER)) {
+    yield fail("SV-Ledger-0002", "Ledger seed and tick must be non-negative safe integers.")
+  }
+  # js: const [pacts, results, history] = [ledger[3], ledger[4], ledger[5]];
+  # js: if (!Array.isArray(pacts) || pacts.length > MAX_PACTS ||
+      # js: !Array.isArray(results) || results.length > MAX_RESULTS ||
+      # js: !Array.isArray(history) || history.length > MAX_HISTORY) {
+    yield fail("SV-Ledger-0003", "Ledger collection limit exceeded or collection is malformed.")
+  }
+
+  make known := new Map()
+  # js: for (let index = 0; index < pacts.length; index += 1) {
+    make pact := pacts[index]
+    make checked := validatePact(pact)
+    # js: if (!checked.ok) return checked;
+    # js: if (known.has(pact[1])) return fail("SV-Ledger-0004", "Duplicate pact identifier.");
+    # js: if (pact[6] !== ledger[1]) return fail("SV-Ledger-0005", "Pact origin seed differs from the ledger seed.");
+    # js: for (const dependency of pact[7]) {
+      make prior := known.get(dependency)
+      # js: if (!prior || prior[5] !== true) {
+        yield fail("SV-Ledger-0006", "Dependencies must reference an earlier sealed pact; this rule guarantees a DAG.")
+      }
+    }
+    # js: known.set(pact[1], pact);
+  }
+
+  make resultIds := new Set()
+  # js: for (const result of results) {
+    # js: if (!Array.isArray(result) || result.length !== 6 || result[0] !== RESULT_SCHEMA ||
+        # js: !isText(result[1], 128) ||
+        # js: !isInteger(result[2], 0, ledger[2]) ||
+        # js: !isInteger(result[3], 1, 100) ||
+        # js: !isText(result[4], MAX_EVIDENCE_LENGTH) || result[4].trim().length === 0 ||
+        # js: result[5] !== "fulfilled") {
+      yield fail("SV-Ledger-0007", "Malformed PactResult in the ledger.")
+    }
+    make pact := known.get(result[1])
+    # js: if (!pact || pact[5] !== true || pact[3] !== result[3]) {
+      yield fail("SV-Ledger-0008", "PactResult does not match a sealed ledger pact.")
+    }
+    # js: if (resultIds.has(result[1])) return fail("SV-Ledger-0009", "A pact may have only one fulfillment result.");
+    # js: resultIds.add(result[1]);
+  }
+
+  # js: for (let index = 0; index < history.length; index += 1) {
+    make event := history[index]
+    # js: if (!Array.isArray(event) || event.length !== 5 || event[0] !== EVENT_SCHEMA ||
+        # js: event[1] !== index + 1 || !isInteger(event[2], 0, ledger[2]) ||
+        # js: !isText(event[3], 64) || typeof event[4] !== "string" || event[4].length > 128) {
+      yield fail("SV-Ledger-0010", "Ledger history sequence or event envelope is invalid.")
+    }
+  }
+  yield ok(ledger)
+}
+
+craft registerPact(ledger, pact) {
+  make validLedger := validateLedger(ledger)
+  # js: if (!validLedger.ok) return validLedger;
+  make validPact := validatePact(pact)
+  # js: if (!validPact.ok) return validPact;
+  # js: if (ledger[3].length >= MAX_PACTS) return fail("SV-Ledger-0011", "Pact limit reached.");
+  # js: if (ledger[5].length >= MAX_HISTORY) return fail("SV-Ledger-0012", "Event history limit reached.");
+  # js: if (pact[5] === true) return fail("SV-Ledger-0013", "A newly registered pact must be unsealed.");
+  # js: if (pact[6] !== ledger[1]) return fail("SV-Ledger-0011", "Pact origin seed differs from the ledger seed.");
+  # js: if (ledger[3].some((entry) => entry[1] === pact[1])) {
+    yield fail("SV-Ledger-0012", "Pact identifier already exists.")
+  }
+  make known := new Map(ledger[3].map((entry) => [entry[1], entry]))
+  # js: for (const dependency of pact[7]) {
+    make prior := known.get(dependency)
+    # js: if (!prior || prior[5] !== true) {
+      yield fail("SV-Ledger-0013", "A dependency must be an existing sealed pact.")
+    }
+  }
+  make next := [
+    # js: ledger[0],
+    # js: ledger[1],
+    # js: ledger[2],
+    # js: [...ledger[3], [...pact]],
+    # js: ledger[4],
+    # js: ledger[5]
+  # js: ];
+  yield ok(appendEvent(next, "pact-forged", pact[1]))
+}
+
+craft sealLedgerPact(ledger, pactId) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  # js: if (ledger[5].length >= MAX_HISTORY) return fail("SV-Ledger-0014", "Event history limit reached.");
+  make index := ledger[3].findIndex((pact) => pact[1] === pactId)
+  # js: if (index < 0) return fail("SV-Ledger-0014", "Pact does not exist.");
+  make sealed := sealPact(ledger[3][index])
+  # js: if (!sealed.ok) return sealed;
+  make pacts := [...ledger[3]]
+  # js: pacts[index] = sealed.value;
+  make next := [ledger[0], ledger[1], ledger[2], pacts, ledger[4], ledger[5]]
+  yield ok(appendEvent(next, "pact-sealed", pactId))
+}
+
+craft advanceTick(ledger) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  # js: if (ledger[5].length >= MAX_HISTORY) return fail("SV-Ledger-0015", "Event history limit reached.");
+  # js: if (ledger[2] >= Number.MAX_SAFE_INTEGER) {
+    yield fail("SV-Ledger-0015", "Ledger tick counter is exhausted.")
+  }
+  make next := [ledger[0], ledger[1], ledger[2] + 1, ledger[3], ledger[4], ledger[5]]
+  yield ok(appendEvent(next, "tick-advanced"))
+}
+
+craft bindResult(ledger, pactResult) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  # js: if (ledger[4].length >= MAX_RESULTS) return fail("SV-Ledger-0016", "Result limit reached.");
+  # js: if (ledger[5].length >= MAX_HISTORY) return fail("SV-Ledger-0017", "Event history limit reached.");
+  # js: if (!Array.isArray(pactResult) || pactResult.length !== 6 ||
+      # js: pactResult[0] !== RESULT_SCHEMA || pactResult[5] !== "fulfilled") {
+    yield fail("SV-Ledger-0016", "Only a valid fulfilled PactResult may enter the ledger.")
+  }
+  make pact := ledger[3].find((entry) => entry[1] === pactResult[1])
+  # js: if (!pact || pact[5] !== true || pact[3] !== pactResult[3]) {
+    yield fail("SV-Ledger-0017", "PactResult references no matching sealed pact.")
+  }
+  # js: if (ledger[4].some((entry) => entry[1] === pactResult[1])) {
+    yield fail("SV-Ledger-0018", "Pact already has a fulfillment result.")
+  }
+  # js: if (!isInteger(pactResult[2], 0, ledger[2]) ||
+      # js: !isText(pactResult[4], MAX_EVIDENCE_LENGTH) || pactResult[4].trim().length === 0) {
+    yield fail("SV-Ledger-0019", "PactResult tick or evidence is invalid.")
+  }
+  make next := [
+    # js: ledger[0],
+    # js: ledger[1],
+    # js: ledger[2],
+    # js: ledger[3],
+    # js: [...ledger[4], [...pactResult]],
+    # js: ledger[5]
+  # js: ];
+  yield ok(appendEvent(next, "pact-fulfilled", pactResult[1]))
+}
+
+craft fulfillLedgerPact(ledger, pactId, evidence) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  make pact := ledger[3].find((entry) => entry[1] === pactId)
+  # js: if (!pact) return fail("SV-Ledger-0020", "Pact does not exist.");
+  make result := fulfillPact(pact, ledger[2], evidence)
+  # js: if (!result.ok) return result;
+  yield bindResult(ledger, result.value)
+}
+
+craft ledgerScore(ledger) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  vary score := 0
+  # js: for (const result of ledger[4]) {
+    # js: score += result[3];
+    # js: if (!Number.isSafeInteger(score)) return fail("SV-Ledger-0021", "Ledger score exceeds safe integer range.");
+  }
+  yield ok(score)
+}
+
+craft ledgerReport(ledger) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  make score := ledgerScore(ledger)
+  # js: if (!score.ok) return score;
+  yield ok({
+    # js: schema: "seamvault.report.v1",
+    # js: seed: ledger[1],
+    # js: tick: ledger[2],
+    # js: pact_count: ledger[3].length,
+    # js: fulfilled_count: ledger[4].length,
+    # js: score: score.value
+  # js: });
+}
+
+craft pactState(ledger, pact) {
+  # js: if (ledger[4].some((result) => result[1] === pact[1])) return "fulfilled";
+  # js: if (ledger[2] > pact[4]) return "void";
+  yield pact[5] ? "sealed" : "draft"
+}
+
+craft canonicalJson(value) {
+  # js: if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  # js: if (value && typeof value === "object") {
+    yield "{" + Object.keys(value).sort().map((key) =>
+      # js: JSON.stringify(key) + ":" + canonicalJson(value[key])
+    # js: ).join(",") + "}";
+  }
+  yield JSON.stringify(value)
+}
+
+craft sha256Hex(value, cryptoApi) {
+  # js: if (!cryptoApi || !cryptoApi.subtle || typeof TextEncoder === "undefined") {
+    # js: throw new Error("WebCrypto SHA-256 is unavailable in this context.");
+  }
+  make bytes := new TextEncoder().encode(value)
+  make digest := await cryptoApi.subtle.digest("SHA-256", bytes)
+  yield Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()
+}
+
+craft exportCapsule(ledger, cryptoApi) {
+  make checked := validateLedger(ledger)
+  # js: if (!checked.ok) return checked;
+  make payload := {
+    # js: schema: CAPSULE_SCHEMA,
+    # js: version: CAPSULE_VERSION,
+    # js: build_code: RELEASE_CODE,
+    # js: seed: ledger[1],
+    # js: ledger
+  }
+  # js: try {
+    make digest := await sha256Hex(canonicalJson(payload), cryptoApi)
+    make envelope := {
+      # js: ...payload,
+      # js: integrity: { algorithm: "SHA-256", digest }
+    }
+    make serialized := canonicalJson(envelope) + "\n"
+    # js: if (new TextEncoder().encode(serialized).byteLength > MAX_CAPSULE_BYTES) {
+      yield fail("SV-Capsule-0001", "Capsule exceeds the 16 MiB export limit.")
+    }
+    yield ok(serialized)
+  # js: } catch (error) {
+    yield fail("SV-Capsule-0002", error.message || "Capsule digest could not be created.")
+  }
+}
+
+craft importCapsule(serialized, cryptoApi) {
+  # js: if (typeof serialized !== "string" ||
+      # js: new TextEncoder().encode(serialized).byteLength > MAX_CAPSULE_BYTES) {
+    yield fail("SV-Capsule-0003", "Capsule is malformed or exceeds the 16 MiB import limit.")
+  }
+  # js: let envelope;
+  # js: try {
+    # js: envelope = JSON.parse(serialized);
+  # js: } catch {
+    yield fail("SV-Capsule-0004", "Capsule is not valid JSON.")
+  }
+  make expectedEnvelopeKeys := ["build_code", "integrity", "ledger", "schema", "seed", "version"]
+  make envelopeKeys := envelope && typeof envelope === "object" && !Array.isArray(envelope)
+    # js: ? Object.keys(envelope).sort()
+    # js: : [];
+  # js: if (!envelope || typeof envelope !== "object" || Array.isArray(envelope) ||
+      # js: envelopeKeys.length !== expectedEnvelopeKeys.length ||
+      # js: envelopeKeys.some((key, index) => key !== expectedEnvelopeKeys[index]) ||
+      # js: envelope.schema !== CAPSULE_SCHEMA || envelope.version !== CAPSULE_VERSION ||
+      # js: envelope.build_code !== RELEASE_CODE ||
+      # js: !envelope.integrity || typeof envelope.integrity !== "object" ||
+      # js: Array.isArray(envelope.integrity) ||
+      # js: Object.keys(envelope.integrity).sort().join(",") !== "algorithm,digest" ||
+      # js: envelope.integrity.algorithm !== "SHA-256" ||
+      # js: typeof envelope.integrity.digest !== "string" ||
+      # js: !/^[0-9A-F]{64}$/.test(envelope.integrity.digest)) {
+    yield fail("SV-Capsule-0005", "Capsule schema, release code or integrity envelope is unsupported.")
+  }
+  make payload := {
+    # js: schema: envelope.schema,
+    # js: version: envelope.version,
+    # js: build_code: envelope.build_code,
+    # js: seed: envelope.seed,
+    # js: ledger: envelope.ledger
+  }
+  # js: try {
+    make expected := await sha256Hex(canonicalJson(payload), cryptoApi)
+    # js: if (expected !== envelope.integrity.digest) {
+      yield fail("SV-Capsule-0006", "Capsule SHA-256 digest mismatch.")
+    }
+  # js: } catch (error) {
+    yield fail("SV-Capsule-0007", error.message || "Capsule digest could not be verified.")
+  }
+  # js: if (envelope.seed !== envelope.ledger?.[1]) {
+    yield fail("SV-Capsule-0008", "Capsule seed does not match its ledger.")
+  }
+  make checked := validateLedger(envelope.ledger)
+  yield checked.ok ? ok(envelope.ledger) : checked
+}

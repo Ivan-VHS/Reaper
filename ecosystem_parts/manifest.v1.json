@@ -1,0 +1,74 @@
+{
+  "schema": "reaper.ecosystem-parts-manifest.v1",
+  "host_repository": "Ivan-VHS/Reaper",
+  "total_embedded_repos": 11,
+  "total_embedded_files": 14219,
+  "parts": [
+    {
+      "repo": "Ivan-VHS/DIND",
+      "slug": "dind",
+      "embedded_files": 408,
+      "elapsed_sec": 3.8
+    },
+    {
+      "repo": "Ivan-VHS/Builder-UPT",
+      "slug": "builder_upt",
+      "embedded_files": 72,
+      "elapsed_sec": 2.1
+    },
+    {
+      "repo": "Ivan-VHS/Noi",
+      "slug": "noi",
+      "embedded_files": 106,
+      "elapsed_sec": 11.9
+    },
+    {
+      "repo": "Ivan-VHS/Kungen",
+      "slug": "kungen",
+      "embedded_files": 210,
+      "elapsed_sec": 5.7
+    },
+    {
+      "repo": "Ivan-VHS/SAM",
+      "slug": "sam",
+      "embedded_files": 424,
+      "elapsed_sec": 5.3
+    },
+    {
+      "repo": "Ivan-VHS/Kaskad",
+      "slug": "kaskad",
+      "embedded_files": 340,
+      "elapsed_sec": 3.6
+    },
+    {
+      "repo": "Ivan-VHS/VentuSample",
+      "slug": "ventusample",
+      "embedded_files": 412,
+      "elapsed_sec": 3.9
+    },
+    {
+      "repo": "Ivan-VHS/Pytyliki",
+      "slug": "pytyliki",
+      "embedded_files": 449,
+      "elapsed_sec": 4.4
+    },
+    {
+      "repo": "Ivan-VHS/OPlague",
+      "slug": "oplague",
+      "embedded_files": 515,
+      "elapsed_sec": 4.2
+    },
+    {
+      "repo": "Ivan-VHS/Potreby",
+      "slug": "potreby",
+      "embedded_files": 4377,
+      "elapsed_sec": 34.7
+    },
+    {
+      "repo": "Ivan-VHS/DAK",
+      "slug": "dak",
+      "embedded_files": 6906,
+      "elapsed_sec": 67.7
+    }
+  ]
+}

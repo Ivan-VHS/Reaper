@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/__init__.py
+# Target language: Reaper (.rpr)
+
+# DAK canonical import namespace for native user-space services.
+# py-import: from duckos_services import __version__
+make __all__ := ["__version__"]

@@ -1,0 +1,19 @@
+# OPlague Device Workbench application-core checks.
+import "application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "oplague.device-workbench",
+       "OPlague application identity is stable")
+assert(app["startup_decision"](true, true, true) == "allow-read-only-workbench",
+       "available inspection services admit the Workbench")
+assert(app["startup_decision"](true, false, true) == "degraded-inventory-unavailable",
+       "missing device provider produces a truthful degraded state")
+assert(app["command_decision"]("devices", "scan-metadata", true, false) ==
+       "dispatch-read-only-inspection",
+       "metadata scan remains read-only")
+assert(app["command_decision"]("devices", "install-driver", true, true) ==
+       "deny-device-mutation",
+       "Reaper application policy cannot install drivers")
+assert(not app["lifecycle_transition_valid"]("closed", "ready"),
+       "shell lifecycle cannot skip startup")
+
+emit "OPLAGUE_APPLICATION_CORE: PASS"

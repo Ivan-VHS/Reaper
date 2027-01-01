@@ -1,0 +1,315 @@
+# Converted from Python: integrated/Reaper/tests/test_native.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper import FfiError, Interpreter, PytylikiBridge, native
+# class FakeFunction
+craft FakeFunction____init__(self, callback) {
+    # py-assign: self.callback = callback
+    vary _tmp_assign := callback
+    # py-assign: self.argtypes = None
+    change _tmp_assign := nothing
+    # py-assign: self.restype = None
+    change _tmp_assign := nothing
+}
+
+craft FakeFunction____call__(self) {
+    yield self["callback"]()
+}
+
+# class FakeLibrary
+craft FakeLibrary____init__(self, version) {
+    # py-assign: self.pytyliki_abi_version = FakeFunction(lambda: version)
+    vary _tmp_assign := FakeFunction("lambda: version")
+    # py-assign: self.pytyliki_v1_norm_f64 = FakeFunction(self.norm)
+    change _tmp_assign := FakeFunction(self["norm"])
+    # py-assign: self.pytyliki_v1_dot_f64 = FakeFunction(self.dot)
+    change _tmp_assign := FakeFunction(self["dot"])
+    # py-assign: self.pytyliki_v1_distance_f64 = FakeFunction(self.distance)
+    change _tmp_assign := FakeFunction(self["distance"])
+    # py-assign: self.pytyliki_v1_orthogonal_f64 = FakeFunction(self.orthogonal)
+    change _tmp_assign := FakeFunction(self["orthogonal"])
+    # py-assign: self.pytyliki_v1_embedded_profile_count = FakeFunction(self.embedded_count)
+    change _tmp_assign := FakeFunction(self["embedded_count"])
+    # py-assign: self.pytyliki_v1_embedded_profile_at = FakeFunction(self.embedded_profile)
+    change _tmp_assign := FakeFunction(self["embedded_profile"])
+    # py-assign: self.pytyliki_v1_embedded_budget_evaluate = FakeFunction(self.embedded_budget)
+    change _tmp_assign := FakeFunction(self["embedded_budget"])
+    # py-assign: self.pytyliki_v1_plugin_count = FakeFunction(self.plugin_count)
+    change _tmp_assign := FakeFunction(self["plugin_count"])
+    # py-assign: self.pytyliki_v1_plugin_at = FakeFunction(self.plugin_at)
+    change _tmp_assign := FakeFunction(self["plugin_at"])
+    # py-assign: self.pytyliki_v1_plugin_find = FakeFunction(self.plugin_find)
+    change _tmp_assign := FakeFunction(self["plugin_find"])
+}
+
+# @staticmethod
+craft FakeLibrary__plugin_count(output) {
+    # py-assign: output._obj.value = 2
+    vary _tmp_assign := 2
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary___write_plugin(index, output) {
+    make records := [["b'operandu'", "b'Operandu'", "b'Data & logic'", "b'inspect_value'", "b'value.validation;schema.inspection;expression.metadata'"], ["b'dropaul'", "b'Dropaul'", "b'Actions & workflows'", "b'plan_workflow'", "b'workflow.graph;dependency.ordering;dry_run'"]]
+    make item := output["_obj"]
+    # py-assign: item.id, item.name, item.domain, item.service, item.capabilities = records[index]
+    vary _tmp_assign := records[index]
+    yield 0
+}
+
+# @classmethod
+craft FakeLibrary__plugin_at(cls, index, output) {
+    if (index >= 2) {
+        yield (-1)
+    }
+    yield cls["_write_plugin"](index, output)
+}
+
+# @classmethod
+craft FakeLibrary__plugin_find(cls, query, output) {
+    make key := query["decode"]("utf-8")["casefold"]()
+    make keys := ["operandu", "dropaul"]
+    make names := ["operandu", "dropaul"]
+    make display_names := ["Operandu", "Dropaul"]
+    each _item in enumerate(keys) {
+        if (key in [candidate, display_names[index]["casefold"]()]) {
+            yield cls["_write_plugin"](index, output)
+        }
+    }
+    yield (-1)
+}
+
+# @staticmethod
+craft FakeLibrary__embedded_count(output) {
+    # py-assign: output._obj.value = 3
+    vary _tmp_assign := 3
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__embedded_profile(index, output) {
+    make profiles := [["b'cortex-m4-reference'", "b'arm-cortex-m'", "b'arm-none-eabi-gcc'", "b'-mcpu=cortex-m4 -mthumb'", 84000000, 134217728, (512 * 1024), 536870912, (128 * 1024), 2048, 1], ["b'riscv32imc-reference'", "b'riscv32'", "b'riscv64-unknown-elf-gcc'", "b'-march=rv32imc -mabi=ilp32'", 50000000, 536870912, (256 * 1024), 2147483648, (64 * 1024), 2048, 1], ["b'avr-atmega328p'", "b'avr'", "b'avr-gcc'", "b'-mmcu=atmega328p'", 16000000, 0, (32 * 1024), 8388864, (2 * 1024), 256, 0]]
+    if (index >= len(profiles)) {
+        yield (-1)
+    }
+    make item := output["_obj"]
+    # py-assign: item.id, item.architecture, item.compiler, item.compiler_flags, item.clock_hz, item.flash_base, item.flash_size_bytes, item.sram_base, item.sram_size_bytes, item.stack_reserve_bytes, item.is_reference_profile = profiles[index]
+    vary _tmp_assign := profiles[index]
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__embedded_budget(profile_id, sections, output) {
+    if (profile_id != "b'cortex-m4-reference'") {
+        yield (-1)
+    }
+    make values := sections["_obj"]
+    make result := output["_obj"]
+    # py-assign: result.flash_used_bytes = values.text_bytes + values.rodata_bytes + values.data_bytes
+    vary _tmp_assign := ((values["text_bytes"] + values["rodata_bytes"]) + values["data_bytes"])
+    # py-assign: result.sram_used_bytes = values.data_bytes + values.bss_bytes + values.noinit_bytes + values.stack_reserve_bytes
+    change _tmp_assign := (((values["data_bytes"] + values["bss_bytes"]) + values["noinit_bytes"]) + values["stack_reserve_bytes"])
+    # py-assign: result.flash_total_bytes = 512 * 1024
+    change _tmp_assign := (512 * 1024)
+    # py-assign: result.sram_total_bytes = 128 * 1024
+    change _tmp_assign := (128 * 1024)
+    # py-assign: result.flash_percent = result.flash_used_bytes * 100.0 / result.flash_total_bytes
+    change _tmp_assign := ((result["flash_used_bytes"] * 100.0) / result["flash_total_bytes"])
+    # py-assign: result.sram_percent = result.sram_used_bytes * 100.0 / result.sram_total_bytes
+    change _tmp_assign := ((result["sram_used_bytes"] * 100.0) / result["sram_total_bytes"])
+    # py-assign: result.flash_fits = int(result.flash_used_bytes <= result.flash_total_bytes)
+    change _tmp_assign := int((result["flash_used_bytes"] <= result["flash_total_bytes"]))
+    # py-assign: result.sram_fits = int(result.sram_used_bytes <= result.sram_total_bytes)
+    change _tmp_assign := int((result["sram_used_bytes"] <= result["sram_total_bytes"]))
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__norm(vector, count, output) {
+    make values := "[vector[index] for index in range(count)]"
+    # py-assign: output._obj.value = sum((value * value for value in values)) ** 0.5
+    vary _tmp_assign := (sum("(value * value for value in values)") ** 0.5)
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__dot(left, right, count, output) {
+    # py-assign: output._obj.value = sum((left[index] * right[index] for index in range(count)))
+    vary _tmp_assign := sum("(left[index] * right[index] for index in range(count))")
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__distance(left, right, count, output) {
+    # py-assign: output._obj.value = sum(((left[index] - right[index]) ** 2 for index in range(count))) ** 0.5
+    vary _tmp_assign := (sum("((left[index] - right[index]) ** 2 for index in range(count))") ** 0.5)
+    yield 0
+}
+
+# @staticmethod
+craft FakeLibrary__orthogonal(left, right, count, tolerance, output) {
+    make a := "[left[index] for index in range(count)]"
+    make b := "[right[index] for index in range(count)]"
+    make dot := sum("(x * y for x, y in zip(a, b))")
+    make na := (sum("(x * x for x in a)") ** 0.5)
+    make nb := (sum("(y * y for y in b)") ** 0.5)
+    # py-assign: output._obj.value = int(na == 0 or nb == 0 or abs(dot / (na * nb)) <= tolerance)
+    vary _tmp_assign := int(((na == 0) or (nb == 0) or (abs((dot / (na * nb))) <= tolerance)))
+    yield 0
+}
+
+# class NativeBridgeTests(unittest.TestCase)
+craft NativeBridgeTests__setUp(self) {
+    make _ := native["_load_library"]["cache_clear"]()
+}
+
+craft NativeBridgeTests__tearDown(self) {
+    make _ := native["_load_library"]["cache_clear"]()
+}
+
+craft NativeBridgeTests__test_explicit_path_and_numeric_calls(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary())
+    make _ := self["assertEqual"](native["pytyliki_norm"]([3, 4], str(path)), 5.0)
+    make _ := self["assertEqual"](native["pytyliki_dot"]([3, 4], [0, 2], str(path)), 8.0)
+    make _ := self["assertEqual"](native["pytyliki_distance"]([3, 4], [0, 0], str(path)), 5.0)
+    make _ := self["assertTrue"](native["pytyliki_orthogonal"]([1, 0], [0, 1], 1e-12, str(path)))
+    make _ := self["assertEqual"](loader["call_count"], 1)
+}
+
+craft NativeBridgeTests__test_rejects_relative_path_missing_file_and_wrong_abi(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'absolute')
+    make _ := native["_load_library"]("pytyliki_ffi.dll")
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: self.assertRaisesRegex(ValueError, 'unsupported Pytyliki ABI')
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary(version=2))
+    make _ := native["_load_library"](str(path))
+}
+
+craft NativeBridgeTests__test_embedded_profile_and_budget_abi(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary())
+    make profiles := native["pytyliki_embedded_profiles"](str(path))
+    make budget := native["pytyliki_embedded_budget"]("cortex-m4-reference", {"text_bytes": 1024, "rodata_bytes": 256, "data_bytes": 128, "bss_bytes": 512, "noinit_bytes": 64, "stack_reserve_bytes": 2048}, str(path))
+    make _ := self["assertEqual"](len(profiles), 3)
+    make _ := self["assertEqual"](profiles[0]["id"], "cortex-m4-reference")
+    make _ := self["assertEqual"](profiles[0]["flash"]["size"], (512 * 1024))
+    make _ := self["assertTrue"](profiles[0]["is_reference_profile"])
+    make _ := self["assertEqual"](budget["flash_used_bytes"], 1408)
+    make _ := self["assertEqual"](budget["sram_used_bytes"], 2752)
+    make _ := self["assertTrue"]((budget["flash_fits"] and budget["sram_fits"]))
+}
+
+craft NativeBridgeTests__test_embedded_budget_rejects_invalid_section_values(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'missing')
+    make _ := native["pytyliki_embedded_budget"]("cortex-m4-reference", {}, "/unused")
+    # py-with: self.assertRaisesRegex(TypeError, 'integer')
+    make _ := native["pytyliki_embedded_budget"]("cortex-m4-reference", {"text_bytes": true, "rodata_bytes": 0, "data_bytes": 0, "bss_bytes": 0, "noinit_bytes": 0, "stack_reserve_bytes": 0}, "/unused")
+}
+
+craft NativeBridgeTests__test_plugin_catalogue_and_name_lookup_are_metadata_only(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary())
+    make catalog := native["pytyliki_plugins"](str(path))
+    make operand := native["pytyliki_plugin_info"]("Operandu", str(path))
+    make dropaul := native["pytyliki_plugin_info"]("dropaul", str(path))
+    # py-with: self.assertRaisesRegex(KeyError, 'unknown Pytyliki plugin')
+    make _ := native["pytyliki_plugin_info"]("not-installed", str(path))
+    make _ := self["assertEqual"]("[item['id'] for item in catalog]", ["operandu", "dropaul"])
+    make _ := self["assertEqual"](operand["service"], "inspect_value")
+    make _ := self["assertIn"]("schema.inspection", operand["capabilities"])
+    make _ := self["assertEqual"](dropaul["name"], "Dropaul")
+}
+
+craft NativeBridgeTests__test_vectors_are_bounded_and_finite(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := native["_vector"]([true])
+    # py-with: self.assertRaises(ValueError)
+    make _ := native["_vector"]([float("nan")])
+    # py-with: self.assertRaises(ValueError)
+    make _ := native["_vector"](([1.0] * 4097))
+}
+
+# class PytylikiBridgeHandleTests(unittest.TestCase)
+craft PytylikiBridgeHandleTests__setUp(self) {
+    make _ := native["_load_library"]["cache_clear"]()
+}
+
+craft PytylikiBridgeHandleTests__tearDown(self) {
+    make _ := native["_load_library"]["cache_clear"]()
+}
+
+craft PytylikiBridgeHandleTests__test_typed_bridge_uses_public_abi_v1_and_closes_logically(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary())
+    make bridge := PytylikiBridge(str(path))
+    make _ := self["assertEqual"](bridge["norm"]([3, 4]), 5.0)
+    make _ := self["assertEqual"](bridge["dot"]([3, 4], [0, 2]), 8.0)
+    make _ := self["assertEqual"](bridge["distance"]([3, 4], [0, 0]), 5.0)
+    make _ := self["assertTrue"](bridge["orthogonal"]([1, 0], [0, 1], 1e-12))
+    make _ := self["assertEqual"](loader["call_count"], 1)
+    make _ := bridge["close"]()
+    # py-with: self.assertRaisesRegex(FfiError, 'closed')
+    make _ := bridge["norm"]([3, 4])
+}
+
+craft PytylikiBridgeHandleTests__test_typed_bridge_rejects_relative_path_and_wrong_abi(self) {
+    # py-with: self.assertRaisesRegex(FfiError, 'absolute')
+    make _ := PytylikiBridge("pytyliki_ffi.dll")
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary(version=2))
+    # py-with: self.assertRaisesRegex(FfiError, 'unsupported Pytyliki ABI')
+    make _ := PytylikiBridge(str(path))
+}
+
+craft PytylikiBridgeHandleTests__test_reaper_language_can_inspect_pytyliki_plugin_catalogue(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    make source := "let catalog = pytyliki_plugin_catalog(\"" ++ text(path) ++ "\")\nlet selected = pytyliki_plugin_info(\"Operandu\", \"" ++ text(path) ++ "\")\nemit size(catalog)\nemit selected.id\nemit selected.service\nemit contains(selected.capabilities, \"schema.inspection\")\n"
+    make output := []
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary())
+    make _ := Interpreter(output["append"], true)["run"](source)
+    make _ := self["assertEqual"](output, ["2", "operandu", "inspect_value", "true"])
+}
+
+craft PytylikiBridgeHandleTests__test_plugin_catalogue_builtins_keep_the_explicit_ffi_opt_in(self) {
+    make source := "emit size(pytyliki_plugin_catalog(\"/absolute/path/libpytyliki.so\"))"
+    # py-with: self.assertRaisesRegex(Exception, 'native FFI is disabled')
+    make _ := Interpreter("lambda _line: None")["run"](source)
+}
+
+craft PytylikiBridgeHandleTests__test_reaper_language_can_use_typed_bridge_builtins(self) {
+    make source_template := "make bridge := pytyliki_open({library_literal})\nemit text(pytyliki_bridge_norm([3, 4], bridge))\nemit text(pytyliki_bridge_dot([3, 4], [0, 2], bridge))\nemit text(pytyliki_bridge_distance([3, 4], [0, 0], bridge))\nemit text(pytyliki_bridge_orthogonal([1, 0], [0, 1], 0.000000000001, bridge))\nffi_close(bridge)\n"
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "libpytyliki.so")
+    make _ := path["touch"]()
+    make output := []
+    # py-with: patch('reaper.native.ctypes.CDLL', return_value=FakeLibrary())
+    make _ := Interpreter(output["append"], true)["run"](source_template["format"](path["as_posix"]()))
+    make _ := self["assertEqual"](output, ["5.0", "8.0", "5.0", "true"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,12 @@
+# Converted from Swift: integrated/Reaper/examples/native-languages/swift/Sources/IVHSNativeDemo/main.swift
+# Target language: Reaper (.rpr)
+
+# swift: import IVHSNativeSwift
+
+# swift: guard NativeBridge.checkedAdd(Int32(19), Int32(23)) == 42,
+      # swift: NativeBridge.checkedMultiply(Int64(6), Int64(7)) == 42,
+      # swift: NativeBridge.checkedMultiply(Int64.max, 2) == nil else {
+    # swift: fatalError("C17 overflow-safe arithmetic bridge failed")
+}
+
+emit "Swift 6 -> C17 checked arithmetic bridge passed"

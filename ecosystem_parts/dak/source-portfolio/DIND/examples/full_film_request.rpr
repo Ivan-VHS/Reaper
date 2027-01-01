@@ -1,0 +1,53 @@
+# Full-film request template.
+# Supply the scene and shot list from a storyboard pass; each range is [start_frame, end_frame).
+
+import "../src/dind_main.rpr" as dind
+
+make request := {
+    "schema": "dind.video_request.v1",
+    "project_id": "dind_film_demo",
+    "request_id": "film_prompt_0001",
+    "prompt": "A young pilot discovers an abandoned orbital garden and must restore its failing ecosystem before sunrise.",
+    "negative_prompt": "identity drift, inconsistent costume, malformed hands, flicker, jump cuts, text overlays",
+    "mode": "text_to_video",
+    "style_id": "anime_cinematic",
+    "provider_id": "auto",
+    "model_id": "auto",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "fps_num": 24,
+    "fps_den": 1,
+    "duration_frames": 720,
+    "seed": 2026,
+    "auto_storyboard": false,
+    "shot_plan": [
+        {"shot_id": "sh001", "prompt": "Wide establishing shot of the abandoned orbital garden rotating above the planet.", "start_frame": 0, "end_frame": 144},
+        {"shot_id": "sh002", "prompt": "Medium shot: the pilot steps through the greenhouse airlock, illuminated by emergency amber lights.", "start_frame": 144, "end_frame": 336},
+        {"shot_id": "sh003", "prompt": "Close-up of the pilot restoring the central water pump; droplets float in low gravity.", "start_frame": 336, "end_frame": 528},
+        {"shot_id": "sh004", "prompt": "Final wide shot: the garden blooms as sunrise spills over the planet horizon.", "start_frame": 528, "end_frame": 720}
+    ],
+    "references": [],
+    "camera_prompt": "measured cinematic coverage, stable screen direction, motivated camera movement",
+    "lens_profile": "auto",
+    "lighting_prompt": "volumetric greenhouse light, practical emergency lamps, gradual sunrise",
+    "motion_prompt": "consistent character motion, physically plausible low-gravity movement",
+    "color_prompt": "cool orbital shadows, warm plant highlights, controlled film contrast",
+    "mood": "wonder, urgency, hope",
+    "audio_mode": "full",
+    "consistency_check": true,
+    "repair_flicker": true,
+    "upscale": false,
+    "captions": false,
+    "output_format": "mp4",
+    "output_path": "deliveries/orbital_garden_master.mp4",
+    "max_retries": 2
+}
+
+make result := dind["compile_prompt_to_video"](request)
+assert(result[0], "full film prompt should compile")
+make plan := result[2]
+emit "full film plan = " ++ plan["plan_id"]
+emit "scheduled jobs = " ++ text(plan["job_count"])
+emit "master job = " ++ plan["master_job_id"]
+emit "QC job = " ++ plan["qc_job_id"]

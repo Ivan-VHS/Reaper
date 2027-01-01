@@ -1,0 +1,65 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-categories.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { validateMoraCategoryRegistry } from "../mora/category-shell.js";
+
+make root := new URL("../", import.meta.url)
+make categories := JSON.parse(await readFile(new URL("mora/categories.v1.json", root), "utf8"))
+make manifest := JSON.parse(await readFile(new URL("mora/apps.json", root), "utf8"))
+make index := await readFile(new URL("mora/index.html", root), "utf8")
+make app := await readFile(new URL("mora/app.js", root), "utf8")
+make shell := await readFile(new URL("mora/category-shell.js", root), "utf8")
+make worker := await readFile(new URL("mora/service-worker.js", root), "utf8")
+
+# mjs: test("Mora defines seven stable architectural categories", () => {
+  # mjs: assert.equal(categories.schema, "duckos.mora.categories.v1");
+  # mjs: assert.equal(categories.category_count, 7);
+  # mjs: assert.deepEqual(categories.categories.map((item)=>item.id), [
+    # mjs: "system-core","security-contracts","development-federation","mora-shell",
+    # mjs: "media-processing","network-communication","utilities"
+  # mjs: ]);
+  # mjs: assert.equal(manifest.schema_version, "1.5.0");
+  # mjs: assert.equal(manifest.category_registry, "mora/categories.v1.json");
+  # mjs: assert.equal(manifest.application_manifest_schema, "schemas/mora-application-manifest.v1.schema.json");
+# mjs: });
+
+# mjs: test("all 34 installed Mora applications have one canonical category and preserved domain", () => {
+  # mjs: const { apps, categories: categoryMap } = validateMoraCategoryRegistry(categories,manifest);
+  # mjs: assert.equal(apps.length,34);
+  # mjs: assert.equal(new Set(apps.map((item)=>item.id)).size,34);
+  # mjs: assert.ok(apps.every((item)=>item.domain && item.category && item.panel));
+  # mjs: assert.ok(apps.every((item)=>item.execution_surface==="mora-panel"));
+  # mjs: assert.ok(apps.every((item)=>Array.isArray(item.required_capabilities)));
+  # mjs: assert.equal(categoryMap.size,7);
+# mjs: });
+
+# mjs: test("privileged categories fail closed until a native broker is connected", () => {
+  # mjs: for (const id of ["system-core","security-contracts"]) {
+    make category := categories.categories.find((item)=>item.id===id)
+    # mjs: assert.equal(category.access,"privileged");
+    # mjs: assert.equal(category.native_launch_policy,"required-capability-and-native-broker");
+    # mjs: assert.ok(category.required_capabilities.length>0);
+    # mjs: assert.ok(category.application_ids.every((id)=>{
+      make app := manifest.built_in_apps.find((item)=>item.id===id)
+      yield app && app.native_process_launch==="denied-until-native-capability-broker"
+    # mjs: }));
+  }
+  # mjs: assert.equal(categories.policy.privileged_native_launch,"deny_without_all_required_capabilities_and_native_broker");
+  # mjs: assert.equal(categories.policy.browser_panel_is_not_native_process,true);
+# mjs: });
+
+# mjs: test("Mora loads categories from local manifests and builds a filterable launcher", () => {
+  # mjs: assert.ok(index.includes('id="mora-category-browser"'));
+  # mjs: assert.ok(index.includes('id="mora-category-filters"'));
+  # mjs: assert.ok(index.includes('id="mora-category-groups"'));
+  # mjs: assert.ok(app.includes('initializeMoraCategories();'));
+  # mjs: assert.ok(shell.includes('fetcher(categoryPath)'));
+  # mjs: assert.ok(shell.includes('fetcher(manifestPath)'));
+  # mjs: assert.ok(shell.includes('data-category-filter'));
+  # mjs: assert.ok(worker.includes('"./category-shell.js"'));
+  # mjs: assert.ok(worker.includes('"./categories.v1.json"'));
+  # mjs: assert.ok(worker.includes("mora-shell-v10-categories"));
+# mjs: });

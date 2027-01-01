@@ -1,0 +1,64 @@
+# Converted from Python: integrated/Reaper/reaper/extension_cli.py
+# Target language: Reaper (.rpr)
+
+# Command line interface for Reaper's multi-level source-extension system.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .module_extensions import ExtensionError, analyze_module, build_bundle, execute_bundle
+craft _json_default(value) {
+    yield repr(value)
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper extensions", "Analyze .ne/.ka/.cp modules and synthesize executable composite Reaper source.")
+    make commands := parser["add_subparsers"]("command", true)
+    make analyze := commands["add_parser"]("analyze", "classify source files by AST neurofunction density")
+    make _ := analyze["add_argument"]("paths", "+", Path)
+    make _ := analyze["add_argument"]("--threshold", float, 0.6)
+    make build := commands["add_parser"]("build", "synthesize one executable composite .rpr module")
+    make _ := build["add_argument"]("target", Path, "target such as code.neka.rpr or code.necp.rpr")
+    make _ := build["add_argument"]("modules", "*", Path, "optional explicit source set; default: target directory")
+    make _ := build["add_argument"]("--threshold", float, 0.6)
+    make run := commands["add_parser"]("run", "execute a synthesized bundle entry function")
+    make _ := run["add_argument"]("bundle", Path)
+    make _ := run["add_argument"]("--input", true, "JSON value passed to the bundle entry function")
+    make _ := run["add_argument"]("--steps", int, 1000000)
+    yield parser
+}
+
+craft main(argv) {
+    make arguments := pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv)
+    make parser := build_parser()
+    make args := parser["parse_args"](arguments)
+    # py-try
+    if (args["command"] == "analyze") {
+        make report := "[analyze_module(path, args.threshold) for path in args.paths]"
+        emit json["dumps"](report, false, 2)
+        yield 0
+    }
+    if (args["command"] == "build") {
+        make artifact := build_bundle(args["target"], (args["modules"] or nothing), args["threshold"], true)
+        emit json["dumps"](artifact["report"](), false, 2)
+        yield 0
+    }
+    if (args["command"] == "run") {
+        if (args["steps"] < 1) {
+            make _ := parser["error"]("--steps must be positive")
+        }
+        # py-try
+        make input_value := json["loads"](args["input"])
+        # py-except json.JSONDecodeError
+        make _ := parser["error"]("--input must be valid JSON: " ++ text(error))
+        make result := execute_bundle(args["bundle"], input_value, args["steps"])
+        emit json["dumps"]({"result": result}, false, 2, _json_default)
+        yield 0
+    }
+    # py-except (ExtensionError, OSError, UnicodeError, ValueError, TypeError)
+    emit "reaper extensions: " ++ text(error)
+    yield 1
+    yield 2
+}

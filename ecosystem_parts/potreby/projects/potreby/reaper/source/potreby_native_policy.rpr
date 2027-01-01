@@ -1,0 +1,22 @@
+# Potreby native policy handoff.
+#
+# Native C++ code passes a candidate eight-cell plan and a readiness flag.
+# Reaper remains the rule/policy boundary: only a complete plan containing
+# Hand=0, Foot=1 or Guard=2 is accepted. Otherwise the caller's deterministic
+# Reaper-authored fallback plan is returned unchanged.
+
+export craft select_native_round_plan(native_ready, native_plan, fallback_plan) {
+    when native_ready and (native_plan :: size()) == 8 and
+         native_plan[0] >= 0 and native_plan[0] <= 2 and
+         native_plan[1] >= 0 and native_plan[1] <= 2 and
+         native_plan[2] >= 0 and native_plan[2] <= 2 and
+         native_plan[3] >= 0 and native_plan[3] <= 2 and
+         native_plan[4] >= 0 and native_plan[4] <= 2 and
+         native_plan[5] >= 0 and native_plan[5] <= 2 and
+         native_plan[6] >= 0 and native_plan[6] <= 2 and
+         native_plan[7] >= 0 and native_plan[7] <= 2 {
+        yield native_plan
+    }
+
+    yield fallback_plan
+}

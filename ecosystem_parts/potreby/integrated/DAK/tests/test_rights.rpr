@@ -1,0 +1,227 @@
+# Converted from Python: integrated/DAK/tests/test_rights.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.rights import CONTENT_MANIFEST_SCHEMA, ENTITLEMENT_SCHEMA, RightsAuditLog, RightsError, build_transfer_manifest, build_user_content_record, evaluate_capture_policy, validate_transfer_manifest, verify_content_manifest, verify_entitlement, verify_licensed_content
+craft canonical(value) {
+    yield json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+}
+
+# class RightsVerificationTests(unittest.TestCase)
+# @classmethod
+craft RightsVerificationTests__setUpClass(cls) {
+    # py-assign: cls.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: cls.root = Path(cls.temporary.name)
+    change _tmp_assign := Path(cls["temporary"]["name"])
+    # py-assign: cls.private_key = cls.root / 'issuer-private.pem'
+    change _tmp_assign := (cls["root"] / "issuer-private.pem")
+    # py-assign: cls.public_key = cls.root / 'issuer-public.pem'
+    change _tmp_assign := (cls["root"] / "issuer-public.pem")
+    make _ := subprocess["run"](["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(cls["private_key"])], true, true)
+    make _ := subprocess["run"](["openssl", "pkey", "-in", str(cls["private_key"]), "-pubout", "-out", str(cls["public_key"])], true, true)
+    # py-assign: cls.trusted_keys = {'studio-key-2026': cls.public_key}
+    change _tmp_assign := {"studio-key-2026": cls["public_key"]}
+}
+
+# @classmethod
+craft RightsVerificationTests__tearDownClass(cls) {
+    make _ := cls["temporary"]["cleanup"]()
+}
+
+craft RightsVerificationTests__sign(self, document) {
+    make payload := dict(document)
+    make _ := payload["pop"]("signature", nothing)
+    make message := (self["root"] / "message.json")
+    make signature := (self["root"] / "message.sig")
+    make _ := message["write_bytes"](canonical(payload))
+    make _ := subprocess["run"](["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", str(self["private_key"]), "-in", str(message), "-out", str(signature)], true, true)
+    make result := dict(payload)
+    # py-assign: result['signature'] = {'algorithm': 'Ed25519', 'value': base64.b64encode(signature.read_bytes()).decode('ascii')}
+    vary _tmp_assign := {"algorithm": "Ed25519", "value": base64["b64encode"](signature["read_bytes"]())["decode"]("ascii")}
+    yield result
+}
+
+craft RightsVerificationTests__entitlement(self) {
+    make license_data := {"scope": scope, "profile_id": pick((scope == "profile"), profile_id, nothing), "home_device_id": pick((scope == "home_device"), device_id, nothing), "rights": (rights or ["install", "launch", "backup", "transfer"]), "region": "WW", "issued_at": 1700000000, "not_before": 1700000000, "expires_at": expires_at, "offline_valid_until": offline_until}
+    yield self["sign"]({"schema": ENTITLEMENT_SCHEMA, "entitlement_id": "entitlement-aster", "issuer": {"id": "studio.example", "key_id": "studio-key-2026"}, "content": {"id": "game.aster", "kind": "game", "manifest_sha256": manifest_sha256}, "license": license_data})
+}
+
+craft RightsVerificationTests__test_profile_entitlement_is_bound_to_its_owner(self) {
+    make token := self["entitlement"]()
+    make allowed := verify_entitlement(token, self["trusted_keys"], "profile-ivan", "duck-bedroom", "launch", 1700000100)
+    make denied := verify_entitlement(token, self["trusted_keys"], "profile-other", "duck-bedroom", "launch", 1700000100)
+    make _ := self["assertTrue"](allowed["allowed"])
+    make _ := self["assertEqual"](allowed["status"], "licensed_profile")
+    make _ := self["assertFalse"](denied["allowed"])
+    make _ := self["assertEqual"](denied["reason_code"], "wrong_profile")
+}
+
+craft RightsVerificationTests__test_home_device_entitlement_works_for_any_local_profile_on_that_device(self) {
+    make token := self["entitlement"]("home_device", "duck-living-room")
+    make allowed := verify_entitlement(token, self["trusted_keys"], "guest-profile", "duck-living-room", true, 1700000100)
+    make denied := verify_entitlement(token, self["trusted_keys"], "guest-profile", "duck-bedroom", true, 1700000100)
+    make _ := self["assertTrue"](allowed["allowed"])
+    make _ := self["assertEqual"](allowed["status"], "licensed_home_device")
+    make _ := self["assertFalse"](denied["allowed"])
+    make _ := self["assertEqual"](denied["reason_code"], "wrong_home_device")
+}
+
+craft RightsVerificationTests__test_offline_window_and_subscription_expiry_are_separate(self) {
+    make token := self["entitlement"](1700000150)
+    make offline_denied := verify_entitlement(token, self["trusted_keys"], "profile-ivan", nothing, true, 1700000151)
+    make still_online_valid := verify_entitlement(token, self["trusted_keys"], "profile-ivan", nothing, false, 1700000151)
+    make expired := verify_entitlement(self["entitlement"](1700000120), self["trusted_keys"], "profile-ivan", nothing, 1700000121)
+    make _ := self["assertEqual"](offline_denied["reason_code"], "offline_window_expired")
+    make _ := self["assertTrue"](still_online_valid["allowed"])
+    make _ := self["assertEqual"](expired["reason_code"], "expired")
+}
+
+craft RightsVerificationTests__test_untrusted_issuer_and_invalid_signature_fail_closed(self) {
+    make token := self["entitlement"]()
+    make untrusted := verify_entitlement(token, {}, "profile-ivan", nothing, 1700000100)
+    # py-assign: token['license']['rights'] = ['launch', 'redistribute']
+    vary _tmp_assign := ["launch", "redistribute"]
+    make tampered := verify_entitlement(token, self["trusted_keys"], "profile-ivan", nothing, 1700000100)
+    make _ := self["assertFalse"](untrusted["allowed"])
+    make _ := self["assertEqual"](untrusted["reason_code"], "untrusted_issuer")
+    make _ := self["assertFalse"](tampered["allowed"])
+    make _ := self["assertEqual"](tampered["reason_code"], "signature_invalid")
+}
+
+craft RightsVerificationTests__test_region_and_action_restrictions_are_explained(self) {
+    make token := self["entitlement"](["launch"])
+    vary region := dict(token)
+    # py-assign: region['license'] = dict(token['license'], region='US')
+    vary _tmp_assign := dict(token["license"], "US")
+    change region := self["sign"](region)
+    make wrong_region := verify_entitlement(region, self["trusted_keys"], "profile-ivan", nothing, "UA", 1700000100)
+    make no_backup := verify_entitlement(token, self["trusted_keys"], "profile-ivan", nothing, "backup", 1700000100)
+    make _ := self["assertEqual"](wrong_region["reason_code"], "region_restricted")
+    make _ := self["assertEqual"](no_backup["reason_code"], "action_not_licensed")
+}
+
+craft RightsVerificationTests__test_content_signature_and_exact_package_hashes_are_verified(self) {
+    make package := (self["root"] / "package")
+    make binary := ((package / "bin") / "game.dat")
+    make _ := binary["parent"]["mkdir"](true, true)
+    make _ := binary["write_bytes"]("b'official game payload'")
+    make digest := hashlib["sha256"](binary["read_bytes"]())["hexdigest"]()
+    make manifest := self["sign"]({"schema": CONTENT_MANIFEST_SCHEMA, "content": {"id": "game.aster", "kind": "game", "title": "Echoes of Aster"}, "publisher": {"id": "studio.example", "key_id": "studio-key-2026"}, "attribution": {"creator": {"display_name": "Studio Example"}, "source": {"type": "official_store", "reference": "store.example/game.aster"}, "copyright": {"notice": "Copyright Studio Example", "license_id": "store-entitlement"}}, "files": [{"path": "bin/game.dat", "size_bytes": len(binary["read_bytes"]()), "sha256": digest}], "capture_policy": {"allowed_actions": ["screenshot"], "denied_actions": ["recording", "streaming"]}})
+    make result := verify_content_manifest(manifest, package, self["trusted_keys"])
+    make _ := self["assertTrue"](result["valid"])
+    make _ := self["assertEqual"](result["files_verified"], 1)
+    make policy := evaluate_capture_policy(result["capture_policy"], "recording", true)
+    make _ := self["assertFalse"](policy["allowed"])
+    make _ := self["assertEqual"](policy["reason_code"], "capture_restricted")
+    make _ := binary["write_bytes"]("b'modified payload'")
+    make tampered := verify_content_manifest(manifest, package, self["trusted_keys"])
+    make _ := self["assertFalse"](tampered["valid"])
+    make _ := self["assertEqual"](tampered["reason_code"], "integrity_mismatch")
+}
+
+craft RightsVerificationTests__test_combined_verification_binds_license_to_manifest_and_package(self) {
+    make package := (self["root"] / "licensed-package")
+    make binary := ((package / "bin") / "game.dat")
+    make _ := binary["parent"]["mkdir"](true, true)
+    make _ := binary["write_bytes"]("b'official game payload'")
+    make manifest := self["sign"]({"schema": CONTENT_MANIFEST_SCHEMA, "content": {"id": "game.aster", "kind": "game", "title": "Echoes of Aster"}, "publisher": {"id": "studio.example", "key_id": "studio-key-2026"}, "attribution": {"creator": {"display_name": "Studio Example"}, "source": {"type": "official_store", "reference": "store.example/game.aster"}, "copyright": {"notice": "Copyright Studio Example", "license_id": "store-entitlement"}}, "files": [{"path": "bin/game.dat", "size_bytes": binary["stat"]()["st_size"], "sha256": hashlib["sha256"](binary["read_bytes"]())["hexdigest"]()}], "capture_policy": {"allowed_actions": ["screenshot"], "denied_actions": ["recording", "streaming"]}})
+    make manifest_digest := hashlib["sha256"](canonical(manifest))["hexdigest"]()
+    make token := self["entitlement"](manifest_digest)
+    make verified := verify_licensed_content(token, manifest, package, self["trusted_keys"], "profile-ivan", nothing, "launch", 1700000100)
+    make _ := self["assertTrue"](verified["allowed"])
+    make _ := self["assertTrue"](verified["valid"])
+    make _ := self["assertEqual"](verified["reason_code"], "verified")
+    make _ := self["assertEqual"](verified["manifest_sha256"], manifest_digest)
+    make _ := self["assertFalse"](verified["native_launch_enforcement"])
+    make capture_token := self["entitlement"](manifest_digest, ["launch", "capture_recording", "stream"])
+    make denied_recording := verify_licensed_content(capture_token, manifest, package, self["trusted_keys"], "profile-ivan", nothing, "capture_recording", 1700000100)
+    make denied_streaming := verify_licensed_content(capture_token, manifest, package, self["trusted_keys"], "profile-ivan", nothing, "stream", 1700000100)
+    make _ := self["assertFalse"](denied_recording["allowed"])
+    make _ := self["assertEqual"](denied_recording["reason_code"], "capture_restricted")
+    make _ := self["assertFalse"](denied_recording["native_enforcement"])
+    make _ := self["assertFalse"](denied_streaming["allowed"])
+    make _ := self["assertEqual"](denied_streaming["reason_code"], "capture_restricted")
+    make changed_document := dict(manifest)
+    make _ := changed_document["pop"]("signature")
+    # py-assign: changed_document['content'] = dict(manifest['content'], title='Substituted title')
+    vary _tmp_assign := dict(manifest["content"], "Substituted title")
+    make changed_manifest := self["sign"](changed_document)
+    make substituted := verify_licensed_content(token, changed_manifest, package, self["trusted_keys"], "profile-ivan", nothing, 1700000100)
+    make _ := self["assertFalse"](substituted["allowed"])
+    make _ := self["assertEqual"](substituted["reason_code"], "manifest_digest_mismatch")
+    make _ := binary["write_bytes"]("b'modified game payload'")
+    make tampered_package := verify_licensed_content(token, manifest, package, self["trusted_keys"], "profile-ivan", nothing, 1700000100)
+    make _ := self["assertFalse"](tampered_package["allowed"])
+    make _ := self["assertEqual"](tampered_package["reason_code"], "integrity_mismatch")
+}
+
+craft RightsVerificationTests__test_combined_verification_rejects_a_different_content_identity(self) {
+    make package := (self["root"] / "identity-package")
+    make _ := package["mkdir"](true)
+    make manifest := self["sign"]({"schema": CONTENT_MANIFEST_SCHEMA, "content": {"id": "game.other", "kind": "game", "title": "Another Game"}, "publisher": {"id": "studio.example", "key_id": "studio-key-2026"}, "attribution": {"creator": {"display_name": "Studio Example"}, "source": {"type": "official_store", "reference": "store.example/game.other"}, "copyright": {"notice": "Copyright Studio Example", "license_id": "store-entitlement"}}, "files": [{"path": "game.dat", "size_bytes": 0, "sha256": hashlib["sha256"]("b''")["hexdigest"]()}]})
+    make token := self["entitlement"](hashlib["sha256"](canonical(manifest))["hexdigest"]())
+    make decision := verify_licensed_content(token, manifest, package, self["trusted_keys"], "profile-ivan", nothing, 1700000100)
+    make _ := self["assertFalse"](decision["allowed"])
+    make _ := self["assertEqual"](decision["reason_code"], "content_identity_mismatch")
+}
+
+craft RightsVerificationTests__test_unverified_capture_policy_is_not_treated_as_permission(self) {
+    make decision := evaluate_capture_policy({"allowed_actions": ["screenshot"], "denied_actions": []}, "screenshot", false)
+    make _ := self["assertFalse"](decision["allowed"])
+    make _ := self["assertEqual"](decision["reason_code"], "unverified_capture_policy")
+    make _ := self["assertFalse"](decision["native_enforcement"])
+}
+
+craft RightsVerificationTests__test_package_manifest_rejects_path_traversal(self) {
+    make package := (self["root"] / "empty-package")
+    make _ := package["mkdir"](true)
+    make document := {"schema": CONTENT_MANIFEST_SCHEMA, "content": {"id": "theme.duck", "kind": "theme", "title": "Theme"}, "publisher": {"id": "studio.example", "key_id": "studio-key-2026"}, "attribution": {"creator": {}, "source": {}, "copyright": {}}, "files": [{"path": "../outside", "size_bytes": 1, "sha256": ("b" * 64)}]}
+    make signed := self["sign"](document)
+    # py-with: self.assertRaises(RightsError)
+    make _ := verify_content_manifest(signed, package, self["trusted_keys"])
+}
+
+craft RightsVerificationTests__test_user_saves_keep_self_declared_attribution_separate(self) {
+    make record := build_user_content_record("save.aster.ivan", "Echoes of Aster save", "save", "Ivan", "Created by the local game profile", "Player-created progress data", [{"path": "slot-01.sav", "size_bytes": 12, "sha256": ("c" * 64)}])
+    make _ := self["assertTrue"](record["save_data_separate_from_protected_package"])
+    make _ := self["assertEqual"](record["attribution"]["status"], "self_declared_not_publisher_verified")
+    make _ := self["assertEqual"](record["signature_status"], "unsigned_user_metadata")
+}
+
+craft RightsVerificationTests__test_transfer_keeps_signed_documents_and_does_not_grant_rights(self) {
+    make content_manifest := {"schema": CONTENT_MANIFEST_SCHEMA, "content": {"id": "game.aster", "kind": "game", "title": "Echoes of Aster"}, "publisher": {"id": "studio.example", "key_id": "studio-key-2026"}, "signature": {"algorithm": "Ed25519", "value": "unchanged-signature"}}
+    make entitlement := self["entitlement"]()
+    make transfer := build_transfer_manifest([{"content_manifest": content_manifest, "entitlement": entitlement, "save_metadata": {"save_id": "save-01", "owner_profile_id": "profile-ivan"}}])
+    make validated := validate_transfer_manifest(transfer)
+    make _ := self["assertEqual"](transfer["items"][0]["entitlement"], entitlement)
+    make _ := self["assertTrue"](validated["valid"])
+    make _ := self["assertFalse"](validated["authorization_granted"])
+    make _ := self["assertTrue"](validated["reverification_required_on_import"])
+}
+
+craft RightsVerificationTests__test_audit_log_detects_changed_events_and_refuses_append(self) {
+    make path := ((self["root"] / "audit") / "rights.jsonl")
+    make log := RightsAuditLog(path)
+    make _ := log["append"]("entitlement.verify", "game.aster", "entitlement-aster", "blocked", "wrong_profile")
+    make _ := self["assertTrue"](log["verify"]()["valid"])
+    make record := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: record['status'] = 'allowed'
+    vary _tmp_assign := "allowed"
+    make _ := path["write_text"]((json["dumps"](record) + "\n"), "utf-8")
+    make _ := self["assertFalse"](log["verify"]()["valid"])
+    # py-with: self.assertRaises(RightsError)
+    make _ := log["append"]("entitlement.verify", "game.aster", "entitlement-aster", "allowed", "verified")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

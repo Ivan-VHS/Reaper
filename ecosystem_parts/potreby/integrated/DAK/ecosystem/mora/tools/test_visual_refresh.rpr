@@ -1,0 +1,25 @@
+# Converted from JavaScript Module: integrated/DAK/ecosystem/mora/tools/test_visual_refresh.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { dirname, resolve } from "node:path";
+make root := resolve(dirname(fileURLToPath(import.meta.url)),"..")
+make read := (p)=>readFileSync(resolve(root,p),"utf8")
+make html := read("index.html"),app=read("app.js"),css=read("visual-refresh.css"),svg=read("artwork/app-icons.svg"),wallpaper=read("artwork/mora-wallpaper.svg")
+make symbols := new Set([...svg.matchAll(/<symbol\s+id="app-([a-z0-9-]+)"/g)].map(m=>m[1]))
+make tiles := [...html.matchAll(/<button class="app-tile"[\s\S]*?<\/button>/g)].map(m=>m[0])
+# mjs: assert.ok(tiles.length>=30,"Mora launcher lost app coverage");
+# mjs: for(const tile of tiles){const id=tile.match(/data-app="([a-z0-9-]+)"/)?.[1];assert.ok(id&&symbols.has(id)&&tile.includes("app-"+id),"Missing icon: "+id)}
+make defs := app.match(/const appDefinitions = \{([\s\S]*?)\n\};/)?.[1]??""
+make ids := [...defs.matchAll(/icon:\s*"([a-z0-9-]+)"/g)].map(m=>m[1])
+# mjs: assert.ok(ids.length>=30,"Dynamic app icon catalog is incomplete");
+# mjs: for(const id of ids)assert.ok(symbols.has(id),"Missing runtime icon: "+id);
+# mjs: assert.ok(!/glyph:\s*"/.test(defs),"Unicode glyph placeholders remain");
+# mjs: assert.ok(app.includes("appIconSvgMarkup(definition.icon)"),"Window and favorites strip are not using the icon library");
+# mjs: assert.ok(!app.includes("DAK_ACCENT"),"Stale accent token remains");
+# mjs: assert.ok(html.includes('href="visual-refresh.css"'),"Refresh stylesheet not loaded");
+# mjs: assert.ok(css.includes("prefers-reduced-motion")&&css.includes(":focus-visible"),"Accessibility styling missing");
+# mjs: assert.ok(wallpaper.includes("Blackline, porcelain and amber"),"New wallpaper missing");
+emit "Mora visual refresh PASS: "+tiles.length+" tiles, "+ids.length+" runtime icons, "+symbols.size+" symbols."

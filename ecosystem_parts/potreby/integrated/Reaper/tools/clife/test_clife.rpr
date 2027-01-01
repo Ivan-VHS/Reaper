@@ -1,0 +1,141 @@
+# Converted from Python: integrated/Reaper/tools/clife/test_clife.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make SPEC := importlib["util"]["spec_from_file_location"]("clife", Path(__file__)["with_name"]("clife.py"))
+make clife := importlib["util"]["module_from_spec"](SPEC)
+# py-stmt: assert SPEC.loader is not None
+make _ := SPEC["loader"]["exec_module"](clife)
+# class CLifeTests(unittest.TestCase)
+craft CLifeTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / "src")["mkdir"]()
+    make _ := (self["root"] / "tests")["mkdir"]()
+    make _ := (self["root"] / ".clife")["mkdir"]()
+    make _ := ((self["root"] / ".clife") / "config.json")["write_text"](json["dumps"]({"schema_version": 1, "repository": "fixture", "max_file_bytes": (1024 * 1024)}), "utf-8")
+    make _ := ((self["root"] / "src") / "engine.py")["write_text"]("VALUE = 1\n", "utf-8")
+    make _ := (self["root"] / "README.md")["write_text"]("initial\n", "utf-8")
+    make _ := (self["root"] / ".env")["write_text"]("TOKEN=do-not-copy\n", "utf-8")
+    make _ := ((self["root"] / "src") / "binary.dat")["write_bytes"]("b'\\x00\\x01'")
+}
+
+craft CLifeTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft CLifeTests__test_savepoint_verifies_and_excludes_secrets_and_binary(self) {
+    make snapshot := clife["make_snapshot"](self["root"], "test")
+    # py-assign: count, errors = clife.verify_snapshot(self.root, snapshot)
+    vary _tmp_assign := clife["verify_snapshot"](self["root"], snapshot)
+    make count := _tmp_assign[0]
+    make errors := _tmp_assign[1]
+    make _ := self["assertEqual"](errors, [])
+    make _ := self["assertEqual"](count, 2)
+    # py-assign: _, manifest = clife._load_manifest(self.root, snapshot)
+    change _tmp_assign := clife["_load_manifest"](self["root"], snapshot)
+    make _ := _tmp_assign[0]
+    make manifest := _tmp_assign[1]
+    make paths := "{item['path'] for item in manifest['files']}"
+    make _ := self["assertEqual"](paths, ["README.md", "src/engine.py"])
+}
+
+craft CLifeTests__test_preview_does_not_change_worktree(self) {
+    make snapshot := clife["make_snapshot"](self["root"])
+    make _ := ((self["root"] / "src") / "engine.py")["write_text"]("VALUE = 2\n", "utf-8")
+    # py-assign: actions, safety = clife.restore_snapshot(self.root, snapshot, ['src/engine.py'], apply=False)
+    vary _tmp_assign := clife["restore_snapshot"](self["root"], snapshot, ["src/engine.py"], false)
+    make actions := _tmp_assign[0]
+    make safety := _tmp_assign[1]
+    make _ := self["assertIsNone"](safety)
+    make _ := self["assertTrue"](actions[0]["startswith"]("restore"))
+    make _ := self["assertEqual"](((self["root"] / "src") / "engine.py")["read_text"]("utf-8"), "VALUE = 2\n")
+}
+
+craft CLifeTests__test_stitch_applies_and_creates_pre_restore_savepoint(self) {
+    make snapshot := clife["make_snapshot"](self["root"])
+    make _ := ((self["root"] / "src") / "engine.py")["write_text"]("BROKEN\n", "utf-8")
+    # py-assign: actions, safety = clife.restore_snapshot(self.root, snapshot, ['src/engine.py'], apply=True)
+    vary _tmp_assign := clife["restore_snapshot"](self["root"], snapshot, ["src/engine.py"], true)
+    make actions := _tmp_assign[0]
+    make safety := _tmp_assign[1]
+    make _ := self["assertIsNotNone"](safety)
+    make _ := self["assertTrue"](actions[0]["startswith"]("restore"))
+    make _ := self["assertEqual"](((self["root"] / "src") / "engine.py")["read_text"]("utf-8"), "VALUE = 1\n")
+    make _ := self["assertEqual"](clife["verify_snapshot"](self["root"], safety)[1], [])
+}
+
+craft CLifeTests__test_revive_recreates_missing_files_and_keeps_extra_files(self) {
+    make snapshot := clife["make_snapshot"](self["root"])
+    make _ := (self["root"] / "README.md")["unlink"]()
+    make _ := (self["root"] / "extra.txt")["write_text"]("keep me\n", "utf-8")
+    # py-assign: actions, safety = clife.restore_snapshot(self.root, snapshot, apply=True)
+    vary _tmp_assign := clife["restore_snapshot"](self["root"], snapshot, true)
+    make actions := _tmp_assign[0]
+    make safety := _tmp_assign[1]
+    make _ := self["assertIsNotNone"](safety)
+    make _ := self["assertTrue"](any("(action.startswith('recreate  README.md') for action in actions)"))
+    make _ := self["assertEqual"]((self["root"] / "README.md")["read_text"]("utf-8"), "initial\n")
+    make _ := self["assertTrue"]((self["root"] / "extra.txt")["exists"]())
+}
+
+craft CLifeTests__test_manifest_tampering_is_detected(self) {
+    make snapshot := clife["make_snapshot"](self["root"])
+    make manifest := ((((self["root"] / ".clife") / "snapshots") / snapshot) / "manifest.json")
+    make _ := manifest["write_text"]((manifest["read_text"]("utf-8") + " "), "utf-8")
+    # py-with: self.assertRaises(clife.CLifeError)
+    make _ := clife["verify_snapshot"](self["root"], snapshot)
+}
+
+craft CLifeTests__test_path_traversal_is_rejected(self) {
+    # py-with: self.assertRaises(clife.CLifeError)
+    make _ := clife["restore_snapshot"](self["root"], "x", ["../../outside"], false)
+}
+
+craft CLifeTests__test_symlink_restore_is_refused(self) {
+    make snapshot := clife["make_snapshot"](self["root"])
+    make external := (self["root"]["parent"] / (self["root"]["name"] + "-outside.txt"))
+    make _ := external["write_text"]("outside", "utf-8")
+    make target := ((self["root"] / "src") / "engine.py")
+    make _ := target["unlink"]()
+    # py-try
+    make _ := target["symlink_to"](external)
+    # py-except (OSError, NotImplementedError)
+    make _ := external["unlink"](true)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-try
+    # py-with: self.assertRaises(clife.CLifeError)
+    make _ := clife["restore_snapshot"](self["root"], snapshot, ["src/engine.py"], true)
+    make _ := self["assertEqual"](external["read_text"]("utf-8"), "outside")
+    # py-finally
+    make _ := target["unlink"](true)
+    make _ := external["unlink"](true)
+}
+
+craft CLifeTests__test_clife_store_symlink_is_refused(self) {
+    make other := (self["root"]["parent"] / (self["root"]["name"] + "-external-store"))
+    make _ := other["mkdir"]()
+    make store := (self["root"] / ".clife")
+    # py-import: import shutil
+    make _ := shutil["rmtree"](store)
+    # py-try
+    make _ := store["symlink_to"](other, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlinks are unavailable on this platform")
+    # py-try
+    # py-with: self.assertRaises(clife.CLifeError)
+    make _ := clife["make_snapshot"](self["root"])
+    # py-finally
+    make _ := store["unlink"](true)
+    make _ := shutil["rmtree"](other, true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"](2)
+}

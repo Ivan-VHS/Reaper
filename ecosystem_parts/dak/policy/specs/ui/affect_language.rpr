@@ -1,0 +1,186 @@
+# DAK Reaper Affect Language Extension v1.
+#
+# This module describes an explicit communication-output profile.
+# It does not measure, diagnose or infer a person's internal state, and it
+# does not claim that the operating system or language runtime has feelings.
+#
+# Profile order:
+# [valence, arousal, intensity, warmth, empathy, directness,
+#  formality, clarity, deescalation, caution]
+#
+# Scale: fixed-point thousandths. Valence is [-1000, 1000];
+# all remaining channels are [0, 1000].
+
+export craft profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 10 {
+        yield false
+    }
+    each value in profile {
+        when kind(value) != "number" or value != value // 1 {
+            yield false
+        }
+    }
+    when profile[0] < -1000 or profile[0] > 1000 {
+        yield false
+    }
+    each value in [profile[1], profile[2], profile[3], profile[4], profile[5], profile[6], profile[7], profile[8], profile[9]] {
+        when value < 0 or value > 1000 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft style_valid(style) {
+    yield style == "neutral" or style == "calm" or style == "supportive" or style == "encouraging" or style == "empathetic" or style == "assertive" or style == "deescalating" or style == "formal" or style == "focused" or style == "alert"
+}
+
+export craft profile_for(style) {
+    when style == "neutral" {
+        yield [0, 300, 250, 350, 250, 600, 450, 750, 250, 550]
+    }
+    when style == "calm" {
+        yield [100, 150, 200, 500, 500, 450, 500, 800, 750, 650]
+    }
+    when style == "supportive" {
+        yield [350, 350, 350, 850, 850, 500, 350, 800, 700, 550]
+    }
+    when style == "encouraging" {
+        yield [600, 650, 600, 750, 600, 650, 300, 750, 500, 500]
+    }
+    when style == "empathetic" {
+        yield [250, 250, 350, 750, 950, 400, 400, 750, 850, 700]
+    }
+    when style == "assertive" {
+        yield [0, 500, 500, 400, 400, 900, 600, 900, 400, 800]
+    }
+    when style == "deescalating" {
+        yield [-50, 100, 150, 650, 800, 450, 500, 800, 1000, 900]
+    }
+    when style == "formal" {
+        yield [0, 200, 200, 250, 300, 650, 950, 900, 300, 750]
+    }
+    when style == "focused" {
+        yield [0, 350, 300, 300, 350, 850, 650, 1000, 350, 800]
+    }
+    when style == "alert" {
+        yield [-100, 800, 700, 200, 400, 950, 500, 950, 350, 1000]
+    }
+    yield []
+}
+
+export craft clamp_channel(value, low, high) {
+    when value < low {
+        yield low
+    }
+    when value > high {
+        yield high
+    }
+    yield value
+}
+
+export craft modifier_valid(modifier) {
+    when kind(modifier) != "list" or size(modifier) != 10 {
+        yield false
+    }
+    each value in modifier {
+        when kind(value) != "number" or value != value // 1 or value < -1000 or value > 1000 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft apply_modifier(profile, modifier) {
+    when not profile_valid(profile) or not modifier_valid(modifier) {
+        yield []
+    }
+    yield [
+        clamp_channel(profile[0] + modifier[0], -1000, 1000),
+        clamp_channel(profile[1] + modifier[1], 0, 1000),
+        clamp_channel(profile[2] + modifier[2], 0, 1000),
+        clamp_channel(profile[3] + modifier[3], 0, 1000),
+        clamp_channel(profile[4] + modifier[4], 0, 1000),
+        clamp_channel(profile[5] + modifier[5], 0, 1000),
+        clamp_channel(profile[6] + modifier[6], 0, 1000),
+        clamp_channel(profile[7] + modifier[7], 0, 1000),
+        clamp_channel(profile[8] + modifier[8], 0, 1000),
+        clamp_channel(profile[9] + modifier[9], 0, 1000)
+    ]
+}
+
+export craft blend_channel(left, right, weight) {
+    make numerator := left * (1000 - weight) + right * weight
+    when numerator < 0 {
+        yield -(((-numerator) + 500) // 1000)
+    }
+    yield (numerator + 500) // 1000
+}
+
+export craft blend_profiles(left, right, right_weight) {
+    when not profile_valid(left) or not profile_valid(right) {
+        yield []
+    }
+    when kind(right_weight) != "number" or right_weight != right_weight // 1 or right_weight < 0 or right_weight > 1000 {
+        yield []
+    }
+    yield [
+        blend_channel(left[0], right[0], right_weight),
+        blend_channel(left[1], right[1], right_weight),
+        blend_channel(left[2], right[2], right_weight),
+        blend_channel(left[3], right[3], right_weight),
+        blend_channel(left[4], right[4], right_weight),
+        blend_channel(left[5], right[5], right_weight),
+        blend_channel(left[6], right[6], right_weight),
+        blend_channel(left[7], right[7], right_weight),
+        blend_channel(left[8], right[8], right_weight),
+        blend_channel(left[9], right[9], right_weight)
+    ]
+}
+
+# Returns [register, sentence-shape, expression-level, deescalate].
+export craft language_directives(profile) {
+    when not profile_valid(profile) {
+        yield []
+    }
+
+    vary register := "plain"
+    when profile[6] >= 700 {
+        change register := "formal"
+    } otherwise {
+        when profile[6] <= 300 and profile[3] >= 500 {
+            change register := "conversational"
+        }
+    }
+
+    vary sentence_shape := "balanced"
+    when profile[5] >= 700 and profile[7] >= 550 {
+        change sentence_shape := "concise"
+    } otherwise {
+        when profile[7] >= 800 and profile[5] < 700 {
+            change sentence_shape := "explanatory"
+        }
+    }
+
+    vary expression := "restrained"
+    when profile[2] >= 700 {
+        change expression := "expressive"
+    } otherwise {
+        when profile[3] >= 650 or profile[4] >= 700 {
+            change expression := "warm"
+        }
+    }
+
+    yield [register, sentence_shape, expression, profile[8] >= 600]
+}
+
+# The established Reaper composition operator passes the left value as the
+# first argument to the right-hand call. This is a language-level pipeline,
+# not a new token or grammar production.
+export craft compose(profile, modifier) {
+    yield profile :: apply_modifier(modifier)
+}
+
+export craft blend(profile, other_profile, weight) {
+    yield blend_profiles(profile, other_profile, weight)
+}

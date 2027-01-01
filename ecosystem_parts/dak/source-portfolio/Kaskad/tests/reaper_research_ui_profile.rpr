@@ -1,0 +1,13 @@
+# Reaper integration contract checks for Kaskad.
+import "../integrations/reaper/research_ui_profile.rpr" as profile
+
+make model := profile["ui_profile"]()
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(model["theme"]["token_set"] == "ivhs-triad-22", "profile uses the shared visual tokens")
+assert(profile["profile_valid"](model), "Kaskad research profile is valid")
+assert(model["restrictions"][0] == "finite_computation_is_not_proof", "numeric results cannot silently become proofs")
+assert(profile["action_decision"]("proof.inspect", true, false) == "dispatch-kaskad-research-service", "proof records can be inspected")
+assert(profile["action_decision"]("proof.verify", true, false) == "deny-confirmation", "proof verification requires explicit start")
+assert(profile["action_decision"]("proof.verify", true, true) == "dispatch-kaskad-research-service", "verification is delegated to a proof backend")
+assert(profile["action_decision"]("unknown", true, true) == "deny-unknown-action", "unknown actions are rejected")
+emit "KASKAD_RESEARCH_UI_PROFILE:PASS"

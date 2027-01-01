@@ -1,0 +1,91 @@
+# Converted from PowerShell: source-portfolio/Noi/packaging/windows/build_windows.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: $ErrorActionPreference = 'Stop'
+# ps1: $Root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+# ps1: Set-Location $Root
+
+emit '== Noi 1.5.2 / CineCore Visual Covenant / Windows x64 ==' -ForegroundColor Cyan
+# ps1: $PythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
+# ps1: if (-not $PythonLauncher) { throw 'Python Launcher (py.exe) is required. Install Python 3.10+ with Tcl/Tk support.' }
+# ps1: & py -3 -c "import sys, tkinter; assert sys.version_info >= (3,10); print(sys.version)"
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ with Tkinter is required.' }
+
+# ps1: $FfmpegDir = $env:NOI_FFMPEG_DIR
+# ps1: if ($FfmpegDir) { $FfmpegDir = $FfmpegDir.Trim().Trim('"') }
+# ps1: if (-not $FfmpegDir -or -not (Test-Path $FfmpegDir -PathType Container)) {
+    # ps1: throw 'NOI_FFMPEG_DIR must point to a complete Windows FFmpeg bin directory.'
+}
+# ps1: foreach ($required in @('ffplay.exe', 'ffmpeg.exe', 'ffprobe.exe')) {
+    # ps1: if (-not (Test-Path (Join-Path $FfmpegDir $required) -PathType Leaf)) {
+        # ps1: throw "FFmpeg runtime is missing $required. Refusing to create a broken player."
+    }
+}
+# ps1: $RuntimeDlls = @(Get-ChildItem -Path $FfmpegDir -Filter '*.dll' -File)
+# ps1: if ($RuntimeDlls.Count -eq 0) {
+    # ps1: throw 'No FFmpeg runtime DLLs were found. Supply the complete shared-runtime bin directory, not only the command-line EXEs.'
+}
+
+# ps1: $Venv = Join-Path $Root '.build-venv'
+# ps1: if (-not (Test-Path $Venv)) { & py -3 -m venv $Venv }
+# ps1: $Py = Join-Path $Venv 'Scripts/python.exe'
+# ps1: & $Py -m pip install --upgrade pip wheel setuptools
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Python build tooling upgrade failed.' }
+# ps1: & $Py -m pip install --requirement (Join-Path $Root 'requirements-build.txt')
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Build dependency installation failed.' }
+# ps1: & $Py -m pip install --no-deps --no-build-isolation .
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Noi package installation failed.' }
+
+# ps1: & $Py -m noi --self-check
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Noi resource self-check failed.' }
+# ps1: & $Py (Join-Path $Root 'scripts/verify_ui_contract.py')
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Visual Covenant UI contract failed.' }
+# ps1: & $Py -m noi --release-check
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'Noi release gate failed.' }
+
+# ps1: Remove-Item (Join-Path $Root 'build') -Recurse -Force -ErrorAction SilentlyContinue
+# ps1: Remove-Item (Join-Path $Root 'dist/Noi') -Recurse -Force -ErrorAction SilentlyContinue
+# ps1: Remove-Item (Join-Path $Root 'dist/installer') -Recurse -Force -ErrorAction SilentlyContinue
+# ps1: $PyInstallerArgs = @(
+    # ps1: '-m', 'PyInstaller', '--noconfirm', '--clean', '--windowed', '--onedir',
+    # ps1: '--name', 'Noi', '--paths', (Join-Path $Root 'src'), '--collect-all', 'noi',
+    # ps1: '--add-data', "$(Join-Path $Root 'src/noi/assets');noi/assets",
+    # ps1: (Join-Path $Root 'packaging/windows/entrypoint.py')
+# ps1: )
+# ps1: & $Py @PyInstallerArgs
+# ps1: if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed.' }
+
+# ps1: $AppDir = Join-Path $Root 'dist/Noi'
+# ps1: $ExePath = Join-Path $AppDir 'Noi.exe'
+# ps1: if (-not (Test-Path $ExePath -PathType Leaf)) { throw 'PyInstaller did not produce dist/Noi/Noi.exe.' }
+# ps1: Copy-Item -Path (Join-Path $FfmpegDir '*') -Destination $AppDir -Recurse -Force
+# ps1: Copy-Item (Join-Path $Root 'THIRD_PARTY_NOTICES.md') $AppDir -Force
+# ps1: Copy-Item (Join-Path $Root 'LICENSE') $AppDir -Force
+# ps1: foreach ($required in @('ffplay.exe', 'ffmpeg.exe', 'ffprobe.exe')) {
+    # ps1: if (-not (Test-Path (Join-Path $AppDir $required) -PathType Leaf)) { throw "Packaged runtime is missing $required" }
+}
+# ps1: $CopiedDlls = @(Get-ChildItem -Path $AppDir -Filter '*.dll' -File)
+# ps1: if ($CopiedDlls.Count -lt $RuntimeDlls.Count) { throw 'Not all FFmpeg runtime DLLs were copied.' }
+
+# ps1: New-Item -Path (Join-Path $Root 'dist/installer') -ItemType Directory -Force | Out-Null
+# ps1: $Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+# ps1: if (-not $Iscc) {
+    # ps1: $ProgramFilesX86 = ${env:ProgramFiles(x86)}
+    # ps1: $Candidates = @()
+    # ps1: if ($ProgramFilesX86) { $Candidates += (Join-Path $ProgramFilesX86 'Inno Setup 6\ISCC.exe') }
+    # ps1: if ($env:ProgramFiles) { $Candidates += (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe') }
+    # ps1: $Candidates = @($Candidates | Where-Object { Test-Path $_ -PathType Leaf })
+    # ps1: if ($Candidates.Count -gt 0) { $IsccPath = $Candidates[0] } else { $IsccPath = $null }
+# ps1: } else { $IsccPath = $Iscc.Source }
+# ps1: if ($IsccPath) {
+    # ps1: & $IsccPath (Join-Path $Root 'packaging/windows/Noi.iss')
+    # ps1: if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installer compilation failed.' }
+    # ps1: $SetupPath = Join-Path $Root 'dist/installer/Noi-Setup-1.5.2-x64.exe'
+    # ps1: if (-not (Test-Path $SetupPath -PathType Leaf)) { throw 'Inno Setup did not produce the expected installer.' }
+    emit "Installer: $SetupPath" -ForegroundColor Green
+# ps1: } else {
+    # ps1: Write-Warning 'Inno Setup 6 not found. The standalone app folder is ready; install Inno Setup and run ISCC.exe packaging/windows/Noi.iss to create the installer.'
+}
+
+emit "Application: $ExePath" -ForegroundColor Green
+emit "FFmpeg runtime DLLs bundled: $($CopiedDlls.Count)" -ForegroundColor Green

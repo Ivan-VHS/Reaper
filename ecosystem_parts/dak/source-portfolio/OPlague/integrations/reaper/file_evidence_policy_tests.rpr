@@ -1,0 +1,45 @@
+import "file_evidence_policy.rpr" as evidence
+
+make digest_a := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+make digest_b := "cb8379ac2098aa165029e3938a51da0bcecfc008fd6795f401178647f96c5b34"
+make file_a := [
+    evidence.OPL_FILE_EVIDENCE_SCHEMA, "pkg-001", "file-001", "drivers/device.inf",
+    4096, digest_a, "driver_inf", "read_only", false
+]
+make file_a_copy := [
+    evidence.OPL_FILE_EVIDENCE_SCHEMA, "pkg-002", "file-009", "backup/device.inf",
+    4096, digest_a, "driver_inf", "read_only", false
+]
+make file_changed := [
+    evidence.OPL_FILE_EVIDENCE_SCHEMA, "pkg-001", "file-002", "drivers/device.sys",
+    4096, digest_b, "driver_binary", "read_only", false
+]
+make path_traversal := [
+    evidence.OPL_FILE_EVIDENCE_SCHEMA, "pkg-001", "file-003", "../device.sys",
+    4096, digest_b, "driver_binary", "read_only", false
+]
+make write_capable := [
+    evidence.OPL_FILE_EVIDENCE_SCHEMA, "pkg-001", "file-004", "drivers/device.sys",
+    4096, digest_b, "driver_binary", "read_write", false
+]
+make special_file := [
+    evidence.OPL_FILE_EVIDENCE_SCHEMA, "pkg-001", "file-005", "devices/port",
+    4096, digest_b, "other", "read_only", true
+]
+make inventory := [file_a, file_changed]
+
+assert(evidence.opl_file_record_valid(file_a), "read-only package entry accepted")
+assert(evidence.opl_inventory_valid(inventory), "bounded file inventory accepted")
+assert(evidence.opl_exact_duplicate(file_a, file_a_copy), "identical content digest and size detected across package paths")
+assert(not evidence.opl_exact_duplicate(file_a, file_changed), "different digest is not a duplicate")
+assert(not evidence.opl_file_record_valid(path_traversal), "archive traversal path rejected")
+assert(not evidence.opl_file_record_valid(write_capable), "write-capable evidence source rejected")
+assert(not evidence.opl_file_record_valid(special_file), "special files rejected")
+assert(not evidence.opl_inventory_valid([file_a, file_a]), "duplicate package-relative path rejected")
+assert(evidence.opl_file_action_admission("inspect", true, false) == "admit-read-only", "selected file may be inspected without mutation")
+assert(evidence.opl_file_action_admission("install", true, true) == "deny-outside-read-only-workbench", "driver installation is never admitted")
+assert(evidence.opl_file_action_admission("delete", true, true) == "deny-outside-read-only-workbench", "evidence deletion is never admitted")
+assert(evidence.opl_file_action_admission("hash", false, false) == "deny-unselected-source", "ambient scan is denied")
+assert(evidence.opl_digest_authenticity_status(digest_a) == "content-identity-only-authenticity-not-established", "digest is not signature or trust evidence")
+
+emit "OPLAGUE_FILE_EVIDENCE_POLICY:PASS"

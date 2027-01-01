@@ -1,0 +1,84 @@
+# Converted from Python: integrated/Reaper/tests/test_morph.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.errors import ParseError
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.typecheck import check_source
+make SOURCE := "\nmorph Lucifer {\n    noun := \"Lucifer\"\n    adjective(subject: Text) -> Bool {\n        yield subject == \"luciferian\"\n    }\n    verb(agent: Text, target: Text) -> Text {\n        yield agent ++ \" transforms \" ++ target\n    }\n}\n"
+# class MorphRoleTests(unittest.TestCase)
+craft MorphRoleTests__test_parser_builds_morph_and_role_nodes(self) {
+    make tree := parse(SOURCE)
+    make concept := tree["children"][0]
+    make _ := self["assertEqual"](concept["kind"], "morph")
+    make _ := self["assertEqual"](concept["value"], "Lucifer")
+    make _ := self["assertEqual"]("[role.value for role in concept.children]", ["noun", "adjective", "verb"])
+}
+
+craft MorphRoleTests__test_treewalk_resolves_value_predicate_and_action_roles(self) {
+    make output := []
+    make source := (SOURCE + "\nmake archetype := Lucifer::noun\nmake matches := Lucifer::adjective(\"luciferian\")\nmake transformed := Lucifer::verb(\"I\", \"everyone\")\nemit archetype\nwhen matches {\n    emit \"matched\"\n} otherwise {\n    emit \"missed\"\n}\nemit transformed\n")
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["Lucifer", "matched", "I transforms everyone"])
+}
+
+craft MorphRoleTests__test_callable_role_can_be_selected_and_stored(self) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"]((SOURCE + "\nmake transform := Lucifer::verb\nemit transform(\"Reaper\", \"the concept\")\n"))
+    make _ := self["assertEqual"](output, ["Reaper transforms the concept"])
+}
+
+craft MorphRoleTests__test_static_checker_validates_roles_and_signatures(self) {
+    make valid := check_source((SOURCE + "\nmake text := Lucifer::noun\nmake adjective := Lucifer::adjective(\"luciferian\")\nmake action := Lucifer::verb(\"I\", \"everyone\")\n"))
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make wrong_arity := check_source((SOURCE + "\nmake action := Lucifer::verb(\"I\")\n"))
+    make _ := self["assertFalse"](wrong_arity["ok"])
+    make _ := self["assertIn"]("RPR-M003", "[item.code for item in wrong_arity.diagnostics]")
+    make wrong_type := check_source((SOURCE + "\nmake action := Lucifer::verb(42, \"everyone\")\n"))
+    make _ := self["assertFalse"](wrong_type["ok"])
+    make _ := self["assertIn"]("RPR-M004", "[item.code for item in wrong_type.diagnostics]")
+}
+
+craft MorphRoleTests__test_static_checker_rejects_an_undeclared_role(self) {
+    make result := check_source((SOURCE + "\nmake missing := Lucifer::adverb(\"quietly\")\n"))
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-M001", "[item.code for item in result.diagnostics]")
+}
+
+craft MorphRoleTests__test_duplicate_roles_are_rejected(self) {
+    # py-with: self.assertRaises(ParseError)
+    make _ := parse("\nmorph Repeated {\n    noun := \"first\"\n    noun := \"second\"\n}\n")
+    make _ := self["assertEqual"](captured["exception"]["code"], "RPR-M002")
+}
+
+craft MorphRoleTests__test_unknown_role_has_stable_parser_code(self) {
+    # py-with: self.assertRaises(ParseError)
+    make _ := parse("morph Broken { adjective := 1 unknown := 2 }")
+    make _ := self["assertEqual"](captured["exception"]["code"], "RPR-M001")
+}
+
+craft MorphRoleTests__test_nested_morph_is_rejected(self) {
+    # py-with: self.assertRaises(ParseError)
+    make _ := parse("when true {\n morph Inner { noun := 1 }\n}")
+}
+
+craft MorphRoleTests__test_existing_pipeline_operator_is_unchanged(self) {
+    make output := []
+    make source := "\ncraft double(value: Int) -> Int {\n    yield value * 2\n}\nmake result := [1, 2] :: map(double)\nemit result[1]\n"
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["4"])
+}
+
+craft MorphRoleTests__test_localized_morph_keyword_uses_the_same_ast(self) {
+    make source := "морф Concept {\n noun := \"concept\"\n}"
+    each profile in ["most-ru", "most-uk", "ka"] {
+        make tree := parse(source, profile)
+        make _ := self["assertEqual"](tree["children"][0]["kind"], "morph")
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,355 @@
+# Converted from Python: integrated/Reaper/reaper/ui_materials.py
+# Target language: Reaper (.rpr)
+
+# Native Tk drawing primitives for the Reaper Studio material system.
+#
+# These controls are real widgets with keyboard and pointer behavior. The drawing
+# uses opaque, bounded layers rather than expensive or unsupported alpha effects.
+# py-import: from __future__ import annotations
+# py-import: import tkinter as tk
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any, Callable
+make Palette := Mapping[[str, str]]
+make BUTTON_HEIGHT := 46
+make PANEL_INSET := 11
+craft mix_color(first, second, amount) {
+    # Blend two #RRGGBB colors with a bounded, deterministic amount.
+    if ((not isinstance(first, str)) or (not isinstance(second, str))) {
+        # py-stmt: raise ValueError('colors must be #RRGGBB strings')
+    }
+    if ((len(first) != 7) or (len(second) != 7) or (first[0] != "#") or (second[0] != "#")) {
+        # py-stmt: raise ValueError('colors must use #RRGGBB notation')
+    }
+    if (isinstance(amount, bool) or (not isinstance(amount, [int, float])) or (not ((0.0 <= amount) and (amount <= 1.0)))) {
+        # py-stmt: raise ValueError('blend amount must be between 0 and 1')
+    }
+    # py-try
+    make left := tuple("(int(first[index:index + 2], 16) for index in (1, 3, 5))")
+    make right := tuple("(int(second[index:index + 2], 16) for index in (1, 3, 5))")
+    # py-except ValueError
+    # py-stmt: raise ValueError('colors must use hexadecimal RGB channels') from error
+    make channels := tuple("(round(a + (b - a) * amount) for a, b in zip(left, right))")
+    yield "#{:02X}{:02X}{:02X}"["format"]()
+}
+
+craft gradient_colors(start, end, steps) {
+    # Return inclusive vertical-gradient stops without zero-step division.
+    if (isinstance(steps, bool) or (not isinstance(steps, int)) or (not ((2 <= steps) and (steps <= 256)))) {
+        # py-stmt: raise ValueError('gradient steps must be an integer between 2 and 256')
+    }
+    yield tuple("(mix_color(start, end, index / (steps - 1)) for index in range(steps))")
+}
+
+# class HardwareButton(tk.Canvas)
+# A tactile, focusable command button with a real pressed/released state.
+craft HardwareButton____init__(self, master) {
+    if (not (variant in ["standard", "primary", "danger"])) {
+        # py-stmt: raise ValueError('button variant must be standard, primary or danger')
+    }
+    if ((width < 52) or (height < BUTTON_HEIGHT)) {
+        # py-stmt: raise ValueError('hardware buttons must be at least 52 × 46 pixels')
+    }
+    make _ := super()["__init__"](master, width, height, palette["get"]("surface", "#17191C"), 0, 0, true, "hand2")
+    # py-assign: self.label = str(text)
+    vary _tmp_assign := str(text)
+    # py-assign: self.command = command
+    change _tmp_assign := command
+    # py-assign: self.variant = variant
+    change _tmp_assign := variant
+    # py-assign: self.palette = dict(palette)
+    change _tmp_assign := dict(palette)
+    # py-assign: self._pressed = False
+    change _tmp_assign := false
+    # py-assign: self._hover = False
+    change _tmp_assign := false
+    # py-assign: self._focused = False
+    change _tmp_assign := false
+    # py-assign: self._inside = False
+    change _tmp_assign := false
+    make _ := self["bind"]("<ButtonPress-1>", self["_on_press"])
+    make _ := self["bind"]("<ButtonRelease-1>", self["_on_release"])
+    make _ := self["bind"]("<Enter>", self["_on_enter"])
+    make _ := self["bind"]("<Leave>", self["_on_leave"])
+    make _ := self["bind"]("<FocusIn>", self["_on_focus_in"])
+    make _ := self["bind"]("<FocusOut>", self["_on_focus_out"])
+    make _ := self["bind"]("<space>", self["_on_key_press"])
+    make _ := self["bind"]("<Return>", self["_on_key_press"])
+    make _ := self["bind"]("<KeyRelease-space>", self["_on_key_release"])
+    make _ := self["bind"]("<KeyRelease-Return>", self["_on_key_release"])
+    make _ := self["bind"]("<Configure>", self["_on_configure"], "+")
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton__set_palette(self, palette) {
+    # py-assign: self.palette = dict(palette)
+    vary _tmp_assign := dict(palette)
+    make _ := self["configure"](self["palette"]["get"]("surface", "#17191C"))
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton___on_configure(self, _event) {
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton___on_press(self, event) {
+    make _ := self["focus_set"]()
+    # py-assign: self._inside = True
+    vary _tmp_assign := true
+    # py-assign: self._pressed = True
+    change _tmp_assign := true
+    make _ := self["_draw"]()
+    yield "break"
+}
+
+craft HardwareButton___on_release(self, event) {
+    make was_pressed := self["_pressed"]
+    # py-assign: self._inside = 0 <= event.x <= self.winfo_width() and 0 <= event.y <= self.winfo_height()
+    vary _tmp_assign := (((0 <= event["x"]) and (event["x"] <= self["winfo_width"]())) and ((0 <= event["y"]) and (event["y"] <= self["winfo_height"]())))
+    # py-assign: self._pressed = False
+    change _tmp_assign := false
+    make _ := self["_draw"]()
+    if (was_pressed and self["_inside"]) {
+        make _ := self["command"]()
+    }
+    yield "break"
+}
+
+craft HardwareButton___on_enter(self, _event) {
+    # py-assign: self._hover = True
+    vary _tmp_assign := true
+    # py-assign: self._inside = True
+    change _tmp_assign := true
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton___on_leave(self, _event) {
+    # py-assign: self._hover = False
+    vary _tmp_assign := false
+    # py-assign: self._inside = False
+    change _tmp_assign := false
+    if self["_pressed"] {
+        # py-assign: self._pressed = False
+        change _tmp_assign := false
+    }
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton___on_focus_in(self, _event) {
+    # py-assign: self._focused = True
+    vary _tmp_assign := true
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton___on_focus_out(self, _event) {
+    # py-assign: self._focused = False
+    vary _tmp_assign := false
+    # py-assign: self._pressed = False
+    change _tmp_assign := false
+    make _ := self["_draw"]()
+}
+
+craft HardwareButton___on_key_press(self, _event) {
+    if (not self["_pressed"]) {
+        # py-assign: self._pressed = True
+        vary _tmp_assign := true
+        make _ := self["_draw"]()
+    }
+    yield "break"
+}
+
+craft HardwareButton___on_key_release(self, _event) {
+    if self["_pressed"] {
+        # py-assign: self._pressed = False
+        vary _tmp_assign := false
+        make _ := self["_draw"]()
+        make _ := self["command"]()
+    }
+    yield "break"
+}
+
+craft HardwareButton___draw(self) {
+    make _ := self["delete"]("all")
+    make width := max(self["winfo_width"](), self["winfo_reqwidth"]())
+    make height := max(self["winfo_height"](), self["winfo_reqheight"]())
+    make palette := self["palette"]
+    make shift := pick(self["_pressed"], 2, 0)
+    make shadow := palette["get"]("metal_shadow", "#050608")
+    make edge := palette["get"]("metal_edge", "#56616A")
+    make highlight := palette["get"]("metal_highlight", "#86929A")
+    make lowlight := palette["get"]("metal_lowlight", "#0B0E11")
+    vary text_color := palette["get"]("fg", "#F5F2EB")
+    vary lamp := palette["get"]("metal_lamp", "#84929A")
+    if (self["variant"] == "primary") {
+        vary top := palette["get"]("signal_top", "#FFF1B8")
+        vary bottom := palette["get"]("signal_bottom", palette["get"]("brand", "#FFE600"))
+        change text_color := palette["get"]("signal_ink", "#18150A")
+        change lamp := palette["get"]("signal_ink", "#18150A")
+    } else {
+        if (self["variant"] == "danger") {
+            vary top := palette["get"]("danger_top", "#F2A29A")
+            vary bottom := palette["get"]("danger_bottom", palette["get"]("error", "#B51A10"))
+            change text_color := palette["get"]("on_red", "#FFFFFF")
+            change lamp := palette["get"]("on_red", "#FFFFFF")
+        } else {
+            vary top := palette["get"]("metal_top", "#394148")
+            vary bottom := palette["get"]("metal_bottom", "#1B2025")
+        }
+    }
+    if (self["_hover"] and (not self["_pressed"])) {
+        vary top := mix_color(top, "#FFFFFF", 0.09)
+        vary bottom := mix_color(bottom, "#FFFFFF", 0.045)
+    }
+    if self["_pressed"] {
+        vary top := mix_color(top, shadow, 0.25)
+        vary bottom := mix_color(bottom, shadow, 0.1)
+    }
+    make _ := self["create_rectangle"](1, 3, (width - 2), (height - 1), shadow, shadow)
+    make _ := self["create_rectangle"](1, (1 + shift), (width - 2), ((height - 4) + shift), edge, shadow, 1)
+    make face_top := (3 + shift)
+    make face_bottom := ((height - 6) + shift)
+    make stops := gradient_colors(top, bottom, max(4, min(18, ((face_bottom - face_top) // 2))))
+    make step_height := max(1, ((face_bottom - face_top) / len(stops)))
+    each _item in enumerate(stops) {
+        make y1 := (face_top + (index * step_height))
+        make y2 := min(face_bottom, ((face_top + ((index + 1) * step_height)) + 1))
+        make _ := self["create_rectangle"](4, y1, (width - 5), y2, color, color)
+    }
+    make _ := self["create_line"](4, face_top, (width - 5), face_top, highlight, 1)
+    make _ := self["create_line"](4, (face_top + 1), 4, (face_bottom - 1), highlight)
+    make _ := self["create_line"](5, face_bottom, (width - 5), face_bottom, lowlight, 1)
+    make _ := self["create_rectangle"](4, face_top, (width - 5), face_bottom, lowlight, 1)
+    make lamp_x := 12
+    make lamp_y := ((height // 2) + shift)
+    make _ := self["create_oval"]((lamp_x - 5), (lamp_y - 5), (lamp_x + 5), (lamp_y + 5), shadow, lowlight)
+    make _ := self["create_oval"]((lamp_x - 3), (lamp_y - 3), (lamp_x + 3), (lamp_y + 3), lamp, pick((self["variant"] == "primary"), highlight, lamp))
+    if (self["variant"] == "primary") {
+        make _ := self["create_oval"]((lamp_x - 1), (lamp_y - 1), (lamp_x + 1), (lamp_y + 1), palette["get"]("signal_top", "#FFF1B8"), "")
+    }
+    make _ := self["create_text"](((width // 2) + 5), ((height // 2) + shift), self["label"], text_color, ["Segoe UI", 8, "bold"], "center")
+    if self["_focused"] {
+        make _ := self["create_rectangle"](2, 2, (width - 3), (height - 5), palette["get"]("focus", "#FFE600"), 2)
+    }
+}
+
+# class TactilePanel(tk.Frame)
+# A beveled, textured panel with an inset content frame.
+craft TactilePanel____init__(self, master) {
+    if (not (kind in ["metal", "glass", "recessed"])) {
+        # py-stmt: raise ValueError('panel kind must be metal, glass or recessed')
+    }
+    if (isinstance(inset, bool) or (not isinstance(inset, int)) or (not ((7 <= inset) and (inset <= 24)))) {
+        # py-stmt: raise ValueError('panel inset must be between 7 and 24 pixels')
+    }
+    # py-assign: self.palette = dict(palette)
+    vary _tmp_assign := dict(palette)
+    # py-assign: self.kind = kind
+    change _tmp_assign := kind
+    # py-assign: self.inset = inset
+    change _tmp_assign := inset
+    # py-assign: self._content_background = content_background
+    change _tmp_assign := content_background
+    make _ := super()["__init__"](master, self["palette"]["get"]("bg", "#050505"), 0, 0)
+    # py-assign: self.canvas = tk.Canvas(self, background=self.palette.get('bg', '#050505'), borderwidth=0, highlightthickness=0, takefocus=False)
+    change _tmp_assign := tk["Canvas"](self, self["palette"]["get"]("bg", "#050505"), 0, 0, false)
+    make _ := self["canvas"]["place"](0, 0, 1, 1)
+    # py-assign: self.content = tk.Frame(self, background=self._resolve_content_background(), borderwidth=0, highlightthickness=0)
+    change _tmp_assign := tk["Frame"](self, self["_resolve_content_background"](), 0, 0)
+    make _ := self["content"]["place"](inset, inset, 1, 1, ((-2) * inset), ((-2) * inset))
+    make _ := self["bind"]("<Configure>", self["_on_configure"], "+")
+    make _ := self["_draw"]()
+}
+
+craft TactilePanel___resolve_content_background(self) {
+    if self["_content_background"] {
+        yield self["_content_background"]
+    }
+    if (self["kind"] == "recessed") {
+        yield self["palette"]["get"]("editor_bg", self["palette"]["get"]("surface_low", "#0D0E0F"))
+    }
+    if (self["kind"] == "glass") {
+        yield self["palette"]["get"]("glass", self["palette"]["get"]("surface", "#17191C"))
+    }
+    yield self["palette"]["get"]("surface", "#17191C")
+}
+
+craft TactilePanel__set_palette(self, palette) {
+    # py-assign: self.palette = dict(palette)
+    vary _tmp_assign := dict(palette)
+    make background := self["palette"]["get"]("bg", "#050505")
+    make _ := self["configure"](background)
+    make _ := self["canvas"]["configure"](background)
+    make _ := self["content"]["configure"](self["_resolve_content_background"]())
+    make _ := self["_draw"]()
+}
+
+craft TactilePanel___on_configure(self, _event) {
+    make _ := self["_draw"]()
+}
+
+craft TactilePanel___draw(self) {
+    make canvas := self["canvas"]
+    make _ := canvas["delete"]("all")
+    make width := max(self["winfo_width"](), self["winfo_reqwidth"]())
+    make height := max(self["winfo_height"](), self["winfo_reqheight"]())
+    if ((width < 30) or (height < 30)) {
+        yield nothing
+    }
+    make p := self["palette"]
+    make shadow := p["get"]("metal_shadow", "#050608")
+    make edge := p["get"]("metal_edge", "#56616A")
+    make highlight := p["get"]("metal_highlight", "#86929A")
+    make lowlight := p["get"]("metal_lowlight", "#0B0E11")
+    make _ := canvas["create_rectangle"](0, 0, width, height, shadow, shadow)
+    if (self["kind"] == "recessed") {
+        vary top := p["get"]("editor_rim", "#2D353B")
+        vary bottom := p["get"]("editor_bg", p["get"]("surface_low", "#0D0E0F"))
+    } else {
+        if (self["kind"] == "glass") {
+            vary top := p["get"]("glass_top", "#34444F")
+            vary bottom := p["get"]("glass_bottom", p["get"]("glass", "#23313B"))
+        } else {
+            vary top := p["get"]("metal_top", "#394148")
+            vary bottom := p["get"]("metal_bottom", "#1B2025")
+        }
+    }
+    make _ := canvas["create_rectangle"](1, 1, (width - 2), (height - 3), edge, shadow)
+    make stops := gradient_colors(top, bottom, max(5, min(28, (height // 18))))
+    make step_height := max(1, ((height - 8) / len(stops)))
+    each _item in enumerate(stops) {
+        make y1 := (4 + (index * step_height))
+        make y2 := min((height - 6), ((4 + ((index + 1) * step_height)) + 1))
+        make _ := canvas["create_rectangle"](4, y1, (width - 5), y2, color, color)
+    }
+    make _ := canvas["create_line"](4, 4, (width - 5), 4, highlight, 1)
+    make _ := canvas["create_line"](4, 4, 4, (height - 6), highlight, 1)
+    make _ := canvas["create_line"](5, (height - 6), (width - 5), (height - 6), lowlight, 2)
+    make _ := canvas["create_line"]((width - 5), 5, (width - 5), (height - 6), lowlight, 1)
+    if (self["kind"] == "metal") {
+        make grain_a := mix_color(top, bottom, 0.28)
+        make grain_b := mix_color(top, bottom, 0.62)
+        each row in range(8, min(22, (height - 8)), 3) {
+            make _ := canvas["create_line"](8, row, (width - 9), row, pick((row % 2), grain_a, grain_b))
+        }
+    } else {
+        if (self["kind"] == "glass") {
+            make glint := mix_color(top, p["get"]("glass_glint", "#A7C6D1"), 0.16)
+            make _ := canvas["create_polygon"](8, 7, (width * 0.68), 7, (width * 0.56), 12, 8, 12, glint, "")
+            make _ := canvas["create_line"](8, 14, (width - 9), 14, p["get"]("glass_border", highlight))
+        }
+    }
+    if ((self["kind"] != "recessed") and (width > 140) and (height > 90)) {
+        make _ := self["_draw_fasteners"](width, height, edge, highlight, shadow)
+    }
+    if (self["kind"] == "recessed") {
+        make _ := canvas["create_rectangle"]((self["inset"] - 3), (self["inset"] - 3), ((width - self["inset"]) + 2), ((height - self["inset"]) + 2), lowlight, 2)
+        make _ := canvas["create_line"]((self["inset"] - 2), (self["inset"] - 2), ((width - self["inset"]) + 1), (self["inset"] - 2), highlight)
+    }
+}
+
+craft TactilePanel___draw_fasteners(self, width, height, face, highlight, shadow) {
+    make radius := 2
+    each _item in [[7, 7], [(width - 8), 7], [7, (height - 8)], [(width - 8), (height - 8)]] {
+        make _ := self["canvas"]["create_oval"]((x - radius), (y - radius), (x + radius), (y + radius), face, shadow)
+        make _ := self["canvas"]["create_line"]((x - 1), (y + 1), (x + 1), (y - 1), highlight, 1)
+    }
+}

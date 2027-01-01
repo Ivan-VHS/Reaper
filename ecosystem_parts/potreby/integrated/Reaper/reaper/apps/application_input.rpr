@@ -1,0 +1,77 @@
+# Converted from Python: integrated/Reaper/reaper/apps/application_input.py
+# Target language: Reaper (.rpr)
+
+# Validated input contracts for the first-party Reaper application suite.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from typing import Any
+# class ApplicationInputError(ValueError)
+# The supplied application payload violates its versioned input contract.
+craft require_object(value, label) {
+    if ((not isinstance(value, dict)) or any("(not isinstance(key, str) for key in value)")) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be a JSON object with text keys')
+    }
+    yield value
+}
+
+craft require_array(payload, key) {
+    make value := payload["get"](key)
+    if (not isinstance(value, list)) {
+        # py-stmt: raise ApplicationInputError(f"'{key}' must be an array")
+    }
+    yield value
+}
+
+craft require_text(value, label) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be text')
+    }
+    if ((not allow_empty) and (not value["strip"]())) {
+        # py-stmt: raise ApplicationInputError(f'{label} must not be empty')
+    }
+    yield value
+}
+
+craft require_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be a number')
+    }
+    make result := float(value)
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be finite')
+    }
+    if ((minimum != nothing) and (result < minimum)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be >= {minimum}')
+    }
+    if ((maximum != nothing) and (result > maximum)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be <= {maximum}')
+    }
+    yield result
+}
+
+craft require_integer(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, int))) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be a whole number')
+    }
+    if ((minimum != nothing) and (value < minimum)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be >= {minimum}')
+    }
+    if ((maximum != nothing) and (value > maximum)) {
+        # py-stmt: raise ApplicationInputError(f'{label} must be <= {maximum}')
+    }
+    yield value
+}
+
+craft optional_number(payload, key, default) {
+    if (not (key in payload)) {
+        yield default
+    }
+    yield require_number(payload[key], key, minimum, maximum)
+}
+
+craft optional_text(payload, key, default) {
+    if (not (key in payload)) {
+        yield default
+    }
+    yield require_text(payload[key], key, true)
+}

@@ -1,0 +1,51 @@
+# Converted from PowerShell: mora/native/install_windows.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: [CmdletBinding()]
+# ps1: param(
+    # ps1: [switch]$AutoStart
+# ps1: )
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $bundleRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+# ps1: $sourceExe = Join-Path $bundleRoot "bin\dak_mora_native.exe"
+# ps1: if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
+    # ps1: throw "Native Mora executable was not found: $sourceExe"
+}
+
+# ps1: $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+# ps1: if (-not $pythonCommand) { $pythonCommand = Get-Command py -ErrorAction SilentlyContinue }
+# ps1: if (-not $pythonCommand) { throw "Python 3.10+ is required for the Reaper policy runtime." }
+
+# ps1: $probeArgs = @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)")
+# ps1: if ($pythonCommand.Name -eq "py") { $probeArgs = @("-3") + $probeArgs }
+# ps1: & $pythonCommand.Source @probeArgs
+# ps1: if ($LASTEXITCODE -ne 0) { throw "Python 3.10 or newer is required." }
+
+# ps1: $installRoot = Join-Path $env:LOCALAPPDATA "Programs\Duck Mora"
+# ps1: $startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Duck Mora.lnk"
+# ps1: $startupLink = Join-Path ([Environment]::GetFolderPath("Startup")) "Duck Mora.lnk"
+
+# ps1: New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+# ps1: Get-ChildItem -LiteralPath $installRoot -Force -ErrorAction SilentlyContinue |
+    # ps1: Remove-Item -Recurse -Force
+# ps1: Copy-Item -Path (Join-Path $bundleRoot "*") -Destination $installRoot -Recurse -Force
+
+# ps1: $targetExe = Join-Path $installRoot "bin\dak_mora_native.exe"
+# ps1: $shell = New-Object -ComObject WScript.Shell
+# ps1: $shortcut = $shell.CreateShortcut($startMenu)
+# ps1: $shortcut.TargetPath = $targetExe
+# ps1: $shortcut.WorkingDirectory = Split-Path -Parent $targetExe
+# ps1: $shortcut.Description = "Duck Mora native desktop"
+# ps1: $shortcut.Save()
+
+# ps1: if ($AutoStart) {
+    # ps1: $startup = $shell.CreateShortcut($startupLink)
+    # ps1: $startup.TargetPath = $targetExe
+    # ps1: $startup.WorkingDirectory = Split-Path -Parent $targetExe
+    # ps1: $startup.Description = "Start Duck Mora at sign-in"
+    # ps1: $startup.Save()
+}
+
+emit "Duck Mora installed to $installRoot"
+emit "Launch it from the Start Menu."

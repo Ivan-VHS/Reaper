@@ -1,0 +1,103 @@
+# Converted from Python: control-center/validate.py
+# Target language: Reaper (.rpr)
+
+# Validate OPlague's component catalogue against native repository sources.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG_PATH := ((ROOT / "control-center") / "catalog.json")
+make NATIVE_ENTRYPOINTS := ["apps/desktop/Cargo.toml", "apps/desktop/build.rs", "apps/desktop/src/main.rs", "apps/desktop/ui/app.slint", "ui/app.slint", "oplage_app.py", "oplague_app.py", "ui_theme.py", "ui_motion.py", "budget_planner.py"]
+craft resolve_repository_path(value) {
+    # Resolve a catalogue path without allowing it to escape the repository.
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        yield nothing
+    }
+    make candidate := (ROOT / value)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](ROOT["resolve"]())
+    # py-except ValueError
+    yield nothing
+    yield candidate
+}
+
+craft main() {
+    # py-try
+    make catalog := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "catalog error: " ++ text(exc)
+    yield 2
+    make errors := []
+    if (catalog["get"]("schema") != "ivhs.control-center.v1") {
+        make _ := errors["append"]("unsupported Control Center schema")
+    }
+    if (catalog["get"]("repo") != "Ivan-VHS/OPlague") {
+        make _ := errors["append"]("catalogue repository identity mismatch")
+    }
+    each relative_path in NATIVE_ENTRYPOINTS {
+        vary target := resolve_repository_path(relative_path)
+        if ((target == nothing) or (not target["is_file"]())) {
+            make _ := errors["append"]("missing native desktop source: " ++ text(relative_path))
+        }
+    }
+    make main_application := catalog["get"]("mainApplication", {})
+    make main_path := pick(isinstance(main_application, dict), main_application["get"]("path"), nothing)
+    make main_target := resolve_repository_path(main_path)
+    if ((main_target == nothing) or (not main_target["is_file"]())) {
+        make _ := errors["append"]("main application does not resolve to a repository file")
+    } else {
+        if (not (main_path in ["apps/desktop/src/main.rs", "ui/app.slint"])) {
+            make _ := errors["append"]("main application must point to the native Rust/Slint desktop")
+        }
+    }
+    vary groups := catalog["get"]("groups")
+    if ((not isinstance(groups, list)) or (not groups)) {
+        make _ := errors["append"]("catalogue has no component groups")
+        change groups := []
+    }
+    make group_ids := set()
+    vary entry_count := 0
+    each group in groups {
+        if (not isinstance(group, dict)) {
+            make _ := errors["append"]("invalid component group")
+            continue
+        }
+        make group_id := group["get"]("id")
+        if ((not isinstance(group_id, str)) or (not group_id) or (group_id in group_ids)) {
+            make _ := errors["append"]("invalid or duplicate group id: " ++ text(group_id))
+        } else {
+            make _ := group_ids["add"](group_id)
+        }
+        make items := group["get"]("items")
+        if (not isinstance(items, list)) {
+            make _ := errors["append"]("group " ++ text(group_id) ++ " has no item list")
+            continue
+        }
+        each item in items {
+            if (not isinstance(item, dict)) {
+                make _ := errors["append"]("group " ++ text(group_id) ++ " contains an invalid item")
+                continue
+            }
+            change entry_count := (entry_count + 1)
+            make relative_path := item["get"]("path")
+            vary target := resolve_repository_path(relative_path)
+            if ((target == nothing) or (not target["exists"]())) {
+                make _ := errors["append"]("missing or unsafe catalogue path: " ++ text(relative_path))
+            }
+        }
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Control Center OK: " ++ text(catalog["repo"]) ++ " · " ++ text(len(groups)) ++ " layers · " ++ text(entry_count) ++ " entries · native Python/Tk and Rust/Slint entry points verified; no browser UI."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

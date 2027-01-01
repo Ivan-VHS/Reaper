@@ -1,0 +1,937 @@
+# Converted from Python: integrated/Reaper/reaper/polyglot.py
+# Target language: Reaper (.rpr)
+
+# Local-first language immersion workspace for Reaper.
+#
+# The module combines contextual vocabulary, an approximate comprehensible-input
+# estimator, deterministic spaced repetition, four-pillar study plans, and
+# session analytics. It deliberately does not claim to assess pronunciation:
+# speech confidence and correction notes are learner-reported until an ASR
+# provider is explicitly integrated.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unicodedata
+# py-import: from datetime import date, timedelta
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA_VERSION := 3
+make CEFR_LEVELS := ["A0", "A1", "A2", "B1", "B2", "C1", "C2"]
+make CONTENT_KINDS := ["text", "dialogue", "story", "article"]
+make SESSION_MODES := ["reading", "writing", "analysis", "review", "reflection"]
+make SCRIPT_FAMILIES := ["auto", "latin", "cyrillic", "arabic", "devanagari", "han", "japanese", "hangul", "thai", "other"]
+make LANGUAGE_SCRIPT_CODES := {"zh": "han", "yue": "han", "ja": "japanese", "ko": "hangul", "ar": "arabic", "fa": "arabic", "ur": "arabic", "hi": "devanagari", "mr": "devanagari", "th": "thai", "lo": "thai", "ru": "cyrillic", "uk": "cyrillic", "bg": "cyrillic", "sr": "cyrillic", "mk": "cyrillic", "be": "cyrillic"}
+make LANGUAGE_SCRIPT_NAMES := {"chinese": "han", "mandarin": "han", "cantonese": "han", "中文": "han", "japanese": "japanese", "日本語": "japanese", "korean": "hangul", "한국어": "hangul", "arabic": "arabic", "persian": "arabic", "farsi": "arabic", "urdu": "arabic", "hindi": "devanagari", "marathi": "devanagari", "thai": "thai", "lao": "thai", "russian": "cyrillic", "ukrainian": "cyrillic", "bulgarian": "cyrillic", "serbian": "cyrillic", "macedonian": "cyrillic", "belarusian": "cyrillic"}
+make TONAL_LANGUAGE_CODES := ["zh", "yue", "vi", "th", "lo", "yo", "ha"]
+make TONAL_LANGUAGE_NAMES := ["mandarin", "chinese", "cantonese", "vietnamese", "thai", "lao", "yoruba", "hausa"]
+make CJK_RANGES := [[13312, 19903], [19968, 40959], [63744, 64255], [12352, 12543], [12784, 12799], [44032, 55215]]
+craft _today(value) {
+    if (value == nothing) {
+        yield date["today"]()
+    }
+    if isinstance(value, date) {
+        yield value
+    }
+    # py-try
+    yield date["fromisoformat"](value)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise PolyglotError('date must use YYYY-MM-DD format') from error
+}
+
+craft _bounded_text(value, label, maximum) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise PolyglotError(f'{label} must be text')
+    }
+    change value := value["strip"]()
+    if (not value) {
+        # py-stmt: raise PolyglotError(f'{label} cannot be empty')
+    }
+    if (len(value) > maximum) {
+        # py-stmt: raise PolyglotError(f'{label} exceeds {maximum} characters')
+    }
+    yield value
+}
+
+craft _language_script(code, name) {
+    make key := code["strip"]()["lower"]()["split"]("-")[0]
+    if (key in LANGUAGE_SCRIPTS) {
+        yield LANGUAGE_SCRIPTS[key]
+    }
+    yield LANGUAGE_NAMES["get"](name["strip"]()["lower"](), "latin")
+}
+
+craft detect_script(text) {
+    # Return the dominant script family in a sample, not a language identity.
+    make counts := "{key: 0 for key in ('han', 'japanese', 'hangul', 'arabic', 'devanagari', 'cyrillic', 'thai', 'latin')}"
+    each char in text[slice_range(0, 20000)] {
+        make code := ord(char)
+        if ((12352 <= code) and (code <= 12543)) {
+            # py-aug: counts['japanese'] += 1
+        } else {
+            if (((19968 <= code) and (code <= 40959)) or ((13312 <= code) and (code <= 19903))) {
+                # py-aug: counts['han'] += 1
+            } else {
+                if ((44032 <= code) and (code <= 55215)) {
+                    # py-aug: counts['hangul'] += 1
+                } else {
+                    if (((1536 <= code) and (code <= 1791)) or ((1872 <= code) and (code <= 1919))) {
+                        # py-aug: counts['arabic'] += 1
+                    } else {
+                        if ((2304 <= code) and (code <= 2431)) {
+                            # py-aug: counts['devanagari'] += 1
+                        } else {
+                            if ((1024 <= code) and (code <= 1327)) {
+                                # py-aug: counts['cyrillic'] += 1
+                            } else {
+                                if ((3584 <= code) and (code <= 3711)) {
+                                    # py-aug: counts['thai'] += 1
+                                } else {
+                                    if ("LATIN" in unicodedata["name"](char, "")) {
+                                        # py-aug: counts['latin'] += 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (counts["japanese"] and counts["han"]) {
+        yield "japanese"
+    }
+    yield pick(any(counts["values"]()), max(counts, counts["get"]), "other")
+}
+
+craft infer_script_family(language, language_code) {
+    # Infer a practical writing-system default from a language code/name.
+    make code := language_code["strip"]()["casefold"]()["split"]("-")[0]
+    if (code in LANGUAGE_SCRIPT_CODES) {
+        yield LANGUAGE_SCRIPT_CODES[code]
+    }
+    yield LANGUAGE_SCRIPT_NAMES["get"](normalize_text(language)["casefold"](), "latin")
+}
+
+craft infer_tonal_language(language, language_code) {
+    make code := language_code["strip"]()["casefold"]()["split"]("-")[0]
+    yield ((code in TONAL_LANGUAGE_CODES) or (normalize_text(language)["casefold"]() in TONAL_LANGUAGE_NAMES))
+}
+
+craft default_orthography_focus(script_family, tonal_language) {
+    if tonal_language {
+        yield "written tone marks, syllable boundaries, and minimal-pair spelling"
+    }
+    yield {"japanese": "kana and kanji spelling patterns, long-vowel notation, and small-kana combinations", "han": "character forms, written tone marks, and word-boundary segmentation", "hangul": "batchim spelling, syllable-block structure, and spacing rules", "arabic": "letter forms, vowel marks, hamza spelling, and joined-letter rules", "devanagari": "matras, conjunct letters, and retroflex spelling distinctions", "cyrillic": "stress marks, spelling alternations, and soft-sign conventions", "thai": "tone marks, vowel symbols, and consonant-class spelling"}["get"](script_family, "spelling contrasts, stress marks, and written word boundaries")
+}
+
+craft script_learning_notes(profile) {
+    make script := profile["get"]("script_family", "latin")
+    make notes := {"japanese": ["Study kana and kanji together through recurring written words and phrases."], "han": ["Keep tone marks in written romanization and distinguish characters by their written forms."], "hangul": ["Study Hangul syllable blocks, batchim spelling, and spacing rules."], "arabic": ["Use written vowel marks early, then gradually remove reading aids."], "devanagari": ["Learn the native script directly; use transliteration only as a temporary reading bridge."], "cyrillic": ["Mark stress in written examples when it is not predictable from spelling."], "thai": ["Study tone marks, vowel symbols, and consonant-class spelling together."]}["get"](script, ["Keep native spelling, written examples, and useful phrases linked from the beginning."])
+    if profile["get"]("tonal_language") {
+        make _ := notes["append"]("Preserve tone marks in written examples and compare minimal spelling pairs.")
+    }
+    if profile["get"]("romanization_bridge") {
+        make _ := notes["append"]("Romanization is a temporary bridge: reduce it as native-script reading becomes comfortable.")
+    }
+    yield notes
+}
+
+craft _is_cjk(character) {
+    make point := ord(character)
+    yield any("(start <= point <= end for start, end in CJK_RANGES)")
+}
+
+craft _is_compact_script(character) {
+    make point := ord(character)
+    yield (_is_cjk(character) or ((3584 <= point) and (point <= 3711)))
+}
+
+craft tokenize(text) {
+    # Tokenize whitespace languages and approximate compact scripts by grapheme units.
+    #
+    #     Chinese/Japanese/Korean morphology is not inferred. Compact-script characters
+    #     are counted as units and combining marks remain attached to their base.
+    #     This is a coverage heuristic, not a comprehension score.
+    #
+    make normalized := unicodedata["normalize"]("NFKC", text)["casefold"]()
+    make tokens := []
+    vary index := 0
+    while (index < len(normalized)) {
+        make character := normalized[index]
+        if (unicodedata["category"](character)["startswith"]("M") and tokens) {
+            # py-aug: tokens[-1] += character
+            change index := (index + 1)
+            continue
+        }
+        if _is_compact_script(character) {
+            vary unit := character
+            change index := (index + 1)
+            while ((index < len(normalized)) and unicodedata["category"](normalized[index])["startswith"]("M")) {
+                change unit := (unit + normalized[index])
+                change index := (index + 1)
+            }
+            make _ := tokens["append"](unit)
+            continue
+        }
+        if character["isalnum"]() {
+            make start := index
+            change index := (index + 1)
+            while (index < len(normalized)) {
+                make following := normalized[index]
+                if _is_compact_script(following) {
+                    break
+                }
+                make category := unicodedata["category"](following)
+                if (following["isalnum"]() or category["startswith"]("M") or (following in ["'", "’"])) {
+                    change index := (index + 1)
+                } else {
+                    break
+                }
+            }
+            make _ := tokens["append"](normalized[slice_range(start, index)])
+            continue
+        }
+        change index := (index + 1)
+    }
+    yield tokens
+}
+
+craft _script_advice(script, tonal) {
+    make advice := []
+    if (script in COMPACT_SCRIPTS) {
+        make _ := advice["append"]("Use native-script text with audio; whitespace word counts are not reliable for this script.")
+    }
+    if (script == "japanese") {
+        make _ := advice["append"]("Learn kana alongside listening; add kanji in recurring words and phrases.")
+    } else {
+        if (script == "han") {
+            make _ := advice["append"]("Attach pronunciation and tone information to each new spoken word or phrase.")
+        } else {
+            if (script == "hangul") {
+                make _ := advice["append"]("Pair Hangul syllable blocks with natural audio; watch sound changes across word boundaries.")
+            } else {
+                if (script == "arabic") {
+                    make _ := advice["append"]("Use fully vowelled examples at the beginning, then gradually remove reading aids.")
+                } else {
+                    if (script == "devanagari") {
+                        make _ := advice["append"]("Learn the native script alongside sound; use transliteration only as a temporary bridge.")
+                    } else {
+                        if (script == "cyrillic") {
+                            make _ := advice["append"]("Pair spelling with stress marks and audio when stress is unpredictable.")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if tonal {
+        make _ := advice["append"]("Treat tone as part of the syllable: store and review pronunciation with every new phrase.")
+    }
+    yield advice
+}
+
+# class PolyglotStore
+# SQLite-backed language profiles, material, phrase cards and practice.
+craft PolyglotStore____init__(self, database) {
+    # py-assign: self.path = Path(database).expanduser() if database else default_database_path()
+    vary _tmp_assign := pick(database, Path(database)["expanduser"](), default_database_path())
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    # py-assign: self.connection = sqlite3.connect(str(self.path))
+    change _tmp_assign := sqlite3["connect"](str(self["path"]))
+    # py-assign: self.connection.row_factory = sqlite3.Row
+    change _tmp_assign := sqlite3["Row"]
+    make _ := self["connection"]["execute"]("PRAGMA foreign_keys = ON")
+    make _ := self["connection"]["execute"]("PRAGMA journal_mode = WAL")
+    make _ := self["_initialize"]()
+}
+
+craft PolyglotStore__close(self) {
+    make _ := self["connection"]["close"]()
+}
+
+craft PolyglotStore____enter__(self) {
+    yield self
+}
+
+craft PolyglotStore____exit__(self) {
+    make _ := self["close"]()
+}
+
+craft PolyglotStore___initialize(self) {
+    make _ := self["connection"]["executescript"]("\n            CREATE TABLE IF NOT EXISTS metadata (\n                key TEXT PRIMARY KEY, value TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS profiles (\n                id INTEGER PRIMARY KEY,\n                target_language TEXT NOT NULL COLLATE NOCASE UNIQUE,\n                native_language TEXT NOT NULL,\n                current_level TEXT NOT NULL DEFAULT 'A0',\n                goal TEXT NOT NULL DEFAULT '',\n                daily_minutes INTEGER NOT NULL DEFAULT 45,\n                language_code TEXT NOT NULL DEFAULT '',\n                script_family TEXT NOT NULL DEFAULT 'auto',\n                tonal_language INTEGER NOT NULL DEFAULT 0,\n                romanization_bridge INTEGER NOT NULL DEFAULT 0,\n                phonetic_focus TEXT NOT NULL DEFAULT '',\n                orthography_focus TEXT NOT NULL DEFAULT '',\n                created_at TEXT NOT NULL,\n                updated_at TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS content (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                title TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL,\n                translation TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',\n                media_path TEXT NOT NULL DEFAULT '', level TEXT NOT NULL DEFAULT '',\n                word_count INTEGER NOT NULL DEFAULT 0, fingerprint TEXT NOT NULL,\n                created_at TEXT NOT NULL, UNIQUE(profile_id, fingerprint)\n            );\n            CREATE TABLE IF NOT EXISTS phrases (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                content_id INTEGER REFERENCES content(id) ON DELETE SET NULL,\n                phrase TEXT NOT NULL, translation TEXT NOT NULL,\n                context TEXT NOT NULL DEFAULT '', pronunciation TEXT NOT NULL DEFAULT '',\n                source TEXT NOT NULL DEFAULT '', tags_json TEXT NOT NULL DEFAULT '[]',\n                personal_example TEXT NOT NULL DEFAULT '', frequency_rank INTEGER,\n                ease REAL NOT NULL DEFAULT 2.5, interval_days INTEGER NOT NULL DEFAULT 0,\n                repetitions INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0,\n                due_on TEXT NOT NULL, last_reviewed_at TEXT NOT NULL DEFAULT '',\n                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,\n                UNIQUE(profile_id, phrase, context)\n            );\n            CREATE TABLE IF NOT EXISTS review_events (\n                id INTEGER PRIMARY KEY,\n                phrase_id INTEGER NOT NULL REFERENCES phrases(id) ON DELETE CASCADE,\n                rating INTEGER NOT NULL CHECK(rating BETWEEN 0 AND 5),\n                previous_interval INTEGER NOT NULL, next_interval INTEGER NOT NULL,\n                due_on TEXT NOT NULL, created_at TEXT NOT NULL\n            );\n            CREATE TABLE IF NOT EXISTS sessions (\n                id INTEGER PRIMARY KEY,\n                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,\n                mode TEXT NOT NULL, minutes INTEGER NOT NULL,\n                notes TEXT NOT NULL DEFAULT '', score INTEGER,\n                created_at TEXT NOT NULL\n            );\n            CREATE INDEX IF NOT EXISTS idx_phrases_due\n                ON phrases(profile_id, due_on, created_at);\n            CREATE INDEX IF NOT EXISTS idx_content_profile\n                ON content(profile_id, created_at);\n            CREATE INDEX IF NOT EXISTS idx_sessions_profile\n                ON sessions(profile_id, created_at);\n            ")
+    make migrations := {"profiles": {"language_code": "TEXT NOT NULL DEFAULT ''", "script_family": "TEXT NOT NULL DEFAULT 'auto'", "tonal_language": "INTEGER NOT NULL DEFAULT 0", "romanization_bridge": "INTEGER NOT NULL DEFAULT 0", "phonetic_focus": "TEXT NOT NULL DEFAULT ''", "orthography_focus": "TEXT NOT NULL DEFAULT ''"}, "phrases": {"personal_example": "TEXT NOT NULL DEFAULT ''", "frequency_rank": "INTEGER"}}
+    each _item in migrations["items"]() {
+        make present := "{row['name'] for row in self.connection.execute(f'PRAGMA table_info({table})')}"
+        each _item in additions["items"]() {
+            if (not (column in present)) {
+                make _ := self["connection"]["execute"]("ALTER TABLE " ++ text(table) ++ " ADD COLUMN " ++ text(column) ++ " " ++ text(declaration))
+            }
+        }
+    }
+    make row := self["connection"]["execute"]("SELECT value FROM metadata WHERE key='schema_version'")["fetchone"]()
+    if (row == nothing) {
+        make _ := self["connection"]["execute"]("INSERT INTO metadata(key,value) VALUES('schema_version',?)", [str(SCHEMA_VERSION)])
+    } else {
+        if (int(row["value"]) > SCHEMA_VERSION) {
+            # py-stmt: raise PolyglotError(f"database schema {row['value']} is newer than supported {SCHEMA_VERSION}")
+        } else {
+            if (int(row["value"]) < SCHEMA_VERSION) {
+                make _ := self["connection"]["execute"]("UPDATE metadata SET value=? WHERE key='schema_version'", [str(SCHEMA_VERSION)])
+            }
+        }
+    }
+    make legacy_profiles := self["connection"]["execute"]("SELECT id,target_language,language_code FROM profiles\n               WHERE script_family='auto' OR script_family='' OR orthography_focus=''")["fetchall"]()
+    each legacy in legacy_profiles {
+        make language := legacy["target_language"]
+        make code := (legacy["language_code"] or "")
+        make script := infer_script_family(language, code)
+        make tonal := infer_tonal_language(language, code)
+        make bridge := (script in ["han", "japanese", "hangul", "arabic", "devanagari", "thai"])
+        make focus := default_orthography_focus(script, tonal)
+        make _ := self["connection"]["execute"]("UPDATE profiles SET script_family=?,tonal_language=?,\n                   romanization_bridge=?,orthography_focus=? WHERE id=?", [script, int(tonal), int(bridge), focus, legacy["id"]])
+    }
+    make _ := self["connection"]["commit"]()
+}
+
+craft PolyglotStore__create_profile(self, target_language, native_language, level, goal, daily_minutes, language_code, script_family, tonal_language, romanization_bridge, orthography_focus) {
+    change target_language := normalize_text(target_language)
+    change native_language := normalize_text(native_language)
+    change level := level["upper"]()
+    if ((not target_language) or (not native_language)) {
+        # py-stmt: raise PolyglotError('target and native language names cannot be empty')
+    }
+    if (not (level in CEFR_LEVELS)) {
+        # py-stmt: raise PolyglotError(f"level must be one of: {', '.join(CEFR_LEVELS)}")
+    }
+    if (isinstance(daily_minutes, bool) or (not isinstance(daily_minutes, int)) or (not ((5 <= daily_minutes) and (daily_minutes <= 240)))) {
+        # py-stmt: raise PolyglotError('daily minutes must be an integer between 5 and 240')
+    }
+    if (not (script_family in SCRIPT_FAMILIES)) {
+        # py-stmt: raise PolyglotError(f"script family must be one of: {', '.join(SCRIPT_FAMILIES)}")
+    }
+    change language_code := language_code["strip"]()["casefold"]()
+    make resolved_script := pick((script_family == "auto"), infer_script_family(target_language, language_code), script_family)
+    make inferred_tonal := infer_tonal_language(target_language, language_code)
+    if ((tonal_language != nothing) and (not isinstance(tonal_language, bool))) {
+        # py-stmt: raise PolyglotError('tonal_language must be a boolean or None')
+    }
+    if ((romanization_bridge != nothing) and (not isinstance(romanization_bridge, bool))) {
+        # py-stmt: raise PolyglotError('romanization_bridge must be a boolean or None')
+    }
+    make tonal := pick((tonal_language == nothing), inferred_tonal, tonal_language)
+    make bridge_default := (resolved_script in ["han", "japanese", "hangul", "arabic", "devanagari", "thai"])
+    make bridge := pick((romanization_bridge == nothing), bridge_default, romanization_bridge)
+    make focus := (orthography_focus["strip"]() or default_orthography_focus(resolved_script, tonal))
+    make now := utc_now()
+    make _ := self["connection"]["execute"]("\n            INSERT INTO profiles(target_language,native_language,current_level,goal,\n                                 daily_minutes,language_code,script_family,tonal_language,\n                                 romanization_bridge,orthography_focus,created_at,updated_at)\n            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)\n            ON CONFLICT(target_language) DO UPDATE SET\n              native_language=excluded.native_language,\n              current_level=excluded.current_level, goal=excluded.goal,\n              daily_minutes=excluded.daily_minutes, language_code=excluded.language_code,\n              script_family=excluded.script_family, tonal_language=excluded.tonal_language,\n              romanization_bridge=excluded.romanization_bridge,\n              orthography_focus=excluded.orthography_focus, updated_at=excluded.updated_at\n            ", [target_language, native_language, level, goal, daily_minutes, language_code, resolved_script, int(tonal), int(bridge), focus, now, now])
+    make _ := self["connection"]["commit"]()
+    yield self["get_profile"](target_language)
+}
+
+# class PolyglotWorkspace
+# Persistent, local-first workspace for one target language.
+craft PolyglotWorkspace____init__(self, path, data) {
+    # py-assign: self.path = Path(path)
+    vary _tmp_assign := Path(path)
+    # py-assign: self.data = data
+    change _tmp_assign := data
+}
+
+craft PolyglotWorkspace__add_content(self, profile, title, body, kind, translation, source, level) {
+    if (not (kind in CONTENT_KINDS)) {
+        # py-stmt: raise PolyglotError(f"content kind must be one of: {', '.join(CONTENT_KINDS)}")
+    }
+    change level := level["upper"]()
+    if (level and (not (level in CEFR_LEVELS))) {
+        # py-stmt: raise PolyglotError(f"content level must be one of: {', '.join(CEFR_LEVELS)}")
+    }
+    if (Path((source or title))["suffix"]["casefold"]() in [".srt", ".vtt"]) {
+        change body := clean_subtitles(body)
+    } else {
+        change body := body["strip"]()
+    }
+    if (not body) {
+        # py-stmt: raise PolyglotError('content body is empty')
+    }
+    change title := (title["strip"]() or "Untitled content")
+    make fingerprint := hashlib["sha256"](((title + " ") + body)["encode"]("utf-8"))["hexdigest"]()
+    # py-try
+    make cursor := self["connection"]["execute"]("\n                INSERT INTO content(profile_id,title,kind,body,translation,source,\n                                    level,word_count,fingerprint,created_at)\n                VALUES(?,?,?,?,?,?,?,?,?,?)\n                ", [profile["id"], title, kind, body, translation, source, level, len(tokenize(body)), fingerprint, utc_now()])
+    # py-except sqlite3.IntegrityError
+    # py-stmt: raise PolyglotError('this content is already imported for the selected language') from error
+    make _ := self["connection"]["commit"]()
+    yield int(cursor["lastrowid"])
+}
+
+craft PolyglotWorkspace__save(self) {
+    make _ := self["path"]["parent"]["mkdir"](true, true)
+    make payload := (json["dumps"](self["data"], false, 2, true) + "\n")
+    if (len(payload["encode"]("utf-8")) > MAX_STORE_BYTES) {
+        # py-stmt: raise PolyglotError(f'workspace would exceed {MAX_STORE_BYTES} bytes')
+    }
+    vary temp_name := nothing
+    # py-try
+    # py-with: tempfile.NamedTemporaryFile('w', encoding='utf-8', newline='\n', dir=self.path.parent, prefix=self.path.name + '.', suffix='.tmp', delete=False)
+    change temp_name := temporary["name"]
+    make _ := temporary["write"](payload)
+    make _ := temporary["flush"]()
+    make _ := os["fsync"](temporary["fileno"]())
+    make _ := Path(temp_name)["replace"](self["path"])
+    # py-finally
+    if (temp_name and Path(temp_name)["exists"]()) {
+        make _ := Path(temp_name)["unlink"]()
+    }
+}
+
+craft PolyglotWorkspace___content_summary(self, profile, item) {
+    make terms := tokenize(item["body"])
+    make unique := set(terms)
+    make known := self["_known_terms"](profile["id"])
+    make ratio := pick(terms, (sum("(token in known for token in terms)") / len(terms)), 0.0)
+    # py-assign: item['coverage'] = round(ratio, 3)
+    vary _tmp_assign := round(ratio, 3)
+    # py-assign: item['unique_terms'] = len(unique)
+    change _tmp_assign := len(unique)
+    # py-assign: item['unknown_terms'] = sorted(unique - known)[:30]
+    change _tmp_assign := sorted((unique - known))[slice_range(0, 30)]
+    # py-assign: item['in_comprehensible_band'] = 0.7 <= ratio <= 0.9
+    change _tmp_assign := ((0.7 <= ratio) and (ratio <= 0.9))
+    # py-assign: item['coverage_note'] = 'rough character-level estimate for compact-script text (CJK/Thai)' if any((_is_compact_script(char) for char in item['body'])) else 'rough token estimate based on reviewed phrase cards'
+    change _tmp_assign := pick(any("(_is_compact_script(char) for char in item['body'])"), "rough character-level estimate for compact-script text (CJK/Thai)", "rough token estimate based on reviewed phrase cards")
+    yield item
+}
+
+craft PolyglotWorkspace__configure(self) {
+    if (level != nothing) {
+        if (not (level in LEVELS)) {
+            # py-stmt: raise PolyglotError(f"level must be one of {', '.join(sorted(LEVELS))}")
+        }
+        # py-assign: self.profile['level'] = level
+        vary _tmp_assign := level
+    }
+    if (goal != nothing) {
+        # py-assign: self.profile['goal'] = _bounded_text(goal, 'goal', 500)
+        vary _tmp_assign := _bounded_text(goal, "goal", 500)
+    }
+    if (daily_minutes != nothing) {
+        if (isinstance(daily_minutes, bool) or (not isinstance(daily_minutes, int)) or (not ((15 <= daily_minutes) and (daily_minutes <= MAX_DAILY_MINUTES)))) {
+            # py-stmt: raise PolyglotError('daily minutes must be an integer from 15 to 240')
+        }
+        # py-assign: self.profile['daily_minutes'] = daily_minutes
+        vary _tmp_assign := daily_minutes
+    }
+    if (comprehension_target != nothing) {
+        if ((not isinstance(comprehension_target, [int, float])) or (not ((0.7 <= comprehension_target) and (comprehension_target <= 0.9)))) {
+            # py-stmt: raise PolyglotError('comprehension target must be between 0.70 and 0.90')
+        }
+        # py-assign: self.profile['comprehension_target'] = float(comprehension_target)
+        vary _tmp_assign := float(comprehension_target)
+    }
+    if (romanization_bridge != nothing) {
+        if (not isinstance(romanization_bridge, bool)) {
+            # py-stmt: raise PolyglotError('romanization bridge must be a boolean')
+        }
+        # py-assign: self.profile['romanization_bridge'] = romanization_bridge
+        vary _tmp_assign := romanization_bridge
+    }
+    if (phonetic_focus != nothing) {
+        # py-assign: self.profile['phonetic_focus'] = phonetic_focus.strip()
+        vary _tmp_assign := phonetic_focus["strip"]()
+    }
+    yield dict(self["profile"])
+}
+
+craft PolyglotWorkspace___next_id(self, collection, prefix) {
+    yield text(prefix) ++ "-" ++ text((len(self["data"][collection]) + 1))
+}
+
+craft PolyglotWorkspace__add_phrase(self, profile, phrase, translation, context, source, tags, content_id, personal_example, frequency_rank) {
+    # py-assign: phrase, translation = (normalize_text(phrase), normalize_text(translation))
+    vary _tmp_assign := [normalize_text(phrase), normalize_text(translation)]
+    change phrase := _tmp_assign[0]
+    change translation := _tmp_assign[1]
+    if ((not phrase) or (not translation)) {
+        # py-stmt: raise PolyglotError('phrase and translation are required')
+    }
+    if (content_id != nothing) {
+        make _ := self["get_content"](profile, content_id)
+    }
+    if ((frequency_rank != nothing) and (isinstance(frequency_rank, bool) or (not isinstance(frequency_rank, int)) or (frequency_rank < 1))) {
+        # py-stmt: raise PolyglotError('frequency rank must be a positive integer')
+    }
+    make now := utc_now()
+    # py-try
+    make cursor := self["connection"]["execute"]("\n                INSERT INTO phrases(profile_id,content_id,phrase,translation,context,\n                    source,tags_json,personal_example,frequency_rank,\n                    due_on,created_at,updated_at)\n                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)\n                ", [profile["id"], content_id, phrase, translation, context, source, json["dumps"](list(tags), false), personal_example["strip"](), frequency_rank, date["today"]()["isoformat"](), now, now])
+    # py-except sqlite3.IntegrityError
+    # py-stmt: raise PolyglotError('this phrase and context already exist for the selected language') from error
+    make _ := self["connection"]["commit"]()
+    yield int(cursor["lastrowid"])
+}
+
+craft PolyglotWorkspace__list_phrases(self, profile, due_only, limit) {
+    # py-assign: query, params = ('SELECT * FROM phrases WHERE profile_id=?', [profile['id']])
+    vary _tmp_assign := ["SELECT * FROM phrases WHERE profile_id=?", [profile["id"]]]
+    vary query := _tmp_assign[0]
+    make params := _tmp_assign[1]
+    if due_only {
+        change query := (query + " AND due_on<=?")
+        make _ := params["append"](date["today"]()["isoformat"]())
+    }
+    change query := (query + " ORDER BY CASE WHEN frequency_rank IS NULL THEN 1 ELSE 0 END, frequency_rank, due_on,created_at LIMIT ?")
+    make _ := params["append"](max(1, min(limit, 500)))
+    make rows := self["connection"]["execute"](query, params)["fetchall"]()
+    make result := []
+    each row in rows {
+        make item := dict(row)
+        # py-assign: item['tags'] = json.loads(item.pop('tags_json'))
+        change _tmp_assign := json["loads"](item["pop"]("tags_json"))
+        make _ := result["append"](item)
+    }
+    yield result
+}
+
+craft PolyglotWorkspace__analyze_text(self, text) {
+    make sample := _bounded_text(text, "text to analyze")
+    # py-assign: coverage, known, total, observed_script = _lexical_coverage(sample, [item['text'] for item in self.data['phrases']], self.profile['script_family'])
+    vary _tmp_assign := _lexical_coverage(sample, "[item['text'] for item in self.data['phrases']]", self["profile"]["script_family"])
+    make coverage := _tmp_assign[0]
+    make known := _tmp_assign[1]
+    make total := _tmp_assign[2]
+    make observed_script := _tmp_assign[3]
+    make target := float(self["profile"]["comprehension_target"])
+    if (total == 0) {
+        vary band := "insufficient_text"
+        vary recommendation := "Add a longer text sample before estimating comprehension."
+    } else {
+        if (coverage < (target - 0.1)) {
+            vary band := "too_hard"
+            vary recommendation := "Choose a shorter or easier item, replay it with transcript and visual context, and ignore nonessential unknown words."
+        } else {
+            if (coverage > (target + 0.1)) {
+                vary band := "too_easy"
+                vary recommendation := "Increase difficulty gradually: use a longer passage, faster natural audio, or fewer support cues."
+            } else {
+                vary band := "comprehensible"
+                vary recommendation := "Good working range. Listen and read together, then retell the main idea."
+            }
+        }
+    }
+    yield {"coverage": round(coverage, 4), "known_units": known, "total_units": total, "target": target, "band": band, "script_family": observed_script, "is_heuristic": true, "recommendation": recommendation}
+}
+
+craft PolyglotWorkspace__due_phrases(self, on_date) {
+    make today := _today(on_date)
+    make due := "[item for item in self.data['phrases'] if date.fromisoformat(item['due_on']) <= today]"
+    yield sorted(due, "lambda item: (item['due_on'], item['frequency_rank'] or 1000001, item['id'])")
+}
+
+craft PolyglotWorkspace__review_phrase(self, phrase_id, rating) {
+    if (not (rating in RATINGS)) {
+        # py-stmt: raise PolyglotError(f"rating must be one of {', '.join(sorted(RATINGS))}")
+    }
+    make phrase := next("(item for item in self.data['phrases'] if item['id'] == phrase_id)", nothing)
+    if (phrase == nothing) {
+        # py-stmt: raise PolyglotError(f'unknown phrase id: {phrase_id}')
+    }
+    make today := _today(on_date)
+    vary ease := float(phrase["ease_factor"])
+    make previous := int(phrase["interval_days"])
+    vary repetitions := int(phrase["repetitions"])
+    if (rating == "again") {
+        change ease := max(1.3, (ease - 0.2))
+        vary interval := 1
+        change repetitions := 0
+    } else {
+        if (rating == "hard") {
+            change ease := max(1.3, (ease - 0.15))
+            vary interval := pick(repetitions, max(1, round((previous * 1.2))), 1)
+            change repetitions := (repetitions + 1)
+        } else {
+            if (rating == "good") {
+                vary interval := pick((repetitions == 0), 1, pick((repetitions == 1), 6, max(1, round((previous * ease)))))
+                change repetitions := (repetitions + 1)
+            } else {
+                change ease := (ease + 0.15)
+                vary interval := pick((repetitions == 0), 2, pick((repetitions == 1), 8, max(2, round(((previous * ease) * 1.3)))))
+                change repetitions := (repetitions + 1)
+            }
+        }
+    }
+    make _ := phrase["update"]({"ease_factor": round(ease, 3), "interval_days": interval, "repetitions": repetitions, "review_count": (int(phrase["review_count"]) + 1), "last_reviewed": today["isoformat"](), "due_on": (today + timedelta(interval))["isoformat"](), "last_rating": rating})
+    yield phrase
+}
+
+craft PolyglotWorkspace__log_session(self, pillar, minutes) {
+    if (not (pillar in PILLARS)) {
+        # py-stmt: raise PolyglotError(f"pillar must be one of {', '.join(PILLARS)}")
+    }
+    if (isinstance(minutes, bool) or (not isinstance(minutes, int)) or (not ((1 <= minutes) and (minutes <= 720)))) {
+        # py-stmt: raise PolyglotError('session minutes must be an integer from 1 to 720')
+    }
+    if ((comprehension != nothing) and (isinstance(comprehension, bool) or (not isinstance(comprehension, [int, float])) or (not ((0 <= comprehension) and (comprehension <= 1))))) {
+        # py-stmt: raise PolyglotError('comprehension must be between 0 and 1')
+    }
+    if ((oral_confidence != nothing) and (isinstance(oral_confidence, bool) or (not isinstance(oral_confidence, int)) or (not ((1 <= oral_confidence) and (oral_confidence <= 5))))) {
+        # py-stmt: raise PolyglotError('oral confidence must be an integer from 1 to 5')
+    }
+    make record := {"id": self["_next_id"]("sessions", "session"), "date": _today(on_date)["isoformat"](), "pillar": pillar, "minutes": minutes, "comprehension": pick((comprehension != nothing), round(float(comprehension), 4), nothing), "oral_confidence": oral_confidence, "notes": notes["strip"]()}
+    make _ := self["data"]["sessions"]["append"](record)
+    yield record
+}
+
+craft PolyglotWorkspace__session_plan(self, profile) {
+    # py-assign: total, due = (int(profile['daily_minutes']), self.due_count(profile))
+    vary _tmp_assign := [int(profile["daily_minutes"]), self["due_count"](profile)]
+    make total := _tmp_assign[0]
+    make due := _tmp_assign[1]
+    make beginner := (profile["current_level"] in ["A0", "A1", "A2"])
+    make review_weight := min(0.35, (0.15 + (due * 0.005)))
+    make weights := pick(beginner, [0.4, 0.25, review_weight, 0.1, 0.05], [0.3, 0.2, review_weight, 0.25, 0.05])
+    make remainder_weight := (1.0 - sum(weights))
+    # py-aug: weights[0] += remainder_weight * (0.6 if beginner else 0.45)
+    # py-aug: weights[3] += remainder_weight * (0.4 if beginner else 0.55)
+    make raw := "[total * weight for weight in weights]"
+    make minutes := "[int(value) for value in raw]"
+    make remainder := (total - sum(minutes))
+    make order := sorted(range(len(raw)), "lambda i: raw[i] - minutes[i]", true)
+    each index in order[slice_range(0, remainder)] {
+        # py-aug: minutes[index] += 1
+    }
+    make tasks := [["reading", "Прочитать текст и сохранить 2–5 полезных фраз"], ["writing", "Составить собственный короткий текст с новыми выражениями"], ["review", "Повторить карточки с учётом контекста (" ++ text(due) ++ " ожидают)"], ["analysis", "Разобрать грамматику, написание и структуру примеров"], ["reflection", "Отметить, что стало легче и какие письменные навыки требуют практики"]]
+    if profile["get"]("tonal_language") {
+        # py-assign: tasks[3] = (tasks[3][0], tasks[3][1] + '; сохраняйте тоновые знаки в письменной транскрипции')
+        change _tmp_assign := [tasks[3][0], (tasks[3][1] + "; сохраняйте тоновые знаки в письменной транскрипции")]
+    }
+    if profile["get"]("romanization_bridge") {
+        # py-assign: tasks[0] = (tasks[0][0], tasks[0][1] + '; постепенно переходите на родную письменность')
+        change _tmp_assign := [tasks[0][0], (tasks[0][1] + "; постепенно переходите на родную письменность")]
+    }
+    if profile["get"]("orthography_focus") {
+        # py-assign: tasks[3] = (tasks[3][0], tasks[3][1] + f"; фокус: {profile['orthography_focus']}")
+        change _tmp_assign := [tasks[3][0], (tasks[3][1] + "; фокус: " ++ text(profile["orthography_focus"]))]
+    }
+    yield "[{'mode': mode, 'minutes': amount, 'task': task} for (mode, task), amount in zip(tasks, minutes) if amount > 0]"
+}
+
+craft PolyglotWorkspace__report(self, profile) {
+    make counts := self["connection"]["execute"]("SELECT COUNT(*) AS total,\n                SUM(CASE WHEN repetitions>0 THEN 1 ELSE 0 END) AS reviewed,\n                SUM(CASE WHEN repetitions>=2 THEN 1 ELSE 0 END) AS consolidated\n               FROM phrases WHERE profile_id=?", [profile["id"]])["fetchone"]()
+    make cutoff := (datetime["now"](timezone["utc"]) - timedelta(7))["isoformat"]()
+    make sessions := self["connection"]["execute"]("SELECT COALESCE(SUM(minutes),0) AS minutes,COUNT(*) AS count\n               FROM sessions WHERE profile_id=? AND created_at>=?", [profile["id"], cutoff])["fetchone"]()
+    make content_count := self["connection"]["execute"]("SELECT COUNT(*) AS count FROM content WHERE profile_id=?", [profile["id"]])["fetchone"]()["count"]
+    make lifetime := self["connection"]["execute"]("SELECT COALESCE(SUM(minutes),0) AS minutes FROM sessions WHERE profile_id=?", [profile["id"]])["fetchone"]()
+    make total_minutes := int((lifetime["minutes"] or 0))
+    make total_hours := (total_minutes / 60)
+    if (total_minutes == 0) {
+        vary phase := "setup"
+    } else {
+        if (total_hours < 10) {
+            vary phase := "written_foundation"
+        } else {
+            if (total_hours < 40) {
+                vary phase := "comprehensible_input"
+            } else {
+                if (total_hours < 100) {
+                    vary phase := "guided_output"
+                } else {
+                    if (total_hours < 300) {
+                        vary phase := "authentic_content"
+                    } else {
+                        vary phase := "automation"
+                    }
+                }
+            }
+        }
+    }
+    yield {"profile": profile, "content_items": int(content_count), "phrase_cards": int((counts["total"] or 0)), "reviewed_cards": int((counts["reviewed"] or 0)), "consolidated_cards": int((counts["consolidated"] or 0)), "due_cards": self["due_count"](profile), "known_terms": len(self["_known_terms"](profile["id"])), "last_7_days_minutes": int((sessions["minutes"] or 0)), "last_7_days_sessions": int((sessions["count"] or 0)), "total_study_minutes": total_minutes, "total_study_hours": round(total_hours, 2), "learning_phase": phase, "phase_note": "Exposure-hour phases are planning heuristics, not proficiency predictions.", "script_guidance": script_learning_notes(profile)}
+}
+
+craft PolyglotWorkspace__status(self, on_date) {
+    make total_minutes := sum("(int(item['minutes']) for item in self.data['sessions'])")
+    make observations := "[item['comprehension'] for item in self.data['sessions'] if item['comprehension'] is not None]"
+    make average := pick(observations, (sum(observations) / len(observations)), nothing)
+    make hours := (total_minutes / 60)
+    if (total_minutes == 0) {
+        vary phase := "setup"
+    } else {
+        if (hours < 10) {
+            vary phase := "sound_foundation"
+        } else {
+            if (hours < 40) {
+                vary phase := "comprehensible_input"
+            } else {
+                if (hours < 100) {
+                    vary phase := "guided_output"
+                } else {
+                    if (hours < 300) {
+                        vary phase := "authentic_content"
+                    } else {
+                        vary phase := "automation"
+                    }
+                }
+            }
+        }
+    }
+    make today := _today(on_date)
+    yield {"profile": dict(self["profile"]), "phase": phase, "study_minutes": total_minutes, "study_hours": round(hours, 2), "phrase_count": len(self["data"]["phrases"]), "content_count": len(self["data"]["content"]), "session_count": len(self["data"]["sessions"]), "due_phrase_count": len(self["due_phrases"](today)), "average_session_comprehension": pick((average != nothing), round(average, 4), nothing), "script_guidance": _script_advice(self["profile"]["script_family"], bool(self["profile"]["tonal_language"])), "progress_model": "Exposure-hour phases are planning heuristics, not proficiency predictions."}
+}
+
+craft run_review(store, profile, limit, fixed_rating, input_fn, output_fn) {
+    make queue := store["list_phrases"](profile, true, limit)
+    if (not queue) {
+        make _ := output_fn("Карточек к повторению нет. Добавьте фразы из понятного материала.")
+        yield 0
+    }
+    vary reviewed := 0
+    each card in queue {
+        make _ := output_fn("")
+        make _ := output_fn("ВСПОМНИ: " ++ text(card["translation"]))
+        if card["context"] {
+            make _ := output_fn("Контекст: " ++ text(card["context"]))
+        }
+        if (fixed_rating == nothing) {
+            make _ := input_fn("Вспомните или запишите ответ, затем нажмите Enter… ")
+        }
+        make _ := output_fn("Ответ: " ++ text(card["phrase"]))
+        if card["get"]("personal_example") {
+            make _ := output_fn("Личный пример: " ++ text(card["personal_example"]))
+        }
+        vary rating := fixed_rating
+        if (rating == nothing) {
+            while true {
+                make raw := input_fn("Оценка 0–5 (0 = не вспомнил, 5 = легко): ")["strip"]()
+                # py-try
+                make parsed := int(raw)
+                if ((0 <= parsed) and (parsed <= 5)) {
+                    change rating := parsed
+                    break
+                }
+                # py-except ValueError
+                # pass
+                make _ := output_fn("Введите целое число от 0 до 5.")
+            }
+        }
+        make result := store["record_review"](int(card["id"]), int(rating))
+        make _ := output_fn("Следующее повторение: " ++ text(result["due_on"]) ++ " (интервал " ++ text(result["interval_days"]) ++ " дн.)")
+        change reviewed := (reviewed + 1)
+    }
+    yield reviewed
+}
+
+craft _add_store(parser) {
+    make _ := parser["add_argument"]("--store", Path, DEFAULT_STORE, "workspace JSON path (default: " ++ text(DEFAULT_STORE) ++ ")")
+    make _ := parser["add_argument"]("--json", "store_true", "print machine-readable JSON")
+}
+
+craft _emit(payload, as_json, message) {
+    if as_json {
+        emit json["dumps"](payload, false, 2, _json_default)
+    } else {
+        if message {
+            emit message
+        } else {
+            emit json["dumps"](payload, false, 2, _json_default)
+        }
+    }
+}
+
+craft build_polyglot_parser() {
+    make parser := argparse["ArgumentParser"]("reaper polyglot", "Build a local, context-first language immersion workspace.")
+    make commands := parser["add_subparsers"]("command", true)
+    make init := commands["add_parser"]("init", "create or update a language profile")
+    make _ := init["add_argument"]("language", "target language, e.g. English, Japanese or Français")
+    make _ := init["add_argument"]("--native", true)
+    make _ := init["add_argument"]("--level", "A0", CEFR_LEVELS)
+    make _ := init["add_argument"]("--goal", "")
+    make _ := init["add_argument"]("--minutes", int, 45)
+    make _ := init["add_argument"]("--code", "", "optional language code, e.g. es, ja, zh, ko")
+    make _ := init["add_argument"]("--script", SCRIPT_FAMILIES, "auto")
+    make tonal := init["add_mutually_exclusive_group"]()
+    make _ := tonal["add_argument"]("--tonal", "tonal_language", "store_true")
+    make _ := tonal["add_argument"]("--non-tonal", "tonal_language", "store_false")
+    make _ := init["set_defaults"](nothing)
+    make _ := init["add_argument"]("--romanization-bridge", ["on", "off"], nothing)
+    make _ := init["add_argument"]("--orthography-focus", "")
+    make _ := commands["add_parser"]("profile", "list configured language profiles")
+    make content := commands["add_parser"]("content", "manage contextual learning material")
+    make content_commands := content["add_subparsers"]("content_command", true)
+    make add_content := content_commands["add_parser"]("add", "import UTF-8 text, Markdown, SRT or VTT")
+    make _ := add_content["add_argument"]("file", Path)
+    make _ := add_content["add_argument"]("--title", "")
+    make _ := add_content["add_argument"]("--kind", CONTENT_KINDS, "text")
+    make _ := add_content["add_argument"]("--level", "", ([""] + CEFR_LEVELS))
+    make _ := add_content["add_argument"]("--translation", "")
+    make _ := add_content["add_argument"]("--source", "")
+    make _ := content_commands["add_parser"]("list", "list imported material")
+    make phrase := commands["add_parser"]("phrase", "manage phrase cards")
+    make phrase_commands := phrase["add_subparsers"]("phrase_command", true)
+    make add_phrase := phrase_commands["add_parser"]("add", "add phrase, translation and context")
+    make _ := add_phrase["add_argument"]("phrase")
+    make _ := add_phrase["add_argument"]("--translation", true)
+    make _ := add_phrase["add_argument"]("--context", "")
+    make _ := add_phrase["add_argument"]("--source", "")
+    make _ := add_phrase["add_argument"]("--content-id", int)
+    make _ := add_phrase["add_argument"]("--personal-example", "", "a sentence you can use about your own life")
+    make _ := add_phrase["add_argument"]("--frequency-rank", int, "optional manually supplied frequency rank")
+    make _ := add_phrase["add_argument"]("--tag", "append", [])
+    make list_phrase := phrase_commands["add_parser"]("list", "list phrase cards")
+    make _ := list_phrase["add_argument"]("--due", "store_true")
+    make _ := list_phrase["add_argument"]("--limit", int, 100)
+    make plan := commands["add_parser"]("plan", "build the daily adaptive study plan")
+    make _ := plan["add_argument"]("--minutes", int, "temporary override of daily minutes")
+    make suggest := commands["add_parser"]("suggest", "rank content by estimated comprehensibility")
+    make _ := suggest["add_argument"]("--limit", int, 10)
+    make review := commands["add_parser"]("review", "run an interactive spaced-repetition session")
+    make _ := review["add_argument"]("--limit", int, 10)
+    make _ := review["add_argument"]("--rating", int, "apply a fixed rating to each due card")
+    make session := commands["add_parser"]("session", "record a completed practice session")
+    make _ := session["add_argument"]("--minutes", int, true)
+    make _ := session["add_argument"]("--mode", SESSION_MODES, true)
+    make _ := session["add_argument"]("--notes", "")
+    make _ := session["add_argument"]("--score", int, range(0, 6))
+    make practice := commands["add_parser"]("practice", "record a written composition attempt")
+    make _ := practice["add_argument"]("--mode", ["writing"], "writing")
+    make _ := practice["add_argument"]("--minutes", int, 5)
+    make _ := practice["add_argument"]("--score", int, range(0, 6))
+    make _ := practice["add_argument"]("--notes", "")
+    make _ := commands["add_parser"]("report", "show progress and pending reviews")
+    make export := commands["add_parser"]("export", "export a profile as JSON")
+    make _ := export["add_argument"]("--output", Path)
+    yield parser
+}
+
+craft polyglot_main(argv) {
+    make parser := build_polyglot_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    # py-with: PolyglotStore(args.db)
+    if (args["command"] == "init") {
+        vary profile := store["create_profile"](args["language"], args["native"], args["level"], args["goal"], args["minutes"], args["code"], args["script"], args["tonal_language"], pick((args["romanization_bridge"] == nothing), nothing, (args["romanization_bridge"] == "on")), args["orthography_focus"])
+        emit "Профиль настроен: " ++ text(profile["target_language"]) ++ " (" ++ text(profile["current_level"]) ++ "), цель: " ++ text((profile["goal"] or "не задана"))
+        yield 0
+    }
+    if (args["command"] == "profile") {
+        make profiles := store["list_profiles"]()
+        if (not profiles) {
+            emit "Профилей пока нет. Создайте первый: reaper polyglot init English --native Russian"
+        }
+        each profile in profiles {
+            emit text(profile["target_language"]) ++ " ← " ++ text(profile["native_language"]) ++ " | " ++ text(profile["current_level"]) ++ " | " ++ text(profile["daily_minutes"]) ++ " мин/день | " ++ text(profile["script_family"]) ++ " | " ++ text(pick(profile["tonal_language"], "тональный", "нетональный")) ++ " | транслитерация: " ++ text(pick(profile["romanization_bridge"], "вкл.", "выкл.")) ++ " | " ++ text((profile["goal"] or "цель не задана"))
+            each note in script_learning_notes(profile) {
+                emit "  подсказка: " ++ text(note)
+            }
+        }
+        yield 0
+    }
+    vary profile := store["get_profile"](args["target"])
+    if (args["command"] == "content") {
+        if (args["content_command"] == "add") {
+            make body := _read_content_file(args["file"])
+            make content_id := store["add_content"](profile, (args["title"] or args["file"]["stem"]), body, args["kind"], args["translation"], (args["source"] or str(args["file"])), args["level"])
+            emit "Материал импортирован: id=" ++ text(content_id) ++ ", токенов=" ++ text(len(tokenize(body)))
+        } else {
+            vary items := store["list_content"](profile)
+            if (not items) {
+                emit "Материалов нет. Импортируйте .txt, .md, .srt или .vtt файл."
+            }
+            each item in items {
+                emit "#" ++ text(item["id"]) ++ " [" ++ text(item["kind"]) ++ "] " ++ text(item["title"]) ++ " | " ++ text(item["word_count"]) ++ " токенов | покрытие ~" ++ text(item["coverage"]) ++ " | " ++ text((item["level"] or "уровень не указан"))
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "phrase") {
+        if (args["phrase_command"] == "add") {
+            make card_id := store["add_phrase"](profile, args["phrase"], args["translation"], args["context"], args["source"], args["tag"], args["content_id"], args["personal_example"], args["frequency_rank"])
+            emit "Фраза добавлена: id=" ++ text(card_id) ++ "; первое повторение назначено на сегодня."
+        } else {
+            make cards := store["list_phrases"](profile, args["due"], args["limit"])
+            if (not cards) {
+                emit pick(args["due"], "Нет карточек к повторению.", "Карточек пока нет.")
+            }
+            each card in cards {
+                emit "#" ++ text(card["id"]) ++ " " ++ text(card["phrase"]) ++ " — " ++ text(card["translation"]) ++ " | повторений: " ++ text(card["repetitions"]) ++ " | следующее: " ++ text(card["due_on"]) ++ " | частотный ранг: " ++ text((card["frequency_rank"] or "—"))
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "plan") {
+        if (args["minutes"] != nothing) {
+            if (not ((5 <= args["minutes"]) and (args["minutes"] <= 240))) {
+                # py-stmt: raise PolyglotError('plan minutes must be between 5 and 240')
+            }
+            change profile := dict(profile)
+            # py-assign: profile['daily_minutes'] = args.minutes
+            vary _tmp_assign := args["minutes"]
+        }
+        make tasks := store["session_plan"](profile)
+        emit "План на день: " ++ text(profile["target_language"]) ++ " · " ++ text(profile["daily_minutes"]) ++ " минут"
+        each task in tasks {
+            emit "  " ++ text(task["minutes"]) ++ " мин · " ++ text(task["mode"]) ++ " " ++ text(task["task"])
+        }
+        yield 0
+    }
+    if (args["command"] == "suggest") {
+        vary items := store["recommend_content"](profile, args["limit"])
+        if (not items) {
+            emit "Сначала импортируйте понятный текст, диалог или субтитры."
+        }
+        each item in items {
+            make label := pick(item["in_comprehensible_band"], "подходит 70–90%", "вне целевого диапазона")
+            emit "#" ++ text(item["id"]) ++ " " ++ text(item["title"]) ++ " — ~" ++ text(item["coverage"]) ++ " (" ++ text(label) ++ "); " ++ text(item["coverage_note"])
+        }
+        yield 0
+    }
+    if (args["command"] == "review") {
+        if (args["limit"] < 1) {
+            # py-stmt: raise PolyglotError('review limit must be positive')
+        }
+        if ((args["rating"] != nothing) and (not ((0 <= args["rating"]) and (args["rating"] <= 5)))) {
+            # py-stmt: raise PolyglotError('review rating must be from 0 to 5')
+        }
+        make count := run_review(store, profile, args["limit"], args["rating"])
+        emit "Повторено карточек: " ++ text(count)
+        yield 0
+    }
+    if (args["command"] == "session") {
+        vary session_id := store["log_session"](profile, args["minutes"], args["mode"], args["notes"], args["score"])
+        emit "Сессия сохранена: #" ++ text(session_id) ++ " · " ++ text(args["minutes"]) ++ " мин · " ++ text(args["mode"])
+        yield 0
+    }
+    if (args["command"] == "practice") {
+        make notes := (args["notes"] or input("Коротко зафиксируйте, что вы сказали/написали на " ++ text(profile["target_language"]) ++ ": ")["strip"]())
+        vary session_id := store["log_session"](profile, args["minutes"], args["mode"], notes, args["score"])
+        emit "Практика сохранена: #" ++ text(session_id) ++ " · " ++ text(args["minutes"]) ++ " мин · " ++ text(args["mode"])
+        yield 0
+    }
+    if (args["command"] == "report") {
+        make data := store["report"](profile)
+        emit "Язык: " ++ text(profile["target_language"]) ++ " (" ++ text(profile["current_level"]) ++ ")"
+        emit "Материалы: " ++ text(data["content_items"])
+        emit "Карточки: " ++ text(data["phrase_cards"]) ++ " · повторялись: " ++ text(data["reviewed_cards"]) ++ " · закреплены (2+ повторения): " ++ text(data["consolidated_cards"])
+        emit "Ожидают повторения: " ++ text(data["due_cards"]) ++ " · известных токенов: " ++ text(data["known_terms"])
+        emit "Этап: " ++ text(data["learning_phase"]) ++ " · всего практики: " ++ text(data["total_study_hours"]) ++ " ч"
+        each note in data["script_guidance"] {
+            emit "Подсказка: " ++ text(note)
+        }
+        emit "За 7 дней: " ++ text(data["last_7_days_sessions"]) ++ " сессий · " ++ text(data["last_7_days_minutes"]) ++ " минут практики"
+        yield 0
+    }
+    if (args["command"] == "export") {
+        make payload := json["dumps"](store["export_profile"](profile), false, 2)
+        if args["output"] {
+            make _ := args["output"]["parent"]["mkdir"](true, true)
+            make _ := args["output"]["write_text"]((payload + "\n"), "utf-8")
+            emit "Экспортировано: " ++ text(args["output"])
+        } else {
+            emit payload
+        }
+        yield 0
+    }
+    # py-except (PolyglotError, OSError, sqlite3.Error)
+    emit "reaper polyglot: " ++ text(error)
+    yield 1
+}

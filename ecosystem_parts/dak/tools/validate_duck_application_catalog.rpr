@@ -1,0 +1,171 @@
+# Converted from Python: tools/validate_duck_application_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate the canonical Duck 51-app registry and every maintained catalogue view.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator, FormatChecker
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CORE_ALIASES := {"settings": "dak.settings", "files": "dak.files", "calendar": "dak.calendar", "clock": "dak.clock", "notes": "dak.notes", "tasks": "dak.tasks", "calculator": "dak.calculator", "browser": "dak.browser", "news": "dak.news", "mail": "dak.mail", "contacts": "dak.contacts", "gallery": "dak.gallery", "media": "dak.media", "editor": "dak.editor", "system-tools": "dak.system-tools", "software-center": "dak.software-center", "ka-bon": "kabon"}
+craft read_json(relative) {
+    # py-try
+    yield json["loads"]((ROOT / relative)["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read {relative}: {error}') from error
+}
+
+craft canonical_id(value) {
+    change value := value["strip"]()
+    if value["startswith"]("dak.") {
+        make suffix := value[slice_range(4, nothing)]
+        yield CORE_ALIASES["get"](suffix, pick((not (suffix in CORE_ALIASES)), suffix, CORE_ALIASES[suffix]))
+    }
+    yield CORE_ALIASES["get"](value, value)
+}
+
+craft source_ids(relative, pattern) {
+    make content := (ROOT / relative)["read_text"]("utf-8")
+    make found := re["findall"](pattern, content, re["MULTILINE"])
+    yield "{canonical_id(item) if normalize else item for item in found}"
+}
+
+craft require_equal(label, actual, expected) {
+    make missing := sorted((expected - actual))
+    make extra := sorted((actual - expected))
+    if (missing or extra) {
+        # py-stmt: raise ValueError(f'{label} differs from canonical inventory; missing={missing}, extra={extra}')
+    }
+}
+
+craft validate() {
+    make catalog := read_json("catalogs/duck-applications.v1.json")
+    make schema := read_json("schemas/duck-application-catalog.v1.schema.json")
+    make _ := Draft202012Validator["check_schema"](schema)
+    make _ := Draft202012Validator(schema, FormatChecker())["validate"](catalog)
+    make applications := catalog["applications"]
+    make ids := "[item['id'] for item in applications]"
+    if ((len(ids) != 51) or (len(set(ids)) != 51)) {
+        # py-stmt: raise ValueError(f'expected 51 unique application IDs, received {len(ids)}')
+    }
+    make id_set := set(ids)
+    make alias_names := "[item['alias'] for item in catalog['aliases']]"
+    if (len(alias_names) != len(set(alias_names))) {
+        # py-stmt: raise ValueError('legacy alias IDs are not unique')
+    }
+    each alias in catalog["aliases"] {
+        if ((not (alias["target"] in id_set)) or (alias["alias"] in id_set)) {
+            # py-stmt: raise ValueError(f'invalid legacy alias: {alias}')
+        }
+    }
+    make runtime_content := (ROOT / "applications/runtime.rpr")["read_text"]("utf-8")
+    make runtime_ids := "{canonical_id(value) for value in re.findall('^\\\\s*\\\\[\"([^\"]+)\",', runtime_content, re.MULTILINE)}"
+    make _ := require_equal("applications/runtime.rpr", runtime_ids, id_set)
+    make mora := read_json("mora/apps.json")
+    make mora_ids := "{canonical_id(item['id']) for item in mora['built_in_apps']}"
+    make _ := require_equal("Mora launcher catalogue", mora_ids, set(catalog["views"]["mora"]["ids"]))
+    if (len(mora_ids) != len(mora["built_in_apps"])) {
+        # py-stmt: raise ValueError('Mora launcher catalogue contains duplicate canonical identities')
+    }
+    each item in mora["built_in_apps"] {
+        make surface := item["get"]("execution_surface")
+        if (not (surface in ["mora-panel", "ecosystem-panel", "launcher-only", "native-workbench"])) {
+            # py-stmt: raise ValueError(f"{item['id']}: missing or unsupported execution_surface")
+        }
+        if ((surface == "mora-panel") and (not item["get"]("panel", "")["startswith"]("mora/app.js#"))) {
+            # py-stmt: raise ValueError(f"{item['id']}: Mora panel entry must reference mora/app.js")
+        }
+        if ((surface == "native-workbench") and ((item["id"] != "mora-office") or (item["get"]("panel") != "native:office-suite"))) {
+            # py-stmt: raise ValueError(f"{item['id']}: native-workbench must resolve through an explicit native service")
+        }
+    }
+    make yaml_content := (ROOT / "catalogs/dak-base-applications.v1.yaml")["read_text"]("utf-8")
+    make yaml_ids := "{canonical_id(value.removeprefix('dak.')) for value in re.findall('^\\\\s+- id:\\\\s*([^\\\\s#]+)', yaml_content, re.MULTILINE)}"
+    make _ := require_equal("DAK base-suite YAML", yaml_ids, set(catalog["views"]["dak_base"]["ids"]))
+    if (len(re["findall"]("^\\s+- id:\\s*([^\\s#]+)", yaml_content, re["MULTILINE"])) != len(yaml_ids)) {
+        # py-stmt: raise ValueError('DAK base-suite YAML contains duplicate canonical IDs')
+    }
+    make preinstalled := read_json("catalogs/preinstalled-applications.v1.json")
+    make pre_ids_raw := "[item['id'] for item in preinstalled['applications']]"
+    make pre_ids := "{canonical_id(value) for value in pre_ids_raw}"
+    if ((len(pre_ids_raw) != 22) or (len(pre_ids) != 22)) {
+        # py-stmt: raise ValueError('preinstalled catalogue must contain exactly 22 unique product IDs')
+    }
+    make _ := require_equal("preinstalled catalogue", pre_ids, set(catalog["views"]["preinstalled"]["ids"]))
+    make _ := Draft202012Validator["check_schema"](read_json("schemas/preinstalled-applications.v1.schema.json"))
+    make pre_schema := read_json("schemas/preinstalled-applications.v1.schema.json")
+    make _ := Draft202012Validator(pre_schema, FormatChecker())["validate"](preinstalled)
+    make system_catalog := read_json("catalogs/system-applications.v1.json")
+    make utility_aliases := catalog["system_utility_aliases"]
+    make system_ids := "{item['id'] for item in system_catalog['applications']}"
+    make alias_ids := "{item['alias'] for item in utility_aliases}"
+    make alias_targets := "{item['target'] for item in utility_aliases}"
+    if ((len(system_ids) != 15) or (len(alias_ids) != 15)) {
+        # py-stmt: raise ValueError('legacy system utility view must contain exactly 15 aliases')
+    }
+    make _ := require_equal("system utility aliases", system_ids, alias_ids)
+    make _ := require_equal("system utility targets", alias_targets, set(catalog["views"]["system_utility_targets"]))
+    if (not alias_targets["issubset"](id_set)) {
+        # py-stmt: raise ValueError('a system utility alias points outside the canonical registry')
+    }
+    if (len(catalog["workflows"]) != 10) {
+        # py-stmt: raise ValueError('expected ten versioned cross-app workflows')
+    }
+    make workflow_ids := set()
+    each workflow in catalog["workflows"] {
+        if (workflow["id"] in workflow_ids) {
+            # py-stmt: raise ValueError(f"duplicate workflow ID: {workflow['id']}")
+        }
+        make _ := workflow_ids["add"](workflow["id"])
+        if ((not (workflow["source"] in id_set)) or (not (workflow["target"] in id_set))) {
+            # py-stmt: raise ValueError(f"workflow has an unknown endpoint: {workflow['id']}")
+        }
+        if (workflow["user_consent_required"] != true) {
+            # py-stmt: raise ValueError(f"workflow does not require user consent: {workflow['id']}")
+        }
+        if (not ((1 <= workflow["max_payload_bytes"]) and (workflow["max_payload_bytes"] <= 65536))) {
+            # py-stmt: raise ValueError(f"workflow payload bound is invalid: {workflow['id']}")
+        }
+    }
+    make domain_source := (ROOT / "applications/domain_contracts.rpr")["read_text"]("utf-8")
+    make missing_routes := sorted("(app_id for app_id in id_set if f'when app == \"{app_id}\"' not in domain_source)")
+    if missing_routes {
+        # py-stmt: raise ValueError(f'Reaper payload router misses applications: {missing_routes}')
+    }
+    each app in applications {
+        if (not app["evidence"]) {
+            # py-stmt: raise ValueError(f"{app['id']}: at least one evidence source is required")
+        }
+        each relative in app["evidence"] {
+            make path := (ROOT / relative)["resolve"]()
+            if ((not (ROOT in path["parents"])) or (not path["is_file"]())) {
+                # py-stmt: raise ValueError(f"{app['id']}: evidence file does not exist or escapes repository: {relative}")
+            }
+        }
+        if (app["network_policy"]["no_ambient_network"] != true) {
+            # py-stmt: raise ValueError(f"{app['id']}: ambient network access must remain disabled")
+        }
+        if (not app["release_blockers"]) {
+            # py-stmt: raise ValueError(f"{app['id']}: release blockers must be explicit until verified")
+        }
+    }
+    yield {"canonical_applications": len(ids), "mora_entries": len(mora_ids), "base_suite_entries": len(yaml_ids), "preinstalled_products": len(pre_ids), "legacy_system_utility_aliases": len(alias_ids), "cross_app_workflows": len(workflow_ids), "application_payload_routes": len(id_set), "release_state_counts": "{state: sum((1 for app in applications if app['release_state'] == state)) for state in sorted({app['release_state'] for app in applications})}"}
+}
+
+craft main() {
+    # py-try
+    make report := validate()
+    # py-except Exception
+    emit "Duck application catalogue: FAIL: " ++ text(error)
+    yield 1
+    emit json["dumps"](report, false, 2)
+    emit "DUCK_APPLICATION_CATALOG_V1:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

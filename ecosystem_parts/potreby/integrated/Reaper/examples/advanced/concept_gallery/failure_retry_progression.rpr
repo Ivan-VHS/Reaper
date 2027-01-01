@@ -1,0 +1,11 @@
+# Purpose: Failure Flow concept gallery — failure retry progression.
+# Run: python -m reaper examples/advanced/concept_gallery/failure_retry_progression.rpr
+# Expected marker: REAPER_CONCEPT_FAILURE_RETRY_PROGRESSION:PASS
+
+import "../../../stdlib/failure_flow.rpr" as failure
+make first := failure["failure_make"]("TEMPORARY", "try again", "worker", true, 1)
+make second := failure["failure_advance"](first[1], 4)
+make third := failure["failure_advance"](second[1], 4)
+assert(second[0] == "ok" and second[1][5] == 2, "first retry must advance to attempt two")
+assert(third[0] == "ok" and third[1][5] == 3, "second retry must advance to attempt three")
+emit "REAPER_CONCEPT_FAILURE_RETRY_PROGRESSION:PASS"

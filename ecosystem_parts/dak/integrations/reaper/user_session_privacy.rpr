@@ -1,0 +1,36 @@
+# Duck OS session privacy and diagnostic policy v1.
+# Caller-provided event summaries only; no keyboard, screen, microphone or process surveillance.
+
+export craft session_analytics_permitted(consent_granted, purpose_declared, local_only, aggregate_only, anonymous_only, opted_out, keyboard_capture, screen_capture, content_capture, retention_days, maximum_retention_days) {
+    yield consent_granted == true and purpose_declared == true and
+        local_only == true and aggregate_only == true and anonymous_only == true and
+        opted_out == false and keyboard_capture == false and
+        screen_capture == false and content_capture == false and
+        retention_days > 0 and maximum_retention_days > 0 and
+        retention_days <= maximum_retention_days
+}
+
+export craft support_bundle_export_permitted(user_requested, purpose_declared, sanitized, tokens_included, secrets_included, memory_dump_included, report_bytes, maximum_bytes) {
+    yield user_requested == true and purpose_declared == true and
+        sanitized == true and tokens_included == false and
+        secrets_included == false and memory_dump_included == false and
+        report_bytes > 0 and maximum_bytes > 0 and report_bytes <= maximum_bytes
+}
+
+export craft local_log_record_permitted(redacted, contains_secret, contains_auth_token, record_bytes, maximum_record_bytes) {
+    yield redacted == true and contains_secret == false and
+        contains_auth_token == false and record_bytes > 0 and
+        maximum_record_bytes > 0 and record_bytes <= maximum_record_bytes
+}
+
+export craft retention_permitted(data_age_days, retention_days, deletion_requested) {
+    yield data_age_days >= 0 and retention_days > 0 and
+        deletion_requested == false and data_age_days <= retention_days
+}
+
+export craft rollback_ready(update_verified, previous_version_available, backup_verified, recovery_path_documented) {
+    yield update_verified == true and previous_version_available == true and
+        backup_verified == true and recovery_path_documented == true
+}
+
+emit "DUCK_SESSION_PRIVACY_V1:READY"

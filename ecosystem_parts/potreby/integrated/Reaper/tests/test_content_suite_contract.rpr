@@ -1,0 +1,53 @@
+# Converted from Python: integrated/Reaper/tests/test_content_suite_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONFORMANCE := (((ROOT / "domains") / "content_suite") / "conformance.rpr")
+make SCHEMA := ((ROOT / "schemas") / "reaper.content-suite.v1.schema.json")
+make PASS_MARKER := "CONTENT_SUITE_CONTRACT:PASS"
+make EXPECTED_APP_IDS := ["publish", "visual", "audio", "motion", "foundry"]
+# class ContentSuiteContractTests(unittest.TestCase)
+craft ContentSuiteContractTests__run_reaper(self) {
+    yield subprocess["run"]([sys["executable"], "-m", "reaper", arguments, str(CONFORMANCE)], ROOT, false, true, true, "utf-8", 30)
+}
+
+craft ContentSuiteContractTests__test_contract_parses_and_typechecks(self) {
+    make result := self["run_reaper"]("--check")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+}
+
+craft ContentSuiteContractTests__test_catalog_passes_treewalk_runtime(self) {
+    make result := self["run_reaper"]()
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft ContentSuiteContractTests__test_catalog_passes_bytecode_vm(self) {
+    make result := self["run_reaper"]("--engine", "vm")
+    make _ := self["assertEqual"](result["returncode"], 0, (result["stdout"] + result["stderr"]))
+    make _ := self["assertIn"](PASS_MARKER, result["stdout"]["splitlines"]())
+}
+
+craft ContentSuiteContractTests__test_wire_schema_is_versioned_and_matches_catalog_ids(self) {
+    make schema := json["loads"](SCHEMA["read_text"]("utf-8"))
+    make _ := self["assertEqual"](schema["properties"]["schema"]["const"], "reaper.content-suite/v1")
+    make _ := self["assertEqual"](schema["properties"]["version"]["const"], 1)
+    make applications := schema["properties"]["applications"]
+    make _ := self["assertEqual"](applications["minItems"], len(EXPECTED_APP_IDS))
+    make _ := self["assertEqual"](applications["maxItems"], len(EXPECTED_APP_IDS))
+    make record := schema["$defs"]["application"]
+    make _ := self["assertEqual"](record["minItems"], 7)
+    make _ := self["assertEqual"](record["maxItems"], 7)
+    make _ := self["assertEqual"](record["prefixItems"][0]["enum"], EXPECTED_APP_IDS)
+    make _ := self["assertEqual"](record["items"], false)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

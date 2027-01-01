@@ -1,0 +1,122 @@
+# Converted from Python: integrated/Reaper/reaper/language_profile.py
+# Target language: Reaper (.rpr)
+
+# Evidence-backed capability catalogue for the Reaper language.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make PROFILE_PATH := Path(__file__)["with_name"]("evolution_profile.v1.json")
+make PROFILE_SCHEMA := "reaper.evolution-profile.v1"
+make VALID_STATUSES := ["implemented", "partial", "specified", "planned", "research", "host_concern", "not_a_language_feature"]
+# class LanguageProfileError(ValueError)
+# Raised when the versioned capability profile is malformed.
+craft _validate_profile(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != PROFILE_SCHEMA)) {
+        # py-stmt: raise LanguageProfileError('unsupported Reaper evolution profile schema')
+    }
+    if ((data["get"]("version") != 1) or (data["get"]("language") != "Reaper")) {
+        # py-stmt: raise LanguageProfileError('unsupported Reaper evolution profile version or language')
+    }
+    make dimensions := data["get"]("dimensions")
+    if ((not isinstance(dimensions, list)) or (not dimensions)) {
+        # py-stmt: raise LanguageProfileError('profile must contain at least one dimension')
+    }
+    make dimension_ids := set()
+    make capability_ids := set()
+    each dimension in dimensions {
+        if (not isinstance(dimension, dict)) {
+            # py-stmt: raise LanguageProfileError('each dimension must be an object')
+        }
+        make dimension_id := dimension["get"]("id")
+        if ((not isinstance(dimension_id, str)) or (not dimension_id) or (dimension_id in dimension_ids)) {
+            # py-stmt: raise LanguageProfileError('dimension IDs must be unique non-empty strings')
+        }
+        make _ := dimension_ids["add"](dimension_id)
+        if ((not isinstance(dimension["get"]("name"), str)) or (not isinstance(dimension["get"]("summary"), str))) {
+            # py-stmt: raise LanguageProfileError(f'dimension {dimension_id!r} requires a name and summary')
+        }
+        make traits := dimension["get"]("traits")
+        make capabilities := dimension["get"]("capabilities")
+        if ((not isinstance(traits, list)) or (not all("(isinstance(item, str) for item in traits)"))) {
+            # py-stmt: raise LanguageProfileError(f'dimension {dimension_id!r} has invalid traits')
+        }
+        if ((not isinstance(capabilities, list)) or (not capabilities)) {
+            # py-stmt: raise LanguageProfileError(f'dimension {dimension_id!r} must contain capabilities')
+        }
+        each capability in capabilities {
+            if (not isinstance(capability, dict)) {
+                # py-stmt: raise LanguageProfileError(f'dimension {dimension_id!r} contains a non-object capability')
+            }
+            make capability_id := capability["get"]("id")
+            if ((not isinstance(capability_id, str)) or (not capability_id) or (capability_id in capability_ids)) {
+                # py-stmt: raise LanguageProfileError('capability IDs must be unique non-empty strings')
+            }
+            make _ := capability_ids["add"](capability_id)
+            if (not (capability["get"]("status") in VALID_STATUSES)) {
+                # py-stmt: raise LanguageProfileError(f'capability {capability_id!r} has an unknown maturity status')
+            }
+            each field in ["name", "mechanism", "scope"] {
+                if ((not isinstance(capability["get"](field), str)) or (not capability[field]["strip"]())) {
+                    # py-stmt: raise LanguageProfileError(f'capability {capability_id!r} requires {field}')
+                }
+            }
+            make evidence := capability["get"]("evidence")
+            if ((not isinstance(evidence, list)) or (not evidence) or (not all("(isinstance(item, str) and item.strip() for item in evidence)"))) {
+                # py-stmt: raise LanguageProfileError(f'capability {capability_id!r} requires evidence or a design reference')
+            }
+        }
+    }
+    yield data
+}
+
+craft load_profile(path) {
+    # Load and validate the installed profile without importing optional packages.
+    make source := pick((path != nothing), Path(path), PROFILE_PATH)
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except OSError
+    # py-stmt: raise LanguageProfileError(f'cannot read Reaper evolution profile: {error}') from error
+    # py-except (UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise LanguageProfileError(f'cannot parse Reaper evolution profile: {error}') from error
+    yield _validate_profile(data)
+}
+
+craft profile_summary(profile) {
+    # Return compact, stable counts for dashboards and CLI consumers.
+    make data := pick((profile != nothing), _validate_profile(profile), load_profile())
+    make counts := "{status: 0 for status in sorted(VALID_STATUSES)}"
+    vary total := 0
+    each dimension in data["dimensions"] {
+        each capability in dimension["capabilities"] {
+            # py-aug: counts[capability['status']] += 1
+            change total := (total + 1)
+        }
+    }
+    yield {"schema": data["schema"], "language": data["language"], "edition": data["edition"], "dimensions": len(data["dimensions"]), "capabilities": total, "maturity_counts": "{key: value for key, value in counts.items() if value}"}
+}
+
+craft search_capabilities(query, profile) {
+    # Search capability IDs, names, descriptions and trait labels case-insensitively.
+    if ((not isinstance(query, str)) or (not query["strip"]())) {
+        # py-stmt: raise ValueError('capability query must be a non-empty string')
+    }
+    make needle := query["casefold"]()["strip"]()
+    make data := pick((profile != nothing), _validate_profile(profile), load_profile())
+    make matches := []
+    each dimension in data["dimensions"] {
+        each capability in dimension["capabilities"] {
+            make searchable := " "["join"]([capability["id"], capability["name"], capability["mechanism"], capability["scope"], dimension["id"], dimension["name"], dimension["traits"]])["casefold"]()
+            if (needle in searchable) {
+                make _ := matches["append"]({"dimension_id": dimension["id"], "dimension": dimension["name"]})
+            }
+        }
+    }
+    yield matches
+}
+
+craft capability_catalog() {
+    # Return the complete user-visible capability catalogue and its summary.
+    make data := load_profile()
+    yield {"summary": profile_summary(data), "profile": data}
+}

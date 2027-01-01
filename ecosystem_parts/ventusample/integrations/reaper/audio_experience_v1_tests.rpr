@@ -1,0 +1,15 @@
+import "audio_experience_v1.rpr" as ux
+assert(size(ux["command_catalog"]()) == 9, "audio palette")
+assert(ux["command_decision"]("preset.search", "ventu.preset.local.manage", "audio_session", false) == "dispatch-native-offline-audio-service", "local preset")
+assert(ux["command_decision"]("batch.enqueue", "ventu.generator.batch.offline", "audio_session", false) == "deny-confirmation", "batch confirmation")
+assert(ux["command_decision"]("render.enqueue", "ventu.render.offline", "kernel", true) == "deny-scope", "no kernel scope")
+assert(ux["batch_profile_valid"]([16, 8, 120000, true, false]), "bounded batch profile")
+assert(not ux["batch_profile_valid"]([128, 8, 120000, true, false]), "batch ceiling")
+assert(ux["queue_transition_valid"]("previewed", "queued"), "preview to queue")
+assert(not ux["queue_transition_valid"]("completed", "rendering"), "no silent rerender")
+assert(ux["audio_callback_operation_decision"]("filesystem.write", "audio_callback") == "deny-realtime-unsafe-operation", "no callback IO")
+assert(ux["audio_callback_operation_decision"]("render.generate", "offline_worker") == "dispatch-native-offline-worker", "offline render")
+assert(ux["undo_decision"]("arrangement", true, true, true) == "allow-local-undo", "arrangement undo")
+assert(ux["undo_decision"]("audio-device", true, true, true) == "deny-non-reversible-or-hardware-change", "no device undo")
+assert(ux["agent_capability_decision"]("publish-release", "release.publish", "repository", true) == "deny-owner-only", "release owner only")
+emit "VENTUSAMPLE_AUDIO_EXPERIENCE_V1:PASS"

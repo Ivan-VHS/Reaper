@@ -1,0 +1,31 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_ui_theme.py
+# Target language: Reaper (.rpr)
+
+# py-import: from reaper.ui_theme import PALETTES, palette_contrast_issues, palette_for
+craft test_light_and_dark_palettes_are_distinct_and_complete() {
+    make light := palette_for("light")
+    make dark := palette_for("dark")
+    # py-stmt: assert light['page'] != dark['page']
+    # py-stmt: assert light['accent'] and dark['accent']
+    # py-stmt: assert light['editor_text'] and dark['editor_text']
+}
+
+craft test_system_mode_can_be_resolved_deterministically() {
+    # py-stmt: assert palette_for('system', system_dark=True)['mode'] == 'dark'
+    # py-stmt: assert palette_for('system', system_dark=False)['mode'] == 'light'
+}
+
+craft test_unknown_theme_is_rejected() {
+    # py-try
+    make _ := palette_for("neon")
+    # py-except ValueError
+    # py-stmt: assert 'system' in str(error)
+}
+
+craft test_every_palette_meets_ui_ux_40026_text_contrast() {
+    make required_status_tokens := ["success", "warning", "error", "info"]
+    each _item in PALETTES["items"]() {
+        # py-stmt: assert required_status_tokens.issubset(palette), name
+        # py-stmt: assert palette_contrast_issues(palette) == [], name
+    }
+}

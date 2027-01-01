@@ -1,0 +1,21 @@
+# Rig: [rig_id, bones]. Bone: [bone_id, parent_id, rest_x, rest_y].
+export craft bone_valid(bone) {
+    when kind(bone) != "list" or size(bone) != 4 { yield false }
+    when kind(bone[0]) != "text" or size(trim(bone[0])) == 0 { yield false }
+    when kind(bone[1]) != "text" { yield false }
+    when kind(bone[2]) != "number" or kind(bone[3]) != "number" { yield false }
+    yield true
+}
+
+export craft rig_valid(rig) {
+    when kind(rig) != "list" or size(rig) != 2 { yield false }
+    when kind(rig[0]) != "text" or kind(rig[1]) != "list" { yield false }
+    each bone in rig[1] {
+        when not bone_valid(bone) { yield false }
+    }
+    yield true
+}
+
+export craft skinning_capability() {
+    yield ["backend-required", "Pose solver, inverse kinematics and deformable skinning host."]
+}

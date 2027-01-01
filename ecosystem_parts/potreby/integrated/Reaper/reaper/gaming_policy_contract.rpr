@@ -1,0 +1,98 @@
+# Converted from Python: integrated/Reaper/reaper/gaming_policy_contract.py
+# Target language: Reaper (.rpr)
+
+# Declarative CPU-workload hints for DAK gaming sessions.
+#
+# The adapter describes relative task roles. It never creates threads, changes
+# OS priorities, pins CPUs, changes timers or calls a host scheduler.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from typing import Any
+make SCHEMA := "reaper.gaming-task-plan.v1"
+make INPUT_SCHEMA := "dak.gaming-session-profile.v1"
+make SAFE_ID := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+make ROLES := {"main": {"weight": 5, "deadline_class": "frame_cycle", "migratable": false}, "render": {"weight": 5, "deadline_class": "frame_cycle", "migratable": false}, "audio": {"weight": 4, "deadline_class": "audio_period", "migratable": false}, "worker": {"weight": 3, "deadline_class": "throughput", "migratable": true}, "background": {"weight": 1, "deadline_class": "deferred", "migratable": true}}
+make MAX_WORKERS := 64
+# class GamingTaskPlanError(ValueError)
+# Raised when an untrusted gaming profile cannot be represented safely.
+craft _identifier(value, field) {
+    if ((not isinstance(value, str)) or (not SAFE_ID["fullmatch"](value))) {
+        # py-stmt: raise GamingTaskPlanError(f'{field} must be a safe identifier')
+    }
+    yield value
+}
+
+craft _worker_count(value) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= MAX_WORKERS)))) {
+        # py-stmt: raise GamingTaskPlanError(f'worker_count must be between 1 and {MAX_WORKERS}')
+    }
+    yield value
+}
+
+craft build_gaming_task_plan(profile) {
+    # Validate a DAK session profile and return advisory thread-role hints.
+    if ((not isinstance(profile, dict)) or (profile["get"]("schema") != INPUT_SCHEMA)) {
+        # py-stmt: raise GamingTaskPlanError(f'expected a {INPUT_SCHEMA} object')
+    }
+    make game_id := _identifier(profile["get"]("game_id"), "game_id")
+    make engine := _identifier(profile["get"]("engine", "unknown"), "engine")
+    make worker_count := _worker_count(profile["get"]("worker_count", 4))
+    make multithreaded := profile["get"]("multithreaded", true)
+    make audio_enabled := profile["get"]("audio_enabled", true)
+    if ((not isinstance(multithreaded, bool)) or (not isinstance(audio_enabled, bool))) {
+        # py-stmt: raise GamingTaskPlanError('multithreaded and audio_enabled must be booleans')
+    }
+    make tasks := []
+    each _item in ROLES["items"]() {
+        if ((role == "audio") and (not audio_enabled)) {
+            continue
+        }
+        if ((role == "worker") and (not multithreaded)) {
+            continue
+        }
+        make count := pick((role == "worker"), worker_count, 1)
+        make _ := tasks["append"]({"role": role, "count": count, "relative_weight": settings["weight"], "deadline_class": settings["deadline_class"], "migratable": settings["migratable"]})
+    }
+    yield {"schema": SCHEMA, "game_id": game_id, "engine": engine, "tasks": tasks, "scheduler_hints": {"protect_frame_cycle": true, "protect_audio_period": audio_enabled, "reduce_unnecessary_migration": true, "respect_cpu_topology_when_reported": true, "never_assign_affinity_without_host_policy": true}, "source_rules": ["GPR-13", "GPR-14", "GPR-15", "GPR-16", "GPR-21", "GPR-22", "GPR-23", "GPR-24"], "host_application": {"process_created": false, "os_priority_changed": false, "cpu_affinity_assigned": false, "timer_resolution_changed": false, "requires_trusted_host_executor": true}, "execution_performed": false}
+}
+
+craft validate_gaming_task_plan(plan) {
+    # Check the generated plan's bounded, declarative execution invariants.
+    if ((not isinstance(plan, dict)) or (plan["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise GamingTaskPlanError(f'expected a {SCHEMA} object')
+    }
+    make tasks := plan["get"]("tasks")
+    if ((not isinstance(tasks, list)) or (not tasks) or (len(tasks) > len(ROLES))) {
+        # py-stmt: raise GamingTaskPlanError('tasks must contain between 1 and 5 role entries')
+    }
+    make seen := set()
+    each task in tasks {
+        if ((not isinstance(task, dict)) or (not (task["get"]("role") in ROLES))) {
+            # py-stmt: raise GamingTaskPlanError('task contains an unknown role')
+        }
+        if (task["role"] in seen) {
+            # py-stmt: raise GamingTaskPlanError('task roles must be unique')
+        }
+        make _ := seen["add"](task["role"])
+        make expected := ROLES[task["role"]]
+        if (task["get"]("relative_weight") != expected["weight"]) {
+            # py-stmt: raise GamingTaskPlanError('task weight differs from the bounded role policy')
+        }
+        if (task["get"]("deadline_class") != expected["deadline_class"]) {
+            # py-stmt: raise GamingTaskPlanError('task deadline class differs from the role policy')
+        }
+        if (task["get"]("migratable") != expected["migratable"]) {
+            # py-stmt: raise GamingTaskPlanError('task migration hint differs from the role policy')
+        }
+        make count := task["get"]("count")
+        if (isinstance(count, bool) or (not isinstance(count, int)) or (not ((1 <= count) and (count <= MAX_WORKERS)))) {
+            # py-stmt: raise GamingTaskPlanError('task count is outside the configured bound')
+        }
+    }
+    make host := plan["get"]("host_application")
+    make required := {"process_created": false, "os_priority_changed": false, "cpu_affinity_assigned": false, "timer_resolution_changed": false, "requires_trusted_host_executor": true}
+    if ((host != required) or (plan["get"]("execution_performed") != false)) {
+        # py-stmt: raise GamingTaskPlanError('host application must remain declarative and non-executing')
+    }
+    yield true
+}

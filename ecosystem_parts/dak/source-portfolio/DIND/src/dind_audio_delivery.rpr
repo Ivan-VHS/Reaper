@@ -1,0 +1,34 @@
+# Reaper-owned delivery profile for the short-anime picture and audio masters.
+# VentuSample remains the sole audio synthesis and DSP owner.
+# This module describes export requirements; FFmpeg performs the actual encoding.
+
+export craft short_anime_audio_delivery_profile() {
+    yield {
+        "schema": "dind.audio-delivery.v1",
+        "project_id": "dind_short_anime_001",
+        "audio_owner": "VentuSample",
+        "source_wav": "audio/short_anime_premix.wav",
+        "picture_master": {
+            "path": "deliveries/short_anime.mp4",
+            "container": "mp4",
+            "video_codec": "h264",
+            "audio_codec": "aac",
+            "audio_source": "audio/short_anime_premix.wav"
+        },
+        "audio_master": {
+            "path": "deliveries/short_anime.mp3",
+            "container": "mp3",
+            "codec": "libmp3lame",
+            "bitrate_mode": "cbr",
+            "bitrate_bps": 320000,
+            "sample_rate_hz": 48000,
+            "channels": 2,
+            "id3v2_version": 3,
+            "write_xing_header": true,
+            "source_policy": "mastered_wav_only"
+        },
+        "encoding_host": "FFmpeg",
+        "audio_synthesis_in_dind": false,
+        "deliverables": ["mp4", "mp3"]
+    }
+}

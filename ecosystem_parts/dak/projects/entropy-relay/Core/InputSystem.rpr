@@ -1,0 +1,184 @@
+# Converted from C#: projects/entropy-relay/Core/InputSystem.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Collections.Concurrent;
+# cs: using System.Diagnostics;
+# cs: using System.Runtime.InteropServices;
+
+# cs: namespace EntropyRelay.Core;
+
+# cs: public sealed class InputSystem : IDisposable
+# cs: {
+    # cs: private readonly ConcurrentQueue<InputEvent> _events = new();
+    # cs: private readonly object _gate = new();
+    # cs: private bool _pressed;
+    # cs: private long _pressedAt;
+
+    # cs: public event Action<long>? OnPress;
+    # cs: public event Action<Impulse>? OnRelease;
+
+    # cs: public bool IsPressed
+    # cs: {
+        # cs: get { lock (_gate) return _pressed; }
+    }
+
+    # cs: public double HoldDurationSeconds
+    # cs: {
+        # cs: get
+        # cs: {
+            # cs: lock (_gate)
+            # cs: {
+                yield _pressed ? Stopwatch.GetElapsedTime(_pressedAt).TotalSeconds : 0.0
+            }
+        }
+    }
+
+    craft Press() {
+    # cs: {
+        # cs: lock (_gate)
+        # cs: {
+            # cs: if (_pressed) return;
+            # cs: _pressed = true;
+            # cs: _pressedAt = Stopwatch.GetTimestamp();
+            # cs: _events.Enqueue(InputEvent.Press(_pressedAt));
+        }
+    }
+
+    craft Release() {
+    # cs: {
+        # cs: lock (_gate)
+        # cs: {
+            # cs: if (!_pressed) return;
+            vary releasedAt := Stopwatch.GetTimestamp()
+            vary duration := Math.Max(0.0, Stopwatch.GetElapsedTime(_pressedAt, releasedAt).TotalSeconds)
+            # cs: _pressed = false;
+            vary envelope := Math.Clamp(1.0 - Math.Abs(duration - 0.16) / 0.72, 0.0, 1.0)
+            # cs: _events.Enqueue(InputEvent.Release(new Impulse(duration, envelope, releasedAt)));
+        }
+    }
+
+    craft Tap() {
+    # cs: {
+        # cs: Press();
+        # cs: Release();
+    }
+
+    craft DrainEvents() {
+    # cs: {
+        # cs: while (_events.TryDequeue(out var inputEvent))
+        # cs: {
+            # cs: if (inputEvent.IsPress)
+            # cs: {
+                # cs: OnPress?.Invoke(inputEvent.Timestamp);
+            }
+            # cs: else if (inputEvent.Impulse is { } impulse)
+            # cs: {
+                # cs: OnRelease?.Invoke(impulse);
+            }
+        }
+    }
+
+    craft Dispose() {
+
+    # cs: private readonly record struct InputEvent(bool IsPress, long Timestamp, Impulse? Impulse)
+    # cs: {
+        craft Press(timestamp) {
+        craft Release(impulse) {
+    }
+}
+
+# cs: public sealed class ConsoleInputHost : IDisposable
+# cs: {
+    # cs: private const int StandardInputHandle = -10;
+    # cs: private const ushort KeyEventType = 0x0001;
+    # cs: private const ushort EscapeKey = 0x1B;
+    # cs: private const ushort SpaceKey = 0x20;
+
+    # cs: private readonly InputSystem _input;
+    # cs: private readonly CancellationTokenSource _cancellation = new();
+
+    # cs: public ConsoleInputHost(InputSystem input) => _input = input;
+
+    # cs: public bool SupportsKeyRelease => OperatingSystem.IsWindows();
+    # cs: public event Action? OnExit;
+
+    craft Start() {
+    # cs: {
+        vary reader := new Thread(SupportsKeyRelease ? ReadWindowsInput : ReadPortableInput)
+        # cs: {
+            # cs: IsBackground = true,
+            # cs: Name = "EntropyRelay.Input"
+        }
+        # cs: reader.Start();
+    }
+
+    craft ReadWindowsInput() {
+    # cs: {
+        vary handle := GetStdHandle(StandardInputHandle)
+        vary records := new InputRecord[1]
+        # cs: while (!_cancellation.IsCancellationRequested)
+        # cs: {
+            # cs: if (!ReadConsoleInput(handle, records, 1, out var count) || count == 0) continue;
+            vary record := records[0]
+            # cs: if (record.EventType != KeyEventType) continue;
+            vary key := record.KeyEvent
+            # cs: if (key.VirtualKeyCode == EscapeKey && key.KeyDown != 0)
+            # cs: {
+                # cs: _cancellation.Cancel();
+                # cs: OnExit?.Invoke();
+                # cs: break;
+            }
+            # cs: if (key.VirtualKeyCode != SpaceKey) continue;
+            # cs: if (key.KeyDown != 0) _input.Press();
+            # cs: else _input.Release();
+        }
+    }
+
+    craft ReadPortableInput() {
+    # cs: {
+        # cs: while (!_cancellation.IsCancellationRequested)
+        # cs: {
+            vary key := Console.ReadKey(intercept: true)
+            # cs: if (key.Key == ConsoleKey.Escape)
+            # cs: {
+                # cs: _cancellation.Cancel();
+                # cs: OnExit?.Invoke();
+                # cs: break;
+            }
+            # cs: if (key.Key == ConsoleKey.Spacebar) _input.Tap();
+        }
+    }
+
+    craft Dispose() {
+    # cs: {
+        # cs: _cancellation.Cancel();
+        # cs: _input.Release();
+        # cs: _cancellation.Dispose();
+    }
+
+    # cs: [StructLayout(LayoutKind.Sequential)]
+    # cs: private struct KeyEventRecord
+    # cs: {
+        # cs: public uint KeyDown;
+        # cs: public ushort RepeatCount;
+        # cs: public ushort VirtualKeyCode;
+        # cs: public ushort VirtualScanCode;
+        # cs: public char UnicodeChar;
+        # cs: public uint ControlKeyState;
+    }
+
+    # cs: [StructLayout(LayoutKind.Explicit, Size = 20)]
+    # cs: private struct InputRecord
+    # cs: {
+        # cs: [FieldOffset(0)] public ushort EventType;
+        # cs: [FieldOffset(4)] public KeyEventRecord KeyEvent;
+    }
+
+    # cs: [DllImport("kernel32.dll", SetLastError = true)]
+    # cs: private static extern IntPtr GetStdHandle(int standardHandle);
+
+    # cs: [DllImport("kernel32.dll", SetLastError = true)]
+    # cs: [return: MarshalAs(UnmanagedType.Bool)]
+    # cs: private static extern bool ReadConsoleInput(IntPtr consoleInput, [Out] InputRecord[] buffer, uint length, out uint numberOfEventsRead);
+}
+}}}}}}}}}}}

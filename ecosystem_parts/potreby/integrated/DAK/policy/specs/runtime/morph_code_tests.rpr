@@ -1,0 +1,31 @@
+import "morph_code.rpr" as morph
+
+make interpreted := ["segment-1", "sha256:ir-1", 4096, 1200, "interpreted", 1, 10, ""]
+make candidate := ["segment-1", "sha256:ir-1", 4096, 1200, "native-candidate", 2, 11, ""]
+make native := ["segment-1", "sha256:ir-1", 4096, 4, "native-verified", 3, 12, "sha256:native-1"]
+make quarantined := ["segment-2", "sha256:ir-2", 1024, 0, "quarantined", 1, 1, ""]
+
+assert(morph["segment_valid"](interpreted), "interpreted segment is valid")
+assert(morph["segment_valid"](native), "verified native segment requires an artifact digest")
+assert(not morph["segment_valid"](["bad", "", 0, -1, "interpreted", 0, -1, ""]), "malformed segment is rejected")
+assert(morph["observe_execution"](interpreted, 11, 2000) == [
+    "observed", ["segment-1", "sha256:ir-1", 4096, 1201, "interpreted", 1, 11, ""]
+], "execution observation increments the bounded profile")
+assert(morph["observe_execution"](interpreted, 9, 2000)[0] == "invalid", "time cannot move backwards")
+assert(morph["observe_execution"](interpreted, 11, 1000)[0] == "saturated", "profile counter has an explicit limit")
+
+assert(morph["promotion_decision"](interpreted, 1000, true, true) == "request-native-candidate", "hot interpreted segment requests candidate compilation")
+assert(morph["promotion_decision"](interpreted, 1000, false, true) == "retain-interpreted-no-native-backend", "missing backend never pretends to compile")
+assert(morph["promotion_decision"](interpreted, 1000, true, false) == "deny-target-incompatible", "target mismatch is rejected")
+assert(morph["promotion_decision"](quarantined, 1000, true, true) == "deny-quarantined-segment", "quarantined code cannot be promoted")
+
+assert(morph["native_artifact_admission"](candidate, "sha256:native-1", true, true, true, true, true) == "admit-verified-artifact-policy-only", "verified target-compatible artifact can pass policy")
+assert(morph["native_artifact_admission"](candidate, "sha256:native-1", false, true, true, true, true) == "deny-unverified-artifact", "unsigned artifact is denied")
+assert(morph["native_artifact_admission"](candidate, "sha256:native-1", true, true, true, true, false) == "defer-until-execution-fence", "running code is not replaced")
+
+assert(morph["demotion_decision"](native, 10, true, true) == "request-demotion-after-execution-fence", "cold code can request safe demotion")
+assert(morph["demotion_decision"](native, 10, true, false) == "defer-until-execution-fence", "native code cannot be released before a fence")
+assert(morph["demotion_decision"](native, 2, true, true) == "retain-native-tier", "active native segment stays resident")
+assert(morph["integrity_decision"](candidate, false) == "reject-native-candidate", "failed artifact verification rejects a candidate")
+
+emit "DAK_TIER13_MORPH_CODE:PASS"

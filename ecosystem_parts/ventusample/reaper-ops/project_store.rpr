@@ -1,0 +1,40 @@
+# Reaper owns the operation-admission contract, not Ventu's file or audio runtime.
+# The host must still perform the actual bounded, atomic operation.
+export craft project_store_admission(operation, project_valid, integrity_valid,
+                                     processors_supported, user_confirmed) {
+    when kind(operation) != "text"
+        or kind(project_valid) != "boolean"
+        or kind(integrity_valid) != "boolean"
+        or kind(processors_supported) != "boolean"
+        or kind(user_confirmed) != "boolean" {
+        yield ["deny", "VS-PROJECT-001", "invalid-operation-input"]
+    }
+
+    when operation == "save" {
+        when not project_valid {
+            yield ["deny", "VS-PROJECT-002", "project-validation-failed"]
+        }
+        when not processors_supported {
+            yield ["deny", "VS-PROJECT-003", "processor-state-not-persistable"]
+        }
+        when not user_confirmed {
+            yield ["preview", "confirmation-required"]
+        }
+        yield ["allow", "atomic-versioned-save"]
+    }
+
+    when operation == "open" {
+        when not integrity_valid {
+            yield ["deny", "VS-PROJECT-004", "integrity-check-failed"]
+        }
+        when not project_valid {
+            yield ["deny", "VS-PROJECT-005", "project-contract-failed"]
+        }
+        when not user_confirmed {
+            yield ["preview", "open-confirmation-required"]
+        }
+        yield ["allow", "transactional-project-replacement"]
+    }
+
+    yield ["deny", "VS-PROJECT-006", "unknown-project-operation"]
+}

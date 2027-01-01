@@ -1,0 +1,10 @@
+# Converted from JavaScript: desktop/preview-entry.js
+# Target language: Reaper (.rpr)
+
+# Keep the desktop preview's contracts and UI layers in deterministic load order.
+# js: import "./experience-contract.js";
+# js: import "./moontreach-center.mjs";
+# js: import "./app.js";
+# js: import "./shell-ux-a11y.js";
+# js: import "./shell-ux.js";
+# js: import "./mora-cinematic.js";

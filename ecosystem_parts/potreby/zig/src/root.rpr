@@ -1,0 +1,44 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_potreby_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Deterministic saturating i32 addition for fixed-point simulation values.
+# / Status: 0 exact result, 1 null output, 2 saturated high, 3 saturated low.
+# zig: export fn ivhs_potreby_saturating_add_i32(
+    # zig: left: i32,
+    # zig: right: i32,
+    # zig: out: ?*i32,
+# zig: ) callconv(.c) u8 {
+    make destination := out orelse return 1
+    make sum := @as(i64, left) + @as(i64, right)
+    # zig: if (sum > std.math.maxInt(i32)) {
+        # zig: destination.* = std.math.maxInt(i32);
+        yield 2
+    }
+    # zig: if (sum < std.math.minInt(i32)) {
+        # zig: destination.* = std.math.minInt(i32);
+        yield 3
+    }
+    # zig: destination.* = @intCast(sum);
+    yield 0
+}
+
+# zig: test "fixed-point addition is exact in range" {
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_potreby_saturating_add_i32(1200, -200, &result));
+    # zig: try std.testing.expectEqual(@as(i32, 1000), result);
+}
+
+# zig: test "fixed-point addition saturates deterministically" {
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_potreby_saturating_add_i32(std.math.maxInt(i32), 1, &result));
+    # zig: try std.testing.expectEqual(std.math.maxInt(i32), result);
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_potreby_saturating_add_i32(std.math.minInt(i32), -1, &result));
+    # zig: try std.testing.expectEqual(std.math.minInt(i32), result);
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_potreby_saturating_add_i32(1, 1, null));
+}

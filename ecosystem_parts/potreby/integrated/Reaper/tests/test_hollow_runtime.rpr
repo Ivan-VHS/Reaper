@@ -1,0 +1,45 @@
+# Converted from Python: integrated/Reaper/tests/test_hollow_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.errors import ReaperRuntimeError
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make HOLLOW_SOURCE := ((ROOT / "stdlib") / "hollow.rpr")["read_text"]("utf-8")
+# class HollowRuntimeTests(unittest.TestCase)
+craft HollowRuntimeTests__run_hollow(self, source) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](((HOLLOW_SOURCE + "\n") + source))
+    yield output
+}
+
+craft HollowRuntimeTests__test_absence_is_distinct_from_zero_empty_text_and_empty_list(self) {
+    make output := self["run_hollow"]("\nmake zero := hollow_present(0, \"counter\")\nmake empty_text := hollow_present(\"\", \"label\")\nmake empty_list := hollow_present([], \"items\")\nmake absent := hollow_vacant(\"missing\", \"optional-field\")\nemit hollow_is_present(zero)\nemit hollow_value_or(zero, 99)\nemit hollow_is_present(empty_text)\nemit hollow_is_present(empty_list)\nemit hollow_is_present(absent)\nemit hollow_reason(absent)\n")
+    make _ := self["assertEqual"](output, ["true", "0", "true", "true", "false", "missing"])
+}
+
+craft HollowRuntimeTests__test_vacancy_reason_and_provenance_survive_read(self) {
+    make output := self["run_hollow"]("\nmake value := hollow_vacant(\"expired\", \"cache.entry\")\nmake inspected := hollow_read(value)\nmake optional := hollow_to_option(value)\nemit inspected[0]\nemit inspected[1]\nemit hollow_origin(value)\nemit option_is_none(optional)\n")
+    make _ := self["assertEqual"](output, ["false", "expired", "cache.entry", "true"])
+}
+
+craft HollowRuntimeTests__test_present_value_round_trips_without_truthiness_coercion(self) {
+    make output := self["run_hollow"]("\nmake value := hollow_present(false, nothing)\nmake inspected := hollow_read(value)\nmake optional := hollow_to_option(value)\nemit hollow_valid(value)\nemit inspected[0]\nemit inspected[1]\nemit option_is_some(optional)\nemit option_value(optional)\n")
+    make _ := self["assertEqual"](output, ["true", "true", "false", "true", "false"])
+}
+
+craft HollowRuntimeTests__test_unknown_vacancy_reason_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'Hollow reason is not registered')
+    make _ := self["run_hollow"]("make invalid := hollow_vacant(\"mystery\", nothing)")
+}
+
+craft HollowRuntimeTests__test_invalid_external_record_is_not_accepted(self) {
+    make output := self["run_hollow"]("\nmake invalid := {schema: HOLLOW_SCHEMA, state: \"vacant\", value: 0, reason: \"missing\", origin: nothing}\nemit hollow_valid(invalid)\n")
+    make _ := self["assertEqual"](output, ["false"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

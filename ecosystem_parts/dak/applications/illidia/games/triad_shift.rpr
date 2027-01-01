@@ -1,0 +1,276 @@
+# TRI//SHIFT — one continuous, simultaneous one-button arcade game.
+# Every rising-edge PULSE fires radially, shifts the racer and flips circus gravity.
+# Orbit, road and circus hazards are live together at every shared 2-second gate.
+# Reaper owns deterministic rules; the native host owns input and presentation.
+
+import "../../../ui/2027/frameworks/graphics_minimums.rpr" as graphics
+
+export make TRIAD_SCHEMA := "dak.triad-shift.state.v3"
+export make TRIAD_TICK_HZ := 60
+export make TRIAD_GATE_TICKS := 120
+export make TRIAD_LIVES := 3
+export make TRIAD_MAX_COMBO := 20
+export make TRIAD_FLOOR_Y := 690
+export make TRIAD_CEILING_Y := 140
+export make TRIAD_MAX_SPEED := 24
+export make TRIAD_NITRO_CAPACITY := 100
+export make TRIAD_NITRO_TICKS := 90
+export make TRIAD_SHIELD_TICKS := 180
+export make TRIAD_MAX_SCORE := 9007199254740991
+export make TRIAD_ORBIT_MASK := 1
+export make TRIAD_ROAD_MASK := 2
+export make TRIAD_CIRCUS_MASK := 4
+export make TRIAD_ALL_MASK := 7
+
+export craft triad_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft triad_abs(value) {
+    when value < 0 { yield -value }
+    yield value
+}
+
+export craft triad_score_add(score, increment) {
+    when score >= TRIAD_MAX_SCORE - increment { yield TRIAD_MAX_SCORE }
+    yield score + increment
+}
+
+export craft triad_hazard_lane(gate_index) {
+    yield (gate_index * 2 + 1) % 3
+}
+
+export craft triad_ceiling_gate(gate_index) {
+    yield gate_index % 2 == 0
+}
+
+export craft triad_boss_gate(gate_index) {
+    yield gate_index % 5 == 4
+}
+
+export craft triad_charge_nitro(charge, ticks, amount) {
+    make next_charge := charge + amount
+    when next_charge > TRIAD_NITRO_CAPACITY { change next_charge := TRIAD_NITRO_CAPACITY }
+    make next_ticks := ticks
+    when next_charge == TRIAD_NITRO_CAPACITY and ticks == 0 {
+        change next_charge := 0
+        change next_ticks := TRIAD_NITRO_TICKS
+    }
+    yield [next_charge,next_ticks]
+}
+
+export craft triad_new_game() {
+    # [schema,tick,score,lives,gate_tick,lane,y,vy,gravity,
+    #  button_down,combo,orbit_active,orbit_health,orbit_cleared,
+    #  drift_ticks,pulse_flash,clean_mask,hit_mask,
+    #  speed,nitro_charge,nitro_ticks,shield_ticks,distance]
+    yield [TRIAD_SCHEMA,0,0,TRIAD_LIVES,0,1,420,0,1,
+        false,0,false,0,false,0,0,0,0,8,0,0,0,0]
+}
+
+export craft triad_state_valid(state) {
+    when kind(state) != "list" or size(state) != 23 or state[0] != TRIAD_SCHEMA { yield false }
+    when not triad_integer_between(state[1],0,TRIAD_MAX_SCORE) or
+         not triad_integer_between(state[2],0,TRIAD_MAX_SCORE) or
+         not triad_integer_between(state[3],0,TRIAD_LIVES) or
+         not triad_integer_between(state[4],0,TRIAD_GATE_TICKS - 1) or
+         state[4] != state[1] % TRIAD_GATE_TICKS or
+         not triad_integer_between(state[5],0,2) or
+         not triad_integer_between(state[6],TRIAD_CEILING_Y,TRIAD_FLOOR_Y) or
+         not triad_integer_between(state[7],-12,12) or
+         not contains([-1,1],state[8]) or
+         kind(state[9]) != "boolean" or
+         not triad_integer_between(state[10],0,TRIAD_MAX_COMBO) or
+         kind(state[11]) != "boolean" or
+         not triad_integer_between(state[12],0,3) or
+         kind(state[13]) != "boolean" or
+         not triad_integer_between(state[14],0,18) or
+         not triad_integer_between(state[15],0,8) or
+         not triad_integer_between(state[16],0,TRIAD_ALL_MASK) or
+         not triad_integer_between(state[17],0,TRIAD_ALL_MASK) or
+         not triad_integer_between(state[18],1,TRIAD_MAX_SPEED) or
+         not triad_integer_between(state[19],0,TRIAD_NITRO_CAPACITY) or
+         not triad_integer_between(state[20],0,TRIAD_NITRO_TICKS) or
+         not triad_integer_between(state[21],0,TRIAD_SHIELD_TICKS) or
+         not triad_integer_between(state[22],0,TRIAD_MAX_SCORE) {
+        yield false
+    }
+    when state[11] and state[12] == 0 { yield false }
+    when not state[11] and state[12] != 0 { yield false }
+    yield true
+}
+
+export craft triad_award(score, combo, base) {
+    make next_combo := combo + 1
+    when next_combo > TRIAD_MAX_COMBO { change next_combo := TRIAD_MAX_COMBO }
+    yield [triad_score_add(score,base + next_combo * 10),next_combo]
+}
+
+export craft triad_advance(state, button_down) {
+    when not triad_state_valid(state) or kind(button_down) != "boolean" { yield [] }
+    when state[3] == 0 or state[1] >= TRIAD_MAX_SCORE { yield state }
+
+    make edge := button_down and not state[9]
+    make next_tick := state[1] + 1
+    make gate_tick := next_tick % TRIAD_GATE_TICKS
+    make gate_index := (next_tick - 1) // TRIAD_GATE_TICKS
+
+    vary score := state[2]
+    vary lives := state[3]
+    vary lane := state[5]
+    vary y := state[6]
+    vary vy := state[7]
+    vary gravity := state[8]
+    vary combo := state[10]
+    vary orbit_active := state[11]
+    vary orbit_health := state[12]
+    vary orbit_cleared := state[13]
+    vary drift := state[14]
+    vary pulse_flash := state[15]
+    vary clean_mask := state[16]
+    vary hit_mask := state[17]
+    vary speed := state[18]
+    vary nitro_charge := state[19]
+    vary nitro_ticks := state[20]
+    vary shield_ticks := state[21]
+    vary distance := state[22]
+
+    when drift > 0 { change drift := drift - 1 }
+    when pulse_flash > 0 { change pulse_flash := pulse_flash - 1 }
+    make nitro_active_this_tick := nitro_ticks > 0
+    when nitro_ticks > 0 { change nitro_ticks := nitro_ticks - 1 }
+    when shield_ticks > 0 { change shield_ticks := shield_ticks - 1 }
+
+    # Automatic race acceleration and distance are part of the same fixed-tick run.
+    when next_tick % 300 == 0 and speed < TRIAD_MAX_SPEED { change speed := speed + 1 }
+    make actual_speed := speed
+    when nitro_active_this_tick { change actual_speed := speed + 4 }
+    change distance := triad_score_add(distance,actual_speed)
+    change score := triad_score_add(score,actual_speed)
+
+    # THE ONE INPUT: radial shot + lane shift + gravity inversion on the same edge.
+    when edge {
+        change pulse_flash := 8
+        change lane := (lane + 1) % 3
+        change drift := 18
+        change gravity := -gravity
+        change vy := gravity * 18
+
+        when orbit_active and orbit_health > 0 {
+            change orbit_health := orbit_health - 1
+            when orbit_health == 0 {
+                change orbit_active := false
+                change orbit_cleared := true
+            }
+        }
+    }
+
+    # Circus inertia and rebounds remain live throughout the run.
+    change vy := vy + gravity
+    when vy > 12 { change vy := 12 }
+    when vy < -12 { change vy := -12 }
+    change y := y + vy
+    when y >= TRIAD_FLOOR_Y {
+        change y := TRIAD_FLOOR_Y
+        change vy := -(triad_abs(vy) * 3 // 4)
+    } otherwise {
+        when y <= TRIAD_CEILING_Y {
+            change y := TRIAD_CEILING_Y
+            change vy := triad_abs(vy) * 3 // 4
+        }
+    }
+
+    # All three threats spawn together; every fifth checkpoint is an orbital boss.
+    when gate_tick == 1 {
+        change orbit_active := true
+        change orbit_cleared := false
+        change orbit_health := 1
+        when triad_boss_gate(gate_index) { change orbit_health := 3 }
+        change clean_mask := 0
+        change hit_mask := 0
+    }
+
+    # Three equal systems score independently at one shared gate.
+    when gate_tick == 0 and next_tick > 0 {
+        change clean_mask := 0
+        change hit_mask := 0
+
+        when orbit_cleared {
+            change clean_mask := clean_mask + TRIAD_ORBIT_MASK
+            make award := triad_award(score,combo,110)
+            change score := award[0]
+            change combo := award[1]
+            when triad_boss_gate(gate_index) {
+                change score := triad_score_add(score,70)
+            }
+        } otherwise {
+            change hit_mask := hit_mask + TRIAD_ORBIT_MASK
+        }
+
+        when lane != triad_hazard_lane(gate_index) {
+            change clean_mask := clean_mask + TRIAD_ROAD_MASK
+            make award := triad_award(score,combo,110)
+            change score := award[0]
+            change combo := award[1]
+            make charge_amount := 30
+            when drift > 0 { change charge_amount := 45 }
+            make charge := triad_charge_nitro(nitro_charge,nitro_ticks,charge_amount)
+            change nitro_charge := charge[0]
+            change nitro_ticks := charge[1]
+        } otherwise {
+            change hit_mask := hit_mask + TRIAD_ROAD_MASK
+        }
+
+        make circus_unsafe := false
+        when triad_ceiling_gate(gate_index) and y < 270 { change circus_unsafe := true }
+        when not triad_ceiling_gate(gate_index) and y > 560 { change circus_unsafe := true }
+        when circus_unsafe {
+            change hit_mask := hit_mask + TRIAD_CIRCUS_MASK
+        } otherwise {
+            change clean_mask := clean_mask + TRIAD_CIRCUS_MASK
+            make award := triad_award(score,combo,110)
+            change score := award[0]
+            change combo := award[1]
+        }
+
+        when hit_mask != 0 {
+            change combo := 0
+            when shield_ticks > 0 { change shield_ticks := 0 }
+            otherwise { change lives := lives - 1 }
+        } otherwise {
+            when clean_mask == TRIAD_ALL_MASK {
+                change shield_ticks := TRIAD_SHIELD_TICKS
+            }
+        }
+
+        change orbit_active := false
+        change orbit_health := 0
+        change orbit_cleared := false
+    }
+
+    yield [TRIAD_SCHEMA,next_tick,score,lives,gate_tick,lane,y,vy,gravity,
+        button_down,combo,orbit_active,orbit_health,orbit_cleared,
+        drift,pulse_flash,clean_mask,hit_mask,speed,nitro_charge,nitro_ticks,
+        shield_ticks,distance]
+}
+
+export craft triad_report() {
+    yield [TRIAD_SCHEMA,TRIAD_TICK_HZ,TRIAD_GATE_TICKS,
+        "one-input-three-actions-simultaneously",
+        "radial-fire+three-lane-shift+gravity-inversion",
+        "orbit-road-circus-hazards-always-live",
+        "shared-score-combo-three-lives-and-shield",
+        "automatic-speed-drift-nitro-and-boss-waves",
+        "native-qt-host-presents-one-fused-arena"]
+}
+
+export craft triad_visual_contract() {
+    make backdrop := graphics["gm_round_rect"]("triad.backdrop","Full-bleed dark arena",0,0,1600,900,"page","border",1,24)
+    make canopy := graphics["gm_round_rect"]("triad.canopy","Circus canopy glass",170,120,1260,220,"glass","brand",2,28)
+    make road := graphics["gm_round_rect"]("triad.road","Three-lane highway",280,370,1040,390,"elevated","brand",2,34)
+    make hud := graphics["gm_round_rect"]("triad.hud","Shared triad telemetry",52,36,1496,112,"glass","brand",1,22)
+    make pulse := graphics["gm_button"]("triad.pulse","PULSE — FIRE + SHIFT + FLIP",560,800,480,72,true,"brand")
+    make scene := graphics["gm_scene"]("triad.scene","TRI//SHIFT — fused Orbit / Road / Circus",1600,900,"dak.2027",[backdrop[1],canopy[1],road[1],hud[1],pulse[1]])
+    yield graphics["gm_scene_packet"](scene)
+}

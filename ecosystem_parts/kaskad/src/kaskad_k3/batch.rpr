@@ -1,0 +1,73 @@
+# Converted from Python: src/kaskad_k3/batch.py
+# Target language: Reaper (.rpr)
+
+# Bounded batch execution for exact K3 reference operations.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any, Callable
+# py-import: from . import core
+make MAX_BATCH_OPERATIONS := 4096
+# class K3BatchError(ValueError)
+# A batch operation failed, with its stable input index and operation name.
+craft K3BatchError____init__(self, index, operation, reason) {
+    # py-assign: self.index = index
+    vary _tmp_assign := index
+    # py-assign: self.operation = operation
+    change _tmp_assign := operation
+    # py-assign: self.reason = reason
+    change _tmp_assign := reason
+    make _ := super()["__init__"]("operation " ++ text(index) ++ " (" ++ text(operation) ++ "): " ++ text(reason))
+}
+
+make _OPERATIONS := {"add": [core["add"], 2, 2], "subtract": [core["subtract"], 2, 2], "multiply": [core["multiply"], 2, 2], "compare": [core["compare"], 2, 2], "equal": [core["equal"], 2, 2], "format": [core["format_k3"], 1, 1], "parse": [core["parse_k3"], 1, 1], "normalize": [core["normalize"], 1, 1], "evaluate_coefficients": [core["evaluate_coefficients"], 1, 1], "to_groups": [core["to_groups"], 1, 1], "depth": [core["k3_depth"], 1, 1], "valuation": [core["valuation_1000"], 1, 1], "residue": [core["residue"], 2, 2], "congruent": [core["congruent_mod_radix_power"], 3, 3], "distance": [core["distance_1000"], 2, 2], "divmod": [core["divmod_radix"], 1, 1], "low_groups": [core["low_groups"], 2, 2], "shift": [core["shift_coefficients"], 1, 2], "unit": [core["is_unit_mod_radix"], 1, 1], "parse_padded": [core["parse_k3_pad"], 1, 1], "parse_raw": [core["parse_k3_raw"], 1, 1], "serialize": [core["serialize_k3"], 1, 1], "deserialize": [core["deserialize_k3"], 1, 1]}
+craft evaluate_batch(operations) {
+    # Evaluate an ordered, bounded list of K3 operations as one request.
+    #
+    #     Each operation is a mapping with exactly two keys: op and args.
+    #     Results preserve operation order and exact Python value types, including
+    #     Fraction. A failing operation aborts the batch and identifies its index;
+    #     no partial result collection is returned.
+    #
+    if (not isinstance(operations, [list, tuple])) {
+        # py-stmt: raise TypeError('K3 batch operations must be a list or tuple')
+    }
+    if (len(operations) > MAX_BATCH_OPERATIONS) {
+        # py-stmt: raise ValueError(f'K3 batch exceeds the {MAX_BATCH_OPERATIONS} operation limit')
+    }
+    make results := []
+    each _item in enumerate(operations) {
+        if (not isinstance(item, Mapping)) {
+            # py-stmt: raise K3BatchError(index, '<invalid>', 'operation entry must be a mapping')
+        }
+        if (set(item["keys"]()) != ["op", "args"]) {
+            vary name := item["get"]("op")
+            vary label := pick(isinstance(name, str), name, "<invalid>")
+            # py-stmt: raise K3BatchError(index, label, 'entry must contain exactly op and args')
+        }
+        vary name := item["op"]
+        make arguments := item["args"]
+        if ((not isinstance(name, str)) or (not (name in _OPERATIONS))) {
+            vary label := pick(isinstance(name, str), name, "<invalid>")
+            # py-stmt: raise K3BatchError(index, label, 'unknown K3 operation')
+        }
+        if (not isinstance(arguments, [list, tuple])) {
+            # py-stmt: raise K3BatchError(index, name, 'args must be a list or tuple')
+        }
+        # py-assign: function, minimum, maximum = _OPERATIONS[name]
+        vary _tmp_assign := _OPERATIONS[name]
+        make function := _tmp_assign[0]
+        make minimum := _tmp_assign[1]
+        make maximum := _tmp_assign[2]
+        if (not ((minimum <= len(arguments)) and (len(arguments) <= maximum))) {
+            make expected := pick((minimum == maximum), str(minimum), text(minimum) ++ ".." ++ text(maximum))
+            # py-stmt: raise K3BatchError(index, name, f'expected {expected} argument(s), received {len(arguments)}')
+        }
+        # py-try
+        make _ := results["append"](function())
+        # py-except (TypeError, ValueError, ArithmeticError, OverflowError)
+        # py-stmt: raise K3BatchError(index, name, str(error)) from error
+    }
+    yield tuple(results)
+}
+
+make __all__ := ["K3BatchError", "MAX_BATCH_OPERATIONS", "evaluate_batch"]

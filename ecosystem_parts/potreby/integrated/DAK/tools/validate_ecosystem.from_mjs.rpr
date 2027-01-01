@@ -1,0 +1,83 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_ecosystem.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFileSync, statSync, realpathSync } from "node:fs";
+# mjs: import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+make ROOT := resolve(dirname(fileURLToPath(import.meta.url)),"..")
+make EXPECTED := new Map([["reaper",["Ivan-VHS/Reaper","Apache-2.0"]],["pytyliki",["Ivan-VHS/Pytyliki","MIT"]],["oplague",["Ivan-VHS/OPlague","Apache-2.0"]],["ventusample",["Ivan-VHS/VentuSample","Apache-2.0"]]])
+craft jsonAt(root, path) {
+craft safeFile(root, path) {
+ # mjs: if(typeof path!=="string"||!path||isAbsolute(path)||path.includes(String.fromCharCode(92))||path.split("/").some(p=>p===".."||p===""))throw new Error("unsafe artifact path: "+String(path));
+ make absolute := resolve(root,path),rel=relative(root,absolute)
+ # mjs: if(rel.startsWith(".."+sep)||rel==="..")throw new Error("artifact escapes root: "+path);
+ # mjs: if(!statSync(absolute).isFile())throw new Error("artifact is not a regular file: "+path);
+ make realRel := relative(root,realpathSync(absolute))
+ # mjs: if(realRel.startsWith(".."+sep)||realRel==="..")throw new Error("artifact resolves outside root: "+path);
+ yield absolute
+}
+craft validateEcosystem(graph, registry, workbenches, root) {
+ make errors := [],add=m=>errors.push(m)
+ # mjs: if(graph?.schema!=="DAK.ecosystem-integration-graph.v1"||graph?.version!==1)add("unsupported graph schema/version");
+ # mjs: if(graph?.host?.id!=="DAK"||graph?.host?.kernel_may_load_peer_code!==false)add("peer code must remain outside the kernel");
+ # mjs: if(graph?.host?.repository!=="Ivan-VHS/DAK")add("federation host repository must be Ivan-VHS/DAK");
+ make registered := new Map((registry?.repositories??[]).map(x=>[x.id,x]))
+ make nodes := new Map((graph?.projects??[]).map(x=>[x.id,x]))
+ # mjs: if(registered.size!==EXPECTED.size||nodes.size!==EXPECTED.size)add("graph and registry must contain four unique peers");
+ # mjs: for(const [id,[repo,license]] of EXPECTED){
+  make pin := registered.get(id),node=nodes.get(id)
+  # mjs: if(!pin||!node){add("missing project node/pin: "+id);continue;}
+  # mjs: if(pin.repository!==repo||node.repository!==repo)add(id+": repository identity mismatch");
+  # mjs: if(pin.license!==license||node.license!==license)add(id+": license mismatch");
+  # mjs: if(node.path!==pin.path||node.path!=="projects/"+id)add(id+": submodule path mismatch");
+  # mjs: if(node.pinned_commit!==pin.pinned_commit||!/^[0-9a-f]{40}$/.test(pin.pinned_commit??""))add(id+": exact commit pin mismatch");
+  # mjs: if(node.license_file!==node.path+"/LICENSE")add(id+": upstream license file path mismatch");
+  # mjs: if(node.auto_build!==false||node.auto_execute!==false||pin.auto_build!==false||pin.auto_execute!==false)add(id+": auto build/execute is forbidden");
+  # mjs: try{safeFile(root,node.license_file);}catch(error){add(id+": "+error.message);}
+ }
+ make wb := new Map((workbenches?.workbenches??[]).map(x=>[x.project,x]))
+ # mjs: if(wb.size!==EXPECTED.size)add("Mora workbench registry must contain exactly four peers");
+ # mjs: for(const id of EXPECTED.keys())if(!wb.has(id)||wb.get(id).path!=="projects/"+id)add("missing/mismatched Mora workbench: "+id);
+ # mjs: if(workbenches?.policy?.external_process_launch!==false||workbenches?.policy?.auto_execute!==false)add("Mora external launch policy must remain disabled");
+ make edgeIds := new Set()
+ # mjs: for(const edge of graph?.interfaces??[]){
+  # mjs: if(edgeIds.has(edge.id))add("duplicate interface id: "+edge.id);edgeIds.add(edge.id);
+  # mjs: if((!EXPECTED.has(edge.producer)&&edge.producer!=="DAK")||(!EXPECTED.has(edge.consumer)&&edge.consumer!=="DAK")||edge.producer===edge.consumer)add(edge.id+": invalid endpoints");
+  # mjs: if(!["implemented_interop","policy_adapter_only","specified_only"].includes(edge.status))add(edge.id+": invalid maturity label");
+  # mjs: if(!Array.isArray(edge.artifacts)||edge.artifacts.length===0)add(edge.id+": no evidence artifacts");
+  # mjs: else for(const artifact of edge.artifacts){
+   # mjs: try{
+    # mjs: safeFile(root,artifact);
+    # mjs: if(artifact.endsWith(".schema.json")){
+     make contractSchema := jsonAt(root,artifact)
+     # mjs: if(contractSchema?.properties?.schema?.const!==edge.contract)add(edge.id+": schema contract identifier mismatch at "+artifact);
+    }
+   # mjs: }catch(error){add(edge.id+": "+error.message);}
+  }
+ }
+ # mjs: if(!graph?.interfaces?.some(e=>e.id==="ventusample.reaper.pack.v1"&&e.status==="specified_only"))add("VentuSample pack must remain specified_only until a consumer exists");
+ # mjs: if(!graph?.interfaces?.some(e=>e.id==="oplague.DAK.gpu-telemetry.v1"&&e.status==="policy_adapter_only"))add("GPU telemetry must remain policy_adapter_only until trusted ingest exists");
+ make release := graph?.release_pipeline
+ # mjs: if(release?.script!=="boot/build-release-iso.sh"||release?.workflow!==".github/workflows/release-iso.yml"||release?.workbench_registry!=="federation/mora-workbenches.v1.json")add("release pipeline metadata points to wrong files");
+ # mjs: for(const id of EXPECTED.keys())if(!release?.tested_projects?.includes(id))add("release pipeline omits "+id);
+ # mjs: if(release?.payload_contains_source!==true||release?.payload_contains_license_notices!==true||release?.host_binaries_are_kernel_binaries!==false||release?.user_application_launch_from_kernel!==false)add("release package crosses host/kernel boundary");
+ yield errors
+}
+craft validateRepository(root) {
+ make graph := jsonAt(root,"federation/integration-graph.v1.json"),registry=jsonAt(root,"federation/repositories.v1.json"),workbenches=jsonAt(root,"federation/mora-workbenches.v1.json")
+ make errors := validateEcosystem(graph,registry,workbenches,root)
+ # mjs: for(const path of ["boot/build-release-iso.sh",".github/workflows/release-iso.yml","federation/mora-workbenches.v1.json","schemas/ecosystem-integration-graph.v1.schema.json"]){try{safeFile(root,path);}catch(error){errors.push(error.message);}}
+ make release := readFileSync(resolve(root,"boot/build-release-iso.sh"),"utf8")
+ # mjs: for(const id of EXPECTED.keys())if(!release.includes("projects/"+id))errors.push("release script omits "+id);
+ make pyHeader := readFileSync(resolve(root,"projects/pytyliki/src/interop.h"),"utf8")
+ make reaperNative := readFileSync(resolve(root,"projects/reaper/reaper/native.py"),"utf8")
+ # mjs: if(!pyHeader.includes("#define PYTYLIKI_ABI_VERSION 1u")||!pyHeader.includes("pytyliki_abi_version")||!reaperNative.includes("ABI_VERSION = 1")||!reaperNative.includes("must be absolute and explicit"))errors.push("Pytyliki/Reaper C ABI v1 contract evidence mismatch");
+ yield errors
+}
+# mjs: if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ make errors := validateRepository()
+ # mjs: if(errors.length){for(const error of errors)process.stderr.write("ERROR: "+error+"\\n");process.exitCode=1;}
+ # mjs: else process.stdout.write("DAK ecosystem integration graph: validated\\n");
+}
+}

@@ -1,0 +1,294 @@
+# Converted from JavaScript: integrated/DAK/desktop/experience-shell.js
+# Target language: Reaper (.rpr)
+
+# /**
+ # * DAK Experience Shell — local interaction primitives.
+ # *
+ # * This module supplies deterministic, host-neutral contracts for reversible UI
+ # * state, preview-first intents and privacy-safe semantic snapshots. It does not
+ # * execute shell commands, access sensors, or perform privileged OS operations.
+ # */
+
+make EXPERIENCE_SHELL_VERSION := 1
+make MAX_JOURNAL_ENTRIES := 64
+make MAX_INTENT_STEPS := 8
+make SNAPSHOT_SCHEMA := "dak.semantic-workspace-snapshot.v1"
+
+make THEMES := new Set(["dark", "light"])
+make APP_NAMES := new Set([
+  # js: "Обзор", "Файлы", "Новости", "Приложения", "Система", "Настройки",
+  # js: "Pytyliki", "Reaper", "OPlague", "VentuSample", "Kaskad", "Cockos", "Kavun", "Ka-bon", "Gloverty", "Po", "Illidia", "Unify",
+# js: ]);
+
+craft normalizeUiState(state) {
+  make brightness := Number.isFinite(state.brightness)
+    # js: ? Math.round(Math.min(100, Math.max(20, state.brightness)))
+    # js: : 100;
+  make activeApp := typeof state.activeApp === "string" && state.activeApp.length <= 80
+    # js: ? state.activeApp
+    # js: : "Обзор";
+  yield Object.freeze({
+    # js: theme: THEMES.has(state.theme) ? state.theme : "dark",
+    # js: reducedMotion: state.reducedMotion === true,
+    # js: ecoMode: state.ecoMode === true,
+    # js: brightness,
+    # js: activeApp: APP_NAMES.has(activeApp) ? activeApp : "Обзор",
+  # js: });
+}
+
+# js: export class UndoJournal {
+  # js: #undo = [];
+  # js: #redo = [];
+  # js: #limit;
+
+  # js: constructor(limit = MAX_JOURNAL_ENTRIES) {
+    # js: if (!Number.isInteger(limit) || limit < 1 || limit > MAX_JOURNAL_ENTRIES) {
+      # js: throw new RangeError("journal limit must be between 1 and 64");
+    }
+    # js: this.#limit = limit;
+  }
+
+  # js: record(entry) {
+    # js: if (!entry || typeof entry.undo !== "function" || typeof entry.redo !== "function") {
+      # js: throw new TypeError("journal entry requires undo and redo callbacks");
+    }
+    # js: this.#undo.push(Object.freeze({
+      # js: label: String(entry.label || "Изменение").slice(0, 120),
+      # js: undo: entry.undo,
+      # js: redo: entry.redo,
+    # js: }));
+    # js: if (this.#undo.length > this.#limit) this.#undo.shift();
+    # js: this.#redo.length = 0;
+    yield this.status()
+  }
+
+  # js: undo() {
+    make entry := this.#undo.pop()
+    # js: if (!entry) return { applied: false, reason: "empty", ...this.status() };
+    # js: try {
+      # js: entry.undo();
+      # js: this.#redo.push(entry);
+      yield { applied: true, label: entry.label, ...this.status() }
+    # js: } catch (error) {
+      # js: this.#undo.push(entry);
+      # js: throw error;
+    }
+  }
+
+  # js: redo() {
+    make entry := this.#redo.pop()
+    # js: if (!entry) return { applied: false, reason: "empty", ...this.status() };
+    # js: try {
+      # js: entry.redo();
+      # js: this.#undo.push(entry);
+      yield { applied: true, label: entry.label, ...this.status() }
+    # js: } catch (error) {
+      # js: this.#redo.push(entry);
+      # js: throw error;
+    }
+  }
+
+  # js: clear() {
+    # js: this.#undo.length = 0;
+    # js: this.#redo.length = 0;
+  }
+
+  # js: status() {
+    yield Object.freeze({
+      # js: canUndo: this.#undo.length > 0,
+      # js: canRedo: this.#redo.length > 0,
+      # js: undoDepth: this.#undo.length,
+      # js: redoDepth: this.#redo.length,
+    # js: });
+  }
+}
+
+# js: export function createSemanticSnapshot({
+  # js: state,
+  # js: ownerId,
+  # js: workspaceId = "main",
+  # js: capturedAt = Date.now(),
+# js: } = {}) {
+  # js: if (typeof ownerId !== "string" || ownerId.trim().length < 1 || ownerId.length > 128) {
+    # js: throw new TypeError("a local owner identifier is required");
+  }
+  # js: if (typeof workspaceId !== "string" || !/^[a-z0-9_-]{1,48}$/i.test(workspaceId)) {
+    # js: throw new TypeError("workspaceId must be a bounded local identifier");
+  }
+  # js: if (!Number.isSafeInteger(capturedAt) || capturedAt < 0) {
+    # js: throw new TypeError("capturedAt must be a non-negative safe integer");
+  }
+  yield Object.freeze({
+    # js: schema: SNAPSHOT_SCHEMA,
+    # js: version: EXPERIENCE_SHELL_VERSION,
+    # js: ownerId,
+    # js: workspaceId,
+    # js: capturedAt,
+    # js: state: normalizeUiState(state),
+    # js: scope: "local-ui-state-only",
+    # js: externalResourcesIncluded: false,
+    # js: credentialsIncluded: false,
+  # js: });
+}
+
+craft validateSemanticSnapshot(snapshot, expectedOwnerId) {
+  # js: if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return false;
+  # js: if (snapshot.schema !== SNAPSHOT_SCHEMA || snapshot.version !== EXPERIENCE_SHELL_VERSION) return false;
+  # js: if (typeof expectedOwnerId !== "string" || snapshot.ownerId !== expectedOwnerId) return false;
+  # js: if (typeof snapshot.workspaceId !== "string" || !/^[a-z0-9_-]{1,48}$/i.test(snapshot.workspaceId)) return false;
+  # js: if (!Number.isSafeInteger(snapshot.capturedAt) || snapshot.capturedAt < 0) return false;
+  # js: if (snapshot.scope !== "local-ui-state-only" || snapshot.externalResourcesIncluded !== false || snapshot.credentialsIncluded !== false) return false;
+  make state := normalizeUiState(snapshot.state)
+  yield state.theme === snapshot.state?.theme
+    # js: && state.activeApp === snapshot.state?.activeApp
+    # js: && state.brightness === snapshot.state?.brightness
+    # js: && state.reducedMotion === snapshot.state?.reducedMotion
+    # js: && state.ecoMode === snapshot.state?.ecoMode;
+}
+
+make INTENTS := [
+  # js: {
+    # js: match: /^(сохрани|создай) (снимок|состояние)( рабоч(его|ей) пространства| сессии)?$/,
+    # js: title: "Сохранить локальный снимок",
+    # js: description: "Сохранить только тему, параметры доступности и текущий раздел оболочки",
+    # js: action: { type: "snapshot.create", reversible: false, risk: "low" },
+  # js: },
+  # js: {
+    # js: match: /^(включи|активируй) (экономичный режим|эко-режим)$/,
+    # js: title: "Включить экономичный режим",
+    # js: description: "Отключить декоративные эффекты и ограничить частоту необязательного обновления",
+    # js: action: { type: "preference.ecoMode", value: true, reversible: true, risk: "low" },
+  # js: },
+  # js: {
+    # js: match: /^(выключи|отключи) (анимации|движение)$/,
+    # js: title: "Уменьшить движение",
+    # js: description: "Отключить необязательные переходы и уважать системную настройку reduced motion",
+    # js: action: { type: "preference.reducedMotion", value: true, reversible: true, risk: "low" },
+  # js: },
+  # js: {
+    # js: match: /^переключи тему$/,
+    # js: title: "Переключить тему",
+    # js: description: "Переключить локальную светлую/тёмную тему",
+    # js: action: { type: "preference.theme.toggle", reversible: true, risk: "low" },
+  # js: },
+  # js: {
+    # js: match: /^открой (настройки|файлы|систему|приложения)$/,
+    # js: title: "Открыть раздел оболочки",
+    # js: description: "Перейти в выбранный локальный раздел",
+    # js: action: { type: "navigation.open", reversible: true, risk: "low" },
+  # js: },
+# js: ];
+
+craft buildIntentPlan(text, state, revision) {
+  make query := typeof text === "string" ? text.trim().toLocaleLowerCase("ru") : ""
+  # js: if (!query || query.length > 160) {
+    yield Object.freeze({ valid: false, reason: "query-length", steps: [] })
+  }
+  make match := INTENTS.find((candidate) => candidate.match.test(query))
+  # js: if (!match) {
+    yield Object.freeze({
+      # js: valid: false,
+      # js: reason: "unsupported-intent",
+      # js: steps: [],
+      # js: explanation: "Для этой команды нет безопасного локального обработчика. Ничего не выполнено.",
+    # js: });
+  }
+  # js: if (!Number.isSafeInteger(revision) || revision < 0) {
+    yield Object.freeze({ valid: false, reason: "invalid-revision", steps: [] })
+  }
+  make action := { ...match.action }
+  # js: if (action.type === "navigation.open") {
+    make target := query.replace(/^открой\s+/, "")
+    # js: action.target = ({
+      # js: "настройки": "Настройки",
+      # js: "файлы": "Файлы",
+      # js: "систему": "Система",
+      # js: "приложения": "Приложения",
+    # js: })[target];
+  }
+  yield Object.freeze({
+    # js: valid: true,
+    # js: schema: "dak.intent-plan.v1",
+    # js: title: match.title,
+    # js: description: match.description,
+    # js: createdFromRevision: revision,
+    # js: localOnly: true,
+    # js: requiresApproval: true,
+    # js: executionMode: "preview-then-explicit-approval",
+    # js: steps: Object.freeze([Object.freeze({
+      # js: index: 1,
+      # js: action: Object.freeze(action),
+      # js: reversible: action.reversible === true,
+      # js: risk: action.risk,
+    # js: })]),
+    # js: previewState: normalizeUiState(state),
+    # js: status: "awaiting-approval",
+  # js: });
+}
+
+# js: export function intentExecutionDecision(plan, {
+  # js: approved = false,
+  # js: currentRevision = -1,
+  # js: sameLocalSession = false,
+# js: } = {}) {
+  # js: if (!plan || plan.valid !== true || plan.schema !== "dak.intent-plan.v1") return "deny-invalid-plan";
+  # js: if (!Array.isArray(plan.steps) || plan.steps.length < 1 || plan.steps.length > MAX_INTENT_STEPS) return "deny-step-limit";
+  # js: if (plan.localOnly !== true) return "deny-nonlocal-plan";
+  # js: if (sameLocalSession !== true) return "deny-session-mismatch";
+  # js: if (plan.createdFromRevision !== currentRevision) return "deny-stale-preview";
+  # js: if (approved !== true) return "deny-user-approval";
+  yield "dispatch-approved-local-action"
+}
+
+craft ephemeralActionsFor(context) {
+  make actions := {
+    # js: files: [
+      # js: { id: "snapshot", label: "Снимок рабочего состояния", capability: "workspace.snapshot.create" },
+      # js: { id: "privacy", label: "Проверить потоки данных", capability: "privacy.declarations.inspect" },
+    # js: ],
+    # js: settings: [
+      # js: { id: "eco", label: "Экономичный режим", capability: "ui.preference.write" },
+      # js: { id: "motion", label: "Уменьшить движение", capability: "ui.preference.write" },
+    # js: ],
+    # js: system: [
+      # js: { id: "privacy", label: "Проверить потоки данных", capability: "privacy.declarations.inspect" },
+      # js: { id: "snapshot", label: "Снимок оболочки", capability: "workspace.snapshot.create" },
+    # js: ],
+    # js: default: [
+      # js: { id: "intent", label: "Сформировать план", capability: "intent.preview" },
+      # js: { id: "snapshot", label: "Сохранить снимок", capability: "workspace.snapshot.create" },
+    # js: ],
+  }
+  yield Object.freeze((actions[context] || actions.default).map((item) => Object.freeze({ ...item })))
+}
+
+craft adaptiveRenderProfile(_, ecoMode) {
+  make constrained := reducedMotion === true || ecoMode === true
+  yield Object.freeze({
+    # js: animation: reducedMotion === true ? "disabled" : ecoMode === true ? "essential-only" : "contextual",
+    # js: optionalFramesPerSecond: constrained ? 15 : 60,
+    # js: blur: constrained ? "minimal" : "contextual",
+    # js: glassFallback: "opaque-readable-surface",
+  # js: });
+}
+
+craft gazeIntentDecision(_, fixationMs, confidence) {
+  # js: if (optedIn !== true) return "deny-no-consent";
+  # js: if (!Number.isFinite(fixationMs) || !Number.isFinite(confidence)) return "deny-invalid-sample";
+  # js: if (fixationMs < 700 || fixationMs > 5000) return "deny-dwell-threshold";
+  # js: if (confidence < 0.85 || confidence > 1) return "deny-low-confidence";
+  yield "require-independent-confirmation"
+}
+
+# js: export function privacyFlowDecision({
+  # js: source = "",
+  # js: destination = "",
+  # js: localOnly = false,
+  # js: explicitConsent = false,
+  # js: capabilityGranted = false,
+# js: } = {}) {
+  # js: if (typeof source !== "string" || typeof destination !== "string" || !source.trim() || !destination.trim()) return "deny-invalid-flow";
+  # js: if (localOnly !== true || explicitConsent !== true || capabilityGranted !== true) return "deny-by-default";
+  # js: if (destination === "remote-network" || destination === "third-party") return "deny-external-transfer";
+  yield "allow-declared-local-flow"
+}

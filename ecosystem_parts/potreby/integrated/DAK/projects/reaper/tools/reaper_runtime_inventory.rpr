@@ -1,0 +1,164 @@
+# Converted from Python: integrated/DAK/projects/reaper/tools/reaper_runtime_inventory.py
+# Target language: Reaper (.rpr)
+
+# Reaper Toolchain Atlas: deterministic, read-only inventory of language tools.
+# py-import: from __future__ import annotations
+# py-import: import argparse, json, os, platform, re, shutil, subprocess, sys, time
+# py-import: from concurrent.futures import ThreadPoolExecutor
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Sequence
+# class Toolchain
+# py-ann: language: str
+# py-ann: command: str
+# py-ann: version_args: tuple[str, ...]
+# py-ann: family: str
+make role := "compiler_or_runtime"
+# class ProbeResult
+# py-ann: language: str
+# py-ann: command: str
+# py-ann: family: str
+# py-ann: role: str
+# py-ann: available: bool
+# py-ann: executable: str | None
+# py-ann: version: str | None
+# py-ann: status: str
+# py-ann: duration_ms: float | None
+make return_code := nothing
+make error := nothing
+make TOOLCHAINS := [Toolchain("Go", "go", ["version"], "compiled"), Toolchain("Rust", "rustc", ["--version"], "compiled"), Toolchain("C#/.NET", "dotnet", ["--version"], "managed"), Toolchain("Java", "java", ["-version"], "managed"), Toolchain("Kotlin", "kotlinc", ["-version"], "managed"), Toolchain("Scala", "scala", ["-version"], "managed"), Toolchain("Swift", "swift", ["--version"], "compiled"), Toolchain("Dart", "dart", ["--version"], "managed"), Toolchain("TypeScript/Node", "node", ["--version"], "runtime"), Toolchain("Deno", "deno", ["--version"], "runtime"), Toolchain("Bun", "bun", ["--version"], "runtime"), Toolchain("PHP", "php", ["--version"], "runtime"), Toolchain("Perl", "perl", ["-e", "print $^V"], "runtime"), Toolchain("Haskell", "ghc", ["--numeric-version"], "compiled"), Toolchain("OCaml", "ocamlc", ["-version"], "compiled"), Toolchain("Erlang", "erl", ["-noshell", "-eval", "io:format(\"~s\", [erlang:system_info(otp_release)]), halt()."], "runtime"), Toolchain("Gleam", "gleam", ["--version"], "compiled"), Toolchain("Elm", "elm", ["--version"], "compiled"), Toolchain("PureScript", "purs", ["--version"], "compiled"), Toolchain("ReScript", "rescript", ["--version"], "compiled"), Toolchain("Crystal", "crystal", ["--version"], "compiled"), Toolchain("D", "dmd", ["--version"], "compiled"), Toolchain("V", "v", ["version"], "compiled"), Toolchain("Odin", "odin", ["version"], "compiled"), Toolchain("Raku", "raku", ["-v"], "runtime"), Toolchain("R", "R", ["--version"], "runtime"), Toolchain("Fortran", "gfortran", ["--version"], "compiled"), Toolchain("Ada", "gnatmake", ["--version"], "compiled"), Toolchain("Free Pascal", "fpc", ["-iV"], "compiled"), Toolchain("Forth", "gforth", ["--version"], "runtime"), Toolchain("Guile Scheme", "guile", ["--version"], "runtime"), Toolchain("Chicken Scheme", "csc", ["-version"], "compiled"), Toolchain("Common Lisp", "sbcl", ["--version"], "runtime"), Toolchain("Prolog", "swipl", ["--version"], "runtime"), Toolchain("Wren", "wren", ["--version"], "runtime"), Toolchain("Janet", "janet", ["--version"], "runtime"), Toolchain("Fennel", "fennel", ["--version"], "runtime"), Toolchain("MoonScript", "moon", ["--version"], "compiled"), Toolchain("mruby", "mruby", ["--version"], "runtime"), Toolchain("MicroPython", "micropython", ["--version"], "runtime"), Toolchain("Starlark/Bazel", "bazel", ["--version"], "build"), Toolchain("Jsonnet", "jsonnet", ["--version"], "runtime"), Toolchain("CUE", "cue", ["version"], "runtime"), Toolchain("Nix", "nix", ["--version"], "build"), Toolchain("Lean", "lean", ["--version"], "proof"), Toolchain("Idris", "idris2", ["--version"], "proof"), Toolchain("Agda", "agda", ["--version"], "proof"), Toolchain("Rocq", "rocq", ["--version"], "proof"), Toolchain("Dhall", "dhall", ["--version"], "runtime"), Toolchain("Mojo", "mojo", ["--version"], "compiled"), Toolchain("Roc", "roc", ["--version"], "compiled"), Toolchain("Koka", "koka", ["--version"], "compiled"), Toolchain("Unison", "unison", ["--version"], "runtime"), Toolchain("WebAssembly/wasmtime", "wasmtime", ["--version"], "runtime")]
+craft _version_text(stdout, stderr) {
+    make joined := "\n"["join"]("(part.strip() for part in (stdout, stderr) if part.strip())")
+    if (not joined) {
+        yield nothing
+    }
+    make first := next("(line.strip() for line in joined.splitlines() if line.strip())", "")
+    yield (re["sub"]("\\s+", " ", first)[slice_range(0, 240)] or nothing)
+}
+
+craft probe_toolchain(tool, path, timeout) {
+    if (not ((0.1 <= timeout) and (timeout <= 10))) {
+        # py-stmt: raise ValueError('timeout must be between 0.1 and 10 seconds')
+    }
+    make executable := shutil["which"](tool["command"], path)
+    if (executable == nothing) {
+        yield ProbeResult(tool["language"], tool["command"], tool["family"], tool["role"], false, nothing, nothing, "missing", nothing)
+    }
+    make started := time["perf_counter"]()
+    # py-try
+    make completed := subprocess["run"]([executable, tool["version_args"]], subprocess["DEVNULL"], subprocess["PIPE"], subprocess["PIPE"], true, "replace", timeout, false, false, {"NO_COLOR": "1", "TERM": "dumb", "LC_ALL": "C"})
+    # py-except subprocess.TimeoutExpired
+    vary elapsed := round(((time["perf_counter"]() - started) * 1000), 2)
+    yield ProbeResult(tool["language"], tool["command"], tool["family"], tool["role"], true, executable, nothing, "timeout", elapsed, "version probe timed out")
+    # py-except OSError
+    vary elapsed := round(((time["perf_counter"]() - started) * 1000), 2)
+    yield ProbeResult(tool["language"], tool["command"], tool["family"], tool["role"], true, executable, nothing, "error", elapsed, type(exc)["__name__"])
+    vary elapsed := round(((time["perf_counter"]() - started) * 1000), 2)
+    make version := _version_text(completed["stdout"], completed["stderr"])
+    make status := pick(((completed["returncode"] == 0) and version), "ok", "error")
+    make error := pick((status == "ok"), nothing, pick(completed["returncode"], "version probe exited " ++ text(completed["returncode"]), "no version text returned"))
+    yield ProbeResult(tool["language"], tool["command"], tool["family"], tool["role"], true, executable, version, status, elapsed, completed["returncode"], error)
+}
+
+craft inventory(tools, path, timeout, workers) {
+    if (not ((1 <= workers) and (workers <= 16))) {
+        # py-stmt: raise ValueError('workers must be between 1 and 16')
+    }
+    if (not ((0.1 <= timeout) and (timeout <= 10))) {
+        # py-stmt: raise ValueError('timeout must be between 0.1 and 10 seconds')
+    }
+    # py-with: ThreadPoolExecutor(max_workers=workers, thread_name_prefix='reaper-probe')
+    yield list(pool["map"]("lambda item: probe_toolchain(item, path=path, timeout=timeout)", tools))
+}
+
+craft build_report(results) {
+    make records := "[asdict(result) for result in results]"
+    make by_family := {}
+    each result in results {
+        make group := by_family["setdefault"](result["family"], {"total": 0, "found": 0, "ok": 0, "failed": 0})
+        # py-aug: group['total'] += 1
+        # py-aug: group['found'] += int(result.available)
+        # py-aug: group['ok'] += int(result.status == 'ok')
+        # py-aug: group['failed'] += int(result.status in {'timeout', 'error'})
+    }
+    yield {"schema": "reaper.toolchain-atlas.v1", "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "host": {"platform": platform["system"](), "release": platform["release"](), "architecture": platform["machine"](), "python": platform["python_version"]()}, "summary": {"catalogue_size": len(results), "available": sum("(result.available for result in results)"), "verified": sum("(result.status == 'ok' for result in results)"), "missing": sum("(result.status == 'missing' for result in results)"), "failed": sum("(result.status in {'timeout', 'error'} for result in results)")}, "families": by_family, "toolchains": records, "policy": {"source": "fixed_version_probe_arguments", "shell_execution": false, "project_code_execution": false, "bounded_timeout": true}}
+}
+
+craft render_markdown(report) {
+    make summary := report["summary"]
+    make lines := ["# Reaper Toolchain Atlas", "", "Generated: " ++ text(report["generated_at"]), "", "Detected " ++ text(summary["available"]) ++ " of " ++ text(summary["catalogue_size"]) ++ " toolchains; " ++ text(summary["verified"]) ++ " answered the version probe, " ++ text(summary["failed"]) ++ " probes failed.", "", "| Family | Total | Found | Verified | Failed |", "|---|---:|---:|---:|---:|"]
+    each _item in report["families"]["items"]() {
+        make _ := lines["append"]("| " ++ text(family) ++ " | " ++ text(values["total"]) ++ " | " ++ text(values["found"]) ++ " | " ++ text(values["ok"]) ++ " | " ++ text(values["failed"]) ++ " |")
+    }
+    make _ := lines["extend"](["", "| Language | Command | Status | Version |", "|---|---|---|---|"])
+    make tick := chr(96)
+    each item in report["toolchains"] {
+        make version := (item["version"] or "")["replace"]("|", "\\|")
+        make _ := lines["append"]("| " ++ text(item["language"]) ++ " | " ++ text(tick) ++ text(item["command"]) ++ text(tick) ++ " | " ++ text(item["status"]) ++ " | " ++ text(version) ++ " |")
+    }
+    yield ("\n"["join"](lines) + "\n")
+}
+
+craft render_table(results) {
+    make lines := []
+    each item in results {
+        make version := pick(item["version"], " — " ++ text(item["version"]), "")
+        make detail := pick(item["error"], " (" ++ text(item["error"]) ++ ")", "")
+        make elapsed := pick((item["duration_ms"] != nothing), text(item["duration_ms"]), "-")
+        make _ := lines["append"](text(item["status"]) ++ " " ++ text(item["language"]) ++ " " ++ text(item["command"]) ++ " " ++ text(elapsed) ++ " ms" ++ text(version) ++ text(detail))
+    }
+    make found := sum("(item.available for item in results)")
+    make verified := sum("(item.status == 'ok' for item in results)")
+    make _ := lines["append"]("\n" ++ text(found) ++ "/" ++ text(len(results)) ++ " present · " ++ text(verified) ++ " version probes verified")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make families := sorted("{tool.family for tool in TOOLCHAINS}")
+    make parser := argparse["ArgumentParser"]("Read-only inventory of installed language toolchains")
+    make _ := parser["add_argument"]("--format", ["table", "json", "markdown"], "table")
+    make _ := parser["add_argument"]("--available-only", "store_true", "hide toolchains not found on PATH")
+    make _ := parser["add_argument"]("--family", families, "append", "limit the inventory to a tool family")
+    make _ := parser["add_argument"]("--timeout", float, 2.0, "per-tool version probe timeout (0.1–10 seconds)")
+    make _ := parser["add_argument"]("--workers", int, 4, "parallel probes (1–16; output order remains stable)")
+    make _ := parser["add_argument"]("--search-path", "alternate PATH used only for tool discovery")
+    make _ := parser["add_argument"]("--output", "write the selected report format to a file")
+    make args := parser["parse_args"](argv)
+    if (not ((0.1 <= args["timeout"]) and (args["timeout"] <= 10))) {
+        make _ := parser["error"]("--timeout must be between 0.1 and 10 seconds")
+    }
+    if (not ((1 <= args["workers"]) and (args["workers"] <= 16))) {
+        make _ := parser["error"]("--workers must be between 1 and 16")
+    }
+    make selected := "[tool for tool in TOOLCHAINS if not args.family or tool.family in args.family]"
+    # py-try
+    vary results := inventory(selected, args["search_path"], args["timeout"], args["workers"])
+    # py-except ValueError
+    make _ := parser["error"](str(exc))
+    if args["available_only"] {
+        change results := "[item for item in results if item.available]"
+    }
+    make report := build_report(results)
+    if (args["format"] == "json") {
+        vary rendered := (json["dumps"](report, false, 2) + "\n")
+    } else {
+        if (args["format"] == "markdown") {
+            vary rendered := render_markdown(report)
+        } else {
+            vary rendered := (render_table(results) + "\n")
+        }
+    }
+    if args["output"] {
+        make target := Path(args["output"])
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := target["write_text"](rendered, "utf-8")
+    } else {
+        make _ := sys["stdout"]["write"](rendered)
+    }
+    yield pick(report["summary"]["failed"], 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

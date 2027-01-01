@@ -1,0 +1,64 @@
+# Maturity ledger. "contract" is not equivalent to "backend implemented".
+export craft capability_catalog() {
+    yield [
+        ["project-model", "contract", "Pure Reaper project and shot models"],
+        ["timeline-policy", "contract", "Frame-accurate timeline validation"],
+        ["exposure-sheet", "contract", "Frame and hold declarations"],
+        ["keyframe-policy", "contract", "Interpolation and keyframe validation"],
+        ["storyboard-model", "contract", "Shot planning and continuity metadata"],
+        ["generation-request", "contract", "Provider-neutral generation requests"],
+        ["prompt-brief-validation", "contract", "Validated universal video briefs and prompt packets"],
+        ["story-plan-contract", "contract", "Scene breakdown, shot assignment and frame-range validation"],
+        ["shot-director", "contract", "Camera, motion, visual direction and per-shot request construction"],
+        ["model-capability-routing", "contract", "Duration, resolution, mode, audio and reference-aware model selection"],
+        ["provider-adapter-abi", "contract", "Credential-reference manifests and normalized provider job envelopes"],
+        ["audio-subtitle-planning", "contract", "Voiceover, music, effects, subtitles and mix plan"],
+        ["generated-output-validation", "contract", "Output envelope, timing, resolution and color validation"],
+        ["ai-story-and-screenplay-planning", "contract", "Reaper AI story, script, character-bible and shot-breakdown requests"],
+        ["ai-multimodal-task-catalogue", "contract", "Versioned text, image, video, audio and film-generation task contracts"],
+        ["ai-provider-routing-and-trust", "contract", "Local-first provider selection and explicit remote consent"],
+        ["ai-generation-job-lifecycle", "contract", "Bounded submission, pause, resume, retry, cancellation and verified completion state"],
+        ["ai-frame-plan-and-exposure", "contract", "Deterministic frame batches, key anchors, exposure sheets and interpolation windows"],
+        ["ai-continuity-and-prompt-composition", "contract", "Character, world, style, camera and temporal prompt constraints"],
+        ["ai-generated-timeline-binding", "contract", "Verified generated assets mapped to frame-accurate clips and keyframes"],
+        ["ai-delivery-quality-gates", "contract", "Identity, temporal, visual and completeness scoring with human review"],
+        ["ai-film-pipeline-bridge", "contract", "Adapter from original DIND video briefs and shot plans to AI cinema requests"],
+        ["ai-inference-host-binding", "backend-required", "Actual local or approved remote model execution and provider credential handling"],
+        ["ai-media-transfer-and-verification", "backend-required", "Artifact transfer, digest verification, media probing and managed storage"],
+        ["ai-timeline-mutation-and-render", "backend-required", "Native timeline insertion, frame evaluation, encode and resumable render cache"],
+        ["generation-inference", "backend-required", "Qualified AI model provider and inference host"],
+        ["generation-job-dispatch", "backend-required", "Credential-safe submit, poll, cancel, retries and download worker"],
+        ["generated-media-ingest", "backend-required", "Host media registration and verified file transfer"],
+        ["audio-generation-runtime", "backend-required", "Voice, music, effects and speech alignment providers"],
+        ["compositing-graph", "contract", "Node and connection validation"],
+        ["gpu-compositor", "backend-required", "Native GPU execution and resource lifetime"],
+        ["color-management", "contract", "Color-space and transform declarations"],
+        ["codec-decode", "backend-required", "Licensed and tested media decoders"],
+        ["codec-encode", "backend-required", "Deterministic export encoders"],
+        ["render-engine", "backend-required", "Native frame evaluator and render scheduler"],
+        ["native-window-host", "backend-required", "Windowing, input and viewer surface"],
+        ["project-persistence", "backend-required", "Atomic host storage and recovery"],
+        ["audio-playback", "backend-required", "Realtime audio device and mixer host"],
+        ["character-bible", "contract", "Versioned identity, model-sheet references, costume and rights metadata"],
+        ["world-bible", "contract", "Canonical environment, prop, lighting, weather and palette continuity"],
+        ["creative-direction", "contract", "Project-wide visual grammar, lens, lighting, color and motion policies"],
+        ["storyboard-supervision", "contract", "Panel coverage, composition, eyeline, blocking and animatic schedule"],
+        ["feature-preparation", "backend-required", "Identity-conditioned storyboard and approved keyframe preparation"],
+        ["temporal-cinematic-qc", "contract", "Acceptance thresholds and bounded targeted repair decisions"],
+        ["vfx-graph-rendering", "backend-required", "EXR/AOV, GPU compositor and VFX graph execution"],
+        ["aces-ocio-finishing", "backend-required", "OCIO configuration, ACEScg transforms and calibrated finishing"],
+        ["audio-mix-master", "backend-required", "Dialogue-aware mix, stems, loudness and true-peak verification"],
+        ["cinema-master-qc", "backend-required", "Master decode, frame/audio integrity, metadata and checksum evidence"]
+    ]
+}
+
+export craft capability_state(capability_id) {
+    each item in capability_catalog() {
+        when item[0] == capability_id { yield item[1] }
+    }
+    yield "unknown"
+}
+
+export craft capability_is_executable(capability_id) {
+    yield capability_state(capability_id) == "implemented"
+}

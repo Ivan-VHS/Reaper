@@ -1,0 +1,18 @@
+# Converted from Python: integrated/DAK/projects/duckid/tests/test_bootstrap.py
+# Target language: Reaper (.rpr)
+
+# py-import: from duckid.bootstrap import build_manifest
+craft test_manifest_is_private_webhook_free_and_scoped_to_repository_work() {
+    make manifest := build_manifest("http://127.0.0.1:43123", "one-time-state")
+    # py-stmt: assert manifest['public'] is False
+    # py-stmt: assert manifest['default_events'] == []
+    # py-stmt: assert 'hook_attributes' not in manifest
+    # py-stmt: assert manifest['redirect_url'] == 'http://127.0.0.1:43123/manifest'
+    # py-stmt: assert manifest['setup_url'].endswith('/setup?state=one-time-state')
+    # py-stmt: assert manifest['default_permissions']['metadata'] == 'read'
+    # py-stmt: assert manifest['default_permissions']['contents'] == 'write'
+    # py-stmt: assert manifest['default_permissions']['pull_requests'] == 'write'
+    # py-stmt: assert manifest['default_permissions']['issues'] == 'write'
+    # py-stmt: assert manifest['default_permissions']['actions'] == 'read'
+    # py-stmt: assert manifest['default_permissions']['workflows'] == 'write'
+}

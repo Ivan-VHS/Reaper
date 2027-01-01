@@ -1,0 +1,7 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/desktop/__init__.py
+# Target language: Reaper (.rpr)
+
+# Native user-level desktop maintenance tools for DAKOS.
+# py-import: from .service import DesktopService, StartupManager, audit_desktop, host_snapshot, move_desktop_items_to_inbox
+# py-import: from .reaper import ReaperIntegrationError, ReaperWorkbench
+make __all__ := ["DesktopService", "StartupManager", "audit_desktop", "host_snapshot", "move_desktop_items_to_inbox", "ReaperIntegrationError", "ReaperWorkbench"]

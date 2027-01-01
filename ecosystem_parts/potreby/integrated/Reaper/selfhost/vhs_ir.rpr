@@ -1,0 +1,108 @@
+import "vhs_ir_core.rpr" as vhs_ir
+
+make type_i64 := ["i64", "primitive", "i64", [], []]
+make type_bool := ["bool", "primitive", "bool", [], []]
+make type_unit := ["unit", "primitive", "unit", [], []]
+make types := [type_i64, type_bool, type_unit]
+
+make constant_10 := ["i0", "const.i64", "v0", [], [], "owned", [0, 2]]
+make constant_20 := ["i1", "const.i64", "v1", [], [], "owned", [3, 5]]
+make checked_sum := ["i2", "add.i64.checked", "v2", ["v0", "v1"], ["panic"], "owned", [0, 5]]
+make return_sum := ["return", ["v2"], [], [], [0, 5]]
+make entry_block := [0, [constant_10, constant_20, checked_sum], return_sum]
+
+make values := [
+    ["v0", "i64", "owned", 0, 0],
+    ["v1", "i64", "owned", 0, 1],
+    ["v2", "i64", "owned", 0, 2]
+]
+
+make valid_module := [
+    "vhs.ir.v1",
+    "sample.checked-arithmetic",
+    "reaper",
+    "1.0.0",
+    ["sample.rpr", 5],
+    types,
+    values,
+    [entry_block],
+    ["panic"],
+    ["x86_64", "DABI64", "sysv64", []],
+    [5, 4096, 64, 0, 1000],
+    0
+]
+
+assert(vhs_ir["vhs_ir_verify"](valid_module)[0] == "OK", "valid checked-arithmetic module rejected")
+
+make bad_span_instruction := ["i0", "const.i64", "v0", [], [], "owned", [0, 6]]
+make bad_span_block := [0, [bad_span_instruction, constant_20, checked_sum], return_sum]
+make bad_span_module := [
+    "vhs.ir.v1", "bad-span", "reaper", "1.0.0", ["sample.rpr", 5],
+    types, values, [bad_span_block], ["panic"],
+    ["x86_64", "DABI64", "sysv64", []], [5, 4096, 64, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](bad_span_module)[0] == "ERR", "out-of-range byte span accepted")
+
+make missing_effect_module := [
+    "vhs.ir.v1", "missing-effect", "reaper", "1.0.0", ["sample.rpr", 5],
+    types, values, [entry_block], [],
+    ["x86_64", "DABI64", "sysv64", []], [5, 4096, 64, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](missing_effect_module)[0] == "ERR", "undeclared panic effect accepted")
+
+make low_step_budget_module := [
+    "vhs.ir.v1", "low-budget", "reaper", "1.0.0", ["sample.rpr", 5],
+    types, values, [entry_block], ["panic"],
+    ["x86_64", "DABI64", "sysv64", []], [5, 4096, 2, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](low_step_budget_module)[0] == "ERR", "over-budget module accepted")
+
+make condition := ["b0", "const.bool", "vb", [], [], "owned", [0, 1]]
+make branch := ["branch", ["vb"], [1, 2], [], [0, 1]]
+make return_left := ["return", [], [], [], [0, 1]]
+make return_right := ["return", [], [], [], [0, 1]]
+make branch_blocks := [
+    [0, [condition], branch],
+    [1, [], return_left],
+    [2, [], return_right]
+]
+make branch_values := [["vb", "bool", "owned", 0, 0]]
+make branch_module := [
+    "vhs.ir.v1", "valid-branch", "reaper", "1.0.0", ["branch.rpr", 1],
+    types, branch_values, branch_blocks, [],
+    ["x86_64", "DABI64", "sysv64", []], [1, 1024, 16, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](branch_module)[0] == "OK", "valid branching CFG rejected")
+
+make missing_branch := ["branch", ["vb"], [1, 9], [], [0, 1]]
+make missing_target_module := [
+    "vhs.ir.v1", "missing-target", "reaper", "1.0.0", ["branch.rpr", 1],
+    types, branch_values, [[0, [condition], missing_branch], [1, [], return_left]], [],
+    ["x86_64", "DABI64", "sysv64", []], [1, 1024, 16, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](missing_target_module)[0] == "ERR", "missing CFG successor accepted")
+
+make unreachable_blocks := [
+    [0, [condition], branch],
+    [1, [], return_left],
+    [2, [], return_right],
+    [9, [], return_right]
+]
+make unreachable_module := [
+    "vhs.ir.v1", "unreachable", "reaper", "1.0.0", ["branch.rpr", 1],
+    types, branch_values, unreachable_blocks, [],
+    ["x86_64", "DABI64", "sysv64", []], [1, 1024, 16, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](unreachable_module)[0] == "ERR", "unreachable basic block accepted")
+
+make invalid_type_value := [
+    "v0", "unknown.type", "owned", 0, 0
+]
+make invalid_type_module := [
+    "vhs.ir.v1", "invalid-type", "reaper", "1.0.0", ["sample.rpr", 5],
+    types, [invalid_type_value, values[1], values[2]], [entry_block], ["panic"],
+    ["x86_64", "DABI64", "sysv64", []], [5, 4096, 64, 0, 1000], 0
+]
+assert(vhs_ir["vhs_ir_verify"](invalid_type_module)[0] == "ERR", "unknown value type accepted")
+
+emit "VHS_IR_CONFORMANCE_OK"

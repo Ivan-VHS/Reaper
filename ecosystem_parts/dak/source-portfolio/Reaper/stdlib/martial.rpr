@@ -1,0 +1,163 @@
+# Martial Guardian scoring primitives for bounded Wushu and Wuxia game systems.
+# All metrics and weights are integer values in the inclusive range 0..100.
+# The result is a deterministic training-fit score in the range 0..100.
+# Invalid metrics or invalid weights return -1. No external effects are performed.
+
+export craft martial_score(
+    stance, balance, timing, control,
+    awareness, mobility, weapon_skill, discipline,
+    stance_weight, balance_weight, timing_weight, control_weight,
+    awareness_weight, mobility_weight, weapon_weight, discipline_weight
+) {
+    when stance < 0 or stance > 100 or
+         balance < 0 or balance > 100 or
+         timing < 0 or timing > 100 or
+         control < 0 or control > 100 or
+         awareness < 0 or awareness > 100 or
+         mobility < 0 or mobility > 100 or
+         weapon_skill < 0 or weapon_skill > 100 or
+         discipline < 0 or discipline > 100 {
+        yield -1
+    }
+
+    when stance % 1 != 0 or balance % 1 != 0 or
+         timing % 1 != 0 or control % 1 != 0 or
+         awareness % 1 != 0 or mobility % 1 != 0 or
+         weapon_skill % 1 != 0 or discipline % 1 != 0 {
+        yield -1
+    }
+
+    when stance_weight < 0 or stance_weight > 100 or
+         balance_weight < 0 or balance_weight > 100 or
+         timing_weight < 0 or timing_weight > 100 or
+         control_weight < 0 or control_weight > 100 or
+         awareness_weight < 0 or awareness_weight > 100 or
+         mobility_weight < 0 or mobility_weight > 100 or
+         weapon_weight < 0 or weapon_weight > 100 or
+         discipline_weight < 0 or discipline_weight > 100 {
+        yield -1
+    }
+
+    when stance_weight % 1 != 0 or balance_weight % 1 != 0 or
+         timing_weight % 1 != 0 or control_weight % 1 != 0 or
+         awareness_weight % 1 != 0 or mobility_weight % 1 != 0 or
+         weapon_weight % 1 != 0 or discipline_weight % 1 != 0 {
+        yield -1
+    }
+
+    when stance_weight + balance_weight + timing_weight + control_weight +
+         awareness_weight + mobility_weight + weapon_weight + discipline_weight != 100 {
+        yield -1
+    }
+
+    yield (
+        stance * stance_weight +
+        balance * balance_weight +
+        timing * timing_weight +
+        control * control_weight +
+        awareness * awareness_weight +
+        mobility * mobility_weight +
+        weapon_skill * weapon_weight +
+        discipline * discipline_weight
+    ) // 100
+}
+
+# Guardian — Martial Arts Fantasy and Wushu.
+export craft guardian_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 16, 14, 12, 16, 10, 8, 4, 20)
+}
+
+# Watchman — Chinese Heroic Fantasy and Gongfu.
+export craft watchman_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 10, 10, 14, 14, 20, 8, 4, 20)
+}
+
+# Lookout — Chinese Martial Arts Fiction and Chinese Martial Arts.
+export craft lookout_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 8, 8, 12, 10, 28, 14, 4, 16)
+}
+
+# Sentry — Wushu Fantasy and Chinese Boxing.
+export craft sentry_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 14, 12, 20, 16, 10, 8, 4, 16)
+}
+
+# Guard — Jianghu Fiction and Shaolin Kung Fu.
+export craft guard_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 20, 16, 10, 18, 8, 6, 4, 18)
+}
+
+# Protector — Eastern Martial Arts.
+export craft protector_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 14, 16, 12, 20, 16, 8, 2, 12)
+}
+
+# Shou — Oriental Fantasy and Combat Arts.
+export craft shou_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 16, 18, 10, 18, 10, 8, 2, 18)
+}
+
+# Warden — Swordplay Fantasy and Fighting Arts.
+export craft warden_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 10, 12, 18, 12, 10, 12, 20, 6)
+}
+
+# Custodian — Kung Fu Fantasy and Traditional Wushu.
+export craft custodian_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 20, 14, 10, 16, 10, 6, 2, 22)
+}
+
+# Defender — Chinese Swordplay and Chinese Fighting.
+export craft defender_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 12, 12, 18, 18, 10, 8, 14, 8)
+}
+
+# Overseer — Ancient Chinese Fantasy and Martial Discipline.
+export craft overseer_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 12, 10, 10, 14, 18, 6, 4, 26)
+}
+
+# Vigil — Wuxia and Hand-to-Hand Combat.
+export craft vigil_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 10, 14, 20, 20, 10, 10, 2, 14)
+}
+
+# Watcher — Xianxia and Unarmed Combat.
+export craft watcher_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 12, 16, 16, 20, 12, 10, 0, 14)
+}
+
+# Patrol — Wuxia Fiction and Combat Training.
+export craft patrol_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 10, 12, 14, 14, 18, 16, 2, 14)
+}
+
+# Gatekeeper — Martial Hero Fiction and Self-Defense Arts.
+export craft gatekeeper_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 16, 14, 14, 20, 16, 8, 2, 10)
+}
+
+# Shouwangzhe — Chinese Action Fantasy and Eastern Martial Arts.
+export craft shouwangzhe_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 8, 10, 14, 12, 24, 14, 4, 14)
+}
+
+# Safeguard — Epic Swordsmanship and Shaolin Fighting.
+export craft safeguard_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 12, 12, 16, 16, 8, 8, 14, 14)
+}
+
+# Monitor — Eastern Swordplay and Chinese Combat Arts.
+export craft monitor_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 10, 10, 16, 14, 18, 8, 16, 8)
+}
+
+# Observer — Historical Martial Arts Fantasy and Ancient Martial Arts.
+export craft observer_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 14, 12, 14, 14, 12, 8, 8, 18)
+}
+
+# Shouwei — Mythic Martial Arts Fiction and Martial Traditions.
+export craft shouwei_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline) {
+    yield martial_score(stance, balance, timing, control, awareness, mobility, weapon_skill, discipline, 14, 16, 10, 18, 12, 8, 2, 20)
+}

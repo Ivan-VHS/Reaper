@@ -1,0 +1,28 @@
+# Converted from Python: integrated/Reaper/tests/test_offline_fighting_conformance.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.runtime import Interpreter
+# class OfflineFightingConformanceTests(unittest.TestCase)
+craft OfflineFightingConformanceTests__test_contract_matches_on_treewalk_and_vm(self) {
+    make repo_root := Path(__file__)["resolve"]()["parents"][1]
+    make source_path := ((repo_root / "tests") / "offline_fighting_conformance.rpr")
+    make source := source_path["read_text"]("utf-8")
+    make observed := {}
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make result := Interpreter(output["append"])["run"](source, "tests/offline_fighting_conformance.rpr", engine)
+        make _ := self["assertIsNone"](result)
+        # py-assign: observed[engine] = output
+        vary _tmp_assign := output
+    }
+    make expected := ["REAPER_OFFLINE_FIGHTING_V1:PASS"]
+    make _ := self["assertEqual"](observed["treewalk"], expected)
+    make _ := self["assertEqual"](observed["vm"], expected)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

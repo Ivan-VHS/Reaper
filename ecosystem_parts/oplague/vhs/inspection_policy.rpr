@@ -1,0 +1,73 @@
+# OPlague read-only inspection policy v1.
+# Admission contract for OPL inspection requests.
+# This module validates a request; it never opens, loads, installs or mutates an artifact.
+
+make opl_inspection_actions := ["inspect", "require", "report", "hash", "parse", "signature_check"]
+make opl_inspection_artifacts := ["INF", "UDRV", "PE", "DRIVER", "DLL", "CONFIG", "REPORT"]
+
+export craft opl_action_is_read_only(action) {
+    yield contains(opl_inspection_actions, action)
+}
+
+export craft opl_artifact_is_supported(kind) {
+    yield contains(opl_inspection_artifacts, kind)
+}
+
+export craft opl_relative_path_admit(path) {
+    when size(path) == 0 {
+        yield ["ERR", "OPL-VHS-0001", "path is empty"]
+    }
+    when starts_with(path, "/") or starts_with(path, "\\") {
+        yield ["ERR", "OPL-VHS-0002", "absolute paths are not admitted"]
+    }
+    when contains(path, "..") or contains(path, "\\") or contains(path, ":") {
+        yield ["ERR", "OPL-VHS-0003", "parent traversal, backslashes and drive prefixes are not admitted"]
+    }
+    yield ["OK", path]
+}
+
+export craft opl_workspace_limits_validate(max_files, max_file_bytes) {
+    when max_files < 1 or max_files > 128 or max_files % 1 != 0 {
+        yield ["ERR", "OPL-VHS-0004", "max_files must be between 1 and 128"]
+    }
+    when max_file_bytes < 1 or max_file_bytes > 536870912 or max_file_bytes % 1 != 0 {
+        yield ["ERR", "OPL-VHS-0005", "max_file_bytes must be between 1 and 512 MiB"]
+    }
+    yield ["OK", max_files, max_file_bytes, 2147483648]
+}
+
+export craft opl_inspection_request_validate(action, artifact_kind, file_bytes, max_files, max_file_bytes, inspected_files, total_bytes) {
+    when not opl_action_is_read_only(action) {
+        yield ["ERR", "OPL-VHS-0006", "action is not in the read-only inspection allowlist", action]
+    }
+    when not opl_artifact_is_supported(artifact_kind) {
+        yield ["ERR", "OPL-VHS-0007", "artifact kind is not supported by OPL v1", artifact_kind]
+    }
+    make limits := opl_workspace_limits_validate(max_files, max_file_bytes)
+    when limits[0] != "OK" {
+        yield limits
+    }
+    when file_bytes < 0 or file_bytes % 1 != 0 or inspected_files < 0 or inspected_files % 1 != 0 or total_bytes < 0 or total_bytes % 1 != 0 {
+        yield ["ERR", "OPL-VHS-0008", "inspection byte and file counts must be non-negative whole numbers"]
+    }
+    when file_bytes > max_file_bytes {
+        yield ["ERR", "OPL-VHS-0009", "single artifact exceeds the workspace byte limit", file_bytes, max_file_bytes]
+    }
+    when inspected_files >= max_files {
+        yield ["ERR", "OPL-VHS-0010", "workspace file-count budget is exhausted", inspected_files, max_files]
+    }
+    when total_bytes + file_bytes > limits[3] {
+        yield ["ERR", "OPL-VHS-0011", "total inspection budget exceeds 2 GiB", total_bytes, file_bytes]
+    }
+    yield ["INSPECT_PLAN_V1", action, artifact_kind, file_bytes, max_files, max_file_bytes, "read_only_not_executed"]
+}
+
+export craft opl_operation_admit(action) {
+    when action == "install" or action == "load" or action == "unload" or action == "execute" or action == "write" or action == "delete" or action == "driver_start" or action == "device_probe" or action == "network_connect" {
+        yield ["DENY", "OPL-VHS-0012", "OPlague is a read-only inspection workbench", action]
+    }
+    when opl_action_is_read_only(action) {
+        yield ["INSPECT_ONLY", action]
+    }
+    yield ["DENY", "OPL-VHS-0013", "unknown action fails closed", action]
+}

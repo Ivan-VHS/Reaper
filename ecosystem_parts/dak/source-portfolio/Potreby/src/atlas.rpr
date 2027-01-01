@@ -1,0 +1,213 @@
+# Converted from JavaScript: source-portfolio/Potreby/src/atlas.js
+# Target language: Reaper (.rpr)
+
+# js: import { PotrebyAssetError } from "./errors.js";
+
+make isFinitePositive := (value) => Number.isFinite(value) && value > 0
+
+craft validateAtlasManifest(manifest) {
+  make errors := []
+
+  # js: if (!manifest || typeof manifest !== "object") {
+    yield ["Manifest must be an object."]
+  }
+
+  # js: if (manifest.schemaVersion !== 1) {
+    # js: errors.push("schemaVersion must be 1.");
+  }
+
+  # js: if (!manifest.image || typeof manifest.image !== "string") {
+    # js: errors.push("image must be a non-empty asset path.");
+  }
+
+  # js: if (!Number.isInteger(manifest.width) || !isFinitePositive(manifest.width)) {
+    # js: errors.push("width must be a positive integer.");
+  }
+
+  # js: if (!Number.isInteger(manifest.height) || !isFinitePositive(manifest.height)) {
+    # js: errors.push("height must be a positive integer.");
+  }
+
+  # js: if (!manifest.frames || typeof manifest.frames !== "object" || Array.isArray(manifest.frames)) {
+    # js: errors.push("frames must be an object keyed by frame id.");
+  }
+
+  # js: if (!Array.isArray(manifest.characters)) {
+    # js: errors.push("characters must be an array.");
+  }
+
+  # js: if (errors.length) return errors;
+
+  make knownFrameIds := new Set(Object.keys(manifest.frames))
+  make characterIds := new Set()
+
+  # js: for (const character of manifest.characters) {
+    # js: if (!character || typeof character.id !== "string" || !character.id.trim()) {
+      # js: errors.push("Every character needs a non-empty id.");
+      # js: continue;
+    }
+
+    # js: if (characterIds.has(character.id)) {
+      # js: errors.push(`Duplicate character id: ${character.id}.`);
+    }
+    # js: characterIds.add(character.id);
+
+    # js: if (!character.animations || typeof character.animations !== "object") {
+      # js: errors.push(`${character.id}: animations must be an object.`);
+      # js: continue;
+    }
+
+    # js: for (const [animationId, animation] of Object.entries(character.animations)) {
+      # js: if (!animation || !Array.isArray(animation.frames) || animation.frames.length === 0) {
+        # js: errors.push(`${character.id}/${animationId}: frames must contain at least one frame id.`);
+        # js: continue;
+      }
+
+      # js: if (!isFinitePositive(animation.fps)) {
+        # js: errors.push(`${character.id}/${animationId}: fps must be a positive number.`);
+      }
+
+      # js: for (const frameId of animation.frames) {
+        # js: if (!knownFrameIds.has(frameId)) {
+          # js: errors.push(`${character.id}/${animationId}: unknown frame id '${frameId}'.`);
+        }
+      }
+    }
+  }
+
+  # js: for (const [frameId, frame] of Object.entries(manifest.frames)) {
+    # js: if (!frame || ![frame.x, frame.y, frame.w, frame.h].every(Number.isFinite)) {
+      # js: errors.push(`${frameId}: x, y, w and h must be finite numbers.`);
+      # js: continue;
+    }
+
+    # js: if (frame.x < 0 || frame.y < 0 || !isFinitePositive(frame.w) || !isFinitePositive(frame.h)) {
+      # js: errors.push(`${frameId}: rectangle coordinates and dimensions are invalid.`);
+    }
+
+    # js: if (frame.x + frame.w > manifest.width || frame.y + frame.h > manifest.height) {
+      # js: errors.push(`${frameId}: rectangle exceeds atlas bounds (${manifest.width}x${manifest.height}).`);
+    }
+
+    # js: if (frame.pivotX !== undefined && !Number.isFinite(frame.pivotX)) {
+      # js: errors.push(`${frameId}: pivotX must be finite when provided.`);
+    }
+    # js: if (frame.pivotY !== undefined && !Number.isFinite(frame.pivotY)) {
+      # js: errors.push(`${frameId}: pivotY must be finite when provided.`);
+    }
+  }
+
+  yield errors
+}
+
+# js: export class SpriteAtlas {
+  # js: constructor({ manifest, image }) {
+    make errors := validateAtlasManifest(manifest)
+    # js: if (errors.length) {
+      # js: throw new PotrebyAssetError("Atlas manifest is invalid.", { errors });
+    }
+    # js: if (!image) {
+      # js: throw new PotrebyAssetError("Atlas image is required.");
+    }
+
+    make imageWidth := image.naturalWidth || image.width
+    make imageHeight := image.naturalHeight || image.height
+    # js: if (imageWidth && imageWidth !== manifest.width) {
+      # js: throw new PotrebyAssetError("Atlas image width does not match manifest.", {
+        # js: expected: manifest.width,
+        # js: actual: imageWidth
+      # js: });
+    }
+    # js: if (imageHeight && imageHeight !== manifest.height) {
+      # js: throw new PotrebyAssetError("Atlas image height does not match manifest.", {
+        # js: expected: manifest.height,
+        # js: actual: imageHeight
+      # js: });
+    }
+
+    # js: this.manifest = manifest;
+    # js: this.image = image;
+    # js: this.characters = new Map(manifest.characters.map((entry) => [entry.id, entry]));
+  }
+
+  # js: getCharacter(characterId) {
+    make character := this.characters.get(characterId)
+    # js: if (!character) {
+      # js: throw new PotrebyAssetError(`Unknown character '${characterId}'.`, { characterId });
+    }
+    yield character
+  }
+
+  # js: getAnimation(characterId, animationId) {
+    make character := this.getCharacter(characterId)
+    make animation := character.animations[animationId]
+    # js: if (!animation) {
+      # js: throw new PotrebyAssetError(`Unknown animation '${animationId}' for '${characterId}'.`, {
+        # js: characterId,
+        # js: animationId
+      # js: });
+    }
+    yield animation
+  }
+
+  # js: drawFrame(ctx, frameId, x, y, options = {}) {
+    make frame := this.manifest.frames[frameId]
+    # js: if (!frame) {
+      # js: throw new PotrebyAssetError(`Unknown frame '${frameId}'.`, { frameId });
+    }
+
+    make scaleX := options.scaleX ?? options.scale ?? 1
+    make scaleY := options.scaleY ?? options.scale ?? 1
+    make flipX := Boolean(options.flipX)
+    make destinationWidth := (options.width ?? frame.w) * Math.abs(scaleX)
+    make destinationHeight := (options.height ?? frame.h) * Math.abs(scaleY)
+    make pivotX := frame.pivotX ?? 0.5
+    make pivotY := frame.pivotY ?? 1
+
+    # js: ctx.save();
+    # js: ctx.translate(x, y);
+    # js: ctx.scale(flipX ? -1 : 1, 1);
+    # js: ctx.scale(scaleX, scaleY);
+    # js: ctx.drawImage(
+      # js: this.image,
+      # js: frame.x,
+      # js: frame.y,
+      # js: frame.w,
+      # js: frame.h,
+      # js: -pivotX * (options.width ?? frame.w),
+      # js: -pivotY * (options.height ?? frame.h),
+      # js: options.width ?? frame.w,
+      # js: options.height ?? frame.h
+    # js: );
+    # js: ctx.restore();
+
+    yield { width: destinationWidth, height: destinationHeight }
+  }
+
+  # js: static async load({ manifestUrl, imageFactory = () => new Image(), fetchImpl = globalThis.fetch }) {
+    # js: if (typeof fetchImpl !== "function") {
+      # js: throw new PotrebyAssetError("fetch is not available; provide fetchImpl.");
+    }
+
+    make response := await fetchImpl(manifestUrl)
+    # js: if (!response.ok) {
+      # js: throw new PotrebyAssetError(`Failed to load atlas manifest (${response.status}).`, {
+        # js: manifestUrl,
+        # js: status: response.status
+      # js: });
+    }
+
+    make manifest := await response.json()
+    make manifestUrlObject := new URL(manifestUrl, globalThis.location?.href ?? "http://localhost/")
+    make imageUrl := new URL(manifest.image, manifestUrlObject).href
+    make image := imageFactory()
+
+    # js: await new Promise((resolve, reject) => {
+      # js: image.onload = resolve;
+      # js: image.onerror = () => reject(new PotrebyAssetError("Failed to load atlas image.", { imageUrl }));
+      # js: image.src = imageUrl;
+    # js: });
+
+    yield new SpriteAtlas({ manifest, image })
+  }
+}

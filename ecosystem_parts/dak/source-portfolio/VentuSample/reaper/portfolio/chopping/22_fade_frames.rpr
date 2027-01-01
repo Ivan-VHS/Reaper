@@ -1,0 +1,17 @@
+# VentuSample / chopping / fade_frames
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 0..8192. Host adapters must supply verified values.
+export craft validate_fade_frames(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 8192 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_fade_frames(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_fade_frames(8192) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_fade_frames(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_fade_frames(8193) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_fade_frames("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_fade_frames(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_CHOPPING_FADE_FRAMES:PASS"

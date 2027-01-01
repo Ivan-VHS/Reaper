@@ -1,0 +1,35 @@
+# External native host adapter qualification checklist.
+# This file is a Reaper contract only; it does not contain an OS window backend.
+export craft adapter_requirements() {
+    yield [
+        ["ABI", "Reaper RGUI_NATIVE_HOST_ABI_V1 == 1"],
+        ["surface", "create_surface and destroy_surface use host-owned surface handles"],
+        ["render", "begin_frame, draw_component and present preserve RGUI paint order"],
+        ["input", "poll_event emits bounded, sequenced, surface-scoped events"],
+        ["dispatch", "dispatch_action accepts only registered action IDs from the DIND manifest"],
+        ["display", "explicit display capability required; no display-mode writes"],
+        ["accessibility", "accessible names and keyboard focus must reach platform accessibility APIs"],
+        ["DPI", "logical-pixel geometry is mapped to current monitor scale"],
+        ["lifecycle", "window close, host failure and revoked capability release all surfaces"],
+        ["security", "no arbitrary command execution, path mutation or credential export"]
+    ]
+}
+
+export craft adapter_qualification_gates() {
+    yield [
+        ["G0", "Adapter library is signed/trusted and loaded only after explicit operator path selection."],
+        ["G1", "RGUI host ABI and capability validation pass."],
+        ["G2", "Window create/close, render and failure cleanup pass on target OS."],
+        ["G3", "Pointer, keyboard, focus, resize, DPI and accessibility tests pass."],
+        ["G4", "All UI actions map to DIND's registered action catalogue."],
+        ["G5", "Long-running playback and timeline interaction pass frame-pacing tests."]
+    ]
+}
+
+export craft adapter_present_in_repository() {
+    yield false
+}
+
+export craft adapter_readiness() {
+    yield ["external-adapter-required", "The DIND repository contains the Reaper scene and FFI contract, not a compiled OS window provider."]
+}

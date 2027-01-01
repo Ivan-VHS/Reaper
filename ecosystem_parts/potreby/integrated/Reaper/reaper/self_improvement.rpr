@@ -1,0 +1,332 @@
+# Converted from Python: integrated/Reaper/reaper/self_improvement.py
+# Target language: Reaper (.rpr)
+
+# Bounded, review-gated improvement cycles for Reaper's .rpr sources.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, dataclass
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from time import perf_counter
+# py-import: from typing import Callable, Sequence
+make MAX_CYCLES := 8
+make MAX_PATCH_BYTES := 1000000
+make MAX_CHANGED_FILES := 32
+make MAX_CHANGED_LINES := 5000
+# class SelfImprovementError(ValueError)
+# The repository or candidate violated an evolution gate.
+# class CheckResult
+# py-ann: name: str
+# py-ann: passed: bool
+# py-ann: duration_seconds: float
+# py-ann: summary: str
+# class ProposalContext
+# py-ann: cycle: int
+# py-ann: base_commit: str
+# py-ann: previous_feedback: str
+# py-ann: accepted_patch_digests: tuple[str, ...]
+# py-ann: current_diff: str
+# class PatchProposal
+# py-ann: patch: str
+# py-ann: summary: str
+# class CycleResult
+# py-ann: cycle: int
+# py-ann: summary: str
+# py-ann: patch_sha256: str
+# py-ann: changed_paths: tuple[str, ...]
+# py-ann: passed: bool
+# py-ann: checks: tuple[CheckResult, ...]
+# py-ann: feedback: str
+# class SelfImprovementReport
+# py-ann: root: str
+# py-ann: base_commit: str
+# py-ann: status: str
+# py-ann: cycles: tuple[CycleResult, ...]
+# py-ann: baseline_checks: tuple[CheckResult, ...]
+# py-ann: accepted_patch: str
+# py-ann: feedback: str
+# @property
+craft SelfImprovementReport__ready_for_review(self) {
+    yield (bool(self["accepted_patch"]) and (self["status"] in ["ready_for_review", "partial_review_ready", "cycle_budget_reached"]))
+}
+
+craft SelfImprovementReport__to_dict(self) {
+    make result := asdict(self)
+    # py-assign: result['ready_for_review'] = self.ready_for_review
+    vary _tmp_assign := self["ready_for_review"]
+    if (not include_patch) {
+        make _ := result["pop"]("accepted_patch")
+        # py-assign: result['accepted_patch_sha256'] = hashlib.sha256(self.accepted_patch.encode('utf-8')).hexdigest() if self.accepted_patch else ''
+        change _tmp_assign := pick(self["accepted_patch"], hashlib["sha256"](self["accepted_patch"]["encode"]("utf-8"))["hexdigest"](), "")
+    }
+    yield result
+}
+
+craft SelfImprovementReport__to_json(self) {
+    yield json["dumps"](self["to_dict"](include_patch), false, 2)
+}
+
+make ProposalProvider := Callable[[[ProposalContext], bin_op("BitOr", PatchProposal, nothing)]]
+# class SelfImprovementLoop
+# Test provider-generated .rpr patches in a disposable Git worktree.
+#
+#     The provider is caller-supplied. This class neither connects to a model nor
+#     writes, commits, pushes, approves or merges changes in the user's checkout.
+#
+craft SelfImprovementLoop____init__(self, root, proposal_provider) {
+    make candidate := Path(root)["expanduser"]()
+    if candidate["is_symlink"]() {
+        # py-stmt: raise SelfImprovementError('repository root must not be a symbolic link')
+    }
+    # py-try
+    # py-assign: self.root = candidate.resolve(strict=True)
+    vary _tmp_assign := candidate["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise SelfImprovementError(f'cannot resolve repository root: {error}') from error
+    if ((not self["root"]["is_dir"]()) or (not callable(proposal_provider))) {
+        # py-stmt: raise SelfImprovementError('repository root and callable proposal provider are required')
+    }
+    if ((type(max_cycles) != int) or (not ((1 <= max_cycles) and (max_cycles <= MAX_CYCLES)))) {
+        # py-stmt: raise SelfImprovementError(f'max_cycles must be between 1 and {MAX_CYCLES}')
+    }
+    if ((type(timeout_seconds) != int) or (not ((1 <= timeout_seconds) and (timeout_seconds <= 1800)))) {
+        # py-stmt: raise SelfImprovementError('timeout_seconds must be between 1 and 1800')
+    }
+    # py-assign: self.provider = proposal_provider
+    change _tmp_assign := proposal_provider
+    # py-assign: self.max_cycles = max_cycles
+    change _tmp_assign := max_cycles
+    # py-assign: self.timeout_seconds = timeout_seconds
+    change _tmp_assign := timeout_seconds
+}
+
+craft SelfImprovementLoop___run(self, command, cwd, input_text, timeout) {
+    make env := os["environ"]["copy"]()
+    # py-assign: env['GIT_TERMINAL_PROMPT'] = '0'
+    vary _tmp_assign := "0"
+    # py-try
+    yield subprocess["run"](list(command), cwd, input_text, true, true, "utf-8", "replace", (timeout or self["timeout_seconds"]), false, false, env)
+    # py-except (OSError, subprocess.TimeoutExpired)
+    # py-stmt: raise SelfImprovementError(f'command failed or timed out: {command[0]}: {error}') from error
+}
+
+craft SelfImprovementLoop___git(self, cwd) {
+    make result := self["_run"](["git", args], cwd, input_text, 30)
+    if result["returncode"] {
+        # py-stmt: raise SelfImprovementError((result.stderr or result.stdout).strip() or f'git {args[0]} failed')
+    }
+    yield result["stdout"]["strip"]()
+}
+
+craft SelfImprovementLoop___base_commit(self) {
+    make top := Path(self["_git"](self["root"], "rev-parse", "--show-toplevel"))["resolve"]()
+    if (top != self["root"]) {
+        # py-stmt: raise SelfImprovementError('root must be the Git repository top-level directory')
+    }
+    if self["_git"](self["root"], "status", "--porcelain", "--untracked-files=all") {
+        # py-stmt: raise SelfImprovementError('repository checkout is not clean; commit or stash changes first')
+    }
+    yield self["_git"](self["root"], "rev-parse", "HEAD")
+}
+
+craft SelfImprovementLoop___check(self, cwd, name, command) {
+    make start := perf_counter()
+    # py-try
+    make result := self["_run"](command, cwd)
+    make output := ((result["stdout"] + "\n") + result["stderr"])["strip"]()
+    make summary := ("\n"["join"](output["splitlines"]()[slice_range((-10), nothing)]) or "exit " ++ text(result["returncode"]))
+    yield CheckResult(name, (result["returncode"] == 0), (perf_counter() - start), summary)
+    # py-except SelfImprovementError
+    yield CheckResult(name, false, (perf_counter() - start), str(error))
+}
+
+craft SelfImprovementLoop___checks(self, cwd, changed) {
+    make checks := [self["_check"](cwd, "python-syntax", [sys["executable"], "-m", "compileall", "-q", "reaper", "tests"])]
+    if (not checks[(-1)]["passed"]) {
+        yield tuple(checks)
+    }
+    make _ := checks["append"](self["_check"](cwd, "python-tests", [sys["executable"], "-m", "unittest", "discover", "-s", "tests", "-v"]))
+    if (not checks[(-1)]["passed"]) {
+        yield tuple(checks)
+    }
+    make runner := ((cwd / "selfhost") / "reaper_test_runner.rpr")
+    if runner["is_file"]() {
+        make _ := checks["append"](self["_check"](cwd, "reaper-selfhost-tests", [sys["executable"], "-m", "reaper", str(runner["relative_to"](cwd))]))
+        if (not checks[(-1)]["passed"]) {
+            yield tuple(checks)
+        }
+    }
+    each name in sorted(set(changed)) {
+        if (not name["endswith"](".rpr")) {
+            continue
+        }
+        make _ := checks["append"](self["_check"](cwd, "reaper-check:" ++ text(name), [sys["executable"], "-m", "reaper", "--check", name]))
+        if (not checks[(-1)]["passed"]) {
+            yield tuple(checks)
+        }
+    }
+    each name in sorted(set(changed)) {
+        make path := PurePosixPath(name)
+        if ((path["suffix"] == ".rpr") and (path["name"]["endswith"]("_tests.rpr") or ("tests" in path["parts"]))) {
+            make _ := checks["append"](self["_check"](cwd, "reaper-test:" ++ text(name), [sys["executable"], "-m", "reaper", name]))
+            if (not checks[(-1)]["passed"]) {
+                yield tuple(checks)
+            }
+        }
+    }
+    yield tuple(checks)
+}
+
+craft SelfImprovementLoop___changed_paths(self, cwd) {
+    make output := self["_git"](cwd, "diff", "--name-status", "--no-renames", "HEAD")
+    make paths := []
+    each row in output["splitlines"]() {
+        # py-assign: status, name = row.split('\t', 1)
+        vary _tmp_assign := row["split"]("\t", 1)
+        make status := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        if (not (status in ["A", "M"])) {
+            # py-stmt: raise SelfImprovementError(f'additions and edits only; rejected {status}: {name}')
+        }
+        make _ := paths["append"](name)
+    }
+    yield tuple(sorted(paths))
+}
+
+craft SelfImprovementLoop___apply_and_validate(self, cwd, patch) {
+    if ((not isinstance(patch, str)) or (not patch["strip"]()) or (len(patch["encode"]("utf-8")) > MAX_PATCH_BYTES)) {
+        # py-stmt: raise SelfImprovementError('patch must be non-empty text no larger than 1 MiB')
+    }
+    if ((" " in patch) or ("GIT binary patch" in patch)) {
+        # py-stmt: raise SelfImprovementError('binary patches are not accepted')
+    }
+    make _ := self["_git"](cwd, "apply", "--check", "--whitespace=error", patch)
+    make _ := self["_git"](cwd, "apply", "--whitespace=error", patch)
+    make _ := self["_git"](cwd, "add", "-N", "--", "selfhost")
+    make _ := self["_git"](cwd, "diff", "--check", "HEAD")
+    make paths := self["_changed_paths"](cwd)
+    if ((not paths) or (len(paths) > MAX_CHANGED_FILES)) {
+        # py-stmt: raise SelfImprovementError('patch must change 1–32 files')
+    }
+    make stats := self["_git"](cwd, "diff", "--numstat", "HEAD")
+    vary lines := 0
+    each row in stats["splitlines"]() {
+        # py-assign: added, removed, _ = row.split('\t', 2)
+        vary _tmp_assign := row["split"]("\t", 2)
+        make added := _tmp_assign[0]
+        make removed := _tmp_assign[1]
+        make _ := _tmp_assign[2]
+        if ((added == "-") or (removed == "-")) {
+            # py-stmt: raise SelfImprovementError('binary changes are not accepted')
+        }
+        change lines := (lines + (int(added) + int(removed)))
+    }
+    if (lines > MAX_CHANGED_LINES) {
+        # py-stmt: raise SelfImprovementError('patch exceeds the 5,000-line budget')
+    }
+    make summary := self["_git"](cwd, "diff", "--summary", "HEAD")
+    if any("(word in summary for word in ('mode change', 'create mode 120000', 'typechange'))") {
+        # py-stmt: raise SelfImprovementError('file mode changes and symlinks are not accepted')
+    }
+    # py-assign: source, tests = ([], [])
+    vary _tmp_assign := [[], []]
+    make source := _tmp_assign[0]
+    make tests := _tmp_assign[1]
+    each name in paths {
+        make path := PurePosixPath(name)
+        if (path["is_absolute"]() or (".." in path["parts"]) or (path["suffix"] != ".rpr") or (not path["parts"]) or (path["parts"][0] != "selfhost")) {
+            # py-stmt: raise SelfImprovementError(f'only selfhost/*.rpr paths may change: {name}')
+        }
+        make target := cwd["joinpath"]()
+        vary probe := cwd
+        each part in path["parts"] {
+            change probe := (probe / part)
+            if probe["is_symlink"]() {
+                # py-stmt: raise SelfImprovementError(f'symbolic links are not accepted: {name}')
+            }
+        }
+        if (not target["is_file"]()) {
+            # py-stmt: raise SelfImprovementError(f'candidate must be a regular source file: {name}')
+        }
+        if (path["name"]["endswith"]("_tests.rpr") or ("tests" in path["parts"])) {
+            make _ := tests["append"](name)
+        } else {
+            make _ := source["append"](name)
+        }
+    }
+    if ((not source) or (not tests)) {
+        # py-stmt: raise SelfImprovementError('patch needs production .rpr code and a .rpr regression test')
+    }
+    yield paths
+}
+
+craft SelfImprovementLoop__run(self) {
+    make base := self["_base_commit"]()
+    make cycles := []
+    make digests := []
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-evolve-')
+    make worktree := (Path(temporary) / "candidate")
+    make _ := self["_git"](self["root"], "worktree", "add", "--detach", str(worktree), base)
+    # py-try
+    make baseline := self["_checks"](worktree)
+    make failure := next("(item for item in baseline if not item.passed)", nothing)
+    if (failure or (not baseline)) {
+        yield SelfImprovementReport(str(self["root"]), base, "baseline_failed", [], baseline, "", pick(failure, failure["summary"], "no baseline evidence"))
+    }
+    vary feedback := "Baseline passed."
+    each index in range(1, (self["max_cycles"] + 1)) {
+        make prior := self["_git"](worktree, "diff", "--binary", "HEAD")
+        make context := ProposalContext(index, base, feedback, tuple(digests), prior)
+        # py-try
+        make proposal := self["provider"](context)
+        # py-except Exception
+        vary status := pick(digests, "partial_review_ready", "provider_failed")
+        yield SelfImprovementReport(str(self["root"]), base, status, tuple(cycles), baseline, prior, "provider failed: " ++ text(type(error)["__name__"]) ++ ": " ++ text(error))
+        if (proposal == nothing) {
+            vary status := pick(prior, "ready_for_review", "no_improvement")
+            yield SelfImprovementReport(str(self["root"]), base, status, tuple(cycles), baseline, prior, "provider finished the bounded cycle")
+        }
+        if ((not isinstance(proposal, PatchProposal)) or (not proposal["summary"]["strip"]()) or (len(proposal["summary"]) > 512)) {
+            vary status := pick(digests, "partial_review_ready", "provider_contract_failed")
+            yield SelfImprovementReport(str(self["root"]), base, status, tuple(cycles), baseline, prior, "provider must return PatchProposal with a 1–512 character summary")
+        }
+        make digest := hashlib["sha256"](proposal["patch"]["encode"]("utf-8"))["hexdigest"]()
+        if (digest in digests) {
+            make _ := cycles["append"](CycleResult(index, proposal["summary"], digest, [], false, [], "duplicate patch; stopped"))
+            vary status := pick(digests, "partial_review_ready", "stopped_repeated_patch")
+            yield SelfImprovementReport(str(self["root"]), base, status, tuple(cycles), baseline, prior, "repeated proposal stopped the loop")
+        }
+        # py-try
+        make changed := self["_apply_and_validate"](worktree, proposal["patch"])
+        make checks := self["_checks"](worktree, changed)
+        make failed := next("(item for item in checks if not item.passed)", nothing)
+        if failed {
+            # py-stmt: raise SelfImprovementError(failed.summary)
+        }
+        # py-except SelfImprovementError
+        make _ := self["_git"](worktree, "reset", "--hard", "HEAD")
+        make _ := self["_git"](worktree, "clean", "-fd", "--", "selfhost")
+        if prior {
+            make _ := self["_git"](worktree, "apply", "--whitespace=error", prior)
+            make _ := self["_git"](worktree, "add", "-N", "--", "selfhost")
+        }
+        vary status := pick(digests, "partial_review_ready", "candidate_rejected")
+        make _ := cycles["append"](CycleResult(index, proposal["summary"], digest, [], false, [], str(error)))
+        yield SelfImprovementReport(str(self["root"]), base, status, tuple(cycles), baseline, prior, str(error))
+        make _ := digests["append"](digest)
+        make _ := cycles["append"](CycleResult(index, proposal["summary"], digest, changed, true, checks, "passed"))
+        change feedback := "Candidate passed all configured checks."
+    }
+    make final_diff := self["_git"](worktree, "diff", "--binary", "HEAD")
+    yield SelfImprovementReport(str(self["root"]), base, "cycle_budget_reached", tuple(cycles), baseline, final_diff, "reached cycle limit " ++ text(self["max_cycles"]))
+    # py-finally
+    make _ := self["_git"](self["root"], "worktree", "remove", "--force", str(worktree))
+}
+
+craft run_self_improvement(root, proposal_provider) {
+    yield SelfImprovementLoop(root, proposal_provider, max_cycles, timeout_seconds)["run"]()
+}

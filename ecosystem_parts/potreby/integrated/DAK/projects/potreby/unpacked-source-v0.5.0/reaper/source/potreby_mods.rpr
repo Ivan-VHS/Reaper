@@ -1,0 +1,107 @@
+# Mod-kit schema and deterministic composition policy.
+# Trusted host parses JSON/CSV and verifies SHA-256/signatures before loading.
+import "potreby_determinism.rpr" as deterministic
+export make MOD_SCHEMA := "potreby.mod-kit.v1"
+
+# Manifest:
+# [schema,id,semver,priority,sim_abi,payload_bytes,texture_count,namespace,
+#  overrides[],dependencies[],sha256,signature_verified].
+export craft mod_manifest_valid(manifest, expected_abi, denied_ids, denied_overrides) {
+    when kind(manifest) != "list" or size(manifest) != 12 or
+         manifest[0] != MOD_SCHEMA or
+         kind(manifest[1]) != "text" or size(manifest[1]) < 1 or size(manifest[1]) > 64 or
+         kind(manifest[2]) != "list" or size(manifest[2]) != 3 or
+         not deterministic["integer_between"](manifest[3], 0, 10000) or
+         manifest[4] != expected_abi or
+         not deterministic["integer_between"](manifest[5], 1, 67108864) or
+         not deterministic["integer_between"](manifest[6], 0, 512) or
+         manifest[7] != manifest[1] or
+         kind(manifest[8]) != "list" or size(manifest[8]) > 256 or
+         kind(manifest[9]) != "list" or size(manifest[9]) > 64 or
+         kind(manifest[10]) != "text" or size(manifest[10]) != 64 or
+         kind(manifest[11]) != "boolean" or manifest[11] != true {
+        yield false
+    }
+    each version_part in manifest[2] {
+        when not deterministic["integer_between"](version_part, 0, 65535) {
+            yield false
+        }
+    }
+    each denied_id in denied_ids {
+        when manifest[1] == denied_id { yield false }
+    }
+    each override in manifest[8] {
+        when kind(override) != "text" or size(override) == 0 or size(override) > 128 {
+            yield false
+        }
+        each denied in denied_overrides {
+            when override == denied { yield false }
+        }
+    }
+    each dependency in manifest[9] {
+        when kind(dependency) != "text" or size(dependency) == 0 or dependency == manifest[1] {
+            yield false
+        }
+    }
+    yield true
+}
+
+# Input is pre-sorted by (priority, mod_id), so application order is reproducible.
+export craft mod_composition_valid(mod_kits, expected_abi, denied_ids, denied_overrides) {
+    when kind(mod_kits) != "list" or size(mod_kits) > 64 { yield false }
+    vary previous_priority := -1
+    vary previous_id := ""
+    vary index := 0
+    loop while index < size(mod_kits) {
+        make manifest := mod_kits[index]
+        when not mod_manifest_valid(manifest, expected_abi, denied_ids, denied_overrides) or
+             manifest[3] < previous_priority or
+             (manifest[3] == previous_priority and manifest[1] <= previous_id) {
+            yield false
+        }
+        vary prior := 0
+        loop while prior < index {
+            make earlier := mod_kits[prior]
+            when earlier[1] == manifest[1] { yield false }
+            each left_override in earlier[8] {
+                each right_override in manifest[8] {
+                    when left_override == right_override { yield false }
+                }
+            }
+            change prior := prior + 1
+        }
+        change previous_priority := manifest[3]
+        change previous_id := manifest[1]
+        change index := index + 1
+    }
+    each manifest in mod_kits {
+        each dependency in manifest[9] {
+            vary found := false
+            each candidate in mod_kits {
+                when candidate[1] == dependency { change found := true }
+            }
+            when not found { yield false }
+        }
+    }
+    yield true
+}
+
+export craft hot_reload_allowed(mode) {
+    yield mode == "training_mode"
+}
+
+# Host compiles this descriptor into immutable lookup tables and swaps the table
+# pointer only at a safe simulation boundary.
+export craft compile_runtime_tables(base_tables, mod_kits, expected_abi, denied_ids, denied_overrides, mode) {
+    when size(mod_kits) > 0 and not hot_reload_allowed(mode) {
+        yield ["denied", nothing]
+    }
+    when kind(base_tables) != "list" or size(base_tables) == 0 or
+         not mod_composition_valid(mod_kits, expected_abi, denied_ids, denied_overrides) {
+        yield ["invalid", nothing]
+    }
+    yield ["compiled", [
+        "potreby.runtime-mod-tables.v1", expected_abi,
+        base_tables, mod_kits, "immutable-at-tick-boundary"
+    ]]
+}

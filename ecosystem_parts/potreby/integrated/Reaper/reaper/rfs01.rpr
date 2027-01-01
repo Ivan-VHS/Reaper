@@ -1,0 +1,1002 @@
+# Converted from Python: integrated/Reaper/reaper/rfs01.py
+# Target language: Reaper (.rpr)
+
+# Bounded reference implementation of the RFS-01 rhythm-field sublanguage.
+#
+# RFS-01 is parsed as a separate source unit. The ordinary Reaper parser and its
+# existing :: function-application operator are unchanged.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import sys
+# py-import: from dataclasses import dataclass, replace
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make MAX_SOURCE_BYTES := ((1 * 1024) * 1024)
+make MAX_TOKENS := 262144
+make MAX_NUMERIC_LITERAL_BYTES := 324
+make MAX_NODES := 4096
+make MAX_LINKS := 16384
+make MAX_PHASES := 4096
+make MAX_EXECUTION_STEPS := 1000000
+make MAX_PHASE_EVALUATIONS := 1048576
+make MAX_CONTRASTS := 16384
+make MAX_FRAMES := 65536
+make MAX_PAYLOAD_BYTES := 4096
+make MAX_CYCLES := 108
+make MAX_EMITS := 256
+make MAX_ACTIONS := 16384
+make MAX_RECORDED_EVENTS := 65536
+make NOISE_ATTENUATION := 0.6
+make NOISE_FLOOR_DB := (-160.0)
+make LAYERS := ["Basement", "Corridor", "Gate", "Skyline", "Horizon"]
+make CHANNELS := ["Wire", "Rail", "Beat", "Current", "Bridge"]
+make METRICS := ["pressure", "integrity", "noise_db"]
+make _COMPARATORS := ["==", "!=", "<", "<=", ">", ">="]
+make _TOKEN_RE := re["compile"]("(?P<SPACE>\\s+)|(?P<COMMENT>\\#[^\\r\\n]*)|(?P<STRING>\"(?:\\\\.|[^\"\\\\])*\")|(?P<NUMBER>-?(?:\\d+\\.\\d+|\\d+))|(?P<OP><-root|\\^core|::|<>|~>|>>|<<|\\|\\||\\^\\^|>=|<=|==|!=|<|>)|(?P<PUNCT>[{}:,\\[\\]])|(?P<IDENT>[^\\W\\d]\\w*|_)", re["UNICODE"])
+# class Span
+# py-ann: line: int
+# py-ann: column: int
+# class Token
+# py-ann: kind: str
+# py-ann: value: str
+# py-ann: span: Span
+# class RFS01Error(ValueError)
+# A source-aware RFS-01 diagnostic.
+craft RFS01Error____init__(self, message, code, span) {
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.span = span
+    change _tmp_assign := span
+    make location := pick(span, text(span["line"]) ++ ":" ++ text(span["column"]) ++ ": ", "")
+    make _ := super()["__init__"](text(code) ++ " " ++ text(location) ++ text(message))
+}
+
+# class NodeSpec
+# py-ann: id: str
+# py-ann: layer: str
+# py-ann: pressure: float
+# py-ann: load_limit: float
+# py-ann: integrity: float
+# py-ann: noise_db: float
+# py-ann: core_seed: str
+make active := false
+# class LinkSpec
+# py-ann: id: str
+# py-ann: origin: str
+# py-ann: target: str
+# py-ann: channel: str
+# py-ann: blocked: bool
+# py-ann: weight: float
+# class SignalFrame
+# py-ann: sequence: int
+# py-ann: origin: str
+# py-ann: payload: str
+# py-ann: trusted: bool
+# py-ann: manufactured: bool
+# class Comparison
+# py-ann: metric: str
+# py-ann: operator: str
+# py-ann: value: float
+# class PhaseGate
+# py-ann: id: str
+# py-ann: node: str
+# py-ann: first: Comparison
+# py-ann: second: Comparison
+# class Flow
+# py-ann: left: str
+# py-ann: operator: str
+# py-ann: right: str
+# py-ann: span: Span
+# class Contrast
+# py-ann: left: str
+# py-ann: operator: str
+# py-ann: right: str
+# py-ann: span: Span
+# class Recovery
+# py-ann: node: str
+# py-ann: operator: str
+# py-ann: span: Span
+# class RFSProgram
+# py-ann: name: str
+# py-ann: version: str
+# py-ann: nodes: tuple[NodeSpec, ...]
+# py-ann: links: tuple[LinkSpec, ...]
+# py-ann: signals: tuple[SignalFrame, ...]
+# py-ann: phases: tuple[PhaseGate, ...]
+# py-ann: actions: tuple[Flow | Recovery, ...]
+# py-ann: contrasts: tuple[Contrast, ...]
+# py-ann: cycles: int
+# py-ann: messages: tuple[str, ...]
+# class RFSIRInstruction
+# py-ann: sequence: int
+# py-ann: opcode: str
+# py-ann: operands: tuple[Any, ...]
+make span := nothing
+# class RFSIRModule
+# py-ann: schema: str
+# py-ann: name: str
+# py-ann: version: str
+# py-ann: nodes: tuple[NodeSpec, ...]
+# py-ann: links: tuple[LinkSpec, ...]
+# py-ann: signals: tuple[SignalFrame, ...]
+# py-ann: phases: tuple[PhaseGate, ...]
+# py-ann: instructions: tuple[RFSIRInstruction, ...]
+# py-ann: cycles: int
+# class RuntimeNode
+# py-ann: id: str
+# py-ann: layer: str
+# py-ann: pressure: float
+# py-ann: load_limit: float
+# py-ann: integrity: float
+# py-ann: noise_db: float
+# py-ann: core_seed: str
+# py-ann: active: bool
+craft _lex(source) {
+    # py-try
+    make encoded := source["encode"]("utf-8", "strict")
+    # py-except UnicodeError
+    # py-stmt: raise RFS01Error('source is not valid UTF-8') from error
+    if (len(encoded) > MAX_SOURCE_BYTES) {
+        # py-stmt: raise RFS01Error(f'source exceeds {MAX_SOURCE_BYTES} bytes', 'RFS-E401')
+    }
+    make tokens := []
+    # py-assign: line = column = 1
+    vary _tmp_assign := 1
+    vary line := _tmp_assign
+    vary column := _tmp_assign
+    vary index := 0
+    while (index < len(source)) {
+        make match_py := _TOKEN_RE["match"](source, index)
+        if (match_py == nothing) {
+            # py-stmt: raise RFS01Error(f'unexpected character {source[index]!r}', span=Span(line, column))
+        }
+        vary value := match_py["group"](0)
+        make kind := (match_py["lastgroup"] or "")
+        make start := Span(line, column)
+        change index := match_py["end"]()
+        if (kind == "SPACE") {
+            make newlines := value["count"]("\n")
+            if newlines {
+                change line := (line + newlines)
+                change column := (len(value["rsplit"]("\n", 1)[(-1)]) + 1)
+            } else {
+                change column := (column + len(value))
+            }
+            continue
+        }
+        if (kind == "COMMENT") {
+            change column := (column + len(value))
+            continue
+        }
+        if (kind == "STRING") {
+            # py-try
+            vary value := json["loads"](value)
+            # py-except json.JSONDecodeError
+            # py-stmt: raise RFS01Error('invalid string escape', span=start) from error
+        }
+        if (len(tokens) >= MAX_TOKENS) {
+            # py-stmt: raise RFS01Error(f'token limit ({MAX_TOKENS}) exceeded', 'RFS-E401', start)
+        }
+        make _ := tokens["append"](Token(kind, value, start))
+        if ("\n" in match_py["group"](0)) {
+            change line := (line + match_py["group"](0)["count"]("\n"))
+            change column := (len(match_py["group"](0)["rsplit"]("\n", 1)[(-1)]) + 1)
+        } else {
+            change column := (column + len(match_py["group"](0)))
+        }
+    }
+    make _ := tokens["append"](Token("EOF", "", Span(line, column)))
+    yield tokens
+}
+
+# class _Parser
+craft _Parser____init__(self, tokens) {
+    # py-assign: self.tokens = tokens
+    vary _tmp_assign := tokens
+    # py-assign: self.position = 0
+    change _tmp_assign := 0
+}
+
+craft _Parser__peek(self) {
+    yield self["tokens"][self["position"]]
+}
+
+craft _Parser__take(self) {
+    make token := self["peek"]()
+    if (token["kind"] != "EOF") {
+        # py-aug: self.position += 1
+    }
+    yield token
+}
+
+craft _Parser__accept(self, value) {
+    if (self["peek"]()["value"] == value) {
+        make _ := self["take"]()
+        yield true
+    }
+    yield false
+}
+
+craft _Parser__expect(self, value, message) {
+    make token := self["peek"]()
+    if (token["value"] != value) {
+        # py-stmt: raise RFS01Error(message or f'expected {value!r}, found {token.value or token.kind}', span=token.span)
+    }
+    yield self["take"]()
+}
+
+craft _Parser__identifier(self, message) {
+    make token := self["peek"]()
+    if (token["kind"] != "IDENT") {
+        # py-stmt: raise RFS01Error(message, span=token.span)
+    }
+    if (len(token["value"]["encode"]("utf-8")) > 63) {
+        # py-stmt: raise RFS01Error('identifier exceeds 63 UTF-8 bytes', 'RFS-E101', token.span)
+    }
+    yield self["take"]()
+}
+
+craft _Parser__scalar(self) {
+    make token := self["peek"]()
+    if (token["kind"] == "STRING") {
+        yield self["take"]()["value"]
+    }
+    if (token["kind"] == "NUMBER") {
+        vary raw := self["take"]()["value"]
+        if (len(raw) > MAX_NUMERIC_LITERAL_BYTES) {
+            # py-stmt: raise RFS01Error('numeric literal exceeds the v1.0 scalar width', 'RFS-E101', token.span)
+        }
+        # py-try
+        yield pick(("." in raw), float(raw), int(raw))
+        # py-except (ValueError, OverflowError)
+        # py-stmt: raise RFS01Error('numeric literal is outside the supported range', 'RFS-E101', token.span) from error
+    }
+    if (token["kind"] == "IDENT") {
+        vary raw := self["take"]()["value"]
+        if (raw == "true") {
+            yield true
+        }
+        if (raw == "false") {
+            yield false
+        }
+        yield raw
+    }
+    # py-stmt: raise RFS01Error('expected a scalar value', span=token.span)
+}
+
+craft _Parser__fields(self) {
+    make _ := self["expect"]("{")
+    make result := {}
+    while (self["peek"]()["value"] != "}") {
+        make key := self["identifier"]("expected a field name")
+        make _ := self["expect"](":")
+        if (key["value"] in result) {
+            # py-stmt: raise RFS01Error(f'duplicate field {key.value!r}', 'RFS-E101', key.span)
+        }
+        # py-assign: result[key.value] = self.scalar()
+        vary _tmp_assign := self["scalar"]()
+        if ((not self["accept"](",")) and (self["peek"]()["value"] != "}")) {
+            # py-stmt: raise RFS01Error("expected ',' or '}' after field value", span=self.peek().span)
+        }
+        if (self["peek"]()["kind"] == "EOF") {
+            # py-stmt: raise RFS01Error('unterminated field record', span=self.peek().span)
+        }
+    }
+    make _ := self["expect"]("}")
+    yield result
+}
+
+# @staticmethod
+craft _Parser___require_fields(fields, required, optional, span) {
+    make missing := (required - fields["keys"]())
+    make extra := ((fields["keys"]() - required) - optional)
+    if missing {
+        # py-stmt: raise RFS01Error(f"missing required fields: {', '.join(sorted(missing))}", 'RFS-E101', span)
+    }
+    if extra {
+        # py-stmt: raise RFS01Error(f"unknown fields: {', '.join(sorted(extra))}", 'RFS-E101', span)
+    }
+}
+
+# @staticmethod
+craft _Parser___number(fields, key, span) {
+    make value := fields[key]
+    if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](float(value)))) {
+        # py-stmt: raise RFS01Error(f'field {key!r} must be a finite number', 'RFS-E101', span)
+    }
+    yield float(value)
+}
+
+# @staticmethod
+craft _Parser___text(fields, key, span, allow_empty, max_bytes) {
+    make value := fields[key]
+    if ((not isinstance(value, str)) or ((not allow_empty) and (not value))) {
+        # py-stmt: raise RFS01Error(f'field {key!r} must be text', 'RFS-E101', span)
+    }
+    # py-try
+    make encoded := value["encode"]("utf-8", "strict")
+    # py-except UnicodeError
+    # py-stmt: raise RFS01Error(f'field {key!r} must be valid UTF-8', 'RFS-E101', span) from error
+    if (("\\0" in value) or (len(encoded) > max_bytes)) {
+        # py-stmt: raise RFS01Error(f'field {key!r} exceeds its UTF-8 byte limit or contains NUL', 'RFS-E101', span)
+    }
+    yield value
+}
+
+# @staticmethod
+craft _Parser___boolean(fields, key, span, default) {
+    if ((not (key in fields)) and (default != nothing)) {
+        yield default
+    }
+    make value := fields[key]
+    if (not isinstance(value, bool)) {
+        # py-stmt: raise RFS01Error(f'field {key!r} must be boolean', 'RFS-E101', span)
+    }
+    yield value
+}
+
+craft _Parser__parse(self) {
+    make _ := self["expect"]("module", "RFS-01 source must start with 'module'")
+    make name := self["identifier"]("expected module name")["value"]
+    make _ := self["expect"]("version")
+    make version_token := self["peek"]()
+    if (version_token["kind"] != "STRING") {
+        # py-stmt: raise RFS01Error('module version must be a quoted string', span=version_token.span)
+    }
+    make version := self["take"]()["value"]
+    if (version != "1.0") {
+        # py-stmt: raise RFS01Error(f"unsupported RFS-01 version {version!r}; expected '1.0'", 'RFS-E101', version_token.span)
+    }
+    make _ := self["expect"]("{")
+    make nodes := []
+    make links := []
+    make signals := []
+    make phases := []
+    make actions := []
+    make contrasts := []
+    make messages := []
+    vary cycles := 1
+    vary cycles_seen := false
+    make declared_ids := set()
+    while (self["peek"]()["value"] != "}") {
+        make token := self["peek"]()
+        if (token["kind"] == "EOF") {
+            # py-stmt: raise RFS01Error('unterminated RFS-01 module', span=token.span)
+        }
+        make statement := self["take"]()["value"]
+        if (statement in ["node", "state", "link", "signal"]) {
+            make item := self["identifier"]("expected declaration identifier")
+            if (item["value"] in declared_ids) {
+                # py-stmt: raise RFS01Error(f'duplicate declaration id {item.value!r}', 'RFS-E101', item.span)
+            }
+            make _ := declared_ids["add"](item["value"])
+            if (statement in ["node", "state"]) {
+                # py-assign: marker, expected_type = ('::', 'Node') if statement == 'node' else ('<>', 'State')
+                vary _tmp_assign := pick((statement == "node"), ["::", "Node"], ["<>", "State"])
+                make marker := _tmp_assign[0]
+                make expected_type := _tmp_assign[1]
+                make _ := self["expect"](marker)
+                vary type_token := self["identifier"]("expected " ++ text(expected_type) ++ " type")
+                if (type_token["value"] != expected_type) {
+                    # py-stmt: raise RFS01Error(f'declaration must use {marker} {expected_type}', 'RFS-E101', type_token.span)
+                }
+                vary fields := self["fields"]()
+                make _ := self["_require_fields"](fields, ["layer", "pressure", "load_limit", "integrity", "noise_db", "core_seed"], ["active"], item["span"])
+                make layer := self["_text"](fields, "layer", item["span"])
+                make pressure := self["_number"](fields, "pressure", item["span"])
+                make load_limit := self["_number"](fields, "load_limit", item["span"])
+                make integrity := self["_number"](fields, "integrity", item["span"])
+                make noise_db := self["_number"](fields, "noise_db", item["span"])
+                make core_seed := self["_text"](fields, "core_seed", item["span"], 127)
+                make active := self["_boolean"](fields, "active", item["span"], false)
+                if ((not (layer in LAYERS)) or (pressure < 0) or (load_limit <= 0) or (not ((0 <= integrity) and (integrity <= 1))) or (not (((-160) <= noise_db) and (noise_db <= 24)))) {
+                    # py-stmt: raise RFS01Error('node field is outside its declared domain', 'RFS-E101', item.span)
+                }
+                make _ := nodes["append"](NodeSpec(item["value"], layer, pressure, load_limit, integrity, noise_db, core_seed, active))
+            } else {
+                if (statement == "link") {
+                    make _ := self["expect"]("::")
+                    vary type_token := self["identifier"]("expected Link type")
+                    if (type_token["value"] != "Link") {
+                        # py-stmt: raise RFS01Error('link declaration must use :: Link', 'RFS-E101', type_token.span)
+                    }
+                    vary fields := self["fields"]()
+                    make _ := self["_require_fields"](fields, ["origin", "target", "channel", "weight"], ["blocked"], item["span"])
+                    vary origin := self["_text"](fields, "origin", item["span"], 63)
+                    make target := self["_text"](fields, "target", item["span"], 63)
+                    make channel := self["_text"](fields, "channel", item["span"], 16)
+                    make weight := self["_number"](fields, "weight", item["span"])
+                    make blocked := self["_boolean"](fields, "blocked", item["span"], false)
+                    if ((not (channel in CHANNELS)) or (weight < 0)) {
+                        # py-stmt: raise RFS01Error('link channel or weight is outside its declared domain', 'RFS-E101', item.span)
+                    }
+                    make _ := links["append"](LinkSpec(item["value"], origin, target, channel, blocked, weight))
+                } else {
+                    make _ := self["expect"]("::")
+                    vary type_token := self["identifier"]("expected Signal type")
+                    if (type_token["value"] != "Signal") {
+                        # py-stmt: raise RFS01Error('signal declaration must use :: Signal', 'RFS-E101', type_token.span)
+                    }
+                    vary fields := self["fields"]()
+                    make _ := self["_require_fields"](fields, ["sequence", "origin", "payload", "trusted", "manufactured"], set(), item["span"])
+                    make sequence := self["_number"](fields, "sequence", item["span"])
+                    vary origin := self["_text"](fields, "origin", item["span"])
+                    make payload := self["_text"](fields, "payload", item["span"], true, MAX_PAYLOAD_BYTES)
+                    if ((sequence < 0) or (not sequence["is_integer"]()) or (len(payload["encode"]("utf-8")) > MAX_PAYLOAD_BYTES)) {
+                        # py-stmt: raise RFS01Error('signal sequence or payload exceeds its domain', 'RFS-E101', item.span)
+                    }
+                    make _ := signals["append"](SignalFrame(int(sequence), origin, payload, self["_boolean"](fields, "trusted", item["span"]), self["_boolean"](fields, "manufactured", item["span"])))
+                }
+            }
+            continue
+        }
+        if (statement == "phase") {
+            make phase_id := self["identifier"]("expected phase identifier")
+            if (phase_id["value"] in declared_ids) {
+                # py-stmt: raise RFS01Error(f'duplicate declaration id {phase_id.value!r}', 'RFS-E101', phase_id.span)
+            }
+            make _ := declared_ids["add"](phase_id["value"])
+            make _ := self["expect"]("on")
+            vary node := self["identifier"]("expected node identifier")["value"]
+            make _ := self["expect"]("[")
+            make first := self["_comparison"]()
+            make _ := self["expect"](":")
+            make second := self["_comparison"]()
+            make _ := self["expect"]("]")
+            make _ := phases["append"](PhaseGate(phase_id["value"], node, first, second))
+            if (len(phases) > MAX_PHASES) {
+                # py-stmt: raise RFS01Error('phase gate limit exceeded', 'RFS-E401', phase_id.span)
+            }
+            continue
+        }
+        if (statement == "flow") {
+            vary left := self["identifier"]("expected flow origin")["value"]
+            vary operator := self["take"]()
+            if (not (operator["value"] in ["~>", ">>", "<<"])) {
+                # py-stmt: raise RFS01Error('flow operator must be ~>, >>, or <<', span=operator.span)
+            }
+            vary right := self["identifier"]("expected flow destination")["value"]
+            make _ := actions["append"](Flow(left, operator["value"], right, operator["span"]))
+            continue
+        }
+        if (statement == "contrast") {
+            vary left := self["identifier"]("expected contrast operand")["value"]
+            vary operator := self["take"]()
+            if (not (operator["value"] in ["||", "^^"])) {
+                # py-stmt: raise RFS01Error('contrast operator must be || or ^^', span=operator.span)
+            }
+            vary right := self["identifier"]("expected contrast operand")["value"]
+            make _ := contrasts["append"](Contrast(left, operator["value"], right, operator["span"]))
+            if (len(contrasts) > MAX_CONTRASTS) {
+                # py-stmt: raise RFS01Error('contrast limit exceeded', 'RFS-E401', operator.span)
+            }
+            continue
+        }
+        if (statement == "recover") {
+            vary node := self["identifier"]("expected recovery node")["value"]
+            vary operator := self["take"]()
+            if (not (operator["value"] in ["<-root", "^core"])) {
+                # py-stmt: raise RFS01Error('recovery operator must be <-root or ^core', span=operator.span)
+            }
+            make _ := actions["append"](Recovery(node, operator["value"], operator["span"]))
+            continue
+        }
+        if (statement == "cycles") {
+            if cycles_seen {
+                # py-stmt: raise RFS01Error('cycles may be declared only once', 'RFS-E101', token.span)
+            }
+            vary value := self["scalar"]()
+            if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= MAX_CYCLES)))) {
+                # py-stmt: raise RFS01Error(f'cycles must be an integer from 1 to {MAX_CYCLES}', 'RFS-E101', token.span)
+            }
+            change cycles := value
+            change cycles_seen := true
+            continue
+        }
+        if (statement == "emit") {
+            vary value := self["scalar"]()
+            if (not isinstance(value, str)) {
+                # py-stmt: raise RFS01Error('emit expects a quoted string', 'RFS-E101', token.span)
+            }
+            make _ := messages["append"](value)
+            if (len(messages) > MAX_EMITS) {
+                # py-stmt: raise RFS01Error('emit limit exceeded', 'RFS-E401', token.span)
+            }
+            continue
+        }
+        # py-stmt: raise RFS01Error(f'unknown statement {statement!r}', span=token.span)
+    }
+    make _ := self["expect"]("}")
+    if (self["peek"]()["kind"] != "EOF") {
+        # py-stmt: raise RFS01Error('unexpected content after module', span=self.peek().span)
+    }
+    if (not nodes) {
+        # py-stmt: raise RFS01Error('module must declare at least one node', 'RFS-E101')
+    }
+    if ((len(nodes) > MAX_NODES) or (len(links) > MAX_LINKS) or (len(signals) > MAX_FRAMES) or (len(actions) > MAX_ACTIONS) or (len(phases) > MAX_PHASES) or (len(contrasts) > MAX_CONTRASTS)) {
+        # py-stmt: raise RFS01Error('RFS-01 structural resource limit exceeded', 'RFS-E401')
+    }
+    make _ := self["_validate_references"](nodes, links, signals, phases, actions, contrasts)
+    make last_sequences := {}
+    each frame in signals {
+        make previous := last_sequences["get"](frame["origin"])
+        if ((previous != nothing) and (frame["sequence"] <= previous)) {
+            # py-stmt: raise RFS01Error(f'signal sequence for {frame.origin!r} must be strictly increasing', 'RFS-E101')
+        }
+        # py-assign: last_sequences[frame.origin] = frame.sequence
+        vary _tmp_assign := frame["sequence"]
+    }
+    yield RFSProgram(name, version, tuple(nodes), tuple(links), tuple(signals), tuple(phases), tuple(actions), tuple(contrasts), cycles, tuple(messages))
+}
+
+craft _Parser___comparison(self) {
+    make metric := self["identifier"]("expected phase metric")
+    make operator := self["take"]()
+    if ((not (metric["value"] in METRICS)) or (not (operator["value"] in _COMPARATORS))) {
+        # py-stmt: raise RFS01Error('phase comparison uses an unsupported metric or comparator', 'RFS-E301', metric.span)
+    }
+    make value := self["scalar"]()
+    if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](float(value)))) {
+        # py-stmt: raise RFS01Error('phase threshold must be a finite number', 'RFS-E301', metric.span)
+    }
+    yield Comparison(metric["value"], operator["value"], float(value))
+}
+
+# @staticmethod
+craft _Parser___validate_references(nodes, links, signals, phases, actions, contrasts) {
+    make node_ids := "{node.id for node in nodes}"
+    make link_pairs := set()
+    each link in links {
+        if ((not (link["origin"] in node_ids)) or (not (link["target"] in node_ids))) {
+            # py-stmt: raise RFS01Error(f'link {link.id!r} references an unknown node', 'RFS-E201')
+        }
+        make pair := [link["origin"], link["target"]]
+        if (pair in link_pairs) {
+            # py-stmt: raise RFS01Error(f'duplicate directed link {pair[0]!r} -> {pair[1]!r}', 'RFS-E101')
+        }
+        make _ := link_pairs["add"](pair)
+    }
+    each frame in signals {
+        if (not (frame["origin"] in node_ids)) {
+            # py-stmt: raise RFS01Error(f'signal references unknown origin {frame.origin!r}', 'RFS-E201')
+        }
+    }
+    each phase in phases {
+        if (not (phase["node"] in node_ids)) {
+            # py-stmt: raise RFS01Error(f'phase {phase.id!r} references unknown node {phase.node!r}', 'RFS-E201')
+        }
+    }
+    each action in actions {
+        if isinstance(action, Recovery) {
+            if (not (action["node"] in node_ids)) {
+                # py-stmt: raise RFS01Error(f'recovery references unknown node {action.node!r}', 'RFS-E201', action.span)
+            }
+            continue
+        }
+        if ((not (action["left"] in node_ids)) or (not (action["right"] in node_ids))) {
+            # py-stmt: raise RFS01Error('flow references an unknown node', 'RFS-E201', action.span)
+        }
+        # py-assign: origin, target = (action.left, action.right) if action.operator != '<<' else (action.right, action.left)
+        vary _tmp_assign := pick((action["operator"] != "<<"), [action["left"], action["right"]], [action["right"], action["left"]])
+        make origin := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        if (not ([origin, target] in link_pairs)) {
+            # py-stmt: raise RFS01Error(f'flow {origin!r} -> {target!r} has no declared link', 'RFS-E201', action.span)
+        }
+    }
+    each contrast in contrasts {
+        if ((not (contrast["left"] in node_ids)) or (not (contrast["right"] in node_ids))) {
+            # py-stmt: raise RFS01Error('contrast references an unknown node', 'RFS-E201', contrast.span)
+        }
+    }
+}
+
+craft compile_source(source) {
+    # Lex, parse, type-check and validate one RFS-01 v1.0 source unit.
+    yield _Parser(_lex(source))["parse"]()
+}
+
+craft lower_to_ir(program) {
+    # Lower the validated source model into the stable RFS-01 typed IR.
+    make instructions := []
+    craft emit_py(opcode) {
+        make _ := instructions["append"](RFSIRInstruction(len(instructions), opcode, tuple(operands), span))
+    }
+
+    make flow_opcodes := {"~>": "FLOW_SIGNAL", ">>": "FLOW_PRESSURE_FORWARD", "<<": "FLOW_PRESSURE_REVERSE"}
+    each action in program["actions"] {
+        if isinstance(action, Flow) {
+            make _ := emit_py(flow_opcodes[action["operator"]], action["left"], action["right"], action["span"])
+        } else {
+            if (action["operator"] == "<-root") {
+                make _ := emit_py("RECOVER_ROOT", action["node"], action["span"])
+            } else {
+                make _ := emit_py("RECOVER_CORE", action["node"], action["span"])
+            }
+        }
+    }
+    each contrast in program["contrasts"] {
+        make opcode := pick((contrast["operator"] == "||"), "CONTRAST_COMPLEMENT", "CONTRAST_DIFFERENTIAL")
+        make _ := emit_py(opcode, contrast["left"], contrast["right"], contrast["span"])
+    }
+    each message in program["messages"] {
+        make _ := emit_py("EMIT", message)
+    }
+    make module := RFSIRModule("rfs-01.typed-ir.v1", program["name"], program["version"], program["nodes"], program["links"], program["signals"], program["phases"], tuple(instructions), program["cycles"])
+    make _ := verify_ir(module)
+    yield module
+}
+
+craft verify_ir(module) {
+    # Reject malformed, out-of-domain, or unresolved typed IR before execution.
+    if (not isinstance(module, RFSIRModule)) {
+        # py-stmt: raise RFS01Error('value is not an RFS-01 typed IR module', 'RFS-E501')
+    }
+    if ((module["schema"] != "rfs-01.typed-ir.v1") or (module["version"] != "1.0")) {
+        # py-stmt: raise RFS01Error('unsupported typed IR schema or language version', 'RFS-E501')
+    }
+    if (isinstance(module["cycles"], bool) or (not isinstance(module["cycles"], int)) or (not ((1 <= module["cycles"]) and (module["cycles"] <= MAX_CYCLES)))) {
+        # py-stmt: raise RFS01Error('typed IR cycle budget is outside the supported range', 'RFS-E501')
+    }
+    craft valid_text(value, max_bytes, allow_empty) {
+        if ((not isinstance(value, str)) or ((not allow_empty) and (not value)) or ("\\0" in value)) {
+            yield false
+        }
+        # py-try
+        yield (len(value["encode"]("utf-8", "strict")) <= max_bytes)
+        # py-except UnicodeError
+        yield false
+    }
+
+    craft finite_number(value, minimum) {
+        if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+            yield false
+        }
+        # py-try
+        make number := float(value)
+        # py-except OverflowError
+        yield false
+        if (not math["isfinite"](number)) {
+            yield false
+        }
+        yield ((minimum == nothing) or (number >= minimum))
+    }
+
+    if (not valid_text(module["name"], 63)) {
+        # py-stmt: raise RFS01Error('typed IR module name is invalid', 'RFS-E501')
+    }
+    if (not ((1 <= len(module["nodes"])) and (len(module["nodes"]) <= MAX_NODES))) {
+        # py-stmt: raise RFS01Error('typed IR node count is outside the supported range', 'RFS-E501')
+    }
+    if ((len(module["links"]) > MAX_LINKS) or (len(module["signals"]) > MAX_FRAMES) or (len(module["phases"]) > MAX_PHASES)) {
+        # py-stmt: raise RFS01Error('typed IR table exceeds a structural resource limit', 'RFS-E501')
+    }
+    if (len(module["instructions"]) > ((MAX_ACTIONS + MAX_CONTRASTS) + MAX_EMITS)) {
+        # py-stmt: raise RFS01Error('typed IR instruction count exceeds its resource limit', 'RFS-E501')
+    }
+    if any("(not isinstance(node, NodeSpec) for node in module.nodes)") {
+        # py-stmt: raise RFS01Error('typed IR node table contains a non-node value', 'RFS-E501')
+    }
+    make node_ids := "[node.id for node in module.nodes]"
+    if (any("(not valid_text(node_id, 63) for node_id in node_ids)") or (len(node_ids) != len(set(node_ids)))) {
+        # py-stmt: raise RFS01Error('typed IR node identifiers are invalid or duplicated', 'RFS-E501')
+    }
+    make known_nodes := set(node_ids)
+    make declaration_ids := set(node_ids)
+    each node in module["nodes"] {
+        if ((not valid_text(node["layer"], 16)) or (not (node["layer"] in LAYERS)) or (not finite_number(node["pressure"], 0.0)) or (not finite_number(node["load_limit"], 0.0)) or (float(node["load_limit"]) <= 0.0) or (not finite_number(node["integrity"], 0.0)) or (float(node["integrity"]) > 1.0) or (not finite_number(node["noise_db"], (-160.0))) or (float(node["noise_db"]) > 24.0) or (not valid_text(node["core_seed"], 127)) or (not isinstance(node["active"], bool))) {
+            # py-stmt: raise RFS01Error(f'typed IR node {node.id!r} is outside its declared domain', 'RFS-E501')
+        }
+    }
+    make link_pairs := set()
+    each link in module["links"] {
+        if (not isinstance(link, LinkSpec)) {
+            # py-stmt: raise RFS01Error('typed IR link table contains a non-link value', 'RFS-E501')
+        }
+        if ((not valid_text(link["id"], 63)) or (link["id"] in declaration_ids) or (not valid_text(link["origin"], 63)) or (not valid_text(link["target"], 63)) or (not (link["origin"] in known_nodes)) or (not (link["target"] in known_nodes)) or (not valid_text(link["channel"], 16)) or (not (link["channel"] in CHANNELS)) or (not isinstance(link["blocked"], bool)) or (not finite_number(link["weight"], 0.0))) {
+            # py-stmt: raise RFS01Error('typed IR link is malformed or has an unresolved reference', 'RFS-E501')
+        }
+        make _ := declaration_ids["add"](link["id"])
+        make pair := [link["origin"], link["target"]]
+        if (pair in link_pairs) {
+            # py-stmt: raise RFS01Error('typed IR contains duplicate directed links', 'RFS-E501')
+        }
+        make _ := link_pairs["add"](pair)
+    }
+    make last_sequences := {}
+    each frame in module["signals"] {
+        if (not isinstance(frame, SignalFrame)) {
+            # py-stmt: raise RFS01Error('typed IR signal table contains a non-signal value', 'RFS-E501')
+        }
+        if (isinstance(frame["sequence"], bool) or (not isinstance(frame["sequence"], int)) or (not ((0 <= frame["sequence"]) and (frame["sequence"] < bin_op("LShift", 1, 64)))) or (not valid_text(frame["origin"], 63)) or (not (frame["origin"] in known_nodes)) or (not valid_text(frame["payload"], MAX_PAYLOAD_BYTES, true)) or (not isinstance(frame["trusted"], bool)) or (not isinstance(frame["manufactured"], bool))) {
+            # py-stmt: raise RFS01Error('typed IR signal frame is malformed', 'RFS-E501')
+        }
+        make previous := last_sequences["get"](frame["origin"])
+        if ((previous != nothing) and (frame["sequence"] <= previous)) {
+            # py-stmt: raise RFS01Error('typed IR signal sequence is not strictly increasing', 'RFS-E501')
+        }
+        # py-assign: last_sequences[frame.origin] = frame.sequence
+        vary _tmp_assign := frame["sequence"]
+    }
+    each phase in module["phases"] {
+        if (not isinstance(phase, PhaseGate)) {
+            # py-stmt: raise RFS01Error('typed IR phase table contains a non-phase value', 'RFS-E501')
+        }
+        if ((not valid_text(phase["id"], 63)) or (phase["id"] in declaration_ids) or (not valid_text(phase["node"], 63)) or (not (phase["node"] in known_nodes))) {
+            # py-stmt: raise RFS01Error('typed IR phase is malformed or unresolved', 'RFS-E501')
+        }
+        make _ := declaration_ids["add"](phase["id"])
+        each comparison in [phase["first"], phase["second"]] {
+            if (not isinstance(comparison, Comparison)) {
+                # py-stmt: raise RFS01Error('typed IR phase contains a non-comparison value', 'RFS-E501')
+            }
+            if ((not valid_text(comparison["metric"], 16)) or (not (comparison["metric"] in METRICS)) or (not valid_text(comparison["operator"], 2)) or (not (comparison["operator"] in _COMPARATORS)) or (not finite_number(comparison["value"]))) {
+                # py-stmt: raise RFS01Error('typed IR phase comparison is invalid', 'RFS-E501')
+            }
+        }
+    }
+    make known_opcodes := ["FLOW_SIGNAL", "FLOW_PRESSURE_FORWARD", "FLOW_PRESSURE_REVERSE", "RECOVER_ROOT", "RECOVER_CORE", "CONTRAST_COMPLEMENT", "CONTRAST_DIFFERENTIAL", "EMIT"]
+    vary emit_count := 0
+    vary action_count := 0
+    each _item in enumerate(module["instructions"]) {
+        if ((not isinstance(instruction, RFSIRInstruction)) or isinstance(instruction["sequence"], bool) or (not isinstance(instruction["sequence"], int)) or (instruction["sequence"] != expected_sequence) or (not isinstance(instruction["opcode"], str)) or (not (instruction["opcode"] in known_opcodes)) or (not isinstance(instruction["operands"], tuple))) {
+            make span := pick(isinstance(instruction, RFSIRInstruction), instruction["span"], nothing)
+            # py-stmt: raise RFS01Error('typed IR instruction sequence or opcode is invalid', 'RFS-E501', span)
+        }
+        make args := instruction["operands"]
+        if (instruction["opcode"] in ["FLOW_SIGNAL", "FLOW_PRESSURE_FORWARD", "FLOW_PRESSURE_REVERSE"]) {
+            change action_count := (action_count + 1)
+            if ((len(args) != 2) or (not valid_text(args[0], 63)) or (not valid_text(args[1], 63)) or (not (args[0] in known_nodes)) or (not (args[1] in known_nodes))) {
+                # py-stmt: raise RFS01Error('typed IR flow has invalid operands', 'RFS-E501', instruction.span)
+            }
+            # py-assign: origin, target = (args[0], args[1]) if instruction.opcode != 'FLOW_PRESSURE_REVERSE' else (args[1], args[0])
+            vary _tmp_assign := pick((instruction["opcode"] != "FLOW_PRESSURE_REVERSE"), [args[0], args[1]], [args[1], args[0]])
+            make origin := _tmp_assign[0]
+            make target := _tmp_assign[1]
+            if (not ([origin, target] in link_pairs)) {
+                # py-stmt: raise RFS01Error('typed IR flow has no matching directed link', 'RFS-E501', instruction.span)
+            }
+        } else {
+            if (instruction["opcode"] in ["RECOVER_ROOT", "RECOVER_CORE"]) {
+                change action_count := (action_count + 1)
+                if ((len(args) != 1) or (not valid_text(args[0], 63)) or (not (args[0] in known_nodes))) {
+                    # py-stmt: raise RFS01Error('typed IR recovery has an unresolved node', 'RFS-E501', instruction.span)
+                }
+            } else {
+                if (instruction["opcode"] in ["CONTRAST_COMPLEMENT", "CONTRAST_DIFFERENTIAL"]) {
+                    if ((len(args) != 2) or (not valid_text(args[0], 63)) or (not valid_text(args[1], 63)) or (not (args[0] in known_nodes)) or (not (args[1] in known_nodes))) {
+                        # py-stmt: raise RFS01Error('typed IR contrast has an unresolved operand', 'RFS-E501', instruction.span)
+                    }
+                } else {
+                    if (instruction["opcode"] == "EMIT") {
+                        change emit_count := (emit_count + 1)
+                        if ((len(args) != 1) or (not valid_text(args[0], 4096, true)) or (emit_count > MAX_EMITS)) {
+                            # py-stmt: raise RFS01Error('typed IR emit instruction has invalid payload or exceeds its limit', 'RFS-E501', instruction.span)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if ((module["cycles"] * action_count) > MAX_EXECUTION_STEPS) {
+        # py-stmt: raise RFS01Error('typed IR execution-step budget exceeded', 'RFS-E401')
+    }
+}
+
+craft compile_ir(source) {
+    # Compile source directly to the verified RFS-01 typed IR.
+    yield lower_to_ir(compile_source(source))
+}
+
+# class RFSRuntime
+# Deterministic, bounded and side-effect-free RFS-01 execution engine.
+craft RFSRuntime____init__(self, program) {
+    # py-assign: self.program = program
+    vary _tmp_assign := program
+    # py-assign: self.ir = lower_to_ir(program)
+    change _tmp_assign := lower_to_ir(program)
+    # py-assign: self._root = {node.id: RuntimeNode(node.id, node.layer, node.pressure, node.load_limit, node.integrity, node.noise_db, node.core_seed, node.active) for node in program.nodes}
+    change _tmp_assign := "{node.id: RuntimeNode(node.id, node.layer, node.pressure, node.load_limit, node.integrity, node.noise_db, node.core_seed, node.active) for node in program.nodes}"
+    # py-assign: self.nodes = dict(self._root)
+    change _tmp_assign := dict(self["_root"])
+    # py-assign: self.links = {(link.origin, link.target): link for link in program.links}
+    change _tmp_assign := "{(link.origin, link.target): link for link in program.links}"
+    # py-ann: self.phases: dict[str, list[PhaseGate]] = {}
+    each phase in program["phases"] {
+        make _ := self["phases"]["setdefault"](phase["node"], [])["append"](phase)
+    }
+    # py-ann: self.clean_signal_counts: dict[str, int] = {}
+    each frame in program["signals"] {
+        if (frame["trusted"] and (not frame["manufactured"])) {
+            # py-assign: self.clean_signal_counts[frame.origin] = self.clean_signal_counts.get(frame.origin, 0) + 1
+            change _tmp_assign := (self["clean_signal_counts"]["get"](frame["origin"], 0) + 1)
+        }
+    }
+    # py-assign: self._revisions = {node.id: 0 for node in program.nodes}
+    change _tmp_assign := "{node.id: 0 for node in program.nodes}"
+    # py-ann: self._phase_cache: dict[str, tuple[int, bool]] = {}
+    # py-assign: self.phase_evaluations = 0
+    change _tmp_assign := 0
+    # py-ann: self.events: list[dict[str, Any]] = []
+    # py-assign: self.dropped_events = 0
+    change _tmp_assign := 0
+    # py-assign: self._event_sequence = 0
+    change _tmp_assign := 0
+}
+
+# @staticmethod
+craft RFSRuntime___compare(left, operator, right) {
+    yield {"==": (left == right), "!=": (left != right), "<": (left < right), "<=": (left <= right), ">": (left > right), ">=": (left >= right)}[operator]
+}
+
+craft RFSRuntime___bump_revision(self, node_id) {
+    # py-aug: self._revisions[node_id] += 1
+}
+
+craft RFSRuntime___phase_open(self, node_id) {
+    make revision := self["_revisions"][node_id]
+    make cached := self["_phase_cache"]["get"](node_id)
+    if ((cached != nothing) and (cached[0] == revision)) {
+        yield cached[1]
+    }
+    make node := self["nodes"][node_id]
+    vary result := true
+    each phase in self["phases"]["get"](node_id, []) {
+        each check in [phase["first"], phase["second"]] {
+            # py-aug: self.phase_evaluations += 1
+            if (self["phase_evaluations"] > MAX_PHASE_EVALUATIONS) {
+                # py-stmt: raise RFS01Error('typed IR phase-evaluation budget exceeded', 'RFS-E401')
+            }
+            if (not self["_compare"](float(getattr(node, check["metric"])), check["operator"], check["value"])) {
+                change result := false
+                break
+            }
+        }
+        if (not result) {
+            break
+        }
+    }
+    # py-assign: self._phase_cache[node_id] = (revision, result)
+    vary _tmp_assign := [revision, result]
+    yield result
+}
+
+craft RFSRuntime___record(self, cycle, kind) {
+    # py-aug: self._event_sequence += 1
+    if (len(self["events"]) >= MAX_RECORDED_EVENTS) {
+        # py-aug: self.dropped_events += 1
+        yield nothing
+    }
+    make _ := self["events"]["append"]({"sequence": self["_event_sequence"], "cycle": cycle, "kind": kind})
+}
+
+craft RFSRuntime___flow(self, flow, cycle) {
+    # py-assign: origin_id, target_id = (flow.left, flow.right) if flow.operator != '<<' else (flow.right, flow.left)
+    vary _tmp_assign := pick((flow["operator"] != "<<"), [flow["left"], flow["right"]], [flow["right"], flow["left"]])
+    make origin_id := _tmp_assign[0]
+    make target_id := _tmp_assign[1]
+    if (not self["_phase_open"](origin_id)) {
+        make _ := self["_record"](cycle, "phase-blocked", origin_id, target_id, flow["operator"])
+        yield nothing
+    }
+    make link := self["links"][[origin_id, target_id]]
+    if link["blocked"] {
+        make _ := self["_record"](cycle, "link-blocked", link["id"], flow["operator"])
+        yield nothing
+    }
+    make source := self["nodes"][origin_id]
+    make target := self["nodes"][target_id]
+    if (flow["operator"] == "~>") {
+        make frame_count := self["clean_signal_counts"]["get"](origin_id, 0)
+        if (not frame_count) {
+            make _ := self["_record"](cycle, "signal-rejected", origin_id, target_id, "no-trusted-frame")
+            yield nothing
+        }
+        make attenuation_db := (20.0 * math["log10"](NOISE_ATTENUATION))
+        make noise := max(NOISE_FLOOR_DB, (target["noise_db"] + attenuation_db))
+        # py-assign: self.nodes[target_id] = replace(target, noise_db=noise, active=True)
+        change _tmp_assign := replace(target, noise, true)
+        make _ := self["_bump_revision"](target_id)
+        make _ := self["_record"](cycle, "signal-forwarded", origin_id, target_id, frame_count, noise)
+        yield nothing
+    }
+    make delta := (source["pressure"] * link["weight"])
+    make next_pressure := (target["pressure"] + delta)
+    if ((not math["isfinite"](delta)) or (not math["isfinite"](next_pressure))) {
+        make _ := self["_record"](cycle, "pressure-rejected", origin_id, target_id, "non-finite-transfer")
+        yield nothing
+    }
+    if (next_pressure > target["load_limit"]) {
+        make _ := self["_record"](cycle, "pressure-rejected", origin_id, target_id, delta, "load-limit")
+        yield nothing
+    }
+    # py-assign: self.nodes[target_id] = replace(target, pressure=next_pressure, active=True)
+    change _tmp_assign := replace(target, next_pressure, true)
+    make _ := self["_bump_revision"](target_id)
+    make _ := self["_record"](cycle, "pressure-forwarded", origin_id, target_id, delta, next_pressure)
+}
+
+craft RFSRuntime___recover(self, recovery, cycle) {
+    make current := self["nodes"][recovery["node"]]
+    make original := self["_root"][recovery["node"]]
+    if (recovery["operator"] == "<-root") {
+        # py-assign: self.nodes[recovery.node] = original
+        vary _tmp_assign := original
+        make _ := self["_bump_revision"](recovery["node"])
+        make _ := self["_record"](cycle, "root-restored", recovery["node"])
+    } else {
+        # py-assign: self.nodes[recovery.node] = replace(current, core_seed=original.core_seed)
+        vary _tmp_assign := replace(current, original["core_seed"])
+        make _ := self["_bump_revision"](recovery["node"])
+        make _ := self["_record"](cycle, "core-restored", recovery["node"])
+    }
+}
+
+# @staticmethod
+craft RFSRuntime__reserve(node) {
+    make load_ratio := min((node["pressure"] / node["load_limit"]), 1.0)
+    yield (node["integrity"] * (1.0 - load_ratio))
+}
+
+craft RFSRuntime__run(self) {
+    each cycle in range(1, (self["ir"]["cycles"] + 1)) {
+        each instruction in self["ir"]["instructions"] {
+            make args := instruction["operands"]
+            if (instruction["opcode"] in ["FLOW_SIGNAL", "FLOW_PRESSURE_FORWARD", "FLOW_PRESSURE_REVERSE"]) {
+                vary operator := {"FLOW_SIGNAL": "~>", "FLOW_PRESSURE_FORWARD": ">>", "FLOW_PRESSURE_REVERSE": "<<"}[instruction["opcode"]]
+                make _ := self["_flow"](Flow(args[0], operator, args[1], (instruction["span"] or Span(1, 1))), cycle)
+            } else {
+                if (instruction["opcode"] == "RECOVER_ROOT") {
+                    make _ := self["_recover"](Recovery(args[0], "<-root", (instruction["span"] or Span(1, 1))), cycle)
+                } else {
+                    if (instruction["opcode"] == "RECOVER_CORE") {
+                        make _ := self["_recover"](Recovery(args[0], "^core", (instruction["span"] or Span(1, 1))), cycle)
+                    }
+                }
+            }
+        }
+    }
+    make contrasts := []
+    each instruction in self["ir"]["instructions"] {
+        if (not (instruction["opcode"] in ["CONTRAST_COMPLEMENT", "CONTRAST_DIFFERENTIAL"])) {
+            continue
+        }
+        # py-assign: left_id, right_id = instruction.operands
+        vary _tmp_assign := instruction["operands"]
+        make left_id := _tmp_assign[0]
+        make right_id := _tmp_assign[1]
+        make left := self["reserve"](self["nodes"][left_id])
+        make right := self["reserve"](self["nodes"][right_id])
+        vary operator := pick((instruction["opcode"] == "CONTRAST_COMPLEMENT"), "||", "^^")
+        make score := pick((operator == "||"), (1.0 - abs((left - right))), abs((left - right)))
+        make _ := contrasts["append"]({"left": left_id, "operator": operator, "right": right_id, "score": score})
+    }
+    make messages := "[instruction.operands[0] for instruction in self.ir.instructions if instruction.opcode == 'EMIT']"
+    make node_rows := "[{'id': node.id, 'layer': node.layer, 'pressure': node.pressure, 'load_limit': node.load_limit, 'integrity': node.integrity, 'noise_db': node.noise_db, 'reserve': self.reserve(node), 'core_seed': node.core_seed, 'active': node.active} for node in self.nodes.values()]"
+    make execution_steps := (self["ir"]["cycles"] * sum("(instruction.opcode in {'FLOW_SIGNAL', 'FLOW_PRESSURE_FORWARD', 'FLOW_PRESSURE_REVERSE', 'RECOVER_ROOT', 'RECOVER_CORE'} for instruction in self.ir.instructions)"))
+    yield {"schema": "rfs-01.runtime-result.v1", "module": self["program"]["name"], "version": self["program"]["version"], "ir_schema": self["ir"]["schema"], "ir_instruction_count": len(self["ir"]["instructions"]), "execution_steps": execution_steps, "phase_evaluations": self["phase_evaluations"], "status": pick(any("(node['active'] for node in node_rows)"), "MeshInMotion", "MeshIdle"), "cycles": self["ir"]["cycles"], "nodes": node_rows, "clean_signal_frames": sum(self["clean_signal_counts"]["values"]()), "rejected_signal_frames": (len(self["program"]["signals"]) - sum(self["clean_signal_counts"]["values"]())), "contrasts": contrasts, "messages": messages, "events": self["events"], "dropped_events": self["dropped_events"]}
+}
+
+craft run_source(source) {
+    yield RFSRuntime(compile_source(source))["run"]()
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Compile and run a bounded RFS-01 source unit.")
+    make _ := parser["add_argument"]("source", Path, "path to a .rfs source file")
+    make args := parser["parse_args"](pick((argv != nothing), list(argv), nothing))
+    # py-try
+    make result := run_source(args["source"]["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, RFS01Error)
+    emit str(error)
+    yield 2
+    emit json["dumps"](result, false, 2, true)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

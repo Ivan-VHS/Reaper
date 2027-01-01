@@ -1,0 +1,13 @@
+# Numeric interpolation is implemented in Reaper; no native curve host is required.
+import "timing.rpr" as timing
+
+export craft interpolate_number(left, right, amount, mode) {
+    when kind(left) != "number" or kind(right) != "number" { yield ["error", "DIND-AN-0001", "Numeric values required.", []] }
+    make result := timing["interpolate_number"](left, right, amount, mode)
+    when result[0] != "ok" { yield ["error", result[1], result[2], []] }
+    yield ["ok", result[1]]
+}
+
+export craft interpolation_modes() {
+    yield timing["timing_curve_catalog"]()
+}

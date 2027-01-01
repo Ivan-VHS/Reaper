@@ -1,0 +1,498 @@
+# Converted from Kotlin: integrated/DAK/mobile-dak/android/app/src/main/java/org/ivanvhs/dakanthem/NativeContinuumState.kt
+# Target language: Reaper (.rpr)
+
+# kt: package org.ivanvhs.dakanthem
+
+# kt: import java.io.Closeable
+# kt: import java.nio.ByteBuffer
+# kt: import java.nio.ByteOrder
+
+# kt: internal data class K3Evaluation(val exactValue: Long, val depth: Int)
+
+# kt: internal data class VentuPreviewInfo(
+    # kt: val token: Long,
+    # kt: val generation: Long,
+    # kt: val frameCount: Long,
+    # kt: val sampleRateHz: Int,
+    # kt: val channels: Int,
+    # kt: val peak: Double,
+    # kt: val rms: Double,
+    # kt: val waveform: FloatArray
+# kt: ) {
+    # kt: val durationSeconds: Double
+        # kt: get() = frameCount.toDouble() / sampleRateHz.toDouble()
+}
+
+# kt: internal data class NativeContinuumSnapshot(
+    # kt: val generation: Long,
+    # kt: val sessionEpoch: Long,
+    # kt: val processorStatus: Int,
+    # kt: val processorValidFields: Int,
+    # kt: val cpuLoadPermille: Int?,
+    # kt: val logicalCpuCount: Int?,
+    # kt: val memoryTotalBytes: Long?,
+    # kt: val memoryAvailableBytes: Long?,
+    # kt: val audioStatus: Int,
+    # kt: val audioSampleRateHz: Int?,
+    # kt: val audioChannels: Int?,
+    # kt: val audioFrameCount: Long?,
+    # kt: val audioPeak: Double?,
+    # kt: val audioRms: Double?,
+    # kt: val mathStatus: Int,
+    # kt: val k3Depth: Int?,
+    # kt: val k3CoefficientCount: Int?,
+    # kt: val evidenceStatus: Int,
+    # kt: val evidenceItemCount: Int?,
+    # kt: val evidenceInspectedBytes: Long?,
+    # kt: val policyStatus: Int,
+    # kt: val policyDecision: Int?,
+    # kt: val deviceStatus: Int,
+    # kt: val displayWidthPx: Int?,
+    # kt: val displayHeightPx: Int?,
+    # kt: val densityDpi: Int?,
+    # kt: val formFactor: Int,
+    # kt: val maxExpandedK3Depth: Int,
+    # kt: val gridColumns: Int,
+    # kt: val renderComplexityPermille: Int,
+    # kt: val targetFrameRateHz: Int,
+    # kt: val lastEventSequence: Long
+# kt: ) {
+    craft cpuSummary() {
+        # kt: PROVIDER_AVAILABLE -> buildString {
+            # kt: append("PYTYLIKI · ")
+            # kt: logicalCpuCount?.let { append(it).append(" LOGICAL CORES · ") }
+            # kt: memoryTotalBytes?.let {
+                # kt: append("RAM ").append(it / (1024L * 1024L)).append(" MiB · ")
+            }
+            # kt: cpuLoadPermille?.let {
+                # kt: append("LOAD ").append(it / 10).append(".").append(it % 10).append("%")
+            # kt: } ?: append("LOAD NOT REPORTED")
+        }
+        # kt: PROVIDER_STALE -> "CPU SNAPSHOT STALE"
+        # kt: PROVIDER_UNAVAILABLE -> "CPU PROVIDER UNAVAILABLE"
+        # kt: PROVIDER_FAILED -> "CPU PROVIDER ERROR"
+        # kt: else -> "CPU PROVIDER NOT CONNECTED"
+    }
+
+    craft audioSummary() {
+        # kt: PROVIDER_AVAILABLE -> audioSampleRateHz?.let {
+            # kt: "AUDIO " + it + " HZ · " + (audioChannels ?: "?") + " CH"
+        # kt: } ?: "AUDIO PROVIDER CONNECTED"
+        # kt: PROVIDER_STALE -> "AUDIO SNAPSHOT STALE"
+        # kt: PROVIDER_UNAVAILABLE -> "AUDIO PROVIDER UNAVAILABLE"
+        # kt: PROVIDER_FAILED -> "AUDIO PROVIDER ERROR"
+        # kt: else -> "AUDIO PROVIDER NOT CONNECTED"
+    }
+
+    craft layoutLabel() {
+        # kt: FORM_FACTOR_PHONE -> "PHONE"
+        # kt: FORM_FACTOR_TABLET -> "TABLET"
+        # kt: FORM_FACTOR_DESKTOP -> "DESKTOP"
+        # kt: else -> "LAYOUT UNKNOWN"
+    }
+
+    # kt: companion object {
+        # kt: const val PROVIDER_UNKNOWN = 0
+        # kt: const val PROVIDER_AVAILABLE = 1
+        # kt: const val PROVIDER_STALE = 2
+        # kt: const val PROVIDER_UNAVAILABLE = 3
+        # kt: const val PROVIDER_FAILED = 4
+
+        # kt: const val FORM_FACTOR_UNKNOWN = 0
+        # kt: const val FORM_FACTOR_PHONE = 1
+        # kt: const val FORM_FACTOR_TABLET = 2
+        # kt: const val FORM_FACTOR_DESKTOP = 3
+
+        # kt: const val PROCESSOR_FIELD_CPU_LOAD = 1 shl 0
+        # kt: const val PROCESSOR_FIELD_LOGICAL_CPUS = 1 shl 1
+        # kt: const val PROCESSOR_FIELD_MEMORY = 1 shl 2
+    }
+}
+
+# /**
+ # * Owns the process-local native GlobalState store. A direct ByteBuffer view
+ # * pins one immutable snapshot until the finally block releases it.
+ # */
+# kt: internal class NativeContinuumState(sessionEpoch: Long = 1L) : Closeable {
+    # kt: private var handle: Long = 0L
+    # kt: private val activeVentuPreviews = linkedMapOf<Long, Long>()
+    # kt: private val offsets: IntArray
+
+    # kt: init {
+        # kt: handle = nativeCreateState(sessionEpoch)
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CREATE_FAILED" }
+        # kt: try {
+            # kt: offsets = nativeLayoutOffsets()
+                # kt: ?: throw IllegalStateException("DAK_CONTINUUM_LAYOUT_UNAVAILABLE")
+            # kt: check(offsets.size == OFFSET_COUNT) { "DAK_CONTINUUM_LAYOUT_VERSION_MISMATCH" }
+        # kt: } catch (failure: Throwable) {
+            # kt: nativeDestroyState(handle)
+            # kt: handle = 0L
+            # kt: throw failure
+        }
+    }
+
+    # kt: @Synchronized
+    # kt: fun renderVentuPreview(
+        # kt: style: Int = 1,
+        # kt: bpm: Int = 93,
+        # kt: bars: Int = 1,
+        # kt: sampleRateHz: Int = 22050,
+        # kt: seed: Int = 2500
+    # kt: ): VentuPreviewInfo {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+
+        # kt: activeVentuPreviews.toMap().forEach { (token, generation) ->
+            # kt: nativeReleaseVentuPreview(handle, token, generation, System.nanoTime())
+        }
+        # kt: activeVentuPreviews.clear()
+
+        make metadata := nativeRenderVentuPreview(
+            # kt: handle, style, bpm, bars, sampleRateHz, seed, System.nanoTime()
+        # kt: ) ?: throw IllegalStateException("DAK_CONTINUUM_VENTU_RENDER_FAILED")
+        # kt: check(metadata.size == 5) { "DAK_CONTINUUM_VENTU_RESULT_ABI_MISMATCH" }
+
+        make token := metadata[0]
+        make generation := metadata[1]
+        make frameCount := metadata[2]
+        make rate := metadata[3].toInt()
+        make channels := metadata[4].toInt()
+        # kt: check(token != 0L && generation != 0L && frameCount > 0L &&
+            # kt: rate in 22050..44100 && channels == 2) {
+            # kt: nativeReleaseVentuPreview(handle, token, generation, System.nanoTime())
+            # kt: throw IllegalStateException("DAK_CONTINUUM_VENTU_METADATA_INVALID")
+        }
+
+        # kt: activeVentuPreviews[token] = generation
+        # kt: try {
+            make levels := nativeVentuPreviewLevels(handle, token, generation)
+                # kt: ?: throw IllegalStateException("DAK_CONTINUUM_VENTU_LEVELS_UNAVAILABLE")
+            # kt: check(levels.size == 2) { "DAK_CONTINUUM_VENTU_LEVEL_ABI_MISMATCH" }
+            make pinned := nativePinVentuPcm(handle, token, generation)
+                # kt: ?: throw IllegalStateException("DAK_CONTINUUM_VENTU_PCM_PIN_FAILED")
+            make waveform := try {
+                make expectedBytes := frameCount * channels.toLong() * Float.SIZE_BYTES.toLong()
+                # kt: check(expectedBytes == pinned.capacity().toLong()) {
+                    # kt: "DAK_CONTINUUM_VENTU_PCM_SIZE_MISMATCH"
+                }
+                make pcm := pinned.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).asFloatBuffer()
+                make buckets := 512
+                # kt: FloatArray(buckets) { bucket ->
+                    make startFrame := bucket.toLong() * frameCount / buckets
+                    make endFrame := maxOf(startFrame + 1L, (bucket + 1L) * frameCount / buckets)
+                        # kt: .coerceAtMost(frameCount)
+                    vary maximum := 0.0f
+                    vary frame := startFrame
+                    # kt: while (frame < endFrame) {
+                        make base := (frame * channels).toInt()
+                        # kt: maximum = maxOf(maximum, kotlin.math.abs(pcm.get(base)))
+                        # kt: maximum = maxOf(maximum, kotlin.math.abs(pcm.get(base + 1)))
+                        # kt: frame += 1L
+                    }
+                    # kt: maximum.coerceIn(0.0f, 1.0f)
+                }
+            # kt: } finally {
+                # kt: nativeUnpinVentuPcm(handle, token, generation)
+            }
+
+            yield VentuPreviewInfo(
+                # kt: token = token,
+                # kt: generation = generation,
+                # kt: frameCount = frameCount,
+                # kt: sampleRateHz = rate,
+                # kt: channels = channels,
+                # kt: peak = levels[0],
+                # kt: rms = levels[1],
+                # kt: waveform = waveform
+            # kt: )
+        # kt: } catch (failure: Throwable) {
+            # kt: activeVentuPreviews.remove(token)
+            # kt: nativeReleaseVentuPreview(handle, token, generation, System.nanoTime())
+            # kt: throw failure
+        }
+    }
+
+    # kt: @Synchronized
+    craft renderVentuPreviewWithSnapshot() {
+        make preview := renderVentuPreview()
+        yield preview to snapshot()
+    }
+
+    # kt: @Synchronized
+    craft releaseVentuPreview(preview) {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+        # kt: if (activeVentuPreviews.remove(preview.token) != null) {
+            # kt: nativeReleaseVentuPreview(
+                # kt: handle, preview.token, preview.generation, System.nanoTime()
+            # kt: )
+        }
+    }
+
+    craft evaluateReaperI64(expression, timestampNs) {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+        # kt: require(expression.isNotEmpty() && expression.toByteArray(Charsets.UTF_8).size <= 4096) {
+            # kt: "REAPER_EXPRESSION_LENGTH_OUT_OF_RANGE"
+        }
+        yield nativeEvaluateReaperI64(handle, expression, timestampNs)
+    }
+
+    craft evaluateK3Integer(canonicalWord, timestampNs) {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+        # kt: require(canonicalWord.isNotEmpty() && canonicalWord.length < 64) {
+            # kt: "K3_WORD_LENGTH_OUT_OF_RANGE"
+        }
+        make values := nativeEvaluateK3Integer(handle, canonicalWord, timestampNs)
+            # kt: ?: throw IllegalStateException("DAK_CONTINUUM_K3_EVALUATION_FAILED")
+        # kt: check(values.size == 2) { "DAK_CONTINUUM_K3_RESULT_ABI_MISMATCH" }
+        yield K3Evaluation(
+            # kt: exactValue = values[0],
+            # kt: depth = values[1].toInt()
+        # kt: )
+    }
+
+    craft refreshProcessorSnapshot(sourceTimestampNs) {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+        make result := nativeRefreshProcessorSnapshot(handle, sourceTimestampNs)
+        # kt: check(result == RESULT_OK) { "DAK_CONTINUUM_PROCESSOR_REFRESH_FAILED_" + result }
+    }
+
+    # kt: fun publishDeviceContext(
+        # kt: widthPx: Int,
+        # kt: heightPx: Int,
+        # kt: densityDpi: Int,
+        # kt: hardwareKeyboard: Boolean,
+        # kt: pointingDevice: Boolean,
+        # kt: externalDisplay: Boolean,
+        # kt: batteryPercent: Int?,
+        # kt: charging: Boolean,
+        # kt: thermalState: Int?,
+        # kt: reducedMotion: Boolean
+    # kt: ) {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+        make result := nativePublishDeviceContext(
+            # kt: handle,
+            # kt: widthPx,
+            # kt: heightPx,
+            # kt: densityDpi,
+            # kt: hardwareKeyboard,
+            # kt: pointingDevice,
+            # kt: externalDisplay,
+            # kt: batteryPercent ?: -1,
+            # kt: charging,
+            # kt: thermalState ?: -1,
+            # kt: reducedMotion
+        # kt: )
+        # kt: check(result == RESULT_OK) { "DAK_CONTINUUM_DEVICE_CONTEXT_REJECTED_" + result }
+    }
+
+    craft snapshot() {
+        # kt: check(handle != 0L) { "DAK_CONTINUUM_STATE_CLOSED" }
+        make pinned := nativeAcquireView(handle)
+            # kt: ?: throw IllegalStateException("DAK_CONTINUUM_VIEW_UNAVAILABLE")
+        # kt: try {
+            make view := pinned.asReadOnlyBuffer().order(ByteOrder.nativeOrder())
+            make size := view.getInt(offsets[OFFSET_STRUCT_SIZE])
+            # kt: check(size == view.capacity()) { "DAK_CONTINUUM_ABI_SIZE_MISMATCH" }
+
+            craft intAt(index) {
+            craft longAt(index) {
+            craft doubleAt(index) {
+
+            make processorStatus := intAt(OFFSET_PROCESSOR_STATUS)
+            make processorFields := intAt(OFFSET_PROCESSOR_VALID_FIELDS)
+            make audioStatus := intAt(OFFSET_AUDIO_STATUS)
+            make audioFields := intAt(OFFSET_AUDIO_VALID_FIELDS)
+            make mathStatus := intAt(OFFSET_MATH_STATUS)
+            make mathFields := intAt(OFFSET_MATH_VALID_FIELDS)
+            make evidenceStatus := intAt(OFFSET_EVIDENCE_STATUS)
+            make evidenceFields := intAt(OFFSET_EVIDENCE_VALID_FIELDS)
+            make policyStatus := intAt(OFFSET_POLICY_STATUS)
+            make deviceStatus := intAt(OFFSET_DEVICE_STATUS)
+            make deviceFields := intAt(OFFSET_DEVICE_VALID_FIELDS)
+
+            yield NativeContinuumSnapshot(
+                # kt: generation = longAt(OFFSET_GENERATION),
+                # kt: sessionEpoch = longAt(OFFSET_SESSION_EPOCH),
+                # kt: processorStatus = processorStatus,
+                # kt: processorValidFields = processorFields,
+                # kt: cpuLoadPermille = if (
+                    # kt: processorStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE &&
+                    # kt: (processorFields and NativeContinuumSnapshot.PROCESSOR_FIELD_CPU_LOAD) != 0
+                # kt: ) intAt(OFFSET_CPU_LOAD_PERMILLE) else null,
+                # kt: logicalCpuCount = if (
+                    # kt: processorStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE &&
+                    # kt: (processorFields and NativeContinuumSnapshot.PROCESSOR_FIELD_LOGICAL_CPUS) != 0
+                # kt: ) intAt(OFFSET_LOGICAL_CPU_COUNT) else null,
+                # kt: memoryTotalBytes = if (
+                    # kt: processorStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE &&
+                    # kt: (processorFields and NativeContinuumSnapshot.PROCESSOR_FIELD_MEMORY) != 0
+                # kt: ) longAt(OFFSET_MEMORY_TOTAL_BYTES) else null,
+                # kt: memoryAvailableBytes = if (
+                    # kt: processorStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE &&
+                    # kt: (processorFields and NativeContinuumSnapshot.PROCESSOR_FIELD_MEMORY) != 0
+                # kt: ) longAt(OFFSET_MEMORY_AVAILABLE_BYTES) else null,
+                # kt: audioStatus = audioStatus,
+                # kt: audioSampleRateHz = if (
+                    # kt: audioStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (audioFields and AUDIO_FIELD_FORMAT) != 0
+                # kt: ) intAt(OFFSET_AUDIO_SAMPLE_RATE) else null,
+                # kt: audioChannels = if (
+                    # kt: audioStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (audioFields and AUDIO_FIELD_FORMAT) != 0
+                # kt: ) intAt(OFFSET_AUDIO_CHANNELS) else null,
+                # kt: audioFrameCount = if (
+                    # kt: audioStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (audioFields and AUDIO_FIELD_POSITION) != 0
+                # kt: ) longAt(OFFSET_AUDIO_FRAME_COUNT) else null,
+                # kt: audioPeak = if (
+                    # kt: audioStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (audioFields and AUDIO_FIELD_LEVELS) != 0
+                # kt: ) doubleAt(OFFSET_AUDIO_PEAK) else null,
+                # kt: audioRms = if (
+                    # kt: audioStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (audioFields and AUDIO_FIELD_LEVELS) != 0
+                # kt: ) doubleAt(OFFSET_AUDIO_RMS) else null,
+                # kt: mathStatus = mathStatus,
+                # kt: k3Depth = if (
+                    # kt: mathStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (mathFields and MATH_FIELD_STRUCTURE) != 0
+                # kt: ) intAt(OFFSET_MATH_DEPTH) else null,
+                # kt: k3CoefficientCount = if (
+                    # kt: mathStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (mathFields and MATH_FIELD_STRUCTURE) != 0
+                # kt: ) intAt(OFFSET_MATH_COEFFICIENT_COUNT) else null,
+                # kt: evidenceStatus = evidenceStatus,
+                # kt: evidenceItemCount = if (
+                    # kt: evidenceStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (evidenceFields and EVIDENCE_FIELD_COUNTS) != 0
+                # kt: ) intAt(OFFSET_EVIDENCE_ITEM_COUNT) else null,
+                # kt: evidenceInspectedBytes = if (
+                    # kt: evidenceStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (evidenceFields and EVIDENCE_FIELD_COUNTS) != 0
+                # kt: ) longAt(OFFSET_EVIDENCE_INSPECTED_BYTES) else null,
+                # kt: policyStatus = policyStatus,
+                # kt: policyDecision = if (policyStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE)
+                    # kt: intAt(OFFSET_POLICY_DECISION) else null,
+                # kt: deviceStatus = deviceStatus,
+                # kt: displayWidthPx = if (
+                    # kt: deviceStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (deviceFields and DEVICE_FIELD_DISPLAY) != 0
+                # kt: ) intAt(OFFSET_DEVICE_WIDTH_PX) else null,
+                # kt: displayHeightPx = if (
+                    # kt: deviceStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (deviceFields and DEVICE_FIELD_DISPLAY) != 0
+                # kt: ) intAt(OFFSET_DEVICE_HEIGHT_PX) else null,
+                # kt: densityDpi = if (
+                    # kt: deviceStatus == NativeContinuumSnapshot.PROVIDER_AVAILABLE && (deviceFields and DEVICE_FIELD_DENSITY) != 0
+                # kt: ) intAt(OFFSET_DEVICE_DENSITY_DPI) else null,
+                # kt: formFactor = intAt(OFFSET_FORM_FACTOR),
+                # kt: maxExpandedK3Depth = intAt(OFFSET_MAX_K3_DEPTH),
+                # kt: gridColumns = intAt(OFFSET_GRID_COLUMNS),
+                # kt: renderComplexityPermille = intAt(OFFSET_RENDER_COMPLEXITY),
+                # kt: targetFrameRateHz = intAt(OFFSET_RENDER_FRAME_RATE),
+                # kt: lastEventSequence = longAt(OFFSET_LAST_EVENT_SEQUENCE)
+            # kt: )
+        # kt: } finally {
+            # kt: nativeReleaseView(handle, pinned)
+        }
+    }
+
+    # kt: @Synchronized
+    craft close() {
+        make current := handle
+        # kt: if (current != 0L) {
+            # kt: activeVentuPreviews.toMap().forEach { (token, generation) ->
+                # kt: nativeReleaseVentuPreview(current, token, generation, System.nanoTime())
+            }
+            # kt: activeVentuPreviews.clear()
+            # kt: handle = 0L
+            # kt: nativeDestroyState(current)
+        }
+    }
+
+    # kt: private external fun nativeCreateState(sessionEpoch: Long): Long
+    # kt: private external fun nativeDestroyState(handle: Long)
+    # kt: private external fun nativeAcquireView(handle: Long): ByteBuffer?
+    # kt: private external fun nativeReleaseView(handle: Long, buffer: ByteBuffer)
+    # kt: private external fun nativeLayoutOffsets(): IntArray?
+    # kt: private external fun nativeRefreshProcessorSnapshot(handle: Long, timestampNs: Long): Int
+    # kt: private external fun nativeEvaluateK3Integer(handle: Long, canonicalWord: String, timestampNs: Long): LongArray?
+    # kt: private external fun nativeEvaluateReaperI64(handle: Long, expression: String, timestampNs: Long): Long
+    # kt: private external fun nativeRenderVentuPreview(
+        # kt: handle: Long,
+        # kt: style: Int,
+        # kt: bpm: Int,
+        # kt: bars: Int,
+        # kt: sampleRateHz: Int,
+        # kt: seed: Int,
+        # kt: timestampNs: Long
+    # kt: ): LongArray?
+    # kt: private external fun nativeVentuPreviewLevels(handle: Long, token: Long, generation: Long): DoubleArray?
+    # kt: private external fun nativePinVentuPcm(handle: Long, token: Long, generation: Long): ByteBuffer?
+    # kt: private external fun nativeUnpinVentuPcm(handle: Long, token: Long, generation: Long)
+    # kt: private external fun nativeReleaseVentuPreview(
+        # kt: handle: Long,
+        # kt: token: Long,
+        # kt: generation: Long,
+        # kt: timestampNs: Long
+    # kt: )
+    # kt: private external fun nativePublishDeviceContext(
+        # kt: handle: Long,
+        # kt: widthPx: Int,
+        # kt: heightPx: Int,
+        # kt: densityDpi: Int,
+        # kt: hardwareKeyboard: Boolean,
+        # kt: pointingDevice: Boolean,
+        # kt: externalDisplay: Boolean,
+        # kt: batteryPercent: Int,
+        # kt: charging: Boolean,
+        # kt: thermalState: Int,
+        # kt: reducedMotion: Boolean
+    # kt: ): Int
+
+    # kt: companion object {
+        # kt: init {
+            # kt: System.loadLibrary("dak_anthem_native")
+        }
+
+        # kt: private const val RESULT_OK = 0
+        # kt: private const val OFFSET_COUNT = 38
+
+        # kt: private const val AUDIO_FIELD_FORMAT = 1 shl 0
+        # kt: private const val AUDIO_FIELD_POSITION = 1 shl 1
+        # kt: private const val AUDIO_FIELD_LEVELS = 1 shl 2
+        # kt: private const val MATH_FIELD_STRUCTURE = 1 shl 1
+        # kt: private const val EVIDENCE_FIELD_COUNTS = 1 shl 0
+        # kt: private const val DEVICE_FIELD_DISPLAY = 1 shl 0
+        # kt: private const val DEVICE_FIELD_DENSITY = 1 shl 1
+
+        # kt: private const val OFFSET_STRUCT_SIZE = 0
+        # kt: private const val OFFSET_GENERATION = 1
+        # kt: private const val OFFSET_SESSION_EPOCH = 2
+        # kt: private const val OFFSET_UPDATED_AT = 3
+        # kt: private const val OFFSET_PROCESSOR_STATUS = 4
+        # kt: private const val OFFSET_PROCESSOR_VALID_FIELDS = 5
+        # kt: private const val OFFSET_CPU_LOAD_PERMILLE = 6
+        # kt: private const val OFFSET_LOGICAL_CPU_COUNT = 7
+        # kt: private const val OFFSET_MEMORY_TOTAL_BYTES = 8
+        # kt: private const val OFFSET_MEMORY_AVAILABLE_BYTES = 9
+        # kt: private const val OFFSET_AUDIO_STATUS = 10
+        # kt: private const val OFFSET_AUDIO_VALID_FIELDS = 11
+        # kt: private const val OFFSET_AUDIO_SAMPLE_RATE = 12
+        # kt: private const val OFFSET_AUDIO_CHANNELS = 13
+        # kt: private const val OFFSET_AUDIO_FRAME_COUNT = 14
+        # kt: private const val OFFSET_AUDIO_PEAK = 15
+        # kt: private const val OFFSET_AUDIO_RMS = 16
+        # kt: private const val OFFSET_MATH_STATUS = 17
+        # kt: private const val OFFSET_MATH_VALID_FIELDS = 18
+        # kt: private const val OFFSET_MATH_DEPTH = 19
+        # kt: private const val OFFSET_MATH_COEFFICIENT_COUNT = 20
+        # kt: private const val OFFSET_EVIDENCE_STATUS = 21
+        # kt: private const val OFFSET_EVIDENCE_VALID_FIELDS = 22
+        # kt: private const val OFFSET_EVIDENCE_ITEM_COUNT = 23
+        # kt: private const val OFFSET_EVIDENCE_INSPECTED_BYTES = 24
+        # kt: private const val OFFSET_POLICY_STATUS = 25
+        # kt: private const val OFFSET_POLICY_DECISION = 26
+        # kt: private const val OFFSET_DEVICE_STATUS = 27
+        # kt: private const val OFFSET_DEVICE_VALID_FIELDS = 28
+        # kt: private const val OFFSET_DEVICE_WIDTH_PX = 29
+        # kt: private const val OFFSET_DEVICE_HEIGHT_PX = 30
+        # kt: private const val OFFSET_DEVICE_DENSITY_DPI = 31
+        # kt: private const val OFFSET_FORM_FACTOR = 32
+        # kt: private const val OFFSET_MAX_K3_DEPTH = 33
+        # kt: private const val OFFSET_GRID_COLUMNS = 34
+        # kt: private const val OFFSET_RENDER_COMPLEXITY = 35
+        # kt: private const val OFFSET_RENDER_FRAME_RATE = 36
+        # kt: private const val OFFSET_LAST_EVENT_SEQUENCE = 37
+    }
+}
+}}}

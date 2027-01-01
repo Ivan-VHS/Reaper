@@ -1,0 +1,58 @@
+# POTREBY acceptance tests — execute with the Reaper v1 reference runtime.
+
+import "../source/potreby_data.rpr" as data
+import "../source/potreby_engine.rpr" as engine
+import "../source/potreby_ai.rpr" as ai
+import "../source/potreby_arcade.rpr" as arcade
+
+make roster := data["fighter_definitions"]()
+make stages := data["stage_definitions"]()
+make levels := data["arcade_levels"]()
+assert((roster :: size()) == 8, "roster must contain eight distinct fighters")
+assert((stages :: size()) == 9, "stage catalog must contain nine arenas")
+assert((levels :: size()) == 9, "arcade route must contain nine levels")
+
+make world := engine["make_world"](1, 2, 1)
+assert(world[0][5] == 930, "player one HP must come from its fighter definition")
+assert(world[1][5] == 900, "player two HP must come from its fighter definition")
+assert(world[3] == 5940, "round clock must start at 99 seconds at 60 Hz")
+
+# Movement is deterministic and clamped to the arena bounds.
+make moved := engine["step_world"](world, [1, false, 0], [0, false, 0])
+assert(moved[0][3] > world[0][3], "right input must move the first fighter right")
+
+# Light attack: set a legal close-range spacing, start once, then advance through startup.
+make close := engine["place_world"](world, 400, 460)
+vary attack := engine["step_world"](close, [0, false, 1], [0, false, 0])
+vary attack_tick := 0
+loop while attack_tick < 5 {
+    change attack := engine["step_world"](attack, [0, false, 0], [0, false, 0])
+    change attack_tick := attack_tick + 1
+}
+assert(attack[1][5] < close[1][5], "jab must damage a close unguarded opponent")
+assert(attack[6] > 0, "successful hit must produce hitstop")
+
+# Guard should convert a clean hit into blockstun and reduce chip damage.
+make guarded := engine["place_world"](world, 400, 460)
+vary block_start := engine["step_world"](guarded, [0, false, 1], [0, true, 0])
+vary block_tick := 0
+loop while block_tick < 5 {
+    change block_start := engine["step_world"](block_start, [0, false, 0], [0, true, 0])
+    change block_tick := block_tick + 1
+}
+assert(block_start[1][5] < guarded[1][5], "block should take chip damage")
+assert(block_start[1][8] == "blockstun", "guarded hit must enter blockstun")
+
+# CPU must return a valid three-field input packet.
+make cpu_packet := ai["choose_cpu_input"](world[1], world[0], 2)
+assert((cpu_packet :: size()) == 3, "CPU input packet must contain axis, guard, button")
+assert(cpu_packet[0] >= -1 and cpu_packet[0] <= 1, "CPU direction must be normalized")
+assert(cpu_packet[2] >= 0 and cpu_packet[2] <= 3, "CPU button must be in the supported range")
+
+# Arcade launch must select the first route node and the correct stage/opponent.
+make first_level := arcade["launch_arcade_level"](1, 1)
+assert(first_level[1][0] == 1, "first arcade node must be level one")
+assert(first_level[1][1] == 1, "first arcade node must use stage one")
+assert(first_level[0][1][0] == 2, "first arcade opponent must be fighter two")
+
+emit "POTREBY_REAPER_TESTS: PASS"

@@ -1,0 +1,46 @@
+# Converted from PowerShell: tools/verify_pe_hardening.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+    # ps1: [Parameter(Mandatory = $true)]
+    # ps1: [string]$Binary
+# ps1: )
+
+# ps1: $ErrorActionPreference = 'Stop'
+# ps1: if (-not (Test-Path -LiteralPath $Binary -PathType Leaf)) {
+    # ps1: throw "PE file not found: $Binary"
+}
+
+# ps1: $dumpbin = Get-Command dumpbin -ErrorAction SilentlyContinue
+# ps1: if (-not $dumpbin) {
+    # ps1: throw 'dumpbin is required (run from an MSVC developer environment).'
+}
+
+# ps1: $headers = (& $dumpbin.Source /headers (Resolve-Path -LiteralPath $Binary).Path 2>&1 | Out-String)
+# ps1: if ($LASTEXITCODE -ne 0) {
+    # ps1: throw "dumpbin failed for $Binary"
+}
+
+# ps1: foreach ($flag in @('Dynamic base', 'High Entropy Virtual Addresses', 'NX compatible')) {
+    # ps1: if ($headers -notmatch [regex]::Escape($flag)) {
+        # ps1: throw "Missing PE hardening flag: $flag"
+    }
+}
+
+# ps1: $sectionFlagLines = [regex]::Matches(
+    # ps1: $headers,
+    # ps1: '(?im)^\s*(?<flags>[0-9A-F]{8})\s+flags\s*$'
+# ps1: )
+# ps1: if ($sectionFlagLines.Count -eq 0) {
+    # ps1: throw 'No PE section characteristic flags were parsed.'
+}
+
+# ps1: $writeExecuteMask = [uint64]2684354560
+# ps1: foreach ($match in $sectionFlagLines) {
+    # ps1: $flags = [Convert]::ToUInt64($match.Groups['flags'].Value, 16)
+    # ps1: if (($flags -band $writeExecuteMask) -eq $writeExecuteMask) {
+        # ps1: throw "RWX PE section detected (0x$($match.Groups['flags'].Value))."
+    }
+}
+
+emit "PASS: PE ASLR, HighEntropyVA, NX and W^X checks for $Binary"

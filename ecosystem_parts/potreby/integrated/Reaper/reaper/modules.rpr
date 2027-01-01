@@ -1,0 +1,287 @@
+# Converted from Python: integrated/Reaper/reaper/modules.py
+# Target language: Reaper (.rpr)
+
+# Deterministic multi-syntax module loading, export isolation, and dependency graphs.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: from pathlib import PurePosixPath
+# py-import: from typing import Any
+# py-import: from .errors import ReaperRuntimeError
+# py-import: from .parser import Node, parse
+# py-import: from .syntax_profiles import supported_source_extensions
+# py-import: from .source import SourceMap
+# class ModuleError(ReaperRuntimeError)
+# A module could not be resolved, parsed, or loaded.
+# class ModuleCycleError(ModuleError)
+# An import would create a dependency cycle.
+# class ModuleLoader
+craft ModuleLoader____init__(self, interpreter, max_depth, max_source_bytes) {
+    # py-assign: self.interpreter = interpreter
+    vary _tmp_assign := interpreter
+    # py-assign: self.max_depth = max_depth
+    change _tmp_assign := max_depth
+    # py-assign: self.max_source_bytes = max_source_bytes
+    change _tmp_assign := max_source_bytes
+    # py-ann: self.cache: dict[str, dict[str, Any]] = {}
+    # py-ann: self.graph: dict[str, set[str]] = {}
+    # py-ann: self.loading: list[str] = []
+}
+
+# @staticmethod
+craft ModuleLoader___canonical(path) {
+    yield str(path["resolve"]())
+}
+
+craft ModuleLoader__begin_root(self, filename) {
+    if (filename["startswith"]("<") and filename["endswith"](">")) {
+        yield nothing
+    }
+    make root := self["_canonical"](Path(filename))
+    make _ := self["graph"]["setdefault"](root, set())
+    if (not (root in self["loading"])) {
+        make _ := self["loading"]["append"](root)
+    }
+    yield root
+}
+
+craft ModuleLoader__end_root(self, root) {
+    if (root and self["loading"] and (self["loading"][(-1)] == root)) {
+        make _ := self["loading"]["pop"]()
+    }
+}
+
+craft ModuleLoader__resolve(self, specifier, importer) {
+    if ((not isinstance(specifier, str)) or (not specifier["strip"]())) {
+        # py-stmt: raise ModuleError('import path must be non-empty text')
+    }
+    make base := pick((not importer["startswith"]("<")), Path(importer)["resolve"]()["parent"], Path["cwd"]())
+    vary target := (base / specifier)["resolve"]()
+    if (not target["is_file"]()) {
+        make logical_path := PurePosixPath(specifier["replace"]("\\", "/"))
+        if (logical_path["parts"] and (logical_path["parts"][0] == "stdlib") and (not logical_path["is_absolute"]()) and (not (".." in logical_path["parts"]))) {
+            make packaged_target := Path(__file__)["resolve"]()["parent"]["joinpath"]()
+            if packaged_target["is_file"]() {
+                change target := packaged_target["resolve"]()
+            }
+        }
+    }
+    if (not (target["suffix"]["casefold"]() in supported_source_extensions())) {
+        make supported := ", "["join"](sorted(supported_source_extensions()))
+        # py-stmt: raise ModuleError(f'unsupported Reaper module extension for {target}; expected one of: {supported}')
+    }
+    yield target
+}
+
+craft ModuleLoader__load(self, specifier, importer) {
+    make target := self["resolve"](specifier, importer)
+    make target_name := self["_canonical"](target)
+    make importer_name := pick((not importer["startswith"]("<")), self["_canonical"](Path(importer)), importer)
+    make _ := self["graph"]["setdefault"](importer_name, set())["add"](target_name)
+    if (target_name in self["loading"]) {
+        make start := self["loading"]["index"](target_name)
+        make chain := (self["loading"][slice_range(start, nothing)] + [target_name])
+        # py-stmt: raise ModuleCycleError('cyclic Reaper module import: ' + ' -> '.join(chain))
+    }
+    if ((not reload) and (target_name in self["cache"])) {
+        yield dict(self["cache"][target_name])
+    }
+    if (len(self["loading"]) >= self["max_depth"]) {
+        # py-stmt: raise ModuleError(f'module import depth limit ({self.max_depth}) exceeded')
+    }
+    # py-try
+    make source_bytes := target["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise ModuleError(f'cannot read module {target}: {error}') from error
+    if (len(source_bytes) > self["max_source_bytes"]) {
+        # py-stmt: raise ModuleError(f'module source limit ({self.max_source_bytes} bytes) exceeded: {target}')
+    }
+    # py-try
+    make source := source_bytes["decode"]("utf-8")
+    # py-except UnicodeError
+    # py-stmt: raise ModuleError(f'module is not valid UTF-8: {target}') from error
+    make _ := self["loading"]["append"](target_name)
+    make previous_filename := self["interpreter"]["filename"]
+    make module_env := self["interpreter"]["globals"]["__class__"](self["interpreter"]["globals"])
+    # py-try
+    # py-assign: self.interpreter.filename = target_name
+    vary _tmp_assign := target_name
+    make tree := parse(source, target_name)
+    make source_buffer := getattr(tree, "source_buffer", nothing)
+    if (source_buffer != nothing) {
+        if (self["interpreter"]["source_map"] == nothing) {
+            # py-assign: self.interpreter.source_map = SourceMap.from_buffers([source_buffer])
+            change _tmp_assign := SourceMap["from_buffers"]([source_buffer])
+        } else {
+            make _ := self["interpreter"]["source_map"]["add"](source_buffer)
+        }
+    }
+    make _ := self["interpreter"]["_execute_block"](tree, module_env, false)
+    make missing := sorted("(name for name in module_env.exports if name not in module_env.values)")
+    if missing {
+        # py-stmt: raise ModuleError(f"{target}: exported name(s) were not defined: {', '.join(missing)}")
+    }
+    make exports := "{name: module_env.values[name].value for name in sorted(module_env.exports)}"
+    # py-assign: self.cache[target_name] = exports
+    change _tmp_assign := exports
+    yield dict(exports)
+    # py-finally
+    # py-assign: self.interpreter.filename = previous_filename
+    change _tmp_assign := previous_filename
+    if (self["loading"] and (self["loading"][(-1)] == target_name)) {
+        make _ := self["loading"]["pop"]()
+    }
+}
+
+craft ModuleLoader__graph_dict(self) {
+    yield "{source: sorted(targets) for source, targets in sorted(self.graph.items())}"
+}
+
+craft ModuleLoader__scan(self, entry, syntax) {
+    # Parse imports recursively without executing any source.
+    make _ := self["graph"]["clear"]()
+    make _ := self["loading"]["clear"]()
+    make root_path := Path(entry)["resolve"]()
+    make root := self["_canonical"](root_path)
+    # py-assign: self.graph[root] = set()
+    vary _tmp_assign := set()
+    make visiting := []
+    craft walk(path) {
+        make name := self["_canonical"](path)
+        if (name in visiting) {
+            vary cycle := (visiting[slice_range(visiting["index"](name), nothing)] + [name])
+            # py-stmt: raise ModuleCycleError('cyclic Reaper module import: ' + ' -> '.join(cycle))
+        }
+        if ((name in self["graph"]) and (name != root) and (self["graph"][name] == set())) {
+            # pass
+        }
+        if (name in visiting) {
+            yield nothing
+        }
+        if (len(visiting) >= self["max_depth"]) {
+            # py-stmt: raise ModuleError(f'module import depth limit ({self.max_depth}) exceeded')
+        }
+        # py-try
+        make raw := path["read_bytes"]()
+        # py-except OSError
+        # py-stmt: raise ModuleError(f'cannot read module {path}: {error}') from error
+        if (len(raw) > self["max_source_bytes"]) {
+            # py-stmt: raise ModuleError(f'module source limit ({self.max_source_bytes} bytes) exceeded: {path}')
+        }
+        make source := raw["decode"]("utf-8")
+        make tree := parse(source, name, pick((name == root), syntax, nothing))
+        make imports := []
+        craft visit(node) {
+            if (node["kind"] in ["import", "maza"]) {
+                make _ := imports["append"](node["value"][0])
+            }
+            each child in (node["children"] or []) {
+                make _ := visit(child)
+            }
+        }
+
+        make _ := visit(tree)
+        make _ := visiting["append"](name)
+        make _ := self["graph"]["setdefault"](name, set())
+        # py-try
+        each specifier in imports {
+            make target := self["resolve"](specifier, name)
+            make target_name := self["_canonical"](target)
+            make _ := self["graph"][name]["add"](target_name)
+            if (target_name in visiting) {
+                vary cycle := (visiting[slice_range(visiting["index"](target_name), nothing)] + [target_name])
+                # py-stmt: raise ModuleCycleError('cyclic .rpr import: ' + ' -> '.join(cycle))
+            }
+            if (not (target_name in self["graph"])) {
+                make _ := walk(target)
+            }
+        }
+        # py-finally
+        make _ := visiting["pop"]()
+    }
+
+    make _ := walk(root_path)
+    yield self["graph_dict"]()
+}
+
+craft ModuleLoader__scan_contracts(self, entry, syntax) {
+    # Build a non-executing import/export/effect closure for a source graph.
+    #
+    #         Every module is parsed independently; declared/inferred effects are
+    #         aggregated conservatively across all functions in the imported module,
+    #         not only the functions currently referenced by the entry module.
+    #         This is an admission summary, not an authority grant.
+    #
+    make graph := self["scan"](entry, syntax)
+    make modules := {}
+    # py-import: from .typecheck import TypeChecker
+    each filename in sorted(graph) {
+        make path := Path(filename)
+        # py-try
+        make raw := path["read_bytes"]()
+        # py-except OSError
+        # py-stmt: raise ModuleError(f'cannot read module contract {path}: {error}') from error
+        if (len(raw) > self["max_source_bytes"]) {
+            # py-stmt: raise ModuleError(f'module source limit ({self.max_source_bytes} bytes) exceeded: {path}')
+        }
+        # py-try
+        make source := raw["decode"]("utf-8")
+        # py-except UnicodeError
+        # py-stmt: raise ModuleError(f'module is not valid UTF-8: {path}') from error
+        make tree := parse(source, filename, pick((filename == self["_canonical"](Path(entry))), syntax, nothing))
+        make checked := TypeChecker(filename)["check"](tree)
+        make summaries := "{item.name: item for item in checked.function_effects}"
+        make exports := []
+        each statement in (tree["children"] or []) {
+            if (statement["kind"] != "export") {
+                continue
+            }
+            make nested := (statement["children"] or [nothing])[0]
+            if (nested == nothing) {
+                if isinstance(statement["value"], str) {
+                    make _ := exports["append"]({"name": statement["value"], "kind": "name"})
+                }
+                continue
+            }
+            if (nested["kind"] == "function") {
+                # py-assign: name, parameters = nested.value
+                vary _tmp_assign := nested["value"]
+                make name := _tmp_assign[0]
+                make parameters := _tmp_assign[1]
+                make metadata := (nested["metadata"] or {})
+                make summary := summaries["get"](name)
+                make _ := exports["append"]({"name": name, "kind": "function", "parameters": list(parameters), "parameter_types": list(metadata["get"]("parameter_types", [])), "return_type": metadata["get"]("return_type"), "declared_effects": pick((summary and (summary["declared_effects"] != nothing)), list(summary["declared_effects"]), nothing), "inferred_effects": pick(summary, list(summary["inferred_effects"]), [])})
+            } else {
+                if (nested["kind"] == "declare") {
+                    make _ := exports["append"]({"name": nested["value"][0], "kind": "value"})
+                }
+            }
+        }
+        make local_effects := sorted("{effect for summary in checked.function_effects for effect in summary.inferred_effects}")
+        # py-assign: modules[filename] = {'source_sha256': hashlib.sha256(raw).hexdigest(), 'imports': graph.get(filename, []), 'exports': sorted(exports, key=lambda item: (item['name'], item['kind'])), 'local_effects': local_effects, 'diagnostics': [item.as_dict() for item in checked.diagnostics], 'ok': checked.ok}
+        vary _tmp_assign := {"source_sha256": hashlib["sha256"](raw)["hexdigest"](), "imports": graph["get"](filename, []), "exports": sorted(exports, "lambda item: (item['name'], item['kind'])"), "local_effects": local_effects, "diagnostics": "[item.as_dict() for item in checked.diagnostics]", "ok": checked["ok"]}
+    }
+    make memo := {}
+    craft closure(filename) {
+        make cached := memo["get"](filename)
+        if (cached != nothing) {
+            yield cached
+        }
+        make module := modules["get"](filename)
+        if (module == nothing) {
+            # py-stmt: raise ModuleError(f'import graph references an unanalysed module: {filename}')
+        }
+        make effects := set(module["local_effects"])
+        each imported in module["imports"] {
+            make _ := effects["update"](closure(imported))
+        }
+        make result := frozenset(effects)
+        # py-assign: memo[filename] = result
+        vary _tmp_assign := result
+        yield result
+    }
+
+    make root := self["_canonical"](Path(entry))
+    make effect_closure := sorted(closure(root))
+    make canonical_graph := json["dumps"]({"schema": "reaper.module-effect-graph.v1", "entry": root, "modules": modules, "effect_closure": effect_closure}, false, true, [",", ":"])["encode"]("utf-8")
+    yield {"schema": "reaper.module-effect-graph.v1", "entry": root, "modules": modules, "effect_closure": effect_closure, "graph_sha256": hashlib["sha256"](canonical_graph)["hexdigest"]()}
+}

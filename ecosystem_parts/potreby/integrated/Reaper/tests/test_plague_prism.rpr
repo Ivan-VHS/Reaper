@@ -1,0 +1,22 @@
+# Converted from Python: integrated/Reaper/tests/test_plague_prism.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class PlaguePrismDelocatorTests(unittest.TestCase)
+craft PlaguePrismDelocatorTests__test_reaper_native_prism_base_delocator_on_treewalk_and_vm(self) {
+    make program := (((Path(__file__)["resolve"]()["parents"][1] / "plague") / "examples") / "prism_smoke.rpr")
+    make source := program["read_text"]("utf-8")
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make output := []
+        make _ := Interpreter(output["append"])["run"](source, str(program), engine)
+        make _ := self["assertEqual"](output, ["PLAGUE_PRISM_DELOCATOR_V1_OK"])
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

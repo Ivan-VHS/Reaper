@@ -1,0 +1,22 @@
+# CHRONO-SYNAPSE local policy demonstration.
+import "domain.rpr" as chrono
+
+make session := chrono["sensor_session_admission"](
+    true, true, true, true, true
+)
+make system_capture := chrono["sensor_session_admission"](
+    true, false, true, true, true
+)
+make peer := chrono["peer_session_admission"](
+    true, true, true, true, true, true
+)
+make audio := chrono["output_context_admission"](
+    "audio_rt", true, true, true, true
+)
+
+emit "CHRONO-SYNAPSE v1.0.0-FINAL — policy foundation"
+emit "Local app-scoped session: " ++ session
+emit "System-wide input capture: " ++ system_capture
+emit "Paired peer admission: " ++ peer
+emit "Prepared audio handoff: " ++ audio
+emit "No platform sensor, network, audio or haptic effects are executed by this demonstration."

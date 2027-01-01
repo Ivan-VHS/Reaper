@@ -1,0 +1,53 @@
+# Policy-only admission for implicit-deadline periodic tasks.
+# Task shape: [id, execution_time_us, period_us].
+# This computes a bounded utilization estimate; it does not schedule work,
+# switch contexts, reserve a CPU, or enforce kernel timing.
+
+export craft task_valid(task) {
+    when size(task) != 3 { yield false }
+    when size(task[0]) == 0 { yield false }
+    when task[1] <= 0 or task[2] < task[1] { yield false }
+    when task[2] > 1000000000 { yield false }
+    yield true
+}
+
+export craft tasks_valid(tasks) {
+    when size(tasks) == 0 or size(tasks) > 64 { yield false }
+    vary index := 0
+    loop while index < size(tasks) {
+        when not task_valid(tasks[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when tasks[previous][0] == tasks[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft utilization_ppm(tasks) {
+    when not tasks_valid(tasks) { yield -1 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(tasks) {
+        make execution := tasks[index][1]
+        make period := tasks[index][2]
+        make numerator := execution * 1000000
+        make contribution := quotient(numerator + period - 1, period)
+        when contribution > 1000000 - total { yield -1 }
+        change total := total + contribution
+        change index := index + 1
+    }
+    yield total
+}
+
+export craft admission_decision(tasks, capacity_ppm) {
+    when capacity_ppm <= 0 or capacity_ppm > 950000 {
+        yield "invalid-capacity"
+    }
+    make utilization := utilization_ppm(tasks)
+    when utilization < 0 { yield "invalid-workload" }
+    when utilization > capacity_ppm { yield "reject-overcommit" }
+    yield "admit-policy-only"
+}

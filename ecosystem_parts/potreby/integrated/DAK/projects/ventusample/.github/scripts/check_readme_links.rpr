@@ -1,0 +1,160 @@
+# Converted from Python: integrated/DAK/projects/ventusample/.github/scripts/check_readme_links.py
+# Target language: Reaper (.rpr)
+
+# Check translated README structure and all repository-local links.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+make ROOT := Path(__file__)["resolve"]()["parents"][2]
+make READMES := ["README.md", "README.ru.md", "README.uk.md", "README.zh-CN.md"]
+make MARKDOWN_LINK := re["compile"]("!?\\[[^\\]]*\\]\\(\\s*(?:<([^>]+)>|([^\\s)]+))")
+make HTML_LINK := re["compile"]("\\b(?:href|src)\\s*=\\s*[\"']([^\"']+)[\"']", re["IGNORECASE"])
+make FENCE := re["compile"]("^\\s*(?P<marker>\\x60{3,}|~{3,})(?P<info>.*)$")
+make TABLE_ROW := re["compile"]("^\\s*\\|.*\\|\\s*$")
+craft inspect_structure(markdown) {
+    make headings := []
+    make code_languages := []
+    make table_shapes := []
+    make visible_lines := []
+    vary in_fence := false
+    vary fence_char := ""
+    vary table_rows := 0
+    each line in markdown["splitlines"]() {
+        make fence := FENCE["match"](line)
+        if fence {
+            if (not in_fence) {
+                if table_rows {
+                    make _ := table_shapes["append"](table_rows)
+                    change table_rows := 0
+                }
+                change in_fence := true
+                change fence_char := fence["group"]("marker")[0]
+                make info := fence["group"]("info")["strip"]()["split"]()
+                make _ := code_languages["append"](pick(info, info[0]["lower"](), ""))
+            } else {
+                if (fence["group"]("marker")[0] == fence_char) {
+                    change in_fence := false
+                    change fence_char := ""
+                }
+            }
+            continue
+        }
+        if in_fence {
+            continue
+        }
+        make heading := re["match"]("^(#{1,6})\\s+\\S", line)
+        if heading {
+            make _ := headings["append"](len(heading["group"](1)))
+        }
+        if TABLE_ROW["match"](line) {
+            change table_rows := (table_rows + 1)
+        } else {
+            if table_rows {
+                make _ := table_shapes["append"](table_rows)
+                change table_rows := 0
+            }
+        }
+        make _ := visible_lines["append"](line)
+    }
+    if table_rows {
+        make _ := table_shapes["append"](table_rows)
+    }
+    yield ["\n"["join"](visible_lines), tuple(headings), tuple(code_languages), tuple(table_shapes)]
+}
+
+craft targets(markdown) {
+    # py-assign: visible, _, _, _ = inspect_structure(markdown)
+    vary _tmp_assign := inspect_structure(markdown)
+    make visible := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    change _ := _tmp_assign[2]
+    change _ := _tmp_assign[3]
+    each match_py in MARKDOWN_LINK["finditer"](visible) {
+        make _ := "(yield (match.group(1) or match.group(2)))"
+    }
+    make _ := "(yield from HTML_LINK.findall(visible))"
+}
+
+craft validate() {
+    make errors := []
+    make documents := {}
+    make paths := "[ROOT / name for name in READMES]"
+    if (not (ROOT / "CONTRIBUTING.md")["is_file"]()) {
+        make _ := errors["append"]("CONTRIBUTING.md: contribution guide is missing")
+    }
+    each path in paths {
+        if (not path["is_file"]()) {
+            make _ := errors["append"](text(path["name"]) ++ ": required language edition is missing")
+            continue
+        }
+        make content := path["read_text"]("utf-8")
+        # py-assign: documents[path.name] = content
+        vary _tmp_assign := content
+        if (not content["strip"]()) {
+            make _ := errors["append"](text(path["name"]) ++ ": file is empty")
+            continue
+        }
+        if (not re["search"]("(?m)^#\\s+\\S", content)) {
+            make _ := errors["append"](text(path["name"]) ++ ": missing top-level Markdown heading")
+        }
+        if (not re["search"]("\\[[^\\]]+\\]\\(CONTRIBUTING\\.md(?:#[^)]+)?\\)", content)) {
+            make _ := errors["append"](text(path["name"]) ++ ": must link to CONTRIBUTING.md")
+        }
+        each raw in targets(content) {
+            make target := raw["strip"]()["strip"]((chr(34) + chr(39)))
+            if (not target) {
+                continue
+            }
+            make parsed := urlsplit(target)
+            if (parsed["scheme"] or parsed["netloc"] or (not parsed["path"])) {
+                continue
+            }
+            make relative := unquote(parsed["path"])
+            make candidate := pick(relative["startswith"]("/"), (ROOT / relative["lstrip"]("/")), (path["parent"] / relative))
+            make resolved := candidate["resolve"]()
+            # py-try
+            make _ := resolved["relative_to"](ROOT)
+            # py-except ValueError
+            make _ := errors["append"](text(path["name"]) ++ ": link escapes repository: " ++ text(target))
+            continue
+            if (not resolved["exists"]()) {
+                make _ := errors["append"](text(path["name"]) ++ ": broken local link: " ++ text(target))
+            }
+        }
+    }
+    make baseline := documents["get"]("README.md")
+    if baseline {
+        make expected := inspect_structure(baseline)[slice_range(1, nothing)]
+        make reference_links := len(list(targets(baseline)))
+        make labels := ["heading levels", "code fence languages", "table row groups"]
+        each _item in documents["items"]() {
+            if (name == "README.md") {
+                continue
+            }
+            make actual := inspect_structure(content)[slice_range(1, nothing)]
+            each _item in zip(labels, expected, actual) {
+                if (wanted != found) {
+                    make _ := errors["append"](text(name) ++ ": translated Markdown " ++ text(label) ++ " differ from README.md (expected " ++ text(wanted) ++ ", got " ++ text(found) ++ ")")
+                }
+            }
+            make actual_links := len(list(targets(content)))
+            if (actual_links != reference_links) {
+                make _ := errors["append"](text(name) ++ ": Markdown link count differs from README.md (expected " ++ text(reference_links) ++ ", got " ++ text(actual_links) ++ ")")
+            }
+        }
+    }
+    yield errors
+}
+
+if (__name__ == "__main__") {
+    make problems := validate()
+    if problems {
+        each problem in problems {
+            emit "ERROR: " ++ text(problem)
+        }
+        # py-stmt: raise SystemExit(1)
+    }
+    emit "README check passed: four language editions, matching structure, contribution links and local targets."
+}

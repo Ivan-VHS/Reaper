@@ -1,0 +1,26 @@
+# Keyboard map. Conflicts are checked by normalized key chord.
+export craft shortcut_catalog() {
+    yield [
+        ["CTRL+N", "project.new"],
+        ["CTRL+O", "project.open"],
+        ["CTRL+S", "project.save"],
+        ["CTRL+Z", "edit.undo"],
+        ["CTRL+SHIFT+Z", "edit.redo"],
+        ["SPACE", "playback.toggle"],
+        ["S", "timeline.split"],
+        ["F", "timeline.zoom_fit"],
+        ["K", "animation.add_keyframe"],
+        ["G", "generation.focus_prompt"],
+        ["CTRL+ENTER", "generation.submit"],
+        ["CTRL+SHIFT+R", "render.enqueue"]
+    ]
+}
+
+export craft shortcut_catalog_valid() {
+    make shortcuts := shortcut_catalog()
+    each shortcut in shortcuts {
+        when kind(shortcut) != "list" or size(shortcut) != 2 { yield false }
+        when shortcut[0] == "" or shortcut[1] == "" { yield false }
+    }
+    yield true
+}

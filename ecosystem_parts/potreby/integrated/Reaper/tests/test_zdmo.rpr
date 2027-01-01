@@ -1,0 +1,85 @@
+# Converted from Python: integrated/Reaper/tests/test_zdmo.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.memory import MemoryManager
+# py-import: from reaper.zdmo import ObscuraPool, MedaledValue, ObscuraValue
+# class ZDMOOperatorTests(unittest.TestCase)
+craft ZDMOOperatorTests__run_source(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft ZDMOOperatorTests__test_zero_balance_is_exact_and_strict(self) {
+    make _ := self["assertEqual"](self["run_source"]("emit 24 +- 24"), ["0"])
+    # py-with: self.assertRaisesRegex(Exception, '\\+\\-.*balances differ')
+    make _ := self["run_source"]("emit 24 +- 23")
+}
+
+craft ZDMOOperatorTests__test_zero_balance_preserves_integer_or_float_zero(self) {
+    make _ := self["assertEqual"](self["run_source"]("emit 24 +- 24"), ["0"])
+    make _ := self["assertEqual"](self["run_source"]("emit 24.0 +- 24"), ["0.0"])
+}
+
+craft ZDMOOperatorTests__test_double_dash_is_one_paired_debit(self) {
+    make _ := self["assertEqual"](self["run_source"]("emit 17 -- 5"), ["7"])
+    make _ := self["assertEqual"](self["run_source"]("emit 8 -- 0"), ["8"])
+}
+
+craft ZDMOOperatorTests__test_medal_assignment_and_member_access(self) {
+    make output := self["run_source"]("make award := \"compiled\" =+ {rank: \"gold\", reason: \"all contracts hold\"}\nemit award.value\nemit award.medal.rank\nemit award.medal.reason")
+    make _ := self["assertEqual"](output, ["compiled", "gold", "all contracts hold"])
+}
+
+craft ZDMOOperatorTests__test_obscura_is_bounded_and_exposes_receipt(self) {
+    make output := self["run_source"]("make secret := 9 =$= {bytes: 8, ttl: 200, tag: \"semantic-shadow\"}\nemit secret.value\nemit secret.receipt.bytes\nemit secret.receipt.tag\nemit secret.live")
+    make _ := self["assertEqual"](output, ["9", "8", "semantic-shadow", "true"])
+}
+
+craft ZDMOOperatorTests__test_treewalk_and_vm_have_identical_zdmo_semantics(self) {
+    make source := "\n        make zero := 32 +- 32\n        make reduced := 21 -- 7\n        make award := reduced =+ {rank: \"silver\", reason: \"balanced reduction\"}\n        make shadow := award =$= {bytes: 12, ttl: 80, tag: \"proof\"}\n        emit zero\n        emit reduced\n        emit award.medal.rank\n        emit shadow.value\n        emit shadow.receipt.bytes\n        "
+    make _ := self["assertEqual"](self["run_source"](source, "treewalk"), self["run_source"](source, "vm"))
+    make _ := self["assertEqual"](self["run_source"](source, "treewalk"), ["0", "7", "silver", "7", "12"])
+}
+
+craft ZDMOOperatorTests__test_obscura_pool_releases_expired_storage(self) {
+    make memory := MemoryManager(1024)
+    make pool := ObscuraPool(16, 1)
+    make value := pool["reserve"]("payload", {"bytes": 8, "ttl": 4, "tag": "short"}, 10, memory)
+    make _ := self["assertIsInstance"](value, ObscuraValue)
+    make _ := self["assertEqual"](pool["stats"]()["used_bytes"], 8)
+    make _ := self["assertEqual"](memory["stats"]()["objects"], 1)
+    make _ := self["assertEqual"](pool["expire"](13, memory), 0)
+    make _ := self["assertEqual"](pool["expire"](14, memory), 1)
+    make _ := self["assertFalse"](value["receipt"]["active"])
+    make _ := self["assertEqual"](pool["stats"]()["used_bytes"], 0)
+    make _ := self["assertEqual"](memory["stats"]()["objects"], 0)
+}
+
+craft ZDMOOperatorTests__test_obscura_pool_rejects_budget_overrun(self) {
+    make memory := MemoryManager(1024)
+    make pool := ObscuraPool(8, 1)
+    make _ := pool["reserve"]("first", {"bytes": 8}, 1, memory)
+    # py-with: self.assertRaisesRegex(ValueError, 'entry budget')
+    make _ := pool["reserve"]("second", {"bytes": 1}, 1, memory)
+}
+
+craft ZDMOOperatorTests__test_runtime_rejects_unknown_metadata_fields(self) {
+    # py-with: self.assertRaisesRegex(Exception, 'does not accept specification field')
+    make _ := self["run_source"]("emit 7 =+ {rank: \"gold\", hidden: \"not allowed\"}")
+    # py-with: self.assertRaisesRegex(Exception, 'does not accept specification field')
+    make _ := self["run_source"]("emit 7 =$= {bytes: 8, hidden: 1}")
+}
+
+craft ZDMOOperatorTests__test_medal_is_a_typed_immutable_value(self) {
+    make output := self["run_source"]("make award := 5 =+ {rank: \"diamond\", reason: \"verified\"}\nemit award.medal.id")
+    make _ := self["assertEqual"](output, ["zdmo-1"])
+    make _ := self["assertIs"](MedaledValue["__dataclass_params__"]["frozen"], true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

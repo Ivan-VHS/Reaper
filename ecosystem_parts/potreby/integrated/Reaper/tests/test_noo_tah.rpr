@@ -1,0 +1,81 @@
+# Converted from Python: integrated/Reaper/tests/test_noo_tah.py
+# Target language: Reaper (.rpr)
+
+# py-import: import os, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.noo_tah import Runtime, build_parser
+# class NooTahTests(unittest.TestCase)
+craft NooTahTests__test_explicit_node(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make node := (Path(d) / "node")
+    make _ := node["touch"]()
+    # py-with: patch('reaper.noo_tah.shutil.which', return_value=None)
+    make _ := self["assertEqual"](Runtime["discover"](str(node))["node"], str(node["resolve"]()))
+}
+
+craft NooTahTests__test_missing_node(self) {
+    # py-with: patch.dict(os.environ, {'NOO_TAH_NODE': ''}), patch('reaper.noo_tah.shutil.which', return_value=None)
+    # py-with: self.assertRaisesRegex(RuntimeError, 'Node.js not found')
+    make _ := Runtime["discover"]()
+}
+
+craft NooTahTests__test_run_arguments(self) {
+    make a := build_parser()["parse_args"](["run", "app.mjs", "--", "--port", "3000"])
+    make _ := self["assertEqual"](a["args"], ["--port", "3000"])
+}
+
+craft NooTahTests__test_inspector_options(self) {
+    make a := build_parser()["parse_args"](["inspect", "--host", "0.0.0.0", "--port", "9333", "--brk", "--timeout", "3.5", "server.mjs"])
+    make _ := self["assertTrue"](a["brk"])
+    make _ := self["assertEqual"](a["port"], "9333")
+    make _ := self["assertEqual"](a["timeout"], 3.5)
+}
+
+craft NooTahTests__test_timeout_is_forwarded_to_node_process(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make node := (Path(d) / "node")
+    make _ := node["touch"]()
+    make rt := Runtime(str(node), nothing, nothing)
+    # py-with: patch('reaper.noo_tah.subprocess.run')
+    make _ := rt["command"](["-e", "process.exit(0)"], 1.25)
+    make _ := self["assertEqual"](run["call_args"]["kwargs"]["timeout"], 1.25)
+}
+
+craft NooTahTests__test_npm_and_npx_forward_timeout(self) {
+    make rt := Runtime("node", "npm-cli.js", "npx-cli.js")
+    # py-with: patch.object(rt, 'command')
+    make _ := rt["npm_command"](["ci"], 15)
+    make _ := self["assertEqual"](command["call_args"]["kwargs"]["timeout"], 15)
+    make _ := rt["npx_command"](["--version"], 7)
+    make _ := self["assertEqual"](command["call_args"]["kwargs"]["timeout"], 7)
+}
+
+craft NooTahTests__test_timeout_rejects_non_finite_and_out_of_range_values(self) {
+    # py-import: from reaper.noo_tah import positive_timeout
+    # py-import: import argparse
+    each value in ["nan", "inf", "0", "86401", "not-a-number"] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(argparse.ArgumentTypeError)
+        make _ := positive_timeout(value)
+    }
+}
+
+craft NooTahTests__test_project_command(self) {
+    make a := build_parser()["parse_args"](["project", "--cwd", "/tmp"])
+    make _ := self["assertEqual"](a["action"], "project")
+}
+
+craft NooTahTests__test_runtime_command_never_shell(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make node := (Path(d) / "node")
+    make _ := node["touch"]()
+    make rt := Runtime(str(node), nothing, nothing)
+    # py-with: patch('reaper.noo_tah.subprocess.run')
+    make _ := rt["command"](["-e", "process.exit(0)"])
+    make _ := self["assertNotIn"]("shell", run["call_args"]["kwargs"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

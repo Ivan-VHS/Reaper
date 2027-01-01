@@ -1,0 +1,68 @@
+# DAK Sovereign Kernel Reaper contract tests.
+# Run with the pinned Reaper toolchain from the DAK repository root.
+
+import "DAK/system/sovereign_kernel.rpr" as sovereign
+import "DAK/kernel/hal_x86_64.rpr" as hal
+import "DAK/kernel/physical_allocator.rpr" as physical
+import "DAK/drivers/nvme.rpr" as nvme
+import "DAK/storage/dakfs.rpr" as dakfs
+import "DAK/runtime/userland.rpr" as userland
+import "DAK/system/kernel_build.rpr" as kernel_build
+
+make manifest := sovereign["kernel_source_manifest"]()
+assert(size(manifest) == 17, "all source-specification domains are represented")
+assert(sovereign["kernel_manifest_valid"](manifest), "the canonical source manifest is valid")
+assert(sovereign["core_contracts_consistent"](), "the kernel composition preserves existing boot phases")
+assert(sovereign["boot_path_decision"]("limine", true, true, true) == "admit-existing-dak-stage1-path", "the BIOS boot path remains Limine")
+assert(sovereign["boot_path_decision"]("dakboot", true, true, true) == "admit-existing-dak-stage1-path", "the UEFI boot path remains DAKBoot")
+assert(sovereign["boot_path_decision"]("multiboot2", true, true, true) == "deny-unqualified-bootloader", "an unqualified third boot path is not introduced")
+
+assert(hal["msr_write_decision"](3, "efer", true, true) == "deny-privilege", "user mode cannot write privileged MSRs")
+assert(hal["msr_write_decision"](0, "debug", true, true) == "deny-msr-not-in-kernel-whitelist", "the MSR policy is deny-by-default")
+assert(hal["msr_write_decision"](0, "lstar", true, true) == "admit-msr-write-policy-only", "approved MSR requests reach a policy gate")
+assert(hal["cr3_switch_decision"](0, 4096, true, true, true) == "admit-cr3-switch-policy-only", "CR3 changes require an owned aligned root")
+assert(hal["cr3_switch_decision"](0, 4097, false, true, true) == "deny-unaligned-page-table-root", "unaligned address-space roots are rejected")
+assert(hal["idle_action"](0, true, true, true) == "return-to-scheduler", "idle never halts while work is pending")
+
+make allocator := [4096, 1024, 800, 16, 128, true]
+make regions := [[1048576, 4194304, 1, 0]]
+assert(physical["allocator_descriptor_valid"](allocator), "bitmap dimensions are consistent")
+assert(physical["usable_region_contains"](regions, 1048576, 8388608), "usable aligned frames are recognized")
+assert(not physical["usable_region_contains"](regions, 1048577, 8388608), "unaligned frames are rejected")
+assert(physical["frame_allocation_decision"](allocator, 2, 1048576, regions, 8388608) == "admit-frame-allocation-policy-only", "a contiguous range inside one usable region is admitted")
+assert(physical["frame_allocation_decision"](allocator, 2, 5238784, regions, 8388608) == "deny-frame-range-not-fully-usable", "a range crossing the usable-region boundary is rejected")
+assert(physical["frame_release_decision"](1048576, true, false, 1, false, true) == "release-frame-policy-only", "owned unpinned frames can be released by the provider")
+assert(physical["frame_release_decision"](1048576, true, true, 1, false, true) == "deny-reserved-frame", "reserved frames cannot be returned")
+
+make queue := [1, 16, 0, true, true, true, true, true]
+make read_command := [2, 1, 7, 32, 8, 512, 4096, true, true, 1000]
+assert(nvme["queue_descriptor_valid"](queue), "NVMe queue metadata is bounded")
+assert(nvme["command_descriptor_valid"](read_command), "valid read command passes descriptor validation")
+assert(nvme["queue_admission"](queue, read_command) == "admit-command-policy-only", "ready DMA queue admits a bounded command")
+assert(nvme["queue_admission"]([1, 16, 16, true, true, true, true, true], read_command) == "backpressure", "full NVMe queues apply backpressure")
+assert(nvme["probe_decision"](1, 8, 2, true, 65536, 65536) == "eligible-for-reviewed-native-probe", "NVMe discovery still requires a native probe")
+assert(nvme["probe_decision"](2, 8, 2, true, 65536, 65536) == "not-an-nvme-controller", "non-NVMe PCI classes are rejected")
+
+make superblock := ["DAKFS1", 1, 4096, 100000, 1, 32, 1, "sha256:root"]
+make inode := [1, "file", 4096, 1, 420, "sha256:file", 1]
+make extent := [0, 100, 1]
+assert(dakfs["superblock_valid"](superblock), "DAKFS superblock fields are valid")
+assert(dakfs["inode_valid"](inode, 100000), "bounded inode metadata is valid")
+assert(dakfs["extent_valid"](extent, 100000), "bounded filesystem extents are valid")
+assert(not dakfs["extent_valid"]([0, 99999, 2], 100000), "out-of-device extents are rejected")
+assert(dakfs["mount_decision"](superblock, [[1, "tx-1", "sha256:tx", "committed"]], true, true) == "mount-read-only-policy-only", "read-only mount admission is explicit")
+
+assert(userland["path_valid"]("/home/user/file"), "absolute bounded paths are accepted")
+assert(not userland["path_valid"]("relative/path"), "relative paths are rejected at the ABI boundary")
+assert(userland["userland_runtime_profile"]([1, 64, true, 4096, 1048576, false]), "userland ABI profile forbids implicit host access")
+make write_descriptor := [1, "write", 2, 2, "fs.write", 4096, true]
+assert(userland["open_decision"]("/home/user/file", 0, "running", ["fs.open"], write_descriptor) == "open-through-native-vfs-policy-only", "opening requires the filesystem capability")
+assert(userland["io_decision"]("write", write_descriptor, [1, 512], 512, "running", ["fs.write"]) == "dispatch-through-dabi64-policy-only", "writes pass through DABI64 admission")
+assert(userland["io_decision"]("write", write_descriptor, [1, 512], 512, "running", []) == "deny-filesystem-capability", "writes without a capability are rejected")
+
+make profile := ["x86_64", "none", "sysv", true, false, false, false, false, true]
+assert(kernel_build["target_profile_valid"](profile), "the declared freestanding x86_64 profile is valid")
+assert(kernel_build["build_decision"](profile, true, true, true) == "contract-only-no-reaper-native-codegen", "the contract cannot claim native Reaper code generation")
+assert(kernel_build["artifact_promotion_decision"](true, true, false, true, true) == "tested-artifact-no-boot-qualification", "a passing build without boot evidence is not hardware qualification")
+
+emit "DAK_SOVEREIGN_KERNEL:PASS"

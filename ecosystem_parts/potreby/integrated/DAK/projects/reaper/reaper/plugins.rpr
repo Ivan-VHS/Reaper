@@ -1,0 +1,97 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/plugins.py
+# Target language: Reaper (.rpr)
+
+# Built-in plugin host for Reaper's internal product suite.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from typing import Any, Iterable
+# py-import: from .products import PRODUCTS, ProductError, run_product
+# class PluginSpec
+# py-ann: plugin_id: str
+# py-ann: name: str
+# py-ann: domain: str
+# py-ann: version: str
+# py-ann: description: str
+# py-ann: operation: str
+# py-ann: capabilities: tuple[str, ...]
+craft _plugin_id(name) {
+    yield re["sub"]("[^a-z0-9]+", "-", name["casefold"]())["strip"]("-")
+}
+
+make PLUGIN_SPECS := tuple("(PluginSpec(_plugin_id(p.name), p.name, p.domain, '1.0.0', p.purpose, p.primary_service, p.capabilities) for p in PRODUCTS)")
+make _BY_ID := "{p.plugin_id: p for p in PLUGIN_SPECS}"
+make _BY_NAME := "{p.name.casefold(): p for p in PLUGIN_SPECS}"
+# class PluginError(ValueError)
+# Invalid plugin operation, state transition, or plugin input.
+# class PluginManager
+# Manages built-in plugins and dispatches only approved product operations.
+craft PluginManager____init__(self, enabled) {
+    # py-assign: self._enabled = set(_BY_ID) if enabled is None else set()
+    vary _tmp_assign := pick((enabled == nothing), set(_BY_ID), set())
+    if (enabled != nothing) {
+        each name in enabled {
+            make _ := self["_enabled"]["add"](self["_resolve"](name)["plugin_id"])
+        }
+    }
+}
+
+craft PluginManager___resolve(self, name) {
+    if (not isinstance(name, str)) {
+        # py-stmt: raise PluginError(f'plugin name must be text, got {type(name).__name__}')
+    }
+    make key := name["strip"]()["casefold"]()
+    make spec := (_BY_ID["get"](key) or _BY_NAME["get"](key))
+    if (spec == nothing) {
+        # py-stmt: raise PluginError(f'unknown Reaper plugin: {name!r}')
+    }
+    yield spec
+}
+
+craft PluginManager__list_plugins(self) {
+    make rows := []
+    each spec in PLUGIN_SPECS {
+        make row := asdict(spec)
+        make _ := row["update"]((spec["plugin_id"] in self["_enabled"]), "reaper-python", pick((spec["plugin_id"] in self["_enabled"]), "enabled", "disabled"))
+        make _ := rows["append"](row)
+    }
+    yield rows
+}
+
+craft PluginManager__get_plugin(self, name) {
+    yield self["_resolve"](name)
+}
+
+craft PluginManager__is_enabled(self, name) {
+    yield (self["_resolve"](name)["plugin_id"] in self["_enabled"])
+}
+
+craft PluginManager__set_enabled(self, name, enabled) {
+    make spec := self["_resolve"](name)
+    if (not isinstance(enabled, bool)) {
+        # py-stmt: raise PluginError('enabled state must be boolean')
+    }
+    if enabled {
+        make _ := self["_enabled"]["add"](spec["plugin_id"])
+    } else {
+        make _ := self["_enabled"]["discard"](spec["plugin_id"])
+    }
+    yield enabled
+}
+
+craft PluginManager__run(self, name) {
+    make spec := self["_resolve"](name)
+    if (not (spec["plugin_id"] in self["_enabled"])) {
+        # py-stmt: raise PluginError(f'plugin {spec.name} is disabled')
+    }
+    # py-try
+    yield run_product(spec["name"], spec["operation"])
+    # py-except ProductError
+    # py-stmt: raise
+    # py-except TypeError
+    # py-stmt: raise PluginError(f'invalid arguments for {spec.name}: {error}') from error
+}
+
+craft list_plugins() {
+    yield PluginManager()["list_plugins"]()
+}

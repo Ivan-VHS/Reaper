@@ -1,0 +1,192 @@
+# Converted from Python: tools/check_mcp_profile.py
+# Target language: Reaper (.rpr)
+
+# Validate this repository's read-only GitHub MCP profile.
+#
+# Static mode checks the committed configuration. When MCP_GITHUB_TOKEN is set,
+# live mode also performs MCP initialize (health), tools/list, and a safe
+# get_file_contents tools/call against this repository.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ENDPOINT := "https://api.githubcopilot.com/mcp/"
+make PROTOCOL_VERSION := "2025-11-25"
+make READ_ONLY_TOOLS := ["get_file_contents", "get_commit", "list_branches", "list_commits", "search_code", "list_pull_requests", "pull_request_read", "actions_list", "actions_get"]
+craft fail(message) {
+    emit "MCP profile check FAILED: " ++ text(message)
+    # py-stmt: raise SystemExit(1)
+}
+
+craft read_json(path) {
+    # py-try
+    yield json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    make _ := fail("cannot read valid JSON from " ++ text(path["relative_to"](ROOT)) ++ ": " ++ text(exc))
+}
+
+craft decode_response(raw, content_type) {
+    make text := raw["decode"]("utf-8", "replace")["strip"]()
+    if (not text) {
+        yield nothing
+    }
+    if ("text/event-stream" in content_type) {
+        each line in text["splitlines"]() {
+            if line["startswith"]("data:") {
+                make payload := line[slice_range(5, nothing)]["strip"]()
+                if (payload and (payload != "[DONE]")) {
+                    # py-try
+                    yield json["loads"](payload)
+                    # py-except json.JSONDecodeError
+                    continue
+                }
+            }
+        }
+        yield nothing
+    }
+    # py-try
+    yield json["loads"](text)
+    # py-except json.JSONDecodeError
+    make _ := fail("endpoint returned neither JSON nor a parseable MCP event: " ++ text(exc))
+}
+
+craft live_check(manifest, server, expected_tools) {
+    make token := os["environ"]["get"]("MCP_GITHUB_TOKEN", "")["strip"]()
+    if (not token) {
+        emit "LIVE CHECK SKIPPED: set repository Actions secret MCP_GITHUB_TOKEN to a fine-grained token restricted to this repository."
+        yield nothing
+    }
+    make session_id := nothing
+    vary negotiated_version := PROTOCOL_VERSION
+    craft rpc(method, params, request_id) {
+        # py-stmt: nonlocal session_id, negotiated_version
+        make payload := {"jsonrpc": "2.0", "method": method}
+        if (request_id != nothing) {
+            # py-assign: payload['id'] = request_id
+            vary _tmp_assign := request_id
+        }
+        if (params != nothing) {
+            # py-assign: payload['params'] = params
+            vary _tmp_assign := params
+        }
+        make headers := {"Authorization": "Bearer " ++ text(token), "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if (method != "initialize") {
+            # py-assign: headers['MCP-Protocol-Version'] = negotiated_version
+            vary _tmp_assign := negotiated_version
+        }
+        if session_id {
+            # py-assign: headers['Mcp-Session-Id'] = session_id
+            vary _tmp_assign := session_id
+        }
+        make request := urllib["request"]["Request"](ENDPOINT, json["dumps"](payload)["encode"]("utf-8"), headers, "POST")
+        # py-try
+        # py-with: urllib.request.urlopen(request, timeout=25)
+        make session_id := response["headers"]["get"]("Mcp-Session-Id", session_id)
+        yield decode_response(response["read"](), response["headers"]["get"]("Content-Type", ""))
+        # py-except urllib.error.HTTPError
+        make body := exc["read"](1200)["decode"]("utf-8", "replace")
+        make _ := fail("MCP " ++ text(method) ++ " returned HTTP " ++ text(exc["code"]) ++ ": " ++ text(body))
+        # py-except (urllib.error.URLError, TimeoutError)
+        make _ := fail("MCP " ++ text(method) ++ " endpoint is unreachable: " ++ text(exc))
+    }
+
+    emit "LIVE 1/3: initialize / health"
+    make init := rpc("initialize", {"protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "mcp-profile-ci", "version": "1.0.0"}}, 1)
+    if ((not init) or init["get"]("error") or (not init["get"]("result", {})["get"]("protocolVersion"))) {
+        make _ := fail("initialize did not return a valid MCP result: " ++ text(init))
+    }
+    change negotiated_version := init["result"]["protocolVersion"]
+    make _ := rpc("notifications/initialized")
+    emit "LIVE 2/3: tools/list"
+    make listed := rpc("tools/list", {}, 2)
+    if ((not listed) or listed["get"]("error")) {
+        make _ := fail("tools/list failed: " ++ text(listed))
+    }
+    make actual := sorted("(tool.get('name', '') for tool in listed.get('result', {}).get('tools', []))")
+    make expected := sorted(expected_tools)
+    if (actual != expected) {
+        make _ := fail("tools/list mismatch; expected " ++ text(expected) ++ ", received " ++ text(actual))
+    }
+    emit "LIVE 3/3: tools/call get_file_contents"
+    # py-assign: owner, repo = manifest['repository'].split('/', 1)
+    vary _tmp_assign := manifest["repository"]["split"]("/", 1)
+    make owner := _tmp_assign[0]
+    make repo := _tmp_assign[1]
+    make called := rpc("tools/call", {"name": "get_file_contents", "arguments": {"owner": owner, "repo": repo, "path": "README.md"}}, 3)
+    if ((not called) or called["get"]("error") or called["get"]("result", {})["get"]("isError")) {
+        make _ := fail("tools/call get_file_contents failed: " ++ text(called))
+    }
+    make result := called["get"]("result", {})
+    make content := result["get"]("content", [])
+    make structured := result["get"]("structuredContent")
+    if ((not content) and (not structured)) {
+        make _ := fail("tools/call completed but returned no README content")
+    }
+    emit "LIVE PASS: repository access confirmed for " ++ text(manifest["repository"])
+}
+
+craft main() {
+    make manifest := read_json(((ROOT / ".github") / "mcp-profile.json"))
+    make config := read_json(((ROOT / ".github") / "mcp.json"))
+    make expected_repo := os["environ"]["get"]("MCP_EXPECTED_REPOSITORY", "")["strip"]()
+    if (not expected_repo) {
+        make _ := fail("MCP_EXPECTED_REPOSITORY must be set (the workflow pins it to this repo)")
+    }
+    if (manifest["get"]("schema_version") != 1) {
+        make _ := fail("unsupported schema_version")
+    }
+    if (manifest["get"]("repository") != expected_repo) {
+        make _ := fail("profile repository must be " ++ text(expected_repo) ++ ", got " ++ text(manifest["get"]("repository")))
+    }
+    if ((manifest["get"]("endpoint") != ENDPOINT) or (manifest["get"]("read_only") != true)) {
+        make _ := fail("manifest must use the official endpoint and read_only=true")
+    }
+    make servers := config["get"]("mcpServers")
+    if ((not isinstance(servers, dict)) or (len(servers) != 1)) {
+        make _ := fail("mcp.json must define exactly one repository MCP server")
+    }
+    # py-assign: server_name, server = next(iter(servers.items()))
+    vary _tmp_assign := next(iter(servers["items"]()))
+    make server_name := _tmp_assign[0]
+    make server := _tmp_assign[1]
+    if ((server["get"]("type") != "http") or (server["get"]("url") != ENDPOINT)) {
+        make _ := fail("server must use the official Streamable HTTP endpoint")
+    }
+    if (server["get"]("tools") != manifest["get"]("tools")) {
+        make _ := fail("host tools allowlist and manifest tools list differ")
+    }
+    make tools := manifest["get"]("tools")
+    if ((not isinstance(tools, list)) or (not tools) or (len(tools) != len(set(tools)))) {
+        make _ := fail("tools must be a non-empty unique list")
+    }
+    if (("*" in tools) or (set(tools) - READ_ONLY_TOOLS)) {
+        make _ := fail("tool allowlist contains wildcard or an unapproved/non-read-only tool")
+    }
+    make headers := server["get"]("headers", {})
+    if (headers["get"]("X-MCP-Tools") != ","["join"](tools)) {
+        make _ := fail("X-MCP-Tools must exactly match the manifest allowlist")
+    }
+    if (headers["get"]("X-MCP-Readonly", "")["lower"]() != "true") {
+        make _ := fail("X-MCP-Readonly must be true")
+    }
+    if (headers["get"]("Authorization") != "Bearer ${COPILOT_MCP_GITHUB_TOKEN}") {
+        make _ := fail("Authorization must reference the per-repository COPILOT_MCP_GITHUB_TOKEN secret")
+    }
+    if (manifest["get"]("health_check") != "initialize") {
+        make _ := fail("health_check must use MCP initialize (the remote service does not promise /healthz)")
+    }
+    if (manifest["get"]("smoke_call") != "get_file_contents:README.md") {
+        make _ := fail("smoke_call must be the safe README read")
+    }
+    emit "STATIC PASS: " ++ text(expected_repo) ++ "; " ++ text(len(tools)) ++ " read-only tools; no wildcard/write tools"
+    make _ := live_check(manifest, server, tools)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

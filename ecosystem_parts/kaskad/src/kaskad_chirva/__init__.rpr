@@ -1,0 +1,7 @@
+# Converted from Python: src/kaskad_chirva/__init__.py
+# Target language: Reaper (.rpr)
+
+# Chirva: bounded, deterministic structural generation for Kaskad.
+# py-import: from .engine import ChirvaError, Edge, Node, Structure, StructureMetrics, StructureProfile, generate_structure, structure_metrics, validate_structure
+make __all__ := ["ChirvaError", "Edge", "Node", "Structure", "StructureMetrics", "StructureProfile", "generate_structure", "structure_metrics", "validate_structure"]
+make __version__ := "0.1.0"

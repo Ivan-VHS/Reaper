@@ -1,0 +1,318 @@
+# Sound Truth Duties v1.
+# The C11 Pytyliki-derived DSP layer owns sample processing.
+# Reaper validates this versioned offline control contract; it does not execute
+# arbitrary AST records or run work on an audio callback.
+
+craft sound_duty_record_valid(record, expected_ordinal) {
+    when kind(record) != "list" or size(record) != 5 {
+        yield false
+    }
+    when record[0] != expected_ordinal {
+        yield false
+    }
+    when kind(record[1]) != "text" or size(record[1]) == 0 {
+        yield false
+    }
+    when kind(record[2]) != "text" or size(record[2]) == 0 {
+        yield false
+    }
+    when kind(record[3]) != "text" or size(record[3]) == 0 {
+        yield false
+    }
+    yield record[4] == "offline_worker"
+}
+
+craft sound_duty_catalog_valid(schema, version, owner, catalog, context, audio_callback, network_access) {
+    when schema != "ventusample.sound-truth-duties.v1" {
+        yield "REJECT_SCHEMA"
+    }
+    when version != "1.0.0" {
+        yield "REJECT_VERSION"
+    }
+    when owner != "VentuSample" {
+        yield "REJECT_OWNER"
+    }
+    when context != "offline_worker" {
+        yield "REJECT_CONTEXT"
+    }
+    when audio_callback == true {
+        yield "REJECT_AUDIO_CALLBACK"
+    }
+    when network_access == true {
+        yield "REJECT_NETWORK_ACCESS"
+    }
+    when kind(catalog) != "list" or size(catalog) != 20 {
+        yield "REJECT_DUTY_COUNT"
+    }
+
+    vary index := 0
+    loop while index < size(catalog) {
+        make expected := index + 1
+        when not sound_duty_record_valid(catalog[index], expected) {
+            yield "REJECT_DUTY_RECORD"
+        }
+        vary previous := 0
+        loop while previous < index {
+            when catalog[previous][1] == catalog[index][1] {
+                yield "REJECT_DUPLICATE_NAME"
+            }
+            when catalog[previous][2] == catalog[index][2] {
+                yield "REJECT_DUPLICATE_API"
+            }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield "ACCEPT_OFFLINE_DSP"
+}
+
+craft sound_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 19 {
+        yield false
+    }
+    when kind(profile[0]) != "text" {
+        yield false
+    }
+    when profile[0] != "sample" and profile[0] != "loop" and
+         profile[0] != "drum" and profile[0] != "bass" and
+         profile[0] != "vocal" and profile[0] != "ambience" {
+        yield false
+    }
+    when kind(profile[1]) != "number" or profile[1] < 8000 or
+         profile[1] > 192000 or profile[1] % 1 != 0 {
+        yield false
+    }
+    when kind(profile[2]) != "number" or profile[2] < 0 or
+         profile[2] > 192000 or profile[2] % 1 != 0 {
+        yield false
+    }
+    when profile[2] != 0 and profile[2] < 8000 {
+        yield false
+    }
+    when kind(profile[3]) != "number" or profile[3] < 1 or
+         profile[3] > 4800000 or profile[3] % 1 != 0 {
+        yield false
+    }
+    when kind(profile[4]) != "number" or
+         (profile[4] != 1 and profile[4] != 2) {
+        yield false
+    }
+    when kind(profile[5]) != "number" or profile[5] < -60 or profile[5] > 24 {
+        yield false
+    }
+    when kind(profile[6]) != "number" or profile[6] < 0 or profile[6] > 60 {
+        yield false
+    }
+    when kind(profile[7]) != "number" or profile[7] < -24 or profile[7] > 24 {
+        yield false
+    }
+    when kind(profile[8]) != "number" or profile[8] < -24 or profile[8] > 24 {
+        yield false
+    }
+    when kind(profile[9]) != "number" or profile[9] < -256 or profile[9] > 256 or profile[9] % 1 != 0 {
+        yield false
+    }
+    when kind(profile[10]) != "number" or profile[10] < -256 or profile[10] > 256 or profile[10] % 1 != 0 {
+        yield false
+    }
+    when kind(profile[11]) != "number" or profile[11] < 0 {
+        yield false
+    }
+    when kind(profile[12]) != "number" or profile[12] < 0.5 or profile[12] > 20 {
+        yield false
+    }
+    when kind(profile[13]) != "number" or profile[13] < -36 or profile[13] > -3 {
+        yield false
+    }
+    when kind(profile[14]) != "number" or profile[14] < 1 or profile[14] > 6 {
+        yield false
+    }
+    when kind(profile[15]) != "number" or profile[15] < 0 or profile[15] % 1 != 0 {
+        yield false
+    }
+    when kind(profile[16]) != "number" or profile[16] < 0 or profile[16] % 1 != 0 {
+        yield false
+    }
+    when kind(profile[17]) != "number" or profile[17] < 0 or profile[17] > 100 {
+        yield false
+    }
+    when kind(profile[18]) != "number" or profile[18] < -24 or profile[18] > 0 {
+        yield false
+    }
+
+    make effective_rate := profile[1]
+    when profile[2] != 0 {
+        change effective_rate := profile[2]
+    }
+    make effective_frames := profile[3]
+    when profile[2] != 0 {
+        change effective_frames := profile[3] * profile[2] / profile[1]
+    }
+    when effective_frames < 1 or effective_frames > 4800000 {
+        yield false
+    }
+    when profile[6] > 0 and profile[6] >= effective_rate * 0.1 {
+        yield false
+    }
+    when profile[11] > 0 and (profile[11] < 10 or profile[11] >= effective_rate * 0.49) {
+        yield false
+    }
+    when profile[15] > effective_frames or profile[16] > effective_frames or profile[15] > effective_frames - profile[16] {
+        yield false
+    }
+    when profile[4] == 1 and
+         (profile[7] != 0 or profile[8] != 0 or
+          profile[9] != 0 or profile[10] != 0) {
+        yield false
+    }
+    yield true
+}
+
+craft sound_build_offline_plan(profile) {
+    when not sound_profile_valid(profile) {
+        yield ["ERR", "RPR-A0201", "invalid Sound Truth profile"]
+    }
+
+    vary steps := [
+        "sinc_resample",
+        "linear_gain",
+        "dc_block",
+        "stereo_levels",
+        "stereo_alignment",
+        "resonant_lowpass"
+    ]
+    when profile[0] == "vocal" {
+        change steps := push(steps, "vocal_basic")
+    }
+    change steps := push(steps, "waveform_fade")
+    change steps := push(steps, "equal_power_mix")
+    change steps := push(steps, "output_ceiling")
+
+    make effective_rate := profile[1]
+    when profile[2] != 0 {
+        change effective_rate := profile[2]
+    }
+    make effective_frames := profile[3]
+    when profile[2] != 0 {
+        change effective_frames := (
+            profile[3] * profile[2] + profile[1] // 2
+        ) // profile[1]
+    }
+
+    yield ["OK", [
+        "ventusample.sound-truth-plan.v1",
+        "VentuSample",
+        "offline_worker",
+        profile,
+        effective_rate,
+        effective_frames,
+        steps
+    ]]
+}
+
+make sound_duties := [
+    [1, "Sound Direct Purpose", "pl_sound_purpose_name", "purpose", "offline_worker"],
+    [2, "Sonic Linear Role", "pl_sound_apply_linear_gain", "linear_transform", "offline_worker"],
+    [3, "Acoustic Upright Task", "pl_sound_remove_dc", "highpass_transform", "offline_worker"],
+    [4, "Auditory Honest Duty", "pl_sound_measure_honest", "measurement", "offline_worker"],
+    [5, "Aural Frank Responsibility", "pl_sound_validate_buffer", "validation", "offline_worker"],
+    [6, "Audio Signal Truthful Operation", "pl_sound_apply_peak_ceiling", "safety_gate", "offline_worker"],
+    [7, "Soundwave Sincere Activity", "pl_sound_resample_sinc", "sample_rate_conversion", "offline_worker"],
+    [8, "Soundtrack Genuine Process", "pl_sound_process_offline", "transactional_pipeline", "offline_worker"],
+    [9, "Recording Authentic Objective", "pl_sound_load_pcm16_wav / pl_sound_write_pcm16_wav", "bounded_pcm16_io", "offline_worker"],
+    [10, "Playback Uncurved Goal", "pl_sound_bypass_copy", "transparent_bypass", "offline_worker"],
+    [11, "Stereophonic Level Assignment", "pl_sound_apply_stereo_levels", "channel_gain", "offline_worker"],
+    [12, "Phonic Aligned Utility", "pl_sound_align_stereo", "integer_sample_alignment", "offline_worker"],
+    [13, "Acoustics Even Use", "pl_sound_mix_equal_power", "equal_power_mix", "offline_worker"],
+    [14, "Soundscape Ordered Capability", "pl_sound_process_ordered_chain", "ordered_pipeline", "offline_worker"],
+    [15, "Resonance Conventional Performance", "pl_sound_apply_resonant_lowpass", "resonant_filter", "offline_worker"],
+    [16, "Tone Traditional Procedure", "pl_sound_generate_tone", "tone_synthesis", "offline_worker"],
+    [17, "Vocal Uncomplicated Operation Mode", "pl_sound_apply_vocal_basic", "vocal_cleanup", "offline_worker"],
+    [18, "Audition Plain Mechanism", "pl_sound_audition_ab", "ab_selection", "offline_worker"],
+    [19, "Waveform Unambiguous Application", "pl_sound_apply_fade", "linear_envelope", "offline_worker"],
+    [20, "Audio Output Unwavering Activity Scope", "pl_sound_finalize_output", "output_gate", "offline_worker"]
+]
+
+make admitted := sound_duty_catalog_valid(
+    "ventusample.sound-truth-duties.v1",
+    "1.0.0",
+    "VentuSample",
+    sound_duties,
+    "offline_worker",
+    false,
+    false
+)
+assert(admitted == "ACCEPT_OFFLINE_DSP", "the 20-duty catalog must pass")
+
+assert(sound_duty_catalog_valid(
+    "wrong.schema", "1.0.0", "VentuSample", sound_duties,
+    "offline_worker", false, false
+) == "REJECT_SCHEMA", "unknown catalog schema must fail")
+
+assert(sound_duty_catalog_valid(
+    "ventusample.sound-truth-duties.v1", "2.0.0", "VentuSample",
+    sound_duties, "offline_worker", false, false
+) == "REJECT_VERSION", "unknown contract version must fail")
+
+assert(sound_duty_catalog_valid(
+    "ventusample.sound-truth-duties.v1", "1.0.0", "VentuSample",
+    sound_duties, "audio_callback", false, false
+) == "REJECT_CONTEXT", "real-time context must fail")
+
+assert(sound_duty_catalog_valid(
+    "ventusample.sound-truth-duties.v1", "1.0.0", "VentuSample",
+    sound_duties, "offline_worker", true, false
+) == "REJECT_AUDIO_CALLBACK", "audio callback execution must fail")
+
+assert(sound_duty_catalog_valid(
+    "ventusample.sound-truth-duties.v1", "1.0.0", "VentuSample",
+    sound_duties, "offline_worker", false, true
+) == "REJECT_NETWORK_ACCESS", "network access must fail")
+
+assert(sound_duty_catalog_valid(
+    "ventusample.sound-truth-duties.v1", "1.0.0", "Pytyliki",
+    sound_duties, "offline_worker", false, false
+) == "REJECT_OWNER", "the VentuSample-owned API boundary must be explicit")
+
+make sample_profile := [
+    "sample", 48000, 24000, 4800, 2, 1.0, 20, 0, 0, 0, 0,
+    7000, 0.707, -18, 2.5, 32, 32, 100, -0.3
+]
+make sample_plan := sound_build_offline_plan(sample_profile)
+assert(sample_plan[0] == "OK", "valid stereo sample profile must build")
+assert(sample_plan[1][0] == "ventusample.sound-truth-plan.v1", "plan schema mismatch")
+assert(sample_plan[1][2] == "offline_worker", "plan must target offline worker")
+assert(sample_plan[1][4] == 24000, "plan output sample rate mismatch")
+assert(sample_plan[1][5] == 2400, "plan post-resample frame count mismatch")
+assert(size(sample_plan[1][6]) == 9, "sample plan stage count mismatch")
+assert(sample_plan[1][6][0] == "sinc_resample", "resampling must be first")
+assert(sample_plan[1][6][8] == "output_ceiling", "output ceiling must be last")
+
+make vocal_profile := [
+    "vocal", 48000, 24000, 4800, 2, 0, 20, 0, 0, 0, 0,
+    7000, 0.707, -18, 2.5, 32, 32, 100, -0.3
+]
+make vocal_plan := sound_build_offline_plan(vocal_profile)
+assert(vocal_plan[0] == "OK", "valid vocal profile must build")
+assert(size(vocal_plan[1][6]) == 10, "vocal plan must include vocal stage")
+assert(vocal_plan[1][6][6] == "vocal_basic", "vocal stage must precede fade")
+
+make invalid_resampled_fade := [
+    "sample", 48000, 24000, 4800, 2, 0, 0, 0, 0, 0, 0,
+    0, 0.707, -18, 2.5, 1201, 1200, 100, -0.3
+]
+assert(not sound_profile_valid(invalid_resampled_fade), "fade bounds must use post-resample frames")
+
+make invalid_mono_stereo := [
+    "sample", 48000, 48000, 4800, 1, 0, 0, 3, 0, 0, 0,
+    0, 0.707, -18, 2.5, 0, 0, 100, -0.3
+]
+assert(not sound_profile_valid(invalid_mono_stereo), "mono profile cannot carry stereo-only controls")
+
+make invalid_output_filter := [
+    "sample", 48000, 24000, 4800, 2, 0, 0, 0, 0, 0, 0,
+    11800, 0.707, -18, 2.5, 0, 0, 100, -0.3
+]
+assert(not sound_profile_valid(invalid_output_filter), "filter bounds must use target sample rate")
+
+emit "VENTUSAMPLE_SOUND_TRUTH_DUTIES:PASS"

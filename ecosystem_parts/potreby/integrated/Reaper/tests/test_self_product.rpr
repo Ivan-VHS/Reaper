@@ -1,0 +1,46 @@
+# Converted from Python: integrated/Reaper/tests/test_self_product.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.self_product import MAX_DEPTH, vertical_self_product
+# class VerticalSelfProductTests(unittest.TestCase)
+craft VerticalSelfProductTests__test_pipeline_is_squared_at_each_vertical_level(self) {
+    make report := vertical_self_product(0, ["lambda value: value + 1", "lambda value: value * 2"], 2)
+    make _ := self["assertEqual"](report["layers"][0]["value"], 6)
+    make _ := self["assertEqual"](report["layers"][1]["value"], 30)
+    make _ := self["assertEqual"](report["result"], 30)
+    make _ := self["assertEqual"](report["pipeline_applications"], 4)
+    make _ := self["assertEqual"](report["function_calls"], 8)
+    make _ := self["assertEqual"](report["layers"][0]["pipeline_applications"], 2)
+    make _ := self["assertEqual"](report["layers"][1]["pipeline_applications"], 4)
+}
+
+craft VerticalSelfProductTests__test_single_level_reuses_the_same_pipeline_twice(self) {
+    make report := vertical_self_product(3, ["lambda value: value + 4"], 1)
+    make _ := self["assertEqual"](report["result"], 11)
+    make _ := self["assertEqual"](report["transform_count"], 1)
+    make _ := self["assertEqual"](report["pipeline_applications"], 2)
+}
+
+craft VerticalSelfProductTests__test_rejects_empty_or_non_callable_pipeline(self) {
+    # py-with: self.assertRaisesRegex(ValueError, '1..')
+    make _ := vertical_self_product(0, [], 1)
+    # py-with: self.assertRaisesRegex(TypeError, 'callable')
+    make _ := vertical_self_product(0, [42], 1)
+    # py-with: self.assertRaises(TypeError)
+    make _ := vertical_self_product(0, "not a pipeline", 1)
+}
+
+craft VerticalSelfProductTests__test_depth_is_type_checked_and_bounded(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := vertical_self_product(0, ["lambda value: value"], true)
+    # py-with: self.assertRaises(ValueError)
+    make _ := vertical_self_product(0, ["lambda value: value"], 0)
+    # py-with: self.assertRaises(ValueError)
+    make _ := vertical_self_product(0, ["lambda value: value"], (MAX_DEPTH + 1))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

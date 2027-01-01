@@ -1,0 +1,261 @@
+# Converted from Python: tools/install_potreby.py
+# Target language: Reaper (.rpr)
+
+# Install a verified prebuilt Potreby release on Linux x86_64.
+#
+# This installer never compiles source code. It downloads a published GitHub
+# Release archive, verifies SHA256SUMS, safely extracts the package, and installs
+# it under ~/.local/opt/potreby/<release-tag>.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+# py-try
+# py-import: from .install_transaction import activate_payload
+# py-except ImportError
+# py-import: from install_transaction import activate_payload
+make API := "https://api.github.com/repos/Ivan-VHS/Potreby"
+make MAX_ARCHIVE_BYTES := ((300 * 1024) * 1024)
+make MAX_MEMBER_BYTES := ((128 * 1024) * 1024)
+make MAX_ARCHIVE_MEMBERS := 256
+make MAX_UNCOMPRESSED_BYTES := ((300 * 1024) * 1024)
+make REQUIRED_PACKAGE_FILES := ["bin/potreby", "share/doc/potreby/README.md", "share/doc/potreby/LICENSE"]
+make ALLOWED_PACKAGE_DIRECTORIES := ["bin", "share", "share/doc", "share/doc/potreby"]
+make ASSET_PATTERN := re["compile"]("^Potreby-[0-9][A-Za-z0-9.+-]*-Linux-x86_64\\.tar\\.gz$")
+# class InstallError(RuntimeError)
+# A release, integrity, compatibility, or installation error.
+craft request_bytes(url) {
+    make request := urllib["request"]["Request"](url, {"Accept": "application/vnd.github+json", "User-Agent": "Potreby-Release-Installer/1.0", "X-GitHub-Api-Version": "2022-11-28"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=45)
+    yield response["read"]()
+    # py-except (urllib.error.URLError, TimeoutError)
+    # py-stmt: raise InstallError(f'Could not retrieve {url}: {exc}') from exc
+}
+
+craft request_json(url) {
+    # py-try
+    yield json["loads"](request_bytes(url)["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise InstallError(f'GitHub returned invalid JSON for {url}.') from exc
+}
+
+craft select_release(releases, tag, include_prereleases) {
+    make candidates := sorted(releases, "lambda item: item.get('published_at') or ''", true)
+    each release in candidates {
+        if release["get"]("draft") {
+            continue
+        }
+        if (tag and (release["get"]("tag_name") != tag)) {
+            continue
+        }
+        if ((not tag) and release["get"]("prerelease") and (not include_prereleases)) {
+            continue
+        }
+        make assets := "{asset.get('name'): asset for asset in release.get('assets', [])}"
+        make archive := next("(asset for name, asset in assets.items() if name and ASSET_PATTERN.fullmatch(name))", nothing)
+        make checksums := assets["get"]("SHA256SUMS")
+        if (archive and checksums) {
+            yield [release, archive, checksums]
+        }
+    }
+    make target := pick(tag, "release " ++ text(tag), "a published stable release")
+    # py-stmt: raise InstallError(f'No compatible Linux x86_64 install package is available in {target}. The installer does not build from source. Check https://github.com/Ivan-VHS/Potreby/releases for a release containing Potreby-<version>-Linux-x86_64.tar.gz and SHA256SUMS.')
+}
+
+craft download_to(url, destination) {
+    make request := urllib["request"]["Request"](url, {"User-Agent": "Potreby-Release-Installer/1.0"})
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=90), destination.open('wb')
+    make _ := shutil["copyfileobj"](response, output)
+    # py-except (urllib.error.URLError, TimeoutError, OSError)
+    # py-stmt: raise InstallError(f'Download failed: {exc}') from exc
+}
+
+craft expected_digest(checksum_file, asset_name) {
+    # py-try
+    make lines := checksum_file["read_text"]("utf-8")["splitlines"]()
+    # py-except OSError
+    # py-stmt: raise InstallError(f'Could not read checksum file: {exc}') from exc
+    each line in lines {
+        make parts := line["strip"]()["split"]()
+        if ((len(parts) >= 2) and (parts[(-1)]["lstrip"]("*") == asset_name)) {
+            make digest := parts[0]["lower"]()
+            if re["fullmatch"]("[0-9a-f]{64}", digest) {
+                yield digest
+            }
+        }
+    }
+    # py-stmt: raise InstallError(f'SHA256SUMS does not contain a valid entry for {asset_name}.')
+}
+
+craft safe_extract(archive_path, destination) {
+    if (archive_path["stat"]()["st_size"] > MAX_ARCHIVE_BYTES) {
+        # py-stmt: raise InstallError('Release archive exceeds the 300 MiB safety limit.')
+    }
+    make root := destination["resolve"]()
+    # py-try
+    # py-with: tarfile.open(archive_path, 'r:gz')
+    make members := archive["getmembers"]()
+    if ((not members) or (len(members) > MAX_ARCHIVE_MEMBERS)) {
+        # py-stmt: raise InstallError('Release archive is empty or has too many entries.')
+    }
+    make seen := set()
+    make files := set()
+    vary total_size := 0
+    each member in members {
+        make relative := PurePosixPath(member["name"])
+        vary parts := tuple("(part for part in relative.parts if part not in ('', '.'))")
+        if (relative["is_absolute"]() or (not parts) or (".." in parts)) {
+            # py-stmt: raise InstallError(f'Unsafe archive path rejected: {member.name}')
+        }
+        if (re["match"]("^[A-Za-z]:", member["name"]) or ("\\" in member["name"])) {
+            # py-stmt: raise InstallError(f'Non-portable archive path rejected: {member.name}')
+        }
+        make name := "/"["join"](parts)
+        if (name in seen) {
+            # py-stmt: raise InstallError(f'Duplicate archive path rejected: {name}')
+        }
+        make _ := seen["add"](name)
+        if (member["issym"]() or member["islnk"]() or member["isdev"]() or member["isfifo"]()) {
+            # py-stmt: raise InstallError(f'Unsupported archive entry rejected: {member.name}')
+        }
+        if (not (member["isdir"]() or member["isfile"]())) {
+            # py-stmt: raise InstallError(f'Unsupported archive entry type: {member.name}')
+        }
+        if ((member["size"] < 0) or (member["size"] > MAX_MEMBER_BYTES)) {
+            # py-stmt: raise InstallError(f'Archive member exceeds the size limit: {name}')
+        }
+        if member["isfile"]() {
+            make _ := files["add"](name)
+            change total_size := (total_size + member["size"])
+            if (not (name in REQUIRED_PACKAGE_FILES)) {
+                # py-stmt: raise InstallError(f'Unexpected file in minimal runtime package: {name}')
+            }
+        } else {
+            if (not (name in ALLOWED_PACKAGE_DIRECTORIES)) {
+                # py-stmt: raise InstallError(f'Unexpected directory in runtime package: {name}')
+            }
+        }
+        vary target := destination["joinpath"]()["resolve"]()
+        if ((target != root) and (not (root in target["parents"]))) {
+            # py-stmt: raise InstallError(f'Archive path escapes installation staging directory: {member.name}')
+        }
+    }
+    if (total_size > MAX_UNCOMPRESSED_BYTES) {
+        # py-stmt: raise InstallError('Uncompressed package exceeds the 300 MiB safety limit.')
+    }
+    make missing := (REQUIRED_PACKAGE_FILES - files)
+    if missing {
+        # py-stmt: raise InstallError('Release package is missing: ' + ', '.join(sorted(missing)))
+    }
+    make binary_name := "bin/potreby"
+    make binary_member := next("(member for member in members if '/'.join((part for part in PurePosixPath(member.name).parts if part not in ('', '.'))) == binary_name)")
+    if (not bin_op("BitAnd", binary_member["mode"], 73)) {
+        # py-stmt: raise InstallError('The packaged bin/potreby file is not executable.')
+    }
+    each member in members {
+        vary parts := tuple("(part for part in PurePosixPath(member.name).parts if part not in ('', '.'))")
+        vary target := destination["joinpath"]()
+        if member["isdir"]() {
+            make _ := target["mkdir"](true, true)
+            continue
+        }
+        make _ := target["parent"]["mkdir"](true, true)
+        make source := archive["extractfile"](member)
+        if (source == nothing) {
+            # py-stmt: raise InstallError(f'Could not read archive entry: {member.name}')
+        }
+        # py-with: source, target.open('xb')
+        make _ := shutil["copyfileobj"](source, output)
+        make _ := target["chmod"](bin_op("BitAnd", member["mode"], 493))
+    }
+    # py-except InstallError
+    # py-stmt: raise
+    # py-except (tarfile.TarError, OSError)
+    # py-stmt: raise InstallError(f'Could not safely extract the release archive: {exc}') from exc
+}
+
+craft install(args) {
+    make system := platform["system"]()["lower"]()
+    make machine := platform["machine"]()["lower"]()
+    if ((system != "linux") or (not (machine in ["x86_64", "amd64"]))) {
+        # py-stmt: raise InstallError(f'This release installer supports Linux x86_64 only; detected {platform.system()} {platform.machine()}.')
+    }
+    make releases := request_json(text(API) ++ "/releases?per_page=100")
+    if (not isinstance(releases, list)) {
+        # py-stmt: raise InstallError('GitHub did not return a release list.')
+    }
+    # py-assign: release, archive_asset, checksum_asset = select_release(releases, args.release, args.include_prereleases)
+    vary _tmp_assign := select_release(releases, args["release"], args["include_prereleases"])
+    make release := _tmp_assign[0]
+    make archive_asset := _tmp_assign[1]
+    make checksum_asset := _tmp_assign[2]
+    make install_root := args["install_root"]["expanduser"]()["resolve"]()
+    make destination := (install_root / release["tag_name"])
+    if destination["exists"]() {
+        # py-stmt: raise InstallError(f'This release is already installed at {destination}')
+    }
+    make _ := install_root["mkdir"](true, true)
+    make stage := Path(tempfile["mkdtemp"](".potreby-install-", install_root))
+    # py-try
+    make archive_path := (stage / archive_asset["name"])
+    make checksum_path := (stage / "SHA256SUMS")
+    make _ := download_to(archive_asset["browser_download_url"], archive_path)
+    make _ := download_to(checksum_asset["browser_download_url"], checksum_path)
+    make expected := expected_digest(checksum_path, archive_asset["name"])
+    make digest := hashlib["sha256"](archive_path["read_bytes"]())["hexdigest"]()
+    if (digest != expected) {
+        # py-stmt: raise InstallError('SHA-256 verification failed. The package was not installed.')
+    }
+    make payload := (stage / "payload")
+    make _ := payload["mkdir"]()
+    make _ := safe_extract(archive_path, payload)
+    make binaries := "[path for path in payload.rglob('potreby') if path.is_file()]"
+    if (not binaries) {
+        # py-stmt: raise InstallError('The verified archive does not contain the Potreby executable.')
+    }
+    make binary := binaries[0]
+    make _ := binary["chmod"](bin_op("BitOr", binary["stat"]()["st_mode"], 73))
+    make local_bin := ((Path["home"]() / ".local") / "bin")
+    make launcher := (local_bin / "potreby")
+    make activation := activate_payload(payload, destination, launcher, binary["relative_to"](payload)["as_posix"]())
+    if activation["launcher_preserved"] {
+        emit "Existing launcher was not replaced: " ++ text(launcher)
+    }
+    yield destination
+    # py-finally
+    make _ := shutil["rmtree"](stage, true)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Install a verified prebuilt Potreby Linux x86_64 release.")
+    make _ := parser["add_argument"]("--release", "Install an exact GitHub Release tag (including previews).")
+    make _ := parser["add_argument"]("--include-prereleases", "store_true", "Allow preview releases when choosing the newest release.")
+    make _ := parser["add_argument"]("--install-root", Path, (((Path["home"]() / ".local") / "opt") / "potreby"), "Versioned install root (default: ~/.local/opt/potreby).")
+    make args := parser["parse_args"]()
+    # py-try
+    make destination := install(args)
+    # py-except InstallError
+    emit "potreby-installer: " ++ text(exc)
+    yield 2
+    emit "Potreby installed to: " ++ text(destination)
+    emit "Launcher: " ++ text((((Path["home"]() / ".local") / "bin") / "potreby"))
+    emit "Start with: ~/.local/bin/potreby"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

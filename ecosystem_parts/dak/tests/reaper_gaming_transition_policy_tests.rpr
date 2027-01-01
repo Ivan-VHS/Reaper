@@ -1,0 +1,73 @@
+# DAK Reaper gaming-session transition planner fixtures.
+import "../DAK/gaming/reaper_transition_policy.rpr" as policy
+
+make starting := policy["dak_gaming_transition_plan"](
+    "idle", "game_detected", "sample-game", "sample.exe", ""
+)
+assert(starting["to"] == "starting", "game detection enters starting state")
+assert(starting["actions"] == ["capture_baseline"], "starting captures a baseline")
+assert(starting["identity"] == {
+    "profile_id": "sample-game",
+    "process_identity": "sample.exe"
+}, "game detection records safe identity inputs")
+assert(starting["execution_performed"] == false,
+    "planning must not execute session changes")
+
+make active := policy["dak_gaming_transition_plan"](
+    "starting", "snapshot_created", "", "", "snapshot-1"
+)
+assert(active["to"] == "active", "valid snapshot activates the session")
+assert(active["actions"] == ["prepare_policy_plan"], "activation prepares a policy plan")
+
+make background := policy["dak_gaming_transition_plan"](
+    "active", "foreground_lost", "", "", ""
+)
+assert(background["to"] == "background", "foreground loss backgrounds the session")
+assert(background["actions"] == ["defer_optional_work"],
+    "background transition defers optional work")
+
+make foreground := policy["dak_gaming_transition_plan"](
+    "background", "foreground_restored", "", "", ""
+)
+assert(foreground["to"] == "active", "foreground restoration reactivates the session")
+assert(foreground["actions"] == ["refresh_policy_plan"],
+    "foreground restoration refreshes the policy plan")
+
+make restoring := policy["dak_gaming_transition_plan"](
+    "active", "game_exited", "", "", ""
+)
+assert(restoring["to"] == "restoring", "game exit begins restoration")
+assert(restoring["actions"] == [
+    "restore_previous_profile", "release_reservations"
+], "game exit plans restoration and reservation release")
+
+make idle := policy["dak_gaming_transition_plan"](
+    "restoring", "restore_confirmed", "", "", ""
+)
+assert(idle["to"] == "idle" and idle["actions"] == [],
+    "confirmed restoration returns to idle")
+
+make repeated := policy["dak_gaming_transition_plan"](
+    "background", "foreground_lost", "", "", ""
+)
+assert(repeated["idempotent"] == true and repeated["to"] == "background",
+    "repeated background event is idempotent")
+assert(repeated["actions"] == [] and repeated["execution_performed"] == false,
+    "idempotent event plans no side effect")
+
+assert(policy["dak_gaming_event_valid"]("game_detected"),
+    "documented underscore event names are accepted")
+assert(not policy["dak_gaming_event_valid"]("invented_event"),
+    "unknown event is rejected")
+assert(policy["dak_gaming_safe_id"]("game-1.exe"),
+    "safe ASCII identity is accepted")
+assert(not policy["dak_gaming_safe_id"]("../escape"),
+    "path traversal identity is rejected")
+assert(not policy["dak_gaming_safe_id"]("_leading-underscore"),
+    "identifier must begin with a letter or digit")
+assert(policy["dak_gaming_transition_valid"]("idle", "starting"),
+    "valid transition is recognized")
+assert(not policy["dak_gaming_transition_valid"]("idle", "active"),
+    "skipped lifecycle state is rejected")
+
+emit "DAK_REAPER_GAMING_TRANSITION_POLICY_V1:PASS"

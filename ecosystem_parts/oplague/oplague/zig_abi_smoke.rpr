@@ -1,0 +1,35 @@
+# Converted from Python: oplague/zig_abi_smoke.py
+# Target language: Reaper (.rpr)
+
+# py-import: import ctypes
+# py-import: import sys
+# py-import: from pathlib import Path
+make root := Path(__file__)["resolve"]()["parents"][1]
+make libdir := (((root / "zig") / "zig-out") / "lib")
+if (sys["platform"] == "win32") {
+    vary library_path := (libdir / "ivhs_oplague_zig.dll")
+} else {
+    if (sys["platform"] == "darwin") {
+        vary library_path := (libdir / "libivhs_oplague_zig.dylib")
+    } else {
+        vary library_path := (libdir / "libivhs_oplague_zig.so")
+    }
+}
+if (not library_path["exists"]()) {
+    # py-stmt: raise SystemExit(f'Zig shared library was not built: {library_path}')
+}
+make library := ctypes["CDLL"](str(library_path))
+# py-assign: library.ivhs_oplague_zig_abi_version.argtypes = []
+vary _tmp_assign := []
+# py-assign: library.ivhs_oplague_zig_abi_version.restype = ctypes.c_uint32
+change _tmp_assign := ctypes["c_uint32"]
+# py-assign: library.ivhs_oplague_validate_scan_window.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+change _tmp_assign := [ctypes["c_uint64"], ctypes["c_uint64"], ctypes["c_uint64"], ctypes["POINTER"](ctypes["c_uint64"])]
+# py-assign: library.ivhs_oplague_validate_scan_window.restype = ctypes.c_uint8
+change _tmp_assign := ctypes["c_uint8"]
+# py-stmt: assert library.ivhs_oplague_zig_abi_version() == 1
+make end := ctypes["c_uint64"]()
+# py-stmt: assert library.ivhs_oplague_validate_scan_window(100, 50, 200, ctypes.byref(end)) == 0
+# py-stmt: assert end.value == 150
+# py-stmt: assert library.ivhs_oplague_validate_scan_window(199, 2, 200, ctypes.byref(end)) == 2
+emit "OPlague Zig ctypes ABI: OK"

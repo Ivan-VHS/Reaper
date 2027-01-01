@@ -1,0 +1,926 @@
+# Converted from Python: integrated/Reaper/reaper/kora/mode.py
+# Target language: Reaper (.rpr)
+
+# KORA functional mode: bounded functions, composition and word-boundary dispatch.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import threading
+# py-import: import unicodedata
+# py-import: from collections.abc import Callable, Iterable
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+make ParserFunction := Callable[[[str, int], tuple[[Any, int]]]]
+# class KoraError(ValueError)
+# Base error for KORA functional-mode contracts.
+# class KoraCapabilityError(PermissionError)
+# Raised when a function cannot be invoked with the requested capabilities.
+# class AllocationExhausted(KoraError)
+# Raised when a preallocated size class has no free slots.
+# class ParsecorError(KoraError)
+# A parser-combinator failure with a stable source offset.
+craft ParsecorError____init__(self, offset, expected) {
+    # py-assign: self.offset = offset
+    vary _tmp_assign := offset
+    # py-assign: self.expected = tuple(sorted(set(expected)))
+    change _tmp_assign := tuple(sorted(set(expected)))
+    make expectation := (", "["join"](self["expected"]) or "valid input")
+    make _ := super()["__init__"]("parse failed at offset " ++ text(offset) ++ "; expected " ++ text(expectation))
+}
+
+# class FunctionInfo
+# py-ann: name: str
+# py-ann: capabilities: tuple[str, ...]
+# py-ann: enabled: bool
+# class _FunctionEntry
+# py-ann: callback: Callable[..., Any]
+# py-ann: capabilities: frozenset[str]
+# py-ann: enabled: bool
+# class FunctionalSet
+# Explicit registry for named callables and their declared capabilities.
+craft FunctionalSet____init__(self) {
+    if (max_functions < 1) {
+        # py-stmt: raise ValueError('max_functions must be positive')
+    }
+    # py-assign: self.max_functions = max_functions
+    vary _tmp_assign := max_functions
+    # py-ann: self._entries: dict[str, _FunctionEntry] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+# @staticmethod
+craft FunctionalSet___validate_name(name) {
+    if ((not isinstance(name, str)) or (not re["fullmatch"]("[a-z][a-z0-9_.-]{0,127}", name))) {
+        # py-stmt: raise ValueError('function name must be a lowercase qualified identifier')
+    }
+    yield name
+}
+
+# @staticmethod
+craft FunctionalSet___validate_capabilities(capabilities) {
+    if isinstance(capabilities, [str, bytes]) {
+        # py-stmt: raise TypeError('capabilities must be an iterable of names, not text')
+    }
+    make values := frozenset(capabilities)
+    if any("(not isinstance(value, str) or not re.fullmatch('[a-z][a-z0-9_.-]{0,63}', value) for value in values)") {
+        # py-stmt: raise ValueError('capabilities must be lowercase identifiers')
+    }
+    yield values
+}
+
+craft FunctionalSet__register(self, name, callback) {
+    change name := self["_validate_name"](name)
+    if (not callable(callback)) {
+        # py-stmt: raise TypeError('callback must be callable')
+    }
+    if (type(enabled) != bool) {
+        # py-stmt: raise TypeError('enabled must be a boolean')
+    }
+    make declared := self["_validate_capabilities"](capabilities)
+    # py-with: self._lock
+    if ((name in self["_entries"]) and (not replace)) {
+        # py-stmt: raise KoraError(f'function already registered: {name}')
+    }
+    if ((not (name in self["_entries"])) and (len(self["_entries"]) >= self["max_functions"])) {
+        # py-stmt: raise KoraError(f'function limit ({self.max_functions}) reached')
+    }
+    # py-assign: self._entries[name] = _FunctionEntry(callback, declared, enabled)
+    vary _tmp_assign := _FunctionEntry(callback, declared, enabled)
+    yield self["describe"](name)
+}
+
+craft FunctionalSet__set_enabled(self, name, enabled) {
+    if (type(enabled) != bool) {
+        # py-stmt: raise TypeError('enabled must be a boolean')
+    }
+    # py-with: self._lock
+    make entry := self["_entries"]["get"](name)
+    if (entry == nothing) {
+        # py-stmt: raise KeyError(name)
+    }
+    # py-assign: entry.enabled = enabled
+    vary _tmp_assign := enabled
+}
+
+craft FunctionalSet__describe(self, name) {
+    # py-with: self._lock
+    make entry := self["_entries"]["get"](name)
+    if (entry == nothing) {
+        # py-stmt: raise KeyError(name)
+    }
+    yield FunctionInfo(name, tuple(sorted(entry["capabilities"])), entry["enabled"])
+}
+
+craft FunctionalSet__names(self) {
+    # py-with: self._lock
+    yield tuple(sorted(self["_entries"]))
+}
+
+craft FunctionalSet__call(self, name) {
+    make required := self["_validate_capabilities"](required_capabilities)
+    # py-with: self._lock
+    make entry := self["_entries"]["get"](name)
+    if (entry == nothing) {
+        # py-stmt: raise KeyError(name)
+    }
+    if (not entry["enabled"]) {
+        # py-stmt: raise KoraCapabilityError(f'function is disabled: {name}')
+    }
+    make missing := (required - entry["capabilities"])
+    if missing {
+        # py-stmt: raise KoraCapabilityError(f"function {name} lacks capabilities: {', '.join(sorted(missing))}")
+    }
+    make callback := entry["callback"]
+    yield callback()
+}
+
+# class CreativeModule
+# Builds named, immutable pipelines from functions in a FunctionalSet.
+craft CreativeModule____init__(self, functions) {
+    if (max_stages < 1) {
+        # py-stmt: raise ValueError('max_stages must be positive')
+    }
+    # py-assign: self.functions = functions
+    vary _tmp_assign := functions
+    # py-assign: self.max_stages = max_stages
+    change _tmp_assign := max_stages
+    # py-ann: self._pipelines: dict[str, tuple[str, ...]] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+craft CreativeModule__register_pipeline(self, name, stages) {
+    change name := FunctionalSet["_validate_name"](name)
+    make stage_names := tuple(stages)
+    if (len(stage_names) > self["max_stages"]) {
+        # py-stmt: raise KoraError(f'pipeline stage limit ({self.max_stages}) exceeded')
+    }
+    if any("(stage not in self.functions.names() for stage in stage_names)") {
+        # py-stmt: raise KeyError('pipeline contains an unregistered function')
+    }
+    # py-with: self._lock
+    if ((name in self["_pipelines"]) and (not replace)) {
+        # py-stmt: raise KoraError(f'pipeline already registered: {name}')
+    }
+    # py-assign: self._pipelines[name] = stage_names
+    vary _tmp_assign := stage_names
+}
+
+craft CreativeModule__describe(self, name) {
+    # py-with: self._lock
+    # py-try
+    yield self["_pipelines"][name]
+    # py-except KeyError
+    # py-stmt: raise KeyError(name) from None
+}
+
+craft CreativeModule__run(self, name, value) {
+    make stages := self["describe"](name)
+    each stage in stages {
+        change value := self["functions"]["call"](stage, value)
+    }
+    yield value
+}
+
+# class AllocatorStats
+# py-ann: configured_bytes: int
+# py-ann: reserved_bytes: int
+# py-ann: active_bytes: int
+# py-ann: active_allocations: int
+# py-ann: free_slots: int
+# py-ann: allocations_total: int
+# py-ann: failed_allocations: int
+# class Allocation
+# A bounded allocation handle; raw backing storage is never exposed.
+make __slots__ := ["_owner", "_token", "_pool_index", "_slot_index", "_start", "requested_size", "capacity", "_active"]
+craft Allocation____init__(self, owner, token, pool_index, slot_index, start, requested_size, capacity) {
+    # py-assign: self._owner = owner
+    vary _tmp_assign := owner
+    # py-assign: self._token = token
+    change _tmp_assign := token
+    # py-assign: self._pool_index = pool_index
+    change _tmp_assign := pool_index
+    # py-assign: self._slot_index = slot_index
+    change _tmp_assign := slot_index
+    # py-assign: self._start = start
+    change _tmp_assign := start
+    # py-assign: self.requested_size = requested_size
+    change _tmp_assign := requested_size
+    # py-assign: self.capacity = capacity
+    change _tmp_assign := capacity
+    # py-assign: self._active = True
+    change _tmp_assign := true
+}
+
+# @property
+craft Allocation__active(self) {
+    yield self["_active"]
+}
+
+craft Allocation__write(self, data, offset) {
+    make _ := self["_owner"]["_write"](self, data, offset)
+}
+
+craft Allocation__read(self, length, offset) {
+    yield self["_owner"]["_read"](self, length, offset)
+}
+
+craft Allocation__release(self) {
+    make _ := self["_owner"]["release"](self)
+}
+
+craft Allocation____enter__(self) {
+    if (not self["_active"]) {
+        # py-stmt: raise KoraError('allocation has already been released')
+    }
+    yield self
+}
+
+craft Allocation____exit__(self, exc_type, exc, traceback) {
+    if self["_active"] {
+        make _ := self["release"]()
+    }
+}
+
+# class FastAllocator
+# Prewarmed size-class pools with O(1) slot admission and explicit release.
+#
+#     The allocator manages bounded Python bytearray storage. It does not expose
+#     physical addresses, DMA memory, or a platform-native heap.
+#
+make DEFAULT_BUCKETS := [16, 32, 64, 128, 256, 512, 1024, 2048, 4096]
+craft FastAllocator____init__(self, capacity_bytes) {
+    make sizes := tuple(bucket_sizes)
+    if ((capacity_bytes < 1) or (not sizes)) {
+        # py-stmt: raise ValueError('capacity_bytes and bucket_sizes must be non-empty and positive')
+    }
+    if (tuple(sorted(set(sizes))) != sizes) {
+        # py-stmt: raise ValueError('bucket_sizes must be unique and ascending')
+    }
+    if any("(type(size) is not int or size < 1 or size & size - 1 for size in sizes)") {
+        # py-stmt: raise ValueError('bucket sizes must be positive powers of two')
+    }
+    if (type(zero_on_release) != bool) {
+        # py-stmt: raise TypeError('zero_on_release must be a boolean')
+    }
+    make per_bucket_budget := (capacity_bytes // len(sizes))
+    # py-assign: self._bucket_sizes = sizes
+    vary _tmp_assign := sizes
+    # py-ann: self._pools: list[bytearray] = []
+    # py-ann: self._free: list[list[int]] = []
+    # py-ann: self._slot_counts: list[int] = []
+    each size in sizes {
+        make count := (per_bucket_budget // size)
+        if (count < 1) {
+            # py-stmt: raise ValueError('capacity_bytes is too small for the configured bucket sizes')
+        }
+        make _ := self["_slot_counts"]["append"](count)
+        make _ := self["_pools"]["append"](bytearray((count * size)))
+        make _ := self["_free"]["append"](list(range((count - 1), (-1), (-1))))
+    }
+    # py-assign: self.capacity_bytes = capacity_bytes
+    change _tmp_assign := capacity_bytes
+    # py-assign: self.zero_on_release = zero_on_release
+    change _tmp_assign := zero_on_release
+    # py-assign: self.reserved_bytes = sum((len(pool) for pool in self._pools))
+    change _tmp_assign := sum("(len(pool) for pool in self._pools)")
+    # py-ann: self._active: dict[int, Allocation] = {}
+    # py-assign: self._next_token = 1
+    change _tmp_assign := 1
+    # py-assign: self._allocations_total = 0
+    change _tmp_assign := 0
+    # py-assign: self._failed_allocations = 0
+    change _tmp_assign := 0
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+craft FastAllocator__allocate(self, size) {
+    if ((type(size) != int) or (size < 1)) {
+        # py-stmt: raise ValueError('allocation size must be a positive integer')
+    }
+    # py-with: self._lock
+    make pool_index := next("(index for index, bucket in enumerate(self._bucket_sizes) if bucket >= size)", nothing)
+    if ((pool_index == nothing) or (not self["_free"][pool_index])) {
+        # py-aug: self._failed_allocations += 1
+        # py-stmt: raise AllocationExhausted('no preallocated slot can satisfy this request')
+    }
+    make slot_index := self["_free"][pool_index]["pop"]()
+    make capacity := self["_bucket_sizes"][pool_index]
+    make allocation := Allocation(self, self["_next_token"], pool_index, slot_index, (slot_index * capacity), size, capacity)
+    # py-assign: self._active[self._next_token] = allocation
+    vary _tmp_assign := allocation
+    # py-aug: self._next_token += 1
+    # py-aug: self._allocations_total += 1
+    yield allocation
+}
+
+craft FastAllocator___validate_active(self, allocation) {
+    if ((not isinstance(allocation, Allocation)) or (allocation["_owner"] != self) or (not allocation["_active"]) or (self["_active"]["get"](allocation["_token"]) != allocation)) {
+        # py-stmt: raise KoraError('allocation is foreign, stale or already released')
+    }
+}
+
+craft FastAllocator___write(self, allocation, data, offset) {
+    if ((type(offset) != int) or (offset < 0)) {
+        # py-stmt: raise ValueError('offset must be a non-negative integer')
+    }
+    # py-try
+    make payload := bytes(data)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise TypeError('allocation data must be bytes-like') from error
+    # py-with: self._lock
+    make _ := self["_validate_active"](allocation)
+    if ((offset + len(payload)) > allocation["requested_size"]) {
+        # py-stmt: raise KoraError('write exceeds the requested allocation size')
+    }
+    make pool := self["_pools"][allocation["_pool_index"]]
+    make start := (allocation["_start"] + offset)
+    # py-assign: pool[start:start + len(payload)] = payload
+    vary _tmp_assign := payload
+}
+
+craft FastAllocator___read(self, allocation, length, offset) {
+    if ((type(offset) != int) or (offset < 0)) {
+        # py-stmt: raise ValueError('offset must be a non-negative integer')
+    }
+    # py-with: self._lock
+    make _ := self["_validate_active"](allocation)
+    make actual_length := pick((length == nothing), (allocation["requested_size"] - offset), length)
+    if ((type(actual_length) != int) or (actual_length < 0)) {
+        # py-stmt: raise ValueError('length must be a non-negative integer')
+    }
+    if ((offset + actual_length) > allocation["requested_size"]) {
+        # py-stmt: raise KoraError('read exceeds the requested allocation size')
+    }
+    make pool := self["_pools"][allocation["_pool_index"]]
+    make start := (allocation["_start"] + offset)
+    yield bytes(pool[slice_range(start, (start + actual_length))])
+}
+
+craft FastAllocator__release(self, allocation) {
+    # py-with: self._lock
+    make _ := self["_validate_active"](allocation)
+    make pool_index := allocation["_pool_index"]
+    make slot_index := allocation["_slot_index"]
+    make pool := self["_pools"][pool_index]
+    make start := allocation["_start"]
+    make end := (start + allocation["capacity"])
+    if self["zero_on_release"] {
+        # py-assign: pool[start:end] = bytes(allocation.capacity)
+        vary _tmp_assign := bytes(allocation["capacity"])
+    }
+    # py-stmt: del self._active[allocation._token]
+    # py-assign: allocation._active = False
+    vary _tmp_assign := false
+    make _ := self["_free"][pool_index]["append"](slot_index)
+}
+
+craft FastAllocator__stats(self) {
+    # py-with: self._lock
+    make active_bytes := sum("(item.capacity for item in self._active.values())")
+    yield AllocatorStats(self["capacity_bytes"], self["reserved_bytes"], active_bytes, len(self["_active"]), sum("(len(slots) for slots in self._free)"), self["_allocations_total"], self["_failed_allocations"])
+}
+
+# class _System
+# py-ann: name: str
+# py-ann: steps: tuple[str, ...]
+# py-ann: dependencies: tuple[str, ...]
+# py-ann: enabled: bool
+# class Systemator
+# Runs named systems in a deterministic dependency-first order.
+craft Systemator____init__(self, functions) {
+    if (max_systems < 1) {
+        # py-stmt: raise ValueError('max_systems must be positive')
+    }
+    # py-assign: self.functions = functions
+    vary _tmp_assign := functions
+    # py-assign: self.max_systems = max_systems
+    change _tmp_assign := max_systems
+    # py-ann: self._systems: dict[str, _System] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+craft Systemator__register(self, name, steps) {
+    change name := FunctionalSet["_validate_name"](name)
+    make stage_names := tuple(steps)
+    make dependencies := tuple(depends_on)
+    if (len(set(dependencies)) != len(dependencies)) {
+        # py-stmt: raise ValueError('system dependencies must be unique')
+    }
+    if (name in dependencies) {
+        # py-stmt: raise KoraError('a system cannot depend on itself')
+    }
+    if any("(step not in self.functions.names() for step in stage_names)") {
+        # py-stmt: raise KeyError('system contains an unregistered function')
+    }
+    if (type(enabled) != bool) {
+        # py-stmt: raise TypeError('enabled must be a boolean')
+    }
+    # py-with: self._lock
+    if (name in self["_systems"]) {
+        # py-stmt: raise KoraError(f'system already registered: {name}')
+    }
+    if (len(self["_systems"]) >= self["max_systems"]) {
+        # py-stmt: raise KoraError(f'system limit ({self.max_systems}) reached')
+    }
+    # py-assign: self._systems[name] = _System(name, stage_names, dependencies, enabled)
+    vary _tmp_assign := _System(name, stage_names, dependencies, enabled)
+}
+
+craft Systemator__set_enabled(self, name, enabled) {
+    if (type(enabled) != bool) {
+        # py-stmt: raise TypeError('enabled must be a boolean')
+    }
+    # py-with: self._lock
+    make current := self["_systems"]["get"](name)
+    if (current == nothing) {
+        # py-stmt: raise KeyError(name)
+    }
+    # py-assign: self._systems[name] = _System(current.name, current.steps, current.dependencies, enabled)
+    vary _tmp_assign := _System(current["name"], current["steps"], current["dependencies"], enabled)
+}
+
+craft Systemator___ordered_systems(self, root) {
+    # py-with: self._lock
+    make systems := dict(self["_systems"])
+    make ordered := []
+    make visiting := []
+    make visited := set()
+    craft visit(name) {
+        if (name in visiting) {
+            make cycle := " -> "["join"]([visiting, name])
+            # py-stmt: raise KoraError(f'system dependency cycle: {cycle}')
+        }
+        if (name in visited) {
+            yield nothing
+        }
+        make current := systems["get"](name)
+        if (current == nothing) {
+            # py-stmt: raise KeyError(f'unknown system dependency: {name}')
+        }
+        if (not current["enabled"]) {
+            # py-stmt: raise KoraCapabilityError(f'system is disabled: {name}')
+        }
+        make _ := visiting["append"](name)
+        each dependency in current["dependencies"] {
+            make _ := visit(dependency)
+        }
+        make _ := visiting["pop"]()
+        make _ := visited["add"](name)
+        make _ := ordered["append"](current)
+    }
+
+    make _ := visit(root)
+    yield tuple(ordered)
+}
+
+craft Systemator__run(self, name, value) {
+    each system in self["_ordered_systems"](name) {
+        each step in system["steps"] {
+            change value := self["functions"]["call"](step, value)
+        }
+    }
+    yield value
+}
+
+# class Convertizer
+# Explicit exact-type conversion registry; no implicit dynamic imports or casts.
+craft Convertizer____init__(self) {
+    if (max_converters < 1) {
+        # py-stmt: raise ValueError('max_converters must be positive')
+    }
+    # py-assign: self.max_converters = max_converters
+    vary _tmp_assign := max_converters
+    # py-ann: self._converters: dict[tuple[type, type], Callable[[Any], Any]] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+craft Convertizer__register(self, source_type, target_type, converter) {
+    if ((not isinstance(source_type, type)) or (not isinstance(target_type, type))) {
+        # py-stmt: raise TypeError('source_type and target_type must be types')
+    }
+    if (not callable(converter)) {
+        # py-stmt: raise TypeError('converter must be callable')
+    }
+    make key := [source_type, target_type]
+    # py-with: self._lock
+    if ((key in self["_converters"]) and (not replace)) {
+        # py-stmt: raise KoraError('converter already registered')
+    }
+    if ((not (key in self["_converters"])) and (len(self["_converters"]) >= self["max_converters"])) {
+        # py-stmt: raise KoraError(f'converter limit ({self.max_converters}) reached')
+    }
+    # py-assign: self._converters[key] = converter
+    vary _tmp_assign := converter
+}
+
+craft Convertizer__convert(self, value, target_type) {
+    if (not isinstance(target_type, type)) {
+        # py-stmt: raise TypeError('target_type must be a type')
+    }
+    if (type(value) == target_type) {
+        yield value
+    }
+    # py-with: self._lock
+    make converter := self["_converters"]["get"]([type(value), target_type])
+    if (converter == nothing) {
+        # py-stmt: raise KoraError(f'no conversion registered from {type(value).__name__} to {target_type.__name__}')
+    }
+    make converted := converter(value)
+    if (type(converted) != target_type) {
+        # py-stmt: raise KoraError('converter returned a value with the wrong exact type')
+    }
+    yield converted
+}
+
+# class ParsecorResult
+# py-ann: value: Any
+# py-ann: consumed: int
+# py-ann: remainder: str
+# class Parsecor
+# Small parser-combinator engine with input and repetition limits.
+craft Parsecor____init__(self) {
+    if ((max_source_length < 1) or (max_repetitions < 1)) {
+        # py-stmt: raise ValueError('parser limits must be positive')
+    }
+    # py-assign: self.max_source_length = max_source_length
+    vary _tmp_assign := max_source_length
+    # py-assign: self.max_repetitions = max_repetitions
+    change _tmp_assign := max_repetitions
+}
+
+# @staticmethod
+craft Parsecor__literal(value) {
+    if ((not isinstance(value, str)) or (not value)) {
+        # py-stmt: raise ValueError('literal must be non-empty text')
+    }
+    craft parse(source, offset) {
+        if source["startswith"](value, offset) {
+            yield [value, (offset + len(value))]
+        }
+        # py-stmt: raise ParsecorError(offset, (repr(value),))
+    }
+
+    yield parse
+}
+
+# @staticmethod
+craft Parsecor__regex(pattern) {
+    make compiled := re["compile"](pattern, flags)
+    craft parse(source, offset) {
+        make match_py := compiled["match"](source, offset)
+        if ((match_py == nothing) or (match_py["end"]() == offset)) {
+            if (match_py != nothing) {
+                # py-stmt: raise ParsecorError(offset, ('a non-empty match',))
+            }
+            # py-stmt: raise ParsecorError(offset, (f'/{pattern}/',))
+        }
+        yield [match_py["group"](0), match_py["end"]()]
+    }
+
+    yield parse
+}
+
+# @staticmethod
+craft Parsecor__word() {
+    craft parse(source, offset) {
+        vary index := offset
+        vary saw_letter := false
+        while (index < len(source)) {
+            make category := unicodedata["category"](source[index])
+            if category["startswith"]("L") {
+                change saw_letter := true
+                change index := (index + 1)
+                continue
+            }
+            if (category["startswith"]("M") and saw_letter) {
+                change index := (index + 1)
+                continue
+            }
+            break
+        }
+        if (not saw_letter) {
+            # py-stmt: raise ParsecorError(offset, ('a Unicode word',))
+        }
+        yield [source[slice_range(offset, index)], index]
+    }
+
+    yield parse
+}
+
+# @staticmethod
+craft Parsecor__sequence() {
+    if any("(not callable(parser) for parser in parsers)") {
+        # py-stmt: raise TypeError('every parser must be callable')
+    }
+    craft parse(source, offset) {
+        make values := []
+        make position := offset
+        each parser in parsers {
+            # py-assign: value, position = parser(source, position)
+            vary _tmp_assign := parser(source, position)
+            make value := _tmp_assign[0]
+            change position := _tmp_assign[1]
+            make _ := values["append"](value)
+        }
+        yield [tuple(values), position]
+    }
+
+    yield parse
+}
+
+# @staticmethod
+craft Parsecor__choice() {
+    if (not parsers) {
+        # py-stmt: raise ValueError('choice requires at least one parser')
+    }
+    if any("(not callable(parser) for parser in parsers)") {
+        # py-stmt: raise TypeError('every parser must be callable')
+    }
+    craft parse(source, offset) {
+        make failures := []
+        each parser in parsers {
+            # py-try
+            yield parser(source, offset)
+            # py-except ParsecorError
+            make _ := failures["append"](error)
+        }
+        make furthest := max("(error.offset for error in failures)")
+        make expected := "{item for error in failures if error.offset == furthest for item in error.expected}"
+        # py-stmt: raise ParsecorError(furthest, expected)
+    }
+
+    yield parse
+}
+
+craft Parsecor__many(self, parser) {
+    if (not callable(parser)) {
+        # py-stmt: raise TypeError('parser must be callable')
+    }
+    make limit := pick((max_count == nothing), self["max_repetitions"], max_count)
+    if ((min_count < 0) or (limit < min_count) or (limit > self["max_repetitions"])) {
+        # py-stmt: raise ValueError('invalid repetition bounds')
+    }
+    craft parse(source, offset) {
+        make values := []
+        vary position := offset
+        while (len(values) < limit) {
+            # py-try
+            # py-assign: value, next_position = parser(source, position)
+            vary _tmp_assign := parser(source, position)
+            make value := _tmp_assign[0]
+            make next_position := _tmp_assign[1]
+            # py-except ParsecorError
+            break
+            if (next_position <= position) {
+                # py-stmt: raise KoraError('many() parser must consume input')
+            }
+            make _ := values["append"](value)
+            change position := next_position
+        }
+        if (len(values) < min_count) {
+            # py-stmt: raise ParsecorError(position, (f'at least {min_count} repetitions',))
+        }
+        yield [tuple(values), position]
+    }
+
+    yield parse
+}
+
+# @staticmethod
+craft Parsecor__optional(parser) {
+    if (not callable(parser)) {
+        # py-stmt: raise TypeError('parser must be callable')
+    }
+    craft parse(source, offset) {
+        # py-try
+        yield parser(source, offset)
+        # py-except ParsecorError
+        yield [nothing, offset]
+    }
+
+    yield parse
+}
+
+# @staticmethod
+craft Parsecor__map(parser, transform) {
+    if ((not callable(parser)) or (not callable(transform))) {
+        # py-stmt: raise TypeError('parser and transform must be callable')
+    }
+    craft parse(source, offset) {
+        # py-assign: value, position = parser(source, offset)
+        vary _tmp_assign := parser(source, offset)
+        make value := _tmp_assign[0]
+        make position := _tmp_assign[1]
+        yield [transform(value), position]
+    }
+
+    yield parse
+}
+
+craft Parsecor__parse(self, parser, source) {
+    if (not callable(parser)) {
+        # py-stmt: raise TypeError('parser must be callable')
+    }
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    if (len(source) > self["max_source_length"]) {
+        # py-stmt: raise KoraError(f'source length limit ({self.max_source_length}) exceeded')
+    }
+    if (type(require_end) != bool) {
+        # py-stmt: raise TypeError('require_end must be a boolean')
+    }
+    # py-assign: value, position = parser(source, 0)
+    vary _tmp_assign := parser(source, 0)
+    make value := _tmp_assign[0]
+    vary position := _tmp_assign[1]
+    if ((type(position) != int) or (not ((0 <= position) and (position <= len(source))))) {
+        # py-stmt: raise KoraError('parser returned an invalid source offset')
+    }
+    if require_end {
+        while ((position < len(source)) and source[position]["isspace"]()) {
+            change position := (position + 1)
+        }
+        if (position != len(source)) {
+            # py-stmt: raise ParsecorError(position, ('end of input',))
+        }
+    }
+    yield ParsecorResult(value, position, source[slice_range(position, nothing)])
+}
+
+# class KoraBoundary
+# py-ann: left_word: str
+# py-ann: right_word: str
+# py-ann: signature: str | None
+# py-ann: left_span: tuple[int, int]
+# py-ann: right_span: tuple[int, int]
+# py-ann: status: str
+# py-ann: function_name: str | None
+# py-ann: capabilities: tuple[str, ...]
+# py-ann: required_capabilities: tuple[str, ...]
+# class _BoundaryRule
+# py-ann: function_name: str
+# py-ann: status: str
+# py-ann: required_capabilities: frozenset[str]
+# class KoraBoundaryMode
+# Resolve the last-two/first-two letter signature between adjacent words.
+make STATUSES := frozenset(["active", "experimental", "disabled"])
+craft KoraBoundaryMode____init__(self, functions) {
+    if (max_text_length < 1) {
+        # py-stmt: raise ValueError('max_text_length must be positive')
+    }
+    # py-assign: self.functions = functions
+    vary _tmp_assign := functions
+    # py-assign: self.max_text_length = max_text_length
+    change _tmp_assign := max_text_length
+    # py-ann: self._rules: dict[tuple[str, str], _BoundaryRule] = {}
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+}
+
+# @staticmethod
+craft KoraBoundaryMode___part(value, field_name) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError(f'{field_name} must be text')
+    }
+    make normalized := unicodedata["normalize"]("NFC", value)["casefold"]()
+    if ((len(normalized) != 2) or (not all("(char.isalpha() for char in normalized)"))) {
+        # py-stmt: raise ValueError(f'{field_name} must contain exactly two letters')
+    }
+    yield normalized
+}
+
+craft KoraBoundaryMode__bind(self, left_suffix, right_prefix, function_name) {
+    make left := self["_part"](left_suffix, "left_suffix")
+    make right := self["_part"](right_prefix, "right_prefix")
+    if (not (status in self["STATUSES"])) {
+        # py-stmt: raise ValueError('status must be active, experimental or disabled')
+    }
+    make info := self["functions"]["describe"](function_name)
+    make required := FunctionalSet["_validate_capabilities"](required_capabilities)
+    make missing := (required - frozenset(info["capabilities"]))
+    if missing {
+        # py-stmt: raise KoraCapabilityError(f"function {function_name} lacks required capabilities: {', '.join(sorted(missing))}")
+    }
+    make key := [left, right]
+    # py-with: self._lock
+    if ((key in self["_rules"]) and (not replace)) {
+        # py-stmt: raise KoraError(f'KORA boundary already bound: {left + right}')
+    }
+    # py-assign: self._rules[key] = _BoundaryRule(function_name, status, required)
+    vary _tmp_assign := _BoundaryRule(function_name, status, required)
+    yield (left + right)
+}
+
+# @staticmethod
+craft KoraBoundaryMode___word_spans(source) {
+    make spans := []
+    vary start := nothing
+    each _item in enumerate(source) {
+        make category := unicodedata["category"](character)
+        make is_letter := category["startswith"]("L")
+        make is_mark := (category["startswith"]("M") and (start != nothing))
+        if (is_letter or is_mark) {
+            if (start == nothing) {
+                change start := index
+            }
+        } else {
+            if (start != nothing) {
+                make _ := spans["append"]([start, index, source[slice_range(start, index)]])
+                change start := nothing
+            }
+        }
+    }
+    if (start != nothing) {
+        make _ := spans["append"]([start, len(source), source[slice_range(start, nothing)]])
+    }
+    yield tuple(spans)
+}
+
+craft KoraBoundaryMode___status(self, rule) {
+    make info := self["functions"]["describe"](rule["function_name"])
+    if (rule["status"] == "disabled") {
+        yield ["disabled", info]
+    }
+    if (not info["enabled"]) {
+        yield ["function-disabled", info]
+    }
+    if (rule["required_capabilities"] - frozenset(info["capabilities"])) {
+        yield ["capability-mismatch", info]
+    }
+    yield [rule["status"], info]
+}
+
+craft KoraBoundaryMode__analyze(self, source) {
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    if (len(source) > self["max_text_length"]) {
+        # py-stmt: raise KoraError(f'text length limit ({self.max_text_length}) exceeded')
+    }
+    make words := self["_word_spans"](source)
+    make boundaries := []
+    # py-with: self._lock
+    make rules := dict(self["_rules"])
+    each index in range((len(words) - 1)) {
+        # py-assign: left_start, left_end, left_word = words[index]
+        vary _tmp_assign := words[index]
+        make left_start := _tmp_assign[0]
+        make left_end := _tmp_assign[1]
+        make left_word := _tmp_assign[2]
+        # py-assign: right_start, right_end, right_word = words[index + 1]
+        change _tmp_assign := words[(index + 1)]
+        make right_start := _tmp_assign[0]
+        make right_end := _tmp_assign[1]
+        make right_word := _tmp_assign[2]
+        make normalized_left := unicodedata["normalize"]("NFC", left_word)
+        make normalized_right := unicodedata["normalize"]("NFC", right_word)
+        if ((len(normalized_left) < 2) or (len(normalized_right) < 2)) {
+            make _ := boundaries["append"](KoraBoundary(left_word, right_word, nothing, [left_start, left_end], [right_start, right_end], "insufficient-letters", nothing, [], []))
+            continue
+        }
+        make left := normalized_left[slice_range((-2), nothing)]["casefold"]()
+        make right := normalized_right[slice_range(0, 2)]["casefold"]()
+        if ((len(left) != 2) or (len(right) != 2)) {
+            make _ := boundaries["append"](KoraBoundary(left_word, right_word, nothing, [left_start, left_end], [right_start, right_end], "insufficient-letters", nothing, [], []))
+            continue
+        }
+        make signature := (left + right)
+        make rule := rules["get"]([left, right])
+        if (rule == nothing) {
+            make _ := boundaries["append"](KoraBoundary(left_word, right_word, signature, [left_start, left_end], [right_start, right_end], "unbound", nothing, [], []))
+            continue
+        }
+        # py-assign: status, info = self._status(rule)
+        change _tmp_assign := self["_status"](rule)
+        make status := _tmp_assign[0]
+        make info := _tmp_assign[1]
+        make _ := boundaries["append"](KoraBoundary(left_word, right_word, signature, [left_start, left_end], [right_start, right_end], status, rule["function_name"], info["capabilities"], tuple(sorted(rule["required_capabilities"]))))
+    }
+    yield tuple(boundaries)
+}
+
+craft KoraBoundaryMode__invoke(self, boundary) {
+    if ((not isinstance(boundary, KoraBoundary)) or (boundary["signature"] == nothing)) {
+        # py-stmt: raise TypeError('boundary must be a resolved KoraBoundary')
+    }
+    # py-with: self._lock
+    make rule := self["_rules"]["get"]([boundary["signature"][slice_range(0, 2)], boundary["signature"][slice_range(2, nothing)]])
+    if ((rule == nothing) or (rule["function_name"] != boundary["function_name"])) {
+        # py-stmt: raise KoraCapabilityError('boundary rule is no longer registered')
+    }
+    # py-assign: status, _ = self._status(rule)
+    vary _tmp_assign := self["_status"](rule)
+    make status := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    if (status != "active") {
+        # py-stmt: raise KoraCapabilityError(f'KORA boundary is not executable: {status}')
+    }
+    yield self["functions"]["call"](rule["function_name"], rule["required_capabilities"])
+}
+
+make __all__ := ["Allocation", "AllocationExhausted", "AllocatorStats", "Convertizer", "CreativeModule", "FastAllocator", "FunctionalSet", "FunctionInfo", "KoraBoundary", "KoraBoundaryMode", "KoraCapabilityError", "KoraError", "Parsecor", "ParsecorError", "ParsecorResult", "Systemator"]

@@ -1,0 +1,48 @@
+# Converted from Python: tests/test_control_center.py
+# Target language: Reaper (.rpr)
+
+# Headless tests for the native Workbench Control Center adapter.
+# py-import: from __future__ import annotations
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "desktop")))
+# py-import: from control_center import _catalog_root, _fallback_path_check, _load_catalog, _repository_root
+# class ControlCenterAdapterTests(unittest.TestCase)
+craft ControlCenterAdapterTests__test_catalog_has_expected_product_identity(self) {
+    make _ := self["assertEqual"](_catalog_root([ROOT]), ROOT)
+    make _ := self["assertEqual"](_repository_root([ROOT]), ROOT)
+    make catalog := _load_catalog(_catalog_root([ROOT]))
+    make _ := self["assertEqual"](catalog["schema"], "ivhs.control-center.v1")
+    make _ := self["assertEqual"](catalog["repo"], "Ivan-VHS/Pytyliki")
+    make _ := self["assertTrue"](catalog["groups"])
+}
+
+craft ControlCenterAdapterTests__test_portable_extraction_is_not_mistaken_for_a_checkout(self) {
+    make _ := self["assertIsNone"](_repository_root([(ROOT / "control-center")]))
+}
+
+craft ControlCenterAdapterTests__test_relative_paths_are_accepted(self) {
+    each path in ["src/workbench_cli.c", "control-center/catalog.json", ".github/workflows/desktop-build.yml", "docs/Українська.md"] {
+        # py-with: self.subTest(path=path)
+        make _ := _fallback_path_check(path)
+    }
+}
+
+craft ControlCenterAdapterTests__test_dangerous_paths_are_rejected(self) {
+    each path in ["", "../outside.txt", "src/../outside.txt", "./src/workbench_cli.c", "src//workbench_cli.c", "/etc/passwd", "C:/Windows/system.ini", "\\\\server\\share", "src\\workbench_cli.c", "src/file:name.c", "src/file\nname.c"] {
+        # py-with: self.subTest(path=path)
+        # py-with: self.assertRaises(ValueError)
+        make _ := _fallback_path_check(path)
+    }
+}
+
+craft ControlCenterAdapterTests__test_oversized_paths_are_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := _fallback_path_check(("a" * 4097))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

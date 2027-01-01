@@ -1,0 +1,15 @@
+import "../vendor/Reaper/frameworks/native_ui_web_adapter_v1.rpr" as adapter
+import "apps-potreby-preview-index.rpr" as preview
+import "mobile-dak-downloads.rpr" as downloads
+
+assert(preview["validate"](), "Potreby showcase scene validates")
+assert(downloads["validate"](), "DAK downloads scene validates")
+make preview_plan := adapter["render_scene"](preview["scene"]())
+make downloads_plan := adapter["render_scene"](downloads["scene"]())
+assert(preview_plan[0], "Potreby showcase compiles to Reaper render plan")
+assert(downloads_plan[0], "DAK downloads screen compiles to Reaper render plan")
+assert(preview_plan[1][0] == "reaper.web.render-plan.v1", "Potreby uses canonical web render plan")
+assert(downloads_plan[1][0] == "reaper.web.render-plan.v1", "DAK downloads uses canonical web render plan")
+assert(preview["component_count"]() > 10, "showcase semantic regions are present")
+assert(downloads["action_count"]() == 3, "download actions are explicitly declared")
+emit "DAK_REAPER_WEB_SURFACES:PASS"

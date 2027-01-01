@@ -1,0 +1,31 @@
+# Pytyliki KREMNIY layout contract for Ventu's bounded offline audio worker.
+# This is a metadata ABI only: it grants no device, DMA, MMIO or callback capability.
+# Samples live in caller-owned buffers; the descriptor carries checked byte offsets.
+
+module ventu.audio_worker_abi
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+
+type AudioBlockDescriptor = struct align(8) {
+  magic: u32 @offset(0);
+  version: u16 @offset(4);
+  channels: u16 @offset(6);
+  sample_rate: u32 @offset(8);
+  frame_count: u32 @offset(12);
+  flags: u32 @offset(16);
+  generation: u64 @offset(24);
+  input_offset_bytes: u64 @offset(32);
+  output_offset_bytes: u64 @offset(40);
+};
+
+contract descriptor_size: sizeof(AudioBlockDescriptor) == 48;
+contract descriptor_alignment: alignof(AudioBlockDescriptor) == 8;
+contract generation_offset: offsetof(AudioBlockDescriptor, generation) == 24;
+contract input_offset: offsetof(AudioBlockDescriptor, input_offset_bytes) == 32;
+contract output_offset: offsetof(AudioBlockDescriptor, output_offset_bytes) == 40;

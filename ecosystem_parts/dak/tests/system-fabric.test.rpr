@@ -1,0 +1,156 @@
+# Converted from JavaScript Module: tests/system-fabric.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import {
+  # mjs: loadSystemFabric,
+  # mjs: renderSystemFabric,
+  # mjs: validateSystemFabricSources
+# mjs: } from "../desktop/system-fabric.mjs";
+
+make repository := (overrides = {}) => ({
+  # mjs: id: "reaper",
+  # mjs: repository: "Ivan-VHS/Reaper",
+  # mjs: url: "https://github.com/Ivan-VHS/Reaper.git",
+  # mjs: default_branch: "main",
+  # mjs: pinned_commit: "a".repeat(40),
+  # mjs: object_format: "sha1",
+  # mjs: path: "source-portfolio/Reaper",
+  # mjs: license: "Apache-2.0",
+  # mjs: domain: "language-and-toolchain",
+  # mjs: responsibility: "Compiler and language tooling.",
+  # mjs: runtime_boundary: "User-space language and developer tooling.",
+  # mjs: build_system: "CMake / C17",
+  # mjs: auto_build: false,
+  # mjs: auto_execute: false,
+  # mjs: inventory: { tree_entries: 12, tracked_files: 8, tracked_bytes: 2048, hidden_files: 2 },
+  # mjs: ...overrides
+# mjs: });
+
+make sources := () => ({
+  # mjs: portfolio: {
+    # mjs: schema: "dak.source-portfolio.v4",
+    # mjs: version: 4,
+    # mjs: repositories: [repository()]
+  # mjs: },
+  # mjs: capabilities: {
+    # mjs: schema: "ivan-vhs.system-capabilities.v1",
+    # mjs: version: 1,
+    # mjs: adoption_rules: {
+      # mjs: allowed_statuses: ["implemented", "partial", "planned", "not_applicable", "not_assessed"]
+    # mjs: },
+    # mjs: source_groups: [{ id: "security-policy", title: "Security" }],
+    # mjs: controls: [{
+      # mjs: id: "security-trust",
+      # mjs: source_group: "security-policy",
+      # mjs: status: "partial",
+      # mjs: assessment: "Capability checks exist; kernel enforcement is incomplete.",
+      # mjs: evidence: ["docs/SECURITY.md"],
+      # mjs: verification: ["tests/security.test.mjs"],
+      # mjs: limitations: ["Browser preferences are not OS enforcement."]
+    # mjs: }]
+  # mjs: },
+  # mjs: apps: {
+    # mjs: schema: "dak.mora.system-apps.v1",
+    # mjs: version: 1,
+    # mjs: runtime: "browser-desktop-panel",
+    # mjs: native_process_launch: "not-implemented",
+    # mjs: apps: [{
+      # mjs: id: "mora-control-center",
+      # mjs: name: "Control Center",
+      # mjs: category: "system",
+      # mjs: description: "Local shell settings.",
+      # mjs: panel: "desktop/system-apps.js#mora-control-center",
+      # mjs: maturity: "host-browser-surface"
+    # mjs: }]
+  }
+# mjs: });
+
+# mjs: test("validates the three authoritative catalogues and computes portfolio totals", () => {
+  make value := validateSystemFabricSources(sources())
+  # mjs: assert.equal(value.summary.repositories, 1);
+  # mjs: assert.equal(value.summary.trackedFiles, 8);
+  # mjs: assert.equal(value.summary.trackedBytes, 2048);
+  # mjs: assert.equal(value.summary.controls, 1);
+  # mjs: assert.equal(value.summary.applications, 1);
+# mjs: });
+
+# mjs: test("rejects source trees that could be built or executed automatically", () => {
+  make value := sources()
+  # mjs: value.portfolio.repositories[0].auto_execute = true;
+  # mjs: assert.throws(() => validateSystemFabricSources(value), /небезопасный источник/);
+# mjs: });
+
+# mjs: test("rejects a commit identifier that does not match its object format", () => {
+  make value := sources()
+  # mjs: value.portfolio.repositories[0].pinned_commit = "abc";
+  # mjs: assert.throws(() => validateSystemFabricSources(value), /небезопасный источник/);
+# mjs: });
+
+# mjs: test("rejects duplicate repository identifiers", () => {
+  make value := sources()
+  # mjs: value.portfolio.repositories.push(repository({ repository: "Ivan-VHS/Other", url: "https://github.com/Ivan-VHS/Other.git" }));
+  # mjs: assert.throws(() => validateSystemFabricSources(value), /повторяющийся ID/);
+# mjs: });
+
+# mjs: test("rejects path traversal in evidence records", () => {
+  make value := sources()
+  # mjs: value.capabilities.controls[0].evidence = ["../../private.txt"];
+  # mjs: assert.throws(() => validateSystemFabricSources(value), /область готовности/);
+# mjs: });
+
+# mjs: test("rejects status values outside the readiness contract", () => {
+  make value := sources()
+  # mjs: value.capabilities.controls[0].status = "looks-good";
+  # mjs: assert.throws(() => validateSystemFabricSources(value), /область готовности/);
+# mjs: });
+
+# mjs: test("rejects catalogues that claim native process launch is implemented", () => {
+  make value := sources()
+  # mjs: value.apps.native_process_launch = "implemented";
+  # mjs: assert.throws(() => validateSystemFabricSources(value), /каталог приложений Mora/);
+# mjs: });
+
+# mjs: test("loads the three same-origin catalogues without executing project code", async () => {
+  make value := sources()
+  make requested := []
+  make loaded := await loadSystemFabric(async (url, options) => {
+    # mjs: requested.push({ url: url.pathname, options });
+    make key := url.pathname.endsWith("repositories.v4.json")
+      # mjs: ? "portfolio"
+      # mjs: : url.pathname.endsWith("system-capabilities.v1.json") ? "capabilities" : "apps";
+    yield { ok: true, json: async () => value[key] }
+  # mjs: });
+  # mjs: assert.equal(requested.length, 3);
+  # mjs: assert.ok(requested.every((item) => item.options.method === "GET"));
+  # mjs: assert.ok(requested.every((item) => item.options.credentials === "same-origin"));
+  # mjs: assert.ok(requested.every((item) => item.options.cache === "no-store"));
+  # mjs: assert.equal(loaded.summary.applications, 1);
+# mjs: });
+
+# mjs: test("reports a failed source fetch instead of presenting stale success", async () => {
+  # mjs: await assert.rejects(
+    # mjs: () => loadSystemFabric(async () => ({ ok: false, status: 503 })),
+    # mjs: /HTTP 503/
+  # mjs: );
+# mjs: });
+
+# mjs: test("renders repository, application and readiness layers with escaped source text", () => {
+  make value := sources()
+  # mjs: value.portfolio.repositories[0].responsibility = "<script>alert(1)</script>";
+  make html := renderSystemFabric(validateSystemFabricSources(value), { loadedAt: "2026-12-27T00:00:00Z" })
+  # mjs: assert.match(html, /Source portfolio/);
+  # mjs: assert.match(html, /Mora experience/);
+  # mjs: assert.match(html, /Readiness ledger/);
+  # mjs: assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  # mjs: assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+  # mjs: assert.match(html, /Обновить реестры/);
+# mjs: });
+
+# mjs: test("renders a visible retry state if a catalogue cannot be loaded", () => {
+  make html := renderSystemFabric(nothing, { error: "portfolio: HTTP 404." })
+  # mjs: assert.match(html, /Единая карта пока не загружена/);
+  # mjs: assert.match(html, /portfolio: HTTP 404/);
+  # mjs: assert.match(html, /refresh-fabric/);
+# mjs: });

@@ -1,0 +1,63 @@
+# OPlague -> IVHS domain result adapter.
+# Device inspection remains read-only; firmware/driver/device mutation stays blocked.
+import "../integrations/reaper/device_policy.rpr" as device_policy
+
+craft ivhs_text(value) {
+    yield kind(value) == "text" and size(value) > 0
+}
+
+export craft ivhs_domain_id() {
+    yield "oplague"
+}
+
+export craft ivhs_domain_result_valid(record) {
+    when kind(record) != "list" or size(record) != 8 { yield false }
+    when record[0] != "ivhs.domain-result.v1" or not ivhs_text(record[1]) { yield false }
+    when record[2] != "Ivan-VHS/OPlague" or record[3] != "oplague" { yield false }
+    when not ivhs_text(record[4]) { yield false }
+    when record[5] != "VERIFIED" and record[5] != "PARTIAL" and record[5] != "BLOCKED" and record[5] != "NOT_RUN" { yield false }
+    when kind(record[6]) != "list" or size(record[6]) == 0 or kind(record[7]) != "list" { yield false }
+    each evidence in record[6] {
+        when kind(evidence) != "list" or size(evidence) != 7 { yield false }
+        when not ivhs_text(evidence[0]) or not ivhs_text(evidence[2]) or not ivhs_text(evidence[3]) or not ivhs_text(evidence[4]) { yield false }
+        when evidence[1] != "FACT" and evidence[1] != "MEASUREMENT" and evidence[1] != "INFERENCE" and evidence[1] != "HYPOTHESIS" { yield false }
+        when kind(evidence[5]) != "text" or kind(evidence[6]) != "list" { yield false }
+        when evidence[1] == "MEASUREMENT" and size(evidence[5]) == 0 { yield false }
+    }
+    each limitation in record[7] {
+        when not ivhs_text(limitation) { yield false }
+    }
+    yield true
+}
+
+export craft ivhs_domain_fixture(task_id) {
+    when not ivhs_text(task_id) { yield ["ERR", "task-id-invalid"] }
+    make trusted := ["pci-fixture-001", "PCI", true, true, 12, false]
+    make firmware := ["pci-fixture-002", "PCI", true, true, 5, true]
+    make trusted_decision := device_policy["disposition"](trusted)
+    make firmware_decision := device_policy["disposition"](firmware)
+    make read_granted := device_policy["grants_read_only_permission"](trusted, "inventory.read")
+    make write_denied := not device_policy["grants_read_only_permission"](trusted, "firmware.write")
+    make passed := trusted_decision == "READ_ONLY_APPROVED" and firmware_decision == "BLOCKED_MUTATION" and read_granted and write_denied
+    make status := if passed { "VERIFIED" } else { "BLOCKED" }
+    make evidence := [
+        task_id ++ ":oplague:device-policy-fixture",
+        "FACT",
+        "OPlague read-only device policy",
+        "The trusted synthetic descriptor was admitted read-only and the firmware mutation request was blocked.",
+        "integrations/reaper/device_policy.rpr",
+        "disposition + grants_read_only_permission",
+        ["Synthetic descriptors only; no Windows PnP query, firmware write, driver install or device mutation occurred."]
+    ]
+    make result := [
+        "ivhs.domain-result.v1",
+        task_id,
+        "Ivan-VHS/OPlague",
+        "oplague",
+        "device_inspection_policy_fixture",
+        status,
+        [evidence],
+        ["This is a policy fixture, not a live device inventory or compatibility certification."]
+    ]
+    yield ["OK", result]
+}

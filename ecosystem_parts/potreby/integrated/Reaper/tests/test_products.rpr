@@ -1,0 +1,86 @@
+# Converted from Python: integrated/Reaper/tests/test_products.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.products import main
+# py-import: from reaper.products import ProductError, get_product, inspect_value, list_products, plan_workflow, run_product, verify_evidence
+# class ProductRegistryTests(unittest.TestCase)
+craft ProductRegistryTests__test_all_eighteen_products_are_unique(self) {
+    make products := list_products()
+    make _ := self["assertEqual"](len(products), 18)
+    make _ := self["assertEqual"](len("{item['name'].casefold() for item in products}"), 18)
+}
+
+craft ProductRegistryTests__test_dropaul_is_canonical_workflow_product_name(self) {
+    make _ := self["assertEqual"](get_product("Dropaul")["name"], "Dropaul")
+    # py-with: self.assertRaises(ProductError)
+    make _ := get_product("Patakee")
+}
+
+craft ProductRegistryTests__test_legacy_workflow_names_are_not_aliases(self) {
+    each legacy_name in ["Pataki", "Patakee", "Doopraul"] {
+        # py-with: self.assertRaises(ProductError)
+        make _ := get_product(legacy_name)
+    }
+}
+
+craft ProductRegistryTests__test_operandu_rejects_non_finite_numbers(self) {
+    # py-with: self.assertRaisesRegex(ProductError, 'non-finite')
+    make _ := inspect_value(float("nan"))
+}
+
+craft ProductRegistryTests__test_dropaul_workflow_is_deterministic_and_dry_run(self) {
+    make result := run_product("Dropaul", "plan_workflow", [{"id": "compile", "depends_on": []}, {"id": "test", "depends_on": ["compile"]}, {"id": "package", "depends_on": ["test"]}])
+    make _ := self["assertEqual"](result["execution_order"], ["compile", "test", "package"])
+    make _ := self["assertTrue"](result["dry_run"])
+}
+
+craft ProductRegistryTests__test_dropaul_executes_registered_product_operations_after_approval(self) {
+    make result := run_product("Dropaul", "plan_workflow", true, {"approved": true, "scope": "registered-product-operations", "acknowledged_risks": true}, [{"id": "inspect", "depends_on": [], "product": "Operandu", "operation": "inspect_value", "payload": {"value": {"answer": 42}}}, {"id": "lint", "depends_on": ["inspect"], "product": "Dilly", "operation": "lint_design_tokens", "payload": {"tokens": {"surface": "#000000"}}}])
+    make _ := self["assertFalse"](result["dry_run"])
+    make _ := self["assertTrue"](result["execution_performed"])
+    make _ := self["assertEqual"](result["execution_order"], ["inspect", "lint"])
+    make _ := self["assertEqual"](result["results"]["inspect"]["type"], "mapping")
+    make _ := self["assertEqual"](result["completed_count"], 2)
+}
+
+craft ProductRegistryTests__test_dropaul_execution_requires_approval_and_registered_operations(self) {
+    # py-with: self.assertRaisesRegex(ProductError, 'approval')
+    make _ := run_product("Dropaul", "plan_workflow", true, [])
+    make failed := run_product("Dropaul", "plan_workflow", true, {"approved": true, "scope": "registered-product-operations", "acknowledged_risks": true}, [{"id": "bad", "product": "Operandu", "operation": "eval", "payload": {}}])
+    make _ := self["assertEqual"](failed["status"], "failed")
+    make _ := self["assertTrue"](failed["execution_performed"])
+    make _ := self["assertEqual"](failed["completed_count"], 0)
+    make _ := self["assertEqual"](failed["execution"][0]["status"], "failed")
+}
+
+craft ProductRegistryTests__test_cli_lists_products(self) {
+    # py-import: from contextlib import redirect_stdout
+    # py-import: from io import StringIO
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--list"]), 0)
+    make _ := self["assertIn"]("Dropaul", output["getvalue"]())
+}
+
+craft ProductRegistryTests__test_workflow_rejects_cycles_and_unknown_dependencies(self) {
+    # py-with: self.assertRaisesRegex(ProductError, 'cycle')
+    make _ := plan_workflow([{"id": "a", "depends_on": ["b"]}, {"id": "b", "depends_on": ["a"]}])
+    # py-with: self.assertRaisesRegex(ProductError, 'unknown')
+    make _ := plan_workflow([{"id": "a", "depends_on": ["missing"]}])
+}
+
+craft ProductRegistryTests__test_operandu_rejects_unsupported_objects(self) {
+    # py-with: self.assertRaises(ProductError)
+    make _ := inspect_value(object())
+}
+
+craft ProductRegistryTests__test_vprossee_reports_missing_evidence(self) {
+    make report := verify_evidence([{"id": "REQ-1", "evidence": []}, {"id": "REQ-2", "evidence": ["test-output"]}])
+    make _ := self["assertFalse"](report["complete"])
+    make _ := self["assertEqual"](report["verified"], 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

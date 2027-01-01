@@ -1,0 +1,60 @@
+# Reference-only Reaper policy for Pytyliki's native C11 diagnostics.
+# These fixtures are deterministic and are not live CPU or memory telemetry.
+
+craft resource_budget_valid(budget, reserved) {
+    when kind(budget) != "number" or kind(reserved) != "number" { yield false }
+    when budget % 1 != 0 or reserved % 1 != 0 { yield false }
+    when budget <= 0 or reserved < 0 { yield false }
+    yield reserved <= budget
+}
+
+craft metric_evidence_valid(metric) {
+    # [provider, metric_id, unit, value, minimum, maximum, sample_count, workload_id]
+    when kind(metric) != "list" or size(metric) != 8 { yield false }
+    when kind(metric[0]) != "text" or kind(metric[1]) != "text" or kind(metric[2]) != "text" { yield false }
+    when kind(metric[3]) != "number" or kind(metric[4]) != "number" or kind(metric[5]) != "number" or kind(metric[6]) != "number" { yield false }
+    when kind(metric[7]) != "text" { yield false }
+    when size(metric[0]) == 0 or size(metric[0]) > 64 or size(metric[1]) == 0 or size(metric[1]) > 128 or size(metric[2]) == 0 or size(metric[2]) > 64 or size(metric[7]) == 0 or size(metric[7]) > 128 { yield false }
+    when metric[4] > metric[5] { yield false }
+    when metric[3] < metric[4] or metric[3] > metric[5] { yield false }
+    when metric[6] % 1 != 0 or metric[6] <= 0 or metric[6] > 1000000 { yield false }
+    yield true
+}
+
+craft metrics_comparable(left, right) {
+    when not metric_evidence_valid(left) or not metric_evidence_valid(right) {
+        yield false
+    }
+    yield left[0] == right[0] and left[1] == right[1] and left[2] == right[2] and left[7] == right[7]
+}
+
+make flash_budget := 524288
+make flash_reserved := 131072
+make sram_budget := 131072
+make sram_reserved := 65536
+make stack_budget := 8192
+make stack_reserved := 4096
+
+make cpu_sample := ["pytyliki.c11", "cpu.utilization", "percent", 37, 0, 100, 64, "fixture/workload-a"]
+make memory_sample := ["pytyliki.c11", "memory.used", "bytes", 32768, 0, 131072, 8, "fixture/workload-a"]
+make other_workload := ["pytyliki.c11", "cpu.utilization", "percent", 37, 0, 100, 64, "fixture/workload-b"]
+make other_provider := ["external.probe", "cpu.utilization", "percent", 37, 0, 100, 64, "fixture/workload-a"]
+make fractional_samples := ["pytyliki.c11", "cpu.utilization", "percent", 37, 0, 100, 1.5, "fixture/workload-a"]
+make malformed_metric := ["pytyliki.c11", "cpu.utilization", "percent", "37", 0, 100, 64, "fixture/workload-a"]
+
+make budgets_valid := resource_budget_valid(flash_budget, flash_reserved) and resource_budget_valid(sram_budget, sram_reserved) and resource_budget_valid(stack_budget, stack_reserved)
+make metrics_valid := metric_evidence_valid(cpu_sample) and metric_evidence_valid(memory_sample)
+make workload_isolated := not metrics_comparable(cpu_sample, other_workload)
+make provider_isolated := not metrics_comparable(cpu_sample, other_provider)
+
+assert(not resource_budget_valid(8192.5, 1024), "fractional budgets must be rejected")
+assert(not resource_budget_valid(8192, -1), "negative reservations must be rejected")
+assert(not metric_evidence_valid(fractional_samples), "fractional sample counts must be rejected")
+assert(not metric_evidence_valid(malformed_metric), "wrong metric field types must be rejected")
+assert(not metrics_comparable(cpu_sample, other_provider), "metrics from different providers must not be compared")
+
+when budgets_valid and metrics_valid and workload_isolated and provider_isolated {
+    emit "PYTYLIKI_REAPER_POLICY:PASS"
+} otherwise {
+    emit "PYTYLIKI_REAPER_POLICY:FAIL"
+}

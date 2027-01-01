@@ -1,0 +1,95 @@
+# Potreby deterministic motion and asset manifest audit.
+# The active combat runtime remains C++20/X11. This module does not add audio/DSP.
+
+craft contains(values, wanted) {
+    each value in values {
+        when value == wanted { yield true }
+    }
+    yield false
+}
+
+export craft validate_fighter_motion(fighter) {
+    when fighter["fighter_id"] == "" { yield ["error", "POT-MOTION-001 fighter_id required"] }
+    when fighter["slot"] < 1 or fighter["slot"] > 29 { yield ["error", "POT-MOTION-002 slot outside stable 1..29 roster"] }
+    when fighter["clip_count"] != 33 { yield ["error", "POT-MOTION-003 expected 33 declared motion clips"] }
+    when fighter["motion_kind"] != "runtime_skeletal" { yield ["error", "POT-MOTION-004 current runtime motion kind must be runtime_skeletal"] }
+
+    make required_attacks := ["punch_right_hand", "punch_left_hand", "kick_right_leg", "kick_left_leg"]
+    vary missing_attacks := []
+    each attack in required_attacks {
+        when not contains(fighter["attack_clips"], attack) {
+            change missing_attacks := push(missing_attacks, attack)
+        }
+    }
+    when size(missing_attacks) > 0 {
+        yield ["error", "POT-MOTION-005 missing independent anatomical attack clips", missing_attacks]
+    }
+    yield ["ok", fighter["fighter_id"]]
+}
+
+export craft audit_motion_roster(fighters, simulation_hz, pose_sample_hz) {
+    vary invalid := []
+    vary seen_ids := []
+    vary seen_slots := []
+    each fighter in fighters {
+        make result := validate_fighter_motion(fighter)
+        when result[0] != "ok" {
+            change invalid := push(invalid, [fighter["fighter_id"], result[1]])
+        }
+        when contains(seen_ids, fighter["fighter_id"]) {
+            change invalid := push(invalid, [fighter["fighter_id"], "duplicate_fighter_id"])
+        } otherwise {
+            change seen_ids := push(seen_ids, fighter["fighter_id"])
+        }
+        when contains(seen_slots, fighter["slot"]) {
+            change invalid := push(invalid, [fighter["fighter_id"], "duplicate_slot"])
+        } otherwise {
+            change seen_slots := push(seen_slots, fighter["slot"])
+        }
+    }
+
+    when size(fighters) != 29 {
+        change invalid := push(invalid, ["roster", "expected_29_named_fighters"])
+    }
+    when simulation_hz != 60 or pose_sample_hz != 12 {
+        change invalid := push(invalid, ["timing", "expected_60_hz_simulation_and_12_hz_pose_samples"])
+    }
+    yield {
+        "schema": "potreby.motion-audit.v1",
+        "fighter_count": size(fighters),
+        "invalid_records": invalid,
+        "declared_clip_tracks": size(fighters) * 33,
+        "status": (size(invalid) == 0),
+        "raster_art_claimed": false
+    }
+}
+
+export craft compare_asset_digests(declared_assets, observed_assets) {
+    vary changed := []
+    vary missing := []
+    each asset in declared_assets {
+        vary matched := false
+        each observed in observed_assets {
+            when observed[0] == asset[0] {
+                change matched := true
+                when observed[1] != asset[1] {
+                    change changed := push(changed, asset[0])
+                }
+            }
+        }
+        when not matched { change missing := push(missing, asset[0]) }
+    }
+    yield {
+        "schema": "potreby.asset-drift.v1",
+        "changed_asset_ids": changed,
+        "missing_asset_ids": missing,
+        "automatic_replacement": false
+    }
+}
+
+export craft evaluate_build_profile(profile) {
+    when profile["os"] == "linux" and profile["architecture"] == "x86_64" and profile["window_system"] == "X11" and profile["cpp_standard"] == "C++20" {
+        yield ["verified_profile", "matches the declared current product target"]
+    }
+    yield ["unsupported_or_unverified", "no cross-platform support is inferred from this profile"]
+}

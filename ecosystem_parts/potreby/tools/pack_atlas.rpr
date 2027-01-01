@@ -1,0 +1,149 @@
+# Converted from Python: tools/pack_atlas.py
+# Target language: Reaper (.rpr)
+
+# Pack approved transparent PNG animation frames into a deterministic 8K atlas.
+#
+# Expected layout:
+#   assets/frames/fighter-01/idle/0001.png
+#   assets/frames/fighter-01/idle/0002.png
+#   assets/frames/fighter-01/attack_hand_light/0001.png
+#
+# Pillow is required: python -m pip install Pillow
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-try
+# py-import: from PIL import Image
+# py-except ImportError
+# py-stmt: raise SystemExit('Missing Pillow. Install it with: python -m pip install Pillow') from exc
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ROSTER_PATH := ((ROOT / "content") / "roster.json")
+craft parse_args() {
+    make parser := argparse["ArgumentParser"]("Pack Potreby fighter frames into an 8K RGBA atlas.")
+    make _ := parser["add_argument"]("--input", Path, ((ROOT / "assets") / "frames"))
+    make _ := parser["add_argument"]("--output", Path, (((ROOT / "assets") / "sprites") / "potreby-atlas-8k.png"))
+    make _ := parser["add_argument"]("--manifest", Path, ((ROOT / "content") / "potreby.atlas.json"))
+    make _ := parser["add_argument"]("--size", int, 8192)
+    make _ := parser["add_argument"]("--cell-width", int, 128)
+    make _ := parser["add_argument"]("--cell-height", int, 192)
+    make _ := parser["add_argument"]("--padding", int, 4)
+    make _ := parser["add_argument"]("--fps", float, 10.0)
+    make _ := parser["add_argument"]("--require-all", "store_true", "Fail unless every required animation exists for all 15 fighters.")
+    yield parser["parse_args"]()
+}
+
+craft main() {
+    make args := parse_args()
+    if ((args["size"] <= 0) or (args["cell_width"] <= 0) or (args["cell_height"] <= 0) or (args["padding"] < 0)) {
+        emit "Atlas dimensions and cells must be positive; padding cannot be negative."
+        yield 2
+    }
+    make roster := json["loads"](ROSTER_PATH["read_text"]("utf-8"))
+    make character_ids := "[entry['id'] for entry in roster['characters']]"
+    make required_animations := roster["requiredAnimations"]
+    make cell_w := (args["cell_width"] + (args["padding"] * 2))
+    make cell_h := (args["cell_height"] + (args["padding"] * 2))
+    make columns := (args["size"] // cell_w)
+    make rows := (args["size"] // cell_h)
+    make capacity := (columns * rows)
+    if ((columns == 0) or (rows == 0)) {
+        emit "Cell plus padding does not fit inside the atlas."
+        yield 2
+    }
+    make records := []
+    make missing := []
+    each character_id in character_ids {
+        each animation_id in required_animations {
+            make folder := ((args["input"] / character_id) / animation_id)
+            make frames := pick(folder["exists"](), sorted(folder["glob"]("*.png")), [])
+            if (not frames) {
+                make _ := missing["append"](text(character_id) ++ "/" ++ text(animation_id))
+            }
+            each frame_path in frames {
+                make _ := records["append"]({"character": character_id, "animation": animation_id, "path": frame_path})
+            }
+        }
+    }
+    if (args["require_all"] and missing) {
+        emit "Missing " ++ text(len(missing)) ++ " animation folders (first 20):"
+        each item in missing[slice_range(0, 20)] {
+            emit "  - " ++ text(item)
+        }
+        yield 2
+    }
+    if (not records) {
+        emit "No PNG frames found under " ++ text(args["input"]) ++ "."
+        yield 2
+    }
+    if (len(records) > capacity) {
+        emit "Atlas capacity exceeded: " ++ text(len(records)) ++ " frames requested, " ++ text(capacity) ++ " cells available."
+        emit "Increase --size or reduce cell dimensions/padding."
+        yield 2
+    }
+    make atlas := Image["new"]("RGBA", [args["size"], args["size"]], [0, 0, 0, 0])
+    make frame_map := {}
+    make animation_map := {}
+    make one_shots := ["jump_start", "jump_land", "attack_hand_light", "attack_hand_medium", "attack_hand_heavy", "attack_leg_light", "attack_leg_medium", "attack_leg_heavy", "defense_high", "defense_low", "parry", "combo_01", "combo_02", "combo_03", "ultimate", "fall", "knockdown", "lose", "getup", "hit_light", "hit_heavy", "hit_launch", "hit_combo", "combo_react", "taunt_01", "taunt_02", "mock", "greet"]
+    each _item in enumerate(records) {
+        make source := Image["open"](record["path"])["convert"]("RGBA")
+        if ((source["width"] > args["cell_width"]) or (source["height"] > args["cell_height"])) {
+            emit "Frame too large (" ++ text(source["width"]) ++ "x" ++ text(source["height"]) ++ "): " ++ text(record["path"])
+            yield 2
+        }
+        make col := (index % columns)
+        make row := (index // columns)
+        make cell_x := (col * cell_w)
+        make cell_y := (row * cell_h)
+        make x := ((cell_x + args["padding"]) + ((args["cell_width"] - source["width"]) // 2))
+        make y := (((cell_y + args["padding"]) + args["cell_height"]) - source["height"])
+        if (source["getbbox"]() == nothing) {
+            emit "Fully transparent frame: " ++ text(record["path"])
+            yield 2
+        }
+        make _ := atlas["alpha_composite"](source, [x, y])
+        make character_id := record["character"]
+        make animation_id := record["animation"]
+        make frame_stem := record["path"]["stem"]
+        make frame_id := text(character_id) ++ "/" ++ text(animation_id) ++ "/" ++ text(frame_stem)
+        if (frame_id in frame_map) {
+            emit "Duplicate frame id: " ++ text(frame_id)
+            yield 2
+        }
+        # py-assign: frame_map[frame_id] = {'x': x, 'y': y, 'w': source.width, 'h': source.height, 'pivotX': 0.5, 'pivotY': 1.0}
+        vary _tmp_assign := {"x": x, "y": y, "w": source["width"], "h": source["height"], "pivotX": 0.5, "pivotY": 1.0}
+        make _ := animation_map["setdefault"]([character_id, animation_id], [])["append"](frame_id)
+    }
+    make characters := []
+    each character_id in character_ids {
+        make animations := {}
+        each animation_id in required_animations {
+            make frame_ids := animation_map["get"]([character_id, animation_id], [])
+            if frame_ids {
+                # py-assign: animations[animation_id] = {'frames': frame_ids, 'fps': args.fps, 'loop': animation_id not in one_shots}
+                vary _tmp_assign := {"frames": frame_ids, "fps": args["fps"], "loop": (not (animation_id in one_shots))}
+            }
+        }
+        make _ := characters["append"]({"id": character_id, "animations": animations})
+    }
+    make image_parent := args["output"]["parent"]
+    make _ := image_parent["mkdir"](true, true)
+    make _ := args["manifest"]["parent"]["mkdir"](true, true)
+    make _ := atlas["save"](args["output"], "PNG", true)
+    make image_ref := Path(os["path"]["relpath"](args["output"]["resolve"](), args["manifest"]["parent"]["resolve"]()))
+    make manifest := {"schemaVersion": 1, "image": image_ref["as_posix"](), "width": args["size"], "height": args["size"], "frameContract": {"transparentBackground": true, "pivot": "center-bottom", "cellWidth": args["cell_width"], "cellHeight": args["cell_height"], "paddingPx": args["padding"], "extrudePx": 0, "packedFrames": len(records)}, "frames": frame_map, "characters": characters}
+    make _ := args["manifest"]["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    emit "Packed " ++ text(len(records)) ++ " frames into " ++ text(args["size"]) ++ "x" ++ text(args["size"]) ++ " RGBA atlas."
+    emit "Grid capacity: " ++ text(columns) ++ "x" ++ text(rows) ++ " (" ++ text(capacity) ++ " frames)."
+    emit "Missing animation folders: " ++ text(len(missing)) ++ "."
+    emit "Atlas: " ++ text(args["output"])
+    emit "Manifest: " ++ text(args["manifest"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

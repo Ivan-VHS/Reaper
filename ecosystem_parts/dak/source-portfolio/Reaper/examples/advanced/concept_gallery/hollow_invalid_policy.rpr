@@ -1,0 +1,10 @@
+# Purpose: Hollow Concept concept gallery — hollow invalid policy.
+# Run: python -m reaper examples/advanced/concept_gallery/hollow_invalid_policy.rpr
+# Expected marker: REAPER_CONCEPT_HOLLOW_INVALID_POLICY:PASS
+
+import "../../../stdlib/hollow_concept.rpr" as hollow
+make invalid_residue := hollow["hollow_make"](0, "smoke", "zero")
+make invalid_policy := hollow["hollow_make"](0, "dust", "teleport")
+assert(invalid_residue[0] == "err", "unknown residue label must be rejected")
+assert(invalid_policy[0] == "err", "unknown terminal policy must be rejected")
+emit "REAPER_CONCEPT_HOLLOW_INVALID_POLICY:PASS"

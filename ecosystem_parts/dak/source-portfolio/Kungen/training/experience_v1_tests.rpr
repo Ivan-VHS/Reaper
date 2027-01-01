@@ -1,0 +1,13 @@
+import "experience_v1.rpr" as ux
+assert(size(ux["command_catalog"]()) == 8, "KUNGEN notebook palette")
+assert(ux["command_decision"]("technique.search", "kungen.notes.read", "personal_training_notebook", false) == "dispatch-personal-training-notebook", "technique search")
+assert(ux["command_decision"]("note.export.local", "kungen.notes.export.local", "personal_training_notebook", false) == "deny-confirmation", "export confirmation")
+assert(ux["practice_plan_valid"](["kihon", 30, 3, true, true, true]), "plan includes warmup and cooldown")
+assert(not ux["practice_plan_valid"](["kihon", 30, 3, false, true, true]), "warmup required")
+assert(ux["session_reflection_valid"](["2026-12-18", "stance", "balance improved", 30]), "session reflection")
+assert(ux["practice_scope_decision"]("solo-basic-footwork", false, false) == "allow-low-risk-personal-practice", "solo basics")
+assert(ux["practice_scope_decision"]("partner-contact", false, false) == "require-qualified-instructor", "contact needs instructor")
+assert(ux["practice_scope_decision"]("solo-basic-footwork", false, true) == "stop-practice-and-seek-qualified-guidance", "pain stops session")
+assert(ux["progress_label"](2, 3, 4) == "recorded-progress-not-grade", "progress is not certification")
+assert(ux["agent_capability_decision"]("grade", "kungen.grade.issue", "dojo", true) == "deny-owner-only", "agent cannot grade")
+emit "KUNGEN_TRAINING_EXPERIENCE_V1:PASS"

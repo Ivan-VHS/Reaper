@@ -1,0 +1,25 @@
+# Kaskad K3 workbench shell regressions.
+import "research_workspace_shell.rpr" as shell
+
+assert(shell["section_valid"]("operands") and shell["section_valid"]("operations"), "operand and operation panels")
+assert(shell["section_valid"]("representation") and shell["section_valid"]("groups"), "K3 representation panels")
+assert(shell["section_valid"]("valuation") and shell["section_valid"]("depth"), "finite representation metrics")
+assert(shell["section_valid"]("round-trip") and shell["section_valid"]("evidence"), "round-trip and evidence panels")
+assert(not shell["section_valid"]("system-settings"), "Kaskad is not an OS control panel")
+assert(shell["command_decision"]("operations", "add", true, false) == "allow-pure-finite-computation", "exact addition is a local pure calculation")
+assert(shell["command_decision"]("operations", "subtract", true, false) == "allow-pure-finite-computation", "exact subtraction is a local pure calculation")
+assert(shell["command_decision"]("operations", "multiply", true, false) == "allow-pure-finite-computation", "exact multiplication is a local pure calculation")
+assert(shell["command_decision"]("operations", "compare", true, false) == "allow-pure-finite-computation", "exact comparison is a local pure calculation")
+assert(shell["command_decision"]("operations", "preview-operation", true, false) == "allow-preview-only", "operation preview is inert")
+assert(shell["command_decision"]("representation", "parse-k3", true, false) == "allow-pure-finite-computation", "K3 parser route")
+assert(shell["command_decision"]("round-trip", "verify-round-trip", true, false) == "allow-pure-finite-computation", "round-trip validation")
+assert(shell["command_decision"]("evidence", "export-report", true, false) == "deny-confirmation-required", "report export requires confirmation")
+assert(shell["command_decision"]("evidence", "export-report", true, true) == "allow-confirmed-report-export", "confirmed report export")
+assert(shell["evidence_kind_valid"]("formal-proof"), "formal proof evidence recognized")
+assert(shell["evidence_kind_valid"]("computation-observation"), "computation observation recognized")
+assert(shell["finite_computation_is_formal_proof"]() == false, "finite computation is not a proof")
+assert(shell["theorem_promotion_allowed"]("formal-proof") == false, "workbench cannot promote theorem status")
+assert(shell["scientific_source_mutation_allowed"]() == false, "research source remains read-only")
+assert(shell["exact_integer_claim_required"]() == true, "numeric results must be exact")
+
+emit "KASKAD_K3_WORKBENCH_SHELL:PASS"

@@ -1,0 +1,56 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-v3-system-apps.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+
+# mjs: import {
+  # mjs: MORA_V3_APP_DEFINITIONS,
+  # mjs: moraV3PanelMarkup
+# mjs: } from "../ecosystem/mora/mora-v3-system-apps.js";
+
+# mjs: test("Mora v3 first-party system apps are registered", () => {
+  make expected := [
+    # mjs: "dak-store",
+    # mjs: "reaper-terminal",
+    # mjs: "workspaces",
+    # mjs: "expedition",
+    # mjs: "system-monitor",
+    # mjs: "vhs-planet",
+    # mjs: "dak-cloud",
+    # mjs: "dak-settings"
+  # mjs: ];
+  # mjs: for (const id of expected) {
+    # mjs: assert.ok(Object.hasOwn(MORA_V3_APP_DEFINITIONS, id), "missing app definition: " + id);
+  }
+# mjs: });
+
+# mjs: test("Mora v3 app panels expose their intended controls", () => {
+  # mjs: assert.match(moraV3PanelMarkup("dak-store"), /data-store-search/);
+  # mjs: assert.match(moraV3PanelMarkup("reaper-terminal"), /data-terminal-form/);
+  # mjs: assert.match(moraV3PanelMarkup("workspaces"), /data-workspace-select/);
+  # mjs: assert.match(moraV3PanelMarkup("expedition"), /webkitdirectory/);
+  # mjs: assert.match(moraV3PanelMarkup("system-monitor"), /data-monitor-threads/);
+  # mjs: assert.match(moraV3PanelMarkup("kavun"), /data-gallery-files/);
+  # mjs: assert.match(moraV3PanelMarkup("vhs-planet"), /data-vhs-audio/);
+  # mjs: assert.match(moraV3PanelMarkup("dak-cloud"), /data-cloud-export/);
+  # mjs: assert.match(moraV3PanelMarkup("dak-settings"), /data-settings-scale/);
+# mjs: });
+
+# mjs: test("the browser terminal advertises only bounded built-in commands", () => {
+  make panel := moraV3PanelMarkup("reaper-terminal")
+  # mjs: for (const command of ["help", "version", "apps", "status", "date", "clear"]) {
+    # mjs: assert.ok(panel.includes(command), "missing terminal command " + command);
+  }
+  # mjs: assert.match(panel, /произвольное выполнение команд отключено/i);
+# mjs: });
+
+# mjs: test("cloud backup UI is explicit about local-only storage", () => {
+  make panel := moraV3PanelMarkup("dak-cloud")
+  # mjs: assert.match(panel, /локальный профиль/i);
+  # mjs: assert.match(panel, /удалённая синхронизация пока не подключены/i);
+# mjs: });
+
+# mjs: test("unrecognized app ids do not produce an accidental v3 panel", () => {
+  # mjs: assert.equal(moraV3PanelMarkup("not-a-real-app"), "");
+# mjs: });

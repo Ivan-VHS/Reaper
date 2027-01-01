@@ -1,0 +1,11 @@
+# Reaper contract checks for Duck's 563 individually callable system programs.
+import "system/programs/reaper/system_programs_563.rpr" as system_programs
+
+emit system_programs["system_program_count"]()
+emit system_programs["system_program_catalog_valid"]()
+emit system_programs["system_program_domain_count"]("boot")
+emit system_programs["system_program_find"]("DKSYS-0001")
+emit system_programs["system_program_find"]("DKSYS-0563")
+emit system_programs["duck_sys_0001_boot_handoff_inspect"](["system.boot.read"], 1, 1, 0)
+emit system_programs["duck_sys_0563_compat_windows_api_surface_check"](["system.compatibility.read"], 2, 2, 0)
+emit system_programs["system_program_request_admit"]("DKSYS-0001", [], 3, 3, 0)

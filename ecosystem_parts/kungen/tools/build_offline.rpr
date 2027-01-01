@@ -1,0 +1,134 @@
+# Converted from Python: tools/build_offline.py
+# Target language: Reaper (.rpr)
+
+# Build a self-contained offline Kungen handbook and zip archive.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import zipfile
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DIST := (ROOT / "dist")
+make OFFLINE_SITE := (DIST / "offline")
+make ARCHIVE := (DIST / "kungen-offline.zip")
+make STAGING_SITE := (DIST / ".offline-staging")
+make STAGING_ARCHIVE := (DIST / ".kungen-offline.zip.tmp")
+make BACKUP_SITE := (DIST / ".offline-previous")
+make BACKUP_ARCHIVE := (DIST / ".kungen-offline.zip.previous")
+make PUBLISH_IN_PROGRESS := (DIST / ".offline-publish-in-progress")
+make PUBLISH_COMPLETE := (DIST / ".offline-publish-complete")
+craft remove_path(path) {
+    # Remove a file, directory, or symlink without following symlinks.
+    if (path["is_symlink"]() or path["is_file"]()) {
+        make _ := path["unlink"](true)
+    } else {
+        if path["is_dir"]() {
+            make _ := shutil["rmtree"](path)
+        }
+    }
+}
+
+craft restore_previous_output(destination, backup, existed_before) {
+    # Restore one output while preserving it if its backup move never began.
+    make has_backup := (backup["exists"]() or backup["is_symlink"]())
+    if has_backup {
+        make _ := remove_path(destination)
+        make _ := os["replace"](backup, destination)
+    } else {
+        if (not existed_before) {
+            make _ := remove_path(destination)
+        }
+    }
+}
+
+craft recover_interrupted_publication() {
+    # Restore the last complete site/archive pair after an interrupted publish.
+    if PUBLISH_COMPLETE["exists"]() {
+        make _ := remove_path(BACKUP_SITE)
+        make _ := remove_path(BACKUP_ARCHIVE)
+    } else {
+        if PUBLISH_IN_PROGRESS["exists"]() {
+            # py-try
+            vary state := json["loads"](PUBLISH_IN_PROGRESS["read_text"]("utf-8"))
+            # py-except (OSError, UnicodeError, json.JSONDecodeError)
+            change state := {"site_existed": (BACKUP_SITE["exists"]() or OFFLINE_SITE["exists"]()), "archive_existed": (BACKUP_ARCHIVE["exists"]() or ARCHIVE["exists"]())}
+            make site_existed := (state["get"]("site_existed") == true)
+            make archive_existed := (state["get"]("archive_existed") == true)
+            make _ := restore_previous_output(OFFLINE_SITE, BACKUP_SITE, site_existed)
+            make _ := restore_previous_output(ARCHIVE, BACKUP_ARCHIVE, archive_existed)
+        }
+    }
+    make _ := remove_path(PUBLISH_IN_PROGRESS)
+    make _ := remove_path(PUBLISH_IN_PROGRESS["with_suffix"](".tmp"))
+    make _ := remove_path(PUBLISH_COMPLETE)
+    make _ := remove_path(PUBLISH_COMPLETE["with_suffix"](".tmp"))
+}
+
+craft main() {
+    if (not (ROOT / "mkdocs.yml")["is_file"]()) {
+        emit "mkdocs.yml was not found."
+        yield 2
+    }
+    make _ := DIST["mkdir"](true, true)
+    make _ := recover_interrupted_publication()
+    make _ := remove_path(STAGING_SITE)
+    make _ := remove_path(STAGING_ARCHIVE)
+    make env := os["environ"]["copy"]()
+    # py-assign: env['OFFLINE'] = 'true'
+    vary _tmp_assign := "true"
+    make command := [sys["executable"], "-m", "mkdocs", "build", "--strict", "--clean", "--site-dir", str(STAGING_SITE)]
+    # py-try
+    emit "Building offline handbook into a staging directory..."
+    make _ := subprocess["run"](command, ROOT, env, true)
+    if (not (STAGING_SITE / "index.html")["is_file"]()) {
+        emit "Build completed without index.html."
+        yield 3
+    }
+    # py-with: zipfile.ZipFile(STAGING_ARCHIVE, 'w', compression=zipfile.ZIP_DEFLATED)
+    each path in sorted(STAGING_SITE["rglob"]("*")) {
+        if path["is_file"]() {
+            make _ := archive["write"](path, path["relative_to"](STAGING_SITE))
+        }
+    }
+    make had_site := (OFFLINE_SITE["exists"]() or OFFLINE_SITE["is_symlink"]())
+    make had_archive := (ARCHIVE["exists"]() or ARCHIVE["is_symlink"]())
+    vary marker_tmp := PUBLISH_IN_PROGRESS["with_suffix"](".tmp")
+    make _ := marker_tmp["write_text"](json["dumps"]({"site_existed": had_site, "archive_existed": had_archive}), "utf-8")
+    make _ := os["replace"](marker_tmp, PUBLISH_IN_PROGRESS)
+    if had_site {
+        make _ := os["replace"](OFFLINE_SITE, BACKUP_SITE)
+    }
+    if had_archive {
+        make _ := os["replace"](ARCHIVE, BACKUP_ARCHIVE)
+    }
+    # py-try
+    make _ := os["replace"](STAGING_SITE, OFFLINE_SITE)
+    make _ := os["replace"](STAGING_ARCHIVE, ARCHIVE)
+    change marker_tmp := PUBLISH_COMPLETE["with_suffix"](".tmp")
+    make _ := marker_tmp["write_text"]("complete\\n", "utf-8")
+    make _ := os["replace"](marker_tmp, PUBLISH_COMPLETE)
+    # py-except Exception
+    make _ := restore_previous_output(OFFLINE_SITE, BACKUP_SITE, had_site)
+    make _ := restore_previous_output(ARCHIVE, BACKUP_ARCHIVE, had_archive)
+    make _ := remove_path(PUBLISH_IN_PROGRESS)
+    make _ := remove_path(PUBLISH_COMPLETE)
+    # py-stmt: raise
+    emit "Offline folder: " ++ text(OFFLINE_SITE)
+    emit "Offline archive: " ++ text(ARCHIVE)
+    emit "Extract the archive and open index.html."
+    yield 0
+    # py-finally
+    make _ := remove_path(STAGING_SITE)
+    make _ := remove_path(STAGING_ARCHIVE)
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except subprocess.CalledProcessError
+    emit "MkDocs build failed with exit code " ++ text(error["returncode"]) ++ "."
+    # py-stmt: raise SystemExit(error.returncode)
+}

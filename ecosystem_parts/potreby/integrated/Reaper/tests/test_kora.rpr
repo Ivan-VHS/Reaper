@@ -1,0 +1,135 @@
+# Converted from Python: integrated/Reaper/tests/test_kora.py
+# Target language: Reaper (.rpr)
+
+# py-import: import asyncio, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.kora import runtime as k, KoraPluginManager
+# class KoraTests(unittest.TestCase)
+craft KoraTests__test_manifest_has_66_functions(self) {
+    make h := KoraPluginManager()
+    make _ := self["assertEqual"](sum("(p['function_count'] for p in h.list_plugins())"), 66)
+    make _ := self["assertEqual"](len(h["list_plugins"]()), 7)
+    make _ := self["assertEqual"](h["call"]("num.clamp", 12, 0, 10), 10)
+    make _ := h["set_enabled"]("zdoro", false)
+    make _ := self["assertRaises"](RuntimeError, "lambda: h.call('num.clamp', 12, 0, 10)")
+}
+
+craft KoraTests__test_num(self) {
+    make _ := self["assertEqual"](k["num"]["clamp"](12, 0, 10), 10)
+    make _ := self["assertEqual"](k["num"]["clamp"](12, 0, 10), 10)
+    make _ := self["assertEqual"](k["num"]["lerp"](0, 10, 0.5), 5)
+    make _ := self["assertEqual"](k["num"]["map_range"](5, 0, 10, 0, 100), 50)
+    make _ := self["assertEqual"](k["num"]["round_to"](1.234, 2), 1.23)
+    make _ := self["assertEqual"](k["num"]["sign"]((-4)), (-1))
+    make _ := self["assertTrue"](k["num"]["approx_eq"](0.3, 0.3001, 0.001))
+    make _ := self["assertEqual"](k["num"]["gcd"](12, 18), 6)
+    make _ := self["assertEqual"](k["num"]["lcm"](4, 6), 12)
+    make _ := self["assertTrue"](k["num"]["is_prime"](97))
+    make _ := self["assertFalse"](k["num"]["is_prime"](1))
+    make _ := self["assertIn"](k["num"]["rand_int"](1, 2), [1, 2])
+    make _ := self["assertIsInstance"](k["num"]["rand_normal"](0, 1), float)
+}
+
+craft KoraTests__test_str(self) {
+    make _ := self["assertEqual"](k["str"]["slugify"]("Hello World"), "hello-world")
+    make _ := self["assertEqual"](k["str"]["slugify"]("Hello World"), "hello-world")
+    make _ := self["assertEqual"](k["str"]["pad_both"]("x", 5, "-"), "--x--")
+    make _ := self["assertEqual"](k["str"]["truncate"]("abcdef", 4), "a...")
+    make _ := self["assertEqual"](k["str"]["between"]("[x]", "[", "]"), "x")
+    make _ := self["assertEqual"](k["str"]["count_sub"]("aaaa", "aa"), 2)
+    make _ := self["assertEqual"](k["str"]["words"]("one, two"), ["one", "two"])
+    make _ := self["assertEqual"](k["str"]["to_camel"]("hello_world"), "helloWorld")
+    make _ := self["assertEqual"](k["str"]["to_snake"]("HTTPServer"), "http_server")
+    make _ := self["assertEqual"](k["str"]["levenshtein"]("kitten", "sitting"), 3)
+    make _ := self["assertEqual"](k["str"]["template"]("Hi {{x}}", {"x": "Kora"}), "Hi Kora")
+    make _ := self["assertEqual"](k["str"]["wrap"]("one two three", 7), "one two\nthree")
+}
+
+craft KoraTests__test_arr(self) {
+    make _ := self["assertEqual"](k["arr"]["chunk"]([1, 2, 3], 2), [[1, 2], [3]])
+    make _ := self["assertEqual"](k["arr"]["chunk"]([1, 2], 1), [[1], [2]])
+    make _ := self["assertEqual"](k["arr"]["window"]([1, 2, 3], 2), [[1, 2], [2, 3]])
+    make _ := self["assertEqual"](k["arr"]["compact"]([0, nothing, "", 1]), [0, 1])
+    make _ := self["assertEqual"](k["arr"]["dedup_by"]([1, 2, 3], "lambda x: x % 2"), [1, 2])
+    make _ := self["assertEqual"](k["arr"]["group_by"]([1, 2, 3], "lambda x: x % 2"), {text(1): [1, 3], text(0): [2]})
+    make _ := self["assertEqual"](k["arr"]["partition"]([1, 2, 3], "lambda x: x > 1"), [[2, 3], [1]])
+    make _ := self["assertEqual"](k["arr"]["zip_with"]([1, 2], [3, 4], "lambda a, b: a + b"), [4, 6])
+    make _ := self["assertEqual"](k["arr"]["flatten_depth"]([1, [2, [3]]], 1), [1, 2, [3]])
+    make _ := self["assertEqual"](len(k["arr"]["sample"]([1, 2, 3], 2)), 2)
+    make _ := self["assertEqual"](k["arr"]["rotate"]([1, 2, 3], 1), [3, 1, 2])
+    make _ := self["assertEqual"](k["arr"]["binary_search"]([1, 3, 5], 3), 1)
+}
+
+craft KoraTests__test_map_set_heap(self) {
+    make _ := self["assertEqual"](k["map"]["get_path"]({"a": {"b": 2}}, "a.b"), 2)
+    make _ := self["assertEqual"](k["map"]["set_path"]({"a": {"b": 2}}, "a.c", 3), {"a": {"b": 2, "c": 3}})
+    make _ := self["assertEqual"](k["map"]["pick"]({"a": 1, "b": 2}, ["b"]), {"b": 2})
+    make _ := self["assertEqual"](k["map"]["omit"]({"a": 1, "b": 2}, ["a"]), {"b": 2})
+    make _ := self["assertEqual"](k["map"]["deep_merge"]({"a": {"b": 1}}, {"a": {"c": 2}}), {"a": {"b": 1, "c": 2}})
+    make _ := self["assertEqual"](k["map"]["invert"]({"a": 1}), {text(1): "a"})
+    make _ := self["assertEqual"](k["map"]["filter_entries"]({"a": 1, "b": 2}, "lambda a, b: b > 1"), {"b": 2})
+    make _ := self["assertEqual"](k["set"]["union"]([1], [2]), [1, 2])
+    make _ := self["assertEqual"](k["set"]["intersect"]([1, 2], [2]), [2])
+    make _ := self["assertEqual"](k["set"]["diff"]([1, 2], [2]), [1])
+    make h := [1, 3, 5]
+    make _ := self["assertEqual"](k["heap"]["push_pop"](h, 2), 1)
+    make _ := self["assertEqual"](h, [2, 3, 5])
+}
+
+craft KoraTests__test_fn_err(self) {
+    make _ := self["assertEqual"](k["fn"]["pipe"](2, ["lambda x: x + 1", "lambda x: x * 2"]), 6)
+    make _ := self["assertEqual"](k["fn"]["compose"](["lambda x: x + 1", "lambda x: x * 2"])(2), 5)
+    make _ := self["assertEqual"](k["fn"]["memoize"]("lambda x: x * x", 1000)(3), 9)
+    make _ := self["assertEqual"](k["fn"]["once"]("lambda: 7")(), 7)
+    make _ := self["assertTrue"](callable(k["fn"]["debounce"]("lambda: None", 1)))
+    make _ := self["assertEqual"](k["fn"]["throttle"]("lambda x: x", 1000)(4), 4)
+    make _ := self["assertEqual"](k["err"]["try_run"]("lambda: 2")["value"], 2)
+    make _ := self["assertEqual"](k["err"]["retry"]("lambda: 9", 2, 0), 9)
+    make _ := self["assertTrue"](k["err"]["ensure"](true, "x"))
+    make _ := self["assertIsInstance"](k["err"]["try_run"]("lambda: 1 / 0"), k["Err"])
+}
+
+craft KoraTests__test_io_json_time(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make p := (Path(td) / "a.txt")
+    make _ := k["io"]["write_atomic"](p, "hello")
+    make _ := self["assertEqual"](k["io"]["read_text"](p), "hello")
+    make w := k["io"]["watch_dir"](td, "lambda e: None")
+    make _ := w["close"]()
+    make _ := self["assertEqual"](k["json"]["parse_safe"]("{\"a\":1}")["value"], {"a": 1})
+    make _ := self["assertEqual"](k["json"]["parse_safe"]("{\"b\":2}")["value"], {"b": 2})
+    make _ := self["assertIsInstance"](k["json"]["parse_safe"]("{"), k["Err"])
+    make _ := self["assertIn"]("\"a\": 1", k["json"]["stringify_pretty"]({"a": 1}))
+    make _ := self["assertIsInstance"](k["time"]["now_ms"](), int)
+    make _ := self["assertIn"]("2024", k["time"]["format_iso"](1704067200000))
+    make _ := self["assertEqual"](k["sys"]["env_get"]("KORA_MISSING", "fallback"), "fallback")
+    make _ := self["assertIsInstance"](k["sys"]["args"](), list)
+    make _ := self["assertEqual"](k["meta"]["type_of"](nothing), "null")
+}
+
+craft KoraTests__test_async(self) {
+    # async function
+    craft run() {
+        # async function
+        craft ok() {
+            yield 5
+        }
+
+        # async function
+        craft bad() {
+            # py-stmt: raise ValueError('bad')
+        }
+
+        make v := k["async_"]["all_settled"]([ok(), bad()])
+        make _ := self["assertEqual"](v[0]["status"], "fulfilled")
+        make _ := self["assertEqual"](v[1]["status"], "rejected")
+        make _ := self["assertEqual"](k["async_"]["race_timeout"](ok(), 100), 5)
+        make _ := k["time"]["sleep"](0)
+    }
+
+    make _ := asyncio["run"](run())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,202 @@
+# Converted from Python: tools/rcc/rcc_contract_codegen.py
+# Target language: Reaper (.rpr)
+
+# Generate a descriptor-only C11 RCC module from a verified capability manifest.
+#
+# This deterministic generator never invents device behavior. It emits a module
+# that reports the exact operation list supplied by a trusted inventory source
+# and refuses all request types other than health and capability inspection.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import pathlib
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# class CodegenError(RuntimeError)
+# pass
+make MODULE_SCHEMA := "duck.rcc.capability-module.v1"
+make MODULE_ID := re["compile"]("^[a-z0-9][a-z0-9._-]{2,95}$")
+make IDENTIFIER := re["compile"]("^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$")
+make OPERATION := re["compile"]("^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$")
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise CodegenError('duplicate-json-key')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft load_manifest(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise CodegenError('manifest-must-be-regular-file')
+    }
+    if (path["stat"]()["st_size"] > 65536) {
+        # py-stmt: raise CodegenError('manifest-size-limit')
+    }
+    # py-try
+    # py-with: path.open('r', encoding='utf-8')
+    make data := json["load"](stream, _unique_object)
+    # py-except (json.JSONDecodeError, UnicodeError)
+    # py-stmt: raise CodegenError('manifest-json-invalid') from exc
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise CodegenError('manifest-must-be-object')
+    }
+    yield data
+}
+
+craft validate_manifest(data) {
+    make expected := ["schema", "module_id", "feature_id", "device_id", "device_generation", "abi_version", "target_layer", "operations"]
+    if (set(data) != expected) {
+        # py-stmt: raise CodegenError('manifest-fields-invalid')
+    }
+    if (data["get"]("schema") != MODULE_SCHEMA) {
+        # py-stmt: raise CodegenError('manifest-schema-unsupported')
+    }
+    make module_id := data["get"]("module_id")
+    make feature_id := data["get"]("feature_id")
+    make device_id := data["get"]("device_id")
+    make abi_version := data["get"]("abi_version")
+    make generation := data["get"]("device_generation")
+    make operations := data["get"]("operations")
+    if ((not isinstance(module_id, str)) or (not MODULE_ID["fullmatch"](module_id))) {
+        # py-stmt: raise CodegenError('module-id-invalid')
+    }
+    if ((not isinstance(feature_id, str)) or (not IDENTIFIER["fullmatch"](feature_id))) {
+        # py-stmt: raise CodegenError('feature-id-invalid')
+    }
+    if ((not isinstance(device_id, str)) or (not IDENTIFIER["fullmatch"](device_id))) {
+        # py-stmt: raise CodegenError('device-id-invalid')
+    }
+    if ((not isinstance(abi_version, str)) or (abi_version != "DABI64/v1")) {
+        # py-stmt: raise CodegenError('abi-version-unsupported')
+    }
+    if (data["get"]("target_layer") != "userland") {
+        # py-stmt: raise CodegenError('privileged-target-layer-denied')
+    }
+    if (isinstance(generation, bool) or (not isinstance(generation, int)) or (generation <= 0)) {
+        # py-stmt: raise CodegenError('device-generation-invalid')
+    }
+    if ((not isinstance(operations, list)) or (not ((1 <= len(operations)) and (len(operations) <= 32)))) {
+        # py-stmt: raise CodegenError('operation-list-invalid')
+    }
+    make seen := set()
+    make normalized := []
+    each operation in operations {
+        if ((not isinstance(operation, str)) or (not OPERATION["fullmatch"](operation))) {
+            # py-stmt: raise CodegenError('operation-id-invalid')
+        }
+        if ((operation == "*") or (operation in seen)) {
+            # py-stmt: raise CodegenError('duplicate-or-wildcard-operation')
+        }
+        if operation["startswith"](["kernel.", "driver.", "firmware.", "abi.", "boot.", "memory.", "scheduler.", "process.", "security.", "capability."]) {
+            # py-stmt: raise CodegenError('privileged-operation-denied')
+        }
+        make _ := seen["add"](operation)
+        make _ := normalized["append"](operation)
+    }
+    if ((not ("audio.endpoint.inspect" in seen)) and feature_id["startswith"]("settings.audio.")) {
+        # py-stmt: raise CodegenError('audio-inventory-evidence-required')
+    }
+    yield {"schema": MODULE_SCHEMA, "module_id": module_id, "feature_id": feature_id, "device_id": device_id, "device_generation": generation, "abi_version": abi_version, "target_layer": "userland", "operations": normalized}
+}
+
+craft _c_bytes(value) {
+    yield json["dumps"](value, true)
+}
+
+craft generate_source(manifest) {
+    make data := validate_manifest(manifest)
+    make module_id := str(data["module_id"])
+    make feature_id := str(data["feature_id"])
+    make device_id := str(data["device_id"])
+    make generation := int(data["device_generation"])
+    make operations := "[str(value) for value in data['operations']]"
+    make health := json["dumps"]({"status": "ok", "module_id": module_id, "feature_id": feature_id, "device_generation": generation}, [",", ":"], true)
+    make capability_reply := json["dumps"]({"status": "ok", "module_id": module_id, "feature_id": feature_id, "device_id": device_id, "device_generation": generation, "operations": operations, "mode": "descriptor-only"}, [",", ":"], true)
+    make blocked := json["dumps"]({"status": "blocked", "reason": "descriptor-only-module-has-no-device-side-effects"}, [",", ":"], true)
+    yield "/* Generated by Duck RCC capability descriptor codegen v1.\n * Deterministic output. No device operation is implemented by this descriptor.\n * Do not edit generated artifacts; change the verified manifest instead.\n */\n#include \"duck/rcc_module_api.h\"\n\n#include <stddef.h>\n#include <stdint.h>\n#include <string.h>\n\nstatic const char rcc_health_reply[] = " ++ text(_c_bytes(health)) ++ ";\nstatic const char rcc_capabilities_reply[] = " ++ text(_c_bytes(capability_reply)) ++ ";\nstatic const char rcc_blocked_reply[] = " ++ text(_c_bytes(blocked)) ++ ";\nstatic const char rcc_expected_feature[] = " ++ text(_c_bytes(feature_id)) ++ ";\n\nstatic int rcc_copy_reply(\n    const char *reply,\n    size_t reply_bytes,\n    uint8_t *response,\n    size_t response_capacity,\n    size_t *response_bytes\n)\n{\n    if (response == NULL || response_bytes == NULL || reply_bytes > response_capacity) {\n        return 1;\n    }\n    memcpy(response, reply, reply_bytes);\n    *response_bytes = reply_bytes;\n    return 0;\n}\n\nDUCK_RCC_MODULE_EXPORT int duck_rcc_module_v1_entry(\n    const duck_rcc_module_context_v1 *context,\n    const uint8_t *request,\n    size_t request_bytes,\n    uint8_t *response,\n    size_t response_capacity,\n    size_t *response_bytes\n)\n{\n    static const char health_request[] = \"{\\\"type\\\":\\\"health\\\"}\";\n    static const char capabilities_request[] = \"{\\\"type\\\":\\\"capabilities\\\"}\";\n    if (response_bytes != NULL) *response_bytes = 0u;\n    if (context == NULL || request == NULL || response == NULL || response_bytes == NULL ||\n        context->struct_size < (uint32_t)sizeof(*context) ||\n        context->api_version != DUCK_RCC_MODULE_API_VERSION ||\n        context->generation != " ++ text(generation) ++ "u ||\n        context->feature_id == NULL ||\n        strcmp(context->feature_id, rcc_expected_feature) != 0) {\n        return 2;\n    }\n    if (request_bytes == sizeof(health_request) - 1u &&\n        memcmp(request, health_request, request_bytes) == 0) {\n        return rcc_copy_reply(rcc_health_reply, sizeof(rcc_health_reply) - 1u,\n                              response, response_capacity, response_bytes);\n    }\n    if (request_bytes == sizeof(capabilities_request) - 1u &&\n        memcmp(request, capabilities_request, request_bytes) == 0) {\n        return rcc_copy_reply(rcc_capabilities_reply, sizeof(rcc_capabilities_reply) - 1u,\n                              response, response_capacity, response_bytes);\n    }\n    return rcc_copy_reply(rcc_blocked_reply, sizeof(rcc_blocked_reply) - 1u,\n                          response, response_capacity, response_bytes);\n}\n"
+}
+
+craft generate_to_workspace(workspace_path, manifest_relative, output_relative) {
+    make raw_workspace := pathlib["Path"](workspace_path)
+    if (raw_workspace["is_symlink"]() or (not raw_workspace["is_dir"]())) {
+        # py-stmt: raise CodegenError('workspace-must-be-real-directory')
+    }
+    make workspace := raw_workspace["resolve"](true)
+    make manifest_part := pathlib["PurePosixPath"](manifest_relative["replace"]("\\", "/"))
+    make output_part := pathlib["PurePosixPath"](output_relative["replace"]("\\", "/"))
+    each part in [manifest_part, output_part] {
+        if (part["is_absolute"]() or any("(value in ('', '.', '..') for value in part.parts)")) {
+            # py-stmt: raise CodegenError('path-traversal-denied')
+        }
+    }
+    make manifest_path := workspace["joinpath"]()
+    make resolved_manifest := manifest_path["resolve"](true)
+    if (manifest_path["is_symlink"]() or (not resolved_manifest["is_file"]())) {
+        # py-stmt: raise CodegenError('manifest-must-be-regular-file')
+    }
+    # py-try
+    make _ := resolved_manifest["relative_to"](workspace)
+    # py-except ValueError
+    # py-stmt: raise CodegenError('manifest-outside-workspace') from exc
+    make output_path := workspace["joinpath"]()
+    vary current := workspace
+    each component in output_part["parts"][slice_range(0, (-1))] {
+        change current := (current / component)
+        if (current["exists"]() and (current["is_symlink"]() or (not current["is_dir"]()))) {
+            # py-stmt: raise CodegenError('unsafe-output-parent')
+        }
+    }
+    make _ := current["mkdir"](true, true)
+    if (output_path["exists"]() and (output_path["is_symlink"]() or (not output_path["is_file"]()))) {
+        # py-stmt: raise CodegenError('unsafe-output-target')
+    }
+    make data := validate_manifest(load_manifest(resolved_manifest))
+    make source := generate_source(data)["encode"]("utf-8")
+    if (len(source) > 32768) {
+        # py-stmt: raise CodegenError('generated-source-size-limit')
+    }
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=output_path.name + '.tmp.', dir=output_path.parent)
+    vary _tmp_assign := tempfile["mkstemp"]((output_path["name"] + ".tmp."), output_path["parent"])
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(descriptor, 'wb')
+    make _ := stream["write"](source)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary_name, output_path)
+    # py-except Exception
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+    yield {"schema": "duck.rcc.codegen-receipt.v1", "status": "generated", "module_id": data["module_id"], "feature_id": data["feature_id"], "source": output_path["relative_to"](workspace)["as_posix"](), "sha256": hashlib["sha256"](source)["hexdigest"](), "size_bytes": len(source), "generation": data["device_generation"], "mode": "descriptor-only"}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--workspace", true)
+    make _ := parser["add_argument"]("--manifest", true)
+    make _ := parser["add_argument"]("--output", true)
+    make args := parser["parse_args"]()
+    # py-try
+    make result := generate_to_workspace(args["workspace"], args["manifest"], args["output"])
+    emit json["dumps"](result, true)
+    yield 0
+    # py-except (CodegenError, OSError, ValueError)
+    emit json["dumps"]({"schema": "duck.rcc.codegen-receipt.v1", "status": "blocked", "reason": str(exc)}, true)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

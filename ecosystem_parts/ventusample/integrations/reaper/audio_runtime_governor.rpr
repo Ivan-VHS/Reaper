@@ -1,0 +1,77 @@
+# VentuSample Audio Runtime Governor v1
+# Callback admission is separated from background telemetry.
+# A real audio callback must not allocate, block, wait on a mutex, or poll devices.
+
+export craft audio_telemetry_interval_ms() {
+    yield 730
+}
+
+export craft audio_callback_period_us(buffer_frames, sample_rate) {
+    when kind(buffer_frames) != "number" or kind(sample_rate) != "number" or
+         buffer_frames < 1 or sample_rate < 8000 or
+         buffer_frames % 1 != 0 or sample_rate % 1 != 0 {
+        yield 0
+    }
+    yield buffer_frames * 1000000.0 / sample_rate
+}
+
+# callback: [buffer_frames, sample_rate, elapsed_us, allocations, blocking_locks].
+export craft audio_callback_disposition(callback) {
+    when kind(callback) != "list" or size(callback) != 5 { yield "deny-invalid-callback" }
+    when kind(callback[3]) != "number" or kind(callback[4]) != "number" or
+         callback[3] < 0 or callback[4] < 0 or
+         callback[3] % 1 != 0 or callback[4] % 1 != 0 {
+        yield "deny-invalid-callback"
+    }
+    make period := audio_callback_period_us(callback[0], callback[1])
+    when period <= 0 or kind(callback[2]) != "number" or callback[2] < 0 {
+        yield "deny-invalid-callback"
+    }
+    when callback[3] != 0 { yield "deny-allocation-in-callback" }
+    when callback[4] != 0 { yield "deny-blocking-lock-in-callback" }
+    when callback[2] >= period { yield "deadline-missed" }
+    when callback[2] >= period * 0.8 { yield "degraded-headroom" }
+    yield "realtime-admissible"
+}
+
+# Fixed-capacity FIFO metadata ring. Audio samples themselves remain in the native DSP engine.
+export craft audio_ring_push(history, event, capacity) {
+    when kind(history) != "list" or kind(capacity) != "number" or
+         capacity < 1 or capacity > 1024 or capacity % 1 != 0 or
+         kind(event) != "list" or size(event) != 3 {
+        yield ["invalid", history]
+    }
+    vary next := []
+    when size(history) < capacity {
+        each item in history { change next := push(next, item) }
+    } otherwise {
+        when size(history) == 0 { yield ["invalid", history] }
+        vary index := 1
+        loop while index < size(history) {
+            change next := push(next, history[index])
+            change index := index + 1
+        }
+    }
+    change next := push(next, event)
+    yield ["ok", next]
+}
+
+export craft audio_load_band(percent) {
+    when kind(percent) != "number" or percent < 0 or percent > 100 { yield "invalid" }
+    when percent >= 95 { yield "critical" }
+    when percent >= 80 { yield "hot" }
+    when percent >= 60 { yield "warm" }
+    yield "cool"
+}
+
+assert(audio_telemetry_interval_ms() == 730, "background telemetry cadence")
+assert(audio_callback_period_us(128, 48000) > 2600, "callback period calculation")
+assert(audio_callback_disposition([128, 48000, 1000, 0, 0]) == "realtime-admissible",
+       "bounded non-blocking callback admitted")
+assert(audio_callback_disposition([128, 48000, 1000, 1, 0]) == "deny-allocation-in-callback",
+       "callback allocation rejected")
+assert(audio_callback_disposition([128, 48000, 1000, 0, 1]) == "deny-blocking-lock-in-callback",
+       "callback lock rejected")
+assert(audio_callback_disposition([128, 48000, 4000, 0, 0]) == "deadline-missed",
+       "missed audio deadline is explicit")
+assert(audio_load_band(96) == "critical", "critical load band")

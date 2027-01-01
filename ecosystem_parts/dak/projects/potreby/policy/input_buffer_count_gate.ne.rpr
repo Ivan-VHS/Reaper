@@ -1,0 +1,8 @@
+# @neuro function=input_buffer_count_gate stage=1 input=Number output=Number
+# Accept only whole-number queue counts within the native eight-slot ring.
+export craft input_buffer_count_gate(count) {
+    when kind(count) != "number" { yield -1 }
+    when count % 1 != 0 { yield -1 }
+    when count < 0 or count > 8 { yield -1 }
+    yield count
+}

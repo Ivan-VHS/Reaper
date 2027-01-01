@@ -1,0 +1,87 @@
+# Converted from JavaScript: mobile-dak/install.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+
+  make byId := (id) => document.getElementById(id)
+  make userAgent := navigator.userAgent || ""
+  make isIPadOS := /Macintosh/.test(userAgent) && navigator.maxTouchPoints > 1
+  make isIOS := /iPhone|iPad|iPod/.test(userAgent) || isIPadOS
+  make isSafari := /Safari/i.test(userAgent) &&
+    # js: !/(CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|YaBrowser|GSA)/i.test(userAgent);
+  make isStandalone := Boolean(navigator.standalone) ||
+    # js: Boolean(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+
+  craft setStatus(title, copy, tone) {
+    # js: byId("status-title").textContent = title;
+    # js: byId("status-copy").textContent = copy;
+    # js: byId("status-mark").style.backgroundColor =
+      # js: tone === "warning" ? "#D2A34C" : tone === "ready" ? "#A0A672" : "#E12C28";
+  }
+
+  craft refreshStatus() {
+    # js: if (!window.isSecureContext) {
+      # js: setStatus(
+        # js: "НУЖЕН HTTPS",
+        # js: "Открой DAK ANTHEM по защищённому HTTPS-адресу. Обычный HTTP не подходит для установки PWA.",
+        # js: "warning"
+      # js: );
+      yield nothing
+    }
+
+    # js: if (isStandalone) {
+      # js: setStatus(
+        # js: "DAK ANTHEM УЖЕ УСТАНОВЛЕН",
+        # js: "Страница открыта в автономном режиме с домашнего экрана. Нажми «Открыть DAK ANTHEM», чтобы перейти в оболочку.",
+        # js: "ready"
+      # js: );
+      yield nothing
+    }
+
+    # js: if (isIOS && isSafari) {
+      # js: setStatus(
+        # js: "ГОТОВО К УСТАНОВКЕ",
+        # js: "Ты в Safari на устройстве Apple. Выполни три шага ниже — отдельный установочный файл не нужен.",
+        # js: "ready"
+      # js: );
+      yield nothing
+    }
+
+    # js: if (isIOS) {
+      # js: setStatus(
+        # js: "ОТКРОЙ В SAFARI",
+        # js: "Для установки на домашний экран открой этот же адрес в Safari, затем используй «Поделиться» → «На экран Домой».",
+        # js: "warning"
+      # js: );
+      yield nothing
+    }
+
+    # js: setStatus(
+      # js: "МОБИЛЬНАЯ ВЕБ-ВЕРСИЯ",
+      # js: "Эта инструкция рассчитана на iPhone и iPad. Для установки на Apple-устройство используй Safari.",
+      # js: "warning"
+    # js: );
+  }
+
+  craft registerOfflineCache() {
+    make secureOrigin := window.isSecureContext ||
+      # js: location.hostname === "localhost" ||
+      # js: location.hostname === "127.0.0.1";
+
+    # js: if (!secureOrigin || !("serviceWorker" in navigator)) return;
+
+    # js: navigator.serviceWorker.register("./sw.js").catch((error) => {
+      # js: console.warn("DAK ANTHEM offline cache registration failed:", error);
+    # js: });
+  }
+
+  # js: byId("check-install").addEventListener("click", refreshStatus);
+  # js: document.addEventListener("visibilitychange", () => {
+    # js: if (!document.hidden) refreshStatus();
+  # js: });
+  # js: window.addEventListener("pageshow", refreshStatus);
+
+  # js: refreshStatus();
+  # js: registerOfflineCache();
+# js: })();

@@ -1,0 +1,95 @@
+# DAK OS Reaper-first architecture and authority gates v1.
+# This module models routing and admission only. It never invokes a native or privileged effect.
+
+import "policy/specs/os/component_catalog.rpr" as catalog
+
+export make DAK_OS_ARCHITECTURE_SCHEMA := "dak.os.architecture.v1"
+export make DAK_OS_ARCHITECTURE_VERSION := 1
+
+make DAK_OS_DOMAINS := [
+    ["desktop-ui", "Desktop shell, MORA, windows, panels, menus and application surfaces", "mora/ + desktop-native/; future kernel graphics/compositor service", "host-only", ["process-services", "hardware-drivers", "accessibility-input"], "Host UI is not a kernel-owned desktop session."],
+    ["filesystem-storage", "Paths, files, directories, volumes, mounts, metadata, archives and persistence", "kernel storage/VFS + policy/specs/storage/", "partial", ["kernel-runtime", "identity-security"], "A bounded RAM VFS exists; a general block-backed filesystem and durable storage path remain incomplete."],
+    ["system-settings", "Display, sound, power, themes, regional and application preferences", "MORA settings + future native system-settings service", "host-only", ["desktop-ui", "hardware-drivers"], "Host preferences do not change privileged kernel or physical-device state."],
+    ["identity-security", "Accounts, credentials, capabilities, policy, encryption and trust", "native security core + policy/specs/security/", "partial", ["kernel-runtime", "process-services"], "The boot capability ledger exists; process/DABI64 enforcement, trust providers and full endpoint protection remain incomplete."],
+    ["kernel-runtime", "Boot, memory, interrupts, syscalls, kernel objects and core execution", "kernel/ + foundation/ + policy/specs/kernel/", "partial", [], "Stage 1 boot and early frame allocation exist; full VM, process and syscall runtime remain incomplete."],
+    ["process-services", "Processes, threads, scheduling, IPC, service lifecycle and session supervision", "kernel process/scheduler + native/services/ + policy/specs/kernel/", "policy-only", ["kernel-runtime", "identity-security"], "Reference policies do not provide a complete scheduler, process model or service supervisor."],
+    ["hardware-drivers", "PCI/USB/ACPI discovery, devices, drivers, DMA, IRQ and hardware ownership", "future kernel/drivers/ + device broker + policy/specs/drivers/", "policy-only", ["kernel-runtime", "identity-security"], "Descriptor policy exists; device discovery, signed driver loading and DMA/IRQ enforcement remain incomplete."],
+    ["networking", "NICs, adapters, addressing, transport, sockets, VPN, discovery and network policy", "future kernel/network/ + native network services + policy/specs/network/", "policy-only", ["kernel-runtime", "hardware-drivers", "process-services"], "Network policy contracts are not a native NIC driver or a complete TCP/IP stack."],
+    ["accessibility-input", "Keyboard, pointer, touch, gestures, language input, assistive technology and focus", "MORA input/accessibility + future kernel/input/ and native accessibility services", "spec-only", ["desktop-ui", "hardware-drivers"], "Interaction requirements exist; a kernel input path and complete accessibility service graph are not qualified."],
+    ["media-io", "Audio, video, capture, printing, imaging and media device workflows", "future native/audio/, native/media/ and device-service adapters", "spec-only", ["hardware-drivers", "process-services"], "Visual panels or host players do not establish a DAK audio/video device service."],
+    ["deployment-recovery", "Boot images, installation, updates, rollback, backups and recovery", "boot/ + native deployment/update services + policy/specs/system/", "partial", ["filesystem-storage", "identity-security", "kernel-runtime"], "An experimental Stage 1 ISO exists; installer, production update and recovery transaction services remain incomplete."],
+    ["terminal-tooling", "Command interpreter, shell, scripts, diagnostics, package and developer tools", "native/tools/ + user-space Reaper modules", "host-only", ["process-services", "filesystem-storage"], "Host tools are separate from a kernel-owned terminal or user process environment."],
+    ["virtualization-runtime", "VMs, containers, compatibility layers, emulation and runtime isolation", "native/compat/ + future kernel/virtualization/ and process isolation", "host-only", ["kernel-runtime", "process-services", "identity-security"], "Compatibility inspection and host adapters do not provide kernel virtualization or process isolation."],
+    ["system-management", "Monitoring, logs, configuration registries, diagnostics and administration utilities", "native/services/ + MORA administration + policy/specs/system/", "policy-only", ["process-services", "filesystem-storage", "identity-security"], "Administrative contracts and host surfaces do not prove live kernel telemetry or privileged management." ]
+]
+
+export craft dak_os_domain_catalog() {
+    yield DAK_OS_DOMAINS
+}
+
+export craft dak_os_domain_find(domain_id) {
+    vary found := nothing
+    each row in DAK_OS_DOMAINS {
+        when row[0] == domain_id {
+            change found := row
+        }
+    }
+    yield found
+}
+
+export craft dak_os_component_route(component_id) {
+    make component := catalog["dak_os_component_find"](component_id)
+    when component == nothing {
+        yield ["deny", "unknown-component"]
+    }
+    make domain := dak_os_domain_find(component[1])
+    when domain == nothing {
+        yield ["deny", "unknown-routing-domain"]
+    }
+    yield ["routing-hint-only", component[0], domain[0], domain[2], domain[3]]
+}
+
+export craft dak_os_domain_is_delivered(domain_id) {
+    make domain := dak_os_domain_find(domain_id)
+    yield domain != nothing and domain[3] == "delivered"
+}
+
+export craft dak_os_architecture_valid() {
+    vary ids := []
+    vary valid := size(DAK_OS_DOMAINS) == 14
+    each row in DAK_OS_DOMAINS {
+        when size(row) != 6 {
+            change valid := false
+        }
+        change ids := push(ids, row[0])
+    }
+    when size(unique(ids)) != size(ids) {
+        change valid := false
+    }
+    yield valid
+}
+
+export craft dak_os_effect_admission(domain_id, required_capability, grants, provider_state, expected_generation, current_generation, reservation_valid) {
+    when dak_os_domain_find(domain_id) == nothing {
+        yield ["deny", "unknown-domain"]
+    }
+    when kind(grants) != "list" {
+        yield ["deny", "invalid-grant-set"]
+    }
+    when expected_generation <= 0 or current_generation <= 0 {
+        yield ["deny", "invalid-object-generation"]
+    }
+    when expected_generation != current_generation {
+        yield ["deny", "stale-object-generation"]
+    }
+    when not contains(grants, required_capability) {
+        yield ["deny", "capability-missing"]
+    }
+    when reservation_valid != true {
+        yield ["deny", "resource-not-reserved"]
+    }
+    when provider_state != "ready" {
+        yield ["deny", "native-provider-unavailable"]
+    }
+    yield ["policy-only", "preconditions-match-no-effect-executed"]
+}

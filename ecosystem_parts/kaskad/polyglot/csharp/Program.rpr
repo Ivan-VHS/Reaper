@@ -1,0 +1,21 @@
+# Converted from C#: polyglot/csharp/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+# cs: using Vhs.Polyglot;
+# cs: internal static class Program {
+  craft Main() {
+    # cs: if (VhsPolyglotNative.AbiVersion() != 1u) return 1;
+    # cs: nint id = Marshal.StringToCoTaskMemUTF8("vhs.polyglot.csharp-smoke");
+    # cs: nint ver = Marshal.StringToCoTaskMemUTF8("1.0.0");
+    # cs: try {
+      vary m := new VhsPolyglotModuleV1 { AbiVersion=1, StructSize=(uint)Marshal.SizeOf<VhsPolyglotModuleV1>(),
+        # cs: ModuleIdUtf8=id, ModuleVersionUtf8=ver, Capabilities=0 };
+      # cs: int status = VhsPolyglotNative.Validate(ref m);
+      # cs: if (status != 0) { Console.Error.WriteLine(Marshal.PtrToStringUTF8(VhsPolyglotNative.StatusName(status))); return 2; }
+      # cs: m.AbiVersion = 99;
+      # cs: if (VhsPolyglotNative.Validate(ref m) != 2) return 3;
+      # cs: Console.WriteLine("C# P/Invoke ABI smoke test passed."); return 0;
+    # cs: } finally { Marshal.FreeCoTaskMem(id); Marshal.FreeCoTaskMem(ver); }
+  }
+}

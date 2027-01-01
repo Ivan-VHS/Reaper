@@ -1,0 +1,57 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/formatter.py
+# Target language: Reaper (.rpr)
+
+# Deterministic indentation formatter for Reaper source documents.
+#
+# Only leading indentation, trailing whitespace and the final newline are
+# normalized. Tokens and their order are not rewritten.
+# py-import: from __future__ import annotations
+# py-import: from .lexer import Lexer, LexError
+make MAX_SOURCE_CHARS := ((2 * 1024) * 1024)
+make MAX_NESTING := 128
+craft format_document(source) {
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('source must be text')
+    }
+    if (len(source) > MAX_SOURCE_CHARS) {
+        # py-stmt: raise ValueError('source exceeds the 2 MiB formatting limit')
+    }
+    if (isinstance(indent_width, bool) or (not isinstance(indent_width, int)) or (not ((1 <= indent_width) and (indent_width <= 8)))) {
+        # py-stmt: raise ValueError('indent_width must be an integer from 1 to 8')
+    }
+    # py-try
+    make tokens := Lexer(source, "<format>")["tokenize"]()
+    # py-except LexError
+    # py-stmt: raise ValueError(str(error)) from error
+    make braces := {}
+    each token in tokens {
+        if ((token["value"] in ["{", "}"]) and (not (token["kind"] in ["STRING", "COMMENT"]))) {
+            make _ := braces["setdefault"]((token["line"] - 1), [])["append"](token["value"])
+        }
+    }
+    make lines := source["splitlines"]()
+    make formatted := []
+    vary depth := 0
+    each _item in enumerate(lines) {
+        make content := original["strip"]()
+        if (not content) {
+            make _ := formatted["append"]("")
+            continue
+        }
+        make row_tokens := braces["get"](row, [])
+        make closing := sum("(1 for value in row_tokens if value == '}')")
+        make line_depth := max(0, (depth - closing))
+        make _ := formatted["append"](((" " * (line_depth * indent_width)) + content))
+        each value in row_tokens {
+            if (value == "{") {
+                change depth := (depth + 1)
+            } else {
+                change depth := max(0, (depth - 1))
+            }
+            if (depth > MAX_NESTING) {
+                # py-stmt: raise ValueError(f'block nesting exceeds the {MAX_NESTING}-level limit')
+            }
+        }
+    }
+    yield ("\n"["join"](formatted)["rstrip"]("\n") + pick(lines, "\n", ""))
+}

@@ -1,0 +1,10 @@
+# Purpose: standalone concept gallery example — scene duplicate guard.
+# Run: python -m reaper examples/advanced/concept_gallery/scene_duplicate_guard.rpr
+# Expected marker: REAPER_CONCEPT_SCENE_DUPLICATE_GUARD:PASS
+
+import "../../../stdlib/scene_flow.rpr" as scenes
+make first := scenes["scene_make"]("scene_a", "A", [])
+make second := scenes["scene_make"]("scene_a", "Duplicate A", [])
+make checked := scenes["scene_graph_validate"]([first[1], second[1]])
+assert(checked[0] == "err", "duplicate scene identity must be rejected")
+emit "REAPER_CONCEPT_SCENE_DUPLICATE_GUARD:PASS"

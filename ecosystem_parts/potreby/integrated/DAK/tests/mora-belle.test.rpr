@@ -1,0 +1,37 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-belle.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+make root := new URL("../", import.meta.url)
+make html := await readFile(new URL("mora/belle/index.html", root), "utf8")
+make js := await readFile(new URL("mora/belle/app.js", root), "utf8")
+make css := await readFile(new URL("mora/belle/styles.css", root), "utf8")
+make catalog := JSON.parse(await readFile(new URL("catalogs/mora-belle-applications.v1.json", root), "utf8"))
+make theme := JSON.parse(await readFile(new URL("mora/belle/theme.json", root), "utf8"))
+# mjs: test("Mora Belle exposes fifteen unique modules with a matching working panel",()=>{
+ # mjs: assert.equal(catalog.applications.length,15);
+ # mjs: assert.equal(new Set(catalog.applications.map(x=>x.id)).size,15);
+ # mjs: for(const item of catalog.applications){assert.ok(js.includes('id:"'+item.id+'"'),item.id);assert.ok(js.includes('case "'+item.id+'"'),item.id);}
+# mjs: });
+# mjs: test("filters, search, dialog and keyboard focus are present",()=>{
+ # mjs: for(const category of ["style","wellbeing","home","growth"])assert.ok(html.includes('data-filter="'+category+'"'));
+ # mjs: assert.ok(html.includes('id="module-grid"'));assert.ok(html.includes('id="module-search"'));assert.ok(html.includes("<dialog"));
+ # mjs: assert.ok(css.includes("button:focus-visible"));assert.ok(css.includes("@media(prefers-reduced-motion:reduce)"));
+# mjs: });
+# mjs: test("cycle and wellbeing notes never enter persistent storage or export",()=>{
+ # mjs: assert.ok(js.includes('const persistentFields = ["wardrobe","beauty","shopping","checkups","chores","places","circles","career","projects"]'));
+ # mjs: assert.ok(js.includes("session.cycle"));assert.ok(js.includes("session.reset"));
+ # mjs: assert.ok(js.includes("Object.fromEntries(storedFields.map"));
+ # mjs: assert.ok(!js.includes('storedFields = ["cycle"'));
+# mjs: });
+# mjs: test("the browser suite makes no remote requests",()=>{
+ # mjs: assert.ok(!/<script[^>]+src=["']https?:/i.test(html));assert.ok(!/<link[^>]+href=["']https?:/i.test(html));
+ # mjs: assert.ok(!/fetch\s*\(/.test(js));assert.ok(html.includes("Личные записи остаются в этом браузере"));
+# mjs: });
+# mjs: test("Belle tokens reserve ornament for decoration and support reduced motion",()=>{
+ # mjs: assert.equal(theme.schema,"mora.belle.theme.v1");assert.equal(theme.ornament.decorativeOnly,true);
+ # mjs: assert.equal(theme.ornament.minimumInteractiveTargetPx,44);assert.equal(theme.motion.reducedMotionRespected,true);
+ # mjs: assert.ok(css.includes("repeating-conic-gradient"));assert.ok(css.includes("@media(max-width:620px)"));
+# mjs: });

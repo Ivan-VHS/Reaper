@@ -1,0 +1,183 @@
+import "../../integrations/reaper/saas_common.rpr" as saas
+# Pytyliki workstation shell — Reaper policy for bounded, read-only evidence.
+# Hardware probes and numerical kernels remain owned by the native C11 core.
+# This module never writes hardware, installs drivers or executes reviewed source.
+
+export craft screen_valid(screen) {
+    when kind(screen) != "text" { yield false }
+    yield screen == "overview" or screen == "processors" or screen == "isa" or screen == "benchmarks" or screen == "memory" or screen == "telemetry" or screen == "source_review" or screen == "qcs" or screen == "trace" or screen == "snapshots" or screen == "reports" or screen == "domains" or screen == "settings"
+}
+
+export craft screen_capability(screen) {
+    when not screen_valid(screen) { yield "" }
+    when screen == "overview" or screen == "processors" or screen == "isa" { yield "hardware.inventory.read" }
+    when screen == "benchmarks" { yield "benchmark.run.bounded" }
+    when screen == "memory" { yield "memory.map.read" }
+    when screen == "telemetry" { yield "telemetry.snapshot.read" }
+    when screen == "source_review" { yield "source.review.static" }
+    when screen == "qcs" { yield "qcs.inspect" }
+    when screen == "trace" { yield "trace.read" }
+    when screen == "snapshots" { yield "snapshot.local.manage" }
+    when screen == "reports" { yield "report.local.export" }
+    when screen == "domains" { yield "workspace.catalog.read" }
+    yield "workstation.preferences.write"
+}
+
+export craft action_valid(screen, action) {
+    when not screen_valid(screen) or kind(action) != "text" { yield false }
+    when screen == "overview" { yield action == "refresh" or action == "open-module" }
+    when screen == "processors" or screen == "isa" { yield action == "inspect" or action == "refresh" or action == "compare" }
+    when screen == "benchmarks" { yield action == "preview" or action == "run-bounded" or action == "cancel" or action == "compare-runs" }
+    when screen == "memory" { yield action == "inspect-map" or action == "compare-snapshots" }
+    when screen == "telemetry" { yield action == "inspect" or action == "refresh" or action == "export-local" }
+    when screen == "source_review" { yield action == "parse-static" or action == "inspect-symbols" or action == "compare-source" }
+    when screen == "qcs" { yield action == "inspect" or action == "validate" or action == "export-local" }
+    when screen == "trace" { yield action == "inspect" or action == "filter" or action == "export-local" }
+    when screen == "snapshots" { yield action == "inspect" or action == "create-local" or action == "compare" or action == "restore-view" }
+    when screen == "reports" { yield action == "preview" or action == "export-local" }
+    when screen == "domains" { yield action == "list" or action == "inspect" or action == "compare" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft action_decision(screen, action, capability_granted, scope) {
+    when not screen_valid(screen) { yield "deny-unknown-screen" }
+    when not action_valid(screen, action) { yield "deny-unknown-action" }
+    when kind(capability_granted) != "boolean" or kind(scope) != "text" { yield "deny-invalid-authority" }
+    when scope != "user_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    yield "dispatch-read-only-workstation-service"
+}
+
+export craft domain_id_valid(domain) {
+    when kind(domain) != "text" { yield false }
+    yield contains([
+        "reliability", "performance", "modularity", "diagnostics", "low-level",
+        "async", "api", "usability", "recovery", "portability", "compilation",
+        "security", "testing", "distributed", "memory", "extensibility",
+        "profiling", "automation", "experimental", "observability"
+    ], domain)
+}
+
+export craft domain_action_decision(domain, action, capability_granted, scope) {
+    when not domain_id_valid(domain) { yield "deny-unknown-domain" }
+    when kind(action) != "text" or kind(capability_granted) != "boolean" or kind(scope) != "text" {
+        yield "deny-invalid-authority"
+    }
+    when action == "driver.install" or action == "firmware.write" or action == "register.write"
+        or action == "clock.set" or action == "voltage.set" or action == "source.execute" {
+        yield "deny-read-only-boundary"
+    }
+    when action != "list" and action != "inspect" and action != "compare" {
+        yield "deny-unknown-domain-action"
+    }
+    when scope != "user_session" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    yield "dispatch-domain-catalog-read"
+}
+
+export craft hardware_mutation_decision(operation) {
+    when kind(operation) != "text" { yield "deny-invalid-operation" }
+    when operation == "driver.install" or operation == "driver.uninstall" or operation == "firmware.write" or operation == "register.write" or operation == "msr.write" or operation == "device.reset" or operation == "clock.set" or operation == "voltage.set" {
+        yield "deny-read-only-boundary"
+    }
+    yield "not-a-hardware-mutation"
+}
+
+export craft benchmark_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "boolean" { yield false }
+    when profile[0] < 1 or profile[0] > 100 or profile[1] < 1 or profile[1] > 120000 or profile[2] < 1 or profile[2] > 100 or profile[3] < 1 or profile[3] > 1073741824 { yield false }
+    yield profile[4] == true
+}
+
+export craft benchmark_admission(profile, thermal_state, user_approved) {
+    when not benchmark_profile_valid(profile) { yield "deny-invalid-profile" }
+    when kind(thermal_state) != "text" or kind(user_approved) != "boolean" { yield "deny-invalid-evidence" }
+    when thermal_state == "critical" or thermal_state == "unknown" { yield "deny-thermal-state" }
+    when thermal_state != "normal" and thermal_state != "elevated" { yield "deny-thermal-state" }
+    when user_approved != true { yield "deny-user-approval" }
+    yield "dispatch-bounded-native-benchmark"
+}
+
+export craft processor_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 6 { yield false }
+    when kind(sample[0]) != "text" or kind(sample[1]) != "number" or kind(sample[2]) != "number" or kind(sample[3]) != "number" or kind(sample[4]) != "number" or kind(sample[5]) != "boolean" { yield false }
+    when sample[0] == "" or sample[1] < 1 or sample[1] > 512 or sample[2] < 0 or sample[2] > 100000 or sample[3] < 0 or sample[3] > 100 or sample[4] < 0 or sample[4] > 100 { yield false }
+    yield true
+}
+
+export craft source_review_decision(execution_requested, filesystem_write_requested, source_valid) {
+    when kind(execution_requested) != "boolean" or kind(filesystem_write_requested) != "boolean" or kind(source_valid) != "boolean" { yield "deny-invalid-request" }
+    when source_valid != true { yield "deny-invalid-source" }
+    when execution_requested == true { yield "deny-source-execution" }
+    when filesystem_write_requested == true { yield "deny-source-mutation" }
+    yield "admit-static-analysis-only"
+}
+
+export craft telemetry_sample_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 5 { yield false }
+    when kind(sample[0]) != "number" or kind(sample[1]) != "number" or kind(sample[2]) != "number" or kind(sample[3]) != "number" or kind(sample[4]) != "number" { yield false }
+    when sample[0] <= 0 or sample[1] < 0 or sample[1] > 100 or sample[2] < 0 or sample[2] > 100 or sample[3] < 0 or sample[3] > 100 or sample[4] < 0 { yield false }
+    yield true
+}
+
+export craft evidence_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 5 { yield false }
+    when kind(snapshot[0]) != "text" or kind(snapshot[1]) != "number" or kind(snapshot[2]) != "number" or kind(snapshot[3]) != "number" or kind(snapshot[4]) != "boolean" { yield false }
+    when snapshot[0] == "" or snapshot[1] <= 0 or snapshot[2] < 0 or snapshot[2] > 16777216 or snapshot[3] < 0 { yield false }
+    yield snapshot[4] == true
+}
+
+export craft dsp_execution_decision(context, buffer_owned, bounded) {
+    when kind(context) != "text" or kind(buffer_owned) != "boolean" or kind(bounded) != "boolean" { yield "deny-invalid-dsp-request" }
+    when context != "offline_worker" { yield "deny-nonlocal-dsp-context" }
+    when buffer_owned != true { yield "deny-unowned-buffer" }
+    when bounded != true { yield "deny-unbounded-dsp-job" }
+    yield "dispatch-native-local-buffer-engine"
+}
+
+export craft report_disposition(has_source_trace, measurements_valid, claims_bounded) {
+    when kind(has_source_trace) != "boolean" or kind(measurements_valid) != "boolean" or kind(claims_bounded) != "boolean" { yield "deny-invalid-report" }
+    when measurements_valid != true { yield "deny-invalid-measurements" }
+    when claims_bounded != true { yield "deny-unbounded-claim" }
+    when has_source_trace != true { yield "deny-missing-provenance" }
+    yield "admit-evidence-report"
+}
+
+
+# Experience-shell extensions remain workstation-scoped and read-only by default.
+export craft workstation_intent_decision(screen, action, granted_capability, local_only, previewed, approved) {
+    when not screen_valid(screen) or not action_valid(screen, action) { yield "deny-unknown-workstation-action" }
+    when kind(granted_capability) != "text" or kind(local_only) != "boolean" or kind(previewed) != "boolean" or kind(approved) != "boolean" { yield "deny-invalid-authority" }
+    when granted_capability != screen_capability(screen) { yield "deny-capability" }
+    when local_only != true { yield "deny-nonlocal-plan" }
+    when previewed != true { yield "deny-plan-not-previewed" }
+    when action == "run-bounded" and approved != true { yield "deny-user-approval" }
+    when action == "export-local" and approved != true { yield "deny-user-approval" }
+    yield "dispatch-read-only-workstation-service"
+}
+
+export craft workstation_semantic_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 { yield false }
+    when snapshot[0] != "pytyliki.workstation.snapshot.v1" { yield false }
+    when kind(snapshot[1]) != "text" or kind(snapshot[2]) != "number" or kind(snapshot[3]) != "number" or kind(snapshot[4]) != "number" or kind(snapshot[5]) != "boolean" or kind(snapshot[6]) != "boolean" { yield false }
+    when snapshot[1] == "" or snapshot[2] < 1 or snapshot[3] < 0 or snapshot[4] < 0 { yield false }
+    # A workstation snapshot may contain bounded telemetry references, never raw registers or secrets.
+    yield snapshot[5] == false and snapshot[6] == false
+}
+
+export craft workstation_snapshot_restore_decision(snapshot, owner, integrity_valid, same_session, confirmed) {
+    when not workstation_semantic_snapshot_valid(snapshot) { yield "deny-invalid-snapshot" }
+    when kind(owner) != "text" or snapshot[1] != owner { yield "deny-owner-mismatch" }
+    when integrity_valid != true { yield "deny-integrity" }
+    when same_session != true { yield "deny-session-mismatch" }
+    when confirmed != true { yield "deny-confirmation" }
+    yield "restore-read-only-evidence-view"
+}
+
+export craft workstation_privacy_flow(source, destination, local_only, consent, capability) {
+    when kind(source) != "text" or kind(destination) != "text" or kind(local_only) != "boolean" or kind(consent) != "boolean" or kind(capability) != "boolean" { yield "deny-invalid-flow" }
+    when destination == "remote-network" or destination == "third-party" { yield "deny-external-transfer" }
+    when local_only != true or consent != true or capability != true { yield "deny-by-default" }
+    yield "allow-declared-local-evidence-flow"
+}

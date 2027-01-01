@@ -1,0 +1,53 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_architecture_profiles.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.architecture_profiles import TARGETS, detect_inf_target_architectures, evaluate_driver_targets, normalize_architecture
+# class ArchitectureProfileTests(unittest.TestCase)
+craft ArchitectureProfileTests__test_target_catalog_has_unique_profiles(self) {
+    make _ := self["assertEqual"]("[item.key for item in TARGETS]", ["x86", "amd64", "arm", "arm64", "ia64"])
+    make _ := self["assertEqual"](len("{item.inf_decoration for item in TARGETS}"), len(TARGETS))
+}
+
+craft ArchitectureProfileTests__test_normalizes_common_host_aliases(self) {
+    make _ := self["assertEqual"](normalize_architecture("AMD64"), "amd64")
+    make _ := self["assertEqual"](normalize_architecture("x86_64"), "amd64")
+    make _ := self["assertEqual"](normalize_architecture("AArch64"), "arm64")
+    make _ := self["assertIsNone"](normalize_architecture("e2k"))
+}
+
+craft ArchitectureProfileTests__test_extracts_decorated_inf_targets(self) {
+    make content := "\n        [Manufacturer]\n        %Vendor%=Models,NTamd64.10.0...19041,NTarm64.10.0\n        [Models.NTamd64]\n        [Models.NTarm64]\n        [Models.NTx86.6.1]\n        "
+    make _ := self["assertEqual"](detect_inf_target_architectures(content), ["amd64", "arm64", "x86"])
+}
+
+craft ArchitectureProfileTests__test_reports_exact_explicit_match(self) {
+    make result := evaluate_driver_targets("AMD64", ["amd64", "arm64"])
+    make _ := self["assertEqual"](result["schema"], "oplage.driver-target-analysis.v1")
+    make _ := self["assertEqual"](result["verdict"], "explicit_match")
+    make _ := self["assertEqual"](result["normalized_host"], "amd64")
+}
+
+craft ArchitectureProfileTests__test_unknown_and_nonmatch_are_not_silent_compatibility_claims(self) {
+    make unknown := evaluate_driver_targets("e2k", ["amd64"])
+    make mismatch := evaluate_driver_targets("x86", ["amd64"])
+    make no_evidence := evaluate_driver_targets("arm64", [])
+    make _ := self["assertEqual"](unknown["verdict"], "unknown")
+    make _ := self["assertEqual"](mismatch["verdict"], "explicit_nonmatch")
+    make _ := self["assertEqual"](no_evidence["verdict"], "unknown")
+    make _ := self["assertTrue"](mismatch["limitations"])
+}
+
+craft ArchitectureProfileTests__test_rejects_invalid_input_and_limits(self) {
+    # py-with: self.assertRaises(TypeError)
+    make _ := evaluate_driver_targets("amd64", "amd64")
+    # py-with: self.assertRaises(ValueError)
+    make _ := evaluate_driver_targets("amd64", [""])
+    # py-with: self.assertRaises(ValueError)
+    make _ := detect_inf_target_architectures(("x" * (((8 * 1024) * 1024) + 1)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

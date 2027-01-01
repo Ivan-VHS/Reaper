@@ -1,0 +1,225 @@
+# DAK hardware descriptor and admission contracts v1.
+# This module validates decoded inventory supplied by qualified platform
+# adapters. It does not probe PCI/ACPI/SMBIOS, read sensors, program firmware,
+# overclock hardware, load drivers or perform DMA.
+import "processor.rpr" as processor
+
+export make HARDWARE_PROFILE_SCHEMA := "dak.hardware-profile.v1"
+
+# Memory: [capacity_bytes, physical_address_bits, numa_nodes, ecc_present].
+export craft memory_descriptor_valid(memory) {
+    when kind(memory) != "list" or size(memory) != 4 {
+        yield false
+    }
+    when kind(memory[0]) != "number" or memory[0] <= 0 or memory[0] % 1 != 0 {
+        yield false
+    }
+    when kind(memory[1]) != "number" or memory[1] < 32 or memory[1] > 64 or
+         memory[1] % 1 != 0 {
+        yield false
+    }
+    when kind(memory[2]) != "number" or memory[2] < 1 or memory[2] > 256 or
+         memory[2] % 1 != 0 {
+        yield false
+    }
+    when kind(memory[3]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+# Storage: [stable_id, controller_id, kind, capacity, logical_sector,
+# physical_sector, removable, boot_device, writable, smart_supported].
+export craft storage_descriptor_valid(device) {
+    when kind(device) != "list" or size(device) != 10 {
+        yield false
+    }
+    when kind(device[0]) != "text" or device[0] == "" or
+         kind(device[1]) != "text" or device[1] == "" {
+        yield false
+    }
+    when kind(device[2]) != "text" or
+         (device[2] != "nvme" and device[2] != "sata-ssd" and
+          device[2] != "sata-hdd" and device[2] != "usb-storage") {
+        yield false
+    }
+    when kind(device[3]) != "number" or device[3] <= 1048576 or device[3] % 1 != 0 or
+         kind(device[4]) != "number" or kind(device[5]) != "number" {
+        yield false
+    }
+    when device[4] != 512 and device[4] != 4096 { yield false }
+    when device[5] != 512 and device[5] != 4096 { yield false }
+    when device[5] < device[4] or device[5] % device[4] != 0 or
+         device[3] % device[4] != 0 {
+        yield false
+    }
+    when kind(device[6]) != "boolean" or kind(device[7]) != "boolean" or
+         kind(device[8]) != "boolean" or kind(device[9]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+# Firmware: [mode, architecture, acpi_valid, smbios_valid,
+#            secure_boot_enabled, tpm2_present].
+export craft firmware_descriptor_valid(firmware) {
+    when kind(firmware) != "list" or size(firmware) != 6 {
+        yield false
+    }
+    when kind(firmware[0]) != "text" or kind(firmware[1]) != "text" {
+        yield false
+    }
+    when firmware[0] != "uefi" and firmware[0] != "bios" {
+        yield false
+    }
+    when firmware[1] != "x86_64" and firmware[1] != "aarch64" and
+         firmware[1] != "elbrus" and firmware[1] != "riscv64" {
+        yield false
+    }
+    each flag in [firmware[2], firmware[3], firmware[4], firmware[5]] {
+        when kind(flag) != "boolean" {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft firmware_admission(firmware) {
+    when not firmware_descriptor_valid(firmware) {
+        yield "deny-invalid-firmware-descriptor"
+    }
+    when firmware[0] == "bios" and firmware[1] != "x86_64" {
+        yield "deny-bios-architecture-mismatch"
+    }
+    when not firmware[2] or not firmware[3] {
+        yield "inventory-incomplete-acpi-or-smbios"
+    }
+    when firmware[4] {
+        yield "secure-boot-state-observed-signing-path-not-qualified"
+    }
+    yield "firmware-inventory-valid-policy-only"
+}
+
+# NIC: [stable_id, bus, medium, mtu, enabled].
+export craft network_device_descriptor_valid(device) {
+    when kind(device) != "list" or size(device) != 5 {
+        yield false
+    }
+    when kind(device[0]) != "text" or device[0] == "" {
+        yield false
+    }
+    when kind(device[1]) != "text" or kind(device[2]) != "text" {
+        yield false
+    }
+    when device[1] != "pci" and device[1] != "usb" and device[1] != "onboard" {
+        yield false
+    }
+    when device[2] != "ethernet" and device[2] != "wifi" {
+        yield false
+    }
+    when kind(device[3]) != "number" or device[3] < 576 or device[3] > 9000 {
+        yield false
+    }
+    when kind(device[4]) != "boolean" {
+        yield false
+    }
+    yield true
+}
+
+export craft cpu_descriptor_valid(cpu) {
+    when kind(cpu) != "list" or size(cpu) != 8 {
+        yield false
+    }
+    when kind(cpu[0]) != "number" or kind(cpu[1]) != "text" or
+         kind(cpu[2]) != "text" or kind(cpu[3]) != "number" or
+         kind(cpu[4]) != "text" or kind(cpu[5]) != "list" or
+         kind(cpu[6]) != "number" or kind(cpu[7]) != "number" {
+        yield false
+    }
+    each feature in cpu[5] {
+        when kind(feature) != "text" or feature == "" {
+            yield false
+        }
+    }
+    yield processor["cpu_descriptor_valid"](cpu)
+}
+
+export craft cpu_topology_valid(cpus) {
+    when kind(cpus) != "list" or size(cpus) == 0 {
+        yield false
+    }
+    each cpu in cpus {
+        when not cpu_descriptor_valid(cpu) {
+            yield false
+        }
+    }
+    yield processor["topology_valid"](cpus)
+}
+
+export craft architecture_maturity(architecture) {
+    when architecture == "x86_64" {
+        yield "stage1-iso-qualified"
+    }
+    when architecture == "aarch64" {
+        yield "install-profile-listed-boot-image-not-qualified"
+    }
+    when architecture == "elbrus" or architecture == "riscv64" {
+        yield "architecture-catalogue-only"
+    }
+    yield "unsupported-architecture"
+}
+
+# DMA is admitted only when platform isolation and driver trust are evidenced.
+# The result is a policy decision, not an IOMMU programming operation.
+export craft dma_admission(iommu_enabled, vt_d_enabled, device_uses_dma,
+    driver_signature_verified, capability_granted) {
+    when kind(iommu_enabled) != "boolean" or kind(vt_d_enabled) != "boolean" or
+         kind(device_uses_dma) != "boolean" or
+         kind(driver_signature_verified) != "boolean" or
+         kind(capability_granted) != "boolean" {
+        yield "deny-invalid-dma-evidence"
+    }
+    when device_uses_dma and not iommu_enabled and not vt_d_enabled {
+        yield "deny-unisolated-dma"
+    }
+    when not driver_signature_verified {
+        yield "deny-unverified-driver"
+    }
+    when not capability_granted {
+        yield "deny-missing-device-capability"
+    }
+    yield "eligible-for-platform-adapter-review"
+}
+
+export craft driver_admission(abi_compatible, signature_verified, device_match,
+    capability_granted) {
+    when kind(abi_compatible) != "boolean" or
+         kind(signature_verified) != "boolean" or
+         kind(device_match) != "boolean" or
+         kind(capability_granted) != "boolean" {
+        yield "deny-invalid-driver-evidence"
+    }
+    when not abi_compatible or not device_match {
+        yield "deny-driver-compatibility"
+    }
+    when not signature_verified {
+        yield "deny-driver-signature"
+    }
+    when not capability_granted {
+        yield "deny-driver-capability"
+    }
+    yield "eligible-for-explicit-driver-manager-review"
+}
+
+export craft sensor_sample_valid(sample) {
+    # [sensor_id, value, unit, sample_valid].
+    when kind(sample) != "list" or size(sample) != 4 {
+        yield false
+    }
+    when kind(sample[0]) != "text" or sample[0] == "" or
+         kind(sample[1]) != "number" or kind(sample[2]) != "text" or
+         kind(sample[3]) != "boolean" {
+        yield false
+    }
+    yield sample[3]
+}

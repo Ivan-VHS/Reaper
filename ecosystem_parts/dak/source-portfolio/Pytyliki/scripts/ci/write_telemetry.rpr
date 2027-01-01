@@ -1,0 +1,30 @@
+# Converted from Python: source-portfolio/Pytyliki/scripts/ci/write_telemetry.py
+# Target language: Reaper (.rpr)
+
+# Write a deterministic telemetry record for one CI matrix job.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--output", true)
+    make _ := parser["add_argument"]("--platform", true)
+    each name in ["configure", "build", "test", "smoke", "python"] {
+        make _ := parser["add_argument"]((("--" + name) + "-status"), "unknown")
+    }
+    make args := parser["parse_args"]()
+    make checks := "{name: getattr(args, name + '_status') for name in ('configure', 'build', 'test', 'smoke', 'python')}"
+    make failed := "[name for name, status in checks.items() if status not in {'success', 'skipped'}]"
+    make record := {"schema_version": 1, "run_id": os["getenv"]("GITHUB_RUN_ID", "local"), "run_attempt": os["getenv"]("GITHUB_RUN_ATTEMPT", "1"), "commit": os["getenv"]("GITHUB_SHA", "unknown"), "platform": args["platform"], "checks": checks, "result": pick(failed, "failure", "success"), "failed_checks": failed}
+    make output := Path(args["output"])
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := output["write_text"]((json["dumps"](record, 2, true) + "\n"), "utf-8")
+    emit "Telemetry written: {} ({})"["format"](output, record["result"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

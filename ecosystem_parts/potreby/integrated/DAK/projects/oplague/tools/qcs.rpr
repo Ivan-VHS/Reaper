@@ -1,0 +1,248 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/qcs.py
+# Target language: Reaper (.rpr)
+
+# Quantum Contour Syntax (QCS): a small systems-contract parser.
+#
+# QCS validates contour metadata and records transfer operators. Swift-like
+# bodies stay opaque: this is not a compiler, code generator, driver or verifier.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "oplage.qcs-contour.v1"
+make MAX_SOURCE_BYTES := 1048576
+make _ROWS := [["SwiftCore-ASM", "regfile"], ["KernelSwift", "irq"], ["BareSwift", "mmio"], ["SliceSwift", "page"], ["VoltSwift", "pmu"], ["TrapSwift", "trap"], ["RingSwift", "atomic"], ["SlabSwift", "slab"], ["BootSwift", "boot"], ["BusSwift", "bus"], ["CtxSwift", "contextSwitch"], ["PtrSwift", "pointer"], ["ArenaSwift", "arena"], ["BorrowSwift", "borrow"], ["CacheSwift", "cache"], ["DmaSwift", "dma"], ["PageSwift", "mmu"], ["HeapSwift", "heap"], ["PackSwift", "bitfield"], ["RefCountSwift", "refcount"], ["ZeroCopySwift", "zeroCopy"], ["GuardSwift", "stackGuard"], ["SimdSwift", "simd"], ["LockSwift", "spinlock"], ["FenceSwift", "fence"], ["FiberSwift", "fiber"], ["PipeSwift", "pipeline"], ["CoreSwift", "affinity"], ["TimerSwift", "timer"], ["EventSwift", "event"], ["ActorAsmSwift", "actorBox"], ["BatchSwift", "batchIo"], ["WatchSwift", "watchdog"], ["CryptoAsmSwift", "crypto"], ["EnclaveSwift", "enclave"], ["PermSwift", "privilege"], ["HashSwift", "hash"], ["RandSwift", "trng"], ["AuditSwift", "trace"], ["SandboxSwift", "sandbox"], ["SignSwift", "verify"], ["MemTagSwift", "memTag"], ["FaultSwift", "tmr"], ["KeySwift", "secretZeroize"], ["GateSwift", "logic"], ["ClockSwift", "clock"], ["FpgaSwift", "fpga"], ["DspSwift", "dsp"], ["AdcSwift", "adc"], ["PwmSwift", "pwm"], ["SpiSwift", "spi"], ["I2cSwift", "i2c"], ["UartSwift", "uart"], ["CanSwift", "canFd"], ["FsmSwift", "fsm"], ["VmSwift", "vm"], ["ByteSwift", "bytecode"], ["JitSwift", "jit"], ["IrSwift", "ir"], ["MacroAsmSwift", "macro"], ["HyperSwift", "hypervisor"], ["LinkSwift", "linker"], ["ElfSwift", "elf64"], ["DbgSwift", "debug"], ["ABI Swift", "abi"], ["QcsSwift", "qcsMeta"]]
+make DIALECTS := tuple("({'index': i, 'name': name, 'id': re.sub('[^a-z0-9]+', '-', name.casefold()).strip('-'), 'domain': domain} for i, (name, domain) in enumerate(_ROWS, 1))")
+make DOMAIN_TO_DIALECT := "{item['domain']: item for item in DIALECTS}"
+make _HEADER := re["compile"]("^\\s*\\|~\\s*(.*?)\\s*~\\|\\s*$")
+make _DOMAIN := re["compile"]("^([A-Za-z][A-Za-z0-9_-]*)(?:\\((.*)\\))?$")
+make _BUDGET := re["compile"]("^\\d+(?:\\.\\d+)?(?:ns|us|µs|ms|s|cycles)?$", re["I"])
+make _TRANSFER := re["compile"]("->>|<-~")
+# class QCSSyntaxError(ValueError)
+# A source error with a stable line and column.
+craft QCSSyntaxError____init__(self, message, line, column) {
+    # py-assign: self.line, self.column = (line, column)
+    vary _tmp_assign := [line, column]
+    make _ := super()["__init__"]("line " ++ text(line) ++ ", column " ++ text(column) ++ ": " ++ text(message))
+}
+
+craft _split_attributes(header, line) {
+    # py-assign: parts, start, depth = ([], 0, 0)
+    vary _tmp_assign := [[], 0, 0]
+    make parts := _tmp_assign[0]
+    make start := _tmp_assign[1]
+    vary depth := _tmp_assign[2]
+    vary quote := nothing
+    vary escaped := false
+    each _item in enumerate(header) {
+        if quote {
+            if escaped {
+                change escaped := false
+            } else {
+                if (char == "\\") {
+                    change escaped := true
+                } else {
+                    if (char == quote) {
+                        change quote := nothing
+                    }
+                }
+            }
+            continue
+        }
+        if (char in ["'", "\""]) {
+            change quote := char
+        } else {
+            if (char == "(") {
+                change depth := (depth + 1)
+            } else {
+                if (char == ")") {
+                    change depth := (depth - 1)
+                    if (depth < 0) {
+                        # py-stmt: raise QCSSyntaxError('unexpected closing parenthesis', line, i + 1)
+                    }
+                } else {
+                    if ((char == ",") and (depth == 0)) {
+                        make _ := parts["append"](header[slice_range(start, i)]["strip"]())
+                        change start := (i + 1)
+                    }
+                }
+            }
+        }
+    }
+    if quote {
+        # py-stmt: raise QCSSyntaxError('unterminated string in contour header', line, len(header) + 1)
+    }
+    if depth {
+        # py-stmt: raise QCSSyntaxError('unclosed parenthesis in contour header', line, len(header) + 1)
+    }
+    make _ := parts["append"](header[slice_range(start, nothing)]["strip"]())
+    if any("(not part for part in parts)") {
+        # py-stmt: raise QCSSyntaxError('empty contour attribute', line)
+    }
+    yield parts
+}
+
+craft _parse_header(header, line) {
+    make attrs := {}
+    each part in _split_attributes(header, line) {
+        if (not (":" in part)) {
+            # py-stmt: raise QCSSyntaxError(f'expected key:value, got {part!r}', line)
+        }
+        # py-assign: key, value = (item.strip() for item in part.split(':', 1))
+        vary _tmp_assign := "(item.strip() for item in part.split(':', 1))"
+        make key := _tmp_assign[0]
+        make value := _tmp_assign[1]
+        if (not re["fullmatch"]("[A-Za-z][A-Za-z0-9_-]*", key)) {
+            # py-stmt: raise QCSSyntaxError(f'invalid attribute name {key!r}', line)
+        }
+        change key := key["casefold"]()
+        if (key in attrs) {
+            # py-stmt: raise QCSSyntaxError(f'duplicate attribute {key!r}', line)
+        }
+        if (not value) {
+            # py-stmt: raise QCSSyntaxError(f'attribute {key!r} has no value', line)
+        }
+        # py-assign: attrs[key] = value
+        change _tmp_assign := value
+    }
+    make domain := attrs["get"]("domain", "")
+    make match_py := _DOMAIN["fullmatch"](domain)
+    if (not match_py) {
+        # py-stmt: raise QCSSyntaxError('contour requires a valid domain:<name>', line)
+    }
+    make name := match_py["group"](1)
+    if (not (name in DOMAIN_TO_DIALECT)) {
+        # py-stmt: raise QCSSyntaxError(f'unknown domain {name!r}; use one of the 66 QCS domains', line)
+    }
+    if (not (attrs["get"]("invariant") in ["?", "!", "~"])) {
+        # py-stmt: raise QCSSyntaxError('invariant must be one of ?, !, ~', line)
+    }
+    if (("budget" in attrs) and (not _BUDGET["fullmatch"](attrs["budget"]))) {
+        # py-stmt: raise QCSSyntaxError('budget must be a duration such as 120ns, 2us, 1ms or 800cycles', line)
+    }
+    if (("arch" in attrs) and (not re["fullmatch"]("[A-Za-z0-9_.+-]+", attrs["arch"]))) {
+        # py-stmt: raise QCSSyntaxError('arch must be a simple architecture identifier', line)
+    }
+    yield attrs
+}
+
+craft parse_source(source) {
+    # Parse contour wrappers into a JSON-serializable contract AST.
+    if (not isinstance(source, str)) {
+        # py-stmt: raise TypeError('QCS source must be text')
+    }
+    if (len(source["encode"]("utf-8")) > MAX_SOURCE_BYTES) {
+        # py-stmt: raise ValueError(f'QCS source exceeds the {MAX_SOURCE_BYTES}-byte limit')
+    }
+    # py-assign: contours, active, body = ([], None, [])
+    vary _tmp_assign := [[], nothing, []]
+    make contours := _tmp_assign[0]
+    make active := _tmp_assign[1]
+    make body := _tmp_assign[2]
+    vary transfer_count := 0
+    each _item in enumerate(source["splitlines"](), 1) {
+        make line := raw["strip"]()
+        if (active == nothing) {
+            if (line == "|~ end ~|") {
+                # py-stmt: raise QCSSyntaxError('closing marker without an open contour', line_no)
+            }
+            make match_py := _HEADER["fullmatch"](raw)
+            if match_py {
+                if (match_py["group"](1)["strip"]()["casefold"]() == "end") {
+                    # py-stmt: raise QCSSyntaxError('malformed closing marker', line_no)
+                }
+                change active := {"index": (len(contours) + 1), "line": line_no, "attributes": _parse_header(match_py["group"](1), line_no)}
+                change body := []
+            } else {
+                if (line and (not line["startswith"]("//"))) {
+                    # py-stmt: raise QCSSyntaxError('content must be inside a |~ ... ~| contour', line_no)
+                }
+            }
+            continue
+        }
+        if (line == "|~ end ~|") {
+            make text := "\n"["join"](body)["rstrip"]()
+            if (not text) {
+                # py-stmt: raise QCSSyntaxError('contour body must not be empty', active['line'])
+            }
+            make transfers := []
+            each _item in enumerate(body) {
+                each token in _TRANSFER["finditer"](body_line) {
+                    make op := token["group"](0)
+                    make _ := transfers["append"]({"operator": op, "line": ((active["line"] + offset) + 1), "column": (token["start"]() + 1), "kind": pick((op == "->>"), "handoff", "borrow-release")})
+                }
+            }
+            make attrs := active["attributes"]
+            make domain := attrs["domain"]["split"]("(", 1)[0]
+            make _ := contours["append"]({"end_line": line_no, "domain": domain, "dialect": DOMAIN_TO_DIALECT[domain]["name"], "invariant": attrs["invariant"], "body": text, "transfers": transfers})
+            change transfer_count := (transfer_count + len(transfers))
+            # py-assign: active, body = (None, [])
+            change _tmp_assign := [nothing, []]
+            change active := _tmp_assign[0]
+            change body := _tmp_assign[1]
+            continue
+        }
+        if _HEADER["fullmatch"](raw) {
+            # py-stmt: raise QCSSyntaxError('nested contours are not supported; close the current contour first', line_no)
+        }
+        make _ := body["append"](raw)
+    }
+    if (active != nothing) {
+        # py-stmt: raise QCSSyntaxError('contour is missing |~ end ~|', active['line'])
+    }
+    if (not contours) {
+        # py-stmt: raise QCSSyntaxError('no QCS contours found', 1)
+    }
+    make domains := list(dict["fromkeys"]("(item['domain'] for item in contours)"))
+    yield {"schema": SCHEMA, "valid": true, "contours": contours, "summary": {"contour_count": len(contours), "transfer_count": transfer_count, "domains": domains, "dialect_count": len("{item['dialect'] for item in contours}")}, "limitations": ["Swift-like bodies are preserved as text; they are not compiled or executed.", "Validation checks declared metadata and transfer-token locations, not hardware behaviour or formal proofs.", "A domain profile is a capability label, not a detected device or permission to access it."]}
+}
+
+craft render_report(result) {
+    make summary := result["summary"]
+    make lines := ["QCS validation: PASS (" ++ text(summary["contour_count"]) ++ " contour(s))", "Domains: " ++ text(", "["join"](summary["domains"])), "Explicit transfers: " ++ text(summary["transfer_count"])]
+    each contour in result["contours"] {
+        make attrs := contour["attributes"]
+        vary detail := text(contour["dialect"]) ++ " · " ++ text(contour["domain"]) ++ " · invariant " ++ text(contour["invariant"])
+        if ("arch" in attrs) {
+            change detail := (detail + " · " ++ text(attrs["arch"]))
+        }
+        if ("budget" in attrs) {
+            change detail := (detail + " · " ++ text(attrs["budget"]))
+        }
+        make _ := lines["append"]("  " ++ text(contour["index"]) ++ ". lines " ++ text(contour["line"]) ++ "–" ++ text(contour["end_line"]) ++ ": " ++ text(detail))
+    }
+    make _ := lines["append"]("Note: metadata validation only; no compilation, execution or hardware access.")
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Validate Quantum Contour Syntax (QCS) contracts.")
+    make sub := parser["add_subparsers"]("command", true)
+    make validate := sub["add_parser"]("validate", "validate contour syntax in a .qcs file")
+    make _ := validate["add_argument"]("source", "path to a .qcs file, or - for stdin")
+    make _ := validate["add_argument"]("--json", "store_true", "print the parsed contract as JSON")
+    make _ := sub["add_parser"]("dialects", "list the 66 domain profiles")
+    make args := parser["parse_args"](argv)
+    if (args["command"] == "dialects") {
+        emit "QCS domain profiles (66)"
+        each item in DIALECTS {
+            emit text(item["index"]) ++ ". " ++ text(item["name"]) ++ " " ++ text(item["domain"])
+        }
+        yield 0
+    }
+    # py-try
+    make source := pick((args["source"] == "-"), sys["stdin"]["read"](), Path(args["source"])["read_text"]("utf-8"))
+    make result := parse_source(source)
+    emit pick(args["json"], json["dumps"](result, false, 2), render_report(result))
+    yield 0
+    # py-except (OSError, UnicodeError, ValueError, TypeError)
+    emit "qcs: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

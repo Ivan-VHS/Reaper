@@ -1,0 +1,17 @@
+import "../core/limits.rpr" as limits
+
+# Prompt packet: [positive, negative, style, continuity_notes, seed].
+export craft prompt_valid(prompt) {
+    when kind(prompt) != "list" or size(prompt) != 5 { yield false }
+    when kind(prompt[0]) != "text" or kind(prompt[1]) != "text" or kind(prompt[2]) != "text" or kind(prompt[3]) != "text" { yield false }
+    when kind(prompt[4]) != "number" { yield false }
+    when size(prompt[0]) == 0 or size(prompt[0]) > limits.max_generation_prompt() { yield false }
+    when size(prompt[1]) > limits.max_generation_prompt() { yield false }
+    when prompt[4] < 0 or prompt[4] % 1 != 0 { yield false }
+    yield true
+}
+
+export craft prompt_character_budget(prompt) {
+    when not prompt_valid(prompt) { yield -1 }
+    yield size(prompt[0]) + size(prompt[1]) + size(prompt[2]) + size(prompt[3])
+}

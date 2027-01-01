@@ -1,0 +1,14 @@
+# Converted from Python: source-portfolio/Kaskad/desktop/kaskad_desktop.py
+# Target language: Reaper (.rpr)
+
+# Kaskad Workbench desktop entry point.
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import sys
+make _SOURCE_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((_SOURCE_ROOT / "src")))
+make _ := sys["path"]["insert"](0, str((_SOURCE_ROOT / "design-system")))
+# py-import: from workbench_studio import KaskadWorkbench
+if (__name__ == "__main__") {
+    make _ := KaskadWorkbench()["mainloop"]()
+}

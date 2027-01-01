@@ -1,0 +1,67 @@
+# VentuSample Neural Audio Runtime Guard v1.
+# Neural work is offline and isolated from the real-time audio callback.
+# This module creates auditable work orders; DSP and inference execute in
+# VentuSample's worker/backend implementation.
+import "./neural_audio_acceleration.rpr" as acceleration
+
+make AUDIO_TASK_SCHEMA := "ventusample.neural-audio-task.v1"
+make AUDIO_RECEIPT_SCHEMA := "ventusample.neural-audio-receipt.v1"
+make MAX_AUDIO_SECONDS := 120
+make MAX_MODEL_MEMORY_MIB := 32768
+
+craft valid_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft audio_task_valid(task) {
+    when kind(task) != "list" or size(task) != 11 { yield false }
+    when task[0] != AUDIO_TASK_SCHEMA { yield false }
+    when kind(task[1]) != "text" or size(trim(task[1])) == 0 { yield false }
+    when not contains(["text-to-music", "variation", "embedding", "classification", "stem-analysis"], task[2]) { yield false }
+    when not contains([48000, 96000], task[3]) { yield false }
+    when not contains([1, 2], task[4]) { yield false }
+    when not valid_integer(task[5], 1, MAX_AUDIO_SECONDS) { yield false }
+    when not valid_integer(task[6], 0, 4294967295) { yield false }
+    when task[7] != "offline_worker" { yield false }
+    when not valid_integer(task[8], 1, MAX_MODEL_MEMORY_MIB) { yield false }
+    when task[9] != false or task[10] != false { yield false }
+    yield true
+}
+
+export craft audio_task_admission(task, worker_policy) {
+    when not audio_task_valid(task) { yield ["REJECT", "VENTU-NN-0201", "invalid audio task"] }
+    when kind(worker_policy) != "list" or size(worker_policy) != 2 { yield ["REJECT", "VENTU-NN-0202", "invalid worker policy"] }
+    when worker_policy[0] != true { yield ["REJECT", "VENTU-NN-0203", "offline worker is unavailable"] }
+    when task[8] > worker_policy[1] { yield ["DEFER", "VENTU-NN-0204", "model memory budget exceeded"] }
+    yield ["ALLOW_OFFLINE", task[1], task[6], "worker-thread", "no-callback", "no-upload"]
+}
+
+
+# Vendor-neutral offline accelerator admission. Device selection is policy;
+# trusted host adapters still own driver calls and buffer lifetime.
+export craft audio_accelerator_admission(task, device, worker_policy) {
+    when not audio_task_valid(task) {
+        yield ["REJECT", "VENTU-NN-0301", "invalid offline neural task"]
+    }
+    yield acceleration["audio_accelerator_admission"](task, device, worker_policy)
+}
+
+export craft audio_receipt_valid(receipt, task) {
+    when not audio_task_valid(task) { yield false }
+    when kind(receipt) != "list" or size(receipt) != 8 { yield false }
+    when receipt[0] != AUDIO_RECEIPT_SCHEMA or receipt[1] != task[1] { yield false }
+    when kind(receipt[2]) != "text" or size(trim(receipt[2])) == 0 { yield false }
+    when kind(receipt[3]) != "text" or size(receipt[3]) != 64 { yield false }
+    when not valid_integer(receipt[4], 1, task[5] * task[3]) { yield false }
+    when kind(receipt[5]) != "number" or receipt[5] < 0 or receipt[5] > 1 { yield false }
+    when not contains(["measured", "partial", "not-measured"], receipt[6]) { yield false }
+    when receipt[7] != "offline_worker" { yield false }
+    yield true
+}
+
+make sample_task := [AUDIO_TASK_SCHEMA, "audio-001", "text-to-music", 48000, 2, 30, 1337, "offline_worker", 4096, false, false]
+assert(audio_task_valid(sample_task), "valid offline audio task must pass")
+assert(audio_task_admission(sample_task, [true, 8192])[0] == "ALLOW_OFFLINE", "offline work must be admitted within budget")
+assert(audio_task_admission(sample_task, [false, 8192])[0] == "REJECT", "missing worker must reject")
+assert(audio_task_admission(sample_task, [true, 1024])[0] == "DEFER", "over-budget task must defer")
+emit "VENTUSAMPLE_NEURAL_AUDIO_RUNTIME:PASS"

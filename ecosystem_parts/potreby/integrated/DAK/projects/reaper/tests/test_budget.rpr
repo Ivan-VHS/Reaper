@@ -1,0 +1,56 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_budget.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.budget import BudgetError, calculate_budget
+# class BudgetPlannerTests(unittest.TestCase)
+craft BudgetPlannerTests__test_default_weekly_split_uses_exactly_500(self) {
+    make result := calculate_budget()
+    make _ := self["assertEqual"](result["budget_uah"], 500)
+    make _ := self["assertEqual"](result["planned_uah"], 500)
+    make _ := self["assertEqual"](result["remaining_uah"], 0)
+    make _ := self["assertTrue"](result["within_budget"])
+}
+
+craft BudgetPlannerTests__test_coffee_scenario_matches_ten_espresso_reference(self) {
+    make result := calculate_budget("coffee")
+    make amounts := "{item['id']: item['amount_uah'] for item in result['allocations']}"
+    make _ := self["assertEqual"](amounts["leisure"], 460)
+    make _ := self["assertEqual"](amounts["reserve"], 40)
+}
+
+craft BudgetPlannerTests__test_custom_allocations_report_remaining_or_overage(self) {
+    make result := calculate_budget(500, "weekly", {"food": 350, "transport": 200})
+    make _ := self["assertEqual"](result["planned_uah"], 650)
+    make _ := self["assertEqual"](result["remaining_uah"], (-150))
+    make _ := self["assertEqual"](result["over_budget_uah"], 150)
+    make _ := self["assertFalse"](result["within_budget"])
+}
+
+craft BudgetPlannerTests__test_invalid_amounts_are_rejected(self) {
+    each value in [(-1), 1.5, true, 1000001] {
+        # py-with: self.subTest(value=value), self.assertRaises(BudgetError)
+        make _ := calculate_budget(value)
+    }
+}
+
+craft BudgetPlannerTests__test_unknown_or_invalid_allocations_are_rejected(self) {
+    # py-with: self.assertRaises(BudgetError)
+    make _ := calculate_budget("unknown")
+    # py-with: self.assertRaises(BudgetError)
+    make _ := calculate_budget({"mystery": 10})
+    # py-with: self.assertRaises(BudgetError)
+    make _ := calculate_budget({"food": (-10)})
+}
+
+craft BudgetPlannerTests__test_reference_prices_keep_their_estimated_ranges(self) {
+    make result := calculate_budget()
+    make buckwheat := next("(row for row in result['reference_prices'] if row['item'] == 'Гречка')")
+    make _ := self["assertEqual"]([buckwheat["min_uah"], buckwheat["max_uah"]], [75, 88])
+    make _ := self["assertIn"]("не проверена", result["price_basis"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

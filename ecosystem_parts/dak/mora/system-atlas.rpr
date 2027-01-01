@@ -1,0 +1,419 @@
+# Converted from JavaScript: mora/system-atlas.js
+# Target language: Reaper (.rpr)
+
+make VALID_STATUSES := new Set(["implemented", "partial", "specified", "source-pinned"])
+
+craft isRecord(value) {
+  yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft validateSystemAtlasRegistry(registry) {
+  make errors := []
+  # js: if (!isRecord(registry)) return { valid: false, errors: ["Registry must be an object."] };
+  # js: if (registry.schema !== "dak.component-fabric.v1") errors.push("Unsupported Component Fabric schema.");
+  # js: if (registry.version !== 1) errors.push("Unsupported Component Fabric version.");
+  # js: if (!isRecord(registry.policy)) errors.push("Registry policy is missing.");
+  # js: else {
+    # js: for (const key of ["runtime_loading", "automatic_build", "automatic_execution"]) {
+      # js: if (registry.policy[key] !== false) errors.push("Unsafe registry policy: " + key + " must be false.");
+    }
+  }
+  # js: if (!Array.isArray(registry.layers) || registry.layers.length === 0) errors.push("At least one layer is required.");
+  # js: if (!Array.isArray(registry.components) || registry.components.length === 0 || registry.components.length > 128) {
+    # js: errors.push("Component count must be between 1 and 128.");
+  }
+  # js: if (errors.length) return { valid: false, errors };
+
+  make layerIds := new Set()
+  # js: for (const layer of registry.layers) {
+    # js: if (!isRecord(layer) || typeof layer.id !== "string" || !layer.id || typeof layer.name !== "string") {
+      # js: errors.push("Every layer must have a stable ID and name.");
+      # js: continue;
+    }
+    # js: if (layerIds.has(layer.id)) errors.push("Duplicate layer ID: " + layer.id);
+    # js: layerIds.add(layer.id);
+  }
+
+  make ids := new Set()
+  # js: for (const component of registry.components) {
+    # js: if (!isRecord(component) || typeof component.id !== "string" || !component.id ||
+        # js: typeof component.name !== "string" || !Array.isArray(component.depends_on)) {
+      # js: errors.push("Every component must have an ID, name and dependency list.");
+      # js: continue;
+    }
+    # js: if (ids.has(component.id)) errors.push("Duplicate component ID: " + component.id);
+    # js: ids.add(component.id);
+    # js: if (!layerIds.has(component.layer)) errors.push("Unknown layer for " + component.id + ": " + component.layer);
+    # js: if (!VALID_STATUSES.has(component.status)) errors.push("Unknown maturity for " + component.id + ": " + component.status);
+    # js: if (component.auto_build !== false) errors.push("Automatic build must remain disabled for " + component.id);
+    # js: if (component.auto_execute !== false) errors.push("Automatic execution must remain disabled for " + component.id);
+    # js: if (!Array.isArray(component.paths) || !Array.isArray(component.contracts) || !Array.isArray(component.provides)) {
+      # js: errors.push("Component metadata arrays are incomplete for " + component.id);
+    }
+  }
+
+  # js: for (const component of registry.components) {
+    # js: if (!isRecord(component) || typeof component.id !== "string" || !Array.isArray(component.depends_on)) continue;
+    make seen := new Set()
+    # js: for (const dependency of component.depends_on) {
+      # js: if (typeof dependency !== "string" || !ids.has(dependency)) {
+        # js: errors.push("Unknown dependency for " + component.id + ": " + String(dependency));
+      # js: } else if (dependency === component.id) {
+        # js: errors.push("Self dependency: " + component.id);
+      # js: } else if (seen.has(dependency)) {
+        # js: errors.push("Duplicate dependency for " + component.id + ": " + dependency);
+      }
+      # js: seen.add(dependency);
+    }
+  }
+
+  make byId := new Map(registry.components.filter((item) => isRecord(item) && typeof item.id === "string").map((item) => [item.id, item]))
+  make visiting := new Set()
+  make visited := new Set()
+  craft visit(id) {
+    # js: if (visiting.has(id)) {
+      # js: errors.push("Dependency cycle includes " + id);
+      yield nothing
+    }
+    # js: if (visited.has(id)) return;
+    # js: visiting.add(id);
+    make item := byId.get(id)
+    # js: for (const dependency of Array.isArray(item?.depends_on) ? item.depends_on : []) {
+      # js: if (byId.has(dependency)) visit(dependency);
+    }
+    # js: visiting.delete(id);
+    # js: visited.add(id);
+  }
+  # js: for (const item of byId.values()) visit(item.id);
+  yield { valid: errors.length === 0, errors }
+}
+
+craft buildSystemAtlasModel(registry) {
+  make validation := validateSystemAtlasRegistry(registry)
+  # js: if (!validation.valid) throw new Error("Component Fabric registry is invalid: " + validation.errors.join("; "));
+  make componentById := new Map(registry.components.map((item) => [item.id, item]))
+  make dependents := new Map(registry.components.map((item) => [item.id, []]))
+  # js: for (const component of registry.components) {
+    # js: for (const dependency of component.depends_on) dependents.get(dependency).push(component.id);
+  }
+  make layers := registry.layers.slice().sort((a, b) => a.order - b.order).map((layer) => ({
+    # js: ...layer,
+    # js: components: registry.components.filter((item) => item.layer === layer.id).map((item) => ({
+      # js: ...item, dependent_ids: dependents.get(item.id).slice()
+    # js: }))
+  # js: }));
+  make components := registry.components.map((item) => ({
+    # js: ...item,
+    # js: layer_name: registry.layers.find((layer) => layer.id === item.layer)?.name ?? item.layer,
+    # js: dependent_ids: dependents.get(item.id).slice(),
+    # js: dependency_names: item.depends_on.map((id) => componentById.get(id)?.name ?? id)
+  # js: }));
+  make statusCounts := Object.fromEntries(Array.from(VALID_STATUSES, (status) => [
+    # js: status, components.filter((item) => item.status === status).length
+  # js: ]));
+  yield {
+    # js: layers,
+    # js: components,
+    # js: summary: {
+      # js: component_count: components.length,
+      # js: layer_count: layers.length,
+      # js: dependency_count: components.reduce((total, item) => total + item.depends_on.length, 0),
+      # js: external_count: components.filter((item) => item.kind === "external-project").length,
+      # js: implemented_count: statusCounts.implemented,
+      # js: status_counts: statusCounts
+    }
+  }
+}
+
+craft filterSystemAtlasComponents(components, filters) {
+  make query := String(filters.query ?? "").trim().toLocaleLowerCase()
+  make layer := filters.layer ?? "all"
+  make status := filters.status ?? "all"
+  yield components.filter((component) => {
+    # js: if (layer !== "all" && component.layer !== layer) return false;
+    # js: if (status !== "all" && component.status !== status) return false;
+    # js: if (!query) return true;
+    make searchable := [
+      # js: component.id, component.name, component.kind, component.layer, component.description,
+      # js: ...(component.paths ?? []), ...(component.contracts ?? []),
+      # js: ...(component.provides ?? []), ...(component.depends_on ?? [])
+    # js: ].join(" ").toLocaleLowerCase();
+    yield searchable.includes(query)
+  # js: });
+}
+
+craft createSystemAtlasDependencyPlan(registry, targetId) {
+  make validation := validateSystemAtlasRegistry(registry)
+  # js: if (!validation.valid) throw new Error("Cannot plan an invalid registry: " + validation.errors.join("; "));
+  make byId := new Map(registry.components.map((item) => [item.id, item]))
+  # js: if (!byId.has(targetId)) throw new Error("Unknown component: " + targetId);
+  make included := new Set()
+  craft collect(id) {
+    # js: if (included.has(id)) return;
+    # js: included.add(id);
+    # js: for (const dependency of byId.get(id).depends_on) collect(dependency);
+  }
+  # js: collect(targetId);
+
+  make ordered := []
+  make visited := new Set()
+  make visiting := new Set()
+  craft append(id) {
+    # js: if (visited.has(id)) return;
+    # js: if (visiting.has(id)) throw new Error("Dependency cycle includes " + id);
+    # js: visiting.add(id);
+    # js: for (const dependency of byId.get(id).depends_on) append(dependency);
+    # js: visiting.delete(id);
+    # js: visited.add(id);
+    # js: ordered.push(byId.get(id));
+  }
+  # js: for (const item of registry.components) if (included.has(item.id)) append(item.id);
+  yield ordered
+}
+
+craft appendText(parent, tag, className, value) {
+  make node := document.createElement(tag)
+  # js: if (className) node.className = className;
+  # js: node.textContent = String(value ?? "");
+  # js: parent.append(node);
+  yield node
+}
+
+craft appendChips(parent, title, values, onChoose) {
+  # js: if (!Array.isArray(values) || values.length === 0) return;
+  make group := document.createElement("section")
+  # js: group.className = "atlas-detail-group";
+  # js: appendText(group, "h4", "", title);
+  make chips := document.createElement("div")
+  # js: chips.className = "atlas-chips";
+  # js: for (const value of values) {
+    make chip := document.createElement("button")
+    # js: chip.type = "button";
+    # js: chip.className = "atlas-chip";
+    # js: chip.textContent = value.label;
+    # js: chip.title = value.title ?? value.label;
+    # js: if (onChoose && value.id) chip.addEventListener("click", () => onChoose(value.id));
+    # js: else chip.disabled = true;
+    # js: chips.append(chip);
+  }
+  # js: group.append(chips);
+  # js: parent.append(group);
+}
+
+craft initializeSystemAtlasPanel(appWindow) {
+  make root := appWindow.querySelector("[data-system-atlas]")
+  # js: if (!root) return;
+  make summaryNode := root.querySelector("[data-atlas-summary]")
+  make noticeNode := root.querySelector("[data-atlas-notice]")
+  make searchInput := root.querySelector("[data-atlas-search]")
+  make layerSelect := root.querySelector("[data-atlas-layer]")
+  make statusSelect := root.querySelector("[data-atlas-status]")
+  make graphNode := root.querySelector("[data-atlas-graph]")
+  make inspectorNode := root.querySelector("[data-atlas-inspector]")
+  make planNode := root.querySelector("[data-atlas-plan]")
+  make resetButton := root.querySelector("[data-atlas-reset]")
+  make planButton := root.querySelector("[data-atlas-build-plan]")
+  # js: if (!summaryNode || !noticeNode || !searchInput || !layerSelect || !statusSelect ||
+      # js: !graphNode || !inspectorNode || !planNode || !planButton) return;
+
+  # js: let registry;
+  # js: let model;
+  vary selectedId := ""
+  vary activePlan := []
+  vary filtered := []
+
+  make choose := (id) => {
+    # js: if (!model.components.some((item) => item.id === id)) return;
+    # js: selectedId = id;
+    # js: activePlan = [];
+    # js: render();
+  }
+
+  make renderSummary := () => {
+    # js: summaryNode.replaceChildren();
+    make cards := [
+      # js: [model.summary.component_count, "компонентов"],
+      # js: [model.summary.layer_count, "слоёв системы"],
+      # js: [model.summary.dependency_count, "связей-зависимостей"],
+      # js: [model.summary.external_count, "внешних workbench"]
+    # js: ];
+    # js: for (const [value, label] of cards) {
+      make card := document.createElement("div")
+      # js: card.className = "atlas-summary-card";
+      # js: appendText(card, "strong", "", value);
+      # js: appendText(card, "span", "", label);
+      # js: summaryNode.append(card);
+    }
+  }
+
+  make renderGraph := () => {
+    # js: graphNode.replaceChildren();
+    make visibleIds := new Set(filtered.map((item) => item.id))
+    # js: for (const layer of model.layers) {
+      make members := layer.components.filter((item) => visibleIds.has(item.id))
+      # js: if (members.length === 0) continue;
+      make section := document.createElement("section")
+      # js: section.className = "atlas-layer";
+      make heading := document.createElement("div")
+      # js: heading.className = "atlas-layer-heading";
+      # js: appendText(heading, "h3", "", layer.name);
+      # js: appendText(heading, "span", "", members.length + " / " + layer.components.length);
+      # js: section.append(heading);
+      make nodes := document.createElement("div")
+      # js: nodes.className = "atlas-layer-nodes";
+      # js: for (const component of members) {
+        make button := document.createElement("button")
+        # js: button.type = "button";
+        # js: button.className = "atlas-node";
+        # js: button.dataset.atlasNode = component.id;
+        # js: button.setAttribute("aria-pressed", String(component.id === selectedId));
+        # js: appendText(button, "strong", "atlas-node-title", component.name);
+        # js: appendText(button, "span", "atlas-node-meta", component.kind + " · " + component.status);
+        # js: appendText(button, "span", "atlas-node-links",
+          # js: component.depends_on.length + " prerequisites · " + component.dependent_ids.length + " dependents");
+        # js: button.addEventListener("click", () => choose(component.id));
+        # js: nodes.append(button);
+      }
+      # js: section.append(nodes);
+      # js: graphNode.append(section);
+    }
+    # js: if (filtered.length === 0) appendText(graphNode, "p", "atlas-empty", "Ничего не найдено. Измените запрос или фильтры.");
+  }
+
+  make renderInspector := () => {
+    # js: inspectorNode.replaceChildren();
+    make component := model.components.find((item) => item.id === selectedId)
+    # js: if (!component) {
+      # js: appendText(inspectorNode, "p", "atlas-empty", "Выберите компонент на карте.");
+      yield nothing
+    }
+    # js: appendText(inspectorNode, "p", "atlas-kicker", component.layer_name);
+    # js: appendText(inspectorNode, "h3", "atlas-inspector-title", component.name);
+    make status := appendText(inspectorNode, "span", "atlas-status atlas-status-" + component.status, component.status)
+    # js: status.title = "Зрелость из каталога Component Fabric";
+    # js: appendText(inspectorNode, "p", "atlas-description", component.description);
+    # js: appendText(inspectorNode, "p", "atlas-meta-line", component.kind + " · " + component.id);
+    # js: appendChips(inspectorNode, "Зависит от", component.depends_on.map((id) => ({
+      # js: id, label: model.components.find((item) => item.id === id)?.name ?? id
+    # js: })), choose);
+    # js: appendChips(inspectorNode, "От него зависят", component.dependent_ids.map((id) => ({
+      # js: id, label: model.components.find((item) => item.id === id)?.name ?? id
+    # js: })), choose);
+    # js: appendChips(inspectorNode, "Предоставляет", (component.provides ?? []).map((label) => ({ label })));
+    # js: appendChips(inspectorNode, "Контракты", (component.contracts ?? []).map((label) => ({ label })));
+    make paths := document.createElement("section")
+    # js: paths.className = "atlas-detail-group";
+    # js: appendText(paths, "h4", "", "Владение исходниками");
+    make list := document.createElement("ul")
+    # js: list.className = "atlas-path-list";
+    # js: for (const path of component.paths ?? []) appendText(list, "li", "", path);
+    # js: paths.append(list);
+    # js: inspectorNode.append(paths);
+    make note := appendText(inspectorNode, "p", "atlas-boundary-note",
+      # js: component.status === "source-pinned"
+        # js: ? "Исходный проект закреплён в портфеле. Это не означает его автоматическую сборку или включение в ядро."
+        # js: : "Зрелость отражает запись каталога. Она не является сигналом работающего процесса или подтверждением загрузки в ядро.");
+    # js: note.dataset.atlasBoundary = "true";
+  }
+
+  make renderPlan := () => {
+    # js: planNode.replaceChildren();
+    # js: if (activePlan.length === 0) {
+      # js: appendText(planNode, "p", "atlas-plan-empty", "План ещё не построен. Он покажет только порядок зависимостей, без запуска и сборки.");
+      yield nothing
+    }
+    make heading := appendText(planNode, "p", "atlas-plan-caption",
+      # js: "Порядок для " + activePlan[activePlan.length - 1].name + " · " + activePlan.length + " компонентов");
+    # js: heading.setAttribute("aria-live", "polite");
+    make list := document.createElement("ol")
+    # js: list.className = "atlas-plan-list";
+    # js: activePlan.forEach((item, index) => {
+      make row := document.createElement("li")
+      # js: appendText(row, "span", "atlas-plan-index", String(index + 1).padStart(2, "0"));
+      make copy := document.createElement("div")
+      # js: appendText(copy, "strong", "", item.name);
+      # js: appendText(copy, "small", "", item.id + " · " + item.status);
+      # js: row.append(copy);
+      # js: list.append(row);
+    # js: });
+    # js: planNode.append(list);
+  }
+
+  make render := () => {
+    # js: if (!model) return;
+    # js: filtered = filterSystemAtlasComponents(model.components, {
+      # js: query: searchInput.value,
+      # js: layer: layerSelect.value,
+      # js: status: statusSelect.value
+    # js: });
+    # js: if (!filtered.some((item) => item.id === selectedId)) {
+      make nextSelectedId := filtered[0]?.id ?? ""
+      # js: if (nextSelectedId !== selectedId) activePlan = [];
+      # js: selectedId = nextSelectedId;
+    }
+    # js: renderGraph();
+    # js: renderInspector();
+    # js: renderPlan();
+    # js: noticeNode.textContent = "Каталог проверен · " + model.summary.component_count +
+      # js: " компонентов · источник: Component Fabric v1. Данные декларативные; live kernel / process telemetry не подключена.";
+  }
+
+  # js: try {
+    # js: noticeNode.textContent = "Читаю канонический каталог Component Fabric…";
+    make response := await fetch("../catalogs/dak-component-fabric.v1.json", { cache: "no-store" })
+    # js: if (!response.ok) throw new Error("HTTP " + response.status + " при чтении каталога Component Fabric.");
+    # js: registry = await response.json();
+    make validation := validateSystemAtlasRegistry(registry)
+    # js: if (!validation.valid) throw new Error(validation.errors.join("; "));
+    # js: model = buildSystemAtlasModel(registry);
+    # js: selectedId = model.components.some((item) => item.id === "desktop-framework")
+      # js: ? "desktop-framework" : model.components[0]?.id ?? "";
+
+    # js: layerSelect.replaceChildren();
+    make allLayers := document.createElement("option")
+    # js: allLayers.value = "all";
+    # js: allLayers.textContent = "Все слои";
+    # js: layerSelect.append(allLayers);
+    # js: for (const layer of model.layers) {
+      make option := document.createElement("option")
+      # js: option.value = layer.id;
+      # js: option.textContent = layer.name;
+      # js: layerSelect.append(option);
+    }
+
+    # js: renderSummary();
+    # js: render();
+    # js: searchInput.addEventListener("input", render);
+    # js: layerSelect.addEventListener("change", render);
+    # js: statusSelect.addEventListener("change", render);
+    # js: if (resetButton) {
+      # js: resetButton.addEventListener("click", () => {
+        # js: searchInput.value = "";
+        # js: layerSelect.value = "all";
+        # js: statusSelect.value = "all";
+        # js: selectedId = model.components.some((item) => item.id === "desktop-framework")
+          # js: ? "desktop-framework" : model.components[0]?.id ?? "";
+        # js: activePlan = [];
+        # js: render();
+      # js: });
+    }
+    # js: planButton.addEventListener("click", () => {
+      # js: try {
+        # js: activePlan = createSystemAtlasDependencyPlan(registry, selectedId);
+        # js: renderPlan();
+      # js: } catch (error) {
+        # js: activePlan = [];
+        # js: renderPlan();
+        # js: noticeNode.textContent = error instanceof Error ? error.message : "Не удалось построить граф зависимостей.";
+      }
+    # js: });
+  # js: } catch (error) {
+    # js: noticeNode.textContent = error instanceof Error ? error.message : "Не удалось загрузить System Atlas.";
+    # js: noticeNode.classList.add("atlas-notice-error");
+    # js: graphNode.replaceChildren();
+    # js: inspectorNode.replaceChildren();
+    # js: planNode.replaceChildren();
+    # js: appendText(graphNode, "p", "atlas-empty", "System Atlas недоступен: проверьте доступность каталога Component Fabric.");
+    # js: appendText(inspectorNode, "p", "atlas-empty", "Инспектор скрыт, поскольку источник не прошёл проверку.");
+  }
+}

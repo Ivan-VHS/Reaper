@@ -1,0 +1,66 @@
+# Layer contract: Network & Application Protocols.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "network-protocols",
+        "Network & Application Protocols",
+        "Network layers, transport/security protocols, API contracts and HTTP semantics.",
+        "domains/technical_vocabulary/layers/network-protocols.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0192",
+            "RPR-TVT-0194",
+            "RPR-TVT-0195",
+            "RPR-TVT-0196",
+            "RPR-TVT-0197",
+            "RPR-TVT-0198",
+            "RPR-TVT-0199",
+            "RPR-TVT-0200",
+            "RPR-TVT-0201",
+            "RPR-TVT-0202",
+            "RPR-TVT-0203",
+            "RPR-TVT-0204",
+            "RPR-TVT-0205",
+            "RPR-TVT-0206",
+            "RPR-TVT-0207",
+            "RPR-TVT-0208",
+            "RPR-TVT-0209",
+            "RPR-TVT-0210",
+            "RPR-TVT-0211",
+            "RPR-TVT-0212",
+            "RPR-TVT-0213",
+            "RPR-TVT-0214",
+            "RPR-TVT-0215",
+            "RPR-TVT-0216",
+            "RPR-TVT-0217",
+            "RPR-TVT-0218",
+            "RPR-TVT-0219",
+            "RPR-TVT-0220",
+            "RPR-TVT-0221",
+            "RPR-TVT-0222",
+            "RPR-TVT-0223",
+            "RPR-TVT-0224",
+            "RPR-TVT-0400"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "network-protocols" or layer[5] != "metadata_only" or size(layer[6]) != 33 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

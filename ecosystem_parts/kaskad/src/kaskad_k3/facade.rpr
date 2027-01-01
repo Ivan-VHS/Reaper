@@ -1,0 +1,92 @@
+# Converted from Python: src/kaskad_k3/facade.py
+# Target language: Reaper (.rpr)
+
+# Single command entry point for Kaskad's arithmetic and research workflow.
+#
+# The dispatcher preserves the existing exact-arithmetic, plan-validation and
+# event-ledger implementations while giving clients one stable public call.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import asdict, is_dataclass
+# py-import: from typing import Any, Mapping
+# py-import: from .computation_pipeline import ComputationPlan, validate_plan
+# py-import: from .research_ledger import ResearchLedger
+# py-import: from .workbench import calculate
+# class FacadeError(ValueError)
+# Invalid facade operation or missing command arguments.
+craft execute() {
+    # Execute one supported Kaskad command through the unified facade.
+    #
+    #     Supported commands:
+    #       - calculate: left, right, operation
+    #       - validate_plan: plan
+    #       - ledger.add_hypothesis / ledger.add_evidence / ledger.review_hypothesis
+    #       - ledger.add_sample_assessment / ledger.evidence_for
+    #       - ledger.verify_chain / ledger.snapshot
+    #
+    #     Domain validation and proof/evidence boundaries remain owned by the
+    #     canonical services. This dispatcher only validates the command envelope.
+    #
+    if ((not isinstance(command, str)) or (not command["strip"]())) {
+        # py-stmt: raise FacadeError('command must be a non-empty string')
+    }
+    if (command == "calculate") {
+        # py-try
+        yield calculate(arguments["left"], arguments["right"], arguments["operation"])
+        # py-except KeyError
+        # py-stmt: raise FacadeError(f'calculate missing argument: {exc.args[0]}') from exc
+    }
+    if (command == "validate_plan") {
+        make plan := arguments["get"]("plan")
+        if (not isinstance(plan, ComputationPlan)) {
+            # py-stmt: raise FacadeError('validate_plan requires a ComputationPlan')
+        }
+        yield validate_plan(plan)["to_dict"]()
+    }
+    make ledger_commands := ["ledger.add_hypothesis", "ledger.add_evidence", "ledger.review_hypothesis", "ledger.add_sample_assessment", "ledger.evidence_for", "ledger.verify_chain", "ledger.snapshot"]
+    if (not (command in ledger_commands)) {
+        # py-stmt: raise FacadeError(f'unsupported command: {command}')
+    }
+    make ledger := arguments["get"]("ledger")
+    if (not isinstance(ledger, ResearchLedger)) {
+        # py-stmt: raise FacadeError(f'{command} requires a ResearchLedger')
+    }
+    make payload := "{key: value for key, value in arguments.items() if key != 'ledger'}"
+    # py-try
+    if (command == "ledger.add_hypothesis") {
+        vary result := ledger["add_hypothesis"]()
+    } else {
+        if (command == "ledger.add_evidence") {
+            vary result := ledger["add_evidence"]()
+        } else {
+            if (command == "ledger.review_hypothesis") {
+                vary result := ledger["review_hypothesis"]()
+            } else {
+                if (command == "ledger.add_sample_assessment") {
+                    vary result := ledger["add_sample_assessment"]()
+                } else {
+                    if (command == "ledger.evidence_for") {
+                        vary result := ledger["evidence_for"]()
+                    } else {
+                        if (command == "ledger.verify_chain") {
+                            if payload {
+                                # py-stmt: raise FacadeError('ledger.verify_chain accepts no extra arguments')
+                            }
+                            yield ledger["verify_chain"]()
+                        } else {
+                            if payload {
+                                # py-stmt: raise FacadeError('ledger.snapshot accepts no extra arguments')
+                            }
+                            yield ledger["snapshot"]()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    # py-except TypeError
+    # py-stmt: raise FacadeError(f'{command} argument contract: {exc}') from exc
+    if isinstance(result, list) {
+        yield "[asdict(item) if is_dataclass(item) else item for item in result]"
+    }
+    yield pick(is_dataclass(result), asdict(result), result)
+}

@@ -1,0 +1,476 @@
+# DIND Studio application dispatcher.
+# All DIND application/domain logic is written in Reaper .rpr.
+import "core.rpr" as core
+import "project.rpr" as project
+import "project_io.rpr" as project_io
+import "timeline.rpr" as timeline
+import "animation.rpr" as animation
+import "animation_generation.rpr" as generation
+import "rig.rpr" as rig
+import "spritesheet.rpr" as spritesheet
+import "camera.rpr" as camera
+import "compositing.rpr" as composite
+import "color.rpr" as color
+import "render.rpr" as render
+import "studio.rpr" as studio
+import "pipeline.rpr" as pipeline
+import "delivery.rpr" as delivery
+import "dind.rpr" as facade
+
+export craft dind_studio_info() {
+    vary info := map_new()
+    change info := map_alter(info, "application", "DIND")
+    change info := map_alter(info, "version", core["DIND_VERSION"])
+    change info := map_alter(info, "source_language", "Reaper .rpr only")
+    change info := map_alter(info, "project_schema", core["DIND_PROJECT_SCHEMA"])
+    change info := map_alter(info, "workspace", studio["dind_studio_workspace_report"]())
+    change info := map_alter(info, "implemented_domain_modules", [
+        "project_model", "scene_shot_asset_model", "frame_timeline",
+        "numeric_keyframes", "easing", "animation_pose_contracts",
+        "virtual_camera", "Soviet_lens_profiles", "compositor_graph_validation",
+        "color_and_mastering_descriptors", "render_job_planning",
+        "project_persistence", "production_pipeline", "delivery_profiles",
+        "capability_registry", "department_catalog",
+        "deterministic_frame_jobs", "temporal_window_planning",
+        "vector_frame_svg_generation", "skeleton_and_ik_contracts",
+        "sprite_atlas_and_palette_contracts", "temporal_visual_qc_gates"
+    ])
+    change info := map_alter(info, "not_connected", [
+        "native_window_renderer_and_input_loop",
+        "video_decode_and_encode",
+        "frame_renderer_and_GPU_command_dispatch",
+        "path_tracing_and_physical_simulation",
+        "live_audio_engine",
+        "diffusion_and_ControlNet_model_runtime",
+        "native_raster_video_render_and_image_sequence_writer"
+    ])
+    change info := map_alter(info, "capability_matrix", facade["dind_capability_matrix"]())
+    change info := map_alter(info, "departments", facade["dind_department_catalog"]())
+    change info := map_alter(info, "audio_owner", "VentuSample")
+    yield info
+}
+
+export craft dind_run(request) {
+    when kind(request) != "map" {
+        yield core["dind_result"]("error", "DIND-APP-0001",
+            "Request must be a JSON object/map.", [])
+    }
+    make action := get(request, "action", "studio.info")
+
+    when action == "studio.info" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "DIND Studio capability and implementation report.", dind_studio_info())
+    }
+    when action == "studio.layout" {
+        make scene := studio["dind_studio_scene"]()
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Semantic workspace layout validated.",
+            [studio["dind_studio_scene_valid"](), scene])
+    }
+    when action == "project.create" {
+        yield project["dind_project_create"](
+            get(request, "name", "Untitled DIND Project"),
+            get(request, "width", 1920),
+            get(request, "height", 1080),
+            get(request, "fps", 24),
+            get(request, "duration_frames", 1440),
+            get(request, "color_pipeline", "acescg")
+        )
+    }
+    when action == "project.save" {
+        yield project_io["dind_project_save"](
+            get(request, "project", nothing),
+            get(request, "path", "")
+        )
+    }
+    when action == "project.load" {
+        yield project_io["dind_project_load"](
+            get(request, "path", "")
+        )
+    }
+    when action == "project.validate" {
+        make checked := project["dind_project_validate"](get(request, "project", nothing))
+        yield core["dind_result"](
+            checked[0] == true ? "ok" : "error",
+            checked[0] == true ? "DIND-OK" : "DIND-PROJECT-INVALID",
+            "Project validation completed.", checked[1]
+        )
+    }
+    when action == "scene.create" {
+        yield project["dind_scene_create"](
+            get(request, "id", ""), get(request, "name", ""),
+            get(request, "start_frame", 0), get(request, "duration_frames", 1)
+        )
+    }
+    when action == "shot.create" {
+        yield project["dind_shot_create"](
+            get(request, "id", ""),
+            get(request, "scene_id", ""),
+            get(request, "name", ""),
+            get(request, "start_frame", 0),
+            get(request, "duration_frames", 1),
+            get(request, "description", ""),
+            get(request, "camera_profile_id", "")
+        )
+    }
+    when action == "project.add_shot" {
+        yield project["dind_project_add_shot"](
+            get(request, "project", nothing), get(request, "shot", nothing)
+        )
+    }
+    when action == "project.add_scene" {
+        yield project["dind_project_add_scene"](
+            get(request, "project", nothing), get(request, "scene", nothing)
+        )
+    }
+    when action == "track.create" {
+        yield project["dind_track_create"](
+            get(request, "id", ""), get(request, "label", ""),
+            get(request, "kind", "video"), get(request, "blend_mode", "normal")
+        )
+    }
+    when action == "project.add_track" {
+        yield project["dind_project_add_track"](
+            get(request, "project", nothing), get(request, "track", nothing)
+        )
+    }
+    when action == "asset.create" {
+        yield project["dind_asset_create"](
+            get(request, "id", ""), get(request, "kind", "image"),
+            get(request, "label", ""), get(request, "source_uri", ""),
+            get(request, "metadata", map_new())
+        )
+    }
+    when action == "project.add_asset" {
+        yield project["dind_project_add_asset"](
+            get(request, "project", nothing), get(request, "asset", nothing)
+        )
+    }
+    when action == "timeline.snapshot.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Timeline snapshot validation completed.",
+            timeline["dind_timeline_snapshot_valid"](
+                get(request, "tracks", []),
+                get(request, "clips", []),
+                get(request, "duration_frames", 1)
+            ))
+    }
+    when action == "timeline.clip.create" {
+        yield timeline["dind_clip_create"](
+            get(request, "id", ""),
+            get(request, "track_id", ""),
+            get(request, "start_frame", 0),
+            get(request, "source_in_frame", 0),
+            get(request, "source_out_frame", 1),
+            get(request, "duration_frames", 1),
+            get(request, "speed_ratio", 1),
+            get(request, "media_kind", "video")
+        )
+    }
+    when action == "timeline.keyframe.create" {
+        yield timeline["dind_keyframe_create"](
+            get(request, "frame", 0),
+            get(request, "value", 0),
+            get(request, "interpolation", "linear")
+        )
+    }
+    when action == "timeline.seconds_to_frames" {
+        yield core["dind_result"]("ok", "DIND-OK", "Frame conversion completed.",
+            timeline["dind_seconds_to_frames"](
+                get(request, "seconds", 0), get(request, "fps", 24)
+            ))
+    }
+    when action == "timeline.evaluate_keyframes" {
+        yield core["dind_result"]("ok", "DIND-OK", "Keyframe evaluation completed.",
+            timeline["dind_evaluate_keyframes"](
+                get(request, "keyframes", []), get(request, "frame", 0)
+            ))
+    }
+    when action == "animation.inbetween.plan" {
+        yield core["dind_result"]("ok", "DIND-OK", "Inbetween exposure plan created.",
+            animation["dind_inbetween_plan"](
+                get(request, "start_frame", 0),
+                get(request, "end_frame", 1),
+                get(request, "exposure", 1)
+            ))
+    }
+    when action == "animation.profile.create" {
+        yield animation["dind_animation_profile"](
+            get(request, "style", "hand_drawn_2d"),
+            get(request, "fps", 24),
+            get(request, "drawing_exposure", 2),
+            get(request, "interpolation", "linear")
+        )
+    }
+    when action == "animation.exposure.create" {
+        yield animation["dind_exposure_create"](
+            get(request, "frame", 0),
+            get(request, "drawing_id", ""),
+            get(request, "hold_frames", 1),
+            get(request, "layer_id", "INK")
+        )
+    }
+    when action == "animation.exposure_sheet.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Exposure-sheet validation completed.",
+            animation["dind_exposure_sheet_valid"](
+                get(request, "exposures", []), get(request, "duration_frames", 1)
+            ))
+    }
+    when action == "animation.onion_skin.profile" {
+        yield animation["dind_onion_skin_profile"](
+            get(request, "before_frames", 2),
+            get(request, "after_frames", 2),
+            get(request, "opacity", 0.35)
+        )
+    }
+    when action == "animation.pose.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Pose validation completed.",
+            animation["dind_pose_valid"](get(request, "pose", nothing)))
+    }
+    when action == "camera.move.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Camera move validation completed.",
+            camera["dind_camera_move_valid"](get(request, "move", nothing)))
+    }
+    when action == "camera.profile.create" {
+        yield camera["dind_virtual_camera_profile"](
+            get(request, "camera", nothing),
+            get(request, "move", nothing),
+            get(request, "stabilization", false),
+            get(request, "depth_of_field", true)
+        )
+    }
+    when action == "camera.lens.profile" {
+        yield core["dind_result"]("ok", "DIND-OK", "Lens profile lookup completed.",
+            camera["dind_lens_profile"](get(request, "name", "")))
+    }
+    when action == "camera.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Camera validation completed.",
+            camera["dind_camera_valid"](get(request, "camera", nothing)))
+    }
+    when action == "composite.node.create" {
+        yield composite["dind_composite_node"](
+            get(request, "id", ""),
+            get(request, "node_type", "footage"),
+            get(request, "inputs", [])
+        )
+    }
+    when action == "composite.graph.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Compositor graph validation completed.",
+            composite["dind_composite_graph_validate"](get(request, "nodes", [])))
+    }
+    when action == "color.master.profile.create" {
+        yield color["dind_color_master_profile"](
+            get(request, "color_pipeline", "acescg"),
+            get(request, "bit_depth", 16),
+            get(request, "hdr_enabled", false),
+            get(request, "display_transform", "ACES"),
+            get(request, "film_look", "neutral_reference")
+        )
+    }
+    when action == "color.grade.create" {
+        yield color["dind_grade_create"](
+            get(request, "exposure_ev", 0),
+            get(request, "contrast", 1),
+            get(request, "saturation", 1),
+            get(request, "temperature", 0),
+            get(request, "tint", 0)
+        )
+    }
+    when action == "color.master.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Color mastering validation completed.",
+            color["dind_mastering_valid"](
+                get(request, "color_pipeline", "acescg"),
+                get(request, "bit_depth", 16),
+                get(request, "hdr_enabled", false)
+            ))
+    }
+    when action == "pipeline.default" {
+        yield core["dind_result"]("ok", "DIND-OK", "Default film production pipeline created.",
+            pipeline["dind_pipeline_default"]())
+    }
+    when action == "pipeline.validate" {
+        yield core["dind_result"]("ok", "DIND-OK", "Pipeline validation completed.",
+            pipeline["dind_pipeline_valid"](get(request, "records", [])))
+    }
+    when action == "pipeline.handoff.ready" {
+        yield core["dind_result"]("ok", "DIND-OK", "Pipeline handoff gate evaluated.",
+            pipeline["dind_pipeline_handoff_ready"](
+                get(request, "stage", "storyboard"), get(request, "records", [])
+            ))
+    }
+    when action == "pipeline.transition" {
+        yield pipeline["dind_stage_transition"](
+            get(request, "stage", ""),
+            get(request, "current_status", ""),
+            get(request, "next_status", ""),
+            get(request, "evidence_count", 0),
+            get(request, "approved_prerequisites", 0),
+            get(request, "revision", 1)
+        )
+    }
+    when action == "delivery.profile.create" {
+        yield delivery["dind_render_profile_create"](
+            get(request, "format", "prores_4444"),
+            get(request, "width", 1920),
+            get(request, "height", 1080),
+            get(request, "fps", 24),
+            get(request, "bit_depth", 10),
+            get(request, "color_pipeline", "rec709"),
+            get(request, "audio_sample_rate", 48000),
+            get(request, "alpha", false)
+        )
+    }
+    when action == "delivery.plan" {
+        yield delivery["dind_delivery_plan"](get(request, "profile", map_new()))
+    }
+    when action == "delivery.admission" {
+        yield delivery["dind_delivery_admission"](
+            get(request, "project", nothing),
+            get(request, "pipeline_records", []),
+            get(request, "profile", map_new())
+        )
+    }
+    when action == "render.plan" {
+        yield render["dind_render_plan"](
+            get(request, "project", nothing),
+            get(request, "render", nothing),
+            get(request, "backend", map_new())
+        )
+    }
+    when action == "timeline.snapshot.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Timeline snapshot validation completed.",
+            timeline["dind_timeline_snapshot_valid"](
+                get(request, "tracks", []),
+                get(request, "clips", []),
+                get(request, "duration_frames", 1)
+            ))
+    }
+    when action == "animation.exposure.validate" {
+        yield animation["dind_animation_frame_gate"](
+            get(request, "exposures", []),
+            get(request, "keyframes", []),
+            get(request, "duration_frames", 1)
+        )
+    }
+    when action == "pipeline.inspect" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Production pipeline snapshot.", pipeline["dind_pipeline_default"]())
+    }
+    when action == "pipeline.stage.transition" {
+        yield pipeline["dind_stage_transition"](
+            get(request, "stage", ""),
+            get(request, "current_status", ""),
+            get(request, "next_status", ""),
+            get(request, "evidence_count", 0),
+            get(request, "approved_prerequisites", 0),
+            get(request, "revision", 1)
+        )
+    }
+    when action == "delivery.profile.create" {
+        yield delivery["dind_render_profile_create"](
+            get(request, "format", ""),
+            get(request, "width", 1920),
+            get(request, "height", 1080),
+            get(request, "fps", 24),
+            get(request, "bit_depth", 8),
+            get(request, "color_pipeline", "rec709"),
+            get(request, "audio_sample_rate", 48000),
+            get(request, "alpha", false)
+        )
+    }
+    when action == "delivery.plan" {
+        yield delivery["dind_delivery_plan"](get(request, "profile", nothing))
+    }
+    when action == "delivery.admit" {
+        yield delivery["dind_delivery_admission"](
+            get(request, "project", nothing),
+            get(request, "pipeline", []),
+            get(request, "profile", nothing)
+        )
+    }
+
+    when action == "animation.generate.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Frame-generation configuration validation completed.",
+            generation["dind_generation_config_valid"](get(request, "config", nothing)))
+    }
+    when action == "animation.generate.plan" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Deterministic per-frame generation plan prepared; no model was executed.",
+            generation["dind_generation_frame_plan"](get(request, "config", nothing)))
+    }
+    when action == "animation.generate.windows" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Temporal sliding-window plan prepared.",
+            generation["dind_generation_window_plan"](
+                get(request, "start_frame", 0), get(request, "frame_count", 1),
+                get(request, "window_size", 8), get(request, "overlap", 2)))
+    }
+    when action == "animation.generate.dispatch" {
+        yield generation["dind_generation_dispatch_plan"](
+            get(request, "config", nothing), get(request, "capabilities", []),
+            get(request, "confirmed", false))
+    }
+    when action == "animation.generate.qc" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Temporal QC thresholds evaluated against supplied metric records.",
+            generation["dind_frame_qc_gate"](
+                get(request, "records", []), get(request, "minimum_clip_similarity", 0.75),
+                get(request, "maximum_lpips", 0.35), get(request, "minimum_ssim", 0.8),
+                get(request, "maximum_flicker", 0.12),
+                get(request, "maximum_identity_drift", 0.15)))
+    }
+    when action == "animation.vector.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Vector animation scene validation completed.",
+            generation["dind_vector_scene_valid"](get(request, "scene", nothing)))
+    }
+    when action == "animation.vector.frame" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "One vector animation frame evaluated to SVG.",
+            generation["dind_vector_frame_svg"](get(request, "scene", nothing),
+                get(request, "frame", 0)))
+    }
+    when action == "animation.vector.sequence" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Vector animation frame sequence generated as SVG records.",
+            generation["dind_vector_sequence_generate"](get(request, "scene", nothing),
+                get(request, "start_frame", 0), get(request, "frame_count", 1)))
+    }
+    when action == "animation.rig.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Skeleton hierarchy validation completed.",
+            rig["dind_rig_validate"](get(request, "bones", [])))
+    }
+    when action == "animation.ik.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Inverse-kinematics request validation completed.",
+            rig["dind_ik_request_valid"](get(request, "bones", []),
+                get(request, "request", nothing)))
+    }
+    when action == "animation.motion.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Animation-principles profile validation completed.",
+            rig["dind_motion_principles_valid"](get(request, "profile", nothing)))
+    }
+    when action == "animation.spritesheet.validate" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Sprite-atlas validation completed.",
+            spritesheet["dind_sprite_atlas_valid"](get(request, "atlas", nothing)))
+    }
+    when action == "animation.spritesheet.cell" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Sprite atlas cell coordinates calculated.",
+            spritesheet["dind_sprite_cell"](get(request, "atlas", nothing),
+                get(request, "frame_index", 0)))
+    }
+    when action == "animation.palette.profile" {
+        yield core["dind_result"]("ok", "DIND-OK",
+            "Palette quantization profile validated.",
+            spritesheet["dind_palette_quantization_profile"](
+                get(request, "colors", []), get(request, "dither", "none")))
+    }
+
+    yield core["dind_result"]("error", "DIND-APP-0002",
+        "Unknown action. Use studio.info to inspect the available DIND contract.", action)
+}

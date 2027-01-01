@@ -1,0 +1,43 @@
+# Reaper UI/UX Builder — tokens, semantic themes and motion budgets.
+import "core.rpr" as core
+export craft uiux_theme_catalog() { yield ["dark", "light", "mora"] }
+export craft uiux_theme_tokens(theme) {
+    when theme == "dark" { yield [["canvas", "#10151D"], ["surface", "#1B2430"], ["elevated", "#263242"], ["text", "#F3F6FA"], ["muted", "#9BA9B8"], ["accent", "#F3C969"], ["border", "#354355"], ["danger", "#E77B78"]] }
+    when theme == "light" { yield [["canvas", "#F2F5F8"], ["surface", "#FFFFFF"], ["elevated", "#E6EDF3"], ["text", "#172536"], ["muted", "#607286"], ["accent", "#315F89"], ["border", "#CBD5DF"], ["danger", "#A83B46"]] }
+    when theme == "mora" { yield [["canvas", "#050505"], ["surface", "#111111"], ["elevated", "#1B1B1B"], ["text", "#FFFFFF"], ["muted", "#B6B6B6"], ["accent", "#FFD700"], ["border", "#3A3A3A"], ["danger", "#FF7777"]] }
+    yield []
+}
+export craft uiux_tokens_valid(tokens) {
+    when not core["uiux_pairs_valid"](tokens, 64) { yield false }
+    yield size(tokens) >= 4
+}
+export craft uiux_token_overrides(base_tokens, overrides) {
+    when not uiux_tokens_valid(base_tokens) or not core["uiux_pairs_valid"](overrides, 64) { yield ["ERR", "invalid token collection"] }
+    vary output := []
+    each base in base_tokens {
+        vary replacement := base[1]
+        each override in overrides { when override[0] == base[0] { change replacement := override[1] } }
+        change output := push(output, [base[0], replacement])
+    }
+    each override in overrides {
+        vary exists := false
+        each base in base_tokens { when base[0] == override[0] { change exists := true } }
+        when not exists { change output := push(output, override) }
+    }
+    yield ["OK", output]
+}
+export craft uiux_motion_budget(requested_ms, reduce_motion, eco_visuals) {
+    when not core["uiux_integer_between"](requested_ms, 0, 5000) or kind(reduce_motion) != "boolean" or kind(eco_visuals) != "boolean" { yield ["ERR", "invalid motion policy input"] }
+    vary effective := requested_ms
+    when eco_visuals and effective > 80 { change effective := 80 }
+    when reduce_motion { change effective := 0 }
+    yield ["OK", [requested_ms, effective, reduce_motion, eco_visuals]]
+}
+export craft uiux_typography_scale(base_size, scale_factor, minimum, maximum) {
+    when not core["uiux_number_between"](base_size, 6, 96) or not core["uiux_number_between"](scale_factor, 0.5, 3) { yield ["ERR", "invalid typography parameters"] }
+    when not core["uiux_number_between"](minimum, 6, 96) or not core["uiux_number_between"](maximum, minimum, 128) { yield ["ERR", "invalid typography bounds"] }
+    vary resolved := base_size * scale_factor
+    when resolved < minimum { change resolved := minimum }
+    when resolved > maximum { change resolved := maximum }
+    yield ["OK", resolved]
+}

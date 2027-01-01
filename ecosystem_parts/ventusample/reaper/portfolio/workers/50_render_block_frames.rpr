@@ -1,0 +1,17 @@
+# VentuSample / workers / render_block_frames
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 64..8192. Host adapters must supply verified values.
+export craft validate_render_block_frames(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 64 or value > 8192 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_render_block_frames(64) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_render_block_frames(8192) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_render_block_frames(63) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_render_block_frames(8193) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_render_block_frames("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_render_block_frames(64.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_WORKERS_RENDER_BLOCK_FRAMES:PASS"

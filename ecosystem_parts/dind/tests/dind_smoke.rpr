@@ -1,0 +1,141 @@
+# DIND Reaper reference-runtime smoke and boundary tests.
+
+import "../dind.rpr" as dind
+import "../dind/core.rpr" as core
+import "../dind/timeline.rpr" as timeline
+import "../dind/animation.rpr" as animation
+import "../dind/pipeline.rpr" as pipeline
+
+make project := dind["dind_starter_project"]()
+assert(dind["dind_project_valid"](project), "starter project must validate")
+assert(dind["dind_studio_manifest_valid"](dind["dind_studio_manifest"]()), "studio manifest must validate")
+assert(core["dind_department_catalog_valid"](core["dind_department_catalog"]()), "department catalogue must validate")
+assert(core["dind_capability_catalog_valid"](core["dind_capability_catalog"]()), "capability catalogue must validate")
+
+make sequence := project[3]
+make tracks := project[4]
+make assets := [
+    ["dind.asset.v1", "asset.video.01", "media/shot-01.mov", "video", "mov", 1920, 1080, 24, 1, 240, ""],
+    ["dind.asset.v1", "asset.audio.01", "media/dialogue.wav", "audio", "wav", 0, 0, 0, 0, 600, ""]
+]
+
+assert(timeline["dind_sequence_valid"]([
+    "dind.sequence.v1", "sequence.8k", 8192, 4320, 24000, 1001, 144000, "ACEScg", 16, true
+]), "8K DCI rational-HFR sequence must validate")
+assert(not timeline["dind_sequence_valid"]([
+    "dind.sequence.v1", "sequence.too-wide", 9000, 4320, 24, 1, 1440, "ACEScg", 16, false
+]), "unsupported raster dimensions must be rejected")
+assert(not timeline["dind_sequence_valid"]([
+    "dind.sequence.v1", "sequence.bad-hdr", 1920, 1080, 24, 1, 1440, "Rec.709", 8, true
+]), "8-bit HDR must be rejected")
+
+assert(timeline["dind_assets_valid"](assets), "valid media asset records must pass")
+assert(not timeline["dind_assets_valid"]([
+    ["dind.asset.v1", "asset.bad", "media/bad.mov", "video", "mov", 1920, 1080, 24, 1, 0, ""]
+]), "zero-duration media assets must be rejected")
+
+make clip_a := ["dind.clip.v1", "clip.a", "asset.video.01", "track.video.01", 0, 0, 96, 0, true, 1.0]
+make added := timeline["dind_timeline_add_clip"](sequence, tracks, assets, [], clip_a)
+assert(added[0], "valid clip must be added")
+assert(timeline["dind_timeline_valid"](sequence, tracks, assets, added[1]), "timeline after clip insertion must validate")
+
+make clip_overlap := ["dind.clip.v1", "clip.overlap", "asset.video.01", "track.video.01", 48, 0, 96, 0, true, 1.0]
+make rejected_overlap := timeline["dind_timeline_add_clip"](sequence, tracks, assets, added[1], clip_overlap)
+assert(not rejected_overlap[0], "same-track same-layer overlap must be rejected")
+
+make moved := timeline["dind_timeline_move_clip"](sequence, tracks, assets, added[1], "clip.a", 1200)
+assert(moved[0], "clip move within sequence bounds must pass")
+make outside := timeline["dind_timeline_move_clip"](sequence, tracks, assets, moved[1], "clip.a", 1400)
+assert(not outside[0], "clip move beyond sequence end must be rejected")
+
+make trimmed := timeline["dind_timeline_trim_clip"](sequence, tracks, assets, added[1], "clip.a", 24, 72)
+assert(trimmed[0], "valid source trim must pass")
+make bad_trim := timeline["dind_timeline_trim_clip"](sequence, tracks, assets, added[1], "clip.a", 72, 24)
+assert(not bad_trim[0], "reversed source trim must be rejected")
+
+make audio_clip := ["dind.clip.v1", "clip.audio", "asset.audio.01", "track.audio.01", 0, 0, 120, 0, true, 1.0]
+make audio_added := timeline["dind_timeline_add_clip"](sequence, tracks, assets, [], audio_clip)
+assert(audio_added[0], "audio lane metadata must accept audio assets")
+make audio_on_video := timeline["dind_timeline_add_clip"](sequence, tracks, assets, [], [
+    "dind.clip.v1", "clip.bad-type", "asset.audio.01", "track.video.01", 0, 0, 120, 0, true, 1.0
+])
+assert(not audio_on_video[0], "audio assets must not be placed on picture tracks")
+
+make exposures := [
+    ["dind.exposure.v1", 0, "drawing.001", 2],
+    ["dind.exposure.v1", 2, "drawing.002", 2],
+    ["dind.exposure.v1", 4, "drawing.003", 2]
+]
+assert(animation["dind_exposure_sheet_valid"](exposures, sequence[6]), "contiguous exposure sheet must validate")
+make overlapping_exposures := [
+    ["dind.exposure.v1", 0, "drawing.001", 4],
+    ["dind.exposure.v1", 2, "drawing.002", 2]
+]
+assert(not animation["dind_exposure_sheet_valid"](overlapping_exposures, sequence[6]), "overlapping exposure holds must be rejected")
+
+make keyframes := [
+    ["dind.keyframe.v1", 0, "translate_x", 0, "linear"],
+    ["dind.keyframe.v1", 12, "translate_x", 48, "bezier"],
+    ["dind.keyframe.v1", 0, "opacity", 1, "hold"]
+]
+assert(animation["dind_keyframes_valid"](keyframes, sequence), "valid transform keyframes must pass")
+make duplicate_keyframes := [
+    ["dind.keyframe.v1", 0, "opacity", 1, "linear"],
+    ["dind.keyframe.v1", 0, "opacity", 0.5, "linear"]
+]
+assert(not animation["dind_keyframes_valid"](duplicate_keyframes, sequence), "duplicate property keyframes at the same frame must be rejected")
+
+make shot := ["dind.shot.v1", "shot.001", "scene.001", 0, 96, "key-animation", "Establishing action", "pending"]
+assert(animation["dind_shot_valid"](shot, sequence), "valid shot record must pass")
+make panel := ["dind.storyboard-panel.v1", "panel.001", "shot.001", 24, "Character enters frame", "wide", "slow-push-in", 1]
+assert(animation["dind_storyboard_panel_valid"](panel, [shot], sequence), "storyboard panel inside its shot must pass")
+make panels := [panel]
+assert(animation["dind_storyboard_panels_valid"](panels, [shot], sequence), "storyboard panel collection must validate")
+assert(not animation["dind_storyboard_panels_valid"]([panel, panel], [shot], sequence), "duplicate storyboard panel IDs must be rejected")
+make story_project := [project[0], project[1], project[2], project[3], project[4], project[5], project[6], [shot], panels, project[9], project[10], project[11], project[12]]
+assert(dind["dind_project_valid"](story_project), "storyboard panels must be included in the project contract")
+
+make comp_nodes := [
+    ["dind.comp-node.v1", "source", "source", true],
+    ["dind.comp-node.v1", "blur", "blur", true],
+    ["dind.comp-node.v1", "output", "output", true]
+]
+make comp_edges := [
+    ["source", "blur", 0],
+    ["blur", "output", 0]
+]
+assert(pipeline["dind_composite_graph_valid"](comp_nodes, comp_edges), "acyclic composite graph must pass")
+make cyclic_edges := [
+    ["source", "blur", 0],
+    ["blur", "output", 0],
+    ["output", "source", 0]
+]
+assert(not pipeline["dind_composite_graph_valid"](comp_nodes, cyclic_edges), "composite graph cycle must be rejected")
+
+make order := pipeline["dind_resolve_order"](pipeline["dind_pipeline_tasks"]())
+assert(order[0] == "ok", "production pipeline dependencies must resolve")
+make cycle := pipeline["dind_resolve_order"]([
+    ["a", ["b"]],
+    ["b", ["a"]]
+])
+assert(cycle[0] == "error", "cyclic production dependencies must fail")
+
+make queued_job := ["dind.job.v1", "job.001", "key-animation", "queued", 0, 0, 0, ""]
+make ready_job := pipeline["dind_job_transition"](queued_job, "ready", 0, 0, "")
+assert(ready_job[0], "queued job may become ready")
+make stale_job := pipeline["dind_job_transition"](ready_job[1], "running", 0, 0, "")
+assert(not stale_job[0], "stale job revision must be rejected")
+make running_job := pipeline["dind_job_transition"](ready_job[1], "running", 1, 10, "")
+assert(running_job[0], "ready job may start with the current revision")
+
+make render_profile := project[12]
+assert(pipeline["dind_render_profile_valid"](render_profile), "starter master profile must validate")
+assert(pipeline["dind_render_admission"](render_profile, true, true, true) == "dispatch-render-job", "render dispatch contract must accept a fully available and confirmed host")
+assert(pipeline["dind_render_admission"](render_profile, false, false, true) == "deny-frame-renderer-unavailable", "render must fail closed without a frame renderer")
+
+make report := dind["dind_release_readiness"](project)
+assert(report[1], "starter project model should be valid")
+assert(not report[2], "production release must remain blocked while engines are missing")
+assert(size(report[4]) > 0, "release report must identify missing production dependencies")
+
+emit "DIND_REAPER_CORE:PASS"

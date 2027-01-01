@@ -1,0 +1,5 @@
+# Converted from Python: integrated/DAK/DAK/__init__.py
+# Target language: Reaper (.rpr)
+
+# DAK local build and ABI planning helpers.
+make __version__ := "0.1.0"

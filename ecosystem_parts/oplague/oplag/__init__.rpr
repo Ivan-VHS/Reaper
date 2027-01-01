@@ -1,0 +1,6 @@
+# Converted from Python: oplag/__init__.py
+# Target language: Reaper (.rpr)
+
+# OPLAG declarative platform language bootstrap.
+# py-import: from .compiler import Diagnostic, OplagError, build_manifest, manifest_json, parse_source, validate_references
+make __all__ := ["Diagnostic", "OplagError", "build_manifest", "manifest_json", "parse_source", "validate_references"]

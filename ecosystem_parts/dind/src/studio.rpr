@@ -1,0 +1,68 @@
+# DIND Studio semantic workspace descriptor.
+# The UI is represented as a Reaper-native semantic scene, not a live window renderer.
+import "native_ui_scene_v1.rpr" as ui
+
+export craft dind_studio_scene() {
+    make nodes := [
+        ui["ui_node"]("main", "", "window", "root",
+            "DIND Studio workspace", "", "visible", 0, "studio.root"),
+        ui["ui_node"]("header", "main", "header", "topbar",
+            "Project and workspace toolbar", "", "visible", 0, "project.title"),
+        ui["ui_node"]("navigation", "main", "navigation", "navigation",
+            "Studio workspaces", "", "visible", 0, "workspace.active"),
+        ui["ui_node"]("viewer", "main", "canvas", "canvas",
+            "Frame viewer and camera preview", "", "visible", 0, "viewer.frame"),
+        ui["ui_node"]("timeline", "main", "timeline", "content",
+            "Frame accurate multi-track timeline", "", "visible", 0, "timeline.tracks"),
+        ui["ui_node"]("shots", "main", "table", "content",
+            "Scene and shot list", "", "visible", 0, "project.shots"),
+        ui["ui_node"]("assets", "main", "file_browser", "secondary",
+            "Project asset bin", "", "visible", 0, "project.assets"),
+        ui["ui_node"]("inspector", "main", "inspector", "inspector",
+            "Properties and animation inspector", "", "visible", 0, "selection.properties"),
+        ui["ui_node"]("new_project", "main", "button", "topbar",
+            "Create project", "action.project.new", "visible", 1, "command.project.new"),
+        ui["ui_node"]("save_project", "main", "button", "topbar",
+            "Save project", "action.project.save", "visible", 2, "command.project.save"),
+        ui["ui_node"]("render_plan", "main", "button", "topbar",
+            "Create render plan", "action.render.plan", "visible", 3, "command.render.plan"),
+        ui["ui_node"]("status", "main", "status_bar", "status",
+            "Project and backend status", "", "visible", 0, "studio.status")
+    ]
+    make actions := [
+        ui["ui_action"]("action.project.new", "command", "ui.write",
+            true, "Ctrl+N", "project.create"),
+        ui["ui_action"]("action.project.save", "save", "filesystem.write",
+            true, "Ctrl+S", "project.save"),
+        ui["ui_action"]("action.render.plan", "command", "ui.write",
+            true, "Ctrl+R", "render.plan")
+    ]
+    yield [
+        ui["NATIVE_UI_SCENE_SCHEMA"],
+        "dind-studio-main",
+        "DIND — Animation and Film Studio",
+        "desktop",
+        1280,
+        720,
+        "imperial-noir",
+        "sidebar",
+        nodes,
+        actions
+    ]
+}
+
+export craft dind_studio_scene_valid() {
+    yield ui["ui_scene_valid"](dind_studio_scene())
+}
+
+export craft dind_studio_workspace_report() {
+    make scene := dind_studio_scene()
+    yield [
+        "dind.workspace.v1",
+        "semantic_scene_only",
+        ui["ui_scene_node_count"](scene),
+        ui["ui_scene_action_count"](scene),
+        ["viewer", "timeline", "shots", "assets", "inspector", "render_queue"],
+        "native_window_renderer_not_connected"
+    ]
+}

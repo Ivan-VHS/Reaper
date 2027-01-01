@@ -1,0 +1,72 @@
+# Duck Net: interfaces, routes, sockets, firewall policy, identity and crypto.
+# The kernel has IPv4 parsing/checksums, route storage, UDP sockets and a
+# capability-controlled firewall policy. NIC datapath/driver is a separate gate.
+
+import "security.rpr" as security
+
+export craft program_id() { yield "DUCK-NET" }
+export craft program_name() { yield "Duck Net" }
+export craft catalogue_records() { yield 70 }
+export craft abi_version() { yield 1 }
+
+export craft categories() {
+    yield [
+        "networking",
+        "security-identity"
+    ]
+}
+
+export craft owns_category(category) {
+    yield contains(categories(), category)
+}
+
+craft nonnegative_integer(value) {
+    yield kind(value) == "number" and is_finite(value)
+        and value >= 0 and to_int(value) == value
+}
+
+export craft ipv4_value_valid(address) {
+    yield nonnegative_integer(address) and address <= 4294967295
+}
+
+export craft endpoint_valid(address, port, protocol) {
+    when not ipv4_value_valid(address) { yield false }
+    when not nonnegative_integer(port) or port < 1 or port > 65535 { yield false }
+    yield protocol == "tcp" or protocol == "udp"
+}
+
+# Rule shape: [action, protocol, ipv4, port]. ICMP uses port zero.
+export craft firewall_rule_valid(rule) {
+    when kind(rule) != "list" or size(rule) != 4 { yield false }
+    when rule[0] != "allow" and rule[0] != "deny" { yield false }
+    when rule[1] != "tcp" and rule[1] != "udp" and rule[1] != "icmp" { yield false }
+    when not ipv4_value_valid(rule[2]) { yield false }
+    when not nonnegative_integer(rule[3]) or rule[3] > 65535 { yield false }
+    when rule[1] == "icmp" and rule[3] != 0 { yield false }
+    when rule[1] != "icmp" and rule[3] == 0 { yield false }
+    yield true
+}
+
+export craft capability_admission(granted, required) {
+    yield security["deny_by_default"](granted, required)
+}
+
+export craft network_request_admission(granted, address, port, protocol) {
+    when not capability_admission(granted, ["network.access"]) { yield "deny-missing-network-capability" }
+    when not endpoint_valid(address, port, protocol) { yield "deny-invalid-endpoint" }
+    yield "allow-host-adapter-dispatch"
+}
+
+export craft firewall_request_admission(granted, rule) {
+    when not capability_admission(granted, ["network.policy.control"]) { yield "deny-missing-firewall-capability" }
+    when not firewall_rule_valid(rule) { yield "deny-invalid-firewall-rule" }
+    yield "allow-kernel-firewall-policy-request"
+}
+
+export craft nic_backend_status() {
+    yield "adapter-required: PCI/NIC driver and active packet datapath must be present"
+}
+
+export craft native_effect_boundary() {
+    yield "reaper-system-host-v1; network and crypto capabilities are checked per operation"
+}

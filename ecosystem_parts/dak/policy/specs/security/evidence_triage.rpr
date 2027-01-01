@@ -1,0 +1,71 @@
+# Security evidence triage policy v1.
+# Pure Reaper policy: scores evidence and requests review; it never enforces
+# firewall rules, terminates processes, deletes files, installs drivers or
+# changes kernel state. Enforcement remains with the capability broker.
+
+export make EVIDENCE_TRIAGE_SCHEMA := "dak.security-evidence-triage.v1"
+export make EVIDENCE_TRIAGE_LIMIT := 100
+
+export craft triage_count_valid(value, maximum) {
+    when kind(value) != "integer" and kind(value) != "number" { yield false }
+    when value != value or value % 1 != 0 or value < 0 or value > maximum { yield false }
+    yield true
+}
+
+export craft evidence_score(signature_hits, behavior_hits, network_anomalies, trusted_publisher) {
+    assert(triage_count_valid(signature_hits, 8), "ET-E001: signature hit count must be in [0, 8]")
+    assert(triage_count_valid(behavior_hits, 8), "ET-E002: behavior hit count must be in [0, 8]")
+    assert(triage_count_valid(network_anomalies, 8), "ET-E003: network anomaly count must be in [0, 8]")
+    assert(kind(trusted_publisher) == "boolean", "ET-E004: publisher trust state must be boolean")
+    vary score := signature_hits * 35 + behavior_hits * 10 + network_anomalies * 8
+    when trusted_publisher { change score := score - 12 }
+    otherwise { change score := score + 6 }
+    when score < 0 { change score := 0 }
+    when score > EVIDENCE_TRIAGE_LIMIT { change score := EVIDENCE_TRIAGE_LIMIT }
+    yield score
+}
+
+export craft evidence_severity(score) {
+    assert(triage_count_valid(score, EVIDENCE_TRIAGE_LIMIT), "ET-E005: risk score must be in [0, 100]")
+    when score >= 75 { yield "critical" }
+    when score >= 45 { yield "high" }
+    when score >= 20 { yield "medium" }
+    yield "low"
+}
+
+export craft triage_disposition(score, provider_integrity_valid, coverage_complete, evidence_fresh) {
+    assert(triage_count_valid(score, EVIDENCE_TRIAGE_LIMIT), "ET-E006: risk score must be in [0, 100]")
+    assert(kind(provider_integrity_valid) == "boolean" and kind(coverage_complete) == "boolean" and kind(evidence_fresh) == "boolean",
+        "ET-E007: evidence state flags must be boolean")
+    when not provider_integrity_valid { yield ["source-review", "provider-integrity-not-established"] }
+    when not coverage_complete { yield ["collect-more-evidence", "coverage-incomplete"] }
+    when not evidence_fresh { yield ["freshness-review", "evidence-is-stale"] }
+    when score >= 75 { yield ["priority-human-review", "critical-evidence-score"] }
+    when score >= 45 { yield ["analyst-inspection", "high-evidence-score"] }
+    when score >= 20 { yield ["retain-and-correlate", "medium-evidence-score"] }
+    yield ["observe", "no-elevated-evidence-score"]
+}
+
+export craft action_capability_allowed(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(["record-evidence", "inspect-metadata", "collect-more-evidence", "request-human-review", "retain-audit-record"], action)
+}
+
+export craft privileged_action_denied(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(["block-network", "modify-firewall", "terminate-process", "delete-file", "quarantine-file", "install-driver", "write-firmware", "disable-service"], action)
+}
+
+export craft triage_record(signature_hits, behavior_hits, network_anomalies, trusted_publisher, provider_integrity_valid, coverage_complete, evidence_fresh) {
+    make score := evidence_score(signature_hits, behavior_hits, network_anomalies, trusted_publisher)
+    make disposition := triage_disposition(score, provider_integrity_valid, coverage_complete, evidence_fresh)
+    yield {
+        "schema": EVIDENCE_TRIAGE_SCHEMA,
+        "risk_score": score,
+        "severity": evidence_severity(score),
+        "disposition": disposition[0],
+        "reason": disposition[1],
+        "authorization": "advisory-only",
+        "privileged_action_requested": false
+    }
+}

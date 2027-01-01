@@ -1,0 +1,70 @@
+# Converted from Python: source-portfolio/Reaper/tests/test_imageforge_setup.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from reaper.imageforge.hardware import GIB, HardwareReport, recommend_setup
+# py-import: from reaper.imageforge.installer import MODEL_CATALOG, PRESETS, ModelInstallError, _validate_resources
+craft make_report() {
+    make values := {"system": "test", "machine": "x86_64", "cpu": "test-cpu", "cpu_cores": 16, "ram_bytes": (32 * GIB), "accelerator": "CUDA", "gpu_name": "Test GPU", "vram_total_bytes": (16 * GIB), "vram_free_bytes": (14 * GIB), "torch_available": true, "torch_version": "2.x", "disk_free_bytes": (40 * GIB)}
+    make _ := values["update"](changes)
+    yield HardwareReport()
+}
+
+# class ImageForgeHardwareTests(unittest.TestCase)
+craft ImageForgeHardwareTests__test_full_profile_recommends_full_bundle(self) {
+    make result := recommend_setup(make_report())
+    make _ := self["assertTrue"](result["can_install"])
+    make _ := self["assertEqual"](result["recommended_preset"], "full")
+    make _ := self["assertFalse"](result["low_vram"])
+}
+
+craft ImageForgeHardwareTests__test_eight_gib_gpu_recommends_cpu_offload(self) {
+    make report := make_report((8 * GIB), (7 * GIB))
+    make result := recommend_setup(report)
+    make _ := self["assertTrue"](result["can_install"])
+    make _ := self["assertTrue"](result["low_vram"])
+}
+
+craft ImageForgeHardwareTests__test_cpu_only_is_not_recommended(self) {
+    make result := recommend_setup(make_report("CPU", nothing, nothing, nothing))
+    make _ := self["assertFalse"](result["can_install"])
+    make _ := self["assertEqual"](result["recommended_preset"], "none")
+}
+
+craft ImageForgeHardwareTests__test_missing_pytorch_blocks_install_recommendation(self) {
+    make result := recommend_setup(make_report(false, nothing))
+    make _ := self["assertFalse"](result["can_install"])
+    make _ := self["assertIn"]("PyTorch", result["reason"])
+}
+
+craft ImageForgeHardwareTests__test_low_disk_blocks_install_recommendation(self) {
+    make result := recommend_setup(make_report((5 * GIB)))
+    make _ := self["assertFalse"](result["can_install"])
+    make _ := self["assertIn"]("free", result["reason"])
+}
+
+craft ImageForgeHardwareTests__test_installer_rejects_cpu_only_before_download(self) {
+    # py-with: patch('reaper.imageforge.installer.inspect_hardware', return_value=make_report(accelerator='CPU', gpu_name=None, vram_total_bytes=None, vram_free_bytes=None))
+    # py-with: self.assertRaisesRegex(ModelInstallError, 'CPU-only SDXL installation is disabled')
+    make _ := _validate_resources("/models", ["sdxl-base"])
+}
+
+craft ImageForgeHardwareTests__test_installer_rejects_busy_gpu_before_download(self) {
+    # py-with: patch('reaper.imageforge.installer.inspect_hardware', return_value=make_report(vram_free_bytes=4 * GIB))
+    # py-with: self.assertRaisesRegex(ModelInstallError, 'Less than 5 GiB GPU memory is currently free')
+    make _ := _validate_resources("/models", ["sdxl-base"])
+}
+
+craft ImageForgeHardwareTests__test_catalog_uses_diffusers_safetensors_models(self) {
+    make _ := self["assertEqual"](MODEL_CATALOG["sdxl-base"]["variant"], "fp16")
+    make _ := self["assertIn"]("StableDiffusionXLPipeline", MODEL_CATALOG["sdxl-base"]["pipelines"]["values"]())
+    make _ := self["assertEqual"](MODEL_CATALOG["sdxl-base"]["tasks"], ["text2img", "img2img"])
+    make _ := self["assertNotIn"]("inpaint", MODEL_CATALOG["sdxl-base"]["tasks"])
+    make _ := self["assertEqual"](MODEL_CATALOG["animagine-xl-4"]["tasks"], ["text2img"])
+    make _ := self["assertEqual"](PRESETS["full"], ["sdxl-base", "animagine-xl-4"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

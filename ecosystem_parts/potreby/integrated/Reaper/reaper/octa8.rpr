@@ -1,0 +1,192 @@
+# Converted from Python: integrated/Reaper/reaper/octa8.py
+# Target language: Reaper (.rpr)
+
+# OCTA-8 portable typed values for the Reaper reference runtime.
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from collections.abc import Mapping
+# py-import: from typing import Any, Callable
+make SCHEMA := "ivan-vhs.octa8.v1"
+make KINDS := ["null", "boolean", "integer", "number", "text", "bytes", "sequence", "record"]
+# py-assign: INT64_MIN, INT64_MAX = (-2 ** 63, 2 ** 63 - 1)
+vary _tmp_assign := [(-(2 ** 63)), ((2 ** 63) - 1)]
+make INT64_MIN := _tmp_assign[0]
+make INT64_MAX := _tmp_assign[1]
+# class Octa8Error(ValueError)
+# Invalid OCTA-8 value or wire envelope.
+craft octa8_kind(value) {
+    if (value == nothing) {
+        yield "null"
+    }
+    if (type(value) == bool) {
+        yield "boolean"
+    }
+    if (type(value) == int) {
+        if (not ((INT64_MIN <= value) and (value <= INT64_MAX))) {
+            # py-stmt: raise Octa8Error('integer is outside the signed 64-bit OCTA-8 range')
+        }
+        yield "integer"
+    }
+    if (type(value) == float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise Octa8Error('OCTA-8 numbers must be finite')
+        }
+        yield "number"
+    }
+    if isinstance(value, str) {
+        yield "text"
+    }
+    if isinstance(value, [bytes, bytearray, memoryview]) {
+        yield "bytes"
+    }
+    if isinstance(value, [list, tuple]) {
+        yield "sequence"
+    }
+    if isinstance(value, Mapping) {
+        if any("(not isinstance(key, str) for key in value)") {
+            # py-stmt: raise Octa8Error('OCTA-8 record keys must be text')
+        }
+        yield "record"
+    }
+    # py-stmt: raise Octa8Error(f'unsupported OCTA-8 value type: {type(value).__name__}')
+}
+
+craft _encode(value, depth) {
+    make kind := octa8_kind(value)
+    if (kind == "bytes") {
+        vary encoded := base64["b64encode"](bytes(value))["decode"]("ascii")
+    } else {
+        if (kind == "sequence") {
+            vary encoded := "[_encode(item, depth + 1) for item in value]"
+        } else {
+            if (kind == "record") {
+                vary encoded := "{key: _encode(value[key], depth + 1) for key in sorted(value)}"
+            } else {
+                vary encoded := value
+            }
+        }
+    }
+    yield {"kind": kind, "value": encoded}
+}
+
+craft octa8_pack(value) {
+    # Encode a native value into the deterministic JSON wire envelope.
+    yield {"schema": SCHEMA}
+}
+
+craft _decode(node, depth) {
+    if ((not isinstance(node, dict)) or (set(node) != ["kind", "value"])) {
+        # py-stmt: raise Octa8Error('invalid OCTA-8 node')
+    }
+    # py-assign: kind, value = (node['kind'], node['value'])
+    vary _tmp_assign := [node["kind"], node["value"]]
+    make kind := _tmp_assign[0]
+    make value := _tmp_assign[1]
+    if (not (kind in KINDS)) {
+        # py-stmt: raise Octa8Error(f'unknown OCTA-8 kind: {kind!r}')
+    }
+    if (kind == "null") {
+        if (value != nothing) {
+            # py-stmt: raise Octa8Error('null kind must carry null')
+        }
+        yield nothing
+    }
+    if (kind == "boolean") {
+        if (type(value) != bool) {
+            # py-stmt: raise Octa8Error('boolean kind must carry boolean')
+        }
+        yield value
+    }
+    if (kind == "integer") {
+        if ((type(value) != int) or (not ((INT64_MIN <= value) and (value <= INT64_MAX)))) {
+            # py-stmt: raise Octa8Error('integer kind must carry signed 64-bit integer')
+        }
+        yield value
+    }
+    if (kind == "number") {
+        if ((not (type(value) in [int, float])) or (not math["isfinite"](value))) {
+            # py-stmt: raise Octa8Error('number kind must carry a finite number')
+        }
+        yield float(value)
+    }
+    if (kind == "text") {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise Octa8Error('text kind must carry text')
+        }
+        yield value
+    }
+    if (kind == "bytes") {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise Octa8Error('bytes kind must carry base64 text')
+        }
+        # py-try
+        make decoded := base64["b64decode"](value["encode"]("ascii"), true)
+        # py-except (UnicodeEncodeError, ValueError)
+        # py-stmt: raise Octa8Error('bytes kind contains invalid base64') from exc
+        if (base64["b64encode"](decoded)["decode"]("ascii") != value) {
+            # py-stmt: raise Octa8Error('bytes kind contains non-canonical base64')
+        }
+        yield decoded
+    }
+    if (kind == "sequence") {
+        if (not isinstance(value, list)) {
+            # py-stmt: raise Octa8Error('sequence kind must carry an array')
+        }
+        yield "[_decode(item, depth + 1) for item in value]"
+    }
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise Octa8Error('record kind must carry an object')
+    }
+    yield "{key: _decode(value[key], depth + 1) for key in sorted(value)}"
+}
+
+craft octa8_unpack(envelope) {
+    # Validate and decode a portable OCTA-8 envelope.
+    if ((not isinstance(envelope, dict)) or (set(envelope) != ["schema", "kind", "value"])) {
+        # py-stmt: raise Octa8Error('invalid OCTA-8 envelope shape')
+    }
+    if (envelope["get"]("schema") != SCHEMA) {
+        # py-stmt: raise Octa8Error('unsupported OCTA-8 schema')
+    }
+    yield _decode({"kind": envelope["kind"], "value": envelope["value"]}, 0)
+}
+
+craft octa8_validate(envelope) {
+    # py-try
+    make _ := octa8_unpack(envelope)
+    yield true
+    # py-except (Octa8Error, TypeError, ValueError, OverflowError)
+    yield false
+}
+
+craft octa8_digest(envelope) {
+    # SHA-256 of the canonical, validated JSON representation.
+    make _ := octa8_unpack(envelope)
+    make data := json["dumps"](envelope, false, true, [",", ":"], false)
+    yield hashlib["sha256"](data["encode"]("utf-8"))["hexdigest"]()
+}
+
+craft octa8_assert_kind(envelope, expected) {
+    make _ := octa8_unpack(envelope)
+    if ((not isinstance(expected, str)) or (not (expected in KINDS))) {
+        # py-stmt: raise Octa8Error('expected kind must be one of: ' + ', '.join(KINDS))
+    }
+    if (envelope["kind"] != expected) {
+        # py-stmt: raise Octa8Error(f"expected OCTA-8 {expected}, got {envelope['kind']}")
+    }
+    yield true
+}
+
+craft octa8_map(envelope, transform) {
+    if (not callable(transform)) {
+        # py-stmt: raise Octa8Error('OCTA-8 map requires a callable transformation')
+    }
+    yield octa8_pack(transform(octa8_unpack(envelope)))
+}
+
+craft octa8_schema_id() {
+    yield SCHEMA
+}

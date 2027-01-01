@@ -1,0 +1,100 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-news-core.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+
+# mjs: import {
+  # mjs: NEWS_CATEGORIES,
+  # mjs: NEWS_MAX_ARTICLES,
+  # mjs: buildNewsRequestUrl,
+  # mjs: normalizeNewsArticle,
+  # mjs: parseGdeltDate,
+  # mjs: parseNewsArticles
+# mjs: } from "../mora/news-core.js";
+
+# mjs: test("news categories produce bounded GDELT JSON article-list requests", () => {
+  # mjs: assert.equal(NEWS_CATEGORIES.length, 6);
+  make url := new URL(buildNewsRequestUrl("ukraine"))
+  # mjs: assert.equal(url.origin, "https://api.gdeltproject.org");
+  # mjs: assert.equal(url.pathname, "/api/v2/doc/doc");
+  # mjs: assert.equal(url.searchParams.get("mode"), "artlist");
+  # mjs: assert.equal(url.searchParams.get("format"), "json");
+  # mjs: assert.equal(url.searchParams.get("timespan"), "24h");
+  # mjs: assert.equal(url.searchParams.get("sort"), "datedesc");
+  # mjs: assert.equal(url.searchParams.get("maxrecords"), String(NEWS_MAX_ARTICLES));
+  # mjs: assert.match(url.searchParams.get("query"), /Ukraine/);
+  # mjs: assert.throws(() => buildNewsRequestUrl("unknown"), TypeError);
+# mjs: });
+
+# mjs: test("user search text is bounded and cannot add raw GDELT query operators", () => {
+  make url := new URL(buildNewsRequestUrl("dnipro", 'Dnipro\n) OR domain:example.com "breaking"'))
+  make query := url.searchParams.get("query")
+  # mjs: assert.ok(query.length < 300);
+  # mjs: assert.ok(!query.includes("\n"));
+  # mjs: assert.ok(!query.includes("domain:example.com"));
+  # mjs: assert.match(query, /Dnipro/);
+  # mjs: assert.match(query, /Dnipropetrovsk/);
+# mjs: });
+
+# mjs: test("GDELT timestamps are parsed as UTC and invalid dates are rejected", () => {
+  # mjs: assert.equal(parseGdeltDate("20261124T013045Z"), "2026-11-24T01:30:45.000Z");
+  # mjs: assert.equal(parseGdeltDate("not-a-date"), null);
+  # mjs: assert.equal(parseGdeltDate("20261324T013045Z"), null);
+  # mjs: assert.equal(parseGdeltDate(null), null);
+# mjs: });
+
+# mjs: test("article normalization accepts HTTPS publisher URLs and rejects unsafe schemes", () => {
+  make article := normalizeNewsArticle({
+    # mjs: title: "  A headline  ",
+    # mjs: url: "https://example.org/story",
+    # mjs: domain: "example.org",
+    # mjs: language: "English",
+    # mjs: sourcecountry: "ukraine",
+    # mjs: seendate: "20261124T010000Z",
+    # mjs: socialimage: "javascript:alert(1)"
+  # mjs: });
+  # mjs: assert.equal(article.title, "A headline");
+  # mjs: assert.equal(article.domain, "example.org");
+  # mjs: assert.equal(article.sourceCountry, "ukraine");
+  # mjs: assert.equal(article.image, null);
+  # mjs: assert.equal(article.seenAt, "2026-11-24T01:00:00.000Z");
+  # mjs: assert.equal(normalizeNewsArticle({ title: "bad", url: "javascript:alert(1)" }), null);
+  # mjs: assert.equal(normalizeNewsArticle({ title: "bad", url: "http://example.org/story" }), null);
+  # mjs: assert.equal(normalizeNewsArticle({ title: "bad", url: "https://example.org/" + "x".repeat(2049) }), null);
+  # mjs: assert.equal(normalizeNewsArticle({ title: "", url: "https://example.org/story" }), null);
+# mjs: });
+
+# mjs: test("article lists deduplicate publisher URLs, sort by publication time and enforce limits", () => {
+  make items := [
+    # mjs: { title: "Earlier", url: "https://example.org/1", seendate: "20261124T010000Z" },
+    # mjs: { title: "Latest", url: "https://example.org/2", seendate: "20261124T020000Z" },
+    # mjs: { title: "Duplicate", url: "https://example.org/2", seendate: "20261124T020000Z" },
+    # mjs: { title: "Unsafe", url: "javascript:alert(1)" }
+  # mjs: ];
+  make parsed := parseNewsArticles({ articles: items })
+  # mjs: assert.deepEqual(parsed.map((item) => item.title), ["Latest", "Earlier"]);
+  make oversized := Array.from({ length: NEWS_MAX_ARTICLES + 10 }, (_, index) => ({
+    # mjs: title: "Story " + index,
+    # mjs: url: "https://example.org/" + index,
+    # mjs: seendate: "20261124T020000Z"
+  # mjs: }));
+  # mjs: assert.equal(parseNewsArticles({ articles: oversized }).length, NEWS_MAX_ARTICLES);
+  # mjs: assert.deepEqual(parseNewsArticles({ articles: "invalid" }), []);
+# mjs: });
+
+# mjs: test("saved articles keep their local metadata when reopened from browser storage", () => {
+  # mjs: const [saved] = parseNewsArticles({
+    # mjs: articles: [{
+      # mjs: title: "Saved headline",
+      # mjs: url: "https://example.org/saved",
+      # mjs: domain: "example.org",
+      # mjs: seenAt: "2026-11-24T02:15:00.000Z",
+      # mjs: sourceCountry: "ukraine",
+      # mjs: image: "https://images.example.org/front.jpg"
+    # mjs: }]
+  # mjs: });
+  # mjs: assert.equal(saved.seenAt, "2026-11-24T02:15:00.000Z");
+  # mjs: assert.equal(saved.sourceCountry, "ukraine");
+  # mjs: assert.equal(saved.image, "https://images.example.org/front.jpg");
+# mjs: });

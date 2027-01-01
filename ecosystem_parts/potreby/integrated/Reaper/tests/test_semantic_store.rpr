@@ -1,0 +1,178 @@
+# Converted from Python: integrated/Reaper/tests/test_semantic_store.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import sqlite3
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.semantic_graph import SemanticGraph, SemanticNode
+# py-import: from reaper.semantic_store import SemanticGraphStore, SemanticRevisionConflict, SemanticStoreError
+craft make_graph(source_value) {
+    make source := SemanticNode["create"]("literal", [], "i64", source_value, "source" ++ text(label_suffix))
+    make middle := SemanticNode["create"]("transform", ["i64"], "i64", 10, "middle" ++ text(label_suffix))
+    make leaf := SemanticNode["create"]("scale", ["i64"], "i64", 2, "leaf" ++ text(label_suffix))
+    vary graph := SemanticGraph()["add_node"](source)["add_node"](middle)["add_node"](leaf)
+    change graph := graph["connect"](source["content_id"], middle["content_id"], 0)
+    change graph := graph["connect"](middle["content_id"], leaf["content_id"], 0)
+    yield [graph, source["content_id"], middle["content_id"]]
+}
+
+# class SemanticGraphStoreTests(unittest.TestCase)
+craft SemanticGraphStoreTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.database_path = Path(self.temporary.name) / 'semantic.sqlite3'
+    change _tmp_assign := (Path(self["temporary"]["name"]) / "semantic.sqlite3")
+    # py-assign: self.store = SemanticGraphStore(self.database_path)
+    change _tmp_assign := SemanticGraphStore(self["database_path"])
+}
+
+craft SemanticGraphStoreTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft SemanticGraphStoreTests__test_commit_load_history_and_verify(self) {
+    # py-assign: graph, _source_id, _middle_id = make_graph()
+    vary _tmp_assign := make_graph()
+    make graph := _tmp_assign[0]
+    make _source_id := _tmp_assign[1]
+    make _middle_id := _tmp_assign[2]
+    make committed := self["store"]["commit"]("module:audio/main.rpr", ("a" * 64), graph, 0)
+    make reopened := SemanticGraphStore(self["database_path"])
+    make loaded := reopened["load"]("module:audio/main.rpr")
+    make _ := self["assertIsNotNone"](loaded)
+    # py-stmt: assert loaded is not None
+    make _ := self["assertEqual"](loaded["snapshot_id"], committed["snapshot_id"])
+    make _ := self["assertEqual"](loaded["graph"]["to_dict"](), graph["to_dict"]())
+    make _ := self["assertEqual"]("[item.revision for item in reopened.history('module:audio/main.rpr')]", [1])
+    make _ := self["assertEqual"](reopened["verify"](), {"schema": "reaper.semantic-store-verification/v1", "integrity_check": "ok", "source_count": 1, "snapshot_count": 1, "head_count": 1})
+}
+
+craft SemanticGraphStoreTests__test_stale_revision_is_rejected_without_mutating_head(self) {
+    # py-assign: graph, *_ = make_graph()
+    vary _tmp_assign := make_graph()
+    make graph := _tmp_assign[0]
+    make first := self["store"]["commit"]("module:stale", ("b" * 64), graph, 0)
+    # py-with: self.assertRaises(SemanticRevisionConflict)
+    make _ := self["store"]["commit"]("module:stale", ("c" * 64), graph, 0)
+    make _ := self["assertEqual"](captured["exception"]["expected_revision"], 0)
+    make _ := self["assertEqual"](captured["exception"]["actual_revision"], 1)
+    make _ := self["assertEqual"](self["store"]["load"]("module:stale")["snapshot_id"], first["snapshot_id"])
+    make _ := self["assertEqual"](len(self["store"]["history"]("module:stale")), 1)
+}
+
+craft SemanticGraphStoreTests__test_identical_commit_is_idempotent(self) {
+    # py-assign: graph, *_ = make_graph()
+    vary _tmp_assign := make_graph()
+    make graph := _tmp_assign[0]
+    make first := self["store"]["commit"]("module:noop", ("d" * 64), graph, 0)
+    make repeated := self["store"]["commit"]("module:noop", ("d" * 64), graph, 1)
+    make _ := self["assertEqual"](repeated["snapshot_id"], first["snapshot_id"])
+    make _ := self["assertEqual"](repeated["revision"], 1)
+    make _ := self["assertEqual"](len(self["store"]["history"]("module:noop")), 1)
+}
+
+craft SemanticGraphStoreTests__test_semantic_change_invalidates_downstream_nodes(self) {
+    # py-assign: old_graph, old_source, middle = make_graph(1)
+    vary _tmp_assign := make_graph(1)
+    make old_graph := _tmp_assign[0]
+    make old_source := _tmp_assign[1]
+    make middle := _tmp_assign[2]
+    make first := self["store"]["commit"]("module:impact", ("e" * 64), old_graph, 0)
+    # py-assign: new_graph, new_source, _ = make_graph(2)
+    change _tmp_assign := make_graph(2)
+    make new_graph := _tmp_assign[0]
+    make new_source := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make second := self["store"]["commit"]("module:impact", ("f" * 64), new_graph, 1)
+    make _ := self["assertEqual"](second["parent_snapshot_id"], first["snapshot_id"])
+    make _ := self["assertIn"](old_source, second["invalidation"]["changed_nodes"])
+    make _ := self["assertIn"](new_source, second["invalidation"]["changed_nodes"])
+    make _ := self["assertIn"](middle, second["invalidation"]["changed_nodes"])
+    make scale := next("(node.content_id for node in new_graph.nodes if node.operation == 'scale')")
+    make _ := self["assertEqual"](second["invalidation"]["invalidated_nodes"], "[node_id for node_id in new_graph.topological_order() if node_id == scale]")
+    make _ := self["assertEqual"](second["invalidation"]["execution"], "analysis_only")
+}
+
+craft SemanticGraphStoreTests__test_explicit_invalidation_is_not_collapsed_into_a_noop(self) {
+    # py-assign: graph, source_id, middle_id = make_graph(6)
+    vary _tmp_assign := make_graph(6)
+    make graph := _tmp_assign[0]
+    make source_id := _tmp_assign[1]
+    make middle_id := _tmp_assign[2]
+    make first := self["store"]["commit"]("module:forced-impact", ("9" * 64), graph, 0)
+    make second := self["store"]["commit"]("module:forced-impact", ("9" * 64), graph, 1, [source_id])
+    make _ := self["assertEqual"](second["revision"], 2)
+    make _ := self["assertEqual"](second["parent_snapshot_id"], first["snapshot_id"])
+    make _ := self["assertIn"](middle_id, second["invalidation"]["invalidated_nodes"])
+    make _ := self["assertEqual"](second["invalidation"]["execution"], "analysis_only")
+}
+
+craft SemanticGraphStoreTests__test_label_only_edit_preserves_node_identity_and_invalidates_nothing(self) {
+    # py-assign: graph, *_ = make_graph(5)
+    vary _tmp_assign := make_graph(5)
+    make graph := _tmp_assign[0]
+    make first := self["store"]["commit"]("module:labels", ("1" * 64), graph, 0)
+    make renamed := SemanticGraph(tuple("(node.rename(f'renamed:{node.label}') for node in graph.nodes)"), graph["edges"])
+    make second := self["store"]["commit"]("module:labels", ("2" * 64), renamed, 1)
+    make _ := self["assertNotEqual"](first["graph_sha256"], second["graph_sha256"])
+    make _ := self["assertEqual"]("{node.content_id for node in graph.nodes}", "{node.content_id for node in renamed.nodes}")
+    make _ := self["assertEqual"](second["invalidation"]["changed_nodes"], [])
+    make _ := self["assertEqual"](second["invalidation"]["invalidated_nodes"], [])
+}
+
+craft SemanticGraphStoreTests__test_time_travel_loads_parent_snapshot(self) {
+    # py-assign: first_graph, *_ = make_graph(3)
+    vary _tmp_assign := make_graph(3)
+    make first_graph := _tmp_assign[0]
+    make first := self["store"]["commit"]("module:history", ("3" * 64), first_graph, 0)
+    # py-assign: second_graph, *_ = make_graph(4)
+    change _tmp_assign := make_graph(4)
+    make second_graph := _tmp_assign[0]
+    make _ := self["store"]["commit"]("module:history", ("4" * 64), second_graph, 1)
+    make historical := self["store"]["load_snapshot"](first["snapshot_id"])
+    make _ := self["assertIsNotNone"](historical)
+    # py-stmt: assert historical is not None
+    make _ := self["assertEqual"](historical["revision"], 1)
+    make _ := self["assertEqual"](historical["graph"]["to_dict"](), first_graph["to_dict"]())
+    make _ := self["assertEqual"](self["store"]["load"]("module:history")["revision"], 2)
+}
+
+craft SemanticGraphStoreTests__test_rejected_change_set_rolls_back_transaction(self) {
+    # py-assign: graph, *_ = make_graph()
+    vary _tmp_assign := make_graph()
+    make graph := _tmp_assign[0]
+    make _ := self["store"]["commit"]("module:rollback", ("5" * 64), graph, 0)
+    # py-with: self.assertRaisesRegex(ValueError, 'not present')
+    make _ := self["store"]["commit"]("module:rollback", ("6" * 64), graph, 1, ["missing-node"])
+    make _ := self["assertEqual"](self["store"]["load"]("module:rollback")["revision"], 1)
+    make _ := self["assertEqual"](len(self["store"]["history"]("module:rollback")), 1)
+}
+
+craft SemanticGraphStoreTests__test_corrupted_snapshot_payload_is_rejected(self) {
+    # py-assign: graph, *_ = make_graph()
+    vary _tmp_assign := make_graph()
+    make graph := _tmp_assign[0]
+    make committed := self["store"]["commit"]("module:corrupt", ("7" * 64), graph, 0)
+    # py-with: sqlite3.connect(self.database_path)
+    make _ := connection["execute"]("UPDATE semantic_snapshots SET graph_json = ? WHERE snapshot_id = ?", ["{}", committed["snapshot_id"]])
+    # py-with: self.assertRaisesRegex(SemanticStoreError, 'integrity validation')
+    make _ := self["store"]["load"]("module:corrupt")
+}
+
+craft SemanticGraphStoreTests__test_invalid_revision_digest_and_ephemeral_database_are_rejected(self) {
+    # py-assign: graph, *_ = make_graph()
+    vary _tmp_assign := make_graph()
+    make graph := _tmp_assign[0]
+    # py-with: self.assertRaisesRegex(ValueError, 'non-negative integer')
+    make _ := self["store"]["commit"]("module:bad-revision", ("8" * 64), graph, true)
+    # py-with: self.assertRaisesRegex(ValueError, '64 hexadecimal')
+    make _ := self["store"]["commit"]("module:bad-digest", "not-a-digest", graph, 0)
+    # py-with: self.assertRaisesRegex(ValueError, 'durable filesystem')
+    make _ := SemanticGraphStore(":memory:")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

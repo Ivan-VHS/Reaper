@@ -1,0 +1,94 @@
+# Shared keyboard map. Chords are normalized to uppercase and must be unique.
+# Every StopMotion Core control has one discoverable shortcut.
+export craft shortcut_catalog() {
+    yield [
+        ["CTRL+N", "project.new"],
+        ["CTRL+O", "project.open"],
+        ["CTRL+S", "project.save"],
+        ["CTRL+Z", "edit.undo"],
+        ["CTRL+SHIFT+Z", "edit.redo"],
+        ["SPACE", "transport.play_forward"],
+        ["SHIFT+SPACE", "transport.play_backward"],
+        ["RIGHT", "timeline.step_next_frame"],
+        ["LEFT", "timeline.step_prev_frame"],
+        ["HOME", "timeline.go_first_frame"],
+        ["END", "timeline.go_last_frame"],
+        ["CTRL+L", "timeline.loop_toggle"],
+        ["ALT+R", "transport.realtime_toggle"],
+        ["O", "onion.enable_toggle"],
+        ["CTRL+[", "onion.previous_count_decrease"],
+        ["CTRL+]", "onion.next_count_increase"],
+        ["ALT+[", "onion.opacity_decrease"],
+        ["ALT+]", "onion.opacity_increase"],
+        ["SHIFT+O", "onion.tint_previous"],
+        ["CTRL+SHIFT+O", "onion.tint_next"],
+        ["H", "timeline.hold_frame"],
+        ["CTRL+D", "timeline.duplicate_frame"],
+        ["SHIFT+DELETE", "drawing.clear_frame"],
+        ["P", "tool.pencil"],
+        ["B", "tool.brush"],
+        ["E", "tool.eraser"],
+        ["CTRL+F", "tool.fill"],
+        ["L", "tool.line"],
+        ["M", "tool.select_rect"],
+        ["SHIFT+M", "tool.select_lasso"],
+        ["V", "tool.move"],
+        ["R", "tool.rotate"],
+        ["I", "color.primary_pick"],
+        ["ALT+I", "color.secondary_pick"],
+        ["X", "color.swap"],
+        ["CTRL+SHIFT+N", "layer.add"],
+        ["CTRL+SHIFT+BACKSPACE", "layer.delete"],
+        ["CTRL+E", "layer.merge_down"],
+        ["SHIFT+V", "layer.visibility_toggle"],
+        ["SHIFT+L", "layer.lock_toggle"],
+        ["ALT+SHIFT+L", "layer.alpha_lock"],
+        ["SHIFT+B", "layer.blend_mode_cycle"],
+        ["CTRL+G", "layer.group_toggle"],
+        ["CTRL+SHIFT+E", "export.sequence"],
+        ["CTRL+SHIFT+M", "export.video"],
+        ["CTRL+'", "viewport.grid_toggle"],
+        ["CTRL+SHIFT+'", "viewport.safe_area_toggle"],
+        ["C", "viewport.camera_toggle"],
+        ["SHIFT+H", "viewport.flip_horizontal"],
+        ["=", "viewport.zoom_in"],
+        ["-", "viewport.zoom_out"],
+        ["F", "viewport.fit_to_screen"],
+        ["S", "timeline.split"],
+        ["CTRL+ALT+F", "timeline.zoom_fit"],
+        ["K", "animation.add_keyframe"],
+        ["ALT+G", "generation.focus_prompt"],
+        ["CTRL+ENTER", "generation.submit"],
+        ["CTRL+SHIFT+R", "render.enqueue"],
+        ["CTRL+K", "workstation.command.open"],
+        ["LEFT", "workstation.frame.previous"],
+        ["RIGHT", "workstation.frame.next"],
+        ["A", "workstation.split.toggle"],
+        ["O", "workstation.onion.toggle"],
+        ["W", "workstation.wire.toggle"],
+        ["CTRL+SHIFT+S", "workstation.snapshot.commit"],
+        ["CTRL+ALT+Z", "workstation.rollback.8"],
+        ["CTRL+ALT+LEFT", "workstation.undo"],
+        ["CTRL+ALT+RIGHT", "workstation.redo"]
+    ]
+}
+
+export craft shortcut_for_action(action_id) {
+    each shortcut in shortcut_catalog() {
+        when shortcut[1] == action_id { yield shortcut[0] }
+    }
+    yield ""
+}
+
+export craft shortcut_catalog_valid() {
+    make shortcuts := shortcut_catalog()
+    each shortcut in shortcuts {
+        when kind(shortcut) != "list" or size(shortcut) != 2 { yield false }
+        when kind(shortcut[0]) != "text" or kind(shortcut[1]) != "text" { yield false }
+        when shortcut[0] == "" or shortcut[1] == "" { yield false }
+        each other in shortcuts {
+            when other[0] == shortcut[0] and other[1] != shortcut[1] { yield false }
+        }
+    }
+    yield true
+}

@@ -1,0 +1,25 @@
+# Converted from Python: integrated/Reaper/tests/test_hope_you_rise_audio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make SOURCE := "\nimport \"../applications/hope_you_rise/audio_policy.rpr\" as audio\nmake music := [\"music\", 1.0, 18000.0, 25.0, 0.08, 0.85, 2.0, 0.0, 0.0, 0.0, 0.0, 0.75]\nmake sfx := [\"sfx\", 1.0, 15000.0, 80.0, 0.18, 0.8, 3.0, 45.0, 0.25, 0.2, 0.25, 0.72]\nmake voice := [\"voice\", 1.0, 12000.0, 100.0, 0.0, 0.9, 1.0, 0.0, 0.0, 0.0, 0.0, 0.75]\nmake ambience := [\"ambience\", 0.8, 9000.0, 30.0, 0.05, 0.9, 1.5, 40.0, 0.2, 0.15, 0.3, 0.82]\nmake ui := [\"ui\", 0.9, 16000.0, 120.0, 0.02, 0.85, 2.0, 0.0, 0.0, 0.0, 0.0, 0.75]\nmake buses := [music, sfx, voice, ambience, ui]\nmake scene := [audio[\"HYR_AUDIO_SCHEMA\"], 5, 60, 64, 256, 1.0, buses]\nassert(audio[\"hyr_audio_scene_valid\"](scene), \"complete low-latency scene must validate\")\nassert(audio[\"hyr_audio_profile_rate\"](1) == 22050, \"arcade profile rate must be stable\")\nassert(audio[\"hyr_audio_profile_channels\"](6) == 6, \"modern console profile must preserve 5.1\")\nassert(not audio[\"hyr_audio_profile_valid\"](99), \"unknown platform profile must fail\")\nmake asset := [42, 3]\nmake entity := [7, 1]\nmake play := [audio[\"HYR_AUDIO_COMMAND_SCHEMA\"], 1, \"play\", 1, asset, 1.0, -0.25, 1.0, 120, 0]\nmake stop := [audio[\"HYR_AUDIO_COMMAND_SCHEMA\"], 2, \"stop\", 9]\nmake stop_all := [audio[\"HYR_AUDIO_COMMAND_SCHEMA\"], 3, \"stop_all\"]\nassert(audio[\"hyr_audio_command_valid\"](play, 5), \"play command must validate\")\nassert(audio[\"hyr_audio_command_valid\"](stop, 5), \"stop command must validate\")\nassert(audio[\"hyr_audio_command_valid\"](stop_all, 5), \"stop-all command must validate\")\nassert(not audio[\"hyr_audio_command_valid\"]([audio[\"HYR_AUDIO_COMMAND_SCHEMA\"], 4, \"play\", 1, asset, 9.0, 0.0, 1.0, 120, 0], 5), \"out-of-range gain must fail\")\nassert(not audio[\"hyr_audio_command_valid\"]([audio[\"HYR_AUDIO_COMMAND_SCHEMA\"], 4, \"play\", 1, asset, 1.0, 0.0, 0.1, 120, 0], 5), \"out-of-range pitch must fail\")\nassert(audio[\"hyr_audio_command_batch_valid\"]([play, stop, stop_all], 5, 0, 16), \"monotonic command batch must pass\")\nassert(not audio[\"hyr_audio_command_batch_valid\"]([stop, play], 5, 0, 16), \"replayed or decreasing command sequence must fail\")\nmake event := [audio[\"HYR_AUDIO_EVENT_SCHEMA\"], 12, 4, entity, asset, 800, -250, 0, 1]\nassert(audio[\"hyr_audio_event_valid\"](event), \"validated combat audio cue must pass\")\nassert(not audio[\"hyr_audio_event_valid\"]([audio[\"HYR_AUDIO_EVENT_SCHEMA\"], 12, 4, entity, asset, 1200, -250, 0, 1]), \"out-of-range cue volume must fail\")\nassert(audio[\"hyr_audio_dispatch_allowed\"](play, [\"audio.stream.submit\"], 5), \"host capability must authorize request admission\")\nassert(not audio[\"hyr_audio_dispatch_allowed\"](play, [], 5), \"policy must not manufacture host capability\")\nmake invalid_wet := [\"sfx\", 1.0, 15000.0, 80.0, 0.18, 0.8, 3.0, 45.0, 0.25, 0.8, 0.4, 0.72]\nassert(not audio[\"hyr_audio_bus_valid\"](invalid_wet, 5), \"combined wet mix above unity must fail\")\nemit \"HOPE_YOU_RISE_AUDIO_V1:PASS\"\n"
+# class HopeYouRiseAudioPolicyTests(unittest.TestCase)
+craft HopeYouRiseAudioPolicyTests___run(self, engine) {
+    make output := []
+    make result := Interpreter(output["append"])["run"](SOURCE, "tests/hope_you_rise_audio.rpr", engine)
+    make _ := self["assertIsNone"](result)
+    yield output
+}
+
+craft HopeYouRiseAudioPolicyTests__test_treewalk_and_vm_match_audio_contract(self) {
+    make treewalk := self["_run"]("treewalk")
+    make vm := self["_run"]("vm")
+    make _ := self["assertEqual"](treewalk, ["HOPE_YOU_RISE_AUDIO_V1:PASS"])
+    make _ := self["assertEqual"](vm, treewalk)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

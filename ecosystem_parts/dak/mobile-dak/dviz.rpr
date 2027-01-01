@@ -1,0 +1,123 @@
+# Converted from JavaScript: mobile-dak/dviz.js
+# Target language: Reaper (.rpr)
+
+# /* DVIZ · city participation culture for DAK ANTHEM.
+ # * Local prototype: initiatives and responses stay on this device until a trusted
+ # * community transport and consent-based location provider are implemented.
+ # */
+# js: (() => {
+  # js: "use strict";
+  make KEY := "dak.anthem.dviz.v1"
+  make categories := [
+    # js: "AR PLAY","FLASH","PERFORM","STREET ART","MEET",
+    # js: "QUEST","DANCE","SPORTS","RACE","COLLECT","BUILD","MEDIA","COMMUNITY","FEST",
+    # js: "WALK","MUSIC","PHOTO","VOLUNTEER"
+  # js: ];
+  make make := (tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==nothing)n.textContent=String(value);return n}
+  make button := (label,handler,primary)=>{const b=make("button",primary?"dviz-button dviz-primary":"dviz-button",label);b.type="button";b.addEventListener("click",handler);return b}
+  make field := (label,type,value,required)=>{
+    make wrap := make("label","dviz-field");wrap.append(make("span","",label))
+    make control := document.createElement(type==="textarea"?"textarea":"input")
+    # js: if(type!=="textarea")control.type=type||"text";
+    # js: if(value!==undefined)control.value=value;if(required)control.required=true;
+    # js: wrap.append(control);return {wrap,control};
+  }
+  make panel := (title,copy)=>{const n=make("section","dviz-card");n.append(make("h3","",title));if(copy)n.append(make("p","dviz-muted",copy));return n}
+  make empty := message=>make("p","dviz-empty",message)
+  craft load() {
+  make id := ()=>"dv-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7)
+  make clean := v=>String(v||"").trim()
+  craft mount(root, options) {
+    make notify := options&&typeof options.toast==="function"?options.toast:()=>{}
+    make state := load();let filter="ALL";let view="feed"
+    make shell := make("div","dviz-shell")
+    make head := make("div","dviz-header")
+    # js: head.append(make("span","dviz-kicker","DAK ANTHEM / URBAN PARTICIPATION"),make("h2","","DVIZ."));
+    make sub := make("p","dviz-lead","No stage. No pressure. Just an idea, a place and people who want to join.")
+    make nav := make("div","dviz-nav")
+    make body := make("div","dviz-body")
+    # js: shell.append(head,sub,nav,body);root.replaceChildren(shell);
+    craft save() {
+    craft setView(next) {
+    craft makeNav() {
+      # js: nav.replaceChildren();
+      # js: [["feed","DISCOVER"],["create","START A DVIZ"],["echo","ECHO / UNDERSTANDING"]].forEach(([id,label])=>nav.append(button(label,()=>setView(id),view===id)));
+    }
+    craft makeCategorySelect() {
+      make wrap := make("label","dviz-field");wrap.append(make("span","","ACTIVITY"))
+      make select := document.createElement("select")
+      # js: categories.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;select.append(o)});
+      # js: wrap.append(select);return {wrap,select};
+    }
+    craft renderCreate() {
+      make c := panel("Start something small","An idea does not need a stage, an audience or a perfect plan.")
+      make form := document.createElement("form");form.className="dviz-form"
+      make title := field("What would you like to do?","text","",true)
+      make category := makeCategorySelect()
+      make place := field("Meeting point / public place","text","",true)
+      make time := field("When","datetime-local","",false)
+      make details := field("What should people know?","textarea","",true)
+      # js: details.control.rows=4;
+      make join := make("label","dviz-field");join.append(make("span","","HOW CAN PEOPLE JOIN?"))
+      make mode := document.createElement("select")
+      # js: [["any","Join, watch or help"],["join","Take part"],["watch","Watch only"],["help","Help organise"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;mode.append(o)});
+      # js: join.append(mode);
+      make echo := panel("DVIZ ECHO · preview of your intention","This is a structured preview from the fields above, not an AI interpretation.")
+      make summary := make("p","dviz-echo-copy","Your idea will appear here as you write it.")
+      make update := ()=>{summary.textContent=(clean(title.control.value)||"Your idea")+" · "+category.select.value+" · "+(clean(place.control.value)||"place to be decided")+". "+(clean(details.control.value)||"Add context so people understand the invitation.")+" Participation: "+mode.options[mode.selectedIndex].textContent+"."}
+      # js: [title.control,place.control,details.control,category.select,mode].forEach(el=>el.addEventListener("input",update));
+      # js: echo.append(summary);
+      make submit := button("PUBLISH LOCAL INITIATIVE",()=>{},true);submit.type="submit"
+      # js: form.append(title.wrap,category.wrap,place.wrap,time.wrap,details.wrap,join,echo,submit);
+      # js: form.addEventListener("submit",e=>{
+        # js: e.preventDefault();
+        # js: if(!clean(title.control.value)||!clean(place.control.value)||!clean(details.control.value))return notify("Add a title, place and context");
+        make item := {id:id(),title:clean(title.control.value),category:category.select.value,place:clean(place.control.value),time:time.control.value,details:clean(details.control.value),joinMode:mode.value,createdAt:new Date().toISOString(),supports:0,joined:false,echoConfirmed:false}
+        # js: state.initiatives.unshift(item);save();setView("feed");
+      # js: });
+      # js: c.append(form);body.append(c);
+    }
+    craft renderFeed() {
+      make top := panel("The city is a shared playground","Small invitations are welcome. Participation is always optional.")
+      make chips := make("div","dviz-chips")
+      # js: ["ALL",...categories].forEach(name=>chips.append(button(name,()=>{filter=name;render()},filter===name)));
+      # js: top.append(chips);body.append(top);
+      make items := state.initiatives.filter(x=>filter==="ALL"||x.category===filter)
+      # js: if(!items.length)body.append(empty(filter==="ALL"?"No local initiatives yet. Be the first to start one.":"No local initiatives in this category yet."));
+      # js: items.forEach(item=>{
+        make c := panel(item.title,item.category+" · "+item.place+(item.time?" · "+new Date(item.time).toLocaleString():""))
+        # js: c.append(make("p","dviz-copy",item.details));
+        make echo := make("div","dviz-echo")
+        # js: echo.append(make("strong","","ECHO / "+(item.echoConfirmed?"AUTHOR CONFIRMED":"AUTHOR REVIEW NEEDED")),make("p","",item.joinMode==="watch"?"Watching is welcome.":item.joinMode==="help"?"Help with organising is welcome.":item.joinMode==="join"?"The author is looking for participants.":"Join, watch or help — the author welcomes different levels of involvement."));
+        # js: c.append(echo);
+        make meta := make("div","dviz-meta")
+        # js: meta.append(make("span","","SUPPORT "+item.supports),make("span","",item.joined?"YOU'RE IN":"LOCAL DEVICE RECORD"));
+        make actions := make("div","dviz-actions")
+        # js: actions.append(button(item.supportedByMe?"SUPPORTED":"SUPPORT",()=>{item.supportedByMe=!item.supportedByMe;item.supports=Math.max(0,item.supports+(item.supportedByMe?1:-1));save();render()}));
+        # js: actions.append(button(item.joined?"LEAVE":"JOIN",()=>{item.joined=!item.joined;save();render()},true));
+        # js: actions.append(button("COPY INVITE",()=>{const text=item.title+" · "+item.category+" · "+item.place+(item.time?" · "+new Date(item.time).toLocaleString():"")+". "+item.details;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>notify("Invite copied")).catch(()=>notify("Copy is unavailable"));else notify("Clipboard is unavailable")}));
+        # js: c.append(meta,actions);body.append(c);
+      # js: });
+    }
+    craft renderEcho() {
+      make c := panel("Being heard is not the same as being understood.","DVIZ ECHO makes the invitation explicit before people decide to join.")
+      # js: c.append(make("p","dviz-muted","Each initiative keeps the author's own wording, the participation mode and a clear place/time. The author controls the final meaning; no attendee's guess replaces it."));
+      make list := state.initiatives.filter(x=>!x.echoConfirmed)
+      # js: if(!list.length)c.append(empty("No ideas waiting for confirmation."));
+      # js: list.forEach(item=>{
+        make row := panel(item.title,item.category+" · "+item.place)
+        # js: row.append(make("p","dviz-echo-copy","You are inviting people to: "+item.details+" The requested participation is: "+item.joinMode+"."));
+        # js: row.append(button("I CONFIRM THIS MEANING",()=>{item.echoConfirmed=true;save();render()},true));
+        # js: c.append(row);
+      # js: });
+      # js: body.append(c);
+    }
+    craft render() {
+      # js: makeNav();body.replaceChildren();
+      # js: if(view==="create")renderCreate();else if(view==="echo")renderEcho();else renderFeed();
+    }
+    # js: render();
+  }
+  # js: window.DAKDVIZ=Object.freeze({mount,categories:Object.freeze(categories.slice())});
+# js: })();
+}}}

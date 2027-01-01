@@ -1,0 +1,36 @@
+# Converted from Python: integrated/Reaper/reaper/morph.py
+# Target language: Reaper (.rpr)
+
+# Typed grammatical-role concepts for Reaper MORPH v1.
+#
+# MORPH keeps a concept identity separate from the grammatical role exposed
+# by that concept. Every role is explicitly declared; the runtime never guesses
+# behavior from a concept name.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any
+make MORPH_ROLES := frozenset(["noun", "adjective", "verb", "adverb", "participle", "gerund", "pronoun", "numeral"])
+# class MorphRoleError(LookupError)
+# A requested grammatical role is not declared by a concept.
+# class MorphConcept
+# A concept with explicitly declared value and callable roles.
+# py-ann: name: str
+make roles := field(dict)
+craft MorphConcept__resolve(self, role) {
+    if (not (role in MORPH_ROLES)) {
+        # py-stmt: raise MorphRoleError(f"unknown grammatical role '{role}'")
+    }
+    # py-try
+    yield self["roles"][role]
+    # py-except KeyError
+    # py-stmt: raise MorphRoleError(f"concept '{self.name}' does not declare role '{role}'") from error
+}
+
+craft MorphConcept__has_role(self, role) {
+    yield (role in self["roles"])
+}
+
+craft MorphConcept____repr__(self) {
+    make declared := ", "["join"](sorted(self["roles"]))
+    yield "MorphConcept(" ++ text(self["name"]) ++ ", roles=[" ++ text(declared) ++ "])"
+}

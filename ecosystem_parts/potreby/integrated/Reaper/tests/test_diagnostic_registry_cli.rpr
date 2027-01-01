@@ -1,0 +1,43 @@
+# Converted from Python: integrated/Reaper/tests/test_diagnostic_registry_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from contextlib import redirect_stdout
+# py-import: import json
+# py-import: from io import StringIO
+# py-import: import unittest
+# py-import: from reaper.cli import main
+# class DiagnosticRegistryCliTests(unittest.TestCase)
+craft DiagnosticRegistryCliTests___run_json(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(["diagnostics", args, "--json"])
+    make _ := self["assertEqual"](result, 0)
+    yield json["loads"](output["getvalue"]())
+}
+
+craft DiagnosticRegistryCliTests__test_machine_readable_registry_contains_stable_codes(self) {
+    make report := self["_run_json"]()
+    make _ := self["assertEqual"](report["schema"], "reaper.diagnostic-registry.v1")
+    make _ := self["assertGreater"](report["count"], 0)
+    make codes := "{item['code'] for item in report['diagnostics']}"
+    make _ := self["assertIn"]("RPR-E0013", codes)
+    make _ := self["assertIn"]("RPR-W0001", codes)
+}
+
+craft DiagnosticRegistryCliTests__test_ukrainian_registry_uses_localized_help_text(self) {
+    make report := self["_run_json"]("--locale", "uk")
+    make item := next("(x for x in report['diagnostics'] if x['code'] == 'RPR-E0013')")
+    make _ := self["assertIn"]("синтаксис", item["title"]["lower"]())
+    make _ := self["assertTrue"](item["help"])
+}
+
+craft DiagnosticRegistryCliTests__test_severity_filter_is_exact(self) {
+    make report := self["_run_json"]("--severity", "warning")
+    make _ := self["assertGreater"](report["count"], 0)
+    make _ := self["assertTrue"](all("(item['severity'] == 'warning' for item in report['diagnostics'])"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

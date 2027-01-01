@@ -1,0 +1,32 @@
+# DAK network and host-security policy conformance.
+import "../../DAK/network/security_profile.rpr" as network
+
+assert(network["protocol_maturity"]("ipv4") == "native-parser-or-policy-partial-no-qualified-nic", "IPv4 support is partial")
+assert(network["protocol_maturity"]("udp") == "native-parser-or-policy-partial-no-qualified-nic", "UDP support is partial without a qualified NIC")
+assert(network["protocol_maturity"]("ipv6") == "no-qualified-native-datapath", "IPv6 is not claimed as implemented")
+assert(network["protocol_maturity"]("https") == "no-qualified-native-datapath", "HTTPS is not claimed as a native stack")
+assert(network["protocol_maturity"]("bgp") == "no-qualified-native-datapath", "BGP is not claimed as implemented")
+assert(network["protocol_maturity"]("dns") == "reaper-profile-validation-only", "DNS descriptor checks are not a resolver")
+
+assert(network["native_firewall_admission"]("ipv4", "udp", "ingress", 53, true, true, false) == "policy-only-no-qualified-nic-datapath", "policy is not reported as active enforcement")
+assert(network["native_firewall_admission"]("ipv6", "udp", "ingress", 53, true, true, true) == "deny-family-not-implemented", "IPv6 firewall path is rejected")
+assert(network["native_firewall_admission"]("ipv4", "tcp", "egress", 443, true, true, true) == "deny-native-hook-not-qualified-for-transport", "TCP path is not claimed as enforced")
+assert(network["native_firewall_admission"]("ipv4", "udp", "egress", 443, false, true, true) == "deny-missing-network-capability", "firewall mutation requires capability")
+assert(network["native_firewall_admission"]("ipv4", "udp", "egress", 443, true, false, true) == "deny-missing-operator-approval", "firewall mutation requires approval")
+assert(network["native_firewall_admission"]("ipv4", "udp", "egress", 0, true, true, true) == "deny-invalid-port", "port zero is rejected")
+
+assert(network["host_nftables_admission"]("linux", "inet dak_bav_guard", "accept", true, true, true) == "eligible-for-explicit-linux-host-adapter", "owned Linux host table is eligible for explicit operation")
+assert(network["host_nftables_admission"]("linux", "inet filter", "accept", true, true, true) == "deny-host-adapter-scope", "unowned tables are outside scope")
+assert(network["host_nftables_admission"]("linux", "inet dak_bav_guard", "drop", true, true, true) == "deny-host-base-policy", "host base policy must remain ACCEPT")
+assert(network["host_nftables_admission"]("linux", "inet dak_bav_guard", "accept", true, false, true) == "deny-host-firewall-authorization", "host firewall action requires approval")
+
+assert(network["av_decision"]("no-finding", "none", true, true, true)[0] == "no-local-match", "AV no-match is not an unconditional clean verdict")
+assert(network["av_decision"]("indeterminate", "none", true, true, true)[0] == "review-required", "indeterminate AV results require review")
+assert(network["av_decision"]("malicious", "signed-feed-match", true, true, false)[0] == "review-required", "stale AV evidence requires review")
+assert(network["quarantine_admission"]("confirmed-threat-review", true, true, true, false, true) == "require-operator-approval", "quarantine requires approval")
+assert(network["quarantine_admission"]("confirmed-threat-review", true, true, true, true, false) == "deny-missing-capability", "quarantine requires capability")
+assert(network["intrusion_response"](false, true, true, true) == "alert-evidence-incomplete", "no sensor means no IPS claim")
+assert(network["intrusion_response"](true, true, false, true) == "alert-only-no-response-authorization", "response requires authority")
+assert(network["default_network_policy"]() == "allow-unmatched-traffic; deny-explicit-matches", "native firewall uses explicit deny rules and allows unmatched traffic")
+
+emit "DAK_NETWORK_SECURITY_V1:PASS"

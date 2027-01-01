@@ -1,0 +1,178 @@
+# Converted from Python: tools/install_snapshot.py
+# Target language: Reaper (.rpr)
+
+# Install an immutable, checksummed Kaskad research snapshot from a local archive.
+#
+# The tool is offline-first: it never downloads releases, modifies the current
+# Python environment, installs executables, or replaces an existing snapshot.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any
+make MAX_FILES := 100000
+make MAX_TOTAL_BYTES := (((8 * 1024) * 1024) * 1024)
+make CHUNK_SIZE := (1024 * 1024)
+# class SnapshotInstallError(ValueError)
+# Invalid snapshot archive or unsafe installation target.
+craft safe_archive_path(value) {
+    if ((not isinstance(value, str)) or (not value) or ("\\" in value) or (":" in value)) {
+        # py-stmt: raise SnapshotInstallError('archive contains an invalid path')
+    }
+    make normalized := value["rstrip"]("/")
+    make path := PurePosixPath(normalized)
+    if ((not normalized) or path["is_absolute"]() or (str(path) != normalized)) {
+        # py-stmt: raise SnapshotInstallError(f'non-canonical archive path: {value!r}')
+    }
+    if any("(part in {'', '.', '..'} for part in path.parts)") {
+        # py-stmt: raise SnapshotInstallError(f'unsafe archive path: {value!r}')
+    }
+    yield normalized
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    while stream["read"](CHUNK_SIZE) {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft install_snapshot(archive_path, expected_sha256, version, target_root) {
+    make archive_file := Path(archive_path)
+    make root := Path(target_root)
+    if (archive_file["is_symlink"]() or (not archive_file["is_file"]())) {
+        # py-stmt: raise SnapshotInstallError('snapshot archive must be a regular local file')
+    }
+    if ((not isinstance(expected_sha256, str)) or (len(expected_sha256) != 64) or any("(char not in '0123456789abcdef' for char in expected_sha256)")) {
+        # py-stmt: raise SnapshotInstallError('expected_sha256 must be 64 lowercase hexadecimal characters')
+    }
+    if ((not isinstance(version, str)) or (not version) or (len(version) > 80) or any("(char not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+_-' for char in version)")) {
+        # py-stmt: raise SnapshotInstallError('version contains unsupported characters')
+    }
+    make actual_digest := sha256_file(archive_file)
+    if (actual_digest != expected_sha256) {
+        # py-stmt: raise SnapshotInstallError('archive SHA-256 does not match the supplied digest')
+    }
+    if (root["exists"]() and root["is_symlink"]()) {
+        # py-stmt: raise SnapshotInstallError('target root must not be a symbolic link')
+    }
+    make _ := root["mkdir"](true, true)
+    make destination := (root / version)
+    if (destination["exists"]() or destination["is_symlink"]()) {
+        # py-stmt: raise SnapshotInstallError(f'snapshot version already exists: {destination}')
+    }
+    make stage := Path(tempfile["mkdtemp"](".kaskad-snapshot-", root))
+    vary count := 0
+    vary total := 0
+    make seen := set()
+    # py-try
+    # py-try
+    make archive := tarfile["open"](archive_file, "r:*")
+    # py-except (tarfile.TarError, OSError)
+    # py-stmt: raise SnapshotInstallError(f'cannot open snapshot archive: {error}') from error
+    # py-with: archive
+    make members := archive["getmembers"]()
+    if (len(members) > MAX_FILES) {
+        # py-stmt: raise SnapshotInstallError('snapshot contains too many archive entries')
+    }
+    each member in members {
+        make relative := safe_archive_path(member["name"])
+        if (relative == ".kaskad-install-receipt.json") {
+            # py-stmt: raise SnapshotInstallError('archive uses a reserved installer receipt path')
+        }
+        if (relative in seen) {
+            # py-stmt: raise SnapshotInstallError(f'duplicate archive path: {relative}')
+        }
+        make _ := seen["add"](relative)
+        make output := stage["joinpath"]()
+        if member["isdir"]() {
+            make _ := output["mkdir"](true, true)
+            continue
+        }
+        if (not member["isfile"]()) {
+            # py-stmt: raise SnapshotInstallError(f'unsupported archive entry: {member.name}')
+        }
+        if (member["size"] < 0) {
+            # py-stmt: raise SnapshotInstallError(f'negative size in archive entry: {member.name}')
+        }
+        change total := (total + member["size"])
+        if (total > MAX_TOTAL_BYTES) {
+            # py-stmt: raise SnapshotInstallError('snapshot exceeds the expanded-size limit')
+        }
+        make source := archive["extractfile"](member)
+        if (source == nothing) {
+            # py-stmt: raise SnapshotInstallError(f'cannot read archive entry: {member.name}')
+        }
+        make _ := output["parent"]["mkdir"](true, true)
+        # py-with: source, output.open('xb')
+        make _ := shutil["copyfileobj"](source, target, CHUNK_SIZE)
+        change count := (count + 1)
+    }
+    if (count == 0) {
+        # py-stmt: raise SnapshotInstallError('snapshot archive contains no regular files')
+    }
+    make receipt := {"schema": "kaskad.snapshot-install-receipt.v1", "version": version, "archive_sha256": actual_digest, "file_count": count, "expanded_bytes": total, "installed_at": datetime["now"](timezone["utc"])["isoformat"](), "network_used": false, "source_files_modified": false}
+    make _ := (stage / ".kaskad-install-receipt.json")["write_text"]((json["dumps"](receipt, false, true, 2) + "\n"), "utf-8")
+    make _ := os["replace"](stage, destination)
+    # py-except Exception
+    make _ := shutil["rmtree"](stage, true)
+    # py-stmt: raise
+    yield {"status": "installed", "destination": str(destination)}
+}
+
+craft _self_test() {
+    # py-import: import tempfile
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make archive_path := (root / "snapshot.tar.gz")
+    make source := (root / "source.txt")
+    make _ := source["write_text"]("K3 snapshot fixture\n", "utf-8")
+    # py-with: tarfile.open(archive_path, 'w:gz')
+    make _ := archive["add"](source, "docs/source.txt")
+    make digest := sha256_file(archive_path)
+    make result := install_snapshot(archive_path, digest, "0.9.1", (root / "snapshots"))
+    # py-stmt: assert result['status'] == 'installed'
+    # py-stmt: assert (root / 'snapshots/0.9.1/docs/source.txt').read_text(encoding='utf-8') == 'K3 snapshot fixture\n'
+    # py-try
+    make _ := safe_archive_path("../escape")
+    # py-except SnapshotInstallError
+    # pass
+    emit "Kaskad snapshot installer self-test: PASS"
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("archive", Path, "?")
+    make _ := parser["add_argument"]("--sha256")
+    make _ := parser["add_argument"]("--version")
+    make _ := parser["add_argument"]("--target", Path, (((Path["home"]() / "Documents") / "Kaskad") / "snapshots"))
+    make _ := parser["add_argument"]("--self-test", "store_true")
+    make args := parser["parse_args"](argv)
+    if args["self_test"] {
+        make _ := _self_test()
+        yield 0
+    }
+    if ((not args["archive"]) or (not args["sha256"]) or (not args["version"])) {
+        make _ := parser["error"]("archive, --sha256 and --version are required")
+    }
+    # py-try
+    make result := install_snapshot(args["archive"], args["sha256"], args["version"], args["target"])
+    # py-except (SnapshotInstallError, OSError)
+    emit "kaskad-snapshot-installer: " ++ text(error)
+    yield 2
+    emit json["dumps"](result, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

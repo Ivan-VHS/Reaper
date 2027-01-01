@@ -1,0 +1,56 @@
+# DIND core conformance suite.
+import "../src/dind/project.rpr" as project
+import "../src/dind/timeline.rpr" as timeline
+import "../src/dind/animation.rpr" as animation
+import "../src/dind/compositing.rpr" as compositing
+import "../src/dind/render.rpr" as render
+
+make default_project := project["dind_project_default"]()
+assert(project["dind_project_valid"](default_project), "default project must be valid")
+assert(not project["dind_project_valid"]([ "dind.project.v1", 1, "", "bad", 0, 1080, 24, 1, "rec709", "rec709", 48000, 2, 1 ]), "invalid dimensions and identity must be rejected")
+assert(project["dind_frame_rate_supported"](24000, 1001), "fractional film rate must be supported")
+assert(not project["dind_frame_rate_supported"](23, 1), "unknown frame rate must be rejected")
+
+make footage := ["dind.media.v1", "media-001", "video", 240, 1920, 1080, 0, true]
+make music := ["dind.media.v1", "media-002", "audio", 240, 0, 0, 2, true]
+make first_clip := ["dind.clip.v1", "clip-001", "media-001", "video-1", 0, 120, 0, true]
+make second_clip := ["dind.clip.v1", "clip-002", "media-001", "video-1", 120, 240, 120, true]
+make video_track := ["dind.track.v1", "video-1", "V1", "video", true, 0, [first_clip, second_clip]]
+make audio_clip := ["dind.clip.v1", "clip-003", "media-002", "audio-1", 0, 240, 0, true]
+make audio_track := ["dind.track.v1", "audio-1", "A1", "audio", true, 1, [audio_clip]]
+assert(timeline["dind_timeline_valid"]([video_track, audio_track], [footage, music]), "valid mixed timeline must pass")
+
+make overlap_clip := ["dind.clip.v1", "clip-004", "media-001", "video-1", 90, 180, 100, true]
+make overlapping_track := ["dind.track.v1", "video-1", "V1", "video", true, 0, [first_clip, overlap_clip]]
+assert(not timeline["dind_timeline_valid"]([overlapping_track], [footage]), "overlapping clips on one lane must be rejected")
+assert(not timeline["dind_timeline_valid"]([video_track], [footage, footage]), "duplicate media identities must be rejected")
+make misplaced_audio_clip := ["dind.clip.v1", "clip-005", "media-002", "video-1", 0, 120, 0, true]\nmake wrong_lane := ["dind.track.v1", "video-1", "V1", "video", true, 0, [misplaced_audio_clip]]\nassert(not timeline["dind_timeline_valid"]([wrong_lane], [music]), "audio media must not be placed on a video lane")
+
+make keys := [
+    ["dind.keyframe.v1", 0, 0, "linear"],
+    ["dind.keyframe.v1", 30, 10, "linear"],
+    ["dind.keyframe.v1", 60, 20, "hold"]
+]
+make opacity := ["dind.animation-track.v1", "anim-001", "layer-001", "opacity", keys]
+assert(animation["dind_animation_track_valid"](opacity), "ordered numeric keyframes must pass")
+assert(animation["dind_animation_sample"](opacity, 15)[1] == 5, "linear sample at midpoint must be exact")
+assert(animation["dind_animation_sample"](opacity, 90)[1] == 20, "sampling beyond the final key must hold final value")
+make unsorted_keys := [["dind.keyframe.v1", 30, 1, "linear"], ["dind.keyframe.v1", 20, 2, "linear"]]
+assert(not animation["dind_keyframes_valid"](unsorted_keys), "unsorted keyframes must be rejected")
+
+make source_node := ["dind.comp-node.v1", "source", "media", [], true]
+make grade_node := ["dind.comp-node.v1", "grade", "color_grade", ["source"], true]
+make output_node := ["dind.comp-node.v1", "output", "output", ["grade"], true]
+assert(compositing["dind_comp_graph_valid"]([source_node, grade_node, output_node], "output"), "valid source-grade-output graph must pass")
+make cycle_a := ["dind.comp-node.v1", "a", "transform", ["b"], true]
+make cycle_b := ["dind.comp-node.v1", "b", "output", ["a"], true]
+assert(not compositing["dind_comp_graph_valid"]([cycle_a, cycle_b], "b"), "cyclic compositor graph must be rejected")
+
+make export_settings := ["dind.render-settings.v1", 3840, 2160, 24000, 1001, 0, 240, "mov", "prores-422", 10, "rec709", 48000, 2, false]
+assert(render["dind_render_settings_valid"](export_settings), "valid ProRes delivery profile must pass contract validation")
+assert(render["dind_render_default_admission"](export_settings)[0] == "BLOCKED", "unavailable render backend must fail closed")
+assert(render["dind_render_default_admission"](export_settings)[1] == "native-render-engine-required", "missing renderer reason must be explicit")
+assert(render["dind_render_admission"](export_settings, true, true, true, true, true, true)[0] == "READY", "complete host evidence and confirmation may pass admission")
+assert(render["dind_render_admission"](export_settings, true, true, true, false, true, true)[1] == "qualified-codec-backend-required", "missing codec must block export")
+
+emit "DIND_DOMAIN_CONFORMANCE:PASS"

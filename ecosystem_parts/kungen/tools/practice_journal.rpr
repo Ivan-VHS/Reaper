@@ -1,0 +1,268 @@
+# Converted from Python: tools/practice_journal.py
+# Target language: Reaper (.rpr)
+
+# A private, append-only practice journal for the Kungen handbook.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: from collections import Counter
+# py-import: from datetime import date, datetime, timezone
+# py-import: import errno
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import stat
+# py-import: import sys
+# py-import: import uuid
+# py-import: from typing import Any
+# py-try
+# py-import: from .platform_paths import user_data_directory
+# py-except ImportError
+# py-import: from platform_paths import user_data_directory
+make FOCUS_AREAS := ["kihon", "kata", "bunkai", "kumite", "footwork", "mobility", "conditioning", "reflection", "other"]
+make MODES := ["solo", "supervised"]
+make MAX_SESSION_MINUTES := 360
+make MAX_NOTES_CHARS := 2000
+make MAX_STORE_BYTES := ((16 * 1024) * 1024)
+craft default_store_path() {
+    yield (user_data_directory() / "practice.jsonl")
+}
+
+craft _validate_session() {
+    if (isinstance(duration_minutes, bool) or (not isinstance(duration_minutes, int))) {
+        # py-stmt: raise ValueError('duration_minutes must be an integer')
+    }
+    if (not ((1 <= duration_minutes) and (duration_minutes <= MAX_SESSION_MINUTES))) {
+        # py-stmt: raise ValueError(f'duration_minutes must be between 1 and {MAX_SESSION_MINUTES}')
+    }
+    if (not (focus in FOCUS_AREAS)) {
+        # py-stmt: raise ValueError(f"focus must be one of: {', '.join(FOCUS_AREAS)}")
+    }
+    if (not (mode in MODES)) {
+        # py-stmt: raise ValueError(f"mode must be one of: {', '.join(MODES)}")
+    }
+    if ((not isinstance(notes, str)) or (len(notes) > MAX_NOTES_CHARS)) {
+        # py-stmt: raise ValueError(f'notes must be text of at most {MAX_NOTES_CHARS} characters')
+    }
+    make selected_date := (session_date or date["today"]()["isoformat"]())
+    # py-try
+    make _ := date["fromisoformat"](selected_date)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise ValueError('session_date must use YYYY-MM-DD') from error
+    yield selected_date
+}
+
+craft append_session(store) {
+    # Validate and durably append one JSONL session without rewriting history.
+    make day := _validate_session(duration_minutes, focus, notes, session_date, mode)
+    make path := Path(store)["expanduser"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    if path["is_symlink"]() {
+        # py-stmt: raise ValueError('practice store must not be a symbolic link')
+    }
+    make record := {"schema": "kungen.practice-session.v1", "id": uuid["uuid4"]()["hex"], "date": day, "recorded_at": datetime["now"](timezone["utc"])["isoformat"]("seconds"), "duration_minutes": duration_minutes, "focus": focus, "mode": mode, "notes": notes}
+    make payload := (json["dumps"](record, false, true) + "\n")["encode"]("utf-8")
+    if (len(payload) > 8192) {
+        # py-stmt: raise ValueError('serialized practice record exceeds the 8 KiB limit')
+    }
+    vary flags := bin_op("BitOr", bin_op("BitOr", os["O_WRONLY"], os["O_CREAT"]), os["O_APPEND"])
+    if hasattr(os, "O_NOFOLLOW") {
+        # py-aug: flags |= os.O_NOFOLLOW
+    }
+    make descriptor := os["open"](path, flags, 384)
+    # py-try
+    make info := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](info["st_mode"])) {
+        # py-stmt: raise ValueError('practice store must be a regular file')
+    }
+    if ((info["st_size"] + len(payload)) > MAX_STORE_BYTES) {
+        # py-stmt: raise ValueError('practice store exceeds the 16 MiB limit; archive it before continuing')
+    }
+    if hasattr(os, "fchmod") {
+        make _ := os["fchmod"](descriptor, 384)
+    }
+    vary view := memoryview(payload)
+    while view {
+        make written := os["write"](descriptor, view)
+        if (written <= 0) {
+            # py-stmt: raise OSError('could not append practice record')
+        }
+        change view := view[slice_range(written, nothing)]
+    }
+    make _ := os["fsync"](descriptor)
+    # py-finally
+    make _ := os["close"](descriptor)
+    yield record
+}
+
+craft _read_store_bytes(path) {
+    # Read a bounded regular file through one checked descriptor.
+    #
+    #     The pre-open lstat and post-open fstat identity comparison close the
+    #     symlink/replacement window on platforms without O_NOFOLLOW. On POSIX,
+    #     O_NOFOLLOW additionally makes the open itself reject a final-component
+    #     symlink. The descriptor pins the file object while bytes are read.
+    #
+    # py-try
+    make before := path["lstat"]()
+    # py-except FileNotFoundError
+    yield nothing
+    if stat["S_ISLNK"](before["st_mode"]) {
+        # py-stmt: raise ValueError('practice store must not be a symbolic link')
+    }
+    vary flags := os["O_RDONLY"]
+    if hasattr(os, "O_NOFOLLOW") {
+        # py-aug: flags |= os.O_NOFOLLOW
+    }
+    if hasattr(os, "O_BINARY") {
+        # py-aug: flags |= os.O_BINARY
+    }
+    # py-try
+    make descriptor := os["open"](path, flags)
+    # py-except OSError
+    make no_follow_error := getattr(errno, "ELOOP", nothing)
+    if ((no_follow_error != nothing) and (error["errno"] == no_follow_error)) {
+        # py-stmt: raise ValueError('practice store must not be a symbolic link') from error
+    }
+    # py-stmt: raise
+    # py-try
+    make opened := os["fstat"](descriptor)
+    if (not stat["S_ISREG"](opened["st_mode"])) {
+        # py-stmt: raise ValueError('practice store must be a regular file')
+    }
+    if ([opened["st_dev"], opened["st_ino"]] != [before["st_dev"], before["st_ino"]]) {
+        # py-stmt: raise ValueError('practice store changed while it was being opened')
+    }
+    if (opened["st_size"] > MAX_STORE_BYTES) {
+        # py-stmt: raise ValueError('practice store exceeds the 16 MiB read limit')
+    }
+    make chunks := []
+    vary total := 0
+    while (total <= MAX_STORE_BYTES) {
+        make chunk := os["read"](descriptor, min((64 * 1024), ((MAX_STORE_BYTES + 1) - total)))
+        if (not chunk) {
+            break
+        }
+        make _ := chunks["append"](chunk)
+        change total := (total + len(chunk))
+    }
+    if (total > MAX_STORE_BYTES) {
+        # py-stmt: raise ValueError('practice store exceeds the 16 MiB read limit')
+    }
+    yield "b''"["join"](chunks)
+    # py-finally
+    make _ := os["close"](descriptor)
+}
+
+craft load_sessions(store) {
+    # Load and validate every line; malformed history is never silently skipped.
+    make path := Path(store)["expanduser"]()
+    make payload := _read_store_bytes(path)
+    if (payload == nothing) {
+        yield []
+    }
+    # py-try
+    make text := payload["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise ValueError('practice store is not valid UTF-8') from error
+    make sessions := []
+    make seen_ids := set()
+    each _item in enumerate(text["splitlines"](), 1) {
+        if (not line["strip"]()) {
+            continue
+        }
+        # py-try
+        make item := json["loads"](line)
+        # py-except json.JSONDecodeError
+        # py-stmt: raise ValueError(f'invalid JSON in practice store line {number}: {error}') from error
+        if ((not isinstance(item, dict)) or (item["get"]("schema") != "kungen.practice-session.v1")) {
+            # py-stmt: raise ValueError(f'unsupported practice record in line {number}')
+        }
+        make expected_fields := ["schema", "id", "date", "recorded_at", "duration_minutes", "focus", "mode", "notes"]
+        if (set(item) != expected_fields) {
+            # py-stmt: raise ValueError(f'practice record fields do not match schema v1 in line {number}')
+        }
+        make session_date := item["get"]("date")
+        if ((not isinstance(session_date, str)) or (not session_date)) {
+            # py-stmt: raise ValueError(f'missing session date in practice store line {number}')
+        }
+        make _ := _validate_session(item["get"]("duration_minutes"), item["get"]("focus"), item["get"]("notes"), session_date, item["get"]("mode"))
+        make record_id := item["get"]("id")
+        # py-try
+        vary normalized_id := pick(isinstance(record_id, str), uuid["UUID"](record_id)["hex"], "")
+        # py-except (ValueError, AttributeError)
+        change normalized_id := ""
+        if ((not normalized_id) or (normalized_id != record_id)) {
+            # py-stmt: raise ValueError(f'invalid record id in practice store line {number}')
+        }
+        if (record_id in seen_ids) {
+            # py-stmt: raise ValueError(f'duplicate record id in practice store line {number}')
+        }
+        make _ := seen_ids["add"](record_id)
+        make recorded_at := item["get"]("recorded_at")
+        # py-try
+        make timestamp := pick(isinstance(recorded_at, str), datetime["fromisoformat"](recorded_at), nothing)
+        # py-except ValueError
+        # py-stmt: raise ValueError(f'invalid recorded_at timestamp in practice store line {number}') from error
+        if ((timestamp == nothing) or (timestamp["tzinfo"] == nothing) or (timestamp["utcoffset"]() == nothing)) {
+            # py-stmt: raise ValueError(f'recorded_at must include a timezone in practice store line {number}')
+        }
+        make _ := sessions["append"](item)
+    }
+    yield sessions
+}
+
+craft summarize_sessions(sessions) {
+    # Return deterministic totals by focus area; no performance score is inferred.
+    make focus_counts := Counter()
+    make focus_minutes := Counter()
+    each item in sessions {
+        # py-aug: focus_counts[item['focus']] += 1
+        # py-aug: focus_minutes[item['focus']] += item['duration_minutes']
+    }
+    yield {"session_count": len(sessions), "total_minutes": sum("(item['duration_minutes'] for item in sessions)"), "sessions_by_focus": dict(sorted(focus_counts["items"]())), "minutes_by_focus": dict(sorted(focus_minutes["items"]())), "interpretation": "recorded practice time only; not a rank, grade, or instructor assessment"}
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Kungen private practice journal")
+    make commands := parser["add_subparsers"]("command", true)
+    craft add_store(command) {
+        make _ := command["add_argument"]("--store", Path, default_store_path(), "JSONL store path (default: user data directory)")
+    }
+
+    make record := commands["add_parser"]("record", "append a practice session")
+    make _ := add_store(record)
+    make _ := record["add_argument"]("--minutes", int, true)
+    make _ := record["add_argument"]("--focus", FOCUS_AREAS, true)
+    make _ := record["add_argument"]("--mode", MODES, "solo")
+    make _ := record["add_argument"]("--date", "session_date")
+    make _ := record["add_argument"]("--notes", "")
+    make listing := commands["add_parser"]("list", "show recent practice sessions")
+    make _ := add_store(listing)
+    make _ := listing["add_argument"]("--limit", int, 20)
+    make summary := commands["add_parser"]("summary", "summarize recorded practice time")
+    make _ := add_store(summary)
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "record") {
+        make item := append_session(args["store"], args["minutes"], args["focus"], args["notes"], args["session_date"], args["mode"])
+        emit json["dumps"]({"recorded": true, "session": item, "store": str(args["store"])}, false, 2)
+        yield 0
+    }
+    make sessions := load_sessions(args["store"])
+    if (args["command"] == "list") {
+        if ((args["limit"] < 1) or (args["limit"] > 500)) {
+            # py-stmt: raise ValueError('limit must be between 1 and 500')
+        }
+        emit json["dumps"](sessions[slice_range((-args["limit"]), nothing)][slice_range(0, nothing)], false, 2)
+    } else {
+        emit json["dumps"](summarize_sessions(sessions), false, 2)
+    }
+    yield 0
+    # py-except (OSError, UnicodeError, ValueError)
+    emit "kungen practice: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

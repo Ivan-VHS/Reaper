@@ -1,0 +1,253 @@
+# DAK Gaming Experience v1 pure policy contracts.
+# All functions validate requests or return advisory decisions only.
+# They do not launch games, set clocks, route input/audio, access GPUs or write boot slots.
+
+# Profile: [id, mode, fps_cap_hz, display_refresh_hz, render_scale_permille,
+#           background_budget_permille, overlay_enabled, telemetry_opt_in,
+#           restore_preferences_on_exit].
+export craft gaming_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 9 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 or size(profile[0]) > 96 { yield false }
+    when kind(profile[1]) != "text" { yield false }
+    when profile[1] != "balanced" and profile[1] != "performance" and
+         profile[1] != "quiet" and profile[1] != "handheld" { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 0 or profile[2] > 1000 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < 30 or profile[3] > 1000 { yield false }
+    when profile[2] > 0 and profile[2] > profile[3] { yield false }
+    when kind(profile[4]) != "number" or profile[4] < 500 or profile[4] > 2000 { yield false }
+    when kind(profile[5]) != "number" or profile[5] < 0 or profile[5] > 1000 { yield false }
+    when kind(profile[6]) != "boolean" or kind(profile[7]) != "boolean" or
+         kind(profile[8]) != "boolean" { yield false }
+    yield true
+}
+
+export craft fps_cap_valid(fps_cap_hz, refresh_hz) {
+    when kind(fps_cap_hz) != "number" or kind(refresh_hz) != "number" { yield false }
+    when refresh_hz < 30 or refresh_hz > 1000 or fps_cap_hz < 0 or fps_cap_hz > refresh_hz { yield false }
+    yield true
+}
+
+export craft frame_budget_us(refresh_hz) {
+    when kind(refresh_hz) != "number" or refresh_hz < 30 or refresh_hz > 1000 {
+        yield ["ERR", "invalid-refresh-rate"]
+    }
+    make budget := quotient(1000000, refresh_hz)
+    when budget <= 0 { yield ["ERR", "invalid-frame-budget"] }
+    yield ["OK", budget]
+}
+
+export craft frame_time_classification(frame_time_us, refresh_hz) {
+    when kind(frame_time_us) != "number" or frame_time_us < 0 or frame_time_us > 1000000 {
+        yield "invalid-frame-time"
+    }
+    make budget := frame_budget_us(refresh_hz)
+    when budget[0] != "OK" { yield "invalid-refresh-rate" }
+    when frame_time_us <= budget[1] { yield "within-frame-budget" }
+    when frame_time_us <= budget[1] * 2 { yield "one-frame-budget-overrun" }
+    yield "sustained-frame-budget-overrun"
+}
+
+# Telemetry: [sequence, monotonic_ms, fps, frame_time_us, cpu_permille,
+#             gpu_permille, thermal_permille, source].
+export craft telemetry_record_valid(sample) {
+    when kind(sample) != "list" or size(sample) != 8 { yield false }
+    when kind(sample[0]) != "number" or sample[0] <= 0 { yield false }
+    when kind(sample[1]) != "number" or sample[1] < 0 { yield false }
+    when kind(sample[2]) != "number" or sample[2] < 0 or sample[2] > 1000 { yield false }
+    when kind(sample[3]) != "number" or sample[3] < 0 or sample[3] > 1000000 { yield false }
+    when kind(sample[4]) != "number" or sample[4] < 0 or sample[4] > 1000 { yield false }
+    when kind(sample[5]) != "number" or sample[5] < 0 or sample[5] > 1000 { yield false }
+    when kind(sample[6]) != "number" or sample[6] < 0 or sample[6] > 1000 { yield false }
+    when sample[7] != "host-provider" and sample[7] != "csv-import" { yield false }
+    yield true
+}
+
+export craft thermal_recommendation(thermal_permille, selected_mode) {
+    when kind(thermal_permille) != "number" or thermal_permille < 0 or thermal_permille > 1000 {
+        yield "indeterminate"
+    }
+    when selected_mode != "balanced" and selected_mode != "performance" and
+         selected_mode != "quiet" and selected_mode != "handheld" { yield "indeterminate" }
+    when thermal_permille >= 900 { yield "recommend-quiet-mode" }
+    when thermal_permille >= 800 and selected_mode == "performance" {
+        yield "recommend-balanced-mode"
+    }
+    yield "keep-selected-mode"
+}
+
+export craft background_work_decision(game_active, work_kind, user_confirmed) {
+    when kind(game_active) != "boolean" or kind(work_kind) != "text" or
+         kind(user_confirmed) != "boolean" { yield "deny-invalid-work-request" }
+    when work_kind != "system-security" and work_kind != "game-download" and
+         work_kind != "indexing" and work_kind != "backup" and
+         work_kind != "telemetry-upload" and work_kind != "user-interaction" {
+        yield "deny-unknown-work-kind"
+    }
+    when not game_active { yield "allow-background-work-policy-only" }
+    when work_kind == "user-interaction" { yield "allow-interactive-work-policy-only" }
+    when work_kind == "system-security" and user_confirmed {
+        yield "allow-user-confirmed-security-maintenance-policy-only"
+    }
+    yield "defer-until-game-session-ends"
+}
+
+# Anti-cheat/DRM policy only reports supported states; no bypass is permitted.
+export craft runtime_launch_decision(runtime_kind, compatibility, anti_cheat,
+                                     content_integrity_checked, user_consented) {
+    when kind(runtime_kind) != "text" or kind(compatibility) != "text" or
+         kind(anti_cheat) != "text" or kind(content_integrity_checked) != "boolean" or
+         kind(user_consented) != "boolean" { yield "deny-invalid-runtime-request" }
+    when runtime_kind != "native" and runtime_kind != "proton-wine" and
+         runtime_kind != "dos" and runtime_kind != "virtual-machine" { yield "deny-unknown-runtime" }
+    when compatibility != "verified" and compatibility != "partial" and
+         compatibility != "blocked" and compatibility != "unknown" { yield "deny-invalid-compatibility-state" }
+    when anti_cheat != "supported" and anti_cheat != "unsupported" and
+         anti_cheat != "not-present" and anti_cheat != "unknown" { yield "deny-invalid-anticheat-state" }
+    when not user_consented { yield "deny-user-consent" }
+    when not content_integrity_checked { yield "deny-content-integrity-unchecked" }
+    when compatibility == "blocked" or anti_cheat == "unsupported" {
+        yield "deny-publisher-or-anticheat-restriction"
+    }
+    when compatibility == "unknown" or anti_cheat == "unknown" {
+        yield "report-unknown-no-bypass"
+    }
+    when compatibility == "partial" { yield "admit-with-compatibility-warning-policy-only" }
+    yield "admit-user-approved-launch-policy-only"
+}
+
+# Controller profile: [profile_id, vendor_id, product_id, deadzone_permille,
+#                      sensitivity_permille, rumble_enabled, layout_id].
+export craft controller_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 7 { yield false }
+    when kind(profile[0]) != "text" or size(profile[0]) == 0 or size(profile[0]) > 96 { yield false }
+    when kind(profile[1]) != "number" or profile[1] < 0 or profile[1] > 65535 { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 0 or profile[2] > 65535 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < 0 or profile[3] > 450 { yield false }
+    when kind(profile[4]) != "number" or profile[4] < 250 or profile[4] > 3000 { yield false }
+    when kind(profile[5]) != "boolean" or kind(profile[6]) != "text" or
+         size(profile[6]) == 0 or size(profile[6]) > 96 { yield false }
+    yield true
+}
+
+# Bindings: [[physical_input_id, logical_action_id], ...].
+export craft controller_bindings_valid(bindings) {
+    when kind(bindings) != "list" or size(bindings) > 128 { yield false }
+    vary index := 0
+    loop while index < size(bindings) {
+        when kind(bindings[index]) != "list" or size(bindings[index]) != 2 { yield false }
+        when kind(bindings[index][0]) != "text" or size(bindings[index][0]) == 0 or
+             size(bindings[index][0]) > 64 { yield false }
+        when kind(bindings[index][1]) != "text" or size(bindings[index][1]) == 0 or
+             size(bindings[index][1]) > 64 { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when bindings[previous][0] == bindings[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Audio profile: [sample_rate, channels, buffer_frames, low_latency, consent].
+export craft audio_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or profile[0] < 8000 or profile[0] > 192000 { yield false }
+    when kind(profile[1]) != "number" or profile[1] < 1 or profile[1] > 32 { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 16 or profile[2] > 8192 { yield false }
+    when kind(profile[3]) != "boolean" or kind(profile[4]) != "boolean" { yield false }
+    when profile[3] and not profile[4] { yield false }
+    yield true
+}
+
+# Capture: [mode, duration_seconds, bitrate_kbps, storage_limit_mb, consent].
+export craft capture_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when profile[0] != "off" and profile[0] != "manual" and
+         profile[0] != "instant-replay" and profile[0] != "record" and
+         profile[0] != "stream" { yield false }
+    when kind(profile[1]) != "number" or profile[1] < 0 or profile[1] > 3600 { yield false }
+    when kind(profile[2]) != "number" or profile[2] < 0 or profile[2] > 200000 { yield false }
+    when kind(profile[3]) != "number" or profile[3] < 0 or profile[3] > 1048576 { yield false }
+    when kind(profile[4]) != "boolean" { yield false }
+    when profile[0] == "off" {
+        yield profile[1] == 0 and profile[2] == 0 and profile[3] == 0
+    }
+    when not profile[4] or profile[1] <= 0 or profile[2] <= 0 or profile[3] <= 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft overlay_admission(overlay_enabled, privacy_mode, app_consent) {
+    when kind(overlay_enabled) != "boolean" or kind(privacy_mode) != "boolean" or
+         kind(app_consent) != "boolean" { yield "deny-invalid-overlay-request" }
+    when not overlay_enabled { yield "overlay-disabled" }
+    when privacy_mode { yield "deny-privacy-mode" }
+    when not app_consent { yield "deny-app-consent" }
+    yield "allow-bounded-overlay-policy-only"
+}
+
+export craft profile_change_decision(profile_valid, session_active,
+                                      snapshot_valid, user_consented) {
+    when kind(profile_valid) != "boolean" or kind(session_active) != "boolean" or
+         kind(snapshot_valid) != "boolean" or kind(user_consented) != "boolean" {
+        yield "deny-invalid-profile-change"
+    }
+    when not profile_valid { yield "deny-invalid-profile" }
+    when not session_active { yield "deny-no-active-session" }
+    when not snapshot_valid { yield "deny-missing-rollback-snapshot" }
+    when not user_consented { yield "deny-user-consent" }
+    yield "admit-reversible-profile-change-policy-only"
+}
+
+# Update: [channel, signature_state, candidate_sequence, current_sequence,
+#          payload_bytes, free_bytes, recovery_available, user_consented].
+export craft update_admission(update) {
+    when kind(update) != "list" or size(update) != 8 { yield "deny-invalid-update" }
+    when kind(update[0]) != "text" or kind(update[1]) != "text" { yield "deny-invalid-update" }
+    when update[0] != "stable" and update[0] != "testing" and update[0] != "developer" {
+        yield "deny-invalid-channel"
+    }
+    when update[1] == "revoked" { yield "deny-revoked-publisher" }
+    when update[1] != "verified" { yield "deny-unverified-publisher" }
+    when kind(update[2]) != "number" or kind(update[3]) != "number" or update[2] <= update[3] {
+        yield "deny-anti-rollback-sequence"
+    }
+    when kind(update[4]) != "number" or update[4] <= 0 or update[4] > 8589934592 {
+        yield "deny-invalid-payload-size"
+    }
+    when kind(update[5]) != "number" or update[5] < update[4] { yield "deny-insufficient-staging-space" }
+    when kind(update[6]) != "boolean" or not update[6] { yield "deny-recovery-unavailable" }
+    when kind(update[7]) != "boolean" or not update[7] { yield "deny-user-consent" }
+    yield "stage-inactive-slot-policy-only"
+}
+
+export craft rollback_admission(boot_result, previous_slot_valid, attempts, max_attempts) {
+    when kind(boot_result) != "text" or kind(previous_slot_valid) != "boolean" or
+         kind(attempts) != "number" or kind(max_attempts) != "number" { yield "deny-invalid-rollback-context" }
+    when boot_result != "failed" { yield "deny-boot-not-failed" }
+    when not previous_slot_valid { yield "deny-no-known-good-slot" }
+    when attempts < 1 or max_attempts < 1 or attempts > max_attempts or max_attempts > 5 {
+        yield "deny-attempt-budget"
+    }
+    yield "permit-previous-slot-recovery-policy-only"
+}
+
+export craft source_admission(source_kind, signature_state, publisher_verified, user_consented) {
+    when kind(source_kind) != "text" or kind(signature_state) != "text" or
+         kind(publisher_verified) != "boolean" or kind(user_consented) != "boolean" {
+        yield "deny-invalid-source-record"
+    }
+    when not user_consented { yield "deny-user-consent" }
+    when signature_state == "revoked" { yield "deny-revoked-source" }
+    when source_kind != "official" and source_kind != "curated" and
+         source_kind != "user-selected-local" { yield "deny-unknown-source-kind" }
+    when source_kind == "user-selected-local" {
+        yield "admit-read-only-inspection-only"
+    }
+    when signature_state != "verified" or not publisher_verified {
+        yield "deny-unverified-publisher"
+    }
+    yield "admit-signed-source-policy-only"
+}

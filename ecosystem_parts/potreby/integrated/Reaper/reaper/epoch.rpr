@@ -1,0 +1,102 @@
+# Converted from Python: integrated/Reaper/reaper/epoch.py
+# Target language: Reaper (.rpr)
+
+# Bounded epoch arenas for deterministic object-lifetime grouping.
+#
+# This Python implementation tracks references; it is not a native allocator.
+# Harvesting releases the arena's references in O(n) time under Python semantics.
+# py-import: from __future__ import annotations
+# py-import: from typing import Generic, TypeVar
+make T := TypeVar("T")
+# class EpochError(RuntimeError)
+# Base class for epoch lifecycle errors.
+# class EpochClosedError(EpochError)
+# Raised when an operation targets a closed epoch.
+# class EpochCapacityError(EpochError)
+# Raised when an epoch would exceed its configured reference budget.
+# class EpochArena(Generic[T])
+# A bounded lifetime group with optional promotion into a parent arena.
+craft EpochArena____init__(self, parent) {
+    if (isinstance(max_objects, bool) or (not isinstance(max_objects, int)) or (max_objects < 1)) {
+        # py-stmt: raise ValueError('max_objects must be a positive integer')
+    }
+    # py-assign: self.parent = parent
+    vary _tmp_assign := parent
+    # py-assign: self.max_objects = max_objects
+    change _tmp_assign := max_objects
+    # py-ann: self._objects: list[T] = []
+    # py-assign: self.generation = 0
+    change _tmp_assign := 0
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+}
+
+# @property
+craft EpochArena__active_objects(self) {
+    yield len(self["_objects"])
+}
+
+# @property
+craft EpochArena__closed(self) {
+    yield self["_closed"]
+}
+
+craft EpochArena__retain(self, value) {
+    # Keep a strong reference to value until promotion or harvest.
+    make _ := self["_ensure_open"]()
+    if (len(self["_objects"]) >= self["max_objects"]) {
+        # py-stmt: raise EpochCapacityError(f'epoch object limit ({self.max_objects}) exceeded')
+    }
+    make _ := self["_objects"]["append"](value)
+    yield value
+}
+
+make allocate := retain
+craft EpochArena__promote(self, value) {
+    # Move one tracked reference into the parent epoch.
+    make _ := self["_ensure_open"]()
+    make index := next("(i for i, item in enumerate(self._objects) if item is value)", nothing)
+    if (index == nothing) {
+        # py-stmt: raise EpochError('value is not retained by this epoch')
+    }
+    if (self["parent"] == nothing) {
+        # py-stmt: raise EpochError('root epoch has no parent to promote into')
+    }
+    make _ := self["parent"]["retain"](value)
+    # py-stmt: del self._objects[index]
+    yield value
+}
+
+craft EpochArena__harvest(self) {
+    # Release all tracked references and advance the epoch generation.
+    make _ := self["_ensure_open"]()
+    make released := len(self["_objects"])
+    make _ := self["_objects"]["clear"]()
+    # py-aug: self.generation += 1
+    yield released
+}
+
+craft EpochArena__close(self) {
+    if self["_closed"] {
+        yield 0
+    }
+    make released := self["harvest"]()
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+    yield released
+}
+
+craft EpochArena___ensure_open(self) {
+    if self["_closed"] {
+        # py-stmt: raise EpochClosedError('epoch is closed')
+    }
+}
+
+craft EpochArena____enter__(self) {
+    make _ := self["_ensure_open"]()
+    yield self
+}
+
+craft EpochArena____exit__(self, exc_type, exc, traceback) {
+    make _ := self["close"]()
+}

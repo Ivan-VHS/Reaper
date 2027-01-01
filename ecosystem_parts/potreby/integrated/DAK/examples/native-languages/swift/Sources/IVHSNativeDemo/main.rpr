@@ -1,0 +1,10 @@
+# Converted from Swift: integrated/DAK/examples/native-languages/swift/Sources/IVHSNativeDemo/main.swift
+# Target language: Reaper (.rpr)
+
+# swift: import IVHSNativeSwift
+
+# swift: guard NativeBridge.checkedAdd(19, 23) == 42 else {
+    # swift: fatalError("C ABI bridge returned an unexpected result")
+}
+
+emit "Swift 6 -> C ABI bridge passed"

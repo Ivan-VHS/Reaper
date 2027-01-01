@@ -1,0 +1,922 @@
+# Converted from Python: integrated/Reaper/reaper/jora.py
+# Target language: Reaper (.rpr)
+
+# Jora: deterministic composition of Reaper-first application projects.
+#
+# The first increment generates reproducible project scaffolds and localization
+# bundles from a closed catalogue of capability contracts. It never claims that
+# specification-only packs are executable applications.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import shutil
+# py-import: import sys
+# py-import: import tempfile
+# py-import: import unicodedata
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .jora_frameworks import FRAMEWORK_CATALOG_SCHEMA, FRAMEWORK_SET_SCHEMA, list_frameworks, list_legacy_inventories, resolve_frameworks
+# py-import: from .jora_neural_apps import NEURAL_APPLICATIONS_SCHEMA, list_neural_applications, list_neural_backend_modules, resolve_neural_applications
+make REQUEST_SCHEMA := "reaper.jora.request.v1"
+make APPLICATION_SCHEMA := "reaper.jora.application.v1"
+make APPLICATION_NAME_POLICY := "no_platform_brand_in_application_name"
+make MAX_REQUEST_BYTES := 1048576
+make MAX_COMPONENTS := 32
+make MAX_LOCALES := 8
+make MAX_OUTPUT_FILES := 64
+make MAX_GRAPH_VARIANTS := 6
+make MAX_GRAPH_NODES := 128
+make MAX_GRAPH_EDGES := 512
+make GRAPH_TOPOLOGIES := ["layered", "pipeline", "hub_spoke", "plugin_mesh", "event_driven", "hybrid"]
+make GRAPH_OBJECTIVES := ["balanced", "low_latency", "modularity", "extensibility", "minimal_complexity"]
+make GRAPH_LABELS := {"layered": "Layered Composition", "pipeline": "Sequential Workflow", "hub_spoke": "Shared Orchestrator", "plugin_mesh": "Capability Mesh", "event_driven": "Event-Driven", "hybrid": "Hybrid Composition"}
+make DOMAIN_LABELS := {"documents": "Documents", "media": "Audio", "language": "Languages", "productivity": "Productivity", "runtime": "Runtime", "audio": "Speech", "development": "Development", "data": "Data", "visual": "Visual", "video": "Video", "system": "System", "network": "Network", "automation": "Automation", "analytics": "Analytics", "knowledge": "Knowledge"}
+make LOCALES := {"en": {"language_name": "English", "app_title": "Application workspace", "app_description": "A combined workspace generated from selected capability packs.", "status": "Project scaffold generated; feature adapters require implementation.", "compose": "Compose application", "export": "Export build request", "modules": "Included modules", "pending": "Specification only"}, "ru": {"language_name": "Русский", "app_title": "Рабочее пространство приложения", "app_description": "Объединённое приложение, собранное из выбранных функциональных модулей.", "status": "Каркас проекта создан; функциональные адаптеры требуют реализации.", "compose": "Собрать приложение", "export": "Экспортировать запрос сборки", "modules": "Подключённые модули", "pending": "Только спецификация"}, "uk": {"language_name": "Українська", "app_title": "Робочий простір застосунку", "app_description": "Об’єднаний застосунок, зібраний із вибраних функціональних модулів.", "status": "Каркас проєкту створено; функціональні адаптери потребують реалізації.", "compose": "Скомпонувати застосунок", "export": "Експортувати запит збірки", "modules": "Підключені модулі", "pending": "Лише специфікація"}, "most": {"language_name": "MOST · русский языковой профиль", "app_title": "Рабочее пространство приложения", "app_description": "Объединённое приложение, собранное из выбранных функциональных модулей.", "status": "Каркас проекта создан; функциональные адаптеры требуют реализации.", "compose": "Собрать приложение", "export": "Экспортировать запрос сборки", "modules": "Подключённые модули", "pending": "Только спецификация"}}
+make _COMPONENTS := {"text.editor": {"name": "Text Editor", "domain": "documents", "version": "1.0.0", "summary": "Structured text editing, search, formatting and document history.", "provides": ["text.document", "text.search", "text.formatting", "text.history"], "consumes": [], "requires": ["document.model", "storage.local", "localization.catalog"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "audio.editor": {"name": "Audio Editor", "domain": "media", "version": "1.0.0", "summary": "Audio asset organisation, timeline editing and non-destructive operations.", "provides": ["audio.asset", "audio.timeline", "audio.editing"], "consumes": [], "requires": ["media.model", "timeline.model", "storage.local"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "translation.workspace": {"name": "Translator", "domain": "language", "version": "1.0.0", "summary": "Translation workspace, terminology, parallel text and locale review.", "provides": ["translation.workspace", "translation.terminology", "translation.review"], "consumes": ["text.document"], "requires": ["document.model", "localization.catalog", "translation.provider"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "subtitle.editor": {"name": "Subtitle Editor", "domain": "language", "version": "1.0.0", "summary": "Timed subtitle authoring, validation and export.", "provides": ["subtitle.document", "subtitle.timing", "subtitle.export"], "consumes": ["text.document", "audio.timeline"], "requires": ["document.model", "timeline.model", "localization.catalog"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "notes.workspace": {"name": "Notes Workspace", "domain": "productivity", "version": "1.0.0", "summary": "Linked notes, tags, references and project annotations.", "provides": ["notes.collection", "notes.links", "notes.annotations"], "consumes": ["text.document"], "requires": ["document.model", "storage.local"], "conflicts": [], "preferred_languages": [], "maturity": "specification_only"}, "task.board": {"name": "Task Board", "domain": "productivity", "version": "1.0.0", "summary": "Tasks, workflow states, priorities and project queues.", "provides": ["tasks.board", "tasks.workflow"], "consumes": ["calendar.events"], "requires": ["document.model", "storage.local"], "conflicts": [], "preferred_languages": [], "maturity": "specification_only"}, "calendar.scheduler": {"name": "Calendar Scheduler", "domain": "productivity", "version": "1.0.0", "summary": "Calendar events, deadlines, schedules and reminders.", "provides": ["calendar.events", "scheduling.deadlines"], "consumes": [], "requires": ["time.model", "storage.local"], "conflicts": [], "preferred_languages": [], "maturity": "specification_only"}, "speech.synthesis": {"name": "Speech Synthesis", "domain": "audio", "version": "1.0.0", "summary": "Text-to-speech jobs, voice profiles and speech assets.", "provides": ["speech.audio", "speech.voice"], "consumes": ["text.document", "translation.workspace"], "requires": ["media.model", "speech.provider"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "speech.recognition": {"name": "Speech Recognition", "domain": "audio", "version": "1.0.0", "summary": "Speech-to-text, transcription and speaker segmentation.", "provides": ["speech.transcription", "speech.diarization"], "consumes": ["audio.asset"], "requires": ["media.model", "speech.provider"], "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only"}, "code.editor": {"name": "Code Editor", "domain": "development", "version": "1.0.0", "summary": "Source editing, diagnostics, project structure and code search.", "provides": ["code.workspace", "code.diagnostics", "code.search"], "consumes": [], "requires": ["code.model", "storage.local", "localization.catalog"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "spreadsheet.editor": {"name": "Spreadsheet Editor", "domain": "data", "version": "1.0.0", "summary": "Tabular data, formulas, sorting and data transformations.", "provides": ["data.table", "data.formula", "data.filter"], "consumes": [], "requires": ["data.model", "storage.local"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "image.editor": {"name": "Image Editor", "domain": "visual", "version": "1.0.0", "summary": "Image assets, layers, masks and visual export.", "provides": ["image.asset", "image.layers", "image.export"], "consumes": [], "requires": ["image.model", "storage.local"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "video.editor": {"name": "Video Editor", "domain": "video", "version": "1.0.0", "summary": "Video assets, sequences, timeline editing and rendering jobs.", "provides": ["video.asset", "video.timeline", "video.render"], "consumes": ["audio.asset", "subtitle.document"], "requires": ["video.model", "timeline.model", "storage.local"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "presentation.editor": {"name": "Presentation Editor", "domain": "documents", "version": "1.0.0", "summary": "Slide decks, speaker notes, layouts and document export.", "provides": ["presentation.deck", "presentation.slides"], "consumes": ["text.document", "image.asset"], "requires": ["document.model", "image.model", "storage.local"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "file.manager": {"name": "File Manager", "domain": "system", "version": "1.0.0", "summary": "File navigation, metadata, collections and workspace paths.", "provides": ["files.navigation", "files.metadata"], "consumes": [], "requires": ["files.provider", "storage.local"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "api.client": {"name": "API Client", "domain": "network", "version": "1.0.0", "summary": "HTTP API requests, response schemas and request collections.", "provides": ["api.requests", "api.schemas", "network.http"], "consumes": [], "requires": ["api.transport", "storage.local"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "automation.engine": {"name": "Automation Engine", "domain": "automation", "version": "1.0.0", "summary": "Triggers, rules, scheduled workflows and event actions.", "provides": ["automation.workflows", "automation.events"], "consumes": ["tasks.workflow", "calendar.events", "api.requests"], "requires": ["event.bus", "storage.local"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "data.visualizer": {"name": "Data Visualizer", "domain": "analytics", "version": "1.0.0", "summary": "Charts, dashboards, aggregates and interactive data views.", "provides": ["charts.render", "analytics.dashboard"], "consumes": ["data.table"], "requires": ["data.model"], "conflicts": [], "preferred_languages": ["python", "typescript"], "maturity": "specification_only"}, "database.manager": {"name": "Database Manager", "domain": "data", "version": "1.0.0", "summary": "Database schemas, queries, migrations and table inspection.", "provides": ["database.schema", "database.queries"], "consumes": [], "requires": ["database.provider", "storage.local"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "archive.manager": {"name": "Archive Manager", "domain": "system", "version": "1.0.0", "summary": "Archive inspection, extraction, packaging and integrity checks.", "provides": ["archive.read", "archive.write", "archive.index"], "consumes": ["files.navigation"], "requires": ["archive.provider", "storage.local"], "conflicts": [], "preferred_languages": ["rust"], "maturity": "specification_only"}, "knowledge.graph": {"name": "Knowledge Graph", "domain": "knowledge", "version": "1.0.0", "summary": "Knowledge entities, relations, backlinks and semantic references.", "provides": ["knowledge.entities", "knowledge.relations", "knowledge.index"], "consumes": ["text.document", "notes.collection"], "requires": ["knowledge.index", "document.model", "storage.local"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "content.foundry": {"name": "Content Foundry", "domain": "media", "version": "1.0.0", "summary": "Unified creative workspace for deterministic content assets and modality-aware local neural provider discovery.", "provides": ["content.foundry.workspace", "content.asset.generation", "content.neural.routing", "content.tool.discovery"], "consumes": ["image.asset", "audio.asset", "video.asset"], "requires": ["neural.runtime", "media.model", "image.model", "video.model", "storage.local"], "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only"}, "kontexa.workspace": {"name": "Kontexa", "domain": "language", "version": "1.0.0", "summary": "Context-aware model-assisted translation with terminology control, structural preservation and quality review.", "provides": ["translation.workspace", "translation.model.assistance", "translation.terminology", "translation.quality.review"], "consumes": ["text.document"], "requires": ["neural.runtime", "translation.provider", "document.model", "localization.catalog"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "application.forge": {"name": "Application Forge", "domain": "development", "version": "1.0.0", "summary": "Offline requirements and implementation-gap analysis with an optional Content Foundry local neural planning adapter.", "provides": ["application.forge.workspace", "requirements.analysis", "implementation.gap.analysis", "neural.scaffold.plan"], "consumes": ["text.document", "code.workspace"], "requires": ["neural.runtime", "code.model", "document.model", "storage.local"], "conflicts": [], "preferred_languages": ["python", "reaper"], "maturity": "specification_only"}, "neural.text.generation": {"name": "Neural Text Generation", "domain": "language", "version": "1.0.0", "summary": "Contract pack for local or explicitly approved text-generation providers and structured text outputs.", "provides": ["neural.text.generation", "neural.prompting", "neural.text.output"], "consumes": ["text.document"], "requires": ["neural.runtime", "document.model"], "conflicts": [], "preferred_languages": ["python"], "maturity": "specification_only"}, "neural.image.generation": {"name": "Neural Image Generation", "domain": "visual", "version": "1.0.0", "summary": "Contract pack for image-generation models, prompt conditioning and image-artifact provenance.", "provides": ["neural.image.generation", "neural.image.output"], "consumes": [], "requires": ["neural.runtime", "image.model"], "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only"}, "neural.audio.generation": {"name": "Neural Audio Generation", "domain": "audio", "version": "1.0.0", "summary": "Contract pack for speech/audio generation jobs, model identity and media-output validation.", "provides": ["neural.audio.generation", "neural.audio.output"], "consumes": ["text.document"], "requires": ["neural.runtime", "media.model", "speech.provider"], "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only"}, "neural.video.generation": {"name": "Neural Video Generation", "domain": "video", "version": "1.0.0", "summary": "Contract pack for video-generation workflows, temporal consistency and bounded render jobs.", "provides": ["neural.video.generation", "neural.video.output"], "consumes": ["image.asset", "audio.asset"], "requires": ["neural.runtime", "video.model", "timeline.model"], "conflicts": [], "preferred_languages": ["rust", "python"], "maturity": "specification_only"}, "neural.code.generation": {"name": "Neural Code Generation", "domain": "development", "version": "1.0.0", "summary": "Contract pack for model-assisted code proposals, static analysis and test-gated source changes.", "provides": ["neural.code.generation", "neural.code.proposal"], "consumes": ["code.workspace"], "requires": ["neural.runtime", "code.model"], "conflicts": [], "preferred_languages": ["rust", "python"], "maturity": "specification_only"}, "neural.multimodal.generation": {"name": "Neural Multimodal Generation", "domain": "knowledge", "version": "1.0.0", "summary": "Contract pack for coordinated text, image, audio and video model workflows with typed cross-modal artifacts.", "provides": ["neural.multimodal.generation", "neural.multimodal.workflow"], "consumes": ["text.document", "image.asset", "audio.asset", "video.asset"], "requires": ["neural.runtime", "document.model", "image.model", "video.model"], "conflicts": [], "preferred_languages": ["python", "rust"], "maturity": "specification_only"}}
+make _DEPENDENCIES := {"document.model": {"version": "1.0.0", "maturity": "contract_only", "requires": []}, "media.model": {"version": "1.0.0", "maturity": "contract_only", "requires": []}, "timeline.model": {"version": "1.0.0", "maturity": "contract_only", "requires": ["media.model"]}, "storage.local": {"version": "1.0.0", "maturity": "host_adapter_required", "requires": []}, "localization.catalog": {"version": "1.0.0", "maturity": "generated", "requires": []}, "translation.provider": {"version": "1.0.0", "maturity": "provider_required", "requires": []}, "time.model": {"version": "1.0.0", "maturity": "contract_only", "requires": []}, "speech.provider": {"version": "1.0.0", "maturity": "provider_required", "requires": ["media.model"]}, "code.model": {"version": "1.0.0", "maturity": "contract_only", "requires": ["document.model"]}, "data.model": {"version": "1.0.0", "maturity": "contract_only", "requires": ["storage.local"]}, "image.model": {"version": "1.0.0", "maturity": "contract_only", "requires": ["media.model"]}, "video.model": {"version": "1.0.0", "maturity": "contract_only", "requires": ["media.model", "timeline.model"]}, "files.provider": {"version": "1.0.0", "maturity": "host_adapter_required", "requires": ["storage.local"]}, "api.transport": {"version": "1.0.0", "maturity": "provider_required", "requires": []}, "event.bus": {"version": "1.0.0", "maturity": "contract_only", "requires": []}, "database.provider": {"version": "1.0.0", "maturity": "provider_required", "requires": ["storage.local"]}, "archive.provider": {"version": "1.0.0", "maturity": "provider_required", "requires": ["storage.local"]}, "knowledge.index": {"version": "1.0.0", "maturity": "contract_only", "requires": ["storage.local"]}, "neural.runtime": {"version": "1.0.0", "maturity": "provider_required", "requires": ["neural.prompt.policy", "neural.job.queue", "neural.artifact.store"]}, "neural.prompt.policy": {"version": "1.0.0", "maturity": "contract_only", "requires": []}, "neural.job.queue": {"version": "1.0.0", "maturity": "contract_only", "requires": ["storage.local"]}, "neural.artifact.store": {"version": "1.0.0", "maturity": "host_adapter_required", "requires": ["storage.local"]}}
+make _LOCALE_ALIASES := {"en": "en", "en-us": "en", "ru": "ru", "ru-ru": "ru", "uk": "uk", "uk-ua": "uk", "ua": "uk", "most": "most"}
+make _LANGUAGE_TARGETS := {"reaper": "Reaper", "java": "Java", "kotlin": "Kotlin", "python": "Python", "typescript": "TypeScript", "rust": "Rust", "c": "C"}
+make _NAME_RE := re["compile"]("^[A-Za-z0-9\\u0400-\\u04ff\\u4e00-\\u9fff][A-Za-z0-9\\u0400-\\u04ff\\u4e00-\\u9fff .,_&+/\\-]{0,79}$")
+# class JoraError(ValueError)
+# Invalid Jora request, composition or build operation.
+craft _text(value, field, maximum) {
+    if ((value == nothing) and optional) {
+        yield ""
+    }
+    if (not isinstance(value, str)) {
+        # py-stmt: raise JoraError(f'{field} must be text')
+    }
+    change value := value["strip"]()
+    if ((not value) and (not optional)) {
+        # py-stmt: raise JoraError(f'{field} must not be empty')
+    }
+    if (len(value) > maximum) {
+        # py-stmt: raise JoraError(f'{field} exceeds {maximum} characters')
+    }
+    yield value
+}
+
+craft _validate_application_name(value) {
+    # Reject the platform brand in every generated or supplied product name.
+    make normalized := unicodedata["normalize"]("NFKC", value)["casefold"]()
+    if ("jora" in normalized) {
+        # py-stmt: raise JoraError('application name must be independent and must not contain the platform name Jora')
+    }
+    yield value
+}
+
+craft _normalize_locales(value) {
+    if ((value == nothing) or (value == "auto")) {
+        yield ["en", "ru", "uk", "most"]
+    }
+    if ((not isinstance(value, list)) or (not value) or (len(value) > MAX_LOCALES)) {
+        # py-stmt: raise JoraError(f'locales must be a non-empty list of at most {MAX_LOCALES} values')
+    }
+    make result := []
+    each raw in value {
+        make code := _text(raw, "locale", 16)["casefold"]()
+        make normalized := _LOCALE_ALIASES["get"](code)
+        if (normalized == nothing) {
+            # py-stmt: raise JoraError(f"unsupported locale {raw!r}; available: {', '.join(LOCALES)}")
+        }
+        if (normalized in result) {
+            # py-stmt: raise JoraError(f'duplicate locale: {normalized}')
+        }
+        make _ := result["append"](normalized)
+    }
+    yield result
+}
+
+craft _normalize_components(value) {
+    if ((not isinstance(value, list)) or (not value) or (len(value) > MAX_COMPONENTS)) {
+        # py-stmt: raise JoraError(f'components must be a non-empty list of at most {MAX_COMPONENTS} ids')
+    }
+    make result := []
+    each raw in value {
+        make identifier := _text(raw, "component id", 80)["casefold"]()
+        if (not (identifier in _COMPONENTS)) {
+            # py-stmt: raise JoraError(f"unknown component {identifier!r}; available: {', '.join(_COMPONENTS)}")
+        }
+        if (identifier in result) {
+            # py-stmt: raise JoraError(f'duplicate component: {identifier}')
+        }
+        make _ := result["append"](identifier)
+    }
+    yield result
+}
+
+craft _resolve_dependencies(component_ids) {
+    # Return a stable dependency-first order and reject cycles or unknown edges.
+    make ordered := []
+    make active := set()
+    make complete := set()
+    craft visit(identifier) {
+        if (identifier in complete) {
+            yield nothing
+        }
+        if (identifier in active) {
+            # py-stmt: raise JoraError(f'dependency cycle detected at {identifier}')
+        }
+        make _ := active["add"](identifier)
+        if (identifier in _COMPONENTS) {
+            vary dependencies := _COMPONENTS[identifier]["requires"]
+        } else {
+            if (identifier in _DEPENDENCIES) {
+                vary dependencies := _DEPENDENCIES[identifier]["requires"]
+            } else {
+                # py-stmt: raise JoraError(f'dependency is not registered: {identifier}')
+            }
+        }
+        each dependency in dependencies {
+            make _ := visit(dependency)
+        }
+        make _ := active["remove"](identifier)
+        make _ := complete["add"](identifier)
+        make _ := ordered["append"](identifier)
+    }
+
+    each component_id in component_ids {
+        make _ := visit(component_id)
+    }
+    yield ordered
+}
+
+craft _normalize_graph_options(value) {
+    if (value == nothing) {
+        change value := {}
+    }
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise JoraError('graph must be an object')
+    }
+    make allowed := ["topology", "objective", "seed", "variants", "variation"]
+    make unknown := sorted((set(value) - allowed))
+    if unknown {
+        # py-stmt: raise JoraError('unknown graph fields: ' + ', '.join(unknown))
+    }
+    make topology := _text(value["get"]("topology", "auto"), "graph.topology", 32)["casefold"]()
+    if ((topology != "auto") and (not (topology in GRAPH_TOPOLOGIES))) {
+        # py-stmt: raise JoraError('unsupported graph topology; choose auto or: ' + ', '.join(GRAPH_TOPOLOGIES))
+    }
+    make objective := _text(value["get"]("objective", "balanced"), "graph.objective", 32)["casefold"]()
+    if (not (objective in GRAPH_OBJECTIVES)) {
+        # py-stmt: raise JoraError('graph.objective must be one of: ' + ', '.join(GRAPH_OBJECTIVES))
+    }
+    make seed := _text(value["get"]("seed", ""), "graph.seed", 64, true)
+    make variants := value["get"]("variants", 3)
+    make variation := value["get"]("variation", 50)
+    if (isinstance(variants, bool) or (not isinstance(variants, int)) or (not ((1 <= variants) and (variants <= MAX_GRAPH_VARIANTS)))) {
+        # py-stmt: raise JoraError(f'graph.variants must be an integer from 1 to {MAX_GRAPH_VARIANTS}')
+    }
+    if (isinstance(variation, bool) or (not isinstance(variation, int)) or (not ((0 <= variation) and (variation <= 100)))) {
+        # py-stmt: raise JoraError('graph.variation must be an integer from 0 to 100')
+    }
+    yield {"topology": topology, "objective": objective, "seed": seed, "variants": variants, "variation": variation}
+}
+
+craft _join_naming_terms(values) {
+    if (len(values) <= 1) {
+        yield pick(values, values[0], "Workspace")
+    }
+    if (len(values) == 2) {
+        yield ((values[0] + " & ") + values[1])
+    }
+    yield ((", "["join"](values[slice_range(0, (-1))]) + " & ") + values[(-1)])
+}
+
+craft _naming_profile(component_ids, style) {
+    make terms := {"text.editor": {"short": "Docs", "domain": "Documents", "action": "Writing", "formula": "Text"}, "audio.editor": {"short": "Audio", "domain": "Media", "action": "Audio Editing", "formula": "Audio"}, "translation.workspace": {"short": "Translate", "domain": "Languages", "action": "Translation", "formula": "Translation"}, "subtitle.editor": {"short": "Captions", "domain": "Media", "action": "Subtitle Editing", "formula": "Subtitles"}, "notes.workspace": {"short": "Notes", "domain": "Productivity", "action": "Note Taking", "formula": "Notes"}, "task.board": {"short": "Tasks", "domain": "Productivity", "action": "Task Management", "formula": "Tasks"}, "calendar.scheduler": {"short": "Calendar", "domain": "Productivity", "action": "Scheduling", "formula": "Calendar"}, "speech.synthesis": {"short": "Voice", "domain": "Audio", "action": "Speech Synthesis", "formula": "Voice"}, "speech.recognition": {"short": "Speech", "domain": "Audio", "action": "Speech Recognition", "formula": "Transcription"}, "code.editor": {"short": "Code", "domain": "Development", "action": "Code Editing", "formula": "Code"}, "spreadsheet.editor": {"short": "Sheets", "domain": "Data", "action": "Spreadsheet Editing", "formula": "Sheets"}, "image.editor": {"short": "Images", "domain": "Visual", "action": "Image Editing", "formula": "Images"}, "video.editor": {"short": "Video", "domain": "Media", "action": "Video Editing", "formula": "Video"}, "presentation.editor": {"short": "Slides", "domain": "Documents", "action": "Presentation Design", "formula": "Slides"}, "file.manager": {"short": "Files", "domain": "System", "action": "File Management", "formula": "Files"}, "api.client": {"short": "API", "domain": "Development", "action": "API Integration", "formula": "API"}, "automation.engine": {"short": "Flow", "domain": "Automation", "action": "Workflow Automation", "formula": "Automation"}, "data.visualizer": {"short": "Charts", "domain": "Analytics", "action": "Data Visualization", "formula": "Charts"}, "database.manager": {"short": "Database", "domain": "Data", "action": "Database Management", "formula": "Database"}, "archive.manager": {"short": "Archive", "domain": "System", "action": "Archive Management", "formula": "Archive"}, "knowledge.graph": {"short": "Knowledge", "domain": "Knowledge", "action": "Knowledge Mapping", "formula": "Knowledge"}}
+    make short_terms := list(dict["fromkeys"]("(terms[item]['short'] for item in component_ids)"))
+    make descriptors := list(dict["fromkeys"]("(terms[item]['domain'] for item in component_ids)"))
+    make action_terms := list(dict["fromkeys"]("(terms[item]['action'] for item in component_ids)"))
+    make formula_terms := list(dict["fromkeys"]("(terms[item]['formula'] for item in component_ids)"))
+    make natural_domains := _join_naming_terms(descriptors)
+    make natural_actions := _join_naming_terms(action_terms)
+    make compact := (" / "["join"](short_terms) + " Workspace")
+    make balanced := (natural_domains + " Workspace")
+    make descriptive := ("Workspace for " + natural_actions["lower"]())
+    make formula := (" + "["join"](formula_terms) + " Workspace")
+    craft bounded_label(candidate) {
+        if (len(candidate) <= 80) {
+            yield candidate
+        }
+        each count in range(len(short_terms), 0, (-1)) {
+            make compact_candidate := (" / "["join"](short_terms[slice_range(0, count)]) + " Workspace")
+            if (len(compact_candidate) <= 80) {
+                yield compact_candidate
+            }
+        }
+        yield "Workspace"
+    }
+
+    make suggestions := [{"id": "jora.compact", "label": bounded_label(compact), "style": "compact"}, {"id": "jora.balanced", "label": bounded_label(balanced), "style": "balanced"}, {"id": "jora.descriptive", "label": bounded_label(descriptive), "style": "descriptive"}, {"id": "jora.formula", "label": bounded_label(formula), "style": "formula"}]
+    vary preferred := next("(item for item in suggestions if item['style'] == style)", nothing)
+    if (preferred == nothing) {
+        change preferred := suggestions[1]
+    }
+    each candidate in suggestions {
+        make _ := _validate_application_name(candidate["label"])
+    }
+    yield {"version": "jora-naming.v2", "platform": "Jora", "product_name_policy": APPLICATION_NAME_POLICY, "style": style, "descriptors": descriptors, "selected": preferred, "suggestions": suggestions, "rule": "Application names are independent product identities and must not contain the platform name Jora."}
+}
+
+craft _build_graph_variant(component_ids, dependency_order, locales, topology, seed, variation, objective, variant_index) {
+    make nodes := []
+    make edges := []
+    make node_ids := set()
+    craft add_node(node_id, kind, label, maturity) {
+        if (node_id in node_ids) {
+            yield nothing
+        }
+        if (len(nodes) >= MAX_GRAPH_NODES) {
+            # py-stmt: raise JoraError(f'generated graph exceeds {MAX_GRAPH_NODES} nodes')
+        }
+        make _ := node_ids["add"](node_id)
+        make _ := nodes["append"]({"id": node_id, "kind": kind, "label": label, "maturity": maturity})
+    }
+
+    craft add_edge(source, target, relation) {
+        if ((not (source in node_ids)) or (not (target in node_ids))) {
+            # py-stmt: raise JoraError(f'graph edge references an unknown node: {source} -> {target}')
+        }
+        make record := {"from": source, "to": target, "relation": relation}
+        if async_edge {
+            # py-assign: record['delivery'] = 'asynchronous'
+            vary _tmp_assign := "asynchronous"
+        }
+        if (record in edges) {
+            yield nothing
+        }
+        if (len(edges) >= MAX_GRAPH_EDGES) {
+            # py-stmt: raise JoraError(f'generated graph exceeds {MAX_GRAPH_EDGES} edges')
+        }
+        make _ := edges["append"](record)
+    }
+
+    make _ := add_node("app:jora", "application", "Jora", "scaffold")
+    make _ := add_node("ui:shell", "interface", "Jora Interface", "planned")
+    make _ := add_node("runtime:reaper", "runtime", "Reaper Runtime", "available")
+    each locale in locales {
+        make _ := add_node(("locale:" + locale), "locale", locale["upper"](), "generated")
+    }
+    each component_id in component_ids {
+        vary spec := _COMPONENTS[component_id]
+        make _ := add_node(("component:" + component_id), "component", str(spec["name"]), str(spec["maturity"]))
+    }
+    each dependency_id in dependency_order {
+        if (dependency_id in _DEPENDENCIES) {
+            vary spec := _DEPENDENCIES[dependency_id]
+            make _ := add_node(("service:" + dependency_id), "service", dependency_id, str(spec["maturity"]))
+        }
+    }
+    make _ := add_edge("app:jora", "runtime:reaper", "executes_on")
+    make _ := add_edge("app:jora", "ui:shell", "exposes")
+    each locale in locales {
+        make _ := add_edge("ui:shell", ("locale:" + locale), "localizes_with")
+    }
+    make domain_clusters := {}
+    if (len(component_ids) > 12) {
+        each component_id in component_ids {
+            vary domain := str(_COMPONENTS[component_id]["domain"])
+            make gateway_id := ("cluster:" + domain)
+            if (not (domain in domain_clusters)) {
+                # py-assign: domain_clusters[domain] = gateway_id
+                vary _tmp_assign := gateway_id
+                make _ := add_node(gateway_id, "domain_gateway", (DOMAIN_LABELS["get"](domain, domain["title"]()) + " Gateway"), "planned")
+                make _ := add_edge("ui:shell", gateway_id, "routes_domain")
+            }
+            make _ := add_edge(gateway_id, ("component:" + component_id), "routes_component")
+        }
+    }
+    each component_id in component_ids {
+        vary component_node := ("component:" + component_id)
+        each dependency in _COMPONENTS[component_id]["requires"] {
+            if (dependency in _DEPENDENCIES) {
+                make _ := add_edge(component_node, ("service:" + dependency), "requires")
+            }
+        }
+    }
+    each dependency_id in dependency_order {
+        if (not (dependency_id in _DEPENDENCIES)) {
+            continue
+        }
+        each dependency in _DEPENDENCIES[dependency_id]["requires"] {
+            if (dependency in _DEPENDENCIES) {
+                make _ := add_edge(("service:" + dependency_id), ("service:" + dependency), "requires")
+            }
+        }
+    }
+    if (topology == "layered") {
+        if ((variant_index % 2) == 0) {
+            each component_id in component_ids {
+                make _ := add_edge("ui:shell", ("component:" + component_id), "mounts")
+            }
+        } else {
+            make domain_nodes := {}
+            each component_id in component_ids {
+                vary domain := str(_COMPONENTS[component_id]["domain"])
+                make layer_id := ("layer:" + domain)
+                if (not (domain in domain_nodes)) {
+                    # py-assign: domain_nodes[domain] = layer_id
+                    vary _tmp_assign := layer_id
+                    make _ := add_node(layer_id, "domain_layer", (domain["title"]() + " Layer"), "planned")
+                    make _ := add_edge("ui:shell", layer_id, "contains_layer")
+                }
+                make _ := add_edge(layer_id, ("component:" + component_id), "mounts")
+            }
+        }
+    } else {
+        if (topology == "pipeline") {
+            if component_ids {
+                make _ := add_edge("ui:shell", ("component:" + component_ids[0]), "starts_workflow")
+            }
+            each _item in zip(component_ids, component_ids[slice_range(1, nothing)]) {
+                make _ := add_edge(("component:" + left), ("component:" + right), "workflow_next")
+            }
+            if ((variant_index % 3) == 1) {
+                make _ := add_node("workflow:state", "workflow_state", "Jora Workflow State", "planned")
+                each component_id in component_ids {
+                    make _ := add_edge(("component:" + component_id), "workflow:state", "updates_workflow_state")
+                }
+            } else {
+                if ((variant_index % 3) == 2) {
+                    each _item in enumerate(component_ids) {
+                        make validator_id := ("workflow:validator:" + component_id["replace"](".", "_"))
+                        make _ := add_node(validator_id, "workflow_validator", ("Jora Validator · " + component_id), "planned")
+                        make _ := add_edge(("component:" + component_id), validator_id, "validates_output")
+                        if ((index + 1) < len(component_ids)) {
+                            make _ := add_edge(validator_id, ("component:" + component_ids[(index + 1)]), "releases_stage")
+                        }
+                    }
+                }
+            }
+        } else {
+            if (topology == "hub_spoke") {
+                if ((variant_index % 2) == 0) {
+                    make _ := add_node("orchestrator:jora", "orchestrator", "Jora Orchestrator", "planned")
+                    make _ := add_edge("ui:shell", "orchestrator:jora", "dispatches_to")
+                    each component_id in component_ids {
+                        make _ := add_edge("orchestrator:jora", ("component:" + component_id), "routes_to")
+                    }
+                } else {
+                    vary domain_hubs := {}
+                    each component_id in component_ids {
+                        vary domain := str(_COMPONENTS[component_id]["domain"])
+                        vary hub_id := ("orchestrator:" + domain)
+                        if (not (domain in domain_hubs)) {
+                            # py-assign: domain_hubs[domain] = hub_id
+                            vary _tmp_assign := hub_id
+                            make _ := add_node(hub_id, "domain_orchestrator", (domain["title"]() + " Coordinator"), "planned")
+                            make _ := add_edge("ui:shell", hub_id, "dispatches_to")
+                        }
+                        make _ := add_edge(hub_id, ("component:" + component_id), "routes_to")
+                    }
+                }
+            } else {
+                if (topology == "plugin_mesh") {
+                    each component_id in component_ids {
+                        make _ := add_edge("ui:shell", ("component:" + component_id), "mounts")
+                    }
+                    vary providers_by_capability := {}
+                    each provider_id in component_ids {
+                        each capability in _COMPONENTS[provider_id]["provides"] {
+                            make _ := providers_by_capability["setdefault"](capability, [])["append"](provider_id)
+                        }
+                    }
+                    make matches := []
+                    make component_order := "{identifier: index for index, identifier in enumerate(component_ids)}"
+                    each consumer_id in component_ids {
+                        make consumed := sorted(set(_COMPONENTS[consumer_id]["get"]("consumes", [])))
+                        each capability in consumed {
+                            each provider_id in providers_by_capability["get"](capability, [])[slice_range(0, 4)] {
+                                if (component_order[provider_id] < component_order[consumer_id]) {
+                                    make _ := matches["append"]([provider_id, consumer_id, capability])
+                                }
+                            }
+                        }
+                    }
+                    if ((variant_index % 3) == 0) {
+                        each _item in matches {
+                            make _ := add_edge(("component:" + provider_id), ("component:" + consumer_id), ("capability:" + capability))
+                        }
+                    } else {
+                        if (((variant_index % 3) == 1) and matches) {
+                            each _item in matches {
+                                make broker_id := ((((("capability:broker:" + provider_id["replace"](".", "_")) + ":") + consumer_id["replace"](".", "_")) + ":") + capability["replace"](".", "_"))
+                                make _ := add_node(broker_id, "capability_broker", (capability + " Broker"), "planned")
+                                make _ := add_edge(("component:" + provider_id), broker_id, ("provides_to_broker:" + capability))
+                                make _ := add_edge(broker_id, ("component:" + consumer_id), ("routes_to_consumer:" + capability))
+                            }
+                        } else {
+                            each _item in matches {
+                                make channel_id := ((((("capability:channel:" + provider_id["replace"](".", "_")) + ":") + consumer_id["replace"](".", "_")) + ":") + capability["replace"](".", "_"))
+                                make _ := add_node(channel_id, "capability_channel", (capability + " Channel"), "planned")
+                                make _ := add_edge(("component:" + provider_id), channel_id, "publishes_capability")
+                                make _ := add_edge(channel_id, ("component:" + consumer_id), "consumes_capability")
+                            }
+                        }
+                    }
+                } else {
+                    if (topology == "event_driven") {
+                        if ((variant_index % 2) == 0) {
+                            make _ := add_node("events:jora", "event_bus", "Jora Event Bus", "planned")
+                            make _ := add_edge("ui:shell", "events:jora", "dispatches_events")
+                            each component_id in component_ids {
+                                vary component_node := ("component:" + component_id)
+                                make _ := add_edge(component_node, "events:jora", "publishes", true)
+                                make _ := add_edge("events:jora", component_node, "subscribes", true)
+                            }
+                        } else {
+                            make domain_buses := {}
+                            each component_id in component_ids {
+                                vary domain := str(_COMPONENTS[component_id]["domain"])
+                                make bus_id := ("events:" + domain)
+                                if (not (domain in domain_buses)) {
+                                    # py-assign: domain_buses[domain] = bus_id
+                                    vary _tmp_assign := bus_id
+                                    make _ := add_node(bus_id, "event_channel", (domain["title"]() + " Event Channel"), "planned")
+                                    make _ := add_edge("ui:shell", bus_id, "dispatches_events")
+                                }
+                                vary component_node := ("component:" + component_id)
+                                make _ := add_edge(component_node, bus_id, "publishes", true)
+                                make _ := add_edge(bus_id, component_node, "subscribes", true)
+                            }
+                        }
+                    } else {
+                        if (topology == "hybrid") {
+                            if ((variant_index % 2) == 0) {
+                                make _ := add_node("orchestrator:jora", "orchestrator", "Jora Orchestrator", "planned")
+                                make _ := add_edge("ui:shell", "orchestrator:jora", "dispatches_to")
+                                each component_id in component_ids {
+                                    make _ := add_edge("orchestrator:jora", ("component:" + component_id), "routes_to")
+                                }
+                            } else {
+                                vary domain_hubs := {}
+                                each component_id in component_ids {
+                                    vary domain := str(_COMPONENTS[component_id]["domain"])
+                                    vary hub_id := ("orchestrator:" + domain)
+                                    if (not (domain in domain_hubs)) {
+                                        # py-assign: domain_hubs[domain] = hub_id
+                                        vary _tmp_assign := hub_id
+                                        make _ := add_node(hub_id, "domain_orchestrator", (domain["title"]() + " Coordinator"), "planned")
+                                        make _ := add_edge("ui:shell", hub_id, "dispatches_to")
+                                    }
+                                    make _ := add_edge(hub_id, ("component:" + component_id), "routes_to")
+                                }
+                            }
+                            vary providers_by_capability := {}
+                            each provider_id in component_ids {
+                                each capability in _COMPONENTS[provider_id]["provides"] {
+                                    make _ := providers_by_capability["setdefault"](capability, [])["append"](provider_id)
+                                }
+                            }
+                            each consumer_id in component_ids {
+                                each capability in sorted(set(_COMPONENTS[consumer_id]["get"]("consumes", []))) {
+                                    each provider_id in providers_by_capability["get"](capability, [])[slice_range(0, 4)] {
+                                        if (provider_id != consumer_id) {
+                                            make _ := add_edge(("component:" + provider_id), ("component:" + consumer_id), ("capability:" + capability))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make layout_modes := ["direct", "domain_grouped", "capability_routed", "stateful", "validated", "extensible"]
+    make layout_variant := layout_modes[(variant_index % len(layout_modes))]
+    if (layout_variant == "domain_grouped") {
+        make grouped := {}
+        each component_id in component_ids {
+            vary domain := str(_COMPONENTS[component_id]["domain"])
+            make group_id := ("layout:domain:" + domain)
+            if (not (domain in grouped)) {
+                # py-assign: grouped[domain] = group_id
+                vary _tmp_assign := group_id
+                make _ := add_node(group_id, "layout_group", (domain["title"]() + " Group"), "planned")
+                make _ := add_edge("ui:shell", group_id, "groups_domain")
+            }
+            make _ := add_edge(group_id, ("component:" + component_id), "contains_component")
+        }
+    } else {
+        if (layout_variant == "capability_routed") {
+            make _ := add_node("layout:capability-router", "capability_router", "Jora Capability Router", "planned")
+            make _ := add_edge("ui:shell", "layout:capability-router", "routes_capabilities")
+            each component_id in component_ids {
+                make _ := add_edge("layout:capability-router", ("component:" + component_id), "routes_module")
+            }
+        } else {
+            if (layout_variant == "stateful") {
+                make _ := add_node("layout:workflow-context", "workflow_context", "Jora Shared Workflow Context", "planned")
+                each component_id in component_ids {
+                    make _ := add_edge(("component:" + component_id), "layout:workflow-context", "contributes_context")
+                }
+            } else {
+                if (layout_variant == "validated") {
+                    make _ := add_node("layout:validation-gate", "validation_gate", "Jora Composition Validation", "planned")
+                    make _ := add_edge("app:jora", "layout:validation-gate", "validates_graph")
+                    make _ := add_edge("layout:validation-gate", "ui:shell", "approves_graph")
+                } else {
+                    if (layout_variant == "extensible") {
+                        make _ := add_node("layout:extension-registry", "extension_registry", "Jora Extension Registry", "planned")
+                        make _ := add_edge("ui:shell", "layout:extension-registry", "discovers_extensions")
+                        each component_id in component_ids {
+                            make _ := add_edge("layout:extension-registry", ("component:" + component_id), "registers_module")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    make roll := (int(hashlib["sha256"](seed["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 8)], 16) % 100)
+    if (variation and (roll < variation)) {
+        make _ := add_node("extension:jora", "extension_registry", "Jora Extension Registry", "planned")
+        make _ := add_edge("ui:shell", "extension:jora", "discovers_extensions")
+        each component_id in component_ids {
+            make _ := add_edge("extension:jora", ("component:" + component_id), "registers")
+        }
+    }
+    make gate_roll := (int(hashlib["sha256"]((seed + ":gate")["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 8)], 16) % 100)
+    if ((variation >= 50) and (gate_roll < variation)) {
+        make _ := add_node("gate:jora", "validation_gate", "Jora Compatibility Gate", "planned")
+        make _ := add_edge("app:jora", "gate:jora", "validates_composition")
+        make _ := add_edge("gate:jora", "ui:shell", "approves_layout")
+    }
+    make dependency_graph := "{node_id: [] for node_id in node_ids}"
+    each edge in edges {
+        if (edge["get"]("delivery") != "asynchronous") {
+            make _ := dependency_graph[edge["from"]]["append"](edge["to"])
+        }
+    }
+    make visiting := set()
+    make visited := set()
+    craft visit(node_id) {
+        if (node_id in visiting) {
+            # py-stmt: raise JoraError(f'generated graph contains a dependency cycle at {node_id}')
+        }
+        if (node_id in visited) {
+            yield nothing
+        }
+        make _ := visiting["add"](node_id)
+        each target in dependency_graph[node_id] {
+            make _ := visit(target)
+        }
+        make _ := visiting["remove"](node_id)
+        make _ := visited["add"](node_id)
+    }
+
+    each node_id in sorted(dependency_graph) {
+        make _ := visit(node_id)
+    }
+    make canonical_graph := {"topology": topology, "seed": seed, "variation": variation, "objective": objective, "layout_variant": layout_variant, "domain_clusters": domain_clusters, "nodes": nodes, "edges": edges}
+    make signature := hashlib["sha256"](json["dumps"](canonical_graph, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 16)]
+    make dependency_edges := sum("(edge['relation'] == 'requires' for edge in edges)")
+    make capability_edges := sum("('capability' in edge['relation'] for edge in edges)")
+    make planned_nodes := sum("(node['maturity'] == 'planned' for node in nodes)")
+    make complexity_penalty := max(0, (((len(edges) - len(nodes)) + 1) // 8))
+    make compatibility_score := max(0, min(100, (((100 + min(10, (capability_edges * 2))) - (planned_nodes * 3)) - complexity_penalty)))
+    make path_cache := {}
+    craft longest_path(node_id) {
+        if (not (node_id in path_cache)) {
+            # py-assign: path_cache[node_id] = 1 + max((longest_path(target) for target in dependency_graph[node_id]), default=0)
+            vary _tmp_assign := (1 + max("(longest_path(target) for target in dependency_graph[node_id])", 0))
+        }
+        yield path_cache[node_id]
+    }
+
+    make longest_sync_path := max("(longest_path(node_id) for node_id in dependency_graph)", 0)
+    make event_nodes := sum("(node['kind'] in {'event_bus', 'event_channel'} for node in nodes)")
+    make router_nodes := sum("(node['kind'] in {'capability_router', 'capability_broker', 'capability_channel'} for node in nodes)")
+    make registry_nodes := sum("(node['kind'] == 'extension_registry' for node in nodes)")
+    make modular_nodes := sum("(node['kind'] in {'domain_layer', 'domain_orchestrator', 'layout_group', 'capability_channel'} for node in nodes)")
+    make latency_score := max(0, min(100, (((100 - (max(0, (longest_sync_path - 3)) * 12)) - (event_nodes * 6)) - (router_nodes * 3))))
+    make modularity_score := max(0, min(100, ((55 + (modular_nodes * 8)) + (capability_edges * 5))))
+    make extensibility_score := max(0, min(100, (((40 + (registry_nodes * 25)) + (router_nodes * 8)) + (event_nodes * 8))))
+    make complexity_score := max(0, min(100, ((100 - (planned_nodes * 7)) - (max(0, ((len(edges) - len(nodes)) + 1)) * 2))))
+    make objective_scores := {"balanced": round(((((0.4 * compatibility_score) + (0.2 * latency_score)) + (0.2 * modularity_score)) + (0.2 * extensibility_score))), "low_latency": round(((0.75 * latency_score) + (0.25 * compatibility_score))), "modularity": round(((0.75 * modularity_score) + (0.25 * compatibility_score))), "extensibility": round(((0.75 * extensibility_score) + (0.25 * compatibility_score))), "minimal_complexity": round(((0.75 * complexity_score) + (0.25 * compatibility_score)))}
+    make objective_score := objective_scores[objective]
+    yield {"id": ("jora-graph-" + signature), "label": ((("Jora · " + GRAPH_LABELS[topology]) + " · ") + layout_variant), "topology": topology, "objective": objective, "layout_variant": layout_variant, "seed": seed, "variation": variation, "signature": signature, "nodes": nodes, "edges": edges, "clusters": domain_clusters, "growth_policy": {"component_count": len(component_ids), "clustered": (len(component_ids) > 12), "max_direct_provider_neighbors": 4, "topology": pick((len(component_ids) > 12), "cluster-gateway-and-bounded-local-capability-edges", "selected-graph-topology")}, "metrics": {"node_count": len(nodes), "edge_count": len(edges), "dependency_edges": dependency_edges, "capability_connections": capability_edges, "planned_nodes": planned_nodes, "compatibility_score": compatibility_score, "objective_score": objective_score, "latency_score": latency_score, "modularity_score": modularity_score, "extensibility_score": extensibility_score, "complexity_score": complexity_score, "longest_sync_path": longest_sync_path}, "cycle_policy": {"synchronous_edges": "acyclic", "event_feedback": pick((topology == "event_driven"), "asynchronous and mediated by the Jora event bus", "not used")}}
+}
+
+craft _build_graph_variants(component_ids, dependency_order, locales, options, fallback_seed) {
+    make base_seed := (options["seed"] or fallback_seed[slice_range(0, 24)])
+    if (options["topology"] == "auto") {
+        make start := (int(hashlib["sha256"](base_seed["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 8)], 16) % len(GRAPH_TOPOLOGIES))
+        vary topologies := "[GRAPH_TOPOLOGIES[(start + index) % len(GRAPH_TOPOLOGIES)] for index in range(options['variants'])]"
+    } else {
+        vary topologies := ([options["topology"]] * options["variants"])
+    }
+    make variants := []
+    each _item in enumerate(topologies) {
+        make variant_seed := text(base_seed) ++ ":" ++ text(index) ++ ":" ++ text(topology)
+        make _ := variants["append"](_build_graph_variant(component_ids, dependency_order, locales, topology, variant_seed, options["variation"], options["objective"], index))
+    }
+    make selected_graph := max(variants, "lambda item: (item['metrics']['objective_score'], item['metrics']['compatibility_score'], item['metrics']['capability_connections'], -item['metrics']['planned_nodes'], -item['metrics']['edge_count'], item['signature'])")
+    yield {"schema": "reaper.jora.graph-set.v1", "selected": selected_graph["id"], "selection_policy": "max_objective_score_then_compatibility_then_minimal_planned_nodes", "topology_mode": options["topology"], "objective": options["objective"], "seed": base_seed, "variant_count": len(variants), "variants": variants}
+}
+
+craft _generated_name(component_ids, requested_name, style) {
+    # Resolve an independent application name; Jora is only the platform.
+    if requested_name {
+        vary name := _text(requested_name, "name", 80)
+    } else {
+        vary name := _naming_profile(component_ids, style)["selected"]["label"]
+    }
+    make _ := _validate_application_name(name)
+    if (not _NAME_RE["fullmatch"](name)) {
+        # py-stmt: raise JoraError('name contains unsupported characters')
+    }
+    yield name
+}
+
+craft _safe_slug(value) {
+    make normalized := re["sub"]("[^a-zA-Z0-9]+", "-", value["casefold"]())["strip"]("-")
+    yield (normalized or "application")
+}
+
+craft list_components() {
+    # Return the public catalogue as detached records.
+    yield "[{'id': identifier, **copy.deepcopy(spec)} for identifier, spec in _COMPONENTS.items()]"
+}
+
+craft compose_application(request) {
+    if (not isinstance(request, dict)) {
+        # py-stmt: raise JoraError('request must be a JSON object')
+    }
+    if (request["get"]("schema", REQUEST_SCHEMA) != REQUEST_SCHEMA) {
+        # py-stmt: raise JoraError(f'expected request schema {REQUEST_SCHEMA}')
+    }
+    make name_policy := request["get"]("application_name_policy", APPLICATION_NAME_POLICY)
+    if (name_policy != APPLICATION_NAME_POLICY) {
+        # py-stmt: raise JoraError(f'application_name_policy must be {APPLICATION_NAME_POLICY!r}')
+    }
+    make allowed := ["schema", "application_name_policy", "name", "description", "components", "locales", "preferred_locale", "syntax_mode", "language_targets", "name_style", "graph"]
+    make unknown := sorted((set(request) - allowed))
+    if unknown {
+        # py-stmt: raise JoraError('unknown request fields: ' + ', '.join(unknown))
+    }
+    make component_ids := _normalize_components(request["get"]("components"))
+    make locales := _normalize_locales(request["get"]("locales", "auto"))
+    vary preferred := _text(request["get"]("preferred_locale", locales[0]), "preferred_locale", 16)["casefold"]()
+    change preferred := _LOCALE_ALIASES["get"](preferred, preferred)
+    if (not (preferred in locales)) {
+        # py-stmt: raise JoraError('preferred_locale must be included in locales')
+    }
+    make syntax_mode := _text(request["get"]("syntax_mode", "flow"), "syntax_mode", 32)["casefold"]()
+    if (syntax_mode != "flow") {
+        # py-stmt: raise JoraError("the current generated Reaper source supports only the 'flow' syntax profile")
+    }
+    make requested_name := _text(request["get"]("name", ""), "name", 80, true)
+    make name_style := _text(request["get"]("name_style", "balanced"), "name_style", 24)["casefold"]()
+    if (not (name_style in ["compact", "balanced", "descriptive", "formula"])) {
+        # py-stmt: raise JoraError('name_style must be compact, balanced, descriptive or formula')
+    }
+    make display_name := _generated_name(component_ids, requested_name, name_style)
+    make naming := _naming_profile(component_ids, name_style)
+    make description := _text(request["get"]("description", ""), "description", 500, true)
+    make graph_options := _normalize_graph_options(request["get"]("graph"))
+    make raw_targets := request["get"]("language_targets", "auto")
+    make target_reasons := {}
+    if (raw_targets == "auto") {
+        vary target_ids := ["reaper"]
+        each component_id in component_ids {
+            each language_id in _COMPONENTS[component_id]["get"]("preferred_languages", []) {
+                if ((not (language_id in _LANGUAGE_TARGETS)) or (language_id == "reaper")) {
+                    continue
+                }
+                make _ := target_reasons["setdefault"](language_id, [])["append"](component_id)
+            }
+        }
+        each language_id in ["python", "rust", "typescript", "c", "java", "kotlin"] {
+            if (language_id in target_reasons) {
+                make _ := target_ids["append"](language_id)
+            }
+        }
+    } else {
+        if (isinstance(raw_targets, list) and raw_targets) {
+            vary target_ids := []
+            each raw in raw_targets {
+                make target_id := _text(raw, "language target", 32)["casefold"]()
+                if (not (target_id in _LANGUAGE_TARGETS)) {
+                    # py-stmt: raise JoraError(f'unknown language target: {target_id}')
+                }
+                if (target_id in target_ids) {
+                    # py-stmt: raise JoraError(f'duplicate language target: {target_id}')
+                }
+                make _ := target_ids["append"](target_id)
+            }
+            if (not ("reaper" in target_ids)) {
+                make _ := target_ids["insert"](0, "reaper")
+            }
+        } else {
+            # py-stmt: raise JoraError("language_targets must be 'auto' or a non-empty list")
+        }
+    }
+    make dependency_order := _resolve_dependencies(component_ids)
+    make selected := set(component_ids)
+    each component_id in component_ids {
+        make conflicts := sorted(bin_op("BitAnd", set(_COMPONENTS[component_id]["conflicts"]), selected))
+        if conflicts {
+            # py-stmt: raise JoraError(f"{component_id} conflicts with: {', '.join(conflicts)}")
+        }
+    }
+    make canonical := {"application_name_policy": APPLICATION_NAME_POLICY, "components": component_ids, "locales": locales, "preferred_locale": preferred, "syntax_mode": syntax_mode, "name": display_name, "language_targets": target_ids, "name_style": name_style, "graph": graph_options}
+    make digest := hashlib["sha256"](json["dumps"](canonical, false, true, [",", ":"])["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 12)]
+    make application_id := ((_safe_slug(display_name)[slice_range(0, 48)] + "-") + digest)
+    make components := []
+    each component_id in component_ids {
+        vary spec := _COMPONENTS[component_id]
+        make _ := components["append"]({"id": component_id, "name": spec["name"], "version": spec["version"], "domain": spec["domain"], "summary": spec["summary"], "provides": list(spec["provides"]), "consumes": list(spec["get"]("consumes", [])), "requires": list(spec["requires"]), "maturity": spec["maturity"], "generated_unit": (("src/components/" + component_id["replace"](".", "_")) + ".rpr")})
+    }
+    make dependencies := []
+    each dependency_id in dependency_order {
+        if (dependency_id in _DEPENDENCIES) {
+            vary spec := _DEPENDENCIES[dependency_id]
+            make _ := dependencies["append"]({"id": dependency_id, "version": spec["version"], "maturity": spec["maturity"], "requires": list(spec["requires"])})
+        }
+    }
+    make graphs := _build_graph_variants(component_ids, dependency_order, locales, graph_options, hashlib["sha256"](json["dumps"](canonical, true)["encode"]("utf-8"))["hexdigest"]())
+    make language_targets := []
+    each target_id in target_ids {
+        make generated := (target_id == "reaper")
+        make selected_by := target_reasons["get"](target_id, [])
+        make _ := language_targets["append"]({"id": target_id, "language": _LANGUAGE_TARGETS[target_id], "status": pick(generated, "generated", "adapter_pending"), "selection": pick(generated, "canonical_core", pick((raw_targets == "auto"), "automatic", "explicit")), "selected_for_components": selected_by, "reason": pick(generated, "Canonical Reaper source is generated from the validated application request.", pick((raw_targets == "auto"), (("Automatically selected from component capability preferences; adapter implementation remains pending for: " + ", "["join"](selected_by)) + "."), "Explicitly requested; no Jora code-generation backend is integrated for this target.")), "toolchain": pick((generated or (target_id == "python") or shutil["which"]({"rust": "rustc", "typescript": "tsc", "c": "cc", "java": "javac", "kotlin": "kotlinc"}["get"](target_id, ""))), "available", "not_detected")})
+    }
+    yield {"schema": APPLICATION_SCHEMA, "version": 1, "id": application_id, "name": display_name, "naming": naming, "graphs": graphs, "description": (description or " + "["join"]("(_COMPONENTS[item]['name'] for item in component_ids)")), "formula": {"expression": ((" + "["join"]("(_COMPONENTS[item]['name'] for item in component_ids)") + " → ") + display_name), "result": display_name, "components": component_ids}, "components": components, "frameworks": resolve_frameworks(component_ids), "neural_applications": resolve_neural_applications(component_ids), "dependency_order": dependency_order, "dependencies": dependencies, "locales": locales, "preferred_locale": preferred, "syntax": {"mode": syntax_mode, "status": "implemented"}, "implementation": {"canonical_language": "reaper", "targets": language_targets, "runtime": "reaper-reference", "maturity": "scaffold_only"}, "installable": false, "executable_capabilities": [], "limitations": ["Component packs are versioned specifications; their feature implementations are not yet bundled.", "The generated Reaper entry point is a project scaffold, not a completed editor or translation engine.", "Additional programming-language targets remain adapter_pending until a tested backend is delivered.", "Jora does not install, execute, or grant permissions to generated projects."]}
+}
+
+craft _write_text(root, relative_path, content) {
+    make target := (root / relative_path)
+    make _ := target["parent"]["mkdir"](true, true)
+    if target["is_symlink"]() {
+        # py-stmt: raise JoraError(f'refusing to write through a symbolic link: {relative_path}')
+    }
+    make _ := target["write_text"](content, "utf-8", "\n")
+}
+
+craft _validate_generated_sources(root) {
+    # Parse and statically type-check every generated Reaper source file.
+    # py-import: from .parser import parse
+    # py-import: from .typecheck import TypeChecker
+    vary checked_files := 0
+    vary warnings := 0
+    each source_path in sorted(root["rglob"]("*.rpr")) {
+        make source := source_path["read_text"]("utf-8")
+        # py-try
+        make tree := parse(source, str(source_path))
+        make result := TypeChecker(str(source_path))["check"](tree)
+        # py-except Exception
+        # py-stmt: raise JoraError(f'generated Reaper source could not be parsed or checked: {error}') from error
+        make errors := "[item for item in result.diagnostics if item.severity == 'error']"
+        if errors {
+            make details := "; "["join"]("(f'{item.code}: {item.message}' for item in errors[:5])")
+            # py-stmt: raise JoraError(f'generated Reaper source failed static validation: {details}')
+        }
+        change warnings := (warnings + sum("(item.severity == 'warning' for item in result.diagnostics)"))
+        change checked_files := (checked_files + 1)
+    }
+    if (checked_files == 0) {
+        # py-stmt: raise JoraError('Jora did not generate any Reaper source files')
+    }
+    yield {"status": "passed", "mode": "static-typecheck", "files_checked": checked_files, "warnings": warnings}
+}
+
+craft _mermaid_node_id(value) {
+    make safe := re["sub"]("[^A-Za-z0-9_]", "_", value)
+    make suffix := hashlib["sha256"](value["encode"]("utf-8"))["hexdigest"]()[slice_range(0, 8)]
+    yield ((("node_" + safe[slice_range(0, 40)]) + "_") + suffix)
+}
+
+craft _render_mermaid_graph(graph) {
+    # Render a graph variant as a deterministic Mermaid flowchart.
+    make lines := ["flowchart LR", "  %% " ++ text(graph["label"]) ++ " · " ++ text(graph["signature"])]
+    each node in graph["nodes"] {
+        make label := str(node["label"])["replace"]("\"", "'")["replace"]("\n", " ")
+        make maturity := str(node["maturity"])["replace"]("\"", "'")
+        make _ := lines["append"]("  " ++ text(_mermaid_node_id(node["id"])) ++ "[\"" ++ text(label) ++ " · " ++ text(maturity) ++ "\"]")
+    }
+    each edge in graph["edges"] {
+        vary relation := re["sub"]("[^A-Za-z0-9 _:-]", "", str(edge["relation"]))["strip"]()
+        if (edge["get"]("delivery") == "asynchronous") {
+            change relation := (relation + " · async")
+        }
+        make _ := lines["append"]("  " ++ text(_mermaid_node_id(edge["from"])) ++ " -->|" ++ text(relation) ++ "| " ++ text(_mermaid_node_id(edge["to"])))
+    }
+    yield ("\n"["join"](lines) + "\n")
+}
+
+craft build_application(request, output) {
+    make application := compose_application(request)
+    make raw_output := Path(output)["expanduser"]()
+    if (raw_output["name"] in ["", ".", ".."]) {
+        # py-stmt: raise JoraError('output must name a new project directory')
+    }
+    if raw_output["is_symlink"]() {
+        # py-stmt: raise JoraError('output directory must not be a symbolic link')
+    }
+    make parent := raw_output["parent"]["resolve"]()
+    if (not parent["is_dir"]()) {
+        # py-stmt: raise JoraError('output parent directory must already exist')
+    }
+    make destination := (parent / raw_output["name"])
+    if (destination["exists"]() or destination["is_symlink"]()) {
+        # py-stmt: raise JoraError('output path already exists; choose a new directory (Jora never overwrites projects)')
+    }
+    make staging := Path(tempfile["mkdtemp"](".jora-build-", parent))
+    # py-try
+    make component_names := "[item['name'] for item in application['components']]"
+    make framework_names := " + "["join"]("(item['name'] for item in application['frameworks'])")
+    make main_source := "emit \"Jora application: " ++ text(application["name"]) ++ "\"\nemit \"Composed from: " ++ text(application["formula"]["expression"]) ++ "\"\nemit \"Framework closure: " ++ text(framework_names) ++ "\"\nemit \"Scaffold only: capability packs require implementation.\"\n"
+    make _ := _write_text(staging, "src/main.rpr", main_source)
+    each component in application["components"] {
+        make source_name := (component["id"]["replace"](".", "_") + ".rpr")
+        make component_source := "emit \"Jora component contract: " ++ text(component["id"]) ++ "\"\nemit \"Maturity: " ++ text(component["maturity"]) ++ "\"\n"
+        make _ := _write_text(staging, ("src/components/" + source_name), component_source)
+    }
+    each locale in application["locales"] {
+        make locale_payload := {"schema": "reaper.jora.locale.v1", "locale": locale, "app_name": application["name"], "component_names": component_names}
+        make encoded := (json["dumps"](locale_payload, false, 2, true) + "\n")
+        make _ := _write_text(staging, (("locales/" + locale) + ".json"), encoded)
+    }
+    make _ := _write_text(staging, "jora.app.json", (json["dumps"](application, false, 2, true) + "\n"))
+    make _ := _write_text(staging, "jora.graphs.json", (json["dumps"](application["graphs"], false, 2, true) + "\n"))
+    make framework_payload := {"schema": FRAMEWORK_SET_SCHEMA, "catalog_schema": FRAMEWORK_CATALOG_SCHEMA, "available": list_frameworks(), "selected": application["frameworks"], "legacy_compatibility": list_legacy_inventories()}
+    make _ := _write_text(staging, "jora.frameworks.json", (json["dumps"](framework_payload, false, 2, true) + "\n"))
+    make neural_apps_payload := {"schema": NEURAL_APPLICATIONS_SCHEMA, "available": list_neural_applications(), "selected": application["neural_applications"], "backend_modules": list_neural_backend_modules()}
+    make _ := _write_text(staging, "jora.neural-apps.json", (json["dumps"](neural_apps_payload, false, 2, true) + "\n"))
+    each _item in enumerate(application["graphs"]["variants"], 1) {
+        make diagram_path := "graphs/variant-" ++ text(index) ++ ".mmd"
+        make _ := _write_text(staging, diagram_path, _render_mermaid_graph(graph))
+    }
+    make lock := {"schema": "reaper.jora.lock.v1", "application_id": application["id"], "component_versions": "{item['id']: item['version'] for item in application['components']}", "dependency_versions": "{item['id']: item['version'] for item in application['dependencies']}", "dependency_order": application["dependency_order"], "naming_version": application["naming"]["version"], "name_style": application["naming"]["style"], "naming_label": application["naming"]["selected"]["label"], "graph_set": application["graphs"]["schema"], "graph_objective": application["graphs"]["objective"], "selected_graph": application["graphs"]["selected"], "selected_graph_score": next("(item['metrics']['objective_score'] for item in application['graphs']['variants'] if item['id'] == application['graphs']['selected'])"), "graph_signatures": "[item['signature'] for item in application['graphs']['variants']]", "framework_ids": "[item['id'] for item in application['frameworks']]", "framework_versions": "{item['id']: item['version'] for item in application['frameworks']}", "neural_application_ids": "[item['id'] for item in application['neural_applications']]", "generator": "Reaper Jora 2.2"}
+    make _ := _write_text(staging, "jora.lock.json", (json["dumps"](lock, false, 2) + "\n"))
+    make readme := "# " ++ text(application["name"]) ++ "\n\nJora formula: " ++ text(application["formula"]["expression"]) ++ "\n\n" ++ text(application["description"]) ++ "\n\n## Project contents\n\n- src/main.rpr: Reaper entry-point scaffold.\n- src/components/: one contract stub per selected component.\n- locales/: generated EN/RU/UK/MOST interface dictionaries.\n- jora.app.json: versioned application manifest.\n- jora.lock.json: resolved component, dependency, naming and graph versions.\n- jora.graphs.json: reproducible graph variants, nodes, typed edges and compatibility metrics.\n- jora.frameworks.json: canonical six-family registry plus the selected framework closure.\n- jora.neural-apps.json: Content Foundry/Kontexa integration records and selected application bindings.\n- graphs/variant-*.mmd: readable Mermaid diagrams for each graph alternative.\n\n## Maturity\n\nThis directory is a reproducible scaffold, not an installable application. The selected feature packs and final framework families remain contract/specification-only. Neural providers, model artifacts, storage, translation and media host adapters need separate implementations and explicit grants. No source was executed.\n"
+    make _ := _write_text(staging, "README.md", readme)
+    make validation := _validate_generated_sources(staging)
+    make files := sorted("(str(path.relative_to(staging)).replace('\\\\', '/') for path in staging.rglob('*') if path.is_file())")
+    if (len(files) > MAX_OUTPUT_FILES) {
+        # py-stmt: raise JoraError(f'generated output exceeds {MAX_OUTPUT_FILES} files')
+    }
+    make _ := staging["rename"](destination)
+    # py-except BaseException
+    make _ := shutil["rmtree"](staging, true)
+    # py-stmt: raise
+    yield {"schema": "reaper.jora.build-result.v1", "ok": true, "status": "scaffold_generated", "application_id": application["id"], "name": application["name"], "output": str(destination), "files": files, "validation": validation, "installable": false, "source_executed": false}
+}
+
+craft _read_request(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise JoraError('request must be an existing regular JSON file, not a symbolic link')
+    }
+    if (path["stat"]()["st_size"] > MAX_REQUEST_BYTES) {
+        # py-stmt: raise JoraError(f'request exceeds {MAX_REQUEST_BYTES} bytes')
+    }
+    # py-try
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise JoraError(f'cannot read request JSON: {error}') from error
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise JoraError('request JSON must contain an object')
+    }
+    yield payload
+}
+
+craft main(argv) {
+    make arguments := pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv)
+    if (arguments and (arguments[0] in ["audit", "repair"])) {
+        # py-import: from .jora_quality import main as quality_main
+        yield quality_main(arguments)
+    }
+    make parser := argparse["ArgumentParser"]("reaper jora", "Compose Reaper-first application projects.")
+    make commands := parser["add_subparsers"]("command", true)
+    make catalog := commands["add_parser"]("catalog", "list registered application capability packs")
+    make _ := catalog["add_argument"]("--json", "store_true")
+    make compose := commands["add_parser"]("compose", "resolve a request into an application specification")
+    make _ := compose["add_argument"]("--request", Path, true)
+    make _ := compose["add_argument"]("--json", "store_true")
+    make build := commands["add_parser"]("build", "generate a Reaper project scaffold")
+    make _ := build["add_argument"]("--request", Path, true)
+    make _ := build["add_argument"]("--output", Path, true)
+    make _ := build["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](arguments)
+    # py-try
+    if (args["command"] == "catalog") {
+        vary result := {"schema": "reaper.jora.component-catalog.v1", "components": list_components(), "framework_schema": FRAMEWORK_CATALOG_SCHEMA, "frameworks": list_frameworks(), "legacy_framework_inventories": list_legacy_inventories(), "neural_applications_schema": NEURAL_APPLICATIONS_SCHEMA, "neural_applications": list_neural_applications(), "neural_backend_modules": list_neural_backend_modules()}
+    } else {
+        make request := _read_request(args["request"])
+        vary result := pick((args["command"] == "compose"), compose_application(request), build_application(request, args["output"]))
+    }
+    emit json["dumps"](result, false, 2, false)
+    yield 0
+    # py-except (JoraError, OSError, TypeError, ValueError)
+    emit "Jora: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

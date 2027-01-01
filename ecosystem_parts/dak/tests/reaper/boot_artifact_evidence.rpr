@@ -1,0 +1,16 @@
+import "../../policy/specs/kernel/boot_artifact_evidence.rpr" as boot
+
+make unsigned_image := {
+  "schema": boot.BOOT_ARTIFACT_EVIDENCE_SCHEMA,
+  "artifact": {"format":"ISO9660-hybrid","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":3303424},
+  "kernel": {"format":"ELF64","machine":"x86_64","endianness":"little","entry_point":352,"type":"ET_DYN"},
+  "target": {"architecture":"x86_64","boot_protocol":"limine","firmware":["bios","uefi"]},
+  "security": {"digest_algorithm":"sha256","signature_status":"unsigned"},
+  "source_commit":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+assert(boot.boot_artifact_structure_valid(unsigned_image), "unsigned image structure validates")
+assert(boot.boot_artifact_authenticity(unsigned_image, false, "") == "structure-only-unsigned", "digest never proves publisher")
+make changed := unsigned_image
+change changed.artifact.sha256 := "z"
+assert(not boot.boot_artifact_structure_valid(changed), "invalid digest is rejected")
+emit "BOOT_ARTIFACT_EVIDENCE:PASS"

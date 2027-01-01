@@ -1,0 +1,125 @@
+# Converted from Python: integrated/Reaper/tests/test_typed_bindings.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.errors import ReaperRuntimeError
+# py-import: from reaper.ir import lower, verify
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter, FixedInteger
+# py-import: from reaper.typecheck import check_source
+# class TypedBindingTests(unittest.TestCase)
+craft TypedBindingTests__run_both_engines(self, source) {
+    make observed := {}
+    each engine in ["treewalk", "vm"] {
+        make output := []
+        make result := Interpreter(output["append"])["run"](source, engine)
+        make _ := self["assertIsNone"](result)
+        # py-assign: observed[engine] = output
+        vary _tmp_assign := output
+    }
+    make _ := self["assertEqual"](observed["treewalk"], observed["vm"])
+    yield observed
+}
+
+craft TypedBindingTests__test_lexer_parser_ast_and_ir_preserve_fixed_width_annotations(self) {
+    make source := "make octet: u8 := 255\n"
+    make tree := parse(source, "typed-binding.rpr")
+    make declaration := tree["children"][0]
+    make _ := self["assertEqual"](declaration["kind"], "declare")
+    make _ := self["assertEqual"](declaration["value"], ["octet", false, "u8"])
+    make module := lower(tree, "typed-binding.rpr")
+    make _ := verify(module)
+    make define := next("(item for item in module.code if item.op == 'DEFINE')")
+    make _ := self["assertEqual"](define["argument"], ["octet", false, "u8"])
+    # py-import: import json
+    make serialized := json["loads"](module["to_json"]())
+    make _ := self["assertEqual"](serialized["code"][1]["argument"], ["octet", false, "u8"])
+}
+
+craft TypedBindingTests__test_fixed_width_values_execute_identically_in_treewalk_and_vm(self) {
+    make source := "\n        make minimum: i8 := -128\n        vary counter: u8 := 1\n        change counter := 255\n        make base: i16 := 32000\n        make next_value: i16 := base + 1\n        emit minimum\n        emit counter\n        emit next_value\n        "
+    make result := check_source(source, "typed-bindings.rpr")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+    make observed := self["run_both_engines"](source)
+    make _ := self["assertEqual"](observed["treewalk"], ["-128", "255", "32001"])
+}
+
+craft TypedBindingTests__test_annotated_binding_rejects_literal_outside_declared_range(self) {
+    make source := "make too_large: u8 := 256\n"
+    make result := check_source(source, "typed-range.rpr")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0011", "[item.code for item in result.diagnostics]")
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'u8 range')
+        make _ := Interpreter("lambda _line: None")["run"](source, engine)
+    }
+}
+
+craft TypedBindingTests__test_mutation_rejects_a_different_fixed_width_type(self) {
+    make source := "\n        vary signed_value: i8 := 7\n        make unsigned_value: u8 := 7\n        change signed_value := unsigned_value\n        "
+    make result := check_source(source, "typed-assignment.rpr")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0001", "[item.code for item in result.diagnostics]")
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'expected i8, got u8')
+        make _ := Interpreter("lambda _line: None")["run"](source, engine)
+    }
+}
+
+craft TypedBindingTests__test_all_supported_fixed_width_boundaries_execute_in_both_engines(self) {
+    make cases := [["i8", (-bin_op("LShift", 1, 7))], ["u8", (bin_op("LShift", 1, 8) - 1)], ["i16", (-bin_op("LShift", 1, 15))], ["u16", (bin_op("LShift", 1, 16) - 1)], ["i32", (-bin_op("LShift", 1, 31))], ["u32", (bin_op("LShift", 1, 32) - 1)], ["i64", (-bin_op("LShift", 1, 63))], ["u64", (bin_op("LShift", 1, 64) - 1)]]
+    each _item in cases {
+        # py-with: self.subTest(type_name=type_name)
+        make source := "make boundary: " ++ text(type_name) ++ " := " ++ text(value) ++ "\nemit boundary\n"
+        make observed := self["run_both_engines"](source)
+        make _ := self["assertEqual"](observed["treewalk"], [str(value)])
+    }
+}
+
+craft TypedBindingTests__test_fixed_width_arithmetic_checks_overflow_in_both_engines(self) {
+    make source := "\n        vary counter: u8 := 255\n        change counter := counter + 1\n        "
+    make result := check_source(source, "typed-overflow.rpr")
+    make _ := self["assertTrue"](result["ok"], result["as_dict"]())
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaisesRegex(ReaperRuntimeError, 'overflows u8')
+        make _ := Interpreter("lambda _line: None")["run"](source, engine)
+    }
+}
+
+craft TypedBindingTests__test_portable_compiler_frontend_preserves_typed_declaration_in_ir(self) {
+    # py-import: from reaper.compiler import compile_source
+    make unit := compile_source("make base: i16 := 32000\nmake sample: i16 := base + 1\n", "portable-typed.rpr", true)
+    make declaration := unit["root"]["children"][1]
+    make _ := self["assertEqual"](declaration["opcode"], "declare")
+    make _ := self["assertEqual"](declaration["value"], ["sample", false, "i16"])
+    make _ := self["assertEqual"](declaration["type_name"], "i16")
+}
+
+craft TypedBindingTests__test_fixed_integer_values_retain_their_runtime_type(self) {
+    make output := []
+    make interpreter := Interpreter(output["append"])
+    make _ := interpreter["run"]("make sample: i16 := 123\n")
+    make value := interpreter["globals"]["get"]("sample")
+    make _ := self["assertIsInstance"](value, FixedInteger)
+    make _ := self["assertEqual"](value["type_name"], "i16")
+    make _ := self["assertEqual"](int(value), 123)
+}
+
+craft TypedBindingTests__test_nested_generic_function_signatures_still_parse(self) {
+    make source := "\n        craft identity<T>(value: T) -> T {\n            yield value\n        }\n        craft wrap(value: Result<List<i16>, Text>) -> Option<i16> {\n            yield none()\n        }\n        craft borrow(value: &mut Item) -> &mut Item {\n            yield value\n        }\n        emit identity(42)\n        "
+    make tree := parse(source, "generic-signatures.rpr")
+    make _ := self["assertEqual"](tree["children"][0]["metadata"]["parameter_types"], ["T"])
+    make _ := self["assertEqual"](tree["children"][1]["metadata"]["parameter_types"], ["Result<List<i16>, Text>"])
+    make _ := self["assertEqual"](tree["children"][1]["metadata"]["return_type"], "Option<i16>")
+    make _ := self["assertEqual"](tree["children"][2]["metadata"]["parameter_types"], ["&mut Item"])
+    make _ := self["assertEqual"](tree["children"][2]["metadata"]["return_type"], "&mut Item")
+    make _ := self["assertTrue"](check_source(source, "generic-signatures.rpr")["ok"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

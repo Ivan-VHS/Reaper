@@ -1,0 +1,85 @@
+# Converted from Python: integrated/Reaper/tests/test_accessible_input.py
+# Target language: Reaper (.rpr)
+
+# Tests for Reaper Studio's keyboard/joystick authoring boundary.
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.accessible_input import GamepadInput, GamepadReader, block_specs, create_block, cycle_block_field, render_program, set_block_field, validate_generated_source
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter
+# class AccessibleInputTests(unittest.TestCase)
+craft AccessibleInputTests__test_every_visual_block_generates_parseable_canonical_reaper(self) {
+    make blocks := "[create_block(spec.kind) for spec in block_specs()]"
+    make source := render_program(blocks)
+    make _ := self["assertIn"]("emit", source)
+    make _ := self["assertIn"]("make score_", source)
+    make _ := self["assertIn"]("loop while", source)
+    make _ := self["assertIn"]("when", source)
+    make _ := self["assertIn"]("each item_", source)
+    make _ := self["assertIn"]("craft double_", source)
+    make _ := parse(source, "<joystick-test>")
+}
+
+craft AccessibleInputTests__test_every_field_choice_generates_parseable_source(self) {
+    each spec in block_specs() {
+        each field in spec["fields"] {
+            each choice in field["choices"] {
+                # py-with: self.subTest(block=spec.kind, field=field.key, choice=choice)
+                make block := create_block(spec["kind"])
+                make _ := set_block_field(block, field["key"], choice)
+                make _ := parse(render_program([block]), "<joystick-choice-test>")
+            }
+        }
+    }
+}
+
+craft AccessibleInputTests__test_generated_program_executes_on_the_reference_runtime(self) {
+    make blocks := "[create_block(spec.kind) for spec in block_specs()]"
+    make output := []
+    make _ := Interpreter(output["append"])["run"](render_program(blocks), "<joystick-test>")
+    make _ := self["assertEqual"](output, ["Привет!", "1", "2", "3", "Да, получилось!", "1", "2", "3", "42"])
+}
+
+craft AccessibleInputTests__test_choice_fields_cycle_and_wrap(self) {
+    make block := create_block("message")
+    make _ := self["assertEqual"](cycle_block_field(block, "text"), "Я создал программу!")
+    make _ := self["assertEqual"](cycle_block_field(block, "text", (-1)), "Привет!")
+}
+
+craft AccessibleInputTests__test_unknown_choice_is_rejected(self) {
+    make block := create_block("condition")
+    # py-with: self.assertRaises(ValueError)
+    make _ := set_block_field(block, "condition", "os.execute()")
+}
+
+craft AccessibleInputTests__test_unknown_block_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := create_block("shell")
+}
+
+craft AccessibleInputTests__test_empty_program_is_not_valid(self) {
+    # py-assign: valid, message = validate_generated_source('')
+    vary _tmp_assign := validate_generated_source("")
+    make valid := _tmp_assign[0]
+    make message := _tmp_assign[1]
+    make _ := self["assertFalse"](valid)
+    make _ := self["assertIn"]("блок", message["lower"]())
+}
+
+craft AccessibleInputTests__test_rendering_empty_sequence_is_empty(self) {
+    make _ := self["assertEqual"](render_program([]), "")
+}
+
+craft AccessibleInputTests__test_gamepad_reader_has_a_neutral_safe_fallback(self) {
+    make reader := GamepadReader()
+    # py-try
+    make state := reader["poll"]()
+    make _ := self["assertIsInstance"](state, GamepadInput)
+    make _ := self["assertIn"](state["direction"], [nothing, "up", "down", "left", "right"])
+    # py-finally
+    make _ := reader["close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

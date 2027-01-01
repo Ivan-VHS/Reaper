@@ -1,0 +1,115 @@
+# DIND ImageForge v1 — Reaper-native integration tests.
+import "../src/dind_studio.rpr" as dind
+
+make request := {
+    "model": "cinematic-xl",
+    "task": "text2img",
+    "prompt": "Photorealistic cinematic portrait, coherent anatomy, natural skin texture, detailed fabric",
+    "negative_prompt": "malformed anatomy, extra limbs, watermark, text",
+    "width": 1024,
+    "height": 1024,
+    "steps": 32,
+    "guidance_scale": 6.5,
+    "seed": 4242,
+    "image": "",
+    "mask": "",
+    "control_image": "",
+    "strength": 0.65,
+    "scheduler": "dpmpp",
+    "lora": "",
+    "controlnet_scale": 1.0,
+    "num_images": 2
+}
+
+make checked := dind["validate_imageforge_request"](request)
+assert(checked[0] == "OK", "valid local ImageForge request must pass")
+assert(checked[1]["task"] == "text2img", "task must remain unchanged")
+assert(checked[1]["num_images"] == 2, "batch count must remain unchanged")
+
+make plan := dind["build_imageforge_job"]("film_001", "shot_010", "keyframe", request, "approval_001")
+assert(plan[0] == "PLAN_READY", "image generation must produce a host plan")
+assert(plan[1]["job"]["provider_id"] == "reaper.imageforge.local.v1", "local Reaper provider must be selected")
+assert(plan[1]["job"]["execution_status"] == "HOST_ACTION_REQUIRED", "planning must not claim inference ran")
+assert(plan[1]["job"]["request"]["path"] == "/v1/generations", "the canonical local endpoint must be used")
+assert(plan[1]["job"]["request"]["headers"]["Idempotency-Key"] == "film_001:shot_010:keyframe:4242", "submission must use a stable idempotency key")
+assert(plan[1]["asset_status"] == "GENERATED_CANDIDATE_REVIEW_REQUIRED", "generated candidates must not auto-publish")
+
+make invalid_batch := {
+    "model": "cinematic-xl", "task": "text2img", "prompt": "test",
+    "negative_prompt": "", "width": 1024, "height": 1024, "steps": 20,
+    "guidance_scale": 7.0, "seed": -1, "image": "", "mask": "",
+    "control_image": "", "strength": 0.65, "scheduler": "default",
+    "lora": "", "controlnet_scale": 1.0, "num_images": 9
+}
+assert(dind["validate_imageforge_request"](invalid_batch)[0] == "ERR", "oversized image batch must be rejected")
+
+make over_budget_batch := {
+    "model": "cinematic-xl", "task": "text2img", "prompt": "a landscape",
+    "negative_prompt": "", "width": 4096, "height": 2048, "steps": 20,
+    "guidance_scale": 7.0, "seed": -1, "image": "", "mask": "",
+    "control_image": "", "strength": 0.65, "scheduler": "default",
+    "lora": "", "controlnet_scale": 1.0, "num_images": 8
+}
+assert(dind["validate_imageforge_request"](over_budget_batch)[0] == "ERR", "aggregate batch pixel budget must be enforced")
+
+make invalid_mask := {
+    "model": "cinematic-xl", "task": "inpaint", "prompt": "repair the coat",
+    "negative_prompt": "", "width": 1024, "height": 1024, "steps": 20,
+    "guidance_scale": 7.0, "seed": -1, "image": "asset://coat.png", "mask": "",
+    "control_image": "", "strength": 0.65, "scheduler": "default",
+    "lora": "", "controlnet_scale": 1.0, "num_images": 1
+}
+assert(dind["validate_imageforge_request"](invalid_mask)[0] == "ERR", "inpainting without a mask must be rejected")
+
+make character_lock := {
+    "character_id": "hero",
+    "revision": 3,
+    "lock_id": "hero@3",
+    "name": "Hero",
+    "canonical_design": "Lean courier with long charcoal coat and red scarf",
+    "face": "oval face and scar above left brow",
+    "body": "lean athletic proportions",
+    "silhouette": "high collar, long coat",
+    "costume": "charcoal coat, ivory shirt, red scarf",
+    "palette": "charcoal, ivory, muted crimson",
+    "invariants": ["left brow scar", "red scarf knot on right"],
+    "seed": 31
+}
+make sheet_plan := dind["build_character_model_sheet_job"]("film_001", character_lock, "cinematic-xl", "approval_sheet")
+assert(sheet_plan[0] == "PLAN_READY", "version-locked model sheet job must be created")
+assert(sheet_plan[1]["job"]["request"]["body"]["seed"] == 31, "character seed must be stable")
+
+make running_result := {"status": "running"}
+assert(dind["validate_imageforge_result"](request, running_result)[0] == "PENDING", "running image job must remain pending")
+
+make controlnet_plan := dind["build_image_edit_job"](
+    "film_001", "shot_011", "pose_conditioning",
+    "asset://pose.png", "", "cinematic-xl", "controlnet",
+    "Preserve the supplied pose while creating a cinematic anime keyframe.", "approval_controlnet"
+)
+assert(controlnet_plan[0] == "PLAN_READY", "ControlNet conditioning job must be accepted")
+assert(controlnet_plan[1]["job"]["request"]["body"]["image"] == "", "ControlNet must not be sent as a regular image input")
+assert(controlnet_plan[1]["job"]["request"]["body"]["control_image"] == "asset://pose.png", "ControlNet image must use its conditioning field")
+
+make completed_result := {
+    "id": "generation-job-001",
+    "status": "completed",
+    "result": {
+        "generation_id": "generation-001",
+        "image_path": "/output/hero.png",
+        "image_paths": ["/output/hero.png"],
+        "metadata_path": "/output/hero.json",
+        "model": "cinematic-xl",
+        "task": "text2img",
+        "seed": 4242,
+        "width": 1024,
+        "height": 1024,
+        "elapsed_seconds": 12.5
+    }
+}
+make candidate := dind["validate_imageforge_result"](request, completed_result)
+assert(candidate[0] == "REVIEW", "actual completed API job must enter human review")
+assert(candidate[1]["generation_id"] == "generation-001", "DIND must retain provider generation provenance")
+assert(candidate[1]["approval_status"] == "HUMAN_ART_REVIEW_REQUIRED", "image cannot auto-publish")
+
+emit "DIND_IMAGEFORGE_V1_OK"

@@ -1,0 +1,103 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_improvement_conflict.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the improvement/conflict governance profile.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.improvement_conflict import ImprovementConflictProfileError, validate_profile
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE := json["loads"]((ROOT / "improvement-conflict.v1.json")["read_text"]("utf-8"))
+# class ImprovementConflictProfileTests(unittest.TestCase)
+craft ImprovementConflictProfileTests__clone(self) {
+    yield copy["deepcopy"](PROFILE)
+}
+
+craft ImprovementConflictProfileTests__test_repository_profile_has_twenty_unassessed_controls(self) {
+    make result := validate_profile(PROFILE, ROOT)
+    make _ := self["assertEqual"](result["controls"], 20)
+    make _ := self["assertEqual"](result["assessed"], 0)
+    make _ := self["assertEqual"](result["verified"], 0)
+    make _ := self["assertEqual"](result["states"]["not_assessed"], 20)
+}
+
+craft ImprovementConflictProfileTests__test_rejects_missing_control(self) {
+    make profile := self["clone"]()
+    make _ := profile["controls"]["pop"]()
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+craft ImprovementConflictProfileTests__test_rejects_changed_vocabulary(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][0]['dissonance_term'] = 'другое'
+    vary _tmp_assign := "другое"
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+craft ImprovementConflictProfileTests__test_rejects_duplicate_or_reordered_identifier(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][1]['id'] = profile['controls'][0]['id']
+    vary _tmp_assign := profile["controls"][0]["id"]
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+craft ImprovementConflictProfileTests__test_requires_remediation_and_verification(self) {
+    each field in ["remediation", "verification"] {
+        make profile := self["clone"]()
+        # py-assign: profile['controls'][0][field] = ' '
+        vary _tmp_assign := " "
+        # py-with: self.subTest(field=field), self.assertRaises(ImprovementConflictProfileError)
+        make _ := validate_profile(profile)
+    }
+}
+
+craft ImprovementConflictProfileTests__test_rejects_unknown_state(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][0]['state'] = 'fixed'
+    vary _tmp_assign := "fixed"
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+craft ImprovementConflictProfileTests__test_rejects_unsafe_evidence_path(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][0]['evidence'] = ['../outside.txt']
+    vary _tmp_assign := ["../outside.txt"]
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+craft ImprovementConflictProfileTests__test_verified_state_requires_evidence(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][0]['state'] = 'verified'
+    vary _tmp_assign := "verified"
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+craft ImprovementConflictProfileTests__test_verified_state_requires_existing_repository_evidence(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][0]['state'] = 'verified'
+    vary _tmp_assign := "verified"
+    # py-assign: profile['controls'][0]['evidence'] = ['missing-evidence-for-test.txt']
+    change _tmp_assign := ["missing-evidence-for-test.txt"]
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile, ROOT)
+}
+
+craft ImprovementConflictProfileTests__test_deferred_state_requires_reason(self) {
+    make profile := self["clone"]()
+    # py-assign: profile['controls'][0]['state'] = 'deferred'
+    vary _tmp_assign := "deferred"
+    # py-with: self.assertRaises(ImprovementConflictProfileError)
+    make _ := validate_profile(profile)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

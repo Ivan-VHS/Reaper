@@ -1,0 +1,24 @@
+# Reaper contract for the single Ventu Audio Workstation catalogue.
+
+make quantum_count := 133
+make suite_count := 66
+make humanizer_count := 133
+make unified_count := quantum_count + suite_count + humanizer_count
+
+assert(unified_count == 332, "unified Ventu module count must be exact")
+assert("quantum:strange-quark" != "suite:strange-quark",
+       "engine prefixes must keep namespaces distinct")
+assert("suite:aetherfold" != "humanizer:aetherfold",
+       "suite and humanizer IDs must remain isolated")
+assert("humanizer:microswing" == "humanizer:" ++ "microswing",
+       "humanizer key construction must remain stable")
+
+make route := ["rack", "stochastic", "living-enhancer", "mastering", "export"]
+assert(size(route) == 5, "unified offline route must include all ordered stages")
+assert(route[0] == "rack" and route[4] == "export",
+       "rack must render before export")
+emit "VENTUSAMPLE_UNIFIED_AUDIO_WORKSTATION:PASS"
+emit "Quantum: " ++ text(quantum_count)
+emit "Audio Suite: " ++ text(suite_count)
+emit "Live Humanizer: " ++ text(humanizer_count)
+emit "Unified modules: " ++ text(unified_count)

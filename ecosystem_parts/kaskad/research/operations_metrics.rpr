@@ -1,0 +1,35 @@
+# Kaskad reproducibility and evidence-quality metrics v1.
+# Finite computation is supporting evidence, never an automatic mathematical proof.
+
+export craft discrepancy_basis_points(discrepant_cases, checked_cases) {
+    when checked_cases <= 0 or discrepant_cases < 0 or discrepant_cases > checked_cases {
+        yield -1
+    }
+    yield (discrepant_cases * 10000 + checked_cases // 2) // checked_cases
+}
+
+export craft experiment_reproducible(seed_matches, corpus_digest_matches, runtime_version_matches, result_digest_matches, input_manifest_valid) {
+    yield seed_matches == true and corpus_digest_matches == true and
+        runtime_version_matches == true and result_digest_matches == true and
+        input_manifest_valid == true
+}
+
+export craft finite_result_is_proof(finite_computation_only, proof_artifact_valid, formal_checker_passed, independent_review_passed) {
+    yield finite_computation_only == false and proof_artifact_valid == true and
+        formal_checker_passed == true and independent_review_passed == true
+}
+
+export craft evidence_quality_gate(discrepancy_bp, maximum_discrepancy_bp, reproducible, source_provenance_valid, schema_valid) {
+    yield maximum_discrepancy_bp >= 0 and maximum_discrepancy_bp <= 10000 and
+        discrepancy_bp >= 0 and discrepancy_bp <= maximum_discrepancy_bp and
+        reproducible == true and source_provenance_valid == true and
+        schema_valid == true
+}
+
+export craft archive_export_permitted(user_requested, redacted, provenance_included, payload_bytes, maximum_bytes) {
+    yield user_requested == true and redacted == true and
+        provenance_included == true and payload_bytes > 0 and
+        maximum_bytes > 0 and payload_bytes <= maximum_bytes
+}
+
+emit "KASKAD_REPRODUCIBILITY_METRICS_V1:READY"

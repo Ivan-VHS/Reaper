@@ -1,0 +1,252 @@
+# Converted from Python: integrated/Reaper/tests/test_multisyntax.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: import io
+# py-import: import hashlib
+# py-import: from contextlib import redirect_stdout
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from reaper.multisyntax import MultiSyntaxError, analyze_brainfuck, detect_syntax, list_syntaxes, main, parse_polyglot, run_polyglot, run_source, validate_polyglot, validate_source
+# class SyntaxRegistryTests(unittest.TestCase)
+craft SyntaxRegistryTests__test_registry_exposes_multiple_programming_paradigms(self) {
+    make names := "{item['name'] for item in list_syntaxes()}"
+    make _ := self["assertEqual"](names, ["reaper", "python", "pipeline", "lisp", "forth", "brainfuck", "befunge93"])
+}
+
+craft SyntaxRegistryTests__test_syntax_detection_uses_extension_and_source_marker(self) {
+    make _ := self["assertEqual"](detect_syntax("sample.py"), "python")
+    make _ := self["assertEqual"](detect_syntax("sample.bf"), "brainfuck")
+    make _ := self["assertEqual"](detect_syntax("sample.unknown", "#!syntax lisp\n(+ 1 2)"), "lisp")
+    make _ := self["assertEqual"](detect_syntax("sample.rpr"), "reaper")
+    make _ := self["assertEqual"](detect_syntax("sample.most"), "reaper")
+}
+
+# class PythonSubsetTests(unittest.TestCase)
+craft PythonSubsetTests__test_bindings_functions_lambdas_and_destructuring(self) {
+    make output := []
+    make source := "left, right = (4, 5)\ndef combine(a: int, b: int) -> int:\n    return a * 10 + b\nprint(combine(left, right))\nprint(list(map(lambda item: item * 2, [1, 2, 3])))\n"
+    make result := run_source("python", source, output["append"])
+    make _ := self["assertEqual"](output, ["45\n", "[2, 4, 6]\n"])
+    make _ := self["assertEqual"](result["syntax"], "python")
+}
+
+craft PythonSubsetTests__test_pattern_matching_and_short_circuit(self) {
+    make output := []
+    make source := "value: int = 7\nmatch value:\n    case 7:\n        print('seven')\n    case _:\n        print('other')\nprint(False and missing_name)\n"
+    make _ := run_source("python", source, output["append"])
+    make _ := self["assertEqual"](output, ["seven\n", "False\n"])
+}
+
+craft PythonSubsetTests__test_loop_else_and_break_semantics(self) {
+    make output := []
+    make source := "for value in range(3):\n    if value == 1:\n        break\nelse:\n    print('completed')\nprint('done')\n"
+    make _ := run_source("python", source, output["append"])
+    make _ := self["assertEqual"](output, ["done\n"])
+}
+
+craft PythonSubsetTests__test_python_subset_rejects_imports_and_attribute_access(self) {
+    # py-with: self.assertRaises(MultiSyntaxError)
+    make _ := run_source("python", "import os")
+    # py-with: self.assertRaises(MultiSyntaxError)
+    make _ := run_source("python", "print((1).__class__)")
+}
+
+craft PythonSubsetTests__test_python_execution_is_bounded(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'step limit')
+    make _ := run_source("python", "while True:\n    pass", 20)
+}
+
+# class PipelineTests(unittest.TestCase)
+craft PipelineTests__test_pipeline_uses_canonical_separator_left_to_right(self) {
+    make result := run_source("pipeline", "[1, 2, 3, 4] :: map(lambda item: item * 2) :: filter(lambda item: item > 4) :: sum")
+    make _ := self["assertEqual"](result["result"], 14)
+}
+
+craft PipelineTests__test_pipeline_supports_text_and_canonical_separator(self) {
+    make result := run_source("pipeline", "\"  reaper  \" :: trim :: upper")
+    make _ := self["assertEqual"](result["result"], "REAPER")
+}
+
+craft PipelineTests__test_pipeline_rejects_unknown_stages(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'unknown pipeline')
+    make _ := run_source("pipeline", "[1, 2] :: magic")
+}
+
+craft PipelineTests__test_pipeline_rejects_legacy_separators(self) {
+    each source in ["[1, 2] |> sum", "[1, 2] -> sum"] {
+        # py-with: self.assertRaisesRegex(MultiSyntaxError, "use '::'")
+        make _ := run_source("pipeline", source)
+    }
+}
+
+# class LispTests(unittest.TestCase)
+craft LispTests__test_definitions_closures_and_higher_order_list_operations(self) {
+    make output := []
+    make source := "(define (square value) (* value value))\n(define doubled (lambda (value) (* value 2)))\n(display (square 5))\n(display (map doubled '(1 2 3)))\n"
+    make _ := run_source("lisp", source, output["append"])
+    make _ := self["assertEqual"](output, ["25", "(2 4 6)"])
+}
+
+craft LispTests__test_lisp_let_if_and_balanced_reader(self) {
+    make output := []
+    make _ := run_source("lisp", "(display (let ((answer 42)) (if (> answer 10) answer 0)))", output["append"])
+    make _ := self["assertEqual"](output, ["42"])
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'unclosed')
+    make _ := run_source("lisp", "(+ 1 2")
+}
+
+craft LispTests__test_lisp_rejects_unknown_symbols(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'unknown Lisp symbol')
+    make _ := run_source("lisp", "(not-defined 1)")
+}
+
+craft LispTests__test_lisp_higher_order_operations_invoke_language_closures(self) {
+    make output := []
+    make source := "(define (square value) (* value value))\n(display (map square '(1 2 3)))\n(display (filter (lambda (value) (> value 2)) '(1 2 3 4)))\n(display (fold (lambda (total value) (+ total value)) 0 '(1 2 3 4)))"
+    make _ := run_source("lisp", source, output["append"])
+    make _ := self["assertEqual"](output, ["(1 4 9)", "(3 4)", "10"])
+}
+
+# class ForthTests(unittest.TestCase)
+craft ForthTests__test_stack_operations_and_colon_definitions(self) {
+    make output := []
+    make result := run_source("forth", ": square dup * ; 5 square .", output["append"])
+    make _ := self["assertEqual"](output, ["25 "])
+    make _ := self["assertEqual"](result["result"], [])
+}
+
+craft ForthTests__test_stack_is_reported_without_implicit_output(self) {
+    make result := run_source("forth", "10 20 30 swap")
+    make _ := self["assertEqual"](result["result"], [10, 30, 20])
+}
+
+craft ForthTests__test_stack_underflow_is_explicit(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'underflow')
+    make _ := run_source("forth", "dup")
+}
+
+# class BrainfuckTests(unittest.TestCase)
+craft BrainfuckTests__test_eight_commands_execute_with_wrapping(self) {
+    make output := []
+    make result := run_source("brainfuck", "++++++++[>++++++++<-]>+.", output["append"])
+    make _ := self["assertEqual"](output, ["A"])
+    make _ := self["assertEqual"](result["result"]["pointer"], 1)
+}
+
+craft BrainfuckTests__test_bracket_pairs_and_clean_pointer_loop(self) {
+    make report := analyze_brainfuck("[->+<]")
+    make _ := self["assertTrue"](report["validated"])
+    make _ := self["assertEqual"](report["loop_pairs"], 1)
+    make _ := self["assertEqual"](report["pointer_balance_warnings"], [])
+}
+
+craft BrainfuckTests__test_non_balanced_loop_is_reported_without_rejecting_program(self) {
+    make report := analyze_brainfuck("[>+]")
+    make _ := self["assertEqual"](report["pointer_balance_warnings"][0]["textual_pointer_delta"], 1)
+}
+
+craft BrainfuckTests__test_unmatched_brackets_are_rejected_before_execution(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'unmatched')
+    make _ := run_source("brainfuck", "[++")
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'unmatched')
+    make _ := run_source("brainfuck", "++]")
+}
+
+craft BrainfuckTests__test_tape_bounds_are_enforced(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'right edge')
+    make _ := run_source("brainfuck", ">", 1)
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'left of tape')
+    make _ := run_source("brainfuck", "<")
+}
+
+craft BrainfuckTests__test_input_eof_modes_are_explicit(self) {
+    make zero := run_source("brainfuck", ",.", "zero")
+    make maximum := run_source("brainfuck", ",.", "max")
+    make _ := self["assertEqual"](zero["result"]["output_bytes"], [0])
+    make _ := self["assertEqual"](maximum["result"]["output_bytes"], [255])
+}
+
+# class BefungeTests(unittest.TestCase)
+craft BefungeTests__test_two_dimensional_stack_program(self) {
+    make output := []
+    make result := run_source("befunge93", "23+.@", output["append"])
+    make _ := self["assertEqual"](output, ["5 "])
+    make _ := self["assertTrue"](result["result"]["halted"])
+}
+
+craft BefungeTests__test_playfield_dimensions_are_bounded(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, '80 columns')
+    make _ := run_source("befunge93", ("1" * 81))
+}
+
+# class PolyglotTests(unittest.TestCase)
+craft PolyglotTests__test_polyglot_blocks_run_in_source_order(self) {
+    make source := "%% python\nprint(1 + 2)\n%% forth\n4 5 + .\n%% brainfuck\n++++++++[>++++++++<-]>+.\n"
+    make result := run_polyglot(source)
+    make _ := self["assertEqual"](result["block_count"], 3)
+    make _ := self["assertEqual"]("[item['syntax'] for item in result['blocks']]", ["python", "forth", "brainfuck"])
+    make _ := self["assertEqual"](result["output"], ["3\n", "9 ", "A"])
+    make _ := self["assertEqual"]("[item['output'] for item in result['blocks']]", [["3\n"], ["9 "], ["A"]])
+}
+
+craft PolyglotTests__test_polyglot_parser_requires_headers_and_known_syntaxes(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'start with')
+    make _ := parse_polyglot("print(1)")
+    # py-with: self.assertRaises(MultiSyntaxError)
+    make _ := parse_polyglot("%% unknown\nbody")
+}
+
+craft PolyglotTests__test_syntax_validation_does_not_execute_programs(self) {
+    make report := validate_source("python", "print('not executed')")
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertEqual"](report["syntax"], "python")
+    make _ := self["assertEqual"](report["source_sha256"], hashlib["sha256"]("b\"print('not executed')\"")["hexdigest"]())
+}
+
+craft PolyglotTests__test_polyglot_validation_checks_every_block_without_running(self) {
+    make source := "%% python\nprint('no run')\n%% brainfuck\n[->+<]"
+    make report := validate_polyglot(source)
+    make _ := self["assertEqual"](report["block_count"], 2)
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertTrue"](all("(item['valid'] for item in report['blocks'])"))
+}
+
+craft PolyglotTests__test_native_reaper_syntax_validation_normalizes_parser_errors(self) {
+    # py-with: self.assertRaises(MultiSyntaxError)
+    make _ := validate_source("reaper", "emit (")
+}
+
+craft PolyglotTests__test_brainfuck_static_validation_rejects_unmatched_brackets(self) {
+    # py-with: self.assertRaisesRegex(MultiSyntaxError, 'unmatched')
+    make _ := validate_source("brainfuck", "++[>+")
+}
+
+craft PolyglotTests__test_pipeline_and_befunge_static_validation(self) {
+    make _ := self["assertTrue"](validate_source("pipeline", "[1, 2] :: sum")["valid"])
+    make _ := self["assertTrue"](validate_source("befunge93", "23+.@")["valid"])
+}
+
+craft PolyglotTests__test_cli_check_mode_never_executes_source(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(temporary) / "sample.py")
+    make _ := source["write_text"]("print('must not run')\n", "utf-8")
+    make stdout := io["StringIO"]()
+    # py-with: redirect_stdout(stdout)
+    make exit_code := main([str(source), "--syntax", "python", "--check"])
+    make _ := self["assertEqual"](exit_code, 0)
+    make _ := self["assertIn"]("syntax check", stdout["getvalue"]())
+    make _ := self["assertNotIn"]("must not run", stdout["getvalue"]())
+}
+
+craft PolyglotTests__test_native_reaper_syntax_remains_available(self) {
+    make output := []
+    make _ := run_source("reaper", "make answer := 42\nemit answer", output["append"])
+    make _ := self["assertEqual"](output, ["42"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,389 @@
+# Converted from Python: integrated/Reaper/reaper/accessible_input.py
+# Target language: Reaper (.rpr)
+
+# Accessible input primitives for Reaper Studio.
+#
+# The block builder emits only canonical, already-supported Reaper source.
+# Optional gamepad readers never require elevated privileges or execute programs.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import json
+# py-import: import sys
+# py-import: from dataclasses import dataclass, field
+# py-import: from typing import Any
+# class BlockField
+# py-ann: key: str
+# py-ann: label: str
+# py-ann: choices: tuple[str, ...]
+# py-ann: default: str
+# class BlockSpec
+# py-ann: kind: str
+# py-ann: title: str
+# py-ann: description: str
+# py-ann: fields: tuple[BlockField, ...]
+# class ProgramBlock
+# py-ann: kind: str
+make values := field(dict)
+make BLOCK_SPECS := [BlockSpec("message", "Показать сообщение", "Выводит короткое сообщение в окне результата.", [BlockField("text", "Текст", ["Привет!", "Я создал программу!", "Reaper работает!"], "Привет!")]), BlockSpec("number", "Создать число", "Создаёт переменную с числом, которое можно использовать дальше.", [BlockField("value", "Начальное значение", ["0", "1", "10", "42"], "10")]), BlockSpec("counter", "Счётчик", "Повторяет действие несколько раз и показывает текущее значение счётчика.", [BlockField("limit", "Сколько раз", ["3", "5", "10"], "3")]), BlockSpec("condition", "Проверить условие", "Выбирает одну из двух веток программы.", [BlockField("condition", "Условие", ["true", "false", "2 > 1", "3 < 1", "5 == 5"], "true")]), BlockSpec("collection", "Перебрать список", "По очереди показывает каждый элемент списка.", [BlockField("items", "Список", ["[1, 2, 3]", "[\"кот\", \"пёс\"]", "[10, 20, 30, 40]"], "[1, 2, 3]")]), BlockSpec("function", "Создать функцию", "Создаёт функцию и сразу показывает результат её вызова.", [BlockField("operation", "Действие функции", ["double", "triple"], "double")])]
+make _BLOCKS_BY_KIND := "{spec.kind: spec for spec in BLOCK_SPECS}"
+craft block_specs() {
+    # Return the immutable palette definition used by the visual editor.
+    yield BLOCK_SPECS
+}
+
+craft create_block(kind) {
+    # Create one block with its safe, valid default values.
+    # py-try
+    make spec := _BLOCKS_BY_KIND[kind]
+    # py-except KeyError
+    # py-stmt: raise ValueError(f'unknown block type: {kind}') from error
+    yield ProgramBlock(kind, "{item.key: item.default for item in spec.fields}")
+}
+
+craft set_block_field(block, key, value) {
+    # Set a field only to a value explicitly offered by its block specification.
+    make spec := _BLOCKS_BY_KIND["get"](block["kind"])
+    if (spec == nothing) {
+        # py-stmt: raise ValueError(f'unknown block type: {block.kind}')
+    }
+    make field_spec := next("(item for item in spec.fields if item.key == key)", nothing)
+    if (field_spec == nothing) {
+        # py-stmt: raise ValueError(f'unknown field {key!r} for block {block.kind!r}')
+    }
+    if (not (value in field_spec["choices"])) {
+        # py-stmt: raise ValueError(f'unsupported value for {key!r}: {value!r}')
+    }
+    # py-assign: block.values[key] = value
+    vary _tmp_assign := value
+}
+
+craft cycle_block_field(block, key, direction) {
+    # Cycle a choice field without requiring text entry or fine motor control.
+    make spec := _BLOCKS_BY_KIND["get"](block["kind"])
+    if (spec == nothing) {
+        # py-stmt: raise ValueError(f'unknown block type: {block.kind}')
+    }
+    make field_spec := next("(item for item in spec.fields if item.key == key)", nothing)
+    if (field_spec == nothing) {
+        # py-stmt: raise ValueError(f'unknown field {key!r} for block {block.kind!r}')
+    }
+    make current := block["values"]["get"](key, field_spec["default"])
+    # py-try
+    vary index := field_spec["choices"]["index"](current)
+    # py-except ValueError
+    change index := 0
+    # py-assign: block.values[key] = field_spec.choices[(index + (1 if direction >= 0 else -1)) % len(field_spec.choices)]
+    vary _tmp_assign := field_spec["choices"][((index + pick((direction >= 0), 1, (-1))) % len(field_spec["choices"]))]
+    yield block["values"][key]
+}
+
+craft _selected(block, key) {
+    make spec := _BLOCKS_BY_KIND["get"](block["kind"])
+    if (spec == nothing) {
+        # py-stmt: raise ValueError(f'unknown block type: {block.kind}')
+    }
+    make field_spec := next("(item for item in spec.fields if item.key == key)", nothing)
+    if (field_spec == nothing) {
+        # py-stmt: raise ValueError(f'missing field definition: {key}')
+    }
+    make value := block["values"]["get"](key, field_spec["default"])
+    if (not (value in field_spec["choices"])) {
+        # py-stmt: raise ValueError(f'invalid {key!r} value for block {block.kind!r}')
+    }
+    yield value
+}
+
+craft render_block(block, position) {
+    # Render a block as canonical Reaper source; no alternate grammar is created.
+    if (position < 0) {
+        # py-stmt: raise ValueError('block position must be non-negative')
+    }
+    make suffix := str((position + 1))
+    if (block["kind"] == "message") {
+        yield "emit " ++ text(json["dumps"](_selected(block, "text"), false))
+    }
+    if (block["kind"] == "number") {
+        yield "make score_" ++ text(suffix) ++ " := " ++ text(_selected(block, "value"))
+    }
+    if (block["kind"] == "counter") {
+        make limit := _selected(block, "limit")
+        yield "vary steps_" ++ text(suffix) ++ " := 0\nloop while steps_" ++ text(suffix) ++ " < " ++ text(limit) ++ " {\n    change steps_" ++ text(suffix) ++ " := steps_" ++ text(suffix) ++ " + 1\n    emit steps_" ++ text(suffix) ++ "\n}"
+    }
+    if (block["kind"] == "condition") {
+        make condition := _selected(block, "condition")
+        yield "when " ++ text(condition) ++ " {\n    emit \"Да, получилось!\"\n} otherwise {\n    emit \"Попробуй ещё раз.\"\n}"
+    }
+    if (block["kind"] == "collection") {
+        make items := _selected(block, "items")
+        yield "each item_" ++ text(suffix) ++ " in " ++ text(items) ++ " {\n    emit item_" ++ text(suffix) ++ "\n}"
+    }
+    if (block["kind"] == "function") {
+        make operation := _selected(block, "operation")
+        make factor := pick((operation == "double"), "2", "3")
+        make name := text(operation) ++ "_" ++ text(suffix)
+        yield "craft " ++ text(name) ++ "(value) {\n    yield value * " ++ text(factor) ++ "\n}\nemit " ++ text(name) ++ "(21)"
+    }
+    # py-stmt: raise ValueError(f'unknown block type: {block.kind}')
+}
+
+craft render_program(blocks) {
+    # Render an ordered block list as a complete, newline-separated .rpr program.
+    yield "\n\n"["join"]("(render_block(block, index) for index, block in enumerate(blocks))")
+}
+
+craft validate_generated_source(source) {
+    # Validate generated text with the real Reaper parser without executing it.
+    if (not source["strip"]()) {
+        yield [false, "Добавьте хотя бы один блок."]
+    }
+    # py-try
+    # py-import: from .parser import parse
+    make _ := parse(source, "<joystick>")
+    # py-except Exception
+    yield [false, str(error)]
+    yield [true, "Синтаксис Reaper корректен."]
+}
+
+# class GamepadInput
+make direction := nothing
+make select := false
+make cancel := false
+# class _XInputGamepad(ctypes.Structure)
+make _fields_ := [["wButtons", ctypes["c_uint16"]], ["bLeftTrigger", ctypes["c_uint8"]], ["bRightTrigger", ctypes["c_uint8"]], ["sThumbLX", ctypes["c_int16"]], ["sThumbLY", ctypes["c_int16"]], ["sThumbRX", ctypes["c_int16"]], ["sThumbRY", ctypes["c_int16"]]]
+# class _XInputState(ctypes.Structure)
+make _fields_ := [["dwPacketNumber", ctypes["c_uint32"]], ["Gamepad", _XInputGamepad]]
+# class _JoyInfoEx(ctypes.Structure)
+make _fields_ := [["dwSize", ctypes["c_uint32"]], ["dwFlags", ctypes["c_uint32"]], ["dwXpos", ctypes["c_uint32"]], ["dwYpos", ctypes["c_uint32"]], ["dwZpos", ctypes["c_uint32"]], ["dwRpos", ctypes["c_uint32"]], ["dwUpos", ctypes["c_uint32"]], ["dwVpos", ctypes["c_uint32"]], ["dwButtons", ctypes["c_uint32"]], ["dwButtonNumber", ctypes["c_uint32"]], ["dwPOV", ctypes["c_uint32"]], ["dwReserved1", ctypes["c_uint32"]], ["dwReserved2", ctypes["c_uint32"]]]
+# class GamepadReader
+# Read a standard gamepad when a built-in or optional host backend exists.
+#
+#     Windows uses XInput or the system WinMM joystick API. Other platforms may use pygame
+#     when it is already installed. A missing device is a normal, non-error state.
+#
+make _CENTER := 32767
+make _DEADZONE := 11500
+craft GamepadReader____init__(self) {
+    # py-assign: self.backend = 'нужен экранный ввод или клавиатура'
+    vary _tmp_assign := "нужен экранный ввод или клавиатура"
+    # py-ann: self._winmm: Any = None
+    # py-ann: self._xinput: Any = None
+    # py-ann: self._pygame: Any = None
+    # py-ann: self._joystick: Any = None
+    # py-ann: self._previous: set[str] = set()
+    make _ := self["_open_backend"]()
+}
+
+# @property
+craft GamepadReader__available(self) {
+    yield ((self["_xinput"] != nothing) or (self["_winmm"] != nothing) or (self["_joystick"] != nothing))
+}
+
+craft GamepadReader___open_backend(self) {
+    if (sys["platform"] == "win32") {
+        each library_name in ["xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"] {
+            # py-try
+            make xinput := ctypes["WinDLL"](library_name)
+            # py-assign: xinput.XInputGetState.argtypes = [ctypes.c_uint, ctypes.POINTER(_XInputState)]
+            vary _tmp_assign := [ctypes["c_uint"], ctypes["POINTER"](_XInputState)]
+            # py-assign: xinput.XInputGetState.restype = ctypes.c_uint
+            change _tmp_assign := ctypes["c_uint"]
+            vary probe := _XInputState()
+            if (xinput["XInputGetState"](0, ctypes["byref"](probe)) == 0) {
+                # py-assign: self._xinput = xinput
+                change _tmp_assign := xinput
+                # py-assign: self.backend = 'XInput Game Controller'
+                change _tmp_assign := "XInput Game Controller"
+                yield nothing
+            }
+            # py-except (AttributeError, OSError, TypeError, ValueError)
+            continue
+        }
+        # py-try
+        make winmm := ctypes["WinDLL"]("winmm", true)
+        # py-assign: winmm.joyGetPosEx.argtypes = [ctypes.c_uint, ctypes.POINTER(_JoyInfoEx)]
+        vary _tmp_assign := [ctypes["c_uint"], ctypes["POINTER"](_JoyInfoEx)]
+        # py-assign: winmm.joyGetPosEx.restype = ctypes.c_uint
+        change _tmp_assign := ctypes["c_uint"]
+        vary probe := _JoyInfoEx()
+        # py-assign: probe.dwSize = ctypes.sizeof(_JoyInfoEx)
+        change _tmp_assign := ctypes["sizeof"](_JoyInfoEx)
+        # py-assign: probe.dwFlags = 255
+        change _tmp_assign := 255
+        if (winmm["joyGetPosEx"](0, ctypes["byref"](probe)) == 0) {
+            # py-assign: self._winmm = winmm
+            change _tmp_assign := winmm
+            # py-assign: self.backend = 'Windows Game Controller'
+            change _tmp_assign := "Windows Game Controller"
+            yield nothing
+        }
+        # py-except (AttributeError, OSError, TypeError, ValueError)
+        # pass
+    }
+    # py-try
+    # py-import: import pygame
+    make _ := pygame["joystick"]["init"]()
+    if (pygame["joystick"]["get_count"]() > 0) {
+        make joystick := pygame["joystick"]["Joystick"](0)
+        make _ := joystick["init"]()
+        # py-assign: self._pygame = pygame
+        vary _tmp_assign := pygame
+        # py-assign: self._joystick = joystick
+        vary _tmp_assign := joystick
+        # py-assign: self.backend = joystick.get_name() or 'Game Controller'
+        vary _tmp_assign := (joystick["get_name"]() or "Game Controller")
+    }
+    # py-except (ImportError, OSError, RuntimeError, AttributeError)
+    # py-assign: self._pygame = None
+    vary _tmp_assign := nothing
+    # py-assign: self._joystick = None
+    vary _tmp_assign := nothing
+}
+
+# @staticmethod
+craft GamepadReader___direction_from_axes(x, y) {
+    make dx := (int(x) - GamepadReader["_CENTER"])
+    make dy := (int(y) - GamepadReader["_CENTER"])
+    if (max(abs(dx), abs(dy)) < GamepadReader["_DEADZONE"]) {
+        yield nothing
+    }
+    if (abs(dx) > abs(dy)) {
+        yield pick((dx > 0), "right", "left")
+    }
+    yield pick((dy > 0), "down", "up")
+}
+
+# @staticmethod
+craft GamepadReader___direction_from_hat(x, y) {
+    if x {
+        yield pick((x > 0), "right", "left")
+    }
+    if y {
+        yield pick((y > 0), "up", "down")
+    }
+    yield nothing
+}
+
+craft GamepadReader___read_xinput(self) {
+    make state := _XInputState()
+    if (self["_xinput"]["XInputGetState"](0, ctypes["byref"](state)) != 0) {
+        yield [nothing, false, false]
+    }
+    make pad := state["Gamepad"]
+    make buttons := int(pad["wButtons"])
+    vary direction := nothing
+    each _item in [[1, "up"], [2, "down"], [4, "left"], [8, "right"]] {
+        if bin_op("BitAnd", buttons, mask) {
+            change direction := name
+            break
+        }
+    }
+    if (direction == nothing) {
+        make x := (self["_CENTER"] + int(pad["sThumbLX"]))
+        make y := (self["_CENTER"] - int(pad["sThumbLY"]))
+        change direction := self["_direction_from_axes"](x, y)
+    }
+    yield [direction, bool(bin_op("BitAnd", buttons, 4096)), bool(bin_op("BitAnd", buttons, 8192))]
+}
+
+craft GamepadReader___read_windows(self) {
+    make info := _JoyInfoEx()
+    # py-assign: info.dwSize = ctypes.sizeof(_JoyInfoEx)
+    vary _tmp_assign := ctypes["sizeof"](_JoyInfoEx)
+    # py-assign: info.dwFlags = 255
+    change _tmp_assign := 255
+    make result := self["_winmm"]["joyGetPosEx"](0, ctypes["byref"](info))
+    if (result != 0) {
+        yield [nothing, false, false]
+    }
+    vary direction := nothing
+    if (not (int(info["dwPOV"]) in [65535, 4294967295])) {
+        make cardinal := (((int(info["dwPOV"]) + 4500) // 9000) % 4)
+        change direction := ["up", "right", "down", "left"][cardinal]
+    } else {
+        change direction := self["_direction_from_axes"](info["dwXpos"], info["dwYpos"])
+    }
+    make buttons := int(info["dwButtons"])
+    yield [direction, bool(bin_op("BitAnd", buttons, 1)), bool(bin_op("BitAnd", buttons, 2))]
+}
+
+craft GamepadReader___read_pygame(self) {
+    make _ := self["_pygame"]["event"]["pump"]()
+    make joystick := self["_joystick"]
+    vary direction := nothing
+    if joystick["get_numhats"]() {
+        change direction := self["_direction_from_hat"]()
+    }
+    if ((direction == nothing) and (joystick["get_numaxes"]() >= 2)) {
+        make x := int(((joystick["get_axis"](0) + 1.0) * 32767.5))
+        make y := int(((joystick["get_axis"](1) + 1.0) * 32767.5))
+        change direction := self["_direction_from_axes"](x, y)
+    }
+    make select := bool(((joystick["get_numbuttons"]() > 0) and joystick["get_button"](0)))
+    make cancel := bool(((joystick["get_numbuttons"]() > 1) and joystick["get_button"](1)))
+    yield [direction, select, cancel]
+}
+
+craft GamepadReader__close(self) {
+    # Release an optional joystick handle without shutting down the host app.
+    if (self["_joystick"] != nothing) {
+        # py-try
+        make _ := self["_joystick"]["quit"]()
+        # py-except (OSError, RuntimeError, AttributeError)
+        # pass
+    }
+    # py-assign: self._joystick = None
+    vary _tmp_assign := nothing
+    # py-assign: self._pygame = None
+    change _tmp_assign := nothing
+    # py-assign: self._winmm = None
+    change _tmp_assign := nothing
+    # py-assign: self._xinput = None
+    change _tmp_assign := nothing
+    make _ := self["_previous"]["clear"]()
+}
+
+craft GamepadReader__poll(self) {
+    # Return edge-triggered input so a held button never activates repeatedly.
+    # py-try
+    if (self["_xinput"] != nothing) {
+        # py-assign: direction, select, cancel = self._read_xinput()
+        vary _tmp_assign := self["_read_xinput"]()
+        make direction := _tmp_assign[0]
+        make select := _tmp_assign[1]
+        make cancel := _tmp_assign[2]
+    } else {
+        if (self["_winmm"] != nothing) {
+            # py-assign: direction, select, cancel = self._read_windows()
+            vary _tmp_assign := self["_read_windows"]()
+            make direction := _tmp_assign[0]
+            make select := _tmp_assign[1]
+            make cancel := _tmp_assign[2]
+        } else {
+            if (self["_joystick"] != nothing) {
+                # py-assign: direction, select, cancel = self._read_pygame()
+                vary _tmp_assign := self["_read_pygame"]()
+                make direction := _tmp_assign[0]
+                make select := _tmp_assign[1]
+                make cancel := _tmp_assign[2]
+            } else {
+                yield GamepadInput()
+            }
+        }
+    }
+    # py-except (OSError, RuntimeError, AttributeError, TypeError, ValueError)
+    yield GamepadInput()
+    make current := set()
+    if direction {
+        make _ := current["add"](direction)
+    }
+    if select {
+        make _ := current["add"]("select")
+    }
+    if cancel {
+        make _ := current["add"]("cancel")
+    }
+    make pressed := (current - self["_previous"])
+    # py-assign: self._previous = current
+    vary _tmp_assign := current
+    yield GamepadInput(next("(item for item in ('up', 'down', 'left', 'right') if item in pressed)", nothing), ("select" in pressed), ("cancel" in pressed))
+}

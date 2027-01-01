@@ -1,0 +1,48 @@
+# KUNGEN practice journal policy regression fixtures.
+import "practice_journal_policy.rpr" as policy
+
+assert(policy["kungen_practice_session_decision"](
+    25, "kihon", "stance and straight punches", "2026-12-18", "solo"
+)[0], "valid solo session")
+
+assert(policy["kungen_practice_session_decision"](
+    40, "kata", "coach reviewed timing", "2026-12-19", "supervised"
+)[0], "valid supervised session")
+
+assert(policy["kungen_practice_session_decision"](
+    360, "other", "", "2024-02-29", "solo"
+)[0], "maximum duration and leap day")
+
+assert(not policy["kungen_practice_session_decision"](
+    0, "kata", "", "2026-12-18", "solo"
+)[0], "zero-minute session rejected")
+assert(not policy["kungen_practice_session_decision"](
+    361, "kata", "", "2026-12-18", "solo"
+)[0], "duration above limit rejected")
+assert(not policy["kungen_practice_session_decision"](
+    1.5, "kata", "", "2026-12-18", "solo"
+)[0], "fractional duration rejected")
+assert(not policy["kungen_practice_session_decision"](
+    10, "invented", "", "2026-12-18", "solo"
+)[0], "unknown focus rejected")
+assert(not policy["kungen_practice_session_decision"](
+    10, "kata", "", "2026-12-18", "competition"
+)[0], "unknown practice mode rejected")
+assert(not policy["kungen_practice_session_decision"](
+    10, "kata", 42, "2026-12-18", "solo"
+)[0], "non-text notes rejected")
+
+assert(policy["kungen_practice_date_valid"]("2024-02-29"),
+    "Gregorian leap day accepted")
+assert(not policy["kungen_practice_date_valid"]("2023-02-29"),
+    "non-leap February 29 rejected")
+assert(not policy["kungen_practice_date_valid"]("2026-04-31"),
+    "day outside month rejected")
+assert(not policy["kungen_practice_date_valid"]("2026-13-01"),
+    "month outside calendar range rejected")
+assert(not policy["kungen_practice_date_valid"]("2026-2-01"),
+    "non-canonical month width rejected")
+assert(not policy["kungen_practice_date_valid"]("not-a-date"),
+    "malformed date rejected")
+
+emit "KUNGEN_PRACTICE_JOURNAL_POLICY_V1:PASS"

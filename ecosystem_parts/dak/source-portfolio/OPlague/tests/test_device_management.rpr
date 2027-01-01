@@ -1,0 +1,234 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_device_management.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import hashlib
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from datetime import datetime, timedelta, timezone
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from oplague.device_management import DeviceManagementError, DeviceManagementService, ManagementPlan, PLAN_SCHEMA
+# class DeviceManagementTests(unittest.TestCase)
+craft DeviceManagementTests__setUp(self) {
+    # py-assign: self.device = {'name': 'Example network adapter', 'status': 'OK', 'manufacturer': 'Example Vendor', 'class': 'Net', 'instance_id': 'PCI\\VEN_1234&DEV_5678\\DEVICE-A', 'pnp_id': 'PCI\\VEN_1234&DEV_5678\\DEVICE-A', 'problem_code': 0, 'present': True, 'hardware_ids': ['PCI\\VEN_1234&DEV_5678'], 'compatible_ids': ['PCI\\VEN_1234'], 'driver_version': '1.0.0', 'driver_provider': 'Example Vendor'}
+    vary _tmp_assign := {"name": "Example network adapter", "status": "OK", "manufacturer": "Example Vendor", "class": "Net", "instance_id": "PCI\\VEN_1234&DEV_5678\\DEVICE-A", "pnp_id": "PCI\\VEN_1234&DEV_5678\\DEVICE-A", "problem_code": 0, "present": true, "hardware_ids": ["PCI\\VEN_1234&DEV_5678"], "compatible_ids": ["PCI\\VEN_1234"], "driver_version": "1.0.0", "driver_provider": "Example Vendor"}
+    # py-assign: self.devices = [dict(self.device)]
+    change _tmp_assign := [dict(self["device"])]
+    # py-assign: self.driver_state = {'drivers': [{'published_name': 'oem1.inf', 'provider': 'Example Vendor', 'class': 'Net', 'version': '1.0.0', 'boot_critical': False}], 'bindings': [{'device_id': self.device['instance_id'], 'inf_name': 'oem1.inf', 'version': '1.0.0', 'provider': 'Example Vendor', 'is_signed': True}]}
+    change _tmp_assign := {"drivers": [{"published_name": "oem1.inf", "provider": "Example Vendor", "class": "Net", "version": "1.0.0", "boot_critical": false}], "bindings": [{"device_id": self["device"]["instance_id"], "inf_name": "oem1.inf", "version": "1.0.0", "provider": "Example Vendor", "is_signed": true}]}
+    # py-ann: self.commands: list[list[str]] = []
+    # py-assign: self.now = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+    change _tmp_assign := datetime(2026, 12, 13, 12, 0, timezone["utc"])
+    craft runner(command) {
+        make _ := self["commands"]["append"](list(command))
+        # class Result
+        make returncode := 0
+        make stdout := "Command completed successfully."
+        make stderr := ""
+        yield Result()
+    }
+
+    # py-assign: self.runner = runner
+    change _tmp_assign := runner
+    # py-assign: self.service = DeviceManagementService(device_provider=lambda: [dict(item) for item in self.devices], driver_provider=lambda: {'drivers': [dict(item) for item in self.driver_state['drivers']], 'bindings': [dict(item) for item in self.driver_state['bindings']]}, runner=self.runner, admin_check=lambda: True, platform_name='nt', guard=lambda *_args: None, pnputil_path='pnputil.exe', state_dir=Path(tempfile.gettempdir()) / f'oplague-test-{os.getpid()}', clock=lambda: self.now)
+    change _tmp_assign := DeviceManagementService("lambda: [dict(item) for item in self.devices]", "lambda: {'drivers': [dict(item) for item in self.driver_state['drivers']], 'bindings': [dict(item) for item in self.driver_state['bindings']]}", self["runner"], "lambda: True", "nt", "lambda *_args: None", "pnputil.exe", (Path(tempfile["gettempdir"]()) / "oplague-test-" ++ text(os["getpid"]())), "lambda: self.now")
+}
+
+craft DeviceManagementTests__tearDown(self) {
+    make _ := shutil["rmtree"](self["service"]["state_dir"], true)
+}
+
+craft DeviceManagementTests__test_device_plan_is_exact_and_expires(self) {
+    make plan := self["service"]["prepare_device_action"]("device.disable", self["device"]["instance_id"])
+    make _ := self["assertEqual"](plan["schema"], PLAN_SCHEMA)
+    make _ := self["assertEqual"](plan["target_instance_id"], self["device"]["instance_id"])
+    make _ := self["assertEqual"](plan["operation"], "device.disable")
+    make _ := self["assertTrue"](plan["confirmation"]["startswith"]("APPLY "))
+    make _ := self["assertGreater"](datetime["fromisoformat"](plan["expires_utc"]["replace"]("Z", "+00:00")), self["now"])
+}
+
+craft DeviceManagementTests__test_invalid_confirmation_never_runs_a_command(self) {
+    make plan := self["service"]["prepare_device_action"]("device.disable", self["device"]["instance_id"])
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'confirmation')
+    make _ := self["service"]["apply_plan"](plan, "APPLY WRONG")
+    make _ := self["assertEqual"](self["commands"], [])
+}
+
+craft DeviceManagementTests__test_non_admin_cannot_apply_a_plan(self) {
+    make service := DeviceManagementService("lambda: [dict(self.device)]", self["runner"], "lambda: False", "nt", "lambda *_args: None", "lambda: self.now")
+    make plan := service["prepare_device_action"]("device.enable", self["device"]["instance_id"])
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'elevated Windows session')
+    make _ := service["apply_plan"](plan, plan["confirmation"])
+    make _ := self["assertEqual"](self["commands"], [])
+}
+
+craft DeviceManagementTests__test_expired_plan_is_rejected(self) {
+    make plan := self["service"]["prepare_device_action"]("device.disable", self["device"]["instance_id"])
+    # py-aug: self.now += timedelta(seconds=PLAN_TTL_SECONDS_FOR_TEST + 1)
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'expired')
+    make _ := self["service"]["apply_plan"](plan, plan["confirmation"])
+    make _ := self["assertEqual"](self["commands"], [])
+}
+
+craft DeviceManagementTests__test_device_change_after_plan_invalidates_it(self) {
+    make plan := self["service"]["prepare_device_action"]("device.disable", self["device"]["instance_id"])
+    # py-assign: self.devices[0]['driver_version'] = '2.0.0'
+    vary _tmp_assign := "2.0.0"
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'changed after planning')
+    make _ := self["service"]["apply_plan"](plan, plan["confirmation"])
+    make _ := self["assertEqual"](self["commands"], [])
+}
+
+craft DeviceManagementTests__test_critical_device_classes_cannot_be_disabled_or_restarted(self) {
+    # py-assign: self.devices[0]['class'] = 'System'
+    vary _tmp_assign := "System"
+    each operation in ["device.disable", "device.restart"] {
+        # py-with: self.subTest(operation=operation)
+        # py-with: self.assertRaisesRegex(DeviceManagementError, 'critical system')
+        make _ := self["service"]["prepare_device_action"](operation, self["device"]["instance_id"])
+    }
+}
+
+craft DeviceManagementTests__test_device_disable_uses_one_exact_pnputil_target_and_verifies(self) {
+    craft runner(command) {
+        make _ := self["commands"]["append"](list(command))
+        # py-assign: self.devices[0]['problem_code'] = 22
+        vary _tmp_assign := 22
+        # py-assign: self.devices[0]['status'] = 'Error'
+        change _tmp_assign := "Error"
+        # class Result
+        make returncode := 0
+        make stdout := "Device disabled."
+        make stderr := ""
+        yield Result()
+    }
+
+    # py-assign: self.service.runner = runner
+    vary _tmp_assign := runner
+    make plan := self["service"]["prepare_device_action"]("device.disable", self["device"]["instance_id"])
+    make result := self["service"]["apply_plan"](plan, plan["confirmation"])
+    make _ := self["assertEqual"](self["commands"][0], ["pnputil.exe", "/disable-device", self["device"]["instance_id"]])
+    make _ := self["assertTrue"](result["verified"])
+    make _ := self["assertEqual"](result["status"], "completed")
+    make _ := self["assertNotIn"]("/force", self["commands"][0])
+}
+
+craft DeviceManagementTests__test_replayed_plan_is_rejected(self) {
+    make plan := self["service"]["prepare_device_action"]("device.restart", self["device"]["instance_id"])
+    make _ := self["service"]["_consumed_plans"]["add"](plan["transaction_id"])
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'already been consumed')
+    make _ := self["service"]["apply_plan"](plan, plan["confirmation"])
+    make _ := self["assertEqual"](self["commands"], [])
+}
+
+craft DeviceManagementTests__test_invalid_platform_cannot_prepare_or_apply_device_actions(self) {
+    make service := DeviceManagementService("posix")
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'Windows-only')
+    make _ := service["prepare_device_action"]("device.enable", self["device"]["instance_id"])
+}
+
+craft DeviceManagementTests__test_driver_removal_refuses_in_use_package(self) {
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'still bound')
+    make _ := self["service"]["prepare_driver_removal"]("oem1.inf")
+}
+
+craft DeviceManagementTests__test_driver_removal_refuses_boot_critical_package(self) {
+    # py-assign: self.driver_state['bindings'] = []
+    vary _tmp_assign := []
+    # py-assign: self.driver_state['drivers'][0]['boot_critical'] = True
+    change _tmp_assign := true
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'Boot-critical')
+    make _ := self["service"]["prepare_driver_removal"]("oem1.inf")
+}
+
+craft DeviceManagementTests__test_driver_install_requires_one_device_candidate(self) {
+    make package := {"path": "C:\\Drivers\\example\\example.inf", "root": "C:\\Drivers\\example", "sha256": ("a" * 64), "file_count": 2, "total_bytes": 4096, "catalog_path": "C:\\Drivers\\example\\example.cat", "catalog_sha256": ("b" * 64), "inf_sha256": ("c" * 64), "device_ids": ["PCI\\VEN_1234&DEV_5678"], "metadata": {"provider": "Example Vendor"}}
+    # py-assign: self.service._inspect_driver_package = lambda _path: package
+    vary _tmp_assign := "lambda _path: package"
+    make _ := self["devices"]["append"]({"instance_id": "PCI\\VEN_1234&DEV_5678\\DEVICE-B", "pnp_id": "PCI\\VEN_1234&DEV_5678\\DEVICE-B"})
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'exactly one')
+    make _ := self["service"]["prepare_driver_install"](package["path"])
+}
+
+craft DeviceManagementTests__test_driver_store_identity_requires_matching_inf_and_catalog_bytes(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make store := (root / "driver.inf")
+    make catalog := (root / "driver.cat")
+    make inf_bytes := "b'[Version]\\nCatalogFile=driver.cat\\n'"
+    make cat_bytes := "b'signed catalog fixture'"
+    make _ := store["write_bytes"](inf_bytes)
+    make _ := catalog["write_bytes"](cat_bytes)
+    make package := {"inf_sha256": hashlib["sha256"](inf_bytes)["hexdigest"](), "catalog_sha256": hashlib["sha256"](cat_bytes)["hexdigest"](), "metadata": {"catalogfile": "driver.cat"}}
+    make driver_state := {"drivers": [{"published_name": "oem7.inf", "original_file_name": str(store)}], "bindings": []}
+    make _ := self["assertTrue"](self["service"]["_driver_store_package_matches"](driver_state, "oem7.inf", package))
+    make _ := catalog["write_bytes"]("b'different catalog'")
+    make _ := self["assertFalse"](self["service"]["_driver_store_package_matches"](driver_state, "oem7.inf", package))
+}
+
+craft DeviceManagementTests__test_completed_transaction_is_recovered_from_jsonl_audit(self) {
+    make plan := self["service"]["prepare_device_action"]("device.restart", self["device"]["instance_id"])
+    make result := self["service"]["apply_plan"](plan, plan["confirmation"])
+    make restored := DeviceManagementService("lambda: [dict(item) for item in self.devices]", "lambda: self.driver_state", self["runner"], "lambda: True", "nt", "lambda *_args: None", "pnputil.exe", self["service"]["state_dir"], "lambda: self.now")
+    make recent := restored["recent_transactions"](10)
+    make recovered := next("(item for item in recent if item.get('transaction_id') == result['transaction_id'])")
+    make _ := self["assertEqual"](recovered["operation"], "device.restart")
+    make _ := self["assertEqual"](recovered["status"], "completed")
+}
+
+craft DeviceManagementTests__test_driver_plan_is_immutable_and_uses_typed_confirmation(self) {
+    make plan := self["service"]["prepare_device_action"]("device.enable", self["device"]["instance_id"])
+    make _ := self["assertIsInstance"](plan, ManagementPlan)
+    # py-with: self.assertRaisesRegex(DeviceManagementError, 'confirmation')
+    make _ := self["service"]["apply_plan"](plan, "APPLY 000000")
+    make _ := self["assertEqual"](self["commands"], [])
+}
+
+make PLAN_TTL_SECONDS_FOR_TEST := 601
+# class NativeMutationGuardTests(unittest.TestCase)
+craft NativeMutationGuardTests__test_c_guard_accepts_exact_requests_and_rejects_command_injection(self) {
+    if (os["name"] == "nt") {
+        make _ := self["skipTest"]("The Windows build workflow compiles the native guard with MSVC")
+    }
+    make compiler := (shutil["which"]("cc") or shutil["which"]("clang") or shutil["which"]("gcc"))
+    if (compiler == nothing) {
+        make _ := self["skipTest"]("A C11 compiler is not installed on this runner")
+    }
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make source := ((root / "native") / "oplague_driver_guard.c")
+    # py-with: tempfile.TemporaryDirectory()
+    make library_path := (Path(directory) / pick((os["name"] == "nt"), "guard.dll", "guard.so"))
+    make arguments := [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror"]
+    make _ := arguments["extend"](["-shared", "-fPIC", str(source), "-o", str(library_path)])
+    make completed := subprocess["run"](arguments, true, true, false)
+    make _ := self["assertEqual"](completed["returncode"], 0, (completed["stdout"] + completed["stderr"]))
+    make library := ctypes["CDLL"](str(library_path))
+    make validate := library["oplague_validate_mutation_request"]
+    # py-assign: validate.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
+    vary _tmp_assign := [ctypes["c_char_p"], ctypes["c_char_p"], ctypes["c_char_p"]]
+    # py-assign: validate.restype = ctypes.c_int
+    change _tmp_assign := ctypes["c_int"]
+    craft check(operation, target, package) {
+        yield validate(operation["encode"](), target["encode"](), package["encode"]())
+    }
+
+    make device := "PCI\\VEN_1234&DEV_5678\\DEVICE-A"
+    make _ := self["assertEqual"](check("device.disable", device), 0)
+    make _ := self["assertEqual"](check("device.restart", device), 0)
+    make _ := self["assertNotEqual"](check("device.disable", "*"), 0)
+    make _ := self["assertNotEqual"](check("device.disable", ((device + "&") + "&& whoami")), 0)
+    make _ := self["assertEqual"](check("driver.remove", "", "oem42.inf"), 0)
+    make _ := self["assertEqual"](check("driver.stage", "", "C:\\Drivers\\Example\\driver.inf"), 0)
+    make _ := self["assertNotEqual"](check("driver.remove", "", "oem42.inf /force"), 0)
+    make _ := self["assertNotEqual"](check("driver.stage", "", "C:\\Drivers\\..\\evil.inf"), 0)
+    make _ := self["assertNotEqual"](check("device.remove", device), 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

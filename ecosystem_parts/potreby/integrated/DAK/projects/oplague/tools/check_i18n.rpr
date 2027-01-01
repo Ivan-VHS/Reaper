@@ -1,0 +1,55 @@
+# Converted from JavaScript Module: integrated/DAK/projects/oplague/tools/check_i18n.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make root := resolve(fileURLToPath(new URL("..", import.meta.url)))
+make fail := (message) => { console.error("i18n: " + message); process.exitCode = 1; }
+make readJson := async (path) => JSON.parse(await readFile(resolve(root, path), "utf8"))
+make record := (value) => value !== nothing && typeof value === "object" && !Array.isArray(value)
+
+# mjs: try {
+  make manifest := await readJson("i18n/manifest.v1.json")
+  make set := await readJson("i18n/catalogs.v1.json")
+  # mjs: if (manifest.schema !== "duck.i18n-manifest/v1" || set.schema !== "duck.i18n-catalog-set/v1") fail("unsupported schema");
+  # mjs: if (manifest.sourceLocale !== set.sourceLocale) fail("source locale mismatch");
+  # mjs: if (manifest.languageTags?.acceptAnyWellFormedTag !== true) fail("open BCP-47 policy is required");
+  # mjs: if (!Array.isArray(manifest.fallback) || manifest.fallback.at(-1) !== manifest.sourceLocale) fail("fallback must end at source locale");
+  make source := set.locales?.[manifest.sourceLocale]
+  # mjs: if (!record(source?.messages) || Object.keys(source.messages).length === 0) fail("source messages are missing");
+  make sourceKeys := Object.keys(source?.messages ?? {}).sort()
+
+  make canonical := (tag) => Intl.getCanonicalLocales(tag)[0]
+  # mjs: for (const [tag, meta] of Object.entries(manifest.catalogs ?? {})) {
+    # mjs: try { if (canonical(tag) !== tag) fail("non-canonical locale tag: " + tag); }
+    # mjs: catch { fail("invalid BCP-47 locale tag: " + tag); continue; }
+    make bundle := set.locales?.[tag]
+    # mjs: if (!record(meta) || !record(bundle?.messages)) { fail("catalog metadata/messages missing: " + tag); continue; }
+    # mjs: if (!bundle.name || !["ltr","rtl"].includes(bundle.direction)) fail("invalid catalog metadata: " + tag);
+    # mjs: for (const [key, value] of Object.entries(bundle.messages)) {
+      # mjs: if (typeof value !== "string" || !value.trim() || value.includes("\uFFFD")) fail("invalid message: " + tag + ":" + key);
+    }
+    # mjs: if (meta.status === "complete") {
+      make keys := Object.keys(bundle.messages).sort()
+      # mjs: if (sourceKeys.join("\0") !== keys.join("\0")) fail("complete catalog key mismatch: " + tag);
+    }
+    # mjs: if (tag === manifest.sourceLocale && meta.status !== "source") fail("source catalog must be marked source");
+  }
+  # mjs: for (const tag of Object.keys(set.locales ?? {})) {
+    # mjs: try { canonical(tag); } catch { fail("invalid catalog tag: " + tag); }
+    # mjs: if (!Object.hasOwn(manifest.catalogs ?? {}, tag)) fail("unregistered catalog: " + tag);
+  }
+  # mjs: if (typeof Intl.Segmenter !== "function") fail("Intl.Segmenter is required for grapheme-aware editing");
+  # mjs: for (const tag of Object.keys(manifest.catalogs ?? {})) {
+    # mjs: try {
+      # mjs: new Intl.NumberFormat(tag).format(12345.67);
+      # mjs: new Intl.DateTimeFormat(tag).format(new Date("2026-01-02T03:04:05Z"));
+      # mjs: new Intl.PluralRules(tag).select(2);
+    # mjs: } catch (error) { fail("Intl failed for " + tag + ": " + error.message); }
+  }
+  # mjs: if (process.exitCode) process.exit(process.exitCode);
+  emit "i18n: " + manifest.project + " passed; " + Object.keys(manifest.catalogs).length + " catalogs, " + sourceKeys.length + " message ids."
+# mjs: } catch (error) { fail(error.stack ?? String(error)); }

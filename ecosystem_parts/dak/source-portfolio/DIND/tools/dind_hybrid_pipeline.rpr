@@ -1,0 +1,829 @@
+# Converted from Python: source-portfolio/DIND/tools/dind_hybrid_pipeline.py
+# Target language: Reaper (.rpr)
+
+# Execute the DIND Image-First Hybrid Anime pipeline on an approved local host.
+#
+# Reaper owns the creative request. This module is infrastructure only: it submits
+# explicitly configured ComfyUI API graphs, stages returned media, uses FFmpeg for
+# temporal finishing/compositing/audio/muxing, and writes provenance evidence.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class PipelineError(RuntimeError)
+# pass
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise PipelineError(f'Cannot read JSON file {path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise PipelineError(f'Expected a JSON object in {path}')
+    }
+    yield value
+}
+
+craft write_json(path, value) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"]((json["dumps"](value, false, 2) + "\n"), "utf-8")
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft safe_child(root, value) {
+    make candidate := (root / value)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise PipelineError(f'Path escapes the configured project root: {value}') from exc
+    if (must_exist and (not candidate["is_file"]())) {
+        # py-stmt: raise PipelineError(f'Required file does not exist: {candidate}')
+    }
+    yield candidate
+}
+
+craft require_text(value, field) {
+    if ((not isinstance(value, str)) or (not value["strip"]())) {
+        # py-stmt: raise PipelineError(f'Missing required text field: {field}')
+    }
+    yield value["strip"]()
+}
+
+craft validate_manifest(manifest) {
+    if (manifest["get"]("schema") != "dind.hybrid_anime_request.v1") {
+        # py-stmt: raise PipelineError('Unsupported manifest schema; expected dind.hybrid_anime_request.v1')
+    }
+    make project := manifest["get"]("project")
+    make characters := manifest["get"]("characters")
+    make shots := manifest["get"]("shots")
+    if ((not isinstance(project, dict)) or (not isinstance(characters, list)) or (not characters)) {
+        # py-stmt: raise PipelineError('Manifest must contain project and at least one character')
+    }
+    if ((not isinstance(shots, list)) or (not shots)) {
+        # py-stmt: raise PipelineError('Manifest must contain at least one shot')
+    }
+    make _ := require_text(project["get"]("project_id"), "project.project_id")
+    make _ := require_text(project["get"]("title"), "project.title")
+    make fps := int(project["get"]("fps", 0))
+    make width := int(project["get"]("width", 0))
+    make height := int(project["get"]("height", 0))
+    if ((fps < 1) or (width < 64) or (height < 64)) {
+        # py-stmt: raise PipelineError('Project fps/width/height are outside supported bounds')
+    }
+    make character_ids := set()
+    each character in characters {
+        if (not isinstance(character, dict)) {
+            # py-stmt: raise PipelineError('Each character entry must be an object')
+        }
+        make cid := require_text(character["get"]("id"), "characters[].id")
+        if (cid in character_ids) {
+            # py-stmt: raise PipelineError(f'Duplicate character id: {cid}')
+        }
+        make _ := character_ids["add"](cid)
+        make _ := require_text(character["get"]("identity_prompt"), "characters[" ++ text(cid) ++ "].identity_prompt")
+        each invariant in character["get"]("invariants", []) {
+            make _ := require_text(invariant, "characters[" ++ text(cid) ++ "].invariants[]")
+        }
+    }
+    make seen_shots := set()
+    each shot in shots {
+        if (not isinstance(shot, dict)) {
+            # py-stmt: raise PipelineError('Each shot entry must be an object')
+        }
+        make sid := require_text(shot["get"]("id"), "shots[].id")
+        if (sid in seen_shots) {
+            # py-stmt: raise PipelineError(f'Duplicate shot id: {sid}')
+        }
+        make _ := seen_shots["add"](sid)
+        if (not (shot["get"]("render_mode") in ["cinema_video", "handdrawn_keyframes"])) {
+            # py-stmt: raise PipelineError(f'{sid}: render_mode must be cinema_video or handdrawn_keyframes')
+        }
+        make frames := int(shot["get"]("duration_frames", 0))
+        if (frames < 2) {
+            # py-stmt: raise PipelineError(f'{sid}: duration_frames must be at least 2')
+        }
+        make refs := shot["get"]("character_ids")
+        if ((not isinstance(refs, list)) or (not refs)) {
+            # py-stmt: raise PipelineError(f'{sid}: character_ids must reference at least one character')
+        }
+        make unknown := (set(refs) - character_ids)
+        if unknown {
+            # py-stmt: raise PipelineError(f'{sid}: unknown character ids: {sorted(unknown)}')
+        }
+        make keyframes := shot["get"]("keyframes")
+        if ((not isinstance(keyframes, list)) or (len(keyframes) < 2)) {
+            # py-stmt: raise PipelineError(f'{sid}: at least first and last keyframes are required')
+        }
+        if ((keyframes[0]["get"]("id") != "first") or (keyframes[(-1)]["get"]("id") != "last")) {
+            # py-stmt: raise PipelineError(f'{sid}: keyframes must include both first and last IDs in order (id=first at start, id=last at end)')
+        }
+        each keyframe in keyframes {
+            make _ := require_text(keyframe["get"]("id"), text(sid) ++ ".keyframes[].id")
+            make _ := require_text(keyframe["get"]("prompt"), text(sid) ++ ".keyframes[" ++ text(keyframe["get"]("id")) ++ "].prompt")
+        }
+    }
+    make audio := manifest["get"]("audio", {})
+    if (not isinstance(audio, dict)) {
+        # py-stmt: raise PipelineError('audio must be an object')
+    }
+}
+
+craft _host_url(config) {
+    make settings := config["get"]("comfyui", {})
+    make base := require_text(settings["get"]("base_url"), "comfyui.base_url")["rstrip"]("/")
+    make parsed := urllib["parse"]["urlparse"](base)
+    if ((not (parsed["scheme"] in ["http", "https"])) or (not parsed["hostname"])) {
+        # py-stmt: raise PipelineError('comfyui.base_url must be an HTTP(S) URL')
+    }
+    make local_hosts := ["localhost", "127.0.0.1", "::1"]
+    if ((not (parsed["hostname"] in local_hosts)) and (not settings["get"]("allow_remote_http", false))) {
+        # py-stmt: raise PipelineError('Remote ComfyUI is disabled; set allow_remote_http explicitly on a trusted network')
+    }
+    yield base
+}
+
+# class ComfyClient
+craft ComfyClient____init__(self, config, project_root, timeout) {
+    # py-assign: self.base_url = _host_url(config)
+    vary _tmp_assign := _host_url(config)
+    # py-assign: self.project_root = project_root
+    change _tmp_assign := project_root
+    # py-assign: self.timeout = timeout
+    change _tmp_assign := timeout
+    # py-assign: self.poll_interval = float(config.get('comfyui', {}).get('poll_interval_seconds', 2))
+    change _tmp_assign := float(config["get"]("comfyui", {})["get"]("poll_interval_seconds", 2))
+    # py-assign: self.job_timeout = int(config.get('comfyui', {}).get('job_timeout_seconds', 10800))
+    change _tmp_assign := int(config["get"]("comfyui", {})["get"]("job_timeout_seconds", 10800))
+    # py-assign: self.client_id = str(uuid.uuid4())
+    change _tmp_assign := str(uuid["uuid4"]())
+}
+
+craft ComfyClient___request(self, path) {
+    make request := urllib["request"]["Request"]((self["base_url"] + path), data, (headers or {}))
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=self.timeout)
+    yield response["read"]()
+    # py-except (urllib.error.URLError, TimeoutError)
+    # py-stmt: raise PipelineError(f'ComfyUI request failed at {path}: {exc}') from exc
+}
+
+craft ComfyClient__health_check(self) {
+    make _ := self["_request"]("/system_stats")
+}
+
+craft ComfyClient__upload_image(self, path) {
+    make boundary := ("----DINDHybrid" + uuid["uuid4"]()["hex"])
+    make filename := path["name"]["replace"]("\"", "")
+    make mime := pick((path["suffix"]["lower"]() == ".png"), "image/png", "image/jpeg")
+    make payload := path["read_bytes"]()
+    make body := (("--" ++ text(boundary) ++ "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"" ++ text(filename) ++ "\"\r\nContent-Type: " ++ text(mime) ++ "\r\n\r\n"["encode"]("utf-8") + payload) + "\r\n--" ++ text(boundary) ++ "--\r\n"["encode"]("utf-8"))
+    make response := self["_request"]("/upload/image", body, {"Content-Type": "multipart/form-data; boundary=" ++ text(boundary)})
+    # py-try
+    make result := json["loads"](response["decode"]("utf-8"))
+    make name := result["get"]("name")
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise PipelineError('ComfyUI returned an invalid image-upload response') from exc
+    if ((not isinstance(name, str)) or (not name)) {
+        # py-stmt: raise PipelineError('ComfyUI upload response did not include the staged image name')
+    }
+    yield name
+}
+
+craft ComfyClient___workflow(self, operation) {
+    make workflow_path := safe_child(self["project_root"], require_text(operation["get"]("file"), "workflow.file"), true)
+    make graph := read_json(workflow_path)
+    if (not graph) {
+        # py-stmt: raise PipelineError(f'Workflow graph is empty: {workflow_path}')
+    }
+    yield graph
+}
+
+craft ComfyClient___bind(self, graph, operation, context) {
+    change graph := copy["deepcopy"](graph)
+    make bindings := operation["get"]("bindings", {})
+    if (not isinstance(bindings, dict)) {
+        # py-stmt: raise PipelineError('Workflow bindings must be an object')
+    }
+    each _item in bindings["items"]() {
+        if (not isinstance(binding, dict)) {
+            # py-stmt: raise PipelineError(f'Workflow binding {name} must be an object')
+        }
+        make node_id := str(binding["get"]("node", ""))
+        make input_name := require_text(binding["get"]("input"), "bindings." ++ text(name) ++ ".input")
+        make source := require_text(binding["get"]("source"), "bindings." ++ text(name) ++ ".source")
+        if (not (source in context)) {
+            if binding["get"]("required", true) {
+                # py-stmt: raise PipelineError(f'Workflow binding {name} references missing context value: {source}')
+            }
+            continue
+        }
+        vary value := context[source]
+        if (value == nothing) {
+            if binding["get"]("required", true) {
+                # py-stmt: raise PipelineError(f'Workflow binding {name} requires a non-null value')
+            }
+            continue
+        }
+        if (source in ["reference_image", "first_frame", "last_frame"]) {
+            make local_path := Path(str(value))
+            change value := self["upload_image"](local_path)
+        }
+        make cast := binding["get"]("cast")
+        if (cast == "int") {
+            change value := int(value)
+        } else {
+            if (cast == "float") {
+                change value := float(value)
+            } else {
+                if (cast == "str") {
+                    change value := str(value)
+                }
+            }
+        }
+        if ((not (node_id in graph)) or (not isinstance(graph[node_id], dict))) {
+            if (not binding["get"]("required", true)) {
+                continue
+            }
+            # py-stmt: raise PipelineError(f"Workflow {operation.get('file')} has no node {node_id} for binding {name}")
+        }
+        make inputs := graph[node_id]["get"]("inputs")
+        if ((not isinstance(inputs, dict)) or (not (input_name in inputs))) {
+            if (not binding["get"]("required", true)) {
+                continue
+            }
+            # py-stmt: raise PipelineError(f'Workflow node {node_id} has no input {input_name} for binding {name}')
+        }
+        # py-assign: inputs[input_name] = value
+        vary _tmp_assign := value
+    }
+    yield graph
+}
+
+craft ComfyClient___poll(self, prompt_id) {
+    make deadline := (time["monotonic"]() + self["job_timeout"])
+    while (time["monotonic"]() < deadline) {
+        make raw := self["_request"](("/history/" + urllib["parse"]["quote"](prompt_id, "")))
+        # py-try
+        make history := json["loads"](raw["decode"]("utf-8"))
+        # py-except (UnicodeDecodeError, json.JSONDecodeError)
+        # py-stmt: raise PipelineError('ComfyUI returned invalid history JSON') from exc
+        make item := history["get"](prompt_id)
+        if (item and isinstance(item, dict) and item["get"]("outputs")) {
+            make status := item["get"]("status", {})
+            if (isinstance(status, dict) and (status["get"]("status_str") == "error")) {
+                # py-stmt: raise PipelineError(f'ComfyUI job {prompt_id} failed: {status}')
+            }
+            yield item
+        }
+        make _ := time["sleep"](self["poll_interval"])
+    }
+    # py-stmt: raise PipelineError(f'ComfyUI job {prompt_id} exceeded {self.job_timeout}s timeout')
+}
+
+craft ComfyClient__run_operation(self, operation_name, context, output_dir) {
+    make operations := getattr(self, "operations", {})
+    make operation := operations["get"](operation_name)
+    if (not isinstance(operation, dict)) {
+        # py-stmt: raise PipelineError(f'Missing configured ComfyUI operation: {operation_name}')
+    }
+    make graph := self["_bind"](self["_workflow"](operation), operation, context)
+    make payload := json["dumps"]({"prompt": graph, "client_id": self["client_id"]})["encode"]("utf-8")
+    make raw := self["_request"]("/prompt", payload, {"Content-Type": "application/json"})
+    # py-try
+    make submitted := json["loads"](raw["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise PipelineError('ComfyUI returned an invalid submit response') from exc
+    make prompt_id := submitted["get"]("prompt_id")
+    if ((not isinstance(prompt_id, str)) or (not prompt_id)) {
+        # py-stmt: raise PipelineError(f'ComfyUI did not accept operation {operation_name}: {submitted}')
+    }
+    make item := self["_poll"](prompt_id)
+    make outputs := item["get"]("outputs", {})
+    make node_ids := "[str(value) for value in operation.get('output_nodes', [])]"
+    vary selected := "[(node_id, outputs[node_id]) for node_id in node_ids if node_id in outputs]"
+    if (not selected) {
+        change selected := list(outputs["items"]())
+    }
+    make _ := output_dir["mkdir"](true, true)
+    make saved := []
+    vary index := 0
+    each _item in selected {
+        if (not isinstance(node_output, dict)) {
+            continue
+        }
+        each output_type in ["images", "gifs", "videos"] {
+            each entry in node_output["get"](output_type, []) {
+                if (not isinstance(entry, dict)) {
+                    continue
+                }
+                make filename := Path(str(entry["get"]("filename", "")))["name"]
+                if (not filename) {
+                    continue
+                }
+                make query := urllib["parse"]["urlencode"]({"filename": filename, "subfolder": str(entry["get"]("subfolder", "")), "type": str(entry["get"]("type", "output"))})
+                make data := self["_request"](("/view?" + query))
+                make suffix := (Path(filename)["suffix"] or pick((output_type == "images"), ".png", ".mp4"))
+                make target := (output_dir / text(index) ++ "_" ++ text(node_id) ++ text(suffix))
+                make _ := target["write_bytes"](data)
+                make _ := saved["append"](target)
+                change index := (index + 1)
+            }
+        }
+    }
+    if (not saved) {
+        # py-stmt: raise PipelineError(f'ComfyUI operation {operation_name} returned no downloadable outputs')
+    }
+    yield saved
+}
+
+craft ComfyClient__set_operations(self, operations) {
+    # py-assign: self.operations = operations
+    vary _tmp_assign := operations
+}
+
+craft run_command(command) {
+    make result := subprocess["run"](command, true, true, false)
+    if (result["returncode"] != 0) {
+        make tail := (result["stderr"] or result["stdout"])[slice_range((-5000), nothing)]
+        # py-stmt: raise PipelineError(f'{label} failed with exit code {result.returncode}:\n{tail}')
+    }
+}
+
+craft probe_media(ffprobe, path) {
+    make command := [ffprobe, "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", str(path)]
+    make result := subprocess["run"](command, true, true, false)
+    if (result["returncode"] != 0) {
+        # py-stmt: raise PipelineError(f'ffprobe failed for {path}: {result.stderr[-2000:]}')
+    }
+    # py-try
+    yield json["loads"](result["stdout"])
+    # py-except json.JSONDecodeError
+    # py-stmt: raise PipelineError(f'ffprobe returned malformed JSON for {path}') from exc
+}
+
+craft require_binary(name) {
+    make binary := shutil["which"](name)
+    if (not binary) {
+        # py-stmt: raise PipelineError(f'Required executable not found in PATH: {name}')
+    }
+    yield binary
+}
+
+craft image_outputs(paths) {
+    yield sorted("(path for path in paths if path.suffix.lower() in {'.png', '.jpg', '.jpeg', '.webp'})")
+}
+
+craft video_outputs(paths) {
+    yield sorted("(path for path in paths if path.suffix.lower() in {'.mp4', '.mkv', '.mov', '.webm', '.gif'})")
+}
+
+craft make_mp4_from_frames(ffmpeg, frames, destination, fps) {
+    change frames := sorted(frames)
+    if (len(frames) < 2) {
+        # py-stmt: raise PipelineError('A frame-animation workflow must return at least two ordered images')
+    }
+    make frame_dir := (destination["parent"] / (destination["stem"] + "_frames"))
+    make _ := frame_dir["mkdir"](true, true)
+    each _item in enumerate(frames) {
+        make target := (frame_dir / "frame_" ++ text(index) ++ text(frame["suffix"]["lower"]()))
+        if (frame["resolve"]() != target["resolve"]()) {
+            make _ := shutil["copy2"](frame, target)
+        }
+    }
+    make suffix := frames[0]["suffix"]["lower"]()
+    make pattern := str((frame_dir / "frame_%06d" ++ text(suffix)))
+    make command := [ffmpeg, "-hide_banner", "-y", "-framerate", str(fps), "-i", pattern, "-vf", "fps=" ++ text(fps), "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(destination)]
+    make _ := run_command(command, "Frame sequence assembly")
+    yield destination
+}
+
+craft prepare_character_anchors(manifest, client, project_root, run_root, project_look, size, fps) {
+    make anchors := {}
+    each character in manifest["characters"] {
+        make cid := character["id"]
+        make target_dir := ((run_root / "identity") / cid)
+        make prompt := ((("Create one clean production character model sheet, not a collage of unrelated people. Show consistent front, side and back turnaround views plus a neutral face close-up. Preserve identical anatomy, face, hair, outfit, silhouette and palette in all views. " + character["identity_prompt"]) + " VISUAL BIBLE: ") + project_look)
+        make context := {"prompt": prompt, "negative_prompt": character["get"]("negative_prompt", manifest["get"]("negative_prompt", "")), "seed": int(character["get"]("seed", manifest["project"]["get"]("seed", 1))), "width": size[0], "height": size[1], "fps": fps, "frame_count": 1, "reference_image": nothing, "first_frame": nothing, "last_frame": nothing}
+        make outputs := client["run_operation"]("character_sheet", context, (target_dir / "provider"))
+        make images := image_outputs(outputs)
+        if (not images) {
+            # py-stmt: raise PipelineError(f'Character sheet workflow for {cid} did not return an image')
+        }
+        make _ := target_dir["mkdir"](true, true)
+        make anchor := (target_dir / "character_model_sheet" ++ text(images[0]["suffix"]["lower"]()))
+        make _ := shutil["copy2"](images[0], anchor)
+        # py-assign: anchors[cid] = anchor
+        vary _tmp_assign := anchor
+    }
+    yield anchors
+}
+
+craft prepare_shot_keyframes(shot, character_anchors, client, manifest, run_root, size, fps) {
+    make shot_dir := ((run_root / "shots") / shot["id"])
+    make anchor := character_anchors[shot["character_ids"][0]]
+    make anchors_text := " "["join"]("(next((character['identity_prompt'] for character in manifest['characters'] if character['id'] == cid)) for cid in shot['character_ids'])")
+    make positive_base := ((("PROJECT LOOK: " + manifest["project"]["get"]("visual_bible", "")) + ". CHARACTER LOCK: ") + anchors_text)
+    make negative := shot["get"]("negative_prompt", manifest["get"]("negative_prompt", ""))
+    make result := {}
+    each _item in enumerate(shot["keyframes"]) {
+        make prompt := (((((((((((((positive_base + ". SCENE: ") + shot["get"]("scene_prompt", "")) + ". SHOT: ") + shot["get"]("prompt", "")) + ". KEYFRAME PHASE: ") + keyframe["id"]) + " / ") + keyframe["prompt"]) + ". CAMERA: ") + shot["get"]("camera_prompt", "")) + ". LIGHT: ") + shot["get"]("lighting_prompt", "")) + ". Preserve exact character identity, costume and screen direction.")
+        make context := {"prompt": prompt, "negative_prompt": negative, "seed": (int(shot["get"]("seed", manifest["project"]["get"]("seed", 1))) + index), "width": size[0], "height": size[1], "fps": fps, "frame_count": 1, "reference_image": str(anchor), "first_frame": nothing, "last_frame": nothing}
+        make outputs := client["run_operation"]("keyframe", context, (((shot_dir / "keyframes") / keyframe["id"]) / "provider"))
+        make images := image_outputs(outputs)
+        if (not images) {
+            # py-stmt: raise PipelineError(f"{shot['id']}/{keyframe['id']} returned no keyframe image")
+        }
+        make target := ((shot_dir / "keyframes") / text(keyframe["id"]) ++ text(images[0]["suffix"]["lower"]()))
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := shutil["copy2"](images[0], target)
+        # py-assign: result[keyframe['id']] = target
+        vary _tmp_assign := target
+    }
+    yield result
+}
+
+craft generate_shot_media(shot, keyframes, character_anchors, client, manifest, run_root, size, fps, ffmpeg) {
+    make shot_dir := ((run_root / "shots") / shot["id"])
+    make anchor := character_anchors[shot["character_ids"][0]]
+    make operation := pick((shot["render_mode"] == "handdrawn_keyframes"), "animation", "video_i2v")
+    make context := {"prompt": ((((manifest["project"]["get"]("visual_bible", "") + ". ") + shot["get"]("prompt", "")) + ". Maintain the attached character identity and exact first/last poses. ") + shot["get"]("motion_prompt", "")), "negative_prompt": shot["get"]("negative_prompt", manifest["get"]("negative_prompt", "")), "seed": int(shot["get"]("seed", manifest["project"]["get"]("seed", 1))), "width": size[0], "height": size[1], "fps": pick((shot["render_mode"] == "handdrawn_keyframes"), 12, fps), "frame_count": pick((shot["render_mode"] == "handdrawn_keyframes"), max(2, round((int(shot["duration_frames"]) * (12 / fps)))), int(shot["duration_frames"])), "reference_image": str(anchor), "first_frame": str(keyframes["first"]), "last_frame": str(keyframes["last"])}
+    make intermediate := "[entry['id'] for entry in shot['keyframes'] if entry['id'] not in {'first', 'last'}]"
+    each _item in enumerate(intermediate, 1) {
+        # py-assign: context[f'phase_frame_{index}'] = str(keyframes[keyframe_id])
+        vary _tmp_assign := str(keyframes[keyframe_id])
+    }
+    make outputs := client["run_operation"](operation, context, ((shot_dir / "motion") / "provider"))
+    make videos := video_outputs(outputs)
+    make destination := (shot_dir / "raw_motion.mp4")
+    if videos {
+        make source := videos[0]
+        if (source["suffix"]["lower"]() == ".mp4") {
+            make _ := shutil["copy2"](source, destination)
+        } else {
+            make _ := run_command([ffmpeg, "-hide_banner", "-y", "-i", str(source), "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(destination)], "Convert " ++ text(shot["id"]) ++ " provider clip")
+        }
+        yield destination
+    }
+    make frames := image_outputs(outputs)
+    if frames {
+        yield make_mp4_from_frames(ffmpeg, frames, destination, pick((shot["render_mode"] == "handdrawn_keyframes"), 12, fps))
+    }
+    # py-stmt: raise PipelineError(f"{shot['id']} motion workflow returned neither a video nor a frame sequence")
+}
+
+craft _video_filter(config, lut_path, fps, width, height) {
+    make filters := ["scale=" ++ text(width) ++ ":" ++ text(height) ++ ":force_original_aspect_ratio=decrease", "pad=" ++ text(width) ++ ":" ++ text(height) ++ ":(ow-iw)/2:(oh-ih)/2", "setsar=1"]
+    make finishing := config["get"]("finishing", {})
+    if finishing["get"]("deflicker", true) {
+        make _ := filters["append"]("deflicker=mode=pm:size=" ++ text(int(finishing["get"]("deflicker_size", 5))))
+    }
+    if finishing["get"]("minterpolate", false) {
+        make _ := filters["append"]("minterpolate=fps=" ++ text(fps) ++ ":mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1")
+    } else {
+        make _ := filters["append"]("fps=" ++ text(fps))
+    }
+    if lut_path {
+        make _ := filters["append"]("lut3d=file='" ++ text(str(lut_path)["replace"](chr(39), (chr(92) + chr(39)))) ++ "'")
+    }
+    if finishing["get"]("eq") {
+        make eq := finishing["eq"]
+        make _ := filters["append"]("eq=contrast={}:saturation={}:brightness={}"["format"](float(eq["get"]("contrast", 1.0)), float(eq["get"]("saturation", 1.0)), float(eq["get"]("brightness", 0.0))))
+    }
+    if finishing["get"]("vignette", false) {
+        make _ := filters["append"]("vignette=PI/5")
+    }
+    if finishing["get"]("grain", false) {
+        make _ := filters["append"]("noise=alls=2:allf=t")
+    }
+    yield ","["join"](filters)
+}
+
+craft composite_and_normalize_shot(ffmpeg, source, destination, shot, config, project_root, fps, width, height, lut_path) {
+    make overlays := shot["get"]("overlays", [])
+    make target_frames := int(shot["duration_frames"])
+    make conform := ",trim=end_frame=" ++ text(target_frames) ++ ",setpts=PTS-STARTPTS"
+    make command := [ffmpeg, "-hide_banner", "-y", "-i", str(source)]
+    make graph := []
+    make base := "[0:v]"
+    if overlays {
+        vary current := "base0"
+        make _ := graph["append"](((base + _video_filter(config, lut_path, fps, width, height)) + "[" ++ text(current) ++ "]"))
+        each _item in enumerate(overlays, 1) {
+            make image_path := safe_child(project_root, require_text(overlay["get"]("path"), "overlay.path"), true)
+            # py-assign: x, y = (int(overlay.get('x', 0)), int(overlay.get('y', 0)))
+            vary _tmp_assign := [int(overlay["get"]("x", 0)), int(overlay["get"]("y", 0))]
+            make x := _tmp_assign[0]
+            make y := _tmp_assign[1]
+            make _ := command["extend"](["-loop", "1", "-framerate", str(fps), "-i", str(image_path)])
+            make next_label := "base" ++ text(index)
+            make _ := graph["append"]("[" ++ text(index) ++ ":v]format=rgba[ov" ++ text(index) ++ "]")
+            make _ := graph["append"]("[" ++ text(current) ++ "][ov" ++ text(index) ++ "]overlay=" ++ text(x) ++ ":" ++ text(y) ++ ":format=auto:shortest=1[" ++ text(next_label) ++ "]")
+            vary current := next_label
+        }
+        make _ := graph["append"]("[" ++ text(current) ++ "]" ++ text(conform) ++ "[conformed]")
+        make _ := command["extend"](["-filter_complex", ";"["join"](graph), "-map", "[conformed]"])
+    } else {
+        make _ := command["extend"](["-vf", (_video_filter(config, lut_path, fps, width, height) + conform), "-map", "0:v:0"])
+    }
+    make _ := command["extend"](["-an", "-c:v", "libx264", "-preset", str(config["get"]("ffmpeg", {})["get"]("preset", "medium")), "-crf", str(int(config["get"]("ffmpeg", {})["get"]("crf", 18))), "-pix_fmt", "yuv420p", "-r", str(fps), "-frames:v", str(target_frames), "-movflags", "+faststart", str(destination)])
+    make _ := destination["parent"]["mkdir"](true, true)
+    make _ := run_command(command, "Temporal finishing/composite for " ++ text(shot["id"]))
+    yield destination
+}
+
+craft mix_audio(ffmpeg, sources, destination) {
+    if (not sources) {
+        # py-stmt: raise PipelineError('No audio source supplied; DIND will not invent a silent soundtrack')
+    }
+    make command := [ffmpeg, "-hide_banner", "-y"]
+    each _item in sources {
+        make _ := command["extend"](["-i", str(path)])
+    }
+    if (len(sources) == 1) {
+        vary graph := "[0:a]volume={:.4f},aresample=48000,aformat=channel_layouts=stereo[a]"["format"](sources[0][1])
+    } else {
+        make entries := []
+        make labels := []
+        each _item in enumerate(sources) {
+            make label := "a" ++ text(index)
+            make delay := max(0, int(delay_ms))
+            make _ := entries["append"]("[" ++ text(index) ++ ":a]volume=" ++ text(float(gain)) ++ ",adelay=" ++ text(delay) ++ "|" ++ text(delay) ++ ",aresample=48000,aformat=channel_layouts=stereo[" ++ text(label) ++ "]")
+            make _ := labels["append"]("[" ++ text(label) ++ "]")
+        }
+        vary graph := (((";"["join"](entries) + ";") + ""["join"](labels)) + "amix=inputs=" ++ text(len(sources)) ++ ":duration=longest:dropout_transition=2:normalize=0,alimiter=limit=0.95,aresample=48000[a]")
+    }
+    make _ := command["extend"](["-filter_complex", graph, "-map", "[a]", "-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2", str(destination)])
+    make _ := destination["parent"]["mkdir"](true, true)
+    make _ := run_command(command, "VentuSample audio mix")
+    yield destination
+}
+
+craft mux_master(ffmpeg, ffprobe, clips, audio_mix, output, mp3, fps, width, height, expected_frames) {
+    if (not clips) {
+        # py-stmt: raise PipelineError('No finished shot clips to assemble')
+    }
+    make command := [ffmpeg, "-hide_banner", "-y"]
+    each clip in clips {
+        make _ := command["extend"](["-i", str(clip)])
+    }
+    make audio_index := len(clips)
+    make _ := command["extend"](["-i", str(audio_mix)])
+    make video_inputs := ""["join"]("(f'[{i}:v]' for i in range(len(clips)))")
+    make graph := text(video_inputs) ++ "concat=n=" ++ text(len(clips)) ++ ":v=1:a=0[v]"
+    make _ := command["extend"](["-filter_complex", graph, "-map", "[v]", "-map", text(audio_index) ++ ":a:0", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(fps), "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-movflags", "+faststart", "-shortest", str(output)])
+    make _ := output["parent"]["mkdir"](true, true)
+    make _ := run_command(command, "Final MP4 assembly")
+    make _ := run_command([ffmpeg, "-hide_banner", "-y", "-i", str(audio_mix), "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "320k", "-ar", "48000", "-ac", "2", str(mp3)], "MP3 sidecar export")
+    make _ := run_command([ffmpeg, "-v", "error", "-i", str(output), "-f", "null", "-"], "MP4 decode QC")
+    make _ := run_command([ffmpeg, "-v", "error", "-i", str(mp3), "-f", "null", "-"], "MP3 decode QC")
+    make report := probe_media(ffprobe, output)
+    make streams := report["get"]("streams", [])
+    make video := next("(s for s in streams if s.get('codec_type') == 'video')", nothing)
+    make audio := next("(s for s in streams if s.get('codec_type') == 'audio')", nothing)
+    if ((not video) or (not audio)) {
+        # py-stmt: raise PipelineError('Final MP4 must contain both video and audio streams')
+    }
+    if ((video["get"]("codec_name") != "h264") or (audio["get"]("codec_name") != "aac")) {
+        # py-stmt: raise PipelineError('Final MP4 must contain H.264 video and AAC audio')
+    }
+    if ((int(video["get"]("width", 0)) != width) or (int(video["get"]("height", 0)) != height)) {
+        # py-stmt: raise PipelineError('Final MP4 dimensions do not match the project contract')
+    }
+    if (str(video["get"]("r_frame_rate", "")) != text(fps) ++ "/1") {
+        # py-stmt: raise PipelineError(f"Final MP4 frame rate mismatch: {video.get('r_frame_rate')}")
+    }
+    if (int(audio["get"]("sample_rate", 0)) != 48000) {
+        # py-stmt: raise PipelineError('Final audio sample rate must be 48 kHz')
+    }
+    if (int(audio["get"]("channels", 0)) != 2) {
+        # py-stmt: raise PipelineError('Final audio must be stereo')
+    }
+    vary decoded_frames := video["get"]("nb_read_frames", 0)
+    # py-try
+    change decoded_frames := int(decoded_frames)
+    # py-except (TypeError, ValueError)
+    change decoded_frames := 0
+    if (decoded_frames < (expected_frames - max(2, int((fps * 0.15))))) {
+        # py-stmt: raise PipelineError('Final MP4 has fewer decoded frames than the edit plan')
+    }
+    make mp3_report := probe_media(ffprobe, mp3)
+    make mp3_audio := next("(s for s in mp3_report.get('streams', []) if s.get('codec_type') == 'audio')", nothing)
+    if ((not mp3_audio) or (mp3_audio["get"]("codec_name") != "mp3")) {
+        # py-stmt: raise PipelineError('MP3 sidecar does not contain an MP3 audio stream')
+    }
+    if ((int(mp3_audio["get"]("sample_rate", 0)) != 48000) or (int(mp3_audio["get"]("channels", 0)) != 2)) {
+        # py-stmt: raise PipelineError('MP3 sidecar must be 48 kHz stereo')
+    }
+    yield {"mp4": report, "mp3": mp3_report, "expected_frames": expected_frames}
+}
+
+craft build_audio_sources(manifest, config, project_root) {
+    make audio := manifest["get"]("audio", {})
+    vary tracks := audio["get"]("tracks")
+    if (tracks == nothing) {
+        make default := config["get"]("audio", {})["get"]("ventusample_premix")
+        if (not default) {
+            # py-stmt: raise PipelineError('Configure audio.ventusample_premix or provide audio.tracks')
+        }
+        change tracks := [{"path": default, "gain": 1.0, "delay_ms": 0, "owner": "VentuSample"}]
+    }
+    make sources := []
+    each track in tracks {
+        if (not isinstance(track, dict)) {
+            # py-stmt: raise PipelineError('Each audio track must be an object')
+        }
+        make path := safe_child(project_root, require_text(track["get"]("path"), "audio.tracks[].path"), true)
+        make _ := sources["append"]([path, float(track["get"]("gain", 1.0)), int(track["get"]("delay_ms", 0))])
+    }
+    yield sources
+}
+
+craft verify_config(config, project_root) {
+    if (config["get"]("schema") != "dind.hybrid_host_config.v1") {
+        # py-stmt: raise PipelineError('Unsupported host config schema')
+    }
+    make ffmpeg := require_binary(config["get"]("ffmpeg", {})["get"]("binary", "ffmpeg"))
+    make ffprobe := require_binary(config["get"]("ffmpeg", {})["get"]("ffprobe", "ffprobe"))
+    make operations := config["get"]("operations")
+    make required_ops := ["character_sheet", "keyframe", "animation", "video_i2v"]
+    if ((not isinstance(operations, dict)) or (not required_ops["issubset"](operations))) {
+        # py-stmt: raise PipelineError('Config must define character_sheet, keyframe, animation and video_i2v operations')
+    }
+    make client := ComfyClient(config, project_root, int(config["get"]("comfyui", {})["get"]("request_timeout_seconds", 60)))
+    make _ := client["set_operations"](operations)
+    each _item in operations["items"]() {
+        make graph_path := safe_child(project_root, require_text(operation["get"]("file"), "operations." ++ text(name) ++ ".file"), true)
+        make graph := read_json(graph_path)
+        each node_id in operation["get"]("output_nodes", []) {
+            if (not (str(node_id) in graph)) {
+                # py-stmt: raise PipelineError(f'{name} output node {node_id} is absent from {graph_path}')
+            }
+        }
+        each binding in operation["get"]("bindings", {})["values"]() {
+            make node_id := str(binding["get"]("node", ""))
+            make input_name := binding["get"]("input")
+            make valid := ((node_id in graph) and (input_name in graph[node_id]["get"]("inputs", {})))
+            if ((not valid) and binding["get"]("required", true)) {
+                # py-stmt: raise PipelineError(f'{name} has an invalid binding to node={node_id}, input={input_name}')
+            }
+        }
+    }
+    make lut := config["get"]("finishing", {})["get"]("lut_file")
+    make lut_path := pick(lut, safe_child(project_root, lut, true), nothing)
+    yield [client, ffmpeg, ffprobe, lut_path]
+}
+
+craft execute(manifest, config, project_root, run_root) {
+    make _ := validate_manifest(manifest)
+    # py-assign: client, ffmpeg, ffprobe, lut_path = verify_config(config, project_root)
+    vary _tmp_assign := verify_config(config, project_root)
+    make client := _tmp_assign[0]
+    make ffmpeg := _tmp_assign[1]
+    make ffprobe := _tmp_assign[2]
+    make lut_path := _tmp_assign[3]
+    make project := manifest["project"]
+    make output := config["get"]("output", {})
+    # py-assign: width, height, fps = (int(output.get('width', project['width'])), int(output.get('height', project['height'])), int(output.get('fps', project['fps'])))
+    change _tmp_assign := [int(output["get"]("width", project["width"])), int(output["get"]("height", project["height"])), int(output["get"]("fps", project["fps"]))]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make fps := _tmp_assign[2]
+    if ([width, height, fps] != [int(project["width"]), int(project["height"]), int(project["fps"])]) {
+        # py-stmt: raise PipelineError('Host output dimensions/fps must match the Reaper-authored project')
+    }
+    make _ := client["health_check"]()
+    make _ := run_root["mkdir"](true, true)
+    make anchors := prepare_character_anchors(manifest, client, project_root, run_root, project["get"]("visual_bible", ""), [width, height], fps)
+    make finished_clips := []
+    vary expected_frames := 0
+    each shot in manifest["shots"] {
+        make keyframes := prepare_shot_keyframes(shot, anchors, client, manifest, run_root, [width, height], fps)
+        make raw := generate_shot_media(shot, keyframes, anchors, client, manifest, run_root, [width, height], fps, ffmpeg)
+        make finished := (((run_root / "shots") / shot["id"]) / "finished.mp4")
+        make _ := composite_and_normalize_shot(ffmpeg, raw, finished, shot, config, project_root, fps, width, height, lut_path)
+        make _ := finished_clips["append"](finished)
+        change expected_frames := (expected_frames + int(shot["duration_frames"]))
+    }
+    make audio_sources := build_audio_sources(manifest, config, project_root)
+    make audio_mix := ((run_root / "audio") / "master_mix.wav")
+    make _ := mix_audio(ffmpeg, audio_sources, audio_mix)
+    make deliveries := (run_root / "deliveries")
+    make mp4 := (deliveries / "hybrid_anime.mp4")
+    make mp3 := (deliveries / "hybrid_anime.mp3")
+    make qc := mux_master(ffmpeg, ffprobe, finished_clips, audio_mix, mp4, mp3, fps, width, height, expected_frames)
+    make artifacts := {}
+    each _item in anchors["items"]() {
+        # py-assign: artifacts[f'identity/{cid}/model_sheet'] = {'path': str(path.relative_to(run_root)), 'sha256': sha256_file(path)}
+        change _tmp_assign := {"path": str(path["relative_to"](run_root)), "sha256": sha256_file(path)}
+    }
+    each shot in manifest["shots"] {
+        each keyframe in shot["keyframes"] {
+            vary path := ((((run_root / "shots") / shot["id"]) / "keyframes") / text(keyframe["id"]) ++ ".png")
+            if (not path["exists"]()) {
+                make matches := list(path["parent"]["glob"]((keyframe["id"] + ".*")))
+                if matches {
+                    change path := matches[0]
+                }
+            }
+            if path["exists"]() {
+                # py-assign: artifacts[f"shots/{shot['id']}/keyframes/{keyframe['id']}"] = {'path': str(path.relative_to(run_root)), 'sha256': sha256_file(path)}
+                change _tmp_assign := {"path": str(path["relative_to"](run_root)), "sha256": sha256_file(path)}
+            }
+        }
+    }
+    each _item in zip(manifest["shots"], finished_clips) {
+        # py-assign: artifacts[f"shots/{shot['id']}/finished.mp4"] = {'path': str(clip.relative_to(run_root)), 'sha256': sha256_file(clip), 'bytes': clip.stat().st_size}
+        change _tmp_assign := {"path": str(clip["relative_to"](run_root)), "sha256": sha256_file(clip), "bytes": clip["stat"]()["st_size"]}
+    }
+    each path in [mp4, mp3, audio_mix] {
+        # py-assign: artifacts[path.name] = {'path': str(path.relative_to(run_root)), 'sha256': sha256_file(path), 'bytes': path.stat().st_size}
+        change _tmp_assign := {"path": str(path["relative_to"](run_root)), "sha256": sha256_file(path), "bytes": path["stat"]()["st_size"]}
+    }
+    make workflow_provenance := {}
+    each _item in client["operations"]["items"]() {
+        make workflow_path := safe_child(project_root, operation["file"], true)
+        # py-assign: workflow_provenance[name] = {'path': operation['file'], 'sha256': sha256_file(workflow_path), 'output_nodes': operation.get('output_nodes', [])}
+        change _tmp_assign := {"path": operation["file"], "sha256": sha256_file(workflow_path), "output_nodes": operation["get"]("output_nodes", [])}
+    }
+    make provenance := {"schema": "dind.hybrid_run_manifest.v1", "project_id": project["project_id"], "project_title": project["title"], "status": "TECHNICAL_QC_PASSED_PERCEPTUAL_REVIEW_REQUIRED", "pipeline": "image_first_hybrid_anime_v1", "model_revision": config["get"]("model_revision", "operator-configured"), "workflow_graphs": workflow_provenance, "fps": fps, "width": width, "height": height, "character_ids": "[c['id'] for c in manifest['characters']]", "shots": "[{'id': s['id'], 'render_mode': s['render_mode'], 'seed': s.get('seed')} for s in manifest['shots']]", "qc": qc, "artifacts": artifacts, "limitations": ["Identity and anatomy continuity still require perceptual review or a configured vision-QC model.", "Deflicker and configured LUT/FFmpeg filters are technical finishing, not a claim of full ACES/OCIO mastering.", "Provider output quality depends on the pinned ComfyUI API workflow and local model weights."]}
+    make _ := write_json((deliveries / "run_manifest.json"), provenance)
+    make _ := write_json((deliveries / "qc_report.json"), {"schema": "dind.hybrid_qc.v1", "status": "TECHNICAL_PASS", "details": qc})
+    yield provenance
+}
+
+craft dry_run(manifest, config, project_root) {
+    make _ := validate_manifest(manifest)
+    # py-assign: client, ffmpeg, ffprobe, lut_path = verify_config(config, project_root)
+    vary _tmp_assign := verify_config(config, project_root)
+    make client := _tmp_assign[0]
+    make ffmpeg := _tmp_assign[1]
+    make ffprobe := _tmp_assign[2]
+    make lut_path := _tmp_assign[3]
+    make sources := build_audio_sources(manifest, config, project_root)
+    make project := manifest["project"]
+    yield {"schema": "dind.hybrid_dry_run.v1", "status": "READY_FOR_EXPLICIT_APPROVAL", "pipeline": ["identity_model_sheets", "first_last_keyframes", "hybrid_motion", "temporal_finishing", "compositing", "audio_mix", "mp4_mp3_master", "technical_qc"], "project_id": project["project_id"], "shots": "[{'id': s['id'], 'mode': s['render_mode'], 'keyframes': len(s['keyframes']), 'duration_frames': s['duration_frames']} for s in manifest['shots']]", "audio_sources": "[str(path) for path, _, _ in sources]", "workflow_operations": sorted(client["operations"]), "ffmpeg": ffmpeg, "ffprobe": ffprobe, "lut": pick(lut_path, str(lut_path), nothing), "inference_submitted": false}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--manifest", true, "JSON emitted by the Reaper .rpr request")
+    make _ := parser["add_argument"]("--config", true, "Local-only hybrid host configuration")
+    make _ := parser["add_argument"]("--dry-run", "store_true", "Validate paths/contracts/workflow bindings without inference")
+    make _ := parser["add_argument"]("--approve", "store_true", "Explicitly authorize local GPU inference and media writes")
+    make _ := parser["add_argument"]("--run-id", nothing, "Optional stable run folder name")
+    make args := parser["parse_args"]()
+    if (args["dry_run"] == args["approve"]) {
+        make _ := parser["error"]("Choose exactly one of --dry-run or --approve")
+    }
+    make manifest_path := Path(args["manifest"])["resolve"]()
+    make config_path := Path(args["config"])["resolve"]()
+    make manifest := read_json(manifest_path)
+    make config := read_json(config_path)
+    make project_root := Path(config["get"]("project_root", ""))["expanduser"]()["resolve"]()
+    if (not project_root["is_dir"]()) {
+        # py-stmt: raise PipelineError(f'Configured project_root does not exist: {project_root}')
+    }
+    if args["dry_run"] {
+        emit json["dumps"](dry_run(manifest, config, project_root), false, 2)
+        yield 0
+    }
+    make run_id := (args["run_id"] or ((time["strftime"]("%Y%m%d-%H%M%S") + "-") + uuid["uuid4"]()["hex"][slice_range(0, 8)]))
+    if (not re["fullmatch"]("[A-Za-z0-9._-]{1,80}", run_id)) {
+        # py-stmt: raise PipelineError('run-id may contain only letters, numbers, dot, underscore and hyphen')
+    }
+    make run_root := safe_child(project_root, (Path("runs") / run_id))
+    if run_root["exists"]() {
+        # py-stmt: raise PipelineError(f'Run folder already exists; refusing to overwrite: {run_root}')
+    }
+    make result := execute(manifest, config, project_root, run_root)
+    emit json["dumps"](result, false, 2)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except PipelineError
+    emit "DIND HYBRID PIPELINE ERROR: " ++ text(exc)
+    # py-stmt: raise SystemExit(2)
+}

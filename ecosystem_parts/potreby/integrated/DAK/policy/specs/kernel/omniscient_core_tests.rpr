@@ -1,0 +1,35 @@
+import "omniscient_core.rpr" as core
+
+make stable := ["cpu0", "processor", 900, 100, 10, 1]
+make degraded := ["cpu0", "processor", 500, 900, 20, 2]
+make critical := ["ram0", "memory", 90, 970, 30, 1]
+make malformed := ["cpu1", "processor", 1001, 0, 10, 1]
+
+assert(core["node_valid"](stable), "bounded telemetry node is valid")
+assert(not core["node_valid"](malformed), "out-of-range health is rejected")
+assert(core["graph_valid"]([stable, critical], 8), "unique bounded graph is valid")
+assert(not core["graph_valid"]([stable, stable], 8), "duplicate node identity is rejected")
+assert(not core["graph_valid"]([stable, critical], 1), "graph capacity is enforced")
+assert(core["node_position"]([stable, critical], "ram0") == 1, "node lookup is deterministic")
+assert(core["node_position"]([stable], "missing") == -1, "missing node has no index")
+
+make inserted := core["graph_upsert"]([], stable, 4)
+assert(inserted == ["inserted", [stable]], "new node is inserted")
+make updated := core["graph_upsert"](inserted[1], degraded, 4)
+assert(updated == ["updated", [degraded]], "newer revision replaces the prior node")
+assert(core["graph_upsert"](updated[1], stable, 4)[0] == "stale", "older tick cannot overwrite a newer observation")
+assert(core["graph_upsert"]([stable], critical, 1)[0] == "backpressure", "full graph applies backpressure")
+
+assert(core["node_signal"](stable) == "nominal", "healthy sample is nominal")
+assert(core["node_signal"](degraded) == "warning-advisory", "high entropy raises a warning")
+assert(core["node_signal"](critical) == "critical-advisory", "critical sample raises an advisory")
+assert(core["trend_signal"](stable, degraded) == "degrading", "paired samples identify a degrading trend")
+assert(core["trend_signal"](degraded, stable) == "invalid-or-stale-history", "non-monotonic history is rejected")
+make risk_summary := core["graph_summary"]([stable, degraded, critical], 4)
+emit risk_summary
+assert(risk_summary[0] == "ok", "graph summary validates the graph")
+assert(risk_summary[1] == 1, "graph summary counts critical nodes")
+assert(risk_summary[2] == 1, "graph summary counts warning nodes")
+assert(risk_summary[3] == 1, "graph summary counts nominal nodes")
+
+emit "DAK_TIER13_OMNISCIENT_CORE:PASS"

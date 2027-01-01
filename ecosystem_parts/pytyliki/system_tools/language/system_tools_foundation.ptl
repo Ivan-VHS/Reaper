@@ -1,0 +1,52 @@
+# Pytyliki Core v1 — Duck system-tool foundation contracts.
+# Checked by the function-first frontend; no execution or code generation.
+module duck.system.tools.foundation;
+target x86_64;
+
+fn checked_catalog_offset(base: u64, index: u64) -> result_u64 effects(pure) {
+    return checked.add_u64(base, index);
+}
+
+fn checked_catalog_size(count: u64, descriptor_size: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(count, descriptor_size);
+}
+
+fn copy_selected_buffer(target: mut_bytes, source: bytes, count: usize) -> result_void effects(memory_read, memory_write) {
+    return memory.copy(target, source, count);
+}
+
+fn clear_selected_buffer(target: mut_bytes, value: u8, count: usize) -> result_void effects(memory_write) {
+    return memory.fill(target, value, count);
+}
+
+fn validate_text_input(source: bytes) -> bool effects(memory_read) {
+    return string.validate_utf8(source);
+}
+
+fn text_input_size(source: str) -> usize effects(pure) {
+    return string.byte_length(source);
+}
+
+fn compare_catalog_generation(generation: atomic_u32, expected: u32, desired: u32) -> bool effects(concurrency) {
+    return atomic.compare_exchange_u32(generation, expected, desired, acq_rel, acquire);
+}
+
+fn publish_catalog_generation(generation: atomic_u32, value: u32) -> unit effects(concurrency) {
+    atomic.store_u32(generation, value, release);
+    concurrency.fence(seq_cst);
+    return;
+}
+
+fn read_selected_evidence(reader: io_reader, target: mut_bytes) -> result_usize effects(io_read, memory_write) {
+    return io.read(reader, target);
+}
+
+fn write_diagnostic_evidence(writer: io_writer, source: bytes) -> result_usize effects(io_write, memory_read) {
+    return io.write(writer, source);
+}
+
+fn record_tool_measurement(sink: telemetry_sink, value: u64) -> unit effects(telemetry) {
+    telemetry.counter(sink, "duck.system_tools.samples", value);
+    telemetry.event(sink, "duck.system_tools.measurement", value);
+    return;
+}

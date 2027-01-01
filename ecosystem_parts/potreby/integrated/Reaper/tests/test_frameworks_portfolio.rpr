@@ -1,0 +1,80 @@
+# Converted from Python: integrated/Reaper/tests/test_frameworks_portfolio.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PORTFOLIO_PATH := ((ROOT / "frameworks") / "portfolio.v1.json")
+make PORTFOLIO_SCHEMA_PATH := ((ROOT / "schemas") / "framework-portfolio.v1.schema.json")
+make EXPECTED_NEW_MODULES := ["Vorke", "Jellymeat", "LejjyFish", "Lejjy", "Oplos", "Holmosaptimu", "Sentan", "Cellene", "Kolir", "SOMO"]
+# class FrameworkPortfolioTests(unittest.TestCase)
+# @classmethod
+craft FrameworkPortfolioTests__setUpClass(cls) {
+    # py-assign: cls.portfolio = json.loads(PORTFOLIO_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](PORTFOLIO_PATH["read_text"]("utf-8"))
+}
+
+craft FrameworkPortfolioTests__test_portfolio_matches_its_versioned_json_schema(self) {
+    make schema := json["loads"](PORTFOLIO_SCHEMA_PATH["read_text"]("utf-8"))
+    make _ := self["assertEqual"](schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+    make _ := self["assertEqual"](schema["properties"]["schema"]["const"], "reaper.framework-portfolio.v1")
+    make _ := self["assertIn"]("integration_surfaces", schema["required"])
+    make _ := self["assertTrue"](((ROOT / "examples") / "frameworks_portfolio_smoke.rpr")["is_file"]())
+}
+
+craft FrameworkPortfolioTests__test_portfolio_counts_all_sixty_owned_modules(self) {
+    make modules := "[item for group in self.portfolio['groups'] for item in group['items']]"
+    make _ := self["assertEqual"](len(modules), 60)
+    make _ := self["assertEqual"](len("{item['id'] for item in modules}"), len(modules))
+    make _ := self["assertEqual"](self["portfolio"]["scale_policy"]["counted_modules"], 60)
+    make _ := self["assertEqual"](self["portfolio"]["scale_policy"]["total_qualified_production_reaper_loc_target"], 3000000)
+}
+
+craft FrameworkPortfolioTests__test_ten_requested_modules_have_reaper_sources(self) {
+    make standalone := next("(group for group in self.portfolio['groups'] if group['id'] == 'standalone')")
+    make new_modules := "[item for item in standalone['items'] if item['name'] in EXPECTED_NEW_MODULES]"
+    make _ := self["assertEqual"]("{item['name'] for item in new_modules}", EXPECTED_NEW_MODULES)
+    each item in new_modules {
+        # py-with: self.subTest(module=item['name'])
+        make _ := self["assertTrue"](item["source"])
+        make _ := self["assertTrue"]((ROOT / item["source"])["is_file"]())
+        make _ := self["assertEqual"](item["implementation_language"], "Reaper")
+    }
+}
+
+craft FrameworkPortfolioTests__test_existing_framework_surfaces_remain_discoverable(self) {
+    make surfaces := "{item['id']: item for item in self.portfolio['integration_surfaces']}"
+    make _ := self["assertEqual"](len(surfaces), len(self["portfolio"]["integration_surfaces"]))
+    make _ := self["assertEqual"](len(surfaces["rforge"]["members"]), 20)
+    make _ := self["assertTrue"](all("(member['counted_in_core_60'] is False and member['status'] == 'source_present_runtime_validation_pending' for member in surfaces['rforge']['members'])"))
+    each required in ["framework-federation-registry", "framework-federation-handlers", "native-framework-core", "rforge", "rivet", "plague", "kora", "internal-products", "native-capability-suite", "system-runtime-abi", "dabi64", "jora", "self-hosting", "most-qcs"] {
+        # py-with: self.subTest(surface=required)
+        make _ := self["assertIn"](required, surfaces)
+    }
+}
+
+craft FrameworkPortfolioTests__test_all_portfolio_source_paths_exist_when_declared(self) {
+    each group in self["portfolio"]["groups"] {
+        each item in group["items"] {
+            make source := item["get"]("source")
+            if source {
+                # py-with: self.subTest(module=item['id'])
+                make _ := self["assertTrue"]((ROOT / source)["is_file"]())
+            }
+        }
+    }
+}
+
+craft FrameworkPortfolioTests__test_ten_framework_smoke_program_runs(self) {
+    make source_path := ((ROOT / "examples") / "frameworks_portfolio_smoke.rpr")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source_path["read_text"]("utf-8"), str(source_path))
+    make _ := self["assertEqual"](output, ["ten framework smoke checks passed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

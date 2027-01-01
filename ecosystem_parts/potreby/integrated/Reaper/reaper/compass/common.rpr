@@ -1,0 +1,60 @@
+# Converted from Python: integrated/Reaper/reaper/compass/common.py
+# Target language: Reaper (.rpr)
+
+# Shared compass geometry, validation and immutable reading records.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import math
+# py-import: from typing import Any
+# class CompassError(ValueError)
+# Invalid compass input or an operation outside its declared bounds.
+craft finite_number(value, name, minimum, maximum) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise CompassError(f'{name} must be a finite number')
+    }
+    make result := float(value)
+    if ((not math["isfinite"](result)) or (result < minimum) or (result > maximum)) {
+        # py-stmt: raise CompassError(f'{name} must be between {minimum} and {maximum}')
+    }
+    yield result
+}
+
+craft normalize_degrees(degrees) {
+    make value := finite_number(degrees, "degrees")
+    make result := (value % 360.0)
+    yield pick(math["isclose"](result, 360.0, 1e-12), 0.0, result)
+}
+
+craft angular_difference(source_degrees, target_degrees) {
+    # Return the signed shortest turn from source to target in [-180, 180).
+    make source := normalize_degrees(source_degrees)
+    make target := normalize_degrees(target_degrees)
+    yield ((((target - source) + 180.0) % 360.0) - 180.0)
+}
+
+craft bearing_from_components(east, north) {
+    # Calculate clockwise-from-north bearing from east/north vector components.
+    make east_value := finite_number(east, "east component")
+    make north_value := finite_number(north, "north component")
+    if (math["hypot"](east_value, north_value) <= 1e-12) {
+        # py-stmt: raise CompassError('bearing is undefined for a zero horizontal vector')
+    }
+    yield normalize_degrees(math["degrees"](math["atan2"](east_value, north_value)))
+}
+
+craft circular_blend(previous, current, alpha) {
+    make factor := finite_number(alpha, "alpha", 0.0, 1.0)
+    yield normalize_degrees((normalize_degrees(previous) + (angular_difference(previous, current) * factor)))
+}
+
+# class HeadingReading
+# py-ann: magnetic_bearing: float
+# py-ann: corrected_bearing: float
+# py-ann: true_bearing: float
+# py-ann: cardinal: str
+# py-ann: pitch_degrees: float
+# py-ann: roll_degrees: float
+make stable := true
+craft HeadingReading__as_dict(self) {
+    yield {"magnetic_bearing": self["magnetic_bearing"], "corrected_bearing": self["corrected_bearing"], "true_bearing": self["true_bearing"], "cardinal": self["cardinal"], "pitch_degrees": self["pitch_degrees"], "roll_degrees": self["roll_degrees"], "stable": self["stable"]}
+}

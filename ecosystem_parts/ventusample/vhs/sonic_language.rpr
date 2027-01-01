@@ -1,0 +1,105 @@
+# VentuSample Sonic Language v1 exact descriptor parser.
+# The 20 labels and roles mirror vocabulary/sonic_language.v1.json.
+# This parser is exact-match metadata validation only: no fuzzy language model
+# and no implicit conversion from labels to renderer/DSP parameters.
+
+make sonic_language_records := [
+    ["sl-001", "Tongue Tongue Linguistic System", "identity"],
+    ["sl-002", "Speech Lingo Communication Medium", "medium"],
+    ["sl-003", "Lingo Vernacular Speech Form", "identity"],
+    ["sl-004", "Linguistics Idiom Human Speech", "idiom"],
+    ["sl-005", "Dialect Parlance Verbal Communication", "identity"],
+    ["sl-006", "Vernacular Patois Written Communication", "identity"],
+    ["sl-007", "Idiom Dialect Spoken Tongue", "idiom"],
+    ["sl-008", "Expression Jargon Natural Tongue", "expression"],
+    ["sl-009", "Communication Argot Formal Language", "register"],
+    ["sl-010", "Discourse Locution Native Tongue", "structure"],
+    ["sl-011", "Lexicon Discourse Mother Tongue", "lexicon"],
+    ["sl-012", "Vocabulary Speech Foreign Tongue", "lexicon"],
+    ["sl-013", "Terminology Linguistic Medium Artificial Language", "lexicon"],
+    ["sl-014", "Patois Communication Code Constructed Language", "idiom"],
+    ["sl-015", "Diction Linguistic System Symbolic System", "articulation"],
+    ["sl-016", "Manner of Speech Speech Medium Expression System", "articulation"],
+    ["sl-017", "Linguistic System Means of Expression Communication Protocol", "structure"],
+    ["sl-018", "Communication Code Mode of Communication Linguistic Structure", "structure"],
+    ["sl-019", "Speech System Natural Tongue Verbal Code", "structure"],
+    ["sl-020", "Means of Communication Linguistic Framework Means of Expression", "medium"]
+]
+
+export craft sonic_language_catalog() {
+    yield sonic_language_records
+}
+
+export craft sonic_language_lookup(identifier) {
+    each entry in sonic_language_records {
+        when entry[0] == identifier {
+            yield ["OK", entry]
+        }
+    }
+    yield ["ERR", "VENTU-SONIC-0001", "unknown Sonic Language v1 identifier", identifier]
+}
+
+export craft sonic_language_parse_record(source) {
+    when size(source) > 512 {
+        yield ["ERR", "VENTU-SONIC-0002", "descriptor record exceeds 512 characters"]
+    }
+    make fields := split(source, "|")
+    when size(fields) != 3 {
+        yield ["ERR", "VENTU-SONIC-0003", "descriptor syntax is identifier|exact label|role"]
+    }
+    make found := sonic_language_lookup(fields[0])
+    when found[0] != "OK" {
+        yield found
+    }
+    when fields[1] != found[1][1] {
+        yield ["ERR", "VENTU-SONIC-0004", "label must match the canonical vocabulary exactly", fields[0]]
+    }
+    when fields[2] != found[1][2] {
+        yield ["ERR", "VENTU-SONIC-0005", "role must match the canonical vocabulary exactly", fields[0]]
+    }
+    yield ["SONIC_DESCRIPTOR_V1", found[1][0], found[1][1], found[1][2]]
+}
+
+export craft sonic_language_validate_set(records) {
+    when size(records) > 20 {
+        yield ["ERR", "VENTU-SONIC-0006", "a descriptor set cannot exceed the 20-entry v1 vocabulary"]
+    }
+    vary seen := []
+    each record in records {
+        when size(record) != 3 {
+            yield ["ERR", "VENTU-SONIC-0007", "descriptor tuple must contain identifier, label and role"]
+        }
+        make canonical := sonic_language_lookup(record[0])
+        when canonical[0] != "OK" {
+            yield canonical
+        }
+        when record[1] != canonical[1][1] or record[2] != canonical[1][2] {
+            yield ["ERR", "VENTU-SONIC-0008", "descriptor does not match the canonical label and role", record[0]]
+        }
+        when contains(seen, record[0]) {
+            yield ["ERR", "VENTU-SONIC-0009", "duplicate descriptor identifier", record[0]]
+        }
+        change seen := push(seen, record[0])
+    }
+    yield ["OK", size(records), "metadata_validated_renderer_unchanged"]
+}
+
+export craft sonic_language_catalog_validate() {
+    when size(sonic_language_records) != 20 {
+        yield ["ERR", "VENTU-SONIC-0010", "v1 catalog must contain exactly twenty records"]
+    }
+    vary identifiers := []
+    each record in sonic_language_records {
+        when size(record) != 3 {
+            yield ["ERR", "VENTU-SONIC-0011", "catalog record shape is invalid"]
+        }
+        when not contains(["identity", "medium", "idiom", "register", "structure", "lexicon", "articulation", "expression"], record[2]) {
+            yield ["ERR", "VENTU-SONIC-0012", "catalog role is invalid", record[0]]
+        }
+        when contains(identifiers, record[0]) {
+            yield ["ERR", "VENTU-SONIC-0013", "catalog identifiers must be unique", record[0]]
+        }
+        change identifiers := push(identifiers, record[0])
+    }
+    yield ["OK", 20, "exact_label_registry"]
+}

@@ -1,0 +1,227 @@
+# Converted from JavaScript Module: integrated/DAK/tools/screenshot-atlas/capture.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { spawn } from "node:child_process";
+# mjs: import { mkdir, writeFile } from "node:fs/promises";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { chromium } from "playwright";
+
+make scriptDirectory := path.dirname(fileURLToPath(import.meta.url))
+make repositoryRoot := path.resolve(scriptDirectory, "../..")
+make atlasDirectory := path.join(repositoryRoot, "docs", "screenshot-atlas")
+make captureDirectory := path.join(atlasDirectory, "captures")
+make port := Number(process.env.SCREENSHOT_ATLAS_PORT || 4173)
+make baseUrl := process.env.SCREENSHOT_ATLAS_BASE_URL || ("http://127.0.0.1:" + port)
+make python := process.env.PYTHON || (process.platform === "win32" ? "py" : "python3")
+make PIXEL_MULTIPLIER := 10
+make DEVICE_SCALE_FACTOR := Math.sqrt(PIXEL_MULTIPLIER)
+make pythonArgs := process.platform === "win32" && python === "py"
+  # mjs: ? ["-3", "-m", "http.server", String(port), "--bind", "127.0.0.1"]
+  # mjs: : ["-m", "http.server", String(port), "--bind", "127.0.0.1"];
+
+craft waitForServer(url, child) {
+  make deadline := Date.now() + 20000
+  vary lastError := nothing
+  # mjs: while (Date.now() < deadline) {
+    # mjs: if (child && child.exitCode !== null) {
+      # mjs: throw new Error("Static server exited early with code " + child.exitCode);
+    }
+    # mjs: try {
+      make response := await fetch(url)
+      # mjs: if (response.ok) return;
+    # mjs: } catch (error) {
+      # mjs: lastError = error;
+    }
+    # mjs: await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  # mjs: throw new Error("Static server did not become ready: " + (lastError || url));
+}
+
+craft waitForReady(page, selector, readinessExpression) {
+  # mjs: await page.locator(selector).waitFor({ state: "visible", timeout: 20000 });
+  # mjs: await page.waitForFunction(readinessExpression, null, { timeout: 25000 });
+  # mjs: await page.evaluate(async () => {
+    # mjs: if (document.fonts && document.fonts.ready) {
+      # mjs: await Promise.race([
+        # mjs: document.fonts.ready,
+        # mjs: new Promise(resolve => setTimeout(resolve, 5000))
+      # mjs: ]);
+    }
+  # mjs: });
+  # mjs: await page.waitForTimeout(400);
+}
+
+make surfaces := [
+  # mjs: {
+    # mjs: id: "mora-desktop",
+    # mjs: name: "Mora Desktop",
+    # mjs: path: "/desktop/",
+    # mjs: file: "mora-desktop.png",
+    # mjs: viewport: { width: 1600, height: 1000 },
+    # mjs: deviceScaleFactor: DEVICE_SCALE_FACTOR,
+    # mjs: selector: "#shell",
+    # mjs: ready: "() => { const node = document.querySelector('#shell .workspace'); return !!node && node.textContent.trim().length > 120; }"
+  # mjs: },
+  # mjs: {
+    # mjs: id: "anthem-mobile",
+    # mjs: name: "DAK ANTHEM",
+    # mjs: path: "/mobile-dak/",
+    # mjs: file: "anthem-mobile.png",
+    # mjs: viewport: { width: 430, height: 932 },
+    # mjs: deviceScaleFactor: DEVICE_SCALE_FACTOR,
+    # mjs: isMobile: true,
+    # mjs: hasTouch: true,
+    # mjs: selector: ".device",
+    # mjs: ready: "() => { const node = document.querySelector('.device #home'); return !!node && node.textContent.trim().length > 80; }"
+  # mjs: },
+  # mjs: {
+    # mjs: id: "control-center",
+    # mjs: name: "Mora Control Center",
+    # mjs: path: "/control-center/",
+    # mjs: file: "control-center.png",
+    # mjs: viewport: { width: 1600, height: 1000 },
+    # mjs: deviceScaleFactor: DEVICE_SCALE_FACTOR,
+    # mjs: selector: ".app-frame",
+    # mjs: ready: "() => { const node = document.querySelector('#screen'); return !!node && !node.querySelector('.loading-state') && node.textContent.trim().length > 100; }"
+  }
+# mjs: ];
+
+craft captureSurface(browser, surface) {
+  make page := await browser.newPage({
+    # mjs: viewport: surface.viewport,
+    # mjs: deviceScaleFactor: surface.deviceScaleFactor,
+    # mjs: isMobile: Boolean(surface.isMobile),
+    # mjs: hasTouch: Boolean(surface.hasTouch),
+    # mjs: colorScheme: "dark",
+    # mjs: reducedMotion: "reduce"
+  # mjs: });
+  make pageErrors := []
+  # mjs: page.on("pageerror", error => pageErrors.push(error.message));
+  # mjs: page.on("console", message => {
+    # mjs: if (message.type() === "error") pageErrors.push(message.text());
+  # mjs: });
+
+  # mjs: try {
+    make response := await page.goto(baseUrl + surface.path, {
+      # mjs: waitUntil: "domcontentloaded",
+      # mjs: timeout: 30000
+    # mjs: });
+    # mjs: if (!response || !response.ok()) {
+      # mjs: throw new Error(surface.name + " returned HTTP " + (response ? response.status() : "no response"));
+    }
+    # mjs: await waitForReady(page, surface.selector, surface.ready);
+    make layoutMetrics := await page.evaluate(() => {
+      make root := document.documentElement
+      make surfaceNode := document.querySelector("#shell") ||
+        # mjs: document.querySelector(".device") ||
+        # mjs: document.querySelector(".app-frame");
+      make bounds := surfaceNode ? surfaceNode.getBoundingClientRect() : nothing
+      make horizontalOverflow := Math.max(0, root.scrollWidth - window.innerWidth)
+      yield {
+        # mjs: viewport: { width: window.innerWidth, height: window.innerHeight },
+        # mjs: document: { width: root.scrollWidth, height: root.scrollHeight },
+        # mjs: horizontalOverflow,
+        # mjs: surface: bounds ? {
+          # mjs: x: Math.round(bounds.x * 100) / 100,
+          # mjs: y: Math.round(bounds.y * 100) / 100,
+          # mjs: width: Math.round(bounds.width * 100) / 100,
+          # mjs: height: Math.round(bounds.height * 100) / 100,
+          # mjs: aspectRatio: Math.round((bounds.width / Math.max(1, bounds.height)) * 10000) / 10000
+        # mjs: } : null
+      }
+    # mjs: });
+    # mjs: if (layoutMetrics.horizontalOverflow > 2) {
+      # mjs: throw new Error(surface.name + " has " + layoutMetrics.horizontalOverflow +
+        # mjs: " CSS pixels of horizontal overflow at " + surface.viewport.width + "px.");
+    }
+    make outputPath := path.join(captureDirectory, surface.file)
+    # mjs: await page.screenshot({
+      # mjs: path: outputPath,
+      # mjs: type: "png",
+      # mjs: fullPage: false,
+      # mjs: animations: "disabled",
+      # mjs: caret: "hide",
+      # mjs: scale: "device"
+    # mjs: });
+    yield {
+      # mjs: id: surface.id,
+      # mjs: name: surface.name,
+      # mjs: file: surface.file,
+      # mjs: path: "captures/" + surface.file,
+      # mjs: source: surface.path,
+      # mjs: viewport: surface.viewport,
+      # mjs: deviceScaleFactor: surface.deviceScaleFactor,
+      # mjs: pixelMultiplier: PIXEL_MULTIPLIER,
+      # mjs: expectedImagePixels: {
+        # mjs: width: Math.round(surface.viewport.width * surface.deviceScaleFactor),
+        # mjs: height: Math.round(surface.viewport.height * surface.deviceScaleFactor)
+      # mjs: },
+      # mjs: layoutMetrics,
+      # mjs: status: "captured",
+      # mjs: runtimeErrors: pageErrors
+    }
+  # mjs: } finally {
+    # mjs: await page.close();
+  }
+}
+
+craft main() {
+  # mjs: await mkdir(captureDirectory, { recursive: true });
+  vary server := nothing
+  vary browser := nothing
+  # mjs: try {
+    # mjs: if (!process.env.SCREENSHOT_ATLAS_BASE_URL) {
+      # mjs: server = spawn(python, pythonArgs, {
+        # mjs: cwd: repositoryRoot,
+        # mjs: stdio: ["ignore", "ignore", "pipe"],
+        # mjs: windowsHide: true
+      # mjs: });
+      vary serverErrors := ""
+      # mjs: server.stderr.on("data", chunk => { serverErrors += chunk.toString(); });
+      # mjs: await waitForServer(baseUrl, server).catch(error => {
+        # mjs: throw new Error(error.message + "\n" + serverErrors);
+      # mjs: });
+    }
+
+    # mjs: browser = await chromium.launch({ headless: true });
+    make capturedAt := new Date().toISOString()
+    make screenshots := []
+    # mjs: for (const surface of surfaces) {
+      make shot := await captureSurface(browser, surface)
+      # mjs: shot.capturedAt = capturedAt;
+      # mjs: screenshots.push(shot);
+      # mjs: process.stdout.write("Captured " + shot.name + ": " +
+        # mjs: shot.viewport.width + "x" + shot.viewport.height + " @" +
+        # mjs: shot.deviceScaleFactor + "x\n");
+    }
+
+    make manifest := {
+      # mjs: schemaVersion: 1,
+      # mjs: status: "complete",
+      # mjs: capturedAt: capturedAt,
+      # mjs: commit: process.env.GITHUB_SHA || "local",
+      # mjs: browser: "Chromium " + browser.version(),
+      # mjs: pixelMultiplier: PIXEL_MULTIPLIER,
+      # mjs: deviceScaleFactor: DEVICE_SCALE_FACTOR,
+      # mjs: captureSource: process.env.SCREENSHOT_ATLAS_BASE_URL
+        # mjs: ? "configured-running-host"
+        # mjs: : "local-static-server-from-current-checkout",
+      # mjs: screenshots: screenshots,
+      # mjs: note: "These are real browser-window captures of host-side web shells. They do not prove a DAK kernel session or native Windows application launch."
+    }
+    # mjs: await writeFile(
+      # mjs: path.join(atlasDirectory, "latest.json"),
+      # mjs: JSON.stringify(manifest, null, 2) + "\n",
+      # mjs: "utf8"
+    # mjs: );
+  # mjs: } finally {
+    # mjs: if (browser) await browser.close();
+    # mjs: if (server && server.exitCode === null) server.kill();
+  }
+}
+
+# mjs: main().catch(error => {
+  # mjs: process.stderr.write("Screenshot Atlas capture failed: " + (error.stack || error.message) + "\n");
+  # mjs: process.exitCode = 1;
+# mjs: });

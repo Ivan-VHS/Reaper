@@ -1,0 +1,97 @@
+# Converted from Python: integrated/Reaper/tests/test_shellfish_taxonomy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.compiler import StaticTypeError, compile_source
+# py-import: from reaper.language_service import BUILTINS
+# py-import: from reaper.parser import parse
+# py-import: from reaper.runtime import Interpreter
+# py-import: from reaper.shellfish_taxonomy import SHELLFISH_FUNCTION_NAMES, SHELLFISH_FUNCTION_SPECS
+# py-import: from reaper.typecheck import TypeChecker
+make EXPECTED_FUNCTIONS := ["prawn", "crevette", "gambas", "scampi", "crangon", "caridean", "decapod", "crustacean", "shellfish", "seafood", "prawnlet", "krill", "mantis", "rock", "tiger", "king", "grass", "sand", "freshwater", "marine"]
+# class ShellfishTaxonomyBuiltinTests(unittest.TestCase)
+craft ShellfishTaxonomyBuiltinTests__test_all_twenty_one_word_functions_execute_in_treewalk_and_vm(self) {
+    make _ := self["assertEqual"](len(SHELLFISH_FUNCTION_SPECS), 20)
+    make _ := self["assertEqual"](len(SHELLFISH_FUNCTION_NAMES), 20)
+    make _ := self["assertEqual"](tuple("(item[0] for item in SHELLFISH_FUNCTION_SPECS)"), EXPECTED_FUNCTIONS)
+    make _ := self["assertEqual"](tuple("(name for name in EXPECTED_FUNCTIONS if name not in BUILTINS)"), [])
+    make source := "\n"["join"]("(f'make node_{index} := {function_name}(\"sample-{index}\")' for index, (function_name, _rank, _subject) in enumerate(SHELLFISH_FUNCTION_SPECS))")
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make interpreter := Interpreter("lambda _line: None")
+        make _ := interpreter["run"](source, engine)
+        each _item in enumerate(SHELLFISH_FUNCTION_SPECS) {
+            make _ := self["assertEqual"](interpreter["globals"]["get"]("node_" ++ text(index)), {"schema": "reaper.shellfish-taxonomy/v1", "type": "taxonomy_node", "function": function_name, "rank": rank, "subject": subject, "label": "sample-" ++ text(index), "metadata": {}})
+        }
+    }
+}
+
+craft ShellfishTaxonomyBuiltinTests__test_metadata_is_validated_and_deep_copied(self) {
+    make metadata := {"source": "catalog", "traits": ["coastal", {"verified": true}]}
+    make interpreter := Interpreter("lambda _line: None")
+    make _ := interpreter["globals"]["define"]("metadata", metadata)
+    make _ := interpreter["run"]("make node := prawn(\"Atlantic prawn\", metadata)")
+    # py-assign: metadata['traits'][1]['verified'] = False
+    vary _tmp_assign := false
+    make _ := self["assertEqual"](interpreter["globals"]["get"]("node")["metadata"]["traits"][1]["verified"], true)
+}
+
+craft ShellfishTaxonomyBuiltinTests__test_constructor_rejects_invalid_labels_and_metadata(self) {
+    make invalid_sources := ["prawn(42)", "prawn(\"   \")", "prawn(\"valid\", 7)", "prawn(\"valid\", [1, 2])"]
+    each source in invalid_sources {
+        # py-with: self.subTest(source=source)
+        # py-with: self.assertRaises(Exception)
+        make _ := Interpreter("lambda _line: None")["run"](source)
+    }
+}
+
+craft ShellfishTaxonomyBuiltinTests__test_metadata_obeys_collection_and_nesting_limits(self) {
+    make too_many_items := Interpreter("lambda _line: None", 2)
+    make _ := too_many_items["globals"]["define"]("metadata", {"items": [1, 2, 3]})
+    # py-with: self.assertRaisesRegex(Exception, 'item limit')
+    make _ := too_many_items["run"]("make node := prawn(\"bounded\", metadata)")
+    make too_deep := Interpreter("lambda _line: None")
+    # py-assign: nested = value = {}
+    vary _tmp_assign := {}
+    make nested := _tmp_assign
+    vary value := _tmp_assign
+    each _ in range(66) {
+        make child := {}
+        # py-assign: value['child'] = child
+        change _tmp_assign := child
+        change value := child
+    }
+    make _ := too_deep["globals"]["define"]("metadata", nested)
+    # py-with: self.assertRaisesRegex(Exception, 'nesting limit')
+    make _ := too_deep["run"]("make node := prawn(\"bounded\", metadata)")
+}
+
+craft ShellfishTaxonomyBuiltinTests__test_typechecker_knows_signatures_and_return_type(self) {
+    make valid := TypeChecker()["check"](parse("make node := prawn(\"reef prawn\")\nemit node[\"rank\"]"))
+    make _ := self["assertTrue"](valid["ok"], valid["as_dict"]())
+    make bad_label := TypeChecker()["check"](parse("make node := prawn(42)"))
+    make _ := self["assertFalse"](bad_label["ok"])
+    make _ := self["assertIn"]("RPR-T0005", "{item.code for item in bad_label.diagnostics}")
+    make bad_metadata := TypeChecker()["check"](parse("make node := prawn(\"reef\", 42)"))
+    make _ := self["assertFalse"](bad_metadata["ok"])
+    make _ := self["assertIn"]("RPR-T0008", "{item.code for item in bad_metadata.diagnostics}")
+    make bad_arity := TypeChecker()["check"](parse("make node := prawn(\"reef\", nothing, true)"))
+    make _ := self["assertFalse"](bad_arity["ok"])
+    make _ := self["assertIn"]("RPR-T0007", "{item.code for item in bad_arity.diagnostics}")
+}
+
+craft ShellfishTaxonomyBuiltinTests__test_portable_compiler_accepts_the_new_functions(self) {
+    make unit := compile_source("make node := marine(\"marine\")\nemit node[\"subject\"]", true)
+    make _ := self["assertEqual"](unit["diagnostics"], [])
+    # py-with: self.assertRaises(StaticTypeError)
+    make _ := compile_source("emit crevette()", true)
+}
+
+craft ShellfishTaxonomyBuiltinTests__test_lsp_completion_exposes_all_new_functions(self) {
+    make _ := self["assertTrue"](SHELLFISH_FUNCTION_NAMES["issubset"](BUILTINS))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

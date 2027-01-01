@@ -1,0 +1,10 @@
+# Converted from Python: builder_upt/app.py
+# Target language: Reaper (.rpr)
+
+# Compatibility alias for Builder-UPT's canonical application entry point.
+#
+# The command router lives in :mod:`builder_upt.application`.
+# py-import: from .application import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

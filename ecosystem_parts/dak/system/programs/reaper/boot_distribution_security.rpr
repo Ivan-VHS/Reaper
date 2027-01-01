@@ -1,0 +1,447 @@
+# Duck OS — boot, distribution, hardware and security policy v1.
+#
+# Reaper is the deterministic policy/control plane. All privileged effects
+# belong to native DAK providers behind DABI64 and capability revalidation.
+# This module never writes a disk, installs a loader, scans files, opens
+# sockets, changes firewall rules, or edits firmware.
+
+export make DAK_BOOT_SECURITY_SCHEMA := "duck.boot-distribution-security.v1"
+export make DAK_BOOT_SECURITY_VERSION := 1
+export make DAK_BOOT_SECURITY_MAX_PARTITIONS := 5
+export make DAK_BOOT_SECURITY_MAX_FIREWALL_RULES := 64
+export make DAK_BOOT_SECURITY_MIN_DISK_BYTES := 1048576
+export make DAK_BOOT_SECURITY_MBR_LIMIT_BYTES := 2199023255552
+
+export craft integer_in_range(value, minimum, maximum) {
+    when kind(value) != "number" { yield false }
+    when value % 1 != 0 { yield false }
+    when value < minimum or value > maximum { yield false }
+    yield true
+}
+
+export craft nonempty_text(value, maximum) {
+    when kind(value) != "text" { yield false }
+    when size(value) == 0 or size(value) > maximum { yield false }
+    yield true
+}
+
+# Checksum record:
+# [algorithm, digest_hex, digest_verified, verifier_state].
+# The authenticated native verifier supplies digest_verified. Reaper does not
+# implement SHA-256, validate a signature, or authenticate the verifier.
+export craft checksum_record_valid(record) {
+    when kind(record) != "list" or size(record) != 4 { yield false }
+    when record[0] != "sha256" { yield false }
+    when kind(record[1]) != "text" or size(record[1]) != 64 { yield false }
+    when kind(record[2]) != "boolean" or record[2] != true { yield false }
+    when record[3] != "authenticated-verifier" { yield false }
+    yield true
+}
+
+# Image record:
+# [format, architecture, byte_count, checksum_record, publisher_state].
+export craft image_record_valid(image) {
+    when kind(image) != "list" or size(image) != 5 { yield false }
+    when image[0] != "iso9660" and image[0] != "udf" and
+         image[0] != "raw" and image[0] != "qcow2" and
+         image[0] != "wim" and image[0] != "esd" and
+         image[0] != "squashfs" and image[0] != "tar" {
+        yield false
+    }
+    when image[1] != "x86_64" and image[1] != "arm64" and image[1] != "riscv64" {
+        yield false
+    }
+    when not integer_in_range(image[2], 1, 9007199254740991) { yield false }
+    when not checksum_record_valid(image[3]) { yield false }
+    when image[4] != "verified" and image[4] != "unsigned" and image[4] != "revoked" {
+        yield false
+    }
+    yield true
+}
+
+# A checksum match proves byte identity to the supplied digest, not publisher
+# identity. Unsigned images remain inspectable but cannot enter install policy.
+export craft image_admission(image) {
+    when not image_record_valid(image) {
+        yield ["DENY", "invalid-image-record"]
+    }
+    when image[4] == "revoked" {
+        yield ["DENY", "publisher-revoked"]
+    }
+    when image[0] != "iso9660" and image[0] != "udf" {
+        yield ["verified-artifact-plan-only", "non-bootable-container-format"]
+    }
+    when image[4] != "verified" {
+        yield ["checksum-verified-only", "publisher-signature-not-verified"]
+    }
+    yield ["boot-image-plan-only", "checksum-and-publisher-evidence-present"]
+}
+
+# Current DAK image path: Limine on BIOS and UEFI, x86_64 Stage 1.
+# Other named loaders are external entry/menu targets only; their installation
+# or execution is not implied by cataloguing them.
+export craft boot_loader_known(loader) {
+    yield loader == "limine" or loader == "grub" or
+        loader == "systemd-boot" or loader == "refind" or
+        loader == "clover" or loader == "opencore" or
+        loader == "windows-boot-manager" or loader == "ntldr" or
+        loader == "lilo" or loader == "shim" or
+        loader == "syslinux" or loader == "pxelinux" or
+        loader == "uboot" or loader == "barebox"
+}
+
+export craft boot_loader_role(loader) {
+    when not boot_loader_known(loader) { yield "unknown-loader" }
+    when loader == "limine" { yield "active-dak-bootloader" }
+    yield "external-entry-plan-only"
+}
+
+# Firmware profile: [firmware_mode, architecture, secure_boot_enabled].
+export craft firmware_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 3 { yield false }
+    when profile[0] != "uefi" and profile[0] != "bios" { yield false }
+    when profile[1] != "x86_64" { yield false }
+    when kind(profile[2]) != "boolean" { yield false }
+    yield true
+}
+
+export craft boot_path_admission(loader, profile) {
+    when not boot_loader_known(loader) {
+        yield ["DENY", "unknown-loader"]
+    }
+    when not firmware_profile_valid(profile) {
+        yield ["DENY", "unsupported-firmware-profile"]
+    }
+    when profile[2] {
+        yield ["NOT-QUALIFIED", "secure-boot-chain-not-yet-qualified"]
+    }
+    when loader == "limine" {
+        yield ["active-boot-path-plan-only", "x86_64-bios-uefi-stage1"]
+    }
+    yield ["external-boot-entry-plan-only", boot_loader_role(loader)]
+}
+
+# Partition record: [partition_id, partition_kind, start_byte, length_bytes].
+# Layout kinds are esp, bios_boot, system_a, system_b, recovery and userdata.
+export craft partition_record_valid(partition, disk_bytes) {
+    when kind(partition) != "list" or size(partition) != 4 { yield false }
+    when not nonempty_text(partition[0], 64) or not nonempty_text(partition[1], 32) {
+        yield false
+    }
+    when not integer_in_range(partition[2], DAK_BOOT_SECURITY_MIN_DISK_BYTES, disk_bytes) {
+        yield false
+    }
+    when not integer_in_range(partition[3], 4096, disk_bytes) { yield false }
+    when partition[2] % 4096 != 0 or partition[3] % 4096 != 0 {
+        yield false
+    }
+    when partition[2] > disk_bytes - partition[3] { yield false }
+    when partition[1] != "esp" and partition[1] != "bios_boot" and
+         partition[1] != "system_a" and partition[1] != "system_b" and
+         partition[1] != "recovery" and partition[1] != "userdata" {
+        yield false
+    }
+    when partition[1] == "esp" and partition[3] < 104857600 { yield false }
+    yield true
+}
+
+# Non-destructive GPT/MBR layout validation. It does not call a partition
+# writer. UEFI requires GPT+ESP; BIOS accepts MBR or GPT+BIOS-boot partition.
+export craft partition_layout_valid(partitions, disk_bytes, firmware_mode, table_type) {
+    when kind(partitions) != "list" { yield false }
+    when not integer_in_range(disk_bytes, 1048576, 9007199254740991) {
+        yield false
+    }
+    when firmware_mode != "uefi" and firmware_mode != "bios" { yield false }
+    when table_type != "gpt" and table_type != "mbr" { yield false }
+    when firmware_mode == "uefi" and table_type != "gpt" { yield false }
+    when table_type == "mbr" and firmware_mode != "bios" { yield false }
+    when table_type == "mbr" and disk_bytes > DAK_BOOT_SECURITY_MBR_LIMIT_BYTES {
+        yield false
+    }
+    when size(partitions) < 3 or size(partitions) > DAK_BOOT_SECURITY_MAX_PARTITIONS {
+        yield false
+    }
+    when table_type == "mbr" and size(partitions) > 4 { yield false }
+
+    vary previous_end := 0
+    vary seen_ids := []
+    vary esp_count := 0
+    vary bios_boot_count := 0
+    vary system_a_count := 0
+    vary system_b_count := 0
+    vary recovery_count := 0
+    vary userdata_count := 0
+
+    each partition in partitions {
+        when not partition_record_valid(partition, disk_bytes) { yield false }
+        when partition[2] < previous_end { yield false }
+        each seen_id in seen_ids {
+            when seen_id == partition[0] { yield false }
+        }
+        change seen_ids := push(seen_ids, partition[0])
+        change previous_end := partition[2] + partition[3]
+
+        when partition[1] == "esp" {
+            change esp_count := esp_count + 1
+        }
+        when partition[1] == "bios_boot" {
+            change bios_boot_count := bios_boot_count + 1
+        }
+        when partition[1] == "system_a" {
+            change system_a_count := system_a_count + 1
+        }
+        when partition[1] == "system_b" {
+            change system_b_count := system_b_count + 1
+        }
+        when partition[1] == "recovery" {
+            change recovery_count := recovery_count + 1
+        }
+        when partition[1] == "userdata" {
+            change userdata_count := userdata_count + 1
+        }
+    }
+
+    when system_a_count != 1 or system_b_count != 1 or recovery_count != 1 {
+        yield false
+    }
+    when userdata_count > 1 { yield false }
+
+    when firmware_mode == "uefi" {
+        yield esp_count == 1 and bios_boot_count == 0
+    }
+    when table_type == "gpt" {
+        yield esp_count == 0 and bios_boot_count == 1
+    }
+    yield esp_count == 0 and bios_boot_count == 0
+}
+
+# Install target:
+# [disk_id, architecture, disk_bytes, logical_sector_bytes,
+#  partition_table, firmware_mode, operator_consent].
+export craft installer_target_valid(target) {
+    when kind(target) != "list" or size(target) != 7 { yield false }
+    when not nonempty_text(target[0], 128) { yield false }
+    when target[1] != "x86_64" { yield false }
+    when not integer_in_range(target[2], 1048576, 9007199254740991) {
+        yield false
+    }
+    when target[3] != 512 and target[3] != 4096 { yield false }
+    when target[4] != "gpt" and target[4] != "mbr" { yield false }
+    when target[5] != "uefi" and target[5] != "bios" { yield false }
+    when kind(target[6]) != "boolean" { yield false }
+    when target[5] == "uefi" and target[4] != "gpt" { yield false }
+    when target[4] == "mbr" and target[5] != "bios" { yield false }
+    when target[4] == "mbr" and target[2] > DAK_BOOT_SECURITY_MBR_LIMIT_BYTES {
+        yield false
+    }
+    yield true
+}
+
+# Installer admission only produces a plan. A native installer must re-check
+# caller capability, target identity, media digest and consent immediately
+# before any write, then verify the result and boot before marking success.
+export craft installer_admission(target, image, recovery_state, partitions) {
+    when not installer_target_valid(target) {
+        yield ["DENY", "invalid-target"]
+    }
+    when not target[6] {
+        yield ["DENY", "operator-consent-required"]
+    }
+    when not image_record_valid(image) {
+        yield ["DENY", "invalid-image"]
+    }
+    when image[0] != "iso9660" and image[0] != "udf" {
+        yield ["DENY", "source-is-not-an-iso-image"]
+    }
+    when image[1] != target[1] {
+        yield ["DENY", "architecture-mismatch"]
+    }
+    when image[4] != "verified" {
+        yield ["DENY", "publisher-signature-not-verified"]
+    }
+    when recovery_state != "ready" {
+        yield ["DENY", "recovery-path-not-ready"]
+    }
+    when not partition_layout_valid(partitions, target[2], target[5], target[4]) {
+        yield ["DENY", "invalid-partition-layout"]
+    }
+    yield ["install-plan-only", "native-disk-writer-and-capability-gate-required"]
+}
+
+export craft installer_commit_admission(state, consent, source_verified, recovery_state, boot_state, capability_granted) {
+    when state != "ready-to-commit" { yield "DENY-invalid-transaction-state" }
+    when kind(consent) != "boolean" or not consent { yield "DENY-consent-required" }
+    when not source_verified { yield "DENY-source-not-verified" }
+    when recovery_state != "ready" { yield "DENY-recovery-not-ready" }
+    when boot_state != "healthy" { yield "DENY-boot-not-confirmed" }
+    when not capability_granted { yield "DENY-capability-missing" }
+    yield "native-installer-adapter-required"
+}
+
+# Hardware snapshot:
+# [architecture, logical_cpu_count, memory_bytes, storage_kind,
+#  logical_sector_bytes, firmware_mode].
+# This validates an already-copied inventory; it does not enumerate hardware.
+export craft hardware_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 6 { yield false }
+    when snapshot[0] != "x86_64" and snapshot[0] != "arm64" and
+         snapshot[0] != "riscv64" { yield false }
+    when not integer_in_range(snapshot[1], 1, 4096) { yield false }
+    when not integer_in_range(snapshot[2], 1048576, 9007199254740991) {
+        yield false
+    }
+    when snapshot[3] != "nvme" and snapshot[3] != "sata-ssd" and
+         snapshot[3] != "hdd" and snapshot[3] != "virtual" { yield false }
+    when snapshot[4] != 512 and snapshot[4] != 4096 { yield false }
+    when snapshot[5] != "uefi" and snapshot[5] != "bios" { yield false }
+    yield true
+}
+
+# Network interface snapshot:
+# [interface_id, medium, mtu, address_mode, ipv6_enabled, dns_mode].
+export craft network_interface_valid(interface) {
+    when kind(interface) != "list" or size(interface) != 6 { yield false }
+    when not nonempty_text(interface[0], 64) { yield false }
+    when interface[1] != "ethernet" and interface[1] != "wifi" and
+         interface[1] != "loopback" and interface[1] != "usb" { yield false }
+    when not integer_in_range(interface[2], 576, 9000) { yield false }
+    when interface[3] != "dhcp" and interface[3] != "static" and
+         interface[3] != "offline" { yield false }
+    when kind(interface[4]) != "boolean" { yield false }
+    when interface[5] != "system" and interface[5] != "doh" and
+         interface[5] != "dot" { yield false }
+    yield true
+}
+
+# Firewall rule: [direction, protocol, destination_port, action].
+# The snapshot is read-only policy input, not a live packet-filter table.
+export craft firewall_rule_valid(rule) {
+    when kind(rule) != "list" or size(rule) != 4 { yield false }
+    when rule[0] != "ingress" and rule[0] != "egress" { yield false }
+    when rule[1] != "tcp" and rule[1] != "udp" and
+         rule[1] != "icmp" and rule[1] != "any" { yield false }
+    when not integer_in_range(rule[2], 0, 65535) { yield false }
+    when rule[3] != "accept" and rule[3] != "drop" and rule[3] != "reject" {
+        yield false
+    }
+    when rule[1] == "icmp" and rule[2] != 0 { yield false }
+    when rule[1] == "any" and rule[2] != 0 { yield false }
+    yield true
+}
+
+export craft firewall_rule_equal(left, right) {
+    when kind(left) != "list" or kind(right) != "list" { yield false }
+    when size(left) != 4 or size(right) != 4 { yield false }
+    yield left[0] == right[0] and left[1] == right[1] and
+        left[2] == right[2] and left[3] == right[3]
+}
+
+# Firewall snapshot: [default_action, rules]. Default policy is deny by default.
+export craft firewall_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 2 { yield false }
+    when snapshot[0] != "drop" and snapshot[0] != "reject" { yield false }
+    when kind(snapshot[1]) != "list" { yield false }
+    when size(snapshot[1]) > DAK_BOOT_SECURITY_MAX_FIREWALL_RULES { yield false }
+
+    vary outer := 0
+    each rule in snapshot[1] {
+        when not firewall_rule_valid(rule) { yield false }
+        vary inner := outer + 1
+        loop while inner < size(snapshot[1]) {
+            when firewall_rule_equal(rule, snapshot[1][inner]) { yield false }
+            change inner := inner + 1
+        }
+        change outer := outer + 1
+    }
+    yield true
+}
+
+export craft firewall_policy_admission(snapshot) {
+    when not firewall_snapshot_valid(snapshot) {
+        yield ["DENY", "invalid-or-over-permissive-firewall-snapshot"]
+    }
+    yield ["firewall-plan-only", "native-nftables-or-platform-provider-required"]
+}
+
+# Antivirus evidence:
+# [verdict, evidence_kind, coverage_complete, signatures_fresh, policy_valid].
+# A no-match is not a guarantee that a file is clean. A scan does not grant
+# execution. Quarantine still needs approval and an independent capability.
+export craft antivirus_evidence_valid(evidence) {
+    when kind(evidence) != "list" or size(evidence) != 5 { yield false }
+    when evidence[0] != "no-finding" and evidence[0] != "test-signal" and
+         evidence[0] != "suspicious" and evidence[0] != "malicious" and
+         evidence[0] != "indeterminate" { yield false }
+    when evidence[1] != "none" and evidence[1] != "eicar-test" and
+         evidence[1] != "heuristic" and evidence[1] != "signed-feed-match" and
+         evidence[1] != "engine-confirmed" { yield false }
+    when kind(evidence[2]) != "boolean" or kind(evidence[3]) != "boolean" or
+         kind(evidence[4]) != "boolean" { yield false }
+    yield true
+}
+
+export craft antivirus_decision(evidence) {
+    when not antivirus_evidence_valid(evidence) {
+        yield ["review-required", "AV-POLICY-001"]
+    }
+    when not evidence[2] or not evidence[3] or not evidence[4] {
+        yield ["review-required", "AV-POLICY-002"]
+    }
+    when evidence[0] == "indeterminate" {
+        yield ["review-required", "AV-POLICY-003"]
+    }
+    when evidence[0] == "no-finding" and evidence[1] == "none" {
+        yield ["no-local-match", "AV-POLICY-100"]
+    }
+    when evidence[0] == "test-signal" and evidence[1] == "eicar-test" {
+        yield ["test-signal", "AV-POLICY-101"]
+    }
+    when evidence[0] == "suspicious" and evidence[1] == "heuristic" {
+        yield ["review-required", "AV-POLICY-110"]
+    }
+    when evidence[0] == "malicious" and
+         (evidence[1] == "signed-feed-match" or evidence[1] == "engine-confirmed") {
+        yield ["confirmed-threat-review", "AV-POLICY-120"]
+    }
+    yield ["review-required", "AV-POLICY-199"]
+}
+
+export craft antivirus_quarantine_admission(decision, evidence_fresh, policy_valid, requested, operator_approved, capability_granted) {
+    when decision != "confirmed-threat-review" { yield "DENY-no-confirmed-verdict" }
+    when not evidence_fresh { yield "DENY-stale-evidence" }
+    when not policy_valid { yield "DENY-invalid-policy" }
+    when not requested { yield "review-no-response-requested" }
+    when not operator_approved { yield "require-operator-approval" }
+    when not capability_granted { yield "DENY-capability-missing" }
+    yield "user-space-quarantine-adapter-required"
+}
+
+export craft antivirus_may_grant_execution() {
+    yield false
+}
+
+# Restore requires independently authenticated snapshot evidence and explicit
+# approval. The return value is a plan; the filesystem/block provider is native.
+export craft recovery_restore_admission(snapshot_verified, target_authorized, consent, capability_granted) {
+    when not snapshot_verified { yield "DENY-snapshot-not-verified" }
+    when not target_authorized { yield "DENY-target-not-authorized" }
+    when not consent { yield "DENY-consent-required" }
+    when not capability_granted { yield "DENY-capability-missing" }
+    yield "native-recovery-adapter-required"
+}
+
+export craft boot_transaction_transition(current, next) {
+    when current == "planned" and next == "validated" { yield true }
+    when current == "validated" and next == "staged" { yield true }
+    when current == "staged" and next == "boot-tested" { yield true }
+    when current == "boot-tested" and next == "committed" { yield true }
+    when current == "staged" and next == "rolling-back" { yield true }
+    when current == "boot-tested" and next == "rolling-back" { yield true }
+    when current == "rolling-back" and next == "rolled-back" { yield true }
+    when current == "planned" and next == "failed" { yield true }
+    when current == "validated" and next == "failed" { yield true }
+    when current == "staged" and next == "failed" { yield true }
+    when current == "boot-tested" and next == "failed" { yield true }
+    yield false
+}

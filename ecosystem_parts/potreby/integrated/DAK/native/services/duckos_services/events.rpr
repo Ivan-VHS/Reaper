@@ -1,0 +1,94 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/events.py
+# Target language: Reaper (.rpr)
+
+# In-process event bus shared by DuckOS user-space services.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import threading
+# py-import: from collections import deque
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: from .common import ServiceError, utc_now
+make _EVENT_NAME := re["compile"]("^[a-z][a-z0-9_.-]{0,95}$")
+make Subscriber := Callable[[["Event"], nothing]]
+# class Event
+# py-ann: sequence: int
+# py-ann: name: str
+# py-ann: source: str
+# py-ann: payload: dict[str, Any]
+# py-ann: created_at: str
+# class EventBus
+# A bounded, synchronous event bus with isolated subscriber failures.
+craft EventBus____init__(self, history_limit) {
+    if (history_limit < 1) {
+        # py-stmt: raise ValueError('history_limit must be positive')
+    }
+    # py-ann: self._history: deque[Event] = deque(maxlen=history_limit)
+    # py-ann: self._subscribers: dict[int, tuple[str | None, Subscriber]] = {}
+    # py-assign: self._sequence = 0
+    vary _tmp_assign := 0
+    # py-assign: self._next_token = 1
+    change _tmp_assign := 1
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-ann: self.last_failures: tuple[str, ...] = ()
+}
+
+craft EventBus__subscribe(self, callback, event_name) {
+    if (not callable(callback)) {
+        # py-stmt: raise TypeError('subscriber must be callable')
+    }
+    if ((event_name != nothing) and (not _EVENT_NAME["fullmatch"](event_name))) {
+        # py-stmt: raise ServiceError(f'invalid event name: {event_name!r}')
+    }
+    # py-with: self._lock
+    make token := self["_next_token"]
+    # py-aug: self._next_token += 1
+    # py-assign: self._subscribers[token] = (event_name, callback)
+    vary _tmp_assign := [event_name, callback]
+    yield token
+}
+
+craft EventBus__unsubscribe(self, token) {
+    # py-with: self._lock
+    yield (self["_subscribers"]["pop"](token, nothing) != nothing)
+}
+
+craft EventBus__publish(self, name, source, payload) {
+    if ((not isinstance(name, str)) or (not _EVENT_NAME["fullmatch"](name))) {
+        # py-stmt: raise ServiceError(f'invalid event name: {name!r}')
+    }
+    if ((not isinstance(source, str)) or (not source["strip"]())) {
+        # py-stmt: raise ServiceError('event source must be non-empty text')
+    }
+    if ((payload != nothing) and (not isinstance(payload, dict))) {
+        # py-stmt: raise ServiceError('event payload must be an object')
+    }
+    # py-with: self._lock
+    # py-aug: self._sequence += 1
+    make event := Event(self["_sequence"], name, source["strip"](), dict((payload or {})), utc_now())
+    make _ := self["_history"]["append"](event)
+    make subscribers := tuple(self["_subscribers"]["values"]())
+    make failures := []
+    each _item in subscribers {
+        if ((wanted_name != nothing) and (wanted_name != name)) {
+            continue
+        }
+        # py-try
+        make _ := callback(event)
+        # py-except Exception
+        make _ := failures["append"](text(type(error)["__name__"]) ++ ": " ++ text(error))
+    }
+    # py-assign: self.last_failures = tuple(failures)
+    vary _tmp_assign := tuple(failures)
+    yield event
+}
+
+craft EventBus__history(self, event_name) {
+    # py-with: self._lock
+    vary events := list(self["_history"])
+    if (event_name != nothing) {
+        change events := "[event for event in events if event.name == event_name]"
+    }
+    yield events
+}

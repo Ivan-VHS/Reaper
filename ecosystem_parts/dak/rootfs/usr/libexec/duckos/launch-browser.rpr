@@ -1,0 +1,51 @@
+# Converted from Python: rootfs/usr/libexec/duckos/launch-browser.py
+# Target language: Reaper (.rpr)
+
+# Launch the native DAK Browser for the Mora session, with a legacy fallback.
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: import sys
+# py-import: import time
+# py-import: import urllib.error
+# py-import: import urllib.request
+make URL := os["environ"]["get"]("DUCKOS_MORA_URL", "http://127.0.0.1:8760/")
+make DEADLINE_SECONDS := 30.0
+craft resolve_browser() {
+    make configured := (os["environ"]["get"]("DAK_BROWSER") or os["environ"]["get"]("DUCKOS_BROWSER"))
+    make candidates := pick(configured, [configured], ["/usr/bin/dak-browser", "/usr/bin/firefox-esr"])
+    each candidate in candidates {
+        if (candidate and os["path"]["isfile"](candidate) and os["access"](candidate, os["X_OK"])) {
+            yield candidate
+        }
+    }
+    make checked := ", "["join"]("(path for path in candidates if path)")
+    # py-stmt: raise SystemExit(f'No executable browser found. Checked: {checked}')
+}
+
+craft wait_for_mora() {
+    make deadline := (time["monotonic"]() + DEADLINE_SECONDS)
+    vary last_error := "no response"
+    while (time["monotonic"]() < deadline) {
+        # py-try
+        # py-with: urllib.request.urlopen(URL, timeout=1.0)
+        if (response["status"] == 200) {
+            yield nothing
+        }
+        change last_error := "HTTP " ++ text(response["status"])
+        # py-except (OSError, urllib.error.URLError, TimeoutError)
+        change last_error := str(error)
+        make _ := time["sleep"](0.25)
+    }
+    # py-stmt: raise SystemExit(f'Mora did not become ready within {DEADLINE_SECONDS:.0f}s: {last_error}')
+}
+
+craft main() {
+    make browser := resolve_browser()
+    make _ := wait_for_mora()
+    make _ := os["execv"](browser, [browser, "--kiosk", URL])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

@@ -1,0 +1,108 @@
+# Converted from Python: tests/test_multisyntax_conformance.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from tools.multisyntax_conformance import ConformanceError, load_manifest, run_conformance
+# class MultiSyntaxConformanceTests(unittest.TestCase)
+craft MultiSyntaxConformanceTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temporary"]["cleanup"])
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.fixtures = self.root / 'fixtures'
+    change _tmp_assign := (self["root"] / "fixtures")
+    make _ := self["fixtures"]["mkdir"]()
+    # py-assign: self.source = self.fixtures / 'sample.py'
+    change _tmp_assign := (self["fixtures"] / "sample.py")
+    make _ := self["source"]["write_text"]("print(42)\n", "utf-8")
+    # py-assign: self.manifest = self.fixtures / 'manifest.json'
+    change _tmp_assign := (self["fixtures"] / "manifest.json")
+    # py-assign: self.reaper = self.root / 'reaper'
+    change _tmp_assign := (self["root"] / "reaper")
+    make _ := (self["reaper"] / "reaper")["mkdir"](true)
+    make _ := ((self["reaper"] / "reaper") / "__main__.py")["write_text"]("from .cli import main\\n", "utf-8")
+    make _ := ((self["reaper"] / "reaper") / "cli.py")["write_text"]("def main(): pass\\n", "utf-8")
+    make _ := (self["reaper"] / "pyproject.toml")["write_text"]("[project]\nname='reaper'\n", "utf-8")
+    make _ := ((self["reaper"] / "reaper") / "multisyntax.py")["write_text"]("REGISTRY = True\n", "utf-8")
+}
+
+craft MultiSyntaxConformanceTests__write_manifest(self, cases) {
+    make payload := {"schema": "pytyliki.reaper-syntax-conformance.v1", "cases": cases}
+    make _ := self["manifest"]["write_text"](json["dumps"](payload), "utf-8")
+}
+
+craft MultiSyntaxConformanceTests__test_loads_and_confines_fixture_paths(self) {
+    make _ := self["write_manifest"]([{"id": "python-basic", "syntax": "python", "source": "sample.py", "expected_valid": true}])
+    # py-assign: base, cases = load_manifest(self.manifest)
+    vary _tmp_assign := load_manifest(self["manifest"])
+    make base := _tmp_assign[0]
+    make cases := _tmp_assign[1]
+    make _ := self["assertEqual"](base, self["fixtures"]["resolve"]())
+    make _ := self["assertEqual"](cases[0]["source"], self["source"]["resolve"]())
+}
+
+craft MultiSyntaxConformanceTests__test_rejects_path_traversal_unknown_syntax_and_duplicates(self) {
+    each case_py in [{"id": "escape", "syntax": "python", "source": "../outside.py", "expected_valid": true}, {"id": "unknown", "syntax": "powershell", "source": "sample.py", "expected_valid": true}, {"id": "bad", "syntax": "python", "source": "sample.py", "expected_valid": "yes"}] {
+        make _ := self["write_manifest"]([case_py])
+        # py-with: self.assertRaises(ConformanceError)
+        make _ := load_manifest(self["manifest"])
+    }
+    make duplicate := {"id": "same", "syntax": "python", "source": "sample.py", "expected_valid": true}
+    make _ := self["write_manifest"]([duplicate, duplicate])
+    # py-with: self.assertRaisesRegex(ConformanceError, 'duplicate')
+    make _ := load_manifest(self["manifest"])
+}
+
+craft MultiSyntaxConformanceTests__test_rejects_symbolic_link_fixture(self) {
+    make link := (self["fixtures"] / "linked.py")
+    make _ := link["symlink_to"](self["source"])
+    make _ := self["write_manifest"]([{"id": "linked", "syntax": "python", "source": "linked.py", "expected_valid": true}])
+    # py-with: self.assertRaisesRegex(ConformanceError, 'symbolic links')
+    make _ := load_manifest(self["manifest"])
+}
+
+craft MultiSyntaxConformanceTests__test_runs_validator_without_shell_and_checks_expected_invalid_cases(self) {
+    make _ := self["write_manifest"]([{"id": "valid", "syntax": "python", "source": "sample.py", "expected_valid": true}, {"id": "invalid", "syntax": "brainfuck", "source": "sample.py", "expected_valid": false, "expected_error": "unmatched"}])
+    make calls := []
+    make responses := [subprocess["CompletedProcess"]([], 0, "{\"schema\": \"reaper.syntax-validation.v1\", \"syntax\": \"python\", \"valid\": true}", ""), subprocess["CompletedProcess"]([], 1, "", "unmatched '[' at source offset 2")]
+    craft runner(command) {
+        make _ := calls["append"]([command, kwargs])
+        yield responses["pop"](0)
+    }
+
+    make report := run_conformance(self["reaper"], self["manifest"], "python-test", runner)
+    make _ := self["assertEqual"](report["status"], "passed")
+    make _ := self["assertEqual"](report["passed"], 2)
+    make _ := self["assertFalse"](report["source_execution_performed"])
+    make _ := self["assertFalse"](calls[0][1]["shell"])
+    make _ := self["assertEqual"](calls[0][1]["cwd"], self["reaper"]["resolve"]())
+    make _ := self["assertIn"]("--check", calls[0][0])
+    make _ := self["assertIn"]("--json", calls[0][0])
+}
+
+craft MultiSyntaxConformanceTests__test_timeout_is_reported_as_a_failed_case(self) {
+    make _ := self["write_manifest"]([{"id": "slow", "syntax": "python", "source": "sample.py", "expected_valid": true}])
+    craft runner() {
+        # py-stmt: raise subprocess.TimeoutExpired(cmd=args[0], timeout=kwargs['timeout'])
+    }
+
+    make report := run_conformance(self["reaper"], self["manifest"], runner)
+    make _ := self["assertEqual"](report["failed"], 1)
+    make _ := self["assertIn"]("exceeded", report["cases"][0]["stderr"])
+}
+
+craft MultiSyntaxConformanceTests__test_requires_an_explicit_reaper_checkout(self) {
+    # py-with: self.assertRaises(ConformanceError)
+    make _ := run_conformance((self["root"] / "not-reaper"), self["manifest"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

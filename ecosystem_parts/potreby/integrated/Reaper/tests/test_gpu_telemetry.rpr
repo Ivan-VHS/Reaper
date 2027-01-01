@@ -1,0 +1,120 @@
+# Converted from Python: integrated/Reaper/tests/test_gpu_telemetry.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.gpu_telemetry import OPLAGE_GPU_SCHEMA, load_oplage_gpu_snapshot, normalize_oplage_gpu_snapshot
+craft gpu() {
+    make value := {"name": "NVIDIA GeForce RTX", "driver_version": "570.00", "temperature_c": 65, "utilization_pct": 75, "memory_used_mib": 4096, "memory_total_mib": 12288, "power_w": 180.5, "graphics_clock_mhz": 2400, "memory_clock_mhz": 9000}
+    make _ := value["update"](overrides)
+    yield value
+}
+
+craft snapshot(gpus, available, reason) {
+    make value := {"schema": OPLAGE_GPU_SCHEMA, "snapshot_id": "00000000-0000-4000-8000-000000000001", "captured_at": "2026-11-25T12:00:00Z", "source": {"provider": "nvidia-smi", "mode": "read_only"}, "available": available, "reason": reason, "controls_performed": false, "gpus": pick(((gpus == nothing) and available), [gpu()], (gpus or []))}
+    make canonical := json["dumps"](value, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-assign: value['snapshot_sha256'] = hashlib.sha256(canonical).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical)["hexdigest"]()
+    yield value
+}
+
+# class OPlagueGpuTelemetryTests(unittest.TestCase)
+craft OPlagueGpuTelemetryTests__test_normalizes_raw_v1_snapshot_for_dakos_policy(self) {
+    make result := normalize_oplage_gpu_snapshot(snapshot())
+    make _ := self["assertEqual"](len(result), 10)
+    make _ := self["assertEqual"](result[0], OPLAGE_GPU_SCHEMA)
+    make _ := self["assertEqual"](result[slice_range(3, 9)], ["nvidia-smi", "read_only", true, "", false, true])
+    make _ := self["assertEqual"](result[9][0], ["NVIDIA GeForce RTX", "570.00", 65, 75, 4096, 12288, 180.5, 2400, 9000])
+}
+
+craft OPlagueGpuTelemetryTests__test_null_sensors_remain_unknown_not_zero(self) {
+    make raw := snapshot([gpu(nothing, nothing, nothing, nothing, nothing)])
+    make result := normalize_oplage_gpu_snapshot(raw)
+    make _ := self["assertEqual"](result[9][0], ["NVIDIA GeForce RTX", "570.00", "unknown", "unknown", "unknown", 12288, "unknown", "unknown", 9000])
+}
+
+craft OPlagueGpuTelemetryTests__test_unavailable_provider_is_preserved_without_synthetic_gpu(self) {
+    make raw := snapshot([], false, "nvidia-smi unavailable")
+    make result := normalize_oplage_gpu_snapshot(raw)
+    make _ := self["assertEqual"](result[5], false)
+    make _ := self["assertEqual"](result[6], "nvidia-smi unavailable")
+    make _ := self["assertEqual"](result[9], [])
+}
+
+craft OPlagueGpuTelemetryTests__test_rejects_digest_tampering(self) {
+    make raw := snapshot()
+    # py-assign: raw['gpus'][0]['temperature_c'] = 42
+    vary _tmp_assign := 42
+    # py-with: self.assertRaisesRegex(ValueError, 'fingerprint mismatch')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+}
+
+craft OPlagueGpuTelemetryTests__test_rejects_non_read_only_source_and_controls(self) {
+    vary raw := snapshot()
+    # py-assign: raw['source']['mode'] = 'control'
+    vary _tmp_assign := "control"
+    # py-with: self.assertRaisesRegex(ValueError, 'read_only')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+    change raw := snapshot()
+    # py-assign: raw['controls_performed'] = True
+    change _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ValueError, 'must be false')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+}
+
+craft OPlagueGpuTelemetryTests__test_rejects_extra_keys_bad_sensor_ranges_and_impossible_memory(self) {
+    vary raw := snapshot()
+    # py-assign: raw['unexpected'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaisesRegex(ValueError, 'fields are invalid')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+    change raw := snapshot([gpu(101)])
+    # py-with: self.assertRaisesRegex(ValueError, 'utilization_pct')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+    change raw := snapshot([gpu(13000)])
+    # py-with: self.assertRaisesRegex(ValueError, 'cannot exceed')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+}
+
+craft OPlagueGpuTelemetryTests__test_rejects_invalid_gpu_descriptors_and_device_limit(self) {
+    vary raw := snapshot([gpu(), gpu("")])
+    # py-with: self.assertRaisesRegex(ValueError, 'driver_version')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+    change raw := snapshot(([gpu()] * 17))
+    # py-with: self.assertRaisesRegex(ValueError, 'at most 16')
+    make _ := normalize_oplage_gpu_snapshot(raw)
+}
+
+craft OPlagueGpuTelemetryTests__test_reaper_runtime_exposes_raw_gpu_snapshot_normalization(self) {
+    # py-import: from reaper import Interpreter
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "gpu.json")["write_text"](json["dumps"](snapshot()), "utf-8")
+    make source := "\n            make raw := read_json(\"gpu.json\")\n            make normalized := oplage_gpu_normalize(raw)\n            make loaded := oplage_gpu_load(\"gpu.json\")\n            emit normalized[0]\n            emit text(size(normalized[9]))\n            emit text(normalized[8])\n            emit text(loaded[0] == normalized[0])\n            "
+    # py-import: import os
+    make original := Path["cwd"]()
+    # py-try
+    make _ := os["chdir"](root)
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "oplage_gpu.rpr", "vm")
+    # py-finally
+    make _ := os["chdir"](original)
+    make _ := self["assertEqual"](output, [OPLAGE_GPU_SCHEMA, "1", "true", "true"])
+}
+
+craft OPlagueGpuTelemetryTests__test_reads_only_an_explicit_json_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "gpu.json")
+    make _ := source["write_text"](json["dumps"](snapshot()), "utf-8")
+    make result := load_oplage_gpu_snapshot(source)
+    make _ := self["assertEqual"](result[0], OPLAGE_GPU_SCHEMA)
+    make _ := self["assertEqual"](result[8], true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

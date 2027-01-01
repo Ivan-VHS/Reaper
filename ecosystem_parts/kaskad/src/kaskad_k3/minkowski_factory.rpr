@@ -1,0 +1,383 @@
+# Converted from Python: src/kaskad_k3/minkowski_factory.py
+# Target language: Reaper (.rpr)
+
+# Exact sign analysis for bounded families of symmetric quadratic forms.
+#
+# This is an applied Kaskad model; it does not alter K3 radix-1000 semantics.
+# Public numeric inputs are exact integers, Fractions, or rational strings.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from fractions import Fraction
+# py-import: from typing import Sequence
+make Sign := str
+make NEGATIVE := "-"
+make ZERO := "0"
+make POSITIVE := "+"
+make _ALL_SIGNS := frozenset([NEGATIVE, ZERO, POSITIVE])
+make _MAX_DIMENSION := 64
+# class MinkowskiFactoryError(ValueError)
+# Raised when a metric family or query violates its mathematical contract.
+craft _rational(value, name) {
+    if isinstance(value, bool) {
+        # py-stmt: raise MinkowskiFactoryError(f'{name} must not be boolean')
+    }
+    if isinstance(value, Fraction) {
+        yield value
+    }
+    if isinstance(value, int) {
+        yield Fraction(value)
+    }
+    if isinstance(value, str) {
+        # py-try
+        yield Fraction(value)
+        # py-except (ValueError, ZeroDivisionError)
+        # py-stmt: raise MinkowskiFactoryError(f'{name} must be an exact rational value') from exc
+    }
+    # py-stmt: raise MinkowskiFactoryError(f'{name} must be int, Fraction, or a rational string; floats are rejected')
+}
+
+craft _vector(values, dimension, name) {
+    if (isinstance(values, [str, bytes]) or (not isinstance(values, Sequence))) {
+        # py-stmt: raise MinkowskiFactoryError(f'{name} must be a sequence')
+    }
+    if (len(values) != dimension) {
+        # py-stmt: raise MinkowskiFactoryError(f'{name} dimension must be {dimension}')
+    }
+    yield tuple("(_rational(value, f'{name}[{index}]') for index, value in enumerate(values))")
+}
+
+craft _matrix(values, name) {
+    if (isinstance(values, [str, bytes]) or (not isinstance(values, Sequence)) or (not values)) {
+        # py-stmt: raise MinkowskiFactoryError(f'{name} must be a non-empty square matrix')
+    }
+    make dimension := len(values)
+    if (dimension > _MAX_DIMENSION) {
+        # py-stmt: raise MinkowskiFactoryError(f'{name} dimension exceeds {_MAX_DIMENSION}')
+    }
+    make rows := []
+    each _item in enumerate(values) {
+        if (isinstance(row, [str, bytes]) or (not isinstance(row, Sequence)) or (len(row) != dimension)) {
+            # py-stmt: raise MinkowskiFactoryError(f'{name} must be square')
+        }
+        make _ := rows["append"](tuple("(_rational(value, f'{name}[{row_index}]') for value in row)"))
+    }
+    make result := tuple(rows)
+    each i in range(dimension) {
+        each j in range((i + 1), dimension) {
+            if (result[i][j] != result[j][i]) {
+                # py-stmt: raise MinkowskiFactoryError(f'{name} must be symmetric')
+            }
+        }
+    }
+    yield result
+}
+
+craft _bounds(values, expected, name) {
+    if (isinstance(values, [str, bytes]) or (not isinstance(values, Sequence)) or (len(values) != expected)) {
+        # py-stmt: raise MinkowskiFactoryError(f'{name} must contain exactly {expected} closed intervals')
+    }
+    make result := []
+    each _item in enumerate(values) {
+        if (isinstance(pair, [str, bytes]) or (not isinstance(pair, Sequence)) or (len(pair) != 2)) {
+            # py-stmt: raise MinkowskiFactoryError(f'{name}[{index}] must be a (lower, upper) pair')
+        }
+        make lower := _rational(pair[0], text(name) ++ "[" ++ text(index) ++ "].lower")
+        make upper := _rational(pair[1], text(name) ++ "[" ++ text(index) ++ "].upper")
+        if (lower > upper) {
+            # py-stmt: raise MinkowskiFactoryError(f'{name}[{index}] lower bound exceeds upper bound')
+        }
+        make _ := result["append"]([lower, upper])
+    }
+    yield tuple(result)
+}
+
+craft _quadratic_value(matrix, vector) {
+    yield sum("(vector[i] * matrix[i][j] * vector[j] for i in range(len(vector)) for j in range(len(vector)))")
+}
+
+craft _interval_signs(lower, upper) {
+    if (lower > 0) {
+        yield frozenset([POSITIVE])
+    }
+    if (upper < 0) {
+        yield frozenset([NEGATIVE])
+    }
+    if ((lower == 0) and (upper == 0)) {
+        yield frozenset([ZERO])
+    }
+    if (lower == 0) {
+        yield frozenset([ZERO, POSITIVE])
+    }
+    if (upper == 0) {
+        yield frozenset([NEGATIVE, ZERO])
+    }
+    yield _ALL_SIGNS
+}
+
+# class SignSpectrum
+# Exact set of signs attained by a quadratic form over its parameter domain.
+# py-ann: signs: frozenset[Sign]
+# py-ann: minimum: Fraction
+# py-ann: maximum: Fraction
+craft SignSpectrum____post_init__(self) {
+    if ((not self["signs"]) or (not self["signs"]["issubset"](_ALL_SIGNS))) {
+        # py-stmt: raise MinkowskiFactoryError("signs must be a non-empty subset of {'-', '0', '+'}")
+    }
+    if (self["minimum"] > self["maximum"]) {
+        # py-stmt: raise MinkowskiFactoryError('minimum must not exceed maximum')
+    }
+}
+
+# @property
+craft SignSpectrum__marker(self) {
+    # Return a single sign, or '?' when the family does not determine one.
+    yield pick((len(self["signs"]) == 1), next(iter(self["signs"])), "?")
+}
+
+# @property
+craft SignSpectrum__notation(self) {
+    make order := [NEGATIVE, ZERO, POSITIVE]
+    yield (("{" + ", "["join"]("(sign for sign in order if sign in self.signs)")) + "}")
+}
+
+# class AffineQuadraticFamily
+# G(λ) = G0 + Σ λᵢHᵢ on a closed rational parameter box.
+#
+#     For a fixed vector v, vᵀG(λ)v is affine in λ. Its exact extrema occur
+#     at parameter-box endpoints. The box is connected, so a sign set
+#     containing both strict signs must also contain zero.
+#
+# py-ann: base: Sequence[Sequence[object]]
+# py-ann: directions: Sequence[Sequence[Sequence[object]]]
+# py-ann: bounds: Sequence[Sequence[object]]
+craft AffineQuadraticFamily____post_init__(self) {
+    make base := _matrix(self["base"], "base")
+    make dimension := len(base)
+    make directions := tuple("(_matrix(item, f'directions[{index}]') for index, item in enumerate(self.directions))")
+    if any("(len(item) != dimension for item in directions)") {
+        # py-stmt: raise MinkowskiFactoryError('all direction matrices must match the base dimension')
+    }
+    make bounds := _bounds(self["bounds"], len(directions))
+    make _ := object["__setattr__"](self, "base", base)
+    make _ := object["__setattr__"](self, "directions", directions)
+    make _ := object["__setattr__"](self, "bounds", bounds)
+}
+
+# @property
+craft AffineQuadraticFamily__dimension(self) {
+    yield len(self["base"])
+}
+
+craft AffineQuadraticFamily__evaluate(self, parameters) {
+    make values := _vector(parameters, len(self["directions"]), "parameters")
+    each _item in enumerate(zip(values, self["bounds"])) {
+        if (not ((lower <= value) and (value <= upper))) {
+            # py-stmt: raise MinkowskiFactoryError(f'parameters[{index}] lies outside its closed interval')
+        }
+    }
+    yield tuple("(tuple((self.base[i][j] + sum((values[k] * self.directions[k][i][j] for k in range(len(values)))) for j in range(self.dimension))) for i in range(self.dimension))")
+}
+
+craft AffineQuadraticFamily__quadratic_range(self, vector) {
+    make v := _vector(vector, self["dimension"])
+    make constant := _quadratic_value(self["base"], v)
+    # py-assign: lower = upper = constant
+    vary _tmp_assign := constant
+    vary lower := _tmp_assign
+    vary upper := _tmp_assign
+    each _item in zip(self["directions"], self["bounds"]) {
+        make coefficient := _quadratic_value(direction, v)
+        make endpoint_a := (coefficient * parameter_lower)
+        make endpoint_b := (coefficient * parameter_upper)
+        change lower := (lower + min(endpoint_a, endpoint_b))
+        change upper := (upper + max(endpoint_a, endpoint_b))
+    }
+    yield [lower, upper]
+}
+
+craft AffineQuadraticFamily__sign_spectrum(self, vector) {
+    # py-assign: lower, upper = self.quadratic_range(vector)
+    vary _tmp_assign := self["quadratic_range"](vector)
+    make lower := _tmp_assign[0]
+    make upper := _tmp_assign[1]
+    yield SignSpectrum(_interval_signs(lower, upper), lower, upper)
+}
+
+# class DiagonalMetricBox
+# Diagonal forms with independently varying rational coefficients.
+#
+#     The exact signature spectrum is computed by dynamic programming over
+#     attainable per-coordinate signs; the state count is O(n²), not 3ⁿ.
+#
+# py-ann: coefficient_bounds: Sequence[Sequence[object]]
+craft DiagonalMetricBox____post_init__(self) {
+    if (isinstance(self["coefficient_bounds"], [str, bytes]) or (not isinstance(self["coefficient_bounds"], Sequence)) or (not self["coefficient_bounds"])) {
+        # py-stmt: raise MinkowskiFactoryError('coefficient_bounds must be non-empty')
+    }
+    if (len(self["coefficient_bounds"]) > _MAX_DIMENSION) {
+        # py-stmt: raise MinkowskiFactoryError(f'dimension exceeds {_MAX_DIMENSION}')
+    }
+    make normalized := _bounds(self["coefficient_bounds"], len(self["coefficient_bounds"]), "coefficient_bounds")
+    make _ := object["__setattr__"](self, "coefficient_bounds", normalized)
+}
+
+# @property
+craft DiagonalMetricBox__dimension(self) {
+    yield len(self["coefficient_bounds"])
+}
+
+craft DiagonalMetricBox__evaluate(self, coefficients) {
+    make values := _vector(coefficients, self["dimension"], "coefficients")
+    each _item in enumerate(zip(values, self["coefficient_bounds"])) {
+        if (not ((lower <= value) and (value <= upper))) {
+            # py-stmt: raise MinkowskiFactoryError(f'coefficients[{index}] lies outside its closed interval')
+        }
+    }
+    yield tuple("(tuple((values[i] if i == j else Fraction(0) for j in range(self.dimension))) for i in range(self.dimension))")
+}
+
+craft DiagonalMetricBox__quadratic_range(self, vector) {
+    make v := _vector(vector, self["dimension"])
+    vary lower := Fraction(0)
+    vary upper := Fraction(0)
+    each _item in zip(v, self["coefficient_bounds"]) {
+        make weight := (component * component)
+        change lower := (lower + min((coefficient_lower * weight), (coefficient_upper * weight)))
+        change upper := (upper + max((coefficient_lower * weight), (coefficient_upper * weight)))
+    }
+    yield [lower, upper]
+}
+
+craft DiagonalMetricBox__sign_spectrum(self, vector) {
+    # py-assign: lower, upper = self.quadratic_range(vector)
+    vary _tmp_assign := self["quadratic_range"](vector)
+    make lower := _tmp_assign[0]
+    make upper := _tmp_assign[1]
+    yield SignSpectrum(_interval_signs(lower, upper), lower, upper)
+}
+
+craft DiagonalMetricBox__signature_spectrum(self) {
+    # Return all attainable (positive, negative, zero) inertia triples.
+    vary signatures := [[0, 0, 0]]
+    each _item in self["coefficient_bounds"] {
+        make attainable := _interval_signs(lower, upper)
+        make updated := set()
+        each _item in signatures {
+            each sign in attainable {
+                make _ := updated["add"]([(positive + (sign == POSITIVE)), (negative + (sign == NEGATIVE)), (zero + (sign == ZERO))])
+            }
+        }
+        change signatures := updated
+    }
+    yield frozenset(signatures)
+}
+
+craft inertia_signature(matrix) {
+    # Compute exact inertia (p, q, r) of a rational symmetric matrix.
+    #
+    #     Symmetric congruence elimination uses 1×1 pivots where possible and
+    #     nonsingular 2×2 off-diagonal blocks otherwise. No floating threshold
+    #     or numerical eigenvalue tolerance is involved.
+    #
+    make source := _matrix(matrix)
+    make work := "[list(row) for row in source]"
+    make size := len(work)
+    # py-assign: positive = negative = zero = 0
+    vary _tmp_assign := 0
+    vary positive := _tmp_assign
+    vary negative := _tmp_assign
+    vary zero := _tmp_assign
+    craft swap_indices(left, right) {
+        if (left == right) {
+            yield nothing
+        }
+        # py-assign: work[left], work[right] = (work[right], work[left])
+        vary _tmp_assign := [work[right], work[left]]
+        each row in work {
+            # py-assign: row[left], row[right] = (row[right], row[left])
+            change _tmp_assign := [row[right], row[left]]
+        }
+    }
+
+    vary pivot_index := 0
+    while (pivot_index < size) {
+        make diagonal_pivot := next("(index for index in range(pivot_index, size) if work[index][index] != 0)", nothing)
+        if (diagonal_pivot != nothing) {
+            make _ := swap_indices(pivot_index, diagonal_pivot)
+            vary pivot := work[pivot_index][pivot_index]
+            if (pivot > 0) {
+                change positive := (positive + 1)
+            } else {
+                change negative := (negative + 1)
+            }
+            each row_index in range((pivot_index + 1), size) {
+                each column_index in range((pivot_index + 1), size) {
+                    # py-aug: work[row_index][column_index] -= work[row_index][pivot_index] * work[pivot_index][column_index] / pivot
+                }
+            }
+            each index in range((pivot_index + 1), size) {
+                # py-assign: work[pivot_index][index] = Fraction(0)
+                change _tmp_assign := Fraction(0)
+                # py-assign: work[index][pivot_index] = Fraction(0)
+                change _tmp_assign := Fraction(0)
+            }
+            change pivot_index := (pivot_index + 1)
+            continue
+        }
+        vary off_diagonal_pivot := nothing
+        each row_index in range(pivot_index, size) {
+            each column_index in range((row_index + 1), size) {
+                if (work[row_index][column_index] != 0) {
+                    vary off_diagonal_pivot := [row_index, column_index]
+                    break
+                }
+            }
+            if (off_diagonal_pivot != nothing) {
+                break
+            }
+        }
+        if (off_diagonal_pivot == nothing) {
+            change zero := (zero + (size - pivot_index))
+            break
+        }
+        # py-assign: first, second = off_diagonal_pivot
+        change _tmp_assign := off_diagonal_pivot
+        make first := _tmp_assign[0]
+        make second := _tmp_assign[1]
+        make _ := swap_indices(pivot_index, first)
+        make _ := swap_indices((pivot_index + 1), second)
+        vary pivot := work[pivot_index][(pivot_index + 1)]
+        change positive := (positive + 1)
+        change negative := (negative + 1)
+        each row_index in range((pivot_index + 2), size) {
+            each column_index in range((pivot_index + 2), size) {
+                make correction := (((work[pivot_index][row_index] * work[(pivot_index + 1)][column_index]) + (work[(pivot_index + 1)][row_index] * work[pivot_index][column_index])) / pivot)
+                # py-aug: work[row_index][column_index] -= correction
+            }
+        }
+        each index in range((pivot_index + 2), size) {
+            # py-assign: work[pivot_index][index] = Fraction(0)
+            change _tmp_assign := Fraction(0)
+            # py-assign: work[index][pivot_index] = Fraction(0)
+            change _tmp_assign := Fraction(0)
+            # py-assign: work[pivot_index + 1][index] = Fraction(0)
+            change _tmp_assign := Fraction(0)
+            # py-assign: work[index][pivot_index + 1] = Fraction(0)
+            change _tmp_assign := Fraction(0)
+        }
+        change pivot_index := (pivot_index + 2)
+    }
+    yield [positive, negative, zero]
+}
+
+craft minkowski_interval_exact(ct, spatial) {
+    # Evaluate (ct)² - x² - y² - z² using exact rational arithmetic.
+    if (isinstance(spatial, [str, bytes]) or (not isinstance(spatial, Sequence)) or (len(spatial) != 3)) {
+        # py-stmt: raise MinkowskiFactoryError('spatial must contain exactly three coordinates')
+    }
+    make time_component := _rational(ct, "ct")
+    make coordinates := tuple("(_rational(value, f'spatial[{index}]') for index, value in enumerate(spatial))")
+    yield ((time_component * time_component) - sum("(value * value for value in coordinates)"))
+}
+
+make __all__ := ["AffineQuadraticFamily", "DiagonalMetricBox", "MinkowskiFactoryError", "SignSpectrum", "inertia_signature", "minkowski_interval_exact"]

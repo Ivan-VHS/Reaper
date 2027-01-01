@@ -1,0 +1,654 @@
+# Converted from Python: apps/duckcut/duckcut/ui.py
+# Target language: Reaper (.rpr)
+
+# Compact Tk desktop front end for DuckCut.
+# py-import: from __future__ import annotations
+# py-import: import queue, shutil, subprocess, tempfile, threading, tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from .media_engine import MediaEngineError, discover_tools, probe_media, render_project
+# py-import: from .model import ProjectError, add_track, new_project, remove_clip, split_clip, timeline_duration, validate_project
+# py-import: from .project_store import load_project, save_project
+# py-import: from .rpr_bridge import RprBridgeError, check_application_sources, validate_with_reaper
+# py-assign: BG, PANEL, FIELD, FG, MUTED, YELLOW = ('#0b0b0b', '#171717', '#252525', '#f4f4f0', '#999990', '#f2d300')
+vary _tmp_assign := ["#0b0b0b", "#171717", "#252525", "#f4f4f0", "#999990", "#f2d300"]
+make BG := _tmp_assign[0]
+make PANEL := _tmp_assign[1]
+make FIELD := _tmp_assign[2]
+make FG := _tmp_assign[3]
+make MUTED := _tmp_assign[4]
+make YELLOW := _tmp_assign[5]
+# class DuckCutApp
+craft DuckCutApp____init__(self, root) {
+    # py-assign: self.root, self.project, self.path = (root, new_project(), None)
+    vary _tmp_assign := [root, new_project(), nothing]
+    # py-assign: self.selected, self.dirty, self.rendering, self.closing = (None, False, False, False)
+    change _tmp_assign := [nothing, false, false, false]
+    # py-assign: self.ffmpeg, self.ffprobe = discover_tools()
+    change _tmp_assign := discover_tools()
+    # py-assign: self.events, self.cancel = (queue.Queue(), None)
+    change _tmp_assign := [queue["Queue"](), nothing]
+    # py-assign: self.image = None
+    change _tmp_assign := nothing
+    make _ := root["title"]("DuckCut · Duck")
+    make _ := root["geometry"]("1120x740")
+    make _ := root["minsize"](880, 600)
+    make _ := root["configure"](BG)
+    make _ := root["protocol"]("WM_DELETE_WINDOW", self["close"])
+    make _ := self["build"]()
+    make _ := self["refresh"]()
+    make _ := root["after"](120, self["poll"])
+    if ((not self["ffmpeg"]) or (not self["ffprobe"])) {
+        make _ := self["status"]["set"]("Установи FFmpeg + FFprobe и добавь их в PATH.")
+    }
+}
+
+craft DuckCutApp__button(self, parent, text, command, primary) {
+    yield tk["Button"](parent, text, command, nothing, pick(primary, YELLOW, FIELD), pick(primary, BG, FG), YELLOW, "flat", 0, 9, 6, ["Segoe UI", 9, "bold"])
+}
+
+craft DuckCutApp__build(self) {
+    make top := tk["Frame"](self["root"], BG, 14, 10)
+    make _ := top["pack"]("x")
+    make _ := tk["Label"](top, "DuckCut", BG, FG, ["Segoe UI", 22, "bold"])["pack"]("left")
+    make _ := tk["Label"](top, "ПРОСТОЙ ВИДЕОМОНТАЖ", BG, MUTED, ["Segoe UI", 8, "bold"])["pack"]("left", 12)
+    make actions := tk["Frame"](top, BG)
+    make _ := actions["pack"]("right")
+    each _item in [["Новый", self["new"]], ["Открыть", self["open"]], ["Сохранить", self["save"]], ["+ Медиа", self["import_media"]], ["Экспорт", self["export"]]] {
+        make _ := self["button"](actions, label, fn, (label in ["+ Медиа", "Экспорт"]))["pack"]("left", 2)
+    }
+    make _ := ttk["Separator"](self["root"])["pack"]("x")
+    make split := ttk["Panedwindow"](self["root"], "horizontal")
+    make _ := split["pack"]("both", true, 14, 12)
+    make main := tk["Frame"](split, BG)
+    make side := tk["Frame"](split, PANEL, 12, 10, 275)
+    make _ := side["pack_propagate"](false)
+    make _ := split["add"](main, 4)
+    make _ := split["add"](side, 1)
+    make preview := tk["Frame"](main, PANEL, 10, 8)
+    make _ := preview["pack"]("both", true)
+    make bar := tk["Frame"](preview, PANEL)
+    make _ := bar["pack"]("x")
+    make _ := tk["Label"](bar, "ПРЕДПРОСМОТР", PANEL, MUTED)["pack"]("left")
+    make _ := self["button"](bar, "Кадр", self["preview_frame"])["pack"]("right")
+    make _ := self["button"](bar, "▶ Исходник", self["play_source"])["pack"]("right", 3)
+    # py-assign: self.preview = tk.Label(preview, text='Добавь видео или изображение', bg='#050505', fg=MUTED, font=('Segoe UI', 13))
+    vary _tmp_assign := tk["Label"](preview, "Добавь видео или изображение", "#050505", MUTED, ["Segoe UI", 13])
+    make _ := self["preview"]["pack"]("both", true, 7)
+    # py-assign: self.preview_note = tk.Label(preview, text='Кадр исходного файла', bg=PANEL, fg=MUTED, anchor='w')
+    change _tmp_assign := tk["Label"](preview, "Кадр исходного файла", PANEL, MUTED, "w")
+    make _ := self["preview_note"]["pack"]("x")
+    make row := tk["Frame"](main, BG, 8)
+    make _ := row["pack"]("x")
+    make _ := tk["Label"](row, "ТАЙМЛАЙН", BG, FG, ["Segoe UI", 10, "bold"])["pack"]("left")
+    # py-assign: self.duration = tk.Label(row, text='0 сек', bg=BG, fg=YELLOW)
+    change _tmp_assign := tk["Label"](row, "0 сек", BG, YELLOW)
+    make _ := self["duration"]["pack"]("right")
+    make _ := self["button"](row, "+ Видео", "lambda: self.add_track('video')")["pack"]("right", 3)
+    make _ := self["button"](row, "+ Звук", "lambda: self.add_track('audio')")["pack"]("right", 3)
+    make frame := tk["Frame"](main, PANEL)
+    make _ := frame["pack"]("x", [0, 4])
+    # py-assign: self.timeline = tk.Canvas(frame, bg='#111111', height=224, highlightthickness=0, scrollregion=(0, 0, 900, 260))
+    change _tmp_assign := tk["Canvas"](frame, "#111111", 224, 0, [0, 0, 900, 260])
+    make _ := self["timeline"]["grid"](0, 0, "nsew")
+    make xscroll := ttk["Scrollbar"](frame, "horizontal", self["timeline"]["xview"])
+    make yscroll := ttk["Scrollbar"](frame, "vertical", self["timeline"]["yview"])
+    make _ := xscroll["grid"](1, 0, "ew")
+    make _ := yscroll["grid"](0, 1, "ns")
+    make _ := self["timeline"]["configure"](xscroll["set"], yscroll["set"])
+    make _ := frame["grid_columnconfigure"](0, 1)
+    make _ := frame["grid_rowconfigure"](0, 1)
+    make _ := self["timeline"]["bind"]("<Button-1>", self["select_timeline"])
+    make ops := tk["Frame"](main, BG, 6)
+    make _ := ops["pack"]("x")
+    each _item in [["Разрезать", self["split"]], ["− 0.25 с", "lambda: self.nudge(-0.25)"], ["+ 0.25 с", "lambda: self.nudge(0.25)"], ["Удалить", self["delete"]]] {
+        make _ := self["button"](ops, label, fn)["pack"]("right", 2)
+    }
+    make _ := tk["Label"](side, "СВОЙСТВА КЛИПА", PANEL, FG, ["Segoe UI", 10, "bold"])["pack"]("w")
+    # py-assign: self.fields = {}
+    change _tmp_assign := {}
+    each _item in [["position", "Позиция, сек"], ["source_in", "Начало, сек"], ["source_out", "Конец, сек"], ["volume_db", "Громкость, dB"], ["fade_in", "Fade in"], ["fade_out", "Fade out"], ["title", "Титр"]] {
+        make _ := self["field"](side, key, label)
+    }
+    make _ := self["button"](side, "Применить свойства", self["apply_clip"], true)["pack"]("x", [7, 9])
+    make _ := ttk["Separator"](side)["pack"]("x", 6)
+    make _ := tk["Label"](side, "ПАРАМЕТРЫ ЭКСПОРТА", PANEL, FG, ["Segoe UI", 10, "bold"])["pack"]("w")
+    # py-assign: self.options = {}
+    change _tmp_assign := {}
+    each _item in [["resolution", "Разрешение", "1920x1080", ["1280x720", "1920x1080", "2560x1440", "3840x2160"]], ["fps", "Кадров/с", "30", ["24", "25", "30", "48", "50", "60"]], ["container", "Файл", "mp4", ["mp4", "mkv", "mov"]], ["video_codec", "Видео", "h264", ["h264", "h265", "av1"]], ["audio_codec", "Аудио", "aac", ["aac", "opus", "pcm_s16le"]], ["preset", "Скорость", "medium", ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"]], ["crf", "Качество", "20", ["16", "18", "20", "23", "28", "32"]]] {
+        # py-assign: self.options[key] = tk.StringVar(value=default)
+        change _tmp_assign := tk["StringVar"](default)
+        make _ := tk["Label"](side, label, PANEL, MUTED, ["Segoe UI", 8])["pack"]("w", [4, 1])
+        make _ := ttk["Combobox"](side, self["options"][key], values, "readonly")["pack"]("x")
+    }
+    make _ := self["button"](side, "Применить профиль", self["apply_profile"])["pack"]("x", 7)
+    make _ := ttk["Separator"](side)["pack"]("x", 6)
+    make _ := tk["Label"](side, "ЭФФЕКТ", PANEL, FG, ["Segoe UI", 10, "bold"])["pack"]("w")
+    # py-assign: self.effect = tk.StringVar(value='brightness')
+    change _tmp_assign := tk["StringVar"]("brightness")
+    # py-assign: self.effect_value = tk.StringVar(value='0.1')
+    change _tmp_assign := tk["StringVar"]("0.1")
+    make _ := ttk["Combobox"](side, self["effect"], ["brightness", "contrast", "saturation", "blur", "sharpen", "grayscale", "vignette"], "readonly")["pack"]("x", 4)
+    make _ := tk["Entry"](side, self["effect_value"], FIELD, FG, YELLOW, "flat")["pack"]("x")
+    make _ := self["button"](side, "Добавить эффект", self["add_effect"])["pack"]("x", 4)
+    make _ := self["button"](side, "Сбросить эффекты", self["clear_effects"])["pack"]("x")
+    make footer := tk["Frame"](self["root"], "#080808", 12, 7)
+    make _ := footer["pack"]("x")
+    # py-assign: self.status = tk.StringVar(value='Готово')
+    change _tmp_assign := tk["StringVar"]("Готово")
+    make _ := tk["Label"](footer, self["status"], "#080808", MUTED, "w")["pack"]("left", "x", true)
+    # py-assign: self.progress = ttk.Progressbar(footer, length=150, maximum=100)
+    change _tmp_assign := ttk["Progressbar"](footer, 150, 100)
+    make _ := self["progress"]["pack"]("right", 6)
+    # py-assign: self.cancel_button = self.button(footer, 'Отмена', self.cancel_export)
+    change _tmp_assign := self["button"](footer, "Отмена", self["cancel_export"])
+    make _ := self["cancel_button"]["pack"]("right")
+    make _ := self["cancel_button"]["configure"]("disabled")
+}
+
+craft DuckCutApp__field(self, parent, key, label) {
+    make _ := tk["Label"](parent, label, PANEL, MUTED, ["Segoe UI", 8])["pack"]("w", [5, 1])
+    # py-assign: self.fields[key] = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    make _ := tk["Entry"](parent, self["fields"][key], FIELD, FG, YELLOW, "flat")["pack"]("x")
+}
+
+craft DuckCutApp__chosen(self) {
+    if self["selected"] {
+        # py-assign: tid, cid = self.selected
+        vary _tmp_assign := self["selected"]
+        make tid := _tmp_assign[0]
+        make cid := _tmp_assign[1]
+        each track in self["project"]["tracks"] {
+            if (track["id"] == tid) {
+                each clip in track["clips"] {
+                    if (clip["id"] == cid) {
+                        yield [track, clip]
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft DuckCutApp__accept(self, project, note) {
+    change project := validate_project(project)
+    make _ := validate_with_reaper(project)
+    # py-assign: self.project = project
+    vary _tmp_assign := project
+    # py-assign: self.dirty = True
+    change _tmp_assign := true
+    make _ := self["root"]["title"]((("DuckCut · " + project["name"]) + " *"))
+    make _ := self["refresh"]()
+    make _ := self["status"]["set"](note)
+}
+
+craft DuckCutApp__refresh(self) {
+    make duration := timeline_duration(self["project"])
+    make _ := self["duration"]["configure"](text(duration) ++ " сек")
+    make scale := 72.0
+    make left := 122
+    make top := 30
+    make row_height := 42
+    make total := max(10.0, duration)
+    make width := max(820, int(((left + (total * scale)) + 48)))
+    make height := max(224, ((top + (len(self["project"]["tracks"]) * row_height)) + 12))
+    make _ := self["timeline"]["delete"]("all")
+    make _ := self["timeline"]["configure"]([0, 0, width, height])
+    make _ := self["timeline"]["create_rectangle"](0, 0, width, height, "#111111", "")
+    make _ := self["timeline"]["create_rectangle"](0, 0, (left - 8), height, "#191919", "")
+    make _ := self["timeline"]["create_text"](14, 15, "ДОРОЖКИ", "w", MUTED, ["Segoe UI", 8, "bold"])
+    make tick_step := pick((total <= 18), 1, pick((total <= 90), 5, 10))
+    each second in range(0, (int(total) + tick_step), tick_step) {
+        make x := (left + (second * scale))
+        make _ := self["timeline"]["create_line"](x, (top - 5), x, height, "#303030", [2, 4])
+        make _ := self["timeline"]["create_text"]((x + 3), 15, text(second) ++ "s", "w", MUTED, ["Segoe UI", 8])
+    }
+    each _item in enumerate(self["project"]["tracks"]) {
+        make y := (top + (index * row_height))
+        make lane := pick(((index % 2) == 0), "#1b1b1b", "#151515")
+        make _ := self["timeline"]["create_rectangle"](0, (y - 1), width, ((y + row_height) - 2), lane, "")
+        make kind_label := pick((track["kind"] == "video"), "VIDEO", "AUDIO")
+        make _ := self["timeline"]["create_text"](14, (y + 12), track["name"], "w", FG, ["Segoe UI", 9, "bold"])
+        make _ := self["timeline"]["create_text"](14, (y + 27), kind_label, "w", MUTED, ["Segoe UI", 7])
+        each clip in track["clips"] {
+            make clip_duration := (clip["source_out"] - clip["source_in"])
+            make x1 := (left + (clip["position"] * scale))
+            make x2 := (x1 + max(24, (clip_duration * scale)))
+            make selected := (self["selected"] == [track["id"], clip["id"]])
+            make colour := pick(selected, "#665900", pick((track["kind"] == "video"), "#45402a", "#29443a"))
+            make outline := pick(selected, YELLOW, pick((track["kind"] == "video"), "#9e8b36", "#527765"))
+            make tags := ["clip", "clip:" ++ text(track["id"]) ++ ":" ++ text(clip["id"])]
+            make _ := self["timeline"]["create_rectangle"](x1, (y + 4), x2, ((y + row_height) - 6), colour, outline, pick(selected, 2, 1), tags)
+            vary label := Path(clip["path"])["name"]
+            if clip["title"] {
+                change label := (label + (" · " + clip["title"]))
+            }
+            make _ := self["timeline"]["create_text"]((x1 + 6), (y + (row_height / 2)), label, "w", FG, ["Segoe UI", 8], max(30, ((x2 - x1) - 12)), tags)
+        }
+    }
+    make found := self["chosen"]()
+    if found {
+        each _item in found[1]["items"]() {
+            if (key in self["fields"]) {
+                make _ := self["fields"][key]["set"](str(value))
+            }
+        }
+    }
+}
+
+craft DuckCutApp__select_timeline(self, event) {
+    make x := self["timeline"]["canvasx"](event["x"])
+    make y := self["timeline"]["canvasy"](event["y"])
+    each item in reversed(self["timeline"]["find_overlapping"](x, y, x, y)) {
+        each tag in self["timeline"]["gettags"](item) {
+            if tag["startswith"]("clip:") {
+                make parts := tag["split"](":", 2)
+                if (len(parts) == 3) {
+                    # py-assign: self.selected = (parts[1], parts[2])
+                    vary _tmp_assign := [parts[1], parts[2]]
+                    make _ := self["refresh"]()
+                    yield nothing
+                }
+            }
+        }
+    }
+}
+
+craft DuckCutApp__add_track(self, kind) {
+    # py-try
+    make _ := self["accept"](add_track(self["project"], kind), "Дорожка добавлена.")
+    # py-except (ProjectError, RprBridgeError)
+    make _ := messagebox["showerror"]("DuckCut", str(e))
+}
+
+craft DuckCutApp__import_media(self) {
+    if (not self["ffprobe"]) {
+        make _ := messagebox["showerror"]("DuckCut", "Установи FFprobe из комплекта FFmpeg.")
+        yield nothing
+    }
+    make paths := filedialog["askopenfilenames"]("Добавить медиа", [["Медиа", "*.mp4 *.mkv *.mov *.avi *.webm *.mp3 *.wav *.m4a *.flac *.png *.jpg *.jpeg *.webp"], ["Все файлы", "*.*"]])
+    each path in paths {
+        # py-try
+        make info := probe_media(path, self["ffprobe"])
+        make kind := pick(info["has_video"], "video", "audio")
+        vary track := next("(t for t in self.project['tracks'] if t['kind'] == kind)", nothing)
+        vary candidate := self["project"]
+        if (track == nothing) {
+            change candidate := add_track(candidate, kind)
+            change track := candidate["tracks"][(-1)]
+        }
+        make clips := "[c for t in candidate['tracks'] for c in t['clips']]"
+        vary serial := (len(clips) + 1)
+        vary cid := "clip-" ++ text(serial)
+        while any("(c['id'] == cid for c in clips)") {
+            change serial := (serial + 1)
+            change cid := "clip-" ++ text(serial)
+        }
+        make start := max("(c['position'] + c['source_out'] - c['source_in'] for t in candidate['tracks'] if t['kind'] == kind for c in t['clips'])", 0.0)
+        make image := (Path(path)["suffix"]["lower"]() in [".png", ".jpg", ".jpeg", ".webp", ".bmp"])
+        make clip := {"id": cid, "kind": pick(image, "image", kind), "path": info["path"], "position": start, "source_in": 0, "source_out": info["duration"], "volume_db": 0, "fade_in": 0, "fade_out": 0, "title": "", "effects": [], "has_audio": info["has_audio"], "has_video": info["has_video"]}
+        make tracks := "[{**t, 'clips': t['clips'] + ([clip] if t['id'] == track['id'] else [])} for t in candidate['tracks']]"
+        make _ := self["accept"]({"tracks": tracks}, ("Добавлено: " + Path(path)["name"]))
+        # py-assign: self.selected = (track['id'], cid)
+        vary _tmp_assign := [track["id"], cid]
+        make _ := self["refresh"]()
+        # py-except (ProjectError, MediaEngineError, RprBridgeError)
+        make _ := messagebox["showerror"]("DuckCut · импорт", str(e))
+    }
+}
+
+craft DuckCutApp__update_clip(self, clip, track, note) {
+    make tracks := "[{**t, 'clips': [clip if c['id'] == clip['id'] else c for c in t['clips']]} if t['id'] == track['id'] else t for t in self.project['tracks']]"
+    make _ := self["accept"]({"tracks": tracks}, note)
+}
+
+craft DuckCutApp__apply_clip(self) {
+    make found := self["chosen"]()
+    if (not found) {
+        yield nothing
+    }
+    # py-assign: track, clip = found
+    vary _tmp_assign := found
+    make track := _tmp_assign[0]
+    make clip := _tmp_assign[1]
+    make changed := dict(clip)
+    # py-try
+    each key in ["position", "source_in", "source_out", "volume_db", "fade_in", "fade_out"] {
+        # py-assign: changed[key] = float(self.fields[key].get().replace(',', '.'))
+        change _tmp_assign := float(self["fields"][key]["get"]()["replace"](",", "."))
+    }
+    # py-assign: changed['title'] = self.fields['title'].get()
+    change _tmp_assign := self["fields"]["title"]["get"]()
+    make _ := self["update_clip"](changed, track, "Свойства применены.")
+    # py-except (ValueError, ProjectError, RprBridgeError)
+    make _ := messagebox["showerror"]("DuckCut", str(e))
+}
+
+craft DuckCutApp__split(self) {
+    make found := self["chosen"]()
+    if found {
+        # py-assign: t, c = found
+        vary _tmp_assign := found
+        make t := _tmp_assign[0]
+        make c := _tmp_assign[1]
+        # py-try
+        make _ := self["accept"](split_clip(self["project"], t["id"], c["id"], (c["position"] + ((c["source_out"] - c["source_in"]) / 2))), "Клип разрезан.")
+        # py-except (ProjectError, RprBridgeError)
+        make _ := messagebox["showerror"]("DuckCut", str(e))
+    }
+}
+
+craft DuckCutApp__nudge(self, delta) {
+    make found := self["chosen"]()
+    if found {
+        # py-assign: t, c = found
+        vary _tmp_assign := found
+        make t := _tmp_assign[0]
+        make c := _tmp_assign[1]
+        make clip := dict(c)
+        # py-assign: clip['position'] = max(0, c['position'] + delta)
+        vary _tmp_assign := max(0, (c["position"] + delta))
+        # py-try
+        make _ := self["update_clip"](clip, t, "Клип перемещён.")
+        # py-except (ProjectError, RprBridgeError)
+        make _ := messagebox["showerror"]("DuckCut", str(e))
+    }
+}
+
+craft DuckCutApp__delete(self) {
+    make found := self["chosen"]()
+    if found {
+        # py-try
+        make _ := self["accept"](remove_clip(self["project"], found[0]["id"], found[1]["id"]), "Клип удалён.")
+        # py-assign: self.selected = None
+        vary _tmp_assign := nothing
+        make _ := self["refresh"]()
+        # py-except (ProjectError, RprBridgeError)
+        make _ := messagebox["showerror"]("DuckCut", str(e))
+    }
+}
+
+craft DuckCutApp__add_effect(self) {
+    make found := self["chosen"]()
+    if found {
+        # py-assign: t, c = found
+        vary _tmp_assign := found
+        make t := _tmp_assign[0]
+        make c := _tmp_assign[1]
+        make clip := dict(c)
+        # py-try
+        # py-assign: clip['effects'] = c['effects'] + [{'kind': self.effect.get(), 'value': float(self.effect_value.get().replace(',', '.'))}]
+        vary _tmp_assign := (c["effects"] + [{"kind": self["effect"]["get"](), "value": float(self["effect_value"]["get"]()["replace"](",", "."))}])
+        make _ := self["update_clip"](clip, t, "Эффект добавлен.")
+        # py-except (ValueError, ProjectError, RprBridgeError)
+        make _ := messagebox["showerror"]("DuckCut", str(e))
+    }
+}
+
+craft DuckCutApp__clear_effects(self) {
+    make found := self["chosen"]()
+    if found {
+        # py-assign: t, c = found
+        vary _tmp_assign := found
+        make t := _tmp_assign[0]
+        make c := _tmp_assign[1]
+        make clip := dict(c)
+        # py-assign: clip['effects'] = []
+        vary _tmp_assign := []
+        # py-try
+        make _ := self["update_clip"](clip, t, "Эффекты сброшены.")
+        # py-except (ProjectError, RprBridgeError)
+        make _ := messagebox["showerror"]("DuckCut", str(e))
+    }
+}
+
+craft DuckCutApp__apply_profile(self) {
+    # py-try
+    # py-assign: w, h = (int(v) for v in self.options['resolution'].get().split('x'))
+    vary _tmp_assign := "(int(v) for v in self.options['resolution'].get().split('x'))"
+    make w := _tmp_assign[0]
+    make h := _tmp_assign[1]
+    make p := {"width": w, "height": h, "fps": int(self["options"]["fps"]["get"]())}
+    make r := {"container": self["options"]["container"]["get"](), "video_codec": self["options"]["video_codec"]["get"](), "audio_codec": self["options"]["audio_codec"]["get"](), "preset": self["options"]["preset"]["get"](), "crf": int(self["options"]["crf"]["get"]())}
+    make _ := self["accept"]({"profile": p, "render": r}, "Профиль применён.")
+    # py-except (ValueError, ProjectError, RprBridgeError)
+    make _ := messagebox["showerror"]("DuckCut", str(e))
+}
+
+craft DuckCutApp__preview_frame(self) {
+    make found := self["chosen"]()
+    if (not found) {
+        yield nothing
+    }
+    make clip := found[1]
+    if (clip["kind"] == "audio") {
+        make _ := self["preview"]["configure"]("", "Аудиоклип")
+        yield nothing
+    }
+    if (not self["ffmpeg"]) {
+        yield nothing
+    }
+    make out := (Path(tempfile["gettempdir"]()) / "duckcut-preview.png")
+    # py-try
+    make r := subprocess["run"]([self["ffmpeg"], "-hide_banner", "-loglevel", "error", "-y", "-ss", str(clip["source_in"]), "-i", clip["path"], "-frames:v", "1", "-vf", "scale=720:405:force_original_aspect_ratio=decrease", str(out)], true, true, 30)
+    if r["returncode"] {
+        # py-stmt: raise MediaEngineError(r.stderr[-800:])
+    }
+    # py-assign: self.image = tk.PhotoImage(file=str(out))
+    vary _tmp_assign := tk["PhotoImage"](str(out))
+    make _ := self["preview"]["configure"](self["image"], "")
+    make _ := self["preview_note"]["configure"](Path(clip["path"])["name"])
+    # py-except (OSError, subprocess.TimeoutExpired, MediaEngineError, tk.TclError)
+    make _ := self["status"]["set"](str(e))
+}
+
+craft DuckCutApp__play_source(self) {
+    make found := self["chosen"]()
+    if (not found) {
+        yield nothing
+    }
+    make c := found[1]
+    make player := shutil["which"]("ffplay")
+    if (not player) {
+        make _ := self["status"]["set"]("FFplay необязателен; доступен просмотр кадра.")
+        yield nothing
+    }
+    # py-try
+    make _ := subprocess["Popen"]([player, "-autoexit", "-ss", str(c["source_in"]), "-t", str((c["source_out"] - c["source_in"])), c["path"]], subprocess["DEVNULL"], subprocess["DEVNULL"], subprocess["DEVNULL"])
+    # py-except OSError
+    make _ := self["status"]["set"](str(e))
+}
+
+craft DuckCutApp__new(self) {
+    if (self["dirty"] and (not messagebox["askyesno"]("DuckCut", "Отбросить изменения?"))) {
+        yield nothing
+    }
+    # py-assign: self.project, self.path, self.selected, self.dirty = (new_project(), None, None, False)
+    vary _tmp_assign := [new_project(), nothing, nothing, false]
+    make _ := self["refresh"]()
+    make _ := self["status"]["set"]("Новый проект.")
+}
+
+craft DuckCutApp__open(self) {
+    make path := filedialog["askopenfilename"]("Открыть проект", [["DuckCut / Reaper", "*.rpr"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make p := load_project(path)
+    make _ := validate_with_reaper(p)
+    # py-assign: self.project, self.path, self.selected, self.dirty = (p, Path(path), None, False)
+    vary _tmp_assign := [p, Path(path), nothing, false]
+    make _ := self["sync_options"]()
+    make _ := self["refresh"]()
+    make _ := self["status"]["set"](("Открыт: " + Path(path)["name"]))
+    # py-except (ProjectError, RprBridgeError)
+    make _ := messagebox["showerror"]("DuckCut", str(e))
+}
+
+craft DuckCutApp__sync_options(self) {
+    # py-assign: p, r = (self.project['profile'], self.project['render'])
+    vary _tmp_assign := [self["project"]["profile"], self["project"]["render"]]
+    make p := _tmp_assign[0]
+    make r := _tmp_assign[1]
+    make values := [["resolution", text(p["width"]) ++ "x" ++ text(p["height"])], ["fps", p["fps"]], ["container", r["container"]], ["video_codec", r["video_codec"]], ["audio_codec", r["audio_codec"]], ["preset", r["preset"]], ["crf", r["crf"]]]
+    each _item in values {
+        make _ := self["options"][key]["set"](str(value))
+    }
+}
+
+craft DuckCutApp__save(self) {
+    if self["rendering"] {
+        yield nothing
+    }
+    make path := (self["path"] or filedialog["asksaveasfilename"](".rpr", "Новый проект.rpr", [["DuckCut / Reaper", "*.rpr"]]))
+    if (not path) {
+        yield nothing
+    }
+    # py-try
+    make _ := validate_with_reaper(self["project"])
+    make _ := save_project(path, self["project"])
+    # py-assign: self.path = Path(path)
+    vary _tmp_assign := Path(path)
+    # py-assign: self.dirty = False
+    change _tmp_assign := false
+    make _ := self["status"]["set"](("Сохранено: " + self["path"]["name"]))
+    # py-except (ProjectError, RprBridgeError)
+    make _ := messagebox["showerror"]("DuckCut", str(e))
+}
+
+craft DuckCutApp__export(self) {
+    if self["rendering"] {
+        yield nothing
+    }
+    # py-try
+    if (timeline_duration(self["project"]) <= 0) {
+        # py-stmt: raise ProjectError('Добавь клипы на таймлайн.')
+    }
+    if ((not self["ffmpeg"]) or (not self["ffprobe"])) {
+        # py-stmt: raise MediaEngineError('Нужны FFmpeg и FFprobe.')
+    }
+    make _ := validate_with_reaper(self["project"])
+    # py-except (ProjectError, MediaEngineError, RprBridgeError)
+    make _ := messagebox["showerror"]("DuckCut", str(e))
+    yield nothing
+    make ext := self["project"]["render"]["container"]
+    make name := ((pick(self["path"], self["path"]["stem"], self["project"]["name"]) + ".") + ext)
+    make output := filedialog["asksaveasfilename"]("Экспорт", ("." + ext), name, [[ext["upper"](), ("*." + ext)]])
+    if (not output) {
+        yield nothing
+    }
+    if (Path(output)["exists"]() and (not messagebox["askyesno"]("DuckCut", "Перезаписать файл?"))) {
+        yield nothing
+    }
+    # py-assign: self.rendering = True
+    vary _tmp_assign := true
+    # py-assign: self.cancel = threading.Event()
+    change _tmp_assign := threading["Event"]()
+    make _ := self["export_button_state"]("disabled")
+    make _ := self["cancel_button"]["configure"]("normal")
+    make _ := self["progress"]["configure"](0)
+    make snapshot := validate_project(self["project"])
+    craft worker() {
+        # py-try
+        make result := render_project(snapshot, output, self["ffmpeg"], self["ffprobe"], "lambda ratio, note: self.events.put(('progress', (ratio, note)))", self["cancel"])
+        make _ := self["events"]["put"](["done", str(result)])
+        # py-except Exception
+        make _ := self["events"]["put"](["error", str(e)])
+    }
+
+    make _ := threading["Thread"](worker, "DuckCut-render", true)["start"]()
+    make _ := self["status"]["set"]("Идёт экспорт…")
+}
+
+craft DuckCutApp__export_button_state(self, state) {
+    each widget in self["root"]["winfo_children"]() {
+        if isinstance(widget, tk["Frame"]) {
+            each child in widget["winfo_children"]() {
+                if isinstance(child, tk["Frame"]) {
+                    each button in child["winfo_children"]() {
+                        if (isinstance(button, tk["Button"]) and (button["cget"]("text") == "Экспорт")) {
+                            make _ := button["configure"](state)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+craft DuckCutApp__cancel_export(self) {
+    if self["cancel"] {
+        make _ := self["cancel"]["set"]()
+        make _ := self["status"]["set"]("Останавливаю экспорт…")
+    }
+}
+
+craft DuckCutApp__poll(self) {
+    while true {
+        # py-try
+        # py-assign: kind, payload = self.events.get_nowait()
+        vary _tmp_assign := self["events"]["get_nowait"]()
+        make kind := _tmp_assign[0]
+        make payload := _tmp_assign[1]
+        # py-except queue.Empty
+        break
+        if (kind == "progress") {
+            # py-assign: ratio, note = payload
+            vary _tmp_assign := payload
+            make ratio := _tmp_assign[0]
+            make note := _tmp_assign[1]
+            make _ := self["progress"]["configure"]((ratio * 100))
+            make _ := self["status"]["set"](note)
+            continue
+        }
+        # py-assign: self.rendering = False
+        vary _tmp_assign := false
+        make _ := self["export_button_state"]("normal")
+        make _ := self["cancel_button"]["configure"]("disabled")
+        if (kind == "done") {
+            make _ := self["progress"]["configure"](100)
+            make _ := self["status"]["set"](("Готово: " + payload))
+            make _ := messagebox["showinfo"]("DuckCut", ("Видео экспортировано:\n" + payload), self["root"])
+        } else {
+            make _ := self["status"]["set"]("Экспорт не завершён.")
+            make _ := messagebox["showerror"]("DuckCut", payload, self["root"])
+        }
+    }
+    if (not self["closing"]) {
+        make _ := self["root"]["after"](120, self["poll"])
+    }
+}
+
+craft DuckCutApp__close(self) {
+    if self["rendering"] {
+        if (not messagebox["askyesno"]("DuckCut", "Остановить экспорт и закрыть?")) {
+            yield nothing
+        }
+        make _ := self["cancel_export"]()
+        # py-assign: self.closing = True
+        vary _tmp_assign := true
+        make _ := self["root"]["after"](250, self["root"]["destroy"])
+        yield nothing
+    }
+    if (self["dirty"] and (not messagebox["askyesno"]("DuckCut", "Закрыть без сохранения?"))) {
+        yield nothing
+    }
+    # py-assign: self.closing = True
+    vary _tmp_assign := true
+    make _ := self["root"]["destroy"]()
+}
+
+craft main() {
+    make root := tk["Tk"]()
+    make _ := DuckCutApp(root)
+    # py-try
+    make _ := check_application_sources()
+    # py-except RprBridgeError
+    make _ := messagebox["showerror"]("DuckCut · Reaper", str(e), root)
+    make _ := root["destroy"]()
+    yield 2
+    make _ := root["mainloop"]()
+    yield 0
+}

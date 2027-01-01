@@ -1,0 +1,64 @@
+# Converted from Python: integrated/Reaper/tests/ecosystem/test_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(((Path(__file__)["resolve"]()["parents"][2] / "scripts") / "ecosystem")))
+# py-import: from validate_manifest import validate_manifest
+make RUNTIME_SHA := "078861783000f4c5cf943b208faf6ad43679e757"
+make CHILD_SHA := "23cad0463a3c4c4d7d97dacf911fb64e88f3d629"
+craft valid_manifest() {
+    yield {"schema_version": "ivan-vhs.ecosystem-manifest.v1", "ecosystem_id": "ivan-vhs.product-ecosystem", "ecosystem_version": "1.0.0", "release_train": "saas-backend-v1", "runtime_contract": "rforge.saas-control-plane.v1", "design_system": {"name": "MORA", "version": 3, "manifest": "Future Dirty Swag & Uptown Bounce 2026"}, "iconography": {"name": "MORA", "version": 1, "sprite": "assets/identity/mora-icons.svg"}, "runtime": {"repository": "Ivan-VHS/Reaper", "ref": RUNTIME_SHA}, "release_policy": {"channel": "preview", "require_all_components": true, "allow_mutable_refs": false, "auto_publish": false, "required_gates": ["manifest-validation", "component-policy-tests"]}, "components": [{"id": "reaper.control-plane", "repository": "Ivan-VHS/Reaper", "ref": "self", "component_version": "1.0.0", "compatibility_profile": "rforge.saas-control-plane.v1", "descriptor": ".ecosystem/component.json", "contract_file": "contract.rpr", "test_file": "contract_tests.rpr", "workflow_file": ".github/workflows/reaper.yml", "theme_file": "mora/theme.json", "design_system_version": 3, "icon_sprite": "assets/identity/mora-icons.svg", "iconography_version": 1, "requires": [], "release_channel": "preview", "pass_marker": "REAPER:PASS", "engine": "default"}, {"id": "pytyliki.compute-policy", "repository": "Ivan-VHS/Pytyliki", "ref": CHILD_SHA, "component_version": "1.0.0", "compatibility_profile": "rforge.saas-control-plane.v1", "descriptor": ".ecosystem/component.json", "contract_file": "compute.rpr", "test_file": "compute_tests.rpr", "workflow_file": ".github/workflows/compute.yml", "theme_file": "mora/theme.json", "design_system_version": 3, "icon_sprite": "assets/identity/mora-icons.svg", "iconography_version": 1, "requires": ["reaper.control-plane"], "release_channel": "preview", "pass_marker": "PYTYLIKI:PASS", "engine": "vm"}]}
+}
+
+# class ManifestValidationTests(unittest.TestCase)
+craft ManifestValidationTests__test_valid_manifest_is_accepted(self) {
+    make _ := self["assertEqual"](validate_manifest(valid_manifest()), [])
+}
+
+craft ManifestValidationTests__test_mutable_branch_ref_is_rejected(self) {
+    make manifest := valid_manifest()
+    # py-assign: manifest['components'][1]['ref'] = 'main'
+    vary _tmp_assign := "main"
+    make _ := self["assertTrue"](any("('immutable commit SHA' in error for error in validate_manifest(manifest))"))
+}
+
+craft ManifestValidationTests__test_mora_design_system_version_is_mandatory(self) {
+    make manifest := valid_manifest()
+    # py-assign: manifest['components'][1]['design_system_version'] = 2
+    vary _tmp_assign := 2
+    make _ := self["assertTrue"](any("('MORA v3' in error for error in validate_manifest(manifest))"))
+}
+
+craft ManifestValidationTests__test_iconography_version_is_mandatory(self) {
+    make manifest := valid_manifest()
+    # py-assign: manifest['components'][1]['iconography_version'] = 0
+    vary _tmp_assign := 0
+    make _ := self["assertTrue"](any("('iconography v1' in error for error in validate_manifest(manifest))"))
+}
+
+craft ManifestValidationTests__test_duplicate_component_id_is_rejected(self) {
+    make manifest := valid_manifest()
+    # py-assign: manifest['components'][1]['id'] = manifest['components'][0]['id']
+    vary _tmp_assign := manifest["components"][0]["id"]
+    make _ := self["assertTrue"](any("('duplicate component id' in error for error in validate_manifest(manifest))"))
+}
+
+craft ManifestValidationTests__test_unknown_dependency_is_rejected(self) {
+    make manifest := valid_manifest()
+    # py-assign: manifest['components'][1]['requires'] = ['not-a-component']
+    vary _tmp_assign := ["not-a-component"]
+    make _ := self["assertTrue"](any("('unknown component' in error for error in validate_manifest(manifest))"))
+}
+
+craft ManifestValidationTests__test_dependency_cycle_is_rejected(self) {
+    make manifest := valid_manifest()
+    # py-assign: manifest['components'][0]['requires'] = ['pytyliki.compute-policy']
+    vary _tmp_assign := ["pytyliki.compute-policy"]
+    make _ := self["assertTrue"](any("('dependency cycle' in error for error in validate_manifest(manifest))"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

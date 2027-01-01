@@ -1,0 +1,8 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/__main__.py
+# Target language: Reaper (.rpr)
+
+# Run the DAK user-space services.
+# py-import: from duckos_services.cli import main
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

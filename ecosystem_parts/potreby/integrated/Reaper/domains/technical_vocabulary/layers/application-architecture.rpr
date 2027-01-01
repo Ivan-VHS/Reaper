@@ -1,0 +1,43 @@
+# Layer contract: Application Architecture & Messaging.
+# Layer membership is metadata; implementation maturity is tracked separately.
+
+export craft technical_vocabulary_layer_manifest() {
+    yield [
+        "reaper.technical-vocabulary.layer.v1",
+        "application-architecture",
+        "Application Architecture & Messaging",
+        "Application composition patterns, message brokers and application-level caching.",
+        "domains/technical_vocabulary/layers/application-architecture.rpr",
+        "metadata_only",
+        [
+            "RPR-TVT-0248",
+            "RPR-TVT-0249",
+            "RPR-TVT-0250",
+            "RPR-TVT-0251",
+            "RPR-TVT-0252",
+            "RPR-TVT-0253",
+            "RPR-TVT-0254",
+            "RPR-TVT-0255",
+            "RPR-TVT-0256",
+            "RPR-TVT-0257"
+        ]
+    ]
+}
+
+export craft technical_vocabulary_layer_valid() {
+    make layer := technical_vocabulary_layer_manifest()
+    when kind(layer) != "list" or size(layer) != 7 or kind(layer[6]) != "list" {
+        yield false
+    }
+    when layer[0] != "reaper.technical-vocabulary.layer.v1" or layer[1] != "application-architecture" or layer[5] != "metadata_only" or size(layer[6]) != 10 {
+        yield false
+    }
+    vary seen := []
+    each term_id in layer[6] {
+        when kind(term_id) != "text" or size(term_id) == 0 or contains(seen, term_id) {
+            yield false
+        }
+        change seen := push(seen, term_id)
+    }
+    yield true
+}

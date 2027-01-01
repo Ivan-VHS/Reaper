@@ -1,0 +1,72 @@
+# Kaskad research-shell visual contract.
+# This file governs presentation only; research/experience_shell.rpr owns domain actions.
+# Formal proofs, computation and editorial interpretation remain separate evidence classes.
+
+export craft shell_component_valid(component) {
+    when kind(component) != "text" { yield false }
+    yield component == "research-home" or component == "corpus-navigator" or component == "definition-viewer" or component == "claim-graph" or component == "proof-viewer" or component == "counterexample-table" or component == "computation-inspector" or component == "citation-panel" or component == "source-preview" or component == "review-rail" or component == "publication-preview" or component == "evidence-label" or component == "search-palette" or component == "notification-center"
+}
+
+export craft layout_profile_valid(layout) {
+    when kind(layout) != "list" or size(layout) != 6 { yield false }
+    when kind(layout[0]) != "number" or kind(layout[1]) != "number" or kind(layout[2]) != "number" or kind(layout[3]) != "number" or kind(layout[4]) != "number" or kind(layout[5]) != "boolean" { yield false }
+    when layout[0] < 640 or layout[0] > 16384 or layout[1] < 480 or layout[1] > 16384 { yield false }
+    when layout[2] < 0.75 or layout[2] > 2.5 or layout[3] < 1 or layout[3] > 12 or layout[4] < 44 or layout[4] > 128 { yield false }
+    yield true
+}
+
+export craft evidence_kind_valid(evidence_kind) {
+    when kind(evidence_kind) != "text" { yield false }
+    yield evidence_kind == "formal-proof" or evidence_kind == "computational-observation" or evidence_kind == "counterexample" or evidence_kind == "editorial-claim" or evidence_kind == "definition"
+}
+
+export craft evidence_label(evidence_kind, independently_reviewed, reproducible) {
+    when kind(evidence_kind) != "text" or kind(independently_reviewed) != "boolean" or kind(reproducible) != "boolean" { yield "unclassified" }
+    when evidence_kind == "formal-proof" and independently_reviewed { yield "reviewed-formal-proof" }
+    when evidence_kind == "formal-proof" { yield "formal-proof-review-pending" }
+    when evidence_kind == "computational-observation" and reproducible { yield "reproducible-computational-evidence-not-proof" }
+    when evidence_kind == "computational-observation" { yield "computational-observation-not-proof" }
+    when evidence_kind == "counterexample" { yield "counterexample-under-review" }
+    when evidence_kind == "definition" { yield "canonical-definition" }
+    yield "editorial-claim"
+}
+
+export craft motion_duration(requested, reduced, eco) {
+    when kind(requested) != "number" or kind(reduced) != "boolean" or kind(eco) != "boolean" { yield 0 }
+    when requested < 0 { yield 0 }
+    when reduced { yield 0 }
+    when eco and requested > 80 { yield 80 }
+    when requested > 600 { yield 600 }
+    yield requested
+}
+
+export craft search_query_valid(query) {
+    when kind(query) != "text" { yield false }
+    yield size(trim(query)) > 0 and size(query) <= 512
+}
+
+export craft export_scope_decision(target, local_only, confirmed) {
+    when kind(target) != "text" or kind(local_only) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-export" }
+    when target != "local-publication" and target != "local-report" { yield "deny-external-transfer" }
+    when local_only != true { yield "deny-external-transfer" }
+    when confirmed != true { yield "deny-confirmation" }
+    yield "allow-local-research-export"
+}
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "Kaskad Research Workbench",
+        "layout": "mathematical-research-workbench",
+        "navigation": ["research_home", "foundations", "theory", "definitions", "claim_graph", "proofs", "counterexamples", "computational_evidence", "crosswalks", "review", "publications", "settings"],
+        "chrome": ["title-bar", "corpus-navigator", "search-palette", "citation-panel", "review-rail", "notification-center", "status-bar"],
+        "panels": [
+            {"id": "corpus", "dock": "left", "role": "source-corpus-navigation"},
+            {"id": "claim-graph", "dock": "center", "role": "claim-dependency-graph"},
+            {"id": "proof-viewer", "dock": "right", "role": "formal-proof-inspection"},
+            {"id": "evidence-inspector", "dock": "bottom", "role": "typed-proof-computation-counterexample"}
+        ],
+        "evidence": {"proof": "formal-proof", "computation": "computational-observation-not-proof", "counterexample": "counterexample-under-review"},
+        "interaction": {"minimum_target_px": 44, "external_transfer": "deny-by-default", "local_exports": "confirmed"}
+    }
+}

@@ -1,0 +1,115 @@
+# DIND / Reaper foundation — bounded vector and deterministic utility functions.
+# Contract: dind.reaper.foundation.v1
+
+export craft dind_is_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft dind_is_vec3(value) {
+    yield kind(value) == "list" and size(value) == 3 and kind(value[0]) == "number" and kind(value[1]) == "number" and kind(value[2]) == "number"
+}
+
+export craft dind_v3_add(left, right) {
+    yield [left[0] + right[0], left[1] + right[1], left[2] + right[2]]
+}
+
+export craft dind_v3_sub(left, right) {
+    yield [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
+}
+
+export craft dind_v3_scale(value, amount) {
+    yield [value[0] * amount, value[1] * amount, value[2] * amount]
+}
+
+export craft dind_v3_mul(left, right) {
+    yield [left[0] * right[0], left[1] * right[1], left[2] * right[2]]
+}
+
+export craft dind_v3_div(value, amount) {
+    when amount == 0 {
+        yield [0, 0, 0]
+    }
+    yield [value[0] / amount, value[1] / amount, value[2] / amount]
+}
+
+export craft dind_v3_dot(left, right) {
+    yield left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
+}
+
+export craft dind_v3_cross(left, right) {
+    yield [
+        left[1] * right[2] - left[2] * right[1],
+        left[2] * right[0] - left[0] * right[2],
+        left[0] * right[1] - left[1] * right[0]
+    ]
+}
+
+export craft dind_v3_length_squared(value) {
+    yield dind_v3_dot(value, value)
+}
+
+export craft dind_v3_length(value) {
+    yield dind_v3_length_squared(value) ** 0.5
+}
+
+export craft dind_v3_normalize(value) {
+    make length := dind_v3_length(value)
+    when length < 0.0000001 {
+        yield [0, 1, 0]
+    }
+    yield dind_v3_div(value, length)
+}
+
+export craft dind_v3_lerp(left, right, amount) {
+    yield dind_v3_add(left, dind_v3_scale(dind_v3_sub(right, left), amount))
+}
+
+export craft dind_v3_reflect(direction, normal) {
+    yield dind_v3_sub(direction, dind_v3_scale(normal, 2 * dind_v3_dot(direction, normal)))
+}
+
+export craft dind_list_replace(items, index, value) {
+    when kind(items) != "list" or not dind_is_integer(index, 0, size(items) - 1) {
+        yield ["ERR", "DIND-BASE-001", "list replacement index is outside the list"]
+    }
+    vary output := []
+    vary position := 0
+    each item in items {
+        when position == index {
+            change output := push(output, value)
+        }
+        when position != index {
+            change output := push(output, item)
+        }
+        change position := position + 1
+    }
+    yield ["OK", output]
+}
+
+export craft dind_rng_next(seed) {
+    when not dind_is_integer(seed, 0, 2147483646) {
+        yield ["ERR", "DIND-BASE-002", "seed must be an integer in the 31-bit deterministic range"]
+    }
+    make safe_seed := (seed + 1) % 2147483647
+    make next_seed := (safe_seed * 48271 + 1) % 2147483647
+    yield ["OK", [next_seed, next_seed / 2147483647]]
+}
+
+export craft dind_rng_signed(seed) {
+    make next := dind_rng_next(seed)
+    when next[0] != "OK" {
+        yield next
+    }
+    yield ["OK", [next[1][0], next[1][1] * 2 - 1]]
+}
+
+export craft dind_v3_distance(left, right) {
+    yield dind_v3_length(dind_v3_sub(left, right))
+}
+
+export craft dind_safe_ratio(numerator, denominator, fallback) {
+    when denominator == 0 {
+        yield fallback
+    }
+    yield numerator / denominator
+}

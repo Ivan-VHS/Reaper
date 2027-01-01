@@ -1,0 +1,338 @@
+# Converted from Python: integrated/DAK/tests/test_vm_manager.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import Mock, patch
+# py-import: from dak import vm
+# class VMManagerTests(unittest.TestCase)
+craft VMManagerTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.disk_tool = str(self.root / 'qemu-img')
+    change _tmp_assign := str((self["root"] / "qemu-img"))
+    # py-assign: self.qemu = str(self.root / 'qemu-system-x86_64')
+    change _tmp_assign := str((self["root"] / "qemu-system-x86_64"))
+    make _ := Path(self["disk_tool"])["write_text"]("", "utf-8")
+    make _ := Path(self["qemu"])["write_text"]("", "utf-8")
+}
+
+craft VMManagerTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft VMManagerTests__create_profile(self) {
+    make directory := (self["root"] / "lab")
+    make _ := directory["mkdir"](true)
+    make disk := (directory / "disk.qcow2")
+    make _ := disk["write_bytes"]("b'qcow2-test-image'")
+    make profile := {"schema": vm["SCHEMA"], "name": "lab", "guest_os": guest_os, "architecture": "x86_64", "memory_mb": pick((guest_os != "android"), 4096, 4096), "cpus": 4, "disk_path": str(disk["resolve"]()), "disk_format": "qcow2", "disk_size_bytes": (64 * (1024 ** 3)), "network_enabled": network_enabled, "installed": installed, "created_at": "2026-12-11T00:00:00Z"}
+    make _ := vm["_atomic_json"]((directory / "vm.json"), profile)
+    yield [directory, profile]
+}
+
+# @patch('dak.vm._find_program')
+# @patch('dak.vm.subprocess.run')
+craft VMManagerTests__test_create_vm_uses_qemu_img_and_defaults_to_private_network_off(self, run, find_program) {
+    # py-assign: find_program.return_value = self.disk_tool
+    vary _tmp_assign := self["disk_tool"]
+    craft create_disk(argv) {
+        make _ := Path(argv[(-2)])["write_bytes"]("b'qcow2'")
+        yield subprocess["CompletedProcess"](argv, 0, "created", "")
+    }
+
+    # py-assign: run.side_effect = create_disk
+    change _tmp_assign := create_disk
+    make result := vm["create_vm"]("linux-dev", self["root"])
+    make profile := result["profile"]
+    make _ := self["assertTrue"](result["created"])
+    make _ := self["assertEqual"](profile["disk_format"], "qcow2")
+    make _ := self["assertFalse"](profile["network_enabled"])
+    make _ := self["assertFalse"](profile["installed"])
+    make _ := self["assertEqual"](profile["disk_size_bytes"], (64 * (1024 ** 3)))
+    make _ := self["assertEqual"](run["call_args"]["args"][0][slice_range(1, 4)], ["create", "-f", "qcow2"])
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft VMManagerTests__test_malformed_profile_fields_return_controlled_validation_errors(self) {
+    # py-assign: directory, profile = self.create_profile()
+    vary _tmp_assign := self["create_profile"]()
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    # py-assign: profile['guest_os'] = ['linux']
+    change _tmp_assign := ["linux"]
+    make _ := vm["_atomic_json"]((directory / "vm.json"), profile)
+    # py-with: self.assertRaisesRegex(vm.VMManagerError, 'Unsupported guest OS')
+    make _ := vm["load_profile"]("lab", self["root"])
+    # py-assign: profile['guest_os'] = 'linux'
+    change _tmp_assign := "linux"
+    # py-assign: profile['disk_path'] = None
+    change _tmp_assign := nothing
+    make _ := vm["_atomic_json"]((directory / "vm.json"), profile)
+    # py-with: self.assertRaisesRegex(vm.VMManagerError, 'disk path')
+    make _ := vm["load_profile"]("lab", self["root"])
+}
+
+craft VMManagerTests__test_rejects_unsafe_names_and_resource_overflow(self) {
+    # py-with: self.assertRaises(vm.VMManagerError)
+    make _ := vm["_safe_name"]("../escape")
+    # py-with: self.assertRaises(vm.VMManagerError)
+    make _ := vm["_safe_name"]("Uppercase")
+    # py-with: self.assertRaises(vm.VMManagerError)
+    make _ := vm["create_vm"]("too-much-ram", 65537, self["root"])
+    # py-with: self.assertRaises(vm.VMManagerError)
+    make _ := vm["create_vm"]("too-small-disk", 7, self["root"])
+    # py-with: self.assertRaises(vm.VMManagerError)
+    make _ := vm["create_vm"]("android-too-small", "android", 1024, self["root"])
+}
+
+craft VMManagerTests__test_plan_is_full_system_qemu_network_off_and_snapshot_by_default(self) {
+    make _ := self["create_profile"]()
+    make iso := (self["root"] / "installer.iso")
+    make _ := iso["write_bytes"]("b'iso'")
+    # py-with: patch('dak.vm._qemu_system', return_value=self.qemu), patch('dak.vm._supported_accelerators', return_value={'tcg', 'kvm'})
+    make plan := vm["build_qemu_plan"]("lab", iso, "tcg", self["root"])
+    make _ := self["assertEqual"](Path(plan["binary"])["name"], "qemu-system-x86_64")
+    make _ := self["assertEqual"](plan["machine"], "q35")
+    make _ := self["assertEqual"](plan["acceleration"], "tcg")
+    make _ := self["assertFalse"](plan["network_enabled"])
+    make _ := self["assertEqual"](plan["network_mode"], "disabled")
+    make _ := self["assertTrue"](plan["snapshot_mode"])
+    make _ := self["assertNotEqual"](plan["active_disk_path"], plan["disk_path"])
+    make _ := self["assertIn"]("snapshots", plan["snapshot_overlay_path"])
+    make _ := self["assertFalse"](plan["shell"])
+    make _ := self["assertFalse"](plan["execution_started"])
+    make _ := self["assertNotIn"]("-snapshot", plan["argv"])
+    make block_arg := plan["argv"][(plan["argv"]["index"]("-blockdev") + 1)]
+    make _ := self["assertEqual"](json["loads"](block_arg)["file"]["filename"], plan["snapshot_overlay_path"])
+    make _ := self["assertIn"]("-nic", plan["argv"])
+    make _ := self["assertEqual"](plan["argv"][(plan["argv"]["index"]("-nic") + 1)], "none")
+    make _ := self["assertIn"]("-blockdev", plan["argv"])
+}
+
+craft VMManagerTests__test_first_start_requires_iso_until_guest_is_marked_installed(self) {
+    make _ := self["create_profile"]()
+    # py-with: patch('dak.vm._qemu_system', return_value=self.qemu)
+    # py-with: self.assertRaisesRegex(vm.VMManagerError, 'no installed guest OS')
+    make _ := vm["build_qemu_plan"]("lab", self["root"])
+    make _ := vm["mark_installed"]("lab", self["root"])
+    # py-with: patch('dak.vm._qemu_system', return_value=self.qemu), patch('dak.vm._supported_accelerators', return_value={'tcg'})
+    make plan := vm["build_qemu_plan"]("lab", "tcg", true, self["root"])
+    make _ := self["assertFalse"](plan["snapshot_mode"])
+    make _ := self["assertNotIn"]("-snapshot", plan["argv"])
+}
+
+craft VMManagerTests__test_network_and_persistent_mode_require_explicit_plan_flags(self) {
+    make _ := self["create_profile"]()
+    make iso := (self["root"] / "installer.iso")
+    make _ := iso["write_bytes"]("b'iso'")
+    # py-with: patch('dak.vm._qemu_system', return_value=self.qemu), patch('dak.vm._supported_accelerators', return_value={'tcg'})
+    make plan := vm["build_qemu_plan"]("lab", iso, true, true, "tcg", self["root"])
+    make _ := self["assertTrue"](plan["network_enabled"])
+    make _ := self["assertEqual"](plan["network_mode"], "QEMU user-mode NAT only")
+    make _ := self["assertFalse"](plan["snapshot_mode"])
+    make _ := self["assertNotIn"]("-snapshot", plan["argv"])
+    make _ := self["assertEqual"](plan["argv"][(plan["argv"]["index"]("-nic") + 1)], "user,model=virtio-net-pci")
+}
+
+craft VMManagerTests__test_uefi_requires_pair_and_copies_variables_only_when_starting(self) {
+    # py-assign: directory, _ = self.create_profile()
+    vary _tmp_assign := self["create_profile"]()
+    make directory := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make iso := (self["root"] / "installer.iso")
+    make _ := iso["write_bytes"]("b'iso'")
+    make code := (self["root"] / "OVMF_CODE.fd")
+    make variables := (self["root"] / "OVMF_VARS.fd")
+    make _ := code["write_bytes"]("b'firmware-code'")
+    make _ := variables["write_bytes"]("b'firmware-vars'")
+    # py-with: patch('dak.vm._qemu_system', return_value=self.qemu), patch('dak.vm._supported_accelerators', return_value={'tcg'})
+    # py-with: self.assertRaisesRegex(vm.VMManagerError, 'requires both')
+    make _ := vm["build_qemu_plan"]("lab", iso, code, "tcg", self["root"])
+    make plan := vm["build_qemu_plan"]("lab", iso, code, variables, "tcg", self["root"])
+    make _ := self["assertFalse"]((directory / "firmware-vars.fd")["exists"]())
+    make _ := self["assertEqual"](plan["uefi_variables_destination"], str((directory / "firmware-vars.fd")))
+    make _ := vm["_prepare_uefi_variables"](plan, directory)
+    make _ := self["assertEqual"]((directory / "firmware-vars.fd")["read_bytes"](), "b'firmware-vars'")
+}
+
+# @patch('dak.vm.time.sleep')
+# @patch('dak.vm.subprocess.Popen')
+# @patch('dak.vm.subprocess.run')
+# @patch('dak.vm._find_program', return_value='/usr/bin/qemu-img')
+craft VMManagerTests__test_start_vm_spawns_qemu_with_shell_disabled_and_records_pid(self, find_program, run, popen, sleep) {
+    make _ := self["create_profile"]()
+    make iso := (self["root"] / "installer.iso")
+    make _ := iso["write_bytes"]("b'iso'")
+    make process := Mock(424242)
+    # py-assign: process.poll.return_value = None
+    vary _tmp_assign := nothing
+    # py-assign: popen.return_value = process
+    change _tmp_assign := process
+    craft create_overlay(argv) {
+        make _ := Path(argv[(-1)])["write_bytes"]("b'overlay'")
+        yield subprocess["CompletedProcess"](argv, 0, "overlay created", "")
+    }
+
+    # py-assign: run.side_effect = create_overlay
+    change _tmp_assign := create_overlay
+    # py-with: patch('dak.vm._qemu_system', return_value=self.qemu), patch('dak.vm._supported_accelerators', return_value={'tcg'})
+    make result := vm["start_vm"]("lab", iso, "tcg", self["root"])
+    make _ := self["assertTrue"](result["started"])
+    make _ := self["assertEqual"](result["pid"], 424242)
+    make _ := self["assertFalse"](popen["call_args"]["kwargs"]["shell"])
+    make _ := self["assertNotIn"]("-snapshot", popen["call_args"]["args"][0])
+    make _ := self["assertIn"]("snapshots", result["plan"]["snapshot_overlay_path"])
+    make state := json["loads"](((self["root"] / "lab") / "run.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](state["pid"], 424242)
+    make _ := self["assertEqual"](state["snapshot_overlay_path"], result["plan"]["snapshot_overlay_path"])
+    make _ := self["assertTrue"](Path(state["snapshot_overlay_path"])["is_file"]())
+}
+
+craft VMManagerTests__test_stop_removes_only_stale_process_state(self) {
+    # py-assign: directory, profile = self.create_profile(installed=True)
+    vary _tmp_assign := self["create_profile"](true)
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make run_state := {"schema": "dak.vm-run.v1", "name": "lab", "pid": 987654321, "executable": self["qemu"], "disk_path": profile["disk_path"], "started_at": "2026-12-11T00:00:00Z", "log_path": str((directory / "qemu.log")), "acceleration": "tcg"}
+    make _ := vm["_atomic_json"]((directory / "run.json"), run_state)
+    # py-with: patch('dak.vm._process_info', return_value=None)
+    make result := vm["stop_vm"]("lab", self["root"])
+    make _ := self["assertEqual"](result["state"], "stale-process-record-removed")
+    make _ := self["assertFalse"]((directory / "run.json")["exists"]())
+}
+
+craft VMManagerTests__test_stop_refuses_to_signal_a_pid_owned_by_another_executable(self) {
+    # py-assign: directory, profile = self.create_profile(installed=True)
+    vary _tmp_assign := self["create_profile"](true)
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make _ := vm["_atomic_json"]((directory / "run.json"), {"schema": "dak.vm-run.v1", "name": "lab", "pid": 987654321, "executable": self["qemu"], "disk_path": profile["disk_path"], "started_at": "2026-12-11T00:00:00Z"})
+    make other := {"executable": str((self["root"] / "other-process")), "arguments": ["other"], "command_line": "other"}
+    # py-with: patch('dak.vm._process_info', return_value=other), patch('dak.vm.os.kill')
+    # py-with: self.assertRaisesRegex(vm.VMManagerError, 'refusing to terminate')
+    make _ := vm["stop_vm"]("lab", self["root"])
+    make _ := kill["assert_not_called"]()
+}
+
+# @patch('dak.vm._android_cli_path', return_value=None)
+# @patch('dak.vm._android_emulator_path', return_value='C:/Android/emulator/emulator.exe')
+# @patch('dak.vm.subprocess.run')
+craft VMManagerTests__test_android_avd_listing_uses_emulator_list_avds(self, run, emulator_path, android_cli) {
+    # py-assign: run.return_value = subprocess.CompletedProcess(['emulator', '-list-avds'], 0, stdout='Pixel_8_API_35\nTablet-API_34\n../escape\n', stderr='')
+    vary _tmp_assign := subprocess["CompletedProcess"](["emulator", "-list-avds"], 0, "Pixel_8_API_35\nTablet-API_34\n../escape\n", "")
+    make result := vm["android_list_avds"]()
+    make _ := self["assertEqual"](result["avds"], ["Pixel_8_API_35", "Tablet-API_34"])
+    make _ := self["assertEqual"](run["call_args"]["args"][0], [emulator_path["return_value"], "-list-avds"])
+    make _ := self["assertEqual"](result["backend"], "sdk-emulator")
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+# @patch('dak.vm.subprocess.run')
+# @patch('dak.vm._android_cli_path', return_value='/opt/android-cli/android')
+craft VMManagerTests__test_android_cli_lists_avds_from_the_long_device_table(self, android_cli, run) {
+    # py-assign: run.return_value = subprocess.CompletedProcess(['android', 'emulator', 'list', '--long'], 0, stdout='AVD ID AVD Name API Level Status Serial\nPixel_8_API_35 Pixel 8 android-37 Offline\n../escape nope android-37 Offline\n', stderr='')
+    vary _tmp_assign := subprocess["CompletedProcess"](["android", "emulator", "list", "--long"], 0, "AVD ID AVD Name API Level Status Serial\nPixel_8_API_35 Pixel 8 android-37 Offline\n../escape nope android-37 Offline\n", "")
+    make result := vm["android_list_avds"]()
+    make _ := self["assertEqual"](result["backend"], "android-cli")
+    make _ := self["assertEqual"](result["avds"], ["Pixel_8_API_35"])
+    make _ := self["assertIn"]("--no-metrics", run["call_args"]["args"][0])
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+# @patch('dak.vm.time.sleep')
+# @patch('dak.vm.subprocess.Popen')
+# @patch('dak.vm.android_list_avds')
+# @patch('dak.vm.vm_store_root')
+# @patch('dak.vm._android_cli_path', return_value=None)
+# @patch('dak.vm._android_emulator_path', return_value='/opt/android-sdk/emulator/emulator')
+craft VMManagerTests__test_android_start_launches_existing_avd_without_shell(self, emulator_path, android_cli, store, list_avds, popen, sleep) {
+    # py-assign: store.return_value = self.root
+    vary _tmp_assign := self["root"]
+    # py-assign: list_avds.return_value = {'backend': 'sdk-emulator', 'avds': ['Pixel_API_35']}
+    change _tmp_assign := {"backend": "sdk-emulator", "avds": ["Pixel_API_35"]}
+    make process := Mock(50505)
+    # py-assign: process.poll.return_value = None
+    change _tmp_assign := nothing
+    # py-assign: popen.return_value = process
+    change _tmp_assign := process
+    make result := vm["android_start"]("Pixel_API_35", true, true)
+    make _ := self["assertTrue"](result["started"])
+    make _ := self["assertEqual"](result["backend"], "sdk-emulator")
+    make _ := self["assertIn"]("-no-window", result["argv"])
+    make _ := self["assertIn"]("-no-snapshot", result["argv"])
+    make _ := self["assertFalse"](popen["call_args"]["kwargs"]["shell"])
+}
+
+# @patch('dak.vm.time.sleep')
+# @patch('dak.vm.subprocess.Popen')
+# @patch('dak.vm.android_list_avds')
+# @patch('dak.vm.vm_store_root')
+# @patch('dak.vm._android_cli_path', return_value='/opt/android-cli/android')
+craft VMManagerTests__test_android_cli_start_launches_detached_boot_worker(self, android_cli, store, list_avds, popen, sleep) {
+    # py-assign: store.return_value = self.root
+    vary _tmp_assign := self["root"]
+    # py-assign: list_avds.return_value = {'backend': 'android-cli', 'avds': ['Pixel_8_API_35']}
+    change _tmp_assign := {"backend": "android-cli", "avds": ["Pixel_8_API_35"]}
+    make process := Mock(60606)
+    # py-assign: process.poll.return_value = None
+    change _tmp_assign := nothing
+    # py-assign: popen.return_value = process
+    change _tmp_assign := process
+    make result := vm["android_start"]("Pixel_8_API_35", true, true)
+    make _ := self["assertTrue"](result["started"])
+    make _ := self["assertEqual"](result["backend"], "android-cli")
+    make _ := self["assertEqual"](result["pid"], 60606)
+    make _ := self["assertIn"]("--headless", popen["call_args"]["args"][0])
+    make _ := self["assertIn"]("--cold", popen["call_args"]["args"][0])
+    make _ := self["assertIn"]("--no-metrics", popen["call_args"]["args"][0])
+    make _ := self["assertFalse"](popen["call_args"]["kwargs"]["shell"])
+    make _ := self["assertTrue"](Path(result["log_path"])["is_file"]())
+}
+
+# @patch('dak.vm.subprocess.run')
+# @patch('dak.vm._android_cli_path', return_value='/opt/android-cli/android')
+craft VMManagerTests__test_android_cli_stop_uses_the_serial(self, android_cli, run) {
+    # py-assign: run.return_value = subprocess.CompletedProcess(['android', 'emulator', 'stop'], 0, stdout='stopped', stderr='')
+    vary _tmp_assign := subprocess["CompletedProcess"](["android", "emulator", "stop"], 0, "stopped", "")
+    make result := vm["android_stop"]("emulator-5554")
+    make _ := self["assertTrue"](result["stopped"])
+    make _ := self["assertEqual"](result["backend"], "android-cli")
+    make _ := self["assertIn"]("emulator-5554", run["call_args"]["args"][0])
+    make _ := self["assertFalse"](run["call_args"]["kwargs"]["shell"])
+}
+
+craft VMManagerTests__test_stop_fails_closed_when_process_identity_is_unavailable(self) {
+    # py-assign: directory, profile = self.create_profile(installed=True)
+    vary _tmp_assign := self["create_profile"](true)
+    make directory := _tmp_assign[0]
+    make profile := _tmp_assign[1]
+    make overlay_dir := (directory / "snapshots")
+    make _ := overlay_dir["mkdir"]()
+    make overlay := (overlay_dir / "live-overlay.qcow2")
+    make _ := overlay["write_bytes"]("b'overlay'")
+    make run_state := {"schema": "dak.vm-run.v1", "name": "lab", "pid": 987654321, "executable": self["qemu"], "disk_path": profile["disk_path"], "snapshot_overlay_path": str(overlay), "started_at": "2026-12-11T00:00:00Z"}
+    make _ := vm["_atomic_json"]((directory / "run.json"), run_state)
+    # py-with: patch('dak.vm._process_info', return_value={'unknown': True}), patch('dak.vm.os.kill')
+    # py-with: self.assertRaisesRegex(vm.VMManagerError, 'Cannot verify process identity')
+    make _ := vm["stop_vm"]("lab", self["root"])
+    make _ := kill["assert_not_called"]()
+    make _ := self["assertTrue"](overlay["exists"]())
+    make _ := self["assertTrue"]((directory / "run.json")["exists"]())
+}
+
+craft VMManagerTests__test_android_stop_rejects_non_emulator_serials(self) {
+    # py-with: self.assertRaises(vm.VMManagerError)
+    make _ := vm["android_stop"]("../../host")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

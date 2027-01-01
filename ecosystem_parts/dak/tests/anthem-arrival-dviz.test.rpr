@@ -1,0 +1,76 @@
+# Converted from JavaScript Module: tests/anthem-arrival-dviz.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import { dirname, resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { execFileSync } from "node:child_process";
+
+make root := resolve(dirname(fileURLToPath(import.meta.url)), "..")
+make read := path => readFile(resolve(root, path), "utf8")
+
+# mjs: test("installed ANTHEM entry points expose Arrival and DVIZ", async () => {
+  # mjs: const [index, blackline] = await Promise.all([
+    # mjs: read("mobile-dak/index.html"),
+    # mjs: read("mobile-dak/blackline.html")
+  # mjs: ]);
+  # mjs: for (const source of [index, blackline]) {
+    # mjs: assert.match(source, /arrival-suite\.js/);
+    # mjs: assert.match(source, /dviz\.js/);
+    # mjs: assert.match(source, /arrival-suite\.css/);
+    # mjs: assert.match(source, /dviz\.css/);
+  }
+  # mjs: assert.match(index, /data-app="arrival"/);
+  # mjs: assert.match(index, /data-app="dviz"/);
+  make appJs := await read("mobile-dak/app.js")
+  # mjs: for (const id of ["staydesk","bookingflow","guestpass","idreview","houserules","feedesk","keydesk","guestinbox","localguide","checkout","turnover","channelbridge","insights"]) assert.ok(appJs.includes('id:"' + id + '"'));
+  # mjs: assert.match(blackline, /id:"arrival"/);
+  # mjs: assert.match(blackline, /id:"dviz"/);
+# mjs: });
+
+# mjs: test("offline shell caches every Arrival and DVIZ asset", async () => {
+  make sw := await read("mobile-dak/sw.js")
+  # mjs: for (const asset of ["arrival-suite.js", "arrival-suite.css", "dviz.js", "dviz.css"]) {
+    # mjs: assert.ok(sw.includes(asset), "missing offline asset: " + asset);
+  }
+  # mjs: assert.match(sw, /dak-anthem-shell-v5/);
+# mjs: });
+
+# mjs: test("Arrival Suite has thirteen focused workbenches and local-first privacy boundaries", async () => {
+  make source := await read("mobile-dak/arrival-suite.js")
+  make block := source.match(/const modules = \[([\s\S]*?)\n  \];/)
+  # mjs: assert.ok(block, "module registry must exist");
+  # mjs: assert.equal((block[1].match(/^\s+\["/gm) || []).length, 13);
+  # mjs: for (const feature of ["staydesk","bookingflow","guestpass","idreview","houserules","feedesk","keydesk","guestinbox","localguide","checkout","turnover","channelbridge","insights"]) {
+    # mjs: assert.ok(block[1].includes('"' + feature + '"'), "missing module: " + feature);
+  }
+  # mjs: assert.match(source, /localStorage/);
+  # mjs: assert.match(source, /No biometric match/);
+  # mjs: assert.match(source, /Do not photograph, upload or type identity-document numbers/);
+# mjs: });
+
+# mjs: test("DVIZ has eighteen activity categories and author-controlled ECHO", async () => {
+  make source := await read("mobile-dak/dviz.js")
+  make block := source.match(/const categories = \[([\s\S]*?)\n  \];/)
+  # mjs: assert.ok(block, "category registry must exist");
+  # mjs: assert.equal((block[1].match(/"[^"]+"/g) || []).length, 18);
+  # mjs: assert.match(source, /DVIZ ECHO/);
+  # mjs: assert.match(source, /I CONFIRM THIS MEANING/);
+  # mjs: assert.match(source, /localStorage/);
+# mjs: });
+
+# mjs: test("Arrival and DVIZ scripts pass Node syntax parsing", () => {
+  # mjs: for (const path of ["mobile-dak/arrival-suite.js", "mobile-dak/dviz.js"]) {
+    # mjs: execFileSync(process.execPath, ["--check", resolve(root, path)]);
+  }
+# mjs: });
+
+# mjs: test("ANTHEM dark palette uses black, white and Volt lime", async () => {
+  make tokens := await read("mobile/anthem.tokens.css")
+  # mjs: assert.match(tokens, /--anthem-chassis:\s*#050505/);
+  # mjs: assert.match(tokens, /--anthem-text:\s*#FFFFFF/);
+  # mjs: assert.match(tokens, /--anthem-red:\s*#D7FF00/);
+  # mjs: assert.match(tokens, /--anthem-olive:\s*#D7FF00/);
+# mjs: });

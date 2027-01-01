@@ -1,0 +1,85 @@
+# Converted from Python: integrated/Reaper/tests/test_foundational_frameworks_51_55.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class FoundationalFrameworksFiftyOneToFiftyFiveTests(unittest.TestCase)
+# @classmethod
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__setUpClass(cls) {
+    # py-assign: cls.module = (Path(__file__).resolve().parents[1] / 'frameworks' / 'foundation_51_55.rpr').resolve()
+    vary _tmp_assign := ((Path(__file__)["resolve"]()["parents"][1] / "frameworks") / "foundation_51_55.rpr")["resolve"]()
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__run_expression(self, expression) {
+    # py-with: tempfile.TemporaryDirectory()
+    make entry := (Path(directory) / "check.rpr")
+    make source := "import \"" ++ text(self["module"]["as_posix"]()) ++ "\" as governance\nemit " ++ text(expression) ++ "\n"
+    make _ := entry["write_text"](source, "utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, str(entry))
+    yield output
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__test_catalog_extends_to_fifty_five_unique_frameworks(self) {
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"foundation_validate_catalog_55\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("size(governance[\"foundation_all_frameworks_55\"]())"), ["55"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"foundation_all_frameworks_55\"]()[54][1]"), ["Matrix"])
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__test_standard_rules_have_levels_and_unique_ids(self) {
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"standard_validate_catalog\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"standard_normative_rules\"]()"), ["[std.bounds, std.effects, std.compatibility]"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"standard_validate_selection\"]([\"std.bounds\", \"std.audit\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"standard_validate_selection\"]([\"std.bounds\", \"unknown\"])"), ["false"])
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__test_regulation_exception_requires_known_policy_and_expiry(self) {
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"regulation_validate_catalog\"]()"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"regulation_validate_exception\"]([\"policy.native-ffi-opt-in\", \"reviewed path\", \"security-owner\", 1900000000, \"proposed\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"regulation_validate_exception\"]([\"unknown-policy\", \"reason\", \"owner\", 1900000000, \"proposed\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"regulation_validate_exception\"]([\"policy.native-ffi-opt-in\", \"reason\", \"owner\", 0, \"approved\"])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"regulation_validate_exceptions\"]([[\"policy.native-ffi-opt-in\", \"reason\", \"owner\", 1900000000, \"approved\"]])"), ["true"])
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__test_specification_requires_acceptance_for_every_requirement(self) {
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"specification_validate_descriptor\"]([\"spec.runtime.v1\", 1, \"bounded runtime\", [[\"R-1\", \"Requests are bounded\", \"must\"]], [[\"R-1\", \"tests/test_runtime_platform.py\"]]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"specification_validate_descriptor\"]([\"spec.runtime.v1\", 1, \"bounded runtime\", [[\"R-1\", \"Requests are bounded\", \"must\"], [\"R-2\", \"Failures are explicit\", \"should\"]], [[\"R-1\", \"test.py\"]]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"specification_validate_descriptor\"]([\"spec.runtime.v1\", 1, \"bounded runtime\", [[\"R-1\", \"Requests are bounded\", \"required\"]], [[\"R-1\", \"test.py\"]]])"), ["false"])
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__test_schema_validates_fields_payloads_and_compatibility(self) {
+    make schema := "[\"sample.v1\", 1, 0, [[\"name\", \"text\", true], [\"trace\", \"text\", false]], true]"
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_descriptor\"](" ++ text(schema) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"](" ++ text(schema) ++ ", [\"Reaper\"])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"]([\"numeric.v1\", 1, 0, [[\"pin\", \"u8\", true]], false], [255])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"]([\"numeric.v1\", 1, 0, [[\"pin\", \"u8\", true]], false], [256])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"]([\"numeric.v1\", 1, 0, [[\"pin\", \"u8\", true]], false], [true])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"]([\"bytes.v1\", 1, 0, [[\"raw\", \"bytes\", true]], false], [[0, 127, 255]])"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"]([\"bytes.v1\", 1, 0, [[\"raw\", \"bytes\", true]], false], [[0, 256]])"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_payload\"](" ++ text(schema) ++ ", [])"), ["false"])
+    make consumer := "[\"sample.v1\", 1, 0, [[\"name\", \"text\", true]], true]"
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_compatibility\"](" ++ text(schema) ++ ", " ++ text(consumer) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_compatibility\"]([\"sample.v1\", 1, 0, [[\"name\", \"text\", true], [\"trace\", \"text\", false]], true], [\"sample.v1\", 1, 0, [[\"name\", \"text\", true]], false])"), ["false"])
+    make incompatible := "[\"sample.v1\", 1, 0, [[\"name\", \"number\", true]], false]"
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_compatibility\"](" ++ text(schema) ++ ", " ++ text(incompatible) ++ ")"), ["false"])
+    make changed_major := "[\"sample.v1\", 2, 0, [[\"name\", \"text\", true]], false]"
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"schema_validate_compatibility\"](" ++ text(schema) ++ ", " ++ text(changed_major) ++ ")"), ["false"])
+}
+
+craft FoundationalFrameworksFiftyOneToFiftyFiveTests__test_matrix_rejects_missing_duplicate_and_unsupported_cells(self) {
+    make rows := "[\"lexer\", \"parser\"]"
+    make columns := "[\"syntax\", \"diagnostics\"]"
+    make complete := "[[\"lexer\", \"syntax\", \"covered\", \"tests/test_lexer.py\"], [\"lexer\", \"diagnostics\", \"partial\", \"docs/errors/DIAGNOSTICS.md\"], [\"parser\", \"syntax\", \"covered\", \"tests/test_parser.py\"], [\"parser\", \"diagnostics\", \"missing\", \"\"]]"
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"matrix_validate_complete\"](" ++ text(rows) ++ ", " ++ text(columns) ++ ", " ++ text(complete) ++ ")"), ["true"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"matrix_validate_cells\"](" ++ text(rows) ++ ", " ++ text(columns) ++ ", " ++ text(complete[slice_range(0, (-1))]) ++ ")"), ["false"])
+    make duplicate := "[[\"lexer\", \"syntax\", \"covered\", \"a\"], [\"lexer\", \"syntax\", \"covered\", \"b\"], [\"parser\", \"syntax\", \"covered\", \"c\"], [\"parser\", \"diagnostics\", \"missing\", \"\"]]"
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"matrix_validate_cells\"](" ++ text(rows) ++ ", " ++ text(columns) ++ ", " ++ text(duplicate) ++ ")"), ["false"])
+    make _ := self["assertEqual"](self["run_expression"]("governance[\"matrix_coverage_summary\"]([\"lexer\"], [\"syntax\"], [[\"lexer\", \"syntax\", \"covered\", \"tests/test_lexer.py\"]])"), ["[1, 0, 0, 0, 1]"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

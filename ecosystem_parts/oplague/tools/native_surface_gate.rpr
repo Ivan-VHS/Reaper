@@ -1,0 +1,47 @@
+# Converted from Python: tools/native_surface_gate.py
+# Target language: Reaper (.rpr)
+
+# Reject browser application assets while retaining JavaScript dev tooling.
+# py-import: from __future__ import annotations
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import PurePosixPath
+# py-import: from typing import Iterable
+make FORBIDDEN_SUFFIXES := [".html", ".htm", ".xhtml", ".css", ".js", ".jsx", ".tsx"]
+make FORBIDDEN_PACKAGE_NAMES := ["package.json", "package-lock.json"]
+craft find_violations(paths) {
+    make violations := []
+    each raw_path in paths {
+        make path := PurePosixPath(raw_path)
+        if (path["suffix"]["lower"]() in FORBIDDEN_SUFFIXES) {
+            make _ := violations["append"]("browser application file: " ++ text(raw_path))
+        }
+        if (path["name"]["lower"]() in FORBIDDEN_PACKAGE_NAMES) {
+            make _ := violations["append"]("browser runtime package manifest: " ++ text(raw_path))
+        }
+    }
+    yield violations
+}
+
+craft main() {
+    # py-try
+    make result := subprocess["run"](["git", "ls-files", "-z"], true, true)
+    # py-except (OSError, subprocess.CalledProcessError)
+    emit "Native surface gate cannot list repository files: " ++ text(exc)
+    yield 2
+    make paths := "[item.decode('utf-8', errors='surrogateescape') for item in result.stdout.split(b'\\x00') if item]"
+    make violations := find_violations(paths)
+    if violations {
+        emit "Native-only surface gate failed:"
+        each violation in violations {
+            emit "- " ++ text(violation)
+        }
+        yield 1
+    }
+    emit "Native-only surface gate passed: " ++ text(len(paths)) ++ " tracked files; no HTML/CSS/JavaScript app files or Node package manifests."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

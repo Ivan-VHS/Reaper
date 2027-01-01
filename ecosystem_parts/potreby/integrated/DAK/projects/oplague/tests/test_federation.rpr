@@ -1,0 +1,160 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from tools.federation import SNAPSHOT_SCHEMA, InventoryError, build_device_snapshot, capture_pnp_devices, compare_device_snapshots, export_device_snapshot, load_identity_key, main
+craft reseal_snapshot(snapshot) {
+    make payload := dict(snapshot)
+    make _ := payload["pop"]("snapshot_sha256", nothing)
+    make canonical := json["dumps"](payload, false, true, [",", ":"], false)["encode"]("utf-8")
+    # py-assign: snapshot['snapshot_sha256'] = hashlib.sha256(canonical).hexdigest()
+    vary _tmp_assign := hashlib["sha256"](canonical)["hexdigest"]()
+    yield snapshot
+}
+
+# class FederationSnapshotTests(unittest.TestCase)
+craft FederationSnapshotTests__setUp(self) {
+    # py-assign: self.devices = [{'InstanceId': 'PCI\\VEN_1234&DEV_5678\\SERIAL-A', 'FriendlyName': 'Example GPU', 'Class': 'Display', 'Status': 'OK', 'Problem': 0}, {'InstanceId': 'USB\\VID_1234&PID_5678\\SERIAL-B', 'FriendlyName': 'Example Device', 'Class': 'USB', 'Status': 'Error', 'Problem': 28}]
+    vary _tmp_assign := [{"InstanceId": "PCI\\VEN_1234&DEV_5678\\SERIAL-A", "FriendlyName": "Example GPU", "Class": "Display", "Status": "OK", "Problem": 0}, {"InstanceId": "USB\\VID_1234&PID_5678\\SERIAL-B", "FriendlyName": "Example Device", "Class": "USB", "Status": "Error", "Problem": 28}]
+}
+
+craft FederationSnapshotTests__test_snapshot_is_versioned_normalized_and_read_only(self) {
+    make snapshot := build_device_snapshot(self["devices"], "2026-11-20T00:00:00Z")
+    make _ := self["assertEqual"](snapshot["schema"], SNAPSHOT_SCHEMA)
+    make _ := self["assertEqual"](snapshot["source"]["mode"], "read_only")
+    make _ := self["assertEqual"](snapshot["summary"]["total_devices"], 2)
+    make _ := self["assertEqual"](snapshot["summary"]["ok_devices"], 1)
+    make _ := self["assertEqual"](snapshot["summary"]["problem_devices"], 1)
+    make _ := self["assertAlmostEqual"](snapshot["metrics"]["device_ok_ratio"], 0.5)
+    make _ := self["assertAlmostEqual"](snapshot["metrics"]["device_problem_free_ratio"], 0.5)
+    make _ := self["assertNotIn"]("SERIAL-A", json["dumps"](snapshot))
+    make _ := self["assertEqual"](len(snapshot["devices"][0]["identity_sha256"]), 64)
+}
+
+craft FederationSnapshotTests__test_identity_ids_use_keyed_pseudonyms_with_export_scoped_defaults(self) {
+    make first := build_device_snapshot(self["devices"], ("b'a'" * 32))
+    make repeated := build_device_snapshot(self["devices"], ("b'a'" * 32))
+    make other := build_device_snapshot(self["devices"], ("b'b'" * 32))
+    make ephemeral_one := build_device_snapshot(self["devices"])
+    make ephemeral_two := build_device_snapshot(self["devices"])
+    make _ := self["assertEqual"](first["devices"][0]["identity_sha256"], repeated["devices"][0]["identity_sha256"])
+    make _ := self["assertNotEqual"](first["devices"][0]["identity_sha256"], other["devices"][0]["identity_sha256"])
+    make _ := self["assertNotEqual"](ephemeral_one["devices"][0]["identity_sha256"], ephemeral_two["devices"][0]["identity_sha256"])
+    make _ := self["assertEqual"](ephemeral_one["identity_protection"]["key_scope"], "snapshot_ephemeral")
+    make _ := self["assertEqual"](first["identity_protection"]["key_scope"], "caller_managed")
+    make _ := self["assertNotIn"]("SERIAL-A", json["dumps"](first))
+}
+
+craft FederationSnapshotTests__test_identity_key_file_is_bounded_and_requires_32_bytes(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make key_path := (Path(directory) / "identity.key")
+    make _ := key_path["write_bytes"](("b'x'" * 32))
+    make _ := self["assertEqual"](load_identity_key(key_path), ("b'x'" * 32))
+    make _ := key_path["write_bytes"]("b'short'")
+    # py-with: self.assertRaisesRegex(ValueError, 'at least 32 bytes')
+    make _ := load_identity_key(key_path)
+}
+
+craft FederationSnapshotTests__test_snapshot_export_requires_explicit_confirmation(self) {
+    # py-with: self.assertRaisesRegex(PermissionError, 'explicit user confirmation')
+    make _ := export_device_snapshot(self["devices"], false)
+    make _ := self["assertEqual"](export_device_snapshot(self["devices"], true)["schema"], SNAPSHOT_SCHEMA)
+}
+
+craft FederationSnapshotTests__test_cli_snapshot_requires_confirmation_before_device_scan(self) {
+    # py-with: patch('tools.federation.capture_pnp_devices')
+    make _ := self["assertEqual"](main(["snapshot"]), 1)
+    make _ := capture["assert_not_called"]()
+}
+
+craft FederationSnapshotTests__test_empty_inventory_does_not_claim_perfect_health(self) {
+    make snapshot := build_device_snapshot([])
+    make _ := self["assertEqual"](snapshot["metrics"]["device_ok_ratio"], 0.0)
+    make _ := self["assertEqual"](snapshot["metrics"]["package_audit_coverage_ratio"], 0.0)
+}
+
+craft FederationSnapshotTests__test_package_coverage_distinguishes_missing_evidence(self) {
+    make snapshot := build_device_snapshot([], [{"file_name": "bad.udrv", "valid": false}])
+    make _ := self["assertEqual"](snapshot["metrics"]["package_integrity_ratio"], 0.0)
+    make _ := self["assertEqual"](snapshot["metrics"]["package_audit_coverage_ratio"], 1.0)
+}
+
+craft FederationSnapshotTests__test_duplicate_device_identity_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate PnP identity')
+    make _ := build_device_snapshot([self["devices"][0], self["devices"][0]])
+}
+
+craft FederationSnapshotTests__test_comparison_requires_same_snapshot_dimensions(self) {
+    make reference := build_device_snapshot(self["devices"])
+    make candidate := build_device_snapshot([self["devices"][0]])
+    make result := compare_device_snapshots(reference, candidate)
+    make _ := self["assertEqual"](result["schema"], "oplage.device-audit.v1")
+    make _ := self["assertIn"]("euclidean_distance", result["comparison"])
+    make mismatched := build_device_snapshot([self["devices"][0]])
+    # py-assign: mismatched['metrics']['different'] = mismatched['metrics'].pop('device_ok_ratio')
+    vary _tmp_assign := mismatched["metrics"]["pop"]("device_ok_ratio")
+    make _ := reseal_snapshot(mismatched)
+    # py-with: self.assertRaisesRegex(ValueError, 'dimensions differ')
+    make _ := compare_device_snapshots(reference, mismatched)
+}
+
+craft FederationSnapshotTests__test_snapshot_rejects_null_identity_protection_metadata(self) {
+    make snapshot := build_device_snapshot(self["devices"])
+    # py-assign: snapshot['identity_protection'] = None
+    vary _tmp_assign := nothing
+    make _ := reseal_snapshot(snapshot)
+    # py-with: self.assertRaisesRegex(ValueError, 'identity_protection')
+    make _ := compare_device_snapshots(snapshot, snapshot)
+}
+
+craft FederationSnapshotTests__test_snapshot_fingerprint_rejects_metric_tampering(self) {
+    make snapshot := build_device_snapshot(self["devices"])
+    # py-assign: snapshot['metrics']['device_ok_ratio'] = 0.25
+    vary _tmp_assign := 0.25
+    # py-with: self.assertRaisesRegex(ValueError, 'fingerprint mismatch')
+    make _ := compare_device_snapshots(snapshot, snapshot)
+}
+
+craft FederationSnapshotTests__test_native_cross_check_is_opt_in(self) {
+    make reference := build_device_snapshot(self["devices"])
+    make candidate := build_device_snapshot([self["devices"][0]])
+    # py-with: patch('tools.pytyliki_ffi.euclidean_distance', return_value=0.25)
+    make result := compare_device_snapshots(reference, candidate, "/trusted/libpytyliki.so")
+    make _ := self["assertEqual"](result["native_cross_check"]["backend"], "pytyliki-c-abi-v1")
+    make _ := self["assertEqual"](result["native_cross_check"]["euclidean_distance"], 0.25)
+    make _ := native["assert_called_once"]()
+}
+
+craft FederationSnapshotTests__test_pnp_provider_is_windows_only(self) {
+    # py-with: patch('tools.federation.os.name', 'posix')
+    # py-with: self.assertRaises(InventoryError)
+    make _ := capture_pnp_devices()
+}
+
+craft FederationSnapshotTests__test_cli_compare_reads_and_writes_json(self) {
+    make reference := build_device_snapshot(self["devices"])
+    make candidate := build_device_snapshot([self["devices"][0]])
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: left, right, output = (root / 'left.json', root / 'right.json', root / 'report.json')
+    vary _tmp_assign := [(root / "left.json"), (root / "right.json"), (root / "report.json")]
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    make output := _tmp_assign[2]
+    make _ := left["write_text"](json["dumps"](reference), "utf-8")
+    make _ := right["write_text"](json["dumps"](candidate), "utf-8")
+    make _ := self["assertEqual"](main(["compare", "--reference", str(left), "--candidate", str(right), "--output", str(output)]), 0)
+    make saved := json["loads"](output["read_text"]("utf-8"))
+    make _ := self["assertEqual"](saved["mode"], "read_only")
+    make _ := self["assertIn"]("comparison", saved)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

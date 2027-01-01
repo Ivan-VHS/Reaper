@@ -1,0 +1,5 @@
+# Converted from Python: native_gui/__init__.py
+# Target language: Reaper (.rpr)
+
+# DIND native desktop editor package.
+make __version__ := "0.3.0"

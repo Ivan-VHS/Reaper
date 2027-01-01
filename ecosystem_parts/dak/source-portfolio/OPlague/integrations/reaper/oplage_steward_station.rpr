@@ -1,0 +1,203 @@
+# OPlague Steward Station v1 — repository and device-lifecycle policy.
+# Reaper owns workflow semantics; the host adapter owns GitHub API transport.
+# This module does not grant ambient host, device, network or process effects.
+
+export make OPLAGE_STATION_SCHEMA := "vhs.oplage-station-policy.v1"
+export make OPLAGE_STATION_ID := "oplage-steward"
+export make OPLAGE_STATION_MODES := ["review", "implement"]
+export make OPLAGE_STATION_MODULES := [
+    "device_explorer",
+    "driver_vault",
+    "package_lens",
+    "signature_verifier",
+    "compatibility_match_desk",
+    "device_graph",
+    "driver_plan_builder",
+    "transaction_preflight",
+    "recovery_point_manager",
+    "privilege_broker_client",
+    "approval_guard",
+    "transaction_executor_adapter",
+    "post_apply_verifier",
+    "rollback_coordinator",
+    "change_receipt_journal",
+    "security_policy_manager",
+    "blocklist_advisor",
+    "vulnerability_context",
+    "latency_lab",
+    "hardware_profile_manager",
+    "repository_sentinel",
+    "code_search",
+    "source_reader",
+    "feature_branch_manager",
+    "patch_author",
+    "test_engineer",
+    "ci_diagnostician",
+    "pull_request_steward",
+    "issue_manager",
+    "release_readiness_guard",
+    "architecture_drift_detector",
+    "documentation_steward",
+    "evidence_integrity_guard",
+    "station_audit_log"
+]
+
+export make OPLAGE_STATION_ALLOWED_ACTIONS := [
+    "read.repository",
+    "search.repository",
+    "read.file",
+    "read.pull_requests",
+    "read.issues",
+    "read.ci",
+    "create.feature_branch",
+    "write.feature_file",
+    "create.pull_request",
+    "create.issue",
+    "rerun.failed_jobs",
+    "publish.station_report"
+]
+
+export make OPLAGE_STATION_DENIED_ACTIONS := [
+    "write.main",
+    "write.protected_paths",
+    "write.workflow",
+    "write.security_policy",
+    "read.secret",
+    "write.secret",
+    "change.repository_settings",
+    "change.branch_protection",
+    "bypass.branch_protection",
+    "approve.pull_request",
+    "merge.pull_request",
+    "enable.auto_merge",
+    "deploy.release",
+    "publish.release",
+    "operate.host_device",
+    "install.driver.direct",
+    "remove.driver.direct",
+    "firmware.write",
+    "execute.package_payload",
+    "write.device_config.direct"
+]
+
+export make OPLAGE_STATION_EXPLICIT_ACTIONS := [
+    "create.feature_branch",
+    "write.feature_file",
+    "create.pull_request",
+    "create.issue",
+    "rerun.failed_jobs"
+]
+
+export make OPLAGE_DEVICE_OPERATIONS := [
+    "inventory",
+    "inspect_package",
+    "capture_recovery_point",
+    "plan_install",
+    "plan_update",
+    "plan_remove",
+    "plan_restore",
+    "apply_device_profile",
+    "verify_transaction",
+    "rollback_transaction"
+]
+
+export make OPLAGE_TRANSACTION_STATES := [
+    "proposed", "preflighted", "snapshot_created", "dry_run_ready",
+    "awaiting_approval", "applying", "verifying", "committed",
+    "rejected", "failed", "rollback_required", "rolled_back",
+    "manual_recovery_required", "expired"
+]
+
+export craft oplage_station_module_known(module_id) {
+    when kind(module_id) != "text" { yield false }
+    yield contains(OPLAGE_STATION_MODULES, module_id)
+}
+
+export craft oplage_station_mode_valid(mode) {
+    when kind(mode) != "text" { yield false }
+    yield contains(OPLAGE_STATION_MODES, mode)
+}
+
+export craft oplage_station_action_allowed(action, mode) {
+    when kind(action) != "text" or not oplage_station_mode_valid(mode) {
+        yield false
+    }
+    when not contains(OPLAGE_STATION_ALLOWED_ACTIONS, action) {
+        yield false
+    }
+    when contains(OPLAGE_STATION_DENIED_ACTIONS, action) {
+        yield false
+    }
+    when mode == "review" and contains(OPLAGE_STATION_EXPLICIT_ACTIONS, action) {
+        yield false
+    }
+    yield true
+}
+
+export craft oplage_station_action_requires_explicit_command(action) {
+    when kind(action) != "text" { yield false }
+    yield contains(OPLAGE_STATION_EXPLICIT_ACTIONS, action)
+}
+
+export craft oplage_station_path_writable(path) {
+    when kind(path) != "text" or size(path) == 0 or size(path) > 220 {
+        yield false
+    }
+    when path == "AGENTS.md" or path == "SECURITY.md" or path == "CODEOWNERS" or path == "LICENSE" or path == "Cargo.lock" {
+        yield false
+    }
+    when starts_with(path, ".github/") or starts_with(path, ".architecture/") or starts_with(path, ".vhs/") or starts_with(path, "security/") or starts_with(path, ".git/") {
+        yield false
+    }
+    when contains(path, "..") or contains(path, "//") or starts_with(path, "/") {
+        yield false
+    }
+    yield true
+}
+
+export craft oplage_device_operation_known(operation) {
+    when kind(operation) != "text" { yield false }
+    yield contains(OPLAGE_DEVICE_OPERATIONS, operation)
+}
+
+export craft oplage_device_operation_requires_broker(operation) {
+    when kind(operation) != "text" { yield false }
+    yield contains([
+        "plan_install", "plan_update", "plan_remove", "plan_restore",
+        "apply_device_profile", "verify_transaction", "rollback_transaction"
+    ], operation)
+}
+
+export craft oplage_transaction_transition_allowed(current, next) {
+    when kind(current) != "text" or kind(next) != "text" { yield false }
+    when current == "proposed" { yield next == "preflighted" or next == "rejected" }
+    when current == "preflighted" { yield next == "snapshot_created" or next == "rejected" }
+    when current == "snapshot_created" { yield next == "dry_run_ready" or next == "rejected" }
+    when current == "dry_run_ready" { yield next == "awaiting_approval" or next == "rejected" }
+    when current == "awaiting_approval" { yield next == "applying" or next == "rejected" or next == "expired" }
+    when current == "applying" { yield next == "verifying" or next == "failed" or next == "rollback_required" }
+    when current == "verifying" { yield next == "committed" or next == "rollback_required" or next == "manual_recovery_required" }
+    when current == "rollback_required" { yield next == "rolled_back" or next == "manual_recovery_required" }
+    yield false
+}
+
+export craft oplage_approval_matches(plan_sha256, approved_sha256, nonce, approver, expires_in_seconds) {
+    when kind(plan_sha256) != "text" or size(plan_sha256) != 64 { yield false }
+    when kind(approved_sha256) != "text" or approved_sha256 != plan_sha256 { yield false }
+    when kind(nonce) != "text" or size(nonce) < 16 or size(nonce) > 128 { yield false }
+    when kind(approver) != "text" or size(approver) == 0 or size(approver) > 256 { yield false }
+    when kind(expires_in_seconds) != "number" or expires_in_seconds < 1 or expires_in_seconds > 300 { yield false }
+    yield true
+}
+
+export craft oplage_apply_admitted(operation, broker_verified, target_verified, package_verified, compatibility_verified, recovery_verified, policy_passed, approval_valid) {
+    when not oplage_device_operation_requires_broker(operation) { yield false }
+    yield broker_verified == true and target_verified == true and
+        package_verified == true and compatibility_verified == true and
+        recovery_verified == true and policy_passed == true and approval_valid == true
+}
+
+export craft oplage_protected_action(action) {
+    when kind(action) != "text" { yield true }
+    yield contains(OPLAGE_STATION_DENIED_ACTIONS, action)
+}

@@ -1,0 +1,56 @@
+# Wild Infrastructure observation model for Kaskad.
+# This is research/evidence support. It does not modify axioms, claims, proofs
+# or the epistemic status of any existing mathematical statement.
+
+export make WILD_OBSERVATION_SCHEMA := "kaskad.wild-infrastructure-observation.v1"
+export make WILD_EPISTEMIC_CLASSES := [
+    "observation", "derived_estimate", "hypothesis"
+]
+
+export craft wild_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) >= 1 and size(value) <= maximum
+}
+
+export craft wild_integer_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+# Record:
+# [schema, observation_id, source_id, source_revision, quantity, value,
+#  unit, uncertainty, epistemic_class, observed_at_ms, proof_status]
+export craft wild_observation_record_valid(record) {
+    when kind(record) != "list" or size(record) != 11 { yield false }
+    when record[0] != WILD_OBSERVATION_SCHEMA or
+         not wild_text_valid(record[1], 128) or
+         not wild_text_valid(record[2], 128) or
+         not wild_text_valid(record[3], 128) or
+         not wild_text_valid(record[4], 128) {
+        yield false
+    }
+    when kind(record[5]) != "number" or
+         not wild_text_valid(record[6], 32) or
+         kind(record[7]) != "number" or record[7] < 0 {
+        yield false
+    }
+    when not contains(WILD_EPISTEMIC_CLASSES, record[8]) or
+         not wild_integer_valid(record[9], 0, 9223372036854775807) {
+        yield false
+    }
+    yield record[10] == "not-a-proof"
+}
+
+export craft wild_evidence_classification(record) {
+    when not wild_observation_record_valid(record) {
+        yield "invalid-evidence-record"
+    }
+    when record[8] == "observation" { yield "empirical-observation" }
+    when record[8] == "derived_estimate" { yield "model-derived-estimate" }
+    yield "research-hypothesis"
+}
+
+# Structural evidence, sensor observations and numerical outputs do not
+# become theorems or formal proofs merely by passing this record validator.
+export craft wild_claim_promotion_allowed(record) {
+    yield false
+}

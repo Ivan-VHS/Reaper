@@ -1,0 +1,105 @@
+# Converted from Python: integrated/DAK/tools/validate_duck_ecosystem_map.py
+# Target language: Reaper (.rpr)
+
+# Validate the Duck ecosystem ownership map and its cross-repository references.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from jsonschema import Draft202012Validator
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'{path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path}: top-level JSON value must be an object')
+    }
+    yield value
+}
+
+craft validate_map(data, schema) {
+    make errors := []
+    make validator := Draft202012Validator(schema)
+    each error in sorted(validator["iter_errors"](data), "lambda item: list(map(str, item.path))") {
+        make path := ("."["join"]("(str(part) for part in error.path)") or "$")
+        make _ := errors["append"](text(path) ++ ": " ++ text(error["message"]))
+    }
+    make repositories := data["get"]("repositories", [])
+    if isinstance(repositories, list) {
+        make ids := "[item.get('id') for item in repositories if isinstance(item, dict)]"
+        make names := "[item.get('repository') for item in repositories if isinstance(item, dict)]"
+        if (len(ids) != len(set(ids))) {
+            make _ := errors["append"]("repositories: duplicate repository ids")
+        }
+        if (len(names) != len(set(names))) {
+            make _ := errors["append"]("repositories: duplicate repository names")
+        }
+        vary known_ids := set(ids)
+        each _item in enumerate(repositories) {
+            if (not isinstance(item, dict)) {
+                continue
+            }
+            each peer in item["get"]("integrates_with", []) {
+                if (not (peer in known_ids)) {
+                    make _ := errors["append"]("repositories[" ++ text(index) ++ "].integrates_with: unknown peer " ++ text(peer))
+                }
+            }
+        }
+        if (len(repositories) != data["get"]("github", {})["get"]("repositories_count")) {
+            make _ := errors["append"]("github.repositories_count does not match repositories array length")
+        }
+    }
+    vary known_ids := pick(isinstance(repositories, list), "{item.get('id') for item in repositories if isinstance(item, dict)}", set())
+    make edges := data["get"]("integration_edges", [])
+    if isinstance(edges, list) {
+        each _item in enumerate(edges) {
+            if (not isinstance(edge, dict)) {
+                continue
+            }
+            if (not (edge["get"]("from") in known_ids)) {
+                make _ := errors["append"]("integration_edges[" ++ text(index) ++ "].from references an unknown repository")
+            }
+            if (not (edge["get"]("to") in known_ids)) {
+                make _ := errors["append"]("integration_edges[" ++ text(index) ++ "].to references an unknown repository")
+            }
+        }
+    }
+    if (data["get"]("product", {})["get"]("name") != "Duck") {
+        make _ := errors["append"]("product.name must remain Duck")
+    }
+    if (data["get"]("product", {})["get"]("source_repository") != "Ivan-VHS/DAK") {
+        make _ := errors["append"]("product source repository must remain Ivan-VHS/DAK")
+    }
+    yield errors
+}
+
+craft validate_repository(root) {
+    # py-try
+    make data := read_json(((root / ".architecture") / "duck-ecosystem.v1.json"))
+    make schema := read_json(((root / ".architecture") / "duck-ecosystem.v1.schema.json"))
+    # py-except ValueError
+    yield [str(exc)]
+    if (schema["get"]("$schema") != "https://json-schema.org/draft/2020-12/schema") {
+        yield ["schema must use JSON Schema draft 2020-12"]
+    }
+    yield validate_map(data, schema)
+}
+
+craft main() {
+    make root := pick((len(sys["argv"]) > 1), Path(sys["argv"][1])["resolve"](), Path["cwd"]())
+    make errors := validate_repository(root)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Duck ecosystem map: valid"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

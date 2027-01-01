@@ -1,0 +1,26 @@
+# Pytyliki Core v1 source example.
+# Checked arithmetic for offline block sizing; no audio callback or DSP is implemented here.
+module ventu.render_budget;
+target x86_64;
+
+fn stereo_float32_frame_bytes(frame_count: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(frame_count, 8);
+}
+
+fn mono_float32_frame_bytes(frame_count: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(frame_count, 4);
+}
+
+fn stereo_pcm24_frame_bytes(frame_count: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(frame_count, 6);
+}
+
+fn stereo_pcm16_frame_bytes(frame_count: u64) -> result_u64 effects(pure) {
+    return checked.mul_u64(frame_count, 4);
+}
+
+fn record_offline_render_telemetry(sink: telemetry_sink, frames: u64, sample_rate: u64) -> unit effects(telemetry) {
+    telemetry.counter(sink, "ventu.offline_render.frames", frames);
+    telemetry.event(sink, "ventu.offline_render.qualified", sample_rate);
+    return;
+}

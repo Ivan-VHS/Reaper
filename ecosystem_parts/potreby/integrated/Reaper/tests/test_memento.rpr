@@ -1,0 +1,214 @@
+# Converted from Python: integrated/Reaper/tests/test_memento.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import unittest
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from datetime import timedelta
+# py-import: from pathlib import Path
+# py-import: from reaper.memento import BUILD_CODE, RELEASE_CODE, ConflictError, MementoHTTPServer, Store, advance_recurrence, iso_now, utc_now, validate_bind_policy
+# class StoreTests(unittest.TestCase)
+craft StoreTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.store = Store(Path(self.temp.name) / 'memento.sqlite3')
+    change _tmp_assign := Store((Path(self["temp"]["name"]) / "memento.sqlite3"))
+}
+
+craft StoreTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft StoreTests__create(self) {
+    make payload := {"title": "Living idea", "body": "Keep the thread.", "kind": "note", "tags": ["one", "two"]}
+    make _ := payload["update"](overrides)
+    yield self["store"]["create"](payload)
+}
+
+craft StoreTests__test_store_uses_sqlite_wal_and_creates_sticker(self) {
+    make item := self["create"](true)
+    make _ := self["assertEqual"](item["title"], "Living idea")
+    make _ := self["assertEqual"](item["tags"], ["one", "two"])
+    make _ := self["assertTrue"](item["pinned"])
+    # py-with: self.store.connect()
+    make _ := self["assertEqual"](db["execute"]("PRAGMA journal_mode")["fetchone"]()[0]["lower"](), "wal")
+    make _ := self["assertEqual"](db["execute"]("PRAGMA synchronous")["fetchone"]()[0], 2)
+}
+
+craft StoreTests__test_create_rejects_invalid_fields(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["create"]("   ")
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["create"](9)
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["create"]("tomorrow")
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["create"]("false")
+}
+
+craft StoreTests__test_update_requires_revision_and_rejects_stale_write(self) {
+    make item := self["create"]()
+    make updated := self["store"]["update"](item["id"], {"revision": item["revision"], "title": "Changed"})
+    make _ := self["assertEqual"](updated["title"], "Changed")
+    # py-with: self.assertRaises(ConflictError)
+    make _ := self["store"]["update"](item["id"], {"revision": item["revision"], "title": "Stale"})
+}
+
+craft StoreTests__test_completion_records_history_and_releases_dependent_card(self) {
+    make prerequisite := self["create"]("Prerequisite", nothing)
+    make dependent := self["create"]("Dependent")
+    make linked := self["store"]["add_link"](dependent["id"], {"target_id": prerequisite["id"], "relation": "depends_on"})
+    make _ := self["assertEqual"](linked["state"], "waiting")
+    # py-with: self.assertRaises(ConflictError)
+    make _ := self["store"]["transition"](dependent["id"], "complete")
+    make completed := self["store"]["transition"](prerequisite["id"], "complete")
+    make _ := self["assertEqual"](completed["state"], "completed")
+    make released := self["store"]["get"](dependent["id"])
+    make _ := self["assertEqual"](released["state"], "active")
+    make _ := self["assertTrue"](any("(event['type'] == 'dependency_released' for event in self.store.events(dependent['id']))"))
+}
+
+craft StoreTests__test_dependency_cycles_are_rejected(self) {
+    make first := self["create"]("First")
+    make second := self["create"]("Second")
+    make _ := self["store"]["add_link"](first["id"], {"target_id": second["id"], "relation": "depends_on"})
+    # py-with: self.assertRaises(ConflictError)
+    make _ := self["store"]["add_link"](second["id"], {"target_id": first["id"], "relation": "depends_on"})
+}
+
+craft StoreTests__test_recurring_completion_advances_date_and_preserves_cycle_count(self) {
+    make due := (utc_now() + timedelta(1))["isoformat"]()["replace"]("+00:00", "Z")
+    make item := self["create"]("Daily", due, "daily", "habit")
+    make completed := self["store"]["transition"](item["id"], "complete")
+    make _ := self["assertEqual"](completed["state"], "active")
+    make _ := self["assertEqual"](completed["completed_count"], 1)
+    make _ := self["assertNotEqual"](completed["due_at"], due)
+    make _ := self["assertTrue"](any("(event['type'] == 'cycle_completed' for event in self.store.events(item['id']))"))
+}
+
+craft StoreTests__test_notifications_are_idempotent_and_snooze_creates_new_signal(self) {
+    make past := (utc_now() - timedelta(1))["isoformat"]()["replace"]("+00:00", "Z")
+    make item := self["create"]("Due now", past)
+    make first := self["store"]["notifications"](0)
+    make _ := self["assertEqual"](len(first), 1)
+    make _ := self["assertEqual"](self["store"]["notifications"](0)[0]["id"], first[0]["id"])
+    make future := (utc_now() + timedelta(1))["isoformat"]()["replace"]("+00:00", "Z")
+    make snoozed := self["store"]["transition"](item["id"], "snooze", {"until": future})
+    make _ := self["assertEqual"](snoozed["due_at"], future)
+    make _ := self["assertEqual"](snoozed["snooze_until"], future)
+    make _ := self["assertEqual"](self["store"]["notifications"](first[0]["id"]), [])
+}
+
+craft StoreTests__test_monthly_recurrence_clamps_end_of_month(self) {
+    make _ := self["assertEqual"](advance_recurrence("2026-01-31T09:30:00Z", "monthly"), "2026-02-28T09:30:00Z")
+    make _ := self["assertEqual"](advance_recurrence("2026-03-31T09:30:00Z", "monthly"), "2026-04-30T09:30:00Z")
+}
+
+craft StoreTests__test_summary_counts_states(self) {
+    make _ := self["create"]()
+    make _ := self["create"]("Waiting", "waiting")
+    make _ := self["create"]("Archived")
+    make _ := self["store"]["transition"](self["store"]["list"]("all")[0]["id"], "archive")
+    make summary := self["store"]["summary"]()
+    make _ := self["assertGreaterEqual"](summary["active"], 1)
+    make _ := self["assertGreaterEqual"](summary["waiting"], 1)
+}
+
+# class BindPolicyTests(unittest.TestCase)
+craft BindPolicyTests__test_remote_bind_requires_bearer_token_and_tls(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := validate_bind_policy("0.0.0.0", nothing, nothing, nothing)
+    # py-with: self.assertRaises(ValueError)
+    make _ := validate_bind_policy("0.0.0.0", ("x" * 32), nothing, nothing)
+    # py-with: self.assertRaises(ValueError)
+    make _ := validate_bind_policy("0.0.0.0", ("x" * 32), "cert.pem", nothing)
+    make _ := validate_bind_policy("0.0.0.0", ("x" * 32), "cert.pem", "key.pem")
+}
+
+craft BindPolicyTests__test_loopback_can_run_without_tls(self) {
+    make _ := validate_bind_policy("127.0.0.1", nothing, nothing, nothing)
+}
+
+# class HTTPTests(unittest.TestCase)
+craft HTTPTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.store = Store(Path(self.temp.name) / 'api.sqlite3')
+    change _tmp_assign := Store((Path(self["temp"]["name"]) / "api.sqlite3"))
+    # py-assign: self.server = MementoHTTPServer(('127.0.0.1', 0), self.store, 'unit-test-access-token')
+    change _tmp_assign := MementoHTTPServer(["127.0.0.1", 0], self["store"], "unit-test-access-token")
+    # py-assign: self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+    change _tmp_assign := threading["Thread"](self["server"]["serve_forever"], true)
+    make _ := self["thread"]["start"]()
+    # py-assign: self.base = f'http://127.0.0.1:{self.server.server_address[1]}'
+    change _tmp_assign := "http://127.0.0.1:" ++ text(self["server"]["server_address"][1])
+}
+
+craft HTTPTests__tearDown(self) {
+    make _ := self["server"]["shutdown"]()
+    make _ := self["server"]["server_close"]()
+    make _ := self["thread"]["join"](2)
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft HTTPTests__request(self, path) {
+    make data := pick((payload == nothing), nothing, json["dumps"](payload)["encode"]())
+    make request := urllib["request"]["Request"]((self["base"] + path), data, method)
+    if token {
+        make _ := request["add_header"]("Authorization", ("Bearer " + token))
+    }
+    if (data != nothing) {
+        make _ := request["add_header"]("Content-Type", "application/json")
+    }
+    # py-with: urllib.request.urlopen(request, timeout=3)
+    make raw := response["read"]()["decode"]()
+    make content_type := response["headers"]["get"]("Content-Type", "")
+    make body := pick(("json" in content_type), json["loads"](raw), raw)
+    yield [response["status"], body]
+}
+
+craft HTTPTests__test_shell_health_and_authenticated_api(self) {
+    # py-assign: status, body = self.request('/')
+    vary _tmp_assign := self["request"]("/")
+    make status := _tmp_assign[0]
+    make body := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertIn"]("MEMENTO", body)
+    # py-assign: status, health = self.request('/api/health')
+    change _tmp_assign := self["request"]("/api/health")
+    change status := _tmp_assign[0]
+    make health := _tmp_assign[1]
+    make _ := self["assertEqual"](status, 200)
+    make _ := self["assertEqual"](health["release"], RELEASE_CODE)
+    make _ := self["assertEqual"](health["build"], BUILD_CODE)
+    make _ := self["assertTrue"](health["ok"])
+}
+
+craft HTTPTests__test_missing_access_token_is_rejected(self) {
+    make request := urllib["request"]["Request"]((self["base"] + "/api/health"))
+    # py-with: self.assertRaises(urllib.error.HTTPError)
+    make _ := urllib["request"]["urlopen"](request, 3)
+    make _ := self["assertEqual"](caught["exception"]["code"], 401)
+}
+
+craft HTTPTests__test_create_and_list_api(self) {
+    # py-assign: _, created = self.request('/api/stickers', method='POST', payload={'title': 'API note', 'body': 'Ready'})
+    vary _tmp_assign := self["request"]("/api/stickers", "POST", {"title": "API note", "body": "Ready"})
+    make _ := _tmp_assign[0]
+    make created := _tmp_assign[1]
+    make _ := self["assertEqual"](created["title"], "API note")
+    # py-assign: _, listing = self.request('/api/stickers?view=all')
+    change _tmp_assign := self["request"]("/api/stickers?view=all")
+    change _ := _tmp_assign[0]
+    make listing := _tmp_assign[1]
+    make _ := self["assertEqual"](len(listing["items"]), 1)
+    make _ := self["assertEqual"](listing["items"][0]["id"], created["id"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,1206 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/runtime.py
+# Target language: Reaper (.rpr)
+
+# Tree-walk runtime for Reaper's first stable language slice.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any, Callable
+# py-import: from .errors import ExecutionLimitError, ReaperRuntimeError
+# py-import: from .governance import ConsentAuthority
+# py-import: from .lexer import Token
+# py-import: from .parser import Node, parse
+# py-import: from .impact import catalog as impact_catalog, find_profile as impact_profile, rank_profiles as impact_rank, search_profiles as impact_search
+# py-import: from . import arithmetic, metric_space, native as pytyliki_native
+# py-import: from pathlib import Path
+# py-import: from .debugger import RuntimeDebugger
+# py-import: from .ffi import CAbiLibrary, NativeFunction, PytylikiBridge
+# py-import: from .memory import HeapLimitError, MemoryManager, RegionError
+# py-import: from .modules import ModuleError, ModuleLoader
+# py-import: from .resources import ResourceError, ResourceHandle, ResourceManager
+# py-import: from .token_catalog import token_catalog, token_info, token_is_reserved
+# class Binding
+# py-ann: value: Any
+# py-ann: mutable: bool
+# class Environment
+craft Environment____init__(self, parent) {
+    # py-assign: self.parent = parent
+    vary _tmp_assign := parent
+    # py-ann: self.values: dict[str, Binding] = {}
+    # py-ann: self.exports: set[str] = set()
+}
+
+craft Environment__define(self, name, value, mutable) {
+    if (name in self["values"]) {
+        # py-stmt: raise ReaperRuntimeError(f"'{name}' is already defined in this scope")
+    }
+    # py-assign: self.values[name] = Binding(value, mutable)
+    vary _tmp_assign := Binding(value, mutable)
+}
+
+craft Environment__get(self, name) {
+    if (name in self["values"]) {
+        yield self["values"][name]["value"]
+    }
+    if (self["parent"] != nothing) {
+        yield self["parent"]["get"](name)
+    }
+    # py-stmt: raise ReaperRuntimeError(f"unknown name '{name}'")
+}
+
+craft Environment__change(self, name, value) {
+    if (name in self["values"]) {
+        make binding := self["values"][name]
+        if (not binding["mutable"]) {
+            # py-stmt: raise ReaperRuntimeError(f"'{name}' was declared with 'make' and cannot be changed; use 'vary'")
+        }
+        # py-assign: binding.value = value
+        vary _tmp_assign := value
+        yield nothing
+    }
+    if (self["parent"] != nothing) {
+        make _ := self["parent"]["change"](name, value)
+        yield nothing
+    }
+    # py-stmt: raise ReaperRuntimeError(f"unknown name '{name}'")
+}
+
+# class UserFunction
+# py-ann: name: str
+# py-ann: parameters: list[str]
+# py-ann: body: Node
+# py-ann: closure: Environment
+# class Builtin
+# py-ann: name: str
+# py-ann: callback: Callable[..., Any]
+# py-ann: minimum: int
+# py-ann: maximum: int | None
+# class _ReturnSignal(Exception)
+craft _ReturnSignal____init__(self, value) {
+    # py-assign: self.value = value
+    vary _tmp_assign := value
+}
+
+# class Interpreter
+craft Interpreter____init__(self, output, max_steps, max_call_depth, max_collection_items, max_text_length, allow_native_ffi, max_heap_bytes, max_open_resources, debugger, consent_authority) {
+    if ((max_steps < 1) or (max_call_depth < 1) or (max_collection_items < 1) or (max_text_length < 1)) {
+        # py-stmt: raise ValueError('execution limits must be positive')
+    }
+    # py-assign: self.output = output
+    vary _tmp_assign := output
+    # py-assign: self.max_steps = max_steps
+    change _tmp_assign := max_steps
+    # py-assign: self.max_call_depth = max_call_depth
+    change _tmp_assign := max_call_depth
+    # py-assign: self.max_collection_items = max_collection_items
+    change _tmp_assign := max_collection_items
+    # py-assign: self.max_text_length = max_text_length
+    change _tmp_assign := max_text_length
+    # py-assign: self.steps = 0
+    change _tmp_assign := 0
+    # py-assign: self.call_depth = 0
+    change _tmp_assign := 0
+    # py-assign: self.filename = '<memory>'
+    change _tmp_assign := "<memory>"
+    # py-assign: self.globals = Environment()
+    change _tmp_assign := Environment()
+    # py-assign: self.allow_native_ffi = allow_native_ffi
+    change _tmp_assign := allow_native_ffi
+    # py-assign: self.memory = MemoryManager(max_heap_bytes=max_heap_bytes)
+    change _tmp_assign := MemoryManager(max_heap_bytes)
+    # py-assign: self.resources = ResourceManager(max_open=max_open_resources)
+    change _tmp_assign := ResourceManager(max_open_resources)
+    # py-assign: self.module_loader = ModuleLoader(self)
+    change _tmp_assign := ModuleLoader(self)
+    # py-assign: self.debugger = debugger
+    change _tmp_assign := debugger
+    # py-assign: self.consent_authority = consent_authority
+    change _tmp_assign := consent_authority
+    # py-ann: self.call_stack: list[str] = []
+    # py-ann: self._active_vm: Any = None
+    # py-ann: self._current_environment: Environment | None = None
+    # py-ann: self._ffi_libraries: list[Any] = []
+    make _ := self["_install_builtins"]()
+}
+
+craft Interpreter___memory_roots(self) {
+    make roots := [self["globals"], self["module_loader"]["cache"]]
+    if (self["_current_environment"] != nothing) {
+        make _ := roots["append"](self["_current_environment"])
+    }
+    yield roots
+}
+
+craft Interpreter__run(self, source, filename, engine) {
+    if (not (engine in ["treewalk", "vm"])) {
+        # py-stmt: raise ValueError("engine must be 'treewalk' or 'vm'")
+    }
+    # py-assign: self.filename = filename
+    vary _tmp_assign := filename
+    make tree := parse(source, filename)
+    make root := self["module_loader"]["begin_root"](filename)
+    # py-try
+    if (engine == "vm") {
+        # py-import: from .ir import lower
+        # py-import: from .vm import VirtualMachine, assemble
+        make program := assemble(lower(tree, filename))
+        make machine := VirtualMachine(self, program)
+        # py-assign: self._active_vm = machine
+        change _tmp_assign := machine
+        # py-try
+        yield machine["run"]()
+        # py-finally
+        # py-assign: self._active_vm = None
+        change _tmp_assign := nothing
+    }
+    yield self["_execute_block"](tree, self["globals"], false)
+    # py-except _ReturnSignal
+    # py-stmt: raise ReaperRuntimeError(f'{filename}: yield can only be used inside a craft function') from signal
+    # py-finally
+    make _ := self["resources"]["close_all"]()
+    each library in reversed(self["_ffi_libraries"]) {
+        make _ := library["close"]()
+    }
+    make _ := self["_ffi_libraries"]["clear"]()
+    make _ := self["module_loader"]["end_root"](root)
+    # py-assign: self._current_environment = None
+    change _tmp_assign := nothing
+    make _ := self["memory"]["collect"](self["_memory_roots"]())
+}
+
+craft Interpreter___tick(self, token) {
+    # py-aug: self.steps += 1
+    if (self["steps"] > self["max_steps"]) {
+        # py-stmt: raise ExecutionLimitError(f'{self.filename}:{token.line}:{token.column}: execution stopped after {self.max_steps} steps; increase --steps only for programs you trust')
+    }
+}
+
+craft Interpreter___check_collection_size(self, values, token) {
+    # py-try
+    make size := len(values)
+    # py-except (OverflowError, TypeError)
+    # py-stmt: raise self._error(token, 'collection size cannot be represented') from error
+    if (size > self["max_collection_items"]) {
+        # py-stmt: raise self._error(token, f'collection item limit ({self.max_collection_items}) exceeded')
+    }
+    yield values
+}
+
+craft Interpreter___execute_block(self, block, environment, create_scope) {
+    make scope := pick(create_scope, Environment(environment), environment)
+    vary result := nothing
+    each statement in (block["children"] or []) {
+        change result := self["_execute"](statement, scope)
+    }
+    yield result
+}
+
+craft Interpreter___execute(self, node, environment) {
+    # py-assign: self._current_environment = environment
+    vary _tmp_assign := environment
+    if (self["debugger"] != nothing) {
+        make _ := self["debugger"]["before_statement"](node["token"], environment, self["call_stack"], self["filename"])
+    }
+    make _ := self["_tick"](node["token"])
+    make children := (node["children"] or [])
+    if (node["kind"] == "import") {
+        # py-assign: specifier, alias = node.value
+        change _tmp_assign := node["value"]
+        make specifier := _tmp_assign[0]
+        make alias := _tmp_assign[1]
+        make exports := self["module_loader"]["load"](specifier, self["filename"])
+        if alias {
+            make _ := environment["define"](alias, exports)
+        } else {
+            each _item in exports["items"]() {
+                make _ := environment["define"](symbol, value)
+            }
+        }
+    } else {
+        if (node["kind"] == "export") {
+            if children {
+                make declaration := children[0]
+                make _ := self["_execute"](declaration, environment)
+                if (declaration["kind"] == "declare") {
+                    vary name := declaration["value"][0]
+                } else {
+                    vary name := declaration["value"][0]
+                }
+            } else {
+                vary name := node["value"]
+            }
+            if (not (name in environment["values"])) {
+                # py-stmt: raise self._error(node.token, f"cannot export undefined local name '{name}'")
+            }
+            make _ := environment["exports"]["add"](name)
+        } else {
+            if (node["kind"] == "declare") {
+                # py-assign: name, mutable = node.value
+                change _tmp_assign := node["value"]
+                vary name := _tmp_assign[0]
+                make mutable := _tmp_assign[1]
+                make _ := environment["define"](name, self["_evaluate"](children[0], environment), mutable)
+            } else {
+                if (node["kind"] == "change") {
+                    make _ := environment["change"](node["value"], self["_evaluate"](children[0], environment))
+                } else {
+                    if (node["kind"] == "emit") {
+                        make _ := self["output"](self["_display"](self["_evaluate"](children[0], environment)))
+                    } else {
+                        if (node["kind"] == "yield") {
+                            make value := pick(children, self["_evaluate"](children[0], environment), nothing)
+                            # py-stmt: raise _ReturnSignal(value)
+                        } else {
+                            if (node["kind"] == "function") {
+                                # py-assign: name, parameters = node.value
+                                change _tmp_assign := node["value"]
+                                vary name := _tmp_assign[0]
+                                make parameters := _tmp_assign[1]
+                                make _ := environment["define"](name, UserFunction(name, parameters, children[0], environment))
+                            } else {
+                                if (node["kind"] == "when") {
+                                    if self["_truthy"](self["_evaluate"](children[0], environment)) {
+                                        yield self["_execute_block"](children[1], environment)
+                                    }
+                                    if (len(children) == 3) {
+                                        yield self["_execute_block"](children[2], environment)
+                                    }
+                                } else {
+                                    if (node["kind"] == "each") {
+                                        make values := self["_evaluate"](children[0], environment)
+                                        if (not isinstance(values, [list, tuple, str, range])) {
+                                            # py-stmt: raise self._error(node.token, "'each' needs a list, text, or range")
+                                        }
+                                        make _ := self["_check_collection_size"](values, node["token"])
+                                        vary result := nothing
+                                        each value in values {
+                                            make _ := self["_tick"](node["token"])
+                                            make scope := Environment(environment)
+                                            make _ := scope["define"](node["value"], value)
+                                            vary result := self["_execute_block"](children[1], scope)
+                                        }
+                                        yield result
+                                    } else {
+                                        if (node["kind"] == "while") {
+                                            vary result := nothing
+                                            while self["_truthy"](self["_evaluate"](children[0], environment)) {
+                                                make _ := self["_tick"](node["token"])
+                                                vary result := self["_execute_block"](children[1], environment)
+                                            }
+                                            yield result
+                                        } else {
+                                            if (node["kind"] == "expression") {
+                                                yield self["_evaluate"](children[0], environment)
+                                            } else {
+                                                if (node["kind"] == "block") {
+                                                    yield self["_execute_block"](node, environment)
+                                                } else {
+                                                    # py-stmt: raise self._error(node.token, f"unknown statement kind '{node.kind}'")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield nothing
+}
+
+craft Interpreter___evaluate(self, node, environment) {
+    # py-assign: self._current_environment = environment
+    vary _tmp_assign := environment
+    make _ := self["_tick"](node["token"])
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        yield node["value"]
+    }
+    if (node["kind"] == "name") {
+        yield environment["get"](node["value"])
+    }
+    if (node["kind"] == "list") {
+        if (len(children) > self["max_collection_items"]) {
+            # py-stmt: raise self._error(node.token, f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield self["memory"]["track"]("[self._evaluate(item, environment) for item in children]")
+    }
+    if (node["kind"] == "index") {
+        make collection := self["_evaluate"](children[0], environment)
+        make index := self["_evaluate"](children[1], environment)
+        # py-try
+        if isinstance(collection, dict) {
+            yield collection[index]
+        }
+        if (isinstance(index, bool) or (not isinstance(index, int))) {
+            # py-stmt: raise TypeError('sequence indexes must be whole numbers')
+        }
+        yield collection[index]
+        # py-except (IndexError, KeyError, TypeError)
+        # py-stmt: raise self._error(node.token, f'cannot read this index: {error}') from error
+    }
+    if (node["kind"] == "unary") {
+        make value := self["_evaluate"](children[0], environment)
+        if (node["value"] == "NOT") {
+            yield (not self["_truthy"](value))
+        }
+        if ((node["value"] == "-") and self["_is_number"](value)) {
+            yield (-value)
+        }
+        # py-stmt: raise self._error(node.token, "unary '-' expects a number")
+    }
+    if (node["kind"] == "call") {
+        vary callee := self["_evaluate"](children[0], environment)
+        vary arguments := "[self._evaluate(arg, environment) for arg in children[1:]]"
+        yield self["_call"](callee, arguments, node["token"])
+    }
+    if (node["kind"] == "binary") {
+        make operator := node["value"]
+        make left := self["_evaluate"](children[0], environment)
+        if (operator == "AND") {
+            yield pick(self["_truthy"](left), self["_evaluate"](children[1], environment), left)
+        }
+        if (operator == "OR") {
+            yield pick(self["_truthy"](left), left, self["_evaluate"](children[1], environment))
+        }
+        if (operator == "::") {
+            vary right := children[1]
+            if (right["kind"] == "call") {
+                vary callee := self["_evaluate"](right["children"][0], environment)
+                vary arguments := "[self._evaluate(arg, environment) for arg in right.children[1:]]"
+            } else {
+                # py-assign: callee, arguments = (self._evaluate(right, environment), [])
+                change _tmp_assign := [self["_evaluate"](right, environment), []]
+                vary callee := _tmp_assign[0]
+                vary arguments := _tmp_assign[1]
+            }
+            yield self["_call"](callee, [left, arguments], node["token"])
+        }
+        vary right := self["_evaluate"](children[1], environment)
+        yield self["_binary"](operator, left, right, node["token"])
+    }
+    # py-stmt: raise self._error(node.token, f"unknown expression kind '{node.kind}'")
+}
+
+craft Interpreter___binary(self, operator, left, right, token) {
+    if (operator == "==") {
+        yield self["_equal"](left, right)
+    }
+    if (operator == "!=") {
+        yield (not self["_equal"](left, right))
+    }
+    if (operator == "++") {
+        if (isinstance(left, str) and isinstance(right, str)) {
+            if ((len(left) + len(right)) > self["max_text_length"]) {
+                # py-stmt: raise self._error(token, f'text length limit ({self.max_text_length}) exceeded')
+            }
+            yield (left + right)
+        }
+        # py-stmt: raise self._error(token, "'++' joins text values; convert other values with text()")
+    }
+    if (operator in ["<", "<=", ">", ">="]) {
+        make compatible := ((self["_is_number"](left) and self["_is_number"](right)) or ((type(left) == str) and (type(right) == str)))
+        if (not compatible) {
+            # py-stmt: raise self._error(token, f"'{operator}' needs two numbers or two text values")
+        }
+        yield {"<": (left < right), "<=": (left <= right), ">": (left > right), ">=": (left >= right)}[operator]
+    }
+    if (operator in ["+", "-", "*", "/", "//", "%", "**"]) {
+        if (not (self["_is_number"](left) and self["_is_number"](right))) {
+            # py-stmt: raise self._error(token, f"'{operator}' needs two numbers")
+        }
+        if ((operator in ["/", "//", "%"]) and (right == 0)) {
+            # py-stmt: raise self._error(token, 'division by zero')
+        }
+        # py-try
+        make result := {"+": "lambda: left + right", "-": "lambda: left - right", "*": "lambda: left * right", "/": "lambda: left / right", "//": "lambda: left // right", "%": "lambda: left % right", "**": "lambda: left ** right"}[operator]()
+        # py-except (ArithmeticError, ValueError, TypeError)
+        # py-stmt: raise self._error(token, f'numeric operation failed: {error}') from error
+        if ((not isinstance(result, [int, float])) or isinstance(result, bool)) {
+            # py-stmt: raise self._error(token, 'numeric operations must produce real numbers')
+        }
+        if (isinstance(result, float) and (not math["isfinite"](result))) {
+            # py-stmt: raise self._error(token, 'numeric result is not finite')
+        }
+        yield result
+    }
+    # py-stmt: raise self._error(token, f"unknown operator '{operator}'")
+}
+
+craft Interpreter___call(self, callee, arguments, token) {
+    if isinstance(callee, Builtin) {
+        make valid := ((len(arguments) >= callee["minimum"]) and ((callee["maximum"] == nothing) or (len(arguments) <= callee["maximum"])))
+        if (not valid) {
+            make expected := pick((callee["minimum"] == callee["maximum"]), str(callee["minimum"]), pick((callee["maximum"] == nothing), "at least " ++ text(callee["minimum"]), text(callee["minimum"]) ++ ".." ++ text(callee["maximum"])))
+            # py-stmt: raise self._error(token, f'{callee.name}() expects {expected} arguments, got {len(arguments)}')
+        }
+        # py-try
+        yield self["memory"]["track"](callee["callback"]())
+        # py-except ReaperRuntimeError
+        # py-stmt: raise
+        # py-except (TypeError, ValueError, OverflowError)
+        # py-stmt: raise self._error(token, f'{callee.name}(): {error}') from error
+    }
+    if isinstance(callee, NativeFunction) {
+        # py-try
+        yield self["memory"]["track"](callee())
+        # py-except (TypeError, ValueError, OSError, RuntimeError)
+        # py-stmt: raise self._error(token, f'native call {callee.symbol} failed: {error}') from error
+    }
+    if getattr(callee, "__reaper_bytecode__", false) {
+        if (self["_active_vm"] == nothing) {
+            # py-stmt: raise self._error(token, 'bytecode function called outside the virtual machine')
+        }
+        yield self["memory"]["track"](self["_active_vm"]["call_function"](callee, arguments, token))
+    }
+    if isinstance(callee, UserFunction) {
+        if (len(arguments) != len(callee["parameters"])) {
+            # py-stmt: raise self._error(token, f'{callee.name}() expects {len(callee.parameters)} arguments, got {len(arguments)}')
+        }
+        if (self["call_depth"] >= self["max_call_depth"]) {
+            # py-stmt: raise self._error(token, f'call-depth limit ({self.max_call_depth}) exceeded')
+        }
+        make local := Environment(callee["closure"])
+        each _item in zip(callee["parameters"], arguments) {
+            make _ := local["define"](name, value)
+        }
+        # py-aug: self.call_depth += 1
+        make _ := self["call_stack"]["append"](callee["name"])
+        # py-try
+        # py-try
+        yield self["memory"]["track"](self["_execute_block"](callee["body"], local, false))
+        # py-except _ReturnSignal
+        yield self["memory"]["track"](signal["value"])
+        # py-finally
+        make _ := self["call_stack"]["pop"]()
+        # py-aug: self.call_depth -= 1
+    }
+    # py-stmt: raise self._error(token, 'this value cannot be called')
+}
+
+craft Interpreter___install_builtins(self) {
+    craft register(name, callback, minimum, maximum) {
+        make _ := self["globals"]["define"](name, Builtin(name, callback, minimum, maximum))
+    }
+
+    craft sequence(value) {
+        if (not isinstance(value, [list, tuple, str, range])) {
+            # py-stmt: raise TypeError('expected a list, text, or range')
+        }
+        # py-try
+        make size := len(value)
+        # py-except OverflowError
+        # py-stmt: raise ValueError('collection length exceeds interpreter limits') from error
+        if (size > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield value
+    }
+
+    craft push(values, item) {
+        change values := sequence(values)
+        if (len(values) >= self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield [values, item]
+    }
+
+    craft bounded_range() {
+        yield sequence(self["_range"]())
+    }
+
+    craft bounded_size(value) {
+        if (not isinstance(value, [str, list, tuple, dict, range])) {
+            # py-stmt: raise TypeError('expected text, list, map, or range')
+        }
+        # py-try
+        make size := len(value)
+        # py-except OverflowError
+        # py-stmt: raise ValueError('collection length exceeds interpreter limits') from error
+        if (size > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        yield size
+    }
+
+    craft integer(value, label) {
+        if (isinstance(value, bool) or (not isinstance(value, int))) {
+            # py-stmt: raise TypeError(f'{label} must be a whole number')
+        }
+        yield value
+    }
+
+    craft euclidean_divmod(dividend, divisor) {
+        change dividend := integer(dividend, "dividend")
+        change divisor := integer(divisor, "divisor")
+        if (divisor == 0) {
+            # py-stmt: raise ValueError('division by zero')
+        }
+        # py-assign: quotient, remainder = divmod(dividend, abs(divisor))
+        vary _tmp_assign := divmod(dividend, abs(divisor))
+        make quotient := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        if (divisor < 0) {
+            change quotient := (-quotient)
+        }
+        yield [quotient, remainder]
+    }
+
+    craft partition(values, count) {
+        change values := sequence(values)
+        change count := integer(count, "partition count")
+        if (count < 1) {
+            # py-stmt: raise ValueError('partition count must be positive')
+        }
+        if (count > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make total := len(values)
+        # py-assign: base, extra = divmod(total, count)
+        vary _tmp_assign := divmod(total, count)
+        make base := _tmp_assign[0]
+        make extra := _tmp_assign[1]
+        make result := []
+        vary offset := 0
+        each index in range(count) {
+            make width := (base + pick((index < extra), 1, 0))
+            make piece := values[slice_range(offset, (offset + width))]
+            make _ := result["append"](pick(isinstance(values, str), piece, list(piece)))
+            change offset := (offset + width)
+        }
+        yield result
+    }
+
+    craft distribute(total, count) {
+        change total := integer(total, "total")
+        change count := integer(count, "distribution count")
+        if (count < 1) {
+            # py-stmt: raise ValueError('distribution count must be positive')
+        }
+        if (count > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        # py-assign: quotient, remainder = euclidean_divmod(total, count)
+        vary _tmp_assign := euclidean_divmod(total, count)
+        make quotient := _tmp_assign[0]
+        make remainder := _tmp_assign[1]
+        yield "[quotient + (1 if index < remainder else 0) for index in range(count)]"
+    }
+
+    craft proportional_split(total, weights) {
+        change total := integer(total, "total")
+        if (total < 0) {
+            # py-stmt: raise ValueError('proportional total cannot be negative')
+        }
+        change weights := sequence(weights)
+        if (isinstance(weights, str) or (not weights)) {
+            # py-stmt: raise TypeError('weights must be a non-empty list of whole numbers')
+        }
+        make normalized := "[integer(weight, 'weight') for weight in weights]"
+        if any("(weight < 0 for weight in normalized)") {
+            # py-stmt: raise ValueError('weights must be non-negative')
+        }
+        make weight_sum := sum(normalized)
+        if (weight_sum == 0) {
+            # py-stmt: raise ValueError('at least one weight must be positive')
+        }
+        make products := "[total * weight for weight in normalized]"
+        make allocations := "[product // weight_sum for product in products]"
+        make remainders := "[product % weight_sum for product in products]"
+        make undistributed := (total - sum(allocations))
+        make priority := sorted(range(len(normalized)), "lambda index: (-remainders[index], index)")
+        each index in priority[slice_range(0, undistributed)] {
+            # py-aug: allocations[index] += 1
+        }
+        yield allocations
+    }
+
+    craft callback(value) {
+        if ((not isinstance(value, [UserFunction, Builtin, NativeFunction])) and (not getattr(value, "__reaper_bytecode__", false))) {
+            # py-stmt: raise TypeError('expected a Reaper function')
+        }
+    }
+
+    craft iterate(seed, steps, function) {
+        make _ := callback(function)
+        if (isinstance(steps, bool) or (not isinstance(steps, int)) or (steps < 0)) {
+            # py-stmt: raise ValueError('iterate steps must be a non-negative whole number')
+        }
+        if ((steps + 1) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make token := Token("BUILTIN", "iterate", 1, 1)
+        make history := [seed]
+        vary value := seed
+        each _ in range(steps) {
+            make _ := self["_tick"](token)
+            change value := self["_call"](function, [value], token)
+            make _ := history["append"](value)
+        }
+        yield history
+    }
+
+    make _ := register("divmod_euclidean", euclidean_divmod, 2, 2)
+    make _ := register("euclidean_divmod", euclidean_divmod, 2, 2)
+    make _ := register("quotient", "lambda dividend, divisor: euclidean_divmod(dividend, divisor)[0]", 2, 2)
+    make _ := register("remainder", "lambda dividend, divisor: euclidean_divmod(dividend, divisor)[1]", 2, 2)
+    make _ := register("is_divisible", "lambda dividend, divisor: euclidean_divmod(dividend, divisor)[1] == 0", 2, 2)
+    make _ := register("partition", partition, 2, 2)
+    make _ := register("distribute", distribute, 2, 2)
+    make _ := register("proportional_split", proportional_split, 2, 2)
+    make _ := register("size", bounded_size, 1, 1)
+    make _ := register("text", self["_display"], 1, 1)
+    make _ := register("number", self["_to_number"], 1, 1)
+    make _ := register("kind", self["_kind"], 1, 1)
+    make _ := register("range", bounded_range, 1, 3)
+    make _ := register("push", push, 2, 2)
+    make _ := register("first", "lambda values: _first(sequence(values))", 1, 1)
+    make _ := register("rest", "lambda values: sequence(values)[1:]", 1, 1)
+    make _ := register("sum", "lambda values: _sum(sequence(values))", 1, 1)
+    make _ := register("sorted", "lambda values, *options: self._sorted(sequence(values), callback, *options)", 1, 3)
+    make _ := register("sort_by", "lambda values, fn, *direction: self._sort_by(sequence(values), callback, fn, direction[0] if direction else 'asc')", 2, 3)
+    make _ := register("map", "lambda values, fn: self._map(sequence(values), callback, fn)", 2, 2)
+    make _ := register("keep", "lambda values, fn: self._keep(sequence(values), callback, fn)", 2, 2)
+    make _ := register("filter", "lambda values, fn: self._keep(sequence(values), callback, fn)", 2, 2)
+    make _ := register("fold", "lambda values, initial, fn: self._fold(sequence(values), initial, callback, fn)", 3, 3)
+    make _ := register("reduce", "lambda values, initial, fn: self._fold(sequence(values), initial, callback, fn)", 3, 3)
+    make _ := register("chunk", "lambda values, width: self._chunk(sequence(values), width)", 2, 2)
+    make _ := register("take", "lambda values, count: self._take(sequence(values), count)", 2, 2)
+    make _ := register("drop", "lambda values, count: self._drop(sequence(values), count)", 2, 2)
+    make _ := register("flatten", "lambda values: self._flatten(sequence(values))", 1, 1)
+    make _ := register("reverse", "lambda values: values[::-1] if isinstance(values, str) else list(reversed(sequence(values)))", 1, 1)
+    make _ := register("unique", "lambda values: self._unique(sequence(values))", 1, 1)
+    make _ := register("split", self["_split_text"], 2, 2)
+    make _ := register("join", self["_join_text"], 2, 2)
+    make _ := register("trim", "lambda value: self._require_text(value).strip()", 1, 1)
+    make _ := register("lower", "lambda value: self._require_text(value).lower()", 1, 1)
+    make _ := register("upper", "lambda value: self._require_text(value).upper()", 1, 1)
+    make _ := register("replace", self["_replace_text"], 3, 4)
+    make _ := register("contains", self["_contains"], 2, 2)
+    make _ := register("starts_with", self["_starts_with"], 2, 2)
+    make _ := register("ends_with", self["_ends_with"], 2, 2)
+    make _ := register("say", "lambda *values: self.output(' '.join((self._display(v) for v in values)))", 1, nothing)
+    make _ := register("ask", "lambda prompt: input(self._display(prompt))", 1, 1)
+    make _ := register("assert", self["_assert"], 1, 2)
+    make _ := register("token_catalog", "lambda *group: token_catalog(group[0] if group else None)", 0, 1)
+    make _ := register("token_info", token_info, 1, 1)
+    make _ := register("token_is_reserved", token_is_reserved, 1, 1)
+    craft consent_check(token, subject, purpose, scope) {
+        if (self["consent_authority"] == nothing) {
+            # py-stmt: raise ReaperRuntimeError('consent_check requires a host-injected ConsentAuthority')
+        }
+        if (not all("(isinstance(value, str) for value in (subject, purpose, scope))")) {
+            # py-stmt: raise TypeError('consent_check subject, purpose and scope must be text')
+        }
+        yield self["consent_authority"]["verify"](token, subject, purpose, scope)
+    }
+
+    craft consent_revoke(token) {
+        if (self["consent_authority"] == nothing) {
+            # py-stmt: raise ReaperRuntimeError('consent_revoke requires a host-injected ConsentAuthority')
+        }
+        yield self["consent_authority"]["revoke"](token)
+    }
+
+    make _ := register("consent_check", consent_check, 4, 4)
+    make _ := register("consent_revoke", consent_revoke, 1, 1)
+    craft script_directory() {
+        if (self["filename"]["startswith"]("<") and self["filename"]["endswith"](">")) {
+            yield Path["cwd"]()
+        }
+        yield Path(self["filename"])["resolve"]()["parent"]
+    }
+
+    craft open_file(path, mode) {
+        if ((not isinstance(path, str)) or (not isinstance(mode, str))) {
+            # py-stmt: raise TypeError('file_open expects text path and mode')
+        }
+        yield self["resources"]["open_text"](path, mode, script_directory())
+    }
+
+    craft with_file(path, mode, function) {
+        make _ := callback(function)
+        make handle := open_file(path, mode)
+        # py-try
+        yield self["_call"](function, [handle], Token("BUILTIN", "with_file", 1, 1))
+        # py-finally
+        make _ := self["resources"]["close"](handle)
+    }
+
+    craft ffi_open(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('ffi_open expects a native library path')
+        }
+        make library := CAbiLibrary(path)
+        make _ := self["_ffi_libraries"]["append"](library)
+        yield library
+    }
+
+    craft ffi_bind(library, symbol, result_type, argument_types) {
+        if (not isinstance(library, CAbiLibrary)) {
+            # py-stmt: raise TypeError('ffi_bind expects a library returned by ffi_open')
+        }
+        if (not all("(isinstance(value, str) for value in (symbol, result_type, argument_types))")) {
+            # py-stmt: raise TypeError('ffi_bind symbol and type signatures must be text')
+        }
+        yield library["bind"](symbol, result_type, argument_types)
+    }
+
+    craft pytyliki_open(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('pytyliki_open expects a native library path')
+        }
+        make bridge := PytylikiBridge(path)
+        make _ := self["_ffi_libraries"]["append"](bridge)
+        yield bridge
+    }
+
+    craft ffi_close(library) {
+        if (not isinstance(library, [CAbiLibrary, PytylikiBridge])) {
+            # py-stmt: raise TypeError('ffi_close expects a handle returned by ffi_open or pytyliki_open')
+        }
+        make _ := library["close"]()
+    }
+
+    make _ := register("file_open", open_file, 1, 2)
+    make _ := register("file_read", self["resources"]["read"], 1, 1)
+    make _ := register("file_write", self["resources"]["write"], 2, 2)
+    make _ := register("file_close", self["resources"]["close"], 1, 1)
+    make _ := register("with_file", with_file, 3, 3)
+    make _ := register("resource_stats", self["resources"]["stats"], 0, 0)
+    make _ := register("heap_stats", self["memory"]["stats"], 0, 0)
+    make _ := register("heap_collect", "lambda: self.memory.collect(self._memory_roots())", 0, 0)
+    make _ := register("region_begin", self["memory"]["begin_region"], 0, 0)
+    make _ := register("region_end", "lambda token: self.memory.end_region(token, self._memory_roots())", 1, 1)
+    make _ := register("ffi_open", ffi_open, 1, 1)
+    make _ := register("ffi_bind", ffi_bind, 3, 4)
+    make _ := register("ffi_close", ffi_close, 1, 1)
+    make _ := register("pytyliki_open", pytyliki_open, 1, 1)
+    make _ := register("pytyliki_bridge_norm", "lambda values, bridge: self._require_pytyliki(bridge).norm(values)", 2, 2)
+    make _ := register("pytyliki_bridge_dot", "lambda left, right, bridge: self._require_pytyliki(bridge).dot(left, right)", 3, 3)
+    make _ := register("pytyliki_bridge_distance", "lambda left, right, bridge: self._require_pytyliki(bridge).distance(left, right)", 3, 3)
+    make _ := register("pytyliki_bridge_orthogonal", "lambda left, right, tolerance, bridge: self._require_pytyliki(bridge).orthogonal(left, right, tolerance)", 4, 4)
+    craft pytyliki_embedded_profiles(path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if (not isinstance(path, str)) {
+            # py-stmt: raise TypeError('pytyliki_embedded_profiles expects an explicit library path')
+        }
+        yield pytyliki_native["pytyliki_embedded_profiles"](path)
+    }
+
+    craft pytyliki_embedded_budget(profile_id, text_bytes, rodata_bytes, data_bytes, bss_bytes, noinit_bytes, stack_reserve_bytes, path) {
+        if (not self["allow_native_ffi"]) {
+            # py-stmt: raise ValueError('native FFI is disabled; run with --allow-native-ffi')
+        }
+        if ((not isinstance(profile_id, str)) or (not isinstance(path, str))) {
+            # py-stmt: raise TypeError('pytyliki_embedded_budget expects a profile id and an explicit library path')
+        }
+        make sections := {"text_bytes": text_bytes, "rodata_bytes": rodata_bytes, "data_bytes": data_bytes, "bss_bytes": bss_bytes, "noinit_bytes": noinit_bytes, "stack_reserve_bytes": stack_reserve_bytes}
+        yield pytyliki_native["pytyliki_embedded_budget"](profile_id, sections, path)
+    }
+
+    make _ := register("pytyliki_embedded_profiles", pytyliki_embedded_profiles, 1, 1)
+    make _ := register("pytyliki_embedded_budget", pytyliki_embedded_budget, 8, 8)
+    make _ := register("impact_catalog", impact_catalog, 0, 0)
+    make _ := register("impact_profile", impact_profile, 1, 1)
+    make _ := register("impact_search", impact_search, 1, 1)
+    make _ := register("impact_rank", "lambda profiles, dimension: impact_rank(sequence(profiles), dimension)", 2, 2)
+    make _ := register("metric_dot", "lambda left, right: metric_space.dot(sequence(left), sequence(right))", 2, 2)
+    make _ := register("vector_norm", "lambda values, *kind: metric_space.vector_norm(sequence(values), kind[0] if kind else 'l2')", 1, 2)
+    make _ := register("vector_normalize", "lambda values: metric_space.normalize(sequence(values))", 1, 1)
+    make _ := register("normalize_vector", "lambda values: metric_space.normalize(sequence(values))", 1, 1)
+    make _ := register("manhattan_distance", "lambda left, right: metric_space.manhattan_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("chebyshev_distance", "lambda left, right: metric_space.chebyshev_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("squared_euclidean_distance", "lambda left, right: metric_space.squared_euclidean_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("cosine_similarity", "lambda left, right: metric_space.cosine_similarity(sequence(left), sequence(right))", 2, 2)
+    make _ := register("angle_between", "lambda left, right: metric_space.angle_between(sequence(left), sequence(right))", 2, 2)
+    make _ := register("vector_projection", "lambda vector, onto: metric_space.project(vector, onto)", 2, 2)
+    make _ := register("vector_centroid", "lambda vectors: metric_space.centroid(sequence(vectors))", 1, 1)
+    make _ := register("euclidean_distance", "lambda left, right: metric_space.euclidean_distance(sequence(left), sequence(right))", 2, 2)
+    make _ := register("is_orthogonal", "lambda left, right, *tol: metric_space.is_orthogonal(sequence(left), sequence(right), tol[0] if tol else 1e-12)", 2, 3)
+    make _ := register("quadratic_form", "lambda values, matrix: metric_space.quadratic_form(sequence(values), sequence(matrix))", 2, 2)
+    make _ := register("law_of_cosines", metric_space["law_of_cosines"], 3, 3)
+    make _ := register("de_gua_area", metric_space["de_gua_area"], 3, 3)
+    make _ := register("parseval_energy", "lambda values: metric_space.parseval_energy(sequence(values))", 1, 1)
+    make _ := register("unit_circle_residual", metric_space["unit_circle_residual"], 1, 1)
+    make _ := register("spherical_hypotenuse", metric_space["spherical_hypotenuse"], 2, 2)
+    make _ := register("hyperbolic_hypotenuse", metric_space["hyperbolic_hypotenuse"], 2, 2)
+    make _ := register("minkowski_interval", "lambda ct, spatial: metric_space.minkowski_interval(ct, sequence(spatial))", 2, 2)
+    make _ := register("combine_variances", "lambda values: metric_space.combine_uncorrelated_variances(sequence(values))", 1, 1)
+    make _ := register("reciprocal_altitude", metric_space["reciprocal_altitude"], 2, 2)
+    make _ := register("multiply", arithmetic["multiply"], 2, 2)
+    make _ := register("product", "lambda values: arithmetic.product(sequence(values))", 1, 1)
+    make _ := register("compute", arithmetic["compute"], 2, 3)
+    make _ := register("calculate", arithmetic["compute"], 2, 3)
+    make _ := register("scale_values", "lambda values, factor: arithmetic.scale(sequence(values), factor)", 2, 2)
+    make _ := register("amplify", arithmetic["amplify"], 2, 2)
+    make _ := register("compound", "lambda left, right: arithmetic.compound(sequence(left), sequence(right))", 2, 2)
+    make _ := register("expand", "lambda values, count: arithmetic.expand(sequence(values), count)", 2, 2)
+    make _ := register("accumulate", "lambda values: arithmetic.accumulate(sequence(values))", 1, 1)
+    make _ := register("iterate", iterate, 3, 3)
+    make _ := register("cross_multiply", "lambda left, right: arithmetic.cross_multiply(sequence(left), sequence(right))", 2, 2)
+    make _ := register("exponentiate", arithmetic["exponentiate"], 2, 2)
+    make _ := register("factorize", arithmetic["factor"], 1, 1)
+    make _ := register("combine", "lambda left, right: arithmetic.combine(sequence(left), sequence(right))", 2, 2)
+    make _ := register("fuse", "lambda left, right: arithmetic.fuse(sequence(left), sequence(right))", 2, 2)
+    make _ := register("aggregate", "lambda values: arithmetic.aggregate(sequence(values))", 1, 1)
+    make _ := register("pair", arithmetic["pair"], 2, 2)
+    make _ := register("couple", "lambda left, right: arithmetic.couple(sequence(left), sequence(right))", 2, 2)
+    make _ := register("convolve", "lambda signal, kernel: arithmetic.convolve(sequence(signal), sequence(kernel))", 2, 2)
+    make _ := register("cartesianize", "lambda left, right: arithmetic.cartesianize(sequence(left), sequence(right))", 2, 2)
+    # py-import: from .federation import read_json, write_json, oplage_metrics, compare_oplage_snapshots
+    # py-import: from .native import pytyliki_norm, pytyliki_dot, pytyliki_distance, pytyliki_orthogonal
+    make _ := register("read_json", read_json, 1, 1)
+    make _ := register("write_json", write_json, 2, 2)
+    make _ := register("oplage_metrics", oplage_metrics, 1, 1)
+    make _ := register("oplage_compare", compare_oplage_snapshots, 2, 3)
+    make _ := register("pytyliki_norm", pytyliki_norm, 2, 2)
+    make _ := register("pytyliki_dot", pytyliki_dot, 3, 3)
+    make _ := register("pytyliki_distance", pytyliki_distance, 3, 3)
+    make _ := register("pytyliki_orthogonal", pytyliki_orthogonal, 4, 4)
+}
+
+# @staticmethod
+craft Interpreter___require_pytyliki(value) {
+    if (not isinstance(value, PytylikiBridge)) {
+        # py-stmt: raise TypeError('expected a Pytyliki bridge returned by pytyliki_open')
+    }
+    yield value
+}
+
+# @staticmethod
+craft Interpreter___require_text(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError('expected text')
+    }
+    yield value
+}
+
+craft Interpreter___sorted(self, values, validator) {
+    vary key_function := nothing
+    vary direction := "asc"
+    if (len(options) == 1) {
+        if isinstance(options[0], str) {
+            change direction := options[0]
+        } else {
+            change key_function := options[0]
+        }
+    } else {
+        if (len(options) == 2) {
+            # py-assign: key_function, direction = options
+            vary _tmp_assign := options
+            change key_function := _tmp_assign[0]
+            change direction := _tmp_assign[1]
+        }
+    }
+    if (not (direction in ["asc", "desc"])) {
+        # py-stmt: raise ValueError("sort direction must be 'asc' or 'desc'")
+    }
+    if (key_function != nothing) {
+        make _ := validator(key_function)
+        vary key := "lambda item: self._call(key_function, [item], Token('BUILTIN', 'sorted', 1, 1))"
+    } else {
+        vary key := nothing
+    }
+    yield sorted(values, key, (direction == "desc"))
+}
+
+craft Interpreter___sort_by(self, values, validator, function, direction) {
+    yield self["_sorted"](values, validator, function, direction)
+}
+
+craft Interpreter___chunk(self, values, width) {
+    if (isinstance(width, bool) or (not isinstance(width, int)) or (width < 1)) {
+        # py-stmt: raise ValueError('chunk width must be a positive whole number')
+    }
+    make result := "[values[index:index + width] for index in range(0, len(values), width)]"
+    if (len(result) > self["max_collection_items"]) {
+        # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+    }
+    yield result
+}
+
+# @staticmethod
+craft Interpreter___slice_count(count, name) {
+    if (isinstance(count, bool) or (not isinstance(count, int)) or (count < 0)) {
+        # py-stmt: raise ValueError(f'{name} count must be a non-negative whole number')
+    }
+    yield count
+}
+
+craft Interpreter___take(self, values, count) {
+    yield values[slice_range(0, self["_slice_count"](count, "take"))]
+}
+
+craft Interpreter___drop(self, values, count) {
+    yield values[slice_range(self["_slice_count"](count, "drop"), nothing)]
+}
+
+craft Interpreter___flatten(self, values) {
+    make result := []
+    each item in values {
+        if (not isinstance(item, [list, tuple])) {
+            # py-stmt: raise TypeError('flatten() expects a list of lists')
+        }
+        if ((len(result) + len(item)) > self["max_collection_items"]) {
+            # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+        }
+        make _ := result["extend"](item)
+    }
+    yield result
+}
+
+craft Interpreter___unique(self, values) {
+    make result := []
+    make seen := set()
+    each item in values {
+        # py-try
+        make marker := [type(item), item]
+        if (marker in seen) {
+            continue
+        }
+        make _ := seen["add"](marker)
+        # py-except TypeError
+        if any("(self._equal(item, previous) for previous in result)") {
+            continue
+        }
+        make _ := result["append"](item)
+    }
+    yield result
+}
+
+craft Interpreter___split_text(self, value, separator) {
+    change value := self["_require_text"](value)
+    change separator := self["_require_text"](separator)
+    if (not separator) {
+        # py-stmt: raise ValueError('split separator cannot be empty')
+    }
+    make result := value["split"](separator)
+    if (len(result) > self["max_collection_items"]) {
+        # py-stmt: raise ValueError(f'collection item limit ({self.max_collection_items}) exceeded')
+    }
+    yield result
+}
+
+craft Interpreter___join_text(self, values, separator) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError('join() expects a list of text values')
+    }
+    change separator := self["_require_text"](separator)
+    if any("(not isinstance(item, str) for item in values)") {
+        # py-stmt: raise TypeError('join() expects a list of text values')
+    }
+    make result := separator["join"](values)
+    if (len(result) > self["max_text_length"]) {
+        # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+    }
+    yield result
+}
+
+craft Interpreter___replace_text(self, value, old, new) {
+    # py-assign: value, old, new = (self._require_text(item) for item in (value, old, new))
+    vary _tmp_assign := "(self._require_text(item) for item in (value, old, new))"
+    change value := _tmp_assign[0]
+    change old := _tmp_assign[1]
+    change new := _tmp_assign[2]
+    if (count and (isinstance(count[0], bool) or (not isinstance(count[0], int)) or (count[0] < 0))) {
+        # py-stmt: raise ValueError('replace count must be a non-negative whole number')
+    }
+    make result := value["replace"](old, new, pick(count, count[0], (-1)))
+    if (len(result) > self["max_text_length"]) {
+        # py-stmt: raise ValueError(f'text length limit ({self.max_text_length}) exceeded')
+    }
+    yield result
+}
+
+craft Interpreter___contains(self, container, needle) {
+    if isinstance(container, str) {
+        if (not isinstance(needle, str)) {
+            # py-stmt: raise TypeError('text membership expects text')
+        }
+        yield (needle in container)
+    }
+    if isinstance(container, [list, tuple, range]) {
+        yield any("(self._equal(item, needle) for item in container)")
+    }
+    # py-stmt: raise TypeError('contains() expects text or a sequence')
+}
+
+craft Interpreter___starts_with(self, value, prefix) {
+    yield self["_require_text"](value)["startswith"](self["_require_text"](prefix))
+}
+
+craft Interpreter___ends_with(self, value, suffix) {
+    yield self["_require_text"](value)["endswith"](self["_require_text"](suffix))
+}
+
+craft Interpreter___map(self, values, validator, function) {
+    make _ := validator(function)
+    yield "[self._call(function, [item], Token('BUILTIN', 'map', 1, 1)) for item in values]"
+}
+
+craft Interpreter___keep(self, values, validator, function) {
+    make _ := validator(function)
+    yield "[item for item in values if self._truthy(self._call(function, [item], Token('BUILTIN', 'keep', 1, 1)))]"
+}
+
+craft Interpreter___fold(self, values, initial, validator, function) {
+    make _ := validator(function)
+    vary result := initial
+    each item in values {
+        change result := self["_call"](function, [result, item], Token("BUILTIN", "fold", 1, 1))
+    }
+    yield result
+}
+
+# @staticmethod
+craft Interpreter___range() {
+    if any("(isinstance(value, bool) or not isinstance(value, int) for value in arguments)") {
+        # py-stmt: raise TypeError('range() arguments must be whole numbers')
+    }
+    if (len(arguments) == 1) {
+        yield range(arguments[0])
+    }
+    if (len(arguments) == 2) {
+        yield range(arguments[0], arguments[1])
+    }
+    if (arguments[2] == 0) {
+        # py-stmt: raise ValueError('range() step cannot be zero')
+    }
+    yield range()
+}
+
+# @staticmethod
+craft Interpreter___to_number(value) {
+    if isinstance(value, bool) {
+        # py-stmt: raise TypeError('booleans are not numbers')
+    }
+    if isinstance(value, [int, float]) {
+        yield value
+    }
+    if isinstance(value, str) {
+        make parsed := pick(("." in value), float(value), int(value))
+        if (isinstance(parsed, float) and (not math["isfinite"](parsed))) {
+            # py-stmt: raise ValueError('number must be finite')
+        }
+        yield parsed
+    }
+    # py-stmt: raise TypeError('cannot convert this value to a number')
+}
+
+# @staticmethod
+craft Interpreter___kind(value) {
+    if (value == nothing) {
+        yield "nothing"
+    }
+    if isinstance(value, bool) {
+        yield "boolean"
+    }
+    if isinstance(value, [int, float]) {
+        yield "number"
+    }
+    if isinstance(value, str) {
+        yield "text"
+    }
+    if isinstance(value, list) {
+        yield "list"
+    }
+    if isinstance(value, dict) {
+        yield "map"
+    }
+    if (isinstance(value, [UserFunction, Builtin, NativeFunction]) or getattr(value, "__reaper_bytecode__", false)) {
+        yield "craft"
+    }
+    if isinstance(value, ResourceHandle) {
+        yield "resource"
+    }
+    yield "unknown"
+}
+
+craft Interpreter___assert(self, condition, message) {
+    if (not self["_truthy"](condition)) {
+        # py-stmt: raise ReaperRuntimeError(self._display(message))
+    }
+}
+
+# @staticmethod
+craft Interpreter___truthy(value) {
+    yield bool(value)
+}
+
+# @staticmethod
+craft Interpreter___is_number(value) {
+    yield (isinstance(value, [int, float]) and (not isinstance(value, bool)))
+}
+
+craft Interpreter___equal(self, left, right) {
+    if (type(left) != type(right)) {
+        yield false
+    }
+    if isinstance(left, list) {
+        yield ((len(left) == len(right)) and all("(self._equal(a, b) for a, b in zip(left, right))"))
+    }
+    if isinstance(left, dict) {
+        yield ((left["keys"]() == right["keys"]()) and all("(self._equal(left[key], right[key]) for key in left)"))
+    }
+    yield (left == right)
+}
+
+craft Interpreter___display(self, value) {
+    if (value == nothing) {
+        yield "nothing"
+    }
+    if (value == true) {
+        yield "true"
+    }
+    if (value == false) {
+        yield "false"
+    }
+    if isinstance(value, list) {
+        yield (("[" + ", "["join"]("(self._display(item) for item in value)")) + "]")
+    }
+    if isinstance(value, str) {
+        yield value
+    }
+    if isinstance(value, range) {
+        yield "range(" ++ text(value["start"]) ++ ", " ++ text(value["stop"]) ++ ", " ++ text(value["step"]) ++ ")"
+    }
+    yield str(value)
+}
+
+craft Interpreter___error(self, token, message) {
+    yield ReaperRuntimeError(text(self["filename"]) ++ ":" ++ text(token["line"]) ++ ":" ++ text(token["column"]) ++ ": " ++ text(message))
+}
+
+craft _raise_type(message) {
+    # py-stmt: raise TypeError(message)
+}
+
+craft _first(values) {
+    if (not values) {
+        # py-stmt: raise ValueError('first() cannot read an empty sequence')
+    }
+    yield values[0]
+}
+
+craft _sum(values) {
+    if any("(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values)") {
+        # py-stmt: raise TypeError('sum() expects only numbers')
+    }
+    yield sum(values)
+}
+
+craft run(source, filename, output, max_steps, max_collection_items, max_text_length) {
+    yield Interpreter(output, max_steps, max_collection_items, max_text_length)["run"](source, filename)
+}

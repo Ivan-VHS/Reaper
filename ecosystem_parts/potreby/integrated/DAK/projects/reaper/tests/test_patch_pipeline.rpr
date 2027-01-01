@@ -1,0 +1,81 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_patch_pipeline.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util, subprocess, tempfile, unittest
+# py-import: from pathlib import Path
+make MODULE := ((Path(__file__)["parents"][1] / "tools") / "reaper_patch.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("reaper_patch", MODULE)
+make patcher := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](patcher)
+# class PatchPipelineTests(unittest.TestCase)
+craft PatchPipelineTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := self["git"]("init", "-q")
+    make _ := self["git"]("config", "user.email", "tests@example.invalid")
+    make _ := self["git"]("config", "user.name", "REAPER tests")
+    make _ := (self["root"] / ".gitattributes")["write_text"]("sample.txt text eol=crlf\n", "utf-8")
+    make _ := (self["root"] / "sample.txt")["write_text"]("before\n", "utf-8")
+    make _ := self["git"]("add", ".gitattributes", "sample.txt")
+    make _ := self["git"]("commit", "-qm", "base")
+    # py-assign: self.base = self.git('rev-parse', 'HEAD').strip()
+    change _tmp_assign := self["git"]("rev-parse", "HEAD")["strip"]()
+    make _ := (self["root"] / "sample.txt")["write_text"]("after\n", "utf-8")
+    make _ := self["git"]("commit", "-qam", "change")
+    # py-assign: self.head = self.git('rev-parse', 'HEAD').strip()
+    change _tmp_assign := self["git"]("rev-parse", "HEAD")["strip"]()
+    # py-assign: self.proposal = self.root / 'proposal'
+    change _tmp_assign := (self["root"] / "proposal")
+    make _ := patcher["create_proposal"](self["root"], self["base"], self["head"], self["proposal"])
+}
+
+craft PatchPipelineTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PatchPipelineTests__git(self) {
+    yield subprocess["check_output"](["git", "-C", str(self["root"]), args], true)
+}
+
+craft PatchPipelineTests__test_verify_apply_and_rollback(self) {
+    make _ := self["git"]("checkout", "-q", self["base"])
+    make _ := patcher["verify"](self["root"], self["proposal"])
+    make _ := patcher["apply"](self["root"], self["proposal"])
+    make _ := self["assertEqual"]((self["root"] / "sample.txt")["read_text"](), "after\n")
+    make _ := patcher["rollback"](self["root"], self["proposal"])
+    make _ := self["assertEqual"]((self["root"] / "sample.txt")["read_text"](), "before\n")
+}
+
+craft PatchPipelineTests__test_tampered_patch_is_rejected(self) {
+    make path := (self["proposal"] / "proposal.patch")
+    make _ := path["write_text"]((path["read_text"]() + "# tamper\n"))
+    # py-with: self.assertRaisesRegex(ValueError, 'digest mismatch')
+    make _ := patcher["load_proposal"](self["root"], self["proposal"])
+}
+
+craft PatchPipelineTests__test_base_drift_is_rejected(self) {
+    make _ := self["git"]("checkout", "-q", self["base"])
+    make _ := (self["root"] / "sample.txt")["write_text"]("unexpected\n")
+    # py-with: self.assertRaisesRegex(ValueError, 'base content changed')
+    make _ := patcher["verify"](self["root"], self["proposal"])
+}
+
+craft PatchPipelineTests__test_path_traversal_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'unsafe patch path')
+    make _ := patcher["safe_path"]("../outside.txt")
+}
+
+craft PatchPipelineTests__test_symlink_target_is_rejected(self) {
+    make outside := (self["root"] / "outside")
+    make _ := outside["mkdir"](true)
+    make link := (self["root"] / "linked")
+    make _ := link["symlink_to"](outside, true)
+    # py-with: self.assertRaisesRegex(ValueError, 'symlink path component')
+    make _ := patcher["ensure_no_symlink"](self["root"], "linked/escape.txt")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

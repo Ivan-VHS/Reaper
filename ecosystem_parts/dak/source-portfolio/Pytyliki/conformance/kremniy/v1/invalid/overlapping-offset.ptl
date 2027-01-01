@@ -1,0 +1,14 @@
+module invalid.overlap
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+type Broken = struct align(4) {
+  first: u32 @offset(0);
+  second: u16 @offset(2);
+};
+contract broken_size: sizeof(Broken) == 8;

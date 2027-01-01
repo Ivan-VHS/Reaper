@@ -1,0 +1,25 @@
+# Converted from Python: native_gui/visuals.py
+# Target language: Reaper (.rpr)
+
+# Direct-drawing colour and geometry helpers for the DIND Canvas UI.
+craft mix_colour(left, right, amount) {
+    craft channels(value) {
+        make raw := value["removeprefix"]("#")
+        if (len(raw) != 6) {
+            # py-stmt: raise ValueError('expected #RRGGBB')
+        }
+        yield tuple("(int(raw[i:i + 2], 16) for i in (0, 2, 4))")
+    }
+
+    make t := max(0.0, min(1.0, float(amount)))
+    # py-assign: a, b = (channels(left), channels(right))
+    vary _tmp_assign := [channels(left), channels(right)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    yield ("#" + ""["join"]("(f'{round(x + (y - x) * t):02x}' for x, y in zip(a, b))"))
+}
+
+craft rounded_points(x0, y0, x1, y1, radius) {
+    make r := min(radius, max(2, ((x1 - x0) / 2)), max(2, ((y1 - y0) / 2)))
+    yield [(x0 + r), y0, (x1 - r), y0, x1, (y0 + r), x1, (y1 - r), (x1 - r), y1, (x0 + r), y1, x0, (y1 - r), x0, (y0 + r)]
+}

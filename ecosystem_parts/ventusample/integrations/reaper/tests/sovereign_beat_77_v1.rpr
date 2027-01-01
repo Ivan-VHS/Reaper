@@ -1,0 +1,29 @@
+import "../sovereign_beat_77_v1.rpr" as adapter
+
+craft resolved_entry(index) {
+    make entry := adapter["sovereign_beat_catalog"]()[index]
+    yield [
+        entry[0], entry[1], entry[2], entry[3], entry[4],
+        "resolved", "ventusample-adapter-receipt-" ++ text(entry[0])
+    ]
+}
+
+make entries := range(0, 77) :: map(resolved_entry)
+make complete_plan := ["ventusample.sovereign-beat-77.v1", 1, entries]
+make incomplete_plan := [
+    "ventusample.sovereign-beat-77.v1", 1,
+    range(0, 76) :: map(resolved_entry)
+]
+
+assert(adapter["sovereign_beat_plan_valid"](complete_plan),
+       "VentuSample adapter must forward complete 77-item plans")
+assert(adapter["sovereign_beat_coverage_count"](complete_plan) == 77,
+       "adapter must preserve the exact coverage count")
+assert(adapter["sovereign_beat_admission"](complete_plan) == "admit-complete-sovereign-77",
+       "adapter must preserve Reaper's allow decision")
+assert(not adapter["sovereign_beat_plan_valid"](incomplete_plan),
+       "adapter must not weaken Reaper's fail-closed validation")
+assert(adapter["sovereign_beat_admission"](incomplete_plan) == "deny-incomplete-sovereign-77",
+       "adapter must preserve Reaper's denial")
+
+emit "VENTUSAMPLE_SOVEREIGN_BEAT_77_ADAPTER_V1:PASS"

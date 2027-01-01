@@ -1,0 +1,21 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/receipts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+craft verify_artifact_receipt(expected, actual) {
+    # Compare a declared artifact identity, target and digest with a verified receipt.
+    if (expected["get"]("artifact_id") != actual["get"]("artifact_id")) {
+        yield ["mismatch", "artifact identity differs"]
+    }
+    if (expected["get"]("target_id") != actual["get"]("target_id")) {
+        yield ["mismatch", "target identity differs"]
+    }
+    if (expected["get"]("digest") != actual["get"]("digest")) {
+        yield ["mismatch", "artifact digest differs"]
+    }
+    if (actual["get"]("status") != "verified") {
+        yield ["pending", "artifact receipt is not verified"]
+    }
+    yield ["ok", "artifact receipt matches the declared build contract"]
+}

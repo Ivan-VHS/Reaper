@@ -1,0 +1,219 @@
+# Converted from Python: tools/validate_ecosystem_map.py
+# Target language: Reaper (.rpr)
+
+# Validate the Duck ecosystem map against the pinned source-federation registry.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MAP_PATH := Path("federation/ecosystem-map.v1.json")
+make FEDERATION_PATH := Path("federation/repositories.v4.json")
+make EXPECTED_SCHEMA := "duck.ecosystem-map.v1"
+craft load_object(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot load {path}: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path} must contain a JSON object')
+    }
+    yield value
+}
+
+craft validate_data(ecosystem, federation) {
+    # Return all contract violations; an empty list means the map is consistent.
+    make errors := []
+    if (ecosystem["get"]("schema") != EXPECTED_SCHEMA) {
+        make _ := errors["append"]("schema must be " ++ text(EXPECTED_SCHEMA))
+    }
+    if (ecosystem["get"]("version") != 1) {
+        make _ := errors["append"]("version must be 1")
+    }
+    make system := ecosystem["get"]("system")
+    if (not isinstance(system, dict)) {
+        make _ := errors["append"]("system must be an object")
+    } else {
+        if (system["get"]("product_name") != "Duck") {
+            make _ := errors["append"]("system.product_name must be 'Duck'")
+        }
+        if (system["get"]("repository") != "Ivan-VHS/DAK") {
+            make _ := errors["append"]("system.repository must be 'Ivan-VHS/DAK'")
+        }
+    }
+    vary repos := ecosystem["get"]("repositories")
+    if (not isinstance(repos, list)) {
+        make _ := errors["append"]("repositories must be an array")
+        change repos := []
+    }
+    make by_id := {}
+    make seen_names := set()
+    each _item in enumerate(repos) {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("repositories[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make repo_id := item["get"]("id")
+        vary full_name := item["get"]("repository")
+        if ((not isinstance(repo_id, str)) or (not repo_id)) {
+            make _ := errors["append"]("repositories[" ++ text(index) ++ "].id must be a non-empty string")
+            continue
+        }
+        if (repo_id in by_id) {
+            make _ := errors["append"]("duplicate repository id: " ++ text(repo_id))
+            continue
+        }
+        # py-assign: by_id[repo_id] = item
+        vary _tmp_assign := item
+        if ((not isinstance(full_name, str)) or (not ("/" in full_name))) {
+            make _ := errors["append"](text(repo_id) ++ ".repository must be owner/name")
+        } else {
+            if (full_name in seen_names) {
+                make _ := errors["append"]("duplicate repository name: " ++ text(full_name))
+            } else {
+                make _ := seen_names["add"](full_name)
+            }
+        }
+    }
+    vary groups := ecosystem["get"]("groups")
+    if (not isinstance(groups, list)) {
+        make _ := errors["append"]("groups must be an array")
+        change groups := []
+    }
+    make group_ids := set()
+    make membership := {}
+    each _item in enumerate(groups) {
+        if (not isinstance(group, dict)) {
+            make _ := errors["append"]("groups[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        make group_id := group["get"]("id")
+        if ((not isinstance(group_id, str)) or (not group_id)) {
+            make _ := errors["append"]("groups[" ++ text(index) ++ "].id must be a non-empty string")
+            continue
+        }
+        if (group_id in group_ids) {
+            make _ := errors["append"]("duplicate group id: " ++ text(group_id))
+        }
+        make _ := group_ids["add"](group_id)
+        make members := group["get"]("members")
+        if ((not isinstance(members, list)) or (not members)) {
+            make _ := errors["append"]("group " ++ text(group_id) ++ " must have a non-empty members array")
+            continue
+        }
+        each member in members {
+            if (not (member in by_id)) {
+                make _ := errors["append"]("group " ++ text(group_id) ++ " references unknown repository " ++ text(member))
+                continue
+            }
+            if (member in membership) {
+                make _ := errors["append"]("repository " ++ text(member) ++ " appears in both " ++ text(membership[member]) ++ " and " ++ text(group_id))
+            }
+            # py-assign: membership[member] = group_id
+            vary _tmp_assign := group_id
+            if (by_id[member]["get"]("group") != group_id) {
+                make _ := errors["append"]("repository " ++ text(member) ++ " has inconsistent group assignment")
+            }
+        }
+    }
+    each repo_id in by_id {
+        if (not (repo_id in membership)) {
+            make _ := errors["append"]("repository " ++ text(repo_id) ++ " is not assigned to a group")
+        }
+    }
+    vary edges := ecosystem["get"]("integration_edges")
+    if (not isinstance(edges, list)) {
+        make _ := errors["append"]("integration_edges must be an array")
+        change edges := []
+    }
+    each _item in enumerate(edges) {
+        if (not isinstance(edge, dict)) {
+            make _ := errors["append"]("integration_edges[" ++ text(index) ++ "] must be an object")
+            continue
+        }
+        each endpoint in ["from", "to"] {
+            make value := edge["get"](endpoint)
+            if (not (value in by_id)) {
+                make _ := errors["append"]("integration_edges[" ++ text(index) ++ "]." ++ text(endpoint) ++ " references unknown id " ++ text(value))
+            }
+        }
+    }
+    vary federation_repos := federation["get"]("repositories")
+    if (not isinstance(federation_repos, list)) {
+        make _ := errors["append"]("federation registry repositories must be an array")
+        change federation_repos := []
+    }
+    make federation_by_name := {}
+    each item in federation_repos {
+        if (not isinstance(item, dict)) {
+            make _ := errors["append"]("federation registry contains a non-object repository entry")
+            continue
+        }
+        vary full_name := item["get"]("repository")
+        if (not isinstance(full_name, str)) {
+            make _ := errors["append"]("federation registry entry is missing repository owner/name")
+            continue
+        }
+        if (full_name in federation_by_name) {
+            make _ := errors["append"]("duplicate federation repository: " ++ text(full_name))
+        }
+        # py-assign: federation_by_name[full_name] = item
+        vary _tmp_assign := item
+    }
+    each _item in federation_by_name["items"]() {
+        make map_entry := next("(item for item in by_id.values() if item.get('repository') == full_name)", nothing)
+        if (map_entry == nothing) {
+            make _ := errors["append"]("federated repository " ++ text(full_name) ++ " is missing from ecosystem map")
+            continue
+        }
+        if (map_entry["get"]("federation_member") != true) {
+            make _ := errors["append"](text(full_name) ++ " must set federation_member=true")
+        }
+        if (map_entry["get"]("federation_path") != source["get"]("path")) {
+            make _ := errors["append"](text(full_name) ++ " federation_path does not match the source registry")
+        }
+    }
+    each item in by_id["values"]() {
+        vary full_name := item["get"]("repository")
+        make is_member := (full_name in federation_by_name)
+        if (item["get"]("federation_member") != is_member) {
+            make _ := errors["append"](text(full_name) ++ " federation_member does not match federation registry")
+        }
+        if ((not is_member) and (item["get"]("federation_path") != nothing)) {
+            make _ := errors["append"](text(full_name) ++ " must not declare federation_path outside the source registry")
+        }
+    }
+    yield errors
+}
+
+craft validate_files(root) {
+    make ecosystem := load_object((root / MAP_PATH))
+    make federation := load_object((root / FEDERATION_PATH))
+    yield validate_data(ecosystem, federation)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", Path, ROOT, "repository root")
+    make args := parser["parse_args"]()
+    # py-try
+    make errors := validate_files(args["root"]["resolve"]())
+    # py-except ValueError
+    emit "ERROR: " ++ text(error)
+    yield 2
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        emit "ecosystem map: " ++ text(len(errors)) ++ " violation(s)"
+        yield 1
+    }
+    emit "ecosystem map: OK"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

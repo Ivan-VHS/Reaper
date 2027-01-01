@@ -1,0 +1,148 @@
+# DAK Mora desktop shell profile v1.
+# This is a shell policy contract; real session and system actions belong to DAK host services.
+
+export craft desktop_profile() {
+    yield {
+        "schema": "ivan-vhs.ui-profile.v1",
+        "id": "dak.mora.desktop",
+        "title": "DAK Mora",
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "navigation": ["desktop", "launcher", "workspaces", "files", "settings", "devices", "processes", "security", "network", "terminal"],
+        "surfaces": [
+            {"id": "desktop_canvas", "components": ["wallpaper", "desktop_icons", "widgets", "selection_marquee"]},
+            {"id": "shell_chrome", "components": ["taskbar", "dock", "system_tray", "global_search", "window_switcher", "quick_settings", "notification_center"]},
+            {"id": "window_manager", "components": ["window_frame", "title_bar", "resize_edges", "snap_layout", "virtual_desktop", "focus_stack"]},
+            {"id": "file_workbench", "components": ["file_tree", "breadcrumb", "file_list", "preview", "properties", "search", "transfer_queue"]},
+            {"id": "system_settings", "components": ["display", "sound", "network", "power", "input", "accessibility", "accounts", "updates"]},
+            {"id": "system_observability", "components": ["process_table", "service_table", "cpu_meter", "memory_meter", "disk_meter", "network_meter", "event_log"]},
+            {"id": "device_and_security", "components": ["device_inventory", "driver_evidence", "permission_broker", "firewall_status", "security_audit", "backup_restore"]},
+            {"id": "system_tools", "components": ["terminal", "diagnostics", "package_status", "recovery_console", "help_center"]}
+        ],
+        "host_capabilities": ["session.lock", "session.power", "window.manage", "workspace.switch", "app.launch", "fs.read", "fs.write", "fs.delete", "system.settings.write", "system.monitor.read", "shell.execute", "shell.elevated"],
+        "accessibility": ["keyboard_navigation", "visible_focus", "reduced_motion", "high_contrast", "text_scaling", "screen_reader_labels", "touch_targets"],
+        "safety": {
+            "unknown_capability": "deny",
+            "driver_mutation": "host_broker_only",
+            "firmware_write": "not_exposed",
+            "power_actions": "explicit_confirmation",
+            "file_delete": "explicit_confirmation",
+            "admin_commands": "separate_capability_and_confirmation"
+        },
+        "layout": {
+            "primary_split_service": "dak_mora_split_layout",
+            "compact_width": 820,
+            "medium_width": 1280,
+            "sidebar_min": 240,
+            "content_min": 560,
+            "collapsed_sidebar_on_narrow": true
+        }
+    }
+}
+
+export craft has_capability(granted, required) {
+    when kind(granted) != "list" or kind(required) != "text" {
+        yield false
+    }
+    each capability in granted {
+        when capability == required {
+            yield true
+        }
+    }
+    yield false
+}
+
+export craft profile_valid(profile) {
+    when profile["schema"] != "ivan-vhs.ui-profile.v1" or profile["id"] != "dak.mora.desktop" {
+        yield false
+    }
+    when size(profile["surfaces"]) != 8 or size(profile["navigation"]) < 8 {
+        yield false
+    }
+    when profile["safety"]["unknown_capability"] != "deny" {
+        yield false
+    }
+    yield profile["layout"]["primary_split_service"] == "dak_mora_split_layout"
+}
+
+export craft action_decision(action, granted, confirmed) {
+    when kind(action) != "text" or kind(granted) != "list" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action == "device.driver.install" or action == "device.driver.remove" or action == "firmware.flash" {
+        yield "deny-not-exposed"
+    }
+    when action == "window.focus" or action == "workspace.switch" or action == "system.monitor.read" or action == "device.inspect" or action == "network.inspect" or action == "files.read" or action == "app.launch" {
+        when not has_capability(granted, "window.manage") and action == "window.focus" {
+            yield "deny-capability"
+        }
+        when not has_capability(granted, "workspace.switch") and action == "workspace.switch" {
+            yield "deny-capability"
+        }
+        when not has_capability(granted, "system.monitor.read") and action == "system.monitor.read" {
+            yield "deny-capability"
+        }
+        when not has_capability(granted, "system.monitor.read") and (action == "device.inspect" or action == "network.inspect") {
+            yield "deny-capability"
+        }
+        when not has_capability(granted, "fs.read") and action == "files.read" {
+            yield "deny-capability"
+        }
+        when not has_capability(granted, "app.launch") and action == "app.launch" {
+            yield "deny-capability"
+        }
+        yield "dispatch-dak-host-service"
+    }
+    when action == "files.delete" {
+        when not has_capability(granted, "fs.delete") {
+            yield "deny-capability"
+        }
+        when confirmed != true {
+            yield "deny-confirmation"
+        }
+        yield "dispatch-dak-file-service"
+    }
+    when action == "settings.commit" {
+        when not has_capability(granted, "system.settings.write") {
+            yield "deny-capability"
+        }
+        yield "dispatch-dak-settings-service"
+    }
+    when action == "terminal.run" {
+        when not has_capability(granted, "shell.execute") {
+            yield "deny-capability"
+        }
+        yield "dispatch-dak-terminal"
+    }
+    when action == "terminal.elevated" {
+        when not has_capability(granted, "shell.elevated") {
+            yield "deny-capability"
+        }
+        when confirmed != true {
+            yield "deny-confirmation"
+        }
+        yield "dispatch-dak-privilege-broker"
+    }
+    when action == "session.lock" {
+        when not has_capability(granted, "session.lock") {
+            yield "deny-capability"
+        }
+        yield "dispatch-dak-session-service"
+    }
+    when action == "power.shutdown" or action == "power.restart" {
+        when not has_capability(granted, "session.power") {
+            yield "deny-capability"
+        }
+        when confirmed != true {
+            yield "deny-confirmation"
+        }
+        yield "dispatch-dak-power-service"
+    }
+    yield "deny-unknown-action"
+}

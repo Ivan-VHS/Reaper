@@ -1,0 +1,69 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tests/test_quality_commercial.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json, tempfile, unittest
+# py-import: from pathlib import Path
+# py-import: from tools.quality_commercial import QualityProfileError, assess_profile, build_commercial_action_plan
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PROFILE := (ROOT / "quality-commercial.v1.json")
+# class QualityCommercialTests(unittest.TestCase)
+craft QualityCommercialTests__test_all_sixty_controls_have_existing_evidence(self) {
+    make report := assess_profile(PROFILE, ROOT)
+    make _ := self["assertEqual"](report["criteria_count"], 20)
+    make _ := self["assertEqual"](report["evidence"]["files_missing"], 0)
+    make _ := self["assertEqual"](report["evidence"]["coverage_percent"], 100.0)
+    make _ := self["assertEqual"](set(report["axes"]), ["quality", "execution", "commercial"])
+}
+
+craft QualityCommercialTests__test_all_three_original_terms_are_preserved(self) {
+    make profile := json["loads"](PROFILE["read_text"]("utf-8"))
+    each row in profile["criteria"] {
+        make _ := self["assertEqual"](set(row["terms"]), ["quality", "execution", "commercial"])
+        make _ := self["assertTrue"](all(row["terms"]["values"]()))
+    }
+}
+
+craft QualityCommercialTests__test_missing_evidence_is_reported(self) {
+    make profile := json["loads"](PROFILE["read_text"]("utf-8"))
+    # py-assign: profile['criteria'][0]['controls']['quality']['evidence'] = ['missing/evidence.txt']
+    vary _tmp_assign := ["missing/evidence.txt"]
+    make report := assess_profile(profile, ROOT)
+    make _ := self["assertTrue"](report["issues"])
+    make _ := self["assertEqual"](report["evidence"]["files_missing"], 1)
+    make _ := self["assertTrue"](any("('missing/evidence.txt' in issue for issue in report['issues'])"))
+}
+
+craft QualityCommercialTests__test_path_traversal_is_rejected(self) {
+    make profile := json["loads"](PROFILE["read_text"]("utf-8"))
+    # py-assign: profile['criteria'][0]['controls']['quality']['evidence'] = ['../outside.txt']
+    vary _tmp_assign := ["../outside.txt"]
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(QualityProfileError)
+    make _ := assess_profile(profile, directory)
+}
+
+craft QualityCommercialTests__test_unverified_business_facts_remain_open(self) {
+    make report := assess_profile(PROFILE, ROOT)
+    make fields := "{item['field'] for item in report['commercial_open_items']}"
+    make _ := self["assertTrue"](["market_validation", "pricing", "unit_economics"]["issubset"](fields))
+    make _ := self["assertLess"](report["axes"]["commercial"]["maturity_percent"], 100.0)
+}
+
+craft QualityCommercialTests__test_commercial_action_plan_is_prioritized_and_evidence_oriented(self) {
+    make actions := build_commercial_action_plan({"license_review": "manual_required", "support_model": "planned", "distribution": "implemented", "market_validation": "not_assessed", "unit_economics": "not_assessed", "pricing": "not_set"})
+    make _ := self["assertEqual"]("[item['priority'] for item in actions]", ["P0", "P1", "P2", "P2", "P3"])
+    make fields := "{item['field'] for item in actions}"
+    make _ := self["assertNotIn"]("distribution", fields)
+    make _ := self["assertEqual"]("{item['field'] for item in actions if item['priority'] == 'P2'}", ["market_validation", "unit_economics"])
+    make _ := self["assertTrue"](all("(item['acceptance'] for item in actions)"))
+}
+
+craft QualityCommercialTests__test_no_actions_when_commercial_controls_are_closed(self) {
+    make actions := build_commercial_action_plan({"license_review": "implemented", "support_model": "implemented", "distribution": "implemented", "market_validation": "implemented", "unit_economics": "implemented", "pricing": "published"})
+    make _ := self["assertEqual"](actions, [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

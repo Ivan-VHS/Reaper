@@ -1,0 +1,71 @@
+# Converted from Python: src/kaskad_k3/workbench.py
+# Target language: Reaper (.rpr)
+
+# Canonical calculation service shared by Kaskad workbench entrypoints.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+# py-import: from . import add, compare, format_k3, k3_depth, multiply, parse_k3, subtract, to_groups, valuation_1000
+make MAX_OPERAND_CHARS := 120
+make OPERATIONS := frozenset(["add", "subtract", "multiply", "compare"])
+# class WorkbenchInputError(ValueError)
+# Stable, user-facing validation error for a workbench request.
+craft WorkbenchInputError____init__(self, code, message) {
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+    make _ := super()["__init__"](text(code) ++ ": " ++ text(message))
+}
+
+craft calculate(left_text, right_text, operation) {
+    # Run one exact K3 operation and return the canonical v1 result record.
+    if ((not isinstance(left_text, str)) or (not isinstance(right_text, str))) {
+        # py-stmt: raise WorkbenchInputError('K3-WB-E001', 'both operands must be text values')
+    }
+    make left_word := left_text["strip"]()
+    make right_word := right_text["strip"]()
+    if ((not left_word) or (not right_word)) {
+        # py-stmt: raise WorkbenchInputError('K3-WB-E001', 'both K3 operands must be non-empty text values')
+    }
+    if ((len(left_word) > MAX_OPERAND_CHARS) or (len(right_word) > MAX_OPERAND_CHARS)) {
+        # py-stmt: raise WorkbenchInputError('K3-WB-E002', f'each operand is limited to {MAX_OPERAND_CHARS} characters')
+    }
+    if (not (operation in OPERATIONS)) {
+        # py-stmt: raise WorkbenchInputError('K3-WB-E003', f'Unsupported operation: {operation}')
+    }
+    # py-try
+    make left := parse_k3(left_word)
+    make right := parse_k3(right_word)
+    if (operation == "add") {
+        vary result_word := add(left_word, right_word)
+        vary value := parse_k3(result_word)
+        vary summary := text(left_word) ++ " + " ++ text(right_word) ++ " = " ++ text(result_word)
+    } else {
+        if (operation == "subtract") {
+            vary result_word := subtract(left_word, right_word)
+            vary value := parse_k3(result_word)
+            vary summary := text(left_word) ++ " - " ++ text(right_word) ++ " = " ++ text(result_word)
+        } else {
+            if (operation == "multiply") {
+                vary result_word := multiply(left_word, right_word)
+                vary value := parse_k3(result_word)
+                vary summary := text(left_word) ++ " × " ++ text(right_word) ++ " = " ++ text(result_word)
+            } else {
+                make relation := compare(left_word, right_word)
+                make symbol := pick((relation < 0), "<", pick((relation > 0), ">", "="))
+                vary summary := text(left_word) ++ " " ++ text(symbol) ++ " " ++ text(right_word)
+                vary result_word := summary
+                vary value := left
+            }
+        }
+    }
+    # py-except (TypeError, ValueError, ArithmeticError)
+    # py-stmt: raise WorkbenchInputError('K3-WB-E004', str(exc)) from exc
+    make details := ["Left integer:  " ++ text(left), "Right integer: " ++ text(right)]
+    if (operation == "compare") {
+        make _ := details["append"]("Comparison: " ++ text(result_word))
+    } else {
+        make _ := details["extend"](["Result word:   " ++ text(result_word), "Result integer:" ++ text(value), "Canonical groups (least-significant first): " ++ text(to_groups(value)), "Representation depth: " ++ text(k3_depth(value)), "Trailing zero groups: " ++ text(valuation_1000(value)), "Round-trip: " ++ text((parse_k3(format_k3(value)) == value))])
+    }
+    yield {"schema": "kaskad.workbench-result.v1", "ok": true, "operation": operation, "left": left_word, "right": right_word, "summary": summary, "details": "\n"["join"](details)}
+}

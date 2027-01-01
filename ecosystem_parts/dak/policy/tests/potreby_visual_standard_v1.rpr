@@ -1,0 +1,51 @@
+# Potreby visual-standard policy conformance. No host or asset mutation.
+import "policy/specs/gaming/potreby_visual_standard.rpr" as visual
+
+make valid_visual := ["potreby.visual-profile.v1",480,270,3,24,800,16,3,1,5,4,60,1,3,5,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]
+assert(visual["visual_profile_valid"](valid_visual),"canonical Potreby visual profile is valid")
+assert(not visual["visual_profile_valid"](["potreby.visual-profile.v1",480,270,3,15,800,16,3,1,5,4,60,1,3,5,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]),"palette under 16 colors is rejected")
+assert(not visual["visual_profile_valid"](["potreby.visual-profile.v1",480,270,3,24,800,16,3,1,5,4,60,1,3,5,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]),"bilinear filtering is rejected")
+assert(not visual["visual_profile_valid"](["potreby.visual-profile.v1",480,270,3,24,800,16,3,1,5,4,60,1,4,5,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]),"VFX may not obscure fighter for over three frames")
+
+make ivan := ["potreby.fighter-profile.v1","ivan",24,5,4,3,1,"root-center","explicit",5,true,true,true,true,true,true,true]
+make mora := ["potreby.fighter-profile.v1","mora",24,4,4,3,1,"root-center","explicit",5,true,true,true,true,true,true,true]
+assert(visual["fighter_profile_valid"](ivan),"Ivan fighter profile is valid")
+assert(visual["fighter_profile_valid"](mora),"Mora fighter profile is valid")
+assert(not visual["fighter_profile_valid"](["potreby.fighter-profile.v1","ivan",24,5,"four",3,1,"root-center","explicit",5,true,true,true,true,true,true,true]),"nonnumeric material metadata is rejected")
+assert(not visual["fighter_profile_valid"](["potreby.fighter-profile.v1","ivan",24,5,4,3,1,"floating","explicit",5,true,true,true,true,true,true,true]),"non-root pivot is rejected")
+assert(not visual["fighter_profile_valid"](["potreby.fighter-profile.v1","ivan",24,5,4,3,1,"root-center","explicit",5,false,true,true,true,true,true,true]),"a head is forbidden")
+assert(not visual["fighter_profile_valid"](["potreby.fighter-profile.v1","ivan",24,5,4,3,1,"root-center","explicit",5,true,false,true,true,true,true,true]),"a face is forbidden")
+assert(not visual["fighter_profile_valid"](["potreby.fighter-profile.v1","ivan",24,5,4,3,1,"root-center","explicit",5,true,true,false,true,true,true,true]),"human-like limbs are forbidden")
+assert(visual["roster_valid"]([ivan,mora]),"roster contains Ivan and Mora")
+assert(visual["roster_valid"]([mora,ivan]),"roster order is not significant")
+assert(not visual["roster_valid"]([ivan,ivan]),"duplicate fighter identity is rejected")
+assert(not visual["roster_valid"]([ivan,mora,ivan]),"third fighter is not silently admitted")
+
+make arena := ["potreby.arena-profile.v1","dojo-night",800,1,true,false,true,true,true]
+assert(visual["arena_profile_valid"](arena),"consistent arena lighting is valid")
+assert(not visual["arena_profile_valid"](["potreby.arena-profile.v1","dojo-night",800,2,true,false,true,true,true]),"multiple key lights are rejected")
+assert(not visual["arena_profile_valid"](["potreby.arena-profile.v1","dojo-night",800,1,true,true,true,true,true]),"fog between fighters is rejected")
+
+make hud := ["potreby.hud-profile.v1",16,"#F4F6F9",true,true,true,true,true,true]
+assert(visual["hud_profile_valid"](hud),"HUD safe zone and aspect-ratio rules are valid")
+assert(not visual["hud_profile_valid"](["potreby.hud-profile.v1","sixteen","#F4F6F9",true,true,true,true,true,true]),"nonnumeric HUD margins are rejected")
+assert(not visual["hud_profile_valid"](["potreby.hud-profile.v1",16,"#FFFFFF",true,true,true,true,true,true]),"flash white must use canonical token")
+
+make animation := ["potreby.animation-profile.v1",60,true,true,true,true,true,5]
+assert(visual["animation_profile_valid"](animation),"animation and frame-data declaration is valid")
+assert(not visual["animation_profile_valid"](["potreby.animation-profile.v1",60,true,false,true,true,true,5]),"hitstun and blockstun presentation must be distinct")
+
+make vfx := ["potreby.vfx-profile.v1",3,true,true,true,true,true,true]
+assert(visual["vfx_profile_valid"](vfx),"bounded VFX declaration is valid")
+assert(not visual["vfx_profile_valid"](["potreby.vfx-profile.v1",4,true,true,true,true,true,true]),"four-frame fighter occlusion is rejected")
+
+make ivan_identity := ["potreby.creature-identity.v1","ivan","AXIS-7","vertical-offset-fragment-stack","five-separated-asymmetric-mineral-plates","none","none","none","none","basalt-ceramic-void-metal","magnetic-drift-and-axis-shear","three-slab-orbit-and-offset-core",false,false,false]
+make mora_identity := ["potreby.creature-identity.v1","mora","LOOM-3","horizontal-ribbon-torus-knot","continuous-folded-loop-with-three-orbiting-prisms","none","none","none","none","opaline-liquid-glass-and-dark-prism","phase-glide-and-loop-inversion","tri-prism-orbit-and-ribbon-collapse",false,false,false]
+assert(visual["creature_identity_valid"](ivan_identity),"Ivan has a valid abstract creature identity")
+assert(visual["creature_identity_valid"](mora_identity),"Mora has a valid abstract creature identity")
+assert(visual["creature_roster_valid"]([ivan_identity,mora_identity]),"only the two unique abstract identities are admitted")
+assert(not visual["creature_roster_valid"]([ivan_identity,ivan_identity]),"duplicate creature identity is rejected")
+assert(not visual["creature_identity_valid"](["potreby.creature-identity.v1","ivan","Ivan","vertical-offset-fragment-stack","five-separated-asymmetric-mineral-plates","none","head","none","none","basalt-ceramic-void-metal","magnetic-drift-and-axis-shear","three-slab-orbit-and-offset-core",false,false,false]),"human head anatomy is rejected")
+assert(not visual["creature_identity_valid"](["potreby.creature-identity.v1","ivan","AXIS-7","human-shaped-fighter","five-separated-asymmetric-mineral-plates","face","head","arms-and-legs","torso","skin-and-cloth","walk-cycle","human-likeness",true,true,true]),"photographic or human-like identity is rejected")
+
+emit "POTREBY_VISUAL_STANDARD_V1:PASS"

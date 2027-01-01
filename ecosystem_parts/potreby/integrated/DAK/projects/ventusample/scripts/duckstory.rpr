@@ -1,0 +1,357 @@
+# Converted from Python: integrated/DAK/projects/ventusample/scripts/duckstory.py
+# Target language: Reaper (.rpr)
+
+# DuckStory: careful, read-only quality checks for an application repository.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ast
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make VERSION := "1.0.0"
+make ROOT := Path(__file__)["resolve"]()["parent"]["parent"]
+make CONFIG_PATH := ".duckstory/config.json"
+make MAX_FILE_BYTES := 1000000
+make MAX_SOURCE_LINES := 1200
+make SKIP_DIRS := [".git", ".venv", "venv", "__pycache__", "node_modules", "build", "dist", "out", "target", "cmake-build-debug", "cmake-build-release", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", "vendor"]
+make SOURCE_SUFFIXES := [".py", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".js", ".jsx", ".ts", ".tsx", ".rs", ".go", ".java", ".cs", ".swift", ".kt", ".rpr"]
+make TEST_NAME := re["compile"]("(^test_.*\\.py$|.*_test\\.(py|c|cc|cpp|h|hpp|js|ts|go|rs)$)", re["I"])
+make ACTION_USE := re["compile"]("^\\s*uses:\\s*([^\\s#]+)\\s*$")
+make FULL_SHA := re["compile"]("^[0-9a-f]{40}$", re["I"])
+make PILLARS := [["security_privacy", "Безопасность и приватность"], ["reliability", "Надёжность и тестирование"], ["supply_chain", "Зависимости и цепочка поставки"], ["accessibility", "Доступность интерфейса"], ["performance", "Производительность и ресурсы"], ["compatibility", "Совместимость и переносимость"], ["maintainability", "Поддерживаемость и чистота кода"], ["product_quality", "Качество продукта и документация"]]
+# class Finding
+# py-ann: code: str
+# py-ann: pillar: str
+# py-ann: severity: str
+# py-ann: title: str
+# py-ann: detail: str
+# py-ann: recommendation: str
+make path := nothing
+craft add_finding(findings, root, code, pillar, severity, title, detail, recommendation, path) {
+    make relative := pick(path, path["relative_to"](root)["as_posix"](), nothing)
+    make _ := findings["append"](Finding(code, pillar, severity, title, detail, recommendation, relative))
+}
+
+craft load_profile(root, findings) {
+    make path := (root / CONFIG_PATH)
+    if (not path["is_file"]()) {
+        make _ := add_finding(findings, root, "DS-CONFIG-001", "product_quality", "warning", "Не найден профиль DuckStory", "Отсутствует " ++ text(CONFIG_PATH) ++ "; используется нейтральный профиль.", "Добавьте профиль проекта, чтобы уточнить стек и границы проверок.", path)
+        yield {}
+    }
+    # py-try
+    make profile := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    make _ := add_finding(findings, root, "DS-CONFIG-002", "product_quality", "error", "Профиль DuckStory не читается", str(error), "Исправьте JSON в .duckstory/config.json.", path)
+    yield {}
+    if ((not isinstance(profile, dict)) or (profile["get"]("schema") != "duckstory.config.v1")) {
+        make _ := add_finding(findings, root, "DS-CONFIG-003", "product_quality", "error", "Неизвестная схема профиля", "Ожидается schema=duckstory.config.v1.", "Верните профиль к поддерживаемой схеме DuckStory.", path)
+        yield {}
+    }
+    yield profile
+}
+
+craft collect_files(root) {
+    # Walk local files only; never follow symlinks or enter generated build trees.
+    make files := []
+    vary skipped_large := 0
+    each _item in os["walk"](root, false) {
+        make current := Path(folder)
+        # py-assign: directories[:] = sorted((name for name in directories if name not in SKIP_DIRS and (not (current / name).is_symlink())))
+        vary _tmp_assign := sorted("(name for name in directories if name not in SKIP_DIRS and (not (current / name).is_symlink()))")
+        each name in sorted(names) {
+            make path := (current / name)
+            if (path["is_symlink"]() or (not path["is_file"]())) {
+                continue
+            }
+            # py-try
+            if (path["stat"]()["st_size"] > MAX_FILE_BYTES) {
+                change skipped_large := (skipped_large + 1)
+                continue
+            }
+            # py-except OSError
+            continue
+            make _ := files["append"](path)
+        }
+    }
+    yield [files, skipped_large]
+}
+
+craft detect_stacks(files) {
+    make names := "{path.name.lower() for path in files}"
+    make stacks := []
+    if ("cmakelists.txt" in names) {
+        make _ := stacks["append"]("C/C++ · CMake")
+    }
+    if (("pyproject.toml" in names) or ("setup.py" in names) or any("(p.suffix == '.py' for p in files)")) {
+        make _ := stacks["append"]("Python")
+    }
+    if ("package.json" in names) {
+        make _ := stacks["append"]("JavaScript / TypeScript")
+    }
+    if ("cargo.toml" in names) {
+        make _ := stacks["append"]("Rust")
+    }
+    if ("go.mod" in names) {
+        make _ := stacks["append"]("Go")
+    }
+    if any("(name.endswith(('.csproj', '.sln')) for name in names)") {
+        make _ := stacks["append"](".NET")
+    }
+    if (("pom.xml" in names) or ("build.gradle" in names)) {
+        make _ := stacks["append"]("Java")
+    }
+    yield (stacks or ["Не удалось определить автоматически"])
+}
+
+craft is_test_file(path) {
+    yield (("tests" in "{part.lower() for part in path.parts}") or bool(TEST_NAME["match"](path["name"])))
+}
+
+craft inspect_source(root, files, findings) {
+    # py-assign: python_count = json_count = source_count = 0
+    vary _tmp_assign := 0
+    vary python_count := _tmp_assign
+    vary json_count := _tmp_assign
+    vary source_count := _tmp_assign
+    each path in files {
+        make suffix := path["suffix"]["lower"]()
+        if ((not (suffix in SOURCE_SUFFIXES)) and (suffix != ".json")) {
+            continue
+        }
+        # py-try
+        make content := path["read_text"]("utf-8")
+        # py-except (OSError, UnicodeError)
+        make _ := add_finding(findings, root, "DS-FILE-001", "maintainability", "warning", "Файл не удалось прочитать как UTF-8", str(error), "Проверьте кодировку; DuckStory не переписывает этот файл.", path)
+        continue
+        if (suffix == ".py") {
+            change python_count := (python_count + 1)
+            # py-try
+            make _ := ast["parse"](content, str(path))
+            # py-except SyntaxError
+            make _ := add_finding(findings, root, "DS-PY-001", "reliability", "error", "Синтаксическая ошибка Python", "Строка " ++ text((error["lineno"] or "?")) ++ ": " ++ text(error["msg"]), "Исправьте синтаксис и подтвердите результат штатными тестами.", path)
+        } else {
+            if (suffix == ".json") {
+                change json_count := (json_count + 1)
+                # py-try
+                make _ := json["loads"](content)
+                # py-except json.JSONDecodeError
+                make _ := add_finding(findings, root, "DS-JSON-001", "reliability", "error", "Некорректный JSON", "Строка " ++ text(error["lineno"]) ++ ", колонка " ++ text(error["colno"]) ++ ": " ++ text(error["msg"]), "Исправьте JSON и проверьте совместимость его схемы.", path)
+            }
+        }
+        if (suffix in SOURCE_SUFFIXES) {
+            change source_count := (source_count + 1)
+            make lines := (content["count"]("\n") + bool(content))
+            if (lines > MAX_SOURCE_LINES) {
+                make _ := add_finding(findings, root, "DS-CODE-001", "maintainability", "warning", "Крупный исходный файл", "В файле около " ++ text(lines) ++ " строк; это повод для ревью, не ошибка.", "Проверьте, можно ли разделить независимые обязанности без лишних абстракций.", path)
+            }
+        }
+    }
+    yield [python_count, json_count, source_count]
+}
+
+craft inspect_workflows(root, files, findings) {
+    make workflows := "[path for path in files if path.parent.name == 'workflows' and path.parent.parent.name == '.github' and (path.suffix.lower() in {'.yml', '.yaml'})]"
+    # py-assign: unpinned = broad_permissions = missing_permissions = 0
+    vary _tmp_assign := 0
+    vary unpinned := _tmp_assign
+    vary broad_permissions := _tmp_assign
+    vary missing_permissions := _tmp_assign
+    each path in workflows {
+        # py-try
+        make lines := path["read_text"]("utf-8")["splitlines"]()
+        # py-except (OSError, UnicodeError)
+        continue
+        if (not any("(re.match('^permissions\\\\s*:', line) for line in lines)")) {
+            change missing_permissions := (missing_permissions + 1)
+        }
+        each _item in enumerate(lines, 1) {
+            make match_py := ACTION_USE["match"](line)
+            if match_py {
+                make action := match_py["group"](1)
+                if ((not action["startswith"]("./")) and ("@" in action)) {
+                    make revision := action["rsplit"]("@", 1)[1]
+                    if (not FULL_SHA["fullmatch"](revision)) {
+                        change unpinned := (unpinned + 1)
+                        make _ := add_finding(findings, root, "DS-SUPPLY-001", "supply_chain", "warning", "GitHub Action не закреплён полным SHA", text(path["relative_to"](root)["as_posix"]()) ++ ":" ++ text(number) ++ " использует " ++ text(action) ++ ".", "Закрепите проверенный релиз GitHub Action полным 40-символьным commit SHA.", path)
+                    }
+                }
+            }
+            make compact := line["strip"]()["lower"]()
+            if re["match"]("^permissions\\s*:\\s*write-all\\b", compact) {
+                change broad_permissions := (broad_permissions + 1)
+            } else {
+                if re["match"]("^contents\\s*:\\s*write\\b", compact) {
+                    change broad_permissions := (broad_permissions + 1)
+                }
+            }
+        }
+    }
+    if broad_permissions {
+        make _ := add_finding(findings, root, "DS-SEC-001", "security_privacy", "warning", "Workflow запрашивает права записи", "Найдено потенциально расширенных разрешений: " ++ text(broad_permissions) ++ ".", "Ограничьте token permissions минимальным набором для конкретной job.")
+    }
+    if (missing_permissions and workflows) {
+        make _ := add_finding(findings, root, "DS-SEC-002", "security_privacy", "warning", "Не во всех workflow заданы явные permissions", "Без явного блока permissions: " ++ text(missing_permissions) ++ " из " ++ text(len(workflows)) ++ ".", "Задайте минимальные permissions на уровне workflow или job.")
+    }
+    yield {"workflow_count": len(workflows), "unpinned_actions": unpinned, "broad_permission_entries": broad_permissions, "workflows_without_permissions": missing_permissions}
+}
+
+craft audit(root) {
+    make findings := []
+    make profile := load_profile(root, findings)
+    # py-assign: files, skipped_large = collect_files(root)
+    vary _tmp_assign := collect_files(root)
+    make files := _tmp_assign[0]
+    make skipped_large := _tmp_assign[1]
+    # py-assign: python_count, json_count, source_count = inspect_source(root, files, findings)
+    change _tmp_assign := inspect_source(root, files, findings)
+    make python_count := _tmp_assign[0]
+    make json_count := _tmp_assign[1]
+    make source_count := _tmp_assign[2]
+    make workflow := inspect_workflows(root, files, findings)
+    make relative_names := "{path.relative_to(root).as_posix().lower() for path in files}"
+    make basenames := "{Path(name).name for name in relative_names}"
+    make tests := "[path for path in files if is_test_file(path)]"
+    make checks := [[any("(name.startswith('readme') for name in basenames)"), "DS-DOC-001", "product_quality", "Не найден README", "Добавьте описание продукта, установку, запуск и ограничения."], [("security.md" in basenames), "DS-SEC-003", "security_privacy", "Не найден SECURITY.md", "Добавьте порядок ответственного сообщения об уязвимостях."], [any("(name.startswith('license') for name in basenames)"), "DS-DOC-002", "product_quality", "Не найден файл лицензии", "Уточните условия проекта и добавьте соответствующий файл."], [bool(tests), "DS-TEST-001", "reliability", "Не обнаружены тестовые файлы", "Добавьте проверки критических пользовательских сценариев и регрессии."], [(workflow["workflow_count"] > 0), "DS-CI-001", "reliability", "Не обнаружен GitHub Actions workflow", "Подключите CI для сборки, статических проверок и тестов."]]
+    each _item in checks {
+        if (not passed) {
+            make _ := add_finding(findings, root, code, pillar, "warning", title, "Автоматический поиск не обнаружил ожидаемый проектный ресурс.", recommendation)
+        }
+    }
+    each path in files {
+        make name := path["name"]["lower"]()
+        make sensitive_suffix := (path["suffix"]["lower"]() in [".p12", ".pfx", ".key"])
+        make is_example := name["endswith"]([".example", ".example.key", ".example.p12", ".example.pfx"])
+        if (((name == ".env") or sensitive_suffix) and (not is_example)) {
+            make _ := add_finding(findings, root, "DS-SEC-004", "security_privacy", "warning", "Потенциально чувствительный файл в дереве проекта", "Проверено только имя файла; DuckStory не читает значения секретов.", "Проверьте, что в файле нет закрытого ключа или рабочего секрета и что он должен находиться в Git.", path)
+        }
+    }
+    if profile["get"]("ui", false) {
+        make _ := add_finding(findings, root, "DS-A11Y-001", "accessibility", "review", "Интерфейсу нужна ручная проверка доступности", "Статический анализ не подтверждает клавиатурную навигацию, фокус, контраст и работу со screen reader.", "Проведите проверку по применимым критериям WCAG 2.2 и нативным правилам платформ.")
+    }
+    make _ := add_finding(findings, root, "DS-PERF-001", "performance", "review", "Производительность требует измерений", "DuckStory не выводит скорость и потребление памяти из исходного кода.", "Добавьте воспроизводимые измерения времени, памяти и нагрузки для реальных сценариев.")
+    make _ := add_finding(findings, root, "DS-COMPAT-001", "compatibility", "review", "Совместимость требует проверки на целевых окружениях", "Указанная в документации платформа сама по себе не доказывает успешную сборку и запуск.", "Проверяйте сборку и тесты на каждой поддерживаемой ОС, архитектуре и версии runtime.")
+    make order := {"error": 0, "warning": 1, "review": 2, "info": 3}
+    make _ := findings["sort"]("lambda item: (order.get(item.severity, 9), item.pillar, item.code, item.path or '')")
+    make pillars := []
+    each _item in PILLARS {
+        make related := "[item for item in findings if item.pillar == pillar_id]"
+        make status := pick(any("(item.severity == 'error' for item in related)"), "blocked", pick(any("(item.severity == 'warning' for item in related)"), "improve", pick(any("(item.severity == 'review' for item in related)"), "human_review", "baseline")))
+        make _ := pillars["append"]({"id": pillar_id, "title": title, "status": status})
+    }
+    make errors := sum("(item.severity == 'error' for item in findings)")
+    make warnings := sum("(item.severity == 'warning' for item in findings)")
+    make reviews := sum("(item.severity == 'review' for item in findings)")
+    make overall := pick(errors, "blocked", pick(warnings, "improvements_available", pick(reviews, "human_review_required", "baseline_ready")))
+    yield {"schema": "duckstory.report.v1", "tool": {"name": "DuckStory", "version": VERSION}, "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "project": profile["get"]("project", root["name"]), "profile": profile["get"]("profile", "auto"), "detected_stacks": detect_stacks(files), "scope": "read_only_static_review", "limitations": ["Отчёт не является сертификатом соответствия стандартам.", "Сборка, runtime-поведение, безопасность зависимостей и доступность требуют профильных тестов.", "DuckStory не запускает команды проекта, не обращается к сети и не переписывает исходники."], "counts": {"files_scanned": len(files), "large_files_skipped": skipped_large, "python_files_parsed": python_count, "json_files_parsed": json_count, "source_files_seen": source_count, "test_files_found": len(tests), "findings_error": errors, "findings_warning": warnings, "manual_reviews": reviews}, "workflow": workflow, "pillars": pillars, "overall": overall, "findings": "[asdict(item) for item in findings]"}
+}
+
+craft render_markdown(report) {
+    make counts := report["counts"]
+    make lines := ["# DuckStory · " ++ text(report["project"]), "", "**Результат:** `" ++ text(report["overall"]) ++ "`  ", "**Профиль:** `" ++ text(report["profile"]) ++ "`  ", "**Стек:** " ++ text(", "["join"](report["detected_stacks"])), "", "## Восемь направлений качества", "", "| Направление | Статус |", "|---|---|"]
+    make _ := lines["extend"]("(f\"| {pillar['title']} | `{pillar['status']}` |\" for pillar in report['pillars'])")
+    make _ := lines["extend"](["", "## Проверка", "", "Файлов: " ++ text(counts["files_scanned"]) ++ " · Python: " ++ text(counts["python_files_parsed"]) ++ " · JSON: " ++ text(counts["json_files_parsed"]) ++ " · тестовых файлов: " ++ text(counts["test_files_found"]), "Ошибки: " ++ text(counts["findings_error"]) ++ " · рекомендации: " ++ text(counts["findings_warning"]) ++ " · ручные проверки: " ++ text(counts["manual_reviews"]), "", "## Следующие улучшения", ""])
+    if (not report["findings"]) {
+        make _ := lines["append"]("На этом проходе замечаний не обнаружено.")
+    }
+    each item in report["findings"] {
+        make where := pick(item["get"]("path"), " (`" ++ text(item["path"]) ++ "`)", "")
+        make _ := lines["append"]("- **" ++ text(item["severity"]["upper"]()) ++ " · " ++ text(item["code"]) ++ " — " ++ text(item["title"]) ++ "**" ++ text(where))
+        make _ := lines["append"]("  " ++ text(item["detail"]))
+        make _ := lines["append"]("  Следующий шаг: " ++ text(item["recommendation"]))
+    }
+    make _ := lines["extend"](["", "> Статический отчёт помогает выбрать улучшения, но не подтверждает полное соответствие стандартам."])
+    yield ("\n"["join"](lines) + "\n")
+}
+
+craft write_report(path_value, content) {
+    if (not path_value) {
+        yield nothing
+    }
+    make path := Path(path_value)["expanduser"]()
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](content, "utf-8", "\n")
+}
+
+craft safe_fix(root) {
+    # Create a missing editor policy, but never overwrite an existing one.
+    make path := (root / ".editorconfig")
+    if path["exists"]() {
+        emit "DuckStory: .editorconfig уже существует; изменений нет."
+        yield nothing
+    }
+    make content := "root = true\n\n[*]\ncharset = utf-8\nend_of_line = lf\ninsert_final_newline = true\n\n[*.py]\nindent_style = space\nindent_size = 4\n\n[*.{c,h,cc,cpp,cxx,hpp,hxx}]\nindent_style = space\nindent_size = 4\n\n[*.{json,yml,yaml,toml}]\nindent_style = space\nindent_size = 2\n\n[Makefile]\nindent_style = tab\n\n[*.md]\ntrim_trailing_whitespace = false\n"
+    make _ := path["write_text"](content, "utf-8", "\n")
+    emit "DuckStory: добавлен .editorconfig; исходный код не менялся."
+}
+
+craft self_test() {
+    # Check the pipeline in a disposable project without touching the repository.
+    # py-with: tempfile.TemporaryDirectory(prefix='duckstory-')
+    make root := Path(folder)
+    make _ := (root / ".duckstory")["mkdir"]()
+    make _ := (root / ".duckstory/config.json")["write_text"](json["dumps"]({"schema": "duckstory.config.v1", "project": "DuckStory test", "profile": "test", "ui": false}), "utf-8")
+    make workflow_dir := (root / ".github/workflows")
+    make _ := workflow_dir["mkdir"](true)
+    make _ := (workflow_dir / "ci.yml")["write_text"]("name: CI\npermissions:\n  contents: read\njobs: {}\n", "utf-8")
+    make _ := (root / "tests")["mkdir"]()
+    make _ := (root / "tests/test_sample.py")["write_text"]("def test_smoke():\n    assert 2 + 2 == 4\n", "utf-8")
+    each name in ["README.md", "SECURITY.md", "LICENSE"] {
+        make _ := (root / name)["write_text"]("DuckStory test\n", "utf-8")
+    }
+    make report := audit(root)
+    # py-stmt: assert report['schema'] == 'duckstory.report.v1'
+    # py-stmt: assert len(report['pillars']) == 8
+    # py-stmt: assert report['counts']['python_files_parsed'] == 1
+    # py-stmt: assert report['counts']['findings_error'] == 0
+    emit "DuckStory " ++ text(VERSION) ++ ": self-test passed."
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("DuckStory — бережная система улучшения качества проекта.")
+    make commands := parser["add_subparsers"]("command", true)
+    make audit_command := commands["add_parser"]("audit", "аудит без изменения прикладного кода")
+    make _ := audit_command["add_argument"]("--root", Path, ROOT)
+    make _ := audit_command["add_argument"]("--json", "json_path")
+    make _ := audit_command["add_argument"]("--markdown", "markdown_path")
+    make _ := audit_command["add_argument"]("--summary", "summary_path")
+    make _ := audit_command["add_argument"]("--fail-on", ["none", "warning", "error"], "none")
+    make fix_command := commands["add_parser"]("safe-fix", "добавить .editorconfig, если его ещё нет")
+    make _ := fix_command["add_argument"]("--root", Path, ROOT)
+    make _ := commands["add_parser"]("self-test", "проверить DuckStory во временной папке")
+    make args := parser["parse_args"]()
+    if (args["command"] == "self-test") {
+        make _ := self_test()
+        yield 0
+    }
+    if (args["command"] == "safe-fix") {
+        make _ := safe_fix(args["root"]["resolve"]())
+        yield 0
+    }
+    make root := args["root"]["resolve"]()
+    if (not root["is_dir"]()) {
+        make _ := parser["error"]("Папка проекта не найдена: " ++ text(root))
+    }
+    make report := audit(root)
+    make json_text := (json["dumps"](report, false, 2) + "\n")
+    make markdown := render_markdown(report)
+    make _ := write_report(args["json_path"], json_text)
+    make _ := write_report(args["markdown_path"], markdown)
+    make _ := write_report(args["summary_path"], markdown)
+    emit markdown
+    if ((args["fail_on"] == "error") and report["counts"]["findings_error"]) {
+        yield 2
+    }
+    if ((args["fail_on"] == "warning") and (report["counts"]["findings_error"] or report["counts"]["findings_warning"])) {
+        yield 1
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

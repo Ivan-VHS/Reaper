@@ -1,0 +1,41 @@
+# Converted from C#: engines/Ventu.MusicEngine/Core/SeededRandom.cs
+# Target language: Reaper (.rpr)
+
+# cs: namespace Ventu.MusicEngine.Core;
+
+# / <summary>A small, stable PRNG so a seed produces the same musical decisions across platforms.</summary>
+# cs: public sealed class SeededRandom
+# cs: {
+    # cs: private ulong _state;
+
+    # cs: public SeededRandom(int seed)
+    # cs: {
+        # cs: _state = Mix(unchecked((uint)seed) + 0x9E3779B97F4A7C15UL);
+        # cs: if (_state == 0) _state = 0xA0761D6478BD642FUL;
+    }
+
+    craft NextUInt64() {
+    # cs: {
+        # cs: _state += 0x9E3779B97F4A7C15UL;
+        yield Mix(_state)
+    }
+
+    craft NextDouble() {
+
+    craft NextInt(exclusiveMaximum) {
+    # cs: {
+        # cs: if (exclusiveMaximum <= 0) throw new ArgumentOutOfRangeException(nameof(exclusiveMaximum));
+        yield (int)(NextUInt64() % (uint)exclusiveMaximum)
+    }
+
+    craft Chance(probability) {
+        # cs: NextDouble() < Math.Clamp(probability, 0.0, 1.0);
+
+    craft Mix(value) {
+    # cs: {
+        # cs: value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
+        # cs: value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
+        yield value ^ (value >> 31)
+    }
+}
+}}}}}

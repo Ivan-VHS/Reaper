@@ -1,0 +1,37 @@
+# Converted from Python: integrated/Reaper/tests/test_mora_shell.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import pytest
+# py-import: from reaper.mora_shell import initial_panel_widths, load_shell_layout
+craft test_mora_shell_contract_defines_three_distinct_zones() {
+    make layout := load_shell_layout()
+    # py-stmt: assert set(('navigation', 'workspace', 'inspector')) <= set(layout['panels'])
+    # py-stmt: assert layout['window']['minimum_width'] >= layout['panels']['navigation']['minimum_width'] + layout['panels']['workspace']['minimum_width'] + layout['panels']['inspector']['minimum_width']
+}
+
+craft test_initial_panel_widths_follow_the_shared_contract() {
+    make layout := load_shell_layout()
+    # py-stmt: assert initial_panel_widths(layout) == (224, 256)
+}
+
+craft test_shell_contract_rejects_unsafe_or_inconsistent_panel_widths(tmp_path) {
+    make layout := load_shell_layout()
+    # py-assign: layout['panels']['inspector']['preferred_width'] = 9999
+    vary _tmp_assign := 9999
+    make source := (tmp_path / "shell.json")
+    make _ := source["write_text"](json["dumps"](layout), "utf-8")
+    # py-with: pytest.raises(ValueError, match='preferred/maximum')
+    make _ := load_shell_layout(source)
+}
+
+craft test_shell_contract_rejects_non_local_configuration(tmp_path) {
+    make layout := load_shell_layout()
+    # py-assign: layout['security']['local_only'] = False
+    vary _tmp_assign := false
+    make source := (tmp_path / "shell.json")
+    make _ := source["write_text"](json["dumps"](layout), "utf-8")
+    # py-with: pytest.raises(ValueError, match='local-only')
+    make _ := load_shell_layout(source)
+}

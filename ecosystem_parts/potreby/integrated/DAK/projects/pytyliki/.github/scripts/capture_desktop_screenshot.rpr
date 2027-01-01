@@ -1,0 +1,49 @@
+# Converted from PowerShell: integrated/DAK/projects/pytyliki/.github/scripts/capture_desktop_screenshot.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: param(
+  # ps1: [Parameter(Mandatory=$true)][string]$FilePath,
+  # ps1: [string[]]$Arguments = @(),
+  # ps1: [Parameter(Mandatory=$true)][string]$OutputPath,
+  # ps1: [string]$ActionKey = "",
+  # ps1: [int]$StartupSeconds = 12
+# ps1: )
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: Add-Type -AssemblyName System.Windows.Forms
+# ps1: Add-Type -AssemblyName System.Drawing
+# ps1: Add-Type @"
+# ps1: using System;
+# ps1: using System.Runtime.InteropServices;
+# ps1: public static class DesktopCaptureNative {
+  # ps1: [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  # ps1: [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+# ps1: "@
+# ps1: try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Warning "Runner resolution could not be changed; captured desktop will be normalized." }
+# ps1: $target = Join-Path (Get-Location) $OutputPath
+# ps1: New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+# ps1: $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -PassThru -WindowStyle Normal
+# ps1: $handle = [IntPtr]::Zero
+# ps1: for ($i = 0; $i -lt ($StartupSeconds * 4); $i++) {
+  # ps1: Start-Sleep -Milliseconds 250
+  # ps1: $process.Refresh()
+  # ps1: if ($process.HasExited) { throw "Application exited before capture (code $($process.ExitCode))." }
+  # ps1: if ($process.MainWindowHandle -ne [IntPtr]::Zero) { $handle = $process.MainWindowHandle; break }
+}
+# ps1: if ($handle -eq [IntPtr]::Zero) { throw "No visible application window was created by $FilePath." }
+# ps1: [void][DesktopCaptureNative]::ShowWindowAsync($handle, 3)
+# ps1: [void][DesktopCaptureNative]::SetForegroundWindow($handle)
+# ps1: Start-Sleep -Seconds 2
+# ps1: if ($ActionKey) { [System.Windows.Forms.SendKeys]::SendWait($ActionKey); Start-Sleep -Seconds 2 }
+# ps1: $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+# ps1: $source = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+# ps1: $graphics = [System.Drawing.Graphics]::FromImage($source)
+# ps1: $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+# ps1: $bitmap = New-Object System.Drawing.Bitmap(1920, 1080)
+# ps1: $canvas = [System.Drawing.Graphics]::FromImage($bitmap)
+# ps1: $canvas.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+# ps1: $canvas.DrawImage($source, 0, 0, 1920, 1080)
+# ps1: $bitmap.Save($target, [System.Drawing.Imaging.ImageFormat]::Png)
+# ps1: $canvas.Dispose(); $bitmap.Dispose(); $graphics.Dispose(); $source.Dispose()
+emit "Saved live desktop capture: $OutputPath (source: $($bounds.Width)x$($bounds.Height))."
+# ps1: try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch {}

@@ -1,0 +1,24 @@
+# Pytyliki Core signed-integer semantics v1.1.
+# The source checker validates this file; it does not emit or execute machine code.
+module core.signed_arithmetic;
+target x86_64;
+
+fn narrow_i8(value: i8) -> i8 effects(pure) {
+    return value;
+}
+
+fn int8_minimum() -> i8 effects(pure) {
+    return narrow_i8(-128);
+}
+
+fn int8_maximum() -> i8 effects(pure) {
+    return narrow_i8(127);
+}
+
+fn checked_add(left: i64, right: i64) -> result_i64 effects(pure) {
+    return checked.add_i64(left, right);
+}
+
+fn checked_divide(left: i64, right: i64) -> result_i64 effects(pure) {
+    return checked.div_i64(left, right);
+}

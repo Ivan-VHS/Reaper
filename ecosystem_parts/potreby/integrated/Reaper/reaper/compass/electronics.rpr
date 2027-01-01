@@ -1,0 +1,102 @@
+# Converted from Python: integrated/Reaper/reaper/compass/electronics.py
+# Target language: Reaper (.rpr)
+
+# Correction, sensor-input and display components for host integrations.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import math
+# py-import: from .common import CompassError, HeadingReading, finite_number, normalize_degrees
+# class DeviationMagnets
+make correction_degrees := 0.0
+craft DeviationMagnets__correct(self, magnetic_bearing) {
+    make correction := finite_number(self["correction_degrees"], "deviation correction", (-180.0), 180.0)
+    yield normalize_degrees((normalize_degrees(magnetic_bearing) + correction))
+}
+
+# class AdjustmentScrew
+make position_degrees := 0.0
+make minimum_degrees := (-45.0)
+make maximum_degrees := 45.0
+make degrees_per_turn := 2.0
+craft AdjustmentScrew__turn(self, turns) {
+    make delta_turns := finite_number(turns, "screw turns", (-10000.0), 10000.0)
+    make step := finite_number(self["degrees_per_turn"], "degrees per turn", 0.001, 360.0)
+    make next_position := (self["position_degrees"] + (delta_turns * step))
+    # py-assign: self.position_degrees = finite_number(next_position, 'screw position', self.minimum_degrees, self.maximum_degrees)
+    vary _tmp_assign := finite_number(next_position, "screw position", self["minimum_degrees"], self["maximum_degrees"])
+    yield self["position_degrees"]
+}
+
+# class Binnacle
+make mounting_error_degrees := 0.0
+craft Binnacle__correct_mounting(self, bearing_degrees) {
+    make error := finite_number(self["mounting_error_degrees"], "mounting error", (-180.0), 180.0)
+    yield normalize_degrees((normalize_degrees(bearing_degrees) + error))
+}
+
+# class Backlight
+make level := 0.0
+make enabled := false
+craft Backlight__set_level(self, level) {
+    # py-assign: self.level = finite_number(level, 'backlight level', 0.0, 1.0)
+    vary _tmp_assign := finite_number(level, "backlight level", 0.0, 1.0)
+    # py-assign: self.enabled = self.level > 0.0
+    change _tmp_assign := (self["level"] > 0.0)
+    yield self["level"]
+}
+
+craft Backlight__brightness_for(self, ambient_lux) {
+    make lux := finite_number(ambient_lux, "ambient light", 0.0, 200000.0)
+    yield pick((self["enabled"] and (lux < 20.0)), self["level"], 0.0)
+}
+
+# class Magnetometer
+make hard_iron_offset := [0.0, 0.0, 0.0]
+make soft_iron_matrix := [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+craft Magnetometer__calibrate(self, east, north, up) {
+    make vector := tuple("(finite_number(value, name) for value, name in ((east, 'east field'), (north, 'north field'), (up, 'up field')))")
+    if ((len(self["hard_iron_offset"]) != 3) or (len(self["soft_iron_matrix"]) != 3) or any("(len(row) != 3 for row in self.soft_iron_matrix)")) {
+        # py-stmt: raise CompassError('magnetometer calibration must be a 3x3 matrix and 3D offset')
+    }
+    make centered := tuple("(vector[i] - finite_number(self.hard_iron_offset[i], 'hard-iron offset') for i in range(3))")
+    make corrected := []
+    each row in self["soft_iron_matrix"] {
+        make _ := corrected["append"](sum("(finite_number(row[i], 'soft-iron coefficient', -100.0, 100.0) * centered[i] for i in range(3))"))
+    }
+    yield tuple(corrected)
+}
+
+# class Inclinometer
+make maximum_tilt_degrees := 89.0
+craft Inclinometer__horizontal_components(self, east, north, up, pitch_degrees, roll_degrees) {
+    make east_value := finite_number(east, "east field")
+    make north_value := finite_number(north, "north field")
+    make up_value := finite_number(up, "up field")
+    make pitch := finite_number(pitch_degrees, "pitch", (-90.0), 90.0)
+    make roll := finite_number(roll_degrees, "roll", (-90.0), 90.0)
+    make limit := finite_number(self["maximum_tilt_degrees"], "maximum tilt", 0.0, 90.0)
+    if (max(abs(pitch), abs(roll)) > limit) {
+        # py-stmt: raise CompassError('tilt exceeds inclinometer compensation range')
+    }
+    make pitch_radians := math["radians"](pitch)
+    make roll_radians := math["radians"](roll)
+    make east_horizontal := ((east_value * math["cos"](pitch_radians)) + (((north_value * math["sin"](roll_radians)) + (up_value * math["cos"](roll_radians))) * math["sin"](pitch_radians)))
+    make north_horizontal := ((north_value * math["cos"](roll_radians)) - (up_value * math["sin"](roll_radians)))
+    if (math["hypot"](east_horizontal, north_horizontal) <= 1e-12) {
+        # py-stmt: raise CompassError('tilt compensation produced a zero horizontal field')
+    }
+    yield [east_horizontal, north_horizontal]
+}
+
+craft Inclinometer__heading(self, east, north, up, pitch_degrees, roll_degrees) {
+    # py-import: from .common import bearing_from_components
+    make horizontal := self["horizontal_components"](east, north, up, pitch_degrees, roll_degrees)
+    yield bearing_from_components()
+}
+
+# class DisplayController
+make decimal_places := 1
+craft DisplayController__render(self, reading) {
+    make places := int(finite_number(self["decimal_places"], "decimal places", 0.0, 3.0))
+    yield {"heading": round(reading["true_bearing"], places), "magnetic": round(reading["magnetic_bearing"], places), "cardinal": reading["cardinal"], "pitch": round(reading["pitch_degrees"], places), "roll": round(reading["roll_degrees"], places), "stable": reading["stable"]}
+}

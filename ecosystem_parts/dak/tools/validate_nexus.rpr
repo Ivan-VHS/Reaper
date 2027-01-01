@@ -1,0 +1,214 @@
+# Converted from Python: tools/validate_nexus.py
+# Target language: Reaper (.rpr)
+
+# Validate the Mora Nexus federation manifest without third-party dependencies.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST := ((ROOT / "ecosystem") / "nexus.v1.json")
+make SCHEMA := "ivhs.mora-nexus.v1"
+make MATURITY := ["core", "active", "standalone"]
+make STATES := ["integrated_adapter", "optional", "read_only", "documented", "host_adapter"]
+make IDENTIFIER := re["compile"]("^[a-z][a-z0-9-]{0,47}$")
+make REPOSITORY := re["compile"]("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+craft unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise ValueError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft load_manifest(path) {
+    if (not path["is_file"]()) {
+        # py-stmt: raise FileNotFoundError(f'manifest not found: {path}')
+    }
+    if (path["stat"]()["st_size"] > (256 * 1024)) {
+        # py-stmt: raise ValueError('manifest exceeds 256 KiB')
+    }
+    make data := json["loads"](path["read_text"]("utf-8"), unique_object)
+    if (not isinstance(data, dict)) {
+        # py-stmt: raise ValueError('manifest root must be an object')
+    }
+    yield data
+}
+
+craft validate(data) {
+    make errors := []
+    if (data["get"]("schema") != SCHEMA) {
+        make _ := errors["append"]("schema must be " ++ text(SCHEMA))
+    }
+    make version := data["get"]("version")
+    if ((not isinstance(version, str)) or (not re["fullmatch"]("\\d+\\.\\d+\\.\\d+", version))) {
+        make _ := errors["append"]("version must use MAJOR.MINOR.PATCH")
+    }
+    vary system := data["get"]("system")
+    if (not isinstance(system, dict)) {
+        make _ := errors["append"]("system must be an object")
+        change system := {}
+    }
+    if (system["get"]("name") != "DAK") {
+        make _ := errors["append"]("system.name must be DAK")
+    }
+    if ((not isinstance(system["get"]("repository"), str)) or (not REPOSITORY["fullmatch"](system["repository"]))) {
+        make _ := errors["append"]("system.repository must use owner/name")
+    }
+    each key in ["desktop", "purpose"] {
+        if ((not isinstance(system["get"](key), str)) or (not system[key]["strip"]())) {
+            make _ := errors["append"]("system." ++ text(key) ++ " must be non-empty")
+        }
+    }
+    vary projects := data["get"]("projects")
+    if ((not isinstance(projects, list)) or (not projects)) {
+        make _ := errors["append"]("projects must be a non-empty array")
+        change projects := []
+    }
+    make ids := set()
+    make repositories := set()
+    make cells := set()
+    each _item in enumerate(projects) {
+        vary prefix := "projects[" ++ text(index) ++ "]"
+        if (not isinstance(project, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make pid := project["get"]("id")
+        if ((not isinstance(pid, str)) or (not IDENTIFIER["fullmatch"](pid))) {
+            make _ := errors["append"](text(prefix) ++ ".id is invalid")
+        } else {
+            if (pid in ids) {
+                make _ := errors["append"]("duplicate project id: " ++ text(pid))
+            } else {
+                make _ := ids["add"](pid)
+            }
+        }
+        each key in ["name", "role", "summary"] {
+            if ((not isinstance(project["get"](key), str)) or (not project[key]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(key) ++ " must be non-empty")
+            }
+        }
+        make repo := project["get"]("repository")
+        if ((not isinstance(repo, str)) or (not REPOSITORY["fullmatch"](repo))) {
+            make _ := errors["append"](text(prefix) ++ ".repository must use owner/name")
+        } else {
+            if (repo in repositories) {
+                make _ := errors["append"]("duplicate repository entry: " ++ text(repo))
+            } else {
+                make _ := repositories["add"](repo)
+            }
+        }
+        make maturity := project["get"]("maturity")
+        if ((not isinstance(maturity, str)) or (not (maturity in MATURITY))) {
+            make _ := errors["append"](text(prefix) ++ ".maturity is unsupported")
+        }
+        make domains := project["get"]("domains")
+        if ((not isinstance(domains, list)) or (not domains) or any("(not isinstance(value, str) or not value.strip() for value in domains)")) {
+            make _ := errors["append"](text(prefix) ++ ".domains must be a non-empty string array")
+        }
+        make layout := project["get"]("layout")
+        if (not isinstance(layout, dict)) {
+            make _ := errors["append"](text(prefix) ++ ".layout must be an object")
+            continue
+        }
+        # py-assign: x, y = (layout.get('x'), layout.get('y'))
+        vary _tmp_assign := [layout["get"]("x"), layout["get"]("y")]
+        make x := _tmp_assign[0]
+        make y := _tmp_assign[1]
+        if ((type(x) != int) or (type(y) != int) or (not (((0 <= x) and (x <= 3)) and ((0 <= y) and (y <= 2))))) {
+            make _ := errors["append"](text(prefix) ++ ".layout coordinates are outside x=0..3, y=0..2")
+        } else {
+            if ([x, y] in cells) {
+                make _ := errors["append"]("duplicate graph layout cell: " ++ text([x, y]))
+            } else {
+                make _ := cells["add"]([x, y])
+            }
+        }
+    }
+    make dak := "[item for item in projects if isinstance(item, dict) and item.get('id') == 'dak']"
+    if (len(dak) != 1) {
+        make _ := errors["append"]("exactly one DAK project node is required")
+    } else {
+        if (dak[0]["get"]("repository") != system["get"]("repository")) {
+            make _ := errors["append"]("system.repository must match DAK project repository")
+        }
+    }
+    vary connections := data["get"]("connections")
+    if (not isinstance(connections, list)) {
+        make _ := errors["append"]("connections must be an array")
+        change connections := []
+    }
+    make link_ids := set()
+    each _item in enumerate(connections) {
+        vary prefix := "connections[" ++ text(index) ++ "]"
+        if (not isinstance(link, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make lid := link["get"]("id")
+        if ((not isinstance(lid, str)) or (not IDENTIFIER["fullmatch"](lid))) {
+            make _ := errors["append"](text(prefix) ++ ".id is invalid")
+        } else {
+            if (lid in link_ids) {
+                make _ := errors["append"]("duplicate connection id: " ++ text(lid))
+            } else {
+                make _ := link_ids["add"](lid)
+            }
+        }
+        # py-assign: source, target = (link.get('from'), link.get('to'))
+        vary _tmp_assign := [link["get"]("from"), link["get"]("to")]
+        make source := _tmp_assign[0]
+        make target := _tmp_assign[1]
+        if ((not isinstance(source, str)) or (not (source in ids))) {
+            make _ := errors["append"](text(prefix) ++ ".from references unknown project: " ++ text(source))
+        }
+        if ((not isinstance(target, str)) or (not (target in ids))) {
+            make _ := errors["append"](text(prefix) ++ ".to references unknown project: " ++ text(target))
+        }
+        if (source == target) {
+            make _ := errors["append"](text(prefix) ++ " cannot connect a project to itself")
+        }
+        each key in ["label", "contract", "summary"] {
+            if ((not isinstance(link["get"](key), str)) or (not link[key]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(key) ++ " must be non-empty")
+            }
+        }
+        make state := link["get"]("state")
+        if ((not isinstance(state, str)) or (not (state in STATES))) {
+            make _ := errors["append"](text(prefix) ++ ".state is unsupported")
+        }
+    }
+    make policies := data["get"]("policies")
+    if ((not isinstance(policies, list)) or (not policies) or any("(not isinstance(value, str) or not value.strip() for value in policies)")) {
+        make _ := errors["append"]("policies must be a non-empty string array")
+    }
+    yield errors
+}
+
+craft main() {
+    # py-try
+    make data := load_manifest()
+    # py-except (OSError, ValueError, json.JSONDecodeError)
+    emit "NEXUS manifest error: " ++ text(error)
+    yield 2
+    make errors := validate(data)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Mora Nexus OK: " ++ text(len(data["projects"])) ++ " projects · " ++ text(len(data["connections"])) ++ " declared connections · " ++ text(len(data["policies"])) ++ " guardrails."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

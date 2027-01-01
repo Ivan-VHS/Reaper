@@ -1,0 +1,25 @@
+# Converted from Python: integrated/Reaper/tests/test_sprite_forge_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.runtime import Interpreter
+make SOURCE := "\nimport \"../stdlib/game_sprite_forge.rpr\" as sprites\n\nmake reference := [\"reference.hero\", 64, 64, 256, \"rgba8\"]\nmake source_a := [\"imported.enemy\", 512, 256, 2048, \"rgba8\"]\nmake source_b := [\"imported.item\", 48, 64, 192, \"rgba8\"]\nmake options := [128, 128, \"contain\", \"bilinear\", 850]\nmake request := [\"reaper.sprite-forge.v1\", [reference], [source_a, source_b], options]\n\nassert(sprites[\"sprite_forge_image_valid\"](reference), \"RGBA8 reference descriptor is valid\")\nassert(sprites[\"sprite_forge_request_valid\"](request), \"one-tap batch request is valid\")\nassert(sprites[\"sprite_forge_options_valid\"]([1, 1, \"cover\", \"nearest\", 0]), \"minimum canvas is valid\")\nassert(not sprites[\"sprite_forge_options_valid\"]([0, 1, \"contain\", \"nearest\", 500]), \"zero width is rejected\")\nassert(not sprites[\"sprite_forge_options_valid\"]([128, 128, \"stretch\", \"nearest\", 500]), \"unknown fit mode is rejected\")\nassert(not sprites[\"sprite_forge_options_valid\"]([128, 128, \"contain\", \"cubic\", 500]), \"unknown filter is rejected\")\nassert(not sprites[\"sprite_forge_options_valid\"]([128, 128, \"contain\", \"nearest\", 1001]), \"style strength is bounded\")\nassert(not sprites[\"sprite_forge_image_valid\"]([\"broken\", 64, 64, 128, \"rgba8\"]), \"short stride is rejected\")\nassert(not sprites[\"sprite_forge_image_valid\"]([\"broken\", 64, 64, 256, \"png\"]), \"un-decoded format is rejected\")\nassert(not sprites[\"sprite_forge_images_valid\"]([], 1, 32), \"empty reference set is rejected\")\nassert(not sprites[\"sprite_forge_images_valid\"]([reference], 1, 0), \"invalid bounds are rejected\")\nassert(not sprites[\"sprite_forge_request_valid\"]([\"wrong.schema\", [reference], [source_a], options]), \"schema mismatch is rejected\")\nassert(not sprites[\"sprite_forge_request_valid\"]([\"reaper.sprite-forge.v1\", [], [source_a], options]), \"request requires a reference image\")\n\nmake command := sprites[\"sprite_forge_engine_command\"](41, 8, 3, [5, 2], 9001, 4294967295, 4)\nassert(sprites[\"sprite_forge_engine_command_valid\"](command, 41), \"forged asset can be assigned using sprite.set\")\nassert(not sprites[\"sprite_forge_engine_command_valid\"](command, 42), \"cross-world sprite command is rejected\")\nassert(size(sprites[\"sprite_forge_engine_command\"](41, 8, 3, [5, 2], 0, 4294967295, 4)) == 0, \"zero asset id is rejected\")\nemit \"REAPER_SPRITE_FORGE_POLICY_V1:PASS\"\n"
+# class SpriteForgePolicyTests(unittest.TestCase)
+craft SpriteForgePolicyTests___run(self, engine) {
+    make output := []
+    make result := Interpreter(output["append"])["run"](SOURCE, "tests/sprite_forge_policy.rpr", engine)
+    make _ := self["assertIsNone"](result)
+    yield output
+}
+
+craft SpriteForgePolicyTests__test_treewalk_and_vm_match_sprite_forge_policy(self) {
+    make treewalk := self["_run"]("treewalk")
+    make vm := self["_run"]("vm")
+    make _ := self["assertEqual"](treewalk, ["REAPER_SPRITE_FORGE_POLICY_V1:PASS"])
+    make _ := self["assertEqual"](vm, treewalk)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

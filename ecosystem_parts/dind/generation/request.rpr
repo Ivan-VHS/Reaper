@@ -1,0 +1,18 @@
+import "prompt.rpr" as prompt
+
+# Generation request: [request_id, model_id, prompt_packet, shot_id, start_frame,
+# end_frame, reference_asset_ids, output_mode, status].
+export craft generation_request_valid(request) {
+    when kind(request) != "list" or size(request) != 9 { yield false }
+    when kind(request[0]) != "text" or kind(request[1]) != "text" { yield false }
+    when not prompt.prompt_valid(request[2]) { yield false }
+    when kind(request[3]) != "text" or kind(request[4]) != "number" or kind(request[5]) != "number" { yield false }
+    when request[4] < 0 or request[5] <= request[4] { yield false }
+    when kind(request[6]) != "list" or kind(request[7]) != "text" or kind(request[8]) != "text" { yield false }
+    when request[7] != "single-frame" and request[7] != "frame-range" and request[7] != "shot-video" { yield false }
+    yield true
+}
+
+export craft generation_ready_state() {
+    yield ["provider-required", "A registered model adapter, authorization and inference runtime are required."]
+}

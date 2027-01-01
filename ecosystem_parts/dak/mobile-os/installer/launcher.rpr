@@ -1,0 +1,451 @@
+# Converted from Python: mobile-os/installer/launcher.py
+# Target language: Reaper (.rpr)
+
+# Cross-platform Tk launcher for supported DAK ANTHEM Android device ports.
+# py-import: from __future__ import annotations
+# py-import: import threading
+# py-import: import tkinter as tk
+# py-import: from pathlib import Path
+# py-import: from tkinter import filedialog, messagebox, ttk
+# py-import: from bundle import BundleError, BundleInfo, verify_bundle
+# py-import: from download_manager import DownloadError as ReleaseDownloadError, ReleaseAsset, download_asset, load_release_catalog
+# py-import: from platform_tools import DeviceError, DeviceInfo, check_install_eligibility, discover_devices, flash_inactive_slot, load_device_profiles, locate_tool
+make APP_DIR := Path(__file__)["resolve"]()["parent"]
+make DEVICE_MATRIX := (APP_DIR / "devices.v1.json")
+make TRUST_STORE := (APP_DIR / "trusted-keys.v1.json")
+make BG := "#08090A"
+make SURFACE := "#111214"
+make PANEL := "#191A1B"
+make PANEL_RAISED := "#242527"
+make TEXT := "#F0ECE4"
+make MUTED := "#999791"
+make RED := "#E12C28"
+make OLIVE := "#A0A672"
+make AMBER := "#D2A34C"
+# class AnthemInstaller(tk.Tk)
+craft AnthemInstaller____init__(self) {
+    make _ := super()["__init__"]()
+    make _ := self["title"]("DAK ANTHEM · PC INSTALLER")
+    make _ := self["geometry"]("920x700")
+    make _ := self["minsize"](780, 600)
+    make _ := self["configure"](BG)
+    # py-assign: self.adb = locate_tool('adb')
+    vary _tmp_assign := locate_tool("adb")
+    # py-assign: self.fastboot = locate_tool('fastboot')
+    change _tmp_assign := locate_tool("fastboot")
+    # py-ann: self.devices: list[DeviceInfo] = []
+    # py-ann: self.selected_device: DeviceInfo | None = None
+    # py-ann: self.bundle_path: str | None = None
+    # py-ann: self.bundle: BundleInfo | None = None
+    # py-assign: self.install_ready = False
+    change _tmp_assign := false
+    make _ := self["_build_style"]()
+    make _ := self["_build_ui"]()
+    make _ := self["after"](250, self["refresh_devices"])
+}
+
+craft AnthemInstaller___build_style(self) {
+    make style := ttk["Style"](self)
+    make _ := style["theme_use"]("clam")
+    make _ := style["configure"]("TFrame", BG)
+    make _ := style["configure"]("Panel.TFrame", PANEL)
+    make _ := style["configure"]("TLabel", BG, TEXT, ["Segoe UI", 10])
+    make _ := style["configure"]("Muted.TLabel", BG, MUTED, ["Consolas", 9])
+    make _ := style["configure"]("Panel.TLabel", PANEL, TEXT, ["Segoe UI", 10])
+    make _ := style["configure"]("Signal.TLabel", BG, RED, ["Segoe UI", 10, "bold"])
+    make _ := style["configure"]("Title.TLabel", BG, TEXT, ["Segoe UI Semibold", 24, "bold"])
+    make _ := style["configure"]("TButton", PANEL_RAISED, TEXT, [14, 10], 1)
+    make _ := style["map"]("TButton", [["active", "#333438"], ["disabled", "#17181A"]])
+    make _ := style["configure"]("Accent.TButton", RED, "#FFFFFF", [16, 11])
+    make _ := style["map"]("Accent.TButton", [["active", "#B8221F"], ["disabled", "#4B2423"]])
+    make _ := style["configure"]("Treeview", SURFACE, SURFACE, TEXT, 30)
+    make _ := style["configure"]("Treeview.Heading", PANEL_RAISED, TEXT, ["Segoe UI", 9, "bold"])
+    make _ := style["map"]("Treeview", [["selected", "#49302F"]], [["selected", TEXT]])
+}
+
+craft AnthemInstaller___build_ui(self) {
+    make outer := ttk["Frame"](self, 24)
+    make _ := outer["pack"]("both", true)
+    make header := ttk["Frame"](outer)
+    make _ := header["pack"]("x")
+    make _ := ttk["Label"](header, "DAK ANTHEM", "Title.TLabel")["pack"]("w")
+    make _ := ttk["Label"](header, "PC DEVICE INSTALLER  /  ANDROID PORTS ONLY  /  SIGNED BUILDS", "Muted.TLabel")["pack"]("w", [3, 0])
+    make _ := ttk["Label"](header, "A controlled installer for explicitly supported phones — not a universal flasher.", "Signal.TLabel")["pack"]("w", [12, 16])
+    make tools_row := ttk["Frame"](outer)
+    make _ := tools_row["pack"]("x", [0, 14])
+    make _ := ttk["Button"](tools_row, "REFRESH DEVICES", self["refresh_devices"])["pack"]("left")
+    make _ := ttk["Button"](tools_row, "DOWNLOAD DAK / ANTHEM", self["open_download_center"])["pack"]("left", [8, 0])
+    make _ := ttk["Button"](tools_row, "OPEN SIGNED BUNDLE", self["choose_bundle"])["pack"]("left", [8, 0])
+    make _ := ttk["Button"](tools_row, "ENTER FASTBOOT", self["enter_fastboot"])["pack"]("left", [8, 0])
+    # py-assign: self.tool_state = ttk.Label(tools_row, text=self._tool_summary(), style='Muted.TLabel')
+    vary _tmp_assign := ttk["Label"](tools_row, self["_tool_summary"](), "Muted.TLabel")
+    make _ := self["tool_state"]["pack"]("right")
+    make _ := ttk["Label"](outer, "CONNECTED DEVICE", ["Segoe UI", 10, "bold"])["pack"]("w")
+    make device_frame := ttk["Frame"](outer, "Panel.TFrame", 10)
+    make _ := device_frame["pack"]("x", [6, 14])
+    # py-assign: self.device_tree = ttk.Treeview(device_frame, columns=('transport', 'state', 'codename'), show='headings', height=4, selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](device_frame, ["transport", "state", "codename"], "headings", 4, "browse")
+    make _ := self["device_tree"]["heading"]("transport", "TRANSPORT")
+    make _ := self["device_tree"]["heading"]("state", "STATE")
+    make _ := self["device_tree"]["heading"]("codename", "DEVICE / PRODUCT")
+    make _ := self["device_tree"]["column"]("transport", 110, false)
+    make _ := self["device_tree"]["column"]("state", 110, false)
+    make _ := self["device_tree"]["column"]("codename", 520)
+    make _ := self["device_tree"]["pack"]("x")
+    make _ := self["device_tree"]["bind"]("<<TreeviewSelect>>", self["_on_device_selected"])
+    make _ := ttk["Label"](outer, "INSTALL PACKAGE", ["Segoe UI", 10, "bold"])["pack"]("w")
+    make bundle_frame := ttk["Frame"](outer, "Panel.TFrame", 14)
+    make _ := bundle_frame["pack"]("x", [6, 14])
+    # py-assign: self.bundle_label = ttk.Label(bundle_frame, text='No package selected. Choose a signed .dakbundle archive.', style='Panel.TLabel')
+    change _tmp_assign := ttk["Label"](bundle_frame, "No package selected. Choose a signed .dakbundle archive.", "Panel.TLabel")
+    make _ := self["bundle_label"]["pack"]("w")
+    make _ := ttk["Label"](bundle_frame, "The exact manifest is signature-checked against the out-of-band trust store; every image is SHA-256 checked.", PANEL, MUTED, ["Consolas", 8])["pack"]("w", [7, 0])
+    make _ := ttk["Label"](outer, "COMPATIBILITY GATE", ["Segoe UI", 10, "bold"])["pack"]("w")
+    make gate_frame := ttk["Frame"](outer, "Panel.TFrame", 14)
+    make _ := gate_frame["pack"]("both", true, [6, 14])
+    # py-assign: self.gate_title = ttk.Label(gate_frame, text='WAITING FOR A VERIFIED DEVICE PORT', style='Panel.TLabel', font=('Segoe UI', 11, 'bold'))
+    change _tmp_assign := ttk["Label"](gate_frame, "WAITING FOR A VERIFIED DEVICE PORT", "Panel.TLabel", ["Segoe UI", 11, "bold"])
+    make _ := self["gate_title"]["pack"]("w")
+    # py-assign: self.gate_detail = ttk.Label(gate_frame, text='No release-qualified device profile is published yet. Installation is disabled until a phone-specific boot menu, recovery path and partition map have passed validation.', style='Panel.TLabel', wraplength=820, justify='left')
+    change _tmp_assign := ttk["Label"](gate_frame, "No release-qualified device profile is published yet. Installation is disabled until a phone-specific boot menu, recovery path and partition map have passed validation.", "Panel.TLabel", 820, "left")
+    make _ := self["gate_detail"]["pack"]("w", [7, 0])
+    # py-assign: self.gate_status = ttk.Label(gate_frame, text='FLASHING DISABLED', background=PANEL, foreground=AMBER, font=('Consolas', 9, 'bold'))
+    change _tmp_assign := ttk["Label"](gate_frame, "FLASHING DISABLED", PANEL, AMBER, ["Consolas", 9, "bold"])
+    make _ := self["gate_status"]["pack"]("w", [12, 0])
+    make footer := ttk["Frame"](outer)
+    make _ := footer["pack"]("x")
+    make _ := ttk["Label"](footer, "No bootloader unlock, data wipe, erase, slot activation or automatic reboot is performed.", "Muted.TLabel")["pack"]("left")
+    # py-assign: self.install_button = ttk.Button(footer, text='INSTALL TO INACTIVE SLOT', style='Accent.TButton', command=self.start_install, state='disabled')
+    change _tmp_assign := ttk["Button"](footer, "INSTALL TO INACTIVE SLOT", "Accent.TButton", self["start_install"], "disabled")
+    make _ := self["install_button"]["pack"]("right")
+    # py-assign: self.status = tk.StringVar(value='Ready. Connect an Android phone with USB debugging enabled.')
+    change _tmp_assign := tk["StringVar"]("Ready. Connect an Android phone with USB debugging enabled.")
+    make status_bar := tk["Label"](outer, self["status"], "#151618", MUTED, "w", 10, 8, ["Consolas", 9])
+    make _ := status_bar["pack"]("x", [12, 0])
+}
+
+craft AnthemInstaller__open_download_center(self) {
+    make window := tk["Toplevel"](self)
+    make _ := window["title"]("DAK · RELEASE DOWNLOADS")
+    make _ := window["geometry"]("880x480")
+    make _ := window["minsize"](680, 360)
+    make _ := window["configure"](BG)
+    # py-assign: self._download_window = window
+    vary _tmp_assign := window
+    # py-ann: self._download_assets: list[ReleaseAsset] = []
+    make _ := ttk["Label"](window, "OFFICIAL DAK RELEASES", "Title.TLabel", ["Segoe UI Semibold", 18, "bold"])["pack"]("w", 20, [18, 4])
+    make _ := ttk["Label"](window, "Downloads only · SHA-256 verified · no disk or phone writes", "Muted.TLabel")["pack"]("w", 20, [0, 12])
+    make frame := ttk["Frame"](window, "Panel.TFrame", 10)
+    make _ := frame["pack"]("both", true, 20, [0, 10])
+    make tree := ttk["Treeview"](frame, ["kind", "release", "size", "status"], "headings", "browse")
+    make _ := tree["heading"]("kind", "PRODUCT")
+    make _ := tree["heading"]("release", "RELEASE")
+    make _ := tree["heading"]("size", "SIZE")
+    make _ := tree["heading"]("status", "CHANNEL")
+    make _ := tree["column"]("kind", 190, false)
+    make _ := tree["column"]("release", 300)
+    make _ := tree["column"]("size", 110, "e", false)
+    make _ := tree["column"]("status", 130, false)
+    make _ := tree["pack"]("both", true)
+    # py-assign: self._download_tree = tree
+    change _tmp_assign := tree
+    # py-assign: self._download_status = tk.StringVar(value='Reading the official GitHub Releases catalog…')
+    change _tmp_assign := tk["StringVar"]("Reading the official GitHub Releases catalog…")
+    make _ := tk["Label"](window, self["_download_status"], BG, MUTED, "w", "left", 820, 20, 6, ["Consolas", 9])["pack"]("x")
+    make actions := ttk["Frame"](window, [20, 8, 20, 16])
+    make _ := actions["pack"]("x")
+    make _ := ttk["Button"](actions, "REFRESH", self["_refresh_release_catalog"])["pack"]("left")
+    # py-assign: self._download_button = ttk.Button(actions, text='DOWNLOAD SELECTED', style='Accent.TButton', command=self._download_selected_release, state='disabled')
+    change _tmp_assign := ttk["Button"](actions, "DOWNLOAD SELECTED", "Accent.TButton", self["_download_selected_release"], "disabled")
+    make _ := self["_download_button"]["pack"]("right")
+    make _ := tree["bind"]("<<TreeviewSelect>>", self["_on_release_selected"])
+    make _ := self["_refresh_release_catalog"]()
+}
+
+craft AnthemInstaller___refresh_release_catalog(self) {
+    if ((not hasattr(self, "_download_window")) or (not self["_download_window"]["winfo_exists"]())) {
+        yield nothing
+    }
+    make _ := self["_download_button"]["configure"]("disabled")
+    make _ := self["_download_status"]["set"]("Reading the official GitHub Releases catalog…")
+    craft worker() {
+        # py-try
+        make assets := load_release_catalog()
+        # py-except ReleaseDownloadError
+        make _ := self["after"](0, "lambda: self._download_catalog_failed(str(exc))")
+        yield nothing
+        make _ := self["after"](0, "lambda: self._show_release_catalog(assets)")
+    }
+
+    make _ := threading["Thread"](worker, true, "dak-release-catalog")["start"]()
+}
+
+craft AnthemInstaller___download_catalog_failed(self, reason) {
+    # py-assign: self._download_assets = []
+    vary _tmp_assign := []
+    make _ := self["_download_tree"]["delete"]()
+    make _ := self["_download_status"]["set"]("Release catalog unavailable: " ++ text(reason))
+}
+
+craft AnthemInstaller___show_release_catalog(self, assets) {
+    # py-assign: self._download_assets = assets
+    vary _tmp_assign := assets
+    make _ := self["_download_tree"]["delete"]()
+    each _item in enumerate(assets) {
+        make size_mib := (asset["size"] / (1024 * 1024))
+        make status := pick(asset["archival"], "ARCHIVAL", "LATEST")
+        make label := pick((asset["kind"] == "dak-desktop-image"), "DAK desktop image", "DAK ANTHEM Android bundle")
+        make _ := self["_download_tree"]["insert"]("", "end", str(index), [label, asset["release_name"], text(size_mib) ++ " MiB", status])
+    }
+    if (not assets) {
+        make _ := self["_download_status"]["set"]("No downloadable DAK images are attached to published releases yet.")
+    } else {
+        make archival_count := sum("(1 for asset in assets if asset.archival)")
+        make _ := self["_download_status"]["set"]("Found " ++ text(len(assets)) ++ " asset(s). " ++ text(archival_count) ++ " belong to older releases and require a separate confirmation.")
+    }
+    make _ := self["_download_button"]["configure"]("disabled")
+}
+
+craft AnthemInstaller___on_release_selected(self, _event) {
+    make selected := self["_download_tree"]["selection"]()
+    make _ := self["_download_button"]["configure"](pick(selected, "normal", "disabled"))
+}
+
+craft AnthemInstaller___download_selected_release(self) {
+    make selected := self["_download_tree"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    # py-try
+    make asset := self["_download_assets"][int(selected[0])]
+    # py-except (IndexError, ValueError)
+    make _ := self["_download_status"]["set"]("Selection changed. Refresh the release catalog.")
+    yield nothing
+    vary allow_archival := false
+    if asset["archival"] {
+        change allow_archival := messagebox["askyesno"]("Older release asset", text(asset["name"]) ++ " belongs to older release " ++ text(asset["tag_name"]) ++ ", not the newest published release.\n\nDownload this archival preview anyway? It is not presented as a current installer.", "warning", self["_download_window"])
+        if (not allow_archival) {
+            yield nothing
+        }
+    }
+    make destination := filedialog["askdirectory"]("Choose a folder for the verified DAK download", self["_download_window"])
+    if (not destination) {
+        yield nothing
+    }
+    make _ := self["_download_button"]["configure"]("disabled")
+    make _ := self["_download_status"]["set"]("Downloading and verifying " ++ text(asset["name"]) ++ "…")
+    craft worker() {
+        # py-try
+        make saved := download_asset(asset, destination, allow_archival)
+        # py-except ReleaseDownloadError
+        make _ := self["after"](0, "lambda: self._release_download_failed(str(exc))")
+    }
+
+    make _ := threading["Thread"](worker, true, "dak-release-download")["start"]()
+}
+
+craft AnthemInstaller___release_download_failed(self, reason) {
+    make _ := self["_download_status"]["set"]("Download rejected: " ++ text(reason))
+    make _ := self["_download_button"]["configure"]("normal")
+}
+
+craft AnthemInstaller___release_download_succeeded(self, saved) {
+    make _ := self["_download_status"]["set"]("Verified SHA-256 and saved " ++ text(saved) ++ ". No disk or phone was modified.")
+    make _ := self["_download_button"]["configure"]("normal")
+}
+
+craft AnthemInstaller___tool_summary(self) {
+    make adb_text := pick(self["adb"], "ADB OK", "ADB MISSING")
+    make fastboot_text := pick(self["fastboot"], "FASTBOOT OK", "FASTBOOT MISSING")
+    yield text(adb_text) ++ "  ·  " ++ text(fastboot_text)
+}
+
+craft AnthemInstaller__refresh_devices(self) {
+    # py-assign: self.adb = locate_tool('adb')
+    vary _tmp_assign := locate_tool("adb")
+    # py-assign: self.fastboot = locate_tool('fastboot')
+    change _tmp_assign := locate_tool("fastboot")
+    make _ := self["tool_state"]["configure"](self["_tool_summary"]())
+    make _ := self["status"]["set"]("Scanning connected devices…")
+    make _ := self["install_button"]["configure"]("disabled")
+    craft worker() {
+        # py-try
+        make found := discover_devices(self["adb"], self["fastboot"])
+        make _ := self["after"](0, "lambda: self._show_devices(found)")
+        # py-except DeviceError
+        make _ := self["after"](0, "lambda: self.status.set(f'Device scan failed: {exc}')")
+    }
+
+    make _ := threading["Thread"](worker, true, "dak-device-scan")["start"]()
+}
+
+craft AnthemInstaller___show_devices(self, found) {
+    # py-assign: self.devices = found
+    vary _tmp_assign := found
+    make _ := self["device_tree"]["delete"]()
+    # py-assign: self.selected_device = None
+    change _tmp_assign := nothing
+    each _item in enumerate(found) {
+        make product := (device["codename"] or device["product"] or "not reported")
+        make _ := self["device_tree"]["insert"]("", "end", str(index), [device["transport"]["upper"](), device["state"]["upper"](), product])
+    }
+    if (not found) {
+        make _ := self["status"]["set"]("No phone detected. Install Android Platform Tools and reconnect the device.")
+    } else {
+        make _ := self["status"]["set"]("Detected " ++ text(len(found)) ++ " device(s). Select one to inspect its compatibility state.")
+    }
+    make _ := self["_refresh_gate"]()
+}
+
+craft AnthemInstaller___on_device_selected(self, _event) {
+    make selected := self["device_tree"]["selection"]()
+    if (not selected) {
+        yield nothing
+    }
+    # py-assign: self.selected_device = self.devices[int(selected[0])]
+    vary _tmp_assign := self["devices"][int(selected[0])]
+    make _ := self["_refresh_gate"]()
+}
+
+craft AnthemInstaller__choose_bundle(self) {
+    make path := filedialog["askopenfilename"]("Select a signed DAK ANTHEM bundle", [["DAK ANTHEM bundle", "*.dakbundle *.zip"], ["All files", "*.*"]])
+    if (not path) {
+        yield nothing
+    }
+    # py-assign: self.bundle_path = path
+    vary _tmp_assign := path
+    # py-try
+    # py-assign: self.bundle = verify_bundle(path, str(TRUST_STORE))
+    change _tmp_assign := verify_bundle(path, str(TRUST_STORE))
+    # py-except BundleError
+    # py-assign: self.bundle = None
+    change _tmp_assign := nothing
+    make _ := self["bundle_label"]["configure"]("REJECTED · " ++ text(Path(path)["name"]))
+    make _ := self["status"]["set"](str(exc))
+    make _ := messagebox["showerror"]("Bundle rejected", str(exc), self)
+    make _ := self["_refresh_gate"]()
+}
+
+craft AnthemInstaller___refresh_gate(self) {
+    # py-assign: self.install_ready = False
+    vary _tmp_assign := false
+    make _ := self["install_button"]["configure"]("disabled")
+    if (self["bundle"] == nothing) {
+        make _ := self["gate_title"]["configure"]("SIGNED PACKAGE REQUIRED")
+        make _ := self["gate_detail"]["configure"]("Select a .dakbundle signed by a release key already present in trusted-keys.v1.json. Untrusted or unsigned packages are rejected.")
+        make _ := self["gate_status"]["configure"]("FLASHING DISABLED", AMBER)
+        yield nothing
+    }
+    if (self["selected_device"] == nothing) {
+        make _ := self["gate_title"]["configure"]("SELECT A CONNECTED PHONE")
+        make _ := self["gate_detail"]["configure"]("Verified package targets " ++ text(self["bundle"]["device_codename"]) ++ " / " ++ text(self["bundle"]["soc"]) ++ ". Connect that exact device and select its ADB or fastboot entry.")
+        make _ := self["gate_status"]["configure"]("FLASHING DISABLED", AMBER)
+        yield nothing
+    }
+    # py-try
+    make profiles := load_device_profiles(str(DEVICE_MATRIX))
+    # py-except DeviceError
+    make _ := self["gate_title"]["configure"]("DEVICE MATRIX ERROR")
+    make _ := self["gate_detail"]["configure"](str(exc))
+    make _ := self["gate_status"]["configure"]("FLASHING DISABLED", RED)
+    yield nothing
+    # py-assign: eligible, reason, profile = check_install_eligibility(self.selected_device, self.bundle, profiles)
+    change _tmp_assign := check_install_eligibility(self["selected_device"], self["bundle"], profiles)
+    make eligible := _tmp_assign[0]
+    make reason := _tmp_assign[1]
+    make profile := _tmp_assign[2]
+    make _ := self["gate_title"]["configure"](pick(eligible, "DEVICE QUALIFIED", "DEVICE NOT QUALIFIED"))
+    vary detail := reason
+    if profile {
+        change detail := (detail + "\nProfile: " ++ text(profile["get"]("manufacturer", "unknown")) ++ " " ++ text(profile["get"]("model", "unknown")) ++ " · SoC " ++ text(profile["get"]("soc", "unknown")))
+    } else {
+        change detail := (detail + "\nThe device support matrix currently contains no release-verified phone profiles.")
+    }
+    make _ := self["gate_detail"]["configure"](detail)
+    make _ := self["gate_status"]["configure"](pick(eligible, "READY FOR EXPLICIT INSTALL CONFIRMATION", "FLASHING DISABLED"), pick(eligible, OLIVE, AMBER))
+    # py-assign: self.install_ready = eligible
+    change _tmp_assign := eligible
+    if eligible {
+        make _ := self["install_button"]["configure"]("normal")
+    }
+}
+
+craft AnthemInstaller__enter_fastboot(self) {
+    make device := self["selected_device"]
+    if ((not self["adb"]) or (device == nothing) or (device["transport"] != "adb") or (device["state"] != "device")) {
+        make _ := messagebox["showinfo"]("Fastboot mode", "Select a phone connected through ADB first.", self)
+        yield nothing
+    }
+    if (not messagebox["askyesno"]("Restart phone", "Restart the selected phone into its bootloader? This does not unlock it or erase data.", self)) {
+        yield nothing
+    }
+    craft worker() {
+        # py-import: from platform_tools import _run
+        make result := _run([self["adb"], "-s", device["serial"], "reboot", "bootloader"])
+        if (result["returncode"] != 0) {
+            make detail := (result["stdout"] + result["stderr"])["strip"]()[slice_range((-1000), nothing)]
+            make _ := self["after"](0, "lambda: self.status.set(f'Could not enter fastboot: {detail}')")
+        } else {
+            make _ := self["after"](0, "lambda: self.status.set('Phone is restarting into bootloader. Refresh after fastboot enumerates it.')")
+        }
+    }
+
+    make _ := threading["Thread"](worker, true, "dak-enter-fastboot")["start"]()
+}
+
+craft AnthemInstaller__start_install(self) {
+    if ((not self["install_ready"]) or (not self["selected_device"]) or (not self["bundle"]) or (not self["bundle_path"]) or (not self["fastboot"])) {
+        yield nothing
+    }
+    make device := self["selected_device"]
+    make bundle := self["bundle"]
+    # py-try
+    make profiles := load_device_profiles(str(DEVICE_MATRIX))
+    make profile := profiles[bundle["device_codename"]]
+    # py-except (DeviceError, KeyError)
+    make _ := messagebox["showerror"]("Install unavailable", str(exc), self)
+    yield nothing
+    make inactive := pick((device["current_slot"] == "a"), "b", "a")
+    make warning := "Install DAK ANTHEM to inactive slot " ++ text(inactive["upper"]()) ++ " on " ++ text(device["display_name"]) ++ "?\n\nThe current active slot will not be changed. This installer will not unlock the bootloader, wipe user data, erase partitions or reboot the phone.\n\nA device-specific boot selector and recovery route must already be qualified. Keep a verified backup before proceeding."
+    if (not messagebox["askyesno"]("Confirm dual-boot installation", warning, "warning", self)) {
+        yield nothing
+    }
+    make _ := self["install_button"]["configure"]("disabled")
+    make _ := self["status"]["set"]("Installing to the inactive slot…")
+    craft report(line) {
+        make _ := self["after"](0, "lambda: self.status.set(line)")
+    }
+
+    craft worker() {
+        # py-try
+        make current_bundle := verify_bundle(self["bundle_path"], str(TRUST_STORE))
+        if (current_bundle != bundle) {
+            # py-stmt: raise DeviceError('The selected bundle changed after review. Select and verify it again.')
+        }
+        make target := flash_inactive_slot(self["fastboot"], device["serial"], device, self["bundle_path"], current_bundle, profile, report)
+        # py-except (BundleError, DeviceError, OSError)
+        make _ := self["after"](0, "lambda: self._install_failed(str(exc))")
+    }
+
+    make _ := threading["Thread"](worker, true, "dak-install-worker")["start"]()
+}
+
+craft AnthemInstaller___install_failed(self, reason) {
+    make _ := self["status"]["set"]("Install stopped: " ++ text(reason))
+    make _ := messagebox["showerror"]("Installation stopped", reason, self)
+    make _ := self["_refresh_gate"]()
+}
+
+craft AnthemInstaller___install_succeeded(self, target_slot) {
+    make _ := self["status"]["set"]("Images written to inactive slot " ++ text(target_slot["upper"]()) ++ ". Active slot remains unchanged.")
+    make _ := messagebox["showinfo"]("Images staged", "DAK ANTHEM images were written to inactive slot " ++ text(target_slot["upper"]()) ++ ". The current slot was not changed. Use only the device's qualified boot selector to choose an OS.", self)
+    make _ := self["_refresh_gate"]()
+}
+
+craft main() {
+    make _ := AnthemInstaller()["mainloop"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := main()
+}

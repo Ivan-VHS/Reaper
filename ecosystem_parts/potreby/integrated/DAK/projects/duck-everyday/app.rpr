@@ -1,0 +1,666 @@
+# Converted from JavaScript: integrated/DAK/projects/duck-everyday/app.js
+# Target language: Reaper (.rpr)
+
+# js: import {
+  # js: makeId, parseMoney, formatMoney, calculateBalances, simplifyDebts,
+  # js: forecastRecurring, monthlyEquivalent, warrantyState, buildShoppingList,
+  # js: composeCommuteQueue,
+# js: } from './core.mjs';
+# js: import {
+  # js: initStore, getAllRecords, getRecords, putRecord, deleteRecord,
+  # js: putAttachment, getAttachment, exportBackup, importBackup, clearAllData,
+# js: } from './storage.mjs';
+
+make _ := (selector, root = document) => root.querySelector(selector)
+# js: const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+make dateOnly := (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+make addDays := (date, days) => {
+  make value := new Date(`${date}T12:00:00.000Z`)
+  # js: value.setUTCDate(value.getUTCDate() + days);
+  yield value.toISOString().slice(0, 10)
+}
+make escapeHtml := (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  # js: '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+# js: }[char]));
+make money := (value) => formatMoney(Number(value) || 0, 'UAH', 'uk-UA')
+make initials := (text) => String(text || '?').trim().slice(0, 1).toLocaleUpperCase('uk-UA')
+
+make APPS := [
+  # js: { id: 'splitrent', name: 'SplitRent', subtitle: 'Спільний дім без суперечок', icon: '↗', color: 'amber', description: 'Комунальні платежі, ремонт, депозити та точний баланс між сусідами.', accent: 'Паперовий ledger',
+    # js: fields: [
+      # js: ['title', 'Витрата', 'text', 'Наприклад, комунальні послуги'], ['amount', 'Сума, ₴', 'money', '0.00'],
+      # js: ['payer', 'Хто сплатив', 'text', 'Ім’я платника'], ['participants', 'Ділять витрату', 'text', 'Аня, Марк, Іра'],
+      # js: ['category', 'Категорія', 'select', '', ['Комунальні', 'Оренда', 'Ремонт', 'Побут', 'Інше']], ['date', 'Дата', 'date', ''],
+    # js: ] },
+  # js: { id: 'receiptpulse', name: 'ReceiptPulse', subtitle: 'Гарантії під контролем', icon: '◷', color: 'mint', description: 'Чеки, строки повернення й гарантії в одному локальному сейфі.', accent: 'Warranty vault',
+    # js: fields: [
+      # js: ['product', 'Покупка', 'text', 'Назва товару'], ['merchant', 'Магазин', 'text', 'Продавець'],
+      # js: ['amount', 'Вартість, ₴', 'money', '0.00'], ['purchaseDate', 'Дата покупки', 'date', ''],
+      # js: ['returnUntil', 'Повернення до', 'date', ''], ['warrantyUntil', 'Гарантія до', 'date', ''],
+      # js: ['note', 'Номер чека / примітка', 'text', 'Необов’язково'], ['attachment', 'Фото чека', 'file', 'image/*'],
+    # js: ] },
+  # js: { id: 'commuteaudio', name: 'CommuteAudio', subtitle: 'Звук, підігнаний під дорогу', icon: '♫', color: 'violet', description: 'Збирай короткі аудіоблоки в маршрут за хвилинами та слухай без мережі.', accent: 'Timeline player',
+    # js: fields: [
+      # js: ['route', 'Маршрут', 'text', 'Наприклад, Дім → Робота'], ['minutes', 'Час у дорозі, хв', 'number', '25'],
+      # js: ['clipTitle', 'Аудіоблок', 'text', 'Назва розбору / епізоду'], ['clipMinutes', 'Тривалість блоку, хв', 'number', '5'],
+      # js: ['position', 'Позиція в черзі', 'number', '1'], ['audio', 'Локальний аудіофайл', 'file', 'audio/*'],
+    # js: ] },
+  # js: { id: 'shiftswap', name: 'ShiftSwap', subtitle: 'Справедливий обмін змінами', icon: '⇄', color: 'coral', description: 'Календар змін, запити на обмін і локальне підтвердження менеджера.', accent: 'Shift exchange',
+    # js: fields: [
+      # js: ['role', 'Зміна / роль', 'text', 'Бариста · ранкова'], ['location', 'Локація', 'text', 'Кафе / склад / клініка'],
+      # js: ['employee', 'Працівник', 'text', 'Ім’я'], ['date', 'Дата', 'date', ''],
+      # js: ['start', 'Початок', 'time', '09:00'], ['end', 'Кінець', 'time', '17:00'], ['note', 'Примітка', 'text', 'Необов’язково'],
+    # js: ] },
+  # js: { id: 'rentcheck', name: 'RentCheck AR', subtitle: 'Огляд із доказами', icon: '⌖', color: 'blue', description: 'Приймання квартири чи авто: зона, стан, фото, нотатка та акт.', accent: 'Inspection map',
+    # js: fields: [
+      # js: ['location', 'Об’єкт', 'text', 'Адреса або авто'], ['room', 'Приміщення / зона', 'text', 'Кухня, кімната, кузов'],
+      # js: ['zone', 'Ділянка', 'text', 'Стіна, підлога, вікно'], ['item', 'Що перевіряємо', 'text', 'Наприклад, стан покриття'],
+      # js: ['condition', 'Стан', 'select', '', ['Добре', 'Є зауваження', 'Пошкодження', 'Не перевірено']],
+      # js: ['note', 'Опис / показники', 'textarea', 'Додайте деталі'], ['photo', 'Фото доказу', 'file', 'image/*'],
+    # js: ] },
+  # js: { id: 'mealslot', name: 'MealSlot', subtitle: 'Вечеря з того, що вже є', icon: '◒', color: 'olive', description: 'Комора, рецепти, план вечері й автоматичний список докупок.', accent: 'Pantry planner',
+    # js: fields: [
+      # js: ['name', 'Продукт', 'text', 'Наприклад, рис'], ['quantity', 'Кількість', 'number', '1'],
+      # js: ['unit', 'Одиниця', 'select', '', ['шт.', 'г', 'кг', 'мл', 'л', 'пачка']], ['expires', 'Придатне до', 'date', ''],
+    # js: ] },
+  # js: { id: 'subguard', name: 'SubGuard', subtitle: 'Передплати без сюрпризів', icon: '⌁', color: 'indigo', description: 'Пробні періоди, регулярні платежі та прогноз навантаження на 90 днів.', accent: 'Cash-flow radar',
+    # js: fields: [
+      # js: ['service', 'Сервіс', 'text', 'Назва підписки'], ['amount', 'Сума, ₴', 'money', '0.00'],
+      # js: ['period', 'Період оплати', 'select', '', ['Щотижня', 'Щомісяця', 'Щокварталу', 'Щороку', 'Одноразово']],
+      # js: ['nextCharge', 'Наступне списання', 'date', ''], ['status', 'Статус', 'select', '', ['Активна', 'Пробний період', 'Призупинена', 'Скасована']],
+      # js: ['trialEnds', 'Кінець пробного періоду', 'date', ''], ['category', 'Категорія', 'text', 'Робота, розваги, хмара…'],
+    # js: ] },
+  # js: { id: 'fieldnotes', name: 'FieldNotes Offline', subtitle: 'Польові нотатки, навіть без мережі', icon: '◉', color: 'teal', description: 'Голосові записи, текстова розшифровка, об’єкти та миттєвий локальний експорт.', accent: 'Offline notebook',
+    # js: fields: [
+      # js: ['title', 'Нотатка', 'text', 'Що потрібно зафіксувати?'], ['site', 'Об’єкт / місце', 'text', 'Будівля, обладнання, ділянка'],
+      # js: ['tags', 'Теги', 'text', 'огляд, кабель, замір'], ['transcript', 'Текст / розшифровка', 'textarea', 'Запишіть спостереження або вставте транскрипт'],
+      # js: ['audio', 'Аудіофайл (необов’язково)', 'file', 'audio/*'],
+    # js: ] },
+  # js: { id: 'petvitals', name: 'PetVitals', subtitle: 'Історія турботи про улюбленця', icon: '♡', color: 'rose', description: 'Вакцинації, вага, симптоми, візити та підготовка даних для ветеринара.', accent: 'Care timeline',
+    # js: fields: [
+      # js: ['pet', 'Ім’я улюбленця', 'text', 'Наприклад, Міла'], ['eventType', 'Подія', 'select', '', ['Вага', 'Вакцинація', 'Симптом', 'Візит', 'Ліки', 'Інше']],
+      # js: ['date', 'Дата', 'date', ''], ['weight', 'Вага, кг', 'number', 'Необов’язково'], ['details', 'Нотатка', 'textarea', 'Доза, реакція, запитання ветеринару'],
+    # js: ] },
+  # js: { id: 'eventsplit', name: 'EventSplit', subtitle: 'Спільний бюджет без хаосу', icon: '◈', color: 'plum', description: 'Поїздка, весілля чи подія: ліміти, витрати, внески та граф боргів.', accent: 'Group ledger',
+    # js: fields: [
+      # js: ['event', 'Подія', 'text', 'Наприклад, поїздка до Львова'], ['category', 'Категорія', 'select', '', ['Житло', 'Транспорт', 'Їжа', 'Квитки', 'Декор', 'Інше']],
+      # js: ['budget', 'Загальний бюджет, ₴', 'money', 'Необов’язково'], ['amount', 'Витрата, ₴', 'money', '0.00'],
+      # js: ['payer', 'Хто сплатив', 'text', 'Ім’я'], ['participants', 'Учасники поділу', 'text', 'Аня, Марк, Іра'], ['date', 'Дата', 'date', ''],
+    # js: ] },
+# js: ];
+
+make RECIPES := [
+  # js: { id: 'pasta', name: 'Паста з томатами', minutes: 20, ingredients: [{ name: 'паста', quantity: 250, unit: 'г' }, { name: 'томати', quantity: 2, unit: 'шт.' }, { name: 'часник', quantity: 2, unit: 'шт.' }] },
+  # js: { id: 'omelette', name: 'Омлет із зеленню', minutes: 10, ingredients: [{ name: 'яйця', quantity: 3, unit: 'шт.' }, { name: 'молоко', quantity: 80, unit: 'мл' }, { name: 'зелень', quantity: 1, unit: 'пучок' }] },
+  # js: { id: 'rice', name: 'Рисова миска', minutes: 25, ingredients: [{ name: 'рис', quantity: 180, unit: 'г' }, { name: 'курка', quantity: 250, unit: 'г' }, { name: 'огірок', quantity: 1, unit: 'шт.' }] },
+  # js: { id: 'salad', name: 'Салат із квасолею', minutes: 12, ingredients: [{ name: 'квасоля', quantity: 1, unit: 'пачка' }, { name: 'огірок', quantity: 1, unit: 'шт.' }, { name: 'томати', quantity: 2, unit: 'шт.' }] },
+# js: ];
+
+make state := { activeApp: 'dashboard', records: [], storageMode: 'indexeddb', pendingAudio: nothing, recorder: nothing, recordingStream: nothing, demoRecipes: [] }
+make root := $('#workspace')
+make nav := $('#appNavigation')
+make search := $('#appSearch')
+make toast := $('#toast')
+# js: let toastTimer;
+
+craft toastMessage(message, tone) {
+  # js: toast.textContent = message;
+  # js: toast.dataset.tone = tone;
+  # js: toast.classList.add('visible');
+  # js: clearTimeout(toastTimer);
+  # js: toastTimer = setTimeout(() => toast.classList.remove('visible'), 3200);
+}
+
+craft byApp(appId) {
+craft getApp(appId) {
+craft statusBadge(label, status) {
+
+craft seedExamples() {
+  make today := dateOnly()
+  make common := (appId, data) => ({ id: makeId('demo'), appId, data, demo: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+  yield [
+    # js: common('splitrent', { title: 'Комунальні послуги', amountMinor: 385000, payer: 'Аня', participants: ['Аня', 'Марк', 'Іра'], category: 'Комунальні', date: today }),
+    # js: common('splitrent', { title: 'Побутові дрібниці', amountMinor: 126500, payer: 'Марк', participants: ['Аня', 'Марк', 'Іра'], category: 'Побут', date: today }),
+    # js: common('receiptpulse', { product: 'Навушники', merchant: 'Приклад магазину', amountMinor: 249900, purchaseDate: today, returnUntil: addDays(today, 8), warrantyUntil: addDays(today, 365), note: 'Демонстраційний чек' }),
+    # js: common('commuteaudio', { route: 'Дім → Робота', minutes: 24, clipTitle: 'Короткий розбір дня', clipMinutes: 8, position: 1 }),
+    # js: common('commuteaudio', { route: 'Дім → Робота', minutes: 24, clipTitle: 'Музична пауза', clipMinutes: 12, position: 2 }),
+    # js: common('shiftswap', { role: 'Ранкова зміна', location: 'Кав’ярня · Центр', employee: 'Марко', date: addDays(today, 2), start: '08:00', end: '16:00', status: 'requested', note: 'Потрібен обмін на вечірню' }),
+    # js: common('rentcheck', { location: 'Квартира · приклад', room: 'Кухня', zone: 'Стільниця', item: 'Стан поверхні', condition: 'Є зауваження', note: 'На куті є подряпина. Зафіксувати в акті.', completed: false }),
+    # js: common('mealslot', { name: 'Рис', quantity: 400, unit: 'г', expires: addDays(today, 90) }),
+    # js: common('mealslot', { name: 'Яйця', quantity: 4, unit: 'шт.', expires: addDays(today, 12) }),
+    # js: common('mealslot', { name: 'Томати', quantity: 1, unit: 'шт.', expires: addDays(today, 5) }),
+    # js: common('subguard', { service: 'Музичний сервіс', amountMinor: 19900, period: 'month', nextCharge: addDays(today, 5), status: 'active', category: 'Розваги' }),
+    # js: common('subguard', { service: 'Хмарне сховище', amountMinor: 89900, period: 'year', nextCharge: addDays(today, 32), status: 'active', category: 'Робота' }),
+    # js: common('fieldnotes', { title: 'Огляд щита · корпус B', site: 'Об’єкт B', tags: ['огляд', 'електрика'], transcript: 'Приклад: маркування кабелів читабельне. Потрібно повторно перевірити кріплення після знеструмлення.' }),
+    # js: common('petvitals', { pet: 'Міла', eventType: 'Вага', date: today, weight: 4.2, details: 'Демонстраційний запис для прикладу таймлайну.' }),
+    # js: common('petvitals', { pet: 'Міла', eventType: 'Вакцинація', date: addDays(today, -60), details: 'Приклад події. Перевіряйте реальні документи ветеринара.' }),
+    # js: common('eventsplit', { event: 'Вікенд із друзями', category: 'Житло', budgetMinor: 900000, amountMinor: 540000, payer: 'Іра', participants: ['Іра', 'Олег', 'Ніна'], date: today }),
+  # js: ];
+}
+
+craft loadWorkspace() {
+  make storage := await initStore()
+  # js: state.storageMode = storage.mode;
+  # js: state.records = await getAllRecords();
+  make marker := state.records.find((record) => record.appId === '__meta__' && record.data?.seeded === true)
+  # js: if (!marker) {
+    make examples := seedExamples()
+    # js: for (const record of examples) await putRecord(record);
+    # js: await putRecord({ id: 'workspace-seed-marker', appId: '__meta__', data: { seeded: true }, createdAt: new Date().toISOString() });
+    # js: state.records = await getAllRecords();
+  }
+}
+
+craft renderNavigation() {
+  make groups := [
+    # js: { label: 'ОГЛЯД', items: [{ id: 'dashboard', name: 'Огляд', icon: '⌂', color: 'neutral' }] },
+    # js: { label: 'ПОВСЯКДЕННЕ', items: APPS.slice(0, 6) },
+    # js: { label: 'КОНТРОЛЬ І ТУРБОТА', items: APPS.slice(6) },
+  # js: ];
+  # js: nav.innerHTML = groups.map((group) => `
+    # js: <div class="nav-group"><div class="nav-label">${group.label}</div>
+      # js: ${group.items.map((app) => `<button class="nav-link ${state.activeApp === app.id ? 'active' : ''}" data-app-id="${app.id}" type="button"><span class="nav-icon ${app.color}">${escapeHtml(app.icon)}</span><span><strong>${escapeHtml(app.name)}</strong><small>${escapeHtml(app.subtitle || 'Ваш простір')}</small></span><span class="nav-arrow">↗</span></button>`).join('')}
+    # js: </div>`).join('');
+}
+
+craft recordTitle(record) {
+  make data := record.data || {}
+  # js: if (record.appId === 'petvitals') return [data.pet, data.eventType].filter(Boolean).join(' · ') || 'Подія';
+  yield data.title || data.product || data.clipTitle || data.role || data.item || data.name || data.service || data.site || data.event || 'Запис'
+}
+
+craft summaryFor(appId, records) {
+  # js: if (appId === 'splitrent' || appId === 'eventsplit') {
+    make balances := calculateBalances(records.map((record) => ({ amountMinor: record.data.amountMinor || 0, payer: record.data.payer, participants: record.data.participants || [] })))
+    make transfers := simplifyDebts(balances)
+    make total := records.reduce((sum, record) => sum + (record.data.amountMinor || 0), 0)
+    yield { main: money(total), label: 'Внесено витрат', detail: `${transfers.length} взаємних переказів для балансу`, transfers, balances }
+  }
+  # js: if (appId === 'receiptpulse') {
+    make urgent := records.filter((record) => ['soon', 'expired'].includes(warrantyState(record.data).state)).length
+    yield { main: String(records.length), label: 'Чеків у сейфі', detail: `${urgent} строків потребують уваги` }
+  }
+  # js: if (appId === 'commuteaudio') {
+    make mins := records.reduce((sum, record) => sum + (Number(record.data.clipMinutes) || 0), 0)
+    yield { main: `${mins} хв`, label: 'Аудіо в бібліотеці', detail: `${records.filter((record) => record.attachmentId).length} локальних файлів` }
+  }
+  # js: if (appId === 'shiftswap') {
+    make requested := records.filter((record) => record.data.status === 'requested').length
+    yield { main: String(requested), label: 'Запитів на підтвердження', detail: 'Локальна черга обміну змінами' }
+  }
+  # js: if (appId === 'rentcheck') {
+    make done := records.filter((record) => record.data.completed).length
+    yield { main: `${done}/${records.length}`, label: 'Пункти огляду завершені', detail: 'Підтверджуйте кожну ділянку окремо' }
+  }
+  # js: if (appId === 'mealslot') {
+    make missing := buildShoppingList(state.demoRecipes, records.map((record) => record.data))
+    yield { main: String(records.length), label: 'Позицій у коморі', detail: `${missing.length} інгредієнтів у списку докупок`, shopping: missing }
+  }
+  # js: if (appId === 'subguard') {
+    make events := forecastRecurring(records.map((record) => ({ ...record.data, amountMinor: record.data.amountMinor || 0 })), dateOnly(), 90)
+    make total := events.reduce((sum, event) => sum + event.amountMinor, 0)
+    yield { main: money(total), label: 'Прогноз на 90 днів', detail: `${events.length} очікуваних списань / завершень`, events }
+  }
+  # js: if (appId === 'fieldnotes') {
+    yield { main: String(records.length), label: 'Польових нотаток', detail: `${records.filter((record) => record.attachmentId).length} мають аудіовкладення` }
+  }
+  # js: if (appId === 'petvitals') {
+    make pets := new Set(records.map((record) => record.data.pet).filter(Boolean))
+    yield { main: String(pets.size), label: 'Профілів улюбленців', detail: `${records.length} подій у таймлайні` }
+  }
+  yield { main: String(records.length), label: 'Витрат у події', detail: 'Розподіл витрат між учасниками' }
+}
+
+craft renderDashboard() {
+  make totalRecords := state.records.filter((record) => record.appId !== '__meta__').length
+  make dueSubscriptions := summaryFor('subguard', byApp('subguard'))
+  make urgentReceipts := summaryFor('receiptpulse', byApp('receiptpulse'))
+  # js: root.innerHTML = `
+    # js: <section class="hero-panel">
+      # js: <div class="hero-copy"><div class="eyebrow"><span class="pulse-dot"></span> ВАШ ЛОКАЛЬНИЙ НАБІР ІНСТРУМЕНТІВ</div>
+        # js: <h1>Речі в порядку.<br><em>Голова вільна.</em></h1>
+        # js: <p>Десять невеликих продуктів для дому, роботи, поїздок і турботи. Без акаунтів, реклами та прихованої синхронізації.</p>
+        # js: <div class="hero-actions"><button class="button primary" data-open-app="splitrent">Відкрити облік дому <span>↗</span></button><button class="button secondary" data-open-app="receiptpulse">Знайти чек <span>⌕</span></button></div>
+      # js: </div>
+      # js: <div class="hero-visual" aria-hidden="true"><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-glyph">D<span>+</span></div><div class="hero-note note-top">LOCAL FIRST <b>●</b></div><div class="hero-note note-bottom">10 ПРОСТОРІВ <b>01—10</b></div></div>
+      # js: <div class="hero-foot"><span>ДАНІ ЛИШАЮТЬСЯ НА ЦЬОМУ ПРИСТРОЇ</span><span>КЕРУЄТЕ ВИ · НЕ СЕРВЕР</span></div>
+    # js: </section>
+    # js: <section class="stats-grid">
+      # js: <article class="stat-card"><span>Записів у робочому просторі</span><strong>${totalRecords}</strong><small>Поточний локальний профіль</small></article>
+      # js: <article class="stat-card"><span>Прогноз підписок · 90 днів</span><strong>${dueSubscriptions.main}</strong><small>${dueSubscriptions.detail}</small></article>
+      # js: <article class="stat-card"><span>Гарантійний сейф</span><strong>${urgentReceipts.main}</strong><small>${urgentReceipts.detail}</small></article>
+      # js: <article class="stat-card"><span>Стан сховища</span><strong>${state.storageMode === 'indexeddb' ? 'OK' : 'RAM'}</strong><small>${state.storageMode === 'indexeddb' ? 'IndexedDB · локально' : 'Тимчасовий режим · експорт важливий'}</small></article>
+    # js: </section>
+    # js: <section class="section-heading"><div><div class="eyebrow">КАТАЛОГ</div><h2>Де потрібен порядок?</h2></div><span class="section-caption">Оберіть інструмент · кожен має власний сценарій</span></section>
+    # js: <section class="app-grid">${APPS.map((app, index) => {
+      make summary := summaryFor(app.id, byApp(app.id))
+      yield `<button class="app-card ${app.color}" data-open-app="${app.id}" type="button"><span class="app-card-top"><span class="app-icon">${escapeHtml(app.icon)}</span><span class="app-number">${String(index + 1).padStart(2, '0')}</span></span><strong>${escapeHtml(app.name)}</strong><span class="app-subtitle">${escapeHtml(app.subtitle)}</span><p>${escapeHtml(app.description)}</p><span class="app-card-bottom"><span>${escapeHtml(summary.main)} <small>${escapeHtml(summary.label)}</small></span><i>↗</i></span></button>`
+    # js: }).join('')}</section>
+    # js: <section class="bottom-note"><div><span class="note-icon">⌘</span><div><strong>Ваші дані — ваші.</strong><p>Зробіть резервну копію або перенесіть профіль на інший пристрій у будь-який момент.</p></div></div><button class="button outline" data-action="export">Експортувати дані ↗</button></section>
+  # js: `;
+}
+
+craft fieldMarkup(_name, label, type, placeholder, options_) {
+  make required := !['note', 'tags', 'trialEnds', 'weight', 'budget', 'attachment', 'audio', 'photo'].includes(name)
+  make common := `name="${name}" ${required ? 'required' : ''} placeholder="${escapeHtml(placeholder || '')}"`
+  # js: if (type === 'select') return `<label class="field"><span>${escapeHtml(label)}</span><select ${common}>${(options || []).map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join('')}</select></label>`;
+  # js: if (type === 'textarea') return `<label class="field full"><span>${escapeHtml(label)}</span><textarea ${common} rows="3"></textarea></label>`;
+  # js: if (type === 'file') return `<label class="field full"><span>${escapeHtml(label)}</span><input type="file" name="${name}" accept="${escapeHtml(placeholder || '*/*')}" data-file-input></label>`;
+  make inputType := type === 'money' ? 'text' : type
+  make attrs := type === 'number' ? 'min="0" step="any"' : type === 'money' ? 'inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?"' : ''
+  make value := type === 'date' ? dateOnly() : type === 'time' ? placeholder : ''
+  yield `<label class="field"><span>${escapeHtml(label)}</span><input type="${inputType}" ${common} ${attrs} ${value ? `value="${value}"` : ''}></label>`
+}
+
+craft renderMetric(label, value, detail, tone) {
+  yield `<article class="module-metric ${tone}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`
+}
+
+craft renderMoneySummary(appId, records) {
+  make data := records.map((record) => ({ amountMinor: record.data.amountMinor || 0, payer: record.data.payer, participants: record.data.participants || [] }))
+  make balances := calculateBalances(data)
+  make transfers := simplifyDebts(balances)
+  make lines := transfers.length ? transfers.map((transfer) => `<div class="transfer-row"><span>${escapeHtml(transfer.from)}</span><i>→</i><span>${escapeHtml(transfer.to)}</span><strong>${money(transfer.amountMinor)}</strong></div>`).join('') : '<p class="quiet-copy">Усі учасники вже в балансі.</p>'
+  yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">РОЗРАХУНОК БАЛАНСУ</span><h3>Хто кому скільки винен</h3></div><span class="tiny-label">НЕ ВИКОНУЄ ПЕРЕКАЗИ</span></div><div class="balance-people">${Object.entries(balances).map(([person, value]) => `<div class="balance-person"><span class="avatar-dot">${escapeHtml(initials(person))}</span><span>${escapeHtml(person)}</span><strong class="${value >= 0 ? 'positive' : 'negative'}">${value > 0 ? '+' : ''}${money(value)}</strong></div>`).join('')}</div><div class="transfer-list">${lines}</div></div>`
+}
+
+craft renderSpecialPanel(appId, records) {
+  # js: if (appId === 'splitrent' || appId === 'eventsplit') return renderMoneySummary(appId, records);
+  # js: if (appId === 'subguard') {
+    make events := forecastRecurring(records.map((record) => ({ ...record.data, amountMinor: record.data.amountMinor || 0 })), dateOnly(), 90)
+    make total := events.reduce((sum, event) => sum + event.amountMinor, 0)
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">90-ДЕННИЙ ГОРИЗОНТ</span><h3>${money(total)} запланованих подій</h3></div><span class="tiny-label">ПРОГНОЗ, НЕ СПИСАННЯ</span></div><div class="forecast-list">${events.slice(0, 6).map((event) => `<div class="forecast-row"><time>${escapeHtml(event.date)}</time><span>${escapeHtml(event.title)}</span><strong>${money(event.amountMinor)}</strong></div>`).join('') || '<p class="quiet-copy">Додайте підписку, щоб побудувати календар платежів.</p>'}</div></div>`
+  }
+  # js: if (appId === 'mealslot') {
+    make pantry := records.map((record) => record.data)
+    make shopping := buildShoppingList(state.demoRecipes, pantry)
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">ІДЕЇ НА ВЕЧЕРЮ</span><h3>Готові сценарії до 30 хв</h3></div><span class="tiny-label">СПИСОК ДОКУПОК АВТОМАТИЧНИЙ</span></div><div class="recipe-grid">${RECIPES.map((recipe) => `<article class="recipe-chip"><div><strong>${escapeHtml(recipe.name)}</strong><small>${recipe.minutes} хв</small></div><button data-action="plan-recipe" data-recipe-id="${recipe.id}" type="button">Додати</button></article>`).join('')}</div><div class="shopping-list"><strong>Потрібно докупити</strong>${shopping.length ? shopping.map((item) => `<span>${escapeHtml(item.name)} · ${item.quantity} ${escapeHtml(item.unit)}</span>`).join('') : '<small>За вибраними рецептами запасів вистачає.</small>'}</div></div>`
+  }
+  # js: if (appId === 'commuteaudio') {
+    make clips := records.map((record) => ({ ...record.data, id: record.id, position: Number(record.data.position) || 0 }))
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">МАРШРУТНИЙ ПЛЕЙЛИСТ</span><h3>Зібрати блоки під тривалість дороги</h3></div><span class="tiny-label">ЛОКАЛЬНІ ФАЙЛИ</span></div><form id="commuteQueueForm" class="queue-form"><label class="field"><span>Доступно хвилин</span><input name="minutes" type="number" min="1" max="1440" value="25" required></label><button class="button secondary" type="submit">Підібрати чергу ↗</button></form><div id="commuteQueueResult" class="quiet-copy">Додайте аудіоблоки та розрахуйте чергу.</div></div>`
+  }
+  # js: if (appId === 'rentcheck') {
+    make done := records.filter((record) => record.data.completed).length
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">АКТ ПРИЙМАННЯ</span><h3>${done} із ${records.length} пунктів підтверджено</h3></div><button class="button secondary" data-action="print-report" type="button">Друк акту ↗</button></div><div class="progress-line"><span style="width:${records.length ? (done / records.length) * 100 : 0}%"></span></div><p class="quiet-copy">Позиції пов’язані з кімнатою та ділянкою. Фото прив’язуються до конкретного запису. AR-розпізнавання простору не заявляється.</p></div>`
+  }
+  # js: if (appId === 'fieldnotes') {
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">ГОЛОСОВА ФІКСАЦІЯ</span><h3>Записати на пристрій</h3></div><span class="tiny-label">ПІСЛЯ ДОЗВОЛУ МІКРОФОНА</span></div><div class="recording-bar"><button class="record-button" data-action="record-start" type="button">● Почати запис</button><button class="record-button stop" data-action="record-stop" type="button" disabled>■ Зупинити</button><span id="recordingState">Мікрофон не використовується.</span></div><p class="quiet-copy">Аудіо зберігається локально. Автоматична офлайн-транскрибація не підключена; текст можна внести вручну.</p></div>`
+  }
+  # js: if (appId === 'receiptpulse') {
+    make soon := records.filter((record) => warrantyState(record.data).state === 'soon').length
+    make expired := records.filter((record) => warrantyState(record.data).state === 'expired').length
+    yield `<div class="ledger-panel compact-metrics"><div class="panel-head"><div><span class="eyebrow">СТРОКИ ПОВЕРНЕННЯ ТА ГАРАНТІЇ</span><h3>Статус документів</h3></div><span class="tiny-label">ДАТУ ВКАЗУЄ КОРИСТУВАЧ</span></div><div class="metric-row">${renderMetric('Наближаються', String(soon), '14 днів або менше', 'warn')}${renderMetric('Завершені', String(expired), 'Потрібно перевірити', 'muted')}${renderMetric('Усього чеків', String(records.length), 'Локальний архів', '')}</div><p class="quiet-copy">Поля чека заповнюються вручну. OCR-провайдер не підключений, тому жодне розпізнане значення не вигадується.</p></div>`
+  }
+  # js: if (appId === 'petvitals') {
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">ПІДГОТОВКА ДО ВІЗИТУ</span><h3>Зведення для ветеринара</h3></div><button class="button secondary" data-action="print-report" type="button">Друк картки ↗</button></div><p class="quiet-copy">Зберігайте дати, вагу, реакції та запитання. Записи не є діагнозом або ветеринарною рекомендацією.</p></div>`
+  }
+  # js: if (appId === 'shiftswap') {
+    make requested := records.filter((record) => record.data.status === 'requested').length
+    make approved := records.filter((record) => record.data.status === 'approved').length
+    yield `<div class="ledger-panel"><div class="panel-head"><div><span class="eyebrow">СТАН ЗМІН</span><h3>Запит і рішення менеджера</h3></div><span class="tiny-label">${requested} НА РОЗГЛЯДІ · ${approved} ПІДТВЕРДЖЕНО</span></div><p class="quiet-copy">Це локальний сценарій узгодження. Сповіщення працівникам та ідентифікація менеджера потребують серверного сервісу.</p></div>`
+  }
+  yield ''
+}
+
+craft renderRecordCard(record, appId) {
+  make data := record.data || {}
+  make title := recordTitle(record)
+  make detail := []
+  vary badge := ''
+  # js: if (appId === 'splitrent' || appId === 'eventsplit') {
+    # js: detail.push(`${money(data.amountMinor || 0)} · сплатив ${data.payer || '—'}`);
+    # js: detail.push(`Ділять: ${(data.participants || []).join(', ') || data.payer || '—'}`);
+  # js: } else if (appId === 'receiptpulse') {
+    make warranty := warrantyState(data)
+    # js: badge = statusBadge(warranty.label, warranty.state);
+    # js: detail.push(`${data.merchant || 'Продавець не вказаний'} · ${money(data.amountMinor || 0)}`);
+    # js: if (data.returnUntil) detail.push(`Повернення до ${data.returnUntil}`);
+    # js: if (data.warrantyUntil) detail.push(`Гарантія до ${data.warrantyUntil}`);
+  # js: } else if (appId === 'commuteaudio') {
+    # js: detail.push(`${data.route || 'Маршрут не вказаний'} · ${data.clipMinutes || 0} хв`);
+    # js: badge = record.attachmentId ? statusBadge('Аудіофайл є', 'good') : statusBadge('Текстовий блок', 'neutral');
+  # js: } else if (appId === 'shiftswap') {
+    make statuses := { available: ['Вільна', 'neutral'], requested: ['Очікує менеджера', 'warn'], approved: ['Підтверджена', 'good'], rejected: ['Відхилена', 'danger'] }
+    make current := statuses[data.status || 'available']
+    # js: badge = statusBadge(current[0], current[1]);
+    # js: detail.push(`${data.date || 'Без дати'} · ${data.start || '—'}–${data.end || '—'}`);
+    # js: detail.push(`${data.employee || 'Працівник не вказаний'} · ${data.location || 'Локацію не вказано'}`);
+  # js: } else if (appId === 'rentcheck') {
+    # js: badge = statusBadge(data.completed ? 'Перевірено' : 'Не завершено', data.completed ? 'good' : 'warn');
+    # js: detail.push(`${data.room || 'Зона'} / ${data.zone || data.item || 'Ділянка'} · ${data.condition || 'Стан не визначено'}`);
+    # js: if (data.note) detail.push(data.note);
+  # js: } else if (appId === 'mealslot') {
+    # js: detail.push(`${data.quantity ?? 0} ${data.unit || ''}${data.expires ? ` · до ${data.expires}` : ''}`);
+    # js: badge = statusBadge(data.expires && data.expires < dateOnly() ? 'Строк минув' : 'У коморі', data.expires && data.expires < dateOnly() ? 'danger' : 'good');
+  # js: } else if (appId === 'subguard') {
+    # js: detail.push(`${money(data.amountMinor || 0)} · ${data.period === 'month' ? 'щомісяця' : data.period === 'week' ? 'щотижня' : data.period === 'quarter' ? 'щокварталу' : data.period === 'year' ? 'щороку' : 'разово'}`);
+    # js: detail.push(`Наступна дата: ${data.nextCharge || 'не задана'}`);
+    make status := data.status || 'active'
+    # js: badge = statusBadge(status === 'trial' ? 'Пробний період' : status === 'paused' ? 'Призупинена' : status === 'cancelled' ? 'Скасована' : 'Активна', status === 'active' ? 'good' : 'neutral');
+  # js: } else if (appId === 'fieldnotes') {
+    # js: detail.push(data.site || 'Об’єкт не вказано');
+    # js: detail.push(data.tags || (Array.isArray(data.tags) ? data.tags.join(', ') : 'Без тегів'));
+    # js: badge = record.attachmentId ? statusBadge('Є аудіозапис', 'good') : statusBadge('Текстова нотатка', 'neutral');
+  # js: } else if (appId === 'petvitals') {
+    # js: detail.push(`${data.date || 'Без дати'} · ${data.eventType || 'Подія'}`);
+    # js: if (data.weight) detail.push(`${data.weight} кг`);
+    # js: if (data.details) detail.push(data.details);
+  }
+  make extra := appId === 'fieldnotes' && data.transcript ? `<p class="record-transcript">${escapeHtml(data.transcript)}</p>` : ''
+  make image := appId === 'rentcheck' || appId === 'receiptpulse' ? (record.attachmentId ? `<div class="attachment-preview" data-attachment-id="${escapeHtml(record.attachmentId)}">Фото завантажується…</div>` : '') : ''
+  make audio := record.attachmentId && (appId === 'commuteaudio' || appId === 'fieldnotes') ? `<audio class="record-audio" controls data-audio-id="${escapeHtml(record.attachmentId)}"></audio>` : ''
+  make actions := []
+  # js: if (appId === 'shiftswap') {
+    # js: if (!data.status || data.status === 'available') actions.push('<button data-record-action="request" type="button">Запросити обмін</button>');
+    # js: if (data.status === 'requested') actions.push('<button data-record-action="approve" type="button">Підтвердити</button><button data-record-action="reject" type="button">Відхилити</button>');
+    # js: if (data.status === 'approved' || data.status === 'rejected') actions.push('<button data-record-action="reopen" type="button">Повернути в доступні</button>');
+  }
+  # js: if (appId === 'rentcheck') actions.push(`<button data-record-action="${data.completed ? 'reopen' : 'complete'}" type="button">${data.completed ? 'Скасувати перевірку' : 'Позначити перевіреним'}</button>`);
+  # js: if (appId === 'mealslot') actions.push('<button data-record-action="consume" type="button">Використано</button>');
+  # js: actions.push('<button class="delete-action" data-record-action="delete" type="button">Видалити</button>');
+  yield `<article class="record-card" data-record-id="${escapeHtml(record.id)}"><div class="record-main"><div class="record-icon ${getApp(appId)?.color || ''}">${escapeHtml(getApp(appId)?.icon || '·')}</div><div class="record-copy"><div class="record-title-row"><strong>${escapeHtml(title)}</strong>${badge}</div><div class="record-details">${detail.map((line) => `<span>${escapeHtml(line)}</span>`).join('')}</div>${extra}${image}${audio}<div class="record-actions">${actions.join('')}</div></div></div><time>${escapeHtml((record.createdAt || '').slice(0, 10))}</time></article>`
+}
+
+craft renderModule(appId) {
+  make app := getApp(appId)
+  # js: if (!app) return renderDashboard();
+  make records := byApp(appId)
+  make summary := summaryFor(appId, records)
+  make formFields := app.fields.map(fieldMarkup).join('')
+  make amountField := app.fields.some((field) => field[0] === 'amount') || app.fields.some((field) => field[0] === 'budget')
+  # js: root.innerHTML = `
+    # js: <section class="module-heading ${app.color}"><div class="module-heading-top"><span class="module-icon">${escapeHtml(app.icon)}</span><span class="eyebrow">DUCK EVERYDAY / ${escapeHtml(app.id.toUpperCase())}</span><span class="module-accent">${escapeHtml(app.accent)}</span></div><h1>${escapeHtml(app.name)}</h1><p>${escapeHtml(app.description)}</p><div class="module-kpis">${renderMetric(summary.label, summary.main, summary.detail)}${renderMetric('Записів', String(records.length), 'Збережено локально')}${renderMetric('Статус', state.storageMode === 'indexeddb' ? 'Сховище OK' : 'Тимчасово', state.storageMode === 'indexeddb' ? 'IndexedDB' : 'Без IndexedDB')}</div></section>
+    # js: ${renderSpecialPanel(appId, records)}
+    # js: <section class="workspace-columns"><div class="records-column"><div class="section-heading tight"><div><div class="eyebrow">РОБОЧА ІСТОРІЯ</div><h2>${appId === 'petvitals' ? 'Таймлайн подій' : appId === 'mealslot' ? 'Запаси комори' : appId === 'rentcheck' ? 'Пункти огляду' : 'Ваші записи'}</h2></div><span class="section-caption">${records.length} у цьому просторі</span></div><div class="record-list">${records.length ? records.map((record) => renderRecordCard(record, appId)).join('') : '<div class="empty-state"><span>✳</span><strong>Поки що чистий аркуш</strong><p>Створіть перший запис у формі праворуч. Він залишиться на цьому пристрої.</p></div>'}</div></div>
+    # js: <aside class="create-column"><div class="form-panel"><div class="panel-head"><div><span class="eyebrow">ШВИДКА ДІЯ</span><h3>${appId === 'mealslot' ? 'Додати продукт' : appId === 'petvitals' ? 'Додати подію' : appId === 'rentcheck' ? 'Новий пункт огляду' : 'Новий запис'}</h3></div><span class="form-plus">＋</span></div><form id="recordForm" class="record-form" data-app-id="${appId}"><div class="fields-grid">${formFields}</div>${appId === 'fieldnotes' ? '<div class="audio-pending" id="audioPending">Аудіо ще не записано.</div>' : ''}<button class="button primary submit-button" type="submit">Зберегти запис <span>↗</span></button><p class="form-footnote">Дані не надсилаються в інтернет. Видалити запис можна в будь-який момент.</p></form></div><div class="local-card"><span class="local-shield">⌂</span><strong>Локально та прозоро</strong><p>Зміни записуються у сховище пристрою. Живої синхронізації з іншими людьми поки немає.</p></div></aside></section>
+  # js: `;
+  # js: bindRecordForm(appId);
+  # js: bindSpecialForms(appId);
+  # js: bindAttachmentPreviews();
+}
+
+craft bindAttachmentPreviews() {
+  # js: for (const node of $$('[data-attachment-id]')) {
+    make attachment := await getAttachment(node.dataset.attachmentId)
+    # js: if (attachment?.blob) {
+      make image := document.createElement('img')
+      # js: image.alt = 'Додане локальне фото';
+      # js: image.src = URL.createObjectURL(attachment.blob);
+      # js: node.replaceChildren(image);
+    }
+  }
+  # js: for (const node of $$('audio[data-audio-id]')) {
+    make attachment := await getAttachment(node.dataset.audioId)
+    # js: if (attachment?.blob) node.src = URL.createObjectURL(attachment.blob);
+  }
+}
+
+craft normalizeData(appId, formData) {
+  make data := Object.fromEntries(formData.entries())
+  # js: delete data.attachment; delete data.audio; delete data.photo;
+  # js: if (Object.hasOwn(data, 'amount')) {
+    # js: data.amountMinor = parseMoney(data.amount);
+    # js: delete data.amount;
+  }
+  # js: if (Object.hasOwn(data, 'budget') && String(data.budget).trim()) {
+    # js: data.budgetMinor = parseMoney(data.budget);
+  }
+  # js: if (Object.hasOwn(data, 'participants')) data.participants = [...new Set(data.participants.split(',').map((value) => value.trim()).filter(Boolean))];
+  # js: if (appId === 'shiftswap') data.status = 'available';
+  # js: if (appId === 'rentcheck') data.completed = false;
+  # js: if (appId === 'petvitals') data.weight = data.weight ? Number(data.weight) : null;
+  # js: if (appId === 'mealslot') data.quantity = Number(data.quantity);
+  # js: if (appId === 'commuteaudio') {
+    # js: data.minutes = Number(data.minutes);
+    # js: data.clipMinutes = Number(data.clipMinutes);
+    # js: data.position = Number(data.position) || 0;
+  }
+  # js: if (appId === 'subguard') {
+    make periodMap := { 'Щотижня': 'week', 'Щомісяця': 'month', 'Щокварталу': 'quarter', 'Щороку': 'year', 'Одноразово': 'once' }
+    make statusMap := { 'Активна': 'active', 'Пробний період': 'trial', 'Призупинена': 'paused', 'Скасована': 'cancelled' }
+    # js: data.period = periodMap[data.period] || 'month';
+    # js: data.status = statusMap[data.status] || 'active';
+  }
+  # js: if (appId === 'receiptpulse' && data.amountMinor === undefined) data.amountMinor = 0;
+  # js: if (appId === 'eventsplit' && data.budgetMinor === undefined) data.budgetMinor = 0;
+  yield data
+}
+
+craft validateFormData(appId, data) {
+  # js: if (['splitrent', 'eventsplit'].includes(appId)) {
+    # js: if (!data.payer) throw new TypeError('Вкажіть, хто сплатив витрату.');
+    # js: if (!data.participants?.length) throw new TypeError('Додайте учасників через кому.');
+  }
+  # js: if (appId === 'commuteaudio' && (data.minutes < 1 || data.minutes > 1440 || data.clipMinutes < 1 || data.clipMinutes > 1440)) throw new RangeError('Тривалість має бути від 1 до 1440 хвилин.');
+  # js: if (appId === 'mealslot' && (!Number.isFinite(data.quantity) || data.quantity < 0 || data.quantity > 1000000)) throw new RangeError('Перевірте кількість продукту.');
+  # js: if (appId === 'petvitals' && data.weight !== null && (!Number.isFinite(data.weight) || data.weight < 0 || data.weight > 500)) throw new RangeError('Перевірте значення ваги.');
+  # js: if (appId === 'subguard' && data.amountMinor < 0) throw new RangeError('Сума не може бути від’ємною.');
+}
+
+craft bindRecordForm(appId) {
+  make form := $('#recordForm')
+  # js: form?.addEventListener('submit', async (event) => {
+    # js: event.preventDefault();
+    make submit := $('.submit-button', form)
+    # js: submit.disabled = true;
+    # js: try {
+      make data := normalizeData(appId, new FormData(form))
+      # js: validateFormData(appId, data);
+      make record := { id: makeId(appId), appId, data, createdAt: new Date().toISOString() }
+      make fileInput := $('[data-file-input]', form)
+      make file := fileInput?.files?.[0]
+      # js: if (file) {
+        # js: if (file.size > 8 * 1024 * 1024) throw new RangeError('Файл має бути меншим за 8 МіБ.');
+        # js: record.attachmentId = await putAttachment(file, file.name, file.type);
+      # js: } else if (appId === 'fieldnotes' && state.pendingAudio) {
+        # js: record.attachmentId = await putAttachment(state.pendingAudio, `fieldnote-${Date.now()}.webm`, state.pendingAudio.type || 'audio/webm');
+      }
+      # js: await putRecord(record);
+      # js: state.records = await getAllRecords();
+      # js: state.pendingAudio = null;
+      # js: renderModule(appId);
+      # js: toastMessage('Запис збережено локально.', 'success');
+    # js: } catch (error) {
+      # js: toastMessage(error.message || 'Не вдалося зберегти запис.', 'error');
+    # js: } finally {
+      # js: submit.disabled = false;
+    }
+  # js: });
+}
+
+craft bindSpecialForms(appId) {
+  # js: if (appId === 'commuteaudio') {
+    # js: $('#commuteQueueForm')?.addEventListener('submit', (event) => {
+      # js: event.preventDefault();
+      # js: try {
+        make minutes := Number(new FormData(event.currentTarget).get('minutes'))
+        make clips := byApp('commuteaudio').map((record) => ({ id: record.id, title: record.data.clipTitle, minutes: Number(record.data.clipMinutes), position: Number(record.data.position) || 0, route: record.data.route }))
+        make result := composeCommuteQueue(clips, minutes)
+        # js: $('#commuteQueueResult').innerHTML = `<div class="queue-result"><strong>${result.plannedMinutes} із ${minutes} хв заплановано</strong>${result.queue.map((clip) => `<div><span>${escapeHtml(clip.title)}</span><small>${clip.scheduledMinutes} хв ${clip.clipped ? '· обрізано за часом' : ''}</small></div>`).join('') || '<small>Додайте аудіоблоки до бібліотеки.</small>'}<p>Залишок маршруту: ${result.unusedMinutes} хв.</p></div>`;
+      # js: } catch (error) { toastMessage(error.message, 'error'); }
+    # js: });
+  }
+  # js: if (appId === 'fieldnotes') {
+    # js: $('[data-action="record-start"]')?.addEventListener('click', startRecording);
+    # js: $('[data-action="record-stop"]')?.addEventListener('click', stopRecording);
+  }
+}
+
+craft startRecording() {
+  # js: if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    # js: toastMessage('Запис аудіо недоступний у цьому браузері. Можна прикріпити готовий файл.', 'error');
+    yield nothing
+  }
+  # js: try {
+    # js: state.recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    make mime := ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported(type))
+    # js: state.recorder = new MediaRecorder(state.recordingStream, mime ? { mimeType: mime } : undefined);
+    make chunks := []
+    # js: state.recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    # js: state.recorder.onstop = () => {
+      # js: state.pendingAudio = new Blob(chunks, { type: state.recorder?.mimeType || 'audio/webm' });
+      # js: state.recordingStream?.getTracks().forEach((track) => track.stop());
+      # js: state.recordingStream = null;
+      # js: $('#recordingState').textContent = `Запис готовий · ${(state.pendingAudio.size / 1024).toFixed(0)} КіБ. Збережіть нотатку.`;
+      # js: $('#audioPending').textContent = 'Голосовий файл буде збережено разом із нотаткою.';
+      # js: $('[data-action="record-start"]').disabled = false;
+      # js: $('[data-action="record-stop"]').disabled = true;
+    }
+    # js: state.recorder.start();
+    # js: $('[data-action="record-start"]').disabled = true;
+    # js: $('[data-action="record-stop"]').disabled = false;
+    # js: $('#recordingState').textContent = '● Запис триває. Зупиніть його перед збереженням нотатки.';
+  # js: } catch (error) {
+    # js: toastMessage(`Мікрофон не надано: ${error.message}`, 'error');
+  }
+}
+
+craft stopRecording() {
+  # js: if (state.recorder && state.recorder.state !== 'inactive') state.recorder.stop();
+}
+
+craft handleRecordAction(button) {
+  make card := button.closest('[data-record-id]')
+  make record := state.records.find((item) => item.id === card?.dataset.recordId)
+  # js: if (!record) return;
+  make action := button.dataset.recordAction
+  make data := { ...record.data }
+  # js: if (action === 'delete') {
+    # js: if (!confirm('Видалити цей запис і його вкладення?')) return;
+    # js: await deleteRecord(record);
+  # js: } else {
+    # js: if (record.appId === 'shiftswap') {
+      # js: data.status = ({ request: 'requested', approve: 'approved', reject: 'rejected', reopen: 'available' })[action] || data.status;
+    # js: } else if (record.appId === 'rentcheck') data.completed = action === 'complete';
+    # js: else if (record.appId === 'mealslot' && action === 'consume') {
+      # js: if (Number(data.quantity) <= 0) { toastMessage('Запас уже дорівнює нулю.', 'error'); return; }
+      # js: data.quantity = Math.max(0, Number(data.quantity) - 1);
+    }
+    # js: await putRecord({ ...record, data });
+  }
+  # js: state.records = await getAllRecords();
+  # js: renderModule(state.activeApp);
+  # js: toastMessage(action === 'delete' ? 'Запис видалено.' : 'Стан запису оновлено.', 'success');
+}
+
+craft printReport() {
+  make appId := state.activeApp
+  make app := getApp(appId)
+  make records := byApp(appId)
+  make lines := records.map((record) => `<tr><td>${escapeHtml(recordTitle(record))}</td><td>${escapeHtml(Object.values(record.data).filter((value) => typeof value === 'string').join(' · '))}</td></tr>`).join('')
+  make html := `<!doctype html><html lang="uk"><meta charset="utf-8"><title>${escapeHtml(app.name)} · звіт</title><style>body{font:14px Arial,sans-serif;margin:36px;color:#202321}h1{font-size:26px}p{color:#555}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ccc;padding:10px;text-align:left;vertical-align:top}small{color:#777}</style><h1>${escapeHtml(app.name)}</h1><p>Створено ${new Date().toLocaleString('uk-UA')} · Дані з локального профілю Duck Everyday</p><table><thead><tr><th>Запис</th><th>Деталі</th></tr></thead><tbody>${lines}</tbody></table><p><small>Звіт містить лише введені користувачем дані. Перевірте їх до підписання або передачі третім особам.</small></p></html>`
+  make url := URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+  make popup := window.open(url, '_blank', 'noopener')
+  # js: if (!popup) { URL.revokeObjectURL(url); toastMessage('Браузер заблокував вікно друку.', 'error'); return; }
+  # js: popup.addEventListener('load', () => { popup.print(); URL.revokeObjectURL(url); }, { once: true });
+}
+
+craft exportData() {
+  # js: try {
+    make snapshot := await exportBackup()
+    make blob := new Blob([JSON.stringify(snapshot, nothing, 2)], { type: 'application/json' })
+    make url := URL.createObjectURL(blob)
+    make anchor := document.createElement('a')
+    # js: anchor.href = url;
+    # js: anchor.download = `duck-everyday-backup-${dateOnly()}.json`;
+    # js: anchor.click();
+    # js: setTimeout(() => URL.revokeObjectURL(url), 1000);
+    # js: toastMessage('Резервну копію створено.', 'success');
+  # js: } catch (error) { toastMessage(error.message, 'error'); }
+}
+
+craft importData(file) {
+  # js: if (!file) return;
+  # js: if (file.size > 26 * 1024 * 1024) { toastMessage('Файл резервної копії перевищує 26 МіБ.', 'error'); return; }
+  # js: try {
+    make snapshot := JSON.parse(await file.text())
+    # js: if (!confirm(`Імпорт замінить поточний профіль (${state.records.filter((r) => r.appId !== '__meta__').length} записів). Продовжити?`)) return;
+    # js: await importBackup(snapshot);
+    # js: await putRecord({ id: 'workspace-seed-marker', appId: '__meta__', data: { seeded: true }, createdAt: new Date().toISOString() });
+    # js: state.records = await getAllRecords();
+    # js: renderActiveView();
+    # js: toastMessage('Профіль відновлено з резервної копії.', 'success');
+  # js: } catch (error) { toastMessage(`Імпорт відхилено: ${error.message}`, 'error'); }
+}
+
+craft handleAction(action, target) {
+  # js: if (action === 'export') await exportData();
+  # js: else if (action === 'import') $('#backupInput').click();
+  # js: else if (action === 'reset') {
+    # js: if (!confirm('Видалити всі локальні дані та повернути демонстраційний профіль?')) return;
+    # js: await clearAllData();
+    # js: await loadWorkspace();
+    # js: renderActiveView();
+    # js: toastMessage('Демонстраційний профіль відновлено.', 'success');
+  # js: } else if (action === 'print-report') printReport();
+  # js: else if (action === 'plan-recipe') {
+    make recipe := RECIPES.find((item) => item.id === target.dataset.recipeId)
+    # js: if (recipe) {
+      # js: state.demoRecipes = [...state.demoRecipes.filter((item) => item.id !== recipe.id), recipe];
+      # js: renderModule('mealslot');
+      # js: toastMessage(`«${recipe.name}» додано до плану вечері.`, 'success');
+    }
+  }
+}
+
+craft renderActiveView() {
+  # js: renderNavigation();
+  # js: if (state.activeApp === 'dashboard') renderDashboard();
+  # js: else renderModule(state.activeApp);
+  # js: $('#storageStatus').textContent = state.storageMode === 'indexeddb' ? 'Локально збережено' : 'Тимчасове сховище';
+  # js: $('#storageStatus').className = state.storageMode === 'indexeddb' ? 'storage-pill good' : 'storage-pill warn';
+}
+
+craft navigate(appId) {
+  # js: state.activeApp = APPS.some((app) => app.id === appId) ? appId : 'dashboard';
+  # js: renderActiveView();
+}
+
+# js: nav.addEventListener('click', (event) => {
+  make button := event.target.closest('[data-app-id]')
+  # js: if (button) navigate(button.dataset.appId);
+# js: });
+
+# js: root.addEventListener('click', async (event) => {
+  make appButton := event.target.closest('[data-open-app]')
+  # js: if (appButton) { navigate(appButton.dataset.openApp); return; }
+  make recordAction := event.target.closest('[data-record-action]')
+  # js: if (recordAction) { await handleRecordAction(recordAction); return; }
+  make actionButton := event.target.closest('[data-action]')
+  # js: if (actionButton) await handleAction(actionButton.dataset.action, actionButton);
+# js: });
+
+# js: search.addEventListener('input', () => {
+  make query := search.value.trim().toLocaleLowerCase('uk-UA')
+  # js: $$('.nav-link', nav).forEach((button) => {
+    # js: button.hidden = !button.textContent.toLocaleLowerCase('uk-UA').includes(query);
+  # js: });
+# js: });
+
+# js: $('#backupExport').addEventListener('click', exportData);
+# js: $('#backupImport').addEventListener('click', () => $('#backupInput').click());
+# js: $('#backupInput').addEventListener('change', (event) => {
+  # js: importData(event.target.files?.[0]);
+  # js: event.target.value = '';
+# js: });
+# js: $('#resetWorkspace').addEventListener('click', () => handleAction('reset'));
+
+# js: $('#themeToggle').addEventListener('click', () => {
+  # js: document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  # js: localStorage.setItem('duck-everyday-theme', document.documentElement.dataset.theme);
+# js: });
+
+craft boot() {
+  # js: document.documentElement.dataset.theme = localStorage.getItem('duck-everyday-theme') || 'light';
+  make now := new Date()
+  # js: $('#todayLabel').textContent = now.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+  # js: await loadWorkspace();
+  # js: renderActiveView();
+  # js: if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./service-worker.js').catch((error) => console.warn('Offline cache unavailable:', error));
+}
+
+# js: boot().catch((error) => {
+  # js: root.innerHTML = `<section class="fatal-state"><h1>Не вдалося відкрити Duck Everyday</h1><p>${escapeHtml(error.message)}</p><p>Спробуйте перезавантажити сторінку. Ваші дані не видаляються.</p></section>`;
+# js: });
+}}}

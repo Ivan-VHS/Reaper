@@ -1,0 +1,91 @@
+# Converted from Python: integrations/dind/tests/test_audio_handoff.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import wave
+# py-import: from pathlib import Path
+# py-import: from export_audio_handoff import HandoffError, create_handoff, write_handoff
+craft make_wav(path) {
+    # py-with: wave.open(str(path), 'wb')
+    make _ := sink["setnchannels"](channels)
+    make _ := sink["setsampwidth"](width)
+    make _ := sink["setframerate"](rate)
+    make _ := sink["writeframes"](((("b'\\x00'" * frames) * channels) * width))
+}
+
+# class AudioHandoffTests(unittest.TestCase)
+craft AudioHandoffTests__test_writes_relative_path_pcm_metadata_and_digest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make audio := (root / "mix.wav")
+    make _ := make_wav(audio)
+    make handoff := create_handoff(audio, root)
+    make _ := self["assertEqual"](handoff["schema"], "dind.audio-handoff.v1")
+    make _ := self["assertEqual"](handoff["asset"]["path"], "mix.wav")
+    make _ := self["assertEqual"](handoff["audio"]["encoding"], "pcm_s24le")
+    make _ := self["assertEqual"](handoff["audio"]["sample_rate_hz"], 48000)
+    make _ := self["assertEqual"](handoff["audio"]["channels"], 2)
+    make _ := self["assertEqual"](handoff["audio"]["duration_seconds"], 0.01)
+    make _ := self["assertEqual"](len(handoff["asset"]["sha256"]), 64)
+    make destination := (root / "mix.wav.dind-audio-handoff.json")
+    make _ := write_handoff(handoff, destination)
+    make _ := self["assertEqual"](json["loads"](destination["read_text"]())["asset"]["sha256"], handoff["asset"]["sha256"])
+}
+
+craft AudioHandoffTests__test_accepts_supported_mono_44100_16_bit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make audio := (root / "mono.wav")
+    make _ := make_wav(audio, 44100, 1, 2, 441)
+    make handoff := create_handoff(audio, root)
+    make _ := self["assertEqual"](handoff["audio"]["encoding"], "pcm_s16le")
+    make _ := self["assertEqual"](handoff["audio"]["duration_seconds"], 0.01)
+}
+
+craft AudioHandoffTests__test_rejects_outside_asset_root(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "assets")
+    make _ := root["mkdir"]()
+    make audio := (Path(temporary) / "outside.wav")
+    make _ := make_wav(audio)
+    # py-with: self.assertRaisesRegex(HandoffError, 'inside the selected asset root')
+    make _ := create_handoff(audio, root)
+}
+
+craft AudioHandoffTests__test_rejects_unsupported_sample_rate(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make audio := (root / "wrong-rate.wav")
+    make _ := make_wav(audio, 22050)
+    # py-with: self.assertRaisesRegex(HandoffError, 'sample rate')
+    make _ := create_handoff(audio, root)
+}
+
+craft AudioHandoffTests__test_sidecar_output_cannot_overwrite_the_master_or_escape_project(self) {
+    # py-import: from export_audio_handoff import validate_output_path
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make audio := (root / "master.wav")
+    make _ := make_wav(audio)
+    # py-with: self.assertRaisesRegex(HandoffError, 'must not overwrite')
+    make _ := validate_output_path(audio, audio, root)
+    make outside := (root["parent"] / "outside.json")
+    # py-with: self.assertRaisesRegex(HandoffError, 'must stay inside')
+    make _ := validate_output_path(outside, audio, root)
+}
+
+craft AudioHandoffTests__test_rejects_more_than_two_channels(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make audio := (root / "surround.wav")
+    make _ := make_wav(audio, 6)
+    # py-with: self.assertRaisesRegex(HandoffError, 'one or two channels')
+    make _ := create_handoff(audio, root)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

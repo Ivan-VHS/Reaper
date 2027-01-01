@@ -1,0 +1,62 @@
+# Converted from Python: integrated/Reaper/reaper/mora_shell.py
+# Target language: Reaper (.rpr)
+
+# Validated panel metrics for the shared Mora native desktop shell.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make _LAYOUT_PATH := ((Path(__file__)["resolve"]()["parents"][1] / "mora") / "shell-layout.v1.json")
+craft load_shell_layout(path) {
+    # Load and validate the versioned shell contract before constructing widgets.
+    make source := pick((path != nothing), Path(path), _LAYOUT_PATH)
+    # py-try
+    make layout := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'Cannot read Mora shell layout at {source}: {error}') from error
+    if ((not isinstance(layout, dict)) or (layout["get"]("schema") != "mora.shell-layout.v1")) {
+        # py-stmt: raise ValueError('Unsupported Mora shell layout schema.')
+    }
+    if (layout["get"]("version") != 1) {
+        # py-stmt: raise ValueError('Unsupported Mora shell layout version.')
+    }
+    make window := layout["get"]("window")
+    make panels := layout["get"]("panels")
+    if ((not isinstance(window, dict)) or (not isinstance(panels, dict))) {
+        # py-stmt: raise ValueError('Mora shell layout must define window and panels.')
+    }
+    each name in ["minimum_width", "minimum_height"] {
+        make value := window["get"](name)
+        if ((not isinstance(value, int)) or isinstance(value, bool) or (value < 320)) {
+            # py-stmt: raise ValueError(f'Invalid shell window dimension: {name}.')
+        }
+    }
+    each name in ["navigation", "workspace", "inspector"] {
+        make panel := panels["get"](name)
+        if (not isinstance(panel, dict)) {
+            # py-stmt: raise ValueError(f'Missing shell panel: {name}.')
+        }
+        make minimum := panel["get"]("minimum_width")
+        if ((not isinstance(minimum, int)) or isinstance(minimum, bool) or (minimum < 1)) {
+            # py-stmt: raise ValueError(f'Invalid minimum width for {name}.')
+        }
+        if (name != "workspace") {
+            make preferred := panel["get"]("preferred_width")
+            make maximum := panel["get"]("maximum_width")
+            if ((not isinstance(preferred, int)) or isinstance(preferred, bool) or (not isinstance(maximum, int)) or isinstance(maximum, bool) or (not ((minimum <= preferred) and (preferred <= maximum)))) {
+                # py-stmt: raise ValueError(f'Invalid preferred/maximum width for {name}.')
+            }
+        }
+    }
+    make security := layout["get"]("security")
+    if ((not isinstance(security, dict)) or (security["get"]("local_only") != true)) {
+        # py-stmt: raise ValueError('Mora shell must preserve its local-only boundary.')
+    }
+    yield layout
+}
+
+craft initial_panel_widths(layout) {
+    # Return the initial navigation and inspector widths in logical pixels.
+    make panels := layout["panels"]
+    yield [panels["navigation"]["preferred_width"], panels["inspector"]["preferred_width"]]
+}

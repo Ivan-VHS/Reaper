@@ -1,0 +1,62 @@
+# DAKFS bounded metadata and journal admission policy.
+# Durable block writes, hashing and recovery remain native backend operations.
+# Content record: [id, digest_octets[32], first_lba, sectors, data_bytes, references].
+
+import "block.rpr" as block
+import "journal.rpr" as journal
+
+export craft dakfs_digest_valid(octets) {
+    when kind(octets) != "list" or size(octets) != 32 { yield false }
+    each octet in octets {
+        when kind(octet) != "number" or octet % 1 != 0 or octet < 0 or octet > 255 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft dakfs_inode_valid(inode) {
+    when kind(inode) != "list" or size(inode) != 7 { yield false }
+    each index in [0, 2, 3, 4, 5] {
+        when kind(inode[index]) != "number" or inode[index] % 1 != 0 { yield false }
+    }
+    when kind(inode[1]) != "text" or kind(inode[6]) != "text" { yield false }
+    when inode[0] <= 0 or inode[2] < 0 or inode[3] < 0 or inode[3] > 1048576 { yield false }
+    when inode[4] < 0 or inode[4] > 4095 or inode[5] <= 0 { yield false }
+    when inode[1] != "file" and inode[1] != "directory" and inode[1] != "symlink" { yield false }
+    when inode[1] == "file" and inode[2] > 0 and (inode[3] == 0 or inode[6] == "") { yield false }
+    when inode[1] != "file" and inode[3] != 0 { yield false }
+    yield true
+}
+
+export craft dakfs_content_record_valid(record) {
+    when kind(record) != "list" or size(record) != 6 { yield false }
+    when kind(record[0]) != "text" or record[0] == "" { yield false }
+    when not dakfs_digest_valid(record[1]) { yield false }
+    each index in [2, 3, 4, 5] {
+        when kind(record[index]) != "number" or record[index] % 1 != 0 { yield false }
+    }
+    when record[2] < 0 or record[3] <= 0 or record[3] > 2251799813685247 { yield false }
+    when record[4] <= 0 or record[4] > record[3] * 4096 or record[5] <= 0 { yield false }
+    yield true
+}
+
+export craft dakfs_write_admission(request, record, journal_entries) {
+    when not block["request_valid"](request) { yield ["deny", "invalid-block-request"] }
+    when request[1] != "write" or request[6] != "queued" { yield ["deny", "write-request-not-queued"] }
+    when request[4] != 4096 { yield ["deny", "DAKFS-v1-requires-4K-blocks"] }
+    when not dakfs_content_record_valid(record) { yield ["deny", "invalid-content-record"] }
+    when request[2] != record[2] or request[3] != record[3] { yield ["deny", "block-range-mismatch"] }
+    when request[3] * request[4] < record[4] { yield ["deny", "content-exceeds-block-range"] }
+    make journal_decision := journal["append_decision"](journal_entries, "dakfs.write", record[0])
+    when journal_decision[0] != "write-payload-then-prepare-record" {
+        yield ["deny", "journal-admission-failed"]
+    }
+    yield ["admit-policy-only", record[0], journal_decision[1], record[5]]
+}
+
+export craft dakfs_recovery_admission(entries) {
+    make latest_committed := journal["recovery_index"](entries)
+    when latest_committed < 0 { yield ["deny", "invalid-journal-sequence"] }
+    yield ["admit-policy-only", latest_committed]
+}

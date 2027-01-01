@@ -1,0 +1,129 @@
+# Pure Reaper reference functions for exact minor-unit money values.
+# Values are [minor_units, scale, currency]. No float/double inputs are accepted.
+
+export craft integer(value) {
+    when kind(value) != "number" { yield false }
+    make rendered := lower(text(value))
+    yield not contains(rendered, ".") and not contains(rendered, "e") and
+          not contains(rendered, "nan") and not contains(rendered, "inf")
+}
+
+export craft valid_i64(value) {
+    yield integer(value) and value >= -9223372036854775808 and value <= 9223372036854775807
+}
+
+export craft valid_scale(scale) {
+    yield integer(scale) and scale >= 0 and scale <= 12
+}
+
+export craft valid_currency(currency) {
+    yield kind(currency) == "text" and size(currency) == 3 and upper(currency) == currency
+}
+
+export craft valid_money(value) {
+    when kind(value) != "list" or size(value) != 3 { yield false }
+    yield valid_i64(value[0]) and valid_scale(value[1]) and valid_currency(value[2])
+}
+
+export craft power10(scale) {
+    when not valid_scale(scale) { yield ["ERR", "invalid-scale"] }
+    vary factor := 1
+    vary index := 0
+    loop while index < scale {
+        change factor := factor * 10
+        change index := index + 1
+    }
+    yield ["OK", factor]
+}
+
+export craft rescale_minor(amount_minor, from_scale, to_scale) {
+    when not valid_i64(amount_minor) { yield ["ERR", "amount-outside-int64"] }
+    when not valid_scale(from_scale) or not valid_scale(to_scale) { yield ["ERR", "invalid-scale"] }
+    when from_scale == to_scale { yield ["OK", amount_minor] }
+
+    make difference := to_scale - from_scale
+    when difference > 0 {
+        make factor := power10(difference)
+        when factor[0] != "OK" { yield factor }
+        make result := amount_minor * factor[1]
+        when result < -9223372036854775808 or result > 9223372036854775807 {
+            yield ["ERR", "overflow"]
+        }
+        yield ["OK", result]
+    }
+
+    make divisor_result := power10(0 - difference)
+    when divisor_result[0] != "OK" { yield divisor_result }
+    make divisor := divisor_result[1]
+    make magnitude := amount_minor
+    when amount_minor < 0 { change magnitude := 0 - amount_minor }
+    make quotient := magnitude // divisor
+    make remainder := magnitude % divisor
+    when remainder * 2 > divisor or
+         (remainder * 2 == divisor and quotient % 2 == 1) {
+        change quotient := quotient + 1
+    }
+    when amount_minor < 0 { change quotient := 0 - quotient }
+    when quotient < -9223372036854775808 or quotient > 9223372036854775807 {
+        yield ["ERR", "overflow"]
+    }
+    yield ["OK", quotient]
+}
+
+export craft rescale(value, target_scale) {
+    when not valid_money(value) { yield ["ERR", "invalid-money"] }
+    make converted := rescale_minor(value[0], value[1], target_scale)
+    when converted[0] != "OK" { yield converted }
+    yield ["OK", [converted[1], target_scale, value[2]]]
+}
+
+export craft compare(left, right) {
+    when not valid_money(left) or not valid_money(right) { yield ["ERR", "invalid-money"] }
+    when left[2] != right[2] { yield ["ERR", "currency-mismatch"] }
+    make common_scale := left[1]
+    when right[1] > common_scale { change common_scale := right[1] }
+    make a := rescale_minor(left[0], left[1], common_scale)
+    make b := rescale_minor(right[0], right[1], common_scale)
+    when a[0] != "OK" { yield a }
+    when b[0] != "OK" { yield b }
+    when a[1] < b[1] { yield ["OK", -1] }
+    when a[1] > b[1] { yield ["OK", 1] }
+    yield ["OK", 0]
+}
+
+export craft add(left, right) {
+    when not valid_money(left) or not valid_money(right) { yield ["ERR", "invalid-money"] }
+    when left[2] != right[2] { yield ["ERR", "currency-mismatch"] }
+    make common_scale := left[1]
+    when right[1] > common_scale { change common_scale := right[1] }
+    make a := rescale_minor(left[0], left[1], common_scale)
+    make b := rescale_minor(right[0], right[1], common_scale)
+    when a[0] != "OK" { yield a }
+    when b[0] != "OK" { yield b }
+    make result := a[1] + b[1]
+    when result < -9223372036854775808 or result > 9223372036854775807 {
+        yield ["ERR", "overflow"]
+    }
+    yield ["OK", [result, common_scale, left[2]]]
+}
+
+export craft apply_ratio(amount_minor, numerator, denominator) {
+    when not valid_i64(amount_minor) or not valid_i64(numerator) or not valid_i64(denominator) {
+        yield ["ERR", "ratio-values-outside-int64"]
+    }
+    when numerator < 0 or denominator <= 0 { yield ["ERR", "invalid-ratio"] }
+    make magnitude := amount_minor
+    when amount_minor < 0 { change magnitude := 0 - amount_minor }
+    make product := magnitude * numerator
+    make quotient := product // denominator
+    make remainder := product % denominator
+    when remainder * 2 > denominator or
+         (remainder * 2 == denominator and quotient % 2 == 1) {
+        change quotient := quotient + 1
+    }
+    when amount_minor < 0 { change quotient := 0 - quotient }
+    when quotient < -9223372036854775808 or quotient > 9223372036854775807 {
+        yield ["ERR", "overflow"]
+    }
+    yield ["OK", quotient]
+}

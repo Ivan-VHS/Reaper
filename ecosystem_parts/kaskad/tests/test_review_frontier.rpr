@@ -1,0 +1,77 @@
+# Converted from Python: tests/test_review_frontier.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from kaskad_k3 import build_proof_frontier, build_review_frontier
+# py-import: from kaskad_k3.proof_frontier import build_proof_frontier as legacy_module_entry
+make CLAIM_STATUSES := ["definition", "proof_written_pending_independent_review", "open_hypothesis", "catalogue_integrity_verified_by_ci"]
+craft claim_registry() {
+    yield {"status_vocabulary": list(CLAIM_STATUSES), "claims": [{"id": "A", "kind": "definition", "evidence_status": "definition", "dependencies": []}, {"id": "B", "kind": "theorem", "evidence_status": "proof_written_pending_independent_review", "dependencies": ["A"]}, {"id": "C", "kind": "theorem", "evidence_status": "open_hypothesis", "dependencies": ["B"]}, {"id": "D", "kind": "hypothesis", "evidence_status": "open_hypothesis", "dependencies": ["A"]}]}
+}
+
+# class ReviewFrontierTests(unittest.TestCase)
+craft ReviewFrontierTests__test_legacy_names_remain_compatible(self) {
+    make _ := self["assertIs"](build_proof_frontier, build_review_frontier)
+    make _ := self["assertIs"](legacy_module_entry, build_review_frontier)
+}
+
+craft ReviewFrontierTests__test_claims_with_closed_dependencies_enter_review_frontier(self) {
+    make report := build_review_frontier(claim_registry())
+    make _ := self["assertEqual"](report["schema"], "kaskad.proof-frontier.v1")
+    make _ := self["assertEqual"]("[item['id'] for item in report['frontier']]", ["B", "D"])
+    make _ := self["assertEqual"](report["frontier"][0]["next_action"], "request_independent_review")
+    make _ := self["assertEqual"](report["frontier"][1]["next_action"], "specify_discriminating_obligations")
+}
+
+craft ReviewFrontierTests__test_unresolved_dependencies_remain_blocked(self) {
+    make report := build_review_frontier(claim_registry())
+    make _ := self["assertEqual"]("[item['id'] for item in report['blocked']]", ["C"])
+    make _ := self["assertEqual"](report["blocked"][0]["unresolved_dependencies"], ["B"])
+}
+
+craft ReviewFrontierTests__test_statuses_are_preserved_and_input_is_not_mutated(self) {
+    make source := claim_registry()
+    make before := repr(source)
+    make report := build_review_frontier(source)
+    make _ := self["assertEqual"](repr(source), before)
+    make _ := self["assertEqual"](report["frontier"][0]["evidence_status"], "proof_written_pending_independent_review")
+    make _ := self["assertEqual"](report["frontier"][0]["status_preserved"], "proof_written_pending_independent_review")
+    make _ := self["assertIn"]("does not prove claims", report["semantics"])
+}
+
+craft ReviewFrontierTests__test_unknown_dependency_duplicate_id_and_cycle_are_rejected(self) {
+    vary value := claim_registry()
+    # py-assign: value['claims'][1]['dependencies'] = ['MISSING']
+    vary _tmp_assign := ["MISSING"]
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown claim')
+    make _ := build_review_frontier(value)
+    change value := claim_registry()
+    make _ := value["claims"]["append"](dict(value["claims"][0]))
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate claim id')
+    make _ := build_review_frontier(value)
+    change value := claim_registry()
+    # py-assign: value['claims'][1]['dependencies'] = ['C']
+    change _tmp_assign := ["C"]
+    # py-assign: value['claims'][2]['dependencies'] = ['B']
+    change _tmp_assign := ["B"]
+    # py-with: self.assertRaisesRegex(ValueError, 'cycle')
+    make _ := build_review_frontier(value)
+}
+
+craft ReviewFrontierTests__test_unknown_status_and_repeated_dependency_are_rejected(self) {
+    vary value := claim_registry()
+    # py-assign: value['claims'][1]['evidence_status'] = 'proved_by_magic'
+    vary _tmp_assign := "proved_by_magic"
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown evidence status')
+    make _ := build_review_frontier(value)
+    change value := claim_registry()
+    # py-assign: value['claims'][1]['dependencies'] = ['A', 'A']
+    change _tmp_assign := ["A", "A"]
+    # py-with: self.assertRaisesRegex(ValueError, 'repeats')
+    make _ := build_review_frontier(value)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

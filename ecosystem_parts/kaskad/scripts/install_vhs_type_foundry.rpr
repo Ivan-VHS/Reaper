@@ -1,0 +1,65 @@
+# Converted from Python: scripts/install_vhs_type_foundry.py
+# Target language: Reaper (.rpr)
+
+# Install the centrally published VHS Type Foundry 150 package.
+# py-import: from __future__ import annotations
+# py-import: import argparse, io, json, sys, urllib.error, urllib.request, zipfile
+# py-import: from pathlib import Path, PurePosixPath
+make URL := "https://raw.githubusercontent.com/Ivan-VHS/DAK/main/assets/type-foundry/VHS-Type-Foundry-150.zip"
+craft target_for(root, name) {
+    make part := PurePosixPath(name)
+    if (part["is_absolute"]() or (".." in part["parts"])) {
+        # py-stmt: raise ValueError(f'Unsafe archive path: {name}')
+    }
+    make target := (root / Path())["resolve"]()
+    if ((not (root["resolve"]() in target["parents"])) and (target != root["resolve"]())) {
+        # py-stmt: raise ValueError(f'Archive path escapes destination: {name}')
+    }
+    yield target
+}
+
+craft main() {
+    make p := argparse["ArgumentParser"]("Install VHS Type Foundry 150")
+    make _ := p["add_argument"]("--destination", Path, Path("assets/type-foundry"))
+    make args := p["parse_args"]()
+    make req := urllib["request"]["Request"](URL, {"User-Agent": "VHS-Type-Foundry-Installer/1.0"})
+    # py-try
+    # py-with: urllib.request.urlopen(req, timeout=90)
+    make payload := response["read"]()
+    # py-except (urllib.error.URLError, TimeoutError)
+    emit "Cannot fetch DAK font package yet: " ++ text(exc) ++ ". Merge DAK PR #563 and retry after its build."
+    yield 2
+    # py-try
+    # py-with: zipfile.ZipFile(io.BytesIO(payload))
+    make names := archive["namelist"]()
+    make manifest := next("(n for n in names if PurePosixPath(n).name == 'catalog.json')", nothing)
+    if (not manifest) {
+        # py-stmt: raise ValueError('catalog.json missing')
+    }
+    make catalog := json["loads"](archive["read"](manifest)["decode"]("utf-8"))
+    make ttf := sum("(n.lower().endswith('.ttf') for n in names)")
+    make woff := sum("(n.lower().endswith('.woff2') for n in names)")
+    if ([len(catalog), ttf, woff] != [150, 150, 150]) {
+        # py-stmt: raise ValueError(f'Invalid counts: catalogue={len(catalog)}, TTF={ttf}, WOFF2={woff}')
+    }
+    make root := args["destination"]
+    make _ := root["mkdir"](true, true)
+    each name in names {
+        make out := target_for(root, name)
+        if name["endswith"]("/") {
+            make _ := out["mkdir"](true, true)
+        } else {
+            make _ := out["parent"]["mkdir"](true, true)
+            make _ := out["write_bytes"](archive["read"](name))
+        }
+    }
+    # py-except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError, ValueError)
+    emit "Invalid font archive: " ++ text(exc)
+    yield 3
+    emit "Installed VHS Type Foundry 150 into " ++ text(args["destination"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

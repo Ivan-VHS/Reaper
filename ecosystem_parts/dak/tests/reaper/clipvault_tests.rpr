@@ -1,0 +1,240 @@
+# Reaper-native ClipVault conformance and deterministic load tests.
+# Synthetic adapter receipts validate contracts only; they are not disk or IPC evidence.
+
+import "kernel/reaper-heritage/clipvault_kernel.rpr" as kernel
+import "kernel/reaper-heritage/clipvault_storage.rpr" as storage
+import "kernel/reaper-heritage/clipvault_ipc.rpr" as ipc
+import "desktop-native/reaper/clipvault_desktop.rpr" as desktop
+
+make limits := kernel["clipvault_limits"]()
+assert(limits == [512, 16384, 8388608, 4096, 128, 1048576], "kernel limits must be stable and bounded")
+
+make clip := ["clip-a", "profile-a", 1, "Reference text", "vault/profile-a/clip-a", 32,
+    "sha256:clip-a-v1", false, 1, 1, "active"]
+make empty_entries := []
+assert(kernel["clipvault_entry_valid"](clip), "valid entry must be accepted")
+assert(kernel["clipvault_entries_valid"](empty_entries), "empty store must be valid")
+assert(kernel["clipvault_entries_bytes"](empty_entries) == 0, "empty store must use zero payload bytes")
+
+make add_context := [17, 3, "profile-a", ["clipvault.write", "clipvault.read", "clipvault.pin", "clipvault.delete"], 0]
+make plan := kernel["clipvault_add_decision"](empty_entries, clip, add_context)
+assert(plan[0] == "ADMIT_AFTER_DURABLE_COMMIT", "authorized add must be planned")
+assert(plan[1] == [], "empty store must not evict")
+
+# The storage contract requires payload, prepare record and commit marker flushes in order.
+make volume := ["reaper.clipvault.volume.v1", 4, true, true, 10485760, 8388608, "healthy"]
+assert(storage["clipvault_volume_valid"](volume), "healthy writable volume descriptor rejected")
+assert(storage["clipvault_volume_write_admission"](volume, 32)[0] == "ADMIT_POLICY_ONLY", "healthy volume should admit bounded write")
+assert(storage["clipvault_volume_write_admission"](volume, 9000000)[0] == "DENY", "oversized write must fail")
+make no_media := ["reaper.clipvault.volume.v1", 4, false, true, 10485760, 8388608, "healthy"]
+assert(storage["clipvault_volume_write_admission"](no_media, 32)[0] == "READ_ONLY", "read-only volume must not admit writes")
+
+make tx_result := storage["clipvault_transaction_make"](
+    "tx-a", 1, "clip-a", 1, "add", "vault/profile-a/clip-a", 32,
+    "sha256:clip-a-v1", 4
+)
+assert(tx_result[0] == "OK", "valid transaction must be created")
+make tx0 := tx_result[1]
+make tx1_result := storage["clipvault_transaction_advance"](
+    tx0, "payload-written", ["payload-written", "tx-a", 4, "sha256:clip-a-v1", true]
+)
+assert(tx1_result[0] == "OK", "payload write stage rejected")
+make tx2_result := storage["clipvault_transaction_advance"](
+    tx1_result[1], "payload-flushed", ["payload-flushed", "tx-a", 4, "sha256:clip-a-v1", true]
+)
+assert(tx2_result[0] == "OK", "payload flush stage rejected")
+make tx3_result := storage["clipvault_transaction_advance"](
+    tx2_result[1], "prepare-flushed", ["prepare-flushed", "tx-a", 4, "sha256:clip-a-v1", true]
+)
+assert(tx3_result[0] == "OK", "prepare flush stage rejected")
+make early_commit := storage["clipvault_transaction_advance"](
+    tx2_result[1], "commit-flushed", ["commit-flushed", "tx-a", 4, "sha256:clip-a-v1", true]
+)
+assert(early_commit[0] == "DENY", "commit before prepare flush must be rejected")
+make tx4_result := storage["clipvault_transaction_advance"](
+    tx3_result[1], "commit-flushed", ["commit-flushed", "tx-a", 4, "sha256:clip-a-v1", true]
+)
+assert(tx4_result[0] == "OK", "durable commit stage rejected")
+make receipt_result := storage["clipvault_commit_receipt"](tx4_result[1])
+assert(receipt_result[0] == "OK", "committed transaction must yield a receipt")
+make receipt := receipt_result[1]
+make applied := kernel["clipvault_apply_add"](empty_entries, clip, plan, receipt)
+assert(applied[0] == "COMMITTED", "entry must apply only after durable receipt")
+assert(size(applied[1]) == 1, "committed entry not added")
+assert(kernel["clipvault_entries_valid"](applied[1]), "committed store invariant failed")
+assert(kernel["clipvault_recovery_visibility"](clip, receipt) == "VISIBLE_AFTER_RECOVERY",
+    "only the durable committed record should appear after recovery")
+
+# Read/update/delete rights, profile isolation and optimistic concurrency.
+assert(kernel["clipvault_read_decision"](applied[1], "clip-a", add_context)[0] == "ADMIT_POLICY_ONLY",
+    "owner with read grant must see saved text")
+make wrong_profile := [18, 1, "profile-b", ["clipvault.read"], 0]
+assert(kernel["clipvault_read_decision"](applied[1], "clip-a", wrong_profile)[0] == "DENY",
+    "another profile must not read this clip")
+make no_rights := [18, 1, "profile-a", [], 0]
+assert(kernel["clipvault_read_decision"](applied[1], "clip-a", no_rights)[0] == "DENY",
+    "missing capability must fail closed")
+make conflict := kernel["clipvault_update_decision"](applied[1], "clip-a", 9, clip, add_context)
+assert(conflict[0] == "CONFLICT", "stale revision must return conflict")
+make wrong_owner_entry := ["clip-b", "profile-b", 1, "other", "vault/profile-b/clip-b", 8,
+    "sha256:clip-b", false, 2, 2, "active"]
+assert(kernel["clipvault_add_decision"](applied[1], wrong_owner_entry, add_context)[0] == "DENY",
+    "client may not create data in another profile")
+
+make pin_context := [17, 3, "profile-a", ["clipvault.pin"], 1]
+make pin_plan := kernel["clipvault_pin_decision"](applied[1], "clip-a", 1, true, pin_context)
+assert(pin_plan[0] == "ADMIT_AFTER_DURABLE_COMMIT", "pin requires only the explicit pin capability")
+assert(pin_plan[1][7], "pin transition must set pinned state")
+make pin_receipt := [2, "tx-pin", "clip-a", 2, "pin", "sha256:clip-a-v1", "commit-flushed", true, 4]
+make pin_apply := kernel["clipvault_apply_mutation"](applied[1], "clip-a", pin_plan[1], "pin", pin_receipt)
+assert(pin_apply[0] == "COMMITTED" and pin_apply[1][0][7], "pin state must apply only with durable receipt")
+make delete_context := [17, 3, "profile-a", ["clipvault.delete"], 2]
+make delete_plan := kernel["clipvault_delete_decision"](pin_apply[1], "clip-a", 2, delete_context)
+assert(delete_plan[0] == "ADMIT_AFTER_DURABLE_COMMIT", "delete must be represented as a durable tombstone")
+assert(delete_plan[1][10] == "tombstone", "delete must not erase before journal commit")
+make delete_receipt := [3, "tx-delete", "clip-a", 3, "delete", "sha256:clip-a-v1", "commit-flushed", true, 4]
+make delete_apply := kernel["clipvault_apply_mutation"](pin_apply[1], "clip-a", delete_plan[1], "delete", delete_receipt)
+assert(delete_apply[0] == "COMMITTED", "tombstone must apply only after durable delete receipt")
+assert(kernel["clipvault_recovery_visibility"](delete_plan[1], delete_receipt) == "HIDE_DURABLE_TOMBSTONE",
+    "durable tombstone must remain hidden from the desktop")
+assert(kernel["clipvault_gc_decision"](delete_apply[1], 3, 10, false)[0] == "DEFER",
+    "garbage collection must wait for committed compaction")
+make gc_plan := kernel["clipvault_gc_decision"](delete_apply[1], 3, 10, true)
+assert(gc_plan[1] == ["clip-a"], "eligible tombstone may be reclaimed only after checkpoint commit")
+make gc_result := kernel["clipvault_apply_gc"](delete_apply[1], gc_plan[1], true, 3, 10)
+assert(gc_result[0] == "RECLAIMED_AFTER_CHECKPOINT" and size(gc_result[1]) == 0,
+    "tombstone slot may be freed only after durable checkpoint and reader grace period")
+
+# Bounded capacity: 512 items; pinned items are never selected for eviction.
+vary full_store := []
+vary index := 0
+loop while index < 512 {
+    make stress_id := "stress-" ++ text(index)
+    make stress_entry := [
+        stress_id, "profile-a", 1, "load-" ++ text(index),
+        "vault/profile-a/" ++ stress_id, 64, "sha256:load-" ++ text(index),
+        true, index + 1, index + 1, "active"
+    ]
+    change full_store := push(full_store, stress_entry)
+    change index := index + 1
+}
+assert(size(full_store) == 512, "load fixture must fill the bounded store")
+assert(kernel["clipvault_entries_valid"](full_store), "full store must validate")
+make extra := ["stress-new", "profile-a", 1, "new", "vault/profile-a/stress-new", 64,
+    "sha256:stress-new", false, 600, 600, "active"]
+assert(kernel["clipvault_eviction_plan"](full_store, extra)[0] == "BACKPRESSURE",
+    "fully pinned store must backpressure instead of dropping user data")
+
+vary mixed_store := []
+vary scan := 0
+loop while scan < size(full_store) {
+    make current := full_store[scan]
+    when scan == 0 {
+        change current := [
+            current[0], current[1], current[2], current[3], current[4],
+            current[5], current[6], false, current[8], current[9], current[10]
+        ]
+    }
+    change mixed_store := push(mixed_store, current)
+    change scan := scan + 1
+}
+make eviction := kernel["clipvault_eviction_plan"](mixed_store, extra)
+assert(eviction[0] == "ADMIT_AFTER_DURABLE_COMMIT", "store must admit by evicting an unpinned entry")
+assert(eviction[1] == ["stress-0"], "oldest unpinned entry must be selected deterministically")
+assert(size(eviction[2]) == 511, "eviction plan must preserve the other 511 entries")
+assert(kernel["clipvault_load_shed_action"](120, 128, 950000, 1048576, true) == "SHED_NONCRITICAL_SEARCH_AND_PREVIEW",
+    "high pressure should shed noncritical work")
+assert(kernel["clipvault_load_shed_action"](128, 128, 1048576, 1048576, true) == "BACKPRESSURE_REJECT_NEW_WRITES",
+    "full resource budget must reject new writes")
+assert(kernel["clipvault_load_shed_action"](0, 128, 0, 1048576, false) == "READ_ONLY_DEGRADED",
+    "unhealthy storage must switch to read-only mode")
+
+# Crash recovery replays only a transaction with durable payload, prepare and commit markers.
+make journal := [
+    [1, "tx-a", "payload-written", "sha256:clip-a-v1", 4, false],
+    [2, "tx-a", "payload-flushed", "sha256:clip-a-v1", 4, true],
+    [3, "tx-a", "prepare-flushed", "sha256:clip-a-v1", 4, true],
+    [4, "tx-a", "commit-flushed", "sha256:clip-a-v1", 4, true],
+    [5, "tx-b", "payload-written", "sha256:clip-b-v1", 4, false]
+]
+assert(storage["clipvault_journal_valid"](journal), "valid journal must be accepted")
+assert(storage["clipvault_transaction_replayable"](journal, "tx-a", "sha256:clip-a-v1", 4),
+    "fully flushed transaction must replay")
+assert(not storage["clipvault_transaction_replayable"](journal, "tx-b", "sha256:clip-b-v1", 4),
+    "payload without commit must never become visible")
+make aborted_journal := [
+    [1, "tx-c", "payload-written", "sha256:clip-c-v1", 4, false],
+    [2, "tx-c", "payload-flushed", "sha256:clip-c-v1", 4, true],
+    [3, "tx-c", "prepare-flushed", "sha256:clip-c-v1", 4, true],
+    [4, "tx-c", "aborted", "sha256:clip-c-v1", 4, false]
+]
+assert(not storage["clipvault_transaction_replayable"](aborted_journal, "tx-c", "sha256:clip-c-v1", 4),
+    "aborted transaction must not replay")
+make recovery := storage["clipvault_recovery_plan"](
+    journal, ["tx-a", "tx-b"], ["sha256:clip-a-v1", "sha256:clip-b-v1"],
+    4, true, 4
+)
+assert(recovery[0] == "RESTORE_CHECKPOINT_AND_REPLAY_COMMITTED", "recovery must use verified checkpoint")
+assert(recovery[1] == ["tx-a"] and recovery[2] == ["tx-b"], "uncommitted data must be ignored")
+assert(not storage["clipvault_journal_valid"]([
+    [1, "tx-a", "payload-written", "sha256:a", 4, false],
+    [3, "tx-a", "payload-flushed", "sha256:a", 4, true]
+]), "journal sequence gap must be rejected")
+assert(storage["clipvault_recovery_plan"](journal, ["tx-a"], ["sha256:clip-a-v1"], 4, true, 99)[0] == "QUARANTINE",
+    "checkpoint beyond journal tail must be quarantined")
+make checkpoint := ["checkpoint-a", 4, 4, "vault/checkpoint-a", "sha256:snapshot", "flushed", 0]
+assert(storage["clipvault_checkpoint_valid"](checkpoint), "valid checkpoint descriptor rejected")
+assert(storage["clipvault_compaction_decision"](checkpoint, [], 0, 0, true, true) == "ATOMIC_SWITCH_AFTER_DURABLE_CHECKPOINT",
+    "compaction requires quiescence and retained rollback")
+assert(storage["clipvault_compaction_decision"](checkpoint, ["tx-pending"], 0, 0, true, true) == "DEFER_UNTIL_QUIESCENT",
+    "active transaction must block compaction")
+
+# DABI64 / IPC: bounded payload, trusted identity, per-profile capabilities and idempotent replay.
+make frame := [40, 1, 6201, 0, 256, 9001, 0, 1]
+make ipc_context := [17, 3, "profile-a", ["clipvault.write"], 0, 0, 0, 7]
+assert(ipc["clipvault_request_valid"](frame), "valid ClipVault DABI64 request rejected")
+assert(ipc["clipvault_request_authorize"](frame, ipc_context)[0] == "ADMIT_POLICY_ONLY",
+    "kernel-derived profile with write grant must pass")
+assert(ipc["clipvault_request_authorize"](frame, [17, 3, "profile-a", [], 0, 0, 0, 7])[0] == "DENY",
+    "missing write grant must fail closed")
+assert(not ipc["clipvault_request_valid"]([40, 1, 6201, 1, 256, 9001, 0, 1]),
+    "reserved frame flags must be zero")
+assert(not ipc["clipvault_request_valid"]([40, 1, 6201, 0, 16385, 9001, 0, 1]),
+    "oversized request payload must be rejected")
+assert(not ipc["clipvault_context_valid"]([0, 3, "profile-a", ["clipvault.write"], 0, 0, 0, 7]),
+    "zero caller process id must fail")
+make replay := ipc["clipvault_request_replay_decision"](9001, 6201, "sha256:req-a", [[9001, 6201, "sha256:req-a", "response-a"]])
+assert(replay == ["REPLAY_CACHED_RESPONSE", "response-a"], "identical retry must return cached response")
+assert(ipc["clipvault_request_replay_decision"](9001, 6201, "sha256:changed", [[9001, 6201, "sha256:req-a", "response-a"]])[0] == "DENY",
+    "request id reuse with different contents must be rejected")
+assert(ipc["clipvault_sequence_decision"](0, 1, ["NEW_REQUEST"]) == "ADMIT_NEXT_SEQUENCE",
+    "next client sequence must be admitted")
+assert(ipc["clipvault_sequence_decision"](3, 5, ["NEW_REQUEST"]) == "DENY_SEQUENCE_GAP",
+    "sequence gaps must be rejected")
+assert(ipc["clipvault_rate_admission"](64, 0, 1) == "BACKPRESSURE_REQUEST_RATE",
+    "client request rate must be bounded")
+assert(ipc["clipvault_rate_admission"](1, 1048570, 16) == "BACKPRESSURE_BYTE_RATE",
+    "client byte rate must be bounded")
+assert(ipc["clipvault_mailbox_admission"](128, 128, 100, 1048576, 64, 0, 16) == "BACKPRESSURE_FULL_MAILBOX",
+    "full IPC queue must return backpressure")
+assert(ipc["clipvault_mailbox_admission"](2, 128, 1048500, 1048576, 128, 0, 16) == "BACKPRESSURE_FULL_MAILBOX",
+    "aggregate IPC byte ceiling must return backpressure")
+assert(ipc["clipvault_disconnect_action"](4, 2, 1) == "ABORT_UNCOMMITTED_AND_RETAIN_COMMITTED",
+    "disconnect must abort pending work without losing durable commits")
+
+# MORA desktop: explicitly import; never monitor or retain all clipboard changes.
+assert(desktop["clipvault_shortcut_action"]("V", true, true) == "OPEN_CLIPVAULT",
+    "desktop shortcut must open ClipVault")
+assert(desktop["clipvault_explicit_import_decision"]("chosen passage", true, true)[0] == "REQUEST_SAVE",
+    "selected text may be imported after explicit confirmation")
+assert(desktop["clipvault_explicit_import_decision"]("chosen passage", false, true)[0] == "IGNORE",
+    "without confirmation text must not be saved")
+assert(desktop["clipvault_clipboard_change_action"](false) == "IGNORE_CLIPBOARD_CHANGE",
+    "clipboard change monitoring must remain disabled")
+assert(desktop["clipvault_unsaved_draft_action"](true, true) == "KEEP_DRAFT_LOCALLY_AND_SHOW_NOT_SAVED",
+    "lost connection must preserve draft and show unsaved state")
+assert(desktop["clipvault_desktop_operation"]("save") == 6201, "desktop save action mapping mismatch")
+assert(desktop["clipvault_view_entry"](clip, "profile-a", "Reference"), "matching active item should appear in MORA list")
+assert(not desktop["clipvault_view_entry"](clip, "profile-b", ""), "MORA must not show another profile's entry")
+
+emit "DAK_REAPER_CLIPVAULT_V1:PASS"

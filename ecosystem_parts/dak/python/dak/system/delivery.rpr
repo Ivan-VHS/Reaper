@@ -1,0 +1,59 @@
+# DAK Delivery v1 — cross-device download and install-surface policy.
+# This Reaper module is policy-only. It never writes disks or flashes firmware.
+
+export craft delivery_decision(product, device_class, architecture, firmware, api_level, secure_context, service_worker, qualified_codename) {
+    when kind(product) != "text" or kind(device_class) != "text" or kind(architecture) != "text" {
+        yield "deny-invalid-profile"
+    }
+
+    when product == "dak-desktop" {
+        when device_class != "pc" or architecture != "x86_64" {
+            yield "deny-unsupported-desktop-target"
+        }
+        when firmware != "uefi" and firmware != "bios" {
+            yield "deny-unknown-firmware"
+        }
+        yield "allow-preview-boot-only"
+    }
+
+    when product == "dak-anthem-pwa" {
+        when not secure_context or not service_worker {
+            yield "deny-pwa-context"
+        }
+        yield "allow-browser-shell-only"
+    }
+
+    when product == "dak-anthem-android" {
+        when device_class != "android" {
+            yield "deny-not-android"
+        }
+        when api_level < 26 {
+            yield "deny-android-api-too-old"
+        }
+        when architecture != "arm64" and architecture != "x86_64" {
+            yield "deny-unsupported-android-abi"
+        }
+        yield "allow-android-app-only"
+    }
+
+    when product == "dak-anthem-rom" {
+        when kind(qualified_codename) != "text" or qualified_codename == "" {
+            yield "deny-no-qualified-device-profile"
+        }
+        # A non-empty codename is necessary but not sufficient. The native
+        # registry must attest the exact model, SoC, firmware and recovery path.
+        yield "require-native-qualified-profile"
+    }
+
+    yield "deny-unknown-product"
+}
+
+export craft may_replace_os(product, decision) {
+    when product == "dak-anthem-pwa" or product == "dak-anthem-android" or product == "dak-desktop" {
+        yield false
+    }
+    when product == "dak-anthem-rom" {
+        yield decision == "allow-native-device-release-and-explicit-consent"
+    }
+    yield false
+}

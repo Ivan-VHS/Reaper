@@ -1,0 +1,14 @@
+import "../research/experience_interaction_v1.rpr" as ux
+assert(size(ux["command_catalog"]()) == 8, "research palette")
+assert(ux["command_decision"]("claim.trace", "kaskad.research.read", "research_workspace", false) == "dispatch-research-workbench", "claim trace")
+assert(ux["command_decision"]("report.preview", "kaskad.report.preview", "research_workspace", false) == "deny-confirmation", "report preview confirmation")
+assert(ux["evidence_status"]("finite-exhaustive-check") == "finite-verification", "finite check remains distinct")
+assert(ux["evidence_status"]("computational-observation") == "computational-observation", "computation is not proof")
+assert(ux["claim_presentation_decision"]("computational-observation", false, false) == "show-computation-not-proof", "UI does not promote computation")
+assert(ux["claim_presentation_decision"]("formal-proof", true, true) == "show-under-review", "counterexample takes precedence")
+assert(ux["reading_profile_valid"]([120, true, false, 90]), "reader profile")
+assert(not ux["reading_profile_valid"]([200, true, false, 90]), "font scale bounded")
+assert(ux["citation_export_decision"](true, true, false, true) == "allow-local-citation-copy", "local citation copy")
+assert(ux["citation_export_decision"](false, true, false, true) == "deny-missing-provenance", "citation provenance")
+assert(ux["agent_capability_decision"]("alter-proof", "proof.write", "research_workspace", true) == "deny-owner-only", "no direct proof changes")
+emit "KASKAD_EXPERIENCE_INTERACTION_V1:PASS"

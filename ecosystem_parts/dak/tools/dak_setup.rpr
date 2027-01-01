@@ -1,0 +1,353 @@
+# Converted from Python: tools/dak_setup.py
+# Target language: Reaper (.rpr)
+
+# Download-only DAK / DAK ANTHEM setup helper.
+#
+# Discovers public GitHub Releases assets, requires a published SHA-256 digest
+# or checksum sidecar, verifies bytes before publishing the local file, and
+# never installs, executes or flashes anything.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform
+# py-import: import re
+# py-import: import sys
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from urllib.error import HTTPError, URLError
+# py-import: from urllib.parse import urlparse
+# py-import: from urllib.request import HTTPRedirectHandler, Request, build_opener
+make REPOSITORY := "Ivan-VHS/DAK"
+make RELEASES_API := "https://api.github.com/repos/" ++ text(REPOSITORY) ++ "/releases?per_page=100"
+make USER_AGENT := "DAK-Download-Center/1.0"
+make CHUNK_SIZE := (1024 * 1024)
+make MAX_DOWNLOAD_BYTES := (((8 * 1024) * 1024) * 1024)
+make MAX_METADATA_BYTES := ((16 * 1024) * 1024)
+make SHA256_RE := re["compile"]("^[0-9a-fA-F]{64}$")
+make ALLOWED_HOSTS := ["api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
+# class DownloadError(RuntimeError)
+# An artifact could not be safely discovered or downloaded.
+# class GitHubRedirectHandler(HTTPRedirectHandler)
+# Keep release downloads on the GitHub HTTPS asset infrastructure.
+craft GitHubRedirectHandler__redirect_request(self, request, file_pointer, code, message, headers, new_url) {
+    make parsed := urlparse(new_url)
+    if ((parsed["scheme"] != "https") or (not (parsed["hostname"] in ALLOWED_HOSTS))) {
+        # py-stmt: raise HTTPError(new_url, code, 'Refusing a redirect outside GitHub HTTPS hosts.', headers, file_pointer)
+    }
+    yield super()["redirect_request"](request, file_pointer, code, message, headers, new_url)
+}
+
+make OPENER := build_opener(GitHubRedirectHandler())
+craft host_profile() {
+    make system := platform["system"]()["lower"]()
+    make machine := platform["machine"]()["lower"]()
+    if (machine in ["amd64", "x86_64", "x64"]) {
+        vary arch := "x86_64"
+    } else {
+        if (machine in ["arm64", "aarch64"]) {
+            vary arch := "arm64"
+        } else {
+            vary arch := (machine or "unknown")
+        }
+    }
+    make family := {"windows": "windows", "darwin": "macos", "linux": "linux"}["get"](system, (system or "unknown"))
+    yield [family, arch]
+}
+
+craft _request(url) {
+    make parsed := urlparse(url)
+    if ((parsed["scheme"] != "https") or (not (parsed["hostname"] in ALLOWED_HOSTS))) {
+        # py-stmt: raise DownloadError('Refusing a non-GitHub HTTPS URL.')
+    }
+    yield Request(url, {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+}
+
+craft _open(url, timeout) {
+    yield OPENER["open"](_request(url), timeout)
+}
+
+craft fetch_json(url) {
+    # py-try
+    # py-with: _open(url, timeout=30)
+    make payload := response["read"]((MAX_METADATA_BYTES + 1))
+    # py-except (HTTPError, URLError, TimeoutError)
+    # py-stmt: raise DownloadError(f'GitHub release lookup failed: {exc}') from exc
+    if (len(payload) > MAX_METADATA_BYTES) {
+        # py-stmt: raise DownloadError('Release catalogue exceeded the 16 MiB safety limit.')
+    }
+    # py-try
+    yield json["loads"](payload["decode"]("utf-8"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise DownloadError('GitHub returned an invalid release catalogue.') from exc
+}
+
+craft release_asset_list(releases) {
+    if (not isinstance(releases, list)) {
+        # py-stmt: raise DownloadError('GitHub release response must be a list.')
+    }
+    make found := []
+    each release in releases {
+        if ((not isinstance(release, dict)) or release["get"]("draft", false)) {
+            continue
+        }
+        make assets := release["get"]("assets", [])
+        if (not isinstance(assets, list)) {
+            continue
+        }
+        each asset in assets {
+            if (isinstance(asset, dict) and isinstance(asset["get"]("name"), str)) {
+                make _ := found["append"]([release, asset])
+            }
+        }
+    }
+    yield found
+}
+
+craft parse_checksum(text, filename) {
+    each line in text["splitlines"]() {
+        make parts := line["strip"]()["split"]()
+        if ((not parts) or (not SHA256_RE["fullmatch"](parts[0]))) {
+            continue
+        }
+        if (len(parts) > 1) {
+            make listed_name := parts[(-1)]["lstrip"]("*")
+            if (Path(listed_name)["name"] != filename) {
+                continue
+            }
+        }
+        yield parts[0]["lower"]()
+    }
+    yield nothing
+}
+
+craft fetch_text(url) {
+    # py-try
+    # py-with: _open(url, timeout=30)
+    make data := response["read"](((64 * 1024) + 1))
+    # py-except (HTTPError, URLError, TimeoutError)
+    # py-stmt: raise DownloadError(f'Could not read checksum sidecar: {exc}') from exc
+    if (len(data) > (64 * 1024)) {
+        # py-stmt: raise DownloadError('Checksum sidecar exceeded the 64 KiB safety limit.')
+    }
+    # py-try
+    yield data["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise DownloadError('Checksum sidecar is not UTF-8 text.') from exc
+}
+
+craft asset_checksum(release, asset) {
+    make digest := asset["get"]("digest")
+    if (isinstance(digest, str) and digest["startswith"]("sha256:")) {
+        vary value := digest["partition"](":")[2]["lower"]()
+        if SHA256_RE["fullmatch"](value) {
+            yield value
+        }
+    }
+    make names := [text(asset["name"]) ++ ".sha256", text(asset["name"]) ++ ".sha256sum", "SHA256SUMS", "SHA256SUMS.txt"]
+    each sidecar in release["get"]("assets", []) {
+        if ((not isinstance(sidecar, dict)) or (not (sidecar["get"]("name") in names))) {
+            continue
+        }
+        make content := fetch_text(str((sidecar["get"]("browser_download_url") or "")))
+        vary value := parse_checksum(content, asset["name"])
+        if value {
+            yield value
+        }
+    }
+    yield nothing
+}
+
+craft _timestamp(release) {
+    yield str((release["get"]("published_at") or release["get"]("created_at") or ""))
+}
+
+craft find_artifact(releases, kind) {
+    make candidates := []
+    each _item in release_asset_list(releases) {
+        make name := asset["name"]["lower"]()
+        make tag := str((release["get"]("tag_name") or ""))
+        if (kind == "dak-iso") {
+            vary matches := ((name["endswith"](".iso") or name["endswith"](".iso.zst")) and (name["startswith"]("dak") or name["startswith"]("duckos")))
+        } else {
+            if (kind == "anthem-apk") {
+                vary matches := (name["endswith"](".apk") and tag["startswith"]("dak-anthem-v"))
+            } else {
+                # py-stmt: raise DownloadError(f'Unknown artifact type: {kind}')
+            }
+        }
+        if matches {
+            make _ := candidates["append"]([release, asset])
+        }
+    }
+    make _ := candidates["sort"]("lambda pair: _timestamp(pair[0])", true)
+    each _item in candidates {
+        make checksum := asset_checksum(release, asset)
+        if checksum {
+            yield [release, asset, checksum]
+        }
+    }
+    if (kind == "anthem-apk") {
+        # py-stmt: raise DownloadError('No signed DAK ANTHEM APK with a verifiable SHA-256 is published yet.')
+    }
+    # py-stmt: raise DownloadError('No DAK ISO with a verifiable SHA-256 is published yet.')
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(CHUNK_SIZE)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft download_asset(asset, expected_sha256, output_dir, force) {
+    make name := asset["get"]("name")
+    make url := asset["get"]("browser_download_url")
+    if ((not isinstance(name, str)) or (not name) or (name in [".", ".."]) or ("/" in name) or ("\\" in name) or (":" in name)) {
+        # py-stmt: raise DownloadError('Release asset has an unsafe filename.')
+    }
+    if (not isinstance(url, str)) {
+        # py-stmt: raise DownloadError('Release asset has no download URL.')
+    }
+    if (not SHA256_RE["fullmatch"](expected_sha256)) {
+        # py-stmt: raise DownloadError('Expected SHA-256 is malformed.')
+    }
+    make _ := output_dir["mkdir"](true, true)
+    if (output_dir["is_symlink"]() or (not output_dir["is_dir"]())) {
+        # py-stmt: raise DownloadError('Output path must be a regular directory.')
+    }
+    make destination := (output_dir / name)
+    if (destination["exists"]() and (not force)) {
+        # py-stmt: raise DownloadError(f'{destination} already exists; use --force to replace it.')
+    }
+    vary part_path := nothing
+    make digest := hashlib["sha256"]()
+    vary total := 0
+    # py-try
+    # py-with: _open(url, timeout=60)
+    make declared := response["headers"]["get"]("Content-Length")
+    if (declared and (int(declared) > MAX_DOWNLOAD_BYTES)) {
+        # py-stmt: raise DownloadError('Artifact exceeds the 8 GiB download limit.')
+    }
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{name}.', suffix='.part', dir=output_dir)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(name) ++ ".", ".part", output_dir)
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    make _ := os["close"](descriptor)
+    change part_path := Path(temporary_name)
+    # py-with: part_path.open('wb')
+    while true {
+        make chunk := response["read"](CHUNK_SIZE)
+        if (not chunk) {
+            break
+        }
+        change total := (total + len(chunk))
+        if (total > MAX_DOWNLOAD_BYTES) {
+            # py-stmt: raise DownloadError('Artifact exceeded the 8 GiB download limit.')
+        }
+        make _ := digest["update"](chunk)
+        make _ := output["write"](chunk)
+    }
+    make _ := output["flush"]()
+    make _ := os["fsync"](output["fileno"]())
+    make actual := digest["hexdigest"]()
+    if (actual["lower"]() != expected_sha256["lower"]()) {
+        # py-stmt: raise DownloadError(f'SHA-256 mismatch: expected {expected_sha256}, got {actual}.')
+    }
+    if (destination["exists"]() and (not force)) {
+        # py-stmt: raise DownloadError(f'{destination} appeared during download.')
+    }
+    make _ := os["replace"](part_path, destination)
+    change part_path := nothing
+    yield destination
+    # py-except DownloadError
+    # py-stmt: raise
+    # py-except (HTTPError, URLError, TimeoutError, OSError, ValueError)
+    # py-stmt: raise DownloadError(f'Artifact download failed: {exc}') from exc
+    # py-finally
+    if (part_path != nothing) {
+        # py-try
+        make _ := part_path["unlink"]()
+        # py-except OSError
+        # pass
+    }
+}
+
+craft print_catalog(releases) {
+    each _item in [["dak-iso", "DAK x86_64 boot image"], ["anthem-apk", "DAK ANTHEM Android APK"]] {
+        # py-try
+        # py-assign: release, asset, checksum = find_artifact(releases, kind)
+        vary _tmp_assign := find_artifact(releases, kind)
+        make release := _tmp_assign[0]
+        make asset := _tmp_assign[1]
+        make checksum := _tmp_assign[2]
+        # py-except DownloadError
+        emit text(title) ++ ": unavailable — " ++ text(exc)
+        continue
+        emit text(title) ++ ": " ++ text(asset["name"]) ++ " | tag=" ++ text(release["get"]("tag_name")) ++ " | sha256=" ++ text(checksum)
+    }
+    emit "DAK ANTHEM PWA: source is published; use HTTPS hosting or the local preview."
+    yield 0
+}
+
+craft make_parser() {
+    make parser := argparse["ArgumentParser"]("Discover and download published DAK artifacts. Download only; no flashing.")
+    make sub := parser["add_subparsers"]("command", true)
+    make _ := sub["add_parser"]("platform", "show this host's OS and CPU architecture")
+    make _ := sub["add_parser"]("catalog", "show published downloadable release assets")
+    make pwa := sub["add_parser"]("pwa", "show how to run the DAK ANTHEM web shell")
+    make _ := pwa["add_argument"]("--repository", "store_true", "print the PWA source path")
+    make download := sub["add_parser"]("download", "download one verified release asset")
+    make _ := download["add_argument"]("artifact", ["dak-iso", "anthem-apk"])
+    make _ := download["add_argument"]("--output-dir", Path, ((Path["home"]() / "Downloads") / "DAK"))
+    make _ := download["add_argument"]("--force", "store_true", "replace an existing file after verification")
+    yield parser
+}
+
+craft main(argv) {
+    make args := make_parser()["parse_args"](argv)
+    if (args["command"] == "platform") {
+        # py-assign: family, arch = host_profile()
+        vary _tmp_assign := host_profile()
+        make family := _tmp_assign[0]
+        make arch := _tmp_assign[1]
+        emit "host=" ++ text(family) ++ " architecture=" ++ text(arch)
+        emit "This profile is informational; device-specific boot support still requires qualification."
+        yield 0
+    }
+    if (args["command"] == "pwa") {
+        if args["repository"] {
+            emit "PWA source: mobile-dak/"
+        }
+        emit "Local preview: from the DAK repository root run: python -m http.server 8000"
+        emit "Then open http://localhost:8000/mobile-dak/ and use Add to Home Screen."
+        emit "The PWA is a web shell, not a replacement mobile operating system."
+        yield 0
+    }
+    make releases := fetch_json()
+    if (args["command"] == "catalog") {
+        yield print_catalog(releases)
+    }
+    # py-try
+    # py-assign: release, asset, checksum = find_artifact(releases, args.artifact)
+    vary _tmp_assign := find_artifact(releases, args["artifact"])
+    make release := _tmp_assign[0]
+    make asset := _tmp_assign[1]
+    make checksum := _tmp_assign[2]
+    make destination := download_asset(asset, checksum, args["output_dir"], args["force"])
+    # py-except DownloadError
+    emit "error: " ++ text(exc)
+    yield 2
+    emit "Downloaded and SHA-256 verified: " ++ text(destination)
+    emit "Release: " ++ text(release["get"]("tag_name")) ++ " (" ++ text(_timestamp(release)) ++ ")"
+    emit "No installation or device modification was performed."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

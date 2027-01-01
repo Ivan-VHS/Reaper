@@ -1,0 +1,75 @@
+# Converted from Python: integrated/DAK/projects/ventusample/tests/test_release_manifest.py
+# Target language: Reaper (.rpr)
+
+# Tests for deterministic VentuSample release-manifest generation.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.create_release_manifest import create_manifest
+# class ReleaseManifestTests(unittest.TestCase)
+make VALID_COMMIT := ("a" * 40)
+craft ReleaseManifestTests__test_manifest_is_deterministic_and_excludes_itself(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "VentuSample.exe")["write_bytes"]("b'app-binary'")
+    make _ := (root / "README.md")["write_text"]("VentuSample\n", "utf-8")
+    make first := create_manifest(root, "v1.2.3", self["VALID_COMMIT"])
+    make first_bytes := (root / "release-manifest.json")["read_bytes"]()
+    make second := create_manifest(root, "v1.2.3", self["VALID_COMMIT"])
+    make second_bytes := (root / "release-manifest.json")["read_bytes"]()
+    make _ := self["assertEqual"](first, second)
+    make _ := self["assertEqual"](first_bytes, second_bytes)
+    make _ := self["assertEqual"]("[f['path'] for f in first['files']]", ["README.md", "VentuSample.exe"])
+    make _ := self["assertNotIn"]("release-manifest.json", "[f['path'] for f in first['files']]")
+    make _ := self["assertEqual"](first["source"]["commit"], self["VALID_COMMIT"])
+}
+
+craft ReleaseManifestTests__test_file_modification_changes_digest_and_size(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make target := (root / "sample.dat")
+    make _ := target["write_bytes"]("b'abc'")
+    make first := create_manifest(root, "v1.2.3", self["VALID_COMMIT"])
+    make _ := target["write_bytes"]("b'abcd'")
+    make second := create_manifest(root, "v1.2.3", self["VALID_COMMIT"])
+    make _ := self["assertNotEqual"](first["files"][0]["sha256"], second["files"][0]["sha256"])
+    make _ := self["assertEqual"](second["files"][0]["size"], 4)
+}
+
+craft ReleaseManifestTests__test_rejects_invalid_version(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "app.exe")["write_bytes"]("b'app'")
+    # py-with: self.assertRaisesRegex(ValueError, 'v-prefixed semantic version')
+    make _ := create_manifest(root, "1.2.3", self["VALID_COMMIT"])
+}
+
+craft ReleaseManifestTests__test_rejects_invalid_commit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make _ := (root / "app.exe")["write_bytes"]("b'app'")
+    # py-with: self.assertRaisesRegex(ValueError, '40-character Git SHA')
+    make _ := create_manifest(root, "v1.2.3", "bad")
+}
+
+craft ReleaseManifestTests__test_rejects_symlink_when_platform_supports_it(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temp)
+    make outside := (Path(temp)["parent"] / (Path(temp)["name"] + "-outside"))
+    make _ := outside["write_bytes"]("b'outside'")
+    # py-try
+    make _ := (root / "outside-link")["symlink_to"](outside)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("This platform does not permit symlink creation in the test environment")
+    # py-try
+    # py-with: self.assertRaisesRegex(ValueError, 'symbolic links')
+    make _ := create_manifest(root, "v1.2.3", self["VALID_COMMIT"])
+    # py-finally
+    make _ := outside["unlink"](true)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

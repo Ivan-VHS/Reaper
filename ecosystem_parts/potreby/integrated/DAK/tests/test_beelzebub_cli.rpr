@@ -1,0 +1,57 @@
+# Converted from Python: integrated/DAK/tests/test_beelzebub_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from io import StringIO
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from duckos.cli import main
+# class BeelzebubCliTests(unittest.TestCase)
+craft BeelzebubCliTests__invoke(self) {
+    make output := StringIO()
+    # py-with: redirect_stdout(output)
+    make result := main(list(arguments))
+    yield [result, output["getvalue"]()]
+}
+
+craft BeelzebubCliTests__test_status_reports_user_space_only_and_exit_three_when_unavailable(self) {
+    make status := {"schema": "duckos.beelzebub-status.v1", "available": false, "capabilities": {"kernel_enforcement": false, "on_access_interception": false}}
+    # py-with: patch('duckos.security.BeelzebubWorkbench.inspect', return_value=status)
+    # py-assign: code, output = self.invoke('beelzebub', 'status')
+    vary _tmp_assign := self["invoke"]("beelzebub", "status")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 3)
+    make _ := self["assertFalse"](json["loads"](output)["capabilities"]["kernel_enforcement"])
+}
+
+craft BeelzebubCliTests__test_scan_forwards_only_explicit_arguments_and_preserves_malicious_exit(self) {
+    make payload := {"schema": "beelzebub.scan-batch.v1", "summary": {"files": 1, "clean": 0, "malicious": 1, "indeterminate": 0}, "files": []}
+    # py-with: patch('duckos.security.BeelzebubWorkbench.scan', return_value=(2, payload))
+    # py-assign: code, output = self.invoke('beelzebub', 'scan', 'sample.bin', '--hashdb', 'hashes.db', '--signature', 'hashes.sig', '--public-key', 'feed.pub', '--clam-port', '3310', '--quarantine', '--quarantine-dir', 'private-quarantine', '--quarantine-key', 'private.key')
+    vary _tmp_assign := self["invoke"]("beelzebub", "scan", "sample.bin", "--hashdb", "hashes.db", "--signature", "hashes.sig", "--public-key", "feed.pub", "--clam-port", "3310", "--quarantine", "--quarantine-dir", "private-quarantine", "--quarantine-key", "private.key")
+    make code := _tmp_assign[0]
+    make output := _tmp_assign[1]
+    make _ := self["assertEqual"](code, 2)
+    make _ := self["assertEqual"](json["loads"](output)["summary"]["malicious"], 1)
+    # py-assign: args, kwargs = scan.call_args
+    change _tmp_assign := scan["call_args"]
+    make args := _tmp_assign[0]
+    make kwargs := _tmp_assign[1]
+    make _ := self["assertEqual"](args[0], Path("sample.bin"))
+    make _ := self["assertEqual"](kwargs["clam_port"], 3310)
+    make _ := self["assertTrue"](kwargs["quarantine"])
+    make _ := self["assertEqual"](kwargs["public_key"], Path("feed.pub"))
+}
+
+craft BeelzebubCliTests__test_scan_subcommand_requires_target(self) {
+    # py-with: self.assertRaises(SystemExit)
+    make _ := self["invoke"]("beelzebub", "scan")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

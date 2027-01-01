@@ -1,0 +1,44 @@
+# Line-preserving prompt chunking. Limits count Reaper text characters, not UTF-8 bytes.
+
+export craft split_lines_budget(file_path, content, max_chunk_chars) {
+    when kind(content) != "text" or kind(max_chunk_chars) != "number" or max_chunk_chars < 1 {
+        yield []
+    }
+    make lines := split(content, "\n")
+    vary chunks := []
+    vary buffer := ""
+    vary chunk_start := 1
+    vary line_number := 0
+    vary chunk_index := 0
+
+    each line in lines {
+        change line_number := line_number + 1
+        vary candidate := line
+        when size(buffer) > 0 { change candidate := buffer ++ "\n" ++ line }
+        when size(candidate) > max_chunk_chars and size(buffer) > 0 {
+            change chunks := push(chunks, {
+                "file_path": file_path,
+                "index": chunk_index,
+                "start_line": chunk_start,
+                "end_line": line_number - 1,
+                "body": buffer
+            })
+            change chunk_index := chunk_index + 1
+            change buffer := line
+            change chunk_start := line_number
+        } otherwise {
+            change buffer := candidate
+        }
+    }
+
+    when size(buffer) > 0 {
+        change chunks := push(chunks, {
+            "file_path": file_path,
+            "index": chunk_index,
+            "start_line": chunk_start,
+            "end_line": line_number,
+            "body": buffer
+        })
+    }
+    yield chunks
+}

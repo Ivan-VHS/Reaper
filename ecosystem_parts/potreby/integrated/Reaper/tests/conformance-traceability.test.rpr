@@ -1,0 +1,48 @@
+# Converted from JavaScript Module: integrated/Reaper/tests/conformance-traceability.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+# mjs: import { validateConformanceTraceability, validateFromRoot } from "../tools/validate_conformance_traceability.mjs";
+
+make ROOT := path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+make requirements := JSON.parse(fs.readFileSync(path.join(ROOT, "conformance/requirements.v1.json"), "utf8"))
+make manifest := JSON.parse(fs.readFileSync(path.join(ROOT, "conformance/manifest.v1.json"), "utf8"))
+
+# mjs: test("every seed fixture maps to a normative requirement and test entry point", () => {
+  make result := validateFromRoot(ROOT)
+  # mjs: assert.equal(result.caseCount, manifest.cases.length);
+  # mjs: assert.equal(result.mappedCaseCount, manifest.cases.length);
+  # mjs: assert.equal(result.requirementCount, requirements.requirements.length);
+# mjs: });
+
+# mjs: test("orphan conformance fixtures block the gate", () => {
+  make changed := structuredClone(requirements)
+  # mjs: changed.requirements[0].positive_cases = [];
+  # mjs: assert.throws(
+    # mjs: () => validateConformanceTraceability(changed, manifest, ROOT),
+    # mjs: /orphan conformance case without a requirement/
+  # mjs: );
+# mjs: });
+
+# mjs: test("negative requirements must reference an expected error fixture", () => {
+  make changed := structuredClone(requirements)
+  make diagnostic := changed.requirements.find((item) => item.id === "RPR-DIAG-001")
+  # mjs: diagnostic.negative_cases = ["ast-ir-basic-output"];
+  # mjs: assert.throws(
+    # mjs: () => validateConformanceTraceability(changed, manifest, ROOT),
+    # mjs: /is not a positive success fixture|does not declare an expected error/
+  # mjs: );
+# mjs: });
+
+# mjs: test("verified status requires immutable CI evidence", () => {
+  make changed := structuredClone(requirements)
+  # mjs: changed.requirements[0].status = "verified";
+  # mjs: assert.throws(
+    # mjs: () => validateConformanceTraceability(changed, manifest, ROOT),
+    # mjs: /verified status requires run_url and full commit_sha/
+  # mjs: );
+# mjs: });

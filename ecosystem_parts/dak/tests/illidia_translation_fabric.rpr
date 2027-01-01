@@ -1,0 +1,227 @@
+import "DAK/compat/illidia_translation_fabric.rpr" as fabric
+import "apps/potreby/illidia-compatibility-pact.rpr" as potreby
+
+make digest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+make nodes := [
+    [1, "binary", "sample", "{}", 4, ["PROCESS_EXEC"]],
+    [2, "sandbox", "required-isolation", "{}", 4, []]
+]
+make edges := [[1, 2]]
+make header := [
+    fabric["IGG_SCHEMA"], 1, digest, 2, 1,
+    "unsigned", true, "passed"
+]
+
+assert(fabric["intent_list_valid"](["PROCESS_EXEC", "GPU_RENDER"]), "L0 intent vocabulary accepts declared intents")
+assert(not fabric["intent_list_valid"](["KERNEL_ROOT"]), "unknown L0 intents are rejected")
+assert(fabric["igg_header_valid"](header), "IGG1 header fields are bounded")
+assert(fabric["igg_nodes_valid"](nodes), "IGG node identifiers and metadata are valid")
+assert(fabric["igg_edges_valid"](nodes, edges), "IGG edges resolve to existing nodes")
+assert(fabric["igg_graph_valid"](header, nodes, edges), "verified acyclic graph envelope is admitted")
+assert(not fabric["igg_edges_valid"](nodes, [[1, 99]]), "dangling graph references are rejected")
+
+assert(fabric["host_catalog_valid"](fabric["host_pact_catalog"]()), "host compatibility matrix is structurally valid")
+assert(potreby["potreby_pact_valid"](), "Potreby behavioral pact is structurally valid")
+assert(potreby["POTREBY_RESOURCE_PACT"][1] == 2048, "Potreby VRAM floor remains 2048 MiB")
+assert(potreby["POTREBY_RESOURCE_PACT"][2] == 4096, "Potreby RAM floor remains 4096 MiB")
+assert(potreby["POTREBY_BEHAVIOR_PACT"][3] == false, "Potreby network egress remains disabled")
+
+make provider := [
+    "test-provider", "1.0", fabric["PROVIDER_ABI"], "integrated",
+    ["pe32+"], ["x86_64"], ["x86_64"], ["GPU_RENDER", "AUDIO_OUTPUT"],
+    true, true, true
+]
+make providers := [provider]
+assert(fabric["provider_table_valid"](providers), "provider registry is bounded and unique")
+assert(
+    fabric["provider_decision"](providers, "pe32+", "x86_64", "x86_64", ["GPU_RENDER"], "")[0] == "selected",
+
+assert(
+    fabric["provider_decision"](providers, "pe32+", "x86_64", "x86_64", ["GPU_RENDER"], "test-provider")[2] == "forced-with-score-warning-required",
+    "forced provider selection never suppresses the score-delta warning"
+)
+assert(
+    fabric["provider_extension_decision"](provider, true, true, [""])[0] == "deny",
+    "malformed host capability grants are rejected before subset evaluation"
+)
+    "only integrated, available, sandboxed and signed providers are selected"
+)
+make unsigned_provider := [
+    "unsigned-provider", "1.0", fabric["PROVIDER_ABI"], "integrated",
+    ["pe32+"], ["x86_64"], ["x86_64"], [],
+    true, true, false
+]
+assert(
+    fabric["provider_decision"]([unsigned_provider], "pe32+", "x86_64", "x86_64", [], "")[0] == "deny",
+    "unsigned providers are excluded"
+)
+
+assert(
+    fabric["provider_decision"](providers, "pe32+", "x86_64", "x86_64", ["GPU_RENDER"], "missing-provider")[0] == "deny",
+    "a missing forced provider never silently falls back to a different provider"
+)
+assert(
+    fabric["provider_extension_decision"](provider, true, true, ["GPU_RENDER"])[0] == "deny",
+    "provider capability requests cannot exceed the host grant"
+)
+assert(
+    fabric["provider_extension_decision"](provider, true, true, ["GPU_RENDER", "AUDIO_OUTPUT"])[0] == "provider-metadata-admitted",
+    "provider capability requests pass when fully granted"
+)
+assert(
+    fabric["provider_force_decision"]("test-provider", 12, false, true)[0] == "approval-required",
+    "forced providers surface the score delta and require approval"
+)
+
+assert(
+    fabric["pact_admission"](
+        potreby["POTREBY_RESOURCE_PACT"],
+        potreby["POTREBY_BEHAVIOR_PACT"],
+        potreby["POTREBY_COMPATIBILITY_PACT"],
+        potreby["POTREBY_TELEMETRY_PACT"],
+        potreby["POTREBY_THORN_RULES"],
+        false, false, true
+    )[0] == "approval-required",
+    "unsigned graph requires explicit review"
+)
+assert(
+    fabric["materialization_decision"](
+        ["policy-valid"], ["selected", "test-provider"], true, true, false
+    )[1] == "compatibility-broker-not-integrated",
+    "no session is materialized without a native compatibility broker"
+)
+assert(
+    fabric["probe_decision"]("passed", true, false, 5000)[0] == "unavailable",
+    "instrumented runtime probe stays unavailable without its native adapter"
+)
+assert(
+    fabric["runtime_monitor_decision"](false, false, 1)[0] == "unavailable",
+    "runtime monitoring is not claimed before verified kernel integration"
+)
+assert(
+    fabric["thorn_action_decision"](
+        ["FORBIDDEN_SYSCALL", "terminate_session", "critical", 1, "immediate", "Forbidden syscall"],
+        2, false
+    )[0] == "report-only",
+    "thorn policies cannot pretend to enforce events without a monitor"
+)
+assert(
+    fabric["mora_session_decision"](true, false, true, "list")[0] == "unavailable",
+    "Mora session controls remain broker-mediated"
+)
+assert(
+    fabric["performance_policy_valid"](1024, 2, 1, 1, 200),
+    "IGG size, complexity, telemetry and materialization budgets are bounded"
+)
+assert(
+    fabric["legacy_migration_decision"]("dak.illidia-library.v1", true, false)[0] == "legacy-review-required",
+    "legacy libraries are not silently migrated"
+)
+assert(
+    fabric["stage_status"]("dcb") == "not-integrated",
+    "compatibility broker status cannot be inferred from a policy declaration"
+)
+
+make sandbox := fabric["sandbox_profile"]()
+assert(fabric["sandbox_profile_valid"](sandbox), "filesystem, network, device and IPC sandbox policy is structurally valid")
+assert(
+    fabric["sandbox_enforcement_decision"](sandbox, true, false, true)[1] == "native-sandbox-service-not-integrated",
+    "policy cannot claim namespace enforcement without a native service"
+)
+
+make request := [
+    "dak.illidia-session-request.v1",
+    "/home/test/game.igg",
+    [["max_vram_mb", "8192"]],
+    "mora-panel-0",
+    "pipewire-default",
+    "gamepad-xbox-series",
+    true
+]
+make response := [
+    "dak.illidia-session-response.v1",
+    "sess_a1b2c3d4",
+    48291,
+    "/sys/fs/cgroup/dak_sessions/sess_a1b2c3d4",
+    "/run/dak/sessions/sess_a1b2c3d4.sock",
+    "PACT_VERIFIED"
+]
+assert(fabric["session_request_valid"](request), "future broker request tuple is bounded")
+assert(fabric["session_response_valid"](response), "future broker response tuple is versioned and bounded")
+assert(size(fabric["mora_dbus_contract"]()) == 4, "Mora receives only the declared broker session methods and signal")
+assert(size(fabric["provider_abi_operations"]()) == 4, "provider C ABI exposes only the four declared callbacks")
+assert(
+    fabric["intent_symbol_thunk_decision"](
+        "GPU_RENDER", "ID3D11Device::CreateComputeShader",
+        "vkd3d-proton", false
+    )[0] == "unavailable",
+    "L1-to-L2 symbol dispatch remains disabled without its resolver"
+)
+assert(
+    fabric["adaptive_thunk_decision"](false, true, "throttled", true)[0] == "unavailable",
+    "adaptive thunk fallback is not active before resolver integration"
+)
+assert(contains(fabric["user_control_catalog"](), "--dry-run-materialize"), "dry-run remains an explicit inspection control")
+assert(size(fabric["security_control_catalog"]()) == 6, "security controls carry explicit implementation maturity")
+assert(size(fabric["performance_contract"]()) == 7, "zero-copy, cache, lazy-load and telemetry budgets are registered")
+assert(
+    fabric["thorn_action_decision"](
+        ["MAX_THREADS", "throttle_cpu", "warning", 32, "50%", "Too many threads"],
+        64, false
+    )[0] == "report-only",
+    "50-percent CPU quota remains a declarative action until the monitor exists"
+)
+assert(size(fabric["provider_score_model"]()) == 5, "provider scoring dimensions are explicit and not falsely marked integrated")
+assert(size(fabric["threat_catalog"]()) == 4, "the malicious-game, provider, graph and broker threats have mitigations and maturity")
+assert(size(fabric["host_support_notes"]()) == 4, "all four host-family compatibility notes remain represented")
+make override := ["max_vram_mb", "8192", 900, true]
+assert(fabric["pact_override_valid"](override), "debug pact overrides have a bounded lifetime")
+assert(
+    fabric["pact_override_decision"](override, true, true, false)[0] == "unavailable",
+    "pact overrides require an integrated broker to take effect"
+)
+assert(size(fabric["thorn_enforcement_model"]()) == 5, "eBPF, SIGUSR2 and no-shim fallback mechanics are represented as planned")
+assert(size(fabric["feature_gate_policy"]()) == 3, "IGG materialization, pact enforcement and eBPF stay off by default")
+assert(
+    fabric["feature_gate_decision"]("enable_ebpf_thorns", true, false)[0] == "deny",
+    "feature flags cannot activate an absent kernel adapter"
+)
+assert(size(fabric["legacy_lifecycle_policy"]()) == 4, "legacy migration preserves the 90-day warning and one-year deprecation policy")
+assert(size(fabric["provider_loading_contract"]()) == 6, "provider loading remains isolated and unavailable until integrated")
+assert(
+    fabric["custom_pact_extension_contract"]()[5] == "not-integrated",
+    "custom pact evaluator libraries are not executed by policy evaluation"
+)
+
+assert(
+    fabric["stage_status"]("igg-static-verify") == "partial-header-and-graph-structure-only",
+    "the current static verifier does not claim PE import-table or behavior analysis"
+)
+assert(
+    fabric["stage_status"]("reaper-pact-evaluation") == "not-integrated",
+    "embedding an RPR file is not the same as executing it"
+)
+assert(size(fabric["architecture_shift_matrix"]()) == 4, "all four architecture evolution transitions are captured")
+assert(size(fabric["binary_analysis_pipeline"]()) == 7, "PE/ELF analysis, intent extraction, DAG, sidecar and signing stages are explicit")
+assert(size(fabric["igg_verification_pipeline"]()) == 7, "IGG integrity, signature, kind, DAG, raw-IO and host-intent gates are explicit")
+assert(size(fabric["materialize_session_example"]()) == 12, "the complete broker request and response contract is represented")
+assert(size(fabric["session_effect_gate"]()) == 6, "filesystem, network, devices, IPC and native sandbox requirements are represented")
+assert(size(fabric["adaptive_provider_inputs"]()) == 6, "GPU, thermal, crash fallback and opt-in telemetry inputs are explicit")
+assert(
+    fabric["adaptive_provider_decision"](false, ["CUDA"], "throttled", "crash", true)[0] == "unavailable",
+    "adaptive provider decisions stay disabled before resolver integration"
+)
+assert(size(fabric["provider_negotiation_pipeline"]()) == 6, "provider manifests, scoring, selection, caching and force override are represented")
+assert(size(fabric["legacy_compatibility_model"]()) == 9, "v1 conversion, legacy execution, SHA approval and 90/365-day policy are represented")
+assert(size(fabric["probe_stage_policy"]()) == 6, "static, five-second probe and runtime verifier stages remain distinct")
+assert(size(fabric["engine_reference_integration"]()) == 5, "Potreby is modeled as a native-first reference client")
+assert(size(fabric["build_time_integration_contract"]()) == 6, "CMake and ctest integration stages are explicit but not falsely wired")
+assert(size(fabric["engine_sdk_contract"]()) == 4, "HopeYouRise SDK functions are represented")
+assert(size(fabric["original_contribution_index"]()) == 8, "the eight original architectural contributions are indexed")
+assert(fabric["stage_plan"]()[0][1] == "4 weeks", "Slice alpha retains the four-week estimate")
+assert(fabric["stage_plan"]()[1][1] == "6 weeks", "Slice beta retains the six-week estimate")
+assert(fabric["stage_plan"]()[2][1] == "4 weeks", "Slice gamma retains the four-week estimate")
+assert(fabric["stage_plan"]()[3][1] == "3 weeks", "Slice delta retains the three-week estimate")
+assert(fabric["stage_plan"]()[4][1] == "ongoing", "Slice Omega is an ongoing workstream")
+
+print("Illidia Stage Omega Reaper contracts passed.")

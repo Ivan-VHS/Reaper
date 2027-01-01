@@ -1,0 +1,214 @@
+# Converted from Python: integrated/DAK/native/services/tests/test_core_services.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from pathlib import Path
+# py-import: from types import SimpleNamespace
+# py-import: from duckos_services.cli import main as cli_main
+# py-import: from duckos_services.cockos import PipeWireAudioBus
+# py-import: from duckos_services.common import ServiceError
+# py-import: from duckos_services.events import EventBus
+# py-import: from duckos_services.gloverty import PALETTES, audit_palette, contrast_ratio
+# py-import: from duckos_services.illidia import SnapshotStore
+# py-import: from duckos_services.kabon import InputRouter, normalize_chord
+# py-import: from duckos_services.kavun import compute_layout
+# py-import: from duckos_services.po import CommandRegistry
+# py-import: from duckos_services.unify import DuckOSHub
+# class FakePipeWire
+craft FakePipeWire____init__(self) {
+    # py-ann: self.calls: list[list[str]] = []
+}
+
+craft FakePipeWire____call__(self, command) {
+    make _ := self["calls"]["append"](command)
+    if (command[1] == "-o") {
+        vary output := "media-player:output_FL\nmedia-player:output_FR\n"
+    } else {
+        if (command[1] == "-i") {
+            vary output := "speakers:playback_FL\nspeakers:playback_FR\n"
+        } else {
+            if (command[1] == "-l") {
+                vary output := "media-player:output_FL -> speakers:playback_FL\n"
+            } else {
+                vary output := ""
+            }
+        }
+    }
+    yield SimpleNamespace(0, output, "")
+}
+
+# class EventBusTests(unittest.TestCase)
+craft EventBusTests__test_filter_history_and_isolated_subscriber_errors(self) {
+    make bus := EventBus(2)
+    make received := []
+    make _ := bus["subscribe"](received["append"], "theme.changed")
+    make _ := bus["subscribe"]("lambda _event: (_ for _ in ()).throw(RuntimeError('broken observer'))")
+    make _ := bus["publish"]("profile.changed", "unify")
+    make _ := bus["publish"]("theme.changed", "gloverty", {"theme": "dark"})
+    make _ := bus["publish"]("theme.changed", "gloverty", {"theme": "light"})
+    make _ := self["assertEqual"](len(received), 2)
+    make _ := self["assertEqual"](len(bus["history"]()), 2)
+    make _ := self["assertEqual"](bus["history"]("theme.changed")[(-1)]["payload"]["theme"], "light")
+    make _ := self["assertTrue"](bus["last_failures"])
+}
+
+# class CockosTests(unittest.TestCase)
+craft CockosTests__test_routes_only_existing_pipewire_ports(self) {
+    make runner := FakePipeWire()
+    make audio := PipeWireAudioBus(runner)
+    make result := audio["connect"]("media-player:output_FL", "speakers:playback_FL")
+    make _ := self["assertEqual"](result["status"], "linked")
+    make _ := self["assertEqual"](runner["calls"][(-1)], ["pw-link", "media-player:output_FL", "speakers:playback_FL"])
+}
+
+craft CockosTests__test_rejects_unknown_ports_before_connect(self) {
+    make runner := FakePipeWire()
+    make audio := PipeWireAudioBus(runner)
+    # py-with: self.assertRaises(ServiceError)
+    make _ := audio["connect"]("not-a-port", "speakers:playback_FL")
+    make _ := self["assertEqual"]("[call[1] for call in runner.calls]", ["-o", "-i"])
+}
+
+# class KavunTests(unittest.TestCase)
+craft KavunTests__test_main_stack_fits_output_and_keeps_primary_window(self) {
+    make result := compute_layout(1920, 1080, [{"id": "editor", "role": "primary"}, {"id": "terminal"}, {"id": "docs"}], "main-stack")
+    make _ := self["assertEqual"](result[0]["id"], "editor")
+    make _ := self["assertEqual"](result[0]["x"], 16)
+    each item in result {
+        make _ := self["assertGreater"](item["width"], 0)
+        make _ := self["assertGreater"](item["height"], 0)
+        make _ := self["assertLessEqual"]((item["x"] + item["width"]), 1904)
+        make _ := self["assertLessEqual"]((item["y"] + item["height"]), 1064)
+    }
+}
+
+craft KavunTests__test_duplicate_window_ids_are_rejected(self) {
+    # py-with: self.assertRaises(ServiceError)
+    make _ := compute_layout(800, 600, [{"id": "same"}, {"id": "same"}])
+}
+
+# class KaBonTests(unittest.TestCase)
+craft KaBonTests__test_context_binding_precedes_global_binding(self) {
+    make router := InputRouter()
+    make _ := router["bind"]("editor", "Control+K", "po.open")
+    make _ := self["assertEqual"](normalize_chord("Shift+Ctrl+s"), "Ctrl+Shift+S")
+    make _ := self["assertEqual"](router["dispatch"]("Ctrl+K", "editor"), "po.open")
+    make _ := self["assertEqual"](router["dispatch"]("Super+1", "editor"), "kavun.workspace.1")
+    make _ := self["assertIsNone"](router["dispatch"]("Alt+F4"))
+}
+
+craft KaBonTests__test_unregistered_actions_are_rejected(self) {
+    # py-with: self.assertRaises(ServiceError)
+    make _ := InputRouter()["bind"]("global", "Ctrl+X", "python.execute")
+}
+
+# class GlovertyTests(unittest.TestCase)
+craft GlovertyTests__test_every_palette_meets_declared_text_contrast_thresholds(self) {
+    each name in PALETTES {
+        # py-with: self.subTest(theme=name)
+        make _ := self["assertTrue"](audit_palette(name)["passes"])
+    }
+}
+
+craft GlovertyTests__test_contrast_is_symmetric(self) {
+    make _ := self["assertAlmostEqual"](contrast_ratio("#FFFFFF", "#000000"), contrast_ratio("#000000", "#FFFFFF"))
+}
+
+# class PoTests(unittest.TestCase)
+craft PoTests__test_search_and_confirmation_gate(self) {
+    make registry := CommandRegistry()
+    make _ := registry["register"]("session.restore", "Restore session", "Restore a saved session snapshot", "lambda _args: 'restored'", true)
+    make _ := self["assertEqual"](registry["search"]("restore")[0]["id"], "session.restore")
+    make _ := self["assertEqual"](registry["execute"]("session.restore")["status"], "confirmation-required")
+    make _ := self["assertEqual"](registry["execute"]("session.restore", true), "restored")
+}
+
+craft PoTests__test_unknown_command_cannot_execute(self) {
+    # py-with: self.assertRaises(ServiceError)
+    make _ := CommandRegistry()["execute"]("shell.run", {"command": "rm -rf /"})
+}
+
+# class IllidiaTests(unittest.TestCase)
+craft IllidiaTests__test_snapshot_round_trip_and_checksum(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make store := SnapshotStore(Path(temporary))
+    make saved := store["save"]({"theme": "dark", "workspace": 2}, "before edit")
+    make _ := self["assertEqual"](store["restore"](saved["id"]), {"theme": "dark", "workspace": 2})
+    make _ := self["assertEqual"](store["list"]()[0]["id"], saved["id"])
+    make path := (Path(temporary) / text(saved["id"]) ++ ".json")
+    make content := path["read_text"]("utf-8")["replace"]("\"dark\"", "\"light\"")
+    make _ := path["write_text"](content, "utf-8")
+    # py-with: self.assertRaises(ServiceError)
+    make _ := store["restore"](saved["id"])
+}
+
+craft IllidiaTests__test_snapshot_rejects_unapproved_state_fields(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make store := SnapshotStore(Path(temporary))
+    # py-with: self.assertRaises(ServiceError)
+    make _ := store["save"]({"password": "must not be stored"})
+}
+
+# class UnifyTests(unittest.TestCase)
+craft UnifyTests__test_profile_changes_publish_and_persist(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make hub := DuckOSHub(Path(temporary))
+    make events := []
+    make _ := hub["events"]["subscribe"](events["append"], "profile.changed")
+    make result := hub["switch_profile"]("focus")
+    make reopened := DuckOSHub(Path(temporary))
+    make _ := self["assertEqual"](result["theme"], "high-contrast")
+    make _ := self["assertEqual"](result["layout"], "columns")
+    make _ := self["assertEqual"](reopened["settings"]["profile"], "focus")
+    make _ := self["assertEqual"](len(events), 1)
+}
+
+craft UnifyTests__test_snapshot_restores_session_settings(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make hub := DuckOSHub(Path(temporary))
+    make checkpoint := hub["create_snapshot"]("before profile change")
+    make _ := hub["switch_profile"]("low-power")
+    make restored := hub["restore_snapshot"](checkpoint["id"])
+    make _ := self["assertEqual"](restored["profile"], "balanced")
+    make _ := self["assertEqual"](restored["layout"], "main-stack")
+}
+
+# class CliTests(unittest.TestCase)
+craft CliTests__test_po_search_lists_registered_commands(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    make result := cli_main(["--state-dir", temporary, "po", "search", "snapshot"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("\"id\": \"snapshot.create\"", output["getvalue"]())
+    make _ := self["assertIn"]("\"id\": \"snapshot.restore\"", output["getvalue"]())
+}
+
+craft CliTests__test_po_restore_is_blocked_without_confirmation(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    make result := cli_main(["--state-dir", temporary, "po", "run", "snapshot.restore", "--arguments", "{\"id\":\"not-a-real-snapshot\"}"])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("\"status\": \"confirmation-required\"", output["getvalue"]())
+}
+
+craft CliTests__test_shortcut_binding_survives_new_cli_session(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: redirect_stdout(io.StringIO())
+    make bind_result := cli_main(["--state-dir", temporary, "shortcuts", "bind", "editor", "Ctrl+O", "po.open"])
+    make output := io["StringIO"]()
+    # py-with: redirect_stdout(output)
+    make dispatch_result := cli_main(["--state-dir", temporary, "shortcuts", "dispatch", "Ctrl+O", "--context", "editor"])
+    make _ := self["assertEqual"](bind_result, 0)
+    make _ := self["assertEqual"](dispatch_result, 0)
+    make _ := self["assertEqual"](output["getvalue"]()["strip"](), "\"po.open\"")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

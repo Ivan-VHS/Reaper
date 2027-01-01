@@ -1,0 +1,15 @@
+# Converted from Swift: native/embedded/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 5.9
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "KaskadK3Bridge",
+    # swift: products: [.library(name: "KaskadK3Bridge", targets: ["KaskadK3Bridge"])],
+    # swift: targets: [
+        # swift: .target(name: "RepoBridgeC", path: "Sources/RepoBridgeC", publicHeadersPath: "include"),
+        # swift: .target(name: "KaskadK3Bridge", dependencies: ["RepoBridgeC"], path: "Sources/RepoBridgeSwift"),
+        # swift: .testTarget(name: "RepoBridgeTests", dependencies: ["KaskadK3Bridge"], path: "Tests/RepoBridgeTests")
+    # swift: ]
+# swift: )

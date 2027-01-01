@@ -1,0 +1,40 @@
+# DIND Studio public adapter. One command dispatcher owns the supported API.
+import "src/dind_studio.rpr" as studio
+import "src/dind_federation.rpr" as federation
+import "src/dind_execution.rpr" as execution
+
+export craft studio_version() { yield studio["studio_version"]() }
+export craft studio_capabilities() { yield studio["studio_capabilities"]() }
+export craft subsystem_registry() { yield federation["subsystem_registry"]() }
+export craft build_mp4_delivery_profile(project, audio) { yield execution["build_mp4_delivery_profile"](project, audio) }
+export craft validate_mp4_delivery_profile(delivery) { yield execution["validate_mp4_delivery_profile"](delivery) }
+export craft collect_plan_jobs(plan) { yield execution["collect_plan_jobs"](plan) }
+export craft build_execution_manifest(plan, host_adapter, approvals) { yield execution["build_execution_manifest"](plan, host_adapter, approvals) }
+export craft validate_job_receipt(job, receipt) { yield execution["validate_job_receipt"](job, receipt) }
+export craft evaluate_release_gate(plan, receipts, master_evidence) { yield execution["evaluate_release_gate"](plan, receipts, master_evidence) }
+export craft validate_project(project, scenes, shots, characters) { yield studio["validate_project"](project, scenes, shots, characters) }
+export craft build_character_lock(character) { yield studio["build_character_lock"](character) }
+export craft build_character_bible(characters, image_provider_id) { yield studio["build_character_bible"](characters, image_provider_id) }
+export craft build_storyboard(project, scenes, shots, director) { yield studio["build_storyboard"](project, scenes, shots, director) }
+export craft build_keyframe_jobs(project, shot, character_locks, direction, provider) { yield studio["build_keyframe_jobs"](project, shot, character_locks, direction, provider) }
+export craft build_motion_and_inbetween_plan(project, shot, provider) { yield studio["build_motion_and_inbetween_plan"](project, shot, provider) }
+export craft build_video_chunks(project, shot, character_locks, provider, workflow) { yield studio["build_video_chunks"](project, shot, character_locks, provider, workflow) }
+export craft build_consistency_gate(project, shot, character_locks) { yield studio["build_consistency_gate"](project, shot, character_locks) }
+export craft evaluate_consistency_report(expected, report) { yield studio["evaluate_consistency_report"](expected, report) }
+export craft build_consistency_repair_plan(shot, report) { yield studio["build_consistency_repair_plan"](shot, report) }
+export craft build_vfx_and_look_plan(project, shot, grade) { yield studio["build_vfx_and_look_plan"](project, shot, grade) }
+export craft build_scene_sound_jobs(project, scene, audio) { yield studio["build_scene_sound_jobs"](project, scene, audio) }
+export craft build_master_plan(project, scenes, audio, delivery, shot_count) { yield studio["build_master_plan"](project, scenes, audio, delivery, shot_count) }
+export craft build_director_production_plan(request) { yield studio["build_director_production_plan"](request) }
+
+export craft neural_integration_contract() { yield studio["neural_integration_contract"]() }
+export craft neural_provider_catalog() { yield studio["neural_provider_catalog"]() }
+export craft route_neural_task(task, modality) { yield studio["route_neural_task"](task, modality) }
+export craft validate_neural_request(request) { yield studio["validate_neural_request"](request) }
+export craft prepare_neural_inference(request, model) { yield studio["prepare_neural_inference"](request, model) }
+export craft validate_neural_result(expected, result) { yield studio["validate_neural_result"](expected, result) }
+export craft prepare_neural_training(model, dataset, policy, approval) { yield studio["prepare_neural_training"](model, dataset, policy, approval) }
+
+export craft prepare_neural_tensor_action(request, operation, operand_refs, output_ref, output_shape) { yield studio["prepare_neural_tensor_action"](request, operation, operand_refs, output_ref, output_shape) }
+
+export craft validate_neural_tensor_result(expected, result) { yield studio["validate_neural_tensor_result"](expected, result) }

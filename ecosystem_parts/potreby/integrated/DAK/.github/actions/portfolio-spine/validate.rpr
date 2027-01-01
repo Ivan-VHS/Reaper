@@ -1,0 +1,470 @@
+# Converted from Python: integrated/DAK/.github/actions/portfolio-spine/validate.py
+# Target language: Reaper (.rpr)
+
+# Portfolio architecture spine validator. Python standard library only.
+#
+# The validator is intentionally read-only: it audits ownership and duplicate
+# surfaces but never deletes files or rewrites product contracts.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import defaultdict
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SKIP_DIRS := [".git", ".venv", "venv", "node_modules", "build", "dist", "target", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "vendor"]
+make SOURCE_SUFFIXES := [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".rs", ".py", ".go", ".ts", ".tsx", ".js", ".jsx", ".cs", ".rpr"]
+make ROOT_MANIFESTS := ["CMakeLists.txt", "Cargo.toml", "pyproject.toml", "package.json", "Makefile", "meson.build", "go.mod", "Directory.Build.props", "build.gradle", "pom.xml"]
+# class Audit
+craft Audit____init__(self) {
+    # py-ann: self.errors: list[str] = []
+    # py-ann: self.warnings: list[str] = []
+    # py-ann: self.notes: list[str] = []
+}
+
+craft Audit__error(self, message) {
+    make _ := self["errors"]["append"](message)
+}
+
+craft Audit__warn(self, message) {
+    make _ := self["warnings"]["append"](message)
+}
+
+craft Audit__note(self, message) {
+    make _ := self["notes"]["append"](message)
+}
+
+craft read_json(root, relative, audit) {
+    make path := safe_path(root, relative, audit)
+    if (path == nothing) {
+        yield nothing
+    }
+    if (not path["is_file"]()) {
+        make _ := audit["error"]("Required JSON file is missing: " ++ text(relative))
+        yield nothing
+    }
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    make _ := audit["error"]("Cannot parse " ++ text(relative) ++ ": " ++ text(exc))
+    yield nothing
+    if (not isinstance(value, dict)) {
+        make _ := audit["error"]("Top-level JSON value must be an object: " ++ text(relative))
+        yield nothing
+    }
+    yield value
+}
+
+craft safe_path(root, relative, audit) {
+    if ((not isinstance(relative, str)) or (not relative["strip"]())) {
+        make _ := audit["error"]("A required repository path is empty or not a string")
+        yield nothing
+    }
+    make candidate := (root / relative)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](root["resolve"]())
+    # py-except ValueError
+    make _ := audit["error"]("Path escapes repository root: " ++ text(relative))
+    yield nothing
+    yield candidate
+}
+
+craft unique_strings(values, label, audit) {
+    if (not isinstance(values, list)) {
+        make _ := audit["error"](text(label) ++ " must be an array")
+        yield []
+    }
+    make out := []
+    make seen := set()
+    each item in values {
+        if ((not isinstance(item, str)) or (not item["strip"]())) {
+            make _ := audit["error"](text(label) ++ " contains an empty or non-string item")
+            continue
+        }
+        if (item in seen) {
+            make _ := audit["error"](text(label) ++ " contains duplicate entry: " ++ text(item))
+            continue
+        }
+        make _ := seen["add"](item)
+        make _ := out["append"](item)
+    }
+    yield out
+}
+
+craft module_file_candidates(module) {
+    make found := []
+    each key in ["path", "source", "sources", "current_paths", "tests", "test"] {
+        make value := module["get"](key)
+        make values := pick(isinstance(value, list), value, [value])
+        each item in values {
+            if (not isinstance(item, str)) {
+                continue
+            }
+            make candidate := item["split"](" is aggregate-linked", 1)[0]["strip"]()
+            if ((not candidate) or any("(ch.isspace() for ch in candidate)")) {
+                continue
+            }
+            if ((not ("/" in candidate)) and (not ("." in candidate))) {
+                continue
+            }
+            make _ := found["append"](candidate)
+        }
+    }
+    yield found
+}
+
+craft has_cycle(graph) {
+    make state := {}
+    make stack := []
+    craft visit(node) {
+        # py-assign: state[node] = 1
+        vary _tmp_assign := 1
+        make _ := stack["append"](node)
+        each dep in sorted(graph["get"](node, set())) {
+            if (state["get"](dep, 0) == 0) {
+                make cycle := visit(dep)
+                if cycle {
+                    yield cycle
+                }
+            } else {
+                if (state["get"](dep) == 1) {
+                    make start := stack["index"](dep)
+                    yield (stack[slice_range(start, nothing)] + [dep])
+                }
+            }
+        }
+        make _ := stack["pop"]()
+        # py-assign: state[node] = 2
+        change _tmp_assign := 2
+        yield nothing
+    }
+
+    each node in sorted(graph) {
+        if (state["get"](node, 0) == 0) {
+            make cycle := visit(node)
+            if cycle {
+                yield cycle
+            }
+        }
+    }
+    yield nothing
+}
+
+craft validate_module_graph(root, relative, audit) {
+    if (not relative) {
+        make _ := audit["warn"]("No source-mapped module graph is registered; monolith layers remain the current boundary evidence")
+        yield nothing
+    }
+    make path := safe_path(root, relative, audit)
+    if ((path == nothing) or (not path["is_file"]())) {
+        make _ := audit["warn"]("Registered module graph is not present: " ++ text(relative))
+        yield nothing
+    }
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    make _ := audit["error"]("Cannot parse module graph " ++ text(relative) ++ ": " ++ text(exc))
+    yield nothing
+    make modules := pick(isinstance(data, dict), data["get"]("modules"), nothing)
+    if (not isinstance(modules, list)) {
+        make _ := audit["error"]("Module graph must contain a modules array: " ++ text(relative))
+        yield nothing
+    }
+    make ids := []
+    make owners_by_source := defaultdict(set)
+    each _item in enumerate(modules) {
+        if (not isinstance(module, dict)) {
+            make _ := audit["error"](text(relative) ++ ": module at index " ++ text(index) ++ " is not an object")
+            continue
+        }
+        vary module_id := module["get"]("id")
+        if ((not isinstance(module_id, str)) or (not module_id)) {
+            make _ := audit["error"](text(relative) ++ ": module at index " ++ text(index) ++ " has no stable id")
+            continue
+        }
+        make _ := ids["append"](module_id)
+        each source in module_file_candidates(module) {
+            make _ := owners_by_source[source]["add"](module_id)
+        }
+    }
+    make duplicates := sorted("(item for item in set(ids) if ids.count(item) > 1)")
+    each module_id in duplicates {
+        make _ := audit["error"](text(relative) ++ ": duplicate module id: " ++ text(module_id))
+    }
+    make known := set(ids)
+    make graph := "{module_id: set() for module_id in known}"
+    make external := set()
+    each module in modules {
+        if ((not isinstance(module, dict)) or (not isinstance(module["get"]("id"), str))) {
+            continue
+        }
+        vary module_id := module["id"]
+        make dependencies := module["get"]("depends_on", [])
+        if (not isinstance(dependencies, list)) {
+            make _ := audit["error"](text(relative) ++ ": depends_on must be an array for module " ++ text(module_id))
+            continue
+        }
+        each dep in dependencies {
+            if ((not isinstance(dep, str)) or (not dep)) {
+                make _ := audit["error"](text(relative) ++ ": invalid dependency in module " ++ text(module_id))
+            } else {
+                if (dep == module_id) {
+                    make _ := audit["error"](text(relative) ++ ": module " ++ text(module_id) ++ " depends on itself")
+                } else {
+                    if (dep in known) {
+                        make _ := graph[module_id]["add"](dep)
+                    } else {
+                        make _ := external["add"](dep)
+                    }
+                }
+            }
+        }
+    }
+    make cycle := has_cycle(graph)
+    if cycle {
+        make _ := audit["error"](text(relative) ++ ": dependency cycle: " ++ text(" -> "["join"](cycle)))
+    }
+    if external {
+        make _ := audit["note"](text(relative) ++ ": " ++ text(len(external)) ++ " dependency reference(s) are outside this module graph and remain explicit integration boundaries")
+    }
+    each _item in sorted(owners_by_source["items"]()) {
+        if (len(owners) > 1) {
+            make _ := audit["warn"]("Source ownership overlap (review before consolidation): " ++ text(source) ++ " -> " ++ text(", "["join"](sorted(owners))))
+        }
+    }
+    make _ := audit["note"]("Module graph: " ++ text(len(known)) ++ " unique modules; " ++ text(sum("(len(v) for v in graph.values())")) ++ " internal dependency edge(s)")
+}
+
+craft audit_exact_duplicates(root, audit, limit) {
+    make hashes := defaultdict(list)
+    vary scanned := 0
+    each path in root["rglob"]("*") {
+        if ((not path["is_file"]()) or any("(part in SKIP_DIRS for part in path.parts)")) {
+            continue
+        }
+        if (not (path["suffix"]["lower"]() in SOURCE_SUFFIXES)) {
+            continue
+        }
+        # py-try
+        if (path["stat"]()["st_size"] > 2000000) {
+            continue
+        }
+        make digest := hashlib["sha256"](path["read_bytes"]())["hexdigest"]()
+        # py-except OSError
+        continue
+        make _ := hashes[digest]["append"](path["relative_to"](root)["as_posix"]())
+        change scanned := (scanned + 1)
+        if (scanned >= limit) {
+            make _ := audit["warn"]("Exact duplicate scan reached the " ++ text(limit) ++ "-file safety limit")
+            break
+        }
+    }
+    make duplicates := "[paths for paths in hashes.values() if len(paths) > 1]"
+    if duplicates {
+        each paths in duplicates[slice_range(0, 25)] {
+            make _ := audit["warn"](("Byte-identical source candidates (no automatic deletion): " + " | "["join"](paths)))
+        }
+        if (len(duplicates) > 25) {
+            make _ := audit["warn"](text((len(duplicates) - 25)) ++ " additional duplicate groups omitted from the summary")
+        }
+    }
+    make _ := audit["note"]("Exact-content audit scanned " ++ text(scanned) ++ " source file(s); " ++ text(len(duplicates)) ++ " duplicate group(s) found")
+}
+
+craft validate(root, manifest_path, expected_repo) {
+    make audit := Audit()
+    make manifest := read_json(root, manifest_path, audit)
+    if (manifest == nothing) {
+        yield 1
+    }
+    if (manifest["get"]("schema") != "ivhs.portfolio-spine.v1") {
+        make _ := audit["error"]("Unexpected portfolio-spine schema")
+    }
+    if (manifest["get"]("version") != "1.0.0") {
+        make _ := audit["error"]("Unsupported portfolio-spine version")
+    }
+    make repo := manifest["get"]("repository")
+    if (repo != expected_repo) {
+        make _ := audit["error"]("Repository identity mismatch: manifest=" ++ text(repo) ++ ", checkout=" ++ text(expected_repo))
+    }
+    vary sources := manifest["get"]("sources", {})
+    if (not isinstance(sources, dict)) {
+        make _ := audit["error"]("sources must be an object")
+        change sources := {}
+    }
+    make domain_path := sources["get"]("domain_catalog")
+    make ownership_path := sources["get"]("ownership")
+    make module_path := sources["get"]("module_graph")
+    if ((not isinstance(domain_path, str)) or (not isinstance(ownership_path, str))) {
+        make _ := audit["error"]("sources.domain_catalog and sources.ownership are required paths")
+        yield 1
+    }
+    make domain_catalog := read_json(root, domain_path, audit)
+    make ownership := read_json(root, ownership_path, audit)
+    if (domain_catalog != nothing) {
+        make systems := domain_catalog["get"]("systems")
+        if (not isinstance(systems, list)) {
+            make _ := audit["error"](text(domain_path) ++ ": systems must be an array")
+        } else {
+            make ids := []
+            each item in systems {
+                if ((not isinstance(item, dict)) or (not isinstance(item["get"]("id"), str))) {
+                    make _ := audit["error"](text(domain_path) ++ ": every domain needs a stable string id")
+                    continue
+                }
+                make _ := ids["append"](item["id"])
+                if ((not isinstance(item["get"]("responsibility"), str)) or (not item["responsibility"]["strip"]())) {
+                    make _ := audit["error"](text(domain_path) ++ ": domain " ++ text(item["id"]) ++ " has no responsibility statement")
+                }
+                if ((not isinstance(item["get"]("acceptance_gate"), str)) or (not item["acceptance_gate"]["strip"]())) {
+                    make _ := audit["error"](text(domain_path) ++ ": domain " ++ text(item["id"]) ++ " has no acceptance gate")
+                }
+            }
+            if (len(ids) != len(set(ids))) {
+                make _ := audit["error"](text(domain_path) ++ ": duplicate domain ids")
+            }
+            vary count := domain_catalog["get"]("system_count")
+            if (isinstance(count, int) and (count != len(systems))) {
+                make _ := audit["error"](text(domain_path) ++ ": system_count=" ++ text(count) ++ " but systems contains " ++ text(len(systems)) ++ " entries")
+            }
+            make _ := audit["note"]("Canonical domain catalog: " ++ text(len(ids)) ++ " bounded domain(s)")
+        }
+    }
+    if (ownership != nothing) {
+        if (ownership["get"]("architecture_style") != "modular-monolith") {
+            make _ := audit["error"](text(ownership_path) ++ ": architecture_style must be modular-monolith")
+        }
+        make canonical := unique_strings(ownership["get"]("canonical_capabilities"), text(ownership_path) ++ ": canonical_capabilities", audit)
+        make forbidden := unique_strings(ownership["get"]("forbidden_duplicate_capabilities"), text(ownership_path) ++ ": forbidden_duplicate_capabilities", audit)
+        make overlap := sorted(bin_op("BitAnd", set(canonical), set(forbidden)))
+        if overlap {
+            make _ := audit["error"](text(ownership_path) ++ ": capabilities are both canonical and forbidden duplicates: " ++ text(", "["join"](overlap)))
+        }
+        make module_model := ownership["get"]("module_model", {})
+        if ((not isinstance(module_model, dict)) or (not isinstance(module_model["get"]("composition_root"), str))) {
+            make _ := audit["error"](text(ownership_path) ++ ": module_model.composition_root is required")
+        }
+        make _ := audit["note"]("Canonical ownership: " ++ text(len(canonical)) ++ " capability owner(s); " ++ text(len(forbidden)) ++ " forbidden duplicate capability label(s)")
+    }
+    if (isinstance(module_path, str) and module_path) {
+        make _ := validate_module_graph(root, module_path, audit)
+    } else {
+        make _ := validate_module_graph(root, nothing, audit)
+    }
+    make error_ref := manifest["get"]("error_contract_reference")
+    if (not isinstance(error_ref, dict)) {
+        make _ := audit["error"]("error_contract_reference must point to the portfolio-owned error contract")
+    } else {
+        if (error_ref["get"]("repository") != "Ivan-VHS/DAK") {
+            make _ := audit["error"]("The canonical error contract must remain owned by Ivan-VHS/DAK")
+        }
+        if (error_ref["get"]("path") != ".architecture/error-envelope.v1.schema.json") {
+            make _ := audit["error"]("Unexpected canonical error-envelope schema path")
+        }
+        if ((not isinstance(error_ref["get"]("ref"), str)) or (not re["fullmatch"]("[0-9a-f]{40}", error_ref["get"]("ref", "")))) {
+            make _ := audit["error"]("The canonical error contract reference must be pinned to a full commit SHA")
+        }
+    }
+    make api_path := manifest["get"]("api_registry")
+    if isinstance(api_path, str) {
+        make api := read_json(root, api_path, audit)
+        if (api != nothing) {
+            if ((api["get"]("schema") != "ivhs.api-registry.v1") or (api["get"]("repository") != expected_repo)) {
+                make _ := audit["error"](text(api_path) ++ ": API registry schema or repository identity mismatch")
+            }
+            make roots := api["get"]("contract_roots", [])
+            if (not isinstance(roots, list)) {
+                make _ := audit["error"](text(api_path) ++ ": contract_roots must be an array")
+            } else {
+                vary count := 0
+                each rel in roots {
+                    vary folder := safe_path(root, rel, audit)
+                    if (folder and folder["is_dir"]()) {
+                        change count := (count + sum("(1 for p in folder.rglob('*') if p.is_file() and '.git' not in p.parts)"))
+                    } else {
+                        make _ := audit["warn"]("API contract root is not present yet: " ++ text(rel))
+                    }
+                }
+                make _ := audit["note"]("API inventory: " ++ text(count) ++ " file(s) under registered contract roots")
+            }
+        }
+    }
+    make error_path := manifest["get"]("error_catalog")
+    if isinstance(error_path, str) {
+        make errors := read_json(root, error_path, audit)
+        if (errors != nothing) {
+            make entries := errors["get"]("entries")
+            if (not isinstance(entries, list)) {
+                make _ := audit["error"](text(error_path) ++ ": entries must be an array")
+            } else {
+                make codes := "[entry.get('code') for entry in entries if isinstance(entry, dict)]"
+                if (len(codes) != len(set(codes))) {
+                    make _ := audit["error"](text(error_path) ++ ": duplicate error codes")
+                }
+                each code in codes {
+                    if ((not isinstance(code, str)) or (not re["fullmatch"]("[A-Z]{2,8}-E[0-9]{4}", code))) {
+                        make _ := audit["error"](text(error_path) ++ ": invalid stable error code " ++ text(code))
+                    }
+                }
+                make _ := audit["note"]("Stable diagnostic catalog: " ++ text(len(codes)) ++ " code(s)")
+            }
+        }
+    }
+    make build_path := manifest["get"]("build_test_registry")
+    if isinstance(build_path, str) {
+        make build := read_json(root, build_path, audit)
+        if (build != nothing) {
+            if ((build["get"]("schema") != "ivhs.build-test.v1") or (build["get"]("repository") != expected_repo)) {
+                make _ := audit["error"](text(build_path) ++ ": build/test registry schema or repository identity mismatch")
+            }
+            make workflow_dir := build["get"]("workflow_dir", ".github/workflows")
+            vary folder := safe_path(root, workflow_dir, audit)
+            if ((not folder) or (not folder["is_dir"]())) {
+                make _ := audit["error"](text(build_path) ++ ": workflow directory is missing: " ++ text(workflow_dir))
+            } else {
+                make workflows := (sum("(1 for p in folder.glob('*.yml'))") + sum("(1 for p in folder.glob('*.yaml'))"))
+                make _ := audit["note"]("CI workflow inventory: " ++ text(workflows) ++ " workflow file(s)")
+            }
+            make detected := "[name for name in ROOT_MANIFESTS if (root / name).is_file()]"
+            make _ := audit["note"](("Detected build manifests: " + pick(detected, ", "["join"](detected), "none at repository root")))
+        }
+    }
+    make _ := audit_exact_duplicates(root, audit)
+    emit "Portfolio architecture audit: " ++ text(expected_repo)
+    each line in audit["notes"] {
+        emit "INFO: " ++ text(line)
+    }
+    each line in audit["warnings"] {
+        emit "WARNING: " ++ text(line)
+    }
+    each line in audit["errors"] {
+        emit "ERROR: " ++ text(line)
+    }
+    emit "Result: " ++ text(len(audit["errors"])) ++ " error(s), " ++ text(len(audit["warnings"])) ++ " warning(s)"
+    yield pick(audit["errors"], 1, 0)
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--manifest", ".architecture/portfolio-spine.v1.json")
+    make _ := parser["add_argument"]("--repo", "", "Expected owner/repository identity")
+    make args := parser["parse_args"]()
+    make root := Path["cwd"]()["resolve"]()
+    vary expected_repo := (args["repo"] or "")
+    if (not expected_repo) {
+        make audit := Audit()
+        make manifest := read_json(root, args["manifest"], audit)
+        if ((manifest == nothing) or (not isinstance(manifest["get"]("repository"), str))) {
+            emit "ERROR: pass --repo or declare repository in the manifest"
+            yield 2
+        }
+        change expected_repo := manifest["repository"]
+    }
+    yield validate(root, args["manifest"], expected_repo)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

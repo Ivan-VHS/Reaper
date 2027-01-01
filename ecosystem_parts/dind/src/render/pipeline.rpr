@@ -1,0 +1,162 @@
+# Render profiles, capability preflight and explicit host result checks.
+import "../core/contracts.rpr" as core
+import "../domain/project.rpr" as project
+import "../timeline/timeline.rpr" as timeline
+import "compositor.rpr" as compositor
+import "../quality/noir_render.rpr" as noir
+
+export make DIND_RENDER_PROFILE_SCHEMA := "dind.render-profile.v1"
+
+export craft dind_render_profile_create(width, height, fps_num, fps_den, bit_depth, format_name, color_space, hdr, quality) {
+    when not core["dind_integer"](width, 16, 8192) or not core["dind_integer"](height, 16, 8192) { yield ["ERR", "DIND-RND-001", "render dimensions are invalid"] }
+    when not core["dind_integer"](fps_num, 1, 120000) or not core["dind_integer"](fps_den, 1, 1001) or fps_num < 12 * fps_den or fps_num > 120 * fps_den {
+        yield ["ERR", "DIND-RND-002", "render frame rate must be between 12 and 120 fps"]
+    }
+    when not contains([8, 10, 12, 16], bit_depth) { yield ["ERR", "DIND-RND-003", "render bit depth must be 8, 10, 12 or 16"] }
+    when not contains(["prores_4444", "prores_422hq", "dnxhr_hqx", "exr_sequence", "png_sequence", "tiff_sequence", "h264", "hevc", "av1"], format_name) {
+        yield ["ERR", "DIND-RND-004", "output format is not in the DIND format catalogue"]
+    }
+    when not contains(["ACES2065-1", "ACEScg", "Rec.709", "Rec.2020", "DCI-P3"], color_space) { yield ["ERR", "DIND-RND-005", "render color space is unsupported"] }
+    when kind(hdr) != "boolean" or not core["dind_integer"](quality, 1, 100) { yield ["ERR", "DIND-RND-006", "HDR flag or quality is invalid"] }
+    when hdr == true and bit_depth < 10 { yield ["ERR", "DIND-RND-007", "HDR output requires at least 10-bit precision"] }
+    when hdr == true and not contains(["ACEScg", "Rec.2020"], color_space) { yield ["ERR", "DIND-RND-008", "HDR requires ACEScg or Rec.2020"] }
+    yield ["OK", {
+        "schema": DIND_RENDER_PROFILE_SCHEMA,
+        "width": width,
+        "height": height,
+        "fps_num": fps_num,
+        "fps_den": fps_den,
+        "bit_depth": bit_depth,
+        "format": format_name,
+        "color_space": color_space,
+        "hdr": hdr,
+        "quality": quality
+    }]
+}
+
+export craft dind_render_profile_valid(profile) {
+    when kind(profile) != "map" or size(profile) != 10 { yield false }
+    when not ("schema" in profile) or profile.schema != DIND_RENDER_PROFILE_SCHEMA { yield false }
+    when not core["dind_integer"](profile.width, 16, 8192) or not core["dind_integer"](profile.height, 16, 8192) { yield false }
+    when not core["dind_integer"](profile.fps_num, 1, 120000) or not core["dind_integer"](profile.fps_den, 1, 1001) { yield false }
+    when profile.fps_num < 12 * profile.fps_den or profile.fps_num > 120 * profile.fps_den { yield false }
+    when not contains([8, 10, 12, 16], profile.bit_depth) { yield false }
+    when not contains(["prores_4444", "prores_422hq", "dnxhr_hqx", "exr_sequence", "png_sequence", "tiff_sequence", "h264", "hevc", "av1"], profile.format) { yield false }
+    when not contains(["ACES2065-1", "ACEScg", "Rec.709", "Rec.2020", "DCI-P3"], profile.color_space) { yield false }
+    when kind(profile.hdr) != "boolean" or not core["dind_integer"](profile.quality, 1, 100) { yield false }
+    when profile.hdr == true and profile.bit_depth < 10 { yield false }
+    when profile.hdr == true and not contains(["ACEScg", "Rec.2020"], profile.color_space) { yield false }
+    yield true
+}
+
+export craft dind_render_requirements(profile, nodes) {
+    when not dind_render_profile_valid(profile) or kind(nodes) != "list" { yield ["ERR", "DIND-RND-009", "render profile or node collection is invalid"] }
+    vary required := ["filesystem.read", "video.decode", "video.framegraph", "video.encode." ++ profile.format]
+    when profile.color_space == "ACEScg" or profile.color_space == "ACES2065-1" { change required := push(required, "color.aces") }
+    when profile.hdr == true { change required := push(required, "color.hdr") }
+    each node in nodes {
+        when node[3] == true {
+            when node[1] == "3d-scene" or node[1] == "raster-render" { change required := push(required, "gpu.raster") }
+            when node[1] == "path-trace" { change required := push(required, "gpu.path-tracing") }
+            when node[1] == "particle-sim" { change required := push(required, "vfx.particles") }
+            when node[1] == "fluid-sim" { change required := push(required, "vfx.fluids") }
+            when node[1] == "cloth-sim" { change required := push(required, "vfx.cloth") }
+            when node[1] == "destruction-sim" { change required := push(required, "vfx.destruction") }
+            when node[1] == "depth-of-field" { change required := push(required, "camera.depth-of-field") }
+            when node[1] == "motion-blur" { change required := push(required, "render.motion-blur") }
+            when node[1] == "stabilize" { change required := push(required, "camera.stabilization") }
+            when node[1] == "camera-track" { change required := push(required, "camera.tracking") }
+            when node[1] == "deep-composite" { change required := push(required, "composite.deep") }
+            when node[1] == "audio-source" or node[1] == "audio-mix" { change required := push(required, "audio.mix") }
+            when node[1] == "optical-flow" { change required := push(required, "motion.optical-flow") }
+            when node[1] == "vector-warp" { change required := push(required, "compositor.vector-warp") }
+            when node[1] == "cel-shading" { change required := push(required, "render.anime.cel-shading") }
+            when node[1] == "line-art" { change required := push(required, "render.anime.line-art") }
+            when node[1] == "roto-mask" or node[1] == "luma-key" { change required := push(required, "composite.matte-key") }
+            when node[1] == "shadow-pass" { change required := push(required, "render.shadow-pass") }
+            when node[1] == "grain" { change required := push(required, "render.grain") }
+            when node[1] == "normal-merge" { change required := push(required, "composite.depth-normal") }
+        }
+    }
+    yield ["OK", unique(required)]
+}
+
+export craft dind_missing_capabilities(required, granted) {
+    when not core["dind_unique_text_list"](required, 256, 128) or not core["dind_unique_text_list"](granted, 256, 128) {
+        yield ["ERR", "DIND-RND-010", "capability list is malformed or contains duplicates"]
+    }
+    vary missing := []
+    each capability in required {
+        when not contains(granted, capability) { change missing := push(missing, capability) }
+    }
+    yield ["OK", missing]
+}
+
+export craft dind_render_plan(project_document, clips, track_count, nodes, edges, profile, granted_capabilities) {
+    when not project["dind_project_valid"](project_document) { yield ["ERR", "DIND-RND-011", "project document failed validation"] }
+    make timeline_check := timeline["dind_timeline_validate"](clips, project_document.duration_frames, track_count)
+    when timeline_check[0] != "OK" { yield ["ERR", "DIND-RND-012", "timeline failed validation"] }
+    make graph_check := compositor["dind_graph_validate"](nodes, edges)
+    when graph_check[0] != "OK" { yield graph_check }
+    when not dind_render_profile_valid(profile) { yield ["ERR", "DIND-RND-013", "render profile failed validation"] }
+    when profile.fps_num * project_document.fps_den != project_document.fps_num * profile.fps_den {
+        yield ["ERR", "DIND-RND-014", "render and project frame rates differ; explicit conform is required"]
+    }
+    make requirements := dind_render_requirements(profile, nodes)
+    when requirements[0] != "OK" { yield requirements }
+    make missing_result := dind_missing_capabilities(requirements[1], granted_capabilities)
+    when missing_result[0] != "OK" { yield missing_result }
+    make plan := {
+        "schema": "dind.render-plan.v1",
+        "project_id": project_document.project_id,
+        "project_revision": project_document.revision,
+        "frame_count": project_document.duration_frames,
+        "clip_count": size(clips),
+        "node_count": size(nodes),
+        "execution_order": graph_check[1][3],
+        "profile": profile,
+        "required_capabilities": requirements[1],
+        "state": "plan-only",
+        "render_started": false
+    }
+    when size(missing_result[1]) > 0 { yield ["BLOCKED", missing_result[1], plan] }
+    yield ["READY_TO_SUBMIT", [], plan]
+}
+
+export craft dind_render_execution_result(plan, host_result) {
+    when kind(plan) != "map" or not ("schema" in plan) or plan.schema != "dind.render-plan.v1" { yield ["ERR", "DIND-RND-015", "render plan is invalid"] }
+    when kind(host_result) != "map" or not ("state" in host_result) { yield ["ERR", "DIND-RND-016", "render host returned no structured result"] }
+    when host_result.state != "completed" and host_result.state != "failed" and host_result.state != "cancelled" {
+        yield ["ERR", "DIND-RND-017", "render host returned an unknown state"]
+    }
+    when host_result.state == "completed" and (not ("artifact_ref" in host_result) or size(trim(text(host_result.artifact_ref))) == 0) {
+        yield ["ERR", "DIND-RND-018", "completed render must identify its output artifact"]
+    }
+    yield ["OK", host_result]
+}
+
+
+# Compose the existing DIND render plan with Reaper's shared Noir rendering contract.
+# This adds admission metadata only; it does not execute a GPU command or render a frame.
+export craft dind_render_plan_with_noir(project_document, clips, track_count, nodes, edges,
+                                        render_profile, granted_capabilities,
+                                        noir_profile, hdr_metadata, telemetry, provider) {
+    make base_plan := dind_render_plan(
+        project_document, clips, track_count, nodes, edges,
+        render_profile, granted_capabilities
+    )
+    when base_plan[0] != "READY_TO_SUBMIT" { yield base_plan }
+    make noir_envelope := noir["dind_noir_render_envelope"](
+        noir_profile, hdr_metadata, telemetry, provider
+    )
+    when noir_envelope[0] != "ADMITTED" {
+        yield ["BLOCKED", noir_envelope, base_plan[2]]
+    }
+    yield ["READY_TO_SUBMIT", [], {
+        "schema": "dind.render-plan.noir.v1",
+        "base_plan": base_plan[2],
+        "noir": noir_envelope[1],
+        "state": "plan-only",
+        "render_started": false
+    }]
+}

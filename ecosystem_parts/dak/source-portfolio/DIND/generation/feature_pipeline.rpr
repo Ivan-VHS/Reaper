@@ -1,0 +1,128 @@
+# DIND Feature Production — full anime and cinematic film request compiler.
+# This module extends the existing generation graph; it does not replace it.
+# All bibles and panels are canonical project inputs, not prompt-only decoration.
+
+import "brief.rpr" as brief
+import "orchestrator.rpr" as orchestrator
+import "character_bible.rpr" as characters
+import "world_bible.rpr" as worlds
+import "creative_direction.rpr" as direction
+import "storyboard_supervisor.rpr" as storyboard
+import "temporal_qc.rpr" as qc
+import "finishing_profile.rpr" as finishing
+
+export craft feature_package_valid(video_brief, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile) {
+    when not brief.video_brief_valid(video_brief) { yield false }
+    when not characters.character_bibles_valid(character_bibles) { yield false }
+    when not worlds.world_bibles_valid(world_bibles) { yield false }
+    when not direction.direction_matches_project(creative_direction, video_brief[1]) { yield false }
+    when not storyboard.storyboard_coverage_valid(shots, storyboard_panels) { yield false }
+    when not finishing.cinema_master_profile_valid(finishing_profile) { yield false }
+    yield true
+}
+
+export craft feature_preparation_job(video_brief, request_id, manifest, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile) {
+    make preflight_job := manifest["jobs"][0]
+    make stable_id := video_brief[1] ++ "::" ++ request_id ++ "::feature_prepare"
+    yield {
+        "schema": "dind.job.v1",
+        "job_id": stable_id,
+        "idempotency_key": stable_id ++ "::production.prepare_feature",
+        "operation": "production.prepare_feature",
+        "inputs": {
+            "video_brief": video_brief,
+            "request_id": request_id,
+            "shot_plan": shots,
+            "character_bibles": character_bibles,
+            "world_bibles": world_bibles,
+            "creative_direction": direction.direction_packet(creative_direction),
+            "storyboard_panels": storyboard.animatic_panel_schedule(storyboard_panels),
+            "finishing_profile": finishing_profile,
+            "auto_storyboard": len(shots) == 0,
+            "reference_resolution": "canonical_character_and_world_bibles_first",
+            "keyframe_policy": "approved_keyframes_before_motion_generation",
+            "seed_policy": "project_character_scene_shot",
+            "preserve_source_assets": true
+        },
+        "outputs": {
+            "feature_bundle": "dind.feature-bundle.v1",
+            "storyboard": "dind.storyboard.v1",
+            "keyframes": "dind.keyframe-set.v1",
+            "continuity_manifest": "dind.continuity-manifest.v1"
+        },
+        "priority": 60,
+        "seed": video_brief[14],
+        "fps": video_brief[7] / video_brief[8],
+        "fps_num": video_brief[7],
+        "fps_den": video_brief[8],
+        "state": "queued",
+        "attempt": 0,
+        "max_attempts": 2,
+        "depends_on_job_ids": [preflight_job["job_id"]],
+        "required_capabilities": [
+            "production.feature_preparation",
+            "character.identity_conditioning",
+            "world.environment_conditioning",
+            "video.storyboard_planning",
+            "image.keyframe_generation"
+        ],
+        "provider_hint": preflight_job["provider_hint"],
+        "model_hint": preflight_job["model_hint"],
+        "source_language": "Reaper",
+        "source_extension": ".rpr"
+    }
+}
+
+export craft attach_feature_preparation(manifest, preparation_job) {
+    when manifest["schema"] != "dind.host_dispatch.v1" { yield ["error", "DIND-FEATURE-0101", "Unsupported host manifest schema.", []] }
+    when len(manifest["jobs"]) == 0 { yield ["error", "DIND-FEATURE-0102", "Host manifest has no preflight job.", []] }
+    vary ordered_jobs := [manifest["jobs"][0], preparation_job]
+    each index in range(1, len(manifest["jobs"])) {
+        make job := manifest["jobs"][index]
+        when job["operation"] == "video.generate_from_prompt" or job["operation"] == "video.generate_from_reference" or job["operation"] == "video.hybrid_refine" or job["operation"] == "animation.generate_frame_sequence" or job["operation"] == "animation.generate_keyframes" {
+            change job["depends_on_job_ids"] := push(job["depends_on_job_ids"], preparation_job["job_id"])
+            change job["inputs"]["feature_bundle_from_job"] := preparation_job["job_id"]
+            change job["inputs"]["canonical_identity_required"] := true
+            change job["inputs"]["canonical_world_required"] := true
+            change job["inputs"]["approved_keyframes_required"] := true
+        }
+        change ordered_jobs := push(ordered_jobs, job)
+    }
+    change manifest["jobs"] := ordered_jobs
+    change manifest["job_count"] := len(ordered_jobs)
+    change manifest["required_host_capabilities"] := push(manifest["required_host_capabilities"], "production.feature_preparation")
+    change manifest["required_host_capabilities"] := push(manifest["required_host_capabilities"], "character.identity_conditioning")
+    change manifest["required_host_capabilities"] := push(manifest["required_host_capabilities"], "world.environment_conditioning")
+    change manifest["required_host_capabilities"] := push(manifest["required_host_capabilities"], "image.keyframe_generation")
+    change manifest["feature_bundle_schema"] := "dind.feature-bundle.v1"
+    change manifest["plan_is_not_execution"] := true
+    yield ["ok", manifest]
+}
+
+export craft compile_feature_film(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile, request_id, output_path, output_format) {
+    when not feature_package_valid(video_brief, shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile) {
+        yield ["error", "DIND-FEATURE-0103", "Character, world, direction, storyboard coverage or finishing profile failed validation.", []]
+    }
+    make base_manifest := orchestrator.generation_host_manifest(video_brief, story_plan_value, shots, models, providers, audio_plan, preferred_model_id, request_id, output_path, output_format)
+    when base_manifest[0] != "ok" { yield base_manifest }
+    make preparation := feature_preparation_job(video_brief, request_id, base_manifest[1], shots, character_bibles, world_bibles, creative_direction, storyboard_panels, finishing_profile)
+    yield attach_feature_preparation(base_manifest[1], preparation)
+}
+
+export craft feature_quality_decision(report, repair_attempt) {
+    yield qc.quality_decision(report, repair_attempt, 2)
+}
+
+export craft feature_pipeline_state() {
+    yield [
+        ["director-and-creative-direction", "contract"],
+        ["character-and-world-bibles", "contract"],
+        ["storyboard-coverage-and-animatic-plan", "contract"],
+        ["keyframe-and-motion-generation", "host-required"],
+        ["temporal-identity-anatomy-qc", "host-required"],
+        ["targeted-repair-loop", "host-required"],
+        ["vfx-compositing-and-color-transform", "host-required"],
+        ["dialogue-foley-music-and-mix", "host-required"],
+        ["cinema-master-and-delivery-qc", "host-required"]
+    ]
+}

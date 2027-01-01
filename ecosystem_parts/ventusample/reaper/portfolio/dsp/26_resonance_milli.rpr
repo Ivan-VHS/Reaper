@@ -1,0 +1,17 @@
+# VentuSample / dsp / resonance_milli
+# Pure Reaper reference contract for deterministic offline audio generation and production.
+# Accepted integer range: 0..1000. Host adapters must supply verified values.
+export craft validate_resonance_milli(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 0 or value > 1000 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_resonance_milli(0) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_resonance_milli(1000) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_resonance_milli(-1) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_resonance_milli(1001) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_resonance_milli("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_resonance_milli(0.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "VENTUSAMPLE_DSP_RESONANCE_MILLI:PASS"

@@ -1,0 +1,53 @@
+import "bridge.rpr" as bridge
+import "validation.rpr" as validation
+import "session.rpr" as session
+import "host_contract.rpr" as host_contract
+
+export craft native_gui_startup_report() {
+    make report := validation.native_gui_report()
+    yield ["native-ui-contract-ready", report[1], report[2], "trusted-host-library-required"]
+}
+
+export craft launch_native_studio(library_path, request_id) {
+    when not validation.native_gui_ready_for_host() {
+        yield ["error", "DIND-NGUI-0020", "Native GUI scene failed its Reaper-side validation.", []]
+    }
+    make opened := bridge.open_native_bridge(library_path)
+    when opened[0] != "ok" { yield opened }
+    make current := session.session_create(request_id)
+    make submitted := bridge.submit_native_open(opened, request_id)
+    when submitted[0] != "opened" {
+        bridge.close_native_bridge(opened)
+        yield ["host-unconfirmed", submitted[1], current]
+    }
+    make surface_id := host_contract.host_open_surface_id(submitted[1], request_id)
+    make transitioned := session.session_transition(current, "open-accepted", true, surface_id)
+    when transitioned[0] != "ok" {
+        bridge.close_native_bridge(opened)
+        yield transitioned
+    }
+    yield ["host-opened", submitted[1], transitioned[1], opened[1]]
+}
+
+export craft close_native_studio(native_session, bridge_handle, request_id) {
+    when not session.session_visible(native_session) { yield ["error", "DIND-NGUI-0021", "Native surface is not in the visible state.", []] }
+    make bridge_ref := ["ok", bridge_handle]
+    make surface_result := bridge.close_native_surface(bridge_ref, request_id, native_session[3])
+    when not host_contract.host_close_reply_valid(surface_result, request_id, native_session[3]) {
+        yield ["host-unconfirmed", surface_result, native_session]
+    }
+    make closed := session.session_transition(native_session, "close-accepted", true, "")
+    make bridge_result := bridge.close_native_bridge(bridge_ref)
+    yield ["closed", surface_result, closed, bridge_result]
+}
+
+export craft native_gui_connection_policy() {
+    yield [
+        "opt-in",
+        "native FFI permission required",
+        "trusted host adapter required",
+        "adapter must implement Reaper RGUI native host ABI v1",
+        "no automatic library loading",
+        "no visible state before host acknowledgement"
+    ]
+}

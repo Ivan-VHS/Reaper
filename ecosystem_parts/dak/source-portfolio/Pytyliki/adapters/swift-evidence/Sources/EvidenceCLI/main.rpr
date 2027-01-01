@@ -1,0 +1,24 @@
+# Converted from Swift: source-portfolio/Pytyliki/adapters/swift-evidence/Sources/EvidenceCLI/main.swift
+# Target language: Reaper (.rpr)
+
+# swift: import Foundation
+# swift: import Darwin
+# swift: import PlatformEvidence
+
+# swift: guard CommandLine.arguments.count == 2 else {
+    # swift: fputs("Usage: pytyliki-evidence evidence.jsonl\n", stderr)
+    # swift: exit(2)
+}
+
+# swift: do {
+    vary events := try EvidenceReader.loadJSONL(from: URL(fileURLWithPath: CommandLine.arguments[1]))
+    vary summary := try EvidenceReader.summarize(events)
+    emit "PTFR evidence records: \(summary.total)"
+    emit "Providers: \(summary.providers)"
+    emit "Kinds: \(summary.kinds)"
+    emit "Corrected counter total: \(summary.correctedCounterTotal)"
+    emit "Uncorrected counter total: \(summary.uncorrectedCounterTotal)"
+# swift: } catch {
+    # swift: fputs("Evidence load failed: \(error)\n", stderr)
+    # swift: exit(1)
+}

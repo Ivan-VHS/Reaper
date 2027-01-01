@@ -1,0 +1,94 @@
+# Converted from JavaScript: integrated/DAK/mobile-dak/shell-ux.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make KEY := "dak.anthem.shell-ux.v1"
+  make defaults := {version:1,theme:"dark",reduceMotion:false,highContrast:false,oneHand:false,powerSaver:false,focusUntil:0,fontScale:1,pinnedApps:["files","control","poi","proof"],notifications:[],queue:[]}
+  make _ := (q,r)=> (r||document).querySelector(q), $$=(q,r)=>Array.from((r||document).querySelectorAll(q))
+  make clone := o=>JSON.parse(JSON.stringify(o))
+  # js: let state; try { const saved=JSON.parse(localStorage.getItem(KEY)||"null"); state=saved&&saved.version===1?Object.assign(clone(defaults),saved):clone(defaults); } catch(_){state=clone(defaults);}
+  # js: state.fontScale=Number.isFinite(state.fontScale)?Math.max(1,Math.min(1.6,state.fontScale)):1;
+  # js: state.notifications=Array.isArray(state.notifications)?state.notifications.slice(-80):[];
+  # js: state.queue=Array.isArray(state.queue)?state.queue.slice(-256):[];
+  # js: state.pinnedApps=Array.isArray(state.pinnedApps)?state.pinnedApps.slice(0,32):clone(defaults.pinnedApps);
+  vary toastTimer := 0,focusTimer=0,previousScreen="home",sheetReturnFocus=nothing
+  make persist := ()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(_){}}
+  make el := (tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==nothing)n.textContent=txt;return n;}
+  craft toast(title, detail, undo) {
+  craft enqueue(kind, payload) {
+  craft updateQueue() {
+  craft apply() {
+  craft sheet(title, content, focus) {
+    # js: closeSheet();
+    # js: sheetReturnFocus=document.activeElement;
+    make overlay := el("div","ux-overlay"),panel=el("section","ux-sheet")
+    make head := el("header","ux-sheet-head"),label=el("div"),heading=el("h2","",title)
+    # js: heading.id="dak-anthem-dialog-title";
+    # js: label.append(el("small","","DAK ANTHEM / SHELL"),heading);
+    # js: panel.setAttribute("role","dialog");
+    # js: panel.setAttribute("aria-modal","true");
+    # js: panel.setAttribute("aria-labelledby",heading.id);
+    # js: panel.tabIndex=-1;
+    make close := el("button","ux-close","×")
+    # js: close.type="button";
+    # js: close.setAttribute("aria-label","Закрыть окно");
+    # js: head.append(label,close);
+    make body := el("div","ux-sheet-body")
+    # js: body.append(content);
+    # js: panel.append(head,body);
+    # js: overlay.append(panel);
+    # js: document.body.append(overlay);
+    # js: close.onclick=closeSheet;
+    # js: overlay.onclick=e=>{if(e.target===overlay)closeSheet();};
+    # js: overlay.addEventListener("keydown",event=>{
+      # js: if(event.key!=="Tab")return;
+      make nodes := Array.from(panel.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'))
+      # js: if(!nodes.length){event.preventDefault();panel.focus();return;}
+      make first := nodes[0],last=nodes[nodes.length-1]
+      # js: if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      # js: else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    # js: });
+    make initial := focus||panel.querySelector("input,button")||panel
+    # js: initial.focus({preventScroll:true});
+  }
+  craft closeSheet() {
+    make overlay := $(".ux-overlay")
+    # js: if(!overlay)return;
+    # js: overlay.remove();
+    make target := sheetReturnFocus
+    # js: sheetReturnFocus=null;
+    # js: if(target&&target.isConnected&&typeof target.focus==="function")target.focus({preventScroll:true});
+  }
+  craft action(label, run, cls) {
+  craft go(id) {
+  craft pref(key, value) {
+  craft focus(minutes) {
+  craft exportSettings() {
+  craft importSettings() {
+  make commands := [["Главный экран","home workspace",()=>go("home")],["Библиотека приложений","apps launcher",()=>go("apps")],["Настройки","settings control",()=>go("settings")],["Переключить тему","theme appearance",()=>pref("theme",state.theme==="dark"?"light":"dark")],["Уменьшить анимацию","motion accessibility",()=>pref("reduceMotion",!state.reduceMotion)],["Высокая контрастность","contrast vision",()=>pref("highContrast",!state.highContrast)],["Режим одной руки","reachability",()=>pref("oneHand",!state.oneHand)],["Энергосбережение","battery",()=>pref("powerSaver",!state.powerSaver)],["Фокус 30 минут","quiet do not disturb",()=>focus(30)],["История уведомлений","notification history",openNotifications]]
+  craft palette() {
+  craft openNotifications() {
+  craft renderTools() {
+  craft context(tile) {
+  craft install() {
+  # js: document.addEventListener("click",e=>{const tile=e.target.closest(".app-tile[data-app]");if(tile){state.notifications.push({title:"Открыто приложение",detail:tile.dataset.app,group:"APP / "+tile.dataset.app,at:Date.now()});state.notifications=state.notifications.slice(-80);persist();}},true);
+  # js: document.addEventListener("offline",()=>toast("Нет сети","Данные остаются локальными"));
+  # js: document.addEventListener("online",()=>toast("Сеть восстановлена","Локальная очередь сохранена; host transport не подключён"));
+  # js: window.DAKAnthemShellUX=Object.freeze({
+    # js: setPreference(key,value){
+      # js: if(key==="theme"&&["dark","light"].includes(value)){pref(key,value);return true;}
+      # js: if(["reduceMotion","highContrast","oneHand","powerSaver"].includes(key)&&typeof value==="boolean"){pref(key,value);return true;}
+      # js: if(key==="fontScale"&&Number.isFinite(value)&&value>=.8&&value<=1.4){pref(key,value);return true;}
+      yield false
+    # js: },
+    # js: getState(){
+      yield Object.freeze({
+        # js: theme:state.theme,reduceMotion:state.reduceMotion,highContrast:state.highContrast,
+        # js: oneHand:state.oneHand,powerSaver:state.powerSaver,fontScale:state.fontScale
+      # js: });
+    }
+  # js: });
+  # js: install();renderTools();apply();
+# js: })();
+}}}}}}}}}}}}}}}

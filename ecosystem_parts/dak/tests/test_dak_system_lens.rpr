@@ -1,0 +1,68 @@
+# Converted from Python: tests/test_dak_system_lens.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: from tools.dak_system_lens import build_report, validate_atlas, validate_cmake_contract
+# class SystemLensContractTests(unittest.TestCase)
+craft SystemLensContractTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / "docs")["mkdir"]()
+    make _ := ((self["root"] / "docs") / "overview.md")["write_text"]("overview", "utf-8")
+    # py-assign: self.atlas = {'schema': 'project-atlas.v1', 'version': 1, 'repository': {'name': 'DAK', 'full_name': 'Ivan-VHS/DAK', 'kind': 'Operating-system integration host', 'subtitle': 'Boot / Kernel / DABI64 / Mora'}, 'summary': 'A connected operating-system project.', 'flow': [{'label': 'Kernel', 'detail': 'Privileged core.'}], 'modules': [{'id': 'kernel', 'path': 'docs/overview.md'}], 'sources': [{'path': 'docs/overview.md'}], 'verification': [{'label': 'Tests', 'command': 'python -m unittest'}], 'boundaries': [{'title': 'Authority', 'detail': 'Capabilities are explicit.'}], 'ecosystem': [{'name': 'Reaper', 'full_name': 'Ivan-VHS/Reaper', 'role': 'Language.'}]}
+    change _tmp_assign := {"schema": "project-atlas.v1", "version": 1, "repository": {"name": "DAK", "full_name": "Ivan-VHS/DAK", "kind": "Operating-system integration host", "subtitle": "Boot / Kernel / DABI64 / Mora"}, "summary": "A connected operating-system project.", "flow": [{"label": "Kernel", "detail": "Privileged core."}], "modules": [{"id": "kernel", "path": "docs/overview.md"}], "sources": [{"path": "docs/overview.md"}], "verification": [{"label": "Tests", "command": "python -m unittest"}], "boundaries": [{"title": "Authority", "detail": "Capabilities are explicit."}], "ecosystem": [{"name": "Reaper", "full_name": "Ivan-VHS/Reaper", "role": "Language."}]}
+}
+
+craft SystemLensContractTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft SystemLensContractTests__test_valid_atlas_resolves_its_references(self) {
+    make _ := self["assertEqual"](validate_atlas(self["atlas"], self["root"]), [])
+}
+
+craft SystemLensContractTests__test_path_traversal_is_rejected(self) {
+    # py-assign: self.atlas['modules'][0]['path'] = '../outside.md'
+    vary _tmp_assign := "../outside.md"
+    make _ := self["assertTrue"](any("('unsafe or invalid path' in e for e in validate_atlas(self.atlas, self.root))"))
+}
+
+craft SystemLensContractTests__test_missing_reference_is_rejected(self) {
+    # py-assign: self.atlas['sources'][0]['path'] = 'docs/missing.md'
+    vary _tmp_assign := "docs/missing.md"
+    make _ := self["assertTrue"](any("('missing path' in e for e in validate_atlas(self.atlas, self.root))"))
+}
+
+craft SystemLensContractTests__test_duplicate_module_ids_are_rejected(self) {
+    make _ := self["atlas"]["modules"]["append"](dict(self["atlas"]["modules"][0]))
+    make _ := self["assertTrue"](any("('duplicate module id' in e for e in validate_atlas(self.atlas, self.root))"))
+}
+
+craft SystemLensContractTests__test_wrong_product_identity_is_rejected(self) {
+    # py-assign: self.atlas['repository']['name'] = 'Duck'
+    vary _tmp_assign := "Duck"
+    make _ := self["assertTrue"](any("('repository.name must be DAK' in e for e in validate_atlas(self.atlas, self.root))"))
+}
+
+craft SystemLensContractTests__test_cmake_accepts_explicit_c11_contract(self) {
+    make cmake := "\n        project(DAK LANGUAGES C)\n        add_library(dak_core STATIC core.c)\n        set(CMAKE_C_STANDARD 11)\n        set(CMAKE_C_STANDARD_REQUIRED ON)\n        set(CMAKE_C_EXTENSIONS OFF)\n        "
+    make _ := self["assertEqual"](validate_cmake_contract(cmake), [])
+}
+
+craft SystemLensContractTests__test_cmake_rejects_implicit_language_defaults(self) {
+    make _ := self["assertGreaterEqual"](len(validate_cmake_contract("project(DAK LANGUAGES C)")), 4)
+}
+
+craft SystemLensContractTests__test_live_repository_audit_has_no_failures(self) {
+    make report := build_report()
+    make _ := self["assertEqual"](report["summary"]["fail"], 0, report)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

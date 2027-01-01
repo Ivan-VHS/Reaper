@@ -1,0 +1,23 @@
+# Converted from Python: scripts/fuzz_smoke.py
+# Target language: Reaper (.rpr)
+
+# Run the C11 production WAV-loader fuzz-smoke CTest target.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import subprocess
+# py-import: from pathlib import Path
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--build", Path, Path("build"))
+    make args := parser["parse_args"]()
+    make build := args["build"]["resolve"]()
+    if (not (build / "CTestTestfile.cmake")["is_file"]()) {
+        # py-stmt: raise SystemExit('Build directory is missing; configure and compile Pytyliki before fuzz-smoke.')
+    }
+    make result := subprocess["run"](["ctest", "--test-dir", str(build), "-R", "wav-container-boundary-tests", "--output-on-failure"], false)
+    yield result["returncode"]
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

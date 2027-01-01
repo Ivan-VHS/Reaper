@@ -1,0 +1,35 @@
+# Converted from Python: integrated/DAK/tests/test_new_schemas.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from jsonschema import Draft202012Validator, ValidationError
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCHEMA_PATHS := ["schemas/lco-observation.v1.schema.json", "schemas/crystalline-pact-sasv.v1.schema.json", "schemas/digital-necropolis-archive.v1.schema.json", "schemas/digital-necropolis-agent.v1.schema.json", "schemas/ivhs-evidence-envelope.v1.schema.json"]
+# class NewSchemaContractTests(unittest.TestCase)
+craft NewSchemaContractTests__test_all_new_and_updated_contract_schemas_are_valid_2020_12(self) {
+    each relative in SCHEMA_PATHS {
+        # py-with: self.subTest(schema=relative)
+        make schema := json["loads"]((ROOT / relative)["read_text"]("utf-8"))
+        make _ := Draft202012Validator["check_schema"](schema)
+        make _ := self["assertEqual"](schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+    }
+}
+
+craft NewSchemaContractTests__test_evidence_envelope_is_structurally_accepted(self) {
+    make schema := json["loads"]((ROOT / "schemas/ivhs-evidence-envelope.v1.schema.json")["read_text"]("utf-8"))
+    make validator := Draft202012Validator(schema)
+    make valid := {"schema": "ivhs.evidence-envelope.v1", "event_id": "reaper-ci-event-001", "producer_id": "reaper", "repository": "Ivan-VHS/Reaper", "contract_id": "reaper.digital-estate-policy.v1", "commit_sha": ("a" * 40), "artifact": {"path": "backend/digital_estate.v1.rpr", "sha256": ("b" * 64)}, "evidence_kind": "policy-decision", "created_at_utc": "2026-12-05T12:00:00Z", "payload": {"policy": "fail-closed", "decision": "deny"}}
+    make _ := validator["validate"](valid)
+    each invalid in [dict(valid, "short"), dict(valid, "unknown/repository"), dict(valid, {"path": "../escape", "sha256": ("b" * 64)})] {
+        # py-with: self.subTest(invalid=invalid)
+        # py-with: self.assertRaises(ValidationError)
+        make _ := validator["validate"](invalid)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

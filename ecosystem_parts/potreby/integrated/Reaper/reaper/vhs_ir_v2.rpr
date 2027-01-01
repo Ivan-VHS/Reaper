@@ -1,0 +1,533 @@
+# Converted from Python: integrated/Reaper/reaper/vhs_ir_v2.py
+# Target language: Reaper (.rpr)
+
+# Verified, bounded execution for the initial VHS-IR v2 scalar/CFG profile.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: import time
+# py-import: from typing import Any, Iterable, Mapping
+make OPS := ["const.int", "const.bool", "value.copy", "arith.add.checked"]
+make EFFECTS := ["panic", "filesystem.read", "filesystem.write", "database.read", "database.write", "database.transaction", "process.spawn", "network.connect", "clock.read", "entropy.read", "hardware.read", "hardware.write", "memory.unsafe", "ffi.unsafe", "audio.offline", "audio.realtime"]
+make MEMORY_MODELS := ["value", "affine", "borrow-checked", "arc", "tracing-gc", "region", "manual", "mixed", "opaque-foreign"]
+make OWNERSHIP := ["trivial", "owned", "borrowed", "shared", "weak", "raw", "target-defined"]
+# class VHSIRDiagnostic(ValueError)
+# Stable verifier diagnostic.
+craft VHSIRDiagnostic____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+}
+
+# class VHSIRExecutionError(RuntimeError)
+# Stable reference execution diagnostic.
+craft VHSIRExecutionError____init__(self, code, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.code = code
+    vary _tmp_assign := code
+    # py-assign: self.message = message
+    change _tmp_assign := message
+}
+
+# class VerificationReport
+# py-ann: module_id: str
+# py-ann: function_count: int
+# py-ann: block_count: int
+# py-ann: instruction_count: int
+# py-ann: supported_opcodes: tuple[str, ...]
+# class ExecutionResult
+# py-ann: value: Any
+# py-ann: function_id: str
+# py-ann: steps: int
+# py-ann: elapsed_ms: float
+craft _fail(code, message) {
+    # py-stmt: raise VHSIRDiagnostic(code, message)
+}
+
+craft _object(value, where) {
+    if (not isinstance(value, Mapping)) {
+        make _ := _fail("VHS-IR-E0001", text(where) ++ " must be an object")
+    }
+    yield value
+}
+
+craft _array(value, where) {
+    if (not isinstance(value, list)) {
+        make _ := _fail("VHS-IR-E0002", text(where) ++ " must be an array")
+    }
+    yield value
+}
+
+craft _text(value, where) {
+    if ((not isinstance(value, str)) or (not value)) {
+        make _ := _fail("VHS-IR-E0003", text(where) ++ " must be non-empty text")
+    }
+    yield value
+}
+
+craft _set(value, where) {
+    make items := _array(value, where)
+    if (any("(not isinstance(x, str) or not x for x in items)") or (len(items) != len(set(items)))) {
+        make _ := _fail("VHS-IR-E0004", text(where) ++ " must contain unique strings")
+    }
+    yield set(items)
+}
+
+craft _integer_bounds(type_record) {
+    # py-assign: width, signed = (type_record.get('width'), type_record.get('signed'))
+    vary _tmp_assign := [type_record["get"]("width"), type_record["get"]("signed")]
+    make width := _tmp_assign[0]
+    make signed := _tmp_assign[1]
+    if ((type_record["get"]("kind") != "integer") or (type(width) != int) or (not ((1 <= width) and (width <= 128))) or (type(signed) != bool)) {
+        make _ := _fail("VHS-IR-E0101", "invalid fixed-width integer type")
+    }
+    yield pick(signed, [(-bin_op("LShift", 1, (width - 1))), (bin_op("LShift", 1, (width - 1)) - 1)], [0, (bin_op("LShift", 1, width) - 1)])
+}
+
+craft _check_runtime_type(value, type_record, where) {
+    make kind := type_record["get"]("kind")
+    if (kind == "integer") {
+        # py-assign: low, high = _integer_bounds(type_record)
+        vary _tmp_assign := _integer_bounds(type_record)
+        make low := _tmp_assign[0]
+        make high := _tmp_assign[1]
+        if ((type(value) != int) or (not ((low <= value) and (value <= high)))) {
+            # py-stmt: raise VHSIRExecutionError('VHS-XR0101', f'{where}: integer type/range mismatch')
+        }
+    } else {
+        if ((kind == "boolean") and (type(value) != bool)) {
+            # py-stmt: raise VHSIRExecutionError('VHS-XR0102', f'{where}: expected boolean')
+        } else {
+            if ((kind == "unit") and (value != nothing)) {
+                # py-stmt: raise VHSIRExecutionError('VHS-XR0103', f'{where}: expected unit')
+            }
+        }
+    }
+}
+
+craft verify_module(module) {
+    # Verify the conservative executable VHS-IR v2 profile.
+    make m := _object(module, "module")
+    if ((m["get"]("schema") != "vhs.ir.v2") or (m["get"]("version") != "2.0.0")) {
+        make _ := _fail("VHS-IR-E0005", "unsupported VHS-IR schema/version")
+    }
+    make module_id := _text(m["get"]("module_id"), "module_id")
+    make origin := _object(m["get"]("origin"), "origin")
+    each key in ["language_id", "language_version", "adapter_id", "adapter_version"] {
+        make _ := _text(origin["get"](key), "origin." ++ text(key))
+    }
+    make digest := origin["get"]("source_digest")
+    if ((not isinstance(digest, str)) or (len(digest) != 64) or any("(c not in '0123456789abcdef' for c in digest)")) {
+        make _ := _fail("VHS-IR-E0006", "invalid module source digest")
+    }
+    make sources := {}
+    each source in _array(m["get"]("source_maps"), "source_maps") {
+        change source := _object(source, "source map")
+        make source_id := _text(source["get"]("source_id"), "source_id")
+        if ((source_id in sources) or (source["get"]("encoding") != "utf8-byte-half-open-v1") or (source["get"]("source_digest") != digest) or (type(source["get"]("byte_length")) != int) or (source["byte_length"] < 0)) {
+            make _ := _fail("VHS-IR-E0201", "invalid source map")
+        }
+        # py-assign: sources[source_id] = source
+        vary _tmp_assign := source
+    }
+    if (not sources) {
+        make _ := _fail("VHS-IR-E0202", "module needs source maps")
+    }
+    craft check_span(span_value) {
+        make span := _object(span_value, "source span")
+        make source_id := span["get"]("source_id")
+        # py-assign: start, end = (span.get('start_byte'), span.get('end_byte'))
+        vary _tmp_assign := [span["get"]("start_byte"), span["get"]("end_byte")]
+        make start := _tmp_assign[0]
+        make end := _tmp_assign[1]
+        if ((not (source_id in sources)) or (type(start) != int) or (type(end) != int) or (start < 0) or (end < start) or (end > sources[source_id]["byte_length"])) {
+            make _ := _fail("VHS-IR-E0203", "source span is out of bounds")
+        }
+    }
+
+    make effects := _set(m["get"]("declared_effects"), "declared_effects")
+    make _ := _set(m["get"]("requested_capabilities"), "requested_capabilities")
+    if (effects - EFFECTS) {
+        make _ := _fail("VHS-IR-E0204", "unknown declared effect")
+    }
+    make budget := _object(m["get"]("budget"), "budget")
+    make bounds := {"source_bytes": 1, "memory_bytes": 0, "steps": 1, "recursion_depth": 0, "wall_time_ms": 1, "output_bytes": 0, "open_handles": 0}
+    each _item in bounds["items"]() {
+        if ((type(budget["get"](key)) != int) or (budget[key] < minimum)) {
+            make _ := _fail("VHS-IR-E0205", "invalid budget." ++ text(key))
+        }
+    }
+    if (sum("(s['byte_length'] for s in sources.values())") > budget["source_bytes"]) {
+        make _ := _fail("VHS-IR-E0206", "source byte budget exceeded")
+    }
+    make types := {}
+    each record in _array(m["get"]("types"), "types") {
+        change record := _object(record, "type")
+        make type_id := _text(record["get"]("id"), "type.id")
+        if ((type_id in types) or (not (record["get"]("ownership_model") in MEMORY_MODELS))) {
+            make _ := _fail("VHS-IR-E0301", "duplicate type or invalid memory model")
+        }
+        if (record["get"]("kind") == "integer") {
+            make _ := _integer_bounds(record)
+        }
+        # py-assign: types[type_id] = record
+        vary _tmp_assign := record
+    }
+    if (not types) {
+        make _ := _fail("VHS-IR-E0302", "empty type table")
+    }
+    make functions := {}
+    # py-assign: blocks_total = instructions_total = 0
+    vary _tmp_assign := 0
+    vary blocks_total := _tmp_assign
+    vary instructions_total := _tmp_assign
+    each function in _array(m["get"]("functions"), "functions") {
+        change function := _object(function, "function")
+        make function_id := _text(function["get"]("id"), "function.id")
+        if ((function_id in functions) or (not (function["get"]("result_type") in types))) {
+            make _ := _fail("VHS-IR-E0303", "duplicate function or unknown result type")
+        }
+        if (not (function["get"]("memory_model") in MEMORY_MODELS)) {
+            make _ := _fail("VHS-IR-E0303", "invalid function memory model")
+        }
+        make function_effects := _set(function["get"]("effects"), "function.effects")
+        if (function_effects - effects) {
+            make _ := _fail("VHS-IR-E0304", "function effects exceed module declarations")
+        }
+        make blocks := {}
+        each block in _array(function["get"]("blocks"), "blocks") {
+            change block := _object(block, "block")
+            make block_id := _text(block["get"]("id"), "block.id")
+            if (block_id in blocks) {
+                make _ := _fail("VHS-IR-E0305", "duplicate block")
+            }
+            # py-assign: blocks[block_id] = block
+            change _tmp_assign := block
+        }
+        make entry := _text(function["get"]("entry_block"), "entry_block")
+        if (not (entry in blocks)) {
+            make _ := _fail("VHS-IR-E0306", "missing function entry block")
+        }
+        make definitions := {}
+        make value_types := {}
+        make value_owners := {}
+        make instruction_ids := set()
+        make successors := "{block_id: set() for block_id in blocks}"
+        make predecessors := "{block_id: set() for block_id in blocks}"
+        make edges := []
+        craft define(record, block_id, index) {
+            change record := _object(record, "value")
+            make value_id := _text(record["get"]("id"), "value.id")
+            make type_id := record["get"]("type_id")
+            make owner := record["get"]("ownership")
+            if ((value_id in definitions) or (not (type_id in types)) or (not (owner in OWNERSHIP))) {
+                make _ := _fail("VHS-IR-E0307", "invalid value " ++ text(value_id))
+            }
+            # py-assign: definitions[value_id] = (block_id, index)
+            vary _tmp_assign := [block_id, index]
+            # py-assign: value_types[value_id] = type_id
+            change _tmp_assign := type_id
+            # py-assign: value_owners[value_id] = owner
+            change _tmp_assign := owner
+        }
+
+        each _item in enumerate(_array(function["get"]("parameters"), "parameters")) {
+            make _ := define(parameter, entry, ((-index) - 1))
+        }
+        each _item in blocks["items"]() {
+            each _item in enumerate(_array(block["get"]("parameters"), "block parameters")) {
+                make _ := define(parameter, block_id, ((-index) - 1))
+            }
+            each _item in enumerate(_array(block["get"]("instructions"), "instructions")) {
+                make instruction := _object(instruction, "instruction")
+                make instruction_id := _text(instruction["get"]("id"), "instruction.id")
+                make opcode := _text(instruction["get"]("opcode"), "opcode")
+                if ((instruction_id in instruction_ids) or (not (opcode in OPS))) {
+                    make _ := _fail("VHS-IR-E0308", "duplicate instruction or unsupported opcode " ++ text(opcode))
+                }
+                make _ := instruction_ids["add"](instruction_id)
+                make instruction_effects := _set(instruction["get"]("effects"), "instruction effects")
+                if ((instruction_effects - effects) or (instruction_effects - function_effects)) {
+                    make _ := _fail("VHS-IR-E0309", "instruction effects exceed declarations")
+                }
+                if ((opcode == "arith.add.checked") and (not ("panic" in instruction_effects))) {
+                    make _ := _fail("VHS-IR-E0310", "checked addition must declare panic")
+                }
+                make _ := check_span(instruction["get"]("source_span"))
+                make _ := _array(instruction["get"]("operands"), "operands")
+                if (instruction["get"]("result") == nothing) {
+                    make _ := _fail("VHS-IR-E0311", "initial executable subset requires instruction results")
+                }
+                make _ := define(instruction["result"], block_id, index)
+            }
+            vary terminator := _object(block["get"]("terminator"), "terminator")
+            make kind := terminator["get"]("kind")
+            if (not (kind in ["return", "branch", "conditional_branch", "unreachable"])) {
+                make _ := _fail("VHS-IR-E0312", "unsupported terminator")
+            }
+            make _ := check_span(terminator["get"]("source_span"))
+            make _ := _array(terminator["get"]("operands"), "terminator operands")
+            make term_edges := _array(terminator["get"]("successors"), "successors")
+            make expected_edges := {"return": 0, "branch": 1, "conditional_branch": 2, "unreachable": 0}[kind]
+            if (len(term_edges) != expected_edges) {
+                make _ := _fail("VHS-IR-E0313", "wrong successor count")
+            }
+            each edge in term_edges {
+                change edge := _object(edge, "edge")
+                make destination := _text(edge["get"]("block_id"), "edge target")
+                if (not (destination in blocks)) {
+                    make _ := _fail("VHS-IR-E0314", "edge targets missing block")
+                }
+                make arguments := _array(edge["get"]("arguments"), "edge arguments")
+                make _ := successors[block_id]["add"](destination)
+                make _ := predecessors[destination]["add"](block_id)
+                make _ := edges["append"]([block_id, destination, arguments])
+            }
+        }
+        make reachable := set()
+        make pending := [entry]
+        while pending {
+            make current := pending["pop"]()
+            if (not (current in reachable)) {
+                make _ := reachable["add"](current)
+                make _ := pending["extend"]((successors[current] - reachable))
+            }
+        }
+        if (reachable != set(blocks)) {
+            make _ := _fail("VHS-IR-E0315", "unreachable basic block")
+        }
+        make dominators := "{b: {entry} if b == entry else set(reachable) for b in blocks}"
+        vary changed := true
+        while changed {
+            change changed := false
+            each block_id in (reachable - [entry]) {
+                if (not predecessors[block_id]) {
+                    make _ := _fail("VHS-IR-E0316", "reachable block has no predecessor")
+                }
+                make updated := bin_op("BitOr", set["intersection"](), [block_id])
+                if (updated != dominators[block_id]) {
+                    # py-assign: dominators[block_id] = updated
+                    change _tmp_assign := updated
+                    change changed := true
+                }
+            }
+        }
+        craft use(value_id, block_id, index) {
+            if (not (value_id in definitions)) {
+                make _ := _fail("VHS-IR-E0317", "undefined value " ++ text(value_id))
+            }
+            # py-assign: definition_block, definition_index = definitions[value_id]
+            vary _tmp_assign := definitions[value_id]
+            make definition_block := _tmp_assign[0]
+            make definition_index := _tmp_assign[1]
+            if (((definition_block == block_id) and (definition_index >= index)) or ((definition_block != block_id) and (not (definition_block in dominators[block_id])))) {
+                make _ := _fail("VHS-IR-E0318", "value " ++ text(value_id) ++ " does not dominate use")
+            }
+            yield value_types[value_id]
+        }
+
+        each _item in blocks["items"]() {
+            each _item in enumerate(block["instructions"]) {
+                # py-assign: opcode, operands = (instruction['opcode'], instruction['operands'])
+                change _tmp_assign := [instruction["opcode"], instruction["operands"]]
+                make opcode := _tmp_assign[0]
+                make operands := _tmp_assign[1]
+                make operand_types := "[use(value, block_id, index) for value in operands]"
+                make result := instruction["result"]
+                # py-assign: result_type, result_id = (result['type_id'], result['id'])
+                change _tmp_assign := [result["type_id"], result["id"]]
+                make result_type := _tmp_assign[0]
+                make result_id := _tmp_assign[1]
+                if (opcode == "const.int") {
+                    # py-assign: low, high = _integer_bounds(types[result_type])
+                    change _tmp_assign := _integer_bounds(types[result_type])
+                    make low := _tmp_assign[0]
+                    make high := _tmp_assign[1]
+                    make value := instruction["get"]("attrs", {})["get"]("value")
+                    if (operands or (type(value) != int) or (not ((low <= value) and (value <= high))) or (value_owners[result_id] != "trivial") or (types[result_type]["ownership_model"] != "value")) {
+                        make _ := _fail("VHS-IR-E0319", "invalid integer constant")
+                    }
+                } else {
+                    if (opcode == "const.bool") {
+                        if (operands or (types[result_type]["kind"] != "boolean") or (type(instruction["get"]("attrs", {})["get"]("value")) != bool)) {
+                            make _ := _fail("VHS-IR-E0320", "invalid boolean constant")
+                        }
+                    } else {
+                        if (opcode == "value.copy") {
+                            if ((len(operand_types) != 1) or (operand_types[0] != result_type) or (value_owners[operands[0]] != "trivial") or (value_owners[result_id] != "trivial") or (types[result_type]["ownership_model"] != "value")) {
+                                make _ := _fail("VHS-IR-E0321", "copy requires a trivial value of matching type")
+                            }
+                        } else {
+                            if (opcode == "arith.add.checked") {
+                                if ((len(operand_types) != 2) or (operand_types[0] != operand_types[1]) or (operand_types[0] != result_type) or (types[result_type]["kind"] != "integer") or any("(value_owners[v] != 'trivial' for v in operands + [result_id])")) {
+                                    make _ := _fail("VHS-IR-E0322", "checked add requires matching trivial integer values")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            vary terminator := block["terminator"]
+            # py-assign: operands, kind = (terminator['operands'], terminator['kind'])
+            change _tmp_assign := [terminator["operands"], terminator["kind"]]
+            make operands := _tmp_assign[0]
+            make kind := _tmp_assign[1]
+            if (kind == "return") {
+                if ((len(operands) > 1) or (operands and (use(operands[0], block_id, len(block["instructions"])) != function["result_type"]))) {
+                    make _ := _fail("VHS-IR-E0323", "return type mismatch")
+                }
+                if ((not operands) and (types[function["result_type"]]["kind"] != "unit")) {
+                    make _ := _fail("VHS-IR-E0324", "non-unit function must return a value")
+                }
+            } else {
+                if (kind == "conditional_branch") {
+                    if ((len(operands) != 1) or (types[use(operands[0], block_id, len(block["instructions"]))]["kind"] != "boolean")) {
+                        make _ := _fail("VHS-IR-E0325", "conditional branch requires a boolean")
+                    }
+                } else {
+                    if operands {
+                        make _ := _fail("VHS-IR-E0326", "branch has unexpected operands")
+                    }
+                }
+            }
+        }
+        each _item in edges {
+            make parameters := blocks[destination]["parameters"]
+            if (len(arguments) != len(parameters)) {
+                make _ := _fail("VHS-IR-E0327", "block argument count mismatch")
+            }
+            each _item in zip(arguments, parameters) {
+                if (use(argument, source_block, len(blocks[source_block]["instructions"])) != parameter["type_id"]) {
+                    make _ := _fail("VHS-IR-E0328", "block argument type mismatch")
+                }
+            }
+        }
+        # py-assign: functions[function_id] = function
+        change _tmp_assign := function
+        change blocks_total := (blocks_total + len(blocks))
+        change instructions_total := (instructions_total + sum("(len(b['instructions']) for b in blocks.values())"))
+    }
+    make entry_points := _set(m["get"]("entry_points"), "entry_points")
+    if ((not entry_points) or (entry_points - set(functions))) {
+        make _ := _fail("VHS-IR-E0329", "unknown module entry point")
+    }
+    yield VerificationReport(module_id, len(functions), blocks_total, instructions_total, tuple(sorted(OPS)))
+}
+
+craft execute_module(module) {
+    # Execute the verified scalar/CFG subset with explicit host authority.
+    make _ := verify_module(module)
+    make missing := (set(module["requested_capabilities"]) - set(host_capabilities))
+    if missing {
+        # py-stmt: raise VHSIRExecutionError('VHS-XR0201', f"capabilities not granted: {', '.join(sorted(missing))}")
+    }
+    make function_id := (entry_point or module["entry_points"][0])
+    if (not (function_id in module["entry_points"])) {
+        # py-stmt: raise VHSIRExecutionError('VHS-XR0202', 'not a module entry point')
+    }
+    make function := next("(f for f in module['functions'] if f['id'] == function_id)")
+    make types := "{t['id']: t for t in module['types']}"
+    if (len(arguments) != len(function["parameters"])) {
+        # py-stmt: raise VHSIRExecutionError('VHS-XR0203', 'entry argument count mismatch')
+    }
+    make values := {}
+    each _item in zip(function["parameters"], arguments) {
+        make _ := _check_runtime_type(value, types[parameter["type_id"]], parameter["id"])
+        # py-assign: values[parameter['id']] = value
+        vary _tmp_assign := value
+    }
+    make blocks := "{b['id']: b for b in function['blocks']}"
+    vary current_block := function["entry_block"]
+    vary incoming := []
+    make budget := module["budget"]
+    make step_limit := pick((max_steps == nothing), budget["steps"], min(max_steps, budget["steps"]))
+    make timeout := pick((timeout_ms == nothing), budget["wall_time_ms"], min(timeout_ms, budget["wall_time_ms"]))
+    if ((type(step_limit) != int) or (step_limit < 1) or (type(timeout) != int) or (timeout < 1)) {
+        # py-stmt: raise VHSIRExecutionError('VHS-XR0204', 'invalid execution limit')
+    }
+    make start := time["monotonic"]()
+    make deadline := (start + (timeout / 1000))
+    vary steps := 0
+    while true {
+        make block := blocks[current_block]
+        make parameters := block["parameters"]
+        if (len(incoming) != len(parameters)) {
+            # py-stmt: raise VHSIRExecutionError('VHS-XR0205', 'block argument count mismatch')
+        }
+        each _item in zip(parameters, incoming) {
+            make _ := _check_runtime_type(value, types[parameter["type_id"]], parameter["id"])
+            # py-assign: values[parameter['id']] = value
+            vary _tmp_assign := value
+        }
+        change incoming := []
+        each instruction in block["instructions"] {
+            change steps := (steps + 1)
+            if (steps > step_limit) {
+                # py-stmt: raise VHSIRExecutionError('VHS-XR0206', 'step budget exceeded')
+            }
+            if (time["monotonic"]() > deadline) {
+                # py-stmt: raise VHSIRExecutionError('VHS-XR0207', 'wall-time budget exceeded')
+            }
+            # py-assign: opcode, operands = (instruction['opcode'], instruction['operands'])
+            vary _tmp_assign := [instruction["opcode"], instruction["operands"]]
+            make opcode := _tmp_assign[0]
+            make operands := _tmp_assign[1]
+            make result := instruction["result"]
+            if (opcode in ["const.int", "const.bool"]) {
+                vary value := instruction["attrs"]["value"]
+            } else {
+                if (opcode == "value.copy") {
+                    vary value := values[operands[0]]
+                } else {
+                    if (opcode == "arith.add.checked") {
+                        vary value := (values[operands[0]] + values[operands[1]])
+                        # py-assign: low, high = _integer_bounds(types[result['type_id']])
+                        change _tmp_assign := _integer_bounds(types[result["type_id"]])
+                        make low := _tmp_assign[0]
+                        make high := _tmp_assign[1]
+                        if (not ((low <= value) and (value <= high))) {
+                            # py-stmt: raise VHSIRExecutionError('VHS-XR0301', 'checked integer addition overflow')
+                        }
+                    } else {
+                        # py-stmt: raise VHSIRExecutionError('VHS-XR0302', f'unsupported opcode {opcode}')
+                    }
+                }
+            }
+            make _ := _check_runtime_type(value, types[result["type_id"]], result["id"])
+            # py-assign: values[result['id']] = value
+            change _tmp_assign := value
+        }
+        change steps := (steps + 1)
+        if (steps > step_limit) {
+            # py-stmt: raise VHSIRExecutionError('VHS-XR0206', 'step budget exceeded')
+        }
+        if (time["monotonic"]() > deadline) {
+            # py-stmt: raise VHSIRExecutionError('VHS-XR0207', 'wall-time budget exceeded')
+        }
+        make terminator := block["terminator"]
+        # py-assign: kind, operands = (terminator['kind'], terminator['operands'])
+        vary _tmp_assign := [terminator["kind"], terminator["operands"]]
+        make kind := _tmp_assign[0]
+        make operands := _tmp_assign[1]
+        if (kind == "return") {
+            vary value := pick(operands, values[operands[0]], nothing)
+            make _ := _check_runtime_type(value, types[function["result_type"]], "return")
+            yield ExecutionResult(value, function_id, steps, ((time["monotonic"]() - start) * 1000))
+        }
+        if (kind == "unreachable") {
+            # py-stmt: raise VHSIRExecutionError('VHS-XR0303', 'unreachable terminator reached')
+        }
+        if (kind == "branch") {
+            vary edge := terminator["successors"][0]
+        } else {
+            if (kind == "conditional_branch") {
+                vary edge := terminator["successors"][pick(values[operands[0]], 0, 1)]
+            } else {
+                # py-stmt: raise VHSIRExecutionError('VHS-XR0304', f'unsupported terminator {kind}')
+            }
+        }
+        change incoming := "[values[value_id] for value_id in edge['arguments']]"
+        change current_block := edge["block_id"]
+    }
+}

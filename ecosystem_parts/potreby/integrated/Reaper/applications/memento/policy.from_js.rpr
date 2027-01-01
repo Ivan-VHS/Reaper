@@ -1,0 +1,148 @@
+# Converted from JavaScript: integrated/Reaper/applications/memento/policy.js
+# Target language: Reaper (.rpr)
+
+make MAX_PRIORITY := 100
+make MAX_SNOOZES := 20
+make MAX_DEPENDENCIES := 12
+make DIGEST_COOLDOWN_MS := 30 * 60 * 1000
+make NOTE_COOLDOWN_MS := 90 * 60 * 1000
+
+craft boundedPriority(value) {
+  yield Math.max(0, Math.min(MAX_PRIORITY, value))
+}
+
+# /**
+ # * Browser-host adapter for the normative Reaper policy in policy.rpr.
+ # * Record: [state, minutesUntilDue, priority, snoozeCount, consent, quietHours].
+ # */
+craft evaluateMementoRecord(record) {
+  # js: if (!Array.isArray(record) || record.length !== 6) return ["invalid", "none", 0];
+  # js: const [state, minutesUntilDue, priority, snoozeCount, consent, quietHours] = record;
+  # js: if (
+    # js: typeof state !== "string" ||
+    # js: !Number.isFinite(minutesUntilDue) ||
+    # js: !Number.isFinite(priority) ||
+    # js: !Number.isInteger(snoozeCount) ||
+    # js: priority < 0 || priority > MAX_PRIORITY ||
+    # js: snoozeCount < 0 || snoozeCount > MAX_SNOOZES ||
+    # js: typeof consent !== "boolean" ||
+    # js: typeof quietHours !== "boolean"
+  # js: ) return ["invalid", "none", 0];
+
+  # js: if (state === "done") return ["completed", "none", 0];
+  # js: if (state === "waiting") {
+    yield minutesUntilDue <= 0
+      # js: ? ["waiting", "follow_up_due", boundedPriority(priority + 10)]
+      # js: : ["waiting", "dependency_hold", 0];
+  }
+  # js: if (state === "blocked") return ["waiting", "dependency_hold", 0];
+  # js: if (state === "paused") return ["paused", "none", 0];
+  # js: if (state === "inbox") return ["inbox", "none", 0];
+  # js: if (state !== "active") return ["invalid", "none", 0];
+  # Repeated deferral is an in-app planning signal, not a push notification.
+  # js: if (snoozeCount >= 3 && minutesUntilDue <= 120) return ["friction", "replan", 0];
+  # js: if (!consent) return ["consent_required", "none", 0];
+  # js: if (quietHours) return ["quiet_hours", "defer", 0];
+  # js: if (minutesUntilDue < 0) return ["overdue", "return_now", boundedPriority(priority + 40)];
+  # js: if (minutesUntilDue <= 15) return ["imminent", "gentle_nudge", boundedPriority(priority + 25)];
+  # js: if (minutesUntilDue <= 120) return ["upcoming", "heads_up", boundedPriority(priority + 10)];
+  yield ["settled", "none", priority]
+}
+
+craft dependencyIds(note) {
+  # js: if (Array.isArray(note?.dependsOnIds)) {
+    yield [...new Set(note.dependsOnIds.filter((id) => typeof id === "string" && id.length > 0))].slice(0, MAX_DEPENDENCIES)
+  }
+  yield typeof note?.afterNoteId === "string" && note.afterNoteId ? [note.afterNoteId] : []
+}
+
+craft dependenciesComplete(note, notes) {
+  make ids := dependencyIds(note)
+  # js: if (!ids.length) return true;
+  make byId := new Map(notes.map((item) => [item.id, item]))
+  yield ids.every((id) => byId.get(id)?.state === "done")
+}
+
+# /** Return true when the proposed edges would introduce a dependency cycle. */
+craft wouldCreateDependencyCycle(noteId, proposedDependencyIds, notes) {
+  make proposed := [...new Set(proposedDependencyIds)]
+  # js: if (proposed.includes(noteId)) return true;
+  # js: if (proposed.length > MAX_DEPENDENCIES) return true;
+
+  make byId := new Map(notes.map((item) => [item.id, item]))
+  make visiting := new Set()
+  make visited := new Set()
+  craft reachesTarget(currentId) {
+    # js: if (currentId === noteId) return true;
+    # js: if (visiting.has(currentId)) return false;
+    # js: if (visited.has(currentId)) return false;
+    # js: visiting.add(currentId);
+    make current := byId.get(currentId)
+    # js: for (const dependencyId of dependencyIds(current)) {
+      # js: if (reachesTarget(dependencyId)) return true;
+    }
+    # js: visiting.delete(currentId);
+    # js: visited.add(currentId);
+    yield false
+  }
+  yield proposed.some(reachesTarget)
+}
+
+craft isWithinQuietHours(now, quietHours) {
+  # js: if (!quietHours?.enabled) return false;
+  make start := parseClock(quietHours.start)
+  make end := parseClock(quietHours.end)
+  # js: if (start === null || end === null || start === end) return false;
+  make date := new Date(now)
+  make current := date.getHours() * 60 + date.getMinutes()
+  yield start < end ? current >= start && current < end : current >= start || current < end
+}
+
+craft parseClock(value) {
+  # js: if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  # js: const [hours, minutes] = value.split(":").map(Number);
+  yield hours * 60 + minutes
+}
+
+# /** Build one calm digest. External waits only enter after their explicit follow-up time. */
+craft buildNotificationDigest(notes, now, preferences) {
+  # js: if (!preferences.notificationsEnabled) return { status: "disabled", items: [], remaining: 0 };
+  # js: if (preferences.digestEnabled === false) return { status: "digest_disabled", items: [], remaining: 0 };
+  # js: if (isWithinQuietHours(now, preferences.quietHours)) return { status: "quiet_hours", items: [], remaining: 0 };
+  # js: if (Number.isFinite(preferences.lastDigestAt) && now - preferences.lastDigestAt < DIGEST_COOLDOWN_MS) {
+    yield { status: "throttled", items: [], remaining: 0 }
+  }
+
+  make candidates := []
+  # js: for (const note of notes) {
+    # js: if (!note || note.state !== "active" || !note.dueAt) continue;
+    make dueAt := Date.parse(note.dueAt)
+    # js: if (!Number.isFinite(dueAt)) continue;
+    # js: if (Number.isFinite(note.lastNotifiedAt) && now - note.lastNotifiedAt < NOTE_COOLDOWN_MS) continue;
+    make minutesUntilDue := Math.floor((dueAt - now) / 60000)
+    make decision := evaluateMementoRecord([
+      # js: note.state,
+      # js: minutesUntilDue,
+      # js: note.priority,
+      # js: note.snoozeCount ?? 0,
+      # js: true,
+      # js: false,
+    # js: ]);
+    # js: if (decision[1] === "return_now" || decision[1] === "gentle_nudge") {
+      # js: candidates.push({ id: note.id, title: note.title, state: decision[0], priority: decision[2] });
+    }
+  }
+
+  # js: candidates.sort((left, right) => right.priority - left.priority || left.title.localeCompare(right.title, "ru"));
+  # js: if (candidates.length === 0) return { status: "empty", items: [], remaining: 0 };
+  yield { status: "ready", items: candidates.slice(0, 3), remaining: Math.max(0, candidates.length - 3) }
+}
+
+make MEMENTO_POLICY_LIMITS := Object.freeze({
+  # js: digestCooldownMs: DIGEST_COOLDOWN_MS,
+  # js: noteCooldownMs: NOTE_COOLDOWN_MS,
+  # js: maxPriority: MAX_PRIORITY,
+  # js: maxSnoozes: MAX_SNOOZES,
+  # js: maxDependencies: MAX_DEPENDENCIES,
+  # js: reframeAfterSnoozes: 3,
+# js: });

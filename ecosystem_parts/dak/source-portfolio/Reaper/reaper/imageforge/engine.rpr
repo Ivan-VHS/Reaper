@@ -1,0 +1,525 @@
+# Converted from Python: source-portfolio/Reaper/reaper/imageforge/engine.py
+# Target language: Reaper (.rpr)
+
+# Offline AI image generation backed by local Diffusers weights.
+# py-import: from __future__ import annotations
+# py-import: import gc
+# py-import: import inspect
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import time
+# py-import: import uuid
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .models import ModelSpec, discover_models
+# class ImageForgeError(RuntimeError)
+# A user-correctable ImageForge error.
+# class ImageRequest
+# py-ann: model: str
+# py-ann: prompt: str
+make task := "text2img"
+make negative_prompt := ""
+make width := 1024
+make height := 1024
+make steps := 30
+make guidance_scale := 7.0
+make seed := (-1)
+make image := nothing
+make mask := nothing
+make control_image := nothing
+make strength := 0.65
+make scheduler := "default"
+make lora := nothing
+make controlnet_scale := 1.0
+make num_images := 1
+# @classmethod
+craft ImageRequest__from_payload(cls, payload) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ImageForgeError('Request body must be a JSON object')
+    }
+    make unknown := (set(payload) - set(cls["__dataclass_fields__"]))
+    if unknown {
+        # py-stmt: raise ImageForgeError(f"Unknown request fields: {', '.join(sorted(unknown))}")
+    }
+    # py-try
+    make request := cls()
+    # py-except TypeError
+    # py-stmt: raise ImageForgeError(str(exc)) from exc
+    make _ := request["validate"]()
+    yield request
+}
+
+craft ImageRequest__validate(self) {
+    make string_fields := ["model", "prompt", "task", "negative_prompt", "scheduler"]
+    each field_name in string_fields {
+        if (not isinstance(getattr(self, field_name), str)) {
+            # py-stmt: raise ImageForgeError(f'{field_name} must be a string')
+        }
+    }
+    each field_name in ["image", "mask", "control_image", "lora"] {
+        vary value := getattr(self, field_name)
+        if ((value != nothing) and (not isinstance(value, str))) {
+            # py-stmt: raise ImageForgeError(f'{field_name} must be a local file path or null')
+        }
+    }
+    each field_name in ["width", "height", "steps", "seed", "num_images"] {
+        if (type(getattr(self, field_name)) != int) {
+            # py-stmt: raise ImageForgeError(f'{field_name} must be an integer')
+        }
+    }
+    each field_name in ["guidance_scale", "strength", "controlnet_scale"] {
+        vary value := getattr(self, field_name)
+        if (isinstance(value, bool) or (not isinstance(value, [int, float])) or (not math["isfinite"](value))) {
+            # py-stmt: raise ImageForgeError(f'{field_name} must be a finite number')
+        }
+    }
+    if ((not isinstance(self["model"], str)) or (not self["model"]["strip"]())) {
+        # py-stmt: raise ImageForgeError('A local model id is required')
+    }
+    if ((not isinstance(self["prompt"], str)) or (not self["prompt"]["strip"]())) {
+        # py-stmt: raise ImageForgeError('Prompt must not be empty')
+    }
+    if (not (self["task"] in ["text2img", "img2img", "inpaint", "outpaint", "upscale", "controlnet"])) {
+        # py-stmt: raise ImageForgeError(f'Unsupported task: {self.task}')
+    }
+    if (not (((64 <= self["width"]) and (self["width"] <= 4096)) and ((64 <= self["height"]) and (self["height"] <= 4096)))) {
+        # py-stmt: raise ImageForgeError('Width and height must be between 64 and 4096 pixels')
+    }
+    if ((self["width"] % 8) or (self["height"] % 8)) {
+        # py-stmt: raise ImageForgeError('Width and height must be multiples of 8')
+    }
+    if ((self["width"] * self["height"]) > 16000000) {
+        # py-stmt: raise ImageForgeError('Image exceeds the 16-megapixel generation safety limit')
+    }
+    if (((self["width"] * self["height"]) * self["num_images"]) > 64000000) {
+        # py-stmt: raise ImageForgeError('Batch exceeds the 64-megapixel aggregate generation budget')
+    }
+    if (not ((1 <= self["steps"]) and (self["steps"] <= 150))) {
+        # py-stmt: raise ImageForgeError('Steps must be between 1 and 150')
+    }
+    if (not ((0.0 <= self["guidance_scale"]) and (self["guidance_scale"] <= 30.0))) {
+        # py-stmt: raise ImageForgeError('guidance_scale must be between 0 and 30')
+    }
+    if (not ((0.0 < self["strength"]) and (self["strength"] <= 1.0))) {
+        # py-stmt: raise ImageForgeError('strength must be greater than 0 and at most 1')
+    }
+    if (not ((0.0 <= self["controlnet_scale"]) and (self["controlnet_scale"] <= 2.0))) {
+        # py-stmt: raise ImageForgeError('controlnet_scale must be between 0 and 2')
+    }
+    if (not ((1 <= self["num_images"]) and (self["num_images"] <= 8))) {
+        # py-stmt: raise ImageForgeError('num_images must be between 1 and 8')
+    }
+    if (not (self["scheduler"] in ["default", "dpmpp", "euler", "ddim", "unipc"])) {
+        # py-stmt: raise ImageForgeError('scheduler must be default, dpmpp, euler, ddim or unipc')
+    }
+    if ((self["seed"] < (-1)) or (self["seed"] > ((2 ** 64) - 1))) {
+        # py-stmt: raise ImageForgeError('seed must be -1 (random) or an unsigned 64-bit integer')
+    }
+    if ((self["task"] in ["img2img", "inpaint", "outpaint", "upscale"]) and (not self["image"])) {
+        # py-stmt: raise ImageForgeError(f'task {self.task} requires an input image')
+    }
+    if ((self["task"] == "inpaint") and (not self["mask"])) {
+        # py-stmt: raise ImageForgeError('inpaint requires a mask image (white = regenerate, black = preserve)')
+    }
+    if ((self["task"] == "controlnet") and (not self["control_image"])) {
+        # py-stmt: raise ImageForgeError('controlnet requires a control_image')
+    }
+    each _item in [["image", self["image"]], ["mask", self["mask"]], ["control_image", self["control_image"]]] {
+        if (value and (not Path(value)["expanduser"]()["is_file"]())) {
+            # py-stmt: raise ImageForgeError(f'{label} file does not exist: {value}')
+        }
+    }
+}
+
+# class ImageResult
+# py-ann: generation_id: str
+# py-ann: image_path: str
+# py-ann: image_paths: tuple[str, ...]
+# py-ann: metadata_path: str
+# py-ann: model: str
+# py-ann: task: str
+# py-ann: seed: int
+# py-ann: width: int
+# py-ann: height: int
+# py-ann: elapsed_seconds: float
+craft ImageResult__to_dict(self) {
+    yield asdict(self)
+}
+
+# class ImageForge
+# Local, cached Diffusers inference runtime. No model downloads are performed.
+craft ImageForge____init__(self, models_dir, output_dir, device, low_vram) {
+    # py-assign: self.models_dir = Path(models_dir).expanduser().resolve()
+    vary _tmp_assign := Path(models_dir)["expanduser"]()["resolve"]()
+    # py-assign: self.output_dir = Path(output_dir).expanduser().resolve()
+    change _tmp_assign := Path(output_dir)["expanduser"]()["resolve"]()
+    # py-assign: self.device, self.low_vram = (device, low_vram)
+    change _tmp_assign := [device, low_vram]
+    # py-ann: self._pipelines: dict[tuple[str, str], tuple[Any, Any]] = {}
+    # py-ann: self._default_schedulers: dict[tuple[str, str], tuple[Any, Any] | None] = {}
+    # py-ann: self._models: dict[str, ModelSpec] = {}
+    make _ := self["refresh_models"]()
+}
+
+craft ImageForge__refresh_models(self) {
+    # py-assign: self._models = {item.model_id: item for item in discover_models(self.models_dir)}
+    vary _tmp_assign := "{item.model_id: item for item in discover_models(self.models_dir)}"
+    yield list(self["_models"]["values"]())
+}
+
+craft ImageForge__list_models(self) {
+    yield "[item.to_dict() for item in self.refresh_models()]"
+}
+
+# @staticmethod
+craft ImageForge___dependencies() {
+    # py-try
+    # py-import: import torch
+    # py-import: import diffusers
+    # py-except ImportError
+    # py-stmt: raise ImageForgeError("Inference dependencies are missing. Install with: pip install -e '.[imageforge]'") from exc
+    yield [torch, diffusers]
+}
+
+craft ImageForge___device_dtype(self, torch) {
+    vary device := self["device"]
+    if (device == "auto") {
+        if torch["cuda"]["is_available"]() {
+            change device := "cuda"
+        } else {
+            if (getattr(torch["backends"], "mps", nothing) and torch["backends"]["mps"]["is_available"]()) {
+                change device := "mps"
+            } else {
+                change device := "cpu"
+            }
+        }
+    }
+    if (not (device in ["cuda", "mps", "cpu"])) {
+        # py-stmt: raise ImageForgeError(f'Unsupported inference device: {device}')
+    }
+    vary dtype := pick((device in ["cuda", "mps"]), torch["float16"], torch["float32"])
+    if ((device == "cuda") and getattr(torch["cuda"], "is_bf16_supported", "lambda: False")()) {
+        change dtype := torch["bfloat16"]
+    }
+    yield [device, dtype]
+}
+
+craft ImageForge___release_cached_pipelines(self, torch) {
+    make _ := self["_pipelines"]["clear"]()
+    make _ := self["_default_schedulers"]["clear"]()
+    make _ := gc["collect"]()
+    # py-try
+    if torch["cuda"]["is_available"]() {
+        make _ := torch["cuda"]["empty_cache"]()
+    } else {
+        make mps := getattr(getattr(torch, "backends", nothing), "mps", nothing)
+        if ((mps != nothing) and mps["is_available"]()) {
+            make empty_cache := getattr(getattr(torch, "mps", nothing), "empty_cache", nothing)
+            if callable(empty_cache) {
+                make _ := empty_cache()
+            }
+        }
+    }
+    # py-except (AttributeError, RuntimeError)
+    # pass
+}
+
+# @staticmethod
+craft ImageForge___pipeline_class(task) {
+    yield {"text2img": "AutoPipelineForText2Image", "img2img": "AutoPipelineForImage2Image", "inpaint": "AutoPipelineForInpainting", "outpaint": "AutoPipelineForInpainting", "upscale": "StableDiffusionUpscalePipeline", "controlnet": "StableDiffusionControlNetPipeline"}[task]
+}
+
+craft ImageForge___load_pipeline(self, spec, task) {
+    # py-assign: torch, diffusers = self._dependencies()
+    vary _tmp_assign := self["_dependencies"]()
+    make torch := _tmp_assign[0]
+    make diffusers := _tmp_assign[1]
+    # py-assign: device, dtype = self._device_dtype(torch)
+    change _tmp_assign := self["_device_dtype"](torch)
+    make device := _tmp_assign[0]
+    make dtype := _tmp_assign[1]
+    make key := [spec["model_id"], task]
+    if (key in self["_pipelines"]) {
+        # py-assign: pipeline, torch_ref = self._pipelines[key]
+        change _tmp_assign := self["_pipelines"][key]
+        vary pipeline := _tmp_assign[0]
+        make torch_ref := _tmp_assign[1]
+        yield [pipeline, torch_ref, device]
+    }
+    if self["_pipelines"] {
+        make _ := self["_release_cached_pipelines"](torch)
+    }
+    make pipeline_name := (spec["pipeline_for"](task) or self["_pipeline_class"](task))
+    make pipeline_type := getattr(diffusers, pipeline_name, nothing)
+    if ((pipeline_type == nothing) or (not callable(getattr(pipeline_type, "from_pretrained", nothing)))) {
+        # py-stmt: raise ImageForgeError(f'Installed Diffusers does not export a compatible pipeline class: {pipeline_name}')
+    }
+    make kwargs := {"torch_dtype": dtype, "local_files_only": true, "use_safetensors": true}
+    if spec["variant"] {
+        # py-assign: kwargs['variant'] = spec.variant
+        change _tmp_assign := spec["variant"]
+    }
+    if (task == "controlnet") {
+        if (not spec["controlnet_path"]) {
+            # py-stmt: raise ImageForgeError(f'Model {spec.model_id} has no local ControlNet configured')
+        }
+        make controlnet_type := getattr(diffusers, "ControlNetModel", nothing)
+        if (controlnet_type == nothing) {
+            # py-stmt: raise ImageForgeError('Installed Diffusers does not provide ControlNetModel')
+        }
+        # py-assign: kwargs['controlnet'] = controlnet_type.from_pretrained(str(spec.controlnet_path), torch_dtype=dtype, local_files_only=True)
+        change _tmp_assign := controlnet_type["from_pretrained"](str(spec["controlnet_path"]), dtype, true)
+    }
+    # py-try
+    vary pipeline := pipeline_type["from_pretrained"](str(spec["path"]))
+    if (self["low_vram"] and (device == "cuda") and hasattr(pipeline, "enable_model_cpu_offload")) {
+        make _ := pipeline["enable_model_cpu_offload"]()
+    } else {
+        change pipeline := pipeline["to"](device)
+    }
+    if hasattr(pipeline, "set_progress_bar_config") {
+        make _ := pipeline["set_progress_bar_config"](true)
+    }
+    # py-except Exception
+    # py-stmt: raise ImageForgeError(f'Could not load local model {spec.model_id}: {exc}') from exc
+    # py-assign: self._pipelines[key] = (pipeline, torch)
+    change _tmp_assign := [pipeline, torch]
+    make scheduler := getattr(pipeline, "scheduler", nothing)
+    if ((scheduler != nothing) and hasattr(scheduler, "config")) {
+        # py-assign: self._default_schedulers[key] = (scheduler.__class__, scheduler.config)
+        change _tmp_assign := [scheduler["__class__"], scheduler["config"]]
+    } else {
+        # py-assign: self._default_schedulers[key] = None
+        change _tmp_assign := nothing
+    }
+    yield [pipeline, torch, device]
+}
+
+# @staticmethod
+craft ImageForge___apply_scheduler(pipeline, name, diffusers, default_scheduler) {
+    if (name == "default") {
+        if (default_scheduler != nothing) {
+            # py-assign: scheduler_type, config = default_scheduler
+            vary _tmp_assign := default_scheduler
+            make scheduler_type := _tmp_assign[0]
+            make config := _tmp_assign[1]
+            # py-assign: pipeline.scheduler = scheduler_type.from_config(config)
+            vary _tmp_assign := scheduler_type["from_config"](config)
+        }
+        yield nothing
+    }
+    if (default_scheduler == nothing) {
+        # py-stmt: raise ImageForgeError('The selected model pipeline does not expose a configurable scheduler')
+    }
+    make class_name := {"dpmpp": "DPMSolverMultistepScheduler", "euler": "EulerDiscreteScheduler", "ddim": "DDIMScheduler", "unipc": "UniPCMultistepScheduler"}[name]
+    make scheduler_type := getattr(diffusers, class_name, nothing)
+    if (scheduler_type == nothing) {
+        # py-stmt: raise ImageForgeError(f'Scheduler {name} is unavailable in installed Diffusers')
+    }
+    make config := pick((default_scheduler != nothing), default_scheduler[1], pipeline["scheduler"]["config"])
+    # py-assign: pipeline.scheduler = scheduler_type.from_config(config)
+    vary _tmp_assign := scheduler_type["from_config"](config)
+}
+
+# @staticmethod
+craft ImageForge___adapt_pipeline_kwargs(pipeline, kwargs, required_fields) {
+    # Adapt known Diffusers parameter aliases without dropping required inputs.
+    # py-try
+    make parameters := inspect["signature"](pipeline["__call__"])["parameters"]
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise ImageForgeError(f'Cannot inspect the selected model pipeline signature: {exc}') from exc
+    make keyword_parameters := "{name: item for name, item in parameters.items() if item.kind in {inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY}}"
+    make aliases := {"guidance_scale": ["true_cfg_scale"], "num_inference_steps": ["steps"], "num_images_per_prompt": ["num_images"], "image": ["input_image", "control_image"], "mask_image": ["mask"], "controlnet_conditioning_scale": ["conditioning_scale"]}
+    make adapted := {}
+    make resolved_fields := set()
+    make accepts_extra := any("(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())")
+    each _item in kwargs["items"]() {
+        if (name in keyword_parameters) {
+            # py-assign: adapted[name] = value
+            vary _tmp_assign := value
+            make _ := resolved_fields["add"](name)
+            continue
+        }
+        make replacement := next("(alias for alias in aliases.get(name, ()) if alias in keyword_parameters)", nothing)
+        if (replacement != nothing) {
+            # py-assign: adapted[replacement] = value
+            vary _tmp_assign := value
+            make _ := resolved_fields["add"](name)
+            continue
+        }
+        if accepts_extra {
+            # py-assign: adapted[name] = value
+            vary _tmp_assign := value
+            make _ := resolved_fields["add"](name)
+        }
+    }
+    make missing := sorted((set(required_fields) - resolved_fields))
+    if missing {
+        # py-stmt: raise ImageForgeError('Selected pipeline cannot accept required generation inputs: ' + ', '.join(missing) + '. Configure a compatible pipeline class in imageforge.json.')
+    }
+    yield adapted
+}
+
+# @staticmethod
+craft ImageForge___open_image(path, size, mode) {
+    # py-try
+    # py-import: from PIL import Image, ImageOps
+    # py-except ImportError
+    # py-stmt: raise ImageForgeError('Pillow is missing. Install it with: pip install Pillow') from exc
+    # py-try
+    vary image := ImageOps["exif_transpose"](Image["open"](Path(path)["expanduser"]()))["convert"](mode)
+    # py-except Exception
+    # py-stmt: raise ImageForgeError(f'Cannot read image {path}: {exc}') from exc
+    if size {
+        make resampling := getattr(Image, "Resampling", Image)
+        make method := pick((mode == "L"), resampling["NEAREST"], resampling["LANCZOS"])
+        change image := ImageOps["fit"](image, size, method, [0.5, 0.5])
+    }
+    yield image
+}
+
+craft ImageForge___prepare_outpaint(self, path, width, height) {
+    # py-try
+    # py-import: from PIL import Image, ImageDraw
+    # py-except ImportError
+    # py-stmt: raise ImageForgeError('Pillow is missing. Install it with: pip install Pillow') from exc
+    make source := self["_open_image"](path)
+    make _ := source["thumbnail"]([width, height], getattr(Image, "Resampling", Image)["LANCZOS"])
+    # py-assign: x, y = ((width - source.width) // 2, (height - source.height) // 2)
+    vary _tmp_assign := [((width - source["width"]) // 2), ((height - source["height"]) // 2)]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    make canvas := Image["new"]("RGB", [width, height], [127, 127, 127])
+    make _ := canvas["paste"](source, [x, y])
+    make mask := Image["new"]("L", [width, height], 255)
+    make _ := ImageDraw["Draw"](mask)["rectangle"]([x, y, ((x + source["width"]) - 1), ((y + source["height"]) - 1)], 0)
+    yield [canvas, mask]
+}
+
+craft ImageForge__generate(self, request) {
+    if isinstance(request, dict) {
+        change request := ImageRequest["from_payload"](request)
+    }
+    make _ := request["validate"]()
+    vary spec := self["_models"]["get"](request["model"])
+    if (spec == nothing) {
+        make _ := self["refresh_models"]()
+        change spec := self["_models"]["get"](request["model"])
+    }
+    if (spec == nothing) {
+        # py-stmt: raise ImageForgeError(f"Unknown local model '{request.model}'. Run 'reaper-imageforge models'.")
+    }
+    if (not spec["supports"](request["task"])) {
+        # py-stmt: raise ImageForgeError(f'Model {spec.model_id} does not declare support for {request.task}')
+    }
+    # py-assign: pipeline, torch, device = self._load_pipeline(spec, request.task)
+    vary _tmp_assign := self["_load_pipeline"](spec, request["task"])
+    make pipeline := _tmp_assign[0]
+    make torch := _tmp_assign[1]
+    make device := _tmp_assign[2]
+    # py-assign: _, diffusers = self._dependencies()
+    change _tmp_assign := self["_dependencies"]()
+    make _ := _tmp_assign[0]
+    make diffusers := _tmp_assign[1]
+    make _ := self["_apply_scheduler"](pipeline, request["scheduler"], diffusers, self["_default_schedulers"]["get"]([spec["model_id"], request["task"]]))
+    make seed := pick((request["seed"] >= 0), request["seed"], int["from_bytes"](os["urandom"](4), "big"))
+    make generator := torch["Generator"](pick((device == "cuda"), device, "cpu"))["manual_seed"](seed)
+    vary kwargs := {"prompt": request["prompt"], "negative_prompt": (request["negative_prompt"] or nothing), "num_inference_steps": request["steps"], "guidance_scale": request["guidance_scale"], "width": request["width"], "height": request["height"], "generator": generator, "num_images_per_prompt": request["num_images"]}
+    if (request["task"] == "img2img") {
+        make _ := kwargs["update"](self["_open_image"](request["image"], [request["width"], request["height"]]), request["strength"])
+    } else {
+        if (request["task"] == "inpaint") {
+            make _ := kwargs["update"](self["_open_image"](request["image"], [request["width"], request["height"]]), self["_open_image"](request["mask"], [request["width"], request["height"]], "L"), request["strength"])
+        } else {
+            if (request["task"] == "outpaint") {
+                # py-assign: image, mask = self._prepare_outpaint(request.image, request.width, request.height)
+                change _tmp_assign := self["_prepare_outpaint"](request["image"], request["width"], request["height"])
+                make image := _tmp_assign[0]
+                make mask := _tmp_assign[1]
+                make _ := kwargs["update"](image, mask, request["strength"])
+            } else {
+                if (request["task"] == "controlnet") {
+                    make _ := kwargs["update"](self["_open_image"](request["control_image"], [request["width"], request["height"]]), request["controlnet_scale"])
+                } else {
+                    if (request["task"] == "upscale") {
+                        change kwargs := {"prompt": request["prompt"], "image": self["_open_image"](request["image"]), "num_inference_steps": request["steps"], "generator": generator, "num_images_per_prompt": request["num_images"]}
+                    }
+                }
+            }
+        }
+    }
+    if hasattr(pipeline, "unload_lora_weights") {
+        make _ := pipeline["unload_lora_weights"]()
+    }
+    if request["lora"] {
+        make lora_path := Path(request["lora"])["expanduser"]()["resolve"]()
+        if (not lora_path["is_file"]()) {
+            # py-stmt: raise ImageForgeError(f'LoRA weights do not exist: {lora_path}')
+        }
+        if (not callable(getattr(pipeline, "load_lora_weights", nothing))) {
+            # py-stmt: raise ImageForgeError('This pipeline does not support LoRA adapters')
+        }
+        if (not callable(getattr(pipeline, "unload_lora_weights", nothing))) {
+            # py-stmt: raise ImageForgeError('This pipeline cannot unload LoRA adapters; refusing to retain cross-job adapter state')
+        }
+        make _ := pipeline["load_lora_weights"](str(lora_path["parent"]), lora_path["name"])
+    }
+    make started := time["monotonic"]()
+    # py-try
+    make required_fields := ["prompt", "num_inference_steps"]
+    if (request["task"] != "upscale") {
+        make _ := required_fields["append"]("guidance_scale")
+    }
+    if (request["task"] == "text2img") {
+        make _ := required_fields["extend"](["width", "height"])
+    }
+    if (request["task"] in ["img2img", "inpaint", "outpaint", "upscale", "controlnet"]) {
+        make _ := required_fields["append"]("image")
+    }
+    if (request["task"] in ["img2img", "inpaint", "outpaint"]) {
+        make _ := required_fields["append"]("strength")
+    }
+    if (request["task"] in ["inpaint", "outpaint"]) {
+        make _ := required_fields["append"]("mask_image")
+    }
+    if (request["task"] == "controlnet") {
+        make _ := required_fields["append"]("controlnet_conditioning_scale")
+    }
+    if (request["num_images"] > 1) {
+        make _ := required_fields["append"]("num_images_per_prompt")
+    }
+    change kwargs := self["_adapt_pipeline_kwargs"](pipeline, kwargs, tuple(required_fields))
+    # py-with: torch.inference_mode()
+    make result := pipeline()
+    make images := getattr(result, "images", nothing)
+    if ((not images) or (len(images) < request["num_images"])) {
+        # py-stmt: raise ImageForgeError('The selected pipeline returned fewer images than requested')
+    }
+    make image_batch := images[slice_range(0, request["num_images"])]
+    # py-except ImageForgeError
+    # py-stmt: raise
+    # py-except Exception
+    # py-stmt: raise ImageForgeError(f'Image generation failed: {exc}') from exc
+    make elapsed := (time["monotonic"]() - started)
+    make _ := self["output_dir"]["mkdir"](true, true)
+    make generation_id := uuid["uuid4"]()["hex"]
+    make stamp := datetime["now"](timezone["utc"])["strftime"]("%Y%m%dT%H%M%SZ")
+    make image_paths := []
+    each _item in enumerate(image_batch, 1) {
+        make suffix := pick((request["num_images"] > 1), "_" ++ text(index), "")
+        make target := (self["output_dir"] / text(stamp) ++ "_" ++ text(generation_id[slice_range(0, 8)]) ++ text(suffix) ++ ".png")
+        make _ := image["save"](target, "PNG")
+        make _ := image_paths["append"](str(target))
+    }
+    make metadata_path := (self["output_dir"] / text(stamp) ++ "_" ++ text(generation_id[slice_range(0, 8)]) ++ ".json")
+    # py-assign: width, height = image_batch[0].size
+    change _tmp_assign := image_batch[0]["size"]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make metadata := {"generation_id": generation_id, "created_at": datetime["now"](timezone["utc"])["isoformat"](), "model": spec["model_id"], "task": request["task"], "prompt": request["prompt"], "negative_prompt": request["negative_prompt"], "seed": seed, "width": width, "height": height, "steps": request["steps"], "num_images": request["num_images"], "guidance_scale": request["guidance_scale"], "scheduler": request["scheduler"], "device": device, "elapsed_seconds": round(elapsed, 3), "strength": request["strength"], "controlnet_scale": request["controlnet_scale"], "lora": request["lora"], "source_image": request["image"], "mask_image": request["mask"], "control_image": request["control_image"]}
+    make _ := metadata_path["write_text"](json["dumps"](metadata, false, 2), "utf-8")
+    yield ImageResult(generation_id, image_paths[0], tuple(image_paths), str(metadata_path), spec["model_id"], request["task"], seed, width, height, round(elapsed, 3))
+}

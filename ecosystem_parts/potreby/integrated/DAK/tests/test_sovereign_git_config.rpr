@@ -1,0 +1,99 @@
+# Converted from Python: integrated/DAK/tests/test_sovereign_git_config.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util
+# py-import: import os
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make MODULE_PATH := ((((Path(__file__)["resolve"]()["parents"][1] / "ops") / "sovereign-git") / "scripts") / "check-config.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("ivhs_sovereign_git_config", MODULE_PATH)
+if ((SPEC == nothing) or (SPEC["loader"] == nothing)) {
+    # py-stmt: raise RuntimeError('cannot load sovereign Git host configuration checker')
+}
+make CONFIG := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](CONFIG)
+craft valid_values() {
+    yield {"FORGEJO_IMAGE": ("codeberg.org/forgejo/forgejo:17-rootless@sha256:" + ("a" * 64)), "POSTGRES_IMAGE": ("postgres:17-alpine@sha256:" + ("b" * 64)), "CADDY_IMAGE": ("caddy:2-alpine@sha256:" + ("c" * 64)), "FORGEJO_DOMAIN": "git.internal.example", "FORGEJO_ROOT_URL": "https://git.internal.example/", "FORGEJO_ACTIONS_URL": "https://git.internal.example/", "POSTGRES_DB": "forgejo", "POSTGRES_USER": "forgejo", "POSTGRES_PASSWORD": ("A" * 64), "FORGEJO_ADMIN_USER": "ivhs_admin", "FORGEJO_ADMIN_EMAIL": "admin@git.internal.example", "FORGEJO_ADMIN_PASSWORD": ("B" * 64), "FORGEJO_SSH_PORT": "2222"}
+}
+
+# class SovereignGitConfigTests(unittest.TestCase)
+craft SovereignGitConfigTests__make_env_file(self, directory, mode) {
+    make path := (Path(directory) / ".env")
+    make _ := path["write_text"]("FORGEJO_DOMAIN=git.internal.example\n", "utf-8")
+    if (os["name"] != "nt") {
+        make _ := path["chmod"](mode)
+    }
+    yield path
+}
+
+craft SovereignGitConfigTests__test_valid_pinned_and_secret_separated_configuration(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make env_file := self["make_env_file"](directory)
+    make _ := CONFIG["validate"](valid_values(), env_file)
+}
+
+craft SovereignGitConfigTests__test_rejects_image_without_digest_pin(self) {
+    make values := valid_values()
+    # py-assign: values['FORGEJO_IMAGE'] = 'codeberg.org/forgejo/forgejo:17-rootless'
+    vary _tmp_assign := "codeberg.org/forgejo/forgejo:17-rootless"
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(ValueError, 'sha256 digest')
+    make _ := CONFIG["validate"](values, self["make_env_file"](directory))
+}
+
+craft SovereignGitConfigTests__test_rejects_weak_or_placeholder_secret(self) {
+    make values := valid_values()
+    # py-assign: values['POSTGRES_PASSWORD'] = 'REPLACE_ME'
+    vary _tmp_assign := "REPLACE_ME"
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(ValueError, '64 characters')
+    make _ := CONFIG["validate"](values, self["make_env_file"](directory))
+}
+
+craft SovereignGitConfigTests__test_rejects_reused_database_and_admin_secrets(self) {
+    make values := valid_values()
+    # py-assign: values['FORGEJO_ADMIN_PASSWORD'] = values['POSTGRES_PASSWORD']
+    vary _tmp_assign := values["POSTGRES_PASSWORD"]
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(ValueError, 'must be different')
+    make _ := CONFIG["validate"](values, self["make_env_file"](directory))
+}
+
+craft SovereignGitConfigTests__test_rejects_http_service_url(self) {
+    make values := valid_values()
+    # py-assign: values['FORGEJO_ROOT_URL'] = 'http://git.internal.example/'
+    vary _tmp_assign := "http://git.internal.example/"
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(ValueError, 'HTTPS')
+    make _ := CONFIG["validate"](values, self["make_env_file"](directory))
+}
+
+craft SovereignGitConfigTests__test_rejects_mismatched_action_host(self) {
+    make values := valid_values()
+    # py-assign: values['FORGEJO_ACTIONS_URL'] = 'https://actions.internal.example/'
+    vary _tmp_assign := "https://actions.internal.example/"
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaisesRegex(ValueError, 'FORGEJO_DOMAIN')
+    make _ := CONFIG["validate"](values, self["make_env_file"](directory))
+}
+
+# @unittest.skipIf(os.name == 'nt', 'POSIX file mode bits are required')
+craft SovereignGitConfigTests__test_rejects_world_readable_env_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make env_file := self["make_env_file"](directory, 420)
+    # py-with: self.assertRaisesRegex(ValueError, 'chmod 600')
+    make _ := CONFIG["validate"](valid_values(), env_file)
+}
+
+craft SovereignGitConfigTests__test_env_parser_rejects_duplicate_keys(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make env_file := (Path(directory) / ".env")
+    make _ := env_file["write_text"]("A=one\nA=two\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'duplicate key')
+    make _ := CONFIG["read_env"](env_file)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

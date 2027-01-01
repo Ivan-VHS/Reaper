@@ -1,0 +1,13 @@
+# Converted from Windows Batch: packaging/windows/Noi-Start.cmd
+# Target language: Reaper (.rpr)
+
+# cmd: @echo off
+# cmd: setlocal
+# cmd: cd /d "%~dp0"
+# cmd: where py >nul 2>nul
+# cmd: if errorlevel 1 (
+  emit Python 3.10+ is required. Install Python with Tcl/Tk support.
+  # cmd: pause
+  # cmd: exit /b 1
+# cmd: )
+# cmd: py -3 -m noi %*

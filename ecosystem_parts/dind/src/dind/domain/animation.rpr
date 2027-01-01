@@ -1,0 +1,44 @@
+import "../common.rpr" as common
+import "project.rpr" as project
+# Deterministic animation contracts adapted from Potreby's frame-driven clip model.
+export make DIND_KEYFRAME_SCHEMA := "dind.keyframe/v1"
+export make DIND_MOTION_CLIP_SCHEMA := "dind.motion-clip/v1"
+
+export craft keyframe_valid(key, duration_frames) {
+    when kind(key) != "list" or size(key) != 3 { yield false }
+    when not common["integer_between"](key[0], 0, duration_frames - 1) or kind(key[1]) != "number" { yield false }
+    yield contains(["hold", "step", "linear", "ease-in", "ease-out", "ease-in-out", "bezier"], key[2])
+}
+
+export craft keyframe_track_valid(keys, duration_frames) {
+    when kind(keys) != "list" or size(keys) == 0 or size(keys) > 100000 { yield false }
+    vary previous_frame := -1
+    each key in keys {
+        when not keyframe_valid(key, duration_frames) or key[0] <= previous_frame { yield false }
+        change previous_frame := key[0]
+    }
+    yield true
+}
+
+export craft motion_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 9 { yield false }
+    when clip[0] != DIND_MOTION_CLIP_SCHEMA or not common["identifier_valid"](clip[1], 128) { yield false }
+    when not common["integer_between"](clip[2], 1, 100000) or not project["frame_rate_valid"](clip[3], clip[4]) { yield false }
+    when kind(clip[5]) != "boolean" or not contains(["rgba", "vector", "skeletal", "hybrid"], clip[6]) { yield false }
+    when kind(clip[7]) != "number" or kind(clip[8]) != "number" { yield false }
+    yield true
+}
+
+export craft frame_playback_state(frame_index, duration_frames, loop_enabled) {
+    when not common["integer_between"](duration_frames, 1, 100000000) or not common["integer_between"](frame_index, 0, 1000000000) or kind(loop_enabled) != "boolean" { yield "invalid" }
+    when frame_index < duration_frames { yield "active" }
+    when loop_enabled { yield "wrapped" }
+    yield "finished"
+}
+
+export craft deterministic_frame_index(frame_index, duration_frames, loop_enabled) {
+    when frame_playback_state(frame_index, duration_frames, loop_enabled) == "invalid" { yield ["ERR", -1] }
+    when frame_index < duration_frames { yield ["OK", frame_index] }
+    when loop_enabled { yield ["OK", frame_index % duration_frames] }
+    yield ["OK", duration_frames - 1]
+}

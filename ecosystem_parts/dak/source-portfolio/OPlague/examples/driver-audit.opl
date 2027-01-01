@@ -1,0 +1,26 @@
+oplague 1;
+
+workspace "driver-audit" {
+    root ".";
+    max_files 32;
+    max_file_bytes 536870912;
+}
+
+policy "local-review" {
+    mode read_only;
+    allowed_architectures ["x86_64", "arm64"];
+    require_signature false;
+}
+
+inspect dll "bin/helper.dll" as helper;
+inspect driver "drivers/display.sys" as display;
+inspect inf "drivers/display.inf" as install_metadata;
+inspect udrv "packages/display.udrv" as package;
+inspect config "profiles/workstation.json" as workstation;
+
+require helper.is_dll == true;
+require display.driver_candidate == true;
+require package.files_verified > 0;
+require workstation.format == "json";
+
+report json;

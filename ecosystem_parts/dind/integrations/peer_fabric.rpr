@@ -1,0 +1,60 @@
+# DIND Peer Fabric v1.
+# Reaper is the only DIND application-logic language.
+# Peer repositories remain authoritative owners of their engines and assets.
+
+export craft production_peer_catalog() {
+    yield [
+        {"repository":"Reaper","owner":"Ivan-VHS/Reaper","role":"canonical .rpr language, compiler and reference runtime","contract":"reaper.language-canon.v1","maturity":"reference-runtime-implemented","runtime_connected":false},
+        {"repository":"DAK","owner":"Ivan-VHS/DAK","role":"Duck host platform, GPU HAL/RHI and bounded neural admission","contract":"dak.gpu-runtime.v1","maturity":"ABI-present-backend-qualification-required","runtime_connected":false},
+        {"repository":"Potreby","owner":"Ivan-VHS/Potreby","role":"deterministic skeletal pose and motion clips","contract":"potreby.fighter-motion-library.v1","maturity":"vector-motion-source-available-raster-export-not-implied","runtime_connected":false},
+        {"repository":"VentuSample","owner":"Ivan-VHS/VentuSample","role":"audio generation, DSP, mixing and WAV stems","contract":"dind.ventusample-audio-exchange.v1","maturity":"WAV-exchange-contract-defined","runtime_connected":false},
+        {"repository":"Pytyliki","owner":"Ivan-VHS/Pytyliki","role":"read-only CPU, memory, ISA and benchmark profile","contract":"pytyliki.report.v1","maturity":"read-only-report-contract-defined","runtime_connected":false},
+        {"repository":"OPlague","owner":"Ivan-VHS/OPlague","role":"read-only device and driver inventory","contract":"oplage.device-snapshot.v1","maturity":"evidence-contract-defined","runtime_connected":false},
+        {"repository":"Kaskad","owner":"Ivan-VHS/Kaskad","role":"reproducible computational evidence","contract":"kaskad.computational-evidence-envelope.v1","maturity":"evidence-schema-defined","runtime_connected":false},
+        {"repository":"SAM","owner":"Ivan-VHS/SAM","role":"policy-first release evidence and merge gate","contract":"sam.merge-gate.v1","maturity":"release-policy-contract-defined","runtime_connected":false},
+        {"repository":"Kungen","owner":"Ivan-VHS/Kungen","role":"optional production handbook and learning content","contract":"dind.studio-academy.v1","maturity":"content-model-defined","runtime_connected":false},
+        {"repository":"Rvoid","owner":"Ivan-VHS/Reaper + Ivan-VHS/SAM","role":"optional reasoning and prompt-decomposition assistant","contract":"reaper.rvoid-model.v1","maturity":"reasoning-runtime-available-DIND-adapter-not-connected","runtime_connected":false}
+    ]
+}
+
+export craft peer_maturity(repository) {
+    when repository == "Reaper" { yield ["reference-runtime-implemented", false] }
+    when repository == "DAK" { yield ["ABI-present-backend-qualification-required", false] }
+    when repository == "Potreby" { yield ["vector-motion-source-available-raster-export-not-implied", false] }
+    when repository == "VentuSample" { yield ["WAV-exchange-contract-defined", false] }
+    when repository == "Pytyliki" { yield ["read-only-report-contract-defined", false] }
+    when repository == "OPlague" { yield ["evidence-contract-defined", false] }
+    when repository == "Kaskad" { yield ["evidence-schema-defined", false] }
+    when repository == "SAM" { yield ["release-policy-contract-defined", false] }
+    when repository == "Kungen" { yield ["content-model-defined", false] }
+    when repository == "Rvoid" { yield ["reasoning-runtime-available-DIND-adapter-not-connected", false] }
+    yield ["unknown-peer", false]
+}
+
+export craft validate_peer_receipt(receipt, expected_repository, expected_contract) {
+    when receipt["schema"] != "dind.peer-receipt.v1" {
+        yield [false, "DIND-PEER-0001", "Unsupported peer receipt schema."]
+    }
+    when receipt["repository"] != expected_repository or receipt["contract"] != expected_contract {
+        yield [false, "DIND-PEER-0002", "Peer owner or contract does not match the requested adapter."]
+    }
+    when receipt["state"] != "implemented" and receipt["state"] != "tested" and receipt["state"] != "release-verified" {
+        yield [false, "DIND-PEER-0003", "Peer capability is not qualified for production use."]
+    }
+    when size(receipt["source_revision"]) == 0 or size(receipt["artifact_digest"]) != 64 {
+        yield [false, "DIND-PEER-0004", "Peer provenance and a SHA-256 digest are required."]
+    }
+    yield [true, "OK", "Peer receipt matches the versioned integration contract."]
+}
+
+export craft production_peer_policy() {
+    yield {
+        "schema":"dind.peer-policy.v1",
+        "source_language":"Reaper",
+        "peer_source_policy":"consume-versioned-contracts; do-not-copy-private-peer-source",
+        "capability_policy":"fail-closed-until-host-adapter-and-runtime-evidence-are-qualified",
+        "hardware_policy":"read-only-probes; no-driver-install-or-host-tuning",
+        "media_policy":"sandbox-decode; project-root-only; hash-before-ingest",
+        "completion_policy":"verified-artifact-and-evidence-required"
+    }
+}

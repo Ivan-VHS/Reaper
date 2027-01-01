@@ -1,0 +1,192 @@
+# DIND Visual Intelligence v1 — director-aware still-image and keyframe orchestration.
+# Reaper/ImageForge performs local inference; DIND owns creative context and review.
+import "dind_imageforge.rpr" as imageforge
+
+export craft visual_intelligence_contract() {
+    yield {
+        "schema": "dind.visual_intelligence.contract.v1",
+        "provider_id": "reaper.imageforge.local.v1",
+        "capabilities": [
+            "director_brief_compilation",
+            "shot_and_character_conditioned_prompts",
+            "camera_lens_composition_and_lighting_profiles",
+            "deterministic_keyframe_seed_plans",
+            "character_identity_and_palette_quality_gates",
+            "bounded_visual_repair_plans",
+            "review_feedback_and_dataset_curation_events"
+        ],
+        "execution_boundary": "host_adapter_required",
+        "automatic_publish": false,
+        "automatic_weight_updates": false
+    }
+}
+
+export craft compose_visual_prompt(shot, character_lock, profile) {
+    when len(shot["prompt"]) == 0 or len(character_lock["character_id"]) == 0 {
+        yield ["ERR", "DIND-VIS-001: shot prompt and locked character are required"]
+    }
+    when len(profile["style"]) == 0 or len(profile["camera"]) == 0 or len(profile["lighting"]) == 0 {
+        yield ["ERR", "DIND-VIS-002: style, camera and lighting profile are required"]
+    }
+    yield ["OK",
+        "Shot intent: " ++ shot["prompt"] ++
+        ". Character identity: " ++ character_lock["canonical_design"] ++
+        ". Face invariants: " ++ character_lock["face"] ++
+        ". Body proportions: " ++ character_lock["body"] ++
+        ". Silhouette: " ++ character_lock["silhouette"] ++
+        ". Costume: " ++ character_lock["costume"] ++
+        ". Character palette: " ++ character_lock["palette"] ++
+        ". Identity invariants: " ++ str(character_lock["invariants"]) ++
+        ". Art style: " ++ profile["style"] ++
+        ". Composition and staging: " ++ profile["composition"] ++
+        ". Camera and lens: " ++ profile["camera"] ++
+        ". Lighting: " ++ profile["lighting"] ++
+        ". Color script: " ++ profile["palette"] ++
+        ". Materials and surface treatment: " ++ profile["materials"] ++
+        ". Atmosphere and mood: " ++ profile["mood"] ++
+        ". Finish: " ++ profile["render_intent"] ++
+        ". Preserve the locked design and shot continuity exactly."
+    ]
+}
+
+export craft build_visual_keyframe_job(project_id, project, shot, keyframe, character_lock, profile, model_id, approval_id) {
+    make composed := compose_visual_prompt(shot, character_lock, profile)
+    when composed[0] != "OK" {
+        yield composed
+    }
+    when len(approval_id) == 0 {
+        yield ["ERR", "DIND-VIS-003: explicit keyframe generation approval is required"]
+    }
+    make request := {
+        "model": model_id,
+        "task": "text2img",
+        "prompt": composed[1] ++
+            ". Keyframe " ++ str(keyframe["frame"]) ++
+            ": " ++ keyframe["pose"] ++
+            ". Expression: " ++ keyframe["expression"] ++
+            ". Dramatic intent: " ++ keyframe["frame_intent"],
+        "negative_prompt": shot["negative_prompt"] ++
+            ", " ++ profile["negative_prompt"] ++
+            ", identity drift, inconsistent anatomy, extra fingers, broken perspective, palette shift, camera-axis break, watermark, text",
+        "width": project["width"],
+        "height": project["height"],
+        "steps": profile["steps"],
+        "guidance_scale": profile["guidance_scale"],
+        "seed": shot["seed"] + keyframe["frame"],
+        "image": "",
+        "mask": "",
+        "control_image": profile["control_image"],
+        "strength": 0.65,
+        "scheduler": profile["scheduler"],
+        "lora": profile["lora"],
+        "controlnet_scale": profile["controlnet_scale"],
+        "num_images": profile["num_images"]
+    }
+    yield imageforge["compile_imageforge_job"](
+        project_id,
+        shot["shot_id"] ++ ":visual-frame:" ++ str(keyframe["frame"]),
+        "director_conditioned_keyframe",
+        request,
+        approval_id
+    )
+}
+
+export craft evaluate_visual_quality(report) {
+    vary issues := []
+    when report["identity_similarity"] < 0.92 {
+        change issues := push(issues, "identity_drift")
+    }
+    when report["palette_similarity"] < 0.90 {
+        change issues := push(issues, "palette_mismatch")
+    }
+    when report["composition_similarity"] < 0.88 {
+        change issues := push(issues, "composition_mismatch")
+    }
+    when report["prompt_alignment"] < 0.90 {
+        change issues := push(issues, "shot_intent_mismatch")
+    }
+    when report["anatomy_errors"] > 0 {
+        change issues := push(issues, "anatomy_defects")
+    }
+    when report["artifact_count"] > 0 {
+        change issues := push(issues, "render_artifacts")
+    }
+    when len(issues) == 0 {
+        yield ["PASS_FOR_HUMAN_REVIEW", {
+            "schema": "dind.visual_quality_report.v1",
+            "issues": [],
+            "human_signoff_required": true,
+            "automatic_publish": false
+        }]
+    }
+    yield ["REPAIR_REQUIRED", {
+        "schema": "dind.visual_quality_report.v1",
+        "issues": issues,
+        "max_repair_iterations": 2,
+        "human_signoff_required": true,
+        "automatic_publish": false
+    }]
+}
+
+export craft build_visual_repair_plan(project_id, shot_id, report, approval_id) {
+    when len(project_id) == 0 or len(shot_id) == 0 or len(approval_id) == 0 {
+        yield ["ERR", "DIND-VIS-004: project, shot and repair approval are required"]
+    }
+    make decision := evaluate_visual_quality(report)
+    when decision[0] == "PASS_FOR_HUMAN_REVIEW" {
+        yield ["NO_REPAIR", {"project_id": project_id, "shot_id": shot_id, "human_signoff_required": true}]
+    }
+    vary repairs := []
+    each issue in decision[1]["issues"] {
+        change repairs := push(repairs, {
+            "schema": "dind.job.v1",
+            "job_type": "visual.repair.reviewed_action",
+            "job_key": project_id ++ ":" ++ shot_id ++ ":repair:" ++ issue,
+            "payload": {
+                "issue": issue,
+                "preserve_character_lock": true,
+                "preserve_approved_keyframes": true
+            },
+            "requires_capability": "visual.repair",
+            "requires_user_approval": true,
+            "approval_ref": approval_id,
+            "execution_status": "HOST_ACTION_REQUIRED"
+        })
+    }
+    yield ["REPAIR_PLAN_READY", {
+        "schema": "dind.visual_repair_plan.v1",
+        "project_id": project_id,
+        "shot_id": shot_id,
+        "repairs": repairs,
+        "max_iterations": 2,
+        "rerun_visual_quality_gate": true,
+        "automatic_publish": false
+    }]
+}
+
+export craft build_visual_feedback_event(project_id, asset_id, model_id, seed, prompt, disposition, score, tags) {
+    when len(project_id) == 0 or len(asset_id) == 0 or len(model_id) == 0 or len(prompt) == 0 {
+        yield ["ERR", "DIND-VIS-005: project, asset, model and prompt are required"]
+    }
+    when disposition != "approved" and disposition != "rejected" and disposition != "revise" {
+        yield ["ERR", "DIND-VIS-006: disposition must be approved, rejected or revise"]
+    }
+    when score < 0 or score > 1 {
+        yield ["ERR", "DIND-VIS-007: normalized score must be within 0..1"]
+    }
+    yield ["FEEDBACK_EVENT_READY", {
+        "schema": "dind.visual_feedback.v1",
+        "project_id": project_id,
+        "asset_id": asset_id,
+        "model_id": model_id,
+        "seed": seed,
+        "prompt": prompt,
+        "disposition": disposition,
+        "normalized_score": score,
+        "tags": tags,
+        "persistence_status": "DIND_ASSET_LEDGER_REQUIRED",
+        "dataset_status": "CURATION_REQUIRED",
+        "automatic_training": false,
+        "explicit_training_approval_required": true
+    }]
+}

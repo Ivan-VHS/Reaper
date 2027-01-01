@@ -1,0 +1,87 @@
+# Converted from Python: src/kaskad_k3/terminal.py
+# Target language: Reaper (.rpr)
+
+# Exact finite-measure semantics for the K3-TI postfix integral.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Iterable
+# py-import: from fractions import Fraction
+# py-import: from .core import format_k3
+make ExactScalar := bin_op("BitOr", int, Fraction)
+# class TerminalIntegralError(ValueError)
+# Raised when a finite K3-TI integral is not well-formed.
+craft _exact_fraction(value, name) {
+    if isinstance(value, bool) {
+        # py-stmt: raise TypeError(f'{name} must be an int or Fraction, not bool')
+    }
+    if isinstance(value, int) {
+        yield Fraction(value, 1)
+    }
+    if isinstance(value, Fraction) {
+        yield value
+    }
+    # py-stmt: raise TypeError(f'{name} must be an int or Fraction, not {type(value).__name__}')
+}
+
+craft _values(items, name) {
+    if isinstance(items, [str, bytes]) {
+        # py-stmt: raise TypeError(f'{name} must be an iterable of exact scalars')
+    }
+    # py-try
+    make source := tuple(items)
+    # py-except TypeError
+    # py-stmt: raise TypeError(f'{name} must be an iterable of exact scalars') from exc
+    yield tuple("(_exact_fraction(item, f'{name}[{index}]') for index, item in enumerate(source))")
+}
+
+craft terminal_integral(values, masses) {
+    # Evaluate a finite atomic measure integral exactly.
+    #
+    #     values[j] is the integrand at atom j. masses[j] is the nonnegative
+    #     measure of that atom. If masses are omitted, counting measure is used.
+    #
+    #     Only integers and Fractions are accepted. Continuous integrals and
+    #     floating-point approximations are outside this exact reference API.
+    #
+    make exact_values := _values(values, "values")
+    if (masses == nothing) {
+        vary exact_masses := ([Fraction(1, 1)] * len(exact_values))
+    } else {
+        vary exact_masses := _values(masses, "masses")
+    }
+    if (len(exact_values) != len(exact_masses)) {
+        # py-stmt: raise TerminalIntegralError('values and masses must have the same number of atoms')
+    }
+    each _item in enumerate(exact_masses) {
+        if (mass < 0) {
+            # py-stmt: raise TerminalIntegralError(f'masses[{index}] must be nonnegative')
+        }
+    }
+    yield sum("(value * mass for value, mass in zip(exact_values, exact_masses))", Fraction(0, 1))
+}
+
+craft terminal_integral_k3(values, masses) {
+    # Encode a finite integral as K3 only when its value is in N0.
+    make result := terminal_integral(values, masses)
+    if (result["denominator"] != 1) {
+        # py-stmt: raise TerminalIntegralError('the integral is not an integer and cannot be encoded as a K3 integer')
+    }
+    if (result < 0) {
+        # py-stmt: raise TerminalIntegralError('the integral is negative and cannot be encoded as a K3 natural number')
+    }
+    yield format_k3(result["numerator"])
+}
+
+craft render_terminal_integral(expression, domain, measure) {
+    # Render an explicitly scoped K3-TI expression in LaTeX postfix form.
+    each _item in [[expression, "expression"], [domain, "domain"], [measure, "measure"]] {
+        if (not isinstance(value, str)) {
+            # py-stmt: raise TypeError(f'{name} must be a string')
+        }
+        if (not value["strip"]()) {
+            # py-stmt: raise TerminalIntegralError(f'{name} must not be empty')
+        }
+    }
+    yield "\\left[" ++ text(expression) ++ "\\right]\\;\\mathop{\\int}\\limits_{" ++ text(domain) ++ "," ++ text(measure) ++ "}^{\\dashv}"
+}
+
+make __all__ := ["TerminalIntegralError", "render_terminal_integral", "terminal_integral", "terminal_integral_k3"]

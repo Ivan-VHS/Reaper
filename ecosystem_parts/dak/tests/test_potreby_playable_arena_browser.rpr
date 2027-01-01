@@ -1,0 +1,116 @@
+# Converted from Python: tests/test_potreby_playable_arena_browser.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import socket
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import time
+# py-import: import urllib.request
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from playwright.sync_api import sync_playwright
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make PAGE_PATH := "/apps/potreby/preview/playable-arena.html"
+# class PlayableArenaBrowserSmokeTests(unittest.TestCase)
+# @classmethod
+craft PlayableArenaBrowserSmokeTests__setUpClass(cls) {
+    # py-with: socket.socket()
+    make _ := sock["bind"](["127.0.0.1", 0])
+    # py-assign: cls.port = sock.getsockname()[1]
+    vary _tmp_assign := sock["getsockname"]()[1]
+    # py-assign: cls.server = subprocess.Popen([sys.executable, '-m', 'http.server', str(cls.port), '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    change _tmp_assign := subprocess["Popen"]([sys["executable"], "-m", "http.server", str(cls["port"]), "--bind", "127.0.0.1"], ROOT, subprocess["DEVNULL"], subprocess["DEVNULL"])
+    # py-assign: cls.base_url = f'http://127.0.0.1:{cls.port}'
+    change _tmp_assign := "http://127.0.0.1:" ++ text(cls["port"])
+    vary ready := false
+    each _ in range(60) {
+        if (cls["server"]["poll"]() != nothing) {
+            # py-stmt: raise RuntimeError('The local Potreby preview server exited early.')
+        }
+        # py-try
+        # py-with: urllib.request.urlopen(cls.base_url + PAGE_PATH, timeout=1)
+        change ready := true
+        break
+        # py-except OSError
+        make _ := time["sleep"](0.1)
+    }
+    if (not ready) {
+        make _ := cls["server"]["terminate"]()
+        # py-stmt: raise RuntimeError('The local Potreby preview server did not become ready.')
+    }
+    # py-assign: cls.playwright = sync_playwright().start()
+    change _tmp_assign := sync_playwright()["start"]()
+    # py-assign: cls.browser = cls.playwright.chromium.launch(headless=True)
+    change _tmp_assign := cls["playwright"]["chromium"]["launch"](true)
+}
+
+# @classmethod
+craft PlayableArenaBrowserSmokeTests__tearDownClass(cls) {
+    make _ := cls["browser"]["close"]()
+    make _ := cls["playwright"]["stop"]()
+    make _ := cls["server"]["terminate"]()
+    make _ := cls["server"]["wait"](5)
+}
+
+craft PlayableArenaBrowserSmokeTests__test_roster_archive_and_two_player_match_start(self) {
+    make page := self["browser"]["new_page"]({"width": 1440, "height": 960})
+    make page_errors := []
+    make _ := page["on"]("pageerror", "lambda error: page_errors.append(str(error))")
+    make _ := page["goto"]((self["base_url"] + PAGE_PATH), "networkidle")
+    make _ := page["wait_for_function"]("() => document.querySelector('#status')?.textContent.includes('15 FIGHTERS')", 10000)
+    make _ := self["assertEqual"](page["locator"](".roster-card")["count"](), 15)
+    make _ := self["assertEqual"](page["locator"]("#p1-select option")["count"](), 15)
+    make _ := self["assertEqual"](page["locator"]("#p2-select option")["count"](), 15)
+    make _ := page["locator"]("#archive-button")["click"]()
+    make _ := self["assertTrue"](page["locator"]("#technique-archive")["is_visible"]())
+    make _ := self["assertEqual"](page["locator"]("#technique-list .tech-row")["count"](), 40)
+    make _ := page["locator"]("#archive-fighter")["select_option"]("shcherbaty")
+    make _ := self["assertIn"]("SHCHERBATY", page["locator"]("#archive-count")["inner_text"]())
+    make _ := page["locator"]("#close-archive")["click"]()
+    make _ := page["locator"]("#pick-p2")["click"]()
+    make _ := page["locator"](".roster-card[data-fighter=\"mora\"]")["click"]()
+    make _ := page["locator"]("#pick-p1")["click"]()
+    make _ := page["locator"](".roster-card[data-fighter=\"kurt\"]")["click"]()
+    make _ := self["assertEqual"](page["locator"]("#p1-select")["input_value"](), "kurt")
+    make _ := self["assertEqual"](page["locator"]("#p2-select")["input_value"](), "mora")
+    make _ := self["assertEqual"](page["locator"]("#arena-select option")["count"](), 13)
+    make _ := page["locator"]("#arena-select")["select_option"]("last-ray")
+    make _ := page["locator"]("#mode-select")["select_option"]("versus")
+    make _ := page["locator"]("#start")["click"]()
+    make _ := page["wait_for_function"]("() => document.querySelector('#setup')?.classList.contains('hidden')")
+    make _ := page["evaluate"]("() => { game.players[0].meter = 60; }")
+    make _ := page["keyboard"]["press"]("f")
+    make _ := page["keyboard"]["press"]("f")
+    make _ := page["keyboard"]["press"]("g")
+    make _ := page["keyboard"]["press"]("g")
+    make _ := page["wait_for_function"]("() => game.players[0].lastTechnique === 'GLASS BREAK'", 5000)
+    make _ := self["assertEqual"](page["locator"]("#p1-name")["inner_text"](), "Kurt"["upper"]())
+    make _ := self["assertEqual"](page["locator"]("#p2-name")["inner_text"](), "Mora"["upper"]())
+    make _ := self["assertTrue"](page["locator"]("#p1-portrait")["evaluate"]("el => el.style.backgroundImage.includes('ivan') === false"))
+    make _ := self["assertGreater"](len(page["locator"]("#stage")["evaluate"]("el => el.toDataURL('image/png')")), 1000)
+    make artifact_dir := (ROOT / "build-artifacts")
+    make _ := artifact_dir["mkdir"](true)
+    make _ := page["screenshot"]((artifact_dir / "potreby-browser-match.png"), true)
+    make _ := page["locator"]("#pause-button")["click"]()
+    make _ := self["assertTrue"](page["locator"]("#pause")["is_visible"]())
+    make _ := page["locator"]("#resume")["click"]()
+    make _ := self["assertFalse"](page["locator"]("#pause")["is_visible"]())
+    make _ := self["assertEqual"](page["locator"]("#sound-button")["count"](), 0)
+    make _ := self["assertNotIn"]("AudioContext", page["content"]())
+    make _ := page["wait_for_function"]("() => 'serviceWorker' in navigator && navigator.serviceWorker.controller !== null", 10000)
+    make _ := page["evaluate"]("() => navigator.serviceWorker.ready.then(() => true)")
+    make _ := page["context"]["set_offline"](true)
+    make _ := page["reload"]("networkidle")
+    make _ := page["wait_for_function"]("() => document.querySelector('#status')?.textContent.includes('15 FIGHTERS')", 10000)
+    make _ := page["locator"]("#start")["click"]()
+    make _ := page["wait_for_function"]("() => document.querySelector('#setup')?.classList.contains('hidden')")
+    make _ := self["assertEqual"](page["locator"]("#p1-name")["inner_text"](), "IVAN")
+    make _ := page["context"]["set_offline"](false)
+    make _ := self["assertEqual"](page_errors, [])
+    make _ := page["close"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

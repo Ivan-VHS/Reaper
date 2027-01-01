@@ -1,0 +1,365 @@
+# Converted from Python: integrated/DAK/apps/potreby/tools/build_sprite_assets.py
+# Target language: Reaper (.rpr)
+
+# Potreby sprite importer, deterministic atlas packer and release gate.
+#
+# The active app roster has no approved fighter art yet. A missing source is an
+# explicit blocked state, not permission to reuse retired concepts or draw stand-ins.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import sys
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from PIL import Image
+make STATES := ["idle", "walk", "punch", "kick", "block", "hit", "fall", "special"]
+make FIGHTERS := [["ivan", 1], ["mora", 2]]
+make PAGE_SIZE := 2048
+make PADDING := 3
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft read_json(path) {
+    # py-try
+    make result := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read JSON {path}: {exc}') from exc
+    if (not isinstance(result, dict)) {
+        # py-stmt: raise ValueError(f'{path} must contain a JSON object')
+    }
+    yield result
+}
+
+craft write_json(path, value) {
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"]((json["dumps"](value, 2, false) + "\n"), "utf-8")
+}
+
+craft blocked_report(manifest, reasons) {
+    yield {"schema": "potreby.sprite-pipeline-report.v1", "status": "blocked", "source_sha256": nothing, "fighter_count": len(manifest["get"]("fighter_roster", [])), "exported_frames": 0, "atlas_pages": 0, "asset_integrity": "not_run", "animation_validation": "blocked", "release_ready": false, "blockers": reasons}
+}
+
+craft premultiply(image) {
+    make rgba := image["convert"]("RGBA")
+    make alpha := rgba["getchannel"]("A")
+    make rgb := rgba["convert"]("RGB")
+    make pixels := list(rgb["getdata"]())
+    make alphas := list(alpha["getdata"]())
+    make out := []
+    each _item in zip(pixels, alphas) {
+        make _ := out["append"]([(((red * opacity) + 127) // 255), (((green * opacity) + 127) // 255), (((blue * opacity) + 127) // 255), opacity])
+    }
+    make result := Image["new"]("RGBA", rgba["size"])
+    make _ := result["putdata"](out)
+    yield result
+}
+
+craft with_extrusion(image, padding) {
+    make source := image["convert"]("RGBA")
+    # py-assign: width, height = source.size
+    vary _tmp_assign := source["size"]
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make result := Image["new"]("RGBA", [(width + (padding * 2)), (height + (padding * 2))], [0, 0, 0, 0])
+    make _ := result["paste"](source, [padding, padding])
+    make _ := result["paste"](source["crop"]([0, 0, width, 1])["resize"]([width, padding]), [padding, 0])
+    make _ := result["paste"](source["crop"]([0, (height - 1), width, height])["resize"]([width, padding]), [padding, (padding + height)])
+    make _ := result["paste"](source["crop"]([0, 0, 1, height])["resize"]([padding, height]), [0, padding])
+    make _ := result["paste"](source["crop"]([(width - 1), 0, width, height])["resize"]([padding, height]), [(padding + width), padding])
+    make _ := result["putpixel"]([0, 0], source["getpixel"]([0, 0]))
+    make _ := result["putpixel"]([((width + (padding * 2)) - 1), 0], source["getpixel"]([(width - 1), 0]))
+    make _ := result["putpixel"]([0, ((height + (padding * 2)) - 1)], source["getpixel"]([0, (height - 1)]))
+    make _ := result["putpixel"]([((width + (padding * 2)) - 1), ((height + (padding * 2)) - 1)], source["getpixel"]([(width - 1), (height - 1)]))
+    yield result
+}
+
+# class Frame
+# py-ann: fighter_id: str
+# py-ann: fighter_numeric_id: int
+# py-ann: state: str
+# py-ann: frame_index: int
+# py-ann: asset_id: str
+# py-ann: duration_ticks: int
+# py-ann: loop_mode: str
+# py-ann: pivot_x: int
+# py-ann: pivot_y: int
+# py-ann: image: Image.Image
+# py-ann: hitboxes: list[dict[str, int]]
+# py-ann: hurtboxes: list[dict[str, int]]
+craft validate_box(box, field, frame_size) {
+    if (not isinstance(box, dict)) {
+        # py-stmt: raise ValueError(f'{field} must be an object')
+    }
+    make values := "{key: box.get(key) for key in ('x', 'y', 'width', 'height')}"
+    if any("(isinstance(v, bool) or not isinstance(v, int) for v in values.values())") {
+        # py-stmt: raise ValueError(f'{field} coordinates must be integers')
+    }
+    # py-assign: x, y, width, height = (values['x'], values['y'], values['width'], values['height'])
+    vary _tmp_assign := [values["x"], values["y"], values["width"], values["height"]]
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    make width := _tmp_assign[2]
+    make height := _tmp_assign[3]
+    if ((x < 0) or (y < 0) or (width <= 0) or (height <= 0) or ((x + width) > frame_size[0]) or ((y + height) > frame_size[1])) {
+        # py-stmt: raise ValueError(f'{field} is outside its frame')
+    }
+    yield values
+}
+
+craft collect_frames(manifest, atlas) {
+    make source_alpha_mode := manifest["get"]("source", {})["get"]("alpha_mode")
+    if (not (source_alpha_mode in ["straight", "premultiplied"])) {
+        # py-stmt: raise ValueError('source alpha_mode must be straight or premultiplied')
+    }
+    make roster := manifest["get"]("fighter_roster")
+    if ((not isinstance(roster, list)) or (len(roster) != 2)) {
+        # py-stmt: raise ValueError('the active roster must contain exactly Ivan and Mora')
+    }
+    make expected := dict(FIGHTERS)
+    make result := []
+    make used_assets := set()
+    each fighter in roster {
+        if (not isinstance(fighter, dict)) {
+            # py-stmt: raise ValueError('fighter entry must be an object')
+        }
+        make fighter_id := fighter["get"]("id")
+        make numeric_id := fighter["get"]("fighter_id")
+        if (expected["get"](fighter_id) != numeric_id) {
+            # py-stmt: raise ValueError(f'unexpected or retired fighter binding: {fighter_id!r}/{numeric_id!r}')
+        }
+        make clips := fighter["get"]("clips")
+        if (not isinstance(clips, list)) {
+            # py-stmt: raise ValueError(f'{fighter_id}: clips must be an array')
+        }
+        make states_seen := set()
+        each clip in clips {
+            if (not isinstance(clip, dict)) {
+                # py-stmt: raise ValueError(f'{fighter_id}: clip must be an object')
+            }
+            make state := clip["get"]("state")
+            if ((not (state in STATES)) or (state in states_seen)) {
+                # py-stmt: raise ValueError(f'{fighter_id}: unknown or duplicate animation state {state!r}')
+            }
+            make _ := states_seen["add"](state)
+            make loop_mode := clip["get"]("loop_mode", pick((state in ["idle", "walk", "block"]), "loop", "once"))
+            if (not (loop_mode in ["loop", "once", "ping_pong"])) {
+                # py-stmt: raise ValueError(f'{fighter_id}/{state}: invalid loop_mode')
+            }
+            make frames := clip["get"]("frames")
+            if ((not isinstance(frames, list)) or (not frames)) {
+                # py-stmt: raise ValueError(f'{fighter_id}/{state}: at least one authored frame is required')
+            }
+            each _item in enumerate(frames) {
+                if (not isinstance(record, dict)) {
+                    # py-stmt: raise ValueError(f'{fighter_id}/{state}/{index}: frame must be an object')
+                }
+                make asset_id := record["get"]("asset_id")
+                if ((not isinstance(asset_id, str)) or (not asset_id) or (asset_id in used_assets)) {
+                    # py-stmt: raise ValueError(f'{fighter_id}/{state}/{index}: asset_id must be unique and stable')
+                }
+                make _ := used_assets["add"](asset_id)
+                make rect := record["get"]("rect")
+                if (not isinstance(rect, dict)) {
+                    # py-stmt: raise ValueError(f'{asset_id}: rect is required')
+                }
+                # py-assign: x, y, width, height = (rect.get(key) for key in ('x', 'y', 'width', 'height'))
+                vary _tmp_assign := "(rect.get(key) for key in ('x', 'y', 'width', 'height'))"
+                make x := _tmp_assign[0]
+                make y := _tmp_assign[1]
+                make width := _tmp_assign[2]
+                make height := _tmp_assign[3]
+                if any("(isinstance(v, bool) or not isinstance(v, int) for v in (x, y, width, height))") {
+                    # py-stmt: raise ValueError(f'{asset_id}: rectangle coordinates must be integers')
+                }
+                if ((min(x, y) < 0) or (width <= 0) or (height <= 0) or ((x + width) > atlas["width"]) or ((y + height) > atlas["height"])) {
+                    # py-stmt: raise ValueError(f'{asset_id}: rectangle is outside the source atlas')
+                }
+                make duration := record["get"]("duration_ticks")
+                if (isinstance(duration, bool) or (not isinstance(duration, int)) or (duration < 1)) {
+                    # py-stmt: raise ValueError(f'{asset_id}: duration_ticks must be a positive 60 Hz tick count')
+                }
+                make pivot := record["get"]("pivot")
+                if ((not isinstance(pivot, dict)) or (pivot["get"]("policy") != "root-center")) {
+                    # py-stmt: raise ValueError(f'{asset_id}: root-center pivot is required')
+                }
+                # py-assign: pivot_x, pivot_y = (pivot.get('x_px'), pivot.get('y_px'))
+                change _tmp_assign := [pivot["get"]("x_px"), pivot["get"]("y_px")]
+                make pivot_x := _tmp_assign[0]
+                make pivot_y := _tmp_assign[1]
+                if any("(isinstance(v, bool) or not isinstance(v, int) for v in (pivot_x, pivot_y))") {
+                    # py-stmt: raise ValueError(f'{asset_id}: pivot coordinates must be integers')
+                }
+                if (not (((0 <= pivot_x) and (pivot_x <= width)) and ((0 <= pivot_y) and (pivot_y <= height)))) {
+                    # py-stmt: raise ValueError(f'{asset_id}: pivot is outside the frame')
+                }
+                make phase := record["get"]("phase")
+                if (not (phase in ["neutral", "anticipation", "startup", "active", "recovery", "settle"])) {
+                    # py-stmt: raise ValueError(f'{asset_id}: explicit animation phase is required')
+                }
+                make hitboxes := record["get"]("hitboxes")
+                make hurtboxes := record["get"]("hurtboxes")
+                if ((not isinstance(hitboxes, list)) or (not isinstance(hurtboxes, list))) {
+                    # py-stmt: raise ValueError(f'{asset_id}: hitboxes and hurtboxes arrays are required')
+                }
+                make checked_hitboxes := "[validate_box(box, f'{asset_id}.hitboxes', (width, height)) for box in hitboxes]"
+                make checked_hurtboxes := "[validate_box(box, f'{asset_id}.hurtboxes', (width, height)) for box in hurtboxes]"
+                if (not checked_hurtboxes) {
+                    # py-stmt: raise ValueError(f'{asset_id}: every visible fighter frame needs a hurtbox')
+                }
+                if ((state in ["punch", "kick", "special"]) and (phase == "active") and (not checked_hitboxes)) {
+                    # py-stmt: raise ValueError(f'{asset_id}: active attack frame needs an authored hitbox')
+                }
+                make crop := atlas["crop"]([x, y, (x + width), (y + height)])
+                if (crop["getchannel"]("A")["getbbox"]() == nothing) {
+                    # py-stmt: raise ValueError(f'{asset_id}: source frame is fully transparent')
+                }
+                make runtime_pixels := pick((source_alpha_mode == "straight"), premultiply(crop), crop["convert"]("RGBA"))
+                make _ := result["append"](Frame(fighter_id, numeric_id, state, index, asset_id, duration, loop_mode, pivot_x, pivot_y, runtime_pixels, checked_hitboxes, checked_hurtboxes))
+            }
+        }
+        make missing := sorted((set(STATES) - states_seen))
+        if missing {
+            # py-stmt: raise ValueError(f"{fighter_id}: missing required animation states: {', '.join(missing)}")
+        }
+    }
+    yield result
+}
+
+craft pack_frames(frames, output_dir, max_size) {
+    make packed := []
+    make pages := []
+    vary page_index := 0
+    vary x := PADDING
+    vary y := PADDING
+    vary row_height := 0
+    vary page := Image["new"]("RGBA", [max_size, max_size], [0, 0, 0, 0])
+    make ordered := sorted(frames, "lambda f: (-f.image.height, -f.image.width, f.fighter_numeric_id, f.state, f.frame_index)")
+    make frame_exports := []
+    each frame in ordered {
+        make frame_path := ((((output_dir / "frames") / frame["fighter_id"]) / frame["state"]) / text(frame["frame_index"]) ++ ".png")
+        make _ := frame_path["parent"]["mkdir"](true, true)
+        make _ := frame["image"]["save"](frame_path, "PNG", true)
+        make _ := frame_exports["append"]({"asset_id": frame["asset_id"], "file": frame_path["relative_to"](output_dir)["as_posix"](), "sha256": sha256_file(frame_path)})
+        make padded := with_extrusion(frame["image"])
+        if ((padded["width"] > max_size) or (padded["height"] > max_size)) {
+            # py-stmt: raise ValueError(f'{frame.asset_id}: frame exceeds atlas page limit')
+        }
+        if (((x + padded["width"]) + PADDING) > max_size) {
+            change x := PADDING
+            change y := (y + (row_height + PADDING))
+            change row_height := 0
+        }
+        if (((y + padded["height"]) + PADDING) > max_size) {
+            make _ := pages["append"](page)
+            change page_index := (page_index + 1)
+            change page := Image["new"]("RGBA", [max_size, max_size], [0, 0, 0, 0])
+            # py-assign: x, y, row_height = (PADDING, PADDING, 0)
+            vary _tmp_assign := [PADDING, PADDING, 0]
+            change x := _tmp_assign[0]
+            change y := _tmp_assign[1]
+            change row_height := _tmp_assign[2]
+        }
+        make _ := page["paste"](padded, [x, y])
+        make _ := packed["append"]({"asset_id": frame["asset_id"], "fighter_id": frame["fighter_id"], "fighter_id_numeric": frame["fighter_numeric_id"], "state": frame["state"], "frame_index": frame["frame_index"], "page_id": (page_index + 1), "rect": {"x": (x + PADDING), "y": (y + PADDING), "width": frame["image"]["width"], "height": frame["image"]["height"]}, "pivot": {"policy": "root-center", "x_px": frame["pivot_x"], "y_px": frame["pivot_y"], "x_q16": (frame["pivot_x"] * 65536), "y_q16": (frame["pivot_y"] * 65536)}, "duration_ticks": frame["duration_ticks"], "hitboxes": frame["hitboxes"], "hurtboxes": frame["hurtboxes"], "sampler": "nearest", "alpha_mode": "premultiplied"})
+        change x := (x + (padded["width"] + PADDING))
+        change row_height := max(row_height, padded["height"])
+    }
+    make _ := pages["append"](page)
+    make page_records := []
+    each _item in enumerate(pages, 1) {
+        make name := "atlas-page-" ++ text(index) ++ ".png"
+        make page_path := (output_dir / name)
+        make _ := page_image["save"](page_path, "PNG", true)
+        make _ := page_records["append"]({"page_id": index, "file": name, "width": max_size, "height": max_size, "alpha_mode": "premultiplied", "format": "RGBA8", "mip_levels": 1, "sha256": sha256_file(page_path)})
+    }
+    yield {"pages": page_records, "frames": packed, "frame_exports": frame_exports}
+}
+
+craft run(manifest_path, repo_root, output_dir) {
+    make manifest := read_json(manifest_path)
+    if (manifest["get"]("schema") != "potreby.sprite-source.v1") {
+        # py-stmt: raise ValueError('unsupported sprite-source schema')
+    }
+    if (manifest["get"]("required_animation_states") != list(STATES)) {
+        # py-stmt: raise ValueError('required animation state list does not match the runtime contract')
+    }
+    if (manifest["get"]("pivot_policy") != "root-center") {
+        # py-stmt: raise ValueError('sprite pivot policy must match apps/potreby/visual/profile.v1.json')
+    }
+    make roster := manifest["get"]("fighter_roster", [])
+    if ("[(item.get('id'), item.get('fighter_id')) for item in roster]" != list(FIGHTERS)) {
+        # py-stmt: raise ValueError('active roster mismatch; retired concepts must not be rebound')
+    }
+    make _ := output_dir["mkdir"](true, true)
+    make source := manifest["get"]("source")
+    if (not isinstance(source, dict)) {
+        vary report := {"schema": "potreby.sprite-pipeline-report.v1", "status": "blocked", "source_art": "missing", "exported_frames": 0, "atlas_pages": 0, "release_ready": false, "blockers": ["No approved source atlas is registered for the current Ivan/Mora roster."]}
+        make _ := write_json((output_dir / "pipeline-report.v1.json"), report)
+        yield report
+    }
+    make source_path := (repo_root / source["file"])["resolve"]()
+    if (not source_path["is_file"]()) {
+        # py-stmt: raise ValueError(f'registered source art does not exist: {source_path}')
+    }
+    make actual_hash := sha256_file(source_path)
+    if (actual_hash != source["get"]("sha256")) {
+        # py-stmt: raise ValueError(f"source SHA-256 mismatch: expected {source.get('sha256')}, got {actual_hash}")
+    }
+    make image := Image["open"](source_path)["convert"]("RGBA")
+    if (image["size"] != [source["get"]("width"), source["get"]("height")]) {
+        # py-stmt: raise ValueError('source atlas dimensions do not match its manifest')
+    }
+    if (image["getchannel"]("A")["getextrema"]() == [255, 255]) {
+        # py-stmt: raise ValueError('source atlas is opaque; explicit alpha cutouts are required')
+    }
+    make frames := collect_frames(manifest, image)
+    make packed := pack_frames(frames, output_dir)
+    make clips := []
+    each fighter in manifest["fighter_roster"] {
+        make fighter_clips := []
+        each state in STATES {
+            make state_frames := "[frame for frame in packed['frames'] if frame['fighter_id'] == fighter['id'] and frame['state'] == state]"
+            make _ := state_frames["sort"]("lambda frame: frame['frame_index']")
+            make duration := sum("(frame['duration_ticks'] for frame in state_frames)")
+            make _ := fighter_clips["append"]({"state": state, "loop_mode": next("(f.loop_mode for f in frames if f.fighter_id == fighter['id'] and f.state == state)"), "total_duration_ticks": duration, "frames": "[f['asset_id'] for f in state_frames]"})
+        }
+        make _ := clips["append"]({"fighter_id": fighter["id"], "states": fighter_clips})
+    }
+    make runtime := {"schema": "potreby.sprite-runtime.v1", "version": 1, "source_sha256": actual_hash, "logical_canvas": manifest["logical_canvas"], "sampling": {"filter": "nearest", "integer_scale": 3, "mip_levels": 1}, "atlas": {"pages": packed["pages"], "padding_px": PADDING, "extrusion_px": PADDING, "alpha_mode": "premultiplied", "format": "RGBA8"}, "frames": packed["frames"], "frame_exports": packed["frame_exports"], "clips": clips}
+    make _ := write_json((output_dir / "sprite-runtime.v1.json"), runtime)
+    vary report := {"schema": "potreby.sprite-pipeline-report.v1", "status": "exported_pending_visual_review", "source_sha256": actual_hash, "exported_frames": len(frames), "atlas_pages": len(packed["pages"]), "asset_integrity": "pass", "animation_validation": "pass", "visual_regression": "pending", "rights_review": "pending", "release_ready": false, "blockers": ["Golden-frame visual regression and rights/art-direction review must pass before promotion."]}
+    make _ := write_json((output_dir / "pipeline-report.v1.json"), report)
+    yield report
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--manifest", Path, Path("apps/potreby/visual/sprite-source.v1.json"))
+    make _ := parser["add_argument"]("--repo-root", Path, Path["cwd"]())
+    make _ := parser["add_argument"]("--output", Path, Path("build/potreby-sprite-pipeline"))
+    make _ := parser["add_argument"]("--strict-release", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    make report := run(args["manifest"], args["repo_root"], args["output"])
+    # py-except (OSError, ValueError, KeyError, TypeError)
+    emit "Potreby sprite pipeline error: " ++ text(exc)
+    yield 2
+    emit "sprite_pipeline=" ++ text(report["status"]) ++ " frames=" ++ text(report["exported_frames"]) ++ " pages=" ++ text(report["atlas_pages"]) ++ " release_ready=" ++ text(report["release_ready"])
+    if (args["strict_release"] and (not report["release_ready"])) {
+        emit "RELEASE BLOCKED: required source art, authored animation and QA gates are incomplete."
+        yield 3
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

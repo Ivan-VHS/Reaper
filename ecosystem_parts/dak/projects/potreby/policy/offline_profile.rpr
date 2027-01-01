@@ -1,0 +1,71 @@
+# Reaper admission contract for the local Potreby game.
+# The native C17 combat core remains authoritative for simulation and damage.
+# This file admits offline session descriptions; it does not grant host capabilities.
+
+export make POTREBY_OFFLINE_PROFILE_SCHEMA := "potreby.offline-session.v1"
+export make POTREBY_OFFLINE_SIMULATION_HZ := 60
+export make POTREBY_OFFLINE_ACTIVE_FIGHTER_SLOTS := 2
+export make POTREBY_OFFLINE_REPLAY_MAX_EVENTS := 262144
+export make POTREBY_OFFLINE_REPLAY_HEADER_AND_TRAILER_BYTES := 64
+export make POTREBY_OFFLINE_REPLAY_EVENT_BYTES := 24
+
+export make POTREBY_OFFLINE_FIGHTER_IDS := [
+    "ivan", "mora", "kurt", "vita", "r01",
+    "blop", "shadow", "skech", "vera", "leya",
+    "marta", "nika", "boris", "max", "shcherbaty"
+]
+
+export craft potreby_offline_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft potreby_offline_mode_valid(mode) {
+    yield mode == "arcade" or mode == "local-versus" or
+        mode == "training" or mode == "replay"
+}
+
+export craft potreby_offline_fighter_id_valid(fighter_id) {
+    yield fighter_id == "ivan" or fighter_id == "mora" or
+        fighter_id == "kurt" or fighter_id == "vita" or
+        fighter_id == "r01" or fighter_id == "blop" or
+        fighter_id == "shadow" or fighter_id == "skech" or
+        fighter_id == "vera" or fighter_id == "leya" or
+        fighter_id == "marta" or fighter_id == "nika" or
+        fighter_id == "boris" or fighter_id == "max" or
+        fighter_id == "shcherbaty"
+}
+
+export craft potreby_offline_matchup_valid(first_fighter_id, second_fighter_id) {
+    yield potreby_offline_fighter_id_valid(first_fighter_id) and
+        potreby_offline_fighter_id_valid(second_fighter_id) and
+        first_fighter_id != second_fighter_id
+}
+
+# Session tuple:
+# [schema, mode, simulation_hz, active_fighter_slots,
+#  local_human_controllers, offline_only, network_required, remote_peers]
+export craft potreby_offline_session_valid(session) {
+    when kind(session) != "list" or size(session) != 8 { yield false }
+    when session[0] != POTREBY_OFFLINE_PROFILE_SCHEMA { yield false }
+    when not potreby_offline_mode_valid(session[1]) { yield false }
+    when session[2] != POTREBY_OFFLINE_SIMULATION_HZ { yield false }
+    when session[3] != POTREBY_OFFLINE_ACTIVE_FIGHTER_SLOTS { yield false }
+    when not potreby_offline_integer_between(session[4], 0, 2) { yield false }
+    when session[5] != true or session[6] != false or session[7] != 0 { yield false }
+    when session[1] == "arcade" and session[4] != 1 { yield false }
+    when session[1] == "local-versus" and session[4] != 2 { yield false }
+    when session[1] == "training" and session[4] != 1 { yield false }
+    when session[1] == "replay" and session[4] != 0 { yield false }
+    yield true
+}
+
+# The encoded replay envelope is bounded to the format constants in replay.h:
+# 60-byte header + 24-byte event records + 4-byte trailer.
+export craft potreby_offline_replay_envelope_valid(event_count, encoded_bytes) {
+    when not potreby_offline_integer_between(event_count, 0, POTREBY_OFFLINE_REPLAY_MAX_EVENTS) { yield false }
+    when not potreby_offline_integer_between(encoded_bytes, 64, 6291520) { yield false }
+    yield encoded_bytes ==
+        POTREBY_OFFLINE_REPLAY_HEADER_AND_TRAILER_BYTES +
+        event_count * POTREBY_OFFLINE_REPLAY_EVENT_BYTES
+}

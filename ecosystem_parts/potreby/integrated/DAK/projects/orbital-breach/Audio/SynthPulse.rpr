@@ -1,0 +1,97 @@
+# Converted from C#: integrated/DAK/projects/orbital-breach/Audio/SynthPulse.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.CompilerServices;
+# cs: using System.Runtime.InteropServices;
+# cs: using System.Threading;
+# cs: using Raylib_cs;
+
+# cs: namespace OrbitalBreach.Audio;
+
+# / <summary>
+# / Tiny runtime synth: no audio files, sample assets or background worker.
+# / Raylib requests signed 16-bit mono PCM from a native audio callback.
+# / </summary>
+# cs: public sealed unsafe class SynthPulse : IDisposable
+# cs: {
+    # cs: private const int SampleRate = 44100;
+    # cs: private const int EnvelopeSamples = 11025;
+    # cs: private readonly AudioStream _stream;
+    # cs: private readonly bool _ready;
+
+    # cs: private static int _frequencyMilliHz = 220_000;
+    # cs: private static int _remainingSamples;
+    # cs: private static int _gainMilli = 150;
+    # cs: private static double _phase;
+
+    # cs: public SynthPulse()
+    # cs: {
+        # cs: try
+        # cs: {
+            # cs: Raylib.InitAudioDevice();
+            # cs: _stream = Raylib.LoadAudioStream(SampleRate, 16, 1);
+            # cs: if (!Raylib.IsAudioStreamValid(_stream))
+                yield nothing
+
+            # cs: Raylib.SetAudioStreamCallback(_stream, &FillBuffer);
+            # cs: Raylib.PlayAudioStream(_stream);
+            # cs: _ready = true;
+        }
+        # cs: catch
+        # cs: {
+            # cs: _ready = false;
+        }
+    }
+
+    craft Trigger(frequency, duration, gain) {
+    # cs: {
+        # cs: if (!_ready)
+            yield nothing
+
+        # cs: Volatile.Write(ref _frequencyMilliHz, (int)(Math.Clamp(frequency, 45f, 1800f) * 1000f));
+        # cs: Volatile.Write(ref _gainMilli, (int)(Math.Clamp(gain, 0f, 0.35f) * 1000f));
+        # cs: Volatile.Write(ref _remainingSamples, Math.Clamp((int)(duration * SampleRate), 1, SampleRate));
+    }
+
+    # cs: [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    craft FillBuffer(buffer, frameCount) {
+    # cs: {
+        # cs: short* samples = (short*)buffer;
+        # cs: int remaining = Volatile.Read(ref _remainingSamples);
+        # cs: int frequency = Volatile.Read(ref _frequencyMilliHz);
+        # cs: int gain = Volatile.Read(ref _gainMilli);
+
+        # cs: for (uint i = 0; i < frameCount; i++)
+        # cs: {
+            # cs: if (remaining <= 0)
+            # cs: {
+                # cs: samples[i] = 0;
+                # cs: continue;
+            }
+
+            # cs: float envelope = Math.Clamp(remaining / (float)EnvelopeSamples, 0f, 1f);
+            # cs: float amplitude = gain * 32.767f * envelope;
+            # cs: float sample = MathF.Sin((float)_phase) * amplitude;
+            # cs: samples[i] = (short)Math.Clamp((int)sample, short.MinValue, short.MaxValue);
+
+            # cs: _phase += Math.Tau * (frequency / 1000.0) / SampleRate;
+            # cs: if (_phase >= Math.Tau)
+                # cs: _phase -= Math.Tau;
+
+            # cs: remaining--;
+        }
+
+        # cs: Volatile.Write(ref _remainingSamples, remaining);
+    }
+
+    craft Dispose() {
+    # cs: {
+        # cs: Volatile.Write(ref _remainingSamples, 0);
+        # cs: if (_ready)
+        # cs: {
+            # cs: Raylib.UnloadAudioStream(_stream);
+            # cs: Raylib.CloseAudioDevice();
+        }
+    }
+}
+}}}

@@ -1,0 +1,268 @@
+# Converted from Java: apps/beelzebub-av/src/main/java/ai/dak/beelzebub/ScannerEngine.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.dak.beelzebub;
+
+# java: import java.io.ByteArrayOutputStream;
+# java: import java.io.DigestInputStream;
+# java: import java.io.IOException;
+# java: import java.io.InputStream;
+# java: import java.io.PushbackInputStream;
+# java: import java.nio.channels.Channels;
+# java: import java.nio.channels.SeekableByteChannel;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.Files;
+# java: import java.nio.file.LinkOption;
+# java: import java.nio.file.OpenOption;
+# java: import java.nio.file.Path;
+# java: import java.nio.file.StandardOpenOption;
+# java: import java.nio.file.attribute.BasicFileAttributes;
+# java: import java.security.MessageDigest;
+# java: import java.security.NoSuchAlgorithmException;
+# java: import java.time.Duration;
+# java: import java.time.Instant;
+# java: import java.util.EnumSet;
+# java: import java.util.HexFormat;
+# java: import java.util.List;
+# java: import java.util.Locale;
+# java: import java.util.Set;
+# java: import java.util.concurrent.atomic.AtomicBoolean;
+# java: import java.util.zip.ZipInputStream;
+
+# java: final class ScannerEngine {
+    # java: static final long MAX_FILE_BYTES = 1024L * 1024L * 1024L;
+    # java: static final int MAX_FILES = 100_000;
+    # java: static final int MAX_DEPTH = 64;
+    # java: private static final int BUFFER_BYTES = 65_536;
+    # java: private static final int SAMPLE_BYTES = 2 * 1024 * 1024;
+    # java: private static final byte[] EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+            # java: .getBytes(StandardCharsets.US_ASCII);
+    # java: private static final Set<OpenOption> NOFOLLOW_READ = Set.of(
+            # java: StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS
+    # java: );
+
+    # java: interface Progress {
+        # java: void update(long files, long bytes, Path current);
+    }
+
+    # java: private final SignatureCatalog signatures;
+
+    # java: ScannerEngine(SignatureCatalog signatures) {
+        # java: this.signatures = signatures;
+    }
+
+    # java: ScanResult scan(Path selected, AtomicBoolean cancelled, Progress progress) throws IOException {
+        # java: if (selected == null || Files.isSymbolicLink(selected)) {
+            # java: throw new IOException("Путь не должен быть символической ссылкой.");
+        }
+        # java: Path root = selected.toAbsolutePath().normalize();
+        # java: if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+            # java: throw new IOException("Выберите существующую папку.");
+        }
+
+        # java: Instant start = Instant.now();
+        # java: List<ScanResult.Finding> findings = new java.util.ArrayList<>();
+        # java: long[] counts = new long[4];
+        # java: Files.walkFileTree(root, EnumSet.noneOf(java.nio.file.FileVisitOption.class),
+                # java: MAX_DEPTH, new java.nio.file.SimpleFileVisitor<>() {
+                    # java: @Override
+                    # java: public java.nio.file.FileVisitResult preVisitDirectory(
+                            # java: Path directory, BasicFileAttributes attributes
+                    # java: ) {
+                        # java: if (cancelled.get()) {
+                            yield java.nio.file.FileVisitResult.TERMINATE
+                        }
+                        # java: Path quarantineRoot = AppPaths.quarantine().toAbsolutePath().normalize();
+                        # java: if (Files.isSymbolicLink(directory) ||
+                                # java: directory.toAbsolutePath().normalize().equals(quarantineRoot)) {
+                            yield java.nio.file.FileVisitResult.SKIP_SUBTREE
+                        }
+                        yield java.nio.file.FileVisitResult.CONTINUE
+                    }
+
+                    # java: @Override
+                    # java: public java.nio.file.FileVisitResult visitFile(
+                            # java: Path file, BasicFileAttributes attributes
+                    # java: ) {
+                        # java: if (cancelled.get()) {
+                            yield java.nio.file.FileVisitResult.TERMINATE
+                        }
+                        # java: if (counts[0] >= MAX_FILES) {
+                            # java: counts[2]++;
+                            yield java.nio.file.FileVisitResult.TERMINATE
+                        }
+                        # java: if (!attributes.isRegularFile() || Files.isSymbolicLink(file) ||
+                                # java: attributes.size() > MAX_FILE_BYTES) {
+                            # java: counts[2]++;
+                            yield java.nio.file.FileVisitResult.CONTINUE
+                        }
+                        # java: try {
+                            # java: ScanResult.Finding finding = scanFile(file);
+                            # java: counts[0]++;
+                            # java: counts[1] += attributes.size();
+                            # java: if (finding != null) {
+                                # java: findings.add(finding);
+                            }
+                        # java: } catch (IOException | SecurityException error) {
+                            # java: counts[3]++;
+                        }
+                        # java: if (progress != null) {
+                            # java: progress.update(counts[0], counts[1], file);
+                        }
+                        yield java.nio.file.FileVisitResult.CONTINUE
+                    }
+
+                    # java: @Override
+                    # java: public java.nio.file.FileVisitResult visitFileFailed(Path file, IOException error) {
+                        # java: counts[3]++;
+                        yield cancelled.get()
+                                # java: ? java.nio.file.FileVisitResult.TERMINATE
+                                # java: : java.nio.file.FileVisitResult.CONTINUE;
+                    }
+                # java: });
+
+        yield new ScanResult(root, counts[0], counts[1], counts[2], counts[3],
+                # java: cancelled.get(), Duration.between(start, Instant.now()), List.copyOf(findings));
+    }
+
+    # java: ScanResult.Finding scanFile(Path file) throws IOException {
+        # java: if (file == null) return null;
+        # java: BasicFileAttributes before;
+        # java: before = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (!before.isRegularFile() || before.isSymbolicLink())
+            # java: throw new IOException("Цель сканирования должна быть обычным файлом без символических ссылок.");
+        # java: long size = before.size();
+        # java: if (size > MAX_FILE_BYTES)
+            # java: throw new IOException("Файл превышает допустимый лимит размера сканирования.");
+
+        # java: MessageDigest digest;
+        # java: try { digest = MessageDigest.getInstance("SHA-256"); }
+        # java: catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        # java: byte[] buffer = new byte[65536], tail = new byte[EICAR.length - 1];
+        # java: int tailLength = 0; boolean eicar = false;
+        # java: long bytesRead = 0;
+        # java: ByteArrayOutputStream sample = new ByteArrayOutputStream(65536);
+        # java: try (InputStream in = Files.newInputStream(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            # java: int read;
+            # java: while ((read = in.read(buffer)) != -1) {
+                # java: bytesRead += read;
+                # java: if (bytesRead > MAX_FILE_BYTES)
+                    # java: throw new IOException("Файл превысил лимит размера во время сканирования.");
+                # java: digest.update(buffer, 0, read);
+                # java: patternScanner.feed(buffer, 0, read);
+                # java: if (!eicar) {
+                    # java: byte[] combined = new byte[tailLength + read];
+                    # java: System.arraycopy(tail, 0, combined, 0, tailLength);
+                    # java: System.arraycopy(buffer, 0, combined, tailLength, read);
+                    # java: eicar = contains(combined, EICAR);
+                    # java: tailLength = Math.min(tail.length, combined.length);
+                    # java: System.arraycopy(combined, combined.length - tailLength, tail, 0, tailLength);
+                }
+                # java: DigestInputStream hashed = new DigestInputStream(input, digest);
+                # java: archive = AdvancedProbes.isZipHeader(prefix, prefix.length);
+                # java: if (archive) {
+                    # java: try (ZipInputStream zip = new ZipInputStream(hashed)) {
+                        # java: advancedFinding = AdvancedProbes.scanArchive(zip, signatures);
+                        # ZipInputStream may stop before the central directory. Drain the
+                        # underlying digest stream so the whole archive hash is authoritative.
+                        # java: AdvancedProbes.drain(hashed);
+                    }
+                # java: } else {
+                    # java: int read;
+                    # java: while ((read = hashed.read(buffer)) != -1) {
+                        # java: if (read == 0) {
+                            # java: continue;
+                        }
+                        # java: bytesRead += read;
+                        # java: if (bytesRead > MAX_FILE_BYTES) {
+                            # java: throw new IOException("File grew beyond the scan size limit.");
+                        }
+                        # java: if (!eicar) {
+                            # java: byte[] combined = new byte[tailLength + read];
+                            # java: System.arraycopy(tail, 0, combined, 0, tailLength);
+                            # java: System.arraycopy(buffer, 0, combined, tailLength, read);
+                            # java: eicar = contains(combined, EICAR);
+                            # java: tailLength = Math.min(tail.length, combined.length);
+                            # java: System.arraycopy(combined, combined.length - tailLength, tail, 0, tailLength);
+                        }
+                        # java: if (sample.size() < SAMPLE_BYTES) {
+                            # java: sample.write(buffer, 0, Math.min(read, SAMPLE_BYTES - sample.size()));
+                        }
+                    }
+                }
+            }
+            # java: if (channel.size() != before.size()) {
+                # java: throw new IOException("File changed while it was being scanned; retry the scan.");
+            }
+        }
+
+        # java: BasicFileAttributes after = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: Object beforeKey = before.fileKey(), afterKey = after.fileKey();
+        # java: if (!after.isRegularFile() || after.isSymbolicLink()
+                # java: || bytesRead != size || after.size() != bytesRead
+                # java: || !before.lastModifiedTime().equals(after.lastModifiedTime())
+                # java: || (beforeKey != null && !beforeKey.equals(afterKey))) {
+            # java: throw new IOException("Файл изменился во время сканирования; вердикт не выдан.");
+        }
+
+        # java: String hash = HexFormat.of().formatHex(digest.digest());
+        # java: SignatureCatalog.Indicator known = signatures.find(hash);
+        # java: if (known != null) return new ScanResult.Finding(file, hash, known.label(), known.severity(), "Совпадение SHA-256 с локальной базой", size);
+        # java: if (eicar) return new ScanResult.Finding(file, hash, "EICAR test file", "HIGH", "Обнаружена стандартная тестовая строка EICAR", size);
+        # java: BytePatternMatcher.Match pattern = patternScanner.match();
+        # java: if (pattern != null) return new ScanResult.Finding(file, hash,
+                # java: "Byte-pattern signature: " + pattern.label(), pattern.severity(),
+                # java: "Точное совпадение локальной байтовой сигнатуры", size);
+        # java: String name = file.getFileName().toString(); int dot = name.lastIndexOf('.');
+        # java: String ext = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        # java: if (SCRIPT_EXT.contains(ext)) {
+            # java: String text = sample.toString(StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT);
+            # java: int matches = 0; String last = "";
+            # java: for (String token : TOKENS) if (text.contains(token)) { matches++; last = token; }
+            # java: if (matches >= 2) return new ScanResult.Finding(file, hash, "Suspicious script pattern", "SUSPICIOUS",
+                    # java: "Несколько рискованных команд в скрипте; совпадение: " + last, size);
+        }
+        # java: PeInspector.Inspection pe = PeInspector.inspect(file);
+        # java: verifyStable(file, before);
+        # java: if (!pe.findings().isEmpty()) {
+            # java: PeInspector.Finding selected = pe.findings().get(0);
+            # java: for (PeInspector.Finding candidate : pe.findings()) {
+                # java: if ("high".equals(candidate.severity())) {
+                    # java: selected = candidate;
+                    # java: break;
+                }
+            }
+            # java: String reason = selected.message();
+            # java: if (!pe.complete()) reason += "; PE inspection coverage is incomplete";
+            yield new ScanResult.Finding(file, hash, "PE heuristic: " + selected.ruleId(),
+                    # java: selected.severity().toUpperCase(Locale.ROOT), reason, size);
+        }
+        # java: if (!pe.complete()) {
+            yield new ScanResult.Finding(file, hash, "PE inspection incomplete", "SUSPICIOUS",
+                    # java: "PE section analysis reached a configured resource budget; manual review is required", size);
+        }
+        yield nothing
+    }
+
+    craft verifyStable(file, before) {
+        # java: BasicFileAttributes after = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        # java: if (after.isSymbolicLink() || !after.isRegularFile() || after.size() != before.size()
+                # java: || !after.lastModifiedTime().equals(before.lastModifiedTime())
+                # java: || (before.fileKey() != null && !before.fileKey().equals(after.fileKey()))) {
+            # java: throw new IOException("file changed while BAV was scanning it");
+        }
+    }
+
+    craft contains(data, pattern) {
+        # java: outer:
+        # java: for (int start = 0; start <= data.length - pattern.length; start++) {
+            # java: for (int index = 0; index < pattern.length; index++) {
+                # java: if (data[start + index] != pattern[index]) {
+                    # java: continue outer;
+                }
+            }
+            yield true
+        }
+        yield false
+    }
+}

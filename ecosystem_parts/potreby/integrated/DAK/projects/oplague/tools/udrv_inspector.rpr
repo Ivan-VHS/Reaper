@@ -1,0 +1,367 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/udrv_inspector.py
+# Target language: Reaper (.rpr)
+
+# Read-only validation for UDRV v1 directory and ZIP packages.
+#
+# The inspector never extracts files, executes payloads, installs drivers, or
+# contacts external services. It verifies a manifest against the bytes present.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import stat
+# py-import: import sys
+# py-import: import zipfile
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import BinaryIO
+make FORMAT_NAME := "udrv"
+make FORMAT_VERSION := 1
+make MAX_MANIFEST_BYTES := ((4 * 1024) * 1024)
+make MAX_ARCHIVE_ENTRIES := 10000
+make MAX_FILE_BYTES := ((512 * 1024) * 1024)
+make MAX_TOTAL_BYTES := (((2 * 1024) * 1024) * 1024)
+make READ_CHUNK_BYTES := (1024 * 1024)
+make _SHA256_RE := re["compile"]("^[0-9a-f]{64}$", re["IGNORECASE"])
+make _ID_RE := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+# class PackageError(ValueError)
+# Raised when a package violates the UDRV container contract.
+# class InspectionReport
+# py-ann: source: str
+# py-ann: container: str
+# py-ann: package_id: str
+# py-ann: version: str
+# py-ann: files_verified: int
+# py-ann: total_bytes: int
+# py-ann: manifest_sha256: str
+craft _unique_object(pairs) {
+    make result := {}
+    each _item in pairs {
+        if (key in result) {
+            # py-stmt: raise PackageError(f'duplicate JSON key: {key}')
+        }
+        # py-assign: result[key] = value
+        vary _tmp_assign := value
+    }
+    yield result
+}
+
+craft _safe_relative_path(value) {
+    if ((not isinstance(value, str)) or (not value) or (len(value) > 1024)) {
+        # py-stmt: raise PackageError('payload path must be a non-empty relative path')
+    }
+    if (("\\" in value) or value["startswith"]("/")) {
+        # py-stmt: raise PackageError(f'unsafe payload path: {value!r}')
+    }
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or any("(part in ('', '.', '..') for part in path.parts)")) {
+        # py-stmt: raise PackageError(f'unsafe payload path: {value!r}')
+    }
+    if ((path["parts"][0] != "payload") or (len(path["parts"]) < 2)) {
+        # py-stmt: raise PackageError('payload files must be stored below payload/')
+    }
+    if ((":" in path["parts"][0]) or (str(path) != value)) {
+        # py-stmt: raise PackageError(f'non-canonical payload path: {value!r}')
+    }
+    yield value
+}
+
+craft _parse_manifest(raw) {
+    if (len(raw) > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise PackageError('manifest exceeds the 4 MiB limit')
+    }
+    # py-try
+    make manifest := json["loads"](raw["decode"]("utf-8"), _unique_object)
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise PackageError(f'manifest is not valid UTF-8 JSON: {error}') from error
+    if (not isinstance(manifest, dict)) {
+        # py-stmt: raise PackageError('manifest root must be a JSON object')
+    }
+    if (manifest["get"]("format") != FORMAT_NAME) {
+        # py-stmt: raise PackageError("manifest format must be 'udrv'")
+    }
+    if ((type(manifest["get"]("format_version")) != int) or (manifest["format_version"] != FORMAT_VERSION)) {
+        # py-stmt: raise PackageError(f'unsupported UDRV format version; expected {FORMAT_VERSION}')
+    }
+    make package_id := manifest["get"]("id")
+    make version := manifest["get"]("version")
+    if ((not isinstance(package_id, str)) or (not _ID_RE["fullmatch"](package_id))) {
+        # py-stmt: raise PackageError('manifest id must use 1-128 letters, digits, dots, underscores, or hyphens')
+    }
+    if ((not isinstance(version, str)) or (not version) or (len(version) > 128) or any("(c.isspace() for c in version)")) {
+        # py-stmt: raise PackageError('manifest version must be a non-empty string without whitespace')
+    }
+    make payload := manifest["get"]("payload")
+    if ((not isinstance(payload, list)) or (not payload)) {
+        # py-stmt: raise PackageError('manifest payload must be a non-empty array')
+    }
+    make expected := {}
+    vary total := 0
+    each _item in enumerate(payload) {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise PackageError(f'payload entry {index} must be an object')
+        }
+        make relative_path := _safe_relative_path(item["get"]("path"))
+        make size := item["get"]("size")
+        make digest := item["get"]("sha256")
+        if ((type(size) != int) or (size < 0) or (size > MAX_FILE_BYTES)) {
+            # py-stmt: raise PackageError(f'payload entry {relative_path!r} has an invalid or excessive size')
+        }
+        if ((not isinstance(digest, str)) or (not _SHA256_RE["fullmatch"](digest))) {
+            # py-stmt: raise PackageError(f'payload entry {relative_path!r} has an invalid SHA-256 digest')
+        }
+        make folded := relative_path["casefold"]()
+        if any("(existing.casefold() == folded for existing in expected)") {
+            # py-stmt: raise PackageError(f'duplicate payload path (case-insensitive): {relative_path}')
+        }
+        # py-assign: expected[relative_path] = (size, digest.lower())
+        vary _tmp_assign := [size, digest["lower"]()]
+        change total := (total + size)
+        if (total > MAX_TOTAL_BYTES) {
+            # py-stmt: raise PackageError('declared payload exceeds the 2 GiB package limit')
+        }
+    }
+    yield [manifest, expected]
+}
+
+craft _digest_stream(stream, expected_size, name) {
+    make digest := hashlib["sha256"]()
+    vary size := 0
+    while true {
+        make chunk := stream["read"](READ_CHUNK_BYTES)
+        if (not chunk) {
+            break
+        }
+        change size := (size + len(chunk))
+        if ((size > MAX_FILE_BYTES) or (size > expected_size)) {
+            # py-stmt: raise PackageError(f'payload size exceeds the manifest for {name!r}')
+        }
+        make _ := digest["update"](chunk)
+    }
+    if (size != expected_size) {
+        # py-stmt: raise PackageError(f'payload size mismatch for {name!r}: expected {expected_size}, got {size}')
+    }
+    yield [size, digest["hexdigest"]()]
+}
+
+craft _validate_directory(root) {
+    make manifest_path := (root / "manifest.json")
+    if (manifest_path["is_symlink"]() or (not manifest_path["is_file"]())) {
+        # py-stmt: raise PackageError('directory package must contain a regular manifest.json')
+    }
+    # py-with: manifest_path.open('rb')
+    make raw := stream["read"]((MAX_MANIFEST_BYTES + 1))
+    if (len(raw) > MAX_MANIFEST_BYTES) {
+        # py-stmt: raise PackageError('manifest exceeds the 4 MiB limit')
+    }
+    make files := {}
+    each _item in os["walk"](root, false) {
+        make base := Path(current)
+        each directory in directories {
+            vary child := (base / directory)
+            if child["is_symlink"]() {
+                # py-stmt: raise PackageError(f'symbolic links are not allowed: {child.relative_to(root)}')
+            }
+        }
+        each filename in filenames {
+            vary child := (base / filename)
+            if child["is_symlink"]() {
+                # py-stmt: raise PackageError(f'symbolic links are not allowed: {child.relative_to(root)}')
+            }
+            if (child == manifest_path) {
+                continue
+            }
+            make mode := child["stat"](false)["st_mode"]
+            if (not stat["S_ISREG"](mode)) {
+                # py-stmt: raise PackageError(f'non-regular package entry is not allowed: {child.relative_to(root)}')
+            }
+            make relative := child["relative_to"](root)["as_posix"]()
+            make _ := _safe_relative_path(relative)
+            # py-assign: files[relative] = child
+            vary _tmp_assign := child
+            if (len(files) > MAX_ARCHIVE_ENTRIES) {
+                # py-stmt: raise PackageError('package contains too many entries')
+            }
+        }
+    }
+    yield [raw, files]
+}
+
+craft _zip_entry_path(name, is_directory) {
+    make value := pick((is_directory and name["endswith"]("/")), name[slice_range(0, (-1))], name)
+    if ((not value) or ("\\" in value) or value["startswith"]("/")) {
+        # py-stmt: raise PackageError(f'unsafe archive entry path: {name!r}')
+    }
+    make path := PurePosixPath(value)
+    if (path["is_absolute"]() or any("(part in ('', '.', '..') for part in path.parts)")) {
+        # py-stmt: raise PackageError(f'unsafe archive entry path: {name!r}')
+    }
+    if (":" in path["parts"][0]) {
+        # py-stmt: raise PackageError(f'unsafe archive entry path: {name!r}')
+    }
+    yield value
+}
+
+craft _validate_zip(archive_path) {
+    make archive := zipfile["ZipFile"](archive_path, "r")
+    make infos := archive["infolist"]()
+    if (len(infos) > MAX_ARCHIVE_ENTRIES) {
+        make _ := archive["close"]()
+        # py-stmt: raise PackageError('archive contains too many entries')
+    }
+    vary manifest_info := nothing
+    make files := {}
+    make seen := set()
+    vary total_declared := 0
+    each info in infos {
+        make is_directory := info["is_dir"]()
+        make relative := _zip_entry_path(info["filename"], is_directory)
+        make folded := relative["casefold"]()
+        if (folded in seen) {
+            make _ := archive["close"]()
+            # py-stmt: raise PackageError(f'duplicate archive entry (case-insensitive): {relative}')
+        }
+        make _ := seen["add"](folded)
+        make mode := bin_op("BitAnd", bin_op("RShift", info["external_attr"], 16), 65535)
+        make file_type := stat["S_IFMT"](mode)
+        if ((file_type == stat["S_IFLNK"]) or (not (file_type in [0, stat["S_IFREG"], stat["S_IFDIR"]]))) {
+            make _ := archive["close"]()
+            # py-stmt: raise PackageError(f'non-regular archive entry is not allowed: {relative}')
+        }
+        if bin_op("BitAnd", info["flag_bits"], 1) {
+            make _ := archive["close"]()
+            # py-stmt: raise PackageError(f'encrypted archive entry is not supported: {relative}')
+        }
+        if is_directory {
+            continue
+        }
+        if (relative == "manifest.json") {
+            change manifest_info := info
+            if (info["file_size"] > MAX_MANIFEST_BYTES) {
+                make _ := archive["close"]()
+                # py-stmt: raise PackageError('manifest exceeds the 4 MiB limit')
+            }
+            continue
+        }
+        make _ := _safe_relative_path(relative)
+        if (info["file_size"] > MAX_FILE_BYTES) {
+            make _ := archive["close"]()
+            # py-stmt: raise PackageError(f'archive entry exceeds the per-file limit: {relative}')
+        }
+        change total_declared := (total_declared + info["file_size"])
+        if (total_declared > MAX_TOTAL_BYTES) {
+            make _ := archive["close"]()
+            # py-stmt: raise PackageError('archive payload exceeds the 2 GiB limit')
+        }
+        # py-assign: files[relative] = info
+        vary _tmp_assign := info
+    }
+    if (manifest_info == nothing) {
+        make _ := archive["close"]()
+        # py-stmt: raise PackageError('archive package must contain a root manifest.json')
+    }
+    # py-try
+    make raw := archive["read"](manifest_info)
+    # py-except (OSError, RuntimeError, zipfile.BadZipFile)
+    make _ := archive["close"]()
+    # py-stmt: raise PackageError(f'cannot read manifest.json: {error}') from error
+    yield [raw, files, archive]
+}
+
+craft inspect_package(source) {
+    # Validate a UDRV v1 directory or ZIP package without extracting it.
+    make path := Path(source)
+    if (not path["exists"]()) {
+        # py-stmt: raise PackageError(f'package does not exist: {path}')
+    }
+    if path["is_symlink"]() {
+        # py-stmt: raise PackageError('the package root cannot be a symbolic link')
+    }
+    make archive := nothing
+    if path["is_dir"]() {
+        # py-assign: raw_manifest, actual_files = _validate_directory(path)
+        vary _tmp_assign := _validate_directory(path)
+        make raw_manifest := _tmp_assign[0]
+        make actual_files := _tmp_assign[1]
+        vary container := "directory"
+        vary open_file := "lambda name: actual_files[name].open('rb')"
+        vary source_name := (path["name"] or ".")
+    } else {
+        if (path["is_file"]() and zipfile["is_zipfile"](path)) {
+            # py-assign: raw_manifest, zip_files, archive = _validate_zip(path)
+            vary _tmp_assign := _validate_zip(path)
+            make raw_manifest := _tmp_assign[0]
+            make zip_files := _tmp_assign[1]
+            change archive := _tmp_assign[2]
+            make actual_files := {}
+            vary container := "zip"
+            vary open_file := "lambda name: archive.open(zip_files[name], 'r')"
+            vary source_name := path["name"]
+        } else {
+            # py-stmt: raise PackageError('package must be a directory or a ZIP archive')
+        }
+    }
+    # py-try
+    # py-assign: manifest, expected_files = _parse_manifest(raw_manifest)
+    vary _tmp_assign := _parse_manifest(raw_manifest)
+    make manifest := _tmp_assign[0]
+    make expected_files := _tmp_assign[1]
+    make expected_names := set(expected_files)
+    make actual_names := pick((container == "directory"), set(actual_files), set(zip_files))
+    make missing := sorted((expected_names - actual_names))
+    make undeclared := sorted((actual_names - expected_names))
+    if missing {
+        # py-stmt: raise PackageError(f"manifest references missing payload files: {', '.join(missing[:5])}")
+    }
+    if undeclared {
+        # py-stmt: raise PackageError(f"package contains undeclared files: {', '.join(undeclared[:5])}")
+    }
+    vary total_bytes := 0
+    each _item in expected_files["items"]() {
+        # py-try
+        # py-with: open_file(name)
+        # py-assign: size, actual_digest = _digest_stream(stream, expected_size, name)
+        change _tmp_assign := _digest_stream(stream, expected_size, name)
+        make size := _tmp_assign[0]
+        make actual_digest := _tmp_assign[1]
+        # py-except (OSError, RuntimeError, zipfile.BadZipFile)
+        # py-stmt: raise PackageError(f'cannot read payload {name!r}: {error}') from error
+        if (actual_digest != expected_digest) {
+            # py-stmt: raise PackageError(f'SHA-256 mismatch for payload {name!r}')
+        }
+        change total_bytes := (total_bytes + size)
+    }
+    yield InspectionReport(source_name, container, str(manifest["id"]), str(manifest["version"]), len(expected_files), total_bytes, hashlib["sha256"](raw_manifest)["hexdigest"]())
+    # py-finally
+    if (archive != nothing) {
+        make _ := archive["close"]()
+    }
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Read-only UDRV v1 manifest, payload-size and SHA-256 inspector.")
+    make _ := parser["add_argument"]("package", "UDRV package directory or ZIP archive")
+    make _ := parser["add_argument"]("--json", "store_true", "emit a machine-readable JSON report")
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    # py-try
+    make report := inspect_package(args["package"])
+    # py-except (PackageError, OSError, zipfile.BadZipFile)
+    emit "UDRV INVALID: " ++ text(error)
+    yield 1
+    if args["json"] {
+        emit json["dumps"](asdict(report), false, 2)
+    } else {
+        emit "UDRV VALID | " ++ text(report["package_id"]) ++ "@" ++ text(report["version"]) ++ " | " ++ text(report["files_verified"]) ++ " file(s) | " ++ text(report["total_bytes"]) ++ " bytes | " ++ text(report["container"]) ++ " | manifest sha256=" ++ text(report["manifest_sha256"])
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

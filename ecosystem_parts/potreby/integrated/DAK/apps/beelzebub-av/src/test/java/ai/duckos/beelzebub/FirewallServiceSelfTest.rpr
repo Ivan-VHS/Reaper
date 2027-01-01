@@ -1,0 +1,79 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/test/java/ai/duckos/beelzebub/FirewallServiceSelfTest.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.duckos.beelzebub;
+
+# java: import java.io.IOException;
+# java: import java.util.Set;
+
+# java: public final class FirewallServiceSelfTest {
+    # java: private FirewallServiceSelfTest() {}
+
+    craft main(args) {
+        # java: addressValidation();
+        # java: portValidation();
+        # java: ruleRendering();
+        emit "BAV firewall policy tests passed."
+    }
+
+    craft addressValidation() {
+        # java: equal("203.0.113.9", FirewallService.normalizeAddress("203.0.113.9"));
+        # java: equal("192.168.1.20", FirewallService.normalizeAddress("192.168.1.20"));
+        # java: check(FirewallService.normalizeAddress("2001:db8::10").contains(":"), "IPv6 address should be retained");
+        # java: rejects(() -> FirewallService.normalizeAddress("localhost"), "DNS names must not be accepted");
+        # java: rejects(() -> FirewallService.normalizeAddress("127.0.0.1"), "loopback must not be blocked");
+        # java: rejects(() -> FirewallService.normalizeAddress("0.0.0.0"), "unspecified IPv4 must not be blocked");
+        # java: rejects(() -> FirewallService.normalizeAddress("224.0.0.1"), "multicast IPv4 must not be blocked");
+        # java: rejects(() -> FirewallService.normalizeAddress("192.168.001.1"), "ambiguous IPv4 octets must be rejected");
+        # java: rejects(() -> FirewallService.normalizeAddress("2001:db8::1%eth0"), "IPv6 zone suffixes must be rejected");
+    }
+
+    craft portValidation() {
+        # java: equal(443, FirewallService.parsePort("443"));
+        # java: equal(65535, FirewallService.parsePort("65535"));
+        # java: rejects(() -> FirewallService.parsePort("0"), "port zero must be rejected");
+        # java: rejects(() -> FirewallService.parsePort("65536"), "out-of-range ports must be rejected");
+        # java: rejects(() -> FirewallService.parsePort("22; flush ruleset"), "nft syntax must not enter a port field");
+    }
+
+    craft ruleRendering() {
+        # java: Set<FirewallService.Rule> rules = Set.of(
+                # java: new FirewallService.Rule("ip4", "203.0.113.9"),
+                # java: new FirewallService.Rule("ip6", "2001:db8::10"),
+                # java: new FirewallService.Rule("tcp", "443"),
+                # java: new FirewallService.Rule("udp", "5353")
+        # java: );
+        # java: String initial = FirewallService.renderNftScript(rules, false);
+        # java: check(initial.contains("table inet " + FirewallService.TABLE), "owned table must be created");
+        # java: check(initial.contains(FirewallService.OWNER_MARKER), "ownership marker must be present");
+        # java: check(initial.contains("policy accept"), "base-chain policy must remain accept");
+        # java: check(initial.contains("ip saddr @blocked_v4"), "inbound IPv4 filter must be present");
+        # java: check(initial.contains("ip daddr @blocked_v4"), "outbound IPv4 filter must be present");
+        # java: check(initial.contains("add element inet " + FirewallService.TABLE + " blocked_tcp_ports { 443 }"), "TCP port must be added");
+        # java: check(initial.contains("add element inet " + FirewallService.TABLE + " blocked_udp_ports { 5353 }"), "UDP port must be added");
+        # java: check(!initial.contains("delete table"), "initial install must not delete existing tables");
+
+        # java: String replacement = FirewallService.renderNftScript(rules, true);
+        # java: check(replacement.startsWith("delete table inet " + FirewallService.TABLE), "replacement must target only the owned table");
+        # java: check(!replacement.contains("flush ruleset"), "the complete system ruleset must never be flushed");
+    }
+
+    craft rejects(action, message) {
+        # java: try {
+            # java: action.run();
+            # java: throw new AssertionError(message);
+        # java: } catch (IOException expected) {
+            # Expected validation rejection.
+        }
+    }
+
+    craft equal(expected, actual) {
+        # java: if (!expected.equals(actual)) throw new AssertionError("Expected " + expected + ", got " + actual);
+    }
+
+    craft check(condition, message) {
+        # java: if (!condition) throw new AssertionError(message);
+    }
+
+    # java: @FunctionalInterface private interface ThrowingAction { void run() throws Exception; }
+}

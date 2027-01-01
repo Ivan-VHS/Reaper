@@ -1,0 +1,31 @@
+# Pytyliki memory arena Reaper parity fixtures.
+import "memory_arena.rpr" as arena
+
+make initial := arena["pty_arena_create"](128)
+assert(arena["pty_arena_state_valid"](initial), "new arena state must be valid")
+
+make first := arena["pty_arena_allocate"](initial, 24, 8)
+assert(size(first) == 2 and first[1] == 0, "first allocation must begin at offset zero")
+make after_first := first[0]
+make checkpoint := arena["pty_arena_mark"](after_first)
+
+make second := arena["pty_arena_allocate"](after_first, 32, 16)
+assert(size(second) == 2 and second[1] == 32, "second allocation must honor 16-byte alignment")
+make after_second := second[0]
+make second_stats := arena["pty_arena_stats"](after_second)
+assert(second_stats == [128, 64, 64, 64], "aligned allocation must account for padding and peak usage")
+
+make rewound := arena["pty_arena_rewind"](after_second, checkpoint)
+assert(arena["pty_arena_state_valid"](rewound), "rewound arena state must remain valid")
+assert(arena["pty_arena_stats"](rewound) == [128, 24, 64, 104], "rewind must restore used bytes but retain peak usage")
+assert(size(arena["pty_arena_rewind"](rewound, checkpoint)) == 0, "rewind must invalidate a mark from an older epoch")
+
+assert(size(arena["pty_arena_allocate"](after_second, 65, 8)) == 0, "allocation beyond capacity must fail")
+assert(size(arena["pty_arena_allocate"](initial, 8, 3)) == 0, "non-power-of-two alignment must fail")
+assert(size(arena["pty_arena_allocate"](initial, 0, 8)) == 0, "zero-byte allocation must fail")
+assert(size(arena["pty_arena_allocate"](initial, 8.0, 8)) == 0, "integral floats are not integer byte counts")
+assert(size(arena["pty_arena_create"](true)) == 0, "boolean capacity must fail")
+assert(not arena["pty_arena_alignment_valid"](0), "zero alignment must fail")
+assert(not arena["pty_arena_alignment_valid"](8192), "alignment outside the supported range must fail")
+
+emit "PYTYLIKI_MEMORY_ARENA_V1:PASS"

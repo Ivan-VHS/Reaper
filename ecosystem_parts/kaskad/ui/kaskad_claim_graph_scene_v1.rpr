@@ -1,0 +1,136 @@
+# Kaskad Claim Graph workspace scene v1.
+# The scene is semantic UI, not a pixel renderer. The selected native host
+# resolves this tree, its bindings and actions into platform controls.
+
+import "../frameworks/native_ui_scene_v1.rpr" as native
+import "../reaper/claim_graph_view.rpr" as graph
+
+export make KASKAD_CLAIM_GRAPH_SCENE_ID := "kaskad.claim-graph"
+export make KASKAD_CLAIM_GRAPH_SCENE_TITLE := "Kaskad · Claim Dependency Graph"
+
+export craft claim_graph_scene_actions() {
+    yield [
+        native["ui_action"]("navigate-graph", "navigate", "ui.navigate", false, "Ctrl+1", "graph"),
+        native["ui_action"]("navigate-claims", "navigate", "ui.navigate", false, "Ctrl+2", "claims"),
+        native["ui_action"]("navigate-sources", "navigate", "ui.navigate", false, "Ctrl+3", "sources"),
+        native["ui_action"]("navigate-integrity", "navigate", "ui.navigate", false, "Ctrl+4", "integrity"),
+        native["ui_action"]("filter-claims", "filter", "ui.read", false, "Ctrl+F", "claim_graph.filters"),
+        native["ui_action"]("select-claim", "select", "ui.read", false, "Enter", "claim_graph.selected_id"),
+        native["ui_action"]("select-inspector-tab", "select", "ui.navigate", false, "", "claim_graph.inspector_tab"),
+        native["ui_action"]("refresh-graph", "refresh", "ui.read", false, "F5", "claim_graph.refresh"),
+        native["ui_action"]("open-source-record", "open", "filesystem.read", false, "Enter", "claim_graph.selected_source"),
+        native["ui_action"]("copy-claim-id", "copy", "clipboard.write", true, "Ctrl+C", "claim_graph.selected_id")
+    ]
+}
+
+export craft claim_graph_scene_nodes() {
+    yield [
+        native["ui_node"]("app-window", "", "window", "root", "Kaskad claim dependency workspace", "", "visible", 0, "claim_graph.scene"),
+        native["ui_node"]("app-header", "app-window", "header", "topbar", "Workspace header", "", "visible", 0, "claim_graph.header"),
+        native["ui_node"]("app-brand", "app-header", "brand", "topbar", "KASKAD", "", "visible", 0, "claim_graph.brand"),
+        native["ui_node"]("app-project", "app-header", "surface", "topbar", "K3 / Claim dependency graph", "", "visible", 0, "claim_graph.project"),
+        native["ui_node"]("app-source-state", "app-header", "evidence_badge", "topbar", "Canonical source graph · read only", "", "read_only", 0, "claim_graph.source_state"),
+
+        native["ui_node"]("library-navigation", "app-window", "navigation", "navigation", "Research navigation", "", "visible", 0, "claim_graph.navigation"),
+        native["ui_node"]("nav-graph", "library-navigation", "nav_item", "navigation", "Graph view", "navigate-graph", "selected", 1, "claim_graph.route.graph"),
+        native["ui_node"]("nav-claims", "library-navigation", "nav_item", "navigation", "Claims", "navigate-claims", "idle", 2, "claim_graph.route.claims"),
+        native["ui_node"]("nav-sources", "library-navigation", "nav_item", "navigation", "Sources", "navigate-sources", "idle", 3, "claim_graph.route.sources"),
+        native["ui_node"]("nav-integrity", "library-navigation", "nav_item", "navigation", "Integrity", "navigate-integrity", "idle", 4, "claim_graph.route.integrity"),
+        native["ui_node"]("claim-search", "library-navigation", "search", "navigation", "Search claim ID, type, status or source", "filter-claims", "idle", 5, "claim_graph.filters.query"),
+
+        native["ui_node"]("filter-strip", "app-window", "surface", "toolbar", "Claim graph filters", "", "visible", 0, "claim_graph.filters"),
+        native["ui_node"]("status-filter", "filter-strip", "filter_chip", "toolbar", "Filter by evidence status", "filter-claims", "idle", 6, "claim_graph.filters.evidence_status"),
+        native["ui_node"]("kind-filter", "filter-strip", "select", "toolbar", "Filter by claim kind", "filter-claims", "idle", 7, "claim_graph.filters.kind"),
+        native["ui_node"]("refresh-button", "filter-strip", "button", "toolbar", "Refresh canonical graph", "refresh-graph", "visible", 8, "claim_graph.refresh"),
+
+        native["ui_node"]("workspace", "app-window", "surface", "content", "Claim dependency workspace", "", "visible", 0, "claim_graph.workspace"),
+        native["ui_node"]("graph-toolbar", "workspace", "header", "toolbar", "Graph navigation and display controls", "", "visible", 0, "claim_graph.graph_toolbar"),
+        native["ui_node"]("graph-canvas", "workspace", "canvas", "canvas", "Source-linked dependency graph. from is dependency and to is dependent.", "", "read_only", 0, "claim_graph.neighborhood.layout"),
+        native["ui_node"]("claim-row-selector", "workspace", "table_action", "primary", "Select a claim from the filtered registry", "select-claim", "visible", 9, "claim_graph.visible_claims[]"),
+        native["ui_node"]("edge-legend", "workspace", "list", "secondary", "Dependency relation legend", "", "visible", 0, "claim_graph.edge_legend"),
+        native["ui_node"]("graph-summary", "workspace", "metric_grid", "secondary", "Graph structure summary", "", "visible", 0, "claim_graph.summary"),
+
+        native["ui_node"]("claim-inspector", "app-window", "inspector", "inspector", "Selected claim inspector", "", "visible", 0, "claim_graph.inspector"),
+        native["ui_node"]("inspector-tabs", "claim-inspector", "tab_bar", "inspector", "Claim inspector sections", "", "visible", 0, "claim_graph.inspector.tabs"),
+        native["ui_node"]("tab-details", "inspector-tabs", "tab", "inspector", "Claim details", "select-inspector-tab", "selected", 10, "claim_graph.inspector.details"),
+        native["ui_node"]("tab-relations", "inspector-tabs", "tab", "inspector", "Dependencies and dependents", "select-inspector-tab", "idle", 11, "claim_graph.inspector.relations"),
+        native["ui_node"]("tab-evidence", "inspector-tabs", "tab", "inspector", "Source and recorded evidence status", "select-inspector-tab", "idle", 12, "claim_graph.inspector.evidence"),
+        native["ui_node"]("claim-detail-record", "claim-inspector", "research_section", "secondary", "Claim metadata and exact stored status", "", "read_only", 0, "claim_graph.inspector.selected"),
+        native["ui_node"]("source-link", "claim-inspector", "link", "secondary", "Open the recorded source document", "open-source-record", "visible", 13, "claim_graph.inspector.selected.source"),
+        native["ui_node"]("copy-claim", "claim-inspector", "button", "secondary", "Copy selected claim ID", "copy-claim-id", "visible", 14, "claim_graph.selected_id"),
+
+        native["ui_node"]("relation-dock", "app-window", "dock", "dock", "Selected claim incoming and outgoing references", "", "visible", 0, "claim_graph.relations"),
+        native["ui_node"]("incoming-relations", "relation-dock", "table", "dock", "Direct dependencies", "", "read_only", 0, "claim_graph.inspector.dependencies[]"),
+        native["ui_node"]("outgoing-relations", "relation-dock", "table", "dock", "Direct dependents", "", "read_only", 0, "claim_graph.inspector.dependents[]"),
+        native["ui_node"]("status-bar", "app-window", "status_bar", "status", "Graph structure and provenance status", "", "visible", 0, "claim_graph.status")
+    ]
+}
+
+export craft claim_graph_scene() {
+    yield [
+        native["NATIVE_UI_SCENE_SCHEMA"],
+        KASKAD_CLAIM_GRAPH_SCENE_ID,
+        KASKAD_CLAIM_GRAPH_SCENE_TITLE,
+        "desktop",
+        1180,
+        760,
+        "kaskad-jade",
+        "sidebar",
+        claim_graph_scene_nodes(),
+        claim_graph_scene_actions()
+    ]
+}
+
+export craft claim_graph_scene_valid() {
+    when not native["ui_scene_valid"](claim_graph_scene()) { yield false }
+    when native["ui_scene_node_count"](claim_graph_scene()) != size(claim_graph_scene_nodes()) { yield false }
+    yield native["ui_scene_action_count"](claim_graph_scene()) == size(claim_graph_scene_actions())
+}
+
+export craft claim_graph_scene_layout(width, height, scale_milli, reduce_motion) {
+    when not claim_graph_scene_valid() { yield ["ERR", "Kaskad graph scene is invalid"] }
+    yield native["ui_scene_resolve_layout"](
+        claim_graph_scene(), width, height, scale_milli, reduce_motion)
+}
+
+export craft claim_graph_scene_action_decision(action_id, capabilities, confirmed) {
+    when not claim_graph_scene_valid() { yield ["ERR", "Kaskad graph scene is invalid"] }
+    yield native["ui_scene_action_authorized"](
+        claim_graph_scene(), action_id, capabilities, confirmed)
+}
+
+export craft claim_graph_scene_theme() {
+    yield graph["claim_graph_view_theme_tokens"]()
+}
+
+export craft claim_graph_scene_geometry() {
+    yield [
+        "kaskad.claim-graph.geometry.v1",
+        ["aspect_ratio", "16:9"],
+        ["minimum_viewport", [1180, 760]],
+        ["topbar_height_px", 58],
+        ["navigation_width_px", 224],
+        ["inspector_width_px", 320],
+        ["bottom_dock_height_px", 184],
+        ["canvas_inset_px", 20],
+        ["spacing_unit_px", 4],
+        ["interactive_target_min_px", 44],
+        ["card_radius_px", 10],
+        ["focus_ring_width_px", 2],
+        ["selected_node_accent", "#FFE600"],
+        ["header_background", "#11161A"],
+        ["canvas_background", "#FAFBFC"],
+        ["inspector_background", "#FFFFFF"]
+    ]
+}
+
+export craft claim_graph_scene_manifest() {
+    yield [
+        "kaskad.claim-graph.manifest.v1",
+        claim_graph_scene(),
+        claim_graph_scene_geometry(),
+        claim_graph_scene_theme(),
+        graph["claim_graph_view_edge_legend"](),
+        graph["claim_graph_view_status_catalog"]()
+    ]
+}

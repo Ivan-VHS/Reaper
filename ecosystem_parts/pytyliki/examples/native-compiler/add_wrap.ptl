@@ -1,0 +1,7 @@
+# Unsigned addition modulo 2^64.
+module native.add_wrap;
+target x86_64;
+
+fn add_wrap(left: u64, right: u64) -> u64 effects(pure) {
+    return add.wrap(left, right);
+}

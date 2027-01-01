@@ -1,0 +1,216 @@
+# Converted from JavaScript Module: scripts/validate-book-edition.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { createHash } from 'node:crypto';
+# mjs: import { mkdir, readFile, writeFile } from 'node:fs/promises';
+# mjs: import path from 'node:path';
+# mjs: import { fileURLToPath } from 'node:url';
+
+make root := path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+make manifestPath := path.join(root, 'book', 'edition.v1.json')
+make buildRequested := process.argv.includes('--build')
+
+craft fail(message) {
+  # mjs: console.error('BOOK-PREFLIGHT ERROR: ' + message);
+  # mjs: process.exitCode = 1;
+}
+
+craft resolveInsideRepository(relativePath, label) {
+  # mjs: if (typeof relativePath !== 'string' || relativePath.length === 0 || path.isAbsolute(relativePath)) {
+    # mjs: fail(label + ' must be a non-empty repository-relative path');
+    yield nothing
+  }
+
+  make absolutePath := path.resolve(root, relativePath)
+  make relative := path.relative(root, absolutePath)
+  # mjs: if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+    # mjs: fail(label + ' escapes the repository: ' + relativePath);
+    yield nothing
+  }
+  yield absolutePath
+}
+
+craft readRepoFile(relativePath, label) {
+  make absolutePath := resolveInsideRepository(relativePath, label)
+  # mjs: if (!absolutePath) return null;
+  # mjs: try {
+    yield await readFile(absolutePath, 'utf8')
+  # mjs: } catch {
+    # mjs: fail(label + ' does not exist or cannot be read: ' + relativePath);
+    yield nothing
+  }
+}
+
+craft sha256(value) {
+  yield createHash('sha256').update(value, 'utf8').digest('hex')
+}
+
+craft isInsideBookBuild(relativePath) {
+  yield typeof relativePath === 'string'
+    # mjs: && relativePath.startsWith('book/build/')
+    # mjs: && !relativePath.split('/').includes('..');
+}
+
+craft main() {
+  # mjs: let manifestText;
+  # mjs: let manifest;
+  # mjs: try {
+    # mjs: manifestText = await readFile(manifestPath, 'utf8');
+    # mjs: manifest = JSON.parse(manifestText);
+  # mjs: } catch (error) {
+    # mjs: fail('cannot read or parse book/edition.v1.json: ' + error.message);
+    yield nothing
+  }
+
+  # mjs: if (manifest.schema_version !== '1.0.0') fail('unsupported schema_version');
+  # mjs: if (manifest.identity?.project?.id !== 'KASKAD') fail('project identity must be KASKAD');
+  # mjs: if (manifest.identity?.institute?.id !== 'KASKAD-ISM') fail('the Institute identity must remain KASKAD-ISM');
+  # mjs: if (manifest.identity?.book_series?.id !== 'KASKAD-MATHEMATICAL-LIBRARY') fail('the book-series identity must remain KASKAD-MATHEMATICAL-LIBRARY');
+  # mjs: if (manifest.identity?.institute?.legal_entity_claimed !== false) fail('legal-entity status must not be claimed without external evidence');
+  # mjs: if (manifest.identity?.book_series?.legal_publisher_claimed !== false) fail('a separate legal publisher must not be claimed without external evidence');
+
+  make volume := manifest.volume ?? {}
+  # mjs: if (!volume.id || !volume.title || !volume.subtitle || !volume.author_id) fail('volume metadata is incomplete');
+  # mjs: if (volume.edition_status !== 'editorial-preparation') fail('the first volume must remain editorial-preparation at this stage');
+  # mjs: if (volume.isbn !== null || volume.doi !== null || volume.public_release_tag !== null) fail('ISBN, DOI, and public release tag must remain null until verified evidence exists');
+
+  make authors := await readRepoFile('AUTHORS.md', 'author registry')
+  # mjs: if (authors && !authors.includes(volume.author_id)) fail('author_id is not listed in AUTHORS.md: ' + volume.author_id);
+  # mjs: await readRepoFile(volume.license_source, 'license source');
+  # mjs: await readRepoFile(volume.rights_policy, 'rights policy');
+  # mjs: await readRepoFile(manifest.identity?.institute?.charter_path, 'Institute charter');
+
+  # mjs: if (!Array.isArray(manifest.sources) || manifest.sources.length === 0) {
+    # mjs: fail('sources must be a non-empty array');
+    yield nothing
+  }
+
+  make ids := new Set()
+  make paths := new Set()
+  make orders := new Set()
+  make loaded := []
+  make fullText := []
+
+  # mjs: for (const source of manifest.sources) {
+    # mjs: if (!source.id || !source.path || !source.role || !Number.isInteger(source.order)) {
+      # mjs: fail('each source requires id, path, role, inclusion, and integer order');
+      # mjs: continue;
+    }
+    # mjs: if (ids.has(source.id)) fail('duplicate source id: ' + source.id);
+    # mjs: if (paths.has(source.path)) fail('duplicate source path: ' + source.path);
+    # mjs: if (orders.has(source.order)) fail('duplicate source order: ' + source.order);
+    # mjs: ids.add(source.id);
+    # mjs: paths.add(source.path);
+    # mjs: orders.add(source.order);
+
+    # mjs: if (!['full-text', 'reference-only'].includes(source.inclusion)) {
+      # mjs: fail('unsupported inclusion mode for ' + source.id);
+    }
+    make text := await readRepoFile(source.path, 'source ' + source.id)
+    # mjs: if (text !== null) loaded.push({ ...source, text, sha256: sha256(text) });
+    # mjs: if (source.inclusion === 'full-text') fullText.push(source);
+  }
+
+  # mjs: if (fullText.length !== 1) fail('the initial volume must have exactly one full-text canonical source');
+  # mjs: if (fullText.length === 1 && fullText[0].path !== volume.canonical_source) {
+    # mjs: fail('canonical_source must match the only full-text source');
+  }
+
+  make build := manifest.build ?? {}
+  # mjs: if (!isInsideBookBuild(build.draft_output)) fail('draft_output must be inside book/build/');
+  # mjs: if (!isInsideBookBuild(build.provenance_output)) fail('provenance_output must be inside book/build/');
+  # mjs: if (build.public_release_enabled !== false) fail('public release must remain disabled until a separate release gate exists');
+  # mjs: if (!Array.isArray(build.public_formats_enabled) || build.public_formats_enabled.length !== 0) {
+    # mjs: fail('public output formats must remain disabled until format-specific validation exists');
+  }
+
+  # mjs: if (process.exitCode) return;
+
+  emit 'BOOK-PREFLIGHT OK'
+  emit 'Series: ' + manifest.identity.book_series.name
+  emit 'Volume: ' + volume.title + ' — ' + volume.edition_version
+  emit 'Canonical source: ' + volume.canonical_source
+  emit 'Reference-only sources: ' + loaded.filter(item => item.inclusion === 'reference-only').length
+  emit 'Public release: disabled'
+
+  # mjs: if (!buildRequested) return;
+
+  make mainSource := loaded.find(item => item.inclusion === 'full-text')
+  make manuscriptPath := resolveInsideRepository(build.draft_output, 'build.draft_output')
+  make provenancePath := resolveInsideRepository(build.provenance_output, 'build.provenance_output')
+  # mjs: if (!mainSource || !manuscriptPath || !provenancePath) {
+    # mjs: fail('cannot resolve manuscript output paths or canonical source');
+    yield nothing
+  }
+
+  make references := loaded
+    # mjs: .filter(item => item.inclusion === 'reference-only')
+    # mjs: .sort((a, b) => a.order - b.order)
+    # mjs: .map(item => {
+      make target := path.relative(path.dirname(manuscriptPath), resolveInsideRepository(item.path, item.id)).split(path.sep).join('/')
+      yield '- [' + item.path + '](' + target + ') — ' + item.role
+    # mjs: });
+
+  make cover := [
+    # mjs: '# ' + volume.title,
+    # mjs: '',
+    # mjs: '## ' + volume.subtitle,
+    # mjs: '',
+    # mjs: '**Серия:** ' + manifest.identity.book_series.name,
+    # mjs: '',
+    # mjs: '**Авторский идентификатор:** ' + volume.author_id,
+    # mjs: '',
+    # mjs: '**Редакция:** ' + volume.edition_version + ' (редакционная подготовка; не публичный выпуск)',
+    # mjs: '',
+    # mjs: '**Язык исходной рукописи:** ' + volume.language,
+    # mjs: '',
+    # mjs: '**Канонический источник:** ' + volume.canonical_source,
+    # mjs: '',
+    # mjs: '> Эта рукопись собрана автоматически из канонического источника. Редакционный статус книги не является оценкой истинности или независимой проверки содержащихся в ней математических утверждений.',
+    # mjs: '',
+    # mjs: '---',
+    # mjs: ''
+  # mjs: ].join('\n');
+
+  make referenceSection := [
+    # mjs: '',
+    # mjs: '---',
+    # mjs: '',
+    # mjs: '## Сопутствующие математические источники',
+    # mjs: '',
+    # mjs: 'Эти документы не дублируются в основном тексте; они доступны как нормативные и критические материалы для читателя.',
+    # mjs: '',
+    # mjs: ...references,
+    # mjs: ''
+  # mjs: ].join('\n');
+
+  make manuscript := cover + mainSource.text.trimEnd() + referenceSection
+  make provenance := {
+    # mjs: schema_version: '1.0.0',
+    # mjs: series_id: manifest.identity.book_series.id,
+    # mjs: volume_id: volume.id,
+    # mjs: edition_version: volume.edition_version,
+    # mjs: edition_status: volume.edition_status,
+    # mjs: source_revision: process.env.GITHUB_SHA || 'working-tree',
+    # mjs: manifest_sha256: sha256(manifestText),
+    # mjs: manuscript_sha256: sha256(manuscript),
+    # mjs: sources: loaded.map(item => ({
+      # mjs: id: item.id,
+      # mjs: path: item.path,
+      # mjs: role: item.role,
+      # mjs: inclusion: item.inclusion,
+      # mjs: order: item.order,
+      # mjs: sha256: item.sha256
+    # mjs: }))
+  }
+
+  # mjs: await mkdir(path.dirname(manuscriptPath), { recursive: true });
+  # mjs: await mkdir(path.dirname(provenancePath), { recursive: true });
+  # mjs: await writeFile(manuscriptPath, manuscript, 'utf8');
+  # mjs: await writeFile(provenancePath, JSON.stringify(provenance, null, 2) + '\n', 'utf8');
+
+  emit 'Review manuscript: ' + path.relative(root, manuscriptPath)
+  emit 'Provenance manifest: ' + path.relative(root, provenancePath)
+}
+
+# mjs: main().catch(error => fail(error && error.stack ? error.stack : String(error)));

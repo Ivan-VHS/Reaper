@@ -1,0 +1,54 @@
+# Converted from TypeScript: polyglot/typescript/duck-platform.ts
+# Target language: Reaper (.rpr)
+
+# /** Wire-level TypeScript types for user-space Duck IPC adapters.
+ # * These types do not grant authority. Native services validate every request.
+ # */
+
+# ts: export const DUCK_PLATFORM_ABI_VERSION = 2 as const;
+
+# ts: export type DuckModuleFlags = "hosted" | "freestanding";
+
+# ts: export interface DuckModuleDescriptorV2 {
+  # ts: readonly abiVersion: typeof DUCK_PLATFORM_ABI_VERSION;
+  # ts: readonly moduleId: string;
+  # ts: readonly moduleVersion: string;
+  # ts: readonly requiredCapabilities: bigint;
+  # ts: readonly optionalCapabilities: bigint;
+  # ts: readonly flags: DuckModuleFlags;
+}
+
+# ts: export type DuckPlatformEventV2 =
+  # ts: | { readonly kind: "device"; readonly sequence: bigint; readonly timestampNs: bigint; readonly actorId: bigint; readonly objectId: bigint; readonly payload: Uint8Array }
+  # ts: | { readonly kind: "display"; readonly sequence: bigint; readonly timestampNs: bigint; readonly actorId: bigint; readonly objectId: bigint; readonly payload: Uint8Array }
+  # ts: | { readonly kind: "input"; readonly sequence: bigint; readonly timestampNs: bigint; readonly actorId: bigint; readonly objectId: bigint; readonly payload: Uint8Array }
+  # ts: | { readonly kind: "window"; readonly sequence: bigint; readonly timestampNs: bigint; readonly actorId: bigint; readonly objectId: bigint; readonly payload: Uint8Array }
+  # ts: | { readonly kind: "service"; readonly sequence: bigint; readonly timestampNs: bigint; readonly actorId: bigint; readonly objectId: bigint; readonly payload: Uint8Array };
+
+make MODULE_ID := /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+make MODULE_VERSION := /^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$/
+make MAX_EVENT_BYTES := 1024 * 1024
+
+craft validateModuleDescriptor(value) {
+  make errors := []
+  # ts: if (value.abiVersion !== DUCK_PLATFORM_ABI_VERSION) errors.push("abi-version");
+  # ts: if (!MODULE_ID.test(value.moduleId)) errors.push("module-id");
+  # ts: if (!MODULE_VERSION.test(value.moduleVersion)) errors.push("module-version");
+  make maxMask := (1n << 64n) - 1n
+  # ts: if (value.requiredCapabilities < 0n || value.requiredCapabilities > maxMask) errors.push("required-capability-range");
+  # ts: if (value.optionalCapabilities < 0n || value.optionalCapabilities > maxMask) errors.push("optional-capability-range");
+  # ts: if ((value.requiredCapabilities & value.optionalCapabilities) !== 0n) errors.push("capability-overlap");
+  # ts: if (value.flags !== "hosted" && value.flags !== "freestanding") errors.push("module-flags");
+  yield errors
+}
+
+craft validateEvent(event) {
+  make errors := []
+  # ts: if (event.sequence <= 0n) errors.push("sequence");
+  # ts: if (event.timestampNs <= 0n) errors.push("timestamp");
+  make maxId := (1n << 64n) - 1n
+  # ts: if (event.actorId < 0n || event.actorId > maxId) errors.push("actor-id");
+  # ts: if (event.objectId < 0n || event.objectId > maxId) errors.push("object-id");
+  # ts: if (event.payload.byteLength > MAX_EVENT_BYTES) errors.push("payload-limit");
+  yield errors
+}

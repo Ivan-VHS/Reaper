@@ -1,0 +1,83 @@
+import "../../integrations/reaper/neural_audio_runtime.rpr" as runtime
+
+make sample_task := [
+    "ventusample.neural-audio-task.v1",
+    "audio-accelerated-001",
+    "stem-analysis",
+    48000,
+    2,
+    30,
+    1337,
+    "offline_worker",
+    4096,
+    false,
+    false
+]
+make nvidia_cuda := [
+    "ventusample.audio-accelerator.v1",
+    "nvidia",
+    "cuda",
+    "ready",
+    8192,
+    ["f32", "f16", "int8"],
+    ["inference", "offline_batch", "stem-analysis"],
+    "offline_worker"
+]
+make amd_hip := [
+    "ventusample.audio-accelerator.v1",
+    "amd",
+    "hip",
+    "ready",
+    8192,
+    ["f32", "f16", "bf16"],
+    ["inference", "offline_batch", "stem-analysis"],
+    "offline_worker"
+]
+make cpu_fallback := [
+    "ventusample.audio-accelerator.v1",
+    "cpu",
+    "cpu",
+    "ready",
+    0,
+    ["f32"],
+    ["inference", "offline_batch", "stem-analysis"],
+    "offline_worker"
+]
+make invalid_amd_cuda := [
+    "ventusample.audio-accelerator.v1",
+    "amd",
+    "cuda",
+    "ready",
+    8192,
+    ["f32"],
+    ["inference"],
+    "offline_worker"
+]
+make rt_task := [
+    "ventusample.neural-audio-task.v1",
+    "audio-unsafe-001",
+    "stem-analysis",
+    48000,
+    2,
+    30,
+    1337,
+    "audio_callback",
+    4096,
+    false,
+    true
+]
+
+assert(runtime["audio_accelerator_admission"](sample_task, nvidia_cuda, [true, 8192])[0] == "ALLOW_OFFLINE",
+       "NVIDIA CUDA inference is admitted only through offline worker")
+assert(runtime["audio_accelerator_admission"](sample_task, amd_hip, [true, 8192])[0] == "ALLOW_OFFLINE",
+       "AMD HIP inference is admitted only through offline worker")
+assert(runtime["audio_accelerator_admission"](sample_task, cpu_fallback, [true, 8192])[0] == "ALLOW_OFFLINE",
+       "portable CPU fallback remains available")
+assert(runtime["audio_accelerator_admission"](sample_task, invalid_amd_cuda, [true, 8192])[0] == "REJECT",
+       "AMD cannot claim the NVIDIA CUDA runtime")
+assert(runtime["audio_accelerator_admission"](sample_task, amd_hip, [true, 1024])[0] == "DEFER",
+       "host memory budget must be enforced")
+assert(runtime["audio_accelerator_admission"](rt_task, amd_hip, [true, 8192])[0] == "REJECT",
+       "real-time audio callback execution remains forbidden")
+
+emit "VENTUSAMPLE_AMD_NVIDIA_OFFLINE_ACCELERATION:PASS"

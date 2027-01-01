@@ -1,0 +1,425 @@
+# Converted from Python: integrated/Reaper/reaper/resources.py
+# Target language: Reaper (.rpr)
+
+# Deterministic ownership for files and external runtime resources.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import TextIO
+# py-import: from .errors import ReaperRuntimeError
+# class ResourceHandle
+# py-ann: manager_id: int
+# py-ann: resource_id: int
+# class ResourceError(ReaperRuntimeError)
+# Raised when a managed resource cannot be used safely.
+# class ResourceManager
+craft ResourceManager____init__(self, max_open) {
+    # py-assign: self.max_open = max_open
+    vary _tmp_assign := max_open
+    # py-assign: self._manager_id = id(self)
+    change _tmp_assign := id(self)
+    # py-assign: self._next_id = 1
+    change _tmp_assign := 1
+    # py-ann: self._files: dict[int, tuple[TextIO, str]] = {}
+}
+
+craft ResourceManager__open_text(self, path, mode, base_dir) {
+    if (not (mode in ["r", "w", "a", "x"])) {
+        # py-stmt: raise ResourceError('file mode must be one of: r, w, a, x')
+    }
+    if (len(self["_files"]) >= self["max_open"]) {
+        # py-stmt: raise ResourceError(f'open resource limit ({self.max_open}) exceeded')
+    }
+    vary target := Path(path)
+    if ((not target["is_absolute"]()) and (base_dir != nothing)) {
+        change target := (Path(base_dir) / target)
+    }
+    change target := target["resolve"]()
+    # py-try
+    make stream := target["open"](mode, "utf-8", "")
+    # py-except OSError
+    # py-stmt: raise ResourceError(f'cannot open {target}: {error}') from error
+    make resource_id := self["_next_id"]
+    # py-aug: self._next_id += 1
+    # py-assign: self._files[resource_id] = (stream, mode)
+    vary _tmp_assign := [stream, mode]
+    yield ResourceHandle(self["_manager_id"], resource_id)
+}
+
+craft ResourceManager___get(self, handle, operation) {
+    if ((not isinstance(handle, ResourceHandle)) or (handle["manager_id"] != self["_manager_id"])) {
+        # py-stmt: raise ResourceError('invalid or foreign resource handle')
+    }
+    # py-try
+    # py-assign: stream, mode = self._files[handle.resource_id]
+    vary _tmp_assign := self["_files"][handle["resource_id"]]
+    make stream := _tmp_assign[0]
+    make mode := _tmp_assign[1]
+    # py-except KeyError
+    # py-stmt: raise ResourceError('resource is already closed or unknown') from error
+    if ((operation == "read") and (mode != "r")) {
+        # py-stmt: raise ResourceError('resource is not open for reading')
+    }
+    if ((operation == "write") and (not (mode in ["w", "a", "x"]))) {
+        # py-stmt: raise ResourceError('resource is not open for writing')
+    }
+    yield [stream, mode]
+}
+
+craft ResourceManager__read(self, handle) {
+    # py-assign: stream, _ = self._get(handle, 'read')
+    vary _tmp_assign := self["_get"](handle, "read")
+    make stream := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    # py-try
+    yield stream["read"]()
+    # py-except OSError
+    # py-stmt: raise ResourceError(f'file read failed: {error}') from error
+}
+
+craft ResourceManager__write(self, handle, value) {
+    # py-assign: stream, _ = self._get(handle, 'write')
+    vary _tmp_assign := self["_get"](handle, "write")
+    make stream := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    if (not isinstance(value, str)) {
+        # py-stmt: raise ResourceError('file_write expects text')
+    }
+    # py-try
+    yield stream["write"](value)
+    # py-except OSError
+    # py-stmt: raise ResourceError(f'file write failed: {error}') from error
+}
+
+craft ResourceManager__close(self, handle) {
+    # py-assign: stream, _ = self._get(handle, 'close')
+    vary _tmp_assign := self["_get"](handle, "close")
+    make stream := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    # py-try
+    make _ := stream["close"]()
+    # py-finally
+    make _ := self["_files"]["pop"](handle["resource_id"], nothing)
+}
+
+craft ResourceManager__close_all(self) {
+    make failures := []
+    each _item in list(self["_files"]["items"]()) {
+        # py-try
+        make _ := stream["close"]()
+        # py-except OSError
+        make _ := failures["append"](str(error))
+        # py-finally
+        make _ := self["_files"]["pop"](resource_id, nothing)
+    }
+    yield failures
+}
+
+craft ResourceManager__stats(self) {
+    yield {"open_files": len(self["_files"]), "limit": self["max_open"]}
+}
+
+# class RegionError(ResourceError)
+# A region operation violates ownership, borrow or lifetime rules.
+# class _RegionSlot
+# py-ann: generation: int
+# py-ann: value: object
+# py-ann: owner_nonce: object
+# py-ann: borrow_modes: dict[int, str]
+# class RegionReference
+# Unique owner for one allocation inside a Region.
+make __slots__ := ["_region", "_resource_id", "_generation", "_owner_nonce", "_valid"]
+craft RegionReference____init__(self, region, resource_id, generation, owner_nonce) {
+    # py-assign: self._region = region
+    vary _tmp_assign := region
+    # py-assign: self._resource_id = resource_id
+    change _tmp_assign := resource_id
+    # py-assign: self._generation = generation
+    change _tmp_assign := generation
+    # py-assign: self._owner_nonce = owner_nonce
+    change _tmp_assign := owner_nonce
+    # py-assign: self._valid = True
+    change _tmp_assign := true
+}
+
+craft RegionReference___slot(self) {
+    if (not self["_valid"]) {
+        # py-stmt: raise RegionError('owner was moved or invalidated')
+    }
+    yield self["_region"]["_resolve_owner"](self)
+}
+
+craft RegionReference__read(self) {
+    make slot := self["_slot"]()
+    if any("(mode == 'exclusive' for mode in slot.borrow_modes.values())") {
+        # py-stmt: raise RegionError('owner cannot be read while an exclusive borrow is active')
+    }
+    yield slot["value"]
+}
+
+craft RegionReference__write(self, value) {
+    make slot := self["_slot"]()
+    if slot["borrow_modes"] {
+        # py-stmt: raise RegionError('cannot mutate an owner while borrows are active')
+    }
+    # py-assign: slot.value = value
+    vary _tmp_assign := value
+}
+
+craft RegionReference__can_move(self) {
+    # py-try
+    make slot := self["_slot"]()
+    # py-except RegionError
+    yield false
+    yield (not slot["borrow_modes"])
+}
+
+craft RegionReference__move(self) {
+    make slot := self["_slot"]()
+    if slot["borrow_modes"] {
+        # py-stmt: raise RegionError('cannot move an owner while borrows are active')
+    }
+    make nonce := object()
+    # py-assign: slot.owner_nonce = nonce
+    vary _tmp_assign := nonce
+    # py-assign: self._valid = False
+    change _tmp_assign := false
+    yield RegionReference(self["_region"], self["_resource_id"], self["_generation"], nonce)
+}
+
+# class BorrowedReference
+# Non-owning view valid only while its borrow lease is active.
+make __slots__ := ["_region", "_resource_id", "_generation", "_lease_id", "_active", "_mutable"]
+craft BorrowedReference____init__(self, region, resource_id, generation, lease_id, mutable) {
+    # py-assign: self._region = region
+    vary _tmp_assign := region
+    # py-assign: self._resource_id = resource_id
+    change _tmp_assign := resource_id
+    # py-assign: self._generation = generation
+    change _tmp_assign := generation
+    # py-assign: self._lease_id = lease_id
+    change _tmp_assign := lease_id
+    # py-assign: self._active = True
+    change _tmp_assign := true
+    # py-assign: self._mutable = mutable
+    change _tmp_assign := mutable
+}
+
+craft BorrowedReference___slot(self) {
+    if (not self["_active"]) {
+        # py-stmt: raise RegionError('borrow has expired')
+    }
+    yield self["_region"]["_resolve_borrow"](self)
+}
+
+craft BorrowedReference__read(self) {
+    yield self["_slot"]()["value"]
+}
+
+craft BorrowedReference__write(self, value) {
+    if (not self["_mutable"]) {
+        # py-stmt: raise RegionError('shared borrow is read-only')
+    }
+    # py-assign: self._slot().value = value
+    vary _tmp_assign := value
+}
+
+# class _BorrowScope
+craft _BorrowScope____init__(self, region, reference, mutable) {
+    # py-assign: self.region = region
+    vary _tmp_assign := region
+    # py-assign: self.reference = reference
+    change _tmp_assign := reference
+    # py-assign: self.mutable = mutable
+    change _tmp_assign := mutable
+    # py-assign: self.borrowed = None
+    change _tmp_assign := nothing
+}
+
+craft _BorrowScope____enter__(self) {
+    # py-assign: self.borrowed = self.region._begin_borrow(self.reference, self.mutable)
+    vary _tmp_assign := self["region"]["_begin_borrow"](self["reference"], self["mutable"])
+    yield self["borrowed"]
+}
+
+craft _BorrowScope____exit__(self, exc_type, exc, tb) {
+    if (self["borrowed"] != nothing) {
+        make _ := self["region"]["_end_borrow"](self["borrowed"])
+    }
+    yield false
+}
+
+# class Region
+# Bounded region with unique owners and scoped shared/exclusive borrows.
+craft Region____init__(self, name, max_items) {
+    if (isinstance(max_items, bool) or (not isinstance(max_items, int)) or (max_items < 1)) {
+        # py-stmt: raise ValueError('max_items must be a positive integer')
+    }
+    if ((not isinstance(name, str)) or (not name)) {
+        # py-stmt: raise ValueError('region name must be non-empty')
+    }
+    # py-assign: self.name = name
+    vary _tmp_assign := name
+    # py-assign: self.max_items = max_items
+    change _tmp_assign := max_items
+    # py-ann: self._slots: dict[int, _RegionSlot] = {}
+    # py-assign: self._next_resource_id = 1
+    change _tmp_assign := 1
+    # py-assign: self._next_lease_id = 1
+    change _tmp_assign := 1
+    # py-assign: self._closed = False
+    change _tmp_assign := false
+    # py-assign: self._retired = False
+    change _tmp_assign := false
+}
+
+# @property
+craft Region__is_closed(self) {
+    yield self["_closed"]
+}
+
+# @property
+craft Region__is_retired(self) {
+    yield self["_retired"]
+}
+
+craft Region__allocate(self, value) {
+    if (self["_closed"] or self["_retired"]) {
+        # py-stmt: raise RegionError('region is closed or retired')
+    }
+    if (len(self["_slots"]) >= self["max_items"]) {
+        # py-stmt: raise RegionError(f'region allocation limit ({self.max_items}) exceeded')
+    }
+    make resource_id := self["_next_resource_id"]
+    # py-aug: self._next_resource_id += 1
+    make nonce := object()
+    # py-assign: self._slots[resource_id] = _RegionSlot(1, value, nonce, {})
+    vary _tmp_assign := _RegionSlot(1, value, nonce, {})
+    yield RegionReference(self, resource_id, 1, nonce)
+}
+
+craft Region___resolve_owner(self, reference) {
+    if (self["_closed"] or (reference["_region"] != self)) {
+        # py-stmt: raise RegionError('owner belongs to a closed or foreign region')
+    }
+    make slot := self["_slots"]["get"](reference["_resource_id"])
+    if ((slot == nothing) or (slot["generation"] != reference["_generation"]) or (slot["owner_nonce"] != reference["_owner_nonce"])) {
+        # py-stmt: raise RegionError('stale, moved or invalid owner handle')
+    }
+    yield slot
+}
+
+craft Region___resolve_borrow(self, reference) {
+    if (self["_closed"] or (reference["_region"] != self)) {
+        # py-stmt: raise RegionError('borrow belongs to a closed or foreign region')
+    }
+    make slot := self["_slots"]["get"](reference["_resource_id"])
+    if ((slot == nothing) or (slot["generation"] != reference["_generation"])) {
+        # py-stmt: raise RegionError('borrow owner has expired')
+    }
+    if (not (reference["_lease_id"] in slot["borrow_modes"])) {
+        # py-stmt: raise RegionError('borrow lease is no longer active')
+    }
+    yield slot
+}
+
+craft Region__borrow(self, reference) {
+    yield _BorrowScope(self, reference, mutable)
+}
+
+craft Region___begin_borrow(self, reference, mutable) {
+    make slot := self["_resolve_owner"](reference)
+    if (mutable and slot["borrow_modes"]) {
+        # py-stmt: raise RegionError('exclusive borrow conflicts with an active borrow')
+    }
+    if ((not mutable) and any("(mode == 'exclusive' for mode in slot.borrow_modes.values())")) {
+        # py-stmt: raise RegionError('shared borrow conflicts with an exclusive borrow')
+    }
+    make lease_id := self["_next_lease_id"]
+    # py-aug: self._next_lease_id += 1
+    # py-assign: slot.borrow_modes[lease_id] = 'exclusive' if mutable else 'shared'
+    vary _tmp_assign := pick(mutable, "exclusive", "shared")
+    yield BorrowedReference(self, reference["_resource_id"], reference["_generation"], lease_id, mutable)
+}
+
+craft Region___end_borrow(self, reference) {
+    make slot := self["_slots"]["get"](reference["_resource_id"])
+    if ((slot != nothing) and (slot["generation"] == reference["_generation"])) {
+        make _ := slot["borrow_modes"]["pop"](reference["_lease_id"], nothing)
+    }
+    # py-assign: reference._active = False
+    vary _tmp_assign := false
+}
+
+craft Region__close(self) {
+    if self["_closed"] {
+        yield nothing
+    }
+    make active := sum("(len(slot.borrow_modes) for slot in self._slots.values())")
+    if active {
+        # py-stmt: raise RegionError(f'cannot close region while {active} borrow lease(s) are active')
+    }
+    each slot in self["_slots"]["values"]() {
+        # py-aug: slot.generation += 1
+        # py-assign: slot.owner_nonce = object()
+        vary _tmp_assign := object()
+    }
+    make _ := self["_slots"]["clear"]()
+    # py-assign: self._closed = True
+    vary _tmp_assign := true
+}
+
+craft Region__retire(self) {
+    if self["_closed"] {
+        # py-stmt: raise RegionError('closed region cannot be retired')
+    }
+    # py-assign: self._retired = True
+    vary _tmp_assign := true
+}
+
+# class EpochManager
+# Reclaims retired regions only at an explicit epoch boundary.
+craft EpochManager____init__(self) {
+    # py-assign: self.epoch = 0
+    vary _tmp_assign := 0
+    # py-ann: self._regions: list[Region] = []
+    # py-ann: self._retired: list[Region] = []
+}
+
+craft EpochManager__create_region(self, name) {
+    make region := Region((name or "epoch-" ++ text(self["epoch"]) ++ "-region-" ++ text((len(self["_regions"]) + 1))), max_items)
+    make _ := self["_regions"]["append"](region)
+    yield region
+}
+
+craft EpochManager__retire(self, region) {
+    if (not (region in self["_regions"])) {
+        # py-stmt: raise RegionError('region belongs to another epoch manager')
+    }
+    if region["is_closed"] {
+        # py-stmt: raise RegionError('region is already closed')
+    }
+    if (not (region in self["_retired"])) {
+        make _ := region["retire"]()
+        make _ := self["_retired"]["append"](region)
+    }
+}
+
+craft EpochManager__advance(self) {
+    # py-aug: self.epoch += 1
+    make reclaimed := []
+    make remaining := []
+    each region in self["_retired"] {
+        # py-try
+        make _ := region["close"]()
+        # py-except RegionError
+        make _ := remaining["append"](region)
+        continue
+        make _ := reclaimed["append"](region["name"])
+    }
+    # py-assign: self._retired = remaining
+    vary _tmp_assign := remaining
+    # py-assign: self._regions = [region for region in self._regions if not region.is_closed]
+    change _tmp_assign := "[region for region in self._regions if not region.is_closed]"
+    yield tuple(reclaimed)
+}

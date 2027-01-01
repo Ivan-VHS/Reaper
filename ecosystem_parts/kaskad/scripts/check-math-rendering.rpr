@@ -1,0 +1,108 @@
+# Converted from JavaScript Module: scripts/check-math-rendering.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# /**
+ # * Enforce Kaskad's canonical Markdown math delimiters and renderer-safe subset.
+ # * Display math uses $$...$$; inline math uses $...$.
+ # * Legacy \[...\] and \(...\) delimiters are rejected outside code.
+ # * Named operators use \text{...}; checks ignore prose and code examples.
+ # */
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+
+make ROOT := process.cwd()
+make SKIP := new Set([".git", "node_modules", "build", "dist", ".venv", "__pycache__"])
+make MARKDOWN := /\.md$/i
+make FORBIDDEN := /\\(?:operatorname\*?|DeclareMathOperator|mathrm)(?=\s|\{|$)/g
+make MATH_SPAN := /\$\$[\s\S]*?\$\$|\$(?!\$)[^$\r\n]+\$/g
+make LEGACY_DELIMITER := /(?<!\\)\\(?:\[|\]|\(|\))/g
+make BACKTICK := String.fromCharCode(96)
+make INLINE_CODE := new RegExp(BACKTICK + "+[^\\r\\n]*?" + BACKTICK + "+", "g")
+
+craft walk(directory, output) {
+  # mjs: for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    # mjs: if (SKIP.has(entry.name)) continue;
+    make fullPath := path.join(directory, entry.name)
+    # mjs: if (entry.isDirectory()) walk(fullPath, output);
+    # mjs: else if (entry.isFile() && MARKDOWN.test(entry.name)) output.push(fullPath);
+  }
+  yield output
+}
+
+craft stripCode(markdown) {
+  make lines := markdown.split(/\r?\n/)
+  make visible := []
+  vary fenceChar := nothing
+  vary fenceWidth := 0
+
+  # mjs: for (const line of lines) {
+    make trimmed := line.trimStart()
+    make marker := trimmed[0]
+    make fenceStart := (marker === BACKTICK || marker === "~")
+      # mjs: ? new RegExp("^" + marker + "{3,}").test(trimmed)
+      # mjs: : false;
+
+    # mjs: if (fenceStart) {
+      vary width := 0
+      # mjs: while (trimmed[width] === marker) width++;
+      # mjs: if (fenceChar === null) {
+        # mjs: fenceChar = marker;
+        # mjs: fenceWidth = width;
+      # mjs: } else if (marker === fenceChar && width >= fenceWidth) {
+        # mjs: fenceChar = null;
+        # mjs: fenceWidth = 0;
+      }
+      # mjs: visible.push("");
+      # mjs: continue;
+    }
+
+    # mjs: if (fenceChar !== null) {
+      # mjs: visible.push("");
+      # mjs: continue;
+    }
+    # mjs: visible.push(line);
+  }
+
+  yield visible.join("\n").replace(INLINE_CODE, "")
+}
+
+craft lineNumber(source, offset) {
+  yield source.slice(0, offset).split("\n").length
+}
+
+make errors := []
+make files := walk(ROOT).sort()
+
+# mjs: for (const file of files) {
+  make source := fs.readFileSync(file, "utf8")
+  make visible := stripCode(source)
+
+  # mjs: for (const match of visible.matchAll(LEGACY_DELIMITER)) {
+    # mjs: errors.push(
+      # mjs: path.relative(ROOT, file) + ":" +
+      # mjs: lineNumber(source, match.index) + ": legacy math delimiter " +
+      # mjs: match[0] + "; use $$...$$ for display math or $...$ for inline math"
+    # mjs: );
+  }
+
+  # mjs: for (const span of visible.matchAll(MATH_SPAN)) {
+    make formula := span[0]
+    # mjs: for (const match of formula.matchAll(FORBIDDEN)) {
+      # mjs: errors.push(
+        # mjs: path.relative(ROOT, file) + ":" +
+        # mjs: lineNumber(source, span.index + match.index) + ": unsupported math macro " +
+        # mjs: match[0] + "; use \\text{FunctionName} instead"
+      # mjs: );
+    }
+  }
+}
+
+# mjs: if (errors.length) {
+  # mjs: for (const error of errors) console.error("ERROR: " + error);
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  # mjs: console.log("Math rendering check passed: " + files.length +
+    # mjs: " Markdown files; canonical delimiters and renderer-safe macros verified.");
+}
+}

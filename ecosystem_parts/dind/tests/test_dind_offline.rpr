@@ -1,0 +1,27 @@
+import "../src/dind_offline.rpr" as offline
+
+make policy := offline["offline_inference_policy"]()
+assert(offline["offline_policy_valid"](policy), "DIND offline policy must validate")
+assert(policy["network"] == "disabled", "network access must be disabled")
+assert(policy["telemetry"] == false, "telemetry must be disabled")
+assert(policy["cloud_providers"] == false and policy["api_keys"] == false, "cloud and API key paths must be disabled")
+
+make model := {
+    "id": "local-anime-onnx",
+    "path": "models/anime.onnx",
+    "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "format": "onnx",
+    "quantization": "fp16",
+    "backend": "auto"
+}
+assert(offline["local_model_record_valid"](model), "complete local model record must validate")
+make invalid_model := {"id": "bad", "path": "https://example.com/model", "sha256": "bad", "format": "onnx", "quantization": "fp16", "backend": "auto"}
+assert(not offline["local_model_record_valid"](invalid_model), "invalid model record must fail")
+
+make job := offline["build_offline_inference_job"]("onnx.infer", "local-anime-onnx", ["inputs/frame_0001.npz"], 721, {"backend": "auto"})
+assert(job[0] == "ok", "local inference job must compile")
+assert(job[1]["schema"] == "dind.offline_inference_job.v1", "local job schema must be stable")
+assert(job[1]["seed"] == 721, "deterministic seed must be preserved")
+assert(job[1]["requires_network"] == false and job[1]["requires_api_key"] == false, "offline jobs must not depend on network or credentials")
+assert(offline["build_offline_inference_job"]("cloud.generate", "local-anime-onnx", [], 1, {})[0] == "error", "cloud operations must be rejected")
+assert(offline["build_offline_inference_job"]("gguf.generate", "local-llm", ["../secret.gguf"], 1, {})[0] == "error", "path traversal must be rejected")

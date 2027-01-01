@@ -1,0 +1,68 @@
+# Converted from Python: tools/assemble_offline_bundle.py
+# Target language: Reaper (.rpr)
+
+# Reassemble and safely extract the verified DIND offline inference bundle.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import io
+# py-import: import tarfile
+# py-import: from pathlib import Path, PurePosixPath
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TOOLS := Path(__file__)["resolve"]()["parent"]
+make PARTS := "[TOOLS / f'offline_inference.part-{index:02d}' for index in range(12)]"
+make ARCHIVE := (TOOLS / "offline_inference_bundle.tar.gz")
+make EXPECTED_ARCHIVE_SHA256 := "95ad34d76436f06b3f60e4a08d96e4d6df3256927f9fcecd620d06373fc557d1"
+make EXPECTED_FILES := ["tools/dind_offline_inference.py", "tests/test_dind_offline_inference.py"]
+craft read_verified_archive() {
+    make missing := "[str(path.relative_to(ROOT)) for path in PARTS if not path.is_file()]"
+    if missing {
+        # py-stmt: raise ValueError('missing offline source bundle parts: ' + ', '.join(missing))
+    }
+    make encoded := ""["join"]("(path.read_text(encoding='ascii').strip() for path in PARTS)")
+    # py-try
+    make payload := base64["b64decode"](encoded, true)
+    # py-except (ValueError, base64.binascii.Error)
+    # py-stmt: raise ValueError('offline source bundle parts are not valid base64') from exc
+    make actual_sha256 := hashlib["sha256"](payload)["hexdigest"]()
+    if (actual_sha256 != EXPECTED_ARCHIVE_SHA256) {
+        # py-stmt: raise ValueError(f'offline source bundle SHA-256 mismatch: {actual_sha256}')
+    }
+    # py-with: tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz')
+    make members := archive["getmembers"]()
+    make files := "{member.name for member in members if member.isfile()}"
+    if (files != EXPECTED_FILES) {
+        # py-stmt: raise ValueError(f'unexpected bundle members: {sorted(files)}')
+    }
+    each member in members {
+        make name := PurePosixPath(member["name"])
+        if (name["is_absolute"]() or (".." in name["parts"]) or (not member["isfile"]())) {
+            # py-stmt: raise ValueError(f'unsafe bundle member: {member.name}')
+        }
+    }
+    yield payload
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--extract", "store_true", "extract verified source and regression tests")
+    make args := parser["parse_args"]()
+    # py-try
+    make payload := read_verified_archive()
+    # py-except (OSError, ValueError, tarfile.TarError)
+    # py-stmt: raise SystemExit(f'DIND offline bundle verification failed: {exc}') from exc
+    make _ := ARCHIVE["write_bytes"](payload)
+    if args["extract"] {
+        # py-with: tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz')
+        make _ := archive["extractall"](ROOT, "data")
+        emit "Verified and extracted local/offline inference host and regression tests."
+    } else {
+        emit "Verified DIND offline inference bundle (" ++ text(len(payload)) ++ " bytes). Run with --extract to install."
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

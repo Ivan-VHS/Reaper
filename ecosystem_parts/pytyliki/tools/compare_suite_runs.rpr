@@ -1,0 +1,229 @@
+# Converted from Python: tools/compare_suite_runs.py
+# Target language: Reaper (.rpr)
+
+# Compare two Pytyliki repeated-suite reports using robust statistics.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import statistics
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Dict, List, Optional
+make METRICS := ["integer_ms", "memory_ms", "matrix_ms"]
+make PROFILE_FIELDS := ["architecture", "cpu", "vendor", "logical_processors"]
+make WORKLOAD_FIELDS := ["iterations", "memory_mib", "passes"]
+craft _is_positive_integer(value) {
+    yield (isinstance(value, int) and (not isinstance(value, bool)) and (value > 0))
+}
+
+craft _read_report(path) {
+    # py-try
+    make report := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f"Cannot read report '{path}': {exc}") from exc
+    if (not isinstance(report, dict)) {
+        # py-stmt: raise ValueError(f"Report '{path}' must contain a JSON object")
+    }
+    if (report["get"]("schema") != "pytyliki.report.v1") {
+        # py-stmt: raise ValueError(f"Report '{path}' is not pytyliki.report.v1")
+    }
+    yield report
+}
+
+craft _validated_run_data(report, label) {
+    make profile := report["get"]("profile")
+    if (not isinstance(profile, dict)) {
+        # py-stmt: raise ValueError(f'{label}: processor profile is missing; capture with --profile')
+    }
+    make identity := {}
+    each field in PROFILE_FIELDS {
+        vary value := profile["get"](field)
+        if (field == "logical_processors") {
+            if (not _is_positive_integer(value)) {
+                # py-stmt: raise ValueError(f'{label}: profile.{field} must be a positive integer')
+            }
+        } else {
+            if ((not isinstance(value, str)) or (not value["strip"]())) {
+                # py-stmt: raise ValueError(f'{label}: profile.{field} must be a non-empty string')
+            }
+        }
+        # py-assign: identity[field] = value
+        vary _tmp_assign := value
+    }
+    make suite := report["get"]("suite")
+    if ((not isinstance(suite, dict)) or (suite["get"]("schema") != "pytyliki.suite.v1")) {
+        # py-stmt: raise ValueError(f'{label}: suite payload is missing or has an unsupported schema')
+    }
+    make repeat := suite["get"]("repeat")
+    make measured_runs := suite["get"]("measured_runs")
+    make runs := suite["get"]("runs")
+    if ((not _is_positive_integer(repeat)) or (not isinstance(runs, list)) or (len(runs) != repeat)) {
+        # py-stmt: raise ValueError(f'{label}: suite.repeat must match the number of run records')
+    }
+    if (not _is_positive_integer(measured_runs)) {
+        # py-stmt: raise ValueError(f'{label}: suite.measured_runs must be a positive integer')
+    }
+    make samples := "{metric: [] for metric in METRICS}"
+    vary workload := nothing
+    vary actual_measured := 0
+    each _item in enumerate(runs, 1) {
+        if ((not isinstance(run, dict)) or (not isinstance(run["get"]("warmup"), bool))) {
+            # py-stmt: raise ValueError(f'{label}: run {index} is malformed')
+        }
+        if run["warmup"] {
+            continue
+        }
+        change actual_measured := (actual_measured + 1)
+        if (run["get"]("integrity_ok") != true) {
+            # py-stmt: raise ValueError(f'{label}: run {index} failed its integrity check')
+        }
+        make current_workload := {}
+        each field in WORKLOAD_FIELDS {
+            vary value := run["get"](field)
+            if (not _is_positive_integer(value)) {
+                # py-stmt: raise ValueError(f'{label}: run {index} has invalid {field}')
+            }
+            # py-assign: current_workload[field] = value
+            vary _tmp_assign := value
+        }
+        if (workload == nothing) {
+            change workload := current_workload
+        } else {
+            if (workload != current_workload) {
+                # py-stmt: raise ValueError(f'{label}: workload settings vary between measured runs')
+            }
+        }
+        each metric in METRICS {
+            vary value := run["get"](metric)
+            if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+                # py-stmt: raise ValueError(f'{label}: run {index} has invalid {metric}')
+            }
+            make number := float(value)
+            if ((not math["isfinite"](number)) or (number <= 0.0)) {
+                # py-stmt: raise ValueError(f'{label}: run {index} has non-positive or non-finite {metric}')
+            }
+            make _ := samples[metric]["append"](number)
+        }
+    }
+    if (actual_measured != measured_runs) {
+        # py-stmt: raise ValueError(f'{label}: measured_runs does not match the non-warm-up records')
+    }
+    if (actual_measured < 2) {
+        # py-stmt: raise ValueError(f'{label}: at least two measured runs are required for comparison')
+    }
+    if (workload == nothing) {
+        # py-stmt: raise ValueError(f'{label}: no measured workload was found')
+    }
+    yield {"profile": identity, "workload": workload, "samples": samples}
+}
+
+craft _median_absolute_deviation(values, center) {
+    yield statistics["median"]("(abs(value - center) for value in values)")
+}
+
+craft compare_reports(baseline, candidate, noise_percent) {
+    # Compare reports; return an explicit not_comparable result on context mismatch.
+    if (isinstance(noise_percent, bool) or (not isinstance(noise_percent, [int, float]))) {
+        # py-stmt: raise ValueError('noise_percent must be a number')
+    }
+    change noise_percent := float(noise_percent)
+    if ((not math["isfinite"](noise_percent)) or (not ((0.0 <= noise_percent) and (noise_percent <= 100.0)))) {
+        # py-stmt: raise ValueError('noise_percent must be between 0 and 100')
+    }
+    make before := _validated_run_data(baseline, "baseline")
+    make after := _validated_run_data(candidate, "candidate")
+    make reasons := []
+    if (before["profile"] != after["profile"]) {
+        make _ := reasons["append"]("processor identity differs (architecture, CPU, vendor or logical processor count)")
+    }
+    if (before["workload"] != after["workload"]) {
+        make _ := reasons["append"]("benchmark workload settings differ")
+    }
+    make result := {"schema": "pytyliki.suite-comparison.v1", "comparable": (not reasons), "outcome": pick(reasons, "not_comparable", "within_noise"), "reasons": reasons, "noise_percent": noise_percent, "profile": before["profile"], "workload": before["workload"], "metrics": {}, "method": "Median and median absolute deviation (MAD) over measured runs; warm-up runs are excluded. The noise band is max(noise_percent of the baseline median, 3 times the sum of both MAD values).", "timing_note": "Lower time is better. Results are host-dependent and are not a guaranteed performance claim."}
+    if reasons {
+        yield result
+    }
+    make metric_statuses := []
+    each metric in METRICS {
+        make base_values := before["samples"][metric]
+        make candidate_values := after["samples"][metric]
+        make base_median := statistics["median"](base_values)
+        make candidate_median := statistics["median"](candidate_values)
+        make base_mad := _median_absolute_deviation(base_values, base_median)
+        make candidate_mad := _median_absolute_deviation(candidate_values, candidate_median)
+        make delta_ms := (candidate_median - base_median)
+        make delta_percent := ((delta_ms / base_median) * 100.0)
+        make noise_band := max(((base_median * noise_percent) / 100.0), (3.0 * (base_mad + candidate_mad)))
+        if (abs(delta_ms) <= noise_band) {
+            vary status := "within_noise"
+        } else {
+            if (delta_ms < 0.0) {
+                vary status := "improved"
+            } else {
+                vary status := "regressed"
+            }
+        }
+        make _ := metric_statuses["append"](status)
+        # py-assign: result['metrics'][metric] = {'baseline': {'median_ms': round(base_median, 6), 'mad_ms': round(base_mad, 6), 'samples': len(base_values)}, 'candidate': {'median_ms': round(candidate_median, 6), 'mad_ms': round(candidate_mad, 6), 'samples': len(candidate_values)}, 'delta_ms': round(delta_ms, 6), 'delta_percent': round(delta_percent, 4), 'noise_band_ms': round(noise_band, 6), 'status': status}
+        vary _tmp_assign := {"baseline": {"median_ms": round(base_median, 6), "mad_ms": round(base_mad, 6), "samples": len(base_values)}, "candidate": {"median_ms": round(candidate_median, 6), "mad_ms": round(candidate_mad, 6), "samples": len(candidate_values)}, "delta_ms": round(delta_ms, 6), "delta_percent": round(delta_percent, 4), "noise_band_ms": round(noise_band, 6), "status": status}
+    }
+    if ("regressed" in metric_statuses) {
+        # py-assign: result['outcome'] = 'regression'
+        vary _tmp_assign := "regression"
+    } else {
+        if ("improved" in metric_statuses) {
+            # py-assign: result['outcome'] = 'improvement'
+            vary _tmp_assign := "improvement"
+        } else {
+            # py-assign: result['outcome'] = 'within_noise'
+            vary _tmp_assign := "within_noise"
+        }
+    }
+    yield result
+}
+
+craft format_summary(result) {
+    make lines := ["Pytyliki suite comparison: " ++ text(result["outcome"])]
+    if (not result["comparable"]) {
+        make _ := lines["extend"]("(f'- Not comparable: {reason}' for reason in result['reasons'])")
+        yield "\n"["join"](lines)
+    }
+    each _item in result["metrics"]["items"]() {
+        make delta := values["delta_percent"]
+        make _ := lines["append"]("- " ++ text(metric) ++ ": " ++ text(values["baseline"]["median_ms"]) ++ " → " ++ text(values["candidate"]["median_ms"]) ++ " ms (" ++ text(delta) ++ "%, " ++ text(values["status"]) ++ "; MAD " ++ text(values["baseline"]["mad_ms"]) ++ "/" ++ text(values["candidate"]["mad_ms"]) ++ " ms)")
+    }
+    make _ := lines["append"](result["timing_note"])
+    yield "\n"["join"](lines)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("baseline", Path, "baseline pytyliki.report.v1 JSON file")
+    make _ := parser["add_argument"]("candidate", Path, "candidate pytyliki.report.v1 JSON file")
+    make _ := parser["add_argument"]("--noise-percent", float, 1.0, "minimum noise band as a percentage of baseline median (default: 1.0)")
+    make _ := parser["add_argument"]("--json", "json_path", Path, "write the machine-readable comparison report to this file")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make baseline := _read_report(args["baseline"])
+    make candidate := _read_report(args["candidate"])
+    make result := compare_reports(baseline, candidate, args["noise_percent"])
+    # py-except (OSError, ValueError)
+    emit "compare-suite-runs: " ++ text(exc)
+    yield 2
+    make summary := format_summary(result)
+    if args["json_path"] {
+        # py-try
+        make _ := args["json_path"]["write_text"]((json["dumps"](result, 2) + "\n"), "utf-8")
+        # py-except OSError
+        emit "compare-suite-runs: cannot write '" ++ text(args["json_path"]) ++ "': " ++ text(exc)
+        yield 2
+        emit "Comparison report written: " ++ text(args["json_path"])
+    }
+    emit summary
+    yield pick(result["comparable"], 0, 3)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

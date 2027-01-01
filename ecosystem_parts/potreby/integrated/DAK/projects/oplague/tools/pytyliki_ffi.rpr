@@ -1,0 +1,102 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/pytyliki_ffi.py
+# Target language: Reaper (.rpr)
+
+# Explicit-path ctypes bridge to Pytyliki C ABI v1 for Device Metric Lab.
+#
+# Loading a shared library executes native code. Only trusted, caller-selected
+# absolute paths are accepted; no implicit DLL/SO search is performed.
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import math
+# py-import: from functools import lru_cache
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ABI_VERSION := 1
+make MAX_VECTOR_DIMENSION := 4096
+make _DOUBLE_POINTER := ctypes["POINTER"](ctypes["c_double"])
+# @lru_cache(maxsize=8)
+craft _library(explicit_path) {
+    make path := Path(explicit_path)["expanduser"]()
+    if (not path["is_absolute"]()) {
+        # py-stmt: raise ValueError('Pytyliki library path must be absolute and explicit')
+    }
+    # py-try
+    make resolved := path["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise ValueError(f'Pytyliki library does not exist: {path}') from error
+    if (not resolved["is_file"]()) {
+        # py-stmt: raise ValueError(f'Pytyliki library path is not a file: {resolved}')
+    }
+    # py-try
+    make library := ctypes["CDLL"](str(resolved))
+    # py-except OSError
+    # py-stmt: raise ValueError(f'cannot load trusted Pytyliki library {resolved}: {error}') from error
+    # py-try
+    make version := library["pytyliki_abi_version"]
+    # py-assign: version.argtypes = []
+    vary _tmp_assign := []
+    # py-assign: version.restype = ctypes.c_uint32
+    change _tmp_assign := ctypes["c_uint32"]
+    make actual := int(version())
+    # py-except (AttributeError, OSError)
+    # py-stmt: raise ValueError('shared library does not expose pytyliki_abi_version') from error
+    if (actual != ABI_VERSION) {
+        # py-stmt: raise ValueError(f'unsupported Pytyliki ABI version {actual}; expected {ABI_VERSION}')
+    }
+    # py-try
+    make function := library["pytyliki_v1_distance_f64"]
+    # py-except AttributeError
+    # py-stmt: raise ValueError('shared library is missing pytyliki_v1_distance_f64') from error
+    # py-assign: function.argtypes = [_DOUBLE_POINTER, _DOUBLE_POINTER, ctypes.c_uint64, _DOUBLE_POINTER]
+    change _tmp_assign := [_DOUBLE_POINTER, _DOUBLE_POINTER, ctypes["c_uint64"], _DOUBLE_POINTER]
+    # py-assign: function.restype = ctypes.c_int32
+    change _tmp_assign := ctypes["c_int32"]
+    yield library
+}
+
+craft _vector(values, label) {
+    if (not isinstance(values, [list, tuple])) {
+        # py-stmt: raise TypeError(f'{label} must be a list')
+    }
+    if (not ((1 <= len(values)) and (len(values) <= MAX_VECTOR_DIMENSION))) {
+        # py-stmt: raise ValueError(f'{label} must contain 1..{MAX_VECTOR_DIMENSION} values')
+    }
+    make result := []
+    each _item in enumerate(values) {
+        if (isinstance(raw, bool) or (not isinstance(raw, [int, float]))) {
+            # py-stmt: raise TypeError(f'{label}[{index}] must be a real number')
+        }
+        # py-try
+        make value := float(raw)
+        # py-except OverflowError
+        # py-stmt: raise ValueError(f'{label}[{index}] exceeds the float64 range') from error
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise ValueError(f'{label}[{index}] must be finite')
+        }
+        make _ := result["append"](value)
+    }
+    yield result
+}
+
+craft euclidean_distance(left, right, library_path) {
+    # Calculate a bounded Euclidean distance using the explicit C ABI library.
+    # py-assign: a, b = (_vector(left, 'left vector'), _vector(right, 'right vector'))
+    vary _tmp_assign := [_vector(left, "left vector"), _vector(right, "right vector")]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    if (len(a) != len(b)) {
+        # py-stmt: raise ValueError('vectors must have the same dimension')
+    }
+    make library := _library(library_path)
+    make left_buffer := (ctypes["c_double"] * len(a))()
+    make right_buffer := (ctypes["c_double"] * len(b))()
+    make output := ctypes["c_double"]()
+    make status := int(library["pytyliki_v1_distance_f64"](left_buffer, right_buffer, len(a), ctypes["byref"](output)))
+    if (status != 0) {
+        # py-stmt: raise ValueError(f'Pytyliki ABI v1 distance failed with status {status}')
+    }
+    if (not math["isfinite"](output["value"])) {
+        # py-stmt: raise ValueError('Pytyliki ABI returned a non-finite distance')
+    }
+    yield float(output["value"])
+}

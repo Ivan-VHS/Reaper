@@ -1,0 +1,10 @@
+# Converted from Swift: native-swift/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 6.0
+# swift: import PackageDescription
+vary package := Package(name: "PytylikiNativeReports", products: [.library(name: "PytylikiSwift", targets: ["PytylikiSwift"])], targets: [
+ # swift: .target(name: "PytylikiCore", path: "Sources/PytylikiCore", publicHeadersPath: "include", cSettings: [.unsafeFlags(["-std=c11"])]),
+ # swift: .target(name: "PytylikiSwift", dependencies: ["PytylikiCore"]),
+ # swift: .testTarget(name: "PytylikiSwiftTests", dependencies: ["PytylikiSwift"])
+# swift: ])

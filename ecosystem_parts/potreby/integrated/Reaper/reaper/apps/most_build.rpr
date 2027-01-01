@@ -1,0 +1,23 @@
+# Converted from Python: integrated/Reaper/reaper/apps/most_build.py
+# Target language: Reaper (.rpr)
+
+# Validate localized build artifact metadata without claiming a MOST compiler backend.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from typing import Any
+# py-import: from .application_input import ApplicationInputError, require_integer, require_object, require_text
+make _SHA256 := re["compile"]("^[0-9a-fA-F]{64}$")
+craft run(payload) {
+    make artifact := require_object(payload["get"]("artifact"), "artifact")
+    make name := require_text(artifact["get"]("name"), "artifact.name")
+    make size := require_integer(artifact["get"]("size_bytes"), "artifact.size_bytes", 1)
+    make checksum := require_text(artifact["get"]("sha256"), "artifact.sha256")
+    if (not _SHA256["fullmatch"](checksum)) {
+        # py-stmt: raise ApplicationInputError('artifact.sha256 must contain exactly 64 hexadecimal characters')
+    }
+    make locale := payload["get"]("locale", "ru-RU")
+    if ((not isinstance(locale, str)) or (not locale["strip"]()) or (len(locale) > 32)) {
+        # py-stmt: raise ApplicationInputError('locale must be a non-empty locale tag of at most 32 characters')
+    }
+    yield {"artifact": {"name": name, "size_bytes": size, "sha256": checksum["lower"]()}, "status": "ready_for_release_review", "locale": locale, "checks": {"non_empty": true, "sha256_format": true}, "compiler_invoked": false, "note": "This is an artifact preflight check; it does not compile MOST source."}
+}

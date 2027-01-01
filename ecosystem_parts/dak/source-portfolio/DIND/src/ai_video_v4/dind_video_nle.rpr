@@ -1,0 +1,10 @@
+# Legacy DIND video-NLE module name; implementation remains in dind_nle.rpr.
+import "dind_nle.rpr" as nle
+
+export craft build_edit_plan(project, shots) {
+    yield nle["build_edit_plan"](project, shots)
+}
+
+export craft build_delivery_plan(project, codec_id) {
+    yield nle["build_delivery_plan"](project, codec_id)
+}

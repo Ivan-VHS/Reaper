@@ -1,0 +1,55 @@
+# Pytyliki Workstation Experience v1 — Reaper-owned, read-only interaction policy.
+export craft command_catalog() { yield ["inventory.refresh", "processor.compare", "trace.open", "benchmark.preview", "benchmark.run", "profile.save", "report.export"] }
+export craft command_valid(command) {
+    when kind(command) != "text" { yield false }
+    yield command == "inventory.refresh" or command == "processor.compare" or command == "trace.open" or command == "benchmark.preview" or command == "benchmark.run" or command == "profile.save" or command == "report.export"
+}
+export craft command_decision(command, capability, scope, confirmed) {
+    when not command_valid(command) { yield "deny-unknown-command" }
+    when kind(capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "user_session" { yield "deny-scope" }
+    when (command == "inventory.refresh" or command == "processor.compare" or command == "trace.open") and capability != "hardware.inventory.read" { yield "deny-capability" }
+    when (command == "benchmark.preview" or command == "benchmark.run") and capability != "benchmark.run.bounded" { yield "deny-capability" }
+    when command == "benchmark.run" and confirmed != true { yield "deny-user-approval" }
+    when command == "profile.save" and capability != "workstation.preferences.write" { yield "deny-capability" }
+    when command == "report.export" and capability != "report.local.export" { yield "deny-capability" }
+    when command == "report.export" and confirmed != true { yield "deny-user-approval" }
+    yield "dispatch-bounded-workstation-service"
+}
+export craft search_query_valid(query) { when kind(query) != "text" { yield false } yield size(trim(query)) >= 2 and size(query) <= 160 }
+export craft workspace_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 4 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "boolean" or kind(profile[2]) != "boolean" or kind(profile[3]) != "number" { yield false }
+    when profile[0] < 1 or profile[0] > 6 or profile[3] < 80 or profile[3] > 160 { yield false }
+    yield true
+}
+export craft motion_duration(base_ms, reduced_motion, low_power) {
+    when kind(base_ms) != "number" or kind(reduced_motion) != "boolean" or kind(low_power) != "boolean" { yield 0 }
+    when base_ms < 0 or base_ms > 1000 { yield 0 }
+    when reduced_motion { yield 0 }
+    when low_power and base_ms > 120 { yield 120 }
+    yield base_ms
+}
+export craft notification_bucket(kind_value, focused) {
+    when kind(kind_value) != "text" or kind(focused) != "boolean" { yield "invalid" }
+    when kind_value == "thermal-critical" or kind_value == "measurement-failed" { yield "urgent" }
+    when kind_value == "benchmark-finished" and focused { yield "quiet-inline" }
+    when kind_value == "benchmark-finished" { yield "normal" }
+    when kind_value == "inventory-changed" { yield "low" }
+    yield "unknown"
+}
+export craft undo_decision(change_kind, snapshot_valid, revision_matches) {
+    when kind(change_kind) != "text" or kind(snapshot_valid) != "boolean" or kind(revision_matches) != "boolean" { yield "deny-invalid-undo" }
+    when change_kind == "hardware" or change_kind == "firmware" or change_kind == "driver" { yield "deny-read-only-boundary" }
+    when change_kind != "layout" and change_kind != "filter" and change_kind != "local-profile" { yield "deny-unsupported-undo" }
+    when snapshot_valid != true or revision_matches != true { yield "deny-stale-snapshot" }
+    yield "allow-local-undo"
+}
+export craft agent_capability_decision(action, capability, scope, owner_approved) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(scope) != "text" or kind(owner_approved) != "boolean" { yield "deny-invalid-authority" }
+    when action == "read" and capability == "repository.read" and scope == "repository" { yield "allow-read" }
+    when action == "write" and capability == "repository.branch.write" and scope == "feature_branch" and owner_approved { yield "allow-feature-branch-write" }
+    when action == "open-pr" and capability == "repository.pull_request.create" and scope == "repository" and owner_approved { yield "allow-pull-request-create" }
+    when action == "read-secret" or action == "force-push" or action == "merge" or action == "deploy" { yield "deny-owner-only" }
+    yield "deny-ungranted-capability"
+}

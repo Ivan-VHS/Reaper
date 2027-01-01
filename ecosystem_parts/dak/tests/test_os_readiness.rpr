@@ -1,0 +1,112 @@
+# Converted from Python: tests/test_os_readiness.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the DAK OS readiness audit.
+# py-import: from __future__ import annotations
+# py-import: import csv
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.os_readiness import RELEASE_GATES, ReadinessError, build_report, load_inputs
+# class ReadinessAuditTests(unittest.TestCase)
+craft ReadinessAuditTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    make _ := (self["root"] / ".architecture")["mkdir"]()
+    make _ := (self["root"] / "contracts/os")["mkdir"](true)
+    make _ := (self["root"] / "src")["mkdir"]()
+    make _ := (self["root"] / "tests")["mkdir"]()
+    make _ := (self["root"] / "src/memory.c")["write_text"]("/* evidence */\n", "utf-8")
+    make _ := (self["root"] / "tests/test_memory.py")["write_text"]("# verification evidence\n", "utf-8")
+    make roadmap := {"schema": "test-roadmap.v1", "version": 1, "project": "DAK", "baseline": {"architecture": {"primary": "x86_64"}}, "domains": [{"id": "memory-management", "title": "Memory management", "maturity": "native_partially_verified", "current_boundary": "Early allocator only.", "current_evidence": ["src/memory.c"], "verification": ["tests/test_memory.py"], "depends_on": [], "next_gate": "Implement reusable memory management.", "acceptance": ["Allocation and free tests", "Map and protect tests"]}, {"id": "processes-ring3-dabi64", "title": "Processes and DABI64", "maturity": "policy_only", "current_boundary": "Policy only.", "current_evidence": ["src/memory.c"], "verification": ["tests/test_memory.py"], "depends_on": ["memory-management"], "next_gate": "Launch an isolated user process.", "acceptance": ["Ring 3 launch test"]}]}
+    make progress := {"schema": "ivan-vhs.dak-os-readiness-progress.v1", "version": 1, "domains": {"memory-management": {"qualification": "native_partial", "qualification_evidence": [], "qualification_verification": nothing, "criteria": {}, "blockers": [], "notes": ""}, "processes-ring3-dabi64": {"qualification": "specified", "qualification_evidence": [], "qualification_verification": nothing, "criteria": {}, "blockers": [], "notes": ""}}, "release_gates": "{gate['id']: {'status': 'not_started', 'evidence': [], 'verification': None} for gate in RELEASE_GATES}"}
+    make inventory_rows := [{"id": "OS-0001", "source_index": "1", "domain": "kernel_mechanism", "owner_layer": "kernel", "kernel_boundary": "kernel", "name": "Physical memory allocator"}, {"id": "OS-0002", "source_index": "2", "domain": "desktop_shell", "owner_layer": "desktop-session", "kernel_boundary": "user-session", "name": "Desktop shell"}]
+    # py-with: (self.root / 'contracts/os/os_component_inventory.v1.csv').open('w', encoding='utf-8', newline='')
+    make writer := csv["DictWriter"](stream, list(inventory_rows[0]))
+    make _ := writer["writeheader"]()
+    make _ := writer["writerows"](inventory_rows)
+    make metadata := {"item_count": 2, "unique_names": 2, "owner_layer_counts": {"desktop-session": 1, "kernel": 1}, "domain_counts": {"kernel_mechanism": 1, "desktop_shell": 1}, "maturity": "catalogue-only"}
+    make _ := (self["root"] / ".architecture/full-system-roadmap.v1.json")["write_text"](json["dumps"](roadmap), "utf-8")
+    make _ := (self["root"] / ".architecture/os-readiness-progress.v1.json")["write_text"](json["dumps"](progress), "utf-8")
+    make _ := (self["root"] / "contracts/os/os_component_inventory.v1.meta.json")["write_text"](json["dumps"](metadata), "utf-8")
+}
+
+craft ReadinessAuditTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft ReadinessAuditTests__read_progress(self) {
+    make path := (self["root"] / ".architecture/os-readiness-progress.v1.json")
+    yield json["loads"](path["read_text"]("utf-8"))
+}
+
+craft ReadinessAuditTests__write_progress(self, progress) {
+    make path := (self["root"] / ".architecture/os-readiness-progress.v1.json")
+    make _ := path["write_text"](json["dumps"](progress), "utf-8")
+}
+
+craft ReadinessAuditTests__test_incomplete_baseline_is_never_reported_as_release_ready(self) {
+    make report := build_report(self["root"])
+    make _ := self["assertFalse"](report["release_ready"])
+    make _ := self["assertEqual"](report["release_state"], "NOT_RELEASE_READY")
+    make _ := self["assertEqual"](report["summary"]["catalogue_only_components"], 2)
+    make _ := self["assertEqual"](report["summary"]["acceptance_total"], 3)
+    make _ := self["assertEqual"](report["summary"]["acceptance_open"], 3)
+    make _ := self["assertEqual"](report["summary"]["release_gates_open"], len(RELEASE_GATES))
+}
+
+craft ReadinessAuditTests__test_verified_criterion_requires_existing_evidence_and_passing_run(self) {
+    make progress := self["read_progress"]()
+    # py-assign: progress['domains']['memory-management']['criteria']['Allocation and free tests'] = {'status': 'verified', 'evidence': [], 'verification': None}
+    vary _tmp_assign := {"status": "verified", "evidence": [], "verification": nothing}
+    make _ := self["write_progress"](progress)
+    # py-with: self.assertRaisesRegex(ReadinessError, 'requires at least one evidence file')
+    make _ := load_inputs(self["root"])
+}
+
+craft ReadinessAuditTests__test_verified_criterion_accepts_a_real_evidence_record(self) {
+    make progress := self["read_progress"]()
+    # py-assign: progress['domains']['memory-management']['criteria']['Allocation and free tests'] = {'status': 'verified', 'evidence': ['tests/test_memory.py'], 'verification': {'method': 'host', 'result': 'pass', 'commit': 'abcdef1234567'}}
+    vary _tmp_assign := {"status": "verified", "evidence": ["tests/test_memory.py"], "verification": {"method": "host", "result": "pass", "commit": "abcdef1234567"}}
+    make _ := self["write_progress"](progress)
+    make report := build_report(self["root"])
+    make _ := self["assertEqual"](report["summary"]["acceptance_verified"], 1)
+    make _ := self["assertEqual"](report["summary"]["acceptance_open"], 2)
+    make _ := self["assertFalse"](report["release_ready"])
+}
+
+craft ReadinessAuditTests__test_dependency_cycles_are_rejected(self) {
+    make path := (self["root"] / ".architecture/full-system-roadmap.v1.json")
+    make roadmap := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: roadmap['domains'][0]['depends_on'] = ['processes-ring3-dabi64']
+    vary _tmp_assign := ["processes-ring3-dabi64"]
+    make _ := path["write_text"](json["dumps"](roadmap), "utf-8")
+    # py-with: self.assertRaisesRegex(ReadinessError, 'dependency cycle')
+    make _ := load_inputs(self["root"])
+}
+
+craft ReadinessAuditTests__test_inventory_metadata_must_match_csv(self) {
+    make path := (self["root"] / "contracts/os/os_component_inventory.v1.meta.json")
+    make metadata := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: metadata['item_count'] = 3
+    vary _tmp_assign := 3
+    make _ := path["write_text"](json["dumps"](metadata), "utf-8")
+    # py-with: self.assertRaisesRegex(ReadinessError, 'count mismatch')
+    make _ := load_inputs(self["root"])
+}
+
+craft ReadinessAuditTests__test_evidence_paths_cannot_escape_repository(self) {
+    make progress := self["read_progress"]()
+    # py-assign: progress['domains']['memory-management']['criteria']['Allocation and free tests'] = {'status': 'in_progress', 'evidence': ['../outside.txt']}
+    vary _tmp_assign := {"status": "in_progress", "evidence": ["../outside.txt"]}
+    make _ := self["write_progress"](progress)
+    # py-with: self.assertRaisesRegex(ReadinessError, 'unsafe path segment')
+    make _ := load_inputs(self["root"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

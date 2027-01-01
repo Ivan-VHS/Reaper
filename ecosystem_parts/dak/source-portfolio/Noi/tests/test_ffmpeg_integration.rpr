@@ -1,0 +1,46 @@
+# Converted from Python: source-portfolio/Noi/tests/test_ffmpeg_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import pytest
+# py-import: from noi.lookdev import LENS_PROFILES, make_deinterlace_filter, make_lens_filters
+# py-import: from noi.mods import build_mod_filters, list_mods
+make FFMPEG := shutil["which"]("ffmpeg")
+make pytestmark := pytest["mark"]["skipif"]((FFMPEG == nothing), "FFmpeg CLI is not installed")
+craft _unwrap_lavfi(stage) {
+    # py-stmt: assert stage.startswith('lavfi=[') and stage.endswith(']'), stage
+    yield stage[slice_range(7, (-1))]
+}
+
+craft _run_video_graph(label, graph) {
+    make result := subprocess["run"]([FFMPEG, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x8090A0:s=96x64:r=1", "-vf", graph, "-frames:v", "1", "-f", "null", "-"], true, true, 12, false)
+    # py-stmt: assert result.returncode == 0, f'{label}: {result.stderr}\nFilter: {graph}'
+}
+
+craft test_every_lens_profile_runs_through_ffmpeg() {
+    each name in LENS_PROFILES {
+        make stages := make_lens_filters(name)
+        if stages {
+            make _ := _run_video_graph("Lens profile " ++ text(name), _unwrap_lavfi(stages[0]))
+        }
+    }
+}
+
+craft test_every_builtin_mod_runs_through_ffmpeg() {
+    each mod in list_mods() {
+        make stages := build_mod_filters(mod)
+        if stages {
+            make _ := _run_video_graph("Mod " ++ text(mod["mod_id"]), ","["join"]("(_unwrap_lavfi(stage) for stage in stages)"))
+        }
+    }
+}
+
+craft test_live_deinterlace_profiles_run_through_ffmpeg() {
+    each name in ["Studio Motion Adaptive (BWDIF)", "Compatibility (YADIF)"] {
+        make stages := make_deinterlace_filter(name)
+        # py-stmt: assert len(stages) == 1
+        make _ := _run_video_graph(name, _unwrap_lavfi(stages[0]))
+    }
+}

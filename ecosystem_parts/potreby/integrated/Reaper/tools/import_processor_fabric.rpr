@@ -1,0 +1,550 @@
+# Converted from JavaScript Module: integrated/Reaper/tools/import_processor_fabric.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+# mjs: import crypto from "node:crypto";
+# mjs: import { TextDecoder } from "node:util";
+
+make MAX_SOURCE_BYTES := 1024 * 1024
+make MAX_JSON_BYTES := 16 * 1024 * 1024
+
+# mjs: export class ProcessorFabricImportError extends Error {
+  # mjs: constructor(code, message) {
+    # mjs: super(message);
+    # mjs: this.name = "ProcessorFabricImportError";
+    # mjs: this.code = code;
+  }
+}
+
+craft fail(code, message) {
+  # mjs: throw new ProcessorFabricImportError(code, message);
+}
+
+craft isRecord(value) {
+  yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft requireRecord(value, field) {
+  # mjs: if (!isRecord(value)) fail("RPR-PFI-0001", field + " must be a JSON object");
+  yield value
+}
+
+craft requireInteger(value, field, minimum, maximum) {
+  # mjs: if (!Number.isSafeInteger(value) || value < minimum || value > maximum)
+    # mjs: fail("RPR-PFI-0002", field + " is outside its integer bounds");
+  yield value
+}
+
+craft requireText(value, field, maximum) {
+  # mjs: if (typeof value !== "string" || value.length === 0 || value.length > maximum)
+    # mjs: fail("RPR-PFI-0003", field + " must be non-empty text within its bound");
+  yield value
+}
+
+craft parseUnsigned(value, field) {
+  # mjs: if (typeof value === "number") {
+    # mjs: if (!Number.isSafeInteger(value) || value < 0) fail("RPR-PFI-0010", field + " is not a safe unsigned integer");
+    yield BigInt(value)
+  }
+  # mjs: if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value))
+    # mjs: fail("RPR-PFI-0010", field + " must be an unsigned integer or hexadecimal string");
+  yield BigInt(value)
+}
+
+craft requireDigest(value, field) {
+  # mjs: if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value))
+    # mjs: fail("RPR-PFI-0004", field + " must be a lowercase SHA-256 digest");
+  yield value
+}
+
+craft readLocalFile(filePath, maximum, label) {
+  make absolute := path.resolve(filePath)
+  # mjs: let stat;
+  # mjs: try { stat = fs.lstatSync(absolute); }
+  # mjs: catch (error) { fail("RPR-PFI-0005", label + " cannot be read: " + error.message); }
+  # mjs: if (stat.isSymbolicLink() || !stat.isFile())
+    # mjs: fail("RPR-PFI-0006", label + " must be a regular local file, not a symlink");
+  # mjs: if (stat.size > maximum) fail("RPR-PFI-0007", label + " exceeds the configured byte limit");
+  # mjs: let bytes;
+  # mjs: try { bytes = fs.readFileSync(absolute); }
+  # mjs: catch (error) { fail("RPR-PFI-0008", label + " read failed: " + error.message); }
+  yield { absolute, bytes }
+}
+
+craft readJsonFile(filePath, label) {
+  # mjs: const { absolute, bytes } = readLocalFile(filePath, MAX_JSON_BYTES, label);
+  # mjs: let text;
+  # mjs: try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  # mjs: catch { fail("RPR-PFI-0009", label + " is not valid UTF-8"); }
+  # mjs: try { return { value: JSON.parse(text), path: absolute, bytes }; }
+  # mjs: catch (error) { fail("RPR-PFI-0011", label + " is not valid JSON: " + error.message); }
+}
+
+craft hash(bytes) {
+  yield crypto.createHash("sha256").update(bytes).digest("hex")
+}
+
+craft validateTopology(topology) {
+  # mjs: requireRecord(topology, "topologyEvidence");
+  # mjs: if (topology.schema !== "pytyliki.processor-topology-evidence.v2" || topology.version !== 2)
+    # mjs: fail("RPR-PFI-0101", "unsupported host topology evidence schema");
+  make generation := requireInteger(topology.generation, "topology generation", 1)
+  # mjs: requireText(topology.captured_at, "topology captured_at", 40);
+  make collector := requireRecord(topology.collector, "topology collector")
+  # mjs: requireText(collector.provider, "collector provider", 64);
+  # mjs: requireText(collector.interface, "collector interface", 64);
+  # mjs: if (collector.read_only !== true) fail("RPR-PFI-0102", "topology evidence must be read-only");
+  # mjs: if (!["complete", "partial", "unknown"].includes(topology.completeness))
+    # mjs: fail("RPR-PFI-0103", "topology completeness is invalid");
+  make body := requireRecord(topology.topology, "topology body")
+  make logical := body.logical_processors
+  # mjs: if (!Array.isArray(logical) || logical.length < 1 || logical.length > 4096)
+    # mjs: fail("RPR-PFI-0104", "logical processor inventory is empty or oversized");
+  make byId := new Map()
+  make byOs := new Set()
+  vary online := 0
+  # mjs: for (const [index, cpuValue] of logical.entries()) {
+    make cpu := requireRecord(cpuValue, "logical_processors[" + index + "]")
+    make id := requireInteger(cpu.logical_id, "logical_id", 0, 4095)
+    make osId := requireInteger(cpu.os_id, "os_id", 0, 65535)
+    make groupId := cpu.group_id === nothing ? nothing : requireInteger(cpu.group_id, "group_id", 0, 255)
+    # mjs: if (byId.has(id)) fail("RPR-PFI-0105", "duplicate logical CPU identifier " + id);
+    make osKey := String(groupId) + ":" + osId
+    # mjs: if (byOs.has(osKey)) fail("RPR-PFI-0106", "duplicate OS processor identity " + osKey);
+    # mjs: byId.set(id, cpu);
+    # mjs: byOs.add(osKey);
+    # mjs: if (typeof cpu.online !== "boolean") fail("RPR-PFI-0107", "CPU online state must be boolean");
+    # mjs: if (cpu.online) online++;
+    # mjs: if (!["observed", "partially-observed", "unknown"].includes(cpu.evidence))
+      # mjs: fail("RPR-PFI-0108", "CPU evidence state is invalid");
+    # mjs: for (const key of ["package_id", "die_id", "core_id", "numa_node_id"])
+      # mjs: if (cpu[key] !== null) requireInteger(cpu[key], "CPU " + key, 0);
+  }
+  # mjs: if (body.logical_processor_count !== logical.length || body.online_logical_processor_count !== online)
+    # mjs: fail("RPR-PFI-0109", "topology CPU counts do not match their inventory");
+
+  # mjs: if (!Array.isArray(body.numa_nodes) || body.numa_nodes.length > 1024)
+    # mjs: fail("RPR-PFI-0110", "NUMA node list is invalid");
+  make numaIds := new Set()
+  # mjs: for (const nodeValue of body.numa_nodes) {
+    make node := requireRecord(nodeValue, "NUMA node")
+    make id := requireInteger(node.node_id, "NUMA node id", 0)
+    # mjs: if (numaIds.has(id)) fail("RPR-PFI-0111", "duplicate NUMA node id " + id);
+    # mjs: numaIds.add(id);
+    # mjs: if (!Array.isArray(node.logical_ids)) fail("RPR-PFI-0112", "NUMA logical_ids must be an array");
+    make seen := new Set()
+    # mjs: for (const cpuId of node.logical_ids) {
+      # mjs: requireInteger(cpuId, "NUMA logical id", 0, 4095);
+      # mjs: if (!byId.has(cpuId) || seen.has(cpuId)) fail("RPR-PFI-0113", "NUMA node contains an unknown or duplicate logical CPU");
+      # mjs: seen.add(cpuId);
+      # mjs: if (byId.get(cpuId).numa_node_id !== id) fail("RPR-PFI-0114", "NUMA membership disagrees with CPU record");
+    }
+  }
+  # mjs: if (!Array.isArray(body.caches) || body.caches.length > 16384)
+    # mjs: fail("RPR-PFI-0115", "cache list is invalid");
+  # mjs: for (const cacheValue of body.caches) {
+    make cache := requireRecord(cacheValue, "cache")
+    # mjs: requireInteger(cache.cache_id, "cache id", 0);
+    # mjs: requireInteger(cache.level, "cache level", 1, 4);
+    # mjs: if (!Array.isArray(cache.sharing_logical_ids)) fail("RPR-PFI-0116", "cache sharing IDs must be an array");
+    make seen := new Set()
+    # mjs: for (const cpuId of cache.sharing_logical_ids) {
+      # mjs: requireInteger(cpuId, "cache sharing CPU", 0, 4095);
+      # mjs: if (!byId.has(cpuId) || seen.has(cpuId)) fail("RPR-PFI-0117", "cache sharing set contains unknown or duplicate CPU");
+      # mjs: seen.add(cpuId);
+    }
+  }
+  make isa := requireRecord(topology.isa, "ISA evidence")
+  # mjs: requireText(isa.architecture, "ISA architecture", 32);
+  # mjs: if (!isRecord(isa.features)) fail("RPR-PFI-0118", "ISA feature map is missing");
+  # mjs: for (const [name, value] of Object.entries(isa.features)) {
+    make feature := requireRecord(value, "ISA feature " + name)
+    # mjs: for (const field of ["hardware_present", "os_usable"])
+      # mjs: if (![true, false, null].includes(feature[field]))
+        # mjs: fail("RPR-PFI-0119", "ISA " + name + "." + field + " must be true, false or null");
+    # mjs: if (feature.os_usable === true && feature.hardware_present !== true)
+      # mjs: fail("RPR-PFI-0120", "OS-usable ISA cannot be true when hardware presence is unknown or false");
+  }
+  # mjs: if (topology.execution_performed === true ||
+      # mjs: topology.hardware_access_performed === true ||
+      # mjs: topology.processor_state_changed === true)
+    # mjs: fail("RPR-PFI-0121", "read-only topology evidence contains a hardware-effect claim");
+  yield { generation, cpuCount: logical.length, onlineCount: online, byId }
+}
+
+craft validateFabric(fabric, topology) {
+  # mjs: requireRecord(fabric, "fabric");
+  # mjs: if (fabric.schema !== "pytyliki.processor-fabric-graph.v2" || fabric.abi_major !== 2)
+    # mjs: fail("RPR-PFI-0201", "unsupported PPF graph ABI/schema");
+  make generation := requireInteger(fabric.generation, "PPF generation", 1)
+  # mjs: if (generation !== topology.generation)
+    # mjs: fail("RPR-PFI-0202", "PPF graph and topology evidence generations differ");
+  # mjs: if (!Array.isArray(fabric.nodes) || !Array.isArray(fabric.edges))
+    # mjs: fail("RPR-PFI-0203", "PPF nodes and edges must be arrays");
+  # mjs: if (fabric.nodes.length < 1 || fabric.nodes.length > 4096 || fabric.edges.length > 16384)
+    # mjs: fail("RPR-PFI-0204", "PPF graph exceeds import limits");
+  # mjs: if (fabric.node_count !== fabric.nodes.length || fabric.edge_count !== fabric.edges.length)
+    # mjs: fail("RPR-PFI-0205", "PPF node/edge counts are inconsistent");
+
+  make nodes := new Map()
+  make processIds := new Set()
+  # mjs: for (const [index, nodeValue] of fabric.nodes.entries()) {
+    make node := requireRecord(nodeValue, "PPF node " + index)
+    make id := requireInteger(node.id, "PPF node id", 1)
+    # mjs: if (nodes.has(id)) fail("RPR-PFI-0206", "duplicate PPF node id " + id);
+    # mjs: requireText(node.kind, "PPF node kind", 48);
+    # mjs: if (!["declared", "verified", "ready", "available", "blocked", "completed",
+          # mjs: "failed", "disabled", "retired"].includes(node.state))
+      # mjs: fail("RPR-PFI-0207", "invalid PPF node state for id " + id);
+    # mjs: if (node.generation !== undefined && node.generation !== generation)
+      # mjs: fail("RPR-PFI-0208", "PPF node generation differs from graph generation");
+    # mjs: if (node.parent_id !== undefined && node.parent_id !== null)
+      # mjs: requireInteger(node.parent_id, "PPF parent id", 1);
+    # mjs: if (node.kind === "process") processIds.add(id);
+    # mjs: if (node.kind === "logical-processor" && node.logical_id !== undefined) {
+      make logicalId := requireInteger(node.logical_id, "PPF logical CPU id", 0, 255)
+      # mjs: if (!topology.byId.has(logicalId))
+        # mjs: fail("RPR-PFI-0209", "PPF graph contains a logical CPU absent from topology evidence");
+    }
+    # mjs: nodes.set(id, node);
+  }
+  # mjs: for (const node of nodes.values()) {
+    # mjs: if (node.parent_id !== undefined && node.parent_id !== null && !nodes.has(node.parent_id))
+      # mjs: fail("RPR-PFI-0210", "PPF node references a missing parent");
+  }
+  make parentMarks := new Map()
+  craft visitParent(id) {
+    make mark := parentMarks.get(id) || 0
+    # mjs: if (mark === 1) fail("RPR-PFI-0211", "PPF parent graph contains a cycle");
+    # mjs: if (mark === 2) return;
+    # mjs: parentMarks.set(id, 1);
+    make node := nodes.get(id)
+    # mjs: if (node.parent_id !== undefined && node.parent_id !== null) visitParent(node.parent_id);
+    # mjs: parentMarks.set(id, 2);
+  }
+  # mjs: for (const id of nodes.keys()) visitParent(id);
+
+  make dependencyAdj := new Map()
+  make edgeKeys := new Set()
+  # mjs: for (const [index, edgeValue] of fabric.edges.entries()) {
+    make edge := requireRecord(edgeValue, "PPF edge " + index)
+    make from := requireInteger(edge.from_id, "PPF edge from", 1)
+    make to := requireInteger(edge.to_id, "PPF edge to", 1)
+    make kind := requireText(edge.kind, "PPF edge kind", 48)
+    # mjs: if (!nodes.has(from) || !nodes.has(to)) fail("RPR-PFI-0212", "PPF edge references a missing node");
+    make key := from + ":" + to + ":" + kind
+    # mjs: if (edgeKeys.has(key)) fail("RPR-PFI-0213", "duplicate PPF edge " + key);
+    # mjs: edgeKeys.add(key);
+    make a := nodes.get(from), b = nodes.get(to)
+    # mjs: if (kind === "depends-on") {
+      # mjs: if (a.kind !== "process" || b.kind !== "process")
+        # mjs: fail("RPR-PFI-0214", "depends-on must connect process nodes");
+      make list := dependencyAdj.get(from) || []
+      # mjs: list.push(to);
+      # mjs: dependencyAdj.set(from, list);
+    # mjs: } else if (kind === "maps-to") {
+      # mjs: if (!(a.kind === "memory-region" && b.kind === "address-space"))
+        # mjs: fail("RPR-PFI-0215", "maps-to must connect a memory region to an address space");
+    # mjs: } else if (kind === "uses") {
+      make allowedTargets := ["logical-processor", "execution-unit", "register-bank",
+        # mjs: "isa-profile", "address-space", "memory-region", "device", "dma-buffer"];
+      # mjs: if (a.kind !== "process" || !allowedTargets.includes(b.kind))
+        # mjs: fail("RPR-PFI-0216", "uses must connect a process to a typed worker or resource");
+    # mjs: } else if (kind === "produces") {
+      # mjs: if (a.kind !== "process" || b.kind !== "artifact")
+        # mjs: fail("RPR-PFI-0217", "produces must connect process to artifact");
+    # mjs: } else {
+      # mjs: fail("RPR-PFI-0219", "unknown PPF edge kind " + kind);
+    }
+  }
+  make marks := new Map()
+  craft visitDependency(id) {
+    make mark := marks.get(id) || 0
+    # mjs: if (mark === 1) fail("RPR-PFI-0220", "PPF dependency graph contains a cycle");
+    # mjs: if (mark === 2) return;
+    # mjs: marks.set(id, 1);
+    # mjs: for (const next of dependencyAdj.get(id) || []) visitDependency(next);
+    # mjs: marks.set(id, 2);
+  }
+  # mjs: for (const id of processIds) visitDependency(id);
+  yield { generation, nodes, processIds, edgeCount: fabric.edges.length, edges: fabric.edges }
+}
+
+craft validateResources(resources, generation) {
+  # mjs: requireRecord(resources, "resourceContract");
+  # mjs: if (resources.schema !== "pytyliki.hardware-resource-contract.v1" || resources.version !== 1)
+    # mjs: fail("RPR-PFI-0301", "unsupported hardware resource contract schema");
+  # mjs: if (requireInteger(resources.generation, "resource generation", 1) !== generation)
+    # mjs: fail("RPR-PFI-0302", "resource and topology generations differ");
+  make devices := new Map()
+  # mjs: for (const device of resources.devices || []) {
+    make id := requireText(device.id, "device id", 96)
+    # mjs: if (devices.has(id)) fail("RPR-PFI-0303", "duplicate hardware device id " + id);
+    # mjs: if (device.generation !== generation) fail("RPR-PFI-0304", "stale hardware device generation");
+    # mjs: devices.set(id, device);
+  }
+  make spaces := new Map()
+  # mjs: for (const space of resources.address_spaces || []) {
+    make id := requireText(space.id, "address-space id", 96)
+    # mjs: if (spaces.has(id)) fail("RPR-PFI-0305", "duplicate address-space id " + id);
+    # mjs: requireInteger(space.address_bits, "address width", 1, 64);
+    # mjs: if (space.device_id != null && !devices.has(space.device_id))
+      # mjs: fail("RPR-PFI-0306", "address space references an unknown device");
+    # mjs: spaces.set(id, space);
+  }
+  make regions := new Map()
+  make ranges := []
+  # mjs: for (const region of resources.memory_regions || []) {
+    make id := requireText(region.id, "memory-region id", 96)
+    # mjs: if (regions.has(id)) fail("RPR-PFI-0307", "duplicate memory-region id " + id);
+    make space := spaces.get(region.space_id)
+    # mjs: if (!space) fail("RPR-PFI-0308", "memory region references an unknown address space");
+    make base := parseUnsigned(region.base, "memory region base")
+    make length := parseUnsigned(region.length, "memory region length")
+    make alignment := BigInt(requireInteger(region.alignment, "memory region alignment", 1, 0x7fffffff))
+    # mjs: if (length === 0n || (alignment & (alignment - 1n)) !== 0n ||
+        # mjs: base % alignment !== 0n || length % alignment !== 0n)
+      # mjs: fail("RPR-PFI-0309", "memory region has invalid length/alignment");
+    make end := base + length - 1n
+    # mjs: if (end > ((1n << BigInt(space.address_bits)) - 1n))
+      # mjs: fail("RPR-PFI-0310", "memory region exceeds its address-space width");
+    # mjs: if (!Array.isArray(region.permissions) || region.permissions.length === 0)
+      # mjs: fail("RPR-PFI-0311", "memory region permissions are empty");
+    # mjs: if (region.device_id != null && !devices.has(region.device_id))
+      # mjs: fail("RPR-PFI-0312", "memory region references an unknown device");
+    # mjs: for (const previous of ranges) {
+      # mjs: if (previous.spaceId === region.space_id && base <= previous.end && previous.base <= end)
+        # mjs: fail("RPR-PFI-0313", "overlapping memory regions are not admitted by the interchange importer");
+    }
+    # mjs: ranges.push({ spaceId: region.space_id, base, end });
+    # mjs: regions.set(id, region);
+  }
+  make banks := new Map()
+  # mjs: for (const bank of resources.register_banks || []) {
+    make id := requireText(bank.id, "register-bank id", 96)
+    # mjs: if (banks.has(id)) fail("RPR-PFI-0314", "duplicate register-bank id " + id);
+    # mjs: if (!regions.has(bank.region_id) || !spaces.has(bank.space_id))
+      # mjs: fail("RPR-PFI-0315", "register bank references a missing region/address space");
+    # mjs: banks.set(id, bank);
+  }
+  # mjs: for (const bank of banks.values()) {
+    make region := regions.get(bank.region_id)
+    make length := parseUnsigned(region.length, "register region length")
+    make registerRanges := []
+    # mjs: for (const register of bank.registers || []) {
+      make width := requireInteger(register.width_bits, "register width", 8, 128)
+      # mjs: if (![8, 16, 32, 64, 128].includes(width)) fail("RPR-PFI-0316", "unsupported register width");
+      make offset := parseUnsigned(register.offset, "register offset")
+      make bytes := BigInt(width / 8)
+      make alignment := BigInt(requireInteger(register.alignment, "register alignment", 1, 0x7fffffff))
+      # mjs: if ((alignment & (alignment - 1n)) !== 0n || offset % alignment !== 0n ||
+          # mjs: alignment < bytes || offset > length || bytes > length - offset)
+        # mjs: fail("RPR-PFI-0317", "register alignment or range is invalid");
+      # mjs: for (const previous of registerRanges)
+        # mjs: if (offset <= previous.end && previous.base <= offset + bytes - 1n)
+          # mjs: fail("RPR-PFI-0318", "register descriptors overlap");
+      # mjs: registerRanges.push({ base: offset, end: offset + bytes - 1n });
+      # mjs: if (typeof register.volatile !== "boolean") fail("RPR-PFI-0319", "register volatile must be boolean");
+      # mjs: if (!["read-only", "write-only", "read-write", "write-one-to-clear", "write-one-to-set", "read-clear"].includes(register.access))
+        # mjs: fail("RPR-PFI-0320", "register access mode is invalid");
+      # mjs: if (!["cpu", "device", "shared", "unowned"].includes(register.owner))
+        # mjs: fail("RPR-PFI-0321", "register owner is invalid");
+    }
+  }
+  # mjs: for (const dma of resources.dma_buffers || []) {
+    # mjs: requireText(dma.id, "DMA buffer id", 96);
+    # mjs: if (!devices.has(dma.device_id) || !spaces.has(dma.space_id))
+      # mjs: fail("RPR-PFI-0322", "DMA buffer references a missing device or address space");
+    # mjs: if (dma.generation !== generation) fail("RPR-PFI-0323", "stale DMA buffer generation");
+    make base := parseUnsigned(dma.base, "DMA base")
+    make length := parseUnsigned(dma.length, "DMA length")
+    make alignment := BigInt(requireInteger(dma.alignment, "DMA alignment", 1, 0x7fffffff))
+    # mjs: if (length === 0n || (alignment & (alignment - 1n)) !== 0n || base % alignment !== 0n)
+      # mjs: fail("RPR-PFI-0324", "DMA descriptor alignment/length is invalid");
+    make end := base + length - 1n
+    # mjs: if (end > ((1n << BigInt(spaces.get(dma.space_id).address_bits)) - 1n))
+      # mjs: fail("RPR-PFI-0325", "DMA buffer exceeds its address-space width");
+    # mjs: if (!["coherent", "non-coherent-explicit-sync", "unknown"].includes(dma.coherency))
+      # mjs: fail("RPR-PFI-0326", "DMA coherency is invalid");
+    # mjs: if (dma.state === "device_owned" && dma.coherency === "unknown")
+      # mjs: fail("RPR-PFI-0327", "device ownership is denied when DMA coherency is unknown");
+  }
+  yield { devices: devices.size, addressSpaces: spaces.size, memoryRegions: regions.size,
+    # mjs: registerBanks: banks.size, dmaBuffers: (resources.dma_buffers || []).length };
+}
+
+craft validateBridge(bridge, sourceBytes, sourceDigest, fabric, resourceInfo) {
+  # mjs: requireRecord(bridge, "hardwareIrBridge");
+  # mjs: if (bridge.schema !== "pytyliki.hardware-ir-bridge.v1" || bridge.version !== 1)
+    # mjs: fail("RPR-PFI-0401", "unsupported Hardware AST bridge schema");
+  # mjs: if (bridge.generation !== fabric.generation)
+    # mjs: fail("RPR-PFI-0402", "bridge and PPF generations differ");
+  make source := requireRecord(bridge.source, "bridge source")
+  # mjs: if (requireDigest(source.digest, "bridge source digest") !== sourceDigest)
+    # mjs: fail("RPR-PFI-0403", "Hardware AST bridge digest does not match the supplied source file");
+  # mjs: if (source.byte_length !== sourceBytes.length)
+    # mjs: fail("RPR-PFI-0404", "Hardware AST bridge source byte length does not match supplied file");
+  make construct := requireRecord(bridge.construct, "Hardware AST construct")
+  # mjs: requireText(construct.semantic_id, "construct semantic id", 128);
+  make sourceSpan := requireRecord(construct.source_span, "construct source span")
+  make bodySpan := requireRecord(construct.body_span, "construct body span")
+  make start := requireInteger(sourceSpan.start, "source span start", 0, sourceBytes.length)
+  make length := requireInteger(sourceSpan.length, "source span length", 0, sourceBytes.length)
+  # mjs: if (length > sourceBytes.length - start) fail("RPR-PFI-0405", "construct source span exceeds source bytes");
+  make bodyStart := requireInteger(bodySpan.start, "body span start", start, sourceBytes.length)
+  make bodyLength := requireInteger(bodySpan.length, "body span length", 0, sourceBytes.length)
+  # mjs: if (bodyLength > sourceBytes.length - bodyStart ||
+      # mjs: bodyStart + bodyLength > start + length)
+    # mjs: fail("RPR-PFI-0406", "construct body span is not contained in source span");
+  make graph := requireRecord(bridge.graph, "bridge process graph")
+  make processId := requireInteger(graph.process_id, "bridge process id", 1)
+  # mjs: if (!fabric.processIds.has(processId)) fail("RPR-PFI-0407", "construct references a missing PPF process");
+  make resourceIds := resourceInfo.resourceIds || new Set()
+  # mjs: if (!Array.isArray(graph.resource_refs) || !Array.isArray(graph.dependency_refs))
+    # mjs: fail("RPR-PFI-0408", "bridge resource/dependency references must be arrays");
+  make resourceRefs := new Set()
+  # mjs: for (const idValue of graph.resource_refs) {
+    make id := requireInteger(idValue, "bridge resource ref", 1)
+    # mjs: if (resourceRefs.has(id)) fail("RPR-PFI-0409", "duplicate bridge resource reference " + id);
+    # mjs: resourceRefs.add(id);
+    make node := fabric.nodes.get(id)
+    # mjs: if (!node || !["address-space", "memory-region", "register-bank", "device",
+        # mjs: "register", "dma-buffer"].includes(node.kind))
+      # mjs: fail("RPR-PFI-0409", "bridge resource reference must identify a PPF resource node");
+    # mjs: if (typeof node.semantic_ref !== "string" || !resourceIds.has(node.semantic_ref))
+      # mjs: fail("RPR-PFI-0409", "PPF resource node has no matching hardware resource contract reference");
+  }
+  make dependencyRefs := new Set()
+  # mjs: for (const idValue of graph.dependency_refs) {
+    make id := requireInteger(idValue, "bridge dependency ref", 1)
+    # mjs: if (dependencyRefs.has(id)) fail("RPR-PFI-0410", "duplicate bridge dependency reference " + id);
+    # mjs: dependencyRefs.add(id);
+    # mjs: if (!fabric.processIds.has(id)) fail("RPR-PFI-0410", "bridge dependency references an unknown process");
+    # mjs: if (!fabric.edges.some(edge => edge.kind === "depends-on" &&
+        # mjs: edge.from_id === processId && edge.to_id === id))
+      # mjs: fail("RPR-PFI-0410", "bridge dependency is not present in the PPF process graph");
+  }
+  make status := requireRecord(bridge.semantic_status, "producer semantic status")
+  # mjs: for (const key of ["name_resolution", "typing", "effects", "ownership", "capabilities"]) {
+    # mjs: if (status[key] !== "pending")
+      # mjs: fail("RPR-PFI-0411", "producer cannot mark Reaper semantic admission as " + status[key]);
+  }
+  make reaper := requireRecord(bridge.reaper, "Reaper handoff")
+  # mjs: if (reaper.canonical_ir_emitted !== false || reaper.span_source_map_required !== true ||
+      # mjs: reaper.validation_required !== true)
+    # mjs: fail("RPR-PFI-0412", "producer cannot emit or bypass Reaper Canonical Typed IR validation");
+  yield {
+    # mjs: processId, semanticId: construct.semantic_id, kind: construct.kind, name: construct.name,
+    # mjs: sourceSpan: { start, length }, bodySpan: { start: bodyStart, length },
+    # mjs: resourceRefs: [...resourceRefs].sort((a, b) => a - b),
+    # mjs: dependencyRefs: [...dependencyRefs].sort((a, b) => a - b)
+  }
+}
+
+craft importProcessorFabric(input) {
+  # mjs: requireRecord(input, "import arguments");
+  make sourceFile := readLocalFile(requireText(input.sourceFile, "sourceFile"), MAX_SOURCE_BYTES, "source")
+  # mjs: let sourceText;
+  # mjs: try { sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceFile.bytes); }
+  # mjs: catch { fail("RPR-PFI-0009", "source is not valid UTF-8"); }
+  make sourceDigest := hash(sourceFile.bytes)
+  make topologyInput := readJsonFile(requireText(input.topologyFile, "topologyFile"), "topology evidence")
+  make fabricInput := readJsonFile(requireText(input.fabricFile, "fabricFile"), "PPF graph")
+  make bridgeInput := readJsonFile(requireText(input.bridgeFile, "bridgeFile"), "Hardware AST bridge")
+  make resourcesInput := readJsonFile(requireText(input.resourcesFile, "resourcesFile"), "hardware resource contract")
+
+  make topology := validateTopology(topologyInput.value)
+  make fabric := validateFabric(fabricInput.value, topology)
+  make resourceInfo := validateResources(resourcesInput.value, topology.generation)
+  make bridge := validateBridge(bridgeInput.value, sourceFile.bytes, sourceDigest, fabric,
+    # mjs: { ...resourceInfo, resourceIds: new Set([
+      # mjs: ...(resourcesInput.value.memory_regions || []).map(x => x.id),
+      # mjs: ...(resourcesInput.value.register_banks || []).map(x => x.id),
+      # mjs: ...(resourcesInput.value.address_spaces || []).map(x => x.id),
+      # mjs: ...(resourcesInput.value.dma_buffers || []).map(x => x.id),
+      # mjs: ...(resourcesInput.value.devices || []).map(x => x.id)
+    # mjs: ]) });
+
+  make nodes := fabricInput.value.nodes
+  make rootCount := nodes.filter(n => n.parent_id == nothing).length
+  yield {
+    # mjs: schema: "reaper.processor-fabric-import-report.v1",
+    # mjs: version: 1,
+    # mjs: imported_at: new Date().toISOString(),
+    # mjs: producer: { name: "Pytyliki", abi_major: 2 },
+    # mjs: source: {
+      # mjs: unit_id: bridgeInput.value.source.unit_id,
+      # mjs: sha256: sourceDigest,
+      # mjs: byte_length: sourceFile.bytes.length,
+      # mjs: offset_unit: "utf8-byte"
+    # mjs: },
+    # mjs: host_evidence: {
+      # mjs: schema: topologyInput.value.schema,
+      # mjs: generation: topology.generation,
+      # mjs: sha256: hash(topologyInput.bytes),
+      # mjs: completeness: topologyInput.value.completeness,
+      # mjs: logical_processor_count: topology.cpuCount,
+      # mjs: online_logical_processor_count: topology.onlineCount
+    # mjs: },
+    # mjs: fabric: {
+      # mjs: schema: fabricInput.value.schema,
+      # mjs: abi_major: 2,
+      # mjs: generation: fabric.generation,
+      # mjs: node_count: nodes.length,
+      # mjs: edge_count: fabric.edgeCount,
+      # mjs: root_count: rootCount,
+      # mjs: nodes: [...fabric.nodes.values()].sort((a, b) => a.id - b.id),
+      # mjs: edges: [...fabric.edges].sort((a, b) =>
+        # mjs: a.from_id - b.from_id || a.to_id - b.to_id || a.kind.localeCompare(b.kind))
+    # mjs: },
+    # mjs: constructs: [bridge],
+    # mjs: resources: resourceInfo,
+    # mjs: resource_contract: resourcesInput.value,
+    # mjs: topology_evidence: topologyInput.value,
+    # mjs: semantic_admission: {
+      # mjs: name_resolution: "pending",
+      # mjs: types: "pending",
+      # mjs: effects: "pending",
+      # mjs: ownership: "pending",
+      # mjs: capabilities: "pending",
+      # mjs: canonical_ir_emitted: false
+    # mjs: },
+    # mjs: diagnostics: [],
+    # mjs: execution_performed: false,
+    # mjs: hardware_access_performed: false
+  }
+}
+
+craft parseArgs(argv) {
+  make result := {}
+  # mjs: for (let i = 0; i < argv.length; ++i) {
+    make key := argv[i]
+    # mjs: if (!key.startsWith("--") || i + 1 >= argv.length)
+      # mjs: fail("RPR-PFI-0501", "expected --option value pairs");
+    make name := key.slice(2)
+    # mjs: if (!["source", "topology", "fabric", "bridge", "resources", "output"].includes(name))
+      # mjs: fail("RPR-PFI-0502", "unknown option " + key);
+    # mjs: result[name] = argv[++i];
+  }
+  # mjs: for (const key of ["source", "topology", "fabric", "bridge", "resources", "output"])
+    # mjs: if (!result[key]) fail("RPR-PFI-0503", "missing --" + key);
+  yield result
+}
+
+# mjs: if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  # mjs: try {
+    make args := parseArgs(process.argv.slice(2))
+    make output := importProcessorFabric({
+      # mjs: sourceFile: args.source, topologyFile: args.topology, fabricFile: args.fabric,
+      # mjs: bridgeFile: args.bridge, resourcesFile: args.resources
+    # mjs: });
+    make outputPath := path.resolve(args.output)
+    # mjs: fs.writeFileSync(outputPath, JSON.stringify(output, null, 2) + "\n", { flag: "wx" });
+    # mjs: process.stdout.write("Reaper Processor Fabric import validated: " + output.fabric.node_count +
+      # mjs: " nodes, " + output.fabric.edge_count + " edges; Canonical Typed IR remains pending.\n");
+  # mjs: } catch (error) {
+    # mjs: process.stderr.write((error.code || "RPR-PFI-9999") + ": " + error.message + "\n");
+    # mjs: process.exitCode = 1;
+  }
+}

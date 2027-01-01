@@ -1,0 +1,112 @@
+# Converted from Python: integrated/DAK/native/services/dak_services/illidia.py
+# Target language: Reaper (.rpr)
+
+# Illidia: checksummed snapshots of user-session state, not user files.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import hmac
+# py-import: import re
+# py-import: import uuid
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .common import ServiceError, atomic_write_json, canonical_json, read_json, utc_now
+make _SNAPSHOT_ID := re["compile"]("^[0-9]{8}T[0-9]{9}Z-[a-f0-9]{8}$")
+make _ALLOWED_FIELDS := ["theme", "profile", "workspace", "layout", "windows", "key_bindings", "audio_routing"]
+make _SCHEMA_VERSION := 1
+make _MAX_STATE_BYTES := (512 * 1024)
+# class SnapshotStore
+# Store versioned session snapshots with atomic writes and integrity checks.
+craft SnapshotStore____init__(self, directory, retention) {
+    if (retention < 1) {
+        # py-stmt: raise ValueError('retention must be positive')
+    }
+    # py-assign: self.directory = directory.expanduser()
+    vary _tmp_assign := directory["expanduser"]()
+    # py-assign: self.retention = retention
+    change _tmp_assign := retention
+}
+
+# @staticmethod
+craft SnapshotStore___clean_state(state) {
+    if (not isinstance(state, dict)) {
+        # py-stmt: raise ServiceError('snapshot state must be an object')
+    }
+    if any("(not isinstance(key, str) for key in state)") {
+        # py-stmt: raise ServiceError('snapshot field names must be text')
+    }
+    make unknown := (set(state) - _ALLOWED_FIELDS)
+    if unknown {
+        # py-stmt: raise ServiceError(f'snapshot contains unsupported fields: {sorted(unknown)}')
+    }
+    # py-try
+    make encoded := canonical_json(state)
+    # py-except (TypeError, ValueError)
+    # py-stmt: raise ServiceError(f'snapshot state is not valid JSON data: {error}') from error
+    if (len(encoded) > _MAX_STATE_BYTES) {
+        # py-stmt: raise ServiceError('snapshot state exceeds 512 KiB')
+    }
+    yield state
+}
+
+craft SnapshotStore__save(self, state, label) {
+    make cleaned := self["_clean_state"](state)
+    if ((not isinstance(label, str)) or (not label["strip"]()) or (len(label) > 80)) {
+        # py-stmt: raise ServiceError('snapshot label must contain 1 to 80 characters')
+    }
+    make timestamp := utc_now()
+    make stamp := timestamp["replace"]("-", "")["replace"](":", "")["replace"](".", "")
+    make identifier := text(stamp) ++ "-" ++ text(uuid["uuid4"]()["hex"][slice_range(0, 8)])
+    make digest := hashlib["sha256"](canonical_json(cleaned))["hexdigest"]()
+    make record := {"schema_version": _SCHEMA_VERSION, "id": identifier, "created_at": timestamp, "label": label["strip"](), "state": cleaned, "sha256": digest}
+    make _ := self["directory"]["mkdir"](true, true)
+    make _ := atomic_write_json((self["directory"] / text(identifier) ++ ".json"), record)
+    make _ := self["_prune"]()
+    yield "{key: record[key] for key in ('id', 'created_at', 'label', 'sha256')}"
+}
+
+craft SnapshotStore___read_record(self, identifier) {
+    if ((not isinstance(identifier, str)) or (not _SNAPSHOT_ID["fullmatch"](identifier))) {
+        # py-stmt: raise ServiceError(f'invalid snapshot id: {identifier!r}')
+    }
+    make record := read_json((self["directory"] / text(identifier) ++ ".json"), nothing)
+    if (not isinstance(record, dict)) {
+        # py-stmt: raise ServiceError(f'snapshot does not exist: {identifier}')
+    }
+    if ((record["get"]("schema_version") != _SCHEMA_VERSION) or (record["get"]("id") != identifier)) {
+        # py-stmt: raise ServiceError(f'unsupported or malformed snapshot: {identifier}')
+    }
+    make state := self["_clean_state"](record["get"]("state"))
+    make expected := record["get"]("sha256")
+    make actual := hashlib["sha256"](canonical_json(state))["hexdigest"]()
+    if ((not isinstance(expected, str)) or (not hmac["compare_digest"](expected, actual))) {
+        # py-stmt: raise ServiceError(f'snapshot integrity check failed: {identifier}')
+    }
+    yield record
+}
+
+craft SnapshotStore__restore(self, identifier) {
+    # Return validated state; callers decide when and how to apply it.
+    yield dict(self["_read_record"](identifier)["state"])
+}
+
+craft SnapshotStore__list(self) {
+    if (not self["directory"]["exists"]()) {
+        yield []
+    }
+    make records := []
+    each path in self["directory"]["glob"]("*.json") {
+        # py-try
+        make record := self["_read_record"](path["stem"])
+        # py-except ServiceError
+        continue
+        make _ := records["append"]({"id": record["id"], "created_at": record["created_at"], "label": record["label"]})
+    }
+    yield sorted(records, "lambda item: item['created_at']", true)
+}
+
+craft SnapshotStore___prune(self) {
+    make records := self["list"]()
+    each record in records[slice_range(self["retention"], nothing)] {
+        make _ := (self["directory"] / text(record["id"]) ++ ".json")["unlink"](true)
+    }
+}

@@ -1,0 +1,183 @@
+# Bounded Reaper policy for one-producer / one-consumer kernel channels.
+# Each channel is directional; a bidirectional conversation uses a pair of channels.
+# This is the admission model; native queue storage and memory ordering live in C.
+# Channel:
+# [schema, channel_id, sender_pid, receiver_pid, capacity, next_sequence, queue, state].
+# Message: [sequence, kind, payload_octets].
+
+craft kernel_ipc_integer(value) {
+    when kind(value) != "number" { yield false }
+    yield value % 1 == 0
+}
+
+craft kernel_ipc_positive_integer(value) {
+    when not kernel_ipc_integer(value) { yield false }
+    yield value > 0
+}
+
+craft kernel_ipc_grants_valid(grants) {
+    when kind(grants) != "list" { yield false }
+    each grant in grants {
+        when kind(grant) != "list" { yield false }
+        when size(grant) != 2 { yield false }
+        when not kernel_ipc_positive_integer(grant[0]) { yield false }
+        when kind(grant[1]) != "text" { yield false }
+        when size(grant[1]) == 0 { yield false }
+    }
+    yield true
+}
+
+export craft kernel_ipc_message_valid(message) {
+    when kind(message) != "list" { yield false }
+    when size(message) != 3 { yield false }
+    when not kernel_ipc_positive_integer(message[0]) or
+         not kernel_ipc_positive_integer(message[1]) {
+        yield false
+    }
+    when kind(message[2]) != "list" or size(message[2]) > 256 { yield false }
+    each octet in message[2] {
+        when not kernel_ipc_integer(octet) or octet < 0 or octet > 255 {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft kernel_ipc_capacity_valid(capacity) {
+    when not kernel_ipc_integer(capacity) { yield false }
+    yield capacity == 2 or capacity == 4 or capacity == 8 or
+        capacity == 16 or capacity == 32 or capacity == 64
+}
+
+export craft kernel_ipc_channel_make(channel_id, sender_pid, receiver_pid, capacity) {
+    when not kernel_ipc_positive_integer(channel_id) or
+         not kernel_ipc_positive_integer(sender_pid) or
+         not kernel_ipc_positive_integer(receiver_pid) {
+        yield ["ERR", "channel-identities-must-be-positive-integers"]
+    }
+    when sender_pid == receiver_pid {
+        yield ["ERR", "channel-endpoints-must-be-distinct"]
+    }
+    when not kernel_ipc_capacity_valid(capacity) {
+        yield ["ERR", "channel-capacity-must-be-power-of-two-from-2-to-64"]
+    }
+    yield ["OK", [
+        "dak.kernel.ipc-channel.v1", channel_id, sender_pid, receiver_pid,
+        capacity, 1, [], "active"
+    ]]
+}
+
+export craft kernel_ipc_channel_valid(channel) {
+    when kind(channel) != "list" { yield false }
+    when size(channel) != 8 { yield false }
+    when kind(channel[0]) != "text" or channel[0] != "dak.kernel.ipc-channel.v1" { yield false }
+    when not kernel_ipc_positive_integer(channel[1]) or
+         not kernel_ipc_positive_integer(channel[2]) or
+         not kernel_ipc_positive_integer(channel[3]) or
+         channel[2] == channel[3] {
+        yield false
+    }
+    when not kernel_ipc_capacity_valid(channel[4]) or
+         not kernel_ipc_positive_integer(channel[5]) {
+        yield false
+    }
+    when kind(channel[6]) != "list" or size(channel[6]) > channel[4] {
+        yield false
+    }
+    when kind(channel[7]) != "text" or
+         (channel[7] != "active" and channel[7] != "draining" and channel[7] != "closed") {
+        yield false
+    }
+    when channel[7] == "closed" and size(channel[6]) != 0 { yield false }
+    when size(channel[6]) >= channel[5] { yield false }
+    vary expected_sequence := channel[5] - size(channel[6])
+    each message in channel[6] {
+        when not kernel_ipc_message_valid(message) { yield false }
+        when message[0] != expected_sequence { yield false }
+        change expected_sequence := expected_sequence + 1
+    }
+    yield true
+}
+
+export craft kernel_ipc_send(channel, message, grants) {
+    when not kernel_ipc_channel_valid(channel) {
+        yield ["ERR", "channel-invariant-failed"]
+    }
+    when not kernel_ipc_grants_valid(grants) {
+        yield ["ERR", "invalid-kernel-capability-snapshot"]
+    }
+    when channel[7] != "active" { yield ["ERR", "channel-not-accepting-sends"] }
+    when not kernel_ipc_message_valid(message) {
+        yield ["ERR", "message-shape-or-payload-invalid"]
+    }
+    when not contains(grants, [channel[2], "ipc.send"]) {
+        yield ["ERR", "sender-capability-denied"]
+    }
+    when message[0] != channel[5] {
+        yield ["ERR", "message-sequence-mismatch"]
+    }
+    when size(channel[6]) >= channel[4] {
+        yield ["FULL", channel]
+    }
+    make updated := [
+        channel[0], channel[1], channel[2], channel[3], channel[4],
+        channel[5] + 1, push(channel[6], message), channel[7]
+    ]
+    yield ["OK", updated]
+}
+
+export craft kernel_ipc_receive(channel, receiver_pid, grants) {
+    when not kernel_ipc_channel_valid(channel) {
+        yield ["ERR", "channel-invariant-failed"]
+    }
+    when not kernel_ipc_positive_integer(receiver_pid) or
+         not kernel_ipc_grants_valid(grants) {
+        yield ["ERR", "invalid-receiver-or-capability-snapshot"]
+    }
+    when receiver_pid != channel[3] {
+        yield ["ERR", "wrong-channel-receiver"]
+    }
+    when not contains(grants, [receiver_pid, "ipc.receive"]) {
+        yield ["ERR", "receiver-capability-denied"]
+    }
+    when size(channel[6]) == 0 {
+        when channel[7] == "draining" {
+            yield ["CLOSED", [
+                channel[0], channel[1], channel[2], channel[3], channel[4],
+                channel[5], [], "closed"
+            ]]
+        }
+        when channel[7] == "closed" { yield ["CLOSED", channel] }
+        yield ["EMPTY", channel]
+    }
+    make message := first(channel[6])
+    vary next_state := channel[7]
+    when channel[7] == "draining" and size(channel[6]) == 1 {
+        change next_state := "closed"
+    }
+    make updated := [
+        channel[0], channel[1], channel[2], channel[3], channel[4],
+        channel[5], rest(channel[6]), next_state
+    ]
+    yield ["OK", [updated, message]]
+}
+
+export craft kernel_ipc_close(channel, caller_pid, grants) {
+    when not kernel_ipc_channel_valid(channel) {
+        yield ["ERR", "channel-invariant-failed"]
+    }
+    when not kernel_ipc_positive_integer(caller_pid) or
+         not kernel_ipc_grants_valid(grants) {
+        yield ["ERR", "invalid-caller-or-capability-snapshot"]
+    }
+    when caller_pid != channel[2] or not contains(grants, [caller_pid, "ipc.close"]) {
+        yield ["ERR", "channel-close-capability-denied"]
+    }
+    when channel[7] != "active" { yield ["ERR", "channel-already-closing"] }
+    vary next_state := "draining"
+    when size(channel[6]) == 0 { change next_state := "closed" }
+    yield ["OK", [
+        channel[0], channel[1], channel[2], channel[3], channel[4],
+        channel[5], channel[6], next_state
+    ]]
+}

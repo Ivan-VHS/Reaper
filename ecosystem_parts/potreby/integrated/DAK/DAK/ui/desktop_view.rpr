@@ -1,0 +1,76 @@
+# DAK desktop semantic view model; native Qt host and kernel services remain separate.
+export make DAK_DESKTOP_VIEW_SCHEMA := "reaper.dak-desktop-view.v1"
+
+export craft desktop_surface_catalog() {
+    yield [
+        ["desktop", "Desktop workspace"],
+        ["start_menu", "Start and application launcher"],
+        ["task_switcher", "Window and task switcher"],
+        ["files", "File manager"],
+        ["notifications", "Notification center"],
+        ["quick_settings", "Quick settings"],
+        ["settings", "System settings"],
+        ["accessibility", "Accessibility"],
+        ["security", "Security center"],
+        ["devices", "Device manager"],
+        ["processes", "Processes and services"],
+        ["network", "Network status"],
+        ["power", "Power and session controls"]
+    ]
+}
+
+# Node: [id, parent, component, region, accessible_name, action, state, focus_order].
+export craft desktop_view_nodes() {
+    yield [
+        ["dak.root", "", "desktop_shell", "shell", "DAK Desktop", "", "visible", 0],
+        ["dak.desktop", "dak.root", "desktop_surface", "section_primary", "Desktop workspace and shortcuts", "", "visible", 1],
+        ["dak.taskbar", "dak.root", "taskbar", "global_rail", "Taskbar and pinned applications", "", "visible", 2],
+        ["dak.start", "dak.taskbar", "application_launcher", "transient_layer", "Start menu and search", "Super", "closed", 3],
+        ["dak.tasks", "dak.taskbar", "task_switcher", "transient_layer", "Open windows and virtual desktops", "Alt+Tab", "available", 4],
+        ["dak.tray", "dak.root", "system_tray", "global_rail", "Clock, network, audio and power status", "", "visible", 5],
+        ["dak.quick", "dak.tray", "quick_settings", "transient_layer", "Quick settings panel", "", "collapsed", 6],
+        ["dak.notifications", "dak.root", "notification_center", "transient_layer", "Notifications and focus mode", "", "collapsed", 7],
+        ["dak.windows", "dak.root", "window_manager", "section_inspector", "Window state and placement", "", "available", 8],
+        ["dak.files", "dak.root", "file_manager", "section_primary", "Files and mounted volumes", "", "available", 9],
+        ["dak.settings", "dak.root", "settings_app", "section_primary", "System preferences", "", "available", 10],
+        ["dak.accessibility", "dak.root", "accessibility_center", "accessibility_layer", "Accessibility and input preferences", "", "available", 11],
+        ["dak.security", "dak.root", "security_center", "section_inspector", "Security and capability status", "", "available", 12],
+        ["dak.status", "dak.root", "status_bar", "status_bar", "Desktop session and host status", "", "visible", 0]
+    ]
+}
+
+export craft desktop_view_valid() {
+    make nodes := desktop_view_nodes()
+    when kind(nodes) != "list" or size(nodes) != 14 { yield false }
+    vary ids := []
+    vary focus := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 { yield false }
+        when contains(ids, node[0]) { yield false }
+        when node[1] != "" and not contains(ids, node[1]) { yield false }
+        when size(trim(node[4])) == 0 { yield false }
+        when node[7] > 0 and contains(focus, node[7]) { yield false }
+        when node[7] > 0 { change focus := push(focus, node[7]) }
+        change ids := push(ids, node[0])
+    }
+    yield size(desktop_surface_catalog()) == 13
+}
+
+export craft desktop_action_admission(action, capability, required_capability, scope, confirmed, host_ready) {
+    when kind(action) != "text" or kind(capability) != "text" or kind(required_capability) != "text" or kind(scope) != "text" or kind(confirmed) != "boolean" or kind(host_ready) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when contains(["kernel.memory.write", "firmware.write", "register.write", "driver.force_unload", "security.disable", "capability.bypass"], action) {
+        yield "deny-privileged-effect"
+    }
+    when not contains(["ui.navigate", "ui.search", "window.focus", "window.configure", "launcher.open", "file.open", "file.copy", "file.move", "file.delete", "notification.dismiss", "settings.apply", "process.inspect", "device.inspect", "session.lock", "session.logout", "system.poweroff", "system.restart"], action) {
+        yield "deny-unknown-action"
+    }
+    when scope != "user_session" or size(trim(required_capability)) == 0 { yield "deny-scope-or-capability" }
+    when capability != required_capability { yield "deny-capability" }
+    when contains(["file.delete", "session.logout", "system.poweroff", "system.restart"], action) and not confirmed {
+        yield "deny-confirmation"
+    }
+    when not host_ready { yield "deny-host-unavailable" }
+    yield "dispatch-host-desktop-adapter"
+}

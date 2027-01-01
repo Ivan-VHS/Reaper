@@ -1,0 +1,19 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_audio_domain_boundary.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import unittest
+make REPOSITORY_ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class AudioDomainBoundaryTests(unittest.TestCase)
+craft AudioDomainBoundaryTests__test_pytyliki_does_not_register_audio_dsp_sources(self) {
+    make cmake := (REPOSITORY_ROOT / "CMakeLists.txt")["read_text"]("utf-8")
+    make retired_references := ["pytyliki_audio_dsp", "src/audio_dsp.c", "src/audio_dsp.h", "src/audio_genre.c", "src/audio_genre.h"]
+    each reference in retired_references {
+        # py-with: self.subTest(reference=reference)
+        make _ := self["assertNotIn"](reference, cmake)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

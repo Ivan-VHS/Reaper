@@ -1,0 +1,25 @@
+# Converted from Python: tests/test_ai_scale.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: from types import SimpleNamespace
+# py-import: from noi.ai_scale import PROTOCOL, discover_backend
+craft test_ai_backend_is_not_claimed_without_an_installed_adapter(monkeypatch) {
+    make _ := monkeypatch["delenv"]("NOI_AI_SCALE_BACKEND", false)
+    make _ := monkeypatch["setattr"]("noi.ai_scale.shutil.which", "lambda _: None")
+    # py-stmt: assert discover_backend().available is False
+}
+
+craft test_ai_backend_must_advertise_exact_runtime_protocol(monkeypatch) {
+    make _ := monkeypatch["setenv"]("NOI_AI_SCALE_BACKEND", "/tmp/noi-ai-scale")
+    make _ := monkeypatch["setattr"]("noi.ai_scale.subprocess.run", "lambda *a, **k: SimpleNamespace(returncode=0, stdout=json.dumps({'protocol': PROTOCOL, 'provider': 'Test', 'version': '0.1', 'real_time_video_frames': True}))")
+    make backend := discover_backend()
+    # py-stmt: assert backend.available is True
+    # py-stmt: assert backend.provider == 'Test'
+}
+
+craft test_non_realtime_backend_is_rejected(monkeypatch) {
+    make _ := monkeypatch["setenv"]("NOI_AI_SCALE_BACKEND", "/tmp/noi-ai-scale")
+    make _ := monkeypatch["setattr"]("noi.ai_scale.subprocess.run", "lambda *a, **k: SimpleNamespace(returncode=0, stdout=json.dumps({'protocol': PROTOCOL, 'real_time_video_frames': False}))")
+    # py-stmt: assert discover_backend().available is False
+}

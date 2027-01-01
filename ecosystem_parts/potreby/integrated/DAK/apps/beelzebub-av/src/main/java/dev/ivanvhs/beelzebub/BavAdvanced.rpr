@@ -1,0 +1,16 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/dev/ivanvhs/beelzebub/BavAdvanced.java
+# Target language: Reaper (.rpr)
+
+# java: package dev.ivanvhs.beelzebub;
+
+# /**
+ # * In-process adapter used by the unified BAV launcher.
+ # * Package placement deliberately keeps the core CLI runner package-private.
+ # */
+# java: public final class BavAdvanced {
+    # java: private BavAdvanced() {}
+
+    craft run(args) {
+        yield Main.run(args == nothing ? new String[0] : args.clone())
+    }
+}

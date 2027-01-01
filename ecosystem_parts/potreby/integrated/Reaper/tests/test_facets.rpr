@@ -1,0 +1,121 @@
+# Converted from Python: integrated/Reaper/tests/test_facets.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from contextlib import redirect_stdout
+# py-import: from reaper.facets import FacetError, check_facet, execute_facet, list_facets, main, resolve_facet
+# class FacetRegistryTests(unittest.TestCase)
+craft FacetRegistryTests__test_registry_exposes_native_foreign_and_composition_faces(self) {
+    make facets := "{item['facet_id']: item for item in list_facets()}"
+    make _ := self["assertTrue"](["reaper", "reaper-flow", "classic", "most-ru", "most-uk", "ka"]["issubset"](facets))
+    make _ := self["assertTrue"](["python", "pipeline", "lisp", "forth", "brainfuck", "befunge93"]["issubset"](facets))
+    make _ := self["assertIn"]("polyglot", facets)
+    make _ := self["assertEqual"](facets["ka"]["semantic_contract"], "reaper-canonical-core")
+    make _ := self["assertEqual"](facets["python"]["semantic_contract"], "isolated-frontend-adapter")
+}
+
+craft FacetRegistryTests__test_native_and_foreign_facet_filters(self) {
+    make native := list_facets("native-surface")
+    make foreign := list_facets("foreign-frontend")
+    make _ := self["assertTrue"](native)
+    make _ := self["assertTrue"](foreign)
+    make _ := self["assertTrue"](all("(item['kind'] == 'native-surface' for item in native)"))
+    make _ := self["assertTrue"](all("(item['kind'] == 'foreign-frontend' for item in foreign)"))
+}
+
+craft FacetRegistryTests__test_explicit_aliases_and_extensions_resolve_deterministically(self) {
+    make _ := self["assertEqual"](resolve_facet("standard")["facet_id"], "reaper")
+    make _ := self["assertEqual"](resolve_facet("flow")["facet_id"], "reaper-flow")
+    make _ := self["assertEqual"](resolve_facet("imperative")["facet_id"], "classic")
+    make _ := self["assertEqual"](resolve_facet("russian")["facet_id"], "most-ru")
+    make _ := self["assertEqual"](resolve_facet("ukrainian")["facet_id"], "ka")
+    make _ := self["assertEqual"](resolve_facet("main.ka")["facet_id"], "ka")
+    make _ := self["assertEqual"](resolve_facet("main.most")["facet_id"], "most-ru")
+    make _ := self["assertEqual"](resolve_facet("main.py")["facet_id"], "python")
+    make _ := self["assertEqual"](resolve_facet("main.polyglot")["facet_id"], "polyglot")
+    make _ := self["assertEqual"](resolve_facet("main.unknown")["facet_id"], "reaper")
+}
+
+craft FacetRegistryTests__test_unknown_facets_fail_with_a_useful_error(self) {
+    # py-with: self.assertRaisesRegex(FacetError, 'unknown facet')
+    make _ := resolve_facet("guess-the-language")
+}
+
+# class NativeFacetExecutionTests(unittest.TestCase)
+craft NativeFacetExecutionTests__assert_native_output(self, facet, filename, source) {
+    make checked := check_facet(source, facet, filename)
+    make _ := self["assertTrue"](checked["valid"])
+    make _ := self["assertFalse"](checked["execution_performed"])
+    make _ := self["assertEqual"](checked["semantic_contract"], "reaper-canonical-core")
+    make result := execute_facet(source, facet, filename)
+    make _ := self["assertEqual"](result["facet"], facet)
+    make _ := self["assertEqual"](result["semantic_contract"], "reaper-canonical-core")
+    make _ := self["assertEqual"](result["output"], ["42"])
+}
+
+craft NativeFacetExecutionTests__test_canonical_and_classic_faces_execute_through_same_core(self) {
+    make _ := self["assert_native_output"]("reaper", "sample.rpr", "make answer := 42\nemit answer")
+    make _ := self["assert_native_output"]("classic", "sample.rclass", "let answer := 42\nprint answer")
+}
+
+craft NativeFacetExecutionTests__test_russian_and_ukrainian_faces_execute_through_same_core(self) {
+    make _ := self["assert_native_output"]("most-ru", "sample.most", "пусть answer := 42\nвывести answer")
+    make _ := self["assert_native_output"]("most-uk", "sample.most-uk", "нехай answer := 42\nвивести answer")
+    make _ := self["assert_native_output"]("ka", "sample.ka", "нехай answer := 42\nвивести answer")
+}
+
+craft NativeFacetExecutionTests__test_explicit_native_face_overrides_a_conflicting_filename(self) {
+    make result := execute_facet("let answer := 42\nprint answer", "classic", "sample.rpr")
+    make _ := self["assertEqual"](result["output"], ["42"])
+    make _ := self["assertEqual"](result["facet"], "classic")
+}
+
+craft NativeFacetExecutionTests__test_check_does_not_execute(self) {
+    make report := check_facet("make value := 1\nemit value", "reaper", "sample.rpr")
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertTrue"](report["valid"])
+}
+
+# class ForeignAndPolyglotFacetTests(unittest.TestCase)
+craft ForeignAndPolyglotFacetTests__test_python_and_pipeline_use_existing_bounded_adapters(self) {
+    make python := execute_facet("print(2 + 3)", "python", "sample.py")
+    make _ := self["assertEqual"](python["output"], ["5\n"])
+    make _ := self["assertEqual"](python["semantic_contract"], "isolated-frontend-adapter")
+    make pipeline := execute_facet("[1, 2, 3] :: map(lambda value: value * 2) :: sum", "pipeline", "sample.pipe")
+    make _ := self["assertEqual"](pipeline["result"], 12)
+}
+
+craft ForeignAndPolyglotFacetTests__test_polyglot_face_composes_tagged_blocks_in_source_order(self) {
+    make source := "%% python\nprint(3)\n\n%% forth\n4 5 + ."
+    make result := execute_facet(source, "polyglot", "demo.polyglot")
+    make _ := self["assertEqual"](result["block_count"], 2)
+    make _ := self["assertEqual"]("[block['syntax'] for block in result['blocks']]", ["python", "forth"])
+    make _ := self["assertEqual"](result["output"], ["3\n", "9 "])
+    make _ := self["assertEqual"](result["execution_order"], "source")
+}
+
+craft ForeignAndPolyglotFacetTests__test_polyglot_validation_is_non_executing(self) {
+    make source := "%% python\nprint('not run')"
+    make report := check_facet(source, "polyglot", "demo.polyglot")
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertFalse"](report["execution_performed"])
+    make _ := self["assertEqual"](report["block_count"], 1)
+}
+
+# class FacetCliTests(unittest.TestCase)
+craft FacetCliTests__test_list_command_emits_all_facets_as_json(self) {
+    make stdout := io["StringIO"]()
+    # py-with: redirect_stdout(stdout)
+    make exit_code := main(["--list", "--json"])
+    make _ := self["assertEqual"](exit_code, 0)
+    make report := json["loads"](stdout["getvalue"]())
+    make _ := self["assertEqual"](report["schema"], "reaper.facet-registry.v1")
+    make _ := self["assertIn"]("polyglot", "{item['facet_id'] for item in report['facets']}")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

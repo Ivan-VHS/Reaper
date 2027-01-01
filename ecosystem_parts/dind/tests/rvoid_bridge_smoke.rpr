@@ -1,0 +1,40 @@
+import "../generation/rvoid_bridge.rpr" as rvoid
+
+export craft run_rvoid_bridge_smoke() {
+    make approval := "user-approval:dind-project-001"
+    make action := rvoid.prepare_director_action(
+        "project-001",
+        "A pilot crosses a storm-lit city. Preserve the approved pilot design and aircraft silhouette.",
+        approval
+    )
+    assert(action[0] == "PLAN_READY", "director request must become an approval-bound local action")
+    assert(action[1]["service_id"] == "svc.neural.inference", "DIND must target the shared Duck neural service")
+    assert(action[1]["transport"] == "dabi64.ipc", "Duck integration must use the OS IPC boundary")
+    assert(action[1]["network_access"] == false, "local RVoid request must not require network access")
+    assert(action[1]["kernel_execution"] == false, "neural inference must remain out of the kernel")
+    assert(action[1]["payload"][0] == "dak.neural-inference-request.v2", "DIND must use the DAK v2 request schema")
+    assert(action[1]["payload"][3] == "storyboard_planning", "director task must be explicit")
+
+    make invalid := rvoid.build_rvoid_request(
+        "project-001", "req-002", "rvoid-code-local", "video_generation",
+        "Generate a movie.", 512, 2147483648, 90000
+    )
+    assert(invalid[0] == "ERR", "RVoid text model must not be advertised as a video renderer")
+
+    make result := [
+        "dak.neural-inference-result.v2",
+        action[1]["payload"][1],
+        "rvoid-code-local",
+        "Scene 1: establish the city, then cut to the aircraft.",
+        64,
+        18,
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "not_evaluated"
+    ]
+    make reviewed := rvoid.validate_rvoid_result(action[1]["payload"], result)
+    assert(reviewed[0] == "OK", "provenance-bearing text result must pass envelope validation")
+    assert(reviewed[1]["review_required"] == true, "model output must never auto-approve production content")
+
+    emit "DIND_RVOID_BRIDGE:PASS"
+}
+run_rvoid_bridge_smoke()

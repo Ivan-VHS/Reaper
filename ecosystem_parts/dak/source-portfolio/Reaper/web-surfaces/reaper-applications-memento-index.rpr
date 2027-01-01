@@ -1,0 +1,111 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "reaper.applications.memento.index", "MEMENTO — живые стикеры",
+        "desktop", 760, 560, "imperial-noir", "tabs",
+        [
+            ["p.applications.memento.index.root", "", "window", "root", "MEMENTO — живые стикеры", "", "visible", 0, "p.applications.memento.index.session"],
+            ["p.applications.memento.index.header", "p.applications.memento.index.root", "header", "topbar", "MEMENTO — живые стикеры", "", "visible", 0, ""],
+            ["p.applications.memento.index.main", "p.applications.memento.index.root", "workspace_grid", "content", "Content area for MEMENTO — живые стикеры", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.1", "p.applications.memento.index.main", "article", "primary", "Всё важное — живое.", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.2", "p.applications.memento.index.main", "article", "secondary", "На радаре", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.3", "p.applications.memento.index.main", "article", "secondary", "Здесь пока свободно", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.4", "p.applications.memento.index.main", "article", "secondary", "Тихий радар", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.5", "p.applications.memento.index.main", "article", "secondary", "Линия времени", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.6", "p.applications.memento.index.main", "article", "secondary", "Твой ритм", "", "visible", 0, ""],
+            ["p.applications.memento.index.heading.7", "p.applications.memento.index.main", "article", "secondary", "Создать живой стикер", "", "visible", 0, ""],
+            ["p.applications.memento.index.control.1", "p.applications.memento.index.main", "link", "navigation", "MEMENTO живые стикеры", "p.applications.memento.index.action.1", "visible", 1, ""],
+            ["p.applications.memento.index.control.2", "p.applications.memento.index.main", "button", "toolbar", "＋ Новый стикер N", "p.applications.memento.index.action.2", "visible", 2, ""],
+            ["p.applications.memento.index.control.3", "p.applications.memento.index.main", "button", "toolbar", "◷ Мой пульс 0", "p.applications.memento.index.action.3", "visible", 3, ""],
+            ["p.applications.memento.index.control.4", "p.applications.memento.index.main", "button", "toolbar", "▤ Входящие 0", "p.applications.memento.index.action.4", "visible", 4, ""],
+            ["p.applications.memento.index.control.5", "p.applications.memento.index.main", "button", "toolbar", "↗ Ожидание 0", "p.applications.memento.index.action.5", "visible", 5, ""],
+            ["p.applications.memento.index.control.6", "p.applications.memento.index.main", "button", "toolbar", "⌘ Связи", "p.applications.memento.index.action.6", "visible", 6, ""],
+            ["p.applications.memento.index.control.7", "p.applications.memento.index.main", "button", "toolbar", "✓ Завершено", "p.applications.memento.index.action.7", "visible", 7, ""],
+            ["p.applications.memento.index.control.8", "p.applications.memento.index.main", "button", "toolbar", "Создать связь ↗", "p.applications.memento.index.action.8", "visible", 8, ""],
+            ["p.applications.memento.index.control.9", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.9", "visible", 9, ""],
+            ["p.applications.memento.index.control.10", "p.applications.memento.index.main", "button", "toolbar", "◐", "p.applications.memento.index.action.10", "visible", 10, ""],
+            ["p.applications.memento.index.control.11", "p.applications.memento.index.main", "button", "toolbar", "И", "p.applications.memento.index.action.11", "visible", 11, ""],
+            ["p.applications.memento.index.control.12", "p.applications.memento.index.main", "button", "toolbar", "♧ Включить напоминания", "p.applications.memento.index.action.12", "visible", 12, ""],
+            ["p.applications.memento.index.control.13", "p.applications.memento.index.main", "button", "toolbar", "＋ Стикер", "p.applications.memento.index.action.13", "visible", 13, ""],
+            ["p.applications.memento.index.control.14", "p.applications.memento.index.main", "button", "toolbar", "▦", "p.applications.memento.index.action.14", "visible", 14, ""],
+            ["p.applications.memento.index.control.15", "p.applications.memento.index.main", "button", "toolbar", "☷", "p.applications.memento.index.action.15", "visible", 15, ""],
+            ["p.applications.memento.index.control.16", "p.applications.memento.index.main", "button", "toolbar", "Сначала важное ⌄", "p.applications.memento.index.action.16", "visible", 16, ""],
+            ["p.applications.memento.index.control.17", "p.applications.memento.index.main", "button", "toolbar", "＋ Создать стикер", "p.applications.memento.index.action.17", "visible", 17, ""],
+            ["p.applications.memento.index.control.18", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.18", "visible", 18, ""],
+            ["p.applications.memento.index.control.19", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.19", "visible", 19, ""],
+            ["p.applications.memento.index.control.20", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.20", "visible", 20, ""],
+            ["p.applications.memento.index.control.21", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.21", "visible", 21, ""],
+            ["p.applications.memento.index.control.22", "p.applications.memento.index.main", "button", "toolbar", "Экспортировать ↗", "p.applications.memento.index.action.22", "visible", 22, ""],
+            ["p.applications.memento.index.control.23", "p.applications.memento.index.main", "button", "toolbar", "Импортировать ↗", "p.applications.memento.index.action.23", "visible", 23, ""],
+            ["p.applications.memento.index.control.24", "p.applications.memento.index.main", "button", "toolbar", "×", "p.applications.memento.index.action.24", "visible", 24, ""],
+            ["p.applications.memento.index.control.25", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.25", "visible", 25, ""],
+            ["p.applications.memento.index.control.26", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.26", "visible", 26, ""],
+            ["p.applications.memento.index.control.27", "p.applications.memento.index.main", "textarea", "primary", "textarea", "p.applications.memento.index.action.27", "visible", 27, ""],
+            ["p.applications.memento.index.control.28", "p.applications.memento.index.main", "select", "toolbar", "Действие Идея Ожидание Память / справка Повторяемый ритуал", "p.applications.memento.index.action.28", "visible", 28, ""],
+            ["p.applications.memento.index.control.29", "p.applications.memento.index.main", "select", "toolbar", "В работе Входящие Ожидаю ответ / событие", "p.applications.memento.index.action.29", "visible", 29, ""],
+            ["p.applications.memento.index.control.30", "p.applications.memento.index.main", "select", "toolbar", "Обычная Важная Критичная", "p.applications.memento.index.action.30", "visible", 30, ""],
+            ["p.applications.memento.index.control.31", "p.applications.memento.index.main", "select", "toolbar", "Не повторять Каждый день Каждую неделю", "p.applications.memento.index.action.31", "visible", 31, ""],
+            ["p.applications.memento.index.control.32", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.32", "visible", 32, ""],
+            ["p.applications.memento.index.control.33", "p.applications.memento.index.main", "select", "toolbar", "Сливочный Мятный Лавандовый Персиковый Небесный", "p.applications.memento.index.action.33", "visible", 33, ""],
+            ["p.applications.memento.index.control.34", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.34", "visible", 34, ""],
+            ["p.applications.memento.index.control.35", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.35", "visible", 35, ""],
+            ["p.applications.memento.index.control.36", "p.applications.memento.index.main", "select", "toolbar", "select", "p.applications.memento.index.action.36", "visible", 36, ""],
+            ["p.applications.memento.index.control.37", "p.applications.memento.index.main", "button", "toolbar", "Отмена", "p.applications.memento.index.action.37", "visible", 37, ""],
+            ["p.applications.memento.index.control.38", "p.applications.memento.index.main", "button", "toolbar", "Сохранить стикер ↗", "p.applications.memento.index.action.38", "visible", 38, ""],
+            ["p.applications.memento.index.control.39", "p.applications.memento.index.main", "text_input", "primary", "input", "p.applications.memento.index.action.39", "visible", 39, ""]
+        ],
+        [
+            ["p.applications.memento.index.action.1", "navigate", "ui.navigate", false, "", "p.applications.memento.index.control.1"],
+            ["p.applications.memento.index.action.2", "command", "ui.write", false, "", "p.applications.memento.index.control.2"],
+            ["p.applications.memento.index.action.3", "command", "ui.write", false, "", "p.applications.memento.index.control.3"],
+            ["p.applications.memento.index.action.4", "command", "ui.write", false, "", "p.applications.memento.index.control.4"],
+            ["p.applications.memento.index.action.5", "command", "ui.write", false, "", "p.applications.memento.index.control.5"],
+            ["p.applications.memento.index.action.6", "command", "ui.write", false, "", "p.applications.memento.index.control.6"],
+            ["p.applications.memento.index.action.7", "command", "ui.write", false, "", "p.applications.memento.index.control.7"],
+            ["p.applications.memento.index.action.8", "command", "ui.write", false, "", "p.applications.memento.index.control.8"],
+            ["p.applications.memento.index.action.9", "adjust", "ui.write", false, "", "p.applications.memento.index.control.9"],
+            ["p.applications.memento.index.action.10", "command", "ui.write", false, "", "p.applications.memento.index.control.10"],
+            ["p.applications.memento.index.action.11", "command", "ui.write", false, "", "p.applications.memento.index.control.11"],
+            ["p.applications.memento.index.action.12", "command", "ui.write", false, "", "p.applications.memento.index.control.12"],
+            ["p.applications.memento.index.action.13", "command", "ui.write", false, "", "p.applications.memento.index.control.13"],
+            ["p.applications.memento.index.action.14", "command", "ui.write", false, "", "p.applications.memento.index.control.14"],
+            ["p.applications.memento.index.action.15", "command", "ui.write", false, "", "p.applications.memento.index.control.15"],
+            ["p.applications.memento.index.action.16", "command", "ui.write", false, "", "p.applications.memento.index.control.16"],
+            ["p.applications.memento.index.action.17", "command", "ui.write", false, "", "p.applications.memento.index.control.17"],
+            ["p.applications.memento.index.action.18", "adjust", "ui.write", false, "", "p.applications.memento.index.control.18"],
+            ["p.applications.memento.index.action.19", "adjust", "ui.write", false, "", "p.applications.memento.index.control.19"],
+            ["p.applications.memento.index.action.20", "adjust", "ui.write", false, "", "p.applications.memento.index.control.20"],
+            ["p.applications.memento.index.action.21", "adjust", "ui.write", false, "", "p.applications.memento.index.control.21"],
+            ["p.applications.memento.index.action.22", "export", "filesystem.write", true, "", "p.applications.memento.index.control.22"],
+            ["p.applications.memento.index.action.23", "import", "filesystem.read", true, "", "p.applications.memento.index.control.23"],
+            ["p.applications.memento.index.action.24", "command", "ui.write", false, "", "p.applications.memento.index.control.24"],
+            ["p.applications.memento.index.action.25", "adjust", "ui.write", false, "", "p.applications.memento.index.control.25"],
+            ["p.applications.memento.index.action.26", "adjust", "ui.write", false, "", "p.applications.memento.index.control.26"],
+            ["p.applications.memento.index.action.27", "adjust", "ui.write", false, "", "p.applications.memento.index.control.27"],
+            ["p.applications.memento.index.action.28", "select", "ui.write", false, "", "p.applications.memento.index.control.28"],
+            ["p.applications.memento.index.action.29", "select", "ui.write", false, "", "p.applications.memento.index.control.29"],
+            ["p.applications.memento.index.action.30", "select", "ui.write", false, "", "p.applications.memento.index.control.30"],
+            ["p.applications.memento.index.action.31", "select", "ui.write", false, "", "p.applications.memento.index.control.31"],
+            ["p.applications.memento.index.action.32", "adjust", "ui.write", false, "", "p.applications.memento.index.control.32"],
+            ["p.applications.memento.index.action.33", "select", "ui.write", false, "", "p.applications.memento.index.control.33"],
+            ["p.applications.memento.index.action.34", "adjust", "ui.write", false, "", "p.applications.memento.index.control.34"],
+            ["p.applications.memento.index.action.35", "adjust", "ui.write", false, "", "p.applications.memento.index.control.35"],
+            ["p.applications.memento.index.action.36", "select", "ui.write", false, "", "p.applications.memento.index.control.36"],
+            ["p.applications.memento.index.action.37", "command", "ui.write", false, "", "p.applications.memento.index.control.37"],
+            ["p.applications.memento.index.action.38", "save", "filesystem.write", true, "", "p.applications.memento.index.control.38"],
+            ["p.applications.memento.index.action.39", "adjust", "ui.write", false, "", "p.applications.memento.index.control.39"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/Reaper", "applications/memento/index.html", "555f0e4b96577880fe27275a8ac36049fb51183d", "MEMENTO — живые стикеры"]
+}
+
+export craft validate() {
+    yield ui["ui_scene_valid"](scene())
+}
+
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

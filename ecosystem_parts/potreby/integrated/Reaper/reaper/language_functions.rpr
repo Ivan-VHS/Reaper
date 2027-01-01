@@ -1,0 +1,449 @@
+# Converted from Python: integrated/Reaper/reaper/language_functions.py
+# Target language: Reaper (.rpr)
+
+# Read-only semantic profiles and difference analysis for Reaper Semantic IR.
+#
+# The seven names are metaphorical analysis modes from the language-functions
+# proposal. They do not add source keywords, runtime intrinsics or NLP claims.
+# py-import: from __future__ import annotations
+# py-import: from collections import Counter
+# py-import: from dataclasses import dataclass
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: from typing import Any, Mapping
+# py-import: from .semantic_ir import FunctionSignature, IRCall, IRIndex, IRIntrinsic, IRList, IRLiteral, IRNode, IRTypeCheckResult, IRVar, NodeOrigin, SEMANTIC_IR_VERSION, SemanticIR, analyze_expression_source, verify_semantic_ir
+# py-import: from .source import SourceSpan
+make LANGUAGE_FUNCTIONS_VERSION := 1
+make LANGUAGE_FUNCTIONS_SCHEMA := "reaper.language-functions/v1"
+make LANGUAGE_DIFFERENCE_SCHEMA := "reaper.language-function-diff/v1"
+make MAX_IR_NODES := 100000
+make MAX_IR_DEPTH := 512
+make MAX_PROFILE_OBSERVATIONS := 256
+make MAX_BARRAGE_OBSERVATIONS := 128
+make MAX_DISTINCT_SYMBOLS := 4096
+make MetricValue := bin_op("BitOr", bin_op("BitOr", bin_op("BitOr", str, int), float), bool)
+# class LanguageFunctionAnalysisError(ValueError)
+# The requested analysis exceeds its contract or receives invalid input.
+# class _Visit
+# py-ann: node: IRNode
+# py-ann: depth: int
+# py-ann: child_count: int
+# class LanguageFunctionObservation
+# py-ann: category: str
+# py-ann: node_id: int
+# py-ann: node_kind: str
+# py-ann: span: SourceSpan
+make details := []
+make related_spans := []
+craft LanguageFunctionObservation__as_dict(self) {
+    yield {"category": self["category"], "node_id": self["node_id"], "node_kind": self["node_kind"], "span": _span_data(self["span"]), "related_spans": "[_span_data(item) for item in self.related_spans]", "details": dict(self["details"])}
+}
+
+# class LanguageFunctionProfile
+# py-ann: id: str
+# py-ann: label: str
+# py-ann: focus: str
+# py-ann: metrics: tuple[tuple[str, MetricValue], ...]
+make observations := []
+make observations_total := 0
+make symbols := []
+make symbols_truncated := false
+craft LanguageFunctionProfile__metric(self, name) {
+    each _item in self["metrics"] {
+        if (key == name) {
+            yield value
+        }
+    }
+    # py-stmt: raise KeyError(name)
+}
+
+craft LanguageFunctionProfile__as_dict(self) {
+    yield {"id": self["id"], "label": self["label"], "focus": self["focus"], "metrics": dict(self["metrics"]), "observations_total": self["observations_total"], "observations_truncated": (self["observations_total"] > len(self["observations"])), "observations": "[item.as_dict() for item in self.observations]", "symbols": list(self["symbols"]), "symbols_truncated": self["symbols_truncated"]}
+}
+
+# class LanguageFunctionReport
+# py-ann: schema: str
+# py-ann: version: int
+# py-ann: source_name: str
+# py-ann: node_count: int
+# py-ann: normalized_fingerprint: str
+# py-ann: profiles: tuple[LanguageFunctionProfile, ...]
+craft LanguageFunctionReport__profile(self, category_id) {
+    each item in self["profiles"] {
+        if (item["id"] == category_id) {
+            yield item
+        }
+    }
+    # py-stmt: raise KeyError(category_id)
+}
+
+craft LanguageFunctionReport__as_dict(self) {
+    yield {"schema": self["schema"], "version": self["version"], "source_name": self["source_name"], "node_count": self["node_count"], "normalized_fingerprint": self["normalized_fingerprint"], "profiles": "[item.as_dict() for item in self.profiles]"}
+}
+
+# class LanguageFunctionAnalysis
+# py-ann: report: LanguageFunctionReport
+# py-ann: type_check: IRTypeCheckResult
+# @property
+craft LanguageFunctionAnalysis__ok(self) {
+    yield self["type_check"]["ok"]
+}
+
+craft LanguageFunctionAnalysis__as_dict(self) {
+    yield {"ok": self["ok"], "report": self["report"]["as_dict"](), "type_check": {"ok": self["type_check"]["ok"], "return_type": self["type_check"]["return_type"], "diagnostics": "[{'code': item.code, 'message': item.message, 'stage': item.stage, 'node_id': item.node_id, 'node_kind': item.node_kind, 'span': _span_data(item.span)} for item in self.type_check.diagnostics]"}}
+}
+
+# class LanguageMetricDifference
+# py-ann: name: str
+# py-ann: left: int | float
+# py-ann: right: int | float
+# py-ann: delta: int | float
+craft LanguageMetricDifference__as_dict(self) {
+    yield {"left": self["left"], "right": self["right"], "delta": self["delta"]}
+}
+
+# class LanguageCategoryDifference
+# py-ann: id: str
+# py-ann: same: bool | None
+make metrics := []
+make added := []
+make removed := []
+craft LanguageCategoryDifference__as_dict(self) {
+    yield {"id": self["id"], "same": self["same"], "metrics": "{item.name: item.as_dict() for item in self.metrics}", "added": list(self["added"]), "removed": list(self["removed"])}
+}
+
+# class LanguageFunctionDifference
+# py-ann: schema: str
+# py-ann: left_source: str
+# py-ann: right_source: str
+# py-ann: same_normalized_structure: bool
+# py-ann: categories: tuple[LanguageCategoryDifference, ...]
+craft LanguageFunctionDifference__as_dict(self) {
+    yield {"schema": self["schema"], "left_source": self["left_source"], "right_source": self["right_source"], "same_normalized_structure": self["same_normalized_structure"], "categories": "[item.as_dict() for item in self.categories]"}
+}
+
+craft _span_data(span) {
+    make result := span["to_dict"]()
+    # py-assign: result['source_id'] = span.source_id
+    vary _tmp_assign := span["source_id"]
+    yield result
+}
+
+craft _children(node) {
+    if isinstance(node, IRList) {
+        yield node["items"]
+    }
+    if isinstance(node, IRIndex) {
+        yield [node["collection"], node["index"]]
+    }
+    if isinstance(node, IRCall) {
+        yield [node["callee"], node["arguments"]]
+    }
+    yield []
+}
+
+craft _collect(module) {
+    if (not isinstance(module, SemanticIR)) {
+        # py-stmt: raise TypeError('expected a SemanticIR module')
+    }
+    if ((type(module["version"]) != int) or (module["version"] != SEMANTIC_IR_VERSION)) {
+        # py-stmt: raise LanguageFunctionAnalysisError(f'unsupported SemanticIR version: {module.version}')
+    }
+    if ((not isinstance(module["source_name"], str)) or (not module["source_name"])) {
+        # py-stmt: raise LanguageFunctionAnalysisError('SemanticIR source_name must be non-empty')
+    }
+    make visits := []
+    make seen_ids := set()
+    make stack := [[module["root"], 1]]
+    while stack {
+        # py-assign: node, depth = stack.pop()
+        vary _tmp_assign := stack["pop"]()
+        make node := _tmp_assign[0]
+        make depth := _tmp_assign[1]
+        if (depth > MAX_IR_DEPTH) {
+            # py-stmt: raise LanguageFunctionAnalysisError(f'semantic analysis depth exceeds {MAX_IR_DEPTH}')
+        }
+        if (len(visits) >= MAX_IR_NODES) {
+            # py-stmt: raise LanguageFunctionAnalysisError(f'semantic analysis node count exceeds {MAX_IR_NODES}')
+        }
+        if (not isinstance(node, IRNode)) {
+            # py-stmt: raise LanguageFunctionAnalysisError('semantic IR child must be an IRNode')
+        }
+        if (not (type(node) in [IRVar, IRLiteral, IRIntrinsic, IRList, IRIndex, IRCall])) {
+            # py-stmt: raise LanguageFunctionAnalysisError(f'unsupported semantic IR node class: {type(node).__name__}')
+        }
+        if ((type(node["node_id"]) != int) or (node["node_id"] <= 0)) {
+            # py-stmt: raise LanguageFunctionAnalysisError('semantic IR node ids must be positive integers')
+        }
+        if (node["node_id"] in seen_ids) {
+            # py-stmt: raise LanguageFunctionAnalysisError('semantic IR must be a tree with unique node ids')
+        }
+        if (not isinstance(node["span"], SourceSpan)) {
+            # py-stmt: raise LanguageFunctionAnalysisError('every semantic node needs a SourceSpan')
+        }
+        if (not isinstance(node["origin"], NodeOrigin)) {
+            # py-stmt: raise LanguageFunctionAnalysisError('every semantic node needs a NodeOrigin')
+        }
+        if (node["origin"]["primary"] != node["span"]) {
+            # py-stmt: raise LanguageFunctionAnalysisError('node origin primary span must match its source span')
+        }
+        if ((not isinstance(node["origin"]["related"], tuple)) or any("(not isinstance(span, SourceSpan) for span in node.origin.related)")) {
+            # py-stmt: raise LanguageFunctionAnalysisError('node origin related spans must be an immutable tuple of SourceSpan values')
+        }
+        if ((node["inferred_type"] != nothing) and (not isinstance(node["inferred_type"], str))) {
+            # py-stmt: raise LanguageFunctionAnalysisError('inferred_type must be text or None')
+        }
+        if (isinstance(node, IRList) and (not isinstance(node["items"], tuple))) {
+            # py-stmt: raise LanguageFunctionAnalysisError('IRList items must be an immutable tuple')
+        }
+        if (isinstance(node, IRCall) and (type(node["from_pipe"]) != bool)) {
+            # py-stmt: raise LanguageFunctionAnalysisError('IRCall.from_pipe must be a boolean')
+        }
+        if (isinstance(node, IRLiteral) and (not (type(node["value"]) in [type(nothing), bool, int, float, str]))) {
+            # py-stmt: raise LanguageFunctionAnalysisError('semantic literals must be scalar None, bool, int, float or str values')
+        }
+        if (isinstance(node, IRLiteral) and (type(node["value"]) == float) and (not math["isfinite"](node["value"]))) {
+            # py-stmt: raise LanguageFunctionAnalysisError('semantic float literals must be finite')
+        }
+        make children := _children(node)
+        make _ := visits["append"](_Visit(node, depth, len(children)))
+        make _ := seen_ids["add"](node["node_id"])
+        each child in reversed(children) {
+            make _ := stack["append"]([child, (depth + 1)])
+        }
+    }
+    make _ := verify_semantic_ir(module)
+    yield tuple(visits)
+}
+
+craft _fingerprint(visits) {
+    # Hash tree shape and language values while excluding all source locations.
+    make digest := hashlib["sha256"]()
+    each visit in visits {
+        make node := visit["node"]
+        make row := {"depth": visit["depth"], "kind": type(node)["__name__"], "children": visit["child_count"], "inferred_type": node["inferred_type"]}
+        if isinstance(node, IRVar) {
+            # py-assign: row['name'] = node.name
+            vary _tmp_assign := node["name"]
+        } else {
+            if isinstance(node, IRLiteral) {
+                # py-assign: row['literal_type'] = type(node.value).__name__
+                vary _tmp_assign := type(node["value"])["__name__"]
+                # py-assign: row['literal_value'] = repr(node.value)
+                vary _tmp_assign := repr(node["value"])
+            } else {
+                if isinstance(node, IRIntrinsic) {
+                    # py-assign: row['intrinsic'] = node.name
+                    vary _tmp_assign := node["name"]
+                } else {
+                    if isinstance(node, IRCall) {
+                        # py-assign: row['from_pipe'] = node.from_pipe
+                        vary _tmp_assign := node["from_pipe"]
+                    }
+                }
+            }
+        }
+        make encoded := json["dumps"](row, false, true, [",", ":"])["encode"]("utf-8")
+        make _ := digest["update"](encoded)
+        make _ := digest["update"]("b'\\n'")
+    }
+    yield digest["hexdigest"]()
+}
+
+craft _observation(category, visit) {
+    yield LanguageFunctionObservation(category, visit["node"]["node_id"], type(visit["node"])["__name__"], visit["node"]["span"], tuple(sorted(details["items"]())), visit["node"]["origin"]["related"])
+}
+
+craft _profile(category_id, label, focus, metrics, observations, observations_total) {
+    vary symbol_values := sorted((symbols or []))
+    make symbols_truncated := (len(symbol_values) > MAX_DISTINCT_SYMBOLS)
+    if symbols_truncated {
+        change symbol_values := symbol_values[slice_range(0, MAX_DISTINCT_SYMBOLS)]
+    }
+    yield LanguageFunctionProfile(category_id, label, focus, tuple(metrics["items"]()), tuple(observations[slice_range(0, MAX_PROFILE_OBSERVATIONS)]), observations_total, tuple(symbol_values), symbols_truncated)
+}
+
+craft analyze_language_functions(module) {
+    # Build seven deterministic, read-only profiles from verified SemanticIR v1.
+    make visits := _collect(module)
+    make node_count := len(visits)
+    make fingerprint := _fingerprint(visits)
+    make node_kinds := Counter("(type(item.node).__name__ for item in visits)")
+    make max_depth := max("(item.depth for item in visits)")
+    make max_fanout := max("(item.child_count for item in visits)")
+    make mechanics_observations := []
+    each item in visits {
+        if (len(mechanics_observations) < MAX_PROFILE_OBSERVATIONS) {
+            make _ := mechanics_observations["append"](_observation("mechanics", item, item["depth"], item["child_count"]))
+        }
+    }
+    make mechanics := _profile("mechanics", "Механика", "Детерминированная структура, порядок узлов и ветвление SemanticIR.", {"node_count": node_count, "max_depth": max_depth, "max_fanout": max_fanout, "node_kinds": ","["join"]("(f'{key}:{node_kinds[key]}' for key in sorted(node_kinds))")}, mechanics_observations, node_count)
+    vary depth_turns := 0
+    vary kind_switches := 0
+    vary previous_direction := 0
+    make muhanica_observations := []
+    vary muhanica_observations_total := 0
+    each index in range(1, node_count) {
+        make previous := visits[(index - 1)]
+        make current := visits[index]
+        make delta := (current["depth"] - previous["depth"])
+        make direction := pick((delta > 0), 1, pick((delta < 0), (-1), 0))
+        if (direction and previous_direction and (direction != previous_direction)) {
+            change depth_turns := (depth_turns + 1)
+            change muhanica_observations_total := (muhanica_observations_total + 1)
+            if (len(muhanica_observations) < MAX_PROFILE_OBSERVATIONS) {
+                make _ := muhanica_observations["append"](_observation("muhanica", current, "depth-direction-turn"))
+            }
+        }
+        if direction {
+            change previous_direction := direction
+        }
+        if (type(previous["node"]) != type(current["node"])) {
+            change kind_switches := (kind_switches + 1)
+            change muhanica_observations_total := (muhanica_observations_total + 1)
+            if (len(muhanica_observations) < MAX_PROFILE_OBSERVATIONS) {
+                make _ := muhanica_observations["append"](_observation("muhanica", current, "node-kind-switch", type(previous["node"])["__name__"]))
+            }
+        }
+    }
+    make denominator := max(1, (node_count - 1))
+    make drift_score := round((((depth_turns / max(1, (node_count - 2))) + (kind_switches / denominator)) / 2), 6)
+    make muhanica := _profile("muhanica", "Муханика", "Зигзагообразность обхода AST/IR: смены глубины и типов узлов.", {"depth_turns": depth_turns, "node_kind_switches": kind_switches, "drift_score": drift_score, "heuristic_only": true}, muhanica_observations, muhanica_observations_total)
+    vary intrinsic_calls := 0
+    vary named_calls := 0
+    vary dynamic_calls := 0
+    vary piped_calls := 0
+    make call_observations := []
+    vary call_observations_total := 0
+    make call_symbols := set()
+    each item in visits {
+        vary node := item["node"]
+        if (not isinstance(node, IRCall)) {
+            continue
+        }
+        if isinstance(node["callee"], IRIntrinsic) {
+            vary call_kind := "intrinsic"
+            vary name := node["callee"]["name"]
+            change intrinsic_calls := (intrinsic_calls + 1)
+        } else {
+            if isinstance(node["callee"], IRVar) {
+                vary call_kind := "named"
+                vary name := node["callee"]["name"]
+                change named_calls := (named_calls + 1)
+            } else {
+                vary call_kind := "dynamic"
+                vary name := "<expression>"
+                change dynamic_calls := (dynamic_calls + 1)
+            }
+        }
+        if node["from_pipe"] {
+            change piped_calls := (piped_calls + 1)
+        }
+        make call_signature := text(call_kind) ++ ":" ++ text(name) ++ "/" ++ text(len(node["arguments"])) ++ "/pipe=" ++ text(int(node["from_pipe"]))
+        if (len(call_symbols) <= MAX_DISTINCT_SYMBOLS) {
+            make _ := call_symbols["add"](call_signature)
+        }
+        change call_observations_total := (call_observations_total + 1)
+        if (len(call_observations) < MAX_PROFILE_OBSERVATIONS) {
+            make _ := call_observations["append"](_observation("functionalator", item, call_kind, name, len(node["arguments"]), node["from_pipe"]))
+        }
+    }
+    make functionalator := _profile("functionalator", "Функционатор", "Вызовы и intrinsic-операторы, их арность и pipeline-происхождение.", {"intrinsic_call_count": intrinsic_calls, "named_call_count": named_calls, "dynamic_call_count": dynamic_calls, "piped_call_count": piped_calls, "distinct_call_shapes": len(call_symbols)}, call_observations, call_observations_total, call_symbols)
+    make related_span_count := sum("(len(item.node.origin.related) for item in visits)")
+    make typed_node_count := sum("(item.node.inferred_type is not None for item in visits)")
+    make anchor_observations := []
+    each item in visits {
+        if (len(anchor_observations) < MAX_PROFILE_OBSERVATIONS) {
+            make _ := anchor_observations["append"](_observation("aplyukator", item, (item["node"]["inferred_type"] or "untyped"), len(item["node"]["origin"]["related"])))
+        }
+    }
+    make aplyukator := _profile("aplyukator", "Аплюкатор", "Привязка каждого semantic-узла к точному исходному диапазону и типу.", {"anchor_count": node_count, "related_span_count": related_span_count, "typed_node_count": typed_node_count, "untyped_node_count": (node_count - typed_node_count)}, anchor_observations, node_count)
+    make delocator := _profile("delocator", "Делокатор", "Нормализованное представление без имени файла, координат и node_id.", {"location_independent": true, "normalized_fingerprint": fingerprint, "source_identity_included": false}, [_observation("delocator", visits[0], fingerprint, "source-location-and-node-id-removed")], 1)
+    make transform_counts := Counter()
+    make conversion_observations := []
+    vary conversion_observations_total := 0
+    make conversion_symbols := set()
+    each item in visits {
+        vary node := item["node"]
+        vary transformation := node["origin"]["transformation"]
+        if ((transformation == nothing) and isinstance(node, IRCall) and isinstance(node["callee"], IRIntrinsic)) {
+            change transformation := "operator-lowering"
+        }
+        if (transformation == nothing) {
+            continue
+        }
+        # py-aug: transform_counts[transformation] += 1
+        if (len(conversion_symbols) <= MAX_DISTINCT_SYMBOLS) {
+            make _ := conversion_symbols["add"](transformation)
+        }
+        change conversion_observations_total := (conversion_observations_total + 1)
+        if (len(conversion_observations) < MAX_PROFILE_OBSERVATIONS) {
+            make _ := conversion_observations["append"](_observation("conversioner", item, transformation))
+        }
+    }
+    make conversioner := _profile("conversioner", "Конверсионер", "Фиксация уже выполненных нормализаций AST → SemanticIR.", {"transformation_count": sum(transform_counts["values"]()), "pipe_lowering_count": transform_counts["pipe-lowering"], "call_normalization_count": transform_counts["call-normalization"], "operator_lowering_count": transform_counts["operator-lowering"], "other_transformation_count": sum("(count for name, count in transform_counts.items() if name not in {'pipe-lowering', 'call-normalization', 'operator-lowering'})")}, conversion_observations, conversion_observations_total, conversion_symbols)
+    make earlier_profiles := [mechanics, muhanica, functionalator, aplyukator, delocator, conversioner]
+    make barrage_evidence := "[observation for item in earlier_profiles for observation in item.observations]"
+    make barrage_total := sum("(item.observations_total for item in earlier_profiles)")
+    make barrage := _profile("barrage", "Барраж", "Сводная, ограниченная по объёму лента свидетельств шести профилей.", {"evidence_count": barrage_total, "evidence_returned": min(barrage_total, MAX_BARRAGE_OBSERVATIONS), "evidence_truncated": (barrage_total > MAX_BARRAGE_OBSERVATIONS), "evidence_per_node": round((barrage_total / max(1, node_count)), 6), "source_profiles": len(earlier_profiles)}, barrage_evidence[slice_range(0, MAX_BARRAGE_OBSERVATIONS)], barrage_total)
+    make profiles := [mechanics, muhanica, functionalator, aplyukator, delocator, conversioner, barrage]
+    yield LanguageFunctionReport(LANGUAGE_FUNCTIONS_SCHEMA, LANGUAGE_FUNCTIONS_VERSION, module["source_name"], node_count, fingerprint, profiles)
+}
+
+craft analyze_language_functions_source(source_text, source_name) {
+    # Run the existing parser and semantic checker, then profile typed SemanticIR.
+    make semantic := analyze_expression_source(source_text, source_name, variables, functions)
+    make report := analyze_language_functions(semantic["type_check"]["typed_module"])
+    yield LanguageFunctionAnalysis(report, semantic["type_check"])
+}
+
+craft _numeric_metrics(profile) {
+    yield "{name: value for name, value in profile.metrics if isinstance(value, (int, float)) and (not isinstance(value, bool))}"
+}
+
+craft _symbols(profile) {
+    if profile["symbols_truncated"] {
+        # py-stmt: raise LanguageFunctionAnalysisError(f'cannot produce an exact difference: symbols for {profile.id} were truncated')
+    }
+    yield set(profile["symbols"])
+}
+
+craft compare_language_functions(left, right) {
+    # Compare two reports without treating changed source coordinates as semantics.
+    if ((not isinstance(left, LanguageFunctionReport)) or (not isinstance(right, LanguageFunctionReport))) {
+        # py-stmt: raise TypeError('expected two LanguageFunctionReport values')
+    }
+    if ((left["schema"] != LANGUAGE_FUNCTIONS_SCHEMA) or (right["schema"] != LANGUAGE_FUNCTIONS_SCHEMA)) {
+        # py-stmt: raise LanguageFunctionAnalysisError('unsupported language-function report schema')
+    }
+    if ((type(left["version"]) != int) or (type(right["version"]) != int) or (left["version"] != LANGUAGE_FUNCTIONS_VERSION) or (right["version"] != LANGUAGE_FUNCTIONS_VERSION)) {
+        # py-stmt: raise LanguageFunctionAnalysisError('unsupported language-function report version')
+    }
+    make categories := []
+    each category_id in ["mechanics", "muhanica", "functionalator", "aplyukator", "delocator", "conversioner", "barrage"] {
+        make left_profile := left["profile"](category_id)
+        make right_profile := right["profile"](category_id)
+        make left_metrics := _numeric_metrics(left_profile)
+        make right_metrics := _numeric_metrics(right_profile)
+        make metric_differences := tuple("(LanguageMetricDifference(name=name, left=left_metrics[name], right=right_metrics[name], delta=right_metrics[name] - left_metrics[name]) for name in sorted(left_metrics.keys() & right_metrics.keys()))")
+        vary added := []
+        vary removed := []
+        # py-ann: same: bool | None
+        if (category_id in ["functionalator", "conversioner"]) {
+            make left_symbols := _symbols(left_profile)
+            make right_symbols := _symbols(right_profile)
+            change added := tuple(sorted((right_symbols - left_symbols)))
+            change removed := tuple(sorted((left_symbols - right_symbols)))
+            vary same := ((not added) and (not removed) and all("(item.delta == 0 for item in metric_differences)"))
+        } else {
+            if (category_id == "delocator") {
+                vary same := (left_profile["metric"]("normalized_fingerprint") == right_profile["metric"]("normalized_fingerprint"))
+            } else {
+                vary same := all("(item.delta == 0 for item in metric_differences)")
+            }
+        }
+        make _ := categories["append"](LanguageCategoryDifference(category_id, same, metric_differences, added, removed))
+    }
+    yield LanguageFunctionDifference(LANGUAGE_DIFFERENCE_SCHEMA, left["source_name"], right["source_name"], (left["normalized_fingerprint"] == right["normalized_fingerprint"]), tuple(categories))
+}

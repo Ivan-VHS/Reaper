@@ -1,0 +1,68 @@
+# Converted from Python: source-portfolio/VentuSample/scripts/install_vhs_type_foundry.py
+# Target language: Reaper (.rpr)
+
+# Install the centrally published VHS Type Foundry 150 package.
+# py-import: from __future__ import annotations
+# py-import: import argparse, io, json, sys, urllib.error, urllib.request, zipfile
+# py-import: from pathlib import Path, PurePosixPath
+make PACKAGE_URL := "https://raw.githubusercontent.com/Ivan-VHS/DAK/main/assets/type-foundry/VHS-Type-Foundry-150.zip"
+craft safe_target(root, name) {
+    make part := PurePosixPath(name)
+    if (part["is_absolute"]() or (".." in part["parts"])) {
+        # py-stmt: raise ValueError(f'Unsafe archive member: {name}')
+    }
+    make target := (root / Path())["resolve"]()
+    if ((not (root["resolve"]() in target["parents"])) and (target != root["resolve"]())) {
+        # py-stmt: raise ValueError(f'Archive member escapes destination: {name}')
+    }
+    yield target
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"]("Install VHS Type Foundry 150")
+    make _ := parser["add_argument"]("--destination", Path, Path("assets/type-foundry"))
+    make args := parser["parse_args"]()
+    make req := urllib["request"]["Request"](PACKAGE_URL, {"User-Agent": "VHS-Type-Foundry-Installer/1.0"})
+    # py-try
+    # py-with: urllib.request.urlopen(req, timeout=90)
+    make payload := response["read"]()
+    # py-except urllib.error.HTTPError
+    emit "DAK font archive is not published yet; merge DAK PR #563 and wait for its build."
+    yield 2
+    # py-except (urllib.error.URLError, TimeoutError)
+    emit "Download failed: " ++ text(exc)
+    yield 2
+    make root := args["destination"]
+    # py-try
+    # py-with: zipfile.ZipFile(io.BytesIO(payload))
+    make names := archive["namelist"]()
+    make catalog_name := next("(n for n in names if PurePosixPath(n).name == 'catalog.json')", nothing)
+    if (not catalog_name) {
+        # py-stmt: raise ValueError('catalog.json missing')
+    }
+    make catalog := json["loads"](archive["read"](catalog_name)["decode"]("utf-8"))
+    make ttf := sum("(n.lower().endswith('.ttf') for n in names)")
+    make woff := sum("(n.lower().endswith('.woff2') for n in names)")
+    if ((len(catalog) != 150) or (ttf != 150) or (woff != 150)) {
+        # py-stmt: raise ValueError(f'Expected 150 families / TTF / WOFF2, got {len(catalog)} / {ttf} / {woff}')
+    }
+    make _ := root["mkdir"](true, true)
+    each name in names {
+        make target := safe_target(root, name)
+        if name["endswith"]("/") {
+            make _ := target["mkdir"](true, true)
+        } else {
+            make _ := target["parent"]["mkdir"](true, true)
+            make _ := target["write_bytes"](archive["read"](name))
+        }
+    }
+    # py-except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError, ValueError)
+    emit "Package validation failed: " ++ text(exc)
+    yield 3
+    emit "Installed 150 families (150 TTF + 150 WOFF2) to " ++ text(root)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

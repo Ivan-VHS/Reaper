@@ -1,0 +1,27 @@
+# Converted from Python: integrated/Reaper/tools/beelzebul.py
+# Target language: Reaper (.rpr)
+
+# Compatibility entry point for the canonical packaged Beelzebul scanner.
+#
+# The implementation lives in :mod:`reaper.security.beelzebul`. Keep this
+# module as a stable import surface for existing repository tooling.
+# py-import: from __future__ import annotations
+# py-import: import ast
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REPOSITORY_ROOT := Path(__file__)["resolve"]()["parents"][1]
+if (not (str(REPOSITORY_ROOT) in sys["path"])) {
+    make _ := sys["path"]["insert"](0, str(REPOSITORY_ROOT))
+}
+# py-import: from reaper.security.beelzebul import Finding, PolicyError, format_text, load_policy, main, scan_repository
+make __all__ := ["Finding", "PolicyError", "format_text", "load_policy", "scan_repository"]
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

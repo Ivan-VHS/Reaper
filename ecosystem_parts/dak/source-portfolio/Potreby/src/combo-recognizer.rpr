@@ -1,0 +1,63 @@
+# Converted from JavaScript: source-portfolio/Potreby/src/combo-recognizer.js
+# Target language: Reaper (.rpr)
+
+# /**
+ # * Input names are authored by the game (for example: lp, hp, lk, hk, forward, down).
+ # * Timestamps are monotonic milliseconds from the game's own clock.
+ # */
+# js: export class ComboRecognizer {
+  # js: constructor(combos, options = {}) {
+    # js: if (!Array.isArray(combos)) throw new TypeError("combos must be an array.");
+    # js: this.combos = combos.map((combo) => ({ ...combo, inputs: [...combo.inputs] }));
+    # js: this.maxGapMs = options.maxGapMs ?? 420;
+    # js: this.bufferMs = options.bufferMs ?? 1200;
+    # js: this.buffer = [];
+
+    # js: for (const combo of this.combos) {
+      # js: if (!combo.id || !Array.isArray(combo.inputs) || combo.inputs.length < 3 || combo.inputs.length > 10) {
+        # js: throw new TypeError(`Combo '${combo.id ?? "<unnamed>"}' must contain 3-10 inputs.`);
+      }
+    }
+
+    # js: this.combos.sort((a, b) => b.inputs.length - a.inputs.length);
+  }
+
+  # js: push(input, timestampMs) {
+    # js: if (typeof input !== "string" || !input.trim()) throw new TypeError("input must be a non-empty string.");
+    # js: if (!Number.isFinite(timestampMs)) throw new TypeError("timestampMs must be finite.");
+
+    make last := this.buffer.at(-1)
+    # js: if (last && timestampMs < last.time) {
+      # js: throw new RangeError("Input timestamps must be monotonic.");
+    }
+
+    # js: this.buffer.push({ input, time: timestampMs });
+    # js: this.buffer = this.buffer.filter((entry) => timestampMs - entry.time <= this.bufferMs);
+    yield this.match(timestampMs)
+  }
+
+  # js: match(nowMs = this.buffer.at(-1)?.time ?? 0) {
+    # js: for (const combo of this.combos) {
+      make length := combo.inputs.length
+      # js: if (this.buffer.length < length) continue;
+
+      make suffix := this.buffer.slice(-length)
+      make sequenceMatches := suffix.every((entry, index) => entry.input === combo.inputs[index])
+      # js: if (!sequenceMatches) continue;
+
+      make gapsAreValid := suffix.every((entry, index) => {
+        # js: if (index === 0) return nowMs - entry.time <= this.bufferMs;
+        yield entry.time - suffix[index - 1].time <= this.maxGapMs
+      # js: });
+      # js: if (!gapsAreValid) continue;
+
+      # js: this.buffer.splice(-length, length);
+      yield combo
+    }
+    yield nothing
+  }
+
+  # js: clear() {
+    # js: this.buffer.length = 0;
+  }
+}

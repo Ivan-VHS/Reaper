@@ -1,0 +1,26 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_self_hosting.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# class SelfHostingBootstrapTests(unittest.TestCase)
+craft SelfHostingBootstrapTests___run_selfhost_program(self, relative_path, expected) {
+    make program := (Path(__file__)["resolve"]()["parents"][1] / relative_path)
+    make output := []
+    make _ := Interpreter(output["append"])["run"](program["read_text"]("utf-8"), str(program))
+    make _ := self["assertEqual"](output, [expected])
+}
+
+craft SelfHostingBootstrapTests__test_reaper_written_lexer_runs_on_the_reference_runtime(self) {
+    make _ := self["_run_selfhost_program"]("selfhost/lexer.rpr", "SELFHOST_LEXER_OK")
+}
+
+craft SelfHostingBootstrapTests__test_reaper_written_parser_runs_on_the_reference_runtime(self) {
+    make _ := self["_run_selfhost_program"]("selfhost/parser.rpr", "SELFHOST_PARSER_OK")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,55 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_benchmark_compare.py
+# Target language: Reaper (.rpr)
+
+# Tests for repeatable Pytyliki benchmark comparison.
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make _ := sys["path"]["insert"](0, str(Path(__file__)["resolve"]()["parents"][1]))
+# py-import: from scripts.compare_benchmarks import SCHEMA, compare_suites
+craft suite(runs) {
+    yield {"schema": SCHEMA, "repeat": len(runs), "runs": runs}
+}
+
+# class BenchmarkComparisonTests(unittest.TestCase)
+craft BenchmarkComparisonTests__test_ignores_warmup_and_compares_medians(self) {
+    make baseline := suite([{"warmup": true, "integer_ms": 9999, "memory_ms": 9999, "matrix_ms": 9999}, {"warmup": false, "integer_ms": 10, "memory_ms": 20, "matrix_ms": 30}, {"warmup": false, "integer_ms": 12, "memory_ms": 22, "matrix_ms": 32}])
+    make candidate := suite([{"warmup": false, "integer_ms": 9, "memory_ms": 24, "matrix_ms": 30}, {"warmup": false, "integer_ms": 11, "memory_ms": 26, "matrix_ms": 34}])
+    make result := compare_suites(baseline, candidate)
+    make metrics := result["metrics"]
+    make _ := self["assertEqual"](metrics["integer_ms"]["baseline_median"], 11)
+    make _ := self["assertEqual"](metrics["integer_ms"]["candidate_median"], 10)
+    make _ := self["assertEqual"](metrics["integer_ms"]["status"], "improvement")
+    make _ := self["assertEqual"](metrics["memory_ms"]["status"], "regression")
+    make _ := self["assertEqual"](metrics["matrix_ms"]["status"], "within_threshold")
+    make _ := self["assertEqual"](metrics["integer_ms"]["baseline_samples"], 2)
+}
+
+craft BenchmarkComparisonTests__test_zero_baseline_is_not_divided(self) {
+    make result := compare_suites(suite([{"warmup": false, "integer_ms": 0}]), suite([{"warmup": false, "integer_ms": 1}]))
+    make metric := result["metrics"]["integer_ms"]
+    make _ := self["assertIsNone"](metric["change_percent"])
+    make _ := self["assertEqual"](metric["status"], "not_comparable_zero_baseline")
+}
+
+craft BenchmarkComparisonTests__test_rejects_non_finite_and_negative_values(self) {
+    each value in [float("nan"), float("inf"), (-1), true] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(ValueError)
+        make _ := compare_suites(suite([{"warmup": false, "integer_ms": value}]), suite([{"warmup": false, "integer_ms": 1}]))
+    }
+}
+
+craft BenchmarkComparisonTests__test_rejects_unknown_schema(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := compare_suites({"schema": "other", "runs": []}, suite([{"integer_ms": 1}]))
+}
+
+craft BenchmarkComparisonTests__test_requires_at_least_one_shared_metric(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'no comparable')
+    make _ := compare_suites(suite([{"warmup": false, "unknown": 1}]), suite([{"warmup": false, "unknown": 2}]))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

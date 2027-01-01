@@ -1,0 +1,118 @@
+# Converted from Python: integrated/Reaper/reaper/citadel.py
+# Target language: Reaper (.rpr)
+
+# Typed in-process routing for Reaper's Citadel architecture layer.
+#
+# The router avoids serialization inside one process, but it is not a network
+# transport and it does not make dispatch a zero-cost operation.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from threading import RLock
+# py-import: from typing import Any, Callable
+# class RelayError(RuntimeError)
+# Base class for relay lookup and dispatch failures.
+# class RelayNotFoundError(RelayError)
+# Raised when a destination has not been registered.
+# class RelayPayloadError(RelayError)
+# Raised when a route receives a payload of the wrong type.
+# class RelayStats
+# py-ann: destination: str
+# py-ann: dispatches: int
+# py-ann: failures: int
+# py-ann: rejected: int
+# class _Route
+# py-ann: handler: Callable[[Any], Any]
+# py-ann: payload_type: type[Any] | tuple[type[Any], ...] | None
+# class CitadelRouter
+# Thread-safe named routes with optional runtime payload validation.
+#
+#     Route lookup and counters are protected by a lock. User handlers execute
+#     outside the lock so a slow callback cannot block route registration or
+#     dispatch to unrelated destinations.
+#
+craft CitadelRouter____init__(self, max_routes) {
+    if (max_routes < 1) {
+        # py-stmt: raise ValueError('max_routes must be positive')
+    }
+    # py-assign: self.max_routes = max_routes
+    vary _tmp_assign := max_routes
+    # py-ann: self._routes: dict[str, _Route] = {}
+    # py-ann: self._counters: dict[str, list[int]] = {}
+    # py-assign: self._lock = RLock()
+    change _tmp_assign := RLock()
+}
+
+# @staticmethod
+craft CitadelRouter___validate_payload_type(payload_type) {
+    if (payload_type == nothing) {
+        yield nothing
+    }
+    make candidates := pick(isinstance(payload_type, tuple), payload_type, [payload_type])
+    if ((not candidates) or any("(not isinstance(item, type) for item in candidates)")) {
+        # py-stmt: raise TypeError('payload_type must be a type, a non-empty tuple of types, or None')
+    }
+}
+
+craft CitadelRouter__register(self, destination, handler) {
+    if ((not isinstance(destination, str)) or (not destination["strip"]())) {
+        # py-stmt: raise ValueError('destination must be a non-empty string')
+    }
+    if (not callable(handler)) {
+        # py-stmt: raise TypeError('handler must be callable')
+    }
+    make _ := self["_validate_payload_type"](payload_type)
+    # py-with: self._lock
+    if (destination in self["_routes"]) {
+        # py-stmt: raise RelayError(f"destination '{destination}' is already registered")
+    }
+    if (len(self["_routes"]) >= self["max_routes"]) {
+        # py-stmt: raise RelayError(f'route limit ({self.max_routes}) exceeded')
+    }
+    # py-assign: self._routes[destination] = _Route(handler, payload_type)
+    vary _tmp_assign := _Route(handler, payload_type)
+    # py-assign: self._counters[destination] = [0, 0, 0]
+    change _tmp_assign := [0, 0, 0]
+}
+
+craft CitadelRouter__unregister(self, destination) {
+    # py-with: self._lock
+    make removed := (self["_routes"]["pop"](destination, nothing) != nothing)
+    if removed {
+        make _ := self["_counters"]["pop"](destination, nothing)
+    }
+    yield removed
+}
+
+craft CitadelRouter__dispatch(self, destination, payload) {
+    # py-with: self._lock
+    make route := self["_routes"]["get"](destination)
+    if (route == nothing) {
+        # py-stmt: raise RelayNotFoundError(f"unknown relay destination '{destination}'")
+    }
+    make counters := self["_counters"][destination]
+    if ((route["payload_type"] != nothing) and (not isinstance(payload, route["payload_type"]))) {
+        # py-aug: counters[2] += 1
+        make expected := getattr(route["payload_type"], "__name__", repr(route["payload_type"]))
+        # py-stmt: raise RelayPayloadError(f"relay '{destination}' expects {expected}, got {type(payload).__name__}")
+    }
+    # py-aug: counters[0] += 1
+    # py-try
+    yield route["handler"](payload)
+    # py-except Exception
+    # py-with: self._lock
+    make current := self["_counters"]["get"](destination)
+    if (current != nothing) {
+        # py-aug: current[1] += 1
+    }
+    # py-stmt: raise
+}
+
+craft CitadelRouter__destinations(self) {
+    # py-with: self._lock
+    yield tuple(sorted(self["_routes"]))
+}
+
+craft CitadelRouter__stats(self) {
+    # py-with: self._lock
+    yield tuple("(RelayStats(name, counts[0], counts[1], counts[2]) for name, counts in sorted(self._counters.items()))")
+}

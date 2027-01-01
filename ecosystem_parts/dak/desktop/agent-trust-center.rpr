@@ -1,0 +1,760 @@
+# Converted from JavaScript Module: desktop/agent-trust-center.mjs
+# Target language: Reaper (.rpr)
+
+# /**
+ # * Mora Agent Trust Center — local preview controls.
+ # *
+ # * This module records human review decisions in browser storage. It does not
+ # * connect to the native Capability Broker, grant OS capabilities or execute work.
+ # */
+
+make STORAGE_KEY := "dak.mora.agent-trust.v1"
+make MAX_REQUESTS := 60
+make MAX_EVENTS := 100
+
+make POLICY_DEFINITIONS := Object.freeze([
+  # mjs: Object.freeze({
+    # mjs: id: "workspace.read",
+    # mjs: label: "Чтение выбранных файлов",
+    # mjs: description: "Только явно выбранная область рабочего пространства.",
+    # mjs: risk: "Низкий",
+    # mjs: defaultPolicy: "ask",
+    # mjs: allowed: Object.freeze(["allow", "ask", "deny"])
+  # mjs: }),
+  # mjs: Object.freeze({
+    # mjs: id: "network.connect",
+    # mjs: label: "Сетевые подключения",
+    # mjs: description: "Внешние API, удалённые сервисы и передача данных.",
+    # mjs: risk: "Средний",
+    # mjs: defaultPolicy: "ask",
+    # mjs: allowed: Object.freeze(["ask", "deny"])
+  # mjs: }),
+  # mjs: Object.freeze({
+    # mjs: id: "process.launch",
+    # mjs: label: "Запуск внешних процессов",
+    # mjs: description: "Команды, дочерние процессы и исполняемые файлы.",
+    # mjs: risk: "Высокий",
+    # mjs: defaultPolicy: "deny",
+    # mjs: allowed: Object.freeze(["ask", "deny"])
+  # mjs: }),
+  # mjs: Object.freeze({
+    # mjs: id: "system.write",
+    # mjs: label: "Изменение системы и пакетов",
+    # mjs: description: "Настройки ОС, драйверы, службы и установленные пакеты.",
+    # mjs: risk: "Критический",
+    # mjs: defaultPolicy: "deny",
+    # mjs: allowed: Object.freeze(["deny"])
+  # mjs: })
+# mjs: ]);
+
+make POLICY_BY_ID := new Map(POLICY_DEFINITIONS.map((item) => [item.id, item]))
+make POLICY_LABELS := Object.freeze({
+  # mjs: allow: "Разрешено в профиле",
+  # mjs: ask: "Всегда спрашивать",
+  # mjs: deny: "Запрещено"
+# mjs: });
+make STATUS_LABELS := Object.freeze({
+  # mjs: pending: "Ожидает решения",
+  # mjs: approved_preview: "Одобрено · preview",
+  # mjs: denied_preview: "Отклонено"
+# mjs: });
+
+craft cleanText(value, limit) {
+  yield typeof value === "string" ? value.trim().slice(0, limit) : ""
+}
+
+craft validTimestamp(value) {
+  # mjs: if (typeof value !== "string" || value.length > 40) return "";
+  yield Number.isFinite(Date.parse(value)) ? value : ""
+}
+
+craft newId() {
+  # mjs: try {
+    # mjs: if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+      yield globalThis.crypto.randomUUID()
+    }
+  # mjs: } catch (_) {
+    # The local preview can still use a bounded, non-security identifier.
+  }
+  yield "req-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)
+}
+
+craft makeEvent(kind, title, detail, at) {
+  yield {
+    # mjs: id: newId(),
+    # mjs: kind: cleanText(kind, 40),
+    # mjs: title: cleanText(title, 100),
+    # mjs: detail: cleanText(detail, 220),
+    # mjs: at: validTimestamp(at) || new Date().toISOString()
+  }
+}
+
+craft createDefaultState() {
+  make policies := {}
+  # mjs: for (const definition of POLICY_DEFINITIONS) {
+    # mjs: policies[definition.id] = definition.defaultPolicy;
+  }
+  yield {
+    # mjs: schema: STORAGE_KEY,
+    # mjs: revision: 1,
+    # mjs: policies,
+    # mjs: requests: [],
+    # mjs: events: []
+  }
+}
+
+craft normalizeState(raw) {
+  make defaults := createDefaultState()
+  # mjs: if (!raw || typeof raw !== "object" || raw.schema !== STORAGE_KEY) return defaults;
+
+  # mjs: for (const definition of POLICY_DEFINITIONS) {
+    make proposed := raw.policies && raw.policies[definition.id]
+    # mjs: defaults.policies[definition.id] = definition.allowed.includes(proposed)
+      # mjs: ? proposed
+      # mjs: : definition.defaultPolicy;
+  }
+
+  # mjs: if (Array.isArray(raw.requests)) {
+    # mjs: defaults.requests = raw.requests.slice(-MAX_REQUESTS).flatMap((item) => {
+      # mjs: if (!item || typeof item !== "object") return [];
+      make id := cleanText(item.id, 80)
+      make title := cleanText(item.title, 100)
+      make capability := POLICY_BY_ID.has(item.capability) ? item.capability : ""
+      make status := Object.hasOwn(STATUS_LABELS, item.status) ? item.status : ""
+      # mjs: if (!id || !title || !capability || !status) return [];
+      yield [{
+        # mjs: id,
+        # mjs: title,
+        # mjs: capability,
+        # mjs: scope: cleanText(item.scope, 100) || "Локальная сессия",
+        # mjs: reason: cleanText(item.reason, 220),
+        # mjs: createdAt: validTimestamp(item.createdAt) || new Date(0).toISOString(),
+        # mjs: status,
+        # mjs: decisionAt: validTimestamp(item.decisionAt)
+      # mjs: }];
+    # mjs: });
+  }
+
+  # mjs: if (Array.isArray(raw.events)) {
+    # mjs: defaults.events = raw.events.slice(-MAX_EVENTS).flatMap((item) => {
+      # mjs: if (!item || typeof item !== "object") return [];
+      make id := cleanText(item.id, 80)
+      make title := cleanText(item.title, 100)
+      make kind := cleanText(item.kind, 40)
+      # mjs: if (!id || !title || !kind) return [];
+      yield [{
+        # mjs: id,
+        # mjs: kind,
+        # mjs: title,
+        # mjs: detail: cleanText(item.detail, 220),
+        # mjs: at: validTimestamp(item.at) || new Date(0).toISOString()
+      # mjs: }];
+    # mjs: });
+  }
+
+  # mjs: defaults.revision = Number.isInteger(raw.revision) && raw.revision > 0
+    # mjs: ? Math.min(raw.revision, 1_000_000_000)
+    # mjs: : 1;
+  yield defaults
+}
+
+craft withEvent(state, event) {
+  yield {
+    # mjs: ...state,
+    # mjs: revision: state.revision + 1,
+    # mjs: events: state.events.concat(event).slice(-MAX_EVENTS)
+  }
+}
+
+craft createRequest(state, input, options) {
+  make current := normalizeState(state)
+  make title := cleanText(input && input.title, 100)
+  make capability := input && input.capability
+  make scope := cleanText(input && input.scope, 100)
+  make reason := cleanText(input && input.reason, 220)
+
+  # mjs: if (title.length < 3) throw new RangeError("Укажите действие длиной не менее 3 символов.");
+  # mjs: if (!POLICY_BY_ID.has(capability)) throw new RangeError("Неизвестная категория доступа.");
+  # mjs: if (scope.length < 2) throw new RangeError("Укажите конкретную область действия.");
+
+  make at := validTimestamp(options.at) || new Date().toISOString()
+  make id := cleanText(options.id, 80) || newId()
+  # mjs: if (current.requests.some((item) => item.id === id)) {
+    # mjs: throw new Error("Запрос с таким идентификатором уже существует.");
+  }
+
+  make request := {
+    # mjs: id,
+    # mjs: title,
+    # mjs: capability,
+    # mjs: scope,
+    # mjs: reason,
+    # mjs: createdAt: at,
+    # mjs: status: "pending",
+    # mjs: decisionAt: ""
+  }
+
+  make next := {
+    # mjs: ...current,
+    # mjs: requests: current.requests.concat(request).slice(-MAX_REQUESTS)
+  }
+  yield withEvent(next, makeEvent(
+    # mjs: "request.created",
+    # mjs: "Создан запрос на проверку",
+    # mjs: title + " · " + POLICY_BY_ID.get(capability).label,
+    # mjs: at
+  # mjs: ));
+}
+
+craft resolveRequest(state, requestId, decision, at) {
+  make current := normalizeState(state)
+  # mjs: if (decision !== "approve" && decision !== "deny") {
+    # mjs: throw new RangeError("Решение должно быть approve или deny.");
+  }
+
+  make index := current.requests.findIndex((item) => item.id === requestId)
+  # mjs: if (index < 0 || current.requests[index].status !== "pending") {
+    # mjs: throw new Error("Запрос не найден или уже рассмотрен.");
+  }
+
+  make request := current.requests[index]
+  # mjs: if (decision === "approve" && current.policies[request.capability] === "deny") {
+    # mjs: throw new Error("Текущая политика запрещает этот запрос.");
+  }
+
+  make timestamp := validTimestamp(at) || new Date().toISOString()
+  make status := decision === "approve" ? "approved_preview" : "denied_preview"
+  make requests := current.requests.slice()
+  # mjs: requests[index] = { ...request, status, decisionAt: timestamp };
+
+  make next := { ...current, requests }
+  yield withEvent(next, makeEvent(
+    # mjs: decision === "approve" ? "request.approved-preview" : "request.denied",
+    # mjs: decision === "approve" ? "Одобрено в режиме preview" : "Запрос отклонён",
+    # mjs: decision === "approve"
+      # mjs: ? request.title + " · решение записано локально; исполнение не запускалось"
+      # mjs: : request.title + " · системное действие не выполнялось",
+    # mjs: timestamp
+  # mjs: ));
+}
+
+craft updatePolicy(state, capability, value, at) {
+  make current := normalizeState(state)
+  make definition := POLICY_BY_ID.get(capability)
+  # mjs: if (!definition || !definition.allowed.includes(value)) {
+    # mjs: throw new RangeError("Недопустимое значение политики доступа.");
+  }
+  # mjs: if (current.policies[capability] === value) return current;
+
+  make next := {
+    # mjs: ...current,
+    # mjs: policies: { ...current.policies, [capability]: value }
+  }
+  yield withEvent(next, makeEvent(
+    # mjs: "policy.changed",
+    # mjs: "Изменена политика preview",
+    # mjs: definition.label + " · " + POLICY_LABELS[value],
+    # mjs: at
+  # mjs: ));
+}
+
+craft loadState() {
+  # mjs: try {
+    make raw := window.localStorage.getItem(STORAGE_KEY)
+    yield normalizeState(raw ? JSON.parse(raw) : nothing)
+  # mjs: } catch (_) {
+    yield createDefaultState()
+  }
+}
+
+craft saveState(state) {
+  # mjs: try {
+    # mjs: window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    yield true
+  # mjs: } catch (_) {
+    yield false
+  }
+}
+
+craft element(doc, tag, className, text) {
+  make node := doc.createElement(tag)
+  # mjs: if (className) node.className = className;
+  # mjs: if (text !== undefined) node.textContent = text;
+  yield node
+}
+
+craft makeButton(doc, text, className, attributes) {
+  make button := element(doc, "button", className || "atc-button", text)
+  # mjs: button.type = "button";
+  # mjs: for (const [name, value] of Object.entries(attributes)) {
+    # mjs: if (value !== undefined && value !== null) button.setAttribute(name, String(value));
+  }
+  yield button
+}
+
+craft makeTag(doc, text, className) {
+  yield element(doc, "span", "atc-tag" + (className ? " " + className : ""), text)
+}
+
+craft formatTime(value) {
+  make date := new Date(value)
+  # mjs: if (!Number.isFinite(date.getTime())) return "Время не указано";
+  yield new Intl.DateTimeFormat("ru-RU", {
+    # mjs: day: "2-digit",
+    # mjs: month: "short",
+    # mjs: hour: "2-digit",
+    # mjs: minute: "2-digit"
+  # mjs: }).format(date);
+}
+
+craft mount(root, options) {
+  # mjs: if (!root || typeof root.replaceChildren !== "function") {
+    # mjs: throw new TypeError("Agent Trust Center requires a DOM mount element.");
+  }
+
+  make doc := root.ownerDocument
+  make notify := typeof options.notify === "function" ? options.notify : () => {}
+  vary state := loadState()
+  vary activeTab := "overview"
+  vary composerOpen := false
+  vary disposed := false
+
+  craft persist() {
+    make saved := saveState(state)
+    # mjs: if (!saved) notify("Локальное хранилище недоступно: изменения останутся только в текущем сеансе.");
+  }
+
+  craft sectionHeading(kicker, title, description, action) {
+    make head := element(doc, "header", "atc-section-head")
+    make copy := element(doc, "div")
+    # mjs: copy.append(
+      # mjs: element(doc, "span", "atc-eyebrow", kicker),
+      # mjs: element(doc, "h3", "", title),
+      # mjs: element(doc, "p", "", description)
+    # mjs: );
+    # mjs: head.append(copy);
+    # mjs: if (action) head.append(action);
+    yield head
+  }
+
+  craft metric(label, value, note) {
+    make node := element(doc, "article", "atc-metric")
+    # mjs: node.append(
+      # mjs: element(doc, "span", "", label),
+      # mjs: element(doc, "strong", "", String(value)),
+      # mjs: element(doc, "small", "", note)
+    # mjs: );
+    yield node
+  }
+
+  craft renderRequestCard(request) {
+    make definition := POLICY_BY_ID.get(request.capability)
+    make card := element(doc, "article", "atc-request")
+    make top := element(doc, "div", "atc-request-top")
+    make copy := element(doc, "div", "atc-request-copy")
+    make status := makeTag(
+      # mjs: doc,
+      # mjs: STATUS_LABELS[request.status],
+      # mjs: request.status === "pending" ? "pending" : request.status === "approved_preview" ? "approved" : "denied"
+    # mjs: );
+    # mjs: copy.append(
+      # mjs: element(doc, "h4", "", request.title),
+      # mjs: element(doc, "p", "", request.reason || "Причина не указана.")
+    # mjs: );
+    # mjs: top.append(copy, status);
+
+    make meta := element(doc, "div", "atc-request-meta")
+    # mjs: meta.append(
+      # mjs: makeTag(doc, definition.label),
+      # mjs: makeTag(doc, "Область: " + request.scope),
+      # mjs: element(doc, "time", "", formatTime(request.createdAt))
+    # mjs: );
+    # mjs: card.append(top, meta);
+
+    # mjs: if (request.status === "pending") {
+      make actions := element(doc, "div", "atc-request-actions")
+      make approve := makeButton(doc, "Одобрить · только preview", "atc-button atc-button-primary", {
+        # mjs: "data-decision": "approve",
+        # mjs: "data-request-id": request.id
+      # mjs: });
+      make deny := makeButton(doc, "Отклонить", "atc-button atc-button-quiet", {
+        # mjs: "data-decision": "deny",
+        # mjs: "data-request-id": request.id
+      # mjs: });
+      # mjs: if (state.policies[request.capability] === "deny") {
+        # mjs: approve.disabled = true;
+        # mjs: approve.title = "Запрос запрещён текущей политикой.";
+      }
+      # mjs: actions.append(approve, deny);
+      # mjs: card.append(actions);
+    # mjs: } else {
+      # mjs: card.append(element(
+        # mjs: doc,
+        # mjs: "p",
+        # mjs: "atc-decision-note",
+        # mjs: request.status === "approved_preview"
+          # mjs: ? "Решение записано в локальном журнале. Оно не выдало системные права и не запустило действие."
+          # mjs: : "Запрос закрыт без выполнения системного действия."
+      # mjs: ));
+    }
+    yield card
+  }
+
+  craft renderComposer() {
+    make form := element(doc, "form", "atc-composer")
+    # mjs: form.noValidate = false;
+
+    make actionInput := element(doc, "input", "")
+    # mjs: actionInput.type = "text";
+    # mjs: actionInput.name = "title";
+    # mjs: actionInput.required = true;
+    # mjs: actionInput.minLength = 3;
+    # mjs: actionInput.maxLength = 100;
+    # mjs: actionInput.placeholder = "Например: прочитать выбранный manifest";
+    # mjs: actionInput.autocomplete = "off";
+
+    make capabilitySelect := element(doc, "select", "")
+    # mjs: capabilitySelect.name = "capability";
+    # mjs: capabilitySelect.required = true;
+    # mjs: for (const definition of POLICY_DEFINITIONS) {
+      make option := element(doc, "option", "", definition.label)
+      # mjs: option.value = definition.id;
+      # mjs: capabilitySelect.append(option);
+    }
+
+    make scopeInput := element(doc, "input", "")
+    # mjs: scopeInput.type = "text";
+    # mjs: scopeInput.name = "scope";
+    # mjs: scopeInput.required = true;
+    # mjs: scopeInput.minLength = 2;
+    # mjs: scopeInput.maxLength = 100;
+    # mjs: scopeInput.value = "Выбранная область preview";
+
+    make reasonInput := element(doc, "textarea", "")
+    # mjs: reasonInput.name = "reason";
+    # mjs: reasonInput.maxLength = 220;
+    # mjs: reasonInput.rows = 2;
+    # mjs: reasonInput.placeholder = "Зачем нужен запрос (необязательно)";
+
+    craft field(labelText, control) {
+      make fieldNode := element(doc, "label", "atc-field")
+      # mjs: fieldNode.append(element(doc, "span", "", labelText), control);
+      yield fieldNode
+    }
+
+    # mjs: form.append(
+      # mjs: field("Действие", actionInput),
+      # mjs: field("Категория доступа", capabilitySelect),
+      # mjs: field("Область", scopeInput),
+      # mjs: field("Обоснование", reasonInput)
+    # mjs: );
+    make footer := element(doc, "div", "atc-composer-actions")
+    # mjs: footer.append(
+      # mjs: makeButton(doc, "Создать локальный запрос", "atc-button atc-button-primary", { type: "submit" }),
+      # mjs: makeButton(doc, "Закрыть", "atc-button atc-button-quiet", { "data-close-composer": "true" })
+    # mjs: );
+    # mjs: form.append(footer);
+    yield form
+  }
+
+  craft renderOverview() {
+    make pending := state.requests.filter((item) => item.status === "pending").length
+    make section := element(doc, "section", "atc-view")
+    make hero := element(doc, "div", "atc-hero")
+    make heroCopy := element(doc, "div", "atc-hero-copy")
+    # mjs: heroCopy.append(
+      # mjs: element(doc, "span", "atc-eyebrow", "MORA / AGENT TRUST"),
+      # mjs: element(doc, "h2", "", "Запросы агентов — под контролем человека."),
+      # mjs: element(doc, "p", "", "Проверяйте запрашиваемые возможности, ограничивайте область доступа и сохраняйте понятную историю решений.")
+    # mjs: );
+    # mjs: heroCopy.append(makeButton(doc, "＋ Новый запрос", "atc-button atc-button-primary", { "data-open-composer": "true" }));
+    make stats := element(doc, "div", "atc-metrics")
+    # mjs: stats.append(
+      # mjs: metric("Подключённые агенты", "0", "Нативный runtime не подключён"),
+      # mjs: metric("Ожидают решения", pending, "Локальные запросы preview"),
+      # mjs: metric("Записей журнала", state.events.length, "События этого браузера")
+    # mjs: );
+    # mjs: hero.append(heroCopy, stats);
+    # mjs: section.append(hero);
+
+    make boundary := element(doc, "aside", "atc-boundary")
+    # mjs: boundary.setAttribute("role", "note");
+    # mjs: boundary.append(
+      # mjs: element(doc, "strong", "", "Граница безопасности"),
+      # mjs: element(doc, "p", "", "Это локальный preview Mora. Политики и решения хранятся в браузере; они не связаны с Capability Broker или Capability Ledger DAK, не выдают системные полномочия и не запускают команды.")
+    # mjs: );
+    # mjs: section.append(boundary);
+
+    make grid := element(doc, "div", "atc-overview-grid")
+    make policyPanel := element(doc, "article", "atc-panel")
+    # mjs: policyPanel.append(
+      # mjs: sectionHeading("ACCESS SURFACE", "Границы доступа", "Стартовый профиль закрывает привилегированные действия.")
+    # mjs: );
+    # mjs: for (const definition of POLICY_DEFINITIONS) {
+      make row := element(doc, "div", "atc-policy-row")
+      make copy := element(doc, "div")
+      # mjs: copy.append(element(doc, "strong", "", definition.label), element(doc, "small", "", definition.risk + " риск"));
+      # mjs: row.append(copy, makeTag(doc, POLICY_LABELS[state.policies[definition.id]], state.policies[definition.id]));
+      # mjs: policyPanel.append(row);
+    }
+
+    make profilesPanel := element(doc, "article", "atc-panel")
+    # mjs: profilesPanel.append(
+      # mjs: sectionHeading("AGENT PROFILES", "Роли для подключения", "Это шаблоны профилей, а не работающие или подключённые агенты.")
+    # mjs: );
+    make roles := [
+      # mjs: ["Workspace Reader", "Чтение только выбранной области.", "READ ONLY"],
+      # mjs: ["Build Sentinel", "Сводка CI и статусов сборки.", "CI REVIEW"],
+      # mjs: ["Mora Companion", "Контекст оболочки и справка.", "SHELL HELP"]
+    # mjs: ];
+    # mjs: for (const role of roles) {
+      make row := element(doc, "div", "atc-role-row")
+      make mark := element(doc, "span", "atc-role-mark", role[0].slice(0, 1))
+      make copy := element(doc, "div")
+      # mjs: copy.append(element(doc, "strong", "", role[0]), element(doc, "small", "", role[1]));
+      # mjs: row.append(mark, copy, makeTag(doc, role[2]));
+      # mjs: profilesPanel.append(row);
+    }
+    # mjs: grid.append(policyPanel, profilesPanel);
+    # mjs: section.append(grid);
+    yield section
+  }
+
+  craft renderRequests() {
+    make section := element(doc, "section", "atc-view")
+    make pending := state.requests.filter((item) => item.status === "pending").length
+    make addButton := makeButton(doc, "＋ Добавить запрос", "atc-button atc-button-primary", { "data-open-composer": "true" })
+    # mjs: section.append(sectionHeading(
+      # mjs: "REQUEST INBOX",
+      # mjs: "Очередь подтверждений",
+      # mjs: "Каждая заявка остаётся записью preview; решение не запускает её полезную нагрузку.",
+      # mjs: addButton
+    # mjs: ));
+    # mjs: if (composerOpen) section.append(renderComposer());
+
+    make list := element(doc, "div", "atc-request-list")
+    # mjs: if (state.requests.length === 0) {
+      make empty := element(doc, "div", "atc-empty")
+      # mjs: empty.append(
+        # mjs: element(doc, "strong", "", "Очередь пока пуста"),
+        # mjs: element(doc, "p", "", "Создайте тестовый запрос, чтобы проверить процесс подтверждения и локальный журнал.")
+      # mjs: );
+      # mjs: empty.append(makeButton(doc, "Создать тестовый запрос", "atc-button atc-button-primary", { "data-open-composer": "true" }));
+      # mjs: list.append(empty);
+    # mjs: } else {
+      make order := state.requests.slice().reverse()
+      # mjs: for (const request of order) list.append(renderRequestCard(request));
+    }
+    # mjs: section.append(makeTag(doc, pending + " ожидают решения", pending ? "pending" : ""), list);
+    yield section
+  }
+
+  craft renderPolicy() {
+    make section := element(doc, "section", "atc-view")
+    # mjs: section.append(sectionHeading(
+      # mjs: "POLICY MATRIX",
+      # mjs: "Политика возможностей",
+      # mjs: "Значения меняют только локальный профиль preview. Привилегированные категории нельзя перевести в безусловное разрешение."
+    # mjs: ));
+    make list := element(doc, "div", "atc-policy-list")
+    # mjs: for (const definition of POLICY_DEFINITIONS) {
+      make row := element(doc, "article", "atc-policy-card")
+      make copy := element(doc, "div", "atc-policy-copy")
+      # mjs: copy.append(
+        # mjs: element(doc, "span", "atc-eyebrow", definition.risk.toUpperCase() + " RISK"),
+        # mjs: element(doc, "h4", "", definition.label),
+        # mjs: element(doc, "p", "", definition.description)
+      # mjs: );
+      make control := element(doc, "div", "atc-policy-control")
+      make select := element(doc, "select", "atc-select")
+      # mjs: select.setAttribute("aria-label", "Политика: " + definition.label);
+      # mjs: select.dataset.policyFor = definition.id;
+      # mjs: for (const value of definition.allowed) {
+        make option := element(doc, "option", "", POLICY_LABELS[value])
+        # mjs: option.value = value;
+        # mjs: option.selected = state.policies[definition.id] === value;
+        # mjs: select.append(option);
+      }
+      # mjs: control.append(select);
+      # mjs: row.append(copy, control);
+      # mjs: list.append(row);
+    }
+    # mjs: section.append(list);
+    make note := element(doc, "aside", "atc-boundary")
+    # mjs: note.append(
+      # mjs: element(doc, "strong", "", "Fail-closed по умолчанию"),
+      # mjs: element(doc, "p", "", "Запуск процессов и изменения системы остаются запрещёнными. Изменение этих значений в preview не меняет права ядра, сервисов или установленных приложений.")
+    # mjs: );
+    # mjs: section.append(note);
+    yield section
+  }
+
+  craft renderJournal() {
+    make section := element(doc, "section", "atc-view")
+    make clear := makeButton(doc, "Очистить журнал", "atc-button atc-button-quiet", {
+      # mjs: "data-clear-journal": "true",
+      # mjs: disabled: state.events.length === 0
+    # mjs: });
+    # mjs: section.append(sectionHeading(
+      # mjs: "DECISION JOURNAL",
+      # mjs: "История решений",
+      # mjs: "Журнал фиксирует создание запросов, изменения preview-политик и ответы оператора.",
+      # mjs: clear
+    # mjs: ));
+    make list := element(doc, "div", "atc-event-list")
+    # mjs: if (!state.events.length) {
+      # mjs: list.append(element(doc, "div", "atc-empty", "Пока нет событий. Новые записи появятся после первого изменения."));
+    # mjs: } else {
+      # mjs: for (const event of state.events.slice().reverse()) {
+        make row := element(doc, "article", "atc-event-row")
+        make marker := element(doc, "span", "atc-event-marker", "•")
+        make copy := element(doc, "div")
+        # mjs: copy.append(
+          # mjs: element(doc, "strong", "", event.title),
+          # mjs: element(doc, "p", "", event.detail),
+          # mjs: element(doc, "time", "", formatTime(event.at))
+        # mjs: );
+        # mjs: row.append(marker, copy);
+        # mjs: list.append(row);
+      }
+    }
+    # mjs: section.append(list);
+    yield section
+  }
+
+  craft render() {
+    # mjs: if (disposed) return;
+    make frame := element(doc, "div", "atc")
+    make header := element(doc, "header", "atc-topline")
+    make brand := element(doc, "div", "atc-brand")
+    # mjs: brand.append(
+      # mjs: element(doc, "span", "atc-brand-mark", "M"),
+      # mjs: element(doc, "span", "", "MORA"),
+      # mjs: makeTag(doc, "LOCAL PREVIEW")
+    # mjs: );
+    # mjs: header.append(brand, element(doc, "span", "atc-contract", "DAK · AGENT TRUST V1"));
+
+    make tabs := element(doc, "nav", "atc-tabs")
+    # mjs: tabs.setAttribute("aria-label", "Разделы Agent Trust Center");
+    make tabNames := [
+      # mjs: ["overview", "Обзор"],
+      # mjs: ["requests", "Запросы"],
+      # mjs: ["policy", "Политика"],
+      # mjs: ["journal", "Журнал"]
+    # mjs: ];
+    # mjs: for (const item of tabNames) {
+      make tab := makeButton(doc, item[1], "atc-tab" + (activeTab === item[0] ? " active" : ""), {
+        # mjs: "data-tab": item[0],
+        # mjs: "aria-current": activeTab === item[0] ? "page" : null
+      # mjs: });
+      # mjs: tabs.append(tab);
+    }
+    # mjs: frame.append(header, tabs);
+    # mjs: frame.append(
+      # mjs: activeTab === "overview" ? renderOverview()
+        # mjs: : activeTab === "requests" ? renderRequests()
+          # mjs: : activeTab === "policy" ? renderPolicy()
+            # mjs: : renderJournal()
+    # mjs: );
+
+    make footer := element(doc, "footer", "atc-footer")
+    # mjs: footer.append(
+      # mjs: element(doc, "span", "", "NO NATIVE EXECUTION · NO NETWORK · LOCAL STORAGE ONLY"),
+      # mjs: element(doc, "span", "", "DAK CAPABILITY BROKER REMAINS AUTHORITATIVE")
+    # mjs: );
+    # mjs: frame.append(footer);
+    # mjs: root.replaceChildren(frame);
+  }
+
+  craft onClick(event) {
+    make button := event.target.closest("button")
+    # mjs: if (!button || !root.contains(button)) return;
+
+    # mjs: if (button.dataset.tab) {
+      # mjs: activeTab = button.dataset.tab;
+      # mjs: composerOpen = false;
+      # mjs: render();
+      yield nothing
+    }
+    # mjs: if (button.dataset.openComposer) {
+      # mjs: activeTab = "requests";
+      # mjs: composerOpen = true;
+      # mjs: render();
+      # mjs: root.querySelector("input[name='title']")?.focus();
+      yield nothing
+    }
+    # mjs: if (button.dataset.closeComposer) {
+      # mjs: composerOpen = false;
+      # mjs: render();
+      yield nothing
+    }
+    # mjs: if (button.dataset.clearJournal) {
+      # mjs: state = { ...state, revision: state.revision + 1, events: [] };
+      # mjs: persist();
+      # mjs: render();
+      # mjs: notify("Локальный журнал очищен.");
+      yield nothing
+    }
+    # mjs: if (button.dataset.decision) {
+      # mjs: try {
+        # mjs: state = resolveRequest(state, button.dataset.requestId, button.dataset.decision);
+        # mjs: persist();
+        # mjs: render();
+        # mjs: notify(button.dataset.decision === "approve"
+          # mjs: ? "Решение записано. Системное действие не запускалось."
+          # mjs: : "Запрос отклонён. Системное действие не выполнялось.");
+      # mjs: } catch (error) {
+        # mjs: notify(error instanceof Error ? error.message : "Не удалось обработать запрос.");
+      }
+    }
+  }
+
+  craft onChange(event) {
+    make select := event.target.closest("select[data-policy-for]")
+    # mjs: if (!select || !root.contains(select)) return;
+    # mjs: try {
+      # mjs: state = updatePolicy(state, select.dataset.policyFor, select.value);
+      # mjs: persist();
+      # mjs: render();
+      # mjs: notify("Политика preview обновлена.");
+    # mjs: } catch (error) {
+      # mjs: notify(error instanceof Error ? error.message : "Недопустимая политика.");
+      # mjs: render();
+    }
+  }
+
+  craft onSubmit(event) {
+    make form := event.target.closest("form.atc-composer")
+    # mjs: if (!form || !root.contains(form)) return;
+    # mjs: event.preventDefault();
+    make values := new FormData(form)
+    # mjs: try {
+      # mjs: state = createRequest(state, {
+        # mjs: title: values.get("title"),
+        # mjs: capability: values.get("capability"),
+        # mjs: scope: values.get("scope"),
+        # mjs: reason: values.get("reason")
+      # mjs: });
+      # mjs: persist();
+      # mjs: composerOpen = false;
+      # mjs: render();
+      # mjs: notify("Тестовый запрос добавлен в локальную очередь.");
+    # mjs: } catch (error) {
+      # mjs: notify(error instanceof Error ? error.message : "Не удалось создать запрос.");
+    }
+  }
+
+  # mjs: root.addEventListener("click", onClick);
+  # mjs: root.addEventListener("change", onChange);
+  # mjs: root.addEventListener("submit", onSubmit);
+  # mjs: render();
+
+  yield function dispose() {
+    # mjs: if (disposed) return;
+    # mjs: disposed = true;
+    # mjs: root.removeEventListener("click", onClick);
+    # mjs: root.removeEventListener("change", onChange);
+    # mjs: root.removeEventListener("submit", onSubmit);
+    # mjs: root.replaceChildren();
+  }
+}

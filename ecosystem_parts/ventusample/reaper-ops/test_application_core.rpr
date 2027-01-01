@@ -1,0 +1,20 @@
+# VentuSample Workstation application-core checks.
+import "application_core.rpr" as app
+
+assert(app["application_identity"]()["application"] == "ventusample.workstation",
+       "VentuSample identity is stable")
+assert(app["startup_decision"](true, true, true) == "allow-workstation-session",
+       "valid offline Workstation state is admitted")
+assert(app["render_dispatch_decision"]("offline", true, true) ==
+       "admit-to-ventusample-offline-render-host",
+       "confirmed offline render can reach the owning host")
+assert(app["render_dispatch_decision"]("realtime", true, true) ==
+       "deny-live-audio-outside-this-contract",
+       "this core does not grant live audio execution")
+assert(app["render_dispatch_decision"]("offline", false, true) ==
+       "blocked-offline-render-backend",
+       "missing render backend is not reported as success")
+assert(app["lifecycle_transition_valid"]("rendering", "cancelling"),
+       "offline render can enter cancellation")
+
+emit "VENTUSAMPLE_APPLICATION_CORE: PASS"

@@ -1,0 +1,15 @@
+import "inspection_experience_v1.rpr" as ux
+assert(size(ux["command_catalog"]()) == 8, "inspection palette")
+assert(ux["command_decision"]("device.search", "oplag.inspection.read", "inspection_session", false) == "dispatch-static-inspector", "device search")
+assert(ux["command_decision"]("report.export.local", "oplag.evidence.export.local", "inspection_session", false) == "deny-confirmation", "export confirmation")
+assert(not ux["command_valid"]("driver.install"), "installer absent")
+assert(ux["search_query_valid"]("PCI VEN") and not ux["search_query_valid"](" "), "bounded search")
+assert(ux["comparison_profile_valid"](["device-a", "device-b", true, 20]), "comparison profile")
+assert(not ux["comparison_profile_valid"](["device-a", "", true, 20]), "two identities required")
+assert(ux["evidence_badge"]("verified-source") == "verified", "verified evidence")
+assert(ux["evidence_badge"]("candidate-match") == "candidate", "candidate is not proof")
+assert(ux["forbidden_operation"]("dll.inject") == "deny-read-only-inspection-boundary", "no DLL injection")
+assert(ux["evidence_export_decision"](true, false, true, true) == "allow-local-evidence-export", "local provenance export")
+assert(ux["evidence_export_decision"](false, false, true, true) == "deny-external-transfer", "no external transfer")
+assert(ux["agent_capability_decision"]("install-driver", "driver.install", "device", true) == "deny-owner-only", "agent cannot install driver")
+emit "OPLAGUE_INSPECTION_EXPERIENCE_V1:PASS"

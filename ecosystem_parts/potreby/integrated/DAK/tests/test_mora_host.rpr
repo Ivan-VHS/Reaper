@@ -1,0 +1,159 @@
+# Converted from Python: integrated/DAK/tests/test_mora_host.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: import mora_host
+# class MoraHostTests(unittest.TestCase)
+craft MoraHostTests__test_theme_accepts_only_supported_values(self) {
+    make _ := self["assertEqual"](mora_host["normalize_theme"]("dark"), "dark")
+    make _ := self["assertEqual"](mora_host["normalize_theme"](" LIGHT "), "light")
+    each value in ["system", "blue", "", nothing] {
+        # py-with: self.subTest(value=value)
+        # py-with: self.assertRaises(ValueError)
+        make _ := mora_host["normalize_theme"](value)
+    }
+}
+
+craft MoraHostTests__test_canonical_mora_and_embedded_web_routes(self) {
+    make expected := {"/mora/": ((mora_host["ROOT"] / "mora") / "index.html"), "/projects": (mora_host["ROOT"] / "index.html"), "/prototype/mora-home.html": ((mora_host["ROOT"] / "prototype") / "mora-home.html"), "/mora/app.js": ((mora_host["ROOT"] / "mora") / "app.js")}
+    each _item in expected["items"]() {
+        # py-with: self.subTest(route=route)
+        make _ := self["assertEqual"](mora_host["resolve_desktop_page"](route), path)
+    }
+    make _ := self["assertIsNone"](mora_host["resolve_desktop_page"]("/"))
+    make _ := self["assertIsNone"](mora_host["resolve_desktop_page"]("/unknown"))
+}
+
+craft MoraHostTests__test_static_assets_have_explicit_content_types(self) {
+    make expected := {"/mora/styles.css": "text/css; charset=utf-8", "/mora/app.js": "text/javascript; charset=utf-8", "/mora/core.js": "text/javascript; charset=utf-8", "/mora/theme.json": "application/json; charset=utf-8"}
+    each _item in expected["items"]() {
+        # py-with: self.subTest(route=route)
+        make asset := mora_host["resolve_static_asset"](route)
+        make _ := self["assertIsNotNone"](asset)
+        make _ := self["assertEqual"](asset[1], content_type)
+    }
+    make _ := self["assertIsNone"](mora_host["resolve_static_asset"]("/mora/../../mora_host.py"))
+}
+
+craft MoraHostTests__test_local_host_serves_the_current_modular_mora_shell(self) {
+    make expected := {"/mora/": "index.html", "/mora/styles.css": "styles.css", "/mora/app.js": "app.js", "/mora/core.js": "core.js", "/mora/apps.json": "apps.json", "/mora/system-policy.json": "system-policy.json", "/mora/theme.json": "theme.json"}
+    each _item in expected["items"]() {
+        # py-with: self.subTest(route=route)
+        make asset := mora_host["resolve_static_asset"](route)
+        make _ := self["assertIsNotNone"](asset)
+        make _ := self["assertEqual"](asset[0]["name"], filename)
+    }
+}
+
+craft MoraHostTests__test_four_native_tools_are_part_of_the_same_mora_catalog(self) {
+    make expected := ["reaper", "oplague", "ventusample", "pytyliki"]
+    make actual := "{app['id'] for app in mora_host.APP_SPECS}"
+    make _ := self["assertEqual"](actual, expected)
+    each app in mora_host["APP_SPECS"] {
+        # py-with: self.subTest(app=app['id'])
+        make _ := self["assertTrue"](app["repo"])
+        make _ := self["assertTrue"](app["fallback"]["name"])
+        make _ := self["assertTrue"](app["fallback"]["capabilities"])
+    }
+}
+
+craft MoraHostTests__test_mora_catalog_contains_all_web_and_native_applications(self) {
+    make shell := ((mora_host["ROOT"] / "mora") / "app.js")["read_text"]("utf-8")
+    make web_page := ((mora_host["ROOT"] / "prototype") / "mora-home.html")["read_text"]("utf-8")
+    each app_id in ["cockos", "kavun", "kabon", "gloverty", "po", "illidia", "unify"] {
+        # py-with: self.subTest(web_app=app_id)
+        make _ := self["assertIn"]((("\"" + app_id) + "\""), shell)
+        make _ := self["assertIn"]((("id:'" + app_id) + "'"), web_page)
+    }
+    each app_id in ["reaper", "oplague", "ventusample", "pytyliki"] {
+        # py-with: self.subTest(native_app=app_id)
+        make _ := self["assertIn"]((("\"native-" + app_id) + "\""), shell)
+    }
+    make _ := self["assertIn"]("../prototype/mora-home.html?app=", shell)
+    make _ := self["assertIn"]("/api/apps", shell)
+    make _ := self["assertIn"]("/api/launch/", shell)
+}
+
+craft MoraHostTests__test_workspace_can_resolve_a_sibling_repository(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "DuckOS")
+    make sibling := (Path(temporary) / "Reaper")
+    make _ := root["mkdir"]()
+    make _ := sibling["mkdir"]()
+    # py-with: patch.object(mora_host, 'ROOT', root)
+    make resolved := mora_host["resolve_repository"]("reaper", {"repositories": {}})
+    make _ := self["assertEqual"](resolved, sibling["resolve"]())
+}
+
+craft MoraHostTests__test_sibling_checkout_does_not_need_a_merged_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "DuckOS")
+    make sibling := (Path(temporary) / "OPlague")
+    make _ := root["mkdir"]()
+    make _ := sibling["mkdir"]()
+    # py-with: patch.object(mora_host, 'ROOT', root)
+    make resolved := mora_host["resolve_repository"]("oplague", {"repositories": {}})
+    make _ := self["assertEqual"](resolved, sibling["resolve"]())
+}
+
+craft MoraHostTests__test_custom_relative_repository_path_is_resolved_from_duckos(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := (Path(temporary) / "DuckOS")
+    make custom := ((root / "tools") / "Reaper")
+    make _ := custom["mkdir"](true)
+    # py-with: patch.object(mora_host, 'ROOT', root)
+    make resolved := mora_host["resolve_repository"]("reaper", {"repositories": {"reaper": "tools/Reaper"}})
+    make _ := self["assertEqual"](resolved, custom["resolve"]())
+}
+
+craft MoraHostTests__test_launch_targets_are_fixed_and_manifest_paths_are_not_executed(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make repo := Path(temporary)
+    make entry := (repo / "reaper_desktop.py")
+    make _ := entry["write_text"]("pass\n", "utf-8")
+    make _ := self["assertEqual"](mora_host["launch_target"]("reaper", repo), [mora_host["sys"]["executable"], str(entry)])
+    make _ := self["assertIsNone"](mora_host["launch_target"]("unknown", repo))
+}
+
+craft MoraHostTests__test_unknown_application_cannot_be_launched(self) {
+    # py-with: self.assertRaises(KeyError)
+    make _ := mora_host["launch_app"]("not-an-app")
+}
+
+craft MoraHostTests__test_manifest_fallback_is_grounded_in_registered_app_spec(self) {
+    make spec := next("(item for item in mora_host.APP_SPECS if item['id'] == 'reaper')")
+    make info := mora_host["app_manifest"](nothing, spec)
+    make _ := self["assertEqual"](info["name"], "Reaper Studio")
+    make _ := self["assertEqual"](info["category"], "developer")
+}
+
+craft MoraHostTests__test_origin_check_rejects_other_local_sites(self) {
+    make handler := object["__new__"](mora_host["MoraHandler"])
+    # py-assign: handler.headers = {'Host': '127.0.0.1:43860', 'Origin': 'http://127.0.0.1:43860'}
+    vary _tmp_assign := {"Host": "127.0.0.1:43860", "Origin": "http://127.0.0.1:43860"}
+    make _ := self["assertTrue"](handler["_origin_allowed"]())
+    # py-assign: handler.headers['Origin'] = 'http://localhost:43860'
+    change _tmp_assign := "http://localhost:43860"
+    make _ := self["assertFalse"](handler["_origin_allowed"]())
+    # py-assign: handler.headers['Host'] = 'localhost:43860'
+    change _tmp_assign := "localhost:43860"
+    make _ := self["assertTrue"](handler["_origin_allowed"]())
+    # py-assign: handler.headers['Host'] = 'evil.example'
+    change _tmp_assign := "evil.example"
+    # py-assign: handler.headers['Origin'] = 'http://evil.example'
+    change _tmp_assign := "http://evil.example"
+    make _ := self["assertFalse"](handler["_origin_allowed"]())
+    # py-assign: handler.headers['Host'] = '127.0.0.1:43860'
+    change _tmp_assign := "127.0.0.1:43860"
+    # py-assign: handler.headers['Origin'] = 'https://127.0.0.1:43860'
+    change _tmp_assign := "https://127.0.0.1:43860"
+    make _ := self["assertFalse"](handler["_origin_allowed"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

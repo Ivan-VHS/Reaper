@@ -1,0 +1,127 @@
+# Converted from C#: host/resource-orchestrator.tests/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Text;
+# cs: using Dak.ResourceOrchestrator;
+
+vary checks := new List<string>()
+vary root := Path.Combine(Path.GetTempPath(), $"dak-resource-orchestrator-{Guid.NewGuid():N}")
+# cs: Directory.CreateDirectory(root);
+
+# cs: void Check(bool condition, string name)
+# cs: {
+    # cs: if (!condition) throw new InvalidOperationException($"FAILED: {name}");
+    # cs: checks.Add(name);
+}
+
+# cs: try
+# cs: {
+    vary candidates := new[]
+    # cs: {
+        # cs: new ChoiceCandidate("background", WorkPriority.Background, 1, 1024, null, 1),
+        # cs: new ChoiceCandidate("critical", WorkPriority.Critical, 2, 2048, null, 2),
+        # cs: new ChoiceCandidate("too-large", WorkPriority.Interactive, 99, 2048, null, 3),
+        # cs: new ChoiceCandidate("interactive", WorkPriority.Interactive, 1, 1024, null, 4)
+    }
+    vary ordered := LadderChoicePreprocessor.Prepare(candidates, new ResourceBudget(4, 4096))
+    # cs: Check(ordered.Select(x => x.Id).SequenceEqual(new[] { "critical", "interactive", "background" }),
+        # cs: "staircase choice filters and ranks candidates");
+
+    vary task := TaskConcretizer.Concretize(new TaskRequest("snapshot-home", "Create a recoverable snapshot",
+        # cs: "/home/profile", "restored bytes match source", WorkPriority.Normal, 1, 4096));
+    # cs: Check(task.Steps.SequenceEqual(new[] { "prepare", "execute", "verify" }),
+        # cs: "task concretizer emits explicit acceptance steps");
+
+    vary operation := new OperationIntent("snapshot-home", OperationKind.Archive, "profile",
+        # cs: "idem-1", WorkPriority.Normal, null, 1);
+    # cs: Check(MoveUnifier.Unify(new[] { operation, operation }).Count == 1,
+        # cs: "move unifier removes identical idempotent duplicates");
+    vary conflictRejected := false
+    # cs: try { MoveUnifier.Unify(new[] { operation, operation with { Target = "other" } }); }
+    # cs: catch (InvalidOperationException) { conflictRejected = true; }
+    # cs: Check(conflictRejected, "move unifier rejects idempotency-key conflicts");
+
+    vary selectedWorker := EnhancedWorkBalancer.Choose(new[]
+    # cs: {
+        # cs: new WorkerLoad("worker-a", 7, 8, 900),
+        # cs: new WorkerLoad("worker-b", 1, 8, 100)
+    # cs: });
+    # cs: Check(selectedWorker.WorkerId == "worker-b", "native weighted balancer selects lower-pressure worker");
+
+    vary memory := new MemoryWaveController(10 * 1024 * 1024)
+    vary warning := memory.Evaluate(new MemorySample(1000, 750, 1))
+    vary normal := memory.Evaluate(new MemorySample(1000, 640, 2))
+    vary critical := memory.Evaluate(new MemorySample(1000, 950, 3))
+    # cs: Check(warning.Pressure == MemoryPressure.Warning && warning.CacheBudgetBytes < 10 * 1024 * 1024,
+        # cs: "memory wave enters warning and reduces cache budget");
+    # cs: Check(normal.Pressure == MemoryPressure.Normal, "memory wave exits warning with hysteresis");
+    # cs: Check(critical.Pressure == MemoryPressure.Critical, "memory wave enters critical state");
+
+    vary cache := new RamRevolver(10)
+    # cs: Check(cache.Store("a", new byte[6]) && cache.Store("b", new byte[4]), "RAM revolver accepts bounded entries");
+    # cs: Check(cache.TryRead("a", out _), "RAM revolver promotes a read entry");
+    # cs: Check(cache.Store("c", new byte[5]), "RAM revolver admits entry after rotating oldest");
+    # cs: Check(cache.TryRead("a", out _) && !cache.TryRead("b", out _) && cache.TryRead("c", out _),
+        # cs: "RAM revolver evicts least-recently-used data");
+
+    # cs: using var host = new ResourceOrchestratorHost(root, 4 * 1024 * 1024,
+        # cs: Enum.GetValues<HostCapability>(), new StorageProfile(StorageMedium.SolidState, QueueDepth: 4));
+    vary state := Encoding.UTF8.GetBytes("DAK resource-orchestrator checkpoint v1")
+    vary receipt := await host.ArchiveSubstateAsync("memory", "sample-state", state)
+    vary restored := await host.RestoreSubstateAsync(receipt)
+    # cs: Check(restored.State.SequenceEqual(state), "substate archivist restores hash-verified bytes");
+
+    # cs: using var secondStorage = new FileSystemStorageBackend(root, new StorageProfile(StorageMedium.Unknown, 1));
+    vary secondArchivist := new SubsystemSnapshotArchivist(secondStorage)
+    vary secondState := Encoding.UTF8.GetBytes("second archive generation")
+    vary secondReceipt := await secondArchivist.ArchiveAsync("memory", "sample-state", secondState)
+    vary firstStillValid := await host.RestoreSubstateAsync(receipt)
+    vary secondRestored := await secondArchivist.RestoreAsync(secondReceipt)
+    # cs: Check(firstStillValid.State.SequenceEqual(state) && secondRestored.State.SequenceEqual(secondState),
+        # cs: "archive tokens prevent snapshot collisions across archivist restarts");
+
+    # cs: await host.RegenerateFileAsync(receipt, "recovered/state.bin");
+    vary regenerated := await File.ReadAllBytesAsync(Path.Combine(root, "recovered", "state.bin"))
+    # cs: Check(regenerated.SequenceEqual(state), "file regenerator writes an atomic recovered file");
+
+    vary stream := new List<byte>()
+    # cs: await foreach (var chunk in host.ReplayStreamAsync(receipt, 7)) stream.AddRange(chunk.ToArray());
+    # cs: Check(stream.SequenceEqual(state), "stream regenerator replays bounded chunks in order");
+
+    # cs: Check(host.StoragePlan.MaxConcurrentReads == 4, "unified storage facade applies SSD queue profile");
+    # cs: Check(StoragePlanner.Create(new StorageProfile(StorageMedium.Rotational, 8)).MaxConcurrentReads == 1,
+        # cs: "unified storage facade applies HDD-safe queue profile");
+
+    vary traversalRejected := false
+    # cs: try { await host.RegenerateFileAsync(receipt, "../outside.bin"); }
+    # cs: catch (UnauthorizedAccessException) { traversalRejected = true; }
+    # cs: Check(traversalRejected, "storage root rejects path traversal");
+
+    vary archiveOverwriteRejected := false
+    # cs: try { await host.RegenerateFileAsync(receipt, "Archive/v1/memory/overwrite.json"); }
+    # cs: catch (UnauthorizedAccessException) { archiveOverwriteRejected = true; }
+    # cs: Check(archiveOverwriteRejected, "file regeneration cannot overwrite the snapshot archive namespace");
+
+    # cs: using var limitedHost = new ResourceOrchestratorHost(root, 1024, new[] { HostCapability.TaskPlanning });
+    vary capabilityRejected := false
+    # cs: try { await limitedHost.ArchiveSubstateAsync("memory", "denied", state); }
+    # cs: catch (UnauthorizedAccessException) { capabilityRejected = true; }
+    # cs: Check(capabilityRejected, "capability gate denies ungranted archive operation");
+    # cs: Check(!limitedHost.GrantedCapabilities.Contains(HostCapability.FileRegeneration) &&
+        # cs: !limitedHost.GrantedCapabilities.Contains(HostCapability.StreamReplay),
+        # cs: "capability gate exposes only explicit grants");
+
+    vary tamperReceipt := await host.ArchiveSubstateAsync("memory", "tamper-check", state)
+    # cs: await File.WriteAllTextAsync(Path.Combine(root, tamperReceipt.RelativePath), "not-json");
+    vary tamperRejected := false
+    # cs: try { await host.RestoreSubstateAsync(tamperReceipt); }
+    # cs: catch (InvalidDataException) { tamperRejected = true; }
+    # cs: Check(tamperRejected, "snapshot archive rejects malformed or tampered envelopes");
+
+    emit $"DAK resource-orchestrator conformance: PASS ({checks.Count} checks)"
+    # cs: foreach (var check in checks) Console.WriteLine($"  PASS {check}");
+}
+# cs: finally
+# cs: {
+    # cs: if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+}

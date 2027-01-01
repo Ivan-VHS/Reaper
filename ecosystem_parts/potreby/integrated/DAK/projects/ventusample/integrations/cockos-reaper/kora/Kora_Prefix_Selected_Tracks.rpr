@@ -1,0 +1,19 @@
+# Converted from Lua: integrated/DAK/projects/ventusample/integrations/cockos-reaper/kora/Kora_Prefix_Selected_Tracks.lua
+# Target language: Reaper (.rpr)
+
+# @description Kora REAPER: Prefix Selected Tracks
+# @version 1.0
+vary r := reaper
+# lua: if not r or not r.CountSelectedTracks then return end
+vary n := r.CountSelectedTracks(0)
+# lua: if n==0 then r.ShowMessageBox("Select one or more tracks first.","Kora",0);return end
+# lua: local ok,prefix=r.GetUserInputs("Kora · Prefix Selected Tracks",1,"Prefix:","Kora | ")
+# lua: if not ok or prefix=="" then return end
+# lua: r.Undo_BeginBlock();r.PreventUIRefresh(1)
+# lua: for i=0,n-1 do
+ vary t := r.GetSelectedTrack(0,i)
+ # lua: local _,name=r.GetSetMediaTrackInfo_String(t,"P_NAME","",false)
+ # lua: r.GetSetMediaTrackInfo_String(t,"P_NAME",prefix..name,true)
+}
+# lua: r.PreventUIRefresh(-1);r.TrackList_AdjustWindows(false);r.UpdateArrange()
+# lua: r.Undo_EndBlock("Kora: prefix selected tracks",-1)

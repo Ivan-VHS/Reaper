@@ -1,0 +1,107 @@
+# Converted from Python: tests/test_workbench_labs.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from kaskad_k3.labs import K3LabError, Worksheet, build_plot_points, export_csv, import_csv, load_worksheet, matrix_add, matrix_determinant, matrix_multiply, matrix_transpose, save_worksheet
+# class WorksheetTests(unittest.TestCase)
+craft WorksheetTests__test_closed_formula_arithmetic_and_ranges(self) {
+    make sheet := Worksheet({"A1": "1k", "B1": "2", "C1": "=A1+B1", "A2": "3", "B2": "4", "C2": "=PRODUCT(A1:B2)", "D1": "=SUM(A1:C2)"})
+    make _ := self["assertEqual"](sheet["evaluate_cell"]("C1"), "1k2")
+    make _ := self["assertEqual"](sheet["evaluate_cell"]("C2"), "24k")
+    make _ := self["assertEqual"](sheet["evaluate_cell"]("D1"), "26k11")
+}
+
+craft WorksheetTests__test_blank_cells_are_zero(self) {
+    make sheet := pick(false, Worksheet({"A1": "=SUM(A1:B2)"}), Worksheet())
+    make _ := self["assertEqual"](sheet["evaluate_cell"]("L20"), "0")
+    make _ := sheet["set_cell"]("A1", "2")
+    make _ := sheet["set_cell"]("B1", "=A1*L20")
+    make _ := self["assertEqual"](sheet["evaluate_cell"]("B1"), "0")
+}
+
+craft WorksheetTests__test_circular_reference_is_rejected(self) {
+    # py-with: self.assertRaisesRegex(K3LabError, 'Circular')
+    make _ := Worksheet({"A1": "=B1", "B1": "=A1"})["evaluate_all"]()
+}
+
+craft WorksheetTests__test_unsupported_formula_is_rejected(self) {
+    each formula in ["=__import__('os')", "=A1/ B1", "=SUM(A1)", "=A21"] {
+        # py-with: self.subTest(formula=formula)
+        # py-with: self.assertRaises(K3LabError)
+        make _ := Worksheet({"A1": formula})["evaluate_all"]()
+    }
+}
+
+craft WorksheetTests__test_cell_and_sheet_bounds(self) {
+    # py-with: self.assertRaises(K3LabError)
+    make _ := Worksheet({"M1": "1"})
+    # py-with: self.assertRaises(K3LabError)
+    make _ := Worksheet({"A1": ("1" * 129)})
+    # py-with: self.assertRaises(K3LabError)
+    make _ := Worksheet({"A1": "=A2", "A2": "=A1"})["evaluate_all"]()
+}
+
+craft WorksheetTests__test_versioned_atomic_roundtrip(self) {
+    make sheet := Worksheet({"A1": "1k", "B1": "=A1+1"})
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(temporary) / "test.kwsheet.json")
+    make _ := save_worksheet(sheet, path)
+    make loaded := load_worksheet(path)
+    make _ := self["assertEqual"](loaded["cells"], sheet["cells"])
+    make _ := self["assertEqual"](loaded["evaluate_cell"]("B1"), "1k1")
+}
+
+craft WorksheetTests__test_csv_roundtrip_keeps_source_inputs(self) {
+    make sheet := Worksheet({"A1": "1", "B1": "=A1+2"})
+    make loaded := import_csv(export_csv(sheet))
+    make _ := self["assertEqual"](loaded["cells"], sheet["cells"])
+    make _ := self["assertEqual"](loaded["evaluate_cell"]("B1"), "3")
+}
+
+# class MatrixLabTests(unittest.TestCase)
+craft MatrixLabTests__test_addition(self) {
+    make _ := self["assertEqual"](matrix_add([["1", "2"]], [["3", "4"]]), [["4", "6"]])
+}
+
+craft MatrixLabTests__test_multiplication(self) {
+    make _ := self["assertEqual"](matrix_multiply([["1", "2"], ["3", "4"]], [["5"], ["6"]]), [["17"], ["39"]])
+}
+
+craft MatrixLabTests__test_transpose(self) {
+    make _ := self["assertEqual"](matrix_transpose([["1", "2", "3"], ["4", "5", "6"]]), [["1", "4"], ["2", "5"], ["3", "6"]])
+}
+
+craft MatrixLabTests__test_determinant(self) {
+    make _ := self["assertEqual"](matrix_determinant([["1", "2"], ["3", "4"]]), "-2")
+    make _ := self["assertEqual"](matrix_determinant([["1", "2", "3"], ["0", "1", "4"], ["5", "6", "0"]]), "1")
+}
+
+craft MatrixLabTests__test_shape_and_size_errors_are_explicit(self) {
+    # py-with: self.assertRaisesRegex(K3LabError, 'equal dimensions')
+    make _ := matrix_add([["1"]], [["1", "2"]])
+    # py-with: self.assertRaisesRegex(K3LabError, 'left columns')
+    make _ := matrix_multiply([["1", "2"]], [["1"]])
+    # py-with: self.assertRaisesRegex(K3LabError, 'square')
+    make _ := matrix_determinant([["1", "2"]])
+}
+
+# class PlotStudioTests(unittest.TestCase)
+craft PlotStudioTests__test_plot_points_preserve_exact_source_values(self) {
+    make points := build_plot_points(["1", "1k", "-2"])
+    make _ := self["assertEqual"]("[point.exact_value for point in points]", [1, 1000, (-2)])
+    make _ := self["assertEqual"]("[point.source_value for point in points]", ["1", "1k", "-2"])
+}
+
+craft PlotStudioTests__test_plot_limits_and_invalid_numbers(self) {
+    # py-with: self.assertRaises(K3LabError)
+    make _ := build_plot_points(["1"])
+    # py-with: self.assertRaises(K3LabError)
+    make _ := build_plot_points(["1", "x"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

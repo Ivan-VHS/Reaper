@@ -1,0 +1,61 @@
+# Converted from Python: source-portfolio/OPlague/tests/test_softgpu_evidence.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from tools.softgpu_evidence import ReportError, inspect_report_bytes, validate_report
+craft valid_report() {
+    yield {"schema": "pytyliki.softgpu-device-report.v1", "provider": "pytyliki-softgpu", "backend": "cpu-scalar", "device_name": "Pytyliki Software GPU", "api_version": 1, "max_width": 4096, "max_height": 4096, "memory_budget_bytes": 268435456, "feature_bits": 7, "hardware_accelerated": false, "controls_performed": false, "completed_commands": 4, "scalar_operations": 128, "bytes_touched": 512}
+}
+
+# class SoftwareGpuEvidenceTests(unittest.TestCase)
+craft SoftwareGpuEvidenceTests__test_valid_report_becomes_untrusted_read_only_evidence(self) {
+    make raw := json["dumps"](valid_report(), [",", ":"])["encode"]("utf-8")
+    make evidence := inspect_report_bytes(raw)
+    make _ := self["assertEqual"](evidence["schema"], "oplage.software-gpu-evidence.v1")
+    make _ := self["assertFalse"](evidence["hardware_device"])
+    make _ := self["assertFalse"](evidence["hardware_accelerated"])
+    make _ := self["assertFalse"](evidence["controls_performed"])
+    make _ := self["assertEqual"](evidence["verification"], "schema_and_bounds_only")
+    make _ := self["assertEqual"](len(evidence["source_report_sha256"]), 64)
+}
+
+craft SoftwareGpuEvidenceTests__test_hardware_claim_is_rejected(self) {
+    make report := valid_report()
+    # py-assign: report['hardware_accelerated'] = True
+    vary _tmp_assign := true
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuEvidenceTests__test_out_of_range_dimensions_are_rejected(self) {
+    make report := valid_report()
+    # py-assign: report['max_width'] = 16384
+    vary _tmp_assign := 16384
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuEvidenceTests__test_extra_fields_are_rejected(self) {
+    make report := valid_report()
+    # py-assign: report['temperature_c'] = 55
+    vary _tmp_assign := 55
+    # py-with: self.assertRaises(ReportError)
+    make _ := validate_report(report)
+}
+
+craft SoftwareGpuEvidenceTests__test_duplicate_keys_are_rejected(self) {
+    make raw := "b'{\"schema\":\"pytyliki.softgpu-device-report.v1\",\"schema\":\"other\"}'"
+    # py-with: self.assertRaises(ReportError)
+    make _ := inspect_report_bytes(raw)
+}
+
+craft SoftwareGpuEvidenceTests__test_oversized_input_is_rejected(self) {
+    # py-with: self.assertRaises(ReportError)
+    make _ := inspect_report_bytes(("b' '" * ((64 * 1024) + 1)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

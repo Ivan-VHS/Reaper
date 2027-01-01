@@ -1,0 +1,209 @@
+# Converted from Python: tests/test_agent_workbench.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+make MODULE_PATH := (((Path(__file__)["parents"][1] / "native") / "security") / "dak-agent-workbench.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("dak_agent_workbench", MODULE_PATH)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make workbench := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](workbench)
+craft valid_manifest() {
+    yield {"schema": "dak.agent-task.v1", "task_id": "refactor-check", "description": "Run a task in a disposable workspace.", "inputs": ["src", "tests"], "command": ["python3", "-m", "tool", "--fix"], "checks": [{"name": "unit", "command": ["python3", "-m", "unittest", "discover"]}, {"name": "lint", "command": ["python3", "-m", "ruff", "check", "."]}], "limits": {"wall_seconds": 120, "cpu_seconds": 60}}
+}
+
+# class ManifestTests(unittest.TestCase)
+craft ManifestTests__test_accepts_valid_manifest_and_fills_safe_defaults(self) {
+    make result := workbench["validate_manifest"](valid_manifest())
+    make _ := self["assertEqual"](result["schema"], "dak.agent-task.v1")
+    make _ := self["assertEqual"](result["limits"]["memory_mib"], 2048)
+    make _ := self["assertEqual"](len(result["checks"]), 2)
+}
+
+craft ManifestTests__test_rejects_path_traversal_absolute_and_overlapping_inputs(self) {
+    each inputs in [["../outside"], ["/etc/passwd"], ["src", "src/private.py"]] {
+        # py-with: self.subTest(inputs=inputs)
+        make document := valid_manifest()
+        # py-assign: document['inputs'] = inputs
+        vary _tmp_assign := inputs
+        # py-with: self.assertRaises(workbench.WorkbenchError)
+        make _ := workbench["validate_manifest"](document)
+    }
+}
+
+craft ManifestTests__test_rejects_shell_string_and_unknown_fields(self) {
+    vary document := valid_manifest()
+    # py-assign: document['command'] = 'python3 -m pytest'
+    vary _tmp_assign := "python3 -m pytest"
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["validate_manifest"](document)
+    change document := valid_manifest()
+    # py-assign: document['network'] = True
+    change _tmp_assign := true
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["validate_manifest"](document)
+}
+
+craft ManifestTests__test_rejects_missing_evaluation_and_unbounded_limits(self) {
+    vary document := valid_manifest()
+    # py-assign: document['checks'] = []
+    vary _tmp_assign := []
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["validate_manifest"](document)
+    change document := valid_manifest()
+    # py-assign: document['limits'] = {'memory_mib': 999999}
+    change _tmp_assign := {"memory_mib": 999999}
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["validate_manifest"](document)
+}
+
+craft ManifestTests__test_rejects_cpu_budget_larger_than_wall_budget(self) {
+    make document := valid_manifest()
+    # py-assign: document['limits'] = {'wall_seconds': 10, 'cpu_seconds': 11}
+    vary _tmp_assign := {"wall_seconds": 10, "cpu_seconds": 11}
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["validate_manifest"](document)
+}
+
+# class WorkspaceTests(unittest.TestCase)
+craft WorkspaceTests__test_copies_only_allowlisted_inputs(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source := (root / "source")
+    make proposal := (root / "proposal")
+    make _ := (source / "src")["mkdir"](true)
+    make _ := (source / "tests")["mkdir"]()
+    make _ := (source / ".git")["mkdir"]()
+    make _ := ((source / "src") / "app.py")["write_text"]("original", "utf-8")
+    make _ := ((source / "tests") / "test_app.py")["write_text"]("pass", "utf-8")
+    make _ := ((source / ".git") / "config")["write_text"]("private", "utf-8")
+    make _ := (source / ".env")["write_text"]("secret", "utf-8")
+    make stats := workbench["prepare_workspace"](source, proposal, ["src", "tests"])
+    make _ := self["assertTrue"](((proposal / "src") / "app.py")["is_file"]())
+    make _ := self["assertFalse"]((proposal / ".git")["exists"]())
+    make _ := self["assertFalse"]((proposal / ".env")["exists"]())
+    make _ := self["assertEqual"](stats["entries"], 4)
+}
+
+craft WorkspaceTests__test_rejects_symlinks_inside_input_tree(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source := (root / "source")
+    make proposal := (root / "proposal")
+    make _ := source["mkdir"]()
+    make outside := (root / "outside.txt")
+    make _ := outside["write_text"]("not allowed", "utf-8")
+    make _ := (source / "link.txt")["symlink_to"](outside)
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["prepare_workspace"](source, proposal, ["link.txt"])
+}
+
+craft WorkspaceTests__test_rejects_credentials_in_nested_input_tree(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(temporary)
+    make source := (root / "source")
+    make proposal := (root / "proposal")
+    make _ := (source / "src")["mkdir"](true)
+    make _ := ((source / "src") / "id_rsa")["write_text"]("private key", "utf-8")
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["prepare_workspace"](source, proposal, ["src"])
+}
+
+# class RunTests(unittest.TestCase)
+craft RunTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.source = self.root / 'source'
+    change _tmp_assign := (self["root"] / "source")
+    # py-assign: self.runs = self.root / 'runs'
+    change _tmp_assign := (self["root"] / "runs")
+    # py-assign: self.sandbox = self.root / 'dak-sandbox.py'
+    change _tmp_assign := (self["root"] / "dak-sandbox.py")
+    make _ := self["sandbox"]["write_text"]("# mocked by subprocess.run in tests\n", "utf-8")
+    make _ := (self["source"] / "src")["mkdir"](true)
+    make _ := (self["source"] / "tests")["mkdir"]()
+    make _ := ((self["source"] / "src") / "app.py")["write_text"]("original\n", "utf-8")
+    make _ := ((self["source"] / "tests") / "test_app.py")["write_text"]("assert True\n", "utf-8")
+    # py-assign: self.manifest = workbench.validate_manifest(valid_manifest())
+    change _tmp_assign := workbench["validate_manifest"](valid_manifest())
+}
+
+craft RunTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft RunTests__test_passed_run_keeps_proposal_separate_and_evaluates_read_only(self) {
+    make calls := []
+    craft fake_run(argv) {
+        make _ := calls["append"](argv)
+        if (len(calls) == 1) {
+            make workspace := Path(argv[(argv["index"]("--workspace") + 1)])
+            make _ := ((workspace / "src") / "app.py")["write_text"]("proposed\n", "utf-8")
+        }
+        yield subprocess["CompletedProcess"](argv, 0)
+    }
+
+    # py-with: patch.object(workbench.subprocess, 'run', side_effect=fake_run)
+    # py-assign: code, run_dir, report = workbench.run_task(self.manifest, self.source, self.runs, self.sandbox)
+    vary _tmp_assign := workbench["run_task"](self["manifest"], self["source"], self["runs"], self["sandbox"])
+    make code := _tmp_assign[0]
+    make run_dir := _tmp_assign[1]
+    make report := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0)
+    make _ := self["assertEqual"](report["status"], "passed")
+    make _ := self["assertEqual"](len(calls), 3)
+    make _ := self["assertNotIn"]("--read-only", calls[0])
+    make _ := self["assertIn"]("--read-only", calls[1])
+    make _ := self["assertIn"]("--read-only", calls[2])
+    make _ := self["assertEqual"](((self["source"] / "src") / "app.py")["read_text"]("utf-8"), "original\n")
+    make _ := self["assertEqual"]((((run_dir / "workspace") / "src") / "app.py")["read_text"]("utf-8"), "proposed\n")
+    make _ := self["assertTrue"]((run_dir / "report.json")["is_file"]())
+    make _ := self["assertEqual"](len(report["outputs"]), 2)
+    make _ := self["assertFalse"](report["execution"]["source_workspace_modified"])
+}
+
+craft RunTests__test_failed_task_skips_evaluations(self) {
+    # py-with: patch.object(workbench.subprocess, 'run', return_value=subprocess.CompletedProcess([], 7))
+    # py-assign: code, _, report = workbench.run_task(self.manifest, self.source, self.runs, self.sandbox)
+    vary _tmp_assign := workbench["run_task"](self["manifest"], self["source"], self["runs"], self["sandbox"])
+    make code := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make report := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 1)
+    make _ := self["assertEqual"](report["status"], "failed")
+    make _ := self["assertEqual"](report["task"]["exit_code"], 7)
+    make _ := self["assertEqual"](report["checks"], [])
+    make _ := self["assertEqual"](runner["call_count"], 1)
+}
+
+craft RunTests__test_failed_evaluation_fails_run_and_stops_later_checks(self) {
+    make results := [subprocess["CompletedProcess"]([], 0), subprocess["CompletedProcess"]([], 4)]
+    # py-with: patch.object(workbench.subprocess, 'run', side_effect=results)
+    # py-assign: code, _, report = workbench.run_task(self.manifest, self.source, self.runs, self.sandbox)
+    vary _tmp_assign := workbench["run_task"](self["manifest"], self["source"], self["runs"], self["sandbox"])
+    make code := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    make report := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 1)
+    make _ := self["assertEqual"](report["status"], "failed")
+    make _ := self["assertEqual"](len(report["checks"]), 1)
+    make _ := self["assertFalse"](report["checks"][0]["passed"])
+    make _ := self["assertEqual"](runner["call_count"], 2)
+}
+
+craft RunTests__test_rejects_nested_runs_directory(self) {
+    # py-with: self.assertRaises(workbench.WorkbenchError)
+    make _ := workbench["run_task"](self["manifest"], self["source"], (self["source"] / "agent-runs"), self["sandbox"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,85 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/impact.py
+# Target language: Reaper (.rpr)
+
+# Deterministic semantic impact-profile catalogue for Reaper.
+#
+# Ranks are ordinal lexical weights (1..5), not physical measurements.
+# py-import: from __future__ import annotations
+# py-import: from typing import Any
+make DIMENSIONS := ["acoustic", "scale", "kinetic", "reach", "impulse"]
+make _ROWS := [[1, "Грохот", "Массивный", "Баллистический", [5, 5, 4, 3, 4]], [2, "Громыхание", "Громоздкий", "Ракетный", [5, 5, 5, 4, 5]], [3, "Раскат", "Объёмный", "Снарядный", [4, 4, 4, 3, 4]], [4, "Рокот", "Крупный", "Артиллерийский", [5, 4, 4, 4, 4]], [5, "Гул", "Гигантский", "Гиперзвуковой", [5, 5, 5, 5, 5]], [6, "Рёв", "Исполинский", "Сверхзвуковой", [5, 5, 5, 4, 5]], [7, "Рев", "Огромный", "Ударный", [4, 5, 4, 3, 5]], [8, "Бум", "Могучий", "Импульсный", [4, 4, 5, 3, 5]], [9, "Удар", "Мощный", "Кинетический", [4, 4, 5, 3, 5]], [10, "Треск", "Тяжеловесный", "Реактивный", [4, 4, 5, 3, 4]], [11, "Трещание", "Основательный", "Траекторный", [3, 4, 4, 4, 3]], [12, "Бах", "Монументальный", "Динамический", [5, 5, 5, 4, 5]], [13, "Грохотание", "Колоссальный", "Разгонный", [5, 5, 5, 4, 5]], [14, "Раскатистость", "Внушительный", "Ускоренный", [4, 4, 5, 3, 4]], [15, "Громогласие", "Габаритный", "Снарядоподобный", [5, 5, 4, 4, 4]], [16, "Громоподобие", "Тяжёлый", "Пробивной", [5, 5, 4, 3, 5]], [17, "Шум", "Дородный", "Разрушительный", [3, 4, 3, 2, 3]], [18, "Резонанс", "Крепкий", "Мощностной", [4, 4, 3, 3, 4]], [19, "Рокотание", "Масштабный", "Дальнобойный", [4, 5, 4, 5, 4]], [20, "Оглушительность", "Великолепный", "Гиперскоростной", [5, 5, 5, 5, 5]]]
+make _PROFILES := tuple("({'id': row[0], 'sound': row[1], 'scale': row[2], 'motion': row[3], 'ranks': dict(zip(DIMENSIONS, row[4]))} for row in _ROWS)")
+craft catalog() {
+    # Return independent copies of all 20 profiles.
+    yield "[{**profile, 'ranks': dict(profile['ranks'])} for profile in _PROFILES]"
+}
+
+craft search_profiles(query) {
+    # Find profiles when every query token matches a phrase component.
+    if ((not isinstance(query, str)) or (not query["strip"]())) {
+        # py-stmt: raise ValueError('query must be non-empty text')
+    }
+    make terms := query["casefold"]()["split"]()
+    make matches := []
+    each profile in _PROFILES {
+        make haystack := " "["join"]([profile["sound"], profile["scale"], profile["motion"]])["casefold"]()
+        if all("(term in haystack for term in terms)") {
+            make _ := matches["append"](profile)
+        }
+    }
+    yield "[{**profile, 'ranks': dict(profile['ranks'])} for profile in matches]"
+}
+
+craft find_profile(query) {
+    # Resolve a profile by numeric ID or an exact/partial lexical query.
+    if isinstance(query, bool) {
+        # py-stmt: raise ValueError('profile query must be an ID or text')
+    }
+    if isinstance(query, int) {
+        vary matches := "[profile for profile in _PROFILES if profile['id'] == query]"
+    } else {
+        vary matches := search_profiles(query)
+    }
+    if (not matches) {
+        # py-stmt: raise ValueError(f'no impact profile matches: {query}')
+    }
+    if (len(matches) > 1) {
+        # py-stmt: raise ValueError(f'ambiguous impact profile query: {query}')
+    }
+    make profile := matches[0]
+    yield {"ranks": dict(profile["ranks"])}
+}
+
+craft rank_profiles(profiles, dimension) {
+    # Stable descending sort by one declared ordinal dimension.
+    if (not (dimension in DIMENSIONS)) {
+        # py-stmt: raise ValueError(f"unknown dimension {dimension!r}; expected one of {', '.join(DIMENSIONS)}")
+    }
+    if (not isinstance(profiles, [list, tuple])) {
+        # py-stmt: raise TypeError('profiles must be a list')
+    }
+    each profile in profiles {
+        if (not isinstance(profile, dict)) {
+            # py-stmt: raise TypeError('each profile must be a map')
+        }
+        make ranks := profile["get"]("ranks")
+        if (not isinstance(ranks, dict)) {
+            # py-stmt: raise ValueError('profile is missing its ranks map')
+        }
+        make value := ranks["get"](dimension)
+        if (isinstance(value, bool) or (not isinstance(value, int)) or (not ((1 <= value) and (value <= 5)))) {
+            # py-stmt: raise ValueError(f'profile has an invalid {dimension!r} rank')
+        }
+    }
+    yield sorted(profiles, "lambda item: item['ranks'][dimension]", true)
+}
+
+craft format_catalog() {
+    make lines := ["Impact profile lexicon (20 semantic profiles; ordinal ranks 1..5):", "ID | sound | scale | motion | acoustic scale kinetic reach impulse"]
+    each profile in _PROFILES {
+        make ranks := profile["ranks"]
+        make _ := lines["append"]((text(profile["id"]) ++ " | " ++ text(profile["sound"]) ++ " | " ++ text(profile["scale"]) ++ " | " ++ text(profile["motion"]) ++ " | " + " "["join"]("(str(ranks[key]) for key in DIMENSIONS)")))
+    }
+    make _ := lines["append"]("Ranks are lexical ordering aids, not physical measurements.")
+    yield "\n"["join"](lines)
+}

@@ -1,0 +1,73 @@
+# Pytyliki Core function-first subset v1.
+# This file is parsed and type/effect checked; it is not executed or code-generated.
+module core.primitives;
+target x86_64;
+
+fn checked_sum(left: u64, right: u64) -> result_u64 effects(pure) {
+    return checked.add_u64(left, right);
+}
+
+fn compose(left: u64, right: u64) -> result_u64 effects(pure) {
+    let total: result_u64 = checked_sum(left, right);
+    return total;
+}
+
+fn extract_flags(word: u64) -> result_u64 effects(pure) {
+    return bits.extract_u64(word, 4, 8);
+}
+
+fn insert_flags(word: u64, flags: u64) -> result_u64 effects(pure) {
+    return bits.insert_u64(word, flags, 4, 8);
+}
+
+fn rotate(word: u64, count: u32) -> u64 effects(pure) {
+    return bits.rotate_left_u64(word, count);
+}
+
+fn copy_bytes(target: mut_bytes, source: bytes, count: usize) -> result_void effects(memory_read, memory_write) {
+    return memory.copy(target, source, count);
+}
+
+fn fill_bytes(target: mut_bytes, value: u8, count: usize) -> result_void effects(memory_write) {
+    return memory.fill(target, value, count);
+}
+
+fn valid_text(source: bytes) -> bool effects(memory_read) {
+    return string.validate_utf8(source);
+}
+
+fn text_size(source: str) -> usize effects(pure) {
+    return string.byte_length(source);
+}
+
+fn compare_counter(counter: atomic_u32, expected: u32, desired: u32) -> bool effects(concurrency) {
+    return atomic.compare_exchange_u32(counter, expected, desired, acq_rel, acquire);
+}
+
+fn publish_counter(counter: atomic_u32, value: u32) -> unit effects(concurrency) {
+    atomic.store_u32(counter, value, release);
+    concurrency.fence(seq_cst);
+    return;
+}
+
+fn read_stream(reader: io_reader, target: mut_bytes) -> result_usize effects(io_read, memory_write) {
+    return io.read(reader, target);
+}
+
+fn write_stream(writer: io_writer, source: bytes) -> result_usize effects(io_write, memory_read) {
+    return io.write(writer, source);
+}
+
+fn record_counter(sink: telemetry_sink, value: u64) -> unit effects(telemetry) {
+    telemetry.counter(sink, "instructions", value);
+    telemetry.event(sink, "sampled", value);
+    return;
+}
+
+comptime fn generated_table() -> const_bytes effects(comptime) {
+    return comptime.repeat_u8(0xA5, 4);
+}
+
+comptime fn view_size() -> usize effects(comptime) {
+    return comptime.sizeof("bytes");
+}

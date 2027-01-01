@@ -1,0 +1,76 @@
+# Converted from Python: tests/test_evidence_case.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.evidence_case import EvidenceCaseError, append_evidence, load_case, new_case, save_case, verify_case
+# class EvidenceCaseTests(unittest.TestCase)
+craft EvidenceCaseTests__test_append_and_verify_hash_chain(self) {
+    vary case_py := new_case("repair-2026-01", 100)
+    change case_py := append_evidence(case_py, "device.snapshot", "pnp.inventory", {"device_count": 3, "unknown_fields": ["driver_date"]}, 101)
+    change case_py := append_evidence(case_py, "package.inspection", "udrv.inspector", {"files_verified": 4, "signature_state": "unknown"}, 102)
+    make report := verify_case(case_py)
+    make _ := self["assertTrue"](report["valid"])
+    make _ := self["assertEqual"](report["entry_count"], 2)
+    make _ := self["assertEqual"](case_py["entries"][1]["sequence"], 2)
+    make _ := self["assertEqual"](case_py["entries"][1]["previous_entry_sha256"], case_py["entries"][0]["entry_sha256"])
+}
+
+craft EvidenceCaseTests__test_payload_or_chain_mutation_is_detected(self) {
+    make case_py := append_evidence(new_case("case-a", 1), "inventory", "pnp", {"count": 1}, 2)
+    make mutated := json["loads"](json["dumps"](case_py))
+    # py-assign: mutated['entries'][0]['payload']['count'] = 2
+    vary _tmp_assign := 2
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'payload digest mismatch')
+    make _ := verify_case(mutated)
+}
+
+craft EvidenceCaseTests__test_sequence_and_timestamp_must_be_monotonic(self) {
+    make case_py := append_evidence(new_case("case-b", 10), "inventory", "pnp", {"count": 1}, 11)
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'must not regress')
+    make _ := append_evidence(case_py, "inventory", "pnp", {"count": 2}, 10)
+    make broken := json["loads"](json["dumps"](case_py))
+    # py-assign: broken['entries'][0]['sequence'] = 4
+    vary _tmp_assign := 4
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'non-contiguous sequence')
+    make _ := verify_case(broken)
+}
+
+craft EvidenceCaseTests__test_duplicate_keys_and_unknown_fields_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "duplicate.json")
+    make _ := path["write_text"]("{\"schema\":\"x\",\"schema\":\"y\"}", "utf-8")
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'duplicate JSON key')
+    make _ := load_case(path)
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'fields do not match')
+    make _ := verify_case({"schema": "oplague.evidence-case.v1", "version": 1, "case_id": "a", "created_at_utc": 1, "entries": [], "extra": true})
+}
+
+craft EvidenceCaseTests__test_bounds_and_tokens(self) {
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'ASCII token')
+    make _ := new_case("../outside")
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'payload must be an object')
+    make _ := append_evidence(new_case("safe", 1), "kind", "source", [1, 2], 2)
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'finite')
+    make _ := append_evidence(new_case("safe", 1), "kind", "source", {"value": float("nan")}, 2)
+}
+
+craft EvidenceCaseTests__test_save_is_no_overwrite_by_default(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "case.json")
+    make case_py := new_case("case-c", 1)
+    make _ := save_case(path, case_py)
+    make _ := self["assertEqual"](verify_case(load_case(path))["entry_count"], 0)
+    # py-with: self.assertRaisesRegex(EvidenceCaseError, 'already exists')
+    make _ := save_case(path, case_py)
+    make updated := append_evidence(case_py, "inventory", "pnp", {"count": 0}, 2)
+    make _ := save_case(path, updated, true)
+    make _ := self["assertEqual"](verify_case(load_case(path))["entry_count"], 1)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,43 @@
+import "../research/file_asset_integrity.rpr" as assets
+
+make digest_a := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+make digest_b := "cb8379ac2098aa165029e3938a51da0bcecfc008fd6795f401178647f96c5b34"
+make source_a := [
+    assets.KASKAD_ASSET_SCHEMA, "asset-001", "paper-001", "revision-a",
+    "papers/definition.pdf", 4096, digest_a, "source_document",
+    "not_compared", 1796428800000, "not-a-proof"
+]
+make source_copy := [
+    assets.KASKAD_ASSET_SCHEMA, "asset-002", "paper-001", "revision-a",
+    "archive/definition-copy.pdf", 4096, digest_a, "source_document",
+    "matches_reference", 1796428800000, "not-a-proof"
+]
+make source_changed := [
+    assets.KASKAD_ASSET_SCHEMA, "asset-003", "paper-001", "revision-b",
+    "papers/definition.pdf", 5000, digest_b, "source_document",
+    "mismatch", 1796515200000, "not-a-proof"
+]
+make unsafe_source := [
+    assets.KASKAD_ASSET_SCHEMA, "asset-004", "paper-001", "revision-a",
+    "../outside.pdf", 4096, digest_a, "source_document",
+    "not_compared", 1796428800000, "not-a-proof"
+]
+make forged_proof := [
+    assets.KASKAD_ASSET_SCHEMA, "asset-005", "paper-001", "revision-a",
+    "papers/definition.pdf", 4096, digest_a, "source_document",
+    "matches_reference", 1796428800000, "proven"
+]
+
+assert(assets.kaskad_asset_record_valid(source_a), "research source asset record accepted")
+assert(assets.kaskad_asset_record_valid(source_copy), "reference-linked asset record accepted")
+assert(not assets.kaskad_asset_record_valid(unsafe_source), "path traversal rejected")
+assert(not assets.kaskad_asset_record_valid(forged_proof), "file integrity record cannot claim proof")
+assert(assets.kaskad_asset_identity_relation(source_a, source_copy) == "byte-identical-content-only", "duplicate detection expresses bytes only")
+assert(assets.kaskad_asset_identity_relation(source_a, source_changed) == "different-content-or-size", "changed asset remains a separate source")
+assert(assets.kaskad_asset_revision_relation(source_a, source_copy) == "same-source-revision-and-content", "same revision and exact bytes identified")
+assert(assets.kaskad_asset_revision_relation(source_a, source_changed) == "different-source-revision", "revision changes remain visible")
+assert(not assets.kaskad_asset_mutation_allowed("delete"), "source deletion is never automated")
+assert(not assets.kaskad_asset_mutation_allowed("rename"), "source rename is never automated")
+assert(not assets.kaskad_claim_promotion_allowed(source_a), "file identity cannot promote a mathematical claim")
+
+emit "KASKAD_RESEARCH_ASSET_INTEGRITY:PASS"

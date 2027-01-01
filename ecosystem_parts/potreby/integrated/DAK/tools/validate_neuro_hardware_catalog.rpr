@@ -1,0 +1,92 @@
+# Converted from Python: integrated/DAK/tools/validate_neuro_hardware_catalog.py
+# Target language: Reaper (.rpr)
+
+# Validate the DAK Neuro Hardware Functions v1 catalogue without extra deps.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG_PATH := ((ROOT / "catalogs") / "neuro-hardware-functions.v1.json")
+make EXPECTED_FUNCTIONS := ["reverse_trace_step", "cold_difference", "cloud_power_plan", "copper_thermal_estimate", "pcb_load_assessment", "peripheral_power_sum", "boost_headroom", "hardware_equivalence", "system_equivalence", "system_debugger", "function_summator", "monopoly_summator", "neural_model_score"]
+craft validate_catalog(catalog) {
+    make errors := []
+    if (catalog["get"]("schema") != "dak.neuro-hardware-functions.v1") {
+        make _ := errors["append"]("unsupported schema")
+    }
+    if (catalog["get"]("version") != 1) {
+        make _ := errors["append"]("version must be 1")
+    }
+    if (catalog["get"]("owner") != "Ivan-VHS/DAK") {
+        make _ := errors["append"]("unexpected owner")
+    }
+    if (catalog["get"]("canonical_language") != "Reaper") {
+        make _ := errors["append"]("Reaper must remain the canonical policy language")
+    }
+    vary functions := catalog["get"]("functions")
+    if ((not isinstance(functions, list)) or (len(functions) != 13)) {
+        make _ := errors["append"]("catalogue must contain exactly 13 functions")
+        change functions := []
+    }
+    make identifiers := "[item.get('id') for item in functions if isinstance(item, dict)]"
+    if (len(identifiers) != len(functions)) {
+        make _ := errors["append"]("every function entry must be an object")
+    }
+    if (len(set(identifiers)) != len(identifiers)) {
+        make _ := errors["append"]("function identifiers must be unique")
+    }
+    if (set(identifiers) != EXPECTED_FUNCTIONS) {
+        make _ := errors["append"]("function identifiers do not match the v1 register")
+    }
+    each item in functions {
+        if (not isinstance(item, dict)) {
+            continue
+        }
+        each field in ["id", "reaper", "status", "domain", "effect", "boundary"] {
+            if ((not isinstance(item["get"](field), str)) or (not item[field])) {
+                make _ := errors["append"](text(item["get"]("id", "<unknown>")) ++ ": " ++ text(field) ++ " must be non-empty text")
+            }
+        }
+        if (not (item["get"]("status") in ["reference_and_host_native", "reaper_reference_only"])) {
+            make _ := errors["append"](text(item["get"]("id", "<unknown>")) ++ ": invalid maturity status")
+        }
+        if ((item["get"]("status") == "reference_and_host_native") and (not item["get"]("native"))) {
+            make _ := errors["append"](text(item["get"]("id", "<unknown>")) ++ ": native binding is required")
+        }
+    }
+    make limits := catalog["get"]("limits", {})
+    make expected_limits := {"scalar_magnitude": 1000000, "features_reaper": 128, "features_native_bitmask": 64, "trace_frames": 256, "power_devices_per_rail": 32, "function_terms": 128, "integer_exponent": 64, "market_share_total_min": 0.999, "market_share_total_max": 1.001}
+    each _item in expected_limits["items"]() {
+        if (limits["get"](key) != expected) {
+            make _ := errors["append"]("limit " ++ text(key) ++ " must equal " ++ text(expected))
+        }
+    }
+    make policy := catalog["get"]("effect_policy", {})
+    make required_false := ["remote_transfer_performed", "mmio", "dma", "irq", "firmware_write", "clock_write", "voltage_write", "fan_control", "driver_install", "cross_rail_power_transfer"]
+    if (policy["get"]("default_data_scope") != "local_only") {
+        make _ := errors["append"]("default data scope must be local_only")
+    }
+    each key in required_false {
+        if (policy["get"](key) != false) {
+            make _ := errors["append"]("effect " ++ text(key) ++ " must remain disabled")
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make catalog := json["loads"](CATALOG_PATH["read_text"]("utf-8"))
+    make errors := validate_catalog(catalog)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "DAK_NEURO_HARDWARE_CATALOG:PASS"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

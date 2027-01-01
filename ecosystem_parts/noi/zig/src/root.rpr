@@ -1,0 +1,42 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_noi_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Computes a bounded packed-frame allocation size. Stride is measured in pixels.
+# / Status: 0 success, 1 null output, 2 invalid dimensions/stride, 3 limit exceeded.
+# zig: export fn ivhs_noi_frame_bytes(
+    # zig: width: u32,
+    # zig: height: u32,
+    # zig: stride_pixels: u32,
+    # zig: bytes_per_pixel: u32,
+    # zig: max_bytes: u64,
+    # zig: out_bytes: ?*u64,
+# zig: ) callconv(.c) u8 {
+    make destination := out_bytes orelse return 1
+    # zig: if (width == 0 or height == 0 or stride_pixels < width or bytes_per_pixel == 0) return 2;
+
+    make row_bytes := @as(u64, stride_pixels) * @as(u64, bytes_per_pixel)
+    # zig: if (row_bytes == 0 or @as(u64, height) > max_bytes / row_bytes) return 3;
+    make total := row_bytes * @as(u64, height)
+    # zig: if (total > max_bytes) return 3;
+    # zig: destination.* = total;
+    yield 0
+}
+
+# zig: test "frame byte count respects stride and channel width" {
+    vary bytes := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_noi_frame_bytes(1920, 1080, 2048, 4, 16 * 1024 * 1024, &bytes));
+    # zig: try std.testing.expectEqual(@as(u64, 8_847_360), bytes);
+}
+
+# zig: test "frame byte count rejects invalid layouts and allocation limits" {
+    vary bytes := 0
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_noi_frame_bytes(1920, 1080, 1280, 4, 100_000_000, &bytes));
+    # zig: try std.testing.expectEqual(@as(u8, 3), ivhs_noi_frame_bytes(1920, 1080, 1920, 4, 1024, &bytes));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_noi_frame_bytes(1, 1, 1, 4, 4, null));
+}

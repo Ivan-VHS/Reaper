@@ -1,0 +1,36 @@
+# Converted from Python: integrated/Reaper/tests/test_security.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.security import CapabilityAuthority, CapabilityError, capability_scope, require_capability
+# class CapabilityTests(unittest.TestCase)
+craft CapabilityTests__test_capability_is_explicit_and_scoped(self) {
+    make authority := CapabilityAuthority("b'0123456789abcdef0123456789abcdef'")
+    make token := authority["issue"]("filesystem.read", "/tmp")
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := require_capability("filesystem.read", "/tmp")
+    # py-with: capability_scope(authority, token)
+    make _ := self["assertIs"](require_capability("filesystem.read", "/tmp"), token)
+    # py-with: self.assertRaises(CapabilityError)
+    make _ := require_capability("filesystem.read", "/tmp")
+}
+
+craft CapabilityTests__test_capability_is_bound_to_permission_and_subject(self) {
+    make authority := CapabilityAuthority("b'0123456789abcdef0123456789abcdef'")
+    make token := authority["issue"]("native.load", "/trusted/libsample.so")
+    make _ := self["assertTrue"](authority["verify"](token, "native.load", "/trusted/libsample.so"))
+    make _ := self["assertFalse"](authority["verify"](token, "native.load", "/other/lib.so"))
+    make _ := self["assertFalse"](authority["verify"](token, "filesystem.read", "/trusted/libsample.so"))
+}
+
+craft CapabilityTests__test_revocation_invalidates_existing_token(self) {
+    make authority := CapabilityAuthority("b'0123456789abcdef0123456789abcdef'")
+    make token := authority["issue"]("clock.read")
+    make _ := authority["revoke"](token)
+    make _ := self["assertFalse"](authority["verify"](token, "clock.read"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

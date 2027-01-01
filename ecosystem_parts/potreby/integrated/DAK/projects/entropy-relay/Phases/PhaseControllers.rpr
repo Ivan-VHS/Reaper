@@ -1,0 +1,465 @@
+# Converted from C#: integrated/DAK/projects/entropy-relay/Phases/PhaseControllers.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Numerics;
+# cs: using EntropyRelay.Core;
+
+# cs: namespace EntropyRelay.Phases;
+
+# cs: public sealed class PulseController
+# cs: {
+    # cs: private readonly double _frequency;
+
+    # cs: public PulseController(ulong seed)
+    # cs: {
+        vary random := new SeededRandom(seed)
+        # cs: _frequency = 1.05 + random.NextDouble() * 0.5;
+        # cs: PhaseAngle = random.NextDouble() * Math.Tau;
+    }
+
+    # cs: public double PhaseAngle { get; private set; }
+    # cs: public float Energy { get; private set; }
+    # cs: public float LastAccuracy { get; private set; }
+    # cs: public int PerfectPulses { get; private set; }
+
+    # cs: public float WaveValue => (float)Math.Sin(PhaseAngle);
+
+    craft Update(deltaSeconds) {
+
+    craft ApplyImpulse(impulse) {
+    # cs: {
+        vary distance := WrappedDistance(PhaseAngle, Math.PI / 2.0)
+        vary beatAccuracy := Math.Exp(-distance * distance * 2.9)
+        # cs: LastAccuracy = (float)(beatAccuracy * (0.75 + impulse.TimingAccuracy * 0.25));
+
+        # cs: if (LastAccuracy >= 0.68f)
+        # cs: {
+            # cs: Energy = Math.Min(100f, Energy + 18f * LastAccuracy);
+            # cs: PerfectPulses++;
+        }
+        # cs: else if (LastAccuracy >= 0.38f)
+        # cs: {
+            # cs: Energy = Math.Min(100f, Energy + 7f * LastAccuracy);
+        }
+
+        yield LastAccuracy
+    }
+
+    craft WrappedDistance(left, right) {
+    # cs: {
+        vary difference := left - right
+        yield Math.Abs(Math.Atan2(Math.Sin(difference), Math.Cos(difference)))
+    }
+}
+
+# cs: public sealed class OrbitController
+# cs: {
+    # cs: private readonly Vector2 _gateway = new(9.5f, 0.0f);
+    # cs: private readonly Vector2[] _planets;
+    # cs: private readonly float[] _planetMasses;
+    # cs: private Vector2 _wellPosition;
+    # cs: private bool _wellActive;
+    # cs: private double _stableTime;
+
+    # cs: public OrbitController(ulong seed)
+    # cs: {
+        vary random := new SeededRandom(seed)
+        # cs: Position = new Vector2(-9.0f, -3.2f);
+        # cs: Velocity = new Vector2(1.7f, 0.42f);
+        # cs: _planets =
+        # cs: [
+            # cs: new Vector2(-1.5f, 3.4f + (float)random.NextDouble()),
+            # cs: new Vector2(4.0f, -3.0f - (float)random.NextDouble())
+        # cs: ];
+        # cs: _planetMasses = [10f + (float)random.NextDouble() * 4f, 8f + (float)random.NextDouble() * 5f];
+    }
+
+    # cs: public Vector2 Position { get; private set; }
+    # cs: public Vector2 Velocity { get; private set; }
+    # cs: public float DistanceToGateway => Vector2.Distance(Position, _gateway);
+    # cs: public float RouteProgress => Math.Clamp(1f - DistanceToGateway / 19.5f, 0f, 1f);
+    # cs: public bool ReachedGateway { get; private set; }
+    # cs: public float HazardDamage { get; private set; }
+
+    craft Press() {
+
+    craft Release(impulse) {
+    # cs: {
+        # cs: _wellActive = false;
+        vary toGateway := SafeNormalize(_gateway - Position)
+        vary hold := (float)Math.Clamp(impulse.HoldDurationSeconds, 0.0, 1.8)
+        vary slingStrength := hold < 0.22f ? 1.05f : hold < 0.92f ? 2.15f : 1.35f
+        # cs: Velocity += toGateway * slingStrength;
+    }
+
+    craft Update(deltaSeconds, holdDurationSeconds) {
+    # cs: {
+        vary remaining := (float)deltaSeconds
+        # cs: while (remaining > 0f)
+        # cs: {
+            vary step := Math.Min(remaining, 1f / 120f)
+            # cs: Simulate(step, (float)holdDurationSeconds);
+            # cs: remaining -= step;
+        }
+
+        vary distance := DistanceToGateway
+        # cs: if (distance < 3.0f) Velocity *= 0.94f;
+        vary radialSpeed := Math.Abs(Vector2.Dot(Velocity, SafeNormalize(_gateway - Position)))
+        # cs: _stableTime = distance < 2.0f && radialSpeed < 3.8f ? _stableTime + deltaSeconds : Math.Max(0.0, _stableTime - deltaSeconds * 0.75);
+        # cs: ReachedGateway = _stableTime >= 0.7;
+    }
+
+    craft Simulate(deltaSeconds, holdDurationSeconds) {
+    # cs: {
+        vary acceleration := Vector2.Zero
+        # cs: if (_wellActive)
+        # cs: {
+            vary heading := SafeNormalize(Velocity)
+            vary wellDistance := 2.0f + Math.Clamp(holdDurationSeconds, 0f, 1.6f) * 3.4f
+            # cs: _wellPosition = Position + heading * wellDistance;
+            # cs: acceleration += Attraction(Position, _wellPosition, 24f, 1.8f);
+        }
+
+        # cs: for (var i = 0; i < _planets.Length; i++)
+        # cs: {
+            # cs: acceleration += Attraction(Position, _planets[i], _planetMasses[i], 2.2f);
+            vary planetDistance := Vector2.Distance(Position, _planets[i])
+            # cs: if (planetDistance < 1.05f)
+            # cs: {
+                # cs: HazardDamage = Math.Min(1f, HazardDamage + deltaSeconds * 0.16f);
+            }
+        }
+
+        # cs: Velocity = (Velocity + acceleration * deltaSeconds) * 0.9985f;
+        vary speed := Velocity.Length()
+        # cs: if (speed > 7.5f) Velocity = Velocity / speed * 7.5f;
+        # cs: Position += Velocity * deltaSeconds;
+        # cs: Position = Vector2.Clamp(Position, new Vector2(-13f, -9f), new Vector2(13f, 9f));
+    }
+
+    # cs: public Vector2[] PredictTrajectory(int steps, float stepSeconds)
+    # cs: {
+        vary points := new Vector2[steps]
+        vary position := Position
+        vary velocity := Velocity
+        # cs: for (var i = 0; i < steps; i++)
+        # cs: {
+            vary acceleration := Vector2.Zero
+            # cs: for (var planet = 0; planet < _planets.Length; planet++)
+            # cs: {
+                # cs: acceleration += Attraction(position, _planets[planet], _planetMasses[planet], 2.2f);
+            }
+            # cs: velocity = (velocity + acceleration * stepSeconds) * 0.9985f;
+            # cs: position += velocity * stepSeconds;
+            # cs: points[i] = position;
+        }
+        yield points
+    }
+
+    # cs: public Vector2 Gateway => _gateway;
+    # cs: public IReadOnlyList<Vector2> Planets => _planets;
+
+    # cs: private static Vector2 Attraction(Vector2 position, Vector2 source, float mass, float softening)
+    # cs: {
+        vary direction := source - position
+        vary distanceSquared := Math.Max(softening * softening, direction.LengthSquared())
+        yield SafeNormalize(direction) * Math.Min(18f, mass / distanceSquared)
+    }
+
+    # cs: private static Vector2 SafeNormalize(Vector2 value)
+    # cs: {
+        vary lengthSquared := value.LengthSquared()
+        yield lengthSquared < 0.00001f ? Vector2.UnitX : value / MathF.Sqrt(lengthSquared)
+    }
+}
+
+# cs: public sealed class GardenController
+# cs: {
+    # cs: private const int GridSize = 8;
+    # cs: private readonly byte[,] _cells = new byte[GridSize, GridSize];
+    # cs: private readonly bool[,] _target = new bool[GridSize, GridSize];
+    # cs: private double _tickAccumulator;
+    # cs: private int _growthTicks;
+    # cs: private int _decayTicks;
+
+    # cs: public GardenController(ulong seed)
+    # cs: {
+        vary random := new SeededRandom(seed)
+        # cs: for (var x = 1; x <= 6; x++) _target[x, 3] = true;
+        # cs: for (var y = 1; y <= 6; y++) _target[3, y] = true;
+
+        # cs: for (var x = 0; x < GridSize; x++)
+        # cs: for (var y = 0; y < GridSize; y++)
+        # cs: {
+            # cs: if (_target[x, y]) _cells[x, y] = 2;
+            # cs: else if (random.NextDouble() < 0.11) _cells[x, y] = 1;
+        }
+    }
+
+    # cs: public bool GrowthMode { get; private set; } = true;
+    # cs: public int Ticks { get; private set; }
+    # cs: public float PatternScore { get; private set; }
+    # cs: public float Density { get; private set; }
+    # cs: public float ModeBalance => Ticks == 0 ? 0f : 1f - Math.Abs(_growthTicks - _decayTicks) / (float)Ticks;
+    # cs: public bool Completed => PatternScore >= 0.80f && Ticks >= 5 && _growthTicks > 0 && _decayTicks > 0;
+    # cs: public string ModeName => GrowthMode ? "GROWTH" : "DECAY";
+
+    craft ToggleMode() {
+    # cs: {
+        # cs: GrowthMode = !GrowthMode;
+    }
+
+    craft Update(deltaSeconds) {
+    # cs: {
+        # cs: _tickAccumulator += deltaSeconds;
+        # cs: while (_tickAccumulator >= 0.48)
+        # cs: {
+            # cs: _tickAccumulator -= 0.48;
+            # cs: Tick();
+        }
+    }
+
+    craft RenderRows() {
+    # cs: {
+        vary rows := new string[GridSize]
+        # cs: for (var y = 0; y < GridSize; y++)
+        # cs: {
+            vary row := new char[GridSize]
+            # cs: for (var x = 0; x < GridSize; x++)
+            # cs: {
+                # cs: row[x] = _cells[x, y] switch
+                # cs: {
+                    # cs: 0 => _target[x, y] ? 'x' : '.',
+                    # cs: 1 => ':',
+                    # cs: 2 => '+',
+                    # cs: _ => '#'
+                }
+            }
+            # cs: rows[y] = new string(row);
+        }
+        yield rows
+    }
+
+    craft Tick() {
+    # cs: {
+        vary next := new byte[GridSize, GridSize]
+        # cs: if (GrowthMode) _growthTicks++;
+        # cs: else _decayTicks++;
+        # cs: for (var x = 0; x < GridSize; x++)
+        # cs: for (var y = 0; y < GridSize; y++)
+        # cs: {
+            vary neighbors := CountLivingNeighbors(x, y)
+            vary current := _cells[x, y]
+            # cs: next[x, y] = GrowthMode ? Grow(current, neighbors) : Decay(current, neighbors);
+        }
+
+        # cs: Array.Copy(next, _cells, next.Length);
+        # cs: Ticks++;
+        # cs: EvaluatePattern();
+    }
+
+    craft Grow(current, neighbors) {
+    # cs: {
+        yield current switch
+        # cs: {
+            # cs: 0 when neighbors == 2 => 1,
+            # cs: 1 when neighbors >= 2 => 2,
+            # cs: 2 when neighbors >= 2 => 3,
+            # cs: 2 when neighbors == 0 => 1,
+            # cs: _ => current
+        }
+    }
+
+    craft Decay(current, neighbors) {
+    # cs: {
+        yield current switch
+        # cs: {
+            # cs: 3 => 2,
+            # cs: 2 => 1,
+            # cs: 1 when neighbors <= 1 => 0,
+            # cs: _ => current
+        }
+    }
+
+    craft CountLivingNeighbors(centerX, centerY) {
+    # cs: {
+        vary count := 0
+        # cs: for (var x = Math.Max(0, centerX - 1); x <= Math.Min(GridSize - 1, centerX + 1); x++)
+        # cs: for (var y = Math.Max(0, centerY - 1); y <= Math.Min(GridSize - 1, centerY + 1); y++)
+        # cs: {
+            # cs: if ((x != centerX || y != centerY) && _cells[x, y] >= 2) count++;
+        }
+        yield count
+    }
+
+    craft EvaluatePattern() {
+    # cs: {
+        vary targetCount := 0
+        vary targetBloom := 0
+        vary offPatternBloom := 0
+        vary living := 0
+        # cs: for (var x = 0; x < GridSize; x++)
+        # cs: for (var y = 0; y < GridSize; y++)
+        # cs: {
+            # cs: if (_cells[x, y] >= 2) living++;
+            # cs: if (_target[x, y])
+            # cs: {
+                # cs: targetCount++;
+                # cs: if (_cells[x, y] >= 2) targetBloom++;
+            }
+            # cs: else if (_cells[x, y] == 3)
+            # cs: {
+                # cs: offPatternBloom++;
+            }
+        }
+
+        vary targetCoverage := targetBloom / (float)targetCount
+        vary noisePenalty := Math.Min(0.35f, offPatternBloom / 28f)
+        vary spatialMatch := Math.Clamp(targetCoverage - noisePenalty, 0f, 1f)
+        # cs: PatternScore = Math.Clamp(spatialMatch * 0.70f + ModeBalance * 0.30f, 0f, 1f);
+        # cs: Density = living / 64f;
+    }
+}
+
+# cs: public sealed class SignalController
+# cs: {
+    # cs: private float _amplitude = 0.08f;
+    # cs: private float _noise = 0.06f;
+    # cs: private double _goodSeconds;
+    # cs: private double _elapsed;
+    # cs: private double _claritySum;
+
+    # cs: public float Correlation { get; private set; }
+    # cs: public float Clarity { get; private set; }
+    # cs: public float Amplitude => _amplitude;
+    # cs: public float Noise => _noise;
+    # cs: public double GoodSeconds => _goodSeconds;
+    # cs: public bool Completed => _goodSeconds >= 3.2;
+
+    craft Update(deltaSeconds, isPressed, holdDurationSeconds, gardenQuality) {
+    # cs: {
+        vary delta := (float)deltaSeconds
+        # cs: if (isPressed)
+        # cs: {
+            vary holdPressure := Math.Clamp((float)holdDurationSeconds, 0f, 1.6f)
+            # cs: _amplitude = Math.Min(1f, _amplitude + delta * (0.58f + holdPressure * 0.08f));
+            # cs: _noise = Math.Min(0.95f, _noise + delta * (0.045f + _amplitude * 0.18f));
+        }
+        # cs: else
+        # cs: {
+            # cs: _amplitude = Math.Max(0.08f, _amplitude - delta * 0.105f);
+            # cs: _noise = Math.Max(0.015f, _noise - delta * 0.62f);
+        }
+
+        # cs: Correlation = Math.Clamp(1f - Math.Abs(_amplitude - 0.48f) * 1.18f - _noise * 0.82f, 0f, 1f);
+        # cs: Clarity = Math.Clamp(Correlation * (0.78f + gardenQuality * 0.22f), 0f, 1f);
+        # cs: _elapsed += deltaSeconds;
+        # cs: _claritySum += Clarity * deltaSeconds;
+        # cs: if (Correlation >= 0.70f) _goodSeconds += deltaSeconds;
+        # cs: else _goodSeconds = Math.Max(0.0, _goodSeconds - deltaSeconds * 0.7);
+    }
+
+    # cs: public float AverageClarity => _elapsed <= 0.0 ? Clarity : (float)(_claritySum / _elapsed);
+}
+
+# cs: public sealed class MemoryController
+# cs: {
+    # cs: private const int GridSize = 8;
+    # cs: private readonly bool[,] _revealed = new bool[GridSize, GridSize];
+    # cs: private readonly float[,] _integrity = new float[GridSize, GridSize];
+    # cs: private readonly List<MemoryFragment> _fragments;
+    # cs: private readonly int[] _scanOrder;
+    # cs: private readonly float _signalClarity;
+    # cs: private int _scanIndex;
+
+    # cs: public MemoryController(ulong seed, float signalClarity)
+    # cs: {
+        # cs: _signalClarity = Math.Clamp(signalClarity, 0.15f, 1f);
+        # cs: for (var x = 0; x < GridSize; x++)
+        # cs: for (var y = 0; y < GridSize; y++) _integrity[x, y] = 1f;
+
+        vary random := new SeededRandom(seed)
+        vary occupied := new HashSet<int>()
+        # cs: _fragments = new List<MemoryFragment>();
+        # cs: string[] phrases =
+        # cs: [
+            # cs: "THE FIRST LIGHT",
+            # cs: "ROOTS REACHED THE VOID",
+            # cs: "WE BUILT A SECOND SUN",
+            # cs: "THE LAST VOICE WAS OURS",
+            # cs: "REMEMBER THE PULSE"
+        # cs: ];
+
+        # cs: foreach (var phrase in phrases)
+        # cs: {
+            # cs: int location;
+            # cs: do location = random.NextInt(GridSize * GridSize);
+            # cs: while (!occupied.Add(location));
+            # cs: _fragments.Add(new MemoryFragment(phrase, location % GridSize, location / GridSize));
+        }
+
+        # cs: _scanOrder = Enumerable.Range(0, GridSize * GridSize).OrderBy(_ => random.NextUInt64()).ToArray();
+    }
+
+    # cs: public int Scans { get; private set; }
+    # cs: public int FragmentsFound { get; private set; }
+    # cs: public float Integrity => _integrity.Cast<float>().Average();
+    # cs: public bool Completed => FragmentsFound == _fragments.Count || Integrity <= 0.08f || Scans >= 30;
+    # cs: public IReadOnlyList<string> FoundFragments => _fragments.Where(fragment => fragment.Found).Select(fragment => fragment.Text).ToArray();
+
+    craft Scan() {
+    # cs: {
+        # cs: if (Completed) return null;
+        vary cell := _scanOrder[_scanIndex++ % _scanOrder.Length]
+        vary centerX := cell % GridSize
+        vary centerY := cell / GridSize
+        vary revealRadius := 1.05f + _signalClarity * 2.35f
+        vary damageRadius := 2.65f - _signalClarity * 1.55f
+        vary cellDamage := 0.16f + (1f - _signalClarity) * 0.13f
+
+        # cs: for (var x = Math.Max(0, centerX - 3); x <= Math.Min(GridSize - 1, centerX + 3); x++)
+        # cs: for (var y = Math.Max(0, centerY - 3); y <= Math.Min(GridSize - 1, centerY + 3); y++)
+        # cs: {
+            vary distance := Vector2.Distance(new Vector2(centerX, centerY), new Vector2(x, y))
+            # cs: if (distance <= revealRadius) _revealed[x, y] = true;
+            # cs: if (distance <= damageRadius) _integrity[x, y] = Math.Max(0f, _integrity[x, y] - cellDamage);
+        }
+
+        # cs: Scans++;
+        # cs: foreach (var fragment in _fragments)
+        # cs: {
+            # cs: if (!fragment.Found && _revealed[fragment.X, fragment.Y])
+            # cs: {
+                # cs: fragment.Found = true;
+                # cs: FragmentsFound++;
+                yield fragment.Text
+            }
+        }
+
+        yield nothing
+    }
+
+    craft RenderRows() {
+    # cs: {
+        vary rows := new string[GridSize]
+        # cs: for (var y = 0; y < GridSize; y++)
+        # cs: {
+            vary row := new char[GridSize]
+            # cs: for (var x = 0; x < GridSize; x++)
+            # cs: {
+                # cs: row[x] = _revealed[x, y] ? (_integrity[x, y] < 0.35f ? '~' : '*') : '?';
+            }
+            # cs: rows[y] = new string(row);
+        }
+        yield rows
+    }
+
+    # cs: private sealed class MemoryFragment(string text, int x, int y)
+    # cs: {
+        # cs: public string Text { get; } = text;
+        # cs: public int X { get; } = x;
+        # cs: public int Y { get; } = y;
+        # cs: public bool Found { get; set; }
+    }
+}
+}}}}}}}}}}}}}}}}}}

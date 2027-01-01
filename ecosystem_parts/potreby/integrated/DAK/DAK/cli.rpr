@@ -1,0 +1,86 @@
+# Converted from Python: integrated/DAK/DAK/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line tools for safe DAK image-layout planning.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from dak.image_layout import LayoutError, plan_image, validate_layout
+# py-import: from dak.image_profiles import PROFILES, evaluate_image_profile
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("dak", "DAK build and image-layout planning utilities")
+    make commands := parser["add_subparsers"]("command", true)
+    make layout := commands["add_parser"]("plan-image", ["image-layout"], "calculate a partition layout without writing a disk image")
+    make _ := layout["add_argument"]("components", Path, "JSON file containing a components array")
+    make _ := layout["add_argument"]("--sector-size", int, 512)
+    make _ := layout["add_argument"]("--alignment-bytes", int, (1024 * 1024))
+    make _ := layout["add_argument"]("--first-usable-byte", int, (1024 * 1024))
+    make _ := layout["add_argument"]("--output", Path, "optional JSON output path")
+    make profile := commands["add_parser"]("image-profile", ["check-profile"], "check a planned layout against a named Duck image profile")
+    make _ := profile["add_argument"]("plan", Path, "JSON plan emitted by plan-image")
+    make _ := profile["add_argument"]("--profile", tuple(PROFILES), "duck-x86_64-workstation-v1")
+    yield parser
+}
+
+craft _load_components(path) {
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise ValueError('components input must be a regular, non-symlink file')
+    }
+    if (path["stat"]()["st_size"] > (1024 * 1024)) {
+        # py-stmt: raise ValueError('components input exceeds 1 MiB')
+    }
+    # py-try
+    make payload := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read components JSON: {error}') from error
+    make components := pick(isinstance(payload, dict), payload["get"]("components"), payload)
+    if (not isinstance(components, list)) {
+        # py-stmt: raise ValueError('components input must be an array or an object with a components array')
+    }
+    yield components
+}
+
+craft main(argv) {
+    make arguments := list(pick((argv == nothing), sys["argv"][slice_range(1, nothing)], argv))
+    if (arguments and (arguments[0] == "illidia")) {
+        # py-import: from dak.illidia import main as illidia_main
+        yield illidia_main(arguments[slice_range(1, nothing)])
+    }
+    make args := build_parser()["parse_args"](arguments)
+    # py-try
+    if (args["command"] in ["image-profile", "check-profile"]) {
+        if (args["plan"]["is_symlink"]() or (not args["plan"]["is_file"]())) {
+            # py-stmt: raise ValueError('plan input must be a regular, non-symlink file')
+        }
+        if (args["plan"]["stat"]()["st_size"] > ((4 * 1024) * 1024)) {
+            # py-stmt: raise ValueError('plan input exceeds 4 MiB')
+        }
+        make plan := json["loads"](args["plan"]["read_text"]("utf-8"))
+        make report := evaluate_image_profile(plan, args["profile"])
+        vary rendered := (json["dumps"](report, false, true, 2) + "\n")
+        make _ := sys["stdout"]["write"](rendered)
+        yield pick(report["passed"], 0, 1)
+    }
+    make components := _load_components(args["components"])
+    make result := plan_image(components, args["sector_size"], args["alignment_bytes"], args["first_usable_byte"])
+    make _ := validate_layout(result)
+    vary rendered := (json["dumps"](result, false, true, 2) + "\n")
+    if args["output"] {
+        if (args["output"]["is_symlink"]() or (not args["output"]["parent"]["is_dir"]())) {
+            # py-stmt: raise ValueError('output must be a regular path in an existing directory')
+        }
+        make _ := args["output"]["write_text"](rendered, "utf-8", "\n")
+    }
+    make _ := sys["stdout"]["write"](rendered)
+    # py-except (OSError, TypeError, ValueError, LayoutError)
+    emit "dak: " ++ text(error)
+    yield 2
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,53 @@
+# Pytyliki Neural Diagnostic Advisor v1.
+# Read-only inference over measured host evidence. It cannot tune CPU affinity,
+# alter memory policy, change power settings or execute host commands.
+
+make DIAGNOSTIC_SCHEMA := "pytyliki.neural-diagnostic-evidence.v1"
+make ADVISORY_SCHEMA := "pytyliki.neural-diagnostic-advisory.v1"
+
+craft bounded_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+export craft evidence_valid(record) {
+    when kind(record) != "list" or size(record) != 10 { yield false }
+    when record[0] != DIAGNOSTIC_SCHEMA { yield false }
+    when kind(record[1]) != "text" or size(trim(record[1])) == 0 { yield false }
+    when not bounded_integer(record[2], 0, 1000) { yield false }
+    when not bounded_integer(record[3], 0, 1000) { yield false }
+    when not bounded_integer(record[4], 0, 10000000) { yield false }
+    when not bounded_integer(record[5], 1, 100000000) { yield false }
+    when not bounded_integer(record[6], 1, 100000000) { yield false }
+    when not bounded_integer(record[7], 1, 10000000) { yield false }
+    when not bounded_integer(record[8], 1, 10000000) { yield false }
+    when not contains(["cpu", "memory", "latency", "mixed"], record[9]) { yield false }
+    yield true
+}
+
+export craft diagnose(record) {
+    when not evidence_valid(record) { yield ["REJECT", "PYT-NN-0201", "invalid or incomplete host evidence"] }
+    make cpu_pressure := record[2] > 850
+    make memory_pressure := record[3] > 850
+    make latency_ratio := record[4] / record[7]
+    make work_ratio := record[5] / record[6]
+    make memory_ratio := record[3] / 1000
+    when cpu_pressure and memory_pressure { yield ["REVIEW", "combined-resource-pressure", 950, "read-only"] }
+    when latency_ratio > 3 { yield ["REVIEW", "latency-regression-candidate", 900, "read-only"] }
+    when work_ratio > 1 { yield ["DEFER", "work-budget-exceeded", 1000, "read-only"] }
+    when memory_ratio > 0.85 { yield ["DEFER", "memory-pressure", 920, "read-only"] }
+    yield ["OBSERVE", "no-high-confidence-capacity-anomaly", 600, "read-only"]
+}
+
+export craft make_advisory(record, decision) {
+    yield [ADVISORY_SCHEMA, record[1], decision[0], decision[1], decision[2], "recommendation-only", false, "source-evidence-required"]
+}
+
+make nominal := [DIAGNOSTIC_SCHEMA, "host-run-001", 420, 310, 120000, 12000, 50000, 100000, 20000, "mixed"]
+make saturated := [DIAGNOSTIC_SCHEMA, "host-run-002", 920, 910, 700000, 90000, 50000, 100000, 20000, "mixed"]
+make nominal_decision := diagnose(nominal)
+make pressure_decision := diagnose(saturated)
+assert(evidence_valid(nominal), "nominal evidence must validate")
+assert(nominal_decision[0] == "OBSERVE", "nominal evidence must remain observational")
+assert(pressure_decision[0] == "REVIEW", "combined pressure must be escalated")
+assert(make_advisory(nominal, nominal_decision)[6] == false, "advisor must not perform host mutations")
+emit "PYTYLIKI_NEURAL_DIAGNOSTIC_ADVISOR:PASS"

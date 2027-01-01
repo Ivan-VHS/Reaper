@@ -1,0 +1,87 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/packaging.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import zipfile
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .errors import PackageError
+# py-import: from .safety import validate_relative_artifact
+# py-import: from .executor import sha256_file
+make EXCLUDED_DIRS := [".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".mypy_cache", ".venv", "venv", "node_modules", "target", "build", "dist"]
+make EXCLUDED_NAMES := [".env", ".env.local", ".env.production", "id_rsa", "id_ed25519", "secrets.json", "credentials.json"]
+craft collect_files(source) {
+    change source := source["resolve"](true)
+    if (not source["is_dir"]()) {
+        # py-stmt: raise PackageError('Package source must be a directory')
+    }
+    make files := []
+    each path in sorted(source["rglob"]("*")) {
+        make rel := path["relative_to"](source)
+        if any("(part in EXCLUDED_DIRS for part in rel.parts)") {
+            continue
+        }
+        make hidden_parts := "[part for part in rel.parts if part.startswith('.')]"
+        if ((not include_hidden) and hidden_parts and (not (rel["parts"][0] == ".github"))) {
+            continue
+        }
+        make lowered := path["name"]["lower"]()
+        if ((lowered in EXCLUDED_NAMES) or lowered["startswith"](".env") or lowered["endswith"]([".pem", ".pfx", ".p12", ".key", ".keystore"])) {
+            continue
+        }
+        if (lowered in [".npmrc", ".pypirc", "netrc", ".netrc", "credentials", "credentials.txt"]) {
+            continue
+        }
+        if path["is_symlink"]() {
+            continue
+        }
+        if path["is_file"]() {
+            make _ := files["append"](path)
+        }
+    }
+    yield files
+}
+
+craft create_portable_zip(source, destination) {
+    make files := collect_files(source)
+    if (not files) {
+        # py-stmt: raise PackageError('No eligible files found to package')
+    }
+    change destination := destination["resolve"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    make manifest_files := []
+    make temp := destination["with_suffix"]((destination["suffix"] + ".tmp"))
+    # py-try
+    # py-with: zipfile.ZipFile(temp, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9)
+    each path in files {
+        make relative := path["relative_to"](source["resolve"]())["as_posix"]()
+        make _ := archive["write"](path, relative)
+        make _ := manifest_files["append"]({"path": relative, "size": path["stat"]()["st_size"], "sha256": sha256_file(path)})
+    }
+    make package_manifest := {"schema": "builder-upt.package-manifest.v1", "name": (product_name or source["name"]), "version": version, "platform": platform, "architecture": arch, "created_at": datetime["now"](timezone["utc"])["isoformat"](), "files": manifest_files}
+    make _ := archive["writestr"]("BUILDER-UPT-MANIFEST.json", json["dumps"](package_manifest, 2, false))
+    make _ := temp["replace"](destination)
+    # py-except (OSError, zipfile.BadZipFile)
+    make _ := temp["unlink"](true)
+    # py-stmt: raise PackageError(f'Could not create portable archive: {exc}') from exc
+    yield {"path": str(destination), "size": destination["stat"]()["st_size"], "sha256": sha256_file(destination), "files": len(files), "manifest": package_manifest}
+}
+
+craft write_checksums(directory) {
+    make rows := []
+    each path in sorted(directory["iterdir"]()) {
+        if (path["is_file"]() and (path["name"] != "SHA256SUMS.txt") and (not path["name"]["endswith"](".tmp"))) {
+            make _ := rows["append"](text(sha256_file(path)) ++ "  " ++ text(path["name"]))
+        }
+    }
+    make target := (directory / "SHA256SUMS.txt")
+    make temp := target["with_suffix"](".tmp")
+    make _ := temp["write_text"](("\n"["join"](rows) + "\n"), "utf-8")
+    make _ := temp["replace"](target)
+    yield target
+}

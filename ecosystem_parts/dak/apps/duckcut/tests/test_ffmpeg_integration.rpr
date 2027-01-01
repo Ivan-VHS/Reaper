@@ -1,0 +1,67 @@
+# Converted from Python: apps/duckcut/tests/test_ffmpeg_integration.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckcut.media_engine import probe_media, render_project
+# py-import: from duckcut.model import DEFAULT_PROJECT, validate_project
+# class FfmpegIntegrationTests(unittest.TestCase)
+# @classmethod
+craft FfmpegIntegrationTests__setUpClass(cls) {
+    # py-assign: cls.ffmpeg = shutil.which('ffmpeg')
+    vary _tmp_assign := shutil["which"]("ffmpeg")
+    # py-assign: cls.ffprobe = shutil.which('ffprobe')
+    change _tmp_assign := shutil["which"]("ffprobe")
+    if ((not cls["ffmpeg"]) or (not cls["ffprobe"])) {
+        # py-stmt: raise unittest.SkipTest('FFmpeg/FFprobe are not installed')
+    }
+    make encoders := subprocess["run"]([cls["ffmpeg"], "-hide_banner", "-encoders"], true, true)
+    if (not ("libx264" in encoders["stdout"])) {
+        # py-stmt: raise unittest.SkipTest('FFmpeg build has no libx264 encoder')
+    }
+}
+
+craft FfmpegIntegrationTests__test_real_multitrack_render_exports_video_audio_titles_and_effects(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    # py-assign: source, overlay, output = (root / 'source.mp4', root / 'overlay.mp4', root / 'finished.mp4')
+    vary _tmp_assign := [(root / "source.mp4"), (root / "overlay.mp4"), (root / "finished.mp4")]
+    make source := _tmp_assign[0]
+    make overlay := _tmp_assign[1]
+    make output := _tmp_assign[2]
+    make common := [self["ffmpeg"], "-hide_banner", "-loglevel", "error", "-y"]
+    make source_result := subprocess["run"]((common + ["-f", "lavfi", "-i", "testsrc=size=320x240:rate=24:duration=2", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(source)]), true, true)
+    make _ := self["assertEqual"](source_result["returncode"], 0, source_result["stderr"])
+    make overlay_result := subprocess["run"]((common + ["-f", "lavfi", "-i", "color=c=red:s=160x120:r=24:d=1.5", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(overlay)]), true, true)
+    make _ := self["assertEqual"](overlay_result["returncode"], 0, overlay_result["stderr"])
+    vary project := json["loads"](json["dumps"](DEFAULT_PROJECT))
+    # py-assign: project['name'] = 'Integration test'
+    change _tmp_assign := "Integration test"
+    # py-assign: project['profile'] = {'width': 320, 'height': 240, 'fps': 24}
+    change _tmp_assign := {"width": 320, "height": 240, "fps": 24}
+    # py-assign: project['tracks'][0]['clips'] = [{'id': 'main', 'kind': 'video', 'path': str(source), 'position': 0, 'source_in': 0, 'source_out': 1.5, 'volume_db': 0, 'fade_in': 0.1, 'fade_out': 0.1, 'title': 'DuckCut: render', 'effects': [{'kind': 'saturation', 'value': 1.1}], 'has_audio': True, 'has_video': True}]
+    change _tmp_assign := [{"id": "main", "kind": "video", "path": str(source), "position": 0, "source_in": 0, "source_out": 1.5, "volume_db": 0, "fade_in": 0.1, "fade_out": 0.1, "title": "DuckCut: render", "effects": [{"kind": "saturation", "value": 1.1}], "has_audio": true, "has_video": true}]
+    # py-assign: project['tracks'][1]['clips'] = [{'id': 'overlay', 'kind': 'video', 'path': str(overlay), 'position': 0.3, 'source_in': 0, 'source_out': 1.0, 'volume_db': 0, 'fade_in': 0, 'fade_out': 0, 'title': '', 'effects': [], 'has_audio': False, 'has_video': True}]
+    change _tmp_assign := [{"id": "overlay", "kind": "video", "path": str(overlay), "position": 0.3, "source_in": 0, "source_out": 1.0, "volume_db": 0, "fade_in": 0, "fade_out": 0, "title": "", "effects": [], "has_audio": false, "has_video": true}]
+    change project := validate_project(project)
+    make progress := []
+    make result := render_project(project, str(output), self["ffmpeg"], self["ffprobe"], "lambda ratio, _note: progress.append(ratio)")
+    make _ := self["assertEqual"](result, output["resolve"]())
+    make _ := self["assertTrue"](output["is_file"]())
+    make _ := self["assertGreater"](output["stat"]()["st_size"], 1000)
+    make rendered := probe_media(str(output), self["ffprobe"])
+    make _ := self["assertTrue"](rendered["has_video"])
+    make _ := self["assertTrue"](rendered["has_audio"])
+    make _ := self["assertEqual"](rendered["width"], 320)
+    make _ := self["assertEqual"](rendered["height"], 240)
+    make _ := self["assertTrue"](progress)
+    make _ := self["assertEqual"](progress[(-1)], 1.0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

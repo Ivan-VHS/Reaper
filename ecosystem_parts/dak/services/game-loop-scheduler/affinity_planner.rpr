@@ -1,0 +1,84 @@
+# Topology tuple: [schema, generation, captured_monotonic_ns, provider_id,
+# provider_version, authority, architecture, logical_cpus].
+# CPU tuple: [logical_id, core_id, core_type, online, capacity].
+# Placement output: [status, mode, critical_role_masks, background_cpu_ids,
+# online_cpu_ids, generation, reason]. This remains a candidate, not an affinity syscall.
+import "services/game-loop-scheduler/profile_loader.rpr" as profile_loader
+export craft topology_valid(t) {
+    when kind(t) != "list" or size(t) != 8 { yield false }
+    when kind(t[0]) != "text" or t[0] != "dak.hardware-topology.v1" { yield false }
+    when kind(t[1]) != "number" or t[1] <= 0 or kind(t[2]) != "number" or t[2] < 0 { yield false }
+    when kind(t[3]) != "text" or size(t[3]) == 0 or kind(t[4]) != "text" or size(t[4]) == 0 { yield false }
+    when t[5] != "native-verified" and t[5] != "read-only" { yield false }
+    when t[6] != "x86_64" and t[6] != "aarch64" and t[6] != "e2k" { yield false }
+    when kind(t[7]) != "list" or size(t[7]) == 0 or size(t[7]) > 1024 { yield false }
+    vary online_found := false
+    vary i := 0
+    loop while i < size(t[7]) {
+        make cpu := t[7][i]
+        when kind(cpu) != "list" or size(cpu) != 5 { yield false }
+        when kind(cpu[0]) != "number" or cpu[0] < 0 or cpu[0] > 65535 or cpu[0] % 1 != 0 or kind(cpu[1]) != "number" or cpu[1] < 0 or cpu[1] > 65535 or cpu[1] % 1 != 0 { yield false }
+        when kind(cpu[2]) != "text" or (cpu[2] != "performance" and cpu[2] != "efficiency" and cpu[2] != "standard") { yield false }
+        when kind(cpu[3]) != "boolean" or kind(cpu[4]) != "number" or cpu[4] <= 0 or cpu[4] > 1000000000 { yield false }
+        when cpu[3] == true { change online_found := true }
+        vary j := 0
+        loop while j < i {
+            when t[7][j][0] == cpu[0] { yield false }
+            change j := j + 1
+        }
+        change i := i + 1
+    }
+    yield online_found
+}
+export craft plan_affinity(profile, topology) {
+    when not profile_loader["profile_valid"](profile) { yield ["ERR", "invalid-profile"] }
+    when not topology_valid(topology) { yield ["ERR", "invalid-hardware-topology"] }
+
+    vary online_ids := []
+    vary performance_ids := []
+    vary background_ids := []
+    each cpu in topology[7] {
+        when cpu[3] == true {
+            change online_ids := push(online_ids, cpu[0])
+            when cpu[2] == "performance" {
+                change performance_ids := push(performance_ids, cpu[0])
+            }
+            when cpu[2] != "performance" {
+                change background_ids := push(background_ids, cpu[0])
+            }
+        }
+    }
+
+    make selected_ids := online_ids
+    make mode := "soft-placement"
+    make status := "OK"
+    make reason := "critical-workload-uses-online-cpu-pool"
+
+    when profile[9] == true and topology[5] == "native-verified" and size(performance_ids) > 0 {
+        change selected_ids := performance_ids
+        change mode := "hybrid-p-e-partition"
+        change reason := "critical-workload-on-verified-performance-cores"
+    }
+    when profile[9] == true and size(performance_ids) == 0 {
+        change status := "DEGRADED"
+        change reason := "performance-core-set-unavailable"
+    }
+    when size(background_ids) == 0 {
+        change background_ids := online_ids
+        change status := "DEGRADED"
+        change reason := "background-core-class-unavailable-shared-pool"
+    }
+    when topology[5] == "read-only" {
+        change selected_ids := online_ids
+        change background_ids := online_ids
+        change status := "DEGRADED"
+        change mode := "observe-only"
+        change reason := "read-only-topology-cannot-authorize-affinity"
+    }
+
+    vary role_masks := []
+    each role in profile[8] {
+        change role_masks := push(role_masks, [role, selected_ids])
+    }
+    yield [status, mode, role_masks, background_ids, online_ids, topology[1], reason]
+}

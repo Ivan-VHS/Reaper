@@ -1,0 +1,91 @@
+# DAK Runtime Governor v1
+# Deterministic admission policy for the existing CPU topology descriptors.
+# This selects a policy target; it does not program APIC, timers, MMU, DMA or MSRs.
+# Privileged operations remain behind the kernel capability and authorization boundary.
+
+export craft dak_monitor_interval_ms() {
+    yield 730
+}
+
+# Worker: [logical_id, state, capacity, queued_cost, temperature_c].
+# temperature_c == -1 means unavailable and is not treated as cool.
+export craft dak_worker_valid(worker) {
+    when kind(worker) != "list" or size(worker) != 5 { yield false }
+    when kind(worker[0]) != "number" or worker[0] < 0 or worker[0] % 1 != 0 { yield false }
+    when worker[1] != "online" and worker[1] != "offline" and worker[1] != "disabled" { yield false }
+    when kind(worker[2]) != "number" or worker[2] <= 0 or worker[2] > 1000000000 { yield false }
+    when kind(worker[3]) != "number" or worker[3] < 0 or worker[3] > worker[2] { yield false }
+    when kind(worker[4]) != "number" or worker[4] < -1 or worker[4] > 150 { yield false }
+    yield true
+}
+
+export craft dak_worker_set_valid(workers) {
+    when kind(workers) != "list" or size(workers) == 0 { yield false }
+    vary index := 0
+    loop while index < size(workers) {
+        when not dak_worker_valid(workers[index]) { yield false }
+        vary previous := 0
+        loop while previous < index {
+            when workers[previous][0] == workers[index][0] { yield false }
+            change previous := previous + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+# Lower utilization wins; then lower known temperature; then lower logical ID.
+export craft dak_choose_worker(workers, required_cost, thermal_limit_c) {
+    when not dak_worker_set_valid(workers) or kind(required_cost) != "number" or
+         required_cost <= 0 or kind(thermal_limit_c) != "number" or
+         thermal_limit_c < 1 or thermal_limit_c > 120 {
+        yield ["invalid", -1]
+    }
+    vary found := false
+    vary selected_id := -1
+    vary selected_load := 0
+    vary selected_capacity := 1
+    vary selected_temperature := 1000
+    each worker in workers {
+        when worker[1] == "online" and worker[4] >= 0 and
+             worker[4] < thermal_limit_c and required_cost <= worker[2] - worker[3] {
+            when not found or
+                 worker[3] * selected_capacity < selected_load * worker[2] or
+                 (worker[3] * selected_capacity == selected_load * worker[2] and
+                  worker[4] < selected_temperature) or
+                 (worker[3] * selected_capacity == selected_load * worker[2] and
+                  worker[4] == selected_temperature and worker[0] < selected_id) {
+                change found := true
+                change selected_id := worker[0]
+                change selected_load := worker[3]
+                change selected_capacity := worker[2]
+                change selected_temperature := worker[4]
+            }
+        }
+    }
+    when not found { yield ["backpressure", -1] }
+    yield ["admit-policy-only", selected_id]
+}
+
+export craft dak_privileged_action_disposition(capability_granted, target_verified,
+                                                audit_enabled, rollback_ready) {
+    when kind(capability_granted) != "boolean" or kind(target_verified) != "boolean" or
+         kind(audit_enabled) != "boolean" or kind(rollback_ready) != "boolean" {
+        yield "deny-invalid-authority-descriptor"
+    }
+    when not capability_granted { yield "deny-capability-required" }
+    when not target_verified { yield "deny-unverified-target" }
+    when not audit_enabled { yield "deny-audit-required" }
+    when not rollback_ready { yield "deny-recovery-not-ready" }
+    yield "eligible-for-explicit-authorized-action"
+}
+
+assert(dak_monitor_interval_ms() == 730, "monitoring cadence")
+assert(dak_worker_valid([0, "online", 100, 20, 45]), "valid CPU worker")
+assert(not dak_worker_valid([0, "online", 100, 101, 45]), "overcommitted worker rejected")
+assert(dak_choose_worker([[0, "online", 100, 70, 50], [1, "online", 100, 20, 55]],
+                         10, 85) == ["admit-policy-only", 1], "lowest load wins")
+assert(dak_choose_worker([[0, "online", 100, 0, -1]], 10, 85) == ["backpressure", -1],
+       "unknown thermal state is not admitted")
+assert(dak_privileged_action_disposition(false, true, true, true) == "deny-capability-required",
+       "root is never implied by priority")

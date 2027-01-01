@@ -1,0 +1,5 @@
+# Converted from Python: builder_upt/__init__.py
+# Target language: Reaper (.rpr)
+
+# Builder-UPT: unified local project analysis, workbench, build execution and packaging.
+make __version__ := "1.1.0"

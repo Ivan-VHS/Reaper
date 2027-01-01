@@ -1,0 +1,65 @@
+# Potreby Combo Arena — native Reaper UI scene contract acceptance.
+import "../../../frameworks/native_ui_scene_v1.rpr" as ui
+import "../../../web-surfaces/manifest.rpr" as manifest
+import "../../../web-surfaces/potreby-combo-arena.rpr" as combo
+
+make scene := combo["scene"]()
+
+assert(ui["ui_scene_valid"](scene),
+       "Potreby Combo Arena scene must satisfy the native UI scene contract")
+assert(combo["validate"](),
+       "the Potreby web-surface adapter must validate against the scene framework")
+assert(manifest["validate"](),
+       "the Reaper web-surface manifest must contain exactly one valid source")
+assert(combo["component_count"]() == 19,
+       "the Combo Arena scene must preserve all nineteen semantic nodes")
+assert(combo["action_count"]() == 7,
+       "the Combo Arena scene must expose seven explicit actions")
+
+make attack := ui["ui_scene_action_authorized"](
+    scene, "potreby.combo.arena.action.attack", ["ui.write"], false
+)
+assert(attack[0] == "ALLOW",
+       "a declared combat action may be dispatched when the host grants ui.write")
+
+make denied := ui["ui_scene_action_authorized"](
+    scene, "potreby.combo.arena.action.attack", [], false
+)
+assert(denied[0] == "DENY",
+       "the host must deny a command when its capability is not granted")
+
+make confirmation := ui["ui_scene_action_authorized"](
+    scene, "potreby.combo.arena.action.undo", ["ui.write"], false
+)
+assert(confirmation[0] == "CONFIRM",
+       "undo must require explicit user confirmation")
+
+make confirmed := ui["ui_scene_action_authorized"](
+    scene, "potreby.combo.arena.action.undo", ["ui.write"], true
+)
+assert(confirmed[0] == "ALLOW",
+       "undo may proceed after explicit confirmation")
+
+make unknown := ui["ui_scene_action_authorized"](
+    scene, "potreby.combo.arena.action.unknown", ["ui.write"], true
+)
+assert(unknown[0] == "ERR",
+       "unregistered scene actions must be rejected")
+
+make narrow_layout := ui["ui_scene_resolve_layout"](
+    scene, 800, 620, 1000, false
+)
+assert(narrow_layout[0] == "OK",
+       "the scene must resolve at its declared minimum viewport")
+assert(narrow_layout[1][2] == "narrow" and narrow_layout[1][3] == 1,
+       "the narrow web layout must collapse to one content column")
+
+make wide_layout := ui["ui_scene_resolve_layout"](
+    scene, 1440, 900, 1250, true
+)
+assert(wide_layout[0] == "OK",
+       "the scene must resolve at a wide viewport and enlarged accessibility scale")
+assert(wide_layout[1][2] == "wide" and wide_layout[1][3] == 3,
+       "the wide layout must expose three content columns")
+
+emit "POTREBY_NATIVE_UI_SCENE_TESTS: PASS"

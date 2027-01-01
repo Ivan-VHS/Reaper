@@ -1,0 +1,37 @@
+# MORA Reaper visual policy regression checks.
+import "mora_visual_policy_v1.rpr" as visual
+
+assert(visual["mora_visual_contract_valid"](), "MORA visual contract must be valid")
+assert(visual["mora_visual_token"]("page") == "#050505", "page must remain black")
+assert(visual["mora_visual_token"]("text") == "#FFFFFF", "primary text must remain white")
+assert(visual["mora_visual_token"]("brand") == "#FFD700", "brand action must remain signal yellow")
+assert(visual["mora_visual_token"]("on-brand") == "#080808", "yellow controls need dark foreground")
+assert(visual["mora_visual_token"]("unknown") == "", "unknown visual tokens must fail closed")
+assert(visual["mora_visual_color_allowed"]("success", "#4DBA83"), "success status must use its semantic role")
+assert(not visual["mora_visual_color_allowed"]("brand", "#E35D5B"), "status colors must not impersonate brand")
+assert(not visual["mora_visual_color_allowed"]("unknown", "#FFFFFF"), "unknown color roles must fail closed")
+assert(visual["mora_visual_text_pair_valid"]("text", "surface"), "text on surface is a supported pairing")
+assert(not visual["mora_visual_text_pair_valid"]("on-brand", "surface"), "on-brand text belongs on the brand surface")
+assert(visual["mora_visual_spacing_scale"]() == [4, 8, 12, 16, 24, 32], "spacing scale drift")
+assert(visual["mora_visual_minimum_target_px"]() == 44, "interactive target floor")
+assert(visual["mora_visual_focus_ring_px"]() == 2, "focus ring visibility")
+assert(visual["mora_material_profile"]("context-overlay")[0] == "guarded-glass", "glass is reserved for one contextual overlay")
+assert(visual["mora_material_profile"]("unknown") == [], "unknown material must not receive a fallback effect")
+
+make narrow := visual["mora_visual_layout"](820, 600, 1500)
+make medium := visual["mora_visual_layout"](821, 600, 1250)
+make medium_max := visual["mora_visual_layout"](1280, 800, 1000)
+make wide := visual["mora_visual_layout"](1281, 900, 2000)
+assert(narrow[0] == "OK" and narrow[1][0] == "narrow", "narrow viewport breakpoint")
+assert(medium[0] == "OK" and medium[1][0] == "medium", "medium viewport breakpoint")
+assert(medium_max[0] == "OK" and medium_max[1][0] == "medium", "medium upper breakpoint")
+assert(wide[0] == "OK" and wide[1][0] == "wide", "wide viewport breakpoint")
+assert(visual["mora_visual_layout"](0, 900, 1000)[0] == "ERR", "invalid viewport must be rejected")
+assert(visual["mora_visual_layout"](1440, 900, 999)[0] == "ERR", "invalid DPI must be rejected")
+
+assert(visual["mora_visual_motion_budget"](320, true, false)[1][0] == 0, "reduced motion must be static")
+assert(visual["mora_visual_motion_budget"](500, false, true)[1][0] == 80, "eco motion must be bounded")
+assert(visual["mora_visual_motion_budget"](500, false, false)[1][0] == 240, "expressive motion must be capped")
+assert(visual["mora_visual_motion_budget"](-1, false, false)[0] == "ERR", "invalid motion duration must be rejected")
+
+emit "DAK_REAPER_MORA_VISUAL_POLICY_V1:PASS"

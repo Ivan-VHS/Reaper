@@ -1,0 +1,83 @@
+# Converted from Python: integrated/Reaper/tests/test_concurrency.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import unittest
+# py-import: from reaper.concurrency import ActorError, ActorSystem, ChannelClosed, TypedChannel
+# class ConcurrencyTests(unittest.IsolatedAsyncioTestCase)
+# async function
+craft ConcurrencyTests__test_typed_channel_enforces_type_and_close(self) {
+    make channel := TypedChannel(int, 1)
+    make _ := channel["send"](5)
+    # py-with: self.assertRaises(TypeError)
+    make _ := channel["send"]("wrong")
+    make _ := self["assertEqual"](channel["receive"](), 5)
+    make _ := channel["close"]()
+    # py-with: self.assertRaises(ChannelClosed)
+    make _ := channel["receive"]()
+}
+
+# async function
+craft ConcurrencyTests__test_channel_backpressure_resumes_after_receive(self) {
+    make channel := TypedChannel(str, 1)
+    make _ := channel["send"]("first")
+    make sender := asyncio["create_task"](channel["send"]("second"))
+    make _ := asyncio["sleep"](0)
+    make _ := self["assertFalse"](sender["done"]())
+    make _ := self["assertEqual"](channel["receive"](), "first")
+    make _ := sender
+    make _ := self["assertEqual"](channel["receive"](), "second")
+}
+
+# async function
+craft ConcurrencyTests__test_actor_processes_messages_and_scope_joins_children(self) {
+    make seen := []
+    # py-with: ActorSystem()
+    make actor := system["spawn"]("counter", "lambda: lambda value: seen.append(value)", int, 4)
+    make _ := actor["tell"](3)
+    make _ := actor["tell"](8)
+    make _ := actor["stop"]()
+    make _ := self["assertEqual"](seen, [3, 8])
+    make _ := self["assertTrue"](system["status"]()[0]["done"])
+}
+
+# async function
+craft ConcurrencyTests__test_actor_supervision_rebuilds_handler_after_failure(self) {
+    make seen := []
+    make created := 0
+    craft factory() {
+        # py-stmt: nonlocal created
+        change created := (created + 1)
+        craft handler(value) {
+            if (value == 0) {
+                # py-stmt: raise ValueError('transient')
+            }
+            make _ := seen["append"](value)
+        }
+
+        yield handler
+    }
+
+    # py-with: ActorSystem()
+    make actor := system["spawn"]("worker", factory, int, 1)
+    make _ := actor["tell"](0)
+    make _ := actor["tell"](7)
+    make _ := actor["stop"]()
+    make _ := self["assertEqual"](actor["restarts"], 1)
+    make _ := self["assertEqual"](len(actor["failures"]), 1)
+    make _ := self["assertEqual"](seen, [7])
+    make _ := self["assertEqual"](created, 2)
+}
+
+# async function
+craft ConcurrencyTests__test_actor_rejects_duplicate_names(self) {
+    # py-with: ActorSystem()
+    make _ := system["spawn"]("one", "lambda: lambda _message: None", str)
+    # py-with: self.assertRaises(ActorError)
+    make _ := system["spawn"]("one", "lambda: lambda _message: None", str)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

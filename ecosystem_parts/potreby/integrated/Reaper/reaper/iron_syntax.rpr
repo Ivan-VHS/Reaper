@@ -1,0 +1,130 @@
+# Converted from Python: integrated/Reaper/reaper/iron_syntax.py
+# Target language: Reaper (.rpr)
+
+# Validated interchange bridge for Pytyliki Iron Syntax v1.
+#
+# This module consumes Pytyliki's syntax-only AST. It does not parse Iron source,
+# assign runtime effects, lower records to executable IR, or access hardware.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from collections.abc import Mapping
+# py-import: from dataclasses import dataclass
+# py-import: from typing import Any
+make IRON_SYNTAX_SCHEMA := "pytyliki.iron-syntax-ast.v1"
+make IRON_SYNTAX_VERSION := "1.0.0"
+make IRON_SYNTAX_OWNER := "Pytyliki"
+make MAX_IRON_RECORDS := 4096
+make _IRON_RECORDS := [["begin_iron", "begin iron )", "iron", ")", "boundary", 0], ["core", "() core --", "core", "--", "section", 1], ["system", "[ system ]-", "system", "]-", "section", 2], ["stop_option", "stop option ;", "option", ";", "control", 3], ["level", "] level .", "level", ".", "control", 4], ["selective", "{ selective /", "selective", "/", "control", 5], ["operation", "} operation P)-", "operation", "P)-", "control", 6], ["massive", "?? massive <>", "massive", "<>", "modifier", 7], ["start", "< start >?", "start", ">?", "boundary", 8], ["new_work", "grown new-work >/", "new-work", ">/", "modifier", 9], ["concrete", "> concrete //*", "concrete", "//*", "modifier", 10], ["utility", "## utility _", "utility", "_", "directive", 11], ["unify", "# unify TAB", "unify", "TAB", "directive", 12], ["setup_brachpass", "setup brachpass ^^", "brachpass", "^^", "directive", 13], ["hyper_tournament", "!+ hyper tournament ^", "hyper tournament", "^", "modifier", 14], ["based_rules", "CC based rules ^^^", "based rules", "^^^", "directive", 15], ["level_jump_to_run", "level jump to run *(", "jump to run", "*(", "control", 16], ["true_connective", "TRUE connective *+", "connective", "*+", "operator", 17], ["verison", "verison ///. *", "///.", "*", "metadata", 18], ["verificated", "verificated /// !!", "///", "!!", "metadata", 19]]
+make _TOP_LEVEL_KEYS := frozenset(["schema", "version", "canonical_owner", "execution_performed", "records"])
+make _RECORD_KEYS := frozenset(["kind", "phrase", "concept", "marker", "family", "record_id", "source_offset", "source_length", "line", "column"])
+# class IronSyntaxError(ValueError)
+# Raised when a Pytyliki Iron AST violates its published v1 contract.
+# class IronRecord
+# py-ann: kind: str
+# py-ann: phrase: str
+# py-ann: concept: str
+# py-ann: marker: str
+# py-ann: family: str
+# py-ann: record_id: int
+# py-ann: source_offset: int
+# py-ann: source_length: int
+# py-ann: line: int
+# py-ann: column: int
+# class IronSyntaxAst
+# py-ann: schema: str
+# py-ann: version: str
+# py-ann: canonical_owner: str
+# py-ann: execution_performed: bool
+# py-ann: records: tuple[IronRecord, ...]
+craft _require_mapping(value, label) {
+    if (not isinstance(value, Mapping)) {
+        # py-stmt: raise IronSyntaxError(f'{label} must be an object')
+    }
+    yield value
+}
+
+craft _require_exact_keys(value, expected, label) {
+    make actual := frozenset(value["keys"]())
+    if (actual != expected) {
+        make missing := sorted((expected - actual))
+        make extra := sorted((actual - expected))
+        # py-stmt: raise IronSyntaxError(f'{label} keys mismatch (missing={missing}, extra={extra})')
+    }
+}
+
+craft _require_int(value, label, minimum) {
+    if (isinstance(value, bool) or (not isinstance(value, int)) or (value < minimum)) {
+        # py-stmt: raise IronSyntaxError(f'{label} must be an integer greater than or equal to {minimum}')
+    }
+    yield value
+}
+
+craft decode_iron_ast(payload) {
+    # Validate and decode a Pytyliki Iron AST without executing any record.
+    if isinstance(payload, [str, bytes]) {
+        # py-try
+        change payload := json["loads"](payload)
+        # py-except (UnicodeDecodeError, json.JSONDecodeError)
+        # py-stmt: raise IronSyntaxError(f'invalid Iron AST JSON: {exc}') from exc
+    }
+    make document := _require_mapping(payload, "Iron AST")
+    make _ := _require_exact_keys(document, _TOP_LEVEL_KEYS, "Iron AST")
+    if (document["schema"] != IRON_SYNTAX_SCHEMA) {
+        # py-stmt: raise IronSyntaxError('unsupported Iron AST schema')
+    }
+    if (document["version"] != IRON_SYNTAX_VERSION) {
+        # py-stmt: raise IronSyntaxError('unsupported Iron Syntax version')
+    }
+    if (document["canonical_owner"] != IRON_SYNTAX_OWNER) {
+        # py-stmt: raise IronSyntaxError('canonical owner must be Pytyliki')
+    }
+    if (document["execution_performed"] != false) {
+        # py-stmt: raise IronSyntaxError('Iron AST must be syntax-only; execution_performed must be false')
+    }
+    make raw_records := document["records"]
+    if ((not isinstance(raw_records, list)) or (not raw_records)) {
+        # py-stmt: raise IronSyntaxError('Iron AST records must be a non-empty array')
+    }
+    if (len(raw_records) > MAX_IRON_RECORDS) {
+        # py-stmt: raise IronSyntaxError('Iron AST record limit exceeded')
+    }
+    make records := []
+    vary previous_end := (-1)
+    vary previous_line := 0
+    each _item in enumerate(raw_records) {
+        make item := _require_mapping(raw, "records[" ++ text(index) ++ "]")
+        make _ := _require_exact_keys(item, _RECORD_KEYS, "records[" ++ text(index) ++ "]")
+        make record_id := _require_int(item["record_id"], "records[" ++ text(index) ++ "].record_id", 0)
+        if (record_id >= len(_IRON_RECORDS)) {
+            # py-stmt: raise IronSyntaxError(f'records[{index}].record_id is outside the v1 catalogue')
+        }
+        # py-assign: kind, phrase, concept, marker, family, expected_id = _IRON_RECORDS[record_id]
+        vary _tmp_assign := _IRON_RECORDS[record_id]
+        make kind := _tmp_assign[0]
+        make phrase := _tmp_assign[1]
+        make concept := _tmp_assign[2]
+        make marker := _tmp_assign[3]
+        make family := _tmp_assign[4]
+        make expected_id := _tmp_assign[5]
+        make expected_values := {"kind": kind, "phrase": phrase, "concept": concept, "marker": marker, "family": family}
+        each _item in expected_values["items"]() {
+            if (item[key] != expected_value) {
+                # py-stmt: raise IronSyntaxError(f'records[{index}].{key} does not match canonical record {record_id}')
+            }
+        }
+        if (record_id != expected_id) {
+            # py-stmt: raise IronSyntaxError(f'records[{index}] has an inconsistent record identifier')
+        }
+        make source_offset := _require_int(item["source_offset"], "records[" ++ text(index) ++ "].source_offset", 0)
+        make source_length := _require_int(item["source_length"], "records[" ++ text(index) ++ "].source_length", 1)
+        make line := _require_int(item["line"], "records[" ++ text(index) ++ "].line", 1)
+        make column := _require_int(item["column"], "records[" ++ text(index) ++ "].column", 1)
+        if ((source_offset < previous_end) or (line < previous_line)) {
+            # py-stmt: raise IronSyntaxError('Iron AST records must remain in source order')
+        }
+        change previous_end := (source_offset + source_length)
+        change previous_line := line
+        make _ := records["append"](IronRecord(kind, phrase, concept, marker, family, record_id, source_offset, source_length, line, column))
+    }
+    yield IronSyntaxAst(IRON_SYNTAX_SCHEMA, IRON_SYNTAX_VERSION, IRON_SYNTAX_OWNER, false, tuple(records))
+}

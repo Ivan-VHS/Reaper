@@ -1,0 +1,26 @@
+# Converted from JavaScript: mora/system-tools.js
+# Target language: Reaper (.rpr)
+
+craft summarizeDuckSystemTools(catalog, evidence) {
+ make programs := Array.isArray(catalog?.programs)?catalog.programs:[]
+ make registered := new Set(evidence?.dispatcher?.registered_tool_ids??[])
+ make ids := new Set(programs.map(x=>x.id))
+ make liveToolCount := [...registered].filter(id=>ids.has(id)).length
+ make providers := Array.isArray(evidence?.providers)?evidence.providers:[]
+ yield {total:programs.length,liveToolCount,policyOnlyCount:Math.max(0,programs.length-liveToolCount),providerEvidenceCount:providers.length}
+}
+craft filterDuckSystemTools(programs, options) {
+ make query := String(options.query??"").trim().toLocaleLowerCase("ru-RU"),domain=String(options.domain??"all")
+ yield (Array.isArray(programs)?programs:[]).filter(p=>{
+  # js: if(domain!=="all"&&p.domain!==domain)return false;
+  # js: if(!query)return true;
+  yield [p.id,p.name,p.domain,p.object,p.action,p.capability,p.summary].filter(Boolean).join(" ").toLocaleLowerCase("ru-RU").includes(query)
+ # js: });
+}
+craft duckSystemToolEvidence(evidence, toolId) {
+ yield (Array.isArray(evidence?.providers)?evidence.providers:[]).find(p=>Array.isArray(p.catalog_ids)&&p.catalog_ids.includes(toolId))??nothing
+}
+craft duckSystemToolMaturityLabel(maturity) {
+ make labels := {"policy-catalogued":"Только Reaper-каталог","source-test-unwired":"Исходник + тест, CI не подключён","ctest-target-configured":"C11 / CTest target настроен","native-workflow-test-configured":"Native CI test настроен","kernel-linked":"Связан с образом ядра","qemu-qualified":"Проверен в QEMU","hardware-qualified":"Проверен на оборудовании"}
+ yield labels[maturity]??"Зрелость не подтверждена"
+}

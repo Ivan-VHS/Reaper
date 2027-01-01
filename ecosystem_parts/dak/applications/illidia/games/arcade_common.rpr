@@ -1,0 +1,79 @@
+# Illidia Arcade 2027 — shared Reaper game primitives.
+# All gameplay state is deterministic and host-independent.
+# Graphics nodes are semantic scene data; DAK's native host owns presentation.
+
+import "../../../ui/2027/frameworks/graphics_minimums.rpr" as graphics
+
+export make ILLIDIA_ARCADE_SCHEMA := "dak.illidia.arcade.v1"
+export make ILLIDIA_ARCADE_THEME := "dak.2027"
+export make ILLIDIA_ARCADE_VIEWPORT := [1600, 900]
+export make ILLIDIA_ARCADE_TICK_HZ := 60
+export make ILLIDIA_ARCADE_MAX_SCORE := 9007199254740991
+
+export craft arcade_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft arcade_clamp(value, minimum, maximum) {
+    when value < minimum { yield minimum }
+    when value > maximum { yield maximum }
+    yield value
+}
+
+export craft arcade_abs(value) {
+    when value < 0 { yield -value }
+    yield value
+}
+
+export craft arcade_button_edge(pressed, was_pressed) {
+    when kind(pressed) != "boolean" or kind(was_pressed) != "boolean" { yield false }
+    yield pressed and not was_pressed
+}
+
+# A stable LCG is used only for repeatable decoration/spawn variation.
+# Gameplay-critical choices should derive their own stream from the session seed.
+export craft arcade_seed_next(seed) {
+    when not arcade_integer_between(seed, 0, 4294967295) { yield -1 }
+    yield (seed * 1664525 + 1013904223) % 4294967296
+}
+
+export craft arcade_scene_packet(scene_result) {
+    when kind(scene_result) != "list" or size(scene_result) != 2 or scene_result[0] != "OK" {
+        yield ["ERR", "ILLIDIA-ARC-001 scene construction failed"]
+    }
+    yield graphics["gm_scene_packet"](scene_result)
+}
+
+export craft arcade_round_rect(id, label, x, y, width, height, fill, border, stroke, radius) {
+    yield graphics["gm_round_rect"](id, label, x, y, width, height, fill, border, stroke, radius)
+}
+
+export craft arcade_circle(id, label, x, y, diameter, fill, border, stroke) {
+    yield graphics["gm_circle"](id, label, x, y, diameter, fill, border, stroke)
+}
+
+export craft arcade_line(id, label, x1, y1, x2, y2, ink, stroke) {
+    yield graphics["gm_line"](id, label, x1, y1, x2, y2, ink, stroke)
+}
+
+export craft arcade_text(id, label, x, y, width, height, value, ink) {
+    yield graphics["gm_text"](id, label, x, y, width, height, value, ink)
+}
+
+export craft arcade_button(id, label, x, y, width, height, enabled, emphasis) {
+    yield graphics["gm_button"](id, label, x, y, width, height, enabled, emphasis)
+}
+
+export craft arcade_progress(id, label, x, y, width, height, completed, total) {
+    yield graphics["gm_progress"](id, label, x, y, width, height, completed, total)
+}
+
+export craft arcade_base_scene(id, label, children) {
+    make scene := graphics["gm_scene"](id, label, ILLIDIA_ARCADE_VIEWPORT[0], ILLIDIA_ARCADE_VIEWPORT[1], ILLIDIA_ARCADE_THEME, children)
+    yield arcade_scene_packet(scene)
+}
+
+export craft arcade_common_report() {
+    yield [ILLIDIA_ARCADE_SCHEMA, ILLIDIA_ARCADE_TICK_HZ, ILLIDIA_ARCADE_VIEWPORT, "single-button", "local-deterministic", "native-host-render-required"]
+}

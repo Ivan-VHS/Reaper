@@ -1,0 +1,331 @@
+# Kaskad Matrix Engine v1. Matrix descriptors are rank-two typed arrays.
+import "typed_array_engine.rpr"
+
+export craft kaskad_matrix_make(rows, columns, dtype, flat_values) {
+    assert(kind(rows) == "integer" and kind(columns) == "integer", "KAS-MAT-E001: matrix dimensions must be integers")
+    assert(rows >= 0 and columns >= 0, "KAS-MAT-E002: matrix dimensions cannot be negative")
+    yield kaskad_array_make(dtype, [rows, columns], flat_values)
+}
+
+export craft kaskad_matrix_from_rows(source_rows, row_count, column_count, dtype) {
+    assert(size(source_rows) == row_count, "KAS-MAT-E003: row count does not match matrix data")
+    vary flat := []
+    each row in source_rows {
+        assert(size(row) == column_count, "KAS-MAT-E004: matrix rows must have equal length")
+        each value in row {
+            change flat := push(flat, value)
+        }
+    }
+    yield kaskad_matrix_make(row_count, column_count, dtype, flat)
+}
+
+export craft kaskad_matrix_rows(matrix) {
+    assert(kaskad_array_rank(matrix) == 2, "KAS-MAT-E005: expected a rank-two matrix")
+    yield matrix[2][0]
+}
+
+export craft kaskad_matrix_columns(matrix) {
+    assert(kaskad_array_rank(matrix) == 2, "KAS-MAT-E005: expected a rank-two matrix")
+    yield matrix[2][1]
+}
+
+export craft kaskad_matrix_index(matrix, row, column) {
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(row >= 0 and row < rows and column >= 0 and column < columns, "KAS-MAT-E006: matrix coordinate out of bounds")
+    yield row * columns + column
+}
+
+export craft kaskad_matrix_get(matrix, row, column) {
+    make flat_index := kaskad_matrix_index(matrix, row, column)
+    yield kaskad_array_at(matrix, flat_index)
+}
+
+export craft kaskad_matrix_set(matrix, row, column, value) {
+    make flat_index := kaskad_matrix_index(matrix, row, column)
+    yield kaskad_array_set(matrix, flat_index, value)
+}
+
+export craft kaskad_matrix_add(left, right) {
+    assert(kaskad_matrix_rows(left) == kaskad_matrix_rows(right), "KAS-MAT-E007: matrix row counts differ")
+    assert(kaskad_matrix_columns(left) == kaskad_matrix_columns(right), "KAS-MAT-E008: matrix column counts differ")
+    yield kaskad_array_add(left, right)
+}
+
+export craft kaskad_matrix_subtract(left, right) {
+    assert(kaskad_matrix_rows(left) == kaskad_matrix_rows(right), "KAS-MAT-E007: matrix row counts differ")
+    assert(kaskad_matrix_columns(left) == kaskad_matrix_columns(right), "KAS-MAT-E008: matrix column counts differ")
+    yield kaskad_array_subtract(left, right)
+}
+
+export craft kaskad_matrix_scale(matrix, scalar) {
+    assert(kaskad_array_rank(matrix) == 2, "KAS-MAT-E005: expected a rank-two matrix")
+    yield kaskad_array_scale(matrix, scalar)
+}
+
+export craft kaskad_matrix_transpose(matrix) {
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    vary output := []
+    each column in range(0, columns) {
+        each row in range(0, rows) {
+            change output := push(output, kaskad_matrix_get(matrix, row, column))
+        }
+    }
+    yield kaskad_matrix_make(columns, rows, matrix[1], output)
+}
+
+export craft kaskad_matrix_multiply(left, right) {
+    kaskad_array_validate(left)
+    kaskad_array_validate(right)
+    make left_rows := kaskad_matrix_rows(left)
+    make inner_left := kaskad_matrix_columns(left)
+    make inner_right := kaskad_matrix_rows(right)
+    make right_columns := kaskad_matrix_columns(right)
+    assert(inner_left == inner_right, "KAS-MAT-E009: matrix product dimensions are not conformable")
+    assert(left[1] == right[1], "KAS-MAT-E010: matrix product dtypes differ")
+    assert(left[1] == "i64" or left[1] == "f64" or left[1] == "exact", "KAS-MAT-E016: matrix product requires numeric dtype")
+    vary output := []
+    each row in range(0, left_rows) {
+        each column in range(0, right_columns) {
+            vary total := 0
+            each inner in range(0, inner_left) {
+                change total := total + left[3][row * inner_left + inner] * right[3][inner * right_columns + column]
+            }
+            change output := push(output, total)
+        }
+    }
+    yield kaskad_matrix_make(left_rows, right_columns, left[1], output)
+}
+
+export craft kaskad_matrix_trace(matrix) {
+    kaskad_array_validate(matrix)
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(rows == columns, "KAS-MAT-E011: trace requires a square matrix")
+    vary total := 0
+    each index in range(0, rows) {
+        change total := total + matrix[3][index * columns + index]
+    }
+    yield total
+}
+
+export craft kaskad_matrix_frobenius_squared(matrix) {
+    kaskad_matrix_rows(matrix)
+    kaskad_matrix_columns(matrix)
+    vary total := 0
+    each index in range(0, size(matrix[3])) {
+        make value := matrix[3][index]
+        change total := total + value * value
+    }
+    yield total
+}
+
+export craft kaskad_matrix_abs(value) {
+    when value < 0 {
+        yield -value
+    }
+    yield value
+}
+
+export craft kaskad_matrix_to_f64(matrix) {
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    vary values := []
+    each value in matrix[3] {
+        change values := push(values, to_float(value))
+    }
+    yield kaskad_matrix_make(rows, columns, "f64", values)
+}
+
+export craft kaskad_matrix_swap_rows(matrix, first_row, second_row) {
+    make columns := kaskad_matrix_columns(matrix)
+    vary output := matrix
+    each column in range(0, columns) {
+        make first_value := kaskad_matrix_get(output, first_row, column)
+        make second_value := kaskad_matrix_get(output, second_row, column)
+        change output := kaskad_matrix_set(output, first_row, column, second_value)
+        change output := kaskad_matrix_set(output, second_row, column, first_value)
+    }
+    yield output
+}
+
+export craft kaskad_matrix_determinant(matrix, tolerance) {
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(rows == columns, "KAS-MAT-E011: determinant requires a square matrix")
+    assert(matrix[1] == "f64" or matrix[1] == "i64" or matrix[1] == "exact", "KAS-MAT-E012: determinant requires numeric dtype")
+    assert(tolerance >= 0, "KAS-MAT-E013: determinant tolerance cannot be negative")
+    when rows == 0 {
+        yield 1
+    }
+    vary work := kaskad_matrix_to_f64(matrix)
+    vary sign := 1
+    vary determinant := 1
+    each pivot in range(0, rows) {
+        vary pivot_row := pivot
+        vary pivot_magnitude := kaskad_matrix_abs(kaskad_matrix_get(work, pivot, pivot))
+        each candidate in range(pivot + 1, rows) {
+            make candidate_magnitude := kaskad_matrix_abs(kaskad_matrix_get(work, candidate, pivot))
+            when candidate_magnitude > pivot_magnitude {
+                change pivot_magnitude := candidate_magnitude
+                change pivot_row := candidate
+            }
+        }
+        when pivot_magnitude <= tolerance {
+            yield 0
+        }
+        when pivot_row != pivot {
+            change work := kaskad_matrix_swap_rows(work, pivot, pivot_row)
+            change sign := -sign
+        }
+        make pivot_value := kaskad_matrix_get(work, pivot, pivot)
+        change determinant := determinant * pivot_value
+        each row in range(pivot + 1, rows) {
+            make factor := kaskad_matrix_get(work, row, pivot) / pivot_value
+            change work := kaskad_matrix_set(work, row, pivot, 0)
+            each column in range(pivot + 1, columns) {
+                make updated := kaskad_matrix_get(work, row, column) - factor * kaskad_matrix_get(work, pivot, column)
+                change work := kaskad_matrix_set(work, row, column, updated)
+            }
+        }
+    }
+    yield determinant * sign
+}
+
+export craft kaskad_matrix_solve(matrix, right_hand_side, tolerance) {
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(rows == columns, "KAS-MAT-E014: solve requires a square coefficient matrix")
+    assert(size(right_hand_side) == rows, "KAS-MAT-E015: right-hand side length differs from matrix size")
+    assert(tolerance >= 0, "KAS-MAT-E013: solve tolerance cannot be negative")
+    vary work := kaskad_matrix_to_f64(matrix)
+    vary solution := right_hand_side
+    each pivot in range(0, rows) {
+        vary pivot_row := pivot
+        vary pivot_magnitude := kaskad_matrix_abs(kaskad_matrix_get(work, pivot, pivot))
+        each candidate in range(pivot + 1, rows) {
+            make candidate_magnitude := kaskad_matrix_abs(kaskad_matrix_get(work, candidate, pivot))
+            when candidate_magnitude > pivot_magnitude {
+                change pivot_magnitude := candidate_magnitude
+                change pivot_row := candidate
+            }
+        }
+        when pivot_magnitude <= tolerance {
+            yield nothing
+        }
+        when pivot_row != pivot {
+            change work := kaskad_matrix_swap_rows(work, pivot, pivot_row)
+            make saved := solution[pivot]
+            change solution := kaskad_array_set(kaskad_array_make("f64", [rows], solution), pivot, solution[pivot_row])[3]
+            change solution := kaskad_array_set(kaskad_array_make("f64", [rows], solution), pivot_row, saved)[3]
+        }
+        make pivot_value := kaskad_matrix_get(work, pivot, pivot)
+        each column in range(pivot, columns) {
+            change work := kaskad_matrix_set(work, pivot, column, kaskad_matrix_get(work, pivot, column) / pivot_value)
+        }
+        change solution := kaskad_array_set(kaskad_array_make("f64", [rows], solution), pivot, solution[pivot] / pivot_value)[3]
+        each row in range(0, rows) {
+            when row != pivot {
+                make factor := kaskad_matrix_get(work, row, pivot)
+                each column in range(pivot, columns) {
+                    make updated := kaskad_matrix_get(work, row, column) - factor * kaskad_matrix_get(work, pivot, column)
+                    change work := kaskad_matrix_set(work, row, column, updated)
+                }
+                change solution := kaskad_array_set(kaskad_array_make("f64", [rows], solution), row, solution[row] - factor * solution[pivot])[3]
+            }
+        }
+    }
+    yield kaskad_array_make("f64", [rows], solution)
+}
+
+export craft kaskad_matrix_row(matrix, row) {
+    kaskad_array_validate(matrix)
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(kind(row) == "integer" and row >= 0 and row < rows, "KAS-MAT-E017: row index out of bounds")
+    vary values := []
+    each column in range(0, columns) {
+        change values := push(values, matrix[3][row * columns + column])
+    }
+    yield kaskad_array_make(matrix[1], [columns], values)
+}
+
+export craft kaskad_matrix_column(matrix, column) {
+    kaskad_array_validate(matrix)
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(kind(column) == "integer" and column >= 0 and column < columns, "KAS-MAT-E018: column index out of bounds")
+    vary values := []
+    each row in range(0, rows) {
+        change values := push(values, matrix[3][row * columns + column])
+    }
+    yield kaskad_array_make(matrix[1], [rows], values)
+}
+
+export craft kaskad_matrix_vector_multiply(matrix, vector) {
+    kaskad_array_validate(matrix)
+    kaskad_array_validate(vector)
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(kaskad_array_rank(vector) == 1, "KAS-MAT-E019: matrix-vector product requires a rank-one vector")
+    assert(size(vector[3]) == columns, "KAS-MAT-E020: matrix/vector dimensions differ")
+    assert(matrix[1] == vector[1], "KAS-MAT-E021: matrix/vector dtypes differ")
+    assert(matrix[1] == "i64" or matrix[1] == "f64" or matrix[1] == "exact", "KAS-MAT-E022: matrix-vector product requires numeric dtype")
+    vary output := []
+    each row in range(0, rows) {
+        vary total := 0
+        each column in range(0, columns) {
+            change total := total + matrix[3][row * columns + column] * vector[3][column]
+        }
+        change output := push(output, total)
+    }
+    yield kaskad_array_make(matrix[1], [rows], output)
+}
+
+export craft kaskad_matrix_identity(dimension, dtype) {
+    assert(kind(dimension) == "integer" and dimension >= 0, "KAS-MAT-E023: identity dimension must be nonnegative")
+    assert(dtype == "i64" or dtype == "f64" or dtype == "exact", "KAS-MAT-E024: identity requires a numeric dtype")
+    vary values := []
+    each row in range(0, dimension) {
+        each column in range(0, dimension) {
+            when row == column {
+                change values := push(values, 1)
+            }
+            otherwise {
+                change values := push(values, 0)
+            }
+        }
+    }
+    yield kaskad_matrix_make(dimension, dimension, dtype, values)
+}
+
+export craft kaskad_matrix_inverse(matrix, tolerance) {
+    make rows := kaskad_matrix_rows(matrix)
+    make columns := kaskad_matrix_columns(matrix)
+    assert(rows == columns, "KAS-MAT-E025: inverse requires a square matrix")
+    vary inverse_columns := []
+    each column in range(0, columns) {
+        vary basis := []
+        each row in range(0, rows) {
+            when row == column {
+                change basis := push(basis, 1)
+            }
+            otherwise {
+                change basis := push(basis, 0)
+            }
+        }
+        make solved := kaskad_matrix_solve(matrix, basis, tolerance)
+        when solved == nothing {
+            yield nothing
+        }
+        change inverse_columns := push(inverse_columns, solved[3])
+    }
+    vary values := []
+    each row in range(0, rows) {
+        each column in range(0, columns) {
+            change values := push(values, inverse_columns[column][row])
+        }
+    }
+    yield kaskad_matrix_make(rows, columns, "f64", values)
+}

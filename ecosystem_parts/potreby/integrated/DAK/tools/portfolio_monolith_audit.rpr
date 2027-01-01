@@ -1,0 +1,416 @@
+# Converted from Python: integrated/DAK/tools/portfolio_monolith_audit.py
+# Target language: Reaper (.rpr)
+
+# Static, repository-wide inventory for the Ivan-VHS modular-monolith programme.
+#
+# Uses only the Python standard library. Symbol extraction is heuristic (not an AST
+# parser); all findings retain paths and line numbers for human verification.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import collections
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make LANGUAGES := {".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".hh": "cpp", ".s": "assembly", ".asm": "assembly", ".py": "python", ".pyi": "python", ".rs": "rust", ".go": "go", ".cs": "csharp", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".ts": "typescript", ".tsx": "typescript", ".jsx": "javascript", ".swift": "swift", ".kt": "kotlin", ".php": "php", ".rb": "ruby", ".rpr": "reaper", ".ka": "reaper", ".sh": "shell", ".bash": "shell"}
+make SOURCE_EXTS := set(LANGUAGES)
+make IGNORE_DIRS := [".git", "build", "dist", "node_modules", ".venv", "venv", "target"]
+make COMMON_SYMBOLS := ["main", "init", "run", "test", "new", "drop", "clone", "default", "build", "create", "open", "close", "start", "stop", "get", "set", "handle", "update", "load", "save", "parse", "print", "apply"]
+make PATTERNS := {"python": re["compile"]("(?m)^[ \\t]*(?:async[ \\t]+)?def[ \\t]+([A-Za-z_]\\w*)[ \\t]*\\("), "rust": re["compile"]("(?m)^[ \\t]*(?:(?:pub(?:\\([^)]*\\))?|async|unsafe|extern)\\s+)*fn\\s+([A-Za-z_]\\w*)[ \\t]*[<(]"), "go": re["compile"]("(?m)^[ \\t]*func[ \\t]+(?:\\([^)]*\\)[ \\t]*)?([A-Za-z_]\\w*)[ \\t]*\\("), "javascript": re["compile"]("(?m)^[ \\t]*(?:(?:export|default|async)\\s+)*(?:function\\*?\\s+([A-Za-z_$][\\w$]*)|(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:async\\s*)?(?:function\\b|\\([^;\\n]*\\)\\s*=>|[A-Za-z_$][\\w$]*\\s*=>))"), "csharp": re["compile"]("(?m)^[ \\t]*(?:(?:public|private|protected|internal|static|virtual|override|async|sealed|unsafe|extern|new|partial)\\s+)*(?:[\\w:<>,?.\\[\\]]+[ \\t*&]+)+([A-Za-z_]\\w*)[ \\t]*\\([^;{}]*\\)[ \\t]*(?:where[^{]+)?\\{"), "c": re["compile"]("(?m)^[ \\t]*(?:(?:static|inline|extern|const|volatile|unsigned|signed|struct|enum|union)\\s+)*(?:[\\w:]+[ \\t*&]+)+([A-Za-z_]\\w*)[ \\t]*\\([^;{}]*\\)[ \\t]*(?:const[ \\t]*)?(?:noexcept[ \\t]*)?\\{"), "cpp": re["compile"]("(?m)^[ \\t]*(?:(?:static|inline|extern|const|volatile|unsigned|signed|virtual|constexpr|friend|explicit|override|final)\\s+)*(?:[\\w:<>,]+[ \\t*&]+)+([A-Za-z_]\\w*)[ \\t]*\\([^;{}]*\\)[ \\t]*(?:const[ \\t]*)?(?:noexcept[ \\t]*)?\\{"), "swift": re["compile"]("(?m)^[ \\t]*(?:(?:public|private|internal|static|class|override|mutating|nonmutating|final)\\s+)*func\\s+([A-Za-z_]\\w*)[ \\t]*[<(]"), "kotlin": re["compile"]("(?m)^[ \\t]*(?:(?:public|private|internal|protected|inline|suspend|tailrec|operator|override)\\s+)*fun\\s+(?:<[^>]+>\\s*)?([A-Za-z_]\\w*)[ \\t]*[<(]"), "php": re["compile"]("(?m)^[ \\t]*(?:(?:public|private|protected|static|final|abstract)\\s+)*function\\s+&?[A-Za-z_]\\w*[ \\t]*\\("), "ruby": re["compile"]("(?m)^[ \\t]*def[ \\t]+([A-Za-z_]\\w*[!?=]?)"), "shell": re["compile"]("(?m)^[ \\t]*(?:function[ \\t]+)?([A-Za-z_]\\w*)[ \\t]*\\(\\)[ \\t]*\\{"), "reaper": re["compile"]("(?m)^[ \\t]*(?:fn|function|def)[ \\t]+([A-Za-z_]\\w*)[ \\t]*\\(")}
+make IMPORT_PATTERNS := [["python-import", re["compile"]("(?m)^[ \\t]*(?:from[ \\t]+([.\\w]+)[ \\t]+import|import[ \\t]+([.\\w]+))")], ["js-import", re["compile"]("(?m)^[ \\t]*import(?:[^;\\n]*?\\sfrom\\s*)?[\"']([^\"']+)[\"']|(?:require|import)\\([\"']([^\"']+)[\"']\\)")], ["c-include", re["compile"]("(?m)^[ \\t]*#[ \\t]*include[ \\t]*\"([^\"]+)\"")], ["rust-use", re["compile"]("(?m)^[ \\t]*(?:pub[ \\t]+)?(?:use|mod)[ \\t]+([A-Za-z_][\\w:]*)")], ["go-import", re["compile"]("(?m)^[ \\t]*import[ \\t]*(?:\\([^)]*\\)|\"([^\"]+)\")")], ["reaper-import", re["compile"]("(?m)^[ \\t]*(?:import|use|include)[ \\t]+([A-Za-z0-9_./:-]+)")]]
+make MANIFESTS := ["package.json", "Cargo.toml", "go.mod", "pyproject.toml", "requirements.txt", "Pipfile", "pom.xml", "build.gradle", "build.gradle.kts", "Directory.Build.props", "packages.config", "Gemfile", "Package.swift"]
+craft category(path) {
+    make p := path["lower"]()
+    if p["startswith"]([".github/", ".forgejo/"]) {
+        yield "ci-and-governance"
+    }
+    if re["search"]("(^|/)(tests?|testdata|fixtures|conformance)(/|$)", p) {
+        yield "tests-and-conformance"
+    }
+    if (re["search"]("(^|/)(docs?|documentation|research|book|site)(/|$)", p) or p["endswith"](".md")) {
+        yield "documentation"
+    }
+    if (re["search"]("(^|/)(schemas?|contracts?|manifests?|\\.architecture|\\.ecosystem)(/|$)", p) or p["endswith"](".schema.json")) {
+        yield "contracts-and-schemas"
+    }
+    if re["search"]("(^|/)(third_party|vendor|vendored|external|upstream)(/|$)") {
+        yield "vendored"
+    }
+    if re["search"]("(^|/)(assets?|images?|fonts?|icons?)(/|$)") {
+        yield "assets"
+    }
+    if re["search"]("(^|/)(scripts?|tools?|cmake|build|packaging|distribution)(/|$)") {
+        yield "tooling"
+    }
+    make suffix := Path(path)["suffix"]["lower"]()
+    if (suffix in SOURCE_EXTS) {
+        yield "source"
+    }
+    if (suffix in [".json", ".yml", ".yaml", ".toml", ".ini", ".xml", ".sql"]) {
+        yield "configuration-and-data"
+    }
+    yield "other"
+}
+
+craft component(path) {
+    make parts := path["split"]("/")
+    if parts[0]["startswith"](".") {
+        yield pick((len(parts) > 1), "/"["join"](parts[slice_range(0, 2)]), parts[0])
+    }
+    yield parts[0]
+}
+
+craft tracked_files(repo) {
+    # py-try
+    make result := subprocess["run"](["git", "-C", str(repo), "ls-files", "-z"], true, true)
+    yield sorted("(x.decode('utf-8', 'replace') for x in result.stdout.split(b'\\x00') if x)")
+    # py-except (OSError, subprocess.CalledProcessError)
+    make values := []
+    each _item in os["walk"](repo) {
+        # py-assign: dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+        vary _tmp_assign := "[d for d in dirs if d not in IGNORE_DIRS]"
+        each name in files {
+            make _ := values["append"]((Path(current) / name)["relative_to"](repo)["as_posix"]())
+        }
+    }
+    yield sorted(values)
+}
+
+craft extract_symbols(text, language, path) {
+    make pattern := PATTERNS["get"](language)
+    if (not pattern) {
+        yield []
+    }
+    make symbols := []
+    each match_py in pattern["finditer"](text) {
+        make name := next("(g for g in match.groups() if g)", nothing)
+        if ((not name) or (name in ["if", "for", "while", "switch", "catch", "return", "sizeof"])) {
+            continue
+        }
+        vary line := (text["count"]("\n", 0, match_py["start"]()) + 1)
+        make signature := text[slice_range(match_py["start"](), text["find"]("\n", match_py["start"]()))]["strip"]()[slice_range(0, 240)]
+        make _ := symbols["append"]({"name": name, "path": path, "line": line, "language": language, "signature_hint": signature})
+    }
+    if (language == "php") {
+        each match_py in PATTERNS["php"]["finditer"](text) {
+            make name_match := re["search"]("function\\s+&?([A-Za-z_]\\w*)", match_py["group"](0))
+            if name_match {
+                vary line := (text["count"]("\n", 0, match_py["start"]()) + 1)
+                make _ := symbols["append"]({"name": name_match["group"](1), "path": path, "line": line, "language": language, "signature_hint": match_py["group"](0)["strip"]()[slice_range(0, 240)]})
+            }
+        }
+    }
+    yield symbols
+}
+
+craft dependencies_for(text, path) {
+    make result := []
+    each _item in IMPORT_PATTERNS {
+        if (kind == "go-import") {
+            each match_py in pattern["finditer"](text) {
+                vary target := match_py["group"](1)
+                if target {
+                    make _ := result["append"]({"kind": kind, "target": target, "line": (text["count"]("\n", 0, match_py["start"]()) + 1)})
+                }
+            }
+            continue
+        }
+        each match_py in pattern["finditer"](text) {
+            vary target := next("(g for g in match.groups() if g)", nothing)
+            if target {
+                make _ := result["append"]({"kind": kind, "target": target, "line": (text["count"]("\n", 0, match_py["start"]()) + 1)})
+            }
+        }
+    }
+    if (Path(path)["name"] == "CMakeLists.txt") {
+        each _item in [["add_subdirectory\\s*\\(\\s*([^) \\t]+)", "cmake-subdirectory"], ["target_link_libraries\\s*\\(\\s*([A-Za-z0-9_.+-]+)\\s+([^)\\n]+)", "cmake-target-link"], ["find_package\\s*\\(\\s*([A-Za-z0-9_.+-]+)", "cmake-find-package"]] {
+            each match_py in re["finditer"](pattern, text, re["I"]) {
+                vary target := " "["join"](match_py["groups"]())
+                make _ := result["append"]({"kind": kind, "target": target[slice_range(0, 300)], "line": (text["count"]("\n", 0, match_py["start"]()) + 1)})
+            }
+        }
+    }
+    yield result
+}
+
+craft external_dependencies(path, text) {
+    make name := Path(path)["name"]
+    make found := []
+    if (name == "package.json") {
+        # py-try
+        make data := json["loads"](text)
+        each field in ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] {
+            each _item in (data["get"](field) or {})["items"]() {
+                make _ := found["append"]({"manifest": path, "ecosystem": "npm", "name": package, "constraint": str(version), "scope": field})
+            }
+        }
+        # py-except (json.JSONDecodeError, AttributeError)
+        # pass
+    } else {
+        if (name == "Cargo.toml") {
+            vary section := ""
+            each line in text["splitlines"]() {
+                vary m := re["match"]("\\s*\\[([^\\]]+)\\]", line)
+                if m {
+                    vary section := m["group"](1)
+                    continue
+                }
+                change m := re["match"]("\\s*([A-Za-z0-9_-]+)\\s*=\\s*(.+)", line)
+                if (m and (("dependencies" in section) or section["startswith"]("workspace"))) {
+                    make _ := found["append"]({"manifest": path, "ecosystem": "cargo", "name": m["group"](1), "constraint": m["group"](2)["strip"]()[slice_range(0, 160)], "scope": section})
+                }
+            }
+        } else {
+            if (name == "go.mod") {
+                each line in text["splitlines"]() {
+                    vary m := re["match"]("\\s*([A-Za-z0-9_.~/-]+)\\s+(v[0-9][^\\s]+)", line)
+                    if m {
+                        make _ := found["append"]({"manifest": path, "ecosystem": "go", "name": m["group"](1), "constraint": m["group"](2), "scope": "module"})
+                    }
+                }
+            } else {
+                if (name == "requirements.txt") {
+                    each line in text["splitlines"]() {
+                        make value := line["split"]("#", 1)[0]["strip"]()
+                        vary m := re["match"]("([A-Za-z0-9_.-]+)\\s*(.*)", value)
+                        if m {
+                            make _ := found["append"]({"manifest": path, "ecosystem": "python", "name": m["group"](1), "constraint": m["group"](2)["strip"]()[slice_range(0, 120)], "scope": "requirements"})
+                        }
+                    }
+                } else {
+                    if (name == "pyproject.toml") {
+                        vary in_deps := false
+                        each line in text["splitlines"]() {
+                            if re["match"]("\\s*\\[.*dependencies.*\\]", line) {
+                                vary in_deps := true
+                            } else {
+                                if re["match"]("\\s*\\[", line) {
+                                    vary in_deps := false
+                                }
+                            }
+                            vary m := re["match"]("\\s*\"?([A-Za-z0-9_.-]+)\"?\\s*=\\s*[\"\\[]([^\"\\]]*)", line)
+                            if (in_deps and m) {
+                                make _ := found["append"]({"manifest": path, "ecosystem": "python", "name": m["group"](1), "constraint": m["group"](2)[slice_range(0, 120)], "scope": "dependencies"})
+                            }
+                        }
+                    } else {
+                        if (name["endswith"](".csproj") or name["endswith"](".props")) {
+                            each match_py in re["finditer"]("<(PackageReference|ProjectReference)\\b[^>]*(?:Include|Update)=\"([^\"]+)\"[^>]*(?:Version=\"([^\"]+)\")?", text) {
+                                make _ := found["append"]({"manifest": path, "ecosystem": "nuget-or-project", "name": match_py["group"](2), "constraint": (match_py["group"](3) or ""), "scope": match_py["group"](1)})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield found
+}
+
+craft resolve_module(target, known) {
+    make clean := target["strip"]()["strip"](".")["replace"]("::", ".")["replace"]("/", ".")
+    make head := pick(clean, clean["split"](".")[0], "")
+    yield pick((head in known), head, nothing)
+}
+
+craft find_cycles(graph) {
+    make state := {}
+    make stack := []
+    make cycles := []
+    make seen := set()
+    craft visit(node) {
+        # py-assign: state[node] = 1
+        vary _tmp_assign := 1
+        make _ := stack["append"](node)
+        each nxt in sorted(graph["get"](node, set())) {
+            if (not (nxt in graph)) {
+                continue
+            }
+            if (state["get"](nxt, 0) == 0) {
+                make _ := visit(nxt)
+            } else {
+                if (state["get"](nxt) == 1) {
+                    make cycle := (stack[slice_range(stack["index"](nxt), nothing)] + [nxt])
+                    make key := tuple(cycle)
+                    if (not (key in seen)) {
+                        make _ := seen["add"](key)
+                        make _ := cycles["append"](cycle)
+                    }
+                }
+            }
+        }
+        make _ := stack["pop"]()
+        # py-assign: state[node] = 2
+        change _tmp_assign := 2
+    }
+
+    each node in sorted(graph) {
+        if (state["get"](node, 0) == 0) {
+            make _ := visit(node)
+        }
+    }
+    yield cycles
+}
+
+craft scan_repo(repo) {
+    make name := repo["name"]
+    make paths := tracked_files(repo)
+    make files := []
+    make symbols := []
+    make dep_refs := []
+    make packages := []
+    make by_hash := collections["defaultdict"](list)
+    make modules := "{component(p) for p in paths}"
+    make graph := "{m: set() for m in modules}"
+    vary source_count := 0
+    each relative in paths {
+        make full := (repo / relative)
+        if ((not full["is_file"]()) or full["is_symlink"]()) {
+            continue
+        }
+        make raw := full["read_bytes"]()
+        make sha := hashlib["sha256"](raw)["hexdigest"]()
+        make suffix := full["suffix"]["lower"]()
+        make language := LANGUAGES["get"](suffix, "unknown")
+        make item := {"path": relative, "sha256": sha, "size_bytes": len(raw), "language": language, "category": category(relative), "component": component(relative)}
+        make _ := files["append"](item)
+        make _ := by_hash[sha]["append"](relative)
+        if (suffix in SOURCE_EXTS) {
+            change source_count := (source_count + 1)
+            # py-try
+            make source_text := raw["decode"]("utf-8")
+            # py-except UnicodeDecodeError
+            continue
+            make found := extract_symbols(source_text, language, relative)
+            make _ := symbols["extend"](found)
+            each dep in dependencies_for(source_text, relative) {
+                make source_module := component(relative)
+                make target_module := resolve_module(dep["target"], modules)
+                make record := {"source_file": relative, "source_component": source_module, "resolved_component": target_module}
+                make _ := dep_refs["append"](record)
+                if (target_module and (target_module != source_module)) {
+                    make _ := graph[source_module]["add"](target_module)
+                }
+            }
+        }
+        if ((full["name"] in MANIFESTS) or full["name"]["endswith"](".csproj") or full["name"]["endswith"](".props")) {
+            # py-try
+            make _ := packages["extend"](external_dependencies(relative, raw["decode"]("utf-8")))
+            # py-except UnicodeDecodeError
+            # pass
+        }
+    }
+    make exact_duplicates := "[{'sha256': sha, 'paths': sorted(items)} for sha, items in by_hash.items() if len(items) > 1]"
+    make symbol_groups := collections["defaultdict"](list)
+    each symbol in symbols {
+        make _ := symbol_groups[[symbol["language"], symbol["name"]]]["append"](symbol)
+    }
+    make duplicate_symbols := []
+    each _item in sorted(symbol_groups["items"]()) {
+        make unique_files := sorted("{x['path'] for x in occurrences}")
+        if ((len(unique_files) > 1) and (not (symbol in COMMON_SYMBOLS))) {
+            make _ := duplicate_symbols["append"]({"language": language, "symbol": symbol, "occurrences": occurrences})
+        }
+    }
+    yield {"repository": "Ivan-VHS/" ++ text(name), "directory_name": name, "tracked_file_count": len(files), "total_bytes": sum("(x['size_bytes'] for x in files)"), "source_file_count": source_count, "function_symbol_count": len(symbols), "dependency_reference_count": len(dep_refs), "declared_external_dependency_count": len(packages), "files": files, "function_symbols": symbols, "dependency_references": dep_refs, "declared_external_dependencies": packages, "exact_duplicate_files": exact_duplicates, "duplicate_function_name_candidates": duplicate_symbols, "module_graph": "{k: sorted(v) for k, v in sorted(graph.items())}", "module_cycles": find_cycles(graph), "symbol_extraction_method": "language-aware regular-expression heuristics; not a compiler AST; verify before refactoring"}
+}
+
+craft validate_bindings(results) {
+    make issues := []
+    make repo_names := "{r['repository'] for r in results}"
+    make owners := {}
+    each result in results {
+        make base := Path(result["root"])
+        make binding_path := (base / ".architecture/monolith-binding.v1.json")
+        if (not binding_path["is_file"]()) {
+            make _ := issues["append"](text(result["repository"]) ++ ": missing .architecture/monolith-binding.v1.json")
+            continue
+        }
+        # py-try
+        make data := json["loads"](binding_path["read_text"]("utf-8"))
+        # py-except (OSError, json.JSONDecodeError)
+        make _ := issues["append"](text(result["repository"]) ++ ": invalid binding JSON: " ++ text(exc))
+        continue
+        make required := ["schema", "version", "repository", "standard", "architecture_style", "portfolio_role", "canonical_capabilities", "forbidden_duplicate_capabilities", "module_model", "runtime_boundaries", "integration_contracts", "migration_gates", "status"]
+        make missing := pick(isinstance(data, dict), sorted((required - set(data))), sorted(required))
+        if missing {
+            make _ := issues["append"](text(result["repository"]) ++ ": binding missing fields " ++ text(", "["join"](missing)))
+            continue
+        }
+        if ((data["get"]("schema") != "ivhs.monolith-binding.v1") or (data["get"]("version") != "1.0.0")) {
+            make _ := issues["append"](text(result["repository"]) ++ ": unsupported binding schema/version")
+        }
+        if (data["get"]("architecture_style") != "modular-monolith") {
+            make _ := issues["append"](text(result["repository"]) ++ ": architecture_style must be modular-monolith")
+        }
+        each capability in data["get"]("canonical_capabilities", []) {
+            make prior := owners["get"](capability)
+            if (prior and (prior != result["repository"])) {
+                make _ := issues["append"]("capability " ++ text(capability) ++ " has multiple canonical owners: " ++ text(prior) ++ ", " ++ text(result["repository"]))
+            }
+            # py-assign: owners[capability] = result['repository']
+            vary _tmp_assign := result["repository"]
+        }
+        each integration in data["get"]("integration_contracts", []) {
+            make peer := integration["get"]("peer")
+            if (peer and (not (peer in repo_names))) {
+                make _ := issues["append"](text(result["repository"]) ++ ": integration peer " ++ text(peer) ++ " is not checked out")
+            }
+        }
+    }
+    yield issues
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--root", true, "Directory containing one child checkout per repository")
+    make _ := parser["add_argument"]("--output", true, "Directory for JSON and Markdown reports")
+    make args := parser["parse_args"]()
+    make root := Path(args["root"])["resolve"]()
+    make output := Path(args["output"])["resolve"]()
+    make _ := output["mkdir"](true, true)
+    make repos := sorted("(p for p in root.iterdir() if p.is_dir() and (not p.name.startswith('.')))")
+    make results := []
+    each repo in repos {
+        make scanned := scan_repo(repo)
+        # py-assign: scanned['root'] = str(repo)
+        vary _tmp_assign := str(repo)
+        make _ := results["append"](scanned)
+        make _ := (output / text(repo["name"]) ++ ".inventory.v1.json")["write_text"]((json["dumps"](scanned, false, 2) + "\n"), "utf-8")
+    }
+    make by_hash := collections["defaultdict"](list)
+    make by_symbol := collections["defaultdict"](list)
+    each result in results {
+        each item in result["files"] {
+            make _ := by_hash[item["sha256"]]["append"]({"repository": result["repository"], "path": item["path"], "size_bytes": item["size_bytes"], "category": item["category"]})
+        }
+        each symbol in result["function_symbols"] {
+            make _ := by_symbol[[symbol["language"], symbol["name"]]]["append"]({"repository": result["repository"]})
+        }
+    }
+    make cross_file_duplicates := "[{'sha256': sha, 'occurrences': occurrences} for sha, occurrences in by_hash.items() if len({x['repository'] for x in occurrences}) > 1]"
+    make cross_symbol_candidates := "[{'language': key[0], 'symbol': key[1], 'occurrences': occurrences} for key, occurrences in by_symbol.items() if len({x['repository'] for x in occurrences}) > 1 and key[1] not in COMMON_SYMBOLS]"
+    make binding_issues := validate_bindings(results)
+    make summary := {"schema": "ivhs.portfolio-static-audit.v1", "version": "1.0.0", "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "repository_count": len(results), "tracked_file_count": sum("(r['tracked_file_count'] for r in results)"), "total_bytes": sum("(r['total_bytes'] for r in results)"), "source_file_count": sum("(r['source_file_count'] for r in results)"), "function_symbol_count": sum("(r['function_symbol_count'] for r in results)"), "dependency_reference_count": sum("(r['dependency_reference_count'] for r in results)"), "declared_external_dependency_count": sum("(r['declared_external_dependency_count'] for r in results)"), "cross_repository_exact_duplicate_groups": len(cross_file_duplicates), "cross_repository_function_name_candidates": len(cross_symbol_candidates), "binding_issues": binding_issues, "repositories": "[{k: v for k, v in r.items() if k not in {'files', 'function_symbols', 'dependency_references', 'declared_external_dependencies', 'exact_duplicate_files', 'duplicate_function_name_candidates', 'module_graph', 'module_cycles', 'root'}} for r in results]", "cross_repository_exact_duplicates": cross_file_duplicates, "cross_repository_function_name_candidates_detail": cross_symbol_candidates, "repository_reports": "[f\"{r['directory_name']}.inventory.v1.json\" for r in results]", "disclaimer": "Static inventory only. Name collisions and identical files are candidates, not proof of equivalent behavior or safe deletion. Function extraction is heuristic and must be corroborated with language-native parsers and tests."}
+    make _ := (output / "portfolio-audit.v1.json")["write_text"]((json["dumps"](summary, false, 2) + "\n"), "utf-8")
+    vary lines := ["# Ivan-VHS portfolio static audit", "", "- Generated: " ++ text(summary["generated_at"]), "- Repositories: " ++ text(summary["repository_count"]), "- Tracked files: " ++ text(summary["tracked_file_count"]), "- Source files: " ++ text(summary["source_file_count"]), "- Function-symbol candidates extracted: " ++ text(summary["function_symbol_count"]), "- Dependency references: " ++ text(summary["dependency_reference_count"]), "- Declared package dependencies: " ++ text(summary["declared_external_dependency_count"]), "- Cross-repository exact duplicate groups: " ++ text(summary["cross_repository_exact_duplicate_groups"]), "- Cross-repository duplicate function-name candidates: " ++ text(summary["cross_repository_function_name_candidates"]), "- Binding/ownership issues: " ++ text(len(binding_issues)), "", "| Repository | Files | Source | Symbols | Dependency refs | Package deps | Exact duplicates | Symbol candidates | Module cycles |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    each r in results {
+        make _ := lines["append"]("| " ++ text(r["repository"]) ++ " | " ++ text(r["tracked_file_count"]) ++ " | " ++ text(r["source_file_count"]) ++ " | " ++ text(r["function_symbol_count"]) ++ " | " ++ text(r["dependency_reference_count"]) ++ " | " ++ text(r["declared_external_dependency_count"]) ++ " | " ++ text(len(r["exact_duplicate_files"])) ++ " | " ++ text(len(r["duplicate_function_name_candidates"])) ++ " | " ++ text(len(r["module_cycles"])) ++ " |")
+    }
+    change lines := (lines + ["", "## Binding issues", ""])
+    change lines := (lines + ("[f'- {issue}' for issue in binding_issues]" or ["- None detected."]))
+    change lines := (lines + ["", "## Safety notes", "", "Exact file hashes prove byte identity, not interchangeable ownership. Duplicate function names are review candidates, not proven duplicate implementations. Module dependency cycles are heuristic because component resolution is path-based.", "", "No files are deleted or rewritten by this scanner. Use the inventories and test evidence to plan reviewed migrations."])
+    make _ := (output / "portfolio-audit.v1.md")["write_text"](("\n"["join"](lines) + "\n"), "utf-8")
+    emit "Scanned " ++ text(len(results)) ++ " repositories, " ++ text(summary["tracked_file_count"]) ++ " files, " ++ text(summary["function_symbol_count"]) ++ " function-like symbols."
+    emit "Cross-repository exact duplicates: " ++ text(len(cross_file_duplicates)) ++ "; binding issues: " ++ text(len(binding_issues)) ++ "."
+    yield pick(binding_issues, 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

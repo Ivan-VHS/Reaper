@@ -1,0 +1,28 @@
+# Native surface lifecycle model; a state change requires an acknowledged host result.
+export craft session_create(request_id) {
+    when kind(request_id) != "text" or size(trim(request_id)) == 0 { yield [] }
+    yield ["dind.native-ui.session.v1", request_id, "created", "", 0]
+}
+
+export craft session_transition(session, event, host_ack, surface_id) {
+    when kind(session) != "list" or size(session) != 5 { yield ["error", "DIND-NGUI-0010", "Session shape is invalid.", []] }
+    when session[0] != "dind.native-ui.session.v1" or kind(event) != "text" { yield ["error", "DIND-NGUI-0011", "Session event is invalid.", []] }
+    make state := session[2]
+    make surface := session[3]
+    when event == "open-accepted" and state == "created" and host_ack == true and kind(surface_id) == "text" and size(surface_id) > 0 {
+        change state := "visible"
+        change surface := surface_id
+    } otherwise {
+        when event == "close-accepted" and state == "visible" and host_ack == true {
+            change state := "closed"
+        } otherwise {
+            when event == "host-failed" and state != "closed" { change state := "failed" }
+            otherwise { yield ["error", "DIND-NGUI-0012", "Illegal or unacknowledged native session transition.", [state, event]] }
+        }
+    }
+    yield ["ok", [session[0], session[1], state, surface, session[4] + 1]]
+}
+
+export craft session_visible(session) {
+    yield kind(session) == "list" and size(session) == 5 and session[0] == "dind.native-ui.session.v1" and session[2] == "visible" and size(session[3]) > 0
+}

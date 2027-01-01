@@ -1,0 +1,129 @@
+# Converted from Python: integrated/Reaper/tests/test_workspace_verify.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.apps.common import ApplicationInputError
+# py-import: from reaper.apps.workspace_verify import run as verify_workspace
+# py-import: from reaper.apps.application_forge import run as forge
+craft scaffold() {
+    yield forge({"task": "scaffold", "project": {"id": "verification-demo", "name": "Verification Demo", "domain": "visual", "version": "0.1.0", "targets": ["linux-x86_64"]}, "requirements": [{"id": "safe-svg", "title": "Safe SVG output", "description": "Create escaped SVG assets.", "capability_id": "visual.svg-primitives", "acceptance": ["Valid SVG", "Escaped text"]}], "inventory": {}})
+}
+
+# class FakeProcess
+craft FakeProcess____init__(self, command) {
+    # py-assign: self.command = command
+    vary _tmp_assign := command
+    # py-assign: self.stdout = io.BytesIO(b'fake stdout')
+    change _tmp_assign := io["BytesIO"]("b'fake stdout'")
+    # py-assign: self.stderr = io.BytesIO(b'')
+    change _tmp_assign := io["BytesIO"]("b''")
+    # py-assign: self.return_code = 0
+    change _tmp_assign := 0
+    # py-assign: self.kwargs = kwargs
+    change _tmp_assign := kwargs
+}
+
+craft FakeProcess__wait(self, timeout) {
+    if (self["return_code"] == (-999)) {
+        # py-stmt: raise subprocess.TimeoutExpired(self.command, timeout)
+    }
+    yield self["return_code"]
+}
+
+craft FakeProcess__kill(self) {
+    # py-assign: self.return_code = -9
+    vary _tmp_assign := (-9)
+}
+
+# class WorkspaceVerifyTests(unittest.TestCase)
+craft WorkspaceVerifyTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.scaffold = scaffold()
+    change _tmp_assign := scaffold()
+    # py-assign: self.approval = {'approved': True, 'plan_id': self.scaffold['plan']['plan_id'], 'approved_by': 'local-operator', 'approved_at_utc': '2026-12-05T12:00:00Z', 'scope': 'execute-approved-test-preset', 'acknowledged_execution_risk': True, 'trusted_local_workspace': True}
+    change _tmp_assign := {"approved": true, "plan_id": self["scaffold"]["plan"]["plan_id"], "approved_by": "local-operator", "approved_at_utc": "2026-12-05T12:00:00Z", "scope": "execute-approved-test-preset", "acknowledged_execution_risk": true, "trusted_local_workspace": true}
+}
+
+craft WorkspaceVerifyTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft WorkspaceVerifyTests__payload(self) {
+    make result := {"workspace_root": str(self["root"]), "scaffold": self["scaffold"], "approval": self["approval"], "preset": "cmake-build-ctest"}
+    make _ := result["update"](changes)
+    yield result
+}
+
+craft WorkspaceVerifyTests__test_fixed_cmake_preset_runs_three_steps_without_shell(self) {
+    make calls := []
+    craft fake(command) {
+        make _ := calls["append"]([command, kwargs])
+        yield FakeProcess(command)
+    }
+
+    make result := verify_workspace(self["payload"](), fake)
+    make _ := self["assertEqual"](result["status"], "PASS")
+    make _ := self["assertEqual"](result["step_count"], 3)
+    make _ := self["assertTrue"](all("(kwargs['shell'] is False for _, kwargs in calls)"))
+    make _ := self["assertTrue"](all("(kwargs['cwd'] == str(self.root) for _, kwargs in calls)"))
+    make _ := self["assertEqual"](calls[0][0], ["cmake", "-S", ".", "-B", "build", "-DBUILD_TESTING=ON"])
+}
+
+craft WorkspaceVerifyTests__test_approval_and_plan_binding_are_required(self) {
+    vary bad := dict(self["approval"], false)
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'explicit approval')
+    make _ := verify_workspace(self["payload"](bad))
+    change bad := dict(self["approval"], ("0" * 24))
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'does not match')
+    make _ := verify_workspace(self["payload"](bad))
+    change bad := dict(self["approval"], false)
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'trusted local workspace')
+    make _ := verify_workspace(self["payload"](bad))
+}
+
+craft WorkspaceVerifyTests__test_arbitrary_commands_and_unknown_presets_are_not_accepted(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'preset must be one of')
+    make _ := verify_workspace(self["payload"]("bash -c rm"))
+    make bad := self["payload"]()
+    # py-assign: bad['command'] = 'rm -rf'
+    vary _tmp_assign := "rm -rf"
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := verify_workspace(bad)
+}
+
+craft WorkspaceVerifyTests__test_stops_pipeline_after_first_failed_step(self) {
+    make calls := []
+    craft fake(command) {
+        make _ := calls["append"](command)
+        make process := FakeProcess(command)
+        if (len(calls) == 2) {
+            # py-assign: process.return_code = 1
+            vary _tmp_assign := 1
+        }
+        yield process
+    }
+
+    make result := verify_workspace(self["payload"](), fake)
+    make _ := self["assertEqual"](result["status"], "FAIL")
+    make _ := self["assertEqual"](result["step_count"], 2)
+}
+
+craft WorkspaceVerifyTests__test_report_states_that_execution_is_not_sandboxed(self) {
+    make result := verify_workspace(self["payload"]("python-unittest"), "lambda command, **kwargs: FakeProcess(command, **kwargs)")
+    make _ := self["assertTrue"](result["execution_policy"]["project_code_executed"])
+    make _ := self["assertTrue"](result["execution_policy"]["not_a_sandbox"])
+    make _ := self["assertFalse"](result["execution_policy"]["network_isolated"])
+    make _ := self["assertFalse"](result["execution_policy"]["filesystem_isolated"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

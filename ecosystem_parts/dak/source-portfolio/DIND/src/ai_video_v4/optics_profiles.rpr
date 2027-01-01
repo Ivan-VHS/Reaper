@@ -1,0 +1,10 @@
+# Backward-compatible optics profile module name.
+import "dind_optics.rpr" as optics
+
+export craft lens_profile(lens_id) {
+    yield optics["lens_profile"](lens_id)
+}
+
+export craft film_look(stock_id) {
+    yield optics["film_look"](stock_id)
+}

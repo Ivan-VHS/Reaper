@@ -1,0 +1,209 @@
+# Converted from JavaScript: integrated/DAK/mora/commons-catalog.js
+# Target language: Reaper (.rpr)
+
+make MORA_COMMONS_CATEGORIES := [
+  # js: {
+    # js: id: "workshop",
+    # js: title: "Мастерская и инструменты",
+    # js: description: "Техническое обслуживание, измерения и контроль снаряжения."
+  # js: },
+  # js: {
+    # js: id: "training",
+    # js: title: "Сила и восстановление",
+    # js: description: "Тренировочные планы, интервалы, нагрузка и восстановление."
+  # js: },
+  # js: {
+    # js: id: "outdoors",
+    # js: title: "Поле и автономность",
+    # js: description: "Маршруты, комплектация, ориентирование и дежурства."
+  # js: },
+  # js: {
+    # js: id: "business",
+    # js: title: "Работа и личная дисциплина",
+    # js: description: "Себестоимость, рабочее время, приоритеты и повседневные задачи."
+  }
+# js: ];
+
+make MORA_COMMONS_APPS := [
+  # js: {
+    # js: id: "torquespec",
+    # js: name: "TorqueSpec",
+    # js: category: "workshop",
+    # js: glyph: "N·m",
+    # js: subtitle: "Моменты затяжки и допуски",
+    # js: description: "Справочник моментов затяжки, типоразмеров резьбы, допусков и схем обтяжки для обслуживания автомобилей, мотоциклов и бытовой техники.",
+    # js: capabilities: ["Таблицы моментов Н·м и ft-lb", "Поиск по резьбе и типу соединения", "Офлайн-калькулятор пересчёта", "Чек-листы сборки и обслуживания"],
+    # js: keywords: ["автомобиль", "мотоцикл", "механика", "крепёж", "резьба"]
+  # js: },
+  # js: {
+    # js: id: "bore-thread",
+    # js: name: "Bore & Thread",
+    # js: category: "workshop",
+    # js: glyph: "Ø",
+    # js: subtitle: "Резьбы, сверловка и посадки",
+    # js: description: "Инженерный справочник по метрическим и дюймовым резьбам, отверстиям под метчик, посадкам, допускам и распространённым маркам материалов.",
+    # js: capabilities: ["Таблицы метрических и дюймовых резьб", "Диаметры сверления под метчик", "Подбор посадок и допусков", "Справочник материалов"],
+    # js: keywords: ["штангенциркуль", "сверло", "метчик", "сталь", "измерения"]
+  # js: },
+  # js: {
+    # js: id: "garagebay-log",
+    # js: name: "GarageBay Log",
+    # js: category: "workshop",
+    # js: glyph: "⌁",
+    # js: subtitle: "Журнал обслуживания техники",
+    # js: description: "История обслуживания техники и мастерской с пробегом, моточасами, расходниками, партномерами и плановыми работами.",
+    # js: capabilities: ["Карточки автомобилей и оборудования", "Пробег и моточасы", "История замен и ремонтов", "Напоминания по регламенту и сезону"],
+    # js: keywords: ["гараж", "масло", "фильтр", "ремонт", "техника"]
+  # js: },
+  # js: {
+    # js: id: "blade-edge",
+    # js: name: "Blade & Edge",
+    # js: category: "workshop",
+    # js: glyph: "◢",
+    # js: subtitle: "Заточка и уход за инструментом",
+    # js: description: "Журнал заточки и ухода за режущим и ручным инструментом с параметрами абразивов, геометрии и состояния кромки.",
+    # js: capabilities: ["Профили материалов и инструмента", "Углы и параметры заточки", "История абразивов и правки", "Напоминания об уходе"],
+    # js: keywords: ["инструмент", "заточка", "абразив", "камень", "сталь"]
+  # js: },
+  # js: {
+    # js: id: "rigcheck",
+    # js: name: "RigCheck",
+    # js: category: "workshop",
+    # js: glyph: "✓",
+    # js: subtitle: "Проверка техники и снаряжения",
+    # js: description: "Предрейсовые и полевые контрольные списки для прицепов, багажников, лебёдок, генераторов и экспедиционного оснащения.",
+    # js: capabilities: ["Настраиваемые чек-листы", "Фотофиксация состояния узлов", "Отметки неисправностей", "История осмотров и ответственных"],
+    # js: keywords: ["прицеп", "лебёдка", "генератор", "выезд", "проверка"]
+  # js: },
+  # js: {
+    # js: id: "iron-cadence",
+    # js: name: "IronCadence",
+    # js: category: "training",
+    # js: glyph: "↗",
+    # js: subtitle: "Силовой тренировочный дневник",
+    # js: description: "Планирование силовых занятий с расчётом рабочих весов, объёма, времени отдыха и динамики прогрессии.",
+    # js: capabilities: ["Расчёт рабочих весов от ПМ", "Учёт подходов и повторений", "Таймер отдыха", "Графики объёма и прогрессии"],
+    # js: keywords: ["силовая", "штанга", "тренировка", "вес", "прогресс"]
+  # js: },
+  # js: {
+    # js: id: "roundtimer-pro",
+    # js: name: "RoundTimer Pro",
+    # js: category: "training",
+    # js: glyph: "◷",
+    # js: subtitle: "Интервалы и раунды",
+    # js: description: "Гибкий интервальный таймер для бокса, единоборств, круговых комплексов и кондиционной подготовки.",
+    # js: capabilities: ["Длина раундов и пауз", "Сигнал последних секунд", "Голосовые и вибросигналы", "Счётчик раундов и протоколы"],
+    # js: keywords: ["бокс", "кикбоксинг", "борьба", "интервалы", "таймер"]
+  # js: },
+  # js: {
+    # js: id: "ruckledger",
+    # js: name: "RuckLedger",
+    # js: category: "training",
+    # js: glyph: "▣",
+    # js: subtitle: "Ходьба с нагрузкой",
+    # js: description: "Дневник ходовых тренировок с грузом: дистанция, масса рюкзака, рельеф, темп и субъективная нагрузка.",
+    # js: capabilities: ["Учёт веса снаряжения", "Дистанция и высотный профиль", "Темп и длительность", "История тренировочной нагрузки"],
+    # js: keywords: ["рюкзак", "ходьба", "поход", "дистанция", "нагрузка"]
+  # js: },
+  # js: {
+    # js: id: "grip-hang",
+    # js: name: "Grip & Hang",
+    # js: category: "training",
+    # js: glyph: "Ⅱ",
+    # js: subtitle: "Хват, висы и изометрия",
+    # js: description: "Учёт изометрических упражнений, висов, силы хвата и предплечий с постепенным изменением времени и нагрузки.",
+    # js: capabilities: ["Секундомер подходов", "Протоколы по времени и весу", "Учёт хвата и упражнений", "История нагрузок по сессиям"],
+    # js: keywords: ["предплечья", "турник", "изометрия", "хват", "вис"]
+  # js: },
+  # js: {
+    # js: id: "recoveryledger",
+    # js: name: "RecoveryLedger",
+    # js: category: "training",
+    # js: glyph: "≈",
+    # js: subtitle: "Восстановление и самочувствие",
+    # js: description: "Личный дневник сна, субъективной усталости, мышечной болезненности, гидратации и готовности к очередной нагрузке.",
+    # js: capabilities: ["Записи о сне и отдыхе", "Самооценка усталости", "Отслеживание гидратации", "Мягкие подсказки по снижению нагрузки"],
+    # js: keywords: ["сон", "восстановление", "отдых", "готовность", "самочувствие"]
+  # js: },
+  # js: {
+    # js: id: "deadreckon",
+    # js: name: "DeadReckon",
+    # js: category: "outdoors",
+    # js: glyph: "⌖",
+    # js: subtitle: "Офлайн-навигация и маршрут",
+    # js: description: "Планирование и запись маршрутов на местности с заранее сохранёнными картами, контрольными точками и профилем высот.",
+    # js: capabilities: ["Кэшированные карты", "Треки и контрольные точки", "Запасные точки схода", "Работа без мобильной связи"],
+    # js: keywords: ["карта", "лес", "горы", "маршрут", "координаты"]
+  # js: },
+  # js: {
+    # js: id: "campload",
+    # js: name: "CampLoad",
+    # js: category: "outdoors",
+    # js: glyph: "▤",
+    # js: subtitle: "Вес и баланс снаряжения",
+    # js: description: "Калькулятор массы и распределения походного или экспедиционного груза с учётом воды, еды и расходников на каждый день.",
+    # js: capabilities: ["Каталог предметов и массы", "Базовый вес комплекта", "Расчёт еды и воды по дням", "Контроль перегруза и баланса"],
+    # js: keywords: ["рюкзак", "поход", "экспедиция", "вода", "снаряжение"]
+  # js: },
+  # js: {
+    # js: id: "watchdesk",
+    # js: name: "WatchDesk",
+    # js: category: "outdoors",
+    # js: glyph: "◴",
+    # js: subtitle: "Смены, дежурства и журнал",
+    # js: description: "Локальный планировщик смен и дежурств с ротацией, напоминаниями и временными отметками событий.",
+    # js: capabilities: ["График смен и ротаций", "Интервальные напоминания", "Журнал событий с отметками времени", "Экспорт сменного отчёта"],
+    # js: keywords: ["вахта", "смена", "дежурство", "журнал", "расписание"]
+  # js: },
+  # js: {
+    # js: id: "marginline",
+    # js: name: "MarginLine",
+    # js: category: "business",
+    # js: glyph: "₴",
+    # js: subtitle: "Себестоимость и реальная ставка",
+    # js: description: "Калькулятор маржи и стоимости работ для услуг, ремонта и небольшого бизнеса с учётом времени, простоев, налогов и расходников.",
+    # js: capabilities: ["Себестоимость заказа", "Учёт рабочего и потерянного времени", "Расходники и налоговые допущения", "Фактическая ставка за час"],
+    # js: keywords: ["бизнес", "фриланс", "ремонт", "прибыль", "расходы"]
+  # js: },
+  # js: {
+    # js: id: "coldstart",
+    # js: name: "ColdStart",
+    # js: category: "business",
+    # js: glyph: "03",
+    # js: subtitle: "Приоритеты и дисциплина дня",
+    # js: description: "Минималистичный планировщик ключевых задач без навязчивой геймификации, рейтингов и перегруженных уведомлений.",
+    # js: capabilities: ["Три главные задачи дня", "Время старта", "Краткий итог недели", "Локальные напоминания по выбору пользователя"],
+    # js: keywords: ["задачи", "план", "приоритеты", "фокус", "дисциплина"]
+  }
+# js: ];
+
+make MORA_COMMONS_POLICY := {
+  # js: audience: "everyone",
+  # js: genderSegmentation: false,
+  # js: maturity: "catalog_implemented_products_specified",
+  # js: principles: [
+    # js: "Equal access to every application regardless of gender.",
+    # js: "No male-only or female-only application categories.",
+    # js: "No gender-based ranking, pricing, permissions or recommendations.",
+    # js: "Respect individual choice, privacy, accessibility and personal autonomy."
+  # js: ]
+}
+
+craft filterCommonsApps(query, category) {
+  make normalizedQuery := String(query).trim().toLocaleLowerCase("ru-RU")
+
+  yield MORA_COMMONS_APPS.filter((app) => {
+    # js: if (category !== "all" && app.category !== category) return false;
+    # js: if (!normalizedQuery) return true;
+
+    make searchableText := [
+      # js: app.name,
+      # js: app.subtitle,
+      # js: app.description,
+      # js: ...app.capabilities,
+      # js: ...app.keywords
+    # js: ].join(" ").toLocaleLowerCase("ru-RU");
+
+    yield searchableText.includes(normalizedQuery)
+  # js: });
+}

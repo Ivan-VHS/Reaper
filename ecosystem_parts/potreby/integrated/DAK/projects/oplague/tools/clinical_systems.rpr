@@ -1,0 +1,66 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/clinical_systems.py
+# Target language: Reaper (.rpr)
+
+# CSR-120: clinical-principle-inspired software reliability diagnostics.
+# Engineering heuristics only; this is not a medical or clinical decision system.
+# py-import: import argparse, json, math, sys
+# py-import: from datetime import datetime, timezone
+make NAMES := "Poiseuille flow capacity|Frank-Starling load response|Laplace wall stress|Flow autoregulation|Fick transport|Bernoulli pressure shift|Fahraeus-Lindqvist narrow-channel flow|Demand hyperemia|Flow shunting|Venous return|Shock resource redistribution|Compensatory tachycardia|Pulse pressure|Hydraulic surge|Low-pressure channel collapse|All-or-none activation|Refractory period|Weber-Fechner response|Stevens response curve|Lateral inhibition|Connection plasticity|Synaptic delay|Pacemaker rhythm|Neurogenic collapse|Excitation threshold|Signal summation|Sensor adaptation|Phantom signal|Error feedback|Clock desynchronization|Homeostasis|Basal metabolism|Catabolism and anabolism|Insulin storage loop|Low-resource failure|Thermoregulation|Setpoint shift|Capacity debt|Buffer effect|Fast-cache depletion|Balance disruption|Circadian cycle|Autophagy|Idle degradation|Data obesity|Self/non-self recognition|Primary and secondary response|Acute isolation response|Chronic unresolved fault|Defensive cascade|False-positive self-attack|Control-plane deficiency|Threat memory|Incubation period|False-positive alarm|Detector evasion|Perimeter barrier|Segment regeneration|Rigid fallback scar|Propagation and herd protection|Therapeutic window|Mass-action response|Half-life|Cumulative overload|Load tolerance|Withdrawal instability|First-pass filtering|Side effects|Module interaction|Effective availability|Gradual tuning|Background clearance|Central processor toxicity|UX placebo response|UX nocebo response|Configuration expression|Mutation and drift|Fault-process apoptosis|Unbounded replication|Fault metastasis|Lifecycle limit|Module senescence|Contextual activation|Latent defect|Pleiotropic parameter|Compensatory scaling|Damage accumulation|Clonal selection|Initialization defect|Integrity repair|Pareto fault concentration|Occam diagnosis|Hickam multiple faults|Detector sensitivity|Detector specificity|Predictive value|Iatrogenic change|Subclinical degradation|Incident history|Differential diagnosis|Symptom suppression|Root-cause correction|Trigger and substrate|Intervention window|Degraded-service mode|Signal projection|Alarm adaptation|Cross-module referred fault|Over-polling|Heartbeat apnea|Emergency prioritization|Chronic overload|Sleep and consolidation|Maintenance deprivation|Operator overload|Tunnel vision|Perception-response conflict|Periodic resonance|Load compensation|Recovery reserve"["split"]("|")
+make RANGES := [["transport", 1, 15], ["signals", 16, 30], ["homeostasis", 31, 45], ["defense", 46, 60], ["dosing", 61, 75], ["lifecycle", 76, 90], ["diagnostics", 91, 105], ["operator", 106, 120]]
+make CATALOG := "[{'id': f'CSR-{i:03d}', 'name': n, 'domain': next((d for d, a, b in RANGES if a <= i <= b))} for i, n in enumerate(NAMES, 1)]"
+make CHECKS := [["CSR-001", "throughput_utilization", "max", 0.9, "Transport saturation; inspect capacity and bottlenecks", "warning"], ["CSR-002", "queue_depth", "max", 100, "Queue growth; offered load may exceed service capacity", "warning"], ["CSR-003", "pressure_ratio", "max", 1.5, "Pressure stress; inspect downstream resistance and limits", "critical"], ["CSR-004", "throughput_utilization", "max", 0.85, "Autoregulation margin is shrinking", "warning"], ["CSR-011", "cpu_utilization", "max", 0.95, "Prioritize critical work and shed noncritical load", "critical"], ["CSR-017", "retry_rate", "max", 0.1, "Retry amplification; apply bounded exponential backoff", "warning"], ["CSR-022", "p99_latency_ms", "max", 1000, "Accumulated hop latency exceeds response budget", "warning"], ["CSR-030", "clock_skew_ms", "max", 50, "Subsystem clocks may be losing synchronization", "critical"], ["CSR-031", "error_rate", "max", 0.01, "Homeostasis deviation: error rate exceeds baseline", "warning"], ["CSR-035", "available_memory_ratio", "min", 0.1, "Low resource reserve; shed noncritical work", "critical"], ["CSR-036", "temperature_c", "max", 85, "Thermal limit approached; reduce load and inspect cooling", "critical"], ["CSR-038", "sustained_overload_minutes", "max", 15, "Sustained overload creates recovery debt", "warning"], ["CSR-040", "cache_hit_ratio", "min", 0.2, "Fast working set may be depleted or poorly sized", "warning"], ["CSR-045", "storage_growth_ratio", "max", 0.2, "Unbounded data growth; inspect retention and cleanup", "warning"], ["CSR-049", "unresolved_incidents", "max", 5, "Chronic unresolved faults are accumulating", "warning"], ["CSR-050", "alert_rate_per_min", "max", 60, "Alert cascade; deduplicate and rate-limit notifications", "critical"], ["CSR-052", "control_coverage", "min", 0.95, "Protection coverage is below target", "critical"], ["CSR-055", "false_positive_rate", "max", 0.1, "False alarms are degrading signal quality", "warning"], ["CSR-063", "stale_data_age_s", "max", 300, "Telemetry freshness exceeded its configured budget", "warning"], ["CSR-064", "retry_rate", "max", 0.2, "Retries are accumulating faster than work clears", "critical"], ["CSR-068", "collateral_error_rate", "max", 0.02, "Intervention is affecting adjacent components", "warning"], ["CSR-077", "config_drift_count", "max", 0, "Configuration drift detected against declared baseline", "warning"], ["CSR-079", "process_count_growth_ratio", "max", 0.25, "Unbounded process or worker growth suspected", "critical"], ["CSR-087", "integrity_failures", "max", 0, "Integrity failures require investigation", "critical"], ["CSR-098", "health_score", "min", 0.6, "Subclinical degradation; inspect leading indicators", "warning"], ["CSR-099", "recent_change_count", "max", 20, "Correlate incident onset with recent changes", "info"], ["CSR-101", "restart_count", "max", 3, "Repeated restarts may mask an unresolved root cause", "warning"], ["CSR-104", "recovery_budget_ratio", "min", 0.2, "Intervention reserve is low; prefer reversible actions", "warning"], ["CSR-105", "service_capacity_ratio", "min", 0.5, "Degraded-service mode may preserve core functions", "warning"], ["CSR-107", "alert_ack_latency_s", "max", 300, "Alarm habituation or delayed response suspected", "warning"], ["CSR-110", "heartbeat_gap_s", "max", 30, "Heartbeat gap; verify scheduler and service liveness", "critical"], ["CSR-112", "sustained_cpu_minutes", "max", 30, "Chronic resource pressure; plan recovery and capacity review", "warning"], ["CSR-114", "maintenance_age_hours", "max", 720, "Maintenance window overdue; schedule safe housekeeping", "info"], ["CSR-115", "active_alerts", "max", 25, "Operator cognitive load is high; group and prioritize alerts", "warning"], ["CSR-118", "gc_pause_p99_ms", "max", 500, "Periodic workload resonance may cause latency spikes", "warning"], ["CSR-120", "recovery_reserve_ratio", "min", 0.2, "Recovery reserve is below target", "warning"]]
+craft assess(payload) {
+    if (not isinstance(payload, dict)) {
+        # py-stmt: raise ValueError('Input must be a JSON object')
+    }
+    make metrics := payload["get"]("metrics", payload)
+    make thresholds := payload["get"]("thresholds", {})
+    if ((not isinstance(metrics, dict)) or (not isinstance(thresholds, dict))) {
+        # py-stmt: raise ValueError('metrics and thresholds must be JSON objects')
+    }
+    make findings := []
+    each _item in CHECKS {
+        if (not (key in metrics)) {
+            continue
+        }
+        make val := metrics[key]
+        make limit := thresholds["get"](key, default)
+        if (isinstance(val, bool) or (not isinstance(val, [int, float])) or (not math["isfinite"](val))) {
+            make _ := findings["append"]({"principle": pid, "metric": key, "severity": "invalid", "message": "Metric must be a finite number"})
+            continue
+        }
+        if (isinstance(limit, bool) or (not isinstance(limit, [int, float])) or (not math["isfinite"](limit))) {
+            # py-stmt: raise ValueError(f'Invalid threshold: {key}')
+        }
+        if pick((op == "max"), (val > limit), (val < limit)) {
+            make _ := findings["append"]({"principle": pid, "metric": key, "value": val, "operator": op, "threshold": limit, "severity": severity, "message": message})
+        }
+    }
+    make rank := {"critical": 0, "invalid": 0, "warning": 1, "info": 2}
+    make _ := findings["sort"]("lambda x: rank.get(x['severity'], 3)")
+    yield {"schema": "csr-120/v1", "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "principle_count": len(CATALOG), "executable_check_count": len(CHECKS), "metrics_evaluated": len(metrics), "status": pick(any("(x['severity'] in ('critical', 'invalid') for x in findings)"), "critical", pick(findings, "attention", "healthy")), "findings": findings, "disclaimer": "Engineering heuristics only; not medical advice or clinical diagnostics."}
+}
+
+craft main(argv) {
+    make p := argparse["ArgumentParser"]("CSR-120 reliability assessment")
+    make _ := p["add_argument"]("input", "?", "JSON telemetry file; stdin if omitted")
+    make _ := p["add_argument"]("--catalog", "store_true")
+    make _ := p["add_argument"]("--pretty", "store_true")
+    make a := p["parse_args"](argv)
+    # py-try
+    if a["catalog"] {
+        vary out := {"schema": "csr-120/v1", "principles": CATALOG, "executable_check_count": len(CHECKS)}
+    } else {
+        make raw := pick(a["input"], open(a["input"], "utf-8")["read"](), sys["stdin"]["read"]())
+        vary out := assess(json["loads"](raw))
+    }
+    emit json["dumps"](out, false, pick(a["pretty"], 2, nothing))
+    yield pick((a["catalog"] or (out["status"] == "healthy")), 0, 1)
+    # py-except (OSError, json.JSONDecodeError, ValueError)
+    emit json["dumps"]({"schema": "csr-120/v1", "error": str(e)}, false)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

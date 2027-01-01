@@ -1,0 +1,113 @@
+# Converted from Swift: adapters/swift-evidence/Sources/PlatformEvidence/PlatformEvidence.swift
+# Target language: Reaper (.rpr)
+
+# swift: import Foundation
+
+# swift: public struct EvidenceEvent: Decodable, Sendable {
+    # swift: public let schema: String
+    # swift: public let sequence: String
+    # swift: public let timestamp_epoch_ns: String
+    # swift: public let provider: String
+    # swift: public let event_code: UInt32
+    # swift: public let event_kind: String
+    # swift: public let severity: String
+    # swift: public let cpu_id: UInt32?
+    # swift: public let source_record_id: String
+    # swift: public let counter_total: String
+    # swift: public let source_identity: String
+    # swift: public let payload_sha256: String
+    # swift: public let event_sha256: String
+    # swift: public let chain_sha256: String
+}
+
+# swift: public struct EvidenceSummary: Sendable {
+    # swift: public let total: Int
+    # swift: public let providers: [String: Int]
+    # swift: public let kinds: [String: Int]
+    # swift: public let correctedCounterTotal: UInt64
+    # swift: public let uncorrectedCounterTotal: UInt64
+}
+
+# swift: public enum EvidenceReaderError: Error, Equatable {
+    # swift: case malformedLine(Int)
+    # swift: case unsupportedSchema(Int)
+    # swift: case invalidSequence(Int)
+    # swift: case invalidDigest(Int)
+    # swift: case unsafeIdentity(Int)
+    # swift: case invalidCounter(Int)
+}
+
+# swift: public enum EvidenceReader {
+    craft loadJSONL(from) {
+        vary text := try String(contentsOf: url, encoding: .utf8)
+        yield try decodeJSONL(text)
+    }
+
+    craft decodeJSONL(_) {
+        vary events := []
+        vary lines := text.split(whereSeparator: \.isNewline)
+        # swift: for (index, line) in lines.enumerated() {
+            vary lineNumber := index + 1
+            # swift: guard let data = String(line).data(using: .utf8),
+                  vary event := try? JSONDecoder().decode(EvidenceEvent.self, from: data) else {
+                # swift: throw EvidenceReaderError.malformedLine(lineNumber)
+            }
+            # swift: guard event.schema == "pytyliki.platform-evidence.v1",
+                  # swift: event.provider == "windows-whea" || event.provider == "linux-edac" else {
+                # swift: throw EvidenceReaderError.unsupportedSchema(lineNumber)
+            }
+            # swift: guard event.sequence == String(lineNumber),
+                  # swift: UInt64(event.timestamp_epoch_ns) != nil,
+                  # swift: UInt64(event.source_record_id) != nil,
+                  # swift: UInt64(event.counter_total) != nil else {
+                # swift: throw EvidenceReaderError.invalidSequence(lineNumber)
+            }
+            # swift: guard [event.payload_sha256, event.event_sha256, event.chain_sha256].allSatisfy({
+                # swift: $0.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil
+            # swift: }) else {
+                # swift: throw EvidenceReaderError.invalidDigest(lineNumber)
+            }
+            vary pathComponents := event.source_identity.split(
+                # swift: separator: "/", omittingEmptySubsequences: false
+            # swift: )
+            # swift: guard !event.source_identity.isEmpty,
+                  # swift: event.source_identity.range(of: "^[A-Za-z0-9._/-]+$", options: .regularExpression) != nil,
+                  # swift: pathComponents.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
+                # swift: throw EvidenceReaderError.unsafeIdentity(lineNumber)
+            }
+            # swift: events.append(event)
+        }
+        yield events
+    }
+
+    craft summarize(_) {
+        vary providers := [:]
+        vary kinds := [:]
+        vary corrected := 0
+        vary uncorrected := 0
+
+        # swift: for event in events {
+            # swift: providers[event.provider, default: 0] += 1
+            # swift: kinds[event.event_kind, default: 0] += 1
+            # swift: guard let total = UInt64(event.counter_total) else {
+                # swift: throw EvidenceReaderError.invalidCounter(0)
+            }
+            # swift: if event.event_code == 1 {
+                vary sum := corrected.addingReportingOverflow(total)
+                # swift: guard !sum.overflow else { throw EvidenceReaderError.invalidCounter(0) }
+                # swift: corrected = sum.partialValue
+            # swift: } else if event.event_code == 2 {
+                vary sum := uncorrected.addingReportingOverflow(total)
+                # swift: guard !sum.overflow else { throw EvidenceReaderError.invalidCounter(0) }
+                # swift: uncorrected = sum.partialValue
+            }
+        }
+        yield EvidenceSummary(
+            # swift: total: events.count,
+            # swift: providers: providers,
+            # swift: kinds: kinds,
+            # swift: correctedCounterTotal: corrected,
+            # swift: uncorrectedCounterTotal: uncorrected
+        # swift: )
+    }
+}

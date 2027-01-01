@@ -1,0 +1,55 @@
+# Builder-UPT Project Foundry application core.
+# Reaper validates and authorizes a plan; the existing host performs explicit builds.
+import "build_graph.rpr" as graph
+
+export craft application_identity() {
+    yield {
+        "schema": "builder-upt.application-core.v1",
+        "application": "builder-upt.project-foundry",
+        "plan_owner": "Reaper",
+        "execution_owner": "existing Builder-UPT host",
+        "automatic_build_execution": false,
+        "receipt_required": true
+    }
+}
+
+export craft startup_decision(workspace_valid, toolchain_registry_ready, manifest_schema_ready) {
+    when kind(workspace_valid) != "boolean" or kind(toolchain_registry_ready) != "boolean" or kind(manifest_schema_ready) != "boolean" {
+        yield "deny-invalid-startup-state"
+    }
+    when not workspace_valid { yield "deny-invalid-workspace" }
+    when not manifest_schema_ready { yield "blocked-manifest-schema" }
+    when not toolchain_registry_ready { yield "degraded-toolchain-discovery" }
+    yield "allow-project-foundry"
+}
+
+export craft build_plan_decision(project_id, target, steps) {
+    yield graph["build_plan"](project_id, target, steps)
+}
+
+export craft execution_admission(plan, plan_reviewed, explicit_approval, toolchain_ready) {
+    when kind(plan_reviewed) != "boolean" or kind(explicit_approval) != "boolean" or kind(toolchain_ready) != "boolean" {
+        yield "deny-invalid-execution-authority"
+    }
+    when kind(plan) != "map" { yield "deny-invalid-build-plan" }
+    when plan["schema"] != "builder-upt.build-plan.v1" or plan["commands_executed"] != false or plan["execution"] != "plan_only" {
+        yield "deny-noncanonical-or-already-executed-plan"
+    }
+    when not plan_reviewed { yield "deny-plan-review-required" }
+    when not explicit_approval { yield "deny-explicit-build-approval" }
+    when not toolchain_ready { yield "blocked-toolchain-unavailable" }
+    yield "handoff-to-existing-builder-host"
+}
+
+export craft result_receipt_decision(expected, actual) {
+    yield graph["verify_artifact_receipt"](expected, actual)
+}
+
+export craft shutdown_decision(active_builds, receipts_persisted) {
+    when kind(active_builds) != "number" or active_builds < 0 or kind(receipts_persisted) != "boolean" {
+        yield "deny-invalid-shutdown-state"
+    }
+    when active_builds > 0 { yield "wait-for-build-cancellation-or-completion" }
+    when not receipts_persisted { yield "wait-for-build-receipts" }
+    yield "allow-foundry-shutdown"
+}

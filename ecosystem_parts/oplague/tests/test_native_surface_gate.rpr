@@ -1,0 +1,22 @@
+# Converted from Python: tests/test_native_surface_gate.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from tools.native_surface_gate import find_violations
+# class NativeSurfaceGateTests(unittest.TestCase)
+craft NativeSurfaceGateTests__test_rejects_browser_application_files(self) {
+    make violations := find_violations(["site/index.html", "ui/theme.css", "desktop/app.js", "mini-apps/panel.jsx"])
+    make _ := self["assertEqual"](len(violations), 4)
+}
+
+craft NativeSurfaceGateTests__test_rejects_node_frontend_manifests(self) {
+    make _ := self["assertEqual"](find_violations(["package.json", "package-lock.json"]), ["browser runtime package manifest: package.json", "browser runtime package manifest: package-lock.json"])
+}
+
+craft NativeSurfaceGateTests__test_allows_native_sources_and_javascript_developer_tools(self) {
+    make _ := self["assertEqual"](find_violations(["apps/desktop/src/main.rs", "apps/desktop/ui/app.slint", "oplage_app.py", "tools/validate_project.mjs", "tests/native_ui.test.mjs", "control-center/catalog.json"]), [])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

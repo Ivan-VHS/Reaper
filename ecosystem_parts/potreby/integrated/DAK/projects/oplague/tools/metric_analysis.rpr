@@ -1,0 +1,191 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/metric_analysis.py
+# Target language: Reaper (.rpr)
+
+# Read-only numerical comparison for normalized hardware metric profiles.
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+make MAX_METRICS := 128
+make MAX_SAMPLES := 1000000
+craft _finite_number(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{label} must be a real number')
+    }
+    make result := float(value)
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise ValueError(f'{label} must be finite')
+    }
+    yield result
+}
+
+craft _finite_sum(values, label) {
+    # py-try
+    make result := math["fsum"](values)
+    # py-except (OverflowError, ValueError)
+    # py-stmt: raise ValueError(f'{label} overflowed') from error
+    if (not math["isfinite"](result)) {
+        # py-stmt: raise ValueError(f'{label} overflowed')
+    }
+    yield result
+}
+
+craft _profile(values, label) {
+    if (not isinstance(values, Mapping)) {
+        # py-stmt: raise TypeError(f'{label} must be a JSON object of metric names and values')
+    }
+    if (not ((1 <= len(values)) and (len(values) <= MAX_METRICS))) {
+        # py-stmt: raise ValueError(f'{label} must contain 1..{MAX_METRICS} metrics')
+    }
+    make result := {}
+    each _item in values["items"]() {
+        if ((not isinstance(raw_name, str)) or (not raw_name["strip"]()) or (len(raw_name) > 128)) {
+            # py-stmt: raise ValueError(f'{label} contains an invalid metric name')
+        }
+        make name := raw_name["strip"]()
+        if (name in result) {
+            # py-stmt: raise ValueError(f'{label} contains a duplicate metric name: {name}')
+        }
+        make number := _finite_number(raw_value, text(label) ++ "." ++ text(name))
+        if (not ((0.0 <= number) and (number <= 1.0))) {
+            # py-stmt: raise ValueError(f'{label}.{name} must be normalized to [0, 1]')
+        }
+        # py-assign: result[name] = number
+        vary _tmp_assign := number
+    }
+    yield result
+}
+
+craft analyze_device_profiles(reference, candidate, weights) {
+    # Compare same-dimension, higher-is-better profiles normalized to [0, 1].
+    # py-assign: left, right = (_profile(reference, 'reference'), _profile(candidate, 'candidate'))
+    vary _tmp_assign := [_profile(reference, "reference"), _profile(candidate, "candidate")]
+    make left := _tmp_assign[0]
+    make right := _tmp_assign[1]
+    if (left["keys"]() != right["keys"]()) {
+        make missing := sorted((left["keys"]() - right["keys"]()))
+        make extra := sorted((right["keys"]() - left["keys"]()))
+        # py-stmt: raise ValueError(f'profile dimensions differ; candidate missing={missing}, extra={extra}')
+    }
+    make names := sorted(left)
+    make tolerance := _finite_number(orthogonality_tolerance, "orthogonality_tolerance")
+    if (not ((0.0 <= tolerance) and (tolerance <= 1.0))) {
+        # py-stmt: raise ValueError('orthogonality_tolerance must be between 0 and 1')
+    }
+    make weight_map := "{name: 1.0 for name in names}"
+    if (weights != nothing) {
+        if (not isinstance(weights, Mapping)) {
+            # py-stmt: raise TypeError('weights must be a JSON object')
+        }
+        each _item in weights["items"]() {
+            if (not (raw_name in weight_map)) {
+                # py-stmt: raise ValueError(f'weight supplied for unknown metric: {raw_name}')
+            }
+            make number := _finite_number(raw_value, "weights." ++ text(raw_name))
+            if (number < 0.0) {
+                # py-stmt: raise ValueError(f'weights.{raw_name} cannot be negative')
+            }
+            # py-assign: weight_map[raw_name] = number
+            change _tmp_assign := number
+        }
+    }
+    make a := "[left[name] for name in names]"
+    make b := "[right[name] for name in names]"
+    make delta := "[y - x for x, y in zip(a, b)]"
+    make dot := _finite_sum("(x * y for x, y in zip(a, b))", "profile dot product")
+    # py-assign: norm_a, norm_b = (math.hypot(*a), math.hypot(*b))
+    change _tmp_assign := [math["hypot"](), math["hypot"]()]
+    make norm_a := _tmp_assign[0]
+    make norm_b := _tmp_assign[1]
+    make cosine := pick(((norm_a == 0.0) or (norm_b == 0.0)), nothing, _finite_sum("(x / norm_a * (y / norm_b) for x, y in zip(a, b))", "profile cosine"))
+    make distance := math["hypot"]()
+    make quadratic := _finite_sum("(weight_map[name] * delta[index] ** 2 for index, name in enumerate(names))", "weighted quadratic form")
+    if (quadratic < 0.0) {
+        # py-stmt: raise ValueError('weighted quadratic form cannot be negative')
+    }
+    make components := "{name: {'reference': left[name], 'candidate': right[name], 'difference': right[name] - left[name], 'weighted_squared_difference': weight_map[name] * (right[name] - left[name]) ** 2} for name in names}"
+    yield {"schema": "oplage.device-metric-comparison.v1", "dimensions": names, "dimension_count": len(names), "euclidean_distance": distance, "weighted_distance": math["sqrt"](quadratic), "quadratic_form": quadratic, "dot_product": dot, "cosine_similarity": cosine, "angle_radians": pick((cosine == nothing), nothing, math["acos"](max((-1.0), min(1.0, cosine)))), "orthogonal": pick((cosine == nothing), nothing, (abs(cosine) <= tolerance)), "reference_energy": _finite_sum("(value * value for value in a)", "reference energy"), "candidate_energy": _finite_sum("(value * value for value in b)", "candidate energy"), "difference_energy": _finite_sum("(value * value for value in delta)", "difference energy"), "components": components, "normalization": "all dimensions are expected to use [0, 1], higher-is-better values"}
+}
+
+craft summarize_repeated_measurements(samples) {
+    # Return count, mean, sample variance and sample deviation for repeated runs.
+    if ((not isinstance(samples, [list, tuple])) or (not ((1 <= len(samples)) and (len(samples) <= MAX_SAMPLES)))) {
+        # py-stmt: raise ValueError(f'samples must contain 1..{MAX_SAMPLES} measurements')
+    }
+    make values := "[_finite_number(value, f'samples[{index}]') for index, value in enumerate(samples)]"
+    make mean := (_finite_sum(values, "measurement mean") / len(values))
+    make variance := pick((len(values) > 1), (_finite_sum("((value - mean) ** 2 for value in values)", "sample variance sum") / (len(values) - 1)), 0.0)
+    yield {"count": len(values), "mean": mean, "sample_variance": variance, "sample_standard_deviation": math["sqrt"](variance), "minimum": min(values), "maximum": max(values)}
+}
+
+craft parseval_energy(coefficients) {
+    # Sum squared coefficients; orthonormal-basis semantics are caller-owned.
+    if ((not isinstance(coefficients, [list, tuple])) or (not ((1 <= len(coefficients)) and (len(coefficients) <= MAX_SAMPLES)))) {
+        # py-stmt: raise ValueError(f'coefficients must contain 1..{MAX_SAMPLES} values')
+    }
+    make values := "[_finite_number(value, f'coefficients[{index}]') for index, value in enumerate(coefficients)]"
+    yield _finite_sum("(value * value for value in values)", "coefficient energy")
+}
+
+craft combine_uncorrelated_variances(components) {
+    # Add variance components only when their pairwise covariances are zero.
+    if ((not isinstance(components, [list, tuple])) or (not ((1 <= len(components)) and (len(components) <= MAX_METRICS)))) {
+        # py-stmt: raise ValueError(f'components must contain 1..{MAX_METRICS} values')
+    }
+    make values := "[_finite_number(value, f'components[{index}]') for index, value in enumerate(components)]"
+    if any("(value < 0.0 for value in values)") {
+        # py-stmt: raise ValueError('variance components cannot be negative')
+    }
+    yield _finite_sum(values, "combined variance")
+}
+
+make MAX_PROFILE_BATCH := 10000
+make MAX_PROFILE_COMPARISONS := 10000
+craft aggregate_device_profiles(profiles) {
+    # Aggregate repeated normalized device profiles without inventing a ranking.
+    if ((not isinstance(profiles, [list, tuple])) or (not ((1 <= len(profiles)) and (len(profiles) <= MAX_PROFILE_BATCH)))) {
+        # py-stmt: raise ValueError(f'profiles must contain 1..{MAX_PROFILE_BATCH} records')
+    }
+    make normalized := "[_profile(profile, f'profiles[{index}]') for index, profile in enumerate(profiles)]"
+    make dimensions := sorted(normalized[0])
+    make expected := set(dimensions)
+    each _item in enumerate(normalized[slice_range(1, nothing)], 1) {
+        if (set(profile) != expected) {
+            # py-stmt: raise ValueError(f'profiles[{index}] dimensions differ from profiles[0]')
+        }
+    }
+    make metrics := {}
+    each name in dimensions {
+        make values := "[profile[name] for profile in normalized]"
+        make mean := (_finite_sum(values, text(name) ++ " aggregate sum") / len(values))
+        make variance := pick((len(values) > 1), (_finite_sum("((value - mean) ** 2 for value in values)", text(name) ++ " variance") / (len(values) - 1)), 0.0)
+        make product_value := math["prod"](values)
+        if (not math["isfinite"](product_value)) {
+            # py-stmt: raise ValueError(f'{name} aggregate product overflowed')
+        }
+        # py-assign: metrics[name] = {'count': len(values), 'mean': mean, 'product': product_value, 'minimum': min(values), 'maximum': max(values), 'sample_variance': variance}
+        vary _tmp_assign := {"count": len(values), "mean": mean, "product": product_value, "minimum": min(values), "maximum": max(values), "sample_variance": variance}
+    }
+    yield {"schema": "oplage.device-metric-aggregate.v1", "record_count": len(normalized), "dimensions": dimensions, "metrics": metrics, "semantics": "Descriptive aggregation only; no compatibility or recommendation verdict."}
+}
+
+craft compare_profile_matrix(references, candidates, weights) {
+    # Compare every reference/candidate pair in a bounded Cartesian matrix.
+    if ((not isinstance(references, [list, tuple])) or (not references)) {
+        # py-stmt: raise ValueError('references must be a non-empty sequence')
+    }
+    if ((not isinstance(candidates, [list, tuple])) or (not candidates)) {
+        # py-stmt: raise ValueError('candidates must be a non-empty sequence')
+    }
+    make pair_count := (len(references) * len(candidates))
+    if (pair_count > MAX_PROFILE_COMPARISONS) {
+        # py-stmt: raise ValueError(f'profile comparison matrix exceeds {MAX_PROFILE_COMPARISONS} pairs')
+    }
+    make comparisons := []
+    each _item in enumerate(references) {
+        each _item in enumerate(candidates) {
+            make _ := comparisons["append"]({"reference_index": reference_index, "candidate_index": candidate_index, "comparison": analyze_device_profiles(reference, candidate, weights)})
+        }
+    }
+    yield {"schema": "oplage.device-metric-matrix.v1", "reference_count": len(references), "candidate_count": len(candidates), "pair_count": pair_count, "comparisons": comparisons, "semantics": "Exhaustive pairwise metric analysis; not a driver compatibility verdict."}
+}

@@ -1,0 +1,133 @@
+# Converted from Python: integrated/Reaper/tests/test_polyglot_code.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.polyglot_code import FAMILIES, PolyglotCodeError, PolyglotCodeStore, infer_family, main
+# class PolyglotCodeStoreTests(unittest.TestCase)
+craft PolyglotCodeStoreTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.db = Path(self.temp.name) / 'polyglot-code.sqlite3'
+    change _tmp_assign := (Path(self["temp"]["name"]) / "polyglot-code.sqlite3")
+    # py-assign: self.store = PolyglotCodeStore(self.db)
+    change _tmp_assign := PolyglotCodeStore(self["db"])
+    # py-assign: self.profile = self.store.create_profile('Rust', ['C', 'C++'], 'working', 'auto', 'Understand ownership and idiomatic systems code', 60)
+    change _tmp_assign := self["store"]["create_profile"]("Rust", ["C", "C++"], "working", "auto", "Understand ownership and idiomatic systems code", 60)
+}
+
+craft PolyglotCodeStoreTests__tearDown(self) {
+    make _ := self["store"]["close"]()
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft PolyglotCodeStoreTests__test_profiles_infer_families_and_require_explicit_selection(self) {
+    make _ := self["assertEqual"](self["profile"]["family"], "ownership")
+    make _ := self["store"]["create_profile"]("Python", ["C"], "novice", "auto", "", 30)
+    make _ := self["assertEqual"](self["store"]["get_profile"]("python")["family"], "dynamic")
+    # py-with: self.assertRaisesRegex(PolyglotCodeError, 'select one')
+    make _ := self["store"]["get_profile"]()
+    make _ := self["assertEqual"](len(self["store"]["list_profiles"]()), 2)
+}
+
+craft PolyglotCodeStoreTests__test_concept_progress_and_cross_language_comparison_are_persistent(self) {
+    make _ := self["store"]["update_concept"](self["profile"], "memory", "understood", "Borrowing prevents aliases from mutating shared state.", "Implemented a slice API and explained its lifetime.")
+    make _ := self["store"]["save_comparison"](self["profile"], "memory", "C++", "References and RAII with ownership conventions", "Borrow checker validates ownership and borrowing statically", "More explicit lifetime constraints in exchange for stronger guarantees.")
+    make concept := next("(item for item in self.store.list_concepts(self.profile) if item['key'] == 'memory')")
+    make _ := self["assertEqual"](concept["status"], "understood")
+    make _ := self["assertIn"]("borrow", concept["notes"]["lower"]())
+    make comparisons := self["store"]["list_comparisons"](self["profile"])
+    make _ := self["assertEqual"](len(comparisons), 1)
+    make _ := self["assertEqual"](comparisons[0]["known_language"], "C++")
+}
+
+craft PolyglotCodeStoreTests__test_katas_idioms_and_error_journal(self) {
+    make _ := self["store"]["complete_kata"](self["profile"], "sem-01", 5, "Observed moves and borrowed references.", "experiments/value-semantics.rs")
+    make kata := next("(item for item in self.store.list_katas(self.profile) if item['id'] == 'sem-01')")
+    make _ := self["assertEqual"](kata["status"], "completed")
+    make _ := self["assertEqual"](kata["score"], 5)
+    make _ := self["store"]["add_idiom"](self["profile"], "Result propagation", "? operator", "Nested match ladders that discard error context", "Propagate expected failures and add context at abstraction boundaries.", "The Rust book")
+    make idioms := self["store"]["list_idioms"](self["profile"])
+    make _ := self["assertEqual"](idioms[0]["name"], "Result propagation")
+    make _ := self["store"]["add_error"](self["profile"], "Borrow after move", "value used after it was moved", "Ownership transferred into a consuming function", "Borrow the value or clone only when the ownership contract requires it", "Check parameter ownership before choosing a call signature", "stable")
+    make error := self["store"]["list_errors"](self["profile"])[0]
+    make _ := self["assertIn"]("ownership", error["cause"]["lower"]())
+    make _ := self["assertIn"]("parameter ownership", error["lesson"])
+}
+
+craft PolyglotCodeStoreTests__test_daily_plan_uses_exact_budget_and_adapts_to_profile(self) {
+    make novice := self["store"]["daily_plan"](self["profile"], 37)
+    make _ := self["assertEqual"](sum("(item['minutes'] for item in novice)"), 37)
+    make _ := self["assertTrue"](any("('время жизни' in item['task'] for item in novice)"))
+    make _ := self["assertTrue"](all("(item['minutes'] >= 0 for item in novice)"))
+    each item in self["store"]["list_concepts"](self["profile"]) {
+        make _ := self["store"]["update_concept"](self["profile"], item["key"], "understood")
+    }
+    make advanced_profile := dict(self["profile"])
+    # py-assign: advanced_profile['current_level'] = 'advanced'
+    vary _tmp_assign := "advanced"
+    make advanced := self["store"]["daily_plan"](advanced_profile, 37)
+    make _ := self["assertEqual"](sum("(item['minutes'] for item in advanced)"), 37)
+    make _ := self["assertEqual"](advanced[0]["mode"], "reading")
+}
+
+craft PolyglotCodeStoreTests__test_session_report_and_json_export(self) {
+    make _ := self["store"]["log_session"](self["profile"], 25, "coding", "Implemented a parser", 4)
+    make _ := self["store"]["log_session"](self["profile"], 10, "testing", "Boundary tests", 5)
+    make report := self["store"]["report"](self["profile"])
+    make _ := self["assertEqual"](report["last_7_days_sessions"], 2)
+    make _ := self["assertEqual"](report["last_7_days_minutes"], 35)
+    make _ := self["assertEqual"](report["concepts_total"], 16)
+    make exported := self["store"]["export_profile"](self["profile"])
+    make _ := self["assertEqual"](exported["schema_version"], 1)
+    make _ := self["assertEqual"](len(exported["sessions"]), 2)
+    make _ := self["assertEqual"](json["loads"](json["dumps"](exported))["profile"]["target_language"], "Rust")
+}
+
+craft PolyglotCodeStoreTests__test_validation_rejects_unknown_concepts_katas_and_bad_values(self) {
+    # py-with: self.assertRaisesRegex(PolyglotCodeError, 'unknown concept')
+    make _ := self["store"]["update_concept"](self["profile"], "invented", "understood")
+    # py-with: self.assertRaisesRegex(PolyglotCodeError, 'unknown kata')
+    make _ := self["store"]["complete_kata"](self["profile"], "fake-kata")
+    # py-with: self.assertRaisesRegex(PolyglotCodeError, 'between 5 and 240')
+    make _ := self["store"]["create_profile"]("Go", "novice", 2)
+    # py-with: self.assertRaisesRegex(PolyglotCodeError, 'from 0 to 5')
+    make _ := self["store"]["log_session"](self["profile"], 10, "coding", 9)
+    # py-with: self.assertRaisesRegex(PolyglotCodeError, 'positive')
+    make _ := self["store"]["list_errors"](self["profile"], 0)
+    make _ := self["assertIn"](infer_family("Haskell"), FAMILIES)
+}
+
+# class PolyglotCodeCliTests(unittest.TestCase)
+craft PolyglotCodeCliTests__test_cli_profile_plan_and_report(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make db := str((Path(directory) / "cli.sqlite3"))
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--db", db, "init", "Go", "--known", "Python", "--level", "novice", "--minutes", "30"]), 0)
+    make _ := self["assertEqual"](main(["--db", db, "plan"]), 0)
+    make _ := self["assertEqual"](main(["--db", db, "report"]), 0)
+    make rendered := output["getvalue"]()
+    make _ := self["assertIn"]("Профиль готов: Go", rendered)
+    make _ := self["assertIn"]("План: Go", rendered)
+    make _ := self["assertIn"]("Концепции:", rendered)
+}
+
+craft PolyglotCodeCliTests__test_roadmap_is_readable_without_creating_a_profile(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make db := (Path(directory) / "unused.sqlite3")
+    make output := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(output)
+    make _ := self["assertEqual"](main(["--db", str(db), "roadmap", "--stage", "2"]), 0)
+    make _ := self["assertIn"]("Этап 2: Semantics", output["getvalue"]())
+    make _ := self["assertFalse"](db["exists"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

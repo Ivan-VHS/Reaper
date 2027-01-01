@@ -1,0 +1,51 @@
+# Converted from Python: integrated/DAK/DAK/digital_necropolis/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line entry point for local archive maintenance.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from .http_api import create_server
+# py-import: from .service import DigitalNecropolisService
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("dak-digital-necropolis")
+    make _ := parser["add_argument"]("--root", true, Path, "local archive root")
+    make commands := parser["add_subparsers"]("command", true)
+    make _ := commands["add_parser"]("init", "initialize the archive database and object store")
+    make _ := commands["add_parser"]("verify-chain", "verify the append-only audit hash chain")
+    make serve := commands["add_parser"]("serve", "run the authenticated loopback-only JSON API")
+    make _ := serve["add_argument"]("--host", "127.0.0.1")
+    make _ := serve["add_argument"]("--port", int, 8765)
+    make _ := serve["add_argument"]("--token-env", "DAK_DN_API_TOKEN", "environment variable holding a bearer token of at least 32 characters")
+    make _ := serve["add_argument"]("--cors-origin", "append", [], "exact local MORA origin, e.g. http://127.0.0.1:4173; repeat to allow additional local origins")
+    make args := parser["parse_args"](argv)
+    make service := DigitalNecropolisService(args["root"])
+    if (args["command"] == "serve") {
+        make token := os["environ"]["get"](args["token_env"], "")
+        # py-try
+        make server := create_server(service, args["host"], args["port"], token, tuple(args["cors_origin"]))
+        # py-except ValueError
+        make _ := parser["error"](str(error))
+        emit json["dumps"]({"status": "listening", "host": args["host"], "port": server["server_address"][1], "health": "/health", "authentication": "bearer-required"}, true)
+        # py-try
+        make _ := server["serve_forever"]()
+        # py-except KeyboardInterrupt
+        yield 130
+        # py-finally
+        make _ := server["server_close"]()
+        yield 0
+    }
+    if (args["command"] == "init") {
+        vary result := {"schema": "digital-necropolis.archive.v1", "initialized": true, "root": str(service["root"])}
+    } else {
+        vary result := service["verify_audit_chain"]()
+    }
+    emit json["dumps"](result, false, true)
+    yield pick(result["get"]("valid", result["get"]("initialized", false)), 0, 2)
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,448 @@
+# Converted from Python: integrated/Reaper/reaper/capsule.py
+# Target language: Reaper (.rpr)
+
+# Durable, integrity-checked snapshots for the Reaper reference runtime.
+#
+# The capsule store is deliberately explicit: a host must inject its storage root
+# before programs can read or write snapshots. It uses atomic file replacement and
+# SHA-256 checksums to detect accidental corruption; it is not encryption, a
+# signature system, an OS sandbox, or a guarantee against a hostile local writer.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import re
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import uuid
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SNAPSHOT_FORMAT := "reaper.immortality-capsule.v1"
+make HEAD_FORMAT := "reaper.immortality-capsule-head.v1"
+make _DEFAULT_MAX_SNAPSHOT_BYTES := ((8 * 1024) * 1024)
+make _DEFAULT_MAX_SNAPSHOTS := 16
+make _CAPSULE_ID := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+make _SNAPSHOT_NAME := re["compile"]("^snapshot-(\\d{8})-([a-f0-9]{8})\\.json$")
+make _WINDOWS_RESERVED := ["CON", "PRN", "AUX", "NUL", "(f'COM{i}' for i in range(1, 10))", "(f'LPT{i}' for i in range(1, 10))"]
+# class CapsuleStoreError(ValueError)
+# Base error for invalid capsule data or storage operations.
+# class CapsuleNotFoundError(CapsuleStoreError)
+# Raised when no snapshot exists for the requested capsule.
+# class CapsuleIntegrityError(CapsuleStoreError)
+# Raised when snapshots exist but none pass integrity validation.
+# class CapsuleSnapshot
+# py-ann: capsule_id: str
+# py-ann: revision: int
+# py-ann: created_at: str
+# py-ann: payload: Any
+# py-ann: sha256: str
+make recovered := false
+make filename := ""
+craft CapsuleSnapshot__to_dict(self) {
+    # Return JSON-ready metadata without copying the payload.
+    yield {"capsule_id": self["capsule_id"], "revision": self["revision"], "created_at": self["created_at"], "sha256": self["sha256"], "recovered": self["recovered"], "filename": self["filename"]}
+}
+
+# class CapsuleStore
+# Append-only, bounded snapshots with automatic fallback recovery.
+#
+#     Each capsule gets an isolated directory. Snapshots are immutable files; a
+#     small HEAD document is replaced atomically only after a snapshot is durable.
+#     If HEAD or its referenced snapshot is damaged, load() scans older valid
+#     snapshots and repairs HEAD to the newest recoverable revision.
+#
+craft CapsuleStore____init__(self, root) {
+    if (isinstance(max_snapshot_bytes, bool) or (not isinstance(max_snapshot_bytes, int)) or (max_snapshot_bytes < 256)) {
+        # py-stmt: raise ValueError('max_snapshot_bytes must be an integer of at least 256')
+    }
+    if (isinstance(max_snapshots, bool) or (not isinstance(max_snapshots, int)) or (max_snapshots < 2)) {
+        # py-stmt: raise ValueError('max_snapshots must be an integer of at least 2')
+    }
+    # py-assign: self.root = Path(root).expanduser().resolve()
+    vary _tmp_assign := Path(root)["expanduser"]()["resolve"]()
+    # py-assign: self.max_snapshot_bytes = max_snapshot_bytes
+    change _tmp_assign := max_snapshot_bytes
+    # py-assign: self.max_snapshots = max_snapshots
+    change _tmp_assign := max_snapshots
+    # py-assign: self._lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    make _ := self["root"]["mkdir"](true, true)
+    if (not self["root"]["is_dir"]()) {
+        # py-stmt: raise ValueError('capsule root must be a directory')
+    }
+}
+
+# @staticmethod
+craft CapsuleStore___validate_id(capsule_id) {
+    if ((not isinstance(capsule_id, str)) or (not _CAPSULE_ID["fullmatch"](capsule_id))) {
+        # py-stmt: raise CapsuleStoreError('capsule id must be 1-64 ASCII letters, digits, dots, underscores or hyphens; it must start with a letter or digit')
+    }
+    if (capsule_id["endswith"](".") or (capsule_id["split"](".", 1)[0]["upper"]() in _WINDOWS_RESERVED)) {
+        # py-stmt: raise CapsuleStoreError('capsule id is reserved or not portable across platforms')
+    }
+    yield capsule_id
+}
+
+craft CapsuleStore___capsule_dir(self, capsule_id) {
+    make safe_id := self["_validate_id"](capsule_id)
+    make directory := (self["root"] / safe_id)
+    if directory["is_symlink"]() {
+        # py-stmt: raise CapsuleStoreError('capsule directory must not be a symbolic link')
+    }
+    make resolved := directory["resolve"]()
+    # py-try
+    make _ := resolved["relative_to"](self["root"])
+    # py-except ValueError
+    # py-stmt: raise CapsuleStoreError('capsule path escapes the configured root') from error
+    if create {
+        make _ := directory["mkdir"](false, true)
+        if (directory["is_symlink"]() or (not directory["is_dir"]())) {
+            # py-stmt: raise CapsuleStoreError('capsule path is not a regular directory')
+        }
+    }
+    yield directory
+}
+
+# @staticmethod
+craft CapsuleStore___validate_payload(value) {
+    if (depth > 64) {
+        # py-stmt: raise CapsuleStoreError('capsule payload nesting exceeds 64 levels')
+    }
+    if (active == nothing) {
+        make active := set()
+    }
+    if ((value == nothing) or isinstance(value, [str, bool, int])) {
+        yield nothing
+    }
+    if isinstance(value, float) {
+        if (not math["isfinite"](value)) {
+            # py-stmt: raise CapsuleStoreError('capsule payload numbers must be finite')
+        }
+        yield nothing
+    }
+    if isinstance(value, list) {
+        vary identity := id(value)
+        if (identity in active) {
+            # py-stmt: raise CapsuleStoreError('capsule payload must not contain circular references')
+        }
+        make _ := active["add"](identity)
+        # py-try
+        each item in value {
+            make _ := CapsuleStore["_validate_payload"](item, (depth + 1), active)
+        }
+        # py-finally
+        make _ := active["remove"](identity)
+        yield nothing
+    }
+    if isinstance(value, dict) {
+        vary identity := id(value)
+        if (identity in active) {
+            # py-stmt: raise CapsuleStoreError('capsule payload must not contain circular references')
+        }
+        make _ := active["add"](identity)
+        # py-try
+        each _item in value["items"]() {
+            if (not isinstance(key, str)) {
+                # py-stmt: raise CapsuleStoreError('capsule map keys must be text')
+            }
+            make _ := CapsuleStore["_validate_payload"](item, (depth + 1), active)
+        }
+        # py-finally
+        make _ := active["remove"](identity)
+        yield nothing
+    }
+    # py-stmt: raise CapsuleStoreError(f'unsupported capsule value type: {type(value).__name__}; use JSON-compatible maps, lists, text, numbers, booleans or null')
+}
+
+# @staticmethod
+craft CapsuleStore___canonical_bytes(value) {
+    # py-try
+    yield json["dumps"](value, false, false, true, [",", ":"])["encode"]("utf-8")
+    # py-except (TypeError, ValueError, UnicodeEncodeError, RecursionError)
+    # py-stmt: raise CapsuleStoreError(f'capsule data cannot be encoded as canonical JSON: {error}') from error
+}
+
+# @staticmethod
+craft CapsuleStore___sha256(data) {
+    yield hashlib["sha256"](data)["hexdigest"]()
+}
+
+# @staticmethod
+craft CapsuleStore___reject_constant(value) {
+    # py-stmt: raise ValueError(f'non-standard JSON numeric constant {value!r} is not permitted')
+}
+
+craft CapsuleStore___atomic_write(self, destination, data) {
+    vary temporary := nothing
+    # py-try
+    # py-assign: descriptor, temporary = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=destination.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", destination["parent"])
+    make descriptor := _tmp_assign[0]
+    change temporary := _tmp_assign[1]
+    # py-with: os.fdopen(descriptor, 'wb')
+    make _ := stream["write"](data)
+    make _ := stream["flush"]()
+    make _ := os["fsync"](stream["fileno"]())
+    make _ := os["replace"](temporary, destination)
+    change temporary := nothing
+    if (os["name"] == "posix") {
+        # py-try
+        make directory_fd := os["open"](destination["parent"], os["O_RDONLY"])
+        # py-try
+        make _ := os["fsync"](directory_fd)
+        # py-finally
+        make _ := os["close"](directory_fd)
+        # py-except OSError
+        # pass
+    }
+    # py-except OSError
+    # py-stmt: raise CapsuleStoreError(f'atomic capsule write failed: {error}') from error
+    # py-finally
+    if (temporary != nothing) {
+        # py-try
+        make _ := os["unlink"](temporary)
+        # py-except FileNotFoundError
+        # pass
+    }
+}
+
+craft CapsuleStore___snapshot_paths(self, directory) {
+    make paths := []
+    each path in directory["glob"]("snapshot-*.json") {
+        make match_py := _SNAPSHOT_NAME["fullmatch"](path["name"])
+        if (match_py and path["is_file"]() and (not path["is_symlink"]())) {
+            make _ := paths["append"](path)
+        }
+    }
+    yield sorted(paths, "lambda item: (int(_SNAPSHOT_NAME.fullmatch(item.name).group(1)), item.name)", true)
+}
+
+craft CapsuleStore___read_snapshot(self, path, capsule_id, expected_digest) {
+    # py-try
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot is not a regular file')
+    }
+    make raw := path["read_bytes"]()
+    if (len(raw) > self["max_snapshot_bytes"]) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot exceeds the configured size limit')
+    }
+    make value := json["loads"](raw["decode"]("utf-8"), self["_reject_constant"])
+    # py-except CapsuleIntegrityError
+    # py-stmt: raise
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError)
+    # py-stmt: raise CapsuleIntegrityError(f'cannot read snapshot {path.name}: {error}') from error
+    if ((not isinstance(value, dict)) or (value["get"]("format") != SNAPSHOT_FORMAT)) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot format is invalid')
+    }
+    if (value["get"]("capsule_id") != capsule_id) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot capsule id does not match its directory')
+    }
+    make revision := value["get"]("revision")
+    if (isinstance(revision, bool) or (not isinstance(revision, int)) or (revision < 1)) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot revision is invalid')
+    }
+    make filename_match := _SNAPSHOT_NAME["fullmatch"](path["name"])
+    if ((filename_match == nothing) or (int(filename_match["group"](1)) != revision)) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot filename and revision do not match')
+    }
+    make created_at := value["get"]("created_at")
+    if ((not isinstance(created_at, str)) or (not created_at)) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot timestamp is invalid')
+    }
+    make payload := value["get"]("payload")
+    # py-try
+    make _ := self["_validate_payload"](payload)
+    make payload_bytes := self["_canonical_bytes"](payload)
+    # py-except CapsuleStoreError
+    # py-stmt: raise CapsuleIntegrityError(f'snapshot payload is invalid: {error}') from error
+    make payload_digest := self["_sha256"](payload_bytes)
+    if (value["get"]("payload_sha256") != payload_digest) {
+        # py-stmt: raise CapsuleIntegrityError('payload checksum mismatch')
+    }
+    make body := "{key: item for key, item in value.items() if key != 'snapshot_sha256'}"
+    make snapshot_digest := self["_sha256"](self["_canonical_bytes"](body))
+    if (value["get"]("snapshot_sha256") != snapshot_digest) {
+        # py-stmt: raise CapsuleIntegrityError('snapshot checksum mismatch')
+    }
+    if ((expected_digest != nothing) and (expected_digest != snapshot_digest)) {
+        # py-stmt: raise CapsuleIntegrityError('HEAD checksum does not match snapshot')
+    }
+    yield CapsuleSnapshot(capsule_id, revision, created_at, payload, snapshot_digest, false, path["name"])
+}
+
+craft CapsuleStore___read_head(self, directory, capsule_id) {
+    make head_path := (directory / "HEAD.json")
+    if (head_path["is_symlink"]() or (not head_path["is_file"]())) {
+        yield nothing
+    }
+    # py-try
+    make raw := head_path["read_bytes"]()
+    if (len(raw) > 4096) {
+        yield nothing
+    }
+    make head := json["loads"](raw["decode"]("utf-8"), self["_reject_constant"])
+    # py-except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError)
+    yield nothing
+    if ((not isinstance(head, dict)) or (head["get"]("format") != HEAD_FORMAT)) {
+        yield nothing
+    }
+    if (head["get"]("capsule_id") != capsule_id) {
+        yield nothing
+    }
+    make filename := head["get"]("file")
+    make digest := head["get"]("snapshot_sha256")
+    make revision := head["get"]("revision")
+    make filename_match := pick(isinstance(filename, str), _SNAPSHOT_NAME["fullmatch"](filename), nothing)
+    if (filename_match == nothing) {
+        yield nothing
+    }
+    if (isinstance(revision, bool) or (not isinstance(revision, int)) or (revision != int(filename_match["group"](1)))) {
+        yield nothing
+    }
+    if ((not isinstance(digest, str)) or (not re["fullmatch"]("[a-f0-9]{64}", digest))) {
+        yield nothing
+    }
+    make path := (directory / filename)
+    if (path["is_symlink"]() or (not path["is_file"]())) {
+        yield nothing
+    }
+    yield [path, digest]
+}
+
+craft CapsuleStore___write_head(self, directory, snapshot) {
+    make head := {"format": HEAD_FORMAT, "capsule_id": snapshot["capsule_id"], "revision": snapshot["revision"], "file": snapshot["filename"], "snapshot_sha256": snapshot["sha256"]}
+    make _ := self["_atomic_write"]((directory / "HEAD.json"), self["_canonical_bytes"](head))
+}
+
+craft CapsuleStore___prune(self, directory) {
+    make paths := self["_snapshot_paths"](directory)
+    each path in paths[slice_range(self["max_snapshots"], nothing)] {
+        # py-try
+        make _ := path["unlink"]()
+        # py-except OSError
+        # py-stmt: raise CapsuleStoreError(f'cannot prune old capsule snapshot {path.name}: {error}') from error
+    }
+}
+
+craft CapsuleStore__save(self, capsule_id, payload) {
+    make safe_id := self["_validate_id"](capsule_id)
+    make _ := self["_validate_payload"](payload)
+    make payload_bytes := self["_canonical_bytes"](payload)
+    if (len(payload_bytes) > self["max_snapshot_bytes"]) {
+        # py-stmt: raise CapsuleStoreError(f'capsule payload is {len(payload_bytes)} bytes; limit is {self.max_snapshot_bytes}')
+    }
+    make stable_payload := json["loads"](payload_bytes["decode"]("utf-8"))
+    # py-with: self._lock
+    make directory := self["_capsule_dir"](safe_id, true)
+    make existing := self["_snapshot_paths"](directory)
+    make revision := (max("(int(_SNAPSHOT_NAME.fullmatch(path.name).group(1)) for path in existing)", 0) + 1)
+    if (revision > 99999999) {
+        # py-stmt: raise CapsuleStoreError('capsule revision limit (99,999,999) reached')
+    }
+    make created_at := datetime["now"](timezone["utc"])["isoformat"]("milliseconds")["replace"]("+00:00", "Z")
+    make body := {"format": SNAPSHOT_FORMAT, "capsule_id": safe_id, "revision": revision, "created_at": created_at, "payload_sha256": self["_sha256"](payload_bytes), "payload": stable_payload}
+    make snapshot_digest := self["_sha256"](self["_canonical_bytes"](body))
+    make envelope := {"snapshot_sha256": snapshot_digest}
+    make snapshot_bytes := self["_canonical_bytes"](envelope)
+    if (len(snapshot_bytes) > self["max_snapshot_bytes"]) {
+        # py-stmt: raise CapsuleStoreError(f'capsule snapshot is {len(snapshot_bytes)} bytes; limit is {self.max_snapshot_bytes}')
+    }
+    make suffix := uuid["uuid4"]()["hex"][slice_range(0, 8)]
+    make filename := "snapshot-" ++ text(revision) ++ "-" ++ text(suffix) ++ ".json"
+    make snapshot := CapsuleSnapshot(safe_id, revision, created_at, stable_payload, snapshot_digest, filename)
+    make _ := self["_atomic_write"]((directory / filename), snapshot_bytes)
+    make _ := self["_write_head"](directory, snapshot)
+    make _ := self["_prune"](directory)
+    yield snapshot
+}
+
+craft CapsuleStore__load(self, capsule_id) {
+    make safe_id := self["_validate_id"](capsule_id)
+    # py-with: self._lock
+    make directory := self["_capsule_dir"](safe_id)
+    if (not directory["exists"]()) {
+        # py-stmt: raise CapsuleNotFoundError(f'capsule {safe_id!r} does not exist')
+    }
+    make paths := self["_snapshot_paths"](directory)
+    if (not paths) {
+        # py-stmt: raise CapsuleNotFoundError(f'capsule {safe_id!r} has no snapshots')
+    }
+    make head := self["_read_head"](directory, safe_id)
+    make candidates := []
+    if (head != nothing) {
+        make _ := candidates["append"](head)
+    }
+    make head_name := pick(head, head[0]["name"], nothing)
+    make _ := candidates["extend"]("((path, None) for path in paths if path.name != head_name)")
+    make errors := []
+    each _item in enumerate(candidates) {
+        # py-try
+        vary snapshot := self["_read_snapshot"](path, safe_id, expected_digest)
+        # py-except CapsuleIntegrityError
+        make _ := errors["append"](str(error))
+        continue
+        make recovered := ((index > 0) or (head == nothing))
+        if recovered {
+            change snapshot := CapsuleSnapshot(snapshot["capsule_id"], snapshot["revision"], snapshot["created_at"], snapshot["payload"], snapshot["sha256"], true, snapshot["filename"])
+            if recover {
+                make _ := self["_write_head"](directory, snapshot)
+            }
+        }
+        yield snapshot
+    }
+    make detail := ("; "["join"](errors[slice_range(0, 3)]) or "no verifiable snapshots")
+    # py-stmt: raise CapsuleIntegrityError(f'capsule {safe_id!r} has no valid snapshot: {detail}')
+}
+
+craft CapsuleStore__verify(self, capsule_id) {
+    make safe_id := self["_validate_id"](capsule_id)
+    # py-with: self._lock
+    make directory := self["_capsule_dir"](safe_id)
+    if (not directory["exists"]()) {
+        yield {"capsule_id": safe_id, "valid": false, "recoverable": false, "reason": "not_found"}
+    }
+    make paths := self["_snapshot_paths"](directory)
+    if (not paths) {
+        yield {"capsule_id": safe_id, "valid": false, "recoverable": false, "reason": "no_snapshots"}
+    }
+    make head := self["_read_head"](directory, safe_id)
+    vary head_valid := false
+    if (head != nothing) {
+        # py-try
+        make _ := self["_read_snapshot"](head[0], safe_id, head[1])
+        change head_valid := true
+        # py-except CapsuleIntegrityError
+        # pass
+    }
+    vary selected := nothing
+    if (head_valid and (head != nothing)) {
+        change selected := self["_read_snapshot"](head[0], safe_id, head[1])
+    } else {
+        each path in paths {
+            # py-try
+            change selected := self["_read_snapshot"](path, safe_id)
+            break
+            # py-except CapsuleIntegrityError
+            continue
+        }
+    }
+    yield {"capsule_id": safe_id, "valid": (selected != nothing), "head_valid": head_valid, "recoverable": ((selected != nothing) and (not head_valid)), "revision": pick(selected, selected["revision"], nothing), "sha256": pick(selected, selected["sha256"], nothing), "checked_snapshots": len(paths)}
+}
+
+craft CapsuleStore__list_capsules(self) {
+    # py-with: self._lock
+    make result := []
+    each directory in sorted(self["root"]["iterdir"](), "lambda item: item.name.casefold()") {
+        if (directory["is_symlink"]() or (not directory["is_dir"]()) or (not _CAPSULE_ID["fullmatch"](directory["name"]))) {
+            continue
+        }
+        make status := self["verify"](directory["name"])
+        if status["valid"] {
+            make _ := result["append"](status)
+        }
+    }
+    yield result
+}

@@ -1,0 +1,60 @@
+# Converted from Python: tests/test_sysmon_pulse.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: import sys
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from tools.sysmon_pulse import collect_snapshot, cpu_usage_percent, parse_cpu_ticks, parse_interrupts, parse_meminfo, render_snapshot
+# class SysmonPulseTests(unittest.TestCase)
+craft SysmonPulseTests__test_cpu_ticks_and_busy_delta(self) {
+    make before := parse_cpu_ticks("cpu  100 2 30 60 8 4 3 1\ncpu0 10 0 3 6\n")
+    make after := parse_cpu_ticks("cpu  160 2 45 90 10 5 5 3\n")
+    make _ := self["assertEqual"](before, [208, 68])
+    make _ := self["assertAlmostEqual"](cpu_usage_percent(before, after), ((80.0 * 100.0) / 112.0))
+}
+
+craft SysmonPulseTests__test_cpu_delta_without_elapsed_ticks_is_unknown(self) {
+    make _ := self["assertIsNone"](cpu_usage_percent([10, 4], [10, 4]))
+}
+
+craft SysmonPulseTests__test_meminfo_uses_bytes_and_validates_totals(self) {
+    make values := parse_meminfo("MemTotal:  1024 kB\nMemAvailable: 256 kB\nSwapTotal: 512 kB\nSwapFree: 128 kB\n")
+    make _ := self["assertEqual"](values["MemTotal"], (1024 * 1024))
+    make _ := self["assertEqual"](values["MemAvailable"], (256 * 1024))
+    # py-with: self.assertRaises(ValueError)
+    make _ := parse_meminfo("MemTotal: 1 kB\nMemAvailable: 2 kB\nSwapTotal: 1 kB\nSwapFree: 0 kB\n")
+}
+
+craft SysmonPulseTests__test_interrupt_counts_ignore_description(self) {
+    make counts := parse_interrupts("           CPU0       CPU1\n  0:         10         12  IO-APIC   2-edge timer\nNMI:          2          3  Non-maskable interrupts\n")
+    make _ := self["assertEqual"](counts, {"0": 22, "NMI": 5})
+}
+
+craft SysmonPulseTests__test_snapshot_can_be_collected_from_a_fixture(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := (root / "stat")["write_text"]("cpu 100 0 20 80 0 0 0 0\n", "ascii")
+    make _ := (root / "meminfo")["write_text"]("MemTotal: 4096 kB\nMemAvailable: 1024 kB\nSwapTotal: 2048 kB\nSwapFree: 1024 kB\n", "ascii")
+    make _ := (root / "interrupts")["write_text"]("           CPU0\n  1: 12 IO-APIC timer\n", "ascii")
+    make snapshot := collect_snapshot(root)
+    make _ := self["assertEqual"](snapshot["schema"], "pytyliki.sysmon-pulse.v1")
+    make _ := self["assertEqual"](snapshot["interrupt_total"], 12)
+    make _ := self["assertEqual"](snapshot["memory_bytes"]["MemTotal"], (4096 * 1024))
+}
+
+craft SysmonPulseTests__test_text_output_has_threshold_values_without_ansi_by_default(self) {
+    make snapshot := {"cpu_ticks": [200, 100], "memory_bytes": {"MemTotal": 1000, "MemAvailable": 200, "SwapTotal": 500, "SwapFree": 250}, "interrupts": {"0": 100}, "interrupt_total": 100}
+    make rendered := render_snapshot(snapshot, false)
+    make _ := self["assertIn"]("RAM used:", rendered)
+    make _ := self["assertIn"]("Swap used:", rendered)
+    make _ := self["assertIn"]("Interrupts:", rendered)
+    make _ := self["assertNotIn"]("[", rendered)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

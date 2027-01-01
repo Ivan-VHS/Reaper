@@ -1,0 +1,74 @@
+import "../stdlib/ponble_combat.rpr" as ponble
+
+make valid_plan := ["P", "K", "G", "F", "D", "R"]
+make too_long_plan := ["P", "P", "P", "P", "P", "P", "P", "P", "P", "P", "P"]
+make comeback_route := ["P", "K", "G", "D", "R"]
+
+assert(ponble["ponble_plan_valid"](valid_plan), "all six declared actions are accepted")
+assert(ponble["ponble_plan_valid"]([]), "an empty plan remains a valid neutral plan")
+assert(not ponble["ponble_plan_valid"](["P", "X"]), "unknown input is rejected")
+assert(not ponble["ponble_plan_valid"](too_long_plan), "more than ten raw inputs are rejected")
+
+assert(ponble["ponble_action_cost"]("D") == 22, "Dodge costs 22 stamina")
+assert(ponble["ponble_action_cost"]("R") == 20, "Parry costs 20 stamina")
+assert(ponble["ponble_action_cost"]("F") == 14, "Fake-Out costs 14 stamina")
+assert(ponble["ponble_action_cost"]("G") == 0, "Guard does not consume stamina")
+assert(ponble["ponble_action_admissible"]("G", 0), "Guard remains available at zero stamina")
+assert(ponble["ponble_action_admissible"]("D", 22), "Dodge is admitted at exact cost")
+assert(not ponble["ponble_action_admissible"]("D", 21), "Dodge is denied below cost")
+assert(not ponble["ponble_action_admissible"]("X", 100), "unknown actions are denied")
+assert(ponble["ponble_action_cost"]("P") == -1, "P/K move-size cost remains explicit rather than guessed")
+assert(not ponble["ponble_action_admissible"]("P", 100), "unknown move-size cost is not treated as free")
+assert(ponble["ponble_fake_out_admissible"](false, 14), "Fake-Out is admitted once when stamina covers its cost")
+assert(not ponble["ponble_fake_out_admissible"](true, 100), "Fake-Out cannot be reused in the same round")
+assert(not ponble["ponble_fake_out_admissible"](false, 13), "Fake-Out is denied below its stamina cost")
+assert(ponble["ponble_defense_effective"]("D", false), "Dodge works against an ordinary attack")
+assert(ponble["ponble_defense_effective"]("R", false), "Parry works against an ordinary attack")
+assert(not ponble["ponble_defense_effective"]("D", true), "unblockable attacks bypass Dodge")
+assert(not ponble["ponble_defense_effective"]("R", true), "unblockable attacks bypass Parry")
+assert(ponble["ponble_dodge_momentum"](0) == 18, "Dodge grants 18 Momentum")
+assert(ponble["ponble_dodge_momentum"](90) == 100, "Dodge Momentum is capped at 100")
+
+assert(ponble["ponble_guard_recover"](90) == 100, "Guard recovery is capped at 100")
+assert(ponble["ponble_neutral_recover"](90) == 94, "neutral recovery restores four")
+assert(ponble["ponble_parry_counter_damage"](400, false) == 80, "Parry counter uses one fifth of incoming damage")
+assert(ponble["ponble_parry_counter_damage"](100, false) == 55, "Parry counter has a floor of 55")
+assert(ponble["ponble_parry_counter_damage"](100, true) == 71, "Ren receives the 30 percent counter bonus")
+
+assert(ponble["ponble_perfect_guard_allowed"]("G", 580, false), "Perfect Guard opens at 580 ms")
+assert(ponble["ponble_perfect_guard_allowed"]("R", 780, false), "Perfect Guard includes the final cell boundary")
+assert(not ponble["ponble_perfect_guard_allowed"]("G", 579, false), "Perfect Guard rejects early timing")
+assert(not ponble["ponble_perfect_guard_allowed"]("G", 781, false), "Perfect Guard rejects late timing")
+assert(not ponble["ponble_perfect_guard_allowed"]("P", 650, false), "attacks cannot prime Perfect Guard")
+assert(not ponble["ponble_perfect_guard_allowed"]("R", 650, true), "unblockable attacks bypass Perfect Guard")
+assert(ponble["ponble_perfect_guard_counter"](false) == 120, "standard Perfect Guard counter is 120")
+assert(ponble["ponble_perfect_guard_counter"](true) == 156, "Ren Perfect Guard counter is 156")
+
+assert(ponble["ponble_damage_after_heat"](100, 2, false) == 70, "standard heat penalty is 15 percent per point")
+assert(ponble["ponble_damage_after_heat"](100, 2, true) == 80, "Akira heat penalty is 10 percent per point")
+assert(ponble["ponble_heat_points"]("P", 3) == 0, "the first three identical inputs do not add heat")
+assert(ponble["ponble_heat_points"]("K", 5) == 2, "inputs after the third add heat points")
+assert(ponble["ponble_heat_points"]("X", 5) == 0, "only P/K/G repetition contributes heat")
+assert(ponble["ponble_priority_after_heat"](8, 2) == 6, "each heat point removes one priority")
+assert(ponble["ponble_priority_after_heat"](1, 4) == 0, "priority cannot become negative")
+assert(ponble["ponble_damage_after_heat"](100, 10, false) == 0, "heat damage never becomes negative")
+assert(ponble["ponble_overdrive_damage"](200, 100) == 250, "full Momentum amplifies the next hit by 25 percent")
+assert(ponble["ponble_overdrive_damage"](200, 99) == 200, "Overdrive requires full Momentum")
+assert(ponble["ponble_overdrive_momentum_after_trigger"](100) == 35, "Overdrive leaves 35 Momentum after triggering")
+assert(ponble["ponble_overdrive_momentum_after_trigger"](99) == 99, "Momentum is unchanged without an Overdrive trigger")
+
+assert(ponble["ponble_finisher_allowed"](149, 1000, 8, "PKPK"), "finisher is valid below 15 percent in the final cell")
+assert(not ponble["ponble_finisher_allowed"](149, 1000, 7, "PKPK"), "finisher is restricted to the final cell")
+assert(ponble["ponble_finisher_damage"](true) == 440, "Zero-9 finisher uses 440 damage")
+assert(ponble["ponble_finisher_damage"](false) == 500, "other finishers use 500 damage")
+assert(not ponble["ponble_finisher_allowed"](150, 1000, 8, "PKPK"), "15 percent is not below the threshold")
+assert(not ponble["ponble_finisher_allowed"](149, 1000, 6, "PKPK"), "finisher is limited to the last two cells")
+assert(not ponble["ponble_finisher_allowed"](149, 1000, 8, "PPKK"), "finisher requires the PKPK route")
+
+assert(ponble["ponble_desperation_ready"](349, 1000, comeback_route), "Desperation requires below 35 percent and five inputs")
+assert(not ponble["ponble_desperation_ready"](350, 1000, comeback_route), "35 percent is not below the threshold")
+assert(not ponble["ponble_desperation_ready"](349, 1000, ["P", "K"]), "Desperation requires five inputs")
+assert(ponble["ponble_desperation_damage"]() == 280, "current Desperation tuning is 280 damage")
+assert(ponble["ponble_desperation_priority"]() == 8, "current Desperation tuning is priority eight")
+
+emit "PONBLE_COMBAT_POLICY_V1:PASS"

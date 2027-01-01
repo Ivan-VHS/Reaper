@@ -1,0 +1,76 @@
+# Pytyliki host-tool admission for canonical Duck DKSYS entries.
+# Reaper validates a request; Duck's supervisor owns process creation.
+# Request: [DKSYS_ID, argv_vector, required_capability, privileged, output_limit].
+
+export craft request_valid(request) {
+    when size(request) != 5 {
+        yield false
+    }
+    when request[3] != false or request[4] <= 0 {
+        yield false
+    }
+
+    when request[0] == "DKSYS-0065" {
+        when size(request[1]) != 3 {
+            yield false
+        }
+        when request[1][0] != "pytyliki-workbench-cli" or request[1][1] != "--profile" or request[1][2] != "--json" {
+            yield false
+        }
+        yield request[2] == "system.scheduler.read" and request[4] <= 65536
+    }
+
+    when request[0] == "DKSYS-0063" {
+        when size(request[1]) != 2 {
+            yield false
+        }
+        when request[1][0] != "pytyliki-topology" or request[1][1] != "--json" {
+            yield false
+        }
+        yield request[2] == "system.scheduler.read" and request[4] <= 1048576
+    }
+
+    when request[0] == "DKSYS-0389" {
+        when size(request[1]) != 2 {
+            yield false
+        }
+        when request[1][0] != "pytyliki-benchstats" {
+            yield false
+        }
+        when size(request[1][1]) == 0 or size(request[1][1]) > 4096 {
+            yield false
+        }
+        yield request[2] == "system.diagnostics.read" and request[4] <= 65536
+    }
+
+    yield false
+}
+
+export craft admit_decision(request, grants, caller_state) {
+    when not request_valid(request) {
+        yield "deny-invalid-request"
+    }
+    when caller_state != "running" {
+        yield "deny-caller-state"
+    }
+
+    vary granted := false
+    each capability in grants {
+        when capability == request[2] {
+            change granted := true
+        }
+    }
+    when not granted {
+        yield "deny-capability"
+    }
+
+    # This is a policy admission result, not an execution or install result.
+    yield "admit-to-duck-supervisor-only"
+}
+
+export craft output_valid(bytes, limit, exit_code) {
+    when bytes < 0 or limit <= 0 or bytes > limit {
+        yield false
+    }
+    yield exit_code >= -255 and exit_code <= 255
+}

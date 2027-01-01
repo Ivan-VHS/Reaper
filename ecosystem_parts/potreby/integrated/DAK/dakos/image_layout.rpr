@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/dakos/image_layout.py
+# Target language: Reaper (.rpr)
+
+# Compatibility import for the canonical DAK image-layout planner.
+# py-import: from dak.image_layout import LayoutError, plan_image, validate_layout
+make __all__ := ["LayoutError", "plan_image", "validate_layout"]

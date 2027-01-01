@@ -1,0 +1,30 @@
+import "typed_ast_core.rpr" as typed_ast
+
+make t_unit := ["primitive", "unit", [], []]
+make t_i64 := ["primitive", "i64", [], []]
+make leaf_name := typed_ast["typed_ast_node_make"]("name", t_i64, "binding:counter", [], [4, 11], "counter", [], 20)
+make leaf_value := typed_ast["typed_ast_node_make"]("literal", t_i64, nothing, [], [14, 15], 1, [], 20)
+make binary := typed_ast["typed_ast_node_make"]("binary", t_i64, nothing, [], [4, 15], "+", [leaf_name[1], leaf_value[1]], 20)
+make root := typed_ast["typed_ast_node_make"]("program", t_unit, nothing, [], [0, 20], nothing, [binary[1]], 20)
+make module := typed_ast["typed_ast_module_make"]("memory:typed-ast-sample", 20, root[1])
+
+assert(leaf_name[0] == "OK", "typed name node construction failed")
+assert(leaf_value[0] == "OK", "typed literal node construction failed")
+assert(binary[0] == "OK", "typed binary node construction failed")
+assert(root[0] == "OK", "typed program node construction failed")
+assert(module[0] == "OK", "typed AST module construction failed")
+assert(typed_ast["typed_ast_module_validate"](module[1])[0] == "OK", "valid typed AST module rejected")
+assert(not typed_ast["typed_ast_node_valid"](["name", t_i64, nothing, [], [1, 2], "missing", []], 20), "unresolved name accepted")
+assert(typed_ast["typed_ast_node_make"]("name", t_i64, "binding:test", [], [1, 2], "x", [], 20)[0] == "OK", "non-empty binding id rejected")
+assert(typed_ast["typed_ast_node_make"]("name", t_i64, "", [], [1, 2], "x", [], 20)[0] == "ERR", "empty binding id accepted")
+assert(typed_ast["typed_ast_node_make"]("name", t_i64, nothing, [], [1, 2], "x", [], 20)[0] == "ERR", "missing binding identity accepted")
+assert(typed_ast["typed_ast_node_make"]("name", ["primitive", "bad", [], []], "b1", [], [1, 2], "x", [], 20)[0] == "ERR", "unknown type accepted")
+assert(typed_ast["typed_ast_node_make"]("name", t_i64, "b1", ["unknown-effect"], [1, 2], "x", [], 20)[0] == "ERR", "unknown effect accepted")
+assert(typed_ast["typed_ast_node_make"]("name", t_i64, "b1", ["io", "io"], [1, 2], "x", [], 20)[0] == "ERR", "duplicate effect accepted")
+assert(typed_ast["typed_ast_node_make"]("binary", t_i64, nothing, [], [4, 3], "+", [], 20)[0] == "ERR", "reversed span accepted")
+assert(typed_ast["typed_ast_node_make"]("binary", t_i64, nothing, [], [19, 21], "+", [], 20)[0] == "ERR", "out-of-source span accepted")
+assert(typed_ast["typed_ast_module_make"]("", 20, root[1])[0] == "ERR", "empty source id accepted")
+assert(typed_ast["typed_ast_module_make"]("bad:root", 20, binary[1])[0] == "ERR", "non-program root accepted")
+assert(typed_ast["typed_ast_module_validate"](["wrong.schema", "sample", 20, root[1]])[0] == "ERR", "unknown module schema accepted")
+
+emit "SELFHOST_TYPED_AST_OK"

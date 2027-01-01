@@ -1,0 +1,96 @@
+# Converted from Python: integrated/Reaper/tests/test_rvoid_runtime.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import importlib.util
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.rvoid.tokenizer import ByteBPETokenizer
+# class ByteBPETokenizerTests(unittest.TestCase)
+craft ByteBPETokenizerTests__test_bpe_round_trip_is_lossless_for_utf8(self) {
+    make corpus := ["def hello_world(value):\n    return value + 1\n", "def hello_world(value):\n    return value + 2\n", "Привіт, Reaper! 世界\n"]
+    make tokenizer := ByteBPETokenizer["train"](corpus, 400, 2)
+    each sample in corpus {
+        make ids := tokenizer["encode"](sample)
+        make _ := self["assertEqual"](tokenizer["decode"](ids), sample)
+    }
+    make _ := self["assertEqual"](tokenizer["vocab_size"], (tokenizer["eos_id"] + 1))
+}
+
+craft ByteBPETokenizerTests__test_tokenizer_schema_round_trip(self) {
+    make tokenizer := ByteBPETokenizer["train"](["abcabc", "abcabd"], 300)
+    make restored := ByteBPETokenizer["from_dict"](tokenizer["to_dict"]())
+    make _ := self["assertEqual"](restored["encode"]("abcabc"), tokenizer["encode"]("abcabc"))
+    make _ := self["assertEqual"](restored["decode"](restored["encode"]("abcabc")), "abcabc")
+}
+
+craft ByteBPETokenizerTests__test_malformed_merge_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := ByteBPETokenizer([[256, 1]])
+}
+
+# class TransformerRuntimeTests(unittest.TestCase)
+craft TransformerRuntimeTests__setUp(self) {
+    # py-import: import torch
+    # py-import: from reaper.rvoid.model import TransformerConfig, TransformerLM
+    make _ := torch["manual_seed"](17)
+    make _ := torch["set_num_threads"](1)
+    # py-assign: self.torch = torch
+    vary _tmp_assign := torch
+    # py-assign: self.tokenizer = ByteBPETokenizer.train(['abcabc', 'abcdabc'], vocab_size=300)
+    change _tmp_assign := ByteBPETokenizer["train"](["abcabc", "abcdabc"], 300)
+    # py-assign: self.config = TransformerConfig(vocab_size=self.tokenizer.vocab_size, context_tokens=32, hidden_size=32, layer_count=2, query_heads=4, kv_heads=2, ffn_width=64)
+    change _tmp_assign := TransformerConfig(self["tokenizer"]["vocab_size"], 32, 32, 2, 4, 2, 64)
+    # py-assign: self.model = TransformerLM(self.config).eval()
+    change _tmp_assign := TransformerLM(self["config"])["eval"]()
+}
+
+craft TransformerRuntimeTests__test_kv_cache_matches_full_prefix_attention(self) {
+    make tokens := self["torch"]["tensor"]([[1, 2, 3, 4]], self["torch"]["long"])
+    make next_token := self["torch"]["tensor"]([[5]], self["torch"]["long"])
+    # py-assign: prefix_logits, cache = self.model(tokens, use_cache=True)
+    vary _tmp_assign := self["model"](tokens, true)
+    make prefix_logits := _tmp_assign[0]
+    make cache := _tmp_assign[1]
+    # py-assign: cached_logits, _ = self.model(next_token, past_key_values=cache, use_cache=True)
+    change _tmp_assign := self["model"](next_token, cache, true)
+    make cached_logits := _tmp_assign[0]
+    make _ := _tmp_assign[1]
+    # py-assign: full_logits, _ = self.model(self.torch.cat((tokens, next_token), dim=1))
+    change _tmp_assign := self["model"](self["torch"]["cat"]([tokens, next_token], 1))
+    make full_logits := _tmp_assign[0]
+    change _ := _tmp_assign[1]
+    make _ := self["torch"]["testing"]["assert_close"](cached_logits[[slice_range(0, nothing), (-1)]], full_logits[[slice_range(0, nothing), (-1)]], 1e-05, 1e-05)
+    make _ := self["assertEqual"](len(cache), self["config"]["layer_count"])
+    make _ := self["assertEqual"](prefix_logits["shape"][(-1)], self["config"]["vocab_size"])
+}
+
+craft TransformerRuntimeTests__test_checkpoint_round_trip_and_hash_validation(self) {
+    # py-import: from reaper.rvoid.checkpoint import load_checkpoint, save_checkpoint
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := save_checkpoint(directory, self["model"], self["tokenizer"], {"status": "test-only"})
+    # py-assign: restored, tokenizer, metadata = load_checkpoint(directory)
+    vary _tmp_assign := load_checkpoint(directory)
+    make restored := _tmp_assign[0]
+    make tokenizer := _tmp_assign[1]
+    make metadata := _tmp_assign[2]
+    make _ := self["assertEqual"](tokenizer["to_dict"](), self["tokenizer"]["to_dict"]())
+    make _ := self["assertEqual"](metadata["training"]["status"], "test-only")
+    each _item in self["model"]["state_dict"]()["items"]() {
+        make _ := self["torch"]["testing"]["assert_close"](value, restored["state_dict"]()[name])
+    }
+    # py-import: from pathlib import Path
+    make _ := (Path(directory) / "weights.npz")["write_bytes"]("b'modified'")
+    # py-with: self.assertRaisesRegex(ValueError, 'SHA-256 mismatch')
+    make _ := load_checkpoint(directory)
+}
+
+craft TransformerRuntimeTests__test_greedy_generation_returns_valid_text(self) {
+    # py-import: from reaper.rvoid.generation import generate
+    make result := generate(self["model"], self["tokenizer"], "def add(a, b):", 8, 0.0)
+    make _ := self["assertIsInstance"](result, str)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

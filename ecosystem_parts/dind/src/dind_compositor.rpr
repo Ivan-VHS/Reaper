@@ -1,0 +1,87 @@
+# DIND compositing graph descriptor and deterministic DAG validation.
+# This validates graph topology; it does not execute pixel operations.
+export make DIND_COMPOSITE_GRAPH_SCHEMA := "dind.composite-graph.v1"
+export make DIND_COMPOSITE_NODE_SCHEMA := "dind.composite-node.v1"
+export make DIND_COMPOSITE_EDGE_SCHEMA := "dind.composite-edge.v1"
+
+export craft dind_composite_node_type_valid(node_type) {
+    yield contains([
+        "read", "transform", "merge", "mask", "keyer", "roto",
+        "tracker", "blur", "glow", "color", "grade", "grain",
+        "depth_of_field", "motion_blur", "write"
+    ], node_type)
+}
+
+export craft dind_composite_node_valid(node) {
+    when kind(node) != "list" or size(node) != 4 { yield false }
+    when node[0] != DIND_COMPOSITE_NODE_SCHEMA { yield false }
+    when kind(node[1]) != "text" or size(trim(node[1])) == 0 { yield false }
+    when not dind_composite_node_type_valid(node[2]) { yield false }
+    when kind(node[3]) != "list" { yield false }
+    yield true
+}
+
+export craft dind_composite_edge_valid(edge) {
+    when kind(edge) != "list" or size(edge) != 4 { yield false }
+    when edge[0] != DIND_COMPOSITE_EDGE_SCHEMA { yield false }
+    when kind(edge[1]) != "text" or size(trim(edge[1])) == 0 { yield false }
+    when kind(edge[2]) != "text" or size(trim(edge[2])) == 0 { yield false }
+    yield kind(edge[3]) == "text" and size(trim(edge[3])) > 0
+}
+
+export craft dind_composite_node_index(nodes, node_id) {
+    each index in range(0, size(nodes)) {
+        when nodes[index][1] == node_id { yield index }
+    }
+    yield -1
+}
+
+export craft dind_composite_graph_valid(graph) {
+    when kind(graph) != "list" or size(graph) != 5 { yield false }
+    when graph[0] != DIND_COMPOSITE_GRAPH_SCHEMA { yield false }
+    when kind(graph[1]) != "text" or size(trim(graph[1])) == 0 { yield false }
+    when kind(graph[2]) != "list" or kind(graph[3]) != "list" { yield false }
+    when size(graph[2]) < 2 { yield false }
+
+    vary node_ids := []
+    vary output_count := 0
+    each node in graph[2] {
+        when not dind_composite_node_valid(node) { yield false }
+        when contains(node_ids, node[1]) { yield false }
+        change node_ids := push(node_ids, node[1])
+        when node[2] == "write" { change output_count := output_count + 1 }
+    }
+    when output_count != 1 { yield false }
+    make output_index := dind_composite_node_index(graph[2], graph[4])
+    when output_index < 0 or graph[2][output_index][2] != "write" { yield false }
+
+    each edge in graph[3] {
+        when not dind_composite_edge_valid(edge) { yield false }
+        make from_index := dind_composite_node_index(graph[2], edge[1])
+        make to_index := dind_composite_node_index(graph[2], edge[2])
+        when from_index < 0 or to_index < 0 { yield false }
+        when from_index >= to_index { yield false }
+    }
+    yield true
+}
+
+export craft dind_composite_graph_new(graph_id, nodes, edges, output_node) {
+    make graph := [DIND_COMPOSITE_GRAPH_SCHEMA, graph_id, nodes, edges, output_node]
+    when not dind_composite_graph_valid(graph) {
+        yield ["ERR", "composite graph is invalid; nodes must be unique and edges must follow topological node order"]
+    }
+    yield ["OK", graph]
+}
+
+export craft dind_composite_graph_summary(graph) {
+    when not dind_composite_graph_valid(graph) { yield ["ERR", "composite graph is invalid"] }
+    yield [
+        "dind.composite-summary.v1",
+        graph[1],
+        size(graph[2]),
+        size(graph[3]),
+        graph[4],
+        "topologically_ordered",
+        "descriptor_only"
+    ]
+}

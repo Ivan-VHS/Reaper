@@ -1,0 +1,82 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tests/test_delivery_contracts.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for roadmap governance and CI scale validators.
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str(ROOT))
+# py-import: from tools.validate_delivery_contracts import GOVERNANCE, GOVERNANCE_SCHEMA, SCALE, SCALE_SCHEMA, load_json, validate_governance, validate_scale, validate_workflow_scale
+make REPOSITORY := "Ivan-VHS/Pytyliki"
+# class DeliveryContractTests(unittest.TestCase)
+craft DeliveryContractTests__test_committed_governance_and_scale_policies_are_valid(self) {
+    make governance := load_json(GOVERNANCE)
+    make scale := load_json(SCALE)
+    make _ := self["assertEqual"](validate_governance(governance, REPOSITORY), [])
+    make _ := self["assertEqual"](validate_scale(scale, REPOSITORY), [])
+}
+
+craft DeliveryContractTests__test_committed_schemas_use_draft_2020_12_and_require_core_fields(self) {
+    each _item in [[GOVERNANCE_SCHEMA, load_json(GOVERNANCE)], [SCALE_SCHEMA, load_json(SCALE)]] {
+        # py-with: self.subTest(schema=path.name)
+        make schema := load_json(path)
+        make _ := self["assertEqual"](schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        make _ := self["assertTrue"](set(schema["required"])["issubset"](policy))
+    }
+}
+
+craft DeliveryContractTests__test_disabled_status_guard_is_rejected(self) {
+    make candidate := load_json(GOVERNANCE)
+    # py-assign: candidate['status_rules']['active_requires_existing_evidence'] = False
+    vary _tmp_assign := false
+    make _ := self["assertTrue"](validate_governance(candidate, REPOSITORY))
+}
+
+craft DeliveryContractTests__test_missing_priority_is_rejected(self) {
+    make candidate := load_json(GOVERNANCE)
+    make _ := candidate["priorities"]["pop"]("P2")
+    make _ := self["assertTrue"](validate_governance(candidate, REPOSITORY))
+}
+
+craft DeliveryContractTests__test_wrong_repository_is_rejected(self) {
+    make _ := self["assertTrue"](validate_governance(load_json(GOVERNANCE), "other/project"))
+}
+
+craft DeliveryContractTests__test_matrix_requires_bounded_parallelism(self) {
+    make workflow := "concurrency:\n  group: test-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    strategy:\n      matrix:\n        python: [3.10, 3.11]\n    steps: []\n"
+    make errors := validate_workflow_scale(workflow, "test.yml", {"max_jobs": 1, "max_job_timeout_minutes": 20, "max_parallel_matrix": 2})
+    make _ := self["assertTrue"](any("('max-parallel' in error for error in errors)"))
+}
+
+craft DeliveryContractTests__test_workflow_without_concurrency_or_timeout_is_rejected(self) {
+    make workflow := "jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps: []\n"
+    make errors := validate_workflow_scale(workflow, "test.yml", {"max_jobs": 1, "max_job_timeout_minutes": 20, "max_parallel_matrix": 1})
+    make _ := self["assertTrue"](any("('concurrency' in error for error in errors)"))
+    make _ := self["assertTrue"](any("('timeout-minutes' in error for error in errors)"))
+}
+
+craft DeliveryContractTests__test_job_count_over_budget_is_rejected(self) {
+    make workflow := "concurrency:\n  group: test-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n  first:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n  second:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+    make errors := validate_workflow_scale(workflow, "test.yml", {"max_jobs": 1, "max_job_timeout_minutes": 10, "max_parallel_matrix": 1})
+    make _ := self["assertTrue"](any("('jobs exceeds limit' in error for error in errors)"))
+}
+
+craft DeliveryContractTests__test_timeout_over_budget_is_rejected(self) {
+    make workflow := "concurrency:\n  group: test-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 40\n    steps: []\n"
+    make errors := validate_workflow_scale(workflow, "test.yml", {"max_jobs": 1, "max_job_timeout_minutes": 30, "max_parallel_matrix": 1})
+    make _ := self["assertTrue"](any("('exceeds' in error for error in errors)"))
+}
+
+craft DeliveryContractTests__test_global_limits_with_wrong_types_fail_without_crashing(self) {
+    make candidate := load_json(SCALE)
+    # py-assign: candidate['global_limits']['max_jobs_per_workflow'] = 'unbounded'
+    vary _tmp_assign := "unbounded"
+    make _ := self["assertTrue"](validate_scale(candidate, REPOSITORY))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

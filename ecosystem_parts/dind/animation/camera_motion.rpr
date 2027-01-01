@@ -1,0 +1,54 @@
+# Executable 2D camera animation from numeric Reaper keyframe tracks.
+# Track shape: [property_id, [[frame, property_id, value, interpolation], ...]].
+import "keyframes.rpr" as keys
+
+export craft camera_track_set_valid(tracks) {
+    when kind(tracks) != "list" or len(tracks) != 4 { yield false }
+    vary seen := []
+    each track in tracks {
+        when kind(track) != "list" or len(track) != 2 { yield false }
+        when track[0] != "x" and track[0] != "y" and track[0] != "zoom" and track[0] != "rotation" { yield false }
+        when not keys.keyframe_track_valid(track[1], track[0]) { yield false }
+        vary duplicate := false
+        each name in seen { when name == track[0] { change duplicate := true } }
+        when duplicate { yield false }
+        change seen := push(seen, track[0])
+    }
+    vary has_x := false
+    vary has_y := false
+    vary has_zoom := false
+    vary has_rotation := false
+    each name in seen {
+        when name == "x" { change has_x := true }
+        when name == "y" { change has_y := true }
+        when name == "zoom" { change has_zoom := true }
+        when name == "rotation" { change has_rotation := true }
+    }
+    yield has_x and has_y and has_zoom and has_rotation
+}
+
+export craft camera_transform_valid(transform) {
+    when kind(transform) != "map" { yield false }
+    when kind(transform["x"]) != "number" or kind(transform["y"]) != "number" or kind(transform["zoom"]) != "number" or kind(transform["rotation"]) != "number" { yield false }
+    when transform["zoom"] <= 0 { yield false }
+    yield true
+}
+
+export craft camera_transform_at_frame(tracks, frame) {
+    when not camera_track_set_valid(tracks) { yield ["error", "DIND-CAM-0001", "Camera requires valid x, y, zoom and rotation tracks."] }
+    vary x := 0
+    vary y := 0
+    vary zoom := 1
+    vary rotation := 0
+    each track in tracks {
+        make value := keys.evaluate_keyframe_track(track[1], frame)
+        when value[0] != "ok" { yield value }
+        when track[0] == "x" { change x := value[1] }
+        when track[0] == "y" { change y := value[1] }
+        when track[0] == "zoom" { change zoom := value[1] }
+        when track[0] == "rotation" { change rotation := value[1] }
+    }
+    make transform := {"frame": frame, "x": x, "y": y, "zoom": zoom, "rotation": rotation}
+    when not camera_transform_valid(transform) { yield ["error", "DIND-CAM-0002", "Camera sample produced an invalid transform."] }
+    yield ["ok", transform]
+}

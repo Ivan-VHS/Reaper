@@ -1,0 +1,69 @@
+# Reaper policy for the x86_64 hardware abstraction boundary.
+# This module validates privileged-operation requests only. Register access,
+# interrupt masking, CR3 writes and instruction entry remain native mechanisms.
+
+import "arch/x86_64.rpr" as x86
+
+export craft msr_write_decision(cpl, register_name, value_valid, backend_ready) {
+    when cpl != 0 { yield "deny-privilege" }
+    when register_name != "efer" and register_name != "star" and
+        register_name != "lstar" and register_name != "fmask" {
+        yield "deny-msr-not-in-kernel-whitelist"
+    }
+    when not value_valid { yield "deny-invalid-register-value" }
+    when not backend_ready { yield "deny-native-msr-provider-unavailable" }
+    yield "admit-msr-write-policy-only"
+}
+
+export craft syscall_setup_decision(cpl, long_mode, selector_layout_valid, entry_present, backend_ready) {
+    when cpl != 0 { yield "deny-privilege" }
+    when not long_mode { yield "deny-long-mode-required" }
+    when not selector_layout_valid { yield "deny-invalid-gdt-selector-layout" }
+    when not entry_present { yield "deny-missing-syscall-entry" }
+    when not backend_ready { yield "deny-native-syscall-provider-unavailable" }
+    yield "admit-syscall-setup-policy-only"
+}
+
+export craft cr3_switch_decision(cpl, physical_root, page_aligned, address_space_owned, backend_ready) {
+    when cpl != 0 { yield "deny-privilege" }
+    when physical_root < 4096 or physical_root > 4503599627362304 {
+        yield "deny-invalid-page-table-root"
+    }
+    when not page_aligned { yield "deny-unaligned-page-table-root" }
+    when not address_space_owned { yield "deny-unowned-address-space" }
+    when not backend_ready { yield "deny-native-paging-provider-unavailable" }
+    yield "admit-cr3-switch-policy-only"
+}
+
+export craft interrupt_control_decision(cpl, operation, interrupt_state_valid, backend_ready) {
+    when cpl != 0 { yield "deny-privilege" }
+    when operation != "disable" and operation != "enable" {
+        yield "deny-invalid-interrupt-operation"
+    }
+    when not interrupt_state_valid { yield "deny-invalid-interrupt-state" }
+    when not backend_ready { yield "deny-native-interrupt-provider-unavailable" }
+    yield "admit-interrupt-control-policy-only"
+}
+
+export craft idle_action(cpl, interrupts_disabled, work_pending, halt_supported) {
+    when cpl != 0 { yield "deny-privilege" }
+    when work_pending { yield "return-to-scheduler" }
+    when not interrupts_disabled { yield "deny-interrupt-state-not-safe" }
+    when not halt_supported { yield "yield-to-platform-idle-provider" }
+    yield "halt-instruction-policy-only"
+}
+
+export craft x86_64_backend_contract(profile, cpl, gdt_valid, idt_valid, syscall_entry_present) {
+    when not x86["cpu_profile_valid"](profile) {
+        yield "deny-invalid-cpu-profile"
+    }
+    when not x86["boot_requirements_met"](profile) {
+        yield "deny-required-cpu-features"
+    }
+    when cpl != 0 { yield "deny-not-kernel-context" }
+    when not gdt_valid or not idt_valid {
+        yield "deny-descriptor-tables-not-ready"
+    }
+    when not syscall_entry_present { yield "deny-syscall-entry-not-ready" }
+    yield "architecture-contract-ready-native-qualification-required"
+}

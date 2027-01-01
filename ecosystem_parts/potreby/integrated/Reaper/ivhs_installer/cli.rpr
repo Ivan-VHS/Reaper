@@ -1,0 +1,128 @@
+# Converted from Python: integrated/Reaper/ivhs_installer/cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from . import __version__
+# py-import: from .core import Installer, InstallerError, default_install_root, detect_host, load_catalog
+craft _add_install_options(parser) {
+    make _ := parser["add_argument"]("--include-prereleases", "store_true", "Allow preview and prerelease releases.")
+    make _ := parser["add_argument"]("--require-checksum", "store_true", "Refuse assets without a GitHub-provided SHA-256 digest.")
+    make _ := parser["add_argument"]("--install-root", Path, "Override the per-user installation directory.")
+    make _ := parser["add_argument"]("--dry-run", "store_true", "Resolve compatible packages without downloading or installing them.")
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("ivhs-installer", "Download and install published Ivan-VHS application packages on the current host OS.")
+    make _ := parser["add_argument"]("--version", "version", "IVHS-Installer " ++ text(__version__))
+    make subparsers := parser["add_subparsers"]("command", true)
+    make _ := subparsers["add_parser"]("platform", "Show the detected OS and architecture.")
+    make _ := subparsers["add_parser"]("catalog", "List applications managed by IVHS-Installer.")
+    make list_parser := subparsers["add_parser"]("list", "Show applications with a compatible published package.")
+    make _ := list_parser["add_argument"]("--include-prereleases", "store_true", "Include preview and prerelease releases.")
+    make install_parser := subparsers["add_parser"]("install", "Install one application from its GitHub Release.")
+    make _ := install_parser["add_argument"]("product_id", "Application id from `ivhs-installer catalog`.")
+    make _ := _add_install_options(install_parser)
+    make all_parser := subparsers["add_parser"]("install-all", "Install every catalog application with a compatible package.")
+    make _ := _add_install_options(all_parser)
+    yield parser
+}
+
+craft _print_catalog() {
+    each product in load_catalog() {
+        emit text(product["product_id"]) ++ " " ++ text(product["name"]) ++ " — " ++ text(product["repository"])
+        if product["description"] {
+            emit "  " ++ text(product["description"])
+        }
+    }
+}
+
+craft _print_selection(installer, product_id, include_prereleases) {
+    make product := installer["get_product"](product_id)
+    make selection := installer["resolve"](product, include_prereleases)
+    make fallback := pick(selection["used_older_release"], " (newest compatible release; newer release has no matching asset)", "")
+    make channel := pick(selection["prerelease"], "preview", "stable")
+    emit text(product["name"]) ++ ": " ++ text(selection["tag"]) ++ " [" ++ text(channel) ++ "]" ++ text(fallback)
+    emit "  Asset: " ++ text(selection["asset"]["name"]) ++ " (" ++ text(selection["asset"]["size"]) ++ " bytes)"
+    emit "  Target: " ++ text(((installer["install_root"] / product["product_id"]) / selection["tag"]))
+    if selection["asset"]["digest"] {
+        emit "  Publisher SHA-256: available"
+    } else {
+        emit "  Publisher SHA-256: not published; installer will record a local hash"
+    }
+}
+
+craft _install_one(installer, product_id, args) {
+    if args["dry_run"] {
+        make _ := _print_selection(installer, product_id, args["include_prereleases"])
+        yield nothing
+    }
+    make result := installer["install"](product_id, args["include_prereleases"], args["require_checksum"])
+    if result["already_installed"] {
+        emit "Already installed: " ++ text(result["product"]["name"]) ++ " " ++ text(result["tag"]) ++ " at " ++ text(result["install_path"])
+    } else {
+        make trust := pick(result["checksum_verified"], "publisher checksum verified", "local SHA-256 recorded; publisher digest unavailable")
+        emit "Installed: " ++ text(result["product"]["name"]) ++ " " ++ text(result["tag"])
+        emit "  Location: " ++ text(result["install_path"])
+        emit "  Asset: " ++ text(result["asset_name"])
+        emit "  Integrity: " ++ text(trust) ++ " (" ++ text(result["sha256"]) ++ ")"
+        emit "  Package scripts were not executed."
+    }
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    if (args["command"] == "platform") {
+        vary host := detect_host()
+        emit text(host["os_name"]) ++ " / " ++ text(host["architecture"]) ++ " (" ++ text(host["key"]) ++ ")"
+        emit "Install root: " ++ text(default_install_root(host))
+        yield 0
+    }
+    if (args["command"] == "catalog") {
+        make _ := _print_catalog()
+        yield 0
+    }
+    vary host := detect_host()
+    make installer := Installer(host, getattr(args, "install_root", nothing))
+    if (args["command"] == "list") {
+        vary available := 0
+        each product in installer["products"] {
+            # py-try
+            make selection := installer["resolve"](product, args["include_prereleases"])
+            make channel := pick(selection["prerelease"], "preview", "stable")
+            emit "[available] " ++ text(product["product_id"]) ++ " " ++ text(selection["tag"]) ++ " " ++ text(selection["asset"]["name"]) ++ " (" ++ text(channel) ++ ")"
+            change available := (available + 1)
+            # py-except InstallerError
+            emit "[unavailable] " ++ text(product["product_id"]) ++ " " ++ text(exc)
+        }
+        emit "\n" ++ text(available) ++ "/" ++ text(len(installer["products"])) ++ " applications have a compatible published package for " ++ text(host["key"]) ++ "."
+        yield pick(available, 0, 2)
+    }
+    if (args["command"] == "install") {
+        make _ := _install_one(installer, args["product_id"], args)
+        yield 0
+    }
+    if (args["command"] == "install-all") {
+        vary succeeded := 0
+        vary failed := 0
+        each product in installer["products"] {
+            # py-try
+            make _ := _install_one(installer, product["product_id"], args)
+            change succeeded := (succeeded + 1)
+            # py-except (InstallerError, OSError)
+            change failed := (failed + 1)
+            emit "[skipped] " ++ text(product["name"]) ++ ": " ++ text(exc)
+        }
+        emit "\nInstall-all summary: " ++ text(succeeded) ++ " succeeded/already installed, " ++ text(failed) ++ " unavailable or failed."
+        yield pick(failed, 1, 0)
+    }
+    # py-except (InstallerError, OSError)
+    emit "ivhs-installer: " ++ text(exc)
+    yield 1
+    make _ := parser["error"]("Unknown command.")
+    yield 2
+}

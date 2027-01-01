@@ -1,0 +1,132 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/architecture_profiles.py
+# Target language: Reaper (.rpr)
+
+# Read-only Windows driver target architecture classification.
+#
+# The module compares explicit INF architecture decorations. It does not prove that a
+# driver is signed, installable, ABI-safe, or functional on a particular device.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import platform
+# py-import: import re
+# py-import: from dataclasses import asdict, dataclass
+# py-import: from typing import Sequence
+# class TargetArchitecture
+# py-ann: key: str
+# py-ann: inf_decoration: str
+# py-ann: pe_machine: str
+# py-ann: pointer_bits: int
+# py-ann: description: str
+make TARGETS := [TargetArchitecture("x86", "NTx86", "0x014C (IMAGE_FILE_MACHINE_I386)", 32, "32-bit Intel-compatible Windows target"), TargetArchitecture("amd64", "NTamd64", "0x8664 (IMAGE_FILE_MACHINE_AMD64)", 64, "64-bit x86 Windows target"), TargetArchitecture("arm", "NTarm", "0x01C4 (IMAGE_FILE_MACHINE_ARMNT)", 32, "32-bit ARM Windows target"), TargetArchitecture("arm64", "NTarm64", "0xAA64 (IMAGE_FILE_MACHINE_ARM64)", 64, "64-bit ARM Windows target"), TargetArchitecture("ia64", "NTia64", "0x0200 (IMAGE_FILE_MACHINE_IA64)", 64, "Legacy Itanium Windows target")]
+make _ALIASES := {"x86": "x86", "i386": "x86", "i486": "x86", "i586": "x86", "i686": "x86", "win32": "x86", "amd64": "amd64", "x64": "amd64", "x86_64": "amd64", "x86-64": "amd64", "arm": "arm", "armv7": "arm", "armv7l": "arm", "arm32": "arm", "arm64": "arm64", "aarch64": "arm64", "armv8": "arm64", "ia64": "ia64", "itanium": "ia64"}
+make _INF_TOKEN := re["compile"]("(?i)\\bNT(x86|amd64|arm64|arm|ia64)(?=[.\\],\\s]|$)")
+craft normalize_architecture(value) {
+    # Map a known host/target spelling to the canonical Windows architecture key.
+    if (not isinstance(value, str)) {
+        # py-stmt: raise TypeError('architecture must be a string')
+    }
+    if (len(value) > 64) {
+        # py-stmt: raise ValueError('architecture name is too long')
+    }
+    yield _ALIASES["get"](value["strip"]()["casefold"]())
+}
+
+craft detect_inf_target_architectures(inf_text) {
+    # Return unique architecture decorations explicitly present in INF text.
+    if (not isinstance(inf_text, str)) {
+        # py-stmt: raise TypeError('INF content must be text')
+    }
+    if (len(inf_text) > ((8 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('INF text exceeds the 8 MiB parsing limit')
+    }
+    make found := set()
+    each match_py in _INF_TOKEN["finditer"](inf_text) {
+        make canonical := normalize_architecture(match_py["group"](1))
+        if canonical {
+            make _ := found["add"](canonical)
+        }
+    }
+    yield sorted(found)
+}
+
+craft evaluate_driver_targets(host_architecture, declared_targets) {
+    # Compare one host architecture to explicit INF targets without guessing.
+    make host := normalize_architecture(host_architecture)
+    if (not isinstance(declared_targets, [list, tuple])) {
+        # py-stmt: raise TypeError('declared_targets must be a list or tuple of architecture names')
+    }
+    if (len(declared_targets) > 64) {
+        # py-stmt: raise ValueError('declared_targets exceeds the 64-entry limit')
+    }
+    make normalized := set()
+    make unrecognized := []
+    each value in declared_targets {
+        if ((not isinstance(value, str)) or (not value["strip"]()) or (len(value) > 64)) {
+            # py-stmt: raise ValueError('each declared target must be a non-empty string of at most 64 characters')
+        }
+        make candidate := normalize_architecture(value)
+        if (candidate == nothing) {
+            make _ := unrecognized["append"](value)
+        } else {
+            make _ := normalized["add"](candidate)
+        }
+    }
+    if ((host == nothing) or (not normalized)) {
+        vary verdict := "unknown"
+        vary evidence := "A known host architecture and at least one recognized INF target are required."
+    } else {
+        if (host in normalized) {
+            vary verdict := "explicit_match"
+            vary evidence := "The INF text explicitly declares the host architecture."
+        } else {
+            vary verdict := "explicit_nonmatch"
+            vary evidence := "The INF text declares other recognized architectures but not the host architecture."
+        }
+    }
+    yield {"schema": "oplage.driver-target-analysis.v1", "host_architecture": host_architecture, "normalized_host": host, "declared_architectures": sorted(normalized), "unrecognized_declarations": sorted(set(unrecognized), str["casefold"]), "verdict": verdict, "evidence": evidence, "limitations": ["An explicit architecture match is not proof of driver signing, OS-version support, device-ID match, or successful installation.", "An explicit non-match may coexist with undecorated or generic INF install sections; inspect the full INF before rejecting a package.", "No package code is loaded, extracted, installed, or executed."]}
+}
+
+craft current_host_architecture() {
+    # Best-effort normalized host label from Python's platform.machine().
+    yield normalize_architecture(platform["machine"]())
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("Read-only INF driver target architecture analysis.")
+    make _ := parser["add_argument"]("--list", "store_true", "list known Windows INF target profiles")
+    make _ := parser["add_argument"]("--host", platform["machine"](), "host architecture (for example amd64 or arm64)")
+    make _ := parser["add_argument"]("--targets", "", "comma-separated declared INF targets")
+    make _ := parser["add_argument"]("--inf", "optional INF path to scan for decorated target architectures")
+    make _ := parser["add_argument"]("--json", "store_true", "emit machine-readable JSON")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    if args["list"] {
+        vary payload := {"schema": "oplage.windows-target-architectures.v1", "targets": "[asdict(item) for item in TARGETS]"}
+    } else {
+        make declared := "[item.strip() for item in args.targets.split(',') if item.strip()]"
+        if args["inf"] {
+            # py-import: from pathlib import Path
+            make inf_path := Path(args["inf"])["expanduser"]()
+            if (inf_path["stat"]()["st_size"] > ((8 * 1024) * 1024)) {
+                # py-stmt: raise ValueError('INF file exceeds the 8 MiB standalone inspection limit')
+            }
+            make _ := declared["extend"](detect_inf_target_architectures(inf_path["read_text"]("utf-8-sig", "replace")))
+        }
+        vary payload := evaluate_driver_targets(args["host"], declared)
+    }
+    if args["json"] {
+        emit json["dumps"](payload, false, 2)
+    } else {
+        emit json["dumps"](payload, false, 2)
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

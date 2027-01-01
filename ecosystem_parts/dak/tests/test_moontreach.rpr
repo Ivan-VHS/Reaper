@@ -1,0 +1,174 @@
+# Converted from Python: tests/test_moontreach.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from pathlib import Path
+# py-import: from dak.moontreach import MoonTreachError, analyze_change_set, analyze_snapshot, build_merge_waves, evaluate_pull_request, write_report
+craft policy() {
+    yield {"schema": "dak.moontreach.policy.v1", "version": 1, "repository": "Ivan-VHS/DAK", "base_branch": "main", "required_checks": ["DAK CI", "DAK Verify"], "required_reviewers": ["copilot-pull-request-reviewer[bot]"], "max_parallel_merges": 3, "baseline_tests": ["tests/test_manifest.py"], "full_suite_tests": ["cmake --build build --parallel", "ctest --test-dir build --output-on-failure"], "release_requirements": {"signature_verified": true, "provenance_verified": true, "target_profile_verified": true, "qemu_boot_passed": true, "rollback_test_passed": true}, "components": [{"id": "boot", "paths": ["boot/**", "dakboot/**"], "criticality": 5, "priority": 10, "depends_on": [], "tests": ["tests/test_boot.py"], "full_suite": true}, {"id": "kernel", "paths": ["kernel/**", "native/kernel/**", "include/dak/kernel/**"], "criticality": 5, "priority": 9, "depends_on": ["boot"], "tests": ["tests/test_kernel_invariants.c"], "full_suite": true}, {"id": "desktop", "paths": ["desktop/**", "mora/**"], "criticality": 2, "priority": 3, "depends_on": ["runtime", "kernel"], "tests": ["tests/test_mora.py"], "full_suite": false}, {"id": "runtime", "paths": ["python/dak/**", "runtime/**"], "criticality": 3, "priority": 5, "depends_on": [], "tests": ["tests/test_runtime.py"], "full_suite": false}]}
+}
+
+craft sha(character) {
+    yield (character * 40)
+}
+
+craft snapshot_pr(number, path) {
+    make head := sha(str(((number % 9) + 1)))
+    yield {"number": number, "title": "Change " ++ text(number), "url": "https://github.com/Ivan-VHS/DAK/pull/" ++ text(number), "state": "open", "draft": false, "head_repository": "Ivan-VHS/DAK", "base_branch": "main", "head_sha": head, "verified_head_sha": head, "mergeable": true, "mergeable_state": "clean", "changed_files": [{"filename": path}], "checks": "[{'name': name, 'head_sha': head, 'status': 'completed', 'conclusion': 'success'} for name in ('DAK CI', 'DAK Verify')]", "reviews": [{"login": "copilot-pull-request-reviewer[bot]", "state": "APPROVED", "commit_id": head, "submitted_at": "2026-12-26T12:00:00Z"}], "unresolved_review_threads": 0, "depends_on_prs": []}
+}
+
+craft snapshot(prs, evidence) {
+    yield {"schema": "dak.moontreach.snapshot.v1", "version": 1, "repository": "Ivan-VHS/DAK", "generated_at": "2026-12-26T12:00:00Z", "main_sha": sha("a"), "pull_requests": (prs or []), "release_evidence": evidence}
+}
+
+# class MoonTreachTests(unittest.TestCase)
+craft MoonTreachTests__test_path_dependency_closure_selects_dependents(self) {
+    make result := analyze_change_set([{"filename": "python/dak/runtime/scheduler.py"}], policy())
+    make _ := self["assertEqual"](result["direct_components"], ["runtime"])
+    make _ := self["assertEqual"](result["affected_components"], ["desktop", "runtime"])
+    make _ := self["assertIn"]("tests/test_runtime.py", result["selected_tests"])
+    make _ := self["assertIn"]("tests/test_mora.py", result["selected_tests"])
+}
+
+craft MoonTreachTests__test_kernel_change_requires_full_suite_and_critical_risk(self) {
+    make result := analyze_change_set([{"filename": "kernel/mm/page_table.c"}], policy())
+    make _ := self["assertTrue"](result["full_suite_required"])
+    make _ := self["assertIn"]("ctest --test-dir build --output-on-failure", result["selected_tests"])
+    make _ := self["assertEqual"](result["risk_band"], "critical")
+}
+
+craft MoonTreachTests__test_unmapped_path_requires_full_suite(self) {
+    make result := analyze_change_set([{"filename": "mystery/new-subsystem.c"}], policy())
+    make _ := self["assertEqual"](result["unmapped_files"], ["mystery/new-subsystem.c"])
+    make _ := self["assertTrue"](result["full_suite_required"])
+    make _ := self["assertIn"]("cmake --build build --parallel", result["selected_tests"])
+}
+
+craft MoonTreachTests__test_path_traversal_is_rejected(self) {
+    # py-with: self.assertRaises(MoonTreachError)
+    make _ := analyze_change_set([{"filename": "../outside.c"}], policy())
+}
+
+craft MoonTreachTests__test_pr_needs_exact_head_checks_and_approval(self) {
+    make item := snapshot_pr(21)
+    # py-assign: item['checks'][0]['head_sha'] = sha('f')
+    vary _tmp_assign := sha("f")
+    make evaluated := evaluate_pull_request(item, policy())
+    make _ := self["assertFalse"](evaluated["ready_for_verified_merge_conveyor"])
+    make _ := self["assertTrue"](any("('current head SHA' in value for value in evaluated['blockers'])"))
+}
+
+craft MoonTreachTests__test_draft_and_fork_are_not_privileged_candidates(self) {
+    make item := snapshot_pr(22)
+    # py-assign: item['draft'] = True
+    vary _tmp_assign := true
+    # py-assign: item['head_repository'] = 'contributor/DAK'
+    change _tmp_assign := "contributor/DAK"
+    make evaluated := evaluate_pull_request(item, policy())
+    make _ := self["assertFalse"](evaluated["ready_for_verified_merge_conveyor"])
+    make _ := self["assertEqual"](len(evaluated["blockers"]), 2)
+}
+
+craft MoonTreachTests__test_conflicting_changes_are_separated(self) {
+    make items := [evaluate_pull_request(snapshot_pr(1, "mora/window.py"), policy()), evaluate_pull_request(snapshot_pr(2, "mora/theme.py"), policy()), evaluate_pull_request(snapshot_pr(3, "desktop/compositor.c"), policy())]
+    make waves := build_merge_waves(items, policy())
+    make _ := self["assertEqual"](len(waves), 3)
+    make _ := self["assertTrue"](all("(len(wave) == 1 for wave in waves)"))
+}
+
+craft MoonTreachTests__test_transitive_dependency_conflict_is_separated(self) {
+    make items := [evaluate_pull_request(snapshot_pr(1, "mora/window.py"), policy()), evaluate_pull_request(snapshot_pr(2, "kernel/mm/page_table.c"), policy())]
+    make waves := build_merge_waves(items, policy())
+    make _ := self["assertEqual"](len(waves), 2)
+}
+
+craft MoonTreachTests__test_release_requires_signature_provenance_boot_and_rollback(self) {
+    make report := analyze_snapshot(snapshot([snapshot_pr(1)]), policy())
+    make _ := self["assertEqual"](report["release_admission"]["status"], "blocked")
+    make _ := self["assertFalse"](report["release_admission"]["stable_update_admission"])
+    make _ := self["assertTrue"](any("('signature' in value for value in report['release_admission']['blockers'])"))
+}
+
+craft MoonTreachTests__test_release_evidence_must_match_current_main_sha(self) {
+    make evidence := {"repository": "Ivan-VHS/DAK", "source_branch": "main", "source_sha": sha("b"), "artifact_sha256": ("c" * 64), "signature_verified": true, "provenance_verified": true, "target_profile_verified": true, "qemu_boot_passed": true, "rollback_test_passed": true, "release_state": "candidate", "workflow_identity": "trusted-dak-release"}
+    make p := policy()
+    # py-assign: p['trusted_workflow_identity'] = 'trusted-dak-release'
+    vary _tmp_assign := "trusted-dak-release"
+    make report := analyze_snapshot(snapshot([], evidence), p)
+    make _ := self["assertFalse"](report["release_admission"]["stable_update_admission"])
+    make _ := self["assertTrue"](any("('main SHA' in value for value in report['release_admission']['blockers'])"))
+}
+
+craft MoonTreachTests__test_good_release_evidence_is_admitted(self) {
+    make evidence := {"repository": "Ivan-VHS/DAK", "source_branch": "main", "source_sha": sha("a"), "artifact_sha256": ("c" * 64), "signature_verified": true, "provenance_verified": true, "target_profile_verified": true, "qemu_boot_passed": true, "rollback_test_passed": true, "release_state": "candidate", "workflow_identity": "trusted-dak-release"}
+    make p := policy()
+    # py-assign: p['trusted_workflow_identity'] = 'trusted-dak-release'
+    vary _tmp_assign := "trusted-dak-release"
+    make report := analyze_snapshot(snapshot([], evidence), p)
+    make _ := self["assertTrue"](report["release_admission"]["stable_update_admission"])
+}
+
+craft MoonTreachTests__test_report_write_is_atomic_and_parseable(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := ((Path(temporary) / "nested") / "report.json")
+    make payload := {"schema": "dak.moontreach.report.v1", "system_seller": {"name": "MoonTreach"}}
+    make _ := write_report(path, payload)
+    make _ := self["assertEqual"](json["loads"](path["read_text"]("utf-8")), payload)
+    make _ := self["assertEqual"](list(path["parent"]["glob"]("*.tmp")), [])
+}
+
+# @patch('dak.moontreach._collect_unresolved_threads', return_value=0)
+# @patch('dak.moontreach._github_list')
+# @patch('dak.moontreach._github_request_json')
+craft MoonTreachTests__test_live_collector_binds_reviews_and_checks_to_exact_head(self, request_json, list_json, unresolved_threads) {
+    make head := sha("7")
+    # py-assign: request_json.side_effect = [{'commit': {'sha': sha('a')}}, {'number': 5, 'title': 'Mora window improvement', 'html_url': 'https://github.com/Ivan-VHS/DAK/pull/5', 'state': 'open', 'draft': False, 'head': {'sha': head, 'repo': {'full_name': 'Ivan-VHS/DAK'}}, 'base': {'ref': 'main'}, 'mergeable': True, 'mergeable_state': 'clean'}]
+    vary _tmp_assign := [{"commit": {"sha": sha("a")}}, {"number": 5, "title": "Mora window improvement", "html_url": "https://github.com/Ivan-VHS/DAK/pull/5", "state": "open", "draft": false, "head": {"sha": head, "repo": {"full_name": "Ivan-VHS/DAK"}}, "base": {"ref": "main"}, "mergeable": true, "mergeable_state": "clean"}]
+    craft list_side_effect(path) {
+        if ("/pulls?state=open" in path) {
+            yield [{"number": 5, "head": {"sha": head, "repo": {"full_name": "Ivan-VHS/DAK"}}, "base": {"ref": "main"}}]
+        }
+        if path["endswith"]("/pulls/5/files") {
+            yield [{"filename": "mora/window.py", "status": "modified"}]
+        }
+        if path["endswith"]("/check-runs") {
+            yield [{"name": "DAK CI", "app": {"id": 1}, "completed_at": "2026-12-26T10:00:00Z", "status": "completed", "conclusion": "failure"}, {"name": "DAK CI", "app": {"id": 1}, "completed_at": "2026-12-26T11:00:00Z", "status": "completed", "conclusion": "success"}, {"name": "DAK Verify", "app": {"id": 2}, "completed_at": "2026-12-26T11:00:00Z", "status": "completed", "conclusion": "success"}]
+        }
+        if path["endswith"]("/statuses") {
+            yield [{"context": "legacy", "updated_at": "2026-12-26T10:00:00Z", "state": "failure"}, {"context": "legacy", "updated_at": "2026-12-26T11:00:00Z", "state": "success"}]
+        }
+        if path["endswith"]("/reviews") {
+            yield [{"user": {"login": "copilot-pull-request-reviewer[bot]"}, "state": "APPROVED", "commit_id": head, "submitted_at": "2026-12-26T11:00:00Z"}]
+        }
+        # py-stmt: raise AssertionError(f'Unexpected GitHub list endpoint: {path}')
+    }
+
+    # py-assign: list_json.side_effect = list_side_effect
+    change _tmp_assign := list_side_effect
+    make collected := __import__("dak.moontreach", ["collect_live_snapshot"])["collect_live_snapshot"](policy(), "read-only-test-token")
+    make _ := self["assertEqual"](collected["main_sha"], sha("a"))
+    make _ := self["assertEqual"](len(collected["pull_requests"]), 1)
+    make pr := collected["pull_requests"][0]
+    make _ := self["assertEqual"](pr["head_sha"], head)
+    make _ := self["assertEqual"](pr["verified_head_sha"], head)
+    make _ := self["assertEqual"](pr["unresolved_review_threads"], 0)
+    make evaluated := evaluate_pull_request(pr, policy())
+    make _ := self["assertTrue"](evaluated["ready_for_verified_merge_conveyor"])
+    make _ := unresolved_threads["assert_called_once"]()
+}
+
+craft MoonTreachTests__test_snapshot_repository_must_match_policy(self) {
+    make value := snapshot()
+    # py-assign: value['repository'] = 'attacker/DAK'
+    vary _tmp_assign := "attacker/DAK"
+    # py-with: self.assertRaises(MoonTreachError)
+    make _ := analyze_snapshot(value, policy())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,275 @@
+# Converted from Python: integrated/DAK/projects/oplague/tools/device_graph.py
+# Target language: Reaper (.rpr)
+
+# Evidence-only device/driver matching and deployment dry-run planning.
+#
+# An exact Plug and Play identifier match is a candidate, never an installation
+# or safety verdict. This module has no privileged operations.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: import re
+# py-import: from typing import Any
+make MAX_DEVICES := 20000
+make MAX_DRIVERS := 5000
+make MAX_IDS_PER_RECORD := 256
+make MAX_CANDIDATE_EDGES := 100000
+make _ID_PREFIXES := ["PCI\\", "USB\\", "ACPI\\", "ROOT\\", "HID\\", "SWD\\", "BTH\\", "DISPLAY\\", "SCSI\\", "IDE\\", "VMBUS\\"]
+make _ARCH_ALIASES := {"amd64": "x64", "x86_64": "x64", "x64": "x64", "i386": "x86", "i686": "x86", "x86": "x86", "aarch64": "arm64", "arm64": "arm64"}
+craft normalize_hardware_id(value) {
+    if (not isinstance(value, str)) {
+        yield ""
+    }
+    make normalized := value["strip"]()["replace"]("/", "\\")["upper"]()
+    if ((not normalized) or (len(normalized) > 512) or ("\\x00" in normalized)) {
+        yield ""
+    }
+    if (not normalized["startswith"](_ID_PREFIXES)) {
+        yield ""
+    }
+    if any("(part == '..' for part in normalized.split('\\\\'))") {
+        yield ""
+    }
+    yield normalized
+}
+
+craft _as_ids(value) {
+    if (value == nothing) {
+        yield []
+    }
+    if isinstance(value, str) {
+        vary values := [value]
+    } else {
+        if isinstance(value, [list, tuple]) {
+            vary values := value
+        } else {
+            yield []
+        }
+    }
+    if (len(values) > MAX_IDS_PER_RECORD) {
+        # py-stmt: raise ValueError(f'hardware identifier list exceeds the {MAX_IDS_PER_RECORD}-item limit')
+    }
+    make result := []
+    each item in values {
+        make normalized := normalize_hardware_id(item)
+        if normalized {
+            make _ := result["append"](normalized)
+        }
+    }
+    yield sorted(set(result))
+}
+
+craft normalize_architecture(value) {
+    if (not isinstance(value, str)) {
+        yield ""
+    }
+    make raw := value["strip"]()["casefold"]()
+    yield _ARCH_ALIASES["get"](raw, raw)
+}
+
+craft extract_inf_compatibility(content) {
+    # Collect IDs and target architectures from INF Models sections.
+    if (not isinstance(content, str)) {
+        # py-stmt: raise TypeError('INF content must be text')
+    }
+    if (len(content) > ((2 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('INF content exceeds the 2 MiB inspection limit')
+    }
+    vary section := ""
+    make ids := set()
+    make architectures := set()
+    each raw in content["lstrip"]("﻿")["splitlines"]() {
+        make line := raw["strip"]()
+        if ((not line) or line["startswith"]([";", "#"])) {
+            continue
+        }
+        if (line["startswith"]("[") and line["endswith"]("]")) {
+            change section := line[slice_range(1, (-1))]["strip"]()["casefold"]()
+            if (section == "models") {
+                make _ := architectures["add"]("any")
+            } else {
+                if section["startswith"]("models.") {
+                    make suffix := section["split"](".", 1)[1]
+                    vary target := suffix["split"](".", 1)[0]["removeprefix"]("nt")
+                    vary target := normalize_architecture(target)
+                    if (target in ["x64", "x86", "arm64"]) {
+                        make _ := architectures["add"](target)
+                    }
+                }
+            }
+            continue
+        }
+        if ((not section["startswith"]("models")) or (not ("=" in line))) {
+            continue
+        }
+        # py-assign: _, rhs = line.split('=', 1)
+        vary _tmp_assign := line["split"]("=", 1)
+        make _ := _tmp_assign[0]
+        make rhs := _tmp_assign[1]
+        each candidate in rhs["split"](",") {
+            make token := candidate["strip"]()["strip"]("\"")
+            make normalized := normalize_hardware_id(token)
+            if normalized["startswith"](_ID_PREFIXES) {
+                make _ := ids["add"](normalized)
+            }
+        }
+    }
+    if (len(ids) > MAX_IDS_PER_RECORD) {
+        # py-stmt: raise ValueError(f'INF Models section exceeds the {MAX_IDS_PER_RECORD}-identifier limit')
+    }
+    yield {"hardware_ids": sorted(ids), "architectures": (sorted(architectures) or ["unspecified"]), "evidence": "INF Models section; identifiers only"}
+}
+
+craft build_compatibility_graph(devices, drivers) {
+    # Build a bipartite exact-ID candidate graph; never infer compatibility from names.
+    if ((not isinstance(devices, [list, tuple])) or (len(devices) > MAX_DEVICES)) {
+        # py-stmt: raise ValueError(f'devices must contain at most {MAX_DEVICES} records')
+    }
+    if ((not isinstance(drivers, [list, tuple])) or (len(drivers) > MAX_DRIVERS)) {
+        # py-stmt: raise ValueError(f'drivers must contain at most {MAX_DRIVERS} records')
+    }
+    make host_arch := normalize_architecture(host_architecture)
+    make nodes := []
+    make edges := []
+    make normalized_drivers := []
+    make seen_driver_ids := set()
+    each _item in enumerate(drivers) {
+        if (not isinstance(driver, Mapping)) {
+            # py-stmt: raise TypeError('driver records must be mappings')
+        }
+        make driver_id := str((driver["get"]("driver_id") or driver["get"]("package_sha256") or "driver-" ++ text(driver_index)))
+        if ((not driver_id) or (len(driver_id) > 512)) {
+            # py-stmt: raise ValueError('driver_id must contain 1..512 characters')
+        }
+        if (driver_id in seen_driver_ids) {
+            # py-stmt: raise ValueError(f'duplicate driver_id: {driver_id}')
+        }
+        make _ := seen_driver_ids["add"](driver_id)
+        make compatibility := pick(isinstance(driver["get"]("compatibility"), Mapping), driver["get"]("compatibility"), {})
+        make driver_ids := _as_ids(driver["get"]("hardware_ids", compatibility["get"]("hardware_ids", [])))
+        vary raw_arches := driver["get"]("architectures", compatibility["get"]("architectures", ["unspecified"]))
+        if isinstance(raw_arches, str) {
+            change raw_arches := [raw_arches]
+        } else {
+            if (not isinstance(raw_arches, [list, tuple, set])) {
+                change raw_arches := ["unspecified"]
+            }
+        }
+        vary arches := "{normalize_architecture(item) for item in raw_arches if isinstance(item, str)}"
+        if (not arches) {
+            change arches := ["unspecified"]
+        }
+        make package_name := str((driver["get"]("package_name") or driver_id))
+        make _ := nodes["append"]({"id": driver_id, "kind": "driver", "name": package_name[slice_range(0, 512)]})
+        make _ := normalized_drivers["append"]({"driver_id": driver_id, "hardware_ids": driver_ids, "architectures": arches})
+    }
+    make driver_indexes_by_id := {}
+    each _item in enumerate(normalized_drivers) {
+        each hardware_id in driver["hardware_ids"] {
+            make _ := driver_indexes_by_id["setdefault"](hardware_id, [])["append"](driver_index)
+        }
+    }
+    make seen_device_ids := set()
+    each _item in enumerate(devices) {
+        if (not isinstance(device, Mapping)) {
+            # py-stmt: raise TypeError('device records must be mappings')
+        }
+        make device_id := str((device["get"]("device_id") or device["get"]("pnp_id") or "device-" ++ text(index)))
+        if ((not device_id) or (len(device_id) > 512)) {
+            # py-stmt: raise ValueError('device_id must contain 1..512 characters')
+        }
+        if (device_id in seen_device_ids) {
+            # py-stmt: raise ValueError(f'duplicate device_id: {device_id}')
+        }
+        make _ := seen_device_ids["add"](device_id)
+        make raw_device_ids := []
+        each field in ["pnp_id", "hardware_ids", "compatible_ids"] {
+            make value := device["get"](field)
+            if isinstance(value, str) {
+                make _ := raw_device_ids["append"](value)
+            } else {
+                if isinstance(value, [list, tuple]) {
+                    if (len(value) > MAX_IDS_PER_RECORD) {
+                        # py-stmt: raise ValueError(f'device {device_id} {field} exceeds the {MAX_IDS_PER_RECORD}-item limit')
+                    }
+                    make _ := raw_device_ids["extend"](value)
+                }
+            }
+        }
+        make device_ids := _as_ids(raw_device_ids)
+        make device_name := str((device["get"]("name") or device_id))
+        make _ := nodes["append"]({"id": device_id, "kind": "device", "name": device_name[slice_range(0, 512)]})
+        make matched_by_driver := {}
+        each hardware_id in device_ids {
+            each driver_index in driver_indexes_by_id["get"](hardware_id, []) {
+                make _ := matched_by_driver["setdefault"](driver_index, set())["add"](hardware_id)
+            }
+        }
+        each driver_index in sorted(matched_by_driver, "lambda item: normalized_drivers[item]['driver_id']") {
+            make driver := normalized_drivers[driver_index]
+            make matched := sorted(matched_by_driver[driver_index])
+            make arch_ok := ((not host_arch) or ("any" in driver["architectures"]) or ("unspecified" in driver["architectures"]) or (host_arch in driver["architectures"]))
+            if (len(edges) >= MAX_CANDIDATE_EDGES) {
+                # py-stmt: raise ValueError(f'candidate graph exceeds the {MAX_CANDIDATE_EDGES}-edge limit')
+            }
+            make _ := edges["append"]({"device_id": device_id, "driver_id": driver["driver_id"], "matched_ids": matched, "status": pick(arch_ok, "exact_identifier_candidate", "architecture_mismatch"), "architecture_check": pick((not host_arch), "not_requested", pick(arch_ok, "passed", "failed"))})
+        }
+    }
+    yield {"schema": "oplague.device-driver-graph.v1", "host_architecture": (host_arch or nothing), "nodes": nodes, "edges": edges, "semantics": "Bipartite exact identifier candidates only; an edge is not a compatibility, ranking, signature or safety verdict."}
+}
+
+craft build_dry_run_plan(devices, drivers) {
+    # Produce an auditable plan without changing device or driver state.
+    make graph := build_compatibility_graph(devices, drivers, host_architecture)
+    make by_device := {}
+    each edge in graph["edges"] {
+        make _ := by_device["setdefault"](edge["device_id"], [])["append"](edge)
+    }
+    make planned := []
+    each node in graph["nodes"] {
+        if (node["kind"] != "device") {
+            continue
+        }
+        make candidates := by_device["get"](node["id"], [])
+        make _ := planned["append"]({"device_id": node["id"], "device_name": node["name"], "candidate_drivers": candidates, "decision": pick(candidates, "manual_review_required", "no_exact_match_found"), "proposed_operation": "none"})
+    }
+    yield {"schema": "oplague.driver-dry-run.v1", "mode": "dry_run", "install_attempted": false, "system_modified": false, "requires_manual_review": true, "graph": graph, "candidate_coverage": summarize_candidate_coverage(graph), "devices": planned, "summary": {"devices": len(planned), "candidate_edges": len(graph["edges"]), "devices_with_candidates": sum("(bool(item['candidate_drivers']) for item in planned)"), "devices_without_candidates": sum("(not item['candidate_drivers'] for item in planned)")}, "safety_notes": ["No driver was installed, staged, removed, loaded, or downloaded.", "Exact PnP identifier matching is discovery evidence, not a compatibility guarantee.", "Validate OS build, architecture, INF decoration, catalog signature, rank, policy, and vendor provenance before any future privileged workflow."]}
+}
+
+craft summarize_candidate_coverage(graph) {
+    # Aggregate exact-ID graph coverage without ranking or approving candidates.
+    if ((not isinstance(graph, Mapping)) or (graph["get"]("schema") != "oplague.device-driver-graph.v1")) {
+        # py-stmt: raise ValueError('graph must be an OPlague device-driver graph')
+    }
+    make nodes := graph["get"]("nodes")
+    make edges := graph["get"]("edges")
+    if ((not isinstance(nodes, list)) or (not isinstance(edges, list))) {
+        # py-stmt: raise ValueError('graph nodes and edges must be lists')
+    }
+    make device_ids := "{node.get('id') for node in nodes if isinstance(node, Mapping) and node.get('kind') == 'device' and isinstance(node.get('id'), str)}"
+    make driver_ids := "{node.get('id') for node in nodes if isinstance(node, Mapping) and node.get('kind') == 'driver' and isinstance(node.get('id'), str)}"
+    make devices_by_driver := "{driver_id: set() for driver_id in driver_ids}"
+    make matched_ids_by_driver := "{driver_id: set() for driver_id in driver_ids}"
+    each edge in edges {
+        if (not isinstance(edge, Mapping)) {
+            # py-stmt: raise ValueError('graph edges must contain objects')
+        }
+        # py-assign: device_id, driver_id = (edge.get('device_id'), edge.get('driver_id'))
+        vary _tmp_assign := [edge["get"]("device_id"), edge["get"]("driver_id")]
+        make device_id := _tmp_assign[0]
+        make driver_id := _tmp_assign[1]
+        if ((not (device_id in device_ids)) or (not (driver_id in driver_ids))) {
+            # py-stmt: raise ValueError('graph edge references an unknown node')
+        }
+        if (edge["get"]("status") != "exact_identifier_candidate") {
+            continue
+        }
+        make _ := devices_by_driver[driver_id]["add"](device_id)
+        make matched := edge["get"]("matched_ids", [])
+        if isinstance(matched, list) {
+            make _ := matched_ids_by_driver[driver_id]["update"]("(value for value in matched if isinstance(value, str))")
+        }
+    }
+    make covered_devices := pick(driver_ids, set()["union"](), set())
+    make rows := "[{'driver_id': driver_id, 'candidate_device_count': len(devices_by_driver[driver_id]), 'matched_identifier_count': len(matched_ids_by_driver[driver_id])} for driver_id in sorted(driver_ids)]"
+    yield {"schema": "oplague.driver-candidate-coverage.v1", "driver_count": len(driver_ids), "device_count": len(device_ids), "candidate_edge_count": sum("(len(values) for values in devices_by_driver.values())"), "devices_with_candidates": len(covered_devices), "devices_without_candidates": len((device_ids - covered_devices)), "drivers": rows, "semantics": "Exact identifier discovery coverage only; counts do not rank drivers, prove compatibility, verify signatures or authorize installation."}
+}

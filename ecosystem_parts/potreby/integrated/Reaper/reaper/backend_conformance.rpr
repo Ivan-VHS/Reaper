@@ -1,0 +1,164 @@
+# Converted from Python: integrated/Reaper/reaper/backend_conformance.py
+# Target language: Reaper (.rpr)
+
+# Evidence-gated feature/backend compatibility checks for Reaper.
+# py-import: from __future__ import annotations
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable, Mapping
+# py-import: import json
+make SCHEMA := "reaper.backend-capabilities.v1"
+make STATUSES := frozenset(["implemented", "partial", "diagnostic_only", "unsupported", "planned"])
+make TARGETS := frozenset(["python-reference", "native-c17", "volt15"])
+# class ConformanceError(ValueError)
+# Invalid capability matrix or feature request.
+# class FeatureDecision
+# py-ann: feature_id: str
+# py-ann: target: str
+# py-ann: status: str
+# py-ann: allowed: bool
+# py-ann: evidence: tuple[str, ...]
+# py-ann: reason: str
+craft FeatureDecision__as_dict(self) {
+    yield {"feature_id": self["feature_id"], "target": self["target"], "status": self["status"], "allowed": self["allowed"], "evidence": list(self["evidence"]), "reason": self["reason"]}
+}
+
+# class ConformanceReport
+# py-ann: target: str
+# py-ann: ok: bool
+# py-ann: decisions: tuple[FeatureDecision, ...]
+craft ConformanceReport__as_dict(self) {
+    yield {"schema": "reaper.backend-conformance-report.v1", "target": self["target"], "ok": self["ok"], "required_features": len(self["decisions"]), "allowed_features": sum("(x.allowed for x in self.decisions)"), "blocked_features": sum("(not x.allowed for x in self.decisions)"), "decisions": "[x.as_dict() for x in self.decisions]"}
+}
+
+craft validate_registry(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA) or (data["get"]("version") != 1)) {
+        # py-stmt: raise ConformanceError('unsupported backend capability registry schema/version')
+    }
+    # py-assign: targets, features = (data.get('targets'), data.get('features'))
+    vary _tmp_assign := [data["get"]("targets"), data["get"]("features")]
+    make targets := _tmp_assign[0]
+    make features := _tmp_assign[1]
+    if ((not isinstance(targets, dict)) or (not isinstance(features, dict)) or (not targets) or (not features)) {
+        # py-stmt: raise ConformanceError('registry requires non-empty targets and features objects')
+    }
+    each _item in targets["items"]() {
+        if ((not (target_id in TARGETS)) or (not isinstance(target, dict)) or (not isinstance(target["get"]("name"), str))) {
+            # py-stmt: raise ConformanceError(f'invalid target definition: {target_id!r}')
+        }
+    }
+    each _item in features["items"]() {
+        if ((not isinstance(feature_id, str)) or (not feature_id) or (not isinstance(feature, dict))) {
+            # py-stmt: raise ConformanceError('feature entries require non-empty IDs and object values')
+        }
+        make support := feature["get"]("support")
+        if (not isinstance(support, dict)) {
+            # py-stmt: raise ConformanceError(f'feature {feature_id!r} requires a support object')
+        }
+        each _item in support["items"]() {
+            if ((not (target_id in TARGETS)) or (not (target_id in targets))) {
+                # py-stmt: raise ConformanceError(f'feature {feature_id!r} references unknown target {target_id!r}')
+            }
+            if ((not isinstance(decision, dict)) or (not (decision["get"]("status") in STATUSES))) {
+                # py-stmt: raise ConformanceError(f'feature {feature_id!r} has invalid status for {target_id!r}')
+            }
+            make evidence := decision["get"]("evidence", [])
+            if ((not isinstance(evidence, list)) or (not all("(isinstance(x, str) and x.strip() for x in evidence)"))) {
+                # py-stmt: raise ConformanceError(f'feature {feature_id!r} has invalid evidence for {target_id!r}')
+            }
+            if ((decision["status"] == "implemented") and (not evidence)) {
+                # py-stmt: raise ConformanceError(f'implemented feature {feature_id!r} requires evidence for {target_id!r}')
+            }
+        }
+    }
+    yield data
+}
+
+craft load_registry(path) {
+    # py-try
+    yield validate_registry(json["loads"](Path(path)["read_text"]("utf-8")))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ConformanceError(f'cannot load capability registry: {error}') from error
+}
+
+craft validate_evidence_paths(registry, repository_root) {
+    # Verify every implemented claim points to an existing repository path.
+    make data := validate_registry(dict(registry))
+    make root := Path(repository_root)["resolve"]()
+    make missing := []
+    each _item in data["features"]["items"]() {
+        each _item in feature["support"]["items"]() {
+            if (decision["status"] != "implemented") {
+                continue
+            }
+            each evidence in decision["get"]("evidence", []) {
+                make candidate := (root / evidence)["resolve"]()
+                if ((not (root in candidate["parents"])) and (candidate != root)) {
+                    # py-stmt: raise ConformanceError(f'evidence path escapes repository root: {evidence}')
+                }
+                if (not candidate["exists"]()) {
+                    make _ := missing["append"](text(feature_id) ++ ":" ++ text(target_id) ++ ":" ++ text(evidence))
+                }
+            }
+        }
+    }
+    yield tuple(sorted(missing))
+}
+
+craft check_backend_compatibility(required_features, target, registry) {
+    make data := validate_registry(dict(registry))
+    if (not (target in data["targets"])) {
+        # py-stmt: raise ConformanceError(f'unknown backend target: {target}')
+    }
+    make identifiers := sorted(set(required_features))
+    if any("(not isinstance(x, str) or not x.strip() for x in identifiers)") {
+        # py-stmt: raise ConformanceError('required feature IDs must be non-empty strings')
+    }
+    make decisions := []
+    each feature_id in identifiers {
+        make feature := data["features"]["get"](feature_id)
+        if (feature == nothing) {
+            make _ := decisions["append"](FeatureDecision(feature_id, target, "unknown", false, [], "feature is absent from the versioned matrix"))
+            continue
+        }
+        make support := feature["support"]["get"](target)
+        if (support == nothing) {
+            make _ := decisions["append"](FeatureDecision(feature_id, target, "unknown", false, [], "target support has not been declared"))
+            continue
+        }
+        # py-assign: status, evidence = (support['status'], tuple(support.get('evidence', ())))
+        vary _tmp_assign := [support["status"], tuple(support["get"]("evidence", []))]
+        make status := _tmp_assign[0]
+        make evidence := _tmp_assign[1]
+        vary allowed := ((status == "implemented") and bool(evidence))
+        if ((not strict) and (status in ["partial", "diagnostic_only"])) {
+            change allowed := true
+        }
+        make reason := pick((allowed and (status == "implemented")), "verified implementation evidence is recorded", pick((not allowed), "strict mode rejects capability status '" ++ text(status) ++ "'", "non-strict mode admits '" ++ text(status) ++ "' with explicit caveat"))
+        make _ := decisions["append"](FeatureDecision(feature_id, target, status, allowed, evidence, reason))
+    }
+    yield ConformanceReport(target, all("(x.allowed for x in decisions)"), tuple(decisions))
+}
+
+craft extract_required_features(tree, resolver) {
+    # Conservatively extract AST feature keys; unknown node kinds remain visible.
+    make mapping := dict((resolver or {}))
+    # py-assign: found, stack = (set(), [tree])
+    vary _tmp_assign := [set(), [tree]]
+    make found := _tmp_assign[0]
+    make stack := _tmp_assign[1]
+    while stack {
+        make node := stack["pop"]()
+        make kind := getattr(node, "kind", nothing)
+        if ((not isinstance(kind, str)) or (not kind)) {
+            # py-stmt: raise ConformanceError('AST node has no valid kind')
+        }
+        make _ := found["add"](mapping["get"](kind, "ast." ++ text(kind)))
+        make value := getattr(node, "value", nothing)
+        if ((kind == "binary") and isinstance(value, str)) {
+            make _ := found["add"](mapping["get"]("operator:" ++ text(value), "operator." ++ text(value["lower"]())))
+        }
+        make _ := stack["extend"](reversed((getattr(node, "children", nothing) or [])))
+    }
+    yield tuple(sorted(found))
+}

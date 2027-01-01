@@ -1,0 +1,94 @@
+# Converted from Python: Potreby/apply_potreby_updates.py
+# Target language: Reaper (.rpr)
+
+# Apply the Potreby in-place integration hunks to a clean repository checkout.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import shutil
+# py-import: from pathlib import Path
+craft replace_once(path, old, new, label) {
+    make source := path["read_text"]("utf-8")
+    make count := source["count"](old)
+    if (count != 1) {
+        # py-stmt: raise RuntimeError(f'{label}: expected one exact source match in {path}, found {count}')
+    }
+    make _ := path["write_text"](source["replace"](old, new, 1), "utf-8")
+}
+
+craft append_once(path, marker, block, label) {
+    make source := path["read_text"]("utf-8")
+    if (block["strip"]() in source) {
+        yield nothing
+    }
+    if (not (marker in source)) {
+        # py-stmt: raise RuntimeError(f'{label}: insertion marker not found in {path}')
+    }
+    make _ := path["write_text"](source["replace"](marker, (marker + block), 1), "utf-8")
+}
+
+craft install_payload(repository_root, payload_root) {
+    make payload_paths := ["02-Current-Source/v0.4.0/reaper/source/potreby_combat_calibration.rpr", "02-Current-Source/v0.4.0/reaper/source/potreby_replay_dump_v1.rpr", "02-Current-Source/v0.4.0/reaper/tests/test_combat_calibration.rpr", "02-Current-Source/v0.4.0/docs/COMBAT_CALIBRATION_V1.md", "docs/ECOSYSTEM_INTEGRATION_NOTES_V1.md", "docs/RELEASE_CHECKLIST_ADDENDUM_V1.md", "schemas/potreby.release.v1.schema.json", "tools/create_release_manifest.py", "tests/test_release_manifest.py"]
+    each relative in payload_paths {
+        make source := (payload_root / relative)
+        make destination := (repository_root / relative)
+        if (not source["is_file"]()) {
+            # py-stmt: raise FileNotFoundError(f'payload file is missing: {source}')
+        }
+        make _ := destination["parent"]["mkdir"](true, true)
+        if destination["exists"]() {
+            if (destination["read_bytes"]() != source["read_bytes"]()) {
+                # py-stmt: raise RuntimeError(f'refusing to overwrite a different existing file: {destination}')
+            }
+            continue
+        }
+        make _ := shutil["copy2"](source, destination)
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("repository", Path, "path to the Potreby repository root")
+    make root := parser["parse_args"]()["repository"]["resolve"]()
+    make payload_root := Path(__file__)["resolve"]()["parent"]
+    make _ := install_payload(root, payload_root)
+    make source := (root / "02-Current-Source/v0.4.0/reaper/source/potreby_engine.rpr")
+    make ai := (root / "02-Current-Source/v0.4.0/reaper/source/potreby_ai.rpr")
+    make ci := (root / ".github/workflows/ci.yml")
+    make release := (root / ".github/workflows/release.yml")
+    make contracts := (root / ".github/workflows/reaper-contracts.yml")
+    make validator := (root / "tools/validate_data.py")
+    make _ := replace_once(source, "import \"potreby_data.rpr\" as data\n", "import \"potreby_data.rpr\" as data\nimport \"potreby_combat_calibration.rpr\" as calibration\n", "engine calibration import")
+    make old_attack := "        make total_frames := move[2] + move[3] + move[4]\n        when next_frame >= total_frames {\n            when button > 0 and not guard {\n                make recovered := fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,\n                                                  fighter[7], \"idle\", 0, 0, false, combo,\n                                                  false, fighter[14], fighter[15])\n                yield begin_attack(recovered, button)\n            }\n            yield fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,\n                                  fighter[7], \"idle\", 0, 0, false, combo,\n                                  false, fighter[14], fighter[15])\n        }\n"
+    make new_attack := "        make timeline := calibration[\"move_timeline\"](move, fighter[10], fighter[12], fighter[7], fighter[6])\n        make cancel_window := calibration[\"micro_cancel_window\"](fighter[10], button, fighter[7], fighter[6])\n        when button > 0 and not guard and cancel_window > 0 and next_frame >= timeline[3] - cancel_window {\n            make recovered := fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,\n                                              fighter[7], \"idle\", 0, 0, false, combo,\n                                              false, fighter[14], fighter[15])\n            yield begin_attack(recovered, button)\n        }\n        when next_frame >= timeline[3] {\n            yield fighter_replace(fighter, fighter[3], fighter[4], fighter[5], stamina,\n                                  fighter[7], \"idle\", 0, 0, false, combo,\n                                  false, fighter[14], fighter[15])\n        }\n"
+    make _ := replace_once(source, old_attack, new_attack, "frame sequencer/micro-cancel")
+    make _ := replace_once(source, "    make active_start := move[2]\n    make active_end := move[2] + move[3]\n", "    make timeline := calibration[\"move_timeline\"](move, attacker[10], attacker[12], attacker[7], attacker[6])\n", "active timeline")
+    make _ := replace_once(source, "    make close_enough := distance_between(attacker, defender) <= move[8]\n", "    make effective_range := calibration[\"legacy_hitbox_hook\"](move[8], defender[8], attacker[10])\n    make close_enough := distance_between(attacker, defender) <= effective_range\n", "legacy hitbox/dynamic hurtbox")
+    make _ := replace_once(source, "    when attacker[9] < active_start or attacker[9] >= active_end or not correct_side or not close_enough {\n", "    when attacker[9] < timeline[1] or attacker[9] >= timeline[2] or not correct_side or not close_enough {\n", "active hit-frame boundaries")
+    make _ := replace_once(source, "    make raw_damage := (move[5] * scale) // 100\n", "    make hype := calibration[\"style_hype_multiplier\"](attacker[12], attacker[7])\n    make raw_damage := (move[5] * scale * hype) // 100000\n", "style meter/hype multiplier")
+    make _ := replace_once(source, "    vary pause := 4\n    when is_guarding { change pause := 3 }\n", "    make pause := calibration[\"transient_hitstop\"](attacker[10], is_guarding, damage)\n", "transient hitstop calibration")
+    make merge_function := "\n# Merge two same-tick hit results without making the second attacker disappear.\n# The incoming hit owns position/health/reaction; outgoing hit-owned meter/combo\n# progress is retained. This preserves symmetric trade resolution.\nexport craft merge_trade_state(original, outgoing, incoming) {\n    make meter_delta := (outgoing[7] - original[7]) + (incoming[7] - original[7])\n    make next_meter := calibration[\"bounded_integer\"](original[7] + meter_delta, 0, 100)\n    vary next_stamina := outgoing[6]\n    when incoming[6] < next_stamina { change next_stamina := incoming[6] }\n    yield fighter_replace(\n        original, incoming[3], incoming[4], incoming[5], next_stamina, next_meter,\n        incoming[8], incoming[9], 0, outgoing[11], outgoing[12], false,\n        original[14], original[15]\n    )\n}\n\nexport craft resolve_contact_with_feedback(attacker, defender, arena_width, tick_index) {\n    make contact := resolve_contact(attacker, defender, arena_width)\n    when contact[2] == 0 { yield [contact, []] }\n    make event := calibration[\"make_hit_feedback_event\"](tick_index, attacker, defender, contact[1])\n    yield [contact, event]\n}\n\n"
+    make _ := append_once(source, "export craft finish_round(world, p1, p2, timer_left) {", merge_function, "trade merge and hit feedback")
+    make old_contacts := "    make contact1 := resolve_contact(p1, p2, 1000)\n    change p1 := contact1[0]\n    change p2 := contact1[1]\n    vary pause := contact1[3]\n\n    make contact2 := resolve_contact(p2, p1, 1000)\n    change p2 := contact2[0]\n    change p1 := contact2[1]\n    when contact2[3] > pause { change pause := contact2[3] }\n"
+    make new_contacts := "    # Both hit checks use the same post-movement frame snapshot. Results are\n    # committed together so valid same-tick trades cannot be suppressed.\n    make contact1 := resolve_contact(p1, p2, 1000)\n    make contact2 := resolve_contact(p2, p1, 1000)\n    vary pause := contact1[3]\n    when contact2[3] > pause { change pause := contact2[3] }\n\n    when contact1[2] == 1 and contact2[2] == 1 {\n        change p1 := merge_trade_state(faced[0], contact1[0], contact2[1])\n        change p2 := merge_trade_state(faced[1], contact2[0], contact1[1])\n    }\n    when contact1[2] == 1 and contact2[2] == 0 {\n        change p1 := contact1[0]\n        change p2 := contact1[1]\n    }\n    when contact1[2] == 0 and contact2[2] == 1 {\n        change p2 := contact2[0]\n        change p1 := contact2[1]\n    }\n"
+    make _ := replace_once(source, old_contacts, new_contacts, "master frame sequencer simultaneous contacts")
+    make _ := append_once(source, "export craft reset_match(player_id, opponent_id, stage_id) {\n    yield make_world(player_id, opponent_id, stage_id)\n}\n", "\n\n# Compatibility side-channel for hosts that need frame-stamped visual/audio\n# feedback. The canonical world and replay checksum formats remain unchanged.\nexport craft step_world_with_feedback(world, input_p1, input_p2) {\n    make stepped := step_world(world, input_p1, input_p2)\n    when world[5] != \"fight\" or world[6] > 0 { yield [stepped, [[], []]] }\n    make p1_step := step_fighter(world[0], input_p1, 1000)\n    make p2_step := step_fighter(world[1], input_p2, 1000)\n    make faced := face_pair(p1_step, p2_step)\n    make tick_index := world[2] + 1\n    make contact1 := resolve_contact_with_feedback(faced[0], faced[1], 1000, tick_index)\n    make contact2 := resolve_contact_with_feedback(faced[1], faced[0], 1000, tick_index)\n    yield [stepped, [contact1[1], contact2[1]]]\n}\n", "feedback side channel")
+    make _ := replace_once(ai, "import \"potreby_engine.rpr\" as engine\n", "import \"potreby_engine.rpr\" as engine\nimport \"potreby_combat_calibration.rpr\" as calibration\n", "AI calibration import")
+    make _ := replace_once(ai, "    when difficulty >= 2 and cpu[7] >= special[10] and distance <= special[8] {\n        yield [0, false, 3]\n    }\n", "    make directed_action := calibration[\"ai_combo_director\"](distance, cpu[12], cpu[7], difficulty, special[10])\n    when directed_action > 0 { yield [0, false, directed_action] }\n", "heuristic combo director")
+    make _ := replace_once(ai, "    when distance <= 112 {\n        yield [0, false, 1]\n    }\n", "    when distance <= 112 {\n        make pattern_action := calibration[\"procedural_pattern_synthesis\"](cpu[0], cpu[12], difficulty, cpu[7], special[10])\n        yield [0, false, pattern_action]\n    }\n", "procedural AI pattern synthesis")
+    make _ := replace_once(ci, "cmake -S . -B build -DPOTREBY_BUILD_TESTS=ON -DPOTREBY_BUILD_TOOLS=ON -DCMAKE_BUILD_TYPE=Release", "cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release", "CI CMake cache options")
+    make _ := replace_once(ci, "      - name: Package smoke-tested runtime\n        run: cpack --config build/CPackConfig.cmake -G ZIP\n", "      - name: Package smoke-tested runtime\n        shell: bash\n        run: |\n          set -euo pipefail\n          cmake --build build --target package\n          mapfile -t packages < <(find build -maxdepth 1 -type f -name \"Potreby-*-Linux-*.tar.gz\" -print)\n          test \"${#packages[@]}\" -eq 1\n          tar -tzf \"${packages[0]}\" | grep -Eq \"(^|/)bin/potreby$\"\n          sha256sum \"${packages[0]}\" > \"${packages[0]}.sha256\"\n", "CI package smoke")
+    make _ := append_once(ci, "      - name: Validate authoritative game data\n        run: python tools/validate_data.py\n", "      - name: Test release manifest contract\n        run: |\n          python -m py_compile tools/validate_data.py tools/create_release_manifest.py\n          python -m unittest discover -s tests -p \"test_release_manifest.py\" -v\n", "CI release manifest tests")
+    make _ := replace_once(release, "          cp build/Potreby-0.4.0-Linux-x86_64.tar.gz dist/\n          (cd dist && sha256sum potreby-linux-x86_64 Potreby-0.4.0-Linux-x86_64.tar.gz > SHA256SUMS)\n", "          mapfile -t packages < <(find build -maxdepth 1 -type f -name \"Potreby-*-Linux-*.tar.gz\" -print)\n          test \"${#packages[@]}\" -eq 1\n          archive=\"${packages[0]}\"\n          tar -tzf \"$archive\" | grep -Eq \"(^|/)bin/potreby$\"\n          cp \"$archive\" dist/\n          (cd dist && sha256sum potreby-linux-x86_64 \"$(basename \"$archive\")\" > SHA256SUMS)\n          project_version=\"$(sed -nE 's/^project\\(Potreby VERSION ([0-9]+\\.[0-9]+\\.[0-9]+).*/\\1/p' CMakeLists.txt | head -n1)\"\n          if [[ \"$GITHUB_REF_TYPE\" == \"tag\" && \"${GITHUB_REF_NAME#v}\" != \"$project_version\" ]]; then\n            echo \"Release tag must match CMake project version ($project_version).\" >&2\n            exit 1\n          fi\n          python tools/create_release_manifest.py --directory dist --version \"$project_version\" --commit \"$GITHUB_SHA\" --platform linux-x86_64 --compiler \"$(c++ --version | head -n1)\" --ref \"$GITHUB_REF\"\n          python tools/create_release_manifest.py --directory dist --manifest RELEASE-MANIFEST.json --verify\n", "release archive discovery and provenance")
+    make old_checks := "      - name: Check Potreby Reaper modules and tests\n        run: |\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/source/potreby_match_bo3.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/tests/test_potreby_round_8slots_v2.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/tests/test_match_bo3.rpr\n\n      - name: Run Potreby Reaper acceptance tests\n        run: |\n          python -m reaper 02-Current-Source/v0.4.0/reaper/tests/test_potreby_round_8slots_v2.rpr\n          python -m reaper 02-Current-Source/v0.4.0/reaper/tests/test_match_bo3.rpr\n"
+    make new_checks := "      - name: Check Potreby Reaper modules and tests\n        run: |\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/source/potreby_engine.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/source/potreby_ai.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/source/potreby_combat_calibration.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/source/potreby_replay.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/source/potreby_replay_dump_v1.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/tests/test_potreby_round_8slots_v2.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/tests/test_match_bo3.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/tests/test_replay.rpr\n          python -m reaper --check 02-Current-Source/v0.4.0/reaper/tests/test_combat_calibration.rpr\n\n      - name: Run Potreby Reaper acceptance tests\n        run: |\n          python -m reaper 02-Current-Source/v0.4.0/reaper/tests/test_potreby_round_8slots_v2.rpr\n          python -m reaper 02-Current-Source/v0.4.0/reaper/tests/test_match_bo3.rpr\n          python -m reaper 02-Current-Source/v0.4.0/reaper/tests/test_replay.rpr\n          python -m reaper 02-Current-Source/v0.4.0/reaper/tests/test_combat_calibration.rpr\n"
+    make _ := replace_once(contracts, old_checks, new_checks, "Reaper parser/runtime contracts")
+    make source_root := "    runtime = project.get(\"canonical_runtime\", {})\n    require(runtime.get(\"simulation_rate_hz\") == 60, \"canonical simulation rate must remain 60 Hz\")\n"
+    make addition := "    resolve_source_path(\"reaper/source/potreby_combat_calibration.rpr\", \"combat calibration module\")\n    resolve_source_path(\"reaper/source/potreby_replay_dump_v1.rpr\", \"replay dump provenance module\")\n    resolve_source_path(\"reaper/tests/test_combat_calibration.rpr\", \"combat calibration acceptance tests\")\n"
+    make _ := replace_once(validator, source_root, (source_root + addition), "authoritative data validator")
+    emit "Potreby integration updates applied. Review the diff and run the Reaper/CMake workflows before merge."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

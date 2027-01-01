@@ -1,0 +1,70 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-ecosystem-cloud-contract.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import assert from 'node:assert/strict';
+# mjs: import { readFile } from 'node:fs/promises';
+# mjs: import test from 'node:test';
+
+make contract := JSON.parse(
+  # mjs: await readFile(new URL('../federation/ecosystem-cloud.v1.json', import.meta.url), 'utf8'),
+# mjs: );
+
+# mjs: test('ecosystem cloud contract keeps local-only as the default', () => {
+  # mjs: assert.equal(contract.schema, 'ivan-vhs.ecosystem-cloud.v1');
+  # mjs: assert.equal(contract.version, 1);
+  # mjs: assert.equal(contract.architecture, 'local-first-cloud-optional');
+  # mjs: assert.equal(contract.default_mode, 'local-only');
+  # mjs: assert.equal(contract.network.default, 'disabled');
+  # mjs: assert.equal(contract.network.enablement, 'explicit-user-opt-in');
+  # mjs: assert.equal(contract.network.offline_fallback, 'required');
+# mjs: });
+
+# mjs: test('all five repositories have one unique, bounded adapter declaration', () => {
+  make ids := contract.repositories.map((repository) => repository.id)
+  # mjs: assert.deepEqual([...ids].sort(), ['DAK', 'oplague', 'pytyliki', 'reaper', 'ventusample']);
+  # mjs: assert.equal(new Set(ids).size, 5);
+  # mjs: for (const repository of contract.repositories) {
+    # mjs: assert.equal(repository.project_key, repository.id);
+    # mjs: assert.equal(repository.adapter, 'federation/ecosystem-cloud-adapter.v1.json');
+    # mjs: assert.ok(repository.eligible.length > 0);
+    # mjs: assert.ok(repository.forbidden.length > 0);
+  }
+# mjs: });
+
+# mjs: test('private storage and sync receipts never hold raw payloads', () => {
+  # mjs: assert.equal(contract.storage.visibility, 'private');
+  # mjs: assert.equal(contract.storage.public_urls, false);
+  # mjs: assert.equal(contract.storage.max_object_size_bytes, 104857600);
+  # mjs: assert.equal(contract.synchronization.payload_storage, 'domain-specific-only');
+  # mjs: assert.equal(contract.synchronization.client_instance_id, 'random UUID; never hardware-derived');
+  # mjs: assert.ok(contract.forbidden_data_classes.includes('service_role_keys'));
+  # mjs: assert.ok(contract.forbidden_data_classes.includes('raw_device_serial_numbers'));
+  # mjs: assert.ok(contract.forbidden_data_classes.includes('driver_binaries'));
+# mjs: });
+
+# mjs: test('DAK owns a local-only adapter and never syncs privileged state', async () => {
+  make adapter := JSON.parse(
+    # mjs: await readFile(new URL('../federation/ecosystem-cloud-adapter.v1.json', import.meta.url), 'utf8'),
+  # mjs: );
+  # mjs: assert.equal(adapter.schema, 'ivan-vhs.ecosystem-cloud-adapter.v1');
+  # mjs: assert.equal(adapter.project, 'DAK');
+  # mjs: assert.equal(adapter.shared_contract, contract.schema);
+  # mjs: assert.equal(adapter.status, 'contract-only');
+  # mjs: assert.equal(adapter.runtime.default_network_mode, 'disabled');
+  # mjs: assert.equal(adapter.runtime.boot_requires_network, false);
+  # mjs: assert.equal(adapter.runtime.shell_requires_network, false);
+  # mjs: assert.ok(adapter.denylist.includes('boot-secrets'));
+  # mjs: assert.ok(adapter.denylist.includes('kernel-memory'));
+  # mjs: assert.ok(adapter.denylist.includes('service-role-keys'));
+# mjs: });
+
+# mjs: test('ecosystem cloud JSON Schema is closed and versioned', async () => {
+  make schema := JSON.parse(
+    # mjs: await readFile(new URL('../schemas/ivan-vhs.ecosystem-cloud.v1.schema.json', import.meta.url), 'utf8'),
+  # mjs: );
+  # mjs: assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  # mjs: assert.equal(schema.$id, 'https://github.com/Ivan-VHS/DAK/blob/main/schemas/ivan-vhs.ecosystem-cloud.v1.schema.json');
+  # mjs: assert.equal(schema.additionalProperties, false);
+  # mjs: assert.ok(schema.required.includes('repositories'));
+  # mjs: assert.equal(schema.properties.version.const, 1);
+# mjs: });

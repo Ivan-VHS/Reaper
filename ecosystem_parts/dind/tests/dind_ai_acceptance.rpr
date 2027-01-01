@@ -1,0 +1,102 @@
+# Pure Reaper acceptance fixture for DIND AI orchestration contracts.
+# Returns test evidence; it does not call a model or mutate a project.
+
+import "../reaper/dind_ai_studio.rpr" as dind
+import "../reaper/dind_ai/ai_policy.rpr" as policy
+import "../reaper/dind_ai/ai_provider.rpr" as providers
+import "../reaper/dind_ai/ai_jobs.rpr" as jobs
+import "../reaper/dind_ai/ai_frames.rpr" as frames
+import "../reaper/dind_ai/ai_story.rpr" as story
+import "../reaper/dind_ai/ai_quality.rpr" as quality
+import "../reaper/dind_ai/ai_prompt.rpr" as prompt
+import "../generation/ai_cinema_bridge.rpr" as bridge
+
+export craft run_dind_ai_acceptance() {
+    make valid_request := policy["build_request"]("req-001", "text_to_video", "A rain-soaked anime city at dawn; one continuous tracking shot.", "flicker, identity drift, text artifacts", ["ref-character-01"], "project-001", "sequence-001", "shot-001", 1920, 1080, 24, 48, 42, 7.5, 28, "MP4", "hero-character-v1", "none", 5, 600)
+    make invalid_request := policy["build_request"]("req-002", "text_to_video", "A shot", "", [], "project-001", "sequence-001", "shot-002", 1920, 1080, 0, 48, -1, 7.5, 28, "MP4", "", "none", 5, 600)
+    make fixture_provider := [policy["DIND_AI_PROVIDER_SCHEMA"], "local-test", "Local Test Adapter", "test-video-model", ["video", "image"], ["text_to_video", "image_to_video", "keyframe_generation", "frame_interpolation"], 4096, 4096, 60, 24000, true, true, "local", "verified", true, 2, 256, "test.adapter.v1"]
+    make provider_valid := providers["validate_provider"](fixture_provider)
+    make provider_route := providers["select_provider"](valid_request[1], [fixture_provider], false)
+    make fixture_remote_provider := [policy["DIND_AI_PROVIDER_SCHEMA"], "remote-test", "Approved Remote Adapter", "test-video-remote", ["video"], ["text_to_video"], 4096, 4096, 60, 24000, true, true, "remote", "user_approved", true, 2, 256, "remote.test.adapter.v1"]
+    make remote_denied := providers["select_provider"](valid_request[1], [fixture_remote_provider], false)
+    make remote_allowed := providers["select_provider"](valid_request[1], [fixture_remote_provider], true)
+    make frame_plan := frames["build_frame_plan"]("sequence-001", "shot-001", 24, 100, 123, 8, 42, 1920, 1080, ["ref-character-01"], "hero-character-v1")
+    make frame_batch := frames["frame_records"](frame_plan[1])
+    make frame_valid := frames["validate_frame_records"](frame_batch[1], 100, 123, 24)
+    make storyboard := [story["DIND_AI_STORYBOARD_SCHEMA"], "project-001", "sequence-001", 24, 1920, 1080, [["scene-001", "Dawn Arrival", "Old city square", [["shot-001", 0, 48, "A lone courier crosses the square.", "slow tracking", "35mm", "blue hour", "coat and hair move in wind", "maintain face and coat identity", ["ref-character-01"]]]]]]
+    make storyboard_valid := story["validate_storyboard"](storyboard)
+    make style_bible := [prompt["DIND_AI_STYLE_BIBLE_SCHEMA"], "Anime feature film", "hand-painted 2D anime, deliberate linework, controlled texture", "indigo, slate, warm amber", "measured dolly and locked horizon", "soft blue-hour key with practical amber accents", "stable facial proportions, hair silhouette and costume seams", "old city square, wet stone, same lantern positions", "flicker, identity drift, extra limbs, unstable line art", "style-ref-01"]
+    make shot_descriptor := story["shot_prompt_descriptor"](storyboard[6][0], storyboard[6][0][3][0])
+    make style_valid := prompt["validate_style_bible"](style_bible)
+    make shot_prompt := prompt["build_shot_prompt"](style_bible, shot_descriptor, ["ref-character-01"], "hero-character-v1")
+    make keyframe_request := prompt["build_prompt_request"]("req-keyframe", "project-001", "sequence-001", "shot-001", shot_prompt[1], 1920, 1080, 24, 1, 42, 7.5, 28, "PNG", "none", 5, 600)
+    make audio_request := dind["build_audio_request"]("req-audio", "project-001", "sequence-001", "shot-001", "foley_generation", "Rain, distant city traffic and footsteps on wet stone.", "clipping, distortion", [], "WAV", 4, 300)
+    make image_request := dind["build_image_request"]("req-image", "project-001", "sequence-001", "shot-001", "text_to_image", "Anime character turnaround sheet, neutral poses and clear silhouette.", "watermark, text", [], 1024, 1024, 19, 6.5, 30, "PNG", "hero-character-v1", 4, 300)
+    make quality_report := [quality["DIND_AI_QUALITY_SCHEMA"], "job-001", "sequence-001", "shot-001", 100, 123, 980000, 960000, 930000, 995000, true, true]
+    make quality_accept := quality["delivery_gate"](quality_report, 950000, 950000, 900000, 990000, true)
+    make quality_review := quality["delivery_gate"](quality_report, 950000, 950000, 900000, 990000, false)
+    make still_artifact := [policy["DIND_AI_ARTIFACT_SCHEMA"], "asset-still-001", "image", "managed://project-001/asset-still-001.png", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", 1024, 1024, 0, 0, 0, "PNG", "anime-image-model", "local-test", "job-still-001", true, "hero-character-v1"]
+    make still_verified := dind["verify_ai_artifact"](still_artifact)
+    make still_clip := dind["prepare_generated_frame"]("frame-001", "sequence-001", "V1", 100, still_artifact, 24, 7)
+    make video_render_plan := dind["build_final_render"]("sequence-001", 24, 1920, 1080, 0, 240, "Rec.709", "mix_existing", "MP4")
+    make job_result := jobs["create_job"]("job-001", valid_request[1], fixture_provider, [], 1000, 1, false)
+    make remote_job_denied := jobs["create_job"]("job-remote", valid_request[1], fixture_remote_provider, [], 1000, 1, false)
+    make remote_job_allowed := jobs["create_job"]("job-remote-approved", valid_request[1], fixture_remote_provider, [], 1000, 1, true)
+    make job_submitted := jobs["transition_job"](job_result[1], "submitted", 0, "", "", "", 1010, 1, false)
+    make job_running := jobs["transition_job"](job_submitted[1], "running", 25, "", "", "checkpoint-001", 1020, 2, false)
+    make job_complete := jobs["transition_job"](job_running[1], "succeeded", 100, "asset-001", "", "checkpoint-001", 1100, 3, true)
+    make bad_transition := jobs["transition_job"](job_complete[1], "running", 50, "", "", "", 1200, 4, false)
+    make source_brief := ["dind.video-brief.v1", "brief-001", "An anime courier crosses a rain-soaked old city square at dawn.", "", "anime", "text-to-video", 240, 24, 1, 1920, 1080, "16:9", "cinema", "none", 42, []]
+    make source_audio_plan := ["none", false, false, false, false, "en", "stereo"]
+    make source_shot := ["shot-001", "A courier crosses the square.", 0, 48, "A steady tracking shot follows the courier through rain.", "flicker, identity drift", "anime-feature", "hero-courier-v1", "slow tracking", "natural walking cycle", 42, []]
+    make bridged_shot := bridge["build_shot_request"]("project-001", "sequence-001", source_brief, source_shot, 5, 600)
+    make bridged_package := bridge["build_project_shot_requests"]("project-001", "sequence-001", source_brief, [source_shot], 5, 600)
+    make bridged_video_route := bridge["route_project_shots"]("project-001", "sequence-001", source_brief, [source_shot], [fixture_provider], false, 5, 600)
+    make bridged_still := bridge["build_single_frame_request"]("project-001", "sequence-001", source_brief, source_shot, 12, "Courier glances toward the lantern.", [], 5, 300)
+    make full_audio_brief := ["dind.video-brief.v1", "brief-audio-001", "A short animated film with character dialogue, music and environmental Foley.", "", "anime", "text-to-video", 240, 24, 1, 1920, 1080, "16:9", "cinema", "full", 42, []]
+    make full_audio_plan := ["full", true, true, true, true, "en", "stereo"]
+    make audio_provider := [policy["DIND_AI_PROVIDER_SCHEMA"], "local-audio", "Local Audio Adapter", "test-audio-model", ["audio"], ["voice_generation", "music_generation", "foley_generation"], 0, 0, 0, 0, false, false, "local", "verified", true, 2, 256, "test.audio.adapter.v1"]
+    make audio_jobs := bridge["build_audio_generation_requests"]("project-001", "sequence-audio-001", full_audio_brief, full_audio_plan, [source_shot], 5, 300)
+    make routed_audio_jobs := bridge["route_project_audio"]("project-001", "sequence-audio-001", full_audio_brief, [source_shot], full_audio_plan, [audio_provider], false, 5, 300)
+    make checks := [
+        ["valid video request", valid_request[0] == "OK"],
+        ["invalid timebase rejected", invalid_request[0] == "ERR"],
+        ["provider descriptor accepted", provider_valid[0]],
+        ["local provider routed first", provider_route[0] == "OK" and provider_route[2] == "local-first"],
+        ["remote provider denied without consent", remote_denied[0] == "ERR"],
+        ["remote provider routed after explicit consent", remote_allowed[0] == "OK" and remote_allowed[2] == "user-approved-remote-fallback"],
+        ["remote job denied without consent", remote_job_denied[0] == "ERR"],
+        ["remote job accepted with consent", remote_job_allowed[0] == "OK"],
+        ["frame window planned", frame_plan[0] == "OK"],
+        ["frame records contiguous", frame_valid[0]],
+        ["storyboard accepted", storyboard_valid[0]],
+        ["style bible accepted", style_valid[0]],
+        ["shot prompt composed", shot_prompt[0] == "OK"],
+        ["single keyframe uses image timebase", keyframe_request[0] == "OK"],
+        ["image generation request built", image_request[0] == "OK"],
+        ["audio generation request built", audio_request[0] == "OK"],
+        ["verified shot passes delivery gate", quality_accept[0] == "ACCEPT"],
+        ["mandatory human review blocks delivery", quality_review[0] == "REVIEW_REQUIRED"],
+        ["still artifact digest manifest accepted", still_verified[0]],
+        ["generated still can become a frame clip", still_clip[0] == "OK" and still_clip[1][6] == 1],
+        ["final film render plan validates", video_render_plan[0] == "OK"],
+        ["job queued", job_result[0] == "OK"],
+        ["job submitted", job_submitted[0] == "OK"],
+        ["job running", job_running[0] == "OK"],
+        ["verified result accepted", job_complete[0] == "OK"],
+        ["terminal job is immutable", bad_transition[0] == "ERR"],
+        ["legacy DIND shot maps to Reaper video request", bridged_shot[0] == "OK" and bridged_shot[1][2] == "text_to_video"],
+        ["project shot package preserves project and sequence ids", bridged_package[0] == "OK" and bridged_package[1][1] == "project-001" and bridged_package[1][2] == "sequence-001" and size(bridged_package[1][3]) == 1],
+        ["existing DIND shot routes to local AI provider", bridged_video_route[0] == "OK" and size(bridged_video_route[1][3]) == 1],
+        ["timeline still request stays image modality", bridged_still[0] == "OK" and bridged_still[1][2] == "keyframe_generation" and bridged_still[1][12] == 0 and bridged_still[1][13] == 1],
+        ["full audio plan creates voice, music and Foley jobs", audio_jobs[0] == "OK" and size(audio_jobs[1][3]) == 3],
+        ["audio jobs route through the audio provider", routed_audio_jobs[0] == "OK" and size(routed_audio_jobs[1][3]) == 3]
+    ]
+    vary passed := 0
+    vary failed := 0
+    each check in checks {
+        when check[1] { change passed := passed + 1 }
+        when not check[1] { change failed := failed + 1 }
+    }
+    yield ["DIND-AI-ACCEPTANCE-v1", passed, failed, checks, "reference-runtime execution required for final certification"]
+}

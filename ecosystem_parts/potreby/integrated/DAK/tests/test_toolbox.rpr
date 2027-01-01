@@ -1,0 +1,95 @@
+# Converted from Python: integrated/DAK/tests/test_toolbox.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from duckos.toolbox import convert_json_xml, convert_text_encoding, convert_units, generate_secret, inspect_csv, read_rss, sha256_file, text_statistics
+# class SecretAndTextTests(unittest.TestCase)
+craft SecretAndTextTests__test_secret_is_long_and_uses_requested_alphabet(self) {
+    make secret := generate_secret(48, "abcdef012345")
+    make _ := self["assertEqual"](len(secret), 48)
+    make _ := self["assertTrue"]((set(secret) <= set("abcdef012345")))
+}
+
+craft SecretAndTextTests__test_secret_length_is_bounded(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := generate_secret(8)
+}
+
+craft SecretAndTextTests__test_text_statistics(self) {
+    make result := text_statistics("One two\nthree\n\nfour")
+    make _ := self["assertEqual"](result["words"], 4)
+    make _ := self["assertEqual"](result["lines"], 4)
+    make _ := self["assertEqual"](result["paragraphs"], 2)
+    make _ := self["assertEqual"](result["characters_without_spaces"], 15)
+}
+
+# class DataToolsTests(unittest.TestCase)
+craft DataToolsTests__test_csv_reports_headers_and_invalid_widths(self) {
+    make result := inspect_csv("name,age\nAda,36\nGrace\n")
+    make _ := self["assertEqual"](result["headers"], ["name", "age"])
+    make _ := self["assertEqual"](result["row_count"], 2)
+    make _ := self["assertEqual"](result["invalid_row_widths"], [3])
+}
+
+craft DataToolsTests__test_encoding_conversion_normalizes_line_endings(self) {
+    make result := convert_text_encoding("Привет\r\nМир"["encode"]("utf-8"), "utf-8", "utf-16-le", "lf")
+    make _ := self["assertEqual"](result["decode"]("utf-16-le"), "Привет\nМир")
+}
+
+craft DataToolsTests__test_json_xml_round_trip_preserves_nested_values_as_text(self) {
+    make xml := convert_json_xml("{\"name\":\"Duck\",\"items\":[1,2]}", "xml")
+    make result := convert_json_xml(xml, "json")
+    make _ := self["assertIn"]("\"Duck\"", result)
+    make _ := self["assertIn"]("\"items\"", result)
+}
+
+craft DataToolsTests__test_invalid_json_and_xml_are_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := convert_json_xml("{bad json", "xml")
+    # py-with: self.assertRaises(ValueError)
+    make _ := convert_json_xml("<broken>", "json")
+}
+
+# class UtilityTests(unittest.TestCase)
+craft UtilityTests__test_unit_conversions(self) {
+    make _ := self["assertEqual"](convert_units(1000, "m", "km"), "1")
+    make _ := self["assertEqual"](convert_units(0, "C", "F"), "32")
+    # py-with: self.assertRaises(ValueError)
+    make _ := convert_units(1, "kg", "km")
+}
+
+craft UtilityTests__test_sha256_is_computed_from_selected_regular_file(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(folder) / "notes.txt")
+    make _ := path["write_text"]("duck", "utf-8")
+    make result := sha256_file(path)
+    make _ := self["assertEqual"](result["digest"], "2d2370db2447ff8cf4f3accd68c85aa119a9c893effd200a9b69176e9fc5eb98")
+    make _ := self["assertEqual"](result["size_bytes"], 4)
+}
+
+craft UtilityTests__test_sha256_refuses_symbolic_links(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make target := (Path(folder) / "source.txt")
+    make _ := target["write_text"]("data", "utf-8")
+    make link := (Path(folder) / "link.txt")
+    # py-try
+    make _ := link["symlink_to"](target)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("Symlinks are not available")
+    # py-with: self.assertRaises(ValueError)
+    make _ := sha256_file(link)
+}
+
+craft UtilityTests__test_rss_parser_extracts_items(self) {
+    make feed := "<rss version=\"2.0\"><channel><title>Duck News</title>\n        <item><title>Release</title><link>https://example.test/release</link>\n        <pubDate>Mon, 23 Nov 2026 10:00:00 GMT</pubDate></item>\n        </channel></rss>"
+    make result := read_rss(feed)
+    make _ := self["assertEqual"](result["feed_title"], "Duck News")
+    make _ := self["assertEqual"](result["items"][0]["title"], "Release")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

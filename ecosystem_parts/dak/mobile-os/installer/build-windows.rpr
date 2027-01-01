@@ -1,0 +1,27 @@
+# Converted from PowerShell: mobile-os/installer/build-windows.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: $ErrorActionPreference = "Stop"
+# ps1: $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
+# ps1: Set-Location $Here
+
+# ps1: python -m venv .venv
+# ps1: $Python = Join-Path $Here ".venv\Scripts\python.exe"
+# ps1: $PyInstaller = Join-Path $Here ".venv\Scripts\pyinstaller.exe"
+# ps1: & $Python -m pip install --upgrade pip
+# ps1: & $Python -m pip install -r requirements.txt
+
+# ps1: $BuildArgs = @(
+  # ps1: "--noconfirm",
+  # ps1: "--clean",
+  # ps1: "--windowed",
+  # ps1: "--name", "DAK-ANTHEM-Installer",
+  # ps1: "--add-data", "devices.v1.json;.",
+  # ps1: "--add-data", "trusted-keys.v1.json;.",
+  # ps1: "--hidden-import", "cryptography.hazmat.primitives.asymmetric.ed25519",
+  # ps1: "launcher.py"
+# ps1: )
+# ps1: & $PyInstaller @BuildArgs
+
+emit "Build output: $Here\dist\DAK-ANTHEM-Installer\DAK-ANTHEM-Installer.exe"
+emit "This is not a production installer until a release key, signed bundle and qualified device profile are published."

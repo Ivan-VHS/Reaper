@@ -1,0 +1,13 @@
+# Converted from Swift: native/embedded/Tests/RepoBridgeTests/RepoBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import OPlagueEvidenceBridge
+
+# swift: final class RepoBridgeTests: XCTestCase {
+    craft testEvidenceTextBoundary() {
+        # swift: XCTAssertTrue(OPlagueEvidenceBridge.isSafeReportText(Array("PCI\tVEN_1234\n".utf8)))
+        # swift: XCTAssertFalse(OPlagueEvidenceBridge.isSafeReportText([111, 107, 27, 91]))
+        # swift: XCTAssertFalse(OPlagueEvidenceBridge.isSafeReportText([97, 0, 98]))
+    }
+}

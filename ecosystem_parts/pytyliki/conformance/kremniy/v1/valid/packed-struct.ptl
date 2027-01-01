@@ -1,0 +1,15 @@
+module wire.header
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+type PacketHeader = struct packed {
+  kind: u8 @offset(0);
+  length: u32 @offset(1);
+};
+contract packet_header_size: sizeof(PacketHeader) == 5;
+contract packet_header_align: alignof(PacketHeader) == 1;

@@ -1,0 +1,17 @@
+# OPlague: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/OPlague"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "OPlague owns read-only device, driver-package, GPU and hardware-evidence inspection.",
+        "Reaper owns inspection policy, package rules and evidence workflows.",
+        "Pytyliki owns bounded native parsers and OS-facing read-only mechanisms.",
+        "Keep OPL and OPLAG formats distinct until a verified versioned migration exists."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}

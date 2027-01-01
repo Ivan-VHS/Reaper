@@ -1,0 +1,75 @@
+# Potreby Neural Opponent v1.
+# Small deterministic 4x4x4 reference policy. Weights are seeded baseline
+# parameters, not a claim of a trained production model. Offline replay training
+# and measured evaluation must precede any replacement of the shipped CPU policy.
+
+make POTREBY_NEURO_SCHEMA := "potreby.neuro-opponent.v1"
+
+export craft relu(value) {
+    when value > 0 { yield value }
+    yield 0
+}
+
+export craft state_valid(fighter) {
+    when kind(fighter) != "list" or size(fighter) != 9 { yield false }
+    when kind(fighter[3]) != "number" or kind(fighter[5]) != "number" or kind(fighter[7]) != "number" { yield false }
+    when kind(fighter[8]) != "text" { yield false }
+    when fighter[5] < 0 or fighter[5] > 1000 or fighter[7] < 0 or fighter[7] > 100 { yield false }
+    yield true
+}
+
+export craft neural_action_scores(cpu, human) {
+    when not state_valid(cpu) or not state_valid(human) { yield ["error", "POT-NN-0001", []] }
+    make raw_distance := abs(cpu[3] - human[3])
+    make distance_feature := 1 - (raw_distance / 600)
+    when distance_feature < 0 { change distance_feature := 0 }
+    when distance_feature > 1 { change distance_feature := 1 }
+    make meter_feature := cpu[7] / 100
+    make hp_feature := cpu[5] / 1000
+    make opponent_attack := 0
+    when human[8] == "attack" { change opponent_attack := 1 }
+    make self_ready := 1
+    when contains(["attack", "hitstun", "blockstun", "ko"], cpu[8]) { change self_ready := 0 }
+    make h0 := relu(0.20 + 0.90 * distance_feature + 0.20 * self_ready)
+    make h1 := relu(0.10 + 1.10 * meter_feature)
+    make h2 := relu(0.20 + 1.00 * opponent_attack + 0.25 * (1 - hp_feature))
+    make h3 := relu(0.10 + 0.80 * self_ready + 0.30 * distance_feature)
+    make guard_score := 1.25 * h2
+    make advance_score := 0.85 * h0 + 0.20 * (1 - distance_feature)
+    make attack_score := 1.10 * h0 + 0.25 * h3 - 0.55 * opponent_attack
+    make special_score := 1.35 * h1 + 0.35 * h0
+    yield ["ok", [guard_score, advance_score, attack_score, special_score]]
+}
+
+export craft choose_neural_cpu_input(cpu, human) {
+    make scores := neural_action_scores(cpu, human)
+    when scores[0] != "ok" { yield [0, true, 0] }
+    make values := scores[1]
+    vary best_index := 0
+    vary best_score := values[0]
+    vary index := 1
+    loop while index < size(values) {
+        when values[index] > best_score {
+            change best_score := values[index]
+            change best_index := index
+        }
+        change index := index + 1
+    }
+    when best_index == 0 { yield [0, true, 0] }
+    when best_index == 1 {
+        when cpu[3] < human[3] { yield [1, false, 0] }
+        yield [-1, false, 0]
+    }
+    when best_index == 2 { yield [0, false, 1] }
+    yield [0, false, 3]
+}
+
+make smoke_cpu := [1, "cpu", "ivan", 400, 0, 900, 0, 80, "idle"]
+make smoke_human := [2, "human", "mora", 460, 0, 800, 0, 12, "attack"]
+make smoke_scores := neural_action_scores(smoke_cpu, smoke_human)
+make smoke_packet := choose_neural_cpu_input(smoke_cpu, smoke_human)
+assert(smoke_scores[0] == "ok" and size(smoke_scores[1]) == 4, "neural policy must expose four action scores")
+assert(size(smoke_packet) == 3, "opponent packet must preserve the engine input ABI")
+assert(smoke_packet[0] >= -1 and smoke_packet[0] <= 1, "movement output must be normalized")
+assert(not state_valid([1, "bad"]), "malformed fighter state must be rejected")
+emit "POTREBY_NEURAL_OPPONENT:PASS"

@@ -1,0 +1,6 @@
+# Converted from Python: integrated/DAK/native/services/duckos_services/__main__.py
+# Target language: Reaper (.rpr)
+
+# Compatibility entry point for the pre-migration service command.
+# py-import: from dak_services.cli import main
+# py-stmt: raise SystemExit(main())

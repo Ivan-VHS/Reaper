@@ -1,0 +1,69 @@
+# Converted from Python: integrated/Reaper/tests/test_file_formats.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.typecheck import check_source
+# py-import: from reaper.file_formats import classify_file, file_backend, file_format, file_format_registry, file_is_artifact, file_is_generated, file_is_secret, file_is_test, file_is_text, file_kind
+# class FileFormatRegistryTests(unittest.TestCase)
+craft FileFormatRegistryTests__test_compound_suffixes_take_precedence(self) {
+    make _ := self["assertEqual"](classify_file("types.d.ts")["format_id"], "typescript.declaration")
+    make _ := self["assertEqual"](classify_file("api.openapi.yaml")["format_id"], "openapi.yaml")
+    make _ := self["assertEqual"](classify_file("schema.sjd.json")["format_id"], "reaper.sjd-json")
+}
+
+craft FileFormatRegistryTests__test_case_sensitive_preprocessed_assembly_is_distinct(self) {
+    make _ := self["assertEqual"](classify_file("kernel.S")["backend"], "assembler-cpp")
+    make _ := self["assertEqual"](classify_file("kernel.s")["backend"], "assembler")
+}
+
+craft FileFormatRegistryTests__test_special_build_and_environment_names(self) {
+    make _ := self["assertEqual"](file_backend("Dockerfile"), "docker")
+    make _ := self["assertEqual"](file_backend("Taskfile.yml"), "task")
+    make _ := self["assertEqual"](file_kind(".env.production"), "configuration")
+    make _ := self["assertEqual"](file_kind("service.custom.Dockerfile"), "build")
+}
+
+craft FileFormatRegistryTests__test_unknown_suffix_is_explicit_not_guessed(self) {
+    make unknown := file_format("payload.unknown")
+    make _ := self["assertFalse"](unknown["known"])
+    make _ := self["assertEqual"](unknown["kind"], "unknown")
+    make _ := self["assertEqual"](file_backend("payload.unknown"), "none")
+}
+
+craft FileFormatRegistryTests__test_sensitive_and_generated_artifacts_are_classified(self) {
+    make _ := self["assertTrue"](file_is_secret("cert/private.key"))
+    make _ := self["assertTrue"](file_is_secret("bundle.p12"))
+    make _ := self["assertTrue"](file_is_generated("generated/client.pb.go"))
+    make _ := self["assertTrue"](file_is_generated("module.lock"))
+    make _ := self["assertTrue"](file_is_artifact("build/obj/main.o"))
+    make _ := self["assertTrue"](file_is_test("tests/test_file_formats.py"))
+    make _ := self["assertTrue"](file_is_test("src/runtime.spec.ts"))
+    make _ := self["assertTrue"](file_is_text("src/main.rpr"))
+    make _ := self["assertFalse"](file_is_text("build/main.exe"))
+}
+
+craft FileFormatRegistryTests__test_registry_is_stable_and_has_unique_format_ids(self) {
+    make registry := file_format_registry()
+    make extensions := "[item['extension'] for item in registry]"
+    make _ := self["assertEqual"](len(extensions), len(set(extensions)))
+    make _ := self["assertGreaterEqual"](len(registry), 100)
+}
+
+craft FileFormatRegistryTests__test_typechecker_accepts_file_metadata_builtins(self) {
+    make source := "emit file_kind(\"src/main.py\")\nemit file_backend(\"src/kernel.c\")\nemit file_is_secret(\"keys/signing.pem\")\nemit file_is_test(\"tests/test_runtime.py\")\n"
+    make result := check_source(source, "file-formats.rpr")
+    make _ := self["assertTrue"](result["ok"], "[item.as_dict() for item in result.diagnostics]")
+}
+
+craft FileFormatRegistryTests__test_reference_runtime_exposes_file_metadata_builtins(self) {
+    make output := []
+    make source := "make source := file_format(\"src/kernel.c\")\nemit source[\"backend\"]\nemit file_kind(\"project.json\")\nemit file_is_generated(\"generated/client.pb.go\")\nemit file_is_secret(\"release/signing.pem\")\nemit file_is_test(\"tests/test_runtime.py\")\n"
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["native-c17", "data", "True", "True", "True"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

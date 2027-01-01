@@ -1,0 +1,38 @@
+# Converted from Python: source-portfolio/Pytyliki/tests/test_language_federation_profile.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class LanguageFederationProfileTests(unittest.TestCase)
+craft LanguageFederationProfileTests__test_profile_preserves_partial_language_maturity(self) {
+    make profile := json["loads"]((ROOT / "federation/language-profile.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](profile["schema"], "ivan-vhs.language-profile.v1")
+    make _ := self["assertEqual"](profile["contract_version"], "1.0.0")
+    make _ := self["assertEqual"](profile["project_id"], "pytyliki")
+    make languages := "{item['id']: item for item in profile['languages']}"
+    make _ := self["assertEqual"](set(languages), ["iron-syntax", "pfl", "system-array"])
+    make _ := self["assertEqual"](languages["pfl"]["frontend"]["parser"], "missing")
+    make _ := self["assertEqual"](languages["pfl"]["ir"]["status"], "implemented")
+    make _ := self["assertEqual"](languages["iron-syntax"]["maturity"], "partial")
+}
+
+craft LanguageFederationProfileTests__test_c_abi_and_diagnostics_edges_are_explicit(self) {
+    make profile := json["loads"]((ROOT / "federation/language-profile.v1.json")["read_text"]("utf-8"))
+    make edges := "{item['id']: item for item in profile['interfaces']}"
+    make _ := self["assertEqual"](edges["pytyliki-export-cabi-reaper"]["status"], "implemented")
+    make _ := self["assertEqual"](edges["pytyliki-export-iron-diagnostics-oplage"]["status"], "implemented")
+    make _ := self["assertEqual"](edges["pytyliki-ventu-generic-primitives"]["status"], "planned")
+}
+
+craft LanguageFederationProfileTests__test_native_loading_and_device_writes_are_not_implicit(self) {
+    make profile := json["loads"]((ROOT / "federation/language-profile.v1.json")["read_text"]("utf-8"))
+    make _ := self["assertTrue"](profile["safety"]["dynamic_loading_denied_by_default"])
+    make _ := self["assertTrue"](profile["safety"]["hardware_writes_denied_by_default"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

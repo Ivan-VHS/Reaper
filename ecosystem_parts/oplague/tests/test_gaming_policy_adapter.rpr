@@ -1,0 +1,78 @@
+# Converted from Python: tests/test_gaming_policy_adapter.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from unittest.mock import patch
+# py-import: from tools.gaming_policy_adapter import GamingEvidenceError, PROVIDER_IDS, build_duckos_capability_evidence, to_duckos_capabilities
+# class GamingPolicyAdapterTests(unittest.TestCase)
+craft GamingPolicyAdapterTests__test_missing_providers_stay_unavailable(self) {
+    make evidence := build_duckos_capability_evidence()
+    make _ := self["assertEqual"](set(evidence["providers"]), set(PROVIDER_IDS))
+    make _ := self["assertEqual"](evidence["provided_capabilities"], [])
+    make _ := self["assertFalse"](evidence["system_mutations_performed"])
+    make _ := self["assertFalse"](evidence["execution_performed"])
+}
+
+craft GamingPolicyAdapterTests__test_provider_catalog_matches_duckos_cpu_telemetry_contract(self) {
+    make _ := self["assertIn"]("cpu_telemetry", PROVIDER_IDS)
+    make evidence := build_duckos_capability_evidence()
+    make _ := self["assertFalse"](evidence["providers"]["cpu_telemetry"]["available"])
+}
+
+craft GamingPolicyAdapterTests__test_maps_only_real_supplied_evidence(self) {
+    make gpu := {"provider": "nvidia-smi", "available": true, "gpus": [{"name": "GPU", "memory_used_mib": 100, "memory_total_mib": 1000}]}
+    make evidence := build_duckos_capability_evidence([], gpu, {"provider": "Windows System event log", "available": true}, {"sample_count": 1000, "p99_frametime_ms": 18.2}, {"guid": "381b4222-f694-41f0-9685-ff5bb260df2e"}, {"snapshot_id": "snap-1", "hardware_fingerprint": ("a" * 64)})
+    make caps := to_duckos_capabilities(evidence)
+    each name in ["hardware_profile", "gpu_telemetry", "vram_metrics", "reliability_events", "frame_time", "session_snapshot"] {
+        make _ := self["assertTrue"](caps[name]["available"], name)
+    }
+    make _ := self["assertFalse"](caps["thermal_control"]["available"])
+    make _ := self["assertFalse"](caps["fan_control"]["available"])
+    make _ := self["assertFalse"](caps["scheduler"]["available"])
+}
+
+craft GamingPolicyAdapterTests__test_windows_power_plan_executor_is_advertised_as_consent_gated(self) {
+    # py-with: patch('tools.gaming_policy_adapter.platform.system', return_value='Windows')
+    make evidence := build_duckos_capability_evidence()
+    make control := evidence["control_adapters"]["windows_power_plan_session"]
+    make _ := self["assertTrue"](control["available"])
+    make _ := self["assertTrue"](control["requires_explicit_user_consent"])
+    make _ := self["assertTrue"](control["captures_baseline_before_change"])
+    make _ := self["assertTrue"](control["restores_only_when_current_plan_is_unchanged"])
+    make _ := self["assertFalse"](control["changes_driver_or_registry_state"])
+}
+
+craft GamingPolicyAdapterTests__test_power_plan_provider_is_platform_scoped(self) {
+    # py-with: patch('tools.gaming_policy_adapter.platform.system', return_value='Linux')
+    make evidence := build_duckos_capability_evidence({"guid": "381b4222-f694-41f0-9685-ff5bb260df2e"})
+    make _ := self["assertFalse"](evidence["providers"]["power_plan"]["available"])
+}
+
+craft GamingPolicyAdapterTests__test_rejects_bad_gpu_or_benchmark_evidence(self) {
+    # py-with: self.assertRaises(GamingEvidenceError)
+    make _ := build_duckos_capability_evidence({"provider": "guessed", "available": true})
+    # py-with: self.assertRaises(GamingEvidenceError)
+    make _ := build_duckos_capability_evidence({"sample_count": 0, "p99_frametime_ms": 0})
+    # py-with: self.assertRaises(GamingEvidenceError)
+    make _ := build_duckos_capability_evidence({"snapshot_id": "snap-1", "hardware_fingerprint": "not-a-hash"})
+}
+
+craft GamingPolicyAdapterTests__test_accepts_oplague_saved_profile_hardware_fingerprint(self) {
+    make evidence := build_duckos_capability_evidence({"validation": "operator_confirmed", "game_id": "game.exe", "hardware_fingerprint": ("b" * 64), "driver_version": "1.0"})
+    make _ := self["assertTrue"](evidence["providers"]["compatibility_profiles"]["available"])
+}
+
+craft GamingPolicyAdapterTests__test_profile_must_be_operator_confirmed(self) {
+    # py-with: self.assertRaises(GamingEvidenceError)
+    make _ := build_duckos_capability_evidence({"validation": "automatic", "game_id": "game.exe", "hardware_hash": ("a" * 64)})
+}
+
+craft GamingPolicyAdapterTests__test_rejects_incomplete_duckos_payload(self) {
+    # py-with: self.assertRaises(GamingEvidenceError)
+    make _ := to_duckos_capabilities({"schema": "oplague.duckos-gaming-evidence.v1", "providers": {}})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

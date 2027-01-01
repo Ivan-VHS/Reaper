@@ -1,0 +1,66 @@
+# Converted from Python: integrated/Reaper/tests/test_jora_frameworks.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.jora_frameworks import FRAMEWORK_CATALOG_SCHEMA, list_frameworks, list_legacy_inventories, resolve_frameworks, validate_framework_catalog
+# class JoraFinalFrameworkTests(unittest.TestCase)
+craft JoraFinalFrameworkTests__test_public_catalog_is_exactly_six_final_families(self) {
+    make rows := list_frameworks()
+    make _ := self["assertEqual"](FRAMEWORK_CATALOG_SCHEMA, "reaper.jora.framework-catalog.v1")
+    make _ := self["assertEqual"]("[row['name'] for row in rows]", ["Kapsul", "ESTROMO", "PZERO", "Odin-Odin", "HWGX", "Zozo"])
+    make _ := self["assertEqual"](len("{row['id'] for row in rows}"), 6)
+    make _ := self["assertTrue"](validate_framework_catalog())
+}
+
+craft JoraFinalFrameworkTests__test_legacy_inventories_are_mapped_and_not_public_families(self) {
+    make inventories := list_legacy_inventories()
+    make _ := self["assertEqual"](len(inventories), 6)
+    make by_id := "{item['id']: item for item in inventories}"
+    make _ := self["assertEqual"](by_id["portfolio-implementation-modules"]["record_count"], 60)
+    make _ := self["assertEqual"](by_id["foundation-governance-banka"]["record_count"], 39)
+    make _ := self["assertEqual"](by_id["rforge-profile-pairs"]["record_count"], 20)
+    make _ := self["assertEqual"](by_id["c17-legacy-namespaces"]["public_registry_count"], 6)
+    make _ := self["assertFalse"](by_id["framework-proposal-archive"]["publicly_selectable"])
+    make _ := self["assertEqual"](len(list_frameworks()), 6)
+}
+
+craft JoraFinalFrameworkTests__test_every_application_gets_only_the_core_framework_closure(self) {
+    make rows := resolve_frameworks(["text.editor"])
+    make _ := self["assertEqual"]("[row['slug'] for row in rows]", ["kapsul", "estromo", "pzero", "zozo"])
+}
+
+craft JoraFinalFrameworkTests__test_neural_applications_add_odin_odin_and_hardware_media_only_when_needed(self) {
+    make rows := resolve_frameworks(["neural.text.generation", "neural.image.generation", "neural.video.generation"])
+    make slugs := "[row['slug'] for row in rows]"
+    make _ := self["assertEqual"](slugs, ["kapsul", "estromo", "pzero", "odin-odin", "hwgx", "zozo"])
+    make odin := next("(row for row in rows if row['slug'] == 'odin-odin')")
+    make _ := self["assertEqual"](odin["selected_for_components"], ["neural.text.generation", "neural.image.generation", "neural.video.generation"])
+}
+
+craft JoraFinalFrameworkTests__test_kontexa_and_content_foundry_map_to_the_right_families(self) {
+    make kontexa := resolve_frameworks(["kontexa.workspace"])
+    make _ := self["assertIn"]("odin-odin", "[row['slug'] for row in kontexa]")
+    make _ := self["assertNotIn"]("hwgx", "[row['slug'] for row in kontexa]")
+    make foundry := resolve_frameworks(["content.foundry"])
+    make _ := self["assertIn"]("odin-odin", "[row['slug'] for row in foundry]")
+    make _ := self["assertIn"]("hwgx", "[row['slug'] for row in foundry]")
+}
+
+craft JoraFinalFrameworkTests__test_application_forge_uses_odin_odin_without_hwgx(self) {
+    make rows := resolve_frameworks(["application.forge"])
+    make slugs := "[row['slug'] for row in rows]"
+    make _ := self["assertIn"]("odin-odin", slugs)
+    make _ := self["assertNotIn"]("hwgx", slugs)
+}
+
+craft JoraFinalFrameworkTests__test_media_apps_add_hwgx_without_claiming_neural_runtime(self) {
+    make rows := resolve_frameworks(["audio.editor"])
+    make slugs := "[row['slug'] for row in rows]"
+    make _ := self["assertIn"]("hwgx", slugs)
+    make _ := self["assertNotIn"]("odin-odin", slugs)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

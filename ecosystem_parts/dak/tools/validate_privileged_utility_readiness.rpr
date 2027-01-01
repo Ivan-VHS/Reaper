@@ -1,0 +1,343 @@
+# Converted from Python: tools/validate_privileged_utility_readiness.py
+# Target language: Reaper (.rpr)
+
+# Fail-closed readiness gate for Duck's 563 system utility contracts.
+#
+# This validator deliberately does not execute utilities or perform privileged host
+# operations. It prevents policy catalogue entries from being mistaken for native
+# binaries until implementation, tests, build target and CI evidence are recorded.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CATALOG := ((ROOT / "catalogs") / "duck-system-programs-563.v1.json")
+make READINESS := ((ROOT / "catalogs") / "duck-native-utility-readiness.v1.json")
+make EXPECTED_COUNT := 563
+make EFFECTS := ["read", "write", "privileged"]
+craft _read_json(path) {
+    # py-with: path.open('r', encoding='utf-8')
+    yield json["load"](stream)
+}
+
+craft _safe_repo_file(root, relative) {
+    if ((not isinstance(relative, str)) or (not relative["strip"]())) {
+        yield nothing
+    }
+    make candidate := Path(relative)
+    if (candidate["is_absolute"]() or (".." in candidate["parts"])) {
+        yield nothing
+    }
+    make resolved := (root / candidate)["resolve"]()
+    if ((resolved == root["resolve"]()) or (not (root["resolve"]() in resolved["parents"]))) {
+        yield nothing
+    }
+    yield pick(resolved["is_file"](), resolved, nothing)
+}
+
+craft validate(catalog, readiness, root) {
+    make errors := []
+    if (not isinstance(catalog, dict)) {
+        yield ["source catalogue must be a JSON object"]
+    }
+    if (not isinstance(readiness, dict)) {
+        yield ["readiness record must be a JSON object"]
+    }
+    if (catalog["get"]("schema_id") != "duck.system-programs.563.v1") {
+        make _ := errors["append"]("unsupported system program catalogue schema")
+    }
+    if (catalog["get"]("count") != EXPECTED_COUNT) {
+        make _ := errors["append"]("catalogue count must be " ++ text(EXPECTED_COUNT))
+    }
+    vary programs := catalog["get"]("programs")
+    if ((not isinstance(programs, list)) or (len(programs) != EXPECTED_COUNT)) {
+        make _ := errors["append"]("catalogue must contain exactly " ++ text(EXPECTED_COUNT) ++ " program records")
+        change programs := []
+    }
+    make by_id := {}
+    make provider_names := set()
+    each _item in enumerate(programs) {
+        vary prefix := "programs[" ++ text(index) ++ "]"
+        if (not isinstance(program, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        vary program_id := program["get"]("id")
+        if ((not isinstance(program_id, str)) or (re["fullmatch"]("DKSYS-[0-9]{4}", program_id) == nothing)) {
+            make _ := errors["append"](text(prefix) ++ ".id must use DKSYS-NNNN format")
+            continue
+        }
+        if (program_id in by_id) {
+            make _ := errors["append"]("duplicate program ID: " ++ text(program_id))
+        }
+        # py-assign: by_id[program_id] = program
+        vary _tmp_assign := program
+        make effect := program["get"]("effect")
+        if (not (effect in EFFECTS)) {
+            make _ := errors["append"](text(prefix) ++ ".effect is unsupported")
+        }
+        make provider := program["get"]("provider")
+        if ((not isinstance(provider, str)) or (not provider["startswith"]("native."))) {
+            make _ := errors["append"](text(prefix) ++ ".provider must identify an owning native provider")
+        } else {
+            if (effect != "read") {
+                make _ := provider_names["add"](provider)
+            }
+        }
+    }
+    if (len(by_id) != EXPECTED_COUNT) {
+        make _ := errors["append"]("catalogue must contain 563 unique, well-formed program IDs")
+    }
+    if (readiness["get"]("schema_id") != "duck.native-utility-readiness.v1") {
+        make _ := errors["append"]("unsupported native utility readiness schema")
+    }
+    if (readiness["get"]("version") != 1) {
+        make _ := errors["append"]("readiness schema version must be 1")
+    }
+    if (readiness["get"]("source_catalog") != "catalogs/duck-system-programs-563.v1.json") {
+        make _ := errors["append"]("readiness source_catalog must point to the canonical 563-program catalogue")
+    }
+    if ((not isinstance(readiness["get"]("execution_rule"), str)) or (len(readiness["execution_rule"]) < 40)) {
+        make _ := errors["append"]("execution_rule must explicitly distinguish admission from execution")
+    }
+    vary families := readiness["get"]("backend_families")
+    if ((not isinstance(families, list)) or (not families)) {
+        make _ := errors["append"]("backend_families must be a non-empty array")
+        change families := []
+    }
+    make provider_owners := {}
+    make family_by_id := {}
+    each _item in enumerate(families) {
+        vary prefix := "backend_families[" ++ text(index) ++ "]"
+        if (not isinstance(family, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        make family_id := family["get"]("id")
+        if ((not isinstance(family_id, str)) or (not family_id)) {
+            make _ := errors["append"](text(prefix) ++ ".id must be non-empty")
+            continue
+        }
+        if (family_id in family_by_id) {
+            make _ := errors["append"]("duplicate backend family: " ++ text(family_id))
+        }
+        # py-assign: family_by_id[family_id] = family
+        vary _tmp_assign := family
+        make status := family["get"]("status")
+        if (not (status in ["blocked", "native-implementation-in-progress", "native-implemented", "tested", "integrated", "release-verified"])) {
+            make _ := errors["append"](text(prefix) ++ ".status is unsupported")
+        }
+        make providers := family["get"]("providers")
+        if ((not isinstance(providers, list)) or (not providers)) {
+            make _ := errors["append"](text(prefix) ++ ".providers must be a non-empty array")
+            continue
+        }
+        each provider in providers {
+            if ((not isinstance(provider, str)) or (not provider["startswith"]("native."))) {
+                make _ := errors["append"](text(prefix) ++ ".providers contains an invalid provider")
+                continue
+            }
+            if (provider in provider_owners) {
+                make _ := errors["append"]("provider " ++ text(provider) ++ " is assigned to more than one backend family")
+            }
+            # py-assign: provider_owners[provider] = family_id
+            change _tmp_assign := family_id
+        }
+        each field in ["missing_gates", "required_test_layers"] {
+            vary values := family["get"](field)
+            if ((not isinstance(values, list)) or any("(not isinstance(item, str) or not item.strip() for item in values)")) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must be an array of non-empty strings")
+            }
+        }
+        if (status == "blocked") {
+            if ((family["get"]("entrypoint") != nothing) or (family["get"]("binary_target") != nothing)) {
+                make _ := errors["append"](text(prefix) ++ " cannot advertise an entrypoint or binary target while blocked")
+            }
+            if (not family["get"]("missing_gates")) {
+                make _ := errors["append"](text(prefix) ++ " must explain why it is blocked")
+            }
+        }
+        if (status in ["native-implemented", "tested", "integrated", "release-verified"]) {
+            if ((not isinstance(family["get"]("entrypoint"), str)) or (not family["entrypoint"]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ " must identify a native entrypoint")
+            }
+            if ((not isinstance(family["get"]("binary_target"), str)) or (not family["binary_target"]["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ " must identify a compiled binary target")
+            }
+            if ((status != "release-verified") and (not family["get"]("missing_gates"))) {
+                make _ := errors["append"](text(prefix) ++ " must list remaining release gates")
+            }
+        }
+    }
+    make unmapped := (provider_names - set(provider_owners))
+    make unused := (set(provider_owners) - provider_names)
+    if unmapped {
+        make _ := errors["append"]("effectful catalogue providers without a backend owner: " ++ text(sorted(unmapped)))
+    }
+    if unused {
+        make _ := errors["append"]("backend providers without effectful catalogue entries: " ++ text(sorted(unused)))
+    }
+    vary ready_ids := readiness["get"]("ready_program_ids")
+    if ((not isinstance(ready_ids, list)) or (len(ready_ids) != len(set(ready_ids)))) {
+        make _ := errors["append"]("ready_program_ids must be a unique array")
+        change ready_ids := []
+    }
+    each program_id in ready_ids {
+        if (not (program_id in by_id)) {
+            make _ := errors["append"]("ready_program_ids references unknown program: " ++ text(program_id))
+        } else {
+            if (by_id[program_id]["get"]("effect") == "read") {
+                make _ := errors["append"]("read-only program " ++ text(program_id) ++ " cannot be included in the privileged/effectful ready gate")
+            }
+        }
+    }
+    vary evidence_records := readiness["get"]("native_evidence")
+    if (not isinstance(evidence_records, list)) {
+        make _ := errors["append"]("native_evidence must be an array")
+        change evidence_records := []
+    }
+    make evidence_by_id := {}
+    each _item in enumerate(evidence_records) {
+        vary prefix := "native_evidence[" ++ text(index) ++ "]"
+        if (not isinstance(evidence, dict)) {
+            make _ := errors["append"](text(prefix) ++ " must be an object")
+            continue
+        }
+        vary program_id := evidence["get"]("program_id")
+        if ((not isinstance(program_id, str)) or (program_id in evidence_by_id)) {
+            make _ := errors["append"](text(prefix) ++ ".program_id must be unique text")
+            continue
+        }
+        # py-assign: evidence_by_id[program_id] = evidence
+        vary _tmp_assign := evidence
+        if (not (program_id in by_id)) {
+            make _ := errors["append"](text(prefix) ++ " references unknown program " ++ text(program_id))
+            continue
+        }
+        if (by_id[program_id]["get"]("effect") == "read") {
+            make _ := errors["append"](text(prefix) ++ " cannot claim privileged/effectful readiness for a read-only entry")
+        }
+        if (evidence["get"]("status") != "release-verified") {
+            make _ := errors["append"](text(prefix) ++ ".status must be release-verified before a utility is ready")
+        }
+        each field in ["source_files", "test_files"] {
+            vary values := evidence["get"](field)
+            if ((not isinstance(values, list)) or (not values)) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " must identify real files")
+                continue
+            }
+            each value in values {
+                if (_safe_repo_file(root, value) == nothing) {
+                    make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " references a missing or unsafe repository file: " ++ text(value))
+                }
+            }
+        }
+        each field in ["build_file", "workflow_file"] {
+            make value := evidence["get"](field)
+            if (_safe_repo_file(root, value) == nothing) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ " references a missing or unsafe repository file: " ++ text(value))
+            }
+        }
+        make target := evidence["get"]("binary_target")
+        make build_file := _safe_repo_file(root, evidence["get"]("build_file", ""))
+        if (isinstance(target, str) and target and (build_file != nothing)) {
+            # py-try
+            make build_text := build_file["read_text"]("utf-8")
+            if (not (target in build_text)) {
+                make _ := errors["append"](text(prefix) ++ ".binary_target is not declared in " ++ text(evidence["build_file"]))
+            }
+            # py-except OSError
+            make _ := errors["append"](text(prefix) ++ ".build_file cannot be read")
+        } else {
+            if ((not isinstance(target, str)) or (not target["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ ".binary_target must be non-empty")
+            }
+        }
+    }
+    each program_id in ready_ids {
+        if (not (program_id in evidence_by_id)) {
+            make _ := errors["append"]("ready program " ++ text(program_id) ++ " has no native evidence record")
+        }
+    }
+    each program_id in evidence_by_id {
+        if (not (program_id in ready_ids)) {
+            make _ := errors["append"]("evidence record " ++ text(program_id) ++ " is not present in ready_program_ids")
+        }
+    }
+    each _item in family_by_id["items"]() {
+        if (family["get"]("status") == "release-verified") {
+            make family_program_ids := "{program['id'] for program in programs if program.get('provider') in family.get('providers', []) and program.get('effect') != 'read'}"
+            make family_ready_ids := bin_op("BitAnd", set(ready_ids), family_program_ids)
+            make missing := sorted("(program_id for program_id in family_ready_ids if program_id not in evidence_by_id)")
+            if missing {
+                make _ := errors["append"]("backend family " ++ text(family_id) ++ " lacks per-utility evidence: " ++ text(missing))
+            }
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--self-test", "store_true", "also validate fail-closed regression cases")
+    make args := parser["parse_args"]()
+    # py-try
+    make catalog := _read_json(CATALOG)
+    make readiness := _read_json(READINESS)
+    # py-except (OSError, json.JSONDecodeError)
+    emit "privileged utility readiness: cannot load input: " ++ text(error)
+    yield 2
+    make errors := validate(catalog, readiness)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make programs := catalog["programs"]
+    make effectful := sum("(program['effect'] != 'read' for program in programs)")
+    make ready := len(readiness["ready_program_ids"])
+    emit "Duck native utility readiness: " ++ text(len(programs)) ++ " catalogue entries; " ++ text(effectful) ++ " effectful operations; " ++ text(ready) ++ " release-verified binaries."
+    if args["self_test"] {
+        # py-import: import copy
+        make invalid_catalog := copy["deepcopy"](catalog)
+        # py-assign: invalid_catalog['programs'][1]['id'] = invalid_catalog['programs'][0]['id']
+        vary _tmp_assign := invalid_catalog["programs"][0]["id"]
+        make duplicate_errors := validate(invalid_catalog, readiness)
+        if (not any("('duplicate program ID' in error for error in duplicate_errors)")) {
+            emit "SELF-TEST FAILED: duplicate IDs were not rejected"
+            yield 1
+        }
+        vary invalid_readiness := copy["deepcopy"](readiness)
+        # py-assign: invalid_readiness['ready_program_ids'] = ['DKSYS-0028']
+        vary _tmp_assign := ["DKSYS-0028"]
+        vary readiness_errors := validate(catalog, invalid_readiness)
+        if (not any("('no native evidence record' in error for error in readiness_errors)")) {
+            emit "SELF-TEST FAILED: a binary without native evidence was accepted"
+            yield 1
+        }
+        vary invalid_readiness := copy["deepcopy"](readiness)
+        # py-assign: invalid_readiness['backend_families'][0]['status'] = 'release-verified'
+        vary _tmp_assign := "release-verified"
+        # py-assign: invalid_readiness['backend_families'][0]['entrypoint'] = 'kernel/imaginary_entry'
+        vary _tmp_assign := "kernel/imaginary_entry"
+        # py-assign: invalid_readiness['backend_families'][0]['binary_target'] = 'imaginary-tool'
+        vary _tmp_assign := "imaginary-tool"
+        # py-assign: invalid_readiness['ready_program_ids'] = ['DKSYS-0028']
+        vary _tmp_assign := ["DKSYS-0028"]
+        vary readiness_errors := validate(catalog, invalid_readiness)
+        if (not any("('no native evidence record' in error for error in readiness_errors)")) {
+            emit "SELF-TEST FAILED: backend declaration bypassed per-utility evidence"
+            yield 1
+        }
+        emit "Duck native utility readiness self-tests: passed"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,45 @@
+# Converted from Python: integrated/Reaper/tests/test_operator_catalogue_cli.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import unittest
+# py-import: from reaper.cli import main
+# class OperatorCatalogueCliTests(unittest.TestCase)
+craft OperatorCatalogueCliTests__run_cli(self) {
+    make stdout := io["StringIO"]()
+    make stderr := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr)
+    make code := main(list(arguments))
+    yield [code, stdout["getvalue"](), stderr["getvalue"]()]
+}
+
+craft OperatorCatalogueCliTests__test_plain_operator_catalogue_is_reachable(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--operators')
+    vary _tmp_assign := self["run_cli"]("--operators")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0, stderr)
+    make _ := self["assertIn"]("ID    GLYPH", stdout)
+    make _ := self["assertIn"]("STATUS", stdout)
+}
+
+craft OperatorCatalogueCliTests__test_json_operator_catalogue_is_valid(self) {
+    # py-assign: code, stdout, stderr = self.run_cli('--operators-json')
+    vary _tmp_assign := self["run_cli"]("--operators-json")
+    make code := _tmp_assign[0]
+    make stdout := _tmp_assign[1]
+    make stderr := _tmp_assign[2]
+    make _ := self["assertEqual"](code, 0, stderr)
+    make result := json["loads"](stdout)
+    make _ := self["assertIsInstance"](result, list)
+    make _ := self["assertGreater"](len(result), 0)
+    make _ := self["assertIn"]("id", result[0])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,39 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield [
+        "reaper.native-ui.scene.v1", "web.dak.desktop-mora-spatial-index", "DAK · MORA Spatial Studio", "desktop", 760, 560, "dak-noir-yellow", "document",
+        [
+            ["p.desktop.mora.spatial.index.root", "", "window", "root", "DAK · MORA Spatial Studio", "", "visible", 0, "p.desktop.mora.spatial.index.session"],
+            ["p.desktop.mora.spatial.index.header", "p.desktop.mora.spatial.index.root", "header", "topbar", "DAK · MORA Spatial Studio", "", "visible", 0, ""],
+            ["p.desktop.mora.spatial.index.main", "p.desktop.mora.spatial.index.root", "workspace_grid", "content", "Content area for DAK · MORA Spatial Studio", "", "visible", 0, ""],
+            ["p.desktop.mora.spatial.index.heading.1", "p.desktop.mora.spatial.index.main", "article", "primary", "Десять форм нового пространства.", "", "visible", 0, ""],
+            ["p.desktop.mora.spatial.index.heading.2", "p.desktop.mora.spatial.index.main", "article", "secondary", "Каталог форм", "", "visible", 0, ""],
+            ["p.desktop.mora.spatial.index.heading.3", "p.desktop.mora.spatial.index.main", "article", "secondary", "Архитектура жидкого стекла", "", "visible", 0, ""],
+            ["p.desktop.mora.spatial.index.control.1", "p.desktop.mora.spatial.index.main", "link", "navigation", "D DAK MORA / SPATIAL STUDIO", "p.desktop.mora.spatial.index.action.1", "visible", 1, ""],
+            ["p.desktop.mora.spatial.index.control.2", "p.desktop.mora.spatial.index.main", "button", "toolbar", "✧ Сюрприз", "p.desktop.mora.spatial.index.action.2", "visible", 2, ""],
+            ["p.desktop.mora.spatial.index.control.3", "p.desktop.mora.spatial.index.main", "link", "navigation", "← DAK home", "p.desktop.mora.spatial.index.action.3", "visible", 3, ""],
+            ["p.desktop.mora.spatial.index.control.4", "p.desktop.mora.spatial.index.main", "text_input", "primary", "input", "p.desktop.mora.spatial.index.action.4", "visible", 4, ""],
+            ["p.desktop.mora.spatial.index.control.5", "p.desktop.mora.spatial.index.main", "button", "toolbar", "Применить профиль ↗", "p.desktop.mora.spatial.index.action.5", "visible", 5, ""],
+            ["p.desktop.mora.spatial.index.control.6", "p.desktop.mora.spatial.index.main", "button", "toolbar", "Сбросить локальный выбор", "p.desktop.mora.spatial.index.action.6", "visible", 6, ""],
+            ["p.desktop.mora.spatial.index.control.7", "p.desktop.mora.spatial.index.main", "link", "navigation", "Вернуться в DAK ↗", "p.desktop.mora.spatial.index.action.7", "visible", 7, ""]
+        ],
+        [
+            ["p.desktop.mora.spatial.index.action.1", "navigate", "ui.navigate", false, "", "p.desktop.mora.spatial.index.control.1"],
+            ["p.desktop.mora.spatial.index.action.2", "command", "ui.write", false, "", "p.desktop.mora.spatial.index.control.2"],
+            ["p.desktop.mora.spatial.index.action.3", "navigate", "ui.navigate", false, "", "p.desktop.mora.spatial.index.control.3"],
+            ["p.desktop.mora.spatial.index.action.4", "adjust", "ui.write", false, "", "p.desktop.mora.spatial.index.control.4"],
+            ["p.desktop.mora.spatial.index.action.5", "submit", "ui.write", false, "", "p.desktop.mora.spatial.index.control.5"],
+            ["p.desktop.mora.spatial.index.action.6", "reset", "ui.write", true, "", "p.desktop.mora.spatial.index.control.6"],
+            ["p.desktop.mora.spatial.index.action.7", "navigate", "ui.navigate", false, "", "p.desktop.mora.spatial.index.control.7"]
+        ]
+    ]
+}
+
+export craft provenance() {
+    yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "desktop/mora-spatial/index.html", "de85eee6e5b65159e20ffc108fed6615d02107e2", "DAK · MORA Spatial Studio"]
+}
+
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

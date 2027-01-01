@@ -1,0 +1,288 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tools/pytyliki_watch.py
+# Target language: Reaper (.rpr)
+
+# Pytyliki Watch: a read-only host telemetry and trend-analysis workbench.
+# py-import: from __future__ import annotations
+# py-import: import argparse, csv, ctypes, hashlib, json, os, platform, statistics, sys, time
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make DEFAULT_THRESHOLDS := {"cpu_percent": 90.0, "memory_percent": 90.0, "swap_percent": 30.0}
+craft _linux_cpu_counters(stat_text) {
+    make line := next("(line for line in stat_text.splitlines() if line.startswith('cpu '))", nothing)
+    if (line == nothing) {
+        # py-stmt: raise ValueError('/proc/stat does not contain the aggregate cpu row')
+    }
+    make values := "[int(value) for value in line.split()[1:]]"
+    if (len(values) < 4) {
+        # py-stmt: raise ValueError('aggregate cpu row has too few counters')
+    }
+    yield [sum(values), (values[3] + pick((len(values) > 4), values[4], 0))]
+}
+
+craft _linux_memory(meminfo_text) {
+    make values := {}
+    each line in meminfo_text["splitlines"]() {
+        make fields := line["split"]()
+        if ((len(fields) >= 2) and fields[0]["endswith"](":")) {
+            # py-try
+            # py-assign: values[fields[0][:-1]] = int(fields[1]) * 1024
+            vary _tmp_assign := (int(fields[1]) * 1024)
+            # py-except ValueError
+            continue
+        }
+    }
+    make total := values["get"]("MemTotal", 0)
+    make available := values["get"]("MemAvailable", values["get"]("MemFree", 0))
+    # py-assign: swap_total, swap_free = (values.get('SwapTotal', 0), values.get('SwapFree', 0))
+    vary _tmp_assign := [values["get"]("SwapTotal", 0), values["get"]("SwapFree", 0)]
+    make swap_total := _tmp_assign[0]
+    make swap_free := _tmp_assign[1]
+    if (total <= 0) {
+        # py-stmt: raise ValueError('/proc/meminfo does not report a valid MemTotal')
+    }
+    yield [total, min(max(available, 0), total), swap_total, min(max(swap_free, 0), swap_total)]
+}
+
+craft _linux_interrupts(stat_text) {
+    each line in stat_text["splitlines"]() {
+        if line["startswith"]("intr ") {
+            make fields := line["split"]()
+            # py-try
+            yield int(fields[1])
+            # py-except (IndexError, ValueError)
+            yield nothing
+        }
+    }
+    yield nothing
+}
+
+craft _linux_load_average(loadavg_text) {
+    # py-try
+    make values := tuple("(float(value) for value in loadavg_text.split()[:3])")
+    # py-except ValueError
+    yield nothing
+    yield pick((len(values) == 3), values, nothing)
+}
+
+craft calculate_cpu_percent(previous, current) {
+    if (previous == nothing) {
+        yield nothing
+    }
+    # py-assign: total_delta, idle_delta = (current[0] - previous[0], current[1] - previous[1])
+    vary _tmp_assign := [(current[0] - previous[0]), (current[1] - previous[1])]
+    make total_delta := _tmp_assign[0]
+    make idle_delta := _tmp_assign[1]
+    if ((total_delta <= 0) or (idle_delta < 0)) {
+        yield nothing
+    }
+    yield round(min(100.0, ((max(0, (total_delta - idle_delta)) * 100.0) / total_delta)), 1)
+}
+
+craft parse_linux_snapshot(stat_text, meminfo_text, process_count, loadavg_text) {
+    make counters := _linux_cpu_counters(stat_text)
+    # py-assign: total, available, swap_total, swap_free = _linux_memory(meminfo_text)
+    vary _tmp_assign := _linux_memory(meminfo_text)
+    make total := _tmp_assign[0]
+    make available := _tmp_assign[1]
+    make swap_total := _tmp_assign[2]
+    make swap_free := _tmp_assign[3]
+    yield {"platform": "linux", "cpu_model": (platform["processor"]() or platform["machine"]() or "unknown"), "logical_processors": (os["cpu_count"]() or 0), "cpu_counters": counters, "cpu_percent": nothing, "memory_total_bytes": total, "memory_available_bytes": available, "swap_total_bytes": swap_total, "swap_free_bytes": swap_free, "interrupts": _linux_interrupts(stat_text), "process_count": process_count, "load_average": _linux_load_average((loadavg_text or ""))}
+}
+
+craft _read_linux_snapshot() {
+    make stat_text := Path("/proc/stat")["read_text"]("ascii", "replace")
+    make meminfo_text := Path("/proc/meminfo")["read_text"]("ascii", "replace")
+    # py-try
+    vary process_count := sum("(name.isdigit() for name in os.listdir('/proc'))")
+    # py-except OSError
+    change process_count := nothing
+    # py-try
+    vary loadavg_text := Path("/proc/loadavg")["read_text"]("ascii", "replace")
+    # py-except OSError
+    change loadavg_text := ""
+    yield parse_linux_snapshot(stat_text, meminfo_text, process_count, loadavg_text)
+}
+
+craft _windows_snapshot() {
+    # class FILETIME(ctypes.Structure)
+    make _fields_ := [["low", ctypes["c_uint32"]], ["high", ctypes["c_uint32"]]]
+    craft FILETIME__as_int(self) {
+        yield bin_op("BitOr", bin_op("LShift", self["high"], 32), self["low"])
+    }
+
+    # class MEMORYSTATUSEX(ctypes.Structure)
+    make _fields_ := [["dwLength", ctypes["c_uint32"]], ["dwMemoryLoad", ctypes["c_uint32"]], ["ullTotalPhys", ctypes["c_uint64"]], ["ullAvailPhys", ctypes["c_uint64"]], ["ullTotalPageFile", ctypes["c_uint64"]], ["ullAvailPageFile", ctypes["c_uint64"]], ["ullTotalVirtual", ctypes["c_uint64"]], ["ullAvailVirtual", ctypes["c_uint64"]], ["ullAvailExtendedVirtual", ctypes["c_uint64"]]]
+    make kernel32 := ctypes["WinDLL"]("kernel32", true)
+    # py-assign: idle, kernel, user = (FILETIME(), FILETIME(), FILETIME())
+    vary _tmp_assign := [FILETIME(), FILETIME(), FILETIME()]
+    make idle := _tmp_assign[0]
+    make kernel := _tmp_assign[1]
+    make user := _tmp_assign[2]
+    if (not kernel32["GetSystemTimes"](ctypes["byref"](idle), ctypes["byref"](kernel), ctypes["byref"](user))) {
+        # py-stmt: raise ctypes.WinError(ctypes.get_last_error())
+    }
+    make memory := MEMORYSTATUSEX()
+    # py-assign: memory.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+    change _tmp_assign := ctypes["sizeof"](MEMORYSTATUSEX)
+    if (not kernel32["GlobalMemoryStatusEx"](ctypes["byref"](memory))) {
+        # py-stmt: raise ctypes.WinError(ctypes.get_last_error())
+    }
+    make page_total := int(memory["ullTotalPageFile"])
+    make swap_total := max(0, (page_total - int(memory["ullTotalPhys"])))
+    make page_free := max(0, (int(memory["ullAvailPageFile"]) - int(memory["ullAvailPhys"])))
+    yield {"platform": "windows", "cpu_model": (platform["processor"]() or platform["machine"]() or "unknown"), "logical_processors": (os["cpu_count"]() or 0), "cpu_counters": [(kernel["as_int"]() + user["as_int"]()), idle["as_int"]()], "cpu_percent": nothing, "memory_total_bytes": int(memory["ullTotalPhys"]), "memory_available_bytes": int(memory["ullAvailPhys"]), "swap_total_bytes": swap_total, "swap_free_bytes": min(page_free, swap_total), "interrupts": nothing, "process_count": nothing, "load_average": nothing}
+}
+
+craft host_profile() {
+    make identity := "|"["join"]([platform["system"](), platform["release"](), platform["machine"](), platform["processor"](), str((os["cpu_count"]() or 0))])
+    yield {"platform": platform["system"]()["lower"](), "platform_release": platform["release"](), "architecture": platform["machine"](), "cpu_model": (platform["processor"]() or platform["machine"]() or "unknown"), "logical_processors": (os["cpu_count"]() or 0), "profile_id": hashlib["sha256"](identity["encode"]("utf-8", "replace"))["hexdigest"]()[slice_range(0, 16)]}
+}
+
+craft collect_snapshot(previous) {
+    if sys["platform"]["startswith"]("linux") {
+        vary sample := _read_linux_snapshot()
+    } else {
+        if (sys["platform"] == "win32") {
+            vary sample := _windows_snapshot()
+        } else {
+            # py-stmt: raise OSError(f'read-only host counters are not implemented for {sys.platform!r}')
+        }
+    }
+    make old := pick(previous, previous["get"]("cpu_counters"), nothing)
+    # py-assign: sample['cpu_percent'] = calculate_cpu_percent(old, sample['cpu_counters'])
+    vary _tmp_assign := calculate_cpu_percent(old, sample["cpu_counters"])
+    # py-assign: sample['timestamp'] = round(time.time(), 3)
+    change _tmp_assign := round(time["time"](), 3)
+    # py-assign: sample['memory_used_bytes'] = sample['memory_total_bytes'] - sample['memory_available_bytes']
+    change _tmp_assign := (sample["memory_total_bytes"] - sample["memory_available_bytes"])
+    # py-assign: sample['memory_percent'] = round(sample['memory_used_bytes'] * 100.0 / sample['memory_total_bytes'], 1)
+    change _tmp_assign := round(((sample["memory_used_bytes"] * 100.0) / sample["memory_total_bytes"]), 1)
+    # py-assign: sample['swap_used_bytes'] = sample['swap_total_bytes'] - sample['swap_free_bytes']
+    change _tmp_assign := (sample["swap_total_bytes"] - sample["swap_free_bytes"])
+    # py-assign: sample['swap_percent'] = round(sample['swap_used_bytes'] * 100.0 / sample['swap_total_bytes'], 1) if sample['swap_total_bytes'] else 0.0
+    change _tmp_assign := pick(sample["swap_total_bytes"], round(((sample["swap_used_bytes"] * 100.0) / sample["swap_total_bytes"]), 1), 0.0)
+    yield sample
+}
+
+craft _percentile(values, fraction) {
+    if (not values) {
+        yield nothing
+    }
+    make ordered := sorted(values)
+    make index := min((len(ordered) - 1), max(0, round(((len(ordered) - 1) * fraction))))
+    yield round(ordered[index], 2)
+}
+
+craft analyze_samples(samples, thresholds) {
+    make limits := dict(DEFAULT_THRESHOLDS)
+    if thresholds {
+        make _ := limits["update"](thresholds)
+    }
+    make rows := list(samples)
+    make metrics := {}
+    make alerts := []
+    each _item in limits["items"]() {
+        make values := "[float(row[metric]) for row in rows if row.get(metric) is not None]"
+        # py-assign: metrics[metric] = {'samples': len(values), 'minimum': round(min(values), 2) if values else None, 'average': round(statistics.fmean(values), 2) if values else None, 'maximum': round(max(values), 2) if values else None, 'p95': _percentile(values, 0.95), 'threshold': limit}
+        vary _tmp_assign := {"samples": len(values), "minimum": pick(values, round(min(values), 2), nothing), "average": pick(values, round(statistics["fmean"](values), 2), nothing), "maximum": pick(values, round(max(values), 2), nothing), "p95": _percentile(values, 0.95), "threshold": limit}
+        each row in rows {
+            make value := row["get"](metric)
+            if ((value != nothing) and (float(value) >= limit)) {
+                make _ := alerts["append"]({"timestamp": row["get"]("timestamp"), "metric": metric, "value": value, "threshold": limit, "severity": "warning"})
+            }
+        }
+    }
+    yield {"schema": "pytyliki.telemetry-analysis.v1", "sample_count": len(rows), "metrics": metrics, "alerts": alerts, "alert_count": len(alerts), "thresholds": limits}
+}
+
+craft _display_row(sample) {
+    yield "{key: value for key, value in sample.items() if key != 'cpu_counters'}"
+}
+
+craft _write_rows(path, rows, output_format) {
+    make _ := path["parent"]["mkdir"](true, true)
+    if (output_format == "jsonl") {
+        make _ := path["write_text"](""["join"]("(json.dumps(row, ensure_ascii=False, sort_keys=True) + '\\n' for row in rows)"), "utf-8")
+    } else {
+        # py-with: path.open('w', encoding='utf-8', newline='')
+        make writer := csv["DictWriter"](stream, list(rows[0]))
+        make _ := writer["writeheader"]()
+        make _ := writer["writerows"](rows)
+    }
+}
+
+craft run(interval, count, output_format, output_path, report_path, thresholds) {
+    vary previous := nothing
+    make rows := []
+    each _ in range(count) {
+        make sample := collect_snapshot(previous)
+        change previous := sample
+        make row := _display_row(sample)
+        make _ := rows["append"](row)
+        if (output_format == "jsonl") {
+            emit json["dumps"](row, false, true)
+        } else {
+            if (output_format == "csv") {
+                if (len(rows) == 1) {
+                    make writer := csv["DictWriter"](sys["stdout"], list(row))
+                    make _ := writer["writeheader"]()
+                }
+                make _ := writer["writerow"](row)
+            } else {
+                make cpu := pick((row["cpu_percent"] == nothing), "n/a", text(row["cpu_percent"]) ++ "%")
+                make process_count := pick((row["process_count"] != nothing), row["process_count"], "n/a")
+                emit text(datetime["fromtimestamp"](row["timestamp"], timezone["utc"])["isoformat"]()) ++ "  CPU " ++ text(cpu) ++ "  RAM " ++ text(row["memory_percent"]) ++ "%  SWAP " ++ text(row["swap_percent"]) ++ "%  PROCS " ++ text(process_count)
+            }
+        }
+        if (len(rows) < count) {
+            make _ := time["sleep"](interval)
+        }
+    }
+    if output_path {
+        make _ := _write_rows(Path(output_path), rows, output_format)
+    }
+    make analysis := analyze_samples(rows, thresholds)
+    make report := {"generated_at": datetime["now"](timezone["utc"])["isoformat"](), "source": "local_read_only_counters", "host": host_profile(), "sample_interval_seconds": interval, "limitations": ["CPU utilization requires at least two samples.", "Hardware sensors, per-process resource attribution and fan controls are outside this monitor.", "Windows interrupt totals and process count are not collected by this version."]}
+    if report_path {
+        make target := Path(report_path)
+        make _ := target["parent"]["mkdir"](true, true)
+        make _ := target["write_text"]((json["dumps"](report, false, 2) + "\n"), "utf-8")
+    }
+    if analysis["alert_count"] {
+        emit "Pytyliki analysis: " ++ text(analysis["alert_count"]) ++ " threshold warning(s); report schema " ++ text(analysis["schema"])
+    }
+    yield 0
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Read-only CPU, memory, swap and host telemetry workbench")
+    make _ := parser["add_argument"]("--interval", float, 1.0, "seconds between samples (0.1–60)")
+    make _ := parser["add_argument"]("--count", int, 2, "number of samples (1–10000)")
+    make _ := parser["add_argument"]("--format", ["jsonl", "csv", "table"], "table")
+    make _ := parser["add_argument"]("--output", "save raw samples to this file")
+    make _ := parser["add_argument"]("--report", "save an aggregate JSON analysis report")
+    make _ := parser["add_argument"]("--cpu-limit", float, 90.0, "CPU warning threshold, percent")
+    make _ := parser["add_argument"]("--memory-limit", float, 90.0, "memory warning threshold, percent")
+    make _ := parser["add_argument"]("--swap-limit", float, 30.0, "swap warning threshold, percent")
+    make args := parser["parse_args"](argv)
+    if (not ((0.1 <= args["interval"]) and (args["interval"] <= 60))) {
+        make _ := parser["error"]("--interval must be between 0.1 and 60 seconds")
+    }
+    if (not ((1 <= args["count"]) and (args["count"] <= 10000))) {
+        make _ := parser["error"]("--count must be between 1 and 10000")
+    }
+    make thresholds := {"cpu_percent": args["cpu_limit"], "memory_percent": args["memory_limit"], "swap_percent": args["swap_limit"]}
+    if any("(not 0 <= value <= 100 for value in thresholds.values())") {
+        make _ := parser["error"]("all thresholds must be between 0 and 100 percent")
+    }
+    # py-try
+    yield run(args["interval"], args["count"], args["format"], args["output"], args["report"], thresholds)
+    # py-except (OSError, ValueError)
+    emit "pytyliki-watch: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

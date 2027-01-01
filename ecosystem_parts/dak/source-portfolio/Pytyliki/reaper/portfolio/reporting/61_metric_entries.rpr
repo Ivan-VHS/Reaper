@@ -1,0 +1,17 @@
+# Pytyliki / reporting / metric_entries
+# Pure Reaper reference contract for read-only processor profiling and bounded measurement contracts.
+# Accepted integer range: 1..100000. Host adapters must supply verified values.
+export craft validate_metric_entries(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 100000 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_metric_entries(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_metric_entries(100000) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_metric_entries(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_metric_entries(100001) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_metric_entries("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_metric_entries(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "PYTYLIKI_REPORTING_METRIC_ENTRIES:PASS"

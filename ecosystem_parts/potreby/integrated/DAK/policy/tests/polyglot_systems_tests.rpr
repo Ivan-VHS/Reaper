@@ -1,0 +1,53 @@
+# Duck Polyglot Systems v1 — Reaper policy contract tests.
+# These tests do not assert a native parser, VHS-IR producer or DABI64 backend.
+
+import "policy/specs/runtime/polyglot_systems.rpr" as polyglot
+
+make html := polyglot["source_profile"]("html")
+assert(html[0] == "OK", "HTML source profile is registered")
+assert(html[1]["ir_schema"] == "vhs.ir.v2", "HTML lowers through the canonical VHS-IR contract")
+assert(html[1]["source_execution"] == false, "HTML source is declarative and not executed")
+assert(html[1]["capabilities"] == ["ui.render"], "HTML asks only for the UI render capability")
+
+make sql := polyglot["source_profile"]("sql")
+assert(sql[0] == "OK", "SQL source profile is registered")
+assert(sql[1]["transaction_mode"] == "read-only-required", "SQL requires a read-only transaction")
+assert(sql[1]["dialect"] == "unbound", "SQL dialect must be selected before semantic planning")
+assert(sql[1]["capabilities"] == ["database.read"], "SQL cannot request write access")
+
+make json := polyglot["source_profile"]("json")
+assert(json[0] == "OK", "JSON source profile is registered")
+assert(json[1]["source_execution"] == false, "JSON remains typed data, not executable code")
+assert(json[1]["duplicate_key_policy"] == "schema-layer-required", "duplicate keys need an explicit schema policy")
+
+make malbolge := polyglot["source_profile"]("malbolge")
+assert(malbolge[0] == "OK", "Malbolge archive profile is registered")
+assert(malbolge[1]["inspect_only"] == true, "Malbolge stays inspect-only")
+assert(malbolge[1]["native_emission"] == false, "Malbolge has no native code emitter")
+
+make html_ir := polyglot["admission_plan"]("html", "plan-ir", 512, true, true)
+assert(html_ir[0] == "OK", "validated HTML can reach the typed IR candidate gate")
+assert(html_ir[1]["stage"] == "typed_ir_candidate", "HTML result remains an IR candidate, not a compiled module")
+assert(html_ir[1]["executable"] == false, "IR candidate is not executable")
+
+make sql_missing_dialect := polyglot["admission_plan"]("sql", "plan-ir", 128, true, false)
+assert(sql_missing_dialect[0] == "BLOCKED", "SQL semantic lowering is blocked without a verified dialect adapter")
+assert(sql_missing_dialect[1]["stage"] == "semantic_adapter_pending", "SQL reports the exact missing gate")
+
+make json_no_intake := polyglot["admission_plan"]("json", "plan-ir", 128, false, true)
+assert(json_no_intake[0] == "BLOCKED", "JSON typed lowering requires validated source input")
+
+make malbolge_plan := polyglot["admission_plan"]("malbolge", "plan-ir", 128, true, true)
+assert(malbolge_plan[0] == "BLOCKED", "Malbolge cannot enter typed executable IR yet")
+assert(malbolge_plan[1]["stage"] == "inspect_only", "Malbolge remains an archive inspection path")
+
+make compile_pending := polyglot["admission_plan"]("json", "compile", 128, true, true)
+assert(compile_pending[0] == "BLOCKED", "native compile waits for the verified VHS-IR v2 and DABI64 pipeline")
+
+make execute_denied := polyglot["admission_plan"]("html", "execute", 128, true, true)
+assert(execute_denied[0] == "DENY", "execution is denied independently of intake success")
+assert(execute_denied[1]["stage"] == "execution_denied", "execution denial is explicit")
+
+assert(polyglot["admission_plan"]("html", "inspect", 1048577, true, true)[0] == "ERR", "source byte budget is enforced")
+assert(polyglot["source_profile"]("unknown")[0] == "ERR", "unknown formats fail closed")
+assert(size(polyglot["subsystem_graph"]()) == 8, "all eight integration boundaries are declared")

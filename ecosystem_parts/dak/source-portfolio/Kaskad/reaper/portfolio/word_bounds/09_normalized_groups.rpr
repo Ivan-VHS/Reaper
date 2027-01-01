@@ -1,0 +1,17 @@
+# Kaskad / word_bounds / normalized_groups
+# Pure Reaper reference contract for finite exact K3 arithmetic, research and evidence contracts.
+# Accepted integer range: 1..128. Host adapters must supply verified values.
+export craft validate_normalized_groups(value) {
+    when kind(value) != "number" { yield "REJECT_TYPE" }
+    when value % 1 != 0 { yield "REJECT_INTEGER" }
+    when value < 1 or value > 128 { yield "REJECT_RANGE" }
+    yield "ACCEPT"
+}
+
+assert(validate_normalized_groups(1) == "ACCEPT", "lower boundary must be accepted")
+assert(validate_normalized_groups(128) == "ACCEPT", "upper boundary must be accepted")
+assert(validate_normalized_groups(0) == "REJECT_RANGE", "below-range value must be rejected")
+assert(validate_normalized_groups(129) == "REJECT_RANGE", "above-range value must be rejected")
+assert(validate_normalized_groups("invalid") == "REJECT_TYPE", "non-numeric value must be rejected")
+assert(validate_normalized_groups(1.5) == "REJECT_INTEGER", "fractional value must be rejected")
+emit "KASKAD_WORD_BOUNDS_NORMALIZED_GROUPS:PASS"

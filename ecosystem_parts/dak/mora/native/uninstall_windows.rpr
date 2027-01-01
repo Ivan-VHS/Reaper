@@ -1,0 +1,14 @@
+# Converted from PowerShell: mora/native/uninstall_windows.ps1
+# Target language: Reaper (.rpr)
+
+# ps1: $ErrorActionPreference = "Stop"
+
+# ps1: $installRoot = Join-Path $env:LOCALAPPDATA "Programs\Duck Mora"
+# ps1: $startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Duck Mora.lnk"
+# ps1: $startupLink = Join-Path ([Environment]::GetFolderPath("Startup")) "Duck Mora.lnk"
+
+# ps1: Remove-Item -LiteralPath $startMenu -Force -ErrorAction SilentlyContinue
+# ps1: Remove-Item -LiteralPath $startupLink -Force -ErrorAction SilentlyContinue
+# ps1: Remove-Item -LiteralPath $installRoot -Recurse -Force -ErrorAction SilentlyContinue
+
+emit "Duck Mora application files removed. User settings were preserved."

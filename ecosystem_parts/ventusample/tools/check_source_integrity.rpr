@@ -1,0 +1,77 @@
+# Converted from Python: tools/check_source_integrity.py
+# Target language: Reaper (.rpr)
+
+# Fail fast on duplicate public declarations and duplicate CMake targets.
+#
+# Stable diagnostics:
+#   VNT-BLD-0001: a CMake target name is declared more than once.
+#   VNT-API-0001: a public enum type is declared more than once.
+#   VNT-API-0002: a struct contains duplicate member declarations.
+#
+# This is a source-integrity gate, not a C++ parser. It intentionally validates
+# the hand-maintained public generator contract and CMake target registry.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import defaultdict
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make TARGET_PATTERN := re["compile"]("^\\s*add_(?:library|executable|custom_target)\\s*\\(\\s*([A-Za-z0-9_.+-]+)", re["MULTILINE"])
+make ENUM_PATTERN := re["compile"]("^\\s*enum\\s+class\\s+([A-Za-z_]\\w*)\\b", re["MULTILINE"])
+make STRUCT_PATTERN := re["compile"]("^struct\\s+([A-Za-z_]\\w*)\\s*\\{(.*?)^\\};", bin_op("BitOr", re["MULTILINE"], re["DOTALL"]))
+make FIELD_PATTERN := re["compile"]("^\\s*(?:const\\s+)?[A-Za-z_]\\w*(?:::\\w+)*(?:\\s*<[^;{}]+>)?(?:\\s*[*&])?\\s+([A-Za-z_]\\w*)\\s*(?:\\{[^{}]*\\}|=\\s*[^;{}]+)?\\s*;\\s*$", re["MULTILINE"])
+craft duplicates(values) {
+    make counts := defaultdict(int)
+    each value in values {
+        # py-aug: counts[value] += 1
+    }
+    yield "{name: count for name, count in counts.items() if count > 1}"
+}
+
+craft inspect() {
+    make errors := []
+    make cmake_path := (ROOT / "CMakeLists.txt")
+    make header_path := ((ROOT / "src") / "generator.hpp")
+    if (not cmake_path["is_file"]()) {
+        yield ["VNT-BLD-0002: CMakeLists.txt is missing."]
+    }
+    if (not header_path["is_file"]()) {
+        yield ["VNT-API-0003: src/generator.hpp is missing."]
+    }
+    make cmake_paths := [cmake_path, sorted((ROOT / "modules")["glob"]("*/CMakeLists.txt"))]
+    make targets := []
+    each path in cmake_paths {
+        if path["is_file"]() {
+            make _ := targets["extend"]("(match.group(1) for match in TARGET_PATTERN.finditer(path.read_text(encoding='utf-8')))")
+        }
+    }
+    each _item in sorted(duplicates(targets)["items"]()) {
+        make _ := errors["append"]("VNT-BLD-0001: CMake target '" ++ text(name) ++ "' is declared " ++ text(count) ++ " times; keep one owner and attach consumers with target_link_libraries().")
+    }
+    make header := header_path["read_text"]("utf-8")
+    make enums := "[match.group(1) for match in ENUM_PATTERN.finditer(header)]"
+    each _item in sorted(duplicates(enums)["items"]()) {
+        make _ := errors["append"]("VNT-API-0001: enum '" ++ text(name) ++ "' is declared " ++ text(count) ++ " times; keep one canonical declaration.")
+    }
+    each _item in STRUCT_PATTERN["findall"](header) {
+        make members := "[match.group(1) for match in FIELD_PATTERN.finditer(body)]"
+        each _item in sorted(duplicates(members)["items"]()) {
+            make _ := errors["append"]("VNT-API-0002: struct '" ++ text(struct_name) ++ "' contains member '" ++ text(name) ++ "' " ++ text(count) ++ " times; preserve one source of truth for the field.")
+        }
+    }
+    yield errors
+}
+
+craft main() {
+    make errors := inspect()
+    if errors {
+        emit "\n"["join"](errors)
+        yield 1
+    }
+    emit "Source integrity passed: CMake targets and generator declarations are unique."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

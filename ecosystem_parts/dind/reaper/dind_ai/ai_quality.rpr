@@ -1,0 +1,47 @@
+# Delivery-quality gates for generated shots, animation and film packages.
+# Scores are evidence reported by a trusted media/model host, never fabricated here.
+
+import "ai_policy.rpr" as policy
+
+export make DIND_AI_QUALITY_SCHEMA := "dind.ai.quality-report.v1"
+
+export craft validate_quality_report(report) {
+    when kind(report) != "list" or size(report) != 12 or report[0] != DIND_AI_QUALITY_SCHEMA {
+        yield [false, "DIND-AI-QUALITY-0001: quality report schema or field count is invalid"]
+    }
+    when kind(report[1]) != "text" or size(trim(report[1])) == 0 or kind(report[2]) != "text" or size(trim(report[2])) == 0 or kind(report[3]) != "text" or size(trim(report[3])) == 0 {
+        yield [false, "DIND-AI-QUALITY-0002: job, sequence and shot identifiers are required"]
+    }
+    when not policy["valid_integer"](report[4], 0, policy["DIND_AI_MAX_FRAMES"]) or not policy["valid_integer"](report[5], 1, policy["DIND_AI_MAX_FRAMES"]) or report[5] < report[4] {
+        yield [false, "DIND-AI-QUALITY-0003: report frame range is invalid"]
+    }
+    each score in [report[6], report[7], report[8], report[9]] {
+        when not policy["valid_integer"](score, 0, 1000000) {
+            yield [false, "DIND-AI-QUALITY-0004: quality scores must be integer parts-per-million values"]
+        }
+    }
+    when kind(report[10]) != "boolean" or kind(report[11]) != "boolean" {
+        yield [false, "DIND-AI-QUALITY-0005: artifact-verification and human-review flags must be boolean"]
+    }
+    yield [true, "DIND-AI-QUALITY-REPORT-OK"]
+}
+
+export craft delivery_gate(report, minimum_identity_ppm, minimum_temporal_ppm, minimum_visual_ppm, minimum_completeness_ppm, human_approved) {
+    make check := validate_quality_report(report)
+    when not check[0] { yield ["REJECT", check[1]] }
+    when not policy["valid_integer"](minimum_identity_ppm, 0, 1000000) or not policy["valid_integer"](minimum_temporal_ppm, 0, 1000000) or not policy["valid_integer"](minimum_visual_ppm, 0, 1000000) or not policy["valid_integer"](minimum_completeness_ppm, 0, 1000000) {
+        yield ["REJECT", "DIND-AI-QUALITY-0010: quality thresholds are invalid"]
+    }
+    when kind(human_approved) != "boolean" { yield ["REJECT", "DIND-AI-QUALITY-0011: human approval must be explicit"] }
+    when not report[10] { yield ["REJECT", "DIND-AI-QUALITY-0012: artifact digest and media metadata are not verified"] }
+    when report[6] < minimum_identity_ppm { yield ["REJECT", "DIND-AI-QUALITY-0013: character or subject identity consistency is below threshold"] }
+    when report[7] < minimum_temporal_ppm { yield ["REJECT", "DIND-AI-QUALITY-0014: temporal consistency is below threshold"] }
+    when report[8] < minimum_visual_ppm { yield ["REJECT", "DIND-AI-QUALITY-0015: visual quality is below threshold"] }
+    when report[9] < minimum_completeness_ppm { yield ["REJECT", "DIND-AI-QUALITY-0016: shot completeness is below threshold"] }
+    when report[11] and not human_approved { yield ["REVIEW_REQUIRED", "DIND-AI-QUALITY-0017: human review is required before delivery"] }
+    yield ["ACCEPT", "DIND-AI-QUALITY-OK", report[1], report[2], report[3], report[4], report[5]]
+}
+
+export craft minimum_film_profile() {
+    yield [DIND_AI_QUALITY_SCHEMA, 950000, 950000, 900000, 990000, true]
+}

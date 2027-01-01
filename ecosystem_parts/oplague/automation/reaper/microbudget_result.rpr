@@ -1,0 +1,135 @@
+# OPlague Microbudget — full deterministic calculation record in Reaper.
+# This module extends microbudget_core.rpr with the exact result shape of
+# budget_planner.calculate_budget(). It contains no live price lookups or I/O.
+import "microbudget_core.rpr" as core
+
+export make OPL_BUDGET_CATEGORIES := [
+    "food", "transport", "household", "digital", "leisure", "reserve"
+]
+
+export craft oplague_budget_category_label(category) {
+    when category == "food" { yield "Продукты и питание" }
+    when category == "transport" { yield "Транспорт" }
+    when category == "household" { yield "Быт и здоровье" }
+    when category == "digital" { yield "Связь и обучение" }
+    when category == "leisure" { yield "Досуг и кофе" }
+    when category == "reserve" { yield "Резерв" }
+    assert(false, "OPL-BUDGET-E001: unknown category")
+    yield nothing
+}
+
+export craft oplague_budget_scenario_label(scenario) {
+    when scenario == "weekly" { yield "Недельный баланс" }
+    when scenario == "groceries" { yield "Продуктовый минимум" }
+    when scenario == "transport" { yield "Транспортный запас" }
+    when scenario == "coffee" { yield "Кофе и перезагрузка" }
+    when scenario == "household" { yield "Бытовой рефилл" }
+    when scenario == "learning" { yield "Инвестиция в себя" }
+    when scenario == "reserve" { yield "Неприкосновенный резерв" }
+    assert(false, "OPL-BUDGET-E002: unknown scenario")
+    yield nothing
+}
+
+export craft oplague_budget_reference_prices() {
+    yield [
+        {"item": "Эспрессо", "unit": "за чашку", "min_uah": 46, "max_uah": 46},
+        {"item": "Гречка", "unit": "за кг", "min_uah": 75, "max_uah": 88},
+        {"item": "Рис", "unit": "за кг", "min_uah": 52, "max_uah": 61},
+        {"item": "Макароны", "unit": "за кг", "min_uah": 40, "max_uah": 43},
+        {"item": "Мука", "unit": "за кг", "min_uah": 23, "max_uah": 24},
+        {"item": "Хлеб", "unit": "за кг", "min_uah": 50, "max_uah": 68},
+        {"item": "Капучино или латте", "unit": "за чашку, расчётный ориентир", "min_uah": 64, "max_uah": 74},
+        {"item": "Батон", "unit": "за 500 г", "min_uah": 33, "max_uah": 35},
+        {"item": "Молоко", "unit": "за литр", "min_uah": 50, "max_uah": 54},
+        {"item": "Яйца", "unit": "за 10 шт.", "min_uah": 40, "max_uah": 61},
+        {"item": "Картофель", "unit": "за кг", "min_uah": 16, "max_uah": 24},
+        {"item": "Яблоки", "unit": "за кг", "min_uah": 35, "max_uah": 57},
+        {"item": "Курица", "unit": "за кг", "min_uah": 110, "max_uah": 116},
+        {"item": "Куриное филе", "unit": "за кг", "min_uah": 208, "max_uah": 220}
+    ]
+}
+
+export craft oplague_budget_transport_estimates() {
+    yield {
+        "Киев": {"метро/коммунальный транспорт": 30},
+        "Днепр": {"автобус": 23, "трамвай/троллейбус": 25, "метро": 10},
+        "Львов": {"электронный билет": "23–30"}
+    }
+}
+
+export craft oplague_budget_replace_at(values, index, replacement) {
+    when kind(values) != "list" or index < 0 or index >= size(values) {
+        yield nothing
+    }
+    vary result := []
+    each item_index in range(0, size(values)) {
+        when item_index == index {
+            change result := push(result, replacement)
+        }
+        otherwise {
+            change result := push(result, values[item_index])
+        }
+    }
+    yield result
+}
+
+export craft oplague_budget_calculate_result(amount, scenario, overrides) {
+    assert(kind(amount) == "number" and amount % 1 == 0 and amount >= 0 and
+        amount <= OPL_BUDGET_LIMIT,
+        "OPL-BUDGET-E003: amount must be an integer in 0..1000000")
+    make base := core.oplague_budget_base(scenario)
+    assert(base != nothing,
+        "OPL-BUDGET-E002: unknown budget scenario")
+    assert(kind(overrides) == "map",
+        "OPL-BUDGET-E004: overrides must be a category-to-integer map")
+
+    each category in keys(overrides) {
+        assert(contains(OPL_BUDGET_CATEGORIES, category),
+            "OPL-BUDGET-E001: unknown category: " ++ text(category))
+        make value := overrides[category]
+        assert(kind(value) == "number" and value % 1 == 0 and value >= 0 and
+            value <= OPL_BUDGET_LIMIT,
+            "OPL-BUDGET-E005: category values must be integers in 0..1000000")
+    }
+
+    vary allocations := base
+    each index in range(0, size(OPL_BUDGET_CATEGORIES)) {
+        make category := OPL_BUDGET_CATEGORIES[index]
+        when has_key(overrides, category) {
+            change allocations := oplague_budget_replace_at(allocations, index, overrides[category])
+        }
+    }
+
+    vary planned := 0
+    vary allocation_records := []
+    each index in range(0, size(OPL_BUDGET_CATEGORIES)) {
+        make category := OPL_BUDGET_CATEGORIES[index]
+        make value := allocations[index]
+        change planned := planned + value
+        change allocation_records := push(allocation_records, {
+            "id": category,
+            "label": oplague_budget_category_label(category),
+            "amount_uah": value
+        })
+    }
+
+    make remaining := amount - planned
+    make over_budget := 0
+    when remaining < 0 { change over_budget := 0 - remaining }
+
+    yield {
+        "schema": core.OPL_BUDGET_SCHEMA,
+        "currency": "UAH",
+        "budget_uah": amount,
+        "scenario": scenario,
+        "scenario_label": oplague_budget_scenario_label(scenario),
+        "allocations": allocation_records,
+        "planned_uah": planned,
+        "remaining_uah": remaining,
+        "over_budget_uah": over_budget,
+        "within_budget": remaining >= 0,
+        "reference_prices": oplague_budget_reference_prices(),
+        "transport_estimates": oplague_budget_transport_estimates(),
+        "price_basis": "Все цены — ориентиры из предоставленного материала; они не являются проверенными текущими тарифами или предложениями."
+    }
+}

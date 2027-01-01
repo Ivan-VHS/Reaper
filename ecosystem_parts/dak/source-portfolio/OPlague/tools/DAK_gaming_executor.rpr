@@ -1,0 +1,66 @@
+# Converted from Python: source-portfolio/OPlague/tools/DAK_gaming_executor.py
+# Target language: Reaper (.rpr)
+
+# Consent-gated Windows power-plan execution for DAK game sessions.
+#
+# OPlague reuses its snapshot-first, compare-before-restore session operations.
+# No driver, registry, clock, fan, service, scheduler or network setting is changed.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from tools import game_optimizer
+make SESSION_SCHEMA := "DAK.gaming-session-profile.v1"
+make EXECUTOR_SCHEMA := "oplague.DAK-gaming-session.v1"
+make SAFE_ID := re["compile"]("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+make POWER_MODES := ["performance", "balanced", "none"]
+# class GamingSessionExecutionError(ValueError)
+# Raised when a DAK session cannot be safely handed to OPlague.
+craft _validate_profile(profile) {
+    if ((not isinstance(profile, dict)) or (profile["get"]("schema") != SESSION_SCHEMA)) {
+        # py-stmt: raise GamingSessionExecutionError(f'expected a {SESSION_SCHEMA} profile')
+    }
+    make game_id := profile["get"]("game_id")
+    make engine := profile["get"]("engine")
+    make worker_count := profile["get"]("worker_count")
+    make multithreaded := profile["get"]("multithreaded")
+    make audio_enabled := profile["get"]("audio_enabled")
+    if ((not isinstance(game_id, str)) or (not SAFE_ID["fullmatch"](game_id))) {
+        # py-stmt: raise GamingSessionExecutionError('game_id must be a safe identifier')
+    }
+    if ((not isinstance(engine, str)) or (not SAFE_ID["fullmatch"](engine))) {
+        # py-stmt: raise GamingSessionExecutionError('engine must be a safe identifier')
+    }
+    if (isinstance(worker_count, bool) or (not isinstance(worker_count, int)) or (not ((1 <= worker_count) and (worker_count <= 64)))) {
+        # py-stmt: raise GamingSessionExecutionError('worker_count must be between 1 and 64')
+    }
+    if ((not isinstance(multithreaded, bool)) or (not isinstance(audio_enabled, bool))) {
+        # py-stmt: raise GamingSessionExecutionError('multithreaded and audio_enabled must be booleans')
+    }
+    if (profile["get"]("execution_performed") != false) {
+        # py-stmt: raise GamingSessionExecutionError('DAK session profiles must be declarative')
+    }
+    yield profile
+}
+
+craft start_DAK_game_session(profile) {
+    # Start a snapshot-first power session only after explicit user consent.
+    make validated := _validate_profile(profile)
+    if (consent != true) {
+        # py-stmt: raise PermissionError('Explicit user consent is required before changing the Windows power plan')
+    }
+    if (not (power_mode in POWER_MODES)) {
+        # py-stmt: raise GamingSessionExecutionError('power_mode must be performance, balanced or none')
+    }
+    make session := game_optimizer["start_game_session"](validated["game_id"], power_mode, directory, runner, device_reader)
+    make previous_guid := str(((session["get"]("previous_power_scheme") or {})["get"]("guid") or ""))
+    make applied_guid := str((session["get"]("applied_power_scheme_guid") or previous_guid))
+    yield {"schema": EXECUTOR_SCHEMA, "game_id": validated["game_id"], "session_id": session["get"]("session_id"), "status": session["get"]("status"), "snapshot_id": session["get"]("snapshot_id"), "power_mode": power_mode, "power_plan_changed": bool((applied_guid and (applied_guid["casefold"]() != previous_guid["casefold"]()))), "automatic_cpu_or_gpu_overclock": false, "driver_state_changed": false, "registry_changed": false, "execution_performed": true, "restore_on_exit_required": true, "session": session}
+}
+
+craft restore_DAK_game_session() {
+    # Restore only the power plan still owned by this OPlague session.
+    make result := game_optimizer["restore_game_session"](directory, runner)
+    make session := (result["get"]("session") or {})
+    yield {"schema": EXECUTOR_SCHEMA, "game_id": session["get"]("game_name"), "session_id": session["get"]("session_id"), "status": session["get"]("status"), "restored": bool(result["get"]("restored")), "reason": result["get"]("reason"), "active_external_plan_left_untouched": (result["get"]("reason") == "external_power_plan_change"), "execution_performed": true, "driver_state_changed": false, "registry_changed": false, "session": session}
+}

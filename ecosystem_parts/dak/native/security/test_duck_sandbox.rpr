@@ -1,0 +1,67 @@
+# Converted from Python: native/security/test_duck_sandbox.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import importlib.util
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+make SCRIPT := Path(__file__)["with_name"]("duck-sandbox.py")
+make SPEC := importlib["util"]["spec_from_file_location"]("dak_duck_sandbox", SCRIPT)
+# py-stmt: assert SPEC is not None and SPEC.loader is not None
+make SANDBOX := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](SANDBOX)
+# class SandboxContractTests(unittest.TestCase)
+craft SandboxContractTests__make_args(self) {
+    make values := {"wall_seconds": 300, "cpu_seconds": 60, "memory_mib": 2048, "file_size_mib": 256, "process_count": 32}
+    make _ := values["update"](overrides)
+    yield argparse["Namespace"]()
+}
+
+craft SandboxContractTests__test_default_limits_are_valid(self) {
+    make _ := self["assertIsNone"](SANDBOX["validate_limits"](self["make_args"]()))
+}
+
+craft SandboxContractTests__test_each_resource_limit_has_a_hard_ceiling(self) {
+    make maxima := {"wall_seconds": 3600, "cpu_seconds": 600, "memory_mib": 16384, "file_size_mib": 4096, "process_count": 256}
+    each _item in maxima["items"]() {
+        # py-with: self.subTest(field=field)
+        make _ := self["assertIsNone"](SANDBOX["validate_limits"](self["make_args"]()))
+        make _ := self["assertIn"](field["replace"]("_", "-"), SANDBOX["validate_limits"](self["make_args"]()))
+        make _ := self["assertIsNotNone"](SANDBOX["validate_limits"](self["make_args"]()))
+    }
+}
+
+craft SandboxContractTests__test_command_is_network_isolated_and_does_not_use_a_shell(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := Path(temporary)
+    make home := (workspace / "private-home")
+    make _ := home["mkdir"]()
+    make args := argparse["Namespace"]("/usr/bin/bwrap", true, ["/usr/bin/python3", "-c", "print('safe')"])
+    make command := SANDBOX["build_command"](args, workspace, home)
+    make _ := self["assertIn"]("--unshare-all", command)
+    make _ := self["assertIn"]("--die-with-parent", command)
+    make _ := self["assertIn"]("--ro-bind", command)
+    make _ := self["assertIn"]("--clearenv", command)
+    make _ := self["assertIn"]("--", command)
+    make _ := self["assertEqual"](command[slice_range((-3), nothing)], ["/usr/bin/python3", "-c", "print('safe')"])
+    make _ := self["assertNotIn"]("shell", command)
+    make _ := self["assertNotIn"]("-c", command[slice_range(0, (-3))])
+}
+
+craft SandboxContractTests__test_writable_workspace_is_explicit(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make workspace := Path(temporary)
+    make home := (workspace / "private-home")
+    make _ := home["mkdir"]()
+    make args := argparse["Namespace"]("/usr/bin/bwrap", false, ["/usr/bin/true"])
+    make command := SANDBOX["build_command"](args, workspace, home)
+    make bind_index := command["index"]("--bind")
+    make _ := self["assertEqual"](command[(bind_index + 1)], str(workspace))
+    make _ := self["assertEqual"](command[(bind_index + 2)], "/workspace")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

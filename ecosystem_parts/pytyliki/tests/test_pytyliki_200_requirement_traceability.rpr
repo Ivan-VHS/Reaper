@@ -1,0 +1,48 @@
+# Converted from Python: tests/test_pytyliki_200_requirement_traceability.py
+# Target language: Reaper (.rpr)
+
+# Guard the identity and traceability of all 200 language requirements.
+# py-import: from __future__ import annotations
+# py-import: import pathlib
+# py-import: import re
+# py-import: import unittest
+make ROOT := pathlib["Path"](__file__)["resolve"]()["parents"][1]
+make LEDGER := ((ROOT / "docs") / "PYTYLIKI_200_REQUIREMENTS_TRACEABILITY_V1.md")
+make ROW := re["compile"]("^\\|\\s*(\\d{3})\\s*\\|.*?\\|\\s*\\x60PYT-REQ-(\\d{3})\\x60\\s+[—-]", re["MULTILINE"])
+# class RequirementTraceabilityTests(unittest.TestCase)
+# @classmethod
+craft RequirementTraceabilityTests__setUpClass(cls) {
+    # py-assign: cls.text = LEDGER.read_text(encoding='utf-8')
+    vary _tmp_assign := LEDGER["read_text"]("utf-8")
+    # py-assign: cls.rows = ROW.findall(cls.text)
+    change _tmp_assign := ROW["findall"](cls["text"])
+}
+
+craft RequirementTraceabilityTests__test_exactly_two_hundred_stable_requirement_ids(self) {
+    make expected := "[f'{number:03d}' for number in range(1, 201)]"
+    make actual_ids := "[requirement_id for requirement_id, _ in self.rows]"
+    make _ := self["assertEqual"](actual_ids, expected)
+}
+
+craft RequirementTraceabilityTests__test_each_requirement_has_its_matching_acceptance_gate(self) {
+    each _item in self["rows"] {
+        # py-with: self.subTest(requirement=requirement_id)
+        make _ := self["assertEqual"](gate_id, requirement_id)
+    }
+}
+
+craft RequirementTraceabilityTests__test_ledger_does_not_promote_unverified_work(self) {
+    each line in self["text"]["splitlines"]() {
+        if (not re["match"]("^\\|\\s*\\d{3}\\s*\\|", line)) {
+            continue
+        }
+        make cells := "[cell.strip() for cell in line.strip('|').split('|')]"
+        make _ := self["assertGreaterEqual"](len(cells), 6, line)
+        make status := cells[3]
+        make _ := self["assertFalse"](status["startswith"]("IMPLEMENTED"), line)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"](2)
+}

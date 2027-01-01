@@ -1,0 +1,41 @@
+import "../../automation/reaper/microbudget_result.rpr" as budget
+
+make weekly := budget.oplague_budget_calculate_result(500, "weekly", {})
+assert(weekly["schema"] == "oplague.microbudget.v1" and
+    weekly["planned_uah"] == 500 and weekly["remaining_uah"] == 0 and
+    weekly["within_budget"] == true,
+    "OPL-BUDGET-T001: weekly 500 UAH plan")
+
+make over := budget.oplague_budget_calculate_result(500, "weekly",
+    {"food": 350, "transport": 200})
+assert(over["planned_uah"] == 650 and over["over_budget_uah"] == 150 and
+    over["within_budget"] == false,
+    "OPL-BUDGET-T002: partial overrides and over-budget amount")
+
+make coffee := budget.oplague_budget_calculate_result(500, "coffee", {})
+assert(coffee["allocations"][4]["amount_uah"] == 460 and
+    coffee["allocations"][5]["amount_uah"] == 40,
+    "OPL-BUDGET-T003: coffee scenario allocations")
+
+make prices := weekly["reference_prices"]
+assert(size(prices) == 14 and prices[1]["item"] == "Гречка" and
+    prices[1]["min_uah"] == 75 and prices[1]["max_uah"] == 88,
+    "OPL-BUDGET-T004: preserve user-supplied price reference")
+
+assert(weekly["transport_estimates"]["Днепр"]["метро"] == 10,
+    "OPL-BUDGET-T005: preserve transport estimates")
+assert(contains(weekly["price_basis"], "не являются"),
+    "OPL-BUDGET-T006: price basis must remain explicit")
+
+assert(is_err(try_call(budget.oplague_budget_calculate_result, -1, "weekly", {})),
+    "OPL-BUDGET-T007: negative budget rejected")
+assert(is_err(try_call(budget.oplague_budget_calculate_result, 500, "unknown", {})),
+    "OPL-BUDGET-T008: unknown scenario rejected")
+assert(is_err(try_call(budget.oplague_budget_calculate_result, 500, "weekly",
+    {"unknown": 1})),
+    "OPL-BUDGET-T009: unknown override category rejected")
+assert(is_err(try_call(budget.oplague_budget_calculate_result, 500, "weekly",
+    {"food": -1})),
+    "OPL-BUDGET-T010: negative allocation rejected")
+
+emit "OPLAGUE_MICROBUDGET_RESULT_CONFORMANCE:PASS"

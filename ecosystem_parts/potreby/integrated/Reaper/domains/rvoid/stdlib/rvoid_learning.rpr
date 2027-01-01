@@ -1,0 +1,344 @@
+# RVoid Learning Governance v1.
+# Reaper validates dataset admission and candidate promotion evidence only.
+# Training, tensor execution, hash verification, signatures and weight I/O
+# remain trusted host responsibilities until their runtime contracts exist.
+
+export make RVOID_LEARNING_SAMPLE_SCHEMA := "rvoid.training-sample.v1"
+export make RVOID_LEARNING_DATASET_SCHEMA := "rvoid.training-dataset.v1"
+export make RVOID_LEARNING_POLICY_SCHEMA := "rvoid.training-policy.v1"
+export make RVOID_LEARNING_EVALUATION_SCHEMA := "rvoid.learning-evaluation.v1"
+
+export make RVOID_LEARNING_MAX_SAMPLES := 4096
+export make RVOID_LEARNING_MAX_EPOCHS := 1000
+export make RVOID_LEARNING_MAX_BATCH_SIZE := 512
+export make RVOID_LEARNING_MAX_WEIGHT_MILLI := 1000
+export make RVOID_LEARNING_MAX_ACCURACY_PPM := 1000000
+
+# Sample record:
+# [schema, sample_id, input_ref, target_ref, source_kind, provenance_ref,
+#  input_sha256, target_sha256, consent, consent_ref, redacted, redaction_ref,
+#  human_reviewed, review_ref, label_state, split, weight_milli, created_at_ms]
+# References are opaque host handles; plaintext prompts and targets do not enter
+# the governance module. The trusted host must verify the actual SHA-256 bytes.
+export craft training_sample(sample_id, input_ref, target_ref, source_kind,
+                             provenance_ref, input_sha256, target_sha256,
+                             consent, consent_ref, redacted, redaction_ref,
+                             human_reviewed, review_ref, label_state, split,
+                             weight_milli, created_at_ms) {
+    yield [
+        RVOID_LEARNING_SAMPLE_SCHEMA, sample_id, input_ref, target_ref,
+        source_kind, provenance_ref, input_sha256, target_sha256,
+        consent, consent_ref, redacted, redaction_ref, human_reviewed,
+        review_ref, label_state, split, weight_milli, created_at_ms
+    ]
+}
+
+# Dataset record:
+# [schema, dataset_id, samples, dataset_sha256, created_at_ms]
+export craft training_dataset(dataset_id, samples, dataset_sha256, created_at_ms) {
+    yield [
+        RVOID_LEARNING_DATASET_SCHEMA, dataset_id, samples,
+        dataset_sha256, created_at_ms
+    ]
+}
+
+# Policy record:
+# [schema, policy_id, max_epochs, batch_size, learning_rate_q16,
+#  gradient_clip_q16, max_train_samples, allow_verified_synthetic,
+#  require_human_review, early_stop_patience, min_loss_improvement_q16]
+export craft training_policy(policy_id, max_epochs, batch_size,
+                             learning_rate_q16, gradient_clip_q16,
+                             max_train_samples, allow_verified_synthetic,
+                             require_human_review, early_stop_patience,
+                             min_loss_improvement_q16) {
+    yield [
+        RVOID_LEARNING_POLICY_SCHEMA, policy_id, max_epochs, batch_size,
+        learning_rate_q16, gradient_clip_q16, max_train_samples,
+        allow_verified_synthetic, require_human_review,
+        early_stop_patience, min_loss_improvement_q16
+    ]
+}
+
+# Evaluation record:
+# [schema, candidate_sha256, baseline_sha256, dataset_sha256,
+#  validation_samples, validation_candidate_loss_q16, validation_baseline_loss_q16,
+#  validation_candidate_accuracy_ppm, validation_baseline_accuracy_ppm,
+#  test_samples, test_candidate_loss_q16, test_baseline_loss_q16,
+#  test_candidate_accuracy_ppm, test_baseline_accuracy_ppm,
+#  safety_regressions, human_approved, approval_ref, artifact_ref]
+export craft learning_evaluation(candidate_sha256, baseline_sha256,
+                                 dataset_sha256, validation_samples,
+                                 validation_candidate_loss_q16,
+                                 validation_baseline_loss_q16,
+                                 validation_candidate_accuracy_ppm,
+                                 validation_baseline_accuracy_ppm,
+                                 test_samples, test_candidate_loss_q16,
+                                 test_baseline_loss_q16,
+                                 test_candidate_accuracy_ppm,
+                                 test_baseline_accuracy_ppm,
+                                 safety_regressions, human_approved,
+                                 approval_ref, artifact_ref) {
+    yield [
+        RVOID_LEARNING_EVALUATION_SCHEMA, candidate_sha256, baseline_sha256,
+        dataset_sha256, validation_samples, validation_candidate_loss_q16,
+        validation_baseline_loss_q16, validation_candidate_accuracy_ppm,
+        validation_baseline_accuracy_ppm, test_samples, test_candidate_loss_q16,
+        test_baseline_loss_q16, test_candidate_accuracy_ppm,
+        test_baseline_accuracy_ppm, safety_regressions, human_approved,
+        approval_ref, artifact_ref
+    ]
+}
+
+craft _rvoid_learning_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+craft _rvoid_learning_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and
+        value >= minimum and value <= maximum
+}
+
+craft _rvoid_learning_digest_shape(value) {
+    # Shape only. This function does not authenticate content or signatures.
+    yield kind(value) == "text" and size(value) == 64
+}
+
+export craft validate_training_sample(sample) {
+    when kind(sample) != "list" or size(sample) != 18 {
+        yield "RVOID-LEARNING-SAMPLE-0001: sample record must contain 18 fields"
+    }
+    when sample[0] != RVOID_LEARNING_SAMPLE_SCHEMA {
+        yield "RVOID-LEARNING-SAMPLE-0002: sample schema is unsupported"
+    }
+    when not _rvoid_learning_text(sample[1], 128) or
+        not _rvoid_learning_text(sample[2], 512) or
+        not _rvoid_learning_text(sample[3], 512) or
+        not _rvoid_learning_text(sample[5], 512) {
+        yield "RVOID-LEARNING-SAMPLE-0003: sample, input, target and provenance references are required"
+    }
+    when not contains(["user_feedback", "curated", "synthetic_verified"], sample[4]) {
+        yield "RVOID-LEARNING-SAMPLE-0004: source kind is not registered"
+    }
+    when not _rvoid_learning_digest_shape(sample[6]) or
+        not _rvoid_learning_digest_shape(sample[7]) {
+        yield "RVOID-LEARNING-SAMPLE-0005: input and target SHA-256 fields must contain 64 characters"
+    }
+    when kind(sample[8]) != "boolean" or kind(sample[10]) != "boolean" or
+        kind(sample[12]) != "boolean" {
+        yield "RVOID-LEARNING-SAMPLE-0006: consent, redaction and review flags must be boolean"
+    }
+    when not sample[10] or not _rvoid_learning_text(sample[11], 512) {
+        yield "RVOID-LEARNING-SAMPLE-0007: every sample requires redaction and redaction-evidence references"
+    }
+    when sample[4] == "user_feedback" and (
+        not sample[8] or not _rvoid_learning_text(sample[9], 512)
+    ) {
+        yield "RVOID-LEARNING-SAMPLE-0013: user feedback requires explicit consent and a consent-evidence reference"
+    }
+    when sample[4] == "synthetic_verified" and (
+        not sample[12] or not _rvoid_learning_text(sample[13], 512)
+    ) {
+        yield "RVOID-LEARNING-SAMPLE-0008: synthetic targets require human review and a review-evidence reference"
+    }
+    when sample[12] and not _rvoid_learning_text(sample[13], 512) {
+        yield "RVOID-LEARNING-SAMPLE-0014: reviewed samples require a review-evidence reference"
+    }
+    when not contains(["approved", "pending", "rejected"], sample[14]) {
+        yield "RVOID-LEARNING-SAMPLE-0009: label state is invalid"
+    }
+    when not contains(["train", "validation", "test"], sample[15]) {
+        yield "RVOID-LEARNING-SAMPLE-0010: split must be train, validation or test"
+    }
+    when not _rvoid_learning_integer(sample[16], 1, RVOID_LEARNING_MAX_WEIGHT_MILLI) {
+        yield "RVOID-LEARNING-SAMPLE-0011: weight_milli must be in 1..1000"
+    }
+    when not _rvoid_learning_integer(sample[17], 1, 9223372036854775807) {
+        yield "RVOID-LEARNING-SAMPLE-0012: creation timestamp must be a positive integer in milliseconds"
+    }
+    yield ""
+}
+
+export craft validate_training_dataset(dataset) {
+    when kind(dataset) != "list" or size(dataset) != 5 {
+        yield "RVOID-LEARNING-DATASET-0001: dataset record must contain 5 fields"
+    }
+    when dataset[0] != RVOID_LEARNING_DATASET_SCHEMA {
+        yield "RVOID-LEARNING-DATASET-0002: dataset schema is unsupported"
+    }
+    when not _rvoid_learning_text(dataset[1], 128) or
+        not _rvoid_learning_digest_shape(dataset[3]) or
+        not _rvoid_learning_integer(dataset[4], 1, 9223372036854775807) {
+        yield "RVOID-LEARNING-DATASET-0003: dataset identity, digest or timestamp is invalid"
+    }
+    when kind(dataset[2]) != "list" or size(dataset[2]) < 3 or
+        size(dataset[2]) > RVOID_LEARNING_MAX_SAMPLES {
+        yield "RVOID-LEARNING-DATASET-0004: dataset must contain 3..4096 samples"
+    }
+
+    vary sample_ids := []
+    vary input_digests := []
+    vary train_count := 0
+    vary validation_count := 0
+    vary test_count := 0
+    each sample in dataset[2] {
+        make problem := validate_training_sample(sample)
+        when problem != "" { yield problem }
+        when contains(sample_ids, sample[1]) {
+            yield "RVOID-LEARNING-DATASET-0005: sample identifiers must be unique"
+        }
+        when contains(input_digests, sample[6]) {
+            yield "RVOID-LEARNING-DATASET-0006: identical input content cannot cross or duplicate dataset splits"
+        }
+        change sample_ids := push(sample_ids, sample[1])
+        change input_digests := push(input_digests, sample[6])
+        when sample[15] == "train" { change train_count := train_count + 1 }
+        when sample[15] == "validation" { change validation_count := validation_count + 1 }
+        when sample[15] == "test" { change test_count := test_count + 1 }
+    }
+    when train_count == 0 or validation_count == 0 or test_count == 0 {
+        yield "RVOID-LEARNING-DATASET-0007: dataset requires non-empty train, validation and sealed test splits"
+    }
+    yield ""
+}
+
+export craft validate_training_policy(policy) {
+    when kind(policy) != "list" or size(policy) != 11 {
+        yield "RVOID-LEARNING-POLICY-0001: policy record must contain 11 fields"
+    }
+    when policy[0] != RVOID_LEARNING_POLICY_SCHEMA or
+        not _rvoid_learning_text(policy[1], 128) {
+        yield "RVOID-LEARNING-POLICY-0002: policy schema or identifier is invalid"
+    }
+    when not _rvoid_learning_integer(policy[2], 1, RVOID_LEARNING_MAX_EPOCHS) or
+        not _rvoid_learning_integer(policy[3], 1, RVOID_LEARNING_MAX_BATCH_SIZE) {
+        yield "RVOID-LEARNING-POLICY-0003: epoch or batch limit is outside the supported bound"
+    }
+    when not _rvoid_learning_integer(policy[4], 1, 6554) or
+        not _rvoid_learning_integer(policy[5], 1, 6553600) {
+        yield "RVOID-LEARNING-POLICY-0004: Q16.16 learning rate or gradient clip is outside the safe envelope"
+    }
+    when not _rvoid_learning_integer(policy[6], 1, RVOID_LEARNING_MAX_SAMPLES) {
+        yield "RVOID-LEARNING-POLICY-0005: maximum training sample count is invalid"
+    }
+    when kind(policy[7]) != "boolean" or policy[8] != true {
+        yield "RVOID-LEARNING-POLICY-0006: policy must explicitly configure synthetic use and require human review"
+    }
+    when not _rvoid_learning_integer(policy[9], 1, 100) or
+        not _rvoid_learning_integer(policy[10], 0, 65536) {
+        yield "RVOID-LEARNING-POLICY-0007: patience or minimum loss improvement is invalid"
+    }
+    yield ""
+}
+
+export craft training_admit(dataset, policy) {
+    make dataset_problem := validate_training_dataset(dataset)
+    when dataset_problem != "" { yield ["deny", dataset_problem] }
+    make policy_problem := validate_training_policy(policy)
+    when policy_problem != "" { yield ["deny", policy_problem] }
+
+    vary train_count := 0
+    vary validation_count := 0
+    vary test_count := 0
+    each sample in dataset[2] {
+        when sample[4] == "synthetic_verified" and not policy[7] {
+            yield ["deny", "RVOID-LEARNING-ADMIT-0003: verified synthetic samples are disabled in every dataset split"]
+        }
+        when sample[14] != "approved" {
+            yield ["deny", "RVOID-LEARNING-ADMIT-0001: every train, validation and test label must be approved"]
+        }
+        when policy[8] and not sample[12] {
+            yield ["deny", "RVOID-LEARNING-ADMIT-0002: policy requires human-reviewed samples in every dataset split"]
+        }
+        when sample[15] == "train" { change train_count := train_count + 1 }
+        when sample[15] == "validation" { change validation_count := validation_count + 1 }
+        when sample[15] == "test" { change test_count := test_count + 1 }
+    }
+    when train_count > policy[6] {
+        yield ["deny", "RVOID-LEARNING-ADMIT-0006: training sample count exceeds policy quota"]
+    }
+    yield [
+        "admit", dataset[1], train_count, validation_count, test_count,
+        policy[3], policy[2], "test_split_sealed", "host_training_engine_required"
+    ]
+}
+
+export craft validate_learning_evaluation(report) {
+    when kind(report) != "list" or size(report) != 18 {
+        yield "RVOID-LEARNING-EVAL-0001: evaluation record must contain 18 fields"
+    }
+    when report[0] != RVOID_LEARNING_EVALUATION_SCHEMA {
+        yield "RVOID-LEARNING-EVAL-0002: evaluation schema is unsupported"
+    }
+    when not _rvoid_learning_digest_shape(report[1]) or
+        not _rvoid_learning_digest_shape(report[2]) or
+        not _rvoid_learning_digest_shape(report[3]) {
+        yield "RVOID-LEARNING-EVAL-0003: candidate, baseline and dataset digests must contain 64 characters"
+    }
+    when report[1] == report[2] {
+        yield "RVOID-LEARNING-EVAL-0004: candidate must differ from the baseline artifact"
+    }
+    when not _rvoid_learning_integer(report[4], 1, RVOID_LEARNING_MAX_SAMPLES) or
+        not _rvoid_learning_integer(report[9], 1, RVOID_LEARNING_MAX_SAMPLES) {
+        yield "RVOID-LEARNING-EVAL-0005: validation and test sample counts are invalid"
+    }
+    when not _rvoid_learning_integer(report[5], 0, 9223372036854775807) or
+        not _rvoid_learning_integer(report[6], 0, 9223372036854775807) or
+        not _rvoid_learning_integer(report[10], 0, 9223372036854775807) or
+        not _rvoid_learning_integer(report[11], 0, 9223372036854775807) {
+        yield "RVOID-LEARNING-EVAL-0006: validation or test Q16.16 loss is invalid"
+    }
+    when not _rvoid_learning_integer(report[7], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
+        not _rvoid_learning_integer(report[8], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
+        not _rvoid_learning_integer(report[12], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
+        not _rvoid_learning_integer(report[13], 0, RVOID_LEARNING_MAX_ACCURACY_PPM) or
+        not _rvoid_learning_integer(report[14], 0, 100000) {
+        yield "RVOID-LEARNING-EVAL-0007: validation/test accuracy or safety regression count is invalid"
+    }
+    when kind(report[15]) != "boolean" or
+        not _rvoid_learning_text(report[17], 512) {
+        yield "RVOID-LEARNING-EVAL-0008: approval state and candidate artifact reference are required"
+    }
+    when report[15] and not _rvoid_learning_text(report[16], 512) {
+        yield "RVOID-LEARNING-EVAL-0009: approved candidate requires an approval-evidence reference"
+    }
+    yield ""
+}
+
+export craft candidate_admit(dataset, policy, report) {
+    make admission := training_admit(dataset, policy)
+    when admission[0] != "admit" { yield admission }
+    make report_problem := validate_learning_evaluation(report)
+    when report_problem != "" { yield ["deny", report_problem] }
+    when report[3] != dataset[3] {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0001: evaluation dataset digest does not match the admitted dataset"]
+    }
+
+    vary validation_count := 0
+    vary test_count := 0
+    each sample in dataset[2] {
+        when sample[15] == "validation" { change validation_count := validation_count + 1 }
+        when sample[15] == "test" { change test_count := test_count + 1 }
+    }
+    when report[4] != validation_count or report[9] != test_count {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0002: evaluation must cover the complete validation and sealed test splits"]
+    }
+    when not report[15] {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0003: explicit human approval is required"]
+    }
+    when report[14] != 0 {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0004: safety regressions block candidate admission"]
+    }
+    when report[5] >= report[6] or report[6] - report[5] < policy[10] {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0005: validation loss did not meet the required improvement"]
+    }
+    when report[7] < report[8] {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0006: validation accuracy regressed"]
+    }
+    when report[10] > report[11] or report[12] < report[13] {
+        yield ["deny", "RVOID-LEARNING-CANDIDATE-0007: sealed test loss or accuracy regressed"]
+    }
+    yield [
+        "candidate_ready", report[1], report[2], report[3],
+        report[16], report[17], "atomic_backup_canary_and_rollback_required"
+    ]
+}

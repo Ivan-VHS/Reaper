@@ -1,0 +1,101 @@
+# Pytyliki Workbench shell contract.
+# Reaper owns page policy; the native C11 workbench remains the read-only host adapter.
+
+export craft page_valid(page) {
+    when kind(page) != "text" { yield false }
+    yield page == "overview" or page == "processor" or page == "measurements" or page == "memory" or page == "workloads" or page == "results" or page == "diagnostics" or page == "devices" or page == "settings"
+}
+
+export craft page_capability(page) {
+    when not page_valid(page) { yield "" }
+    when page == "overview" or page == "processor" { yield "host.profile.read" }
+    when page == "measurements" or page == "workloads" { yield "processor.measure" }
+    when page == "memory" { yield "memory.inspect" }
+    when page == "results" { yield "measurement.report.read" }
+    when page == "diagnostics" { yield "source.inspect" }
+    when page == "devices" { yield "device.metadata.read" }
+    yield "workbench.preferences.write"
+}
+
+export craft action_valid(page, action) {
+    when not page_valid(page) or kind(action) != "text" { yield false }
+    when page == "overview" { yield action == "browse" or action == "search" }
+    when page == "processor" { yield action == "inspect-topology" or action == "inspect-isa" or action == "inspect-cache" }
+    when page == "measurements" { yield action == "configure-suite" or action == "run-measurement" or action == "export-report" }
+    when page == "memory" { yield action == "inspect-snapshot" or action == "compare-snapshots" }
+    when page == "workloads" { yield action == "list-workloads" or action == "run-workload" }
+    when page == "results" { yield action == "inspect-result" or action == "compare-results" or action == "export-report" }
+    when page == "diagnostics" { yield action == "inspect-source" or action == "export-diagnostics" }
+    when page == "devices" { yield action == "list-read-only" or action == "inspect-metadata" }
+    yield action == "inspect" or action == "save-preferences"
+}
+
+export craft dispatch_decision(page, action, scope, capability_granted, confirmed) {
+    when not page_valid(page) { yield "deny-unknown-page" }
+    when not action_valid(page, action) { yield "deny-unknown-action" }
+    when kind(scope) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" { yield "deny-invalid-authority" }
+    when scope != "pytyliki_workbench" { yield "deny-scope" }
+    when capability_granted != true { yield "deny-capability" }
+    when (action == "run-measurement" or action == "run-workload") and confirmed != true { yield "deny-confirmation" }
+    yield "dispatch-read-only-workbench"
+}
+
+export craft measurement_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 5 { yield false }
+    when kind(profile[0]) != "number" or kind(profile[1]) != "number" or kind(profile[2]) != "number" or kind(profile[3]) != "number" or kind(profile[4]) != "boolean" { yield false }
+    when profile[0] < 1 or profile[0] > 30 or profile[1] < 1 or profile[1] > 1000000 { yield false }
+    when profile[2] < 1 or profile[2] > 32 or profile[3] < 0 or profile[3] > 60000 { yield false }
+    yield true
+}
+
+export craft host_mutation_decision(action) {
+    when kind(action) != "text" { yield "deny-invalid-action" }
+    when action == "change-clock" or action == "change-voltage" or action == "change-firmware" or action == "change-affinity" or action == "write-device-register" { yield "deny-out-of-scope" }
+    yield "deny-no-host-mutation-capability"
+}
+
+export craft shell_component_valid(component) {
+    when kind(component) != "text" { yield false }
+    yield component == "window-frame" or component == "navigation-rail" or component == "command-palette" or component == "search-field" or component == "status-bar" or component == "notification-center" or component == "result-inspector" or component == "workload-toolbar" or component == "accessible-chart"
+}
+
+export craft layout_profile_valid(layout) {
+    when kind(layout) != "list" or size(layout) != 6 { yield false }
+    when kind(layout[0]) != "number" or kind(layout[1]) != "number" or kind(layout[2]) != "number" or kind(layout[3]) != "number" or kind(layout[4]) != "number" or kind(layout[5]) != "boolean" { yield false }
+    when layout[0] < 640 or layout[0] > 16384 or layout[1] < 480 or layout[1] > 16384 { yield false }
+    when layout[2] < 0.75 or layout[2] > 2.5 or layout[3] < 1 or layout[3] > 12 or layout[4] < 44 or layout[4] > 128 { yield false }
+    yield true
+}
+
+export craft motion_duration(requested, reduced, eco) {
+    when kind(requested) != "number" or kind(reduced) != "boolean" or kind(eco) != "boolean" { yield 0 }
+    when requested < 0 { yield 0 }
+    when reduced { yield 0 }
+    when eco and requested > 80 { yield 80 }
+    when requested > 600 { yield 600 }
+    yield requested
+}
+
+export craft search_query_valid(query) {
+    when kind(query) != "text" { yield false }
+    yield size(trim(query)) > 0 and size(query) <= 256
+}
+
+export craft shell_manifest() {
+    yield {
+        "schema": "vhs.application-shell.v1",
+        "product": "Pytyliki Processor Workbench",
+        "layout": "measurement-workbench",
+        "navigation": ["overview", "processor", "measurements", "memory", "workloads", "results", "diagnostics", "devices", "settings"],
+        "chrome": ["title-bar", "navigation-rail", "search-field", "notification-center", "status-bar"],
+        "panels": [
+            {"id": "processor-topology", "dock": "center", "role": "read-only-processor-map"},
+            {"id": "measurement-config", "dock": "left", "role": "bounded-measurement-setup"},
+            {"id": "live-metrics", "dock": "right", "role": "measured-telemetry"},
+            {"id": "run-history", "dock": "bottom", "role": "repeatable-results"}
+        ],
+        "interaction": {"keyboard_first": true, "minimum_target_px": 44, "device_access": "read-only"},
+        "accessibility": {"reduced_motion": true, "high_contrast": true, "scale_min": 0.75, "scale_max": 2.5},
+        "visualization": {"charts": "accessible", "units": "explicit", "unknown_values": "not-reported"}
+    }
+}

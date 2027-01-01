@@ -1,0 +1,99 @@
+# Converted from Python: integrated/DAK/DAK/ecosystem/client.py
+# Target language: Reaper (.rpr)
+
+# Loopback-only client for submitting producer-asserted evidence envelopes.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import ipaddress
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: from urllib.error import HTTPError, URLError
+# py-import: from urllib.parse import urlsplit
+# py-import: from urllib.request import Request, urlopen
+# py-import: from typing import Any
+# py-import: from .evidence_gateway import EvidenceGatewayError, MAX_ENVELOPE_BYTES, SCHEMA, _canonical
+# class EvidenceClientError(ValueError)
+# Evidence endpoint, credential, or submission error.
+craft validate_endpoint(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise EvidenceClientError('endpoint must be a URL')
+    }
+    # py-try
+    make parsed := urlsplit(value)
+    make address := ipaddress["ip_address"]((parsed["hostname"] or ""))
+    # py-except ValueError
+    # py-stmt: raise EvidenceClientError('endpoint must use an explicit loopback IP address') from error
+    if ((parsed["scheme"] != "http") or (not address["is_loopback"]) or (address["version"] != 4)) {
+        # py-stmt: raise EvidenceClientError('evidence submissions are restricted to IPv4 loopback HTTP')
+    }
+    if ((parsed["port"] == nothing) or (not ((1 <= parsed["port"]) and (parsed["port"] <= 65535)))) {
+        # py-stmt: raise EvidenceClientError('endpoint must declare a valid port')
+    }
+    if ((parsed["username"] != nothing) or (parsed["password"] != nothing) or parsed["query"] or parsed["fragment"]) {
+        # py-stmt: raise EvidenceClientError('endpoint cannot contain credentials, query parameters, or fragments')
+    }
+    if (not (parsed["path"] in ["", "/"])) {
+        # py-stmt: raise EvidenceClientError('endpoint base path must be empty')
+    }
+    yield "http://" ++ text(address) ++ ":" ++ text(parsed["port"])
+}
+
+craft submit_envelope(envelope) {
+    make base := validate_endpoint(endpoint)
+    if ((not isinstance(token, str)) or (len(token) < 32)) {
+        # py-stmt: raise EvidenceClientError('bearer token must contain at least 32 characters')
+    }
+    if ((not isinstance(envelope, dict)) or (envelope["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise EvidenceClientError('input must be a valid ivhs.evidence-envelope.v1 object')
+    }
+    make body := _canonical(envelope)
+    if (len(body) > MAX_ENVELOPE_BYTES) {
+        # py-stmt: raise EvidenceClientError('evidence envelope exceeds the configured size limit')
+    }
+    if (isinstance(timeout_seconds, bool) or (not isinstance(timeout_seconds, [int, float])) or (not ((0.1 <= timeout_seconds) and (timeout_seconds <= 30)))) {
+        # py-stmt: raise EvidenceClientError('timeout_seconds must be in 0.1..30')
+    }
+    make request := Request((base + "/v1/ecosystem/evidence"), body, "POST", {"Authorization": ("Bearer " + token), "Content-Type": "application/json", "Accept": "application/json"})
+    # py-try
+    # py-with: urlopen(request, timeout=float(timeout_seconds))
+    if (not ("application/json" in response["headers"]["get"]("Content-Type", ""))) {
+        # py-stmt: raise EvidenceClientError('evidence gateway returned an unexpected content type')
+    }
+    make result := json["loads"](response["read"]((MAX_ENVELOPE_BYTES + 1))["decode"]("utf-8"))
+    # py-except HTTPError
+    make detail := error["read"](2048)["decode"]("utf-8", "replace")
+    # py-stmt: raise EvidenceClientError(f'evidence gateway rejected request (HTTP {error.code}): {detail}') from error
+    # py-except URLError
+    # py-stmt: raise EvidenceClientError(f'cannot reach the local evidence gateway: {error.reason}') from error
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise EvidenceClientError('evidence gateway returned invalid JSON') from error
+    if ((not isinstance(result, dict)) or (result["get"]("trust_level") != "producer_asserted_unverified")) {
+        # py-stmt: raise EvidenceClientError('gateway response did not preserve the unverified trust level')
+    }
+    if (result["get"]("authorizes_actions") != false) {
+        # py-stmt: raise EvidenceClientError('gateway response violates the no-authority evidence contract')
+    }
+    yield result
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("dak-evidence-submit")
+    make _ := parser["add_argument"]("--envelope", true, Path, "complete ivhs.evidence-envelope.v1 JSON file")
+    make _ := parser["add_argument"]("--endpoint", os["environ"]["get"]("DAK_EVIDENCE_ENDPOINT", "http://127.0.0.1:8765"))
+    make _ := parser["add_argument"]("--token-env", "DAK_DN_API_TOKEN", "environment variable containing the bearer token")
+    make _ := parser["add_argument"]("--timeout", float, 5.0)
+    make args := parser["parse_args"](argv)
+    make token := os["environ"]["get"](args["token_env"], "")
+    # py-try
+    make envelope := json["loads"](args["envelope"]["read_text"]("utf-8"))
+    make result := submit_envelope(envelope, args["endpoint"], token, args["timeout"])
+    # py-except (OSError, json.JSONDecodeError, EvidenceClientError)
+    make _ := parser["exit"](2, "dak-evidence-submit: " ++ text(error) ++ "\n")
+    emit json["dumps"]({"event_id": result["event"]["event_id"], "event_sha256": result["event_sha256"], "trust_level": result["trust_level"], "signature_status": result["signature_status"], "authorizes_actions": result["authorizes_actions"]}, false, true)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,113 @@
+# Converted from Python: integrated/Reaper/tests/test_functionalitet.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import FunctionalitetError, FunctionalitetRegistry, FunctionalitetSpec, Interpreter, ReaperRuntimeError, build_functionalitet, functionalitet_kinds
+# py-import: from reaper.typecheck import check_source
+# class FunctionalitetDescriptorTests(unittest.TestCase)
+craft FunctionalitetDescriptorTests__test_all_twenty_categories_are_registered(self) {
+    make kinds := functionalitet_kinds()
+    make _ := self["assertEqual"](len(kinds), 20)
+    make _ := self["assertEqual"](len("{item['id'] for item in kinds}"), 20)
+    make _ := self["assertEqual"](FunctionalitetSpec["from_mapping"]({"name": "reaper.syntax.sql", "kind": "Настройщик функционалитета"})["kind"], "syntax_extension")
+    make _ := self["assertEqual"](FunctionalitetSpec["from_mapping"]({"name": "reaper.sql", "kind": "Синтаксическое расширение"})["kind"], "syntax_extension")
+}
+
+craft FunctionalitetDescriptorTests__test_descriptor_normalization_and_caller_isolation(self) {
+    make parameters := {"dialect": "ansi", "limits": {"depth": 64}}
+    make descriptor := build_functionalitet({"name": "reaper.sql", "kind": "language_extension", "version": "1.2.3", "provides": ["syntax.sql", "query.plan"], "parameters": parameters})
+    # py-assign: parameters['limits']['depth'] = 1
+    vary _tmp_assign := 1
+    make _ := self["assertEqual"](descriptor["schema"], "reaper.functionalitet/v1")
+    make _ := self["assertEqual"](descriptor["parameters"]["limits"]["depth"], 64)
+    make _ := self["assertEqual"](descriptor["kind"], "language_extension")
+    make _ := self["assertFalse"](descriptor["enabled"])
+}
+
+craft FunctionalitetDescriptorTests__test_invalid_descriptor_is_rejected(self) {
+    # py-with: self.assertRaises(FunctionalitetError)
+    make _ := build_functionalitet({"name": "Not.Valid", "kind": "language_extension"})
+    # py-with: self.assertRaises(FunctionalitetError)
+    make _ := build_functionalitet({"name": "reaper.sql", "kind": "not-a-kind"})
+    # py-with: self.assertRaises(FunctionalitetError)
+    make _ := build_functionalitet({"name": "reaper.sql", "kind": "language_extension", "enabled": "yes"})
+    # py-with: self.assertRaises(FunctionalitetError)
+    make _ := build_functionalitet({"name": "reaper.sql", "kind": "language_extension", "parameters": {"not_json": object()}})
+}
+
+craft FunctionalitetDescriptorTests__test_registry_dependency_activation_and_disable_guard(self) {
+    make registry := FunctionalitetRegistry()
+    make _ := registry["register"]({"name": "reaper.core", "kind": "language_core_extension", "provides": ["core.contracts"]})
+    make _ := registry["register"]({"name": "reaper.sql", "kind": "language_adapter", "requires": ["reaper.core"], "provides": ["sql.query"]})
+    make _ := registry["enable"]("reaper.sql")
+    make _ := self["assertTrue"](registry["supports"]("reaper.core", "core.contracts"))
+    make _ := self["assertTrue"](registry["supports"]("reaper.sql", "sql.query"))
+    # py-with: self.assertRaisesRegex(FunctionalitetError, 'dependents')
+    make _ := registry["disable"]("reaper.core")
+    make _ := self["assertTrue"](registry["disable"]("reaper.sql"))
+    make _ := self["assertTrue"](registry["disable"]("reaper.core"))
+}
+
+craft FunctionalitetDescriptorTests__test_missing_dependency_and_cycles_are_rejected(self) {
+    make registry := FunctionalitetRegistry()
+    # py-with: self.assertRaisesRegex(FunctionalitetError, 'not registered')
+    make _ := registry["register"]({"name": "reaper.sql", "kind": "language_adapter", "requires": ["reaper.missing"], "enabled": true})
+    make cyclic := FunctionalitetRegistry()
+    make _ := cyclic["register"]({"name": "reaper.alpha", "kind": "language_extension", "requires": ["reaper.beta"]})
+    # py-with: self.assertRaisesRegex(FunctionalitetError, 'cycle')
+    make _ := cyclic["register"]({"name": "reaper.beta", "kind": "language_extension", "requires": ["reaper.alpha"]})
+}
+
+craft FunctionalitetDescriptorTests__test_extend_inherits_parent_capabilities_and_parameters(self) {
+    make registry := FunctionalitetRegistry()
+    make _ := registry["register"]({"name": "reaper.base", "kind": "language_extension", "provides": ["core.base"], "parameters": {"dialect": "base", "depth": 8}})
+    make derived := registry["extend"]("reaper.base", {"name": "reaper.sql", "provides": ["syntax.sql"], "parameters": {"dialect": "ansi"}})
+    make _ := self["assertEqual"](derived["requires"], ["reaper.base"])
+    make _ := self["assertEqual"](derived["provides"], ["core.base", "syntax.sql"])
+    make _ := self["assertEqual"](derived["parameters"], {"dialect": "ansi", "depth": 8})
+}
+
+# class FunctionalitetLanguageTests(unittest.TestCase)
+craft FunctionalitetLanguageTests__run_source(self, source, engine) {
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, engine)
+    yield output
+}
+
+craft FunctionalitetLanguageTests__assert_both_engines(self, source, expected) {
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        make _ := self["assertEqual"](self["run_source"](source, engine), expected)
+    }
+}
+
+craft FunctionalitetLanguageTests__test_functionalitet_is_available_in_both_execution_engines(self) {
+    make source := "\n        make sql := functionalitet({\n            name: \"reaper.sql\",\n            kind: \"Настройщик функционалитета\",\n            version: \"1.0.0\",\n            provides: [\"syntax.sql\", \"query.plan\"],\n            parameters: {dialect: \"ansi\", max_depth: 64}\n        })\n        functionalitet_register(sql)\n        functionalitet_enable(\"reaper.sql\")\n        emit functionalitet_supports(\"reaper.sql\", \"syntax.sql\")\n        emit get(functionalitet_get(\"reaper.sql\"), \"kind\")\n        emit size(functionalitet_kinds())\n        "
+    make _ := self["assert_both_engines"](source, ["true", "syntax_extension", "20"])
+    make _ := self["assertTrue"](check_source(source)["ok"])
+}
+
+craft FunctionalitetLanguageTests__test_language_can_derive_and_register_an_extension(self) {
+    make source := "\n        make core := functionalitet({\n            name: \"reaper.core\",\n            kind: \"language_core_extension\",\n            provides: [\"core.contracts\"]\n        })\n        functionalitet_register(core)\n        make sql := functionalitet_extend(\"reaper.core\", {\n            name: \"reaper.sql\",\n            kind: \"language_adapter\",\n            provides: [\"sql.query\"]\n        })\n        functionalitet_register(sql)\n        functionalitet_enable(\"reaper.sql\")\n        emit functionalitet_supports(\"reaper.core\", \"core.contracts\")\n        emit functionalitet_supports(\"reaper.sql\", \"sql.query\")\n        "
+    make _ := self["assert_both_engines"](source, ["true", "true"])
+}
+
+craft FunctionalitetLanguageTests__test_invalid_runtime_state_is_reported_as_language_error(self) {
+    make source := "\n        make base := functionalitet({\n            name: \"reaper.base\",\n            kind: \"language_extension\"\n        })\n        functionalitet_register(base)\n        make child := functionalitet({\n            name: \"reaper.child\",\n            kind: \"language_extension\",\n            requires: [\"reaper.base\"]\n        })\n        functionalitet_register(child)\n        functionalitet_enable(\"reaper.child\")\n        functionalitet_disable(\"reaper.base\")\n        "
+    each engine in ["treewalk", "vm"] {
+        # py-with: self.subTest(engine=engine)
+        # py-with: self.assertRaises(ReaperRuntimeError)
+        make _ := self["run_source"](source, engine)
+    }
+}
+
+craft FunctionalitetLanguageTests__test_type_checker_enforces_descriptor_shape(self) {
+    make result := check_source("functionalitet_register(\"not a map\")")
+    make _ := self["assertFalse"](result["ok"])
+    make _ := self["assertIn"]("RPR-T0020", "{item.code for item in result.diagnostics}")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

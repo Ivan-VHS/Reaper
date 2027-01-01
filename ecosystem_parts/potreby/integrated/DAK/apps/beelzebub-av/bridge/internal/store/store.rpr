@@ -1,0 +1,121 @@
+# Converted from Go: integrated/DAK/apps/beelzebub-av/bridge/internal/store/store.go
+# Target language: Reaper (.rpr)
+
+# go: package store
+
+# go: import (
+    # go: "bufio"
+    # go: "encoding/hex"
+    # go: "fmt"
+    # go: "os"
+    # go: "path/filepath"
+    # go: "strings"
+    # go: "sync"
+    # go: "time"
+
+    # go: "github.com/ivan-vhs/duckos-beelzebub-av-bridge/internal/eventintel"
+# go: )
+
+# go: const (
+    # go: maxFeedBytes  = 32 << 20
+    # go: maxIndicators = 250_000
+    # go: maxDailyFile  = 64 << 20
+    # go: maxDailyFiles = 4
+# go: )
+
+# go: type Store struct {
+    # go: root       string
+    # go: mu         sync.Mutex
+    # go: indicators map[string]eventintel.Indicator
+}
+
+craft New(root, signatureFile) {
+    # go: if root == "" { return nil, fmt.Errorf("event store directory is required") }
+    # go: if err := os.MkdirAll(root, 0o700); err != nil { return nil, fmt.Errorf("create event store: %w", err) }
+    # go: if err := rejectSymlink(root); err != nil { return nil, err }
+    # go: if err := os.Chmod(root, 0o700); err != nil { return nil, fmt.Errorf("secure event store directory: %w", err) }
+    # go: s := &Store{root: root, indicators: make(map[string]eventintel.Indicator)}
+    # go: if signatureFile != "" { if err := s.loadSignatures(signatureFile); err != nil { return nil, err } }
+    yield s, nothing
+}
+
+craft LookupIndicator(hash) {
+    # go: indicator, ok := s.indicators[strings.ToLower(hash)]
+    yield indicator, ok
+}
+craft Enrich(input, now) {
+    yield eventintel.Enrich(input, now, s.indicators)
+}
+
+craft Append(record) {
+    # go: line := eventintel.RecordJSON(record)
+    # go: if len(line) > 48<<10 { return fmt.Errorf("normalized event exceeds 48 KiB") }
+    # go: line += "\n"
+    # go: day := time.Now().UTC().Format("2006-01-02")
+    # go: s.mu.Lock()
+    # go: defer s.mu.Unlock()
+    # go: for index := 0; index < maxDailyFiles; index++ {
+        # go: name := fmt.Sprintf("events-%s-%03d.ndjson", day, index)
+        # go: path := filepath.Join(s.root, name)
+        # go: if err := rejectExistingSymlink(path); err != nil { return err }
+        # go: file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+        # go: if err != nil { return fmt.Errorf("open event log: %w", err) }
+        # go: info, statErr := file.Stat()
+        # go: if statErr != nil { file.Close(); return fmt.Errorf("stat event log: %w", statErr) }
+        # go: if info.Size()+int64(len(line)) > maxDailyFile { file.Close(); continue }
+        # go: writer := bufio.NewWriter(file)
+        # go: _, writeErr := writer.WriteString(line)
+        # go: if writeErr == nil { writeErr = writer.Flush() }
+        # go: if writeErr == nil { writeErr = file.Sync() }
+        # go: closeErr := file.Close()
+        # go: if writeErr != nil { return fmt.Errorf("persist event log: %w", writeErr) }
+        # go: if closeErr != nil { return fmt.Errorf("close event log: %w", closeErr) }
+        yield nothing
+    }
+    yield fmt.Errorf("daily event log rotation limit reached")
+}
+
+craft loadSignatures(filename) {
+    # go: if err := rejectExistingSymlink(filename); err != nil { return err }
+    # go: info, err := os.Stat(filename)
+    # go: if err != nil { if os.IsNotExist(err) { return nil }; return err }
+    # go: if info.Size() > maxFeedBytes { return fmt.Errorf("signature feed exceeds 32 MiB") }
+    # go: file, err := os.Open(filename)
+    # go: if err != nil { return err }
+    # go: defer file.Close()
+    # go: scanner := bufio.NewScanner(file)
+    # go: scanner.Buffer(make([]byte, 4096), 1024)
+    # go: for scanner.Scan() {
+        # go: line := strings.TrimSpace(scanner.Text())
+        # go: if line == "" || strings.HasPrefix(line, "#") { continue }
+        # go: parts := strings.SplitN(line, "|", 3)
+        # go: if len(parts) != 3 || len(parts[0]) != 64 { continue }
+        # go: if _, err := hex.DecodeString(parts[0]); err != nil { continue }
+        # go: severity := strings.ToUpper(parts[1])
+        # go: if severity != "HIGH" && severity != "CRITICAL" { continue }
+        # go: hash := strings.ToLower(parts[0])
+        # go: if _, exists := s.indicators[hash]; !exists && len(s.indicators) >= maxIndicators {
+            yield fmt.Errorf("signature feed exceeds 250,000 indicators")
+        }
+        # go: s.indicators[hash] = eventintel.Indicator{SHA256: hash, Severity: severity, Label: safeLabel(parts[2])}
+    }
+    yield scanner.Err()
+}
+
+craft safeLabel(value) {
+    # go: value = strings.Map(func(r rune) rune { if r < 0x20 || r == 0x7f { return -1 }; return r }, strings.TrimSpace(value))
+    # go: if len(value) > 120 { return value[:120] }
+    yield value
+}
+craft rejectSymlink(path) {
+    # go: info, err := os.Lstat(path)
+    # go: if err != nil { return err }
+    # go: if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() { return fmt.Errorf("event store path must be a real directory") }
+    yield nothing
+}
+craft rejectExistingSymlink(path) {
+    # go: info, err := os.Lstat(path)
+    # go: if err != nil { if os.IsNotExist(err) { return nil }; return err }
+    # go: if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() { return fmt.Errorf("refusing non-regular file") }
+    yield nothing
+}

@@ -1,0 +1,69 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-katyuhen.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make readJson := async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"))
+make readText := async (path) => readFile(new URL(path, import.meta.url), "utf8")
+
+# mjs: test("Katyuhen registry has one stable identity and five registered projects", async () => {
+  make registry := await readJson("../ecosystem/katyuhen.v1.json")
+  # mjs: assert.equal(registry.schema, "katyuhen.ecosystem.v1");
+  # mjs: assert.equal(registry.version, 1);
+  # mjs: assert.equal(registry.name, "Katyuhen");
+  # mjs: assert.deepEqual(registry.workspace, {
+    # mjs: host_project: "duckos",
+    # mjs: desktop: "mora",
+    # mjs: hub_panel: "katyuhen",
+    # mjs: theme_contract: "mora.theme.v1"
+  # mjs: });
+
+  make ids := registry.projects.map((project) => project.id)
+  # mjs: assert.equal(ids.length, 5);
+  # mjs: assert.equal(new Set(ids).size, ids.length);
+  # mjs: assert.deepEqual(new Set(ids), new Set(["duckos", "reaper", "oplague", "pytyliki", "ventusample"]));
+
+  # mjs: for (const project of registry.projects) {
+    # mjs: assert.match(project.repository_url, /^https:\/\/github\.com\/Ivan-VHS\//);
+    # mjs: assert.match(project.manifest_url, /^https:\/\/raw\.githubusercontent\.com\/Ivan-VHS\//);
+    # mjs: assert.ok(project.description.length > 10);
+    # mjs: assert.ok(project.scope.length > 10);
+  }
+# mjs: });
+
+# mjs: test("every integration edge points to registered projects and carries evidence", async () => {
+  make registry := await readJson("../ecosystem/katyuhen.v1.json")
+  make ids := new Set(registry.projects.map((project) => project.id))
+  make edgeIds := registry.integrations.map((edge) => edge.id)
+  # mjs: assert.equal(new Set(edgeIds).size, edgeIds.length);
+
+  # mjs: for (const edge of registry.integrations) {
+    # mjs: assert.ok(ids.has(edge.source), edge.id + " has an unknown source");
+    # mjs: assert.ok(ids.has(edge.target), edge.id + " has an unknown target");
+    # mjs: assert.ok(edge.contract.length > 0);
+    # mjs: assert.ok(edge.description.length > 10);
+    # mjs: assert.match(edge.evidence_url, /^https:\/\/github\.com\/Ivan-VHS\//);
+    # mjs: assert.ok(["implemented", "partial", "specified", "planned"].includes(edge.status));
+  }
+# mjs: });
+
+# mjs: test("Mora exposes the Katyuhen hub as a registered system tool", async () => {
+  make html := await readText("../mora/index.html")
+  make app := await readText("../mora/app.js")
+  make manifest := await readJson("../mora/apps.json")
+  # mjs: assert.match(html, /data-app="katyuhen"/);
+  # mjs: assert.match(app, /katyuhen:/);
+  # mjs: assert.match(app, /case "katyuhen":/);
+  # mjs: assert.ok(manifest.built_in_apps.some((item) => item.id === "katyuhen"));
+# mjs: });
+
+# mjs: test("DuckOS project declaration keeps external process and driver mutation disabled", async () => {
+  make manifest := await readJson("../integrations/katyuhen/manifest.json")
+  # mjs: assert.equal(manifest.schema, "katyuhen.project.v1");
+  # mjs: assert.equal(manifest.id, "duckos");
+  # mjs: assert.equal(manifest.security.driver_mutation_policy, "not_supported");
+  # mjs: assert.equal(manifest.security.process_execution_policy, "not_supported");
+  # mjs: assert.ok(manifest.limits.some((line) => line.includes("does not launch external processes")));
+# mjs: });

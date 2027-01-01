@@ -1,0 +1,12 @@
+# Omni domain and experience-layer smoke checks.
+import "domain.rpr" as omni
+import "experience.rpr" as flow
+
+when omni["product_count"]() == 6 { emit "PASS omni.product_count" } otherwise { emit "FAIL omni.product_count" }
+when omni["readiness_percent"](3, 4) == 75 { emit "PASS omni.readiness" } otherwise { emit "FAIL omni.readiness" }
+when omni["service_label"](true, false) == "READY" { emit "PASS omni.service_label" } otherwise { emit "FAIL omni.service_label" }
+when omni["launch_decision"](true, true, false, true) == "NEEDS_USER_CONSENT" { emit "PASS omni.consent_gate" } otherwise { emit "FAIL omni.consent_gate" }
+when flow["workspace_state"](true, true, false) == "ACTIVE" { emit "PASS omni.workspace_active" } otherwise { emit "FAIL omni.workspace_active" }
+when flow["service_health"](true, true, true, false) == "DEGRADED_DATA" { emit "PASS omni.degraded_data" } otherwise { emit "FAIL omni.degraded_data" }
+when flow["notification_route"](true, true, true) == "SHOW_CRITICAL" { emit "PASS omni.critical_notification" } otherwise { emit "FAIL omni.critical_notification" }
+when flow["recovery_decision"](true, false, true) == "REJECT_CORRUPT_SNAPSHOT" { emit "PASS omni.reject_corrupt_restore" } otherwise { emit "FAIL omni.reject_corrupt_restore" }

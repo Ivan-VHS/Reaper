@@ -1,0 +1,264 @@
+# Shared project, asset, operation, job, plugin and snapshot wire validators v1.
+import "domains/content_suite/contract.rpr" as suite
+
+export make CONTENT_PROJECT_SCHEMA := "reaper.content.project/v1"
+export make CONTENT_ASSET_SCHEMA := "reaper.content.asset/v1"
+export make CONTENT_OPERATION_SCHEMA := "reaper.content.operation/v1"
+export make CONTENT_JOB_SCHEMA := "reaper.content.job/v1"
+export make CONTENT_PLUGIN_SCHEMA := "reaper.content.plugin/v1"
+export make CONTENT_SNAPSHOT_SCHEMA := "reaper.content.snapshot/v1"
+
+export make CONTENT_ASSET_KINDS := [
+    "document", "font", "raster", "vector", "raw", "model_3d",
+    "cad", "audio", "midi", "video", "animation", "code",
+    "archive", "knowledge", "credential", "other"
+]
+export make CONTENT_JOB_STATES := [
+    "queued", "running", "cancelling", "cancelled", "failed", "completed"
+]
+export make CONTENT_PLUGIN_TRUST := [
+    "untrusted", "reviewed", "trusted", "revoked"
+]
+export make CONTENT_EFFECTS := [
+    "metadata_read", "metadata_write", "document_layout", "font_compile",
+    "image_process", "raw_develop", "vector_render", "geometry_compute",
+    "audio_process", "audio_device", "video_decode", "video_encode",
+    "timeline_edit", "composite", "gpu_compute", "process_launch",
+    "container_control", "secret_access", "filesystem_read", "filesystem_write"
+]
+
+export craft content_text_valid(value, maximum) {
+    yield kind(value) == "text" and size(value) >= 1 and size(value) <= maximum
+}
+
+export craft content_optional_text_valid(value, maximum) {
+    yield value == nothing or content_text_valid(value, maximum)
+}
+
+export craft content_number_valid(value, minimum, maximum) {
+    yield kind(value) == "number" and value >= minimum and value <= maximum
+}
+
+export craft content_integer_valid(value, minimum, maximum) {
+    yield content_number_valid(value, minimum, maximum) and value % 1 == 0
+}
+
+export craft content_sha256_valid(value) {
+    when not content_text_valid(value, 64) or size(value) != 64 {
+        yield false
+    }
+    each character in lower(value) {
+        when not contains("0123456789abcdef", character) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft content_string_list_valid(values, minimum, maximum, item_length) {
+    when kind(values) != "list" or size(values) < minimum or size(values) > maximum {
+        yield false
+    }
+    each value in values {
+        when not content_text_valid(value, item_length) {
+            yield false
+        }
+    }
+    yield size(unique(values)) == size(values)
+}
+
+export craft content_metadata_valid(metadata) {
+    when kind(metadata) != "list" or size(metadata) > 256 {
+        yield false
+    }
+    vary keys := []
+    each entry in metadata {
+        when kind(entry) != "list" or size(entry) != 2 {
+            yield false
+        }
+        when not content_text_valid(entry[0], 128) or
+             not content_text_valid(entry[1], 2048) {
+            yield false
+        }
+        change keys := push(keys, entry[0])
+    }
+    yield size(unique(keys)) == size(keys)
+}
+
+export craft content_effect_capabilities_valid(effects, capabilities) {
+    each effect in effects {
+        when effect == "filesystem_read" and not contains(capabilities, "host.fs.read") {
+            yield false
+        }
+        when effect == "filesystem_write" and not contains(capabilities, "host.fs.write") {
+            yield false
+        }
+        when effect == "process_launch" and not contains(capabilities, "host.process.spawn") {
+            yield false
+        }
+        when effect == "container_control" and not contains(capabilities, "host.container.manage") {
+            yield false
+        }
+        when effect == "secret_access" and not contains(capabilities, "host.secret.access") {
+            yield false
+        }
+        when effect == "audio_device" and not contains(capabilities, "host.audio.device") {
+            yield false
+        }
+        when effect == "gpu_compute" and not contains(capabilities, "host.gpu.compute") {
+            yield false
+        }
+    }
+    yield true
+}
+
+# [schema, project_id, app_id, generation, workspace_token, settings, recovery_ref]
+export craft content_project_valid(project) {
+    when kind(project) != "list" or size(project) != 7 {
+        yield false
+    }
+    when project[0] != CONTENT_PROJECT_SCHEMA or
+         not content_text_valid(project[1], 128) or
+         not contains(suite.CONTENT_SUITE_APP_IDS, project[2]) or
+         not content_integer_valid(project[3], 0, 9007199254740991) or
+         not content_text_valid(project[4], 512) {
+        yield false
+    }
+    when not content_metadata_valid(project[5]) or
+         not content_optional_text_valid(project[6], 512) {
+        yield false
+    }
+    yield true
+}
+
+# [schema, asset_id, project_id, kind, size_bytes, sha256, format_id, metadata, tags, provenance]
+export craft content_asset_valid(asset) {
+    when kind(asset) != "list" or size(asset) != 10 {
+        yield false
+    }
+    when asset[0] != CONTENT_ASSET_SCHEMA or
+         not content_text_valid(asset[1], 128) or
+         not content_text_valid(asset[2], 128) or
+         not contains(CONTENT_ASSET_KINDS, asset[3]) or
+         not content_integer_valid(asset[4], 0, 9007199254740991) {
+        yield false
+    }
+    when not content_sha256_valid(asset[5]) or
+         not content_text_valid(asset[6], 128) or
+         not content_metadata_valid(asset[7]) {
+        yield false
+    }
+    when not content_string_list_valid(asset[8], 0, 128, 96) or
+         not content_text_valid(asset[9], 512) {
+        yield false
+    }
+    yield true
+}
+
+# [schema, operation_id, contract_id, contract_version, app_id, action,
+#  input_asset_ids, expected_generation, effects, capabilities, deadline_ns,
+#  [memory_bytes, steps, queue_slots, payload_bytes]]
+export craft content_operation_valid(operation) {
+    when kind(operation) != "list" or size(operation) != 12 {
+        yield false
+    }
+    when operation[0] != CONTENT_OPERATION_SCHEMA or
+         not content_text_valid(operation[1], 128) or
+         not content_text_valid(operation[2], 128) or
+         not content_integer_valid(operation[3], 1, 65535) or
+         not contains(suite.CONTENT_SUITE_APP_IDS, operation[4]) or
+         not content_text_valid(operation[5], 128) {
+        yield false
+    }
+    when not content_string_list_valid(operation[6], 0, 4096, 128) or
+         not (operation[7] == nothing or content_integer_valid(operation[7], 0, 9007199254740991)) {
+        yield false
+    }
+    when kind(operation[8]) != "list" or size(operation[8]) < 1 or size(operation[8]) > 20 {
+        yield false
+    }
+    each effect in operation[8] {
+        when not contains(CONTENT_EFFECTS, effect) {
+            yield false
+        }
+    }
+    when size(unique(operation[8])) != size(operation[8]) or
+         not content_string_list_valid(operation[9], 0, 32, 128) or
+         not content_effect_capabilities_valid(operation[8], operation[9]) or
+         not content_integer_valid(operation[10], 1, 9007199254740991) {
+        yield false
+    }
+    when kind(operation[11]) != "list" or size(operation[11]) != 4 {
+        yield false
+    }
+    when not content_integer_valid(operation[11][0], 1, 9007199254740991) or
+         not content_integer_valid(operation[11][1], 1, 9007199254740991) or
+         not content_integer_valid(operation[11][2], 1, 65536) or
+         not content_integer_valid(operation[11][3], 1, 9007199254740991) {
+        yield false
+    }
+    yield true
+}
+
+# [schema, job_id, operation_id, state, progress_percent, checkpoint_ref, diagnostics]
+export craft content_job_valid(job) {
+    when kind(job) != "list" or size(job) != 7 {
+        yield false
+    }
+    when job[0] != CONTENT_JOB_SCHEMA or
+         not content_text_valid(job[1], 128) or
+         not content_text_valid(job[2], 128) or
+         not contains(CONTENT_JOB_STATES, job[3]) or
+         not content_number_valid(job[4], 0, 100) or
+         not content_optional_text_valid(job[5], 512) or
+         not content_string_list_valid(job[6], 0, 256, 1024) {
+        yield false
+    }
+    yield true
+}
+
+# [schema, plugin_id, publisher_id, version, target_abi, capabilities,
+#  content_hashes, trust_state, sandbox_policy]
+export craft content_plugin_valid(plugin) {
+    when kind(plugin) != "list" or size(plugin) != 9 {
+        yield false
+    }
+    when plugin[0] != CONTENT_PLUGIN_SCHEMA or
+         not content_text_valid(plugin[1], 128) or
+         not content_text_valid(plugin[2], 128) or
+         not content_text_valid(plugin[3], 64) or
+         not content_text_valid(plugin[4], 128) or
+         not content_string_list_valid(plugin[5], 0, 32, 128) or
+         not contains(CONTENT_PLUGIN_TRUST, plugin[7]) {
+        yield false
+    }
+    when kind(plugin[6]) != "list" or size(plugin[6]) < 1 or size(plugin[6]) > 128 {
+        yield false
+    }
+    each digest in plugin[6] {
+        when not content_sha256_valid(digest) {
+            yield false
+        }
+    }
+    when not content_string_list_valid(plugin[8], 1, 32, 128) {
+        yield false
+    }
+    yield true
+}
+
+# [schema, snapshot_id, project_id, generation, manifest_sha256, asset_ids, created_monotonic_ns]
+export craft content_snapshot_valid(snapshot) {
+    when kind(snapshot) != "list" or size(snapshot) != 7 {
+        yield false
+    }
+    when snapshot[0] != CONTENT_SNAPSHOT_SCHEMA or
+         not content_text_valid(snapshot[1], 128) or
+         not content_text_valid(snapshot[2], 128) or
+         not content_integer_valid(snapshot[3], 0, 9007199254740991) or
+         not content_sha256_valid(snapshot[4]) or
+         not content_string_list_valid(snapshot[5], 0, 100000, 128) or
+         not content_integer_valid(snapshot[6], 1, 9007199254740991) {
+        yield false
+    }
+    yield true
+}

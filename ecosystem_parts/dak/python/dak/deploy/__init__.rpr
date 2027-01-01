@@ -1,0 +1,6 @@
+# Converted from Python: python/dak/deploy/__init__.py
+# Target language: Reaper (.rpr)
+
+# DAK Boot & Deploy: profile-aware, verified image distribution.
+make __all__ := ["__version__"]
+make __version__ := "0.1.0"

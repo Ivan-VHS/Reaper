@@ -1,0 +1,235 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/train.py
+# Target language: Reaper (.rpr)
+
+# Offline code-corpus pretraining for RVoid Code (no remote model/provider calls).
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import random
+# py-import: from pathlib import Path
+# py-import: from typing import Sequence
+# py-try
+# py-import: import torch
+# py-import: from torch.nn import functional as F
+# py-except ImportError
+# py-stmt: raise RuntimeError("Install local runtime dependencies with pip install 'reaper-lang[rvoid]'") from exc
+# py-import: from .checkpoint import load_checkpoint, save_checkpoint
+# py-import: from .model import TransformerConfig, TransformerLM
+# py-import: from .tokenizer import ByteBPETokenizer
+make CODE_EXTENSIONS := [".py", ".rpr", ".c", ".h", ".cc", ".cpp", ".hpp", ".cxx", ".cs", ".java", ".kt", ".rs", ".go", ".zig", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".scss", ".json", ".yaml", ".yml", ".toml", ".xml", ".sql", ".sh", ".ps1", ".bat", ".md", ".cmake", ".txt"]
+make EXCLUDED_DIRS := [".git", ".hg", ".svn", ".venv", "venv", "node_modules", "vendor", "build", "dist", "__pycache__", ".mypy_cache", ".pytest_cache"]
+craft collect_corpus(root, max_file_bytes) {
+    if (not root["is_dir"]()) {
+        # py-stmt: raise ValueError(f'corpus directory does not exist: {root}')
+    }
+    make documents := []
+    each path in sorted(root["rglob"]("*")) {
+        if ((not path["is_file"]()) or (not (path["suffix"]["lower"]() in CODE_EXTENSIONS))) {
+            continue
+        }
+        make relative := path["relative_to"](root)
+        if any("(part in EXCLUDED_DIRS or part.startswith('.') for part in relative.parts)") {
+            continue
+        }
+        # py-try
+        if ((path["stat"]()["st_size"] == 0) or (path["stat"]()["st_size"] > max_file_bytes)) {
+            continue
+        }
+        make text := path["read_text"]("utf-8")
+        # py-except (OSError, UnicodeDecodeError)
+        continue
+        if (len(text["strip"]()) >= 40) {
+            make _ := documents["append"]([relative["as_posix"](), text])
+        }
+    }
+    if (len(documents) < 3) {
+        # py-stmt: raise ValueError('at least three readable source files are required for train/validation/test splits')
+    }
+    yield documents
+}
+
+craft split_corpus(documents) {
+    make ordered := sorted(documents, "lambda item: hashlib.sha256(item[0].encode('utf-8')).hexdigest()")
+    make count := len(ordered)
+    make train_end := max(1, min((count - 2), round((count * 0.8))))
+    make validation_end := max((train_end + 1), min((count - 1), round((count * 0.9))))
+    make train := ordered[slice_range(0, train_end)]
+    make validation := ordered[slice_range(train_end, validation_end)]
+    make test := ordered[slice_range(validation_end, nothing)]
+    if ((not train) or (not validation) or (not test)) {
+        # py-stmt: raise ValueError('corpus split failed; provide at least three sufficiently large source files')
+    }
+    yield [train, validation, test]
+}
+
+craft _packed_stream(documents, tokenizer, device) {
+    make tokens := []
+    each _item in documents {
+        make _ := tokens["extend"](tokenizer["encode"](text))
+        make _ := tokens["append"](tokenizer["eos_id"])
+    }
+    if (len(tokens) < 3) {
+        # py-stmt: raise ValueError('a dataset split does not contain enough tokens')
+    }
+    yield torch["tensor"](tokens, torch["long"], device)
+}
+
+craft _batch(stream, batch_size, context) {
+    if (stream["numel"]() <= (context + 1)) {
+        # py-stmt: raise ValueError(f'dataset split has {stream.numel()} tokens; at least {context + 2} are required')
+    }
+    make offsets := torch["randint"](0, ((stream["numel"]() - context) - 1), [batch_size], stream["device"])
+    make positions := (offsets["unsqueeze"](1) + torch["arange"](context, stream["device"])["unsqueeze"](0))
+    yield [stream[positions], stream[(positions + 1)]]
+}
+
+# @torch.inference_mode()
+craft _evaluate(model, stream, batch_size, context, batches) {
+    make _ := model["eval"]()
+    make losses := []
+    each _ in range(batches) {
+        # py-assign: inputs, targets = _batch(stream, batch_size, context)
+        vary _tmp_assign := _batch(stream, batch_size, context)
+        make inputs := _tmp_assign[0]
+        make targets := _tmp_assign[1]
+        # py-assign: logits, _ = model(inputs)
+        change _tmp_assign := model(inputs)
+        make logits := _tmp_assign[0]
+        change _ := _tmp_assign[1]
+        make _ := losses["append"](float(F["cross_entropy"](logits["reshape"]((-1), logits["shape"][(-1)]), targets["reshape"]((-1)))["item"]()))
+    }
+    yield (sum(losses) / len(losses))
+}
+
+craft train(args) {
+    make _ := random["seed"](args["seed"])
+    make _ := torch["manual_seed"](args["seed"])
+    if torch["cuda"]["is_available"]() {
+        make _ := torch["cuda"]["manual_seed_all"](args["seed"])
+    }
+    make documents := collect_corpus(Path(args["data"]))
+    # py-assign: train_docs, validation_docs, test_docs = split_corpus(documents)
+    vary _tmp_assign := split_corpus(documents)
+    make train_docs := _tmp_assign[0]
+    make validation_docs := _tmp_assign[1]
+    make test_docs := _tmp_assign[2]
+    make corpus_hash := hashlib["sha256"]()
+    each _item in documents {
+        make _ := corpus_hash["update"](name["encode"]("utf-8"))
+        make _ := corpus_hash["update"]("b'\\x00'")
+        make _ := corpus_hash["update"](text["encode"]("utf-8"))
+        make _ := corpus_hash["update"]("b'\\x00'")
+    }
+    make tokenizer_samples := []
+    vary remaining := args["tokenizer_sample_chars"]
+    each _item in train_docs {
+        if (remaining <= 0) {
+            break
+        }
+        make sample := source_text[slice_range(0, remaining)]
+        if sample {
+            make _ := tokenizer_samples["append"](sample)
+            change remaining := (remaining - len(sample))
+        }
+    }
+    make tokenizer := ByteBPETokenizer["train"](tokenizer_samples, args["vocab_size"], args["min_pair_frequency"])
+    make split_sizes := "[sum((len(tokenizer.encode(text)) + 1 for _, text in split)) for split in (train_docs, validation_docs, test_docs)]"
+    if (min(split_sizes) < (args["context_tokens"] + 2)) {
+        # py-stmt: raise ValueError('each train/validation/test split must contain context_tokens + 2 tokens; lower --context-tokens or add source files')
+    }
+    make device := torch["device"](args["device"])
+    make streams := [_packed_stream(train_docs, tokenizer, device), _packed_stream(validation_docs, tokenizer, device), _packed_stream(test_docs, tokenizer, device)]
+    make config := TransformerConfig(tokenizer["vocab_size"], args["context_tokens"], args["hidden_size"], args["layers"], args["heads"], args["kv_heads"], args["ffn_width"])
+    make model := TransformerLM(config)["to"](device)
+    make optimizer := torch["optim"]["AdamW"](model["parameters"](), args["learning_rate"], 0.1, [0.9, 0.95])
+    vary best_validation := float("inf")
+    vary best_step := 0
+    make out_dir := Path(args["output"])
+    make metadata := {"status": "trained", "training_method": "causal-language-model-next-token-pretraining", "seed": args["seed"], "steps": args["steps"], "best_step": 0, "train_files": len(train_docs), "validation_files": len(validation_docs), "test_files": len(test_docs), "corpus_sha256": corpus_hash["hexdigest"](), "tokenizer_vocab_size": tokenizer["vocab_size"], "tokenizer_sample_chars": args["tokenizer_sample_chars"], "device": str(device), "training_loss": nothing, "validation_loss": nothing, "heldout_test_loss": nothing}
+    vary last_training_loss := float("nan")
+    each step in range(1, (args["steps"] + 1)) {
+        make _ := model["train"]()
+        # py-assign: inputs, targets = _batch(streams[0], args.batch_size, args.context_tokens)
+        change _tmp_assign := _batch(streams[0], args["batch_size"], args["context_tokens"])
+        make inputs := _tmp_assign[0]
+        make targets := _tmp_assign[1]
+        make _ := optimizer["zero_grad"](true)
+        # py-assign: logits, _ = model(inputs)
+        change _tmp_assign := model(inputs)
+        make logits := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        make loss := F["cross_entropy"](logits["reshape"]((-1), logits["shape"][(-1)]), targets["reshape"]((-1)))
+        if (not torch["isfinite"](loss)) {
+            # py-stmt: raise RuntimeError(f'non-finite training loss at step {step}')
+        }
+        make _ := loss["backward"]()
+        make _ := torch["nn"]["utils"]["clip_grad_norm_"](model["parameters"](), 1.0)
+        make _ := optimizer["step"]()
+        change last_training_loss := float(loss["item"]())
+        if (((step % args["eval_interval"]) == 0) or (step == args["steps"])) {
+            make validation_loss := _evaluate(model, streams[1], args["batch_size"], args["context_tokens"], args["eval_batches"])
+            if (validation_loss < best_validation) {
+                change best_validation := validation_loss
+                change best_step := step
+                make _ := metadata["update"]({"best_step": best_step, "training_loss": last_training_loss, "validation_loss": best_validation})
+                make _ := save_checkpoint(out_dir, model, tokenizer, metadata)
+            }
+        }
+    }
+    if (best_step == 0) {
+        # py-stmt: raise RuntimeError('training did not produce a valid checkpoint')
+    }
+    # py-assign: best_model, best_tokenizer, _ = load_checkpoint(out_dir, device=device)
+    change _tmp_assign := load_checkpoint(out_dir, device)
+    make best_model := _tmp_assign[0]
+    make best_tokenizer := _tmp_assign[1]
+    make _ := _tmp_assign[2]
+    make test_loss := _evaluate(best_model, streams[2], args["batch_size"], args["context_tokens"], args["eval_batches"])
+    # py-assign: metadata['heldout_test_loss'] = test_loss
+    change _tmp_assign := test_loss
+    make _ := save_checkpoint(out_dir, best_model, best_tokenizer, metadata)
+    yield out_dir
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper-rvoid-train", "Train an RVoid next-token model locally from a source-code corpus.")
+    make _ := parser["add_argument"]("--data", true, "directory containing source-code files")
+    make _ := parser["add_argument"]("--output", true, "directory for the resulting checkpoint")
+    make _ := parser["add_argument"]("--steps", int, 2000)
+    make _ := parser["add_argument"]("--batch-size", int, 8)
+    make _ := parser["add_argument"]("--context-tokens", int, 512)
+    make _ := parser["add_argument"]("--vocab-size", int, 1024)
+    make _ := parser["add_argument"]("--hidden-size", int, 256)
+    make _ := parser["add_argument"]("--layers", int, 4)
+    make _ := parser["add_argument"]("--heads", int, 8)
+    make _ := parser["add_argument"]("--kv-heads", int, 2)
+    make _ := parser["add_argument"]("--ffn-width", int, 768)
+    make _ := parser["add_argument"]("--learning-rate", float, 0.0003)
+    make _ := parser["add_argument"]("--eval-interval", int, 100)
+    make _ := parser["add_argument"]("--eval-batches", int, 8)
+    make _ := parser["add_argument"]("--min-pair-frequency", int, 2)
+    make _ := parser["add_argument"]("--tokenizer-sample-chars", int, 80000)
+    make _ := parser["add_argument"]("--seed", int, 20261221)
+    make _ := parser["add_argument"]("--device", pick(torch["cuda"]["is_available"](), "cuda", "cpu"))
+    yield parser
+}
+
+craft main(argv) {
+    make args := build_parser()["parse_args"](argv)
+    if ((args["steps"] < 1) or (args["batch_size"] < 1) or (args["eval_interval"] < 1) or (args["eval_batches"] < 1)) {
+        # py-stmt: raise SystemExit('steps, batch size, eval interval and eval batches must be positive')
+    }
+    if (args["tokenizer_sample_chars"] < 1) {
+        # py-stmt: raise SystemExit('tokenizer sample size must be positive')
+    }
+    if (not ((0.0 < args["learning_rate"]) and (args["learning_rate"] <= 0.01))) {
+        # py-stmt: raise SystemExit('learning rate must be in (0, 0.01]')
+    }
+    make result := train(args)
+    emit "RVOID_TRAINING:PASS checkpoint=" ++ text(result)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

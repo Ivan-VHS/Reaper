@@ -1,0 +1,40 @@
+# Converted from Python: tests/test_ecosystem_cloud_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make ADAPTER := json["loads"](((ROOT / "federation") / "ecosystem-cloud-adapter.v1.json")["read_text"]("utf-8"))
+# class EcosystemCloudAdapterContractTests(unittest.TestCase)
+craft EcosystemCloudAdapterContractTests__test_contract_identity_and_project_scope(self) {
+    make _ := self["assertEqual"](ADAPTER["schema"], "ivan-vhs.ecosystem-cloud-adapter.v1")
+    make _ := self["assertEqual"](ADAPTER["version"], 1)
+    make _ := self["assertEqual"](ADAPTER["project"], "pytyliki")
+    make _ := self["assertEqual"](ADAPTER["project_key"], "pytyliki")
+    make _ := self["assertEqual"](ADAPTER["shared_contract"], "ivan-vhs.ecosystem-cloud.v1")
+    make _ := self["assertEqual"](ADAPTER["status"], "contract-only")
+}
+
+craft EcosystemCloudAdapterContractTests__test_network_and_telemetry_are_opt_in(self) {
+    make _ := self["assertEqual"](ADAPTER["runtime"]["default_network_mode"], "disabled")
+    make _ := self["assertTrue"](ADAPTER["runtime"]["user_opt_in_required"])
+    make _ := self["assertFalse"](ADAPTER["runtime"]["core_requires_network"])
+    make _ := self["assertEqual"](ADAPTER["runtime"]["supabase_transport"], "not-implemented")
+    make _ := self["assertEqual"](ADAPTER["privacy"]["telemetry"], "disabled-by-default")
+    make _ := self["assertEqual"](ADAPTER["privacy"]["device_fingerprint"], "never-derived-or-exported")
+}
+
+craft EcosystemCloudAdapterContractTests__test_raw_device_identifiers_are_forbidden(self) {
+    make denied := set(ADAPTER["denylist"])
+    each value in ["raw-device-serial-numbers", "raw-pnp-instance-ids", "mac-addresses", "motherboard-serials", "raw-hardware-identifiers", "full-hardware-inventory", "access-tokens", "service-role-keys"] {
+        # py-with: self.subTest(value=value)
+        make _ := self["assertIn"](value, denied)
+    }
+    make _ := self["assertTrue"](ADAPTER["synchronization"]["local_source_of_truth"])
+    make _ := self["assertTrue"](ADAPTER["synchronization"]["upload_requires_user_action"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

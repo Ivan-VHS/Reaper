@@ -1,0 +1,239 @@
+# Converted from Python: integrated/Reaper/reaper/selfhost_compiler.py
+# Target language: Reaper (.rpr)
+
+# Drive the Reaper-authored CFG compiler from the host CLI.
+#
+# The source compiler lives in selfhost/*.rpr. This module only provides bounded
+# file/process orchestration; it does not reimplement language parsing or lowering.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import sysconfig
+# py-import: import tempfile
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .runtime import Interpreter
+# class SelfHostedCompilerError(RuntimeError)
+# A source, bootstrap compiler, runtime or native toolchain failure.
+make _COMPILER_MODULES := ["compiler.rpr", "lexer_core.rpr", "program_parser_core.rpr", "typed_ast_core.rpr", "ir_core.rpr", "optimizer_core.rpr"]
+craft _installed_data_root() {
+    yield ((Path(sysconfig["get_path"]("data")) / "share") / "reaper")
+}
+
+craft _project_roots() {
+    yield [Path(__file__)["resolve"]()["parent"]["parent"], _installed_data_root()]
+}
+
+craft _find_compiler_sources(explicit) {
+    make candidates := pick((explicit != nothing), [explicit["resolve"]()], tuple("(root / 'selfhost' for root in _project_roots())"))
+    each candidate in candidates {
+        if all("((candidate / name).is_file() for name in _COMPILER_MODULES)") {
+            yield candidate
+        }
+    }
+    make searched := ", "["join"]("(str(path) for path in candidates)")
+    # py-stmt: raise SelfHostedCompilerError(f'Reaper-authored compiler sources were not found; expected compiler.rpr and its stage modules in: {searched}')
+}
+
+craft _find_runtime_root() {
+    each root in _project_roots() {
+        if (((root / "src") / "compiler_runtime.c")["is_file"]() and (((root / "include") / "reaper") / "compiler_runtime.h")["is_file"]()) {
+            yield root
+        }
+    }
+    # py-stmt: raise SelfHostedCompilerError('the C17 compiler runtime is not installed; reinstall Reaper with its native runtime files or use a source checkout')
+}
+
+craft _quote_reaper_string(value) {
+    make escapes := {"\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    make encoded := ["\""]
+    each character in value {
+        if ((ord(character) < 32) and (not (character in ["\n", "\r", "\t"]))) {
+            # py-stmt: raise SelfHostedCompilerError('compiler input contains a control character that the bootstrap string grammar cannot represent')
+        }
+        make _ := encoded["append"](escapes["get"](character, character))
+    }
+    make _ := encoded["append"]("\"")
+    yield ""["join"](encoded)
+}
+
+craft compile_with_reaper(source, source_name, compiler_sources) {
+    # Run compile_c17 from compiler.rpr and return its C17 text and stage record.
+    if ((not isinstance(source, str)) or (not isinstance(source_name, str)) or (not source_name)) {
+        # py-stmt: raise SelfHostedCompilerError('source text and a non-empty source identity are required')
+    }
+    # py-try
+    make _ := source["encode"]("utf-8", "strict")
+    # py-except UnicodeEncodeError
+    # py-stmt: raise SelfHostedCompilerError('source contains an invalid Unicode scalar value') from error
+    make compiler_dir := _find_compiler_sources(compiler_sources)
+    make driver_path := (compiler_dir / ".reaper_cli_driver.rpr")
+    make driver_source := (((("import \"compiler.rpr\" as compiler\nmake artifact := compiler[\"compile_c17\"](" + _quote_reaper_string(source)) + ", ") + _quote_reaper_string(source_name)) + ")\nartifact\n")
+    # py-try
+    make interpreter := Interpreter("lambda _line: None", 10000000, 512, 500000, 8000000, ((256 * 1024) * 1024), 32)
+    make result := interpreter["run"](driver_source, str(driver_path))
+    # py-except Exception
+    # py-stmt: raise SelfHostedCompilerError(f'{source_name}: Reaper-authored compiler execution failed: {error}') from error
+    if ((not isinstance(result, list)) or (not result)) {
+        # py-stmt: raise SelfHostedCompilerError(f'{source_name}: compiler returned an invalid result envelope')
+    }
+    if (result[0] != "OK") {
+        if (len(result) >= 5) {
+            # py-assign: _, code, message, line, column = result[:5]
+            vary _tmp_assign := result[slice_range(0, 5)]
+            make _ := _tmp_assign[0]
+            make code := _tmp_assign[1]
+            make message := _tmp_assign[2]
+            make line := _tmp_assign[3]
+            make column := _tmp_assign[4]
+            # py-stmt: raise SelfHostedCompilerError(f'{source_name}:{line}:{column}: [{code}] {message}')
+        }
+        # py-stmt: raise SelfHostedCompilerError(f'{source_name}: compiler rejected source: {result!r}')
+    }
+    make artifact := pick((len(result) > 1), result[1], nothing)
+    if ((not isinstance(artifact, list)) or (len(artifact) < 4) or (artifact[0] != "reaper.c17-artifact.v1") or (not isinstance(artifact[3], str))) {
+        # py-stmt: raise SelfHostedCompilerError(f'{source_name}: compiler returned an invalid C17 artifact')
+    }
+    yield [artifact[3], artifact]
+}
+
+craft _write_text_atomically(destination, content) {
+    make _ := destination["parent"]["mkdir"](true, true)
+    # py-assign: descriptor, temporary_name = tempfile.mkstemp(prefix=f'.{destination.name}.', suffix='.tmp', dir=destination.parent)
+    vary _tmp_assign := tempfile["mkstemp"]("." ++ text(destination["name"]) ++ ".", ".tmp", destination["parent"])
+    make descriptor := _tmp_assign[0]
+    make temporary_name := _tmp_assign[1]
+    # py-try
+    # py-with: os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n')
+    make _ := stream["write"](content)
+    make _ := os["replace"](temporary_name, destination)
+    # py-except Exception
+    # py-try
+    make _ := os["unlink"](temporary_name)
+    # py-except OSError
+    # pass
+    # py-stmt: raise
+}
+
+craft _native_compiler(explicit) {
+    if explicit {
+        yield explicit
+    }
+    each candidate in ["cc", "clang", "gcc"] {
+        make selected := shutil["which"](candidate)
+        if selected {
+            yield selected
+        }
+    }
+    # py-stmt: raise SelfHostedCompilerError('no GCC-compatible C compiler found; install cc/clang/gcc or pass --cc')
+}
+
+craft build_native_executable(generated_c, destination) {
+    # Compile generated C17 and the shared checked runtime into a host executable.
+    if (not (optimization in ["0", "1", "2", "3", "s"])) {
+        # py-stmt: raise SelfHostedCompilerError('optimization must be one of 0, 1, 2, 3 or s')
+    }
+    make runtime_root := _find_runtime_root()
+    make selected_compiler := _native_compiler(compiler)
+    change destination := destination["expanduser"]()["resolve"]()
+    make _ := destination["parent"]["mkdir"](true, true)
+    # py-with: tempfile.TemporaryDirectory(prefix='.reaper-selfhost-', dir=destination.parent)
+    make temporary := Path(folder)
+    make generated_path := (temporary / "program.c")
+    make executable_path := (temporary / pick((os["name"] == "nt"), "program.exe", "program"))
+    make _ := generated_path["write_text"](generated_c, "utf-8", "\n")
+    make command := [selected_compiler, "-std=c17", "-O" ++ text(optimization), "-Wall", "-Wextra", "-Werror", "-pedantic", "-I", str((runtime_root / "include")), str(generated_path), str(((runtime_root / "src") / "compiler_runtime.c")), "-o", str(executable_path)]
+    # py-try
+    make completed := subprocess["run"](command, temporary, true, true, "utf-8", "replace", timeout_seconds, false)
+    # py-except subprocess.TimeoutExpired
+    # py-stmt: raise SelfHostedCompilerError(f'native C17 build exceeded the {timeout_seconds}-second deadline') from error
+    # py-except OSError
+    # py-stmt: raise SelfHostedCompilerError(f'could not start the C17 compiler {selected_compiler!r}: {error}') from error
+    if (completed["returncode"] != 0) {
+        make detail := (completed["stderr"] or completed["stdout"])["strip"]()
+        # py-stmt: raise SelfHostedCompilerError(f'native C17 compiler exited with status {completed.returncode}: {detail}')
+    }
+    if (not executable_path["is_file"]()) {
+        # py-stmt: raise SelfHostedCompilerError('C compiler reported success without producing an executable')
+    }
+    make _ := os["replace"](executable_path, destination)
+    yield destination
+}
+
+craft build_parser() {
+    make parser := argparse["ArgumentParser"]("reaper compile", "Compile a Reaper source file with the Reaper-authored self-host compiler.")
+    make _ := parser["add_argument"]("source", Path, "input .rpr source file")
+    make outputs := parser["add_mutually_exclusive_group"](true)
+    make _ := outputs["add_argument"]("--emit-c", "PATH", "write generated C17 source; use '-' for stdout")
+    make _ := outputs["add_argument"]("--native", "PATH", "build a host executable using the checked C17 runtime")
+    make _ := parser["add_argument"]("--compiler-sources", Path, "DIR", "directory containing compiler.rpr and its Reaper-authored stage modules")
+    make _ := parser["add_argument"]("--cc", "COMPILER", "GCC/Clang-compatible host C compiler")
+    make _ := parser["add_argument"]("--optimization", ["0", "1", "2", "3", "s"], "2", "host C optimization level (default: 2)")
+    make _ := parser["add_argument"]("--json", "store_true", "print a machine-readable result")
+    yield parser
+}
+
+craft main(argv) {
+    make parser := build_parser()
+    make args := parser["parse_args"](argv)
+    if (args["cc"] and (args["native"] == nothing)) {
+        make _ := parser["error"]("--cc requires --native")
+    }
+    if ((args["optimization"] != "2") and (args["native"] == nothing)) {
+        make _ := parser["error"]("--optimization requires --native")
+    }
+    if (args["json"] and (args["emit_c"] == "-")) {
+        make _ := parser["error"]("--json cannot be combined with --emit-c -")
+    }
+    # py-try
+    make source_path := args["source"]["expanduser"]()["resolve"]()
+    make source := source_path["read_text"]("utf-8")
+    # py-assign: generated_c, artifact = compile_with_reaper(source, str(source_path), args.compiler_sources)
+    vary _tmp_assign := compile_with_reaper(source, str(source_path), args["compiler_sources"])
+    make generated_c := _tmp_assign[0]
+    make artifact := _tmp_assign[1]
+    make source_digest := hashlib["sha256"](source["encode"]("utf-8"))["hexdigest"]()
+    make generated_digest := hashlib["sha256"](generated_c["encode"]("utf-8"))["hexdigest"]()
+    if (args["emit_c"] != nothing) {
+        if (args["emit_c"] == "-") {
+            make _ := sys["stdout"]["write"](generated_c)
+            yield 0
+        }
+        vary destination := Path(args["emit_c"])["expanduser"]()["resolve"]()
+        if (destination == source_path) {
+            # py-stmt: raise SelfHostedCompilerError('C output must not overwrite the Reaper source file')
+        }
+        make _ := _write_text_atomically(destination, generated_c)
+        vary mode := "emit-c"
+    } else {
+        vary destination := Path(args["native"])["expanduser"]()["resolve"]()
+        if (destination == source_path) {
+            # py-stmt: raise SelfHostedCompilerError('native output must not overwrite the Reaper source file')
+        }
+        make _ := build_native_executable(generated_c, destination, args["cc"], args["optimization"])
+        vary mode := "native"
+    }
+    make report := {"ok": true, "compiler": "reaper-selfhost-v1", "mode": mode, "file": str(source_path), "output": str(destination), "source_sha256": source_digest, "generated_c_sha256": generated_digest, "artifact_schema": artifact[0], "supported_backend": "host-c17-scalar-cfg-v1"}
+    if args["json"] {
+        emit json["dumps"](report, false, true)
+    } else {
+        emit "Reaper self-host compiler: " ++ text(mode) ++ " artifact written to " ++ text(destination)
+    }
+    yield 0
+    # py-except (OSError, UnicodeError, SelfHostedCompilerError, ValueError)
+    if args["json"] {
+        emit json["dumps"]({"ok": false, "file": str(args["source"]), "error": {"type": type(error)["__name__"], "message": str(error)}}, false, true)
+    } else {
+        emit "reaper compile: " ++ text(error)
+    }
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

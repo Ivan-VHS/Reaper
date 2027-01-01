@@ -1,0 +1,49 @@
+# Converted from Python: integrated/Reaper/tests/test_psychoporter.py
+# Target language: Reaper (.rpr)
+
+# Regression tests for the Psychoporter 666 document validator.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import unittest
+# py-import: from tools.validate_psychoporter import CONSTITUTION_PATH, PROFILE_PATH, validate_constitution, validate_profile
+# class PsychoporterValidatorTests(unittest.TestCase)
+craft PsychoporterValidatorTests__setUp(self) {
+    # py-assign: self.constitution = CONSTITUTION_PATH.read_text(encoding='utf-8')
+    vary _tmp_assign := CONSTITUTION_PATH["read_text"]("utf-8")
+    # py-assign: self.profile = PROFILE_PATH.read_text(encoding='utf-8')
+    change _tmp_assign := PROFILE_PATH["read_text"]("utf-8")
+}
+
+craft PsychoporterValidatorTests__test_repository_documents_are_valid(self) {
+    make _ := self["assertEqual"](validate_constitution(self["constitution"]), [])
+    make _ := self["assertEqual"](validate_profile(self["profile"]), [])
+}
+
+craft PsychoporterValidatorTests__test_missing_rule_is_rejected(self) {
+    make changed := re["sub"]("^100\\..*\\n", "", self["constitution"], 1, re["MULTILINE"])
+    make errors := validate_constitution(changed)
+    make _ := self["assertTrue"](any("('missing rule numbers: 100' in error for error in errors)"))
+}
+
+craft PsychoporterValidatorTests__test_duplicate_rule_is_rejected(self) {
+    make rule := next("(line for line in self.constitution.splitlines() if line.startswith('100. '))")
+    make changed := self["constitution"]["replace"]((rule + "\n"), (((rule + "\n") + rule) + "\n"), 1)
+    make errors := validate_constitution(changed)
+    make _ := self["assertTrue"](any("('duplicate rule numbers: 100' in error for error in errors)"))
+}
+
+craft PsychoporterValidatorTests__test_profile_must_cover_every_canonical_range(self) {
+    make changed := "\n"["join"]("(line for line in self.profile.splitlines() if '| 601–660 |' not in line)")
+    make errors := validate_profile(changed)
+    make _ := self["assertTrue"](any("('601–660' in error for error in errors)"))
+}
+
+craft PsychoporterValidatorTests__test_numbered_spheres_must_remain_in_order(self) {
+    make changed := self["constitution"]["replace"]("## II. Синтаксис", "## III. Синтаксис", 1)
+    make errors := validate_constitution(changed)
+    make _ := self["assertTrue"](any("('eleven numbered spheres' in error for error in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

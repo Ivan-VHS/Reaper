@@ -1,0 +1,100 @@
+# Converted from Python: tests/test_workbench_experience_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ast
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DESKTOP := ((ROOT / "builder_upt") / "desktop.py")
+make EXECUTOR := ((ROOT / "builder_upt") / "executor.py")
+craft _source(path) {
+    yield path["read_text"]("utf-8")
+}
+
+craft _method(source, name) {
+    make tree := ast["parse"](source)
+    each node in ast["walk"](tree) {
+        if (isinstance(node, [ast["FunctionDef"], ast["AsyncFunctionDef"]]) and (node["name"] == name)) {
+            yield (ast["get_source_segment"](source, node) or "")
+        }
+    }
+    # py-stmt: raise AssertionError(f'method not found: {name}')
+}
+
+craft test_native_workbench_exposes_the_full_pipeline() {
+    make source := _source(DESKTOP)
+    make layout := _method(source, "_layout")
+    each stage in ["INSPECT", "PLAN", "REVIEW", "BUILD", "VERIFY", "PACKAGE"] {
+        # py-stmt: assert f'"{stage}"' in layout
+    }
+    make pipeline := _method(source, "_set_pipeline")
+    # py-stmt: assert 'completed' in pipeline and 'active' in pipeline
+}
+
+craft test_step_graph_exposes_dependencies_toolchain_and_timeout() {
+    make source := _source(DESKTOP)
+    make layout := _method(source, "_layout")
+    # py-stmt: assert 'columns=("step", "dependencies", "toolchain", "timeout")' in layout
+    make details := _method(source, "_show_step_details")
+    # py-stmt: assert 'step.dependencies' in details
+    # py-stmt: assert 'step.toolchain' in details
+    # py-stmt: assert 'step.timeout_seconds' in details
+    # py-stmt: assert 'enumerate(step.argv)' in details
+    # py-stmt: assert 'step.expected_artifacts' in details
+}
+
+craft test_exact_argument_vector_is_reviewed_and_copyable() {
+    make source := _source(DESKTOP)
+    make start := _method(source, "start_build")
+    # py-stmt: assert 'messagebox.askyesno' in start
+    # py-stmt: assert 'json.dumps(list(step.argv)' in start
+    make copy := _method(source, "copy_selected_argv")
+    # py-stmt: assert 'json.dumps(list(step.argv)' in copy
+    # py-stmt: assert 'clipboard_append' in copy
+}
+
+craft test_build_cancellation_is_connected_to_the_executor() {
+    make source := _source(DESKTOP)
+    # py-stmt: assert 'self.cancel_event = threading.Event()' in source
+    make cancel := _method(source, "cancel_build")
+    # py-stmt: assert 'self.cancel_event.set()' in cancel
+    make worker := _method(source, "_build_worker")
+    # py-stmt: assert 'cancel_event=self.cancel_event' in worker
+    make executor := _source(EXECUTOR)
+    # py-stmt: assert 'cancel_event: threading.Event | None = None' in executor
+    # py-stmt: assert '"cancelled": cancelled' in executor
+    # py-stmt: assert 'status="cancelled"' in executor
+}
+
+craft test_artifact_inspector_reports_path_size_and_digest() {
+    make render := _method(_source(DESKTOP), "_populate_artifacts")
+    # py-stmt: assert "item.get('path'" in render
+    # py-stmt: assert "item.get('size'" in render
+    # py-stmt: assert "item.get('digest'" in render
+    # py-stmt: assert "item.get('status'" in render
+}
+
+craft test_packaging_requires_content_review_and_generates_checksums() {
+    make package := _method(_source(DESKTOP), "package_project")
+    # py-stmt: assert 'collect_files(source_root)' in package
+    # py-stmt: assert 'messagebox.askyesno' in package
+    # py-stmt: assert 'create_portable_zip' in package
+    # py-stmt: assert 'write_checksums' in package
+}
+
+craft test_console_output_is_bounded_and_application_uses_native_tk() {
+    make source := _source(DESKTOP)
+    make append := _method(source, "_append")
+    # py-stmt: assert '200_000' in append
+    # py-stmt: assert '150_000' in append
+    # py-stmt: assert 'import tkinter as tk' in source
+    # py-stmt: assert 'from tkinter import' in source
+}
+
+craft test_failed_or_cancelled_build_requires_fresh_plan_before_retry() {
+    make source := _source(DESKTOP)
+    make poll := _method(source, "_poll")
+    # py-stmt: assert 'self.plan = None' in poll
+    # py-stmt: assert 'self.build_button.configure(state="disabled")' in poll
+    # py-stmt: assert 'REVALIDATE PLAN BEFORE RETRY' in poll
+}

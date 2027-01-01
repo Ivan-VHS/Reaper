@@ -1,0 +1,57 @@
+# Unified assistant profile. Public craft names are preserved; sections remain grouped by responsibility.
+
+# This file is the canonical home for memory, repository context and review policy.
+
+# Pytyliki: durable repository evidence; no credentials or private prompts.
+craft assistant_memory_fields() {
+    yield ["repository", "commit_sha", "issue_number", "pull_request_number", "decision", "evidence_status", "source_url", "recorded_at"]
+}
+
+craft assistant_never_store() {
+    yield ["api_keys", "access_tokens", "passwords", "private_keys", "session_cookies", "personal_secrets", "unredacted_private_payloads"]
+}
+
+craft assistant_memory_retention_mode() {
+    yield "explicit_repository_evidence_only"
+}
+
+# Pytyliki: repository identity and strict domain ownership.
+craft assistant_repository_name() {
+    yield "Ivan-VHS/Pytyliki"
+}
+
+craft assistant_repository_mission() {
+    yield [
+        "Pytyliki owns bounded native mechanisms, processor and memory inspection, native host services and explicit ABI boundaries.",
+        "Reaper owns general application policy and cross-repository orchestration.",
+        "Keep the C11 native core and partial language front ends within declared compatibility boundaries.",
+        "A parser or metadata contract does not establish executable language support."
+    ]
+}
+
+craft assistant_authoritative_sources() {
+    yield ["AGENTS.md", "README.md", "ARCHITECTURE.md", "CONTROL_CENTER.md", "repository source and tests"]
+}
+
+# Pytyliki: repository-specific review dimensions.
+craft assistant_review_dimensions() {
+    yield [
+        "Integer overflow, pointer lifetime, bounds checks and ownership transfer.",
+        "ABI layout, alignment, target feature detection and calling convention.",
+        "Concurrency, cancellation, timeouts and bounded resource use.",
+        "Fuzzing, malformed descriptors, invalid state transitions and deterministic replay.",
+        "Cross-target build behavior and host/native separation."
+    ]
+}
+
+craft assistant_review_evidence_fields() {
+    yield [
+        "commit_sha",
+        "c_standard",
+        "target",
+        "abi_fixture",
+        "fuzz_seed",
+        "sanitizer_result",
+        "test_result"
+    ]
+}

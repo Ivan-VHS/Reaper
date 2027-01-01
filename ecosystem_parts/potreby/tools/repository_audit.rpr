@@ -1,0 +1,249 @@
+# Converted from Python: tools/repository_audit.py
+# Target language: Reaper (.rpr)
+
+# Read-only hygiene and Git-history audit for the Potreby repository.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import difflib
+# py-import: import hashlib
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import re
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from collections import Counter, defaultdict
+# py-import: from typing import Any
+make TEXT_SUFFIXES := [".c", ".cc", ".cpp", ".h", ".hpp", ".py", ".rpr", ".md", ".txt", ".json", ".jsonc", ".toml", ".yml", ".yaml", ".ini", ".cfg", ".cmake", ".ps1", ".sh", ".bat", ".xml", ".html", ".css", ".js", ".ts", ".svg"]
+make SOURCE_SUFFIXES := [".c", ".cc", ".cpp", ".h", ".hpp", ".py", ".rpr"]
+make OS_DEBRIS := ["Thumbs.db", ".DS_Store", "desktop.ini"]
+make BUILD_DIR_NAMES := ["build", "build-debug", "build-release", "build-asan", "cmake-build-debug", "cmake-build-release", "dist", "out"]
+make FORBIDDEN_BINARY_SUFFIXES := [".exe", ".dll", ".so", ".dylib", ".a", ".lib", ".o", ".obj", ".pdb", ".zip", ".7z", ".tar", ".gz", ".pyc", ".class"]
+make SECRET_PATTERNS := [re["compile"]("ghp_[A-Za-z0-9]{30,}"), re["compile"]("github_pat_[A-Za-z0-9_]{30,}"), re["compile"]("AKIA[0-9A-Z]{16}"), re["compile"]("-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")]
+make CONFLICT_PATTERNS := [re["compile"]("b'(?m)^<<<<<<<(?: |$)'"), re["compile"]("b'(?m)^=======(?: |$)'"), re["compile"]("b'(?m)^>>>>>>>(?: |$)'")]
+craft git(root) {
+    make result := subprocess["run"](["git", args], root, true, subprocess["PIPE"], subprocess["PIPE"], false)
+    if (result["returncode"] != 0) {
+        # py-stmt: raise RuntimeError(result.stderr.strip() or 'git command failed')
+    }
+    yield result["stdout"]
+}
+
+craft finding(report, severity, code, path, message) {
+    make _ := report["findings"]["append"]({"severity": severity, "code": code, "path": path, "message": message})
+}
+
+craft is_text_file(path, data) {
+    yield ((Path(path)["suffix"]["lower"]() in TEXT_SUFFIXES) and (not ("b'\\x00'" in data)))
+}
+
+craft inspect_blob(path, data, report, staged) {
+    make name := Path(path)["name"]
+    if staged {
+        make path_parts := "{part.lower() for part in Path(path).parts}"
+        if path_parts["intersection"](BUILD_DIR_NAMES) {
+            make _ := finding(report, "error", "BUILD_OUTPUT_STAGED", path, "Build output directories must not be committed.")
+        }
+        if (Path(path)["suffix"]["lower"]() in FORBIDDEN_BINARY_SUFFIXES) {
+            make _ := finding(report, "error", "BINARY_ARTIFACT_STAGED", path, "Compiled binaries and archive artifacts must not be committed.")
+        }
+    }
+    if (name in OS_DEBRIS) {
+        make _ := finding(report, "error", "OS_DEBRIS", path, "Tracked operating-system metadata file.")
+    }
+    if (len(data) > ((50 * 1024) * 1024)) {
+        make _ := finding(report, "error", "OVERSIZED_BLOB", path, "Tracked file exceeds 50 MiB.")
+    } else {
+        if (len(data) > ((5 * 1024) * 1024)) {
+            make _ := finding(report, "warning", "LARGE_FILE", path, "Tracked file is " ++ text(len(data)) ++ " bytes; review whether it belongs in Git.")
+        }
+    }
+    if (not is_text_file(path, data)) {
+        yield nothing
+    }
+    if data["startswith"]("b'\\xef\\xbb\\xbf'") {
+        make _ := finding(report, "warning", "UTF8_BOM", path, "UTF-8 BOM found; canonical text format is UTF-8 without BOM.")
+    }
+    if (("b'\\r\\n'" in data) or ("b'\\r'" in data)) {
+        make _ := finding(report, "warning", "LINE_ENDINGS", path, "Non-LF line endings found.")
+    }
+    make active_roots := ["src/", "include/", "tests/", "tools/", "02-Current-Source/", "03-DAK-Integration/", "modules/", "frameworks/", "web-surfaces/", ".github/"]
+    make active_file := (path["startswith"](active_roots) or (path in ["CMakeLists.txt", "README.md"]))
+    # py-try
+    make text := data["decode"]("utf-8")
+    # py-except UnicodeDecodeError
+    make _ := finding(report, pick(active_file, "error", "warning"), "INVALID_UTF8", path, "Text file is not valid UTF-8.")
+    yield nothing
+    each pattern in CONFLICT_PATTERNS {
+        if pattern["search"](data) {
+            make _ := finding(report, pick(active_file, "error", "warning"), "CONFLICT_MARKER", path, "Merge-conflict marker detected.")
+            break
+        }
+    }
+    each pattern in SECRET_PATTERNS {
+        if pattern["search"](text) {
+            make _ := finding(report, "error", "POTENTIAL_SECRET", path, "Credential-like value detected; value intentionally withheld from report.")
+            break
+        }
+    }
+}
+
+craft tracked_paths(root, staged) {
+    if staged {
+        vary raw := git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
+    } else {
+        vary raw := git(root, "ls-files", "-z")
+    }
+    yield "[item for item in raw.split('\\x00') if item]"
+}
+
+craft inspect_symlink(root, relative, report) {
+    make candidate := (root / relative)
+    if (not candidate["is_symlink"]()) {
+        yield nothing
+    }
+    # py-try
+    make resolved := candidate["resolve"](false)
+    make _ := resolved["relative_to"](root["resolve"]())
+    # py-except (OSError, ValueError)
+    make _ := finding(report, "error", "SYMLINK_ESCAPE", relative, "Symbolic link resolves outside the repository root.")
+}
+
+craft inspect_similarity(paths, blobs, report) {
+    make source_paths := "[path for path in paths if Path(path).suffix.lower() in SOURCE_SUFFIXES and path in blobs and (len(blobs[path]) <= 512 * 1024) and (b'\\x00' not in blobs[path])]"[slice_range(0, 70)]
+    make digests := defaultdict(list)
+    make decoded := {}
+    each path in source_paths {
+        make data := blobs[path]
+        make digest := hashlib["sha256"](data)["hexdigest"]()
+        make _ := digests[digest]["append"](path)
+        # py-try
+        # py-assign: decoded[path] = data.decode('utf-8').splitlines()
+        vary _tmp_assign := data["decode"]("utf-8")["splitlines"]()
+        # py-except UnicodeDecodeError
+        continue
+    }
+    each copies in digests["values"]() {
+        if (len(copies) > 1) {
+            make _ := finding(report, "warning", "EXACT_DUPLICATE", copies[0], ("Identical source content also exists at: " + ", "["join"](copies[slice_range(1, nothing)])))
+        }
+    }
+    make paths_with_lines := "[path for path in source_paths if path in decoded]"
+    vary comparisons := 0
+    each _item in enumerate(paths_with_lines) {
+        make left_lines := decoded[left]
+        if (not left_lines) {
+            continue
+        }
+        each right in paths_with_lines[slice_range((index + 1), nothing)] {
+            if (Path(left)["suffix"]["lower"]() != Path(right)["suffix"]["lower"]()) {
+                continue
+            }
+            make right_lines := decoded[right]
+            if (not right_lines) {
+                continue
+            }
+            if (abs((len(left_lines) - len(right_lines))) > (max(len(left_lines), len(right_lines)) * 0.1)) {
+                continue
+            }
+            change comparisons := (comparisons + 1)
+            if (comparisons > 4000) {
+                yield nothing
+            }
+            make ratio := difflib["SequenceMatcher"](nothing, left_lines, right_lines, false)["ratio"]()
+            if (ratio > 0.9) {
+                make _ := finding(report, "warning", "SIMILAR_SOURCE", left, text(ratio) ++ " line similarity with " ++ text(right) ++ "; inspect before deduplicating.")
+            }
+        }
+    }
+}
+
+craft history_summary(root, report) {
+    # py-try
+    make log := git(root, "log", "--all", "--max-count=500", "--format=@@%H", "--numstat")
+    make authors := Counter(git(root, "log", "--all", "--max-count=500", "--format=%an")["splitlines"]())
+    make file_counts := Counter()
+    make mass_commits := []
+    vary current_sha := nothing
+    vary current_count := 0
+    craft finish_commit() {
+        if ((current_sha != nothing) and (current_count > 50)) {
+            make _ := mass_commits["append"]({"sha": current_sha, "changed_files": current_count})
+        }
+    }
+
+    each line in log["splitlines"]() {
+        if line["startswith"]("@@") {
+            make _ := finish_commit()
+            change current_sha := line[slice_range(2, nothing)]
+            change current_count := 0
+            continue
+        }
+        make parts := line["split"]("\t", 2)
+        if ((len(parts) == 3) and parts[2]) {
+            change current_count := (current_count + 1)
+            # py-aug: file_counts[parts[2]] += 1
+        }
+    }
+    make _ := finish_commit()
+    make stash_lines := git(root, "stash", "list")["splitlines"]()
+    make reflog_lines := git(root, "reflog", "--all", "--format=%H")["splitlines"]()
+    # py-assign: report['history'] = {'commits_scanned': min(sum((1 for line in log.splitlines() if line.startswith('@@'))), 500), 'authors': dict(authors.most_common(20)), 'hotspots': dict(file_counts.most_common(25)), 'mass_change_commits_over_50_files': mass_commits, 'local_stash_entries': len(stash_lines), 'local_reflog_entries': len(reflog_lines), 'note': 'Stash, reflog and unpushed objects are local-checkout evidence only.'}
+    vary _tmp_assign := {"commits_scanned": min(sum("(1 for line in log.splitlines() if line.startswith('@@'))"), 500), "authors": dict(authors["most_common"](20)), "hotspots": dict(file_counts["most_common"](25)), "mass_change_commits_over_50_files": mass_commits, "local_stash_entries": len(stash_lines), "local_reflog_entries": len(reflog_lines), "note": "Stash, reflog and unpushed objects are local-checkout evidence only."}
+    # py-except RuntimeError
+    # py-assign: report['history'] = {'available': False, 'reason': str(error)}
+    change _tmp_assign := {"available": false, "reason": str(error)}
+}
+
+craft run_audit(root, staged) {
+    make report := {"schema_version": 1, "repository": str(root), "scope": pick(staged, "staged files", "tracked files and visible local Git history"), "findings": [], "history": {}}
+    make paths := tracked_paths(root, staged)
+    make blobs := {}
+    each relative in paths {
+        make candidate := (root / relative)
+        make _ := inspect_symlink(root, relative, report)
+        # py-try
+        if (candidate["is_file"]() and (not candidate["is_symlink"]())) {
+            make data := candidate["read_bytes"]()
+            # py-assign: blobs[relative] = data
+            vary _tmp_assign := data
+            make _ := inspect_blob(relative, data, report, staged)
+        }
+        # py-except OSError
+        make _ := finding(report, "error", "FILE_READ", relative, "Could not inspect tracked file: " ++ text(error))
+    }
+    if (not staged) {
+        make _ := inspect_similarity(paths, blobs, report)
+        make _ := history_summary(root, report)
+    }
+    # py-assign: report['summary'] = {'files_scanned': len(paths), 'errors': sum((item['severity'] == 'error' for item in report['findings'])), 'warnings': sum((item['severity'] == 'warning' for item in report['findings']))}
+    vary _tmp_assign := {"files_scanned": len(paths), "errors": sum("(item['severity'] == 'error' for item in report['findings'])"), "warnings": sum("(item['severity'] == 'warning' for item in report['findings'])")}
+    yield report
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--check", "store_true", "Return non-zero when blocking findings exist.")
+    make _ := parser["add_argument"]("--staged", "store_true", "Inspect staged paths only; intended for pre-commit.")
+    make _ := parser["add_argument"]("--json-out", Path, "Write the complete report as JSON.")
+    make args := parser["parse_args"](argv)
+    make root := Path(git(Path["cwd"](), "rev-parse", "--show-toplevel")["strip"]())["resolve"]()
+    make report := run_audit(root, args["staged"])
+    emit json["dumps"](report["summary"], false, 2)
+    each item in report["findings"] {
+        make location := pick(item["path"], " [" ++ text(item["path"]) ++ "]", "")
+        emit text(item["severity"]["upper"]()) ++ " " ++ text(item["code"]) ++ text(location) ++ ": " ++ text(item["message"])
+    }
+    if args["json_out"] {
+        make _ := args["json_out"]["parent"]["mkdir"](true, true)
+        make _ := args["json_out"]["write_text"]((json["dumps"](report, false, 2) + "\n"), "utf-8")
+    }
+    yield pick((args["check"] and report["summary"]["errors"]), 1, 0)
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except RuntimeError
+    emit "repository audit failed: " ++ text(error)
+    # py-stmt: raise SystemExit(2)
+}

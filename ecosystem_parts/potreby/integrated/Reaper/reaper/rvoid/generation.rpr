@@ -1,0 +1,118 @@
+# Converted from Python: integrated/Reaper/reaper/rvoid/generation.py
+# Target language: Reaper (.rpr)
+
+# Autoregressive RVoid generation with local sampling and per-layer KV cache.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Callable
+# py-import: import math
+# py-import: from typing import Any
+# py-try
+# py-import: import torch
+# py-except ImportError
+# py-stmt: raise RuntimeError("Install local runtime dependencies with pip install 'reaper-lang[rvoid]'") from exc
+# py-import: from .model import TransformerLM
+# py-import: from .tokenizer import ByteBPETokenizer
+craft _sample_next(logits, generated, temperature, top_k, top_p, repetition_penalty, generator) {
+    change logits := logits["float"]()["clone"]()
+    if (repetition_penalty != 1.0) {
+        each token_id in set(generated[slice_range((-128), nothing)]) {
+            if (logits[token_id] < 0) {
+                # py-aug: logits[token_id] *= repetition_penalty
+            } else {
+                # py-aug: logits[token_id] /= repetition_penalty
+            }
+        }
+    }
+    if (temperature == 0.0) {
+        yield int(torch["argmax"](logits)["item"]())
+    }
+    change logits := (logits / temperature)
+    if ((top_k > 0) and (top_k < logits["numel"]())) {
+        make threshold := torch["topk"](logits, top_k)["values"][(-1)]
+        # py-assign: logits[logits < threshold] = -torch.inf
+        vary _tmp_assign := (-torch["inf"])
+    }
+    if ((0.0 < top_p) and (top_p < 1.0)) {
+        # py-assign: sorted_logits, sorted_indices = torch.sort(logits, descending=True)
+        vary _tmp_assign := torch["sort"](logits, true)
+        make sorted_logits := _tmp_assign[0]
+        make sorted_indices := _tmp_assign[1]
+        vary probabilities := torch["softmax"](sorted_logits, (-1))
+        make cumulative := torch["cumsum"](probabilities, (-1))
+        make remove := ((cumulative - probabilities) >= top_p)
+        # py-assign: sorted_logits[remove] = -torch.inf
+        vary _tmp_assign := (-torch["inf"])
+        make filtered := torch["full_like"](logits, (-torch["inf"]))
+        make _ := filtered["scatter_"](0, sorted_indices, sorted_logits)
+        change logits := filtered
+    }
+    vary probabilities := torch["softmax"](logits, (-1))
+    if ((not torch["isfinite"](probabilities)["all"]()) or (probabilities["sum"]() <= 0)) {
+        # py-stmt: raise RuntimeError('sampler produced an invalid probability distribution')
+    }
+    yield int(torch["multinomial"](probabilities, 1, generator)["item"]())
+}
+
+# @torch.inference_mode()
+craft generate(model, tokenizer, prompt) {
+    if (not isinstance(prompt, str)) {
+        # py-stmt: raise TypeError('prompt must be str')
+    }
+    if (isinstance(max_new_tokens, bool) or (not isinstance(max_new_tokens, int)) or (not ((0 <= max_new_tokens) and (max_new_tokens <= 8192)))) {
+        # py-stmt: raise ValueError('max_new_tokens must be between 0 and 8192')
+    }
+    if ((not math["isfinite"](temperature)) or (not ((0 <= temperature) and (temperature <= 5)))) {
+        # py-stmt: raise ValueError('temperature must be finite and in [0, 5]')
+    }
+    if (isinstance(top_k, bool) or (not isinstance(top_k, int)) or (top_k < 0)) {
+        # py-stmt: raise ValueError('top_k must be a non-negative integer')
+    }
+    if ((not math["isfinite"](top_p)) or (not ((0 < top_p) and (top_p <= 1)))) {
+        # py-stmt: raise ValueError('top_p must be finite and in (0, 1]')
+    }
+    if ((not math["isfinite"](repetition_penalty)) or (not ((0.5 <= repetition_penalty) and (repetition_penalty <= 2)))) {
+        # py-stmt: raise ValueError('repetition_penalty must be finite and in [0.5, 2]')
+    }
+    if (max_new_tokens == 0) {
+        yield ""
+    }
+    make device := next(model["parameters"]())["device"]
+    vary prompt_ids := tokenizer["encode"](prompt)
+    if (not prompt_ids) {
+        change prompt_ids := [tokenizer["eos_id"]]
+    }
+    if (len(prompt_ids) >= model["config"]["context_tokens"]) {
+        change prompt_ids := prompt_ids[slice_range((-(model["config"]["context_tokens"] - 1)), nothing)]
+    }
+    make input_ids := torch["tensor"]([prompt_ids], torch["long"], device)
+    make _ := model["eval"]()
+    vary generator := nothing
+    if (seed != nothing) {
+        change generator := torch["Generator"](device)
+        make _ := generator["manual_seed"](seed)
+    }
+    # py-assign: logits, cache = model(input_ids, use_cache=True)
+    vary _tmp_assign := model(input_ids, true)
+    make logits := _tmp_assign[0]
+    make cache := _tmp_assign[1]
+    make generated := []
+    each _ in range(min(max_new_tokens, (model["config"]["context_tokens"] - len(prompt_ids)))) {
+        make token_id := _sample_next(logits[[0, (-1)]], generated, temperature, top_k, top_p, repetition_penalty, generator)
+        if (token_id == tokenizer["eos_id"]) {
+            break
+        }
+        make _ := generated["append"](token_id)
+        if (on_token != nothing) {
+            make _ := on_token(token_id, tokenizer["decode"](generated))
+        }
+        if ((len(prompt_ids) + len(generated)) >= model["config"]["context_tokens"]) {
+            break
+        }
+        make next_id := torch["tensor"]([[token_id]], torch["long"], device)
+        # py-assign: logits, cache = model(next_id, past_key_values=cache, use_cache=True)
+        change _tmp_assign := model(next_id, cache, true)
+        change logits := _tmp_assign[0]
+        change cache := _tmp_assign[1]
+    }
+    yield tokenizer["decode"](generated)
+}

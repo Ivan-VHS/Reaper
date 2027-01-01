@@ -1,0 +1,14 @@
+import "tenant_evidence_policy.rpr" as policy
+
+make principal := ["tenant-ops-a", "analyst-1", "auditor", "active"]
+make evidence := ["tenant-ops-a", "case-1", "snapshot-1", "device-set-a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1000, "valid"]
+assert(policy["oplague_tenant_principal_valid"](principal), "valid local auditor")
+assert(policy["oplague_tenant_evidence_valid"](evidence), "valid tenant evidence")
+assert(policy["oplague_tenant_evidence_decision"](principal, evidence, "inspect", "local", false, false) == "admit-local-read-only-inspection", "same-tenant inspection")
+assert(policy["oplague_tenant_evidence_decision"](principal, ["tenant-b", "case-1", "snapshot-1", "device-set-a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1000, "valid"], "inspect", "local", false, false) == "deny-tenant-scope", "cross-tenant evidence denied")
+assert(policy["oplague_tenant_evidence_decision"](principal, ["tenant-ops-a", "case-1", "snapshot-1", "device-set-a", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1000, "quarantined"], "inspect", "local", false, false) == "deny-quarantined-evidence", "quarantined evidence denied")
+assert(policy["oplague_tenant_evidence_decision"](principal, evidence, "export", "local", false, false) == "admit-local-report", "local report remains available")
+assert(policy["oplague_tenant_evidence_decision"](principal, evidence, "export", "external", true, true) == "deny-external-transfer-not-in-product-scope", "external upload remains disabled")
+assert(policy["oplague_tenant_mutation_decision"]("driver.install") == "deny-read-only-product-boundary", "driver installation denied")
+assert(policy["oplague_tenant_mutation_decision"]("firmware.write") == "deny-read-only-product-boundary", "firmware writes denied")
+emit "OPLAGUE_SAAS_TENANT_EVIDENCE_V1:PASS"

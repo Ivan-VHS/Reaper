@@ -1,0 +1,40 @@
+# Converted from Python: src/kaskad_k3/research_workspace.py
+# Target language: Reaper (.rpr)
+
+# Read-only composition of Kaskad's canonical research evidence services.
+#
+# The workspace combines three existing authorities without merging their
+# meaning: the hash-chained research ledger, deterministic computation receipts,
+# and the independently maintained mathematical review frontier.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Mapping, Sequence
+# py-import: from typing import Any
+# py-import: from .computation_pipeline import ComputationPlan, TaskResult, result_chain_payload, sha256_json
+# py-import: from .research_ledger import ResearchLedger
+# py-import: from .review_frontier import build_review_frontier
+make WORKSPACE_SCHEMA := "kaskad.research-workspace.v1"
+# class ResearchWorkspaceError(ValueError)
+# Invalid or unverifiable input to a research workspace snapshot.
+craft build_research_workspace(ledger, plan, results, claim_registry) {
+    # Return one deterministic, read-only view over research and computation.
+    #
+    #     A valid computation remains computational evidence only. The review
+    #     frontier remains a planning projection, not a proof checker or status
+    #     promotion mechanism. The input ledger and claim registry are never mutated.
+    #
+    if (not isinstance(ledger, ResearchLedger)) {
+        # py-stmt: raise ResearchWorkspaceError('ledger must be a ResearchLedger')
+    }
+    if (not ledger["verify_chain"]()) {
+        # py-stmt: raise ResearchWorkspaceError('research ledger event chain is invalid')
+    }
+    make ledger_snapshot := ledger["snapshot"]()
+    make computation := result_chain_payload(plan, results)
+    make review := build_review_frontier(claim_registry)
+    make workspace := {"schema": WORKSPACE_SCHEMA, "research_ledger": ledger_snapshot, "computation": computation, "review_frontier": review, "semantics": {"computation_is_not_proof": true, "review_frontier_is_planning_only": true, "hypothesis_status_is_not_auto_promoted": true, "claim_registry_is_read_only": true}}
+    # py-assign: workspace['workspace_sha256'] = sha256_json(workspace)
+    vary _tmp_assign := sha256_json(workspace)
+    yield workspace
+}
+
+make __all__ := ["WORKSPACE_SCHEMA", "ResearchWorkspaceError", "build_research_workspace"]

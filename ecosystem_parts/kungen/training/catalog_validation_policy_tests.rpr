@@ -1,0 +1,93 @@
+# Kungen catalogue validation policy regression fixtures.
+import "catalog_validation_policy.rpr" as policy
+
+vary technique_items := []
+each base_id in policy.KUNGEN_CATALOG_BASE_IDS {
+    change technique_items := push(technique_items, {
+        "id": base_id,
+        "category": "kihon",
+        "name_ru": "Базовая форма",
+        "practice": "Контроль и повторение",
+        "status": "candidate",
+        "language_status": "authorial_kungen_name_no_japanese_claim",
+        "note": "Эскизная запись; требуется проверка"
+    })
+}
+each family in policy.KUNGEN_CATALOG_FAMILIES {
+    vary index := 1
+    loop while index <= family[1] {
+        make suffix := text(index)
+        when index < 10 {
+            change suffix := "0" ++ suffix
+        }
+        change technique_items := push(technique_items, {
+            "id": family[0] ++ suffix,
+            "category": "kihon",
+            "name_ru": "Кандидат",
+            "practice": "Контролируемая практика",
+            "status": "candidate",
+            "language_status": "authorial_kungen_name_no_japanese_claim",
+            "note": "Требуется экспертная проверка"
+        })
+        change index := index + 1
+    }
+}
+make technique_catalogue := {"items": technique_items}
+make valid_techniques := policy["kungen_validate_technique_catalogue"](
+    technique_catalogue
+)
+assert(valid_techniques[0], "148 sketch-derived catalogue records pass")
+
+make duplicate_items := push(technique_items, technique_items[0])
+assert(not policy["kungen_validate_technique_catalogue"](
+    {"items": duplicate_items}
+)[0], "duplicate global IDs are rejected")
+
+make promoted_items := []
+each item in technique_items {
+    when starts_with(item["id"], "KUN-GD-") {
+        change promoted_items := push(merge(item, {"status": "approved"}))
+    } otherwise {
+        change promoted_items := push(item)
+    }
+}
+assert(not policy["kungen_validate_technique_catalogue"](
+    {"items": promoted_items}
+)[0], "sketch-derived entries cannot be promoted by this validator")
+
+vary renkei_items := []
+vary index := 1
+loop while index <= 24 {
+    change renkei_items := push(renkei_items, {
+        "id": policy["kungen_catalog_expected_id"]("RK-", index)
+    })
+    change index := index + 1
+}
+vary renkei_links := []
+change index := 1
+loop while index <= 48 {
+    change renkei_links := push(renkei_links, {
+        "id": policy["kungen_catalog_expected_id"]("RL-", index)
+    })
+    change index := index + 1
+}
+make renkei := {"items": renkei_items, "links": renkei_links}
+assert(policy["kungen_validate_renkei_catalogue"](renkei)[0],
+    "24 Renkei forms and 48 ordered transition links pass")
+
+make broken_links := rest(renkei_links)
+assert(not policy["kungen_validate_renkei_catalogue"]({
+    "items": renkei_items,
+    "links": broken_links
+})[0], "missing Renkei link is rejected")
+
+vary wrong_first := [merge(renkei_items[0], {"id": "RK-02"})]
+each item in rest(renkei_items) {
+    change wrong_first := push(wrong_first, item)
+}
+assert(not policy["kungen_validate_renkei_catalogue"]({
+    "items": wrong_first,
+    "links": renkei_links
+})[0], "out-of-order Renkei IDs are rejected")
+
+emit "KUNGEN_REAPER_CATALOG_VALIDATION_V1:PASS"

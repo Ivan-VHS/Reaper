@@ -1,0 +1,16 @@
+# Hourly reconciliation is bounded and only handles agent-owned open PRs.
+craft vhs_agent_agent_schedule() {
+    yield "hourly"
+}
+
+craft vhs_agent_agent_schedule_candidates() {
+    yield ["vhs_agent/agent/*", "feat/vhs-agent-github-bridge-v1"]
+}
+
+craft vhs_agent_agent_schedule_actionable_states() {
+    yield ["completed_check_failure", "draft_pr_with_all_checks_success"]
+}
+
+craft vhs_agent_agent_schedule_skip_states() {
+    yield ["no_candidate", "checks_pending", "ready_pr_waiting_for_human_review", "all_checks_success_and_not_draft"]
+}

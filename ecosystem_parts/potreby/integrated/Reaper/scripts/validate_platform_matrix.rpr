@@ -1,0 +1,203 @@
+# Converted from Python: integrated/Reaper/scripts/validate_platform_matrix.py
+# Target language: Reaper (.rpr)
+
+# Validate the versioned Reaper platform capability matrix.
+#
+# This checks catalogue integrity only. It does not probe the OS, hardware,
+# kernel, drivers, GPU providers, or the runtime availability of any capability.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make DEFAULT_MATRIX := ((ROOT / "platform") / "capabilities.v1.json")
+make VALID_MATURITY := ["implemented", "partial", "specified", "planned", "external", "blocked"]
+make IDENTIFIER := re["compile"]("^[a-z0-9][a-z0-9._-]*$")
+craft validate_matrix(data) {
+    # Return deterministic validation errors for a decoded matrix.
+    make errors := []
+    if (not isinstance(data, dict)) {
+        yield ["root: expected a JSON object"]
+    }
+    if (data["get"]("schema") != "reaper.platform-capability-matrix.v1") {
+        make _ := errors["append"]("schema: expected reaper.platform-capability-matrix.v1")
+    }
+    if (data["get"]("version") != 1) {
+        make _ := errors["append"]("version: expected integer 1")
+    }
+    if (data["get"]("project") != "Reaper") {
+        make _ := errors["append"]("project: expected Reaper")
+    }
+    if (data["get"]("language") != "Reaper") {
+        make _ := errors["append"]("language: expected Reaper")
+    }
+    make status_policy := data["get"]("status_policy")
+    if ((not isinstance(status_policy, list)) or any("(not isinstance(item, str) for item in status_policy)") or (len(status_policy) != len(VALID_MATURITY)) or (set(status_policy) != VALID_MATURITY)) {
+        make _ := errors["append"]("status_policy: must contain every maturity value exactly once")
+    }
+    make domains := data["get"]("domains")
+    if ((not isinstance(domains, list)) or (not domains)) {
+        make _ := errors["append"]("domains: expected a non-empty array")
+        yield errors
+    }
+    make by_id := {}
+    each _item in enumerate(domains) {
+        make prefix := "domains[" ++ text(index) ++ "]"
+        if (not isinstance(domain, dict)) {
+            make _ := errors["append"](text(prefix) ++ ": expected an object")
+            continue
+        }
+        make domain_id := domain["get"]("id")
+        if ((not isinstance(domain_id, str)) or (not IDENTIFIER["fullmatch"](domain_id))) {
+            make _ := errors["append"](text(prefix) ++ ".id: invalid stable identifier")
+        } else {
+            if (domain_id in by_id) {
+                make _ := errors["append"](text(prefix) ++ ".id: duplicate identifier " ++ text(domain_id))
+            } else {
+                # py-assign: by_id[domain_id] = domain
+                vary _tmp_assign := domain
+            }
+        }
+        each field in ["title", "owner"] {
+            make value := domain["get"](field)
+            if ((not isinstance(value, str)) or (not value["strip"]())) {
+                make _ := errors["append"](text(prefix) ++ "." ++ text(field) ++ ": expected a non-empty string")
+            }
+        }
+        make maturity := domain["get"]("maturity")
+        if ((not isinstance(maturity, str)) or (not (maturity in VALID_MATURITY))) {
+            make _ := errors["append"](text(prefix) ++ ".maturity: unknown maturity " ++ text(maturity))
+        }
+        make features := domain["get"]("features")
+        if ((not isinstance(features, list)) or (not features)) {
+            make _ := errors["append"](text(prefix) ++ ".features: expected a non-empty array")
+        } else {
+            if any("(not isinstance(item, str) or not item.strip() for item in features)") {
+                make _ := errors["append"](text(prefix) ++ ".features: entries must be non-empty strings")
+            } else {
+                if (len(features) != len(set(features))) {
+                    make _ := errors["append"](text(prefix) ++ ".features: duplicate feature entry")
+                }
+            }
+        }
+        vary dependencies := domain["get"]("depends_on")
+        if (not isinstance(dependencies, list)) {
+            make _ := errors["append"](text(prefix) ++ ".depends_on: expected an array")
+        } else {
+            if any("(not isinstance(item, str) or not item for item in dependencies)") {
+                make _ := errors["append"](text(prefix) ++ ".depends_on: dependency IDs must be non-empty strings")
+            } else {
+                if (len(dependencies) != len(set(dependencies))) {
+                    make _ := errors["append"](text(prefix) ++ ".depends_on: duplicate dependency")
+                }
+            }
+        }
+        make contracts := domain["get"]("contracts")
+        if ((not isinstance(contracts, list)) or any("(not isinstance(item, str) or not item.strip() for item in contracts)")) {
+            make _ := errors["append"](text(prefix) ++ ".contracts: expected an array of non-empty paths")
+        }
+        make evidence := domain["get"]("evidence")
+        if (not isinstance(evidence, dict)) {
+            make _ := errors["append"](text(prefix) ++ ".evidence: expected an object")
+            continue
+        }
+        each field in ["source", "tests", "limits"] {
+            make values := evidence["get"](field)
+            if ((not isinstance(values, list)) or any("(not isinstance(item, str) or not item.strip() for item in values)")) {
+                make _ := errors["append"](text(prefix) ++ ".evidence." ++ text(field) ++ ": expected an array of non-empty strings")
+            }
+        }
+        if (maturity == "implemented") {
+            make source := evidence["get"]("source")
+            make tests := evidence["get"]("tests")
+            if ((not isinstance(source, list)) or (not source)) {
+                make _ := errors["append"](text(prefix) ++ ": implemented requires source evidence")
+            }
+            if ((not isinstance(tests, list)) or (not tests)) {
+                make _ := errors["append"](text(prefix) ++ ": implemented requires test evidence")
+            }
+        }
+    }
+    each _item in enumerate(domains) {
+        if (not isinstance(domain, dict)) {
+            continue
+        }
+        vary dependencies := domain["get"]("depends_on")
+        if (not isinstance(dependencies, list)) {
+            continue
+        }
+        each dependency in dependencies {
+            if (isinstance(dependency, str) and (not (dependency in by_id))) {
+                make _ := errors["append"]("domains[" ++ text(index) ++ "].depends_on: unknown domain " ++ text(dependency))
+            }
+        }
+    }
+    make visit_state := {}
+    make stack := []
+    craft visit(domain_id) {
+        make state := visit_state["get"](domain_id, 0)
+        if (state == 2) {
+            yield nothing
+        }
+        if (state == 1) {
+            make start := pick((domain_id in stack), stack["index"](domain_id), 0)
+            make cycle := " -> "["join"]((stack[slice_range(start, nothing)] + [domain_id]))
+            make _ := errors["append"]("dependency cycle: " ++ text(cycle))
+            yield nothing
+        }
+        # py-assign: visit_state[domain_id] = 1
+        vary _tmp_assign := 1
+        make _ := stack["append"](domain_id)
+        make domain := by_id["get"](domain_id, {})
+        make dependencies := domain["get"]("depends_on", [])
+        if isinstance(dependencies, list) {
+            each dependency in dependencies {
+                if (isinstance(dependency, str) and (dependency in by_id)) {
+                    make _ := visit(dependency)
+                }
+            }
+        }
+        make _ := stack["pop"]()
+        # py-assign: visit_state[domain_id] = 2
+        change _tmp_assign := 2
+    }
+
+    each domain_id in sorted(by_id) {
+        make _ := visit(domain_id)
+    }
+    yield errors
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("matrix", "?", Path, DEFAULT_MATRIX, "path to capabilities.v1.json")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := json["loads"](args["matrix"]["read_text"]("utf-8"))
+    # py-except OSError
+    emit "ERROR: cannot read " ++ text(args["matrix"]) ++ ": " ++ text(error)
+    yield 2
+    # py-except json.JSONDecodeError
+    emit "ERROR: invalid JSON in " ++ text(args["matrix"]) ++ ": " ++ text(error)
+    yield 2
+    make errors := validate_matrix(data)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    make counts := Counter("(domain['maturity'] for domain in data['domains'])")
+    make maturity_summary := ", "["join"]("(f'{status}={counts[status]}' for status in sorted(VALID_MATURITY) if counts[status])")
+    emit "OK: " ++ text(len(data["domains"])) ++ " Reaper platform domains; " ++ text(maturity_summary)
+    emit "NOTE: catalogue integrity is not host, kernel, driver or GPU qualification."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

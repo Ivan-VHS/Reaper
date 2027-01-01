@@ -1,0 +1,68 @@
+# OPlague inspection view model; all package and driver surfaces remain static and read-only.
+import "workbench_shell.rpr" as policy
+
+export make OPLAGUE_VIEW_SCHEMA := "reaper.oplague-workbench-view.v1"
+
+export craft navigation_catalog() {
+    yield [
+        ["overview", "Overview", "oplag.overview.read"],
+        ["configurations", "Configurations", "oplag.config.inspect"],
+        ["drivers", "Driver evidence", "oplag.driver.inspect"],
+        ["packages", "Package metadata", "oplag.package.inspect"],
+        ["dll_inspector", "PE and DLL metadata", "oplag.pe.inspect"],
+        ["compatibility", "Compatibility", "oplag.compatibility.read"],
+        ["snapshots", "Local snapshots", "oplag.snapshot.local"],
+        ["evidence", "Evidence", "oplag.evidence.export"],
+        ["history", "Inspection history", "oplag.history.read"],
+        ["settings", "Workbench preferences", "oplag.preferences.write"]
+    ]
+}
+
+export craft view_nodes() {
+    yield [
+        ["opl.root", "", "inspection_workbench", "shell", "OPlague Workbench", "", "visible", 0],
+        ["opl.rail", "opl.root", "navigation_rail", "global_rail", "Inspection sections", "", "visible", 1],
+        ["opl.header", "opl.root", "command_header", "command_header", "Selected device or package", "Ctrl+K", "visible", 2],
+        ["opl.search", "opl.header", "search_field", "command_header", "Search inspected metadata", "Ctrl+Shift+F", "visible", 3],
+        ["opl.primary", "opl.root", "primary_surface", "section_primary", "Read-only inventory", "", "visible", 4],
+        ["opl.devices", "opl.primary", "device_table", "section_primary", "Device and hardware ID records", "", "available", 5],
+        ["opl.packages", "opl.primary", "package_table", "section_primary", "Package and archive metadata", "", "available", 6],
+        ["opl.inspector", "opl.root", "context_inspector", "section_inspector", "INF, PE and compatibility evidence", "", "visible", 7],
+        ["opl.evidence", "opl.root", "evidence_panel", "section_inspector", "Source provenance and validation", "", "available", 8],
+        ["opl.drawer", "opl.root", "output_drawer", "bottom_drawer", "Inspection diagnostics", "Ctrl+J", "collapsed", 9],
+        ["opl.status", "opl.root", "status_bar", "status_bar", "Read-only inspection status", "", "visible", 0]
+    ]
+}
+
+export craft navigation_valid() {
+    each item in navigation_catalog() {
+        when not policy["screen_valid"](item[0]) { yield false }
+        when policy["screen_capability"](item[0]) != item[2] { yield false }
+    }
+    yield size(navigation_catalog()) == 10
+}
+
+export craft view_model_valid() {
+    make nodes := view_nodes()
+    when kind(nodes) != "list" or size(nodes) != 11 { yield false }
+    vary ids := []
+    vary focus := []
+    each node in nodes {
+        when kind(node) != "list" or size(node) != 8 { yield false }
+        when contains(ids, node[0]) { yield false }
+        when node[1] != "" and not contains(ids, node[1]) { yield false }
+        when size(trim(node[4])) == 0 { yield false }
+        when node[7] > 0 and contains(focus, node[7]) { yield false }
+        when node[7] > 0 { change focus := push(focus, node[7]) }
+        change ids := push(ids, node[0])
+    }
+    yield navigation_valid()
+}
+
+export craft action_decision(screen, action, capability_granted, scope) {
+    yield policy["action_decision"](screen, action, capability_granted, scope)
+}
+
+export craft forbidden_operation(operation) {
+    yield policy["forbidden_operation"](operation)
+}

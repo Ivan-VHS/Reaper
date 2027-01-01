@@ -1,0 +1,13 @@
+# Converted from Swift: native/embedded/Tests/RepoBridgeTests/RepoBridgeTests.swift
+# Target language: Reaper (.rpr)
+
+# swift: import XCTest
+# swift: @testable import KaskadK3Bridge
+
+# swift: final class RepoBridgeTests: XCTestCase {
+    craft testCoefficientBoundsPreserveZerosAndOrder() {
+        # swift: XCTAssertTrue(KaskadK3Bridge.isValidCoefficientSequence([0, 7, 700, 999]))
+        # swift: XCTAssertFalse(KaskadK3Bridge.isValidCoefficientSequence([7, 1000]))
+        # swift: XCTAssertFalse(KaskadK3Bridge.isValidCoefficientSequence([]))
+    }
+}

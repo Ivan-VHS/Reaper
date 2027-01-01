@@ -1,0 +1,54 @@
+# Converted from Python: integrated/Reaper/tests/test_toolchain_inventory.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from reaper.toolchain_inventory import create_lock, discover_toolchain, verify_lock, ToolchainError, TOOLS, INVENTORY_SCHEMA
+# class ToolchainInventoryTests(unittest.TestCase)
+craft ToolchainInventoryTests__test_inventory_does_not_execute_programs(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make executable := (Path(folder) / "cmake")
+    make _ := executable["write_text"]("#!/bin/sh\nexit 99\n", "utf-8")
+    make _ := executable["chmod"](493)
+    make report := discover_toolchain(folder)
+    make cmake := next("(item for item in report['tools'] if item['id'] == 'cmake')")
+    make _ := self["assertTrue"](cmake["available"])
+    make _ := self["assertEqual"](cmake["version"], "not-probed")
+    make _ := self["assertEqual"](cmake["path"], str(executable["resolve"]()))
+}
+
+craft ToolchainInventoryTests__test_lock_and_verify_detect_binary_changes(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make executable := (Path(folder) / "cmake")
+    make _ := executable["write_bytes"]("b'first binary'")
+    make _ := executable["chmod"](493)
+    make inventory := discover_toolchain(folder)
+    make lock := create_lock(inventory)
+    make _ := self["assertTrue"](verify_lock(lock, folder)["valid"])
+    make _ := executable["write_bytes"]("b'changed binary'")
+    make _ := self["assertFalse"](verify_lock(lock, folder)["valid"])
+}
+
+craft ToolchainInventoryTests__test_rejects_incomplete_inventory(self) {
+    # py-with: self.assertRaises(ToolchainError)
+    make _ := create_lock({"schema": "wrong", "tools": []})
+    make _ := self["assertEqual"](len(discover_toolchain("")["tools"]), len(TOOLS))
+}
+
+craft ToolchainInventoryTests__test_cli_can_write_inventory_and_toolchain_lock(self) {
+    # py-import: from reaper.toolchain_inventory import main
+    # py-with: tempfile.TemporaryDirectory()
+    make inventory_path := (Path(folder) / "inventory.json")
+    make lock_path := (Path(folder) / "lock.json")
+    make _ := self["assertEqual"](main(["--path", "", "--output", str(inventory_path)]), 0)
+    make _ := self["assertIn"](INVENTORY_SCHEMA, inventory_path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](main(["--path", "", "--lock", str(lock_path)]), 0)
+    make _ := self["assertEqual"](main(["--path", "", "--verify-lock", str(lock_path)]), 0)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

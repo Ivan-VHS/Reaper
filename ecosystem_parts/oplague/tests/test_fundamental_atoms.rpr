@@ -1,0 +1,47 @@
+# Converted from Python: tests/test_fundamental_atoms.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from oplag.atoms import FundamentalAtomError, get_atom, validate_atom_ids
+# py-import: from oplag.compiler import OplagError, build_manifest, parse_source
+make SOURCE := "oplag 1\nproject atom.catalog version \"1.0.0\" target \"x86_64-test\"\natom bitfield_mask\natom file_descriptor\n"
+# class FundamentalAtomsTests(unittest.TestCase)
+craft FundamentalAtomsTests__test_registry_contains_136_stable_entries(self) {
+    make _ := self["assertEqual"](get_atom("transistor")["ordinal"], 1)
+    make _ := self["assertEqual"](get_atom("futex_word")["ordinal"], 136)
+    make _ := self["assertEqual"](get_atom("bitfield_mask")["domain"], "binary_semantics")
+}
+
+craft FundamentalAtomsTests__test_unknown_and_duplicate_ids_are_rejected(self) {
+    # py-with: self.assertRaises(FundamentalAtomError)
+    make _ := get_atom("not_an_atom")
+    # py-with: self.assertRaises(FundamentalAtomError)
+    make _ := validate_atom_ids(["bitfield_mask", "bitfield_mask"])
+}
+
+craft FundamentalAtomsTests__test_oplag_atom_declarations_are_compile_time_only(self) {
+    make program := parse_source(SOURCE)
+    make _ := self["assertEqual"](program["atoms"], ["bitfield_mask", "file_descriptor"])
+    make manifest := build_manifest(SOURCE)
+    make _ := self["assertEqual"](manifest["fundamental_atoms"]["ids"], ["bitfield_mask", "file_descriptor"])
+    make _ := self["assertEqual"](manifest["fundamental_atoms"]["execution"], "catalog_only")
+    make _ := self["assertFalse"](manifest["execution"]["native_library_loaded"])
+    make _ := self["assertFalse"](manifest["execution"]["payload_executed"])
+}
+
+craft FundamentalAtomsTests__test_unknown_atom_statement_fails_with_stable_diagnostic(self) {
+    make source := "oplag 1\nproject demo version \"1\" target \"x64-test\"\natom missing_atom\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0051')
+    make _ := parse_source(source)
+}
+
+craft FundamentalAtomsTests__test_duplicate_atom_statement_fails_with_stable_diagnostic(self) {
+    make source := (SOURCE + "atom bitfield_mask\n")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0052')
+    make _ := parse_source(source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

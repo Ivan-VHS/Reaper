@@ -1,0 +1,368 @@
+# Converted from Python: source-portfolio/Pytyliki/desktop/control_center.py
+# Target language: Reaper (.rpr)
+
+# Native Pytyliki Workbench view for the repository Control Center.
+#
+# The window uses Tk/ttk controls and the checked C11 path policy exposed by the
+# bundled workbench CLI. The browser page remains an optional public preview.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: from pathlib import Path
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import tkinter as tk
+# py-import: from tkinter import messagebox, ttk
+# py-import: from tkinter.scrolledtext import ScrolledText
+# py-import: from urllib.parse import quote
+# py-import: import webbrowser
+make _STATUS_LABELS := {"primary": "ОСНОВНАЯ", "host": "HOST-ПРИЛОЖЕНИЕ", "partial": "ЧАСТИЧНО", "docs": "ДОКУМЕНТАЦИЯ", "tool": "ИНСТРУМЕНТ"}
+craft _candidate_roots() {
+    make candidates := []
+    make bundle_root := getattr(sys, "_MEIPASS", nothing)
+    if bundle_root {
+        make _ := candidates["append"](Path(bundle_root))
+    }
+    make _ := candidates["extend"]([Path(__file__)["resolve"]()["parents"][1], Path(sys["executable"])["resolve"]()["parent"], Path(sys["executable"])["resolve"]()["parent"]["parent"], Path["cwd"]()])
+    make unique := []
+    make seen := set()
+    each candidate in candidates {
+        make resolved := candidate["resolve"]()
+        make identity := os["path"]["normcase"](str(resolved))
+        if (not (identity in seen)) {
+            make _ := seen["add"](identity)
+            make _ := unique["append"](resolved)
+        }
+    }
+    yield unique
+}
+
+craft _catalog_root(candidates) {
+    each candidate in pick((candidates != nothing), candidates, _candidate_roots()) {
+        if ((candidate / "control-center") / "catalog.json")["is_file"]() {
+            yield candidate["resolve"]()
+        }
+    }
+    # py-stmt: raise FileNotFoundError('The Control Center catalogue was not included in this build.')
+}
+
+craft _repository_root(candidates) {
+    # Return a real checkout root, never the temporary PyInstaller extraction dir.
+    each candidate in pick((candidates != nothing), candidates, _candidate_roots()) {
+        if ((candidate / "CMakeLists.txt")["is_file"]() and (candidate / "src")["is_dir"]()) {
+            yield candidate["resolve"]()
+        }
+    }
+    yield nothing
+}
+
+craft _load_catalog(root) {
+    make catalog_path := ((root / "control-center") / "catalog.json")
+    # py-try
+    make data := json["loads"](catalog_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise RuntimeError(f'Cannot load the Control Center catalogue: {exc}') from exc
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != "ivhs.control-center.v1")) {
+        # py-stmt: raise RuntimeError('Unsupported Control Center catalogue schema.')
+    }
+    if ((not isinstance(data["get"]("groups"), list)) or (not isinstance(data["get"]("links"), dict))) {
+        # py-stmt: raise RuntimeError('The Control Center catalogue is missing groups or links.')
+    }
+    yield data
+}
+
+craft _fallback_path_check(relative_path) {
+    # Keep the same fail-closed lexical policy when the native CLI is absent.
+    if ((not relative_path) or (len(relative_path["encode"]("utf-8")) > 4096)) {
+        # py-stmt: raise ValueError('The repository path is empty or too long.')
+    }
+    if (relative_path["startswith"](["/", "\\"]) or ((len(relative_path) >= 2) and (relative_path[1] == ":"))) {
+        # py-stmt: raise ValueError('Absolute paths are not accepted.')
+    }
+    make forbidden := set("\\:\"<>|?*")
+    make parts := relative_path["split"]("/")
+    if any("(not part or part in {'.', '..'} for part in parts)") {
+        # py-stmt: raise ValueError('Empty, dot and parent path segments are not accepted.')
+    }
+    if any("(ord(char) < 32 or ord(char) == 127 or char in forbidden for char in relative_path)") {
+        # py-stmt: raise ValueError('The repository path contains a forbidden character.')
+    }
+}
+
+# class ControlCenterWindow(tk.Toplevel)
+# Search and open repository components without starting a local web server.
+craft ControlCenterWindow____init__(self, parent, cli_path) {
+    make _ := super()["__init__"](parent)
+    # py-assign: self.parent = parent
+    vary _tmp_assign := parent
+    # py-assign: self.cli_path = cli_path
+    change _tmp_assign := cli_path
+    # py-assign: self.catalog_root = _catalog_root()
+    change _tmp_assign := _catalog_root()
+    # py-assign: self.root_path = _repository_root()
+    change _tmp_assign := _repository_root()
+    # py-assign: self.catalog = _load_catalog(self.catalog_root)
+    change _tmp_assign := _load_catalog(self["catalog_root"])
+    # py-ann: self._items: dict[str, dict] = {}
+    # py-assign: self._groups_by_title = {'Все слои': 'all', **{group['title']: group['id'] for group in self.catalog['groups']}}
+    change _tmp_assign := {"Все слои": "all"}
+    make _ := self["_build_window"]()
+    make _ := self["_populate_tree"]()
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["destroy"])
+}
+
+craft ControlCenterWindow___build_window(self) {
+    make product := self["catalog"]["get"]("product", "Pytyliki")
+    make center := self["catalog"]["get"]("center", "System Control Center")
+    make _ := self["title"](text(center) ++ " · " ++ text(product))
+    make _ := self["geometry"]("1180x760")
+    make _ := self["minsize"](820, 560)
+    make _ := self["transient"](self["parent"])
+    make shell := ttk["Frame"](self, 18)
+    make _ := shell["pack"]("both", true)
+    make header := ttk["Frame"](shell)
+    make _ := header["pack"]("x", [0, 16])
+    make title_stack := ttk["Frame"](header)
+    make _ := title_stack["pack"]("left", "x", true)
+    make _ := ttk["Label"](title_stack, product["upper"](), ["Segoe UI Semibold", 18])["pack"]("w")
+    make _ := ttk["Label"](title_stack, center, ["Segoe UI", 11])["pack"]("w", [2, 0])
+    make _ := ttk["Label"](header, text(self["catalog"]["get"]("repo", "")) ++ "  /  NATIVE WORKSPACE", ["Cascadia Mono", 9])["pack"]("right", "e")
+    make hero := ttk["LabelFrame"](shell, "О ПРОЕКТЕ", 12)
+    make _ := hero["pack"]("x", [0, 12])
+    make _ := ttk["Label"](hero, self["catalog"]["get"]("tagline", ""), ["Segoe UI Semibold", 11])["pack"]("w")
+    make _ := ttk["Label"](hero, self["catalog"]["get"]("description", ""), 1080, "left")["pack"]("w", [6, 0])
+    make controls := ttk["Frame"](shell)
+    make _ := controls["pack"]("x", [0, 10])
+    make _ := ttk["Label"](controls, "ПОИСК")["pack"]("left", [0, 8])
+    # py-assign: self.query = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    # py-assign: self.search_entry = ttk.Entry(controls, textvariable=self.query, width=42)
+    change _tmp_assign := ttk["Entry"](controls, self["query"], 42)
+    make _ := self["search_entry"]["pack"]("left", "x", true)
+    make _ := self["search_entry"]["bind"]("<KeyRelease>", "lambda _event: self._populate_tree()")
+    make _ := self["search_entry"]["bind"]("<Return>", self["_open_selected_local"])
+    make _ := self["search_entry"]["bind"]("<Escape>", self["_clear_search"])
+    make _ := ttk["Label"](controls, "СЛОЙ")["pack"]("left", [16, 8])
+    # py-assign: self.group_filter = tk.StringVar(value='Все слои')
+    change _tmp_assign := tk["StringVar"]("Все слои")
+    make group_box := ttk["Combobox"](controls, self["group_filter"], list(self["_groups_by_title"]), "readonly", 27)
+    make _ := group_box["pack"]("left")
+    make _ := group_box["bind"]("<<ComboboxSelected>>", "lambda _event: self._populate_tree()")
+    make workspace := ttk["Panedwindow"](shell, "horizontal")
+    make _ := workspace["pack"]("both", true)
+    make catalogue_panel := ttk["Frame"](workspace, [0, 0, 8, 0])
+    make details_panel := ttk["Frame"](workspace, [8, 0, 0, 0])
+    make _ := workspace["add"](catalogue_panel, 3)
+    make _ := workspace["add"](details_panel, 2)
+    make _ := ttk["Label"](catalogue_panel, "КОМПОНЕНТЫ ПРОЕКТА")["pack"]("w", [0, 7])
+    make columns := ["category", "status"]
+    # py-assign: self.tree = ttk.Treeview(catalogue_panel, columns=columns, show='tree headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](catalogue_panel, columns, "tree headings", "browse")
+    make _ := self["tree"]["heading"]("#0", "Компонент")
+    make _ := self["tree"]["heading"]("category", "Категория")
+    make _ := self["tree"]["heading"]("status", "Состояние")
+    make _ := self["tree"]["column"]("#0", 260, 160)
+    make _ := self["tree"]["column"]("category", 145, 95)
+    make _ := self["tree"]["column"]("status", 125, 95)
+    make tree_scroll := ttk["Scrollbar"](catalogue_panel, "vertical", self["tree"]["yview"])
+    make _ := self["tree"]["configure"](tree_scroll["set"])
+    make _ := self["tree"]["pack"]("left", "both", true)
+    make _ := tree_scroll["pack"]("right", "y")
+    make _ := self["tree"]["bind"]("<<TreeviewSelect>>", self["_show_selected"])
+    make _ := self["tree"]["bind"]("<Double-1>", self["_open_selected_local"])
+    make _ := ttk["Label"](details_panel, "КАРТОЧКА КОМПОНЕНТА")["pack"]("w", [0, 7])
+    # py-assign: self.detail_title = ttk.Label(details_panel, text='Выбери компонент слева', font=('Segoe UI Semibold', 13), wraplength=390)
+    change _tmp_assign := ttk["Label"](details_panel, "Выбери компонент слева", ["Segoe UI Semibold", 13], 390)
+    make _ := self["detail_title"]["pack"]("w")
+    # py-assign: self.detail_status = ttk.Label(details_panel, text='', font=('Cascadia Mono', 9))
+    change _tmp_assign := ttk["Label"](details_panel, "", ["Cascadia Mono", 9])
+    make _ := self["detail_status"]["pack"]("w", [6, 12])
+    # py-assign: self.detail_text = ScrolledText(details_panel, wrap='word', height=12, font=('Segoe UI', 10), relief='flat', borderwidth=0)
+    change _tmp_assign := ScrolledText(details_panel, "word", 12, ["Segoe UI", 10], "flat", 0)
+    make _ := self["detail_text"]["pack"]("both", true)
+    make _ := self["detail_text"]["configure"]("disabled")
+    # py-assign: self.path_label = ttk.Label(details_panel, text='', wraplength=390, justify='left')
+    change _tmp_assign := ttk["Label"](details_panel, "", 390, "left")
+    make _ := self["path_label"]["pack"]("w", "x", [10, 8])
+    make actions := ttk["Frame"](details_panel)
+    make _ := actions["pack"]("x", [4, 0])
+    # py-assign: self.open_local_button = ttk.Button(actions, text='Открыть локально', command=self._open_selected_local, state='normal' if self.root_path is not None else 'disabled')
+    change _tmp_assign := ttk["Button"](actions, "Открыть локально", self["_open_selected_local"], pick((self["root_path"] != nothing), "normal", "disabled"))
+    make _ := self["open_local_button"]["pack"]("left")
+    # py-assign: self.open_remote_button = ttk.Button(actions, text='GitHub ↗', command=self._open_selected_remote)
+    change _tmp_assign := ttk["Button"](actions, "GitHub ↗", self["_open_selected_remote"])
+    make _ := self["open_remote_button"]["pack"]("left", [8, 0])
+    make footer := ttk["Frame"](shell)
+    make _ := footer["pack"]("x", [12, 0])
+    # py-assign: self.count_label = ttk.Label(footer, text='')
+    change _tmp_assign := ttk["Label"](footer, "")
+    make _ := self["count_label"]["pack"]("left")
+    make _ := ttk["Button"](footer, "Репозиторий ↗", "lambda: self._open_link('repo')")["pack"]("right")
+    make _ := ttk["Button"](footer, "CI / Actions ↗", "lambda: self._open_link('actions')")["pack"]("right", [0, 8])
+    make _ := ttk["Button"](footer, "К основному Workbench", self["_focus_parent"])["pack"]("right", [0, 8])
+}
+
+craft ControlCenterWindow___matches(self, group, item, query) {
+    make searchable := " "["join"]("(str(value) for value in (group.get('title', ''), item.get('name', ''), item.get('detail', ''), item.get('path', ''), item.get('status', '')))")
+    yield (query in searchable["casefold"]())
+}
+
+craft ControlCenterWindow___populate_tree(self) {
+    make _ := self["tree"]["delete"]()
+    make _ := self["_items"]["clear"]()
+    make query := self["query"]["get"]()["strip"]()["casefold"]()
+    make selected_group := self["_groups_by_title"]["get"](self["group_filter"]["get"](), "all")
+    vary visible := 0
+    make total := sum("(len(group.get('items', [])) for group in self.catalog['groups'])")
+    each _item in enumerate(self["catalog"]["groups"]) {
+        if ((selected_group != "all") and (selected_group != group["get"]("id"))) {
+            continue
+        }
+        each _item in enumerate(group["get"]("items", [])) {
+            if (not self["_matches"](group, item, query)) {
+                continue
+            }
+            make iid := text(group_index) ++ ":" ++ text(item_index)
+            make status := str(item["get"]("status", "partial"))
+            # py-assign: self._items[iid] = {'group': group, 'item': item}
+            vary _tmp_assign := {"group": group, "item": item}
+            make _ := self["tree"]["insert"]("", "end", iid, str(item["get"]("name", "Без названия")), [group["get"]("title", ""), _STATUS_LABELS["get"](status, status["upper"]())])
+            change visible := (visible + 1)
+        }
+    }
+    make checkout_label := pick((self["root_path"] != nothing), "локальная копия доступна", "только GitHub · локальной копии нет")
+    make _ := self["count_label"]["configure"](text(visible) ++ " / " ++ text(total) ++ " компонентов · " ++ text(checkout_label))
+    make children := self["tree"]["get_children"]()
+    if children {
+        make _ := self["tree"]["selection_set"](children[0])
+        make _ := self["tree"]["focus"](children[0])
+        make _ := self["_show_selected"]()
+    } else {
+        make _ := self["detail_title"]["configure"]("Ничего не найдено")
+        make _ := self["detail_status"]["configure"]("")
+        make _ := self["path_label"]["configure"]("")
+        make _ := self["_set_detail_text"]("Измени запрос или выбери другой слой.")
+        make _ := self["open_local_button"]["configure"]("disabled")
+        make _ := self["open_remote_button"]["configure"]("disabled")
+    }
+}
+
+craft ControlCenterWindow___selected(self) {
+    make selected := self["tree"]["selection"]()
+    yield pick(selected, self["_items"]["get"](selected[0]), nothing)
+}
+
+craft ControlCenterWindow___show_selected(self, _event) {
+    make record := self["_selected"]()
+    if (not record) {
+        yield nothing
+    }
+    make group := record["group"]
+    make item := record["item"]
+    make status := str(item["get"]("status", "partial"))
+    make _ := self["detail_title"]["configure"](item["get"]("name", "Без названия"))
+    make _ := self["detail_status"]["configure"](text(group["get"]("title", "")) ++ "  ·  " ++ text(_STATUS_LABELS["get"](status, status["upper"]())))
+    make _ := self["path_label"]["configure"]("ПУТЬ  " ++ text(item["get"]("path", "")))
+    make _ := self["_set_detail_text"](item["get"]("detail", "Описание отсутствует."))
+    make _ := self["open_local_button"]["configure"](pick((self["root_path"] != nothing), "normal", "disabled"))
+    make _ := self["open_remote_button"]["configure"]("normal")
+}
+
+craft ControlCenterWindow___set_detail_text(self, value) {
+    make _ := self["detail_text"]["configure"]("normal")
+    make _ := self["detail_text"]["delete"]("1.0", "end")
+    make _ := self["detail_text"]["insert"]("1.0", value)
+    make _ := self["detail_text"]["configure"]("disabled")
+}
+
+craft ControlCenterWindow___native_validate(self, relative_path) {
+    if (self["cli_path"] and Path(self["cli_path"])["is_file"]()) {
+        # py-try
+        make completed := subprocess["run"]([self["cli_path"], "--validate-path", relative_path], true, true, "utf-8", "replace", 5, false, false)
+        # py-except (OSError, subprocess.TimeoutExpired)
+        # py-stmt: raise ValueError(f'Native path validation failed: {exc}') from exc
+        if ((completed["returncode"] != 0) or (completed["stdout"]["strip"]() != "safe")) {
+            make reason := (completed["stderr"]["strip"]() or "The native path policy rejected this path.")
+            # py-stmt: raise ValueError(reason)
+        }
+        yield nothing
+    }
+    make _ := _fallback_path_check(relative_path)
+}
+
+craft ControlCenterWindow___resolve_local_path(self, relative_path) {
+    if (self["root_path"] == nothing) {
+        # py-stmt: raise ValueError('В portable-сборке нет исходной копии репозитория. Используй GitHub.')
+    }
+    make _ := self["_native_validate"](relative_path)
+    make root := self["root_path"]["resolve"]()
+    make candidate := (root / relative_path)["resolve"](true)
+    # py-try
+    make _ := candidate["relative_to"](root)
+    # py-except ValueError
+    # py-stmt: raise ValueError('The resolved path leaves the repository directory.') from exc
+    yield candidate
+}
+
+craft ControlCenterWindow___open_selected_local(self, _event) {
+    make record := self["_selected"]()
+    if (not record) {
+        yield nothing
+    }
+    make relative_path := str(record["item"]["get"]("path", ""))
+    # py-try
+    make target := self["_resolve_local_path"](relative_path)
+    if (os["name"] == "nt") {
+        make _ := os["startfile"](str(target))
+    } else {
+        if (sys["platform"] == "darwin") {
+            make _ := subprocess["Popen"](["open", str(target)], false)
+        } else {
+            make _ := subprocess["Popen"](["xdg-open", str(target)], false)
+        }
+    }
+    # py-except (OSError, ValueError, FileNotFoundError)
+    make _ := messagebox["showerror"]("Не удалось открыть компонент", str(exc), self)
+    yield nothing
+}
+
+craft ControlCenterWindow___open_selected_remote(self) {
+    make record := self["_selected"]()
+    if (not record) {
+        yield nothing
+    }
+    make relative_path := str(record["item"]["get"]("path", ""))
+    # py-try
+    make _ := self["_native_validate"](relative_path)
+    # py-except ValueError
+    make _ := messagebox["showerror"]("Недопустимый путь", str(exc), self)
+    yield nothing
+    make repo := str(self["catalog"]["get"]("links", {})["get"]("repo", ""))["rstrip"]("/")
+    if (not repo["startswith"]("https://github.com/")) {
+        make _ := messagebox["showerror"]("Недопустимая ссылка", "Repository URL is not a GitHub HTTPS URL.", self)
+        yield nothing
+    }
+    make path_parts := "/"["join"]("(quote(part, safe='') for part in relative_path.split('/'))")
+    make target_kind := pick((Path(relative_path)["suffix"] or (relative_path in ["CMakeLists.txt", "Makefile"])), "blob", "tree")
+    make _ := webbrowser["open"](text(repo) ++ "/" ++ text(target_kind) ++ "/main/" ++ text(path_parts), 2)
+}
+
+craft ControlCenterWindow___open_link(self, key) {
+    make url := str(self["catalog"]["get"]("links", {})["get"](key, ""))
+    if url["startswith"]("https://github.com/") {
+        make _ := webbrowser["open"](url, 2)
+    }
+}
+
+craft ControlCenterWindow___clear_search(self, _event) {
+    make _ := self["query"]["set"]("")
+    make _ := self["_populate_tree"]()
+    yield "break"
+}
+
+craft ControlCenterWindow___focus_parent(self) {
+    make _ := self["parent"]["deiconify"]()
+    make _ := self["parent"]["lift"]()
+    make _ := self["parent"]["focus_force"]()
+    make _ := self["lift"]()
+}

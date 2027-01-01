@@ -1,0 +1,47 @@
+# Frame-accurate clip contracts. Timeline positions are integer frame indices.
+import "project.rpr" as project
+export craft dind_clip_new(identifier, asset_id, track_id, timeline_start, source_in, source_out) { yield [identifier, asset_id, track_id, timeline_start, source_in, source_out, true, 1] }
+export craft dind_clip_duration(clip) { when not dind_clip_valid(clip) { yield 0 } yield clip[5] - clip[4] }
+export craft dind_clip_end_frame(clip) { when not dind_clip_valid(clip) { yield 0 } yield clip[3] + dind_clip_duration(clip) }
+export craft dind_clip_valid(clip) {
+    when kind(clip) != "list" or size(clip) != 8 { yield false }
+    when not project["dind_text_valid"](clip[0]) or not project["dind_text_valid"](clip[1]) or not project["dind_text_valid"](clip[2]) { yield false }
+    when not project["dind_integer_valid"](clip[3]) or not project["dind_integer_valid"](clip[4]) or not project["dind_integer_valid"](clip[5]) { yield false }
+    when clip[5] <= clip[4] { yield false }
+    when kind(clip[6]) != "boolean" { yield false }
+    when kind(clip[7]) != "number" or clip[7] < 0 or clip[7] > 1 { yield false }
+    yield true
+}
+export craft dind_timeline_valid(clips) {
+    when kind(clips) != "list" { yield false }
+    vary identifiers := []
+    each clip in clips {
+        when not dind_clip_valid(clip) { yield false }
+        change identifiers := push(identifiers, clip[0])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+export craft dind_clip_visible_at(clip, frame) {
+    when not dind_clip_valid(clip) or not project["dind_integer_valid"](frame) { yield false }
+    yield clip[6] and frame >= clip[3] and frame < dind_clip_end_frame(clip)
+}
+export craft dind_timeline_duration(clips) {
+    when not dind_timeline_valid(clips) { yield 0 }
+    vary duration := 0
+    each clip in clips { when dind_clip_end_frame(clip) > duration { change duration := dind_clip_end_frame(clip) } }
+    yield duration
+}
+export craft dind_clip_move(clip, new_start_frame) {
+    when not dind_clip_valid(clip) or not project["dind_integer_valid"](new_start_frame) { yield [false, clip] }
+    yield [true, [clip[0], clip[1], clip[2], new_start_frame, clip[4], clip[5], clip[6], clip[7]]]
+}
+export craft dind_clip_trim_head(clip, frames) {
+    when not dind_clip_valid(clip) or kind(frames) != "number" or frames % 1 != 0 { yield [false, clip] }
+    when clip[3] + frames < 0 or clip[4] + frames < 0 or clip[4] + frames >= clip[5] { yield [false, clip] }
+    yield [true, [clip[0], clip[1], clip[2], clip[3] + frames, clip[4] + frames, clip[5], clip[6], clip[7]]]
+}
+export craft dind_clip_trim_tail(clip, frames) {
+    when not dind_clip_valid(clip) or kind(frames) != "number" or frames % 1 != 0 { yield [false, clip] }
+    when clip[5] + frames <= clip[4] { yield [false, clip] }
+    yield [true, [clip[0], clip[1], clip[2], clip[3], clip[4], clip[5] + frames, clip[6], clip[7]]]
+}

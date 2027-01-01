@@ -1,0 +1,49 @@
+# Converted from Python: integrated/Reaper/tests/test_clife_reascripts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCRIPTS := ((ROOT / "reaper_scripts") / "clife")
+# class ClifeReaScriptTests(unittest.TestCase)
+craft ClifeReaScriptTests__test_three_standalone_reaper_actions_exist(self) {
+    make files := sorted(SCRIPTS["glob"]("*.lua"))
+    make _ := self["assertEqual"]("{path.name for path in files}", ["CLife_Snapshot_Project.lua", "CLife_Verify_Latest.lua", "CLife_Restore_Latest.lua"])
+    each path in files {
+        make source := path["read_text"]("utf-8")
+        make _ := self["assertIn"]("-- @description", source)
+        make _ := self["assertIn"]("reaper.", source)
+        make _ := self["assertNotIn"]("os.execute", source)
+        make _ := self["assertNotIn"]("io.popen", source)
+        make _ := self["assertNotIn"]("reaper.defer", source)
+    }
+}
+
+craft ClifeReaScriptTests__test_snapshot_is_rpp_only_and_writes_manifest(self) {
+    make source := (SCRIPTS / "CLife_Snapshot_Project.lua")["read_text"]("utf-8")
+    make _ := self["assertIn"]("Main_SaveProject", source)
+    make _ := self["assertIn"](".clife", source)
+    make _ := self["assertIn"]("snapshot_file=", source)
+    make _ := self["assertIn"]("adler32=", source)
+    make _ := self["assertIn"]("copy_and_fingerprint", source)
+}
+
+craft ClifeReaScriptTests__test_restore_never_replaces_active_project(self) {
+    make source := (SCRIPTS / "CLife_Restore_Latest.lua")["read_text"]("utf-8")
+    make _ := self["assertIn"]("_CLife_Restored_", source)
+    make _ := self["assertIn"]("will not be overwritten", source)
+    make _ := self["assertIn"]("os.rename", source)
+    make _ := self["assertNotIn"]("Main_openProject", source)
+    make _ := self["assertNotIn"]("os.remove(project_file)", source)
+}
+
+craft ClifeReaScriptTests__test_integrity_check_is_explicitly_non_cryptographic(self) {
+    make source := (SCRIPTS / "CLife_Verify_Latest.lua")["read_text"]("utf-8")
+    make _ := self["assertIn"]("adler32", source)
+    make _ := self["assertIn"]("65521", source)
+    make _ := self["assertIn"]("ok <= 0", source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,107 @@
+# Converted from Python: tests/test_planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: import pytest
+# py-import: from builder_upt.errors import PlanError
+# py-import: from builder_upt.planner import build_plan, resolve_order
+craft steps() {
+    yield [{"step_id": "configure", "dependencies": [], "toolchain": "cmake", "argv": ["cmake", "-S", "."]}, {"step_id": "compile", "dependencies": ["configure"], "toolchain": "cmake", "argv": ["cmake", "--build", "."]}, {"step_id": "package", "dependencies": ["compile"], "toolchain": "zip", "argv": ["python", "-m", "zipfile"]}]
+}
+
+craft test_dependency_first_order() {
+    # py-stmt: assert resolve_order(steps()) == ['configure', 'compile', 'package']
+}
+
+craft test_missing_dependency_is_rejected() {
+    make broken := steps()
+    # py-assign: broken[0]['dependencies'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    # py-with: pytest.raises(PlanError, match='unresolved build dependencies')
+    make _ := resolve_order(broken)
+}
+
+craft test_cycle_is_rejected() {
+    make cycle := [{"step_id": "a", "dependencies": ["b"], "argv": ["a"]}, {"step_id": "b", "dependencies": ["a"], "argv": ["b"]}]
+    # py-with: pytest.raises(PlanError, match='cycle')
+    make _ := resolve_order(cycle)
+}
+
+craft test_duplicate_ids_are_rejected() {
+    make duplicate := (steps() + [dict(steps()[0])])
+    # py-with: pytest.raises(PlanError, match='duplicate')
+    make _ := resolve_order(duplicate)
+}
+
+craft test_plan_is_only_a_plan() {
+    make plan := build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, steps())
+    # py-stmt: assert plan.execution == 'plan_only'
+    # py-stmt: assert plan.commands_executed is False
+    # py-stmt: assert plan.ordered_steps[-1].step_id == 'package'
+}
+
+craft test_experimental_target_is_blocked() {
+    # py-with: pytest.raises(PlanError)
+    make _ := build_plan("demo", {"target_id": "preview", "maturity": "experimental"}, steps())
+}
+
+craft test_duplicate_dependencies_and_self_edges_are_rejected() {
+    make duplicate := steps()
+    # py-assign: duplicate[1]['dependencies'] = ['configure', 'configure']
+    vary _tmp_assign := ["configure", "configure"]
+    # py-with: pytest.raises(PlanError, match='duplicate dependency')
+    make _ := resolve_order(duplicate)
+    make self_edge := steps()
+    # py-assign: self_edge[0]['dependencies'] = ['configure']
+    change _tmp_assign := ["configure"]
+    # py-with: pytest.raises(PlanError, match='cannot depend on itself')
+    make _ := resolve_order(self_edge)
+}
+
+craft test_malformed_step_shape_is_reported_as_plan_error() {
+    # py-with: pytest.raises(PlanError, match='malformed build step')
+    make _ := resolve_order([nothing])
+    make missing_id := [{"dependencies": [], "argv": ["echo"]}]
+    # py-with: pytest.raises(PlanError, match='step identifier')
+    make _ := resolve_order(missing_id)
+}
+
+craft test_build_plan_rejects_non_mapping_target() {
+    # py-with: pytest.raises(PlanError, match='target definition')
+    make _ := build_plan("demo", nothing, steps())
+}
+
+craft test_kahn_order_is_stable_when_new_nodes_become_ready() {
+    make graph := [{"step_id": "a", "dependencies": ["b"], "argv": ["a"]}, {"step_id": "b", "dependencies": [], "argv": ["b"]}, {"step_id": "c", "dependencies": [], "argv": ["c"]}, {"step_id": "d", "dependencies": ["b", "c"], "argv": ["d"]}]
+    # py-stmt: assert resolve_order(graph) == ['b', 'a', 'c', 'd']
+}
+
+craft test_large_chain_is_planned_without_recursive_depth() {
+    make graph := []
+    each index in range(512) {
+        make _ := graph["append"]({"step_id": "step-" ++ text(index), "dependencies": pick((index == 0), [], ["step-" ++ text((index - 1))]), "argv": ["python", "--version"]})
+    }
+    make ordered := resolve_order(graph)
+    # py-stmt: assert len(ordered) == 512
+    # py-stmt: assert ordered[0] == 'step-0'
+    # py-stmt: assert ordered[-1] == 'step-511'
+}
+
+craft test_plan_fingerprint_is_stable_and_changes_with_arguments() {
+    make first := build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, steps())
+    make second := build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, steps())
+    # py-stmt: assert first.plan_sha256 == second.plan_sha256
+    # py-stmt: assert first.as_dict()['plan_sha256'] == first.plan_sha256
+    make changed := steps()
+    # py-assign: changed[-1]['argv'] = ['python', '-m', 'zipfile', '-c']
+    vary _tmp_assign := ["python", "-m", "zipfile", "-c"]
+    make third := build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, changed)
+    # py-stmt: assert third.plan_sha256 != first.plan_sha256
+}
+
+craft test_plan_rejects_invalid_step_fields_as_plan_error() {
+    make invalid := steps()
+    # py-assign: invalid[0]['timeout_seconds'] = True
+    vary _tmp_assign := true
+    # py-with: pytest.raises(PlanError, match='malformed build step fields')
+    make _ := build_plan("demo", {"target_id": "linux-x64", "maturity": "partial"}, invalid)
+}

@@ -1,0 +1,231 @@
+# Converted from Python: integrated/Reaper/tests/test_kora_mode.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: from reaper.kora.mode import AllocationExhausted, Convertizer, CreativeModule, FastAllocator, FunctionalSet, KoraBoundaryMode, KoraCapabilityError, KoraError, Parsecor, ParsecorError, Systemator
+# class FunctionalSetTests(unittest.TestCase)
+craft FunctionalSetTests__setUp(self) {
+    # py-assign: self.functions = FunctionalSet()
+    vary _tmp_assign := FunctionalSet()
+    make _ := self["functions"]["register"]("value.increment", "lambda value: value + 1", ["value.transform", "pure"])
+}
+
+craft FunctionalSetTests__test_capabilities_and_enable_state_are_enforced(self) {
+    make _ := self["assertEqual"](self["functions"]["call"]("value.increment", 3), 4)
+    # py-with: self.assertRaises(KoraCapabilityError)
+    make _ := self["functions"]["call"]("value.increment", 3, ["host.io"])
+    make _ := self["functions"]["set_enabled"]("value.increment", false)
+    # py-with: self.assertRaises(KoraCapabilityError)
+    make _ := self["functions"]["call"]("value.increment", 3)
+}
+
+craft FunctionalSetTests__test_duplicate_and_capacity_are_rejected(self) {
+    # py-with: self.assertRaises(KoraError)
+    make _ := self["functions"]["register"]("value.increment", "lambda value: value")
+    make limited := FunctionalSet(1)
+    make _ := limited["register"]("value.first", "lambda value: value")
+    # py-with: self.assertRaises(KoraError)
+    make _ := limited["register"]("value.second", "lambda value: value")
+}
+
+craft FunctionalSetTests__test_creative_pipeline_composes_registered_functions(self) {
+    make _ := self["functions"]["register"]("value.double", "lambda value: value * 2", ["pure"])
+    make creative := CreativeModule(self["functions"])
+    make _ := creative["register_pipeline"]("creative.scale", ["value.increment", "value.double"])
+    make _ := self["assertEqual"](creative["run"]("creative.scale", 3), 8)
+    # py-with: self.assertRaises(KeyError)
+    make _ := creative["register_pipeline"]("creative.missing", ["value.unknown"])
+}
+
+# class FastAllocatorTests(unittest.TestCase)
+craft FastAllocatorTests__test_preallocated_slots_are_reused_and_zeroed(self) {
+    make allocator := FastAllocator(64, [8, 16])
+    make allocation := allocator["allocate"](5)
+    make _ := allocation["write"]("b'hello'")
+    make _ := self["assertEqual"](allocation["read"](), "b'hello'")
+    make _ := self["assertEqual"](allocator["stats"]()["active_allocations"], 1)
+    make _ := allocator["release"](allocation)
+    make _ := self["assertFalse"](allocation["active"])
+    # py-with: self.assertRaises(KoraError)
+    make _ := allocation["read"]()
+    make reused := allocator["allocate"](5)
+    make _ := self["assertEqual"](reused["read"](), ("b'\\x00'" * 5))
+    make _ := reused["release"]()
+    make _ := self["assertEqual"](allocator["stats"]()["active_allocations"], 0)
+}
+
+craft FastAllocatorTests__test_exhaustion_and_foreign_release_are_rejected(self) {
+    make allocator := FastAllocator(64, [8, 16])
+    make other := FastAllocator(64, [8, 16])
+    make allocations := "[allocator.allocate(1) for _ in range(4)]"
+    # py-with: self.assertRaises(AllocationExhausted)
+    make _ := allocator["allocate"](1)
+    # py-with: self.assertRaises(KoraError)
+    make _ := other["release"](allocations[0])
+    make _ := allocations[0]["release"]()
+    make replacement := allocator["allocate"](1)
+    make _ := replacement["release"]()
+    each allocation in allocations[slice_range(1, nothing)] {
+        make _ := allocation["release"]()
+    }
+    make _ := self["assertEqual"](allocator["stats"]()["failed_allocations"], 1)
+}
+
+craft FastAllocatorTests__test_requested_size_is_the_access_boundary(self) {
+    make allocator := FastAllocator(64, [8, 16])
+    make allocation := allocator["allocate"](3)
+    # py-with: self.assertRaises(KoraError)
+    make _ := allocation["write"]("b'four'")
+    # py-with: self.assertRaises(KoraError)
+    make _ := allocation["read"](4)
+    make _ := allocation["release"]()
+}
+
+craft FastAllocatorTests__test_invalid_allocator_configuration_is_rejected(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := FastAllocator(8, [8, 16])
+    # py-with: self.assertRaises(ValueError)
+    make _ := FastAllocator(64, [8, 8])
+}
+
+# class SystematorTests(unittest.TestCase)
+craft SystematorTests__test_dependencies_run_once_in_dependency_first_order(self) {
+    make functions := FunctionalSet()
+    make _ := functions["register"]("value.add", "lambda value: value + 2")
+    make _ := functions["register"]("value.multiply", "lambda value: value * 3")
+    make systemator := Systemator(functions)
+    make _ := systemator["register"]("system.prepare", ["value.add"])
+    make _ := systemator["register"]("system.render", ["value.multiply"], ["system.prepare"])
+    make _ := self["assertEqual"](systemator["run"]("system.render", 2), 12)
+}
+
+craft SystematorTests__test_unknown_dependency_cycle_and_disabled_system_fail(self) {
+    make functions := FunctionalSet()
+    make systemator := Systemator(functions)
+    make _ := systemator["register"]("system.a", [], ["system.b"])
+    make _ := systemator["register"]("system.b", [], ["system.a"])
+    # py-with: self.assertRaises(KoraError)
+    make _ := systemator["run"]("system.a", nothing)
+    make disabled := Systemator(functions)
+    make _ := disabled["register"]("system.off", [], false)
+    # py-with: self.assertRaises(KoraCapabilityError)
+    make _ := disabled["run"]("system.off", nothing)
+}
+
+# class ConvertizerTests(unittest.TestCase)
+craft ConvertizerTests__test_explicit_exact_type_conversion(self) {
+    make convertizer := Convertizer()
+    make _ := convertizer["register"](str, int, int)
+    make _ := self["assertEqual"](convertizer["convert"]("42", int), 42)
+    make _ := self["assertEqual"](convertizer["convert"](42, int), 42)
+    # py-with: self.assertRaises(KoraError)
+    make _ := convertizer["convert"](true, int)
+    # py-with: self.assertRaises(KoraError)
+    make _ := convertizer["convert"]("bad", int)
+}
+
+craft ConvertizerTests__test_converter_output_type_is_checked(self) {
+    make convertizer := Convertizer()
+    make _ := convertizer["register"](str, int, "lambda value: value")
+    # py-with: self.assertRaises(KoraError)
+    make _ := convertizer["convert"]("wrong", int)
+}
+
+# class ParsecorTests(unittest.TestCase)
+craft ParsecorTests__setUp(self) {
+    # py-assign: self.parser = Parsecor(max_source_length=64, max_repetitions=8)
+    vary _tmp_assign := Parsecor(64, 8)
+}
+
+craft ParsecorTests__test_sequence_regex_and_unicode_word(self) {
+    make parser := self["parser"]["sequence"](self["parser"]["literal"]("craft"), self["parser"]["regex"]("\\s+"), self["parser"]["word"]())
+    make result := self["parser"]["parse"](parser, "craft функция  ")
+    make _ := self["assertEqual"](result["value"], ["craft", " ", "функция"])
+    make _ := self["assertEqual"](result["remainder"], "")
+}
+
+craft ParsecorTests__test_choice_many_optional_and_mapping(self) {
+    make keyword := self["parser"]["choice"](self["parser"]["literal"]("make"), self["parser"]["literal"]("set"))
+    make number_tail := self["parser"]["many"](self["parser"]["sequence"](self["parser"]["literal"](","), self["parser"]["regex"]("\\d+")), 1)
+    make numbers := self["parser"]["sequence"](self["parser"]["regex"]("\\d+"), number_tail)
+    make parser := self["parser"]["sequence"](keyword, self["parser"]["regex"]("\\s+"), numbers)
+    make result := self["parser"]["parse"](parser, "make 12,34")
+    make _ := self["assertEqual"](result["value"][0], "make")
+    make _ := self["assertEqual"](result["value"][2], ["12", [[",", "34"]]])
+    make optional := self["parser"]["optional"](self["parser"]["literal"]("!"))
+    make _ := self["assertIsNone"](self["parser"]["parse"](optional, "")["value"])
+    make mapped := self["parser"]["map"](self["parser"]["regex"]("\\d+"), int)
+    make _ := self["assertEqual"](self["parser"]["parse"](mapped, "12")["value"], 12)
+}
+
+craft ParsecorTests__test_trailing_input_limits_and_zero_width_many_are_rejected(self) {
+    # py-with: self.assertRaises(ParsecorError)
+    make _ := self["parser"]["parse"](self["parser"]["literal"]("yes"), "yes no")
+    # py-with: self.assertRaises(KoraError)
+    make _ := self["parser"]["parse"](self["parser"]["literal"]("x"), ("x" * 65))
+    # py-with: self.assertRaises(KoraError)
+    make _ := self["parser"]["parse"](self["parser"]["many"]("lambda source, offset: ('', offset)"), "")
+}
+
+# class KoraBoundaryModeTests(unittest.TestCase)
+craft KoraBoundaryModeTests__setUp(self) {
+    # py-assign: self.functions = FunctionalSet()
+    vary _tmp_assign := FunctionalSet()
+    make _ := self["functions"]["register"]("text.decorate", "lambda value: f'<{value}>'", ["text.transform", "pure"])
+    # py-assign: self.mode = KoraBoundaryMode(self.functions)
+    change _tmp_assign := KoraBoundaryMode(self["functions"])
+    make _ := self["mode"]["bind"]("lo", "wo", "text.decorate", ["text.transform"])
+}
+
+craft KoraBoundaryModeTests__test_ascii_boundary_resolves_capabilities_and_invokes_function(self) {
+    # py-assign: boundary, = self.mode.analyze('hello world')
+    vary _tmp_assign := self["mode"]["analyze"]("hello world")
+    make boundary := _tmp_assign[0]
+    make _ := self["assertEqual"](boundary["signature"], "lowo")
+    make _ := self["assertEqual"](boundary["status"], "active")
+    make _ := self["assertEqual"](boundary["capabilities"], ["pure", "text.transform"])
+    make _ := self["assertEqual"](self["mode"]["invoke"](boundary, "value"), "<value>")
+}
+
+craft KoraBoundaryModeTests__test_cyrillic_boundary_is_normalized_and_reported(self) {
+    make _ := self["mode"]["bind"]("ет", "ми", "text.decorate", "experimental")
+    # py-assign: boundary, = self.mode.analyze('привет мир')
+    vary _tmp_assign := self["mode"]["analyze"]("привет мир")
+    make boundary := _tmp_assign[0]
+    make _ := self["assertEqual"](boundary["signature"], "етми")
+    make _ := self["assertEqual"](boundary["status"], "experimental")
+    # py-with: self.assertRaises(KoraCapabilityError)
+    make _ := self["mode"]["invoke"](boundary, "value")
+}
+
+craft KoraBoundaryModeTests__test_unbound_disabled_and_stale_function_states(self) {
+    make boundaries := self["mode"]["analyze"]("good morning")
+    make _ := self["assertEqual"](boundaries[0]["status"], "unbound")
+    make _ := self["functions"]["set_enabled"]("text.decorate", false)
+    # py-assign: disabled, = self.mode.analyze('hello world')
+    vary _tmp_assign := self["mode"]["analyze"]("hello world")
+    make disabled := _tmp_assign[0]
+    make _ := self["assertEqual"](disabled["status"], "function-disabled")
+    # py-with: self.assertRaises(KoraCapabilityError)
+    make _ := self["mode"]["invoke"](disabled, "value")
+    make _ := self["functions"]["register"]("text.decorate", "lambda value: value", true)
+    # py-assign: mismatch, = self.mode.analyze('hello world')
+    change _tmp_assign := self["mode"]["analyze"]("hello world")
+    make mismatch := _tmp_assign[0]
+    make _ := self["assertEqual"](mismatch["status"], "capability-mismatch")
+}
+
+craft KoraBoundaryModeTests__test_short_words_and_invalid_rules_are_handled(self) {
+    # py-assign: boundary, = self.mode.analyze('I am')
+    vary _tmp_assign := self["mode"]["analyze"]("I am")
+    make boundary := _tmp_assign[0]
+    make _ := self["assertEqual"](boundary["status"], "insufficient-letters")
+    # py-with: self.assertRaises(ValueError)
+    make _ := self["mode"]["bind"]("x", "wo", "text.decorate")
+    # py-with: self.assertRaises(KoraCapabilityError)
+    make _ := self["mode"]["bind"]("ab", "cd", "text.decorate", ["host.io"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,46 @@
+import "../../automation/reaper/pack_parameter_core.rpr" as pack
+
+make parameters := {
+    "style": "East Coast", "target": "Full Loop", "bpm": 140,
+    "key": "C", "scale": "Natural Minor", "bars": 4, "variations": 2,
+    "swing_percent": 56, "density_percent": 70, "grit_percent": 35,
+    "saturation_percent": 40, "stereo_percent": 60, "high_pass_hz": 30,
+    "low_pass_hz": 16000, "snare_offset_ms": -4,
+    "bus_compression_ratio": 4.0, "triplet_rolls": true,
+    "micro_humanize": false, "vinyl_dust": true, "seed": 42,
+    "sample_rate": 48000, "sampler": "MPC 3000XL", "timbre": "Brass",
+    "source_mix_percent": 25, "source_pitch_semitones": -3
+}
+make result := pack.ventusample_validate_pack_parameters(parameters)
+assert(result.schema == "ventusample.pack-parameters.v1",
+    "VENTU-PACK-T001: schema")
+assert(result.metadata.style == "East Coast" and result.metadata.bpm == 140 and
+    result.metadata.sample_rate == 48000,
+    "VENTU-PACK-T002: metadata")
+assert(result.metrics.bpm_normalized > 0.73 and result.metrics.bpm_normalized < 0.74,
+    "VENTU-PACK-T003: normalized BPM")
+assert(result.metrics.triplet_rolls_enabled == 1.0 and
+    result.metrics.micro_humanize_enabled == 0.0 and
+    result.metrics.vinyl_dust_enabled == 1.0,
+    "VENTU-PACK-T004: boolean parameter metrics")
+
+make low_bpm := map_alter(parameters, "bpm", 60)
+assert(pack.ventusample_validate_pack_parameters(low_bpm).metrics.bpm_normalized > 0.31,
+    "VENTU-PACK-T005: inclusive BPM lower boundary")
+make bad_style := map_alter(parameters, "style", "Unsupported")
+assert(is_err(try_call(pack.ventusample_validate_pack_parameters, bad_style)),
+    "VENTU-PACK-T006: unsupported style")
+make bad_rate := map_alter(parameters, "sample_rate", 32000)
+assert(is_err(try_call(pack.ventusample_validate_pack_parameters, bad_rate)),
+    "VENTU-PACK-T007: unsupported sample rate")
+make bad_filter := map_alter(parameters, "low_pass_hz", 1000)
+assert(is_err(try_call(pack.ventusample_validate_pack_parameters, bad_filter)),
+    "VENTU-PACK-T008: invalid filter ordering")
+make bad_bool := map_alter(parameters, "triplet_rolls", 1)
+assert(is_err(try_call(pack.ventusample_validate_pack_parameters, bad_bool)),
+    "VENTU-PACK-T009: boolean must not accept integer")
+make extra := map_alter(parameters, "unknown", 1)
+assert(is_err(try_call(pack.ventusample_validate_pack_parameters, extra)),
+    "VENTU-PACK-T010: unknown parameter is rejected")
+
+emit "VENTUSAMPLE_PARAMETER_CORE:PASS"

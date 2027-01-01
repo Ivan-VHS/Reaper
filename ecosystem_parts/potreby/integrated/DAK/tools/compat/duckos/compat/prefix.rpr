@@ -1,0 +1,110 @@
+# Converted from Python: integrated/DAK/tools/compat/duckos/compat/prefix.py
+# Target language: Reaper (.rpr)
+
+# Safe, isolated Windows-prefix directory layout for Dak tooling.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import os
+# py-import: import re
+# py-import: import shutil
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "dakos.windows-prefix.v1"
+make _ARCHITECTURES := ["x86", "x86_64", "aarch64"]
+make _PREFIX_NAME := re["compile"]("[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\Z")
+make _LAYOUT := ["drive_c/windows/system32", "drive_c/windows/syswow64", "drive_c/users/user/AppData/Local", "drive_c/users/user/Documents", "drive_c/users/user/Saved Games", "dosdevices", "registry", "logs", "cache/shaders", "snapshots"]
+# class PrefixError(ValueError)
+# Raised when a prefix path or manifest is unsafe or invalid.
+craft _prefix_path(base, name) {
+    if ((not isinstance(name, str)) or (not _PREFIX_NAME["fullmatch"](name)) or (name in [".", ".."])) {
+        # py-stmt: raise PrefixError('prefix name must be a simple 1..64 character identifier')
+    }
+    vary root := Path(base)["expanduser"]()
+    # py-try
+    make _ := root["mkdir"](true, true)
+    if (root["is_symlink"]() or (not root["is_dir"]())) {
+        # py-stmt: raise PrefixError('prefix store must be a real directory, not a symbolic link')
+    }
+    change root := root["resolve"](true)
+    # py-except OSError
+    # py-stmt: raise PrefixError(f'cannot prepare prefix store: {error}') from error
+    make target := (root / name)
+    if (target["parent"] != root) {
+        # py-stmt: raise PrefixError('prefix path escapes the selected store')
+    }
+    yield [root, target]
+}
+
+craft create_prefix(base, name) {
+    # Create a fresh prefix skeleton; no Windows DLLs or runtimes are installed.
+    if (not (architecture in _ARCHITECTURES)) {
+        # py-stmt: raise PrefixError(f'architecture must be one of {sorted(_ARCHITECTURES)}')
+    }
+    # py-assign: _root, target = _prefix_path(base, name)
+    vary _tmp_assign := _prefix_path(base, name)
+    make _root := _tmp_assign[0]
+    make target := _tmp_assign[1]
+    if (target["exists"]() or target["is_symlink"]()) {
+        # py-stmt: raise PrefixError(f'prefix already exists: {target}')
+    }
+    vary created_target := false
+    # py-try
+    make _ := target["mkdir"]()
+    change created_target := true
+    each relative in _LAYOUT {
+        make _ := (target / relative)["mkdir"](true, true)
+    }
+    make manifest := {"schema": SCHEMA, "name": name, "architecture": architecture, "created_at": datetime["now"](timezone["utc"])["isoformat"](), "layout": list(_LAYOUT), "runtime_state": "metadata_only", "windows_api_available": false, "execution_enabled": false, "copy_on_write_base": nothing, "runtime_components": []}
+    make temp_manifest := (target / ".prefix.json.tmp")
+    # py-with: temp_manifest.open('x', encoding='utf-8')
+    make _ := json["dump"](manifest, handle, false, 2)
+    make _ := handle["write"]("\n")
+    make _ := handle["flush"]()
+    make _ := os["fsync"](handle["fileno"]())
+    make _ := temp_manifest["replace"]((target / "prefix.json"))
+    yield bin_op("BitOr", manifest, {"path": str(target)})
+    # py-except Exception
+    if (created_target and target["exists"]() and target["is_dir"]() and (not target["is_symlink"]())) {
+        make _ := shutil["rmtree"](target, true)
+    }
+    # py-stmt: raise
+}
+
+craft read_prefix(path) {
+    make candidate := Path(path)["expanduser"]()
+    if (candidate["is_symlink"]() or (not candidate["is_dir"]())) {
+        # py-stmt: raise PrefixError('prefix must be an existing real directory')
+    }
+    make root := candidate["resolve"](true)
+    make manifest_path := (root / "prefix.json")
+    if (manifest_path["is_symlink"]() or (not manifest_path["is_file"]())) {
+        # py-stmt: raise PrefixError('prefix.json is missing or is a symbolic link')
+    }
+    # py-try
+    if (manifest_path["stat"]()["st_size"] > (64 * 1024)) {
+        # py-stmt: raise PrefixError('prefix manifest exceeds 64 KiB')
+    }
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise PrefixError(f'cannot read prefix manifest: {error}') from error
+    if ((not isinstance(manifest, dict)) or (manifest["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise PrefixError('unsupported or malformed prefix manifest')
+    }
+    if ((manifest["get"]("name") != root["name"]) or (not (manifest["get"]("architecture") in _ARCHITECTURES))) {
+        # py-stmt: raise PrefixError('prefix manifest identity or architecture is invalid')
+    }
+    each relative in _LAYOUT {
+        vary current := root
+        each part in Path(relative)["parts"] {
+            change current := (current / part)
+            if current["is_symlink"]() {
+                # py-stmt: raise PrefixError(f'prefix layout contains a symbolic link: {relative}')
+            }
+        }
+        if (not current["is_dir"]()) {
+            # py-stmt: raise PrefixError(f'prefix directory is missing: {relative}')
+        }
+    }
+    yield bin_op("BitOr", manifest, {"path": str(root)})
+}

@@ -1,0 +1,89 @@
+# Converted from Python: tests/test_safety.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import os
+# py-import: import pytest
+# py-import: from builder_upt.errors import SafetyError
+# py-import: from builder_upt.safety import clean_environment, safe_output_root, validate_command, validate_relative_artifact
+craft test_shell_is_blocked_by_default() {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_command(["bash", "-c", "echo unsafe"])
+}
+
+craft test_direct_tool_is_allowed() {
+    make _ := validate_command(["cmake", "--build", "."])
+}
+
+craft test_source_tree_cannot_be_used_as_output(tmp_path) {
+    make project := (tmp_path / "source")
+    make _ := project["mkdir"]()
+    # py-with: pytest.raises(SafetyError)
+    make _ := safe_output_root((tmp_path / "cache"), project, (project / "build"))
+}
+
+craft test_output_ancestor_of_project_is_rejected(tmp_path) {
+    make project := ((tmp_path / "workspace") / "source")
+    make _ := project["mkdir"](true)
+    # py-with: pytest.raises(SafetyError)
+    make _ := safe_output_root((tmp_path / "cache"), project, (tmp_path / "workspace"))
+}
+
+craft test_sibling_output_is_allowed(tmp_path) {
+    make project := ((tmp_path / "workspace") / "source")
+    make _ := project["mkdir"](true)
+    make output := (tmp_path / "workspace-build")
+    # py-stmt: assert safe_output_root(tmp_path / 'cache', project, output) == output.resolve()
+}
+
+craft test_env_injection_variables_are_removed() {
+    make env := clean_environment({"PATH": "/bin", "LD_PRELOAD": "evil.so", "PYTHONPATH": "/tmp"})
+    # py-stmt: assert 'LD_PRELOAD' not in env and 'PYTHONPATH' not in env
+    # py-stmt: assert env['PYTHONNOUSERSITE'] == '1'
+}
+
+craft test_artifact_path_traversal_is_blocked(tmp_path) {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_relative_artifact(tmp_path, "../../outside")
+}
+
+craft test_windows_shell_path_is_blocked_on_posix() {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_command(["C:\\Windows\\System32\\cmd.exe", "/c", "echo unsafe"])
+}
+
+craft test_whitespace_only_command_argument_is_rejected() {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_command(["cmake", "   "])
+}
+
+craft test_output_ancestor_of_source_tree_is_rejected(tmp_path) {
+    make project := ((tmp_path / "workspace") / "source")
+    make _ := project["mkdir"](true)
+    # py-with: pytest.raises(SafetyError, match='overlap')
+    make _ := safe_output_root((tmp_path / "cache"), project, project["parent"])
+}
+
+craft test_null_byte_in_command_argument_is_rejected() {
+    # py-with: pytest.raises(SafetyError, match='NUL')
+    make _ := validate_command(["python", "-c", ("print('safe')" + chr(0))])
+}
+
+craft test_control_characters_in_artifact_path_are_rejected(tmp_path) {
+    # py-import: from builder_upt.safety import validate_relative_artifact
+    each control in [chr(0), chr(10), chr(127)] {
+        # py-with: pytest.raises(SafetyError)
+        make _ := validate_relative_artifact(tmp_path, (("build" + control) + "artifact.bin"))
+    }
+}
+
+# @pytest.mark.parametrize('relative', ['build/payload:stream.dll', 'build/CON.txt', 'build/PRN', 'build/AUX.data', 'build/NUL.log', 'build/COM1.dll', 'build/LPT9.bin', 'build/trailing./artifact.bin', 'build/trailing /artifact.bin', 'build/bad?.bin'])
+craft test_nonportable_windows_artifact_paths_are_rejected(tmp_path, relative) {
+    # py-with: pytest.raises(SafetyError)
+    make _ := validate_relative_artifact(tmp_path, relative)
+}
+
+# @pytest.mark.parametrize('relative', ['build/control.exe', 'build/converter.exe', 'build/lpt0.bin'])
+craft test_valid_windows_compatible_artifact_paths_are_allowed(tmp_path, relative) {
+    # py-stmt: assert validate_relative_artifact(tmp_path, relative) == (tmp_path / relative).resolve()
+}

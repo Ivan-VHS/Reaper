@@ -1,0 +1,111 @@
+# Converted from Python: integrated/Reaper/tests/test_repository_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import re
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make MANIFEST_PATH := ((ROOT / "ecosystem") / "repository_federation.v3.json")
+make EXPECTED_MODULES := {"pytyliki": "ecosystem/pytyliki.rpr", "oplague": "ecosystem/oplague.rpr", "ventusample": "ecosystem/ventusample.rpr", "duck": "ecosystem/duck.rpr", "kaskad": "ecosystem/kaskad.rpr", "ynifed": "ecosystem/ynifed.rpr", "memento": "ecosystem/memento.rpr", "sam": "ecosystem/sam.rpr", "kungen": "ecosystem/kungen.rpr"}
+make ROW_RE := re["compile"]("^\\s+\\[\"([^\"]+)\", \"([^\"]+)\", \"(.+)\", \"([^\"]+)\", \"([^\"]+)\", \"([^\"]+)\"\\],?$", re["MULTILINE"])
+# class RepositoryFederationTests(unittest.TestCase)
+# @classmethod
+craft RepositoryFederationTests__setUpClass(cls) {
+    # py-assign: cls.manifest = json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](MANIFEST_PATH["read_text"]("utf-8"))
+    # py-assign: cls.smoke = (ROOT / 'examples' / 'ecosystem_federation_smoke.rpr').read_text(encoding='utf-8')
+    change _tmp_assign := ((ROOT / "examples") / "ecosystem_federation_smoke.rpr")["read_text"]("utf-8")
+}
+
+craft RepositoryFederationTests__test_manifest_has_nine_peers_and_774_systems(self) {
+    make _ := self["assertEqual"](self["manifest"]["schema"], "reaper.repository-federation.v3")
+    make _ := self["assertEqual"](self["manifest"]["repository_count"], 9)
+    make _ := self["assertEqual"](self["manifest"]["systems_per_repository"], 86)
+    make _ := self["assertEqual"](self["manifest"]["total_systems"], 774)
+    make _ := self["assertEqual"](len(self["manifest"]["repositories"]), 9)
+}
+
+craft RepositoryFederationTests__test_all_774_catalog_entries_bind_unique_reaper_functions(self) {
+    make all_ids := set()
+    make all_functions := set()
+    each entry in self["manifest"]["repositories"] {
+        make _ := self["assertIn"](entry["id"], EXPECTED_MODULES)
+        make _ := self["assertEqual"](entry["module"], EXPECTED_MODULES[entry["id"]])
+        make _ := self["assertEqual"](entry["system_count"], 86)
+        make _ := self["assertEqual"](len(entry["systems"]), 86)
+        make _ := self["assertEqual"](len(entry["system_details"]), 86)
+        make _ := self["assertIn"](len(entry["baseline_revision"]), [40, 64])
+        make module_path := (ROOT / entry["module"])
+        make source := module_path["read_text"]("utf-8")
+        make rows := ROW_RE["findall"](source)
+        make _ := self["assertEqual"](len(rows), 86, entry["id"])
+        make _ := self["assertIn"]("export craft systems()", source)
+        each _item in rows {
+            make _ := self["assertEqual"](implementation, "reference_runtime_contract")
+            make _ := self["assertRegex"](contract, "^[a-z0-9.-]+$")
+            make _ := self["assertRegex"](function, "^[a-z][a-z0-9_]+$")
+            make _ := self["assertIn"]("export craft " ++ text(function) ++ "(", source, text(entry["id"]) ++ " " ++ text(system_id))
+            make _ := self["assertIn"](text(entry["id"]) ++ "[\"" ++ text(function) ++ "\"]", self["smoke"], "missing smoke call " ++ text(system_id))
+            make call_count := self["smoke"]["count"](text(entry["id"]) ++ "[\"" ++ text(function) ++ "\"]")
+            make ordinal := int(system_id["rsplit"]("-", 1)[1])
+            if (ordinal >= 6) {
+                make _ := self["assertEqual"](call_count, 2, text(system_id) ++ " needs positive+negative calls")
+            } else {
+                make _ := self["assertGreaterEqual"](call_count, 1, text(system_id) ++ " must have an executable call")
+            }
+            make _ := self["assertNotIn"](system_id, all_ids)
+            make qualified_function := text(entry["id"]) ++ ":" ++ text(function)
+            make _ := self["assertNotIn"](qualified_function, all_functions)
+            make _ := all_ids["add"](system_id)
+            make _ := all_functions["add"](qualified_function)
+        }
+    }
+    make _ := self["assertEqual"](len(all_ids), 774)
+    make _ := self["assertEqual"](len(all_functions), 774)
+}
+
+craft RepositoryFederationTests__test_compiler_support_is_scoped_and_explicit(self) {
+    make support := self["manifest"]["support_confirmation"]
+    make _ := self["assertEqual"](support["source_parser"], "ci_required_for_all_nine_modules")
+    make _ := self["assertEqual"](support["static_type_checker"], "ci_required_for_all_nine_modules")
+    make _ := self["assertEqual"](support["reference_runtime"], "positive_and_negative_fixture_required_for_each_system")
+    make _ := self["assertIn"]("unsupported", support["native_c17"])
+    make _ := self["assertEqual"](support["bytecode_vm"], "not_claimed_until_independent_vm_conformance_is_added")
+    make _ := self["assertTrue"](all("(system['native_c17'] == 'unsupported' for repo in self.manifest['repositories'] for system in repo['system_details'])"))
+}
+
+craft RepositoryFederationTests__test_effect_boundaries_are_explicit(self) {
+    make boundaries := self["manifest"]["effect_boundaries"]
+    make _ := self["assertTrue"](any("('network access' in item for item in boundaries)"))
+    make _ := self["assertTrue"](any("('repository writes' in item for item in boundaries)"))
+    make _ := self["assertTrue"](any("('driver installation' in item for item in boundaries)"))
+    make _ := self["assertTrue"](any("('audio renderer' in item for item in boundaries)"))
+    make _ := self["assertTrue"](any("('wall clock' in item for item in boundaries)"))
+    make _ := self["assertTrue"](any("('qualified supervision' in item for item in boundaries)"))
+    make _ := self["assertTrue"](any("('Native C17 parity is not inferred' in item for item in boundaries)"))
+}
+
+craft RepositoryFederationTests__test_v3_runtime_smoke_reaches_all_nine_modules(self) {
+    each repo_id in EXPECTED_MODULES {
+        make _ := self["assertIn"]("../ecosystem/" ++ text(repo_id) ++ ".rpr", self["smoke"])
+    }
+    make _ := self["assertIn"]("REAPER_ECOSYSTEM_FEDERATION_V3_774_SYSTEMS:PASS", self["smoke"])
+    make _ := self["assertEqual"](self["smoke"]["count"]("rejects a mismatched schema"), (81 * 9))
+    make _ := self["assertGreaterEqual"](self["smoke"]["count"]("assert(not "), (81 * 9))
+}
+
+craft RepositoryFederationTests__test_legacy_v2_registry_remains_immutable(self) {
+    make legacy := json["loads"](((ROOT / "ecosystem") / "repository_federation.v2.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](legacy["total_systems"], 45)
+    make _ := self["assertEqual"](legacy["schema"], "reaper.repository-federation.v2")
+    make legacy_source := ((ROOT / "backend") / "repository_federation.v2.rpr")["read_text"]("utf-8")
+    make _ := self["assertNotIn"]("import \"../ecosystem/", legacy_source)
+    make _ := self["assertIn"]("REPOSITORY_FEDERATION_SCHEMA := \"reaper.repository-federation.v2\"", legacy_source)
+    make _ := self["assertIn"]("legacy_federation[\"validate_repository_federation\"]()", self["smoke"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

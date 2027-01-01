@@ -1,0 +1,181 @@
+# Converted from Python: integrated/Reaper/tests/test_rfs01_ffi.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import ctypes
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from unittest.mock import patch
+# py-import: from reaper.ffi import FfiError
+# py-import: from reaper.rfs01_ffi import PytylikiRFS01Bridge, _NodeV1
+# class FakeFunction
+craft FakeFunction____init__(self, callback) {
+    # py-assign: self.callback = callback
+    vary _tmp_assign := callback
+    # py-assign: self.argtypes = None
+    change _tmp_assign := nothing
+    # py-assign: self.restype = None
+    change _tmp_assign := nothing
+}
+
+craft FakeFunction____call__(self) {
+    yield self["callback"]()
+}
+
+# class FakeRFS01Library
+craft FakeRFS01Library____init__(self) {
+    # py-assign: self.pytyliki_rfs01_abi_version = FakeFunction(lambda: 1)
+    vary _tmp_assign := FakeFunction("lambda: 1")
+    # py-assign: self.pytyliki_rfs01_validate_node_v1 = FakeFunction(lambda node: 0)
+    change _tmp_assign := FakeFunction("lambda node: 0")
+    # py-assign: self.pytyliki_rfs01_validate_link_v1 = FakeFunction(lambda link: 0)
+    change _tmp_assign := FakeFunction("lambda link: 0")
+    # py-assign: self.pytyliki_rfs01_validate_signal_v1 = FakeFunction(lambda signal: 0)
+    change _tmp_assign := FakeFunction("lambda signal: 0")
+    # py-assign: self.pytyliki_rfs01_signal_is_clean_v1 = FakeFunction(lambda signal: 1)
+    change _tmp_assign := FakeFunction("lambda signal: 1")
+    # py-assign: self.pytyliki_rfs01_pressure_reserve_v1 = FakeFunction(self.reserve)
+    change _tmp_assign := FakeFunction(self["reserve"])
+    # py-assign: self.pytyliki_rfs01_plan_pressure_forward_v1 = FakeFunction(self.pressure)
+    change _tmp_assign := FakeFunction(self["pressure"])
+    # py-assign: self.pytyliki_rfs01_plan_signal_forward_v1 = FakeFunction(self.signal)
+    change _tmp_assign := FakeFunction(self["signal"])
+    # py-assign: self.pytyliki_rfs01_root_restore_v1 = FakeFunction(self.root)
+    change _tmp_assign := FakeFunction(self["root"])
+    # py-assign: self.pytyliki_rfs01_core_restore_v1 = FakeFunction(self.core)
+    change _tmp_assign := FakeFunction(self["core"])
+}
+
+# @staticmethod
+craft FakeRFS01Library__reserve(node, output) {
+    make item := node["_obj"]
+    # py-assign: output._obj.value = item.integrity * (1.0 - min(item.pressure / item.load_limit, 1.0))
+    vary _tmp_assign := (item["integrity"] * (1.0 - min((item["pressure"] / item["load_limit"]), 1.0)))
+    yield 0
+}
+
+# @staticmethod
+craft FakeRFS01Library___copy(source, output) {
+    make _ := ctypes["memmove"](output, ctypes["byref"](source), ctypes["sizeof"](_NodeV1))
+}
+
+# @classmethod
+craft FakeRFS01Library__pressure(cls, source, target, link, output) {
+    # py-assign: src, dst, edge = (source._obj, target._obj, link._obj)
+    vary _tmp_assign := [source["_obj"], target["_obj"], link["_obj"]]
+    make src := _tmp_assign[0]
+    make dst := _tmp_assign[1]
+    make edge := _tmp_assign[2]
+    if (edge["blocked"] or (edge["origin"]["decode"]() != src["id"]["decode"]()) or (edge["target"]["decode"]() != dst["id"]["decode"]())) {
+        yield (-4)
+    }
+    make pressure := (dst["pressure"] + (src["pressure"] * edge["weight"]))
+    if (pressure > dst["load_limit"]) {
+        yield (-3)
+    }
+    make planned := _NodeV1()
+    make _ := cls["_copy"](dst, ctypes["byref"](planned))
+    # py-assign: planned.pressure = pressure
+    change _tmp_assign := pressure
+    # py-assign: planned.active = 1
+    change _tmp_assign := 1
+    make _ := cls["_copy"](planned, output)
+    yield 0
+}
+
+# @classmethod
+craft FakeRFS01Library__signal(cls, source, target, link, signal, output) {
+    # py-assign: src, dst, edge, frame = (source._obj, target._obj, link._obj, signal._obj)
+    vary _tmp_assign := [source["_obj"], target["_obj"], link["_obj"], signal["_obj"]]
+    make src := _tmp_assign[0]
+    make dst := _tmp_assign[1]
+    make edge := _tmp_assign[2]
+    make frame := _tmp_assign[3]
+    if edge["blocked"] {
+        yield (-4)
+    }
+    if ((frame["origin"]["decode"]() != src["id"]["decode"]()) or (not frame["trusted"]) or frame["manufactured"]) {
+        yield (-5)
+    }
+    make planned := _NodeV1()
+    make _ := cls["_copy"](dst, ctypes["byref"](planned))
+    # py-assign: planned.noise_db = max(-160.0, dst.noise_db - 4.436974992327127)
+    change _tmp_assign := max((-160.0), (dst["noise_db"] - 4.436974992327127))
+    # py-assign: planned.active = 1
+    change _tmp_assign := 1
+    make _ := cls["_copy"](planned, output)
+    yield 0
+}
+
+# @classmethod
+craft FakeRFS01Library__root(cls, root, output) {
+    make _ := cls["_copy"](root["_obj"], output)
+    yield 0
+}
+
+# @classmethod
+craft FakeRFS01Library__core(cls, current, root, output) {
+    make planned := _NodeV1()
+    make _ := cls["_copy"](current["_obj"], ctypes["byref"](planned))
+    # py-assign: planned.core_seed = root._obj.core_seed
+    vary _tmp_assign := root["_obj"]["core_seed"]
+    make _ := cls["_copy"](planned, output)
+    yield 0
+}
+
+# class PytylikiRFS01BridgeTests(unittest.TestCase)
+craft PytylikiRFS01BridgeTests__setUp(self) {
+    # py-assign: self.directory = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.path = Path(self.directory.name) / 'libpytyliki_ffi.so'
+    change _tmp_assign := (Path(self["directory"]["name"]) / "libpytyliki_ffi.so")
+    make _ := self["path"]["touch"]()
+}
+
+craft PytylikiRFS01BridgeTests__tearDown(self) {
+    make _ := self["directory"]["cleanup"]()
+}
+
+craft PytylikiRFS01BridgeTests__test_records_reserve_flow_and_recovery(self) {
+    make library := FakeRFS01Library()
+    # py-with: patch('reaper.rfs01_ffi._load_library', return_value=library)
+    make bridge := PytylikiRFS01Bridge(str(self["path"]))
+    make source := {"id": "basement", "layer": "Basement", "pressure": 20.0, "load_limit": 100.0, "integrity": 0.9, "noise_db": (-18.0), "core_seed": "root-a", "active": false}
+    make target := {"id": "corridor", "layer": "Corridor", "pressure": 2.0, "load_limit": 100.0, "integrity": 0.8, "noise_db": (-10.0), "core_seed": "root-b", "active": false}
+    make link := {"id": "bridge-1", "origin": "basement", "target": "corridor", "channel": "Bridge", "blocked": false, "weight": 0.1}
+    make signal := {"sequence": 1, "origin": "basement", "payload": "pulse", "trusted": true, "manufactured": false}
+    make _ := bridge["validate_node"](source)
+    make _ := bridge["validate_link"](link)
+    make _ := bridge["validate_signal"](signal)
+    make _ := self["assertTrue"](bridge["signal_is_clean"](signal))
+    make _ := self["assertAlmostEqual"](bridge["reserve"](source), 0.72)
+    make flowed := bridge["plan_pressure_forward"](source, target, link)
+    make _ := self["assertAlmostEqual"](flowed["pressure"], 4.0)
+    make signalled := bridge["plan_signal_forward"](source, target, link, signal)
+    make _ := self["assertAlmostEqual"](signalled["noise_db"], (-14.436974992327126))
+    make restored := bridge["restore_core"](signalled, target)
+    make _ := self["assertEqual"](restored["core_seed"], "root-b")
+    make _ := self["assertEqual"](restored["noise_db"], signalled["noise_db"])
+    make _ := self["assertEqual"](bridge["restore_root"](target), target)
+    make _ := bridge["close"]()
+    # py-with: self.assertRaisesRegex(FfiError, 'closed')
+    make _ := bridge["reserve"](source)
+}
+
+craft PytylikiRFS01BridgeTests__test_explicit_absolute_library_path_is_required(self) {
+    # py-with: patch('reaper.rfs01_ffi._load_library', return_value=FakeRFS01Library())
+    # py-with: self.assertRaisesRegex(FfiError, 'absolute')
+    make _ := PytylikiRFS01Bridge("libpytyliki_ffi.so")
+}
+
+craft PytylikiRFS01BridgeTests__test_invalid_python_record_is_rejected_before_native_call(self) {
+    # py-with: patch('reaper.rfs01_ffi._load_library', return_value=FakeRFS01Library())
+    make bridge := PytylikiRFS01Bridge(str(self["path"]))
+    # py-with: self.assertRaisesRegex(FfiError, 'node.integrity')
+    make _ := bridge["validate_node"]({"id": "bad", "layer": "Basement", "pressure": 0, "load_limit": 10, "integrity": float("nan"), "noise_db": (-10), "core_seed": "root", "active": false})
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

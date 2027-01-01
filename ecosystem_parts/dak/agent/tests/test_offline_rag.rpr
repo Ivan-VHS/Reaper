@@ -1,0 +1,104 @@
+# Converted from Python: agent/tests/test_offline_rag.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import http.server
+# py-import: import json
+# py-import: import tempfile
+# py-import: import threading
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from offline_rag import OfflineRAGError, ask_local, index_corpus, search_corpus, validate_local_endpoint
+# class FakeLocalHost(http.server.ThreadingHTTPServer)
+make daemon_threads := true
+craft FakeLocalHost____init__(self) {
+    # py-assign: self.received = None
+    vary _tmp_assign := nothing
+    make owner := self
+    # class Handler(http.server.BaseHTTPRequestHandler)
+    craft Handler__do_POST(self) {
+        # py-assign: owner.received = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        vary _tmp_assign := json["loads"](self["rfile"]["read"](int(self["headers"]["Content-Length"])))
+        make body := json["dumps"]({"choices": [{"message": {"content": "The local answer is grounded [S1]."}}]})["encode"]()
+        make _ := self["send_response"](200)
+        make _ := self["send_header"]("Content-Type", "application/json")
+        make _ := self["send_header"]("Content-Length", str(len(body)))
+        make _ := self["end_headers"]()
+        make _ := self["wfile"]["write"](body)
+    }
+
+    craft Handler__log_message(self) {
+        yield nothing
+    }
+
+    make _ := super()["__init__"](["127.0.0.1", 0], Handler)
+}
+
+# class OfflineRAGTests(unittest.TestCase)
+craft OfflineRAGTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.corpus = self.root / 'corpus'
+    change _tmp_assign := (self["root"] / "corpus")
+    make _ := self["corpus"]["mkdir"]()
+    # py-assign: self.database = self.root / 'index.sqlite3'
+    change _tmp_assign := (self["root"] / "index.sqlite3")
+    make _ := (self["corpus"] / "architecture.md")["write_text"]("# Offline model runtime\n\nDAK loads verified GGUF weights from local storage.\nThe inference host binds only to 127.0.0.1.\n", "utf-8")
+}
+
+craft OfflineRAGTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft OfflineRAGTests__test_index_and_search_returns_source_spans(self) {
+    make result := index_corpus(self["corpus"], self["database"], 8, 1)
+    make _ := self["assertEqual"](result["files_indexed"], 1)
+    make matches := search_corpus(self["database"], "verified GGUF weights", 3)
+    make _ := self["assertTrue"](matches)
+    make _ := self["assertEqual"](matches[0]["path"], "architecture.md")
+    make _ := self["assertGreaterEqual"](matches[0]["start_line"], 1)
+    make _ := self["assertIn"]("verified GGUF", matches[0]["body"])
+}
+
+craft OfflineRAGTests__test_reindex_replaces_removed_documents(self) {
+    make _ := index_corpus(self["corpus"], self["database"], 8, 1)
+    make _ := (self["corpus"] / "architecture.md")["unlink"]()
+    make _ := index_corpus(self["corpus"], self["database"], 8, 1)
+    make _ := self["assertEqual"](search_corpus(self["database"], "GGUF", 3), [])
+}
+
+craft OfflineRAGTests__test_remote_and_hostname_endpoints_are_rejected(self) {
+    make valid := "http://127.0.0.1:8765/v1/chat/completions"
+    make _ := self["assertEqual"](validate_local_endpoint(valid), valid)
+    # py-with: self.assertRaisesRegex(OfflineRAGError, 'numeric 127.0.0.1')
+    make _ := validate_local_endpoint("https://api.example.com/v1/chat/completions")
+    # py-with: self.assertRaisesRegex(OfflineRAGError, 'numeric 127.0.0.1')
+    make _ := validate_local_endpoint("http://localhost:8765/v1/chat/completions")
+}
+
+craft OfflineRAGTests__test_ask_uses_loopback_only_without_credentials_and_returns_sources(self) {
+    make _ := index_corpus(self["corpus"], self["database"], 8, 1)
+    make server := FakeLocalHost()
+    make thread := threading["Thread"](server["serve_forever"], true)
+    make _ := thread["start"]()
+    # py-try
+    make endpoint := "http://127.0.0.1:" ++ text(server["server_port"]) ++ "/v1/chat/completions"
+    # py-assign: answer, sources = ask_local(self.database, 'Where does DAK load verified GGUF weights?', endpoint=endpoint, model='local-instruct-q4')
+    vary _tmp_assign := ask_local(self["database"], "Where does DAK load verified GGUF weights?", endpoint, "local-instruct-q4")
+    make answer := _tmp_assign[0]
+    make sources := _tmp_assign[1]
+    make _ := self["assertIn"]("[S1]", answer)
+    make _ := self["assertTrue"](sources)
+    make _ := self["assertNotIn"]("Authorization", server["received"])
+    make _ := self["assertIn"]("local storage", server["received"]["messages"][1]["content"])
+    # py-finally
+    make _ := server["shutdown"]()
+    make _ := server["server_close"]()
+    make _ := thread["join"](3)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

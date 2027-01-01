@@ -1,0 +1,187 @@
+# DIND ↔ Reaper RVoid bridge v1.
+# This module prepares local text-model actions for story direction and prompt
+# engineering. It does not generate images, frames or video and does not invoke
+# a model directly.
+
+export make DIND_RVOID_REQUEST_SCHEMA := "dak.neural-inference-request.v2"
+export make DIND_RVOID_RESULT_SCHEMA := "dak.neural-inference-result.v2"
+export make DIND_RVOID_ACTION_SCHEMA := "dak.neural-service-action.v1"
+export make DIND_RVOID_DEFAULT_MODEL := "rvoid-code-local"
+export make DIND_RVOID_MAX_PROMPT_CHARS := 1048576
+export make DIND_RVOID_MAX_OUTPUT_TOKENS := 4096
+export make DIND_RVOID_MAX_MEMORY_BYTES := 8589934592
+
+export craft validate_rvoid_request(request) {
+    when kind(request) != "list" or size(request) != 11 {
+        yield "DIND-RVOID-0001: request must contain 11 fields"
+    }
+    when request[0] != DIND_RVOID_REQUEST_SCHEMA {
+        yield "DIND-RVOID-0002: unsupported Duck neural request schema"
+    }
+    when kind(request[1]) != "text" or size(trim(request[1])) == 0 or
+        kind(request[2]) != "text" or size(trim(request[2])) == 0 {
+        yield "DIND-RVOID-0003: request and model identifiers are required"
+    }
+    when not contains(["chat", "reasoning", "coding", "summarization", "storyboard_planning", "prompt_enhancement"], request[3]) {
+        yield "DIND-RVOID-0004: unsupported local text task"
+    }
+    when request[4] != "user_cpu" {
+        yield "DIND-RVOID-0005: RVoid v1 requires unprivileged user CPU placement"
+    }
+    when kind(request[5]) != "text" or size(trim(request[5])) == 0 or size(request[5]) > DIND_RVOID_MAX_PROMPT_CHARS {
+        yield "DIND-RVOID-0006: prompt is empty or exceeds the input bound"
+    }
+    when kind(request[6]) != "number" or request[6] < 1 or request[6] > DIND_RVOID_MAX_OUTPUT_TOKENS {
+        yield "DIND-RVOID-0007: output token budget is outside 1..4096"
+    }
+    when kind(request[7]) != "number" or request[7] < 67108864 or request[7] > DIND_RVOID_MAX_MEMORY_BYTES {
+        yield "DIND-RVOID-0008: memory budget is outside 64 MiB..8 GiB"
+    }
+    when kind(request[8]) != "number" or request[8] < 100 or request[8] > 600000 {
+        yield "DIND-RVOID-0009: deadline must be in 100..600000 ms"
+    }
+    when request[9] != "local_only" {
+        yield "DIND-RVOID-0010: DIND RVoid jobs are local-only"
+    }
+    when kind(request[10]) != "list" or len(request[10]) != 1 or request[10][0] != "compute" {
+        yield "DIND-RVOID-0011: compute must be the only requested effect"
+    }
+    yield ""
+}
+
+export craft build_rvoid_request(project_id, request_id, model_id, task, prompt, max_new_tokens, memory_budget_bytes, deadline_ms) {
+    when kind(project_id) != "text" or size(trim(project_id)) == 0 {
+        yield ["ERR", "DIND-RVOID-0012: project_id is required"]
+    }
+    make request_value := [
+        DIND_RVOID_REQUEST_SCHEMA,
+        request_id,
+        model_id,
+        task,
+        "user_cpu",
+        prompt,
+        max_new_tokens,
+        memory_budget_bytes,
+        deadline_ms,
+        "local_only",
+        ["compute"]
+    ]
+    make problem := validate_rvoid_request(request_value)
+    when problem != "" {
+        yield ["ERR", problem]
+    }
+    yield ["OK", request_value]
+}
+
+export craft build_rvoid_host_action(request_value, approval_ref) {
+    make problem := validate_rvoid_request(request_value)
+    when problem != "" {
+        yield ["ERR", problem]
+    }
+    when kind(approval_ref) != "text" or size(trim(approval_ref)) == 0 {
+        yield ["ERR", "DIND-RVOID-0013: an explicit approval reference is required"]
+    }
+    yield ["PLAN_READY", {
+        "schema": DIND_RVOID_ACTION_SCHEMA,
+        "service_id": "svc.neural.inference",
+        "operation": "infer",
+        "transport": "dabi64.ipc",
+        "payload": request_value,
+        "required_capability": "ai.model.infer.local",
+        "approval_ref": approval_ref,
+        "effects": ["compute"],
+        "network_access": false,
+        "kernel_execution": false,
+        "model_output_is_advisory": true,
+        "execution_status": "HOST_ENFORCEMENT_REQUIRED"
+    }]
+}
+
+export craft prepare_director_action(project_id, scene_brief, approval_ref) {
+    when kind(scene_brief) != "text" or size(trim(scene_brief)) == 0 {
+        yield ["ERR", "DIND-RVOID-0014: scene brief is required"]
+    }
+    make prompt := "Act as the DIND story and shot director. Preserve the supplied character bible, world rules, art direction and continuity constraints. Return a structured shot plan with scene intent, shot order, camera, motion, timing, visual references and continuity notes. Do not claim that any frame or video has been rendered.\n\nDIND PROJECT: " ++ project_id ++ "\nSCENE BRIEF:\n" ++ scene_brief
+    make request_value := build_rvoid_request(
+        project_id,
+        project_id ++ ":rvoid-director",
+        DIND_RVOID_DEFAULT_MODEL,
+        "storyboard_planning",
+        prompt,
+        2048,
+        2147483648,
+        120000
+    )
+    when request_value[0] != "OK" {
+        yield request_value
+    }
+    yield build_rvoid_host_action(request_value[1], approval_ref)
+}
+
+export craft prepare_prompt_refinement_action(project_id, shot_id, prompt_text, approval_ref) {
+    when kind(shot_id) != "text" or size(trim(shot_id)) == 0 or
+        kind(prompt_text) != "text" or size(trim(prompt_text)) == 0 {
+        yield ["ERR", "DIND-RVOID-0015: shot identity and source prompt are required"]
+    }
+    make prompt := "Improve this DIND shot prompt for cinematic clarity, action readability, camera intent, temporal continuity and anime production language. Preserve all named characters, approved designs and story facts. Return the revised prompt plus a concise change rationale. Do not invent a render result.\n\nSHOT: " ++ shot_id ++ "\nSOURCE PROMPT:\n" ++ prompt_text
+    make request_value := build_rvoid_request(
+        project_id,
+        project_id ++ ":" ++ shot_id ++ ":rvoid-refine",
+        DIND_RVOID_DEFAULT_MODEL,
+        "prompt_enhancement",
+        prompt,
+        2048,
+        2147483648,
+        90000
+    )
+    when request_value[0] != "OK" {
+        yield request_value
+    }
+    yield build_rvoid_host_action(request_value[1], approval_ref)
+}
+
+export craft validate_rvoid_result(request_value, result) {
+    make problem := validate_rvoid_request(request_value)
+    when problem != "" {
+        yield ["ERR", problem]
+    }
+    when kind(result) != "list" or size(result) != 8 {
+        yield ["ERR", "DIND-RVOID-0020: result must contain 8 fields"]
+    }
+    when result[0] != DIND_RVOID_RESULT_SCHEMA or result[1] != request_value[1] {
+        yield ["ERR", "DIND-RVOID-0021: result schema or request identity does not match"]
+    }
+    when result[2] != request_value[2] or kind(result[2]) != "text" {
+        yield ["ERR", "DIND-RVOID-0022: result model does not match the requested model"]
+    }
+    when kind(result[3]) != "text" or size(result[3]) > DIND_RVOID_MAX_PROMPT_CHARS {
+        yield ["ERR", "DIND-RVOID-0023: generated text is invalid or oversized"]
+    }
+    when kind(result[4]) != "number" or result[4] < 0 or result[4] > 1048576 {
+        yield ["ERR", "DIND-RVOID-0024: input token accounting is invalid"]
+    }
+    when kind(result[5]) != "number" or result[5] < 0 or result[5] > request_value[6] {
+        yield ["ERR", "DIND-RVOID-0025: output token accounting exceeds the request"]
+    }
+    when kind(result[6]) != "text" or size(result[6]) != 64 {
+        yield ["ERR", "DIND-RVOID-0026: model weights digest is missing"]
+    }
+    when not contains(["not_evaluated", "clear", "needs_review"], result[7]) {
+        yield ["ERR", "DIND-RVOID-0027: result safety state is invalid"]
+    }
+    yield ["OK", {
+        "text": result[3],
+        "model_id": result[2],
+        "weights_sha256": result[6],
+        "safety_state": result[7],
+        "review_required": true,
+        "execution_status": "INFERENCE_RESULT_RECEIVED_NOT_AUTO_APPROVED"
+    }]
+}
+
+export craft rvoid_bridge_state() {
+    yield [
+        "contract-ready-host-required",
+        "RVoid local inference is routed through the DAK user-space neural service. Model binding, DABI64 IPC, resource enforcement and result review remain host responsibilities."
+    ]
+}

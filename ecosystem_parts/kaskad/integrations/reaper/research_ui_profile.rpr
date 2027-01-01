@@ -1,0 +1,67 @@
+# Kaskad scientific workbench UI profile v1.
+# Reaper owns workflow policy; Kaskad owns mathematical source, claims and research evidence.
+
+export craft ui_profile() {
+    yield {
+        "schema": "ivan-vhs.ui-profile.v1",
+        "id": "kaskad.research-workbench",
+        "title": "Kaskad Research Workbench",
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "shared_shell": "https://github.com/Ivan-VHS/Reaper/blob/main/studio/shell_component_catalog.rpr",
+        "navigation": ["research_home", "notebooks", "mathematical_models", "datasets", "numerical_runs", "proofs", "plots", "citations"],
+        "panels": [
+            {"id": "research_index", "purpose": "projects_definitions_and_open_questions"},
+            {"id": "expression_editor", "purpose": "ascii_first_source_and_symbolic_notation"},
+            {"id": "model_inspector", "purpose": "typed_parameters_and_assumptions"},
+            {"id": "numerical_workbench", "purpose": "bounded_finite_computation"},
+            {"id": "proof_review", "purpose": "proof_obligations_and_independent_status"},
+            {"id": "plot_surface", "purpose": "reproducible_plot_and_data_projection"},
+            {"id": "source_provenance", "purpose": "citations_versions_and_claim_status"}
+        ],
+        "capabilities": ["research.read", "model.evaluate", "dataset.inspect", "plot.render", "proof.inspect", "proof.verify", "report.export"],
+        "restrictions": ["finite_computation_is_not_proof", "preserve_source_axioms_and_citations", "unknown_backend_denied", "no_claim_promotion_without_verification"],
+        "visualization": {"primary": "model_and_dependency_graph", "secondary": "plot_grid", "proof_status": "evidence_backed"},
+        "host_boundary": {"numerical_runtime": "kaskad_owned", "proof_engine": "explicit_backend", "research_records": "immutable_provenance"}
+    }
+}
+
+export craft profile_valid(profile) {
+    when profile["schema"] != "ivan-vhs.ui-profile.v1" or profile["id"] != "kaskad.research-workbench" {
+        yield false
+    }
+    when size(profile["panels"]) != 7 or size(profile["navigation"]) != 8 {
+        yield false
+    }
+    yield profile["restrictions"][0] == "finite_computation_is_not_proof"
+}
+
+export craft action_decision(action, capability_granted, confirmed) {
+    when kind(action) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action != "research.read" and action != "model.evaluate" and action != "dataset.inspect" and action != "plot.render" and action != "proof.inspect" and action != "proof.verify" and action != "report.export" {
+        yield "deny-unknown-action"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when (action == "model.evaluate" or action == "proof.verify" or action == "report.export") and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-kaskad-research-service"
+}

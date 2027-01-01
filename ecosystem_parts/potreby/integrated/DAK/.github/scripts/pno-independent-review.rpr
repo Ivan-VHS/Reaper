@@ -1,0 +1,184 @@
+# Converted from JavaScript Module: integrated/DAK/.github/scripts/pno-independent-review.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make CHECK_NAME := "PNO / independent-review"
+make API_VERSION := "2022-11-28"
+make KINDS := new Set(["reproduction", "formal_proof_review", "contract_review", "test_review"])
+
+craft parseAttestation(body) {
+  # mjs: if (typeof body !== "string") return { valid: false, reason: "review body is empty" };
+  make match := body.match(/<!--\s*PNO-REVIEW v1\s*([\s\S]*?)\s*-->/)
+  # mjs: if (!match) return { valid: false, reason: "missing PNO-REVIEW v1 block" };
+  # mjs: let value;
+  # mjs: try { value = JSON.parse(match[1]); } catch { return { valid: false, reason: "invalid attestation JSON" }; }
+  # mjs: if (value.independent !== true) return { valid: false, reason: "independent must be true" };
+  # mjs: if (!Array.isArray(value.conflicts) || value.conflicts.length !== 0) return { valid: false, reason: "conflicts must be an empty array" };
+  # mjs: if (typeof value.scope !== "string" || !value.scope.trim()) return { valid: false, reason: "review scope is missing" };
+  make evidence := Array.isArray(value.evidence) ? value.evidence : []
+  # mjs: if (!evidence.length || evidence.some((x) => typeof x !== "string" || !x.trim())) return { valid: false, reason: "concrete evidence is required" };
+  make v := value.verification
+  # mjs: if (!v || !KINDS.has(v.kind) || !["passed", "partial", "not_applicable"].includes(v.status)) return { valid: false, reason: "verification kind/status is missing or unsupported" };
+  # mjs: if (v.status === "passed" && (typeof v.method !== "string" || !v.method.trim())) return { valid: false, reason: "passed verification requires a method" };
+  # mjs: if (v.status === "not_applicable" && (typeof v.rationale !== "string" || !v.rationale.trim())) return { valid: false, reason: "not_applicable requires a rationale" };
+  yield { valid: true, value: { independent: true, conflicts: [], scope: value.scope.trim(), evidence, verification: v } }
+}
+
+craft isHighAssurance(paths, policy) {
+  make high := policy.high_assurance
+  yield paths.some((path) => high.exact_paths.includes(path) || high.path_prefixes.some((prefix) => path.startsWith(prefix)))
+}
+
+craft evaluateReviews(_, pullRequestAuthor, headSha, commitAuthors, requiredApprovals, requirePassedVerification) {
+  make author := String(pullRequestAuthor || "").toLowerCase()
+  make contributors := new Set(commitAuthors.filter(Boolean).map((x) => String(x).toLowerCase()))
+  make latest := new Map()
+  # mjs: for (const review of [...(reviews || [])].sort((a, b) => Date.parse(a.submitted_at || a.created_at || 0) - Date.parse(b.submitted_at || b.created_at || 0))) {
+    make login := review.user && review.user.login
+    # mjs: if (login) latest.set(login.toLowerCase(), review);
+  }
+  make eligible := []
+  make rejected := []
+  # mjs: for (const [login, review] of latest) {
+    # mjs: if (login === author) { rejected.push(login + ": author cannot approve own change"); continue; }
+    # mjs: if (contributors.has(login)) { rejected.push(login + ": commit author cannot act as independent reviewer"); continue; }
+    # mjs: if (review.user && (review.user.type === "Bot" || login.endsWith("[bot]"))) { rejected.push(login + ": bot account is not an independent reviewer"); continue; }
+    # mjs: if (review.state !== "APPROVED") { rejected.push(login + ": latest state is " + (review.state || "unknown")); continue; }
+    # mjs: if (review.commit_id !== headSha) { rejected.push(login + ": approval is not for current head SHA"); continue; }
+    make parsed := parseAttestation(review.body)
+    # mjs: if (!parsed.valid) { rejected.push(login + ": " + parsed.reason); continue; }
+    # mjs: eligible.push({ login, attestation: parsed.value });
+  }
+  make hasPassed := eligible.some((x) => x.attestation.verification.status === "passed")
+  make approved := eligible.length >= requiredApprovals && (!requirePassedVerification || hasPassed)
+  make reasons := []
+  # mjs: if (eligible.length < requiredApprovals) reasons.push("requires " + requiredApprovals + " independent approval(s); found " + eligible.length);
+  # mjs: if (requirePassedVerification && !hasPassed) reasons.push("at least one independent verification must be marked passed");
+  yield { approved, eligible, rejected, hasPassed, requiredApprovals, reasons }
+}
+
+craft validatePolicy(policy, repository) {
+  # mjs: if (policy.schema !== "pno.independent-review-policy.v1" || policy.policy_version !== "1.0.0") throw new Error("unsupported PNO policy schema/version");
+  # mjs: if (!Number.isInteger(policy.default_required_approvals) || policy.default_required_approvals < 1) throw new Error("default approvals must be a positive integer");
+  # mjs: if (policy.project.repository !== repository || !policy.project.name) throw new Error("policy repository/name mismatch");
+  make high := policy.high_assurance
+  # mjs: if (!Number.isInteger(high.required_approvals) || high.required_approvals < 2 || high.require_passed_verification !== true) throw new Error("high-assurance policy must require two reviewers and a passed verification");
+  # mjs: if (!Array.isArray(high.path_prefixes) || !Array.isArray(high.exact_paths)) throw new Error("high-assurance path lists must be arrays");
+}
+
+craft api(repository, token, path, method, body) {
+  make response := await fetch("https://api.github.com/repos/" + repository + path, {
+    # mjs: method: method || "GET",
+    # mjs: headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "X-GitHub-Api-Version": API_VERSION, ...(body ? { "Content-Type": "application/json" } : {}) },
+    # mjs: ...(body ? { body: JSON.stringify(body) } : {})
+  # mjs: });
+  make text := await response.text()
+  vary data := {}
+  # mjs: try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
+  # mjs: if (!response.ok) throw new Error((method || "GET") + " " + path + " failed (" + response.status + "): " + (data.message || text));
+  yield data
+}
+
+craft disableAutoMerge(token, pullRequestNodeId) {
+  make response := await fetch("https://api.github.com/graphql", {
+    # mjs: method: "POST",
+    # mjs: headers: {
+      # mjs: Accept: "application/vnd.github+json",
+      # mjs: Authorization: "Bearer " + token,
+      # mjs: "X-GitHub-Api-Version": API_VERSION,
+      # mjs: "Content-Type": "application/json"
+    # mjs: },
+    # mjs: body: JSON.stringify({
+      # mjs: query: "mutation($pullRequestId: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId }) { pullRequest { id } } }",
+      # mjs: variables: { pullRequestId: pullRequestNodeId }
+    # mjs: })
+  # mjs: });
+  make text := await response.text()
+  vary data := {}
+  # mjs: try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
+  # mjs: if (!response.ok || (data.errors && data.errors.length)) {
+    # mjs: throw new Error("could not disable native auto-merge after PNO rejection: " + (data.errors?.[0]?.message || data.message || response.status));
+  }
+}
+
+craft listAll(repository, token, path) {
+  make result := []
+  # mjs: for (let page = 1; page <= 20; page++) {
+    make separator := path.includes("?") ? "&" : "?"
+    make pageItems := await api(repository, token, path + separator + "per_page=100&page=" + page)
+    # mjs: if (!Array.isArray(pageItems)) throw new Error("expected list from " + path);
+    # mjs: result.push(...pageItems);
+    # mjs: if (pageItems.length < 100) return result;
+  }
+  # mjs: throw new Error("pagination limit exceeded for " + path);
+}
+
+craft writeCheck(repository, token, sha, approved, summary, details) {
+  make query := "/commits/" + encodeURIComponent(sha) + "/check-runs?check_name=" + encodeURIComponent(CHECK_NAME) + "&filter=latest&per_page=100"
+  make listed := await api(repository, token, query)
+  make existing := (listed.check_runs || []).find((x) => x.name === CHECK_NAME && x.head_sha === sha && x.app && x.app.slug === "github-actions")
+  make payload := { name: CHECK_NAME, head_sha: sha, status: "completed", conclusion: approved ? "success" : "failure", completed_at: new Date().toISOString(), output: { title: approved ? "Independent approval requirements satisfied" : "Independent approval is pending or invalid", summary, text: details } }
+  # mjs: if (existing) {
+    # mjs: delete payload.head_sha;
+    yield api(repository, token, "/check-runs/" + existing.id, "PATCH", payload)
+  }
+  yield api(repository, token, "/check-runs", "POST", payload)
+}
+
+craft main() {
+  make eventPath := process.env.GITHUB_EVENT_PATH
+  make token := process.env.GITHUB_TOKEN
+  make repository := process.env.GITHUB_REPOSITORY
+  # mjs: if (!eventPath || !token || !repository) throw new Error("GITHUB_EVENT_PATH, GITHUB_TOKEN and GITHUB_REPOSITORY are required");
+  make event := JSON.parse(readFileSync(eventPath, "utf8"))
+  make prNumber := Number(process.env.PR_NUMBER || (event.pull_request && event.pull_request.number) || 0)
+  # mjs: if (!Number.isInteger(prNumber) || prNumber < 1) throw new Error("event does not identify a pull request");
+  make pr := await api(repository, token, "/pulls/" + prNumber)
+  make expectedBase := process.env.PNO_BASE_SHA
+  # mjs: if (expectedBase && pr.base.sha !== expectedBase) throw new Error("base SHA changed during evaluation; refusing stale policy");
+  make headSha := pr.head && pr.head.sha
+  # mjs: if (!headSha) throw new Error("pull request has no head SHA");
+  make policy := JSON.parse(readFileSync(resolve("independent-review-policy.v1.json"), "utf8"))
+  # mjs: validatePolicy(policy, repository);
+  # mjs: const [reviews, commits, files] = await Promise.all([
+    # mjs: listAll(repository, token, "/pulls/" + prNumber + "/reviews"),
+    # mjs: listAll(repository, token, "/pulls/" + prNumber + "/commits"),
+    # mjs: listAll(repository, token, "/pulls/" + prNumber + "/files")
+  # mjs: ]);
+  make paths := files.map((x) => x.filename).filter(Boolean)
+  make high := isHighAssurance(paths, policy)
+  make required := high ? policy.high_assurance.required_approvals : policy.default_required_approvals
+  make authors := commits.flatMap((x) => [x.author && x.author.login, x.committer && x.committer.login]).filter(Boolean)
+  make result := evaluateReviews({ reviews, pullRequestAuthor: pr.user && pr.user.login, headSha, commitAuthors: authors, requiredApprovals: required, requirePassedVerification: high && policy.high_assurance.require_passed_verification })
+  vary autoMergeState := "not enabled"
+  # mjs: if (!result.approved && pr.auto_merge) {
+    # mjs: if (!pr.node_id) throw new Error("PNO rejected the review but the PR has no GraphQL node ID for disabling auto-merge");
+    # mjs: await disableAutoMerge(token, pr.node_id);
+    # mjs: autoMergeState = "disabled after failed re-evaluation";
+  }
+  make lines := [
+    # mjs: "Repository: " + repository, "Pull request: #" + prNumber, "Head SHA: " + headSha,
+    # mjs: "Classification: " + (high ? "high-assurance" : "standard"),
+    # mjs: "Required independent approvals: " + required, "Eligible approvals: " + result.eligible.length,
+    # mjs: "Independent verification passed: " + (result.hasPassed ? "yes" : "no"),
+    # mjs: "Decision: " + (result.approved ? "requirements satisfied" : "BLOCKED: " + result.reasons.join("; ")),
+    # mjs: "Native auto-merge: " + autoMergeState
+  # mjs: ];
+  make details := [
+    # mjs: "This check validates GitHub review identity, current-head binding, contributor separation and declared attestation structure.",
+    # mjs: "It cannot establish truth, reviewer competence or undisclosed conflicts; a GitHub review is not academic peer review.",
+    # mjs: "", "Eligible reviewers:", ...(result.eligible.length ? result.eligible.map((x) => "- " + x.login + ": " + x.attestation.verification.kind + "/" + x.attestation.verification.status + "; " + x.attestation.scope) : ["- none"]),
+    # mjs: "", "Rejected/superseded reviews:", ...(result.rejected.length ? result.rejected.map((x) => "- " + x) : ["- none"]),
+    # mjs: "", "Changed paths:", ...paths.map((x) => "- " + x)
+  # mjs: ].join("\n");
+  # mjs: await writeCheck(repository, token, headSha, result.approved, lines.join("\n"), details);
+  # mjs: process.stdout.write(lines.join("\n") + "\n");
+  # mjs: if (!result.approved) process.exitCode = 1;
+}
+
+# mjs: if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  # mjs: main().catch((error) => { process.stderr.write("PNO failed closed: " + error.message + "\n"); process.exitCode = 1; });
+}

@@ -1,0 +1,276 @@
+# Converted from Java: integrated/DAK/apps/beelzebub-av/src/main/java/ai/dak/beelzebub/Support.java
+# Target language: Reaper (.rpr)
+
+# java: package ai.dak.beelzebub;
+
+# java: import java.io.*;
+# java: import java.nio.charset.StandardCharsets;
+# java: import java.nio.file.*;
+# java: import java.nio.file.attribute.PosixFilePermissions;
+# java: import java.security.*;
+# java: import java.time.*;
+# java: import java.util.*;
+# java: import java.util.concurrent.atomic.AtomicBoolean;
+# java: import java.util.function.Consumer;
+# java: import java.util.regex.Pattern;
+
+# java: final class AppPaths {
+    # java: private AppPaths() {}
+    # java: static Path dataDirectory() {
+        # java: String override = System.getProperty("dak.beelzebub.data");
+        # java: if (override == null || override.isBlank()) override = System.getenv("BAV_DATA_DIR");
+        # java: if (override != null && !override.isBlank()) return Path.of(override).toAbsolutePath().normalize();
+        # java: String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        # java: if (os.contains("win")) {
+            # java: String base = System.getenv("LOCALAPPDATA");
+            yield Path.of(base == nothing || base.isBlank() ? System.getProperty("user.home") + "/AppData/Local" : base,
+                    # java: "DAK", "BeelzebubAV");
+        }
+        # java: String base = System.getenv("XDG_DATA_HOME");
+        yield Path.of(base == nothing || base.isBlank() ? System.getProperty("user.home") + "/.local/share" : base,
+                # java: "duckos", "beelzebub-av");
+    }
+    # java: static Path quarantine() { return dataDirectory().resolve("quarantine"); }
+    # java: static Path localSignatures() { return dataDirectory().resolve("signatures.local"); }
+    # java: static Path events() { return dataDirectory().resolve("events"); }
+}
+
+# java: final class SignatureCatalog {
+    # java: private static final Pattern HASH = Pattern.compile("^[0-9a-fA-F]{64}$");
+    # java: private static final long MAX_FEED_BYTES = 32L * 1024 * 1024;
+    # java: private static final int MAX_INDICATORS = 250_000;
+    # java: private static final int MAX_LINE_CHARS = 512;
+    # java: record Indicator(String sha256, String label, String severity) {}
+    # java: private final Map<String, Indicator> indicators = new LinkedHashMap<>();
+
+    # java: SignatureCatalog() throws IOException {
+        # java: try (InputStream in = getClass().getResourceAsStream("/signatures.sha256")) {
+            # java: if (in != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                # java: read(reader);
+            }
+        }
+        # java: Path local = AppPaths.localSignatures();
+        # java: if (Files.isRegularFile(local, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(local)) {
+            # java: if (Files.size(local) > MAX_FEED_BYTES) throw new IOException("Локальная база индикаторов превышает 32 МиБ.");
+            # java: try (BufferedReader reader = Files.newBufferedReader(local, StandardCharsets.UTF_8)) { read(reader); }
+        }
+    }
+
+    craft read(reader) {
+        # java: String line; long total = 0;
+        # java: while ((line = reader.readLine()) != null) {
+            # java: total += line.length() + 1L;
+            # java: if (total > MAX_FEED_BYTES || line.length() > MAX_LINE_CHARS)
+                # java: throw new IOException("Локальная база индикаторов превышает допустимый размер.");
+            # java: String[] parts = line.strip().split("\\|", 3);
+            # java: if (parts.length != 3 || !HASH.matcher(parts[0]).matches()) continue;
+            # java: String severity = parts[1].toUpperCase(Locale.ROOT);
+            # java: if (!severity.equals("HIGH") && !severity.equals("CRITICAL")) continue;
+            # java: String hash = parts[0].toLowerCase(Locale.ROOT);
+            # java: if (!indicators.containsKey(hash) && indicators.size() >= MAX_INDICATORS)
+                # java: throw new IOException("В базе превышен лимит в 250 000 индикаторов.");
+            # java: indicators.put(hash, new Indicator(hash, parts[2].strip(), severity));
+        }
+    }
+    # java: Indicator find(String hash) { return indicators.get(hash.toLowerCase(Locale.ROOT)); }
+    # java: int size() { return indicators.size(); }
+
+    # java: synchronized int importFile(Path source) throws IOException {
+        # java: if (source == null || Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS))
+            # java: throw new IOException("Выберите обычный файл базы индикаторов, не символическую ссылку.");
+        # java: if (Files.size(source) > MAX_FEED_BYTES) throw new IOException("Файл базы индикаторов превышает 32 МиБ.");
+        # java: Map<String, Indicator> imported = new LinkedHashMap<>();
+        # java: try (BufferedReader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8)) {
+            # java: String line; int n = 0; long total = 0;
+            # java: while ((line = reader.readLine()) != null) {
+                # java: n++; total += line.length() + 1L;
+                # java: if (total > MAX_FEED_BYTES || line.length() > MAX_LINE_CHARS) throw new IOException("Строка или размер базы индикаторов превышает лимит.");
+                # java: String value = line.strip();
+                # java: if (value.isEmpty() || value.startsWith("#")) continue;
+                # java: String[] parts = value.split("\\|", 3);
+                # java: if (parts.length != 3 || !HASH.matcher(parts[0]).matches())
+                    # java: throw new IOException("Некорректная строка " + n + ". Формат: SHA256|HIGH|label");
+                # java: String severity = parts[1].toUpperCase(Locale.ROOT);
+                # java: if (!severity.equals("HIGH") && !severity.equals("CRITICAL"))
+                    # java: throw new IOException("Недопустимый уровень в строке " + n + ": HIGH или CRITICAL.");
+                # java: String hash = parts[0].toLowerCase(Locale.ROOT);
+                # java: imported.put(hash, new Indicator(hash, parts[2].strip(), severity));
+                # java: if (imported.size() > MAX_INDICATORS) throw new IOException("В импортируемой базе больше 250 000 индикаторов.");
+            }
+        }
+        # java: if (imported.isEmpty()) throw new IOException("В файле нет корректных SHA-256 индикаторов.");
+        # java: Files.createDirectories(AppPaths.dataDirectory());
+        # java: Path destination = AppPaths.localSignatures();
+        # java: if (Files.isSymbolicLink(destination)) throw new IOException("Локальная база не должна быть символической ссылкой.");
+        # java: Map<String, Indicator> merged = new LinkedHashMap<>(indicators);
+        # java: long newHashes = imported.keySet().stream().filter(hash -> !merged.containsKey(hash)).count();
+        # java: if (merged.size() + newHashes > MAX_INDICATORS) throw new IOException("Объединённая база превышает 250 000 индикаторов.");
+        # java: merged.putAll(imported);
+        # java: Path temporary = Files.createTempFile(AppPaths.dataDirectory(), "signatures-", ".tmp");
+        # java: StringBuilder body = new StringBuilder("# DAK Beelzebub AV local SHA-256 indicators v1\n");
+        # java: merged.values().forEach(item -> body.append(item.sha256()).append('|').append(item.severity()).append('|')
+                # java: .append(item.label().replace('\n', ' ')).append('\n'));
+        # java: Files.writeString(temporary, body, StandardCharsets.UTF_8);
+        # java: try { Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+        # java: catch (IOException noAtomicMove) { Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING); }
+        # java: indicators.clear(); indicators.putAll(merged);
+        yield imported.size()
+    }
+}
+
+# java: record ScanResult(Path target, long filesScanned, long bytesScanned, long skipped, long failures,
+                  # java: boolean cancelled, Duration duration, List<Finding> findings) {
+    # java: record Finding(Path path, String sha256, String name, String severity, String reason, long size) {}
+    # java: long threatsFound() { return findings.size(); }
+}
+
+# java: final class QuarantineService {
+    # java: record Entry(String id, String name, String originalPath, String sha256, long size) {}
+    # java: QuarantineService() throws IOException {
+        # java: Files.createDirectories(AppPaths.dataDirectory());
+        # java: if (Files.isSymbolicLink(AppPaths.dataDirectory()) || !Files.isDirectory(AppPaths.dataDirectory(), LinkOption.NOFOLLOW_LINKS))
+            # java: throw new IOException("Каталог данных BAV должен быть обычной директорией.");
+        # java: try { Files.setPosixFilePermissions(AppPaths.dataDirectory(), PosixFilePermissions.fromString("rwx------")); }
+        # java: catch (UnsupportedOperationException ignored) {}
+        # java: Files.createDirectories(AppPaths.quarantine());
+        # java: if (Files.isSymbolicLink(AppPaths.quarantine()) || !Files.isDirectory(AppPaths.quarantine(), LinkOption.NOFOLLOW_LINKS))
+            # java: throw new IOException("Каталог карантина должен быть обычной директорией.");
+        # java: try { Files.setPosixFilePermissions(AppPaths.quarantine(), PosixFilePermissions.fromString("rwx------")); }
+        # java: catch (UnsupportedOperationException ignored) {}
+    }
+
+    # java: synchronized Entry quarantine(Path selected) throws IOException {
+        # java: if (selected == null || Files.isSymbolicLink(selected) || !Files.isRegularFile(selected, LinkOption.NOFOLLOW_LINKS))
+            # java: throw new IOException("В карантин можно переместить только обычный файл, не ссылку.");
+        # java: Path file = selected.toAbsolutePath().normalize();
+        # java: if (file.startsWith(AppPaths.quarantine().toAbsolutePath().normalize())) throw new IOException("Файл уже в карантине.");
+        # java: String hash = sha256(file), id = UUID.randomUUID().toString();
+        # java: Path stored = AppPaths.quarantine().resolve(id + ".blob");
+        # java: Path metadata = AppPaths.quarantine().resolve(id + ".properties");
+        # java: try { Files.move(file, stored, StandardCopyOption.ATOMIC_MOVE); }
+        # java: catch (IOException noAtomicMove) { Files.move(file, stored); }
+        # java: Properties p = new Properties();
+        # java: p.setProperty("id", id); p.setProperty("name", file.getFileName().toString());
+        # java: p.setProperty("original", file.toString()); p.setProperty("sha256", hash);
+        # java: try (OutputStream out = Files.newOutputStream(metadata)) { p.store(out, "Beelzebub AV quarantine metadata"); }
+        yield new Entry(id, file.getFileName().toString(), file.toString(), hash, Files.size(stored))
+    }
+
+    # java: synchronized List<Entry> list() throws IOException {
+        # java: List<Entry> result = new ArrayList<>();
+        # java: try (DirectoryStream<Path> stream = Files.newDirectoryStream(AppPaths.quarantine(), "*.properties")) {
+            # java: for (Path metadata : stream) {
+                # java: if (Files.isSymbolicLink(metadata) || !Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS)) continue;
+                # java: Properties p = new Properties();
+                # java: try (InputStream in = Files.newInputStream(metadata)) { p.load(in); }
+                # java: String id = p.getProperty("id", "");
+                # java: if (!id.matches("[0-9a-fA-F-]{36}")) continue;
+                # java: Path blob = AppPaths.quarantine().resolve(id + ".blob");
+                # java: if (Files.isSymbolicLink(blob) || !Files.isRegularFile(blob, LinkOption.NOFOLLOW_LINKS)) continue;
+                # java: result.add(new Entry(id, p.getProperty("name", "Unknown"), p.getProperty("original", ""),
+                        # java: p.getProperty("sha256", ""), Files.size(blob)));
+            }
+        }
+        # java: result.sort(Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
+        yield result
+    }
+
+    # java: synchronized Path restore(String id) throws IOException {
+        # java: if (id == null || !id.matches("[0-9a-fA-F-]{36}")) throw new IOException("Некорректный идентификатор.");
+        # java: Path metadata = AppPaths.quarantine().resolve(id + ".properties");
+        # java: Path blob = AppPaths.quarantine().resolve(id + ".blob");
+        # java: if (Files.isSymbolicLink(metadata) || Files.isSymbolicLink(blob)
+                # java: || !Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS)
+                # java: || !Files.isRegularFile(blob, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Объект карантина не найден.");
+        # java: Properties p = new Properties();
+        # java: try (InputStream in = Files.newInputStream(metadata)) { p.load(in); }
+        # java: Path destination = Path.of(p.getProperty("original", "")).toAbsolutePath().normalize();
+        # java: if (destination.getParent() == null || destination.getFileName() == null) throw new IOException("Некорректный исходный путь.");
+        # java: Path current = destination.getParent().getRoot();
+        # java: for (Path part : destination.getParent()) {
+            # java: current = current == null ? part : current.resolve(part);
+            # java: if (Files.exists(current, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(current))
+                # java: throw new IOException("Восстановление остановлено: родитель содержит символическую ссылку.");
+        }
+        # java: Files.createDirectories(destination.getParent());
+        # java: if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Исходный путь занят. Перезапись запрещена.");
+        # java: if (!p.getProperty("sha256", "").equalsIgnoreCase(sha256(blob)))
+            # java: throw new IOException("Хеш карантинного объекта не совпадает с метаданными.");
+        # java: try { Files.move(blob, destination, StandardCopyOption.ATOMIC_MOVE); }
+        # java: catch (IOException noAtomicMove) { Files.move(blob, destination); }
+        # java: Files.delete(metadata);
+        yield destination
+    }
+
+    # java: static String sha256(Path file) throws IOException {
+        # java: try {
+            # java: MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            # java: try (InputStream in = Files.newInputStream(file)) {
+                # java: byte[] buffer = new byte[65536]; int read;
+                # java: while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
+            }
+            yield HexFormat.of().formatHex(digest.digest())
+        # java: } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+}
+
+# java: final class ScanWatcher implements AutoCloseable {
+    # java: private static final int MAX_WATCHED_DIRECTORIES = 4096;
+    # java: private final ScannerEngine engine;
+    # java: private final Consumer<ScanResult.Finding> findings;
+    # java: private volatile boolean running;
+    # java: private WatchService watch;
+    # java: private Thread thread;
+    # java: ScanWatcher(ScannerEngine engine, Consumer<ScanResult.Finding> findings) { this.engine = engine; this.findings = findings; }
+
+    # java: synchronized void start(Path selected) throws IOException {
+        # java: if (running) throw new IOException("Наблюдение уже запущено.");
+        # java: if (selected == null || Files.isSymbolicLink(selected) || !Files.isDirectory(selected, LinkOption.NOFOLLOW_LINKS))
+            # java: throw new IOException("Выберите существующую папку, не символическую ссылку.");
+        # java: watch = FileSystems.getDefault().newWatchService();
+        # java: Map<WatchKey, Path> keys = new HashMap<>();
+        # java: try (var paths = Files.walk(selected, ScannerEngine.MAX_DEPTH)) {
+            # java: paths.filter(p -> Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(p))
+                    # java: .limit(MAX_WATCHED_DIRECTORIES).forEach(p -> register(p, keys));
+        }
+        # java: running = true;
+        # java: thread = new Thread(() -> loop(keys), "beelzebub-live-guard"); thread.setDaemon(true); thread.start();
+    }
+    craft register(path, Map_WatchKey, keys) {
+        # java: if (keys.size() >= MAX_WATCHED_DIRECTORIES || keys.containsValue(path)) return;
+        # java: try { keys.put(path.register(watch, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY), path); }
+        # java: catch (IOException ignored) {}
+    }
+    craft loop(Map_WatchKey, keys) {
+        # java: while (running) {
+            # java: WatchKey key;
+            # java: try { key = watch.take(); }
+            # java: catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            # java: catch (ClosedWatchServiceException e) { break; }
+            # java: Path parent = keys.get(key);
+            # java: if (parent != null) for (WatchEvent<?> event : key.pollEvents()) {
+                # java: if (event.kind() == StandardWatchEventKinds.OVERFLOW) continue;
+                # java: Path changed = parent.resolve((Path) event.context());
+                # java: try {
+                    # java: if (Files.isSymbolicLink(changed)) continue;
+                    # java: if (Files.isDirectory(changed, LinkOption.NOFOLLOW_LINKS) && event.kind() == StandardWatchEventKinds.ENTRY_CREATE) {
+                        # java: try (var paths = Files.walk(changed, ScannerEngine.MAX_DEPTH)) {
+                            # java: paths.filter(p -> Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(p)).limit(MAX_WATCHED_DIRECTORIES).forEach(p -> register(p, keys));
+                        }
+                    # java: } else if (Files.isRegularFile(changed, LinkOption.NOFOLLOW_LINKS)) {
+                        # java: ScanResult.Finding finding = engine.scanFile(changed);
+                        # java: if (finding != null) findings.accept(finding);
+                    }
+                # java: } catch (IOException | SecurityException ignored) {}
+            }
+            # java: if (!key.reset()) keys.remove(key);
+        }
+    }
+    # java: boolean isRunning() { return running; }
+    # java: @Override public synchronized void close() {
+        # java: running = false;
+        # java: if (watch != null) try { watch.close(); } catch (IOException ignored) {}
+        # java: if (thread != null) thread.interrupt();
+        # java: watch = null; thread = null;
+    }
+}

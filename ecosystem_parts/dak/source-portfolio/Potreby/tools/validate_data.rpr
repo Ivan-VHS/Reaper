@@ -1,0 +1,104 @@
+# Converted from Python: source-portfolio/Potreby/tools/validate_data.py
+# Target language: Reaper (.rpr)
+
+# Validate the versioned Potreby project data using only the Python standard library.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make REPOSITORY_ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE_ROOT := ((REPOSITORY_ROOT / "02-Current-Source") / "v0.4.0")
+# class ValidationError(Exception)
+# Raised when an authoritative project data contract is inconsistent.
+craft require(condition, message) {
+    if (not condition) {
+        # py-stmt: raise ValidationError(message)
+    }
+}
+
+craft load_json(path) {
+    make _ := require(path["is_file"](), "required file is missing: " ++ text(path["relative_to"](REPOSITORY_ROOT)))
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValidationError(f'cannot read valid UTF-8 JSON from {path}: {error}') from error
+    make _ := require(isinstance(value, dict), "top-level JSON value must be an object: " ++ text(path))
+    yield value
+}
+
+craft resolve_source_path(relative_path, label) {
+    make candidate := Path(relative_path)
+    make _ := require((not candidate["is_absolute"]()), text(label) ++ " must be repository-relative: " ++ text(relative_path))
+    make _ := require((not (".." in candidate["parts"])), text(label) ++ " must not escape the source package: " ++ text(relative_path))
+    make resolved := (SOURCE_ROOT / candidate)["resolve"]()
+    make source_root := SOURCE_ROOT["resolve"]()
+    make _ := require(resolved["is_relative_to"](source_root), text(label) ++ " escapes the source package: " ++ text(relative_path))
+    make _ := require(resolved["is_file"](), text(label) ++ " points to a missing file: " ++ text(relative_path))
+    yield resolved
+}
+
+craft main() {
+    make project := load_json((SOURCE_ROOT / "project.json"))
+    make fighters_data := load_json(((SOURCE_ROOT / "data") / "fighters.v1.json"))
+    make arenas_data := load_json(((SOURCE_ROOT / "data") / "arenas.v1.json"))
+    make _ := require((project["get"]("schema") == "potreby.project.v1"), "unexpected project schema")
+    make _ := require((fighters_data["get"]("schema") == "potreby.fighters.v1"), "unexpected fighter schema")
+    make _ := require((arenas_data["get"]("schema") == "potreby.arenas.v1"), "unexpected arena schema")
+    make roster := project["get"]("roster")
+    make fighters := fighters_data["get"]("fighters")
+    make arenas := arenas_data["get"]("arenas")
+    make _ := require((isinstance(roster, list) and roster), "project roster must be a non-empty array")
+    make _ := require((isinstance(fighters, list) and fighters), "fighters must be a non-empty array")
+    make _ := require((isinstance(arenas, list) and arenas), "arenas must be a non-empty array")
+    make _ := require((len(roster) == len(set(roster))), "project roster contains duplicate IDs")
+    make fighter_ids := "[fighter.get('id') for fighter in fighters]"
+    make _ := require(all("(isinstance(item, str) and item for item in fighter_ids)"), "every fighter needs a stable string ID")
+    make _ := require((len(fighter_ids) == len(set(fighter_ids))), "fighter data contains duplicate IDs")
+    make _ := require((fighter_ids == roster), "fighter data order/IDs do not match project.json roster")
+    make numeric_ids := "[fighter.get('fighter_id') for fighter in fighters]"
+    make _ := require(all("(isinstance(item, int) and item > 0 for item in numeric_ids)"), "fighter_id values must be positive integers")
+    make _ := require((len(numeric_ids) == len(set(numeric_ids))), "fighter_id values must be unique")
+    make portrait_indices := []
+    each fighter in fighters {
+        make portrait := fighter["get"]("portrait")
+        make _ := require(isinstance(portrait, dict), text(fighter["id"]) ++ " is missing its portrait descriptor")
+        make atlas_path := portrait["get"]("atlas")
+        make _ := require((isinstance(atlas_path, str) and atlas_path), text(fighter["id"]) ++ " has no atlas path")
+        make _ := resolve_source_path(atlas_path, text(fighter["id"]) ++ " portrait atlas")
+        make index := portrait["get"]("index")
+        make cell := portrait["get"]("cell")
+        make _ := require((isinstance(index, int) and (index >= 0)), text(fighter["id"]) ++ " has an invalid portrait index")
+        make _ := require((isinstance(cell, int) and (cell > 0)), text(fighter["id"]) ++ " has an invalid portrait cell size")
+        make _ := portrait_indices["append"](index)
+    }
+    make _ := require((len(portrait_indices) == len(set(portrait_indices))), "portrait atlas indices must be unique")
+    make arena_ids := "[arena.get('id') for arena in arenas]"
+    make _ := require(all("(isinstance(item, int) and item > 0 for item in arena_ids)"), "arena IDs must be positive integers")
+    make _ := require((len(arena_ids) == len(set(arena_ids))), "arena IDs must be unique")
+    make _ := require((arenas_data["get"]("count") == len(arenas)), "arenas.v1.json count does not match its records")
+    make _ := require((project["get"]("stage_count") == len(arenas)), "project stage_count does not match arena data")
+    make runtime := project["get"]("canonical_runtime", {})
+    make _ := require((runtime["get"]("simulation_rate_hz") == 60), "canonical simulation rate must remain 60 Hz")
+    make content_policy := project["get"]("content_policy", {})
+    make _ := require((content_policy["get"]("allow_audio_production_modules") == false), "Potreby must not declare an audio production module")
+    make _ := require((content_policy["get"]("online_pvp_claimed") == false), "online PvP must not be claimed by this source snapshot")
+    make source_of_truth := project["get"]("source_of_truth")
+    make _ := require((isinstance(source_of_truth, dict) and source_of_truth), "project source_of_truth map is missing")
+    each _item in source_of_truth["items"]() {
+        make _ := require((isinstance(relative_path, str) and relative_path), "source_of_truth entry " ++ text(label) ++ " must be a non-empty path")
+        make _ := resolve_source_path(relative_path, "source_of_truth." ++ text(label))
+    }
+    emit "OK: " ++ text(len(fighters)) ++ " fighters, " ++ text(len(arenas)) ++ " arenas, 60 Hz target"
+    emit "OK: " ++ text(len(source_of_truth)) ++ " source-of-truth paths resolve inside v0.4.0"
+    emit "OK: no audio-production or online-PvP capability is claimed"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except ValidationError
+    emit "DATA VALIDATION FAILED: " ++ text(error)
+    # py-stmt: raise SystemExit(1)
+}

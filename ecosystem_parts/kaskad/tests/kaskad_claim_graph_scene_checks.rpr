@@ -1,0 +1,68 @@
+# Kaskad K3 claim graph model and scene regressions.
+import "../reaper/claim_graph_view.rpr" as graph
+import "../ui/kaskad_claim_graph_scene_v1.rpr" as scene
+
+make nodes := [
+    ["K3-DEF-001", "definition", "definition", "docs/VYUNENKO_THEORY.md", "Part I"],
+    ["K3-THM-001", "theorem", "proof_written_pending_independent_review", "docs/VYUNENKO_THEORY.md", "§6"],
+    ["K3-HYP-001", "hypothesis", "open_hypothesis", "docs/OPEN_PROBLEMS.md", "§1"],
+    ["K3-APP-001", "application", "application_model_not_theorem", "docs/RESEARCH_APPLICATIONS.md", "§2"]
+]
+make edges := [
+    ["K3-DEF-001", "K3-THM-001", "registry_dependency_reference"],
+    ["K3-THM-001", "K3-HYP-001", "registry_dependency_reference"],
+    ["K3-DEF-001", "K3-APP-001", "registry_dependency_reference"]
+]
+make order := ["K3-DEF-001", "K3-THM-001", "K3-HYP-001", "K3-APP-001"]
+make duplicate_nodes := [nodes[0], nodes[0]]
+make missing_endpoint := [["K3-UNKNOWN", "K3-THM-001", "registry_dependency_reference"]]
+make wrong_relation := [["K3-DEF-001", "K3-THM-001", "proof_dependency"]]
+make cyclic_edges := [
+    ["K3-DEF-001", "K3-THM-001", "registry_dependency_reference"],
+    ["K3-THM-001", "K3-DEF-001", "registry_dependency_reference"]
+]
+
+assert(graph["claim_graph_view_model_valid"](nodes, edges, order), "valid registry dependency graph is accepted")
+assert(not graph["claim_graph_view_model_valid"](duplicate_nodes, [], ["K3-DEF-001", "K3-DEF-001"]), "duplicate IDs are denied")
+assert(not graph["claim_graph_view_model_valid"](nodes, missing_endpoint, order), "missing endpoints are denied")
+assert(not graph["claim_graph_view_model_valid"](nodes, wrong_relation, order), "unregistered relations are denied")
+assert(not graph["claim_graph_view_model_valid"](nodes, cyclic_edges, order), "cycles contradicting the topological order are denied")
+assert(graph["claim_graph_view_edge_label"]("registry_dependency_reference") == "Registry dependency reference", "edge label is preserved")
+assert(graph["claim_graph_view_proof_promotion_allowed"]() == false, "claim graph cannot promote proof status")
+assert(graph["claim_graph_view_source_mutation_allowed"]() == false, "claim graph cannot mutate canonical sources")
+
+make status_counts := graph["claim_graph_view_status_counts"](nodes)
+assert(status_counts[0] == ["definition", 1], "definition distribution is counted from records")
+assert(status_counts[1] == ["proof_written_pending_independent_review", 1], "proof-review status is preserved")
+assert(size(graph["claim_graph_view_source_paths"](nodes)) == 3, "unique source paths are counted")
+assert(size(graph["claim_graph_view_search"](nodes, "K3-", "", "", 2)) == 2, "search result limit is respected")
+assert(size(graph["claim_graph_view_search"](nodes, "", "theorem", "", 10)) == 1, "claim type filter works")
+assert(size(graph["claim_graph_view_search"](nodes, "", "", "open_hypothesis", 10)) == 1, "evidence status filter works")
+assert(graph["claim_graph_view_neighbor_ids"]("K3-THM-001", nodes, edges, "dependencies", 8) == ["K3-DEF-001"], "incoming dependencies follow edge direction")
+assert(graph["claim_graph_view_neighbor_ids"]("K3-THM-001", nodes, edges, "dependents", 8) == ["K3-HYP-001"], "outgoing dependents follow edge direction")
+assert(size(graph["claim_graph_view_neighbor_ids"]("K3-THM-001", nodes, edges, "unknown", 8)) == 0, "unknown relation direction is rejected")
+
+make inspector := graph["claim_graph_view_inspector"]("K3-THM-001", nodes, edges, order)
+assert(inspector[0] == "kaskad.claim-inspector.v1", "selected claim inspector schema")
+assert(inspector[1] == "K3-THM-001" and inspector[2] == "theorem", "selected claim identity is exact")
+assert(inspector[6] == 1 and inspector[7] == 1 and inspector[8] == 2, "relation counts and topological position are exact")
+assert(graph["claim_graph_view_inspector"]("K3-MISSING", nodes, edges, order)[0] == "ERR", "missing claim is not silently fabricated")
+assert(graph["claim_graph_view_integrity_report"](nodes, edges, order)[0] == "STRUCTURE_VALID", "structural validation is explicit")
+make projection := graph["claim_graph_view_projection"](nodes, edges, order, "K3-THM-001", "", "", "", 10)
+assert(projection[0] == "kaskad.claim-graph-projection.v1", "single view projection schema")
+assert(size(projection[2]) == 4 and size(projection[4]) == 1 and size(projection[5]) == 1, "projection binds search and relation views")
+assert(graph["claim_graph_view_source_descriptor"]()[1] == "docs/K3_CLAIM_DEPENDENCY_GRAPH.v1.json", "canonical graph source path is explicit")
+
+assert(scene["claim_graph_scene_valid"](), "Kaskad native UI scene is valid")
+assert(scene["claim_graph_scene_layout"](1600, 900, 1000, false)[0] == "OK", "16:9 desktop layout resolves")
+assert(scene["claim_graph_scene_layout"](1000, 700, 1000, false)[0] == "ERR", "below-minimum viewport is rejected")
+assert(scene["claim_graph_scene_action_decision"]("navigate-graph", ["ui.navigate"], false)[0] == "ALLOW", "navigation capability is admitted")
+assert(scene["claim_graph_scene_action_decision"]("navigate-graph", [], false)[0] == "DENY", "missing capability is denied")
+assert(scene["claim_graph_scene_action_decision"]("copy-claim-id", ["clipboard.write"], false)[0] == "CONFIRM", "clipboard copy requires explicit confirmation")
+assert(scene["claim_graph_scene_action_decision"]("copy-claim-id", ["clipboard.write"], true)[0] == "ALLOW", "confirmed clipboard copy is admitted")
+assert(scene["claim_graph_scene_action_decision"]("delete-claim", ["ui.write"], true)[0] == "ERR", "unregistered mutation is denied")
+assert(scene["claim_graph_scene_theme"]()[2][1] == "#171D22", "sidebar token matches the Kaskad visual system")
+assert(scene["claim_graph_scene_geometry"]()[1] == ["aspect_ratio", "16:9"], "wide workspace geometry is declared")
+assert(scene["claim_graph_scene_geometry"]()[9] == ["interactive_target_min_px", 44], "minimum target size is explicit")
+
+emit "KASKAD_CLAIM_GRAPH_MODEL_AND_SCENE_V1:PASS"

@@ -1,0 +1,397 @@
+import "system.rpr" as system
+
+# Reaper Engine Foundry v1.
+# Twenty public engine profiles share one bounded descriptor, registry and lifecycle.
+# No engine profile grants effects or creates a native/privileged runtime by itself.
+
+export make ENGINE_FOUNDRY_SCHEMA := "reaper.engine-foundry.v1"
+export make ENGINE_FOUNDRY_VERSION := 1
+export make ENGINE_FOUNDRY_MAX_REGISTRY := 256
+
+export craft engine_foundry_catalog() {
+    yield [
+        ["harvester.motor", "Harvester Motor", "harvester", "generate"],
+        ["gatherer.powerplant", "Gatherer Powerplant", "gatherer", "create"],
+        ["collector.drive", "Collector Drive", "collector", "instantiate"],
+        ["scavenger.mechanism", "Scavenger Mechanism", "scavenger", "launch"],
+        ["reaper.propulsion-system", "Reaper Propulsion System", "reaper", "initialize"],
+        ["executioner.power-unit", "Executioner Power Unit", "executioner", "produce"],
+        ["destroyer.core", "Destroyer Core", "destroyer", "construct"],
+        ["terminator.runtime", "Terminator Runtime", "terminator", "initialize"],
+        ["extinguisher.execution-engine", "Extinguisher Execution Engine", "extinguisher", "summon"],
+        ["processor.processing-engine", "Processor Processing Engine", "processor", "materialize"],
+        ["compiler.computing-engine", "Compiler Computing Engine", "compiler", "originate"],
+        ["translator.software-engine", "Translator Software Engine", "translator", "generate_instance"],
+        ["interpreter.system-engine", "Interpreter System Engine", "interpreter", "bring_forth"],
+        ["transformer.engine-module", "Transformer Engine Module", "transformer", "reproduce"],
+        ["generator.operating-core", "Generator Operating Core", "generator", "allocate"],
+        ["assembler.processing-unit", "Assembler Processing Unit", "assembler", "deploy"],
+        ["orchestrator.execution-unit", "Orchestrator Execution Unit", "orchestrator", "activate"],
+        ["engine.kernel", "Engine Kernel", "kernel", "invoke"],
+        ["runtime.generator", "Runtime Generator", "runtime", "fork"],
+        ["executor.automation-engine", "Executor Automation Engine", "executor", "provision"]
+    ]
+}
+
+export craft engine_foundry_states() {
+    yield ["requested", "provisioned", "ready", "active", "degraded", "stopping", "stopped", "failed"]
+}
+
+export craft engine_foundry_effects() {
+    yield ["pure", "io", "mmio.read", "mmio.write", "irq", "dma", "clock", "process", "network", "unsafe"]
+}
+
+export craft engine_foundry_capabilities() {
+    yield ["io", "mmio.read", "mmio.write", "irq", "dma", "clock", "process", "network", "unsafe"]
+}
+
+craft engine_foundry_profile(profile_id) {
+    each row in engine_foundry_catalog() {
+        when row[0] == profile_id {
+            yield row
+        }
+    }
+    yield nothing
+}
+
+craft engine_foundry_integer(value, minimum, maximum) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= minimum and value <= maximum
+}
+
+craft engine_foundry_effects_valid(effects, capabilities) {
+    when kind(effects) != "list" or size(effects) > 10 {
+        yield false
+    }
+    when kind(capabilities) != "list" or size(capabilities) > 9 {
+        yield false
+    }
+    when size(unique(effects)) != size(effects) or
+         size(unique(capabilities)) != size(capabilities) {
+        yield false
+    }
+
+    each effect in effects {
+        when not contains(engine_foundry_effects(), effect) {
+            yield false
+        }
+        when effect != "pure" and not contains(capabilities, effect) {
+            yield false
+        }
+    }
+
+    each capability in capabilities {
+        when not contains(engine_foundry_capabilities(), capability) or
+             not contains(effects, capability) {
+            yield false
+        }
+    }
+    yield true
+}
+
+export craft engine_foundry_catalog_valid() {
+    make rows := engine_foundry_catalog()
+    vary identifiers := []
+    when size(rows) != 20 {
+        yield false
+    }
+    each row in rows {
+        when kind(row) != "list" or size(row) != 4 {
+            yield false
+        }
+        when kind(row[0]) != "text" or size(row[0]) == 0 or
+             kind(row[1]) != "text" or size(row[1]) == 0 or
+             kind(row[2]) != "text" or size(row[2]) == 0 or
+             kind(row[3]) != "text" or size(row[3]) == 0 {
+            yield false
+        }
+        change identifiers := push(identifiers, row[0])
+    }
+    yield size(unique(identifiers)) == 20
+}
+
+export craft engine_foundry_request_check(request) {
+    when kind(request) != "list" or size(request) != 7 {
+        yield ["ERR", "RPR-EF-0002", "request must contain seven positional fields"]
+    }
+    when kind(request[0]) != "text" or size(request[0]) == 0 or size(request[0]) > 96 {
+        yield ["ERR", "RPR-EF-0003", "engine id must contain 1..96 characters"]
+    }
+    when request[1] != "reaper_reference" and request[1] != "reaper_native" {
+        yield ["ERR", "RPR-EF-0004", "unsupported execution target"]
+    }
+    when not engine_foundry_integer(request[2], 1, 60000) {
+        yield ["ERR", "RPR-EF-0005", "budget_ms must be an integer in 1..60000"]
+    }
+    when not engine_foundry_integer(request[3], 1, 67108864) {
+        yield ["ERR", "RPR-EF-0006", "memory_bytes must be an integer in 1..67108864"]
+    }
+    when not engine_foundry_effects_valid(request[4], request[5]) {
+        yield ["ERR", "RPR-EF-0007", "effects and capabilities are invalid, duplicated or inconsistent"]
+    }
+    when kind(request[6]) != "text" or size(request[6]) == 0 or size(request[6]) > 256 {
+        yield ["ERR", "RPR-EF-0009", "provenance must contain 1..256 characters"]
+    }
+    yield ["OK"]
+}
+
+export craft engine_foundry_descriptor_valid(engine) {
+    when kind(engine) != "list" or size(engine) != 13 {
+        yield false
+    }
+    when engine[0] != ENGINE_FOUNDRY_SCHEMA {
+        yield false
+    }
+    make profile := engine_foundry_profile(engine[2])
+    when profile == nothing {
+        yield false
+    }
+    when engine[1] == nothing or kind(engine[1]) != "text" or size(engine[1]) == 0 or size(engine[1]) > 96 {
+        yield false
+    }
+    when engine[3] != profile[1] or engine[4] != profile[2] or engine[5] != profile[3] {
+        yield false
+    }
+    when engine[6] != "reaper_reference" and engine[6] != "reaper_native" {
+        yield false
+    }
+    when not engine_foundry_integer(engine[7], 1, 60000) or
+         not engine_foundry_integer(engine[8], 1, 67108864) {
+        yield false
+    }
+    when not engine_foundry_effects_valid(engine[9], engine[10]) {
+        yield false
+    }
+    when not contains(engine_foundry_states(), engine[11]) {
+        yield false
+    }
+    when kind(engine[12]) != "text" or size(engine[12]) == 0 or size(engine[12]) > 256 {
+        yield false
+    }
+    yield true
+}
+
+export craft engine_foundry_registry_valid(registry) {
+    when kind(registry) != "list" or size(registry) > ENGINE_FOUNDRY_MAX_REGISTRY {
+        yield false
+    }
+    vary identifiers := []
+    each engine in registry {
+        when not engine_foundry_descriptor_valid(engine) {
+            yield false
+        }
+        change identifiers := push(identifiers, engine[1])
+    }
+    yield size(unique(identifiers)) == size(identifiers)
+}
+
+export craft engine_foundry_create(profile_id, request) {
+    when not engine_foundry_catalog_valid() {
+        yield ["ERR", "RPR-EF-0001", "engine profile catalogue failed integrity validation"]
+    }
+    make profile := engine_foundry_profile(profile_id)
+    when profile == nothing {
+        yield ["ERR", "RPR-EF-0010", "unknown engine profile"]
+    }
+    make checked := engine_foundry_request_check(request)
+    when checked[0] != "OK" {
+        yield checked
+    }
+    make engine := [
+        ENGINE_FOUNDRY_SCHEMA,
+        request[0],
+        profile[0],
+        profile[1],
+        profile[2],
+        profile[3],
+        request[1],
+        request[2],
+        request[3],
+        request[4],
+        request[5],
+        "requested",
+        request[6]
+    ]
+    yield ["OK", engine]
+}
+
+export craft engine_foundry_transition(engine, next_state, evidence) {
+    when not engine_foundry_descriptor_valid(engine) {
+        yield ["ERR", "RPR-EF-0011", "engine descriptor is invalid"]
+    }
+    when not contains(engine_foundry_states(), next_state) or kind(evidence) != "text" {
+        yield ["ERR", "RPR-EF-0013", "unknown lifecycle state or invalid evidence"]
+    }
+
+    make current := engine[11]
+    make allowed := false
+    when current != "stopped" and current != "failed" and next_state == "failed" and evidence == "fatal-fault" {
+        change allowed := true
+    }
+    when current == "requested" and next_state == "provisioned" and evidence == "host-provisioned" {
+        change allowed := true
+    }
+    when current == "provisioned" and next_state == "ready" and evidence == "runtime-ready" {
+        change allowed := true
+    }
+    when current == "ready" and next_state == "active" and evidence == "activation-authorized" {
+        change allowed := true
+    }
+    when current == "active" and next_state == "degraded" and evidence == "fault-observed" {
+        change allowed := true
+    }
+    when (current == "active" or current == "degraded") and
+         next_state == "stopping" and evidence == "stop-requested" {
+        change allowed := true
+    }
+    when current == "stopping" and next_state == "stopped" and evidence == "host-stopped" {
+        change allowed := true
+    }
+    when not allowed {
+        yield ["ERR", "RPR-EF-0013", "lifecycle transition requires the matching host evidence"]
+    }
+
+    yield ["OK", [
+        engine[0], engine[1], engine[2], engine[3], engine[4], engine[5],
+        engine[6], engine[7], engine[8], engine[9], engine[10], next_state, engine[12]
+    ]]
+}
+
+export craft engine_foundry_register(registry, engine) {
+    when kind(registry) != "list" or size(registry) >= ENGINE_FOUNDRY_MAX_REGISTRY {
+        yield ["ERR", "RPR-EF-0012", "registry must be a list with fewer than 256 entries"]
+    }
+    when not engine_foundry_registry_valid(registry) {
+        yield ["ERR", "RPR-EF-0012", "registry contains an invalid descriptor or duplicate id"]
+    }
+    when not engine_foundry_descriptor_valid(engine) {
+        yield ["ERR", "RPR-EF-0011", "engine descriptor is invalid"]
+    }
+    when engine_foundry_find(registry, engine[1]) != nothing {
+        yield ["ERR", "RPR-EF-0012", "engine id is already registered"]
+    }
+    yield ["OK", push(registry, engine)]
+}
+
+export craft engine_foundry_find(registry, engine_id) {
+    when kind(engine_id) != "text" or not engine_foundry_registry_valid(registry) {
+        yield nothing
+    }
+    each engine in registry {
+        when engine_foundry_descriptor_valid(engine) and engine[1] == engine_id {
+            yield engine
+        }
+    }
+    yield nothing
+}
+
+export craft engine_foundry_execute(engine, worker, arguments, state) {
+    when not engine_foundry_descriptor_valid(engine) {
+        yield ["ERR", "RPR-EF-0011", "engine descriptor is invalid"]
+    }
+    when engine[11] != "active" {
+        yield ["ERR", "RPR-EF-0014", "engine must be active before execution"]
+    }
+    when engine[6] != "reaper_reference" {
+        yield ["ERR", "RPR-EF-0015", "native execution requires a separately verified native backend"]
+    }
+    when size(engine[10]) != 0 or
+         not (size(engine[9]) == 0 or (size(engine[9]) == 1 and engine[9][0] == "pure")) {
+        yield ["ERR", "RPR-EF-0016", "non-pure effects require a trusted host adapter and explicit grants"]
+    }
+    when kind(arguments) != "list" or size(arguments) > 256 {
+        yield ["ERR", "RPR-EF-0017", "worker arguments must be a list of at most 256 values"]
+    }
+    make result := system.worker_budget(engine[7], engine[8], worker, arguments, state)
+    when result["status"] != "completed" {
+        yield ["ERR", "RPR-EF-0018", result["reason"]]
+    }
+    yield ["OK", result]
+}
+
+export craft engine_foundry_dispatch(registry, engine_id, worker, arguments, state) {
+    make engine := engine_foundry_find(registry, engine_id)
+    when engine == nothing {
+        yield ["ERR", "RPR-EF-0010", "engine id is not registered"]
+    }
+    yield engine_foundry_execute(engine, worker, arguments, state)
+}
+
+export craft harvester_motor_generate(request) {
+    yield engine_foundry_create("harvester.motor", request)
+}
+
+export craft gatherer_powerplant_create(request) {
+    yield engine_foundry_create("gatherer.powerplant", request)
+}
+
+export craft collector_drive_instantiate(request) {
+    yield engine_foundry_create("collector.drive", request)
+}
+
+export craft scavenger_mechanism_launch(request) {
+    yield engine_foundry_create("scavenger.mechanism", request)
+}
+
+export craft reaper_propulsion_system_initialize(request) {
+    yield engine_foundry_create("reaper.propulsion-system", request)
+}
+
+export craft executioner_power_unit_produce(request) {
+    yield engine_foundry_create("executioner.power-unit", request)
+}
+
+export craft destroyer_core_construct(request) {
+    yield engine_foundry_create("destroyer.core", request)
+}
+
+export craft terminator_runtime_initialize(request) {
+    yield engine_foundry_create("terminator.runtime", request)
+}
+
+export craft extinguisher_execution_engine_summon(request) {
+    yield engine_foundry_create("extinguisher.execution-engine", request)
+}
+
+export craft processor_processing_engine_materialize(request) {
+    yield engine_foundry_create("processor.processing-engine", request)
+}
+
+export craft compiler_computing_engine_originate(request) {
+    yield engine_foundry_create("compiler.computing-engine", request)
+}
+
+export craft translator_software_engine_generate_instance(request) {
+    yield engine_foundry_create("translator.software-engine", request)
+}
+
+export craft interpreter_system_engine_bring_forth(request) {
+    yield engine_foundry_create("interpreter.system-engine", request)
+}
+
+export craft transformer_engine_module_reproduce(request) {
+    yield engine_foundry_create("transformer.engine-module", request)
+}
+
+export craft generator_operating_core_allocate(request) {
+    yield engine_foundry_create("generator.operating-core", request)
+}
+
+export craft assembler_processing_unit_deploy(request) {
+    yield engine_foundry_create("assembler.processing-unit", request)
+}
+
+export craft orchestrator_execution_unit_activate(request) {
+    yield engine_foundry_create("orchestrator.execution-unit", request)
+}
+
+export craft engine_kernel_invoke(request) {
+    yield engine_foundry_create("engine.kernel", request)
+}
+
+export craft runtime_generator_fork(request) {
+    yield engine_foundry_create("runtime.generator", request)
+}
+
+export craft executor_automation_engine_provision(request) {
+    yield engine_foundry_create("executor.automation-engine", request)
+}

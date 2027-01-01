@@ -1,0 +1,272 @@
+# Converted from Python: research/nijenhuis/symbolic.py
+# Target language: Reaper (.rpr)
+
+# Exact symbolic checks for selected Nijenhuis and Poisson identities.
+#
+# This is an independent research prototype. It is not affiliated with the
+# authors of the cited papers or with the upstream PoissonGeometry project.
+#
+# Supported coefficient domain: rational functions over Q in finitely many
+# commuting symbols. Equality is decided by clearing denominators and checking
+# an exact polynomial identity. Floating-point coefficients are rejected.
+# py-import: from __future__ import annotations
+# py-import: from collections.abc import Sequence
+# py-import: from sympy import MatrixBase, Symbol
+# py-import: import sympy as sp
+# py-import: from sympy.polys.polyerrors import PolynomialError
+# class GeometryInputError(ValueError)
+# Raised when input is outside the declared exact symbolic domain.
+craft _validate_coordinates(coordinates) {
+    make coords := tuple(coordinates)
+    if (not coords) {
+        # py-stmt: raise GeometryInputError('at least one coordinate is required')
+    }
+    if any("(not isinstance(x, Symbol) for x in coords)") {
+        # py-stmt: raise GeometryInputError('coordinates must be SymPy Symbols')
+    }
+    if (len(set(coords)) != len(coords)) {
+        # py-stmt: raise GeometryInputError('coordinates must be distinct')
+    }
+    yield coords
+}
+
+craft _validate_square_field(field, coordinates) {
+    make coords := _validate_coordinates(coordinates)
+    if (not isinstance(field, MatrixBase)) {
+        # py-stmt: raise GeometryInputError('field must be a SymPy matrix')
+    }
+    if (field["rows"] != field["cols"]) {
+        # py-stmt: raise GeometryInputError('field matrix must be square')
+    }
+    if (field["rows"] != len(coords)) {
+        # py-stmt: raise GeometryInputError('matrix dimension must equal coordinate count')
+    }
+    yield coords
+}
+
+craft exact_zero(expression, coordinates) {
+    # Decide equality to zero in a rational-function field over Q.
+    #
+    #     The supplied coordinates and any additional free symbols are treated as
+    #     algebraically independent generators. The result is an identity in that
+    #     rational-function field; it does not assert pointwise equality at poles
+    #     or establish regularity on a chosen geometric domain.
+    #
+    make coords := _validate_coordinates(coordinates)
+    vary expr := sp["sympify"](expression)
+    if expr["has"](sp["Float"]) {
+        # py-stmt: raise GeometryInputError('floating-point coefficients are not accepted in exact mode')
+    }
+    # py-try
+    change expr := sp["cancel"](sp["together"](expr))
+    # py-assign: numerator, denominator = sp.fraction(expr)
+    vary _tmp_assign := sp["fraction"](expr)
+    make numerator := _tmp_assign[0]
+    make denominator := _tmp_assign[1]
+    if (denominator == 0) {
+        # py-stmt: raise GeometryInputError('expression has an identically zero denominator')
+    }
+    make generators := tuple(sorted(set(coords)["union"](expr["free_symbols"]), sp["default_sort_key"]))
+    if (not generators) {
+        yield (expr == 0)
+    }
+    make polynomial := sp["Poly"](sp["expand"](numerator), sp["QQ"])
+    # py-except PolynomialError
+    # py-stmt: raise GeometryInputError('only rational functions over Q are supported by exact_zero') from exc
+    yield polynomial["is_zero"]
+}
+
+craft nijenhuis_torsion(field, coordinates) {
+    # Return N_L(∂_i, ∂_j)^k for i < j using the coordinate formula.
+    #
+    #     N^k_ij = L^p_i ∂_p L^k_j - L^p_j ∂_p L^k_i
+    #              + L^k_p (∂_j L^p_i - ∂_i L^p_j).
+    #
+    #     Returned indices are zero-based. The convention corresponds to
+    #     N_L(X,Y) = L²[X,Y] + [LX,LY] - L[LX,Y] - L[X,LY].
+    #
+    make coords := _validate_square_field(field, coordinates)
+    make n := len(coords)
+    make result := {}
+    each i in range(n) {
+        each j in range((i + 1), n) {
+            each k in range(n) {
+                vary value := sp["S"]["Zero"]
+                each p in range(n) {
+                    change value := (value + (((field[[p, i]] * sp["diff"](field[[k, j]], coords[p])) - (field[[p, j]] * sp["diff"](field[[k, i]], coords[p]))) + (field[[k, p]] * (sp["diff"](field[[p, i]], coords[j]) - sp["diff"](field[[p, j]], coords[i])))))
+                }
+                # py-assign: result[k, i, j] = sp.cancel(sp.expand(value))
+                vary _tmp_assign := sp["cancel"](sp["expand"](value))
+            }
+        }
+    }
+    yield result
+}
+
+craft nijenhuis_torsion_from_brackets(field, coordinates) {
+    # Compute coordinate-basis torsion directly from Lie brackets.
+    #
+    #     This deliberately separate implementation is useful as a cross-check of
+    #     the expanded coordinate formula. It uses
+    #     N_L(∂_i,∂_j)=[L∂_i,L∂_j]-L[L∂_i,∂_j]-L[∂_i,L∂_j].
+    #
+    make coords := _validate_square_field(field, coordinates)
+    make n := len(coords)
+    craft bracket(left, right) {
+        yield "[sp.cancel(sp.expand(sum((left[p] * sp.diff(right[k], coords[p]) - right[p] * sp.diff(left[k], coords[p]) for p in range(n))))) for k in range(n)]"
+    }
+
+    make result := {}
+    each i in range(n) {
+        each j in range((i + 1), n) {
+            make left := "[field[p, i] for p in range(n)]"
+            make right := "[field[p, j] for p in range(n)]"
+            make basis_i := "[sp.S.One if p == i else sp.S.Zero for p in range(n)]"
+            make basis_j := "[sp.S.One if p == j else sp.S.Zero for p in range(n)]"
+            make first := bracket(left, right)
+            make second := bracket(left, basis_j)
+            make third := bracket(basis_i, right)
+            each k in range(n) {
+                make value := (first[k] - sum("(field[k, p] * (second[p] + third[p]) for p in range(n))"))
+                # py-assign: result[k, i, j] = sp.cancel(sp.expand(value))
+                vary _tmp_assign := sp["cancel"](sp["expand"](value))
+            }
+        }
+    }
+    yield result
+}
+
+craft _torsion_component(torsion, output, left, right) {
+    # Read an antisymmetric torsion component from the i < j storage.
+    if (left == right) {
+        yield sp["S"]["Zero"]
+    }
+    if (left < right) {
+        yield torsion[[output, left, right]]
+    }
+    yield (-torsion[[output, right, left]])
+}
+
+craft haantjes_torsion(field, coordinates) {
+    # Return H_L(∂_i,∂_j)^k for i < j.
+    #
+    #     The convention is
+    #         H_L(X,Y) = L² N_L(X,Y) + N_L(LX,LY)
+    #                    - L N_L(LX,Y) - L N_L(X,LY).
+    #
+    #     Since N_L is tensorial, its values on L∂_i and L∂_j are computed by
+    #     pointwise contraction of the Nijenhuis components. This routine is exact
+    #     over the same rational-function domain as nijenhuis_torsion.
+    #
+    make coords := _validate_square_field(field, coordinates)
+    make n := len(coords)
+    make torsion := nijenhuis_torsion(field, coords)
+    make result := {}
+    each i in range(n) {
+        each j in range((i + 1), n) {
+            each k in range(n) {
+                vary value := sp["S"]["Zero"]
+                each p in range(n) {
+                    each q in range(n) {
+                        change value := (value + ((field[[k, p]] * field[[p, q]]) * _torsion_component(torsion, q, i, j)))
+                        change value := (value + ((field[[p, i]] * field[[q, j]]) * _torsion_component(torsion, k, p, q)))
+                        change value := (value - ((field[[k, p]] * field[[q, i]]) * _torsion_component(torsion, p, q, j)))
+                        change value := (value - ((field[[k, p]] * field[[q, j]]) * _torsion_component(torsion, p, i, q)))
+                    }
+                }
+                # py-assign: result[k, i, j] = sp.cancel(sp.expand(value))
+                vary _tmp_assign := sp["cancel"](sp["expand"](value))
+            }
+        }
+    }
+    yield result
+}
+
+craft is_haantjes(field, coordinates) {
+    # Return whether all computed Haantjes torsion components vanish exactly.
+    make coords := _validate_square_field(field, coordinates)
+    yield all("(exact_zero(value, coords) for value in haantjes_torsion(field, coords).values())")
+}
+
+craft is_nijenhuis(field, coordinates) {
+    # Return whether all computed torsion components vanish exactly.
+    make coords := _validate_square_field(field, coordinates)
+    yield all("(exact_zero(value, coords) for value in nijenhuis_torsion(field, coords).values())")
+}
+
+craft mixed_nijenhuis_torsion(left, right, coordinates) {
+    # Return N_(L+M) - N_L - N_M, the mixed compatibility obstruction.
+    #
+    #     If L and M are individually Nijenhuis, their sum is Nijenhuis exactly
+    #     when this mixed tensor vanishes. This is a pairwise criterion, not a claim
+    #     that arbitrary Nijenhuis operators are automatically compatible.
+    #
+    make coords := _validate_square_field(left, coordinates)
+    make _ := _validate_square_field(right, coords)
+    if (left["shape"] != right["shape"]) {
+        # py-stmt: raise GeometryInputError('operator fields must have equal dimensions')
+    }
+    make n_left := nijenhuis_torsion(left, coords)
+    make n_right := nijenhuis_torsion(right, coords)
+    make n_sum := nijenhuis_torsion((left + right), coords)
+    yield "{key: sp.cancel(sp.expand(n_sum[key] - n_left[key] - n_right[key])) for key in n_sum}"
+}
+
+craft deformation_linearization(field, variation, coordinates) {
+    # Return the first variation D_L(A) of N_L in direction A.
+    #
+    #     Since N_L is quadratic in L, this is exactly
+    #     N_(L+A) - N_L - N_A, i.e. the coefficient of ε in N_(L+εA).
+    #
+    yield mixed_nijenhuis_torsion(field, variation, coordinates)
+}
+
+craft poisson_jacobiator(bivector, coordinates) {
+    # Return Jacobiator coefficients for {f,g}=P^{ij} ∂_i f ∂_j g.
+    #
+    #     J^{ijk} = P^{iℓ}∂_ℓP^{jk} + P^{jℓ}∂_ℓP^{ki}
+    #              + P^{kℓ}∂_ℓP^{ij}, for i < j < k.
+    #
+    make coords := _validate_square_field(bivector, coordinates)
+    make n := len(coords)
+    if any("(not exact_zero(bivector[i, j] + bivector[j, i], coords) for i in range(n) for j in range(n))") {
+        # py-stmt: raise GeometryInputError('bivector matrix must be skew-symmetric')
+    }
+    make result := {}
+    each i in range(n) {
+        each j in range((i + 1), n) {
+            each k in range((j + 1), n) {
+                vary value := sp["S"]["Zero"]
+                each ell in range(n) {
+                    change value := (value + (((bivector[[i, ell]] * sp["diff"](bivector[[j, k]], coords[ell])) + (bivector[[j, ell]] * sp["diff"](bivector[[k, i]], coords[ell]))) + (bivector[[k, ell]] * sp["diff"](bivector[[i, j]], coords[ell]))))
+                }
+                # py-assign: result[i, j, k] = sp.cancel(sp.expand(value))
+                vary _tmp_assign := sp["cancel"](sp["expand"](value))
+            }
+        }
+    }
+    yield result
+}
+
+craft is_poisson(bivector, coordinates) {
+    # Return whether a skew bivector satisfies the Jacobi identity exactly.
+    make coords := _validate_square_field(bivector, coordinates)
+    yield all("(exact_zero(value, coords) for value in poisson_jacobiator(bivector, coords).values())")
+}
+
+craft poisson_pencil_obstruction(left, right, coordinates) {
+    # Return the mixed Jacobi coefficient for P_λ = P0 + λ P1.
+    #
+    #     If P0 and P1 are individually Poisson, the pencil is Poisson for every
+    #     scalar λ exactly when this mixed coefficient vanishes.
+    #
+    make coords := _validate_square_field(left, coordinates)
+    make _ := _validate_square_field(right, coords)
+    if (left["shape"] != right["shape"]) {
+        # py-stmt: raise GeometryInputError('bivectors must have equal dimensions')
+    }
+    make j0 := poisson_jacobiator(left, coords)
+    make j1 := poisson_jacobiator(right, coords)
+    make js := poisson_jacobiator((left + right), coords)
+    yield "{key: sp.cancel(sp.expand(js[key] - j0[key] - j1[key])) for key in js}"
+}

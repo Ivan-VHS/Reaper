@@ -1,0 +1,31 @@
+# Converted from Python: source-portfolio/Builder-UPT/builder_upt/errors.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# class BuilderError(Exception)
+# Expected user-facing failure with a stable error code.
+make code := "BUILDER-E000"
+craft BuilderError____init__(self, message) {
+    make _ := super()["__init__"](message)
+    # py-assign: self.message = message
+    vary _tmp_assign := message
+    # py-assign: self.details = details
+    change _tmp_assign := details
+}
+
+craft BuilderError__as_dict(self) {
+    yield {"code": self["code"], "message": self["message"], "details": self["details"]}
+}
+
+# class ProjectError(BuilderError)
+make code := "BUILDER-E010"
+# class ManifestError(BuilderError)
+make code := "BUILDER-E020"
+# class PlanError(BuilderError)
+make code := "BUILDER-E030"
+# class BuildError(BuilderError)
+make code := "BUILDER-E040"
+# class SafetyError(BuilderError)
+make code := "BUILDER-E050"
+# class PackageError(BuilderError)
+make code := "BUILDER-E060"

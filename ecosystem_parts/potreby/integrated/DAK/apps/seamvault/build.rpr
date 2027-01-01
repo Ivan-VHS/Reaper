@@ -1,0 +1,82 @@
+# Converted from Python: integrated/DAK/apps/seamvault/build.py
+# Target language: Reaper (.rpr)
+
+# Build and verify the Seamvault Reaper source package.
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parent"]
+make REPO := ROOT["parents"][1]
+make DIST := (ROOT / "dist")
+make MARKER := "SEAMVAULT_V1:PASS"
+make SOURCES := [((ROOT / "core") / "pact_core.rpr"), ((ROOT / "core") / "vault_ledger.rpr"), ((ROOT / "shell") / "desktop_shell.rpr"), ((ROOT / "shell") / "mobile_shell.rpr"), ((ROOT / "app") / "seamvault.rpr"), ((ROOT / "tests") / "conformance.rpr")]
+craft run_reaper(arguments, source) {
+    make env := os["environ"]["copy"]()
+    make runtime_path := env["get"]("REAPER_PYTHONPATH", str(((REPO / "projects") / "reaper")))
+    make existing := env["get"]("PYTHONPATH", "")
+    # py-assign: env['PYTHONPATH'] = os.pathsep.join((part for part in (runtime_path, existing) if part))
+    vary _tmp_assign := os["pathsep"]["join"]("(part for part in (runtime_path, existing) if part)")
+    make command := [sys["executable"], "-m", "reaper", arguments, str(source)]
+    make result := subprocess["run"](command, REPO, env, true, true, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(f'Reaper failed for {source.relative_to(REPO)} with arguments {arguments}:\n{result.stderr}\n{result.stdout}')
+    }
+    yield result["stdout"]
+}
+
+craft require_marker(output, source) {
+    if ((not (MARKER in output)) or ("FAIL seamvault." in output)) {
+        # py-stmt: raise RuntimeError(f'Missing or failed conformance marker in {source.relative_to(REPO)}:\n{output}')
+    }
+}
+
+craft require_parity(reference, vm, source) {
+    craft markers(output) {
+        yield sorted("(line.strip() for line in output.splitlines() if line.strip().startswith(('PASS seamvault.', 'FAIL seamvault.', 'SEAMVAULT_V1:')))")
+    }
+
+    if (markers(reference) != markers(vm)) {
+        # py-stmt: raise RuntimeError(f'Reference/VM conformance markers differ for {source.relative_to(REPO)}:\nreference={markers(reference)}\nvm={markers(vm)}')
+    }
+}
+
+craft main() {
+    each source in SOURCES {
+        if (not source["is_file"]()) {
+            # py-stmt: raise SystemExit(f'Missing Seamvault source: {source}')
+        }
+        make _ := run_reaper(["--check"], source)
+    }
+    make fixture := ((ROOT / "tests") / "conformance.rpr")
+    make reference_output := run_reaper([], fixture)
+    make vm_output := run_reaper(["--engine", "vm"], fixture)
+    make _ := require_marker(reference_output, fixture)
+    make _ := require_marker(vm_output, fixture)
+    make _ := require_parity(reference_output, vm_output, fixture)
+    make entry := ((ROOT / "app") / "seamvault.rpr")
+    make entry_reference := run_reaper([], entry)
+    make entry_vm := run_reaper(["--engine", "vm"], entry)
+    make _ := require_marker(entry_reference, entry)
+    make _ := require_marker(entry_vm, entry)
+    make _ := require_parity(entry_reference, entry_vm, entry)
+    make digest := hashlib["sha256"]()
+    each source in SOURCES {
+        make _ := digest["update"](source["relative_to"](REPO)["as_posix"]()["encode"]("utf-8"))
+        make _ := digest["update"]("b'\\x00'")
+        make _ := digest["update"](source["read_bytes"]())
+        make _ := digest["update"]("b'\\x00'")
+    }
+    make manifest := {"product": "Seamvault", "version": "1.0.0", "release_code": "SV-100-OMEGA", "maturity": "partial", "entry": entry["relative_to"](REPO)["as_posix"](), "sources": "[path.relative_to(REPO).as_posix() for path in SOURCES]", "source_sha256": digest["hexdigest"]()["upper"](), "reference_conformance": MARKER, "vm_conformance": MARKER, "reference_vm_parity": true, "capsule_authentication": false, "native_binary": false, "generated_at": nothing}
+    make _ := DIST["mkdir"](true, true)
+    make _ := (DIST / "manifest.json")["write_text"]((json["dumps"](manifest, false, 2) + "\n"), "utf-8")
+    emit "SEAMVAULT_BUILD:PASS source_sha256=" ++ text(manifest["source_sha256"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,10 @@
+module invalid.barrier
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+barrier memory consume;

@@ -1,0 +1,27 @@
+import "../research/tenant_workspace.rpr" as research
+
+make workspace := ["tenant-research-a", "workspace-k3", "researcher-1", 8, "researcher", "active"]
+make computation := ["tenant-research-a", "workspace-k3", "K3-C001", "abcdef1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 42, 100000, 1048576, "deterministic", false]
+assert(research["kaskad_research_workspace_valid"](workspace), "valid research workspace")
+assert(research["kaskad_research_access_decision"](workspace, "tenant-research-a", "workspace-k3", "inspect") == "admit-research-read", "same-tenant research read")
+assert(research["kaskad_research_access_decision"](workspace, "tenant-other", "workspace-k3", "inspect") == "deny-tenant-workspace-scope", "cross-tenant research access denied")
+assert(research["kaskad_computation_record_valid"](computation), "reproducible computation record")
+assert(research["kaskad_computation_admission"](workspace, computation, "tenant-research-a", "workspace-k3", 100000, 1048576) == "admit-computation-only-not-proof", "bounded computation admitted only as computation")
+assert(research["kaskad_computation_admission"](workspace, computation, "tenant-research-a", "workspace-k3", 1000, 1048576) == "deny-computation-budget", "compute budget enforced")
+assert(research["kaskad_computation_admission"](workspace, ["tenant-other", "workspace-k3", "K3-C001", "abcdef1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 42, 100000, 1048576, "deterministic", false], "tenant-other", "workspace-k3", 100000, 1048576) == "deny-tenant-workspace-scope", "resource binding checked against workspace")
+assert(research["kaskad_evidence_kind_decision"]("computation") == "computational-evidence-only", "computation stays separate from proof")
+assert(research["kaskad_evidence_kind_decision"]("formal-proof") == "proof-review-required", "formal proof requires review")
+assert(research["kaskad_external_transfer_decision"]("external", true) == "deny-external-transfer-by-default", "external transfer denied by default")
+
+make quota_at_limit := research["kaskad_computation_quota_decision"](80, 20, 100)
+assert(quota_at_limit == ["OK", true, false, 0, 0, 100], "cumulative quota accepts the exact limit")
+make quota_over_limit := research["kaskad_computation_quota_decision"](81, 20, 100)
+assert(quota_over_limit == ["OK", false, false, 0, 1, 101], "cumulative quota reports exact overage")
+make quota_unlimited := research["kaskad_computation_quota_decision"](80, 20, -1)
+assert(quota_unlimited == ["OK", true, true, -1, 0, 100], "negative quota limit explicitly means unlimited")
+make quota_invalid_used := research["kaskad_computation_quota_decision"](-1, 2, 100)
+assert(quota_invalid_used[0] == "ERR" and quota_invalid_used[1] == "KASKAD-WORKSPACE-0001", "negative usage is rejected")
+make quota_invalid_fraction := research["kaskad_computation_quota_decision"](10, 1.5, 100)
+assert(quota_invalid_fraction[0] == "ERR" and quota_invalid_fraction[1] == "KASKAD-WORKSPACE-0001", "fractional quota counters are rejected")
+
+emit "KASKAD_SAAS_RESEARCH_WORKSPACE_V1:PASS"

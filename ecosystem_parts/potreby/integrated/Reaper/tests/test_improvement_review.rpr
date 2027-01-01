@@ -1,0 +1,131 @@
+# Converted from Python: integrated/Reaper/tests/test_improvement_review.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import hashlib
+# py-import: import json
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.improvement_review import ImprovementReviewError, load_proposal, review_proposal, verify_proposal_against_root
+# class ImprovementReviewTests(unittest.TestCase)
+craft ImprovementReviewTests__valid(self) {
+    make digest := hashlib["sha256"]("b'base'")["hexdigest"]()
+    yield {"schema": "reaper.improvement-proposal.v1", "proposal_id": "compiler.null-checks.v1", "title": "Add a checked null boundary", "problem": "Null input crosses a conversion boundary unchecked.", "expected_behavior": "Reject null with a stable diagnostic and preserve input state.", "evidence": [{"path": "reaper/conversion.py", "sha256": digest, "observation": "Optional input is not checked."}], "scope": {"files": ["reaper/conversion.py"], "max_files": 1, "max_seconds": 60, "max_retries": 1, "effects": []}, "reasoning": {"hypothesis": "A guard at the conversion boundary prevents invalid state.", "alternatives": ["Reject in parser"], "counter_evidence": ["Callers may already guarantee non-null."], "confidence": "medium"}, "cost": {"complexity": "same", "rationale": "One branch makes the invariant explicit.", "performance_claim": false, "benchmark": nothing}, "compatibility": {"status": "unchanged", "interfaces": ["conversion API"], "notes": "No signature changes."}, "verification": {"test_ids": ["conversion.null.negative"], "negative_tests": true, "boundary_tests": true, "backends": ["python-reference"]}, "provenance": {"base_commit": ("a" * 40), "source_digests": [{"path": "reaper/conversion.py", "sha256": digest}]}, "rollback": "Revert the isolated commit and rerun conversion conformance tests."}
+}
+
+craft ImprovementReviewTests__test_valid_proposal_is_for_human_review_only(self) {
+    make report := review_proposal(self["valid"]())
+    make _ := self["assertEqual"](report["verdict"], "ready_for_human_review")
+    make _ := self["assertTrue"](report["accepted_for_human_review"])
+    make _ := self["assertFalse"](report["automatic_apply"])
+    make _ := self["assertFalse"](report["automatic_merge"])
+}
+
+craft ImprovementReviewTests__test_missing_expected_behavior_blocks_white_lens(self) {
+    make proposal := self["valid"]()
+    # py-stmt: del proposal['expected_behavior']
+    make report := review_proposal(proposal)
+    make _ := self["assertEqual"](report["verdict"], "blocked")
+    make _ := self["assertEqual"](report["lenses"][0]["status"], "blocked")
+}
+
+craft ImprovementReviewTests__test_red_lens_requires_counter_evidence(self) {
+    make proposal := self["valid"]()
+    # py-assign: proposal['reasoning']['counter_evidence'] = []
+    vary _tmp_assign := []
+    make _ := self["assertEqual"](review_proposal(proposal)["lenses"][1]["status"], "blocked")
+}
+
+craft ImprovementReviewTests__test_high_confidence_requires_two_evidence_records(self) {
+    make proposal := self["valid"]()
+    # py-assign: proposal['reasoning']['confidence'] = 'high'
+    vary _tmp_assign := "high"
+    make codes := "{item['code'] for item in review_proposal(proposal)['findings']}"
+    make _ := self["assertIn"]("RPR-IMP-0106", codes)
+}
+
+craft ImprovementReviewTests__test_performance_claim_requires_three_sample_benchmark(self) {
+    make proposal := self["valid"]()
+    make _ := proposal["cost"]["update"](true, {"workload_id": "parse-v1", "environment": "CI linux x64", "baseline_ms": 4, "candidate_ms": 3, "samples": 2})
+    make codes := "{item['code'] for item in review_proposal(proposal)['findings']}"
+    make _ := self["assertIn"]("RPR-IMP-0208", codes)
+}
+
+craft ImprovementReviewTests__test_path_traversal_is_blocked(self) {
+    make proposal := self["valid"]()
+    # py-assign: proposal['scope']['files'] = ['../outside.py']
+    vary _tmp_assign := ["../outside.py"]
+    make _ := self["assertEqual"](review_proposal(proposal)["lenses"][0]["status"], "blocked")
+}
+
+craft ImprovementReviewTests__test_every_changed_file_requires_base_digest(self) {
+    make proposal := self["valid"]()
+    # py-assign: proposal['provenance']['source_digests'] = []
+    vary _tmp_assign := []
+    make codes := "{item['code'] for item in review_proposal(proposal)['findings']}"
+    make _ := self["assertIn"]("RPR-IMP-0308", codes)
+}
+
+craft ImprovementReviewTests__test_unknown_complexity_is_warning_not_false_pass(self) {
+    make proposal := self["valid"]()
+    # py-assign: proposal['cost']['complexity'] = 'unknown'
+    vary _tmp_assign := "unknown"
+    make report := review_proposal(proposal)
+    make _ := self["assertEqual"](report["verdict"], "review_required")
+    make _ := self["assertEqual"](report["summary"]["warnings"], 1)
+}
+
+craft ImprovementReviewTests__test_malformed_enum_values_fail_closed_without_exception(self) {
+    each field_path in [["reasoning", "confidence"], ["cost", "complexity"], ["compatibility", "status"]] {
+        make proposal := self["valid"]()
+        # py-assign: proposal[field_path[0]][field_path[1]] = []
+        vary _tmp_assign := []
+        make _ := self["assertEqual"](review_proposal(proposal)["verdict"], "blocked")
+    }
+}
+
+craft ImprovementReviewTests__test_unknown_contract_fields_are_rejected(self) {
+    make proposal := self["valid"]()
+    # py-assign: proposal['unreviewed_extension'] = True
+    vary _tmp_assign := true
+    make codes := "{item['code'] for item in review_proposal(proposal)['findings']}"
+    make _ := self["assertIn"]("RPR-IMP-0000", codes)
+}
+
+craft ImprovementReviewTests__test_review_does_not_mutate_input(self) {
+    make proposal := self["valid"]()
+    make before := copy["deepcopy"](proposal)
+    make _ := review_proposal(proposal)
+    make _ := self["assertEqual"](proposal, before)
+}
+
+craft ImprovementReviewTests__test_duplicate_json_keys_are_rejected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "proposal.json")
+    make _ := path["write_text"]("{\"schema\":1,\"schema\":2}", "utf-8")
+    # py-with: self.assertRaises(ImprovementReviewError)
+    make _ := load_proposal(path)
+}
+
+craft ImprovementReviewTests__test_repository_verification_checks_head_and_hash(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make _ := subprocess["run"](["git", "init", "-q", str(root)], true)
+    make _ := (root / "sample.py")["write_bytes"]("b'base'")
+    make _ := subprocess["run"](["git", "-C", str(root), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "add", "sample.py"], true)
+    make _ := subprocess["run"](["git", "-C", str(root), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base"], true)
+    make head := subprocess["check_output"](["git", "-C", str(root), "rev-parse", "HEAD"], true)["strip"]()
+    make proposal := self["valid"]()
+    # py-assign: proposal['provenance'] = {'base_commit': head, 'source_digests': [{'path': 'sample.py', 'sha256': hashlib.sha256(b'base').hexdigest()}]}
+    vary _tmp_assign := {"base_commit": head, "source_digests": [{"path": "sample.py", "sha256": hashlib["sha256"]("b'base'")["hexdigest"]()}]}
+    make _ := self["assertEqual"](verify_proposal_against_root(proposal, root)["status"], "verified")
+    make _ := (root / "sample.py")["write_bytes"]("b'changed'")
+    make _ := self["assertEqual"](verify_proposal_against_root(proposal, root)["status"], "blocked")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

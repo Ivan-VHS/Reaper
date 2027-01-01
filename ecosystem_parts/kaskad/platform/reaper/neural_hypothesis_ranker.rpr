@@ -1,0 +1,52 @@
+# Kaskad Neural Hypothesis Ranker v1.
+# Model-derived scores prioritize research review only. They never constitute a
+# proof, never upgrade a conjecture to theorem, and preserve counterexamples.
+
+make HYPOTHESIS_SCHEMA := "kaskad.neural-hypothesis.v1"
+make RANKING_SCHEMA := "kaskad.neural-ranking.v1"
+make MAX_COUNT := 1000000
+
+craft bounded_count(value) {
+    yield kind(value) == "number" and value % 1 == 0 and value >= 0 and value <= MAX_COUNT
+}
+
+export craft hypothesis_valid(item) {
+    when kind(item) != "list" or size(item) != 8 { yield false }
+    when item[0] != HYPOTHESIS_SCHEMA { yield false }
+    when kind(item[1]) != "text" or size(trim(item[1])) == 0 { yield false }
+    when kind(item[2]) != "text" or size(item[2]) != 64 { yield false }
+    when not bounded_count(item[3]) or not bounded_count(item[4]) { yield false }
+    when kind(item[5]) != "boolean" or kind(item[6]) != "number" or item[6] < 0 or item[6] > 1 { yield false }
+    when not contains(["hypothesis", "evidence_backed", "refuted", "superseded"], item[7]) { yield false }
+    yield true
+}
+
+export craft rank_hypothesis(item) {
+    when not hypothesis_valid(item) { yield ["REJECT", "KAS-NN-0401", 0, "invalid-research-record"] }
+    make evidence_score := item[3] * 10
+    when evidence_score > 400 { change evidence_score := 400 }
+    make counterexample_penalty := item[4] * 80
+    when counterexample_penalty > 500 { change counterexample_penalty := 500 }
+    make reproducibility_bonus := 0
+    when item[5] == true { change reproducibility_bonus := 150 }
+    make model_component := item[6] * 100
+    make score := evidence_score + reproducibility_bonus + model_component - counterexample_penalty
+    when score < 0 { change score := 0 }
+    when item[7] == "refuted" { yield [RANKING_SCHEMA, item[1], "REFUTED", score, false, "counterexample-preserved"] }
+    yield [RANKING_SCHEMA, item[1], "RESEARCH_PRIORITY", score, false, "not-a-proof"]
+}
+
+export craft proof_status_transition(item, verifier_name, proof_reference) {
+    when not hypothesis_valid(item) { yield "DENY-invalid-record" }
+    when kind(verifier_name) != "text" or size(trim(verifier_name)) == 0 { yield "KEEP-" ++ item[7] }
+    when kind(proof_reference) != "text" or size(trim(proof_reference)) == 0 { yield "KEEP-" ++ item[7] }
+    yield "REQUEST-INDEPENDENT-FORMAL-VERIFICATION"
+}
+
+make sample := [HYPOTHESIS_SCHEMA, "KAS-HYP-0001", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 12, 0, true, 0.82, "hypothesis"]
+make ranked := rank_hypothesis(sample)
+assert(hypothesis_valid(sample), "research candidate must validate")
+assert(ranked[0] == RANKING_SCHEMA and ranked[4] == false, "ranking must remain non-proof evidence")
+assert(proof_status_transition(sample, "", "") == "KEEP-hypothesis", "missing verifier must preserve hypothesis status")
+assert(not hypothesis_valid([HYPOTHESIS_SCHEMA, "broken"]), "malformed research candidate must fail")
+emit "KASKAD_NEURAL_HYPOTHESIS_RANKER:PASS"

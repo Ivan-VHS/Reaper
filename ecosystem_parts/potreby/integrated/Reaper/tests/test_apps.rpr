@@ -1,0 +1,222 @@
+# Converted from Python: integrated/Reaper/tests/test_apps.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.apps import ApplicationInputError, describe_app, list_apps, run_app
+# class ReaperApplicationSuiteTests(unittest.TestCase)
+craft ReaperApplicationSuiteTests__test_registry_has_all_nineteen_handlers(self) {
+    make catalog := list_apps()
+    make _ := self["assertEqual"](catalog["schema"], "reaper.application-suite.v1")
+    make _ := self["assertEqual"](catalog["count"], 19)
+    make _ := self["assertEqual"](len("{item['id'] for item in catalog['applications']}"), 19)
+}
+
+craft ReaperApplicationSuiteTests__test_application_forge_is_registered_and_executes_catalog(self) {
+    make result := run_app("application_forge", {"task": "catalog"})
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["app_id"], "application_forge")
+    make _ := self["assertEqual"](result["result"]["schema"], "reaper.application-forge.catalog.v1")
+    make _ := self["assertEqual"]("[item['id'] for item in result['result']['domains']]", ["publish", "visual", "audio", "motion", "foundry"])
+}
+
+craft ReaperApplicationSuiteTests__test_workspace_apply_is_registered_with_create_only_scope(self) {
+    make info := describe_app("workspace_apply")
+    make _ := self["assertEqual"](info["scope"], "explicit-create-only-file-materialization-no-process-execution")
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run_app("workspace_apply", {})
+}
+
+craft ReaperApplicationSuiteTests__test_workspace_verify_is_registered_and_documented_as_not_sandboxed(self) {
+    make info := describe_app("workspace_verify")
+    make _ := self["assertEqual"](info["scope"], "explicit-plan-bound-build-test-execution-not-sandboxed")
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := run_app("workspace_verify", {})
+}
+
+craft ReaperApplicationSuiteTests__test_describe_rejects_unknown_application(self) {
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := describe_app("not-an-app")
+}
+
+craft ReaperApplicationSuiteTests__test_telemetry_guard_partitions_valid_and_invalid_readings(self) {
+    make result := run_app("telemetry_guard", {"readings": [{"id": "a", "temp_c": 25, "voltage_v": 12, "current_a": 2}, {"id": "b", "temp_c": 151, "voltage_v": 12, "current_a": 1}]})["result"]
+    make _ := self["assertEqual"](result["counts"], {"received": 2, "accepted": 1, "rejected": 1})
+    make _ := self["assertEqual"](result["accepted"][0]["power_w"], 24)
+    make _ := self["assertEqual"](result["rejected"][0]["reason"], "temp_out_of_range")
+    make overflow := run_app("telemetry_guard", {"readings": [{"id": "overflow", "temp_c": 25, "voltage_v": 48, "current_a": 1e+308}]})["result"]
+    make _ := self["assertEqual"](overflow["rejected"][0]["reason"], "power_overflow")
+}
+
+craft ReaperApplicationSuiteTests__test_log_sieve_groups_5xx_by_service(self) {
+    make result := run_app("log_sieve", {"lines": ["2026-01-01T00:00:00Z | api | 500 | failure", "2026-01-01T00:00:01Z | api | 503 | unavailable", "2026-01-01T00:00:02Z | auth | 200 | ok", "broken"]})["result"]
+    make _ := self["assertEqual"](result["by_service"], [{"service": "api", "count": 2}])
+    make _ := self["assertEqual"](result["counts"]["malformed"], 1)
+}
+
+craft ReaperApplicationSuiteTests__test_game_tuner_is_recommendation_only(self) {
+    make result := run_app("game_tuner", {"hardware": {"gpu_temp_c": 90, "cpu_load_pct": 25, "vram_free_mb": 4096}})["result"]
+    make _ := self["assertEqual"](result["profile"]["preset"], "thermal_safe")
+    make _ := self["assertFalse"](result["applied"])
+}
+
+craft ReaperApplicationSuiteTests__test_table_cleaner_uses_decimal_strings_and_stable_sku_dedup(self) {
+    make result := run_app("table_cleaner", {"rows": [{"sku": " ab-1 ", "price": "10,235", "qty": (-2)}, {"sku": "AB-1", "price": "12.00", "qty": 4}, {"sku": "xy-2", "price": "3.50", "qty": "5", "currency": "eur"}]})["result"]
+    make _ := self["assertEqual"](result["counts"]["duplicates"], 1)
+    make _ := self["assertEqual"](result["rows"][0], {"sku": "AB-1", "price": "10.24", "qty": 0, "currency": "USD"})
+    make _ := self["assertEqual"](result["rows"][1]["currency"], "EUR")
+}
+
+craft ReaperApplicationSuiteTests__test_api_gateway_replays_identical_idempotency_keys(self) {
+    make payload := {"request": {"request_id": "req-1", "method": "POST", "path": "/orders", "body": {"n": 1}}, "routes": [{"id": "orders.create", "method": "POST", "path": "/orders", "handler": "create_order"}]}
+    make first := run_app("api_gateway", payload)["result"]
+    make replay_payload := dict(payload)
+    # py-assign: replay_payload['cache'] = {'req-1': {'fingerprint': first['fingerprint'], 'response': first['response']}}
+    vary _tmp_assign := {"req-1": {"fingerprint": first["fingerprint"], "response": first["response"]}}
+    make replay := run_app("api_gateway", replay_payload)["result"]
+    make _ := self["assertEqual"](first["decision"], "dispatch_plan")
+    make _ := self["assertEqual"](replay["decision"], "replay")
+    make _ := self["assertTrue"](replay["cache_hit"])
+    make _ := self["assertFalse"](first["dispatch_performed"])
+}
+
+craft ReaperApplicationSuiteTests__test_api_gateway_rejects_idempotency_key_payload_conflict(self) {
+    make payload := {"request": {"request_id": "req-1", "method": "POST", "path": "/orders", "body": {"n": 2}}, "cache": {"req-1": {"fingerprint": "different", "response": {}}}}
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'idempotency_key_reused')
+    make _ := run_app("api_gateway", payload)
+}
+
+craft ReaperApplicationSuiteTests__test_secret_patrol_redacts_discovered_values(self) {
+    make secret := ((("pass" + "word") + " = ") + "super-secret-value")
+    make synthetic_key := (("AK" + "IA") + "1234567890ABCDEF")
+    make result := run_app("secret_patrol", {"files": [{"path": "config.env", "content": ((secret + "\n") + synthetic_key)}]})["result"]
+    make _ := self["assertEqual"](result["finding_count"], 2)
+    make _ := self["assertNotIn"]("super-secret-value", json["dumps"](result))
+    make _ := self["assertIn"]("[REDACTED]", json["dumps"](result))
+}
+
+craft ReaperApplicationSuiteTests__test_latency_probe_uses_reaper_nearest_rank_and_rejects_bad_samples(self) {
+    make result := run_app("latency_probe", {"samples_ms": [4, 1, 3, 2, 5]})["result"]
+    make _ := self["assertEqual"](result["count"], 5)
+    make _ := self["assertEqual"](result["rejected"], 0)
+    make _ := self["assertEqual"](result["min_ms"], 1.0)
+    make _ := self["assertEqual"](result["p50_ms"], 3.0)
+    make _ := self["assertEqual"](result["p95_ms"], 5.0)
+    make _ := self["assertEqual"](result["p99_ms"], 5.0)
+    make _ := self["assertEqual"](result["max_ms"], 5.0)
+    make _ := self["assertEqual"](result["quantile_method"], "nearest_rank")
+    make mixed := run_app("latency_probe", {"samples_ms": [100, 0, 50, (-1), true, 5, float("inf")]})["result"]
+    make _ := self["assertEqual"](mixed["count"], 4)
+    make _ := self["assertEqual"](mixed["rejected"], 3)
+    make _ := self["assertEqual"](mixed["min_ms"], 0.0)
+    make _ := self["assertEqual"](mixed["p50_ms"], 5.0)
+    make _ := self["assertEqual"](mixed["p95_ms"], 100.0)
+    make _ := self["assertEqual"](mixed["p99_ms"], 100.0)
+    make _ := self["assertEqual"](mixed["max_ms"], 100.0)
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'empty_samples')
+    make _ := run_app("latency_probe", {"samples_ms": [(-1), true]})
+}
+
+craft ReaperApplicationSuiteTests__test_dag_runner_returns_stable_dependency_order(self) {
+    make result := run_app("dag_runner", {"tasks": [{"id": "compile", "deps": ["fetch"]}, {"id": "fetch", "deps": []}, {"id": "package", "deps": ["compile"]}, {"id": "lint", "deps": ["fetch"]}]})["result"]
+    make _ := self["assertEqual"](result["parallel_levels"], [["fetch"], ["compile", "lint"], ["package"]])
+    make _ := self["assertFalse"](result["execution_performed"])
+}
+
+craft ReaperApplicationSuiteTests__test_dag_runner_rejects_cycles(self) {
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'dependency_cycle')
+    make _ := run_app("dag_runner", {"tasks": [{"id": "a", "deps": ["b"]}, {"id": "b", "deps": ["a"]}]})
+}
+
+craft ReaperApplicationSuiteTests__test_span_indexer_uses_reaper_craft_tokens(self) {
+    make result := run_app("span_indexer", {"source": "craft first() { yield 1 }\ncraft second(x) { yield x }", "source_id": "sample.rpr"})["result"]
+    make _ := self["assertEqual"]("[item['name'] for item in result['symbols']]", ["first", "second"])
+    make _ := self["assertEqual"](result["symbols"][0]["span"]["source"], "sample.rpr")
+}
+
+craft ReaperApplicationSuiteTests__test_ledger_reconcile_uses_integer_cents(self) {
+    make result := run_app("ledger_reconcile", {"invoices": [{"id": "i-1", "total_cents": 1250}], "payments": [{"tx_id": "t-1", "invoice_id": "i-1", "amount_cents": 1250}, {"tx_id": "t-2", "invoice_id": "missing", "amount_cents": 200}]})["result"]
+    make _ := self["assertEqual"](result["counts"]["matched"], 1)
+    make _ := self["assertEqual"](result["counts"]["orphaned"], 1)
+    make _ := self["assertEqual"](result["reconciliation"][1]["diff_cents"], 200)
+}
+
+craft ReaperApplicationSuiteTests__test_driver_manifest_is_a_read_only_semver_plan(self) {
+    make result := run_app("driver_manifest", {"devices": [{"hw_id": "PCI\\VEN_1234", "name": "GPU", "enabled": true, "driver_version": "1.2.0", "latest_version": "1.3.0", "bus_priority": 1}, {"hw_id": "USB\\VID_1234", "name": "Keyboard", "enabled": false, "driver_version": "", "latest_version": "2.0.0"}]})["result"]
+    make _ := self["assertEqual"](len(result["plan"]), 1)
+    make _ := self["assertFalse"](result["installation_performed"])
+    make _ := self["assertEqual"](result["plan"][0]["target_version"], "1.3.0")
+}
+
+craft ReaperApplicationSuiteTests__test_most_build_checks_sha256_format(self) {
+    make result := run_app("most_build", {"artifact": {"name": "bundle.bin", "size_bytes": 128, "sha256": ("A" * 64)}})["result"]
+    make _ := self["assertEqual"](result["status"], "ready_for_release_review")
+    make _ := self["assertFalse"](result["compiler_invoked"])
+    # py-with: self.assertRaisesRegex(ApplicationInputError, '64 hexadecimal')
+    make _ := run_app("most_build", {"artifact": {"name": "bundle.bin", "size_bytes": 128, "sha256": "not-a-hash"}})
+}
+
+craft ReaperApplicationSuiteTests__test_text_shield_scores_spam_signals(self) {
+    make result := run_app("text_shield", {"text": "BUY NOW!!! https://a.test https://b.test https://c.test https://d.test", "banned_phrases": ["buy now"]})["result"]
+    make _ := self["assertEqual"](result["action"], "block")
+    make _ := self["assertIn"]("banned_phrase_match", result["signals"])
+}
+
+craft ReaperApplicationSuiteTests__test_physics_bench_validates_efficiency(self) {
+    make result := run_app("physics_bench", {"run": {"mass_kg": 2, "speed_m_s": 3, "input_energy_j": 20, "force_n": 10, "distance_m": 2}})["result"]
+    make _ := self["assertEqual"](result["kinetic_energy_j"], 9)
+    make _ := self["assertEqual"](result["work_j"], 20)
+    make _ := self["assertEqual"](result["efficiency_pct"], 45)
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'invalid_output_energy')
+    make _ := run_app("physics_bench", {"run": {"mass_kg": 2, "speed_m_s": 10, "input_energy_j": 10}})
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'kinetic_energy_overflow')
+    make _ := run_app("physics_bench", {"run": {"mass_kg": 1e+308, "speed_m_s": 1e+308, "input_energy_j": 1e+308}})
+}
+
+craft ReaperApplicationSuiteTests__test_brainfuck_vm_runs_loops_and_enforces_tape_bounds(self) {
+    make result := run_app("bf_vm", {"code": "++++++++[>++++++++<-]>+."})["result"]
+    make _ := self["assertEqual"](result["output"], "A")
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'tape_pointer_underflow')
+    make _ := run_app("bf_vm", {"code": "<"})
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unmatched opening')
+    make _ := run_app("bf_vm", {"code": "["})
+}
+
+craft ReaperApplicationSuiteTests__test_rpr_frontend_runs_application_through_the_reference_runtime(self) {
+    # py-import: from unittest.mock import patch
+    # py-import: from reaper.runtime import Interpreter
+    make root := Path(__file__)["resolve"]()["parents"][1]
+    make wrapper := (((root / "examples") / "apps") / "telemetry_guard.rpr")
+    # py-with: tempfile.TemporaryDirectory()
+    make source := (Path(directory) / "readings.json")
+    make destination := (Path(directory) / "result.json")
+    make _ := source["write_text"](json["dumps"]({"readings": [{"id": "runtime", "temp_c": 20, "voltage_v": 5, "current_a": 2}]}), "utf-8")
+    make output := []
+    # py-with: patch('builtins.input', side_effect=[str(source), str(destination)])
+    make _ := Interpreter(output["append"])["run"](wrapper["read_text"]("utf-8"), str(wrapper))
+    make result := json["loads"](destination["read_text"]("utf-8"))
+    make _ := self["assertTrue"](result["ok"])
+    make _ := self["assertEqual"](result["app_id"], "telemetry_guard")
+    make _ := self["assertEqual"](result["result"]["accepted"][0]["power_w"], 10)
+    make _ := self["assertTrue"](any("('Saved telemetry_guard' in line for line in output)"))
+}
+
+craft ReaperApplicationSuiteTests__test_all_reaper_source_wrappers_parse_and_typecheck(self) {
+    # py-import: from reaper.parser import parse
+    # py-import: from reaper.typecheck import TypeChecker
+    make root := ((Path(__file__)["resolve"]()["parents"][1] / "examples") / "apps")
+    make wrappers := sorted(root["glob"]("*.rpr"))
+    make _ := self["assertEqual"](len(wrappers), 17)
+    each wrapper in wrappers {
+        make tree := parse(wrapper["read_text"]("utf-8"), str(wrapper))
+        make checked := TypeChecker(str(wrapper))["check"](tree)
+        make _ := self["assertTrue"](checked["ok"], text(wrapper["name"]) ++ ": " ++ text(checked["as_dict"]()))
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

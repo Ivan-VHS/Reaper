@@ -1,0 +1,55 @@
+# Converted from C#: engines/Ventu.MusicEngine/Dsp/VentuCore.Audio/AudioBlock.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System;
+
+# cs: namespace VentuCore.Audio;
+
+# / <summary>
+# / A validated, interleaved block passed between offline DSP stages.
+# / The spans are borrowed for the duration of one synchronous call only.
+# / </summary>
+# cs: public readonly ref struct AudioBlock
+# cs: {
+    # cs: public ReadOnlySpan<float> Input { get; }
+    # cs: public Span<float> Output { get; }
+    # cs: public int SampleRate { get; }
+    # cs: public int Channels { get; }
+    # cs: public int Frames { get; }
+
+    # cs: public AudioBlock(
+        # cs: ReadOnlySpan<float> input,
+        # cs: Span<float> output,
+        # cs: int sampleRate,
+        # cs: int channels,
+        # cs: int frames)
+    # cs: {
+        # cs: if (sampleRate is < 8000 or > 384000)
+            # cs: throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        # cs: if (channels is < 1 or > 8)
+            # cs: throw new ArgumentOutOfRangeException(nameof(channels));
+        # cs: if (frames <= 0)
+            # cs: throw new ArgumentOutOfRangeException(nameof(frames));
+
+        vary expectedSamples := checked(frames * channels)
+        # cs: if (input.Length != expectedSamples || output.Length != expectedSamples)
+            # cs: throw new ArgumentException("Input and output must contain exactly frames × channels samples.");
+
+        # cs: SampleRate = sampleRate;
+        # cs: Channels = channels;
+        # cs: Frames = frames;
+        # cs: Input = input;
+        # cs: Output = output;
+    }
+}
+
+# / <summary>
+# / An offline processor transforms one complete block into a separate output
+# / span. Implementations must not retain either span after returning.
+# / </summary>
+# cs: public interface IOfflineAudioProcessor
+# cs: {
+    # cs: string Name { get; }
+
+    # cs: bool Process(AudioBlock block);
+}

@@ -1,0 +1,122 @@
+# Converted from JavaScript Module: integrated/DAK/tools/validate_gui_neuro_profile.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { appendFileSync, existsSync, readFileSync } from "node:fs";
+# mjs: import { execFileSync } from "node:child_process";
+# mjs: import { resolve } from "node:path";
+
+make root := process.cwd()
+make profilePath := resolve(root, "gui-neuro-profile.v1.json")
+make fail := (message) => {
+  # mjs: console.error("GUI neuro-profile validation failed: " + message);
+  # mjs: process.exit(1);
+}
+
+# mjs: let profile;
+# mjs: try {
+  # mjs: profile = JSON.parse(readFileSync(profilePath, "utf8"));
+# mjs: } catch (error) {
+  # mjs: fail("cannot parse gui-neuro-profile.v1.json: " + error.message);
+}
+
+# mjs: if (profile.schema !== "dak.gui-neuro-profile.v1" || profile.version !== 1)
+  # mjs: fail("unsupported profile schema or version");
+
+make expectedRepo := process.env.GITHUB_REPOSITORY
+# mjs: if (expectedRepo && profile.repository !== expectedRepo)
+  # mjs: fail("profile repository does not match GITHUB_REPOSITORY");
+
+# mjs: if (!Array.isArray(profile.ui_stack) || profile.ui_stack.length === 0)
+  # mjs: fail("ui_stack must be a non-empty array");
+# mjs: if (!Array.isArray(profile.primary_ui_surfaces) || profile.primary_ui_surfaces.length === 0)
+  # mjs: fail("primary_ui_surfaces must be a non-empty array");
+
+# mjs: for (const item of profile.primary_ui_surfaces) {
+  # mjs: if (typeof item !== "string" || item.startsWith("/") ||
+      # mjs: item.includes("..") || item.includes(String.fromCharCode(92)))
+    # mjs: fail("unsafe primary UI surface: " + String(item));
+  # mjs: if (!existsSync(resolve(root, item)))
+    # mjs: fail("declared primary UI surface does not exist: " + item);
+}
+
+make automation := profile.automation ?? {}
+# mjs: if (automation.agent_mode !== "supervised-neuro-agent")
+  # mjs: fail("agent_mode must remain supervised");
+# mjs: if (automation.target_branch_policy !== "feature-branch-only")
+  # mjs: fail("changes must use feature branches");
+# mjs: if (automation.human_review_required !== true ||
+    # mjs: automation.allow_main_branch_writes !== false ||
+    # mjs: automation.allow_auto_merge !== false)
+  # mjs: fail("human review, protected main and disabled auto-merge are mandatory");
+# mjs: if (typeof automation.model_runtime !== "string" ||
+    # mjs: !automation.model_runtime.includes("not invoked by this workflow"))
+  # mjs: fail("this workflow must not claim to run an unconfigured model");
+
+make privacy := profile.privacy ?? {}
+# mjs: if (privacy.external_model_data !== "deny_by_default" ||
+    # mjs: privacy.telemetry !== "disabled" ||
+    # mjs: privacy.secret_access !== "deny")
+  # mjs: fail("privacy defaults must deny external data transfer, telemetry and secrets");
+
+make normalizeRules := (rules, label) => {
+  # mjs: if (!Array.isArray(rules) || rules.length === 0) fail(label + " must be a non-empty array");
+  # mjs: for (const rule of rules) {
+    # mjs: if (typeof rule !== "string" || rule.length === 0 || rule.startsWith("/") ||
+        # mjs: rule.includes("..") || rule.includes(String.fromCharCode(92)))
+      # mjs: fail("unsafe " + label + " entry: " + String(rule));
+  }
+  yield rules
+}
+
+make allowed := normalizeRules(profile.allowed_write_paths, "allowed_write_paths")
+make protectedPaths := normalizeRules(profile.protected_write_paths, "protected_write_paths")
+make matches := (file, rule) => rule.endsWith("/")
+  # mjs: ? file.startsWith(rule)
+  # mjs: : file === rule;
+
+make baseRef := process.env.GITHUB_BASE_REF
+make headRef := process.env.GITHUB_HEAD_REF
+# mjs: if (headRef && ["main", "master"].includes(headRef))
+  # mjs: fail("direct main/master branch changes are prohibited");
+
+vary changed := []
+# mjs: if (baseRef) {
+  # mjs: try {
+    make raw := execFileSync("git", ["diff", "--name-only", "-z", "origin/" + baseRef + "...HEAD"], {
+      # mjs: cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    # mjs: });
+    # mjs: changed = raw.split(String.fromCharCode(0)).filter(Boolean);
+  # mjs: } catch (error) {
+    # mjs: fail("cannot calculate PR diff safely: " + error.message);
+  }
+  # mjs: if (changed.length === 0) fail("PR contains no changed files for the neuro-GUI profile gate");
+
+  make rejected := []
+  # mjs: for (const file of changed) {
+    make denied := protectedPaths.some((rule) => matches(file, rule))
+    make permitted := allowed.some((rule) => matches(file, rule))
+    # mjs: if (denied || !permitted) rejected.push(file);
+  }
+  # mjs: if (rejected.length) fail("changes outside the approved GUI scope: " + rejected.join(", "));
+}
+
+make summary := [
+  # mjs: "### GUI neuro-autoimprovement profile",
+  # mjs: "",
+  # mjs: "- Repository: " + profile.repository,
+  # mjs: "- UI stack: " + profile.ui_stack.join(", "),
+  # mjs: "- Primary UI surfaces verified: " + profile.primary_ui_surfaces.length,
+  # mjs: "- Changed files checked: " + changed.length,
+  # mjs: "- Human review required: yes",
+  # mjs: "- Direct main writes / auto-merge: disabled",
+  # mjs: "- External model data / telemetry / secrets: denied by default",
+  # mjs: "",
+  # mjs: "This gate validates scope and safety policy; it does not execute or train a neural model.",
+  # mjs: "",
+# mjs: ].join(String.fromCharCode(10));
+
+# mjs: if (process.env.GITHUB_STEP_SUMMARY) {
+  # mjs: try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary, "utf8"); } catch {}
+}
+emit "GUI neuro-profile is valid. Scope and autonomy guardrails are enforced."

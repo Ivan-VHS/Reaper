@@ -1,0 +1,67 @@
+# Converted from Python: integrated/Reaper/tests/test_language_federation.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make REGISTRY := ((ROOT / "federation") / "language-federation.v1.json")
+make PROFILE := ((ROOT / "federation") / "language-profile.v1.json")
+# class LanguageFederationTests(unittest.TestCase)
+# @classmethod
+craft LanguageFederationTests__setUpClass(cls) {
+    # py-assign: cls.registry = json.loads(REGISTRY.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](REGISTRY["read_text"]("utf-8"))
+    # py-assign: cls.profile = json.loads(PROFILE.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](PROFILE["read_text"]("utf-8"))
+}
+
+craft LanguageFederationTests__test_registry_is_versioned_and_names_exactly_four_projects(self) {
+    make _ := self["assertEqual"](self["registry"]["schema"], "ivan-vhs.language-federation.v1")
+    make _ := self["assertEqual"](self["registry"]["contract_version"], "1.0.0")
+    make ids := "[item['id'] for item in self.registry['projects']]"
+    make _ := self["assertEqual"](set(ids), ["reaper", "ventusample", "pytyliki", "oplague"])
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+}
+
+craft LanguageFederationTests__test_all_project_profiles_and_language_ids_are_declared(self) {
+    make projects := "{item['id']: item for item in self.registry['projects']}"
+    make _ := self["assertEqual"](projects["reaper"]["language_ids"], ["reaper"])
+    make _ := self["assertEqual"](projects["ventusample"]["language_ids"], ["ventu", "sonic-language"])
+    make _ := self["assertEqual"](projects["pytyliki"]["language_ids"], ["iron-syntax", "pfl", "system-array"])
+    make _ := self["assertEqual"](projects["oplague"]["language_ids"], ["oplag"])
+    make _ := self["assertEqual"](self["profile"]["project_id"], "reaper")
+}
+
+craft LanguageFederationTests__test_interface_edges_are_unique_and_never_self_edges(self) {
+    make edges := self["registry"]["interfaces"]
+    make ids := "[edge['id'] for edge in edges]"
+    make _ := self["assertEqual"](len(ids), len(set(ids)))
+    each edge in edges {
+        make _ := self["assertIn"](edge["from"], ["reaper", "ventusample", "pytyliki", "oplague"])
+        make _ := self["assertIn"](edge["to"], ["reaper", "ventusample", "pytyliki", "oplague"])
+        make _ := self["assertNotEqual"](edge["from"], edge["to"])
+        make _ := self["assertTrue"](edge["contract"])
+    }
+}
+
+craft LanguageFederationTests__test_existing_and_future_edges_keep_distinct_maturity(self) {
+    make edges := "{item['id']: item for item in self.registry['interfaces']}"
+    make _ := self["assertEqual"](edges["reaper-pytyliki-cabi"]["status"], "implemented")
+    make _ := self["assertEqual"](edges["ventu-reaper-audio-chain"]["status"], "specified_only")
+    make _ := self["assertEqual"](edges["pytyliki-ventu-primitives"]["status"], "planned")
+    make _ := self["assertEqual"](edges["ventu-pytyliki-dsp-ownership"]["status"], "not_applicable")
+    make _ := self["assertEqual"](edges["ventu-pack-manifest-oplage"]["status"], "specified_only")
+}
+
+craft LanguageFederationTests__test_security_invariants_are_deny_by_default(self) {
+    make invariants := self["registry"]["invariants"]
+    make _ := self["assertTrue"](all("(value is True for value in invariants.values())"))
+    make safety := self["profile"]["safety"]
+    make _ := self["assertTrue"](all("(value is True for value in safety.values())"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

@@ -1,0 +1,57 @@
+# DAK Sovereign Fabric — one policy integration surface.
+# Every included contract is admission/policy only until a native provider
+# supplies independently tested hardware and persistence evidence.
+
+import "media_fabric.rpr" as media
+import "hidv.rpr" as hidv
+import "../drivers/udrv_package.rpr" as udrv
+import "../kernel/zanosa_penalty.rpr" as zanosa
+import "../security/neural_sovereign.rpr" as nss
+import "../storage/temporal_fs.rpr" as temporal_fs
+import "../audio/pipeline.rpr" as audio_pipeline
+
+export craft contracts_valid() {
+    make cpu := [0, "x86_64", "GenuineIntel", 0, "online", ["avx2", "avx512f"], 1000, 100]
+    make gpu_row := ["reference-gpu", "1.0", 55, 30, 1024, 8192, 120, 1500, 7000]
+    make gpu_snapshot := [
+        "oplage.gpu-telemetry.v1", "snapshot-1", "2026-12-28T19:00:00Z",
+        "nvidia-smi", "read_only", true, "", false, true, [gpu_row]
+    ]
+    make cpus := [cpu]
+    make hdr := ["hdr10", 1000, 0.005, 1000, 400, false]
+    make memory_plan := [65536, 4, 1, 250]
+    make driver_manifest := [
+        "reference-driver", 1, 1, 1, 2, "x86_64", "pci", 4096,
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ed25519", ["storage.nvme"]
+    ]
+    make neural_pact := [
+        "npu-service", "npu0",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        true, true, true, 4096, 5000
+    ]
+    make task := ["worker", 80, 1000, "ready", 100, 0, 10]
+    make snapshot := [1, 0, "system", "initial", "sha256:reference"]
+    when not media["hdr_metadata_valid"](hdr) { yield false }
+    when not audio_pipeline["pipeline_valid"]([48000, 2, 24, 256, 8192]) { yield false }
+    when not hidv["cpu_inventory_valid"](cpus) { yield false }
+    when not hidv["gpu_snapshot_valid"](gpu_snapshot) { yield false }
+    when not hidv["memory_test_plan_valid"](memory_plan) { yield false }
+    when not udrv["manifest_valid"](driver_manifest) { yield false }
+    when not nss["pact_valid"](neural_pact) { yield false }
+    when not zanosa["task_valid"](task) { yield false }
+    when not temporal_fs["snapshot_record_valid"](snapshot) { yield false }
+    yield true
+}
+
+export craft maturity_ledger() {
+    yield [
+        ["direct-media", "policy-integrated", "decoder-and-display-backend-required"],
+        ["real-time-audio", "existing-format-contract", "native-latency-measurement-required"],
+        ["hidv", "normalized-inventory-policy", "trusted-platform-provider-required"],
+        ["udrv", "admission-policy-integrated", "native-signature-and-transaction-manager-required"],
+        ["zanosa-penalty", "scheduler-policy-integrated", "native-budget-accounting-required"],
+        ["neural-sovereign-shield", "capability-policy-integrated", "isolated-npu-driver-required"],
+        ["temporal-filesystem", "journal-history-policy-integrated", "durable-snapshot-backend-required"]
+    ]
+}

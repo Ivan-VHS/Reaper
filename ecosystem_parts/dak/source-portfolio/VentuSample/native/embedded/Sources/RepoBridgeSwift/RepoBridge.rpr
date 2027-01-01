@@ -1,0 +1,15 @@
+# Converted from Swift: source-portfolio/VentuSample/native/embedded/Sources/RepoBridgeSwift/RepoBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import RepoBridgeC
+
+# / Offline, deterministic Q15 gain helper. It does not open an audio device or run a live engine.
+# swift: public enum VentuEmbeddedDSPBridge {
+    # swift: public enum BridgeError: Error { case invalidArgument }
+
+    craft applyGain(sample, gainQ15) {
+        vary output := 0
+        # swift: guard ventu_gain_q15(sample, gainQ15, &output) == 0 else { throw BridgeError.invalidArgument }
+        yield output
+    }
+}

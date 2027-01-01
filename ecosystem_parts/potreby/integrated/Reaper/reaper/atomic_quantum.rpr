@@ -1,0 +1,338 @@
+# Converted from Python: integrated/Reaper/reaper/atomic_quantum.py
+# Target language: Reaper (.rpr)
+
+# Bounded, deterministic classical quantum-state simulator for Reaper.
+#
+# This module is a state-vector reference model. It does not access quantum hardware.
+# Advanced catalogue entries without a reviewed kernel are reported as catalogued-only.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import random
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Iterable
+make MAX_QUBITS := 10
+make MAX_AMPLITUDES := bin_op("LShift", 1, MAX_QUBITS)
+make _TOLERANCE := 1e-10
+make _CATALOGUE := Path(__file__)["with_name"]("atomic_quantum_catalogue.v1.json")
+# class AtomicQuantumError(ValueError)
+# Invalid state, operation, or simulation parameter.
+# class KernelUnavailableError(AtomicQuantumError)
+# The function is catalogued but has no reviewed numerical kernel yet.
+# class QuantumRegister
+# py-ann: qubits: int
+# py-ann: amplitudes: list[complex]
+craft QuantumRegister__copy(self) {
+    yield QuantumRegister(self["qubits"], list(self["amplitudes"]))
+}
+
+craft QuantumRegister__validate(self, normalized) {
+    if (isinstance(self["qubits"], bool) or (not ((1 <= self["qubits"]) and (self["qubits"] <= MAX_QUBITS)))) {
+        # py-stmt: raise AtomicQuantumError(f'qubits must be in 1..{MAX_QUBITS}')
+    }
+    if (len(self["amplitudes"]) != bin_op("LShift", 1, self["qubits"])) {
+        # py-stmt: raise AtomicQuantumError('amplitude vector size does not match qubit count')
+    }
+    if any("(not (math.isfinite(a.real) and math.isfinite(a.imag)) for a in self.amplitudes)") {
+        # py-stmt: raise AtomicQuantumError('amplitudes must be finite')
+    }
+    make norm := math["fsum"]("(abs(a) ** 2 for a in self.amplitudes)")
+    if ((norm <= 0.0) or (not math["isfinite"](norm))) {
+        # py-stmt: raise AtomicQuantumError('state norm must be finite and positive')
+    }
+    if (normalized and (abs((norm - 1.0)) > 1e-08)) {
+        # py-stmt: raise AtomicQuantumError('state vector must be normalized')
+    }
+}
+
+craft _probability(value, name) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise TypeError(f'{name} must be a real number')
+    }
+    make result := float(value)
+    if ((not math["isfinite"](result)) or (not ((0.0 <= result) and (result <= 1.0)))) {
+        # py-stmt: raise AtomicQuantumError(f'{name} must be finite and in [0, 1]')
+    }
+    yield result
+}
+
+craft _qubit(register, target) {
+    make _ := register["validate"]()
+    if (isinstance(target, bool) or (not isinstance(target, int)) or (not ((0 <= target) and (target < register["qubits"])))) {
+        # py-stmt: raise AtomicQuantumError('target qubit is outside the register')
+    }
+    yield target
+}
+
+craft zero_state(qubits) {
+    if (isinstance(qubits, bool) or (not isinstance(qubits, int)) or (not ((1 <= qubits) and (qubits <= MAX_QUBITS)))) {
+        # py-stmt: raise AtomicQuantumError(f'qubits must be an integer in 1..{MAX_QUBITS}')
+    }
+    make amplitudes := ([nothing] * bin_op("LShift", 1, qubits))
+    # py-assign: amplitudes[0] = 1 + 0j
+    vary _tmp_assign := (1 + nothing)
+    yield QuantumRegister(qubits, amplitudes)
+}
+
+craft basis_state(qubits, index) {
+    make register := zero_state(qubits)
+    if (isinstance(index, bool) or (not isinstance(index, int)) or (not ((0 <= index) and (index < len(register["amplitudes"]))))) {
+        # py-stmt: raise AtomicQuantumError('basis index is outside the register')
+    }
+    # py-assign: register.amplitudes = [0j] * len(register.amplitudes)
+    vary _tmp_assign := ([nothing] * len(register["amplitudes"]))
+    # py-assign: register.amplitudes[index] = 1 + 0j
+    change _tmp_assign := (1 + nothing)
+    yield register
+}
+
+craft normalize(register) {
+    make _ := register["validate"](false)
+    make norm := math["sqrt"](math["fsum"]("(abs(a) ** 2 for a in register.amplitudes)"))
+    if ((not math["isfinite"](norm)) or (norm <= 0)) {
+        # py-stmt: raise AtomicQuantumError('cannot normalize a zero or non-finite state')
+    }
+    # py-assign: register.amplitudes = [a / norm for a in register.amplitudes]
+    vary _tmp_assign := "[a / norm for a in register.amplitudes]"
+    make _ := register["validate"]()
+    yield register
+}
+
+craft reset(register) {
+    make _ := register["validate"](false)
+    # py-assign: register.amplitudes = [0j] * len(register.amplitudes)
+    vary _tmp_assign := ([nothing] * len(register["amplitudes"]))
+    # py-assign: register.amplitudes[0] = 1 + 0j
+    change _tmp_assign := (1 + nothing)
+    yield register
+}
+
+craft _pairs(qubits, target) {
+    make mask := bin_op("LShift", 1, target)
+    each base in range(bin_op("LShift", 1, qubits)) {
+        if (not bin_op("BitAnd", base, mask)) {
+            make _ := "(yield (base, base | mask))"
+        }
+    }
+}
+
+craft hadamard(register, target) {
+    change target := _qubit(register, target)
+    make scale := (1 / math["sqrt"](2))
+    each _item in _pairs(register["qubits"], target) {
+        # py-assign: a0, a1 = (register.amplitudes[zero], register.amplitudes[one])
+        vary _tmp_assign := [register["amplitudes"][zero], register["amplitudes"][one]]
+        make a0 := _tmp_assign[0]
+        make a1 := _tmp_assign[1]
+        # py-assign: register.amplitudes[zero] = (a0 + a1) * scale
+        change _tmp_assign := ((a0 + a1) * scale)
+        # py-assign: register.amplitudes[one] = (a0 - a1) * scale
+        change _tmp_assign := ((a0 - a1) * scale)
+    }
+    make _ := register["validate"]()
+    yield register
+}
+
+craft phase_rotate(register, target, theta) {
+    change target := _qubit(register, target)
+    if (isinstance(theta, bool) or (not isinstance(theta, [int, float])) or (not math["isfinite"](float(theta)))) {
+        # py-stmt: raise AtomicQuantumError('theta must be a finite real angle')
+    }
+    make phase := complex(math["cos"](float(theta)), math["sin"](float(theta)))
+    each _item in _pairs(register["qubits"], target) {
+        # py-aug: register.amplitudes[one] *= phase
+    }
+    make _ := register["validate"]()
+    yield register
+}
+
+craft pauli_x(register, target) {
+    change target := _qubit(register, target)
+    each _item in _pairs(register["qubits"], target) {
+        # py-assign: register.amplitudes[zero], register.amplitudes[one] = (register.amplitudes[one], register.amplitudes[zero])
+        vary _tmp_assign := [register["amplitudes"][one], register["amplitudes"][zero]]
+    }
+    make _ := register["validate"]()
+    yield register
+}
+
+craft pauli_z(register, target) {
+    change target := _qubit(register, target)
+    each _item in _pairs(register["qubits"], target) {
+        # py-aug: register.amplitudes[one] *= -1
+    }
+    make _ := register["validate"]()
+    yield register
+}
+
+craft cnot(register, control, target) {
+    change control := _qubit(register, control)
+    change target := _qubit(register, target)
+    if (control == target) {
+        # py-stmt: raise AtomicQuantumError('control and target qubits must differ')
+    }
+    # py-assign: control_mask, target_mask = (1 << control, 1 << target)
+    vary _tmp_assign := [bin_op("LShift", 1, control), bin_op("LShift", 1, target)]
+    make control_mask := _tmp_assign[0]
+    make target_mask := _tmp_assign[1]
+    each index in range(len(register["amplitudes"])) {
+        if (bin_op("BitAnd", index, control_mask) and (not bin_op("BitAnd", index, target_mask))) {
+            make other := bin_op("BitOr", index, target_mask)
+            # py-assign: register.amplitudes[index], register.amplitudes[other] = (register.amplitudes[other], register.amplitudes[index])
+            change _tmp_assign := [register["amplitudes"][other], register["amplitudes"][index]]
+        }
+    }
+    make _ := register["validate"]()
+    yield register
+}
+
+craft swap(register, left, right) {
+    change left := _qubit(register, left)
+    change right := _qubit(register, right)
+    if (left == right) {
+        yield register
+    }
+    # py-assign: a, b = (1 << left, 1 << right)
+    vary _tmp_assign := [bin_op("LShift", 1, left), bin_op("LShift", 1, right)]
+    make a := _tmp_assign[0]
+    make b := _tmp_assign[1]
+    each index in range(len(register["amplitudes"])) {
+        if ((not bin_op("BitAnd", index, a)) and bin_op("BitAnd", index, b)) {
+            make other := bin_op("BitXor", bin_op("BitXor", index, a), b)
+            # py-assign: register.amplitudes[index], register.amplitudes[other] = (register.amplitudes[other], register.amplitudes[index])
+            change _tmp_assign := [register["amplitudes"][other], register["amplitudes"][index]]
+        }
+    }
+    make _ := register["validate"]()
+    yield register
+}
+
+craft bell_pair() {
+    make register := zero_state(2)
+    make _ := hadamard(register, 0)
+    make _ := cnot(register, 0, 1)
+    yield register
+}
+
+craft ghz_state(qubits) {
+    make register := zero_state(qubits)
+    make _ := hadamard(register, 0)
+    each target in range(1, qubits) {
+        make _ := cnot(register, 0, target)
+    }
+    yield register
+}
+
+craft probabilities(register) {
+    make _ := register["validate"]()
+    yield "[abs(amplitude) ** 2 for amplitude in register.amplitudes]"
+}
+
+craft measure_z(register, target) {
+    change target := _qubit(register, target)
+    if (sample == nothing) {
+        make sample := random["Random"](seed)["random"]()
+    }
+    make value := float(sample)
+    if ((not math["isfinite"](value)) or (not ((0.0 <= value) and (value < 1.0)))) {
+        # py-stmt: raise AtomicQuantumError('measurement sample must be in [0, 1)')
+    }
+    make probability_one := math["fsum"]("(abs(register.amplitudes[i]) ** 2 for i in range(len(register.amplitudes)) if i & 1 << target)")
+    make outcome := pick((value < probability_one), 1, 0)
+    make mask := bin_op("LShift", 1, target)
+    # py-assign: register.amplitudes = [a if bool(i & mask) == bool(outcome) else 0j for i, a in enumerate(register.amplitudes)]
+    vary _tmp_assign := "[a if bool(i & mask) == bool(outcome) else 0j for i, a in enumerate(register.amplitudes)]"
+    make _ := normalize(register)
+    yield outcome
+}
+
+craft dephase(register, target, probability) {
+    change target := _qubit(register, target)
+    make p := _probability(probability)
+    if (random["Random"](seed)["random"]() < p) {
+        make _ := pauli_z(register, target)
+    }
+    yield register
+}
+
+craft amplitude_damp(register, target, gamma) {
+    change target := _qubit(register, target)
+    make g := _probability(gamma, "gamma")
+    make p1 := math["fsum"]("(abs(register.amplitudes[i]) ** 2 for i in range(len(register.amplitudes)) if i & 1 << target)")
+    make jump_probability := min(1.0, (g * p1))
+    make jump := (random["Random"](seed)["random"]() < jump_probability)
+    make mask := bin_op("LShift", 1, target)
+    make updated := list(register["amplitudes"])
+    if jump {
+        vary scale := math["sqrt"](g)
+        each _item in _pairs(register["qubits"], target) {
+            # py-assign: updated[zero], updated[one] = (register.amplitudes[one] * scale, 0j)
+            vary _tmp_assign := [(register["amplitudes"][one] * scale), nothing]
+        }
+    } else {
+        vary scale := math["sqrt"]((1.0 - g))
+        each _item in _pairs(register["qubits"], target) {
+            # py-assign: updated[zero], updated[one] = (register.amplitudes[zero], register.amplitudes[one] * scale)
+            vary _tmp_assign := [register["amplitudes"][zero], (register["amplitudes"][one] * scale)]
+        }
+    }
+    # py-assign: register.amplitudes = updated
+    vary _tmp_assign := updated
+    yield normalize(register)
+}
+
+craft fidelity(left, right) {
+    make _ := left["validate"]()
+    make _ := right["validate"]()
+    if (left["qubits"] != right["qubits"]) {
+        # py-stmt: raise AtomicQuantumError('registers must have equal qubit counts')
+    }
+    make overlap := sum("(a.conjugate() * b for a, b in zip(left.amplitudes, right.amplitudes))")
+    yield min(1.0, max(0.0, (abs(overlap) ** 2)))
+}
+
+craft telemetry(register) {
+    make probs := probabilities(register)
+    make entropy := (-math["fsum"]("(p * math.log2(p) for p in probs if p > 0.0)"))
+    yield {"qubits": register["qubits"], "norm": math["fsum"](probs), "measurement_entropy_bits": entropy, "purity_pure_state": 1.0, "most_probable_basis": max(range(len(probs)), probs["__getitem__"]), "max_probability": max(probs), "execution_model": "bounded_classical_simulation", "quality": "simulated"}
+}
+
+make SIMULATED_KERNELS := frozenset(["qubit_phase_rotate_02", "atom_ground_reset_03", "state_amplitude_normalize_04", "entangle_bell_pair_23", "entangle_ghz_ring_24", "measure_projective_z_45", "measure_fidelity_ref_59", "noise_amplitude_damp_69"])
+craft function_catalog() {
+    # py-try
+    make data := json["loads"](_CATALOGUE["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise AtomicQuantumError(f'cannot load atomic quantum catalogue: {error}') from error
+    make functions := data["get"]("functions")
+    if ((data["get"]("function_count") != 133) or (not isinstance(functions, list)) or (len(functions) != 133)) {
+        # py-stmt: raise AtomicQuantumError('atomic quantum catalogue must contain exactly 133 functions')
+    }
+    make ids := "[item.get('id') for item in functions]"
+    if (len(set(ids)) != 133) {
+        # py-stmt: raise AtomicQuantumError('atomic quantum function IDs must be unique')
+    }
+    yield "[{**item, 'status': 'simulated' if item['id'] in SIMULATED_KERNELS else 'catalogued-only'} for item in functions]"
+}
+
+craft get_function(function_id) {
+    if (not isinstance(function_id, str)) {
+        # py-stmt: raise TypeError('function_id must be text')
+    }
+    each item in function_catalog() {
+        if (item["id"] == function_id) {
+            yield item
+        }
+    }
+    # py-stmt: raise AtomicQuantumError(f'unknown atomic quantum function: {function_id!r}')
+}
+
+craft require_kernel(function_id) {
+    make item := get_function(function_id)
+    if (item["status"] != "simulated") {
+        # py-stmt: raise KernelUnavailableError(f'{function_id} is catalogued but has no reviewed numerical kernel yet')
+    }
+    yield item
+}
+
+make __all__ := ["MAX_QUBITS", "AtomicQuantumError", "KernelUnavailableError", "QuantumRegister", "zero_state", "basis_state", "normalize", "reset", "hadamard", "phase_rotate", "pauli_x", "pauli_z", "cnot", "swap", "bell_pair", "ghz_state", "probabilities", "measure_z", "dephase", "amplitude_damp", "fidelity", "telemetry", "function_catalog", "get_function", "require_kernel", "SIMULATED_KERNELS"]

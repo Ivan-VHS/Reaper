@@ -1,0 +1,112 @@
+# Converted from Python: integrated/Reaper/tests/test_workspace_apply.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.apps.common import ApplicationInputError
+# py-import: from reaper.apps.application_forge import run as forge
+# py-import: from reaper.apps.workspace_apply import run as apply_scaffold
+craft request() {
+    yield {"task": "scaffold", "project": {"id": "visual-workbench", "name": "Visual Workbench", "domain": "visual", "version": "0.1.0", "targets": ["linux-x86_64"]}, "requirements": [{"id": "svg-export", "title": "Export safe SVG assets", "description": "Create deterministic escaped SVG output.", "capability_id": "visual.svg-primitives", "acceptance": ["Produces valid SVG", "Escapes untrusted text"]}], "inventory": {}}
+}
+
+# class WorkspaceApplyTests(unittest.TestCase)
+craft WorkspaceApplyTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.scaffold = forge(request())
+    change _tmp_assign := forge(request())
+    # py-assign: self.approval = {'approved': True, 'plan_id': self.scaffold['plan']['plan_id'], 'approved_by': 'local-operator', 'approved_at_utc': '2026-12-05T12:00:00Z', 'scope': 'create-only', 'acknowledged_risks': True}
+    change _tmp_assign := {"approved": true, "plan_id": self["scaffold"]["plan"]["plan_id"], "approved_by": "local-operator", "approved_at_utc": "2026-12-05T12:00:00Z", "scope": "create-only", "acknowledged_risks": true}
+}
+
+craft WorkspaceApplyTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft WorkspaceApplyTests__invoke(self) {
+    yield apply_scaffold({"workspace_root": str((root or self["root"])), "scaffold": (scaffold or self["scaffold"]), "approval": (approval or self["approval"])})
+}
+
+craft WorkspaceApplyTests__test_materializes_verified_scaffold_files_after_explicit_approval(self) {
+    make result := self["invoke"]()
+    make _ := self["assertEqual"](result["schema"], "reaper.application-forge.workspace-application.v1")
+    make _ := self["assertGreater"](result["created_file_count"], 0)
+    make _ := self["assertTrue"](result["execution_policy"]["files_written"])
+    make _ := self["assertFalse"](result["execution_policy"]["processes_started"])
+    each row in result["files"] {
+        make path := (self["root"] / row["path"])
+        make _ := self["assertTrue"](path["is_file"]())
+        make _ := self["assertEqual"](hashlib["sha256"](path["read_bytes"]())["hexdigest"](), row["sha256"])
+    }
+}
+
+craft WorkspaceApplyTests__test_create_only_never_overwrites_existing_files(self) {
+    make first := self["invoke"]()
+    make existing := (self["root"] / first["files"][0]["path"])
+    make before := existing["read_bytes"]()
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'refuses existing path')
+    make _ := self["invoke"]()
+    make _ := self["assertEqual"](existing["read_bytes"](), before)
+}
+
+craft WorkspaceApplyTests__test_rejects_unapproved_or_plan_mismatched_writes(self) {
+    vary bad := dict(self["approval"], false)
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'explicit approval')
+    make _ := self["invoke"](bad)
+    change bad := dict(self["approval"], ("0" * 24))
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'does not match')
+    make _ := self["invoke"](bad)
+}
+
+craft WorkspaceApplyTests__test_rejects_hash_tampering_path_traversal_and_reserved_metadata(self) {
+    vary bad_scaffold := dict(self["scaffold"])
+    # py-assign: bad_scaffold['files'] = [dict(self.scaffold['files'][0], content='tampered')]
+    vary _tmp_assign := [dict(self["scaffold"]["files"][0], "tampered")]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'hash mismatch')
+    make _ := self["invoke"](bad_scaffold)
+    change bad_scaffold := dict(self["scaffold"])
+    # py-assign: bad_scaffold['files'] = [{'path': '../outside.txt', 'content': 'bad', 'sha256': hashlib.sha256(b'bad').hexdigest()}]
+    change _tmp_assign := [{"path": "../outside.txt", "content": "bad", "sha256": hashlib["sha256"]("b'bad'")["hexdigest"]()}]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'unsafe')
+    make _ := self["invoke"](bad_scaffold)
+    # py-assign: bad_scaffold['files'] = [{'path': '.git/config', 'content': 'bad', 'sha256': hashlib.sha256(b'bad').hexdigest()}]
+    change _tmp_assign := [{"path": ".git/config", "content": "bad", "sha256": hashlib["sha256"]("b'bad'")["hexdigest"]()}]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'metadata')
+    make _ := self["invoke"](bad_scaffold)
+}
+
+craft WorkspaceApplyTests__test_rejects_symlinked_parent_and_non_directory_root(self) {
+    make outside := (self["root"] / "outside")
+    make _ := outside["mkdir"]()
+    make link := (self["root"] / "linked")
+    # py-try
+    make _ := link["symlink_to"](outside, true)
+    # py-except (OSError, NotImplementedError)
+    make _ := self["skipTest"]("symlink creation is unavailable")
+    make bad_scaffold := dict(self["scaffold"])
+    make original := self["scaffold"]["files"][0]
+    # py-assign: bad_scaffold['files'] = [dict(original, path='linked/escaped.txt')]
+    vary _tmp_assign := [dict(original, "linked/escaped.txt")]
+    # py-with: self.assertRaisesRegex(ApplicationInputError, 'symbolic link')
+    make _ := self["invoke"](bad_scaffold)
+    # py-with: self.assertRaises(ApplicationInputError)
+    make _ := self["invoke"]((outside / "missing"))
+}
+
+craft WorkspaceApplyTests__test_approval_is_explicitly_unverified_and_does_not_execute_code(self) {
+    make result := self["invoke"]()
+    make _ := self["assertFalse"](result["approval"]["cryptographic_identity_verified"])
+    make _ := self["assertFalse"](result["execution_policy"]["tests_executed"])
+    make _ := self["assertFalse"](result["execution_policy"]["network_accessed"])
+    make _ := self["assertFalse"](result["execution_policy"]["arbitrary_commands_executed"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

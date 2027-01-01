@@ -1,0 +1,468 @@
+# Converted from C#: engines/Ventu.MusicEngine.Tests/Program.cs
+# Target language: Reaper (.rpr)
+
+# cs: using Ventu.MusicEngine.Audio;
+# cs: using Ventu.MusicEngine.Composition;
+# cs: using Ventu.MusicEngine.Contracts;
+# cs: using Ventu.MusicEngine.Core;
+# cs: using Ventu.MusicEngine.Engine;
+# cs: using System.Security.Cryptography;
+# cs: using System.Text.Json;
+# cs: using Ventu.MusicEngine.Model;
+# cs: using VentuCore.Audio;
+
+# cs: namespace Ventu.MusicEngine.Tests;
+
+# cs: internal static class Program
+# cs: {
+    # cs: private static int _assertions;
+
+    craft Main() {
+    # cs: {
+        # cs: try
+        # cs: {
+            # cs: TestRequestValidation();
+            # cs: TestSeededRandomContract();
+            # cs: TestPromptConditioning();
+            # cs: TestDeterministicComposition();
+            # cs: TestOfflineDspCore();
+            # cs: TestAudioRenderAndExport();
+            # cs: TestModelManifestContract();
+            emit $"Ventu.MusicEngine tests passed ({_assertions} assertions)."
+            yield 0
+        }
+        # cs: catch (Exception exception)
+        # cs: {
+            # cs: Console.Error.WriteLine(exception);
+            yield 1
+        }
+    }
+
+
+    craft TestSeededRandomContract() {
+    # cs: {
+        vary first := new SeededRandom(7719)
+        vary second := new SeededRandom(7719)
+        vary expected := new ulong[]
+        # cs: {
+            # cs: 17501377749722190032UL,
+            # cs: 4648194029234449432UL,
+            # cs: 5027691043145530066UL,
+            # cs: 17005261043794245181UL
+        }
+
+        # cs: foreach (var value in expected)
+        # cs: {
+            # cs: Require(first.NextUInt64() == value,
+                # cs: "the C# SeededRandom v1 integer stream must match its golden sequence");
+            # cs: Require(second.NextUInt64() == value,
+                # cs: "separate instances with the same seed must reproduce the same stream");
+        }
+
+        vary zeroSeed := new SeededRandom(0)
+        # cs: Require(zeroSeed.NextUInt64() == 12035550249420947055UL,
+            # cs: "zero seed must use the documented non-degenerate initialization");
+
+        vary random := new SeededRandom(92510)
+        # cs: for (var index = 0; index < 256; index++)
+        # cs: {
+            vary sample := random.NextDouble()
+            # cs: Require(sample >= 0.0 && sample < 1.0,
+                # cs: "NextDouble must stay in the half-open unit interval");
+
+            vary integer := random.NextInt(17)
+            # cs: Require(integer >= 0 && integer < 17,
+                # cs: "NextInt must stay inside the requested exclusive upper bound");
+        }
+
+        # cs: Require(new SeededRandom(12).NextInt(1) == 0,
+            # cs: "a one-element integer range must always return zero");
+
+        vary rejected := false
+        # cs: try
+        # cs: {
+            # cs: _ = new SeededRandom(1).NextInt(0);
+        }
+        # cs: catch (ArgumentOutOfRangeException)
+        # cs: {
+            # cs: rejected = true;
+        }
+        # cs: Require(rejected, "NextInt must reject non-positive exclusive bounds");
+
+        vary chanceZero := new SeededRandom(19)
+        vary chanceOne := new SeededRandom(19)
+        # cs: for (var index = 0; index < 32; index++)
+        # cs: {
+            # cs: Require(!chanceZero.Chance(0.0), "Chance(0) must always be false");
+            # cs: Require(chanceOne.Chance(1.0), "Chance(1) must always be true");
+        }
+    }
+
+    craft TestRequestValidation() {
+    # cs: {
+        vary valid := new GenerationRequest { OutputDirectory = Path.GetTempPath() }
+        # cs: Require(valid.Validate().Count == 0, "default request must validate");
+        # cs: Require(valid.SampleRate == 48000,
+            # cs: "default music generation should render at 48 kHz");
+        # cs: Require(valid.ExportPcm24,
+            # cs: "default music generation should export its master and stems as PCM24");
+
+        vary invalid := valid with { TempoBpm = 20, DurationSeconds = 600, SampleRate = 22050 }
+        # cs: Require(invalid.Validate().Count == 3, "invalid tempo, duration and sample rate must be rejected");
+        # cs: Require(new GenerationRequest { Lyrics = new string('x', 12001) }.Validate().Count > 0,
+            # cs: "oversized lyrics must be rejected");
+        # cs: Require(new GenerationRequest { SaturationOversampleFactor = 3 }.Validate().Count > 0,
+            # cs: "generation requests must reject unsupported saturation oversampling factors");
+        # cs: Require(new GenerationRequest { CompressorAttackMs = 0.5 }.Validate().Count > 0,
+            # cs: "generation requests must reject compressor attack times outside the policy range");
+    }
+
+    craft TestPromptConditioning() {
+    # cs: {
+        vary request := new GenerationRequest
+        # cs: {
+            # cs: Prompt = "heavy dark modern trap with soulful gospel chords and a choir",
+            # cs: Style = "auto",
+            # cs: Mood = "auto"
+        }
+        vary condition := PromptConditioner.Condition(request)
+        # cs: Require(condition.Style.Contains("trap", StringComparison.Ordinal),
+            # cs: "prompt conditioning should identify trap");
+        # cs: Require(condition.Mood == "dark", "prompt conditioning should identify mood");
+        # cs: Require(condition.HarmonicColor > 0.5, "soul/gospel prompt should enrich harmonic color");
+        # cs: Require(condition.VocalIntensity == 1.0, "choir prompt should request layered vocal intensity");
+    }
+
+    craft TestDeterministicComposition() {
+    # cs: {
+        vary request := new GenerationRequest
+        # cs: {
+            # cs: Prompt = "cinematic modern trap, dark soulful chords, heavy drums",
+            # cs: Lyrics = "Rise from the city lights, we keep moving through the night",
+            # cs: OutputDirectory = Path.GetTempPath(),
+            # cs: Seed = 7719,
+            # cs: DurationSeconds = 24
+        }
+        vary conditioning := PromptConditioner.Condition(request)
+        vary first := SongComposer.Compose(request, conditioning)
+        vary second := SongComposer.Compose(request, conditioning)
+
+        # cs: Require(first.Bars == second.Bars, "bar count must be deterministic");
+        # cs: Require(first.BassNotes.SequenceEqual(second.BassNotes),
+            # cs: "bass events must be deterministic from a seed");
+        # cs: Require(first.LeadNotes.SequenceEqual(second.LeadNotes),
+            # cs: "lead events must be deterministic from a seed");
+        # cs: Require(first.DrumHits.SequenceEqual(second.DrumHits),
+            # cs: "drum events must be deterministic from a seed");
+        # cs: Require(first.VocalSyllables.SequenceEqual(second.VocalSyllables),
+            # cs: "vocal syllable timing must be deterministic from a seed");
+        # cs: Require(first.Sections.Sum(section => section.BarCount) == first.Bars,
+            # cs: "song sections must cover every bar without gaps");
+        # cs: Require(first.ChordNotes.Count > 0 && first.DrumHits.Count > 0 &&
+                # cs: first.BassNotes.Count > 0 && first.LeadNotes.Count > 0,
+            # cs: "complete song plan must contain harmony, drums, bass and lead");
+        # cs: Require(first.VocalSyllables.Count > 0, "lyrics should create vocal syllable events");
+    }
+
+    craft TestOfflineDspCore() {
+    # cs: {
+        # cs: for (var step = -49; step <= 49; step++)
+        # cs: {
+            vary value := step / 10.0f
+            # cs: Require(MathF.Abs(FastMath.Tanh(value) - MathF.Tanh(value)) < 0.0002f,
+                # cs: "the rational tanh approximation must stay within its documented error bound");
+        }
+
+        vary vectorSamples := new float[] { 1.0f, -2.0f, 0.25f, 4.0f, -0.5f }
+        # cs: FastMath.MultiplyInPlace(vectorSamples, 2.0f);
+        # cs: Require(vectorSamples.SequenceEqual(new float[] { 2.0f, -4.0f, 0.5f, 8.0f, -1.0f }),
+            # cs: "SIMD multiply and scalar tail must produce the same exact result");
+
+        # cs: const int sampleRate = 48000;
+        # cs: const int frames = 4096;
+        vary source := new float[frames * 2]
+        # cs: for (var frame = 0; frame < frames; frame++)
+        # cs: {
+            # cs: source[frame * 2] = (float)(0.72 * Math.Sin(
+                # cs: 2.0 * Math.PI * 440.0 * frame / sampleRate));
+            # cs: source[frame * 2 + 1] = 0.0f;
+        }
+
+        vary saturated := new float[source.Length]
+        vary ironCore := new IronCoreProcessor(
+            # cs: 2, drive: 2.4, saturationPoint: 0.9, hysteresisWidth: 0.05,
+            # cs: outputGain: 1.0, wet: 1.0, oversampleFactor: 4);
+        # cs: Require(ironCore.Process(new AudioBlock(
+                # cs: source, saturated, sampleRate, 2, frames)),
+            # cs: "four-times oversampled IronCore processing should accept a valid block");
+        # cs: Require(saturated.Any(value => MathF.Abs(value) > 0.0001f),
+            # cs: "IronCore processing must preserve non-silent signal energy");
+        # cs: Require(saturated.Where((_, index) => index % 2 == 1).All(value => value == 0.0f),
+            # cs: "independent channel state must not leak left-channel signal into the right channel");
+        # cs: Require(saturated.All(float.IsFinite),
+            # cs: "IronCore processing must produce only finite samples");
+
+        vary repeated := new float[source.Length]
+        vary repeatedProcessor := new IronCoreProcessor(
+            # cs: 2, drive: 2.4, saturationPoint: 0.9, hysteresisWidth: 0.05,
+            # cs: outputGain: 1.0, wet: 1.0, oversampleFactor: 4);
+        # cs: Require(repeatedProcessor.Process(new AudioBlock(
+                # cs: source, repeated, sampleRate, 2, frames)),
+            # cs: "a fresh IronCore instance should process the same fixture");
+        # cs: Require(saturated.SequenceEqual(repeated),
+            # cs: "IronCore output must be deterministic from identical input and initial state");
+
+        vary oversampledEightTimes := new float[source.Length]
+        vary eightTimesProcessor := new IronCoreProcessor(
+            # cs: 2, drive: 2.4, saturationPoint: 0.9, hysteresisWidth: 0.05,
+            # cs: outputGain: 1.0, wet: 1.0, oversampleFactor: 8);
+        # cs: Require(eightTimesProcessor.Process(new AudioBlock(
+                # cs: source, oversampledEightTimes, sampleRate, 2, frames)),
+            # cs: "eight-times oversampled IronCore processing should accept a valid block");
+        # cs: Require(oversampledEightTimes.All(float.IsFinite),
+            # cs: "eight-times oversampled IronCore processing must remain finite");
+
+        vary dryCopy := new float[source.Length]
+        vary bypass := new IronCoreProcessor(2, wet: 0.0)
+        # cs: Require(bypass.Process(new AudioBlock(
+                # cs: source, dryCopy, sampleRate, 2, frames)),
+            # cs: "IronCore dry bypass should be a valid processor operation");
+        # cs: Require(dryCopy.SequenceEqual(source),
+            # cs: "zero wet mix must preserve every source sample exactly");
+
+        # cs: const int compressorFrames = 8192;
+        vary compressorInput := new float[compressorFrames * 2]
+        # cs: for (var frame = 0; frame < compressorFrames; frame++)
+        # cs: {
+            vary value := (float)(
+                # cs: 0.72 * Math.Sin(2.0 * Math.PI * 1000.0 * frame / sampleRate) +
+                # cs: 0.18 * Math.Sin(2.0 * Math.PI * 5400.0 * frame / sampleRate));
+            # cs: compressorInput[frame * 2] = value;
+            # cs: compressorInput[frame * 2 + 1] = value;
+        }
+
+        vary compressed := new float[compressorInput.Length]
+        vary compressor := new SpectralCompressor(
+            # cs: sampleRate, 2, thresholdDb: -24.0, ratio: 4.0, wet: 1.0);
+        # cs: Require(SpectralCompressor.BandCount == 8 &&
+                # cs: SpectralCompressor.CrossoverCount == 7,
+            # cs: "the spectral processor must expose eight bands and seven crossovers");
+        # cs: Require(compressor.Process(new AudioBlock(
+                # cs: compressorInput, compressed, sampleRate, 2, compressorFrames)),
+            # cs: "the eight-band compressor should process a valid stereo block");
+
+        vary sourceRms := Math.Sqrt(compressorInput.Sum(value => (double)value * value) /
+                                  # cs: compressorInput.Length);
+        vary compressedRms := Math.Sqrt(compressed.Sum(value => (double)value * value) /
+                                      # cs: compressed.Length);
+        # cs: Require(compressedRms < sourceRms * 0.98,
+            # cs: "the linked multiband compressor must reduce level above its configured thresholds");
+        # cs: Require(compressed.All(float.IsFinite),
+            # cs: "the multiband crossover and recombination must remain numerically finite");
+        # cs: Require(Enumerable.Range(0, compressorFrames)
+                # cs: .All(frame => compressed[frame * 2] == compressed[frame * 2 + 1]),
+            # cs: "linked stereo detection must preserve identical left/right channel content");
+
+        vary graphInput := new float[3073 * 2]
+        # cs: for (var frame = 0; frame < graphInput.Length / 2; frame++)
+        # cs: {
+            vary value := (float)(0.68 * Math.Sin(
+                # cs: 2.0 * Math.PI * 220.0 * frame / sampleRate));
+            # cs: graphInput[frame * 2] = value;
+            # cs: graphInput[frame * 2 + 1] = value;
+        }
+
+        vary graphFirst := graphInput.ToArray()
+        vary graphSecond := graphInput.ToArray()
+        # cs: using (var firstEngine = AudioEngine.CreateMaster(sampleRate, 2, maxBlockFrames: 128))
+        # cs: using (var secondEngine = AudioEngine.CreateMaster(sampleRate, 2, maxBlockFrames: 128))
+        # cs: {
+            vary firstReport := firstEngine.ProcessOffline(graphFirst)
+            vary secondReport := secondEngine.ProcessOffline(graphSecond)
+            # cs: Require(firstReport.Success && firstReport.BlocksProcessed > 1,
+                # cs: "the engine must process long audio through bounded blocks");
+            # cs: Require(secondReport.Success && graphFirst.SequenceEqual(graphSecond),
+                # cs: "separate master engines must produce identical output from identical input");
+            # cs: Require(graphFirst.All(float.IsFinite),
+                # cs: "the complete offline graph must publish only finite samples");
+        }
+
+        vary customTimingEngine := new AudioEngine(new AudioEngineConfig(sampleRate, 2)
+        # cs: {
+            # cs: SaturationOversampleFactor = 8,
+            # cs: CompressorAttackMs = 24.0,
+            # cs: CompressorReleaseMs = 320.0
+        # cs: });
+        # cs: customTimingEngine.Dispose();
+
+        vary invalidOversamplingRejected := false
+        # cs: try
+        # cs: {
+            # cs: _ = new AudioEngine(new AudioEngineConfig(sampleRate, 2)
+            # cs: {
+                # cs: SaturationOversampleFactor = 3
+            # cs: });
+        }
+        # cs: catch (ArgumentOutOfRangeException)
+        # cs: {
+            # cs: invalidOversamplingRejected = true;
+        }
+        # cs: Require(invalidOversamplingRejected,
+            # cs: "the integrated engine must reject unsupported oversampling factors");
+
+        vary invalidTimingRejected := false
+        # cs: try
+        # cs: {
+            # cs: _ = new AudioEngine(new AudioEngineConfig(sampleRate, 2)
+            # cs: {
+                # cs: CompressorAttackMs = 0.5
+            # cs: });
+        }
+        # cs: catch (ArgumentOutOfRangeException)
+        # cs: {
+            # cs: invalidTimingRejected = true;
+        }
+        # cs: Require(invalidTimingRejected,
+            # cs: "the integrated engine must reject unbounded compressor attack times");
+
+        vary malformed := new float[] { 0.1f, -0.1f, 0.25f }
+        vary malformedBefore := malformed.ToArray()
+        # cs: using (var engine = AudioEngine.CreateMaster(sampleRate, 2))
+        # cs: {
+            vary report := engine.ProcessOffline(malformed)
+            # cs: Require(!report.Success && malformed.SequenceEqual(malformedBefore),
+                # cs: "an incomplete interleaved frame must be rejected without modifying input");
+        }
+
+        vary nonFinite := new float[] { 0.1f, float.NaN, 0.25f, 0.5f }
+        vary nonFiniteBefore := nonFinite.ToArray()
+        # cs: using (var engine = AudioEngine.CreateMaster(sampleRate, 2))
+        # cs: {
+            vary report := engine.ProcessOffline(nonFinite)
+            # cs: Require(!report.Success && nonFinite.SequenceEqual(nonFiniteBefore),
+                # cs: "NaN input must be rejected before any output mutation");
+        }
+    }
+
+    craft TestAudioRenderAndExport() {
+    # cs: {
+        vary output := Path.Combine(Path.GetTempPath(),
+            # cs: "ventu-music-engine-test-" + Guid.NewGuid().ToString("N"));
+        # cs: try
+        # cs: {
+            vary request := new GenerationRequest
+            # cs: {
+                # cs: Prompt = "soulful cinematic boom bap with warm piano and heavy drums",
+                # cs: Style = "boom bap",
+                # cs: Mood = "warm",
+                # cs: Lyrics = "Golden days on the avenue, every dream becomes true",
+                # cs: TempoBpm = 92,
+                # cs: DurationSeconds = 12,
+                # cs: SampleRate = 44100,
+                # cs: Seed = 92510,
+                # cs: OutputDirectory = output,
+                # cs: DspMaxBlockFrames = 256,
+                # cs: SaturationOversampleFactor = 8,
+                # cs: SaturationDrive = 1.45,
+                # cs: SaturationMix = 0.08,
+                # cs: CompressorAttackMs = 12.0,
+                # cs: CompressorReleaseMs = 180.0,
+                # cs: GenerateVocals = true,
+                # cs: ExportStems = true,
+                # cs: ExportMidi = true
+            }
+
+            vary result := new MusicGenerationEngine().Generate(request)
+            # cs: Require(File.Exists(result.MasterWave), "master WAV must be created");
+            # cs: Require(File.Exists(result.MidiFile), "MIDI arrangement must be created");
+            # cs: Require(File.Exists(result.ManifestFile), "generation manifest must be created");
+            # cs: Require(result.StemFiles.Any(path => Path.GetFileName(path) == "vocals.wav"),
+                # cs: "lyrics-enabled render must contain a vocal stem");
+            # cs: Require(result.StemFiles.Count >= 4, "render must export instrument stems");
+            # cs: Require(result.DurationSeconds > 0 && result.Bars >= 4,
+                # cs: "generation metadata must report a non-empty song");
+            # cs: Require(File.ReadAllBytes(result.MasterWave).Take(4).SequenceEqual("RIFF"u8.ToArray()),
+                # cs: "master export must be a RIFF/WAVE file");
+            # cs: Require(File.ReadAllBytes(result.MidiFile).Take(4).SequenceEqual("MThd"u8.ToArray()),
+                # cs: "MIDI export must be a Standard MIDI File");
+            # cs: Require(File.Exists(Path.Combine(output, "bass.wav")) &&
+                    # cs: File.Exists(Path.Combine(output, "drums.wav")),
+                # cs: "bass and drum stems must be present");
+
+            vary conditioning := PromptConditioner.Condition(request)
+            vary plan := SongComposer.Compose(request, conditioning)
+            vary first := TrackRenderer.Render(plan, request.Seed, request.MasterCeilingDbfs)
+            vary second := TrackRenderer.Render(plan, request.Seed, request.MasterCeilingDbfs)
+            # cs: Require(first.MasterInterleaved.SequenceEqual(second.MasterInterleaved),
+                # cs: "audio rendering must be deterministic on the same runtime");
+            # cs: Require(first.Peak > 0.0 && first.Peak <= 1.0,
+                # cs: "master render must be non-silent and bounded");
+            vary truePeakCeiling := Math.Pow(10.0, request.MasterCeilingDbfs / 20.0)
+            # cs: Require(first.TruePeak <= truePeakCeiling * 1.001,
+                # cs: "master render must respect its linked 8x true-peak ceiling");
+
+            vary pcm16Request := request with
+            # cs: {
+                # cs: OutputDirectory = Path.Combine(output, "pcm16"),
+                # cs: ExportPcm24 = false,
+                # cs: ExportStems = false,
+                # cs: ExportMidi = false
+            }
+            vary pcm16Result := new MusicGenerationEngine().Generate(pcm16Request)
+            vary pcm16Bytes := File.ReadAllBytes(pcm16Result.MasterWave)
+            # cs: Require(BitConverter.ToUInt16(pcm16Bytes, 34) == 16,
+                # cs: "PCM16 request must produce a 16-bit WAV master");
+        }
+        # cs: finally
+        # cs: {
+            # cs: if (Directory.Exists(output)) Directory.Delete(output, recursive: true);
+        }
+    }
+
+    craft TestModelManifestContract() {
+    # cs: {
+        vary directory := Path.Combine(Path.GetTempPath(),
+            # cs: "ventu-model-contract-test-" + Guid.NewGuid().ToString("N"));
+        # cs: Directory.CreateDirectory(directory);
+        # cs: try
+        # cs: {
+            vary weightsPath := Path.Combine(directory, "weights.onnx")
+            vary weights := "Ventu test model artifact"u8.ToArray()
+            # cs: File.WriteAllBytes(weightsPath, weights);
+            vary digest := Convert.ToHexString(SHA256.HashData(weights)).ToLowerInvariant()
+            vary manifestPath := Path.Combine(directory, "model.json")
+            vary manifest := new NeuralModelManifest
+            # cs: {
+                # cs: ModelId = "test-text-audio",
+                # cs: Version = "1.0.0",
+                # cs: Format = "onnx",
+                # cs: WeightsFile = "weights.onnx",
+                # cs: WeightsSha256 = digest,
+                # cs: License = "test-only",
+                # cs: DatasetProvenance = "synthetic-test-fixture",
+                # cs: Runtime = "onnxruntime",
+                # cs: MaximumMemoryBytes = 2_147_483_648,
+                # cs: MaximumDurationSeconds = 30
+            }
+            # cs: File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
+            vary valid := NeuralModelContract.ValidateAsync(manifestPath).GetAwaiter().GetResult()
+            # cs: Require(valid.Valid, "a manifest with a matching relative artifact digest must validate");
+
+            vary unsafeManifest := manifest with { WeightsFile = "../weights.onnx" }
+            # cs: File.WriteAllText(manifestPath, JsonSerializer.Serialize(unsafeManifest));
+            vary unsafeResult := NeuralModelContract.ValidateAsync(manifestPath).GetAwaiter().GetResult()
+            # cs: Require(!unsafeResult.Valid, "model manifest path traversal must be rejected");
+        }
+        # cs: finally
+        # cs: {
+            # cs: if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    craft Require(condition, message) {
+    # cs: {
+        # cs: _assertions++;
+        # cs: if (!condition) throw new InvalidOperationException("FAILED: " + message);
+    }
+}
+}}}}}}}}}

@@ -1,0 +1,17 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_plugin_federation_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from validate_plugin_federation import validate
+# class PluginFederationContractTests(unittest.TestCase)
+craft PluginFederationContractTests__test_catalog_and_host_contract_match(self) {
+    make _ := validate()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

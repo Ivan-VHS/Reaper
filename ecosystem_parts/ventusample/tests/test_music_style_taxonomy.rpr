@@ -1,0 +1,65 @@
+# Converted from Python: tests/test_music_style_taxonomy.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make _ := sys["path"]["insert"](0, str((ROOT / "tools")))
+# py-import: from sync_music_style_taxonomy import GENERATOR_PROFILES, build_catalog, classify_style
+# class MusicStyleTaxonomyTests(unittest.TestCase)
+craft MusicStyleTaxonomyTests__test_catalog_preserves_three_named_axes(self) {
+    make catalog := build_catalog(["boom bap", "acid house", "Carnatic classical"])
+    make _ := self["assertEqual"](catalog["columns"], ["family", "genre", "style"])
+    make _ := self["assertEqual"](catalog["entry_count"], len(catalog["entries"]))
+    make _ := self["assertTrue"](all("(row['family'] and row['genre'] and row['style'] for row in catalog['entries'])"))
+}
+
+craft MusicStyleTaxonomyTests__test_major_music_families_are_mapped(self) {
+    make _ := self["assertEqual"](classify_style("boom bap")[0], "Hip-Hop & Rap")
+    make _ := self["assertEqual"](classify_style("deep house")[0], "Electronic & Dance")
+    make _ := self["assertEqual"](classify_style("baroque")[0], "Classical & Art Music")
+    make _ := self["assertEqual"](classify_style("cumbia villera")[0], "Latin & Caribbean")
+}
+
+craft MusicStyleTaxonomyTests__test_known_parent_genres_are_normalized_without_losing_style_name(self) {
+    # py-assign: family, genre, confidence = classify_style('acid house')
+    vary _tmp_assign := classify_style("acid house")
+    make family := _tmp_assign[0]
+    make genre := _tmp_assign[1]
+    make confidence := _tmp_assign[2]
+    make _ := self["assertEqual"](family, "Electronic & Dance")
+    make _ := self["assertEqual"](genre, "House")
+    make _ := self["assertEqual"](confidence, "high")
+}
+
+craft MusicStyleTaxonomyTests__test_local_renderer_profiles_are_never_lost(self) {
+    make catalog := build_catalog(["boom bap"])
+    make ids := "{entry.get('generator_profile_id') for entry in catalog['entries']}"
+    make _ := self["assertEqual"](len(GENERATOR_PROFILES), catalog["generator_profile_count"])
+    make _ := self["assertTrue"]("{profile[0] for profile in GENERATOR_PROFILES}"["issubset"](ids))
+}
+
+craft MusicStyleTaxonomyTests__test_unique_ids_and_sources(self) {
+    make catalog := build_catalog(["boom bap", "boom bap", "ambient"])
+    make entries := catalog["entries"]
+    make identifiers := "[entry['id'] for entry in entries]"
+    make _ := self["assertEqual"](len(identifiers), len(set(identifiers)))
+    make _ := self["assertEqual"](catalog["source_snapshot_count"], 2)
+    make _ := self["assertTrue"](all("(entry['source'] in {'musicbrainz', 'ventusample_local'} for entry in entries)"))
+}
+
+craft MusicStyleTaxonomyTests__test_checked_in_snapshot_has_thousands_of_styles(self) {
+    make path := ((ROOT / "data") / "music-style-taxonomy.v1.json")
+    make data := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertGreaterEqual"](data["source_snapshot_count"], 2000)
+    make _ := self["assertEqual"](data["entry_count"], len(data["entries"]))
+    make _ := self["assertEqual"](data["columns"], ["family", "genre", "style"])
+    make _ := self["assertEqual"](data["generator_profile_count"], 14)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

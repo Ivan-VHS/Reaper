@@ -1,0 +1,241 @@
+# Converted from Python: integrated/Reaper/reaper/codex66_ui.py
+# Target language: Reaper (.rpr)
+
+# Native VHS-66 feature browser for Reaper Studio.
+# py-import: from __future__ import annotations
+# py-import: import tkinter as tk
+# py-import: from tkinter import filedialog, ttk
+# py-import: from pathlib import Path
+# py-import: from typing import Callable, Mapping
+# py-import: from .codex66 import CATEGORIES, CATEGORY_LABELS, FEATURES, STATUS_LABELS, export_json, search_features, status_counts
+# class VHS66Window(tk.Toplevel)
+# Searchable, evidence-based VHS-66 browser for the 66 IDE capability records.
+craft VHS66Window____init__(self, master, commands) {
+    make _ := super()["__init__"](master)
+    # py-assign: self.master = master
+    vary _tmp_assign := master
+    # py-assign: self.commands = dict(commands)
+    change _tmp_assign := dict(commands)
+    # py-assign: self._visible = ()
+    change _tmp_assign := []
+    # py-ann: self._selected_id: str | None = None
+    make _ := self["title"]("VHS-66 // Reaper Studio IDE")
+    make _ := self["geometry"]("1180x760")
+    make _ := self["minsize"](900, 590)
+    make _ := self["transient"](master)
+    make _ := self["_build"]()
+    make _ := self["_refresh"]()
+    make _ := self["bind"]("<Escape>", "lambda _event: self.destroy()")
+    make _ := self["bind"]("<Control-f>", "lambda _event: (self.search_entry.focus_set(), 'break')[1]")
+    make _ := self["protocol"]("WM_DELETE_WINDOW", self["destroy"])
+}
+
+craft VHS66Window___build(self) {
+    make root := ttk["Frame"](self, 14)
+    make _ := root["pack"]("both", true)
+    make heading := ttk["Frame"](root)
+    make _ := heading["pack"]("x")
+    make title := ttk["Label"](heading, "VHS-66 // IDE SHOWCASE", "Title.TLabel")
+    make _ := title["pack"]("w")
+    make _ := ttk["Label"](heading, "Каталог возможностей Reaper Studio · реализация, ограничения и ближайшие действия", "Muted.TLabel")["pack"]("w", [2, 10])
+    make metrics := ttk["Frame"](root)
+    make _ := metrics["pack"]("x", [0, 10])
+    # py-assign: self.metrics_var = tk.StringVar()
+    vary _tmp_assign := tk["StringVar"]()
+    make _ := ttk["Label"](metrics, self["metrics_var"], "PaneTitle.TLabel")["pack"]("left")
+    make _ := ttk["Label"](metrics, "Статус отражает код и тесты. Каталог не включает функции и не заявляет AI/Git/Sandbox там, где их нет.", "Muted.TLabel")["pack"]("right")
+    make filters := ttk["Frame"](root)
+    make _ := filters["pack"]("x", [0, 10])
+    make _ := ttk["Label"](filters, "Поиск")["pack"]("left", [0, 6])
+    # py-assign: self.search_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    # py-assign: self.search_entry = ttk.Entry(filters, textvariable=self.search_var)
+    change _tmp_assign := ttk["Entry"](filters, self["search_var"])
+    make _ := self["search_entry"]["pack"]("left", "x", true, [0, 10])
+    make _ := self["search_entry"]["configure"](30)
+    make _ := self["search_var"]["trace_add"]("write", "lambda *_: self._refresh()")
+    make _ := ttk["Label"](filters, "Категория")["pack"]("left", [0, 5])
+    # py-assign: self.category_values = {'Все (66)': 'all'}
+    change _tmp_assign := {"Все (66)": "all"}
+    make _ := self["category_values"]["update"]("{label: key for key, label in CATEGORIES}")
+    # py-assign: self.category_var = tk.StringVar(value='Все (66)')
+    change _tmp_assign := tk["StringVar"]("Все (66)")
+    make category_box := ttk["Combobox"](filters, self["category_var"], "readonly", list(self["category_values"]), 25)
+    make _ := category_box["pack"]("left", [0, 10])
+    make _ := category_box["bind"]("<<ComboboxSelected>>", "lambda _event: self._refresh()")
+    make _ := ttk["Label"](filters, "Статус")["pack"]("left", [0, 5])
+    # py-assign: self.status_values = {'Все статусы': 'all'}
+    change _tmp_assign := {"Все статусы": "all"}
+    make _ := self["status_values"]["update"]("{label: key for key, label in STATUS_LABELS.items()}")
+    # py-assign: self.status_var = tk.StringVar(value='Все статусы')
+    change _tmp_assign := tk["StringVar"]("Все статусы")
+    make status_box := ttk["Combobox"](filters, self["status_var"], "readonly", list(self["status_values"]), 18)
+    make _ := status_box["pack"]("left", [0, 8])
+    make _ := status_box["bind"]("<<ComboboxSelected>>", "lambda _event: self._refresh()")
+    make panes := ttk["Panedwindow"](root, "horizontal")
+    make _ := panes["pack"]("both", true)
+    make list_frame := ttk["Frame"](panes)
+    make detail_frame := ttk["Frame"](panes, [14, 4, 4, 4])
+    make _ := panes["add"](list_frame, 3)
+    make _ := panes["add"](detail_frame, 2)
+    make columns := ["id", "title", "status"]
+    # py-assign: self.table = ttk.Treeview(list_frame, columns=columns, show='headings', selectmode='browse')
+    change _tmp_assign := ttk["Treeview"](list_frame, columns, "headings", "browse")
+    make _ := self["table"]["heading"]("id", "ID")
+    make _ := self["table"]["heading"]("title", "Возможность")
+    make _ := self["table"]["heading"]("status", "Статус")
+    make _ := self["table"]["column"]("id", 48, 44, false, "center")
+    make _ := self["table"]["column"]("title", 300, 180, true)
+    make _ := self["table"]["column"]("status", 112, 96, false)
+    make scroll := ttk["Scrollbar"](list_frame, "vertical", self["table"]["yview"])
+    make _ := self["table"]["configure"](scroll["set"])
+    make _ := self["table"]["pack"]("left", "both", true)
+    make _ := scroll["pack"]("right", "y")
+    make _ := self["table"]["tag_configure"]("implemented", "#16803c")
+    make _ := self["table"]["tag_configure"]("partial", "#9a6700")
+    make _ := self["table"]["tag_configure"]("planned", "#64748b")
+    make _ := self["table"]["tag_configure"]("not_supported", "#b42318")
+    make _ := self["table"]["bind"]("<<TreeviewSelect>>", self["_select"])
+    make _ := self["table"]["bind"]("<Double-Button-1>", self["_run_selected"])
+    # py-assign: self.detail_id = tk.StringVar(value='Выберите возможность')
+    change _tmp_assign := tk["StringVar"]("Выберите возможность")
+    # py-assign: self.detail_status = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    # py-assign: self.detail_category = tk.StringVar(value='')
+    change _tmp_assign := tk["StringVar"]("")
+    make _ := ttk["Label"](detail_frame, self["detail_id"], "Title.TLabel", 430)["pack"]("w")
+    make _ := ttk["Label"](detail_frame, self["detail_status"], "PaneTitle.TLabel")["pack"]("w", [7, 2])
+    make _ := ttk["Label"](detail_frame, self["detail_category"], "Muted.TLabel")["pack"]("w", [0, 12])
+    make _ := ttk["Label"](detail_frame, "Описание", "PaneTitle.TLabel")["pack"]("w")
+    # py-assign: self.summary = tk.Text(detail_frame, height=5, wrap='word', relief='flat', padx=9, pady=8)
+    change _tmp_assign := tk["Text"](detail_frame, 5, "word", "flat", 9, 8)
+    make _ := self["summary"]["pack"]("x", [4, 12])
+    make _ := self["summary"]["configure"]("disabled")
+    make _ := ttk["Label"](detail_frame, "Фактическая граница / доказательство", "PaneTitle.TLabel")["pack"]("w")
+    # py-assign: self.evidence = tk.Text(detail_frame, height=7, wrap='word', relief='flat', padx=9, pady=8)
+    change _tmp_assign := tk["Text"](detail_frame, 7, "word", "flat", 9, 8)
+    make _ := self["evidence"]["pack"]("x", [4, 12])
+    make _ := self["evidence"]["configure"]("disabled")
+    make _ := ttk["Label"](detail_frame, "Неподдерживаемые возможности показаны как план или ограничение, а не как активная кнопка.", "Muted.TLabel", 420)["pack"]("w", [0, 12])
+    make action_row := ttk["Frame"](detail_frame)
+    make _ := action_row["pack"]("x", "bottom")
+    # py-assign: self.action_button = ttk.Button(action_row, text='Открыть в Studio', style='Primary.TButton', command=self._run_selected, state='disabled')
+    change _tmp_assign := ttk["Button"](action_row, "Открыть в Studio", "Primary.TButton", self["_run_selected"], "disabled")
+    make _ := self["action_button"]["pack"]("left")
+    make _ := ttk["Button"](action_row, "Экспорт JSON", self["_export"])["pack"]("right")
+    make footer := ttk["Frame"](root)
+    make _ := footer["pack"]("x", [10, 0])
+    # py-assign: self.visible_var = tk.StringVar()
+    change _tmp_assign := tk["StringVar"]()
+    make _ := ttk["Label"](footer, self["visible_var"], "Muted.TLabel")["pack"]("left")
+    make _ := ttk["Button"](footer, "Сбросить фильтры", self["_reset_filters"])["pack"]("right")
+}
+
+craft VHS66Window___refresh(self) {
+    make category := self["category_values"]["get"](self["category_var"]["get"](), "all")
+    make status := self["status_values"]["get"](self["status_var"]["get"](), "all")
+    # py-assign: self._visible = search_features(self.search_var.get(), category, status)
+    vary _tmp_assign := search_features(self["search_var"]["get"](), category, status)
+    make _ := self["table"]["delete"]()
+    each item in self["_visible"] {
+        make _ := self["table"]["insert"]("", "end", item["id"], [item["id"], item["title"], STATUS_LABELS[item["status"]]], [item["status"]])
+    }
+    make counts := status_counts()
+    make _ := self["metrics_var"]["set"]("66 возможностей  ·  " ++ text(counts["implemented"]) ++ " реализовано  ·  " ++ text(counts["partial"]) ++ " частично  ·  " ++ text(counts["planned"]) ++ " в плане  ·  " ++ text(counts["not_supported"]) ++ " не поддерживается")
+    make _ := self["visible_var"]["set"]("Показано: " ++ text(len(self["_visible"])) ++ " из 66")
+    vary selected := pick(any("(x.id == self._selected_id for x in self._visible)"), self["_selected_id"], nothing)
+    if ((selected == nothing) and self["_visible"]) {
+        change selected := self["_visible"][0]["id"]
+    }
+    if selected {
+        make _ := self["table"]["selection_set"](selected)
+        make _ := self["table"]["focus"](selected)
+        make _ := self["table"]["see"](selected)
+        # py-assign: self._selected_id = selected
+        change _tmp_assign := selected
+        make _ := self["_show_detail"](selected)
+    } else {
+        # py-assign: self._selected_id = None
+        change _tmp_assign := nothing
+        make _ := self["detail_id"]["set"]("Нет совпадений")
+        make _ := self["detail_status"]["set"]("")
+        make _ := self["detail_category"]["set"]("")
+        make _ := self["_set_text"](self["summary"], "Измените поисковый запрос или фильтры.")
+        make _ := self["_set_text"](self["evidence"], "")
+        make _ := self["action_button"]["configure"]("disabled")
+    }
+}
+
+craft VHS66Window___select(self, _event) {
+    make selection := self["table"]["selection"]()
+    if selection {
+        # py-assign: self._selected_id = selection[0]
+        vary _tmp_assign := selection[0]
+        make _ := self["_show_detail"](self["_selected_id"])
+    }
+}
+
+craft VHS66Window___show_detail(self, feature_id) {
+    make item := next("(x for x in self._visible if x.id == feature_id)", nothing)
+    if (item == nothing) {
+        yield nothing
+    }
+    make _ := self["detail_id"]["set"]("#" ++ text(item["id"]) ++ "  " ++ text(item["title"]))
+    make _ := self["detail_status"]["set"](STATUS_LABELS[item["status"]])
+    make _ := self["detail_category"]["set"](CATEGORY_LABELS[item["category"]])
+    make _ := self["_set_text"](self["summary"], item["summary"])
+    make _ := self["_set_text"](self["evidence"], item["evidence"])
+    make available := bool((item["action"] and self["commands"]["get"](item["action"])))
+    make label := pick(available, "Открыть в Studio", "Нет действия в текущей сборке")
+    make _ := self["action_button"]["configure"](label, pick(available, "normal", "disabled"))
+}
+
+# @staticmethod
+craft VHS66Window___set_text(widget, value) {
+    make _ := widget["configure"]("normal")
+    make _ := widget["delete"]("1.0", "end")
+    make _ := widget["insert"]("1.0", value)
+    make _ := widget["configure"]("disabled")
+}
+
+craft VHS66Window___run_selected(self, _event) {
+    make selection := self["table"]["selection"]()
+    if (not selection) {
+        yield "break"
+    }
+    make item := next("(x for x in self._visible if x.id == selection[0])", nothing)
+    if ((item == nothing) or (not item["action"])) {
+        yield "break"
+    }
+    make callback := self["commands"]["get"](item["action"])
+    if (callback == nothing) {
+        yield "break"
+    }
+    make _ := self["lift"]()
+    make _ := callback()
+    yield "break"
+}
+
+craft VHS66Window___export(self) {
+    make filename := filedialog["asksaveasfilename"](self, "Экспорт VHS-66", ".json", "reaper-vhs-66.json", [["JSON", "*.json"], ["Все файлы", "*.*"]])
+    if (not filename) {
+        yield nothing
+    }
+    # py-try
+    make _ := Path(filename)["write_text"](export_json(), "utf-8", "\n")
+    # py-except OSError
+    # py-import: from tkinter import messagebox
+    make _ := messagebox["showerror"]("Экспорт VHS-66", str(error), self)
+    yield nothing
+    # py-import: from tkinter import messagebox
+    make _ := messagebox["showinfo"]("Экспорт VHS-66", "Каталог экспортирован:\n" ++ text(filename), self)
+}
+
+craft VHS66Window___reset_filters(self) {
+    make _ := self["search_var"]["set"]("")
+    make _ := self["category_var"]["set"]("Все (66)")
+    make _ := self["status_var"]["set"]("Все статусы")
+    make _ := self["_refresh"]()
+}
+
+make Codex66Window := VHS66Window

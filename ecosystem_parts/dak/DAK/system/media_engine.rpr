@@ -1,0 +1,32 @@
+# Duck's system media engine is a user-space subsystem backed by DuckMedia C11.
+# This declaration does not claim a concrete audio/GPU driver exists.
+export craft media_engine_descriptor() {
+    yield {
+        "schema": "duck.system_media_engine.v1",
+        "owner": "Duck",
+        "library": "dak_duckmedia",
+        "abi": "duckmedia.v1",
+        "minimum_engine_version": "0.1.1",
+        "process_boundary": "user_space",
+        "audio_output": "duckos_pcm_device_v1_adapter",
+        "video_output": "duck_compositor_surface_v1_adapter",
+        "driver_dma_owner": "device_driver",
+        "gpu_decode": "backend_required",
+        "player_ui": false
+    }
+}
+export craft media_engine_capabilities() {
+    yield [
+        "media.probe", "media.demux", "media.decode", "media.encode", "media.mux",
+        "media.playback.session", "media.playback.seek", "media.playback.pause",
+        "media.clock.master", "media.audio.resample", "media.video.convert",
+        "media.container.strict-validation", "media.clock.monotonic-updates"
+    ]
+}
+export craft media_engine_request_valid(request) {
+    when kind(request) != "map" { yield false }
+    when request["abi_version"] != 1 { yield false }
+    when kind(request["operation"]) != "text" { yield false }
+    when kind(request["media_path"]) != "text" or size(trim(request["media_path"])) == 0 { yield false }
+    yield request["operation"] == "probe" or request["operation"] == "decode" or request["operation"] == "playback" or request["operation"] == "encode" or request["operation"] == "mux"
+}

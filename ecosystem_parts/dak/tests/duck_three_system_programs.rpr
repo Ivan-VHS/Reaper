@@ -1,0 +1,52 @@
+import "../kernel/duck_core.rpr" as core
+import "../kernel/duck_storage.rpr" as storage
+import "../kernel/duck_net.rpr" as net
+
+assert(core["program_id"]() == "DUCK-CORE", "Core owner ID is stable")
+assert(storage["program_id"]() == "DUCK-STORAGE", "Storage owner ID is stable")
+assert(net["program_id"]() == "DUCK-NET", "Net owner ID is stable")
+assert(core["catalogue_records"]() + storage["catalogue_records"]() + net["catalogue_records"]() == 563,
+    "all canonical source records map to exactly three owners")
+
+assert(core["owns_category"]("boot-recovery"), "Core owns boot and recovery")
+assert(core["owns_category"]("hardware-device"), "Core owns device lifecycle")
+assert(not core["owns_category"]("networking"), "Core rejects network category")
+assert(storage["owns_category"]("storage-filesystem"), "Storage owns filesystem")
+assert(storage["owns_category"]("backup-integrity"), "Storage owns backup integrity")
+assert(not storage["owns_category"]("security-identity"), "Storage rejects network security")
+assert(net["owns_category"]("networking"), "Net owns network")
+assert(net["owns_category"]("security-identity"), "Net owns security and identity")
+
+make process := [7, "worker", 5, "ready", 8192]
+make invalid_process := [0, "", -1, "unknown", -1]
+assert(core["process_record_valid"](process), "valid process policy record accepted")
+assert(not core["process_record_valid"](invalid_process), "invalid process policy record rejected")
+assert(core["memory_reservation_allowed"]([65536, 16384], 4096), "bounded memory accounting allows in-capacity reservation")
+assert(not core["memory_reservation_allowed"]([65536, 65536], 1), "bounded memory accounting rejects over-capacity reservation")
+assert(core["capability_admission"](["fs.read"], ["fs.read"]), "exact capability grant accepted")
+assert(not core["capability_admission"]([], ["process.control"]), "missing capability denied")
+
+assert(storage["path_valid"]("/etc/duck.conf"), "safe absolute path accepted")
+assert(not storage["path_valid"]("/etc/../secret"), "parent traversal rejected")
+assert(storage["normalize_path"]("/var//lib/./duck") == "/var/lib/duck", "VFS path normalized")
+assert(storage["stays_under_root"]("/var/lib", "/var/lib/duck/state"), "path stays under root")
+assert(not storage["stays_under_root"]("/var/lib", "/var/library/escape"), "prefix collision does not bypass root")
+make write_plan := storage["volume_write_plan"](1048576, 4096, 4096, 8192)
+assert(write_plan[0] == "allow-write-plan", "block-aligned write plan admitted")
+make denied_write := storage["volume_write_plan"](1048576, 1044480, 4096, 8192)
+assert(denied_write[0] == "deny-write-plan", "write beyond capacity rejected")
+
+assert(net["endpoint_valid"](3232235777, 443, "tcp"), "valid IPv4 endpoint accepted")
+assert(not net["endpoint_valid"](4294967296, 443, "tcp"), "IPv4 overflow rejected")
+assert(not net["endpoint_valid"](3232235777, 0, "udp"), "zero transport port rejected")
+make rule := ["allow", "tcp", 3232235777, 443]
+assert(net["firewall_rule_valid"](rule), "valid firewall rule accepted")
+assert(not net["firewall_rule_valid"](["allow", "icmp", 3232235777, 80]), "ICMP port misuse rejected")
+assert(net["network_request_admission"](["network.access"], 3232235777, 443, "tcp") == "allow-host-adapter-dispatch",
+    "network request is admitted only for explicit adapter dispatch")
+assert(net["network_request_admission"]([], 3232235777, 443, "tcp") == "deny-missing-network-capability",
+    "network request without capability denied")
+assert(net["firewall_request_admission"]([], rule) == "deny-missing-firewall-capability",
+    "firewall request without control capability denied")
+
+emit "DUCK_THREE_SYSTEM_PROGRAMS_POLICY_TESTS:PASS"

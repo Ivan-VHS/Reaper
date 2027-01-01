@@ -1,0 +1,86 @@
+# Converted from Python: integrated/DAK/DAK/component_fabric/cli.py
+# Target language: Reaper (.rpr)
+
+# Command-line interface for the DAK Component Fabric.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from typing import Any
+# py-import: from .registry import ComponentFabric, ComponentFabricError, DEFAULT_REGISTRY, load_registry, validate_registry
+craft _parser() {
+    make parser := argparse["ArgumentParser"]("dak-component-fabric", "Inspect and validate DAK's declarative component catalogue.")
+    make _ := parser["add_argument"]("--registry", str(DEFAULT_REGISTRY), "path to a dak.component-fabric.v1 JSON registry")
+    make commands := parser["add_subparsers"]("command", true)
+    make validate := commands["add_parser"]("validate", "check schema-level invariants and dependency graph")
+    make _ := validate["add_argument"]("--check-paths", "store_true", "also verify local source paths")
+    make _ := validate["add_argument"]("--json", "store_true", "print a JSON result")
+    make listing := commands["add_parser"]("list", "list registered frameworks and subsystems")
+    make _ := listing["add_argument"]("--kind")
+    make _ := listing["add_argument"]("--layer")
+    make _ := listing["add_argument"]("--status")
+    make _ := listing["add_argument"]("--json", "store_true", "print a JSON result")
+    make plan := commands["add_parser"]("plan", "print a deterministic dependency order")
+    make _ := plan["add_argument"]("component_ids", "*", "target component IDs; omit to plan the entire catalogue")
+    make _ := plan["add_argument"]("--json", "store_true", "print a JSON result")
+    yield parser
+}
+
+craft _component_view(component) {
+    yield {"id": component["id"], "name": component["name"], "kind": component["kind"], "layer": component["layer"], "status": component["status"], "depends_on": component["depends_on"]}
+}
+
+craft main(argv) {
+    make parser := _parser()
+    make args := parser["parse_args"](argv)
+    # py-try
+    make registry := load_registry(args["registry"])
+    if (args["command"] == "validate") {
+        make errors := validate_registry(registry, args["check_paths"])
+        vary result := {"valid": (not errors), "errors": errors, "component_count": len(registry["get"]("components", []))}
+        if args["json"] {
+            emit json["dumps"](result, false, 2, true)
+        } else {
+            if errors {
+                each error in errors {
+                    emit "ERROR: " ++ text(error)
+                }
+            } else {
+                emit "DAK Component Fabric: valid (" ++ text(result["component_count"]) ++ " components)"
+            }
+        }
+        yield pick(errors, 1, 0)
+    }
+    make fabric := ComponentFabric(registry)
+    if (args["command"] == "list") {
+        vary components := fabric["list_components"](args["kind"], args["layer"], args["status"])
+        vary result := "[_component_view(item) for item in components]"
+        if args["json"] {
+            emit json["dumps"](result, false, 2)
+        } else {
+            each item in result {
+                emit text(item["id"]) ++ " " ++ text(item["kind"]) ++ " " ++ text(item["status"]) ++ " " ++ text(item["name"])
+            }
+        }
+        yield 0
+    }
+    if (args["command"] == "plan") {
+        vary components := fabric["plan"]((args["component_ids"] or nothing))
+        vary result := "[{'order': index + 1, **_component_view(item)} for index, item in enumerate(components)]"
+        if args["json"] {
+            emit json["dumps"](result, false, 2)
+        } else {
+            each item in result {
+                emit text(item["order"]) ++ ". " ++ text(item["id"]) ++ " — " ++ text(item["name"])
+            }
+        }
+        yield 0
+    }
+    # py-except ComponentFabricError
+    make _ := parser["exit"](2, text(parser["prog"]) ++ ": " ++ text(error) ++ "\n")
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

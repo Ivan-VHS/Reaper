@@ -1,0 +1,36 @@
+# Converted from Python: source-portfolio/VentuSample/tests/test_cockos_reascripts.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+# py-import: import unittest
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SCRIPTS := ((ROOT / "integrations") / "cockos-reaper")
+# class CockosReaScriptTests(unittest.TestCase)
+craft CockosReaScriptTests__test_three_host_actions_are_packaged(self) {
+    make scripts := sorted(SCRIPTS["glob"]("*.lua"))
+    make _ := self["assertEqual"](len(scripts), 3)
+    each path in scripts {
+        make source := path["read_text"]("utf-8")
+        make _ := self["assertIn"]("-- @description", source)
+        make _ := self["assertIn"]("reaper", source)
+        make _ := self["assertNotIn"]("os.execute", source)
+        make _ := self["assertNotIn"]("io.popen", source)
+    }
+}
+
+craft CockosReaScriptTests__test_track_rename_is_one_undoable_operation(self) {
+    make source := ((SCRIPTS / "kora") / "Kora_Prefix_Selected_Tracks.lua")["read_text"]("utf-8")
+    make _ := self["assertIn"]("Undo_BeginBlock", source)
+    make _ := self["assertIn"]("Undo_EndBlock", source)
+}
+
+craft CockosReaScriptTests__test_read_only_actions_do_not_open_undo_blocks(self) {
+    each name in ["Kora_Track_Health.lua", "Kora_Marker_Region_Report.lua"] {
+        make source := (SCRIPTS / name)["read_text"]("utf-8")
+        make _ := self["assertNotIn"]("Undo_BeginBlock", source)
+    }
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

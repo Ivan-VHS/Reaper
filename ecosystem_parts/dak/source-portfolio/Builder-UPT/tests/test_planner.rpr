@@ -1,0 +1,45 @@
+# Converted from Python: source-portfolio/Builder-UPT/tests/test_planner.py
+# Target language: Reaper (.rpr)
+
+# py-import: import pytest
+# py-import: from builder_upt.errors import PlanError
+# py-import: from builder_upt.planner import build_plan, resolve_order
+craft steps() {
+    yield [{"step_id": "configure", "dependencies": [], "toolchain": "cmake", "argv": ["cmake", "-S", "."]}, {"step_id": "compile", "dependencies": ["configure"], "toolchain": "cmake", "argv": ["cmake", "--build", "."]}, {"step_id": "package", "dependencies": ["compile"], "toolchain": "zip", "argv": ["python", "-m", "zipfile"]}]
+}
+
+craft test_dependency_first_order() {
+    # py-stmt: assert resolve_order(steps()) == ['configure', 'compile', 'package']
+}
+
+craft test_missing_dependency_is_rejected() {
+    make broken := steps()
+    # py-assign: broken[0]['dependencies'] = ['missing']
+    vary _tmp_assign := ["missing"]
+    # py-with: pytest.raises(PlanError, match='unresolved build dependencies')
+    make _ := resolve_order(broken)
+}
+
+craft test_cycle_is_rejected() {
+    make cycle := [{"step_id": "a", "dependencies": ["b"], "argv": ["a"]}, {"step_id": "b", "dependencies": ["a"], "argv": ["b"]}]
+    # py-with: pytest.raises(PlanError, match='cycle')
+    make _ := resolve_order(cycle)
+}
+
+craft test_duplicate_ids_are_rejected() {
+    make duplicate := (steps() + [dict(steps()[0])])
+    # py-with: pytest.raises(PlanError, match='duplicate')
+    make _ := resolve_order(duplicate)
+}
+
+craft test_plan_is_only_a_plan() {
+    make plan := build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, steps())
+    # py-stmt: assert plan.execution == 'plan_only'
+    # py-stmt: assert plan.commands_executed is False
+    # py-stmt: assert plan.ordered_steps[-1].step_id == 'package'
+}
+
+craft test_experimental_target_is_blocked() {
+    # py-with: pytest.raises(PlanError)
+    make _ := build_plan("demo", {"target_id": "preview", "maturity": "experimental"}, steps())
+}

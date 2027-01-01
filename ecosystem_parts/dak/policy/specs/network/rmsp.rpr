@@ -1,0 +1,357 @@
+# RMSP v1 deterministic policy contracts.
+# This module validates metadata and merge decisions only. It performs no I/O,
+# cryptography, durable storage, clock reads, socket operations or authority grant.
+
+export craft vector_clock_valid(clock, max_nodes) {
+    when max_nodes <= 0 or max_nodes > 64 or size(clock) > max_nodes {
+        yield false
+    }
+    vary index := 0
+    each entry in clock {
+        when size(entry) != 2 or entry[0] == "" or size(entry[0]) > 128 or entry[1] < 0 or entry[1] > 9007199254740991 {
+            yield false
+        }
+        vary other_index := 0
+        each other in clock {
+            when other_index > index and entry[0] == other[0] {
+                yield false
+            }
+            change other_index := other_index + 1
+        }
+        change index := index + 1
+    }
+    yield true
+}
+
+export craft replica_id_valid(replica) {
+    yield replica != "" and size(replica) <= 128
+}
+
+export craft vector_clock_value(clock, replica) {
+    each entry in clock {
+        when entry[0] == replica {
+            yield entry[1]
+        }
+    }
+    yield 0
+}
+
+# A mutation's version clock is observed_clock with its own replica sequence included.
+# An origin sequence must immediately follow the sequence observed for that replica.
+export craft operation_version_clock(observed_clock, origin_replica, origin_seq) {
+    when not vector_clock_valid(observed_clock, 64) or origin_replica == "" or origin_seq <= 0 {
+        yield []
+    }
+    vary version_clock := []
+    vary own_component_seen := false
+    each entry in observed_clock {
+        when entry[0] == origin_replica {
+            when entry[1] != origin_seq - 1 {
+                yield []
+            }
+            change version_clock := push(version_clock, [origin_replica, origin_seq])
+            change own_component_seen := true
+        }
+        when entry[0] != origin_replica {
+            change version_clock := push(version_clock, entry)
+        }
+    }
+    when not own_component_seen and (origin_seq != 1 or size(observed_clock) >= 64) {
+        yield []
+    }
+    when not own_component_seen {
+        change version_clock := push(version_clock, [origin_replica, origin_seq])
+    }
+    yield version_clock
+}
+
+# Result is relative to the first argument: before / after / equal / concurrent.
+export craft vector_clock_relation(left, right, max_nodes) {
+    when not vector_clock_valid(left, max_nodes) or not vector_clock_valid(right, max_nodes) {
+        yield "invalid"
+    }
+    vary left_before := false
+    vary right_before := false
+
+    each entry in left {
+        make right_value := vector_clock_value(right, entry[0])
+        when entry[1] < right_value {
+            change left_before := true
+        }
+        when entry[1] > right_value {
+            change right_before := true
+        }
+    }
+    each entry in right {
+        make left_value := vector_clock_value(left, entry[0])
+        when left_value < entry[1] {
+            change left_before := true
+        }
+        when left_value > entry[1] {
+            change right_before := true
+        }
+    }
+
+    when left_before and right_before { yield "concurrent" }
+    when left_before { yield "before" }
+    when right_before { yield "after" }
+    yield "equal"
+}
+
+export craft message_type_valid(message_type) {
+    yield message_type == "HELLO" or message_type == "STATE_DIGEST" or
+        message_type == "NO_OP" or message_type == "DELTA_PUSH" or
+        message_type == "ACK" or message_type == "NACK" or
+        message_type == "SNAPSHOT_REQUEST" or message_type == "SNAPSHOT_OFFER" or
+        message_type == "SNAPSHOT_CHUNK" or message_type == "GOAWAY" or
+        message_type == "ERROR"
+}
+
+# Header array:
+# [version, type, session_id, session_epoch, sender_id, sender_generation,
+#  sender_replica_id, sender_role, lamport_ts, vector_clock, first_seq,
+#  last_seq, base_rev, head_rev, payload_bytes, operation_count, payload_digest].
+export craft frame_header_valid(header) {
+    when size(header) != 17 {
+        yield false
+    }
+    when header[0] != 1 or not message_type_valid(header[1]) {
+        yield false
+    }
+    when header[2] == "" or header[4] == "" or size(header[2]) > 128 or size(header[4]) > 128 or header[3] <= 0 or header[5] <= 0 {
+        yield false
+    }
+    when not replica_id_valid(header[6]) or (header[7] != "Desktop" and header[7] != "Mobile") {
+        yield false
+    }
+    when header[8] <= 0 or header[8] > 9007199254740991 or not vector_clock_valid(header[9], 64) {
+        yield false
+    }
+    when header[10] < 0 or header[11] < 0 or header[12] < 0 or header[13] < header[12] {
+        yield false
+    }
+    when header[14] < 0 or header[14] > 1048576 or header[15] < 0 or header[15] > 256 {
+        yield false
+    }
+    when size(header[16]) != 64 {
+        yield false
+    }
+    when header[1] == "DELTA_PUSH" {
+        when header[15] <= 0 or header[10] <= 0 or header[11] < header[10] or
+            vector_clock_value(header[9], header[6]) < header[11] {
+            yield false
+        }
+    }
+    when header[1] != "DELTA_PUSH" and (header[15] != 0 or header[10] != 0 or header[11] != 0) {
+        yield false
+    }
+    yield true
+}
+
+# Operation array:
+# [op_id, origin_seq, lamport_ts, observed_clock, kind, key, payload_bytes, payload_digest].
+export craft delta_operation_valid(operation) {
+    when size(operation) != 8 or operation[0] == "" or operation[5] == "" {
+        yield false
+    }
+    when size(operation[0]) > 128 or size(operation[5]) > 1024 {
+        yield false
+    }
+    when operation[1] <= 0 or operation[1] > 9007199254740991 or operation[2] <= 0 or operation[2] > 9007199254740991 or operation[6] < 0 or operation[6] > 262144 {
+        yield false
+    }
+    when not vector_clock_valid(operation[3], 64) {
+        yield false
+    }
+    when operation[4] != "SET" and operation[4] != "PATCH" and
+        operation[4] != "DELETE" and operation[4] != "PN_INC" and
+        operation[4] != "CRDT_MERGE" and operation[4] != "SEAL_SNAPSHOT" {
+        yield false
+    }
+    when size(operation[7]) != 64 {
+        yield false
+    }
+    when operation[4] != "DELETE" and operation[6] == 0 {
+        yield false
+    }
+    yield true
+}
+
+export craft delta_batch_valid(header, operations) {
+    when not frame_header_valid(header) or header[1] != "DELTA_PUSH" {
+        yield false
+    }
+    when size(operations) != header[15] or size(operations) == 0 {
+        yield false
+    }
+    when header[11] - header[10] + 1 != size(operations) {
+        yield false
+    }
+
+    vary expected_seq := header[10]
+    vary total_payload_bytes := 0
+    vary seen_ids := []
+    each operation in operations {
+        when not delta_operation_valid(operation) {
+            yield false
+        }
+        when operation[1] != expected_seq or operation[2] > header[8] {
+            yield false
+        }
+        when vector_clock_value(operation[3], header[6]) != operation[1] - 1 or
+            size(operation_version_clock(operation[3], header[6], operation[1])) == 0 {
+            yield false
+        }
+        each seen_id in seen_ids {
+            when seen_id == operation[0] {
+                yield false
+            }
+        }
+        change seen_ids := push(seen_ids, operation[0])
+        change total_payload_bytes := total_payload_bytes + operation[6]
+        change expected_seq := expected_seq + 1
+    }
+    when total_payload_bytes > header[14] {
+        yield false
+    }
+    yield true
+}
+
+# Sequence admission is relative to the last contiguous committed operation.
+export craft receive_sequence_decision(last_contiguous, first_seq, last_seq) {
+    when last_contiguous < 0 or first_seq <= 0 or last_seq < first_seq {
+        yield "reject-invalid-range"
+    }
+    when last_seq <= last_contiguous {
+        yield "duplicate"
+    }
+    when first_seq <= last_contiguous {
+        yield "trim-committed-prefix"
+    }
+    when first_seq > last_contiguous + 1 {
+        yield "nack-gap"
+    }
+    yield "apply-next"
+}
+
+export craft repair_range_valid(range) {
+    when size(range) != 2 or range[0] <= 0 or range[1] < range[0] {
+        yield false
+    }
+    yield range[1] - range[0] < 4096
+}
+
+# ACK is permitted only after durable, whole-range application and a consistent journal.
+export craft ack_decision(durable_commit, all_applied, journal_consistent) {
+    when durable_commit and all_applied and journal_consistent {
+        yield "ACK"
+    }
+    yield "NO_ACK"
+}
+
+# Authenticated transport identity is supplied by the trusted service, never by the frame.
+export craft peer_claim_matches(auth_id, auth_generation, auth_role, auth_replica_id,
+    frame_id, frame_generation, frame_role, frame_replica_id) {
+    when auth_id == "" or auth_generation <= 0 or not replica_id_valid(auth_replica_id) {
+        yield false
+    }
+    yield auth_id == frame_id and auth_generation == frame_generation and
+        auth_role == frame_role and auth_replica_id == frame_replica_id
+}
+
+# Local/incoming clocks are full version clocks, including each mutation's origin sequence.
+# Ranks and peer_order are trusted registry metadata, not packet claims.
+export craft lww_winner(local_clock, incoming_clock, local_lamport, incoming_lamport,
+    local_rank, incoming_rank, local_peer_order, incoming_peer_order,
+    local_op_id, incoming_op_id) {
+    make relation := vector_clock_relation(local_clock, incoming_clock, 64)
+    when relation == "invalid" or local_lamport <= 0 or incoming_lamport <= 0 or
+        local_rank < 0 or incoming_rank < 0 or local_peer_order < 0 or incoming_peer_order < 0 or
+        local_op_id == "" or incoming_op_id == "" {
+        yield "reject-invalid-metadata"
+    }
+    when local_op_id == incoming_op_id {
+        yield "same-operation"
+    }
+    when relation == "before" {
+        yield "incoming-wins"
+    }
+    when relation == "after" {
+        yield "local-wins"
+    }
+    when relation == "equal" {
+        when local_op_id == incoming_op_id {
+            yield "same-operation"
+        }
+        yield "reject-divergent-equal-clock"
+    }
+    when incoming_lamport > local_lamport { yield "incoming-wins" }
+    when local_lamport > incoming_lamport { yield "local-wins" }
+    when incoming_rank > local_rank { yield "incoming-wins" }
+    when local_rank > incoming_rank { yield "local-wins" }
+    when incoming_peer_order > local_peer_order { yield "incoming-wins" }
+    when local_peer_order > incoming_peer_order { yield "local-wins" }
+    yield "reject-ambiguous-concurrent-write"
+}
+
+# PN-Counter merge for one generation-bound replica component.
+# PN_INC carries the resulting absolute positive/negative components, not a raw delta.
+export craft pn_counter_component_valid(positive, negative) {
+    yield positive >= 0 and negative >= 0 and
+        positive <= 9007199254740991 and negative <= 9007199254740991
+}
+
+export craft pn_counter_component_merge(local_positive, local_negative, incoming_positive, incoming_negative) {
+    when not pn_counter_component_valid(local_positive, local_negative) or
+        not pn_counter_component_valid(incoming_positive, incoming_negative) {
+        yield []
+    }
+    yield [max(local_positive, incoming_positive), max(local_negative, incoming_negative)]
+}
+
+export craft state_digest_decision(local_clock, remote_clock, local_digest, remote_digest) {
+    make relation := vector_clock_relation(local_clock, remote_clock, 64)
+    when relation == "invalid" or local_digest == "" or remote_digest == "" {
+        yield "reject-invalid-digest-state"
+    }
+    when relation == "equal" and local_digest == remote_digest {
+        yield "NO_OP"
+    }
+    when relation == "equal" {
+        yield "rebuild-or-repair-divergence"
+    }
+    when relation == "before" {
+        yield "request-remote-deltas"
+    }
+    when relation == "after" {
+        yield "send-local-deltas"
+    }
+    yield "exchange-concurrent-deltas"
+}
+
+# Only replaceable latest-value data may be coalesced.
+export craft mobile_outbox_decision(connected, low_battery, telemetry, replaceable) {
+    when not connected {
+        yield "persist-offline"
+    }
+    when low_battery and telemetry and replaceable {
+        yield "defer-telemetry"
+    }
+    when replaceable {
+        yield "coalesce-latest"
+    }
+    yield "transmit-durable-operation"
+}
+
+export craft snapshot_seal_decision(is_seal, digest_present, already_sealed) {
+    when not is_seal {
+        yield "reject-not-a-seal"
+    }
+    when not digest_present {
+        yield "reject-missing-digest"
+    }
+    when already_sealed {
+        yield "already-sealed"
+    }
+    yield "append-immutable"
+}

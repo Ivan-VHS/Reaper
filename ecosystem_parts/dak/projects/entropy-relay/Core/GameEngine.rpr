@@ -1,0 +1,229 @@
+# Converted from C#: projects/entropy-relay/Core/GameEngine.cs
+# Target language: Reaper (.rpr)
+
+# cs: using EntropyRelay.Phases;
+# cs: using EntropyRelay.Systems;
+
+# cs: namespace EntropyRelay.Core;
+
+# cs: public sealed class GameEngine
+# cs: {
+    # cs: private readonly MetaProgression _meta;
+    # cs: private readonly AudioSynthesizer _audio;
+    # cs: private PulseController _pulse = null!;
+    # cs: private OrbitController _orbit = null!;
+    # cs: private GardenController _garden = null!;
+    # cs: private SignalController _signal = null!;
+    # cs: private MemoryController _memory = null!;
+    # cs: private float _lastHazardDamage;
+
+    # cs: public GameEngine(ulong seed, MetaProgression meta, AudioSynthesizer audio)
+    # cs: {
+        # cs: _meta = meta;
+        # cs: _audio = audio;
+        # cs: State = new GameState();
+        # cs: StartCycle(seed, "The relay has awakened. Find the pulse.");
+    }
+
+    # cs: public GameState State { get; }
+    # cs: public MetaProgression Meta => _meta;
+    # cs: public PulseController Pulse => _pulse;
+    # cs: public OrbitController Orbit => _orbit;
+    # cs: public GardenController Garden => _garden;
+    # cs: public SignalController Signal => _signal;
+    # cs: public MemoryController Memory => _memory;
+    # cs: public bool ExitRequested { get; private set; }
+
+    craft RequestExit() {
+
+    craft HandlePress(timestamp) {
+    # cs: {
+        # cs: if (State.Phase == GamePhase.OrbitNavigation) _orbit.Press();
+    }
+
+    craft HandleInput(impulse) {
+    # cs: {
+        # cs: switch (State.Phase)
+        # cs: {
+            # cs: case GamePhase.PulseTravel:
+                vary accuracy := _pulse.ApplyImpulse(impulse)
+                # cs: State.Energy = _pulse.Energy;
+                # cs: if (accuracy < 0.22f) State.Integrity = Math.Max(0f, State.Integrity - 0.055f);
+                # cs: else if (accuracy > 0.88f) State.Integrity = Math.Min(1f, State.Integrity + 0.025f);
+                # cs: State.Message = accuracy >= 0.82f
+                    # cs: ? "Perfect pulse. The fog remembers your rhythm."
+                    # cs: : accuracy >= 0.55f
+                        # cs: ? "The signal holds. Keep the cadence."
+                        # cs: : "Dissonance. Wait for the crest.";
+                # cs: _audio.PlayPulse(accuracy);
+                # cs: break;
+            # cs: case GamePhase.OrbitNavigation:
+                # cs: _orbit.Release(impulse);
+                # cs: State.Message = impulse.HoldDurationSeconds > 0.9
+                    # cs: ? "Long sling: wide arc, low snap."
+                    # cs: : impulse.HoldDurationSeconds > 0.22
+                        # cs: ? "Anchor released. Slingshot engaged."
+                        # cs: : "Short anchor: sharp correction.";
+                # cs: _audio.PlayTransition(640);
+                # cs: break;
+            # cs: case GamePhase.GardenTend:
+                # cs: _garden.ToggleMode();
+                # cs: State.Message = $"Garden vector switched to {_garden.ModeName}.";
+                # cs: _audio.PlayTransition(_garden.GrowthMode ? 520 : 250);
+                # cs: break;
+            # cs: case GamePhase.SignalTransmit:
+                # cs: State.Message = "Signal released. Noise is bleeding away.";
+                # cs: break;
+            # cs: case GamePhase.MemoryScan:
+                vary fragment := _memory.Scan()
+                # cs: _meta.TotalScans++;
+                # cs: if (fragment is not null)
+                # cs: {
+                    # cs: _meta.Unlock(fragment);
+                    # cs: State.Message = $"Fragment recovered: {fragment}";
+                    # cs: _audio.PlayTransition(880);
+                }
+                # cs: else
+                # cs: {
+                    # cs: State.Message = "Scan pulse sent. The archive is fragmenting.";
+                    # cs: _audio.PlayTransition(360);
+                }
+                # cs: break;
+        }
+    }
+
+    craft Update(deltaSeconds, isPressed, holdDurationSeconds) {
+    # cs: {
+        # cs: if (ExitRequested || deltaSeconds <= 0.0) return;
+        # cs: State.PhaseTime += deltaSeconds;
+
+        # cs: switch (State.Phase)
+        # cs: {
+            # cs: case GamePhase.PulseTravel:
+                # cs: _pulse.Update(deltaSeconds);
+                # cs: if (_pulse.Energy >= 72f)
+                # cs: {
+                    # cs: EnterPhase(GamePhase.OrbitNavigation, "The fog opens. Find a stable orbit around the gateway.");
+                }
+                # cs: else if (State.Integrity <= 0f || State.PhaseTime >= 42.0)
+                # cs: {
+                    # cs: RestartCycle("The pulse dissolved. A new world seed is forming.");
+                }
+                # cs: break;
+
+            # cs: case GamePhase.OrbitNavigation:
+                # cs: _orbit.Update(deltaSeconds, isPressed ? holdDurationSeconds : 0.0);
+                vary hazardDelta := Math.Max(0f, _orbit.HazardDamage - _lastHazardDamage)
+                # cs: _lastHazardDamage = _orbit.HazardDamage;
+                # cs: State.Integrity = Math.Max(0f, State.Integrity - hazardDelta);
+                # cs: if (_orbit.ReachedGateway)
+                # cs: {
+                    # cs: EnterPhase(GamePhase.GardenTend, "Gateway locked. Balance the archive's growth and decay.");
+                }
+                # cs: else if (State.Integrity <= 0f || State.PhaseTime >= 38.0)
+                # cs: {
+                    # cs: RestartCycle("The trajectory collapsed. The relay starts again.");
+                }
+                # cs: break;
+
+            # cs: case GamePhase.GardenTend:
+                # cs: _garden.Update(deltaSeconds);
+                # cs: if (_garden.Completed)
+                # cs: {
+                    # cs: State.GardenQuality = _garden.PatternScore;
+                    # cs: EnterPhase(GamePhase.SignalTransmit, "The key pattern is alive. Tune the transmission.");
+                }
+                # cs: else if (State.PhaseTime >= 38.0)
+                # cs: {
+                    # cs: State.GardenQuality = Math.Max(0.18f, _garden.PatternScore);
+                    # cs: EnterPhase(GamePhase.SignalTransmit, "The archive is unstable. Transmit what survived.");
+                }
+                # cs: break;
+
+            # cs: case GamePhase.SignalTransmit:
+                # cs: _signal.Update(deltaSeconds, isPressed, holdDurationSeconds, State.GardenQuality);
+                # cs: if (_signal.Completed)
+                # cs: {
+                    # cs: CompleteSignalPhase();
+                }
+                # cs: else if (State.PhaseTime >= 26.0)
+                # cs: {
+                    # cs: State.SignalClarity = Math.Clamp(_signal.AverageClarity * 0.82f, 0.15f, 1f);
+                    # cs: _meta.BestSignalClarity = Math.Max(_meta.BestSignalClarity, State.SignalClarity);
+                    # cs: EnterPhase(GamePhase.MemoryScan, "The carrier fades. Scan quickly; the signal was imperfect.");
+                }
+                # cs: break;
+
+            # cs: case GamePhase.MemoryScan:
+                # cs: if (_memory.Completed)
+                # cs: {
+                    # cs: FinishCycle();
+                }
+                # cs: break;
+        }
+    }
+
+    craft CompleteSignalPhase() {
+    # cs: {
+        # cs: State.SignalClarity = Math.Clamp(_signal.AverageClarity, 0.15f, 1f);
+        # cs: _meta.BestSignalClarity = Math.Max(_meta.BestSignalClarity, State.SignalClarity);
+        # cs: EnterPhase(GamePhase.MemoryScan, "Transmission stable. Recover the memory before it decays.");
+    }
+
+    craft EnterPhase(phase, message) {
+    # cs: {
+        # cs: State.Phase = phase;
+        # cs: State.PhaseTime = 0.0;
+        # cs: if (phase == GamePhase.MemoryScan)
+        # cs: {
+            # cs: _memory = new MemoryController(SeededRandom.Mix(State.WorldSeed ^ 0x4D454D4F5259UL), State.SignalClarity);
+        }
+        # cs: State.Message = message;
+        # cs: _audio.PlayTransition(phase switch
+        # cs: {
+            # cs: GamePhase.OrbitNavigation => 310,
+            # cs: GamePhase.GardenTend => 460,
+            # cs: GamePhase.SignalTransmit => 720,
+            # cs: GamePhase.MemoryScan => 540,
+            # cs: _ => 220
+        # cs: });
+    }
+
+    craft FinishCycle() {
+    # cs: {
+        # cs: _meta.CompletedCycles++;
+        # cs: _meta.Save();
+        vary found := _memory.FragmentsFound
+        vary message := found == 5
+            # cs: ? "Five memories recovered. The universe keeps a trace of you."
+            # cs: : $"Cycle closed. {found}/5 memories recovered; the log survives.";
+        # cs: RestartCycle(message);
+    }
+
+    craft RestartCycle(message) {
+    # cs: {
+        vary nextSeed := SeededRandom.Mix(State.WorldSeed + (ulong)(State.Cycle * 0x9E3779B9L))
+        # cs: StartCycle(nextSeed, message);
+    }
+
+    craft StartCycle(seed, message) {
+    # cs: {
+        # cs: State.WorldSeed = seed;
+        # cs: State.Cycle = Math.Max(1, State.Cycle + 1);
+        # cs: State.Phase = GamePhase.PulseTravel;
+        # cs: State.PhaseTime = 0.0;
+        # cs: State.Energy = 0f;
+        # cs: State.Integrity = 1f;
+        # cs: State.SignalClarity = 0.5f;
+        # cs: State.GardenQuality = 0.5f;
+        # cs: State.Message = message;
+
+        # cs: _pulse = new PulseController(SeededRandom.Mix(seed ^ 0x50554C5345UL));
+        # cs: _orbit = new OrbitController(SeededRandom.Mix(seed ^ 0x4F52424954UL));
+        # cs: _garden = new GardenController(SeededRandom.Mix(seed ^ 0x47415244454EUL));
+        # cs: _signal = new SignalController();
+        # cs: _memory = new MemoryController(SeededRandom.Mix(seed ^ 0x4D454D4F5259UL), State.SignalClarity);
+        # cs: _lastHazardDamage = 0f;
+    }
+}
+}}}}}}}}}

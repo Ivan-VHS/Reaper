@@ -1,0 +1,15 @@
+# Converted from Python: integrated/Reaper/.github/scripts/reaper_screenshot_runner.py
+# Target language: Reaper (.rpr)
+
+# Launch Reaper Studio and persist startup exceptions for screenshot CI diagnostics.
+# py-import: from __future__ import annotations
+# py-import: import traceback
+# py-import: from pathlib import Path
+# py-import: import sys
+make log_path := pick((len(sys["argv"]) > 1), Path(sys["argv"][1]), Path("reaper-studio-startup.log"))
+# py-try
+# py-import: from reaper.desktop import main
+# py-stmt: raise SystemExit(main())
+# py-except BaseException
+make _ := log_path["write_text"](traceback["format_exc"](), "utf-8")
+# py-stmt: raise

@@ -1,0 +1,69 @@
+# Converted from JavaScript Module: tools/validate_processor_report.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: #!/usr/bin/env node
+# mjs: import { readFileSync } from "node:fs";
+
+craft fail(message) {
+  # mjs: console.error("Pytyliki report validation failed: " + message);
+  # mjs: process.exit(1);
+}
+# mjs: const [path] = process.argv.slice(2);
+# mjs: if (!path) fail("usage: node tools/validate_processor_report.mjs <report.json>");
+
+# mjs: let report;
+# mjs: try { report = JSON.parse(readFileSync(path, "utf8")); }
+# mjs: catch (error) { fail("cannot parse report: " + error.message); }
+
+make requireValue := (condition, message) => { if (!condition) fail(message); }
+make object := value => value !== nothing && typeof value === "object" && !Array.isArray(value)
+make text := value => typeof value === "string" && value.length > 0
+make number := value => typeof value === "number" && Number.isFinite(value)
+make integer := value => number(value) && Number.isInteger(value)
+
+# mjs: requireValue(object(report), "top-level report must be an object");
+# mjs: requireValue(report.schema === "pytyliki.report.v1", "unsupported report schema");
+# mjs: requireValue(object(report.program) && report.program.name === "Pytyliki" && text(report.program.version), "invalid producer identity");
+make profile := report.profile
+# mjs: requireValue(object(profile), "profile is required");
+# mjs: for (const field of ["architecture", "cpu", "vendor"]) requireValue(text(profile[field]), "profile." + field + " is required");
+# mjs: for (const field of ["logical_processors", "family", "model_id", "physical_memory_mib", "available_memory_mib"]) {
+  # mjs: requireValue(integer(profile[field]) && profile[field] >= 0, "profile." + field + " must be a non-negative integer");
+}
+# mjs: requireValue(profile.logical_processors > 0 && profile.physical_memory_mib > 0, "profile processor and memory capacities must be positive");
+# mjs: requireValue(profile.available_memory_mib <= profile.physical_memory_mib, "available memory cannot exceed physical memory");
+make isa := profile.isa
+# mjs: requireValue(object(isa), "profile.isa is required");
+# mjs: for (const field of ["sse2", "sse4_2", "avx_hardware", "osxsave", "avx_usable", "avx2_usable", "avx512f_usable", "aes", "fma_usable", "virtualization"]) {
+  # mjs: requireValue(typeof isa[field] === "boolean", "profile.isa." + field + " must be boolean");
+}
+# mjs: requireValue(!isa.avx_usable || (isa.avx_hardware && isa.osxsave), "usable AVX requires hardware support and OS-managed vector state");
+# mjs: requireValue(!isa.avx2_usable || isa.avx_usable, "usable AVX2 requires usable AVX");
+# mjs: requireValue(!isa.avx512f_usable || isa.avx_usable, "usable AVX-512 requires usable AVX");
+
+make suite := report.suite
+# mjs: requireValue(object(suite) && suite.schema === "pytyliki.suite.v1", "suite schema is missing or unsupported");
+# mjs: for (const field of ["repeat", "warmup_runs", "measured_runs"]) requireValue(integer(suite[field]), "suite." + field + " must be an integer");
+# mjs: requireValue(suite.repeat >= 1 && suite.repeat <= 100, "repeat must be in 1..100");
+# mjs: requireValue(suite.warmup_runs >= 0 && suite.warmup_runs < suite.repeat, "warmup count must leave measured runs");
+# mjs: requireValue(suite.measured_runs === suite.repeat - suite.warmup_runs && suite.measured_runs > 0, "measured run count is inconsistent");
+# mjs: requireValue(Array.isArray(suite.runs) && suite.runs.length === suite.repeat, "run count must match repeat");
+# mjs: suite.runs.forEach((run, index) => {
+  # mjs: requireValue(object(run) && run.run === index + 1, "run sequence is not contiguous");
+  # mjs: requireValue(typeof run.warmup === "boolean" && run.warmup === (index < suite.warmup_runs), "warmup marker is inconsistent");
+  # mjs: for (const field of ["iterations", "memory_mib", "passes"]) requireValue(integer(run[field]) && run[field] > 0, "run." + field + " must be a positive integer");
+  # mjs: for (const field of ["integer_ms", "memory_ms", "matrix_ms"]) requireValue(number(run[field]) && run[field] >= 0, "run." + field + " must be finite and non-negative");
+  # mjs: requireValue(integer(run.checksum) && run.checksum >= 0, "run.checksum must be a non-negative integer");
+  # mjs: requireValue(typeof run.integrity_ok === "boolean", "run.integrity_ok must be boolean");
+# mjs: });
+# mjs: requireValue(object(suite.statistics), "suite.statistics is required");
+# mjs: for (const domain of ["integer_ms", "memory_ms", "matrix_ms"]) {
+  make values := suite.statistics[domain]
+  # mjs: requireValue(object(values), "suite.statistics." + domain + " is required");
+  # mjs: for (const value of Object.values(values)) requireValue(number(value) && value >= 0, "suite.statistics." + domain + " has a non-finite or negative value");
+}
+# mjs: requireValue(text(suite.timing_note), "suite.timing_note is required");
+
+emit "PYTYLIKI_PROCESSOR_REPORT_SCHEMA_OK"
+emit "PYTYLIKI_PROCESSOR_REPORT_RUNS_OK:" + suite.runs.length
+emit "PYTYLIKI_PROCESSOR_REPORT_ISA_OK"

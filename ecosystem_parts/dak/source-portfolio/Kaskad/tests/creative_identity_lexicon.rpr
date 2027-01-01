@@ -1,0 +1,9 @@
+import "../research/creative_identity_lexicon.rpr" as lexicon
+
+make report := lexicon["creative_identity_catalog_report"]()
+assert(report[0], "Kaskad lexical corpus structure is valid")
+assert(report[2] == 5, "five lexical domains are indexed")
+assert(report[3] == 100, "one hundred lexical candidates are indexed")
+assert(lexicon["creative_identity_entry"]("luxury_mogul_identity", 1)[1] == "Luxury Mogul Persona", "identity phrase preserved")
+assert(lexicon["creative_identity_entry"]("god_level_modern_dipset_anthem", 20)[1] == "Ultimate Neo-Dipset Dynasty Anthem", "music direction phrase preserved")
+emit "KASKAD_LEXICAL_CORPUS_STRUCTURE_OK"

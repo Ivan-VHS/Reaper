@@ -1,0 +1,172 @@
+# Reaper-native semantic validator for the DAK boot-info v1 handoff.
+# This consumes decoded values only; the C11 bootstrap remains responsible for
+# pointer validity and the physical mapping of the record and memory-map array.
+
+export craft u32_valid(value) {
+    yield value >= 0 and value <= 4294967295
+}
+
+export craft range_end(base, length) {
+    make max_u64 := 18446744073709551615
+    when base < 0 or length <= 0 or base > max_u64 - length {
+        yield -1
+    }
+    yield base + length
+}
+
+export craft memory_map_valid(regions) {
+    when size(regions) == 0 or size(regions) > 256 {
+        yield false
+    }
+
+    vary previous_end := -1
+    each region in regions {
+        when size(region) != 4 {
+            yield false
+        }
+        when region[2] < 1 or region[2] > 6 or not u32_valid(region[3]) {
+            yield false
+        }
+
+        make current_end := range_end(region[0], region[1])
+        when current_end < 0 {
+            yield false
+        }
+        when previous_end >= 0 and region[0] < previous_end {
+            yield false
+        }
+        change previous_end := current_end
+    }
+    yield true
+}
+
+export craft range_covered_by_type(regions, begin, end, expected_type) {
+    vary cursor := begin
+    each region in regions {
+        make region_end := range_end(region[0], region[1])
+        when region_end > cursor {
+            when region[0] > cursor or region[2] != expected_type {
+                yield false
+            }
+            change cursor := region_end
+            when cursor >= end {
+                yield true
+            }
+        }
+    }
+    yield false
+}
+
+export craft ranges_overlap(left_begin, left_end, right_begin, right_end) {
+    yield left_begin < right_end and right_begin < left_end
+}
+
+export craft framebuffer_valid(info) {
+    when not u32_valid(info[9]) or not u32_valid(info[10]) or
+        not u32_valid(info[11]) or not u32_valid(info[12]) {
+        yield false
+    }
+
+    make any_field := info[7] != 0 or info[8] != 0 or info[9] != 0 or
+        info[10] != 0 or info[11] != 0 or info[12] != 0
+    when not any_field {
+        yield true
+    }
+
+    when info[7] == 0 or info[8] == 0 or info[9] == 0 or
+        info[10] == 0 or info[11] == 0 {
+        yield false
+    }
+    when info[12] != 16 and info[12] != 24 and info[12] != 32 {
+        yield false
+    }
+
+    vary bytes_per_pixel := 0
+    when info[12] == 16 {
+        change bytes_per_pixel := 2
+    }
+    when info[12] == 24 {
+        change bytes_per_pixel := 3
+    }
+    when info[12] == 32 {
+        change bytes_per_pixel := 4
+    }
+
+    when info[11] < info[9] * bytes_per_pixel {
+        yield false
+    }
+    when info[8] < info[11] * info[10] {
+        yield false
+    }
+    yield range_end(info[7], info[8]) >= 0
+}
+
+export craft validation_status(info, regions) {
+    # The Reaper view is a 15-field decoded representation of the 88-byte ABI.
+    when size(info) != 15 {
+        yield "invalid-argument"
+    }
+    when not u32_valid(info[0]) or not u32_valid(info[1]) or
+        info[0] < 88 or info[1] != 1 {
+        yield "unsupported-version"
+    }
+    when info[2] < 0 or info[2] > 18446744073709551615 {
+        yield "invalid-argument"
+    }
+    when not u32_valid(info[13]) or not u32_valid(info[14]) {
+        yield "invalid-argument"
+    }
+    when info[14] != 0 {
+        yield "invalid-reserved-fields"
+    }
+    when size(regions) == 0 or size(regions) > 256 or info[13] != size(regions) {
+        yield "invalid-memory-map"
+    }
+
+    make kernel_end := range_end(info[3], info[4])
+    when kernel_end < 0 {
+        yield "invalid-kernel-range"
+    }
+
+    when (info[5] == 0 and info[6] != 0) or
+        (info[5] != 0 and info[6] == 0) {
+        yield "invalid-initramfs-range"
+    }
+    vary initramfs_end := 0
+    when info[6] != 0 {
+        change initramfs_end := range_end(info[5], info[6])
+        when initramfs_end < 0 {
+            yield "invalid-initramfs-range"
+        }
+    }
+
+    when not framebuffer_valid(info) {
+        yield "invalid-framebuffer"
+    }
+    when not memory_map_valid(regions) {
+        yield "invalid-memory-map"
+    }
+    when not range_covered_by_type(regions, info[3], kernel_end, 2) {
+        yield "kernel-not-reserved"
+    }
+
+    when info[6] != 0 and ranges_overlap(
+        info[3], kernel_end, info[5], initramfs_end
+    ) {
+        yield "overlapping-images"
+    }
+    when info[6] != 0 and not range_covered_by_type(
+        regions, info[5], initramfs_end, 2
+    ) {
+        yield "initramfs-not-reserved"
+    }
+    when info[8] != 0 {
+        make framebuffer_end := range_end(info[7], info[8])
+        when framebuffer_end < 0 or not range_covered_by_type(
+            regions, info[7], framebuffer_end, 5
+        ) {
+            yield "framebuffer-not-mmio"
+        }
+    }
+    yield "ok"
+}

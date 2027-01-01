@@ -1,0 +1,32 @@
+# Converted from Python: integrated/Reaper/tests/test_studio_policy_package.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# class ReaperStudioPolicyPackagingTests(unittest.TestCase)
+craft ReaperStudioPolicyPackagingTests__setUp(self) {
+    # py-assign: self.repository_root = Path(__file__).resolve().parents[1]
+    vary _tmp_assign := Path(__file__)["resolve"]()["parents"][1]
+    # py-assign: self.package_root = self.repository_root / 'reaper' / 'studio_policy'
+    change _tmp_assign := ((self["repository_root"] / "reaper") / "studio_policy")
+}
+
+craft ReaperStudioPolicyPackagingTests__test_studio_policy_resources_are_bundled_and_match_canonical_sources(self) {
+    make pairs := [[(((self["repository_root"] / "applications") / "studio_experience") / "backend.rpr"), (((self["package_root"] / "applications") / "studio_experience") / "backend.rpr")], [((self["repository_root"] / "studio") / "experience_shell.rpr"), ((self["package_root"] / "studio") / "experience_shell.rpr")]]
+    each _item in pairs {
+        # py-with: self.subTest(resource=canonical.name)
+        make _ := self["assertTrue"](canonical["is_file"](), "canonical source missing: " ++ text(canonical))
+        make _ := self["assertTrue"](packaged["is_file"](), "packaged resource missing: " ++ text(packaged))
+        make _ := self["assertEqual"](packaged["read_bytes"](), canonical["read_bytes"]())
+    }
+}
+
+craft ReaperStudioPolicyPackagingTests__test_studio_policy_package_has_an_importable_package_marker(self) {
+    make marker := (self["package_root"] / "__init__.py")
+    make _ := self["assertTrue"](marker["is_file"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

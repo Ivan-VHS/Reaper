@@ -1,0 +1,36 @@
+# Converted from Python: integrated/DAK/tests/test_ivhs_release_smoke.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.ivhs_release_orchestrator import build_compatibility_matrix, build_dependency_graph, validate_migration_registry, validate_release_policy
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class EcosystemReleaseSmokeTests(unittest.TestCase)
+craft EcosystemReleaseSmokeTests__test_release_policy_is_well_formed(self) {
+    make policy := json["loads"]((ROOT / "federation/ivhs-release-policy.v1.json")["read_text"]())
+    make _ := self["assertEqual"](validate_release_policy(policy), [])
+}
+
+craft EcosystemReleaseSmokeTests__test_empty_migration_registry_is_valid_but_pending(self) {
+    make registry := json["loads"]((ROOT / "federation/ivhs-migration-registry.v1.json")["read_text"]())
+    make _ := self["assertEqual"](validate_migration_registry(registry), [])
+    make _ := self["assertEqual"](registry["review"]["status"], "pending")
+}
+
+craft EcosystemReleaseSmokeTests__test_kaskad_is_not_a_runtime_dependency_node(self) {
+    make catalog := {"repositories": [{"id": "kaskad", "full_name": "Ivan-VHS/Kaskad", "commit_sha": ("a" * 40), "dependency_scope": "mathematical-only", "release_role": "research", "contract": {"integrations": []}}, {"id": "reaper", "full_name": "Ivan-VHS/Reaper", "commit_sha": ("b" * 40), "dependency_scope": "runtime-and-contracts", "release_role": "language", "contract": {"integrations": []}}]}
+    make graph := build_dependency_graph(catalog)
+    make _ := self["assertEqual"](len(graph["edges"]), 0)
+}
+
+craft EcosystemReleaseSmokeTests__test_matrix_marks_undeclared_relation_independent(self) {
+    make catalog := {"generated_at": nothing, "repositories": [{"id": "reaper", "full_name": "Ivan-VHS/Reaper", "dependency_scope": "runtime-and-contracts"}, {"id": "oplague", "full_name": "Ivan-VHS/OPlague", "dependency_scope": "runtime-and-contracts"}]}
+    make matrix := build_compatibility_matrix(catalog, {"edges": []})
+    make _ := self["assertEqual"]("{cell['status'] for cell in matrix['cells']}", ["independent"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

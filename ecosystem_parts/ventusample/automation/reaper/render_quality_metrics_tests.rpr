@@ -1,0 +1,27 @@
+# Reaper-native render quality regression checks.
+import "render_quality_metrics.rpr" as quality
+
+assert(quality["loss_basis_points"](1, 1000) == 10, "frame loss must use basis points")
+assert(quality["loss_basis_points"](0, 1000) == 0, "complete render has no frame loss")
+assert(quality["loss_basis_points"](1, 0) == -1, "zero-frame render must fail")
+assert(quality["loss_basis_points"](1001, 1000) == -1, "invalid dropped-frame count must fail")
+
+assert(quality["clipping_basis_points"](5, 1000) == 50, "clipping ratio must be normalized")
+assert(quality["render_output_verified"](true, true, true, true, 12), "inspected complete output must verify")
+assert(not quality["render_output_verified"](true, false, true, true, 12), "uninspected render is not verified")
+assert(not quality["render_output_verified"](true, true, true, false, 12), "invalid checksum blocks verification")
+assert(not quality["render_output_verified"](true, true, true, true, 0), "empty pack cannot be published")
+
+assert(quality["render_quality_gate"](1, 10000, 5, 2, 10000, 5, true), "quality within both budgets must pass")
+assert(not quality["render_quality_gate"](10, 10000, 5, 2, 10000, 5, true), "frame loss above budget must fail")
+assert(not quality["render_quality_gate"](1, 10000, 5, 10, 10000, 5, true), "clipping above budget must fail")
+assert(not quality["render_quality_gate"](1, 10000, 5, 2, 10000, 5, false), "unverified output must fail")
+assert(not quality["render_quality_gate"](1, 10000, 10001, 2, 10000, 5, true), "invalid loss budget must fail")
+
+assert(quality["pack_publish_permitted"](true, true, true, true, true), "verified pack may publish")
+assert(not quality["pack_publish_permitted"](true, false, true, true, true), "unverified asset licenses block publish")
+assert(not quality["render_analytics_permitted"](false, true, true, false, 7, 30), "no telemetry without consent")
+assert(not quality["render_analytics_permitted"](true, true, true, true, 7, 30), "opt-out overrides analytics")
+assert(not quality["render_analytics_permitted"](true, true, true, false, 31, 30), "retention cap must hold")
+
+emit "VENTUSAMPLE_RENDER_QUALITY_V1:PASS"

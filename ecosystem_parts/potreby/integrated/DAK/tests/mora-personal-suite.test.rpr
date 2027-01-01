@@ -1,0 +1,89 @@
+# Converted from JavaScript Module: integrated/DAK/tests/mora-personal-suite.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+# mjs: import {
+  # mjs: PERSONAL_SUITE_APPS,
+  # mjs: personalAppDefinitions,
+  # mjs: createDefaultPersonalSuiteState,
+  # mjs: normalizePersonalSuiteState,
+  # mjs: getPersonalSuiteSummary
+# mjs: } from "../mora/personal-suite.js";
+
+make root := new URL("../", import.meta.url)
+make html := await readFile(new URL("mora/index.html", root), "utf8")
+make appJs := await readFile(new URL("mora/app.js", root), "utf8")
+make registry := JSON.parse(await readFile(new URL("mora/apps.json", root), "utf8"))
+make catalog := JSON.parse(await readFile(new URL("catalogs/personal-suite.v1.json", root), "utf8"))
+make worker := await readFile(new URL("mora/service-worker.js", root), "utf8")
+
+make ids := [
+  # mjs: "lumina-cycle", "nura-calm", "verba-rest", "sora-glow",
+  # mjs: "kora-closet", "mirra-fit", "talia-palette", "zara-loom",
+  # mjs: "bela-notes", "rina-craft", "olea-kitchen", "veda-bloom",
+  # mjs: "mila-nest", "daria-ledger", "elda-circle"
+# mjs: ];
+
+# mjs: test("all fifteen personal apps have stable launcher and panel identities", () => {
+  # mjs: assert.deepEqual(PERSONAL_SUITE_APPS.map((app) => app.id), ids);
+  # mjs: assert.deepEqual(Object.keys(personalAppDefinitions), ids);
+  # mjs: for (const id of ids) assert.match(html, new RegExp('data-app="' + id + '"'));
+  # mjs: assert.ok(appJs.includes("personalAppDefinitions"));
+  # mjs: assert.ok(appJs.includes("renderPersonalApp"));
+  # mjs: assert.deepEqual(catalog.applications.map((app) => app.id), ids);
+  # mjs: assert.equal(catalog.applications.length, 15);
+  # mjs: assert.equal(registry.personal_suites[0].application_ids.length, 15);
+  # mjs: assert.equal(registry.personal_suites[0].data_policy, "local_only");
+  # mjs: assert.equal(registry.personal_suites[0].cloud_sync, false);
+# mjs: });
+
+# mjs: test("each app has usable fields and an explicit privacy boundary", () => {
+  # mjs: for (const app of PERSONAL_SUITE_APPS) {
+    # mjs: assert.ok(app.fields.length > 0, app.id);
+    # mjs: assert.ok(app.fields.every((field) => field.key && field.label && field.type), app.id);
+    # mjs: assert.ok(["sensitive", "private"].includes(app.privacy), app.id);
+    # mjs: assert.ok(app.boundaries.length > 0, app.id);
+  }
+  # mjs: assert.equal(catalog.storage.provider, "browser-localStorage");
+  # mjs: assert.equal(catalog.storage.cloud_sync, false);
+  # mjs: assert.equal(catalog.storage.encryption_at_rest, false);
+# mjs: });
+
+# mjs: test("state normalization rejects malformed records and unknown apps", () => {
+  make state := normalizePersonalSuiteState({
+    # mjs: version: 1,
+    # mjs: profile: { displayName: "<Name>".repeat(20) },
+    # mjs: records: {
+      # mjs: "lumina-cycle": [
+        # mjs: { id: "valid", fields: { note: "kept", cycleLength: 28 } },
+        # mjs: { id: "", fields: { note: "bad" } },
+        # mjs: { id: "broken", fields: null }
+      # mjs: ],
+      # mjs: unknown: [{ id: "ignored", fields: { note: "ignored" } }]
+    }
+  # mjs: });
+  # mjs: assert.equal(state.records["lumina-cycle"].length, 1);
+  # mjs: assert.equal(state.records["lumina-cycle"][0].fields.cycleLength, 28);
+  # mjs: assert.equal(state.records["nura-calm"].length, 0);
+  # mjs: assert.equal(state.records.unknown, undefined);
+  # mjs: assert.equal(state.profile.displayName.length, 48);
+# mjs: });
+
+# mjs: test("aggregate counters count records without exposing their contents", () => {
+  make state := createDefaultPersonalSuiteState()
+  # mjs: state.records["bela-notes"].push({ id: "a", fields: { title: "private note" } });
+  # mjs: state.records["daria-ledger"].push({ id: "b", fields: { amount: 50 } });
+  make summary := getPersonalSuiteSummary(state)
+  # mjs: assert.equal(summary.applicationCount, 15);
+  # mjs: assert.equal(summary.totalRecords, 2);
+  # mjs: assert.equal(summary.counts["bela-notes"], 1);
+  # mjs: assert.equal(summary.counts["daria-ledger"], 1);
+# mjs: });
+
+# mjs: test("service worker caches the suite module and catalogue uses local-only storage", () => {
+  # mjs: assert.ok(worker.includes("./personal-suite.js"));
+  # mjs: assert.ok(worker.includes("mora-shell-v5-personal"));
+  # mjs: assert.ok(html.includes("15 приложений"));
+# mjs: });

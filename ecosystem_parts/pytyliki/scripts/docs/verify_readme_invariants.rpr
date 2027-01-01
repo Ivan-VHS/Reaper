@@ -1,0 +1,41 @@
+# Converted from Python: scripts/docs/verify_readme_invariants.py
+# Target language: Reaper (.rpr)
+
+# Validate balanced Markdown fences and local links.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import re
+# py-import: from pathlib import Path
+# py-import: from urllib.parse import unquote, urlsplit
+craft main() {
+    make parser := argparse["ArgumentParser"]()
+    make _ := parser["add_argument"]("--target", true)
+    make args := parser["parse_args"]()
+    make target := Path(args["target"])["resolve"]()
+    make content := target["read_text"]("utf-8")
+    make fence_count := content["count"]((chr(96) * 3))
+    if (fence_count % 2) {
+        # py-stmt: raise SystemExit('Unclosed Markdown code fence: {}'.format(target))
+    }
+    make problems := []
+    each raw in re["findall"]("!?\\\\[[^\\\\]]*\\\\]\\\\(([^)]+)\\\\)", content) {
+        make url := raw["strip"]()["split"]()[0]["strip"]("<>")
+        make parsed := urlsplit(url)
+        if (parsed["scheme"] or url["startswith"]("#") or url["startswith"]("mailto:")) {
+            continue
+        }
+        make path := unquote(parsed["path"])
+        if (path and (not (target["parent"] / path)["resolve"]()["exists"]())) {
+            make _ := problems["append"]("broken local link: {}"["format"](url))
+        }
+    }
+    if problems {
+        # py-stmt: raise SystemExit('\n'.join(problems))
+    }
+    emit "Markdown invariants passed: {}"["format"](target)
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

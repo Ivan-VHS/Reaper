@@ -1,0 +1,34 @@
+# DAK hardware descriptor policy conformance.
+import "../../DAK/kernel/hardware_profile.rpr" as hardware
+
+make cpu := [0, "x86_64", "GenuineVendor", 0, "online", ["sse2", "avx2"], 1000, 100]
+make memory := [17179869184, 48, 1, true]
+make storage := ["nvme-eui.0011223344556677", "pci:0000:03:00.0", "nvme", 1024000000000, 512, 4096, false, false, true, true]
+make firmware := ["uefi", "x86_64", true, true, false, false]
+make nic := ["pci:0000:04:00.0", "pci", "ethernet", 1500, true]
+
+assert(hardware["cpu_descriptor_valid"](cpu), "valid CPU descriptor is accepted")
+assert(not hardware["cpu_descriptor_valid"]([0, "mystery", "vendor", 0, "online", [], 100, 0]), "unknown CPU architecture is rejected")
+assert(hardware["memory_descriptor_valid"](memory), "valid memory descriptor is accepted")
+assert(not hardware["memory_descriptor_valid"]([0, 48, 1, false]), "empty memory is rejected")
+assert(hardware["storage_descriptor_valid"](storage), "valid NVMe descriptor is accepted")
+assert(not hardware["storage_descriptor_valid"](["disk", "controller", "nvme", 4096, 4096, 512, false, false, true, true]), "invalid sector geometry is rejected")
+assert(hardware["firmware_descriptor_valid"](firmware), "valid firmware descriptor is accepted")
+assert(hardware["firmware_admission"](firmware) == "firmware-inventory-valid-policy-only", "decoded firmware inventory is policy-only")
+assert(hardware["firmware_admission"](["uefi", "x86_64", false, true, false, false]) == "inventory-incomplete-acpi-or-smbios", "incomplete ACPI/SMBIOS is not trusted")
+assert(hardware["network_device_descriptor_valid"](nic), "valid network controller descriptor is accepted")
+assert(not hardware["network_device_descriptor_valid"](["nic", "pci", "ethernet", 100, true]), "undersized MTU is rejected")
+
+assert(hardware["architecture_maturity"]("x86_64") == "stage1-iso-qualified", "x86_64 matches the current Stage 1 profile")
+assert(hardware["architecture_maturity"]("aarch64") == "install-profile-listed-boot-image-not-qualified", "AArch64 is not promoted to a boot-tested image")
+assert(hardware["architecture_maturity"]("elbrus") == "architecture-catalogue-only", "Elbrus remains catalogue-only")
+
+assert(hardware["dma_admission"](true, true, true, true, true) == "eligible-for-platform-adapter-review", "isolated DMA still requires adapter review")
+assert(hardware["dma_admission"](false, false, true, true, true) == "deny-unisolated-dma", "unisolated DMA is rejected")
+assert(hardware["dma_admission"](true, true, true, false, true) == "deny-unverified-driver", "unsigned driver is rejected")
+assert(hardware["dma_admission"](true, true, true, true, false) == "deny-missing-device-capability", "DMA requires an explicit capability")
+assert(hardware["driver_admission"](true, true, true, true) == "eligible-for-explicit-driver-manager-review", "driver metadata only reaches review")
+assert(not hardware["sensor_sample_valid"](["cpu.temp", 42, "C", false]), "invalid sensor sample remains unusable")
+assert(hardware["sensor_sample_valid"](["cpu.temp", 42, "C", true]), "valid sensor sample is accepted")
+
+emit "DAK_HARDWARE_PROFILE_V1:PASS"

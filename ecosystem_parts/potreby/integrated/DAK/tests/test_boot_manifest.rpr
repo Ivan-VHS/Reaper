@@ -1,0 +1,85 @@
+# Converted from Python: integrated/DAK/tests/test_boot_manifest.py
+# Target language: Reaper (.rpr)
+
+# py-import: import hashlib
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from scripts.write_boot_manifest import build_manifest, write_manifest_and_checksums
+# class BootManifestTests(unittest.TestCase)
+craft BootManifestTests__setUp(self) {
+    # py-assign: self.temporary = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temporary.name)
+    change _tmp_assign := Path(self["temporary"]["name"])
+    # py-assign: self.artifact = self.root / 'Dak-Stage1-x86_64.iso'
+    change _tmp_assign := (self["root"] / "Dak-Stage1-x86_64.iso")
+    make _ := self["artifact"]["write_bytes"]("b'dak-iso-test'")
+    # py-assign: self.code = self.root / 'OVMF_CODE.fd'
+    change _tmp_assign := (self["root"] / "OVMF_CODE.fd")
+    # py-assign: self.vars = self.root / 'OVMF_VARS.fd'
+    change _tmp_assign := (self["root"] / "OVMF_VARS.fd")
+    make _ := self["code"]["write_bytes"]("b'code'")
+    make _ := self["vars"]["write_bytes"]("b'vars'")
+    # py-assign: self.bios_log = self.root / 'stage1-bios.serial.log'
+    change _tmp_assign := (self["root"] / "stage1-bios.serial.log")
+    # py-assign: self.uefi_log = self.root / 'stage1-uefi.serial.log'
+    change _tmp_assign := (self["root"] / "stage1-uefi.serial.log")
+    make _ := self["bios_log"]["write_text"]("DAK_BOOT_OK stage=1 bios\n", "utf-8")
+    make _ := self["uefi_log"]["write_text"]("DAK_BOOT_OK stage=1 uefi\n", "utf-8")
+}
+
+craft BootManifestTests__tearDown(self) {
+    make _ := self["temporary"]["cleanup"]()
+}
+
+craft BootManifestTests__make_manifest(self) {
+    yield build_manifest("Ivan-VHS/DAK", ("a" * 40), "refs/heads/main", "x86_64", ["bios", "uefi"], self["artifact"], "QEMU emulator version test", self["code"], self["vars"], [self["bios_log"], self["uefi_log"]])
+}
+
+craft BootManifestTests__test_records_artifact_firmware_and_serial_hashes(self) {
+    make manifest := self["make_manifest"]()
+    make _ := self["assertEqual"](manifest["schema"], "dak.build-manifest.v1")
+    make _ := self["assertEqual"](manifest["validation"]["status"], "verified_in_qemu")
+    make _ := self["assertEqual"](manifest["artifact"]["sha256"], hashlib["sha256"]("b'dak-iso-test'")["hexdigest"]())
+    make _ := self["assertEqual"](len(manifest["validation"]["serial_logs"]), 2)
+    make _ := self["assertEqual"](manifest["validation"]["firmware"]["ovmf_code"]["sha256"], hashlib["sha256"]("b'code'")["hexdigest"]())
+}
+
+craft BootManifestTests__test_uefi_requires_both_firmware_files(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_manifest("Ivan-VHS/DAK", ("a" * 40), "refs/heads/main", "x86_64", ["uefi"], self["artifact"], "QEMU test", self["code"], nothing, [self["uefi_log"]])
+}
+
+craft BootManifestTests__test_rejects_unqualified_architecture_and_missing_marker_logs(self) {
+    # py-with: self.assertRaises(ValueError)
+    make _ := build_manifest("Ivan-VHS/DAK", ("a" * 40), "refs/heads/main", "aarch64", ["bios"], self["artifact"], "QEMU test", nothing, nothing, [self["bios_log"]])
+    # py-with: self.assertRaises(FileNotFoundError)
+    make _ := build_manifest("Ivan-VHS/DAK", ("a" * 40), "refs/heads/main", "x86_64", ["bios"], self["artifact"], "QEMU test", nothing, nothing, [(self["root"] / "missing.log")])
+}
+
+craft BootManifestTests__test_rejects_log_without_real_boot_success_marker(self) {
+    make _ := self["bios_log"]["write_text"]("DAK_BOOT begin\\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'DAK_BOOT_OK stage=1')
+    make _ := self["make_manifest"]()
+}
+
+craft BootManifestTests__test_rejects_log_with_kernel_exception(self) {
+    make _ := self["uefi_log"]["write_text"]("DAK_BOOT_OK stage=1\\nDAK_EXCEPTION vector=14\\n", "utf-8")
+    # py-with: self.assertRaisesRegex(ValueError, 'DAK_EXCEPTION')
+    make _ := self["make_manifest"]()
+}
+
+craft BootManifestTests__test_writes_manifest_and_sha256_file(self) {
+    make manifest := self["make_manifest"]()
+    make output := (self["root"] / "evidence/build-manifest.json")
+    make checksums := (self["root"] / "evidence/SHA256SUMS.txt")
+    make _ := write_manifest_and_checksums(manifest, self["artifact"], [self["bios_log"], self["uefi_log"]], output, checksums)
+    make _ := self["assertIn"]("\"schema\": \"dak.build-manifest.v1\"", output["read_text"]())
+    make _ := self["assertIn"](self["artifact"]["name"], checksums["read_text"]())
+    make _ := self["assertIn"](self["uefi_log"]["name"], checksums["read_text"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

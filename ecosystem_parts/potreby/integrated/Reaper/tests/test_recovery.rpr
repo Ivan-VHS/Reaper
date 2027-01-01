@@ -1,0 +1,51 @@
+# Converted from Python: integrated/Reaper/tests/test_recovery.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from reaper.recovery import CONTRACT, RecoveryStore, file_digest, text_digest
+craft test_recovery_snapshot_round_trips_atomically(tmp_path) {
+    make source := (tmp_path / "session.rpr")
+    make _ := source["write_text"]("make value := 1\n", "utf-8")
+    make store := RecoveryStore(((tmp_path / "state") / "recovery.json"))
+    # py-stmt: assert store.save('make value := 2\n', source, file_digest(source))
+    make snapshot := store["load"]()
+    # py-stmt: assert snapshot is not None
+    # py-stmt: assert snapshot.content == 'make value := 2\n'
+    # py-stmt: assert snapshot.source_path == str(source)
+    # py-stmt: assert snapshot.baseline_digest == file_digest(source)
+    # py-stmt: assert snapshot.saved_at
+    # py-stmt: assert list((tmp_path / 'state').glob('*.tmp')) == []
+}
+
+craft test_recovery_rejects_wrong_contract_and_malformed_fields(tmp_path) {
+    make path := (tmp_path / "recovery.json")
+    make _ := path["write_text"](json["dumps"]({"contract": "wrong", "content": "draft", "source_path": nothing, "baseline_digest": nothing, "saved_at": "now"}), "utf-8")
+    # py-stmt: assert RecoveryStore(path).load() is None
+    make _ := path["write_text"](json["dumps"]({"contract": CONTRACT, "content": "draft", "source_path": nothing, "baseline_digest": "not-a-hash", "saved_at": "now"}), "utf-8")
+    # py-stmt: assert RecoveryStore(path).load() is None
+}
+
+craft test_recovery_snapshot_is_bounded(tmp_path) {
+    make store := RecoveryStore((tmp_path / "recovery.json"))
+    # py-stmt: assert not store.save('x' * (8 * 1024 * 1024 + 1), None, None)
+    # py-stmt: assert store.load() is None
+}
+
+craft test_clear_removes_only_the_recovery_snapshot(tmp_path) {
+    make path := (tmp_path / "recovery.json")
+    make store := RecoveryStore(path)
+    # py-stmt: assert store.save('draft', None, None)
+    make _ := store["clear"]()
+    # py-stmt: assert store.load() is None
+}
+
+craft test_file_digest_detects_external_changes(tmp_path) {
+    make path := (tmp_path / "source.rpr")
+    make _ := path["write_text"]("version one", "utf-8")
+    make original := file_digest(path)
+    make _ := path["write_text"]("version two", "utf-8")
+    # py-stmt: assert original is not None
+    # py-stmt: assert file_digest(path) != original
+    # py-stmt: assert text_digest('version one') == original
+}

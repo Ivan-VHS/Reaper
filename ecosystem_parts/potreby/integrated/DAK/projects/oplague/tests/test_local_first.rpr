@@ -1,0 +1,170 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_local_first.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import math
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplague.local_first import LocalFirstError, LocalFirstStore
+# class LocalFirstStoreTests(unittest.TestCase)
+craft LocalFirstStoreTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](self["temp"]["cleanup"])
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+}
+
+craft LocalFirstStoreTests__test_wal_store_persists_across_restart(self) {
+    make path := ((self["root"] / "state") / "evidence.sqlite3")
+    # py-with: LocalFirstStore(path, 'desktop-a')
+    make _ := store["put"]("workbench.layout", {"left": 240, "right": 760})
+    make _ := self["assertEqual"](store["get"]("workbench.layout")["left"], 240)
+    # py-with: LocalFirstStore(path, 'desktop-a')
+    make _ := self["assertEqual"](reopened["get"]("workbench.layout"), {"left": 240, "right": 760})
+}
+
+craft LocalFirstStoreTests__test_offline_peers_converge_independent_of_merge_order(self) {
+    make left := LocalFirstStore((self["root"] / "left.db"), "alpha")
+    make right := LocalFirstStore((self["root"] / "right.db"), "beta")
+    make _ := self["addCleanup"](left["close"])
+    make _ := self["addCleanup"](right["close"])
+    make _ := left["put"]("theme", "noir")
+    make _ := right["put"]("theme", "yellow")
+    make left_ops := left["export_operations"]()
+    make right_ops := right["export_operations"]()
+    make _ := self["assertEqual"](left["merge"](right_ops), 1)
+    make _ := self["assertEqual"](right["merge"](left_ops), 1)
+    make _ := self["assertEqual"](left["snapshot"](), right["snapshot"]())
+    make _ := self["assertEqual"](left["get"]("theme"), "yellow")
+}
+
+craft LocalFirstStoreTests__test_repeated_delivery_is_idempotent(self) {
+    make source := LocalFirstStore((self["root"] / "source.db"), "source")
+    make target := LocalFirstStore((self["root"] / "target.db"), "target")
+    make _ := self["addCleanup"](source["close"])
+    make _ := self["addCleanup"](target["close"])
+    make _ := source["put"]("mode", "offline")
+    make batch := source["export_operations"]()
+    make _ := self["assertEqual"](target["merge"](batch), 1)
+    make _ := self["assertEqual"](target["merge"](batch), 0)
+    make _ := self["assertEqual"](target["get"]("mode"), "offline")
+}
+
+craft LocalFirstStoreTests__test_tombstones_replicate_and_remove_materialized_values(self) {
+    make source := LocalFirstStore((self["root"] / "source.db"), "source")
+    make target := LocalFirstStore((self["root"] / "target.db"), "target")
+    make _ := self["addCleanup"](source["close"])
+    make _ := self["addCleanup"](target["close"])
+    make _ := source["put"]("recent.project", "demo")
+    make _ := source["delete"]("recent.project")
+    make _ := target["merge"](source["export_operations"]())
+    make _ := self["assertIsNone"](target["get"]("recent.project"))
+    make _ := self["assertEqual"](target["snapshot"](), {})
+}
+
+craft LocalFirstStoreTests__test_same_operation_id_with_different_payload_is_rejected(self) {
+    make source := LocalFirstStore((self["root"] / "source.db"), "source")
+    make target := LocalFirstStore((self["root"] / "target.db"), "target")
+    make _ := self["addCleanup"](source["close"])
+    make _ := self["addCleanup"](target["close"])
+    make operation := source["put"]("setting", true)
+    make _ := target["merge"]([operation])
+    make tampered := dict(operation, false)
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'conflicting payload')
+    make _ := target["merge"]([tampered])
+}
+
+craft LocalFirstStoreTests__test_equal_lamport_clock_has_deterministic_actor_tiebreak(self) {
+    make alpha := LocalFirstStore((self["root"] / "alpha.db"), "alpha")
+    make zeta := LocalFirstStore((self["root"] / "zeta.db"), "zeta")
+    make _ := self["addCleanup"](alpha["close"])
+    make _ := self["addCleanup"](zeta["close"])
+    make _ := alpha["put"]("active", "alpha")
+    make _ := zeta["put"]("active", "zeta")
+    make operations := (alpha["export_operations"]() + zeta["export_operations"]())
+    make _ := alpha["merge"](operations)
+    make _ := zeta["merge"](operations)
+    make _ := self["assertEqual"](alpha["get"]("active"), "zeta")
+    make _ := self["assertEqual"](alpha["snapshot"](), zeta["snapshot"]())
+}
+
+craft LocalFirstStoreTests__test_invalid_json_and_unbounded_values_are_rejected(self) {
+    make store := LocalFirstStore((self["root"] / "state.db"), "desktop")
+    make _ := self["addCleanup"](store["close"])
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'finite JSON')
+    make _ := store["put"]("bad", math["nan"])
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'UTF-8 bytes')
+    make _ := store["put"]("large", ("x" * ((1024 * 1024) + 1)))
+}
+
+craft LocalFirstStoreTests__test_malformed_remote_operations_are_rejected_atomically(self) {
+    make store := LocalFirstStore((self["root"] / "state.db"), "desktop")
+    make _ := self["addCleanup"](store["close"])
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'op_id')
+    make _ := store["merge"]([{"op_id": "remote:2", "actor": "remote", "counter": 1, "lamport": 1, "key": "valid", "value": 1, "deleted": false}])
+    make _ := self["assertEqual"](store["snapshot"](), {})
+}
+
+craft LocalFirstStoreTests__test_history_checkpoints_and_branches_are_persistent(self) {
+    make path := (self["root"] / "history.db")
+    # py-with: LocalFirstStore(path, 'desktop')
+    make first := store["commit_history"]("main", "initial", {"layout": "compact", "grid": 8})
+    make second := store["commit_history"]("main", "resize", {"layout": "wide", "grid": 4})
+    make _ := store["create_history_branch"]("experiment", first)
+    make experimental := store["commit_history"]("experiment", "try-canvas", {"layout": "canvas", "grid": 8})
+    make _ := self["assertEqual"](store["history_checkout"]("main"), {"layout": "wide", "grid": 4})
+    make _ := self["assertEqual"](store["history_checkout"]("experiment"), {"layout": "canvas", "grid": 8})
+    make _ := self["assertEqual"](store["history_checkout"]("experiment", first), {"layout": "compact", "grid": 8})
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'not in the ancestry')
+    make _ := store["history_checkout"]("experiment", second)
+    make log := store["history_log"]("experiment")
+    make _ := self["assertEqual"]("[row['revision_id'] for row in log]", [experimental, first])
+    # py-with: LocalFirstStore(path, 'desktop')
+    make _ := self["assertEqual"](reopened["history_checkout"]("experiment"), {"layout": "canvas", "grid": 8})
+}
+
+craft LocalFirstStoreTests__test_history_diff_and_single_key_restore_preserve_later_work(self) {
+    make store := LocalFirstStore((self["root"] / "restore.db"), "desktop")
+    make _ := self["addCleanup"](store["close"])
+    make baseline := store["commit_history"]("main", "baseline", {"theme": "dark", "layout": "compact"})
+    make _ := store["put"]("theme", "light")
+    make _ := store["put"]("layout", "wide")
+    make current := store["commit_history"]("main", "edit")
+    make _ := self["assertEqual"](store["history_diff"](baseline, current), {"added": [], "removed": [], "changed": [{"key": "layout", "before": "compact", "after": "wide"}, {"key": "theme", "before": "dark", "after": "light"}]})
+    make operation := store["history_restore_key"]("theme", baseline)
+    make _ := self["assertTrue"](operation["op_id"]["startswith"]("desktop:"))
+    make _ := self["assertEqual"](store["get"]("theme"), "dark")
+    make _ := self["assertEqual"](store["get"]("layout"), "wide")
+    make _ := self["assertEqual"](store["history_checkout"]("main"), {"layout": "wide", "theme": "dark"})
+    make _ := self["assertEqual"](store["history_checkout"]("main", current), {"layout": "wide", "theme": "light"})
+}
+
+craft LocalFirstStoreTests__test_history_rejects_invalid_branches_revisions_and_limits(self) {
+    make store := LocalFirstStore((self["root"] / "validation.db"), "desktop")
+    make _ := self["addCleanup"](store["close"])
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'unknown history branch')
+    make _ := store["commit_history"]("missing", "edit", {})
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'unknown history revision')
+    make _ := store["create_history_branch"]("broken", 404)
+    make revision := store["commit_history"]("main", "initial", {"mode": "safe"})
+    make _ := store["create_history_branch"]("sandbox", revision)
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'already exists')
+    make _ := store["create_history_branch"]("sandbox", revision)
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'not exceed 1000')
+    make _ := store["history_log"]("main", 1001)
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'history state')
+    make _ := store["commit_history"]("main", "invalid", ["not", "a", "mapping"])
+}
+
+craft LocalFirstStoreTests__test_closed_store_rejects_reads(self) {
+    make store := LocalFirstStore((self["root"] / "state.db"), "desktop")
+    make _ := store["close"]()
+    # py-with: self.assertRaisesRegex(LocalFirstError, 'closed')
+    make _ := store["snapshot"]()
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

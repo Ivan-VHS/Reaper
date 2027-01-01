@@ -1,0 +1,2427 @@
+# Converted from Python: integrated/Reaper/reaper/polyglot_studio.py
+# Target language: Reaper (.rpr)
+
+# VHS Polyglot Studio: one local-first IDE shell for the Ivan-VHS project fleet.
+#
+# The editor is language-neutral. Native compilers, runtimes, build systems and
+# project contracts remain the authority for their own languages and repositories.
+# No project command is executed until the user explicitly starts it.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import os
+# py-import: import queue
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import threading
+# py-import: from dataclasses import dataclass
+# py-import: from pathlib import Path
+# py-import: from typing import Callable, Iterable, Sequence
+# py-import: from .polyglot_engines import DapSession, EngineError, LspSession, TaskEngine, parse_diagnostics, resolve_debug_launch, resolve_protocol_command, workspace_dependencies, workspace_health
+make APP_TITLE := "VHS Polyglot Studio"
+make APP_VERSION := "0.1.0"
+make MAX_FILE_BYTES := 1500000
+make MAX_SEARCH_FILES := 4000
+make MAX_SEARCH_RESULTS := 300
+make MAX_TREE_ENTRIES := 3000
+make MAX_TASK_SECONDS := 240
+make IGNORED_DIRS := [".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".idea", ".vscode", "build", "dist", "target", "out", ".next", ".turbo"]
+make TEXT_SUFFIXES := [".txt", ".md", ".rst", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".xml", ".html", ".htm", ".css", ".scss", ".sass", ".less", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte", ".py", ".pyi", ".rpr", ".ka", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".cs", ".java", ".kt", ".kts", ".swift", ".m", ".mm", ".rs", ".go", ".php", ".rb", ".lua", ".zig", ".hs", ".lhs", ".erl", ".hrl", ".ex", ".exs", ".sql", ".sh", ".bash", ".ps1", ".psm1", ".bat", ".cmd", ".asm", ".s", ".S", ".cmake", ".gradle", ".properties", ".env", ".gitignore", ".gitattributes", ".dockerfile", ".make"]
+# class Repository
+# py-ann: name: str
+# py-ann: role: str
+# py-ann: languages: tuple[str, ...]
+# py-ann: url: str
+# @property
+craft Repository__folder_name(self) {
+    yield self["name"]
+}
+
+make FLEET := [Repository("Reaper", "Language core, compiler pipeline, LSP/DAP and existing Studio", ["Reaper", "Python", "C17"], "https://github.com/Ivan-VHS/Reaper.git"), Repository("Pytyliki", "C11 processor diagnostics and repeatable measurements", ["C", "Python", "Rust"], "https://github.com/Ivan-VHS/Pytyliki.git"), Repository("OPlague", "Read-only hardware inventory and driver-package analysis", ["Python", "Rust", "Slint"], "https://github.com/Ivan-VHS/OPlague.git"), Repository("VentuSample", "Deterministic audio generation and production engine", ["C", "C++", "Python"], "https://github.com/Ivan-VHS/VentuSample.git"), Repository("DAK", "Duck platform foundations, native contracts and desktop surfaces", ["C", "C++", "Python", "JavaScript", "HTML", "CSS"], "https://github.com/Ivan-VHS/DAK.git"), Repository("Kaskad", "K3 mathematical research, exact reference package and native tools", ["Python", "C", "HTML", "CSS"], "https://github.com/Ivan-VHS/Kaskad.git"), Repository("Ynifed", "Decision archive, federation manifest and typed data/proof tools", ["Python", "C", "Reaper", "SQL"], "https://github.com/Ivan-VHS/Ynifed.git"), Repository("MEMENTO", "Local-first task, memo and alert contracts", ["C", "Python", "C++", "Reaper"], "https://github.com/Ivan-VHS/MEMENTO.git"), Repository("SAM", "Polyglot policy and safe auto-merge control plane", ["C#", "TypeScript", "Go", "Rust", "Kotlin", "Swift", "PHP", "SQL", "Bash", "Lua", "Zig", "Haskell", "Erlang", "Reaper"], "https://github.com/Ivan-VHS/SAM.git"), Repository("Kungen", "Karate-dō method, training catalogue and editorial system", ["Markdown", "JSON", "HTML", "CSS"], "https://github.com/Ivan-VHS/Kungen.git")]
+# class LanguageAdapter
+# py-ann: name: str
+# py-ann: extensions: tuple[str, ...]
+# py-ann: tools: tuple[str, ...]
+make language_servers := []
+make debuggers := []
+make LANGUAGES := [LanguageAdapter("Reaper", [".rpr", ".ka"], ["reaper", "python"], ["reaper-lsp"], ["reaper-dap"]), LanguageAdapter("Python", [".py", ".pyi"], ["python", "python3"], ["pyright-langserver", "pylsp", "ruff"], ["debugpy"]), LanguageAdapter("C", [".c", ".h"], ["cc", "clang", "gcc"], ["clangd"], ["gdb", "lldb-dap"]), LanguageAdapter("C++", [".cc", ".cpp", ".cxx", ".hpp", ".hh", ".hxx"], ["c++", "clang++", "g++"], ["clangd"], ["gdb", "lldb-dap"]), LanguageAdapter("C#", [".cs"], ["dotnet"], ["omnisharp"], ["netcoredbg"]), LanguageAdapter("JavaScript", [".js", ".jsx", ".mjs", ".cjs"], ["node", "npm", "pnpm", "yarn"], ["typescript-language-server", "vscode-eslint-language-server"], ["node"]), LanguageAdapter("TypeScript", [".ts", ".tsx"], ["node", "npm", "pnpm", "yarn", "tsc"], ["typescript-language-server"], ["node"]), LanguageAdapter("Rust", [".rs"], ["rustc", "cargo"], ["rust-analyzer"], ["codelldb", "lldb-dap"]), LanguageAdapter("Go", [".go"], ["go"], ["gopls"], ["dlv"]), LanguageAdapter("Java", [".java"], ["java", "javac", "mvn", "gradle"], ["jdtls"], ["jdb"]), LanguageAdapter("Kotlin", [".kt", ".kts"], ["kotlinc", "kotlin", "gradle"], ["kotlin-language-server"], ["kotlin-debug-adapter"]), LanguageAdapter("Swift", [".swift"], ["swift", "swiftc"], ["sourcekit-lsp"], ["lldb-dap"]), LanguageAdapter("PHP", [".php"], ["php", "composer"], ["phpactor", "intelephense"], ["php-debug-adapter"]), LanguageAdapter("Ruby", [".rb"], ["ruby", "bundle", "gem"], ["solargraph"], ["rdbg"]), LanguageAdapter("Lua", [".lua"], ["lua", "luajit", "luarocks"], ["lua-language-server"], ["local-lua-debugger-vscode"]), LanguageAdapter("Zig", [".zig"], ["zig"], ["zls"], ["gdb", "lldb-dap"]), LanguageAdapter("Haskell", [".hs", ".lhs"], ["ghc", "cabal", "stack"], ["haskell-language-server-wrapper"], ["ghci"]), LanguageAdapter("Erlang", [".erl", ".hrl"], ["erl", "erlc", "rebar3"], ["erlang_ls"], ["erl"]), LanguageAdapter("Elixir", [".ex", ".exs"], ["elixir", "mix"], ["elixir-ls"], []), LanguageAdapter("SQL", [".sql"], ["sqlite3", "psql"], ["sql-language-server"], []), LanguageAdapter("Bash", [".sh", ".bash"], ["bash", "sh"], ["bash-language-server"], ["bashdb"]), LanguageAdapter("PowerShell", [".ps1", ".psm1"], ["pwsh", "powershell"], ["powershell-editor-services"], ["vsdbg"]), LanguageAdapter("Assembly", [".asm", ".s", ".S"], ["as", "nasm", "yasm"], ["clangd"], ["gdb", "lldb-dap"]), LanguageAdapter("HTML", [".html", ".htm", ".vue", ".svelte"], ["node"], ["vscode-html-language-server"], []), LanguageAdapter("CSS", [".css", ".scss", ".sass", ".less"], ["node"], ["vscode-css-language-server"], []), LanguageAdapter("JSON", [".json", ".jsonc"], ["python"], ["vscode-json-language-server"], []), LanguageAdapter("YAML", [".yaml", ".yml"], ["python"], ["yaml-language-server"], []), LanguageAdapter("Markdown", [".md", ".markdown", ".rst"], ["python"], ["marksman"], []), LanguageAdapter("Dockerfile", [], ["docker"], ["docker-langserver"], []), LanguageAdapter("Malbolge", [".mal", ".mb"], [], [], [])]
+make _LANGUAGE_BY_EXTENSION := "{extension: adapter.name for adapter in LANGUAGES for extension in adapter.extensions}"
+make _LANGUAGE_BY_NAME := "{adapter.name.casefold(): adapter for adapter in LANGUAGES}"
+make TOOLCHAINS := [["git", "source-control"], ["gh", "github"], ["cmake", "build"], ["ninja", "build"], ["make", "build"], ["cc", "native"], ["clang", "native"], ["gcc", "native"], ["c++", "native"], ["clang++", "native"], ["g++", "native"], ["rustc", "native"], ["cargo", "native"], ["python", "runtime"], ["node", "runtime"], ["npm", "packages"], ["pnpm", "packages"], ["yarn", "packages"], ["go", "native"], ["dotnet", "native"], ["java", "runtime"], ["javac", "native"], ["kotlinc", "native"], ["gradle", "build"], ["mvn", "build"], ["swift", "native"], ["php", "runtime"], ["composer", "packages"], ["ruby", "runtime"], ["bundle", "packages"], ["lua", "runtime"], ["luajit", "runtime"], ["zig", "native"], ["ghc", "native"], ["cabal", "build"], ["erl", "runtime"], ["erlc", "native"], ["rebar3", "build"], ["sqlite3", "database"], ["psql", "database"], ["clangd", "lsp"], ["pyright-langserver", "lsp"], ["pylsp", "lsp"], ["rust-analyzer", "lsp"], ["gopls", "lsp"], ["typescript-language-server", "lsp"], ["jdtls", "lsp"], ["omnisharp", "lsp"], ["sourcekit-lsp", "lsp"], ["phpactor", "lsp"], ["solargraph", "lsp"], ["lua-language-server", "lsp"], ["zls", "lsp"], ["marksman", "lsp"], ["yaml-language-server", "lsp"], ["vscode-json-language-server", "lsp"], ["vscode-html-language-server", "lsp"], ["vscode-css-language-server", "lsp"], ["sql-language-server", "lsp"], ["erlang_ls", "lsp"], ["elixir-ls", "lsp"], ["OmniSharp", "lsp"], ["ruff", "lint-format"], ["mypy", "analysis"], ["pytest", "test"], ["pip-audit", "security"], ["govulncheck", "security"], ["cargo-audit", "security"], ["cargo-llvm-cov", "coverage"], ["clang-tidy", "analysis"], ["prettier", "format"], ["rubocop", "lint"], ["luacheck", "lint"], ["hlint", "lint"], ["sqlfluff", "lint"], ["swift-format", "format"], ["gofmt", "format"], ["mkdocs", "docs"], ["gdb", "debug"], ["lldb", "debug"], ["lldb-dap", "debug"], ["codelldb", "debug"], ["dlv", "debug"], ["debugpy", "debug"], ["reaper-lsp", "lsp"], ["reaper-dap", "debug"]]
+# class StudioError(ValueError)
+# Raised when a workspace, task or project manifest is invalid.
+craft resolve_workspace_path(workspace, candidate) {
+    # Resolve a candidate and reject traversal or symlinks leaving the workspace.
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    vary path := Path(candidate)
+    if (not path["is_absolute"]()) {
+        change path := (root / path)
+    }
+    make resolved := path["resolve"]()
+    if (not resolved["is_relative_to"](root)) {
+        # py-stmt: raise StudioError('path escapes the selected workspace')
+    }
+    yield resolved
+}
+
+make PROJECT_MARKERS := [".git", ".vhs-ide.json", "pyproject.toml", "Cargo.toml", "go.mod", "package.json", "CMakeLists.txt", "pom.xml", "build.gradle", "build.gradle.kts", "Package.swift", "composer.json", "Gemfile", "rebar.config", "build.zig", "mix.exs", "requirements.txt", "setup.py", "setup.cfg", "go.work", "package-lock.json"]
+make PROJECT_GLOB_MARKERS := ["*.csproj", "*.sln"]
+craft find_project_root(workspace, source) {
+    # Find the nearest native project root inside the selected workspace.
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    make candidate := pick((source != nothing), resolve_workspace_path(root, source), root)
+    vary current := pick(candidate["is_dir"](), candidate, candidate["parent"])
+    while current["is_relative_to"](root) {
+        if (any("((current / marker).exists() for marker in PROJECT_MARKERS)") or any("(next(current.glob(pattern), None) is not None for pattern in PROJECT_GLOB_MARKERS)")) {
+            yield current
+        }
+        if (current == root) {
+            break
+        }
+        change current := current["parent"]
+    }
+    yield root
+}
+
+craft detect_language(path) {
+    # Detect a language from a filename or extension; unknown files remain editable.
+    make item := Path(path)
+    make name := item["name"]["casefold"]()
+    if (name == "dockerfile") {
+        yield "Dockerfile"
+    }
+    if (name in ["makefile", "gnumakefile"]) {
+        yield "C/C++ Build"
+    }
+    if ((name == "cmakelists.txt") or name["endswith"](".cmake")) {
+        yield "CMake"
+    }
+    if (name == "rakefile") {
+        yield "Ruby"
+    }
+    if (name in ["build.gradle", "build.gradle.kts"]) {
+        yield "Gradle"
+    }
+    if (name == "rebar.config") {
+        yield "Erlang"
+    }
+    yield _LANGUAGE_BY_EXTENSION["get"](item["suffix"], "Plain Text")
+}
+
+craft toolchain_inventory(search_path) {
+    # Inspect PATH only. It never invokes a discovered executable.
+    make tools := []
+    each _item in TOOLCHAINS {
+        make located := shutil["which"](name, search_path)
+        make _ := tools["append"]({"id": name, "category": category, "available": (located != nothing), "path": pick(located, str(Path(located)["resolve"]()), nothing)})
+    }
+    yield {"schema": "vhs.polyglot.toolchain-inventory.v1", "probe": "PATH lookup only; no executable invocation", "tools": tools}
+}
+
+craft _which() {
+    each name in names {
+        make located := lookup(name)
+        if located {
+            yield located
+        }
+    }
+    yield nothing
+}
+
+craft _manifest_commands(root, task, source) {
+    make manifest := (root / ".vhs-ide.json")
+    if (not manifest["is_file"]()) {
+        yield nothing
+    }
+    # py-try
+    make data := json["loads"](manifest["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise StudioError(f'cannot read .vhs-ide.json: {error}') from error
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != "vhs.polyglot-workspace.v1")) {
+        # py-stmt: raise StudioError('custom workspace manifest must use vhs.polyglot-workspace.v1')
+    }
+    make commands := data["get"]("commands")
+    if (not isinstance(commands, dict)) {
+        # py-stmt: raise StudioError('custom workspace manifest requires a commands object')
+    }
+    make command := commands["get"](task)
+    if (command == nothing) {
+        yield nothing
+    }
+    if ((not isinstance(command, list)) or (not command) or any("(not isinstance(part, str) or not part for part in command)")) {
+        # py-stmt: raise StudioError(f'custom {task} command must be a non-empty string array')
+    }
+    make file_text := pick(source, str(source), "")
+    make expanded := tuple("(part.replace('{workspace}', str(root)).replace('{file}', file_text) for part in command)")
+    yield expanded
+}
+
+craft task_plan(workspace, task, source) {
+    # Build a shell-free task plan using native project toolchains.
+    #
+    #     Supported tasks are check, build, run and test. Project-specific commands
+    #     may be declared in .vhs-ide.json as argv arrays; no shell is used.
+    #
+    if (not (task in ["check", "build", "run", "test"])) {
+        # py-stmt: raise StudioError('task must be one of: check, build, run, test')
+    }
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    if (not root["is_dir"]()) {
+        # py-stmt: raise StudioError('workspace is not a directory')
+    }
+    make source_path := pick((source != nothing), resolve_workspace_path(root, source), nothing)
+    if ((source_path != nothing) and (not source_path["is_file"]())) {
+        # py-stmt: raise StudioError('selected source file does not exist')
+    }
+    make custom := _manifest_commands(root, task, source_path)
+    if (custom != nothing) {
+        yield [custom]
+    }
+    make language := pick(source_path, detect_language(source_path), "Plain Text")
+    if (language == "Reaper") {
+        if (source_path == nothing) {
+            yield []
+        }
+        if (task == "check") {
+            yield [[sys["executable"], "-m", "reaper", "--check", str(source_path)]]
+        }
+        if (task == "run") {
+            yield [[sys["executable"], "-m", "reaper", str(source_path)]]
+        }
+        if (task == "test") {
+            if (root / "tests")["is_dir"]() {
+                yield [[sys["executable"], "-m", "unittest", "discover", "-s", "tests", "-v"]]
+            }
+            yield []
+        }
+        yield []
+    }
+    if ((language == "Python") or ((source_path == nothing) and (root / "pyproject.toml")["is_file"]())) {
+        if ((task == "run") and source_path) {
+            yield [[sys["executable"], str(source_path)]]
+        }
+        if (task in ["check", "build"]) {
+            yield [[sys["executable"], "-m", "compileall", "-q", str(root)]]
+        }
+        if (task == "test") {
+            if (root / "tests")["is_dir"]() {
+                make pytest := _which("pytest", lookup)
+                if pytest {
+                    yield [[pytest, "-q"]]
+                }
+                yield [[sys["executable"], "-m", "unittest", "discover", "-s", "tests", "-v"]]
+            }
+            yield []
+        }
+    }
+    if ((language in ["C", "C++", "C/C++ Build", "CMake"]) or ((source_path == nothing) and (root / "CMakeLists.txt")["is_file"]())) {
+        make cmake := _which("cmake", lookup)
+        if ((root / "CMakeLists.txt")["is_file"]() and cmake) {
+            if (task in ["build", "check"]) {
+                yield [[cmake, "-S", str(root), "-B", str((root / "build"))], [cmake, "--build", str((root / "build")), "--parallel"]]
+            }
+            if (task == "test") {
+                make ctest := _which("ctest", lookup)
+                if ctest {
+                    yield [[cmake, "-S", str(root), "-B", str((root / "build"))], [cmake, "--build", str((root / "build")), "--parallel"], [ctest, "--test-dir", str((root / "build")), "--output-on-failure"]]
+                }
+            }
+        }
+        make make_py := _which("make", "gmake", lookup)
+        if ((root / "Makefile")["is_file"]() and make_py and (task in ["build", "check"])) {
+            yield [[make_py, "-j2"]]
+        }
+        if ((root / "Makefile")["is_file"]() and make_py and (task == "test")) {
+            yield [[make_py, "test"]]
+        }
+    }
+    if ((language == "Rust") or ((source_path == nothing) and (root / "Cargo.toml")["is_file"]())) {
+        make cargo := _which("cargo", lookup)
+        if (cargo and (root / "Cargo.toml")["is_file"]()) {
+            vary action := {"build": "build", "check": "check", "test": "test", "run": "run"}["get"](task)
+            yield pick(action, [[cargo, action]], [])
+        }
+    }
+    if ((language == "Go") or ((source_path == nothing) and (root / "go.mod")["is_file"]())) {
+        make go := _which("go", lookup)
+        if go {
+            vary action := {"build": "build", "check": "vet", "test": "test", "run": "run"}["get"](task)
+            make target := pick(((task == "run") and source_path), str(source_path), pick((task == "run"), ".", "./..."))
+            yield pick(action, [[go, action, target]], [])
+        }
+    }
+    if ((language in ["JavaScript", "TypeScript"]) or ((source_path == nothing) and (root / "package.json")["is_file"]())) {
+        make package := (root / "package.json")
+        make node := _which("node", lookup)
+        make npm := _which("npm", lookup)
+        if ((task == "run") and source_path and node and (language == "JavaScript")) {
+            yield [[node, str(source_path)]]
+        }
+        if (package["is_file"]() and npm) {
+            # py-try
+            vary scripts := json["loads"](package["read_text"]("utf-8"))["get"]("scripts", {})
+            # py-except (OSError, UnicodeError, json.JSONDecodeError, AttributeError)
+            change scripts := {}
+            make script := {"build": "build", "check": "check", "test": "test"}["get"](task)
+            if (script and isinstance(scripts, dict) and (script in scripts)) {
+                yield [[npm, "run", script]]
+            }
+        }
+        yield []
+    }
+    if ((language == "C#") or ((source_path == nothing) and list(root["glob"]("*.csproj")))) {
+        make dotnet := _which("dotnet", lookup)
+        if dotnet {
+            vary action := {"build": "build", "check": "build", "test": "test", "run": "run"}["get"](task)
+            yield pick(action, [[dotnet, action]], [])
+        }
+    }
+    if ((language == "Java") or ((source_path == nothing) and ((root / "pom.xml")["is_file"]() or (root / "build.gradle")["is_file"]()))) {
+        make mvn := _which("mvn", lookup)
+        vary gradle := _which("gradle", lookup)
+        if ((root / "pom.xml")["is_file"]() and mvn) {
+            yield [[mvn, {"build": "package", "check": "verify", "test": "test", "run": "package"}[task]]]
+        }
+        if ((root / "build.gradle")["is_file"]() and gradle) {
+            yield [[gradle, {"build": "build", "check": "check", "test": "test", "run": "build"}[task]]]
+        }
+    }
+    if ((language == "Kotlin") and (root / "build.gradle.kts")["is_file"]()) {
+        vary gradle := _which("gradle", lookup)
+        if gradle {
+            yield [[gradle, {"build": "build", "check": "check", "test": "test", "run": "build"}[task]]]
+        }
+    }
+    if ((language == "Swift") or ((source_path == nothing) and (root / "Package.swift")["is_file"]())) {
+        make swift := _which("swift", lookup)
+        if (swift and (root / "Package.swift")["is_file"]()) {
+            yield [[swift, {"build": "build", "check": "build", "test": "test", "run": "run"}[task]]]
+        }
+    }
+    if ((language == "PHP") and source_path) {
+        make php := _which("php", lookup)
+        if ((task == "run") and php) {
+            yield [[php, str(source_path)]]
+        }
+        make composer := _which("composer", lookup)
+        if ((task == "test") and composer and (root / "composer.json")["is_file"]()) {
+            yield [[composer, "test"]]
+        }
+    }
+    if ((language == "Ruby") and source_path) {
+        make ruby := _which("ruby", lookup)
+        if ((task == "run") and ruby) {
+            yield [[ruby, str(source_path)]]
+        }
+        make bundle := _which("bundle", lookup)
+        if ((task == "test") and bundle and (root / "Gemfile")["is_file"]()) {
+            yield [[bundle, "exec", "rake", "test"]]
+        }
+    }
+    if ((language == "Lua") and source_path) {
+        make lua := _which("lua", "luajit", lookup)
+        if ((task == "run") and lua) {
+            yield [[lua, str(source_path)]]
+        }
+    }
+    if ((language == "Zig") and (root / "build.zig")["is_file"]()) {
+        make zig := _which("zig", lookup)
+        if zig {
+            yield [[zig, {"build": "build", "check": "build", "test": "build", "run": "build"}[task]]]
+        }
+    }
+    if ((language == "Haskell") and any(root["glob"]("*.cabal"))) {
+        make cabal := _which("cabal", lookup)
+        if cabal {
+            yield [[cabal, {"build": "build", "check": "build", "test": "test", "run": "run"}[task]]]
+        }
+    }
+    if ((language == "Erlang") and (root / "rebar.config")["is_file"]()) {
+        make rebar := _which("rebar3", lookup)
+        if rebar {
+            yield [[rebar, {"build": "compile", "check": "compile", "test": "eunit", "run": "compile"}[task]]]
+        }
+    }
+    if ((language == "Bash") and source_path) {
+        make bash := _which("bash", "sh", lookup)
+        if ((task == "check") and bash) {
+            yield [[bash, "-n", str(source_path)]]
+        }
+        if ((task == "run") and bash) {
+            yield [[bash, str(source_path)]]
+        }
+    }
+    if ((language == "PowerShell") and source_path) {
+        make shell := _which("pwsh", "powershell", lookup)
+        if ((task == "run") and shell) {
+            yield [[shell, "-NoProfile", "-File", str(source_path)]]
+        }
+    }
+    if (language == "SQL") {
+        yield []
+    }
+    yield []
+}
+
+craft search_workspace(workspace, query) {
+    # Search bounded UTF-8 text files without traversing generated directories.
+    make needle := query["strip"]()["casefold"]()
+    if (not needle) {
+        # py-stmt: raise StudioError('search query cannot be empty')
+    }
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    make matches := []
+    vary scanned := 0
+    each _item in os["walk"](root) {
+        # py-assign: dirs[:] = sorted((name for name in dirs if name not in IGNORED_DIRS and (not name.startswith('.cache'))))
+        vary _tmp_assign := sorted("(name for name in dirs if name not in IGNORED_DIRS and (not name.startswith('.cache')))")
+        each filename in sorted(files) {
+            make path := (Path(current) / filename)
+            if ((not (path["suffix"] in TEXT_SUFFIXES)) and (not (filename in ["Dockerfile", "Makefile", "CMakeLists.txt"]))) {
+                continue
+            }
+            change scanned := (scanned + 1)
+            if (scanned > MAX_SEARCH_FILES) {
+                yield matches
+            }
+            # py-try
+            if (path["stat"]()["st_size"] > MAX_FILE_BYTES) {
+                continue
+            }
+            make lines := path["read_text"]("utf-8")["splitlines"]()
+            # py-except (OSError, UnicodeError)
+            continue
+            each _item in enumerate(lines, 1) {
+                if (needle in line["casefold"]()) {
+                    make relative := path["relative_to"](root)["as_posix"]()
+                    make _ := matches["append"]([relative, line_number, line["strip"]()[slice_range(0, 240)]])
+                    if (len(matches) >= MAX_SEARCH_RESULTS) {
+                        yield matches
+                    }
+                }
+            }
+        }
+    }
+    yield matches
+}
+
+craft git_command(workspace, action) {
+    # Return a narrowly-scoped Git argv. No shell, force operations or implicit staging.
+    make root := Path(workspace)["expanduser"]()["resolve"]()
+    if ((not root["is_dir"]()) or (not (root / ".git")["exists"]())) {
+        # py-stmt: raise StudioError('selected workspace is not a Git repository')
+    }
+    make git := shutil["which"]("git")
+    if (not git) {
+        # py-stmt: raise StudioError('Git is not available on PATH')
+    }
+    make commands := {"status": ["status", "--short", "--branch"], "diff": ["diff", "--stat"], "log": ["log", "-5", "--oneline", "--decorate"], "branch": ["branch", "--show-current"], "fetch": ["fetch", "--all", "--prune"], "pull": ["pull", "--ff-only"], "push": ["push"]}
+    if (action in commands) {
+        yield [git, commands[action]]
+    }
+    if (action == "stage-file") {
+        if (file_path == nothing) {
+            # py-stmt: raise StudioError('choose a file before staging')
+        }
+        make path := resolve_workspace_path(root, file_path)
+        if (not path["is_file"]()) {
+            # py-stmt: raise StudioError('selected file does not exist')
+        }
+        yield [git, "add", "--", path["relative_to"](root)["as_posix"]()]
+    }
+    if (action == "commit") {
+        make clean_message := message["strip"]()
+        if (not clean_message) {
+            # py-stmt: raise StudioError('commit message cannot be empty')
+        }
+        yield [git, "commit", "-m", clean_message]
+    }
+    # py-stmt: raise StudioError('unsupported Git action')
+}
+
+craft _read_text(path) {
+    if (path["stat"]()["st_size"] > MAX_FILE_BYTES) {
+        # py-stmt: raise StudioError(f'file exceeds the {MAX_FILE_BYTES}-byte editor limit')
+    }
+    # py-try
+    yield path["read_text"]("utf-8")
+    # py-except UnicodeDecodeError
+    # py-stmt: raise StudioError('file is not UTF-8 text') from error
+}
+
+craft _write_text(path, content) {
+    if (len(content["encode"]("utf-8")) > MAX_FILE_BYTES) {
+        # py-stmt: raise StudioError(f'file exceeds the {MAX_FILE_BYTES}-byte editor limit')
+    }
+    make _ := path["parent"]["mkdir"](true, true)
+    make _ := path["write_text"](content, "utf-8", "\n")
+}
+
+craft launch_gui(workspace) {
+    # Start the Tk desktop shell; imported lazily so the core remains headless-testable.
+    # py-try
+    # py-import: import tkinter as tk
+    # py-import: from tkinter import filedialog, messagebox, simpledialog, ttk
+    # py-except ImportError
+    # py-stmt: raise StudioError('Tkinter is required for the desktop interface') from error
+    # class PolyglotWindow
+    craft PolyglotWindow____init__(self, root) {
+        # py-assign: self.root = root
+        vary _tmp_assign := root
+        make _ := self["root"]["title"](text(APP_TITLE) ++ " · " ++ text(APP_VERSION))
+        make _ := self["root"]["geometry"]("1660x1000")
+        make _ := self["root"]["minsize"](1180, 760)
+        # py-ann: self.workspace: Path | None = None
+        # py-ann: self.open_buffers: dict[str, tk.Text] = {}
+        # py-ann: self.buffer_frames: dict[str, ttk.Frame] = {}
+        # py-ann: self.dirty: set[str] = set()
+        # py-ann: self.events: queue.Queue[tuple[str, str]] = queue.Queue()
+        # py-ann: self.current_repo: Repository | None = None
+        # py-assign: self._workspace_revision = 0
+        change _tmp_assign := 0
+        # py-ann: self.lsp_sessions: dict[str, LspSession] = {}
+        # py-ann: self._lsp_starting: dict[str, int] = {}
+        # py-ann: self.lsp_documents: dict[Path, tuple[str, str, int]] = {}
+        # py-ann: self._seen_lsp_diagnostics: dict[tuple[str, str], int] = {}
+        # py-ann: self.dap_session: DapSession | None = None
+        # py-ann: self._dap_starting_revision: int | None = None
+        # py-ann: self.breakpoints: dict[str, set[int]] = {}
+        # py-assign: self._closing = False
+        change _tmp_assign := false
+        make _ := self["_build_styles"]()
+        make _ := self["_build_header"]()
+        make _ := self["_build_toolbar"]()
+        make _ := self["_build_main"]()
+        make _ := self["_build_status"]()
+        make _ := self["_set_workspace"](workspace)
+        make _ := self["_refresh_tools"]()
+        make _ := self["root"]["after"](100, self["_drain_events"])
+        make _ := self["root"]["protocol"]("WM_DELETE_WINDOW", self["_close"])
+    }
+
+    craft PolyglotWindow___build_styles(self) {
+        make style := ttk["Style"](self["root"])
+        # py-try
+        make _ := style["theme_use"]("clam")
+        # py-except tk.TclError
+        # pass
+        make _ := style["configure"]("TFrame", "#090909")
+        make _ := style["configure"]("TLabel", "#090909", "#f4f4f4")
+        make _ := style["configure"]("Title.TLabel", ["Segoe UI Semibold", 17], "#f5d800")
+        make _ := style["configure"]("Section.TLabel", ["Segoe UI Semibold", 10], "#f5d800")
+        make _ := style["configure"]("TButton", [8, 6], "#1b1b1b", "#f5f5f5")
+        make _ := style["map"]("TButton", [["active", "#3a3400"], ["pressed", "#5b5000"]])
+        make _ := style["configure"]("Treeview", "#111111", "#111111", "#e8e8e8", 25)
+        make _ := style["map"]("Treeview", [["selected", "#5a4e00"]], [["selected", "#ffffff"]])
+        make _ := style["configure"]("TNotebook", "#090909", 0)
+        make _ := style["configure"]("TNotebook.Tab", "#171717", "#eeeeee", [10, 6])
+        make _ := style["map"]("TNotebook.Tab", [["selected", "#3b3300"]], [["selected", "#ffffff"]])
+        make _ := style["configure"]("Vertical.TScrollbar", "#292929", "#090909")
+    }
+
+    craft PolyglotWindow___panel(self, parent, title) {
+        make outer := ttk["Frame"](parent)
+        make label := ttk["Label"](outer, title, "Section.TLabel")
+        make _ := label["pack"]("w", 8, [7, 4])
+        yield outer
+    }
+
+    craft PolyglotWindow___action_button(self, parent, label, command) {
+        make options := {"text": label, "command": command}
+        if width {
+            # py-assign: options['width'] = width
+            vary _tmp_assign := width
+        }
+        yield ttk["Button"](parent)
+    }
+
+    craft PolyglotWindow___build_header(self) {
+        make header := ttk["Frame"](self["root"])
+        make _ := header["pack"]("x", 10, [8, 4])
+        make _ := ttk["Label"](header, "VHS POLYGLOT STUDIO", "Title.TLabel")["pack"]("left")
+        make _ := ttk["Label"](header, "  ONE WORKSPACE  /  MANY NATIVE TOOLCHAINS  /  SHARED CONTROL PLANE")["pack"]("left", 14)
+        # py-assign: self.workspace_label = ttk.Label(header, text='NO WORKSPACE')
+        vary _tmp_assign := ttk["Label"](header, "NO WORKSPACE")
+        make _ := self["workspace_label"]["pack"]("right")
+    }
+
+    craft PolyglotWindow___build_toolbar(self) {
+        make primary := [["Open folder", self["choose_workspace"]], ["Open file", self["open_file"]], ["Save", self["save_current"]], ["Save all", self["save_all"]], ["New file", self["new_file"]], ["Find", self["find_in_workspace"]], ["Palette", self["command_palette"]], ["Refresh", self["refresh_all"]], ["Project map", self["show_project_index"]], ["Check", "lambda: self.run_task('check')"], ["Build", "lambda: self.run_task('build')"], ["Run", "lambda: self.run_task('run')"], ["Test", "lambda: self.run_task('test')"], ["Lint", "lambda: self.run_task('lint')"], ["Analyze", "lambda: self.run_task('analyze')"], ["Fleet Check", "lambda: self.run_fleet_task('check')"], ["Fleet Build", "lambda: self.run_fleet_task('build')"], ["Fleet Test", "lambda: self.run_fleet_task('test')"], ["Fleet Status", self["show_fleet_status"]], ["Format", self["format_current"]], ["Git status", "lambda: self.git_action('status')"], ["Diff", "lambda: self.git_action('diff')"], ["Log", "lambda: self.git_action('log')"], ["Branch", "lambda: self.git_action('branch')"], ["Stage file", self["stage_current"]], ["Commit", self["commit"]], ["Fetch", "lambda: self.git_action('fetch')"], ["Pull FF", "lambda: self.git_action('pull')"], ["Push", "lambda: self.git_action('push')"], ["Clone fleet", self["clone_fleet"]], ["Fetch fleet", self["sync_fleet"]]]
+        make toolbar := ttk["Frame"](self["root"])
+        make _ := toolbar["pack"]("x", 8, 3)
+        each column in range(12) {
+            make _ := toolbar["columnconfigure"](column, 1, "primary-actions")
+        }
+        each _item in enumerate(primary) {
+            # py-assign: row, column = divmod(index, 12)
+            vary _tmp_assign := divmod(index, 12)
+            make row := _tmp_assign[0]
+            make column := _tmp_assign[1]
+            make _ := self["_action_button"](toolbar, label, command, 12)["grid"](row, column, "ew", 1, 1)
+        }
+        make engine_actions := [["Package", "lambda: self.run_task('package')"], ["Coverage", "lambda: self.run_task('coverage')"], ["Security", "lambda: self.run_task('security')"], ["Docs", "lambda: self.run_task('docs')"], ["Profile", "lambda: self.run_task('profile')"], ["Benchmark", "lambda: self.run_task('benchmark')"], ["Clean", "lambda: self.run_task('clean')"], ["Dependencies", self["show_dependencies"]], ["Health", self["show_health"]], ["Workspace scan", self["show_project_index"]], ["LSP Start", self["start_lsp"]], ["LSP Stop", self["stop_lsp"]], ["Completion", self["lsp_completion"]], ["Hover", self["lsp_hover"]], ["Definition", self["lsp_definition"]], ["References", self["lsp_references"]], ["Diagnostics", self["show_lsp_diagnostics"]], ["Symbols", self["lsp_document_symbols"]], ["Workspace Symbols", self["lsp_workspace_symbols"]], ["Code Actions", self["lsp_code_actions"]], ["Rename", self["lsp_rename"]], ["Semantic Tokens", self["lsp_semantic_tokens"]], ["LSP Format", self["lsp_format_preview"]], ["DAP Connect", self["connect_dap"]], ["Breakpoint", self["toggle_breakpoint"]], ["Continue", "lambda: self.dap_control('continue')"], ["Step", "lambda: self.dap_control('next')"], ["Step In", "lambda: self.dap_control('step-in')"], ["Step Out", "lambda: self.dap_control('step-out')"], ["Pause", "lambda: self.dap_control('pause')"], ["Stop Debug", self["stop_dap"]], ["Debug State", self["show_debug_stack"]]]
+        make engine_bar := ttk["Frame"](self["root"])
+        make _ := engine_bar["pack"]("x", 8, [0, 4])
+        each column in range(13) {
+            make _ := engine_bar["columnconfigure"](column, 1, "engine-actions")
+        }
+        each _item in enumerate(engine_actions) {
+            # py-assign: row, column = divmod(index, 13)
+            vary _tmp_assign := divmod(index, 13)
+            make row := _tmp_assign[0]
+            make column := _tmp_assign[1]
+            make _ := self["_action_button"](engine_bar, label, command, 12)["grid"](row, column, "ew", 1, 1)
+        }
+    }
+
+    craft PolyglotWindow___build_main(self) {
+        make split := ttk["Panedwindow"](self["root"], "horizontal")
+        make _ := split["pack"]("both", true, 8, 5)
+        make left := ttk["Frame"](split, 270)
+        make center := ttk["Frame"](split)
+        make right := ttk["Frame"](split, 260)
+        make _ := split["add"](left, 1)
+        make _ := split["add"](center, 5)
+        make _ := split["add"](right, 1)
+        # py-assign: self.left_tabs = ttk.Notebook(left)
+        vary _tmp_assign := ttk["Notebook"](left)
+        make _ := self["left_tabs"]["pack"]("both", true)
+        make file_page := self["_panel"](self["left_tabs"], "WORKSPACE EXPLORER")
+        # py-assign: self.file_tree = ttk.Treeview(file_page, columns=('kind',), show='tree')
+        change _tmp_assign := ttk["Treeview"](file_page, ["kind"], "tree")
+        make _ := self["file_tree"]["pack"]("both", true, 5, 4)
+        make _ := self["file_tree"]["bind"]("<Double-1>", self["open_tree_item"])
+        make _ := self["left_tabs"]["add"](file_page, "Files")
+        make fleet_page := self["_panel"](self["left_tabs"], "REPOSITORY FEDERATION")
+        # py-assign: self.fleet_tree = ttk.Treeview(fleet_page, columns=('languages',), show='tree headings')
+        change _tmp_assign := ttk["Treeview"](fleet_page, ["languages"], "tree headings")
+        make _ := self["fleet_tree"]["heading"]("#0", "Repository / responsibility")
+        make _ := self["fleet_tree"]["heading"]("languages", "Languages")
+        make _ := self["fleet_tree"]["column"]("#0", 190, true)
+        make _ := self["fleet_tree"]["column"]("languages", 115, false)
+        make _ := self["fleet_tree"]["pack"]("both", true, 5, 4)
+        each repo in FLEET {
+            make _ := self["fleet_tree"]["insert"]("", "end", repo["name"], text(repo["name"]) ++ " · " ++ text(repo["role"]), ", "["join"](repo["languages"]))
+        }
+        make _ := self["fleet_tree"]["bind"]("<<TreeviewSelect>>", self["select_repo"])
+        make fleet_actions := ttk["Frame"](fleet_page)
+        make _ := fleet_actions["pack"]("x", 5, 4)
+        make _ := self["_action_button"](fleet_actions, "Clone selected", self["clone_selected"])["pack"]("left", 2)
+        make _ := self["_action_button"](fleet_actions, "Open local", self["open_selected_repo"])["pack"]("left", 2)
+        make _ := self["left_tabs"]["add"](fleet_page, "Fleet")
+        # py-assign: self.editor_tabs = ttk.Notebook(center)
+        change _tmp_assign := ttk["Notebook"](center)
+        make _ := self["editor_tabs"]["pack"]("both", true)
+        make _ := self["editor_tabs"]["bind"]("<<NotebookTabChanged>>", self["_tab_changed"])
+        make bottom := ttk["Panedwindow"](center, "vertical")
+        make _ := bottom["pack"]("both", false)
+        make output_frame := ttk["Frame"](bottom, 210)
+        make _ := bottom["add"](output_frame, 1)
+        # py-assign: self.output_tabs = ttk.Notebook(output_frame)
+        change _tmp_assign := ttk["Notebook"](output_frame)
+        make _ := self["output_tabs"]["pack"]("both", true)
+        # py-assign: self.output = self._output_tab('Output')
+        change _tmp_assign := self["_output_tab"]("Output")
+        # py-assign: self.problems = self._output_tab('Problems')
+        change _tmp_assign := self["_output_tab"]("Problems")
+        # py-assign: self.git_output = self._output_tab('Git')
+        change _tmp_assign := self["_output_tab"]("Git")
+        # py-assign: self.search_output = self._output_tab('Search')
+        change _tmp_assign := self["_output_tab"]("Search")
+        # py-assign: self.dependencies_output = self._output_tab('Dependencies')
+        change _tmp_assign := self["_output_tab"]("Dependencies")
+        # py-assign: self.diagnostics_output = self._output_tab('Diagnostics')
+        change _tmp_assign := self["_output_tab"]("Diagnostics")
+        # py-assign: self.debug_output = self._output_tab('Debug')
+        change _tmp_assign := self["_output_tab"]("Debug")
+        # py-assign: self.health_output = self._output_tab('Health')
+        change _tmp_assign := self["_output_tab"]("Health")
+        # py-assign: self.fleet_output = self._output_tab('Fleet')
+        change _tmp_assign := self["_output_tab"]("Fleet")
+        make _ := self["output_tabs"]["add"](self["output"], "Output")
+        make _ := self["output_tabs"]["add"](self["problems"], "Problems")
+        make _ := self["output_tabs"]["add"](self["git_output"], "Git")
+        make _ := self["output_tabs"]["add"](self["search_output"], "Search")
+        make _ := self["output_tabs"]["add"](self["dependencies_output"], "Dependencies")
+        make _ := self["output_tabs"]["add"](self["diagnostics_output"], "Diagnostics")
+        make _ := self["output_tabs"]["add"](self["debug_output"], "Debug")
+        make _ := self["output_tabs"]["add"](self["health_output"], "Health")
+        make _ := self["output_tabs"]["add"](self["fleet_output"], "Fleet")
+        make right_tabs := ttk["Notebook"](right)
+        # py-assign: self.right_tabs = right_tabs
+        change _tmp_assign := right_tabs
+        make _ := right_tabs["pack"]("both", true)
+        make tool_page := self["_panel"](right_tabs, "LOCAL TOOLCHAINS")
+        # py-assign: self.tools_tree = ttk.Treeview(tool_page, columns=('state',), show='tree headings')
+        change _tmp_assign := ttk["Treeview"](tool_page, ["state"], "tree headings")
+        make _ := self["tools_tree"]["heading"]("#0", "Tool / adapter")
+        make _ := self["tools_tree"]["heading"]("state", "State")
+        make _ := self["tools_tree"]["column"]("#0", 175)
+        make _ := self["tools_tree"]["column"]("state", 65, false)
+        make _ := self["tools_tree"]["pack"]("both", true, 5, 4)
+        make _ := right_tabs["add"](tool_page, "Tools")
+        make engines_page := self["_panel"](right_tabs, "LIVE LANGUAGE ENGINES")
+        # py-assign: self.engine_tree = ttk.Treeview(engines_page, columns=('state',), show='tree headings')
+        change _tmp_assign := ttk["Treeview"](engines_page, ["state"], "tree headings")
+        make _ := self["engine_tree"]["heading"]("#0", "Engine")
+        make _ := self["engine_tree"]["heading"]("state", "State")
+        make _ := self["engine_tree"]["column"]("#0", 170)
+        make _ := self["engine_tree"]["column"]("state", 70, false)
+        make _ := self["engine_tree"]["pack"]("both", true, 5, 4)
+        make _ := self["_refresh_engine_tree"]()
+        make _ := right_tabs["add"](engines_page, "Engines")
+        make task_page := self["_panel"](right_tabs, "ACTIVE CONTEXT")
+        # py-assign: self.context_label = tk.StringVar(value='Open a workspace to inspect project context.')
+        change _tmp_assign := tk["StringVar"]("Open a workspace to inspect project context.")
+        make _ := ttk["Label"](task_page, self["context_label"], 230, "left")["pack"]("x", 8, 8)
+        # py-assign: self.language_label = tk.StringVar(value='Language: —')
+        change _tmp_assign := tk["StringVar"]("Language: —")
+        # py-assign: self.status_label = tk.StringVar(value='Ready')
+        change _tmp_assign := tk["StringVar"]("Ready")
+        make _ := ttk["Label"](task_page, self["language_label"], "Section.TLabel")["pack"]("w", 8, 4)
+        each _item in [["Workspace overview", self["show_workspace_overview"]], ["Language matrix", self["show_language_matrix"]], ["Toolchain refresh", self["_refresh_tools"]], ["Command reference", self["show_command_reference"]]] {
+            make _ := self["_action_button"](task_page, name, command)["pack"]("x", 8, 3)
+        }
+        make _ := right_tabs["add"](task_page, "Context")
+    }
+
+    craft PolyglotWindow___output_tab(self, title) {
+        make frame := ttk["Frame"](pick(hasattr(self, "output_tabs"), self["output_tabs"], self["root"]))
+        make text := tk["Text"](frame, 9, "word", "#101010", "#e8e8e8", "#f5d800", 0, ["Cascadia Code", 9])
+        make scroll := ttk["Scrollbar"](frame, text["yview"])
+        make _ := text["configure"](scroll["set"], "disabled")
+        make _ := scroll["pack"]("right", "y")
+        make _ := text["pack"]("both", true)
+        # py-assign: frame.text = text
+        vary _tmp_assign := text
+        yield frame
+    }
+
+    craft PolyglotWindow___build_status(self) {
+        make bar := ttk["Frame"](self["root"])
+        make _ := bar["pack"]("x", 10, [2, 8])
+        make _ := ttk["Label"](bar, self["status_label"])["pack"]("left")
+        make _ := ttk["Label"](bar, text(len(FLEET)) ++ " repositories · " ++ text(len(LANGUAGES)) ++ " language profiles · local-first")["pack"]("right")
+    }
+
+    craft PolyglotWindow___write(self, frame, message) {
+        make widget := frame["text"]
+        make _ := widget["configure"]("normal")
+        make _ := widget["insert"]("end", (message["rstrip"]() + "\n"))
+        make _ := widget["see"]("end")
+        make _ := widget["configure"]("disabled")
+    }
+
+    craft PolyglotWindow__log(self, message) {
+        make _ := self["_write"]((pane or self["output"]), message)
+        make _ := self["status_label"]["set"](message["splitlines"]()[0][slice_range(0, 150)])
+    }
+
+    craft PolyglotWindow___poll_lsp_diagnostics(self) {
+        each _item in tuple(self["lsp_documents"]["items"]()) {
+            # py-assign: session_key, uri, _version = document
+            vary _tmp_assign := document
+            make session_key := _tmp_assign[0]
+            make uri := _tmp_assign[1]
+            make _version := _tmp_assign[2]
+            make session := self["lsp_sessions"]["get"](session_key)
+            if ((session == nothing) or (not session["channel"]["running"])) {
+                continue
+            }
+            make revision := session["diagnostic_revision"](uri)
+            make cache_key := [session_key, uri]
+            if (revision <= self["_seen_lsp_diagnostics"]["get"](cache_key, 0)) {
+                continue
+            }
+            # py-assign: self._seen_lsp_diagnostics[cache_key] = revision
+            change _tmp_assign := revision
+            make items := session["diagnostics"](uri)
+            make lines := ["LSP DIAGNOSTICS · " ++ text(session_key) ++ " · " ++ text(path) ++ " · " ++ text(len(items)) ++ " items"]
+            each item in items {
+                make level := {text(1): "ERROR", text(2): "WARNING", text(3): "INFO", text(4): "HINT"}["get"](item["get"]("severity"), "ITEM")
+                make start := item["get"]("range", {})["get"]("start", {})
+                make _ := lines["append"](text(level) ++ " " ++ text((start["get"]("line", 0) + 1)) ++ ":" ++ text((start["get"]("character", 0) + 1)) ++ " " ++ text(item["get"]("code", "")) ++ " " ++ text(item["get"]("message", "")))
+            }
+            if (not items) {
+                make _ := lines["append"]("No diagnostics.")
+            }
+            make _ := self["events"]["put"](["diagnostics", "\n"["join"](lines)])
+        }
+    }
+
+    craft PolyglotWindow___drain_events(self) {
+        if self["_closing"] {
+            yield nothing
+        }
+        make _ := self["_poll_lsp_diagnostics"]()
+        while true {
+            # py-try
+            # py-assign: kind, message = self.events.get_nowait()
+            vary _tmp_assign := self["events"]["get_nowait"]()
+            make kind := _tmp_assign[0]
+            make message := _tmp_assign[1]
+            # py-except queue.Empty
+            break
+            if (kind == "refresh") {
+                make _ := self["refresh_tree"]()
+            } else {
+                if (kind == "dependencies") {
+                    make _ := self["log"](message, self["dependencies_output"])
+                } else {
+                    if (kind == "diagnostics") {
+                        make _ := self["log"](message, self["diagnostics_output"])
+                    } else {
+                        if (kind == "debug") {
+                            make _ := self["log"](message, self["debug_output"])
+                        } else {
+                            if (kind == "health") {
+                                make _ := self["log"](message, self["health_output"])
+                            } else {
+                                if (kind == "fleet") {
+                                    make _ := self["log"](message, self["fleet_output"])
+                                } else {
+                                    if (kind == "engine") {
+                                        make _ := self["log"](message, self["problems"])
+                                        make _ := self["_refresh_engine_tree"]()
+                                    } else {
+                                        make _ := self["log"](message, pick((kind == "git"), self["git_output"], self["output"]))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        make _ := self["root"]["after"](100, self["_drain_events"])
+    }
+
+    craft PolyglotWindow___prepare_workspace_switch(self, next_root) {
+        if ((self["workspace"] == nothing) or (self["workspace"] == next_root)) {
+            yield true
+        }
+        if self["dirty"] {
+            make answer := messagebox["askyesnocancel"](APP_TITLE, "The current workspace has unsaved files.\n\nYes = save all and switch\nNo = discard changes and switch\nCancel = stay in this workspace")
+            if (answer == nothing) {
+                yield false
+            }
+            if answer {
+                make _ := self["save_all"]()
+                if self["dirty"] {
+                    yield false
+                }
+            }
+        }
+        # py-aug: self._workspace_revision += 1
+        each session in tuple(self["lsp_sessions"]["values"]()) {
+            # py-try
+            make _ := session["channel"]["stop"]()
+            # py-except EngineError
+            # pass
+        }
+        make _ := self["lsp_sessions"]["clear"]()
+        make _ := self["lsp_documents"]["clear"]()
+        make _ := self["_seen_lsp_diagnostics"]["clear"]()
+        if (self["dap_session"] != nothing) {
+            # py-try
+            make _ := self["dap_session"]["channel"]["stop"]()
+            # py-except EngineError
+            # pass
+            # py-assign: self.dap_session = None
+            vary _tmp_assign := nothing
+        }
+        each tab_id in self["editor_tabs"]["tabs"]() {
+            make _ := self["editor_tabs"]["forget"](tab_id)
+        }
+        make _ := self["open_buffers"]["clear"]()
+        make _ := self["buffer_frames"]["clear"]()
+        make _ := self["dirty"]["clear"]()
+        make _ := self["breakpoints"]["clear"]()
+        # py-assign: self.current_repo = None
+        vary _tmp_assign := nothing
+        yield true
+    }
+
+    craft PolyglotWindow___set_workspace(self, path) {
+        if (path == nothing) {
+            # py-assign: self.workspace = None
+            vary _tmp_assign := nothing
+            make _ := self["workspace_label"]["configure"]("NO WORKSPACE")
+            make _ := self["file_tree"]["delete"]()
+            make _ := self["context_label"]["set"]("Open a parent folder containing one or more repositories, or open a single project.")
+            yield nothing
+        }
+        make root := Path(path)["expanduser"]()["resolve"]()
+        if (not root["is_dir"]()) {
+            make _ := messagebox["showerror"](APP_TITLE, "Workspace folder does not exist.")
+            yield nothing
+        }
+        if (not self["_prepare_workspace_switch"](root)) {
+            yield nothing
+        }
+        # py-assign: self.workspace = root
+        vary _tmp_assign := root
+        make _ := self["workspace_label"]["configure"](str(root))
+        make _ := self["context_label"]["set"]("Workspace: " ++ text(root) ++ "\n\nProject folders remain separate. The IDE shares navigation, tasks, tool discovery and Git controls without rewriting their build systems.")
+        make _ := self["refresh_tree"]()
+        make _ := self["log"]("Workspace opened: " ++ text(root))
+    }
+
+    craft PolyglotWindow__choose_workspace(self) {
+        make chosen := filedialog["askdirectory"]("Open workspace or fleet root", str((self["workspace"] or Path["home"]())))
+        if chosen {
+            make _ := self["_set_workspace"](Path(chosen))
+        }
+    }
+
+    craft PolyglotWindow___refresh_tools(self) {
+        make _ := self["tools_tree"]["delete"]()
+        make inventory := toolchain_inventory()
+        each entry in inventory["tools"] {
+            make _ := self["tools_tree"]["insert"]("", "end", entry["id"], text(entry["id"]) ++ "  [" ++ text(entry["category"]) ++ "]", pick(entry["available"], "READY", "—"))
+        }
+        make _ := self["log"](inventory["probe"])
+    }
+
+    craft PolyglotWindow__refresh_tree(self) {
+        make _ := self["file_tree"]["delete"]()
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make _ := self["file_tree"]["insert"]("", "end", ".", (self["workspace"]["name"] or str(self["workspace"])), true)
+        vary count := 0
+        each _item in os["walk"](self["workspace"]) {
+            make current_path := Path(current)
+            make relative_dir := current_path["relative_to"](self["workspace"])
+            # py-assign: dirs[:] = sorted((name for name in dirs if name not in IGNORED_DIRS and (not name.startswith('.cache'))))
+            vary _tmp_assign := sorted("(name for name in dirs if name not in IGNORED_DIRS and (not name.startswith('.cache')))")
+            make parent_id := pick((relative_dir == Path(".")), ".", relative_dir["as_posix"]())
+            make depth := len(relative_dir["parts"])
+            if (depth >= 5) {
+                # py-assign: dirs[:] = []
+                change _tmp_assign := []
+            }
+            each name in dirs {
+                vary rel := (relative_dir / name)["as_posix"]()
+                if (not self["file_tree"]["exists"](rel)) {
+                    make _ := self["file_tree"]["insert"](parent_id, "end", rel, "▸ " ++ text(name), false)
+                    change count := (count + 1)
+                }
+            }
+            each name in sorted(files) {
+                make path := (current_path / name)
+                if ((not (path["suffix"] in TEXT_SUFFIXES)) and (not (name in ["Dockerfile", "Makefile", "CMakeLists.txt", ".vhs-ide.json"]))) {
+                    continue
+                }
+                vary rel := (relative_dir / name)["as_posix"]()
+                if (not self["file_tree"]["exists"](rel)) {
+                    make _ := self["file_tree"]["insert"](parent_id, "end", rel, name)
+                    change count := (count + 1)
+                }
+                if (count >= MAX_TREE_ENTRIES) {
+                    make _ := self["log"]("Explorer entry limit reached; narrow the workspace to a project folder.")
+                    yield nothing
+                }
+            }
+        }
+    }
+
+    craft PolyglotWindow__open_tree_item(self, _event) {
+        make selection := self["file_tree"]["selection"]()
+        if ((not selection) or (not self["workspace"])) {
+            yield nothing
+        }
+        make relative := selection[0]
+        if (relative == ".") {
+            yield nothing
+        }
+        make path := resolve_workspace_path(self["workspace"], relative)
+        if path["is_file"]() {
+            make _ := self["open_path"](path)
+        } else {
+            if path["is_dir"]() {
+                make item := self["file_tree"]["item"](relative, "open")
+                make _ := self["file_tree"]["item"](relative, (not item))
+            }
+        }
+    }
+
+    craft PolyglotWindow__open_file(self) {
+        if (not self["workspace"]) {
+            make _ := self["choose_workspace"]()
+        }
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make chosen := filedialog["askopenfilename"]("Open source file", str(self["workspace"]))
+        if chosen {
+            make path := resolve_workspace_path(self["workspace"], chosen)
+            make _ := self["open_path"](path)
+        }
+    }
+
+    craft PolyglotWindow__open_path(self, path) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        change path := resolve_workspace_path(self["workspace"], path)
+        make key := path["relative_to"](self["workspace"])["as_posix"]()
+        if (key in self["open_buffers"]) {
+            vary frame := self["buffer_frames"]["get"](key)
+            if (frame != nothing) {
+                make _ := self["editor_tabs"]["select"](frame)
+                yield nothing
+            }
+        }
+        # py-try
+        make content := _read_text(path)
+        # py-except (OSError, StudioError)
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        vary frame := ttk["Frame"](self["editor_tabs"])
+        make editor := tk["Text"](frame, true, "none", "#0d0d0d", "#eeeeee", "#f5d800", "#5a4e00", ["Cascadia Code", 10], 8, 8)
+        make yscroll := ttk["Scrollbar"](frame, "vertical", editor["yview"])
+        make xscroll := ttk["Scrollbar"](frame, "horizontal", editor["xview"])
+        make _ := editor["configure"](yscroll["set"], xscroll["set"])
+        make _ := yscroll["pack"]("right", "y")
+        make _ := xscroll["pack"]("bottom", "x")
+        make _ := editor["pack"]("both", true)
+        make _ := editor["insert"]("1.0", content)
+        make _ := editor["edit_modified"](false)
+        make _ := editor["bind"]("<<Modified>>", "lambda event, item=key: self._buffer_modified(item)")
+        make _ := editor["bind"]("<F9>", "lambda _event: self.toggle_breakpoint()")
+        make _ := self["editor_tabs"]["add"](frame, path["name"], 2)
+        # py-assign: self.open_buffers[key] = editor
+        vary _tmp_assign := editor
+        # py-assign: self.buffer_frames[key] = frame
+        change _tmp_assign := frame
+        make _ := self["editor_tabs"]["select"](frame)
+        # py-assign: self.current_key = key
+        change _tmp_assign := key
+        make lang := detect_language(path)
+        make _ := self["language_label"]["set"]("Language: " ++ text(lang))
+        make _ := self["log"]("Opened " ++ text(key) ++ " · " ++ text(lang))
+    }
+
+    craft PolyglotWindow___buffer_modified(self, key) {
+        make editor := self["open_buffers"]["get"](key)
+        if (editor and editor["edit_modified"]()) {
+            make _ := self["dirty"]["add"](key)
+            make _ := editor["edit_modified"](false)
+            make _ := self["_update_tab_label"](key)
+            make _ := self["_sync_lsp_buffer"](key, editor)
+        }
+    }
+
+    craft PolyglotWindow___update_tab_label(self, key) {
+        make frame := self["buffer_frames"]["get"](key)
+        if (frame != nothing) {
+            make _ := self["editor_tabs"]["tab"](frame, (Path(key)["name"] + pick((key in self["dirty"]), " ●", "")))
+        }
+    }
+
+    craft PolyglotWindow___tab_changed(self, _event) {
+        make selected := self["editor_tabs"]["select"]()
+        if ((not selected) or (not self["workspace"])) {
+            yield nothing
+        }
+        each _item in self["open_buffers"]["items"]() {
+            if ((self["buffer_frames"]["get"](key) != nothing) and (selected == str(self["buffer_frames"][key]))) {
+                # py-assign: self.current_key = key
+                vary _tmp_assign := key
+                make _ := self["language_label"]["set"]("Language: " ++ text(detect_language(key)))
+                make _ := self["context_label"]["set"]("File: " ++ text(key) ++ "\nLanguage: " ++ text(detect_language(key)) ++ "\nSize limit: " ++ text(MAX_FILE_BYTES) ++ " bytes")
+                yield nothing
+            }
+        }
+    }
+
+    craft PolyglotWindow___current(self) {
+        if (not self["workspace"]) {
+            yield [nothing, nothing]
+        }
+        make selected := self["editor_tabs"]["select"]()
+        if (not selected) {
+            yield [nothing, nothing]
+        }
+        each _item in self["open_buffers"]["items"]() {
+            if ((self["buffer_frames"]["get"](key) != nothing) and (selected == str(self["buffer_frames"][key]))) {
+                yield [key, editor]
+            }
+        }
+        yield [nothing, nothing]
+    }
+
+    craft PolyglotWindow___write_buffer(self, key, editor) {
+        make path := resolve_workspace_path(self["workspace"], key)
+        make _ := _write_text(path, editor["get"]("1.0", "end-1c"))
+        make _ := self["dirty"]["discard"](key)
+        make _ := self["_update_tab_label"](key)
+        make _ := self["log"]("Saved " ++ text(key))
+    }
+
+    craft PolyglotWindow__save_current(self) {
+        # py-assign: key, editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        if ((not key) or (not editor)) {
+            make _ := self["log"]("No active editor buffer.")
+            yield nothing
+        }
+        # py-try
+        make _ := self["_write_buffer"](key, editor)
+        # py-except (OSError, StudioError)
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+    }
+
+    craft PolyglotWindow__save_all(self) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        each key in tuple(self["dirty"]) {
+            make editor := self["open_buffers"]["get"](key)
+            if editor {
+                # py-try
+                make _ := self["_write_buffer"](key, editor)
+                # py-except (OSError, StudioError)
+                make _ := messagebox["showerror"](APP_TITLE, str(error))
+                yield nothing
+            }
+        }
+        make _ := self["log"]("All modified buffers saved.")
+    }
+
+    craft PolyglotWindow__new_file(self) {
+        if (not self["workspace"]) {
+            make _ := self["choose_workspace"]()
+        }
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make name := simpledialog["askstring"](APP_TITLE, "New file path relative to workspace:")
+        if (not name) {
+            yield nothing
+        }
+        # py-try
+        make path := resolve_workspace_path(self["workspace"], name)
+        if path["exists"]() {
+            # py-stmt: raise StudioError('file already exists')
+        }
+        make _ := _write_text(path, "")
+        make _ := self["refresh_tree"]()
+        make _ := self["open_path"](path)
+        # py-except (OSError, StudioError)
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+    }
+
+    craft PolyglotWindow___save_dirty_before_action(self, action) {
+        if (not self["dirty"]) {
+            yield true
+        }
+        make count := len(self["dirty"])
+        make prompt := "Save " ++ text(count) ++ " modified editor buffer(s) before " ++ text(action) ++ "?\n\nDeclining cancels this action so unsaved source is not mistaken for the on-disk version."
+        if (not messagebox["askyesno"](APP_TITLE, prompt)) {
+            yield false
+        }
+        make _ := self["save_all"]()
+        yield (not self["dirty"])
+    }
+
+    craft PolyglotWindow__run_task(self, task) {
+        if (not self["_save_dirty_before_action"](task["upper"]())) {
+            yield nothing
+        }
+        # py-assign: key, _editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        if (not self["workspace"]) {
+            make _ := messagebox["showinfo"](APP_TITLE, "Open a workspace first.")
+            yield nothing
+        }
+        make source := pick(key, resolve_workspace_path(self["workspace"], key), nothing)
+        vary project_root := find_project_root(self["workspace"], source)
+        if ((source == nothing) and (self["current_repo"] != nothing)) {
+            make selected_root := self["_repo_local_path"](self["current_repo"])
+            if ((selected_root != nothing) and (selected_root / ".git")["exists"]()) {
+                change project_root := selected_root
+            }
+        }
+        # py-try
+        make plan := TaskEngine["plan"](project_root, task, source)
+        # py-except (StudioError, EngineError)
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        if (not plan) {
+            make _ := self["log"]("No safe default " ++ text(task) ++ " action for this context. Add an argv array to .vhs-ide.json or select a supported project source.")
+            yield nothing
+        }
+        make pretty := "\n"["join"]("('  ' + ' '.join(argv) for argv in plan)")
+        if (not messagebox["askyesno"](APP_TITLE, "This will execute project code or build tools in the selected workspace.\n\n" ++ text(task["upper"]()) ++ " plan:\n" ++ text(pretty) ++ "\n\nRun only trusted source code. Continue?")) {
+            yield nothing
+        }
+        make _ := self["_run_async"](plan, project_root, text(task["upper"]()))
+    }
+
+    craft PolyglotWindow__run_fleet_task(self, task) {
+        if (not (task in ["check", "build", "test"])) {
+            make _ := self["log"]("Fleet task must be check, build or test.", self["fleet_output"])
+            yield nothing
+        }
+        if (not self["workspace"]) {
+            make _ := messagebox["showinfo"](APP_TITLE, "Open a parent workspace containing local repositories first.")
+            yield nothing
+        }
+        if (not self["_save_dirty_before_action"]("fleet " ++ text(task["upper"]()))) {
+            yield nothing
+        }
+        # py-try
+        # py-assign: planned, skipped = TaskEngine.plan_fleet(self.workspace, ((repo.name, repo.folder_name) for repo in FLEET), task)
+        vary _tmp_assign := TaskEngine["plan_fleet"](self["workspace"], "((repo.name, repo.folder_name) for repo in FLEET)", task)
+        make planned := _tmp_assign[0]
+        make skipped := _tmp_assign[1]
+        # py-except (StudioError, EngineError)
+        make _ := self["log"]("Cannot plan fleet task: " ++ text(error), self["fleet_output"])
+        yield nothing
+        if (not planned) {
+            make _ := self["log"](("FLEET " ++ text(task["upper"]()) ++ ": no local repository has a recognized task plan.\n" + "\n"["join"]("(f'{name}: {reason}' for name, reason in skipped)")), self["fleet_output"])
+            make _ := self["output_tabs"]["select"](self["fleet_output"])
+            yield nothing
+        }
+        make lines := ["FLEET " ++ text(task["upper"]()) ++ " PLAN · " ++ text(len(planned)) ++ " projects"]
+        each _item in planned {
+            make _ := lines["append"]("\n[" ++ text(name) ++ "] " ++ text(project_root))
+            make _ := lines["extend"]("('  ' + ' '.join(argv) for argv in commands)")
+        }
+        if skipped {
+            make _ := lines["append"]("\nSkipped:")
+            make _ := lines["extend"]("(f'  {name}: {reason}' for name, reason in skipped)")
+        }
+        make _ := lines["append"]("\nEach repository keeps its own build/test contract. Projects run sequentially; no merge or source migration occurs.")
+        make plan_text := "\n"["join"](lines)
+        make _ := self["log"](plan_text, self["fleet_output"])
+        make _ := self["output_tabs"]["select"](self["fleet_output"])
+        if (not messagebox["askyesno"](APP_TITLE, (plan_text[slice_range(0, 12000)] + "\n\nExecute this fleet plan?"))) {
+            yield nothing
+        }
+        craft worker() {
+            make summary := []
+            each _item in planned {
+                make _ := self["events"]["put"](["fleet", "[" ++ text(name) ++ "] " ++ text(task["upper"]()) ++ " started"])
+                vary repo_ok := true
+                each argv in commands {
+                    make _ := self["events"]["put"](["fleet", "[" ++ text(name) ++ "] $ " ++ text(" "["join"](argv))])
+                    # py-try
+                    make result := subprocess["run"](list(argv), project_root, false, true, true, "replace", MAX_TASK_SECONDS, false)
+                    # py-except (OSError, subprocess.TimeoutExpired)
+                    make _ := self["events"]["put"](["fleet", "[" ++ text(name) ++ "] ERROR: " ++ text(error)])
+                    change repo_ok := false
+                    break
+                    if result["stdout"] {
+                        make _ := self["events"]["put"](["fleet", "[" ++ text(name) ++ "]\n" ++ text(result["stdout"])])
+                    }
+                    if result["stderr"] {
+                        make _ := self["events"]["put"](["fleet", "[" ++ text(name) ++ "]\n" ++ text(result["stderr"])])
+                    }
+                    make combined := "\n"["join"]("(part for part in (result.stdout, result.stderr) if part)")
+                    make diagnostics := pick(combined, parse_diagnostics(combined, project_root, "fleet-" ++ text(task)), [])
+                    if diagnostics {
+                        make rendered := ["[" ++ text(name) ++ "] " ++ text(len(diagnostics)) ++ " normalized diagnostics"]
+                        make _ := rendered["extend"]("(f'{item.severity.upper()} {item.path}:{item.line}:{item.column} {item.message}' for item in diagnostics)")
+                        make _ := self["events"]["put"](["fleet", "\n"["join"](rendered)])
+                    }
+                    if (result["returncode"] != 0) {
+                        change repo_ok := false
+                        make _ := self["events"]["put"](["fleet", "[" ++ text(name) ++ "] FAILED (exit " ++ text(result["returncode"]) ++ "); later repositories will continue."])
+                        break
+                    }
+                }
+                make _ := summary["append"](text(name) ++ ": " ++ text(pick(repo_ok, "PASS", "FAIL")))
+            }
+            make _ := summary["extend"]("(f'{name}: SKIPPED ({reason})' for name, reason in skipped)")
+            make _ := self["events"]["put"](["fleet", ("FLEET RESULT\n" + "\n"["join"](summary))])
+        }
+
+        make _ := threading["Thread"](worker, "fleet-" ++ text(task), true)["start"]()
+    }
+
+    craft PolyglotWindow__show_fleet_status(self) {
+        if (not self["workspace"]) {
+            make _ := self["log"]("Open a workspace first.", self["fleet_output"])
+            yield nothing
+        }
+        make git := shutil["which"]("git")
+        if (not git) {
+            make _ := self["log"]("Git is not available on PATH.", self["fleet_output"])
+            yield nothing
+        }
+        make repositories := "[(repo.name, self._repo_local_path(repo)) for repo in FLEET]"
+        make _ := self["log"]("Collecting local Git status across the repository fleet...", self["fleet_output"])
+        craft worker() {
+            make _ := self["events"]["put"](["fleet", "FLEET GIT STATUS"])
+            each _item in repositories {
+                if ((repo_path == nothing) or (not (repo_path / ".git")["exists"]())) {
+                    make _ := self["events"]["put"](["fleet", text(name) ++ " NOT CLONED"])
+                    continue
+                }
+                # py-try
+                make result := subprocess["run"]([git, "status", "--short", "--branch"], repo_path, false, true, true, "replace", 15, false)
+                make state := (result["stdout"]["strip"]() or "(clean)")
+                make _ := self["events"]["put"](["fleet", text(name) ++ " " ++ text(state)])
+                if ((result["returncode"] != 0) and result["stderr"]) {
+                    make _ := self["events"]["put"](["fleet", text(name) ++ " ERROR: " ++ text(result["stderr"]["strip"]())])
+                }
+                # py-except (OSError, subprocess.TimeoutExpired)
+                make _ := self["events"]["put"](["fleet", text(name) ++ " ERROR: " ++ text(error)])
+            }
+            make _ := self["events"]["put"](["fleet", "Fleet Git status complete. This was read-only."])
+        }
+
+        make _ := threading["Thread"](worker, "fleet-status", true)["start"]()
+    }
+
+    craft PolyglotWindow___run_async(self, plan, cwd, label) {
+        craft worker() {
+            each argv in plan {
+                make _ := self["events"]["put"]([pane, "$ " ++ text(" "["join"](argv))])
+                # py-try
+                make result := subprocess["run"](list(argv), cwd, false, true, true, "replace", MAX_TASK_SECONDS, false)
+                # py-except (OSError, subprocess.TimeoutExpired)
+                make _ := self["events"]["put"]([pane, text(label) ++ " failed: " ++ text(error)])
+                yield nothing
+                if result["stdout"] {
+                    make _ := self["events"]["put"]([pane, result["stdout"]])
+                }
+                if result["stderr"] {
+                    make _ := self["events"]["put"]([pane, result["stderr"]])
+                }
+                make combined := "\n"["join"]("(part for part in (result.stdout, result.stderr) if part)")
+                if combined {
+                    # py-try
+                    vary items := parse_diagnostics(combined, cwd, label["casefold"]())
+                    # py-except EngineError
+                    change items := []
+                    if items {
+                        make rendered := [text(label) ++ " · normalized diagnostics · " ++ text(len(items))]
+                        each item in items {
+                            make _ := rendered["append"](text(item["severity"]["upper"]()) ++ " " ++ text(item["path"]) ++ ":" ++ text(item["line"]) ++ ":" ++ text(item["column"]) ++ " [" ++ text(item["source"]) ++ "] " ++ text(item["message"]))
+                        }
+                        make _ := self["events"]["put"](["diagnostics", "\n"["join"](rendered)])
+                    }
+                }
+                if (result["returncode"] != 0) {
+                    make _ := self["events"]["put"]([pane, text(label) ++ " stopped with exit code " ++ text(result["returncode"])])
+                    yield nothing
+                }
+            }
+            make _ := self["events"]["put"]([pane, text(label) ++ " completed successfully."])
+        }
+
+        make _ := threading["Thread"](worker, true)["start"]()
+    }
+
+    craft PolyglotWindow__format_current(self) {
+        # py-assign: key, editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        if ((not key) or (not self["workspace"])) {
+            make _ := self["log"]("Open a source file before formatting.")
+            yield nothing
+        }
+        make path := resolve_workspace_path(self["workspace"], key)
+        make language := detect_language(path)
+        make formatters := {"Python": [["ruff", "format", str(path)], ["black", str(path)]], "C": [["clang-format", "-i", str(path)]], "C++": [["clang-format", "-i", str(path)]], "JavaScript": [["prettier", "--write", str(path)]], "TypeScript": [["prettier", "--write", str(path)]], "JSON": [["prettier", "--write", str(path)]], "CSS": [["prettier", "--write", str(path)]], "HTML": [["prettier", "--write", str(path)]], "Rust": [["rustfmt", str(path)]], "Go": [["gofmt", "-w", str(path)]], "Swift": [["swift-format", "format", "--in-place", str(path)]]}
+        make candidates := formatters["get"](language, [])
+        make command := next("(candidate for candidate in candidates if shutil.which(candidate[0]))", nothing)
+        if (not command) {
+            make _ := self["log"]("No known formatter found for " ++ text(language) ++ ".")
+            yield nothing
+        }
+        if (not messagebox["askyesno"](APP_TITLE, "Formatter will modify " ++ text(key) ++ ":\n" ++ text(" "["join"](command)) ++ "\n\nContinue?")) {
+            yield nothing
+        }
+        if (not self["_save_dirty_before_action"]("formatting")) {
+            yield nothing
+        }
+        make _ := self["_run_async"]([command], self["workspace"], "FORMAT")
+        make _ := self["events"]["put"](["output", "Formatter started; reload the file after completion if external changes are not visible."])
+    }
+
+    craft PolyglotWindow__git_action(self, action) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make root := self["_active_git_root"]()
+        if (root == nothing) {
+            make _ := self["log"]("Select a repository or open a source file inside a Git checkout.")
+            yield nothing
+        }
+        # py-try
+        make argv := git_command(root, action)
+        # py-except StudioError
+        make _ := self["log"](str(error), self["git_output"])
+        yield nothing
+        if ((action == "pull") and (not self["_save_dirty_before_action"]("Git fast-forward pull"))) {
+            yield nothing
+        }
+        if (action in ["fetch", "pull", "push"]) {
+            if (not messagebox["askyesno"](APP_TITLE, "Run explicit Git network action?\n\n" ++ text(" "["join"](argv)))) {
+                yield nothing
+            }
+        }
+        make _ := self["_run_async"]([argv], root, "GIT " ++ text(action["upper"]()), "git")
+    }
+
+    craft PolyglotWindow___git_root(self, path) {
+        make current := path["resolve"]()
+        each candidate in [current, current["parents"]] {
+            if (candidate / ".git")["exists"]() {
+                yield candidate
+            }
+        }
+        yield nothing
+    }
+
+    craft PolyglotWindow___repo_local_path(self, repo) {
+        if (self["workspace"] == nothing) {
+            yield nothing
+        }
+        if ((self["workspace"]["name"]["casefold"]() == repo["folder_name"]["casefold"]()) and (self["workspace"] / ".git")["exists"]()) {
+            yield self["workspace"]
+        }
+        yield (self["workspace"] / repo["folder_name"])
+    }
+
+    craft PolyglotWindow___active_git_root(self) {
+        if (self["workspace"] == nothing) {
+            yield nothing
+        }
+        # py-assign: key, _editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        if key {
+            yield self["_git_root"](resolve_workspace_path(self["workspace"], key))
+        }
+        if (self["workspace"] / ".git")["exists"]() {
+            yield self["workspace"]
+        }
+        if (self["current_repo"] != nothing) {
+            make selected_root := self["_repo_local_path"](self["current_repo"])
+            if (selected_root != nothing) {
+                yield self["_git_root"](selected_root)
+            }
+        }
+        yield nothing
+    }
+
+    craft PolyglotWindow__stage_current(self) {
+        # py-assign: key, _editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        if ((not key) or (not self["workspace"])) {
+            make _ := self["log"]("Choose a file tab before staging.")
+            yield nothing
+        }
+        make root := self["_git_root"](resolve_workspace_path(self["workspace"], key))
+        if (root == nothing) {
+            make _ := self["log"]("Current file is not inside a Git repository.", self["git_output"])
+            yield nothing
+        }
+        if (not self["_save_dirty_before_action"]("staging the selected file")) {
+            yield nothing
+        }
+        # py-try
+        make argv := git_command(root, "stage-file", resolve_workspace_path(self["workspace"], key))
+        # py-except StudioError
+        make _ := self["log"](str(error), self["git_output"])
+        yield nothing
+        make _ := self["_run_async"]([argv], root, "GIT STAGE", "git")
+    }
+
+    craft PolyglotWindow__commit(self) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make root := self["_active_git_root"]()
+        if (root == nothing) {
+            make _ := self["log"]("Select a repository or open a source file inside a Git checkout.", self["git_output"])
+            yield nothing
+        }
+        make message := simpledialog["askstring"](APP_TITLE, "Commit message (only already-staged files will be committed):")
+        if (not message) {
+            yield nothing
+        }
+        # py-try
+        make argv := git_command(root, "commit", message)
+        # py-except StudioError
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        if messagebox["askyesno"](APP_TITLE, "Commit staged changes?\n\n" ++ text(" "["join"](argv))) {
+            make _ := self["_run_async"]([argv], root, "GIT COMMIT", "git")
+        }
+    }
+
+    craft PolyglotWindow__find_in_workspace(self) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make query := simpledialog["askstring"](APP_TITLE, "Search in workspace:")
+        if (not query) {
+            yield nothing
+        }
+        # py-try
+        make results := search_workspace(self["workspace"], query)
+        # py-except StudioError
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        make _ := self["search_output"]["text"]["configure"]("normal")
+        make _ := self["search_output"]["text"]["delete"]("1.0", "end")
+        each _item in results {
+            make _ := self["search_output"]["text"]["insert"]("end", text(relative) ++ ":" ++ text(line) ++ ": " ++ text(content) ++ "\n")
+        }
+        make _ := self["search_output"]["text"]["configure"]("disabled")
+        make _ := self["output_tabs"]["select"](self["search_output"])
+        make _ := self["log"]("Search found " ++ text(len(results)) ++ " matches.", self["search_output"])
+    }
+
+    craft PolyglotWindow___refresh_engine_tree(self) {
+        if (not hasattr(self, "engine_tree")) {
+            yield nothing
+        }
+        make _ := self["engine_tree"]["delete"]()
+        each _item in sorted(self["lsp_sessions"]["items"]()) {
+            vary state := pick(session["channel"]["running"], "LIVE", "STOPPED")
+            make _ := self["engine_tree"]["insert"]("", "end", "lsp-" ++ text(session_key), "LSP · " ++ text(session_key), [state])
+        }
+        if (self["dap_session"] != nothing) {
+            vary state := pick(self["dap_session"]["channel"]["running"], "LIVE", "STOPPED")
+            make _ := self["engine_tree"]["insert"]("", "end", "dap-active", "DAP · active session", [state])
+        }
+        each adapter in LANGUAGES {
+            if adapter["language_servers"] {
+                vary found := next("(name for name in adapter.language_servers if shutil.which(name))", nothing)
+                make active_for_language := any("(key.startswith(adapter.name + '@') and item.channel.running for key, item in self.lsp_sessions.items())")
+                if (found and (not active_for_language)) {
+                    vary iid := "lsp-detected-" ++ text(adapter["name"])
+                    make _ := self["engine_tree"]["insert"]("", "end", iid, "LSP · " ++ text(adapter["name"]), ["FOUND"])
+                }
+            }
+            if adapter["debuggers"] {
+                vary found := next("(name for name in adapter.debuggers if shutil.which(name))", nothing)
+                if (found and (adapter["name"]["casefold"]() != "reaper")) {
+                    vary iid := "dap-detected-" ++ text(adapter["name"])
+                    if (not self["engine_tree"]["exists"](iid)) {
+                        make _ := self["engine_tree"]["insert"]("", "end", iid, "DAP · " ++ text(adapter["name"]), ["FOUND"])
+                    }
+                }
+            }
+        }
+    }
+
+    craft PolyglotWindow___active_file_context(self) {
+        # py-assign: key, editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        if ((not key) or (editor == nothing) or (self["workspace"] == nothing)) {
+            # py-stmt: raise StudioError('open a source file first')
+        }
+        make path := resolve_workspace_path(self["workspace"], key)
+        if (not path["is_file"]()) {
+            # py-stmt: raise StudioError('active source file no longer exists')
+        }
+        make project_root := find_project_root(self["workspace"], path)
+        yield [key, editor, path, project_root]
+    }
+
+    craft PolyglotWindow___language_id(self, language) {
+        yield {"C++": "cpp", "C#": "csharp", "Reaper": "reaper", "PowerShell": "powershell", "Dockerfile": "dockerfile", "Plain Text": "plaintext", "C/C++ Build": "cmake"}["get"](language, language["casefold"]())
+    }
+
+    craft PolyglotWindow___lsp_position(self, editor) {
+        make index := editor["index"]("insert")
+        # py-assign: row_text, column_text = index.split('.', 1)
+        vary _tmp_assign := index["split"](".", 1)
+        make row_text := _tmp_assign[0]
+        make column_text := _tmp_assign[1]
+        make row := max(0, (int(row_text) - 1))
+        make column := int(column_text)
+        make line := editor["get"](text((row + 1)) ++ ".0", text((row + 1)) ++ ".end")
+        make utf16_column := (len(line[slice_range(0, column)]["encode"]("utf-16-le")) // 2)
+        yield [row, utf16_column]
+    }
+
+    craft PolyglotWindow___sync_lsp_buffer(self, key, editor) {
+        make path := pick(self["workspace"], resolve_workspace_path(self["workspace"], key), nothing)
+        if (path == nothing) {
+            yield nothing
+        }
+        make text := editor["get"]("1.0", "end-1c")
+        make document := self["lsp_documents"]["get"](path)
+        if (document != nothing) {
+            # py-assign: session_key, uri, version = document
+            vary _tmp_assign := document
+            make session_key := _tmp_assign[0]
+            make uri := _tmp_assign[1]
+            make version := _tmp_assign[2]
+            make session := self["lsp_sessions"]["get"](session_key)
+            if ((session != nothing) and session["channel"]["running"]) {
+                # py-try
+                make next_version := (version + 1)
+                make _ := session["change_document"](uri, text, next_version)
+                # py-assign: self.lsp_documents[path] = (session_key, uri, next_version)
+                vary _tmp_assign := [session_key, uri, next_version]
+                make _ := self["events"]["put"](["engine", "LSP " ++ text(session_key) ++ ": synchronized " ++ text(key) ++ " v" ++ text(next_version)])
+                # py-except EngineError
+                make _ := self["events"]["put"](["engine", "LSP " ++ text(session_key) ++ ": " ++ text(error)])
+            }
+        }
+    }
+
+    craft PolyglotWindow__start_lsp(self) {
+        # py-try
+        # py-assign: key, editor, path, root = self._active_file_context()
+        vary _tmp_assign := self["_active_file_context"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make path := _tmp_assign[2]
+        make root := _tmp_assign[3]
+        make language := detect_language(path)
+        make command := resolve_protocol_command(root, language, "lsp")
+        # py-except (StudioError, EngineError)
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        make session_key := text(language) ++ "@" ++ text(root)
+        make existing := self["lsp_sessions"]["get"](session_key)
+        make buffer_text := editor["get"]("1.0", "end-1c")
+        if (self["_lsp_starting"]["get"](session_key) == self["_workspace_revision"]) {
+            make _ := self["log"]("LSP startup is already in progress for " ++ text(session_key) ++ ".", self["problems"])
+            yield nothing
+        }
+        if ((existing != nothing) and existing["channel"]["running"]) {
+            if (path in self["lsp_documents"]) {
+                make _ := self["log"]("LSP " ++ text(language) ++ " already has " ++ text(key) ++ " open.", self["problems"])
+                yield nothing
+            }
+            # py-try
+            make _ := self["_write_buffer"](key, editor)
+            make uri := existing["open_document"](path, buffer_text, self["_language_id"](language))
+            # py-assign: self.lsp_documents[path] = (session_key, uri, 1)
+            change _tmp_assign := [session_key, uri, 1]
+            make _ := self["log"]("LSP " ++ text(session_key) ++ ": opened additional document " ++ text(key) ++ ".", self["problems"])
+            make _ := self["_refresh_engine_tree"]()
+            # py-except EngineError
+            make _ := self["log"]("LSP " ++ text(session_key) ++ ": " ++ text(error), self["problems"])
+            yield nothing
+        }
+        if (not messagebox["askyesno"](APP_TITLE, "Start the language server using your current user account?\\n\\n" ++ text(" "["join"](command)) ++ "\\nWorkspace: " ++ text(root))) {
+            yield nothing
+        }
+        make _ := self["_write_buffer"](key, editor)
+        make workspace_revision := self["_workspace_revision"]
+        # py-assign: self._lsp_starting[session_key] = workspace_revision
+        change _tmp_assign := workspace_revision
+        craft worker() {
+            vary session := nothing
+            # py-try
+            change session := LspSession(command, root)
+            make capabilities := session["start"]()
+            make uri := session["open_document"](path, buffer_text, self["_language_id"](language))
+            if (workspace_revision != self["_workspace_revision"]) {
+                make _ := session["shutdown"]()
+                make _ := self["events"]["put"](["engine", "Discarded stale LSP startup for " ++ text(session_key) ++ ": workspace changed."])
+                yield nothing
+            }
+            # py-assign: self.lsp_sessions[session_key] = session
+            vary _tmp_assign := session
+            # py-assign: self.lsp_documents[path] = (session_key, uri, 1)
+            change _tmp_assign := [session_key, uri, 1]
+            make _ := self["events"]["put"](["engine", "LSP " ++ text(session_key) ++ " ready · " ++ text(command[0]) ++ " · " ++ text(len(capabilities)) ++ " server capabilities"])
+            # py-except (EngineError, OSError, ValueError)
+            if (session != nothing) {
+                make _ := session["shutdown"]()
+            }
+            make _ := self["events"]["put"](["engine", "LSP " ++ text(language) ++ " failed: " ++ text(error)])
+            # py-finally
+            if (self["_lsp_starting"]["get"](session_key) == workspace_revision) {
+                make _ := self["_lsp_starting"]["pop"](session_key, nothing)
+            }
+        }
+
+        make _ := threading["Thread"](worker, "lsp-" ++ text(language), true)["start"]()
+        make _ := self["log"]("Starting LSP for " ++ text(language) ++ " in " ++ text(root) ++ ".")
+    }
+
+    craft PolyglotWindow__stop_lsp(self) {
+        # py-try
+        # py-assign: _key, _editor, path, root = self._active_file_context()
+        vary _tmp_assign := self["_active_file_context"]()
+        make _key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make path := _tmp_assign[2]
+        make root := _tmp_assign[3]
+        # py-except StudioError
+        make _ := self["log"](str(error), self["problems"])
+        yield nothing
+        make language := detect_language(path)
+        make session_key := text(language) ++ "@" ++ text(root)
+        make session := self["lsp_sessions"]["get"](session_key)
+        if (session == nothing) {
+            make _ := self["log"]("No LSP session is running for " ++ text(session_key) ++ ".", self["problems"])
+            yield nothing
+        }
+        craft worker() {
+            # py-try
+            make _ := session["shutdown"]()
+            # py-except EngineError
+            make _ := self["events"]["put"](["engine", "LSP shutdown warning: " ++ text(error)])
+            if (self["lsp_sessions"]["get"](session_key) == session) {
+                make _ := self["lsp_sessions"]["pop"](session_key, nothing)
+            }
+            each _item in tuple(self["lsp_documents"]["items"]()) {
+                if (document[0] == session_key) {
+                    make _ := self["lsp_documents"]["pop"](opened_path, nothing)
+                }
+            }
+            each cache_key in tuple(self["_seen_lsp_diagnostics"]) {
+                if (cache_key[0] == session_key) {
+                    make _ := self["_seen_lsp_diagnostics"]["pop"](cache_key, nothing)
+                }
+            }
+            make _ := self["events"]["put"](["engine", "LSP session stopped: " ++ text(session_key)])
+        }
+
+        make _ := threading["Thread"](worker, "lsp-stop", true)["start"]()
+    }
+
+    craft PolyglotWindow___active_lsp(self) {
+        # py-assign: key, editor, path, root = self._active_file_context()
+        vary _tmp_assign := self["_active_file_context"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make path := _tmp_assign[2]
+        make root := _tmp_assign[3]
+        make language := detect_language(path)
+        make session_key := text(language) ++ "@" ++ text(root)
+        make session := self["lsp_sessions"]["get"](session_key)
+        make document := self["lsp_documents"]["get"](path)
+        if ((session == nothing) or (not session["channel"]["running"]) or (document == nothing) or (document[0] != session_key)) {
+            # py-stmt: raise EngineError(f'LSP for {language} is not connected to this file/project; use LSP Start first')
+        }
+        yield [key, editor, language, session, document[1]]
+    }
+
+    craft PolyglotWindow___show_lsp_result(self, title, result) {
+        make encoded := json["dumps"](result, false, 2, str)
+        make _ := self["log"](text(title) ++ "\n" ++ text(encoded[slice_range(0, 18000)]), self["problems"])
+        make _ := self["right_tabs"]["select"](1)
+        make _ := self["output_tabs"]["select"](self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_completion(self) {
+        # py-try
+        # py-assign: _key, editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        # py-assign: row, column = self._lsp_position(editor)
+        change _tmp_assign := self["_lsp_position"](editor)
+        make row := _tmp_assign[0]
+        make column := _tmp_assign[1]
+        make result := session["completion"](uri, row, column)
+        make _ := self["_show_lsp_result"]("LSP COMPLETION · " ++ text(language), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_hover(self) {
+        # py-try
+        # py-assign: _key, editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        # py-assign: row, column = self._lsp_position(editor)
+        change _tmp_assign := self["_lsp_position"](editor)
+        make row := _tmp_assign[0]
+        make column := _tmp_assign[1]
+        make result := session["hover"](uri, row, column)
+        make _ := self["_show_lsp_result"]("LSP HOVER · " ++ text(language), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_definition(self) {
+        # py-try
+        # py-assign: _key, editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        # py-assign: row, column = self._lsp_position(editor)
+        change _tmp_assign := self["_lsp_position"](editor)
+        make row := _tmp_assign[0]
+        make column := _tmp_assign[1]
+        make result := session["definition"](uri, row, column)
+        make _ := self["_show_lsp_result"]("LSP DEFINITION · " ++ text(language), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_references(self) {
+        # py-try
+        # py-assign: _key, editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        # py-assign: row, column = self._lsp_position(editor)
+        change _tmp_assign := self["_lsp_position"](editor)
+        make row := _tmp_assign[0]
+        make column := _tmp_assign[1]
+        make result := session["references"](uri, row, column)
+        make _ := self["_show_lsp_result"]("LSP REFERENCES · " ++ text(language), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_document_symbols(self) {
+        # py-try
+        # py-assign: key, _editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        make result := session["document_symbols"](uri)
+        make _ := self["_show_lsp_result"]("LSP DOCUMENT SYMBOLS · " ++ text(language) ++ " · " ++ text(key), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_workspace_symbols(self) {
+        # py-try
+        # py-assign: _key, _editor, _language, session, _uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make _language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make _uri := _tmp_assign[4]
+        make query := simpledialog["askstring"](APP_TITLE, "Workspace symbol query (empty = list all supported symbols):")
+        if (query == nothing) {
+            yield nothing
+        }
+        make result := session["workspace_symbols"](query)
+        make _ := self["_show_lsp_result"]("LSP WORKSPACE SYMBOLS", result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_code_actions(self) {
+        # py-try
+        # py-assign: key, editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        # py-assign: row, _column = self._lsp_position(editor)
+        change _tmp_assign := self["_lsp_position"](editor)
+        make row := _tmp_assign[0]
+        make _column := _tmp_assign[1]
+        make line_text := editor["get"](text((row + 1)) ++ ".0", text((row + 1)) ++ ".end")
+        make end_column := (len(line_text["encode"]("utf-16-le")) // 2)
+        make range_ := {"start": {"line": row, "character": 0}, "end": {"line": row, "character": end_column}}
+        make result := session["code_actions"](uri, range_, session["diagnostics"](uri))
+        make _ := self["_show_lsp_result"]("LSP CODE ACTIONS PREVIEW · " ++ text(language) ++ " · " ++ text(key), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_rename(self) {
+        # py-try
+        # py-assign: _key, editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        make new_name := simpledialog["askstring"](APP_TITLE, "Rename symbol to:")
+        if (new_name == nothing) {
+            yield nothing
+        }
+        # py-assign: row, column = self._lsp_position(editor)
+        change _tmp_assign := self["_lsp_position"](editor)
+        make row := _tmp_assign[0]
+        make column := _tmp_assign[1]
+        make result := session["rename"](uri, row, column, new_name)
+        make _ := self["_show_lsp_result"]("LSP RENAME PREVIEW · " ++ text(language) ++ " · " ++ text(new_name), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_semantic_tokens(self) {
+        # py-try
+        # py-assign: _key, _editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        make result := session["semantic_tokens"](uri)
+        make _ := self["_show_lsp_result"]("LSP SEMANTIC TOKENS · " ++ text(language), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__lsp_format_preview(self) {
+        # py-try
+        # py-assign: _key, _editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make _key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        make result := session["format_document"](uri)
+        make _ := self["_show_lsp_result"]("LSP FORMATTING EDITS · " ++ text(language), result)
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["problems"])
+    }
+
+    craft PolyglotWindow__show_lsp_diagnostics(self) {
+        # py-try
+        # py-assign: key, _editor, language, session, uri = self._active_lsp()
+        vary _tmp_assign := self["_active_lsp"]()
+        make key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make language := _tmp_assign[2]
+        make session := _tmp_assign[3]
+        make uri := _tmp_assign[4]
+        make items := session["diagnostics"](uri)
+        make lines := ["LSP DIAGNOSTICS · " ++ text(language) ++ " · " ++ text(key) ++ " · " ++ text(len(items)) ++ " items"]
+        each item in items {
+            make level := {text(1): "ERROR", text(2): "WARNING", text(3): "INFO", text(4): "HINT"}["get"](item["get"]("severity"), "ITEM")
+            make start := item["get"]("range", {})["get"]("start", {})
+            make _ := lines["append"](text(level) ++ " " ++ text((start["get"]("line", 0) + 1)) ++ ":" ++ text((start["get"]("character", 0) + 1)) ++ " " ++ text(item["get"]("code", "")) ++ " " ++ text(item["get"]("message", "")))
+        }
+        make _ := self["log"]("\n"["join"](lines), self["diagnostics_output"])
+        make _ := self["output_tabs"]["select"](self["diagnostics_output"])
+        # py-except (StudioError, EngineError)
+        make _ := self["log"](str(error), self["diagnostics_output"])
+    }
+
+    craft PolyglotWindow__toggle_breakpoint(self) {
+        # py-try
+        # py-assign: key, editor, path, _root = self._active_file_context()
+        vary _tmp_assign := self["_active_file_context"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make path := _tmp_assign[2]
+        make _root := _tmp_assign[3]
+        # py-except StudioError
+        make _ := self["log"](str(error), self["debug_output"])
+        yield nothing
+        make line := int(editor["index"]("insert")["split"](".", 1)[0])
+        make lines := self["breakpoints"]["setdefault"](str(path), set())
+        if (line in lines) {
+            make _ := lines["remove"](line)
+            vary label := "removed"
+        } else {
+            make _ := lines["add"](line)
+            vary label := "added"
+        }
+        if (not lines) {
+            make _ := self["breakpoints"]["pop"](str(path), nothing)
+        }
+        if ((self["dap_session"] != nothing) and self["dap_session"]["channel"]["running"]) {
+            craft worker() {
+                # py-try
+                make response := self["dap_session"]["set_breakpoints"](path, self["breakpoints"]["get"](str(path), set()))
+                make _ := self["events"]["put"](["debug", "DAP breakpoints " ++ text(label) ++ " at " ++ text(path) ++ ":" ++ text(line) ++ "\n" ++ text(json["dumps"](response, false, 2))])
+                # py-except EngineError
+                make _ := self["events"]["put"](["debug", "DAP breakpoint update failed: " ++ text(error)])
+            }
+
+            make _ := threading["Thread"](worker, "dap-breakpoints", true)["start"]()
+        } else {
+            make _ := self["log"]("Breakpoint " ++ text(label) ++ ": " ++ text(key) ++ ":" ++ text(line) ++ ". Connect DAP to send it to the adapter.", self["debug_output"])
+        }
+    }
+
+    craft PolyglotWindow__connect_dap(self) {
+        # py-try
+        # py-assign: key, editor, path, root = self._active_file_context()
+        vary _tmp_assign := self["_active_file_context"]()
+        make key := _tmp_assign[0]
+        make editor := _tmp_assign[1]
+        make path := _tmp_assign[2]
+        make root := _tmp_assign[3]
+        make language := detect_language(path)
+        make command := resolve_protocol_command(root, language, "dap")
+        # py-except (StudioError, EngineError)
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        if (((self["dap_session"] != nothing) and self["dap_session"]["channel"]["running"]) or (self["_dap_starting_revision"] == self["_workspace_revision"])) {
+            make _ := messagebox["showinfo"](APP_TITLE, "A DAP session is already active or starting. Stop it before connecting another adapter.")
+            yield nothing
+        }
+        # py-try
+        make launch_options := resolve_debug_launch(root, language, path)
+        # py-except EngineError
+        make _ := messagebox["showerror"](APP_TITLE, str(error))
+        yield nothing
+        make preview := {"program": launch_options["get"]("program", str(path)), "cwd": launch_options["get"]("cwd", str(root)), "args": launch_options["get"]("args", []), "stopOnEntry": launch_options["get"]("stopOnEntry", true), "adapter": list(command)}
+        if ("env" in launch_options) {
+            # py-assign: preview['env'] = '<configured values hidden>'
+            change _tmp_assign := "<configured values hidden>"
+        }
+        make preview_text := json["dumps"](preview, false, 2)
+        if (not messagebox["askyesno"](APP_TITLE, ("Launch this program under the configured debugger with these options?\\n\\n" + preview_text))) {
+            yield nothing
+        }
+        make _ := self["_write_buffer"](key, editor)
+        make workspace_revision := self["_workspace_revision"]
+        # py-assign: self._dap_starting_revision = workspace_revision
+        change _tmp_assign := workspace_revision
+        craft worker() {
+            vary session := nothing
+            # py-try
+            change session := DapSession(command, root)
+            make capabilities := session["start"]()
+            make _ := session["launch"](path, launch_options)
+            make pending_breakpoints := self["breakpoints"]["get"](str(path), set())
+            if pending_breakpoints {
+                make response := session["set_breakpoints"](path, pending_breakpoints)
+                make _ := self["events"]["put"](["debug", "DAP breakpoints loaded\n" ++ text(json["dumps"](response, false, 2))])
+            }
+            make _ := session["configuration_done"]()
+            if (workspace_revision != self["_workspace_revision"]) {
+                make _ := session["disconnect"]()
+                make _ := self["events"]["put"](["engine", "Discarded stale DAP launch for " ++ text(path) ++ ": workspace changed."])
+                yield nothing
+            }
+            # py-assign: self.dap_session = session
+            vary _tmp_assign := session
+            make _ := self["events"]["put"](["engine", "DAP " ++ text(language) ++ " connected · " ++ text(command[0]) ++ " · " ++ text(len(capabilities)) ++ " adapter capabilities"])
+            make _ := self["events"]["put"](["debug", "DAP LAUNCH\nLanguage: " ++ text(language) ++ "\nProgram: " ++ text(path) ++ "\nAdapter: " ++ text(" "["join"](command)) ++ "\n\nLaunch is stopped on entry when the adapter supports it."])
+            # py-except (EngineError, OSError, ValueError)
+            if (session != nothing) {
+                make _ := session["disconnect"]()
+            }
+            make _ := self["events"]["put"](["engine", "DAP " ++ text(language) ++ " failed: " ++ text(error)])
+            # py-finally
+            if (self["_dap_starting_revision"] == workspace_revision) {
+                # py-assign: self._dap_starting_revision = None
+                change _tmp_assign := nothing
+            }
+        }
+
+        make _ := threading["Thread"](worker, "dap-" ++ text(language), true)["start"]()
+        make _ := self["log"]("Connecting DAP for " ++ text(language) ++ ".")
+    }
+
+    craft PolyglotWindow__dap_control(self, action) {
+        make session := self["dap_session"]
+        if ((session == nothing) or (not session["channel"]["running"])) {
+            make _ := self["log"]("No active DAP session.", self["debug_output"])
+            yield nothing
+        }
+        craft worker() {
+            # py-try
+            make result := session["control"](action)
+            make _ := self["events"]["put"](["debug", "DAP " ++ text(action["upper"]()) ++ "\n" ++ text(json["dumps"](result, false, 2, str))])
+            each event in session["drain_events"]() {
+                make _ := self["events"]["put"](["debug", "DAP EVENT\n" ++ text(json["dumps"](event, false, 2, str))])
+            }
+            # py-except EngineError
+            make _ := self["events"]["put"](["debug", "DAP " ++ text(action) ++ " failed: " ++ text(error)])
+        }
+
+        make _ := threading["Thread"](worker, "dap-" ++ text(action), true)["start"]()
+    }
+
+    craft PolyglotWindow__stop_dap(self) {
+        make session := self["dap_session"]
+        if (session == nothing) {
+            make _ := self["log"]("No active DAP session.", self["debug_output"])
+            yield nothing
+        }
+        craft worker() {
+            make _ := session["disconnect"]()
+            # py-assign: self.dap_session = None
+            vary _tmp_assign := nothing
+            make _ := self["events"]["put"](["engine", "DAP session stopped."])
+            make _ := self["events"]["put"](["debug", "DAP session disconnected."])
+        }
+
+        make _ := threading["Thread"](worker, "dap-stop", true)["start"]()
+    }
+
+    craft PolyglotWindow__show_debug_stack(self) {
+        make session := self["dap_session"]
+        if ((session == nothing) or (not session["channel"]["running"])) {
+            make _ := self["log"]("No active DAP session.", self["debug_output"])
+            yield nothing
+        }
+        craft worker() {
+            # py-try
+            make threads := session["threads"]()
+            make thread_id := (threads["get"]("threads") or [{}])[0]["get"]("id", 1)
+            make stack := session["stack_trace"](thread_id)
+            make frames := (stack["get"]("stackFrames") or [])
+            make lines := ["DAP THREADS", json["dumps"](threads, false, 2), "\nDAP STACK", json["dumps"](stack, false, 2)]
+            if frames {
+                make scopes := session["scopes"](frames[0]["get"]("id", 0))
+                make _ := lines["extend"](["\nDAP SCOPES", json["dumps"](scopes, false, 2)])
+                make variables := []
+                each item in scopes["get"]("scopes", [])[slice_range(0, 8)] {
+                    make reference := item["get"]("variablesReference", 0)
+                    if reference {
+                        make _ := variables["append"]({"scope": item["get"]("name"), "variables": session["variables"](reference)})
+                    }
+                }
+                if variables {
+                    make _ := lines["extend"](["\nDAP VARIABLES", json["dumps"](variables, false, 2)])
+                }
+            }
+            make _ := self["events"]["put"](["debug", "\n"["join"](lines)])
+            # py-except EngineError
+            make _ := self["events"]["put"](["debug", "DAP stack inspection failed: " ++ text(error)])
+        }
+
+        make _ := threading["Thread"](worker, "dap-inspect", true)["start"]()
+    }
+
+    craft PolyglotWindow__show_dependencies(self) {
+        if (not self["workspace"]) {
+            make _ := self["log"]("Open a workspace first.", self["dependencies_output"])
+            yield nothing
+        }
+        # py-try
+        make dependencies := workspace_dependencies(self["workspace"])
+        # py-except (EngineError, OSError)
+        make _ := self["log"](str(error), self["dependencies_output"])
+        yield nothing
+        make lines := ["LOCAL DEPENDENCY GRAPH · " ++ text(len(dependencies)) ++ " records", "Read from manifests only. No package registries or networks were contacted."]
+        each item in dependencies {
+            make _ := lines["append"](text(item["repository"]) ++ " " ++ text(item["manager"]) ++ " " ++ text(item["name"]) ++ " " ++ text(item["version"]) ++ "  [" ++ text(item["manifest"]) ++ "]")
+        }
+        if (not dependencies) {
+            make _ := lines["append"]("No supported dependency manifests found.")
+        }
+        make _ := self["log"]("\n"["join"](lines), self["dependencies_output"])
+        make _ := self["output_tabs"]["select"](self["dependencies_output"])
+    }
+
+    craft PolyglotWindow__show_health(self) {
+        if (not self["workspace"]) {
+            make _ := self["log"]("Open a workspace first.", self["health_output"])
+            yield nothing
+        }
+        # py-try
+        make report := workspace_health(self["workspace"])
+        # py-except (EngineError, OSError)
+        make _ := self["log"](str(error), self["health_output"])
+        yield nothing
+        make lines := ["WORKSPACE HEALTH SNAPSHOT"]
+        make _ := lines["extend"]("(f\"{key.replace('_', ' ').title():<20} {value}\" for key, value in report.items())")
+        make _ := lines["extend"](["", "Structural inventory only: no build, tests, network scan or security verdict was executed."])
+        make _ := self["log"]("\n"["join"](lines), self["health_output"])
+        make _ := self["output_tabs"]["select"](self["health_output"])
+    }
+
+    craft PolyglotWindow__show_project_index(self) {
+        if (not self["workspace"]) {
+            make _ := self["log"]("Open a workspace first.", self["problems"])
+            yield nothing
+        }
+        make rows := ["PROJECT FEDERATION MAP", "Workspace: " ++ text(self["workspace"]), ""]
+        make candidates := pick((self["workspace"] / ".git")["exists"](), [self["workspace"]], "[self.workspace / repo.folder_name for repo in FLEET if (self.workspace / repo.folder_name / '.git').exists()]")
+        each root in candidates {
+            make manifests := "[name for name in ('pyproject.toml', 'Cargo.toml', 'go.mod', 'package.json', 'CMakeLists.txt', 'pom.xml', 'build.gradle', 'Package.swift', 'composer.json', '.vhs-ide.json') if (root / name).is_file()]"
+            make _ := rows["append"](text(root["name"]) ++ " " ++ text(pick(manifests, ", "["join"](manifests), "no recognized project manifest")))
+        }
+        make _ := rows["extend"](["", "Configured fleet entries: " ++ text(len(FLEET)), "Project ownership remains separate; this map does not combine source trees."])
+        make _ := self["log"]("\n"["join"](rows), self["problems"])
+        make _ := self["output_tabs"]["select"](self["problems"])
+    }
+
+    craft PolyglotWindow__select_repo(self, _event) {
+        make selected := self["fleet_tree"]["selection"]()
+        if (not selected) {
+            yield nothing
+        }
+        make name := selected[0]
+        # py-assign: self.current_repo = next((repo for repo in FLEET if repo.name == name), None)
+        vary _tmp_assign := next("(repo for repo in FLEET if repo.name == name)", nothing)
+        if self["current_repo"] {
+            make local := self["_repo_local_path"](self["current_repo"])
+            make state := pick((local and local["is_dir"]() and (local / ".git")["exists"]()), "present", "not cloned")
+            make _ := self["context_label"]["set"](text(name) ++ "\n" ++ text(self["current_repo"]["role"]) ++ "\n\nLanguages: " ++ text(", "["join"](self["current_repo"]["languages"])) ++ "\nLocal checkout: " ++ text(state) ++ "\n\nGitHub: " ++ text(self["current_repo"]["url"]["removesuffix"](".git")))
+        }
+    }
+
+    craft PolyglotWindow__clone_selected(self) {
+        if ((not self["workspace"]) or (not self["current_repo"])) {
+            make _ := messagebox["showinfo"](APP_TITLE, "Select a repository in the Fleet tab and open a parent workspace first.")
+            yield nothing
+        }
+        make local := self["_repo_local_path"](self["current_repo"])
+        if ((local != nothing) and (local / ".git")["exists"]()) {
+            make _ := self["log"](text(self["current_repo"]["name"]) ++ " is already the active local checkout.", self["git_output"])
+            yield nothing
+        }
+        make _ := self["_clone_repositories"]([self["current_repo"]])
+    }
+
+    craft PolyglotWindow__clone_fleet(self) {
+        if (not self["workspace"]) {
+            make _ := self["choose_workspace"]()
+        }
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make missing := tuple("(repo for repo in FLEET if self._repo_local_path(repo) is None or not self._repo_local_path(repo).exists())")
+        if (not missing) {
+            make _ := self["log"]("All listed fleet repositories already have local folders.")
+            yield nothing
+        }
+        make names := ", "["join"]("(repo.name for repo in missing)")
+        if (not messagebox["askyesno"](APP_TITLE, "Clone " ++ text(len(missing)) ++ " repositories into:\n" ++ text(self["workspace"]) ++ "\n\n" ++ text(names) ++ "\n\nThis uses GitHub over the network and does not merge their source trees. Continue?")) {
+            yield nothing
+        }
+        make _ := self["_clone_repositories"](missing)
+    }
+
+    craft PolyglotWindow___clone_repositories(self, repositories) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make selected := tuple(repositories)
+        make git := shutil["which"]("git")
+        if (not git) {
+            make _ := self["log"]("Git is not available on PATH.", self["git_output"])
+            yield nothing
+        }
+        make root := self["workspace"]
+        craft worker() {
+            each repo in selected {
+                make destination := (root / repo["folder_name"])
+                if destination["exists"]() {
+                    make _ := self["events"]["put"](["git", "SKIP " ++ text(repo["name"]) ++ ": destination already exists."])
+                    continue
+                }
+                make _ := self["events"]["put"](["git", "$ git clone " ++ text(repo["url"]) ++ " " ++ text(destination)])
+                # py-try
+                make result := subprocess["run"]([git, "clone", "--", repo["url"], str(destination)], root, false, true, true, "replace", 1800, false)
+                # py-except (OSError, subprocess.TimeoutExpired)
+                make _ := self["events"]["put"](["git", "CLONE " ++ text(repo["name"]) ++ " failed: " ++ text(error)])
+                continue
+                if (result["returncode"] == 0) {
+                    make _ := self["events"]["put"](["git", "CLONED " ++ text(repo["name"])])
+                } else {
+                    make _ := self["events"]["put"](["git", "CLONE " ++ text(repo["name"]) ++ " failed (" ++ text(result["returncode"]) ++ "): " ++ text(result["stderr"][slice_range((-1200), nothing)])])
+                }
+            }
+            make _ := self["events"]["put"](["git", "Fleet clone pass completed."])
+            make _ := self["events"]["put"](["refresh", ""])
+        }
+
+        make _ := threading["Thread"](worker, true)["start"]()
+    }
+
+    craft PolyglotWindow__sync_fleet(self) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make local_repositories := tuple("((repo, self._repo_local_path(repo)) for repo in FLEET)")
+        make repositories := tuple("((repo, path) for repo, path in local_repositories if path is not None and (path / '.git').exists())")
+        if (not repositories) {
+            make _ := self["log"]("No cloned fleet repositories found.")
+            yield nothing
+        }
+        if (not messagebox["askyesno"](APP_TITLE, "Fetch remote refs for " ++ text(len(repositories)) ++ " local repositories?\nNo checkout will be changed and no merge will be performed.")) {
+            yield nothing
+        }
+        make git := shutil["which"]("git")
+        if (not git) {
+            make _ := self["log"]("Git is not available on PATH.", self["git_output"])
+            yield nothing
+        }
+        make root := self["workspace"]
+        craft worker() {
+            each _item in repositories {
+                make result := subprocess["run"]([git, "fetch", "--all", "--prune"], cwd, false, true, true, "replace", MAX_TASK_SECONDS, false)
+                make _ := self["events"]["put"](["git", text(repo["name"]) ++ ": fetch " ++ text(pick((result["returncode"] == 0), "OK", "FAILED"))])
+                if result["stderr"] {
+                    make _ := self["events"]["put"](["git", result["stderr"][slice_range((-1000), nothing)]])
+                }
+            }
+            make _ := self["events"]["put"](["git", "Fleet fetch pass completed. Working trees were not modified."])
+        }
+
+        make _ := threading["Thread"](worker, true)["start"]()
+    }
+
+    craft PolyglotWindow__open_selected_repo(self) {
+        if ((not self["workspace"]) or (not self["current_repo"])) {
+            yield nothing
+        }
+        make path := self["_repo_local_path"](self["current_repo"])
+        if ((path != nothing) and path["is_dir"]()) {
+            make _ := self["_set_workspace"](path)
+        } else {
+            make _ := messagebox["showinfo"](APP_TITLE, text(self["current_repo"]["name"]) ++ " is not cloned under the current workspace.")
+        }
+    }
+
+    craft PolyglotWindow__show_workspace_overview(self) {
+        if (not self["workspace"]) {
+            yield nothing
+        }
+        make repos := []
+        each repo in FLEET {
+            make path := self["_repo_local_path"](repo)
+            make _ := repos["append"](text(pick(((path != nothing) and (path / ".git")["exists"]()), "●", "○")) ++ "  " ++ text(repo["name"]) ++ " " ++ text(", "["join"](repo["languages"])))
+        }
+        make _ := self["log"](("FLEET OVERVIEW\n" + "\n"["join"](repos)), self["problems"])
+    }
+
+    craft PolyglotWindow__show_language_matrix(self) {
+        make lines := []
+        each adapter in LANGUAGES {
+            make available := "[tool for tool in adapter.tools if shutil.which(tool)]"
+            make _ := lines["append"](text(adapter["name"]) ++ " extensions=" ++ text((","["join"](adapter["extensions"]) or "manifest")) ++ "  tools=" ++ text((","["join"](available) or "not detected")))
+        }
+        make _ := self["log"](("LANGUAGE ADAPTER MATRIX\n" + "\n"["join"](lines)), self["problems"])
+    }
+
+    craft PolyglotWindow__show_command_reference(self) {
+        make lines := ["FILE: open folder, open file, new file, save, save all.", "PROJECT: bounded text search, explorer, local fleet clone and fetch.", "TASKS: check, build, run, test, lint, analyze, format, clean, package, coverage, security, docs, profile and benchmark.", "LANGUAGE ENGINES: LSP completion/hover/definition/references/symbols/code-actions/rename/semantic-tokens/diagnostics/format preview; DAP launch, breakpoints, stack, scopes and stepping.", "GIT: status, diff, log, branch, stage current file, commit staged changes, fetch, fast-forward-only pull and push.", "PROJECT INTELLIGENCE: local dependency graph, project federation map, workspace health and compiler diagnostics.", "SAFETY: shell=False; commands require explicit action; execution, formatting and network steps ask first.", "EXTENSION: define custom argv arrays in .vhs-ide.json; see docs/POLYGLOT_STUDIO_V1.md.", "BOUNDARY: detected toolchains are not proof that every backend feature is configured."]
+        make _ := self["log"](("COMMAND REFERENCE\n" + "\n"["join"](lines)), self["problems"])
+    }
+
+    craft PolyglotWindow__show_debug_status(self) {
+        # py-assign: key, _editor = self._current()
+        vary _tmp_assign := self["_current"]()
+        make key := _tmp_assign[0]
+        make _editor := _tmp_assign[1]
+        make language := pick(key, detect_language(key), "—")
+        make adapter := _LANGUAGE_BY_NAME["get"](language["casefold"]())
+        make detected := "[name for name in (adapter.debuggers if adapter else ()) if shutil.which(name)]"
+        make reaper_dap := shutil["which"]("reaper-dap")
+        make lines := ["Current language: " ++ text(language), "Detected debugger adapters: " ++ text(pick(detected, ", "["join"](detected), "none")), "Reaper DAP service: " ++ text(pick(reaper_dap, "available", "not found on PATH")), "", "The shared DAP transport supports launch, breakpoints, stepping, stack, scopes and variables.", "Reaper has a built-in adapter; other languages need a compatible stdio adapter in .vhs-ide.json."]
+        make _ := self["log"](("DEBUG BRIDGE\n" + "\n"["join"](lines)), self["problems"])
+        make _ := self["output_tabs"]["select"](self["problems"])
+    }
+
+    craft PolyglotWindow__command_palette(self) {
+        make dialog := tk["Toplevel"](self["root"])
+        make _ := dialog["title"]("Command palette")
+        make _ := dialog["geometry"]("560x520")
+        make _ := dialog["transient"](self["root"])
+        make query := tk["StringVar"]()
+        make entry := ttk["Entry"](dialog, query)
+        make _ := entry["pack"]("x", 10, 10)
+        make listing := tk["Listbox"](dialog, "#111111", "#f4f4f4", "#5a4e00", ["Segoe UI", 10])
+        make _ := listing["pack"]("both", true, 10, [0, 10])
+        make actions := [["Open workspace", self["choose_workspace"]], ["Open file", self["open_file"]], ["New file", self["new_file"]], ["Save", self["save_current"]], ["Save all", self["save_all"]], ["Find in workspace", self["find_in_workspace"]], ["Project federation map", self["show_project_index"]], ["Workspace health", self["show_health"]], ["Dependency graph", self["show_dependencies"]], ["Fleet status", self["show_fleet_status"]], ["Fleet check", "lambda: self.run_fleet_task('check')"], ["Fleet build", "lambda: self.run_fleet_task('build')"], ["Fleet test", "lambda: self.run_fleet_task('test')"], ["Refresh explorer", self["refresh_all"]], ["Command reference", self["show_command_reference"]], ["Check", "lambda: self.run_task('check')"], ["Build", "lambda: self.run_task('build')"], ["Run", "lambda: self.run_task('run')"], ["Test", "lambda: self.run_task('test')"], ["Lint", "lambda: self.run_task('lint')"], ["Analyze", "lambda: self.run_task('analyze')"], ["Format current file", self["format_current"]], ["Clean generated build outputs", "lambda: self.run_task('clean')"], ["Package project", "lambda: self.run_task('package')"], ["Coverage", "lambda: self.run_task('coverage')"], ["Security audit", "lambda: self.run_task('security')"], ["Build documentation", "lambda: self.run_task('docs')"], ["Profile source", "lambda: self.run_task('profile')"], ["Benchmark", "lambda: self.run_task('benchmark')"], ["LSP start", self["start_lsp"]], ["LSP stop current project", self["stop_lsp"]], ["LSP completion", self["lsp_completion"]], ["LSP hover", self["lsp_hover"]], ["LSP definition", self["lsp_definition"]], ["LSP references", self["lsp_references"]], ["LSP diagnostics", self["show_lsp_diagnostics"]], ["LSP document symbols", self["lsp_document_symbols"]], ["LSP workspace symbols", self["lsp_workspace_symbols"]], ["LSP code actions preview", self["lsp_code_actions"]], ["LSP rename preview", self["lsp_rename"]], ["LSP semantic tokens", self["lsp_semantic_tokens"]], ["LSP formatting preview", self["lsp_format_preview"]], ["DAP connect", self["connect_dap"]], ["Toggle breakpoint", self["toggle_breakpoint"]], ["DAP continue", "lambda: self.dap_control('continue')"], ["DAP step", "lambda: self.dap_control('next')"], ["DAP step in", "lambda: self.dap_control('step-in')"], ["DAP step out", "lambda: self.dap_control('step-out')"], ["DAP pause", "lambda: self.dap_control('pause')"], ["DAP stop", self["stop_dap"]], ["DAP inspect stack and locals", self["show_debug_stack"]], ["Git status", "lambda: self.git_action('status')"], ["Git diff", "lambda: self.git_action('diff')"], ["Git log", "lambda: self.git_action('log')"], ["Git branch", "lambda: self.git_action('branch')"], ["Stage current file", self["stage_current"]], ["Commit staged", self["commit"]], ["Fetch", "lambda: self.git_action('fetch')"], ["Pull fast-forward only", "lambda: self.git_action('pull')"], ["Push", "lambda: self.git_action('push')"], ["Clone all fleet repositories", self["clone_fleet"]], ["Fetch local fleet", self["sync_fleet"]], ["Language matrix", self["show_language_matrix"]], ["Toolchain refresh", self["_refresh_tools"]]]
+        craft refill() {
+            make _ := listing["delete"](0, "end")
+            make needle := query["get"]()["casefold"]()
+            each _item in actions {
+                if (needle in label["casefold"]()) {
+                    make _ := listing["insert"]("end", label)
+                }
+            }
+        }
+
+        craft execute(_event) {
+            make selection := listing["curselection"]()
+            if (not selection) {
+                yield nothing
+            }
+            make label := listing["get"](selection[0])
+            make _ := dialog["destroy"]()
+            make _ := next("(command for title, command in actions if title == label)")()
+        }
+
+        make _ := query["trace_add"]("write", refill)
+        make _ := listing["bind"]("<Double-1>", execute)
+        make _ := entry["bind"]("<Return>", execute)
+        make _ := refill()
+        make _ := entry["focus_set"]()
+    }
+
+    craft PolyglotWindow__refresh_all(self) {
+        make _ := self["refresh_tree"]()
+        make _ := self["_refresh_tools"]()
+        make _ := self["_refresh_engine_tree"]()
+        make _ := self["log"]("Workspace explorer, toolchain inventory and engine sessions refreshed.")
+    }
+
+    craft PolyglotWindow___close(self) {
+        # py-assign: self._closing = True
+        vary _tmp_assign := true
+        each key in tuple(self["dirty"]) {
+            make editor := self["open_buffers"]["get"](key)
+            if (editor and (key in self["dirty"])) {
+                if (not messagebox["askyesno"](APP_TITLE, "Discard unsaved changes in " ++ text(key) ++ "?")) {
+                    # py-assign: self._closing = False
+                    change _tmp_assign := false
+                    yield nothing
+                }
+            }
+        }
+        each session in tuple(self["lsp_sessions"]["values"]()) {
+            make _ := session["channel"]["stop"]()
+        }
+        make _ := self["lsp_sessions"]["clear"]()
+        if (self["dap_session"] != nothing) {
+            make _ := self["dap_session"]["channel"]["stop"]()
+            # py-assign: self.dap_session = None
+            change _tmp_assign := nothing
+        }
+        make _ := self["root"]["destroy"]()
+    }
+
+    make root := tk["Tk"]()
+    make _ := PolyglotWindow(root)
+    make _ := root["mainloop"]()
+    yield 0
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Open one local-first IDE shell for the Ivan-VHS polyglot repository fleet.")
+    make _ := parser["add_argument"]("workspace", "?", Path, "workspace folder or parent folder containing repositories")
+    make _ := parser["add_argument"]("--version", "version", text(APP_TITLE) ++ " " ++ text(APP_VERSION))
+    make args := parser["parse_args"](argv)
+    # py-try
+    yield launch_gui(args["workspace"])
+    # py-except StudioError
+    make _ := parser["exit"](2, text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

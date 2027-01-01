@@ -1,0 +1,205 @@
+# Converted from Python: research/nijenhuis/tests/test_symbolic.py
+# Target language: Reaper (.rpr)
+
+# py-import: import unittest
+# py-import: import sympy as sp
+# py-import: from symbolic import GeometryInputError, deformation_linearization, haantjes_torsion, is_haantjes, exact_zero, is_nijenhuis, is_poisson, mixed_nijenhuis_torsion, nijenhuis_torsion, nijenhuis_torsion_from_brackets, poisson_jacobiator, poisson_pencil_obstruction
+# class NijenhuisTests(unittest.TestCase)
+craft NijenhuisTests__setUp(self) {
+    # py-assign: self.x, self.y = sp.symbols('x y')
+    vary _tmp_assign := sp["symbols"]("x y")
+    # py-assign: self.coords = (self.x, self.y)
+    change _tmp_assign := [self["x"], self["y"]]
+}
+
+craft NijenhuisTests__test_diagonal_operator_with_separated_eigenvalues_is_nijenhuis(self) {
+    make field := sp["diag"](self["x"], self["y"])
+    make _ := self["assertTrue"](is_nijenhuis(field, self["coords"]))
+}
+
+craft NijenhuisTests__test_scalar_operator_field_is_nijenhuis(self) {
+    make f := (((self["x"] ** 2) + (self["x"] * self["y"])) + (3 * self["y"]))
+    make _ := self["assertTrue"](is_nijenhuis((f * sp["eye"](2)), self["coords"]))
+}
+
+craft NijenhuisTests__test_cross_coordinate_dependence_gives_exact_nonzero_torsion(self) {
+    make field := sp["diag"](self["y"], 0)
+    make torsion := nijenhuis_torsion(field, self["coords"])
+    make _ := self["assertTrue"](exact_zero((torsion[[0, 0, 1]] - self["y"]), self["coords"]))
+    make _ := self["assertFalse"](is_nijenhuis(field, self["coords"]))
+}
+
+craft NijenhuisTests__test_diagonal_coordinate_formula(self) {
+    make a := sp["Function"]("a")()
+    make b := sp["Function"]("b")()
+    make torsion := nijenhuis_torsion(sp["diag"](a, b), self["coords"])
+    make _ := self["assertTrue"](exact_zero((torsion[[0, 0, 1]] - ((a - b) * sp["diff"](a, self["y"]))), self["coords"]))
+    make _ := self["assertTrue"](exact_zero((torsion[[1, 0, 1]] - ((a - b) * sp["diff"](b, self["x"]))), self["coords"]))
+}
+
+craft NijenhuisTests__test_two_nijenhuis_operators_need_not_be_compatible(self) {
+    make left := (self["x"] * sp["eye"](2))
+    make right := sp["diag"](1, 0)
+    make _ := self["assertTrue"](is_nijenhuis(left, self["coords"]))
+    make _ := self["assertTrue"](is_nijenhuis(right, self["coords"]))
+    make mixed := mixed_nijenhuis_torsion(left, right, self["coords"])
+    make _ := self["assertTrue"](exact_zero((mixed[[1, 0, 1]] - 1), self["coords"]))
+    make _ := self["assertFalse"](is_nijenhuis((left + right), self["coords"]))
+}
+
+craft NijenhuisTests__test_torsion_vanishes_after_nonlinear_coordinate_change(self) {
+    # py-assign: u, v = sp.symbols('u v')
+    vary _tmp_assign := sp["symbols"]("u v")
+    make u := _tmp_assign[0]
+    make v := _tmp_assign[1]
+    make jacobian := sp["Matrix"]([[1, 0], [(2 * u), 1]])
+    make source_field := sp["diag"](self["x"], self["y"])
+    make pulled_back := source_field["subs"]({text(self["x"]): u, text(self["y"]): (v + (u ** 2))})
+    make transformed := sp["simplify"](((jacobian["inv"]() * pulled_back) * jacobian))
+    make _ := self["assertTrue"](is_nijenhuis(source_field, [self["x"], self["y"]]))
+    make _ := self["assertTrue"](is_nijenhuis(transformed, [u, v]))
+    make _ := self["assertTrue"](all("(exact_zero(value, (u, v)) for value in nijenhuis_torsion(transformed, (u, v)).values())"))
+}
+
+craft NijenhuisTests__test_nijenhuis_operator_is_haantjes(self) {
+    make field := sp["diag"](self["x"], self["y"])
+    make _ := self["assertTrue"](is_nijenhuis(field, self["coords"]))
+    make _ := self["assertTrue"](is_haantjes(field, self["coords"]))
+}
+
+craft NijenhuisTests__test_diagonal_operator_can_be_haantjes_without_being_nijenhuis(self) {
+    make field := sp["diag"](self["y"], 0)
+    make _ := self["assertFalse"](is_nijenhuis(field, self["coords"]))
+    make _ := self["assertTrue"](is_haantjes(field, self["coords"]))
+    make _ := self["assertTrue"](all("(exact_zero(value, self.coords) for value in haantjes_torsion(field, self.coords).values())"))
+}
+
+craft NijenhuisTests__test_non_haantjes_operator_is_detected_in_three_dimensions(self) {
+    make z := sp["Symbol"]("z")
+    make coords := [self["x"], self["y"], z]
+    make field := sp["Matrix"]([[self["x"], self["y"], 0], [0, self["y"], z], [z, 0, 0]])
+    make torsion := haantjes_torsion(field, coords)
+    make _ := self["assertTrue"](exact_zero((torsion[[0, 0, 1]] + (self["x"] * (z ** 2))), coords))
+    make _ := self["assertFalse"](is_haantjes(field, coords))
+}
+
+craft NijenhuisTests__test_coordinate_formula_matches_independent_lie_bracket_expansion(self) {
+    make z := sp["Symbol"]("z")
+    make coords := [self["x"], self["y"], z]
+    make field := sp["Matrix"]([[(self["x"] + self["y"]), (self["x"] * self["y"]), (self["y"] ** 2)], [self["y"], (self["x"] ** 2), (self["x"] + self["y"])], [(self["x"] * self["y"]), self["x"], ((self["x"] - self["y"]) + z)]])
+    make coordinate := nijenhuis_torsion(field, coords)
+    make bracket := nijenhuis_torsion_from_brackets(field, coords)
+    make _ := self["assertEqual"](coordinate["keys"](), bracket["keys"]())
+    make _ := self["assertTrue"](all("(exact_zero(coordinate[key] - bracket[key], coords) for key in coordinate)"))
+}
+
+craft NijenhuisTests__test_compatible_operator_pencil_for_symbolic_parameter(self) {
+    make parameter := sp["Symbol"]("parameter")
+    make left := sp["diag"](self["x"], 0)
+    make right := sp["diag"](0, self["y"])
+    make _ := self["assertTrue"](is_nijenhuis((left + (parameter * right)), self["coords"]))
+}
+
+craft NijenhuisTests__test_separable_diagonal_pencil_is_compatible(self) {
+    make left := sp["diag"](self["x"], 0)
+    make right := sp["diag"](0, self["y"])
+    make _ := self["assertTrue"](is_nijenhuis(left, self["coords"]))
+    make _ := self["assertTrue"](is_nijenhuis(right, self["coords"]))
+    make _ := self["assertTrue"](all("(exact_zero(value, self.coords) for value in mixed_nijenhuis_torsion(left, right, self.coords).values())"))
+    make _ := self["assertTrue"](is_nijenhuis((left + right), self["coords"]))
+}
+
+craft NijenhuisTests__test_scalar_identity_deformation_has_zero_linearization(self) {
+    make left := (self["x"] * sp["eye"](2))
+    make variation := (self["y"] * sp["eye"](2))
+    make linear := deformation_linearization(left, variation, self["coords"])
+    make _ := self["assertTrue"](all("(exact_zero(v, self.coords) for v in linear.values())"))
+    make eps := sp["Symbol"]("eps")
+    make _ := self["assertTrue"](is_nijenhuis((left + (eps * variation)), self["coords"]))
+}
+
+# class PoissonTests(unittest.TestCase)
+craft PoissonTests__setUp(self) {
+    # py-assign: self.x, self.y, self.z = sp.symbols('x y z')
+    vary _tmp_assign := sp["symbols"]("x y z")
+    # py-assign: self.coords = (self.x, self.y, self.z)
+    change _tmp_assign := [self["x"], self["y"], self["z"]]
+}
+
+craft PoissonTests__test_constant_rank_two_poisson_bivector(self) {
+    make p0 := sp["Matrix"]([[0, 1, 0], [(-1), 0, 0], [0, 0, 0]])
+    make _ := self["assertTrue"](is_poisson(p0, self["coords"]))
+}
+
+craft PoissonTests__test_non_poisson_bivector_has_nonzero_jacobiator(self) {
+    make p := sp["Matrix"]([[0, self["x"], (-self["z"])], [(-self["x"]), 0, 0], [self["z"], 0, 0]])
+    make jacobiator := poisson_jacobiator(p, self["coords"])
+    make _ := self["assertTrue"](exact_zero((jacobiator[[0, 1, 2]] - self["z"]), self["coords"]))
+    make _ := self["assertFalse"](is_poisson(p, self["coords"]))
+}
+
+craft PoissonTests__test_compatible_poisson_pencil(self) {
+    make p0 := sp["Matrix"]([[0, 1, 0], [(-1), 0, 0], [0, 0, 0]])
+    make p1 := (self["z"] * p0)
+    make _ := self["assertTrue"](is_poisson(p0, self["coords"]))
+    make _ := self["assertTrue"](is_poisson(p1, self["coords"]))
+    make obstruction := poisson_pencil_obstruction(p0, p1, self["coords"])
+    make _ := self["assertTrue"](all("(exact_zero(v, self.coords) for v in obstruction.values())"))
+    make lam := sp["Symbol"]("lam")
+    make _ := self["assertTrue"](is_poisson((p0 + (lam * p1)), self["coords"]))
+}
+
+craft PoissonTests__test_two_poisson_bivectors_need_not_be_compatible(self) {
+    make p0 := sp["Matrix"]([[0, 1, 0], [(-1), 0, 0], [0, 0, 0]])
+    make p1 := sp["Matrix"]([[0, 0, 0], [0, 0, self["y"]], [0, (-self["y"]), 0]])
+    make _ := self["assertTrue"](is_poisson(p0, self["coords"]))
+    make _ := self["assertTrue"](is_poisson(p1, self["coords"]))
+    make obstruction := poisson_pencil_obstruction(p0, p1, self["coords"])
+    make _ := self["assertTrue"](exact_zero((obstruction[[0, 1, 2]] - 1), self["coords"]))
+    make lam := sp["Symbol"]("lam")
+    make _ := self["assertFalse"](is_poisson((p0 + (lam * p1)), self["coords"]))
+}
+
+craft PoissonTests__test_poisson_nijenhuis_candidate_for_casimir_scaling(self) {
+    make p0 := sp["Matrix"]([[0, 1, 0], [(-1), 0, 0], [0, 0, 0]])
+    make field := (self["z"] * sp["eye"](3))
+    make p1 := (field * p0)
+    make _ := self["assertTrue"](is_nijenhuis(field, self["coords"]))
+    make _ := self["assertTrue"](is_poisson(p0, self["coords"]))
+    make _ := self["assertTrue"](is_poisson(p1, self["coords"]))
+    make _ := self["assertTrue"](all("(exact_zero(v, self.coords) for v in poisson_pencil_obstruction(p0, p1, self.coords).values())"))
+}
+
+# class ExactDomainTests(unittest.TestCase)
+craft ExactDomainTests__test_rational_function_identity_is_exact(self) {
+    make x := sp["Symbol"]("x")
+    make _ := self["assertTrue"](exact_zero(((((x ** 2) - 1) / (x - 1)) - (x + 1)), [x]))
+    make _ := self["assertFalse"](exact_zero((1 / (x + 1)), [x]))
+}
+
+craft ExactDomainTests__test_float_coefficients_are_rejected(self) {
+    make x := sp["Symbol"]("x")
+    # py-with: self.assertRaises(GeometryInputError)
+    make _ := exact_zero((sp["Float"]("0.1") * x), [x])
+}
+
+craft ExactDomainTests__test_non_rational_function_domain_is_rejected(self) {
+    make x := sp["Symbol"]("x")
+    # py-with: self.assertRaises(GeometryInputError)
+    make _ := exact_zero(sp["sin"](x), [x])
+}
+
+craft ExactDomainTests__test_non_skew_bivector_is_rejected(self) {
+    # py-assign: x, y, z = sp.symbols('x y z')
+    vary _tmp_assign := sp["symbols"]("x y z")
+    make x := _tmp_assign[0]
+    make y := _tmp_assign[1]
+    make z := _tmp_assign[2]
+    make invalid := sp["Matrix"]([[0, 1, 0], [1, 0, 0], [0, 0, 0]])
+    # py-with: self.assertRaises(GeometryInputError)
+    make _ := poisson_jacobiator(invalid, [x, y, z])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

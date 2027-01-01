@@ -1,0 +1,243 @@
+# Kaskad Typed Array Engine v1
+# Canonical Reaper representation:
+# ["kaskad.array/v1", dtype, shape, flat_data]
+# Row-major contiguous layout; the last index varies fastest.
+# Supported dtypes: i64, f64, exact, bool, text.
+
+export craft kaskad_array_shape_count(shape) {
+    make rank := size(shape)
+    assert(rank >= 1, "KAS-ARR-E001: array rank must be at least one")
+    assert(rank <= 8, "KAS-ARR-E002: array rank exceeds the v1 limit of eight")
+    yield rank
+}
+
+export craft kaskad_array_element_count(shape) {
+    make rank := kaskad_array_shape_count(shape)
+    vary total := 1
+    each dimension in shape {
+        assert(kind(dimension) == "integer", "KAS-ARR-E003: shape dimensions must be integers")
+        assert(dimension >= 0, "KAS-ARR-E004: shape dimensions cannot be negative")
+        change total := total * dimension
+    }
+    yield total
+}
+
+export craft kaskad_array_cast_value(dtype, value) {
+    when dtype == "i64" {
+        assert(kind(value) == "integer", "KAS-ARR-E005: i64 values must be integers")
+        assert(value >= -9223372036854775808, "KAS-ARR-E006: i64 underflow")
+        assert(value <= 9223372036854775807, "KAS-ARR-E007: i64 overflow")
+        yield value
+    }
+    when dtype == "exact" {
+        assert(kind(value) == "integer", "KAS-ARR-E008: exact values must be integers")
+        yield value
+    }
+    when dtype == "f64" {
+        assert(kind(value) == "integer" or kind(value) == "number", "KAS-ARR-E009: f64 values must be numeric")
+        assert(is_finite(value), "KAS-ARR-E010: f64 values must be finite")
+        yield to_float(value)
+    }
+    when dtype == "bool" {
+        assert(kind(value) == "boolean", "KAS-ARR-E011: bool values must be booleans")
+        yield value
+    }
+    when dtype == "text" {
+        assert(kind(value) == "text", "KAS-ARR-E012: text values must be text")
+        yield value
+    }
+    assert(false, "KAS-ARR-E013: unsupported array dtype")
+    yield nothing
+}
+
+export craft kaskad_array_make(dtype, shape, values) {
+    assert(dtype == "i64" or dtype == "f64" or dtype == "exact" or dtype == "bool" or dtype == "text", "KAS-ARR-E013: unsupported array dtype")
+    make expected := kaskad_array_element_count(shape)
+    assert(size(values) == expected, "KAS-ARR-E014: shape and flat data length differ")
+    vary converted := []
+    each value in values {
+        change converted := push(converted, kaskad_array_cast_value(dtype, value))
+    }
+    yield ["kaskad.array/v1", dtype, shape, converted]
+}
+
+export craft kaskad_array_validate(array) {
+    assert(size(array) == 4, "KAS-ARR-E015: invalid array descriptor length")
+    assert(array[0] == "kaskad.array/v1", "KAS-ARR-E016: unsupported array descriptor schema")
+    make dtype := array[1]
+    make values := array[3]
+    make expected := kaskad_array_element_count(array[2])
+    assert(size(values) == expected, "KAS-ARR-E017: descriptor data length is inconsistent")
+    each value in values {
+        kaskad_array_cast_value(dtype, value)
+    }
+    yield true
+}
+
+export craft kaskad_array_rank(array) {
+    kaskad_array_validate(array)
+    yield size(array[2])
+}
+
+export craft kaskad_array_dtype(array) {
+    kaskad_array_validate(array)
+    yield array[1]
+}
+
+export craft kaskad_array_shape(array) {
+    kaskad_array_validate(array)
+    yield array[2]
+}
+
+export craft kaskad_array_length(array) {
+    kaskad_array_validate(array)
+    yield size(array[3])
+}
+
+export craft kaskad_array_at(array, flat_index) {
+    kaskad_array_validate(array)
+    assert(kind(flat_index) == "integer", "KAS-ARR-E018: array index must be an integer")
+    assert(flat_index >= 0 and flat_index < size(array[3]), "KAS-ARR-E019: array index out of bounds")
+    yield array[3][flat_index]
+}
+
+export craft kaskad_array_set(array, flat_index, value) {
+    kaskad_array_validate(array)
+    assert(kind(flat_index) == "integer", "KAS-ARR-E018: array index must be an integer")
+    assert(flat_index >= 0 and flat_index < size(array[3]), "KAS-ARR-E019: array index out of bounds")
+    make converted := kaskad_array_cast_value(array[1], value)
+    vary output := []
+    each index in range(0, size(array[3])) {
+        when index == flat_index {
+            change output := push(output, converted)
+        }
+        otherwise {
+            change output := push(output, array[3][index])
+        }
+    }
+    yield [array[0], array[1], array[2], output]
+}
+
+export craft kaskad_array_reshape(array, new_shape) {
+    kaskad_array_validate(array)
+    make new_count := kaskad_array_element_count(new_shape)
+    assert(new_count == size(array[3]), "KAS-ARR-E020: reshape cannot change element count")
+    yield [array[0], array[1], new_shape, array[3]]
+}
+
+export craft kaskad_array_slice(array, start, stop, step) {
+    kaskad_array_validate(array)
+    assert(size(array[2]) == 1, "KAS-ARR-E021: slice v1 accepts rank-one arrays only")
+    assert(kind(start) == "integer" and kind(stop) == "integer" and kind(step) == "integer", "KAS-ARR-E022: slice arguments must be integers")
+    assert(step > 0, "KAS-ARR-E023: slice step must be positive")
+    assert(start >= 0 and start <= stop and stop <= size(array[3]), "KAS-ARR-E024: slice bounds are invalid")
+    vary output := []
+    vary index := start
+    loop while index < stop {
+        change output := push(output, array[3][index])
+        change index := index + step
+    }
+    yield kaskad_array_make(array[1], [size(output)], output)
+}
+
+export craft kaskad_array_add(left, right) {
+    kaskad_array_validate(left)
+    kaskad_array_validate(right)
+    assert(left[1] == right[1], "KAS-ARR-E025: elementwise addition requires matching dtypes")
+    assert(left[2] == right[2], "KAS-ARR-E026: elementwise addition requires matching shapes")
+    vary output := []
+    each index in range(0, size(left[3])) {
+        change output := push(output, left[3][index] + right[3][index])
+    }
+    yield kaskad_array_make(left[1], left[2], output)
+}
+
+export craft kaskad_array_subtract(left, right) {
+    kaskad_array_validate(left)
+    kaskad_array_validate(right)
+    assert(left[1] == right[1], "KAS-ARR-E027: elementwise subtraction requires matching dtypes")
+    assert(left[2] == right[2], "KAS-ARR-E028: elementwise subtraction requires matching shapes")
+    vary output := []
+    each index in range(0, size(left[3])) {
+        change output := push(output, left[3][index] - right[3][index])
+    }
+    yield kaskad_array_make(left[1], left[2], output)
+}
+
+export craft kaskad_array_scale(array, scalar) {
+    kaskad_array_validate(array)
+    assert(array[1] == "i64" or array[1] == "f64" or array[1] == "exact", "KAS-ARR-E029: scale requires a numeric array")
+    assert(kind(scalar) == "integer" or kind(scalar) == "number", "KAS-ARR-E030: scale factor must be numeric")
+    vary output := []
+    each value in array[3] {
+        change output := push(output, value * scalar)
+    }
+    yield kaskad_array_make(array[1], array[2], output)
+}
+
+export craft kaskad_array_sum(array) {
+    kaskad_array_validate(array)
+    assert(array[1] == "i64" or array[1] == "f64" or array[1] == "exact", "KAS-ARR-E031: sum requires a numeric array")
+    vary total := 0
+    each value in array[3] {
+        change total := total + value
+    }
+    yield total
+}
+
+export craft kaskad_array_dot(left, right) {
+    kaskad_array_validate(left)
+    kaskad_array_validate(right)
+    assert(size(left[2]) == 1 and size(right[2]) == 1, "KAS-ARR-E032: dot product requires rank-one arrays")
+    assert(size(left[3]) == size(right[3]), "KAS-ARR-E033: dot product lengths differ")
+    assert(left[1] == right[1], "KAS-ARR-E034: dot product dtypes differ")
+    assert(left[1] == "i64" or left[1] == "f64" or left[1] == "exact", "KAS-ARR-E035: dot product requires numeric arrays")
+    vary total := 0
+    each index in range(0, size(left[3])) {
+        change total := total + left[3][index] * right[3][index]
+    }
+    yield total
+}
+
+export craft kaskad_array_map(array, function, output_dtype) {
+    kaskad_array_validate(array)
+    vary output := []
+    each value in array[3] {
+        change output := push(output, kaskad_array_cast_value(output_dtype, function(value)))
+    }
+    yield kaskad_array_make(output_dtype, array[2], output)
+}
+
+export craft kaskad_array_offset(array, coordinates) {
+    kaskad_array_validate(array)
+    make rank := size(array[2])
+    assert(size(coordinates) == rank, "KAS-ARR-E036: coordinate rank differs from array rank")
+    vary offset := 0
+    vary stride := 1
+    vary axis := rank - 1
+    loop while axis >= 0 {
+        make coordinate := coordinates[axis]
+        make dimension := array[2][axis]
+        assert(kind(coordinate) == "integer", "KAS-ARR-E037: coordinates must be integers")
+        assert(coordinate >= 0 and coordinate < dimension, "KAS-ARR-E038: coordinate is out of bounds")
+        change offset := offset + coordinate * stride
+        change stride := stride * dimension
+        change axis := axis - 1
+    }
+    yield offset
+}
+
+export craft kaskad_array_get_nd(array, coordinates) {
+    make offset := kaskad_array_offset(array, coordinates)
+    yield array[3][offset]
+}
+
+export craft kaskad_array_set_nd(array, coordinates, value) {
+    make offset := kaskad_array_offset(array, coordinates)
+    yield kaskad_array_set(array, offset, value)
+}
+
+export craft kaskad_array_flatten(array) {
+    kaskad_array_validate(array)
+    yield kaskad_array_make(array[1], [size(array[3])], array[3])
+}

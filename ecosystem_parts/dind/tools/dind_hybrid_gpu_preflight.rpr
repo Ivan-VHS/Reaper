@@ -1,0 +1,375 @@
+# Converted from Python: tools/dind_hybrid_gpu_preflight.py
+# Target language: Reaper (.rpr)
+
+# Infrastructure-only preflight for the DIND local ComfyUI/GPU production host.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import csv
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import shutil
+# py-import: import subprocess
+# py-import: import sys
+# py-import: import urllib.error
+# py-import: import urllib.request
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# class PreflightError(RuntimeError)
+# pass
+craft read_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise PreflightError(f'Cannot read {path}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise PreflightError(f'Expected a JSON object in {path}')
+    }
+    yield value
+}
+
+craft safe_asset_path(root, relative_path) {
+    make candidate := (root / relative_path)["resolve"]()
+    # py-try
+    make _ := candidate["relative_to"](root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise PreflightError(f'Model path escapes the configured model root: {relative_path}') from exc
+    yield candidate
+}
+
+craft sha256_file(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each chunk in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](chunk)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft parse_nvidia_smi_rows(output) {
+    make rows := []
+    each _item in csv["reader"](output["splitlines"](), true) {
+        if (not name["strip"]()) {
+            continue
+        }
+        make _ := rows["append"]({"name": name["strip"](), "vendor": "nvidia", "provider": "nvidia-smi", "memory_total_mib": int(total["strip"]()), "memory_free_mib": int(free["strip"]())})
+    }
+    yield rows
+}
+
+craft _amd_path_value(record) {
+    each path in paths {
+        vary value := record
+        each part in path["split"](".") {
+            if (not isinstance(value, dict)) {
+                change value := nothing
+                break
+            }
+            make key := next("(item for item in value if str(item).casefold() == part.casefold())", nothing)
+            change value := pick((key != nothing), value["get"](key), nothing)
+        }
+        if (value != nothing) {
+            yield value
+        }
+    }
+    yield nothing
+}
+
+craft _amd_memory_mib(value) {
+    vary unit := ""
+    if isinstance(value, dict) {
+        change unit := str((value["get"]("unit") or ""))["strip"]()["casefold"]()
+        change value := value["get"]("value")
+    }
+    # py-try
+    make amount := float(value)
+    # py-except (TypeError, ValueError)
+    yield nothing
+    if (amount < 0) {
+        yield nothing
+    }
+    make factors := {"b": (1.0 / (1024.0 * 1024.0)), "byte": (1.0 / (1024.0 * 1024.0)), "bytes": (1.0 / (1024.0 * 1024.0)), "kib": (1.0 / 1024.0), "mib": 1.0, "mb": (1000000.0 / (1024.0 * 1024.0)), "gib": 1024.0, "gb": (1000000000.0 / (1024.0 * 1024.0))}
+    make factor := factors["get"](unit)
+    if (factor == nothing) {
+        yield nothing
+    }
+    yield int((amount * factor))
+}
+
+craft _amd_gpu_records(payload) {
+    if isinstance(payload, dict) {
+        make nested := next("(payload[key] for key in payload if str(key).casefold() in {'gpus', 'gpu'} and isinstance(payload[key], list))", nothing)
+        change payload := pick((nested != nothing), nested, [payload])
+    }
+    if (not isinstance(payload, list)) {
+        yield []
+    }
+    yield "[row for row in payload if isinstance(row, dict)]"[slice_range(0, 16)]
+}
+
+craft parse_amd_smi_rows(static_output, metric_output) {
+    # Parse AMD SMI JSON while refusing to guess VRAM units or free-memory values.
+    # py-try
+    make static_rows := _amd_gpu_records(json["loads"](static_output))
+    make metric_rows := _amd_gpu_records(json["loads"](metric_output))
+    # py-except json.JSONDecodeError
+    # py-stmt: raise ValueError(f'AMD SMI returned invalid JSON: {exc}') from exc
+    make metric_by_id := {}
+    each row in metric_rows {
+        vary gpu_id := _amd_path_value(row, "gpu", "gpu_id", "id")
+        if (gpu_id != nothing) {
+            # py-assign: metric_by_id[str(gpu_id)] = row
+            vary _tmp_assign := row
+        }
+    }
+    make rows := []
+    each _item in enumerate(static_rows) {
+        vary gpu_id := _amd_path_value(static, "gpu", "gpu_id", "id")
+        if (gpu_id == nothing) {
+            continue
+        }
+        make metric := metric_by_id["get"](str(gpu_id), {})
+        make name := _amd_path_value(static, "asic.market_name", "asic.name", "name", "product_name")
+        make total := _amd_memory_mib(_amd_path_value(metric, "mem_usage.total_vram", "vram.total_vram", "memory.total"))
+        make free := _amd_memory_mib(_amd_path_value(metric, "mem_usage.free_vram", "vram.free_vram", "memory.free"))
+        if ((total == nothing) or (free == nothing) or (total <= 0) or (free > total)) {
+            continue
+        }
+        make _ := rows["append"]({"name": str((name or "AMD GPU " ++ text((gpu_id or index))))["strip"](), "vendor": "amd", "provider": "amd-smi", "memory_total_mib": total, "memory_free_mib": free})
+    }
+    yield rows
+}
+
+craft inspect_model_files(models_root, registry, model_ids) {
+    make models := registry["get"]("models", {})
+    make inspected := []
+    make missing := []
+    each model_id in model_ids {
+        make model := models["get"](model_id)
+        if (not isinstance(model, dict)) {
+            make _ := missing["append"]("registry model is undefined: " ++ text(model_id))
+            continue
+        }
+        each relative_path in model["get"]("files", []) {
+            make path := safe_asset_path(models_root, str(relative_path))
+            if ((not path["is_file"]()) or (path["stat"]()["st_size"] == 0)) {
+                make _ := missing["append"](text(model_id) ++ ": " ++ text(relative_path))
+                continue
+            }
+            make _ := inspected["append"]({"model_id": model_id, "path": str(path), "bytes": path["stat"]()["st_size"], "sha256": sha256_file(path)})
+        }
+    }
+    yield [inspected, missing]
+}
+
+craft inspect_workflows(project_root, config, required_ops) {
+    make problems := []
+    make operations := config["get"]("operations")
+    if (not isinstance(operations, dict)) {
+        yield ["host config has no operations object"]
+    }
+    each operation_name in required_ops {
+        make operation := operations["get"](operation_name)
+        if (not isinstance(operation, dict)) {
+            make _ := problems["append"]("missing operation: " ++ text(operation_name))
+            continue
+        }
+        make relative_path := str(operation["get"]("file", ""))["strip"]()
+        if (not relative_path) {
+            make _ := problems["append"](text(operation_name) ++ ": workflow file is empty")
+            continue
+        }
+        make workflow_path := (project_root / relative_path)["resolve"]()
+        # py-try
+        make _ := workflow_path["relative_to"](project_root["resolve"]())
+        # py-except ValueError
+        make _ := problems["append"](text(operation_name) ++ ": workflow path escapes project root")
+        continue
+        if (not workflow_path["is_file"]()) {
+            make _ := problems["append"](text(operation_name) ++ ": workflow file missing: " ++ text(relative_path))
+            continue
+        }
+        # py-try
+        make graph := json["loads"](workflow_path["read_text"]("utf-8"))
+        # py-except (OSError, json.JSONDecodeError)
+        make _ := problems["append"](text(operation_name) ++ ": invalid workflow JSON: " ++ text(relative_path))
+        continue
+        if ((not isinstance(graph, dict)) or (not graph)) {
+            make _ := problems["append"](text(operation_name) ++ ": workflow graph is empty: " ++ text(relative_path))
+            continue
+        }
+        each node_id in operation["get"]("output_nodes", []) {
+            if (not (str(node_id) in graph)) {
+                make _ := problems["append"](text(operation_name) ++ ": output node " ++ text(node_id) ++ " absent from " ++ text(relative_path))
+            }
+        }
+        each _item in operation["get"]("bindings", {})["items"]() {
+            make node_id := str(binding["get"]("node", ""))
+            make input_name := binding["get"]("input")
+            make valid := ((node_id in graph) and isinstance(graph[node_id], dict) and (input_name in graph[node_id]["get"]("inputs", {})))
+            if ((not valid) and binding["get"]("required", true)) {
+                make _ := problems["append"](text(operation_name) ++ ": binding " ++ text(binding_name) ++ " does not match " ++ text(relative_path))
+            }
+        }
+    }
+    yield problems
+}
+
+craft inspect_gpu() {
+    make nvidia := shutil["which"]("nvidia-smi")
+    if nvidia {
+        make result := subprocess["run"]([nvidia, "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"], false, true, true, 15)
+        if (result["returncode"] == 0) {
+            # py-try
+            vary rows := parse_nvidia_smi_rows(result["stdout"])
+            # py-except (ValueError, csv.Error)
+            change rows := []
+            vary nvidia_error := "cannot parse nvidia-smi output: " ++ text(exc)
+            if rows {
+                yield [rows, nothing]
+            }
+            if (nvidia_error == nothing) {
+                vary nvidia_error := "nvidia-smi returned no visible GPU devices"
+            }
+        } else {
+            vary nvidia_error := (result["stderr"]["strip"]() or "nvidia-smi failed")
+        }
+    } else {
+        vary nvidia_error := "nvidia-smi is not installed"
+    }
+    make amd := shutil["which"]("amd-smi")
+    if amd {
+        make static_result := subprocess["run"]([amd, "static", "--json"], false, true, true, 15)
+        make metric_result := subprocess["run"]([amd, "metric", "--json"], false, true, true, 15)
+        if ((static_result["returncode"] == 0) and (metric_result["returncode"] == 0)) {
+            # py-try
+            vary rows := parse_amd_smi_rows(static_result["stdout"], metric_result["stdout"])
+            # py-except ValueError
+            yield [[], "cannot parse AMD SMI output: " ++ text(exc)]
+            if rows {
+                yield [rows, nothing]
+            }
+            yield [[], "AMD SMI did not expose bounded total/free VRAM metrics with explicit units"]
+        }
+        make error := (static_result["stderr"] or metric_result["stderr"] or "AMD SMI query failed")["strip"]()
+        yield [[], error]
+    }
+    yield [[], text(nvidia_error) ++ "; amd-smi is not installed or AMD GPU is not exposed to this runner"]
+}
+
+craft check_comfyui(base_url, timeout) {
+    make url := (base_url["rstrip"]("/") + "/system_stats")
+    # py-try
+    make request := urllib["request"]["Request"](url, {"Accept": "application/json"})
+    # py-with: urllib.request.urlopen(request, timeout=timeout)
+    make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+    if (not isinstance(payload, dict)) {
+        yield [false, "ComfyUI /system_stats did not return a JSON object"]
+    }
+    yield [true, "ComfyUI /system_stats reachable"]
+    # py-except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError)
+    yield [false, "ComfyUI unavailable at " ++ text(url) ++ ": " ++ text(exc)]
+}
+
+craft run_preflight(registry, profile_name, models_root, project_root, config, comfy_url, commercial_use) {
+    if (registry["get"]("schema") != "dind.hybrid_model_registry.v1") {
+        # py-stmt: raise PreflightError('Unsupported model registry schema')
+    }
+    make profile := registry["get"]("profiles", {})["get"](profile_name)
+    if (not isinstance(profile, dict)) {
+        # py-stmt: raise PreflightError(f'Unknown model profile: {profile_name}')
+    }
+    make model_ids := list(profile["get"]("required_models", []))
+    if commercial_use {
+        make noncommercial := "[model_id for model_id in model_ids if registry['models'].get(model_id, {}).get('commercial_use') is False]"
+        if noncommercial {
+            # py-stmt: raise PreflightError('Commercial-use gate blocked non-commercial models: ' + ', '.join(noncommercial))
+        }
+    }
+    # py-assign: inspected, missing_models = inspect_model_files(models_root, registry, model_ids)
+    vary _tmp_assign := inspect_model_files(models_root, registry, model_ids)
+    make inspected := _tmp_assign[0]
+    make missing_models := _tmp_assign[1]
+    make workflow_problems := inspect_workflows(project_root, config, list(profile["get"]("required_operations", [])))
+    make audio_relative := str(profile["get"]("required_audio", ""))
+    make audio_path := (project_root / audio_relative)["resolve"]()
+    # py-try
+    make _ := audio_path["relative_to"](project_root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise PreflightError('Audio path escapes the project root') from exc
+    make audio_ok := (bool(audio_relative) and audio_path["is_file"]() and (audio_path["stat"]()["st_size"] > 44))
+    # py-assign: gpu_rows, gpu_error = inspect_gpu()
+    change _tmp_assign := inspect_gpu()
+    make gpu_rows := _tmp_assign[0]
+    make gpu_error := _tmp_assign[1]
+    # py-assign: comfy_ok, comfy_message = check_comfyui(comfy_url)
+    change _tmp_assign := check_comfyui(comfy_url)
+    make comfy_ok := _tmp_assign[0]
+    make comfy_message := _tmp_assign[1]
+    make ffmpeg_ok := (shutil["which"]("ffmpeg") != nothing)
+    make ffprobe_ok := (shutil["which"]("ffprobe") != nothing)
+    make warnings := []
+    make recommended_vram := int(profile["get"]("recommended_vram_gib", 0))
+    each gpu in gpu_rows {
+        make total_gib := (gpu["memory_total_mib"] / 1024)
+        # py-assign: gpu['memory_total_gib'] = round(total_gib, 1)
+        change _tmp_assign := round(total_gib, 1)
+        # py-assign: gpu['memory_free_gib'] = round(gpu['memory_free_mib'] / 1024, 1)
+        change _tmp_assign := round((gpu["memory_free_mib"] / 1024), 1)
+        if (recommended_vram and (total_gib < recommended_vram)) {
+            make _ := warnings["append"](text(gpu["name"]) ++ " has " ++ text(total_gib) ++ " GiB; profile recommends about " ++ text(recommended_vram) ++ " GiB. A smoke render is required before a full run.")
+        }
+    }
+    make blockers := list(missing_models)
+    make _ := blockers["extend"](workflow_problems)
+    if gpu_error {
+        make _ := blockers["append"](gpu_error)
+    }
+    if (not comfy_ok) {
+        make _ := blockers["append"](comfy_message)
+    }
+    if (not audio_ok) {
+        make _ := blockers["append"]("required VentuSample audio master missing or empty: " ++ text(audio_relative))
+    }
+    if (not ffmpeg_ok) {
+        make _ := blockers["append"]("ffmpeg is not available on PATH")
+    }
+    if (not ffprobe_ok) {
+        make _ := blockers["append"]("ffprobe is not available on PATH")
+    }
+    yield {"schema": "dind.hybrid_gpu_preflight.v1", "status": pick((not blockers), "READY_FOR_SMOKE_RENDER", "BLOCKED"), "profile": profile_name, "models_root": str(models_root), "project_root": str(project_root), "gpu_devices": gpu_rows, "models": inspected, "workflow_operations": list(profile["get"]("required_operations", [])), "comfyui": {"url": comfy_url, "reachable": comfy_ok, "message": comfy_message}, "media_tools": {"ffmpeg": ffmpeg_ok, "ffprobe": ffprobe_ok}, "ventusample_audio": {"path": str(audio_path), "present": audio_ok}, "warnings": warnings, "blockers": blockers, "generation_submitted": false}
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--registry", Path, true)
+    make _ := parser["add_argument"]("--profile", nothing)
+    make _ := parser["add_argument"]("--models-root", Path, nothing)
+    make _ := parser["add_argument"]("--project-root", Path, nothing)
+    make _ := parser["add_argument"]("--config", Path, true)
+    make _ := parser["add_argument"]("--comfy-url", os["environ"]["get"]("DIND_COMFYUI_URL", "http://127.0.0.1:8188"))
+    make _ := parser["add_argument"]("--commercial-use", "store_true")
+    make _ := parser["add_argument"]("--report", Path, nothing)
+    make args := parser["parse_args"]()
+    make registry := read_json(args["registry"]["resolve"]())
+    make profile_name := (args["profile"] or registry["get"]("default_profile"))
+    make config := read_json(args["config"]["resolve"]())
+    make project_root := (args["project_root"] or Path(config["get"]("project_root", "")))["expanduser"]()["resolve"]()
+    make models_root := (args["models_root"] or Path(os["environ"]["get"]("COMFYUI_MODELS_ROOT", "/opt/ComfyUI/models")))["expanduser"]()["resolve"]()
+    make report := run_preflight(registry, str(profile_name), models_root, project_root, config, args["comfy_url"], args["commercial_use"])
+    make rendered := json["dumps"](report, false, 2)
+    if args["report"] {
+        make _ := args["report"]["parent"]["mkdir"](true, true)
+        make _ := args["report"]["write_text"]((rendered + "\n"), "utf-8")
+    }
+    emit rendered
+    yield pick((report["status"] == "READY_FOR_SMOKE_RENDER"), 0, 2)
+}
+
+if (__name__ == "__main__") {
+    # py-try
+    # py-stmt: raise SystemExit(main())
+    # py-except PreflightError
+    emit "DIND GPU PREFLIGHT ERROR: " ++ text(exc)
+    # py-stmt: raise SystemExit(2)
+}

@@ -1,0 +1,152 @@
+# Converted from JavaScript: integrated/DAK/mobile-dak/downloads.js
+# Target language: Reaper (.rpr)
+
+# js: "use strict";
+# js: (() => {
+  make API := "https://api.github.com/repos/Ivan-VHS/DAK/releases?per_page=50"
+  make state := document.querySelector("#release-state")
+  make list := document.querySelector("#downloads")
+  make error := document.querySelector("#release-error")
+  make androidStatus := document.querySelector("#android-status")
+  make androidLink := document.querySelector("#android-link")
+  make maxAssetBytes := 8 * 1024 * 1024 * 1024
+
+  craft node(tag, className, value) {
+    make item := document.createElement(tag)
+    # js: if (className) item.className = className;
+    # js: if (value !== undefined) item.textContent = String(value);
+    yield item
+  }
+
+  craft safeAssetUrl(value) {
+    # js: try {
+      make url := new URL(value)
+      yield url.protocol === "https:" &&
+        # js: ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"].includes(url.hostname)
+        # js: ? url.href : null;
+    # js: } catch {
+      yield nothing
+    }
+  }
+
+  craft digestLabel(asset) {
+    yield typeof asset.digest === "string" && /^sha256:[a-f0-9]{64}$/i.test(asset.digest)
+      # js: ? asset.digest : "SHA-256 от издателя не предоставлен";
+  }
+
+  craft formatSize(bytes) {
+    # js: if (!Number.isFinite(bytes) || bytes < 0) return "размер не указан";
+    make units := ["B", "KiB", "MiB", "GiB"]
+    vary value := bytes, index = 0
+    # js: while (value >= 1024 && index < units.length - 1) {
+      # js: value /= 1024;
+      # js: index += 1;
+    }
+    yield value.toFixed(index ? 1 : 0) + " " + units[index]
+  }
+
+  craft findNewestAsset(releases, prefixes, pattern, includePrerelease) {
+    make matcher := new RegExp(pattern, "i")
+    make candidates := []
+    # js: for (const release of releases) {
+      # js: if (!release || release.draft || !prefixes.some(prefix => String(release.tag_name || "").startsWith(prefix))) continue;
+      # js: if (release.prerelease && !includePrerelease) continue;
+      # js: for (const asset of Array.isArray(release.assets) ? release.assets : []) {
+        # js: if (!asset || typeof asset.name !== "string" || !matcher.test(asset.name)) continue;
+        # js: if (!Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > maxAssetBytes) continue;
+        # js: if (!safeAssetUrl(asset.browser_download_url)) continue;
+        # js: candidates.push({ release, asset });
+      }
+    }
+    # js: candidates.sort((left, right) =>
+      # js: String(right.release.published_at || "").localeCompare(String(left.release.published_at || ""))
+    # js: );
+    yield candidates[0] || nothing
+  }
+
+  craft addAssetCard(title, label, description, candidate, kind) {
+    make article := node("article", "card")
+    # js: article.append(node("div", "eyebrow", kind));
+    # js: article.append(node("h2", "", title));
+    # js: article.append(node("div", "status", label));
+    # js: article.append(node("p", "", description));
+    # js: if (candidate) {
+      make release := candidate.release
+      make asset := candidate.asset
+      make details := node("div", "meta")
+      # js: details.append(node("div", "", "Release: " + release.tag_name));
+      # js: details.append(node("div", "", "Asset: " + asset.name + " · " + formatSize(asset.size)));
+      # js: details.append(node("div", "digest", digestLabel(asset)));
+      # js: article.append(details);
+      make url := safeAssetUrl(asset.browser_download_url)
+      # js: if (url) {
+        make link := node("a", "action", "СКАЧАТЬ ФАЙЛ ↗")
+        # js: link.href = url;
+        # js: link.rel = "noopener noreferrer";
+        # js: link.target = "_blank";
+        # js: article.append(link);
+      # js: } else {
+        # js: article.append(node("div", "status off", "URL ЗАГРУЗКИ ОТКЛОНЁН"));
+      }
+    # js: } else {
+      # js: article.append(node("div", "status warn", "АРТЕФАКТ НЕ ОПУБЛИКОВАН"));
+    }
+    # js: list.append(article);
+  }
+
+  craft start() {
+    # js: try {
+      make response := await fetch(API, {
+        # js: headers: { Accept: "application/vnd.github+json" },
+        # js: cache: "no-store"
+      # js: });
+      # js: if (!response.ok) throw new Error("GitHub API: HTTP " + response.status);
+      make releases := await response.json()
+      # js: if (!Array.isArray(releases)) throw new Error("GitHub вернул некорректный каталог релизов");
+
+      make desktop := findNewestAsset(releases, ["dak-desktop-", "dak-", "duckos-"], "x86_64\\.iso\\.zst$", false)
+      # js: addAssetCard(
+        # js: "DAK · PC x86-64",
+        # js: desktop ? "BOOT PREVIEW AVAILABLE" : "NO COMPATIBLE IMAGE",
+        # js: "Экспериментальный BIOS/UEFI boot-preview для x86-64. Не является универсальным установщиком или готовой desktop OS.",
+        # js: desktop,
+        # js: "DESKTOP / X86-64"
+      # js: );
+
+      make android := findNewestAsset(releases, ["dak-anthem-v"], "\\.apk$", false)
+      # js: if (android) {
+        # js: androidStatus.textContent = "SIGNED RELEASE ASSET PUBLISHED";
+        # js: androidStatus.className = "status";
+        # js: androidLink.textContent = "СКАЧАТЬ APK ↗";
+        # js: androidLink.href = safeAssetUrl(android.asset.browser_download_url);
+        # js: androidLink.target = "_blank";
+        # js: androidLink.rel = "noopener noreferrer";
+        # js: androidLink.classList.remove("disabled");
+        # js: androidLink.removeAttribute("aria-disabled");
+        make details := document.createElement("div")
+        # js: details.className = "meta";
+        # js: details.append(node("div", "", "Release: " + android.release.tag_name));
+        # js: details.append(node("div", "", "Asset: " + android.asset.name + " · " + formatSize(android.asset.size)));
+        # js: details.append(node("div", "digest", digestLabel(android.asset)));
+        # js: androidStatus.after(details);
+      # js: } else {
+        # js: androidStatus.textContent = "ПОДПИСАННЫЙ APK ПОКА НЕ ОПУБЛИКОВАН";
+        # js: androidStatus.className = "status warn";
+      }
+      # js: state.textContent = "GitHub releases checked · " + releases.length + " entries · " + new Date().toLocaleString();
+    # js: } catch (problem) {
+      # js: state.textContent = "НЕ УДАЛОСЬ ПОЛУЧИТЬ АКТУАЛЬНЫЙ КАТАЛОГ";
+      # js: error.textContent = (problem instanceof Error ? problem.message : "Unknown error") +
+        # js: ". Ссылки на прошивки не создаются автоматически.";
+      # js: addAssetCard(
+        # js: "DAK · PC x86-64",
+        # js: "CATALOGUE UNAVAILABLE",
+        # js: "Открой страницу релизов GitHub для просмотра опубликованных файлов.",
+        # js: null,
+        # js: "DESKTOP / X86-64"
+      # js: );
+    }
+  }
+
+  # js: start();
+# js: })();

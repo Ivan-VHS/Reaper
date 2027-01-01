@@ -1,0 +1,80 @@
+# DIND Compositor v1 — acyclic, source-ordered compositing graphs.
+import "core.rpr" as core
+
+export craft dind_node_index(nodes, node_id) {
+    vary index := 0
+    each node in nodes {
+        when node.id == node_id {
+            yield index
+        }
+        change index := index + 1
+    }
+    yield -1
+}
+
+export craft dind_composite_node_valid(node) {
+    when not core["dind_has_fields"](node, ["id", "kind", "params"]) {
+        yield false
+    }
+    when not core["dind_identifier_valid"](node.id) or kind(node.params) != "map" {
+        yield false
+    }
+    when not contains([
+        "source", "transform", "grade", "key", "mask", "merge",
+        "blur", "glow", "depth", "text", "output"
+    ], node.kind) {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_composite_graph_valid(graph) {
+    when not core["dind_has_fields"](graph, ["schema", "version", "nodes", "edges"]) {
+        yield false
+    }
+    when graph.schema != "dind.composite-graph.v1" or graph.version != 1 {
+        yield false
+    }
+    when kind(graph.nodes) != "list" or size(graph.nodes) < 2 or size(graph.nodes) > 256 {
+        yield false
+    }
+    when kind(graph.edges) != "list" or size(graph.edges) > 512 {
+        yield false
+    }
+    when not core["dind_unique_ids"](graph.nodes, "id") {
+        yield false
+    }
+    vary output_count := 0
+    each node in graph.nodes {
+        when not dind_composite_node_valid(node) {
+            yield false
+        }
+        when node.kind == "output" {
+            change output_count := output_count + 1
+        }
+    }
+    when output_count != 1 {
+        yield false
+    }
+    vary seen_edges := []
+    each edge in graph.edges {
+        when kind(edge) != "list" or size(edge) != 2 {
+            yield false
+        }
+        when not core["dind_identifier_valid"](edge[0]) or
+             not core["dind_identifier_valid"](edge[1]) {
+            yield false
+        }
+        make source_index := dind_node_index(graph.nodes, edge[0])
+        make target_index := dind_node_index(graph.nodes, edge[1])
+        when source_index < 0 or target_index < 0 or source_index >= target_index {
+            yield false
+        }
+        make edge_key := edge[0] ++ "->" ++ edge[1]
+        when contains(seen_edges, edge_key) {
+            yield false
+        }
+        change seen_edges := push(seen_edges, edge_key)
+    }
+    yield true
+}

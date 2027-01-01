@@ -1,0 +1,231 @@
+# Converted from Python: source-portfolio/Pytyliki/tools/validate_processor_ide.py
+# Target language: Reaper (.rpr)
+
+# Validate the versioned Pytyliki Processor IDE contract.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONTRACT := ((ROOT / "contracts") / "processor-ide.v1.json")
+make EXPECTED_RULE_IDS := "[f'PIDE-{number:03d}' for number in range(1, 101)]"
+make EXPECTED_WORKSPACES := 20
+make EXPECTED_MODES := ["inspect", "plan", "static", "simulate", "debug", "hardware_in_loop", "privileged"]
+make ALLOWED_STATUS := ["partial", "planned", "research", "implemented"]
+craft validate_data(data, root) {
+    make errors := []
+    if (data["get"]("schema") != "pytyliki.processor-ide.v1") {
+        make _ := errors["append"]("schema must be pytyliki.processor-ide.v1")
+    }
+    make project := data["get"]("project", {})
+    if ((project["get"]("id") != "processor-ide") or (project["get"]("repository") != "Ivan-VHS/Pytyliki")) {
+        make _ := errors["append"]("project identity must be processor-ide in Ivan-VHS/Pytyliki")
+    }
+    make baseline := data["get"]("baseline", {})
+    if ((baseline["get"]("rule_count") != 100) or (baseline["get"]("default_status") != "planned")) {
+        make _ := errors["append"]("baseline must declare 100 requirements and planned default status")
+    }
+    make related := data["get"]("related_contracts", {})
+    make workspace_registry := related["get"]("system_workspace_registry", {})
+    if (workspace_registry["get"]("existing_count") != EXPECTED_WORKSPACES) {
+        make _ := errors["append"]("system workspace registry must reuse the existing 20-domain registry")
+    }
+    each key in ["header", "source", "tests"] {
+        vary path := workspace_registry["get"](key)
+        if ((not isinstance(path, str)) or (not (root / path)["is_file"]())) {
+            make _ := errors["append"]("workspace registry " ++ text(key) ++ " path does not exist: " ++ text(path))
+        }
+    }
+    make native_session := related["get"]("native_session_foundation", {})
+    each key in ["header", "source", "tests", "build"] {
+        vary path := native_session["get"](key)
+        if ((not isinstance(path, str)) or (not (root / path)["is_file"]())) {
+            make _ := errors["append"]("native session " ++ text(key) ++ " path does not exist: " ++ text(path))
+        }
+    }
+    if (native_session["get"]("api") != "pl_ide_session_init") {
+        make _ := errors["append"]("native session foundation must expose pl_ide_session_init")
+    }
+    make session_description := native_session["get"]("description", "")["lower"]()
+    if ((not ("not security tokens" in session_description)) or (not ("pl_ll_bus capability checks" in session_description))) {
+        make _ := errors["append"]("session preflight flags must not be treated as hardware grants")
+    }
+    each key in ["iron_core", "low_level_contract"] {
+        vary path := related["get"](key)
+        if ((not isinstance(path, str)) or (not (root / path)["is_file"]())) {
+            make _ := errors["append"]("related contract path does not exist: " ++ text(path))
+        }
+    }
+    make workspaces := data["get"]("workspaces", [])
+    make workspace_ids := "[item.get('id') for item in workspaces]"
+    if ((len(workspaces) != EXPECTED_WORKSPACES) or (len(workspace_ids) != len(set(workspace_ids)))) {
+        make _ := errors["append"]("workspaces must contain exactly 20 unique IDs")
+    }
+    each workspace in workspaces {
+        if (workspace["get"]("registry_status") != "implemented") {
+            make _ := errors["append"](text(workspace["get"]("id")) ++ ": existing registry status must remain implemented")
+        }
+        if (not (workspace["get"]("ide_workspace_status") in ["planned", "partial", "implemented"])) {
+            make _ := errors["append"](text(workspace["get"]("id")) ++ ": invalid IDE workspace status")
+        }
+        if (workspace["get"]("source_registry") != workspace_registry["get"]("source")) {
+            make _ := errors["append"](text(workspace["get"]("id")) ++ ": must reuse the canonical enhancement registry")
+        }
+    }
+    make perspectives := data["get"]("perspectives", [])
+    make perspective_ids := "[item.get('id') for item in perspectives]"
+    if ((len(perspectives) != EXPECTED_WORKSPACES) or (len(perspective_ids) != len(set(perspective_ids)))) {
+        make _ := errors["append"]("perspectives must contain exactly 20 unique named engineering spaces")
+    }
+    each perspective in perspectives {
+        make perspective_id := perspective["get"]("id", "<unknown>")
+        if (not (perspective["get"]("workspace") in set(workspace_ids))) {
+            make _ := errors["append"](text(perspective_id) ++ ": unknown workspace " ++ text(perspective["get"]("workspace")))
+        }
+        if (perspective["get"]("scope_kind") != "workspace_perspective") {
+            make _ := errors["append"](text(perspective_id) ++ ": must be a workspace perspective")
+        }
+        if (perspective["get"]("authority") != "no_privilege_elevation") {
+            make _ := errors["append"](text(perspective_id) ++ ": perspectives must not grant privilege elevation")
+        }
+    }
+    make shell := data["get"]("shell", {})
+    if (shell["get"]("default_mode") != "inspect") {
+        make _ := errors["append"]("Processor IDE default mode must be inspect")
+    }
+    make pane_ids := "[item.get('id') for item in shell.get('panes', [])]"
+    if ((len(pane_ids) != len(set(pane_ids))) or (len(pane_ids) != 10)) {
+        make _ := errors["append"]("shell must define exactly ten unique panes")
+    }
+    make target_model := data["get"]("target_model", {})
+    make mode_ids := "[item.get('id') for item in target_model.get('modes', [])]"
+    if ((set(mode_ids) != EXPECTED_MODES) or (len(mode_ids) != len(EXPECTED_MODES))) {
+        make _ := errors["append"]("target_model.modes must define all seven unique execution modes")
+    }
+    make palette := data["get"]("signal_palette", {})
+    make palette_states := palette["get"]("states", [])
+    make expected_signal_states := ["high", "low", "floating", "contended", "unknown"]
+    make signal_ids := "[item.get('id') for item in palette_states]"
+    if ((set(signal_ids) != expected_signal_states) or (len(signal_ids) != len(expected_signal_states))) {
+        make _ := errors["append"]("signal_palette must define high, low, floating, contended and unknown states")
+    }
+    if (palette["get"]("scope") != "waveform_and_electrical_signal_views_only") {
+        make _ := errors["append"]("signal palette must remain scoped to signal views")
+    }
+    if (palette["get"]("theme_independent") != true) {
+        make _ := errors["append"]("signal palette must be independent from the global IDE theme")
+    }
+    if ((not isinstance(palette["get"]("accessibility"), str)) or (len(palette["accessibility"]) < 40)) {
+        make _ := errors["append"]("signal palette must include non-color accessibility guidance")
+    }
+    make evidence := data["get"]("evidence", {})
+    if (len(evidence["get"]("modes", [])) < 8) {
+        make _ := errors["append"]("evidence must distinguish at least eight evidence modes")
+    }
+    make required_evidence := set(evidence["get"]("required_fields", []))
+    each field in ["target_id", "evidence_mode", "clock_source", "unit", "uncertainty", "limitations"] {
+        if (not (field in required_evidence)) {
+            make _ := errors["append"]("evidence.required_fields must include " ++ text(field))
+        }
+    }
+    make safety := data["get"]("safety", {})
+    each field in ["deny_by_default", "no_implicit_hardware_access", "no_hidden_tool_invocation", "no_automatic_driver_firmware_install", "no_unreviewed_mmio_or_privileged_write", "no_secret_logging", "no_silent_source_rewrite"] {
+        if (safety["get"](field) != true) {
+            make _ := errors["append"]("safety." ++ text(field) ++ " must be true")
+        }
+    }
+    make rules := data["get"]("rules", [])
+    make rule_ids := "[item.get('id') for item in rules]"
+    if (rule_ids != EXPECTED_RULE_IDS) {
+        make _ := errors["append"]("rules must contain exactly PIDE-001 through PIDE-100 in order")
+    }
+    make known_workspaces := set(workspace_ids)
+    each rule in rules {
+        make rule_id := rule["get"]("id", "<missing-id>")
+        if (not (rule["get"]("group") in ["IDE_CORE", "SILICON_DEPTH"])) {
+            make _ := errors["append"](text(rule_id) ++ ": invalid group")
+        }
+        if (not (rule["get"]("workspace") in known_workspaces)) {
+            make _ := errors["append"](text(rule_id) ++ ": unknown workspace " ++ text(rule["get"]("workspace")))
+        }
+        if (not (rule["get"]("status") in ALLOWED_STATUS)) {
+            make _ := errors["append"](text(rule_id) ++ ": invalid status " ++ text(rule["get"]("status")))
+        }
+        if ((not isinstance(rule["get"]("requirement"), str)) or (len(rule["requirement"]["strip"]()) < 20)) {
+            make _ := errors["append"](text(rule_id) ++ ": requirement is missing or too short")
+        }
+        if ((not isinstance(rule["get"]("acceptance"), str)) or (len(rule["acceptance"]["strip"]()) < 20)) {
+            make _ := errors["append"](text(rule_id) ++ ": acceptance condition is missing or too short")
+        }
+        make rule_evidence := rule["get"]("evidence", [])
+        if ((rule["get"]("status") in ["partial", "implemented"]) and (not rule_evidence)) {
+            make _ := errors["append"](text(rule_id) ++ ": partial/implemented status requires evidence")
+        }
+        each path in rule_evidence {
+            if (not (root / path)["is_file"]()) {
+                make _ := errors["append"](text(rule_id) ++ ": evidence path does not exist: " ++ text(path))
+            }
+        }
+    }
+    if (sum("(1 for rule in rules if rule.get('group') == 'IDE_CORE')") != 50) {
+        make _ := errors["append"]("IDE_CORE group must contain 50 rules")
+    }
+    if (sum("(1 for rule in rules if rule.get('group') == 'SILICON_DEPTH')") != 50) {
+        make _ := errors["append"]("SILICON_DEPTH group must contain 50 rules")
+    }
+    make panes := "{item.get('id') for item in shell.get('panes', [])}"
+    make required_panes := ["project_target", "source_ir", "assembly_image", "registers_flags", "memory_address", "pipeline_microarchitecture", "signals_timing", "trace_replay", "build_test", "diagnostics_diff"]
+    if (panes != required_panes) {
+        make _ := errors["append"]("shell panes must preserve the ten canonical Processor IDE surfaces")
+    }
+    make workstreams := data["get"]("integration_workstreams", [])
+    make pr_ids := "[item.get('pr') for item in workstreams]"
+    if ((len(pr_ids) != len(set(pr_ids))) or (len(pr_ids) < 8)) {
+        make _ := errors["append"]("integration_workstreams must contain unique existing processor PR references")
+    }
+    make layers := data["get"]("implementation_layers", [])
+    make layer_ids := "[item.get('id') for item in layers]"
+    if (layer_ids != "[f'IDE-{number}' for number in range(8)]") {
+        make _ := errors["append"]("implementation_layers must contain ordered IDE-0 through IDE-7 gates")
+    }
+    make adjustments := data["get"]("safety_adjustments", [])
+    if ((len(adjustments) < 5) or (len(adjustments) != len(set(adjustments)))) {
+        make _ := errors["append"]("safety_adjustments must explain the non-literal/target-specific rules")
+    }
+    yield errors
+}
+
+craft validate_contract(root) {
+    make path := ((root / "contracts") / "processor-ide.v1.json")
+    # py-try
+    make data := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    yield [["cannot read " ++ text(path) ++ ": " ++ text(error)], nothing]
+    if (not isinstance(data, dict)) {
+        yield [["contract root must be a JSON object"], nothing]
+    }
+    yield [validate_data(data, root), data]
+}
+
+craft main() {
+    # py-assign: errors, data = validate_contract()
+    vary _tmp_assign := validate_contract()
+    make errors := _tmp_assign[0]
+    make data := _tmp_assign[1]
+    if errors {
+        emit "Processor IDE contract: FAIL"
+        each error in errors {
+            emit "- " ++ text(error)
+        }
+        yield 1
+    }
+    # py-stmt: assert data is not None
+    make counts := "{status: sum((1 for rule in data['rules'] if rule['status'] == status)) for status in sorted(ALLOWED_STATUS)}"
+    emit "Processor IDE contract: PASS | rules=" ++ text(len(data["rules"])) ++ " | workspaces=" ++ text(len(data["workspaces"])) ++ " | partial=" ++ text(counts["partial"]) ++ " | planned=" ++ text(counts["planned"]) ++ " | research=" ++ text(counts["research"]) ++ " | implemented=" ++ text(counts["implemented"])
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    make _ := sys["exit"](main())
+}

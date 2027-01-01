@@ -1,0 +1,96 @@
+# Converted from Python: integrated/Reaper/tools/validate_psychoporter.py
+# Target language: Reaper (.rpr)
+
+# Validate the Reaper Psychoporter 666 constitution and its adoption profile.
+# py-import: from __future__ import annotations
+# py-import: import re
+# py-import: import sys
+# py-import: from collections import Counter
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CONSTITUTION_PATH := ((ROOT / "docs") / "PSYCHOPORTER_666.md")
+make PROFILE_PATH := ((ROOT / "docs") / "CONSTITUTION_666_PROFILE.md")
+make RULE_LINE := re["compile"]("^\\s*(?:\\*\\*)?(\\d{1,3})\\.(?:\\*\\*)?\\s+\\S")
+make SECTION_LINE := re["compile"]("^## ([IVX]+)\\.", re["MULTILINE"])
+make EXPECTED_SECTIONS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+make EXPECTED_RANGES := ["1–60", "61–120", "121–180", "181–240", "241–300", "301–360", "361–420", "421–480", "481–540", "541–600", "601–660", "661–666"]
+craft validate_constitution(content) {
+    make errors := []
+    make numbers := []
+    each line in content["splitlines"]() {
+        make match_py := RULE_LINE["match"](line)
+        if match_py {
+            make _ := numbers["append"](int(match_py["group"](1)))
+        }
+    }
+    make expected := list(range(1, 667))
+    make counts := Counter(numbers)
+    make missing := "[number for number in expected if counts[number] == 0]"
+    make duplicated := sorted("(number for number, count in counts.items() if count > 1)")
+    make unexpected := sorted("(number for number in counts if number not in expected)")
+    if missing {
+        make _ := errors["append"](("missing rule numbers: " + ", "["join"](map(str, missing))))
+    }
+    if duplicated {
+        make _ := errors["append"](("duplicate rule numbers: " + ", "["join"](map(str, duplicated))))
+    }
+    if unexpected {
+        make _ := errors["append"](("unexpected rule numbers: " + ", "["join"](map(str, unexpected))))
+    }
+    if (numbers != expected) {
+        make _ := errors["append"]("rules must appear exactly once in ascending order from 1 through 666")
+    }
+    make sections := SECTION_LINE["findall"](content)
+    if (sections != EXPECTED_SECTIONS) {
+        make _ := errors["append"](("expected eleven numbered spheres I–XI in order; found: " + (", "["join"](sections) or "(none)")))
+    }
+    if (not ("### Шесть итоговых заповедей" in content)) {
+        make _ := errors["append"]("the six final commandments heading is missing")
+    }
+    if (not ("## Авторский Groove-профиль (ненормативное приложение)" in content)) {
+        make _ := errors["append"]("the non-normative authorial Groove profile is missing")
+    }
+    if (not ("| XI | 601–666 |" in content)) {
+        make _ := errors["append"]("sphere XI must map to rules 601–666")
+    }
+    yield errors
+}
+
+craft validate_profile(content) {
+    make errors := []
+    make missing := "[value for value in EXPECTED_RANGES if f'| {value} |' not in content]"
+    if missing {
+        make _ := errors["append"](("profile is missing range rows: " + ", "["join"](missing)))
+    }
+    if ((not ("does not" in content)) and (not ("не утверждает" in content))) {
+        make _ := errors["append"]("profile must distinguish the doctrine from implemented features")
+    }
+    if ((not ("verified" in content)) or (not ("planned" in content))) {
+        make _ := errors["append"]("profile must define evidence-based maturity states")
+    }
+    yield errors
+}
+
+craft main() {
+    # py-try
+    make constitution := CONSTITUTION_PATH["read_text"]("utf-8")
+    make profile := PROFILE_PATH["read_text"]("utf-8")
+    # py-except OSError
+    emit "Psychoporter 666: FAIL: " ++ text(error)
+    yield 1
+    make errors := validate_constitution(constitution)
+    make _ := errors["extend"](validate_profile(profile))
+    if errors {
+        emit "Psychoporter 666: FAIL"
+        each error in errors {
+            emit "- " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Psychoporter 666: PASS (666 unique ordered rules, 11 spheres, 6 commandments, 12 profile ranges)"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

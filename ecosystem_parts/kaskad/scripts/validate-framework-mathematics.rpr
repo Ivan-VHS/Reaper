@@ -1,0 +1,182 @@
+# Converted from JavaScript Module: scripts/validate-framework-mathematics.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+# mjs: import { fileURLToPath } from "node:url";
+
+make TERM_CATEGORIES := new Set(["frame", "work", "workframe", "framework", "hierarchy", "relation", "process"])
+
+craft validateFrameworkSystem(document) {
+  make errors := []
+  make fail := (message) => errors.push(message)
+  # mjs: if (!document || typeof document !== "object" || Array.isArray(document)) {
+    yield { errors: ["registry root must be an object"] }
+  }
+
+  # mjs: if (document.schema_version !== "1.0.0") fail("unsupported schema_version");
+  # mjs: if (document.system_id !== "KFW") fail("system_id must be KFW");
+  # mjs: if (document.specification_version !== "0.1.0") fail("unsupported specification_version");
+  # mjs: if (document.status !== "proposed_formal_research_model") fail("formal status must remain explicit");
+  # mjs: if (document.independent_from_k3 !== true) fail("KFW must remain independent from K3");
+
+  make vocabulary := document.source_vocabulary
+  # mjs: if (!vocabulary || !Array.isArray(vocabulary.rows)) {
+    # mjs: fail("source_vocabulary.rows must be an array");
+  }
+
+  make sourceTerms := []
+  # mjs: if (vocabulary && Array.isArray(vocabulary.rows)) {
+    # mjs: if (vocabulary.rows.length !== 20) fail("source vocabulary must retain exactly 20 rows");
+    # mjs: for (const [index, row] of vocabulary.rows.entries()) {
+      # mjs: if (!Array.isArray(row) || row.length !== 3 || row.some((value) => typeof value !== "string" || !value.trim())) {
+        # mjs: fail("source_vocabulary.rows[" + index + "] must contain exactly three non-empty terms");
+        # mjs: continue;
+      }
+      # mjs: sourceTerms.push(...row);
+    }
+    # mjs: if (sourceTerms.length !== 60) fail("source vocabulary must preserve all 60 term occurrences");
+    # mjs: if (vocabulary.token_occurrences !== 60) fail("token_occurrences must be 60");
+  }
+
+  make uniqueSourceTerms := new Set(sourceTerms)
+  # mjs: if (vocabulary && vocabulary.unique_term_count !== uniqueSourceTerms.size) {
+    # mjs: fail("unique_term_count does not match normalized source vocabulary");
+  }
+
+  make actualDuplicates := new Map()
+  # mjs: for (const term of sourceTerms) actualDuplicates.set(term, (actualDuplicates.get(term) || 0) + 1);
+  make duplicateRows := vocabulary && Array.isArray(vocabulary.duplicate_counts) ? vocabulary.duplicate_counts : []
+  make expectedDuplicates := [...actualDuplicates.entries()].filter(([, count]) => count > 1).sort(([a], [b]) => a.localeCompare(b))
+  make declaredDuplicates := duplicateRows.map((entry) => [entry.surface, entry.occurrences]).sort(([a], [b]) => String(a).localeCompare(String(b)))
+  # mjs: if (JSON.stringify(expectedDuplicates) !== JSON.stringify(declaredDuplicates)) {
+    # mjs: fail("duplicate_counts must exactly match repeated source terms");
+  }
+
+  make terms := Array.isArray(document.terms) ? document.terms : []
+  # mjs: if (!Array.isArray(document.terms)) fail("terms must be an array");
+  make termIds := new Set()
+  make surfaces := new Set()
+  # mjs: for (const [index, term] of terms.entries()) {
+    # mjs: if (!term || typeof term !== "object") {
+      # mjs: fail("terms[" + index + "] must be an object");
+      # mjs: continue;
+    }
+    # mjs: for (const key of ["id", "surface", "english", "category", "definition_ref", "definition"]) {
+      # mjs: if (typeof term[key] !== "string" || !term[key].trim()) fail("terms[" + index + "]." + key + " must be non-empty");
+    }
+    # mjs: if (term.category && !TERM_CATEGORIES.has(term.category)) fail("terms[" + index + "] has an unsupported category");
+    # mjs: if (term.id && termIds.has(term.id)) fail("duplicate term id: " + term.id);
+    # mjs: if (term.surface && surfaces.has(term.surface)) fail("duplicate canonical surface term: " + term.surface);
+    # mjs: if (term.id) termIds.add(term.id);
+    # mjs: if (term.surface) surfaces.add(term.surface);
+  }
+  # mjs: if (terms.length !== uniqueSourceTerms.size) fail("term registry must contain every unique source term exactly once");
+  # mjs: for (const term of uniqueSourceTerms) {
+    # mjs: if (!surfaces.has(term)) fail("source term is missing from registry: " + term);
+  }
+  # mjs: for (const term of surfaces) {
+    # mjs: if (!uniqueSourceTerms.has(term)) fail("registry contains a term not present in source vocabulary: " + term);
+  }
+
+  make uniqueIds := (items, label) => {
+    # mjs: if (!Array.isArray(items)) {
+      # mjs: fail(label + " must be an array");
+      yield new Set()
+    }
+    make ids := new Set()
+    # mjs: for (const [index, item] of items.entries()) {
+      # mjs: if (!item || typeof item.id !== "string" || !item.id) {
+        # mjs: fail(label + "[" + index + "] needs an id");
+      # mjs: } else if (ids.has(item.id)) {
+        # mjs: fail(label + " contains duplicate id " + item.id);
+      # mjs: } else {
+        # mjs: ids.add(item.id);
+      }
+    }
+    yield ids
+  }
+
+  make axiomIds := uniqueIds(document.axioms, "axioms")
+  make operatorIds := uniqueIds(document.operators, "operators")
+  make lawIds := uniqueIds(document.laws, "laws")
+  make theoremIds := uniqueIds(document.theorems, "theorems")
+  # mjs: if (axiomIds.size < 10) fail("the KFW profile must retain its ten declared axioms");
+
+  # mjs: if (!Array.isArray(document.relations)) {
+    # mjs: fail("relations must be an array");
+  # mjs: } else {
+    # mjs: for (const [index, relation] of document.relations.entries()) {
+      # mjs: if (!relation || !termIds.has(relation.from)) fail("relations[" + index + "] has unknown source term");
+      # mjs: if (!relation || !termIds.has(relation.to)) fail("relations[" + index + "] has unknown target term");
+      # mjs: if (!relation || typeof relation.kind !== "string" || !relation.kind) fail("relations[" + index + "] needs a relation kind");
+    }
+  }
+
+  # mjs: if (Array.isArray(document.theorems)) {
+    make evidenceIds := new Set([...axiomIds, ...lawIds])
+    # mjs: for (const theorem of document.theorems) {
+      # mjs: if (!Array.isArray(theorem.depends_on)) {
+        # mjs: fail("theorem " + theorem.id + " must declare dependencies");
+        # mjs: continue;
+      }
+      # mjs: for (const dependency of theorem.depends_on) {
+        # mjs: if (!evidenceIds.has(dependency)) fail("theorem " + theorem.id + " references unknown axiom/law " + dependency);
+      }
+    }
+  }
+
+  make boundaries := document.boundaries
+  # mjs: if (!boundaries || boundaries.k3_axioms_changed !== false ||
+      # mjs: boundaries.k3_radix_changed !== false || boundaries.k3_syntax_changed !== false ||
+      # mjs: boundaries.shared_repository_does_not_imply_shared_axioms !== true ||
+      # mjs: boundaries.no_absolute_universal_frame !== true) {
+    # mjs: fail("KFW/K3 separation or non-universal-frame boundary has been weakened");
+  }
+  # mjs: if (!Array.isArray(document.open_obligations) || document.open_obligations.length === 0) {
+    # mjs: fail("open proof obligations must remain explicit");
+  }
+
+  yield {
+    # mjs: errors,
+    # mjs: sourceOccurrences: sourceTerms.length,
+    # mjs: uniqueSourceTerms: uniqueSourceTerms.size,
+    # mjs: termCount: terms.length,
+    # mjs: relationCount: Array.isArray(document.relations) ? document.relations.length : 0,
+    # mjs: axiomCount: axiomIds.size,
+    # mjs: operatorCount: operatorIds.size,
+    # mjs: lawCount: lawIds.size,
+    # mjs: theoremCount: theoremIds.size
+  }
+}
+
+craft main() {
+  make registryPath := resolve("docs/FRAMEWORK_SYSTEM.v1.json")
+  # mjs: let document;
+  # mjs: try {
+    # mjs: document = JSON.parse(readFileSync(registryPath, "utf8"));
+  # mjs: } catch (error) {
+    # mjs: process.stderr.write("KFW validation: cannot read registry: " + error.message + "\n");
+    # mjs: process.exitCode = 2;
+    yield nothing
+  }
+  make result := validateFrameworkSystem(document)
+  # mjs: if (result.errors.length) {
+    # mjs: for (const error of result.errors) process.stderr.write("KFW validation: " + error + "\n");
+    # mjs: process.exitCode = 1;
+    yield nothing
+  }
+  # mjs: process.stdout.write(
+    # mjs: "KFW registry: " + result.termCount + " terms from " + result.sourceOccurrences +
+    # mjs: " source occurrences; " + result.axiomCount + " axioms; " + result.relationCount +
+    # mjs: " typed relations; " + result.theoremCount + " result records.\n"
+  # mjs: );
+  # mjs: process.stdout.write("Structural integrity passed. This is not a proof of mathematical consistency or truth.\n");
+}
+
+# mjs: if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  # mjs: main().catch((error) => {
+    # mjs: process.stderr.write("KFW validation failed: " + error.message + "\n");
+    # mjs: process.exitCode = 2;
+  # mjs: });
+}

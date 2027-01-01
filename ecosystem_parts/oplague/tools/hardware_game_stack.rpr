@@ -1,0 +1,348 @@
+# Converted from Python: tools/hardware_game_stack.py
+# Target language: Reaper (.rpr)
+
+# OPlague hardware and game-performance diagnostics.
+#
+# Read-only inventory, driver evidence and repeatable benchmark analysis.
+# No firmware, registry, driver, device, power or game-setting mutations occur.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import math
+# py-import: import os
+# py-import: import statistics
+# py-import: import subprocess
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Mapping, Sequence
+# py-import: from tools.device_graph import build_compatibility_graph
+make SCHEMA := "oplague.hardware-game-stack.v1"
+make SUBSYSTEMS := ["host_inventory", "firmware_uefi", "cpu_topology", "memory_topology", "gpu_inventory", "pnp_bus_inventory", "driver_store_inventory", "device_health", "windows_update_discovery", "driver_compatibility", "signature_evidence", "thermal_watchdog", "power_policy", "game_runtime", "game_performance_planner"]
+make MAX_DEVICES := 20000
+make MAX_DRIVERS := 20000
+make MAX_SAMPLES := 500000
+make MAX_CATALOG := 5000
+make GAME_NAMES := ["apex", "apex_legends", "cs2", "cyberpunk2077", "eldenring", "escape_from_tarkov", "fortniteclient-win64-shipping", "gta5", "helldivers2", "hogwartslegacy", "r5apex", "reddeadredemption2", "starfield", "valorant-win64-shipping", "witcher3", "wow"]
+make PROBLEM_CODES := {text(1): "device_not_configured_correctly", text(3): "driver_corrupted_or_memory_unavailable", text(10): "device_cannot_start", text(12): "insufficient_system_resources", text(14): "restart_required", text(18): "reinstall_device_driver", text(19): "registry_configuration_corrupt", text(22): "device_disabled", text(28): "driver_not_installed", text(31): "windows_cannot_load_driver", text(32): "driver_service_disabled", text(37): "driver_initialization_failed", text(39): "driver_missing_or_corrupted", text(41): "driver_not_loaded", text(43): "device_reported_failure", text(48): "driver_blocked_by_compatibility_policy"}
+craft _map(value) {
+    yield pick(isinstance(value, Mapping), value, {})
+}
+
+craft _rows(value, limit) {
+    if (not isinstance(value, list)) {
+        yield []
+    }
+    yield "[item for item in value[:limit] if isinstance(item, Mapping)]"
+}
+
+craft _text(value, limit) {
+    yield pick((value != nothing), str(value)["strip"]()[slice_range(0, limit)], "")
+}
+
+craft _num(value) {
+    if (isinstance(value, bool) or (value == nothing)) {
+        yield nothing
+    }
+    # py-try
+    make result := float(value)
+    # py-except (TypeError, ValueError, OverflowError)
+    yield nothing
+    yield pick(math["isfinite"](result), result, nothing)
+}
+
+craft _int(value) {
+    make number := _num(value)
+    yield pick((number != nothing), int(number), nothing)
+}
+
+craft _section(status, summary, data, findings) {
+    yield {"status": status, "summary": summary, "data": dict((data or {})), "findings": list(findings)}
+}
+
+craft analyze_benchmark(benchmark) {
+    # Calculate average FPS, 1% low and frame-time percentiles from bounded samples.
+    if (not benchmark) {
+        yield {"status": "not_provided", "metrics": {}, "findings": []}
+    }
+    make frames := benchmark["get"]("frame_times_ms")
+    make fps := benchmark["get"]("fps_samples")
+    if isinstance(frames, list) {
+        if (not ((1 <= len(frames)) and (len(frames) <= MAX_SAMPLES))) {
+            # py-stmt: raise ValueError(f'frame_times_ms must contain 1..{MAX_SAMPLES} values')
+        }
+        vary values := "[_num(item) for item in frames]"
+        if any("(item is None or item <= 0 or item > 10000 for item in values)") {
+            # py-stmt: raise ValueError('frame times must be finite and between 0 and 10,000 ms')
+        }
+        vary ordered := sorted("(float(item) for item in values if item is not None)")
+        vary count := max(1, math["ceil"]((len(ordered) * 0.01)))
+        make tail := ordered[slice_range((-count), nothing)]
+        vary average_frame := statistics["fmean"](ordered)
+        vary average_fps := (1000 / average_frame)
+        vary low := (1000 / statistics["fmean"](tail))
+        vary low_01 := pick((len(ordered) >= 1000), (1000 / statistics["fmean"](ordered[slice_range((-max(1, math["ceil"]((len(ordered) * 0.001)))), nothing)])), nothing)
+        vary median_frame := statistics["median"](ordered)
+        vary p99_frame := ordered[min((len(ordered) - 1), (math["ceil"]((len(ordered) * 0.99)) - 1))]
+    } else {
+        if isinstance(fps, list) {
+            if (not ((1 <= len(fps)) and (len(fps) <= MAX_SAMPLES))) {
+                # py-stmt: raise ValueError(f'fps_samples must contain 1..{MAX_SAMPLES} values')
+            }
+            vary values := "[_num(item) for item in fps]"
+            if any("(item is None or item <= 0 or item > 10000 for item in values)") {
+                # py-stmt: raise ValueError('FPS samples must be finite and between 0 and 10,000')
+            }
+            vary ordered := sorted("(float(item) for item in values if item is not None)")
+            vary average_fps := statistics["fmean"](ordered)
+            vary count := max(1, math["ceil"]((len(ordered) * 0.01)))
+            vary low := statistics["fmean"](ordered[slice_range(0, count)])
+            vary low_01 := pick((len(ordered) >= 1000), statistics["fmean"](ordered[slice_range(0, max(1, math["ceil"]((len(ordered) * 0.001))))]), nothing)
+            vary average_frame := (1000 / average_fps)
+            vary median_frame := (1000 / statistics["median"](ordered))
+            vary p99_frame := nothing
+        } else {
+            # py-stmt: raise ValueError('benchmark must contain frame_times_ms or fps_samples')
+        }
+    }
+    make findings := []
+    if ((low / average_fps) < 0.55) {
+        make _ := findings["append"]("1% low is below 55% of average FPS; inspect repeatable frame-time spikes, shader compilation, temperatures and background load.")
+    }
+    if ((p99_frame != nothing) and (p99_frame > (median_frame * 2))) {
+        make _ := findings["append"]("99th-percentile frame time exceeds twice the median; prioritize frame pacing over peak-FPS tuning.")
+    }
+    yield {"status": "available", "metrics": {"game": _text(benchmark["get"]("game"), 160), "resolution": _text(benchmark["get"]("resolution"), 40), "preset": _text(benchmark["get"]("preset"), 80), "sample_count": len(ordered), "average_fps": round(average_fps, 2), "one_percent_low_fps": round(low, 2), "point_one_percent_low_fps": pick((low_01 != nothing), round(low_01, 2), nothing), "average_frame_time_ms": round(average_frame, 3), "median_frame_time_ms": round(median_frame, 3), "p99_frame_time_ms": pick((p99_frame != nothing), round(p99_frame, 3), nothing)}, "findings": findings}
+}
+
+craft build_report(snapshot) {
+    # Create the complete 15-subsystem report from a saved or live snapshot.
+    if (not isinstance(snapshot, Mapping)) {
+        # py-stmt: raise TypeError('snapshot must be a JSON object')
+    }
+    make devices := _rows(snapshot["get"]("devices"), MAX_DEVICES)
+    make drivers := _rows(snapshot["get"]("drivers"), MAX_DRIVERS)
+    if (len(driver_catalog) > MAX_CATALOG) {
+        # py-stmt: raise ValueError(f'driver catalog is limited to {MAX_CATALOG} entries')
+    }
+    make host := _map(snapshot["get"]("host"))
+    make firmware := _map(snapshot["get"]("firmware"))
+    make cpu := _map(snapshot["get"]("cpu"))
+    make memory := _map(snapshot["get"]("memory"))
+    make gpus := _rows(snapshot["get"]("gpus"), 64)
+    make modules := _rows(memory["get"]("modules"), 256)
+    make total := (_int(memory["get"]("total_bytes")) or sum("(_int(x.get('capacity_bytes')) or 0 for x in modules)") or nothing)
+    make free := _int(memory["get"]("free_bytes"))
+    make problems := []
+    make bus_counts := {}
+    each dev in devices {
+        vary hardware_ids := dev["get"]("hardware_ids", [])
+        vary compatible_ids := dev["get"]("compatible_ids", [])
+        if isinstance(hardware_ids, str) {
+            change hardware_ids := [hardware_ids]
+        }
+        if isinstance(compatible_ids, str) {
+            change compatible_ids := [compatible_ids]
+        }
+        if (not isinstance(hardware_ids, [list, tuple])) {
+            change hardware_ids := []
+        }
+        if (not isinstance(compatible_ids, [list, tuple])) {
+            change compatible_ids := []
+        }
+        make identifiers := [hardware_ids[slice_range(0, 256)], compatible_ids[slice_range(0, 256)]]
+        make ident := " "["join"]("(str(value) for value in identifiers)")["upper"]()
+        make bus := next("(prefix for prefix in ('PCI', 'USB', 'ACPI', 'HID', 'BTH', 'SCSI', 'DISPLAY', 'ROOT', 'VMBUS') if prefix + '\\\\' in ident)", "other")
+        # py-assign: bus_counts[bus] = bus_counts.get(bus, 0) + 1
+        vary _tmp_assign := (bus_counts["get"](bus, 0) + 1)
+        make code := _int(dev["get"]("problem_code"))
+        if (not (code in [nothing, 0])) {
+            make _ := problems["append"]({"name": _text(dev["get"]("name")), "class": _text(dev["get"]("class")), "problem_code": code, "problem": PROBLEM_CODES["get"](code, "unmapped_device_problem_code"), "status": _text(dev["get"]("status"))})
+        }
+    }
+    make updates := _rows(snapshot["get"]("driver_updates"), 1000)
+    vary catalog := "[dict(x) for x in driver_catalog]"
+    each _item in enumerate(updates) {
+        vary ids := item["get"]("hardware_ids", [])
+        if isinstance(ids, str) {
+            change ids := [ids]
+        }
+        if ids {
+            make _ := catalog["append"]({"driver_id": (_text(item["get"]("update_id")) or "wu-" ++ text(i)), "package_name": (_text(item["get"]("title")) or "Windows Update " ++ text(i)), "hardware_ids": ids, "architectures": ["unspecified"]})
+        }
+    }
+    make graph_data := {"catalog_driver_count": len(catalog), "device_count": len(devices), "exact_match_edges": 0, "architecture_mismatch_edges": 0, "manual_review_required": true, "matches": []}
+    change catalog := catalog[slice_range(0, MAX_CATALOG)]
+    if catalog {
+        make graph_devices := "[{'device_id': f'd{i}', 'name': _text(d.get('name')) or f'Device {i}', 'hardware_ids': d.get('hardware_ids', []), 'compatible_ids': d.get('compatible_ids', [])} for i, d in enumerate(devices)]"
+        make graph_drivers := "[{'driver_id': _text(d.get('driver_id')) or f'driver-{i}', 'package_name': _text(d.get('package_name') or d.get('title')) or f'Driver {i}', 'hardware_ids': d.get('hardware_ids', []), 'architectures': d.get('architectures', ['unspecified'])} for i, d in enumerate(catalog)]"
+        make graph := build_compatibility_graph(graph_devices, graph_drivers, (_text(host["get"]("architecture")) or nothing))
+        each edge in graph["edges"] {
+            make key := pick((edge["get"]("status") == "exact_identifier_candidate"), "exact_match_edges", "architecture_mismatch_edges")
+            # py-aug: graph_data[key] += 1
+            if (len(graph_data["matches"]) < 500) {
+                make di := int(edge["device_id"][slice_range(1, nothing)])
+                make driver := next("(x for x in graph_drivers if x['driver_id'] == edge['driver_id'])", {})
+                make _ := graph_data["matches"]["append"]({"device": graph_devices[di]["name"], "package": driver["get"]("package_name", ""), "status": edge["get"]("status"), "matched_ids": edge["get"]("matched_ids", [])})
+            }
+        }
+    }
+    make zone_rows := []
+    make thermal_findings := []
+    each zone in _rows(snapshot["get"]("thermal_zones"), 128) {
+        make value := _num(zone["get"]("current_temperature"))
+        vary celsius := pick(((value != nothing) and (value > 1000)), ((value / 10) - 273.15), value)
+        if ((celsius != nothing) and (not (((-20) <= celsius) and (celsius <= 150)))) {
+            change celsius := nothing
+        }
+        make state := pick((celsius == nothing), "unknown", pick((celsius >= 95), "hot", pick((celsius >= 85), "elevated", "normal")))
+        make _ := zone_rows["append"]({"name": (_text(zone["get"]("name")) or "ACPI thermal zone"), "temperature_c": pick((celsius != nothing), round(celsius, 1), nothing), "state": state})
+        if (state == "hot") {
+            make _ := thermal_findings["append"]("ACPI thermal zone is at least 95 °C; stop stress testing and check cooling.")
+        } else {
+            if (state == "elevated") {
+                make _ := thermal_findings["append"]("ACPI thermal zone is at least 85 °C; repeat the measurement under a controlled load.")
+            }
+        }
+    }
+    make signed := sum("(1 for d in drivers if d.get('is_signed') is True)")
+    make unsigned := sum("(1 for d in drivers if d.get('is_signed') is False)")
+    make process_rows := _rows(snapshot["get"]("processes"), 5000)
+    make wanted := bin_op("BitOr", GAME_NAMES, "{str(x).casefold().removesuffix('.exe') for x in games}")
+    make running := "[{'process': _text(p.get('name')), 'pid': _int(p.get('pid')), 'cpu_seconds': _num(p.get('cpu_seconds')), 'working_set_bytes': _int(p.get('working_set_bytes'))} for p in process_rows if _text(p.get('name')).casefold().removesuffix('.exe') in wanted]"
+    make update_status := (_text(snapshot["get"]("driver_update_discovery_status")) or "not_requested")
+    make firmware_status := pick(any("(firmware.get(k) for k in ('vendor', 'version', 'release_date'))"), "available", "limited")
+    make total_gib := pick(total, (total / (1024 ** 3)), nothing)
+    make memory_findings := []
+    if ((total_gib != nothing) and (total_gib < 16)) {
+        make _ := memory_findings["append"]("Installed memory is below 16 GiB; check game requirements and background usage before upgrading.")
+    }
+    if (total and (free != nothing) and ((1 - (min(free, total) / total)) >= 0.9)) {
+        make _ := memory_findings["append"]("Physical memory use is at least 90% in this snapshot; repeat after closing unrelated workloads.")
+    }
+    make recs := []
+    if problems {
+        make _ := recs["append"]({"priority": "high", "area": "device_health", "action": "Investigate reported PnP problem codes using exact device IDs and the current vendor package.", "changes_system": false})
+    }
+    if any("(z['state'] in ('hot', 'elevated') for z in zone_rows)") {
+        make _ := recs["append"]({"priority": "high", "area": "cooling", "action": "Check airflow and cooling before increasing power limits.", "changes_system": false})
+    }
+    if ((total_gib != nothing) and (total_gib < 16)) {
+        make _ := recs["append"]({"priority": "medium", "area": "memory", "action": "Check memory pressure and platform upgrade limits.", "changes_system": false})
+    }
+    if updates {
+        make _ := recs["append"]({"priority": "medium", "area": "drivers", "action": "Review Windows Update candidates against exact device IDs and vendor release notes; do not install from a title match.", "changes_system": false})
+    }
+    make bench := analyze_benchmark(benchmark)
+    if (bench["status"] == "not_provided") {
+        make _ := recs["append"]({"priority": "medium", "area": "measurement", "action": "Capture three runs at the same scene, resolution, preset and power source; compare average FPS and 1% lows.", "changes_system": false})
+    } else {
+        make _ := recs["extend"]("({'priority': 'medium', 'area': 'frame_pacing', 'action': x, 'changes_system': False} for x in bench['findings'])")
+    }
+    make subsystems := {"host_inventory": _section(pick(host, "available", "limited"), "OS build, platform manufacturer and architecture.", {"manufacturer": _text(host["get"]("manufacturer")), "model": _text(host["get"]("model")), "os_name": _text((host["get"]("os_name") or host["get"]("caption"))), "os_version": _text(host["get"]("version")), "os_build": _text(host["get"]("build_number")), "architecture": _text(host["get"]("architecture"))}), "firmware_uefi": _section(firmware_status, "SMBIOS/UEFI and platform security evidence, read only.", {"vendor": _text(firmware["get"]("vendor")), "version": _text(firmware["get"]("version")), "release_date": _text(firmware["get"]("release_date")), "smbios_version": _text(firmware["get"]("smbios_version")), "secure_boot": pick((firmware["get"]("secure_boot") == true), "enabled", pick((firmware["get"]("secure_boot") == false), "disabled", _text((firmware["get"]("secure_boot") or "unknown")))), "tpm": pick((firmware["get"]("tpm_present") == true), "present", pick((firmware["get"]("tpm_present") == nothing), "not_reported", "not_detected"))}, ["Firmware changes are never applied; use only signed OEM updates and the recovery procedure."]), "cpu_topology": _section(pick(cpu, "available", "limited"), "Processor model, core/thread topology and current load.", {"name": _text(cpu["get"]("name")), "cores": _int(cpu["get"]("cores")), "logical_processors": _int(cpu["get"]("logical_processors")), "max_clock_mhz": _int(cpu["get"]("max_clock_mhz")), "load_percent": _num(cpu["get"]("load_percent")), "virtualization_firmware_enabled": cpu["get"]("virtualization_firmware_enabled")}), "memory_topology": _section(pick(total, "available", "limited"), "Memory capacity and DIMM metadata without module serials.", {"total_bytes": total, "total_gib": pick(total_gib, round(total_gib, 2), nothing), "free_bytes": free, "module_count": len(modules), "modules": "[{'capacity_bytes': _int(m.get('capacity_bytes')), 'speed_mhz': _int(m.get('speed_mhz')), 'configured_speed_mhz': _int(m.get('configured_speed_mhz')), 'manufacturer': _text(m.get('manufacturer'), 80)} for m in modules]"}, memory_findings), "gpu_inventory": _section(pick(gpus, "available", "limited"), "Display adapter names and reported driver versions.", {"adapter_count": len(gpus), "adapters": "[{'name': _text(g.get('name')), 'driver_version': _text(g.get('driver_version')), 'driver_date': _text(g.get('driver_date')), 'video_processor': _text(g.get('video_processor')), 'status': _text(g.get('status')), 'current_resolution': f\"{_int(g.get('horizontal_resolution'))}x{_int(g.get('vertical_resolution'))}\" if _int(g.get('horizontal_resolution')) and _int(g.get('vertical_resolution')) else None, 'refresh_rate_hz': _int(g.get('refresh_rate_hz'))} for g in gpus]"}), "pnp_bus_inventory": _section(pick(devices, "available", "limited"), "Present Plug and Play devices grouped by observed bus; identifiers remain private by default.", {"device_count": len(devices), "bus_counts": dict(sorted(bus_counts["items"]())), "problem_device_count": len(problems)}), "driver_store_inventory": _section(pick(drivers, "available", "limited"), "Bound driver metadata from Win32_PnPSignedDriver; not a complete Driver Store export.", {"bound_driver_count": len(drivers), "provider_counts": "{name: sum((1 for d in drivers if _text(d.get('provider')) == name)) for name in sorted({_text(d.get('provider')) or 'unknown' for d in drivers})}", "drivers": "[{'device_name': _text(d.get('device_name')), 'provider': _text(d.get('provider')), 'version': _text(d.get('version')), 'date': _text(d.get('date')), 'inf_name': _text(d.get('inf_name')), 'is_signed': d.get('is_signed') if isinstance(d.get('is_signed'), bool) else None} for d in drivers[:500]]"}, ["PnPUtil can enumerate staged packages; localized command output is not parsed here."]), "device_health": _section(pick(problems, "warning", pick(devices, "available", "limited")), "Windows PnP problem codes surfaced for diagnosis, not auto-repair.", {"problem_device_count": len(problems), "problem_devices": problems[slice_range(0, 200)]}), "windows_update_discovery": _section(pick(updates, "available", pick((update_status == "error"), "limited", pick((update_status == "not_requested"), "not_requested", "available"))), "Optional Windows Update Agent driver search; no download or installation.", {"discovery_status": update_status, "candidate_count": len(updates), "candidates": "[{'title': _text(u.get('title')), 'provider': _text(u.get('provider')), 'manufacturer': _text(u.get('manufacturer')), 'model': _text(u.get('model')), 'version': _text(u.get('version')), 'release_date': _text(u.get('release_date')), 'hardware_id_count': len(u.get('hardware_ids', [])) if isinstance(u.get('hardware_ids', []), (list, tuple)) else 0, 'update_id': _text(u.get('update_id'), 80)} for u in updates[:1000]]"}), "driver_compatibility": _section(pick((graph_data["exact_match_edges"] or graph_data["architecture_mismatch_edges"]), "warning", pick(catalog, "available", "not_requested")), "Exact hardware-ID matches are candidates only, not Windows driver rank or install approval.", graph_data, ["Validate OS target, Windows driver rank, CAT signature, publisher and rollback before any future deployment."]), "signature_evidence": _section(pick(drivers, "available", "limited"), "OS-reported IsSigned metadata; certificate chain and catalog trust are not verified.", {"reported_signed": signed, "reported_unsigned": unsigned, "signature_state_unknown": ((len(drivers) - signed) - unsigned), "trust_verdict": "not_performed"}, ["Never disable driver-signature enforcement to load an unknown package."]), "thermal_watchdog": _section(pick(any("(x['state'] in ('hot', 'elevated') for x in zone_rows)"), "warning", pick(zone_rows, "available", "limited")), "ACPI thermal zones only; absent readings do not mean CPU or GPU is cool.", {"zone_count": len(zone_rows), "zones": zone_rows}, (thermal_findings or pick((not zone_rows), ["No ACPI thermal zone was exposed; use vendor sensor tools for CPU/GPU temperatures."], []))), "power_policy": _section(pick(_map(snapshot["get"]("power")), "available", "limited"), "Active power scheme and battery state; no power settings are changed.", {"active_scheme": _text(_map(snapshot["get"]("power"))["get"]("active_scheme"), 300), "battery_present": _map(snapshot["get"]("battery"))["get"]("present"), "battery_status": _text(_map(snapshot["get"]("battery"))["get"]("status")), "estimated_charge_percent": _num(_map(snapshot["get"]("battery"))["get"]("charge_percent"))}), "game_runtime": _section(pick(process_rows, "available", "limited"), "Configured game processes and working-set/CPU-time metadata; no process is altered.", {"running_game_count": len(running), "games": running[slice_range(0, 100)]}), "game_performance_planner": _section(pick((bench["status"] == "available"), "available", "limited"), "Benchmark-driven frame pacing advice; no clocks, affinity or game settings are changed.", {"benchmark": bench, "recommendations": recs, "automatic_changes_applied": 0, "rollback_required": false}, ["Repeat the same scene, resolution, preset, driver and power source before judging a change."])}
+    yield {"schema": SCHEMA, "generated_at": datetime["now"](timezone["utc"])["isoformat"](), "source_snapshot_time": (_text(snapshot["get"]("collected_at"), 80) or nothing), "mode": "read_only_analysis", "subsystem_count": len(subsystems), "subsystems": subsystems, "safety": {"firmware_written": false, "drivers_downloaded": false, "drivers_installed": false, "drivers_loaded": false, "registry_modified": false, "power_policy_modified": false, "device_state_modified": false, "processes_modified": false, "game_settings_modified": false, "kernel_code_modified": false}}
+}
+
+craft redact_report(report) {
+    # Remove exact PnP IDs from an export and retain a privacy marker.
+    make copy := json["loads"](json["dumps"](report))
+    make matches := copy["get"]("subsystems", {})["get"]("driver_compatibility", {})["get"]("data", {})["get"]("matches", [])
+    each match_py in matches {
+        make _ := match_py["pop"]("matched_ids", nothing)
+    }
+    # py-assign: copy['privacy'] = {'hardware_ids_included': False, 'device_instance_ids_included': False, 'note': 'PnP instance and matched hardware IDs are omitted from this report.'}
+    vary _tmp_assign := {"hardware_ids_included": false, "device_instance_ids_included": false, "note": "PnP instance and matched hardware IDs are omitted from this report."}
+    yield copy
+}
+
+craft load_json_object(path) {
+    make source := Path(path)["expanduser"]()
+    if (source["stat"]()["st_size"] > ((64 * 1024) * 1024)) {
+        # py-stmt: raise ValueError('JSON input exceeds 64 MiB')
+    }
+    make value := json["loads"](source["read_text"]("utf-8"))
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{source} must contain a JSON object')
+    }
+    yield value
+}
+
+craft load_driver_catalog(path) {
+    if (path == nothing) {
+        yield []
+    }
+    make value := load_json_object(path)
+    if (not (value["get"]("schema") in ["oplague.driver-catalog.v1", "oplague.driver-candidate-list.v1"])) {
+        # py-stmt: raise ValueError('Driver catalog schema must be oplague.driver-catalog.v1')
+    }
+    make items := value["get"]("drivers", [])
+    if ((not isinstance(items, list)) or (len(items) > MAX_CATALOG)) {
+        # py-stmt: raise ValueError(f'Driver catalog is limited to {MAX_CATALOG} entries')
+    }
+    each _item in enumerate(items) {
+        if ((not isinstance(item, dict)) or (not isinstance(item["get"]("hardware_ids", []), list))) {
+            # py-stmt: raise ValueError(f'Invalid driver catalog entry at index {index}')
+        }
+    }
+    yield items
+}
+
+make _POWERSHELL_PROBE := "\n$ErrorActionPreference = 'Stop'\nfunction SafeCim($class, $namespace = 'root/cimv2') {\n  try { @(Get-CimInstance -ClassName $class -Namespace $namespace -ErrorAction Stop) } catch { @() }\n}\nfunction SafePnpProperty($instance, $key) {\n  try { $value = (Get-PnpDeviceProperty -InstanceId $instance -KeyName $key -ErrorAction Stop).Data; @($value) } catch { @() }\n}\n$os = SafeCim 'Win32_OperatingSystem' | Select-Object -First 1\n$cs = SafeCim 'Win32_ComputerSystem' | Select-Object -First 1\n$bios = SafeCim 'Win32_BIOS' | Select-Object -First 1\n$cpu = SafeCim 'Win32_Processor' | Select-Object -First 1\n$memOS = SafeCim 'Win32_OperatingSystem' | Select-Object -First 1\n$memory = @(SafeCim 'Win32_PhysicalMemory' | Select-Object -First 256 | ForEach-Object {\n  @{ capacity_bytes = [uint64]$_.Capacity; speed_mhz = $_.Speed; configured_speed_mhz = $_.ConfiguredClockSpeed; manufacturer = $_.Manufacturer }\n})\n$gpus = @(SafeCim 'Win32_VideoController' | Select-Object -First 64 | ForEach-Object {\n  @{ name = $_.Name; driver_version = $_.DriverVersion; driver_date = $_.DriverDate; video_processor = $_.VideoProcessor; status = $_.Status; horizontal_resolution = $_.CurrentHorizontalResolution; vertical_resolution = $_.CurrentVerticalResolution; refresh_rate_hz = $_.CurrentRefreshRate }\n})\n$drivers = @(SafeCim 'Win32_PnPSignedDriver' | Select-Object -First 20000 | ForEach-Object {\n  @{ device_name = $_.DeviceName; device_id = $_.DeviceID; provider = $_.DriverProviderName; version = $_.DriverVersion; date = $_.DriverDate; inf_name = $_.InfName; is_signed = $_.IsSigned }\n})\n$devices = @()\ntry {\n  foreach ($d in @(Get-PnpDevice -PresentOnly -ErrorAction Stop | Select-Object -First 20000)) {\n    $devices += @{ name = $d.FriendlyName; class = $d.Class; status = $d.Status; pnp_id = $d.InstanceId;\n      hardware_ids = (SafePnpProperty $d.InstanceId 'DEVPKEY_Device_HardwareIds');\n      compatible_ids = (SafePnpProperty $d.InstanceId 'DEVPKEY_Device_CompatibleIds');\n      problem_code = (SafePnpProperty $d.InstanceId 'DEVPKEY_Device_ProblemCode' | Select-Object -First 1) }\n  }\n} catch {\n  $devices = @(SafeCim 'Win32_PnPEntity' | Select-Object -First 20000 | ForEach-Object {\n    @{ name = $_.Name; class = $_.PNPClass; status = $_.Status; pnp_id = $_.PNPDeviceID; hardware_ids = @(); compatible_ids = @(); problem_code = $_.ConfigManagerErrorCode }\n  })\n}\n$thermal = @(SafeCim 'MSAcpi_ThermalZoneTemperature' 'root/wmi' | Select-Object -First 128 | ForEach-Object { @{ name = $_.InstanceName; current_temperature = $_.CurrentTemperature } })\n$processes = @(Get-Process | Select-Object -First 5000 | ForEach-Object { @{ name = $_.ProcessName; pid = $_.Id; cpu_seconds = $_.CPU; working_set_bytes = $_.WorkingSet64 } })\n$power = (& powercfg.exe /getactivescheme 2>$null | Out-String).Trim()\n$secureBoot = 'unknown'\ntry { $secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch {}\n$tpmPresent = $null\ntry { $tpmPresent = [bool](Get-Tpm -ErrorAction Stop).TpmPresent } catch {}\n$battery = @{ present = $false; status = ''; charge_percent = $null }\n$b = SafeCim 'Win32_Battery' | Select-Object -First 1\nif ($null -ne $b) { $battery.present = $true; $battery.status = [string]$b.BatteryStatus; $battery.charge_percent = $b.EstimatedChargeRemaining }\n$updates = @()\n$updateStatus = 'not_requested'\n$updateError = ''\nif ($env:OPLAGUE_DISCOVER_DRIVER_UPDATES -eq '1') {\n  try {\n    $session = New-Object -ComObject 'Microsoft.Update.Session'\n    $search = $session.CreateUpdateSearcher().Search(\"IsInstalled=0 and Type='Driver' and IsHidden=0\")\n    for ($i = 0; $i -lt [Math]::Min([int]$search.Updates.Count, 1000); $i++) {\n      $u = $search.Updates.Item($i)\n      $ids = @()\n      try { $ids = @($u.DriverHardwareID) } catch {}\n      $updates += @{ title = [string]$u.Title; update_id = [string]$u.Identity.UpdateID; provider = [string]$u.DriverProvider;\n        manufacturer = [string]$u.DriverManufacturer; model = [string]$u.DriverModel; version = [string]$u.DriverVersion;\n        release_date = [string]$u.DriverVerDate; hardware_ids = $ids }\n    }\n    $updateStatus = 'complete'\n  } catch { $updateStatus = 'error'; $updateError = $_.Exception.Message }\n}\n@{\n schema = 'oplague.hardware-snapshot.v1'; collected_at = [DateTime]::UtcNow.ToString('o')\n host = @{ manufacturer = $cs.Manufacturer; model = $cs.Model; os_name = $os.Caption; version = $os.Version; build_number = $os.BuildNumber; architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() }\n firmware = @{ vendor = $bios.Manufacturer; version = $bios.SMBIOSBIOSVersion; release_date = $bios.ReleaseDate; smbios_version = \"$($bios.SMBIOSMajorVersion).$($bios.SMBIOSMinorVersion)\"; secure_boot = $secureBoot; tpm_present = $tpmPresent }\n cpu = @{ name = $cpu.Name; cores = $cpu.NumberOfCores; logical_processors = $cpu.NumberOfLogicalProcessors; max_clock_mhz = $cpu.MaxClockSpeed; load_percent = $cpu.LoadPercentage; virtualization_firmware_enabled = $cpu.VirtualizationFirmwareEnabled }\n memory = @{ total_bytes = [uint64]$cs.TotalPhysicalMemory; free_bytes = [uint64]$memOS.FreePhysicalMemory * 1024; modules = $memory }\n gpus = $gpus; devices = $devices; drivers = $drivers; thermal_zones = $thermal\n power = @{ active_scheme = $power }; battery = $battery; processes = $processes\n driver_updates = $updates; driver_update_discovery_status = $updateStatus; driver_update_discovery_error = $updateError\n} | ConvertTo-Json -Depth 8 -Compress\n"
+craft collect_windows_snapshot() {
+    # Run fixed read-only Windows CIM/PnP/firmware queries.
+    if (os["name"] != "nt") {
+        # py-stmt: raise RuntimeError('Live collection is Windows-only; use --snapshot for offline analysis.')
+    }
+    if (not ((10 <= timeout_seconds) and (timeout_seconds <= 300))) {
+        # py-stmt: raise ValueError('timeout_seconds must be between 10 and 300')
+    }
+    make env := os["environ"]["copy"]()
+    # py-assign: env['OPLAGUE_DISCOVER_DRIVER_UPDATES'] = '1' if discover_driver_updates else '0'
+    vary _tmp_assign := pick(discover_driver_updates, "1", "0")
+    make result := subprocess["run"](["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _POWERSHELL_PROBE], true, true, "utf-8", "replace", timeout_seconds, false, env)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError((result.stderr or result.stdout or 'Hardware probe failed').strip()[:2000])
+    }
+    make value := json["loads"](result["stdout"]["lstrip"]("﻿"))
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise RuntimeError('PowerShell probe returned an unexpected JSON shape')
+    }
+    yield value
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("OPlague 15-subsystem hardware/game diagnostics (read only)")
+    make _ := parser["add_argument"]("--snapshot", "previously captured hardware snapshot JSON")
+    make _ := parser["add_argument"]("--driver-catalog", "local exact-ID driver catalog JSON")
+    make _ := parser["add_argument"]("--benchmark", "FPS or frametime benchmark JSON")
+    make _ := parser["add_argument"]("--game", "append", [], "extra process name to detect")
+    make _ := parser["add_argument"]("--discover-windows-update-drivers", "store_true", "search Windows Update for driver candidates; metadata only, no download/install")
+    make _ := parser["add_argument"]("--include-hardware-ids", "store_true", "retain exact IDs in exported report")
+    make _ := parser["add_argument"]("--output", "write report JSON to this path")
+    make _ := parser["add_argument"]("--timeout", int, 90)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make snapshot := pick(args["snapshot"], load_json_object(args["snapshot"]), collect_windows_snapshot(args["discover_windows_update_drivers"], args["timeout"]))
+    make benchmark := pick(args["benchmark"], load_json_object(args["benchmark"]), nothing)
+    vary report := build_report(snapshot, benchmark, load_driver_catalog(args["driver_catalog"]), args["game"])
+    if (not args["include_hardware_ids"]) {
+        change report := redact_report(report)
+    }
+    make rendered := (json["dumps"](report, false, 2) + "\n")
+    if args["output"] {
+        make destination := Path(args["output"])["expanduser"]()
+        make _ := destination["parent"]["mkdir"](true, true)
+        make _ := destination["write_text"](rendered, "utf-8")
+        emit "OPlague report written to " ++ text(destination)
+    } else {
+        make _ := sys["stdout"]["write"](rendered)
+    }
+    yield 0
+    # py-except (OSError, RuntimeError, ValueError, TypeError, json.JSONDecodeError, subprocess.TimeoutExpired)
+    emit "OPlague hardware stack: " ++ text(error)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

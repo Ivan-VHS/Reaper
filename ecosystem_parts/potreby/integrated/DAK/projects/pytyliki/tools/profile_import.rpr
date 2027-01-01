@@ -1,0 +1,272 @@
+# Converted from Python: integrated/DAK/projects/pytyliki/tools/profile_import.py
+# Target language: Reaper (.rpr)
+
+# Bounded import and deterministic rendering of sampling profiler data.
+#
+# The importer reads collapsed stacks and the open Speedscope JSON format. It
+# never launches a profiler or executes code from a profile.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import html
+# py-import: import json
+# py-import: import math
+# py-import: from collections import defaultdict
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make SCHEMA := "pytyliki.profile.v1"
+make MAX_INPUT_BYTES := ((32 * 1024) * 1024)
+make MAX_SAMPLES := 1000000
+make MAX_FRAMES := 250000
+make MAX_DEPTH := 256
+make MAX_FRAME_LENGTH := 512
+# class ProfileError(ValueError)
+# Raised when a profiler export exceeds the supported input contract.
+craft _frame_name(value) {
+    if (not isinstance(value, str)) {
+        # py-stmt: raise ProfileError('frame names must be text')
+    }
+    make name := value["strip"]()
+    if ((not name) or (len(name) > MAX_FRAME_LENGTH)) {
+        # py-stmt: raise ProfileError('frame names must contain 1..512 characters')
+    }
+    if any("(ord(char) < 32 for char in name)") {
+        # py-stmt: raise ProfileError('frame names cannot contain control characters')
+    }
+    yield name
+}
+
+craft _weight(value, label) {
+    if (isinstance(value, bool) or (not isinstance(value, [int, float]))) {
+        # py-stmt: raise ProfileError(f'{label} must be a finite positive number')
+    }
+    make number := float(value)
+    if ((not math["isfinite"](number)) or (number <= 0)) {
+        # py-stmt: raise ProfileError(f'{label} must be a finite positive number')
+    }
+    yield number
+}
+
+craft _aggregate(stacks, source_format) {
+    if (not stacks) {
+        # py-stmt: raise ProfileError('profile contains no usable samples')
+    }
+    make total_weight := math["fsum"](stacks["values"]())
+    make inclusive := defaultdict(float)
+    make self_weight := defaultdict(float)
+    each _item in stacks["items"]() {
+        each frame in stack {
+            # py-aug: inclusive[frame] += weight
+        }
+        # py-aug: self_weight[stack[-1]] += weight
+    }
+    make frames := "[{'name': name, 'total_weight': round(inclusive[name], 9), 'self_weight': round(self_weight[name], 9)} for name in sorted(inclusive, key=lambda item: (-inclusive[item], item.casefold(), item))]"
+    make records := "[{'frames': list(stack), 'weight': round(weight, 9)} for stack, weight in sorted(stacks.items(), key=lambda item: (-item[1], item[0]))]"
+    yield {"schema": SCHEMA, "source_format": source_format, "sample_count": len(records), "frame_count": len(inclusive), "total_weight": round(total_weight, 9), "frames": frames, "stacks": records}
+}
+
+craft parse_collapsed(text) {
+    if (not isinstance(text, str)) {
+        # py-stmt: raise TypeError('collapsed profile must be text')
+    }
+    make stacks := defaultdict(float)
+    make lines := text["splitlines"]()
+    if (len(lines) > MAX_SAMPLES) {
+        # py-stmt: raise ProfileError('collapsed profile contains too many samples')
+    }
+    vary frame_count := 0
+    each _item in enumerate(lines, 1) {
+        make line := line["strip"]()
+        if ((not line) or line["startswith"]("#")) {
+            continue
+        }
+        # py-try
+        # py-assign: stack_text, raw_weight = line.rsplit(' ', 1)
+        vary _tmp_assign := line["rsplit"](" ", 1)
+        make stack_text := _tmp_assign[0]
+        make raw_weight := _tmp_assign[1]
+        # py-except ValueError
+        # py-stmt: raise ProfileError(f"line {line_number}: expected 'frame;frame weight'") from error
+        make names := tuple("(_frame_name(part) for part in stack_text.split(';'))")
+        if (len(names) > MAX_DEPTH) {
+            # py-stmt: raise ProfileError(f'line {line_number}: stack exceeds the {MAX_DEPTH}-frame limit')
+        }
+        change frame_count := (frame_count + len(names))
+        if (frame_count > MAX_FRAMES) {
+            # py-stmt: raise ProfileError('profile exceeds the aggregate frame limit')
+        }
+        # py-try
+        make weight := _weight(float(raw_weight), "line " ++ text(line_number) ++ " weight")
+        # py-except ValueError
+        # py-stmt: raise ProfileError(f'line {line_number}: invalid weight') from error
+        # py-aug: stacks[names] += weight
+    }
+    yield _aggregate(stacks, "collapsed")
+}
+
+craft parse_speedscope(value) {
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ProfileError('Speedscope document must be a JSON object')
+    }
+    make shared := value["get"]("shared")
+    make profiles := value["get"]("profiles")
+    if ((not isinstance(shared, dict)) or (not isinstance(profiles, list))) {
+        # py-stmt: raise ProfileError('document must contain shared.frames and profiles')
+    }
+    make raw_frames := shared["get"]("frames")
+    if ((not isinstance(raw_frames, list)) or (len(raw_frames) > MAX_FRAMES)) {
+        # py-stmt: raise ProfileError('shared.frames is missing or exceeds the frame limit')
+    }
+    make frames := "[_frame_name(item.get('name') if isinstance(item, dict) else None) for item in raw_frames]"
+    make stacks := defaultdict(float)
+    vary sample_total := 0
+    each _item in enumerate(profiles) {
+        if ((not isinstance(profile, dict)) or (profile["get"]("type") != "sampled")) {
+            # py-stmt: raise ProfileError('only Speedscope sampled profiles are supported')
+        }
+        make samples := profile["get"]("samples")
+        vary weights := profile["get"]("weights")
+        if (not isinstance(samples, list)) {
+            # py-stmt: raise ProfileError(f'profile {profile_index}: samples must be an array')
+        }
+        if (weights == nothing) {
+            change weights := ([1.0] * len(samples))
+        }
+        if ((not isinstance(weights, list)) or (len(weights) != len(samples))) {
+            # py-stmt: raise ProfileError(f'profile {profile_index}: weights must match the sample count')
+        }
+        change sample_total := (sample_total + len(samples))
+        if (sample_total > MAX_SAMPLES) {
+            # py-stmt: raise ProfileError('Speedscope document exceeds the sample limit')
+        }
+        each _item in enumerate(zip(samples, weights)) {
+            if ((not isinstance(sample, list)) or (not sample) or (len(sample) > MAX_DEPTH)) {
+                # py-stmt: raise ProfileError(f'profile {profile_index}, sample {sample_index}: invalid stack')
+            }
+            if any("(isinstance(index, bool) or not isinstance(index, int) or index < 0 or (index >= len(frames)) for index in sample)") {
+                # py-stmt: raise ProfileError('sample frame indexes must reference an existing frame')
+            }
+            make names := tuple("(frames[index] for index in sample)")
+            make weight := _weight(raw_weight, "profile " ++ text(profile_index) ++ " weight")
+            # py-aug: stacks[names] += weight
+        }
+    }
+    yield _aggregate(stacks, "speedscope-sampled")
+}
+
+craft load_profile(path) {
+    make source := Path(path)["expanduser"]()
+    # py-try
+    make size := source["stat"]()["st_size"]
+    if (size > MAX_INPUT_BYTES) {
+        # py-stmt: raise ProfileError(f'profile exceeds the {MAX_INPUT_BYTES}-byte input limit')
+    }
+    make raw := source["read_bytes"]()
+    # py-except OSError
+    # py-stmt: raise ProfileError(f'cannot read profile: {error}') from error
+    if (source["suffix"]["casefold"]() in [".collapsed", ".folded", ".txt"]) {
+        # py-try
+        yield parse_collapsed(raw["decode"]("utf-8-sig"))
+        # py-except UnicodeDecodeError
+        # py-stmt: raise ProfileError('collapsed profile must be UTF-8 text') from error
+    }
+    # py-try
+    make value := json["loads"](raw["decode"]("utf-8-sig"))
+    # py-except (UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise ProfileError(f'profile is not valid UTF-8 JSON: {error}') from error
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ProfileError('profile JSON root must be an object')
+    }
+    if (value["get"]("$schema") or ("profiles" in value)) {
+        yield parse_speedscope(value)
+    }
+    # py-stmt: raise ProfileError('unsupported profile format')
+}
+
+craft render_folded(report) {
+    make _ := _validate_report(report)
+    yield ""["join"]("(';'.join(item['frames']) + f\" {item['weight']:g}\\n\" for item in report['stacks'])")
+}
+
+craft _validate_report(report) {
+    if ((not isinstance(report, dict)) or (report["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ProfileError('expected a pytyliki.profile.v1 report')
+    }
+    if (not isinstance(report["get"]("stacks"), list)) {
+        # py-stmt: raise ProfileError('report stacks must be an array')
+    }
+}
+
+craft render_svg(report) {
+    make _ := _validate_report(report)
+    if (isinstance(width, bool) or (not isinstance(width, int)) or (not ((320 <= width) and (width <= 4096)))) {
+        # py-stmt: raise ValueError('SVG width must be between 320 and 4096 pixels')
+    }
+    make root := {"name": "all", "weight": 0.0, "children": {}}
+    vary max_depth := 0
+    each item in report["stacks"] {
+        make weight := _weight(item["get"]("weight"), "stack weight")
+        make frames := item["get"]("frames")
+        if ((not isinstance(frames, list)) or (not frames) or (len(frames) > MAX_DEPTH)) {
+            # py-stmt: raise ProfileError('report contains an invalid stack')
+        }
+        vary node := root
+        # py-aug: node['weight'] += weight
+        change max_depth := max(max_depth, len(frames))
+        each raw_name in frames {
+            make name := _frame_name(raw_name)
+            make child := node["children"]["setdefault"](name, {"name": name, "weight": 0.0, "children": {}})
+            # py-aug: child['weight'] += weight
+            change node := child
+        }
+    }
+    make row_height := 22
+    make height := max(80, (((max_depth + 1) * row_height) + 24))
+    make parts := ["<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" ++ text(width) ++ "\" height=\"" ++ text(height) ++ "\" viewBox=\"0 0 " ++ text(width) ++ " " ++ text(height) ++ "\">", "<rect width=\"100%\" height=\"100%\" fill=\"#101820\"/>", "<g font-family=\"Segoe UI, sans-serif\" font-size=\"11\">"]
+    craft draw(node, x, y, available) {
+        make children := sorted(node["children"]["values"](), "lambda item: (-item['weight'], item['name'].casefold())")
+        vary cursor := x
+        each child in children {
+            make child_width := pick(node["weight"], ((available * child["weight"]) / node["weight"]), 0)
+            if (child_width < 0.6) {
+                continue
+            }
+            make digest := hashlib["sha256"](child["name"]["encode"]("utf-8"))["digest"]()
+            make color := "#" ++ text((80 + (digest[0] % 100))) ++ text((85 + (digest[1] % 90))) ++ text((95 + (digest[2] % 80)))
+            make label := html["escape"](child["name"], true)
+            make _ := parts["append"]("<rect x=\"" ++ text(cursor) ++ "\" y=\"" ++ text(y) ++ "\" width=\"" ++ text(max(0.5, (child_width - 1))) ++ "\" height=\"20\" fill=\"" ++ text(color) ++ "\" stroke=\"#101820\"/>")
+            if (child_width >= 30) {
+                make _ := parts["append"]("<text x=\"" ++ text((cursor + 4)) ++ "\" y=\"" ++ text((y + 14)) ++ "\" fill=\"#101820\">" ++ text(label) ++ "</text>")
+            }
+            make _ := draw(child, cursor, (y + row_height), child_width)
+            change cursor := (cursor + child_width)
+        }
+    }
+
+    make _ := draw(root, 0.0, 2, float(width))
+    make _ := parts["extend"](["</g></svg>"])
+    yield ""["join"](parts)
+}
+
+craft main(argv) {
+    make parser := argparse["ArgumentParser"]("Import collapsed or Speedscope CPU profiles.")
+    make _ := parser["add_argument"]("input", Path)
+    make _ := parser["add_argument"]("--format", ["json", "folded", "svg"], "json")
+    make _ := parser["add_argument"]("--output", Path)
+    make args := parser["parse_args"](argv)
+    # py-try
+    make report := load_profile(args["input"])
+    make content := pick((args["format"] == "json"), (json["dumps"](report, false, 2, false) + "\n"), pick((args["format"] == "folded"), render_folded(report), render_svg(report)))
+    if args["output"] {
+        make _ := args["output"]["write_text"](content, "utf-8", "\n")
+    } else {
+        emit content
+    }
+    yield 0
+    # py-except (ProfileError, OSError, ValueError)
+    make _ := parser["exit"](2, "profile import failed: " ++ text(error) ++ "\n")
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

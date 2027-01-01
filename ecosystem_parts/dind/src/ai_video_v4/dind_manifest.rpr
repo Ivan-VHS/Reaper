@@ -1,0 +1,37 @@
+# DIND package metadata is exposed as Reaper code to keep application logic .rpr-native.
+
+export craft package_manifest() {
+    yield {
+        "name": "DIND AI Video Engine",
+        "version": "4.1.0",
+        "language": "Reaper .rpr",
+        "entrypoint": "dind_main.rpr",
+        "source_modules": [
+            "dind_contracts.rpr",
+            "dind_director.rpr",
+            "dind_studio.rpr",
+            "dind_styles.rpr",
+            "dind_anime_keying.rpr",
+            "dind_prompts.rpr",
+            "dind_storyboard.rpr",
+            "dind_animation.rpr",
+            "dind_temporal.rpr",
+            "dind_provider.rpr",
+            "dind_compositing.rpr",
+            "dind_anatomy.rpr",
+            "dind_optics.rpr",
+            "dind_quality.rpr",
+            "dind_generation.rpr",
+            "dind_nle.rpr",
+            "dind_main.rpr",
+            "dind_video_nle.rpr",
+            "dind_vfx_cgi.rpr",
+            "optics_profiles.rpr"
+        ],
+        "provider_execution": "external_trusted_host_required",
+        "generic_provider_adapters": true,
+        "prompt_to_storyboard": "host_action_contract",
+        "verified_runtime_execution": false,
+        "audio_generation": "not_included"
+    }
+}

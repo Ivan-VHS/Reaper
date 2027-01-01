@@ -1,0 +1,69 @@
+import "../research/omnipotence_paradox.rpr" as paradox
+
+make essential_classical := ["logically-possible", "essential", "classical", false]
+make essential_conflicted := ["logically-possible", "essential", "classical", true]
+make contingent_classical := ["logically-possible", "contingent", "classical", true]
+make contingent_without_limitation := ["logically-possible", "contingent", "classical", false]
+make unrestricted_classical := ["unrestricted-descriptions", "essential", "classical", false]
+make nonclassical_profile := ["logically-possible", "essential", "nonclassical", false]
+
+assert(paradox["kaskad_omni_profile_valid"](essential_classical), "essential classical profile")
+assert(paradox["kaskad_omni_profile_valid"](contingent_classical), "contingent classical profile")
+assert(not paradox["kaskad_omni_profile_valid"](["unknown", "essential", "classical", false]), "unknown scope rejected")
+assert(not paradox["kaskad_omni_profile_valid"](["logically-possible", "essential"]), "short profile rejected")
+
+assert(
+    paradox["kaskad_omni_paradox_decision"](essential_classical, false, false, false) == "problematic-stone-excluded-as-impossible-task",
+    "classical profile excludes an incoherent target task"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](essential_classical, true, true, false) == "contradicts-essential-omnipotence-premise",
+    "creation followed by inability conflicts with essential omnipotence"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](essential_classical, true, false, true) == "essential-capacity-failure-at-creation",
+    "a possible task that cannot be created conflicts with essential omnipotence"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](essential_classical, true, true, true) == "candidate-does-not-satisfy-unliftable-description",
+    "a liftable candidate is not the requested stone"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](essential_conflicted, true, true, false) == "profile-conflict-essential-vs-self-limitation",
+    "essential persistence and admitted self-limitation need reconciliation"
+)
+
+assert(
+    paradox["kaskad_omni_paradox_decision"](contingent_classical, false, false, false) == "problematic-stone-excluded-as-impossible-task",
+    "logical possibility is checked before contingent capability"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](contingent_classical, true, true, false) == "contingent-omnipotence-ends-after-creation",
+    "contingent self-limitation may explain later inability"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](contingent_without_limitation, true, true, false) == "capacity-loss-not-explained-by-profile",
+    "capacity loss requires an explicit self-limitation account"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](unrestricted_classical, true, true, false) == "unrestricted-task-domain-underdefined",
+    "unrestricted descriptions are not silently treated as classical tasks"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](nonclassical_profile, true, true, false) == "requires-explicit-nonclassical-semantics",
+    "nonclassical claims require declared semantics"
+)
+assert(
+    paradox["kaskad_omni_paradox_decision"](essential_classical, "yes", true, false) == "deny-invalid-capability-state",
+    "malformed task possibility rejected"
+)
+
+assert(paradox["kaskad_omni_inference_gap"](true, true, false) == "conditional-future-limitation-only", "future conditional does not establish current inability")
+assert(paradox["kaskad_omni_inference_gap"](true, true, true) == "actual-limitation-asserted-separately", "actual inability is a separate premise")
+assert(paradox["kaskad_omni_inference_gap"](false, true, false) == "no-limitation-inference", "no creation means no sequence inference")
+assert(paradox["kaskad_omni_inference_gap"](true, true, "false") == "deny-invalid-inference-input", "malformed inference input rejected")
+
+assert(paradox["kaskad_omni_evidence_status"]() == "application-model-not-theorem", "research status remains non-theorem")
+assert(not paradox["kaskad_omni_claim_promotion_allowed"](), "model cannot promote a claim")
+
+emit "KASKAD_OMNIPOTENCE_PARADOX_V1:PASS"

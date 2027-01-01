@@ -1,0 +1,38 @@
+# Converted from Zig: zig/src/root.zig
+# Target language: Reaper (.rpr)
+
+make std := @import("std")
+
+# zig: export fn ivhs_kaskad_zig_abi_version() callconv(.c) u32 {
+    yield 1
+}
+
+# / Computes a*b+c with exact u64 arithmetic.
+# / Status: 0 success, 1 null output, 2 overflow.
+# zig: export fn ivhs_kaskad_checked_mul_add_u64(
+    # zig: a: u64,
+    # zig: b: u64,
+    # zig: c: u64,
+    # zig: out: ?*u64,
+# zig: ) callconv(.c) u8 {
+    make destination := out orelse return 1
+    make maximum := std.math.maxInt(u64)
+    # zig: if (a != 0 and b > maximum / a) return 2;
+    make product := a * b
+    # zig: if (c > maximum - product) return 2;
+    # zig: destination.* = product + c;
+    yield 0
+}
+
+# zig: test "checked multiply-add keeps exact integer results" {
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 0), ivhs_kaskad_checked_mul_add_u64(7, 9, 4, &result));
+    # zig: try std.testing.expectEqual(@as(u64, 67), result);
+}
+
+# zig: test "checked multiply-add rejects both overflow stages" {
+    vary result := 0
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_kaskad_checked_mul_add_u64(std.math.maxInt(u64), 2, 0, &result));
+    # zig: try std.testing.expectEqual(@as(u8, 2), ivhs_kaskad_checked_mul_add_u64(1, 1, std.math.maxInt(u64), &result));
+    # zig: try std.testing.expectEqual(@as(u8, 1), ivhs_kaskad_checked_mul_add_u64(1, 1, 1, null));
+}

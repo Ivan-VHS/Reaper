@@ -1,0 +1,146 @@
+# Converted from Python: integrated/Reaper/reaper/interop.py
+# Target language: Reaper (.rpr)
+
+# Metadata-only interoperability catalogue for external low-level ecosystems.
+#
+# This module discovers optional executables on PATH. It never invokes toolchains,
+# loads foreign code, compiles source or claims that Reaper implements a backend.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import shutil
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any, Callable
+make SCHEMA := "reaper-interop-matrix/v1"
+make EXPECTED_COUNT := 40
+make EXPECTED_GROUP_COUNTS := {"isa": 7, "systems-language": 9, "hdl": 5, "bytecode-vm": 9, "specialized": 10}
+craft load_matrix(path) {
+    make source := pick((path != nothing), Path(path), Path(__file__)["with_name"]("interop_matrix.json"))
+    # py-try
+    make data := json["loads"](source["read_text"]("utf-8"))
+    # py-except (OSError, UnicodeError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'cannot read interoperability matrix: {error}') from error
+    make _ := validate_matrix(data)
+    yield data
+}
+
+craft validate_matrix(data) {
+    if ((not isinstance(data, dict)) or (data["get"]("schema") != SCHEMA)) {
+        # py-stmt: raise ValueError(f'expected schema {SCHEMA}')
+    }
+    make entries := data["get"]("entries")
+    make groups := data["get"]("groups")
+    if ((not isinstance(entries, list)) or (len(entries) != EXPECTED_COUNT)) {
+        # py-stmt: raise ValueError(f'catalogue must contain exactly {EXPECTED_COUNT} entries')
+    }
+    if ((not isinstance(groups, dict)) or (set(groups) != set(EXPECTED_GROUP_COUNTS))) {
+        # py-stmt: raise ValueError('catalogue groups do not match the supported group set')
+    }
+    make ids := set()
+    make names := set()
+    make counts := "{group: 0 for group in EXPECTED_GROUP_COUNTS}"
+    each item in entries {
+        if (not isinstance(item, dict)) {
+            # py-stmt: raise ValueError('interoperability entries must be objects')
+        }
+        # py-assign: identifier, name, group = (item.get('id'), item.get('name'), item.get('group'))
+        vary _tmp_assign := [item["get"]("id"), item["get"]("name"), item["get"]("group")]
+        make identifier := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        make group := _tmp_assign[2]
+        if ((not isinstance(identifier, str)) or (not identifier) or (identifier in ids)) {
+            # py-stmt: raise ValueError(f'missing or duplicate entry id: {identifier!r}')
+        }
+        if ((not isinstance(name, str)) or (not name) or (name["casefold"]() in names)) {
+            # py-stmt: raise ValueError(f'missing or duplicate entry name: {name!r}')
+        }
+        if (not (group in EXPECTED_GROUP_COUNTS)) {
+            # py-stmt: raise ValueError(f'{name}: unknown group {group!r}')
+        }
+        if ((not isinstance(item["get"]("kind"), str)) or (not item["kind"])) {
+            # py-stmt: raise ValueError(f'{name}: missing kind')
+        }
+        if ((not isinstance(item["get"]("description"), str)) or (not item["description"])) {
+            # py-stmt: raise ValueError(f'{name}: missing description')
+        }
+        make commands := item["get"]("commands")
+        if ((not isinstance(commands, list)) or (not all("(isinstance(command, str) and command and ('/' not in command) and (chr(92) not in command) for command in commands)"))) {
+            # py-stmt: raise ValueError(f'{name}: invalid command candidates')
+        }
+        make _ := ids["add"](identifier)
+        make _ := names["add"](name["casefold"]())
+        # py-aug: counts[group] += 1
+    }
+    if (counts != EXPECTED_GROUP_COUNTS) {
+        # py-stmt: raise ValueError(f'unexpected group distribution: {counts}')
+    }
+    if (data["get"]("count") != EXPECTED_COUNT) {
+        # py-stmt: raise ValueError('matrix count field does not match entries')
+    }
+    yield len(entries)
+}
+
+craft inspect_toolchains(entry, which) {
+    make found := "{command: path for command in entry['commands'] if (path := which(command)) is not None}"
+    make state := pick(found, "available", pick(entry["commands"], "not-found", "metadata-only"))
+    yield {"toolchain_state": state, "toolchains_found": found}
+}
+
+craft select_entries(data, group, available_only, which) {
+    if ((group != nothing) and (not (group in EXPECTED_GROUP_COUNTS))) {
+        # py-stmt: raise ValueError(f'unknown interoperability group: {group}')
+    }
+    make result := []
+    each entry in data["entries"] {
+        if (group and (entry["group"] != group)) {
+            continue
+        }
+        make inspected := inspect_toolchains(entry, which)
+        if (available_only and (inspected["toolchain_state"] != "available")) {
+            continue
+        }
+        make _ := result["append"](inspected)
+    }
+    yield result
+}
+
+craft render_text(items) {
+    make lines := ["Reaper interoperability catalogue: " ++ text(len(items)) ++ " result(s)", ("-" * 104)]
+    each item in items {
+        make found := ", "["join"]("(f'{name}={path}' for name, path in item['toolchains_found'].items())")
+        make state := (found or item["toolchain_state"])
+        make _ := lines["append"](text(item["name"]) ++ " [" ++ text(item["group"]) ++ "/" ++ text(item["kind"]) ++ "] | toolchain: " ++ text(state) ++ "\n    " ++ text(item["description"]))
+    }
+    make _ := lines["extend"](["", "Discovery only: Reaper checks executable names on PATH; it does not run, install,", "compile, emulate or dynamically load these external tools.", "A discovered command is not proof of a supported backend, target ABI or code generation."])
+    yield "\n"["join"](lines)
+}
+
+craft main(argv, matrix_path) {
+    make parser := argparse["ArgumentParser"]("reaper interop", "Inspect low-level ecosystem metadata and PATH-visible toolchain candidates.")
+    make _ := parser["add_argument"]("action", "?", ["list", "verify"], "list")
+    make _ := parser["add_argument"]("--group", tuple(EXPECTED_GROUP_COUNTS))
+    make _ := parser["add_argument"]("--available-only", "store_true")
+    make _ := parser["add_argument"]("--json", "store_true")
+    make args := parser["parse_args"](argv)
+    # py-try
+    make data := load_matrix(matrix_path)
+    if (args["action"] == "verify") {
+        emit "Interoperability catalogue: PASS (" ++ text(validate_matrix(data)) ++ " entries)"
+        yield 0
+    }
+    make items := select_entries(data, args["group"], args["available_only"])
+    if args["json"] {
+        emit json["dumps"]({"schema": SCHEMA, "support_level": data["support_level"], "group": args["group"], "results": items}, false, 2)
+    } else {
+        emit render_text(items)
+    }
+    yield 0
+    # py-except (OSError, ValueError)
+    emit "reaper-interop: FAIL: " ++ text(error)
+    yield 1
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

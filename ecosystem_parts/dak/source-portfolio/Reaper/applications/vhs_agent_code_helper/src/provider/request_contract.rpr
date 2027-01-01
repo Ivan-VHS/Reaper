@@ -1,0 +1,61 @@
+# Typed-by-contract request envelope. No API key is stored in this value.
+# The native host resolves OPENAI_API_KEY by a secret reference.
+
+export craft valid_model_name(model) {
+    yield kind(model) == "text" and size(trim(model)) > 0 and size(model) <= 128
+}
+
+export craft valid_prompt(instructions, input) {
+    yield kind(instructions) == "text" and
+        kind(input) == "text" and
+        size(instructions) <= 12000 and
+        size(input) > 0 and
+        size(input) <= 24000
+}
+
+export craft build_request(model, instructions, input, previous_response_id) {
+    when not valid_model_name(model) {
+        yield ["error", "Model name must contain 1..128 characters."]
+    }
+    when not valid_prompt(instructions, input) {
+        yield ["error", "Instructions or input exceeds its configured bound."]
+    }
+    when kind(previous_response_id) != "text" or size(previous_response_id) > 256 {
+        yield ["error", "Previous response id is invalid."]
+    }
+
+    make request := {
+        "schema": "reaper.responses-request.v1",
+        "method": "POST",
+        "endpoint": "https://api.openai.com/v1/responses",
+        "credential_reference": "OPENAI_API_KEY",
+        "model": trim(model),
+        "instructions": instructions,
+        "input": input,
+        "previous_response_id": previous_response_id,
+        "stream": true,
+        "timeout_ms": 45000,
+        "max_request_bytes": 32768,
+        "max_response_bytes": 1048576,
+        "verify_tls_peer": true,
+        "verify_tls_hostname": true,
+        "follow_redirects": false,
+        "automatic_retries": false
+    }
+    yield ["ok", request]
+}
+
+export craft request_contract_valid(request) {
+    when kind(request) != "map" { yield false }
+    when request["schema"] != "reaper.responses-request.v1" { yield false }
+    when request["method"] != "POST" { yield false }
+    when request["endpoint"] != "https://api.openai.com/v1/responses" { yield false }
+    when request["credential_reference"] != "OPENAI_API_KEY" { yield false }
+    when not valid_model_name(request["model"]) { yield false }
+    when not valid_prompt(request["instructions"], request["input"]) { yield false }
+    when request["stream"] != true { yield false }
+    when request["verify_tls_peer"] != true or request["verify_tls_hostname"] != true { yield false }
+    when request["follow_redirects"] != false or request["automatic_retries"] != false { yield false }
+    when request["max_request_bytes"] > 32768 or request["max_response_bytes"] > 1048576 { yield false }
+    yield true
+}

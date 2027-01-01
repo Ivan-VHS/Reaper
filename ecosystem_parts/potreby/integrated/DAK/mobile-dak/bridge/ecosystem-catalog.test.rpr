@@ -1,0 +1,64 @@
+# Converted from JavaScript Module: integrated/DAK/mobile-dak/bridge/ecosystem-catalog.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from "node:test";
+# mjs: import assert from "node:assert/strict";
+# mjs: import { readFile } from "node:fs/promises";
+
+make root := new URL("../", import.meta.url)
+make catalog := JSON.parse(await readFile(new URL("contracts/ecosystem-catalog.v1.json", root), "utf8"))
+make adapters := JSON.parse(await readFile(new URL("contracts/repository-adapters.v1.json", root), "utf8"))
+
+# mjs: test("ecosystem catalogue has exactly the ten canonical DAK repositories", () => {
+  # mjs: assert.equal(catalog.contract, "dak-anthem.ecosystem-catalog.v1");
+  # mjs: assert.equal(catalog.version, 1);
+  # mjs: assert.deepEqual(
+    # mjs: catalog.products.map((item) => item.repository).sort(),
+    # mjs: [
+      # mjs: "Ivan-VHS/DAK",
+      # mjs: "Ivan-VHS/Kaskad",
+      # mjs: "Ivan-VHS/Kungen",
+      # mjs: "Ivan-VHS/MEMENTO",
+      # mjs: "Ivan-VHS/OPlague",
+      # mjs: "Ivan-VHS/Pytyliki",
+      # mjs: "Ivan-VHS/Reaper",
+      # mjs: "Ivan-VHS/SAM",
+      # mjs: "Ivan-VHS/VentuSample",
+      # mjs: "Ivan-VHS/Ynifed"
+    # mjs: ].sort()
+  # mjs: );
+# mjs: });
+
+# mjs: test("every catalogue entry has explicit mobile scope and an https repository link", () => {
+  # mjs: for (const product of catalog.products) {
+    # mjs: assert.ok(product.mobile?.status, product.id);
+    # mjs: assert.ok(product.summary, product.id);
+    # mjs: assert.match(product.links?.repository ?? "", /^https:\/\/github\.com\/Ivan-VHS\//, product.id);
+    # mjs: assert.ok(Array.isArray(product.mobile.available), product.id);
+    # mjs: assert.ok(Array.isArray(product.mobile.notAvailable), product.id);
+  }
+# mjs: });
+
+# mjs: test("MEMENTO is the only persistent task/memo/alert pocket adapter", () => {
+  make entry := adapters.adapters.find((item) => item.id === "memento.rift")
+  # mjs: assert.ok(entry);
+  # mjs: assert.equal(entry.status, "native-local-rift-capsule-adapter-implemented");
+  # mjs: assert.match(entry.implementation.join(" "), /memento_pocket_jni\.cpp/);
+  # mjs: assert.ok(entry.not_provided.some((item) => item.includes("cloud synchronization")));
+  # mjs: assert.ok(entry.not_provided.some((item) => item.includes("notification")));
+# mjs: });
+
+# mjs: test("sensitive peer products remain non-mutating in the mobile catalogue", () => {
+  make oplague := catalog.products.find((item) => item.id === "oplague")
+  make sam := catalog.products.find((item) => item.id === "sam")
+  # mjs: assert.ok(oplague.mobile.notAvailable.some((item) => item.toLowerCase().includes("installation")));
+  # mjs: assert.ok(sam.mobile.notAvailable.some((item) => item.toLowerCase().includes("merge")));
+# mjs: });
+
+# mjs: test("catalogue references only valid https product links", () => {
+  # mjs: for (const product of catalog.products) {
+    # mjs: for (const url of Object.values(product.links ?? {})) {
+      # mjs: assert.match(url, /^https:\/\//, product.id);
+    }
+  }
+# mjs: });

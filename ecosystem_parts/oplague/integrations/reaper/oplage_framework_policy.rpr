@@ -1,0 +1,57 @@
+# Reaper is the declarative policy layer for the OPlague framework stack.
+# Inputs are caller-supplied values. This program performs no I/O and no host action.
+
+craft token_valid(value, maximum) {
+    when kind(value) != "text" { yield false }
+    when size(value) == 0 or size(value) > maximum { yield false }
+    yield true
+}
+
+craft action_allowed(action) {
+    when kind(action) != "text" { yield false }
+    when action == "inspect" or action == "compare" or action == "export-report" or action == "validate-package" or action == "verify-evidence" {
+        yield true
+    }
+    yield false
+}
+
+# Request layout:
+# [schema, action, provider, source_id, payload_bytes, digest, validation_state]
+craft request_valid(request) {
+    when kind(request) != "list" or size(request) != 7 { yield false }
+    when request[0] != "oplague.frameworks.v1" { yield false }
+    when not token_valid(request[1], 64) or not action_allowed(request[1]) { yield false }
+    when not token_valid(request[2], 128) or not token_valid(request[3], 256) { yield false }
+    when kind(request[4]) != "number" or request[4] % 1 != 0 { yield false }
+    when request[4] < 0 or request[4] > 1048576 { yield false }
+    when kind(request[5]) != "text" or size(request[5]) != 64 { yield false }
+    when kind(request[6]) != "text" { yield false }
+    when request[6] != "valid" and request[6] != "invalid" and request[6] != "unknown" and request[6] != "unavailable" { yield false }
+    yield true
+}
+
+craft trust_label(digest_valid, signature_valid, publisher_trusted, compatibility_verified) {
+    when kind(digest_valid) != "boolean" or kind(signature_valid) != "boolean" or kind(publisher_trusted) != "boolean" or kind(compatibility_verified) != "boolean" {
+        yield "invalid-claims"
+    }
+    when not digest_valid { yield "digest-invalid" }
+    when not signature_valid { yield "signature-not-valid" }
+    when not publisher_trusted { yield "publisher-not-trusted" }
+    when not compatibility_verified { yield "compatibility-unverified" }
+    yield "review-required"
+}
+
+make valid_request := ["oplague.frameworks.v1", "inspect", "OPlague", "pnp.inventory", 4096, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid"]
+make forbidden_request := ["oplague.frameworks.v1", "install-driver", "OPlague", "pnp.inventory", 4096, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid"]
+make oversized_request := ["oplague.frameworks.v1", "inspect", "OPlague", "pnp.inventory", 1048577, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid"]
+make unknown_request := ["oplague.frameworks.v1", "inspect", "OPlague", "pnp.inventory", 4096, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "unknown-ish"]
+
+assert(request_valid(valid_request), "valid bounded read-only request")
+assert(not request_valid(forbidden_request), "driver mutation is denied")
+assert(not request_valid(oversized_request), "payload upper bound is enforced")
+assert(not request_valid(unknown_request), "unknown states fail closed")
+assert(not request_valid("not-an-envelope"), "malformed envelopes fail closed")
+assert(trust_label(true, true, true, false) == "compatibility-unverified", "digest and signature do not certify compatibility")
+assert(trust_label(true, "yes", true, true) == "invalid-claims", "trust claims must be booleans")
+
+emit "OPLAGUE_FRAMEWORK_PEN7:PASS"

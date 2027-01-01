@@ -1,0 +1,223 @@
+# Converted from C#: integrated/DAK/projects/arcade1b-dx/contracts/GameContracts.cs
+# Target language: Reaper (.rpr)
+
+# cs: using System.Runtime.InteropServices;
+# cs: using System.Text;
+# cs: using System.Text.Json;
+
+# cs: namespace Arcade1B.Contracts;
+
+# cs: public enum GamePhase : uint
+# cs: {
+    # cs: LoopA = 0,
+    # cs: Fever = 1,
+    # cs: LoopB = 2
+}
+
+# cs: public enum GameKind : uint
+# cs: {
+    # cs: PendulumLatch = 1,
+    # cs: PhaseShift = 2,
+    # cs: PulseVault = 3
+}
+
+# cs: [StructLayout(LayoutKind.Sequential, Pack = 4)]
+# cs: public struct FrameInput
+# cs: {
+    # cs: public uint PressedThisFrame;
+    # cs: public uint Held;
+    # cs: public uint DtTicks;
+    # cs: public uint HoldDurationTicks;
+}
+
+# cs: [StructLayout(LayoutKind.Sequential, Pack = 4)]
+# cs: public struct LoopModifiers
+# cs: {
+    # cs: public int SpeedScaleQ16;
+    # cs: public int WindowScaleQ16;
+    # cs: public uint Flags;
+    # cs: public uint Reserved;
+}
+
+# cs: [StructLayout(LayoutKind.Sequential, Pack = 4)]
+# cs: public struct GameStatus
+# cs: {
+    # cs: public ulong Score;
+    # cs: public uint Combo;
+    # cs: public uint FuelOrTimer;
+    # cs: public uint LockoutRemaining;
+    # cs: public uint LoopIndex;
+    # cs: public int PlayerHp;
+    # cs: public int OpponentHp;
+    # cs: public byte Phase;
+    # cs: public byte HasJustShield;
+    # cs: public byte CompletedLoop;
+    # cs: public byte GameOver;
+}
+
+# cs: [StructLayout(LayoutKind.Sequential, Pack = 4)]
+# cs: public struct GameProfile
+# cs: {
+    # cs: public uint BaseHp;
+    # cs: public uint OpponentHp;
+    # cs: public uint MultiplierQ16;
+    # cs: public uint RegenPerLoop;
+    # cs: public uint LifestealPermille;
+    # cs: public uint FuelRefillUnits;
+    # cs: public uint GhostBurnoutTicks;
+    # cs: public uint PulseAntiSpamTicks;
+    # cs: public uint PulseLockoutTicks;
+    # cs: public uint LightDamageMin;
+    # cs: public uint LightDamageMax;
+    # cs: public uint HeavyDamageMin;
+    # cs: public uint HeavyDamageMax;
+}
+
+# cs: [StructLayout(LayoutKind.Sequential, Pack = 4)]
+# cs: public struct Arcade1BState
+# cs: {
+    # cs: public uint StructSize;
+    # cs: public ushort AbiMajor;
+    # cs: public ushort AbiMinor;
+    # cs: public uint GameKind;
+    # cs: public uint Phase;
+    # cs: public ulong Seed;
+    # cs: public ulong TickIndex;
+    # cs: public GameStatus Status;
+    # cs: public int PendulumSpeedQ16;
+    # cs: public int PendulumDirection;
+    # cs: public uint PendulumHeldTicks;
+    # cs: public uint PhaseLayer;
+    # cs: public uint GhostActive;
+    # cs: public uint GhostMeter;
+    # cs: public uint PulseLatches;
+    # cs: public uint PulseMasterLock;
+    # cs: public ulong PulseLastActionTick;
+    # cs: public uint PulseSeenAction;
+    # cs: public uint Queue0;
+    # cs: public uint Queue1;
+    # cs: public uint Queue2;
+    # cs: public uint Queue3;
+    # cs: public uint Queue4;
+    # cs: public uint Queue5;
+    # cs: public uint Queue6;
+    # cs: public uint Queue7;
+    # cs: public uint Queue8;
+    # cs: public uint Queue9;
+    # cs: public uint QueueCount;
+    # cs: public uint QueueCursor;
+    # cs: public uint RngState;
+    # cs: public uint GuardActive;
+    # cs: public uint Reserved;
+    # cs: public int MultiplierQ16;
+    # cs: public GameProfile Profile;
+}
+
+# cs: [StructLayout(LayoutKind.Sequential, Pack = 4)]
+# cs: public struct Arcade1BSnapshot
+# cs: {
+    # cs: public uint Magic;
+    # cs: public uint Version;
+    # cs: public uint StructSize;
+    # cs: public uint Crc32;
+    # cs: public Arcade1BState State;
+}
+
+# cs: public sealed record RunReport(
+    # cs: string Author,
+    # cs: string TaskId,
+    # cs: string Status,
+    # cs: uint FinalStateCrc32,
+    # cs: ulong FinalStateXxHash64,
+    # cs: ulong FinalTick);
+
+# cs: public static class Arcade1BAbi
+# cs: {
+    craft ValidateLayout() {
+    # cs: {
+        # cs: RequireSize<FrameInput>(16);
+        # cs: RequireSize<LoopModifiers>(16);
+        # cs: RequireSize<GameStatus>(36);
+        # cs: RequireSize<GameProfile>(52);
+        # cs: RequireSize<Arcade1BState>(228);
+        # cs: RequireSize<Arcade1BSnapshot>(244);
+
+        # cs: RequireOffset<Arcade1BState>(nameof(Arcade1BState.Status), 32);
+        # cs: RequireOffset<Arcade1BState>(nameof(Arcade1BState.Queue0), 112);
+        # cs: RequireOffset<Arcade1BState>(nameof(Arcade1BState.Profile), 176);
+        # cs: RequireOffset<Arcade1BSnapshot>(nameof(Arcade1BSnapshot.State), 16);
+        # cs: RequireOffset<GameStatus>(nameof(GameStatus.PlayerHp), 24);
+    }
+
+    # cs: private static void RequireSize<T>(int expected) where T : struct
+    # cs: {
+        vary actual := Marshal.SizeOf<T>()
+        # cs: if (actual != expected)
+            # cs: throw new InvalidOperationException(
+                # cs: $"{typeof(T).Name} ABI size mismatch: expected {expected}, got {actual}");
+    }
+
+    # cs: private static void RequireOffset<T>(string field, int expected) where T : struct
+    # cs: {
+        vary actual := Marshal.OffsetOf<T>(field).ToInt32()
+        # cs: if (actual != expected)
+            # cs: throw new InvalidOperationException(
+                # cs: $"{typeof(T).Name}.{field} ABI offset mismatch: expected {expected}, got {actual}");
+    }
+}
+
+# cs: public static class NativeArcade1B
+# cs: {
+    # cs: private const string LibraryName = "dak_arcade1b_dx";
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_arcade1b_step",
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: public static extern int Step(
+        # cs: ref Arcade1BState state,
+        # cs: in FrameInput input,
+        # cs: in LoopModifiers modifiers);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_arcade1b_state_digest64",
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: public static extern int StateDigest64(in Arcade1BState state, out ulong digest);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_arcade1b_snapshot_capture",
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: public static extern int Capture(
+        # cs: in Arcade1BState state,
+        # cs: out Arcade1BSnapshot snapshot);
+
+    # cs: [DllImport(LibraryName, EntryPoint = "dak_arcade1b_snapshot_restore",
+        # cs: CallingConvention = CallingConvention.Cdecl)]
+    # cs: public static extern int Restore(
+        # cs: ref Arcade1BState state,
+        # cs: in Arcade1BSnapshot snapshot);
+}
+
+# cs: public static class RunReportWriter
+# cs: {
+    craft WriteAtomic(path, report) {
+    # cs: {
+        # cs: ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        # cs: ArgumentNullException.ThrowIfNull(report);
+
+        vary fullPath := Path.GetFullPath(path)
+        vary directory := Path.GetDirectoryName(fullPath)
+            # cs: ?? throw new InvalidOperationException("Report directory is unavailable.");
+        # cs: Directory.CreateDirectory(directory);
+
+        vary temporaryPath := fullPath + ".tmp"
+        vary json := JsonSerializer.Serialize(report)
+        # cs: try
+        # cs: {
+            # cs: File.WriteAllText(temporaryPath, json, new UTF8Encoding(false));
+            # cs: File.Move(temporaryPath, fullPath, overwrite: true);
+        }
+        # cs: finally
+        # cs: {
+            # cs: if (File.Exists(temporaryPath))
+                # cs: File.Delete(temporaryPath);
+        }
+    }
+}
+}}

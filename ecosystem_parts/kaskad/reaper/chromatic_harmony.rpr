@@ -1,0 +1,1618 @@
+# CASCADE-H v1.0
+# Mathematical chromatic harmony engine for Kaskad.
+# Source language: Reaper (.rpr). Values use positional list records.
+#
+# Colour record:
+# [L, a, b, C, h, q, linear_r, linear_g, linear_b]
+# OKLab coordinates use D65 / standard sRGB transforms.
+# Hue is radians in [0, 2*pi); neutral colours use hue 0 and confidence 0.
+#
+# Model IDs M01-M53 are kept stable and map to the canonical theory document.
+
+make ch_pi := 3.141592653589793
+make ch_tau := 6.283185307179586
+make ch_eps := 0.000000000001
+make ch_c0 := 0.02
+
+craft ch_abs(value) {
+    when value < 0 { yield -value }
+    yield value
+}
+
+craft ch_min(left, right) {
+    when left < right { yield left }
+    yield right
+}
+
+craft ch_max(left, right) {
+    when left > right { yield left }
+    yield right
+}
+
+craft ch_clamp(value, lower, upper) {
+    yield ch_min(ch_max(value, lower), upper)
+}
+
+craft ch_sqrt(value) {
+    when value <= 0 { yield 0 }
+    vary guess := value
+    when guess < 1 { change guess := 1 }
+    vary step := 0
+    loop while step < 40 {
+        change guess := 0.5 * (guess + value / guess)
+        change step := step + 1
+    }
+    yield guess
+}
+
+craft ch_cbrt(value) {
+    when value == 0 { yield 0 }
+    vary sign := 1
+    make magnitude := ch_abs(value)
+    when value < 0 { change sign := -1 }
+    vary guess := magnitude
+    when guess < 1 { change guess := 1 }
+    vary step := 0
+    loop while step < 48 {
+        change guess := (2 * guess + magnitude / (guess * guess)) / 3
+        change step := step + 1
+    }
+    yield sign * guess
+}
+
+craft ch_wrap_angle(angle) {
+    vary reduced := angle % ch_tau
+    when reduced < 0 { change reduced := reduced + ch_tau }
+    yield reduced
+}
+
+craft ch_delta_angle(left, right) {
+    vary difference := (left - right + ch_pi) % ch_tau
+    when difference < 0 { change difference := difference + ch_tau }
+    yield difference - ch_pi
+}
+
+craft ch_sin(angle) {
+    vary reduced := ch_wrap_angle(angle)
+    when reduced > ch_pi { change reduced := reduced - ch_tau }
+    make square := reduced * reduced
+    vary term := reduced
+    vary total := reduced
+    vary index := 1
+    loop while index <= 12 {
+        change term := -term * square / ((2 * index) * (2 * index + 1))
+        change total := total + term
+        change index := index + 1
+    }
+    yield total
+}
+
+craft ch_cos(angle) {
+    yield ch_sin(angle + ch_pi / 2)
+}
+
+craft ch_atan_series(value) {
+    make square := value * value
+    vary power := value
+    vary total := 0
+    vary sign := 1
+    vary index := 0
+    loop while index < 20 {
+        change total := total + sign * power / (2 * index + 1)
+        change power := power * square
+        change sign := -sign
+        change index := index + 1
+    }
+    yield total
+}
+
+craft ch_atan(value) {
+    make magnitude := ch_abs(value)
+    vary sign := 1
+    when value < 0 { change sign := -1 }
+    when magnitude > 1 {
+        yield sign * (ch_pi / 2 - ch_atan_series(1 / magnitude))
+    }
+    when magnitude > 0.4142135623730951 {
+        make shifted := (magnitude - 1) / (magnitude + 1)
+        yield sign * (ch_pi / 4 + ch_atan_series(shifted))
+    }
+    yield sign * ch_atan_series(magnitude)
+}
+
+craft ch_atan2(y, x) {
+    when x > 0 { yield ch_atan(y / x) }
+    when x < 0 and y >= 0 { yield ch_atan(y / x) + ch_pi }
+    when x < 0 and y < 0 { yield ch_atan(y / x) - ch_pi }
+    when x == 0 and y > 0 { yield ch_pi / 2 }
+    when x == 0 and y < 0 { yield -ch_pi / 2 }
+    yield 0
+}
+
+craft ch_ln(value) {
+    when value <= 0 { yield -1000000000 }
+    vary normalized := value
+    vary exponent := 0
+    loop while normalized >= 2 and exponent < 64 {
+        change normalized := normalized / 2
+        change exponent := exponent + 1
+    }
+    loop while normalized < 1 and exponent > -64 {
+        change normalized := normalized * 2
+        change exponent := exponent - 1
+    }
+    make z := (normalized - 1) / (normalized + 1)
+    make z2 := z * z
+    vary power := z
+    vary total := 0
+    vary index := 0
+    loop while index < 20 {
+        change total := total + power / (2 * index + 1)
+        change power := power * z2
+        change index := index + 1
+    }
+    yield 2 * total + exponent * 0.6931471805599453
+}
+
+craft ch_exp_nonpositive(value) {
+    when value >= 0 { yield 1 }
+    when value <= -40 { yield 0 }
+    make magnitude := -value
+    vary pieces := 0
+    vary remaining := magnitude
+    loop while remaining > 0.25 {
+        change remaining := remaining - 0.25
+        change pieces := pieces + 1
+    }
+    vary term := 1
+    vary partial := 1
+    vary index := 1
+    loop while index <= 18 {
+        change term := term * (-remaining) / index
+        change partial := partial + term
+        change index := index + 1
+    }
+    vary result := partial
+    vary step := 0
+    loop while step < pieces {
+        change result := result * ch_exp_nonpositive(-0.25)
+        change step := step + 1
+    }
+    yield result
+}
+
+craft ch_srgb_linear(value) {
+    when value <= 0.04045 { yield value / 12.92 }
+    yield ((value + 0.055) / 1.055) ** 2.4
+}
+
+craft ch_linear_to_srgb(value) {
+    when value <= 0.0031308 { yield 12.92 * value }
+    yield 1.055 * (value ** (1 / 2.4)) - 0.055
+}
+
+craft ch_inside_srgb_gamut(rgb) {
+    when size(rgb) != 3 { yield false }
+    when rgb[0] < 0 or rgb[0] > 1 { yield false }
+    when rgb[1] < 0 or rgb[1] > 1 { yield false }
+    when rgb[2] < 0 or rgb[2] > 1 { yield false }
+    yield true
+}
+
+craft ch_oklab_to_linear_srgb(lab) {
+    make l_root := lab[0] + 0.3963377774 * lab[1] + 0.2158037573 * lab[2]
+    make m_root := lab[0] - 0.1055613458 * lab[1] - 0.0638541728 * lab[2]
+    make s_root := lab[0] - 0.0894841775 * lab[1] - 1.2914855480 * lab[2]
+    make l_value := l_root * l_root * l_root
+    make m_value := m_root * m_root * m_root
+    make s_value := s_root * s_root * s_root
+    make red := 4.0767416621 * l_value - 3.3077115913 * m_value + 0.2309699292 * s_value
+    make green := -1.2684380046 * l_value + 2.6097574011 * m_value - 0.3413193965 * s_value
+    make blue := -0.0041960863 * l_value - 0.7034186147 * m_value + 1.7076147010 * s_value
+    yield [red, green, blue]
+}
+
+craft ch_record_from_oklab(lab) {
+    make chroma := ch_sqrt(lab[1] * lab[1] + lab[2] * lab[2])
+    vary hue := 0
+    when chroma > ch_eps {
+        change hue := ch_atan2(lab[2], lab[1])
+        when hue < 0 { change hue := hue + ch_tau }
+    }
+    make confidence := ch_m07_hue_confidence(chroma, ch_c0)
+    make rgb := ch_oklab_to_linear_srgb(lab)
+    yield [lab[0], lab[1], lab[2], chroma, hue, confidence, rgb[0], rgb[1], rgb[2]]
+}
+
+# M01: sRGB opto-electronic transfer-function decoding.
+export craft ch_m01_linearize_srgb(channel) {
+    yield ch_srgb_linear(channel)
+}
+
+# M02: linear sRGB to CIE XYZ, D65.
+export craft ch_m02_linear_rgb_to_xyz(rgb) {
+    yield [
+        0.4124564 * rgb[0] + 0.3575761 * rgb[1] + 0.1804375 * rgb[2],
+        0.2126729 * rgb[0] + 0.7151522 * rgb[1] + 0.0721750 * rgb[2],
+        0.0193339 * rgb[0] + 0.1191920 * rgb[1] + 0.9503041 * rgb[2]
+    ]
+}
+
+# M03: linear sRGB to OKLab, D65.
+export craft ch_m03_linear_rgb_to_oklab(rgb) {
+    make l_value := 0.4122214708 * rgb[0] + 0.5363325363 * rgb[1] + 0.0514459929 * rgb[2]
+    make m_value := 0.2119034982 * rgb[0] + 0.6806995451 * rgb[1] + 0.1073969566 * rgb[2]
+    make s_value := 0.0883024619 * rgb[0] + 0.2817188376 * rgb[1] + 0.6299787005 * rgb[2]
+    make l_root := ch_cbrt(l_value)
+    make m_root := ch_cbrt(m_value)
+    make s_root := ch_cbrt(s_value)
+    yield [
+        0.2104542553 * l_root + 0.7936177850 * m_root - 0.0040720468 * s_root,
+        1.9779984951 * l_root - 2.4285922050 * m_root + 0.4505937099 * s_root,
+        0.0259040371 * l_root + 0.7827717662 * m_root - 0.8086757660 * s_root
+    ]
+}
+
+# M04: OKLab chroma magnitude.
+export craft ch_m04_chroma(lab) {
+    yield ch_sqrt(lab[1] * lab[1] + lab[2] * lab[2])
+}
+
+# M05: cyclic OKLab hue angle in radians.
+export craft ch_m05_hue(lab) {
+    when ch_m04_chroma(lab) <= ch_eps { yield 0 }
+    vary hue := ch_atan2(lab[2], lab[1])
+    when hue < 0 { change hue := hue + ch_tau }
+    yield hue
+}
+
+# M06: shortest signed circular hue difference.
+export craft ch_m06_delta_hue(left, right) {
+    yield ch_delta_angle(left, right)
+}
+
+# M07: chroma-dependent hue confidence.
+export craft ch_m07_hue_confidence(chroma, reference_chroma) {
+    make c2 := chroma * chroma
+    make c02 := reference_chroma * reference_chroma
+    when c2 + c02 <= ch_eps { yield 0 }
+    yield c2 / (c2 + c02)
+}
+
+# M08: normalize non-negative composition weights to a simplex.
+export craft ch_m08_normalize_weights(weights) {
+    vary total := 0
+    each weight in weights {
+        when weight < 0 { yield [] }
+        change total := total + weight
+    }
+    when total <= ch_eps { yield [] }
+    vary result := []
+    each weight in weights {
+        change result := push(result, weight / total)
+    }
+    yield result
+}
+
+# M09: weighted horizontal resultant.
+export craft ch_m09_horizontal_resultant(records, weights) {
+    when size(records) != size(weights) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(records) {
+        change total := total + weights[index] * records[index][5] * ch_cos(records[index][4])
+        change index := index + 1
+    }
+    yield total
+}
+
+# M10: weighted vertical resultant.
+export craft ch_m10_vertical_resultant(records, weights) {
+    when size(records) != size(weights) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(records) {
+        change total := total + weights[index] * records[index][5] * ch_sin(records[index][4])
+        change index := index + 1
+    }
+    yield total
+}
+
+# M11: confidence-weighted mean hue.
+export craft ch_m11_mean_hue(records, weights) {
+    make horizontal := ch_m09_horizontal_resultant(records, weights)
+    make vertical := ch_m10_vertical_resultant(records, weights)
+    when ch_abs(horizontal) + ch_abs(vertical) <= ch_eps { yield 0 }
+    vary hue := ch_atan2(vertical, horizontal)
+    when hue < 0 { change hue := hue + ch_tau }
+    yield hue
+}
+
+# M12: normalized resultant concentration.
+export craft ch_m12_hue_concentration(records, weights) {
+    when size(records) != size(weights) { yield 0 }
+    make horizontal := ch_m09_horizontal_resultant(records, weights)
+    make vertical := ch_m10_vertical_resultant(records, weights)
+    vary denominator := 0
+    vary index := 0
+    loop while index < size(records) {
+        change denominator := denominator + weights[index] * records[index][5]
+        change index := index + 1
+    }
+    when denominator <= ch_eps { yield 0 }
+    yield ch_sqrt(horizontal * horizontal + vertical * vertical) / denominator
+}
+
+# M13: radial OKLab chroma headroom to the sRGB gamut at fixed L and hue.
+# This is a radial boundary measure, not the unrestricted nearest-boundary distance.
+export craft ch_m13_radial_gamut_margin(record) {
+    make neutral := [record[0], 0, 0]
+    when not ch_inside_srgb_gamut(ch_oklab_to_linear_srgb(neutral)) {
+        yield -1
+    }
+    vary low := 0
+    vary high := 2
+    vary iteration := 0
+    loop while iteration < 28 {
+        make middle := (low + high) / 2
+        make probe := [record[0], middle * ch_cos(record[4]), middle * ch_sin(record[4])]
+        when ch_inside_srgb_gamut(ch_oklab_to_linear_srgb(probe)) {
+            change low := middle
+        } otherwise {
+            change high := middle
+        }
+        change iteration := iteration + 1
+    }
+    yield low - record[3]
+}
+
+# M14: lightness difference.
+export craft ch_m14_delta_lightness(left, right) {
+    yield left[0] - right[0]
+}
+
+# M15: chroma difference.
+export craft ch_m15_delta_chroma(left, right) {
+    yield left[3] - right[3]
+}
+
+# M16: harmonic mean chroma of a pair.
+export craft ch_m16_pair_chroma(left, right) {
+    when left[3] + right[3] <= ch_eps { yield 0 }
+    yield 2 * left[3] * right[3] / (left[3] + right[3])
+}
+
+# M17: chordal distance on the unit hue circle.
+export craft ch_m17_hue_chord(left, right) {
+    yield 2 * ch_abs(ch_sin(ch_m06_delta_hue(left[4], right[4]) / 2))
+}
+
+# M18: weighted OKLab cylindrical perceptual distance.
+export craft ch_m18_perceptual_distance(left, right, weights) {
+    make delta_l := left[0] - right[0]
+    make delta_c := left[3] - right[3]
+    make chroma := ch_m16_pair_chroma(left, right)
+    make hue_delta := ch_m17_hue_chord(left, right)
+    make square := weights[0] * delta_l * delta_l + weights[1] * delta_c * delta_c + weights[2] * chroma * chroma * hue_delta * hue_delta
+    yield ch_sqrt(ch_max(0, square))
+}
+
+# M19: diagonal anisotropic metric tensor at a point.
+export craft ch_m19_metric_tensor(record, weights, reference_chroma) {
+    make c2 := record[3] * record[3]
+    make confidence := ch_m07_hue_confidence(record[3], reference_chroma)
+    yield [
+        [weights[0], 0, 0],
+        [0, weights[1], 0],
+        [0, 0, weights[2] * c2 * confidence]
+    ]
+}
+
+# M20: metric line element for [dL, dC, dh].
+export craft ch_m20_metric_line_element(delta, chroma, weights, reference_chroma) {
+    make confidence := ch_m07_hue_confidence(chroma, reference_chroma)
+    make square := weights[0] * delta[0] * delta[0] + weights[1] * delta[1] * delta[1] + weights[2] * chroma * chroma * confidence * delta[2] * delta[2]
+    yield ch_sqrt(ch_max(0, square))
+}
+
+# M21: sampled geodesic upper bound along the shortest unwrapped straight path.
+# It is a deterministic path integral approximation, not a certified global geodesic solver.
+export craft ch_m21_geodesic_path_length(left, right, weights, reference_chroma) {
+    make delta_l := right[0] - left[0]
+    make delta_c := right[3] - left[3]
+    make delta_h := ch_m06_delta_hue(right[4], left[4])
+    vary total := 0
+    vary step := 0
+    loop while step < 32 {
+        make t := (step + 0.5) / 32
+        make middle_c := ch_max(0, left[3] + t * delta_c)
+        make middle_delta := [delta_l, delta_c, delta_h]
+        change total := total + ch_m20_metric_line_element(middle_delta, middle_c, weights, reference_chroma) / 32
+        change step := step + 1
+    }
+    yield total
+}
+
+# M22: symmetric adjacency matrix from undirected edge pairs [i, j].
+export craft ch_m22_adjacency_matrix(count, edges) {
+    when count < 0 or count > 64 { yield [] }
+    vary matrix := []
+    vary row_index := 0
+    loop while row_index < count {
+        vary row := []
+        vary column_index := 0
+        loop while column_index < count {
+            vary edge_hit := 0
+            each edge in edges {
+                when size(edge) == 2 {
+                    when (edge[0] == row_index and edge[1] == column_index) or (edge[0] == column_index and edge[1] == row_index) {
+                        change edge_hit := 1
+                    }
+                }
+            }
+            change row := push(row, edge_hit)
+            change column_index := column_index + 1
+        }
+        change matrix := push(matrix, row)
+        change row_index := row_index + 1
+    }
+    yield matrix
+}
+
+# M23: adjacency-weighted mean squared perceptual separation.
+export craft ch_m23_palette_distance(records, adjacency, weights) {
+    vary numerator := 0
+    vary denominator := 0
+    vary left_index := 0
+    loop while left_index < size(records) {
+        vary right_index := left_index + 1
+        loop while right_index < size(records) {
+            when adjacency[left_index][right_index] > 0 {
+                make distance := ch_m18_perceptual_distance(records[left_index], records[right_index], weights)
+                make edge_weight := adjacency[left_index][right_index]
+                change numerator := numerator + edge_weight * distance * distance
+                change denominator := denominator + edge_weight
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    when denominator <= ch_eps { yield 0 }
+    yield numerator / denominator
+}
+
+# M24: relative luminance Y from the record's linear sRGB channels.
+export craft ch_m24_relative_luminance(record) {
+    yield 0.2126 * record[6] + 0.7152 * record[7] + 0.0722 * record[8]
+}
+
+# M25: WCAG-style contrast ratio for two relative luminances.
+export craft ch_m25_contrast_ratio(left_luminance, right_luminance) {
+    make high := ch_max(left_luminance, right_luminance)
+    make low := ch_min(left_luminance, right_luminance)
+    yield (high + 0.05) / (low + 0.05)
+}
+
+# M26: Machado-style linear-RGB deficiency simulation, selected by mode.
+# Output is a transformed OKLab colour record; matrix simulation is an approximation.
+export craft ch_m26_cvd_simulation(record, mode) {
+    make red := record[6]
+    make green := record[7]
+    make blue := record[8]
+    vary transformed := []
+    when mode == "protan" {
+        change transformed := [
+            0.152286 * red + 1.052583 * green - 0.204868 * blue,
+            0.114503 * red + 0.786281 * green + 0.099216 * blue,
+            -0.003882 * red - 0.048116 * green + 1.051998 * blue
+        ]
+    } otherwise {
+        when mode == "deutan" {
+            change transformed := [
+                0.367322 * red + 0.860646 * green - 0.227968 * blue,
+                0.280085 * red + 0.672501 * green + 0.047413 * blue,
+                -0.011820 * red + 0.042940 * green + 0.968881 * blue
+            ]
+        } otherwise {
+            when mode == "tritan" {
+                change transformed := [
+                    1.255528 * red - 0.076749 * green - 0.178779 * blue,
+                    -0.078411 * red + 0.930809 * green + 0.147602 * blue,
+                    0.004733 * red + 0.691367 * green + 0.303900 * blue
+                ]
+            } otherwise {
+                yield record
+            }
+        }
+    }
+    make lab := ch_m03_linear_rgb_to_oklab(transformed)
+    yield ch_record_from_oklab(lab)
+}
+
+# M27: regular cyclic n-gon hue scheme.
+export craft ch_m27_regular_cycle(count, start_hue) {
+    when count < 1 { yield [] }
+    vary result := []
+    vary index := 0
+    loop while index < count {
+        change result := push(result, ch_wrap_angle(start_hue + ch_tau * index / count))
+        change index := index + 1
+    }
+    yield result
+}
+
+# M28: user-controlled asymmetric angular offsets around a start hue.
+export craft ch_m28_asymmetric_cycle(start_hue, offsets) {
+    vary result := []
+    each offset in offsets {
+        change result := push(result, ch_wrap_angle(start_hue + offset))
+    }
+    yield result
+}
+
+# M29: complementary pair.
+export craft ch_m29_complement(hue) {
+    yield [ch_wrap_angle(hue), ch_wrap_angle(hue + ch_pi)]
+}
+
+# M30: triad.
+export craft ch_m30_triad(hue) {
+    yield [ch_wrap_angle(hue), ch_wrap_angle(hue + 2 * ch_pi / 3), ch_wrap_angle(hue + 4 * ch_pi / 3)]
+}
+
+# M31: tetrad.
+export craft ch_m31_tetrad(hue) {
+    yield [ch_wrap_angle(hue), ch_wrap_angle(hue + ch_pi / 2), ch_wrap_angle(hue + ch_pi), ch_wrap_angle(hue + 3 * ch_pi / 2)]
+}
+
+# M32: reflection around an axis hue.
+export craft ch_m32_reflect(hue, axis) {
+    yield ch_wrap_angle(2 * axis - hue)
+}
+
+# M33: finite orbit under rotations and optional reflection.
+export craft ch_m33_orbit(hue, rotations, include_reflection) {
+    vary result := []
+    each rotation in rotations {
+        change result := push(result, ch_wrap_angle(hue + rotation))
+    }
+    when include_reflection {
+        each rotation in rotations {
+            change result := push(result, ch_wrap_angle(-hue + rotation))
+        }
+    }
+    yield result :: unique()
+}
+
+craft ch_sort_numbers(values) {
+    vary result := []
+    each value in values {
+        vary inserted := false
+        vary next := []
+        vary index := 0
+        loop while index < size(result) {
+            when not inserted and value < result[index] {
+                change next := push(next, value)
+                change inserted := true
+            }
+            change next := push(next, result[index])
+            change index := index + 1
+        }
+        when not inserted { change next := push(next, value) }
+        change result := next
+    }
+    yield result
+}
+
+craft ch_circular_mean(values) {
+    vary x_total := 0
+    vary y_total := 0
+    each value in values {
+        change x_total := x_total + ch_cos(value)
+        change y_total := y_total + ch_sin(value)
+    }
+    when ch_abs(x_total) + ch_abs(y_total) <= ch_eps { yield 0 }
+    vary result := ch_atan2(y_total, x_total)
+    when result < 0 { change result := result + ch_tau }
+    yield result
+}
+
+# M34: least-squares symmetry error after the best global rotation.
+export craft ch_m34_symmetry_error(hues, targets) {
+    when size(hues) != size(targets) or size(hues) == 0 { yield 0 }
+    vary offsets := []
+    vary index := 0
+    loop while index < size(hues) {
+        change offsets := push(offsets, ch_m06_delta_hue(hues[index], targets[index]))
+        change index := index + 1
+    }
+    make rotation := ch_circular_mean(offsets)
+    vary error := 0
+    vary cursor := 0
+    loop while cursor < size(hues) {
+        make residual := ch_m06_delta_hue(hues[cursor], targets[cursor] + rotation)
+        change error := error + residual * residual
+        change cursor := cursor + 1
+    }
+    yield error
+}
+
+# M35: cyclic angular gaps after deterministic sorting.
+export craft ch_m35_cyclic_gaps(hues) {
+    when size(hues) == 0 { yield [] }
+    make ordered := ch_sort_numbers(hues)
+    vary result := []
+    vary index := 0
+    loop while index < size(ordered) - 1 {
+        change result := push(result, ordered[index + 1] - ordered[index])
+        change index := index + 1
+    }
+    change result := push(result, ordered[0] + ch_tau - ordered[size(ordered) - 1])
+    yield result
+}
+
+# M36: variance of cyclic gaps around their arithmetic mean.
+export craft ch_m36_gap_variance(hues) {
+    make gaps := ch_m35_cyclic_gaps(hues)
+    when size(gaps) == 0 { yield 0 }
+    vary mean := 0
+    each gap in gaps { change mean := mean + gap }
+    change mean := mean / size(gaps)
+    vary total := 0
+    each gap in gaps { change total := total + (gap - mean) * (gap - mean) }
+    yield total / size(gaps)
+}
+
+# M37: Shannon entropy of normalized angular gaps (natural logarithm).
+export craft ch_m37_gap_entropy(hues) {
+    make gaps := ch_m35_cyclic_gaps(hues)
+    vary total := 0
+    each gap in gaps {
+        when gap > 0 {
+            make probability := gap / ch_tau
+            change total := total - probability * ch_ln(probability)
+        }
+    }
+    yield total
+}
+
+# M38: best-rotation weighted alignment with a target geometry.
+export craft ch_m38_alignment_score(hues, targets, weights) {
+    when size(hues) != size(targets) or size(hues) != size(weights) or size(hues) == 0 { yield 0 }
+    vary horizontal := 0
+    vary vertical := 0
+    vary denominator := 0
+    vary index := 0
+    loop while index < size(hues) {
+        make offset := ch_m06_delta_hue(hues[index], targets[index])
+        change horizontal := horizontal + weights[index] * ch_cos(offset)
+        change vertical := vertical + weights[index] * ch_sin(offset)
+        change denominator := denominator + weights[index]
+        change index := index + 1
+    }
+    when denominator <= ch_eps { yield 0 }
+    make rotation := ch_atan2(vertical, horizontal)
+    vary numerator := 0
+    vary cursor := 0
+    loop while cursor < size(hues) {
+        make residual := ch_m06_delta_hue(hues[cursor], targets[cursor] + rotation)
+        change numerator := numerator + weights[cursor] * ch_cos(residual)
+        change cursor := cursor + 1
+    }
+    yield numerator / denominator
+}
+
+# M39: weighted squared lightness-target energy.
+export craft ch_m39_lightness_energy(values, targets, weights, penalties) {
+    when size(values) != size(targets) or size(values) != size(weights) or size(values) != size(penalties) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(values) {
+        make delta := values[index] - targets[index]
+        change total := total + weights[index] * penalties[index] * delta * delta
+        change index := index + 1
+    }
+    yield total
+}
+
+# M40: weighted squared chroma-target energy.
+export craft ch_m40_chroma_energy(values, targets, weights, penalties) {
+    when size(values) != size(targets) or size(values) != size(weights) or size(values) != size(penalties) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(values) {
+        make delta := values[index] - targets[index]
+        change total := total + weights[index] * penalties[index] * delta * delta
+        change index := index + 1
+    }
+    yield total
+}
+
+# M41: weighted pairwise hue-target energy.
+# target_angles and penalties are square matrices matching records.
+export craft ch_m41_hue_energy(records, adjacency, target_angles, penalties) {
+    vary total := 0
+    vary left_index := 0
+    loop while left_index < size(records) {
+        vary right_index := left_index + 1
+        loop while right_index < size(records) {
+            when adjacency[left_index][right_index] > 0 {
+                make actual := ch_m06_delta_hue(records[left_index][4], records[right_index][4])
+                make residual := ch_m06_delta_hue(actual, target_angles[left_index][right_index])
+                change total := total + adjacency[left_index][right_index] * penalties[left_index][right_index] * records[left_index][5] * records[right_index][5] * residual * residual
+            }
+            change right_index := right_index + 1
+        }
+        change left_index := left_index + 1
+    }
+    yield total
+}
+
+# M42: hinge penalty for required pair contrast.
+# pairs are [leftIndex, rightIndex]; minimums and penalties are parallel arrays.
+export craft ch_m42_contrast_energy(records, pairs, minimums, penalties) {
+    when size(pairs) != size(minimums) or size(pairs) != size(penalties) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(pairs) {
+        make left_y := ch_m24_relative_luminance(records[pairs[index][0]])
+        make right_y := ch_m24_relative_luminance(records[pairs[index][1]])
+        make ratio := ch_m25_contrast_ratio(left_y, right_y)
+        make shortfall := ch_max(0, minimums[index] - ratio)
+        change total := total + penalties[index] * shortfall * shortfall
+        change index := index + 1
+    }
+    yield total
+}
+
+# M43: chromatic balance potential around a target 2D vector.
+export craft ch_m43_balance_energy(records, weights, target_vector) {
+    make x_value := ch_m09_horizontal_resultant(records, weights)
+    make y_value := ch_m10_vertical_resultant(records, weights)
+    make dx := x_value - target_vector[0]
+    make dy := y_value - target_vector[1]
+    yield dx * dx + dy * dy
+}
+
+craft ch_outside_gamut_penalty(record) {
+    make red := record[6]
+    make green := record[7]
+    make blue := record[8]
+    make red_error := ch_max(0, -red) + ch_max(0, red - 1)
+    make green_error := ch_max(0, -green) + ch_max(0, green - 1)
+    make blue_error := ch_max(0, -blue) + ch_max(0, blue - 1)
+    yield red_error * red_error + green_error * green_error + blue_error * blue_error
+}
+
+# M44: squared channel-excursion penalty outside linear sRGB gamut.
+export craft ch_m44_gamut_energy(records, weights) {
+    when size(records) != size(weights) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(records) {
+        change total := total + weights[index] * ch_outside_gamut_penalty(records[index])
+        change index := index + 1
+    }
+    yield total
+}
+
+# M45: hinge penalty for pair distances below a minimum.
+export craft ch_m45_minimum_separation_energy(records, pairs, minimums, weights, metric_weights) {
+    when size(pairs) != size(minimums) or size(pairs) != size(weights) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(pairs) {
+        make distance := ch_m18_perceptual_distance(records[pairs[index][0]], records[pairs[index][1]], metric_weights)
+        make shortfall := ch_max(0, minimums[index] - distance)
+        change total := total + weights[index] * shortfall * shortfall
+        change index := index + 1
+    }
+    yield total
+}
+
+# M46: negative log contextual probability; probability must be in (0, 1].
+export craft ch_m46_context_energy(probability) {
+    when probability <= 0 or probability > 1 { yield 1000000000 }
+    yield -ch_ln(probability)
+}
+
+# M47: weighted sum of the eight energy terms.
+export craft ch_m47_total_energy(energies, weights) {
+    when size(energies) != size(weights) { yield 0 }
+    vary total := 0
+    vary index := 0
+    loop while index < size(energies) {
+        change total := total + energies[index] * weights[index]
+        change index := index + 1
+    }
+    yield total
+}
+
+# M48: normalized harmony index exp(-E / E0), E0 > 0.
+export craft ch_m48_harmony_index(energy, reference_energy) {
+    when reference_energy <= 0 { yield 0 }
+    when energy <= 0 { yield 1 }
+    yield ch_exp_nonpositive(-energy / reference_energy)
+}
+
+craft ch_replace(values, index_to_replace, replacement) {
+    vary result := []
+    vary index := 0
+    loop while index < size(values) {
+        when index == index_to_replace {
+            change result := push(result, replacement)
+        } otherwise {
+            change result := push(result, values[index])
+        }
+        change index := index + 1
+    }
+    yield result
+}
+
+# M49: exact argmin over a finite, explicitly enumerated candidate set.
+export craft ch_m49_discrete_global_min(objective, candidates) {
+    when size(candidates) == 0 { yield [false, [], 0] }
+    make first_score := objective(candidates[0])
+    vary best_point := candidates[0]
+    vary best_score := first_score
+    vary index := 1
+    loop while index < size(candidates) {
+        make score := objective(candidates[index])
+        when score < best_score {
+            change best_score := score
+            change best_point := candidates[index]
+        }
+        change index := index + 1
+    }
+    yield [true, best_point, best_score]
+}
+
+# M50: projected finite-difference gradient descent.
+# Returns [point, objective value, iterations completed].
+export craft ch_m50_projected_descent(objective, initial, lower, upper, iterations, rate) {
+    when size(initial) != size(lower) or size(initial) != size(upper) { yield [initial, objective(initial), 0] }
+    vary point := initial
+    vary completed := 0
+    loop while completed < iterations {
+        vary gradient := []
+        vary dimension := 0
+        loop while dimension < size(point) {
+            make h := 0.00001
+            make plus := ch_replace(point, dimension, point[dimension] + h)
+            make minus := ch_replace(point, dimension, point[dimension] - h)
+            make derivative := (objective(plus) - objective(minus)) / (2 * h)
+            change gradient := push(gradient, derivative)
+            change dimension := dimension + 1
+        }
+        vary next_point := []
+        vary cursor := 0
+        loop while cursor < size(point) {
+            make candidate := point[cursor] - rate * gradient[cursor]
+            change next_point := push(next_point, ch_clamp(candidate, lower[cursor], upper[cursor]))
+            change cursor := cursor + 1
+        }
+        change point := next_point
+        change completed := completed + 1
+    }
+    yield [point, objective(point), completed]
+}
+
+# M51: Sylvester positive-definiteness certificate for symmetric 1x1..3x3 Hessians.
+export craft ch_m51_positive_definite(hessian, tolerance) {
+    make dimension := size(hessian)
+    when dimension < 1 or dimension > 3 { yield [false, []] }
+    vary row := 0
+    loop while row < dimension {
+        when size(hessian[row]) != dimension { yield [false, []] }
+        change row := row + 1
+    }
+    vary symmetry_row := 0
+    loop while symmetry_row < dimension {
+        vary symmetry_column := 0
+        loop while symmetry_column < dimension {
+            when ch_abs(hessian[symmetry_row][symmetry_column] - hessian[symmetry_column][symmetry_row]) > tolerance {
+                yield [false, []]
+            }
+            change symmetry_column := symmetry_column + 1
+        }
+        change symmetry_row := symmetry_row + 1
+    }
+    make minor_one := hessian[0][0]
+    when minor_one <= tolerance { yield [false, [minor_one]] }
+    when dimension == 1 { yield [true, [minor_one]] }
+    make minor_two := hessian[0][0] * hessian[1][1] - hessian[0][1] * hessian[1][0]
+    when minor_two <= tolerance { yield [false, [minor_one, minor_two]] }
+    when dimension == 2 { yield [true, [minor_one, minor_two]] }
+    make minor_three :=
+        hessian[0][0] * (hessian[1][1] * hessian[2][2] - hessian[1][2] * hessian[2][1])
+        - hessian[0][1] * (hessian[1][0] * hessian[2][2] - hessian[1][2] * hessian[2][0])
+        + hessian[0][2] * (hessian[1][0] * hessian[2][1] - hessian[1][1] * hessian[2][0])
+    when minor_three <= tolerance { yield [false, [minor_one, minor_two, minor_three]] }
+    yield [true, [minor_one, minor_two, minor_three]]
+}
+
+craft ch_dominates(left, right, tolerance) {
+    when size(left) != size(right) { yield false }
+    vary strictly_better := false
+    vary index := 0
+    loop while index < size(left) {
+        when left[index] > right[index] + tolerance { yield false }
+        when left[index] < right[index] - tolerance { change strictly_better := true }
+        change index := index + 1
+    }
+    yield strictly_better
+}
+
+# M52: Pareto frontier from a finite list of objective vectors (all objectives minimized).
+export craft ch_m52_pareto_frontier(vectors, tolerance) {
+    vary frontier := []
+    vary index := 0
+    loop while index < size(vectors) {
+        vary dominated := false
+        vary challenger := 0
+        loop while challenger < size(vectors) {
+            when challenger != index and ch_dominates(vectors[challenger], vectors[index], tolerance) {
+                change dominated := true
+            }
+            change challenger := challenger + 1
+        }
+        when not dominated {
+            change frontier := push(frontier, vectors[index])
+        }
+        change index := index + 1
+    }
+    yield frontier
+}
+
+# M53: finite-scenario estimator of mean energy + mu * variance.
+# scenarios are explicit perturbations passed to objective(point, scenario).
+export craft ch_m53_robust_objective(objective, point, scenarios, risk_weight) {
+    when size(scenarios) == 0 { yield 0 }
+    vary values := []
+    vary mean := 0
+    each scenario in scenarios {
+        make value := objective(point, scenario)
+        change values := push(values, value)
+        change mean := mean + value
+    }
+    change mean := mean / size(values)
+    vary variance := 0
+    each value in values {
+        change variance := variance + (value - mean) * (value - mean)
+    }
+    change variance := variance / size(values)
+    yield mean + risk_weight * variance
+}
+
+# Pillar I: cyclic chromatic manifold; returns the canonical record.
+export craft ch_pillar_one(rgb_srgb) {
+    when size(rgb_srgb) != 3 { yield [false, "rgb-shape"] }
+    each channel in rgb_srgb {
+        when not is_finite(channel) or channel < 0 or channel > 1 {
+            yield [false, "rgb-channel-range"]
+        }
+    }
+    make linear := [
+        ch_m01_linearize_srgb(rgb_srgb[0]),
+        ch_m01_linearize_srgb(rgb_srgb[1]),
+        ch_m01_linearize_srgb(rgb_srgb[2])
+    ]
+    make lab := ch_m03_linear_rgb_to_oklab(linear)
+    yield [true, ch_record_from_oklab(lab)]
+}
+
+# Pillar II: anisotropic perceptual metric.
+export craft ch_pillar_two_distance(left_record, right_record, metric_weights) {
+    yield ch_m18_perceptual_distance(left_record, right_record, metric_weights)
+}
+
+# Pillar III: orbit/symmetry geometry.
+export craft ch_pillar_three_orbit(hue, rotations, reflected) {
+    yield ch_m33_orbit(hue, rotations, reflected)
+}
+
+# Pillar IV: potential geometry.
+export craft ch_pillar_four_energy(energy_terms, energy_weights, reference_energy) {
+    make energy := ch_m47_total_energy(energy_terms, energy_weights)
+    yield [energy, ch_m48_harmony_index(energy, reference_energy)]
+}
+
+# Demonstration objective used by the built-in regression checks.
+craft ch_test_objective(vector) {
+    make delta := vector[0] - 0.25
+    yield delta * delta
+}
+
+craft ch_test_robust_objective(point, scenario) {
+    make delta := point[0] + scenario
+    yield delta * delta
+}
+
+craft ch_close(actual, expected, tolerance) {
+    yield ch_abs(actual - expected) <= tolerance
+}
+
+
+# Practical colour construction and palette evaluation API.
+# L/C/h specifications use OKLab lightness, OKLab chroma and radians.
+
+export craft ch_color_from_lch(lightness, chroma, hue) {
+    when not is_finite(lightness) or not is_finite(chroma) or not is_finite(hue) {
+        yield [false, "non-finite-lch"]
+    }
+    when lightness < 0 or lightness > 1 or chroma < 0 {
+        yield [false, "lch-range"]
+    }
+    make angle := ch_wrap_angle(hue)
+    make lab := [
+        lightness,
+        chroma * ch_cos(angle),
+        chroma * ch_sin(angle)
+    ]
+    yield [true, ch_record_from_oklab(lab)]
+}
+
+export craft ch_palette_from_lch_specs(specifications) {
+    when kind(specifications) != "list" or size(specifications) == 0 {
+        yield [false, "palette-specifications-empty"]
+    }
+    vary records := []
+    each specification in specifications {
+        when kind(specification) != "list" or size(specification) != 3 {
+            yield [false, "lch-specification-shape"]
+        }
+        make colour := ch_color_from_lch(specification[0], specification[1], specification[2])
+        when not colour[0] { yield [false, colour[1]] }
+        change records := push(records, colour[1])
+    }
+    yield [true, records]
+}
+
+export craft ch_palette_from_offsets(lightness, chroma, base_hue, offsets) {
+    when size(offsets) == 0 { yield [false, "hue-offsets-empty"] }
+    vary specifications := []
+    each offset in offsets {
+        change specifications := push(
+            specifications,
+            [lightness, chroma, ch_wrap_angle(base_hue + offset)]
+        )
+    }
+    yield ch_palette_from_lch_specs(specifications)
+}
+
+export craft ch_complementary_palette(lightness, chroma, base_hue) {
+    yield ch_palette_from_offsets(lightness, chroma, base_hue, [0, ch_pi])
+}
+
+export craft ch_triadic_palette(lightness, chroma, base_hue) {
+    yield ch_palette_from_offsets(
+        lightness, chroma, base_hue,
+        [0, 2 * ch_pi / 3, 4 * ch_pi / 3]
+    )
+}
+
+export craft ch_tetradic_palette(lightness, chroma, base_hue) {
+    yield ch_palette_from_offsets(
+        lightness, chroma, base_hue,
+        [0, ch_pi / 2, ch_pi, 3 * ch_pi / 2]
+    )
+}
+
+export craft ch_analogous_palette(lightness, chroma, base_hue, half_span, count) {
+    when count < 2 or count > 32 { yield [false, "analogous-count-range"] }
+    when half_span < 0 or half_span > ch_pi { yield [false, "analogous-span-range"] }
+    vary offsets := []
+    vary index := 0
+    loop while index < count {
+        change offsets := push(
+            offsets,
+            -half_span + 2 * half_span * index / (count - 1)
+        )
+        change index := index + 1
+    }
+    yield ch_palette_from_offsets(lightness, chroma, base_hue, offsets)
+}
+
+export craft ch_colour_to_srgb(record) {
+    make inside := ch_inside_srgb_gamut([record[6], record[7], record[8]])
+    make red_linear := ch_clamp(record[6], 0, 1)
+    make green_linear := ch_clamp(record[7], 0, 1)
+    make blue_linear := ch_clamp(record[8], 0, 1)
+    yield [
+        ch_clamp(ch_linear_to_srgb(red_linear), 0, 1),
+        ch_clamp(ch_linear_to_srgb(green_linear), 0, 1),
+        ch_clamp(ch_linear_to_srgb(blue_linear), 0, 1),
+        inside
+    ]
+}
+
+export craft ch_evaluate_palette(records, area_weights, light_targets, chroma_targets, light_penalties, chroma_penalties, adjacency, pair_angle_targets, pair_penalties, contrast_pairs, contrast_minimums, contrast_penalties, target_balance, separation_pairs, separation_minimums, separation_penalties, context_probability, metric_weights, energy_weights, reference_energy) {
+    when size(records) == 0 { yield [false, "palette-empty"] }
+    when size(records) != size(area_weights) {
+        yield [false, "area-weight-count"]
+    }
+    make normalized_areas := ch_m08_normalize_weights(area_weights)
+    when size(normalized_areas) != size(records) {
+        yield [false, "area-weights-invalid"]
+    }
+    vary lightness_values := []
+    vary chroma_values := []
+    each record in records {
+        change lightness_values := push(lightness_values, record[0])
+        change chroma_values := push(chroma_values, record[3])
+    }
+    make light_energy := ch_m39_lightness_energy(
+        lightness_values, light_targets, normalized_areas, light_penalties
+    )
+    make chroma_energy := ch_m40_chroma_energy(
+        chroma_values, chroma_targets, normalized_areas, chroma_penalties
+    )
+    make hue_energy := ch_m41_hue_energy(
+        records, adjacency, pair_angle_targets, pair_penalties
+    )
+    make contrast_energy := ch_m42_contrast_energy(
+        records, contrast_pairs, contrast_minimums, contrast_penalties
+    )
+    make balance_energy := ch_m43_balance_energy(
+        records, normalized_areas, target_balance
+    )
+    make gamut_energy := ch_m44_gamut_energy(records, normalized_areas)
+    make separation_energy := ch_m45_minimum_separation_energy(
+        records, separation_pairs, separation_minimums,
+        separation_penalties, metric_weights
+    )
+    make context_energy := ch_m46_context_energy(context_probability)
+    make terms := [
+        light_energy, chroma_energy, hue_energy, contrast_energy,
+        balance_energy, gamut_energy, separation_energy, context_energy
+    ]
+    when size(energy_weights) != 8 {
+        yield [false, "energy-weight-count"]
+    }
+    make total_energy := ch_m47_total_energy(terms, energy_weights)
+    yield [
+        true,
+        total_energy,
+        ch_m48_harmony_index(total_energy, reference_energy),
+        terms
+    ]
+}
+
+# Executable smoke/regression suite. A PASS is finite implementation evidence,
+# never a proof of the unrestricted mathematical statements.
+export craft ch_self_test() {
+    vary passed := 0
+    vary failed := 0
+    vary failures := []
+
+    make linear_test := ch_close(ch_m01_linearize_srgb(0.04045), 0.0031308, 0.0000001)
+    when linear_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M01")
+    }
+
+    make xyz_white := ch_m02_linear_rgb_to_xyz([1, 1, 1])
+    make xyz_test := ch_close(xyz_white[1], 1, 0.00001)
+    when xyz_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M02")
+    }
+
+    make red_lab := ch_m03_linear_rgb_to_oklab([1, 0, 0])
+    make red_test := ch_close(red_lab[0], 0.627955, 0.001)
+    when red_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M03")
+    }
+
+    make red_chroma := ch_m04_chroma(red_lab)
+    make chroma_test := ch_close(red_chroma, 0.2577, 0.002)
+    when chroma_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M04")
+    }
+
+    make red_hue := ch_m05_hue(red_lab)
+    make hue_test := red_hue >= 0 and red_hue < ch_tau
+    when hue_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M05")
+    }
+
+    make delta_test := ch_close(ch_m06_delta_hue(350 * ch_pi / 180, 10 * ch_pi / 180), -20 * ch_pi / 180, 0.00001)
+    when delta_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M06")
+    }
+
+    make confidence_test := ch_close(ch_m07_hue_confidence(0, ch_c0), 0, ch_eps)
+    when confidence_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M07")
+    }
+
+    make normalized := ch_m08_normalize_weights([1, 2, 1])
+    make weights_test := ch_close(normalized[0] + normalized[1] + normalized[2], 1, ch_eps)
+    when weights_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M08")
+    }
+
+    make red_record := ch_record_from_oklab(red_lab)
+    make blue_record := ch_record_from_oklab(ch_m03_linear_rgb_to_oklab([0, 0, 1]))
+    make records := [red_record, blue_record]
+    make pair_weights := [0.5, 0.5]
+
+    make horizontal := ch_m09_horizontal_resultant(records, pair_weights)
+    make vertical := ch_m10_vertical_resultant(records, pair_weights)
+    make mean_hue := ch_m11_mean_hue(records, pair_weights)
+    make concentration := ch_m12_hue_concentration(records, pair_weights)
+    make resultant_test := is_finite(horizontal) and is_finite(vertical) and mean_hue >= 0 and concentration >= 0 and concentration <= 1.00001
+    when resultant_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M09-M12")
+    }
+
+    make gamut_test := ch_m13_radial_gamut_margin(red_record) >= -0.0001
+    when gamut_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M13")
+    }
+
+    make lightness_test := ch_close(ch_m14_delta_lightness(red_record, blue_record), red_record[0] - blue_record[0], ch_eps)
+    when lightness_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M14")
+    }
+
+    make chroma_delta_test := is_finite(ch_m15_delta_chroma(red_record, blue_record))
+    when chroma_delta_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M15")
+    }
+
+    make pair_chroma_test := ch_m16_pair_chroma(red_record, blue_record) >= 0
+    when pair_chroma_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M16")
+    }
+
+    make chord_test := ch_m17_hue_chord(red_record, blue_record) >= 0
+    when chord_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M17")
+    }
+
+    make metric_weights := [1, 1, 1]
+    make distance := ch_m18_perceptual_distance(red_record, blue_record, metric_weights)
+    make distance_test := distance > 0
+    when distance_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M18")
+    }
+
+    make tensor := ch_m19_metric_tensor(red_record, metric_weights, ch_c0)
+    make tensor_test := size(tensor) == 3 and size(tensor[0]) == 3
+    when tensor_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M19")
+    }
+
+    make line_test := ch_m20_metric_line_element([0.1, 0.1, 0.1], 0.2, metric_weights, ch_c0) > 0
+    when line_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M20")
+    }
+
+    make geodesic_test := ch_m21_geodesic_path_length(red_record, blue_record, metric_weights, ch_c0) > 0
+    when geodesic_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M21")
+    }
+
+    make adjacency := ch_m22_adjacency_matrix(2, [[0, 1]])
+    make adjacency_test := adjacency[0][1] == 1 and adjacency[1][0] == 1
+    when adjacency_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M22")
+    }
+
+    make palette_distance_test := ch_m23_palette_distance(records, adjacency, metric_weights) > 0
+    when palette_distance_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M23")
+    }
+
+    make luminance_test := ch_close(ch_m24_relative_luminance(red_record), 0.2126, 0.001)
+    when luminance_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M24")
+    }
+
+    make contrast_test := ch_m25_contrast_ratio(0, 1) > 20
+    when contrast_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M25")
+    }
+
+    make cvd_test := size(ch_m26_cvd_simulation(red_record, "deutan")) == 9
+    when cvd_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M26")
+    }
+
+    make cycle := ch_m27_regular_cycle(4, 0)
+    make cycle_test := size(cycle) == 4
+    when cycle_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M27")
+    }
+
+    make asymmetric := ch_m28_asymmetric_cycle(0, [0, 1, 2])
+    make asymmetric_test := size(asymmetric) == 3
+    when asymmetric_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M28")
+    }
+
+    make complement_test := ch_close(ch_m06_delta_hue(ch_m29_complement(0)[1], ch_m29_complement(0)[0]), -ch_pi, 0.00001) or ch_close(ch_m06_delta_hue(ch_m29_complement(0)[1], ch_m29_complement(0)[0]), ch_pi, 0.00001)
+    when complement_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M29")
+    }
+
+    make triad_test := size(ch_m30_triad(0)) == 3
+    when triad_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M30")
+    }
+
+    make tetrad_test := size(ch_m31_tetrad(0)) == 4
+    when tetrad_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M31")
+    }
+
+    make reflection_test := ch_close(ch_m32_reflect(0.2, 0.5), 0.8, 0.00001)
+    when reflection_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M32")
+    }
+
+    make orbit_test := size(ch_m33_orbit(0, [0, ch_pi / 2, ch_pi, 3 * ch_pi / 2], false)) == 4
+    when orbit_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M33")
+    }
+
+    make symmetry_test := ch_m34_symmetry_error([0, ch_pi], [0, ch_pi]) < 0.00001
+    when symmetry_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M34")
+    }
+
+    make gaps := ch_m35_cyclic_gaps([0, ch_pi / 2, ch_pi, 3 * ch_pi / 2])
+    make gap_test := size(gaps) == 4 and ch_close(gaps[0], ch_pi / 2, 0.00001)
+    when gap_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M35")
+    }
+
+    make gap_variance_test := ch_m36_gap_variance([0, ch_pi / 2, ch_pi, 3 * ch_pi / 2]) < 0.00001
+    when gap_variance_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M36")
+    }
+
+    make entropy_test := ch_close(ch_m37_gap_entropy([0, ch_pi / 2, ch_pi, 3 * ch_pi / 2]), 1.386294, 0.001)
+    when entropy_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M37")
+    }
+
+    make alignment_test := ch_close(ch_m38_alignment_score([0, ch_pi], [0, ch_pi], [1, 1]), 1, 0.00001)
+    when alignment_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M38")
+    }
+
+    make energy_test := ch_m39_lightness_energy([0.5], [0.5], [1], [1]) == 0
+    when energy_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M39")
+    }
+
+    make chroma_energy_test := ch_m40_chroma_energy([0.2], [0.1], [1], [1]) > 0
+    when chroma_energy_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M40")
+    }
+
+    make hue_energy_test := ch_m41_hue_energy(records, adjacency, [[0, ch_pi], [-ch_pi, 0]], [[0, 1], [1, 0]]) >= 0
+    when hue_energy_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M41")
+    }
+
+    make contrast_energy_test := ch_m42_contrast_energy(records, [[0, 1]], [4.5], [1]) >= 0
+    when contrast_energy_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M42")
+    }
+
+    make balance_test := ch_m43_balance_energy(records, pair_weights, [0, 0]) >= 0
+    when balance_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M43")
+    }
+
+    make gamut_test_two := ch_m44_gamut_energy(records, [1, 1]) >= 0
+    when gamut_test_two {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M44")
+    }
+
+    make separation_test := ch_m45_minimum_separation_energy(records, [[0, 1]], [0.1], [1], metric_weights) >= 0
+    when separation_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M45")
+    }
+
+    make context_test := ch_close(ch_m46_context_energy(1), 0, ch_eps)
+    when context_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M46")
+    }
+
+    make total_energy := ch_m47_total_energy([1, 2, 3], [1, 1, 1])
+    make total_energy_test := total_energy == 6
+    when total_energy_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M47")
+    }
+
+    make harmony_test := ch_close(ch_m48_harmony_index(0, 1), 1, ch_eps)
+    when harmony_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M48")
+    }
+
+    make candidates := [[1], [-1], [0.25]]
+    make global_min := ch_m49_discrete_global_min(ch_test_objective, candidates)
+    make global_test := global_min[0] and ch_close(global_min[2], 0, 0.00001)
+    when global_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M49")
+    }
+
+    make descent := ch_m50_projected_descent(ch_test_objective, [1], [-2], [2], 8, 0.1)
+    make descent_test := descent[2] == 8 and is_finite(descent[1])
+    when descent_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M50")
+    }
+
+    make positive_test := ch_m51_positive_definite([[2, 0], [0, 3]], 0.0000001)
+    when positive_test[0] {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M51")
+    }
+
+    make frontier := ch_m52_pareto_frontier([[1, 3], [2, 2], [3, 1], [4, 4]], 0.0000001)
+    make frontier_test := size(frontier) == 3
+    when frontier_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M52")
+    }
+
+    make robust := ch_m53_robust_objective(ch_test_robust_objective, [0], [-1, 1], 0.5)
+    make robust_test := ch_close(robust, 1, 0.00001)
+    when robust_test {
+        change passed := passed + 1
+    } otherwise {
+        change failed := failed + 1
+        change failures := push(failures, "M53")
+    }
+
+    yield ["CASCADE-H", "1.0.0", 53, passed, failed, failures]
+}
+
+emit ch_self_test()

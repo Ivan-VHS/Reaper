@@ -1,0 +1,502 @@
+# Potreby deterministic eight-cell fighting loop, round and BO3 match.
+# Action codes: 0 = hand attack, 1 = leg attack, 2 = guard / evasive footwork.
+# Simulation runs at 60 Hz. A confirmed hit is impossible without body-box contact.
+
+export make POTREBY_MATCH_CYCLE_SCHEMA := "potreby.match-cycle.v1"
+export make POTREBY_MATCH_REPLAY_SCHEMA := "potreby.match-replay.v1"
+export make POTREBY_MATCH_REPLAY_VERSION := 1
+export make POTREBY_MATCH_FRAME_RATE_HZ := 60
+export make POTREBY_MATCH_CELL_COUNT := 8
+export make POTREBY_MATCH_CELL_FRAMES := 42
+export make POTREBY_MATCH_ACTION_ATTACK := 0
+export make POTREBY_MATCH_ACTION_LEG := 1
+export make POTREBY_MATCH_ACTION_GUARD := 2
+export make POTREBY_MATCH_DEFAULT_ROUND_SECONDS := 99
+export make POTREBY_MATCH_DEFAULT_ARENA_WIDTH := 1000
+export make POTREBY_MATCH_FIGHTER_HP := 1000
+export make POTREBY_MATCH_BODY_TOUCH_X := 44
+export make POTREBY_MATCH_BODY_TOUCH_Y := 72
+export make POTREBY_MATCH_ATTACK_FIRST_FRAME := 6
+export make POTREBY_MATCH_ATTACK_LAST_FRAME := 12
+export make POTREBY_MATCH_COMBO_TIMEOUT_FRAMES := 48
+export make POTREBY_MATCH_HASH_MOD_A := 2147483647
+export make POTREBY_MATCH_HASH_MOD_B := 2147483629
+export make POTREBY_MATCH_HASH_MULT_A := 65599
+export make POTREBY_MATCH_HASH_MULT_B := 65587
+
+export craft potreby_match_integer_between(value, minimum, maximum) {
+    when kind(value) != "number" or value % 1 != 0 { yield false }
+    yield value >= minimum and value <= maximum
+}
+
+export craft potreby_match_abs(value) {
+    when value < 0 { yield -value }
+    yield value
+}
+
+export craft potreby_match_clamp(value, minimum, maximum) {
+    when value < minimum { yield minimum }
+    when value > maximum { yield maximum }
+    yield value
+}
+
+export craft potreby_match_plan_valid(plan) {
+    when kind(plan) != "list" or size(plan) != POTREBY_MATCH_CELL_COUNT { yield false }
+    each action in plan {
+        when not potreby_match_integer_between(action, 0, 2) { yield false }
+    }
+    yield true
+}
+
+export craft potreby_match_profile_valid(plan_one, plan_two, round_seconds, seed, arena_width) {
+    yield potreby_match_plan_valid(plan_one) and
+        potreby_match_plan_valid(plan_two) and
+        potreby_match_integer_between(round_seconds, 1, 999) and
+        potreby_match_integer_between(seed, 0, POTREBY_MATCH_HASH_MOD_A - 1) and
+        potreby_match_integer_between(arena_width, 640, 16384)
+}
+
+# Fighter tuple:
+# [x, jump_height, vertical_velocity, hp, facing, current_streak,
+#  best_streak, confirmed_contacts, blocks, last_attack_cell, last_hit_tick]
+export craft potreby_match_fighter_new(start_x, hp) {
+    yield [start_x, 0, 0, hp, 1, 0, 0, 0, 0, -1, 0]
+}
+
+# Each cell becomes a deterministic policy for movement, evasion and attack timing.
+# Attack/kick close distance; guard retreats at close range and still repositions at range.
+export craft potreby_match_fighter_motion_step(fighter, opponent, action, cell_index, cell_frame, tick, arena_width) {
+    vary facing := 1
+    when opponent[0] < fighter[0] { change facing := -1 }
+    vary travel_direction := facing
+    vary speed := 2
+    when action == POTREBY_MATCH_ACTION_LEG { change speed := 3 }
+    when action == POTREBY_MATCH_ACTION_GUARD {
+        change speed := 1
+        when potreby_match_abs(opponent[0] - fighter[0]) < 180 {
+            change travel_direction := -facing
+        }
+    }
+
+    make should_jump := cell_frame == 0 and fighter[1] == 0 and fighter[2] == 0 and (
+        (action == POTREBY_MATCH_ACTION_ATTACK and cell_index % 4 == 1) or
+        (action == POTREBY_MATCH_ACTION_LEG and cell_index % 4 == 2) or
+        (action == POTREBY_MATCH_ACTION_GUARD and cell_index == 7)
+    )
+    vary vertical_velocity := fighter[2]
+    when should_jump { change vertical_velocity := 11 }
+
+    make next_x := potreby_match_clamp(
+        fighter[0] + travel_direction * speed,
+        60,
+        arena_width - 60
+    )
+    vary next_y := fighter[1] + vertical_velocity
+    vary next_vertical_velocity := vertical_velocity - 2
+    when next_y <= 0 {
+        change next_y := 0
+        change next_vertical_velocity := 0
+    }
+
+    yield [
+        next_x,
+        next_y,
+        next_vertical_velocity,
+        fighter[3],
+        facing,
+        fighter[5],
+        fighter[6],
+        fighter[7],
+        fighter[8],
+        fighter[9],
+        fighter[10]
+    ]
+}
+
+# An attempt is logged only on overlap. A blocked touch is a block, not a hit or a streak.
+export craft potreby_match_apply_contact(fighter, damage_received, own_clean_hit, own_blocked, own_contact, slot_token, tick) {
+    vary current_streak := fighter[5]
+    vary best_streak := fighter[6]
+    vary contacts := fighter[7]
+    vary blocks := fighter[8]
+    vary last_attack_cell := fighter[9]
+    vary last_hit_tick := fighter[10]
+    vary next_hp := fighter[3] - damage_received
+    when next_hp < 0 { change next_hp := 0 }
+
+    when current_streak > 0 and tick - last_hit_tick > POTREBY_MATCH_COMBO_TIMEOUT_FRAMES {
+        change current_streak := 0
+    }
+    when own_contact {
+        change contacts := contacts + 1
+        change last_attack_cell := slot_token
+    }
+    when own_blocked {
+        change blocks := blocks + 1
+        change current_streak := 0
+    }
+    when own_clean_hit {
+        change current_streak := current_streak + 1
+        change last_hit_tick := tick
+    }
+    when damage_received > 0 and not own_clean_hit {
+        change current_streak := 0
+    }
+    when current_streak > best_streak { change best_streak := current_streak }
+
+    yield [
+        fighter[0],
+        fighter[1],
+        fighter[2],
+        next_hp,
+        fighter[4],
+        current_streak,
+        best_streak,
+        contacts,
+        blocks,
+        last_attack_cell,
+        last_hit_tick
+    ]
+}
+
+export craft potreby_match_separate_after_contact(fighter_one, fighter_two, pushback, arena_width) {
+    when pushback <= 0 { yield [fighter_one, fighter_two] }
+    make half_push := pushback // 2
+    vary one_x := fighter_one[0]
+    vary two_x := fighter_two[0]
+    when one_x <= two_x {
+        change one_x := potreby_match_clamp(one_x - half_push, 60, arena_width - 60)
+        change two_x := potreby_match_clamp(two_x + half_push, 60, arena_width - 60)
+    }
+    otherwise {
+        change one_x := potreby_match_clamp(one_x + half_push, 60, arena_width - 60)
+        change two_x := potreby_match_clamp(two_x - half_push, 60, arena_width - 60)
+    }
+    make moved_one := [
+        one_x, fighter_one[1], fighter_one[2], fighter_one[3], fighter_one[4],
+        fighter_one[5], fighter_one[6], fighter_one[7], fighter_one[8],
+        fighter_one[9], fighter_one[10]
+    ]
+    make moved_two := [
+        two_x, fighter_two[1], fighter_two[2], fighter_two[3], fighter_two[4],
+        fighter_two[5], fighter_two[6], fighter_two[7], fighter_two[8],
+        fighter_two[9], fighter_two[10]
+    ]
+    yield [moved_one, moved_two]
+}
+
+export craft potreby_match_hash_mix_a(hash_value, value) {
+    yield (hash_value * POTREBY_MATCH_HASH_MULT_A + value + 101) % POTREBY_MATCH_HASH_MOD_A
+}
+
+export craft potreby_match_hash_mix_b(hash_value, value) {
+    yield (hash_value * POTREBY_MATCH_HASH_MULT_B + value * 3 + 193) % POTREBY_MATCH_HASH_MOD_B
+}
+
+# Returns:
+# [fighter_one, fighter_two, [hash_a, hash_b], contact_attempts,
+#  clean_hit_one, clean_hit_two, blocked_one, blocked_two, touching]
+export craft potreby_match_cycle_step(fighter_one, fighter_two, plan_one, plan_two, tick, arena_width, hash_pair) {
+    make slot_token := tick // POTREBY_MATCH_CELL_FRAMES
+    make cell_index := slot_token % POTREBY_MATCH_CELL_COUNT
+    make cell_frame := tick % POTREBY_MATCH_CELL_FRAMES
+    make action_one := plan_one[cell_index]
+    make action_two := plan_two[cell_index]
+
+    make moved_one := potreby_match_fighter_motion_step(
+        fighter_one, fighter_two, action_one, cell_index, cell_frame, tick, arena_width
+    )
+    make moved_two := potreby_match_fighter_motion_step(
+        fighter_two, fighter_one, action_two, cell_index, cell_frame, tick, arena_width
+    )
+
+    make touching := potreby_match_abs(moved_one[0] - moved_two[0]) <= POTREBY_MATCH_BODY_TOUCH_X and
+        potreby_match_abs(moved_one[1] - moved_two[1]) <= POTREBY_MATCH_BODY_TOUCH_Y
+    make active_one := action_one != POTREBY_MATCH_ACTION_GUARD and
+        cell_frame >= POTREBY_MATCH_ATTACK_FIRST_FRAME and
+        cell_frame <= POTREBY_MATCH_ATTACK_LAST_FRAME and
+        moved_one[9] != slot_token
+    make active_two := action_two != POTREBY_MATCH_ACTION_GUARD and
+        cell_frame >= POTREBY_MATCH_ATTACK_FIRST_FRAME and
+        cell_frame <= POTREBY_MATCH_ATTACK_LAST_FRAME and
+        moved_two[9] != slot_token
+    make attempt_one := touching and active_one
+    make attempt_two := touching and active_two
+    make blocked_one := attempt_two and action_one == POTREBY_MATCH_ACTION_GUARD
+    make blocked_two := attempt_one and action_two == POTREBY_MATCH_ACTION_GUARD
+    make clean_hit_one := attempt_one and not blocked_two
+    make clean_hit_two := attempt_two and not blocked_one
+
+    vary damage_to_one := 0
+    vary damage_to_two := 0
+    when clean_hit_two {
+        when action_two == POTREBY_MATCH_ACTION_ATTACK { change damage_to_one := 36 }
+        otherwise { change damage_to_one := 44 }
+    }
+    when blocked_one { change damage_to_one := 3 }
+    when clean_hit_one {
+        when action_one == POTREBY_MATCH_ACTION_ATTACK { change damage_to_two := 36 }
+        otherwise { change damage_to_two := 44 }
+    }
+    when blocked_two { change damage_to_two := 3 }
+
+    vary next_one := potreby_match_apply_contact(
+        moved_one, damage_to_one, clean_hit_one, blocked_one, attempt_one, slot_token, tick
+    )
+    vary next_two := potreby_match_apply_contact(
+        moved_two, damage_to_two, clean_hit_two, blocked_two, attempt_two, slot_token, tick
+    )
+
+    vary pushback := 0
+    when clean_hit_one or clean_hit_two { change pushback := 12 }
+    otherwise {
+        when blocked_one or blocked_two { change pushback := 6 }
+    }
+    make separated := potreby_match_separate_after_contact(next_one, next_two, pushback, arena_width)
+    change next_one := separated[0]
+    change next_two := separated[1]
+
+    vary attempts := 0
+    when attempt_one { change attempts := attempts + 1 }
+    when attempt_two { change attempts := attempts + 1 }
+
+    # The frame code commits the ordered plan slot, both transforms, HP, streaks,
+    # contact/block counters and tick. Two independent modular lanes make replay
+    # verification deterministic while remaining safe in Reaper's integer range.
+    make frame_code := (
+        (tick + 1) * 17 +
+        (slot_token + 1) * 19 +
+        (cell_index + 1) * 23 +
+        (action_one + 1) * 29 +
+        (action_two + 1) * 31 +
+        (next_one[0] + 1) * 37 +
+        (next_two[0] + 1) * 41 +
+        (next_one[1] + 1) * 43 +
+        (next_two[1] + 1) * 47 +
+        (next_one[3] + 1) * 53 +
+        (next_two[3] + 1) * 59 +
+        (next_one[5] + 1) * 61 +
+        (next_two[5] + 1) * 67 +
+        (next_one[7] + 1) * 71 +
+        (next_two[7] + 1) * 73 +
+        (next_one[8] + 1) * 79 +
+        (next_two[8] + 1) * 83 +
+        (next_one[2] + 32) * 89 +
+        (next_two[2] + 32) * 97 +
+        (next_one[4] + 1) * 101 +
+        (next_two[4] + 1) * 103 +
+        (next_one[9] + 2) * 107 +
+        (next_two[9] + 2) * 109 +
+        (next_one[10] + 1) * 113 +
+        (next_two[10] + 1) * 127
+    ) % POTREBY_MATCH_HASH_MOD_A
+    make next_hash_a := potreby_match_hash_mix_a(hash_pair[0], frame_code)
+    make next_hash_b := potreby_match_hash_mix_b(hash_pair[1], frame_code)
+
+    yield [
+        next_one,
+        next_two,
+        [next_hash_a, next_hash_b],
+        attempts,
+        clean_hit_one,
+        clean_hit_two,
+        blocked_one,
+        blocked_two,
+        touching
+    ]
+}
+
+export craft potreby_match_round_outcome(fighter_one, fighter_two) {
+    when fighter_one[3] == 0 and fighter_two[3] == 0 { yield 0 }
+    when fighter_one[3] == 0 { yield 2 }
+    when fighter_two[3] == 0 { yield 1 }
+    when fighter_one[3] > fighter_two[3] { yield 1 }
+    when fighter_two[3] > fighter_one[3] { yield 2 }
+    yield 0
+}
+
+# Round tuple:
+# [winner(0=draw,1=P1,2=P2), hp1, hp2, best1, best2, contacts, blocks,
+#  elapsed_frames, [hash_a, hash_b], timer_remaining_frames]
+export craft potreby_run_round(plan_one, plan_two, round_seconds, seed, arena_width) {
+    when not potreby_match_profile_valid(plan_one, plan_two, round_seconds, seed, arena_width) {
+        yield []
+    }
+
+    make max_frames := round_seconds * POTREBY_MATCH_FRAME_RATE_HZ
+    vary fighter_one := potreby_match_fighter_new(arena_width // 3, POTREBY_MATCH_FIGHTER_HP)
+    vary fighter_two := potreby_match_fighter_new((arena_width * 2) // 3, POTREBY_MATCH_FIGHTER_HP)
+    vary hash_a := (seed % POTREBY_MATCH_HASH_MOD_A) + 1
+    vary hash_b := (seed % POTREBY_MATCH_HASH_MOD_B) + 1
+    change hash_a := potreby_match_hash_mix_a(hash_a, round_seconds)
+    change hash_b := potreby_match_hash_mix_b(hash_b, round_seconds)
+    each action in plan_one {
+        change hash_a := potreby_match_hash_mix_a(hash_a, action + 1)
+        change hash_b := potreby_match_hash_mix_b(hash_b, action + 2)
+    }
+    each action in plan_two {
+        change hash_a := potreby_match_hash_mix_a(hash_a, action + 3)
+        change hash_b := potreby_match_hash_mix_b(hash_b, action + 4)
+    }
+
+    vary tick := 0
+    loop while tick < max_frames and fighter_one[3] > 0 and fighter_two[3] > 0 {
+        make stepped := potreby_match_cycle_step(
+            fighter_one,
+            fighter_two,
+            plan_one,
+            plan_two,
+            tick,
+            arena_width,
+            [hash_a, hash_b]
+        )
+        change fighter_one := stepped[0]
+        change fighter_two := stepped[1]
+        change hash_a := stepped[2][0]
+        change hash_b := stepped[2][1]
+        change tick := tick + 1
+    }
+
+    make winner := potreby_match_round_outcome(fighter_one, fighter_two)
+    yield [
+        winner,
+        fighter_one[3],
+        fighter_two[3],
+        fighter_one[6],
+        fighter_two[6],
+        fighter_one[7] + fighter_two[7],
+        fighter_one[8] + fighter_two[8],
+        tick,
+        [hash_a, hash_b],
+        max_frames - tick
+    ]
+}
+
+# Match tuple:
+# [p1_wins, p2_wins, draws, best_streak_p1, best_streak_p2, rounds_played,
+#  match_winner(0=draw/no-two-wins,1=P1,2=P2), round_results, [hash_a, hash_b]]
+# The same eight-cell plan is replayed each round; a player may submit a new plan
+# by starting a new match. Draws consume a round but never award a win.
+export craft run_match_bo3(plan_one, plan_two, round_seconds, seed) {
+    when not potreby_match_profile_valid(
+        plan_one, plan_two, round_seconds, seed, POTREBY_MATCH_DEFAULT_ARENA_WIDTH
+    ) {
+        yield []
+    }
+
+    vary p1_wins := 0
+    vary p2_wins := 0
+    vary draws := 0
+    vary best_one := 0
+    vary best_two := 0
+    vary played := 0
+    vary round_results := []
+    vary match_hash_a := (seed % POTREBY_MATCH_HASH_MOD_A) + 1
+    vary match_hash_b := (seed % POTREBY_MATCH_HASH_MOD_B) + 1
+
+    change match_hash_a := potreby_match_hash_mix_a(match_hash_a, round_seconds)
+    change match_hash_b := potreby_match_hash_mix_b(match_hash_b, round_seconds)
+    each action in plan_one {
+        change match_hash_a := potreby_match_hash_mix_a(match_hash_a, action + 1)
+        change match_hash_b := potreby_match_hash_mix_b(match_hash_b, action + 2)
+    }
+    each action in plan_two {
+        change match_hash_a := potreby_match_hash_mix_a(match_hash_a, action + 3)
+        change match_hash_b := potreby_match_hash_mix_b(match_hash_b, action + 4)
+    }
+
+    loop while played < 3 and p1_wins < 2 and p2_wins < 2 {
+        make round_seed := (seed + (played + 1) * 104729) % POTREBY_MATCH_HASH_MOD_A
+        make round_result := potreby_run_round(
+            plan_one,
+            plan_two,
+            round_seconds,
+            round_seed,
+            POTREBY_MATCH_DEFAULT_ARENA_WIDTH
+        )
+        when size(round_result) != 10 { yield [] }
+        when round_result[0] == 1 { change p1_wins := p1_wins + 1 }
+        when round_result[0] == 2 { change p2_wins := p2_wins + 1 }
+        when round_result[0] == 0 { change draws := draws + 1 }
+        when round_result[3] > best_one { change best_one := round_result[3] }
+        when round_result[4] > best_two { change best_two := round_result[4] }
+
+        change match_hash_a := potreby_match_hash_mix_a(match_hash_a, round_result[8][0])
+        change match_hash_a := potreby_match_hash_mix_a(match_hash_a, round_result[0] + 1)
+        change match_hash_b := potreby_match_hash_mix_b(match_hash_b, round_result[8][1])
+        change match_hash_b := potreby_match_hash_mix_b(match_hash_b, round_result[0] + 2)
+        change round_results := push(round_results, round_result)
+        change played := played + 1
+    }
+
+    vary match_winner := 0
+    when p1_wins >= 2 { change match_winner := 1 }
+    when p2_wins >= 2 { change match_winner := 2 }
+    yield [
+        p1_wins,
+        p2_wins,
+        draws,
+        best_one,
+        best_two,
+        played,
+        match_winner,
+        round_results,
+        [match_hash_a, match_hash_b]
+    ]
+}
+
+# Replay payload stores the two submitted plans and the deterministic match result.
+# Verification re-simulates all frames and compares the result list and dual-lane digest.
+export craft potreby_match_replay_create(plan_one, plan_two, round_seconds, seed) {
+    make result := run_match_bo3(plan_one, plan_two, round_seconds, seed)
+    when size(result) != 9 { yield [] }
+    yield [
+        POTREBY_MATCH_REPLAY_SCHEMA,
+        POTREBY_MATCH_REPLAY_VERSION,
+        round_seconds,
+        seed,
+        plan_one,
+        plan_two,
+        result[5],
+        result[7],
+        result[8],
+        result[0],
+        result[1],
+        result[2],
+        result[6],
+        result[3],
+        result[4]
+    ]
+}
+
+export craft potreby_match_replay_verify(replay) {
+    when kind(replay) != "list" or size(replay) != 15 { yield false }
+    when replay[0] != POTREBY_MATCH_REPLAY_SCHEMA or replay[1] != POTREBY_MATCH_REPLAY_VERSION {
+        yield false
+    }
+    when not potreby_match_profile_valid(
+        replay[4], replay[5], replay[2], replay[3], POTREBY_MATCH_DEFAULT_ARENA_WIDTH
+    ) {
+        yield false
+    }
+    when kind(replay[8]) != "list" or size(replay[8]) != 2 { yield false }
+
+    make rebuilt := run_match_bo3(replay[4], replay[5], replay[2], replay[3])
+    yield size(rebuilt) == 9 and
+        replay[6] == rebuilt[5] and
+        replay[7] == rebuilt[7] and
+        replay[8][0] == rebuilt[8][0] and
+        replay[8][1] == rebuilt[8][1] and
+        replay[9] == rebuilt[0] and
+        replay[10] == rebuilt[1] and
+        replay[11] == rebuilt[2] and
+        replay[12] == rebuilt[6] and
+        replay[13] == rebuilt[3] and
+        replay[14] == rebuilt[4]
+}
+
+export craft potreby_match_replay_hash_text(replay) {
+    when kind(replay) != "list" or size(replay) != 15 { yield "" }
+    when kind(replay[8]) != "list" or size(replay[8]) != 2 { yield "" }
+    yield text(replay[8][0]) ++ ":" ++ text(replay[8][1])
+}

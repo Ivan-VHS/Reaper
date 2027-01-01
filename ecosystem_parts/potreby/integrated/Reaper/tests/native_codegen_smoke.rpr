@@ -1,0 +1,42 @@
+# Converted from Python: integrated/Reaper/tests/native_codegen_smoke.py
+# Target language: Reaper (.rpr)
+
+# Compile Reaper expressions to x86-64 ELF assembly, then execute the result.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import subprocess
+# py-import: import tempfile
+# py-import: from pathlib import Path
+make HARNESS := "\n#include <stdint.h>\n#include <stdlib.h>\n\nint reaper_program(int64_t *result);\n\nint main(int argc, char **argv) {\n    if (argc != 3) return 10;\n\n    const int expected_status = atoi(argv[1]);\n    const int64_t expected_value = (int64_t)strtoll(argv[2], 0, 10);\n    int64_t result = INT64_C(0x123456789abcdef);\n\n    const int status = reaper_program(&result);\n    if (status != expected_status) return 11;\n    if (status == 0 && result != expected_value) return 12;\n    if (status != 0 && result != INT64_C(0x123456789abcdef)) return 13;\n    if (reaper_program(0) != 3) return 14;\n    return 0;\n}\n"
+craft run(command) {
+    make result := subprocess["run"](command, true, true, false)
+    if result["returncode"] {
+        # py-stmt: raise RuntimeError(f"command failed ({result.returncode}): {' '.join(command)}\n{result.stdout}{result.stderr}")
+    }
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--compiler", Path, true)
+    make _ := parser["add_argument"]("--cc", true)
+    make _ := parser["add_argument"]("--examples-root", Path, true)
+    make args := parser["parse_args"]()
+    make cases := [["arithmetic.rpr", 0, "64"], ["signed-division.rpr", 0, "-3"], ["overflow.rpr", 1, "0"], ["division-by-zero.rpr", 2, "0"], ["division-overflow.rpr", 1, "0"]]
+    # py-with: tempfile.TemporaryDirectory(prefix='reaper-native-')
+    make work := Path(temporary)
+    make harness := (work / "harness.c")
+    make _ := harness["write_text"](HARNESS, "utf-8")
+    each _item in cases {
+        make assembly := (work / text(filename) ++ ".s")
+        make executable := (work / filename["removesuffix"](".rpr"))
+        make _ := run([str(args["compiler"]), "--emit-asm", str((args["examples_root"] / filename)), "-o", str(assembly)])
+        make _ := run([args["cc"], str(assembly), str(harness), "-o", str(executable)])
+        make _ := run([str(executable), str(expected_status), expected_value])
+    }
+    emit "native compiler smoke: 5 generated programs assembled and executed"
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

@@ -1,0 +1,37 @@
+# Illidia Arcade 2027 — three launchable one-button Reaper game modules.
+# This is the application-side catalogue. Native Illidia/DAK code must host
+# the viewport, dispatch button events and paint semantic scene packets.
+
+import "arcade_common.rpr" as common
+import "orbital_rage.rpr" as orbital
+import "neon_overdrive.rpr" as neon
+import "cirkus_zero.rpr" as circus
+
+export craft illidia_game_catalog() {
+    yield [
+        ["orbital-rage", "ORBITAL RAGE", "Radial survival shooter", "orbital_new_game", "orbital_tick", "orbital_scene", "60hz", "one-button"],
+        ["neon-overdrive", "NEON OVERDRIVE", "Endless three-lane racer", "neon_new_game", "neon_tick", "neon_scene", "60hz", "one-button"],
+        ["cirkus-zero", "CIRKUS ZERO", "Circus gravity platformer", "cirkus_new_game", "cirkus_tick", "cirkus_scene", "60hz", "one-button"]
+    ]
+}
+
+export craft illidia_catalog_valid() {
+    make catalog := illidia_game_catalog()
+    when size(catalog) != 3 { yield false }
+    each entry in catalog {
+        when kind(entry) != "list" or size(entry) != 8 { yield false }
+        when not contains(["orbital-rage", "neon-overdrive", "cirkus-zero"], entry[0]) { yield false }
+        when entry[6] != "60hz" or entry[7] != "one-button" { yield false }
+    }
+    yield true
+}
+
+export craft illidia_runtime_report() {
+    yield [
+        common["arcade_common_report"](),
+        ["orbital-rage", orbital["ORBITAL_TICK_HZ"], "deterministic-state-v1"],
+        ["neon-overdrive", neon["NEON_TICK_HZ"], "deterministic-state-v1"],
+        ["cirkus-zero", circus["CIRKUS_TICK_HZ"], "deterministic-state-v1"],
+        "native-renderer-and-input-adapter-required"
+    ]
+}

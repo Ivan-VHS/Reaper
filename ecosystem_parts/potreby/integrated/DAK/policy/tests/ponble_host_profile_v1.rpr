@@ -1,0 +1,44 @@
+import "../specs/gaming/ponble_host_profile_v1.rpr" as ponble
+
+make host_profile := [
+    "dak.ponble-host-profile.v1",
+    "ponble",
+    "0.6.1-alpha",
+    "linux-x86_64",
+    "x11",
+    "host-only"
+]
+make confirmed_request := [
+    "dak.ponble-launch-request.v1",
+    "ponble",
+    "ponble",
+    true,
+    false,
+    false
+]
+
+assert(ponble["ponble_host_profile_valid"](host_profile), "known Ponble host profile rejected")
+assert(not ponble["ponble_host_profile_valid"](["bad"]), "malformed host profile admitted")
+assert(not ponble["ponble_host_profile_valid"]([
+    "dak.ponble-host-profile.v1", "ponble", "0.6.1-alpha",
+    "windows-x64", "x11", "host-only"
+]), "unsupported host platform admitted")
+assert(ponble["ponble_launch_request_valid"](host_profile, confirmed_request, []),
+    "confirmed unprivileged launch request rejected")
+
+assert(not ponble["ponble_launch_request_valid"](host_profile, [
+    "dak.ponble-launch-request.v1", "ponble", "ponble", false, false, false
+], []), "unconfirmed launch admitted")
+assert(not ponble["ponble_launch_request_valid"](host_profile, [
+    "dak.ponble-launch-request.v1", "ponble", "ponble", true, true, false
+], []), "shell-based launch admitted")
+assert(not ponble["ponble_launch_request_valid"](host_profile, [
+    "dak.ponble-launch-request.v1", "ponble", "ponble", true, false, true
+], []), "elevated launch admitted")
+assert(not ponble["ponble_launch_request_valid"](host_profile, [
+    "dak.ponble-launch-request.v1", "ponble", "/tmp/ponble", true, false, false
+], []), "arbitrary executable path admitted")
+assert(not ponble["ponble_launch_request_valid"](host_profile, confirmed_request, ["--self-test"]),
+    "unreviewed launch argument admitted")
+
+emit "DAK_PONBLE_HOST_PROFILE_V1:PASS"

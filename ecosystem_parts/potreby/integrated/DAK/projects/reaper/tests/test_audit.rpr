@@ -1,0 +1,90 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_audit.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import contextlib
+# py-import: import io
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.audit import AuditLog, AuditLogError, verify_audit_log
+# py-import: from reaper.cli import main
+# class AuditLogTests(unittest.TestCase)
+craft AuditLogTests__test_append_and_verify_chain(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "audit.jsonl")
+    make audit := AuditLog(path)
+    make first := audit["record"]("execution_started", ("a" * 64))
+    make second := audit["record"]("execution_completed", 2)
+    make summary := verify_audit_log(path)
+    make _ := self["assertNotEqual"](first, second)
+    make _ := self["assertEqual"](summary["records"], 2)
+    make _ := self["assertEqual"](summary["last_hash"], second)
+}
+
+craft AuditLogTests__test_tampered_record_is_detected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "audit.jsonl")
+    make _ := AuditLog(path)["record"]("execution_started", ("b" * 64))
+    make record := json["loads"](path["read_text"]("utf-8"))
+    # py-assign: record['details']['source_sha256'] = 'c' * 64
+    vary _tmp_assign := ("c" * 64)
+    make _ := path["write_text"]((json["dumps"](record) + "\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(AuditLogError, 'digest mismatch')
+    make _ := verify_audit_log(path)
+}
+
+craft AuditLogTests__test_broken_previous_hash_is_detected(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "audit.jsonl")
+    make audit := AuditLog(path)
+    make _ := audit["record"]("one")
+    make _ := audit["record"]("two")
+    make rows := "[json.loads(line) for line in path.read_text(encoding='utf-8').splitlines()]"
+    # py-assign: rows[1]['previous_hash'] = 'f' * 64
+    vary _tmp_assign := ("f" * 64)
+    make _ := path["write_text"](("\n"["join"]("(json.dumps(row) for row in rows)") + "\n"), "utf-8")
+    # py-with: self.assertRaisesRegex(AuditLogError, 'broken hash link')
+    make _ := verify_audit_log(path)
+}
+
+craft AuditLogTests__test_new_writer_refuses_corrupted_existing_log(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "audit.jsonl")
+    make _ := path["write_text"]("not-json\n", "utf-8")
+    # py-with: self.assertRaises(AuditLogError)
+    make _ := AuditLog(path)
+}
+
+craft AuditLogTests__test_cli_records_execution_without_capturing_output(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "audit.jsonl")
+    make stdout := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(stdout)
+    make result := main(["examples/hello.rpr", "--audit-log", str(path)])
+    make summary := verify_audit_log(path)
+    make audit_contents := path["read_text"]("utf-8")
+    make rows := "[json.loads(line) for line in audit_contents.splitlines()]"
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("hello", stdout["getvalue"]()["lower"]())
+    make _ := self["assertEqual"](summary["records"], 3)
+    make _ := self["assertEqual"]("[row['event'] for row in rows]", ["source_loaded", "execution_started", "execution_completed"])
+    make _ := self["assertNotIn"]("Hello from Reaper", audit_contents)
+    make _ := self["assertNotIn"]("square(9)", audit_contents)
+}
+
+craft AuditLogTests__test_cli_verification_command(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "audit.jsonl")
+    make _ := AuditLog(path)["record"]("manual_check")
+    make stdout := io["StringIO"]()
+    # py-with: contextlib.redirect_stdout(stdout)
+    make result := main(["--verify-audit-log", str(path)])
+    make _ := self["assertEqual"](result, 0)
+    make _ := self["assertIn"]("1 record(s)", stdout["getvalue"]())
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

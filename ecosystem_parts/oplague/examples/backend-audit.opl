@@ -1,0 +1,33 @@
+oplague 1;
+
+workspace "reaper-backend-audit" {
+    root ".";
+    max_files 8;
+    max_file_bytes 1048576;
+}
+
+policy "offline-review" {
+    mode read_only;
+    require_signature false;
+}
+
+inspect config "backend-audit/api.v1.json" as api;
+inspect config "backend-audit/capabilities.v1.json" as capabilities;
+inspect config "backend-audit/features.v1.json" as features;
+
+require api.string("schema") == "reaper.web-backend-audit.v1";
+require api.string("contract") == "reaper.web-backend/v1";
+require api.string("transport.bind_policy") == "numeric_loopback_only";
+require api.boolean("transport.public_listener") == false;
+require api.string("transport.native_parser_binding") == "not_yet_integrated";
+
+require capabilities.string("schema") == "reaper.backend-capabilities-audit.v1";
+require capabilities.string("default") == "deny";
+require capabilities.string("authority_model") == "host_issued_capabilities_only";
+
+require features.string("schema") == "reaper.web-backend-feature-audit.v1";
+require features.string("statuses.native_c17") != "";
+require features.string("statuses.compatibility") != "";
+require features.string("statuses.specified") != "";
+
+report json;

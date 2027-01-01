@@ -1,0 +1,544 @@
+# Converted from Python: integrated/DAK/projects/reaper/reaper/dap.py
+# Target language: Reaper (.rpr)
+
+# DAP bridge with safe conditional breakpoints and read-only expression evaluation.
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import math
+# py-import: import re
+# py-import: import sys
+# py-import: import threading
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+# py-import: from .debugger import DebuggerStopped, DebugSnapshot, RuntimeDebugger
+# py-import: from .parser import Node, parse
+# py-import: from .runtime import Interpreter
+make _MAX_EXPRESSION_LENGTH := 2048
+make _MAX_EXPRESSION_NODES := 256
+make _MAX_VALUE_DEPTH := 32
+make _MAX_COLLECTION_ITEMS := 10000
+make _HIT_CONDITION := re["compile"]("^(?:(>=|>|==)\\s*)?(\\d+)$|^%\\s*(\\d+)$")
+craft _is_number(value) {
+    yield ((type(value) in [int, float]) and math["isfinite"](float(value)))
+}
+
+craft _is_safe_value(value, depth) {
+    if (depth > _MAX_VALUE_DEPTH) {
+        yield false
+    }
+    if ((value == nothing) or (type(value) in [bool, int, float, str])) {
+        yield ((not isinstance(value, float)) or math["isfinite"](value))
+    }
+    if (type(value) in [list, tuple]) {
+        yield ((len(value) <= _MAX_COLLECTION_ITEMS) and all("(_is_safe_value(item, depth + 1) for item in value)"))
+    }
+    if (type(value) == dict) {
+        yield ((len(value) <= _MAX_COLLECTION_ITEMS) and all("(type(key) in (str, int) and _is_safe_value(item, depth + 1) for key, item in value.items())"))
+    }
+    yield false
+}
+
+craft _truthy(value) {
+    if (not _is_safe_value(value)) {
+        # py-stmt: raise ValueError('expression refers to a value that is not safe to inspect')
+    }
+    yield bool(value)
+}
+
+craft _evaluate_node(node, variables, budget, depth) {
+    # py-aug: budget[0] += 1
+    if ((budget[0] > _MAX_EXPRESSION_NODES) or (depth > 64)) {
+        # py-stmt: raise ValueError('debug expression exceeds its complexity limit')
+    }
+    make children := (node["children"] or [])
+    if (node["kind"] == "literal") {
+        vary value := node["value"]
+    } else {
+        if (node["kind"] == "name") {
+            if (not (node["value"] in variables)) {
+                # py-stmt: raise ValueError(f'unknown local name: {node.value}')
+            }
+            vary value := variables[node["value"]]
+        } else {
+            if (node["kind"] == "list") {
+                vary value := "[_evaluate_node(child, variables, budget, depth + 1) for child in children]"
+            } else {
+                if (node["kind"] == "index") {
+                    make collection := _evaluate_node(children[0], variables, budget, (depth + 1))
+                    make index := _evaluate_node(children[1], variables, budget, (depth + 1))
+                    if (not (type(collection) in [list, tuple, str, dict])) {
+                        # py-stmt: raise ValueError('indexing is limited to lists, tuples, text and dictionaries')
+                    }
+                    if (type(collection) == dict) {
+                        if (not (type(index) in [str, int])) {
+                            # py-stmt: raise ValueError('dictionary keys must be text or integers')
+                        }
+                    } else {
+                        if (type(index) != int) {
+                            # py-stmt: raise ValueError('sequence indexes must be whole numbers')
+                        }
+                    }
+                    # py-try
+                    vary value := collection[index]
+                    # py-except (IndexError, KeyError)
+                    # py-stmt: raise ValueError('index is outside the available value') from error
+                } else {
+                    if (node["kind"] == "unary") {
+                        make operand := _evaluate_node(children[0], variables, budget, (depth + 1))
+                        if (node["value"] == "NOT") {
+                            vary value := (not _truthy(operand))
+                        } else {
+                            if ((node["value"] == "-") and _is_number(operand)) {
+                                vary value := (-operand)
+                            } else {
+                                # py-stmt: raise ValueError('unsupported unary operation')
+                            }
+                        }
+                    } else {
+                        if (node["kind"] == "binary") {
+                            make operator := node["value"]
+                            make left := _evaluate_node(children[0], variables, budget, (depth + 1))
+                            if (operator == "AND") {
+                                vary value := pick(_truthy(left), _evaluate_node(children[1], variables, budget, (depth + 1)), left)
+                            } else {
+                                if (operator == "OR") {
+                                    vary value := pick(_truthy(left), left, _evaluate_node(children[1], variables, budget, (depth + 1)))
+                                } else {
+                                    make right := _evaluate_node(children[1], variables, budget, (depth + 1))
+                                    if (operator in ["==", "!="]) {
+                                        if (not (_is_safe_value(left) and _is_safe_value(right))) {
+                                            # py-stmt: raise ValueError('equality is limited to safe values')
+                                        }
+                                        vary value := (left == right)
+                                        if (operator == "!=") {
+                                            vary value := (not value)
+                                        }
+                                    } else {
+                                        if (operator in ["<", "<=", ">", ">="]) {
+                                            make compatible := ((_is_number(left) and _is_number(right)) or ((type(left) == str) and (type(right) == str)))
+                                            if (not compatible) {
+                                                # py-stmt: raise ValueError('comparisons need two numbers or two text values')
+                                            }
+                                            vary value := {"<": (left < right), "<=": (left <= right), ">": (left > right), ">=": (left >= right)}[operator]
+                                        } else {
+                                            if (operator == "++") {
+                                                if ((type(left) != str) or (type(right) != str)) {
+                                                    # py-stmt: raise ValueError("'++' needs two text values")
+                                                }
+                                                vary value := (left + right)
+                                                if (len(value) > 10000) {
+                                                    # py-stmt: raise ValueError('debug expression text result is too long')
+                                                }
+                                            } else {
+                                                if (operator in ["+", "-", "*", "/", "//", "%", "**"]) {
+                                                    if (not (_is_number(left) and _is_number(right))) {
+                                                        # py-stmt: raise ValueError(f"'{operator}' needs two numbers")
+                                                    }
+                                                    if ((operator in ["/", "//", "%"]) and (right == 0)) {
+                                                        # py-stmt: raise ValueError('division by zero')
+                                                    }
+                                                    if ((operator == "**") and (abs(right) > 100)) {
+                                                        # py-stmt: raise ValueError('exponent exceeds the debug evaluation limit')
+                                                    }
+                                                    # py-try
+                                                    vary value := {"+": "lambda: left + right", "-": "lambda: left - right", "*": "lambda: left * right", "/": "lambda: left / right", "//": "lambda: left // right", "%": "lambda: left % right", "**": "lambda: left ** right"}[operator]()
+                                                    # py-except (ArithmeticError, OverflowError)
+                                                    # py-stmt: raise ValueError(f'arithmetic failed: {error}') from error
+                                                    if (not _is_number(value)) {
+                                                        # py-stmt: raise ValueError('arithmetic result is outside the finite numeric range')
+                                                    }
+                                                } else {
+                                                    # py-stmt: raise ValueError(f"operator '{operator}' is not available in read-only evaluation")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            # py-stmt: raise ValueError(f"'{node.kind}' is not allowed in read-only evaluation")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (not _is_safe_value(value)) {
+        # py-stmt: raise ValueError('expression result is not a safe inspectable value')
+    }
+    yield value
+}
+
+craft evaluate_read_only(expression, variables) {
+    # Evaluate a bounded expression without invoking functions or mutating state.
+    if ((not isinstance(expression, str)) or (not expression["strip"]())) {
+        # py-stmt: raise ValueError('an expression is required')
+    }
+    if (len(expression) > _MAX_EXPRESSION_LENGTH) {
+        # py-stmt: raise ValueError('debug expression is too long')
+    }
+    if (not isinstance(variables, dict)) {
+        # py-stmt: raise TypeError('locals must be a dictionary')
+    }
+    make program := parse(expression, "<debug-evaluate>")
+    make statements := (program["children"] or [])
+    if ((len(statements) != 1) or (statements[0]["kind"] != "expression")) {
+        # py-stmt: raise ValueError('evaluate accepts one read-only expression')
+    }
+    make expression_node := (statements[0]["children"] or [nothing])[0]
+    if (expression_node == nothing) {
+        # py-stmt: raise ValueError('expression is empty')
+    }
+    yield _evaluate_node(expression_node, variables, [0])
+}
+
+# class DebugSession
+craft DebugSession____init__(self, output) {
+    # py-assign: self.output = output
+    vary _tmp_assign := output
+    # py-assign: self.seq = 1
+    change _tmp_assign := 1
+    # py-assign: self.lock = threading.RLock()
+    change _tmp_assign := threading["RLock"]()
+    # py-assign: self.condition = threading.Condition()
+    change _tmp_assign := threading["Condition"]()
+    # py-ann: self.breakpoints: set[int] = set()
+    # py-ann: self.breakpoint_specs: dict[int, dict[str, Any]] = {}
+    # py-ann: self.hit_counts: dict[int, int] = {}
+    # py-ann: self.snapshot: DebugSnapshot | None = None
+    # py-assign: self.running = False
+    change _tmp_assign := false
+    # py-assign: self.waiting = False
+    change _tmp_assign := false
+    # py-assign: self.terminated = False
+    change _tmp_assign := false
+    # py-assign: self.worker = None
+    change _tmp_assign := nothing
+    # py-ann: self.debugger: RuntimeDebugger | None = None
+    # py-ann: self.interpreter: Interpreter | None = None
+    # py-assign: self.program = ''
+    change _tmp_assign := ""
+}
+
+craft DebugSession__send(self, payload) {
+    # py-with: self.lock
+    make _ := payload["setdefault"]("seq", self["seq"])
+    # py-aug: self.seq += 1
+    make body := json["dumps"](payload, false, [",", ":"])["encode"]("utf-8")
+    make _ := self["output"]["write"](("Content-Length: " ++ text(len(body)) ++ "\r\n\r\n"["encode"]("ascii") + body))
+    make _ := self["output"]["flush"]()
+}
+
+craft DebugSession__response(self, request, body, success, message) {
+    make item := {"type": "response", "request_seq": request["get"]("seq", 0), "command": request["get"]("command", ""), "success": success, "body": (body or {})}
+    if message {
+        # py-assign: item['message'] = message
+        vary _tmp_assign := message
+    }
+    make _ := self["send"](item)
+}
+
+craft DebugSession__event(self, name, body) {
+    make _ := self["send"]({"type": "event", "event": name, "body": (body or {})})
+}
+
+# @staticmethod
+craft DebugSession___hit_condition_matches(condition, count) {
+    make match_py := _HIT_CONDITION["fullmatch"](condition["strip"]())
+    if (not match_py) {
+        # py-stmt: raise ValueError('hitCondition must be N, >=N, >N, ==N or %N')
+    }
+    if (match_py["group"](3) != nothing) {
+        make interval := int(match_py["group"](3))
+        if (interval < 1) {
+            # py-stmt: raise ValueError('hitCondition modulo must be greater than zero')
+        }
+        yield ((count % interval) == 0)
+    }
+    make operator := (match_py["group"](1) or "==")
+    make target := int(match_py["group"](2))
+    if (target < 1) {
+        # py-stmt: raise ValueError('hitCondition count must be greater than zero')
+    }
+    yield {"==": (count == target), ">=": (count >= target), ">": (count > target)}[operator]
+}
+
+craft DebugSession___render_log_message(self, template, snapshot) {
+    craft replace(match_py) {
+        make expression := match_py["group"](1)["strip"]()
+        # py-try
+        make value := evaluate_read_only(expression, snapshot["variables"])
+        yield str(value)
+        # py-except Exception
+        yield "<evaluation error: " ++ text(error) ++ ">"
+    }
+
+    yield re["sub"]("\\{([^{}]+)\\}", replace, template)
+}
+
+craft DebugSession__pause_hook(self, snapshot) {
+    make spec := pick((snapshot["reason"] == "breakpoint"), self["breakpoint_specs"]["get"](snapshot["line"], {}), {})
+    if (snapshot["reason"] == "breakpoint") {
+        make count := (self["hit_counts"]["get"](snapshot["line"], 0) + 1)
+        # py-assign: self.hit_counts[snapshot.line] = count
+        vary _tmp_assign := count
+        make hit_condition := spec["get"]("hitCondition")
+        if hit_condition {
+            # py-try
+            if (not self["_hit_condition_matches"](hit_condition, count)) {
+                yield nothing
+            }
+            # py-except ValueError
+            make _ := self["event"]("output", {"category": "stderr", "output": "Breakpoint hit condition: " ++ text(error) ++ "\n"})
+        }
+        make expression := spec["get"]("condition")
+        if expression {
+            # py-try
+            if (not _truthy(evaluate_read_only(expression, snapshot["variables"]))) {
+                yield nothing
+            }
+            # py-except Exception
+            make _ := self["event"]("output", {"category": "stderr", "output": "Breakpoint condition at line " ++ text(snapshot["line"]) ++ ": " ++ text(error) ++ "\n"})
+        }
+        make log_message := spec["get"]("logMessage")
+        if log_message {
+            make _ := self["event"]("output", {"category": "console", "output": (self["_render_log_message"](log_message, snapshot) + "\n")})
+            yield nothing
+        }
+    }
+    # py-with: self.condition
+    # py-assign: self.snapshot = snapshot
+    vary _tmp_assign := snapshot
+    make _ := self["event"]("stopped", {"reason": snapshot["reason"], "threadId": 1, "allThreadsStopped": true})
+    # py-assign: self.waiting = True
+    change _tmp_assign := true
+    while (self["waiting"] and (not self["terminated"])) {
+        make _ := self["condition"]["wait"]()
+    }
+    if self["terminated"] {
+        # py-stmt: raise DebuggerStopped()
+    }
+}
+
+craft DebugSession__handle(self, request) {
+    make command := request["get"]("command")
+    make arguments := (request["get"]("arguments") or {})
+    if (command == "initialize") {
+        make _ := self["response"](request, {"supportsConfigurationDoneRequest": true, "supportsConditionalBreakpoints": true, "supportsHitConditionalBreakpoints": true, "supportsLogPoints": true, "supportsStepOut": true, "supportsEvaluateForHovers": true, "supportsTerminateRequest": true, "supportsSetVariable": false, "supportsStepBack": false, "supportsStepInTargetsRequest": false, "supportsDelayedStackTraceLoading": false})
+        make _ := self["event"]("initialized")
+    } else {
+        if (command == "launch") {
+            make path := Path(arguments["get"]("program", ""))["expanduser"]()["resolve"]()
+            if (not path["is_file"]()) {
+                make _ := self["response"](request, false, "launch requires an existing .rpr program file")
+            } else {
+                # py-assign: self.program = str(path)
+                vary _tmp_assign := str(path)
+                make _ := self["response"](request)
+            }
+        } else {
+            if (command == "setBreakpoints") {
+                make specs := {}
+                make response_breakpoints := []
+                each item in arguments["get"]("breakpoints", []) {
+                    make line := pick(isinstance(item, dict), item["get"]("line"), nothing)
+                    if ((not isinstance(line, int)) or isinstance(line, bool) or (line < 1)) {
+                        continue
+                    }
+                    make spec := {"line": line}
+                    vary valid := true
+                    each key in ["condition", "hitCondition", "logMessage"] {
+                        vary value := item["get"](key)
+                        if (value != nothing) {
+                            if ((not isinstance(value, str)) or (len(value) > _MAX_EXPRESSION_LENGTH)) {
+                                change valid := false
+                            } else {
+                                # py-assign: spec[key] = value
+                                vary _tmp_assign := value
+                            }
+                        }
+                    }
+                    if spec["get"]("hitCondition") {
+                        # py-try
+                        make _ := self["_hit_condition_matches"](spec["hitCondition"], 1)
+                        # py-except ValueError
+                        change valid := false
+                    }
+                    # py-assign: specs[line] = spec
+                    vary _tmp_assign := spec
+                    make _ := response_breakpoints["append"]({"verified": valid, "line": line})
+                }
+                # py-assign: self.breakpoint_specs = specs
+                vary _tmp_assign := specs
+                # py-assign: self.breakpoints = set(specs)
+                vary _tmp_assign := set(specs)
+                # py-assign: self.hit_counts = {}
+                vary _tmp_assign := {}
+                make _ := self["response"](request, {"breakpoints": response_breakpoints})
+            } else {
+                if (command == "configurationDone") {
+                    if (not self["program"]) {
+                        make _ := self["response"](request, false, "launch must precede configurationDone")
+                    } else {
+                        make _ := self["response"](request)
+                        make _ := self["start"]()
+                    }
+                } else {
+                    if (command == "threads") {
+                        make _ := self["response"](request, {"threads": [{"id": 1, "name": "REAPER program"}]})
+                    } else {
+                        if (command == "stackTrace") {
+                            make snapshot := self["snapshot"]
+                            vary frames := []
+                            if snapshot {
+                                vary frames := [{"id": 1, "name": pick(snapshot["call_stack"], snapshot["call_stack"][(-1)], Path(snapshot["filename"])["name"]), "source": {"name": Path(snapshot["filename"])["name"], "path": snapshot["filename"]}, "line": snapshot["line"], "column": snapshot["column"]}]
+                            }
+                            make _ := self["response"](request, {"stackFrames": frames, "totalFrames": len(frames)})
+                        } else {
+                            if (command == "scopes") {
+                                make _ := self["response"](request, {"scopes": pick(self["snapshot"], [{"name": "Locals", "variablesReference": 1, "expensive": false}], [])})
+                            } else {
+                                if (command == "variables") {
+                                    make values := pick(self["snapshot"], self["snapshot"]["variables"], {})
+                                    make _ := self["response"](request, {"variables": "[{'name': name, 'value': repr(value), 'type': type(value).__name__, 'variablesReference': 0} for name, value in sorted(values.items())]"})
+                                } else {
+                                    if (command in ["continue", "next", "stepIn", "stepOut"]) {
+                                        if (not self["debugger"]) {
+                                            make _ := self["response"](request, false, "no active debug session")
+                                        } else {
+                                            if (command == "continue") {
+                                                make _ := self["debugger"]["continue_execution"]()
+                                            } else {
+                                                if (command == "stepOut") {
+                                                    # py-try
+                                                    make _ := self["debugger"]["step_out"]()
+                                                    # py-except ValueError
+                                                    make _ := self["response"](request, false, str(error))
+                                                    yield true
+                                                } else {
+                                                    make _ := self["debugger"]["step"]()
+                                                }
+                                            }
+                                            # py-with: self.condition
+                                            # py-assign: self.waiting = False
+                                            vary _tmp_assign := false
+                                            make _ := self["condition"]["notify_all"]()
+                                            make _ := self["response"](request, {"allThreadsContinued": true})
+                                        }
+                                    } else {
+                                        if (command == "pause") {
+                                            make _ := self["response"](request, false, "pause is available only at statement boundaries")
+                                        } else {
+                                            if (command == "evaluate") {
+                                                if (self["snapshot"] == nothing) {
+                                                    make _ := self["response"](request, false, "evaluate requires a paused debug session")
+                                                } else {
+                                                    # py-try
+                                                    vary value := evaluate_read_only(arguments["get"]("expression", ""), self["snapshot"]["variables"])
+                                                    make _ := self["response"](request, {"result": repr(value), "type": type(value)["__name__"], "variablesReference": 0})
+                                                    # py-except Exception
+                                                    make _ := self["response"](request, false, str(error))
+                                                }
+                                            } else {
+                                                if (command in ["terminate", "disconnect"]) {
+                                                    # py-assign: self.terminated = True
+                                                    vary _tmp_assign := true
+                                                    if self["debugger"] {
+                                                        make _ := self["debugger"]["stop"]()
+                                                    }
+                                                    # py-with: self.condition
+                                                    # py-assign: self.waiting = False
+                                                    vary _tmp_assign := false
+                                                    make _ := self["condition"]["notify_all"]()
+                                                    make _ := self["response"](request)
+                                                    yield (command != "disconnect")
+                                                } else {
+                                                    make _ := self["response"](request, false, "unsupported DAP request: " ++ text(command))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    yield true
+}
+
+craft DebugSession__start(self) {
+    if (self["worker"] and self["worker"]["is_alive"]()) {
+        yield nothing
+    }
+    # py-assign: self.terminated = False
+    vary _tmp_assign := false
+    # py-assign: self.running = True
+    change _tmp_assign := true
+    # py-assign: self.debugger = RuntimeDebugger(self.breakpoints, self.pause_hook)
+    change _tmp_assign := RuntimeDebugger(self["breakpoints"], self["pause_hook"])
+    # py-assign: self.interpreter = Interpreter(debugger=self.debugger)
+    change _tmp_assign := Interpreter(self["debugger"])
+    craft execute() {
+        # py-try
+        make source := Path(self["program"])["read_text"]("utf-8")
+        make _ := self["interpreter"]["run"](source, self["program"])
+        make _ := self["event"]("exited", {"exitCode": 0})
+        # py-except Exception
+        make _ := self["event"]("output", {"category": "stderr", "output": "REAPER debug: " ++ text(error) ++ "\n"})
+        make _ := self["event"]("exited", {"exitCode": 1})
+        # py-finally
+        make _ := self["event"]("terminated")
+    }
+
+    # py-assign: self.worker = threading.Thread(target=execute, name='reaper-debuggee', daemon=True)
+    change _tmp_assign := threading["Thread"](execute, "reaper-debuggee", true)
+    make _ := self["worker"]["start"]()
+}
+
+craft read_message(stream) {
+    make headers := {}
+    while true {
+        make line := stream["readline"]()
+        if (not line) {
+            yield nothing
+        }
+        if (line in ["b'\\r\\n'", "b'\\n'"]) {
+            break
+        }
+        # py-assign: key, _, value = line.decode('ascii').partition(':')
+        vary _tmp_assign := line["decode"]("ascii")["partition"](":")
+        make key := _tmp_assign[0]
+        make _ := _tmp_assign[1]
+        make value := _tmp_assign[2]
+        # py-assign: headers[key.lower()] = value.strip()
+        vary _tmp_assign := value["strip"]()
+    }
+    make length := int(headers["get"]("content-length", "0"))
+    if ((length < 0) or (length > ((16 * 1024) * 1024))) {
+        # py-stmt: raise ValueError('invalid DAP Content-Length')
+    }
+    make body := stream["read"](length)
+    yield pick((len(body) == length), json["loads"](body["decode"]("utf-8")), nothing)
+}
+
+craft serve(stdin, stdout) {
+    change stdin := (stdin or sys["stdin"]["buffer"])
+    change stdout := (stdout or sys["stdout"]["buffer"])
+    make session := DebugSession(stdout)
+    while true {
+        make request := read_message(stdin)
+        if (request == nothing) {
+            yield 0
+        }
+        if ((request["get"]("type") == "request") and (not session["handle"](request))) {
+            yield 0
+        }
+    }
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(serve())
+}

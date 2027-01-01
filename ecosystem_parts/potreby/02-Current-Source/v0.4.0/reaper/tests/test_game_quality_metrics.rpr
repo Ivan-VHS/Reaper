@@ -1,0 +1,29 @@
+# Potreby Reaper-native regression suite for deterministic quality and privacy.
+import "../source/game_quality_metrics.rpr" as game
+
+assert(game["frame_loss_basis_points"](1, 10000) == 1, "frame loss basis points must be exact")
+assert(game["frame_loss_basis_points"](0, 6000) == 0, "zero frame loss must be zero")
+assert(game["frame_loss_basis_points"](1, 0) == -1, "empty frame window must fail")
+assert(game["frame_loss_basis_points"](10, 9) == -1, "invalid loss count must fail")
+
+assert(game["replay_matches"]("abc123", "abc123"), "identical replay digest must match")
+assert(not game["replay_matches"]("abc123", "abc124"), "changed replay digest must detect regression")
+assert(not game["replay_matches"]("", ""), "missing replay digest must fail")
+
+assert(game["simulation_qualification"](60, 60, true, 1, 2, 0), "deterministic 60 Hz simulation may qualify")
+assert(not game["simulation_qualification"](59, 60, true, 1, 2, 0), "wrong tick rate must fail")
+assert(not game["simulation_qualification"](60, 60, false, 1, 2, 0), "replay divergence must fail")
+assert(not game["simulation_qualification"](60, 60, true, 3, 2, 0), "frame loss above budget must fail")
+assert(not game["simulation_qualification"](60, 60, true, 1, 2, 1), "regression count must be zero")
+assert(not game["simulation_qualification"](60, 60, true, 1, 10001, 0), "invalid frame-loss budget must fail")
+
+assert(game["aggregate_match_analytics_permitted"](true, true, true, false, false, 14, 60), "explicit anonymous aggregate consent may pass")
+assert(not game["aggregate_match_analytics_permitted"](false, true, true, false, false, 14, 60), "no consent denies analytics")
+assert(not game["aggregate_match_analytics_permitted"](true, true, true, true, false, 14, 60), "player identifiers are excluded")
+assert(not game["aggregate_match_analytics_permitted"](true, true, true, false, true, 14, 60), "opt-out always wins")
+
+assert(game["game_release_gate"](true, true, true, true, true, true, true), "qualified package may release")
+assert(not game["game_release_gate"](true, true, true, true, false, true, true), "unqualified replay blocks release")
+assert(not game["game_release_gate"](true, true, true, true, true, false, true), "bad package digest blocks release")
+
+emit "POTREBY_GAME_QUALITY_V1:PASS"

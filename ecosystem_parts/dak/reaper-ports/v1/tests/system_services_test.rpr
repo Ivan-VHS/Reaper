@@ -1,0 +1,17 @@
+import "../system_services.rpr" as system
+
+assert(system["service_transition_allowed"]("stopped", "starting"), "service start should pass")
+assert(not system["service_transition_allowed"]("stopped", "running"), "service cannot skip startup")
+assert(system["service_transition_allowed"]("running", "degraded"), "degraded transition rejected")
+assert(not system["service_transition_allowed"]("failed", "running"), "failed service needs recovery")
+assert(system["service_start_allowed"](true, true, true, true), "valid service start denied")
+assert(not system["service_start_allowed"](true, false, true, true), "policy denial ignored")
+assert(system["process_launch_allowed"](true, true, true, true), "valid process launch denied")
+assert(not system["process_launch_allowed"](true, true, false, true), "missing grant must block launch")
+assert(system["driver_load_allowed"](true, true, true, true, true, true), "valid driver preflight rejected")
+assert(not system["driver_load_allowed"](true, true, true, true, false, true), "missing approval must fail")
+assert(system["package_install_allowed"](true, true, true, true, true), "valid package plan denied")
+assert(system["memory_reservation_allowed"](32, 128, 16), "safe reservation denied")
+assert(not system["memory_reservation_allowed"](120, 128, 16), "safety margin not preserved")
+assert(system["recovery_ready"](true, true, true, true), "recovery plan rejected")
+emit "SYSTEM_SERVICE_PORTS_V1:PASS"

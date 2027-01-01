@@ -1,0 +1,65 @@
+# Converted from JavaScript Module: tests/system_atlas.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from 'node:test';
+# mjs: import assert from 'node:assert/strict';
+# mjs: import { readFile } from 'node:fs/promises';
+# mjs: import { fileURLToPath } from 'node:url';
+# mjs: import { dirname, resolve } from 'node:path';
+
+# mjs: import {
+  # mjs: buildSystemAtlasModel,
+  # mjs: createSystemAtlasDependencyPlan,
+  # mjs: filterSystemAtlasComponents,
+  # mjs: validateSystemAtlasRegistry
+# mjs: } from '../mora/system-atlas.js';
+
+make here := dirname(fileURLToPath(import.meta.url))
+make root := resolve(here, '..')
+make registry := JSON.parse(await readFile(resolve(root, 'catalogs/dak-component-fabric.v1.json'), 'utf8'))
+
+# mjs: test('canonical Component Fabric registry passes Atlas validation', () => {
+  # mjs: assert.deepEqual(validateSystemAtlasRegistry(registry), { valid: true, errors: [] });
+# mjs: });
+
+# mjs: test('system map exposes all layers, components and dependency edges', () => {
+  make model := buildSystemAtlasModel(registry)
+  # mjs: assert.equal(model.summary.component_count, registry.components.length);
+  # mjs: assert.equal(model.summary.layer_count, registry.layers.length);
+  # mjs: assert.equal(model.summary.dependency_count,
+    # mjs: registry.components.reduce((total, item) => total + item.depends_on.length, 0));
+  # mjs: assert.ok(model.layers.every((layer) => Array.isArray(layer.components)));
+# mjs: });
+
+# mjs: test('desktop composition plan places prerequisites before Mora', () => {
+  make plan := createSystemAtlasDependencyPlan(registry, 'desktop-framework')
+  make ids := plan.map((item) => item.id)
+  # mjs: assert.equal(ids.at(-1), 'desktop-framework');
+  # mjs: assert.ok(ids.includes('contract-hub'));
+  # mjs: assert.ok(ids.includes('system-policy'));
+  # mjs: assert.ok(ids.indexOf('contract-hub') < ids.indexOf('system-policy'));
+  # mjs: assert.ok(ids.indexOf('system-policy') < ids.indexOf('desktop-framework'));
+# mjs: });
+
+# mjs: test('filters can combine free text, layer and maturity', () => {
+  make model := buildSystemAtlasModel(registry)
+  make matches := filterSystemAtlasComponents(model.components, {
+    # mjs: query: 'native', layer: 'foundation', status: 'partial'
+  # mjs: });
+  # mjs: assert.ok(matches.length > 0);
+  # mjs: assert.ok(matches.every((item) => item.layer === 'foundation' && item.status === 'partial'));
+# mjs: });
+
+# mjs: test('unknown targets and dependency cycles are rejected', () => {
+  # mjs: assert.throws(() => createSystemAtlasDependencyPlan(registry, 'not-a-component'), /Unknown component/);
+  make changed := structuredClone(registry)
+  # mjs: changed.components.find((item) => item.id === 'contract-hub').depends_on = ['component-fabric'];
+  # mjs: assert.equal(validateSystemAtlasRegistry(changed).valid, false);
+  # mjs: assert.throws(() => createSystemAtlasDependencyPlan(changed, 'desktop-framework'), /invalid registry/i);
+# mjs: });
+
+# mjs: test('execution and build switches fail closed', () => {
+  make changed := structuredClone(registry)
+  # mjs: changed.components[0].auto_execute = true;
+  # mjs: assert.ok(validateSystemAtlasRegistry(changed).errors.some((entry) => entry.includes('Automatic execution')));
+# mjs: });

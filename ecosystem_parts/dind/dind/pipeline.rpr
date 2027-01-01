@@ -1,0 +1,274 @@
+# DIND production DAG, job lifecycle, compositor graph and render contracts.
+# A valid plan is not a running renderer or a durable distributed queue.
+
+import "core.rpr" as core
+
+craft dind_non_empty_text(value, maximum) {
+    yield core["dind_non_empty_text"](value, maximum)
+}
+
+craft dind_integer_between(value, minimum, maximum) {
+    yield core["dind_integer_between"](value, minimum, maximum)
+}
+
+export craft dind_task_id(task) {
+    yield task[0]
+}
+
+export craft dind_dependencies_met(dependencies, completed) {
+    vary ready := true
+    each dependency in dependencies {
+        when not contains(completed, dependency) {
+            change ready := false
+        }
+    }
+    yield ready
+}
+
+export craft dind_resolve_order(tasks) {
+    when kind(tasks) != "list" {
+        yield ["error", "invalid_task_list"]
+    }
+    each task in tasks {
+        when kind(task) != "list" or size(task) != 2 or not dind_non_empty_text(task[0], 96) or kind(task[1]) != "list" {
+            yield ["error", "invalid_task_record"]
+        }
+    }
+    make ids := tasks :: map(dind_task_id)
+    when size(ids) != size(ids :: unique()) {
+        yield ["error", "duplicate_task_id"]
+    }
+    vary remaining := tasks
+    vary completed := []
+    vary order := []
+    vary made_progress := true
+    loop while size(remaining) > 0 and made_progress {
+        change made_progress := false
+        vary next_round := []
+        each task in remaining {
+            when dind_dependencies_met(task[1], completed) {
+                change completed := push(completed, task[0])
+                change order := push(order, task[0])
+                change made_progress := true
+            } otherwise {
+                change next_round := push(next_round, task)
+            }
+        }
+        change remaining := next_round
+    }
+    when size(remaining) > 0 {
+        yield ["error", "cycle_or_missing_dependency", remaining]
+    }
+    yield ["ok", order]
+}
+
+export craft dind_pipeline_tasks() {
+    yield [
+        ["story", []],
+        ["boards", ["story"]],
+        ["animatic", ["boards"]],
+        ["layout", ["animatic"]],
+        ["key-animation", ["layout"]],
+        ["inbetween", ["key-animation"]],
+        ["cleanup", ["inbetween"]],
+        ["paint", ["cleanup"]],
+        ["compositing", ["paint"]],
+        ["color", ["compositing"]],
+        ["edit", ["animatic"]],
+        ["sound", ["edit"]],
+        ["master", ["color", "sound"]],
+        ["delivery", ["master"]]
+    ]
+}
+
+export craft dind_job_valid(job) {
+    when kind(job) != "list" or size(job) != 8 {
+        yield false
+    }
+    when job[0] != "dind.job.v1" or not dind_non_empty_text(job[1], 96) or not dind_non_empty_text(job[2], 96) {
+        yield false
+    }
+    when job[3] != "queued" and job[3] != "ready" and job[3] != "running" and job[3] != "paused" and job[3] != "succeeded" and job[3] != "failed" and job[3] != "cancelled" {
+        yield false
+    }
+    when not dind_integer_between(job[4], 0, 100) or not dind_integer_between(job[5], 0, 1000000000) or not dind_integer_between(job[6], 0, 1000000) {
+        yield false
+    }
+    when kind(job[7]) != "text" or size(job[7]) > 2048 {
+        yield false
+    }
+    when job[3] == "succeeded" and job[4] != 100 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_job_transition_valid(current_state, next_state) {
+    when current_state == "queued" and (next_state == "ready" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "ready" and (next_state == "running" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "running" and (next_state == "paused" or next_state == "succeeded" or next_state == "failed" or next_state == "cancelled") {
+        yield true
+    }
+    when current_state == "paused" and (next_state == "running" or next_state == "cancelled") {
+        yield true
+    }
+    yield false
+}
+
+export craft dind_job_transition(job, next_state, expected_revision, next_progress, diagnostic) {
+    when not dind_job_valid(job) or kind(next_state) != "text" or kind(diagnostic) != "text" {
+        yield [false, "invalid_job_request", job]
+    }
+    when expected_revision != job[5] {
+        yield [false, "stale_revision", job]
+    }
+    when not dind_integer_between(next_progress, 0, 100) or not dind_job_transition_valid(job[3], next_state) {
+        yield [false, "invalid_state_transition", job]
+    }
+    when next_state == "succeeded" and next_progress != 100 {
+        yield [false, "success_requires_full_progress", job]
+    }
+    make updated := [job[0], job[1], job[2], next_state, next_progress, job[5] + 1, job[6], diagnostic]
+    yield [true, updated]
+}
+
+export craft dind_jobs_valid(jobs) {
+    when kind(jobs) != "list" or size(jobs) > 100000 {
+        yield false
+    }
+    each job in jobs {
+        when not dind_job_valid(job) {
+            yield false
+        }
+    }
+    vary ids := []
+    each job in jobs {
+        change ids := push(ids, job[1])
+    }
+    yield size(ids) == size(ids :: unique())
+}
+
+export craft dind_comp_node_valid(node) {
+    when kind(node) != "list" or size(node) != 4 {
+        yield false
+    }
+    when node[0] != "dind.comp-node.v1" or not dind_non_empty_text(node[1], 96) {
+        yield false
+    }
+    when node[2] != "source" and node[2] != "transform" and node[2] != "blur" and node[2] != "color" and node[2] != "key" and node[2] != "roto" and node[2] != "merge" and node[2] != "depth" and node[2] != "particle" and node[2] != "output" {
+        yield false
+    }
+    yield kind(node[3]) == "boolean"
+}
+
+export craft dind_comp_node_id(node) {
+    yield node[1]
+}
+
+export craft dind_comp_edge_valid(edge) {
+    when kind(edge) != "list" or size(edge) != 3 {
+        yield false
+    }
+    when not dind_non_empty_text(edge[0], 96) or not dind_non_empty_text(edge[1], 96) or not dind_integer_between(edge[2], 0, 256) {
+        yield false
+    }
+    yield edge[0] != edge[1]
+}
+
+export craft dind_composite_graph_valid(nodes, edges) {
+    when kind(nodes) != "list" or kind(edges) != "list" or size(nodes) < 1 or size(nodes) > 10000 or size(edges) > 100000 {
+        yield false
+    }
+    each node in nodes {
+        when not dind_comp_node_valid(node) {
+            yield false
+        }
+    }
+    make ids := nodes :: map(dind_comp_node_id)
+    when size(ids) != size(ids :: unique()) {
+        yield false
+    }
+    vary tasks := []
+    each node in nodes {
+        vary dependencies := []
+        each edge in edges {
+            when edge[1] == node[1] {
+                change dependencies := push(dependencies, edge[0])
+            }
+        }
+        change tasks := push(tasks, [node[1], dependencies])
+    }
+    each edge in edges {
+        when not dind_comp_edge_valid(edge) {
+            yield false
+        }
+        when not contains(ids, edge[0]) or not contains(ids, edge[1]) {
+            yield false
+        }
+    }
+    make order := dind_resolve_order(tasks)
+    yield order[0] == "ok"
+}
+
+export craft dind_render_profile_valid(profile) {
+    when kind(profile) != "list" or size(profile) != 12 {
+        yield false
+    }
+    when profile[0] != "dind.render-profile.v1" or not dind_non_empty_text(profile[1], 96) {
+        yield false
+    }
+    when profile[2] != "mov" and profile[2] != "mxf" and profile[2] != "mp4" and profile[2] != "mkv" and profile[2] != "exr-sequence" {
+        yield false
+    }
+    when profile[3] != "ProRes 422" and profile[3] != "ProRes 4444" and profile[3] != "DNxHR HQX" and profile[3] != "H.264" and profile[3] != "H.265" and profile[3] != "AV1" and profile[3] != "OpenEXR" {
+        yield false
+    }
+    when not dind_integer_between(profile[4], 16, 8192) or not dind_integer_between(profile[5], 16, 4320) {
+        yield false
+    }
+    when not dind_integer_between(profile[6], 1, 240000) or not dind_integer_between(profile[7], 1, 1001) {
+        yield false
+    }
+    when profile[6] / profile[7] < 1 or profile[6] / profile[7] > 120 {
+        yield false
+    }
+    when profile[8] != 8 and profile[8] != 10 and profile[8] != 12 and profile[8] != 16 {
+        yield false
+    }
+    when profile[9] != "Rec.709" and profile[9] != "Rec.2020" and profile[9] != "P3-D65" and profile[9] != "ACEScg" and profile[9] != "ACES2065-1" {
+        yield false
+    }
+    when kind(profile[10]) != "boolean" or kind(profile[11]) != "boolean" {
+        yield false
+    }
+    when profile[10] == true and profile[3] != "ProRes 4444" and profile[3] != "OpenEXR" {
+        yield false
+    }
+    when profile[11] == true and profile[8] < 10 {
+        yield false
+    }
+    yield true
+}
+
+export craft dind_render_admission(profile, frame_backend_available, encoder_available, confirmed) {
+    when not dind_render_profile_valid(profile) {
+        yield "deny-invalid-render-profile"
+    }
+    when kind(frame_backend_available) != "boolean" or kind(encoder_available) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-authority"
+    }
+    when frame_backend_available != true {
+        yield "deny-frame-renderer-unavailable"
+    }
+    when encoder_available != true {
+        yield "deny-encoder-unavailable"
+    }
+    when confirmed != true {
+        yield "deny-explicit-confirmation-required"
+    }
+    yield "dispatch-render-job"
+}

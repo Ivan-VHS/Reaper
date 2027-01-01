@@ -1,0 +1,54 @@
+# Converted from Python: integrated/Reaper/tests/test_most_lithos_flow.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper import Interpreter
+# py-import: from reaper.lexer import KEYWORD_ALIASES, tokenize
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class MostLithosFlowTests(unittest.TestCase)
+craft MostLithosFlowTests__test_lithos_vocabulary_is_russian_first_and_not_implicit_runtime(self) {
+    make path := ((ROOT / "language") / "most_lithos_vocabulary.v1.json")
+    make catalog := json["loads"](path["read_text"]("utf-8"))
+    make _ := self["assertEqual"](catalog["schema"], "most-lithos-vocabulary.v1")
+    make _ := self["assertEqual"](catalog["profile"], "LITHOS::FLOW")
+    make _ := self["assertEqual"](catalog["entry_count"], len(catalog["entries"]))
+    make _ := self["assertEqual"](catalog["entry_count"], 44)
+    make _ := self["assertEqual"](len("{entry['id'] for entry in catalog['entries']}"), 44)
+    make _ := self["assertEqual"](len("{entry['ru'] for entry in catalog['entries']}"), 44)
+    make _ := self["assertTrue"](all("(entry['runtime_status'] == 'domain_name_only' for entry in catalog['entries'])"))
+    make _ := self["assertTrue"](all("(entry['use'] == 'identifier_or_user_defined_routine' for entry in catalog['entries'])"))
+    make _ := self["assertTrue"](all("(entry['ru'] and entry['meaning_ru'] for entry in catalog['entries'])"))
+}
+
+craft MostLithosFlowTests__test_new_russian_spellings_map_to_existing_reaper_tokens(self) {
+    make manifest := json["loads"](((ROOT / "language") / "most_keyword_aliases.json")["read_text"]("utf-8"))
+    make new_entries := manifest["aliases"][slice_range((-48), nothing)]
+    make _ := self["assertEqual"](len(new_entries), 48)
+    make _ := self["assertEqual"](sum("(item['support'] == 'runtime' for item in new_entries)"), 17)
+    make _ := self["assertEqual"](sum("(item['support'] == 'lexical_reserved' for item in new_entries)"), 31)
+    each item in new_entries {
+        make _ := self["assertEqual"](KEYWORD_ALIASES[item["source"]], item["canonical"])
+    }
+    make all_new_words := "[item['source'] for item in new_entries]"
+    make tokens := tokenize(" "["join"](all_new_words), "aliases.most")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", "[item['canonical'].upper() for item in new_entries]")
+}
+
+craft MostLithosFlowTests__test_russian_lithos_example_executes(self) {
+    make source := ((ROOT / "examples") / "lithos_flow_ru.most")["read_text"]("utf-8")
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source)
+    make _ := self["assertEqual"](output, ["MOST_LITHOS_RU_OK"])
+}
+
+craft MostLithosFlowTests__test_unlisted_inflections_remain_identifiers(self) {
+    make tokens := tokenize("швы блоки шлюзами", "unlisted.most")
+    make _ := self["assertEqual"]("[token.kind for token in tokens[:-1]]", ["IDENT", "IDENT", "IDENT"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

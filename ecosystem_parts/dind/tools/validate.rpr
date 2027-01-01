@@ -1,0 +1,59 @@
+# Converted from Python: tools/validate.py
+# Target language: Reaper (.rpr)
+
+# Validate DIND-owned contracts and optional project manifests.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from dind_core import validate_project
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+craft load_json(path) {
+    # py-try
+    make value := json["loads"](path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise ValueError(f'{path.relative_to(ROOT)}: {exc}') from exc
+    if (not isinstance(value, dict)) {
+        # py-stmt: raise ValueError(f'{path.relative_to(ROOT)}: root must be a JSON object')
+    }
+    yield value
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--project", Path, "Optional .dind.json project to validate.")
+    make args := parser["parse_args"]()
+    # py-try
+    make project_schema := load_json(((ROOT / "contracts") / "dind.project.v1.schema.json"))
+    make motion_schema := load_json(((ROOT / "contracts") / "dind.motion-clip.v1.schema.json"))
+    make integrations := load_json(((ROOT / "integrations") / "repository-mesh.v1.json"))
+    if ((project_schema["get"]("$id") != "dind.project.v1") or (motion_schema["get"]("$id") != "dind.motion-clip.v1")) {
+        # py-stmt: raise ValueError('DIND contract identifiers do not match the expected versions.')
+    }
+    make peers := integrations["get"]("integrations", [])
+    make expected := ["DAK", "Reaper", "Pytyliki", "VentuSample", "OPlague", "Kaskad", "Potreby", "SAM", "Kungen"]
+    make actual := "{item.get('repository') for item in peers if isinstance(item, dict)}"
+    if (actual != expected) {
+        # py-stmt: raise ValueError(f'repository integration inventory mismatch: {sorted(actual)}')
+    }
+    if args["project"] {
+        make value := load_json(args["project"])
+        make errors := validate_project(value)
+        if errors {
+            # py-stmt: raise ValueError('project validation failed:\n- ' + '\n- '.join(errors))
+        }
+    }
+    # py-except ValueError
+    emit "DIND validation error: " ++ text(exc)
+    yield 1
+    emit "DIND contracts and integration inventory: OK"
+    if args["project"] {
+        emit "Project manifest: " ++ text(args["project"]) ++ " — OK"
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

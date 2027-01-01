@@ -1,0 +1,162 @@
+# Converted from JavaScript: integrated/DAK/desktop/mora-2027.js
+# Target language: Reaper (.rpr)
+
+# js: (() => {
+  # js: "use strict";
+  make dialog := document.getElementById("appDialog"), body=dialog&&dialog.querySelector(".dialog-body")
+  make title := document.getElementById("dialogTitle"), header=dialog&&dialog.querySelector(".dialog-top")
+  make toast := document.getElementById("toast")
+  # js: if(!dialog||!body||!header||!toast)return;
+
+  make STORE_KEY := "duck.mora.unify.workspace.v1", PREFS_KEY="dak.desktop.shell-ux.v1", baseBody=body.innerHTML
+  make projects := [
+    # js: ["Duck","OS foundation and Mora desktop shell","https://github.com/Ivan-VHS/DAK","System platform"],
+    # js: ["Pytyliki","Hardware characterization and performance evidence","https://github.com/Ivan-VHS/Pytyliki","Workbench"],
+    # js: ["Reaper","Programming language, compiler and Studio","https://github.com/Ivan-VHS/Reaper","Developer tools"],
+    # js: ["OPlague","Device inventory and driver-package analysis","https://github.com/Ivan-VHS/OPlague","Workbench"],
+    # js: ["VentuSample","Deterministic sample generation and workstation","https://github.com/Ivan-VHS/VentuSample","Workstation"],
+    # js: ["Kaskad","K3 mathematical research and exact computation","https://github.com/Ivan-VHS/Kaskad","Workbench"],
+    # js: ["Ynifed","Decision archive, federation language and evidence","https://github.com/Ivan-VHS/Ynifed","Workbench"],
+    # js: ["MEMENTO","Local-first tasks, memos and alerts","https://github.com/Ivan-VHS/MEMENTO","Workbench"],
+    # js: ["SAM","Safe auto-merge and repository policy","https://github.com/Ivan-VHS/SAM","Control plane"],
+    # js: ["Kungen","Karate learning notebook and practice reference","https://github.com/Ivan-VHS/Kungen","Learning system"]
+  # js: ];
+  make profiles := [
+    # js: {id:"general",name:"Общий",description:"Сбалансированная рабочая среда.",theme:"dark",zoom:1,reducedMotion:false,highContrast:false},
+    # js: {id:"focus",name:"Фокус",description:"Сдержанная анимация и высокий контраст.",theme:"dark",zoom:1,reducedMotion:true,highContrast:true},
+    # js: {id:"reading",name:"Чтение",description:"Светлая поверхность и увеличенный масштаб.",theme:"light",zoom:1.08,reducedMotion:true,highContrast:false},
+    # js: {id:"studio",name:"Студия",description:"Плотная тёмная компоновка для рабочих панелей.",theme:"dark",zoom:.96,reducedMotion:true,highContrast:false}
+  # js: ];
+  craft defaults() {
+  craft load() {
+    # js: try{
+      make v := JSON.parse(localStorage.getItem(STORE_KEY)||"nothing")
+      # js: if(v&&v.contract===STORE_KEY&&Array.isArray(v.pinned)&&Array.isArray(v.activity)){
+        yield {contract:STORE_KEY,revision:Number.isInteger(v.revision)?v.revision:1,
+          # js: activeProfile:profiles.some(p=>p.id===v.activeProfile)?v.activeProfile:"general",
+          # js: pinned:v.pinned.filter(n=>projects.some(p=>p[0]===n)).slice(0,10),
+          # js: activity:v.activity.filter(x=>x&&typeof x.message==="string").slice(-60)};
+      }
+    # js: }catch(_){}
+    yield defaults()
+  }
+  vary state := load(),activeTab="overview",activeApp="",minimized=new Set(),skipCloseRestore=false,toastTimer=0
+  make make := (tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==nothing)n.textContent=text;return n;}
+  craft notify(message) {
+  craft persist() {
+  craft log(message) {
+  craft openRepo(url) {
+  craft applyProfile(id) {
+    make p := profiles.find(x=>x.id===id);if(!p)return;state.activeProfile=id
+    # js: try{const old=JSON.parse(localStorage.getItem(PREFS_KEY)||"null")||{version:1};
+      # js: localStorage.setItem(PREFS_KEY,JSON.stringify(Object.assign({},old,{version:1,theme:p.theme,zoom:p.zoom,reducedMotion:p.reducedMotion,highContrast:p.highContrast})));
+    # js: }catch(_){}
+    make shell := document.getElementById("shell")
+    # js: if(shell){shell.dataset.theme=p.theme;shell.dataset.reducedMotion=String(p.reducedMotion);shell.dataset.highContrast=String(p.highContrast);shell.style.setProperty("--ux-shell-zoom",String(p.zoom));}
+    # js: log("Применён профиль «"+p.name+"»");render();notify("Профиль «"+p.name+"» применён к оболочке.");
+  }
+  craft button(label, run, kind) {
+  craft stat(label, value, caption) {
+  craft pageHead(kicker, h, description, extra) {
+  craft section(h, detail) {
+  craft boundary(parent) {
+  craft repoCard(p) {
+    # js: const [name,description,url,kind]=p,row=make("article","unify-service"),icon=make("div","unify-service-icon",name.slice(0,1)),copy=make("div"),meta=make("div","unify-meta"),actions=make("div","unify-actions");
+    # js: copy.append(make("h4","",name),make("p","",description));meta.append(make("span","unify-tag",kind),make("span","unify-tag local","GitHub · источник"));copy.append(meta);
+    # js: actions.append(button(state.pinned.includes(name)?"Открепить":"Закрепить",()=>togglePin(name)),button("Репозиторий ↗",()=>openRepo(url),"ghost"));
+    # js: row.append(icon,copy,actions);return row;
+  }
+  craft togglePin(name) {
+  craft overview(main) {
+    # js: main.append(pageHead("UNIFY / HOME","Общее пространство","Единая локальная точка обзора существующих репозиториев Ivan‑VHS. Здесь хранятся только пользовательские ссылки, профили и история рабочего пространства."));
+    make grid := make("div","unify-grid");grid.append(stat("Проектов в каталоге",String(projects.length),"Репозитории владельца"),stat("Закреплено",String(state.pinned.length),"Локальные быстрые ссылки"),stat("Записей истории",String(state.activity.length),"События этой оболочки"));main.append(grid,section("Закреплённые проекты","Открывают страницу репозитория"))
+    make list := make("div","unify-service-list"),pinned=projects.filter(p=>state.pinned.includes(p[0]))
+    # js: if(!pinned.length)list.append(make("div","unify-empty","Пока ничего не закреплено. Добавьте проект в каталоге."));
+    # js: pinned.forEach(p=>list.append(repoCard(p)));main.append(list);boundary(main);
+  }
+  craft catalog(main) {
+    make add := button("＋ Закрепить все",()=>{state.pinned=projects.map(p=>p[0]);log("Все проекты добавлены в быстрые ссылки");render();},"primary")
+    # js: main.append(pageHead("UNIFY / CATALOG","Каталог проектов","Карточки ведут к существующим репозиториям GitHub. Закрепление меняет только локальный список быстрых ссылок.",add));
+    make list := make("div","unify-service-list");projects.forEach(p=>list.append(repoCard(p)));main.append(list);boundary(main)
+  }
+  craft profilePage(main) {
+    # js: main.append(pageHead("UNIFY / PROFILES","Рабочие профили","Эти профили применяют реальные настройки оболочки Mora: тему, масштаб, контрастность и уменьшение движения."));
+    make grid := make("div","unify-profile-grid")
+    # js: profiles.forEach(p=>{const b=make("button","unify-profile");b.type="button";b.setAttribute("aria-pressed",String(state.activeProfile===p.id));b.append(make("strong","",p.name),make("small","",p.description));
+      make tags := make("div","unify-meta");tags.append(make("span","unify-tag",p.theme==="dark"?"Тёмная":"Светлая"),make("span","unify-tag",Math.round(p.zoom*100)+"%"),make("span","unify-tag",p.reducedMotion?"Motion: reduced":"Motion: standard"));b.append(tags);b.addEventListener("click",()=>applyProfile(p.id));grid.append(b);})
+    # js: main.append(grid);boundary(main);
+  }
+  craft activity(main) {
+    make clear := button("Очистить журнал",()=>{state.activity=[];persist();render();notify("Локальный журнал очищен");},"ghost")
+    # js: main.append(pageHead("UNIFY / ACTIVITY","Журнал действий","Локальная история профилей и изменений каталога. Очистка не затрагивает проекты GitHub.",clear));
+    make list := make("div","unify-log")
+    # js: if(!state.activity.length)list.append(make("div","unify-empty","История пока пуста."));
+    # js: state.activity.slice().reverse().forEach(item=>{const row=make("div","unify-log-row"),date=new Date(item.at),stamp=Number.isNaN(date.getTime())?"—":date.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});row.append(make("time","",stamp),make("p","",item.message));list.append(row);});
+    # js: main.append(list);boundary(main);
+  }
+  craft exportState() {
+    make payload := {contract:STORE_KEY,exportedAt:new Date().toISOString(),revision:state.revision,activeProfile:state.activeProfile,pinned:state.pinned,activity:state.activity}
+    make url := URL.createObjectURL(new Blob([JSON.stringify(payload,nothing,2)],{type:"application/json"})),link=make("a");link.href=url;link.download="mora-unify-workspace.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);log("Экспортировано локальное рабочее пространство");notify("Экспорт JSON подготовлен")
+  }
+  craft importState() {
+    make input := make("input");input.type="file";input.accept="application/json,.json"
+    # js: input.addEventListener("change",async()=>{const file=input.files&&input.files[0];if(!file)return;if(file.size>131072){notify("Импорт отклонён: максимум 128 КиБ");return;}
+      # js: try{const d=JSON.parse(await file.text());if(d.contract!==STORE_KEY||!Array.isArray(d.pinned)||!Array.isArray(d.activity)||!profiles.some(p=>p.id===d.activeProfile))throw new Error("schema");
+        # js: state={contract:STORE_KEY,revision:Math.max(1,Number(d.revision)||1),activeProfile:d.activeProfile,pinned:d.pinned.filter(n=>projects.some(p=>p[0]===n)).slice(0,10),activity:d.activity.filter(x=>x&&typeof x.message==="string"&&typeof x.at==="string").slice(-60)};
+        # js: persist();const p=profiles.find(x=>x.id===state.activeProfile),shell=document.getElementById("shell");if(p){try{const old=JSON.parse(localStorage.getItem(PREFS_KEY)||"null")||{version:1};localStorage.setItem(PREFS_KEY,JSON.stringify(Object.assign({},old,{version:1,theme:p.theme,zoom:p.zoom,reducedMotion:p.reducedMotion,highContrast:p.highContrast})));}catch(_){}if(shell){shell.dataset.theme=p.theme;shell.dataset.reducedMotion=String(p.reducedMotion);shell.dataset.highContrast=String(p.highContrast);shell.style.setProperty("--ux-shell-zoom",String(p.zoom));}}
+        # js: render();notify("Рабочее пространство восстановлено");
+      # js: }catch(_){notify("Импорт отклонён: неверная схема или данные");}
+    # js: });input.click();
+  }
+  craft settings(main) {
+    # js: main.append(pageHead("UNIFY / SETTINGS","Данные и переносимость","Экспортируйте или восстанавливайте локальный каталог закреплений, активный профиль и журнал событий."));
+    make card := make("section","unify-card");card.append(make("h3","","Резервная копия рабочего пространства"))
+    make note := make("p","","JSON содержит только настройки этой панели. В нём нет токенов, паролей, приватных ключей или содержимого репозиториев.");note.style.cssText="color:var(--muted);font-size:10px;line-height:1.55"
+    make actions := make("div","unify-actions");actions.append(button("Экспорт JSON",exportState,"primary"),button("Импорт JSON",importState,"ghost"),
+      # js: button("Сбросить каталог",()=>{if(!confirm("Сбросить локальные закрепления и журнал?"))return;state=defaults();persist();render();notify("Локальное пространство сброшено");},"ghost"));
+    # js: card.append(note,actions);main.append(card);boundary(main);
+  }
+  craft render() {
+    # js: body.replaceChildren();const root=make("section","unify-shell"),nav=make("nav","unify-nav");nav.setAttribute("aria-label","Навигация Unify");nav.append(make("span","unify-eyebrow","UNIFY"));
+    make tabs := [["overview","⌂","Обзор"],["catalog","▦","Каталог"],["profiles","◷","Профили"],["activity","↻","История"],["settings","⚙","Настройки"]]
+    # js: tabs.forEach(([id,mark,label])=>{const b=make("button","unify-tab");b.type="button";b.setAttribute("aria-current",activeTab===id?"page":"false");b.append(make("span","unify-tab-mark",mark),make("span","",label));b.addEventListener("click",()=>{activeTab=id;render();});nav.append(b);});
+    make main := make("main","unify-main");if(activeTab==="catalog")catalog(main);else if(activeTab==="profiles")profilePage(main);else if(activeTab==="activity")activity(main);else if(activeTab==="settings")settings(main);else overview(main)
+    # js: root.append(nav,main);body.append(root);
+  }
+  craft installWindowControls() {
+    # js: if(header.querySelector(".wm-window-actions"))return;
+    make group := make("div","wm-window-actions"),min=make("button","wm-window-control","—"),max=make("button","wm-window-control","□"),close=document.getElementById("dialogClose")
+    # js: min.type=max.type="button";min.title="Свернуть";min.setAttribute("aria-label","Свернуть окно");max.title="Развернуть / восстановить";max.setAttribute("aria-label","Развернуть или восстановить окно");
+    # js: min.addEventListener("click",minimizeWindow);max.addEventListener("click",()=>{const wasMaximized=dialog.classList.contains("is-maximized");if(wasMaximized){dialog.classList.remove("is-maximized");dialog.style.position=dialog.dataset.restorePosition||"";dialog.style.left=dialog.dataset.restoreLeft||"";dialog.style.top=dialog.dataset.restoreTop||"";dialog.style.margin=dialog.dataset.restoreMargin||"";dialog.style.transform=dialog.dataset.restoreTransform||"";}else{dialog.dataset.restorePosition=dialog.style.position||"";dialog.dataset.restoreLeft=dialog.style.left||"";dialog.dataset.restoreTop=dialog.style.top||"";dialog.dataset.restoreMargin=dialog.style.margin||"";dialog.dataset.restoreTransform=dialog.style.transform||"";dialog.style.position="";dialog.style.left="";dialog.style.top="";dialog.style.margin="";dialog.style.transform="";dialog.classList.add("is-maximized");}max.setAttribute("aria-pressed",String(!wasMaximized));});
+    # js: group.append(min,max);header.insertBefore(group,close);
+  }
+  craft renderMinimized() {
+    make strip := document.getElementById("moraWindowStrip");if(!strip)return;strip.replaceChildren();strip.hidden=minimized.size===0
+    # js: minimized.forEach(name=>{const b=make("button","mora-window-chip",name);b.type="button";b.addEventListener("click",()=>{minimized.delete(name);renderMinimized();const target=Array.from(document.querySelectorAll("[data-app]")).find(n=>n.dataset.app===name);if(target)target.click();else notify("Точка запуска приложения не найдена");});strip.append(b);});
+  }
+  craft minimizeWindow() {
+    make name := (activeApp||(title&&title.textContent)||"Приложение").trim();if(!name)return;minimized.add(name);renderMinimized();skipCloseRestore=true;dialog.close()
+    # js: dialog.classList.remove("is-maximized","is-dragging");dialog.style.left="";dialog.style.top="";dialog.style.position="";dialog.style.margin="";dialog.style.transform="";notify("Окно «"+name+"» свёрнуто");
+  }
+  craft restoreBody() {
+  craft installDrag() {
+    vary drag := nothing
+    # js: header.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest(".wm-window-actions,.dialog-close")||dialog.classList.contains("is-maximized"))return;
+      make r := dialog.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dialog.style.position="fixed";dialog.style.margin="0";dialog.style.left=r.left+"px";dialog.style.top=r.top+"px";dialog.style.transform="none";header.setPointerCapture(e.pointerId);dialog.classList.add("is-dragging");})
+    # js: header.addEventListener("pointermove",e=>{if(!drag)return;const left=Math.max(0,Math.min(innerWidth-dialog.offsetWidth,drag.left+e.clientX-drag.x)),top=Math.max(0,Math.min(innerHeight-60,drag.top+e.clientY-drag.y));dialog.style.left=left+"px";dialog.style.top=top+"px";});
+    make stop := ()=>{drag=nothing;dialog.classList.remove("is-dragging");};header.addEventListener("pointerup",stop);header.addEventListener("pointercancel",stop)
+  }
+  # js: dialog.addEventListener("close",e=>{
+    # js: if(skipCloseRestore){skipCloseRestore=false;e.stopImmediatePropagation();dialog.classList.remove("newsroom-open","file-workbench-open","is-maximized","is-dragging");const frame=document.getElementById("newsroomFrame"),files=document.getElementById("fileWorkbench");if(frame)frame.hidden=true;if(files)files.hidden=true;body.hidden=false;restoreBody();}
+    # js: else{dialog.classList.remove("is-maximized","is-dragging");dialog.style.left="";dialog.style.top="";dialog.style.position="";dialog.style.margin="";dialog.style.transform="";restoreBody();activeApp="";}
+  # js: },true);
+  # js: document.addEventListener("click",e=>{
+    make trigger := e.target.closest("[data-app]");if(!trigger)return;const name=trigger.dataset.app;activeApp=name
+    # js: if(name!=="Unify"){restoreBody();return;}
+    # js: setTimeout(()=>{if(dialog.open&&title&&title.textContent==="Unify")render();},0);
+  # js: },true);
+  # js: document.getElementById("dialogClose")?.addEventListener("click",()=>{minimized.delete(activeApp);renderMinimized();});
+  # js: document.addEventListener("keydown",e=>{if(e.altKey&&e.key==="F4"&&dialog.open){e.preventDefault();dialog.close();}});
+  # js: installWindowControls();installDrag();
+# js: })();
+}}}}}}}}}}}}

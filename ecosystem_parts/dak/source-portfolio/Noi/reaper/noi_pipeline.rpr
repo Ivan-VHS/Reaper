@@ -1,0 +1,83 @@
+# NOI / ABYSS PLAYBACK PIPELINE — Reaper source module
+# The .rpr files are the normative pipeline and integration contracts.
+# Python adapters consume the paired versioned JSON projections.
+
+import "noi_optics.rpr" as optics
+import "noi_focus.rpr" as focus
+import "noi_mods.rpr" as mods
+import "noi_dind_bridge.rpr" as dind
+import "noi_ecosystem.rpr" as ecosystem
+# Four unified functional surfaces. The companion Python adapter executes
+# the same versioned contracts and reports unsupported host features honestly.
+import "noi_cinecore_engine.rpr" as cinecore
+import "noi_visual_lab.rpr" as visual_lab
+import "noi_motion_review.rpr" as motion_review
+import "noi_studio_control.rpr" as studio_control
+import "noi_visual_interaction.rpr" as visual_interaction
+
+export craft pipeline_order() {
+    yield [
+        "demux_and_decode",
+        "field_order_analysis",
+        "motion_adaptive_deinterlace",
+        "source_cleanup_and_detail_recovery",
+        "bounded_user_mod_stages",
+        "optical_character_filtering",
+        "display_referred_3d_lut",
+        "ffmpeg_native_spatial_scaling",
+        "ffmpeg_focus_peaking_overlay",
+        "glsl_library_assets_not_executed_by_ffplay",
+        "display_color_management",
+        "presentation_and_telemetry"
+    ]
+}
+
+export craft color_contract() {
+    yield {
+        "brand_mode": "Noi 666 Extended Precision",
+        "brand_mode_is_bit_depth": false,
+        "working_precision": "backend_negotiated_float",
+        "preferred_framebuffer": "auto",
+        "display_output": "gpu_os_display_negotiated",
+        "dither_policy": "adaptive_when_supported",
+        "note": "666 is a product codename. Never report it as a physical bit-depth or display standard."
+    }
+}
+
+export craft build_playback_plan(media, preferences, host) {
+    make order := pipeline_order()
+    make optics_result := optics["resolve_optics"](preferences["lens_profile_id"])
+    make focus_result := focus["resolve_focus"](preferences["focus_mode"], media)
+    make mod_result := mods["resolve_mod"](preferences["active_mod_id"])
+    make scale_result := dind["resolve_scale_plan"](media, preferences, host)
+    vary deinterlace := "off"
+    when media["interlaced"] == true {
+        change deinterlace := preferences["deinterlace_profile"]
+        when deinterlace == "Off / Auto" {
+            change deinterlace := "Studio Motion Adaptive (BWDIF)"
+        }
+    }
+    yield ["PLAN_READY", {
+        "schema": "noi.playback-plan.v1",
+        "pipeline_order": order,
+        "deinterlace_profile": deinterlace,
+        "optics": optics_result,
+        "focus": focus_result,
+        "mod": mod_result,
+        "scale": scale_result,
+        "color": color_contract(),
+        "ecosystem": ecosystem["integration_contract"](),
+        "execution_owner": "FFPLAY_FFMPEG_AND_OPTIONAL_LOCAL_HOSTS",
+        "unknown_capabilities_fail_closed": true
+    }]
+}
+
+
+export craft build_unified_studio_plan(media, preferences, host, adapter_states) {
+    yield [
+        cinecore["cinecore_function"](media, preferences, host),
+        visual_lab["visual_lab_function"](media, preferences, host),
+        motion_review["motion_review_function"](media, preferences),
+        studio_control["studio_control_function"](host, adapter_states)
+    ]
+}

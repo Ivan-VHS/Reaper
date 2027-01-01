@@ -1,0 +1,64 @@
+# Pytyliki Core v1 — Duck system tools: system_events_security.
+# Source is parsed and type/effect checked; no provider execution or code generation is implied.
+module duck.syskit.system_events_security;
+target x86_64;
+
+fn epoll_mux(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_event, memory_read, memory_write) {
+    return system.event_wait(cap, "epoll-mux", request, output);
+}
+
+fn kqueue_watch(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_event, memory_read, memory_write) {
+    return system.event_wait(cap, "kqueue-watch", request, output);
+}
+
+fn dev_null_tap(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_event, memory_read, memory_write) {
+    return system.event_wait(cap, "dev-null-tap", request, output);
+}
+
+fn sparse_hole_map(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(filesystem_read, memory_read, memory_write) {
+    return system.filesystem_inspect(cap, "sparse-hole-map", request, output);
+}
+
+fn xattr_sync(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_plan, memory_read, memory_write) {
+    return system.plan(cap, "xattr-sync", request, output);
+}
+
+fn acl_lint(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(security_inspect, memory_read, memory_write) {
+    return system.security_inspect(cap, "acl-lint", request, output);
+}
+
+fn zombie_reaper_init(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(system_plan, memory_read, memory_write) {
+    return system.plan(cap, "zombie-reaper-init", request, output);
+}
+
+fn oom_score_map(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(memory_inspect, memory_read, memory_write) {
+    return system.memory_inspect(cap, "oom-score-map", request, output);
+}
+
+fn sysfs_browser(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(kernel_inspect, memory_read, memory_write) {
+    return system.kernel_inspect(cap, "sysfs-browser", request, output);
+}
+
+fn boot_stage_timer(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(clock_read, memory_read, memory_write) {
+    return system.clock_read(cap, "boot-stage-timer", request, output);
+}
+
+fn fd_leak_hunt(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(process_inspect, memory_read, memory_write) {
+    return system.process_inspect(cap, "fd-leak-hunt", request, output);
+}
+
+fn mem_leak_canary(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(local_measure, memory_read, memory_write) {
+    return system.measure(cap, "mem-leak-canary", request, output);
+}
+
+fn slab_top(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(memory_inspect, memory_read, memory_write) {
+    return system.memory_inspect(cap, "slab-top", request, output);
+}
+
+fn irq_balance_check(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(kernel_inspect, memory_read, memory_write) {
+    return system.kernel_inspect(cap, "irq-balance-check", request, output);
+}
+
+fn clock_jitter(cap: system_capability, request: bytes, output: mut_bytes) -> result_usize effects(local_measure, memory_read, memory_write) {
+    return system.measure(cap, "clock-jitter", request, output);
+}

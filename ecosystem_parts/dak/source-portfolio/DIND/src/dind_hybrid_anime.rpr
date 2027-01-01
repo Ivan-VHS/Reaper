@@ -1,0 +1,106 @@
+# Reaper is the sole application-logic source for this production request.
+# The host adapter executes the explicitly configured provider/media operations.
+export craft hybrid_anime_request() {
+    yield {
+        "schema": "dind.hybrid_anime_request.v1",
+        "project": {
+            "project_id": "dind_hybrid_anime_001",
+            "title": "Last Light Courier — Image-First Hybrid Anime",
+            "kind": "anime",
+            "style_id": "anime_cinematic",
+            "fps": 24,
+            "width": 1280,
+            "height": 720,
+            "seed": 241225,
+            "color_space": "Rec.709",
+            "visual_bible": "premium hand-drawn cinematic anime, precise clean linework, nuanced cel shading, painted rainy old-city backgrounds, controlled perspective, midnight-blue shadows, restrained cyan accents, warm amber practical light, soft film grain, coherent 35mm anime-cinema optics"
+        },
+        "negative_prompt": "face morphing, identity drift, changed haircut, changed costume, flicker, temporal drift, duplicate limbs, extra fingers, missing fingers, broken anatomy, warped hands, floating horizon, lighting jumps, plastic CGI gloss, low resolution, compression artifacts, text, subtitles, logos, watermark",
+        "characters": [
+            {
+                "id": "courier",
+                "revision": "courier_identity_v1",
+                "seed": 241225,
+                "identity_prompt": "one young adult courier with a fixed slender athletic build and readable silhouette; short wind-tossed dark hair; warm brown eyes; one small pale scar above the left eyebrow; charcoal short coat with a fixed cut; muted crimson scarf; dark trousers; worn boots; a tiny brass-and-amber signal lantern always carried in the left hand. Keep the same face, eye spacing, nose, jawline, hairline, body proportions, garment seams, scarf and lantern in every view and every frame.",
+                "invariants": [
+                    "short dark hair and warm brown eyes",
+                    "small pale scar above the left eyebrow",
+                    "charcoal short coat and muted crimson scarf",
+                    "brass-and-amber lantern remains in the left hand",
+                    "fixed face geometry, anatomy, silhouette and proportions"
+                ],
+                "negative_prompt": "different person, changed face shape, changed eye color, missing eyebrow scar, different hairstyle, costume redesign, different scarf, lantern in right hand, extra accessories"
+            }
+        ],
+        "shots": [
+            {
+                "id": "shot_01_discovery",
+                "scene_prompt": "narrow tiled rooftops above a rain-soaked old city at night; distant paper lanterns; cool moonlit atmosphere and wet surfaces",
+                "prompt": "the courier discovers a tiny amber signal lantern and notices a distant blue signal across the rooftops",
+                "camera_prompt": "wide establishing composition, slow crane-in to a medium silhouette, virtual 35mm lens",
+                "lighting_prompt": "cool blue moonlight, warm amber lantern key, soft blue rim light, coherent wet-surface reflections",
+                "motion_prompt": "rain drifts diagonally, subtle breathing, a small head turn, scarf and coat respond gently to wind",
+                "negative_prompt": "extra foreground people, unstable architecture, camera-axis reversal, face redesign",
+                "render_mode": "cinema_video",
+                "duration_frames": 81,
+                "seed": 241225,
+                "character_ids": ["courier"],
+                "keyframes": [
+                    {"id": "first", "frame": 0, "prompt": "wide rooftop establishing pose; courier stands still in clean readable silhouette, lantern in left hand"},
+                    {"id": "last", "frame": 80, "prompt": "same composition slightly closer; courier has noticed the distant blue signal and turns their gaze toward it"}
+                ],
+                "overlays": []
+            },
+            {
+                "id": "shot_02_signal",
+                "scene_prompt": "same rooftop and same night; preserve architecture, rain direction, moonlight and screen direction from the preceding shot",
+                "prompt": "the courier notices a pulsing blue signal, turns their eyes first and then the head, and shields the amber lantern from rain",
+                "camera_prompt": "medium close-up, gentle lateral drift, subject on the right third, virtual 50mm lens",
+                "lighting_prompt": "same cool moonlit blue ambience and warm amber lantern key, no exposure jump",
+                "motion_prompt": "eye movement leads the head turn; one natural blink; subtle breathing; scarf and coat have restrained follow-through",
+                "negative_prompt": "face redesign, eye color change, missing scar, costume variation, lantern switching hands, stiff expression",
+                "render_mode": "cinema_video",
+                "duration_frames": 81,
+                "seed": 241226,
+                "character_ids": ["courier"],
+                "keyframes": [
+                    {"id": "first", "frame": 0, "prompt": "medium close-up, neutral alert expression, eyes looking forward, lantern partially visible in left hand"},
+                    {"id": "last", "frame": 80, "prompt": "same face and framing, eyes and head turned toward the distant blue signal, left hand shields lantern"}
+                ],
+                "overlays": []
+            },
+            {
+                "id": "shot_03_leap",
+                "scene_prompt": "same narrow rooftop alley and luminous rainy night city; keep the same amber/cyan light relationship",
+                "prompt": "the courier takes two grounded steps and leaps across the narrow alley toward the distant blue signal",
+                "camera_prompt": "dynamic wide action shot, tracking left-to-right, preserve the screen axis and readable silhouette",
+                "lighting_prompt": "cool blue night ambience, amber lantern highlights, coherent rain reflections and soft highlight rolloff",
+                "motion_prompt": "clear anticipation, grounded push-off, readable peak silhouette, believable body weight, coat and scarf follow-through, controlled landing anticipation",
+                "negative_prompt": "identity drift, costume change, lantern in right hand, impossible body twist, extra limbs, broken anatomy, axis reversal",
+                "render_mode": "handdrawn_keyframes",
+                "duration_frames": 81,
+                "seed": 241227,
+                "character_ids": ["courier"],
+                "keyframes": [
+                    {"id": "first", "frame": 0, "prompt": "grounded ready stance at rooftop edge, feet planted, knees slightly bent, lantern in left hand"},
+                    {"id": "anticipation", "frame": 16, "prompt": "clear anticipation pose, hips and shoulders load for the jump, feet still grounded"},
+                    {"id": "impact", "frame": 40, "prompt": "peak leap pose across the alley, strong readable silhouette, believable anatomy and coat/scarf arc"},
+                    {"id": "recovery", "frame": 64, "prompt": "forward motion resolves, body prepares to land, lantern remains in left hand"},
+                    {"id": "last", "frame": 80, "prompt": "stable landing-ready pose on the far rooftop, exact same character design and screen direction"}
+                ],
+                "overlays": []
+            }
+        ],
+        "audio": {
+            "tracks": [
+                {"path": "audio/short_anime_premix.wav", "gain": 1.0, "delay_ms": 0, "owner": "VentuSample"}
+            ]
+        },
+        "delivery": {
+            "video": "mp4_h264_aac",
+            "audio_sidecar": "mp3_320k",
+            "technical_qc": true,
+            "perceptual_review_required": true
+        }
+    }
+}

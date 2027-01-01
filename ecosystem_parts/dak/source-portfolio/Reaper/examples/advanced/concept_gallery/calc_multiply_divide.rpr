@@ -1,0 +1,10 @@
+# Purpose: standalone concept gallery example — calc multiply divide.
+# Run: python -m reaper examples/advanced/concept_gallery/calc_multiply_divide.rpr
+# Expected marker: REAPER_CONCEPT_CALC_MULTIPLY_DIVIDE:PASS
+
+import "../../../stdlib/calculation_flow.rpr" as calc
+make multiplied := calc["calc_apply"](9, 4, "multiply")
+make divided := calc["calc_apply"](multiplied[1], 3, "divide")
+assert(multiplied[0] == "ok" and multiplied[1] == 36, "multiplication must return thirty-six")
+assert(divided[0] == "ok" and divided[1] == 12, "division must return twelve")
+emit "REAPER_CONCEPT_CALC_MULTIPLY_DIVIDE:PASS"

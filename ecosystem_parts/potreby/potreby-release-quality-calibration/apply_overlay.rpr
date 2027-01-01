@@ -1,0 +1,117 @@
+# Converted from Python: potreby-release-quality-calibration/apply_overlay.py
+# Target language: Reaper (.rpr)
+
+# Safely apply the Potreby release-quality overlay to an existing checkout.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import hashlib
+# py-import: import shutil
+# py-import: import sys
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path
+make OVERLAY_ROOT := Path(__file__)["resolve"]()["parent"]
+make EXCLUDED := ["APPLY.md", "SHA256SUMS", "apply_overlay.py"]
+make REQUIRED_CHECKOUT_FILES := ["CMakeLists.txt", "02-Current-Source/v0.4.0/CMakeLists.txt", "02-Current-Source/v0.4.0/project.json", "03-DAK-Integration/manifest.v1.json", "tools/install_transaction.py"]
+# class ApplyError(RuntimeError)
+# pass
+craft checksum(path) {
+    make digest := hashlib["sha256"]()
+    # py-with: path.open('rb')
+    each block in iter("lambda: stream.read(1024 * 1024)", "b''") {
+        make _ := digest["update"](block)
+    }
+    yield digest["hexdigest"]()
+}
+
+craft read_checksums() {
+    make manifest := (OVERLAY_ROOT / "SHA256SUMS")
+    make values := {}
+    each line in manifest["read_text"]("utf-8")["splitlines"]() {
+        # py-assign: digest, name = line.split('  ', 1)
+        vary _tmp_assign := line["split"]("  ", 1)
+        make digest := _tmp_assign[0]
+        make name := _tmp_assign[1]
+        # py-assign: values[name] = digest
+        change _tmp_assign := digest
+    }
+    yield values
+}
+
+craft overlay_files() {
+    yield sorted("(path for path in OVERLAY_ROOT.rglob('*') if path.is_file() and '__pycache__' not in path.parts and (path.name not in EXCLUDED))")
+}
+
+craft apply(repo_root, dry_run) {
+    change repo_root := repo_root["resolve"]()
+    each relative in REQUIRED_CHECKOUT_FILES {
+        make path := (repo_root / relative)
+        if (not path["is_file"]()) {
+            # py-stmt: raise ApplyError(f'not a Potreby checkout or required base file missing: {relative}')
+        }
+    }
+    make checksums := read_checksums()
+    make files := overlay_files()
+    make relative_paths := "[path.relative_to(OVERLAY_ROOT).as_posix() for path in files]"
+    make expected_checksums := bin_op("BitOr", set(relative_paths), ["APPLY.md", "apply_overlay.py"])
+    if (set(checksums) != expected_checksums) {
+        make missing := sorted((expected_checksums - set(checksums)))
+        make stale := sorted((set(checksums) - expected_checksums))
+        # py-stmt: raise ApplyError(f'overlay checksum inventory mismatch; unlisted={missing}, absent={stale}')
+    }
+    each _item in checksums["items"]() {
+        make source := (OVERLAY_ROOT / relative)["resolve"]()
+        if ((not source["is_relative_to"](OVERLAY_ROOT)) or (not source["is_file"]())) {
+            # py-stmt: raise ApplyError(f'overlay checksum path is missing or unsafe: {relative}')
+        }
+        if (checksum(source) != expected_digest) {
+            # py-stmt: raise ApplyError(f'overlay SHA-256 mismatch: {relative}')
+        }
+    }
+    make stamp := datetime["now"](timezone["utc"])["strftime"]("%Y%m%dT%H%M%SZ")
+    make backup_root := ((repo_root / ".potreby-calibration-backup") / stamp)
+    make changed := []
+    each source in files {
+        make relative := source["relative_to"](OVERLAY_ROOT)
+        make destination := (repo_root / relative)
+        if dry_run {
+            make _ := changed["append"](relative["as_posix"]())
+            continue
+        }
+        make _ := destination["parent"]["mkdir"](true, true)
+        if destination["exists"]() {
+            make backup := (backup_root / relative)
+            make _ := backup["parent"]["mkdir"](true, true)
+            make _ := shutil["copy2"](destination, backup)
+        }
+        make temporary := destination["with_name"]((destination["name"] + ".potreby-new"))
+        make _ := shutil["copy2"](source, temporary)
+        make _ := temporary["replace"](destination)
+        make _ := changed["append"](relative["as_posix"]())
+    }
+    if (not dry_run) {
+        emit "Backup directory: " ++ text(backup_root)
+    }
+    yield changed
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("repo_root", "?", Path, Path["cwd"]())
+    make _ := parser["add_argument"]("--dry-run", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    make changed := apply(args["repo_root"], args["dry_run"])
+    # py-except (ApplyError, OSError, ValueError)
+    emit "POTREBY_OVERLAY:FAIL " ++ text(error)
+    yield 1
+    make mode := pick(args["dry_run"], "DRY_RUN", "APPLIED")
+    emit "POTREBY_OVERLAY:" ++ text(mode) ++ " (" ++ text(len(changed)) ++ " files)"
+    each relative in changed {
+        emit "  " ++ text(relative)
+    }
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

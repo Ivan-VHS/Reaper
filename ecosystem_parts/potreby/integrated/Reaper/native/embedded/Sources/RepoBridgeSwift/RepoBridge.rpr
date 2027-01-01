@@ -1,0 +1,11 @@
+# Converted from Swift: integrated/Reaper/native/embedded/Sources/RepoBridgeSwift/RepoBridge.swift
+# Target language: Reaper (.rpr)
+
+# swift: import RepoBridgeC
+
+# / Validates bounded exported symbol names at the native ABI boundary.
+# swift: public enum ReaperNativeBridge {
+    craft isValidExportedSymbol(_) {
+        # swift: symbol.withCString { reaper_native_symbol_is_valid($0, symbol.utf8.count + 1) != 0 }
+    }
+}

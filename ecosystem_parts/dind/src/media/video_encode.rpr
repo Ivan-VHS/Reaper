@@ -1,0 +1,50 @@
+# Deterministic encode request and output-artifact verification.
+# Codec/mux operations are executed by a qualified external media host.
+import "../core/contracts.rpr" as core
+import "../engines/host_abi.rpr" as host
+import "../render/pipeline.rpr" as render
+
+export make DIND_ENCODE_REQUEST_SCHEMA := "dind.video-encode-request.v1"
+
+export craft dind_video_encode_request_new(project_id, frame_count, profile, output_path, audio_receipt) {
+    when not core["dind_identifier"](project_id, 96) or not core["dind_integer"](frame_count, 1, 100000000) {
+        yield ["ERR", "DIND-ENC-0001", "project identity or frame count is invalid"]
+    }
+    when not render["dind_render_profile_valid"](profile) or not core["dind_relative_path"](output_path, 512) {
+        yield ["ERR", "DIND-ENC-0002", "render profile or output path is invalid"]
+    }
+    when kind(audio_receipt) != "text" and audio_receipt != nothing {
+        yield ["ERR", "DIND-ENC-0003", "audio receipt must be text or nothing"]
+    }
+    yield ["OK", {
+        "schema": DIND_ENCODE_REQUEST_SCHEMA, "project_id": project_id,
+        "frame_count": frame_count, "profile": profile,
+        "output_path": output_path, "audio_receipt": audio_receipt
+    }]
+}
+
+export craft dind_video_encode_request_valid(request) {
+    when kind(request) != "map" or size(request) != 6 { yield false }
+    when not ("schema" in request) or request.schema != DIND_ENCODE_REQUEST_SCHEMA { yield false }
+    when not core["dind_identifier"](request.project_id, 96) or not core["dind_integer"](request.frame_count, 1, 100000000) { yield false }
+    when not render["dind_render_profile_valid"](request.profile) or not core["dind_relative_path"](request.output_path, 512) { yield false }
+    when kind(request.audio_receipt) != "text" and request.audio_receipt != nothing { yield false }
+    yield true
+}
+
+export craft dind_video_encode_preflight(provider, request) {
+    when not dind_video_encode_request_valid(request) { yield ["DENY", "DIND-ENC-0004", "encode request is invalid"] }
+    vary required := ["media.frame.read", "media.encode", "filesystem.write"]
+    when request.audio_receipt != nothing { change required := push(required, "media.audio-mux") }
+    yield host["dind_host_admit"](provider, required)
+}
+
+export craft dind_video_encode_result_valid(request, result) {
+    when not dind_video_encode_request_valid(request) or kind(result) != "map" or size(result) != 8 { yield false }
+    when result.schema != "dind.video-encode-result.v1" or result.state != "completed" { yield false }
+    when result.project_id != request.project_id or result.frame_count != request.frame_count { yield false }
+    when not core["dind_relative_path"](result.artifact_path, 512) { yield false }
+    when kind(result.sha256) != "text" or size(result.sha256) != 64 { yield false }
+    when result.codec != request.profile.format { yield false }
+    yield core["dind_integer"](result.bytes_written, 1, 9223372036854775807)
+}

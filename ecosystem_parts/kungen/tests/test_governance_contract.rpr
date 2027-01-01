@@ -1,0 +1,53 @@
+# Converted from Python: tests/test_governance_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import json
+# py-import: from pathlib import Path
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from tools.contracts.validate_governance import validate_register
+make SCHEMA := {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "required": ["schema_version", "documents"], "properties": {"schema_version": {"const": 1}, "documents": {"type": "array", "items": {"type": "object", "required": ["id", "path", "status"], "properties": {"id": {"type": "string"}, "path": {"type": "string"}, "status": {"type": "string"}}}}}}
+# class GovernanceContractTests(unittest.TestCase)
+craft GovernanceContractTests___repository(self, frontmatter_status) {
+    make temporary := tempfile["TemporaryDirectory"]()
+    make _ := self["addCleanup"](temporary["cleanup"])
+    make root := Path(temporary["name"])
+    make _ := (root / "data/governance")["mkdir"](true)
+    make _ := (root / "data/schemas")["mkdir"](true)
+    make _ := (root / "docs/governance")["mkdir"](true)
+    make _ := (root / "data/schemas/readiness.schema.json")["write_text"](json["dumps"](SCHEMA), "utf-8")
+    make _ := (root / "data/governance/readiness.json")["write_text"](json["dumps"]({"schema_version": 1, "documents": [{"id": "KNGN-GOV-001", "path": "docs/governance/charter.md", "status": "draft"}]}), "utf-8")
+    make _ := (root / "docs/governance/charter.md")["write_text"]("---\nid: KNGN-GOV-001\nstatus: " ++ text(frontmatter_status) ++ "\ntitle: Charter\nversion: 1\n---\n", "utf-8")
+    yield root
+}
+
+craft GovernanceContractTests__test_matching_register_and_frontmatter_pass(self) {
+    make _ := self["assertEqual"](validate_register(self["_repository"]()), [])
+}
+
+craft GovernanceContractTests__test_frontmatter_drift_fails(self) {
+    make errors := validate_register(self["_repository"]("review"))
+    make _ := self["assertTrue"](any("('does not match readiness register' in item for item in errors)"))
+}
+
+craft GovernanceContractTests__test_missing_registered_document_fails(self) {
+    make root := self["_repository"]()
+    make _ := (root / "docs/governance/charter.md")["unlink"]()
+    make errors := validate_register(root)
+    make _ := self["assertTrue"](any("('does not exist' in item for item in errors)"))
+}
+
+craft GovernanceContractTests__test_duplicate_document_identity_fails(self) {
+    make root := self["_repository"]()
+    make register_path := (root / "data/governance/readiness.json")
+    make register := json["loads"](register_path["read_text"]("utf-8"))
+    make _ := register["documents"]["append"](dict(register["documents"][0]))
+    make _ := register_path["write_text"](json["dumps"](register), "utf-8")
+    make errors := validate_register(root)
+    make _ := self["assertTrue"](any("('duplicate document id' in item for item in errors)"))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

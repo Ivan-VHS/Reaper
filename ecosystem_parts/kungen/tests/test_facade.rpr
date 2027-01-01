@@ -1,0 +1,47 @@
+# Converted from Python: tests/test_facade.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from tools.facade import FacadeError, execute
+# class UnifiedFacadeTests(unittest.TestCase)
+craft UnifiedFacadeTests__test_single_entry_builds_catalog_workspace(self) {
+    make workspace := execute("catalog.build")
+    make _ := self["assertEqual"](workspace["schema"], "kungen.catalog-workspace.v1")
+    make _ := self["assertEqual"](workspace["counts"]["renkei_index"], 100)
+    make _ := self["assertTrue"](workspace["guardrails"]["candidate_records_are_not_instructor_approved"])
+}
+
+craft UnifiedFacadeTests__test_single_entry_owns_practice_journal_lifecycle(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make store := (Path(directory) / "practice.jsonl")
+    make default_store := execute("practice.default_store")
+    make _ := self["assertEqual"](default_store["name"], "practice.jsonl")
+    make _ := self["assertEqual"](default_store["parent"]["name"], "kungen")
+    make record := execute("practice.append", store, 45, "kihon", "Facade regression test", "2026-12-28", "solo")
+    make _ := self["assertEqual"](record["duration_minutes"], 45)
+    make sessions := execute("practice.load", store)
+    make summary := execute("practice.summarize", sessions)
+    make _ := self["assertEqual"](len(sessions), 1)
+    make _ := self["assertEqual"](summary["total_minutes"], 45)
+}
+
+craft UnifiedFacadeTests__test_single_entry_renders_project_atlas(self) {
+    make manifest := execute("atlas.load")
+    make rendered := execute("atlas.render", manifest)
+    make _ := self["assertIsInstance"](rendered, str)
+    make _ := self["assertIn"]("<html", rendered["lower"]())
+}
+
+craft UnifiedFacadeTests__test_single_entry_rejects_unknown_commands_and_bad_inputs(self) {
+    # py-with: self.assertRaises(FacadeError)
+    make _ := execute("unknown.operation")
+    # py-with: self.assertRaises(ValueError)
+    make _ := execute("practice.append", 0, "kihon")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

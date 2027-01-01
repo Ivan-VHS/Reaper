@@ -1,0 +1,86 @@
+# Converted from Python: tests/test_chromatic.py
+# Target language: Reaper (.rpr)
+
+# py-import: import math
+# py-import: import pytest
+# py-import: from kaskad_k3.chromatic import circular_mean, contrast_ratio, delta_e_ok, gamut_map_oklch, hex_to_srgb, hue_distance, oklab_to_srgb, oklch_from_srgb, palette_statistics, polygon_area, relative_luminance, srgb_to_oklab, weighted_objective, wcag_text_pass, wrap_hue
+craft test_srgb_oklab_round_trip_is_stable_for_basic_colors() {
+    each color in ["#000000", "#FFFFFF", "#FFE600", "#141414", "#3F8ACB"] {
+        make rgb := hex_to_srgb(color)
+        make rebuilt := oklab_to_srgb(srgb_to_oklab(rgb))
+        # py-stmt: assert rebuilt == pytest.approx(rgb, abs=2e-06)
+    }
+}
+
+craft test_oklab_distance_is_symmetric_and_zero_on_identity() {
+    make left := srgb_to_oklab(hex_to_srgb("#FFE600"))
+    make right := srgb_to_oklab(hex_to_srgb("#0A0A0A"))
+    # py-stmt: assert delta_e_ok(left, left) == pytest.approx(0.0, abs=1e-12)
+    # py-stmt: assert delta_e_ok(left, right) == pytest.approx(delta_e_ok(right, left))
+}
+
+craft test_hue_circle_wraps_across_zero() {
+    # py-stmt: assert wrap_hue(-1) == pytest.approx(359.0)
+    # py-stmt: assert hue_distance(359, 1) == pytest.approx(2.0)
+    # py-stmt: assert hue_distance(0, 180) == pytest.approx(180.0)
+}
+
+craft test_circular_mean_handles_wrap_and_antipodal_undefined_case() {
+    # py-stmt: assert circular_mean([359, 1]) == pytest.approx(0.0, abs=1e-08)
+    # py-stmt: assert circular_mean([0, 180]) is None
+}
+
+craft test_neutral_color_has_no_defined_hue() {
+    # py-assign: lightness, chroma, hue = oklch_from_srgb(hex_to_srgb('#737373'))
+    vary _tmp_assign := oklch_from_srgb(hex_to_srgb("#737373"))
+    make lightness := _tmp_assign[0]
+    make chroma := _tmp_assign[1]
+    make hue := _tmp_assign[2]
+    # py-stmt: assert 0.0 <= lightness <= 1.0
+    # py-stmt: assert chroma < 0.0001
+    # py-stmt: assert hue is None
+}
+
+craft test_wcag_contrast_reference_values() {
+    # py-assign: black, white = (hex_to_srgb('#000000'), hex_to_srgb('#FFFFFF'))
+    vary _tmp_assign := [hex_to_srgb("#000000"), hex_to_srgb("#FFFFFF")]
+    make black := _tmp_assign[0]
+    make white := _tmp_assign[1]
+    # py-stmt: assert contrast_ratio(black, white) == pytest.approx(21.0, abs=1e-09)
+    # py-stmt: assert wcag_text_pass(black, white)
+    # py-stmt: assert not wcag_text_pass(hex_to_srgb('#808080'), white)
+}
+
+craft test_relative_luminance_is_bounded_for_srgb() {
+    each color in ["#000000", "#FFFFFF", "#FFE600", "#141414"] {
+        # py-stmt: assert 0.0 <= relative_luminance(hex_to_srgb(color)) <= 1.0
+    }
+}
+
+craft test_polygon_area_is_independent_of_cyclic_start_vertex() {
+    make square := [[0, 0], [1, 0], [1, 1], [0, 1]]
+    make shifted := (square[slice_range(2, nothing)] + square[slice_range(0, 2)])
+    # py-stmt: assert polygon_area(square) == pytest.approx(1.0)
+    # py-stmt: assert polygon_area(shifted) == pytest.approx(1.0)
+}
+
+craft test_gamut_mapping_returns_valid_srgb() {
+    make rgb := gamut_map_oklch(0.65, 0.4, 275.0)
+    # py-stmt: assert all((0.0 <= channel <= 1.0 for channel in rgb))
+}
+
+craft test_palette_statistics_and_weighted_objective() {
+    make stats := palette_statistics(["#0A0A0A", "#FFFFFF", "#FFE600"])
+    # py-stmt: assert stats['color_count'] == 3
+    # py-stmt: assert stats['minimum_delta_e_ok'] >= 0.0
+    # py-stmt: assert weighted_objective([0.2, 0.8], [0.75, 0.25]) == pytest.approx(0.35)
+}
+
+craft test_invalid_input_is_rejected() {
+    # py-with: pytest.raises(ValueError)
+    make _ := hex_to_srgb("FFE600")
+    # py-with: pytest.raises(ValueError)
+    make _ := hue_distance(float("nan"), 10)
+    # py-with: pytest.raises(ValueError)
+    make _ := weighted_objective([0.2, 1.1], [0.5, 0.5])
+}

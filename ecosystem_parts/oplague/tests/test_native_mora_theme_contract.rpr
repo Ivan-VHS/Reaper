@@ -1,0 +1,52 @@
+# Converted from Python: tests/test_native_mora_theme_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: from pathlib import Path
+# py-import: import re
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SLINT := ((((ROOT / "apps") / "desktop") / "ui") / "app.slint")["read_text"]("utf-8")
+make MAIN := ((((ROOT / "apps") / "desktop") / "src") / "main.rs")["read_text"]("utf-8")
+make THEME := ((((ROOT / "apps") / "desktop") / "src") / "theme_mode.rs")["read_text"]("utf-8")
+make CARGO := (((ROOT / "apps") / "desktop") / "Cargo.toml")["read_text"]("utf-8")
+craft test_native_slint_exposes_exactly_two_mora_appearance_modes() {
+    # py-stmt: assert 'label: root.dark-mode ? "MORA Dark" : "MORA Light";' in SLINT
+    # py-stmt: assert 'in-out property <bool> dark-mode: true;' in SLINT
+    # py-stmt: assert 'callback theme-mode-changed(dark: bool);' in SLINT
+    # py-stmt: assert 'root.theme-mode-changed(root.dark-mode);' in SLINT
+}
+
+craft test_native_main_uses_the_persisted_theme_adapter() {
+    # py-stmt: assert 'mod theme_mode;' in MAIN
+    # py-stmt: assert 'theme_mode::load()' in MAIN
+    # py-stmt: assert 'window.set_dark_mode(initial_theme.is_dark())' in MAIN
+    # py-stmt: assert 'theme_mode::save(mode)' in MAIN
+    # py-stmt: assert 'MORA_THEME_MODE' in THEME
+    # py-stmt: assert 'OPLAGUE_UI_THEME' in THEME
+    # py-stmt: assert 'ui-settings.json' in THEME
+}
+
+craft test_native_controls_receive_theme_mode_from_the_main_window() {
+    each component in ["NavButton", "MetricCard", "PrimaryAction"] {
+        # py-stmt: assert f'component {component} inherits' in SLINT
+    }
+    # py-stmt: assert SLINT.count('component MetricCard inherits Rectangle') == 1
+    each component in ["NavButton", "MetricCard", "PrimaryAction"] {
+        # py-stmt: assert re.search(f'component {component} inherits [^{{]+\\{{[\\s\\S]*?in property <bool> dark-mode: true;', SLINT)
+    }
+    # py-stmt: assert 'dark-mode: root.dark-mode;' in SLINT
+}
+
+craft test_native_theme_serialization_uses_existing_json_dependency() {
+    # py-stmt: assert 'serde_json = "1.0"' in CARGO
+    # py-stmt: assert 'serde_json::json!({ "version": 1, "mode": mode.as_str() })' in THEME
+    # py-stmt: assert 'fs::rename(&temporary, &path)' in THEME
+}
+
+craft test_duplicate_mainwindow_state_declarations_are_not_reintroduced() {
+    make main_window := SLINT["split"]("export component MainWindow inherits Window {", 1)[1]
+    each property_name in ["previous-page", "devices-summary", "scan-busy"] {
+        make declarations := re["findall"]("in-out property <[^>]+> " ++ text(re["escape"](property_name)) ++ ":", main_window)
+        # py-stmt: assert len(declarations) == 1, (property_name, declarations)
+    }
+}

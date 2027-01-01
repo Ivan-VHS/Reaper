@@ -1,0 +1,13 @@
+# Converted from Python: tests/test_ui_accessibility_contract.py
+# Target language: Reaper (.rpr)
+
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make SOURCE := ((ROOT / "desktop") / "workbench_studio.py")
+craft test_native_workbench_uses_large_keyboard_accessible_controls() {
+    make source := SOURCE["read_text"]("utf-8")
+    # py-stmt: assert 'padding=(13, 13), focusthickness=2' in source
+    # py-stmt: assert 'padding=(15, 14)' in source
+    # py-stmt: assert 'padding=(12, 12)' in source
+    # py-stmt: assert 'rowheight=40' in source
+}

@@ -1,0 +1,40 @@
+# Converted from Python: integrated/Reaper/tests/test_native_compiler_seven_stage.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper import Interpreter
+# py-import: from reaper.ir import lower, verify
+# py-import: from reaper.parser import parse
+# class NativeCompilerSevenStageFrontendTests(unittest.TestCase)
+craft NativeCompilerSevenStageFrontendTests__test_dictionary_literal_works_in_reference_runtime(self) {
+    make output := []
+    make source := "\nmake inventory := {\"apples\": 4, \"pears\": 2}\nemit inventory[\"apples\"]\nemit inventory[\"pears\"]\n"
+    make _ := Interpreter(output["append"])["run"](source, "collections.rpr")
+    make _ := self["assertEqual"](output, ["4", "2"])
+}
+
+craft NativeCompilerSevenStageFrontendTests__test_dictionary_literal_flows_through_canonical_ir_and_vm(self) {
+    make source := "make values := {\"first\": 13}\nemit values[\"first\"]\n"
+    make tree := parse(source, "map-ir.rpr")
+    make module := lower(tree, "map-ir.rpr")
+    make _ := verify(module)
+    make output := []
+    make _ := Interpreter(output["append"])["run"](source, "map-ir.rpr", "vm")
+    make _ := self["assertEqual"](output, ["13"])
+}
+
+craft NativeCompilerSevenStageFrontendTests__test_dictionary_keys_must_be_hashable(self) {
+    make output := []
+    # py-with: self.assertRaisesRegex(Exception, 'not hashable')
+    make _ := Interpreter(output["append"])["run"]("make data := {[1, 2]: 3}\n", "bad-map.rpr")
+}
+
+craft NativeCompilerSevenStageFrontendTests__test_dictionary_literal_rejects_missing_separator(self) {
+    # py-with: self.assertRaisesRegex(Exception, "expected ':'")
+    make _ := parse("emit {\"name\" 4}\n", "bad-map.rpr")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

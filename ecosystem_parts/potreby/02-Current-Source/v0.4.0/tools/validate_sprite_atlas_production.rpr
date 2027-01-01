@@ -1,0 +1,160 @@
+# Converted from Python: 02-Current-Source/v0.4.0/tools/validate_sprite_atlas_production.py
+# Target language: Reaper (.rpr)
+
+# Validate Potreby's 29-fighter production sprite-atlas contract.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import struct
+# py-import: import sys
+# py-import: from pathlib import Path
+make PNG_SIGNATURE := bytes([137, 80, 78, 71, 13, 10, 26, 10])
+craft png_header(path) {
+    make data := path["read_bytes"]()
+    if ((len(data) < 33) or (data[slice_range(0, 8)] != PNG_SIGNATURE) or (data[slice_range(12, 16)] != "b'IHDR'")) {
+        # py-stmt: raise ValueError(f'{path}: invalid PNG/IHDR')
+    }
+    # py-assign: width, height, bit_depth, color_type = struct.unpack('>IIBB', data[16:26])
+    vary _tmp_assign := struct["unpack"](">IIBB", data[slice_range(16, 26)])
+    make width := _tmp_assign[0]
+    make height := _tmp_assign[1]
+    make bit_depth := _tmp_assign[2]
+    make color_type := _tmp_assign[3]
+    make has_trns := ("b'tRNS'" in data)
+    if ((not (color_type in [4, 6])) and (not ((color_type == 3) and has_trns))) {
+        # py-stmt: raise ValueError(f'{path}: PNG has no alpha/transparency channel')
+    }
+    yield [width, height]
+}
+
+craft validate(manifest_path, root, require_full) {
+    make doc := json["loads"](manifest_path["read_text"]("utf-8"))
+    if (doc["get"]("schema") != "potreby.sprite-atlas-production.v1") {
+        # py-stmt: raise ValueError('unsupported sprite manifest schema')
+    }
+    make fighters := doc["get"]("characters", [])
+    if ((len(fighters) != 29) or (doc["get"]("active_named_fighters") != 29)) {
+        # py-stmt: raise ValueError('exactly 29 named fighters are required')
+    }
+    if (sorted("(f.get('slot') for f in fighters)") != list(range(1, 30))) {
+        # py-stmt: raise ValueError('fighter slots must be contiguous 1..29')
+    }
+    if ((len("{f.get('id') for f in fighters}") != 29) or (len("{f.get('name') for f in fighters}") != 29)) {
+        # py-stmt: raise ValueError('fighter IDs and names must be unique')
+    }
+    if ((doc["get"]("roster_capacity") != 30) or (doc["get"]("reserved_slot") != 30)) {
+        # py-stmt: raise ValueError('slot 30 must remain reserved')
+    }
+    make contract := "{c['id']: c for c in doc.get('clip_contract', [])}"
+    make limbs := {"punch_right_hand": "right_hand", "punch_left_hand": "left_hand", "kick_right_leg": "right_leg", "kick_left_leg": "left_leg"}
+    each _item in limbs["items"]() {
+        if (contract["get"](clip_id, {})["get"]("striking_limb") != limb) {
+            # py-stmt: raise ValueError(f'{clip_id} must identify {limb}')
+        }
+    }
+    each _item in contract["items"]() {
+        if (set(clip["get"]("facing", [])) != ["right", "left"]) {
+            # py-stmt: raise ValueError(f'{clip_id}: separate right/left facing sequences are required')
+        }
+        if (int(clip["get"]("frames", 0)) < 1) {
+            # py-stmt: raise ValueError(f'{clip_id}: invalid required frame count')
+        }
+    }
+    vary ready := 0
+    make errors := []
+    each fighter in fighters {
+        if (not fighter["get"]("production_ready", false)) {
+            continue
+        }
+        change ready := (ready + 1)
+        make atlas := fighter["get"]("atlas_path")
+        make metadata := fighter["get"]("metadata_path")
+        if ((not atlas) or (not metadata)) {
+            make _ := errors["append"](text(fighter["name"]) ++ ": production-ready entry has no atlas/metadata path")
+            continue
+        }
+        # py-assign: atlas_path, meta_path = (root / atlas, root / metadata)
+        vary _tmp_assign := [(root / atlas), (root / metadata)]
+        make atlas_path := _tmp_assign[0]
+        make meta_path := _tmp_assign[1]
+        if ((not atlas_path["is_file"]()) or (not meta_path["is_file"]())) {
+            make _ := errors["append"](text(fighter["name"]) ++ ": atlas or metadata file is missing")
+            continue
+        }
+        # py-try
+        # py-assign: width, height = png_header(atlas_path)
+        change _tmp_assign := png_header(atlas_path)
+        make width := _tmp_assign[0]
+        make height := _tmp_assign[1]
+        make meta := json["loads"](meta_path["read_text"]("utf-8"))
+        # py-assign: fw, fh = (int(meta['frame_width']), int(meta['frame_height']))
+        change _tmp_assign := [int(meta["frame_width"]), int(meta["frame_height"])]
+        make fw := _tmp_assign[0]
+        make fh := _tmp_assign[1]
+        if ((fw != 128) or (fh != 128) or (width % fw) or (height % fh)) {
+            make _ := errors["append"](text(fighter["name"]) ++ ": atlas must use a divisible 128x128 frame grid")
+        }
+        make clips := meta["get"]("clips", {})
+        each _item in contract["items"]() {
+            make entry := clips["get"](clip_id)
+            if (not entry) {
+                make _ := errors["append"](text(fighter["name"]) ++ ": missing " ++ text(clip_id))
+                continue
+            }
+            each facing in ["right", "left"] {
+                make frames := entry["get"]("facing", {})["get"](facing, [])
+                if (len(frames) < int(required["frames"])) {
+                    make _ := errors["append"](text(fighter["name"]) ++ ": " ++ text(clip_id) ++ "/" ++ text(facing) ++ " is incomplete")
+                    continue
+                }
+                each frame in frames {
+                    # py-assign: x, y, w, h = (int(frame[k]) for k in ('x', 'y', 'width', 'height'))
+                    change _tmp_assign := "(int(frame[k]) for k in ('x', 'y', 'width', 'height'))"
+                    make x := _tmp_assign[0]
+                    make y := _tmp_assign[1]
+                    make w := _tmp_assign[2]
+                    make h := _tmp_assign[3]
+                    if ((x < 0) or (y < 0) or (w != fw) or (h != fh) or ((x + w) > width) or ((y + h) > height)) {
+                        make _ := errors["append"](text(fighter["name"]) ++ ": " ++ text(clip_id) ++ "/" ++ text(facing) ++ " frame lies outside atlas")
+                        break
+                    }
+                    if (int(frame["get"]("duration_ticks", 0)) < 1) {
+                        make _ := errors["append"](text(fighter["name"]) ++ ": " ++ text(clip_id) ++ "/" ++ text(facing) ++ " has invalid frame duration")
+                        break
+                    }
+                }
+            }
+        }
+        # py-except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError)
+        make _ := errors["append"](text(fighter["name"]) ++ ": " ++ text(exc))
+    }
+    emit "Potreby sprite manifest: 29 identities; " ++ text(len(contract)) ++ " clip families; " ++ text(ready) ++ "/29 production-ready"
+    if (require_full and (ready != 29)) {
+        make _ := errors["append"]("strict release gate requires 29/29; found " ++ text(ready) ++ "/29")
+    }
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit pick((ready < 29), "STATUS: manifest valid; procedural/pose fallback remains required.", "STATUS: full production coverage verified.")
+    yield 0
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make _ := parser["add_argument"]("--manifest", Path, Path("assets/fighters/production-sprite-atlas-manifest.v1.json"))
+    make _ := parser["add_argument"]("--root", Path, Path("."))
+    make _ := parser["add_argument"]("--require-full", "store_true")
+    make args := parser["parse_args"]()
+    # py-try
+    yield validate((args["root"] / args["manifest"]), args["root"], args["require_full"])
+    # py-except (OSError, ValueError, json.JSONDecodeError)
+    emit "validate_sprite_atlas_production: " ++ text(exc)
+    yield 2
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

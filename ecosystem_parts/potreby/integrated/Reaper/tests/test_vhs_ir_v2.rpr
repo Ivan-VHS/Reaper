@@ -1,0 +1,107 @@
+# Converted from Python: integrated/Reaper/tests/test_vhs_ir_v2.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import copy
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.vhs_ir_v2 import VHSIRDiagnostic, VHSIRExecutionError, execute_module, verify_module
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+# class VHSIRV2Tests(unittest.TestCase)
+# @classmethod
+craft VHSIRV2Tests__setUpClass(cls) {
+    # py-assign: cls.sample = json.loads((ROOT / 'language-fabric/v2/examples/add_i64.vhsir.json').read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"]((ROOT / "language-fabric/v2/examples/add_i64.vhsir.json")["read_text"]("utf-8"))
+}
+
+craft VHSIRV2Tests__test_verify_sample(self) {
+    make _ := self["assertEqual"](verify_module(self["sample"])["instruction_count"], 3)
+}
+
+craft VHSIRV2Tests__test_execute_checked_add(self) {
+    make _ := self["assertEqual"](execute_module(self["sample"])["value"], 42)
+}
+
+craft VHSIRV2Tests__test_reject_unknown_opcode(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['functions'][0]['blocks'][0]['instructions'][0]['opcode'] = 'evil.exec'
+    vary _tmp_assign := "evil.exec"
+    # py-with: self.assertRaises(VHSIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft VHSIRV2Tests__test_reject_undeclared_effect(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['functions'][0]['blocks'][0]['instructions'][2]['effects'] = ['network.connect']
+    vary _tmp_assign := ["network.connect"]
+    # py-with: self.assertRaises(VHSIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft VHSIRV2Tests__test_checked_overflow(self) {
+    make module := copy["deepcopy"](self["sample"])
+    make instructions := module["functions"][0]["blocks"][0]["instructions"]
+    # py-assign: instructions[0]['attrs']['value'] = 2 ** 63 - 1
+    vary _tmp_assign := ((2 ** 63) - 1)
+    # py-assign: instructions[1]['attrs']['value'] = 1
+    change _tmp_assign := 1
+    # py-with: self.assertRaises(VHSIRExecutionError)
+    make _ := execute_module(module)
+}
+
+craft VHSIRV2Tests__test_step_budget(self) {
+    # py-with: self.assertRaises(VHSIRExecutionError)
+    make _ := execute_module(self["sample"], 1)
+}
+
+craft VHSIRV2Tests__test_capability_not_implicitly_granted(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['requested_capabilities'] = ['filesystem.read']
+    vary _tmp_assign := ["filesystem.read"]
+    # py-with: self.assertRaises(VHSIRExecutionError)
+    make _ := execute_module(module)
+}
+
+craft VHSIRV2Tests__test_reject_missing_value(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['functions'][0]['blocks'][0]['instructions'][2]['operands'][0] = 'missing'
+    vary _tmp_assign := "missing"
+    # py-with: self.assertRaises(VHSIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft VHSIRV2Tests__test_reject_bad_span(self) {
+    make module := copy["deepcopy"](self["sample"])
+    # py-assign: module['functions'][0]['blocks'][0]['instructions'][0]['source_span']['end_byte'] = 999
+    vary _tmp_assign := 999
+    # py-with: self.assertRaises(VHSIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft VHSIRV2Tests__test_reject_unreachable_block(self) {
+    make module := copy["deepcopy"](self["sample"])
+    make dead := copy["deepcopy"](module["functions"][0]["blocks"][0])
+    # py-assign: dead['id'] = 'dead'
+    vary _tmp_assign := "dead"
+    make _ := module["functions"][0]["blocks"]["append"](dead)
+    # py-with: self.assertRaises(VHSIRDiagnostic)
+    make _ := verify_module(module)
+}
+
+craft VHSIRV2Tests__test_typed_block_arguments(self) {
+    make module := copy["deepcopy"](self["sample"])
+    make function := module["functions"][0]
+    make entry := function["blocks"][0]
+    # py-assign: entry['instructions'] = entry['instructions'][:2]
+    vary _tmp_assign := entry["instructions"][slice_range(0, 2)]
+    make span := {"source_id": "language-fabric/v2/examples/add_i64.rpr", "start_byte": 13, "end_byte": 32}
+    # py-assign: entry['terminator'] = {'kind': 'branch', 'operands': [], 'successors': [{'block_id': 'join', 'arguments': ['v.20', 'v.22']}], 'effects': [], 'source_span': span}
+    change _tmp_assign := {"kind": "branch", "operands": [], "successors": [{"block_id": "join", "arguments": ["v.20", "v.22"]}], "effects": [], "source_span": span}
+    make _ := function["blocks"]["append"]({"id": "join", "parameters": [{"id": "x", "type_id": "t.i64", "ownership": "trivial"}, {"id": "y", "type_id": "t.i64", "ownership": "trivial"}], "instructions": [{"id": "jadd", "opcode": "arith.add.checked", "result": {"id": "z", "type_id": "t.i64", "ownership": "trivial"}, "operands": ["x", "y"], "effects": ["panic"], "attrs": {}, "source_span": {"source_id": span["source_id"], "start_byte": 23, "end_byte": 30}}], "terminator": {"kind": "return", "operands": ["z"], "successors": [], "effects": [], "source_span": span}})
+    make _ := self["assertEqual"](execute_module(module)["value"], 42)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

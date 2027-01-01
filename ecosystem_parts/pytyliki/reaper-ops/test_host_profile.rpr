@@ -1,0 +1,36 @@
+import "host_profile.rpr" as host
+
+make profile := {
+    "host_id": "fixture-win-x64",
+    "os": "windows",
+    "architecture": "x86_64",
+    "pointer_bits": 64,
+    "available_memory_mb": 8192,
+    "isa_features": ["sse2", "avx2"],
+    "toolchains": ["msvc", "clang-cl"]
+}
+make validation := host["validate_host_profile"](profile)
+assert(validation[0] == "ok", "captured host profile must validate")
+
+make matrix := host["evaluate_build_targets"](profile, [
+    ["windows-x64", "windows", "x86_64", "msvc-abi", "msvc", 2048, "verified"],
+    ["linux-arm64", "linux", "aarch64", "gnu", "aarch64-linux-gnu", 4096, "partial"]
+])
+assert(matrix["rows"][0][4] == "verified", "toolchain-backed verified target remains verified")
+assert(matrix["rows"][1][4] == "missing_toolchain", "missing cross toolchain is not inferred")
+
+make workloads := [
+    ["matrix-small", ["sse2"], 512, true],
+    ["matrix-large", ["avx512"], 16384, true],
+    ["unbounded", [], 128, false]
+]
+make plan := host["plan_bounded_workloads"](profile, workloads)
+assert(size(plan["admitted_workloads"]) == 1, "only bounded compatible workload admitted")
+assert(size(plan["rejected_workloads"]) == 2, "unmet host requirements reported")
+assert(plan["benchmark_started"] == false, "planning does not start measurement")
+
+make changed := host["compare_measurement_evidence"](
+    {"workload_id": "matrix-small", "input_digest": "in-a", "checksum": "sum-a"},
+    {"workload_id": "matrix-small", "input_digest": "in-a", "checksum": "sum-b"}
+)
+assert(changed[0] == "regression_or_nondeterminism", "checksum drift must be visible")

@@ -1,0 +1,98 @@
+# Converted from Python: mobile-os/installer/tests/test_bundle.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import base64
+# py-import: import hashlib
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from cryptography.hazmat.primitives import serialization
+# py-import: from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+# py-import: from bundle import BundleError, verify_bundle
+# class BundleVerificationTests(unittest.TestCase)
+craft BundleVerificationTests__setUp(self) {
+    # py-assign: self.temp = tempfile.TemporaryDirectory()
+    vary _tmp_assign := tempfile["TemporaryDirectory"]()
+    # py-assign: self.root = Path(self.temp.name)
+    change _tmp_assign := Path(self["temp"]["name"])
+    # py-assign: self.private_key = Ed25519PrivateKey.generate()
+    change _tmp_assign := Ed25519PrivateKey["generate"]()
+    make public_key := self["private_key"]["public_key"]()["public_bytes"](serialization["Encoding"]["Raw"], serialization["PublicFormat"]["Raw"])
+    # py-assign: self.trust_store = self.root / 'trusted-keys.v1.json'
+    change _tmp_assign := (self["root"] / "trusted-keys.v1.json")
+    make _ := self["trust_store"]["write_text"](json["dumps"]({"contract": "dak-anthem.trusted-keys.v1", "version": 1, "keys": [{"id": "test-release-key", "public_key_ed25519": base64["b64encode"](public_key)["decode"]("ascii")}]}), "utf-8")
+    # py-assign: self.payload = b'fake image bytes for signature and digest tests'
+    change _tmp_assign := "b'fake image bytes for signature and digest tests'"
+    # py-assign: self.manifest = {'contract': 'dak-anthem.os-bundle.v1', 'version': 1, 'product': 'DAK ANTHEM', 'release': 'test-0.1', 'device_codename': 'example-phone', 'soc': 'example-soc', 'install_mode': 'dual_boot', 'partition_images': [{'partition': 'boot', 'path': 'images/boot.img', 'sha256': hashlib.sha256(self.payload).hexdigest(), 'size': len(self.payload)}]}
+    change _tmp_assign := {"contract": "dak-anthem.os-bundle.v1", "version": 1, "product": "DAK ANTHEM", "release": "test-0.1", "device_codename": "example-phone", "soc": "example-soc", "install_mode": "dual_boot", "partition_images": [{"partition": "boot", "path": "images/boot.img", "sha256": hashlib["sha256"](self["payload"])["hexdigest"](), "size": len(self["payload"])}]}
+    # py-assign: self.bundle_path = self.root / 'test.dakbundle'
+    change _tmp_assign := (self["root"] / "test.dakbundle")
+    make _ := self["_write_bundle"]()
+}
+
+craft BundleVerificationTests__tearDown(self) {
+    make _ := self["temp"]["cleanup"]()
+}
+
+craft BundleVerificationTests___write_bundle(self) {
+    make manifest_raw := (manifest_override or json["dumps"](self["manifest"], [",", ":"])["encode"]("utf-8"))
+    make signature := (signature_override or self["private_key"]["sign"](manifest_raw))
+    make signature_json := json["dumps"]({"key_id": "test-release-key", "signature_ed25519": base64["b64encode"](signature)["decode"]("ascii")})["encode"]("utf-8")
+    # py-with: zipfile.ZipFile(self.bundle_path, 'w', compression=zipfile.ZIP_DEFLATED)
+    make _ := archive["writestr"]("manifest.json", manifest_raw)
+    make _ := archive["writestr"]("manifest.sig", signature_json)
+    make _ := archive["writestr"]("images/boot.img", pick((payload != nothing), payload, self["payload"]))
+    if extra {
+        make _ := archive["writestr"](extra[0], extra[1])
+    }
+}
+
+craft BundleVerificationTests__test_accepts_trusted_bundle(self) {
+    make bundle := verify_bundle(str(self["bundle_path"]), str(self["trust_store"]))
+    make _ := self["assertEqual"](bundle["device_codename"], "example-phone")
+    make _ := self["assertEqual"](bundle["images"][0]["partition"], "boot")
+}
+
+craft BundleVerificationTests__test_rejects_tampered_manifest(self) {
+    make changed := dict(self["manifest"])
+    # py-assign: changed['release'] = 'tampered'
+    vary _tmp_assign := "tampered"
+    make raw := json["dumps"](changed, [",", ":"])["encode"]("utf-8")
+    make original_raw := json["dumps"](self["manifest"], [",", ":"])["encode"]("utf-8")
+    make stale_signature := self["private_key"]["sign"](original_raw)
+    make _ := self["_write_bundle"](stale_signature, raw)
+    # py-with: self.assertRaisesRegex(BundleError, 'signature verification failed')
+    make _ := verify_bundle(str(self["bundle_path"]), str(self["trust_store"]))
+}
+
+craft BundleVerificationTests__test_rejects_payload_hash_mismatch(self) {
+    make _ := self["_write_bundle"](("b'X'" * len(self["payload"])))
+    # py-with: self.assertRaisesRegex(BundleError, 'SHA-256 mismatch')
+    make _ := verify_bundle(str(self["bundle_path"]), str(self["trust_store"]))
+}
+
+craft BundleVerificationTests__test_rejects_path_traversal(self) {
+    make _ := self["_write_bundle"](["../outside.txt", "b'no'"])
+    # py-with: self.assertRaisesRegex(BundleError, 'Unsafe archive path')
+    make _ := verify_bundle(str(self["bundle_path"]), str(self["trust_store"]))
+}
+
+craft BundleVerificationTests__test_rejects_unreferenced_files(self) {
+    make _ := self["_write_bundle"](["images/extra.img", "b'unexpected'"])
+    # py-with: self.assertRaisesRegex(BundleError, 'unreferenced files')
+    make _ := verify_bundle(str(self["bundle_path"]), str(self["trust_store"]))
+}
+
+craft BundleVerificationTests__test_rejects_empty_trust_store(self) {
+    make empty := (self["root"] / "empty-trust.json")
+    make _ := empty["write_text"](json["dumps"]({"contract": "dak-anthem.trusted-keys.v1", "version": 1, "keys": []}), "utf-8")
+    # py-with: self.assertRaisesRegex(BundleError, 'No release signing keys')
+    make _ := verify_bundle(str(self["bundle_path"]), str(empty))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

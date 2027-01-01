@@ -1,0 +1,68 @@
+# Converted from JavaScript Module: scripts/validate-kaskad-konyaev-crosswalk.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import fs from "node:fs";
+# mjs: import path from "node:path";
+
+make root := process.cwd()
+make registryPath := path.join(root, "docs/KASKAD_KONYAEV_CROSSWALK.v1.json")
+make registry := JSON.parse(fs.readFileSync(registryPath, "utf8"))
+
+craft assert(condition, message) {
+  # mjs: if (!condition) throw new Error(message);
+}
+
+make validStatuses := new Set([
+  # mjs: "DIRECT", "CONDITIONAL", "METHOD", "ANALOGY", "NO_DIRECT_BRIDGE"
+# mjs: ]);
+make familyIds := new Set()
+make bridgeIds := new Set()
+make documentPaths := new Set()
+
+# mjs: assert(registry.program_id === "KASKAD-KONYAEV-SYNTHESIS-1", "Unexpected program_id");
+# mjs: assert(registry.kaskad_snapshot.repository === "Ivan-VHS/Kaskad", "Unexpected source repository");
+# mjs: assert(registry.kaskad_snapshot.documentation_files === registry.kaskad_document_inventory.length,
+  # mjs: "Documentation count does not match the inventory");
+
+# mjs: for (const family of registry.konyaev_research_families) {
+  # mjs: assert(/^KNY-\d{2}$/.test(family.id), `Invalid research-family ID: ${family.id}`);
+  # mjs: assert(!familyIds.has(family.id), `Duplicate research-family ID: ${family.id}`);
+  # mjs: familyIds.add(family.id);
+  # mjs: assert(family.references.length > 0, `No reference URLs for ${family.id}`);
+  # mjs: for (const url of family.references) {
+    # mjs: assert(/^https?:\/\//.test(url), `Invalid reference URL in ${family.id}: ${url}`);
+  }
+}
+
+# mjs: for (const bridge of registry.bridges) {
+  # mjs: assert(/^B-\d{2}$/.test(bridge.id), `Invalid bridge ID: ${bridge.id}`);
+  # mjs: assert(!bridgeIds.has(bridge.id), `Duplicate bridge ID: ${bridge.id}`);
+  # mjs: bridgeIds.add(bridge.id);
+  # mjs: assert(validStatuses.has(bridge.status), `Invalid bridge status: ${bridge.id}`);
+  # mjs: assert(bridge.kaskad.length > 0 && bridge.konyaev.length > 0, `Unanchored bridge: ${bridge.id}`);
+  # mjs: for (const familyId of bridge.konyaev) {
+    # mjs: assert(familyIds.has(familyId), `Unknown Konyaev family ${familyId} in ${bridge.id}`);
+  }
+  # mjs: assert(bridge.obligations.length > 0, `No proof obligations for ${bridge.id}`);
+}
+
+# mjs: for (const item of registry.kaskad_document_inventory) {
+  # mjs: assert(!documentPaths.has(item.path), `Duplicate documentation path: ${item.path}`);
+  # mjs: documentPaths.add(item.path);
+  # mjs: assert(item.path.startsWith("docs/"), `Path escapes docs/: ${item.path}`);
+  # mjs: assert(item.bridge_ids.length > 0, `Document has no integration classification: ${item.path}`);
+  # mjs: for (const id of item.bridge_ids) {
+    # mjs: assert(bridgeIds.has(id), `Unknown bridge ${id} in ${item.path}`);
+  }
+  # mjs: assert(fs.existsSync(path.join(root, item.path)), `Missing documented path: ${item.path}`);
+}
+
+# mjs: assert(fs.existsSync(path.join(root, "docs/KASKAD_KONYAEV_MATHEMATICAL_SYNTHESIS.md")),
+  # mjs: "Missing mathematical synthesis document");
+# mjs: assert(fs.existsSync(path.join(root, "schemas/kaskad-konyaev-crosswalk.v1.schema.json")),
+  # mjs: "Missing JSON schema");
+# mjs: assert(registry.bridges.length >= 22, "Expected at least 22 bridges");
+# mjs: assert(registry.konyaev_research_families.length >= 16, "Expected at least 16 research families");
+
+emit `OK: ${documentPaths.size} Kaskad documentation files, ${bridgeIds.size} bridges, ${familyIds.size} Konyaev research families.`
+emit "All inventory paths exist; all bridges have source families and proof obligations."

@@ -1,0 +1,78 @@
+# Converted from Python: integrated/Reaper/tests/test_diagnostics.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from reaper.diagnostic_catalog import diagnose_exception, diagnostic_definitions, explain_diagnostic
+# py-import: from reaper.errors import LexError, ParseError, ExecutionLimitError
+# class DiagnosticCatalogTests(unittest.TestCase)
+craft DiagnosticCatalogTests__test_registry_codes_are_unique_and_stable(self) {
+    make definitions := diagnostic_definitions()
+    make codes := "[item['code'] for item in definitions]"
+    make _ := self["assertEqual"](len(codes), len(set(codes)))
+    make _ := self["assertTrue"](all("(code.startswith('RPR-') for code in codes)"))
+}
+
+craft DiagnosticCatalogTests__test_explain_returns_actionable_help(self) {
+    make item := explain_diagnostic("RPR-E0013")
+    make _ := self["assertIsNotNone"](item)
+    make _ := self["assertIn"]("delimiter", item["help"])
+    make _ := self["assertIsNone"](explain_diagnostic("RPR-E9999"))
+}
+
+craft DiagnosticCatalogTests__test_ukrainian_diagnostic_catalog_and_source_inference(self) {
+    make item := explain_diagnostic("RPR-E0013", "uk")
+    make _ := self["assertIsNotNone"](item)
+    make _ := self["assertIn"]("синтаксис", item["title"])
+    make _ := self["assertIn"]("Перевірте", item["help"])
+    make error := LexError("помилка", "uk")
+    make _ := self["assertIn"]("Перевірте", diagnose_exception(error)["help"])
+    make _ := self["assertIn"]("Перевірте", diagnose_exception(ParseError("failure"), "main.ka")["help"])
+    make _ := self["assertEqual"](len(diagnostic_definitions("uk")), len(diagnostic_definitions()))
+}
+
+craft DiagnosticCatalogTests__test_parse_diagnostic_preserves_source_range(self) {
+    make item := diagnose_exception(ParseError("examples/flow.rpr:7:12: expected a closing brace"), "fallback.rpr")
+    make payload := item["to_dict"]()
+    make _ := self["assertEqual"](payload["code"], "RPR-E0013")
+    make _ := self["assertEqual"](payload["file"], "examples/flow.rpr")
+    make _ := self["assertEqual"](payload["range"]["start"], {"line": 6, "character": 11})
+    make _ := self["assertEqual"](payload["range"]["end"], {"line": 6, "character": 12})
+    make _ := self["assertIn"]("closing brace", payload["message"])
+}
+
+craft DiagnosticCatalogTests__test_effect_contract_diagnostics_have_actionable_guidance(self) {
+    make missing := explain_diagnostic("RPR-EFF0002")
+    make undeclared := explain_diagnostic("RPR-EFF0003", "uk")
+    make _ := self["assertIn"]("effects(...)", missing["help"])
+    make _ := self["assertIn"]("capability", missing["help"])
+    make _ := self["assertIn"]("effects(...)", undeclared["help"])
+    make _ := self["assertIn"]("контракт", undeclared["summary"])
+}
+
+craft DiagnosticCatalogTests__test_lexer_and_budget_errors_have_distinct_codes(self) {
+    make _ := self["assertEqual"](diagnose_exception(LexError("bad token"))["code"], "RPR-E0001")
+    make _ := self["assertEqual"](diagnose_exception(ExecutionLimitError("step limit"))["code"], "RPR-E0101")
+}
+
+# class DiagnosticSpanContractTests(unittest.TestCase)
+craft DiagnosticSpanContractTests__test_offset_spans_require_a_complete_integer_pair(self) {
+    # py-import: from reaper.diagnostic_contract import DiagnosticContractError, validate_diagnostic
+    make base := {"code": "RPR-E0001", "severity": "error", "message": "bad token"}
+    each span in [{"start": 2}, {"end": 4}, {"start": 1.5, "end": 4}, {"start": 1, "end": true}, {"start": (-1), "end": 2}, {"start": 4, "end": 3}] {
+        # py-with: self.subTest(span=span)
+        # py-with: self.assertRaises(DiagnosticContractError)
+        make _ := validate_diagnostic({"span": span})
+    }
+}
+
+craft DiagnosticSpanContractTests__test_valid_offset_span_and_editor_range_are_preserved(self) {
+    # py-import: from reaper.diagnostic_contract import validate_diagnostic
+    make record := validate_diagnostic({"code": "RPR-E0001", "severity": "error", "message": "bad token", "span": {"start": 2, "end": 5, "range": {"start": {"line": 0, "character": 2}, "end": {"line": 0, "character": 5}}}})
+    make _ := self["assertEqual"](record["span"]["start"], 2)
+    make _ := self["assertEqual"](record["span"]["end"], 5)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

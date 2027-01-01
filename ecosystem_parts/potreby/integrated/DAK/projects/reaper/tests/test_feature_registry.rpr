@@ -1,0 +1,40 @@
+# Converted from Python: integrated/DAK/projects/reaper/tests/test_feature_registry.py
+# Target language: Reaper (.rpr)
+
+# py-import: import importlib.util, json, unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["parents"][1]
+make SPEC := importlib["util"]["spec_from_file_location"]("validate_features", ((ROOT / "tools") / "validate_features.py"))
+make validator := importlib["util"]["module_from_spec"](SPEC)
+make _ := SPEC["loader"]["exec_module"](validator)
+# class FeatureRegistryTests(unittest.TestCase)
+craft FeatureRegistryTests__test_repository_registry_is_valid(self) {
+    make data := json["loads"](((ROOT / "language") / "features.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](validator["validate"](data), len(data["features"]))
+}
+
+craft FeatureRegistryTests__test_registry_is_reaper_owned(self) {
+    make data := json["loads"](((ROOT / "language") / "features.json")["read_text"]("utf-8"))
+    make _ := self["assertEqual"](data["language"], "REAPER")
+    make _ := self["assertIn"]("Russian keyword aliases", data["profile"])
+    make by_id := "{feature['id']: feature for feature in data['features']}"
+    make _ := self["assertEqual"](by_id["MOST-RU-MOR-001"]["status"], "deprecated")
+    make _ := self["assertEqual"](by_id["MOST-RU-RES-001"]["status"], "deprecated")
+    make _ := self["assertEqual"](by_id["MOST-RU-COMPAT-001"]["status"], "implemented")
+}
+
+craft FeatureRegistryTests__test_cycle_is_rejected(self) {
+    make data := {"features": [{"id": "A", "status": "planned", "depends_on": ["B"]}, {"id": "B", "status": "planned", "depends_on": ["A"]}]}
+    # py-with: self.assertRaisesRegex(ValueError, 'cycle')
+    make _ := validator["validate"](data)
+}
+
+craft FeatureRegistryTests__test_unknown_dependency_is_rejected(self) {
+    make data := {"features": [{"id": "A", "status": "planned", "depends_on": ["MISSING"]}]}
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown')
+    make _ := validator["validate"](data)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

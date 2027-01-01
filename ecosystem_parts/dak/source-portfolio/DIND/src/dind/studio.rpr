@@ -1,0 +1,96 @@
+# DIND Digital Image & Narrative Director — pure Reaper application facade.
+import "core.rpr" as core
+import "timebase.rpr" as timebase
+import "project.rpr" as project_model
+import "animation.rpr" as animation
+import "compositor.rpr" as compositor
+import "render.rpr" as render
+import "pipeline.rpr" as pipeline
+
+export craft studio_descriptor() {
+    yield {
+        schema: "dind.studio.v1",
+        version: 1,
+        application: "DIND",
+        language: "Reaper",
+        source_extension: ".rpr",
+        execution_model: "pure-reference-runtime",
+        workspaces: [
+            "project", "storyboard", "animatic", "timeline", "animation",
+            "layout", "backgrounds", "compositing", "vfx", "color",
+            "audio_post", "subtitles", "review", "render_delivery"
+        ],
+        core_contracts: [
+            "project_manifest", "media_assets", "rational_timebase",
+            "multitrack_timeline", "exposure_sheets", "keyframe_tracks",
+            "compositing_dag", "render_preflight", "task_lifecycle",
+            "delivery_quality_gate"
+        ],
+        host_services_required: [
+            "filesystem_media_access", "video_decoder", "video_encoder",
+            "image_sequence_io", "gpu_renderer", "color_management",
+            "audio_engine", "display_input_backend"
+        ]
+    }
+}
+
+export craft new_project(project_id, project_name, fps_num, fps_den, width, height, duration_frames) {
+    yield {
+        schema: "dind.project.v1",
+        version: 1,
+        id: project_id,
+        name: project_name,
+        fps_num: fps_num,
+        fps_den: fps_den,
+        width: width,
+        height: height,
+        duration_frames: duration_frames,
+        color_space: "rec709",
+        assets: [],
+        tracks: []
+    }
+}
+
+export craft validate_project(project) {
+    yield project_model["dind_project_valid"](project)
+}
+
+export craft summarize_project(project) {
+    yield project_model["dind_project_summary"](project)
+}
+
+export craft validate_exposure_sheet(sheet, total_frames) {
+    yield animation["dind_exposure_sheet_valid"](sheet, total_frames)
+}
+
+export craft validate_keyframe_track(track, total_frames) {
+    yield animation["dind_keyframe_track_valid"](track, total_frames)
+}
+
+export craft validate_composite_graph(graph) {
+    yield compositor["dind_composite_graph_valid"](graph)
+}
+
+export craft validate_render_profile(profile) {
+    yield render["dind_render_profile_valid"](profile)
+}
+
+export craft create_render_plan(project, profile, backend, confirmed) {
+    yield render["dind_render_plan"](project, profile, backend, confirmed)
+}
+
+export craft transition_task(task, next_state) {
+    yield pipeline["dind_task_transition"](task, next_state)
+}
+
+export craft delivery_preflight(checks) {
+    yield pipeline["dind_delivery_preflight"](checks)
+}
+
+export craft milliseconds_to_frames(milliseconds, fps_num, fps_den) {
+    yield timebase["dind_milliseconds_to_frames"](milliseconds, fps_num, fps_den)
+}
+
+export craft source_contract_valid(record_value, required_fields) {
+    yield core["dind_has_fields"](record_value, required_fields)
+}

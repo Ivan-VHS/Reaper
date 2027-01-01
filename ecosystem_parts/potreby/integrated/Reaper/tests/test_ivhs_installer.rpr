@@ -1,0 +1,172 @@
+# Converted from Python: integrated/Reaper/tests/test_ivhs_installer.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import io
+# py-import: import json
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: import zipfile
+# py-import: from pathlib import Path
+# py-import: from ivhs_installer.core import HostPlatform, InstallerError, Product, _read_optional_app_manifest, _read_release_checksum, _validate_github_download_url, asset_matches_platform, choose_compatible_asset, detect_host, extract_archive, load_catalog, select_release
+make PRODUCT := Product("demo-app", "Demo App", "Ivan-VHS/Demo", "Test application")
+# class PlatformTests(unittest.TestCase)
+craft PlatformTests__test_windows_x64_aliases(self) {
+    make _ := self["assertEqual"](detect_host("Windows", "AMD64"), HostPlatform("windows", "x86_64"))
+}
+
+craft PlatformTests__test_macos_arm64_aliases(self) {
+    make _ := self["assertEqual"](detect_host("Darwin", "aarch64"), HostPlatform("macos", "arm64"))
+}
+
+craft PlatformTests__test_other_python_supported_hosts_keep_their_native_identity(self) {
+    make _ := self["assertEqual"](detect_host("FreeBSD", "riscv64"), HostPlatform("freebsd", "riscv64"))
+}
+
+# class CatalogAndReleaseTests(unittest.TestCase)
+craft CatalogAndReleaseTests__test_catalog_contains_only_ivan_vhs_repositories(self) {
+    make products := load_catalog()
+    make _ := self["assertGreaterEqual"](len(products), 8)
+    make _ := self["assertTrue"](all("(item.repository.startswith('Ivan-VHS/') for item in products)"))
+}
+
+craft CatalogAndReleaseTests__test_asset_requires_platform_and_architecture_markers(self) {
+    make host := HostPlatform("windows", "x86_64")
+    make _ := self["assertTrue"](asset_matches_platform({"name": "ivhs-reaper-studio-windows-x64.zip", "size": 1024, "browser_download_url": "https://github.com/Ivan-VHS/Reaper/releases/download/v1/file.zip"}, host))
+    make _ := self["assertFalse"](asset_matches_platform({"name": "Reaper-Studio.zip", "size": 1024, "browser_download_url": "https://github.com/Ivan-VHS/Reaper/releases/download/v1/file.zip"}, host))
+}
+
+craft CatalogAndReleaseTests__test_generic_python_host_requires_its_exact_platform_marker(self) {
+    make host := HostPlatform("freebsd", "riscv64")
+    make _ := self["assertTrue"](asset_matches_platform({"name": "Demo-freebsd-riscv64.tar.gz", "size": 1024, "browser_download_url": "https://github.com/Ivan-VHS/Demo/releases/download/v1/demo.tar.gz"}, host))
+    make _ := self["assertFalse"](asset_matches_platform({"name": "Demo-linux-riscv64.tar.gz", "size": 1024, "browser_download_url": "https://github.com/Ivan-VHS/Demo/releases/download/v1/demo.tar.gz"}, host))
+}
+
+craft CatalogAndReleaseTests__test_choose_exact_architecture_asset(self) {
+    make host := HostPlatform("macos", "arm64")
+    make assets := [{"name": "App-macos-universal.zip", "size": 1024, "browser_download_url": "https://github.com/a"}, {"name": "App-macos-arm64.zip", "size": 2048, "browser_download_url": "https://github.com/b", "digest": ("sha256:" + ("a" * 64))}]
+    make chosen := choose_compatible_asset(assets, host)
+    make _ := self["assertIsNotNone"](chosen)
+    make _ := self["assertEqual"](chosen["name"], "App-macos-arm64.zip")
+}
+
+craft CatalogAndReleaseTests__test_select_release_skips_draft_and_prerelease_by_default(self) {
+    make host := HostPlatform("windows", "x86_64")
+    make asset := {"name": "App-windows-x64.zip", "size": 100, "browser_download_url": "https://github.com/a"}
+    make checksum := {"name": "SHA256SUMS.txt", "size": 80, "browser_download_url": "https://github.com/a/SHA256SUMS.txt"}
+    make releases := [{"tag_name": "v3", "draft": true, "prerelease": false, "published_at": "2026-12-03", "assets": [asset, checksum]}, {"tag_name": "v2-preview", "draft": false, "prerelease": true, "published_at": "2026-12-02", "assets": [asset, checksum]}, {"tag_name": "v1", "draft": false, "prerelease": false, "published_at": "2026-12-01", "assets": [asset, checksum]}]
+    make selected := select_release(PRODUCT, releases, host)
+    make _ := self["assertEqual"](selected["tag"], "v1")
+    make _ := self["assertEqual"](selected["checksum_asset"]["name"], "SHA256SUMS.txt")
+    make preview := select_release(PRODUCT, releases, host, true)
+    make _ := self["assertEqual"](preview["tag"], "v2-preview")
+}
+
+# class ArchiveSafetyTests(unittest.TestCase)
+craft ArchiveSafetyTests__test_extract_zip_and_preserve_files(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := (root / "app.zip")
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := zf["writestr"]("Demo/App.txt", "hello")
+    make destination := (root / "out")
+    make extracted := extract_archive(archive, destination)
+    make _ := self["assertEqual"](extracted, 5)
+    make _ := self["assertEqual"](((destination / "Demo") / "App.txt")["read_text"](), "hello")
+}
+
+craft ArchiveSafetyTests__test_reject_zip_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := (root / "bad.zip")
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := zf["writestr"]("../escape.txt", "no")
+    # py-with: self.assertRaises(InstallerError)
+    make _ := extract_archive(archive, (root / "out"))
+    make _ := self["assertFalse"]((root / "escape.txt")["exists"]())
+}
+
+craft ArchiveSafetyTests__test_reject_zip_symlink(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := (root / "link.zip")
+    make info := zipfile["ZipInfo"]("link")
+    # py-assign: info.create_system = 3
+    vary _tmp_assign := 3
+    # py-assign: info.external_attr = 41471 << 16
+    change _tmp_assign := bin_op("LShift", 41471, 16)
+    # py-with: zipfile.ZipFile(archive, 'w')
+    make _ := zf["writestr"](info, "../outside")
+    # py-with: self.assertRaises(InstallerError)
+    make _ := extract_archive(archive, (root / "out"))
+}
+
+craft ArchiveSafetyTests__test_reject_tar_path_traversal(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make archive := (root / "bad.tar")
+    make data := "b'blocked'"
+    make info := tarfile["TarInfo"]("../../escape.txt")
+    # py-assign: info.size = len(data)
+    vary _tmp_assign := len(data)
+    # py-with: tarfile.open(archive, 'w')
+    make _ := tf["addfile"](info, io["BytesIO"](data))
+    # py-with: self.assertRaises(InstallerError)
+    make _ := extract_archive(archive, (root / "out"))
+}
+
+craft ArchiveSafetyTests__test_optional_manifest_requires_matching_product_and_existing_entrypoint(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := (root / "app.exe")["write_bytes"]("b'binary'")
+    make manifest := {"schema": "ivhs.application-release", "schema_version": 1, "publisher": "Ivan-VHS", "product_id": "demo-app", "repository": "Ivan-VHS/Demo", "version": "v1", "platform": {"os": "windows", "architecture": "x86_64", "id": "windows-x64"}, "entrypoints": {"windows": "app.exe"}}
+    make _ := (root / "ivhs-app.json")["write_text"](json["dumps"](manifest), "utf-8")
+    make _ := self["assertEqual"](_read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64"), "v1", true), "app.exe")
+}
+
+craft ArchiveSafetyTests__test_standard_manifest_rejects_wrong_host_architecture(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(tmp)
+    make _ := (root / "app.exe")["write_bytes"]("b'binary'")
+    make manifest := {"schema": "ivhs.application-release", "schema_version": 1, "publisher": "Ivan-VHS", "product_id": "demo-app", "repository": "Ivan-VHS/Demo", "version": "v1", "platform": {"os": "windows", "architecture": "arm64", "id": "windows-arm64"}, "entrypoints": {"windows": "app.exe"}}
+    make _ := (root / "ivhs-app.json")["write_text"](json["dumps"](manifest), "utf-8")
+    # py-with: self.assertRaises(InstallerError)
+    make _ := _read_optional_app_manifest(root, PRODUCT, HostPlatform("windows", "x86_64"), "v1", true)
+}
+
+craft ArchiveSafetyTests__test_standard_package_requires_manifest(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    # py-with: self.assertRaises(InstallerError)
+    make _ := _read_optional_app_manifest(Path(tmp), PRODUCT, HostPlatform("windows", "x86_64"), "v1", true)
+}
+
+craft ArchiveSafetyTests__test_release_checksum_sidecar_matches_exact_asset_name(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(tmp) / "SHA256SUMS.txt")
+    make digest := ("a" * 64)
+    make _ := path["write_text"](text(digest) ++ "  ivhs-demo-windows-x64.zip\\n", "ascii")
+    make _ := self["assertEqual"](_read_release_checksum(path, "ivhs-demo-windows-x64.zip"), digest)
+}
+
+craft ArchiveSafetyTests__test_release_checksum_sidecar_rejects_missing_or_duplicate_entries(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(tmp) / "SHA256SUMS.txt")
+    make _ := path["write_text"]((("a" * 64) + "  app.zip\\n"), "ascii")
+    # py-with: self.assertRaises(InstallerError)
+    make _ := _read_release_checksum(path, "missing.zip")
+    make _ := path["write_text"]((((("a" * 64) + "  app.zip\\n") + ("b" * 64)) + "  app.zip\\n"), "ascii")
+    # py-with: self.assertRaises(InstallerError)
+    make _ := _read_release_checksum(path, "app.zip")
+}
+
+craft ArchiveSafetyTests__test_reject_untrusted_download_urls(self) {
+    # py-with: self.assertRaises(InstallerError)
+    make _ := _validate_github_download_url("https://example.com/payload.zip")
+    # py-with: self.assertRaises(InstallerError)
+    make _ := _validate_github_download_url("http://github.com/payload.zip")
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

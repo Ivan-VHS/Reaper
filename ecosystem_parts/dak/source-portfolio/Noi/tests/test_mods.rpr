@@ -1,0 +1,18 @@
+# Converted from Python: source-portfolio/Noi/tests/test_mods.py
+# Target language: Reaper (.rpr)
+
+# py-import: from noi.mods import build_mod_filters, list_mods, read_mod
+craft test_all_bundled_mod_archives_validate_and_are_data_only() {
+    make mods := list_mods()
+    # py-stmt: assert len(mods) == 33
+    # py-stmt: assert all((mod.is_builtin for mod in mods))
+    # py-stmt: assert all((len(mod.pipeline) <= 12 for mod in mods))
+    # py-stmt: assert all((build_mod_filters(mod) for mod in mods))
+}
+
+craft test_mod_filter_mapping_contains_only_supported_operations() {
+    make mod := next("(item for item in list_mods() if item.mod_id == 'soviet-helios-44-2')")
+    make filters := build_mod_filters(mod)
+    # py-stmt: assert any(('lenscorrection=' in item for item in filters))
+    # py-stmt: assert any(('vignette=' in item for item in filters))
+}

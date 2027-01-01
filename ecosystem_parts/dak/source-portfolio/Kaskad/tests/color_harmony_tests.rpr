@@ -1,0 +1,136 @@
+# CASCADE-H conformance tests. Every public model M01-M53 is exercised.
+import "../research/color_harmony.rpr" as color
+
+make contract := color["color_harmony_contract_report"]()
+assert(contract[0], "the CASCADE-H contract must be valid")
+assert(contract[1] == "CASCADE_HARMONY_V1", "version marker")
+assert(contract[2] == 53, "all 53 mathematical models are registered")
+assert(contract[3] == 4, "all four geometric pillars are registered")
+
+# Shared values.
+make rgb_red := [1, 0, 0]
+make xyz_red := [0.4124564, 0.2126729, 0.0193339]
+make lab_red := color["m03_xyz_to_oklab"](xyz_red)
+make color_a := [0.55, 0.20, 0.10]
+make color_b := [0.45, 0.25, 1.10]
+make metric := [1, 1, 1]
+make hues := [0, 1.5707963267948966]
+make chromas := [0.3, 0.3]
+make weights := [0.5, 0.5]
+make identity := [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+
+# M01-M13: transfer, coordinates, circular statistics and gamut.
+assert(color["ch_abs"](color["m01_srgb_decode"](0.5) - 0.21404114048223255) < 0.000001, "M01 sRGB decoding")
+make xyz := color["m02_linear_rgb_to_xyz"](rgb_red)
+assert(color["ch_abs"](xyz[0] - 0.4124564) < 0.0000001, "M02 XYZ transform")
+assert(lab_red[0] > 0.5, "M03 OKLab lightness")
+assert(color["m04_chroma"](lab_red) > 0.2, "M04 chroma")
+assert(color["m05_hue"](lab_red) >= 0, "M05 wrapped hue")
+assert(color["ch_abs"](color["m06_hue_delta"](0.1, 6.2) - 0.183185307179586) < 0.00001, "M06 shortest hue delta")
+assert(color["m07_hue_salience"](0.5, 0.1) > 0.9, "M07 chroma hue salience")
+make normalized := color["m08_normalize_weights"]([2, 2])
+assert(color["ch_abs"](normalized[0] - 0.5) < 0.0000001, "M08 weight normalization")
+assert(color["m09_hue_resultant_x"](hues, chromas, weights, 0.01) > 0.49, "M09 horizontal hue resultant")
+assert(color["m10_hue_resultant_y"](hues, chromas, weights, 0.01) > 0.49, "M10 vertical hue resultant")
+assert(color["ch_abs"](color["m11_circular_mean"](hues, chromas, weights, 0.01) - 0.7853981633974483) < 0.00001, "M11 circular mean")
+assert(color["m12_hue_concentration"](hues, chromas, weights, 0.01) > 0.7, "M12 hue concentration")
+assert(color["m13_gamut_margin"]([0.5, 0.1, 0], [[0.4, 0.1, 0], [0.6, 0.1, 0]], metric, true) >= 0, "M13 sampled gamut margin")
+
+# M14-M26: perceptual geometry, contrast and transformed color differences.
+assert(color["m14_lightness_delta"]([0.7, 0.2, 0], [0.4, 0.2, 0]) > 0.29, "M14 lightness delta")
+assert(color["m15_chroma_delta"](0.4, 0.2) > 0.19, "M15 chroma delta")
+assert(color["ch_abs"](color["m16_pair_chroma"](0.2, 0.4) - 0.2666666667) < 0.000001, "M16 harmonic pair chroma")
+assert(color["ch_abs"](color["m17_hue_chord"](0, 3.141592653589793) - 2) < 0.000001, "M17 hue chord")
+assert(color["ch_abs"](color["m18_pair_distance"]([0.5, 0.2, 0], [0.5, 0.2, 3.141592653589793], metric) - 0.4) < 0.00001, "M18 pair distance")
+make tensor := color["m19_metric_tensor"](1, 2, 3, 0.2, 0.01)
+assert(tensor[0][0] == 1 and tensor[1][1] == 2 and tensor[2][2] > 0, "M19 anisotropic tensor")
+assert(color["ch_abs"](color["m20_line_element"]([0.1, 0.2, 0], identity) - 0.22360679775) < 0.000001, "M20 line element")
+assert(color["m21_polyline_geodesic"]([[0.5, 0.2, 0], [0.6, 0.2, 0.1], [0.7, 0.3, 0.2]], metric) > 0, "M21 polyline geodesic")
+make adjacency := color["m22_adjacency_matrix"](3, [[0, 1], [1, 2]])
+assert(adjacency[0][1] == 1 and adjacency[1][0] == 1 and adjacency[0][2] == 0, "M22 symmetric adjacency")
+assert(color["m23_palette_distance"]([[0.5, 0.2, 0], [0.6, 0.2, 0.5], [0.7, 0.2, 1]], adjacency, metric) > 0, "M23 graph-weighted palette distance")
+assert(color["m24_relative_luminance"]([0.4, 0.3, 0.2]) == 0.3, "M24 luminance")
+assert(color["ch_abs"](color["m25_contrast_ratio"](1, 0) - 21) < 0.000001, "M25 contrast ratio")
+assert(color["m26_cvd_min_distance"]([1, 0, 0], [0, 1, 0], [identity], metric) > 0, "M26 transformed color distance")
+
+# M27-M38: new cyclic and symmetry geometries.
+assert(size(color["m27_regular_scheme"](0, 3)) == 3, "M27 regular cyclic scheme")
+assert(size(color["m28_offset_scheme"](0.5, [-0.2, 0, 0.4])) == 3, "M28 asymmetric scheme")
+assert(color["ch_abs"](color["m29_complement"](0)[1] - 3.141592653589793) < 0.000001, "M29 complementary transform")
+assert(size(color["m30_triad"](0)) == 3, "M30 triad")
+assert(size(color["m31_tetrad"](0)) == 4, "M31 tetrad")
+assert(color["ch_abs"](color["m32_reflect"](0.2, 0.5) - 0.8) < 0.000001, "M32 reflection")
+assert(size(color["m33_group_orbit"](0.2, [[1, 0], [-1, 0], [1, 1.5707963267948966]])) == 3, "M33 group orbit")
+make triad_hues := color["m30_triad"](0)
+assert(color["m34_symmetry_error"](triad_hues, triad_hues) < 0.000001, "M34 phase-invariant symmetry error")
+make gaps := color["m35_angular_gaps"](triad_hues)
+assert(size(gaps) == 3 and color["ch_abs"](gaps[0] - 2.0943951023931953) < 0.00001, "M35 cyclic angular gaps")
+assert(color["m36_gap_variance"](triad_hues) < 0.000001, "M36 equal-gap variance")
+assert(color["ch_abs"](color["m37_gap_entropy"](triad_hues) - 1.0986122886681098) < 0.00001, "M37 gap entropy")
+assert(color["m38_alignment_score"](triad_hues, triad_hues, [1, 1, 1]) > 0.999, "M38 rotational alignment")
+
+# M39-M48: energy functionals and harmony score.
+assert(color["m39_lightness_energy"]([0.5, 0.7], [1, 1], [0.5, 0.5], [1, 1]) > 0.03, "M39 lightness energy")
+assert(color["m40_chroma_energy"]([0.2, 0.5], [1, 1], [0.2, 0.2], [1, 1]) > 0.08, "M40 chroma energy")
+make hue_colors := [[0.5, 0.2, 0], [0.5, 0.2, 1]]
+make hue_adjacency := [[0, 1], [1, 0]]
+make hue_targets := [[0, -1], [1, 0]]
+make pair_penalties := [[0, 1], [1, 0]]
+assert(color["m41_hue_energy"](hue_colors, hue_targets, hue_adjacency, pair_penalties) < 0.000001, "M41 target hue energy")
+assert(color["m42_contrast_energy"]([3, 5], [4.5, 4.5], [1, 1]) > 2, "M42 contrast shortfall")
+assert(color["m43_balance_energy"]([[0.5, 0.2, 0], [0.5, 0.2, 3.141592653589793]], [0.5, 0.5], [0, 0]) < 0.000001, "M43 chromatic balance")
+assert(color["m44_gamut_energy"]([0.1, -0.2], [1, 2]) > 0.07, "M44 gamut violation energy")
+assert(color["m45_redundancy_energy"]([0.1, 0.8], [0.3, 0.3], [2, 1]) > 0.07, "M45 redundancy energy")
+assert(color["m46_semantic_energy"](0.5) > 0.69, "M46 semantic potential")
+assert(color["m47_total_energy"]([1, 2, 3], [1, 2, 1]) == 8, "M47 total weighted energy")
+assert(color["ch_abs"](color["m48_harmony_index"](0, 1) - 1) < 0.000001, "M48 normalized harmony index")
+
+# M49-M53: finite optimization, projected descent, stability and robustness.
+make minimum := color["m49_finite_argmin"]([["a", 3], ["b", 1], ["c", 2]])
+assert(minimum[0] == "b" and minimum[1] == 1, "M49 finite-set argmin")
+make stepped := color["m50_projected_step"]([0.5, 0.5], [1, -1], 0.1, [1, 1], [0, 0], [1, 1])
+assert(color["ch_abs"](stepped[0] - 0.4) < 0.000001 and color["ch_abs"](stepped[1] - 0.6) < 0.000001, "M50 projected metric step")
+assert(color["m51_local_minimum_check"]([0, 0, 0], identity, 0.000001), "M51 strict local minimum certificate")
+assert(not color["m51_local_minimum_check"]([0, 0, 0], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], 0.000001), "M51 rejects indefinite Hessian")
+assert(color["m52_pareto_candidate"]([1, 2], [[2, 1], [1, 3]], 0.000001), "M52 non-dominated candidate")
+assert(not color["m52_pareto_candidate"]([2, 2], [[1, 1]], 0.000001), "M52 rejects dominated candidate")
+assert(color["ch_abs"](color["m53_robust_objective"]([1, 3], 0.5) - 2.5) < 0.000001, "M53 mean-variance robust objective")
+
+# Four independent geometric pillar declarations.
+assert(color["pillar_01_cyclic_chromatic_manifold"]()[0] == "CH-PILLAR-01", "pillar I")
+assert(color["pillar_02_anisotropic_perceptual_metric"]()[0] == "CH-PILLAR-02", "pillar II")
+assert(color["pillar_03_orbital_symmetry_geometry"]()[0] == "CH-PILLAR-03", "pillar III")
+assert(color["pillar_04_harmony_potential_geometry"]()[0] == "CH-PILLAR-04", "pillar IV")
+
+
+
+# End-to-end sRGB and scheme APIs.
+make red_oklch := color["color_from_srgb"]([1, 0, 0])
+assert(red_oklch != nothing and red_oklch[0] > 0.5 and red_oklch[1] > 0.2, "sRGB to OKLCH conversion")
+make rgb_palette := color["palette_from_srgb"]([[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+assert(size(rgb_palette) == 3, "sRGB palette conversion")
+assert(color["palette_from_srgb"]([[1, 0, 0], [2, 0, 0]]) == nothing, "out-of-range sRGB palette rejected")
+assert(size(color["harmony_scheme"]("triad", 0.25)) == 3, "triad scheme generator")
+assert(size(color["harmony_scheme"]("analogous-5", 0.25)) == 5, "analogous scheme generator")
+assert(color["harmony_scheme"]("unknown-scheme", 0.25) == nothing, "unknown scheme rejected")
+make geometry := color["palette_geometry_report"](rgb_palette, [1, 1, 1], [[0, 1, 1], [1, 0, 1], [1, 1, 0]], [1, 1, 1], 0.01)
+assert(geometry != nothing and geometry[5] == 3, "end-to-end palette geometry report")
+
+
+
+# Inverse sRGB conversion and gamut-aware color-wheel swatches.
+make red_rgb_roundtrip := color["color_to_srgb"](red_oklch)
+assert(red_rgb_roundtrip != nothing, "OKLCH to sRGB conversion")
+assert(color["ch_abs"](red_rgb_roundtrip[0] - 1) < 0.00001, "red round-trip red channel")
+assert(red_rgb_roundtrip[1] < 0.00001 and red_rgb_roundtrip[2] < 0.00001, "red round-trip neutral channels")
+assert(color["color_to_srgb"]([0.6, 1, 0.2]) == nothing, "out-of-gamut OKLCH is not silently clipped")
+make triad_swatches := color["harmony_palette_srgb"]("triad", 0.25, 0.6, 0.5, true)
+assert(size(triad_swatches) == 3, "gamut-fitted triad returns three swatches")
+each swatch in triad_swatches {
+    assert(size(swatch) == 6, "swatch includes L, fitted chroma, hue and RGB")
+    assert(swatch[3] >= 0 and swatch[3] <= 1, "swatch red is in sRGB gamut")
+    assert(swatch[4] >= 0 and swatch[4] <= 1, "swatch green is in sRGB gamut")
+    assert(swatch[5] >= 0 and swatch[5] <= 1, "swatch blue is in sRGB gamut")
+}
+
+emit "KASKAD_COLOR_HARMONY_V1:PASS"

@@ -1,0 +1,54 @@
+# Kungen practice journal — deterministic summary algorithm in Reaper.
+# This ports aggregation only; append-only JSONL, permissions and storage IO
+# remain host-adapter obligations and stay in the original Python module.
+
+export make KUNGEN_FOCUS_AREAS := [
+    "kihon", "kata", "bunkai", "kumite", "footwork",
+    "mobility", "conditioning", "reflection", "other"
+]
+
+export craft kungen_practice_summary(sessions) {
+    when kind(sessions) != "list" {
+        yield ["ERR", "sessions must be a list"]
+    }
+    vary total_minutes := 0
+    vary rows := []
+    each focus in KUNGEN_FOCUS_AREAS {
+        vary count := 0
+        vary minutes := 0
+        each session in sessions {
+            when kind(session) != "list" or size(session) != 2 {
+                yield ["ERR", "each session must be [focus, duration_minutes]"]
+            }
+            when kind(session[0]) != "text" or kind(session[1]) != "number" or
+                 session[1] % 1 != 0 or session[1] < 1 or session[1] > 360 {
+                yield ["ERR", "session fields are invalid"]
+            }
+            when not contains(KUNGEN_FOCUS_AREAS, session[0]) {
+                yield ["ERR", "unknown focus area"]
+            }
+            when session[0] == focus {
+                change count := count + 1
+                change minutes := minutes + session[1]
+            }
+        }
+        change total_minutes := total_minutes + minutes
+        when count > 0 {
+            change rows := push(rows, [focus, count, minutes])
+        }
+    }
+    yield ["kungen.practice-summary.v1", size(sessions), total_minutes, rows,
+        "recorded practice time only; not a rank, grade, or instructor assessment"]
+}
+
+make summary := kungen_practice_summary([
+    ["kihon", 20], ["kata", 30], ["kihon", 10]
+])
+assert(summary[0] == "kungen.practice-summary.v1" and summary[1] == 3,
+    "session count must be deterministic")
+assert(summary[2] == 60 and summary[3][0] == ["kihon", 2, 30],
+    "minutes and counts must be grouped by focus")
+assert(summary[4] == "recorded practice time only; not a rank, grade, or instructor assessment",
+    "summary must not infer a grade")
+
+emit "KUNGEN_PRACTICE_SUMMARY:PASS"

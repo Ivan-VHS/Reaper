@@ -1,0 +1,205 @@
+# DAK Secure Boot and measured-boot policy v1.
+# Reaper validates evidence emitted by a trusted UEFI/TPM verifier. It does not
+# parse PE/COFF signatures, access EFI variables, enrol keys or extend PCRs.
+export make SECURE_BOOT_SCHEMA := "dak.secure-boot.v1"
+
+export craft sha256_valid(digest) {
+    when kind(digest) != "text" or size(digest) != 64 { yield false }
+    each char in digest {
+        when not ((char >= "0" and char <= "9") or
+                  (char >= "a" and char <= "f")) { yield false }
+    }
+    yield true
+}
+
+# Key: [key_id, role, algorithm, sha256_fingerprint, enrolled, revoked, epoch].
+export craft key_valid(key) {
+    when kind(key) != "list" or size(key) != 7 { yield false }
+    when kind(key[0]) != "text" or key[0] == "" or
+         kind(key[1]) != "text" or kind(key[2]) != "text" { yield false }
+    when key[1] != "pk" and key[1] != "kek" and key[1] != "db" {
+        yield false
+    }
+    when key[2] != "rsa2048-sha256" and
+         key[2] != "rsa3072-sha384" and
+         key[2] != "ecdsa-p256-sha256" {
+        yield false
+    }
+    when not sha256_valid(key[3]) or kind(key[4]) != "boolean" or
+         kind(key[5]) != "boolean" or kind(key[6]) != "number" or
+         key[6] < 0 { yield false }
+    yield true
+}
+
+export craft key_lookup(keys, key_id) {
+    each key in keys {
+        when key[0] == key_id and key_valid(key) and
+             key[4] == true and key[5] == false { yield true }
+    }
+    yield false
+}
+
+export craft key_fingerprint(keys, key_id) {
+    each key in keys {
+        when key[0] == key_id and key_valid(key) {
+            yield key[3]
+        }
+    }
+    yield ""
+}
+
+export craft fingerprint_revoked(dbx, fingerprint) {
+    each revoked_fingerprint in dbx {
+        when revoked_fingerprint == fingerprint { yield true }
+    }
+    yield false
+}
+
+export craft keyset_valid(keys, dbx) {
+    when kind(keys) != "list" or size(keys) < 3 or size(keys) > 128 or
+         kind(dbx) != "list" or size(dbx) > 4096 { yield false }
+    vary pk_count := 0
+    vary kek_count := 0
+    vary db_count := 0
+    vary seen := []
+    each key in keys {
+        when not key_valid(key) { yield false }
+        each previous in seen {
+            when previous == key[0] { yield false }
+        }
+        change seen := push(seen, key[0])
+        when key[4] and not key[5] {
+            when key[1] == "pk" { change pk_count := pk_count + 1 }
+            when key[1] == "kek" { change kek_count := kek_count + 1 }
+            when key[1] == "db" { change db_count := db_count + 1 }
+        }
+    }
+    each fingerprint in dbx {
+        when not sha256_valid(fingerprint) { yield false }
+    }
+    yield pk_count == 1 and kek_count >= 1 and db_count >= 1
+}
+
+# Platform: [firmware, secure_boot, setup_mode, authenticated_variables,
+#           dbx_current, verifier_attested, tpm2_present, rollback_guard].
+export craft platform_valid(platform) {
+    when kind(platform) != "list" or size(platform) != 8 { yield false }
+    when kind(platform[0]) != "text" or platform[0] != "uefi" { yield false }
+    each flag in [platform[1], platform[2], platform[3], platform[4],
+                  platform[5], platform[6], platform[7]] {
+        when kind(flag) != "boolean" { yield false }
+    }
+    yield true
+}
+
+# Artifact: [role, artifact_id, signer_key_id, parent_artifact_id, digest,
+#            signature_verified, chain_verified, revoked, version, rollback_floor].
+# Ordered chain: optional shim -> bootloader -> kernel -> optional initramfs.
+export craft artifact_valid(artifact, keys, dbx) {
+    when kind(artifact) != "list" or size(artifact) != 10 { yield false }
+    when kind(artifact[0]) != "text" or kind(artifact[1]) != "text" or
+         artifact[1] == "" or kind(artifact[2]) != "text" or
+         artifact[2] == "" or kind(artifact[3]) != "text" { yield false }
+    when artifact[0] != "shim" and artifact[0] != "bootloader" and
+         artifact[0] != "kernel" and artifact[0] != "initramfs" {
+        yield false
+    }
+    when not sha256_valid(artifact[4]) or
+         kind(artifact[5]) != "boolean" or kind(artifact[6]) != "boolean" or
+         kind(artifact[7]) != "boolean" or kind(artifact[8]) != "number" or
+         kind(artifact[9]) != "number" { yield false }
+    when artifact[5] != true or artifact[6] != true or artifact[7] != false {
+        yield false
+    }
+    when artifact[8] < artifact[9] { yield false }
+    when not key_lookup(keys, artifact[2]) { yield false }
+    when fingerprint_revoked(dbx, key_fingerprint(keys, artifact[2])) {
+        yield false
+    }
+    yield true
+}
+
+export craft chain_valid(chain, keys, dbx) {
+    when kind(chain) != "list" or size(chain) < 2 or size(chain) > 4 {
+        yield false
+    }
+    vary previous_role := ""
+    vary previous_artifact := "UEFI_DB"
+    vary saw_bootloader := false
+    vary saw_kernel := false
+    each artifact in chain {
+        when not artifact_valid(artifact, keys, dbx) { yield false }
+        when artifact[3] != previous_artifact { yield false }
+        when previous_role == "" {
+            when artifact[0] != "shim" and artifact[0] != "bootloader" {
+                yield false
+            }
+        }
+        when previous_role == "shim" and artifact[0] != "bootloader" {
+            yield false
+        }
+        when previous_role == "bootloader" and artifact[0] != "kernel" {
+            yield false
+        }
+        when previous_role == "kernel" and artifact[0] != "initramfs" {
+            yield false
+        }
+        when artifact[0] == "bootloader" { change saw_bootloader := true }
+        when artifact[0] == "kernel" { change saw_kernel := true }
+        change previous_role := artifact[0]
+        change previous_artifact := artifact[1]
+    }
+    yield saw_bootloader and saw_kernel
+}
+
+export craft secure_boot_admission(platform, keys, dbx, chain) {
+    when not platform_valid(platform) { yield "deny-invalid-platform-evidence" }
+    when not platform[1] { yield "deny-secure-boot-disabled" }
+    when platform[2] { yield "deny-firmware-setup-mode" }
+    when not platform[3] { yield "deny-unauthenticated-efi-variables" }
+    when not platform[4] { yield "deny-stale-db-or-dbx" }
+    when not platform[5] { yield "deny-untrusted-signature-verifier" }
+    when not platform[7] { yield "deny-rollback-protection-unavailable" }
+    when not keyset_valid(keys, dbx) { yield "deny-invalid-platform-keyset" }
+    when not chain_valid(chain, keys, dbx) { yield "deny-invalid-or-revoked-image-chain" }
+    yield "eligible-for-native-secure-boot-qualification"
+}
+
+# TPM quote: [tpm_present, quote_signature_valid, nonce_matches,
+#             event_log_complete, pcr_set_matches].
+export craft measured_boot_admission(quote) {
+    when kind(quote) != "list" or size(quote) != 5 { yield "deny-invalid-quote" }
+    each flag in quote {
+        when kind(flag) != "boolean" { yield "deny-invalid-quote" }
+    }
+    when not quote[0] { yield "deny-tpm2-unavailable" }
+    when not quote[1] or not quote[2] { yield "deny-untrusted-or-replayed-quote" }
+    when not quote[3] { yield "deny-incomplete-event-log" }
+    when not quote[4] { yield "deny-pcr-policy-mismatch" }
+    yield "eligible-for-measured-boot-qualification"
+}
+
+export craft key_change_admission(action, signer_verified, operator_approved,
+    authenticated_variable_update, monotonic_epoch, current_epoch) {
+    when action != "enrol-pk" and action != "rotate-kek" and
+         action != "update-db" and action != "update-dbx" {
+        yield "deny-unsupported-key-operation"
+    }
+    when not signer_verified or not authenticated_variable_update {
+        yield "deny-unauthenticated-key-update"
+    }
+    when not operator_approved { yield "deny-missing-operator-approval" }
+    when kind(monotonic_epoch) != "number" or kind(current_epoch) != "number" or
+         monotonic_epoch <= current_epoch {
+        yield "deny-key-epoch-rollback"
+    }
+    yield "eligible-for-firmware-key-service"
+}
+
+export craft fallback_decision(secure_boot_required, verifier_available) {
+    when secure_boot_required and not verifier_available {
+        yield "halt-or-enter-explicit-recovery"
+    }
+    when secure_boot_required { yield "continue-only-after-verified-chain" }
+    yield "untrusted-boot-must-remain-restricted"
+}

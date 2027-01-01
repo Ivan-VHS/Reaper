@@ -1,0 +1,31 @@
+import "../frameworks/native_ui_scene_v1.rpr" as ui
+
+export craft scene() {
+    yield ["reaper.native-ui.scene.v1", "web.dak.mobile-downloads", "DAK / ANTHEM Download Center", "mobile", 360, 640, "dak-blackline", "document", [
+        ["m.downloads.root","","window","root","DAK / ANTHEM Download Center","","visible",0,""],
+        ["m.downloads.header","m.downloads.root","header","topbar","IVAN-VHS / DAK","","visible",0,""],
+        ["m.downloads.brand","m.downloads.header","brand","topbar","IVAN-VHS / DAK","","visible",0,""],
+        ["m.downloads.main","m.downloads.root","workspace_grid","content","Official delivery and download centre","","visible",0,""],
+        ["m.downloads.hero","m.downloads.main","article","primary","DAK DOWNLOAD CENTER","","visible",0,""],
+        ["m.downloads.intro","m.downloads.hero","article","secondary","Официальный центр загрузки DAK и DAK ANTHEM. Доступность артефактов проверяется по опубликованным релизам.","","visible",0,""],
+        ["m.downloads.refresh","m.downloads.main","button","toolbar","Проверить опубликованные релизы","m.downloads.act.refresh","visible",1,"release.catalog"],
+        ["m.downloads.release.status","m.downloads.main","status_bar","status","Каталог релизов ещё не проверен","","visible",0,"release.catalog"],
+        ["m.downloads.assets","m.downloads.main","list","primary","Опубликованные release assets","","visible",0,"release.assets"],
+        ["m.downloads.desktop","m.downloads.assets","stat_card","primary","DAK PC x86-64 · экспериментальный BIOS/UEFI boot preview","","visible",0,""],
+        ["m.downloads.android","m.downloads.assets","stat_card","secondary","DAK ANTHEM Android · подписанный APK публикуется как release asset","","visible",0,""],
+        ["m.downloads.pwa","m.downloads.main","stat_card","secondary","ANTHEM WEB APP · PWA для Safari и Chrome","","visible",0,""],
+        ["m.downloads.pwa.open","m.downloads.pwa","link","toolbar","ОТКРЫТЬ PWA","m.downloads.act.pwa","visible",2,""],
+        ["m.downloads.steps","m.downloads.main","article","secondary","Перед установкой: совместимость, SHA-256 и резервная копия","","visible",0,""],
+        ["m.downloads.firmware","m.downloads.main","article","secondary","DAK ANTHEM Native OS · прошивка отключена без подтверждённого профиля устройства","","visible",0,""],
+        ["m.downloads.releases","m.downloads.main","link","footer","Открыть опубликованные GitHub Releases","m.downloads.act.releases","visible",3,""],
+        ["m.downloads.footer","m.downloads.root","article","footer","IVAN-VHS · DAK DELIVERY · GitHub release metadata · SHA-256 integrity","","visible",0,""]
+    ], [
+        ["m.downloads.act.refresh","refresh","network.read",false,"","github.releases.Ivan-VHS.DAK"],
+        ["m.downloads.act.pwa","navigate","ui.navigate",false,"","mobile-dak.index"],
+        ["m.downloads.act.releases","open","network.read",false,"","https://github.com/Ivan-VHS/DAK/releases"]
+    ]]
+}
+export craft provenance() { yield ["reaper.web-source.v1", "Ivan-VHS/DAK", "mobile-dak/downloads.html", "ca8cc1fc70974d97fce4423003209cb7fa44720b", "DAK / ANTHEM Download Center"] }
+export craft validate() { yield ui["ui_scene_valid"](scene()) }
+export craft component_count() { yield size(scene()[8]) }
+export craft action_count() { yield size(scene()[9]) }

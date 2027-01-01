@@ -1,0 +1,15 @@
+# Converted from Swift: integrated/DAK/native/embedded/Package.swift
+# Target language: Reaper (.rpr)
+
+# swift-tools-version: 5.9
+# swift: import PackageDescription
+
+vary package := Package(
+    # swift: name: "DuckKernelBridge",
+    # swift: products: [.library(name: "DuckKernelBridge", targets: ["DuckKernelBridge"])],
+    # swift: targets: [
+        # swift: .target(name: "RepoBridgeC", path: "Sources/RepoBridgeC", publicHeadersPath: "include"),
+        # swift: .target(name: "DuckKernelBridge", dependencies: ["RepoBridgeC"], path: "Sources/RepoBridgeSwift"),
+        # swift: .testTarget(name: "RepoBridgeTests", dependencies: ["DuckKernelBridge"], path: "Tests/RepoBridgeTests")
+    # swift: ]
+# swift: )

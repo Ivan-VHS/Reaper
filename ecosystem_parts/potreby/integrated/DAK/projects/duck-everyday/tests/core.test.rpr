@@ -1,0 +1,142 @@
+# Converted from JavaScript Module: integrated/DAK/projects/duck-everyday/tests/core.test.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import test from 'node:test';
+# mjs: import assert from 'node:assert/strict';
+# mjs: import {
+  # mjs: DATA_SCHEMA,
+  # mjs: addPeriod,
+  # mjs: buildShoppingList,
+  # mjs: calculateBalances,
+  # mjs: composeCommuteQueue,
+  # mjs: forecastRecurring,
+  # mjs: monthlyEquivalent,
+  # mjs: parseMoney,
+  # mjs: simplifyDebts,
+  # mjs: splitMinorUnits,
+  # mjs: validateBackup,
+  # mjs: warrantyState,
+# mjs: } from '../core.mjs';
+
+make money := (value) => parseMoney(value)
+
+# mjs: test('money parsing uses integer minor units and rejects ambiguous input', () => {
+  # mjs: assert.equal(money('0'), 0);
+  # mjs: assert.equal(money('19'), 1900);
+  # mjs: assert.equal(money('19,5'), 1950);
+  # mjs: assert.equal(money('19.05'), 1905);
+  # mjs: for (const value of ['', '-1', '01', '1.234', '1.', '1x', '  ']) {
+    # mjs: assert.throws(() => money(value));
+  }
+  # mjs: assert.throws(() => money('999999999999999999999999'));
+# mjs: });
+
+# mjs: test('splitting cents conserves every minor unit and handles repeated names', () => {
+  make shares := splitMinorUnits(100, ['A', 'B', 'C', 'A'])
+  # mjs: assert.deepEqual(shares, [
+    # mjs: { person: 'A', amountMinor: 34 },
+    # mjs: { person: 'B', amountMinor: 33 },
+    # mjs: { person: 'C', amountMinor: 33 },
+  # mjs: ]);
+  # mjs: assert.equal(shares.reduce((sum, item) => sum + item.amountMinor, 0), 100);
+  # mjs: assert.deepEqual(splitMinorUnits(2, ['A', 'B', 'C']), [
+    # mjs: { person: 'A', amountMinor: 1 },
+    # mjs: { person: 'B', amountMinor: 1 },
+    # mjs: { person: 'C', amountMinor: 0 },
+  # mjs: ]);
+# mjs: });
+
+# mjs: test('balance calculation is zero-sum and simplified debts settle all balances', () => {
+  make balances := calculateBalances([
+    # mjs: { payer: 'A', participants: ['A', 'B', 'C'], amountMinor: 1000 },
+    # mjs: { payer: 'B', participants: ['A', 'B'], amountMinor: 500 },
+  # mjs: ]);
+  # mjs: assert.equal(Object.values(balances).reduce((sum, value) => sum + value, 0), 0);
+  # mjs: assert.throws(() => calculateBalances([
+    # mjs: { payer: 'A', participants: ['B'], amountMinor: Number.MAX_SAFE_INTEGER },
+    # mjs: { payer: 'A', participants: ['B'], amountMinor: Number.MAX_SAFE_INTEGER },
+    # mjs: { payer: 'A', participants: ['B'], amountMinor: Number.MAX_SAFE_INTEGER },
+  # mjs: ]), RangeError);
+  make transfers := simplifyDebts(balances)
+  make settled := { ...balances }
+  # mjs: for (const transfer of transfers) {
+    # mjs: settled[transfer.from] += transfer.amountMinor;
+    # mjs: settled[transfer.to] -= transfer.amountMinor;
+  }
+  # mjs: assert.ok(Object.values(settled).every((value) => value === 0));
+  # mjs: assert.throws(() => calculateBalances([{ payer: '', participants: [], amountMinor: 1 }]));
+# mjs: });
+
+# mjs: test('calendar month addition clamps month-end dates without drifting', () => {
+  # mjs: assert.equal(addPeriod('2027-01-31', 'month'), '2027-02-28');
+  # mjs: assert.equal(addPeriod('2028-01-31', 'month'), '2028-02-29');
+  # mjs: assert.equal(addPeriod('2027-01-31', 'year'), '2028-01-31');
+  # mjs: assert.throws(() => addPeriod('2027-01-01', 'fortnight'));
+# mjs: });
+
+# mjs: test('recurring payment forecasts are bounded, ordered and pause-aware', () => {
+  make events := forecastRecurring([
+    # mjs: { name: 'Monthly', amountMinor: 1200, nextCharge: '2027-01-31', period: 'month' },
+    # mjs: { name: 'Paused', amountMinor: 100, nextCharge: '2027-01-01', period: 'month', status: 'paused' },
+    # mjs: { name: 'Annual', amountMinor: 600, nextCharge: '2027-03-01', period: 'year' },
+  # mjs: ], '2027-01-01', 90);
+  # mjs: assert.deepEqual(events.map((event) => event.date), ['2027-01-31', '2027-02-28', '2027-03-28', '2027-03-01'].sort());
+  # mjs: assert.equal(monthlyEquivalent(1200, 'year'), 100);
+  # mjs: assert.throws(() => forecastRecurring([], '2027-01-01', 0));
+# mjs: });
+
+# mjs: test('warranty state distinguishes expired, urgent, active and missing dates', () => {
+  make now := new Date('2027-01-01T12:00:00')
+  # mjs: assert.equal(warrantyState({ warrantyUntil: '2026-12-31' }, now).state, 'expired');
+  # mjs: assert.equal(warrantyState({ warrantyUntil: '2027-01-10' }, now).state, 'soon');
+  # mjs: assert.equal(warrantyState({ warrantyUntil: '2027-03-01' }, now).state, 'active');
+  # mjs: assert.equal(warrantyState({}, now).state, 'unknown');
+# mjs: });
+
+# mjs: test('shopping list subtracts pantry inventory and aggregates recipe ingredients', () => {
+  make list := buildShoppingList([
+    # mjs: { ingredients: [{ name: 'Rice', quantity: 2, unit: 'kg' }, { name: 'Beans', quantity: 1, unit: 'can' }] },
+    # mjs: { ingredients: [{ name: 'rice', quantity: 1, unit: 'kg' }] },
+  # mjs: ], [{ name: 'Rice', quantity: 1 }]);
+  # mjs: assert.deepEqual(list, [
+    # mjs: { name: 'Beans', quantity: 1, unit: 'can' },
+    # mjs: { name: 'Rice', quantity: 2, unit: 'kg' },
+  # mjs: ]);
+# mjs: });
+
+# mjs: test('commute queue respects duration budget and reports unused time', () => {
+  make result := composeCommuteQueue([
+    # mjs: { title: 'A', minutes: 8, position: 0 },
+    # mjs: { title: 'B', minutes: 12, position: 1 },
+  # mjs: ], 15);
+  # mjs: assert.equal(result.plannedMinutes, 15);
+  # mjs: assert.equal(result.unusedMinutes, 0);
+  # mjs: assert.equal(result.queue[1].scheduledMinutes, 7);
+  # mjs: assert.equal(result.queue[1].clipped, true);
+  # mjs: assert.throws(() => composeCommuteQueue([], 1441));
+# mjs: });
+
+# mjs: test('backup validation rejects unsupported schemas and duplicate record IDs', () => {
+  make snapshot := { schema: DATA_SCHEMA, records: [], attachments: [] }
+  # mjs: assert.equal(validateBackup(snapshot), true);
+  # mjs: assert.throws(() => validateBackup({ ...snapshot, schema: 'unknown' }));
+  # mjs: assert.throws(() => validateBackup({ ...snapshot, attachments: [{ id: 'a', name: 'x', kind: 'image/png', size: 1, base64: '!!!=' }] }));
+  # mjs: assert.throws(() => validateBackup({
+    # mjs: ...snapshot,
+    # mjs: records: [{ id: 'record', appId: 'splitrent', attachmentId: 'missing', data: {} }],
+  # mjs: }));
+  # mjs: assert.throws(() => validateBackup({
+    # mjs: ...snapshot,
+    # mjs: attachments: [
+      # mjs: { id: 'same', name: 'a', kind: 'image/png', size: 1, base64: 'AA==' },
+      # mjs: { id: 'same', name: 'b', kind: 'image/png', size: 1, base64: 'AA==' },
+    # mjs: ],
+  # mjs: }));
+  # mjs: assert.throws(() => validateBackup({
+    # mjs: ...snapshot,
+    # mjs: records: [
+      # mjs: { id: 'same', appId: 'splitrent', data: {} },
+      # mjs: { id: 'same', appId: 'receiptpulse', data: {} },
+    # mjs: ],
+  # mjs: }));
+# mjs: });

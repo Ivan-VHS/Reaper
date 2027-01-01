@@ -1,0 +1,70 @@
+# VentuSample audio-workstation UI profile v1.
+# Reaper owns session/product policy; Ventu owns audio-domain processing and offline rendering.
+
+export craft ui_profile() {
+    yield {
+        "schema": "ivan-vhs.ui-profile.v1",
+        "id": "ventusample.workstation",
+        "title": "VentuSample Workstation",
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "theme": {
+            "token_set": "ivhs-triad-22",
+            "base": "near-black",
+            "surface": "white",
+            "accent": "signal-yellow",
+            "material": "bounded-glass",
+            "fallback": "solid-high-contrast"
+        },
+        "shared_shell": "https://github.com/Ivan-VHS/Reaper/blob/main/studio/shell_component_catalog.rpr",
+        "navigation": ["library", "generator", "sample_editor", "pattern_lab", "dsp_chain", "render_queue", "pack_export"],
+        "panels": [
+            {"id": "sample_library", "purpose": "local_asset_catalog_and_tags"},
+            {"id": "generator", "purpose": "seeded_sample_pack_generation"},
+            {"id": "waveform_editor", "purpose": "non_destructive_slice_and_trim"},
+            {"id": "pattern_lab", "purpose": "offline_pattern_and_timing_preview"},
+            {"id": "dsp_chain", "purpose": "domain_owned_effect_graph"},
+            {"id": "render_queue", "purpose": "deterministic_offline_render_progress"},
+            {"id": "pack_manifest", "purpose": "cohesive_pack_metadata_and_export"}
+        ],
+        "capabilities": ["audio.asset.read", "audio.session.write", "audio.generate", "audio.render.offline", "audio.export", "audio.analyze"],
+        "restrictions": ["render_offline_by_default", "seeded_generation_is_reproducible", "preserve_cpp20_dsp_until_parity_gate", "no_device_driver_claims"],
+        "visualization": {"primary": "waveform_and_slice_map", "secondary": "pattern_timeline_and_dsp_graph", "pack_model": "cohesive_pack"},
+        "host_boundary": {"dsp_owner": "ventusample", "native_device_io": "not_claimed", "render_execution": "explicit_and_bounded"}
+    }
+}
+
+export craft profile_valid(profile) {
+    when profile["schema"] != "ivan-vhs.ui-profile.v1" or profile["id"] != "ventusample.workstation" {
+        yield false
+    }
+    when size(profile["panels"]) != 7 or size(profile["navigation"]) != 7 {
+        yield false
+    }
+    yield profile["host_boundary"]["native_device_io"] == "not_claimed"
+}
+
+export craft action_decision(action, capability_granted, confirmed) {
+    when kind(action) != "text" or kind(capability_granted) != "boolean" or kind(confirmed) != "boolean" {
+        yield "deny-invalid-request"
+    }
+    when action == "audio.device.realtime" or action == "audio.driver.control" {
+        yield "deny-no-realtime-device-path"
+    }
+    when action != "audio.asset.read" and action != "audio.session.write" and action != "audio.generate" and action != "audio.render.offline" and action != "audio.export" and action != "audio.analyze" {
+        yield "deny-unknown-action"
+    }
+    when capability_granted != true {
+        yield "deny-capability"
+    }
+    when (action == "audio.generate" or action == "audio.render.offline" or action == "audio.export") and confirmed != true {
+        yield "deny-confirmation"
+    }
+    yield "dispatch-ventu-domain-service"
+}

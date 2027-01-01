@@ -1,0 +1,154 @@
+# Converted from Python: tests/test_oplag_cloud_language.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from oplag.compiler import OplagError, build_manifest, manifest_json, parse_source
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make CLOUD_EXAMPLE := ((ROOT / "examples") / "cloud-platform.oplag")
+make FEATURE_IDS := ["martial_arts_fantasy", "chinese_heroic_fantasy", "chinese_martial_arts_fiction", "wuxia_fantasy", "jianghu_fiction", "eastern_martial_arts", "oriental_fantasy", "swordplay_fantasy", "kung_fu_fantasy", "chinese_swordplay", "ancient_chinese_fantasy", "wuxia", "xianxia", "wuxia_fiction", "martial_hero_fiction", "chinese_action_fantasy", "epic_swordsmanship", "eastern_swordplay", "historical_martial_arts_fantasy", "mythic_martial_arts_fiction"]
+# class OplagCloudLanguageTests(unittest.TestCase)
+craft OplagCloudLanguageTests__setUp(self) {
+    # py-assign: self.source = CLOUD_EXAMPLE.read_text(encoding='utf-8')
+    vary _tmp_assign := CLOUD_EXAMPLE["read_text"]("utf-8")
+}
+
+craft OplagCloudLanguageTests__test_cloud_example_compiles_to_v2_static_manifest(self) {
+    make manifest := build_manifest(self["source"])
+    make _ := self["assertEqual"](manifest["schema"], "oplag.manifest.v2")
+    make _ := self["assertEqual"](manifest["language"]["version"], "2.0.0")
+    make _ := self["assertEqual"](manifest["language"]["extensions"], ["oplag.cloud.v2"])
+    make _ := self["assertEqual"](manifest["cloud"]["providers"][0]["provider"], "generic")
+    make _ := self["assertEqual"](len(manifest["cloud"]["resources"]), 11)
+    make _ := self["assertEqual"](len(manifest["cloud"]["language_features"]), 20)
+    make feature_ids := "{item['id'] for item in manifest['cloud']['language_features']}"
+    make _ := self["assertEqual"](feature_ids, FEATURE_IDS)
+    make _ := self["assertEqual"]((manifest["cloud"]["dependency_order"]["index"]("evidence_events") < manifest["cloud"]["dependency_order"]["index"]("evidence_worker")), true)
+}
+
+craft OplagCloudLanguageTests__test_cloud_manifest_is_deterministic(self) {
+    make first := manifest_json(self["source"])
+    make second := manifest_json(self["source"])
+    make _ := self["assertEqual"](first["encode"]("utf-8"), second["encode"]("utf-8"))
+}
+
+craft OplagCloudLanguageTests__test_cloud_execution_and_privilege_escalation_remain_disabled(self) {
+    make manifest := build_manifest(self["source"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_network"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_cloud_provisioning"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_remote_execution"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_public_network"])
+    make _ := self["assertFalse"](manifest["policy"]["allow_secret_export"])
+    make _ := self["assertEqual"](manifest["execution"]["mode"], "static_cloud_plan_only")
+    each field in ["driver_install_attempted", "native_library_loaded", "payload_executed", "network_accessed", "cloud_api_calls", "cloud_resources_provisioned", "remote_workload_executed", "secrets_resolved"] {
+        make _ := self["assertFalse"](manifest["execution"][field])
+    }
+}
+
+craft OplagCloudLanguageTests__test_public_parser_shape_remains_compatible_with_v1(self) {
+    make source := "oplag 1\nproject legacy.platform version \"1.0.0\" target \"x86_64-test\"\nconfig device.settings path \"config/settings.json\" format json\n"
+    make parsed := parse_source(source)
+    make _ := self["assertEqual"](set(parsed), ["project", "resources", "requirements", "policy"])
+}
+
+craft OplagCloudLanguageTests__test_v2_parser_exposes_cloud_model_without_internal_version_field(self) {
+    make parsed := parse_source(self["source"])
+    make _ := self["assertIn"]("cloud", parsed)
+    make _ := self["assertNotIn"]("language_version", parsed)
+}
+
+craft OplagCloudLanguageTests__test_v1_manifest_contract_is_unchanged(self) {
+    make source := "oplag 1\nproject legacy.platform version \"1.0.0\" target \"x86_64-test\"\nconfig device.settings path \"config/settings.json\" format json\nrequire device.settings\n"
+    make manifest := build_manifest(source)
+    make _ := self["assertEqual"](manifest["schema"], "oplag.manifest.v1")
+    make _ := self["assertEqual"](manifest["language"]["version"], "1.0.0")
+    make _ := self["assertNotIn"]("cloud", manifest)
+    make _ := self["assertEqual"](set(manifest["policy"]), ["allow_driver_install", "allow_dll_load", "allow_network", "static_inspection_only", "max_file_bytes"])
+    make _ := self["assertEqual"](set(manifest["execution"]), ["mode", "driver_install_attempted", "native_library_loaded", "payload_executed", "network_accessed"])
+}
+
+craft OplagCloudLanguageTests__test_cloud_declarations_require_v2_header(self) {
+    make source := "oplag 1\nproject legacy version \"1\" target \"x64-test\"\ncloud primary provider generic region \"eu-central-1\" topology single_region\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0050')
+    make _ := parse_source(source)
+}
+
+craft OplagCloudLanguageTests__test_v2_requires_at_least_one_cloud_provider(self) {
+    make source := "oplag 2\nproject cloudless version \"2\" target \"cloud-neutral\"\n"
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0050')
+    make _ := parse_source(source)
+}
+
+craft OplagCloudLanguageTests__test_cloud_policy_escalation_is_rejected(self) {
+    each policy in ["allow_cloud_provisioning true", "allow_remote_execution true", "allow_public_network true", "allow_secret_export true"] {
+        # py-with: self.subTest(policy=policy)
+        make source := self["source"]["replace"]("policy allow_cloud_provisioning false", "policy " ++ text(policy))
+        # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0030')
+        make _ := build_manifest(source)
+    }
+}
+
+craft OplagCloudLanguageTests__test_public_network_exposure_is_rejected(self) {
+    make source := self["source"]["replace"]("exposure private", "exposure public")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0058')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_unknown_provider_scope_is_rejected(self) {
+    make source := self["source"]["replace"]("compute api_pool cloud primary", "compute api_pool cloud missing_scope")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0051')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_compute_capacity_limits_are_enforced(self) {
+    make source := self["source"]["replace"]("max 12 cpu_millis", "max 129 cpu_millis")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0058')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_invalid_service_references_are_rejected(self) {
+    make source := self["source"]["replace"]("compute api_pool network", "compute missing_pool network")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0056')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_cross_scope_service_bindings_are_rejected(self) {
+    make source := self["source"]["replace"]("cloud primary provider generic region \"eu-central-1\" topology multi_region", "cloud primary provider generic region \"eu-central-1\" topology multi_region\ncloud secondary provider aws region \"eu-west-1\" topology single_region")["replace"]("network private_ingress cloud primary exposure private", "network private_ingress cloud secondary exposure private")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0057')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_dependency_cycles_are_rejected(self) {
+    make source := (self["source"] + "depends inspection_api on evidence_worker\ndepends evidence_worker on inspection_api\n")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0060')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_dependency_edges_cannot_target_non_resource_records(self) {
+    make source := (self["source"] + "depends evidence_worker on worker_scaling\n")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0056')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_replication_requires_multi_region_topology(self) {
+    make source := self["source"]["replace"]("topology multi_region", "topology single_region")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0061')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_single_region_storage_residency_must_match_provider(self) {
+    make source := self["source"]["replace"]("topology multi_region", "topology single_region")["replace"]("residency \"eu-central-1\"", "residency \"eu-west-1\"")["replace"]("region \"eu-west-1\" mode async", "region \"eu-north-1\" mode async")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0057')
+    make _ := build_manifest(source)
+}
+
+craft OplagCloudLanguageTests__test_invalid_storage_encryption_is_rejected(self) {
+    make source := self["source"]["replace"]("encryption required", "encryption optional")
+    # py-with: self.assertRaisesRegex(OplagError, 'OPLAG-E0058')
+    make _ := build_manifest(source)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

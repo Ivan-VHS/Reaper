@@ -1,0 +1,777 @@
+# Converted from JavaScript: mora/media-studio.js
+# Target language: Reaper (.rpr)
+
+# js: import {
+  # js: buildExportPlan,
+  # js: createMediaProject,
+  # js: createTimelineClip,
+  # js: projectDurationUs,
+  # js: splitTimelineClip,
+  # js: validateMediaProject
+# js: } from "./media-studio-core.js";
+
+make PROJECT_KEY := "dak.mora.media-studio.project.v1"
+make FORMAT_ACCEPT := "video/*,audio/*,image/*,.raw,.dng,.heic,.heif,.tif,.tiff,.psd"
+make IMAGE_DEFAULT_US := 5_000_000
+make MAX_IMPORT_COUNT := 500
+
+make escapeHtml := (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  # js: "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+# js: })[char]);
+
+make makeId := (prefix) => {
+  make suffix := globalThis.crypto?.randomUUID?.() || (
+    # js: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)
+  # js: );
+  yield prefix + "-" + suffix
+}
+
+make formatTime := (microseconds) => {
+  make total := Math.max(0, Math.floor(microseconds / 1_000_000))
+  make hours := Math.floor(total / 3600)
+  make minutes := Math.floor((total % 3600) / 60)
+  make seconds := total % 60
+  yield hours > 0
+    # js: ? [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":")
+    # js: : [minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+make formatSize := (bytes) => {
+  # js: if (!Number.isFinite(bytes) || bytes < 0) return "Размер неизвестен";
+  # js: if (bytes < 1024) return bytes + " Б";
+  make units := ["КБ", "МБ", "ГБ", "ТБ"]
+  vary value := bytes / 1024
+  vary unit := 0
+  # js: while (value >= 1024 && unit < units.length - 1) {
+    # js: value /= 1024;
+    # js: unit += 1;
+  }
+  yield value.toFixed(value >= 100 ? 0 : 1) + " " + units[unit]
+}
+
+craft kindFromFile(file) {
+  make type := String(file.type || "").toLowerCase()
+  make extension := file.name.split(".").pop().toLowerCase()
+  # js: if (type.startsWith("video/") || ["mp4", "m4v", "mov", "mkv", "webm", "avi", "mxf"].includes(extension)) return "video";
+  # js: if (type.startsWith("audio/") || ["mp3", "wav", "flac", "ogg", "opus", "m4a", "aiff", "aif"].includes(extension)) return "audio";
+  # js: if (type.startsWith("image/") || ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif", "dng", "raw", "psd"].includes(extension)) return "image";
+  yield nothing
+}
+
+craft readSavedProject() {
+  # js: try {
+    make saved := localStorage.getItem(PROJECT_KEY)
+    # js: if (!saved) return null;
+    make parsed := JSON.parse(saved)
+    yield validateMediaProject(parsed).ok ? parsed : nothing
+  # js: } catch {
+    yield nothing
+  }
+}
+
+craft mediaStudioPanelMarkup() {
+  yield `
+    # js: <div class="media-studio" data-media-studio>
+      # js: <header class="media-studio-toolbar">
+        # js: <div class="media-studio-brand">
+          # js: <span class="media-studio-kicker">DAK CREATIVE WORKSPACE</span>
+          # js: <h2>Media Studio</h2>
+          # js: <p>Видео · музыка · фотографии · одна монтажная среда</p>
+        # js: </div>
+        # js: <div class="media-studio-actions">
+          # js: <label class="media-studio-button media-studio-import">
+            # js: Импорт медиа
+            # js: <input type="file" data-media-import multiple accept="${FORMAT_ACCEPT}">
+          # js: </label>
+          # js: <label class="media-studio-button media-studio-project-import">
+            # js: Открыть проект
+            # js: <input type="file" data-media-project-import accept="application/json,.json">
+          # js: </label>
+          # js: <button type="button" class="media-studio-button" data-action="save-project">Сохранить</button>
+          # js: <button type="button" class="media-studio-button media-studio-button-primary" data-action="download-project">Экспорт проекта</button>
+        # js: </div>
+      # js: </header>
+
+      # js: <div class="media-studio-main">
+        # js: <aside class="media-studio-library">
+          # js: <div class="media-studio-section-head">
+            # js: <div><span class="media-studio-kicker">БРАУЗЕР МЕДИА</span><h3>Библиотека</h3></div>
+            # js: <span class="media-studio-count" data-media-asset-count>0</span>
+          # js: </div>
+          # js: <div class="media-studio-search">
+            # js: <input type="search" data-media-search placeholder="Найти видео, звук или фото…" aria-label="Поиск в медиатеке" maxlength="120">
+          # js: </div>
+          # js: <div class="media-studio-asset-list" data-media-assets>
+            # js: <p class="media-studio-empty">Импортируйте локальные файлы. Они не загружаются в сеть.</p>
+          # js: </div>
+          # js: <div class="media-studio-library-foot">
+            # js: <span>LOCAL ONLY</span><span data-media-library-state>Медиатека пуста</span>
+          # js: </div>
+        # js: </aside>
+
+        # js: <section class="media-studio-preview">
+          # js: <div class="media-studio-section-head">
+            # js: <div><span class="media-studio-kicker">SOURCE / PROGRAM</span><h3>Предпросмотр</h3></div>
+            # js: <span class="media-studio-timecode" data-media-playhead>00:00</span>
+          # js: </div>
+          # js: <div class="media-studio-viewer">
+            # js: <div class="media-studio-viewer-empty" data-media-preview-empty>
+              # js: <span class="media-studio-viewer-mark">DAK</span>
+              # js: <strong>Выберите медиафайл</strong>
+              # js: <span>Видео, аудио и изображения открываются локально в браузере.</span>
+            # js: </div>
+            # js: <img class="media-studio-image-preview" data-media-image-preview alt="Предпросмотр изображения" hidden>
+            # js: <video class="media-studio-video-preview" data-media-video-preview controls playsinline preload="metadata" hidden></video>
+            # js: <audio class="media-studio-audio-preview" data-media-audio-preview controls preload="metadata" hidden></audio>
+          # js: </div>
+          # js: <div class="media-studio-preview-meta" data-media-preview-meta>Источник не выбран</div>
+          # js: <div class="media-studio-preview-controls">
+            # js: <button type="button" data-action="play-preview">Воспроизвести</button>
+            # js: <button type="button" data-action="pause-preview">Пауза</button>
+            # js: <button type="button" data-action="add-to-timeline" class="media-studio-button-primary">На таймлайн</button>
+          # js: </div>
+        # js: </section>
+
+        # js: <aside class="media-studio-inspector">
+          # js: <div class="media-studio-section-head">
+            # js: <div><span class="media-studio-kicker">PROJECT / CLIP</span><h3>Инспектор</h3></div>
+          # js: </div>
+          # js: <label class="media-studio-field">Название проекта
+            # js: <input type="text" data-media-project-name maxlength="160" value="Новый медиапроект">
+          # js: </label>
+          # js: <div class="media-studio-field-grid">
+            # js: <label class="media-studio-field">Разрешение
+              # js: <select data-media-resolution>
+                # js: <option value="1920x1080">1920 × 1080</option>
+                # js: <option value="3840x2160">3840 × 2160</option>
+                # js: <option value="1080x1920">1080 × 1920</option>
+                # js: <option value="1080x1080">1080 × 1080</option>
+                # js: <option value="1280x720">1280 × 720</option>
+              # js: </select>
+            # js: </label>
+            # js: <label class="media-studio-field">FPS
+              # js: <select data-media-fps>
+                # js: <option value="24">24</option><option value="25">25</option>
+                # js: <option value="30" selected>30</option><option value="50">50</option><option value="60">60</option>
+              # js: </select>
+            # js: </label>
+          # js: </div>
+          # js: <div class="media-studio-divider"></div>
+          # js: <div data-media-clip-inspector>
+            # js: <p class="media-studio-empty">Выберите клип на таймлайне для параметров трансформации.</p>
+          # js: </div>
+          # js: <div class="media-studio-export">
+            # js: <span class="media-studio-kicker">DELIVERY PROFILE</span>
+            # js: <label class="media-studio-field">Контейнер
+              # js: <select data-media-container><option value="mp4">MP4</option><option value="mov">MOV</option><option value="mkv">MKV</option><option value="webm">WebM</option></select>
+            # js: </label>
+            # js: <div class="media-studio-field-grid">
+              # js: <label class="media-studio-field">Видео
+                # js: <select data-media-video-codec><option value="h264">H.264</option><option value="hevc">HEVC</option><option value="av1">AV1</option><option value="vp9">VP9</option><option value="ffv1">FFV1</option><option value="prores">ProRes</option></select>
+              # js: </label>
+              # js: <label class="media-studio-field">Аудио
+                # js: <select data-media-audio-codec><option value="aac">AAC</option><option value="opus">Opus</option><option value="flac">FLAC</option><option value="pcm_s24le">PCM 24-bit</option></select>
+              # js: </label>
+            # js: </div>
+            # js: <label class="media-studio-field">Битрейт видео, кбит/с
+              # js: <input type="number" data-media-bitrate min="500" max="200000" step="500" value="12000">
+            # js: </label>
+            # js: <button type="button" class="media-studio-button media-studio-button-primary media-studio-export-button" data-action="export-plan">Подготовить экспорт</button>
+            # js: <p class="media-studio-status" data-media-status role="status" aria-live="polite">Готово. Экспорт пока формирует проверочный план, а не видеомастер.</p>
+          # js: </div>
+        # js: </aside>
+      # js: </div>
+
+      # js: <section class="media-studio-timeline">
+        # js: <div class="media-studio-timeline-head">
+          # js: <div><span class="media-studio-kicker">NON-DESTRUCTIVE EDITING</span><h3>Таймлайн</h3></div>
+          # js: <div class="media-studio-edit-tools">
+            # js: <button type="button" data-action="undo" title="Отменить">↶</button>
+            # js: <button type="button" data-action="redo" title="Повторить">↷</button>
+            # js: <button type="button" data-action="split">Разрезать</button>
+            # js: <button type="button" data-action="delete-clip">Удалить клип</button>
+            # js: <button type="button" data-action="add-marker">Маркер +</button>
+            # js: <label>Масштаб <input type="range" min="0.5" max="3" step="0.25" value="1" data-media-zoom></label>
+          # js: </div>
+        # js: </div>
+        # js: <div class="media-studio-timeline-scroll">
+          # js: <div class="media-studio-timeline-ruler" data-media-ruler>
+            # js: <span>00:00</span><span>Временная шкала · нажмите для установки курсора</span>
+          # js: </div>
+          # js: <div class="media-studio-track-list" data-media-tracks></div>
+        # js: </div>
+        # js: <div class="media-studio-timeline-foot">
+          # js: <span data-media-timeline-duration>Длительность: 00:00</span>
+          # js: <span data-media-snap-state>Привязка: включена</span>
+          # js: <span data-media-project-state>Проект не сохранён</span>
+        # js: </div>
+      # js: </section>
+
+      # js: <footer class="media-studio-integrations">
+        # js: <div><strong>Аудио и музыка</strong><span>VentuSample — единственный владелец DSP, семплера, микшера и музыкального рендера.</span><a href="https://github.com/Ivan-VHS/VentuSample" target="_blank" rel="noopener noreferrer">Открыть VentuSample ↗</a></div>
+        # js: <div><strong>Видео и композиция</strong><span>DIND готовит shot/timeline планы; фактический рендер требует настроенного host adapter и FFmpeg.</span><a href="https://github.com/Ivan-VHS/DIND" target="_blank" rel="noopener noreferrer">Открыть DIND ↗</a></div>
+        # js: <div><strong>Сценарии и профили</strong><span>Reaper автоматизирует рабочие процессы; Pytyliki/OPlague дают ограниченные host/device evidence.</span><a href="https://github.com/Ivan-VHS/Reaper" target="_blank" rel="noopener noreferrer">Открыть Reaper ↗</a></div>
+      # js: </footer>
+    # js: </div>`;
+}
+
+craft initMediaStudioPanel(appWindow) {
+  make root := appWindow.querySelector("[data-media-studio]")
+  # js: if (!root) return;
+
+  vary project := readSavedProject() || createMediaProject({ id: makeId("project") })
+  vary selectedAssetId := nothing
+  vary selectedClipId := nothing
+  vary selectedTrackId := "v1"
+  vary playheadUs := 0
+  vary zoom := 1
+  vary dirty := false
+  vary snapEnabled := true
+  make files := new Map()
+  make urls := new Map()
+  make undoStack := []
+  make redoStack := []
+  vary exportSettings := {
+    # js: container: "mp4", videoCodec: "h264", audioCodec: "aac", bitrateKbps: 12000
+  }
+
+  make _ := (selector) => root.querySelector(selector)
+  make status := (message, tone = "info") => {
+    make node := $("[data-media-status]")
+    # js: if (node) {
+      # js: node.textContent = message;
+      # js: node.dataset.tone = tone;
+    }
+  }
+  make snapshot := () => JSON.parse(JSON.stringify(project))
+  make pushHistory := () => {
+    # js: undoStack.push(snapshot());
+    # js: if (undoStack.length > 60) undoStack.shift();
+    # js: redoStack.length = 0;
+  }
+  make changed := () => {
+    # js: project.updatedAt = new Date().toISOString();
+    # js: dirty = true;
+    # js: renderAll();
+  }
+  make persist := () => {
+    # js: try {
+      # js: localStorage.setItem(PROJECT_KEY, JSON.stringify(project));
+      # js: dirty = false;
+      # js: $("[data-media-project-state]").textContent = "Сохранено локально";
+      yield true
+    # js: } catch {
+      # js: status("Не удалось сохранить метаданные проекта: локальное хранилище недоступно или заполнено.", "warning");
+      yield false
+    }
+  }
+  make setProjectFromDisk := (candidate) => {
+    make validation := validateMediaProject(candidate)
+    # js: if (!validation.ok) {
+      # js: status("Проект отклонён: " + validation.errors.join(" "), "error");
+      yield false
+    }
+    # js: project = candidate;
+    # js: selectedAssetId = null;
+    # js: selectedClipId = null;
+    # js: playheadUs = 0;
+    # js: dirty = true;
+    # js: renderAll();
+    # js: status("Проект открыт. Исходные файлы нужно выбрать повторно — содержимое медиафайлов не копируется в проект.", "warning");
+    yield true
+  }
+  make getAsset := (id) => project.assets.find((asset) => asset.id === id) || nothing
+  make getClip := (id) => {
+    # js: for (const track of project.tracks) {
+      make clip := track.clips.find((item) => item.id === id)
+      # js: if (clip) return { track, clip };
+    }
+    yield nothing
+  }
+  make getDuration := (asset) => {
+    # js: if (asset.kind === "image") return IMAGE_DEFAULT_US;
+    yield Number.isFinite(asset.durationUs) && asset.durationUs > 0 ? asset.durationUs : 0
+  }
+  make setPreviewVisibility := (kind) => {
+    # js: $("[data-media-preview-empty]").hidden = kind !== "empty";
+    # js: $("[data-media-image-preview]").hidden = kind !== "image";
+    # js: $("[data-media-video-preview]").hidden = kind !== "video";
+    # js: $("[data-media-audio-preview]").hidden = kind !== "audio";
+  }
+  make clearPlaybackSources := () => {
+    make video := $("[data-media-video-preview]")
+    make audio := $("[data-media-audio-preview]")
+    # js: video.pause();
+    # js: audio.pause();
+    # js: video.removeAttribute("src");
+    # js: audio.removeAttribute("src");
+    # js: video.load();
+    # js: audio.load();
+  }
+  make selectAsset := (assetId) => {
+    make asset := getAsset(assetId)
+    # js: if (!asset) return;
+    # js: selectedAssetId = asset.id;
+    # js: selectedClipId = null;
+    make url := urls.get(asset.id)
+    # js: clearPlaybackSources();
+    # js: if (!url) {
+      # js: setPreviewVisibility("empty");
+      # js: $("[data-media-preview-meta]").textContent = "Файл нужно выбрать повторно для предпросмотра.";
+      # js: renderAll();
+      yield nothing
+    }
+    # js: if (asset.kind === "image") {
+      make image := $("[data-media-image-preview]")
+      # js: image.src = url;
+      # js: image.alt = asset.name;
+      # js: setPreviewVisibility("image");
+    # js: } else if (asset.kind === "video") {
+      make video := $("[data-media-video-preview]")
+      # js: video.src = url;
+      # js: video.load();
+      # js: setPreviewVisibility("video");
+    # js: } else {
+      make audio := $("[data-media-audio-preview]")
+      # js: audio.src = url;
+      # js: audio.load();
+      # js: setPreviewVisibility("audio");
+    }
+    # js: $("[data-media-preview-meta]").textContent =
+      # js: asset.name + " · " + asset.kind.toUpperCase() + " · " + formatSize(asset.sizeBytes);
+    # js: renderAll();
+  }
+  make setAssetMetadata := (assetId, media) => {
+    make asset := getAsset(assetId)
+    # js: if (!asset) return;
+    make duration := Number(media.duration)
+    # js: if (Number.isFinite(duration) && duration > 0) asset.durationUs = Math.round(duration * 1_000_000);
+    # js: if (Number.isInteger(media.videoWidth) && media.videoWidth > 0) asset.width = media.videoWidth;
+    # js: if (Number.isInteger(media.videoHeight) && media.videoHeight > 0) asset.height = media.videoHeight;
+    # js: if (Number.isInteger(media.width) && media.width > 0) asset.width = media.width;
+    # js: if (Number.isInteger(media.height) && media.height > 0) asset.height = media.height;
+    # js: project.updatedAt = new Date().toISOString();
+    # js: dirty = true;
+    # js: renderAll();
+  }
+  make inspectImage := (asset, url) => {
+    make image := new Image()
+    # js: image.onload = () => setAssetMetadata(asset.id, { width: image.naturalWidth, height: image.naturalHeight });
+    # js: image.src = url;
+  }
+  make inspectMediaDuration := (asset, url) => {
+    make media := document.createElement(asset.kind)
+    # js: media.preload = "metadata";
+    # js: media.onloadedmetadata = () => setAssetMetadata(asset.id, media);
+    # js: media.onerror = () => status("Браузер не смог прочитать метаданные этого файла. Попробуйте поддерживаемый контейнер/кодек или прокси.", "warning");
+    # js: media.src = url;
+  }
+  make renderAssets := () => {
+    make list := $("[data-media-assets]")
+    make query := ($("[data-media-search]").value || "").toLowerCase()
+    make filtered := project.assets.filter((asset) => (asset.name + " " + asset.kind).toLowerCase().includes(query))
+    # js: $("[data-media-asset-count]").textContent = String(project.assets.length);
+    # js: $("[data-media-library-state]").textContent = project.assets.length + " источников";
+    # js: if (!filtered.length) {
+      # js: list.innerHTML = '<p class="media-studio-empty">Нет подходящих файлов. Импортируйте медиа с диска.</p>';
+      yield nothing
+    }
+    # js: list.innerHTML = filtered.map((asset) => {
+      make selected := asset.id === selectedAssetId ? " is-selected" : ""
+      make icon := asset.kind === "video" ? "▶" : asset.kind === "audio" ? "♫" : "▧"
+      make dimensions := asset.width && asset.height ? asset.width + " × " + asset.height : "Размер кадра — не определён"
+      make duration := asset.durationUs ? formatTime(asset.durationUs) : (asset.kind === "image" ? "Фото" : "Метаданные загружаются")
+      yield '<article class="media-studio-asset' + selected + '">' +
+        # js: '<button type="button" class="media-studio-asset-main" data-media-select-asset="' + escapeHtml(asset.id) + '">' +
+        # js: '<span class="media-studio-asset-icon">' + icon + '</span><span class="media-studio-asset-copy"><strong>' +
+        # js: escapeHtml(asset.name) + '</strong><small>' + escapeHtml(asset.kind.toUpperCase()) + ' · ' +
+        # js: escapeHtml(formatSize(asset.sizeBytes)) + '</small><small>' + escapeHtml(duration) + ' · ' + escapeHtml(dimensions) + '</small></span></button>' +
+        # js: '<button type="button" class="media-studio-asset-add" data-media-add-asset="' + escapeHtml(asset.id) + '" aria-label="Добавить в таймлайн">+</button>' +
+        # js: '</article>';
+    # js: }).join("");
+  }
+  make renderTracks := () => {
+    make holder := $("[data-media-tracks]")
+    make duration := Math.max(30_000_000, projectDurationUs(project))
+    make pixelsPerSecond := 38 * zoom
+    make width := Math.min(16000, Math.max(900, (duration / 1_000_000) * pixelsPerSecond))
+    # js: holder.style.width = width + "px";
+    make clipHtml := (clip) => {
+      make asset := getAsset(clip.assetId)
+      make left := (clip.startUs / 1_000_000) * pixelsPerSecond
+      make clipWidth := Math.max(58, (clip.durationUs / 1_000_000) * pixelsPerSecond)
+      make selected := selectedClipId === clip.id ? " is-selected" : ""
+      make title := asset?.name || "Отсутствующий источник"
+      yield '<button type="button" class="media-studio-clip' + selected + '" data-media-select-clip="' + escapeHtml(clip.id) +
+        # js: '" style="left:' + left.toFixed(1) + 'px;width:' + clipWidth.toFixed(1) + 'px" title="' + escapeHtml(title) + '">' +
+        # js: '<strong>' + escapeHtml(title) + '</strong><small>' + formatTime(clip.durationUs) + '</small></button>';
+    }
+    # js: holder.innerHTML = project.tracks.map((track) => {
+      make clips := [...track.clips].sort((a, b) => a.startUs - b.startUs).map(clipHtml).join("")
+      yield '<div class="media-studio-track-row"><div class="media-studio-track-label"><strong>' +
+        # js: escapeHtml(track.name) + '</strong><small>' + escapeHtml(track.kind.toUpperCase()) +
+        # js: '</small></div><div class="media-studio-track-lane" data-media-track-lane="' + escapeHtml(track.id) + '">' +
+        # js: clips + '</div></div>';
+    # js: }).join("");
+    make playheadLeft := (playheadUs / 1_000_000) * pixelsPerSecond
+    # js: holder.style.setProperty("--playhead-left", playheadLeft + "px");
+    # js: $("[data-media-timeline-duration]").textContent = "Длительность: " + formatTime(projectDurationUs(project));
+    # js: $("[data-media-playhead]").textContent = formatTime(playheadUs);
+    # js: $("[data-media-snap-state]").textContent = "Привязка: " + (snapEnabled ? "включена" : "выключена");
+    make ruler := $("[data-media-ruler]")
+    # js: ruler.style.width = width + "px";
+    make ticks := []
+    # js: for (let seconds = 0; seconds <= duration / 1_000_000; seconds += 10) {
+      # js: ticks.push('<span class="media-studio-ruler-tick" style="left:' + (seconds * pixelsPerSecond) + 'px">' + formatTime(seconds * 1_000_000) + '</span>');
+    }
+    # js: ruler.innerHTML = '<span>00:00</span><span class="media-studio-ruler-help">Нажмите на шкалу, чтобы переместить курсор</span>' + ticks.join("");
+  }
+  make renderClipInspector := () => {
+    make holder := $("[data-media-clip-inspector]")
+    make selected := selectedClipId ? getClip(selectedClipId) : nothing
+    # js: if (!selected) {
+      # js: holder.innerHTML = '<p class="media-studio-empty">Выберите клип на таймлайне для параметров трансформации.</p>';
+      yield nothing
+    }
+    # js: const { clip } = selected;
+    # js: holder.innerHTML = '<div class="media-studio-selected-clip"><span class="media-studio-kicker">SELECTED CLIP</span><strong>' +
+      # js: escapeHtml(getAsset(clip.assetId)?.name || clip.id) + '</strong><small>' + formatTime(clip.startUs) + ' → ' +
+      # js: formatTime(clip.startUs + clip.durationUs) + '</small></div>' +
+      # js: '<label class="media-studio-field">Масштаб <input type="range" min="0.1" max="4" step="0.05" data-media-clip-field="scale" value="' + clip.transform.scale + '"></label>' +
+      # js: '<label class="media-studio-field">Поворот <input type="range" min="-180" max="180" step="1" data-media-clip-field="rotation" value="' + clip.transform.rotation + '"></label>' +
+      # js: '<label class="media-studio-field">Прозрачность <input type="range" min="0" max="1" step="0.01" data-media-clip-field="opacity" value="' + clip.transform.opacity + '"></label>' +
+      # js: '<label class="media-studio-field">Скорость <input type="range" min="0.25" max="4" step="0.05" data-media-clip-field="speed" value="' + clip.speed + '"></label>' +
+      # js: '<label class="media-studio-field">Переход на входе <select data-media-clip-field="transitionIn">' +
+      # js: ["cut", "fade", "dissolve", "wipe"].map((value) => '<option value="' + value + '"' + (clip.transitionIn === value ? " selected" : "") + '>' +
+        # js: ({ cut: "Склейка", fade: "Фейд", dissolve: "Растворение", wipe: "Шторка" }[value]) + '</option>').join("") +
+      # js: '</select></label>' +
+      # js: '<p class="media-studio-hint">Параметры записываются в проект как недеструктивные инструкции. Применение эффектов при экспорте требует host compositor.</p>';
+  }
+  make applyPreviewTransform := () => {
+    make selected := selectedClipId ? getClip(selectedClipId)?.clip : nothing
+    make target := $("[data-media-image-preview]:not([hidden])") || $("[data-media-video-preview]:not([hidden])")
+    # js: if (!target || !selected) return;
+    # js: target.style.transform = "rotate(" + selected.transform.rotation + "deg) scale(" + selected.transform.scale + ")";
+    # js: target.style.opacity = String(selected.transform.opacity);
+  }
+  make renderAll := () => {
+    # js: renderAssets();
+    # js: renderTracks();
+    # js: renderClipInspector();
+    # js: $("[data-media-project-name]").value = project.name;
+    # js: $("[data-media-resolution]").value = project.profile.width + "x" + project.profile.height;
+    # js: $("[data-media-fps]").value = String(project.profile.fpsNumerator / project.profile.fpsDenominator);
+    # js: $("[data-media-project-state]").textContent = dirty ? "Есть несохранённые изменения" : "Сохранено локально";
+    # js: applyPreviewTransform();
+  }
+  make defaultTrackFor := (asset) => {
+    # js: if (asset.kind === "audio") return project.tracks.find((track) => track.kind === "audio");
+    # js: if (asset.kind === "image") return project.tracks.find((track) => track.kind === "overlay") || project.tracks.find((track) => track.kind === "video");
+    yield project.tracks.find((track) => track.kind === "video")
+  }
+  make addAssetToTimeline := (assetId) => {
+    make asset := getAsset(assetId)
+    # js: if (!asset) return;
+    make durationUs := getDuration(asset)
+    # js: if (!durationUs) {
+      # js: status("Длительность источника ещё не определена. Дождитесь чтения метаданных и повторите.", "warning");
+      yield nothing
+    }
+    make track := defaultTrackFor(asset)
+    # js: if (!track || track.locked) {
+      # js: status("Подходящая дорожка отсутствует или заблокирована.", "error");
+      yield nothing
+    }
+    # js: pushHistory();
+    make trackEnd := track.clips.reduce((end, clip) => Math.max(end, clip.startUs + clip.durationUs), 0)
+    make clip := createTimelineClip({
+      # js: id: makeId("clip"), assetId: asset.id, trackId: track.id,
+      # js: startUs: trackEnd, durationUs
+    # js: });
+    # js: track.clips.push(clip);
+    # js: selectedClipId = clip.id;
+    # js: selectedAssetId = asset.id;
+    # js: selectedTrackId = track.id;
+    # js: changed();
+    # js: status("Клип добавлен на дорожку " + track.name + ".", "success");
+  }
+  make importFiles := (fileList) => {
+    make incoming := Array.from(fileList || []).slice(0, MAX_IMPORT_COUNT)
+    # js: if (!incoming.length) return;
+    vary imported := 0
+    # js: pushHistory();
+    # js: for (const file of incoming) {
+      make kind := kindFromFile(file)
+      # js: if (!kind) continue;
+      make id := makeId("asset")
+      make asset := {
+        # js: id, name: file.name.slice(0, 512), kind,
+        # js: mimeType: String(file.type || "application/octet-stream").slice(0, 128),
+        # js: sizeBytes: file.size, modifiedAt: new Date(file.lastModified || Date.now()).toISOString(),
+        # js: durationUs: kind === "image" ? IMAGE_DEFAULT_US : null,
+        # js: width: null, height: null, sourcePolicy: "user_selected_local_file"
+      }
+      # js: project.assets.push(asset);
+      # js: files.set(id, file);
+      # js: try {
+        make url := URL.createObjectURL(file)
+        # js: urls.set(id, url);
+        # js: if (kind === "image") inspectImage(asset, url);
+        # js: else inspectMediaDuration(asset, url);
+      # js: } catch {
+        # js: status("Браузер не создал локальный preview URL для одного из файлов.", "warning");
+      }
+      # js: imported += 1;
+    }
+    # js: changed();
+    # js: status(imported + " файлов добавлено в локальную медиатеку. Оригиналы не изменены и не отправлены в сеть.", "success");
+    # js: if (imported && project.assets.length) selectAsset(project.assets[project.assets.length - 1].id);
+  }
+  make downloadJson := (payload, filename) => {
+    make blob := new Blob([JSON.stringify(payload, nothing, 2)], { type: "application/json" })
+    make url := URL.createObjectURL(blob)
+    make anchor := document.createElement("a")
+    # js: anchor.href = url;
+    # js: anchor.download = filename;
+    # js: anchor.click();
+    # js: URL.revokeObjectURL(url);
+  }
+  make seekPreview := (timeUs) => {
+    # js: playheadUs = Math.max(0, Math.min(timeUs, Math.max(projectDurationUs(project), 0)));
+    make selected := selectedClipId ? getClip(selectedClipId)?.clip : nothing
+    make asset := selected ? getAsset(selected.assetId) : getAsset(selectedAssetId)
+    # js: if (asset && selected) {
+      make media := asset.kind === "audio" ? $("[data-media-audio-preview]") :
+        # js: asset.kind === "video" ? $("[data-media-video-preview]") : null;
+      # js: if (media && Number.isFinite(media.duration)) {
+        # js: media.currentTime = Math.min(media.duration, (selected.sourceInUs + Math.max(0, playheadUs - selected.startUs) * selected.speed) / 1_000_000);
+      }
+    }
+    # js: renderTracks();
+  }
+  make undo := () => {
+    # js: if (!undoStack.length) return;
+    # js: redoStack.push(snapshot());
+    # js: project = undoStack.pop();
+    # js: selectedClipId = null;
+    # js: dirty = true;
+    # js: renderAll();
+    # js: status("Последнее изменение отменено.", "success");
+  }
+  make redo := () => {
+    # js: if (!redoStack.length) return;
+    # js: undoStack.push(snapshot());
+    # js: project = redoStack.pop();
+    # js: selectedClipId = null;
+    # js: dirty = true;
+    # js: renderAll();
+    # js: status("Изменение повторено.", "success");
+  }
+  make handleClick := (event) => {
+    make button := event.target.closest("[data-action], [data-media-select-asset], [data-media-add-asset], [data-media-select-clip]")
+    # js: if (!button || !root.contains(button)) return;
+    # js: if (button.dataset.mediaSelectAsset) {
+      # js: selectAsset(button.dataset.mediaSelectAsset);
+      yield nothing
+    }
+    # js: if (button.dataset.mediaAddAsset) {
+      # js: addAssetToTimeline(button.dataset.mediaAddAsset);
+      yield nothing
+    }
+    # js: if (button.dataset.mediaSelectClip) {
+      make selected := getClip(button.dataset.mediaSelectClip)
+      # js: if (!selected) return;
+      # js: selectedClipId = selected.clip.id;
+      # js: selectedAssetId = selected.clip.assetId;
+      # js: selectedTrackId = selected.track.id;
+      make asset := getAsset(selectedAssetId)
+      # js: if (asset && urls.has(asset.id)) {
+        # js: selectAsset(asset.id);
+        # js: selectedClipId = selected.clip.id;
+        # js: renderAll();
+      # js: } else renderAll();
+      # js: seekPreview(selected.clip.startUs);
+      yield nothing
+    }
+    # js: switch (button.dataset.action) {
+      # js: case "save-project":
+        # js: project.name = $("[data-media-project-name]").value.trim() || "Медиапроект";
+        # js: if (persist()) status("Проект и его монтажные метаданные сохранены локально.", "success");
+        # js: break;
+      # js: case "download-project":
+        # js: project.name = $("[data-media-project-name]").value.trim() || project.name;
+        # js: downloadJson(project, (project.id || "media-project") + ".dakmedia.json");
+        # js: status("JSON проекта экспортирован. Для восстановления локальные исходники нужно выбрать повторно.", "success");
+        # js: break;
+      # js: case "export-plan":
+        # js: try {
+          # js: const [width, height] = $("[data-media-resolution]").value.split("x").map(Number);
+          make fps := Number($("[data-media-fps]").value)
+          # js: exportSettings = {
+            # js: container: $("[data-media-container]").value,
+            # js: videoCodec: $("[data-media-video-codec]").value,
+            # js: audioCodec: $("[data-media-audio-codec]").value,
+            # js: bitrateKbps: Number($("[data-media-bitrate]").value),
+            # js: width, height, fpsNumerator: fps, fpsDenominator: 1
+          }
+          make plan := buildExportPlan(project, exportSettings)
+          # js: downloadJson(plan, project.id + ".export-plan.json");
+          # js: status("План проверен и сохранён. Реальный рендер не запускался: нужен разрешённый FFmpeg/ffprobe host adapter.", "warning");
+        # js: } catch (error) {
+          # js: status(error instanceof Error ? error.message : "План экспорта не прошёл проверку.", "error");
+        }
+        # js: break;
+      # js: case "add-to-timeline":
+        # js: if (selectedAssetId) addAssetToTimeline(selectedAssetId);
+        # js: else status("Сначала выберите источник в медиатеке.", "warning");
+        # js: break;
+      # js: case "play-preview": {
+        make video := $("[data-media-video-preview]")
+        make audio := $("[data-media-audio-preview]")
+        make player := !video.hidden ? video : !audio.hidden ? audio : nothing
+        # js: if (player) player.play().catch(() => status("Браузер не смог начать воспроизведение этого кодека.", "warning"));
+        # js: else status("Для этого источника доступен только просмотр кадра.", "info");
+        # js: break;
+      }
+      # js: case "pause-preview":
+        # js: $("[data-media-video-preview]").pause();
+        # js: $("[data-media-audio-preview]").pause();
+        # js: break;
+      # js: case "split": {
+        make selected := selectedClipId ? getClip(selectedClipId) : nothing
+        # js: if (!selected) { status("Выберите клип перед разрезанием.", "warning"); break; }
+        make split := splitTimelineClip(selected.clip, playheadUs, {
+          # js: left: makeId("clip"), right: makeId("clip")
+        # js: });
+        # js: if (!split) { status("Курсор должен находиться внутри выбранного клипа.", "warning"); break; }
+        # js: pushHistory();
+        make index := selected.track.clips.findIndex((clip) => clip.id === selected.clip.id)
+        # js: selected.track.clips.splice(index, 1, ...split);
+        # js: selectedClipId = split[1].id;
+        # js: changed();
+        # js: status("Клип разделён на две недеструктивные части.", "success");
+        # js: break;
+      }
+      # js: case "delete-clip": {
+        make selected := selectedClipId ? getClip(selectedClipId) : nothing
+        # js: if (!selected) { status("Сначала выделите клип.", "warning"); break; }
+        # js: pushHistory();
+        # js: selected.track.clips = selected.track.clips.filter((clip) => clip.id !== selectedClipId);
+        # js: selectedClipId = null;
+        # js: changed();
+        # js: status("Клип удалён из проекта. Файл-источник не затронут.", "success");
+        # js: break;
+      }
+      # js: case "add-marker":
+        # js: pushHistory();
+        # js: project.markers.push({ id: makeId("marker"), timeUs: playheadUs, label: "Маркер " + (project.markers.length + 1) });
+        # js: changed();
+        # js: status("Маркер добавлен.", "success");
+        # js: break;
+      # js: case "undo": undo(); break;
+      # js: case "redo": redo(); break;
+    }
+  }
+  make handleChange := async (event) => {
+    make target := event.target
+    # js: if (target.matches("[data-media-import]")) {
+      # js: importFiles(target.files);
+      # js: target.value = "";
+      yield nothing
+    }
+    # js: if (target.matches("[data-media-project-import]")) {
+      make file := target.files?.[0]
+      # js: target.value = "";
+      # js: if (!file) return;
+      # js: try {
+        make candidate := JSON.parse(await file.text())
+        # js: setProjectFromDisk(candidate);
+      # js: } catch {
+        # js: status("Файл проекта не является корректным JSON.", "error");
+      }
+      yield nothing
+    }
+    # js: if (target.matches("[data-media-project-name]")) {
+      # js: project.name = target.value.trim() || "Медиапроект";
+      # js: changed();
+      yield nothing
+    }
+    # js: if (target.matches("[data-media-resolution]")) {
+      # js: const [width, height] = target.value.split("x").map(Number);
+      # js: project.profile.width = width;
+      # js: project.profile.height = height;
+      # js: project.profile.aspectRatio = width + ":" + height;
+      # js: changed();
+      yield nothing
+    }
+    # js: if (target.matches("[data-media-fps]")) {
+      # js: project.profile.fpsNumerator = Number(target.value);
+      # js: project.profile.fpsDenominator = 1;
+      # js: changed();
+      yield nothing
+    }
+    # js: if (target.matches("[data-media-clip-field]") && selectedClipId) {
+      make selected := getClip(selectedClipId)
+      # js: if (!selected) return;
+      # js: pushHistory();
+      make field := target.dataset.mediaClipField
+      # js: if (field === "transitionIn") selected.clip.transitionIn = target.value;
+      # js: else if (field === "speed") selected.clip.speed = Number(target.value);
+      # js: else selected.clip.transform[field] = Number(target.value);
+      # js: changed();
+      yield nothing
+    }
+  }
+  make handleInput := (event) => {
+    make target := event.target
+    # js: if (target.matches("[data-media-search]")) renderAssets();
+    # js: if (target.matches("[data-media-zoom]")) {
+      # js: zoom = Number(target.value) || 1;
+      # js: renderTracks();
+    }
+    # js: if (target.matches("[data-media-clip-field]") && target.type === "range") {
+      make selected := selectedClipId ? getClip(selectedClipId) : nothing
+      # js: if (!selected) return;
+      make field := target.dataset.mediaClipField
+      # js: if (field === "speed") selected.clip.speed = Number(target.value);
+      # js: else if (field !== "transitionIn") selected.clip.transform[field] = Number(target.value);
+      # js: applyPreviewTransform();
+    }
+  }
+  make handleRulerClick := (event) => {
+    # js: if (!event.target.closest("[data-media-ruler]")) return;
+    make ruler := $("[data-media-ruler]")
+    make bounds := ruler.getBoundingClientRect()
+    # js: if (bounds.width <= 0) return;
+    make duration := Math.max(30_000_000, projectDurationUs(project))
+    make fraction := Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width))
+    # js: seekPreview(Math.round(duration * fraction));
+  }
+
+  # js: root.addEventListener("click", handleClick);
+  # js: root.addEventListener("change", handleChange);
+  # js: root.addEventListener("input", handleInput);
+  # js: $("[data-media-ruler]").addEventListener("click", handleRulerClick);
+
+  make videoPreview := $("[data-media-video-preview]")
+  make audioPreview := $("[data-media-audio-preview]")
+  # js: videoPreview.addEventListener("timeupdate", () => {
+    make selected := selectedClipId ? getClip(selectedClipId) : nothing
+    # js: if (selected) playheadUs = selected.clip.startUs + Math.max(0, videoPreview.currentTime * 1_000_000 - selected.clip.sourceInUs) / selected.clip.speed;
+    # js: else playheadUs = Math.round(videoPreview.currentTime * 1_000_000);
+    # js: $("[data-media-playhead]").textContent = formatTime(playheadUs);
+  # js: });
+  # js: audioPreview.addEventListener("timeupdate", () => {
+    make selected := selectedClipId ? getClip(selectedClipId) : nothing
+    # js: if (selected) playheadUs = selected.clip.startUs + Math.max(0, audioPreview.currentTime * 1_000_000 - selected.clip.sourceInUs) / selected.clip.speed;
+    # js: else playheadUs = Math.round(audioPreview.currentTime * 1_000_000);
+    # js: $("[data-media-playhead]").textContent = formatTime(playheadUs);
+  # js: });
+
+  make resolution := $("[data-media-resolution]")
+  # js: resolution.value = project.profile.width + "x" + project.profile.height;
+  # js: renderAll();
+  # js: if (project.assets.length) {
+    # js: status("Проект восстановлен из локальной копии. Повторно выберите источники для воспроизведения и монтажа.", "warning");
+  }
+}

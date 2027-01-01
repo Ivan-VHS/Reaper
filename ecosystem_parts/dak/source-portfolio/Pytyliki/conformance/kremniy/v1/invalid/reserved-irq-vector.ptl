@@ -1,0 +1,10 @@
+module invalid.reserved_irq
+target x86_64 {
+  isa x86_64;
+  abi sysv64;
+  model LP64;
+  endian little;
+  mode freestanding;
+  no_alloc;
+}
+irq handler exception_alias vector 14 bounded no_block no_alloc;

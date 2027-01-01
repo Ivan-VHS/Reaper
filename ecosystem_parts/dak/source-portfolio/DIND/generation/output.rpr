@@ -1,0 +1,39 @@
+import "brief.rpr" as brief
+import "director.rpr" as director
+import "../compositing/color.rpr" as color
+
+# Generated video output v1:
+# [schema, job_id, shot_id, asset_id, path_ref, width, height, fps_num, fps_den,
+#  frame_count, color_space, audio_included, checksum, state].
+
+export craft generated_output_valid(output) {
+    when kind(output) != "list" or size(output) != 14 { yield false }
+    when output[0] != "dind.generated-video.v1" { yield false }
+    when kind(output[1]) != "text" or kind(output[2]) != "text" or kind(output[3]) != "text" { yield false }
+    when kind(output[4]) != "text" or size(trim(output[4])) == 0 { yield false }
+    when kind(output[5]) != "number" or output[5] < 16 { yield false }
+    when kind(output[6]) != "number" or output[6] < 16 { yield false }
+    when kind(output[7]) != "number" or kind(output[8]) != "number" { yield false }
+    when kind(output[9]) != "number" or output[9] < 1 { yield false }
+    when kind(output[10]) != "text" or not color.color_space_valid(output[10]) { yield false }
+    when kind(output[11]) != "boolean" { yield false }
+    when kind(output[12]) != "text" or size(trim(output[12])) == 0 { yield false }
+    when output[13] != "complete" and output[13] != "review" and output[13] != "failed" { yield false }
+    yield true
+}
+
+export craft generated_output_matches(output, video_brief, shot) {
+    when not generated_output_valid(output) or not brief.video_brief_valid(video_brief) or not director.shot_spec_valid(shot) { yield false }
+    when output[2] != shot[0] { yield false }
+    when output[5] != video_brief[9] or output[6] != video_brief[10] { yield false }
+    when output[7] != video_brief[7] or output[8] != video_brief[8] { yield false }
+    when output[9] != shot[3] - shot[2] { yield false }
+    when output[13] != "complete" { yield false }
+    yield true
+}
+
+export craft output_ingest_decision(output, video_brief, shot) {
+    when not generated_output_valid(output) { yield ["reject", "invalid-output-envelope"] }
+    when not generated_output_matches(output, video_brief, shot) { yield ["review", "output-does-not-match-requested-shot-contract"] }
+    yield ["accept", "host-may-register-media-asset-after-checksum-and-path-verification"]
+}

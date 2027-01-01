@@ -1,0 +1,25 @@
+# Reaper Host API v1 — read-only system inventory and bounded JSON.
+# Run:
+#   python -m reaper examples/host_api_v1.rpr
+# Pass arguments:
+#   python -m reaper --program-arg report.json examples/host_api_v1.rpr
+
+make host := host_info()
+vary report := map_new()
+change report := map_set(report, "schema", "dak.reaper-host-api-smoke.v1")
+change report := map_set(report, "host_os", host["host_os"])
+change report := map_set(report, "host_architecture", host["host_architecture"])
+change report := map_set(report, "logical_cpu_count", host["logical_cpu_count"])
+change report := map_set(report, "gpu_devices", host["gpu_devices"])
+change report := map_set(report, "vulkan_loader_found", host["vulkan_loader_found"])
+change report := map_set(report, "commands_executed", host["commands_executed"])
+change report := map_set(report, "program_arguments", program_args())
+
+make encoded := json_encode(report)
+emit encoded
+
+when size(program_args()) > 0 {
+    make destination := first(program_args())
+    path_write_atomic(destination, encoded)
+    emit "report written"
+}

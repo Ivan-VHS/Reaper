@@ -1,0 +1,3380 @@
+# Duck OS system-program request constructors.
+# Each function returns a versioned plan. Execution belongs to a capability-gated native adapter.
+
+# DUCK-SYS-0001 process-list
+craft process_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0001", "process-list", payload]
+}
+export process_list
+
+# DUCK-SYS-0002 process-current-id
+craft process_current_id(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0002", "process-current-id", payload]
+}
+export process_current_id
+
+# DUCK-SYS-0003 process-parent-id
+craft process_parent_id(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0003", "process-parent-id", payload]
+}
+export process_parent_id
+
+# DUCK-SYS-0004 process-spawn
+craft process_spawn(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0004", "process-spawn", payload]
+}
+export process_spawn
+
+# DUCK-SYS-0005 process-wait
+craft process_wait(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0005", "process-wait", payload]
+}
+export process_wait
+
+# DUCK-SYS-0006 process-signal
+craft process_signal(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0006", "process-signal", payload]
+}
+export process_signal
+
+# DUCK-SYS-0007 process-exit
+craft process_exit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0007", "process-exit", payload]
+}
+export process_exit
+
+# DUCK-SYS-0008 process-priority
+craft process_priority(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0008", "process-priority", payload]
+}
+export process_priority
+
+# DUCK-SYS-0009 process-affinity
+craft process_affinity(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0009", "process-affinity", payload]
+}
+export process_affinity
+
+# DUCK-SYS-0010 process-environment
+craft process_environment(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0010", "process-environment", payload]
+}
+export process_environment
+
+# DUCK-SYS-0011 process-arguments
+craft process_arguments(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0011", "process-arguments", payload]
+}
+export process_arguments
+
+# DUCK-SYS-0012 process-maps
+craft process_maps(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0012", "process-maps", payload]
+}
+export process_maps
+
+# DUCK-SYS-0013 process-open-files
+craft process_open_files(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0013", "process-open-files", payload]
+}
+export process_open_files
+
+# DUCK-SYS-0014 process-sockets
+craft process_sockets(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0014", "process-sockets", payload]
+}
+export process_sockets
+
+# DUCK-SYS-0015 process-threads
+craft process_threads(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0015", "process-threads", payload]
+}
+export process_threads
+
+# DUCK-SYS-0016 process-tree
+craft process_tree(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0016", "process-tree", payload]
+}
+export process_tree
+
+# DUCK-SYS-0017 process-start-time
+craft process_start_time(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0017", "process-start-time", payload]
+}
+export process_start_time
+
+# DUCK-SYS-0018 process-runtime
+craft process_runtime(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0018", "process-runtime", payload]
+}
+export process_runtime
+
+# DUCK-SYS-0019 process-limits
+craft process_limits(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0019", "process-limits", payload]
+}
+export process_limits
+
+# DUCK-SYS-0020 process-resource-usage
+craft process_resource_usage(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0020", "process-resource-usage", payload]
+}
+export process_resource_usage
+
+# DUCK-SYS-0021 process-sandbox
+craft process_sandbox(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0021", "process-sandbox", payload]
+}
+export process_sandbox
+
+# DUCK-SYS-0022 process-namespace
+craft process_namespace(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0022", "process-namespace", payload]
+}
+export process_namespace
+
+# DUCK-SYS-0023 process-inspect
+craft process_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0023", "process-inspect", payload]
+}
+export process_inspect
+
+# DUCK-SYS-0024 process-kill-report
+craft process_kill_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0024", "process-kill-report", payload]
+}
+export process_kill_report
+
+# DUCK-SYS-0025 process-crash-report
+craft process_crash_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0025", "process-crash-report", payload]
+}
+export process_crash_report
+
+# DUCK-SYS-0026 process-core-dump
+craft process_core_dump(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0026", "process-core-dump", payload]
+}
+export process_core_dump
+
+# DUCK-SYS-0027 process-reap
+craft process_reap(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0027", "process-reap", payload]
+}
+export process_reap
+
+# DUCK-SYS-0028 process-zombie-scan
+craft process_zombie_scan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0028", "process-zombie-scan", payload]
+}
+export process_zombie_scan
+
+# DUCK-SYS-0029 process-handle-list
+craft process_handle_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0029", "process-handle-list", payload]
+}
+export process_handle_list
+
+# DUCK-SYS-0030 process-capabilities
+craft process_capabilities(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0030", "process-capabilities", payload]
+}
+export process_capabilities
+
+# DUCK-SYS-0031 process-session
+craft process_session(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0031", "process-session", payload]
+}
+export process_session
+
+# DUCK-SYS-0032 process-group
+craft process_group(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0032", "process-group", payload]
+}
+export process_group
+
+# DUCK-SYS-0033 process-terminal
+craft process_terminal(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0033", "process-terminal", payload]
+}
+export process_terminal
+
+# DUCK-SYS-0034 process-umask
+craft process_umask(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0034", "process-umask", payload]
+}
+export process_umask
+
+# DUCK-SYS-0035 process-working-directory
+craft process_working_directory(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0035", "process-working-directory", payload]
+}
+export process_working_directory
+
+# DUCK-SYS-0036 process-executable
+craft process_executable(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0036", "process-executable", payload]
+}
+export process_executable
+
+# DUCK-SYS-0037 process-status
+craft process_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0037", "process-status", payload]
+}
+export process_status
+
+# DUCK-SYS-0038 process-wait-all
+craft process_wait_all(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0038", "process-wait-all", payload]
+}
+export process_wait_all
+
+# DUCK-SYS-0039 process-supervise
+craft process_supervise(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0039", "process-supervise", payload]
+}
+export process_supervise
+
+# DUCK-SYS-0040 process-restart-policy
+craft process_restart_policy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0040", "process-restart-policy", payload]
+}
+export process_restart_policy
+
+# DUCK-SYS-0041 process-health
+craft process_health(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0041", "process-health", payload]
+}
+export process_health
+
+# DUCK-SYS-0042 process-restart
+craft process_restart(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0042", "process-restart", payload]
+}
+export process_restart
+
+# DUCK-SYS-0043 thread-list
+craft thread_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0043", "thread-list", payload]
+}
+export thread_list
+
+# DUCK-SYS-0044 thread-spawn
+craft thread_spawn(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0044", "thread-spawn", payload]
+}
+export thread_spawn
+
+# DUCK-SYS-0045 thread-join
+craft thread_join(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0045", "thread-join", payload]
+}
+export thread_join
+
+# DUCK-SYS-0046 thread-detach
+craft thread_detach(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0046", "thread-detach", payload]
+}
+export thread_detach
+
+# DUCK-SYS-0047 thread-yield
+craft thread_yield(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0047", "thread-yield", payload]
+}
+export thread_yield
+
+# DUCK-SYS-0048 thread-sleep
+craft thread_sleep(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0048", "thread-sleep", payload]
+}
+export thread_sleep
+
+# DUCK-SYS-0049 thread-priority
+craft thread_priority(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0049", "thread-priority", payload]
+}
+export thread_priority
+
+# DUCK-SYS-0050 thread-affinity
+craft thread_affinity(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0050", "thread-affinity", payload]
+}
+export thread_affinity
+
+# DUCK-SYS-0051 thread-state
+craft thread_state(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0051", "thread-state", payload]
+}
+export thread_state
+
+# DUCK-SYS-0052 thread-stack
+craft thread_stack(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0052", "thread-stack", payload]
+}
+export thread_stack
+
+# DUCK-SYS-0053 thread-local-storage
+craft thread_local_storage(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0053", "thread-local-storage", payload]
+}
+export thread_local_storage
+
+# DUCK-SYS-0054 thread-usage
+craft thread_usage(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0054", "thread-usage", payload]
+}
+export thread_usage
+
+# DUCK-SYS-0055 thread-limit
+craft thread_limit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0055", "thread-limit", payload]
+}
+export thread_limit
+
+# DUCK-SYS-0056 thread-cancel
+craft thread_cancel(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0056", "thread-cancel", payload]
+}
+export thread_cancel
+
+# DUCK-SYS-0057 thread-joinable
+craft thread_joinable(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0057", "thread-joinable", payload]
+}
+export thread_joinable
+
+# DUCK-SYS-0058 thread-id
+craft thread_id(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0058", "thread-id", payload]
+}
+export thread_id
+
+# DUCK-SYS-0059 sync-mutex-create
+craft sync_mutex_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0059", "sync-mutex-create", payload]
+}
+export sync_mutex_create
+
+# DUCK-SYS-0060 sync-mutex-lock
+craft sync_mutex_lock(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0060", "sync-mutex-lock", payload]
+}
+export sync_mutex_lock
+
+# DUCK-SYS-0061 sync-mutex-unlock
+craft sync_mutex_unlock(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0061", "sync-mutex-unlock", payload]
+}
+export sync_mutex_unlock
+
+# DUCK-SYS-0062 sync-semaphore-create
+craft sync_semaphore_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0062", "sync-semaphore-create", payload]
+}
+export sync_semaphore_create
+
+# DUCK-SYS-0063 sync-semaphore-post
+craft sync_semaphore_post(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0063", "sync-semaphore-post", payload]
+}
+export sync_semaphore_post
+
+# DUCK-SYS-0064 sync-semaphore-wait
+craft sync_semaphore_wait(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0064", "sync-semaphore-wait", payload]
+}
+export sync_semaphore_wait
+
+# DUCK-SYS-0065 sync-event-create
+craft sync_event_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0065", "sync-event-create", payload]
+}
+export sync_event_create
+
+# DUCK-SYS-0066 sync-event-signal
+craft sync_event_signal(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0066", "sync-event-signal", payload]
+}
+export sync_event_signal
+
+# DUCK-SYS-0067 sync-event-wait
+craft sync_event_wait(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0067", "sync-event-wait", payload]
+}
+export sync_event_wait
+
+# DUCK-SYS-0068 sync-barrier-create
+craft sync_barrier_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0068", "sync-barrier-create", payload]
+}
+export sync_barrier_create
+
+# DUCK-SYS-0069 sync-barrier-wait
+craft sync_barrier_wait(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0069", "sync-barrier-wait", payload]
+}
+export sync_barrier_wait
+
+# DUCK-SYS-0070 sync-rwlock-create
+craft sync_rwlock_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0070", "sync-rwlock-create", payload]
+}
+export sync_rwlock_create
+
+# DUCK-SYS-0071 sync-rwlock-read
+craft sync_rwlock_read(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0071", "sync-rwlock-read", payload]
+}
+export sync_rwlock_read
+
+# DUCK-SYS-0072 sync-rwlock-write
+craft sync_rwlock_write(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0072", "sync-rwlock-write", payload]
+}
+export sync_rwlock_write
+
+# DUCK-SYS-0073 sync-rwlock-unlock
+craft sync_rwlock_unlock(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0073", "sync-rwlock-unlock", payload]
+}
+export sync_rwlock_unlock
+
+# DUCK-SYS-0074 sync-condition-create
+craft sync_condition_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0074", "sync-condition-create", payload]
+}
+export sync_condition_create
+
+# DUCK-SYS-0075 fs-list
+craft fs_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0075", "fs-list", payload]
+}
+export fs_list
+
+# DUCK-SYS-0076 fs-tree
+craft fs_tree(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0076", "fs-tree", payload]
+}
+export fs_tree
+
+# DUCK-SYS-0077 fs-stat
+craft fs_stat(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0077", "fs-stat", payload]
+}
+export fs_stat
+
+# DUCK-SYS-0078 fs-lstat
+craft fs_lstat(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0078", "fs-lstat", payload]
+}
+export fs_lstat
+
+# DUCK-SYS-0079 fs-open
+craft fs_open(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0079", "fs-open", payload]
+}
+export fs_open
+
+# DUCK-SYS-0080 fs-read
+craft fs_read(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0080", "fs-read", payload]
+}
+export fs_read
+
+# DUCK-SYS-0081 fs-write
+craft fs_write(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0081", "fs-write", payload]
+}
+export fs_write
+
+# DUCK-SYS-0082 fs-seek
+craft fs_seek(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0082", "fs-seek", payload]
+}
+export fs_seek
+
+# DUCK-SYS-0083 fs-close
+craft fs_close(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0083", "fs-close", payload]
+}
+export fs_close
+
+# DUCK-SYS-0084 fs-copy
+craft fs_copy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0084", "fs-copy", payload]
+}
+export fs_copy
+
+# DUCK-SYS-0085 fs-move
+craft fs_move(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0085", "fs-move", payload]
+}
+export fs_move
+
+# DUCK-SYS-0086 fs-remove
+craft fs_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0086", "fs-remove", payload]
+}
+export fs_remove
+
+# DUCK-SYS-0087 fs-mkdir
+craft fs_mkdir(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0087", "fs-mkdir", payload]
+}
+export fs_mkdir
+
+# DUCK-SYS-0088 fs-rmdir
+craft fs_rmdir(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0088", "fs-rmdir", payload]
+}
+export fs_rmdir
+
+# DUCK-SYS-0089 fs-link
+craft fs_link(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0089", "fs-link", payload]
+}
+export fs_link
+
+# DUCK-SYS-0090 fs-symlink
+craft fs_symlink(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0090", "fs-symlink", payload]
+}
+export fs_symlink
+
+# DUCK-SYS-0091 fs-readlink
+craft fs_readlink(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0091", "fs-readlink", payload]
+}
+export fs_readlink
+
+# DUCK-SYS-0092 fs-chmod
+craft fs_chmod(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0092", "fs-chmod", payload]
+}
+export fs_chmod
+
+# DUCK-SYS-0093 fs-chown
+craft fs_chown(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0093", "fs-chown", payload]
+}
+export fs_chown
+
+# DUCK-SYS-0094 fs-umask
+craft fs_umask(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0094", "fs-umask", payload]
+}
+export fs_umask
+
+# DUCK-SYS-0095 fs-access
+craft fs_access(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0095", "fs-access", payload]
+}
+export fs_access
+
+# DUCK-SYS-0096 fs-realpath
+craft fs_realpath(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0096", "fs-realpath", payload]
+}
+export fs_realpath
+
+# DUCK-SYS-0097 fs-statvfs
+craft fs_statvfs(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0097", "fs-statvfs", payload]
+}
+export fs_statvfs
+
+# DUCK-SYS-0098 fs-mount-list
+craft fs_mount_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0098", "fs-mount-list", payload]
+}
+export fs_mount_list
+
+# DUCK-SYS-0099 fs-mount-inspect
+craft fs_mount_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0099", "fs-mount-inspect", payload]
+}
+export fs_mount_inspect
+
+# DUCK-SYS-0100 fs-mount
+craft fs_mount(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0100", "fs-mount", payload]
+}
+export fs_mount
+
+# DUCK-SYS-0101 fs-unmount
+craft fs_unmount(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0101", "fs-unmount", payload]
+}
+export fs_unmount
+
+# DUCK-SYS-0102 fs-sync
+craft fs_sync(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0102", "fs-sync", payload]
+}
+export fs_sync
+
+# DUCK-SYS-0103 fs-fsync
+craft fs_fsync(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0103", "fs-fsync", payload]
+}
+export fs_fsync
+
+# DUCK-SYS-0104 fs-truncate
+craft fs_truncate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0104", "fs-truncate", payload]
+}
+export fs_truncate
+
+# DUCK-SYS-0105 fs-sparse-map
+craft fs_sparse_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0105", "fs-sparse-map", payload]
+}
+export fs_sparse_map
+
+# DUCK-SYS-0106 fs-extent-map
+craft fs_extent_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0106", "fs-extent-map", payload]
+}
+export fs_extent_map
+
+# DUCK-SYS-0107 fs-inode-map
+craft fs_inode_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0107", "fs-inode-map", payload]
+}
+export fs_inode_map
+
+# DUCK-SYS-0108 fs-deduplicate
+craft fs_deduplicate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0108", "fs-deduplicate", payload]
+}
+export fs_deduplicate
+
+# DUCK-SYS-0109 fs-hash
+craft fs_hash(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0109", "fs-hash", payload]
+}
+export fs_hash
+
+# DUCK-SYS-0110 fs-checksum
+craft fs_checksum(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0110", "fs-checksum", payload]
+}
+export fs_checksum
+
+# DUCK-SYS-0111 fs-compare
+craft fs_compare(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0111", "fs-compare", payload]
+}
+export fs_compare
+
+# DUCK-SYS-0112 fs-diff
+craft fs_diff(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0112", "fs-diff", payload]
+}
+export fs_diff
+
+# DUCK-SYS-0113 fs-watch
+craft fs_watch(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0113", "fs-watch", payload]
+}
+export fs_watch
+
+# DUCK-SYS-0114 fs-inotify
+craft fs_inotify(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0114", "fs-inotify", payload]
+}
+export fs_inotify
+
+# DUCK-SYS-0115 fs-xattr-list
+craft fs_xattr_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0115", "fs-xattr-list", payload]
+}
+export fs_xattr_list
+
+# DUCK-SYS-0116 fs-xattr-get
+craft fs_xattr_get(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0116", "fs-xattr-get", payload]
+}
+export fs_xattr_get
+
+# DUCK-SYS-0117 fs-xattr-set
+craft fs_xattr_set(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0117", "fs-xattr-set", payload]
+}
+export fs_xattr_set
+
+# DUCK-SYS-0118 fs-acl-read
+craft fs_acl_read(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0118", "fs-acl-read", payload]
+}
+export fs_acl_read
+
+# DUCK-SYS-0119 fs-acl-write
+craft fs_acl_write(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0119", "fs-acl-write", payload]
+}
+export fs_acl_write
+
+# DUCK-SYS-0120 fs-quota
+craft fs_quota(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0120", "fs-quota", payload]
+}
+export fs_quota
+
+# DUCK-SYS-0121 fs-usage
+craft fs_usage(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0121", "fs-usage", payload]
+}
+export fs_usage
+
+# DUCK-SYS-0122 fs-large-files
+craft fs_large_files(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0122", "fs-large-files", payload]
+}
+export fs_large_files
+
+# DUCK-SYS-0123 fs-old-files
+craft fs_old_files(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0123", "fs-old-files", payload]
+}
+export fs_old_files
+
+# DUCK-SYS-0124 fs-empty-files
+craft fs_empty_files(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0124", "fs-empty-files", payload]
+}
+export fs_empty_files
+
+# DUCK-SYS-0125 fs-zero-byte-scan
+craft fs_zero_byte_scan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0125", "fs-zero-byte-scan", payload]
+}
+export fs_zero_byte_scan
+
+# DUCK-SYS-0126 fs-temp-clean
+craft fs_temp_clean(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0126", "fs-temp-clean", payload]
+}
+export fs_temp_clean
+
+# DUCK-SYS-0127 fs-trash-list
+craft fs_trash_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0127", "fs-trash-list", payload]
+}
+export fs_trash_list
+
+# DUCK-SYS-0128 fs-trash-restore
+craft fs_trash_restore(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0128", "fs-trash-restore", payload]
+}
+export fs_trash_restore
+
+# DUCK-SYS-0129 fs-trash-empty
+craft fs_trash_empty(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0129", "fs-trash-empty", payload]
+}
+export fs_trash_empty
+
+# DUCK-SYS-0130 fs-archive-list
+craft fs_archive_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0130", "fs-archive-list", payload]
+}
+export fs_archive_list
+
+# DUCK-SYS-0131 fs-archive-inspect
+craft fs_archive_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0131", "fs-archive-inspect", payload]
+}
+export fs_archive_inspect
+
+# DUCK-SYS-0132 fs-archive-extract
+craft fs_archive_extract(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0132", "fs-archive-extract", payload]
+}
+export fs_archive_extract
+
+# DUCK-SYS-0133 fs-archive-create
+craft fs_archive_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0133", "fs-archive-create", payload]
+}
+export fs_archive_create
+
+# DUCK-SYS-0134 fs-zip-verify
+craft fs_zip_verify(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0134", "fs-zip-verify", payload]
+}
+export fs_zip_verify
+
+# DUCK-SYS-0135 fs-tar-inspect
+craft fs_tar_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0135", "fs-tar-inspect", payload]
+}
+export fs_tar_inspect
+
+# DUCK-SYS-0136 fs-compress
+craft fs_compress(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0136", "fs-compress", payload]
+}
+export fs_compress
+
+# DUCK-SYS-0137 fs-decompress
+craft fs_decompress(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0137", "fs-decompress", payload]
+}
+export fs_decompress
+
+# DUCK-SYS-0138 fs-snapshot-create
+craft fs_snapshot_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0138", "fs-snapshot-create", payload]
+}
+export fs_snapshot_create
+
+# DUCK-SYS-0139 fs-snapshot-list
+craft fs_snapshot_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0139", "fs-snapshot-list", payload]
+}
+export fs_snapshot_list
+
+# DUCK-SYS-0140 fs-snapshot-restore
+craft fs_snapshot_restore(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0140", "fs-snapshot-restore", payload]
+}
+export fs_snapshot_restore
+
+# DUCK-SYS-0141 fs-journal-inspect
+craft fs_journal_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0141", "fs-journal-inspect", payload]
+}
+export fs_journal_inspect
+
+# DUCK-SYS-0142 fs-journal-replay
+craft fs_journal_replay(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0142", "fs-journal-replay", payload]
+}
+export fs_journal_replay
+
+# DUCK-SYS-0143 fs-fsck-report
+craft fs_fsck_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0143", "fs-fsck-report", payload]
+}
+export fs_fsck_report
+
+# DUCK-SYS-0144 fs-btrfs-info
+craft fs_btrfs_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0144", "fs-btrfs-info", payload]
+}
+export fs_btrfs_info
+
+# DUCK-SYS-0145 fs-zfs-info
+craft fs_zfs_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0145", "fs-zfs-info", payload]
+}
+export fs_zfs_info
+
+# DUCK-SYS-0146 fs-ext4-info
+craft fs_ext4_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0146", "fs-ext4-info", payload]
+}
+export fs_ext4_info
+
+# DUCK-SYS-0147 mem-overview
+craft mem_overview(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0147", "mem-overview", payload]
+}
+export mem_overview
+
+# DUCK-SYS-0148 mem-map
+craft mem_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0148", "mem-map", payload]
+}
+export mem_map
+
+# DUCK-SYS-0149 mem-regions
+craft mem_regions(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0149", "mem-regions", payload]
+}
+export mem_regions
+
+# DUCK-SYS-0150 mem-physical
+craft mem_physical(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0150", "mem-physical", payload]
+}
+export mem_physical
+
+# DUCK-SYS-0151 mem-virtual
+craft mem_virtual(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0151", "mem-virtual", payload]
+}
+export mem_virtual
+
+# DUCK-SYS-0152 mem-page-size
+craft mem_page_size(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0152", "mem-page-size", payload]
+}
+export mem_page_size
+
+# DUCK-SYS-0153 mem-page-cache
+craft mem_page_cache(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0153", "mem-page-cache", payload]
+}
+export mem_page_cache
+
+# DUCK-SYS-0154 mem-swap-status
+craft mem_swap_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0154", "mem-swap-status", payload]
+}
+export mem_swap_status
+
+# DUCK-SYS-0155 mem-pressure
+craft mem_pressure(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0155", "mem-pressure", payload]
+}
+export mem_pressure
+
+# DUCK-SYS-0156 mem-allocator-stats
+craft mem_allocator_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0156", "mem-allocator-stats", payload]
+}
+export mem_allocator_stats
+
+# DUCK-SYS-0157 mem-heap-stats
+craft mem_heap_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0157", "mem-heap-stats", payload]
+}
+export mem_heap_stats
+
+# DUCK-SYS-0158 mem-leak-scan
+craft mem_leak_scan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0158", "mem-leak-scan", payload]
+}
+export mem_leak_scan
+
+# DUCK-SYS-0159 mem-leak-canary
+craft mem_leak_canary(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0159", "mem-leak-canary", payload]
+}
+export mem_leak_canary
+
+# DUCK-SYS-0160 mem-slab-stats
+craft mem_slab_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0160", "mem-slab-stats", payload]
+}
+export mem_slab_stats
+
+# DUCK-SYS-0161 mem-pool-stats
+craft mem_pool_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0161", "mem-pool-stats", payload]
+}
+export mem_pool_stats
+
+# DUCK-SYS-0162 mem-compact-plan
+craft mem_compact_plan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0162", "mem-compact-plan", payload]
+}
+export mem_compact_plan
+
+# DUCK-SYS-0163 mem-residency
+craft mem_residency(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0163", "mem-residency", payload]
+}
+export mem_residency
+
+# DUCK-SYS-0164 mem-working-set
+craft mem_working_set(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0164", "mem-working-set", payload]
+}
+export mem_working_set
+
+# DUCK-SYS-0165 mem-pinning
+craft mem_pinning(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0165", "mem-pinning", payload]
+}
+export mem_pinning
+
+# DUCK-SYS-0166 mem-mmap
+craft mem_mmap(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0166", "mem-mmap", payload]
+}
+export mem_mmap
+
+# DUCK-SYS-0167 mem-munmap
+craft mem_munmap(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0167", "mem-munmap", payload]
+}
+export mem_munmap
+
+# DUCK-SYS-0168 mem-protection
+craft mem_protection(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0168", "mem-protection", payload]
+}
+export mem_protection
+
+# DUCK-SYS-0169 mem-zero
+craft mem_zero(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0169", "mem-zero", payload]
+}
+export mem_zero
+
+# DUCK-SYS-0170 mem-copy
+craft mem_copy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0170", "mem-copy", payload]
+}
+export mem_copy
+
+# DUCK-SYS-0171 mem-move
+craft mem_move(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0171", "mem-move", payload]
+}
+export mem_move
+
+# DUCK-SYS-0172 mem-align
+craft mem_align(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0172", "mem-align", payload]
+}
+export mem_align
+
+# DUCK-SYS-0173 mem-dump
+craft mem_dump(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0173", "mem-dump", payload]
+}
+export mem_dump
+
+# DUCK-SYS-0174 mem-guard-pages
+craft mem_guard_pages(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0174", "mem-guard-pages", payload]
+}
+export mem_guard_pages
+
+# DUCK-SYS-0175 mem-cow-stats
+craft mem_cow_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0175", "mem-cow-stats", payload]
+}
+export mem_cow_stats
+
+# DUCK-SYS-0176 mem-fragmentation
+craft mem_fragmentation(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0176", "mem-fragmentation", payload]
+}
+export mem_fragmentation
+
+# DUCK-SYS-0177 mem-pressure-watch
+craft mem_pressure_watch(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0177", "mem-pressure-watch", payload]
+}
+export mem_pressure_watch
+
+# DUCK-SYS-0178 cpu-overview
+craft cpu_overview(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0178", "cpu-overview", payload]
+}
+export cpu_overview
+
+# DUCK-SYS-0179 cpu-topology
+craft cpu_topology(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0179", "cpu-topology", payload]
+}
+export cpu_topology
+
+# DUCK-SYS-0180 cpu-frequency
+craft cpu_frequency(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0180", "cpu-frequency", payload]
+}
+export cpu_frequency
+
+# DUCK-SYS-0181 cpu-load
+craft cpu_load(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0181", "cpu-load", payload]
+}
+export cpu_load
+
+# DUCK-SYS-0182 cpu-affinity
+craft cpu_affinity(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0182", "cpu-affinity", payload]
+}
+export cpu_affinity
+
+# DUCK-SYS-0183 cpu-pin
+craft cpu_pin(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0183", "cpu-pin", payload]
+}
+export cpu_pin
+
+# DUCK-SYS-0184 cpu-feature-list
+craft cpu_feature_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0184", "cpu-feature-list", payload]
+}
+export cpu_feature_list
+
+# DUCK-SYS-0185 cpu-isa-report
+craft cpu_isa_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0185", "cpu-isa-report", payload]
+}
+export cpu_isa_report
+
+# DUCK-SYS-0186 cpu-cache-info
+craft cpu_cache_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0186", "cpu-cache-info", payload]
+}
+export cpu_cache_info
+
+# DUCK-SYS-0187 cpu-context-switches
+craft cpu_context_switches(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0187", "cpu-context-switches", payload]
+}
+export cpu_context_switches
+
+# DUCK-SYS-0188 cpu-interrupt-stats
+craft cpu_interrupt_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0188", "cpu-interrupt-stats", payload]
+}
+export cpu_interrupt_stats
+
+# DUCK-SYS-0189 perf-counter-list
+craft perf_counter_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0189", "perf-counter-list", payload]
+}
+export perf_counter_list
+
+# DUCK-SYS-0190 perf-sample
+craft perf_sample(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0190", "perf-sample", payload]
+}
+export perf_sample
+
+# DUCK-SYS-0191 user-list
+craft user_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0191", "user-list", payload]
+}
+export user_list
+
+# DUCK-SYS-0192 user-show
+craft user_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0192", "user-show", payload]
+}
+export user_show
+
+# DUCK-SYS-0193 user-create
+craft user_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0193", "user-create", payload]
+}
+export user_create
+
+# DUCK-SYS-0194 user-disable
+craft user_disable(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0194", "user-disable", payload]
+}
+export user_disable
+
+# DUCK-SYS-0195 user-enable
+craft user_enable(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0195", "user-enable", payload]
+}
+export user_enable
+
+# DUCK-SYS-0196 user-delete
+craft user_delete(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0196", "user-delete", payload]
+}
+export user_delete
+
+# DUCK-SYS-0197 user-groups
+craft user_groups(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0197", "user-groups", payload]
+}
+export user_groups
+
+# DUCK-SYS-0198 user-add-group
+craft user_add_group(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0198", "user-add-group", payload]
+}
+export user_add_group
+
+# DUCK-SYS-0199 user-remove-group
+craft user_remove_group(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0199", "user-remove-group", payload]
+}
+export user_remove_group
+
+# DUCK-SYS-0200 group-list
+craft group_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0200", "group-list", payload]
+}
+export group_list
+
+# DUCK-SYS-0201 group-create
+craft group_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0201", "group-create", payload]
+}
+export group_create
+
+# DUCK-SYS-0202 group-delete
+craft group_delete(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0202", "group-delete", payload]
+}
+export group_delete
+
+# DUCK-SYS-0203 group-membership
+craft group_membership(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0203", "group-membership", payload]
+}
+export group_membership
+
+# DUCK-SYS-0204 auth-status
+craft auth_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0204", "auth-status", payload]
+}
+export auth_status
+
+# DUCK-SYS-0205 auth-policy
+craft auth_policy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0205", "auth-policy", payload]
+}
+export auth_policy
+
+# DUCK-SYS-0206 auth-session
+craft auth_session(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0206", "auth-session", payload]
+}
+export auth_session
+
+# DUCK-SYS-0207 auth-session-list
+craft auth_session_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0207", "auth-session-list", payload]
+}
+export auth_session_list
+
+# DUCK-SYS-0208 auth-session-revoke
+craft auth_session_revoke(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0208", "auth-session-revoke", payload]
+}
+export auth_session_revoke
+
+# DUCK-SYS-0209 auth-token-inspect
+craft auth_token_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0209", "auth-token-inspect", payload]
+}
+export auth_token_inspect
+
+# DUCK-SYS-0210 auth-key-list
+craft auth_key_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0210", "auth-key-list", payload]
+}
+export auth_key_list
+
+# DUCK-SYS-0211 auth-key-import
+craft auth_key_import(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0211", "auth-key-import", payload]
+}
+export auth_key_import
+
+# DUCK-SYS-0212 auth-key-revoke
+craft auth_key_revoke(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0212", "auth-key-revoke", payload]
+}
+export auth_key_revoke
+
+# DUCK-SYS-0213 auth-password-policy
+craft auth_password_policy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0213", "auth-password-policy", payload]
+}
+export auth_password_policy
+
+# DUCK-SYS-0214 auth-password-change
+craft auth_password_change(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0214", "auth-password-change", payload]
+}
+export auth_password_change
+
+# DUCK-SYS-0215 auth-lockout-status
+craft auth_lockout_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0215", "auth-lockout-status", payload]
+}
+export auth_lockout_status
+
+# DUCK-SYS-0216 auth-audit
+craft auth_audit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0216", "auth-audit", payload]
+}
+export auth_audit
+
+# DUCK-SYS-0217 security-overview
+craft security_overview(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0217", "security-overview", payload]
+}
+export security_overview
+
+# DUCK-SYS-0218 security-capabilities
+craft security_capabilities(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0218", "security-capabilities", payload]
+}
+export security_capabilities
+
+# DUCK-SYS-0219 security-policy
+craft security_policy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0219", "security-policy", payload]
+}
+export security_policy
+
+# DUCK-SYS-0220 security-policy-check
+craft security_policy_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0220", "security-policy-check", payload]
+}
+export security_policy_check
+
+# DUCK-SYS-0221 security-violations
+craft security_violations(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0221", "security-violations", payload]
+}
+export security_violations
+
+# DUCK-SYS-0222 security-sandbox
+craft security_sandbox(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0222", "security-sandbox", payload]
+}
+export security_sandbox
+
+# DUCK-SYS-0223 security-seccomp
+craft security_seccomp(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0223", "security-seccomp", payload]
+}
+export security_seccomp
+
+# DUCK-SYS-0224 security-namespace
+craft security_namespace(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0224", "security-namespace", payload]
+}
+export security_namespace
+
+# DUCK-SYS-0225 security-privilege-audit
+craft security_privilege_audit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0225", "security-privilege-audit", payload]
+}
+export security_privilege_audit
+
+# DUCK-SYS-0226 security-permission-audit
+craft security_permission_audit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0226", "security-permission-audit", payload]
+}
+export security_permission_audit
+
+# DUCK-SYS-0227 security-file-integrity
+craft security_file_integrity(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0227", "security-file-integrity", payload]
+}
+export security_file_integrity
+
+# DUCK-SYS-0228 security-hash-manifest
+craft security_hash_manifest(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0228", "security-hash-manifest", payload]
+}
+export security_hash_manifest
+
+# DUCK-SYS-0229 security-signature-verify
+craft security_signature_verify(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0229", "security-signature-verify", payload]
+}
+export security_signature_verify
+
+# DUCK-SYS-0230 security-certificate-list
+craft security_certificate_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0230", "security-certificate-list", payload]
+}
+export security_certificate_list
+
+# DUCK-SYS-0231 security-certificate-inspect
+craft security_certificate_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0231", "security-certificate-inspect", payload]
+}
+export security_certificate_inspect
+
+# DUCK-SYS-0232 security-certificate-verify
+craft security_certificate_verify(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0232", "security-certificate-verify", payload]
+}
+export security_certificate_verify
+
+# DUCK-SYS-0233 security-firewall-status
+craft security_firewall_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0233", "security-firewall-status", payload]
+}
+export security_firewall_status
+
+# DUCK-SYS-0234 security-firewall-rules
+craft security_firewall_rules(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0234", "security-firewall-rules", payload]
+}
+export security_firewall_rules
+
+# DUCK-SYS-0235 security-firewall-check
+craft security_firewall_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0235", "security-firewall-check", payload]
+}
+export security_firewall_check
+
+# DUCK-SYS-0236 security-port-audit
+craft security_port_audit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0236", "security-port-audit", payload]
+}
+export security_port_audit
+
+# DUCK-SYS-0237 security-listening-sockets
+craft security_listening_sockets(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0237", "security-listening-sockets", payload]
+}
+export security_listening_sockets
+
+# DUCK-SYS-0238 security-login-history
+craft security_login_history(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0238", "security-login-history", payload]
+}
+export security_login_history
+
+# DUCK-SYS-0239 net-overview
+craft net_overview(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0239", "net-overview", payload]
+}
+export net_overview
+
+# DUCK-SYS-0240 net-interface-list
+craft net_interface_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0240", "net-interface-list", payload]
+}
+export net_interface_list
+
+# DUCK-SYS-0241 net-interface-show
+craft net_interface_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0241", "net-interface-show", payload]
+}
+export net_interface_show
+
+# DUCK-SYS-0242 net-interface-up
+craft net_interface_up(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0242", "net-interface-up", payload]
+}
+export net_interface_up
+
+# DUCK-SYS-0243 net-interface-down
+craft net_interface_down(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0243", "net-interface-down", payload]
+}
+export net_interface_down
+
+# DUCK-SYS-0244 net-address-list
+craft net_address_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0244", "net-address-list", payload]
+}
+export net_address_list
+
+# DUCK-SYS-0245 net-address-add
+craft net_address_add(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0245", "net-address-add", payload]
+}
+export net_address_add
+
+# DUCK-SYS-0246 net-address-remove
+craft net_address_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0246", "net-address-remove", payload]
+}
+export net_address_remove
+
+# DUCK-SYS-0247 net-route-list
+craft net_route_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0247", "net-route-list", payload]
+}
+export net_route_list
+
+# DUCK-SYS-0248 net-route-add
+craft net_route_add(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0248", "net-route-add", payload]
+}
+export net_route_add
+
+# DUCK-SYS-0249 net-route-remove
+craft net_route_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0249", "net-route-remove", payload]
+}
+export net_route_remove
+
+# DUCK-SYS-0250 net-neighbor-list
+craft net_neighbor_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0250", "net-neighbor-list", payload]
+}
+export net_neighbor_list
+
+# DUCK-SYS-0251 net-neighbor-flush
+craft net_neighbor_flush(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0251", "net-neighbor-flush", payload]
+}
+export net_neighbor_flush
+
+# DUCK-SYS-0252 net-arp-table
+craft net_arp_table(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0252", "net-arp-table", payload]
+}
+export net_arp_table
+
+# DUCK-SYS-0253 net-ipv4-config
+craft net_ipv4_config(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0253", "net-ipv4-config", payload]
+}
+export net_ipv4_config
+
+# DUCK-SYS-0254 net-ipv6-config
+craft net_ipv6_config(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0254", "net-ipv6-config", payload]
+}
+export net_ipv6_config
+
+# DUCK-SYS-0255 net-dns-config
+craft net_dns_config(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0255", "net-dns-config", payload]
+}
+export net_dns_config
+
+# DUCK-SYS-0256 net-dns-resolve
+craft net_dns_resolve(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0256", "net-dns-resolve", payload]
+}
+export net_dns_resolve
+
+# DUCK-SYS-0257 net-dns-cache
+craft net_dns_cache(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0257", "net-dns-cache", payload]
+}
+export net_dns_cache
+
+# DUCK-SYS-0258 net-dhcp-status
+craft net_dhcp_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0258", "net-dhcp-status", payload]
+}
+export net_dhcp_status
+
+# DUCK-SYS-0259 net-socket-list
+craft net_socket_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0259", "net-socket-list", payload]
+}
+export net_socket_list
+
+# DUCK-SYS-0260 net-socket-open
+craft net_socket_open(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0260", "net-socket-open", payload]
+}
+export net_socket_open
+
+# DUCK-SYS-0261 net-socket-connect
+craft net_socket_connect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0261", "net-socket-connect", payload]
+}
+export net_socket_connect
+
+# DUCK-SYS-0262 net-socket-send
+craft net_socket_send(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0262", "net-socket-send", payload]
+}
+export net_socket_send
+
+# DUCK-SYS-0263 net-socket-receive
+craft net_socket_receive(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0263", "net-socket-receive", payload]
+}
+export net_socket_receive
+
+# DUCK-SYS-0264 net-socket-shutdown
+craft net_socket_shutdown(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0264", "net-socket-shutdown", payload]
+}
+export net_socket_shutdown
+
+# DUCK-SYS-0265 net-tcp-status
+craft net_tcp_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0265", "net-tcp-status", payload]
+}
+export net_tcp_status
+
+# DUCK-SYS-0266 net-tcp-stats
+craft net_tcp_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0266", "net-tcp-stats", payload]
+}
+export net_tcp_stats
+
+# DUCK-SYS-0267 net-udp-status
+craft net_udp_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0267", "net-udp-status", payload]
+}
+export net_udp_status
+
+# DUCK-SYS-0268 net-udp-stats
+craft net_udp_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0268", "net-udp-stats", payload]
+}
+export net_udp_stats
+
+# DUCK-SYS-0269 net-listen-sockets
+craft net_listen_sockets(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0269", "net-listen-sockets", payload]
+}
+export net_listen_sockets
+
+# DUCK-SYS-0270 net-port-scan-local
+craft net_port_scan_local(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0270", "net-port-scan-local", payload]
+}
+export net_port_scan_local
+
+# DUCK-SYS-0271 net-firewall-status
+craft net_firewall_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0271", "net-firewall-status", payload]
+}
+export net_firewall_status
+
+# DUCK-SYS-0272 net-firewall-list
+craft net_firewall_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0272", "net-firewall-list", payload]
+}
+export net_firewall_list
+
+# DUCK-SYS-0273 net-firewall-add
+craft net_firewall_add(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0273", "net-firewall-add", payload]
+}
+export net_firewall_add
+
+# DUCK-SYS-0274 net-firewall-remove
+craft net_firewall_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0274", "net-firewall-remove", payload]
+}
+export net_firewall_remove
+
+# DUCK-SYS-0275 net-firewall-test
+craft net_firewall_test(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0275", "net-firewall-test", payload]
+}
+export net_firewall_test
+
+# DUCK-SYS-0276 net-namespace-list
+craft net_namespace_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0276", "net-namespace-list", payload]
+}
+export net_namespace_list
+
+# DUCK-SYS-0277 net-namespace-create
+craft net_namespace_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0277", "net-namespace-create", payload]
+}
+export net_namespace_create
+
+# DUCK-SYS-0278 net-namespace-inspect
+craft net_namespace_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0278", "net-namespace-inspect", payload]
+}
+export net_namespace_inspect
+
+# DUCK-SYS-0279 net-bridge-list
+craft net_bridge_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0279", "net-bridge-list", payload]
+}
+export net_bridge_list
+
+# DUCK-SYS-0280 net-bridge-create
+craft net_bridge_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0280", "net-bridge-create", payload]
+}
+export net_bridge_create
+
+# DUCK-SYS-0281 net-bridge-delete
+craft net_bridge_delete(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0281", "net-bridge-delete", payload]
+}
+export net_bridge_delete
+
+# DUCK-SYS-0282 net-vlan-list
+craft net_vlan_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0282", "net-vlan-list", payload]
+}
+export net_vlan_list
+
+# DUCK-SYS-0283 net-vlan-create
+craft net_vlan_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0283", "net-vlan-create", payload]
+}
+export net_vlan_create
+
+# DUCK-SYS-0284 net-vlan-delete
+craft net_vlan_delete(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0284", "net-vlan-delete", payload]
+}
+export net_vlan_delete
+
+# DUCK-SYS-0285 net-vpn-status
+craft net_vpn_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0285", "net-vpn-status", payload]
+}
+export net_vpn_status
+
+# DUCK-SYS-0286 net-proxy-status
+craft net_proxy_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0286", "net-proxy-status", payload]
+}
+export net_proxy_status
+
+# DUCK-SYS-0287 net-proxy-config
+craft net_proxy_config(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0287", "net-proxy-config", payload]
+}
+export net_proxy_config
+
+# DUCK-SYS-0288 net-bandwidth
+craft net_bandwidth(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0288", "net-bandwidth", payload]
+}
+export net_bandwidth
+
+# DUCK-SYS-0289 net-throughput
+craft net_throughput(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0289", "net-throughput", payload]
+}
+export net_throughput
+
+# DUCK-SYS-0290 net-latency
+craft net_latency(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0290", "net-latency", payload]
+}
+export net_latency
+
+# DUCK-SYS-0291 net-packet-loss
+craft net_packet_loss(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0291", "net-packet-loss", payload]
+}
+export net_packet_loss
+
+# DUCK-SYS-0292 net-mtu-check
+craft net_mtu_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0292", "net-mtu-check", payload]
+}
+export net_mtu_check
+
+# DUCK-SYS-0293 net-path-mtu
+craft net_path_mtu(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0293", "net-path-mtu", payload]
+}
+export net_path_mtu
+
+# DUCK-SYS-0294 net-capture-start
+craft net_capture_start(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0294", "net-capture-start", payload]
+}
+export net_capture_start
+
+# DUCK-SYS-0295 service-list
+craft service_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0295", "service-list", payload]
+}
+export service_list
+
+# DUCK-SYS-0296 service-show
+craft service_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0296", "service-show", payload]
+}
+export service_show
+
+# DUCK-SYS-0297 service-start
+craft service_start(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0297", "service-start", payload]
+}
+export service_start
+
+# DUCK-SYS-0298 service-stop
+craft service_stop(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0298", "service-stop", payload]
+}
+export service_stop
+
+# DUCK-SYS-0299 service-restart
+craft service_restart(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0299", "service-restart", payload]
+}
+export service_restart
+
+# DUCK-SYS-0300 service-enable
+craft service_enable(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0300", "service-enable", payload]
+}
+export service_enable
+
+# DUCK-SYS-0301 service-disable
+craft service_disable(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0301", "service-disable", payload]
+}
+export service_disable
+
+# DUCK-SYS-0302 service-status
+craft service_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0302", "service-status", payload]
+}
+export service_status
+
+# DUCK-SYS-0303 service-health
+craft service_health(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0303", "service-health", payload]
+}
+export service_health
+
+# DUCK-SYS-0304 service-dependencies
+craft service_dependencies(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0304", "service-dependencies", payload]
+}
+export service_dependencies
+
+# DUCK-SYS-0305 service-dependency-order
+craft service_dependency_order(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0305", "service-dependency-order", payload]
+}
+export service_dependency_order
+
+# DUCK-SYS-0306 service-logs
+craft service_logs(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0306", "service-logs", payload]
+}
+export service_logs
+
+# DUCK-SYS-0307 service-restart-policy
+craft service_restart_policy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0307", "service-restart-policy", payload]
+}
+export service_restart_policy
+
+# DUCK-SYS-0308 service-resource-limits
+craft service_resource_limits(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0308", "service-resource-limits", payload]
+}
+export service_resource_limits
+
+# DUCK-SYS-0309 service-sandbox-policy
+craft service_sandbox_policy(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0309", "service-sandbox-policy", payload]
+}
+export service_sandbox_policy
+
+# DUCK-SYS-0310 service-unit-validate
+craft service_unit_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0310", "service-unit-validate", payload]
+}
+export service_unit_validate
+
+# DUCK-SYS-0311 service-manager-status
+craft service_manager_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0311", "service-manager-status", payload]
+}
+export service_manager_status
+
+# DUCK-SYS-0312 service-failed-list
+craft service_failed_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0312", "service-failed-list", payload]
+}
+export service_failed_list
+
+# DUCK-SYS-0313 service-reload
+craft service_reload(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0313", "service-reload", payload]
+}
+export service_reload
+
+# DUCK-SYS-0314 service-mask
+craft service_mask(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0314", "service-mask", payload]
+}
+export service_mask
+
+# DUCK-SYS-0315 service-unmask
+craft service_unmask(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0315", "service-unmask", payload]
+}
+export service_unmask
+
+# DUCK-SYS-0316 service-supervise
+craft service_supervise(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0316", "service-supervise", payload]
+}
+export service_supervise
+
+# DUCK-SYS-0317 service-watch
+craft service_watch(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0317", "service-watch", payload]
+}
+export service_watch
+
+# DUCK-SYS-0318 service-readiness
+craft service_readiness(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0318", "service-readiness", payload]
+}
+export service_readiness
+
+# DUCK-SYS-0319 service-liveness
+craft service_liveness(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0319", "service-liveness", payload]
+}
+export service_liveness
+
+# DUCK-SYS-0320 service-drain
+craft service_drain(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0320", "service-drain", payload]
+}
+export service_drain
+
+# DUCK-SYS-0321 service-restore
+craft service_restore(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0321", "service-restore", payload]
+}
+export service_restore
+
+# DUCK-SYS-0322 service-override
+craft service_override(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0322", "service-override", payload]
+}
+export service_override
+
+# DUCK-SYS-0323 service-environment
+craft service_environment(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0323", "service-environment", payload]
+}
+export service_environment
+
+# DUCK-SYS-0324 service-socket-list
+craft service_socket_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0324", "service-socket-list", payload]
+}
+export service_socket_list
+
+# DUCK-SYS-0325 service-timer-list
+craft service_timer_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0325", "service-timer-list", payload]
+}
+export service_timer_list
+
+# DUCK-SYS-0326 schedule-list
+craft schedule_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0326", "schedule-list", payload]
+}
+export schedule_list
+
+# DUCK-SYS-0327 schedule-add
+craft schedule_add(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0327", "schedule-add", payload]
+}
+export schedule_add
+
+# DUCK-SYS-0328 schedule-remove
+craft schedule_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0328", "schedule-remove", payload]
+}
+export schedule_remove
+
+# DUCK-SYS-0329 schedule-validate
+craft schedule_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0329", "schedule-validate", payload]
+}
+export schedule_validate
+
+# DUCK-SYS-0330 schedule-next-run
+craft schedule_next_run(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0330", "schedule-next-run", payload]
+}
+export schedule_next_run
+
+# DUCK-SYS-0331 cron-validate
+craft cron_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0331", "cron-validate", payload]
+}
+export cron_validate
+
+# DUCK-SYS-0332 timer-list
+craft timer_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0332", "timer-list", payload]
+}
+export timer_list
+
+# DUCK-SYS-0333 timer-create
+craft timer_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0333", "timer-create", payload]
+}
+export timer_create
+
+# DUCK-SYS-0334 timer-cancel
+craft timer_cancel(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0334", "timer-cancel", payload]
+}
+export timer_cancel
+
+# DUCK-SYS-0335 timer-inspect
+craft timer_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0335", "timer-inspect", payload]
+}
+export timer_inspect
+
+# DUCK-SYS-0336 log-tail
+craft log_tail(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0336", "log-tail", payload]
+}
+export log_tail
+
+# DUCK-SYS-0337 log-follow
+craft log_follow(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0337", "log-follow", payload]
+}
+export log_follow
+
+# DUCK-SYS-0338 log-search
+craft log_search(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0338", "log-search", payload]
+}
+export log_search
+
+# DUCK-SYS-0339 log-filter
+craft log_filter(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0339", "log-filter", payload]
+}
+export log_filter
+
+# DUCK-SYS-0340 log-export
+craft log_export(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0340", "log-export", payload]
+}
+export log_export
+
+# DUCK-SYS-0341 log-clear
+craft log_clear(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0341", "log-clear", payload]
+}
+export log_clear
+
+# DUCK-SYS-0342 log-rotate
+craft log_rotate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0342", "log-rotate", payload]
+}
+export log_rotate
+
+# DUCK-SYS-0343 log-level
+craft log_level(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0343", "log-level", payload]
+}
+export log_level
+
+# DUCK-SYS-0344 log-journal
+craft log_journal(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0344", "log-journal", payload]
+}
+export log_journal
+
+# DUCK-SYS-0345 pkg-list
+craft pkg_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0345", "pkg-list", payload]
+}
+export pkg_list
+
+# DUCK-SYS-0346 pkg-search
+craft pkg_search(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0346", "pkg-search", payload]
+}
+export pkg_search
+
+# DUCK-SYS-0347 pkg-info
+craft pkg_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0347", "pkg-info", payload]
+}
+export pkg_info
+
+# DUCK-SYS-0348 pkg-verify
+craft pkg_verify(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0348", "pkg-verify", payload]
+}
+export pkg_verify
+
+# DUCK-SYS-0349 pkg-install
+craft pkg_install(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0349", "pkg-install", payload]
+}
+export pkg_install
+
+# DUCK-SYS-0350 pkg-remove
+craft pkg_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0350", "pkg-remove", payload]
+}
+export pkg_remove
+
+# DUCK-SYS-0351 pkg-upgrade
+craft pkg_upgrade(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0351", "pkg-upgrade", payload]
+}
+export pkg_upgrade
+
+# DUCK-SYS-0352 pkg-downgrade
+craft pkg_downgrade(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0352", "pkg-downgrade", payload]
+}
+export pkg_downgrade
+
+# DUCK-SYS-0353 pkg-pin
+craft pkg_pin(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0353", "pkg-pin", payload]
+}
+export pkg_pin
+
+# DUCK-SYS-0354 pkg-unpin
+craft pkg_unpin(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0354", "pkg-unpin", payload]
+}
+export pkg_unpin
+
+# DUCK-SYS-0355 pkg-hold
+craft pkg_hold(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0355", "pkg-hold", payload]
+}
+export pkg_hold
+
+# DUCK-SYS-0356 pkg-unhold
+craft pkg_unhold(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0356", "pkg-unhold", payload]
+}
+export pkg_unhold
+
+# DUCK-SYS-0357 pkg-repository-list
+craft pkg_repository_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0357", "pkg-repository-list", payload]
+}
+export pkg_repository_list
+
+# DUCK-SYS-0358 pkg-repository-add
+craft pkg_repository_add(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0358", "pkg-repository-add", payload]
+}
+export pkg_repository_add
+
+# DUCK-SYS-0359 pkg-repository-remove
+craft pkg_repository_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0359", "pkg-repository-remove", payload]
+}
+export pkg_repository_remove
+
+# DUCK-SYS-0360 pkg-repository-refresh
+craft pkg_repository_refresh(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0360", "pkg-repository-refresh", payload]
+}
+export pkg_repository_refresh
+
+# DUCK-SYS-0361 pkg-dependency-tree
+craft pkg_dependency_tree(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0361", "pkg-dependency-tree", payload]
+}
+export pkg_dependency_tree
+
+# DUCK-SYS-0362 pkg-dependency-check
+craft pkg_dependency_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0362", "pkg-dependency-check", payload]
+}
+export pkg_dependency_check
+
+# DUCK-SYS-0363 pkg-conflict-check
+craft pkg_conflict_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0363", "pkg-conflict-check", payload]
+}
+export pkg_conflict_check
+
+# DUCK-SYS-0364 pkg-integrity-check
+craft pkg_integrity_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0364", "pkg-integrity-check", payload]
+}
+export pkg_integrity_check
+
+# DUCK-SYS-0365 pkg-signature-check
+craft pkg_signature_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0365", "pkg-signature-check", payload]
+}
+export pkg_signature_check
+
+# DUCK-SYS-0366 pkg-cache-list
+craft pkg_cache_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0366", "pkg-cache-list", payload]
+}
+export pkg_cache_list
+
+# DUCK-SYS-0367 pkg-cache-clean
+craft pkg_cache_clean(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0367", "pkg-cache-clean", payload]
+}
+export pkg_cache_clean
+
+# DUCK-SYS-0368 pkg-download
+craft pkg_download(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0368", "pkg-download", payload]
+}
+export pkg_download
+
+# DUCK-SYS-0369 pkg-verify-download
+craft pkg_verify_download(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0369", "pkg-verify-download", payload]
+}
+export pkg_verify_download
+
+# DUCK-SYS-0370 pkg-install-plan
+craft pkg_install_plan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0370", "pkg-install-plan", payload]
+}
+export pkg_install_plan
+
+# DUCK-SYS-0371 pkg-rollback
+craft pkg_rollback(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0371", "pkg-rollback", payload]
+}
+export pkg_rollback
+
+# DUCK-SYS-0372 pkg-history
+craft pkg_history(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0372", "pkg-history", payload]
+}
+export pkg_history
+
+# DUCK-SYS-0373 pkg-file-list
+craft pkg_file_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0373", "pkg-file-list", payload]
+}
+export pkg_file_list
+
+# DUCK-SYS-0374 pkg-owner-of
+craft pkg_owner_of(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0374", "pkg-owner-of", payload]
+}
+export pkg_owner_of
+
+# DUCK-SYS-0375 pkg-orphans
+craft pkg_orphans(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0375", "pkg-orphans", payload]
+}
+export pkg_orphans
+
+# DUCK-SYS-0376 pkg-lock-status
+craft pkg_lock_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0376", "pkg-lock-status", payload]
+}
+export pkg_lock_status
+
+# DUCK-SYS-0377 pkg-lock-audit
+craft pkg_lock_audit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0377", "pkg-lock-audit", payload]
+}
+export pkg_lock_audit
+
+# DUCK-SYS-0378 pkg-format-inspect
+craft pkg_format_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0378", "pkg-format-inspect", payload]
+}
+export pkg_format_inspect
+
+# DUCK-SYS-0379 pkg-manifest-validate
+craft pkg_manifest_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0379", "pkg-manifest-validate", payload]
+}
+export pkg_manifest_validate
+
+# DUCK-SYS-0380 pkg-build
+craft pkg_build(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0380", "pkg-build", payload]
+}
+export pkg_build
+
+# DUCK-SYS-0381 pkg-rebuild
+craft pkg_rebuild(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0381", "pkg-rebuild", payload]
+}
+export pkg_rebuild
+
+# DUCK-SYS-0382 pkg-cross-compile
+craft pkg_cross_compile(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0382", "pkg-cross-compile", payload]
+}
+export pkg_cross_compile
+
+# DUCK-SYS-0383 pkg-toolchain-list
+craft pkg_toolchain_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0383", "pkg-toolchain-list", payload]
+}
+export pkg_toolchain_list
+
+# DUCK-SYS-0384 pkg-toolchain-check
+craft pkg_toolchain_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0384", "pkg-toolchain-check", payload]
+}
+export pkg_toolchain_check
+
+# DUCK-SYS-0385 update-check
+craft update_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0385", "update-check", payload]
+}
+export update_check
+
+# DUCK-SYS-0386 update-download
+craft update_download(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0386", "update-download", payload]
+}
+export update_download
+
+# DUCK-SYS-0387 update-verify
+craft update_verify(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0387", "update-verify", payload]
+}
+export update_verify
+
+# DUCK-SYS-0388 update-stage
+craft update_stage(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0388", "update-stage", payload]
+}
+export update_stage
+
+# DUCK-SYS-0389 update-apply
+craft update_apply(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0389", "update-apply", payload]
+}
+export update_apply
+
+# DUCK-SYS-0390 update-status
+craft update_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0390", "update-status", payload]
+}
+export update_status
+
+# DUCK-SYS-0391 update-history
+craft update_history(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0391", "update-history", payload]
+}
+export update_history
+
+# DUCK-SYS-0392 update-rollback
+craft update_rollback(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0392", "update-rollback", payload]
+}
+export update_rollback
+
+# DUCK-SYS-0393 device-list
+craft device_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0393", "device-list", payload]
+}
+export device_list
+
+# DUCK-SYS-0394 device-show
+craft device_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0394", "device-show", payload]
+}
+export device_show
+
+# DUCK-SYS-0395 device-tree
+craft device_tree(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0395", "device-tree", payload]
+}
+export device_tree
+
+# DUCK-SYS-0396 device-id
+craft device_id(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0396", "device-id", payload]
+}
+export device_id
+
+# DUCK-SYS-0397 device-properties
+craft device_properties(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0397", "device-properties", payload]
+}
+export device_properties
+
+# DUCK-SYS-0398 device-rescan
+craft device_rescan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0398", "device-rescan", payload]
+}
+export device_rescan
+
+# DUCK-SYS-0399 device-events
+craft device_events(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0399", "device-events", payload]
+}
+export device_events
+
+# DUCK-SYS-0400 device-node-list
+craft device_node_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0400", "device-node-list", payload]
+}
+export device_node_list
+
+# DUCK-SYS-0401 device-node-inspect
+craft device_node_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0401", "device-node-inspect", payload]
+}
+export device_node_inspect
+
+# DUCK-SYS-0402 device-permissions
+craft device_permissions(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0402", "device-permissions", payload]
+}
+export device_permissions
+
+# DUCK-SYS-0403 device-driver-match
+craft device_driver_match(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0403", "device-driver-match", payload]
+}
+export device_driver_match
+
+# DUCK-SYS-0404 device-driver-list
+craft device_driver_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0404", "device-driver-list", payload]
+}
+export device_driver_list
+
+# DUCK-SYS-0405 device-driver-info
+craft device_driver_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0405", "device-driver-info", payload]
+}
+export device_driver_info
+
+# DUCK-SYS-0406 device-driver-bind
+craft device_driver_bind(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0406", "device-driver-bind", payload]
+}
+export device_driver_bind
+
+# DUCK-SYS-0407 device-driver-unbind
+craft device_driver_unbind(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0407", "device-driver-unbind", payload]
+}
+export device_driver_unbind
+
+# DUCK-SYS-0408 device-driver-state
+craft device_driver_state(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0408", "device-driver-state", payload]
+}
+export device_driver_state
+
+# DUCK-SYS-0409 device-driver-log
+craft device_driver_log(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0409", "device-driver-log", payload]
+}
+export device_driver_log
+
+# DUCK-SYS-0410 driver-list
+craft driver_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0410", "driver-list", payload]
+}
+export driver_list
+
+# DUCK-SYS-0411 driver-show
+craft driver_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0411", "driver-show", payload]
+}
+export driver_show
+
+# DUCK-SYS-0412 driver-validate
+craft driver_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0412", "driver-validate", payload]
+}
+export driver_validate
+
+# DUCK-SYS-0413 driver-dependency-check
+craft driver_dependency_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0413", "driver-dependency-check", payload]
+}
+export driver_dependency_check
+
+# DUCK-SYS-0414 driver-signature-check
+craft driver_signature_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0414", "driver-signature-check", payload]
+}
+export driver_signature_check
+
+# DUCK-SYS-0415 driver-load-plan
+craft driver_load_plan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0415", "driver-load-plan", payload]
+}
+export driver_load_plan
+
+# DUCK-SYS-0416 driver-load
+craft driver_load(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0416", "driver-load", payload]
+}
+export driver_load
+
+# DUCK-SYS-0417 driver-unload
+craft driver_unload(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0417", "driver-unload", payload]
+}
+export driver_unload
+
+# DUCK-SYS-0418 driver-reload
+craft driver_reload(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0418", "driver-reload", payload]
+}
+export driver_reload
+
+# DUCK-SYS-0419 driver-health
+craft driver_health(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0419", "driver-health", payload]
+}
+export driver_health
+
+# DUCK-SYS-0420 driver-crash-report
+craft driver_crash_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0420", "driver-crash-report", payload]
+}
+export driver_crash_report
+
+# DUCK-SYS-0421 driver-capability-audit
+craft driver_capability_audit(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0421", "driver-capability-audit", payload]
+}
+export driver_capability_audit
+
+# DUCK-SYS-0422 driver-abi-check
+craft driver_abi_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0422", "driver-abi-check", payload]
+}
+export driver_abi_check
+
+# DUCK-SYS-0423 pci-list
+craft pci_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0423", "pci-list", payload]
+}
+export pci_list
+
+# DUCK-SYS-0424 pci-device-info
+craft pci_device_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0424", "pci-device-info", payload]
+}
+export pci_device_info
+
+# DUCK-SYS-0425 pci-resource-map
+craft pci_resource_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0425", "pci-resource-map", payload]
+}
+export pci_resource_map
+
+# DUCK-SYS-0426 pci-bar-inspect
+craft pci_bar_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0426", "pci-bar-inspect", payload]
+}
+export pci_bar_inspect
+
+# DUCK-SYS-0427 pci-capability-list
+craft pci_capability_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0427", "pci-capability-list", payload]
+}
+export pci_capability_list
+
+# DUCK-SYS-0428 pci-irq-map
+craft pci_irq_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0428", "pci-irq-map", payload]
+}
+export pci_irq_map
+
+# DUCK-SYS-0429 usb-tree
+craft usb_tree(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0429", "usb-tree", payload]
+}
+export usb_tree
+
+# DUCK-SYS-0430 usb-device-info
+craft usb_device_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0430", "usb-device-info", payload]
+}
+export usb_device_info
+
+# DUCK-SYS-0431 usb-descriptor
+craft usb_descriptor(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0431", "usb-descriptor", payload]
+}
+export usb_descriptor
+
+# DUCK-SYS-0432 usb-port-status
+craft usb_port_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0432", "usb-port-status", payload]
+}
+export usb_port_status
+
+# DUCK-SYS-0433 nvme-list
+craft nvme_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0433", "nvme-list", payload]
+}
+export nvme_list
+
+# DUCK-SYS-0434 nvme-info
+craft nvme_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0434", "nvme-info", payload]
+}
+export nvme_info
+
+# DUCK-SYS-0435 nvme-smart
+craft nvme_smart(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0435", "nvme-smart", payload]
+}
+export nvme_smart
+
+# DUCK-SYS-0436 nvme-queue-stats
+craft nvme_queue_stats(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0436", "nvme-queue-stats", payload]
+}
+export nvme_queue_stats
+
+# DUCK-SYS-0437 block-device-list
+craft block_device_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0437", "block-device-list", payload]
+}
+export block_device_list
+
+# DUCK-SYS-0438 block-device-info
+craft block_device_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0438", "block-device-info", payload]
+}
+export block_device_info
+
+# DUCK-SYS-0439 block-device-health
+craft block_device_health(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0439", "block-device-health", payload]
+}
+export block_device_health
+
+# DUCK-SYS-0440 disk-list
+craft disk_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0440", "disk-list", payload]
+}
+export disk_list
+
+# DUCK-SYS-0441 disk-info
+craft disk_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0441", "disk-info", payload]
+}
+export disk_info
+
+# DUCK-SYS-0442 disk-usage
+craft disk_usage(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0442", "disk-usage", payload]
+}
+export disk_usage
+
+# DUCK-SYS-0443 disk-partition-list
+craft disk_partition_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0443", "disk-partition-list", payload]
+}
+export disk_partition_list
+
+# DUCK-SYS-0444 disk-partition-info
+craft disk_partition_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0444", "disk-partition-info", payload]
+}
+export disk_partition_info
+
+# DUCK-SYS-0445 mora-session-show
+craft mora_session_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0445", "mora-session-show", payload]
+}
+export mora_session_show
+
+# DUCK-SYS-0446 mora-session-list
+craft mora_session_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0446", "mora-session-list", payload]
+}
+export mora_session_list
+
+# DUCK-SYS-0447 mora-session-save
+craft mora_session_save(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0447", "mora-session-save", payload]
+}
+export mora_session_save
+
+# DUCK-SYS-0448 mora-session-restore
+craft mora_session_restore(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0448", "mora-session-restore", payload]
+}
+export mora_session_restore
+
+# DUCK-SYS-0449 mora-session-lock
+craft mora_session_lock(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0449", "mora-session-lock", payload]
+}
+export mora_session_lock
+
+# DUCK-SYS-0450 mora-session-switch
+craft mora_session_switch(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0450", "mora-session-switch", payload]
+}
+export mora_session_switch
+
+# DUCK-SYS-0451 mora-shell-status
+craft mora_shell_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0451", "mora-shell-status", payload]
+}
+export mora_shell_status
+
+# DUCK-SYS-0452 mora-app-list
+craft mora_app_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0452", "mora-app-list", payload]
+}
+export mora_app_list
+
+# DUCK-SYS-0453 mora-app-search
+craft mora_app_search(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0453", "mora-app-search", payload]
+}
+export mora_app_search
+
+# DUCK-SYS-0454 mora-app-launch
+craft mora_app_launch(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0454", "mora-app-launch", payload]
+}
+export mora_app_launch
+
+# DUCK-SYS-0455 mora-app-pin
+craft mora_app_pin(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0455", "mora-app-pin", payload]
+}
+export mora_app_pin
+
+# DUCK-SYS-0456 mora-app-unpin
+craft mora_app_unpin(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0456", "mora-app-unpin", payload]
+}
+export mora_app_unpin
+
+# DUCK-SYS-0457 mora-dock-list
+craft mora_dock_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0457", "mora-dock-list", payload]
+}
+export mora_dock_list
+
+# DUCK-SYS-0458 mora-dock-add
+craft mora_dock_add(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0458", "mora-dock-add", payload]
+}
+export mora_dock_add
+
+# DUCK-SYS-0459 mora-dock-remove
+craft mora_dock_remove(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0459", "mora-dock-remove", payload]
+}
+export mora_dock_remove
+
+# DUCK-SYS-0460 mora-window-list
+craft mora_window_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0460", "mora-window-list", payload]
+}
+export mora_window_list
+
+# DUCK-SYS-0461 mora-window-create
+craft mora_window_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0461", "mora-window-create", payload]
+}
+export mora_window_create
+
+# DUCK-SYS-0462 mora-window-configure
+craft mora_window_configure(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0462", "mora-window-configure", payload]
+}
+export mora_window_configure
+
+# DUCK-SYS-0463 mora-window-focus
+craft mora_window_focus(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0463", "mora-window-focus", payload]
+}
+export mora_window_focus
+
+# DUCK-SYS-0464 mora-window-close
+craft mora_window_close(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0464", "mora-window-close", payload]
+}
+export mora_window_close
+
+# DUCK-SYS-0465 mora-window-tile
+craft mora_window_tile(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0465", "mora-window-tile", payload]
+}
+export mora_window_tile
+
+# DUCK-SYS-0466 mora-window-snap
+craft mora_window_snap(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0466", "mora-window-snap", payload]
+}
+export mora_window_snap
+
+# DUCK-SYS-0467 mora-workspace-list
+craft mora_workspace_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0467", "mora-workspace-list", payload]
+}
+export mora_workspace_list
+
+# DUCK-SYS-0468 mora-workspace-create
+craft mora_workspace_create(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0468", "mora-workspace-create", payload]
+}
+export mora_workspace_create
+
+# DUCK-SYS-0469 mora-workspace-switch
+craft mora_workspace_switch(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0469", "mora-workspace-switch", payload]
+}
+export mora_workspace_switch
+
+# DUCK-SYS-0470 mora-notification-list
+craft mora_notification_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0470", "mora-notification-list", payload]
+}
+export mora_notification_list
+
+# DUCK-SYS-0471 mora-notification-post
+craft mora_notification_post(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0471", "mora-notification-post", payload]
+}
+export mora_notification_post
+
+# DUCK-SYS-0472 mora-notification-clear
+craft mora_notification_clear(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0472", "mora-notification-clear", payload]
+}
+export mora_notification_clear
+
+# DUCK-SYS-0473 display-list
+craft display_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0473", "display-list", payload]
+}
+export display_list
+
+# DUCK-SYS-0474 display-info
+craft display_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0474", "display-info", payload]
+}
+export display_info
+
+# DUCK-SYS-0475 display-mode-list
+craft display_mode_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0475", "display-mode-list", payload]
+}
+export display_mode_list
+
+# DUCK-SYS-0476 display-mode-set
+craft display_mode_set(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0476", "display-mode-set", payload]
+}
+export display_mode_set
+
+# DUCK-SYS-0477 display-scale-set
+craft display_scale_set(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0477", "display-scale-set", payload]
+}
+export display_scale_set
+
+# DUCK-SYS-0478 display-primary-set
+craft display_primary_set(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0478", "display-primary-set", payload]
+}
+export display_primary_set
+
+# DUCK-SYS-0479 input-device-list
+craft input_device_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0479", "input-device-list", payload]
+}
+export input_device_list
+
+# DUCK-SYS-0480 input-device-state
+craft input_device_state(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0480", "input-device-state", payload]
+}
+export input_device_state
+
+# DUCK-SYS-0481 input-event-read
+craft input_event_read(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0481", "input-event-read", payload]
+}
+export input_event_read
+
+# DUCK-SYS-0482 input-capture
+craft input_capture(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0482", "input-capture", payload]
+}
+export input_capture
+
+# DUCK-SYS-0483 input-release
+craft input_release(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0483", "input-release", payload]
+}
+export input_release
+
+# DUCK-SYS-0484 keyboard-layout-list
+craft keyboard_layout_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0484", "keyboard-layout-list", payload]
+}
+export keyboard_layout_list
+
+# DUCK-SYS-0485 keyboard-layout-set
+craft keyboard_layout_set(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0485", "keyboard-layout-set", payload]
+}
+export keyboard_layout_set
+
+# DUCK-SYS-0486 pointer-device-list
+craft pointer_device_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0486", "pointer-device-list", payload]
+}
+export pointer_device_list
+
+# DUCK-SYS-0487 sysinfo
+craft sysinfo(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0487", "sysinfo", payload]
+}
+export sysinfo
+
+# DUCK-SYS-0488 sys-version
+craft sys_version(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0488", "sys-version", payload]
+}
+export sys_version
+
+# DUCK-SYS-0489 sys-uptime
+craft sys_uptime(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0489", "sys-uptime", payload]
+}
+export sys_uptime
+
+# DUCK-SYS-0490 sys-clock
+craft sys_clock(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0490", "sys-clock", payload]
+}
+export sys_clock
+
+# DUCK-SYS-0491 sys-timezone
+craft sys_timezone(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0491", "sys-timezone", payload]
+}
+export sys_timezone
+
+# DUCK-SYS-0492 sys-locale
+craft sys_locale(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0492", "sys-locale", payload]
+}
+export sys_locale
+
+# DUCK-SYS-0493 sys-hostname
+craft sys_hostname(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0493", "sys-hostname", payload]
+}
+export sys_hostname
+
+# DUCK-SYS-0494 sys-boot-id
+craft sys_boot_id(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0494", "sys-boot-id", payload]
+}
+export sys_boot_id
+
+# DUCK-SYS-0495 sys-load-average
+craft sys_load_average(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0495", "sys-load-average", payload]
+}
+export sys_load_average
+
+# DUCK-SYS-0496 sys-resource-summary
+craft sys_resource_summary(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0496", "sys-resource-summary", payload]
+}
+export sys_resource_summary
+
+# DUCK-SYS-0497 sys-health
+craft sys_health(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0497", "sys-health", payload]
+}
+export sys_health
+
+# DUCK-SYS-0498 sys-health-report
+craft sys_health_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0498", "sys-health-report", payload]
+}
+export sys_health_report
+
+# DUCK-SYS-0499 sys-state-snapshot
+craft sys_state_snapshot(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0499", "sys-state-snapshot", payload]
+}
+export sys_state_snapshot
+
+# DUCK-SYS-0500 sys-config-show
+craft sys_config_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0500", "sys-config-show", payload]
+}
+export sys_config_show
+
+# DUCK-SYS-0501 sys-config-validate
+craft sys_config_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0501", "sys-config-validate", payload]
+}
+export sys_config_validate
+
+# DUCK-SYS-0502 sys-config-diff
+craft sys_config_diff(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0502", "sys-config-diff", payload]
+}
+export sys_config_diff
+
+# DUCK-SYS-0503 sys-environment
+craft sys_environment(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0503", "sys-environment", payload]
+}
+export sys_environment
+
+# DUCK-SYS-0504 sys-variables
+craft sys_variables(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0504", "sys-variables", payload]
+}
+export sys_variables
+
+# DUCK-SYS-0505 sys-path
+craft sys_path(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0505", "sys-path", payload]
+}
+export sys_path
+
+# DUCK-SYS-0506 sys-mounts
+craft sys_mounts(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0506", "sys-mounts", payload]
+}
+export sys_mounts
+
+# DUCK-SYS-0507 sys-modules
+craft sys_modules(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0507", "sys-modules", payload]
+}
+export sys_modules
+
+# DUCK-SYS-0508 sys-syscalls
+craft sys_syscalls(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0508", "sys-syscalls", payload]
+}
+export sys_syscalls
+
+# DUCK-SYS-0509 sys-capability-map
+craft sys_capability_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0509", "sys-capability-map", payload]
+}
+export sys_capability_map
+
+# DUCK-SYS-0510 sys-service-map
+craft sys_service_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0510", "sys-service-map", payload]
+}
+export sys_service_map
+
+# DUCK-SYS-0511 sys-component-map
+craft sys_component_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0511", "sys-component-map", payload]
+}
+export sys_component_map
+
+# DUCK-SYS-0512 sys-dependency-map
+craft sys_dependency_map(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0512", "sys-dependency-map", payload]
+}
+export sys_dependency_map
+
+# DUCK-SYS-0513 sys-architecture-report
+craft sys_architecture_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0513", "sys-architecture-report", payload]
+}
+export sys_architecture_report
+
+# DUCK-SYS-0514 sys-release-info
+craft sys_release_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0514", "sys-release-info", payload]
+}
+export sys_release_info
+
+# DUCK-SYS-0515 sys-build-info
+craft sys_build_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0515", "sys-build-info", payload]
+}
+export sys_build_info
+
+# DUCK-SYS-0516 sys-debug-info
+craft sys_debug_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0516", "sys-debug-info", payload]
+}
+export sys_debug_info
+
+# DUCK-SYS-0517 sys-trace-config
+craft sys_trace_config(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0517", "sys-trace-config", payload]
+}
+export sys_trace_config
+
+# DUCK-SYS-0518 sys-trace-read
+craft sys_trace_read(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0518", "sys-trace-read", payload]
+}
+export sys_trace_read
+
+# DUCK-SYS-0519 sys-trace-export
+craft sys_trace_export(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0519", "sys-trace-export", payload]
+}
+export sys_trace_export
+
+# DUCK-SYS-0520 sys-crash-report
+craft sys_crash_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0520", "sys-crash-report", payload]
+}
+export sys_crash_report
+
+# DUCK-SYS-0521 sys-panic-report
+craft sys_panic_report(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0521", "sys-panic-report", payload]
+}
+export sys_panic_report
+
+# DUCK-SYS-0522 sys-watchdog-status
+craft sys_watchdog_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0522", "sys-watchdog-status", payload]
+}
+export sys_watchdog_status
+
+# DUCK-SYS-0523 sys-watchdog-ping
+craft sys_watchdog_ping(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0523", "sys-watchdog-ping", payload]
+}
+export sys_watchdog_ping
+
+# DUCK-SYS-0524 sys-boot-timing
+craft sys_boot_timing(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0524", "sys-boot-timing", payload]
+}
+export sys_boot_timing
+
+# DUCK-SYS-0525 sys-boot-log
+craft sys_boot_log(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0525", "sys-boot-log", payload]
+}
+export sys_boot_log
+
+# DUCK-SYS-0526 sys-boot-arguments
+craft sys_boot_arguments(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0526", "sys-boot-arguments", payload]
+}
+export sys_boot_arguments
+
+# DUCK-SYS-0527 sys-bootloader-info
+craft sys_bootloader_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0527", "sys-bootloader-info", payload]
+}
+export sys_bootloader_info
+
+# DUCK-SYS-0528 sys-firmware-info
+craft sys_firmware_info(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0528", "sys-firmware-info", payload]
+}
+export sys_firmware_info
+
+# DUCK-SYS-0529 sys-rtc-status
+craft sys_rtc_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0529", "sys-rtc-status", payload]
+}
+export sys_rtc_status
+
+# DUCK-SYS-0530 sys-clock-drift
+craft sys_clock_drift(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0530", "sys-clock-drift", payload]
+}
+export sys_clock_drift
+
+# DUCK-SYS-0531 sys-entropy-status
+craft sys_entropy_status(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0531", "sys-entropy-status", payload]
+}
+export sys_entropy_status
+
+# DUCK-SYS-0532 sys-random-health
+craft sys_random_health(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0532", "sys-random-health", payload]
+}
+export sys_random_health
+
+# DUCK-SYS-0533 sys-benchmark
+craft sys_benchmark(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0533", "sys-benchmark", payload]
+}
+export sys_benchmark
+
+# DUCK-SYS-0534 sys-selftest
+craft sys_selftest(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0534", "sys-selftest", payload]
+}
+export sys_selftest
+
+# DUCK-SYS-0535 sys-test-list
+craft sys_test_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0535", "sys-test-list", payload]
+}
+export sys_test_list
+
+# DUCK-SYS-0536 sys-test-run
+craft sys_test_run(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0536", "sys-test-run", payload]
+}
+export sys_test_run
+
+# DUCK-SYS-0537 env-show
+craft env_show(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0537", "env-show", payload]
+}
+export env_show
+
+# DUCK-SYS-0538 env-validate
+craft env_validate(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0538", "env-validate", payload]
+}
+export env_validate
+
+# DUCK-SYS-0539 fd-list
+craft fd_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0539", "fd-list", payload]
+}
+export fd_list
+
+# DUCK-SYS-0540 fd-inspect
+craft fd_inspect(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0540", "fd-inspect", payload]
+}
+export fd_inspect
+
+# DUCK-SYS-0541 fd-leak-scan
+craft fd_leak_scan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0541", "fd-leak-scan", payload]
+}
+export fd_leak_scan
+
+# DUCK-SYS-0542 socket-fd-list
+craft socket_fd_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0542", "socket-fd-list", payload]
+}
+export socket_fd_list
+
+# DUCK-SYS-0543 lockfile-list
+craft lockfile_list(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0543", "lockfile-list", payload]
+}
+export lockfile_list
+
+# DUCK-SYS-0544 lockfile-check
+craft lockfile_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0544", "lockfile-check", payload]
+}
+export lockfile_check
+
+# DUCK-SYS-0545 pidfile-check
+craft pidfile_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0545", "pidfile-check", payload]
+}
+export pidfile_check
+
+# DUCK-SYS-0546 locale-check
+craft locale_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0546", "locale-check", payload]
+}
+export locale_check
+
+# DUCK-SYS-0547 timezone-check
+craft timezone_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0547", "timezone-check", payload]
+}
+export timezone_check
+
+# DUCK-SYS-0548 umask-check
+craft umask_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0548", "umask-check", payload]
+}
+export umask_check
+
+# DUCK-SYS-0549 line-ending-check
+craft line_ending_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0549", "line-ending-check", payload]
+}
+export line_ending_check
+
+# DUCK-SYS-0550 bom-check
+craft bom_check(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0550", "bom-check", payload]
+}
+export bom_check
+
+# DUCK-SYS-0551 symlink-loop-scan
+craft symlink_loop_scan(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0551", "symlink-loop-scan", payload]
+}
+export symlink_loop_scan
+
+# DUCK-SYS-0552 path-canonicalize
+craft path_canonicalize(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0552", "path-canonicalize", payload]
+}
+export path_canonicalize
+
+# DUCK-SYS-0553 text-search
+craft text_search(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0553", "text-search", payload]
+}
+export text_search
+
+# DUCK-SYS-0554 text-replace
+craft text_replace(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0554", "text-replace", payload]
+}
+export text_replace
+
+# DUCK-SYS-0555 hex-dump
+craft hex_dump(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0555", "hex-dump", payload]
+}
+export hex_dump
+
+# DUCK-SYS-0556 hex-diff
+craft hex_diff(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0556", "hex-diff", payload]
+}
+export hex_diff
+
+# DUCK-SYS-0557 file-magic
+craft file_magic(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0557", "file-magic", payload]
+}
+export file_magic
+
+# DUCK-SYS-0558 file-type
+craft file_type(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0558", "file-type", payload]
+}
+export file_type
+
+# DUCK-SYS-0559 checksum
+craft checksum(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0559", "checksum", payload]
+}
+export checksum
+
+# DUCK-SYS-0560 sha256
+craft sha256(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0560", "sha256", payload]
+}
+export sha256
+
+# DUCK-SYS-0561 hmac
+craft hmac(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0561", "hmac", payload]
+}
+export hmac
+
+# DUCK-SYS-0562 verify-signature
+craft verify_signature(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0562", "verify-signature", payload]
+}
+export verify_signature
+
+# DUCK-SYS-0563 random-bytes
+craft random_bytes(payload) {
+    yield ["duck.system-program.v1", "DUCK-SYS-0563", "random-bytes", payload]
+}
+export random_bytes

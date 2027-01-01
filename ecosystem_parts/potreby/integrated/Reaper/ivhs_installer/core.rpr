@@ -1,0 +1,564 @@
+# Converted from Python: integrated/Reaper/ivhs_installer/core.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import hashlib
+# py-import: import json
+# py-import: import os
+# py-import: import platform as host_platform
+# py-import: import re
+# py-import: import stat
+# py-import: import tarfile
+# py-import: import tempfile
+# py-import: import urllib.error
+# py-import: import urllib.parse
+# py-import: import urllib.request
+# py-import: import zipfile
+# py-import: from dataclasses import dataclass
+# py-import: from datetime import datetime, timezone
+# py-import: from pathlib import Path, PurePosixPath
+# py-import: from typing import Any, Iterable
+make API_ROOT := "https://api.github.com"
+make USER_AGENT := "IVHS-Installer/0.1.0 (+https://github.com/Ivan-VHS/Reaper)"
+make MAX_DOWNLOAD_BYTES := (((2 * 1024) * 1024) * 1024)
+make MAX_EXTRACTED_BYTES := (((8 * 1024) * 1024) * 1024)
+make MAX_ARCHIVE_ENTRIES := 100000
+make DOWNLOAD_TIMEOUT_SECONDS := 60
+# class InstallerError(RuntimeError)
+# A user-facing installer failure with a safe, actionable message.
+# class HostPlatform
+# py-ann: os_name: str
+# py-ann: architecture: str
+# @property
+craft HostPlatform__key(self) {
+    yield text(self["os_name"]) ++ "-" ++ text(self["architecture"])
+}
+
+# class Product
+# py-ann: product_id: str
+# py-ann: name: str
+# py-ann: repository: str
+# py-ann: description: str
+# class ReleaseAsset
+# py-ann: name: str
+# py-ann: size: int
+# py-ann: download_url: str
+# py-ann: digest: str | None
+# class ReleaseSelection
+# py-ann: product: Product
+# py-ann: tag: str
+# py-ann: published_at: str
+# py-ann: prerelease: bool
+# py-ann: asset: ReleaseAsset
+make used_older_release := false
+make checksum_asset := nothing
+# class InstallResult
+# py-ann: product: Product
+# py-ann: tag: str
+# py-ann: install_path: Path
+# py-ann: asset_name: str
+# py-ann: sha256: str
+# py-ann: checksum_verified: bool
+make already_installed := false
+craft detect_host(system, machine) {
+    make system_value := (system or host_platform["system"]())["strip"]()["lower"]()
+    make machine_value := (machine or host_platform["machine"]())["strip"]()["lower"]()
+    if system_value["startswith"]("win") {
+        vary os_name := "windows"
+    } else {
+        if (system_value in ["darwin", "mac", "macos", "osx"]) {
+            vary os_name := "macos"
+        } else {
+            if system_value {
+                if (not re["fullmatch"]("[a-z0-9][a-z0-9_.-]{0,31}", system_value)) {
+                    # py-stmt: raise InstallerError(f'Unsupported host OS identifier: {system_value!r}')
+                }
+                vary os_name := system_value
+            } else {
+                # py-stmt: raise InstallerError('Unsupported host OS: unknown')
+            }
+        }
+    }
+    make aliases := {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64", "aarch64": "arm64", "arm64": "arm64", "i386": "x86", "i486": "x86", "i586": "x86", "i686": "x86"}
+    vary architecture := aliases["get"](machine_value)
+    if ((architecture == nothing) and re["fullmatch"]("[a-z0-9][a-z0-9_-]{0,31}", machine_value)) {
+        change architecture := machine_value
+    }
+    if (architecture == nothing) {
+        # py-stmt: raise InstallerError(f"Unsupported host architecture: {machine_value or 'unknown'}")
+    }
+    yield HostPlatform(os_name, architecture)
+}
+
+craft default_install_root(host, home) {
+    change host := (host or detect_host())
+    change home := (home or Path["home"]())
+    if (host["os_name"] == "windows") {
+        make local_app_data := os["environ"]["get"]("LOCALAPPDATA")
+        make base := pick(local_app_data, Path(local_app_data), ((home / "AppData") / "Local"))
+        yield ((base / "Programs") / "IVHS")
+    }
+    if (host["os_name"] == "macos") {
+        yield ((home / "Applications") / "IVHS")
+    }
+    yield (((home / ".local") / "opt") / "ivhs")
+}
+
+craft load_catalog() {
+    make catalog_path := Path(__file__)["with_name"]("catalog.json")
+    # py-try
+    make raw := json["loads"](catalog_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise InstallerError(f'Cannot read the built-in IVHS product catalog: {exc}') from exc
+    if ((raw["get"]("schema_version") != 1) or (raw["get"]("publisher") != "Ivan-VHS")) {
+        # py-stmt: raise InstallerError('Unsupported or untrusted product catalog schema.')
+    }
+    make products := []
+    make seen_ids := set()
+    each item in raw["get"]("products", []) {
+        make product_id := str(item["get"]("id", ""))
+        make repository := str(item["get"]("repository", ""))
+        if (not re["fullmatch"]("[a-z0-9][a-z0-9-]{1,63}", product_id)) {
+            # py-stmt: raise InstallerError(f'Invalid product id in catalog: {product_id!r}')
+        }
+        if (not re["fullmatch"]("Ivan-VHS/[A-Za-z0-9_.-]+", repository)) {
+            # py-stmt: raise InstallerError(f'Repository is outside the Ivan-VHS allowlist: {repository!r}')
+        }
+        if (product_id in seen_ids) {
+            # py-stmt: raise InstallerError(f'Duplicate product id in catalog: {product_id}')
+        }
+        make _ := seen_ids["add"](product_id)
+        make _ := products["append"](Product(product_id, str(item["name"]), repository, str(item["get"]("description", ""))))
+    }
+    if (not products) {
+        # py-stmt: raise InstallerError('The IVHS product catalog is empty.')
+    }
+    yield products
+}
+
+craft _normalised_asset_tokens(name) {
+    make normalised := re["sub"]("[^a-z0-9]+", "-", name["lower"]())["strip"]("-")
+    yield "{token for token in normalised.split('-') if token}"
+}
+
+craft is_portable_archive(name) {
+    yield name["lower"]()["endswith"]([".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz"])
+}
+
+craft asset_matches_platform(asset, host) {
+    # py-assign: name, size, url = (str(asset.get('name', '')), asset.get('size', 0), asset.get('browser_download_url', ''))
+    vary _tmp_assign := [str(asset["get"]("name", "")), asset["get"]("size", 0), asset["get"]("browser_download_url", "")]
+    make name := _tmp_assign[0]
+    make size := _tmp_assign[1]
+    make url := _tmp_assign[2]
+    if ((not name) or (not is_portable_archive(name))) {
+        yield false
+    }
+    if ((not isinstance(size, int)) or (size <= 0) or (size > MAX_DOWNLOAD_BYTES)) {
+        yield false
+    }
+    if ((not isinstance(url, str)) or (not url)) {
+        yield false
+    }
+    make tokens := _normalised_asset_tokens(name)
+    make os_aliases := {"windows": ["windows", "win"], "linux": ["linux"], "macos": ["macos", "macosx", "darwin", "osx"]}["get"](host["os_name"], [host["os_name"]])
+    make arch_aliases := {"x86_64": ["x64", "amd64", "x86-64", "x86_64"], "arm64": ["arm64", "aarch64"], "x86": ["x86", "i386", "i686"]}["get"](host["architecture"], [host["architecture"]])
+    yield (bool(bin_op("BitAnd", tokens, os_aliases)) and (("universal" in tokens) or bool(bin_op("BitAnd", tokens, arch_aliases))))
+}
+
+craft choose_compatible_asset(assets, host) {
+    make candidates := "[asset for asset in assets if asset_matches_platform(asset, host)]"
+    if (not candidates) {
+        yield nothing
+    }
+    make arch_aliases := {"x86_64": ["x64", "amd64", "x86-64", "x86_64"], "arm64": ["arm64", "aarch64"], "x86": ["x86", "i386", "i686"]}["get"](host["architecture"], [host["architecture"]])
+    make _ := candidates["sort"]("lambda item: (bool(_normalised_asset_tokens(str(item.get('name', ''))) & arch_aliases), int(item.get('size', 0)))", true)
+    make chosen := candidates[0]
+    yield ReleaseAsset(str(chosen["name"]), int(chosen["size"]), str(chosen["browser_download_url"]), pick(isinstance(chosen["get"]("digest"), str), chosen["get"]("digest"), nothing))
+}
+
+craft select_release(product, releases, host, include_prereleases) {
+    make eligible := "[release for release in releases if release.get('draft') is not True and (include_prereleases or release.get('prerelease') is not True)]"
+    make date := "lambda item: str(item.get('published_at') or item.get('created_at') or '')"
+    make _ := eligible["sort"](date, true)
+    each _item in enumerate(eligible) {
+        make tag := str(release["get"]("tag_name", ""))
+        if (not re["fullmatch"]("[A-Za-z0-9][A-Za-z0-9._+-]{0,127}", tag)) {
+            continue
+        }
+        make assets := release["get"]("assets", [])
+        make asset := choose_compatible_asset(assets, host)
+        if asset {
+            make checksum_meta := next("(item for item in assets if item.get('name') == 'SHA256SUMS.txt' and isinstance(item.get('size'), int) and (0 < item['size'] <= 1024 * 1024) and isinstance(item.get('browser_download_url'), str))", nothing)
+            make checksum_asset := pick(checksum_meta, ReleaseAsset(str(checksum_meta["name"]), int(checksum_meta["size"]), str(checksum_meta["browser_download_url"]), pick(isinstance(checksum_meta["get"]("digest"), str), checksum_meta["get"]("digest"), nothing)), nothing)
+            yield ReleaseSelection(product, tag, date(release), (release["get"]("prerelease") == true), asset, (index > 0), checksum_asset)
+        }
+    }
+    yield nothing
+}
+
+craft _validate_github_download_url(url) {
+    make parsed := urllib["parse"]["urlparse"](url)
+    make host := (parsed["hostname"] or "")["lower"]()
+    make allowed := ((host == "github.com") or (host == "githubusercontent.com") or host["endswith"](".githubusercontent.com"))
+    if ((parsed["scheme"] != "https") or (not allowed) or parsed["username"] or parsed["password"]) {
+        # py-stmt: raise InstallerError('Refusing a release asset URL outside trusted HTTPS GitHub download hosts.')
+    }
+}
+
+# class _SafeDownloadRedirect(urllib.request.HTTPRedirectHandler)
+craft _SafeDownloadRedirect__redirect_request(self, req, fp, code, msg, headers, newurl) {
+    make _ := _validate_github_download_url(newurl)
+    make redirected := super()["redirect_request"](req, fp, code, msg, headers, newurl)
+    if redirected {
+        make _ := redirected["remove_header"]("Authorization")
+        make _ := redirected["remove_header"]("Cookie")
+    }
+    yield redirected
+}
+
+# class GitHubClient
+craft GitHubClient____init__(self, token, timeout) {
+    # py-assign: self.token = token or os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN')
+    vary _tmp_assign := (token or os["environ"]["get"]("GH_TOKEN") or os["environ"]["get"]("GITHUB_TOKEN"))
+    # py-assign: self.timeout = timeout
+    change _tmp_assign := timeout
+}
+
+craft GitHubClient___headers(self) {
+    make headers := {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if self["token"] {
+        # py-assign: headers['Authorization'] = f'Bearer {self.token}'
+        vary _tmp_assign := "Bearer " ++ text(self["token"])
+    }
+    yield headers
+}
+
+craft GitHubClient__list_releases(self, repository) {
+    if (not re["fullmatch"]("Ivan-VHS/[A-Za-z0-9_.-]+", repository)) {
+        # py-stmt: raise InstallerError(f'Repository is not allowed: {repository}')
+    }
+    make request := urllib["request"]["Request"](text(API_ROOT) ++ "/repos/" ++ text(repository) ++ "/releases?per_page=100", self["_headers"]())
+    # py-try
+    # py-with: urllib.request.urlopen(request, timeout=self.timeout)
+    make payload := json["loads"](response["read"]()["decode"]("utf-8"))
+    # py-except urllib.error.HTTPError
+    if (exc["code"] == 404) {
+        # py-stmt: raise InstallerError(f'No public release endpoint found for {repository}.') from exc
+    }
+    if (exc["code"] == 403) {
+        # py-stmt: raise InstallerError('GitHub API rate limit or access restriction. Set GH_TOKEN and retry.') from exc
+    }
+    # py-stmt: raise InstallerError(f'GitHub release lookup failed for {repository}: HTTP {exc.code}.') from exc
+    # py-except (urllib.error.URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError)
+    # py-stmt: raise InstallerError(f'Cannot retrieve releases for {repository}: {exc}') from exc
+    if (not isinstance(payload, list)) {
+        # py-stmt: raise InstallerError(f'GitHub returned an unexpected release catalog for {repository}.')
+    }
+    yield payload
+}
+
+craft GitHubClient__download_asset(self, asset, destination, require_checksum, fallback_sha256) {
+    make _ := _validate_github_download_url(asset["download_url"])
+    if ((asset["size"] <= 0) or (asset["size"] > MAX_DOWNLOAD_BYTES)) {
+        # py-stmt: raise InstallerError(f'Asset size is outside the allowed download limit: {asset.name}')
+    }
+    vary expected := asset["digest"]
+    if expected {
+        make match_py := re["fullmatch"]("sha256:([0-9a-fA-F]{64})", expected)
+        if (not match_py) {
+            # py-stmt: raise InstallerError(f'Unsupported or malformed GitHub asset digest for {asset.name}.')
+        }
+        change expected := match_py["group"](1)["lower"]()
+    }
+    if fallback_sha256 {
+        if (not re["fullmatch"]("[0-9a-fA-F]{64}", fallback_sha256)) {
+            # py-stmt: raise InstallerError(f'Malformed SHA-256 sidecar entry for {asset.name}.')
+        }
+        make fallback := fallback_sha256["lower"]()
+        if (expected and (expected != fallback)) {
+            # py-stmt: raise InstallerError(f'GitHub digest and SHA256SUMS.txt disagree for {asset.name}.')
+        }
+        change expected := (expected or fallback)
+    }
+    if (require_checksum and (not expected)) {
+        # py-stmt: raise InstallerError(f'{asset.name} has neither a GitHub asset digest nor a matching SHA256SUMS.txt entry.')
+    }
+    make request := urllib["request"]["Request"](asset["download_url"], {"User-Agent": USER_AGENT, "Accept": "application/octet-stream"})
+    make opener := urllib["request"]["build_opener"](_SafeDownloadRedirect())
+    # py-assign: digest, received = (hashlib.sha256(), 0)
+    vary _tmp_assign := [hashlib["sha256"](), 0]
+    make digest := _tmp_assign[0]
+    vary received := _tmp_assign[1]
+    # py-try
+    # py-with: opener.open(request, timeout=self.timeout), destination.open('wb')
+    make content_length := response["headers"]["get"]("Content-Length")
+    if (content_length and (int(content_length) > MAX_DOWNLOAD_BYTES)) {
+        # py-stmt: raise InstallerError('Release asset exceeds the maximum download size.')
+    }
+    while true {
+        make chunk := response["read"]((1024 * 1024))
+        if (not chunk) {
+            break
+        }
+        change received := (received + len(chunk))
+        if ((received > MAX_DOWNLOAD_BYTES) or (received > (asset["size"] + (1024 * 1024)))) {
+            # py-stmt: raise InstallerError('Download exceeded its declared or configured size limit.')
+        }
+        make _ := output["write"](chunk)
+        make _ := digest["update"](chunk)
+    }
+    # py-except InstallerError
+    # py-stmt: raise
+    # py-except (urllib.error.URLError, OSError, ValueError, TimeoutError)
+    # py-stmt: raise InstallerError(f'Download failed for {asset.name}: {exc}') from exc
+    if (received != asset["size"]) {
+        # py-stmt: raise InstallerError(f'Downloaded size mismatch for {asset.name}: expected {asset.size}, received {received}.')
+    }
+    make actual := digest["hexdigest"]()
+    if (expected and (actual != expected)) {
+        # py-stmt: raise InstallerError(f'SHA-256 verification failed for {asset.name}.')
+    }
+    yield [actual, bool(expected)]
+}
+
+craft _read_release_checksum(checksum_path, asset_name) {
+    # py-try
+    make lines := checksum_path["read_text"]("ascii")["splitlines"]()
+    # py-except (OSError, UnicodeDecodeError)
+    # py-stmt: raise InstallerError(f'Cannot read the release checksum file: {exc}') from exc
+    make matches := []
+    each line in lines {
+        make match_py := re["fullmatch"]("([0-9a-fA-F]{64})\\s+\\*?(.+)", line["strip"]())
+        if (match_py and (match_py["group"](2) == asset_name)) {
+            make _ := matches["append"](match_py["group"](1)["lower"]())
+        }
+    }
+    if (len(matches) != 1) {
+        # py-stmt: raise InstallerError(f'SHA256SUMS.txt must contain exactly one SHA-256 entry for {asset_name}.')
+    }
+    yield matches[0]
+}
+
+craft _safe_archive_path(root, member_name) {
+    if ((not member_name) or (" " in member_name)) {
+        # py-stmt: raise InstallerError('Archive contains an empty or invalid path.')
+    }
+    make normalised := member_name["replace"]("\\", "/")
+    if (normalised["startswith"]("/") or re["match"]("^[A-Za-z]:", normalised)) {
+        # py-stmt: raise InstallerError(f'Archive contains an absolute path: {member_name!r}')
+    }
+    make pure := PurePosixPath(normalised)
+    if any("(part == '..' for part in pure.parts)") {
+        # py-stmt: raise InstallerError(f'Archive path traversal rejected: {member_name!r}')
+    }
+    make parts := "[part for part in pure.parts if part not in {'', '.'}]"
+    if (not parts) {
+        # py-stmt: raise InstallerError('Archive contains a path that resolves to its extraction root.')
+    }
+    make target := root["joinpath"]()
+    # py-try
+    make _ := target["resolve"]()["relative_to"](root["resolve"]())
+    # py-except ValueError
+    # py-stmt: raise InstallerError(f'Archive path escapes the installation directory: {member_name!r}') from exc
+    yield target
+}
+
+craft _copy_limited(source, destination, total, member_size) {
+    if ((member_size < 0) or ((total + member_size) > MAX_EXTRACTED_BYTES)) {
+        # py-stmt: raise InstallerError('Archive exceeds the maximum expanded size.')
+    }
+    vary written := 0
+    # py-with: destination.open('xb')
+    while source["read"]((1024 * 1024)) {
+        change written := (written + len(chunk))
+        if (((total + written) > MAX_EXTRACTED_BYTES) or (written > member_size)) {
+            # py-stmt: raise InstallerError('Archive expanded beyond its declared or configured size.')
+        }
+        make _ := output["write"](chunk)
+    }
+    if (written != member_size) {
+        # py-stmt: raise InstallerError('Archive member size does not match its declared size.')
+    }
+    yield written
+}
+
+craft _safe_file_mode(mode) {
+    yield bin_op("BitOr", 420, bin_op("BitAnd", mode, 73))
+}
+
+craft extract_archive(archive_path, destination) {
+    make _ := destination["mkdir"](true, true)
+    vary total := 0
+    if zipfile["is_zipfile"](archive_path) {
+        # py-try
+        # py-with: zipfile.ZipFile(archive_path)
+        make infos := archive["infolist"]()
+        if (len(infos) > MAX_ARCHIVE_ENTRIES) {
+            # py-stmt: raise InstallerError('Archive contains too many entries.')
+        }
+        each info in infos {
+            vary target := _safe_archive_path(destination, info["filename"])
+            make mode := bin_op("BitAnd", bin_op("RShift", info["external_attr"], 16), 65535)
+            make kind := stat["S_IFMT"](mode)
+            if ((kind == stat["S_IFLNK"]) or (not (kind in [0, stat["S_IFREG"], stat["S_IFDIR"]]))) {
+                # py-stmt: raise InstallerError(f'Archive contains a link or special file: {info.filename!r}')
+            }
+            if info["is_dir"]() {
+                make _ := target["mkdir"](true, true)
+                continue
+            }
+            if target["exists"]() {
+                # py-stmt: raise InstallerError(f'Archive contains a duplicate path: {info.filename!r}')
+            }
+            make _ := target["parent"]["mkdir"](true, true)
+            # py-with: archive.open(info, 'r')
+            change total := (total + _copy_limited(source, target, total, info["file_size"]))
+            make _ := target["chmod"](_safe_file_mode(mode))
+        }
+        yield total
+        # py-except (zipfile.BadZipFile, RuntimeError, OSError)
+        if isinstance(exc, InstallerError) {
+            # py-stmt: raise
+        }
+        # py-stmt: raise InstallerError(f'Cannot safely extract ZIP archive: {exc}') from exc
+    }
+    # py-try
+    # py-with: tarfile.open(archive_path, mode='r:*')
+    make members := archive["getmembers"]()
+    if (len(members) > MAX_ARCHIVE_ENTRIES) {
+        # py-stmt: raise InstallerError('Archive contains too many entries.')
+    }
+    each member in members {
+        vary target := _safe_archive_path(destination, member["name"])
+        if member["isdir"]() {
+            make _ := target["mkdir"](true, true)
+            continue
+        }
+        if (not member["isfile"]()) {
+            # py-stmt: raise InstallerError(f'Archive contains a link or special file: {member.name!r}')
+        }
+        if target["exists"]() {
+            # py-stmt: raise InstallerError(f'Archive contains a duplicate path: {member.name!r}')
+        }
+        make _ := target["parent"]["mkdir"](true, true)
+        make source := archive["extractfile"](member)
+        if (source == nothing) {
+            # py-stmt: raise InstallerError(f'Cannot read archive member: {member.name!r}')
+        }
+        # py-with: source
+        change total := (total + _copy_limited(source, target, total, member["size"]))
+        make _ := target["chmod"](_safe_file_mode(member["mode"]))
+    }
+    yield total
+    # py-except InstallerError
+    # py-stmt: raise
+    # py-except (tarfile.TarError, OSError, EOFError)
+    # py-stmt: raise InstallerError(f'Cannot safely extract archive: {exc}') from exc
+}
+
+craft _read_optional_app_manifest(payload, product, host, expected_version, required) {
+    make manifest_path := (payload / "ivhs-app.json")
+    if (not manifest_path["exists"]()) {
+        if required {
+            # py-stmt: raise InstallerError(f'Standard IVHS package for {product.name} is missing ivhs-app.json.')
+        }
+        yield nothing
+    }
+    # py-try
+    make manifest := json["loads"](manifest_path["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    # py-stmt: raise InstallerError(f'Invalid ivhs-app.json in {product.name}: {exc}') from exc
+    if ((manifest["get"]("schema") != "ivhs.application-release") or (manifest["get"]("schema_version") != 1) or (manifest["get"]("publisher") != "Ivan-VHS") or (manifest["get"]("product_id") != product["product_id"]) or (manifest["get"]("repository") != product["repository"])) {
+        # py-stmt: raise InstallerError(f'ivhs-app.json does not match the IVHS release contract for {product.product_id}.')
+    }
+    if (expected_version and (manifest["get"]("version") != expected_version)) {
+        # py-stmt: raise InstallerError(f"Package version {manifest.get('version')!r} does not match release tag {expected_version!r}.")
+    }
+    make platform := manifest["get"]("platform")
+    if (not isinstance(platform, dict)) {
+        # py-stmt: raise InstallerError('ivhs-app.json must contain a platform object.')
+    }
+    if ((platform["get"]("os") != host["os_name"]) or (platform["get"]("architecture") != host["architecture"])) {
+        # py-stmt: raise InstallerError(f"Package platform {platform.get('os')}/{platform.get('architecture')} does not match this host {host.os_name}/{host.architecture}.")
+    }
+    make entrypoints := manifest["get"]("entrypoints")
+    if (not isinstance(entrypoints, dict)) {
+        # py-stmt: raise InstallerError('ivhs-app.json must contain an entrypoints object.')
+    }
+    make entrypoint := entrypoints["get"](host["os_name"])
+    if ((not isinstance(entrypoint, str)) or (not entrypoint)) {
+        # py-stmt: raise InstallerError(f'ivhs-app.json does not declare an entrypoint for {host.os_name}.')
+    }
+    if (not _safe_archive_path(payload, entrypoint)["exists"]()) {
+        # py-stmt: raise InstallerError(f'Declared application entrypoint does not exist: {entrypoint}')
+    }
+    yield entrypoint
+}
+
+# class Installer
+craft Installer____init__(self, client, products, host, install_root) {
+    # py-assign: self.client = client or GitHubClient()
+    vary _tmp_assign := (client or GitHubClient())
+    # py-assign: self.products = products or load_catalog()
+    change _tmp_assign := (products or load_catalog())
+    # py-assign: self.host = host or detect_host()
+    change _tmp_assign := (host or detect_host())
+    # py-assign: self.install_root = Path(install_root).expanduser() if install_root else default_install_root(self.host)
+    change _tmp_assign := pick(install_root, Path(install_root)["expanduser"](), default_install_root(self["host"]))
+}
+
+craft Installer__get_product(self, product_id) {
+    each product in self["products"] {
+        if (product["product_id"] == product_id) {
+            yield product
+        }
+    }
+    # py-stmt: raise InstallerError(f'Unknown application id: {product_id}')
+}
+
+craft Installer__resolve(self, product, include_prereleases) {
+    make selection := select_release(product, self["client"]["list_releases"](product["repository"]), self["host"], include_prereleases)
+    if (selection == nothing) {
+        make channel := pick(include_prereleases, "stable or preview", "stable")
+        # py-stmt: raise InstallerError(f'No {channel} portable package for {self.host.key} is published for {product.name}.')
+    }
+    yield selection
+}
+
+craft Installer__install(self, product_id, include_prereleases, require_checksum) {
+    make product := self["get_product"](product_id)
+    make selection := self["resolve"](product, include_prereleases)
+    make product_root := (self["install_root"] / product["product_id"])
+    make target := (product_root / selection["tag"])
+    if target["exists"]() {
+        yield InstallResult(product, selection["tag"], target, selection["asset"]["name"], "", false, true)
+    }
+    make _ := product_root["mkdir"](true, true)
+    # py-with: tempfile.TemporaryDirectory(prefix='.ivhs-stage-', dir=product_root)
+    make stage := Path(temp_name)
+    # py-assign: archive_path, payload = (stage / 'release-asset', stage / 'payload')
+    vary _tmp_assign := [(stage / "release-asset"), (stage / "payload")]
+    make archive_path := _tmp_assign[0]
+    make payload := _tmp_assign[1]
+    make _ := payload["mkdir"]()
+    vary fallback_sha256 := nothing
+    if (selection["checksum_asset"] != nothing) {
+        make checksum_path := (stage / "SHA256SUMS.txt")
+        make _ := self["client"]["download_asset"](selection["checksum_asset"], checksum_path, false)
+        change fallback_sha256 := _read_release_checksum(checksum_path, selection["asset"]["name"])
+    }
+    # py-assign: sha256, verified = self.client.download_asset(selection.asset, archive_path, require_checksum, fallback_sha256)
+    change _tmp_assign := self["client"]["download_asset"](selection["asset"], archive_path, require_checksum, fallback_sha256)
+    make sha256 := _tmp_assign[0]
+    make verified := _tmp_assign[1]
+    make expanded_bytes := extract_archive(archive_path, payload)
+    make entrypoint := _read_optional_app_manifest(payload, product, self["host"], selection["tag"], selection["asset"]["name"]["startswith"]("ivhs-"))
+    make metadata := {"schema_version": 1, "publisher": "Ivan-VHS", "product_id": product["product_id"], "name": product["name"], "repository": product["repository"], "release_tag": selection["tag"], "published_at": selection["published_at"], "asset": selection["asset"]["name"], "sha256": sha256, "publisher_checksum_verified": verified, "host": self["host"]["key"], "expanded_bytes": expanded_bytes, "entrypoint": entrypoint, "installed_at_utc": datetime["now"](timezone["utc"])["isoformat"]()}
+    make _ := (payload / "IVHS-INSTALL.json")["write_text"]((json["dumps"](metadata, 2) + "\n"), "utf-8")
+    if target["exists"]() {
+        # py-stmt: raise InstallerError(f'Installation target already exists: {target}')
+    }
+    make _ := os["replace"](payload, target)
+    yield InstallResult(product, selection["tag"], target, selection["asset"]["name"], sha256, verified, false)
+}

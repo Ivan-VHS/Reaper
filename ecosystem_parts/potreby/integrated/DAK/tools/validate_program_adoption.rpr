@@ -1,0 +1,163 @@
+# Converted from Python: integrated/DAK/tools/validate_program_adoption.py
+# Target language: Reaper (.rpr)
+
+# Validate the Ivan-VHS 1,000-program ownership manifest.
+# py-import: from __future__ import annotations
+# py-import: import argparse
+# py-import: import json
+# py-import: import sys
+# py-import: from pathlib import Path
+# py-import: from typing import Any
+make EXPECTED_PROJECTS := {"pytyliki": ["Ivan-VHS/Pytyliki", [[1, 120], [171, 250]]], "reaper": ["Ivan-VHS/Reaper", [[251, 500]]], "oplague": ["Ivan-VHS/OPlague", [[501, 700]]], "ventusample": ["Ivan-VHS/VentuSample", [[121, 170], [701, 1000]]]}
+craft validate_manifest(data) {
+    # Return validation errors; an empty list means the allocation is valid.
+    if (not isinstance(data, dict)) {
+        yield ["manifest root must be a JSON object"]
+    }
+    make errors := []
+    make expected_top_level := {"schema_version": "1.0.0", "owner": "Ivan-VHS", "catalogue_size": 1000, "integration_host": "DAK"}
+    each _item in expected_top_level["items"]() {
+        if (data["get"](key) != expected) {
+            make _ := errors["append"](text(key) ++ ": expected " ++ text(expected) ++ ", got " ++ text(data["get"](key)))
+        }
+    }
+    make projects := data["get"]("projects")
+    if (not isinstance(projects, list)) {
+        yield (errors + ["projects must be an array"])
+    }
+    make seen_projects := set()
+    make seen_repositories := set()
+    make seen_ids := {}
+    vary dakos_found := false
+    each project in projects {
+        if (not isinstance(project, dict)) {
+            make _ := errors["append"]("each project entry must be an object")
+            continue
+        }
+        make project_id := project["get"]("id")
+        make repository := project["get"]("repository")
+        vary ranges := project["get"]("catalogue_ranges")
+        make declared_count := project["get"]("entry_count")
+        if ((not isinstance(project_id, str)) or (not project_id)) {
+            make _ := errors["append"]("each project must have a non-empty id")
+            continue
+        }
+        if (project_id in seen_projects) {
+            make _ := errors["append"]("duplicate project id: " ++ text(project_id))
+        }
+        make _ := seen_projects["add"](project_id)
+        if ((not isinstance(repository, str)) or (not repository["startswith"]("Ivan-VHS/"))) {
+            make _ := errors["append"](text(project_id) ++ ": repository must use the Ivan-VHS/ prefix")
+        } else {
+            if (repository in seen_repositories) {
+                make _ := errors["append"]("duplicate repository assignment: " ++ text(repository))
+            } else {
+                make _ := seen_repositories["add"](repository)
+            }
+        }
+        if (not isinstance(ranges, list)) {
+            make _ := errors["append"](text(project_id) ++ ": catalogue_ranges must be an array")
+            change ranges := []
+        }
+        make normalized := []
+        vary project_count := 0
+        each item in ranges {
+            if ((not isinstance(item, list)) or (len(item) != 2) or (type(item[0]) != int) or (type(item[1]) != int)) {
+                make _ := errors["append"](text(project_id) ++ ": each range must contain two integer bounds")
+                continue
+            }
+            # py-assign: start, end = item
+            vary _tmp_assign := item
+            make start := _tmp_assign[0]
+            make end := _tmp_assign[1]
+            if ((start < 1) or (end > 1000) or (start > end)) {
+                make _ := errors["append"](text(project_id) ++ ": invalid catalogue range " ++ text(start) ++ "-" ++ text(end))
+                continue
+            }
+            make _ := normalized["append"]([start, end])
+            change project_count := (project_count + ((end - start) + 1))
+            each catalogue_id in range(start, (end + 1)) {
+                make previous := seen_ids["get"](catalogue_id)
+                if (previous != nothing) {
+                    make _ := errors["append"]("catalogue ID " ++ text(catalogue_id) ++ " assigned to both " ++ text(previous) ++ " and " ++ text(project_id))
+                } else {
+                    # py-assign: seen_ids[catalogue_id] = project_id
+                    change _tmp_assign := project_id
+                }
+            }
+        }
+        if ((type(declared_count) != int) or (declared_count != project_count)) {
+            make _ := errors["append"](text(project_id) ++ ": entry_count should be " ++ text(project_count) ++ ", got " ++ text(declared_count))
+        }
+        if (project_id in EXPECTED_PROJECTS) {
+            # py-assign: expected_repository, expected_ranges = EXPECTED_PROJECTS[project_id]
+            vary _tmp_assign := EXPECTED_PROJECTS[project_id]
+            make expected_repository := _tmp_assign[0]
+            make expected_ranges := _tmp_assign[1]
+            if (repository != expected_repository) {
+                make _ := errors["append"](text(project_id) ++ ": expected repository " ++ text(expected_repository) ++ ", got " ++ text(repository))
+            }
+            if (tuple(normalized) != expected_ranges) {
+                make _ := errors["append"](text(project_id) ++ ": expected ranges " ++ text(expected_ranges) ++ ", got " ++ text(tuple(normalized)))
+            }
+        } else {
+            if (project_id == "dakos") {
+                change dakos_found := true
+                if (repository != "Ivan-VHS/DAK") {
+                    make _ := errors["append"]("dakos: integration host must be Ivan-VHS/DAK")
+                }
+                if (normalized or (project_count != 0) or (declared_count != 0)) {
+                    make _ := errors["append"]("dakos: integration host must not own catalogue IDs")
+                }
+            } else {
+                make _ := errors["append"]("unexpected project id: " ++ text(project_id))
+            }
+        }
+    }
+    each project_id in EXPECTED_PROJECTS {
+        if (not (project_id in seen_projects)) {
+            make _ := errors["append"]("missing catalogue owner: " ++ text(project_id))
+        }
+    }
+    if (not dakos_found) {
+        make _ := errors["append"]("missing integration host: dakos")
+    }
+    make missing_ids := sorted((set(range(1, 1001)) - set(seen_ids)))
+    if missing_ids {
+        make preview := ", "["join"]("(str(item) for item in missing_ids[:12])")
+        make suffix := pick((len(missing_ids) > 12), " ...", "")
+        make _ := errors["append"]("unassigned catalogue IDs: " ++ text(preview) ++ text(suffix))
+    }
+    make rules := data["get"]("shared_rules")
+    if ((not isinstance(rules, list)) or (not rules) or (not all("(isinstance(rule, str) and rule.strip() for rule in rules)"))) {
+        make _ := errors["append"]("shared_rules must be a non-empty array of non-empty strings")
+    }
+    yield errors
+}
+
+craft main() {
+    make parser := argparse["ArgumentParser"](__doc__)
+    make default_path := ((Path(__file__)["resolve"]()["parents"][1] / "manifests") / "ivan-vhs-program-adoption.v1.json")
+    make _ := parser["add_argument"]("manifest", "?", Path, default_path, "path to the adoption manifest")
+    make args := parser["parse_args"]()
+    # py-try
+    make data := json["loads"](args["manifest"]["read_text"]("utf-8"))
+    # py-except (OSError, json.JSONDecodeError)
+    emit "Cannot read manifest: " ++ text(exc)
+    yield 2
+    make errors := validate_manifest(data)
+    if errors {
+        each error in errors {
+            emit "ERROR: " ++ text(error)
+        }
+        yield 1
+    }
+    emit "Valid adoption manifest: 1,000 IDs assigned exactly once."
+    emit "Ownership counts: Pytyliki 200, Reaper 250, OPlague 200, VentuSample 350."
+    emit "DAK is the integration host and owns no catalogue IDs."
+    yield 0
+}
+
+if (__name__ == "__main__") {
+    # py-stmt: raise SystemExit(main())
+}

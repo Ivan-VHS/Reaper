@@ -1,0 +1,255 @@
+# Converted from Python: integrated/Reaper/tests/test_backend.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import asyncio
+# py-import: import json
+# py-import: import tempfile
+# py-import: import unittest
+# py-import: from pathlib import Path
+# py-import: from reaper.backend import BackendConfig, BackendServer
+# py-import: from reaper.backend_store import BackendStore, BackendStoreError
+# py-import: from reaper.backend_service import BackendService
+# async function
+craft send_request(server, method, path) {
+    make body := pick((payload == nothing), "b''", json["dumps"](payload)["encode"]("utf-8"))
+    make headers := {"Host": "127.0.0.1", "Connection": "close"}
+    if (payload != nothing) {
+        # py-assign: headers['Content-Type'] = 'application/json'
+        vary _tmp_assign := "application/json"
+        # py-assign: headers['Content-Length'] = str(len(body))
+        vary _tmp_assign := str(len(body))
+    }
+    if (token != nothing) {
+        # py-assign: headers['Authorization'] = f'Bearer {token}'
+        vary _tmp_assign := "Bearer " ++ text(token)
+    }
+    if (idempotency_key != nothing) {
+        # py-assign: headers['Idempotency-Key'] = idempotency_key
+        vary _tmp_assign := idempotency_key
+    }
+    make lines := [text(method) ++ " " ++ text(path) ++ " HTTP/1.1"]
+    make _ := lines["extend"]("(f'{name}: {value}' for name, value in headers.items())")
+    make request := (("\r\n"["join"](lines) + "\r\n\r\n")["encode"]("ascii") + body)
+    # py-assign: reader, writer = await asyncio.open_connection(*server.address)
+    vary _tmp_assign := asyncio["open_connection"]()
+    make reader := _tmp_assign[0]
+    make writer := _tmp_assign[1]
+    make _ := writer["write"](request)
+    make _ := writer["drain"]()
+    make raw_headers := asyncio["wait_for"](reader["readuntil"]("b'\\r\\n\\r\\n'"), 3)
+    make header_lines := raw_headers["decode"]("latin-1")["split"]("\r\n")
+    make status := int(header_lines[0]["split"](" ")[1])
+    make response_headers := {}
+    each line in header_lines[slice_range(1, nothing)] {
+        if (":" in line) {
+            # py-assign: name, value = line.split(':', 1)
+            change _tmp_assign := line["split"](":", 1)
+            make name := _tmp_assign[0]
+            make value := _tmp_assign[1]
+            # py-assign: response_headers[name.lower()] = value.strip()
+            change _tmp_assign := value["strip"]()
+        }
+    }
+    make response_body := asyncio["wait_for"](reader["readexactly"](int(response_headers["content-length"])), 3)
+    make _ := writer["close"]()
+    make _ := writer["wait_closed"]()
+    yield [status, response_headers, json["loads"](response_body["decode"]("utf-8"))]
+}
+
+# class BackendServiceTests(unittest.TestCase)
+craft BackendServiceTests__test_json_result_serializer_handles_nested_values_and_non_finite_numbers(self) {
+    make result := BackendService["_json_safe"]({"items": [1, 2], "invalid": float("nan")})
+    make _ := self["assertEqual"](result["items"], [1, 2])
+    make _ := self["assertIsNone"](result["invalid"])
+}
+
+craft BackendServiceTests__test_json_result_serializer_enforces_a_total_item_budget(self) {
+    make result := BackendService["_json_safe"]("[[0] * 10000 for _ in range(3)]")
+    make _ := self["assertIsInstance"](result, list)
+    make _ := self["assertEqual"](result[2], {"type": "item_limit"})
+}
+
+# class BackendStoreTests(unittest.TestCase)
+craft BackendStoreTests__test_idempotency_replay_and_payload_conflict(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make path := (Path(directory) / "backend.sqlite3")
+    make store := BackendStore(path)
+    make fingerprint := ("a" * 64)
+    make claim := store["reserve"]("check", "request-1", fingerprint)
+    make _ := self["assertEqual"](claim["state"], "claimed")
+    make _ := store["complete"]("check", "request-1", fingerprint, (claim["owner"] or ""), 200, {"ok": true, "diagnostics": []})
+    make replay := store["reserve"]("check", "request-1", fingerprint)
+    make conflict := store["reserve"]("check", "request-1", ("b" * 64))
+    make _ := store["close"]()
+    make _ := self["assertEqual"](replay["state"], "cached")
+    make _ := self["assertEqual"](replay["status_code"], 200)
+    make _ := self["assertEqual"](replay["response"], {"ok": true, "diagnostics": []})
+    make _ := self["assertEqual"](conflict["state"], "conflict")
+}
+
+craft BackendStoreTests__test_pending_claim_is_not_granted_twice(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make store := BackendStore((Path(directory) / "backend.sqlite3"))
+    make first := store["reserve"]("run", "same-key", ("c" * 64))
+    make second := store["reserve"]("run", "same-key", ("c" * 64))
+    make _ := store["abandon"]("run", "same-key", (first["owner"] or ""))
+    make third := store["reserve"]("run", "same-key", ("c" * 64))
+    make _ := store["close"]()
+    make _ := self["assertEqual"](first["state"], "claimed")
+    make _ := self["assertEqual"](second["state"], "pending")
+    make _ := self["assertEqual"](third["state"], "claimed")
+}
+
+craft BackendStoreTests__test_backup_is_atomically_published_and_verified(self) {
+    # py-with: tempfile.TemporaryDirectory()
+    make root := Path(directory)
+    make store := BackendStore((root / "backend.sqlite3"))
+    make claim := store["reserve"]("check", "backup-key", ("d" * 64))
+    make _ := store["complete"]("check", "backup-key", ("d" * 64), (claim["owner"] or ""), 200, {"ok": true})
+    make backup := store["backup"]((root / "backup.sqlite3"))
+    make _ := self["assertTrue"](backup["is_file"]())
+    make _ := store["close"]()
+    make restored := BackendStore(backup)
+    make _ := self["assertEqual"](restored["integrity_check"](), "ok")
+    make _ := self["assertEqual"](restored["reserve"]("check", "backup-key", ("d" * 64))["state"], "cached")
+    make _ := restored["close"]()
+}
+
+# class BackendServerTests(unittest.TestCase)
+craft BackendServerTests__test_backend_refuses_non_loopback_binding(self) {
+    # py-with: self.assertRaisesRegex(ValueError, 'loopback')
+    make _ := BackendConfig("0.0.0.0")
+}
+
+craft BackendServerTests__test_http_api_auth_idempotency_metrics_and_restricted_run(self) {
+    # async function
+    craft exercise(root) {
+        make token := ("t" * 48)
+        make config := BackendConfig("127.0.0.1", 0, (root / "backend.sqlite3"), token, true, 2, 2, 8192, 4096)
+        make server := BackendServer(config)
+        make _ := server["start"]()
+        # py-try
+        # py-assign: status, _headers, body = await send_request(server, 'GET', '/healthz')
+        vary _tmp_assign := send_request(server, "GET", "/healthz")
+        make status := _tmp_assign[0]
+        make _headers := _tmp_assign[1]
+        make body := _tmp_assign[2]
+        make _ := self["assertEqual"](status, 200)
+        make _ := self["assertEqual"](body["status"], "alive")
+        # py-assign: status, _headers, _body = await send_request(server, 'GET', '/v1/info')
+        change _tmp_assign := send_request(server, "GET", "/v1/info")
+        change status := _tmp_assign[0]
+        change _headers := _tmp_assign[1]
+        make _body := _tmp_assign[2]
+        make _ := self["assertEqual"](status, 401)
+        make source := "make answer := 42\nsay(answer)\n"
+        # py-assign: status, headers, result = await send_request(server, 'POST', '/v1/check', payload={'source': source}, token=token, idempotency_key='check-1')
+        change _tmp_assign := send_request(server, "POST", "/v1/check", {"source": source}, token, "check-1")
+        change status := _tmp_assign[0]
+        make headers := _tmp_assign[1]
+        make result := _tmp_assign[2]
+        make _ := self["assertEqual"](status, 200)
+        make _ := self["assertTrue"](result["ok"])
+        make _ := self["assertIn"]("request_id", result)
+        # py-assign: replay_status, replay_headers, replay = await send_request(server, 'POST', '/v1/check', payload={'source': source}, token=token, idempotency_key='check-1')
+        change _tmp_assign := send_request(server, "POST", "/v1/check", {"source": source}, token, "check-1")
+        make replay_status := _tmp_assign[0]
+        make replay_headers := _tmp_assign[1]
+        make replay := _tmp_assign[2]
+        make _ := self["assertEqual"](replay_status, 200)
+        make _ := self["assertEqual"](replay_headers["idempotency-replayed"], "true")
+        make _ := self["assertEqual"](replay["diagnostics"], result["diagnostics"])
+        # py-assign: conflict_status, _headers, conflict = await send_request(server, 'POST', '/v1/check', payload={'source': 'make other := 7\n'}, token=token, idempotency_key='check-1')
+        change _tmp_assign := send_request(server, "POST", "/v1/check", {"source": "make other := 7\n"}, token, "check-1")
+        make conflict_status := _tmp_assign[0]
+        change _headers := _tmp_assign[1]
+        make conflict := _tmp_assign[2]
+        make _ := self["assertEqual"](conflict_status, 409)
+        make _ := self["assertEqual"](conflict["error"]["code"], "idempotency_conflict")
+        # py-assign: run_status, _headers, run_result = await send_request(server, 'POST', '/v1/run', payload={'source': source}, token=token, idempotency_key='run-1')
+        change _tmp_assign := send_request(server, "POST", "/v1/run", {"source": source}, token, "run-1")
+        make run_status := _tmp_assign[0]
+        change _headers := _tmp_assign[1]
+        make run_result := _tmp_assign[2]
+        make _ := self["assertEqual"](run_status, 200)
+        make _ := self["assertEqual"](run_result["output"], ["42"])
+        make _ := self["assertTrue"](run_result["ok"])
+        # py-assign: replay_run_status, replay_run_headers, replay_run = await send_request(server, 'POST', '/v1/run', payload={'source': source}, token=token, idempotency_key='run-1')
+        change _tmp_assign := send_request(server, "POST", "/v1/run", {"source": source}, token, "run-1")
+        make replay_run_status := _tmp_assign[0]
+        make replay_run_headers := _tmp_assign[1]
+        make replay_run := _tmp_assign[2]
+        make _ := self["assertEqual"](replay_run_status, 200)
+        make _ := self["assertEqual"](replay_run_headers["idempotency-replayed"], "true")
+        make _ := self["assertEqual"](replay_run["output"], run_result["output"])
+        # py-assign: import_status, _headers, import_result = await send_request(server, 'POST', '/v1/run', payload={'source': 'import "other.rpr"\n'}, token=token, idempotency_key='run-import')
+        change _tmp_assign := send_request(server, "POST", "/v1/run", {"source": "import \"other.rpr\"\n"}, token, "run-import")
+        make import_status := _tmp_assign[0]
+        change _headers := _tmp_assign[1]
+        make import_result := _tmp_assign[2]
+        make _ := self["assertEqual"](import_status, 422)
+        make _ := self["assertEqual"](import_result["error"]["code"], "restricted_effect")
+        make blocked_json_path := (root / "backend-must-not-create.json")
+        each _item in enumerate(["write_json(\"" ++ text(blocked_json_path["as_posix"]()) ++ "\", [1, 2, 3])\n", "read_json(\"" ++ text(blocked_json_path["as_posix"]()) ++ "\")\n", "oplage_compare(1, 2, \"untrusted-native-library.so\")\n", "pytyliki_embedded_profiles(\"untrusted-native-library.so\")\n"]) {
+            # py-assign: restricted_status, _headers, _restricted_result = await send_request(server, 'POST', '/v1/run', payload={'source': restricted_source}, token=token, idempotency_key=f'restricted-{index}')
+            change _tmp_assign := send_request(server, "POST", "/v1/run", {"source": restricted_source}, token, "restricted-" ++ text(index))
+            make restricted_status := _tmp_assign[0]
+            change _headers := _tmp_assign[1]
+            make _restricted_result := _tmp_assign[2]
+            make _ := self["assertEqual"](restricted_status, 422)
+        }
+        make _ := self["assertFalse"](blocked_json_path["exists"]())
+        # py-assign: metrics_status, _headers, metrics = await send_request(server, 'GET', '/v1/metrics', token=token)
+        change _tmp_assign := send_request(server, "GET", "/v1/metrics", token)
+        make metrics_status := _tmp_assign[0]
+        change _headers := _tmp_assign[1]
+        make metrics := _tmp_assign[2]
+        make _ := self["assertEqual"](metrics_status, 200)
+        make _ := self["assertGreaterEqual"](metrics["requests"]["total"], 7)
+        make _ := self["assertIn"]("p95", metrics["latency_ms"])
+        make _ := self["assertIn"]("active", metrics["workers"])
+        make _ := self["assertIn"]("cpu_seconds", metrics["process"])
+        make _ := self["assertIn"]("max_rss_bytes", metrics["process"])
+        make _ := self["assertIn"]("sqlite_bytes", metrics["storage"])
+        make _ := self["assertIn"]("received", metrics["network_bytes"])
+        # py-assign: ready_status, _headers, ready = await send_request(server, 'GET', '/readyz')
+        change _tmp_assign := send_request(server, "GET", "/readyz")
+        make ready_status := _tmp_assign[0]
+        change _headers := _tmp_assign[1]
+        make ready := _tmp_assign[2]
+        make _ := self["assertEqual"](ready_status, 200)
+        make _ := self["assertEqual"](ready["status"], "ready")
+        # py-finally
+        make _ := server["close"]()
+    }
+
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := asyncio["run"](exercise(Path(directory)))
+}
+
+craft BackendServerTests__test_run_is_disabled_by_default(self) {
+    # async function
+    craft exercise(root) {
+        make token := ("u" * 48)
+        make server := BackendServer(BackendConfig(0, (root / "backend.sqlite3"), token, 8192, 4096))
+        make _ := server["start"]()
+        # py-try
+        # py-assign: status, _headers, body = await send_request(server, 'POST', '/v1/run', payload={'source': 'say(1)\n'}, token=token, idempotency_key='disabled-run')
+        vary _tmp_assign := send_request(server, "POST", "/v1/run", {"source": "say(1)\n"}, token, "disabled-run")
+        make status := _tmp_assign[0]
+        make _headers := _tmp_assign[1]
+        make body := _tmp_assign[2]
+        make _ := self["assertEqual"](status, 403)
+        make _ := self["assertEqual"](body["error"]["code"], "execution_disabled")
+        # py-finally
+        make _ := server["close"]()
+    }
+
+    # py-with: tempfile.TemporaryDirectory()
+    make _ := asyncio["run"](exercise(Path(directory)))
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

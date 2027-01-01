@@ -1,0 +1,98 @@
+# Converted from Python: tests/test_industry_delivery_standard_2026.py
+# Target language: Reaper (.rpr)
+
+# py-import: import json
+# py-import: import unittest
+# py-import: from pathlib import Path
+make ROOT := Path(__file__)["resolve"]()["parents"][1]
+make STANDARD_PATH := ((ROOT / "distribution") / "industry-delivery-standard-2026.v1.json")
+make SCHEMA_PATH := ((ROOT / "schemas") / "industry-delivery-standard-2026.v1.schema.json")
+# class IndustryDeliveryStandard2026Tests(unittest.TestCase)
+# @classmethod
+craft IndustryDeliveryStandard2026Tests__setUpClass(cls) {
+    # py-assign: cls.standard = json.loads(STANDARD_PATH.read_text(encoding='utf-8'))
+    vary _tmp_assign := json["loads"](STANDARD_PATH["read_text"]("utf-8"))
+    # py-assign: cls.schema = json.loads(SCHEMA_PATH.read_text(encoding='utf-8'))
+    change _tmp_assign := json["loads"](SCHEMA_PATH["read_text"]("utf-8"))
+}
+
+craft IndustryDeliveryStandard2026Tests__test_contract_identity_and_schema_are_versioned(self) {
+    make _ := self["assertEqual"](self["standard"]["schema"], "ventusample.industry-delivery-standard.v1")
+    make _ := self["assertEqual"](self["standard"]["version"], 1)
+    make _ := self["assertEqual"](self["standard"]["standard_year"], 2026)
+    make _ := self["assertEqual"](self["schema"]["$schema"], "https://json-schema.org/draft/2020-12/schema")
+}
+
+craft IndustryDeliveryStandard2026Tests__test_default_sample_delivery_is_pcm24_wav_at_48khz(self) {
+    make delivery := self["standard"]["global_delivery"]
+    make _ := self["assertEqual"](delivery["container"], "WAV")
+    make _ := self["assertEqual"](delivery["encoding"], "integer_pcm")
+    make _ := self["assertEqual"](delivery["bit_depth"], 24)
+    make _ := self["assertEqual"](delivery["preferred_sample_rate_hz"], 48000)
+    make _ := self["assertIn"](44100, delivery["accepted_sample_rates_hz"])
+    make _ := self["assertIn"](48000, delivery["accepted_sample_rates_hz"])
+    make _ := self["assertEqual"](delivery["accepted_channels"], [1, 2])
+}
+
+craft IndustryDeliveryStandard2026Tests__test_sample_assets_do_not_receive_broadcast_loudness_target(self) {
+    make loudness := self["standard"]["global_delivery"]["loudness"]
+    make _ := self["assertIsNone"](loudness["target_lufs"])
+    make _ := self["assertEqual"](loudness["mode"], "preserve_source_dynamics")
+    make broadcast := self["standard"]["profiles"]["broadcast_programme"]["loudness"]
+    make _ := self["assertEqual"](broadcast["standard"], "EBU R 128")
+    make _ := self["assertEqual"](broadcast["integrated_target_lufs"], (-23.0))
+    make _ := self["assertEqual"](broadcast["maximum_true_peak_dbtp"], (-1.0))
+}
+
+craft IndustryDeliveryStandard2026Tests__test_true_peak_requires_qualified_measurement(self) {
+    make true_peak := self["standard"]["global_delivery"]["true_peak"]
+    make _ := self["assertLessEqual"](true_peak["maximum_dbtp"], (-1.0))
+    make _ := self["assertGreaterEqual"](true_peak["minimum_oversampling_factor"], 4)
+    make _ := self["assertTrue"](true_peak["evidence_required"])
+}
+
+craft IndustryDeliveryStandard2026Tests__test_release_requires_rights_and_file_identity_evidence(self) {
+    make manifest := self["standard"]["manifest"]
+    make _ := self["assertTrue"](manifest["sha256_must_match_file_bytes"])
+    make _ := self["assertTrue"](manifest["paths_must_be_relative_and_contained"])
+    make _ := self["assertTrue"](manifest["rights_must_allow_redistribution"])
+    make _ := self["assertTrue"](manifest["rights_must_allow_derivatives"])
+    make _ := self["assertEqual"](manifest["rights_release_statuses"], ["original", "licensed", "public_domain"])
+}
+
+craft IndustryDeliveryStandard2026Tests__test_loop_and_stem_profiles_have_specific_invariants(self) {
+    make loop := self["standard"]["profiles"]["loop"]
+    make _ := self["assertIn"]("loop_grid_verified", loop["required_metadata"])
+    make _ := self["assertEqual"](loop["grid_alignment"]["tolerance_frames"], 1)
+    make _ := self["assertTrue"](loop["grid_alignment"]["manual_loop_audition"])
+    make stems := self["standard"]["profiles"]["stem_bundle"]
+    make _ := self["assertEqual"](stems["alignment_tolerance_frames"], 0)
+    make _ := self["assertTrue"](any("('identical frame count' in item for item in stems['bundle_invariants'])"))
+}
+
+craft IndustryDeliveryStandard2026Tests__test_splice_destination_policy_is_not_misrepresented_as_global(self) {
+    make splice := self["standard"]["profiles"]["splice_sounds_2026"]
+    make _ := self["assertEqual"](splice["destination"], "Splice Sounds")
+    make _ := self["assertFalse"](splice["content_origin"]["generative_ai_audio_allowed"])
+    make _ := self["assertTrue"](splice["content_origin"]["human_made_content_required"])
+    make _ := self["assertIn"]("distributor", self["standard"]["positioning"]["rule"])
+}
+
+craft IndustryDeliveryStandard2026Tests__test_technical_score_cannot_override_mandatory_failures(self) {
+    make decision := self["standard"]["quality_decision"]
+    make _ := self["assertEqual"](decision["technical_score"], "diagnostic_only")
+    make _ := self["assertEqual"](decision["release_statuses"], ["PASS", "HOLD", "FAIL"])
+    make _ := self["assertIn"]("rights_unknown_or_restricted", decision["fail_conditions"])
+    make _ := self["assertIn"]("hash_mismatch", decision["fail_conditions"])
+    make _ := self["assertIn"]("human_listening_review_approved", decision["pass_requires"])
+}
+
+craft IndustryDeliveryStandard2026Tests__test_receipt_is_evidence_not_a_signed_certificate(self) {
+    make receipt := self["standard"]["quality_decision"]["receipt"]
+    make _ := self["assertEqual"](receipt["filename"], "ventusample_quality_receipt.json")
+    make _ := self["assertIn"]("future capability", receipt["signed_release_receipt"])
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

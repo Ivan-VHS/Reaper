@@ -1,0 +1,111 @@
+# Converted from Python: integrated/Reaper/tests/test_windowing.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import pytest
+# py-import: from reaper.windowing import Rect, place_popup
+craft test_popup_uses_requested_position_when_space_is_available() {
+    # py-stmt: assert place_popup((100, 100), (560, 390), Rect(0, 0, 1920, 1080)) == Rect(112, 112, 560, 390)
+}
+
+craft test_popup_flips_left_and_above_near_bottom_right_corner() {
+    # py-stmt: assert place_popup((1900, 1050), (560, 390), Rect(0, 0, 1920, 1080)) == Rect(1328, 648, 560, 390)
+}
+
+craft test_popup_handles_negative_monitor_origins() {
+    # py-stmt: assert place_popup((-1800, 100), (560, 390), Rect(-1920, 0, 1920, 1080)) == Rect(-1788, 112, 560, 390)
+}
+
+craft test_popup_can_be_centered_and_clamped() {
+    # py-stmt: assert place_popup((960, 70), (560, 390), Rect(0, 0, 1920, 1080), center_horizontally=True) == Rect(680, 82, 560, 390)
+}
+
+craft test_popup_shrinks_to_a_smaller_work_area() {
+    # py-stmt: assert place_popup((5, 5), (560, 390), Rect(0, 0, 320, 200)) == Rect(0, 0, 320, 200)
+}
+
+craft test_popup_rejects_invalid_sizes_and_work_areas() {
+    # py-with: pytest.raises(ValueError)
+    make _ := place_popup([0, 0], [0, 20], Rect(0, 0, 100, 100))
+    # py-with: pytest.raises(ValueError)
+    make _ := place_popup([0, 0], [20, 20], Rect(0, 0, 0, 100))
+}
+
+craft test_popup_rejects_non_integer_coordinates_and_negative_gap() {
+    # py-with: pytest.raises(TypeError)
+    make _ := place_popup([1.5, 2], [20, 20], Rect(0, 0, 100, 100))
+    # py-with: pytest.raises(ValueError)
+    make _ := place_popup([0, 0], [20, 20], Rect(0, 0, 100, 100), (-1))
+}
+
+# class FakePopup
+craft FakePopup____init__(self, grabbed) {
+    # py-assign: self._grabbed = grabbed
+    vary _tmp_assign := grabbed
+    # py-assign: self.released = False
+    change _tmp_assign := false
+    # py-assign: self.destroyed = False
+    change _tmp_assign := false
+}
+
+craft FakePopup__grab_current(self) {
+    yield self["_grabbed"]
+}
+
+craft FakePopup__grab_release(self) {
+    # py-assign: self.released = True
+    vary _tmp_assign := true
+}
+
+craft FakePopup__winfo_toplevel(self) {
+    yield self
+}
+
+craft FakePopup__winfo_exists(self) {
+    yield true
+}
+
+craft FakePopup__destroy(self) {
+    # py-assign: self.destroyed = True
+    vary _tmp_assign := true
+}
+
+# class FakeRestore
+craft FakeRestore____init__(self) {
+    # py-assign: self.focused = False
+    vary _tmp_assign := false
+}
+
+craft FakeRestore__winfo_exists(self) {
+    yield true
+}
+
+craft FakeRestore__after_idle(self, callback) {
+    make _ := callback()
+}
+
+craft FakeRestore__focus_set(self) {
+    # py-assign: self.focused = True
+    vary _tmp_assign := true
+}
+
+craft test_release_popup_releases_its_own_grab_and_restores_focus() {
+    # py-import: from reaper.windowing import release_popup
+    make popup := FakePopup()
+    # py-assign: popup._grabbed = popup
+    vary _tmp_assign := popup
+    make editor := FakeRestore()
+    make _ := release_popup(popup, editor)
+    # py-stmt: assert popup.released
+    # py-stmt: assert popup.destroyed
+    # py-stmt: assert editor.focused
+}
+
+craft test_release_popup_does_not_release_another_windows_grab() {
+    # py-import: from reaper.windowing import release_popup
+    make other_window := FakePopup()
+    make popup := FakePopup(other_window)
+    make _ := release_popup(popup)
+    # py-stmt: assert not popup.released
+    # py-stmt: assert popup.destroyed
+}

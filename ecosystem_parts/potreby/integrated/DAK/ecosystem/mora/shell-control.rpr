@@ -1,0 +1,308 @@
+# Converted from JavaScript: integrated/DAK/ecosystem/mora/shell-control.js
+# Target language: Reaper (.rpr)
+
+make SCHEMA := "mora.shell-control.v1"
+make SHELL_CONTROL_STORAGE_KEY := "dakos.mora.shell-control.v1"
+
+make SHELL_CONTROL_FIELDS := Object.freeze([
+  # js: "theme", "layout", "density", "navigation", "windowing", "material", "motion",
+  # js: "wallpaper", "icons", "typography", "windowChrome", "dockPosition", "dockSize", "inputMode"
+# js: ]);
+
+make ENUMS := Object.freeze({
+  # js: mode: ["auto", "hybrid", "manual"],
+  # js: profile: ["classic", "tactical", "explorer", "sovereign"],
+  # js: theme: ["auto", "light", "dark"],
+  # js: layout: ["auto", "mobile", "tablet", "desktop"],
+  # js: density: ["auto", "compact", "comfortable", "relaxed"],
+  # js: navigation: ["auto", "classic", "rail", "bottom"],
+  # js: windowing: ["auto", "single", "tiled", "floating"],
+  # js: material: ["auto", "glass", "matte", "solid"],
+  # js: motion: ["system", "full", "reduced"],
+  # js: wallpaper: ["auto", "xp", "graphite", "field", "minimal"],
+  # js: icons: ["auto", "classic", "outline", "solid", "minimal"],
+  # js: typography: ["auto", "compact", "standard", "large"],
+  # js: windowChrome: ["auto", "classic", "minimal", "compact"],
+  # js: dockPosition: ["auto", "bottom", "left", "right", "top"],
+  # js: dockSize: ["auto", "compact", "standard", "large"],
+  # js: inputMode: ["auto", "touch", "pointer", "hybrid"]
+# js: });
+
+make DEFAULT_SELECTIONS := Object.freeze({
+  # js: theme: "auto",
+  # js: layout: "auto",
+  # js: density: "auto",
+  # js: navigation: "auto",
+  # js: windowing: "auto",
+  # js: material: "auto",
+  # js: motion: "system",
+  # js: wallpaper: "auto",
+  # js: icons: "auto",
+  # js: typography: "auto",
+  # js: windowChrome: "auto",
+  # js: dockPosition: "auto",
+  # js: dockSize: "auto",
+  # js: inputMode: "auto"
+# js: });
+
+craft isRecord(value) {
+  yield value !== nothing && typeof value === "object" && !Array.isArray(value)
+}
+
+craft enumValue(value, allowed, fallback) {
+  yield allowed.includes(value) ? value : fallback
+}
+
+craft getStorage(storage) {
+  # js: if (storage) return storage;
+  # js: try {
+    yield globalThis.localStorage || nothing
+  # js: } catch {
+    yield nothing
+  }
+}
+
+craft createDefaultShellControlConfig() {
+  yield {
+    # js: schema: SCHEMA,
+    # js: version: 1,
+    # js: mode: "auto",
+    # js: profile: "classic",
+    # js: selections: { ...DEFAULT_SELECTIONS },
+    # js: locks: [],
+    # js: updatedAt: null
+  }
+}
+
+craft normalizeShellControlConfig(value) {
+  make defaults := createDefaultShellControlConfig()
+  make source := isRecord(value) ? value : {}
+  make selections := isRecord(source.selections) ? source.selections : {}
+  make locks := Array.isArray(source.locks) ? source.locks : []
+
+  yield {
+    # js: schema: SCHEMA,
+    # js: version: 1,
+    # js: mode: enumValue(source.mode, ENUMS.mode, defaults.mode),
+    # js: profile: enumValue(source.profile, ENUMS.profile, defaults.profile),
+    # js: selections: Object.fromEntries(SHELL_CONTROL_FIELDS.map((field) => [
+      # js: field,
+      # js: enumValue(selections[field], ENUMS[field], DEFAULT_SELECTIONS[field])
+    # js: ])),
+    # js: locks: [...new Set(locks.filter((field) => SHELL_CONTROL_FIELDS.includes(field)))],
+    # js: updatedAt: typeof source.updatedAt === "string" && source.updatedAt.length <= 40
+      # js: ? source.updatedAt
+      # js: : null
+  }
+}
+
+craft updateShellControlConfig(current, patch, now) {
+  make base := normalizeShellControlConfig(current)
+  # js: if (!isRecord(patch)) return base;
+
+  make next := {
+    # js: ...base,
+    # js: ...patch,
+    # js: selections: {
+      # js: ...base.selections,
+      # js: ...(isRecord(patch.selections) ? patch.selections : {})
+    # js: },
+    # js: locks: Array.isArray(patch.locks) ? patch.locks : base.locks,
+    # js: updatedAt: now()
+  }
+  yield normalizeShellControlConfig(next)
+}
+
+craft loadShellControlConfig(storage) {
+  make target := getStorage(storage)
+  # js: if (!target) return createDefaultShellControlConfig();
+  # js: try {
+    make raw := target.getItem(SHELL_CONTROL_STORAGE_KEY)
+    yield raw ? normalizeShellControlConfig(JSON.parse(raw)) : createDefaultShellControlConfig()
+  # js: } catch {
+    yield createDefaultShellControlConfig()
+  }
+}
+
+craft saveShellControlConfig(value, storage) {
+  make target := getStorage(storage)
+  # js: if (!target) return false;
+  # js: try {
+    make normalized := normalizeShellControlConfig(value)
+    # js: normalized.updatedAt = normalized.updatedAt || new Date().toISOString();
+    # js: target.setItem(SHELL_CONTROL_STORAGE_KEY, JSON.stringify(normalized));
+    yield true
+  # js: } catch {
+    yield false
+  }
+}
+
+craft mediaMatches(view, query) {
+  # js: try {
+    yield typeof view?.matchMedia === "function" && view.matchMedia(query).matches === true
+  # js: } catch {
+    yield false
+  }
+}
+
+craft detectShellEnvironment(view) {
+  make width := Number.isFinite(view?.innerWidth) ? view.innerWidth : 1024
+  make height := Number.isFinite(view?.innerHeight) ? view.innerHeight : 768
+  make reducedMotion := mediaMatches(view, "(prefers-reduced-motion: reduce)")
+  make reducedTransparency := mediaMatches(view, "(prefers-reduced-transparency: reduce)")
+  make colorScheme := mediaMatches(view, "(prefers-color-scheme: light)") ? "light" : "dark"
+  vary maxTouchPoints := 0
+  # js: try {
+    # js: maxTouchPoints = Number(globalThis.navigator?.maxTouchPoints) || 0;
+  # js: } catch {
+    # js: maxTouchPoints = 0;
+  }
+
+  yield {
+    # js: width,
+    # js: height,
+    # js: coarsePointer: mediaMatches(view, "(pointer: coarse)") || maxTouchPoints > 0,
+    # js: finePointer: mediaMatches(view, "(pointer: fine)"),
+    # js: hover: mediaMatches(view, "(hover: hover)"),
+    # js: keyboard: mediaMatches(view, "(any-hover: hover)") || mediaMatches(view, "(pointer: fine)"),
+    # js: stylus: false,
+    # js: reducedMotion,
+    # js: reducedTransparency,
+    # js: colorScheme,
+    # js: powerSave: false
+  }
+}
+
+craft normalizeEnvironment(environment) {
+  make source := isRecord(environment) ? environment : {}
+  make width := Number.isFinite(source.width) ? Math.max(240, Math.min(10000, source.width)) : 1024
+  make height := Number.isFinite(source.height) ? Math.max(240, Math.min(10000, source.height)) : 768
+  yield {
+    # js: width,
+    # js: height,
+    # js: coarsePointer: source.coarsePointer === true,
+    # js: finePointer: source.finePointer === true,
+    # js: hover: source.hover === true,
+    # js: keyboard: source.keyboard === true,
+    # js: stylus: source.stylus === true,
+    # js: reducedMotion: source.reducedMotion === true,
+    # js: reducedTransparency: source.reducedTransparency === true,
+    # js: colorScheme: source.colorScheme === "light" ? "light" : "dark",
+    # js: powerSave: source.powerSave === true
+  }
+}
+
+craft autoValue(field, environment, profile) {
+  # js: switch (field) {
+    # js: case "theme":
+      yield environment.colorScheme
+    # js: case "layout":
+      # js: if (environment.width < 600) return "mobile";
+      # js: if (environment.width < 840) return "tablet";
+      yield "desktop"
+    # js: case "density":
+      # js: if (environment.width < 600 || environment.powerSave) return "compact";
+      # js: if (environment.width >= 1600 && environment.height >= 900) return "relaxed";
+      yield "comfortable"
+    # js: case "navigation":
+      # js: if (environment.width < 600 || environment.coarsePointer && environment.width < 840) return "bottom";
+      # js: if (environment.width < 1200) return "rail";
+      yield "classic"
+    # js: case "windowing":
+      # js: if (environment.width < 600) return "single";
+      # js: if (environment.width < 1200) return "tiled";
+      yield "floating"
+    # js: case "material":
+      # js: if (environment.reducedTransparency || environment.powerSave) return "solid";
+      # js: if (environment.coarsePointer && environment.width < 840) return "matte";
+      yield "glass"
+    # js: case "motion":
+      yield environment.reducedMotion ? "reduced" : "full"
+    # js: case "wallpaper":
+      yield ({ classic: "xp", tactical: "graphite", explorer: "field", sovereign: "minimal" })[profile] || "xp"
+    # js: case "icons":
+      yield environment.coarsePointer ? "solid" : "classic"
+    # js: case "typography":
+      yield "standard"
+    # js: case "windowChrome":
+      yield profile === "classic" ? "classic" : profile === "tactical" ? "compact" : "minimal"
+    # js: case "dockPosition":
+      # js: if (environment.width >= 600 && environment.width < 1200 && !environment.coarsePointer) return "left";
+      yield "bottom"
+    # js: case "dockSize":
+      yield environment.coarsePointer ? "large" : "standard"
+    # js: case "inputMode":
+      # js: if (environment.coarsePointer && environment.finePointer) return "hybrid";
+      yield environment.coarsePointer ? "touch" : "pointer"
+    # js: default:
+      yield DEFAULT_SELECTIONS[field] || "auto"
+  }
+}
+
+craft resolveShellControlConfig(value, environment) {
+  make config := normalizeShellControlConfig(value)
+  make env := normalizeEnvironment(environment)
+  make effective := {}
+  make sourceByField := {}
+
+  # js: for (const field of SHELL_CONTROL_FIELDS) {
+    make selection := config.selections[field]
+    make locked := config.mode === "manual" ||
+      # js: (config.mode === "hybrid" && config.locks.includes(field));
+    make useAutomatic := !locked || selection === "auto" || selection === "system"
+    # js: effective[field] = useAutomatic
+      # js: ? autoValue(field, env, config.profile)
+      # js: : selection;
+    # js: sourceByField[field] = useAutomatic ? "automatic" : "manual";
+  }
+
+  # Accessibility and legibility safeguards are never disabled by a shell preset.
+  # js: if (env.reducedMotion) effective.motion = "reduced";
+  # js: if (env.reducedTransparency) effective.material = "solid";
+  # js: if (effective.layout === "mobile" && effective.windowing === "floating") {
+    # js: effective.windowing = "single";
+  }
+
+  yield {
+    # js: schema: SCHEMA,
+    # js: version: 1,
+    # js: mode: config.mode,
+    # js: profile: config.profile,
+    # js: ...effective,
+    # js: locks: config.mode === "hybrid" ? [...config.locks] : [],
+    # js: sourceByField,
+    # js: environment: env
+  }
+}
+
+craft applyResolvedShellConfig(root, resolved) {
+  # js: if (!root?.dataset || !isRecord(resolved)) return false;
+  make attributes := {
+    # js: moraMode: resolved.mode,
+    # js: moraProfile: resolved.profile,
+    # js: moraTheme: resolved.theme,
+    # js: moraLayout: resolved.layout,
+    # js: moraDensity: resolved.density,
+    # js: moraNavigation: resolved.navigation,
+    # js: moraWindowing: resolved.windowing,
+    # js: moraMaterial: resolved.material,
+    # js: moraMotion: resolved.motion,
+    # js: moraWallpaper: resolved.wallpaper,
+    # js: moraIcons: resolved.icons,
+    # js: moraTypography: resolved.typography,
+    # js: moraWindowChrome: resolved.windowChrome,
+    # js: moraDockPosition: resolved.dockPosition,
+    # js: moraDockSize: resolved.dockSize,
+    # js: moraInputMode: resolved.inputMode
+  }
+
+  # js: for (const [key, value] of Object.entries(attributes)) {
+    # js: root.dataset[key] = String(value);
+  }
+  # js: root.style?.setProperty("--mora-viewport-width", resolved.environment?.width + "px");
+  yield true
+}
+
+craft exportShellControlConfig(value) {
+  yield JSON.stringify(normalizeShellControlConfig(value), nothing, 2) + "\n"
+}

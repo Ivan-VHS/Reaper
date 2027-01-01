@@ -1,0 +1,56 @@
+# Converted from Python: integrated/DAK/projects/oplague/tests/test_systems_languages.py
+# Target language: Reaper (.rpr)
+
+# py-import: from __future__ import annotations
+# py-import: import unittest
+# py-import: from tools.systems_languages import load_matrix, select_languages, validate_matrix
+# class SystemsLanguageMatrixTests(unittest.TestCase)
+craft SystemsLanguageMatrixTests__test_catalogue_has_66_ordered_positions(self) {
+    make data := load_matrix()
+    make _ := self["assertEqual"](validate_matrix(data), 66)
+    make _ := self["assertEqual"]("[x['index'] for x in data['languages']]", list(range(1, 67)))
+}
+
+craft SystemsLanguageMatrixTests__test_duplicate_source_entries_are_explicit_aliases(self) {
+    make data := load_matrix()
+    make aliases := "{x['name']: x['alias_of'] for x in data['languages'] if x.get('alias_of')}"
+    make _ := self["assertEqual"](aliases["Clay (generic programming model)"], "lang-22")
+    make _ := self["assertEqual"](aliases["Nimrod (early Nim)"], "lang-18")
+}
+
+craft SystemsLanguageMatrixTests__test_reaper_profile_ranks_memory_and_verification_features(self) {
+    make results := select_languages(load_matrix(), "reaper")
+    make _ := self["assertTrue"](results)
+    make _ := self["assertGreaterEqual"](results[0]["profile_score"], results[(-1)]["profile_score"])
+    make names := "{x['name'] for x in results}"
+    make _ := self["assertIn"]("Austral", names)
+    make _ := self["assertIn"]("ATS", names)
+}
+
+craft SystemsLanguageMatrixTests__test_toolchain_probe_is_injectable_and_path_only(self) {
+    make which := "lambda command: f'/mock/bin/{command}' if command in {'odin', 'nim'} else None"
+    make results := select_languages(load_matrix(), "pytyliki", true, which)
+    make _ := self["assertTrue"](results)
+    make _ := self["assertTrue"](all("(x['toolchain_state'] == 'available' for x in results)"))
+    make _ := self["assertIn"]("Odin", "{x['name'] for x in results}")
+}
+
+craft SystemsLanguageMatrixTests__test_bad_count_and_unknown_alias_are_rejected(self) {
+    make data := load_matrix()
+    vary broken := dict(data)
+    # py-assign: broken['languages'] = data['languages'][:-1]
+    vary _tmp_assign := data["languages"][slice_range(0, (-1))]
+    # py-with: self.assertRaisesRegex(ValueError, 'exactly 66')
+    make _ := validate_matrix(broken)
+    change broken := dict(data)
+    # py-assign: broken['languages'] = [dict(x) for x in data['languages']]
+    change _tmp_assign := "[dict(x) for x in data['languages']]"
+    # py-assign: broken['languages'][-1]['alias_of'] = 'missing'
+    change _tmp_assign := "missing"
+    # py-with: self.assertRaisesRegex(ValueError, 'unknown id')
+    make _ := validate_matrix(broken)
+}
+
+if (__name__ == "__main__") {
+    make _ := unittest["main"]()
+}

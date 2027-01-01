@@ -1,0 +1,77 @@
+# Converted from JavaScript Module: scripts/validate-omega-framework.mjs
+# Target language: Reaper (.rpr)
+
+# mjs: import { readFileSync, existsSync } from "node:fs";
+# mjs: import { resolve } from "node:path";
+
+make root := process.cwd()
+make failures := []
+make fail := (message) => failures.push(message)
+make check := (condition, message) => { if (!condition) fail(message); }
+
+craft readJson(path) {
+  # mjs: try { return JSON.parse(readFileSync(resolve(root, path), "utf8")); }
+  # mjs: catch (error) { fail("Cannot read " + path + ": " + error.message); return null; }
+}
+
+make registryPath := "docs/OMEGA_CLAIM_REGISTRY.v1.json"
+make schemaPath := "schemas/omega-claim-registry.v1.schema.json"
+make frameworkPath := "docs/VYUNENKO_OMEGA_FORMAL_SYSTEM.md"
+make registry := readJson(registryPath)
+make schema := readJson(schemaPath)
+
+# mjs: check(existsSync(resolve(root, frameworkPath)), "Missing framework document: " + frameworkPath);
+# mjs: check(registry?.extension === "K3-Omega", "Registry extension must be K3-Omega");
+# mjs: check(registry?.compatibility?.preserves_k3_radix === 1000, "K3 radix compatibility must remain 1000");
+# mjs: check(registry?.compatibility?.preserves_k3_separator === "k", "K3 separator compatibility must remain k");
+# mjs: check(schema?.$schema === "https://json-schema.org/draft/2020-12/schema", "Expected JSON Schema draft 2020-12");
+
+make allowedStatuses := new Set(registry?.status_vocabulary ?? [])
+make claims := Array.isArray(registry?.claims) ? registry.claims : []
+make byId := new Map()
+
+# mjs: for (const claim of claims) {
+  # mjs: if (!/^OMG-(DEF|AX|OP|THM|HYP|Q)-\d{3}$/.test(claim.id ?? "")) {
+    # mjs: fail("Invalid claim ID: " + String(claim.id));
+  }
+  # mjs: if (byId.has(claim.id)) fail("Duplicate claim ID: " + claim.id);
+  # mjs: byId.set(claim.id, claim);
+  # mjs: check(allowedStatuses.has(claim.status), "Unknown status on " + claim.id);
+  # mjs: check(typeof claim.statement === "string" && claim.statement.trim().length >= 12, "Missing statement on " + claim.id);
+  # mjs: check(typeof claim.source === "string" && claim.source.length > 0, "Missing source on " + claim.id);
+  # mjs: check(claim.scope && typeof claim.scope.domain === "string" && claim.scope.domain.length > 0, "Missing scope on " + claim.id);
+  # mjs: if (claim.kind === "theorem") {
+    # mjs: check(typeof claim.proof_reference === "string" && claim.proof_reference.length > 0, "Theorem has no proof reference: " + claim.id);
+  }
+  make sourcePath := String(claim.source).split("#")[0]
+  # mjs: check(existsSync(resolve(root, sourcePath)), "Missing source file for " + claim.id + ": " + sourcePath);
+}
+
+# mjs: for (const claim of claims) {
+  # mjs: for (const dependency of claim.dependencies ?? []) {
+    # mjs: check(byId.has(dependency), "Unknown dependency " + dependency + " on " + claim.id);
+  }
+}
+
+make visiting := new Set()
+make visited := new Set()
+craft visit(id, chain) {
+  # mjs: if (visiting.has(id)) {
+    # mjs: fail("Dependency cycle: " + [...chain, id].join(" -> "));
+    yield nothing
+  }
+  # mjs: if (visited.has(id)) return;
+  # mjs: visiting.add(id);
+  make claim := byId.get(id)
+  # mjs: for (const dependency of claim?.dependencies ?? []) visit(dependency, [...chain, id]);
+  # mjs: visiting.delete(id);
+  # mjs: visited.add(id);
+}
+# mjs: for (const id of byId.keys()) visit(id);
+
+# mjs: if (failures.length) {
+  # mjs: for (const failure of failures) console.error("FAIL:", failure);
+  # mjs: process.exitCode = 1;
+# mjs: } else {
+  emit "K3-Omega registry valid:", claims.length, "claims;", visited.size, "dependency nodes; no cycles."
+}
